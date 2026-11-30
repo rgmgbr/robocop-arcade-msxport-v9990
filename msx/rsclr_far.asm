@@ -10,6 +10,9 @@
 ; own bytes are zeroed too, so the return address is taken off it first and jumped to at the end.
 x_rs_clr:
         pop ix
+        if V9K
+        and 1                   ; (K3c) the V9990 test ROM: always a new game (the clear of modes 0-1), then round 1
+        endif
         exx                     ; (UX1b) C' the energy, B' its maximum: a new game's, ENERGY both (the arcade's
         ld hl,r_energy          ; $3872 in $3834), kept below in the front's modes 2-4 (UX1b2: here, not in
         ld de,r_emax            ; msx/gameinit_far.asm robo_init, and through HL' and DE': FAR2 had 14 bytes
@@ -47,4 +50,12 @@ xr_clr:
         rrca
         and 07Fh
         ld (front_mode),a
+        if V9K
+        ld a,2                  ; (K3c) straight into round 1 (the front's mode 2 with st_carry a new game's: no
+        ld (front_mode),a       ; title, no attract)
+        ld a,LIVES
+        ld (st_carry+4),a
+        ld a,1
+        ld (st_carry+5),a
+        endif
         jp (ix)

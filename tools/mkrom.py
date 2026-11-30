@@ -680,10 +680,18 @@ def main(argv: list[str]) -> int:
         argv = argv[:i] + argv[i + 2:]
     en2_last = "--en2last" in argv              # (F12c9) M7_ON 1: EN2 placed after every other high blob, so that its
     argv = [a for a in argv if a != "--en2last"]  # 12th bank (map 7's president $28) shifts nothing past it
+    stubs_hi = []
+    v9k = 0
+    if "--v9k" in argv:                         # (K3c) the turbo R + V9990 edition's test build: V9K in rom.inc
+        argv.remove("--v9k")
+        v9k = 1
     while "--blobhi" in argv:
         i = argv.index("--blobhi")
         name, path = argv[i + 1].split("=", 1)
-        blobs_hi.append((name, Path(path)))
+        if path.startswith("@"):                # (K3c) a stub: NAME_BANK 1 (never read), no data, its .inc kept (the V9990
+            stubs_hi.append((name, Path(path[1:])))     # test ROM leaves out what it never shows: the front's pictures,
+        else:
+            blobs_hi.append((name, Path(path)))
         argv = argv[:i] + argv[i + 2:]
     while "--blob" in argv:
         i = argv.index("--blob")
@@ -1162,6 +1170,7 @@ def main(argv: list[str]) -> int:
         f"SCCFX_ON:   equ {int(any(n == 'SCX' for n, _ in blobs_hi))}",   # (SND1) the effects as SCC voices (Makefile SCCFX_ON)
         f"INVULN:     equ {cheat['INVULN']}",
         f"LAB:        equ {lab}",
+        f"V9K:        equ {v9k}",
         f"MAGNETS:    equ {int(mag > 0)}",
         f"MG_SLIDE:   equ {int(mag == 2)}",
         f"PC_MAPS:    equ {sum(1 << n for n in pc_at)}",
@@ -1184,7 +1193,8 @@ def main(argv: list[str]) -> int:
         f"SFX_BANK:   equ {SFX_BANK}",
         f"SPD_S3B:    equ {spd_s3b}            ; (F7h1) state 3's first head (0: none; msx/st3.asm)",
         f"SPD_W3B:    equ {spd_w3b}            ; (F7r) the rifle's head (0: none; msx/robosprites.asm)",
-    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at]) + "\n" + "".join(
+    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at] + [f"{name}_BANK: equ 1" for name, _ in stubs_hi]) + "\n" + "".join(
+        path.with_suffix(".inc").read_text() for name, path in stubs_hi if path.with_suffix(".inc").exists()) + "".join(
         path.with_suffix(".inc").read_text() for name, path, _ in blob_at
         if path.with_suffix(".inc").exists() and not (name[:1] in "TMS" and name[1:].isdigit())   # (--map's: none;
         and name != "SPD"))                     # the delta's SPD_REL is its converter's place: mapset.inc's)
@@ -1230,7 +1240,7 @@ def main(argv: list[str]) -> int:
                   + "\n" for g in range(len(GRADES))))
     code = out.with_suffix(".code.bin")
     incs = []                                   # (and the blobs' folders: their data includes)
-    for _, path, _ in blob_at:
+    for path in [p for _, p, _ in blob_at] + [p for _, p in stubs_hi]:     # (K3c: a stub's folder too)
         if str(path.parent) not in incs:
             incs += [str(path.parent)]
     r = subprocess.run(["z80asm", "-I", str(inc.parent), "-I", str(Path(asm).parent)] + [a for d in incs for a in ("-I", d)]
