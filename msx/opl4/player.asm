@@ -42,6 +42,8 @@ op_step: equ OPLR+121           ; word: the tune's ticks a VBL x 4096
 op_fade: equ OPLR+123           ; the fade's steps so far
 op_fdt:  equ OPLR+124           ; VBLs to its next step (0: none)
 op_c:    equ OPLR+125           ; the channel walked
+op_lvl:  equ OPLR+127           ; (S1d) the carriers' TL offset (0 or OP_LVL; oi_ram's scratch at power-on only)
+OP_LVL:  equ 10                 ; 7.5 dB
         if op_c >= OPLR+128
         error "msx/opl4/player.asm: its state passes mus_v's 128 bytes"
         endif
@@ -128,7 +130,7 @@ oi_di:
         ld (opl_on),a
         ld de,0503h             ; 105h: NEW (the OPL3's mode) and NEW2 (the OPL4's wave part)
         call fm_w2
-        ld de,0400h             ; 104h: no four-operator channel
+        ld de,0438h             ; 104h: bank 1's channels 0+3, 1+4, 2+5 as four-operator voices (S1d: the YM2203's)
         call fm_w2
         ld a,2                  ; the wave part's register 2: its ID in bits 7-5
         call wv_r
@@ -137,14 +139,20 @@ oi_di:
         jr nz,oi_fm
         ld a,2
         ld (opl_on),a
-        call oi_ram
-        push ix                 ; (S1c) the slots of the OKI's voices silent, its phrases into the wave RAM once
+        push ix                 ; (S1c) the slots of the OKI's voices silent, its phrases into the wave RAM once (S1d: the
+                                ;   RAM's size first, okiload.asm's oi_ram)
         ld ix,sfx_tab+8*03Eh    ;   (msx/opl4/okiload.asm in FAR16: release 1.0.0's PCM, sfx_tab's rows)
         ld a,FAR16_BANK
         ld hl,okl16
         call fx_far
         pop ix
 oi_fm:
+        ld a,(opl_on)           ; (S1d) the voices' level: with the OKI's phrases on the wavetable (opl_on 6 on) the
+        cp 6                    ;   music's carriers OP_LVL TL steps lower, so that voices and music stand as in the
+        sbc a,a                 ;   arcade (MAME's balance; the PCM is at full scale): build/archive/s1d/s1d.md
+        cpl
+        and OP_LVL
+        ld (op_lvl),a
         ld de,0100h             ; (the OPL3's test register) 0, BDh 0 (no rhythm), 08h 0
         call fm_w
         ld de,0BD00h
@@ -169,132 +177,13 @@ oi_k1:
         ld (psg_mix),a
         jp op_quiet
 
-oi_ram:                         ; the wave RAM's size (from 200000h, 128 KiB a block, its mirrors in mind:
-        ld a,2                  ; the signatures written from block 15 down, each block read back from 0
-        call wv_r               ; up, a mirror showing a later block's); its bytes kept (S1c's samples)
-        and 1Eh
-        ld (OPLR+127),a         ; (register 2 but its ID: memory access on meanwhile)
-        or 1
-        ld e,a
-        ld d,2
-        call wv_w
-        ld hl,OPLR              ; each block's first 4 bytes kept at OPLR + 4k
-        ld c,0
-or_s:
-        call or_adr
-        ld b,4
-or_s1:
-        ld a,6
-        call wv_r
-        ld (hl),a
-        inc hl
-        djnz or_s1
-        inc c
-        bit 4,c
-        jr z,or_s
-        ld c,15                 ; the signatures: k, k xor A5h, k
-or_w:
-        call or_adr
-        ld e,c
-        call or_wd
-        ld a,c
-        xor 0A5h
-        ld e,a
-        call or_wd
-        ld e,c
-        call or_wd
-        dec c
-        jp p,or_w
-        ld c,0                  ; read back: k, k xor A5h at its first byte or its second (a read latch)
-or_r:
-        call or_adr
-        ld a,6
-        call wv_r
-        ld b,a
-        ld a,6
-        call wv_r
-        ld d,a
-        ld a,6
-        call wv_r
-        ld e,a
-        ld a,b
-        cp c
-        jr nz,or_r1
-        ld a,c
-        xor 0A5h
-        cp d
-        ld a,0
-        jr z,or_r2
-or_r1:
-        ld a,d
-        cp c
-        jr nz,or_n
-        ld a,c
-        xor 0A5h
-        cp e
-        jr nz,or_n
-        ld a,1
-or_r2:
-        ld (OPLR+126),a         ; (1: the reads lag a byte, a latch: the kept bytes from the second)
-        inc c
-        bit 4,c
-        jr z,or_r
-or_n:
-        ld a,c                  ; C = the blocks found (from 200000h on): into opl_on's bits 6-2
-        add a,a
-        add a,a
-        ld hl,opl_on
-        or (hl)
-        ld (hl),a
-        ld c,15                 ; the blocks' bytes back, from block 15 down (a mirror's last: its own)
-or_b:
-        call or_adr
-        ld a,c
-        add a,a
-        add a,a
-        ld l,a
-        ld h,0
-        ld de,OPLR
-        add hl,de
-        ld a,(OPLR+126)
-        add a,l
-        ld l,a
-        ld b,3
-or_b1:
-        ld e,(hl)
-        call or_wd
-        inc hl
-        djnz or_b1
-        dec c
-        jp p,or_b
-        ld a,(OPLR+127)         ; memory access off
-        ld e,a
-        ld d,2
-        jp wv_w
-or_adr:                         ; the wave part's address: block C's first byte (200000h + C x 20000h)
-        ld a,c
-        add a,a
-        add a,20h
-        ld e,a
-        ld d,3
-        call wv_w
-        ld de,0400h
-        call wv_w
-        ld de,0500h
-        jp wv_w
-or_wd:                          ; a byte E to the wave memory (register 6: the address goes on)
-        push de
-        ld d,6
-        call wv_w
-        pop de
-        ret
-
 ; --- the silence and the resume -----------------------------------------------------------------
 op_quiet:                       ; keys off and the carriers at TL 3Fh (the other registers kept: x_ending
         ld d,0B0h               ; resumes a tune, opl_res)
 oq1:
         ld e,0
         call fm_w
+        call fm_w2              ; (S1d) bank 1's keys too: the YM2203's voices
         inc d
         ld a,d
         cp 0B9h
@@ -502,11 +391,18 @@ otl1:
         cp 9
         jr c,otl1
         ret
-op_att:                         ; E = TL E with the fade's 2 a step (6 bits, at most 3Fh; KSL kept)
-        ld a,(op_fade)
+op_att:                         ; E = TL E with the fade's 2 a step and the voices' level offset (S1d) (6 bits, at
+        ld a,(op_fade)          ; most 3Fh; KSL kept)
         add a,a
-        ret z
+        jr oa0
+op_lv:                          ; (S1d) E = TL E with the level offset only (a carrier the fade leaves)
+        xor a
+oa0:
         push bc
+        ld b,a
+        ld a,(op_lvl)
+        add a,b
+        jr z,oa2
         ld b,a
         ld a,e
         and 3Fh
@@ -520,6 +416,7 @@ oa1:
         and 0C0h
         or b
         ld e,a
+oa2:
         pop bc
         ret
 
@@ -743,6 +640,8 @@ op_w1:
         jp c,ow_reg
         cp 0F0h
         jr nc,ow_freq
+        cp 0E0h                 ; (S1d) 09h-0Eh: ow_s1d
+        jp c,ow_s1d
         and 0Fh                 ; E0h-EFh: its key and block, the F-number's high bits as written
         add a,a
         add a,a
@@ -759,20 +658,7 @@ ow_freq:                        ; F0h-FFh i: its key and block, F-number i of th
         ld (ix+CH_KB),a
         call op_rd
         push hl
-        ld l,a
-        ld h,0
-        add hl,hl
-        ld de,op_ft4
-        ld a,(opl_on)
-        and 3
-        cp 2
-        jr z,owf1
-        ld de,op_ft3
-owf1:
-        add hl,de
-        ld e,(hl)
-        inc hl
-        ld a,(hl)
+        call op_fn
         pop hl
         or (ix+CH_KB)
         ld (ix+CH_KB),a
@@ -843,6 +729,80 @@ owr2:
 owr3:
         ld d,a
         jp fm_w
+
+op_fn:                          ; A = an F-number's index in the chip's table: E its low 8 bits, A and D its high 2
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,op_ft4
+        ld a,(opl_on)
+        and 3
+        cp 2
+        jr z,ofn1
+        ld de,op_ft3
+ofn1:
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld a,(hl)
+        ld d,a
+        ret
+
+ow_s1d:                         ; (S1d) the YM2203's voices (tools/opl4/opnvoice.py) and a CNT 1 channel's operator 1:
+        cp 0Bh                  ; 09h r v: bank 1's register r = v; 0Ah r v: the same, a carrier's TL (+ op_lvl);
+        jr z,ow_o1              ; 0Bh v: channel op_c's operator 1 TL, a carrier's (+ op_lvl); 0Ch-0Eh kb i: bank
+        jr nc,ow_v1             ; 1's voice A - 0Ch, its key and block kb, F-number i of the chip's table
+        ld c,a
+        call op_rd
+        ld d,a
+        call op_rd
+        ld e,a
+        ld a,c
+        cp 0Ah
+        call z,op_lv
+        jp fm_w2
+ow_o1:
+        call op_rd
+        ld e,a
+        call op_lv
+        push hl
+        ld hl,op_o1
+        ld a,(op_c)
+        add a,l
+        ld l,a
+        ld a,0
+        adc a,h
+        ld h,a
+        ld a,(hl)
+        pop hl
+        add a,40h
+        ld d,a
+        jp fm_w
+ow_v1:
+        sub 0Ch
+        ld c,a
+        call op_rd
+        add a,a
+        add a,a
+        ld b,a                  ; B0h's key and block
+        call op_rd
+        push hl
+        call op_fn
+        ld a,c
+        add a,0A0h
+        push de
+        ld d,a
+        call fm_w2
+        pop de
+        ld a,b
+        or d
+        ld e,a
+        ld a,c
+        add a,0B0h
+        ld d,a
+        call fm_w2
+        pop hl
+        ret
 
 op_o1:  db 0,1,2,8,9,10,16,17,18    ; each channel's operator 1 (operator 2: 3 more)
 

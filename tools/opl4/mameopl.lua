@@ -10,9 +10,12 @@
 -- MAMEOPL_LIST: "cmd:seconds,..." (hex command, decimal seconds); "+cmd:seconds" sends the command
 -- right after the previous one's time, without the $01 and the silence (S1a: the fades $C2-$DE over a
 -- playing tune, as task_01 sends them).
+-- MAMEOPL_MUTE (S1d): "opl" or "opn" silences that chip in MAME's output (its TL writes raised to the
+-- maximum on their way, the log keeps the written values): each chip's part alone in the arcade's mix.
 -- Lines: time irq tick carry chip offset data, carry 1 when the write's IRQ is a tick's (its re-arm
 -- carried), 0 in another IRQ or in the NMI; "cmd" lines: time irq tick 0 cmd 0 command.
 local list = os.getenv("MAMEOPL_LIST") or "33:10"
+local mute = os.getenv("MAMEOPL_MUTE") or ""
 local mem = manager.machine.devices[":maincpu"].spaces["program"]
 local amem = manager.machine.devices[":audiocpu"].spaces["program"]
 local log = assert(io.open("opl.txt", "w"))
@@ -57,6 +60,11 @@ local function tap(from, to, name)
         end
       end
       line(name, off, data)
+      if off == 1 and name == mute then
+        local r = reg[name]
+        if name == "opl" and r >= 0x40 and r <= 0x55 then return data | 0x3f end
+        if name == "opn" and r >= 0x40 and r <= 0x4e then return data | 0x7f end
+      end
     end)
 end
 tap(0x0800, 0x0801, "opn")
