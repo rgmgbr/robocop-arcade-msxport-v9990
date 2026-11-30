@@ -897,3 +897,62 @@ What the analysers trust:
 - The Tcl traps (build/archive/m2/AGENT_RULES.md): a new session has no procs; breakpoints and timers
   survive between runs (`gt_clean`); a breakpoint's condition that fails does so silently (hence
   `gt_fault` and the `ERROR` in a result line); openMSX's expr has no max(); "012" is octal there.
+
+## 6. The V9990 edition's machines and bench (K0, 2026-11-30)
+
+### The machines
+The edition runs on an MSX turbo R with a GFX9000 (docs/V9990_PLAN.md). Its machines are named
+`MACHINE+EXTENSION` wherever a job takes a machine (tools/openmsx_game.tcl `rg_fresh`):
+
+| Tag | Machine | Notes |
+|---|---|---|
+| `v` | `Panasonic_FS-A1GT+gfx9000` | runs (openMSX 22.0, MSX-AI's isolated home) |
+| `w` | `Panasonic_FS-A1ST+gfx9000` | defined, but does not start: its firmware (`fs-a1st_firmware.rom`) is not installed in the isolated home, so the machine switch fails (K0's run w_k0) |
+
+- `rg_fresh` switches to the machine, inserts the ROM in slot 1 (`carta`) as a Konami SCC ROM (the edition's
+  2 MiB ROM), then runs `ext gfx9000` (openMSX 22's installed extension). As on the gate's other machines, the
+  machine is freshly powered with random RAM: `rg_ram_random SEED` fills the main RAM and, on these machines,
+  `rg_v9_random` fills the V9990's VRAM and palette (openMSX starts its VRAM as 00h/FFh halves; a real chip's
+  holds anything), so a picture shows only what the program wrote.
+- **Slots (K0's `slotmap` and `iomap`, OUT/v_k0_slotmap.txt):** the ROM in slot 1 (slota), slot 2 (slotb) free;
+  the GFX9000 takes **no slot**: its config (share/extensions/gfx9000.xml) is a V9990 at I/O 60h-6Fh only
+  ("port 60-6F: I/O Sunrise GFX9000"). The FS-A1GT's own devices: 0-0 BIOS and BASIC, 0-2 MSX-MUSIC, 0-3 the
+  opening ROM, 3-0 the RAM, 3-1 the sub-ROM and kanji driver, 3-2 the FDC, 3-3 the firmware.
+- Any job kind runs there by naming the machine: `{g ROM Panasonic_FS-A1GT+gfx9000 v_m1 ...}`.
+- Never `renderer` or `videosource`: headless openMSX shows no V9990 picture, and a renderer would open a window.
+
+### The dump
+On a machine with a V9990 every `rg_dump` (every gate dump: `gt_shown`, `rg_dump_at`, ...) also writes, beside
+the V9958's files, `rg_dump9 PREFIX FRAME TICK`:
+- PREFIX.v9vram: the 512 KiB of `Sunrise GFX9000 VRAM`, in the chip's order (P1 linear, the bitmap modes
+  interleaved);
+- PREFIX.v9regs: the 64 registers (`Sunrise GFX9000 regs`), as numbers;
+- PREFIX.v9pal: the palette (`Sunrise GFX9000 palette`): R, G, B, 0 an entry, 256 numbers;
+- PREFIX.v9: `time T frame F tick K`. In a gate run F is the gate's count of pictures shown (`::gt_np`) and K its
+  count of logic ticks (`::gt_nt`); `rg_dump9` called by itself takes them as arguments ("-" when unknown).
+
+`python3 tools/v9990screen.py PREFIX OUT.png [--scale 2]` renders a dump: P1 (both layers, their scroll, R#27's
+priority region, the backdrop, the palette banks, the sprites with the 16-a-line rule and their priority bit) and
+B1 at 2, 4 and 6 bits a pixel and 16 bits direct, transcribed from openMSX 22.0's src/video/v9990 (its docstring
+cites the lines).
+
+### The bench
+The test ROM (msx/v9k/v9test.asm, `make v9k`: build/v9k/game_v9test.rom, .labels, .frames) draws three scenes
+whose every pixel follows from tools/v9k/v9scene.py, and times the R800's uploads. One list, on each machine of
+`::GT_V9`, each job a fresh machine:
+
+    source {<checkout>/tools/gate/gate.tcl}
+    gt_init {OUT} {<checkout>/build/v9k} {TRACE}
+    gq_go v9k [gt_jobs v9k v9test]
+
+and `python3 tools/gate/gqwait.py "$OUT" v9k` in the background, as for every list. Each job (`v9_go`,
+tools/gate/v9k.tcl) dumps the frames listed in game_v9test.frames into OUT/dumps/TAG_fNNNN (the tick is the scene),
+writes OUT/TAG_slotmap.txt and OUT/TAG_v9res.txt (GETCPU and the timer's counts: a count is 3.9102 us), and ends
+`ok` when the ROM finished on the R800 with every dump made. Then:
+
+    V9K_DUMPS="$OUT/dumps" python3 -I -m unittest discover -s tests -p test_v9990screen.py -v
+
+checks every dump against tests/v9k_model.py's pictures (drawn from the scene description and the manual's rules,
+not from the renderer), the command engine's copy, and the negative controls. A new reference run's fixtures:
+`python3 tools/v9990screen.py --fixture OUT/dumps/v_k0_fNNNN tests/data/v9k/v_k0_fNNNN.json.gz` (the bytes the
+picture reads, a few KB), which `make test` checks with no openMSX.

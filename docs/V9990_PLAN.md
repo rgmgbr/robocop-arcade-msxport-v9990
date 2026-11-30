@@ -83,3 +83,82 @@ and pushes. The steps start after the weekly budget's reset (2026-12-01 07:00).
 
 Verified facts (V) apart from inferences (I), with their sources. The study's facts are in
 `docs/V9990_FEASIBILITY.md`; new ones go here as the steps find them.
+
+Sources added by K0: **[DS]** Yamaha's V9990 datasheet (map.grauw.nl/resources/video/yamaha_v9990_datasheet.pdf),
+page 5, "Description of terminals, 1) CPU interface" (read in the study's [B]); **[PM]** the V9990 programmer's
+manual's transcription (msxbanzai.tni.nl/v9990/manual.html): an HTML page with no page numbers, cited by its
+section; **[OM]** openMSX 22.0's source (tag RELEASE_22_0, src/video/v9990); **[K0]** the bench (build/archive/k0/k0.md).
+
+### K0: the bench (2026-11-30)
+
+- **V [K0]:** the gate's machine `Panasonic_FS-A1GT+gfx9000` (tag v) runs: the ROM in slot 1 as a 2 MiB Konami SCC
+  ROM, slot 2 free; the GFX9000 takes no slot, only I/O 60h-6Fh (openMSX's slotmap and iomap; its gfx9000.xml has
+  no slot). `Panasonic_FS-A1ST+gfx9000` (tag w) does not start: its firmware is not installed in MSX-AI's isolated
+  home.
+- **V [K0]:** the test ROM ran on the R800 (GETCPU 1) from a fresh machine with random RAM and random V9990 VRAM
+  and palette, set P1 from the power-on state and later B1, and its seven dumps (two P1 scenes, one B1 scene at
+  4 bits) match tests/v9k_model.py pixel for pixel. The renderer broken on purpose differs: the nibble order
+  (44,448 pixels), 17 sprites a line (248), no back-sprite mask (31 and 87), no bitmap interleave (50,804).
+- **V [K0], openMSX 22.0, the R800, code and data in RAM, interrupts off, P1 with display and sprites on, each run
+  started at the V9990's vertical blank (the timer's count is 3.9102 us):**
+
+  | Transfer | Counts | Time |
+  |---|---|---|
+  | OTIR to P#0, 16,384 bytes | 8,041 | 1.919 us a byte (521 KB/s) |
+  | 16 unrolled OUTIs to P#0, 16,384 bytes | 8,203 | 1.958 us a byte |
+  | Palette: R#14 = 0, then 192 bytes to P#1; 16 times | 1,524 | 372 us an upload (1.94 us a byte) |
+  | LMMM 16 x 16 with its 21 register writes and the CE wait; 16 in a row | 624 | 152.5 us each (in the blank: the display-off rate) |
+  | LMMM 256 x 64 | 4,680 | 18.30 ms (1.117 us a dot over the blank and the display) |
+
+  The copy was exact (VRAM 1C000h-1DFFFh = 18000h-19FFFh). P#5's VR (bit 6) rises once a frame.
+- **I [K0]:** the model reads the manual's sprite priority as "the first listed sprite with a colour at a pixel is
+  the one picked; behind the front layer it is hidden there, and later sprites do not show through"; openMSX does
+  the same (renderSprites). B1's colour index 0 (palette or backdrop?) is not in [PM]: openMSX shows the palette's
+  entry (rasterBP4); the bench leaves index 0 out. The title's conversion must settle it.
+
+### The V9990's waits and access rules that openMSX does not model (K0)
+
+Each rule as the source states it (V), then what the edition's code does (the bench's routines in msx/v9k/v9test.asm
+already do it; K3's driver keeps it).
+
+1. **VRAM writes wait for the chip.** "If writing to this port has taken place before completion of data write in
+   VRAM, a WAIT signal is output" (V: [PM] P#0); /WAIT "becomes active (Low) while VDP is busy when reading or writing
+   is executed from CPU" (V: [DS] p. 5). openMSX writes at once (V: [OM] V9990VRAM.cc writeVRAMCPU). The code assumes
+   no rate: openMSX's 1.92 us a byte is a lower bound for every budget (I).
+2. **VRAM reads.** A P#0 read "before data preparation" waits, and "When VRAM read address has been modified to
+   prepare the VRAM address data at completion of data write to R#5, it must be written in R#5" (V: [PM] P#0). The
+   code: a read address written in full, R#5 last, then the reads.
+3. **The full address every time.** "Always the full address must be written. Specifying partial addresses will not
+   work correctly" (V: [PM] "Access of VRAM"). The code: R#0, R#1, R#2 (or R#3-R#5) at every address change
+   (v9_wadr), never a partial update; one address change is 4 OUTs.
+4. **The palette.** R#14's two low bits are a ternary counter (R, G, B); "Setting these counter bits to 3 manually
+   will cause the next palette write to be ignored"; "changes to either Red, Green or Blue values take effect
+   immediately"; a P#1 read waits "till the data has been prepared" (V: [PM] "Access of palette", P#1). The code:
+   R#14 written (low bits 0) before each upload, whole entries of 3 bytes, and uploads in the vertical blank (a
+   colour changed during the display shows half-written on the lines drawn meanwhile: I).
+5. **The command data port.** "Access to this port when the status TR bit is 0 while the command is being executed
+   will result in an output of WAIT signal"; TR "is reset through P#2 access" (V: [PM] P#2, P#5; [DS] p. 5). The
+   code: a stream through P#2 (LMMC, LMCM, CMMC) polls TR before each byte; the edition uses LMMM and LMMV, which
+   need none.
+6. **The command engine's flags.** "As soon as execution is started, the status CE is set to 1 and upon completion,
+   it is reset to 0. Furthermore, the interrupt flag CE is set to 1" (V: [PM] "Command execution method"); the
+   interrupt flags are "not reset automatically, 1 should be written to the applicable bit to reset it" (V: [PM]
+   "Interrupt"). The code: a command's registers (R#32-R#52) are written only while CE is 0, R#52 (OP) last (the
+   manual sets the parameters before the command and defines no change during one: I); the CE interrupt flag is
+   cleared by writing 1 to P#6 bit 2.
+7. **VRAM access while a command runs.** The CPU's P#0 and P#2 accesses are paced by /WAIT (V: [DS] p. 5); no source
+   read gives the CPU's share of the VRAM cycles beside the command engine (the study's [B], R1). openMSX serves the
+   CPU at once and times the engine by its own tables (V: [OM] V9990CmdEngine.cc). The code: uploads beside a running
+   command are allowed (the chip waits) but their speed is unknown, so the driver's budget keeps them apart where it
+   can (I).
+8. **The order of the ports.** P#4 selects a register (bit 7 WII and bit 6 RII stop the number going up); P#3 then
+   writes or reads it and the number goes up (V: [PM] P#3, P#4); the address registers come before P#0's data (V:
+   [PM] "Access of VRAM"). The code: a P#4-P#3 run and an address-then-P#0 run are never split by another routine
+   that uses the same ports (the selected register and the address are the chip's state, one for everyone): either
+   the main code runs them with interrupts off, or the interrupt handler touches no P#0, P#3 or P#4 (I).
+9. **The reset.** P#7 SRS: "Writing 1 will set all ports except this one in power ON reset state. 0 should be
+   written to cancel it" (V: [PM] P#7). The code: 1, then 0 (v9_reset), then every register written: nothing relies
+   on a power-on value, and every VRAM byte a picture shows is written first (the gate fills VRAM at random).
+10. **openMSX's own gaps that the code steers around** (V: the study, "The openMSX set-up"): no /WAIT or VRAM access
+   slots; ADVN and CMMK not implemented; R#8's display enable taken at the next frame; P1's command coordinates marked
+   TODO (a line is 128 bytes, as K0's copy confirms).
