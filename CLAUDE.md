@@ -21,7 +21,10 @@ edition, including the two workspace rules the user set aside for it.
   and timing, the code follows the V9990's datasheet where openMSX would not need it.
 - **This repository** is the edition's own: github.com/rgmgbr/robocop-arcade-msxport-v9990, private until
   the user opens it. Never mix it with robocop-arcade-msxport.
-- **The HUD as in the arcade:** its layout and places over the play.
+- **The HUD as in the arcade:** its layout and places over the play, in its own colours (raster palette swaps).
+  The window is **layout A** (the user, 2026-11-30, from K3b's previews): the arcade's visible lines 28-239;
+  the HUD's top group at the top of the screen (20 lines lower on the play than in the arcade), the bottom
+  group (POWER, ENEMY) at its place.
 - **The crowds: every enemy the arcade shows**, with none of the MSX2 edition's caps. Flicker stays barred
   (zero glitches).
 - **The title screen: the MSX2 edition's, unchanged.** It is frozen.
@@ -50,6 +53,8 @@ edition, including the two workspace rules the user set aside for it.
 - The original's run time: MAME 0.289 from Homebrew core, headless through the Makefile and `tools/*.lua`.
 - The MSX side: MSX-AI MCP with headless openMSX (`msx_local_*`), the Panasonic FS-A1GT and FS-A1ST with
   openMSX 22's installed `gfx9000` extension. Only installed machines and extensions.
+- The turbo R reference: the MSX turbo R Technical Hand Book (ASCII; a scan, Japanese, images only) in
+  reference/MSX-turboR-Technical-Handbook (`make reference`; git-ignored, never commit it).
 - The V9990 reference: Yamaha's V9990 datasheet (the E-version on map.grauw.nl) and openMSX's
   src/video/v9990 source, as the study cites them.
 

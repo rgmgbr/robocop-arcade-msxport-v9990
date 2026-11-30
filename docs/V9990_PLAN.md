@@ -18,6 +18,12 @@ code's; the arcade's rounds are: 1 = map 1, 2 = map 2, 3 and 6 = the shooting bo
 | 7. The sound | v1.0.0's engine | Not changed | As recommended. |
 | 8. Rules and name | Record the target; name it | **robocop-arcade-msxport-v9990** | Recorded in msxports/CLAUDE.md and CLAUDE.md here. The ROM files: `ROBOCOP_ARCADE_V9990_*`. |
 
+- **The window and the HUD (the user, 2026-11-30, from K3b's previews): layout A.** The arcade's visible lines
+  28-239 (the top 28 lines of sky go); the HUD's top group (1UP and score, HI, TIME, the icon) at the top of the
+  V9990's screen, 20 lines lower on the play than in the arcade; POWER and ENEMY at their places. K3b's figures:
+  the HUD's colours by raster palette swaps (2 pairs merged), 7 sprites a line on the HUD's lines, no play sprite
+  lost.
+
 ## The user's question: redrawn sprites and maps, and parallax
 
 - **Parallax: yes.** P1's two layers scroll on their own, as the arcade's two tile layers do (V: study [B], [F]).
