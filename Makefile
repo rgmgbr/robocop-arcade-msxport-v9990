@@ -15,7 +15,7 @@ MAXSECONDS ?= 120
 
 IMG := $(BUILD)/arcade
 
-.PHONY: ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
+.PHONY: v9cap v9map1 v9view v9previews ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
 
 # A stage's joined play field for the MSX (tools/msxlevel.py; build/conv/stage<N>.til/.map/.pal/.png):
@@ -842,6 +842,25 @@ test: banklint ramlint renderlint
 v9k:
 	@mkdir -p $(BUILD)/v9k
 	$(PYTHON) -I tools/v9k/mkv9test.py msx/v9k/v9test.asm $(BUILD)/v9k
+
+# K3a: map 1 on the V9990 (docs/V9990_PLAN.md). v9cap: MAME's run of map 1 with tools/v9k/mamev9k.lua beside map 1's
+# pilot (the sprite lists, the scroll registers, the palette and text RAM; snapshots every 20 ticks). v9map1: the
+# layers' and the sprites' converters (build/v9k/map1). v9view: the viewer ROM that replays the run on the V9990
+# (build/v9k/view/game_v9view.rom; the gate's v9 job dumps its frames). v9previews: the previews from the gate's dumps.
+V9CAP ?= $(BUILD)/v9k/mame/m1
+V9OUT ?= $(BUILD)/v9k/view/run
+V9PREV ?= $(BUILD)/v9k/previews
+v9cap: images
+	$(MAKE) --no-print-directory walk WALK=m1 WALKOUT=$(BUILD)/v9k/mame WALKROUND=1 WALKPOKE=energy,clock WALKDIFF=normal \
+		WALKTICKS=9000 WALKSNAP=20 WALKSECONDS=900 WALKPILOT=tools/v9k/mamev9k.lua \
+		WALKENV="V9K_INNER=$(CURDIR)/tools/mamewalk_map1.lua"
+v9map1:
+	$(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1
+	$(VPYTHON) -I tools/v9k/v9sprites.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1/layers.npz $(BUILD)/v9k/map1
+v9view: v9map1
+	$(VPYTHON) -I tools/v9k/mkv9view.py msx/v9k/v9view.asm msx/v9k/v9test.asm $(V9CAP) $(BUILD)/v9k/map1 $(BUILD)/v9k/view
+v9previews:
+	$(VPYTHON) -I tools/v9k/v9previews.py $(BUILD)/v9k/view $(V9OUT)/dumps $(V9CAP) $(BUILD)/v9k/map1 $(V9PREV)
 
 # VRAM LAB 5 for real machines (msx/lab.asm, tools/mklab.py; docs/PORT_PLAN.md "Real machines")
 lab:
