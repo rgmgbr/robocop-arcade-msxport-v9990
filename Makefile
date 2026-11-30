@@ -935,3 +935,17 @@ lab6:
 
 clean:
 	rm -rf $(BUILD)
+
+# The MSX turbo R Technical Hand Book (ASCII; a scan: 201 pages of images, no text layer), fetched on the user's
+# order (2026-11-30) into the git-ignored reference/ (third-party text: never commit it). The MSX2 Technical
+# Handbook stays in robocop2/reference (msxports/CLAUDE.md).
+TRTH_URL = https://hansotten.file-hunter.com/uploads/files/MSX_turboR_technical_hand_book.pdf
+TRTH_SHA = 2f5554d639d4a475be7ccf4a8ef261e522ab30d826d1be0c84d5dbec9855fa7d
+TRTH = reference/MSX-turboR-Technical-Handbook/MSX_turboR_technical_hand_book.pdf
+.PHONY: reference
+reference: $(TRTH)
+$(TRTH):
+	@mkdir -p $(dir $@)
+	curl -sSL --max-time 900 -o $@.part "$(TRTH_URL)"
+	echo "$(TRTH_SHA)  $@.part" | shasum -a 256 -c -
+	mv $@.part $@
