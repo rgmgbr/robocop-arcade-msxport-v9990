@@ -14,6 +14,9 @@ MAMEHEADLESS := -noreadconfig -video none -sound none -keyboardprovider none -mo
 MAXSECONDS ?= 120
 
 IMG := $(BUILD)/arcade
+# (REPRO1) MAME's captures that the conversions read, each made by its file rule when it is missing (before `rom`)
+FRAME_CAP := $(BUILD)/mame/frame/frame_pal.bin
+STAGE_CAP = $(BUILD)/mame/stagepal$(1)/frame_pal.bin
 
 .PHONY: ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
@@ -167,7 +170,7 @@ m27cage:
 # and boss6.txt; from map 6's palette at the fight (boss6pal's dump when there, else stagepal6's: the same, V)
 m27boss6:
 	$(VPYTHON) -I tools/msxboss6.py "$(SET)" $(BUILD)/arcade/maincpu.bin $(BUILD)/mame $(M27)
-m27: m27sprites m27enemies m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27lift m27rifle m27boss4 m27press m27magnet m27slab m27clamp m27crane m27cage m27boss6 $(if $(M7MAP),m27kid m27enemies7)
+m27: m27sprites m27enemies m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27lift m27rifle m27boss4 m27press m27magnet m27slab m27clamp m27crane m27cage m27boss6
 # LK67's look previews of maps 5-7 and the ending: pictures and reports in LOOK67, nothing the ROM reads. The robots of
 # maps 5-7 at their scales and with other maps' sets reused (tools/msxrobots.py), maps 6-7's cage, laser $18, missile
 # $26, kidnapper $27 and president $28 (tools/msxprops67.py), the ending's picture, skyline strip and credits
@@ -176,7 +179,9 @@ m27: m27sprites m27enemies m27field m27boom m27gren m27bike m27taker m27robot m2
 # captures (DOSSIER: build/dossier, docs/dossiers).
 LOOK67 := $(BUILD)/lk67
 DOSSIER ?= $(BUILD)/dossier
-ENDING_CAP = $(DOSSIER)/F9F13_bonus2_ending/ending
+# (REPRO1) the ending's capture: dossier F9F13's run 2 (its ending/ending.lua, now tools/mameending.lua), made by its
+# file rule (below `ending`) when it is missing
+ENDING_CAP = $(BUILD)/mame/ending
 look67robots: images
 	$(VPYTHON) -I tools/msxrobots.py "$(SET)" $(IMG)/maincpu.bin $(BUILD)/mame "$(LOOK67)" --snaps "$(DOSSIER)"
 look67props: images
@@ -268,6 +273,9 @@ M7_ON ?= 1
 # do the voices, the attract's effects and the jingle. SCCFX_ON=0 builds the PCM-only game of main before TB138.
 SCCFX_ON ?= 1
 M7MAP = $(if $(filter 1,$(M6_ON)),$(if $(filter 1,$(M7_ON)),7))
+# (REPRO1) map 7's sets join `make m27` here, below M7MAP: a rule's prerequisites are expanded as it is read, and the
+# m27 line's own $(if $(M7MAP),m27kid m27enemies7) above it always came out empty
+m27: $(if $(M7MAP),m27kid m27enemies7)
 MAPS ?= 5 2 3 4 $(M6MAP) $(M7MAP)
 # The game (msx/game.asm) as a Konami SCC MegaROM: build/rom/game.rom, or with TAG=n a test build
 # showing "TEST n": build/rom/game_test<n>.rom. A test build sent to the user is copied by hand into
@@ -354,10 +362,16 @@ mapinfo: images
 # ("A|B", 12 characters a row, "" a blank one): the unofficial fan-port line and the port's author (the user's
 # choice, 2026-11-24: "colocar meu nome no port")
 ENDING_PORTLINE ?= UNOFFICIAL|FAN PORT||MSX PORT BY|RODRIGO|G. M. GARCIA
-ending: images
+ending: images $(ENDING_CAP)/pal_1200.bin
 	$(VPYTHON) -I tools/msxending.py "$(SET)" $(IMG)/maincpu.bin "$(ENDING_CAP)/pal_1200.bin" "$(ENDING_CAP)/palx_1200.bin" \
 		"$(ENDING_CAP)/snap/robocop" $(BUILD)/conv/ending --rom $(BUILD)/conv/ending $(if $(ENDING_PORTLINE),--portline "$(ENDING_PORTLINE)")
 	$(PYTHON) -I tools/zxpics.py ending $(BUILD)/conv/ending/ending.bin $(BUILD)/conv/ending/ending_z.bin
+# (REPRO1) the ending's MAME capture (tools/mameending.lua, END_AT=950, no input: frames 948-7550, 131 s of play): the
+# palette dumps at t 330, 1200 and 3000, a snapshot a second, log.txt
+$(ENDING_CAP)/pal_1200.bin: tools/mameending.lua
+	@rm -rf "$(ENDING_CAP)" && mkdir -p "$(ENDING_CAP)"
+	cd "$(ENDING_CAP)" && $(MAMEENV) END_AT=950 $(MAME) $(MAMEHEADLESS) -rompath "$(CURDIR)/arcade" -nothrottle \
+		-seconds_to_run 200 -autoboot_script "$(CURDIR)/tools/mameending.lua" robocop > run.log 2>&1
 
 # (ROOM1, INT2) The far banks in order: FAR15 is F13b's (BEST PLAYERS); FAR16 and FAR17 kept as `--far -` (map 4's
 # leftovers, map 3) until those steps merge; FAR18 (the sprite budget, the play-field objects' job, map 1's ITEM marker) and FAR19 (cold
@@ -367,7 +381,28 @@ ending: images
 # leftovers, msx/far24.asm) (tools/mkrom.py: the banks past the sound's bank 3Fh)
 # (F12b1) With M7_ON 1 (map 7): the blobs ED7 ($25's cells, tools/msxed25.py) and M26 ($26's sprites, tools/msxmiss26.py),
 # and their conversions run before the ROM step; map 7's boss bank is FAR22 (tools/mkrom.py boss_bank).
-rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx)
+# (REPRO1) What `make rom` reads under build/ beyond its phony prerequisites' outputs, each made by a file rule when it
+# is missing, so that one `make rom` in a fresh clone (arcade/robocop.zip only) builds the release's ROM: MAME's captures
+# (make frame: stage 1's palette and frame; make stagepal STAGE=N: maps 2-7's palettes; the ending's: ENDING_CAP) and
+# maps 2-7's conversions (make m27level STAGE=N for each map of M27MAPS, then make m27 boss5 once: the object targets
+# read maps 3-6's scenery). A file already there is kept: after a tool's change, run its target by hand.
+$(FRAME_CAP):
+	$(MAKE) --no-print-directory frame
+$(BUILD)/mame/stagepal%/frame_pal.bin:
+	$(MAKE) --no-print-directory stagepal STAGE=$*
+M27_LEVELS = $(foreach m,$(subst $(comma), ,$(M27MAPS)),$(M27)/stage$(m).til)
+$(M27)/stage%.til:
+	$(MAKE) --no-print-directory m27level STAGE=$*
+# maps 2-7's sets: one run of make m27 boss5 makes them all (a pattern rule's targets are made by one run of its recipe:
+# GNU make 3.81, macOS's, has no grouped targets), after every map's capture and scenery
+M27_SET = robocop_delta.bin field.bin field8.bin boom.bin gren.bin taker.bin van.bin drum.bin bike.bin boss4.bin \
+	crane.bin boss5.bin liftpic.inc presspic.inc slabpic.inc clamppic.inc cagepic.inc magnetpic.inc rifle.inc w2_tab.inc \
+	w3_tab.inc $(if $(filter 1,$(RBV)),robot5.bin robot5f.bin bomb5.bin) $(if $(M6MAP),boss6a.bin boss6c.bin) \
+	$(if $(M7MAP),kid.bin m7/enemies2.bin,enemies2.bin)
+$(addprefix %/m27/,$(M27_SET)): $(FRAME_CAP) $(foreach n,2 3 4 5 6 7,$(call STAGE_CAP,$(n))) $(M27_LEVELS)
+	$(MAKE) --no-print-directory m27 boss5
+ROM_M27 = $(if $(M27MAPS),$(M27_LEVELS) $(addprefix $(M27)/,$(M27_SET)))
+rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
@@ -518,11 +553,11 @@ boss5: images
 # Map 7's ED-209 with a missile pod ($25, tools/msxed25.py; F12b0): build/conv/ed25.bin (the blob ED7: one facing's
 # 15 cells, the other mirrored while loading), ed25.inc, ed25_tab.inc, ed25.npz and a sheet (map 1's ED-209 first:
 # the remap check reads its cells)
-ed25: ed209
+ed25: ed209 $(call STAGE_CAP,7)
 	$(VPYTHON) -I tools/msxed25.py "$(SET)" $(IMG)/maincpu.bin $(BUILD)/mame $(BUILD)/conv $(BUILD)/conv
 
 # $25's homing missile $26 and its launch flash in sprites (tools/msxmiss26.py; F12b0): build/conv/miss26.bin, .inc
-missile26: images
+missile26: images $(call STAGE_CAP,7)
 	$(VPYTHON) -I tools/msxmiss26.py "$(SET)" $(IMG)/maincpu.bin $(BUILD)/mame $(BUILD)/conv
 
 # The thrower's grenade for the play field (tools/msxgren.py): build/conv/gren.bin, .inc, .npz
@@ -546,7 +581,7 @@ sprites: images
 # their colours come out wrong).
 STAGE ?= 1
 LEVEL_DUMP = $(if $(filter 1,$(STAGE)),$(BUILD)/mame/frame,$(BUILD)/mame/stagepal$(STAGE))
-level: images
+level: images $(LEVEL_DUMP)/frame_pal.bin
 	$(VPYTHON) -I tools/levelmap.py "$(SET)" $(IMG)/maincpu.bin $(LEVEL_DUMP)/frame_pal.bin \
 		$(LEVEL_DUMP)/frame_palx.bin $(STAGE) $(BUILD)/level $(if $(filter 1,$(STAGE)),--check $(BUILD)/mame/frame/snap/robocop/0001.png)
 
@@ -715,9 +750,13 @@ proto: frame
 FRAMEAT ?= 3000
 # A stage's palette RAM as it plays (tools/mamestagepal.lua: a game started with the stage byte forced),
 # for its conversion: build/mame/stagepal<STAGE>/frame_pal.bin, frame_palx.bin and a snapshot.
+# (REPRO1) STAGEPALWAIT: the frames between the stage's start of play and the dump; maps 2-7's conversions in the
+# ROM come from dumps at 1500 (frame 1631: their stagepal.txt of 2026-11-11; the script's own default, 120, gives map
+# 2's roof light no colour of its own and m27level stops)
+STAGEPALWAIT ?= 1500
 stagepal:
 	@rm -rf $(BUILD)/mame/stagepal$(STAGE) && mkdir -p $(BUILD)/mame/stagepal$(STAGE)
-	cd $(BUILD)/mame/stagepal$(STAGE) && $(MAMEENV) MAMESTAGEPAL_STAGE=$(STAGE) $(MAME) $(MAMEHEADLESS) \
+	cd $(BUILD)/mame/stagepal$(STAGE) && $(MAMEENV) MAMESTAGEPAL_STAGE=$(STAGE) MAMESTAGEPAL_WAIT=$(STAGEPALWAIT) $(MAME) $(MAMEHEADLESS) \
 		-rompath "$(CURDIR)/arcade" -nothrottle -seconds_to_run 120 \
 		-autoboot_script "$(CURDIR)/tools/mamestagepal.lua" robocop
 
