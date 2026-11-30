@@ -54,7 +54,8 @@ edition, including the two workspace rules the user set aside for it.
 - The MSX side: MSX-AI MCP with headless openMSX (`msx_local_*`), the Panasonic FS-A1GT and FS-A1ST with
   openMSX 22's installed `gfx9000` extension. Only installed machines and extensions.
 - The turbo R reference: the MSX turbo R Technical Hand Book (ASCII; a scan, Japanese, images only) in
-  reference/MSX-turboR-Technical-Handbook (`make reference`; git-ignored, never commit it).
+  reference/MSX-turboR-Technical-Handbook (`make reference`; git-ignored, never commit it). Its English index with
+  page numbers: docs/TURBOR_HANDBOOK_INDEX.md; read it in the 10-page chunks under pages/.
 - The V9990 reference: Yamaha's V9990 datasheet (the E-version on map.grauw.nl) and openMSX's
   src/video/v9990 source, as the study cites them.
 

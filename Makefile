@@ -943,7 +943,10 @@ TRTH_URL = https://hansotten.file-hunter.com/uploads/files/MSX_turboR_technical_
 TRTH_SHA = 2f5554d639d4a475be7ccf4a8ef261e522ab30d826d1be0c84d5dbec9855fa7d
 TRTH = reference/MSX-turboR-Technical-Handbook/MSX_turboR_technical_hand_book.pdf
 .PHONY: reference
-reference: $(TRTH)
+TRTH_PAGES = reference/MSX-turboR-Technical-Handbook/pages
+reference: $(TRTH) $(TRTH_PAGES)/trth_p001-010.pdf
+$(TRTH_PAGES)/trth_p001-010.pdf: $(TRTH)
+	swift tools/trth_split.swift $(TRTH) $(TRTH_PAGES) 10
 $(TRTH):
 	@mkdir -p $(dir $@)
 	curl -sSL --max-time 900 -o $@.part "$(TRTH_URL)"
