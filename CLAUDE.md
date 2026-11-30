@@ -1,72 +1,68 @@
-# Project rules (ROBOCOP arcade → MSX2/MSX2+/turbo R port)
+# Project rules (ROBOCOP arcade → MSX turbo R + V9990 edition)
 
 The shared rules are in the workspace's CLAUDE.md (`msxports/CLAUDE.md`): preservation, credit,
 non-commercial, tools, target, conventions, working method. This file adds what is specific to this
-game.
+edition, including the two workspace rules the user set aside for it.
 
 ## Phase
-- Feasibility study, opened and done 2026-11-06. Verdict: feasible as a capped port in robocop2's
-  manner (`docs/MSX_FEASIBILITY.md`, "Verdict"). Findings about the original:
-  `docs/ARCADE_ANALYSIS.md`.
-- Port rules from the study's decisions:
-  - no coins;
-  - SCREEN 5;
-  - the number of thugs at once is one easily changed parameter (1 to start; 1-4 testable during
-    play);
-  - extra damage to RoboCop compensates it, also easy to change;
-  - no parallax: the two tile layers are joined into one picture (2026-11-06).
-- The port started 2026-11-06: plan and milestones in `docs/PORT_PLAN.md`.
-  - A lean engine of its own with robocop2's techniques and lessons. robocop2's modules are too
-    entangled to lift; self-contained parts come over when needed.
-  - Work files go to build/conv and build/rom. build/msx holds only the files sent to the user.
-- GitHub: rgmgbr/robocop-arcade-msxport, public (the user's decision; it was private from 2026-11-06).
-  - Commit each finished step.
-  - This repository is separate from robocop2's: never mix them.
+- Feasibility study done 2026-11-30 (`docs/V9990_FEASIBILITY.md`): feasible in the V9990's P1 mode.
+- The edition started 2026-11-30 as a fork of robocop-arcade-msxport's main after release 1.0.0 (6387615;
+  its code is release 1.0.0's, tag v1.0.0 = 2e1c152 there). Plan and steps: `docs/V9990_PLAN.md`.
+- The docs inherited from the fork point (RELEASE_v1.0.0.md, FULL_PORT_PLAN.md, HANDOFF.md, ITCHIO.md, ...)
+  describe the MSX2 edition: they are its history, not this edition's state.
+
+## The user's decisions (2026-11-30)
+- **The target: an MSX turbo R (its R800) with a V9990 at I/O 60h-6Fh, and nothing else.** No MSX2 or
+  MSX2+ path and no V9938/V9958 drawing; the turbo R's own V9958 shows only a message. This is the
+  user's exception to the workspace's "MSX2 baseline" rule, for this edition only.
+- **Tests in openMSX only.** The user owns no turbo R and no V9990, and real-hardware tests are out of the
+  project. The README and every release's notes say so plainly. The user validates candidates in their
+  own openMSX (FS-A1GT with the gfx9000 extension). Because openMSX does not model the V9990's waits
+  and timing, the code follows the V9990's datasheet where openMSX would not need it.
+- **This repository** is the edition's own: github.com/rgmgbr/robocop-arcade-msxport-v9990, private until
+  the user opens it. Never mix it with robocop-arcade-msxport.
+- **The HUD as in the arcade:** its layout and places over the play.
+- **The crowds: every enemy the arcade shows**, with none of the MSX2 edition's caps. Flicker stays barred
+  (zero glitches).
+- **The title screen: the MSX2 edition's, unchanged.** It is frozen.
+- **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it).
+
+## The MSX2 edition (upstream)
+- robocop-arcade-msxport (msxports/robocop-arcade) stays the edition for every MSX2, MSX2+ and turbo R.
+- This repository shares its history up to the fork point. Fixes to the shared logic come over by
+  merging or cherry-picking from the remote `upstream` (tags are not fetched). Nothing of this edition
+  goes back there unless the user asks.
 
 ## The original
 - ROBOCOP, © 1988 Data East Corporation, licensed from Ocean Software Ltd.; RoboCop TM & © 1987
   Orion Pictures Corporation (its title screen). MAME 0.289 driver `dataeast/dec0.cpp`, set
   `robocop`, "Robocop (World, revision 4)".
-- The user's set lives in `arcade/robocop.zip` (git-ignored). `make set SRC=<zip>` rebuilds an old
-  (1996) dump in MAME 0.289's layout, and `make verify` checks it. Never commit the set or anything
-  extracted from it.
+- The user's set lives in `arcade/robocop.zip` (git-ignored; a copy of robocop-arcade's). Never commit
+  the set or anything extracted from it.
 
 ## Mandatory tools
-- The arcade's code: REA MCP with the Ghidra provider, raw-binary mode.
-  - Main CPU: MC68000 (`68000:BE:32:default`), the four program ROMs interleaved.
-  - Sound CPU (Rockwell R65C02) and protection CPU (HuC6280): REA cannot decode them. REA 6.7.0's
-    6502 is NMOS only, the program uses 65C02 and Rockwell instructions, and Ghidra has no HuC6280.
-    Their listings come from MAME's own disassemblers through its debugger (`make dasm`; decided
-    2026-11-06, docs/ARCADE_ANALYSIS.md "Tools for the code").
-- The original's run time (the picture, its RAM and video state, measurements): MAME from Homebrew
-  core (`brew install homebrew/core/mame`, 0.289), headless through the Makefile and `tools/*.lua`.
-  It never replaces REA on code questions.
-- The MSX side: MSX-AI MCP with headless openMSX (`msx_local_*`).
+- The arcade's code: REA MCP with the Ghidra provider, raw-binary mode (main CPU MC68000,
+  `68000:BE:32:default`). The sound and protection CPUs' listings come from MAME's own disassemblers
+  (`make dasm`), as in robocop-arcade.
+- The original's run time: MAME 0.289 from Homebrew core, headless through the Makefile and `tools/*.lua`.
+- The MSX side: MSX-AI MCP with headless openMSX (`msx_local_*`), the Panasonic FS-A1GT and FS-A1ST with
+  openMSX 22's installed `gfx9000` extension. Only installed machines and extensions.
+- The V9990 reference: Yamaha's V9990 datasheet (the E-version on map.grauw.nl) and openMSX's
+  src/video/v9990 source, as the study cites them.
 
 ## MAME gotchas
 - Headless on macOS needs `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy` and the input providers
-  set to `none` (Makefile `MAMEENV`, `MAMEHEADLESS`). Without them MAME showed up on the user's
-  desktop. Every run carries `-seconds_to_run` as a cap.
-- Keep a Lua notifier subscription in a global. Held by a local, it is garbage-collected and the
-  callback silently stops: the first capture never ended (100 % CPU until killed).
-- When `-seconds_to_run` expires, MAME saves a snapshot of its own.
-
-## MSX-side gotchas
-- `msx_local_screenshot` decodes VRAM itself and does not model sprite mode 2's CC (OR) colours.
-  To check sprite pictures, dump VRAM, the VDP registers and the palette from openMSX and render
-  them with robocop2's `tools/msxscreen.py`, which follows openMSX's sprite logic (stage 4,
-  docs/MSX_FEASIBILITY.md).
+  set to `none` (Makefile `MAMEENV`, `MAMEHEADLESS`). Every run carries `-seconds_to_run` as a cap.
+- Keep a Lua notifier subscription in a global; held by a local, it is garbage-collected.
 
 ## Deadlines
-- Every wait has a deadline (the user's order, 2026-11-21). An agent had sat idle for a day, waiting
-  on a gate list that had never started. The rules:
-  - gate queues are waited for only with `tools/gate/gqwait.py` (tools/gate/README.md);
-  - shell waits carry a cap;
-  - the main thread runs `tools/agentwatch.py` in the background beside each agent, on the agent's
-    transcript, its clone and its gate folder. Thirty minutes with no change wakes the main thread,
-    which stops an idle agent and its openMSX.
+- Every wait has a deadline (the user's order, 2026-11-21): gate queues are waited for only with
+  `tools/gate/gqwait.py`; shell waits carry a cap; the main thread runs `tools/agentwatch.py` beside
+  each agent (thirty minutes with no change wakes it).
 
 ## Conventions
-- Names and comments: `analysis/*.sym` → `analysis/ghidra_seeds.tsv`. REA_GHIDRA_SEED_FILE points
-  at it while this is the current game.
-- Findings ledger: `docs/ARCADE_ANALYSIS.md` (verified facts apart from inferences).
+- Names and comments: `analysis/*.sym` → `analysis/ghidra_seeds.tsv` (inherited from robocop-arcade; the
+  same game). New names found here go here, and to robocop-arcade when they matter there.
+- Findings ledger: `docs/ARCADE_ANALYSIS.md` for the arcade; the V9990's facts go into
+  `docs/V9990_PLAN.md`'s ledger section, verified facts apart from inferences.
+- The ROM's files are named `ROBOCOP_ARCADE_V9990_*`, so they are never mistaken for the MSX2 edition's.
