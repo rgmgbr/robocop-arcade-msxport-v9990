@@ -1923,3 +1923,4 @@ port kid27e.asm:t7f4
 port solids.asm:sdf_free
 port solids.asm:w2d_got
 port thrower.asm:x_edf
+entry xo1          # (S1ab) msx/far13.asm x_ending: v1.0.0's voices written again, skipped when an OPL plays the tune

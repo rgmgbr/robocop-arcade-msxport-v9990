@@ -861,8 +861,12 @@ psg_mix:   equ SNDR+11         ; the PSG's mixer (register 7) the tune set
 mus_cd:    equ SNDR+12         ; ticks to the earliest record's end (msx/sound.asm mus_adv: the voices
 mus_min:   equ SNDR+13         ;   are walked only then, each mus_min shorter), and that span
 mus_chg:   equ SNDR+14         ; the voices with changes to write, voice k in bit k (mus_out runs; M1)
+opl_on:    equ SNDR+15         ; (S1ab) an OPL at C4h (msx/opl4/player.asm opl_init, every snd_init): bits 1-0
+                               ;   0 none, 1 an OPL3's FM, 2 an OPL4; bits 6-2 its wave RAM in 128 KiB blocks
 mus_v:     equ SNDR+16         ; 8 voices x 16 bytes (msx/sound.asm MV_...)
 SNDR_END:  equ mus_v+8*16
+OPLR:      equ mus_v           ; (S1ab) 128 bytes: the OPL player's state (msx/opl4/player.asm) where v1.0.0's
+                               ;   voices are: with an OPL found, v1.0.0's tunes never start (opl_on)
 SND_KEEP:  equ 0F5D2h          ; (F12c19, M7_ON) SNDR+2 to SNDR_END kept from map 7's end to the ending (msx/far2.asm
                                ; fx_restart_m, msx/far13.asm x_ending): the BIOS's BUF's last 142 bytes (F5D2h-F65Fh),
                                ; above restart's clear; FF_MP7's last 10 bytes there are dead once map 7 is over
