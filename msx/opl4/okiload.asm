@@ -22,6 +22,7 @@
 OKL_MAG:   equ 00F8h            ; the signature: 2000F8h-2000FBh
 
 x_ok_load:
+        call oi_ram             ; (S1d) the wave RAM's size into opl_on first
         ld de,06800h            ; slots 0-3 keyed off
         ld b,4
 okl0:
@@ -230,3 +231,130 @@ okl7:
 
 okl_hdr:   db 000h,0F0h,000h,0FFh,000h  ; LFO/VIB, AR/D1R, DL/D2R, RC/RR, AM
 okl_sig:   db "OKI",18                  ; the signature (the phrases' count)
+
+okl_rr:                         ; (S1d) A = the wave part's register A (oi_ram's)
+        out (07Eh),a
+        call okl_bz
+        in a,(07Fh)
+        ret
+
+oi_ram:                         ; (S1d: from msx/opl4/player.asm, the sound bank full) the wave RAM's size (from 200000h, 128 KiB a block, its mirrors in mind:
+        ld a,2                  ; the signatures written from block 15 down, each block read back from 0
+        call okl_rr               ; up, a mirror showing a later block's); its bytes kept (S1c's samples)
+        and 1Eh
+        ld (OPLR+127),a         ; (register 2 but its ID: memory access on meanwhile)
+        or 1
+        ld e,a
+        ld d,2
+        call okl_wr
+        ld hl,OPLR              ; each block's first 4 bytes kept at OPLR + 4k
+        ld c,0
+or_s:
+        call or_adr
+        ld b,4
+or_s1:
+        ld a,6
+        call okl_rr
+        ld (hl),a
+        inc hl
+        djnz or_s1
+        inc c
+        bit 4,c
+        jr z,or_s
+        ld c,15                 ; the signatures: k, k xor A5h, k
+or_w:
+        call or_adr
+        ld e,c
+        call or_wd
+        ld a,c
+        xor 0A5h
+        ld e,a
+        call or_wd
+        ld e,c
+        call or_wd
+        dec c
+        jp p,or_w
+        ld c,0                  ; read back: k, k xor A5h at its first byte or its second (a read latch)
+or_r:
+        call or_adr
+        ld a,6
+        call okl_rr
+        ld b,a
+        ld a,6
+        call okl_rr
+        ld d,a
+        ld a,6
+        call okl_rr
+        ld e,a
+        ld a,b
+        cp c
+        jr nz,or_r1
+        ld a,c
+        xor 0A5h
+        cp d
+        ld a,0
+        jr z,or_r2
+or_r1:
+        ld a,d
+        cp c
+        jr nz,or_n
+        ld a,c
+        xor 0A5h
+        cp e
+        jr nz,or_n
+        ld a,1
+or_r2:
+        ld (OPLR+126),a         ; (1: the reads lag a byte, a latch: the kept bytes from the second)
+        inc c
+        bit 4,c
+        jr z,or_r
+or_n:
+        ld a,c                  ; C = the blocks found (from 200000h on): into opl_on's bits 6-2
+        add a,a
+        add a,a
+        ld hl,opl_on
+        or (hl)
+        ld (hl),a
+        ld c,15                 ; the blocks' bytes back, from block 15 down (a mirror's last: its own)
+or_b:
+        call or_adr
+        ld a,c
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,OPLR
+        add hl,de
+        ld a,(OPLR+126)
+        add a,l
+        ld l,a
+        ld b,3
+or_b1:
+        ld e,(hl)
+        call or_wd
+        inc hl
+        djnz or_b1
+        dec c
+        jp p,or_b
+        ld a,(OPLR+127)         ; memory access off
+        ld e,a
+        ld d,2
+        jp okl_wr
+or_adr:                         ; the wave part's address: block C's first byte (200000h + C x 20000h)
+        ld a,c
+        add a,a
+        add a,20h
+        ld e,a
+        ld d,3
+        call okl_wr
+        ld de,0400h
+        call okl_wr
+        ld de,0500h
+        jp okl_wr
+or_wd:                          ; a byte E to the wave memory (register 6: the address goes on)
+        push de
+        ld d,6
+        call okl_wr
+        pop de
+        ret
+

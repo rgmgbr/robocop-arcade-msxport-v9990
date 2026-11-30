@@ -275,8 +275,8 @@ def items_ch(ticks):
     return items
 
 
-def ftable(tunes):
-    fs = set()
+def ftable(tunes, extra=()):
+    fs = set(extra)
     for cmd, (ticks, init, per) in tunes.items():
         a, b = [init.get(0xA0 + c, 0) for c in range(9)], [init.get(0xB0 + c, 0) for c in range(9)]
         fs.update(a[c] | (b[c] & 3) << 8 for c in range(9))
@@ -292,10 +292,47 @@ def ftable(tunes):
     return sorted(fs)
 
 
+def chan_rows(part, c, st, extra=None):
+    """A channel's writes a tick (bytes); (S1d) operator 1's TL in a CNT 1 channel (both operators carriers) as
+    0Bh (the player adds the voices' level offset), written again when the CNT changes; extra: bank 1's writes."""
+    rows = []
+    for k, ws in enumerate(part):
+        row = []
+        for t in ws:
+            if chan_of(t) != c:
+                continue
+            b = cw(t)
+            if b[0] == 2:
+                st["tl1"] = b[1]
+                if st["cnt"]:
+                    b = bytes((0x0B, b[1]))
+            row.append(b)
+            if b[0] == 8 and (b[1] & 1) != st["cnt"]:
+                st["cnt"] = b[1] & 1
+                if "tl1" in st:
+                    row.append(bytes((0x0B if st["cnt"] else 2, st["tl1"])))
+        rows.append(row + (extra[k] if extra else []))
+    return rows
+
+
+def b1_bytes(toks, fidx):
+    """(S1d) bank-1 tokens of tools/opl4/opnvoice.py: 09h r v, 0Ah r v (a carrier's TL), 0Ch-0Eh kb i (a voice's
+    key and block, F-number i of the table)."""
+    return [bytes((0x0C + t[1], t[2], fidx[t[3]])) if t[0] == "f" else bytes((9 if t[0] == "r" else 0x0A, t[1], t[2]))
+            for t in toks]
+
+
 def build(cap, out_dir):
+    import opnvoice
     ev, cmds = parse(cap)
     tunes = tune_ticks(ev, cmds)
-    ftab = ftable(tunes)
+    b1 = {}                             # (S1d) the YM2203's voices: bank-1 tokens a tick, the state at the loop
+    for cmd, t0, tick0, irq0, seg, j in segments(ev, cmds):
+        if cmd in opnvoice.OPN_TUNES and cmd in tunes and cmd not in b1:
+            first = [e for e in seg if e[4] == "opl"][0][2]
+            I, L = find_loop(cmd, tunes[cmd][0])
+            b1[cmd] = opnvoice.tune_ticks(seg, first, len(tunes[cmd][0]), cmd, I if L else None)
+    ftab = ftable(tunes, {t[3] for tt, stt in b1.values() for ws in tt + [stt or []] for t in ws if t[0] == "f"})
     if len(ftab) > 256:
         sys.exit(f"{len(ftab)} F-numbers: over the table's 256")
     fidx = {f: i for i, f in enumerate(ftab)}
@@ -326,10 +363,18 @@ def build(cap, out_dir):
                     del enc.st[k]
             lw = [enc.tick(ws) for ws in ticks[I:end]]
         starts, loops, raw = [], [], 0
+        host = min(range(9), key=lambda c: sum(1 for ws in tw + lw for t in ws if chan_of(t) == c))
+        ex = [[[bytes((0x0C + v, 0, 0)) for v in range(3)]] + [[] for _ in tw[1:]]] + ([[[] for _ in lw]] if L else [])
+        if cmd in b1:                   # (S1d) bank 1's writes in the quietest channel's stream
+            bt, bst = b1[cmd]
+            ex[0] = [ex[0][k] + b1_bytes(bt[k], fidx) for k in range(len(tw))]
+            if L:
+                ex[1] = [(b1_bytes(bst, fidx) if k == 0 else []) + b1_bytes(bt[I + k], fidx) for k in range(len(lw))]
         for c in range(9):
             parts = []
-            for part in ([tw, lw] if L else [tw]):
-                its = items_ch([[cw(t) for t in ws if chan_of(t) == c] for ws in part])
+            st = {"cnt": 0}
+            for pi, part in enumerate([tw, lw] if L else [tw]):
+                its = items_ch(chan_rows(part, c, st, ex[pi] if c == host else None))
                 raw += sum(map(len, its))
                 for it in its:
                     lz.items_by_id[lz.ids.setdefault(it, len(lz.ids))] = it
@@ -425,6 +470,11 @@ def decode(blob, ftab, start, loop, nticks):
                 if k <= 8:
                     st[k] = blob[p + 1]
                     p += 2
+                elif k == 0x0B:                 # (S1d) operator 1's TL, a carrier's
+                    st[2] = blob[p + 1]
+                    p += 2
+                elif k < 0xE0:                  # (S1d) bank 1's writes: not the YM3812's
+                    p += 3
                 elif k >= 0xF0:
                     st["kb"], st["f"] = (k & 15) << 2, ftab[blob[p + 1]]
                     p += 2
