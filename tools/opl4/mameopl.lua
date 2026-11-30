@@ -7,7 +7,9 @@
 -- tempo ($04:$03) to the accumulator ($02:$01); a carry is a sequencer tick ($8342). Counted here at
 -- each re-arm, before the handler adds (tools/mamesound.lua's rule). The timer writes (registers 2
 -- and 4) are counted, not logged.
--- MAMEOPL_LIST: "cmd:seconds,..." (hex command, decimal seconds).
+-- MAMEOPL_LIST: "cmd:seconds,..." (hex command, decimal seconds); "+cmd:seconds" sends the command
+-- right after the previous one's time, without the $01 and the silence (S1a: the fades $C2-$DE over a
+-- playing tune, as task_01 sends them).
 -- Lines: time irq tick carry chip offset data, carry 1 when the write's IRQ is a tick's (its re-arm
 -- carried), 0 in another IRQ or in the NMI; "cmd" lines: time irq tick 0 cmd 0 command.
 local list = os.getenv("MAMEOPL_LIST") or "33:10"
@@ -18,8 +20,8 @@ log:write("# time irq tick carry chip offset data (opn = YM2203, opl = YM3812, o
 
 local steps = {}
 for item in string.gmatch(list, "[^,]+") do
-  local c, s = string.match(item, "^(%x+):([%d.]+)$")
-  steps[#steps + 1] = {cmd = tonumber(c, 16), secs = tonumber(s)}
+  local plus, c, s = string.match(item, "^(%+?)(%x+):([%d.]+)$")
+  steps[#steps + 1] = {cmd = tonumber(c, 16), secs = tonumber(s), chain = (plus == "+")}
 end
 
 local inject = false
@@ -77,6 +79,11 @@ mameopl_frame = emu.add_machine_frame_notifier(function()
     if k > #steps then
       log:close()
       manager.machine:exit()
+      return
+    end
+    if steps[k].chain then
+      send(steps[k].cmd)
+      due = now + steps[k].secs
       return
     end
     send(0x01)

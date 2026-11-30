@@ -402,7 +402,7 @@ M27_SET = robocop_delta.bin field.bin field8.bin boom.bin gren.bin taker.bin van
 $(addprefix %/m27/,$(M27_SET)): $(FRAME_CAP) $(foreach n,2 3 4 5 6 7,$(call STAGE_CAP,$(n))) $(M27_LEVELS)
 	$(MAKE) --no-print-directory m27 boss5
 ROM_M27 = $(if $(M27MAPS),$(M27_LEVELS) $(addprefix $(M27)/,$(M27_SET)))
-rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27)
+rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4music front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
@@ -421,7 +421,7 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx fron
 		--blob GN=$(BUILD)/conv/gren.bin \
 		--blob BIKE=$(BUILD)/conv/bike.bin \
 		--blob SPN=$(BUILD)/rom/spawn1.bin \
-		--ram2 msx/ram2.asm --ramx msx/ramx.asm --far msx/far.asm --far msx/far2.asm --far msx/far3.asm --far msx/far4.asm --far msx/far5.asm --far msx/far6.asm --far msx/far7.asm --far msx/far8.asm --far msx/far9.asm --far msx/far10.asm --far msx/far11.asm --far msx/far12.asm --far msx/far13.asm --far msx/far14.asm --far msx/far15.asm --far msx/far16.asm --far msx/far17.asm --far msx/far18.asm --far msx/far19.asm $(if $(filter 1,$(M6_ON)),--far msx/far20.asm --far msx/far21.asm,--far - --far -) --far msx/far22.asm --far msx/far23.asm --far msx/far24.asm --far msx/far25.asm --far msx/far26.asm $(if $(filter 1,$(RBV)),--far msx/far27.asm,$(if $(filter 1,$(M6_ON)),--far -)) $(if $(filter 1,$(M6_ON)),--far msx/far28.asm --far msx/far29.asm) --snd msx/sound.asm --sfx $(BUILD)/conv/sfx.bin \
+		--ram2 msx/ram2.asm --ramx msx/ramx.asm --far msx/far.asm --far msx/far2.asm --far msx/far3.asm --far msx/far4.asm --far msx/far5.asm --far msx/far6.asm --far msx/far7.asm --far msx/far8.asm --far msx/far9.asm --far msx/far10.asm --far msx/far11.asm --far msx/far12.asm --far msx/far13.asm --far msx/far14.asm --far msx/far15.asm --far msx/far16.asm --far msx/far17.asm --far msx/far18.asm --far msx/far19.asm $(if $(filter 1,$(M6_ON)),--far msx/far20.asm --far msx/far21.asm,--far - --far -) --far msx/far22.asm --far msx/far23.asm --far msx/far24.asm --far msx/far25.asm --far msx/far26.asm $(if $(filter 1,$(RBV)),--far msx/far27.asm,$(if $(filter 1,$(M6_ON)),--far -)) $(if $(filter 1,$(M6_ON)),--far msx/far28.asm --far msx/far29.asm) --snd msx/sound.asm --sfx $(BUILD)/conv/sfx.bin --opl $(BUILD)/conv/opl4.bin \
 		--blobhi TITLE=$(BUILD)/conv/title.bin --blobhi STORY=$(BUILD)/conv/story_z.bin \
 		--blobhi BPP=$(BUILD)/conv/bpp_z.bin --blobhi BPD=$(BUILD)/conv/bp_data.bin \
 		--blobhi FILM1=$(BUILD)/conv/film1.bin --blobhi FILM2=$(BUILD)/conv/film2.bin \
@@ -962,6 +962,22 @@ opl4cap:
 	@rm -rf $(BUILD)/opl4/cap && mkdir -p $(BUILD)/opl4/cap
 	cd $(BUILD)/opl4/cap && $(MAMEENV) MAMEOPL_LIST="$(OPL4LIST)" $(MAME) $(MAMEHEADLESS) -rompath "$(CURDIR)/arcade" -nothrottle \
 		-samplerate 44100 -wavwrite opl.wav -seconds_to_run 1200 -autoboot_script "$(CURDIR)/tools/opl4/mameopl.lua" robocop > run.log 2>&1
+
+# S1a (docs/OPL4_STUDY.md section 8): the tunes the port plays (msx/sound.asm's mus_q 1-10: $33, $38, $32,
+# $3C, $31, $35, $37, $3A, $39, $3D), each alone and long enough for its loop to show twice ($37's is 6240
+# ticks), then stage 1's tune faded as task_01 does ($C2-$DE every 2 of the 68000's frames, then $C0):
+# $(BUILD)/opl4/tunes/opl.txt and opl.wav. About 760 s of emulated time, capped.
+OPL4TUNES ?= 33:80,38:24,32:12,3C:6,31:32,35:100,37:250,3A:45,39:120,3D:30,33:8,$(shell python3 -c "print(','.join('+%02X:0.0348' % c for c in range(0xC2, 0xDE, 2)))"),+DE:3,+C0:3
+.PHONY: opl4tunes opl4music
+opl4tunes: $(BUILD)/opl4/tunes/opl.txt
+$(BUILD)/opl4/tunes/opl.txt: tools/opl4/mameopl.lua
+	@rm -rf $(BUILD)/opl4/tunes && mkdir -p $(BUILD)/opl4/tunes
+	cd $(BUILD)/opl4/tunes && $(MAMEENV) MAMEOPL_LIST="$(OPL4TUNES)" $(MAME) $(MAMEHEADLESS) -rompath "$(CURDIR)/arcade" -nothrottle \
+		-samplerate 44100 -wavwrite opl.wav -seconds_to_run 1200 -autoboot_script "$(CURDIR)/tools/opl4/mameopl.lua" robocop > run.log 2>&1
+# S1a: the tunes' streams for the OPL4's FM or an OPL3's (tools/opl4/opl4music.py, checked tick by tick against
+# the capture): $(BUILD)/conv/opl4.bin (blob OPL, placed by tools/mkrom.py --opl) and opl4_tab.inc (the F-numbers)
+opl4music: $(BUILD)/opl4/tunes/opl.txt
+	$(PYTHON) -I tools/opl4/opl4music.py build $(BUILD)/opl4/tunes/opl.txt $(BUILD)/conv
 
 # The OPL4 study's probe ROM (msx/opl4/probe.asm, 32 KiB, for openMSX's FS-A1GT with an OPL4 or the OPL3
 # cartridge): tune $33's first $(OPL4PROBE_S) s from `make opl4cap` and OKI phrase $(OPL4PHRASE), made by

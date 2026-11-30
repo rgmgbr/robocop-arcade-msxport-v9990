@@ -41,6 +41,7 @@ j_pcm_line:  jp x_pcm_line
 j_pcm_split: jp x_pcm_split
 j_en_snd:    jp x_en_snd
 j_pcm_front: jp x_pcm_front
+j_opl_res:   jp x_opl_res        ; (S1ab, msx/opl4/player.asm)
 
 SCC_WAVE:   equ 09800h          ; 32 bytes a channel (channels 0-3; 4 plays 3's)
 SCC_FREQ:   equ 09880h          ; 2 bytes a channel: the period's low 8 bits, its high 4
@@ -106,6 +107,7 @@ si_clr2:
         ld (hl),0
         inc hl
         djnz si_clr2
+        call opl_init           ; (S1ab) an OPL4 or an OPL3 at C4h (msx/opl4/player.asm)
         ld hl,ps_init           ; the effects' slot: SCC channel 2
         ld de,pcm_s+PS_CH
         ld bc,4
@@ -161,6 +163,9 @@ x_snd_tick:                       ; (snd_isr, every VBL, interrupts off; bank 3F
         push de
         ld a,01Fh               ; (the channels on again every VBL: a store the MSX Pico+'s SCC missed
         ld (SCC_ON),a           ; must not keep them silent, robocop2's rule)
+        ld a,(opl_on)           ; (S1ab) an OPL4 or an OPL3 at C4h: the tunes are its (msx/opl4/player.asm)
+        or a
+        jr nz,stk_opl
         ld a,(mus_q)
         or a
         call nz,mus_cmd
@@ -184,6 +189,11 @@ stk_x:
         pop de
         pop ix
         ret
+stk_opl:
+        push iy
+        call opl_tick
+        pop iy
+        jr stk_x
 
 ; --- a request (mus_q): A = 1-MUS_TUNES a tune from its start, MQ_FADE the fade, MQ_STOP silence
 mus_cmd:
@@ -1287,6 +1297,9 @@ ps_free:                        ; silent; its channels the music's again (their 
         ld hl,pcm_own
         and (hl)
         ld (hl),a
+        ld a,(opl_on)           ; (S1ab) with an OPL, mus_v is its player's
+        or a
+        ret nz
         push ix
         ld ix,mus_v
         ld b,8
@@ -1559,6 +1572,9 @@ syn_psg_off:                    ; voice A back to the music if lent: silent, the
         out (PSG_W),a
         ld a,14
         out (PSG_A),a
+        ld a,(opl_on)           ; (S1ab) with an OPL, mus_v is its player's
+        or a
+        ret nz
         push ix
         ld ix,mus_v
         ld b,8
@@ -2175,6 +2191,7 @@ pcm_schfp:                      ; 50 Hz (313 lines): the VBL, lines 250, 2, 66, 
         db 66,0
         db 14,250
 
+        include "opl4/player.asm" ; (S1ab) the OPL4's FM: opl_init, opl_tick, opl_res
         include "music_tab.inc"  ; (mus_tab: here, after the code; before the org it came first)
         include "sfx_tab.inc"    ; (sfx_tab, tools/msxsfx.py)
 SFX_TAB_END:
@@ -2185,4 +2202,7 @@ SFX_TAB_END:
 SND_END:
         if SND_END > 09800h
         error "msx/sound.asm: over 97FFh (the SCC's registers from 9800h)"
+        endif
+        if $ > OP_PGT
+        error "msx/sound.asm: the sound bank reaches the OPL pages' table (97C0h)"
         endif
