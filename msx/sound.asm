@@ -1906,6 +1906,11 @@ pcm_req:
         ret z
 pq_cmd:
         ld c,a
+        ld a,(opl_on)           ; (S1c) an OPL4 with wave RAM: the OKI's phrases on its wavetable
+        cp 6                    ;   (msx/opl4/oki.asm ok_cmd; the other commands back at pq_c1)
+        jp nc,ok_cmd
+pq_c1:
+        ld a,c
         sub 048h
         cp 2
         jr nc,pq_row            ; (not a cry $48, $49)

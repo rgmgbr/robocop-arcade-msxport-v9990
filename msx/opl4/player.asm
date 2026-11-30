@@ -138,6 +138,12 @@ oi_di:
         ld a,2
         ld (opl_on),a
         call oi_ram
+        push ix                 ; (S1c) the slots of the OKI's voices silent, its phrases into the wave RAM once
+        ld ix,sfx_tab+8*03Eh    ;   (msx/opl4/okiload.asm in FAR16: release 1.0.0's PCM, sfx_tab's rows)
+        ld a,FAR16_BANK
+        ld hl,okl16
+        call fx_far
+        pop ix
 oi_fm:
         ld de,0100h             ; (the OPL3's test register) 0, BDh 0 (no rhythm), 08h 0
         call fm_w
@@ -840,4 +846,5 @@ owr3:
 
 op_o1:  db 0,1,2,8,9,10,16,17,18    ; each channel's operator 1 (operator 2: 3 more)
 
+        include "opl4/oki.asm"      ; (S1c) the OKI's phrases on the wavetable: ok_cmd, oki_tab
         include "opl4_tab.inc"      ; tools/opl4/opl4music.py: OPL_TUNES, op_ft4, op_ft3

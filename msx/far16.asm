@@ -15,11 +15,15 @@ j_pm_bmo16:  jp x_pm_bmo16      ; (F7t3h) the explosion's picture over a press's
 j_bmq16:     jp x_bmq16         ; (F7t3h) msx/boom.asm bm_tick: may a request be taken now (below)
 j_edv16:     jp ed_voice        ; (FIX49) msx/ed209.asm ed_fight's voice, moved here for FAR's room
 j_gbm16:     jp x_gbm16         ; (MAG6) msx/gren.asm gj44-gj46: a grenade's union and the crates' explosion's box (below)
+j_okl16:     jp x_ok_load       ; (S1c) msx/opl4/player.asm opl_init: the OKI's slots silent, its phrases into an OPL4's wave RAM
         if j_edv16-edv16
         error "msx/far16.asm: j_edv16 is not msx/equ.inc's edv16"
         endif
         if j_gbm16-gbm16
         error "msx/far16.asm: j_gbm16 is not msx/equ.inc's gbm16"
+        endif
+        if j_okl16-okl16
+        error "msx/far16.asm: j_okl16 is not msx/equ.inc's okl16"
         endif
         include "press_ram.inc"
         include "gren_ram.inc"  ; (MAG6: the grenade job's union, gn_ux-gn_uh)
@@ -448,3 +452,8 @@ gbc2:
 gbc_no:
         scf
         ret
+
+        include "opl4/okiload.asm" ; (S1c) x_ok_load: the OKI's phrases into an OPL4's wave RAM (j_okl16)
+        if $ > 0B800h
+        error "msx/far16.asm: code at B800h on (the MSX Pico+ rule: x_ok_load runs with bank 3Fh at 9000h)"
+        endif

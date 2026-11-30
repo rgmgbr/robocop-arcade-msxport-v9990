@@ -109,8 +109,8 @@ Yamaha's datasheet is cited through openMSX's comments (its waits); its own text
   the first's in its low, byte 2 the second's 11-4) or 16 bits (big-endian); a 4 MiB address space. Tones 0-383 have their
   12-byte headers in the ROM at 0, tones 384-511 at register 2's base x 512 KiB (4: 200000h, the RAM's
   start). A header: the format and a 22-bit start, the loop and the end (16 bits, the end stored negated:
-  a tone is at most 65,536 samples), then LFO/VIB, AR/D1R, DL/D2R, RC/RR, AM. Pitch: 44,100 Hz x 2^OCT x
-  (1024 + FN) / 1024.
+  a tone is at most 65,536 samples), then LFO/VIB, AR/D1R, DL/D2R, RC/RR, AM. Pitch: 44,100 Hz x 2^(OCT-1) x
+  (1024 + FN) / 1024 (S1c, V in openMSX: its calcStep; the study had 2^OCT, an octave high).
 - **The memory** (MSXMoonSound.cc): the YRW801 ROM (2 MiB, Yamaha's General MIDI samples) at 000000h,
   the RAM from 200000h: 128 KiB (one chip), 256, 512, 640 (512 + 128), 1024 or 2048 KiB. openMSX's
   default is 512 KiB, moonsound.xml sets 640 KiB.
@@ -188,7 +188,7 @@ prefers. The YM2203's SSG stays on the PSG, as in v1.0.0.
 | all | 64,704 | 129,408 | 17.08 |
 
 - The OKI runs at 1 MHz / 132 = 7,575.8 Hz (MAME's -listxml: 1,000,000 Hz, pin 7 high). On the wavetable
-  OCT -3, FN 383: 7,574.4 Hz (-0.3 cents). The longest phrase (27,776 samples) fits a tone's 65,536.
+  OCT -2, FN 383: 7,574.4 Hz (-0.3 cents). The longest phrase (27,776 samples) fits a tone's 65,536.
 - The ADPCM decodes to 12-bit samples (tools/opl4/opl4cap.py `oki_decode`, MAME's algorithm): phrase 10
   against MAME's output of $48 correlates 0.9999 (V). As PCM: 8-bit 129,408 B (126.4 KiB), 12-bit 194,112 B
   (189.6 KiB, exact), 16-bit 258,816 B (252.8 KiB).
