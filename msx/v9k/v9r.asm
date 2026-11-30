@@ -27,7 +27,7 @@ V9_STAT:   equ 65h
 V9_INT:    equ 66h
 V9_SYS:    equ 67h
 
-KEYMAP:    equ 2000h            ; 4 x V9_NCELL: a cell's slot + 1 by (cell id x 4 + flips) (0: none)
+KEYMAP:    equ 2000h            ; V9_NKEY: a key's slot + 1 (the store index; 0: none)
 SLOTKEY:   equ 3100h            ; 2 x 256: each slot's key (FFFFh none)
 SLOTPIC:   equ 3300h            ; 256: the picture that last used each slot
 SATBUF:    equ 3400h            ; 125 x 4: the next sprite table
@@ -38,7 +38,8 @@ HUDM:      equ 38A0h            ; a block's banks (bit 0: bank 0's cell, bit 1: 
 RING_F:    equ 3A00h            ; 64: the world column (low byte) each ring column of layer A holds (FFh none)
 RING_B:    equ 3A40h            ; 64: layer B's
 SWRAM:     equ 3A80h            ; the swaps' runs (copied from the head: blank, mid, low)
-CELLBUF:   equ 3C00h            ; 128: a cell being uploaded
+CELLBUF:   equ 3C00h            ; 128: a HUD cell being uploaded
+CMDB:      equ 3C80h            ; (K3f) 21: LMMM's R#32-R#52 (SX, SY, DX, DY, NX, NY, ARG, LOP, mask, FC, BC, OP)
 NSWAP:     equ 3E00h            ; 256: each byte with its nibbles swapped (a mirrored cell's pixels)
 LINECNT:   equ 3D00h            ; 256: the sprites on each line of the next table
 VARS9:     equ 3900h
@@ -65,7 +66,7 @@ v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the 
 cblob:     equ VARS9+34         ; 3: the cell blobs' first banks
 v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
 pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
-flipk:     equ VARS9+40         ; the flips of the cell cell_up loads
+flipk:     equ VARS9+40         ; the flips of the cell cell_send loads
 hmask:     equ VARS9+41         ; the banks a HUD block's cells use
 cqw:       equ VARS9+42         ; (cols_queue) the world column, the data's, the layer's flag
 cqd:       equ VARS9+43
@@ -74,20 +75,26 @@ GLY4:      equ VARS9+48         ; 4: a HUD block's glyphs
 hud_chg:   equ VARS9+52         ; (K3e) a HUD block changed this picture
 hud_ok:    equ VARS9+53         ; (K3e) HSAT and HLINE hold the HUD's last build (0 at a round's start)
 hud_n:     equ VARS9+54         ; (K3e) its table entries
+dsth:      equ VARS9+56         ; (K3f) cell_send's place, A18-16
 HSAT:      equ 2F80h            ; (K3e) 4 x 2 x V9_NBLK: the HUD's part of the table (after KEYMAP)
 HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
-        if (KEYMAP+4*V9_NCELL+4 > HSAT) | (HSAT+8*V9_NBLK > SLOTKEY)
+        if (KEYMAP+V9_NKEY+4 > HSAT) | (HSAT+8*V9_NBLK > SLOTKEY)
         error "msx/v9k/v9r.asm: HSAT overlaps KEYMAP or SLOTKEY"
         endif
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 3                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+V9_TESTID: equ 4                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
 ED_FACE:   equ tc_slot+5
 ED_GF:     equ tc_slot+13
+ED_SM:     equ tc_slot+46       ; (K3f) its smoke's frame 1-4 (+$43; 0 none: msx/ed209.asm ex_sm)
+VBM_ON:     equ ERAM_END+2       ; (K3f) the crates' explosion (msx/boom.asm, ED-209's bytes before it comes): 2 shown
+VBM_X:      equ ERAM_END+3       ; word: its box's map x
+VBM_YB:     equ ERAM_END+5       ; its box's page line
+VBM_F:      equ ERAM_END+7       ; its picture 1-6
 
         org 0100h
         jp v9_init              ; 0100h
@@ -190,6 +197,11 @@ vin1:   ld c,a
         ld e,4
         call blob_up
         call sat_hide
+        ld hl,lmmm_t            ; (K3f) LMMM's constant registers, then the store
+        ld de,CMDB
+        ld bc,21
+        ldir
+        call st_load
         ld a,(cur8)
         jp map8
 
@@ -280,7 +292,7 @@ v9_stop:                        ; (restart, interrupts off) the V9990's interrup
 v9_round:                       ; (isr_install, interrupts off) the round's first picture: the cache empty, the
         ld hl,KEYMAP            ; rings filled at the camera, the display and the interrupts on
         ld de,KEYMAP+1
-        ld bc,4*V9_NCELL+4
+        ld bc,V9_NKEY+4
         ld (hl),0
         ldir
         ld hl,SLOTKEY
@@ -697,8 +709,11 @@ vp1:    push ix
         call obj_robo
         call obj_bullets
         call obj_slots
+        call obj_boom
+        call obj_crates
         call obj_ed
         call sat_close
+        call ce_wait            ; (K3f) the last cell copied
         ld hl,(v9_npic)
         inc hl
         ld (v9_npic),hl
@@ -897,19 +912,11 @@ pr3:    ld a,l
         ret
 
 ; --- the cache: A:HL... key = cell id x 4 + flips; returns A = the slot (CY: none free)
-slot_of:                        ; DE = the piece's word (cell id 0-0FFFh, bit 15 flip X, bit 14 flip Y)
+slot_of:                        ; DE = the piece's word (K3f: its key, the store index 0-0FFFh; bit 12 bank 3, 13 the flash)
         ld a,d
         and 0Fh
         ld h,a
-        ld l,e                  ; HL = the id
-        add hl,hl
-        add hl,hl
-        ld a,d
-        rlca
-        rlca
-        and 3                   ; flips: bit 1 X, bit 0 Y
-        or l
-        ld l,a                  ; HL = the key
+        ld l,e                  ; HL = the key
         ld (tmpw),hl
         push de
         ld de,KEYMAP
@@ -993,9 +1000,156 @@ so4:    pop hl
         or a
         ret
 
-cell_up:                        ; A = the slot, (tmpw) = the key: the cell from its blob straight into VRAM, flipped as it
-                                ; goes (K3e: no copy through CELLBUF; uploads happen only while v9_ready is 0)
+cell_up:                        ; (K3f) A = the slot, (tmpw) = the key: the cell copied from the store into the slot by the
+        ld c,a                  ; command engine (LMMM, CE 0 first; R#52 last); only while v9_ready is 0. A key past the
+        ld hl,(tmpw)            ; store (V9_NSTORE on): the CPU's upload, as K3e's
+        ld de,V9_NSTORE
+        or a
+        sbc hl,de
+        jr nc,cu_cpu
+        ld a,c
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (CMDB+4),a           ; DX = (slot mod 16) x 16
+        ld a,c
+        and 0F0h
+        ld l,a
+        ld h,0
+        ld de,1536
+        add hl,de
+        ld (CMDB+6),hl          ; DY = 1536 + (slot / 16) x 16 (30000h)
+        ld hl,(tmpw)
+        ld a,l
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (CMDB),a             ; SX = (key mod 16) x 16
+        call st_line
+        ld (CMDB+2),hl          ; SY = the key's store line
+        call ce_wait
+        ld hl,CMDB
+        ld a,i                  ; the run whole (the interrupts' state kept)
         push af
+        di
+        ld a,32
+        out (V9_SEL),a
+        ld bc,21*256+V9_REG
+        otir
+        pop af
+        ret po
+        ei
+        ret
+cu_cpu: ld a,c                  ; the slot's place: 30000h + (slot mod 16) x 8 + (slot / 16) x 2048
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld a,c
+        and 0F0h
+        rrca
+        ld d,a
+        ld a,3
+        ld (dsth),a
+        push de
+        ld hl,(tmpw)
+        call st_key             ; (tmpw) = the cell id x 4 + flips
+        pop de
+        jp cell_send
+st_key:                         ; HL = a key: (tmpw) = its cell id x 4 + flips (STKEY, from the head's bank V9_STK_B)
+        add hl,hl
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,HEAD+V9_STK_B
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld (tmpw),de
+        ret
+ce_wait:                        ; (K3f) the command engine idle (CE, P#5 bit 0), a capped wait
+        ld bc,0
+cew1:   in a,(V9_STAT)
+        rrca
+        ret nc
+        dec bc
+        ld a,b
+        or c
+        jr nz,cew1
+        ret
+st_line:                        ; (K3f) HL = a key: HL = its store line (rows of 16 from V9_ST_Y1, then from 1792)
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        cp V9_ST_R1
+        jr c,stl1
+        sub V9_ST_R1
+        ld l,a
+        ld de,1792
+        jr stl2
+stl1:   ld de,V9_ST_Y1
+stl2:   ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de
+        ret
+st_load:                        ; (K3f, power-on) every key's cell from its blob into its store place, flipped as it goes
+        ld hl,0
+stld1:  push hl
+        call st_key
+        pop hl
+        push hl
+        ld a,l
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        push af                 ; its x in bytes
+        call st_line
+        xor a                   ; the address = line x 128: A18-16 = line / 512
+        srl h
+        rr l
+        rra
+        ld d,l
+        ld e,a
+        ld a,h
+        ld (dsth),a
+        pop af
+        or e
+        ld e,a
+        call cell_send
+        pop hl
+        inc hl
+        ld a,l
+        cp V9_NSTORE & 0FFh
+        jr nz,stld1
+        ld a,h
+        cp V9_NSTORE / 256
+        jr nz,stld1
+        ret
+
+cell_send:                      ; (tmpw) = cell id x 4 + flips, (dsth):DE = the place's first line: the cell from its blob,
+        push de                 ; flipped as it goes (K3e's upload; the interrupts' state kept)
         ld hl,(tmpw)
         ld a,l
         and 3
@@ -1039,18 +1193,7 @@ cell_up:                        ; A = the slot, (tmpw) = the key: the cell from 
         add hl,hl               ; x 128
         ld de,08000h
         add hl,de
-        pop af                  ; the slot's place: 30000h + (slot mod 16) x 8 + (slot / 16) x 2048
-        ld e,a
-        and 0Fh
-        add a,a
-        add a,a
-        add a,a
-        ld c,a
-        ld a,e
-        and 0F0h
-        rrca
-        ld d,a
-        ld e,c                  ; DE = its first line (A18-16 = 3)
+        pop de                  ; DE = its first line
         ld a,(flipk)
         rrca
         jr nc,cu_y0
@@ -1064,16 +1207,8 @@ cell_up:                        ; A = the slot, (tmpw) = the key: the cell from 
         inc d
 cu_y0:  ld b,16
 cu_ln:  push bc
-        di                      ; the line's VRAM address, the run whole
-        xor a
-        out (V9_SEL),a
-        ld a,e
-        out (V9_REG),a
-        ld a,d
-        out (V9_REG),a
-        ld a,3
-        out (V9_REG),a
-        ei
+        ld a,(dsth)             ; the line's VRAM address, the run whole
+        call wadr_x
         ld a,(flipk)
         bit 1,a
         jr nz,cu_fx
@@ -1109,6 +1244,11 @@ cu_up:  sub 128
 cu_n2:  pop bc
         djnz cu_ln
         ret
+
+lmmm_t: dw 0, 0, 0, 0, 16, 16    ; (K3f) LMMM in P1 (layer A's space: a line is 128 bytes): SX, SY, DX, DY, NX, NY,
+        db 0, 0Ch               ; ARG, LOP (0Ch: WC = SC), the write mask, FC, BC, OP (40h LMMM)
+        dw 0FFFFh, 0, 0
+        db 40h
 
 cell_vram:
         ld e,a
@@ -1359,10 +1499,17 @@ os_one: ld a,(ix+0)
         ld a,(hl)
         bit 7,a
         jr z,os_miss
-        ld b,0                  ; B = 1: +$13 12's pictures
+        ld b,0                  ; B = 1: +$13 12's pictures (K3f: 2nf, a hit's flash, +$2B: palette 15's)
         rrca
         jr nc,os1
-        ld a,(ix+en_pal-en_on)
+        ld a,(ix+en_flash-en_on)
+        or a
+        jr z,os0
+        ld a,c
+        add a,a
+        ld b,a
+        jr os1
+os0:    ld a,(ix+en_pal-en_on)
         cp 12
         jr nz,os1
         ld b,c
@@ -1423,7 +1570,115 @@ os_miss:
         ld (v9_miss),hl
         ret
 
-obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its gun over its body
+obj_boom:                       ; (K3f) the crates' explosion before ED-209 comes (msx/boom.asm: bm_on 2, bm_f 1-6): the
+        ld a,(ED_PH)            ; arcade's $0E at its place (x, y + 24) = the box's less BM_DX, BM_DY
+        or a
+        ret nz
+        ld a,(VBM_ON)
+        cp 2
+        ret nz
+        ld a,(VBM_F)
+        dec a
+        cp 6
+        ret nc
+        push af
+        ld a,(VBM_YB)
+        ld l,a
+        ld h,0
+        ld de,-V9_BM_DY
+        add hl,de
+        ex de,hl
+        ld hl,(VBM_X)
+        ld bc,WORLD_X0-V9_BM_DX
+        add hl,bc
+        call anchor
+        pop af                  ; its record: V9_EXPL_BASE + (f - 1) x 6 (kind 0, facing 0)
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        add hl,hl
+        ld de,V9_EXPL_BASE
+        add hl,de
+        jp ent_rec
+
+obj_crates:                     ; (K3f) map 1's crates and pickups (msx/crates.asm cr_st, the pickup's blink as its cts1)
+        ld a,(st_map)
+        dec a
+        ret nz
+        ld c,0                  ; C = the stack
+ocr1:   ld a,c
+        cp V9_NCR
+        ret nc
+        push bc
+        ld hl,cr_st
+        ld b,0
+        add hl,bc
+        ld a,(hl)
+        ld (blk_k),a            ; its state: bit 0 the top crate, 1 the lower, 2 the pickup
+        ld hl,cr_ptm+1
+        add hl,bc
+        add hl,bc
+        bit 7,(hl)
+        jr z,ocr2
+        ld a,(cr_tk)
+        and 4
+        jr z,ocr2
+        ld hl,blk_k
+        res 2,(hl)
+ocr2:   ld a,c                  ; its entries at V9_CRT + 18 x the stack: record, x, y
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,c
+        add a,c
+        ld e,a
+        ld d,0
+        ld b,3
+        ld a,1
+ocr3:   push bc
+        push af
+        push de
+        ld hl,blk_k
+        and (hl)
+        jr z,ocr4
+        ld a,HEAD
+        call map8
+        ld hl,08000h+V9_CRT
+        add hl,de
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push bc
+        push de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        pop hl
+        call anchor
+        pop hl
+        call pic_rec
+ocr4:   pop de
+        ld hl,6
+        add hl,de
+        ex de,hl
+        pop af
+        add a,a
+        pop bc
+        djnz ocr3
+        pop bc
+        inc c
+        jr ocr1
+
+obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over its body
         or a
         ret z
         ld hl,(ED_X)
@@ -1437,7 +1692,40 @@ obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its gun over its body
         ld (blk_k),a
         ld de,(ED_Y)
         call anchor
-        ld a,(ED_GF)
+        ld a,(ED_SM)            ; (K3f) its smoke (+$43 1-4) at y + SMDY by its body frame, x its anchor's
+        dec a
+        cp 4
+        jr nc,oe_ns
+        add a,a
+        ld c,a
+        ld a,(ED_FACE)
+        and 1
+        add a,c
+        ld c,a
+        ld a,HEAD
+        call map8
+        ld a,(blk_k)
+        ld e,a
+        ld d,0
+        ld hl,08000h+V9_SMDY
+        add hl,de
+        ld a,(hl)
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld hl,(ay16)
+        push hl
+        add hl,de
+        ld (ay16),hl
+        ld l,c
+        ld h,0
+        ld de,V9_SM_BASE
+        add hl,de
+        call ent_rec
+        pop hl
+        ld (ay16),hl
+oe_ns:  ld a,(ED_GF)
         dec a
         cp 3
         jr nc,oe_body
@@ -1516,10 +1804,14 @@ obu1:   push bc
         ld a,(ix+0)
         or a
         jr z,obu2
-        ld a,(ix+1)
+        ld a,(ix+1)             ; (K3f) kinds 0-8 the bullets, 14-17 the grenades (V9_GR_BASE = V9_EB_BASE + 14)
         cp 9
+        jr c,obu3
+        cp 14
+        jr c,obu2
+        cp 18
         jr nc,obu2
-        push af
+obu3:   push af
         ld l,(ix+3)
         ld h,(ix+4)
         ld e,(ix+6)
@@ -1652,8 +1944,12 @@ hb1:    cp 11
         jr c,hb2
         ld a,10
 hb2:    ld b,a
-        ld a,(r_energy)
-        ld c,GL_BOT_4060
+        ld a,(r_energy)         ; (K3f) the arcade's codes: $64 full (red under 8 points, palette 2: I)
+        ld c,GL_BOT_4064
+        cp 8
+        jr nc,hb3
+        ld c,GL_BOT_2064
+hb3:
         ld hl,HUDG+128+13
         call bar
         ld a,(b_on)             ; row 30: ENEMY and its bar in a boss fight
@@ -1665,21 +1961,20 @@ hb2:    ld b,a
         ldir
         ld a,(b_hp)
         ld b,5
-        ld c,GL_BOT_2060
+        ld c,GL_BOT_2064
         ld hl,HUDG+160+13
-bar:                            ; A = the value, B = the cells, C = the empty cell's glyph (+4 the full), HL = the row
-        ld e,a
-bar1:   ld a,e
+bar:                            ; A = the value, B = the cells, C = the full cell's glyph, HL = the row (K3f: the arcade's
+        ld e,a                  ; hud_power $1FF2: a point a pixel, the full cells, a partial one C + 8 - the points,
+bar1:   ld a,e                  ; the empty ones C + 8)
         sub 8
         jr c,bar2
         ld e,a
         ld a,c
-        add a,4
         ld (hl),a
         jr bar3
-bar2:   ld a,e
-        srl a
-        add a,c
+bar2:   ld a,c
+        add a,8
+        sub e
         ld (hl),a
         ld e,0
 bar3:   inc hl

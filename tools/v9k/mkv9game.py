@@ -23,6 +23,7 @@ Writes OUTDIR/v9h.bin (the head: tables, palette, swaps, glyphs, picture index a
 columns), v9c1.bin.. (cells, 512 a blob), v9k.inc (the equates the renderer reads) and v9game.json (counts).
 """
 import json
+import re
 import struct
 import sys
 from pathlib import Path
@@ -37,6 +38,7 @@ from mkv9view import vram_image, ROW0, NROWS  # noqa: E402
 from robocop_frames import frames as robo_frames, sprite_cells  # noqa: E402
 from enemy_frames import frame_set, pieces, entries, gun as gun_rec, ARMED  # noqa: E402
 from msxhud import char_ROM  # noqa: E402
+from levelprops import stacks as crate_stacks  # noqa: E402
 from v9hud import arcade_pens, hud_picture, cover, assign  # noqa: E402
 
 BANK = 8192
@@ -55,6 +57,8 @@ SHOTS = [(0x15E, False), (0x15E, True), (0x15F, False), (0x160, False), (0x160, 
 SHOT_PAL = BULLET_PAL = 4
 HUD_SLOT0 = 176                                         # the HUD's pattern slots 176-255 (4 a block: two pairs, one shown, one written); the play's 0-175
 TOP_ROWS, BOT_ROWS = (2, 3, 4, 5), (29, 30)
+WHEEL_T = 15                                            # (K3f) tools/msxenemies.py: the wheels' pictures a frame
+COMP_N = {0x05: 5, 0x06: 2 * WHEEL_T, 0x0E: 6}          # the composites' frames (msxenemies' COMPOSITES)
 
 
 def s16(v):
@@ -182,19 +186,45 @@ def main(argv):
     body_tab = [P.record(robo_pieces([(frs[b], 0, left)])) for b in BODIES for left in (0, 1)]
 
     # --- the enemies (obj_draw; armed types with their gun by +$1E), in +$13 10 and 12
+    L32 = lambda a: struct.unpack_from(">I", prog, a)[0]      # noqa: E731
+    conv = out.parent.parent / "conv"
+    wheel_dx = int(re.search(r"WHEEL_DX:\s*equ\s*(-?\d+)", (conv / "enemies_spr.inc").read_text()).group(1))
+    boom_inc = (conv / "boom.inc").read_text()
+    bm_dx, bm_dy = (int(re.search(n + r":\s*equ\s*(-?\d+)", boom_inc).group(1)) for n in ("BM_DX", "BM_DY"))
+
+    def comp_cells(typ, f, face):
+        """(K3f) the types drawn by a routine of their own (tools/msxenemies.py COMPOSITES), at 1:1: the motorcycle
+        (draw_05 $8B54: three records by +$39, +$12, +$3A, later on top), the bike's wheels (draw_06 $8BE8: $39182 by
+        frame, two wheels 8t px either side of the slot's middle, the slot at the arcade's x - 16 + WHEEL_DX), the
+        explosions (draw_0e $54BA: $39716 by type - $0D, then +$12; palette 4)."""
+        if typ == 0x05:
+            ents = []
+            for table, i in zip((0x3900A, 0x39086, 0x390E6), ((1, 1, 1), (2, 1, 2), (3, 2, 3), (4, 2, 4), (5, 3, 5))[f - 1]):
+                ents += enemy_ents(prog, L32(table + 4 * (i - 1)), face, 0)
+            return mxc06_cells(ents, 0, 0)
+        if typ == 0x06:
+            rot, t = 1 + (f - 1) // WHEEL_T, (f - 1) % WHEEL_T
+            one = mxc06_cells(enemy_ents(prog, L32(0x39182 + 4 * (rot - 1)), False, 0), 0, 0)
+            return [(c, p, fx, fy, x - wheel_dx + d, y, fl) for d in (-8 * t, 8 * t) for c, p, fx, fy, x, y, fl in one]
+        return mxc06_cells(enemy_ents(prog, L32(L32(0x39716 + 4 * (typ - 0x0D)) + 4 * (f - 1)), face, 4), 0, 0)
+
     ety = {}
     en_tab = []
     for typ in ENEMY_TYPES:
-        fs = frame_set(prog, typ)
-        own = any(pc[5] == 15 for at in fs for pc in pieces(prog, at))
+        comp = typ in COMP_N
+        fs = [None] * COMP_N[typ] if comp else frame_set(prog, typ)
+        own = not comp and any(pc[5] == 15 for at in fs for pc in pieces(prog, at))
         base = len(en_tab)
-        for pv, opal in enumerate((10, 12) if own else (10,)):
+        for pv, opal in enumerate((10, 12, 15) if own else (10,)):     # (K3f) 15: a hit's flash (+$2B)
             for f, at in enumerate(fs, 1):
                 for kind in range(3):
                     for face in (0, 1):
-                        g = gun_rec(prog, typ, f, kind) if (typ in ARMED and kind) else None
-                        ents = enemy_ents(prog, at, bool(face), opal, g)
-                        en_tab.append(P.record(mxc06_cells(ents, 0, 0)[::-1]))
+                        if comp:
+                            cl = comp_cells(typ, f, bool(face))
+                        else:
+                            g = gun_rec(prog, typ, f, kind) if (typ in ARMED and kind) else None
+                            cl = mxc06_cells(enemy_ents(prog, at, bool(face), opal, g), 0, 0)
+                        en_tab.append(P.record(cl[::-1]))
         ety[typ] = (base, len(fs), 1 if own else 0)
     # ED-209: its body (frames 1-8) and its gun (1-3) apart; the gun's place by body frame
     ed_fs = frame_set(prog, ED_TYPE)[:8]
@@ -202,7 +232,6 @@ def main(argv):
         for face in (0, 1):
             en_tab.append(P.record(mxc06_cells(enemy_ents(prog, at, bool(face), ED_PAL), 0, 0)[::-1]))
     ed_base = len(en_tab) - 16
-    L32 = lambda a: struct.unpack_from(">I", prog, a)[0]      # noqa: E731
     gun_base = len(en_tab)
     for k in range(3):
         for face in (0, 1):
@@ -216,6 +245,46 @@ def main(argv):
     sh_base = len(en_tab)
     for code, fx in SHOTS:
         en_tab.append(P.record([(code, SHOT_PAL, fx, False, -8, -8, False)]))
+    gr_base = len(en_tab)                           # (K3f) the grenades: eb_tab kinds 14-17, type $1E's frames 1-4
+    assert gr_base == eb_base + 14
+    for at in frame_set(prog, 0x1E)[:4]:
+        en_tab.append(P.record(mxc06_cells(enemy_ents(prog, at, False, 10), 0, 0)[::-1]))
+    sm_base = len(en_tab)                           # (K3f) ED-209's smoke (draw_2c: $3BB9E by +$43 - 1, palette 4)
+    for k in range(4):
+        for face in (0, 1):
+            en_tab.append(P.record(mxc06_cells(enemy_ents(prog, L32(0x3BB9E + 4 * k), bool(face), 4), 0, 0)[::-1]))
+    sm_dy = [s16(struct.unpack_from(">H", prog, 0xBF40 + 2 * (f + 1))[0]) for f in range(8)]   # by body frame 1-8
+
+    def solid_ents(typ):
+        """(K3f) a solid's picture (FUN_19fae: $1B16A by type: a mask, bit i entry i two cells high, the palette word,
+        then code, dy, dx until $FFFF), as tools/levelprops.py draw_solid reads it."""
+        at = L32(0x1B16A + 4 * typ)
+        mask, palw = struct.unpack_from(">HH", prog, at)
+        ents, i = [], 0
+        while struct.unpack_from(">H", prog, at + 4 + 4 * i)[0] != 0xFFFF:
+            code = struct.unpack_from(">H", prog, at + 4 + 4 * i)[0]
+            dy, dx = struct.unpack_from(">bb", prog, at + 6 + 4 * i)
+            ents.append((0x8000 | (0x0800 if mask >> i & 1 else 0) | (0x2000 if typ == 0x0F else 0), dy, dx, code,
+                         palw >> 12, 0))
+            i += 1
+        return ents
+    cr_tab, cr_recs = bytearray(), []               # (K3f) stage 1's crates (task_18's solids, msx/crates.asm): each
+    crs = crate_stacks(prog, 1)                     # stack's top crate (bit 0), lower (bit 1), pickup (bit 2): record, x, y
+    assert len(crs) <= 4, f"{len(crs)} stacks of crates"
+    for x, crates in crs:
+        objs = {}
+        for k, (y, t, b) in enumerate(crates):
+            objs[1 << (k if len(crates) == 2 else 1)] = (t, x, y)
+            if k == len(crates) - 1 and b < 6:
+                objs[4] = (b, x, y + 8)
+        for bit in (1, 2, 4):
+            if bit in objs:
+                t, ox, oy = objs[bit]
+                r = P.record(mxc06_cells(solid_ents(t), 0, 0)[::-1])
+                cr_recs.append(r)
+                cr_tab += struct.pack("<Hhh", r, ox, oy)
+            else:
+                cr_tab += struct.pack("<Hhh", 0xFFFF, 0, 0)
 
     # --- the cells: each (code, palette) pair, converted to its bank's entries
     cid = sorted(P.cell_id.items(), key=lambda kv: kv[1])
@@ -238,6 +307,42 @@ def main(argv):
                 w |= 0x1000
             struct.pack_into("<H", b, 1 + 4 * k, w)
         recs.append(bytes(b))
+    # (K3f) the store: every (cell, flips) the records use, uploaded once at power-on into VRAM lines no table shows
+    # (layer A's space); a picture's new cells are then copied into the sprite cache by the command engine (LMMM)
+    # in place of the CPU's flipping upload. A piece's word: its key (the store index, 12 bits), bit 12 bank 3,
+    # bit 13 MXC06's flash.
+    # The store holds what fits in layer A's free lines; the keys past it (V9_NSTORE on) are uploaded by the CPU as
+    # before. The keys are numbered by the pictures' groups, the bursts' first: the shots and bullets, the enemies
+    # (their own palettes first), ED-209, RoboCop's compositions, then his whole bodies.
+    keys, key_id, groups = [], {}, []
+    own_pv = [base + i for typ, (base, nf, own) in ety.items() for i in range(nf * 6 * (1 + own))
+              if i < nf * 6]
+    robo_v = [v for v in robo_tab if v != 0xFFFF]
+    order = (cr_recs + [en_tab[i] for i in range(eb_base, len(en_tab))] + [en_tab[i] for i in own_pv] + robo_v +
+             [en_tab[i] for i in range(ed_base, eb_base)] + list(en_tab[:ed_base]) + body_tab)
+    names = ["crates"] * len(cr_recs) + ["bullets+shots"] * (len(en_tab) - eb_base) + ["enemies"] * len(own_pv) + ["RoboCop"] * len(robo_v) + \
+        ["ED-209"] * (eb_base - ed_base) + ["enemies (other palette)"] * ed_base + ["bodies"] * len(body_tab)
+    for rid, nm in zip(order, names):
+        r = recs[rid]
+        for k in range(r[0]):
+            w = struct.unpack_from("<H", r, 1 + 4 * k)[0]
+            kk = 4 * (w & 0x0FFF) + (2 if w & 0x8000 else 0) + (1 if w & 0x4000 else 0)
+            if kk not in key_id:
+                key_id[kk] = len(keys)
+                keys.append(kk)
+        if not groups or groups[-1][0] != nm:
+            groups.append([nm, 0])
+        groups[-1][1] = len(keys)
+    for i, r in enumerate(recs):
+        b = bytearray(r)
+        for k in range(r[0]):
+            w = struct.unpack_from("<H", b, 1 + 4 * k)[0]
+            kk = 4 * (w & 0x0FFF) + (2 if w & 0x8000 else 0) + (1 if w & 0x4000 else 0)
+            struct.pack_into("<H", b, 1 + 4 * k, key_id[kk] | (w & 0x3000))
+        recs[i] = bytes(b)
+    assert len(keys) < 4096, f"{len(keys)} keys"
+    info["key_groups"] = groups
+    print("mkv9game: keys by group (cumulative):", groups)
 
     # --- the HUD: K3b's colours (v9hud.py's assignment), the glyphs by group, the blocks
     rom = char_ROM(zip_path)
@@ -251,8 +356,8 @@ def main(argv):
         "top": [0x0082, 0x0080, 0x0081] + [0x30 + d for d in range(10)] + [0x6100, 0x6101, 0x6102] +
                [0x6030 + d for d in range(11)] + [0x1000 + c for c in range(0xC4, 0xC8)] +
                [0x7000 + c for c in range(0x70, 0x74)] + [0x2000 + c for c in range(0xAA, 0xC4)],
-        "bot": [0x5084, 0x5085, 0x5086, 0x5087] + [0x4060 + k for k in range(5)] + [0x2045, 0x204E, 0x204D, 0x2059] +
-               [0x2060 + k for k in range(5)]}
+        "bot": [0x5084, 0x5085, 0x5086, 0x5087] + [0x4064 + k for k in range(9)] + [0x2045, 0x204E, 0x204D, 0x2059] +
+               [0x2064 + k for k in range(9)]}       # (K3f) the bars: $64 full, $64 + 8 - the points, $6C empty
     glyphs, gl_index, blocks = [], {}, []
     for g, rows in groups.items():
         weight = {}
@@ -347,6 +452,9 @@ def main(argv):
         struct.pack_into("<HBB", et, 4 * typ, base, nf, own | 0x80)
     lab["ETYPE"] = put("etype", bytes(et))
     lab["EDGUN"] = put("edgun", bytes(v & 0xFF for gx, gy in gun_at for v in (gx, gy)))
+    lab["SMDY"] = put("smdy", bytes(v & 0xFF for v in sm_dy))
+    lab["CRT"] = put("crt", bytes(cr_tab))
+    lab["NCR"] = len(crs)
     assert len(head) <= BANK, f"the head's tables take {len(head)} bytes"
     head += bytes(BANK - len(head))
     ent = b"".join(struct.pack("<H", v) for v in en_tab)          # the enemies' pictures: bank 1 on, whole banks
@@ -364,6 +472,9 @@ def main(argv):
     head += bytes((-len(head)) % BANK)              # the index from a bank's start
     lab["INDEX_B"] = len(head) // BANK
     head += b"".join(struct.pack("<BH", b, a) for b, a in index)
+    head += bytes((-len(head)) % BANK)              # (K3f) the store's keys (cell id x 4 + flips) from a bank's start
+    lab["STK_B"] = len(head) // BANK
+    head += b"".join(struct.pack("<H", k) for k in keys)
     v9h = bytes(head)
 
     # --- v9p: the patterns' images and the columns
@@ -398,6 +509,14 @@ def main(argv):
     bank_align()
     lab["COLS_PB"] = per_bank
     v9p = bytes(pblob)
+    # (K3f) the store's rows of 16 cells (16 lines each, layer A's space): from layer A's patterns' end to the sprite
+    # cache (line 1536, 30000h), then lines 1792-2031 (38000h on; the sprite table at 3FE00h, line 2044)
+    st_y1 = -(-len(fa) // (128 * 16)) * 16
+    st_r1 = (1536 - st_y1) // 16
+    st_cap = 16 * (st_r1 + (2032 - 1792) // 16)
+    lab["ST_Y1"], lab["ST_R1"], lab["NKEY"], lab["NSTORE"] = st_y1, st_r1, len(keys), min(len(keys), st_cap)
+    info.update(keys=len(keys), store_room=st_cap, store_y1=st_y1)
+    print(f"mkv9game: the store holds {min(len(keys), st_cap)} of {len(keys)} keys")
 
     # --- cells: 64 a bank, 512 a blob
     cblobs = [b"".join(cell_bytes[i:i + 512]) for i in range(0, ncell, 512)]
@@ -409,7 +528,8 @@ def main(argv):
             f"V9_IL_MID: equ {int(H['il'][0])}", f"V9_IL_LOW: equ {int(H['il'][1])}", f"V9_HUD_SLOT0: equ {HUD_SLOT0}",
             f"V9_NBLK: equ {len(blocks)}", f"V9_NCELL: equ {ncell}", f"V9_NCBLOB: equ {len(cblobs)}",
             f"V9_ED_BASE: equ {ed_base}", f"V9_EDG_BASE: equ {gun_base}", f"V9_EB_BASE: equ {eb_base}",
-            f"V9_SH_BASE: equ {sh_base}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
+            f"V9_SH_BASE: equ {sh_base}", f"V9_GR_BASE: equ {gr_base}", f"V9_SM_BASE: equ {sm_base}",
+            f"V9_EXPL_BASE: equ {ety[0x0E][0]}", f"V9_BM_DX: equ {bm_dx}", f"V9_BM_DY: equ {bm_dy}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
     for (g, w), i in gl_index.items():
         inc.append(f"GL_{g.upper()}_{w:04X}: equ {i}")
     (out / "v9h.bin").write_bytes(v9h)
