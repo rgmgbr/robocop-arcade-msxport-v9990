@@ -89,10 +89,15 @@ picture:                        ; the last tick's picture: RoboCop's composition
         call rb_drain           ; (RD2) map 5's dome robots' list ended before the picture is shown (msx/isr.asm)
         endif
         if V9K
-        jp V9_PICSTUB           ; (K3c) the V9990's picture first (msx/v9k/v9boot.asm), then show_set
-        else
-        jp show_set
+        in a,(0A8h)             ; (K3c, K3d) the V9990's picture first (msx/v9k/v9r.asm v9_pic) with page 0 on its RAM
+        push af                 ; (this code runs from the cartridge: no stub in RAM), then show_set
+        or 3
+        out (0A8h),a
+        call V9R_AT+3
+        pop af
+        out (0A8h),a
         endif
+        jp show_set
 
 tk_more:                        ; Z when one more tick may run before the picture, its step shown: V9938
         ld a,(is9958)           ; no page being built (b_state 1-2: a burst's camera would reach the

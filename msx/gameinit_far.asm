@@ -687,17 +687,14 @@ isr_install:                    ; IM 2: the split's line interrupt and the VBL, 
         ld hl,IM2_TAB           ; interrupt routine no longer runs: no H.TIMI, NEWKEY, JIFFY)
         ld de,IM2_TAB+1
         ld bc,256
-        if V9K
-        ld (hl),V9_VEC          ; (K3c) the V9990's entry stub first (msx/v9k/v9boot.asm v9b_isr)
-        ldir
-        ld a,FAR30_BANK
-        ld hl,FAR_AT+3
-        call fx_far
-        else
         ld (hl),IM2_VEC
         ldir
-        endif
         call x_isr_copy         ; the CPU's routine into RAM (msx/isrfar.asm, this bank)
+        if V9K
+        ld a,FAR30_BANK         ; (K3c, K3d) the V9990's dispatcher at V9_DISP (msx/v9k/v9boot.asm v9b_isr), after the
+        ld hl,FAR_AT+3          ; routine's copy
+        call fx_far
+        endif
         ld hl,ISR_RAM           ; (the split's routine's first bytes: msx/sound.asm puts them back when
         ld de,isr_head          ; the line interrupt is the split's again)
         ld bc,3

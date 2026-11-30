@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""The V9990 edition's picture checks on a run's band dumps (K3d, 2026-11-30).
+
+    v9check.py RUNDIR GAMEDIR
+
+For each dump RUNDIR/d* (tools/v9k/v9run.tcl; .v9vars holds 3900h-3AFFh of the renderer's RAM):
+- tiles: every name-table entry of both layers' visible columns against the column stream of GAMEDIR/v9p.bin
+  (tools/v9k/mkv9game.py, the equates of GAMEDIR/v9k.inc), the camera taken from the scroll registers (the shown
+  frame's) and the renderer's camxw (the nearest value with those low 9 bits): a wrong or late column is a mismatch;
+- swaps: the pixels on the lines a raster swap is in progress (from its line, the swap's length in lines rounded up,
+  .v9bands' timing) whose colour differs between the two bands' palettes: they would change in mid-line;
+- coherence (dumps of one burst, dSSS.S_KK in a row): each layer's colour index at every image pixel visible in two
+  consecutive frames must not change (a pixel the scenery keeps between frames shown in a row must not change).
+Prints a line a dump and a summary; exit 1 on any mismatch.
+"""
+import math
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import v9990screen as V  # noqa: E402
+
+
+def equates(path):
+    e = {}
+    for line in open(path):
+        m = re.match(r"(\w+):\s+equ\s+(\S+)", line)
+        if m:
+            v = m.group(2)
+            e[m.group(1)] = int(v[:-1], 16) if v.endswith("h") else int(v)
+    return e
+
+
+def column(data, E, layer, w):
+    """The NROWS name entries of world column w for a layer ('A' or 'B'), or None outside the stream."""
+    c0, n, b = (E["V9_FC_C0"], E["V9_FC_N"], E["V9_FC_B"]) if layer == "A" else (E["V9_BC_C0"], E["V9_BC_N"], E["V9_BC_B"])
+    i = w - c0
+    if not 0 <= i < n:
+        return None
+    if layer == "B":
+        i += E["V9_BC_I0"]
+    off = (b + i // E["V9_COLS_PB"]) * 8192 + (i % E["V9_COLS_PB"]) * 2 * E["V9_NROWS"]
+    return [data[off + 2 * r] + 256 * data[off + 2 * r + 1] for r in range(E["V9_NROWS"])]
+
+
+def nearest(v, low9):
+    base = v - (v & 511) + low9
+    return min((base - 512, base, base + 512), key=lambda x: abs(x - v))
+
+
+def tiles(d, vars_, data, E):
+    r = d.regs
+    sa = (r[19] & 7) + 8 * (r[20] & 0x3F)
+    sb = (r[23] & 7) + 8 * (r[24] & 0x3F)
+    camxw = nearest(vars_[17] + 256 * vars_[18], sa)
+    back = nearest(256 + (camxw - 256) // 4, sb)
+    row0 = (E["V9_NT_A"] - 0xC000) // 128
+    bad = []
+    for layer, x, base in (("A", camxw, 0x7C000), ("B", back, 0x7E000)):
+        for w in range(x // 8, (x + 255) // 8 + 1):
+            exp = column(data, E, layer, w)
+            if exp is None:
+                continue
+            for rr, e in enumerate(exp):
+                a = base + (row0 + rr) * 128 + (w & 63) * 2
+                got = d.vram[a] + 256 * d.vram[a + 1]
+                if got != e:
+                    bad.append((layer, w, rr, got, e))
+    return camxw, back, bad
+
+
+def swaps(d):
+    if len(d.bands) < 2 or "timing" not in d.info:
+        return None
+    t = d.info["timing"].split()
+    tm = dict(zip(t[0::2], t[1::2]))
+    n = 0
+    base, _ = V.render(d)
+    for k in range(1, len(d.bands)):
+        line = d.bands[k][0]
+        length = math.ceil(float(tm.get(f"hi{k}_swap", "2")))
+        prev = d.bands[k - 1]
+        alt = V.Dump(d.vram, d.regs, d.pal, d.info, [b if j != k else (b[0] + length, b[1]) for j, b in enumerate(d.bands)])
+        other, _ = V.render(alt)
+        for y in range(line, min(V.H, line + length)):
+            n += sum(1 for x in range(V.W) if base[y][x] != other[y][x])
+        del prev
+    return n
+
+
+def layer_idx(d, layer):
+    r = d.regs
+    if layer == "A":
+        sx, base, pat = (r[19] & 7) + 8 * (r[20] & 0x3F), 0x7C000, 0x00000
+        sy = r[17] + 256 * r[18]
+    else:
+        sx, base, pat = (r[23] & 7) + 8 * (r[24] & 0x3F), 0x7E000, 0x40000
+        sy = r[21] + 256 * r[22]
+    out = {}
+    for y in range(V.H):
+        iy = (y + sy) & 0x1FF
+        for x in range(V.W):
+            ix = (x + sx) & 511
+            out[(ix, iy)] = V.layer_index(d, base, pat, ix, iy)
+    return out
+
+
+def main(argv):
+    run, game = argv[0], argv[1]
+    E = equates(os.path.join(game, "v9k.inc"))
+    data = open(os.path.join(game, "v9p.bin"), "rb").read()
+    names = sorted(f[:-7] for f in os.listdir(run) if f.endswith(".v9vram"))
+    fails = 0
+    prev = {}
+    for n in names:
+        p = os.path.join(run, n)
+        d = V.load(p)
+        if not os.path.exists(p + ".v9vars"):
+            print(f"{n}: no .v9vars (no frame captured)")
+            fails += 1
+            continue
+        vars_ = [int(x) for x in open(p + ".v9vars").read().split()]
+        camxw, back, bad = tiles(d, vars_, data, E)
+        sw = swaps(d)
+        line = f"{n}: camxw {camxw} back {back} tiles_bad {len(bad)} {bad[:3]} swap_px {sw}"
+        m = re.match(r"(d\d+\.\d)_(\d+)$", n)
+        if m:
+            key, k = m.group(1), int(m.group(2))
+            cur = {L: layer_idx(d, L) for L in "AB"}
+            if key in prev and prev[key][0] == k - 1:
+                diff = {L: sum(1 for a, v in cur[L].items() if a in prev[key][1][L] and prev[key][1][L][a] != v) for L in "AB"}
+                line += f" coherent_diff A {diff['A']} B {diff['B']}"
+                fails += diff["A"] + diff["B"] > 0
+            prev[key] = (k, cur)
+        fails += len(bad) > 0 or bool(sw)
+        print(line)
+    print(f"v9check: {len(names)} dumps, {fails} with faults")
+    return 1 if fails else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

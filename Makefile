@@ -18,7 +18,7 @@ IMG := $(BUILD)/arcade
 FRAME_CAP := $(BUILD)/mame/frame/frame_pal.bin
 STAGE_CAP = $(BUILD)/mame/stagepal$(1)/frame_pal.bin
 
-.PHONY: v9game v9rom v9cap v9map1 v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
+.PHONY: v9game v9inc v9rom v9cap v9map1 v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
 
 # A stage's joined play field for the MSX (tools/msxlevel.py; build/conv/stage<N>.til/.map/.pal/.png):
@@ -342,9 +342,9 @@ comma := ,
 # left empty when it came first; the far banks go last
 M27BLOBS = --m27 $(M27MAPS) --blobhi SPD=$(M27)/robocop_delta.bin --blobhi FL27=$(M27)/field_z.bin \
 		--blobhi FL28=$(M27)/field8_z.bin --blobhi BM27=$(M27)/boom.bin --blobhi GN27=$(M27)/gren.bin \
-		--blobhi TK27=$(if $(V9K_ROM),@)$(strip $(M27)/taker.bin) --blobhi VAN27=$(M27)/van.bin \
+		--blobhi TK27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/taker.bin) --blobhi VAN27=$(M27)/van.bin \
 		--blobhi DF27=$(M27)/drum.bin --blobhi BK27=$(M27)/bike.bin --blobhi BS4=$(M27)/boss4.bin \
-		--blobhi CRN3=$(M27)/crane.bin $(if $(filter 1,$(RBV)),--blobhi RB5=$(M27)/robot5.bin --blobhi RBF=$(if $(V9K_ROM),@)$(strip $(M27)/robot5f.bin) --blobhi BMB=$(M27)/bomb5.bin)
+		--blobhi CRN3=$(M27)/crane.bin $(if $(filter 1,$(RBV)),--blobhi RB5=$(M27)/robot5.bin --blobhi RBF=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/robot5f.bin) --blobhi BMB=$(M27)/bomb5.bin)
 # each map's spawn list (tools/spawnlist.py: map 1's the blob SPN, the others' build/rom/spawn<N>.bin), one
 # recipe line a map (tools/labrom.sh reads them one by one); mkrom refuses a list in an older format
 define SPAWN_MAP
@@ -402,7 +402,11 @@ M27_SET = robocop_delta.bin field.bin field8.bin boom.bin gren.bin taker.bin van
 $(addprefix %/m27/,$(M27_SET)): $(FRAME_CAP) $(foreach n,2 3 4 5 6 7,$(call STAGE_CAP,$(n))) $(M27_LEVELS)
 	$(MAKE) --no-print-directory m27 boss5
 ROM_M27 = $(if $(M27MAPS),$(M27_LEVELS) $(addprefix $(M27)/,$(M27_SET)))
-rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27)
+# (K3d) the fork's product is the V9990 edition: `make rom` builds it (build/rom/game_v9k.rom: the game with the V9990
+# renderer and map 1's V9990 data, `make v9game`, which needs MAME's capture: `make v9cap`); `make rom V9K_ROM=0` builds
+# release 1.0.0's game as robocop-arcade-msxport does (build/rom/game.rom), which stays reproducible there (tag v1.0.0)
+V9K_ROM ?= 1
+rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
@@ -410,7 +414,7 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx fron
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)
 	$(foreach m,$(MAPS),$(call SPAWN_MAP,$(m)))
 	$(PYTHON) -I tools/mkrom.py $(BUILD)/conv/stage1 96 msx/game.asm \
-		$(BUILD)/rom/game$(if $(V9K_ROM),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(CHEAT)),_cheat).rom $(if $(TAG),--tag $(TAG)) \
+		$(BUILD)/rom/game$(if $(filter 1,$(V9K_ROM)),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(CHEAT)),_cheat).rom $(if $(TAG),--tag $(TAG)) \
 		$(if $(filter 1,$(CHEAT)),--cheat) $(if $(filter 1,$(INVULN)),--invuln) --damage $(DAMAGE) --energy $(ENERGY) --diff $(DIFF) --cad $(CAD) $(if $(LAB),--lab $(LAB)) --mag $(MAG) --pcmaps $(PCMAPS) $(if $(PCR8),--pcr8 $(PCR8) )\
 		--blob SPR=$(BUILD)/conv/robocop_spr.bin \
 		--blob ENE=$(BUILD)/conv/enemies_spr.bin \
@@ -422,14 +426,14 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx fron
 		--blob BIKE=$(BUILD)/conv/bike.bin \
 		--blob SPN=$(BUILD)/rom/spawn1.bin \
 		--ram2 msx/ram2.asm --ramx msx/ramx.asm --far msx/far.asm --far msx/far2.asm --far msx/far3.asm --far msx/far4.asm --far msx/far5.asm --far msx/far6.asm --far msx/far7.asm --far msx/far8.asm --far msx/far9.asm --far msx/far10.asm --far msx/far11.asm --far msx/far12.asm --far msx/far13.asm --far msx/far14.asm --far msx/far15.asm --far msx/far16.asm --far msx/far17.asm --far msx/far18.asm --far msx/far19.asm $(if $(filter 1,$(M6_ON)),--far msx/far20.asm --far msx/far21.asm,--far - --far -) --far msx/far22.asm --far msx/far23.asm --far msx/far24.asm --far msx/far25.asm --far msx/far26.asm $(if $(filter 1,$(RBV)),--far msx/far27.asm,$(if $(filter 1,$(M6_ON)),--far -)) $(if $(filter 1,$(M6_ON)),--far msx/far28.asm --far msx/far29.asm) --snd msx/sound.asm --sfx $(BUILD)/conv/sfx.bin \
-		--blobhi TITLE=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/title.bin) --blobhi STORY=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/story_z.bin) \
-		--blobhi BPP=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/bpp_z.bin) --blobhi BPD=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/bp_data.bin) \
-		--blobhi FILM1=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/film1.bin) --blobhi FILM2=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/film2.bin) \
-		--blobhi MUS=$(BUILD)/conv/music.bin $(if $(EN2MAPS),--blobhi EN2=$(EN2BLOB) --en2 $(EN2MAPS)) $(if $(M7MAP),--en2last --blobhi SM7=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/sfx_m7.bin)) \
-		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin --blobhi BON=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
-		$(if $(M27MAPS),--blobhi BS5=$(M27)/boss5.bin) $(if $(M6MAP),--blobhi B6A=$(if $(V9K_ROM),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(V9K_ROM),@)$(strip $(M27)/boss6c.bin)) \
-		$(if $(M7MAP),--blobhi ED7=$(if $(V9K_ROM),@)$(strip $(BUILD)/conv/ed25.bin) --blobhi M26=$(BUILD)/conv/miss26.bin --blobhi KD27=$(if $(V9K_ROM),@)$(strip $(M27)/kid.bin)) \
-		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(V9K_ROM),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)))
+		--blobhi TITLE=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/title.bin) --blobhi STORY=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/story_z.bin) \
+		--blobhi BPP=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bpp_z.bin) --blobhi BPD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bp_data.bin) \
+		--blobhi FILM1=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/film1.bin) --blobhi FILM2=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/film2.bin) \
+		--blobhi MUS=$(BUILD)/conv/music.bin $(if $(EN2MAPS),--blobhi EN2=$(EN2BLOB) --en2 $(EN2MAPS)) $(if $(M7MAP),--en2last --blobhi SM7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/sfx_m7.bin)) \
+		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
+		$(if $(M27MAPS),--blobhi BS5=$(M27)/boss5.bin) $(if $(M6MAP),--blobhi B6A=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6c.bin)) \
+		$(if $(M7MAP),--blobhi ED7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ed25.bin) --blobhi M26=$(BUILD)/conv/miss26.bin --blobhi KD27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/kid.bin)) \
+		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)))
 
 # The whole port's ROM budget (tools/rombudget.py, docs/ROM_BUDGET.md): every stage's tiles and every
 # object type's frames from the arcade's data, priced at stage 1's conversions
@@ -985,7 +989,8 @@ V9MAP ?= $(BUILD)/v9k/map1_A
 V9STUBS := TITLE STORY BPP BPD FILM1 FILM2 BON END ED7 SM7 B6A B6C KD27 RBF TK27
 v9game:
 	$(VPYTHON) -I tools/v9k/mkv9game.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(V9MAP) $(BUILD)/v9k/game
-v9rom: v9game
+v9inc: v9game
 	@mkdir -p $(BUILD)/rom
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
+v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1

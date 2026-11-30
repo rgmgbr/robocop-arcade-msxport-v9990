@@ -136,6 +136,10 @@ proc rg_v9 {} { expr {[lsearch -exact [debug list] {Sunrise GFX9000 VRAM}] >= 0}
 # second, the picture, the logic tick; "-" when unknown). In a gate run rg_dump gives the gate's counts of pictures
 # shown and of logic ticks. tools/v9990screen.py renders it.
 proc rg_dump9 {prefix {frame -} {tick -}} {
+    if {[rg_v9stub]} { return [rg_dump9b $prefix $frame $tick] }
+    rg_dump9_now $prefix $frame $tick
+}
+proc rg_dump9_now {prefix frame tick} {
     rg_write $prefix.v9vram [debug read_block {Sunrise GFX9000 VRAM} 0 0x80000]
     set f [open $prefix.v9regs w]
     puts $f [rg_bytes {Sunrise GFX9000 regs} 0 64]
@@ -147,6 +151,130 @@ proc rg_dump9 {prefix {frame -} {tick -}} {
     puts $f "time [format %.6f [machine_info time]] frame $frame tick $tick"
     close $f
     return $prefix
+}
+
+# The V9990 edition's frames with the HUD's raster palette swaps (K3d, 2026-11-30: verify the verifier). A dump
+# taken at one moment holds the palette of one band only (test 1's sheet showed the play in the HUD's colours), so on
+# a game ROM with the edition's interrupt stub (msx/v9k/v9boot.asm v9_vecst, copied to CECEh: push af there, vv1's
+# push bc at CED9h, the pop af after the call to v9_irq at CEE6h) rg_dump9 follows one whole V9990 frame instead:
+# - at the next VI's exit (CEE6h, the stub's depth back to the VI's: the scroll, the sprite table and the columns
+#   written) PREFIX.v9vram, .v9regs and .v9vars (the renderer's counters and rings: 3900h-3AFFh of page 0's RAM, VARS9 and RING_F/RING_B, which
+#   the stub maps there);
+# - at each V9990 interrupt's entry (CED9h, A = P#6's flags) the palette in force: at the first HI the top band's
+#   (lines 0 to its line), at the second the play's, at the next VI the bottom band's;
+# - PREFIX.v9bands: "band LINE <256 numbers>" a band (LINE from R#10-R#11 at the HI that ends the band before it),
+#   and "timing" in V9990 lines (1,368 master ticks each): the VI's work (entry to exit), each HI's entry after the
+#   VI's entry, each swap's length (HI entry to exit). PREFIX.v9pal is the play band's. tools/v9990screen.py renders
+#   each band with its own palette.
+# The capture is asynchronous (one frame, about 17 ms of emulated time); requests queue.
+set ::V9B_LINE [expr {1368.0 / 21477270.0}]
+proc rg_v9stub {} {
+    # K3d's dispatcher at V9_DISP (CFD2h: push bc, the call at CFDCh, the exit's pop af at CFDFh; A = P#6's flags at
+    # its entry), or K3c's stub (CECEh: vv1 at CED9h, the exit at CEE6h)
+    if {[peek 0xCFD2] == 0xC5 && [peek 0xCFDC] == 0xCD && [peek 0xCFDF] == 0xF1} {
+        set ::v9b_at {0xCFD2 0xCFDF}
+        return 1
+    }
+    if {[peek 0xCECE] == 0xF5 && [peek 0xCED9] == 0xC5 && [peek 0xCEE3] == 0xCD && [peek 0xCEE6] == 0xF1} {
+        set ::v9b_at {0xCED9 0xCEE6}
+        return 1
+    }
+    return 0
+}
+proc rg_dump9b {prefix frame tick} {
+    lappend ::v9b_q [list $prefix $frame $tick]
+    if {![info exists ::v9b_bp] || $::v9b_bp eq ""} {
+        set ::v9b_st wait
+        set ::v9b_stk {}
+        set ::v9b_bp [list [debug set_bp [lindex $::v9b_at 0] {} v9b_in] [debug set_bp [lindex $::v9b_at 1] {} v9b_out]]
+    }
+    return $prefix
+}
+proc v9b_pal {} { rg_bytes {Sunrise GFX9000 palette} 0 256 }
+proc v9b_il {} {
+    set r [rg_bytes {Sunrise GFX9000 regs} 10 2]
+    expr {[lindex $r 0] + 256 * ([lindex $r 1] & 3)}
+}
+proc v9b_in {} {
+    set fl [expr {[reg a] & 3}]
+    set t [machine_info time]
+    lappend ::v9b_stk [list $fl $t]
+    if {$::v9b_st eq "wait"} {
+        if {$fl & 1} {
+            set ::v9b_st vi
+            set ::v9b_vi $t
+            set ::v9b_dep [llength $::v9b_stk]
+            set ::v9b_hi {}
+        }
+        return
+    }
+    if {$fl & 2} {
+        lappend ::v9b_hi [list [v9b_il] $t [v9b_pal]]
+    }
+    if {($fl & 1) && $::v9b_st eq "frame"} {
+        set ::v9b_low [v9b_pal]
+        set ::v9b_vi2 $t
+        v9b_write
+    }
+}
+proc v9b_out {} {
+    set e [lindex $::v9b_stk end]
+    set ::v9b_stk [lrange $::v9b_stk 0 end-1]
+    set t [machine_info time]
+    if {[llength $e] == 2 && ([lindex $e 0] & 2) && [llength $::v9b_hi]} {
+        set i [expr {[llength $::v9b_hi] - 1}]
+        if {[llength [lindex $::v9b_hi $i]] == 3} { lset ::v9b_hi $i [concat [lindex $::v9b_hi $i] $t] }
+    }
+    if {$::v9b_st eq "vi" && [llength $::v9b_stk] == $::v9b_dep - 1} {
+        lassign [lindex $::v9b_q 0] prefix frame tick
+        rg_dump9_now $prefix $frame $tick
+        set f [open $prefix.v9vars w]
+        puts $f [rg_bytes memory 0x3900 512]
+        close $f
+        set ::v9b_viout $t
+        set ::v9b_st frame
+    }
+}
+proc v9b_write {} {
+    lassign [lindex $::v9b_q 0] prefix frame tick
+    set ::v9b_q [lrange $::v9b_q 1 end]
+    set L $::V9B_LINE
+    set f [open $prefix.v9bands w]
+    set top [expr {[llength $::v9b_hi] ? [lindex $::v9b_hi 0 2] : $::v9b_low}]
+    puts $f "band 0 $top"
+    set tm [format "timing vi_work %.2f" [expr {($::v9b_viout - $::v9b_vi) / $L}]]
+    set n 0
+    foreach h $::v9b_hi {
+        lassign $h il t pal tout
+        incr n
+        set next [expr {$n < [llength $::v9b_hi] ? [lindex $::v9b_hi $n 2] : $::v9b_low}]
+        puts $f "band $il $next"
+        append tm [format " hi%d_line %d hi%d_at %.2f hi%d_swap %.2f" $n $il $n [expr {($t - $::v9b_vi) / $L}] $n \
+            [expr {$tout eq "" ? -1 : ($tout - $t) / $L}]]
+    }
+    append tm [format " frame %.2f" [expr {($::v9b_vi2 - $::v9b_vi) / $L}]]
+    puts $f $tm
+    close $f
+    if {[llength $::v9b_hi] >= 1} {
+        set f [open $prefix.v9pal w]
+        puts $f [lindex $::v9b_hi 0 2]
+        close $f
+        if {[llength $::v9b_hi] >= 2} {
+            set f [open $prefix.v9pal w]
+            puts $f [lindex $::v9b_hi 1 2]
+            close $f
+        }
+    }
+    if {[llength $::v9b_q]} {
+        set ::v9b_st vi
+        set ::v9b_vi $::v9b_vi2
+        set ::v9b_dep [llength $::v9b_stk]
+        set ::v9b_hi {}
+    } else {
+        foreach b $::v9b_bp { catch {debug remove_bp $b} }
+        set ::v9b_bp ""
+        set ::v9b_st wait
+    }
 }
 
 # rg_v9_random SEED: the V9990's VRAM and palette as random as a real chip's at power-on (openMSX starts its VRAM

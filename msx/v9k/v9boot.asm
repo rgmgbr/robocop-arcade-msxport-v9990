@@ -19,7 +19,7 @@
         jp v9b_isr              ; FAR_AT+3
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
-V9R_AT:    equ 0100h            ; the renderer's code (msx/v9k/v9r.asm) and its jump table
+                                ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
 V9R_LEN:   equ 1F00h            ; copied: 0100h-1FFFh
 V9_MARK:   equ 3FF0h            ; "V9" once the renderer is in page 0 (survives restart's clear of C000h-F37Fh)
 
@@ -131,17 +131,13 @@ vb_str: ld a,(hl)
         inc hl
         jr vb_str
 
-v9b_isr:                        ; (isr_install, before its DI) the stubs into page 3, then v9_round, interrupts off
-        ld a,i                  ; (P/V = IFF2: their state given back)
-        push af
-        di
-        ld hl,v9_vecst
-        ld de,V9_VEC*257
+v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off) the V9990's dispatcher into V9_DISP, then
+        ld a,i                  ; v9_round (P/V = IFF2: their state given back). K3d: K3c's stubs at CECEh-CEFFh (the IM 2
+        push af                 ; table's byte CEh) lay inside the stack's room, CE52h-CFCEh: a deep tick overwrote them and
+        di                      ; the next interrupt crashed the machine (test 1, the shooting walk, 22.8 s). The table keeps
+        ld hl,v9_vecst          ; IM2_VEC; the R800's routines (msx/isrfar.asm isr8_rom, isr8v_rom) jump here first when the
+        ld de,V9_DISP           ; V9990's flags are set
         ld bc,v9_vecend-v9_vecst
-        ldir
-        ld hl,v9_picst
-        ld de,V9_PICSTUB
-        ld bc,v9_picend-v9_picst
         ldir
         call v9b_ram0
         push af
@@ -153,15 +149,11 @@ v9b_isr:                        ; (isr_install, before its DI) the stubs into pa
         ei
         ret
 
-; the stubs (copied: relative jumps only)
-v9_vecst:                       ; at V9_VEC x 257, every IM 2 interrupt: the V9990's (P#6 VI or HI) in the renderer
-        push af                 ; with page 0 on its RAM; the game's routine (ISR_RAM) otherwise. The V9990's
-        in a,(066h)             ; handler re-enables the interrupts once its flags are cleared, so the game's
-        and 3                   ; routine nests in it (its PCM and the V9958's split keep their lines)
-        jr nz,vv1
-        pop af
-        jp ISR_RAM
-vv1:    push bc
+; the dispatcher (copied to V9_DISP: CFD2h-CFE6h, which the R800's routine leaves free above the stack), entered from
+; the R800's interrupt routines with AF pushed: the V9990's interrupt in the renderer with page 0 on its RAM. Its handler
+; re-enables the interrupts once its flags are cleared, so the game's routine nests in it (its PCM keeps its lines).
+v9_vecst:
+        push bc
         push de
         push hl
         in a,(0A8h)
@@ -178,24 +170,14 @@ vv1:    push bc
         ei
         reti
 v9_vecend:
-v9_picst:                       ; at V9_PICSTUB: msx/frame.asm picture's end
-        in a,(0A8h)
-        push af
-        or 3
-        out (0A8h),a
-        call V9R_AT+3           ; v9_pic
-        pop af
-        out (0A8h),a
-        jp show_set
-v9_picend:
-        if (V9_VEC*257+v9_vecend-v9_vecst > V9_PICSTUB) | (V9_PICSTUB+v9_picend-v9_picst > 0CF00h)
-        error "msx/v9k/v9boot.asm: the stubs overlap or reach past CF00h (the stack's room)"
+        if V9_DISP+v9_vecend-v9_vecst > 0D000h
+        error "msx/v9k/v9boot.asm: the dispatcher passes CFFFh"
         endif
 
 s_none: db "ROBOCOP V9990 EDITION",13,10,13,10
         db "NO V9990 (GFX9000) FOUND AT I/O 60H.",13,10
         db "THIS EDITION NEEDS AN MSX TURBO R",13,10
         db "WITH A V9990.",13,10,0
-s_v9k:  db "ROBOCOP V9990 EDITION - V9K TEST1",13,10,13,10
+s_v9k:  db "ROBOCOP V9990 EDITION - V9K TEST2",13,10,13,10
         db "THE PICTURE IS ON THE V9990",13,10
         db "(GFX9000) OUTPUT.",13,10,0
