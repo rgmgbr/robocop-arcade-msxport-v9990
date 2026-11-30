@@ -125,6 +125,22 @@ crowd slots were all in use at times again (max 6).
 
 The largest crowd by 512-px camera window on map 1 (MAME / K2a / v1.0.0): 6 / 7 / 1, 9 / 6 / 6, 14 / 9 / 7, 8 / 11 / 6.
 
+**The most of each type alive at once** (tools/k2max.py, the same ranges; V):
+
+| map | | $01 | $02 | $1D | $2B | $05 | $06 | $0E | $1E | $07 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | MAME | 4 | 5 | 1 | 6 | 1 | 2 | 2 | 1 | 1 |
+| | v1.0.0 | 2 | 5 | 1 | 1 | 1 | 1 | 1 | 0 | 0 |
+| | K2a | 2 | 5 | 1 | 6 | 1 | 1 | 1 | 0 | 0 |
+| | K2b | 4 | 5 | 1 | 6 | 1 | 1 | 1 | 0 | 0 |
+| 2 | MAME | 5 | 1 | 1 | 4 | | | 2 | 1 | |
+| | K2b | 4 | 2 | 1 | 2 | | | 0 | 0 | |
+
+On map 1 every street and up-high type now reaches the arcade's most at once but $06; the gunmen $02 reach it too
+(5, and 4 alive in 79 % of the course's ticks against MAME's 3 in 80 %): their 9 spawns against 17 are the courses'
+kills (each dead gunman's replacement), not the field slots' cap. Map 2's m2kr stays near the start, so its figures
+there are the course's.
+
 **The differences that remain, and their causes:**
 - **$2B: none.** 22 of 22 on map 1 and 4 of 4 on map 2. Map 1's six crowd slots were all in use at times, so XS_N1 is
   a cap of its own until the room of section 2 comes.
@@ -175,7 +191,8 @@ section 2). k1bfit's "enemies live" column counts slots 0-6 only, so its fit doe
 2. (K2b: $01 and $1D done.) Crowd slots for the motorcycle $05, the type bank's types and the up-high ones. Each one's coupling: the hostage's slot H, the van's
    passenger (en_step at cur_slot 0), the bike's actor 0 (msx/bikevdp.asm), the type bank's slot bits
    (msx/far6.asm:963), weapon 2's marks.
-3. The gunmen up high without the field slots' turns and with RP_N's replacements whole.
+3. The gunmen up high without the field slots' turns and with RP_N's replacements whole (K2b: on map 1 they already
+   reach MAME's most at once, 5; maps 3-7's, map 5's 11 above all, need it).
 4. Skip a free crowd slot's copy.
 5. Maps 3-7: M5_CAP, RB_CAP, RBV, FF_SLOTS, map 3's slabs (REA), map 4's sniper.
 6. A map 2 course that walks the map.
