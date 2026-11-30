@@ -8,8 +8,8 @@
 -- - v9k_scroll.txt: every frame "frame tick fx fy bx by": the front (BAC06 #1, $246010) and back (BAC06 #2,
 --   $24C010) layers' scroll registers as the game last wrote them (write taps);
 -- - v9k_pal_TTTTT.bin / v9k_palx_TTTTT.bin: the palette RAM ($310000, $314000; 1024 big-endian words each, as
---   tools/levelmap.py's palette() reads them) and v9k_text_TTTTT.bin (the text layer's RAM, $244000, 8 KiB) at
---   ticks 40, then every 400.
+--   tools/levelmap.py's palette() reads them) at ticks 40, then every 400; v9k_text_TTTTT.bin (the text layer's RAM,
+--   $244000, 8 KiB) at tick 40 and every 20 ticks (K3b: the HUD's content beside each snapshot).
 -- The taps and the notifier live in globals (a local subscription is garbage-collected: CLAUDE.md).
 local inner = assert(loadfile(os.getenv("V9K_INNER") or "tools/mamewalk_map1.lua"))()
 local space = manager.machine.devices[":maincpu"].spaces["program"]
@@ -63,6 +63,8 @@ return function(s, mem)
   if s.tick == 40 or s.tick % 400 == 0 then
     dump_words(string.format("v9k_pal_%05d.bin", s.tick), 0x310000, 1024)
     dump_words(string.format("v9k_palx_%05d.bin", s.tick), 0x314000, 1024)
+  end
+  if s.tick == 40 or s.tick % 20 == 0 then
     dump_words(string.format("v9k_text_%05d.bin", s.tick), 0x244000, 4096)
   end
   local keys = inner(s, mem)

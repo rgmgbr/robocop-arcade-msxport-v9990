@@ -11,6 +11,11 @@
   guard's counts: hue turned past 45 degrees (both colours with chroma 10 or more), lightness moved past 20, and a
   chromatic colour (chroma 15 or more) shown grey (chroma under 5): green to black, beige to pink and tan skin to
   dark brown are each one of these.
+- K3b's hue guard (2026-11-30): K3a's figures let cool greys go warm (the shops' blue-grey poster and teal TV screens
+  of layer A shown beige and olive) and greys go teal (palette 3's glass), because the 45-degree check counted only
+  colours of chroma 10 or more. A colour's hue is now kept when: both chromas 4 or more and the hue turned 45 degrees
+  or less; a grey (chroma under 4) not shown with chroma 10 or more; a chroma of 15 or more not shown grey (under 5).
+  The fits pay HUE_PEN for every break of it (cost()), and the figures count its breaks over dE 5 (hue_swapped_pct).
 - MAME's capture (tools/v9k/mamev9k.lua): v9k_sprites.txt, v9k_scroll.txt, v9k_pal_TTTTT.bin, v9k_text_TTTTT.bin.
 - The window: the V9990's 212 lines show the arcade's raster lines 36-247 (its visible lines 28-239: MAME's
   picture rows 28-239), the bottom 212 of its 240 (docs/V9990_PLAN.md, K3a).
@@ -28,9 +33,24 @@ from levelmap import REGIONS, TABLES, decode_tiles, palette  # noqa: E402
 from msxlevel import LAB_W, lab  # noqa: E402
 
 LIGHT_TOL, LIGHT_W = 10.0, 3.0      # tools/msxenemies.py (the thugs' tan skin went dark brown without it)
+HUE_PEN = 1000.0                    # K3b: the cost of a hue break (about a weighted dE of 32): see hue_break()
+HUE_C, HUE_GREY, HUE_TURN = 4.0, 10.0, 45.0
+LIGHT_BREAK = 20.0                  # K3b: the figures' lightness_moved20 as a break (cost())
 VIS0 = 8                            # MAME's dec0 picture: raster lines 8-247 (256 x 240)
-WIN_TOP = 36                        # the V9990's line 0 = raster line 36 (visible line 28)
 WIN_H = 212
+# K3b's window layouts (docs/V9990_PLAN.md, K3b): the raster line the V9990's line 0 shows, and the V9990 lines of the
+# HUD's top group (text rows 2-5: 32 lines) and bottom group (rows 29-30: 16 lines). The arcade prints row r on its
+# visible lines 8(r - 1) to 8(r - 1) + 7. V9K_WIN picks one (default A, K3a's window).
+WINDOWS = {
+    "A": {"win_top": 36, "hud_top": 0, "hud_bot": 196},     # visible 28-239; the top group 20 lines down on the play
+    "B": {"win_top": 36, "hud_top": 8, "hud_bot": 196},     # the same; the top group 8 lines from the top (28 down)
+    "C": {"win_top": 22, "hud_top": 8, "hud_bot": 196},     # visible 14-225; both groups 14 lines in on the play
+}
+WIN = __import__("os").environ.get("V9K_WIN", "A")
+WIN_TOP = WINDOWS[WIN]["win_top"]   # A, B: the V9990's line 0 = raster line 36 (visible line 28)
+HUD_TOP, HUD_BOT = WINDOWS[WIN]["hud_top"], WINDOWS[WIN]["hud_bot"]
+HUD_TOP_ROWS, HUD_BOT_ROWS = (2, 3, 4, 5), (29, 30)
+SWAP_MARGIN = 4                     # the lines a swap's write may span past its band (K3b measures them)
 CAM_Y = 256                         # map 1's layers' y scroll (both, every frame: the capture)
 PAL_TICK = 400                      # the palette dump the conversion uses (tile palettes: the same in every dump)
 
@@ -83,9 +103,23 @@ def shown(c5):
     return np.asarray(c5, np.float64) * 255 / 31
 
 
+def hue_break(la, lb):
+    """K3b's hue guard, pairwise (la (n, 3), lb (m, 3) -> (n, m) bool): a hue turned past HUE_TURN with both chromas
+    HUE_C or more, a grey (chroma under HUE_C) shown with chroma HUE_GREY or more, a chroma of 15 or more shown grey."""
+    ca, cb = np.hypot(la[:, 1], la[:, 2])[:, None], np.hypot(lb[:, 1], lb[:, 2])[None, :]
+    ha, hb = np.arctan2(la[:, 2], la[:, 1])[:, None], np.arctan2(lb[:, 2], lb[:, 1])[None, :]
+    dh = np.degrees(np.abs(np.angle(np.exp(1j * (ha - hb)))))
+    return ((ca >= HUE_C) & (cb >= HUE_C) & (dh > HUE_TURN)) | ((ca < HUE_C) & (cb >= HUE_GREY)) | ((ca >= 15) & (cb < 5))
+
+
 def cost(la, lb):
     d = (((la[:, None, :] - lb[None, :, :]) ** 2) * LAB_W).sum(-1)
-    return d + LIGHT_W * np.maximum(0.0, np.abs(la[:, None, 0] - lb[None, :, 0]) - LIGHT_TOL) ** 2
+    d = d + LIGHT_W * np.maximum(0.0, np.abs(la[:, None, 0] - lb[None, :, 0]) - LIGHT_TOL) ** 2
+    if not HUE_PEN:
+        return d
+    # K3b: a lightness moved past LIGHT_BREAK costs as much as a hue break (palette 4's cream explosion core went tan,
+    # 23 darker, when only hues were guarded)
+    return d + HUE_PEN * (hue_break(la, lb) | (np.abs(la[:, None, 0] - lb[None, :, 0]) > LIGHT_BREAK))
 
 
 def nearest(src8, bank5):
@@ -171,7 +205,9 @@ def figures(src8, w, dst5):
             "over15_pct": share(de > 15), "over25_pct": share(de > 25),
             "hue_turned45_pct": share((ca >= 10) & (cb >= 10) & (dh > 45)),
             "lightness_moved20_pct": share(np.abs(la[:, 0] - lb[:, 0]) > 20),
-            "chroma_to_grey_pct": share((ca >= 15) & (cb < 5)), "max_dE": round(float(de.max()), 1)}
+            "chroma_to_grey_pct": share((ca >= 15) & (cb < 5)), "max_dE": round(float(de.max()), 1),
+            "hue_swapped_pct": share(np.diagonal(hue_break(la, lb)) & (de > 5)) if len(la) < 4096 else
+            share(np.array([hue_break(la[i:i + 1], lb[i:i + 1])[0, 0] for i in range(len(la))]) & (de > 5))}
 
 
 def de76(src8, dst8):

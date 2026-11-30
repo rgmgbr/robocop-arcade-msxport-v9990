@@ -195,3 +195,52 @@ v9sprites.py, the rule in v9conv.py), the viewer ROM (msx/v9k/v9view.asm) on the
   feasibility's 292 KB counted cells, not pairs). openMSX writes VRAM at once: the viewer's records that upload a
   scene's first cells would overrun a frame on a real chip (K0's rule 1); the dumps are taken per record, so the
   pictures hold.
+
+### K3b: the props' colours, the HUD and the window (2026-11-30)
+
+Sources added by K3b: **[K3b]** the step's runs (build/archive/k3b/k3b.md): the converters with the hue and lightness
+guard (tools/v9k/v9conv.py), the HUD's converter (tools/v9k/v9hud.py), the viewer ROMs of the window layouts A, B and C
+(`make v9k3b`) on the gate's `Panasonic_FS-A1GT+gfx9000` (list v9k3b3: dumps 23/23 each, the R800), tools/v9k/v9k3b.py.
+
+- **V [K3b]: the props K3a saw lose their hue are two things.** (1) The shops' poster and TV screens are layer A tiles,
+  not sprites (at tick 620 the only sprites besides the characters are the crate, palette 6, and two bullets, 4): their
+  cool blue-greys (123,142,142), (90,104,104), (56,71,71), (17,34,34) were fitted to warm olive greys, 2.31 % of layer
+  A's pixels, which K3a's guard did not count (it looked only at chroma 10 or more). (2) Sprite palettes 3 (glass
+  shards: never still), 4 (fire, explosions and bullets; its still cells are debris lying in the boss fight) and 7 (one
+  falling object, 49 ticks): greys shown teal, a cream shown grey, a wheel's greys shown brown and gold.
+- **V [K3b], the means measured** (the sprites' pixels of ticks 0-1400; "breaks" = the new guard: a hue turned past 45
+  degrees with both chromas 4 or more, a grey shown with chroma 10 or more, chroma 15 or more shown grey, or a lightness
+  moved past 20, over dE 5): K3a 5.49 mean dE, 0.6 % breaks; the HUD's 6 entries out of bank 3 (d) 4.19, 0.34 %; with
+  the hue guard in the fits 4.02, 0 hue breaks but 0.38 % lightness; (b) per scene (the street to tick 1114, ED-209 from
+  1115) 3.58 and 2.91; (a) props into layer A reaches none of the breaks (palette 3 is never still, 7 falls, 4's still
+  cells are the boss fight's debris; the crate and palette 5 are still but already near, dE 6-7). **Chosen: (d) with the
+  guard on hues and lightness** in every fit (layers and sprites): the sprites 4.24, 0.73 % over 15, no break; palette
+  3 16.2 to 3.6, 4 14.3 to 8.7, 7 13.0 to 12.0; layer A 3.75 (K3a 3.39), 0 breaks (2.31 %); layer B 1.55. Its cost:
+  none at run time (the HUD's colours move to the raster swaps below).
+- **V [K3b]: tools/msxhud.py's char_pens reads the text characters' planes in order; MAME's dec0 charlayout takes them
+  as quarters 0, 2, 1, 3** (bits 1 and 2 swapped): 5,818 of 5,818 HUD pixels of three snapshots match MAME's colours
+  with the swap, 53 % without. The MSX2 edition used the shapes only. K3a's HUD colours were read with the wrong pens:
+  with the right ones its 6 shared entries give mean dE 17.4 (51 % over 15).
+- **V [K3b], the HUD as sprites** (2 x 2 characters a cell, the arcade's places; window A: the top group from line 0,
+  the bottom group at 196-211): 7 sprites a line on the top group's first 16 lines, 5 on the next 16, 7 on the bottom
+  group; 126 distinct cells over the run. With the play's sprites, no line of window A over the capture's 9,000 ticks
+  loses a play sprite to the HUD (the play alone passes 16 in 234 ticks); window C's bottom group (12 a line) would cost
+  7,868 sprite-lines in ticks 0-1400.
+- **V [K3b], the raster swaps (window A, openMSX 22, the R800, the line interrupt through the BIOS's 0038h and
+  H.KEYI):** banks 0 and 1 are the layers' only (play sprites use 2 and 3), map 1 never scrolls vertically, so the
+  entries no layer pixel shows on lines 0-35 (bank 0: 4-15; bank 1: 14-15) and 192-211 (bank 1: 3-15) are fixed. The
+  blank's write (81 bytes) ends 44 lines before line 0; the line interrupt at 32 (R#10-R#11 IL, R#12 IX = 0, R#9 bit 1
+  IEH; the flag P#6 bit 1, cleared by writing 1) reaches the handler 68 us after 0038h and its write (42 bytes) spans
+  lines 33.0-35.6; the one at 192 reaches it 51.5 us after and spans 192.8-195.0. A byte costs 2.1-3.5 us with the code
+  and tables in the ROM (K0's 1.94 was in RAM).
+- **V [K3b], zero glitches:** in all 18 previews (3 windows x 6 camera positions), rendered with the palettes the frame
+  showed (dumped after each swap), no pixel but the HUD's sprites' changes on the rows a swapped palette shows, and none
+  changes on the rows a write spans.
+- **V [K3b], the HUD's colours:** window A, the HUD's text pixels at the arcade's place against the V9990's, mean dE
+  0.48-1.19 a picture (0 % over 15); the top group's 16 colours have 14 free entries there, so two pairs of one hue
+  merge (yellows dE 11.3, greens 14.5); the bottom group's 13 are exact. B: 12 free entries, four pairs merge; C: none
+  merge, but the bottom group takes 12 sprites a line.
+- **I [K3b]:** the margin after the top band's write is 0.38 lines (the entries come back into use at line 36): the
+  edition's driver should take the line interrupt in its own handler (page 0 in RAM, or IM 2) rather than through the
+  BIOS, which costs 50-70 us. The free entries are fixed only while a map does not scroll vertically: on the others the
+  driver picks them per frame.
