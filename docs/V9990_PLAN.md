@@ -58,6 +58,26 @@ order (I):
 If a map still cannot show its crowd whole at the arcade's pace, the measurements go to the user before any
 other choice: caps are the user's decision.
 
+**K4a's measurement (2026-11-30; the ledger's K4a): means 1 and 2 are colour changes on map 1.** P1 gives each layer
+one 16-colour bank (R#13), and map 1's layer A bank holds the street's 15 greys, 14-15 of them shown on every band where
+the crowds stand. An object drawn into layer A takes those colours: the thugs and the gunmen (palette 10) would show 69 %
+of their pixels past K3b's guard (mean dE 33), ED-209 54 % (11.5), the crates 17 % (20.5). So neither means is built
+before the user sees previews and decides. What passes 16 (cheat labs on the FS-A1GT, two rounds of map 1 each):
+- **crowds off** (the test ROMs): never in the street; in ED-209's fight 29 % of its pictures, lines 72-79, up to 25:
+  four gunmen up high (3 a line each), ED-209's smoke (up to 6) and its body's top row (4-5). MAME's capture of the
+  fight never passes 14 on those lines, so the port's load there is a fidelity question first (I: the capture's ED-209
+  hardly smokes; a MAME run with ED-209 smoking settles it);
+- **crowds on:** the street too, in about 10 % of its pictures, lines 136-191, up to 23: six street thugs side by side
+  are 12-18 sprites alone (MAME's street: 73 of 1,137 ticks over 16, most 21; 24 counting only cells with a pixel on
+  the line).
+
+The colour-safe parts (objects re-cut where their cells overlap; a table order that drops only sprites with no pixel on
+the crowded line) reach 0 on neither (I: 330 of 3,708 lines at most, by the sprites' x-ranges). The user's decisions:
+(a) the drawn objects in layer A's colours; (b) layer A's bank shared per band or per scene between the scenery and the
+drawn objects (both lose colours there: previews); (c) a cap of the user's choosing on a line's load; and before them,
+ED-209's fight against MAME with ED-209 smoking. Means 2's time (I): about 4.6 ms a picture for each moving 32 x 64
+object (K0's 1.117 us a dot, the scenery's copy and the cells with TP).
+
 ## The steps
 
 Each step is one agent with a brief, one at a time, lean (token-efficiency); the main thread reviews, merges
@@ -109,13 +129,14 @@ Reports: build/archive/<step>/<step>.md (git-ignored; the facts are in this ledg
 | K3a, K3b | map 1's data and the window | layers pixel-exact, parallax at 1/4; props keep their hues; the HUD in its own colours by raster palette swaps; layout A |
 | K3c-K3f | the renderer in the game | test ROMs 1-4: map 1 on the V9990; the old V9958 renderer out; 20 pictures and 28 ticks a second; map 1's objects mostly drawn; `make rom` builds the V9990 edition from a fresh clone |
 | S0, S1ab, S1c, S1d | OPL4 | the arcade's YM3812 music on an OPL4's or OPL3's FM; the OKI phrases on the wavetable; the voices at the arcade's balance; tunes $31/$32/$3C/$3D's YM2203 voices as OPL3 4-op (the user: "ficou muito bom com o OPL4") |
+| K4a | the lines over 16 on map 1, measured | tools/v9k/v9lines.tcl and .py; crowds off: ED-209's fight over 16 in 29 % of its pictures; crowds on: the street too (about 10 %); layer A's one bank (the street's greys) makes means 1-2 colour changes: the user's decisions (above); no renderer change, the test ROMs keep CROWDS=0 |
 
 The test ROMs and their scripts are in build/msx. The user's openMSX needs the script to pick the V9990's output by
 name (`set videosource` to the value matching GFX9000, a second after the reset); `cycle videosource` did not work
 there.
 
 **Next:** test 4b (the V9958 keeps its message: test 3's V9958 showed map 1's first picture standing still); the pace of
-30 pictures a second; the crowds' overflow into layer A (and ED-209's lines over 16); the glass shards and the weapon
+30 pictures a second; the user's decisions on the lines over 16 (K4a: means 1-2 recolour the drawn objects on map 1) and ED-209's fight against MAME with ED-209 smoking; the glass shards and the weapon
 group; then map 2 and the others in the arcade's order; the stills (the title unchanged, the story, the film, the
 ending); the ROM's diet (254 of 256 banks used today: the V9958-only and Z80-only data go); OPL4: the plain OPL3
 cartridge's 4-op voices, the FM effects as samples (previews first).
@@ -294,3 +315,55 @@ guard (tools/v9k/v9conv.py), the HUD's converter (tools/v9k/v9hud.py), the viewe
   edition's driver should take the line interrupt in its own handler (page 0 in RAM, or IM 2) rather than through the
   BIOS, which costs 50-70 us. The free entries are fixed only while a map does not scroll vertically: on the others the
   driver picks them per frame.
+
+### K4a: the lines over 16 sprites on map 1 (2026-11-30)
+
+Sources added by K4a: **[K4a]** the step's runs (build/archive/k4a/k4a.md): tools/v9k/v9lines.tcl (every picture's
+object groups in the sprite table and its lines' counts; a line over 16 logged with its entries) and v9lines.py, on
+cheat labs of main 7f43bd1's sources (`CROWDS=N tools/labrom.sh OUT NAME CHEAT=1 INVULN=1 TAG=93`: crowds on
+b062844d..., off 26155df6...), `Panasonic_FS-A1GT+gfx9000`, seed 41, 230 s: the shooting walk, then right and fire,
+two rounds of map 1 with ED-209's fight in each; MAME's capture of map 1 (K3a's build/v9k/mame/m1/v9k_sprites.txt,
+9,000 ticks: 1,137 without ED-209, the street, and 7,863 with it, its fight), each cell counted on the window's
+lines.
+
+- **V [K4a], the port** (pictures of map 1 / with a line over 16 / the most on a line):
+
+  | lab | the street | ED-209's fight |
+  |---|---|---|
+  | crowds on, run 1 | 1,794 / 173 / 23 | 2,107 / 585 / 26 |
+  | crowds on, run 2 (the same ROM and seed) | 1,869 / 185 / 22 | 2,056 / 532 / 25 |
+  | crowds off | 1,992 / 0 / at most 16 | 2,336 / 666 / 25 |
+
+- **V [K4a], what is on those lines:**
+  - the street (crowds on): lines 136-191, 2,002-2,152 lines over 16 a run. Their sprites, a mean a line: the street
+    thugs $2B 12.1-12.4 (2 sprites wide; 4 when one lies dead, 64 x 16 on its feet's line), RoboCop 2.2-2.3 (up to 7:
+    two of his cells twice at the same place, t 227.09), the walkers $01 1.6-1.8, the crates 0.8-0.9, bullets 0.5-0.6,
+    $1D 0.3-0.4. Six thugs side by side made 20 with RoboCop (t 15.07);
+  - ED-209's fight (crowds on or off): lines 72-79 (1,376-1,785 lines a run), up to 25-26: the four gunmen up high $02
+    (the field slots; 3 a line each, their body's 2 and the gun's cell) 11.2-11.4, ED-209's body 4.4-4.5 (its top
+    row, y 76), its smoke 0.8-1.0 (6 at most: three puffs of 2 x 2), bullets, a walker $01. The renderer lists ED-209
+    last, so its top row and smoke are what the V9990 drops there, in the test ROMs too.
+- **V [K4a], MAME's capture:** the street has a line over 16 in 73 of 1,137 ticks (most 21), and in 24 counting only
+  the cells with a pixel on that line (most 19); ED-209's fight in 3 of 7,863 (most 19), and in none counting pixels
+  (most 14; on line 76, 14 at most). ED-209's cells (palette 1) begin at line 80; palette 4 (fire, smoke, bullets)
+  covers lines 64-79 in 2,732 cell-ticks only.
+- **I [K4a]:** the port's ED-209 fight carries more on lines 72-79 than the capture: the smoke (the pilot's ED-209
+  hardly smokes) and the body's top row (76 against 80). A MAME run with ED-209 smoking compares them.
+- **V [PM], [OM]: one palette bank a layer.** "P1 layer "A" ... use offset specified in R#13 PLTO3-2. P1 layer "B" ...
+  PLTO5-4" ([PM], colour specification); openMSX takes palA and palB from R#13's offset and 13 bits of the name entry
+  for the pattern number (V9990PxConverter.cc). "Up to 16 sprites can be displayed on one horizontal line" ([PM]).
+- **V [K4a], layer A's colours:** map 1's bank 0 is the street's 15 greys; the front layer shows 14-15 of them on every
+  band where the crowds stand (lines 72-95: 15; 136-191: 14; at ED-209's camera, 1536: 12-14), so no entry is free for
+  a drawn object's colours. The sprites drawn with bank 0's nearest colours (CIE76, K3b's guard; mean dE / pixels over
+  15 / breaks): ED-209 (palette 1) 11.5 / 33 % / 54 %; RoboCop (0) 12.7 / 48 % / 37 %; the thugs and gunmen (10)
+  33.1 / 94 % / 69 %; palette 12 29.7 / 77 % / 69 %; the crates (6) 20.5 / 97 % / 17 %; fire and bullets (4)
+  53.8 / 94 % / 94 %. As sprites today: 4.24, 0.73 %, none (K3b).
+- **V [K4a], the overlap inside an object:** re-cut into the fewest 16-pixel columns their x-ranges need on a line,
+  the objects would bring 330 of the 3,708 crowds-on lines over 16 to 16 (an upper bound: x-ranges, not pixels).
+- **I [K4a], means 2's time:** with K0's 1.117 us a dot (LMMM during the display), a moving 32 x 64 object costs its
+  scenery's copy and its cells with TP, 2 x 2,048 dots, about 4.6 ms a picture, plus its name-table entries in the
+  blank; two thugs in a crowd picture, about 9 ms of the 50 of 20 pictures a second.
+- **V [K4a], the gate:** tools/labrom.sh passes its MAKEVAR=VALUE to `make -n rom` only, and mkrom.py reads CROWDS
+  from the environment: a crowds-off lab is `CROWDS=0 tools/labrom.sh ...` (with `CROWDS=0` as an argument the lab was
+  the crowds-on ROM byte for byte). Two runs of one ROM and seed differ (picture counts 3,901 and 3,925): the figures
+  above give both.
