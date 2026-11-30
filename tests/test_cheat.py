@@ -63,7 +63,7 @@ class CheatTests(unittest.TestCase):
         r = subprocess.run(["make", "-n", "rom", "TAG=5", "CHEAT=1", "INVULN=1", "BUILD=/nonexistent/build"],
                            cwd=ROOT, capture_output=True, text=True)
         cmd = " ".join(l for l in r.stdout.replace("\\\n", " ").splitlines() if "tools/mkrom.py" in l)
-        self.assertIn("game_test5_cheat.rom", cmd)
+        self.assertIn("game_v9k_test5_cheat.rom", cmd)   # (K3d) make rom builds the V9990 edition (V9K_ROM ?= 1)
         self.assertIn("--cheat", cmd)
         self.assertIn("--invuln", cmd)
         r = subprocess.run(["make", "-n", "rom", "TAG=5", "BUILD=/nonexistent/build"], cwd=ROOT,

@@ -461,9 +461,12 @@ cq4:    ld a,(cqw)
         ld a,(cqf)              ; the data: the stream's column (B's after A's: V9_BC_I0), bank recb + it / COLS_PB,
         or a                    ; at (it mod COLS_PB) x 2 x NROWS
         ld a,(cqd)
-        jr z,cq4a
-        add a,V9_BC_I0
-cq4a:   ld b,0
+        ld b,0
+        jr z,cq5
+        add a,V9_BC_I0          ; (K3d) past 255 (layer B's columns from its 64th: V9_BC_I0 192), one bank on: K3c's
+        jr nc,cq5               ; 8-bit index wrapped to the stream's first columns (v9check: layer B's tiles wrong from
+        add a,256-V9_COLS_PB    ; world column 96, back x 768)
+        inc b
 cq5:    cp V9_COLS_PB
         jr c,cq6
         sub V9_COLS_PB
