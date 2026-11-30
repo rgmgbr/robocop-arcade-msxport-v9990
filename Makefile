@@ -18,7 +18,7 @@ IMG := $(BUILD)/arcade
 FRAME_CAP := $(BUILD)/mame/frame/frame_pal.bin
 STAGE_CAP = $(BUILD)/mame/stagepal$(1)/frame_pal.bin
 
-.PHONY: v9cap v9map1 v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
+.PHONY: opl4oki v9cap v9map1 v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
 
 # A stage's joined play field for the MSX (tools/msxlevel.py; build/conv/stage<N>.til/.map/.pal/.png):
@@ -402,7 +402,7 @@ M27_SET = robocop_delta.bin field.bin field8.bin boom.bin gren.bin taker.bin van
 $(addprefix %/m27/,$(M27_SET)): $(FRAME_CAP) $(foreach n,2 3 4 5 6 7,$(call STAGE_CAP,$(n))) $(M27_LEVELS)
 	$(MAKE) --no-print-directory m27 boss5
 ROM_M27 = $(if $(M27MAPS),$(M27_LEVELS) $(addprefix $(M27)/,$(M27_SET)))
-rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4music front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27)
+rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
@@ -978,6 +978,13 @@ $(BUILD)/opl4/tunes/opl.txt: tools/opl4/mameopl.lua
 # the capture): $(BUILD)/conv/opl4.bin (blob OPL, placed by tools/mkrom.py --opl) and opl4_tab.inc (the F-numbers)
 opl4music: $(BUILD)/opl4/tunes/opl.txt
 	$(PYTHON) -I tools/opl4/opl4music.py build $(BUILD)/opl4/tunes/opl.txt $(BUILD)/conv
+
+# (S1c) The OKI's phrases on an OPL4's wavetable (tools/opl4/okiwave.py): release 1.0.0's own PCM of $3E-$4F (make sfx)
+# loaded at power-on (msx/opl4/okiload.asm); each command's OKI voice from MAME's writes, its level from MAME's RMS,
+# OKI_DB more for the balance against the FM: $(BUILD)/conv/oki_tab.inc (msx/opl4/oki.asm), oki_tab.txt
+OKI_DB ?= 0
+opl4oki: sfx
+	$(VPYTHON) -I tools/opl4/okiwave.py build $(BUILD)/mame/sfx $(BUILD)/conv $(OKI_DB)
 
 # The OPL4 study's probe ROM (msx/opl4/probe.asm, 32 KiB, for openMSX's FS-A1GT with an OPL4 or the OPL3
 # cartridge): tune $33's first $(OPL4PROBE_S) s from `make opl4cap` and OKI phrase $(OPL4PHRASE), made by
