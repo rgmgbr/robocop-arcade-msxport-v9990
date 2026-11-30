@@ -52,6 +52,17 @@ replaces both.
   RAM those maps leave free (V: tools/ramlint.py --free): map 1 has 6 at CC00h (BITREV's page, which only maps 2-7
   use and msx/gameinit_far.asm builds again at their set-up); map 2 has 9 at C760h. xs_ptr and xs_end are at CE01h,
   in the bytes free on every map between IM2_TAB and PCM_ISR. msx/ram.inc checks that none of them overlap.
+- **The lint's map of them (K2b, the RAM fix).** tools/ramlint.py took K2a's blocks for one byte each, live on every
+  map (the fixed code names them), and failed make test with three overlaps: BITREV's page on maps 2-7, FF_ST on maps
+  5-7, and MAPRAM's map 1. The blocks did not move: they already lay in RAM free on the only map each one lives on,
+  and no other RAM is free for them (map 1's only other gap, CFD0h-CFFFh, holds one block; V: `ramlint.py --free`).
+  The lint now knows them (SIZE: XS_N1 and XS_N2 x SL_LEN; OWN_NAME: maps 1 and 2; GUARDED: msx/enemies.asm eu_xs and
+  msx/sprinit_far.asm sprites_init name them only behind st_map's tests, each read). With their whole length the lint
+  checks every byte of them, and it found one more gap of its own: the fighters' FG_* (msx/ram.inc M6b5, C81Eh-C825h,
+  inside map 2's blocks) had no owner and fell to maps 2-7; they are the fighters' (maps 5-7, msx/fighters.inc ff_cgm
+  behind ff_map; V: rb_init and x_ff_tick return on map 2). A negative control (the blocks moved to CB00h and C0F0h)
+  fails the lint. The ROMs are byte for byte K2a's (product 4a3bb4f3..., cheat lab k2c a5fc8e42...), so K2a's runs and
+  its MAME figures stand as they are (V).
 - **en_update's third loop** (msx/enemies.asm eu_xs) runs each crowd slot as the field slots run theirs. sl_ptr
   gives the working crowd slot's block from xs_ptr, so sl_in and sl_out copy it in and out of en_on.
 - **The spawn path by the arcade's rule:** a free crowd slot takes the street queue's head at once (xs_turn) when
