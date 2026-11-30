@@ -104,6 +104,9 @@ pvi2:
         ret
 
 pvi_kind:                       ; HL -> a kind's record (its pattern's left half, right half, colour rows),
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no picture into VRAM
+        ret
+        endif
         push bc                 ; C = the kind: its rows with pixels into VRAM (BC kept)
         push hl
         pop iy

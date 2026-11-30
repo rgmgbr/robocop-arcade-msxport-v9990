@@ -83,6 +83,16 @@ page2_rom:
 ; (vdp_detect, S#1's ID at the start: msx/cold_far.asm x_vdp_detect, FAR4, since room r2)
 
 wrreg:                          ; B = value, C = register
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: R#15 (the status) and R#19 (the
+        ld a,c                  ; line interrupts) only, the rest dropped (the interrupts on after, as below)
+        cp 15
+        jr z,wrr_v9
+        cp 19
+        jr z,wrr_v9
+        ei
+        ret
+wrr_v9:
+        endif
         di
         ld a,b
         out (VDP_CTRL),a
@@ -216,6 +226,9 @@ vdp_cmd_go:                     ; the same, the caller having seen the VDP idle:
         ld (cmd_lock),a
         ret
 vdp_issue:                      ; last_cmd issued: R#17 with the interrupts off, R#32-R#45 with them on
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no command
+        ret
+        endif
         ld hl,last_cmd          ; (the split's interrupt must not wait for them), R#46 only with the gate
         ld a,32                 ; open (else vdp_busy issues it again)
         di
@@ -508,6 +521,140 @@ oib0:
         ex de,hl                ; DE = the caller's DE, HL = the entry
         ex (sp),hl              ; HL = the bytes, (sp) = the entry
         ret                     ; into the chain; its RET goes back to the caller
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: each OUTI's HL, B and Z
+                                ; kept in its 2 bytes (outi_b enters the chain by its size)
+outi64:
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+outi32:
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+outi16:
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        inc hl
+        dec b
+        else
 outi64:
         outi
         outi
@@ -575,9 +722,13 @@ outi16:
         outi
         outi
         outi
+        endif
         ret
 
 vram_at:                        ; A = A16-A14, HL = A13-A0: VRAM writes from there (interrupts off)
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no VRAM address
+        ret
+        endif
         out (VDP_CTRL),a
         ld a,08Eh
         out (VDP_CTRL),a
@@ -589,6 +740,9 @@ vram_at:                        ; A = A16-A14, HL = A13-A0: VRAM writes from the
         out (VDP_CTRL),a
         ret
 vram_ati:                       ; vram_at with the interrupts on, before and after: off only for each of
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no VRAM address
+        ret
+        endif
         di                      ; its port 99h pairs, R#14 and the address (no interrupt routine touches
         out (VDP_CTRL),a        ; either), 47 and 51 T-states. The callers' "di / call vram_at / ei" held
         ld a,08Eh               ; the split's interrupt up to 148 (F4b-1: its display off past line 200's

@@ -3,6 +3,9 @@
 ; the screen's set-up at boot (SCREEN 5, 212 lines, the sprite tables, the palette, pages 0-1
 ; cleared), moved from msx/vdp.asm for the fixed code's room.
 screen_init:
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: its screen set up at the boot
+        ret
+        endif
         ld hl,regtab
 si_loop:
         ld a,(hl)
