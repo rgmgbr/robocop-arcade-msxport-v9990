@@ -237,6 +237,11 @@ SW_LEN:    equ $-sw_isr_rom
 ; 203's first pixel (measured in openMSX: docs/PORT_PLAN.md).
 isr8_rom:
         push af
+        if V9K                  ; (K3d) the V9990's interrupt (P#6 VI or HI) first: msx/v9k/v9boot.asm's dispatcher at
+        in a,(066h)             ; V9_DISP, with AF pushed (the R800's routine is reached through ISR_RAM's head, which
+        and 3                   ; this routine and the sound's use as a trampoline: the dispatcher stays out of it)
+        jp nz,V9_DISP
+        endif
         push bc
         push de
         push hl
@@ -341,6 +346,11 @@ ISR8_LEN:  equ $-isr8_rom
 ; vdp.asm vi_otir to vi_go) finds R#17 put back for its next register.
 isr8v_rom:
         push af
+        if V9K                  ; (K3d) the V9990's interrupt (P#6 VI or HI) first: msx/v9k/v9boot.asm's dispatcher at
+        in a,(066h)             ; V9_DISP, with AF pushed (the R800's routine is reached through ISR_RAM's head, which
+        and 3                   ; this routine and the sound's use as a trampoline: the dispatcher stays out of it)
+        jp nz,V9_DISP
+        endif
         push bc
         push de
         push hl

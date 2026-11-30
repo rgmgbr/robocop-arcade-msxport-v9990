@@ -20,8 +20,12 @@ It transcribes openMSX 22.0's own code (github.com/openMSX/openMSX, tag RELEASE_
   getSpritePatternAddress 299, getPriorityControlX/Y 350-357), the palette from V9990.cc (getPalette 701) and the
   VRAM orders from V9990VRAM.hh (transformBx 39; transformP1 is the identity).
 Colours: 5 bits a channel, shown as v * 255 / 31 (openMSX's own gamma setting is left out).
-Not modelled: mid-frame changes (a dump is one state for the whole picture), interlace, superimpose (YS), and the
-display-enable latch (R#8 is taken as the frame saw it).
+Mid-frame palette changes (K3d): a dump with PREFIX.v9bands (tools/openmsx_game.tcl rg_dump9 on the edition's game
+ROM: the HUD's raster palette swaps) gives each band of lines its own palette, "band LINE <256 numbers>" from LINE to
+the next band's; its "timing" line (V9990 lines: the VI's work, each HI's entry and swap) is kept in info["timing"].
+Without it, one palette for the whole picture.
+Not modelled: other mid-frame changes (a dump is one state for the whole picture), interlace, superimpose (YS), and
+the display-enable latch (R#8 is taken as the frame saw it).
 """
 import gzip
 import json
@@ -38,8 +42,9 @@ BACK_MASKS = True           # a back sprite's pixel masks the sprites after it (
 class Dump:
     """A dump: vram (a bytes-like 512 KiB, or a dict of the bytes a fixture kept), regs (64), pal (256), info."""
 
-    def __init__(self, vram, regs, pal, info=None):
+    def __init__(self, vram, regs, pal, info=None, bands=None):
         self.vram, self.regs, self.pal, self.info = vram, regs, pal, info or {}
+        self.bands = bands or []                # [(first line, 256 numbers)], sorted: the raster swaps' palettes
         self.reads = None                       # a set: the addresses read, when a fixture is being made
 
     def v(self, a):
@@ -58,7 +63,7 @@ def load(path):
         for start, hexs in fx["ranges"]:
             for i, b in enumerate(bytes.fromhex(hexs)):
                 vram[start + i] = b
-        return Dump(vram, fx["regs"], fx["pal"], fx["info"])
+        return Dump(vram, fx["regs"], fx["pal"], fx["info"], [tuple(b) for b in fx.get("bands", [])])
     with open(path + ".v9vram", "rb") as f:
         vram = f.read()
     with open(path + ".v9regs") as f:
@@ -70,13 +75,37 @@ def load(path):
         with open(path + ".v9") as f:
             w = f.read().split()
         info = dict(zip(w[0::2], w[1::2]))
+    bands = []
+    if os.path.exists(path + ".v9bands"):
+        with open(path + ".v9bands") as f:
+            for line in f:
+                w = line.split()
+                if w and w[0] == "band":
+                    bands.append((int(w[1]), [int(x) for x in w[2:]]))
+                    assert len(bands[-1][1]) == 256, path
+                elif w and w[0] == "timing":
+                    info["timing"] = " ".join(w[1:])
+        bands.sort(key=lambda b: b[0])
     assert len(vram) == 0x80000 and len(regs) == 64 and len(pal) == 256, path
-    return Dump(vram, regs, pal, info)
+    return Dump(vram, regs, pal, info, bands)
 
 
-def palette64(d):
+def palette64(d, pal=None):
     """V9990.cc getPalette (line 701): r = R & 1Fh (bit 7 is YS), g, b; as (r, g, b) 5-bit tuples."""
-    return [(d.pal[4 * i] & 0x1F, d.pal[4 * i + 1] & 0x1F, d.pal[4 * i + 2] & 0x1F) for i in range(64)]
+    pal = d.pal if pal is None else pal
+    return [(pal[4 * i] & 0x1F, pal[4 * i + 1] & 0x1F, pal[4 * i + 2] & 0x1F) for i in range(64)]
+
+
+def line_palettes(d):
+    """Each line's palette: the dump's bands (each from its first line to the next band's), or d.pal everywhere."""
+    if not d.bands:
+        return [palette64(d)] * H
+    out, cur = [], palette64(d, d.bands[0][1])
+    bands = {line: palette64(d, p) for line, p in d.bands}
+    for y in range(H):
+        cur = bands.get(y, cur)
+        out.append(cur)
+    return out
 
 
 def scroll(r):
@@ -97,16 +126,15 @@ def roll_mask(r, max_mask):
 def render(d):
     """The picture: H rows of W (r, g, b) 5-bit tuples, and a list of warnings."""
     r = d.regs
-    pal = palette64(d)
+    pals = line_palettes(d)
     warn = []
-    backdrop = pal[r[15] & 63]
     if not r[8] & 0x80:                         # display off: the backdrop everywhere
-        return [[backdrop] * W for _ in range(H)], warn
+        return [[pals[y][r[15] & 63]] * W for y in range(H)], warn
     mode = r[6] & 0xC0
     if mode == 0x00:
-        return render_p1(d, pal, backdrop), warn
+        return render_p1(d, pals), warn
     if mode == 0x80 and (r[6] & 0x30) == 0x00:  # B1 (XTAL1 timing: the bench writes P#7 MCS = 0)
-        return render_b1(d, pal, warn), warn
+        return render_b1(d, pals, warn), warn
     raise ValueError(f"mode R#6={r[6]:02X}h: only P1 and B1 are rendered")
 
 
@@ -119,7 +147,7 @@ def layer_index(d, name_base, pattern_base, x, y):
     return data >> 4 if not x & 1 else data & 0x0F
 
 
-def render_p1(d, pal, backdrop):
+def render_p1(d, pals):
     r = d.regs
     ax, ay, bx, by = scroll(r)
     t = r[27] & 0x03
@@ -134,6 +162,8 @@ def render_p1(d, pal, backdrop):
     window = (r[25] & 0x0E) << 14               # getSpritePatternAddress(P1)
     out = []
     for y in range(H):
+        pal = pals[y]
+        backdrop = pal[r[15] & 63]
         prio_x = 0 if y >= prio_y else prio_x0
         end1 = max(0, min(prio_x, W))
         day = (ay & ~rmask & 0x1FF) + ((y + ay) & rmask)
@@ -199,7 +229,7 @@ def bx(d, a):
     return d.v(((a & 1) << 18) | ((a & 0x7FFFE) >> 1))
 
 
-def render_b1(d, pal, warn):
+def render_b1(d, pals, warn):
     r = d.regs
     clrm = r[6] & 0x03
     width = 256 << ((r[6] & 0x0C) >> 2)         # getImageWidth (Bx)
@@ -216,6 +246,7 @@ def render_b1(d, pal, warn):
     off = r[13] & 0x0F
     out = []
     for y in range(H):
+        pal = pals[y]
         iy = (ay & ~rmask & 0x1FFF) + ((y + ay) & rmask)
         line = []
         for x in range(W):
@@ -266,7 +297,7 @@ def fixture(prefix, out):
             run = [a]
     if run:
         ranges.append(run)
-    fx = {"regs": d.regs, "pal": d.pal, "info": d.info,
+    fx = {"regs": d.regs, "pal": d.pal, "info": d.info, "bands": [list(b) for b in d.bands],
           "ranges": [[r[0], bytes(d.vram[a] for a in r).hex()] for r in ranges]}
     with gzip.open(out, "wt") as f:
         json.dump(fx, f)
@@ -286,6 +317,9 @@ def main(argv):
     write_png(argv[1], pic, scale)
     for w in warn:
         print(f"v9990screen: {w}")
+    d = load(argv[0])
+    if d.bands:
+        print(f"v9990screen: bands at lines {[b[0] for b in d.bands]}; timing {d.info.get('timing', '-')}")
     print(f"v9990screen: {argv[1]}")
     return 0
 

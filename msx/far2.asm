@@ -237,6 +237,17 @@ fxr1:
 
 ; --- the stage's end and the game over (the main loop, flow set): never returns
 x_flow_go:
+        if V9K
+        di                      ; (K3c, K3d) the V9990 test ROM: map 1 again after its end or a game over (msx/rsclr_far.asm:
+        ld a,9                  ; a new game's round 1), through fx_restart_m's shutdown (the sound, the V9958's line
+        out (064h),a            ; interrupt, IM 1). K3d: K3c jumped to restart in IM 2 with the V9990's interrupts on; the
+        xor a                   ; clear zeroed the IM 2 table and the next interrupt went to 0000h (the shooting walk's game
+        out (063h),a            ; over at 68.4 s: a reset, then the BIOS hung). R#9 = 0 and P#6's flags cleared first
+        ld a,7
+        out (066h),a
+        ld a,1
+        jp fx_restart_m
+        endif
         ld a,(flow)
         cp FL_OVER
         jp z,fg_over

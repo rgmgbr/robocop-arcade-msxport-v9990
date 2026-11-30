@@ -323,6 +323,8 @@ class Lint:
         units = ["game.asm"]
         mk = makefile.read_text(encoding="latin-1") if makefile.exists() else ""
         for m in re.finditer(r"(\$\(if \$\(filter 1,\$\(RBV\)\)[ ,])?--(?:far|ram2|ramx) msx/(\S+?\.asm)", mk):
+            if m.group(2).startswith("v9k/"):   # (K3d) the V9990 renderer (V9K): its RAM is page 0's own segment
+                continue                        # (msx/v9k/v9r.asm VARS9 ...), its names in the logic's RAM aliases it reads
             if m.group(2) not in units and (not m.group(1) or rbv):
                 units.append(m.group(2))
         self.units = [Unit(msx, u) for u in units]
