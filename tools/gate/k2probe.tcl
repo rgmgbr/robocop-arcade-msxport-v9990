@@ -22,8 +22,8 @@ proc k2p_tick {} {
     for {set k 0} {$k < 5} {incr k} { append s [k2p_sl [expr {[L fo_blk] + $sl * $k}]] }
     append s " |"
     set xn 0
-    if {$m == 1 && ![catch {L XS_B1} xb]} { set xn [L XS_N1] }
-    if {$m == 2 && ![catch {L XS_B2} xb]} { set xn [L XS_N2] }
+    if {$m == 1 && ![catch {L XS_B1} xb]} { catch {L XS_N1} xn }
+    if {$m == 2 && ![catch {L XS_B2} xb]} { catch {L XS_N2} xn }
     for {set k 0} {$k < $xn} {incr k} { append s [k2p_sl [expr {$xb + $sl * $k}]] }
     set nb 0
     for {set k 0} {$k < [L EB_N]} {incr k} {
