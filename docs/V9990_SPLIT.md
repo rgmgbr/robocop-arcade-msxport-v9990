@@ -1,4 +1,4 @@
-# The logic/render split of v1.0.0's code, and the R800's time (K1, 2026-11-30)
+# The logic/render split of v1.0.0's code, and the R800's time (K1 and K1b, 2026-11-30)
 
 The turbo R + V9990 edition keeps v1.0.0's logic and replaces its V9938/V9958 renderer (docs/V9990_PLAN.md). This
 file maps what is kept and what goes, names the holds and the render inputs (K3's interface), and gives the
@@ -21,8 +21,14 @@ I inference.
 - **The RAM:** 453 renderer names (tools/gate/mask_render.txt) and 578 logic names the renderer reads (the render
   inputs). The addresses are those of robocop-arcade's build/r1/roms/game_m0c (2026-11-29, main's cheat build just
   before the release): rerun the tool with v1.0.0's own labels once a ROM is built here.
-- **The R800's time: not measured.** K1's clone could not build a ROM (section 6); the profile's tools are ready.
-- **The verdict: open** (section 8 gives an inference, I).
+- **The R800's time (V, K1b: openMSX's FS-A1GT, v1.0.0's cheat build; section 6):** the logic a tick, median / worst
+  8 ticks in a row: map 1 4.6 / 9.3 ms, map 2 5.5 / 9.7, map 3 6.5 / 10.6, map 4 6.5 / 13.4, map 5 8.1 / 11.7, map 6
+  10.0 / 14.7, map 7 10.5 / 13.5. The caps-off lab (LAB=98) ran but did not raise the crowds (section 7).
+- **The verdict (section 8):** with v1.0.0's crowds the V9990 build keeps 16.6-22.0 ms a tick at the median and
+  21.5-27.3 ms at the worst 8 ticks (the logic, the interrupt and sound, 7 ms of renderer) against 33.4: it holds.
+  With the arcade's crowds (I): 26-41 ms at map 5's peak (31-46 at its worst 8 ticks): the median holds, the peaks
+  may miss by up to 8-13 ms. K2's target: the logic at most about 19 ms a tick with the full crowds (about 0.45 ms an
+  enemy and 0.1 a projectile).
 
 ## 1. How the map is made
 - **The tool:** `tools/renderlint.py` (V9K-D's chunking and flags, made a lint). It reads msx/ and gives:
@@ -1331,44 +1337,117 @@ API in a few routines and never its ports directly; every such line and every en
 tools/renderlint_known.txt, so any new coupling fails `make test`.
 
 ## 6. The R800's time by part (FS-A1GT)
-**Not run: blocked by the build (V).** No ROM could be built in K1's clone:
-- `make rom` needs MAME dumps (build/mame: frame, stagepal2-7, stage1-6, attract3, bonus0, front, sfx, tunes; the
-  Makefile makes some itself), robocop-arcade's dossier files (build/dossier/F9F13_bonus2_ending/ending, copied in)
-  and maps 3-6's m27 level conversions (conv/m27/stage3-6.pal, stage5.til), whose `m27level` step failed in this tree
-  (its `level` inputs and the M27_CAR set-up).
-- robocop-arcade's iCloud build is stale (conv from 2026-11-20, no conv/m27/stage5.til) and its MAME dumps (508 MB)
-  are dataless (the copy ran at about 1 MB a minute). No other build tree is on the disk.
-- **What unblocks it:** a complete v1.0.0 build tree (a local clone of robocop-arcade at v1.0.0 after one full
-  `make rom`), then here: `LABROM_BUILD=<tree>/build tools/labrom.sh ROMS a1c TAG=93 CHEAT=1 INVULN=1` and the same
-  with `LAB=98` as a9c. The rest is ready:
-  - the courses: tools/gate/spd.tcl's, plus `dict set ::SP_COURSES 2 {m2kr 2 100}` and
-    `dict set ::SP_COURSES 5 {m5t 7 100}`;
-  - the runs: `gq_go k1 [string map {"sp_on 9 0.001" "sp_on 9 0.0005"} [concat [sp_jobs rec a1c Panasonic_FS-A1GT g
-    {1 2 3 4 5 6 7}] [sp_jobs rec a9c Panasonic_FS-A1GT g {2 3 5} e_r x]]]`, waited with `gqwait.py OUT k1`;
-  - the split: `python3 tools/spdprof.py OUT ROMS/game_a1c g_r1 ... g_r7 --split SPLIT_TSV --per-tick` (new in
-    K1: each tick's logic, renderer, holds' waits, interrupt and sound, and free time as the median, p90, p99 and
-    worst tick, and the objects live a tick; SPLIT_TSV from `renderlint.py --tsv`).
+**Run (V, K1b, 2026-11-30).** `make rom` in a fresh clone gave release 1.0.0's ROM (8057d04d...). The lab ROMs:
+`LABROM_BUILD=<clone>/build tools/labrom.sh ROMS a1c TAG=93 CHEAT=1 INVULN=1` (4daa5b17...) and the same with `LAB=98` as
+a9c (c8f50bd5...). The runs: the `gq_go k1 ...` below as K1 wrote it (spd.tcl's courses with map 2's m2kr and map 5's
+m5t added) on openMSX 22's Panasonic FS-A1GT, 10 jobs ok in 63 s, waited with gqwait.py; a sample every 0.5 ms of
+emulated time, about 70 a tick. The split: `spdprof.py OUT ROMS/game_a1c TAGS --split SPLIT_TSV --per-tick --routines 15`
+(K1b added `--routines` and the worst window) and `tools/k1bfit.py OUT ROMS/game_a1c SPLIT_TSV TAGS` (K1b: the V9990
+build's time a tick). Every command ran as written. One fix in the reading: map 1's course ends on map 2 (its tick 2831
+comes 9.4 s after tick 2830, past the clear), so its range is ticks 1-2830.
+- the commands: `gq_go k1 [string map {"sp_on 9 0.001" "sp_on 9 0.0005"} [concat [sp_jobs rec a1c Panasonic_FS-A1GT g
+  {1 2 3 4 5 6 7}] [sp_jobs rec a9c Panasonic_FS-A1GT g {2 3 5} e_r x]]]` after `dict set ::SP_COURSES 2 {m2kr 2 100}`
+  and `dict set ::SP_COURSES 5 {m5t 7 100}`; SPLIT_TSV from `renderlint.py --tsv`.
+- **Sampling:** a part's value in one tick carries about +-2 ms (about 70 samples); the worst mean over 8 ticks in a
+  row (about +-0.7 ms) is the robust peak.
+- **The logic column is an upper bound (I):** the heuristic's K routines include the bank stubs map8 and far4_go
+  (0.24-0.89 and 0.13-0.44 ms a tick), which also serve the renderer's far calls (at map 4's tick 613, a 279 ms tick
+  beside the magnets' VDP job in magvdp.asm, far4_go took 14.1 ms), and the job walkers x_sd_feed, ffj_walk
+  (fighters.inc) and ED-209's x_ed_idle, which go with the renderer or the holds (section 3).
+
+**v1.0.0 as it runs on the R800** (V: spdprof per tick; ms; median / p90 / p99 / worst; every tick of the range):
+
+| map | ticks | the tick | logic | old renderer | holds' waits | int+sound | free | objects live (median / max) |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 2829 | 33.4 / 49.8 / 78.2 / 112.5 | 4.6 / 7.0 / 11.5 / 18.1 | 21.1 / 31.0 / 45.2 / 70.8 | 0 / 7.6 / 14.7 / 48.2 | 5.0 / 8.0 / 12.6 / 18.1 | 1.0 / 3.0 / 4.5 / 5.1 | 8 / 13 |
+| 2 | 2213 | 33.4 / 41.9 / 51.7 / 68.6 | 5.5 / 7.5 / 10.1 / 14.6 | 21.7 / 26.1 / 34.5 / 58.2 | 0.5 / 2.5 / 8.5 / 14.1 | 5.5 / 7.5 / 10.1 / 12.5 | 0 / 1.0 / 1.5 / 3.0 | 2 / 5 |
+| 3 | 1613 | 33.6 / 58.6 / 80.5 / 120.7 | 6.5 / 10.0 / 13.0 / 15.1 | 24.6 / 39.1 / 51.0 / 82.5 | 0 / 1.5 / 8.6 / 23.1 | 4.0 / 9.1 / 13.5 / 21.1 | 0 / 0.5 / 1.0 / 2.0 | 3 / 6 |
+| 4 | 1819 | 24.1 / 63.4 / 191.3 / 279.1 | 6.5 / 12.1 / 22.6 / 35.1 | 8.5 / 35.0 / 117.0 / 174.2 | 0.5 / 9.0 / 26.6 / 36.1 | 3.5 / 12.0 / 30.6 / 38.1 | 0 / 0.5 / 1.0 / 1.5 | 1 / 2 |
+| 5 | 2206 | 33.4 / 57.1 / 86.2 / 112.3 | 8.1 / 12.6 / 16.1 / 22.6 | 20.2 / 33.0 / 47.7 / 68.9 | 1.5 / 6.5 / 16.5 / 28.0 | 4.0 / 9.6 / 13.5 / 17.6 | 0 / 1.5 / 3.0 / 5.0 | 9 / 12 |
+| 6 | 2151 | 33.3 / 54.1 / 82.2 / 125.4 | 10.0 / 13.0 / 16.1 / 30.6 | 17.4 / 31.0 / 42.8 / 67.2 | 0 / 5.0 / 12.5 / 22.5 | 4.5 / 10.0 / 14.6 / 19.7 | 0 / 0.5 / 1.0 / 2.0 | 2 / 7 |
+| 7 | 2150 | 31.8 / 59.0 / 77.1 / 125.4 | 10.5 / 14.0 / 17.6 / 28.7 | 13.5 / 35.1 / 45.6 / 70.0 | 0 / 4.6 / 9.5 / 20.0 | 4.0 / 10.0 / 14.0 / 18.1 | 0 / 0.5 / 1.0 / 2.5 | 4 / 7 |
+
+v1.0.0 has no free time on the R800 (median 0-1 ms): the old renderer takes 8.5-24.6 ms a tick at the median, and the
+ticks stretch (p90 41.9-63.4 ms) where its work peaks. Maps 5-7's worst logic is tick 1 (the map's set-up).
+
+**The V9990 build's time a tick** (tools/k1bfit.py; ms; ticks 2 to the end): the logic, plus the interrupt and sound
+at a two-VBL tick (their share of the tick's time times 33.37 ms: v1.0.0's long ticks hold more VBLs), plus R, K1's 5-7
+ms for the V9990 renderer (I); the old renderer and the holds dropped. V for the logic and sound, I for the sum.
+
+| map | logic: median / p90 / p99 / worst / worst 8 | int+sound at 33.4: median / p99 / worst 8 | kept, R = 7: median / p90 / p99 / worst / worst 8 | ticks over 33.4 |
+|---|---|---|---|---|
+| 1 | 4.6 / 7.0 / 11.5 / 18.1 / 9.3 | 5.0 / 7.1 / 6.2 | 16.6 / 19.4 / 23.9 / 30.5 / 21.5 | 0 |
+| 2 | 5.5 / 7.5 / 10.1 / 14.6 / 9.7 | 5.5 / 7.5 / 6.3 | 17.7 / 20.1 / 22.9 / 26.3 / 22.3 | 0 |
+| 3 | 6.5 / 10.0 / 13.0 / 15.1 / 10.6 | 3.5 / 7.2 / 6.2 | 17.8 / 21.8 / 24.7 / 27.0 / 22.7 | 0 |
+| 4 | 6.5 / 12.1 / 22.6 / 35.1 / 13.4 | 5.0 / 8.1 / 6.5 | 19.0 / 24.7 / 33.8 / 46.1 / 25.1 | 20 (1.1 %) |
+| 5 | 8.1 / 12.6 / 16.0 / 19.5 / 11.7 | 4.6 / 7.4 / 6.0 | 20.0 / 24.6 / 28.7 / 31.7 / 24.1 | 0 |
+| 6 | 10.0 / 13.0 / 16.1 / 22.1 / 14.7 | 5.0 / 7.8 / 6.4 | 22.0 / 25.4 / 29.0 / 34.2 / 27.3 | 1 (0.05 %) |
+| 7 | 10.5 / 14.0 / 17.5 / 22.2 / 13.5 | 4.5 / 7.6 / 6.3 | 21.9 / 26.1 / 29.8 / 33.3 / 25.8 | 0 |
+
+With R = 5: 2 ms less each (map 4 13 ticks over, 0.72 %; map 6 none).
+
+**The logic's routines** (V: `--routines`; ms a tick, the mean over the run; in brackets at the 10 % most crowded ticks):
+- map 1: x_edt (thrower.asm) 0.74, sl_ptr (enemies.asm) 0.66, x_ed_idle (ed209.asm) 0.30, x_wh_ai (ram2.asm) 0.25,
+  map8 0.24, eb_update (bullets.asm) 0.19 (0.41), en_move 0.13;
+- map 2: map8 0.57, x_sd_tick (solids.asm) 0.45, sl_ptr 0.28, x_edt 0.25, pg_cell (pground_far.asm) 0.24, sd_show 0.18;
+- map 3: x_outm32 (ramx.asm) 0.64, map8 0.56, x_sd_tick 0.50, x_sd_in (ramx.asm, the solids' ground boxes) 0.43,
+  sl_ptr 0.27, pg_cell 0.23;
+- map 4: map8 0.89, x_sd_hook (ramx.asm) 0.87, x_sd_feed 0.54 (0.87), x_sd_tick 0.53, far4_go 0.44, sl_ptr 0.27;
+- map 5: sl_ptr 0.75, x_sd_feed 0.51, x_edt 0.39, x_ff_tick (fighters.inc) 0.38, map8 0.37, x_sd_tick 0.33, x_outm32
+  0.32, sdf_tile 0.27, eb_update 0.24 (0.38), pg_cell 0.24, shot_hit (enemies.asm) 0.21;
+- map 6: x_ff_tick 1.36, ff_box 0.70, x_sd_tick 0.53, map8 0.48, far4_go 0.32, sd_show 0.30, sl_ptr 0.28, lf_ride 0.27;
+- map 7: x_ff_tick 0.88, ff_box 0.77, x_sd_tick 0.50, map8 0.49, x_outm32 0.39, far4_go 0.37, sd_show 0.36.
+- **The block swap is not where the slots' time goes:** sl_copy and sl_copyb are under every map's top 15; sl_ptr (the
+  current slot's address from cur_slot, called at every field access) takes 0.27-0.75 ms a tick at 1-7 slots on,
+  about 0.1 ms a slot. eb_update takes about 0.06 ms a live bullet.
 
 ## 7. The crowds' cost: caps off on maps 2, 3 and 5
-- **The lab build (ready, not run):** `LAB=98` (msx/enemies.asm sp_turn; never shipped). A free field slot whose
-  own queue is empty takes the street queue's head, so up to 6 street enemies (1 + FO_N) run their logic at once,
-  beside the up-high slot, with M5_CAP 2 (mkrom's highest option). Their pictures are wrong (the field slots draw
-  through the VDP): only the logic's time counts.
-- **Caps no switch raises (the structure: K2's rewrite):** the two sprite slots and their block swap (sl_blk), EB_N
-  6 against the arcade's 20 projectiles, map 3's slabs (three at once), RB_CAP (map 6), FF_SLOTS (maps 6-7, up to 50).
-- **The arcade's counts to meet (V9K-A, V):** sprite-list entries at most 68 / 77 / 102 on maps 2 / 3 / 5 (cells
-  105 / 127 / 141).
+**The lab ran but did not lift the crowds (V).** a9c (`LAB=98`, M5_CAP 2 the default) on the same courses:
+
+| map | logic: median / p99 / worst 8 | kept, R = 7: median / p99 / worst / worst 8 | slots on, max (capped / caps off) | against the capped run |
+|---|---|---|---|---|
+| 2 | 5.5 / 10.1 / 10.0 | 17.6 / 23.4 / 28.7 / 22.8 | 3 / 3 | parts at tick 306, the same counts after |
+| 3 | 6.5 / 13.0 / 10.7 | 17.8 / 25.1 / 28.7 / 22.7 | 2 / 2 | the same slots and bullets at every tick |
+| 5 | 8.0 / 16.0 / 12.1 | 19.8 / 28.6 / 31.1 / 24.3 | 6 / 6 | the same slots and bullets at every tick |
+
+- **Why (I):** LAB=98 acts only when a field slot is free, its own queue empty and the street queue holds a waiting
+  enemy (msx/enemies.asm sp_turn), and the field slots take turns only under fo_lim (en_update). On these courses
+  (RoboCop invulnerable and shooting) the street queue hardly waits. What keeps v1.0.0's crowds small comes before the
+  queue: one street slot, the types sp_slot passes over, M5_CAP, RB_CAP, FF_SLOTS, EB_N 6. No switch lifts them; the
+  crowds' cost is measured after K2's slots, on the same courses with the same tools.
+- **The arcade's counts** (V: docs/ARCADE_ANALYSIS.md, the MAME walks of 2026-11-12): map 5 up to 26 live targets (18
+  in view) and 20 projectiles (its object table 30 of 30); map 2's last stretch 23-27 objects and up to 17
+  projectiles; map 7 21-25 objects; maps 6 and 7 $1C up to 8 and 6 alive, $1F 7 and 14, shells 9 and 15. v1.0.0's
+  runs: at most 7 slots on and 6 bullets.
+- **The arcade's own pace there** (V, the same walks): its logic runs once every 3-4 frames in map 5's busiest part
+  (14-19 ticks a second, about 53-71 ms a tick), 21.7 a second (19.0 with every enemy alive) in map 2's last stretch,
+  once every 2.1-2.7 frames in map 7.
+- **The cost an object** (I: least squares on the capped runs, logic = a + b x slots on + c x bullets, k1bfit.py): map 1
+  3.5 + 0.26 / slot + 0.04 / bullet; map 2 4.7 + 0.84 / slot - 0.09 / bullet; map 7 9.9 + 0.30 / slot + 0.21 / bullet;
+  maps 3-6 change their counts too little to fit (map 5's field slots hold five gunmen most of the run). So about
+  0.3-0.9 ms an enemy and up to 0.25 ms a projectile on the R800.
 
 ## 8. The verdict
-**Not measured:** the R800's logic time with the full crowds is still owed (section 6's commands; K2 measures again
-after its slots rewrite). An inference (I) from what is measured:
-- The R800 runs v1.0.0 at 27.6-29.9 ticks a second with its caps and the old renderer's CPU work (V9K-D 4.1, V). The
-  edition's pace is one tick every two V9990 frames: 29.96 a second, a budget of 33.4 ms a tick.
-- On the Z80 (Expert), the logic's parts take 18.8-47.3 ms a tick (docs/SPEED_PLAN.md 2.3, V: map 4 18.8, map 1
-  21.4, map 3 30.1, map 7 45.9, map 6 47.3) and the interrupts' sound 7.5-16 ms. At 4-6 times the Z80's speed for this
-  code (I: 7.16 MHz, the fixed code in RAM, the far banks in ROM) that is 3-12 ms of logic and 1.5-4 ms of sound.
-- With the full crowds the enemies' part grows with the live slots: map 3's 21 ms (Z80) at 3-5 times is 11-26 ms on
-  the R800 (I). The V9990 renderer adds about 5-7 ms a picture (V9K-B's 3.5 ms of uploads, I, and the sprite pass).
-- **Sum at map 5's peak: about 18-37 ms against 33.4 (I).** The median should hold the arcade's pace; the densest
-  peaks may miss it by up to about 10 %. Where: the enemies' slots (the block swap, 41 LDIs each way a slot a tick)
-  and the bullets: K2's slots by pointer remove the swap. The measurement decides.
+Against one tick every two V9990 frames (33.4 ms), counting what the V9990 build keeps (the logic, the interrupt and
+sound, the new renderer at R = 5-7 ms, I) and dropping the old renderer and its holds:
+- **With v1.0.0's crowds the R800 holds the pace on every map** (V for the logic and sound). Kept, R = 7: median
+  16.6-22.0 ms, the worst 8 ticks in a row 21.5-27.3 ms (6-12 ms to spare). Single ticks over 33.4 ms: map 4 1.1 %
+  (the worst 46.1 ms at tick 613, whose logic column holds the magnets' job's far calls: an upper bound), map 6 one
+  tick (34.2).
+- **With the arcade's crowds (I): the median holds, the peaks may not.** Map 5's peak (26 enemies and 20 projectiles
+  against v1.0.0's 6-7 and 6): the logic 8.1 + 20 x (0.3-0.9) + 14 x (0.05-0.25) = 15-30 ms at the median tick, 18-33
+  ms at the worst 8; kept (R = 7) 26-41 ms and 31-46 ms. Map 2's last stretch (+22 enemies, +15 projectiles): kept
+  25-42 ms. So the R800 holds 33.4 ms at the low cost an enemy (0.3 ms) and misses by up to about 8-13 ms (25-40 %) at
+  the high one (0.9 ms). Even then it runs more ticks a second than the arcade there (its 14-19 a second on map 5).
+- **Where:** what grows with the crowds: the enemies' own logic (x_edt, en_move, shot_hit, the ground probes pg_cell,
+  pg_probes, x_sd_in, gnd_probe), the slot lookups sl_ptr (about 0.1 ms a slot; the block swap itself is minor), the
+  bullets (eb_update about 0.06 ms a bullet; EB_N 6 against the arcade's 20), the bank stubs (map8 and far4_go,
+  0.4-1.3 ms a tick: a far call an object), the solids (x_sd_tick, sd_show, sd_st, sdf_tile: 0.8-1.6 ms on maps 2-5)
+  and maps 6-7's fighters (x_ff_tick and ff_box, 1.7-2.1 ms).
+- **K2's target:** the logic at most about 19 ms a tick at the worst 8 ticks with the arcade's counts (33.4, less 7.5
+  for the interrupt and sound at p99, less 7 for the renderer). Over the base of 3.5-6.3 ms (maps 1-5) that is about
+  0.45 ms an enemy and 0.1 ms a projectile (map 5's peak: 26 x 0.45 + 20 x 0.1 = 13.7 ms); over maps 6-7's base of
+  about 9.9 ms (the fighters, the lifts), about 0.3 ms an enemy. The means: slots by pointer (IX on the slot: no
+  sl_ptr lookup, no swap), each object's tick code in one bank or in RAM (no far call an object), the bullets in one
+  table walked once with their hits, the ground probes once a tick an object. K2 measures again with spd.tcl's
+  courses, `spdprof.py --per-tick --routines` and `k1bfit.py`.
