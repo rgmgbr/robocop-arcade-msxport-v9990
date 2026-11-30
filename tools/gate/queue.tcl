@@ -26,6 +26,8 @@
 #   {bs ROM MACHINE TAG SEED}                                              bs_go (boss.tcl)
 #   {wt ROM MACHINE TAG}                                                   wt_go (probes.tcl)
 #   {fr ROM MACHINE TAG SEED END DUMPS STILL}                              fr_go (probes.tcl)
+#   {v9 ROM MACHINE TAG SEED}                                              v9_go (v9k.tcl: the V9990 bench;
+#                                                                          its ROM's labels are not the game's)
 set ::GQ_TIMEOUT 600
 set ::GQ_LISTS {gate extra probes cheat front}
 # the front's moments (s from power-on, no key), by machine, and its end: each in the middle of a phase
@@ -56,7 +58,9 @@ proc gq_go {name jobs} {
     array unset ::gq_sha
     set head {}
     foreach rom $roms {
-        gt_labels $rom
+        set game 0
+        foreach job $jobs { if {[lindex $job 1] eq $rom && [lindex $job 0] ne "v9"} { set game 1 } }
+        if {$game} { gt_labels $rom }
         set ::gq_sha($rom) [gt_sha [file join $::GT_ROMS game_$rom.rom]]
         lappend head "game_$rom.rom $::gq_sha($rom)"
     }
@@ -120,7 +124,7 @@ proc gq_next {} {
     set ::gq_job $job
     set ::gt_done 0
     set args [lassign $job kind]
-    set go [dict create g gt_scene p1 p1_go tr tr_go ch ch_go bs bs_go wt wt_go fr fr_go]
+    set go [dict create g gt_scene p1 p1_go tr tr_go ch ch_go bs bs_go wt wt_go fr fr_go v9 v9_go]
     if {![dict exists $go $kind]} { gq_fail $job "no job kind $kind"; return }
     if {[catch {[dict get $go $kind] {*}$args} err]} { gq_fail $job $err; return }
     after realtime 0.2 [list gq_safe [list gq_wait $job]]
@@ -204,6 +208,10 @@ proc gt_mv {n args} {
 proc gt_jobs {list rom args} {
     set jobs {}
     switch -- $list {
+        v9k {
+            # the V9990 bench (K0): the test ROM on each of the edition's machines (v9k.tcl)
+            foreach {t m seed} $::GT_V9 { lappend jobs [list v9 $rom $m ${t}_k0 $seed] }
+        }
         gate {
             # (test92's seconds in the comments above, moved by the holds: gt_mv. A log that begins inside a
             # round change starts as early as before the holds' second text and runs 128 frames longer:

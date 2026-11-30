@@ -1,0 +1,72 @@
+# tools/gate/v9k.tcl: the V9990 bench's runs (K0, 2026-11-30), sourced by gate.tcl. README, "The V9990 edition's
+# machines" and "The V9990 bench".
+#
+# The edition's machines (GT_V9): a tag letter, the machine (tools/openmsx_game.tcl rg_fresh: MACHINE+EXTENSION),
+# the bench's seed. Every run is a freshly powered machine with random main RAM and random V9990 VRAM and palette
+# (rg_ram_random, rg_v9_random), the ROM in slot 1 (carta) as a Konami SCC ROM, the GFX9000 at I/O 60h-6Fh.
+set ::GT_V9 {
+    v Panasonic_FS-A1GT+gfx9000 41
+    w Panasonic_FS-A1ST+gfx9000 42
+}
+set ::V9_END 40
+
+# v9_go ROM MACHINE TAG SEED: the bench's test ROM (msx/v9k/v9test.asm; ROMS/game_ROM.rom with game_ROM.labels and
+# game_ROM.frames: `make v9k`) on MACHINE. At each frame listed in game_ROM.frames (the ROM's own count v9_frame,
+# at its label v9_pic, in the V9990's vertical blank) rg_dump9 into OUT/dumps/TAG_fNNNN (its tick: the scene,
+# v9_scene). At the end (the ROM's v9_done, or V9_END emulated seconds): OUT/TAG_slotmap.txt (openMSX's slotmap and
+# iomap: which slot and which ports each device takes) and OUT/TAG_v9res.txt (GETCPU and the timer's counts).
+# A queue job: {v9 ROM MACHINE TAG SEED}; the list: gt_jobs v9k ROM.
+proc v9_go {rom machine tag seed} {
+    gt_clean
+    set ::gt_faults {}
+    set ::gt_tag $tag
+    set ::gt_done 0
+    set ::gt_res ""
+    array unset ::rg_label
+    rg_labels [file join $::GT_ROMS game_$rom.labels]
+    foreach n {v9_pic v9_frame v9_scene v9_done v9_cpu v9_res} {
+        if {![info exists ::rg_label($n)]} { error "v9k: game_$rom.labels has no $n" }
+    }
+    set f [open [file join $::GT_ROMS game_$rom.frames]]
+    set ::v9_want [string trim [read $f]]
+    close $f
+    set ::v9_got {}
+    file mkdir [file join $::GT_OUT dumps]
+    rg_fresh $machine [file join $::GT_ROMS game_$rom.rom] [list v9_run $seed]
+}
+proc v9_run {seed} {
+    rg_ram_random $seed
+    set ::v9_bp [debug set_bp $::rg_label(v9_pic) {} v9_hit]
+    after time $::V9_END v9_end
+}
+proc v9_hit {} {
+    set f [peek16 $::rg_label(v9_frame)]
+    set s [peek $::rg_label(v9_scene)]
+    if {$f in $::v9_want && $f ni $::v9_got && $s >= 1 && $s <= 3} {
+        rg_dump9 [file join $::GT_OUT dumps [format %s_f%04d $::gt_tag $f]] $f $s
+        lappend ::v9_got $f
+    }
+    if {[llength $::v9_got] == [llength $::v9_want] && [peek $::rg_label(v9_done)] == 0xFF} { v9_end }
+}
+proc v9_end {} {
+    if {$::gt_done} return
+    catch {debug remove_bp $::v9_bp}
+    set ::pause on
+    set f [open [gt_path ${::gt_tag}_slotmap.txt] w]
+    puts $f "machine [machine_info config_name] extensions {[expr {[catch {list_extensions} e] ? "?" : $e}]}"
+    puts $f [slotmap]
+    if {![catch {iomap} m]} { puts $f $m }
+    close $f
+    set b $::rg_label(v9_res)
+    set cpu [peek $::rg_label(v9_cpu)]
+    set done [peek $::rg_label(v9_done)]
+    set res "cpu $cpu done $done"
+    foreach n {otir outi pal lmmm16 lmmm_blk} k {0 2 4 6 8} { append res " $n [peek16 [expr {$b + $k}]]" }
+    gt_write ${::gt_tag}_v9res.txt [list $res]
+    if {$done != 0xFF} { gt_fault "the ROM did not finish (v9_done $done)" }
+    if {$cpu != 1 && $cpu != 2} { gt_fault "not on the R800 (GETCPU $cpu)" }
+    if {[llength $::v9_got] != [llength $::v9_want]} { gt_fault "dumps [llength $::v9_got] of [llength $::v9_want]" }
+    set st [expr {[llength $::gt_faults] ? "ERROR {[join $::gt_faults {; }]}" : "ok"}]
+    set ::gt_res "$::gt_tag $st dumps=[llength $::v9_got]/[llength $::v9_want] $res"
+    set ::gt_done 1
+}
