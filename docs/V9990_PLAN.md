@@ -70,6 +70,26 @@ and pushes. The steps start after the weekly budget's reset (2026-12-01 07:00).
 | K11 | A release candidate: the README's Requirements, the notes ("tested in emulation only"), the user's validation in their openMSX | 1-2 |
 | | **Total** | **22-36** |
 
+## OPL4 (the user's decision, 2026-11-30)
+
+The user: "vamos incluir o suporte ao OPL4". The arcade's sound (V: docs/ARCADE_ANALYSIS.md, "Clock and tempo",
+"Commands", "The chips' setup"):
+- **YM3812 (OPL2):** the tunes' voices, with sine operators only and no rhythm mode;
+- **YM2203 (OPN):** the effects ($05-$2F, FM 0-2 and SSG 0-2), plus FM voices in tunes $31, $32, $36, $3C and $3D;
+- **OKI MSM6295:** the samples ($3E-$4F, 64 KiB of ADPCM).
+
+The OPL4's FM part covers the YM3812, so the tunes can play as the arcade's (I until measured). Its wavetable can play
+the OKI's samples from the cartridge's RAM, at no cost to the R800 (I). The YM2203's FM is another kind of FM, so its
+parts stay approximated (I); its SSG is the MSX's PSG, exact as in v1.0.0 (V).
+
+The OPL4 is optional: it is detected at power-on, and without it the sound is v1.0.0's. On a turbo R it needs a slot
+expander. Like the V9990, it is tested in openMSX only (its moonsound extension).
+
+| Step | Work |
+|---|---|
+| S0 | The study and a probe: the chips' roles measured in MAME; the OPL4 (FM, wavetable, sample RAM, ports, waits); the music's path (the arcade's register writes replayed, or its 6502 driver ported); the YM2203's parts; the samples; openMSX's moonsound on the FS-A1GT with the gfx9000; the effort |
+| S1 | The OPL4 path, after S0: the detection, the music, the samples, the effects |
+
 ## The risks carried from the study
 
 - **No real-hardware test** (the user's choice): openMSX models neither the V9990's waits nor its real timing.

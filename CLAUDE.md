@@ -25,7 +25,10 @@ edition, including the two workspace rules the user set aside for it.
 - **The crowds: every enemy the arcade shows**, with none of the MSX2 edition's caps. Flicker stays barred
   (zero glitches).
 - **The title screen: the MSX2 edition's, unchanged.** It is frozen.
-- **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it).
+- **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it), plus
+  **OPL4 support** (the user, 2026-11-30: "vamos incluir o suporte ao OPL4"): with an OPL4 cartridge
+  (MoonSound or compatible) found at power-on, the arcade's YM3812 music plays on the OPL4's FM and its OKI
+  samples on its wavetable; without one, the MSX2 edition's sound. It is optional, never a requirement.
 
 ## The MSX2 edition (upstream)
 - robocop-arcade-msxport (msxports/robocop-arcade) stays the edition for every MSX2, MSX2+ and turbo R.
