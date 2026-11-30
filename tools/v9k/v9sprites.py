@@ -32,9 +32,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import v9conv as V  # noqa: E402
 from v9layers import crops  # noqa: E402
 from robocop_frames import frames as robo_frames, sprite_cells  # noqa: E402
-from msxhud import char_ROM, char_pens  # noqa: E402
+from msxhud import char_ROM  # noqa: E402
+from v9hud import arcade_pens  # noqa: E402
 
 HUD_MAX = 6
+HUD_IN_BANK = 0     # K3b: the HUD's colours leave bank 3 (they come by raster palette swaps: tools/v9k/v9hud.py), so the
+                    # sprites have banks 2 and 3 whole; K3a kept HUD_MAX entries of bank 3 for them
+SPRITE_BANKS = (2, 3)   # K3b: banks 0 and 1 are the layers' and the HUD's swaps': no sprite uses them
 HUD_ROWS = (2, 3, 4, 5, 29, 30)
 WORST = 12
 TICK_MAX = 1400     # the weights: ticks 0-1400 (the street and ED-209's arrival: the viewer's replay); the pilot's
@@ -52,7 +56,7 @@ def hud_colours(zip_path, cap, pal):
         for row in range(32):
             for col in range(32):
                 word = words[row * 32 + col]
-                pens = np.array(char_pens(rom, word & 0xFFF))
+                pens = arcade_pens(rom, word & 0xFFF)          # K3b: MAME's plane order (tools/v9k/v9hud.py)
                 if not pens.any():
                     continue
                 rows[row] += 1
@@ -95,7 +99,7 @@ def assign_banks(src, fixed01, hud5):
     for _ in range(3):
         changed = False
         for p in pals:
-            for b in range(4):
+            for b in SPRITE_BANKS:
                 if b == a[p]:
                     continue
                 t = dict(a)
@@ -143,6 +147,8 @@ def main(argv):
         pens = [i for i in range(1, 16) if w[i] > 0]
         src[p] = (pal[256 + p * 16 + np.array(pens)].astype(np.int64), w[pens].astype(np.float64) * (ROBO_WEIGHT if p == 0 else 1), pens)
     hud5, rows, hud_u, hud_c = hud_colours(zip_path, cap, pal)
+    hud_k3a = hud5
+    hud5 = hud5[:HUD_IN_BANK]
     fixed01 = {0: layers["bank0"][1:], 1: layers["bank1"][1:]}
     a = assign_banks(src, fixed01, hud5)
     banks = np.zeros((4, 16, 3), np.int64)
@@ -194,7 +200,7 @@ def main(argv):
             "palettes": {int(p): {"bank": int(a[p]), "pixels": int(src[p][1].sum()), "pens": src[p][2]} for p in sorted(src)},
             "banks": banks.tolist(), "hud5": hud5.tolist(), "hud_colours8": hud_u.tolist(), "text_rows_with_chars": rows,
             "figures": figs, "figures_by_palette": per_pal, "palette_tick": V.PAL_TICK, "tick_max": TICK_MAX,
-            "hud_figures": V.figures(hud_u, hud_c, hud5[V.nearest(hud_u, hud5)]),
+            "hud_figures_k3a": V.figures(hud_u, hud_c, hud_k3a[V.nearest(hud_u, hud_k3a)]),
             "worst_cells": [{"cell": int(keys[i][0]), "palette": int(keys[i][1]), "mean_dE": round(float(mean_de[i]), 1),
                              "ticks_drawn": drawn[keys[i]]} for i in order]}
     np.savez_compressed(out / "sprites.npz", keys=np.array(keys), v9=v9, banks=banks, bank_of=bank_of, penmap=penmap,

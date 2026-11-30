@@ -18,7 +18,7 @@ IMG := $(BUILD)/arcade
 FRAME_CAP := $(BUILD)/mame/frame/frame_pal.bin
 STAGE_CAP = $(BUILD)/mame/stagepal$(1)/frame_pal.bin
 
-.PHONY: v9cap v9map1 v9view v9previews ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
+.PHONY: v9cap v9map1 v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
 
 # A stage's joined play field for the MSX (tools/msxlevel.py; build/conv/stage<N>.til/.map/.pal/.png):
@@ -896,10 +896,31 @@ v9cap: images
 v9map1:
 	$(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1
 	$(VPYTHON) -I tools/v9k/v9sprites.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1/layers.npz $(BUILD)/v9k/map1
+	$(VPYTHON) -I tools/v9k/v9hud.py "$(SET)" $(V9CAP) $(BUILD)/v9k/map1/layers.npz $(BUILD)/v9k/map1
 v9view: v9map1
 	$(VPYTHON) -I tools/v9k/mkv9view.py msx/v9k/v9view.asm msx/v9k/v9test.asm $(V9CAP) $(BUILD)/v9k/map1 $(BUILD)/v9k/view
 v9previews:
 	$(VPYTHON) -I tools/v9k/v9previews.py $(BUILD)/v9k/view $(V9OUT)/dumps $(V9CAP) $(BUILD)/v9k/map1 $(V9PREV)
+
+# K3b: the props' colours (the hue and lightness guard), the HUD (tools/v9k/v9hud.py: sprites of the arcade's text
+# characters, its colours by raster palette swaps) and the window layouts A, B, C (tools/v9k/v9conv.py WINDOWS).
+# v9k3b: each layout's data and viewer ROM into build/v9k/gk3b (game_v9vA.rom, ...), for the gate's list
+#   gq_go v9k3b [list [list v9 v9vA Panasonic_FS-A1GT+gfx9000 v_k3bA 41] [list v9 v9vB ...] [list v9 v9vC ...]]
+# with ::V9_END 150 and gt_init build/v9k/gk3b/$(V9K_RUN) build/v9k/gk3b; v9k3bprev: the previews, the swaps' lines, the
+# zero-glitch check and the index images from that run (K3A_VIEW: a K3a run's build/v9k/view, for the before pictures).
+V9K_RUN ?= run
+K3A_VIEW ?= $(BUILD)/v9k/view
+v9k3b: v9map1
+	@mkdir -p $(BUILD)/v9k/gk3b
+	for W in A B C; do \
+	  V9K_WIN=$$W $(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1_$$W && \
+	  cp $(BUILD)/v9k/map1/sprites.npz $(BUILD)/v9k/map1/sprites.json $(BUILD)/v9k/map1_$$W/ && \
+	  V9K_WIN=$$W $(VPYTHON) -I tools/v9k/v9hud.py "$(SET)" $(V9CAP) $(BUILD)/v9k/map1_$$W/layers.npz $(BUILD)/v9k/map1_$$W && \
+	  V9K_WIN=$$W $(VPYTHON) -I tools/v9k/mkv9view.py msx/v9k/v9view.asm msx/v9k/v9test.asm $(V9CAP) $(BUILD)/v9k/map1_$$W $(BUILD)/v9k/view_$$W && \
+	  for e in rom labels frames; do cp $(BUILD)/v9k/view_$$W/game_v9view.$$e $(BUILD)/v9k/gk3b/game_v9v$$W.$$e; done || exit 1; \
+	done
+v9k3bprev:
+	V9K_RUN=$(V9K_RUN) $(VPYTHON) -I tools/v9k/v9k3b.py $(BUILD) $(V9CAP) $(K3A_VIEW) $(K3A_VIEW)/run/dumps $(V9PREV)_k3b
 
 # VRAM LAB 5 for real machines (msx/lab.asm, tools/mklab.py; docs/PORT_PLAN.md "Real machines")
 lab:
