@@ -28,7 +28,10 @@ slots and bullets). --worst S: also the range of S seconds (on this run) with th
 sets the range (default: all the run's ticks from the first sample on). Several TAGs: one column each, the range taken
 from the first (a replay has the same ticks: the same course).
 
-usage: spdprof.py OUT STEM TAG [TAG ...] [--ticks K0 K1] [--worst S] [--min PCT] [--split TSV --per-tick]
+--routines N (K1b): with --per-tick, the logic's top N routines (the mean a tick, and at the 10 % most crowded ticks),
+and the worst mean over 8 ticks in a row (a tick's split carries about +-2 ms of sampling noise at 0.5 ms a sample).
+
+usage: spdprof.py OUT STEM TAG [TAG ...] [--ticks K0 K1] [--worst S] [--min PCT] [--split TSV --per-tick [--routines N]]
 """
 
 import argparse
@@ -208,15 +211,19 @@ def objects(line: str) -> int:
     return n
 
 
-def per_tick(out: Path, tag: str, name, top, cls, k0: int, k1: int) -> None:
+def per_tick(out: Path, tag: str, name, top, cls, k0: int, k1: int, routines: int = 0) -> None:
     st, _, prof = load(out, tag)
     lines = {int(x.split()[0]): x for x in (out / f"{tag}_st.txt").read_text().splitlines()
              if x.split() and x.split()[0].isdigit()}
     cnt: dict[int, Counter] = {}
+    rcnt: dict[int, Counter] = {}
     for pc, sh_a, t, cebit, mark, k in prof:
         if k0 <= k < k1:
             area, r = name(pc, sh_a)
-            cnt.setdefault(k, Counter())[group(area, r, mark, top, cls)] += 1
+            g = group(area, r, mark, top, cls)
+            cnt.setdefault(k, Counter())[g] += 1
+            if routines and g == "logic":
+                rcnt.setdefault(k, Counter())[f"{r} ({top.get(r, area or '?')})"] += 1
     rows = {g: [] for g in GROUPS + ("tick",)}
     for k, c in cnt.items():
         if k + 1 not in st:
@@ -247,6 +254,32 @@ def per_tick(out: Path, tag: str, name, top, cls, k0: int, k1: int) -> None:
         top5 = sorted(ob, reverse=True)[:max(1, len(ob) // 100)]
         print(f"| logic at the 1 % most crowded ticks | {sum(lg.get(k, 0) for _, k in top5) / len(top5):.2f} "
               f"(mean, {len(top5)} ticks, {min(v for v, _ in top5)}+ objects) | | | |")
+    # (K1b) a tick's split comes from ~70 samples (0.5 ms apart), so one tick's part carries about +-2 ms of sampling
+    # noise: the worst mean over W ticks in a row is the robust peak (W = 8: about +-0.7 ms)
+    ks = sorted(k for k in cnt if k + 1 in st)
+    win = 8
+    if len(ks) >= win:
+        print(f"| worst {win} ticks in a row (mean) | " + " | ".join(
+            f"{g} {max(sum(dict((k, v) for v, k in rows[g])[x] for x in ks[i:i + win]) / win for i in range(len(ks) - win + 1)):.2f}"
+            for g in ("tick", "logic", "int+sound")) + " | | |")
+    if routines and ks:
+        dk = {k: 1000.0 * (st[k + 1] - st[k]) / sum(cnt[k].values()) for k in ks}
+        crowd = sorted(((objects(lines[k]), k) for k in ks if k in lines), reverse=True)[:max(1, len(ks) // 10)]
+        cset = {k for _, k in crowd}
+        tot, tc = Counter(), Counter()
+        for k in ks:
+            for r, x in rcnt.get(k, {}).items():
+                tot[r] += x * dk[k]
+                if k in cset:
+                    tc[r] += x * dk[k]
+        print()
+        print(f"The logic's top {routines} routines, ms a tick: the mean over the {len(ks)} ticks, and over the "
+              f"{len(cset)} most crowded (10 %, {min(v for v, _ in crowd)}+ objects)")
+        print()
+        print("| routine (file) | mean | crowded 10 % |")
+        print("|---|---|---|")
+        for r, v in tot.most_common(routines):
+            print(f"| {r} | {v / len(ks):.2f} | {tc[r] / len(cset):.2f} |")
     print()
 
 
@@ -260,6 +293,7 @@ def main() -> int:
     ap.add_argument("--min", type=float, default=0.3, help="logic files under this share go into logic:other")
     ap.add_argument("--split", help="(K1) tools/renderlint.py --tsv's routine classes")
     ap.add_argument("--per-tick", action="store_true")
+    ap.add_argument("--routines", type=int, default=0, help="(K1b) with --per-tick: the logic's top N routines")
     a = ap.parse_args()
     top = tops_all()
     name = namer(Path(a.stem), top)
@@ -274,7 +308,7 @@ def main() -> int:
             st, _, prof = load(Path(a.out), t)
             k_first = min(k for *_, k in prof if k > 0)
             k0, k1 = (a.ticks[0], a.ticks[1]) if a.ticks else (k_first, max(st))
-            per_tick(Path(a.out), t, name, top, cls, k0, k1)
+            per_tick(Path(a.out), t, name, top, cls, k0, k1, a.routines)
         return 0
     runs = [(t, *load(Path(a.out), t)) for t in a.tags]
     st0, prof0 = runs[0][1], runs[0][3]
