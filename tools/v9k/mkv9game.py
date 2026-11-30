@@ -23,6 +23,7 @@ Writes OUTDIR/v9h.bin (the head: tables, palette, swaps, glyphs, picture index a
 columns), v9c1.bin.. (cells, 512 a blob), v9k.inc (the equates the renderer reads) and v9game.json (counts).
 """
 import json
+import os
 import re
 import struct
 import sys
@@ -33,6 +34,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import v9conv as V  # noqa: E402
+import v9recut as RC  # noqa: E402
 from mkv9test import pack4  # noqa: E402
 from mkv9view import vram_image, ROW0, NROWS  # noqa: E402
 from robocop_frames import frames as robo_frames, sprite_cells  # noqa: E402
@@ -59,6 +61,8 @@ HUD_SLOT0 = 176                                         # the HUD's pattern slot
 TOP_ROWS, BOT_ROWS = (2, 3, 4, 5), (29, 30)
 WHEEL_T = 15                                            # (K3f) tools/msxenemies.py: the wheels' pictures a frame
 COMP_N = {0x05: 5, 0x06: 2 * WHEEL_T, 0x0E: 6}          # the composites' frames (msxenemies' COMPOSITES)
+HOT_BAND = (72, 79)                                     # (K4b) ED-209's fight's crowded lines (K4a's v9lines)
+ED_Y, GUNMAN_HI_Y = 479, 359                            # ED-209's y (msx/ed209.asm) and the gunmen's up high (MAME's trace)
 
 
 def s16(v):
@@ -71,6 +75,7 @@ class Pics:
         self.cell_id = {}                                # (code, pal) -> id
         self.recs = []                                   # records (bytes)
         self.rec_id = {}
+        self.raw = []                                    # (K4b) each record's pieces, with their group
 
     def cell(self, code, pal):
         k = (code & 0x1FFF, pal)
@@ -79,17 +84,20 @@ class Pics:
         return self.cell_id[k]
 
     def record(self, pcs):
-        """pcs: [(code, pal, fx, fy, ox, oy, flash)] in the V9990's order -> the record's number."""
+        """pcs: [(code, pal, fx, fy, ox, oy, flash[, group])] in the V9990's order -> the record's number (K4b: the
+        group, RoboCop's part, is re-cut on its own: tools/v9k/v9recut.py)."""
+        pcs = [tuple(p) + ((0,) if len(p) == 7 else ()) for p in pcs]
         b = bytearray([len(pcs)])
-        for code, pal, fx, fy, ox, oy, fl in pcs:
+        for code, pal, fx, fy, ox, oy, fl, grp in pcs:
             cid = self.cell(code, pal)
             assert cid < 4096 and -128 <= ox < 128 and -128 <= oy < 128, (code, pal, ox, oy)
             w = cid | (0x8000 if fx else 0) | (0x4000 if fy else 0) | (0x2000 if fl else 0)
-            b += struct.pack("<Hbb", w, ox, oy)
+            b += struct.pack("<Hbbb", w, ox, oy, grp)
         b = bytes(b)
         if b not in self.rec_id:
             self.rec_id[b] = len(self.recs)
             self.recs.append(b)
+            self.raw.append([(code & 0x1FFF, pal, fx, fy, ox, oy, fl, grp) for code, pal, fx, fy, ox, oy, fl, grp in pcs])
         return self.rec_id[b]
 
 
@@ -152,7 +160,7 @@ def main(argv):
 
     def robo_pieces(parts):
         drawn = []
-        for fr, lf, mirror in parts:
+        for part, (fr, lf, mirror) in enumerate(parts):
             m = mirror and not fr["flags"] & 0x8000
             pal = fr["w2"] >> 12
             one = []
@@ -162,7 +170,7 @@ def main(argv):
                 x0, ylow = -16 - dxe, -16 - dy - lf
                 base = code & ~(h - 1) if tall else code
                 for r in range(h):          # the upper cell holds the lower code
-                    one.append((base + r, pal, m, False, x0, ylow - 16 * (h - 1) + 16 * r, False))
+                    one.append((base + r, pal, m, False, x0, ylow - 16 * (h - 1) + 16 * r, False, part))
             drawn.append(one)
         pcs = [p for one in drawn for p in one]      # the arcade's order: later over earlier
         return pcs[::-1]
@@ -286,27 +294,51 @@ def main(argv):
             else:
                 cr_tab += struct.pack("<Hhh", 0xFFFF, 0, 0)
 
-    # --- the cells: each (code, palette) pair, converted to its bank's entries
-    cid = sorted(P.cell_id.items(), key=lambda kv: kv[1])
-    cell_bytes, cell_bank = [], []
-    for (code, pal), i in cid:
+    # --- (K4b) the cells: each record's pictures re-cut to its pixels (tools/v9k/v9recut.py; V9K_RECUT=0: the arcade's
+    # cells as they are), each new cell in one orientation with its bank (2 or 3); a piece's word: the cell id, bit 12
+    # bank 3, 13 MXC06's flash, 14-15 its flips
+    def piece_img(code, pal, fx, fy):
         pens = cells[code % len(cells)]
-        v = penmap[pal][pens]
-        v = np.where(pens > 0, v, 0)
-        cell_bytes.append(bytes(b for row in v for b in pack4([int(x) for x in row])))
-        cell_bank.append(int(bank_of[pal]))
+        v = np.where(pens > 0, penmap[pal][pens], 0).astype(np.uint8)
+        v = v[:, ::-1] if fx else v
+        return np.ascontiguousarray(v[::-1] if fy else v)
+    # the crowded band of ED-209's fight (K4a: lines 72-79, camera fixed: ED-209 at y 479, the gunmen up high at 359)
+    # as rows of its records, weighed first by the cut: its body, its smoke (at SMDY by frame), its gun (at the gun's
+    # place by frame) and the gunmen's ($02) pictures
+    hot = {}
+    band = range(HOT_BAND[0], HOT_BAND[1] + 1)
+    ed_line = ED_Y - V.CAM_Y - V.WIN_TOP
+
+    def add_hot(rids, dys):
+        for rid in rids:
+            hot.setdefault(rid, set()).update(ln - dy for ln in band for dy in dys)
+    add_hot(en_tab[ed_base:ed_base + 16], [ed_line])
+    add_hot(en_tab[sm_base:sm_base + 8], [ed_line + d for d in set(sm_dy)])
+    add_hot(en_tab[gun_base:gun_base + 6], [ed_line + gy for gx, gy in set(gun_at)])
+    b02, n02, own02 = ety[0x02]
+    add_hot(en_tab[b02:b02 + n02 * 6 * (1 + own02)], [GUNMAN_HI_Y - V.CAM_Y - V.WIN_TOP])
+    new, NC, rstats = RC.recut_all(P.raw, piece_img, bank_of, enabled=os.environ.get("V9K_RECUT", "1") != "0", hot=hot)
+    cell_bank = [int(b) for b in NC.banks]
     assert all(b in (2, 3) for b in cell_bank), "a sprite cell outside banks 2-3"
+    cell_bytes = [bytes(b for row in img for b in pack4([int(x) for x in row])) for img in NC.imgs]
     ncell = len(cell_bytes)
-    # each record's cell ids get their bank (2 or 3) in bit 12
     recs = []
-    for r in P.recs:
-        b = bytearray(r)
-        for k in range(r[0]):
-            w = struct.unpack_from("<H", b, 1 + 4 * k)[0]
-            if cell_bank[w & 0x0FFF] == 3:
-                w |= 0x1000
-            struct.pack_into("<H", b, 1 + 4 * k, w)
+    for pcs_new in new:
+        b = bytearray([len(pcs_new)])
+        for cid, fx, fy, fl, ox, oy in pcs_new:
+            assert cid < 4096 and -128 <= ox < 128 and -128 <= oy < 128, (cid, ox, oy)
+            b += struct.pack("<Hbb", cid | (0x8000 if fx else 0) | (0x4000 if fy else 0) | (0x2000 if fl else 0) |
+                             (0x1000 if cell_bank[cid] == 3 else 0), ox, oy)
         recs.append(bytes(b))
+    sb = np.array([s[0] for s in rstats]).reshape(-1, 4)
+    sa = np.array([s[1] for s in rstats]).reshape(-1, 4)
+    info["recut"] = {"layers": len(rstats), "kept": sum(1 for s in rstats if s[2]), "sprites_before": int(sb[:, 2].sum()),
+                     "sprites_after": int(sa[:, 2].sum()), "fullest_line_before": int(sb[:, 1].sum()),
+                     "fullest_line_after": int(sa[:, 1].sum()), "fight_band_before": int(sb[:, 0].sum()),
+                     "fight_band_after": int(sa[:, 0].sum()), "waste_before": int(sb[:, 3].sum()),
+                     "waste_after": int(sa[:, 3].sum()), "pieces_before": sum(len(r) for r in P.raw),
+                     "pieces_after": sum(len(r) for r in new)}
+    print("mkv9game: the re-cut", info["recut"])
     # (K3f) the store: every (cell, flips) the records use, uploaded once at power-on into VRAM lines no table shows
     # (layer A's space); a picture's new cells are then copied into the sprite cache by the command engine (LMMM)
     # in place of the CPU's flipping upload. A piece's word: its key (the store index, 12 bits), bit 12 bank 3,
