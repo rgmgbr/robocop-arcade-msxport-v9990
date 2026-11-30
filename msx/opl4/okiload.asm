@@ -1,0 +1,232 @@
+; msx/opl4/okiload.asm: the OKI's phrases into an OPL4's wave RAM (docs/OPL4_STUDY.md, step S1c), in FAR16 (msx/far16.asm
+; includes it; its jump table's j_okl16). msx/opl4/player.asm opl_init calls it at every snd_init once an OPL4 is
+; found (msx/isr.asm fx_far: this bank at A000h, the sound's bank 3Fh at 8000h), IX = sfx_tab's row of $3E.
+; - The four slots of the OKI's voices (0-3) keyed off: snd_init's silence (msx/opl4/oki.asm plays them).
+; - With wave RAM (opl_on 6 or more) and no signature OKL_MAG at 2000F8h: the phrases loaded, the signature last.
+;   snd_init runs at each game's start and end too: then the signature is there and nothing loads again. A reset
+;   keeps the wave RAM; a power-on finds random bytes there, so it loads.
+; The data: release 1.0.0's own PCM of the OKI's commands $3E-$4F (tools/msxsfx.py: MAME's output at 7849.9 Hz,
+; 8-bit signed, as the SCC plays it; no ROM room of its own): sfx_tab's rows give each one's bank (from SFX_BANK),
+; its address (A000h on; the blob's banks hold 6080 new bytes, then the next one's first 64) and its length with
+; 64 zeros after it. Each goes to the wave RAM from 200100h with one zero (its loop), its 12-byte header (tone
+; 384 + the phrase) at 200000h + 12 x the phrase: 8-bit, the start, the loop on the zero, the end; LFO and VIB
+; 0, AR 15, D1R 0, DL 0, D2R 0, RC 15, RR 15, AM 0 (the OKI's sound as it is, cut at once at a key-off).
+; The order: $3E-$4A, $4C-$4F (17 phrases, 129,725 bytes), then $4B with 256 KiB or more (opl_on 0Ah on); 128 KiB
+; ends at 21FFFFh. The banks are read at 8000h (the code runs at A000h), the interrupts off meanwhile (the VBL's
+; sound maps 8000h itself), bank 3Fh mapped back after.
+; The datasheet's waits: BUSY (status bit 0) polled after every register select and write but the memory's
+; bytes (28 master cycles each, 0.83 us: an MSX's OUTI is slower; openMSX's R800, 3.17 us an OTIR byte).
+; RAM: OPLR (opl_init's scratch then, as oi_ram's): +0 the data's next address (3 bytes), +3 the phrase, +4 its
+; bank, +5 the rows' base; oi_ram's +126 (1: a memory read gives the byte before) kept.
+
+OKL_MAG:   equ 00F8h            ; the signature: 2000F8h-2000FBh
+
+x_ok_load:
+        ld de,06800h            ; slots 0-3 keyed off
+        ld b,4
+okl0:
+        call okl_wr
+        inc d
+        djnz okl0
+        ld a,(opl_on)
+        cp 6
+        ret c                   ; (no wave RAM)
+        ld de,0F836h            ; the mix (F8h, F9h: bits 2-0 left, 5-3 right; 0 dB, -2.5, -6, -8.5 ... -18 dB, off):
+        call okl_wr             ;   the FM at -18 dB (the reset's -8.5 dB, 1Bh), the wave part at 0 dB, so that the
+        ld de,0F900h            ;   voices stand against the music as near the arcade's balance as the PCM's full
+        call okl_wr             ;   scale allows (S1c's measurement in build/archive/s1c/s1c.md)
+        ld (OPLR+5),ix
+        ld de,0211h             ; register 2: tones 384-511's headers at 200000h; the memory's access on
+        call okl_wr
+        ld c,20h
+        ld hl,OKL_MAG
+        call okl_adr
+        ld a,(OPLR+126)
+        or a
+        call nz,okl_rd
+        ld hl,okl_sig
+        ld b,4
+okl1:
+        call okl_rd
+        cp (hl)
+        jr nz,okl_go
+        inc hl
+        djnz okl1
+        jr okl_x                ; (loaded already)
+okl_go:
+        ld a,i                  ; (the interrupts off: P/V their state)
+        push af
+        di
+        ld hl,0100h
+        ld (OPLR),hl
+        ld a,20h
+        ld (OPLR+2),a
+        xor a
+okl2:
+        cp 0Dh
+        call nz,okl_one
+        inc a
+        cp 18
+        jr c,okl2
+        ld a,(opl_on)
+        cp 0Ah
+        ld a,0Dh                ; $4B with 256 KiB or more
+        call nc,okl_one
+        ld c,20h                ; the signature, last
+        ld hl,OKL_MAG
+        call okl_adr
+        ld hl,okl_sig
+        ld b,4
+okl3:
+        ld e,(hl)
+        call okl_wd
+        inc hl
+        djnz okl3
+        pop af
+        jp po,okl_x
+        ei
+okl_x:
+        ld de,0210h             ; the memory's access off (the headers' place kept)
+okl_wr:                         ; the wave part's register D = E (BC, DE, HL kept)
+        ld a,d
+        out (07Eh),a
+        call okl_bz
+        ld a,e
+        out (07Fh),a
+okl_bz:
+        in a,(0C4h)
+        rra
+        jr c,okl_bz
+        ex (sp),hl
+        ex (sp),hl
+        ret
+okl_wd:                         ; E to the wave memory (register 6; its address goes on)
+        ld d,6
+        jr okl_wr
+okl_rd:                         ; A = the wave memory's next byte
+        ld a,6
+        out (07Eh),a
+        call okl_bz
+        in a,(07Fh)
+        ret
+okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
+        ld d,3
+        ld e,c
+        call okl_wr
+        ld d,4
+        ld e,h
+        call okl_wr
+        ld d,5
+        ld e,l
+        jr okl_wr
+
+okl_one:                        ; phrase A (command 3Eh + A): its header, then its bytes (A kept)
+        push af
+        ld (OPLR+3),a
+        ld l,a                  ; its row: sfx_tab + 8 x (3Eh + A)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,(OPLR+5)
+        add hl,de
+        push hl
+        pop ix
+        ld a,(OPLR+3)           ; its header at 200000h + 12 x A
+        ld l,a
+        add a,a
+        add a,l
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld c,20h
+        call okl_adr
+        ld a,(OPLR+2)           ; 8-bit (bits 7-6 0), the start's bits 21-16, 15-8, 7-0
+        ld e,a
+        call okl_wd
+        ld a,(OPLR+1)
+        ld e,a
+        call okl_wd
+        ld a,(OPLR)
+        ld e,a
+        call okl_wd
+        ld l,(ix+3)             ; HL = its bytes: the length less 63 (its sound and one zero)
+        ld h,(ix+4)
+        ld de,-63
+        add hl,de
+        push hl
+        dec hl                  ; the loop: the last byte (a zero)
+        ld e,h
+        call okl_wd
+        ld e,l
+        call okl_wd
+        inc hl                  ; the end, stored negated
+        ld a,l
+        cpl
+        ld l,a
+        ld a,h
+        cpl
+        ld h,a
+        inc hl
+        ld e,h
+        call okl_wd
+        ld e,l
+        call okl_wd
+        ld hl,okl_hdr
+        ld b,5
+okl4:
+        ld e,(hl)
+        call okl_wd
+        inc hl
+        djnz okl4
+        ld hl,(OPLR)            ; its bytes at the data's next address
+        ld a,(OPLR+2)
+        ld c,a
+        call okl_adr
+        ld a,6                  ; (register 6 selected: the bytes to 7Fh)
+        out (07Eh),a
+        call okl_bz
+        ld a,(ix+0)
+        add a,SFX_BANK
+        ld (OPLR+4),a
+        ld l,(ix+1)             ; (A000h-B7BFh in the row: 8000h-97BFh here)
+        ld h,(ix+2)
+        res 5,h
+        pop de
+        push de
+        ld (BANK_8000),a        ; (from here the rows are not mapped: IX not read again)
+        ld c,07Fh
+okl5:
+        outi
+        ld a,h
+        cp 097h
+        jr nz,okl6
+        ld a,l
+        cp 0C0h
+        jr nz,okl6
+        ld hl,OPLR+4            ; the bank's 6080 new bytes over: the next bank's first
+        inc (hl)
+        ld a,(hl)
+        ld (BANK_8000),a
+        ld hl,08000h
+okl6:
+        dec de
+        ld a,d
+        or e
+        jr nz,okl5
+        ld a,SND_BANK           ; the sound's bank back at 8000h (sfx_tab's rows)
+        ld (BANK_8000),a
+        pop de                  ; the data's next address
+        ld hl,(OPLR)
+        add hl,de
+        ld (OPLR),hl
+        jr nc,okl7
+        ld hl,OPLR+2
+        inc (hl)
+okl7:
+        pop af
+        ret
+
+okl_hdr:   db 000h,0F0h,000h,0FFh,000h  ; LFO/VIB, AR/D1R, DL/D2R, RC/RR, AM
+okl_sig:   db "OKI",18                  ; the signature (the phrases' count)
