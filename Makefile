@@ -935,3 +935,26 @@ lab6:
 
 clean:
 	rm -rf $(BUILD)
+
+# The OPL4 study (docs/OPL4_STUDY.md): the sound CPU's writes to its three chips with their IRQ and tick
+# (tools/opl4/mameopl.lua) and MAME's output, every tune, every effect and every OKI sample command alone:
+# $(BUILD)/opl4/cap/opl.txt and opl.wav (44.1 kHz). About 700 s of emulated time, capped.
+OPL4LIST ?= 31:30,32:12,33:80,34:15,35:100,36:15,37:100,38:20,39:70,3A:30,3B:7,3C:6,3D:10,05:2,06:2,07:2,08:2,09:2,0A:2,0B:2,0C:2,0D:2,0E:2,0F:2,10:2,11:2,12:2,13:2,14:2,15:2,16:2,17:2,18:2,19:2,1A:2,1B:2,1C:2,1D:2,1E:2,1F:2,20:2,21:2,22:2,23:2,24:2,25:2,26:2,27:2,28:2,29:2,2A:2,2B:2,2C:2,2D:2,2E:2,2F:2,30:1,3E:3,3F:3,40:3,41:3,42:3,43:3,44:3,45:3,46:3,47:3,48:3,49:3,4A:3,4B:3,4C:3,4D:3,4E:3,4F:3
+.PHONY: opl4cap
+opl4cap:
+	@rm -rf $(BUILD)/opl4/cap && mkdir -p $(BUILD)/opl4/cap
+	cd $(BUILD)/opl4/cap && $(MAMEENV) MAMEOPL_LIST="$(OPL4LIST)" $(MAME) $(MAMEHEADLESS) -rompath "$(CURDIR)/arcade" -nothrottle \
+		-samplerate 44100 -wavwrite opl.wav -seconds_to_run 1200 -autoboot_script "$(CURDIR)/tools/opl4/mameopl.lua" robocop > run.log 2>&1
+
+# The OPL4 study's probe ROM (msx/opl4/probe.asm, 32 KiB, for openMSX's FS-A1GT with an OPL4 or the OPL3
+# cartridge): tune $33's first $(OPL4PROBE_S) s from `make opl4cap` and OKI phrase $(OPL4PHRASE), made by
+# tools/opl4/opl4cap.py probe into $(BUILD)/opl4/probe/probe.rom.
+OPL4PROBE_S ?= 12
+OPL4PHRASE ?= 10
+.PHONY: opl4probe
+opl4probe:
+	@mkdir -p $(BUILD)/opl4/probe
+	$(PYTHON) tools/opl4/opl4cap.py probe $(BUILD)/opl4/cap/opl.txt $(SET) 33 $(OPL4PROBE_S) $(OPL4PHRASE) $(BUILD)/opl4/probe
+	cp msx/opl4/probe.asm $(BUILD)/opl4/probe/
+	cd $(BUILD)/opl4/probe && z80asm -o probe.bin probe.asm && $(PYTHON) -c "d = open('probe.bin', 'rb').read(); \
+		assert len(d) <= 32768, len(d); open('probe.rom', 'wb').write(d + bytes([255]) * (32768 - len(d))); print('probe.bin', len(d))"
