@@ -543,6 +543,7 @@ pcm_line:  equ SND_AT+9        ;   at a line interrupt of theirs,
 pcm_split: equ SND_AT+12       ;   after the split's writes,
 en_snd:    equ SND_AT+15       ;   an enemy's sound (A = the event: msx/sound.asm x_en_snd),
 pcm_front: equ SND_AT+18       ;   (the front, after snd_init) the effects there (x_pcm_front)
+opl_res:   equ SND_AT+21       ;   (S1ab) x_ending: an OPL's tune kept in SND_KEEP written again (msx/opl4/player.asm)
 FR_R19S:   equ 198             ; the front's last refill: FH at the end of display line 198 (R#23 0)
 PCM_ISR:   equ 0CE10h          ; the effects' line interrupt routine (pcm_isr_rom; ISR_RAM jumps to it
                                ; when the next line interrupt is theirs)
