@@ -6,6 +6,7 @@ VDP_CTRL:  equ 099h
 VDP_PAL:   equ 09Ah
 VDP_IND:   equ 09Bh
 ENASLT:    equ 0024h
+RG0SAV:    equ 0F3DFh          ; (K3g) the BIOS's copy of R#0 (the V9990 edition's message: TEXT1)
 INITXT:    equ 006Ch           ; (msx/guard.asm's message) SCREEN 0
 CHPUT:     equ 00A2h           ; a character to the screen
 GTSTCK:    equ 00D5h

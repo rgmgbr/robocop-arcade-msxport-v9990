@@ -253,7 +253,7 @@ isr8_rom:
         in a,(c)                ; S#1 (the read acknowledges FH)
         rrca
         jr nc,i8_s0
-        ld a,SPLIT_R19
+        ld a,SPLIT_R19-V9K*VIEW_Y
         out (c),a
         ld a,080h+19
         out (c),a               ; R#19: the split's line, 198
@@ -267,6 +267,7 @@ isr8_rom:
 i8d1:
         djnz i8d1
 i8_late:
+        if V9K == 0             ; (K3g) the V9990 edition's V9958 keeps the boot's message: the split's line and the effects' refill only
         ld a,02Ah
         out (c),a
         ld a,080h+8
@@ -300,6 +301,7 @@ i8d2:
         outi
         outi
         outi
+        endif
         ld c,VDP_CTRL
         in a,(c)                ; S#1: the split's match acknowledged (R#15 still 1)
         call pcm_split_go       ; R#19: the effects' next line, else the next frame's first match

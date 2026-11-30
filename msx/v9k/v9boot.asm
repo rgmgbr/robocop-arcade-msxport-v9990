@@ -21,7 +21,11 @@
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
 V9R_LEN:   equ 1F00h            ; copied: 0100h-1FFFh
-V9_MARK:   equ 3FF0h            ; "V9" once the renderer is in page 0 (survives restart's clear of C000h-F37Fh)
+V9_MARK:   equ 3FF0h
+VB_WRTVDP: equ 0047h            ; (the BIOS: B to register C, kept in its copies)
+VB_FILVRM: equ 0056h            ; (the BIOS: BC bytes A from VRAM HL)
+VB_TXTNAM: equ 0F3B3h           ; (the BIOS: SCREEN 0's name table)
+VB_RG9SAV: equ 0FFE8h           ; (the BIOS's copy of R#9)            ; "V9" once the renderer is in page 0 (survives restart's clear of C000h-F37Fh)
 
 v9b_ram0:                       ; page 0 to the RAM's slot (3-x, the subslot page 3's) on segment V9_SEG: A = A8h's
         ld a,V9_SEG             ; value before
@@ -85,6 +89,17 @@ vb_halt:
         jr vb_halt
 vb_found:
         call INITXT
+        ld a,(VB_RG9SAV)        ; (K3g) 212 lines from here on, as release 1.0.0's game screen: the effects'
+        or 080h                 ; line interrupts (msx/sound.asm, R#23 0 with r19_adj = -VIEW_Y) keep their
+        ld b,a                  ; places in the frame; nothing after this boot writes the V9958's screen
+        ld c,9                  ; (tests/test_v9quiet.py, tools/v9k/v9quiet.tcl)
+        call VB_WRTVDP
+        ld hl,(VB_TXTNAM)       ; the rows 212 lines add (24-26) blank
+        ld de,24*40
+        add hl,de
+        ld bc,3*40
+        ld a,' '
+        call VB_FILVRM
         ld hl,s_v9k
         call vb_str
         ld b,120                ; about two seconds (the V9990's frames: P#5 VR rises once a frame)
@@ -178,6 +193,8 @@ s_none: db "ROBOCOP V9990 EDITION",13,10,13,10
         db "NO V9990 (GFX9000) FOUND AT I/O 60H.",13,10
         db "THIS EDITION NEEDS AN MSX TURBO R",13,10
         db "WITH A V9990.",13,10,0
-s_v9k:  db "ROBOCOP V9990 EDITION - V9K TEST4",13,10,13,10
+s_v9k:  db 13,10                ; (K3g) row 0 blank: at 212 lines TEXT1's 10-bit name index wraps, rows 25-26
+        db "ROBOCOP V9K TEST4B",13,10,13,10 ; show row 0's first 36 characters again
         db "THE PICTURE IS ON THE V9990",13,10
-        db "(GFX9000) OUTPUT.",13,10,0
+        db "(GFX9000) OUTPUT.",13,10,13,10
+        db "openMSX: set videosource + TAB",13,10,0

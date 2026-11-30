@@ -184,6 +184,9 @@ si_tag:                         ; the tag ("TEST n", tools/mkrom.py --tag n): te
         ret
         endif
 si_mark:                        ; HL = a set's pattern address: the marker's two patterns there
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no sprite tables
+        ret
+        endif
         ld a,7
         call vram_ati
         ld hl,MK_PAT
@@ -196,6 +199,9 @@ sim1:
         include "mark_pat.inc"         ; (tools/msxmark.py: MK_PAT)
 
 si_shots:                       ; B patterns from SPR_SHOTS' 48-byte records at DE (offset in its bank)
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no sprite tables
+        ret
+        endif
         push bc                 ; to HL on
         push de
         di
@@ -218,6 +224,9 @@ sis1:
         djnz sis1
         ret
 si_sat:
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no sprite tables
+        ret
+        endif
         ld de,4*SPR0
         add hl,de
         di

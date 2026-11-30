@@ -199,14 +199,20 @@ fxr_k:
         call snd_init
         ld a,SPR_BANK           ; (the SCC's registers away from B800h-BFFFh: the MSX Pico+)
         call map8
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: R#0 its own, no line interrupt;
+        ld a,(RG0SAV)           ; R#1 untouched
+        else
         ld a,006h               ; R#0: G4, no line interrupt
+        endif
         out (VDP_CTRL),a
         ld a,080h+0
         out (VDP_CTRL),a
+        if V9K == 0             ; (K3g) the V9990 edition's V9958 keeps the boot's message: its R#1 (the display on, its VBL)
         ld a,022h               ; R#1: the display off, the VBL interrupt
         out (VDP_CTRL),a
         ld a,080h+1
         out (VDP_CTRL),a
+        endif
         ld a,(TB_KIND)          ; (TRB1) a Z80 turbo: the standard clock from here, before the S#1 read and its
         and 3                   ; S1_GAP turns (counted at 3.58 MHz); the game's routines' exits keep it (TB_MODE 1)
         jr z,fxr_tb
@@ -869,6 +875,10 @@ tm4:
         ld hl,TXT_BUF
         push hl
 tdr_w:
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no text into VRAM
+        pop hl
+        ret
+        endif
         ld hl,(fx_addr)
         ld a,(fx_addr+2)
         call vram_ati
