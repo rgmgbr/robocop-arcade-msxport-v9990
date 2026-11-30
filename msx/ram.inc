@@ -1233,3 +1233,18 @@ BB_V:      equ DBM_S3+DBM_LEN  ; (FIX39) map 7: 2 bytes, a set each: 1 while its
         if (DBM_S1+DBM_LEN > bcnt) | (DBM_S2+DBM_LEN > tc_slot+384) | (DBM_S3+DBM_LEN+2 > BITREV)
         error "msx/ram.inc: the bombs' slots meet bcnt, B5J or BITREV"
         endif
+
+; (K2a, docs/V9990_CROWDS.md) the crowd slots: street thugs $2B beyond the street slot, at once as the arcade's
+; (obj_spawn: the first free object of 30), on maps 1-2 in RAM those maps leave free (tools/ramlint.py --free).
+; Logic only: the old renderer draws none of them (K3's renderer will). Slot numbers XS_S on (7 is the hostage's
+; slot H); their blocks have en_on's layout and come in and out of en_on as the other slots' do.
+XS_S:      equ 8               ; the first crowd slot's number
+XS_N1:     equ 6               ; map 1's: CC00h-CCF5h (BITREV's page: maps 2-7's, free on map 1)
+XS_B1:     equ 0CC00h
+XS_N2:     equ 9               ; map 2's: C760h-C8D0h (maps 2-7's free C760h-C8E8h)
+XS_B2:     equ 0C760h
+xs_ptr:    equ 0CE01h          ; word: the working crowd slot's block (sl_ptr's for a slot XS_S on); CE01h-CE0Fh are
+xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_ISR); xs_end: XS_S + the map's count
+        if (XS_B1+XS_N1*SL_LEN > IM2_TAB) | (XS_B2+XS_N2*SL_LEN > 0C8E9h) | (xs_end+1 > PCM_ISR)
+        error "msx/ram.inc: the crowd slots (K2a) overlap"
+        endif
