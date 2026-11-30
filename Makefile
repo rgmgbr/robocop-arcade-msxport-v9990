@@ -18,7 +18,7 @@ IMG := $(BUILD)/arcade
 FRAME_CAP := $(BUILD)/mame/frame/frame_pal.bin
 STAGE_CAP = $(BUILD)/mame/stagepal$(1)/frame_pal.bin
 
-.PHONY: opl4oki v9game v9inc v9rom v9cap v9map1 v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
+.PHONY: opl4oki v9game v9inc v9rom v9cap v9map1 v9win v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
 
 # A stage's joined play field for the MSX (tools/msxlevel.py; build/conv/stage<N>.til/.map/.pal/.png):
@@ -897,14 +897,36 @@ v9k:
 V9CAP ?= $(BUILD)/v9k/mame/m1
 V9OUT ?= $(BUILD)/v9k/view/run
 V9PREV ?= $(BUILD)/v9k/previews
+# The file rules (K3f, REPRO1's rule: one `make rom` from a fresh clone builds the V9990 edition): the capture's stamp
+# $(V9CAP)/v9cap.stamp (made once; `make v9cap` runs it again), map 1's conversions' stamp build/v9k/map1/v9map1.stamp
+# and each window's build/v9k/map1_W/v9win.stamp (`make v9win V9K_WIN=W`: v9k3b's part of window W without its viewer).
+V9CAPSTAMP = $(V9CAP)/v9cap.stamp
+V9M1 := $(BUILD)/v9k/map1
+V9CONV := tools/v9k/v9layers.py tools/v9k/v9sprites.py tools/v9k/v9hud.py tools/v9k/v9conv.py
 v9cap: images
-	$(MAKE) --no-print-directory walk WALK=m1 WALKOUT=$(BUILD)/v9k/mame WALKROUND=1 WALKPOKE=energy,clock WALKDIFF=normal \
-		WALKTICKS=9000 WALKSNAP=20 WALKSECONDS=900 WALKPILOT=tools/v9k/mamev9k.lua \
+	$(MAKE) --no-print-directory walk WALK=$(notdir $(V9CAP)) WALKOUT=$(patsubst %/,%,$(dir $(V9CAP))) WALKROUND=1 \
+		WALKPOKE=energy,clock WALKDIFF=normal WALKTICKS=9000 WALKSNAP=20 WALKSECONDS=900 WALKPILOT=tools/v9k/mamev9k.lua \
 		WALKENV="V9K_INNER=$(CURDIR)/tools/mamewalk_map1.lua"
-v9map1:
-	$(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1
-	$(VPYTHON) -I tools/v9k/v9sprites.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1/layers.npz $(BUILD)/v9k/map1
-	$(VPYTHON) -I tools/v9k/v9hud.py "$(SET)" $(V9CAP) $(BUILD)/v9k/map1/layers.npz $(BUILD)/v9k/map1
+	@touch $(V9CAPSTAMP)
+$(V9CAPSTAMP):
+	$(MAKE) --no-print-directory v9cap
+v9map1: images
+	@mkdir -p $(V9M1)
+	$(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(V9M1)
+	$(VPYTHON) -I tools/v9k/v9sprites.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(V9M1)/layers.npz $(V9M1)
+	$(VPYTHON) -I tools/v9k/v9hud.py "$(SET)" $(V9CAP) $(V9M1)/layers.npz $(V9M1)
+	@touch $(V9M1)/v9map1.stamp
+$(V9M1)/v9map1.stamp: $(V9CAPSTAMP) $(V9CONV)
+	$(MAKE) --no-print-directory v9map1
+V9K_WIN ?= A
+v9win: images
+	@mkdir -p $(BUILD)/v9k/map1_$(V9K_WIN)
+	V9K_WIN=$(V9K_WIN) $(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1_$(V9K_WIN)
+	cp $(V9M1)/sprites.npz $(V9M1)/sprites.json $(BUILD)/v9k/map1_$(V9K_WIN)/
+	V9K_WIN=$(V9K_WIN) $(VPYTHON) -I tools/v9k/v9hud.py "$(SET)" $(V9CAP) $(BUILD)/v9k/map1_$(V9K_WIN)/layers.npz $(BUILD)/v9k/map1_$(V9K_WIN)
+	@touch $(BUILD)/v9k/map1_$(V9K_WIN)/v9win.stamp
+$(BUILD)/v9k/map1_%/v9win.stamp: $(V9M1)/v9map1.stamp
+	$(MAKE) --no-print-directory v9win V9K_WIN=$*
 v9view: v9map1
 	$(VPYTHON) -I tools/v9k/mkv9view.py msx/v9k/v9view.asm msx/v9k/v9test.asm $(V9CAP) $(BUILD)/v9k/map1 $(BUILD)/v9k/view
 v9previews:
@@ -921,9 +943,7 @@ K3A_VIEW ?= $(BUILD)/v9k/view
 v9k3b: v9map1
 	@mkdir -p $(BUILD)/v9k/gk3b
 	for W in A B C; do \
-	  V9K_WIN=$$W $(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(BUILD)/v9k/map1_$$W && \
-	  cp $(BUILD)/v9k/map1/sprites.npz $(BUILD)/v9k/map1/sprites.json $(BUILD)/v9k/map1_$$W/ && \
-	  V9K_WIN=$$W $(VPYTHON) -I tools/v9k/v9hud.py "$(SET)" $(V9CAP) $(BUILD)/v9k/map1_$$W/layers.npz $(BUILD)/v9k/map1_$$W && \
+	  $(MAKE) --no-print-directory v9win V9K_WIN=$$W && \
 	  V9K_WIN=$$W $(VPYTHON) -I tools/v9k/mkv9view.py msx/v9k/v9view.asm msx/v9k/v9test.asm $(V9CAP) $(BUILD)/v9k/map1_$$W $(BUILD)/v9k/view_$$W && \
 	  for e in rom labels frames; do cp $(BUILD)/v9k/view_$$W/game_v9view.$$e $(BUILD)/v9k/gk3b/game_v9v$$W.$$e; done || exit 1; \
 	done
@@ -1014,7 +1034,7 @@ opl4probe:
 # 6-7's bosses) into build/rom/game_v9k.rom
 V9MAP ?= $(BUILD)/v9k/map1_A
 V9STUBS := TITLE STORY BPP BPD FILM1 FILM2 BON END ED7 SM7 B6A B6C KD27 RBF TK27
-v9game:
+v9game: $(V9CAPSTAMP) $(if $(filter $(BUILD)/v9k/map1_%,$(V9MAP)),$(V9MAP)/v9win.stamp)
 	$(VPYTHON) -I tools/v9k/mkv9game.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(V9MAP) $(BUILD)/v9k/game
 v9inc: v9game
 	@mkdir -p $(BUILD)/rom
