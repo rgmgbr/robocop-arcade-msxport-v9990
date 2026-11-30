@@ -78,6 +78,17 @@ drawn objects (both lose colours there: previews); (c) a cap of the user's choos
 ED-209's fight against MAME with ED-209 smoking. Means 2's time (I): about 4.6 ms a picture for each moving 32 x 64
 object (K0's 1.117 us a dot, the scenery's copy and the cells with TP).
 
+**K4b (2026-11-30; the ledger's K4b): ED-209's fight is faithful, and the re-cut clears it.** A MAME run in which ED-209
+smokes, with the gunmen up high left alone as the port's runs leave them (build/v9k/mame/m1ed), carries the same load as
+the port on lines 72-79: ED-209's rows at the same lines (76 for its walking frames, 82 for 1 and 5, in both), its
+smoke from line 62 with 6 sprites on line 78, four gunmen with 12; counted as the V9990 counts (every cell on its 16
+lines) the arcade's own fight passes 16 in 29 % of its ticks (most 23), counting pixels never (most 16). No fidelity
+difference was found, so nothing was changed there. The pictures are now re-cut to their pixels (tools/v9k/v9recut.py:
+the same pixels, banks, flash and depth order; 6,517 pieces become 4,984): with the crowds off map 1 has no line over
+16 (the fight's 666 pictures over 16 before); with the crowds on the fight has none either, and the street keeps 98
+pictures over 16 (about 2 %; most 22: six thugs side by side), down from 173-185. The previews of means (a)-(c) for that
+street are in build/v9k/previews_k4b (the main checkout's); the test ROMs keep CROWDS=0.
+
 ## The steps
 
 Each step is one agent with a brief, one at a time, lean (token-efficiency); the main thread reviews, merges
@@ -130,6 +141,7 @@ Reports: build/archive/<step>/<step>.md (git-ignored; the facts are in this ledg
 | K3c-K3f | the renderer in the game | test ROMs 1-4: map 1 on the V9990; the old V9958 renderer out; 20 pictures and 28 ticks a second; map 1's objects mostly drawn; `make rom` builds the V9990 edition from a fresh clone |
 | S0, S1ab, S1c, S1d | OPL4 | the arcade's YM3812 music on an OPL4's or OPL3's FM; the OKI phrases on the wavetable; the voices at the arcade's balance; tunes $31/$32/$3C/$3D's YM2203 voices as OPL3 4-op (the user: "ficou muito bom com o OPL4") |
 | K4a | the lines over 16 on map 1, measured | tools/v9k/v9lines.tcl and .py; crowds off: ED-209's fight over 16 in 29 % of its pictures; crowds on: the street too (about 10 %); layer A's one bank (the street's greys) makes means 1-2 colour changes: the user's decisions (above); no renderer change, the test ROMs keep CROWDS=0 |
+| K4b | ED-209's fight against MAME (faithful); the pictures re-cut to their pixels | tools/v9k/v9recut.py (mkv9game.py; the fight's lines 72-79 weighed first), tools/v9k/mamewalk_m1ed.lua (ED-209 smoking); crowds off: no line over 16 on map 1; crowds on: the street 98 pictures over 16 (most 22), the fight none; the previews of (a)-(c); test ROM 5 (CROWDS=0) |
 
 The test ROMs and their scripts are in build/msx. The user's openMSX needs the script to pick the V9990's output by
 name (`set videosource` to the value matching GFX9000, a second after the reset); `cycle videosource` did not work
@@ -367,3 +379,27 @@ lines.
   from the environment: a crowds-off lab is `CROWDS=0 tools/labrom.sh ...` (with `CROWDS=0` as an argument the lab was
   the crowds-on ROM byte for byte). Two runs of one ROM and seed differ (picture counts 3,901 and 3,925): the figures
   above give both.
+
+### K4b: ED-209's fight against MAME, the re-cut (2026-11-30)
+
+Sources added by K4b: **[K4b]** the step's runs (build/archive/k4b/k4b.md): MAME's run build/v9k/mame/m1ed (`make walk
+WALK=m1ed ... WALKPILOT=tools/v9k/mamev9k.lua` with V9K_INNER=tools/v9k/mamewalk_m1ed.lua and MAMEWALK_M1UP=0), the cheat
+labs of the FS-A1GT (seed 41, 230 s, K4a's keys) and test ROM 5 on the FS-A1ST.
+- **V [K4b], ED-209's hits:** his shots across pass under its boxes (msx/ed209.asm's ed_hits; MAME: a pilot that jumps and
+  shoots took it from 34 to 15 in 1,800 ticks); the run set its energy to 0 at tick 2868 (printed as the fallback) and
+  it smoked 72 ticks, then left.
+- **V [K4b], the fight's place:** the port's ED-209 records (tools/v9k/mkv9game.py, mxc06_cells) match MAME's cells at
+  the anchor (x - cam_x, y - cam_y) for all 8 frames: the top row is at line 76 for frames 3, 4, 7, 8 and 82 for 1 and 5
+  in both. K4a's "80" came from the capture's mix of frames. Its smoke starts on line 62 in both, 6 sprites on line 78.
+- **V [K4b], MAME's fight counted as the V9990 counts** (window A, each cell on its 16 lines): before the smoke 510 of
+  1,738 ticks over 16 (most 21), during it 47 of 72 (most 23: palette 10's gunmen 13, the smoke 6, ED-209 4, on line
+  78); counting only pixels: never (most 16). The port's worst (K4a): gunmen 12, smoke 6, body 4-5, plus bullets and a
+  walker of the play: the same load, no fidelity difference.
+- **V [K4b], the re-cut** (tools/v9k/v9recut.py, checked on every record: the same pixels in the same banks in both
+  flash phases): 6,517 pieces to 4,984; 1,292 cells (3 blobs), 2,543 store keys (1,536 in VRAM). Its own check and
+  tests/test_v9recut.py.
+- **V [K4b], the lines over 16 after the re-cut** (cheat labs, as K4a's): crowds off: none on map 1 (4,798 pictures);
+  crowds on: the street 98 pictures (1,251 lines, most 22; e2B 13.5 a line), the fight none (4,240 pictures). Without
+  the fight's weighting (the first re-cut) the fight kept 5-8 pictures at 17-19 on line 77.
+- **V [K4b], the pace:** crowds off 22.0 pictures and 27.7 ticks a second, crowds on 19.5 and 27.6 (K4a: 19.9 and 27.7,
+  17.9 and 27.5): fewer sprites, fewer cells to copy.

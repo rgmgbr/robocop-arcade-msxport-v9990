@@ -18,7 +18,7 @@ IMG := $(BUILD)/arcade
 FRAME_CAP := $(BUILD)/mame/frame/frame_pal.bin
 STAGE_CAP = $(BUILD)/mame/stagepal$(1)/frame_pal.bin
 
-.PHONY: opl4oki v9game v9inc v9rom v9cap v9map1 v9win v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
+.PHONY: opl4oki v9caped v9game v9inc v9rom v9cap v9map1 v9win v9view v9previews v9k3b v9k3bprev ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
 
 # A stage's joined play field for the MSX (tools/msxlevel.py; build/conv/stage<N>.til/.map/.pal/.png):
@@ -910,6 +910,13 @@ v9cap: images
 	@touch $(V9CAPSTAMP)
 $(V9CAPSTAMP):
 	$(MAKE) --no-print-directory v9cap
+# K4b: map 1 with ED-209 smoking (tools/v9k/mamewalk_m1ed.lua: the gunmen up high left alone, as the port's runs
+# leave them; jumps and shots at ED-209, its energy set to 0 at 1,800 ticks after the boss point if it still has some):
+# build/v9k/mame/m1ed, beside v9cap's capture (the same files)
+v9caped: images
+	$(MAKE) --no-print-directory walk WALK=m1ed WALKOUT=$(BUILD)/v9k/mame WALKROUND=1 WALKPOKE=energy,clock WALKDIFF=normal \
+		WALKTICKS=4500 WALKSNAP=10 WALKSECONDS=400 WALKPILOT=tools/v9k/mamev9k.lua \
+		WALKENV="V9K_INNER=$(CURDIR)/tools/v9k/mamewalk_m1ed.lua V9K_PWD=$(CURDIR) MAMEWALK_M1UP=0"
 v9map1: images
 	@mkdir -p $(V9M1)
 	$(VPYTHON) -I tools/v9k/v9layers.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(V9M1)
