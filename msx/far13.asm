@@ -90,6 +90,12 @@ x_ending:                       ; (restart's mode 3 via msx/far9.asm: interrupts
         ld de,SNDR+2
         ld bc,SNDR_END-SNDR-2
         ldir
+        ld a,(opl_on)           ; (S1ab) an OPL's tune: its carriers and keys written again (msx/opl4/player.asm)
+        or a
+        jr z,xo1
+        call opl_res
+        jr xo2
+xo1:
         ld hl,mus_v+11          ; each voice's MV_CHG (msx/sound.asm): its volume, period and waveform written again,
         ld de,16                ; snd_init having silenced the chips (MV_SIZE 16)
         ld b,8
@@ -103,6 +109,7 @@ xe0:
         out (0A0h),a
         ld a,(psg_mix)
         out (0A1h),a
+xo2:
         endif
         ld a,SPR_BANK
         call map8

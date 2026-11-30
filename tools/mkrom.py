@@ -666,6 +666,11 @@ def main(argv: list[str]) -> int:
         i = argv.index("--snd")                 # Konami SCC mapper shows the SCC's registers (9800h) with it
         snd = Path(argv[i + 1])
         argv = argv[:i] + argv[i + 2:]
+    opl = None
+    if "--opl" in argv:                         # (S1ab) the OPL4's streams (tools/opl4/opl4music.py): in the
+        i = argv.index("--opl")                 # free room once the rest is placed
+        opl = Path(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
     sfx = None
     if "--sfx" in argv:                         # the effects' PCM (tools/msxsfx.py), from bank SFX_BANK
         i = argv.index("--sfx")
@@ -1443,6 +1448,44 @@ def main(argv: list[str]) -> int:
                 print(f"map {num}'s strip {i}: bank {b} at {o:04X}h is not empty", file=sys.stderr)
                 return 1
             image[at:at + 2048] = map_strips[num][i * 2048:(i + 1) * 2048]
+    if opl:                     # (S1ab) the OPL4's streams, linear (tools/opl4/opl4music.py), into the room
+        data = opl.read_bytes() # left: empty banks, then the effects' strips' slots left, then the far banks'
+        PGT = 0x17C0            # tails; each read at A000h-B7FFh (the MSX Pico+'s rule, as the music's). The
+        if sb and len(sb) > PGT:  # pages' table at the sound bank's 17C0h (msx/opl4/player.asm OP_PGT)
+            print(f"the sound is {len(sb)} bytes: over the OPL pages' table at {PGT:04X}h", file=sys.stderr)
+            return 1
+        used = set(range(CODE_BANKS)) | {labels["SND_BANK"], 255} | set(far_banks)
+        for name, path, b in blob_at:
+            used |= set(range(b, b + (path.stat().st_size + BANK - 1) // BANK))
+        if sfx:
+            used |= set(range(SFX_BANK, SFX_BANK + (sfx.stat().st_size + BANK - 1) // BANK))
+        free = lambda a, n: all(v in (0x00, 0xFF) for v in image[a:a + n])
+        spans = [(b, 0) for b in range(len(image) // BANK) if b not in used and free(b * BANK, BANK)]
+        left = {}
+        for b, o in slots:
+            if o < 0x1800 and free(b * BANK + o, 0x1800 - o):
+                left[b] = min(o, left.get(b, o))
+        spans += sorted(left.items())
+        for n, fb in enumerate(fbs):
+            b, o = far_banks[n], (len(fb) + 255) // 256 * 256
+            if b not in left and o <= 0x1800 - 512 and free(b * BANK + o, 0x1800 - o):
+                spans.append((b, o))
+        lin, pages = 0, []
+        for b, o in spans:
+            if lin >= len(data):
+                break
+            n = min(0x1800 - o, len(data) - lin)
+            image[b * BANK + o:b * BANK + o + n] = data[lin:lin + n]
+            pages.append((b, 0xA0 + (o >> 8), 0xB8, lin))
+            lin += 0x1800 - o
+        if lin < len(data) or len(pages) > 12:
+            print(f"{opl}: {len(data)} bytes, no room for them ({len(pages)} pages)", file=sys.stderr)
+            return 1
+        tab = b"".join(bytes((b, s0, e0, l & 0xFF, l >> 8)) for b, s0, e0, l in pages) + b"\xff"
+        at = labels["SND_BANK"] * BANK + PGT
+        image[at:at + len(tab)] = tab
+        print(f"OPL streams: {len(data)} bytes in {len(pages)} pages: " + ", ".join(
+            f"bank {b} {(s0 - 0xA0) << 8:04X}h-17FFh" for b, s0, e0, l in pages))
     if "rom_guard" in labels:   # (msx/guard.asm: a device that holds less shows another bank there)
         if size != 256 * BANK:
             print(f"the image is {size} bytes: msx/guard.asm reads its tag at bank 255 (2 MB)", file=sys.stderr)
