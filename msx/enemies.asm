@@ -1448,8 +1448,10 @@ spt_gone:
         jp sp_turn
 xs_turn:                        ; (K2a) a crowd slot free: the street queue's head comes at once when it is a
         ld c,0                  ; street thug $2B, the arcade's first free object of 30 (not map 2's van children,
-        call spq_of             ; records 68 on: the street slot's, msx/van.asm); any other waits for the street
-        ld a,(hl)               ; slot
+        call spq_of             ; records 68 on: the street slot's, msx/van.asm); (K2b) or a street walker $01 or
+        ld a,(hl)               ; the bald thrower $1D (their ledge variants, $01 4 and $1D 2, queue up high and
+                                ; never come here); any other waits for the street slot (the motorcycle $05: the
+                                ; bike's actor 0; the type bank's types: their slot bits and the hostage's slot H)
         or a
         ret z
         inc hl
@@ -1470,7 +1472,12 @@ xs_t1:
         call sp_rec
         ld a,(ix+0)
         cp 02Bh
+        jr z,xs_t2
+        cp 001h
+        jr z,xs_t2
+        cp 01Dh
         ret nz
+xs_t2:
         ld c,0
         jp spt_q
 sp_win:                         ; (SPAWN5, sp_came) en_ywin's window; on map 3 a street walker (not a doorway's thug: msx/

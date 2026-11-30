@@ -8,6 +8,9 @@ and 2. K2b takes the rest.
 ## 0. In short
 - **21 caps or compromises found** (section 1). **Lifted in K2a:** the one street slot for the street thug $2B on
   maps 1 and 2. Map 1's course now brings 22 $2B (v1.0.0: 11; MAME: 22), and map 2's brings 4 (v1.0.0: 0; MAME: 4).
+- **Lifted in K2b:** the street walker $01 and the bald thrower $1D take the crowd slots too (msx/enemies.asm
+  xs_turn). Map 1's course: $01 9 (MAME 10, K2a 6), $1D 2 (MAME 2, K2a 1), the largest crowd 13 (MAME 14, K2a 11).
+  Map 2's: $01 7 (MAME 7, K2a 3), the largest crowd 9 (K2a 5). No tick over 33.4 ms (section 5).
 - **The damage x2 is not in v1.0.0.** RoboCop's losses are the arcade's own (x1) on every map (section 4).
 - **The logic's time a tick on the R800**, with the crowd slots: map 1 5.5 ms median, 12.0 p99, 9.4 for the
   worst 8 ticks; map 2 6.5 / 11.5 / 11.2. Kept (adding the interrupt, the sound and R = 7 ms): 17.4-19.0 ms median,
@@ -21,7 +24,7 @@ Step: K2a = done here; K2b = the next step. File and label give where the cap li
 
 | # | Cap or compromise | Where | v1.0.0 | The arcade (V/I, source) | Plan | Step |
 |---|---|---|---|---|---|---|
-| 1 | **One street slot** | msx/enemies.asm en_update (slots 0-1, eu_slot), sp_slot (C = 0), spq_of; msx/budget.asm's header (two slots) | one street walker at a time; the others wait in the street queue | obj_spawn ($2822) puts each record in the first free object of 30 ($FF8FC8-$FF9837), and drops it when none is free (V: ARCADE_ANALYSIS.md, "Spawns, objects, hits") | crowd slots (section 2) | **K2a for $2B on maps 1-2**; K2b for the other street types and maps 3-7 |
+| 1 | **One street slot** | msx/enemies.asm en_update (slots 0-1, eu_slot), sp_slot (C = 0), spq_of; msx/budget.asm's header (two slots) | one street walker at a time; the others wait in the street queue | obj_spawn ($2822) puts each record in the first free object of 30 ($FF8FC8-$FF9837), and drops it when none is free (V: ARCADE_ANALYSIS.md, "Spawns, objects, hits") | crowd slots (section 2) | **K2a for $2B on maps 1-2; K2b for $01 and $1D there**; the motorcycle $05, the type bank's types ($06, $09, $03 with $04) and maps 3-7 next |
 | 2 | The street queue's drops | msx/ram.inc SP_WAIT 8; msx/enemies.asm sq_push (full: the oldest dropped), sp_turn with q_exp (msx/ram2.asm: dropped once the camera has moved 256 px) | records lost while they wait | none: no queue (V, as row 1) | gone once every street type has a crowd slot | K2b |
 | 3 | The up-high sprite slot (slot 1) | msx/enemies.asm sp_slot (sps2: $01 variant 4, $1D variant 2) | one at a time | no limit of its own (30 objects; V, row 1) | crowd slots | K2b |
 | 4 | The types sp_slot passes over | msx/enemies.asm sp_slot, ty_q_x / ty_has (the map's type bank) | a type that neither the fixed code nor the map's bank plays is dropped | every record spawns (V, row 1); on map 1's MAME walk, 8 $0E, 2 $1E and one $07 spawned, against one $0E in the port (V, section 3) | list them by map (tools/spawnlist.py --stage N, its PORTED column) and port them | K2b |
@@ -108,9 +111,17 @@ replaces both.
 | 1, 256-1537 | MAME | 4 / 6 / 14 | 3 / 7 / 12 | $2B 22, $02 17, $01 10, $0E 8, $06 2, $1D 2, $1E 2, $05 1, $07 1 |
 | | K2a | 5 / 7 / 11 | 2 / 6 / 6 | $2B 22, $02 9, $01 6, $0E 1, $06 1, $1D 1, $05 1 |
 | | v1.0.0 | 5 / 6 / 7 | 3 / 6 / 6 | $2B 11, $02 9, $01 5, $0E 1, $06 1, $1D 1, $05 1 |
+| | K2b | 5 / 8 / 13 | 2 / 6 / 6 | $2B 23, $01 9, $02 9, $1D 2, $05 1, $06 1 |
 | 2, 256-651 | MAME | 4 / 11 / 14 | 0 / 1 / 2 | $01 7, $2B 4, $0E 3, $02 1, $03 1, $04 1, $09 1, $1D 1, $1E 1 |
 | | K2a | 1 / 2 / 5 | 1 / 2 / 4 | $2B 4, $01 3, $02 1, $03 1, $09 1, $1D 1 |
 | | v1.0.0 | 1 / 1 / 3 | 1 / 2 / 4 | $01 3, $02 1, $03 1, $09 1, $1D 1 |
+| | K2b | 1 / 4 / 9 | 0 / 0 / 3 | $01 7, $2B 4, $02 4, $03 1, $09 1, $1D 1 |
+
+K2b's rows (V): the cheat lab k2d (d6ca1134...) on the same courses and machine, logs SP/v9k/k2b_out/gate d_r1 and
+d_r2 (scratchpad). Map 1's course takes 2,806 ticks over the range (K2a 2,572): the crowd holds RoboCop longer. Its
+$2B 23 is one rise more than the records (a slot freed and taken again within the window, I). Map 2's $02 4 against 1
+is the course: m2kr stays 2,204 ticks near the start, where each dead gunman's replacement comes again. Map 1's six
+crowd slots were all in use at times again (max 6).
 
 The largest crowd by 512-px camera window on map 1 (MAME / K2a / v1.0.0): 6 / 7 / 1, 9 / 6 / 6, 14 / 9 / 7, 8 / 11 / 6.
 
@@ -148,6 +159,11 @@ course ends at the clear.
 | 1 | K2a (k2c) | 5.5 / 7.6 / 12.0 / 16.1 / 9.4 | 17.4 / 20.1 / 24.2 / 28.2 / 22.0 | 0 |
 | 2 | v1.0.0 (b0c) | 5.5 / 7.5 / 10.1 / 14.6 / 9.7 | 17.7 / 20.1 / 22.9 / 26.3 / 22.3 | 0 |
 | 2 | K2a (k2c) | 6.5 / 8.5 / 11.5 / 17.6 / 11.2 | 19.0 / 21.4 / 24.3 / 30.6 / 23.7 | 0 |
+| 1 | K2b (k2d) | 5.5 / 8.0 / 12.1 / 17.7 / 9.5 | 17.6 / 20.2 / 24.2 / 29.4 / 21.6 | 0 |
+| 2 | K2b (k2d) | 7.6 / 10.6 / 13.1 / 17.6 / 11.9 | 19.7 / 23.3 / 26.2 / 30.7 / 24.0 | 0 |
+
+K2b's rows: ticks 2-2807 (map 1, to the clear) and 2-2205 (map 2), the split from `tools/renderlint.py --tsv` of K2b's
+tree (V).
 
 v1.0.0's rows are K1b's numbers again, to the tenth (V). The logic is about 1 ms more at the median on both maps,
 although map 2's course has at most 2 crowd thugs. Most of that is the crowd loop's copies of free slots (I,
@@ -156,11 +172,14 @@ section 2). k1bfit's "enemies live" column counts slots 0-6 only, so its fit doe
 ## 6. Left for K2b
 1. RAM for 30 objects and 20 projectiles (section 2, way (b) or (a)), then EB_N 20 and the crowd counts beyond
    XS_N1 6 and XS_N2 9.
-2. Crowd slots for the other street types and the up-high ones. Each one's coupling: the hostage's slot H, the van's
+2. (K2b: $01 and $1D done.) Crowd slots for the motorcycle $05, the type bank's types and the up-high ones. Each one's coupling: the hostage's slot H, the van's
    passenger (en_step at cur_slot 0), the bike's actor 0 (msx/bikevdp.asm), the type bank's slot bits
    (msx/far6.asm:963), weapon 2's marks.
 3. The gunmen up high without the field slots' turns and with RP_N's replacements whole.
 4. Skip a free crowd slot's copy.
 5. Maps 3-7: M5_CAP, RB_CAP, RBV, FF_SLOTS, map 3's slabs (REA), map 4's sniper.
-6. A map 2 course that walks the map. m2kr stays within 400 px; m2b and m2g leave map 2 for map 4 at tick 54 on the
+6. A map 2 course that walks the map.
+7. (K2b) RAM above E000h that `ramlint.py` shows free is not all free: it sizes db_blk (E700h, the old renderer's two
+   draw blocks, 2 x DB_LEN = 398 bytes) and shot_vel3 (F180h, 128) as one byte, and RAM3's code (EA49h-F1FFh) is in
+   none of its spans. db_blk is way (a)'s first 398 bytes once K3's renderer replaces the old one. m2kr stays within 400 px; m2b and m2g leave map 2 for map 4 at tick 54 on the
    cheat builds, v1.0.0's too.
