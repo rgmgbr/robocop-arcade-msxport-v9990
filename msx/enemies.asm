@@ -121,6 +121,53 @@ euf2:
         ld a,(hl)
         cp 2+FO_N
         jr c,eu_fo
+eu_xs:                          ; (K2a) the crowd slots (maps 1-2): street thugs beyond the street slot, at once
+        ld a,(st_map)           ; as the arcade's (docs/V9990_CROWDS.md); logic only, the old renderer draws none
+        ld hl,XS_B1
+        ld b,XS_S+XS_N1
+        dec a
+        jr z,eux1
+        ld hl,XS_B2
+        ld b,XS_S+XS_N2
+        dec a
+        jr nz,rp_tick
+eux1:
+        ld (xs_ptr),hl
+        ld a,b
+        ld (xs_end),a
+        ld a,XS_S
+        ld (cur_slot),a
+eux2:
+        call pump
+        call sl_in
+        ld a,(en_on)
+        or a
+        call z,sp_turn
+        ld a,(en_flash)
+        or a
+        jr z,eux3
+        dec a
+        ld (en_flash),a
+eux3:
+        xor a
+        ld (en_close),a
+        ld (en_hid),a
+        call en_wait
+        call z,en_step
+        ld a,(en_close)
+        ld hl,close_any
+        or (hl)
+        ld (hl),a
+        call sl_out
+        ld hl,(xs_ptr)
+        ld de,SL_LEN
+        add hl,de
+        ld (xs_ptr),hl
+        ld hl,cur_slot
+        inc (hl)
+        ld a,(xs_end)
+        cp (hl)
+        jr nz,eux2
 rp_tick:                        ; the replacements to come: at their time, into the field slots' queue
         ld hl,rp_tab            ; (the tick after: obj_02_again's new object, behind its maker in the
         ld b,RP_N               ; table, runs from his death's 25th tick, MAME m1n: deaths at 971 and
@@ -177,6 +224,8 @@ rpa2:
 sl_ptr:                         ; HL -> the current slot's block (sl_tab; DE kept)
         ld a,(cur_slot)
 sl_ptr_a:                       ; (A = a slot; PACE1: DE untouched, the flags not kept)
+        cp XS_S                 ; (K2a) a crowd slot: the working one's block (only that one is asked for)
+        jr nc,slp_x
         add a,a
         add a,sl_tab&255
         ld l,a
@@ -187,6 +236,9 @@ sl_ptr_a:                       ; (A = a slot; PACE1: DE untouched, the flags no
         inc hl
         ld h,(hl)
         ld l,a
+        ret
+slp_x:
+        ld hl,(xs_ptr)
         ret
 sl_tab:                         ; the slots' blocks: the sprites' two, the field slots' FO_N
         dw sl_blk,sl_blk+SL_LEN
@@ -274,6 +326,8 @@ et2:
         ld a,(cur_slot)         ; (a killed gunman still in his field slot keeps his place: he falls
         cp 2                    ; once in sprite slot 1, msx/field.asm fo_handover)
         jr c,ets3
+        cp XS_S                 ; (K2a) a crowd slot's: as the street slot's
+        jr nc,ets3
         ld a,(en_dead)
         or a
         jr nz,ets4
@@ -1230,6 +1284,8 @@ sp_turn:                        ; the current slot free: the oldest enemy waitin
         ret z
         ld a,(cur_slot)
         ld c,a
+        cp XS_S                 ; (K2a) a crowd slot: msx/enemies.asm xs_turn
+        jp nc,xs_turn
         or a                    ; (the street slot: no new enemy while a hostage runs in the slot H,
         jr nz,spt0              ; docs/F5_DESIGN.md 7.1)
         ld a,(h_on)
@@ -1250,6 +1306,7 @@ spt0:
         ld c,0
 spt0b:
         endif
+spt_q:
         call spq_of
         ld a,(hl)
         or a
@@ -1357,6 +1414,8 @@ sp_came:                        ; (an enemy has come: the checks' label)
         ld a,(cur_slot)         ; a field slot's: its rectangle
         cp 2
         ret c
+        cp XS_S                 ; (K2a: not a crowd slot's)
+        ret nc
         jp fo_arrive
 spt_walk:                       ; a walker up high in the view (type $01 on the ledge): from just off the
         ld a,(en_act)           ; view's right edge (its record's +24), else its left one, where its
@@ -1387,6 +1446,40 @@ spt_gone:
         xor a
         ld (en_on),a
         jp sp_turn
+xs_turn:                        ; (K2a) a crowd slot free: the street queue's head comes at once when it is a
+        ld c,0                  ; street thug $2B, the arcade's first free object of 30 (not map 2's van children,
+        call spq_of             ; records 68 on: the street slot's, msx/van.asm); (K2b) or a street walker $01 or
+        ld a,(hl)               ; the bald thrower $1D (their ledge variants, $01 4 and $1D 2, queue up high and
+                                ; never come here); any other waits for the street slot (the motorcycle $05: the
+                                ; bike's actor 0; the type bank's types: their slot bits and the hostage's slot H)
+        or a
+        ret z
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,0
+        add hl,de
+        ld b,(hl)
+        ld a,(st_map)
+        cp 2
+        jr nz,xs_t1
+        ld a,b
+        cp 68
+        ret nc
+xs_t1:
+        ld a,b
+        and 07Fh
+        call sp_rec
+        ld a,(ix+0)
+        cp 02Bh
+        jr z,xs_t2
+        cp 001h
+        jr z,xs_t2
+        cp 01Dh
+        ret nz
+xs_t2:
+        ld c,0
+        jp spt_q
 sp_win:                         ; (SPAWN5, sp_came) en_ywin's window; on map 3 a street walker (not a doorway's thug: msx/
         call en_ywin            ; far6.asm x_ty_o1s) also wants its feet within the view's 256 lines, else it goes: the
         ret nc                  ; camera has climbed or come down the zigzag since its record came into view, its street

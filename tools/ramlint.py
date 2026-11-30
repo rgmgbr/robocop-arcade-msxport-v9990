@@ -62,7 +62,9 @@ SIZE = {
     "PAL_RAM": "96",                                # (M6b3) maps 2-7's palette under the grades (C900h-C95Fh)
     "FF_MP7": "2*FF_MAX",                           # (F12c14) map 7's pairs (msx/ram.inc)
     "ch_pic": "1", "VQ_SET": "1",                   # (FIX25) a flag and a state (msx/crane.asm, msx/van.asm), not up to
-}                                                   #   the next name
+                                                    #   the next name
+    "XS_B1": "XS_N1*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
+}
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
 # scene, from its set-up on), "boss" (a boss set: map 3's crane, map 4's boss and its arrest), "clear" (the stage's
@@ -85,13 +87,19 @@ OWN_NAME = [
                                                    #   and PC_SET at PCQ (PC_SET+1 bytes), the rest the span pc_rest
     (r"CG_HLD|CG_HCN|CG_RT|CG_RJR|CG_RJ", (6, 7), "play"),   # (F12c30) CG3+5-+7, (FIX44) +8-+9 (msx/cagevdp.asm): maps 6-7 only
     (r"FF_MP7", (7,), "play"),                     # (F12c14) map 7's pairs only (x_ff_init: FF_BASE on map 7)
-    (r"FF_.*", (5, 6), "play"),                    # the fighters (maps 5-6's turrets, spikes and lasers: msx/far23.asm;
+    (r"FF_.*|FG_.*", (5, 6), "play"),              # the fighters (maps 5-6's turrets, spikes and lasers: msx/far23.asm;
                                                    #   M6b3: map 6 by the stream, msx/ram.inc FF_ST). (THUG5b) Map 7 has no
                                                    #   fixed fighters yet (no stage7.solids), and its row table takes 96
                                                    #   rows (192 bytes), over FF_RAM (MAPRAM+128): its fighters need FF_RAM
                                                    #   moved first; add 7 back here with them
+                                                   #   (K2b) FG_* (msx/ram.inc, M6b5): the cages' meeting with a fighter's
+                                                   #   cell, msx/fighters.inc ff_cgm and msx/cgmeet.inc only (behind ff_map),
+                                                   #   FF_SEND on: the fighters' too, not maps 2-7's by MAPRAM's rule
     (r"PAL_RAM", (2, 3, 4, 5, 6, 7), "play"),      # (M6b3) map 1's words lie there                # (M6b3) the robots' working block: map 5's, maps 6-7's (M6b2)
     (r"r_gh", (4,), "play"),                       # "map 4 only" (msx/equ.inc)
+    (r"XS_B1", (1,), "play"),                      # (K2b) map 1's crowd slots (K2a: BITREV's page, maps 2-7's)
+    (r"XS_B2", (2,), "play"),                      # (K2b) map 2's crowd slots (K2a: C760h on, maps 2-7's free bytes;
+                                                   #   [play] meets the van scene's names too)
     (r"clr_.*", MAPS, "clear"),
     (r"BP_.*", ("best",), "play"),                 # BEST PLAYERS (msx/far15.asm), in the map's RAM
     (r"FR_.*|STY_.*|TXT_BUF", ("front",), "play"),  # the front and the story (msx/far2.asm), in the map's RAM
@@ -160,6 +168,11 @@ GUARDED = {
     "H_BLK": _MAPS27 + "msx/field.asm df_meet reads it behind DF_ANY (0 on map 1)",
     "PAL_RAM": _MAPS27 + "msx/isr.asm pc_fuse (map 2-7's pieces, FAR7) and msx/obj01.asm ow2 (the solids) only",
     "CG_HLD": "map 7's (CG3+5): msx/field.asm fo_jmeet reads it behind st_map 7 (cp 7 / jr nz), FIX33",
+    # (K2b) K2a's crowd slots: the fixed code names them only in msx/enemies.asm eu_xs (map 1: dec a / jr z to eux1;
+    # map 2: the second dec a, jr nz past it to rp_tick on maps 3-7); xs_ptr then walks the map's own blocks, and
+    # sl_ptr hands it out for slots XS_S on. msx/sprinit_far.asm sprites_init zeroes them behind the same tests
+    "XS_B1": "map 1's crowd slots: msx/enemies.asm eu_xs takes them behind st_map 1 (dec a / jr z), K2a",
+    "XS_B2": "map 2's crowd slots: msx/enemies.asm eu_xs takes them behind st_map 2 (dec a / jr nz rp_tick), K2a",
 }
 
 # The overlaps read and found to be by design: {frozenset of the two names (or name and table)}: reason
@@ -556,7 +569,7 @@ class Lint:
                 (d["file"] in M6_ROBOTS or re.fullmatch(r"BU_.*", d["name"])):
             maps = {5, 6}
         if self.consts.get("M7_ON") and maps == {5, 6} and phase == "play" and \
-                (d["file"] in M6_ROBOTS or re.fullmatch(r"BU_.*|FF_.*|DBM_.*", d["name"])):
+                (d["file"] in M6_ROBOTS or re.fullmatch(r"BU_.*|FF_.*|FG_.*|DBM_.*", d["name"])):
             return {5, 6, 7}, phase             # (F12a2) map 7's dome robots, bombs and fixed fighters (M7_ON 1)
         return maps, phase
 
