@@ -63,7 +63,7 @@ set ::GT_NEED {
         b_on b_hp sfx ex_spawn cam_blk
         vbl_count st_map st_round st_carry front_mode flow cam_x cam_y rx ry cur_r23 d_page cur_b ED_PH sh_8 sh_a
         b_state fo_busy cj_row cmd_left cmd_redo an_phase an_hi joy r_state sp_idx
-        en_on en_type en_x en_y en_var en_dead en_air sl_blk fo_blk eb_tab
+        en_on en_type en_x en_y en_var en_dead en_air sl_blk fo_blk eb_tab rp_tick
         r_energy lives t_min t_sec t_run ck_arm r_hurt demo mus_q front_mode
         H_BLK SDO_ST VN_WO
         pv_due pv_sh pv_eb pv_slot last_cmd vdp_issue

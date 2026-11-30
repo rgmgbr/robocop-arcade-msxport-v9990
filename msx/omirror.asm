@@ -28,6 +28,8 @@ x_omsp:
         sbc a,a
         ld e,a                  ; E = FFh: a replacement (the slot's dying gunman holds his)
         ld a,(cur_slot)
+        cp 7                    ; (K2a) a crowd slot: none (om_vs holds 7)
+        ret nc
         ld b,a
         call om_take
         ld hl,om_vs

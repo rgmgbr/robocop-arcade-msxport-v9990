@@ -62,6 +62,19 @@ sprites_init:
         ld hl,sl_blk            ; the slots free, their queues empty
         ld bc,2*SL_LEN+1+2*SPQ_LEN
         call si_zero
+        ld a,(st_map)           ; (K2a) the crowd slots free (maps 1-2, msx/enemies.asm eu_xs)
+        ld hl,XS_B1
+        ld bc,XS_N1*SL_LEN
+        dec a
+        jr z,si_xs
+        ld hl,XS_B2
+        ld bc,XS_N2*SL_LEN
+        dec a
+        call z,si_zero
+        jr si_xs9
+si_xs:
+        call si_zero
+si_xs9:
         ld hl,rp_tab            ; no gunman's replacement to come, no grenade within his fist
         ld bc,2*RP_N+1
         call si_zero
