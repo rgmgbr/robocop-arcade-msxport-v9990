@@ -1,6 +1,6 @@
 # tools/v9k/v9pace.tcl (K3e, 2026-11-30): the pace of the V9990 edition's game ROM, a part at a time.
 #
-# v9p_go ROM LABELS MACHINE OUT SEED END START [KEYS]
+# v9p_go ROM LABELS MACHINE OUT SEED END START [KEYS [DUMPS [BURSTS]]]   (DUMPS, BURSTS: v9r_go's band dumps)
 #   v9r_go's run (tools/v9k/v9run.tcl: a fresh MACHINE, random power-on RAM and V9990 VRAM from SEED, the shooting walk
 #   or KEYS, no dumps); from START s to END s a breakpoint at each part of the main loop and of the V9990's picture
 #   (LABELS: the far bank's labels file of msx/v9k/v9r.asm, which holds the main program's labels too) logs the
@@ -13,7 +13,7 @@
 # tools/v9k/v9pace.py reads it.
 source [file join [file dirname [file normalize [info script]]] v9run.tcl]
 
-proc v9p_go {rom labels machine out seed end start {keys ""}} {
+proc v9p_go {rom labels machine out seed end start {keys ""} {dumps ""} {bursts ""}} {
     set ::v9p_ev {}
     set ::v9p_out $out
     set ::v9p_win [list $start $end]
@@ -23,7 +23,7 @@ proc v9p_go {rom labels machine out seed end start {keys ""}} {
         after time [lindex $::v9p_win 0] v9p_arm
         after time [expr {$end - 0.02}] v9p_save
     }
-    v9r_go $rom $labels $machine $out $seed $end {} $keys
+    v9r_go $rom $labels $machine $out $seed $end $dumps $keys $bursts
 }
 proc v9p_arm {} {
     foreach n {main cad_set tk_go picture show_set} {
