@@ -326,6 +326,10 @@ export RBV
 # The user chose 1 (2026-11-25, M6b2e): one live robot at a time on map 6.
 RB_CAP ?= 1
 export RB_CAP
+# (K3e) CROWDS=0: maps 1-2's crowd slots off, release 1.0.0's caps (docs/V9990_CROWDS.md): the V9990 build's switch while
+# the crowds' lines would carry more than 16 sprites (the V9990 drops the extra pieces)
+CROWDS ?= 1
+export CROWDS
 # The maps that show maps 2-7's set (tools/convsets.py BUILT; docs/FULL_PORT_PLAN.md 3.1: map by map), a
 # comma list: their scenery from build/conv/m27 under their own palette (`make m27level STAGE=N`), RoboCop's
 # delta, the gunman's atlases, the explosion, the grenade and the bike's colours (`make m27`: tools/mkrom.py

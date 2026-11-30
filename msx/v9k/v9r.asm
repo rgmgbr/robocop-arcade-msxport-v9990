@@ -71,10 +71,18 @@ cqw:       equ VARS9+42         ; (cols_queue) the world column, the data's, the
 cqd:       equ VARS9+43
 cqf:       equ VARS9+44
 GLY4:      equ VARS9+48         ; 4: a HUD block's glyphs
+hud_chg:   equ VARS9+52         ; (K3e) a HUD block changed this picture
+hud_ok:    equ VARS9+53         ; (K3e) HSAT and HLINE hold the HUD's last build (0 at a round's start)
+hud_n:     equ VARS9+54         ; (K3e) its table entries
+HSAT:      equ 2F80h            ; (K3e) 4 x 2 x V9_NBLK: the HUD's part of the table (after KEYMAP)
+HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
+        if (KEYMAP+4*V9_NCELL+4 > HSAT) | (HSAT+8*V9_NBLK > SLOTKEY)
+        error "msx/v9k/v9r.asm: HSAT overlaps KEYMAP or SLOTKEY"
+        endif
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 2                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+V9_TESTID: equ 3                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
@@ -295,6 +303,8 @@ v9_round:                       ; (isr_install, interrupts off) the round's firs
         ld bc,4*V9_NBLK-1
         ld (hl),0FFh
         ldir
+        xor a                   ; (K3e) the HUD's table part built again
+        ld (hud_ok),a
         ld hl,HUDP
         ld de,HUDP+1
         ld bc,V9_NBLK
@@ -627,6 +637,8 @@ vq_v:   bit 0,b
         ld hl,(v9_frames)
         inc hl
         ld (v9_frames),hl
+        ld hl,V9_VBL            ; (K3e) the game's pace: msx/frame.asm wait_tick
+        inc (hl)
         ld a,(v9_ready)
         or a
         ret z
@@ -837,7 +849,43 @@ put_raw:                        ; A = slot, BC = x, DE = y (in range), (blk_k) =
         ld b,a                  ; the lines from 0
         xor a
         jr pr2
-pr1:    ld b,16
+pr1:    cp 212-15               ; (K3e) wholly above line 212 (y 0-196): the 16 lines without a bound test
+        jr nc,pr1b
+        ld hl,LINECNT
+        ld l,a
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        ret
+pr1b:   ld b,16
 pr2:    ld hl,LINECNT
         ld l,a
 pr3:    ld a,l
@@ -945,7 +993,8 @@ so4:    pop hl
         or a
         ret
 
-cell_up:                        ; A = the slot, (tmpw) = the key: the cell from its blob into CELLBUF (flipped), then VRAM
+cell_up:                        ; A = the slot, (tmpw) = the key: the cell from its blob straight into VRAM, flipped as it
+                                ; goes (K3e: no copy through CELLBUF; uploads happen only while v9_ready is 0)
         push af
         ld hl,(tmpw)
         ld a,l
@@ -990,53 +1039,77 @@ cell_up:                        ; A = the slot, (tmpw) = the key: the cell from 
         add hl,hl               ; x 128
         ld de,08000h
         add hl,de
-        ld de,CELLBUF
-        ld a,(flipk)
-        bit 0,a
-        jr z,cu1
-        ld de,CELLBUF+120       ; flip Y: the lines from the last
-cu1:    ld c,16
-cu2:    ld a,(flipk)
-        bit 1,a
-        jr nz,cu_mx
-        push bc
-        ld bc,8
-        ldir
-        pop bc
-        jr cu3
-cu_mx:  push bc                 ; flip X: the bytes reversed, their nibbles swapped
-        ld b,8
-        ld a,e
-        add a,7
-        ld e,a
-        jr nc,cu4
-        inc d
-cu4:    push hl
-        ld l,(hl)
-        ld h,NSWAP/256
-        ld a,(hl)
-        ld (de),a
-        pop hl
-        inc hl
-        dec de
-        djnz cu4
-        ld a,e
-        add a,9
-        ld e,a
-        jr nc,cu5
-        inc d
-cu5:    pop bc
-cu3:    ld a,(flipk)
-        bit 0,a
-        jr z,cu6
-        ld a,e                  ; (flip Y: back two lines)
-        sub 16
-        ld e,a
-        jr nc,cu6
-        dec d
-cu6:    dec c
-        jr nz,cu2
         pop af                  ; the slot's place: 30000h + (slot mod 16) x 8 + (slot / 16) x 2048
+        ld e,a
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,e
+        and 0F0h
+        rrca
+        ld d,a
+        ld e,c                  ; DE = its first line (A18-16 = 3)
+        ld a,(flipk)
+        rrca
+        jr nc,cu_y0
+        ld a,d                  ; flip Y: from its last line (+15 x 128) up
+        add a,7
+        ld d,a
+        ld a,e
+        add a,80h
+        ld e,a
+        jr nc,cu_y0
+        inc d
+cu_y0:  ld b,16
+cu_ln:  push bc
+        di                      ; the line's VRAM address, the run whole
+        xor a
+        out (V9_SEL),a
+        ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        ld a,3
+        out (V9_REG),a
+        ei
+        ld a,(flipk)
+        bit 1,a
+        jr nz,cu_fx
+        ld bc,8*256+V9_VRAM
+        otir
+        jr cu_nx
+cu_fx:  push de                 ; flip X: the line's bytes from its last, their nibbles swapped
+        ld de,7
+        add hl,de
+        ld d,NSWAP/256
+        ld b,8
+cu_fx1: ld e,(hl)
+        ld a,(de)
+        out (V9_VRAM),a
+        dec hl
+        djnz cu_fx1
+        ld de,9
+        add hl,de
+        pop de
+cu_nx:  ld a,(flipk)            ; the next line: +128, or -128 under flip Y
+        rrca
+        ld a,e
+        jr c,cu_up
+        add a,128
+        ld e,a
+        jr nc,cu_n2
+        inc d
+        jr cu_n2
+cu_up:  sub 128
+        ld e,a
+        jr nc,cu_n2
+        dec d
+cu_n2:  pop bc
+        djnz cu_ln
+        ret
+
 cell_vram:
         ld e,a
         and 0Fh
@@ -1649,20 +1722,13 @@ wpn1:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_20AA,GL_TOP_20C2,GL_TOP_20C0
 wpn2:   db GL_TOP_10C7,GL_TOP_10C5,GL_TOP_20AB,GL_TOP_20C3,GL_TOP_20C1
 enemy_t: db GL_BOT_2045,GL_BOT_204E,GL_BOT_2045,GL_BOT_204D,GL_BOT_2059
 
-hud_sprites:                    ; each block: its 4 glyphs; changed: its cells (one a bank) written into its other
-        xor a                   ; pair of slots; then its sprites
-hs1:    ld (blk_k),a
+hud_sprites:                    ; (K3e) two passes. Each block's 4 glyphs: changed, its cells (one a bank) written into
+        xor a                   ; its other pair of slots (hud_cells) and hud_chg set. Then the sprites: while no block
+        ld (hud_chg),a          ; changed, the last build's table part and line counts copied (HSAT, HLINE: the HUD's
+hs1:    ld (blk_k),a            ; sprites are the table's first); else built again and kept
         cp V9_NBLK
-        ret nc
-        ld a,HEAD
-        call map8
-        ld a,(blk_k)
-        add a,a
-        add a,a
-        ld l,a
-        ld h,0
-        ld de,08000h+V9_BLOCKS+1
-        add hl,de
+        jr nc,hs_two
+        call hs_blk
         ld a,(hl)               ; the text row (0-5), the column, x, y
         add a,a
         add a,a
@@ -1671,11 +1737,6 @@ hs1:    ld (blk_k),a
         add a,a
         inc hl
         add a,(hl)
-        inc hl
-        ld c,(hl)
-        inc hl
-        ld b,(hl)
-        push bc                 ; (x, y)
         ld e,a
         ld d,0
         ld hl,HUDG
@@ -1712,8 +1773,39 @@ hs5:    inc hl
         djnz hs4
         ld a,c
         or a
-        call nz,hud_cells
-        pop bc
+        jr z,hs6
+        ld (hud_chg),a
+        call hud_cells
+hs6:    ld a,(blk_k)
+        inc a
+        jr hs1
+hs_two: ld a,(hud_chg)
+        or a
+        jr nz,hs_build
+        ld a,(hud_ok)
+        or a
+        jr z,hs_build
+        ld a,(hud_n)            ; the last build's part of the table
+        ld (nsat),a
+        ld hl,HSAT
+        ld de,SATBUF
+        call hs_copy
+        ld hl,HLINE
+        ld de,LINECNT
+        ld bc,212
+        ldir
+        ret
+hs_build:
+        xor a
+hs2:    ld (blk_k),a
+        cp V9_NBLK
+        jr nc,hs_keep
+        call hs_blk
+        inc hl
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)               ; (x, y)
         ld a,(blk_k)
         ld e,a
         ld d,0
@@ -1730,7 +1822,39 @@ hs5:    inc hl
         call nz,hud_put
         ld a,(blk_k)
         inc a
-        jp hs1
+        jr hs2
+hs_keep:
+        ld a,(nsat)
+        ld (hud_n),a
+        ld hl,SATBUF
+        ld de,HSAT
+        call hs_copy
+        ld hl,LINECNT
+        ld de,HLINE
+        ld bc,212
+        ldir
+        ld a,1
+        ld (hud_ok),a
+        ret
+hs_copy:                        ; A entries (4 bytes each) from HL to DE
+        or a
+        ret z
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        ldir
+        ret
+hs_blk: ld a,HEAD               ; HL = block blk_k's entry + 1 (the head's bank mapped)
+        call map8
+        ld a,(blk_k)
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,08000h+V9_BLOCKS+1
+        add hl,de
+        ret
 
 hud_put:                        ; A = the bank (0, 1): block blk_k's cell of that bank, its shown pair, at C, B
         push bc
