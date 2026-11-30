@@ -561,4 +561,4 @@ proc gt_scene_run {scene seed end dumps tlat tln round extra} {
     }
 }
 
-foreach f {tl probes tr cheat boss queue steer} { source [file join $::GT_DIR $f.tcl] }
+foreach f {tl probes tr cheat boss queue steer v9k} { source [file join $::GT_DIR $f.tcl] }
