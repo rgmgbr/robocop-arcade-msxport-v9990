@@ -96,6 +96,30 @@ expander. Like the V9990, it is tested in openMSX only (its moonsound extension)
 | S0 | The study and a probe: the chips' roles measured in MAME; the OPL4 (FM, wavetable, sample RAM, ports, waits); the music's path (the arcade's register writes replayed, or its 6502 driver ported); the YM2203's parts; the samples; openMSX's moonsound on the FS-A1GT with the gfx9000; the effort |
 | S1 | The OPL4 path, after S0: the detection, the music, the samples, the effects |
 
+## Progress (2026-11-30)
+
+Reports: build/archive/<step>/<step>.md (git-ignored; the facts are in this ledger and the docs named).
+
+| Step | Done | Result |
+|---|---|---|
+| K0 | the bench | `Panasonic_FS-A1GT+gfx9000` in the gate (the FS-A1ST too since its ROMs were installed, overlay config mode); the V9990 dump; tools/v9990screen.py against an independent model |
+| K1, K1b | the split, the R800's time | docs/V9990_SPLIT.md, renderlint; v1.0.0's logic 4.6-10.5 ms a tick (median), 9.3-14.7 worst |
+| REPRO1 | upstream's fresh-clone build | `make rom` in a fresh clone builds release 1.0.0's ROM byte for byte (merged upstream) |
+| K2a, K2b | the crowds' structure, maps 1-2 | docs/V9990_CROWDS.md (21 caps); map 1's street thugs 22 of 22 as MAME's; switched off (CROWDS=0) in the test ROMs until the overflow over 16 a line is drawn |
+| K3a, K3b | map 1's data and the window | layers pixel-exact, parallax at 1/4; props keep their hues; the HUD in its own colours by raster palette swaps; layout A |
+| K3c-K3f | the renderer in the game | test ROMs 1-4: map 1 on the V9990; the old V9958 renderer out; 20 pictures and 28 ticks a second; map 1's objects mostly drawn; `make rom` builds the V9990 edition from a fresh clone |
+| S0, S1ab, S1c, S1d | OPL4 | the arcade's YM3812 music on an OPL4's or OPL3's FM; the OKI phrases on the wavetable; the voices at the arcade's balance; tunes $31/$32/$3C/$3D's YM2203 voices as OPL3 4-op (the user: "ficou muito bom com o OPL4") |
+
+The test ROMs and their scripts are in build/msx. The user's openMSX needs the script to pick the V9990's output by
+name (`set videosource` to the value matching GFX9000, a second after the reset); `cycle videosource` did not work
+there.
+
+**Next:** test 4b (the V9958 keeps its message: test 3's V9958 showed map 1's first picture standing still); the pace of
+30 pictures a second; the crowds' overflow into layer A (and ED-209's lines over 16); the glass shards and the weapon
+group; then map 2 and the others in the arcade's order; the stills (the title unchanged, the story, the film, the
+ending); the ROM's diet (254 of 256 banks used today: the V9958-only and Z80-only data go); OPL4: the plain OPL3
+cartridge's 4-op voices, the FM effects as samples (previews first).
+
 ## The risks carried from the study
 
 - **No real-hardware test** (the user's choice): openMSX models neither the V9990's waits nor its real timing.
