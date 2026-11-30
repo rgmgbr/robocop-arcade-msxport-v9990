@@ -162,3 +162,36 @@ already do it; K3's driver keeps it).
 10. **openMSX's own gaps that the code steers around** (V: the study, "The openMSX set-up"): no /WAIT or VRAM access
    slots; ADVN and CMMK not implemented; R#8's display enable taken at the next frame; P1's command coordinates marked
    TODO (a line is 128 bytes, as K0's copy confirms).
+
+### K3a: map 1's pictures on the V9990 (2026-11-30)
+
+Sources added by K3a: **[K3a]** the step's run (build/archive/k3a/k3a.md): MAME's capture of map 1
+(tools/v9k/mamev9k.lua beside map 1's pilot, 9,000 ticks, 18,082 frames of play), the converters (tools/v9k/v9layers.py,
+v9sprites.py, the rule in v9conv.py), the viewer ROM (msx/v9k/v9view.asm) on the gate's `Panasonic_FS-A1GT+gfx9000`.
+
+- **V [K3a]: map 1's layers never scroll vertically:** both y registers hold 256 in every frame of play. The front's x
+  register is the camera's x modulo 512 (256 to 1536 unwrapped), the back's 256 + (camera x - 256) / 4 modulo 512 (256
+  to 576): the parallax at a quarter. With the arcade's world laid in P1's name tables at (world column mod 64, world
+  row mod 64), the registers' 9-bit values go to R#19-R#20 and R#23-R#24 unchanged: the viewer's dumps match MAME's
+  pictures at six camera positions (CIE76 dE over the window 3.3-5.4, the HUD's text included, which the V9990 does
+  not draw yet).
+- **V [K3a]: map 1 in P1's data:** layer A (the front, one block row of 256 lines, x 256-1791) 923 patterns of 8 x 8
+  (29,536 bytes); layer B (the back, x 256-1023) 196 patterns (6,272 bytes). Both far under the budgets (8,160 and
+  7,680).
+- **V [K3a]: map 1's sprites:** the walk drew 1,119 (cell, palette) pairs of 728 cells; with RoboCop's whole frame table,
+  1,272 pairs: 162,816 bytes at one facing. 282 of the 1,296 drawn variants are flipped in X, 2 in Y. A tick's list,
+  clipped to the window, never passed 125 sprites (ticks 0-1400).
+- **V [K3a], the colours (CIE76 dE as the V9990 shows a 5-bit colour, weighted by pixels):** layer A at 15 colours of
+  84: mean 3.39, 1.92 % of the pixels over 15, 0.15 % over 25; layer B at 16 of 27: mean 1.57, none over 15; the
+  sprites at 24 colours (banks 2 and 3, 6 of bank 3 kept for the HUD) of 128: mean 5.49, 2.25 % over 15, 0.04 % over
+  25; no hue turned past 45 degrees anywhere. Per arcade palette: RoboCop (0) 4.5, ED-209 (1) 5.2, the thugs (10)
+  4.7, palettes 3, 4 and 7 (props) 13-16. The HUD's rows hold 19 colours: at 6 entries, mean 16.1.
+- **The window, K3a's choice (I, from V counts):** the V9990's 212 lines show the arcade's raster lines 36-247 (its
+  visible lines 28-239), the bottom 212 of 240. The camera keeps RoboCop's feet at visible line 216 on map 1 (232 on
+  the maps whose anchor is 16), and the bottom 14 lines are the band where the arcade prints POWER and ENEMY (text
+  rows 29-30). The top 28 lines held 0.016 % of the capture's sprite pixels. The cost: the score, HI and TIME rows
+  (text rows 2-5, visible lines 8-39) must come down at least 20 lines.
+- **I [K3a]:** each arcade palette maps whole to one bank (a cell drawn with two palettes is two V9990 cells: the
+  feasibility's 292 KB counted cells, not pairs). openMSX writes VRAM at once: the viewer's records that upload a
+  scene's first cells would overrun a frame on a real chip (K0's rule 1); the dumps are taken per record, so the
+  pictures hold.
