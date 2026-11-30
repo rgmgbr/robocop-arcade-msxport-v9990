@@ -97,7 +97,11 @@ rs_round:
         call mapa               ; map, the code run from RAM, the sprites, RoboCop, the first screen, the
         call game_init          ; HUD, the props, the field's atlas, the sound, READY?, the interrupts and
                                 ; the shutter's opening; in the far bank since F1, FULL_PORT_PLAN.md)
+        if V9K                  ; (K3e) the V9990 edition's pace: its frames (msx/frame.asm wait_tick)
+        ld a,(V9_VBL)
+        else
         ld a,(vbl_count)
+        endif
         ld (last_tick),a
 main:
         call wait_tick          ; A = the VBLs the last picture took (2 on)

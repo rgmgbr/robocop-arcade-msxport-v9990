@@ -122,6 +122,9 @@ euf2:
         cp 2+FO_N
         jr c,eu_fo
 eu_xs:                          ; (K2a) the crowd slots (maps 1-2): street thugs beyond the street slot, at once
+        if CROWDS == 0          ; (K3e) CROWDS=0: release 1.0.0's caps (the one street slot; docs/V9990_CROWDS.md),
+        jp rp_tick              ; for a V9990 build whose lines would carry more than 16 sprites
+        endif
         ld a,(st_map)           ; as the arcade's (docs/V9990_CROWDS.md); logic only, the old renderer draws none
         ld hl,XS_B1
         ld b,XS_S+XS_N1

@@ -690,6 +690,11 @@ isr_install:                    ; IM 2: the split's line interrupt and the VBL, 
         ld (hl),IM2_VEC
         ldir
         call x_isr_copy         ; the CPU's routine into RAM (msx/isrfar.asm, this bank)
+        if V9K
+        ld a,FAR30_BANK         ; (K3c, K3d) the V9990's dispatcher at V9_DISP (msx/v9k/v9boot.asm v9b_isr), after the
+        ld hl,FAR_AT+3          ; routine's copy
+        call fx_far
+        endif
         ld hl,ISR_RAM           ; (the split's routine's first bytes: msx/sound.asm puts them back when
         ld de,isr_head          ; the line interrupt is the split's again)
         ld bc,3

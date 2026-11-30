@@ -1249,6 +1249,7 @@ XS_N2:     equ 9               ; map 2's: C760h-C8D0h (maps 2-7's free C760h-C8E
 XS_B2:     equ 0C760h
 xs_ptr:    equ 0CE01h          ; word: the working crowd slot's block (sl_ptr's for a slot XS_S on); CE01h-CE0Fh are
 xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_ISR); xs_end: XS_S + the map's count
-        if (XS_B1+XS_N1*SL_LEN > IM2_TAB) | (XS_B2+XS_N2*SL_LEN > 0C8E9h) | (xs_end+1 > PCM_ISR)
+V9_VBL:    equ 0CE04h          ; (K3e, V9K) the V9990's frames (its VI, msx/v9k/v9r.asm v9_irq): the V9990 edition's pace
+        if (XS_B1+XS_N1*SL_LEN > IM2_TAB) | (XS_B2+XS_N2*SL_LEN > 0C8E9h) | (V9_VBL+1 > PCM_ISR)
         error "msx/ram.inc: the crowd slots (K2a) overlap"
         endif

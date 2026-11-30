@@ -97,5 +97,38 @@ class LiveDumps(unittest.TestCase):
         self.assertEqual(v[0x1C000:0x1E000], v[0x18000:0x1A000])
 
 
+class Bands(unittest.TestCase):
+    """K3d: a dump with the HUD's raster palette swaps renders each band of lines with its own palette (lines 0-31,
+    32-191, 192-211 as the swaps' schedule), and a dump without bands with its one palette (verify the verifier:
+    test 1's single-palette renders showed the play in the HUD's colours)."""
+
+    def dump(self, bands):
+        vram = bytearray(0x80000)
+        for row in range(8):                    # layer A's pattern 0: colour 1 everywhere (the name tables are 0)
+            vram[row * 128:row * 128 + 4] = b"\x11\x11\x11\x11"
+        regs = [0] * 64
+        regs[8] = 0xC0                          # the display on, the sprites off
+        pal = [0] * 256
+        pal[4:7] = [9, 9, 9]
+        return V.Dump(vram, regs, pal, {}, bands)
+
+    def test_bands(self):
+        def p(r, g, b):
+            pal = [0] * 256
+            pal[4:7] = [r, g, b]
+            return pal
+        pic, _ = V.render(self.dump([(0, p(31, 0, 0)), (32, p(0, 31, 0)), (192, p(0, 0, 31))]))
+        self.assertEqual(pic[0][5], (31, 0, 0))
+        self.assertEqual(pic[31][200], (31, 0, 0))
+        self.assertEqual(pic[32][0], (0, 31, 0))
+        self.assertEqual(pic[191][255], (0, 31, 0))
+        self.assertEqual(pic[192][7], (0, 0, 31))
+        self.assertEqual(pic[211][100], (0, 0, 31))
+
+    def test_no_bands(self):
+        pic, _ = V.render(self.dump([]))
+        self.assertEqual({c for row in pic for c in row}, {(9, 9, 9)})
+
+
 if __name__ == "__main__":
     unittest.main()

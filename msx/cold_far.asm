@@ -231,6 +231,11 @@ x_vdp_tb:                       ; (msx/far19.asm j_vdp_det19: restart's, interru
         out (041h),a
 xvt1:
         call x_vdp_detect
+        if V9K
+        ld a,FAR30_BANK         ; (K3c) the V9990 (msx/v9k/v9boot.asm v9b_boot)
+        ld hl,FAR_AT
+        call fx_far
+        endif
         ld a,(TB_KIND)
         or a
         ret nz

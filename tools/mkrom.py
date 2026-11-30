@@ -124,7 +124,7 @@ def crates_inc(prefix: Path, out: Path, ground=None) -> None:
 
 ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py, the burst's first picture in its strip)
            "CP_CAB", "CAB_B",                         # (F8c: msx/crane.asm, tools/msxcrane.py: its first piece, its box's bottom)
-           "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0",          # the labels whose value 0 is meant (the check after the assembly)
+           "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0", "V9K", "CROWDS",         # the labels whose value 0 is meant (the check after the assembly)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
     "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
@@ -604,6 +604,12 @@ def main(argv: list[str]) -> int:
         return 2                                # at a time (the up-high slot)
     if m5cap != 2:
         print(f"M5_CAP {m5cap}: map 5's troopers {'none' if m5cap == 0 else 'one at a time'} (a lab build)", file=sys.stderr)
+    crowds = int(os.environ.get("CROWDS", "1"))     # (K3e) maps 1-2's crowd slots (msx/enemies.asm eu_xs): 1 the
+    if crowds not in (0, 1):                        # arcade's crowds (K2a, K2b), 0 release 1.0.0's caps (the Makefile's
+        print("CROWDS must be 0 or 1", file=sys.stderr)  # CROWDS, exported)
+        return 2
+    if crowds == 0:
+        print("CROWDS 0: maps 1-2's crowd slots off (release 1.0.0's caps)", file=sys.stderr)
     rbcap = int(os.environ.get("RB_CAP", "1"))  # (M6b2d) map 6's dome robots live at once (msx/far23.asm rb_room); the
     if rbcap not in (1, 2):                     # others wait in RB_PQ. Up to RB_N's 2 blocks: a cap of 4 (all 16 of the
         print("RB_CAP must be 1 or 2 (4 needs RB_N 4 on map 6: m6b2d.md)", file=sys.stderr)  # climb's appear) needs
@@ -685,10 +691,18 @@ def main(argv: list[str]) -> int:
         argv = argv[:i] + argv[i + 2:]
     en2_last = "--en2last" in argv              # (F12c9) M7_ON 1: EN2 placed after every other high blob, so that its
     argv = [a for a in argv if a != "--en2last"]  # 12th bank (map 7's president $28) shifts nothing past it
+    stubs_hi = []
+    v9k = 0
+    if "--v9k" in argv:                         # (K3c) the turbo R + V9990 edition's test build: V9K in rom.inc
+        argv.remove("--v9k")
+        v9k = 1
     while "--blobhi" in argv:
         i = argv.index("--blobhi")
         name, path = argv[i + 1].split("=", 1)
-        blobs_hi.append((name, Path(path)))
+        if path.startswith("@"):                # (K3c) a stub: NAME_BANK 1 (never read), no data, its .inc kept (the V9990
+            stubs_hi.append((name, Path(path[1:])))     # test ROM leaves out what it never shows: the front's pictures,
+        else:
+            blobs_hi.append((name, Path(path)))
         argv = argv[:i] + argv[i + 2:]
     while "--blob" in argv:
         i = argv.index("--blob")
@@ -1167,12 +1181,14 @@ def main(argv: list[str]) -> int:
         f"SCCFX_ON:   equ {int(any(n == 'SCX' for n, _ in blobs_hi))}",   # (SND1) the effects as SCC voices (Makefile SCCFX_ON)
         f"INVULN:     equ {cheat['INVULN']}",
         f"LAB:        equ {lab}",
+        f"V9K:        equ {v9k}",
         f"MAGNETS:    equ {int(mag > 0)}",
         f"MG_SLIDE:   equ {int(mag == 2)}",
         f"PC_MAPS:    equ {sum(1 << n for n in pc_at)}",
         f"PC_R8MAPS:  equ {(1 << p1_map) if p1_head else 0}",
         f"M5_CAP:     equ {m5cap}",
         f"RB_CAP:     equ {rbcap}",
+        f"CROWDS:     equ {crowds}",
         f"THUG100:    equ {thug100}",
         f"RBV:        equ {rbv}",
         *([f"FF_SLOTS:   equ {ffslots}"] if any(n == 6 for n, _ in maps) else []),   # (M6b3) the fighters' stream
@@ -1189,7 +1205,8 @@ def main(argv: list[str]) -> int:
         f"SFX_BANK:   equ {SFX_BANK}",
         f"SPD_S3B:    equ {spd_s3b}            ; (F7h1) state 3's first head (0: none; msx/st3.asm)",
         f"SPD_W3B:    equ {spd_w3b}            ; (F7r) the rifle's head (0: none; msx/robosprites.asm)",
-    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at]) + "\n" + "".join(
+    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at] + [f"{name}_BANK: equ 1" for name, _ in stubs_hi]) + "\n" + "".join(
+        path.with_suffix(".inc").read_text() for name, path in stubs_hi if path.with_suffix(".inc").exists()) + "".join(
         path.with_suffix(".inc").read_text() for name, path, _ in blob_at
         if path.with_suffix(".inc").exists() and not (name[:1] in "TMS" and name[1:].isdigit())   # (--map's: none;
         and name != "SPD"))                     # the delta's SPD_REL is its converter's place: mapset.inc's)
@@ -1235,7 +1252,7 @@ def main(argv: list[str]) -> int:
                   + "\n" for g in range(len(GRADES))))
     code = out.with_suffix(".code.bin")
     incs = []                                   # (and the blobs' folders: their data includes)
-    for _, path, _ in blob_at:
+    for path in [p for _, p, _ in blob_at] + [p for _, p in stubs_hi]:     # (K3c: a stub's folder too)
         if str(path.parent) not in incs:
             incs += [str(path.parent)]
     r = subprocess.run(["z80asm", "-I", str(inc.parent), "-I", str(Path(asm).parent)] + [a for d in incs for a in ("-I", d)]
