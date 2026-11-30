@@ -395,6 +395,11 @@ hcg1:
         add a,2
 hc_page:                        ; A = A16-A14, DE = A13-A0, HL -> 32 bytes: 8 lines of 4
         ld (hc_hi),a
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: HL past the 32 bytes, as below
+        ld bc,32
+        add hl,bc
+        ret
+        endif
         push de
         ld b,8
 hcp1:

@@ -109,6 +109,7 @@ anu4:
         ld b,AN_NR
 anu5:                           ; a row's AN_NB bytes
         push bc
+        if V9K == 0             ; (K3g) the V9990 edition's V9958 keeps the boot's message: HL past the row, as OTIR
         ld a,(an_hi)
         di
         out (VDP_CTRL),a
@@ -124,6 +125,10 @@ anu5:                           ; a row's AN_NB bytes
         ei
         ld bc,AN_NB*256+VDP_DATA
         otir
+        else
+        ld bc,AN_NB
+        add hl,bc
+        endif
         ex de,hl
         ld bc,128
         add hl,bc

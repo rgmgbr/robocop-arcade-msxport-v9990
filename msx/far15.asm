@@ -1449,6 +1449,9 @@ zx_cnt:                         ; BC (1-65535) -> B its low byte (0: 256), C the
 ; against the plain loop's OUTI 18, a token about 60-110 T). IX = the blob's bank, C = the VRAM address's A16-A14,
 ; DE its A13-A0; AF, BC, DE, HL spent.
 x_zr_vram:
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no VRAM cleared
+        ret
+        endif
         ex de,hl                ; (map8 keeps C and HL: fo_atlas's plain loop relied on it)
         push ix
         pop de
