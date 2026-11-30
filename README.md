@@ -32,6 +32,10 @@ anything generated in `build/`.
 - A device that runs a **Konami SCC MegaROM** (the Konami5 mapper) of **2 MiB**, in the other cartridge
   slot, as for the MSX2 edition.
 
+- Optional: an **OPL4 sound cartridge** (MoonSound or compatible). With one, the music plays on its FM as
+  the arcade's YM3812 does, and the arcade's samples on its wavetable. On a turbo R both cartridge slots
+  are already taken (the V9990 board and the game), so the OPL4 needs a slot expander.
+
 ## Tested
 
 - **In emulation only:** openMSX 22.0 (the Panasonic FS-A1GT and FS-A1ST with the gfx9000 extension).
