@@ -826,7 +826,13 @@ banklint:
 ramlint:
 	$(PYTHON) -I tools/ramlint.py $(if $(filter 1,$(M6_ON)),--m6) $(if $(filter 1,$(M7_ON)),--m7 --build $(BUILD))
 
-test: banklint ramlint
+# (K1) The logic/render split's lint (tools/renderlint.py, docs/V9990_SPLIT.md): the logic routines touch no VDP port
+# and name the renderer only at v1.0.0's entry points (tools/renderlint_known.txt); --selftest is its negative control
+renderlint:
+	$(PYTHON) -I tools/renderlint.py
+	$(PYTHON) -I tools/renderlint.py --selftest
+
+test: banklint ramlint renderlint
 	$(PYTHON) -I -m unittest discover -s tests -v
 
 # The V9990 bench's test ROM (K0, 2026-11-30): msx/v9k/v9test.asm with the data tools/v9k/mkv9test.py encodes from

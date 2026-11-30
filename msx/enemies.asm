@@ -1239,6 +1239,17 @@ sp_turn:                        ; the current slot free: the oldest enemy waitin
         or a                    ; ramx.asm qx_turn, msx/far10.asm x_q_turn10)
         call nz,qx_turn
 spt0:
+        if LAB == 98            ; (K1's lab 98, never shipped: the caps off, docs/V9990_SPLIT.md) a free field slot
+        ld a,c                  ; whose own queue is empty takes the street queue's head: up to 1 + FO_N street
+        cp 2                    ; enemies' logic at once (their pictures are not drawn right: only the logic's
+        jr c,spt0b              ; time counts)
+        call spq_of
+        ld a,(hl)
+        or a
+        jr nz,spt0b
+        ld c,0
+spt0b:
+        endif
         call spq_of
         ld a,(hl)
         or a
