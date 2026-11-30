@@ -1,0 +1,1851 @@
+; msx/v9k/v9r.asm (the far bank FAR31, assembled at 0100h and run from page 0's RAM: msx/v9k/v9boot.asm copies it):
+; the V9990 renderer of the edition's first test ROM (K3c, 2026-11-30), map 1 in P1.
+;
+; It reads the logic's state after each picture's ticks (docs/V9990_SPLIT.md, "The render inputs") and draws it on
+; the V9990 with map 1's converted data (tools/v9k/mkv9game.py: build/v9k/game/v9k.inc and the blobs V9H, V9P, V9C1-3):
+; - both layers (A the front, B the back), each world column's name-table entries written into the 64-column rings as
+;   the camera moves, the scroll registers the arcade's (front = the camera, back = 256 + a quarter: the parallax);
+; - the sprites: the HUD's blocks first, then RoboCop's shots, RoboCop, the bullets, the enemies' slots (street,
+;   field, hostage) and ED-209, each a picture of the arcade's pieces (its cells, uploaded into a 216-slot VRAM cache
+;   at 30000h, mirrored or flipped as they go in); a piece with MXC06's flash bit every other picture;
+; - the HUD (layout A): the arcade's text characters at their places from the logic's values, its colours by K3b's
+;   raster palette swaps (the vertical blank and the line interrupts at V9_IL_MID and V9_IL_LOW).
+; The datasheet's rules (docs/V9990_PLAN.md's ledger, K0): register runs whole with interrupts off, the full VRAM
+; address at each change, R#14 before each palette run, palette writes only where no pixel shows those entries.
+; The picture is prepared in RAM and the VRAM's cells and HUD blocks written while the display runs (only slots no
+; table shown or being built uses); the scroll, the sprite table and the columns go in at the next vertical blank
+; (v9_irq), so the screen never shows half a picture.
+
+        include "main_labels.inc"
+        include "v9k.inc"
+
+V9_VRAM:   equ 60h
+V9_PALP:   equ 61h
+V9_REG:    equ 63h
+V9_SEL:    equ 64h
+V9_STAT:   equ 65h
+V9_INT:    equ 66h
+V9_SYS:    equ 67h
+
+KEYMAP:    equ 2000h            ; 4 x V9_NCELL: a cell's slot + 1 by (cell id x 4 + flips) (0: none)
+SLOTKEY:   equ 3100h            ; 2 x 256: each slot's key (FFFFh none)
+SLOTPIC:   equ 3300h            ; 256: the picture that last used each slot
+SATBUF:    equ 3400h            ; 125 x 4: the next sprite table
+COLQ:      equ 3600h            ; the columns for the next blank: n, then each its ring column (bit 7: layer B), 2 x NROWS
+HUDG:      equ 3780h            ; 6 x 32: the HUD's text rows (glyph numbers, 0 blank)
+HUDL:      equ 3840h            ; 4 a block: the glyphs its cells hold
+HUDM:      equ 38A0h            ; a block's banks (bit 0: bank 0's cell, bit 1: bank 1's)
+RING_F:    equ 3A00h            ; 64: the world column (low byte) each ring column of layer A holds (FFh none)
+RING_B:    equ 3A40h            ; 64: layer B's
+SWRAM:     equ 3A80h            ; the swaps' runs (copied from the head: blank, mid, low)
+CELLBUF:   equ 3C00h            ; 128: a cell being uploaded
+NSWAP:     equ 3E00h            ; 256: each byte with its nibbles swapped (a mirrored cell's pixels)
+LINECNT:   equ 3D00h            ; 256: the sprites on each line of the next table
+VARS9:     equ 3900h
+v9_ready:  equ VARS9            ; 1: a picture waits for the blank
+hud_st:    equ VARS9+1          ; the line interrupts taken this frame
+v9_npic:   equ VARS9+2          ; word: the pictures built
+v9_frames: equ VARS9+4          ; word: the V9990's frames
+v9_shown:  equ VARS9+6          ; word: the pictures shown
+v9_ovf:    equ VARS9+8          ; word: the sprite-lines over 16 (the V9990 drops them), all pictures
+v9_ovmax:  equ VARS9+10         ; the most on one line
+v9_miss:   equ VARS9+11         ; word: pieces with no slot, objects with no picture
+nxreg:     equ VARS9+13         ; 4: R#19, R#20, R#23, R#24 for the next blank
+camxw:     equ VARS9+17         ; word: the world x of the screen's left (cam_x + 256)
+camyw:     equ VARS9+19         ; word: cam_y + 36 (the window's first line, raster 36)
+nsat:      equ VARS9+21         ; the next table's entries
+hand:      equ VARS9+22         ; the cache's clock hand
+ax16:      equ VARS9+23         ; word: an object's anchor, screen x
+ay16:      equ VARS9+25         ; word: screen y (the V9990's line)
+cur8:      equ VARS9+27         ; the caller's bank at 8000h
+recb:      equ VARS9+28         ; a picture record's bank
+blk_k:     equ VARS9+29
+tmpw:      equ VARS9+30         ; word
+v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
+cblob:     equ VARS9+34         ; 3: the cell blobs' first banks
+v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
+pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
+flipk:     equ VARS9+40         ; the flips of the cell cell_up loads
+hmask:     equ VARS9+41         ; the banks a HUD block's cells use
+cqw:       equ VARS9+42         ; (cols_queue) the world column, the data's, the layer's flag
+cqd:       equ VARS9+43
+cqf:       equ VARS9+44
+GLY4:      equ VARS9+48         ; 4: a HUD block's glyphs
+HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
+
+HEAD:      equ V9H_BANK
+ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
+ED_Y:      equ tc_slot+2
+ED_F:      equ tc_slot+4
+ED_FACE:   equ tc_slot+5
+ED_GF:     equ tc_slot+13
+
+        org 0100h
+        jp v9_init              ; 0100h
+        jp v9_pic               ; 0103h
+        jp v9_irq               ; 0106h
+        jp v9_round             ; 0109h
+        jp v9_stop              ; 010Ch
+
+; --- the chip's access, K0's rules
+wadr:                           ; the VRAM write address A:DE (A = bits 18-16), the run whole (interrupts off)
+        push af
+        di
+        xor a
+        out (V9_SEL),a
+        ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        pop af
+        out (V9_REG),a
+        ei
+        ret
+wadr_i:                         ; the same, interrupts left as they are (the interrupt routine's, the set-up's)
+        push af
+        xor a
+        out (V9_SEL),a
+        ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        pop af
+        out (V9_REG),a
+        ret
+
+; --- set-up
+v9_init:                        ; power-on (interrupts off): P1, the palettes, map 1's patterns, the display off
+        ld a,2
+        out (V9_SYS),a
+        xor a
+        out (V9_SYS),a
+        ld hl,NSWAP             ; the nibble swap table
+        xor a
+vin1:   ld c,a
+        rrca
+        rrca
+        rrca
+        rrca
+        ld (hl),a
+        inc l
+        ld a,c
+        inc a
+        jr nz,vin1
+        call v9_stop
+        ld hl,rg_p1
+        ld a,6
+        out (V9_SEL),a
+        ld bc,23*256+V9_REG
+        otir
+        ld a,(sh_8)
+        ld (cur8),a
+        ld a,HEAD
+        call map8
+        ld a,14
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld hl,08000h+V9_PAL
+        ld bc,192*256+V9_PALP
+        otir
+        ld hl,08000h+V9_SW_BLANK        ; the swaps' runs into RAM (the interrupt maps no bank)
+        ld de,SWRAM
+        ld bc,V9_GLYPH-V9_SW_BLANK
+        ldir
+        ld a,V9C1_BANK
+        ld (cblob),a
+        if V9_NCBLOB > 1
+        ld a,V9C2_BANK
+        ld (cblob+1),a
+        endif
+        if V9_NCBLOB > 2
+        ld a,V9C3_BANK
+        ld (cblob+2),a
+        endif
+        ld a,V9P_BANK+V9_FA_B   ; layer A's patterns at 00000h, B's at 40000h
+        ld bc,V9_FA_N
+        ld e,0
+        call blob_up
+        ld a,V9P_BANK+V9_BA_B
+        ld bc,V9_BA_N
+        ld e,4
+        call blob_up
+        call sat_hide
+        ld a,(cur8)
+        jp map8
+
+blob_up:                        ; A = the first bank, BC = the bytes, E = A18-16 (DE 0): whole banks at 8000h
+        push bc
+        push af
+        ld a,e
+        ld de,0
+        call wadr_i
+        pop af
+        pop bc
+bu1:    push af
+        push bc
+        call map8
+        pop bc
+        ld hl,08000h
+        ld a,b
+        cp 020h
+        jr c,bu_last
+        sub 020h
+        ld b,a
+        push bc
+        ld e,32
+bu2:    ld bc,V9_VRAM
+        otir
+        dec e
+        jr nz,bu2
+        pop bc
+        pop af
+        inc a
+        ld d,a
+        ld a,b
+        or c
+        ret z
+        ld a,d
+        jr bu1
+bu_last:
+        ld e,b
+        ld a,c
+        or a
+        jr z,bu4
+        ld b,c
+        ld c,V9_VRAM
+        otir
+bu4:    ld a,e
+        or a
+        jr z,bu6
+bu5:    ld bc,V9_VRAM
+        otir
+        dec e
+        jr nz,bu5
+bu6:    pop af
+        ret
+
+sat_hide:                       ; every sprite hidden (D, below the display)
+        ld hl,SATBUF
+        ld b,125
+sh1:    ld (hl),0E0h
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),010h
+        inc hl
+        djnz sh1
+        ld a,3
+        ld de,0FE00h
+        call wadr_i
+        ld hl,SATBUF
+        ld bc,250*256+V9_VRAM   ; 2 x 250
+        otir
+        ld b,250
+        otir
+        ret
+
+v9_stop:                        ; (restart, interrupts off) the V9990's interrupts off, no picture waiting
+        ld a,9
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld a,7
+        out (V9_INT),a
+        xor a
+        ld (v9_ready),a
+        ret
+
+v9_round:                       ; (isr_install, interrupts off) the round's first picture: the cache empty, the
+        ld hl,KEYMAP            ; rings filled at the camera, the display and the interrupts on
+        ld de,KEYMAP+1
+        ld bc,4*V9_NCELL+4
+        ld (hl),0
+        ldir
+        ld hl,SLOTKEY
+        ld de,SLOTKEY+1
+        ld bc,512-1
+        ld (hl),0FFh
+        ldir
+        ld hl,SLOTPIC
+        ld de,SLOTPIC+1
+        ld bc,255
+        ld (hl),0FEh
+        ldir
+        ld hl,RING_F
+        ld de,RING_F+1
+        ld bc,127
+        ld (hl),0FFh
+        ldir
+        ld hl,HUDL
+        ld de,HUDL+1
+        ld bc,4*V9_NBLK-1
+        ld (hl),0FFh
+        ldir
+        ld hl,HUDP
+        ld de,HUDP+1
+        ld bc,V9_NBLK
+        ld (hl),0
+        ldir
+        ld hl,VARS9
+        ld de,VARS9+1
+        ld bc,12
+        ld (hl),0
+        ldir
+        xor a
+        ld (hand),a
+        ld (v9_ticks),a
+        ld (v9_ticks+1),a
+        ld a,(sh_8)
+        ld (cur8),a
+        call cam_regs
+        ld a,16                 ; every window column of both layers now (5 a pass)
+vr1:    push af
+        call cols_queue
+        call cols_write
+        pop af
+        dec a
+        jr nz,vr1
+        call sat_hide
+        ld hl,nxreg
+        call scroll_w
+        ld a,(cur8)
+        call map8
+        ld a,8                  ; the display on
+        out (V9_SEL),a
+        ld a,082h
+        out (V9_REG),a
+        ld a,V9_IL_MID
+        call set_il
+        ld a,12
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a          ; R#12 IX 0
+        ld a,7
+        out (V9_INT),a
+        ld a,9
+        out (V9_SEL),a
+        ld a,3
+        out (V9_REG),a          ; R#9: IEV and IEH
+        ret
+
+rg_p1:  db 05h,0,02h,0,0,0,0,1,0,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, 0Ch,0,0,0
+                                ; R#6-R#28: P1 (512 wide, 4 bits), the display off, sprites on, 512 KiB, the
+                                ; interrupts off, R#13 layer A bank 1 and B bank 0, the scrolls, R#25 the window 30000h
+
+; --- the camera: the scroll registers and the columns
+cam_regs:                       ; nxreg from cam_x: front x = cam_x + 256, back = 256 + cam_x / 4 (9 bits each)
+        ld hl,(cam_x)
+        ld de,256
+        add hl,de
+        ld (camxw),hl
+        ld a,l
+        and 7
+        ld (nxreg),a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        and 03Fh
+        ld (nxreg+1),a
+        ld hl,(cam_x)
+        srl h
+        rr l
+        srl h
+        rr l
+        ld de,256
+        add hl,de
+        ld (tmpw),hl            ; the back's world x
+        ld a,l
+        and 7
+        ld (nxreg+2),a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        and 03Fh
+        ld (nxreg+3),a
+        ld hl,(cam_y)
+        ld de,36
+        add hl,de
+        ld (camyw),hl
+        ret
+
+cols_queue:                     ; the window's columns not in the rings into COLQ (at most 5 a picture)
+        xor a
+        ld (COLQ),a
+        ld (cqf),a
+        ld hl,(camxw)           ; layer A: world columns x/8 - 1 to x/8 + 34
+        ld ix,RING_F
+        ld bc,V9_FC_C0*256+V9_FC_N
+        ld a,V9P_BANK+V9_FC_B
+        call cq_layer
+        ld a,080h
+        ld (cqf),a
+        ld hl,(tmpw)
+        ld ix,RING_B
+        ld bc,V9_BC_C0*256+V9_BC_N
+        ld a,V9P_BANK+V9_BC_B
+cq_layer:                       ; HL = the layer's world x, IX = its ring, B = its first column, C = its columns,
+        ld (recb),a             ; A = its first bank
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        dec l
+        ld h,36
+cq1:    ld a,l
+        sub b
+        jr c,cq_next
+        cp c
+        jr nc,cq_next
+        ld (cqd),a
+        ld a,l
+        ld (cqw),a
+        push hl
+        push bc
+        and 03Fh
+        ld e,a
+        ld d,0
+        push ix
+        pop hl
+        add hl,de
+        ld a,(cqw)
+        cp (hl)
+        jr z,cq_have
+        ld a,(COLQ)
+        cp 5
+        jr nc,cq_have
+        ld a,(cqw)
+        ld (hl),a               ; (the ring holds it from the blank that writes it)
+        ld a,(COLQ)             ; the entry: 1 + 2 x NROWS bytes
+        ld b,a
+        inc a
+        ld (COLQ),a
+        ld hl,COLQ+1
+        ld de,1+2*V9_NROWS
+        inc b
+        dec b
+        jr z,cq4
+cq3:    add hl,de
+        djnz cq3
+cq4:    ld a,(cqw)
+        and 03Fh
+        ld b,a
+        ld a,(cqf)
+        or b
+        ld (hl),a
+        inc hl
+        push hl
+        ld a,(cqf)              ; the data: the stream's column (B's after A's: V9_BC_I0), bank recb + it / COLS_PB,
+        or a                    ; at (it mod COLS_PB) x 2 x NROWS
+        ld a,(cqd)
+        jr z,cq4a
+        add a,V9_BC_I0
+cq4a:   ld b,0
+cq5:    cp V9_COLS_PB
+        jr c,cq6
+        sub V9_COLS_PB
+        inc b
+        jr cq5
+cq6:    ld l,a
+        push bc
+        ld de,2*V9_NROWS
+        call mul16
+        pop bc
+        ld de,08000h
+        add hl,de
+        ld a,(recb)
+        add a,b
+        call map8
+        pop de
+        ld bc,2*V9_NROWS
+        ldir
+cq_have:
+        pop bc
+        pop hl
+cq_next:
+        inc l
+        dec h
+        jp nz,cq1
+        ret
+
+mul16:                          ; HL = L x DE (L < 256)
+        ld a,l
+        ld hl,0
+        ld b,8
+ml1:    add hl,hl
+        rla
+        jr nc,ml2
+        add hl,de
+ml2:    djnz ml1
+        ret
+
+cols_write:                     ; COLQ's columns into the name tables (the blank's, or the set-up's)
+        ld hl,COLQ
+        ld a,(hl)
+        or a
+        ret z
+        ld b,a
+        inc hl
+cw1:    push bc
+        ld a,(hl)
+        inc hl
+        ld c,a
+        and 03Fh
+        add a,a
+        ld e,a
+        ld d,V9_NT_A/256
+        bit 7,c
+        jr z,cw2
+        ld d,V9_NT_B/256
+cw2:    ld b,V9_NROWS
+cw3:    ld a,7
+        call wadr_i
+        ld a,(hl)
+        out (V9_VRAM),a
+        inc hl
+        ld a,(hl)
+        out (V9_VRAM),a
+        inc hl
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,cw4
+        inc d
+cw4:    djnz cw3
+        pop bc
+        djnz cw1
+        xor a
+        ld (COLQ),a
+        ret
+
+scroll_w:                       ; HL = R#19, R#20, R#23, R#24 (the runs whole)
+        ld a,19
+        out (V9_SEL),a
+        ld a,(hl)
+        out (V9_REG),a
+        inc hl
+        ld a,(hl)
+        out (V9_REG),a
+        inc hl
+        ld a,23
+        out (V9_SEL),a
+        ld a,(hl)
+        out (V9_REG),a
+        inc hl
+        ld a,(hl)
+        out (V9_REG),a
+        ret
+
+set_il:                         ; R#10 = A, R#11 = 0: the line interrupt's line
+        push af
+        ld a,10
+        out (V9_SEL),a
+        pop af
+        out (V9_REG),a
+        xor a
+        out (V9_REG),a
+        ret
+
+swap:                           ; HL = runs: their count, then each R#14 (the first entry x 4), 3n, the bytes
+        ld b,(hl)
+        inc hl
+        ld a,b
+        or a
+        ret z
+sw1:    push bc
+        ld a,14
+        out (V9_SEL),a
+        ld a,(hl)
+        inc hl
+        out (V9_REG),a
+        ld b,(hl)
+        inc hl
+        ld c,V9_PALP
+        otir
+        pop bc
+        djnz sw1
+        ret
+
+; --- the interrupt (from the stub: AF, BC, DE, HL saved, page 0 on this RAM, interrupts off)
+v9_irq:
+        in a,(V9_INT)
+        ld b,a
+        bit 1,b
+        jr z,vq_v
+        ld a,2                  ; HI: the line interrupt, acknowledged first
+        out (V9_INT),a
+        ld a,(hud_st)
+        inc a
+        ld (hud_st),a
+        dec a
+        jr nz,vq_h2
+        ld a,V9_IL_LOW          ; (line V9_IL_MID) the layers' colours back after the top band
+        call set_il
+        ld hl,SWRAM+V9_SW_MID-V9_SW_BLANK
+        call swap
+        jr vq_v
+vq_h2:  dec a
+        jr nz,vq_v
+        ld hl,SWRAM+V9_SW_LOW-V9_SW_BLANK      ; (line V9_IL_LOW) the bottom band's colours
+        call swap
+vq_v:   bit 0,b
+        ret z
+        ld a,1                  ; VI: the vertical blank
+        out (V9_INT),a
+        xor a
+        ld (hud_st),a
+        ld a,V9_IL_MID
+        call set_il
+        ld hl,SWRAM             ; the top band's colours (the bottom band's put back)
+        call swap
+        ld hl,(v9_frames)
+        inc hl
+        ld (v9_frames),hl
+        ld a,(v9_ready)
+        or a
+        ret z
+        ei                      ; the picture: the scroll, the sprite table, the columns (the game's interrupts
+        ld hl,nxreg             ; may come in meanwhile: they touch no V9990 port, so the runs stay whole)
+        call scroll_w
+        ld a,3
+        ld de,0FE00h
+        call wadr_i
+        ld hl,SATBUF
+        ld bc,250*256+V9_VRAM
+        otir
+        ld b,250
+        otir
+        call cols_write
+        di
+        xor a
+        ld (v9_ready),a
+        ld hl,(v9_shown)
+        inc hl
+        ld (v9_shown),hl
+        ret
+
+; --- the picture
+v9_pic:
+        ld hl,0                 ; the last picture shown first (a capped wait: never more than a few frames)
+        ld (v9_wait),hl
+vp0:    ld a,(v9_ready)
+        or a
+        jr z,vp1
+        ld hl,(v9_wait)
+        inc hl
+        ld (v9_wait),hl
+        ld a,h
+        cp 0F0h
+        jr c,vp0
+        ret                     ; (the V9990 gone silent: no picture)
+vp1:    push ix
+        push iy
+        ld a,(sh_8)
+        ld (cur8),a
+        call cam_regs
+        call cols_queue
+        xor a
+        ld (nsat),a
+        ld hl,LINECNT
+        ld de,LINECNT+1
+        ld bc,255
+        ld (hl),a
+        ldir
+        call hud_build
+        call hud_sprites
+        call obj_shots
+        call obj_robo
+        call obj_bullets
+        call obj_slots
+        call obj_ed
+        call sat_close
+        ld hl,(v9_npic)
+        inc hl
+        ld (v9_npic),hl
+        ld hl,(v9_ticks)
+        inc hl
+        ld (v9_ticks),hl
+        ld a,1
+        ld (v9_ready),a
+        pop iy
+        pop ix
+        ld a,(cur8)
+        jp map8
+
+sat_close:                      ; the rest of the table hidden; the lines' counts over 16 summed
+        ld a,(nsat)
+        ld c,a
+        ld a,125
+        sub c
+        jr z,sc2
+        ld b,a
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+sc1:    ld (hl),0E0h
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),010h
+        inc hl
+        djnz sc1
+sc2:    ld hl,LINECNT
+        ld b,212
+        ld de,(v9_ovf)
+sc3:    ld a,(hl)
+        sub 17
+        jr c,sc4
+        inc a
+        add a,e
+        ld e,a
+        jr nc,sc5
+        inc d
+sc5:    ld a,(hl)
+        ld c,a
+        ld a,(v9_ovmax)
+        cp c
+        jr nc,sc4
+        ld a,c
+        ld (v9_ovmax),a
+sc4:    inc hl
+        djnz sc3
+        ld (v9_ovf),de
+        ret
+
+; put_s: A = slot, ax16/ay16 + (C = ox, B = oy) the place, D = the bank (0-3). Off the screen: nothing. CY: placed
+put_s:  push af
+        ld a,c
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a                  ; HL = ox
+        ld a,d
+        ld (pbank),a
+        ld de,(ax16)
+        add hl,de
+        push hl                 ; x
+        ld a,b
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        ld de,(ay16)
+        add hl,de               ; y
+        ex de,hl
+        pop bc                  ; BC = x, DE = y
+        ld hl,15                ; x in -15..255, y in -15..211
+        add hl,bc
+        ld a,h
+        or a
+        jr z,ps_x
+        dec a
+        jr nz,ps_off
+        ld a,l
+        cp 15
+        jr nc,ps_off
+ps_x:   ld hl,15
+        add hl,de
+        ld a,h
+        or a
+        jr nz,ps_off
+        ld a,l
+        cp 212+15
+        jr nc,ps_off
+        ld a,(nsat)
+        cp 125
+        jr nc,ps_off
+        pop af
+        push bc
+        push de
+        call put_raw
+        pop de
+        pop bc
+        scf
+        ret
+ps_off: pop af
+        or a
+        ret
+
+put_raw:                        ; A = slot, BC = x, DE = y (in range), (blk_k) = the bank
+        push af
+        ld a,(nsat)
+        ld l,a
+        inc a
+        ld (nsat),a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        push de
+        ld de,SATBUF
+        add hl,de
+        pop de
+        ld a,e
+        dec a
+        ld (hl),a               ; byte 0: y - 1
+        inc hl
+        pop af
+        ld (hl),a               ; byte 1: the slot
+        inc hl
+        ld (hl),c               ; byte 2: x's low 8 bits
+        inc hl
+        ld a,(pbank)
+        rrca
+        rrca
+        and 0C0h
+        ld c,a
+        ld a,b
+        and 3
+        or c
+        ld (hl),a               ; byte 3: the bank (bits 7-6), x's bits 9-8
+        ld a,e                  ; the lines' counts (y from -15)
+        bit 7,d
+        jr z,pr1
+        add a,16
+        ld b,a                  ; the lines from 0
+        xor a
+        jr pr2
+pr1:    ld b,16
+pr2:    ld hl,LINECNT
+        ld l,a
+pr3:    ld a,l
+        cp 212
+        ret nc
+        inc (hl)
+        inc l
+        djnz pr3
+        ret
+
+; --- the cache: A:HL... key = cell id x 4 + flips; returns A = the slot (CY: none free)
+slot_of:                        ; DE = the piece's word (cell id 0-0FFFh, bit 15 flip X, bit 14 flip Y)
+        ld a,d
+        and 0Fh
+        ld h,a
+        ld l,e                  ; HL = the id
+        add hl,hl
+        add hl,hl
+        ld a,d
+        rlca
+        rlca
+        and 3                   ; flips: bit 1 X, bit 0 Y
+        or l
+        ld l,a                  ; HL = the key
+        ld (tmpw),hl
+        push de
+        ld de,KEYMAP
+        add hl,de
+        pop de
+        ld a,(hl)
+        or a
+        jr z,so_new
+        dec a
+        push af
+        ld l,a
+        ld h,SLOTPIC/256
+        ld a,(v9_npic)
+        ld (hl),a
+        pop af
+        or a
+        ret
+so_new: push hl                 ; the clock hand: a slot no table shown or being built uses (SLOTPIC not this
+        ld a,(v9_npic)          ; picture nor the last)
+        ld c,a
+        ld a,(hand)
+        ld b,V9_HUD_SLOT0
+so1:    inc a
+        cp V9_HUD_SLOT0
+        jr c,so2
+        xor a
+so2:    ld l,a
+        ld h,SLOTPIC/256
+        ld e,a
+        ld a,(hl)
+        cp c
+        jr z,so3
+        inc a
+        cp c
+        jr z,so3
+        jr so_got
+so3:    ld a,e
+        djnz so1
+        pop hl
+        ld hl,(v9_miss)
+        inc hl
+        ld (v9_miss),hl
+        scf
+        ret
+so_got: ld a,e
+        ld (hand),a
+        ld (hl),c               ; SLOTPIC = this picture
+        ld l,a                  ; the old key out
+        add a,a
+        ld l,a
+        ld a,e
+        ld h,SLOTKEY/256
+        rlca
+        and 1
+        add a,h
+        ld h,a                  ; HL = SLOTKEY + 2 x slot
+        push hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,h
+        cp 0FFh
+        jr z,so4
+        ld bc,KEYMAP
+        add hl,bc
+        ld (hl),0
+so4:    pop hl
+        ld bc,(tmpw)
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        pop hl                  ; the key's KEYMAP byte
+        ld a,e
+        inc a
+        ld (hl),a
+        ld a,e
+        push af
+        call cell_up            ; (tmpw) = the key
+        pop af
+        or a
+        ret
+
+cell_up:                        ; A = the slot, (tmpw) = the key: the cell from its blob into CELLBUF (flipped), then VRAM
+        push af
+        ld hl,(tmpw)
+        ld a,l
+        and 3
+        ld (flipk),a            ; flips
+        srl h
+        rr l
+        srl h
+        rr l                    ; HL = the id
+        ld a,h                  ; blob = id / 512, bank = (id / 64) mod 8, offset (id mod 64) x 128
+        rrca
+        and 7
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,cblob
+        add hl,de
+        ld b,(hl)
+        pop hl
+        ld a,l
+        rlca
+        rlca
+        and 3
+        ld c,a
+        ld a,h
+        and 1
+        add a,a
+        add a,a
+        or c
+        add a,b
+        call map8
+        ld a,l
+        and 03Fh
+        ld h,0
+        ld l,a
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; x 128
+        ld de,08000h
+        add hl,de
+        ld de,CELLBUF
+        ld a,(flipk)
+        bit 0,a
+        jr z,cu1
+        ld de,CELLBUF+120       ; flip Y: the lines from the last
+cu1:    ld c,16
+cu2:    ld a,(flipk)
+        bit 1,a
+        jr nz,cu_mx
+        push bc
+        ld bc,8
+        ldir
+        pop bc
+        jr cu3
+cu_mx:  push bc                 ; flip X: the bytes reversed, their nibbles swapped
+        ld b,8
+        ld a,e
+        add a,7
+        ld e,a
+        jr nc,cu4
+        inc d
+cu4:    push hl
+        ld l,(hl)
+        ld h,NSWAP/256
+        ld a,(hl)
+        ld (de),a
+        pop hl
+        inc hl
+        dec de
+        djnz cu4
+        ld a,e
+        add a,9
+        ld e,a
+        jr nc,cu5
+        inc d
+cu5:    pop bc
+cu3:    ld a,(flipk)
+        bit 0,a
+        jr z,cu6
+        ld a,e                  ; (flip Y: back two lines)
+        sub 16
+        ld e,a
+        jr nc,cu6
+        dec d
+cu6:    dec c
+        jr nz,cu2
+        pop af                  ; the slot's place: 30000h + (slot mod 16) x 8 + (slot / 16) x 2048
+cell_vram:
+        ld e,a
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld e,c
+        ld hl,CELLBUF
+        ld b,16
+cv1:    push bc
+        ld a,3
+        call wadr
+        ld bc,8*256+V9_VRAM
+        otir
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,cv2
+        inc d
+cv2:    pop bc
+        djnz cv1
+        ret
+
+; --- a picture record: HL = its number; its pieces placed from ax16, ay16
+pic_rec:
+        ld a,h
+        cp 0FFh
+        ret z
+        ld e,l                  ; the index: 3 bytes a record, from the head's bank V9_INDEX_B
+        ld d,h
+        add hl,hl
+        add hl,de               ; 3n
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,HEAD+V9_INDEX_B
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
+        ld a,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        add a,HEAD
+        ld (recb),a
+        ex de,hl                ; HL = the record (at 8000h in bank recb)
+        call map8
+        ld b,(hl)
+        inc hl
+        ld a,b
+        or a
+        ret z
+pr_1:   push bc
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)               ; ox
+        inc hl
+        ld b,(hl)               ; oy
+        inc hl
+        push hl
+        bit 5,d                 ; MXC06's flash: every other picture
+        jr z,pr_2
+        ld a,(v9_npic)
+        rrca
+        jr nc,pr_n
+pr_2:   push bc
+        push de
+        ld a,(nsat)             ; (the table full: no more)
+        cp 125
+        jr nc,pr_full
+        call slot_of
+        jr c,pr_full
+        pop de
+        pop bc
+        push af
+        ld a,d
+        rlca
+        rlca
+        rlca
+        rlca
+        and 1
+        add a,2                 ; bank 2, or 3 with bit 12
+        ld d,a
+        pop af
+        call put_s
+        ld a,(recb)             ; (the cache's upload mapped another bank)
+        call map8
+        jr pr_n
+pr_full:
+        pop de
+        pop bc
+pr_n:   pop hl
+        pop bc
+        djnz pr_1
+        ret
+
+; --- the objects
+anchor:                         ; HL = world x, DE = world y: ax16 = x - (cam_x + 256), ay16 = y - (cam_y + 36)
+        push de
+        ld de,(camxw)
+        or a
+        sbc hl,de
+        ld (ax16),hl
+        pop hl
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ld (ay16),hl
+        ret
+
+obj_robo:                       ; RoboCop: a whole body, or legs and torso (and the flash): player_put_frame
+        ld hl,(rx)
+        ld de,(ry)
+        call anchor
+        ld a,HEAD
+        call map8
+        ld a,(r_left)
+        and 1
+        ld c,a
+        ld a,(r_body)
+        cp 0FFh
+        jr z,orb_pose
+        sub 01Eh
+        ret c
+        cp 02Ah
+        ret nc
+        add a,a
+        add a,c
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,08000h+V9_BODY
+        jr orb_go
+orb_pose:
+        ld a,(r_torso)
+        ld hl,torsos
+        ld b,9
+        ld e,0
+orb1:   cp (hl)
+        jr z,orb2
+        inc hl
+        inc e
+        djnz orb1
+        ret
+orb2:   ld a,(r_legs)
+        sub 0Ah
+        ret c
+        cp 0Bh
+        ret nc
+        ld l,a                  ; ((legs x 9 + slot) x 2 + flash) x 2 + left
+        add a,a
+        add a,a
+        add a,a
+        add a,l
+        add a,e
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld a,(r_flh)
+        and 1
+        or l
+        ld l,a
+        add hl,hl
+        ld a,l
+        or c
+        ld l,a
+        add hl,hl
+        ld de,08000h+V9_ROBO
+orb_go: add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        jp pic_rec
+torsos: db 048h,000h,001h,002h,003h,004h,015h,016h,017h
+
+obj_slots:                      ; the enemies: the street's two slots, the field's five, the hostage
+        ld ix,sl_blk
+        ld b,2
+        call os_run
+        ld ix,fo_blk
+        ld b,5
+        call os_run
+        ld ix,H_BLK
+        ld b,1
+os_run: push bc
+        call os_one
+        ld de,SL_LEN
+        add ix,de
+        pop bc
+        djnz os_run
+        ret
+os_one: ld a,(ix+0)
+        or a
+        ret z
+        ld a,(ix+en_hid-en_on)
+        or a
+        ret nz
+        ld a,(ix+en_type-en_on)
+        cp 040h
+        ret nc
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,08000h+V9_ETYPE
+        add hl,de
+        ld a,HEAD
+        call map8
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = its base
+        inc hl
+        ld c,(hl)               ; C = its frames
+        inc hl
+        ld a,(hl)
+        bit 7,a
+        jr z,os_miss
+        ld b,0                  ; B = 1: +$13 12's pictures
+        rrca
+        jr nc,os1
+        ld a,(ix+en_pal-en_on)
+        cp 12
+        jr nz,os1
+        ld b,c
+os1:    ld a,(ix+en_frame-en_on)
+        dec a
+        cp c
+        jr nc,os_miss
+        add a,b                 ; ((pv x nf + frame - 1) x 3 + kind) x 2 + face
+        ld l,a
+        ld h,0
+        ld c,l
+        ld b,h
+        add hl,hl
+        add hl,bc
+        ld a,(ix+en_f1e-en_on)
+        cp 3
+        jr c,os2
+        xor a
+os2:    ld c,a
+        ld b,0
+        add hl,bc
+        add hl,hl
+        ld a,(ix+en_face-en_on)
+        and 1
+        ld c,a
+        add hl,bc
+        add hl,de
+        push hl
+        ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld e,(ix+en_y-en_on)
+        ld d,(ix+en_y-en_on+1)
+        call anchor
+        pop hl
+ent_rec:                        ; HL = an ENTAB number: its record
+        add hl,hl
+        ld a,h
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca
+        and 7
+        add a,HEAD+V9_ENTAB_B
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        jp pic_rec
+os_miss:
+        ld hl,(v9_miss)
+        inc hl
+        ld (v9_miss),hl
+        ret
+
+obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its gun over its body
+        or a
+        ret z
+        ld hl,(ED_X)
+        ld a,h
+        or l
+        ret z
+        ld a,(ED_F)
+        dec a
+        cp 8
+        ret nc
+        ld (blk_k),a
+        ld de,(ED_Y)
+        call anchor
+        ld a,(ED_GF)
+        dec a
+        cp 3
+        jr nc,oe_body
+        push af
+        ld a,HEAD
+        call map8
+        ld a,(blk_k)
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,08000h+V9_EDGUN
+        add hl,de
+        ld c,(hl)               ; gx (facing right), gy
+        inc hl
+        ld b,(hl)
+        ld a,(ED_FACE)
+        and 1
+        jr z,oe1
+        ld a,c
+        neg
+        ld c,a
+oe1:    ld hl,(ax16)            ; the gun's anchor
+        push hl
+        ld a,c
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        add hl,de
+        ld (ax16),hl
+        ld hl,(ay16)
+        push hl
+        ld a,b
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        add hl,de
+        ld (ay16),hl
+        pop de
+        pop bc
+        pop af
+        push bc
+        push de
+        add a,a
+        ld l,a
+        ld a,(ED_FACE)
+        and 1
+        add a,l
+        ld l,a
+        ld h,0
+        ld de,V9_EDG_BASE
+        add hl,de
+        call ent_rec
+        pop hl
+        ld (ay16),hl
+        pop hl
+        ld (ax16),hl
+oe_body:
+        ld a,(blk_k)
+        add a,a
+        ld l,a
+        ld a,(ED_FACE)
+        and 1
+        add a,l
+        ld l,a
+        ld h,0
+        ld de,V9_ED_BASE
+        add hl,de
+        jp ent_rec
+
+obj_bullets:                    ; the enemies' bullets (eb_tab: type, kind, x, y): one cell each, centred
+        ld ix,eb_tab
+        ld b,EB_N
+obu1:   push bc
+        ld a,(ix+0)
+        or a
+        jr z,obu2
+        ld a,(ix+1)
+        cp 9
+        jr nc,obu2
+        push af
+        ld l,(ix+3)
+        ld h,(ix+4)
+        ld e,(ix+6)
+        ld d,(ix+7)
+        call anchor
+        pop af
+        ld l,a
+        ld h,0
+        ld de,V9_EB_BASE
+        add hl,de
+        call ent_rec
+obu2:   ld de,EB_LEN
+        add ix,de
+        pop bc
+        djnz obu1
+        ret
+
+obj_shots:                      ; RoboCop's shots (sh_tab: y, x on the V9958's sprite plane, pattern, kind)
+        ld ix,sh_tab
+        ld b,NSHOTS
+osh1:   push bc
+        ld a,(ix+0)
+        cp HIDE_Y
+        jr z,osh2
+        ld e,a                  ; the V9958's line y + 1 is raster y + 1 + VIEW_Y: the V9990's y + 1 + VIEW_Y - 36
+        ld d,0
+        ld hl,VIEW_Y-36+9
+        add hl,de
+        ld (ay16),hl
+        ld l,(ix+1)
+        ld h,0
+        ld de,8
+        add hl,de
+        ld (ax16),hl
+        ld a,(ix+3)
+        cp 5
+        jr nc,osh2
+        ld l,a
+        ld h,0
+        ld de,V9_SH_BASE
+        add hl,de
+        call ent_rec
+osh2:   ld de,4
+        add ix,de
+        pop bc
+        djnz osh1
+        ret
+
+; --- the HUD (layout A): the text rows from the logic's values, the changed blocks into their slots
+hud_build:
+        ld hl,HUDG
+        ld de,HUDG+1
+        ld bc,6*32-1
+        ld (hl),0
+        ldir
+        ld a,GL_TOP_0081        ; row 2: HI
+        ld (HUDG+12),a
+        ld a,GL_TOP_0082        ; row 3: 1UP
+        ld (HUDG+32+1),a
+        ld a,GL_TOP_0080
+        ld (HUDG+32+2),a
+        ld hl,score             ; the score: its digits from the first not zero (two at least), the last at column 10
+        ld de,HUDG+32+3
+        call digits8
+        ld a,(score)            ; HI: 50000, or the score past it
+        or a
+        jr nz,hb_hs
+        ld a,(score+1)
+        cp 5
+        jr nc,hb_hs
+        ld hl,hi_def
+        jr hb_hi
+hb_hs:  ld hl,score
+hb_hi:  ld de,HUDG+13
+        call digits8
+        ld hl,HUDG+64+15        ; row 4: TIME, the weapon's group
+        ld (hl),GL_TOP_6100
+        inc hl
+        ld (hl),GL_TOP_6101
+        inc hl
+        ld (hl),GL_TOP_6102
+        ld hl,wpn1
+        ld de,HUDG+64+26
+        ld bc,5
+        ldir
+        ld hl,wpn2              ; row 5
+        ld de,HUDG+96+26
+        ld bc,5
+        ldir
+        ld a,(t_min)
+        and 0Fh
+        add a,GL_TOP_6030
+        ld (HUDG+96+14),a
+        ld a,GL_TOP_603A
+        ld (HUDG+96+15),a
+        ld a,(t_sec)
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,GL_TOP_6030
+        ld (HUDG+96+16),a
+        ld a,(t_sec)
+        and 0Fh
+        add a,GL_TOP_6030
+        ld (HUDG+96+17),a
+        ld hl,HUDG+128+9        ; row 29: POWER and its bar (r_emax / 8 cells, 8 a cell)
+        ld (hl),GL_BOT_5084
+        inc hl
+        ld (hl),GL_BOT_5085
+        inc hl
+        ld (hl),GL_BOT_5086
+        inc hl
+        ld (hl),GL_BOT_5087
+        ld a,(r_emax)
+        rrca
+        rrca
+        rrca
+        and 01Fh
+        jr nz,hb1
+        inc a
+hb1:    cp 11
+        jr c,hb2
+        ld a,10
+hb2:    ld b,a
+        ld a,(r_energy)
+        ld c,GL_BOT_4060
+        ld hl,HUDG+128+13
+        call bar
+        ld a,(b_on)             ; row 30: ENEMY and its bar in a boss fight
+        or a
+        ret z
+        ld hl,enemy_t
+        ld de,HUDG+160+8
+        ld bc,5
+        ldir
+        ld a,(b_hp)
+        ld b,5
+        ld c,GL_BOT_2060
+        ld hl,HUDG+160+13
+bar:                            ; A = the value, B = the cells, C = the empty cell's glyph (+4 the full), HL = the row
+        ld e,a
+bar1:   ld a,e
+        sub 8
+        jr c,bar2
+        ld e,a
+        ld a,c
+        add a,4
+        ld (hl),a
+        jr bar3
+bar2:   ld a,e
+        srl a
+        add a,c
+        ld (hl),a
+        ld e,0
+bar3:   inc hl
+        djnz bar1
+        ret
+
+digits8:                        ; HL = 4 BCD bytes (the highest first), DE = the row's place of the first digit:
+        ld b,8                  ; the digits from the first not zero, the last two always (glyphs GL_TOP_0030 + d)
+        ld c,0                  ; (C: a digit shown)
+dg1:    ld a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        call dg_one
+        ld a,(hl)
+        call dg_one
+        inc hl
+        ld a,b
+        or a
+        jr nz,dg1
+        ret
+dg_one: and 0Fh
+        jr nz,dg2
+        bit 0,c
+        jr nz,dg2
+        ld a,b
+        cp 3
+        jr nc,dg3
+        xor a
+dg2:    ld c,1
+        add a,GL_TOP_0030
+        ld (de),a
+dg3:    inc de
+        dec b
+        ret
+
+hi_def: db 0,5,0,0
+wpn1:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_20AA,GL_TOP_20C2,GL_TOP_20C0
+wpn2:   db GL_TOP_10C7,GL_TOP_10C5,GL_TOP_20AB,GL_TOP_20C3,GL_TOP_20C1
+enemy_t: db GL_BOT_2045,GL_BOT_204E,GL_BOT_2045,GL_BOT_204D,GL_BOT_2059
+
+hud_sprites:                    ; each block: its 4 glyphs; changed: its cells (one a bank) written into its other
+        xor a                   ; pair of slots; then its sprites
+hs1:    ld (blk_k),a
+        cp V9_NBLK
+        ret nc
+        ld a,HEAD
+        call map8
+        ld a,(blk_k)
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,08000h+V9_BLOCKS+1
+        add hl,de
+        ld a,(hl)               ; the text row (0-5), the column, x, y
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        inc hl
+        add a,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        push bc                 ; (x, y)
+        ld e,a
+        ld d,0
+        ld hl,HUDG
+        add hl,de
+        ld a,(hl)
+        ld (GLY4),a
+        inc hl
+        ld a,(hl)
+        ld (GLY4+1),a
+        ld de,31
+        add hl,de
+        ld a,(hl)
+        ld (GLY4+2),a
+        inc hl
+        ld a,(hl)
+        ld (GLY4+3),a
+        ld a,(blk_k)            ; the same as its cells hold: no upload
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,HUDL
+        add hl,de
+        ld de,GLY4
+        ld b,4
+        ld c,0
+hs4:    ld a,(de)
+        cp (hl)
+        jr z,hs5
+        ld c,1
+        ld (hl),a
+hs5:    inc hl
+        inc de
+        djnz hs4
+        ld a,c
+        or a
+        call nz,hud_cells
+        pop bc
+        ld a,(blk_k)
+        ld e,a
+        ld d,0
+        ld hl,HUDM
+        add hl,de
+        ld a,(hl)
+        bit 0,a
+        push af
+        ld a,0
+        call nz,hud_put
+        pop af
+        bit 1,a
+        ld a,1
+        call nz,hud_put
+        ld a,(blk_k)
+        inc a
+        jp hs1
+
+hud_put:                        ; A = the bank (0, 1): block blk_k's cell of that bank, its shown pair, at C, B
+        push bc
+        ld (pbank),a
+        ld e,a
+        ld a,(blk_k)
+        ld l,a
+        ld h,0
+        ld a,(nsat)
+        cp 125
+        jr nc,hp_x
+        push de
+        ld de,HUDP
+        add hl,de
+        pop de
+        ld a,(hl)
+        add a,a
+        add a,e
+        ld e,a
+        ld a,(blk_k)
+        add a,a
+        add a,a
+        add a,e
+        add a,V9_HUD_SLOT0
+        ld e,b
+        ld d,0
+        ld b,0
+        call put_raw
+hp_x:   pop bc
+        ret
+
+hud_cells:                      ; blk_k's glyphs (GLY4): its phase flipped, its two cells (bank 0, bank 1) built and
+        ld a,(blk_k)            ; written into the new pair
+        ld e,a
+        ld d,0
+        ld hl,HUDP
+        add hl,de
+        ld a,(hl)
+        xor 1
+        ld (hl),a
+        ld a,HEAD
+        call map8
+        xor a
+        ld (hmask),a
+        ld c,0                  ; C = the bank part
+hc0:    ld b,0                  ; B = the place
+hc1:    push bc
+        ld hl,GLY4
+        ld e,b
+        ld d,0
+        add hl,de
+        ld a,(hl)
+        ld de,zero32
+        or a
+        jr z,hc3
+        dec a
+        ld l,a
+        ld h,0
+        push bc
+        ld de,65
+        call mul16
+        pop bc
+        ld de,08000h+V9_GLYPH
+        add hl,de
+        ld a,c
+        inc a
+        and (hl)
+        ld de,zero32
+        jr z,hc3
+        ld a,c
+        inc a
+        push hl
+        ld hl,hmask
+        or (hl)
+        ld (hl),a
+        pop hl
+        inc hl
+        ld a,c
+        or a
+        jr z,hc2
+        ld de,32
+        add hl,de
+hc2:    ex de,hl
+hc3:    ld hl,CELLBUF
+        call hc_place
+        pop bc
+        inc b
+        ld a,b
+        cp 4
+        jr c,hc1
+        push bc
+        ld a,(blk_k)
+        ld e,a
+        ld d,0
+        ld hl,HUDP
+        add hl,de
+        ld a,(hl)
+        add a,a
+        add a,c
+        ld e,a
+        ld a,(blk_k)
+        add a,a
+        add a,a
+        add a,e
+        add a,V9_HUD_SLOT0
+        call cell_vram
+        pop bc
+        inc c
+        ld a,c
+        cp 2
+        jr c,hc0
+        ld a,(blk_k)
+        ld e,a
+        ld d,0
+        ld hl,HUDM
+        add hl,de
+        ld a,(hmask)
+        ld (hl),a
+        ret
+
+hc_place:                       ; DE = 32 bytes (8 lines of 4) into CELLBUF at place B (0 TL, 1 TR, 2 BL, 3 BR)
+        ld a,b
+        and 1
+        add a,a
+        add a,a
+        ld c,a                  ; 4 bytes right for TR, BR
+        ld a,b
+        and 2
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a                 ; 64 bytes down for BL, BR
+        add a,c
+        ld c,a
+        ld b,0
+        add hl,bc
+        ld b,8
+hp1:    push bc
+        ld bc,4
+        ex de,hl
+        ldir
+        ex de,hl
+        ld bc,4
+        add hl,bc
+        pop bc
+        djnz hp1
+        ret
+zero32: ds 32,0
+
+        if $ > 2000h
+        error "msx/v9k/v9r.asm: the code passes 2000h (the renderer's RAM)"
+        endif

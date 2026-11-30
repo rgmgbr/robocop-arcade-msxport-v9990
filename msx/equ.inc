@@ -102,6 +102,8 @@ CJ_LASTNY: equ (VIEW_Y+PLAY_H)&15             ; it)
 CJ_END:    equ 32              ; cj_row's end (a job idle there): it counts from cj_first, 32 - its rows
 IM2_TAB:   equ 0CD00h          ; 257 bytes of IM2_VEC (I = CDh): any data-bus value leads to ISR_RAM
 IM2_VEC:   equ 0CFh
+V9_VEC:    equ 0CEh            ; (K3c, the V9990 test ROM: V9K) the IM 2 table's byte: CECEh, the V9990's entry stub
+V9_PICSTUB: equ 0CEF0h         ;   (msx/v9k/v9boot.asm), and the picture's stub after it, under the stack's deepest use
 SPLIT_R19E: equ SPLIT_R19-3   ; the R800's first FH, the end of display line 195 (isr8_rom)
 ISR8_AT:   equ 0D000h          ; the R800's interrupt routine (isr8_rom; ISR_RAM jumps to it): its timed
                                ; loops inside one 256-byte page
