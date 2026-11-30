@@ -40,8 +40,26 @@ anything generated in `build/`.
 
 ## Status
 
-The tree still holds the MSX2 edition's code at release 1.0.0 (`make rom` builds that ROM). The V9990
-drawing replaces it step by step, as the plan lists.
+The tree still holds the MSX2 edition's code at release 1.0.0. The V9990 drawing replaces it step by
+step, as the plan lists. The V9990 bench and map 1's first pictures are in place (`make v9k`, `make
+v9view`; tools/gate/README.md).
+
+## Building from your own arcade set
+
+Nothing of the original is in this repository: the tools read the arcade's data from your own copy of
+its ROM set when you build. They need Python 3; numpy and Pillow in the shared venv
+`~/.venvs/msxports` (or `VPYTHON=<a python that has them>`); MAME 0.289, which the build runs headless
+to capture the arcade's palettes, some of its screens, its sound and its ending; and z80asm 1.8.
+
+```sh
+make set SRC=<your robocop.zip>   # your set in MAME 0.289's layout, as arcade/robocop.zip
+make verify                       # every ROM checked against MAME's database
+make rom                          # today: build/rom/game.rom, the MSX2 edition's release 1.0.0
+make test                         # the tools' unit tests
+```
+
+From a fresh clone, `make rom` makes everything it reads under `build/` (MAME runs headless 15 times,
+each run with a time cap) in about 7 minutes on an Apple silicon Mac.
 
 ## Credits
 

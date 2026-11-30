@@ -44,9 +44,10 @@ RAM_LO, RAM_HI = 0xC000, 0x10000
 MAPS = (1, 2, 3, 4, 5, 6, 7)
 # The defaults of the product build's rom.inc switches (tools/mkrom.py writes them); RBV is the lint's own.
 DEFS = {"LAB": 0, "CHEAT": 0, "M6_ON": 0, "M7_ON": 0, "INVULN": 0, "TAGSPR": 0, "MAGNETS": 0, "MG_SLIDE": 0, "M5_CAP": 0, "SO_TYPE": 0}
-# Each map's tile count when build/conv is not there (measured 2026-11-24; map 6 2026-11-25, M6b1 (its solids); map 7: the cache's
-# whole TC_TILES)
-TILES = {1: 411, 2: 373, 3: 303, 4: 380, 5: 331, 6: 421, 7: 512}   # (M6b3: map 6 with its fighters' cells; M6b4b: its lasers')
+# Each map's tile count when build/conv is not there (measured 2026-11-24; map 6 2026-11-25, M6b1 (its solids); map 7
+# 2026-11-30, REPRO1: release 1.0.0's conv/m27/stage7.til; it was the cache's whole TC_TILES, 512, whose span met
+# kid27.inc's names on map 7 in a tree without map 7's conversion)
+TILES = {1: 411, 2: 373, 3: 303, 4: 380, 5: 331, 6: 421, 7: 412}   # (M6b3: map 6 with its fighters' cells; M6b4b: its lasers')
 # Each map's rows (maps 2-7: MAPRAM's row table, a word a row) when build/conv is not there (None: unknown, the
 # lint then takes 64 rows)
 ROWS = {2: 32, 3: 48, 4: 32, 5: 16, 6: 64, 7: 96}         # (2, 5 and 6 measured 2026-11-25, M6a5; 7 THUG5b, from a
