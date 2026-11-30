@@ -99,11 +99,33 @@ def convert(which, prog, tiles, pal, cam, k, transparent):
             e = worst.setdefault(key, [float(de[sl][om].mean()), 0, sl])
             e[1] += 1
     ranked = sorted(worst.items(), key=lambda kv: -kv[1][0])[:WORST]
+    # K3b: the bank's entries in the order the HUD's palette swaps want (docs/V9990_PLAN.md, K3b): an entry no pixel of
+    # the window shows on the top band's lines (the HUD's top group and its restore's span) or on the bottom band's
+    # (the swap-in's span and the bottom group) can hold the HUD's colours there. Map 1 never scrolls vertically, so
+    # which window lines show an entry is fixed: entries free on the bottom band only, then on both, then on the top
+    # only go last, so that each band's free entries are one run (one R#14 write and a run of bytes)
+    lines = np.zeros((16, V.WIN_H), bool)
+    for ln in range(V.WIN_H):
+        r = V.CAM_Y + V.WIN_TOP + ln - y0
+        if 0 <= r < idx.shape[0]:
+            row = idx[r, sx0 - x0:sx1 - x0][(opaque[r, sx0 - x0:sx1 - x0]) if transparent else slice(None)]
+            lines[np.unique(row), ln] = True
+    top = slice(0, V.HUD_TOP + 32 + V.SWAP_MARGIN)          # the top swap is written in the blank: from line 0
+    bot = slice(V.HUD_BOT - V.SWAP_MARGIN, V.WIN_H)
+    ft, fb = ~lines[:, top].any(1), ~lines[:, bot].any(1)
+    key = lambda e: (0 if not (ft[e] or fb[e]) else 1 if fb[e] and not ft[e] else 2 if ft[e] and fb[e] else 3, e)  # noqa: E731
+    order = [0] + sorted(range(1, 16), key=key)
+    inv = np.argsort(order)
+    bank, idx, lines = bank[order], inv[idx].astype(np.uint8), lines[order]
+    ft, fb = ft[order], fb[order]
+    info_swap = {"free_top": [int(e) for e in range(1, 16) if ft[e]], "free_bot": [int(e) for e in range(1, 16) if fb[e]],
+                 "lines_used": {int(e): [int(a) for a in np.nonzero(lines[e])[0][[0, -1]]] if lines[e].any() else None
+                                for e in range(16)}}
     pats, cols = patterns(idx, transparent)
     info = {"box": box, "seen_box": (sx0, sy0, sx1, sy1), "figures": fig, "patterns": len(pats),
             "budget": BUDGET[which], "pattern_bytes": 32 * len(pats), "columns": int(cols.shape[0]),
             "rows": int(cols.shape[1]), "name_bytes_full": int(cols.size * 2), "tile_pal_pairs_seen": len(worst),
-            "bank": bank.tolist(),
+            "bank": bank.tolist(), "hud_swap": info_swap, "window": V.WIN,
             "worst_tiles": [{"tile": c, "palette": p, "mean_dE": round(e[0], 1), "placements": e[1]}
                             for (c, p), e in ranked]}
     pairs = [(rgb[e[2]] * (opaque[e[2]][..., None]), shown[e[2]] * (opaque[e[2]][..., None])) for _, e in ranked]
@@ -133,7 +155,9 @@ def main(argv):
     f, b = res["front"], res["back"]
     np.savez_compressed(out / "layers.npz", front_idx=f[0], back_idx=b[0], front_pat=f[1], back_pat=b[1],
                         front_cols=f[2], back_cols=b[2], bank1=f[3], bank0=b[3],
-                        front_box=np.array(f[4]["box"]), back_box=np.array(b[4]["box"]))
+                        front_box=np.array(f[4]["box"]), back_box=np.array(b[4]["box"]),
+                        free_top=np.array([f[4]["hud_swap"]["free_top"], b[4]["hud_swap"]["free_top"]], dtype=object),
+                        free_bot=np.array([f[4]["hud_swap"]["free_bot"], b[4]["hud_swap"]["free_bot"]], dtype=object))
     with open(out / "layers.json", "w") as fh:
         json.dump({"front": f[4], "back": b[4], "palette_tick": V.PAL_TICK,
                    "window": {"raster": [V.WIN_TOP, V.WIN_TOP + V.WIN_H - 1],
