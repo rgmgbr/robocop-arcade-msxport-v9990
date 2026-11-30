@@ -193,8 +193,8 @@ s_none: db "ROBOCOP V9990 EDITION",13,10,13,10
         db "NO V9990 (GFX9000) FOUND AT I/O 60H.",13,10
         db "THIS EDITION NEEDS AN MSX TURBO R",13,10
         db "WITH A V9990.",13,10,0
-s_v9k:  db 13,10                ; (K3g) row 0 blank: at 212 lines TEXT1's 10-bit name index wraps, rows 25-26
-        db "ROBOCOP V9K TEST4B",13,10,13,10 ; show row 0's first 36 characters again
+s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-bit name index wraps, rows 25-26
+        db "ROBOCOP V9K TEST4B",13,10,13,10 ; show indices 0-55 again
         db "THE PICTURE IS ON THE V9990",13,10
         db "(GFX9000) OUTPUT.",13,10,13,10
         db "openMSX: set videosource + TAB",13,10,0
