@@ -723,10 +723,16 @@ isi1:
         im 2
         ld a,1                  ; (ours from now: vdp_busy leaves R#15 at 2)
         ld (isr_own),a
+        if V9K == 0             ; (K3g) the V9990 edition's V9958 keeps the boot's message: no R#16
         ld a,8
         out (VDP_CTRL),a
         ld a,080h+16
         out (VDP_CTRL),a        ; R#16 = 8: the first split (before any VBL) puts the strip's colours into
+        endif
+        if V9K                  ; (K3g) R#23 stays 0 (the message): the effects' and the split's lines
+        ld a,256-VIEW_Y         ; at their display lines through r19_adj (msx/sound.asm arm_r19), as the
+        ld (r19_adj),a          ; vertical maps'
+        endif
         ld a,(cpu_r8)           ; 8-15 (the R800's writes no R#16; test88's put them into 0-7, a frame)
         or a
         ld a,SPLIT_R19Z
@@ -739,7 +745,12 @@ isi2:
         out (VDP_CTRL),a
         ld a,080h+19
         out (VDP_CTRL),a        ; R#19: FH at the end of display line 197 (the R800's: 195)
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: its R#0 (TEXT1) with IE1
+        ld a,(RG0SAV)
+        or 010h
+        else
         ld a,016h
+        endif
         out (VDP_CTRL),a
         ld a,080h+0
         out (VDP_CTRL),a        ; R#0: G4, IE1 (the line interrupt)

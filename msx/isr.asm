@@ -17,6 +17,9 @@ isr_vbl:                        ; the VBL (interrupts off): the effects' refill 
         inc (hl)
         xor a                   ; (b6v) the van's flip, if one waited, shown from this VBL on
         ld (vf_win),a
+        if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no display registers, colours, commands
+        jp iv_clock
+        endif
         ld a,(show_pending)
         or a
         jr z,iv_regs
