@@ -28,7 +28,11 @@ V9_PAL:  equ 61h                ; P#1 palette data
 V9_REG:  equ 63h                ; P#3 register data
 V9_SEL:  equ 64h                ; P#4 register select
 V9_STAT: equ 65h                ; P#5 status
+V9_INT:  equ 66h                ; P#6 interrupt flags (bit 1 HI: the line interrupt; 1 written clears it)
 V9_SYS:  equ 67h                ; P#7 system control
+H_KEYI:  equ 0FD9Ah             ; the BIOS's hook on every interrupt (0038h calls it, registers saved)
+RG1SAV:  equ 0F3E0h             ; the V9958's R#1 as the BIOS keeps it
+int_entry: equ 0038h            ; the CPU's interrupt entry (IM 1): the gate's probe of the line interrupts (K3b)
 
 BANK_8:  equ 9000h              ; Konami SCC: the bank at 8000h-9FFFh (the stores; never 3Fh: the SCC)
 BANK_A:  equ 0B000h             ; the bank at A000h-BFFFh (the stream)
@@ -42,6 +46,8 @@ v9_cpu:   equ 0CB04h            ; GETCPU
 v9_res:   equ 0CB10h            ; (10 bytes the gate reads: zeros here)
 s_ptr:    equ 0CB20h            ; the stream's next record (A000h-BFFFh)
 s_bank:   equ 0CB22h            ; the stream's bank
+hud_st:   equ 0CB05h            ; K3b: the line interrupts taken this frame (0, 1, 2)
+hud_sn:   equ 0CB06h            ; the swap being written (0 the blank's, 1 mid, 2 low): the gate reads it
 
         org 4000h
         db "AB"
@@ -51,6 +57,16 @@ s_bank:   equ 0CB22h            ; the stream's bank
 init:
         di
         ld sp,0F000h
+        ld a,(RG1SAV)           ; K3b: the V9958's interrupt off (only the V9990's line interrupt is taken)
+        and 0DFh
+        ld (RG1SAV),a
+        out (99h),a
+        ld a,81h
+        out (99h),a
+        ld a,0C3h               ; H.KEYI: JP hud_int
+        ld (H_KEYI),a
+        ld hl,hud_int
+        ld (H_KEYI+1),hl
         call p2_slot
         call cpu_r800
         xor a
@@ -83,17 +99,20 @@ v9_ok:  call v9_reset           ; P1 from the power-on state, the display off wh
         call record             ; record 0: the first columns, cells and table
         ld hl,rg_on             ; the display on
         call v9_regs
+        call hud_on
         xor a
         ld (v9_frame),a
         ld (v9_frame+1),a
         inc a
         ld (v9_scene),a
 loop:   call frame              ; v9_frame = r + 1 shows record r
+        call hud_blank
         call record
         jr nz,loop
         ld a,0FFh
         ld (v9_done),a
 fin:    call frame
+        call hud_blank
         jr fin
 
 blob_list:                      ; HL = records: bank (0 = the end), A18-16, DE, the count (1-8192), from 8000h
@@ -132,7 +151,8 @@ rc0:    ld a,(hl)
         ld (BANK_A),a
         ld hl,0A000h
         jr rc0
-rc1:    ld a,19                 ; the scroll: R#19, R#20 (A), then R#23, R#24 (B); the number goes up
+rc1:    di                      ; (a register run: whole, K0's rule 8)
+        ld a,19                 ; the scroll: R#19, R#20 (A), then R#23, R#24 (B); the number goes up
         out (V9_SEL),a
         ld a,(hl)
         out (V9_REG),a
@@ -148,6 +168,7 @@ rc1:    ld a,19                 ; the scroll: R#19, R#20 (A), then R#23, R#24 (B
         ld a,(hl)
         out (V9_REG),a
         inc hl
+        ei
         ld a,(hl)               ; the sprite table: n entries, or 0FFh
         inc hl
         cp 0FFh
@@ -257,4 +278,80 @@ cell_put:                       ; HL = the window's slot, the bank and address o
         ld bc,16*256+8
         call v9_runs
         pop hl
+        ret
+
+; --- K3b: the HUD's colours by raster palette swaps (tools/v9k/v9hud.py; docs/V9990_PLAN.md, K3b). In the vertical
+; blank the main code writes sw_blank (the bottom band's entries back, the top band's HUD colours) and sets the line
+; interrupt at IL_MID; there the handler writes sw_mid (the top band's entries back) and sets IL_LOW; there it writes
+; sw_low (the bottom band's HUD colours). The entries are ones no other pixel shows on those lines.
+hud_on:                         ; the line interrupt on (R#12 IX = 0, R#9 IEH), interrupts on
+        ld a,12
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld a,9
+        out (V9_SEL),a
+        ld a,2
+        out (V9_REG),a
+        ei
+        ret
+
+hud_blank:                      ; in the vertical blank, right after frame
+        di
+        xor a
+        ld (hud_st),a
+        ld (hud_sn),a
+        ld a,2
+        out (V9_INT),a          ; a stale HI cleared
+        ld a,IL_MID
+        call set_il
+        ld hl,sw_blank
+        call swap
+        ei
+        ret
+
+hud_int:                        ; H.KEYI: every interrupt (the BIOS saved the registers)
+        in a,(V9_INT)
+        and 2
+        ret z                   ; not the line interrupt
+        out (V9_INT),a          ; HI cleared first, then the next line (openMSX schedules it on the IL write)
+        ld a,(hud_st)
+        inc a
+        ld (hud_st),a
+        ld (hud_sn),a
+        cp 1
+        jr nz,hi2
+        ld a,IL_LOW
+        call set_il
+        ld hl,sw_mid
+        jr swap
+hi2:    cp 2
+        ret nz
+        ld hl,sw_low
+                                ; (falls into swap)
+swap:                           ; HL = runs: their count, then R#14 (the first entry x 4), 3n, the bytes
+        ld b,(hl)
+        inc hl
+sw1:    push bc
+        ld a,14
+        out (V9_SEL),a
+        ld a,(hl)
+        inc hl
+        out (V9_REG),a
+        ld b,(hl)
+        inc hl
+        ld c,V9_PAL
+        otir
+        pop bc
+        djnz sw1
+v9_swe: ret
+
+set_il:                         ; A = the line interrupt's line (0-255): R#10, then R#11 = 0 (the number goes up)
+        ld b,a
+        ld a,10
+        out (V9_SEL),a
+        ld a,b
+        out (V9_REG),a
+        xor a
+        out (V9_REG),a
         ret
