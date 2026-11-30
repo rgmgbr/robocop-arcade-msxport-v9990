@@ -15,7 +15,7 @@ MAXSECONDS ?= 120
 
 IMG := $(BUILD)/arcade
 
-.PHONY: ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2
+.PHONY: ending look67 look67robots look67props look67ending look67scenery set verify info snap map load scene profile frame stagepal bonus msxbonus mapinfo proto play playerlog audio sound music sfx order stages benchrects framesim who level msxlevel sprites enemies field bike mark rom lab lab6 dasm images seeds test clean film mame walk walk2 v9k
 .PHONY: ed25 boss5 missile26 m27magnet m27 m27pal m27sprites m27enemies m27enemies7 m27field m27boom m27gren m27bike m27taker m27robot m27bomb m27w2 m27w3 m27drum m27van m27level m27rifle m27bpj
 
 # A stage's joined play field for the MSX (tools/msxlevel.py; build/conv/stage<N>.til/.map/.pal/.png):
@@ -828,6 +828,14 @@ ramlint:
 
 test: banklint ramlint
 	$(PYTHON) -I -m unittest discover -s tests -v
+
+# The V9990 bench's test ROM (K0, 2026-11-30): msx/v9k/v9test.asm with the data tools/v9k/mkv9test.py encodes from
+# tools/v9k/v9scene.py -> build/v9k/game_v9test.rom (a 2 MiB Konami SCC ROM), .labels and .frames, for the gate's
+# list v9k (tools/gate/README.md, "6. The V9990 edition's machines and bench"); tests/test_v9990screen.py checks
+# the renderer with the run's dumps (V9K_DUMPS) and with tests/data/v9k's fixtures
+v9k:
+	@mkdir -p $(BUILD)/v9k
+	$(PYTHON) -I tools/v9k/mkv9test.py msx/v9k/v9test.asm $(BUILD)/v9k
 
 # VRAM LAB 5 for real machines (msx/lab.asm, tools/mklab.py; docs/PORT_PLAN.md "Real machines")
 lab:

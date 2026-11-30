@@ -12,6 +12,8 @@
 #                             PREFIX.ramd (D000h-D6FFh: ED-209's state, msx/ed209.asm)
 #                             (and .ramf F200h-F5FFh: F12c14, map 7's FF_MP7 in BUF; .ramc C100h-C1FFh, F5x: .ramx C500h-C6FFh, maps 2-7's
 #                             overlay: msx/equ.inc sd_jt, the solids' redraw job's first tick)
+#   rg_dump9 PREFIX [F] [K]   the V9990 (K0): PREFIX.v9vram (512 KiB), .v9regs, .v9pal and .v9 (time, frame F,
+#                             tick K); rg_dump adds them on a machine with the GFX9000 (tools/v9990screen.py)
 #   rg_dump_at T PREFIX       rg_dump at emulated second T from now
 #   rg_labels FILE            reads the ROM's labels (tools/mkrom.py's .labels)
 #   rg_sample T N DT FILE     a sampling profile of the PC and banks (tools/msxprof.py)
@@ -27,6 +29,9 @@
 # Machines: only the configurations installed here; in MSX-AI's isolated home Gradiente_Expert20
 # (MSX2), Sony_HB-F1XDJ_128K_Lite (MSX2+) and Panasonic_FS-A1GT (turbo R) start (the full
 # Sony_HB-F1XDJ lacks its Kanji ROM there). Never download or clone others.
+# The V9990 edition's machines (K0, 2026-11-30): MACHINE+EXTENSION, e.g. Panasonic_FS-A1GT+gfx9000: the machine,
+# the ROM in slot 1 (carta), then openMSX's installed extension; the GFX9000 is I/O only (60h-6Fh) and takes no
+# slot (tools/gate/README.md, "The V9990 edition's machines").
 
 # peek and peek16 (openMSX's own scripts) were missing in some MSX-AI sessions (2026-11-11): the
 # breakpoints' conditions failed silently and no dump was made. Ours when absent.
@@ -40,11 +45,18 @@ proc rg_fresh {machine rom {script ""}} {
     after realtime 0.1 [list rg_fresh_go $machine $rom $script]
 }
 proc rg_fresh_go {machine rom script} {
-    if {[catch {machine $machine} err]} {
+    set exts [lassign [split $machine +] base]
+    if {[catch {machine $base} err]} {
         set ::rg_error $err
         return
     }
     carta insert $rom -romtype KonamiSCC
+    foreach e $exts {
+        if {[catch {ext $e} err]} {
+            set ::rg_error "ext $e: $err"
+            return
+        }
+    }
     set ::throttle off
     uplevel #0 $script
     set ::pause off
@@ -109,7 +121,48 @@ proc rg_dump {prefix} {
     rg_write $prefix.ram8 [debug read_block memory 0xC000 0x100]
     rg_write $prefix.ramcd [debug read_block memory 0xC000 0x2000]
     rg_write $prefix.ramx [debug read_block memory 0xC500 0x200]
+    if {[rg_v9]} {
+        rg_dump9 $prefix [expr {[info exists ::gt_np] ? $::gt_np : "-"}] [expr {[info exists ::gt_nt] ? $::gt_nt : "-"}]
+    }
     return $prefix
+}
+
+# rg_v9: 1 on a machine with a V9990 (the GFX9000's debuggables)
+proc rg_v9 {} { expr {[lsearch -exact [debug list] {Sunrise GFX9000 VRAM}] >= 0} }
+
+# rg_dump9 PREFIX [FRAME] [TICK] (K0): PREFIX.v9vram (the 512 KiB of "Sunrise GFX9000 VRAM" in the chip's own order:
+# P1 linear, the bitmap modes interleaved), PREFIX.v9regs (64 numbers, "Sunrise GFX9000 regs"), PREFIX.v9pal (256
+# numbers, "Sunrise GFX9000 palette": R, G, B, 0 an entry) and PREFIX.v9 ("time T frame F tick K": the emulated
+# second, the picture, the logic tick; "-" when unknown). In a gate run rg_dump gives the gate's counts of pictures
+# shown and of logic ticks. tools/v9990screen.py renders it.
+proc rg_dump9 {prefix {frame -} {tick -}} {
+    rg_write $prefix.v9vram [debug read_block {Sunrise GFX9000 VRAM} 0 0x80000]
+    set f [open $prefix.v9regs w]
+    puts $f [rg_bytes {Sunrise GFX9000 regs} 0 64]
+    close $f
+    set f [open $prefix.v9pal w]
+    puts $f [rg_bytes {Sunrise GFX9000 palette} 0 256]
+    close $f
+    set f [open $prefix.v9 w]
+    puts $f "time [format %.6f [machine_info time]] frame $frame tick $tick"
+    close $f
+    return $prefix
+}
+
+# rg_v9_random SEED: the V9990's VRAM and palette as random as a real chip's at power-on (openMSX starts its VRAM
+# as 00h and FFh by 512-byte halves): a picture shows only what the program wrote. rg_ram_random calls it.
+proc rg_v9_random {seed} {
+    expr {srand($seed * 7 + 3)}
+    set l {}
+    for {set i 0} {$i < 65536} {incr i} { lappend l [expr {int(rand() * 256)}] }
+    set block [binary format c* $l]
+    for {set k 0} {$k < 8} {incr k} {
+        set r [expr {$k * 4099}]
+        debug write_block {Sunrise GFX9000 VRAM} [expr {$k * 65536}] "[string range $block $r end][string range $block 0 [expr {$r - 1}]]"
+    }
+    for {set a 0} {$a < 256} {incr a} {
+        debug write {Sunrise GFX9000 palette} $a [expr {int(rand() * 256) & [lindex {0x9F 0x1F 0x1F 0} [expr {$a & 3}]]}]
+    }
 }
 proc rg_dump_at {t prefix} {
     after time $t [list rg_dump $prefix]
@@ -205,6 +258,7 @@ proc rg_ram_random {seed} {
     set block [binary format c* $l]
     set size [debug size {Main RAM}]
     for {set a 0} {$a < $size} {incr a 65536} { debug write_block {Main RAM} $a $block }
+    if {[rg_v9]} { rg_v9_random $seed }
 }
 
 # rg_vdp_audit: watches the VDP's ports for the main program's accesses that the interrupt routine
