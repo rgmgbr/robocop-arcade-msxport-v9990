@@ -74,6 +74,7 @@ GLY4:      equ VARS9+48         ; 4: a HUD block's glyphs
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
+V9_TESTID: equ 2                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
@@ -101,6 +102,16 @@ wadr:                           ; the VRAM write address A:DE (A = bits 18-16), 
         out (V9_REG),a
         ei
         ret
+wadr_x:                         ; (K3d) the same, the run whole whatever the interrupts' state, which it keeps (cols_write:
+        push af                 ; the set-up's, interrupts off, and the blank's, on: a nested HI's swap selects R#10 and
+        ld a,i                  ; R#14, which would split a run begun here)
+        jp po,wx_off
+        di
+        pop af
+        call wadr_i
+        ei
+        ret
+wx_off: pop af
 wadr_i:                         ; the same, interrupts left as they are (the interrupt routine's, the set-up's)
         push af
         xor a
@@ -511,7 +522,7 @@ cw1:    push bc
         ld d,V9_NT_B/256
 cw2:    ld b,V9_NROWS
 cw3:    ld a,7
-        call wadr_i
+        call wadr_x
         ld a,(hl)
         out (V9_VRAM),a
         inc hl
@@ -617,11 +628,13 @@ vq_v:   bit 0,b
         or a
         ret z
         ei                      ; the picture: the scroll, the sprite table, the columns (the game's interrupts
-        ld hl,nxreg             ; may come in meanwhile: they touch no V9990 port, so the runs stay whole)
+        di                      ; may come in meanwhile; a nested HI's swap selects other registers, so each register
+        ld hl,nxreg             ; run is made with them off: K3d)
         call scroll_w
         ld a,3
         ld de,0FE00h
         call wadr_i
+        ei
         ld hl,SATBUF
         ld bc,250*256+V9_VRAM
         otir
@@ -1222,6 +1235,19 @@ obj_slots:                      ; the enemies: the street's two slots, the field
         ld ix,fo_blk
         ld b,5
         call os_run
+        ld a,(st_map)           ; (K3d) the crowd slots (docs/V9990_CROWDS.md): map 1's XS_N1 blocks at XS_B1, map 2's
+        ld ix,XS_B1             ; XS_N2 at XS_B2 (en_on's layout)
+        ld b,XS_N1
+        dec a
+        call z,os_run
+        ld a,(st_map)
+        ld ix,XS_B2
+        ld b,XS_N2
+        cp 2
+        call z,os_run
+        ld a,(h_on)             ; (K3d) the hostage's block only while she runs: elsewhere H_BLK's bytes are the map's
+        or a                    ; (map 1: MAPRAM's cells; test 1's v9_miss, one a picture, was this block)
+        ret z
         ld ix,H_BLK
         ld b,1
 os_run: push bc
@@ -1475,6 +1501,12 @@ hud_build:
         ldir
         ld a,GL_TOP_0081        ; row 2: HI
         ld (HUDG+12),a
+        if V9_TESTID            ; (K3d) a test ROM's number over 1UP (row 2, columns 1-2: the first block's blank half)
+        ld a,GL_TOP_0030+V9_TESTID/10
+        ld (HUDG+1),a
+        ld a,GL_TOP_0030+V9_TESTID-V9_TESTID/10*10
+        ld (HUDG+2),a
+        endif
         ld a,GL_TOP_0082        ; row 3: 1UP
         ld (HUDG+32+1),a
         ld a,GL_TOP_0080
