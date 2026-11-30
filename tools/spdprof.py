@@ -21,11 +21,14 @@ The parts, by routine (tools/msxprof.py's names: the top label before the PC, in
   banks       the bank switches and far-call stubs (map8, far4_go, bb_call, cold_jp)
   idle        wait_tick's own loop and cad_set (frame.asm, mark 3)
   logic:FILE  the rest, by source file (the far banks' .inc files under their bank's name)
---worst S: also the range of S seconds (on this run) with the fewest ticks, and the same split there; --ticks K0 K1
+--split TSV --per-tick (K1, 2026-11-30): each tick's time by the edition's four parts (tools/renderlint.py --tsv's
+routine classes: the logic, what the V9990 build keeps; the renderer; the holds' waits; the interrupt and the sound;
+plus the free time), as the median, the 90th percentile and the worst tick, and the objects live a tick (TAG_st.txt's
+slots and bullets). --worst S: also the range of S seconds (on this run) with the fewest ticks, and the same split there; --ticks K0 K1
 sets the range (default: all the run's ticks from the first sample on). Several TAGs: one column each, the range taken
 from the first (a replay has the same ticks: the same course).
 
-usage: spdprof.py OUT STEM TAG [TAG ...] [--ticks K0 K1] [--worst S] [--min PCT]
+usage: spdprof.py OUT STEM TAG [TAG ...] [--ticks K0 K1] [--worst S] [--min PCT] [--split TSV --per-tick]
 """
 
 import argparse
@@ -176,6 +179,77 @@ def worst(st: dict[int, float], secs: float) -> tuple[int, int]:
     return (ks[best[0]], ks[best[1]]) if best else (ks[0], ks[-1])
 
 
+HOLDS = {"vdp_busy", "vdp_wait", "sd_meet", "fr_wait", "hold_go"}   # (K1) the CPU's waits on the VDP and the holds'
+GROUPS = ("logic", "renderer", "holds", "int+sound", "free")       # checks
+
+
+def group(area: str, r: str, mark: int, top: dict[str, str], cls: dict[str, str]) -> str:
+    """(K1) a sample's part in the edition's terms."""
+    p = part(area, r, mark, top)
+    if r in HOLDS or p == "vdp:wait":
+        return "holds"
+    if p.startswith("int:"):
+        return "int+sound"
+    if p == "idle":
+        return "free"
+    if p.startswith("logic:") or p == "banks":
+        return "renderer" if cls.get(r) == "R" else "logic"
+    return "renderer"
+
+
+def objects(line: str) -> int:
+    """(K1) the objects live at a tick's start: the sprite slots and the field slots on, the bullets (TAG_st.txt)."""
+    sec = line.split("|")
+    n = 0
+    for s in sec[1:3]:                  # (tr.tcl's tr_slot: on/type/x/y/dead/air/variant, one word a slot)
+        n += sum(1 for w in s.split() if w.split("/")[0] not in ("0", "00"))
+    if len(sec) > 3:
+        n += sum(1 for x in sec[3].split() if x not in ("0", "00"))
+    return n
+
+
+def per_tick(out: Path, tag: str, name, top, cls, k0: int, k1: int) -> None:
+    st, _, prof = load(out, tag)
+    lines = {int(x.split()[0]): x for x in (out / f"{tag}_st.txt").read_text().splitlines()
+             if x.split() and x.split()[0].isdigit()}
+    cnt: dict[int, Counter] = {}
+    for pc, sh_a, t, cebit, mark, k in prof:
+        if k0 <= k < k1:
+            area, r = name(pc, sh_a)
+            cnt.setdefault(k, Counter())[group(area, r, mark, top, cls)] += 1
+    rows = {g: [] for g in GROUPS + ("tick",)}
+    for k, c in cnt.items():
+        if k + 1 not in st:
+            continue
+        d = 1000.0 * (st[k + 1] - st[k])
+        n = sum(c.values())
+        for g in GROUPS:
+            rows[g].append((d * c[g] / n, k))
+        rows["tick"].append((d, k))
+    if not rows["tick"]:
+        print(f"## {tag}: no ticks")
+        return
+    def q(v, f):
+        v = sorted(v)
+        return v[min(len(v) - 1, int(f * len(v)))]
+    ob = [(objects(lines[k]), k) for k in cnt if k in lines]
+    print(f"## {tag}: ticks {k0}-{k1}, {len(rows['tick'])} ticks, ms a tick (median / p90 / p99 / worst at tick)")
+    print("| part | median | p90 | p99 | worst |")
+    print("|---|---|---|---|---|")
+    for g in ("tick",) + GROUPS:
+        v = rows[g]
+        w = max(v)
+        print(f"| {g} | {q(v, .5)[0]:.2f} | {q(v, .9)[0]:.2f} | {q(v, .99)[0]:.2f} | {w[0]:.2f} (tick {w[1]}) |")
+    if ob:
+        w = max(ob)
+        print(f"| objects live | {q(ob, .5)[0]} | {q(ob, .9)[0]} | {q(ob, .99)[0]} | {w[0]} (tick {w[1]}) |")
+        lg = dict((k, v) for v, k in rows["logic"])
+        top5 = sorted(ob, reverse=True)[:max(1, len(ob) // 100)]
+        print(f"| logic at the 1 % most crowded ticks | {sum(lg.get(k, 0) for _, k in top5) / len(top5):.2f} "
+              f"(mean, {len(top5)} ticks, {min(v for v, _ in top5)}+ objects) | | | |")
+    print()
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("out")
@@ -184,9 +258,24 @@ def main() -> int:
     ap.add_argument("--ticks", nargs=2, type=int)
     ap.add_argument("--worst", type=float, default=0.0)
     ap.add_argument("--min", type=float, default=0.3, help="logic files under this share go into logic:other")
+    ap.add_argument("--split", help="(K1) tools/renderlint.py --tsv's routine classes")
+    ap.add_argument("--per-tick", action="store_true")
     a = ap.parse_args()
     top = tops_all()
     name = namer(Path(a.stem), top)
+    if a.per_tick:
+        cls = {}
+        if a.split:
+            for x in Path(a.split).read_text().splitlines():
+                f = x.split("\t")
+                if len(f) == 3:
+                    cls.setdefault(f[0], f[2])
+        for t in a.tags:
+            st, _, prof = load(Path(a.out), t)
+            k_first = min(k for *_, k in prof if k > 0)
+            k0, k1 = (a.ticks[0], a.ticks[1]) if a.ticks else (k_first, max(st))
+            per_tick(Path(a.out), t, name, top, cls, k0, k1)
+        return 0
     runs = [(t, *load(Path(a.out), t)) for t in a.tags]
     st0, prof0 = runs[0][1], runs[0][3]
     k_first = min(k for *_, k in prof0 if k > 0)

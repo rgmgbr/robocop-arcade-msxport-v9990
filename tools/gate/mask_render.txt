@@ -1,0 +1,318 @@
+# tools/gate/mask_render.txt (K1, tools/renderlint.py --mask): mask_logic.txt's words (the time, the sound,
+# the cadence, the picture) and the renderer's RAM: the names that only the renderer's routines name
+# (docs/V9990_SPLIT.md). trram.py --mask tools/gate/mask_render.txt compares the logic alone between
+# v1.0.0 and a V9990 build. Regenerate it with the tool; mask_logic.txt's header gives the syntax.
+
+# --- mask_logic.txt ---
+# Two builds given the same inputs a tick must agree on every other byte of the traced RAM.
+#
+# A word is: NAME (every byte named by that label: its own and those after it up to the next label);
+# PREFIX* (the labels that start so); NAME+* (the bytes after the label's own); @A..B (the addresses
+# from A to B, both in: sums of labels and numbers, a label at least); @A..B?NAME (that range only
+# while the byte at NAME is 0 in a run: it counts once NAME is set in both); @A..B?NAME=V (F5x3: that range
+# only while the byte at NAME is V in either run). Every name must be a label
+# of the ROM: a mask that names none is an error (a label that was renamed would unmask silently).
+
+# (F6) the texts between the rounds' record pointer: the blob RTX's layout (RTX_BONUS and its glyphs) moves them
+rt_ptr
+# P7's cadence and the pace (how many ticks a picture: not what a tick does)
+tk_left tk_n tk_x r_flh
+# the picture: RoboCop's and the enemies' sprites, the sprite budget, the display registers
+r_hid spr_set set_comp nx_a nx_b nx_r5 nx_r6 nx_r23 show_pending cur_a cur_b cur_r23
+row_src set_rows sat_buf e_nb BUD e_bands e_tl e_m en_cut tb_nb b_w0 b_wn b_line b_at r_up r_nb r_bands r_tl
+en_last pp_t pp_rank pp_i b_rrows b_room shot_hid bx_a bx_b
+n_robo n_sh n_eb n_en r_comp anchor_x anchor_y anchor16 spr_base sh_tab bcnt rec_n rec_m rec_tail cut_mask
+# (cf4b: the budget's page holds the second sprite table's indices, the planner's scratch and the switch's
+# state since cf4b, under labels of their own: the whole page)
+@bcnt..bcnt+255
+last_cut rs_pat rs_ptr up_set enu_chg enu_cutv ey_base e_m0 cut_hn cut_ht
+# the attribute table's places and the ITEM marker's sprites (the map 1 fidelity step: msx/robosprites.asm,
+# msx/m1far.asm; a picture's rows, never read by the logic; its replay of map 2 on itself parted at tick
+# 1416 on mk_place alone when they were compared)
+r_place sh_place b_place mk_n mk_wx mk_wy mk_rows mk_place
+# the draw blocks (db_blk to st_strips)
+@db_blk..st_strips-1
+# the HUD's row and its latched values
+h_row HUD h_shown h_e h_tmin h_tsec h_score h_bon h_bhp h_bstep hc_hi hn_blk h_wp h_wa h_lv split_list
+hud_va hud_hi hud_two
+# the build (FAR2's addresses, the banks mapped; fx_phase: never read, the high byte of the attract
+# demo's FAR2 pointer that test92 stored into fx_line as a word; fx_cmd and fx_addr, the shutter's and the
+# texts' command and row address, in tag_buf since round 2's first step: a TAGSPR build's tag pattern
+# otherwise, never written since test28)
+an_dat fx_line fx_phase sh_a sh_8 SNDR fx_cmd fx_addr tag_buf st_strips
+# the palette's three grades (pal_base, msx/far4.asm x_map_set): pal_grades in the fixed code, whose place
+# moves with the code's size (F5a's a7 the first step since map 2's look to change it), or PAL_RAM: an
+# address of the build (the palette shown is the frames' and palseq's)
+pal_base
+# the build's banks of a map (its map's and spawn list's blobs, the enemies' blob: mkrom places them, and
+# maps 2-7's set moved them in map 2's look; its type bank and boss bank, F5a's a7 on) and the police
+# car's light's phase (a picture only: map 2's car since map 2's look)
+st_mbank st_sbank st_ebank st_xbank st_bbank ene_b an_tick an_phase
+# the map's pictures' banks (msx/far4.asm x_map_set: RoboCop's blob's head, the crates' explosion, the
+# grenade, the gunman's two atlases, the motorcycle; stage 1's or maps 2-7's, as mkrom places the blobs):
+# a blob that grows moves them, and every replay would part at tick 1 (fid2's review, F5a's a8)
+spr_hb bm_b gn_b fld_b fld8_b bk_b
+# the map's type index ty_idx (msx/far6.asm ty_init, F5a's a7: which types the map's type bank plays, from
+# the build's lists): a table the set-up writes, whose effect shows in the logic's bytes (lab 93, the
+# street thug through the type bank, has it by design). By address, as ty_idx is sat_buf + 173 (msx/ram.inc
+# checks it): older builds name those bytes sat_buf's
+@sat_buf+173..sat_buf+236
+# db_own0 (F5's b2, E6EFh-E6F0h): the logic block of the street slot's draw block this tick (sl_blk, or the
+# hostage's H_BLK when she drew there): an address of the build, written every tick, read by the budget and
+# tools/checkframe.py; by address, as builds before b2 name those bytes ty_idx+66.. (h_on and h_rec, E6EDh and
+# E6EEh, are logic: compared)
+@ty_idx+66..ty_idx+67
+# after sh_hit (E6F5h-E6FFh), by address: o1_new (E6F5h, F5's b1: 1 where type $01 plays map 2's rules,
+# msx/far6.asm ty_init; a constant of the map, its effects in the slots' logic; older builds name it
+# sh_hit+3), shk_y (E6F8h: the shake's offset of the picture shown, one value a picture, msx/cold_far.asm
+# x_shk_sat), tk_fl (E6F9h, F5's b3: the taker's hit flash latched for his next VDP picture: msx/far6.asm
+# th_dmg sets it, his VDP job reads and clears it; no logic reads it: masked since b4, a picture's latch) and
+# the free bytes after it (E6FAh-E6FFh). st2_t, shk_t (F5's b2: RoboCop's state 2 and the shake, their ticks
+# left) are compared since b3b
+@sh_hit+3..sh_hit+3
+@shk_y..shk_y
+@tk_fl..db_blk-1
+# the generalised mover's state and its job's temporaries (F5a's a8: vm_cls .. vm_oh, msx/ram.inc) and the
+# budget's free bytes after them, by address: older builds name those bytes an_row+1..
+@an_row+1..b_w0-1
+# the time: the VBLs, the clock
+vbl_count last_tick t_sub t_sec t_min
+# the VDP's queue, the scroll's progress, the tile cache
+last_cmd cmd_left cmd_bh cmd_gate cmd_redo r18_now cmd_lock cmd_t cmd_p cj_col cj_x cj_page cj_row cj_first
+cj_base cj_mrow col_lo col_hi b_state b_dir b_base d_page d_base flip_wait tu_bank tu_left
+tc_slot* tc_tile tc_ref tc_hand
+@EDO+EDO_LEN..tc_hand
+# the field objects' pictures and jobs, the crates' redraw (fo_mx and fo_py, each object's rectangle from
+# its slot's x and y, msx/field.asm fo_arrive, are compared since room r2: the shutter's command bytes
+# lay over fo_mx[1] .. fo_dy[1] at every round's start until round 2's first step, and the reference
+# ref_b1 and the builds after it all come after that step)
+fo_cur fo_jpic fo_jdy fo_sn fo_s0 fo_x0 fo_pg fo_pgv fo_side fo_cb fo_jcap fo_busy fo_dirty fo_st fo_si
+fo_pj fo_nj xf_* fo_pic fo_dy fo_cap fo_wpic fo_wdy
+cr_jc cr_js cr_jst cr_cb cr_strip cr_row cr_tile cr_jk cr_sh
+# ED-209: its cells' load and its picture's job; its object counts only once it has come (before that
+# those bytes are the tile cache's)
+@EDO..EDO+EDO_LEN-1?ED_PH
+ed_job ex_job bm_jf bm_df bm_t bm_f ed_lk ed_ll ed_src ed_bud ed_mask ed_vl ed_vx ed_vw ed_vh ed_sbk ed_ldf eg_*
+ex_dx ex_df ex_dface ex_dgf ex_dfl ex_dsm ex_cx ex_cw ex_ux ex_uw ex_nx ex_nf ex_nface ex_ngf ex_nfl ex_nsm
+ex_nbx ex_nbw ed_anc ex_op
+# the grenades' pictures and job (GNR to the bike's BKR), the bike's
+@GNR..BKR-1
+GN_ANY
+bk_res BKR bk_set bk_dx bk_dy bk_dw bk_dh bk_dp bk_df bk_dpx bk_nx bk_ny bk_nw bk_nh bk_np bk_nf bk_px bk_ux
+bk_uy bk_uw bk_uh bk_sl BK_ANY bk_pw bk_vl BKT bk_vw bk_ptr bk_v bk_rr bk_feed bk_part bk_jt bk_k
+# the mover's mirror flag (vm_mir, F5's a10) and the free bytes after it, BKT+13 .. +18, by address: older
+# builds name them bk_k+1..
+@BKT+13..BKT+18
+# the vertical maps' rows drawn (the row jobs' progress), the VBL's R#19 offset, the animated cell
+rj_on rj_row rj_col rj_end rj_pass rj_page rj_base dr0 dr1 r19_adj an_hi
+# the sound (the VBL's)
+mus_q mus_on mus_pal mus_acc mus_fade mus_fdt mus_wb mus_wp psg_mix mus_cd mus_min mus_chg mus_v
+sfx_qh SFXR sfx_qt sfx_qb pcm_own pcm_on pcm_ev pcm_age pcm_pal isr_head pcm_new pcm_head pcm_tab pcm_s pcm_fr
+# the bullets' picture: each entry's last three bytes (drawn, the sprite's y and x), the count kept
+eb_cnt
+@eb_tab+13..eb_tab+15
+@eb_tab+EB_LEN+13..eb_tab+EB_LEN+15
+@eb_tab+2*EB_LEN+13..eb_tab+2*EB_LEN+15
+@eb_tab+3*EB_LEN+13..eb_tab+3*EB_LEN+15
+@eb_tab+4*EB_LEN+13..eb_tab+4*EB_LEN+15
+@eb_tab+5*EB_LEN+13..eb_tab+5*EB_LEN+15
+# the stage clear's VBL timing (x_ed_clr)
+clr_vt clr_vl
+# free RAM, no variable: the bytes after lf_k up to fo_blk (E8F7h-E8FFh up to room r1; F5a's step a3
+# took six of them for the draw blocks' words). A build names them lf_k+1.. and would compare them
+# with another build's bytes at the same offset from its lf_k: after a3, fo_blk's first six
+lf_k+*
+# free RAM after pg_nojump up to e_nb (E2FAh-E2FFh up to F5a's a5, whose st_tab took three of them):
+# named pg_nojump+1.., they would meet the other build's e_nb
+pg_nojump+*
+# (F7b) LV_ANY at pg_nojump+3 (E2FFh), the lift's picture drawn or its job under way (the picture's
+# state, not logic); the builds before F7b's fix name it pg_nojump+3
+@pg_nojump+3..pg_nojump+3
+# x_end and the bytes after it: RAM2's code ends there (msx/ram2.asm), and the maps 2-7 overlay's
+# (msx/ramx.asm) carries the same name: a build whose RAM2 code changed its length names other bytes
+# x_end+n than the build before it (map 1's words in MAPRAM after the overlay's x_end), so the two would
+# be compared by offsets from different places (map 1's fidelity step, build/archive/m2/m1fid/m1fid.md:
+# 30 bytes); and a build whose RAM moved finds x_end's own byte in RAM2's untraced code (map 2's look)
+x_end
+x_end+*
+# maps 2-7: MAPRAM's code overlay and the bit-reverse table outm32 reads (F5a's a4: msx/ramx.asm, copied
+# and built by x_game_init in every map but 1; RAMX_AT .. RAMX_END - 1 and BITREV's 256 bytes, msx/equ.inc,
+# whose places msx/gameinit_far.asm checks against these): code and a constant table, not logic. Map 1
+# (st_one set) keeps its words there: compared
+@MAPRAM+768..MAPRAM+1279?st_one
+@MAPRAM+3072..MAPRAM+3327?st_one
+# the overlay's second part (F5's b4b: maps 2-7's solids, msx/ramx.asm from x_end, RAMX_END, to RAMX2_END - 1:
+# code and its own variables). Its labels name map 1's words there too (rows 6-9, never written: no crate
+# lies there), which the builds before it named x_end+n (masked above): masked in every map, by address
+# (MAPRAM + 1280 = RAMX_END to + 1791: msx/gameinit_far.asm checks; x_end names two places, RAM2's and the overlay's)
+@MAPRAM+1280..MAPRAM+1791
+# maps 2-7: ldtab (MAPRAM+512 .. +767, x_game_init's nibble swap since F5's a10; msx/gameinit_far.asm checks
+# its place): a constant table, not logic; map 1's words there are compared
+@MAPRAM+512..MAPRAM+767?st_one
+# maps 2-7: the map's row table in MAPRAM (map_load: each row's bank and place in the map's blob, the
+# V9958's car rows pointed at their copies since map 2's look): the build's layout, not logic (up to 96
+# rows); map 1's words there are compared
+@MAPRAM..MAPRAM+191?st_one
+# (PACE2) maps 5-7: the fighters' block's tail (msx/ram.inc FF_DIRTY, FF_LON, FF_LOR, FF_LOX: MAPRAM + 224 to
+# + 229): ff_pic's compare flag and x_ff_tick's skip of the leading dead fighters, the loops' bookkeeping, not
+# logic (the fighters' own states, FS_*, are compared); map 1's words there are compared
+@MAPRAM+224..MAPRAM+229?st_one
+# maps 2-7: the set-up's table in MAPRAM (msx/far4.asm x_map_set, map 2's look): PAL_RAM (the map's palette
+# under the grades, C900h-C95Fh): a constant, not logic; map 1's words there are compared
+@MAPRAM+2304..MAPRAM+2399?st_one
+# characters first (cf2, msx/bud_far.asm): the projectiles' tiers and rows (sh_t2, n_s1, n_b1, p2_place, n_pj,
+# n_t2) and the window's work (wl_lo, wl_hi, wl_g), in the budget's last bytes (E3F6h-E3FFh: bx_b's before
+# cf2); by address, as older builds name them bx_b's
+@bx_b+6..bx_b+15
+# the solids' states shown on the pages (maps 2-7, msx/solids.asm: H_BLK + SDO_SH, SD_MAX bytes): the redraw
+# job's record of the cells it copied, set at its end (sdf_done) as the VDP's time allows; no logic reads
+# it (cf2: a faster picture moved one such end by a tick and b4d's map 2 replays parted there)
+@H_BLK+SDO_SH..H_BLK+SDO_SH+SD_MAX-1
+# and the state each object's cells take in the map's words (PAL_RAM + SDR_OBJ + 16 k + SO_MP, maps 2-7: msx/
+# solids.asm ssh2 sets it when the redraw job may start, msx/ramx.asm sd_hook puts its tile in a cell's word
+# and keeps the ground bits, the logic's): a picture's state, VDP-timed as SDO_SH (cf2's lab a4, map 2 on the
+# HB-F1XDJ: object 10's, a tick earlier)
+@PAL_RAM+SDR_OBJ+SO_MP+0..PAL_RAM+SDR_OBJ+SO_MP+0
+@PAL_RAM+SDR_OBJ+SO_MP+16..PAL_RAM+SDR_OBJ+SO_MP+16
+@PAL_RAM+SDR_OBJ+SO_MP+32..PAL_RAM+SDR_OBJ+SO_MP+32
+@PAL_RAM+SDR_OBJ+SO_MP+48..PAL_RAM+SDR_OBJ+SO_MP+48
+@PAL_RAM+SDR_OBJ+SO_MP+64..PAL_RAM+SDR_OBJ+SO_MP+64
+@PAL_RAM+SDR_OBJ+SO_MP+80..PAL_RAM+SDR_OBJ+SO_MP+80
+@PAL_RAM+SDR_OBJ+SO_MP+96..PAL_RAM+SDR_OBJ+SO_MP+96
+@PAL_RAM+SDR_OBJ+SO_MP+112..PAL_RAM+SDR_OBJ+SO_MP+112
+@PAL_RAM+SDR_OBJ+SO_MP+128..PAL_RAM+SDR_OBJ+SO_MP+128
+@PAL_RAM+SDR_OBJ+SO_MP+144..PAL_RAM+SDR_OBJ+SO_MP+144
+@PAL_RAM+SDR_OBJ+SO_MP+160..PAL_RAM+SDR_OBJ+SO_MP+160
+@PAL_RAM+SDR_OBJ+SO_MP+176..PAL_RAM+SDR_OBJ+SO_MP+176
+@PAL_RAM+SDR_OBJ+SO_MP+192..PAL_RAM+SDR_OBJ+SO_MP+192
+@PAL_RAM+SDR_OBJ+SO_MP+208..PAL_RAM+SDR_OBJ+SO_MP+208
+# (b4h) the flying drum's picture (msx/drumvdp.asm, msx/drum6.asm): the box drawn and the job's union at H_BLK +
+# SDO_DF, its VRAM picture's facing, its slots, its box wanted and the job's box (PAL_RAM + SDR_DF + DFL_PIC on); its
+# flight (DFL_ON .. DFL_F) is logic and stays compared. By numbers (SDO_DF 118, SDR_DF 608, DFL_PIC 6 .. DFL_JF 19;
+# DF_ANY at PV_END): b4g's ROMs have no such labels
+@H_BLK+SDO_DF..H_BLK+SDO_DF+9
+@PAL_RAM+614..PAL_RAM+627
+@PV_END..PV_END
+# (b5) map 2's scenery pieces in front of the sprites (msx/pieces.asm PCR, PAL_RAM + SDR_PC, maps 2-7): the sets' masks'
+# keys, the view's pieces and the pass's work bytes: a picture's state, no logic reads them (only msx/pieces.asm names
+# PCR). (INT5) By label: F7t2a3 moved them to CB44h (SDR_PC 580, PC_LEN 140), and b4h's numbers (628-767) had left
+# PCR+0..47 (the keys, the masked slots) compared since; their order follows the scan's timing (a record a slot later),
+# so map 2's and map 3's replays failed there from ROOM1 to INT5 (F8b2's finding as well)
+@PCR..PCR+PC_LEN-1?st_one
+# (INT5) the drum's job box (msx/drumvdp.asm df_tick: DFL_JX to DFL_JW, the box wanted at the job's start, none where
+# another VDP object's picture lies): its place follows the VDP's jobs, not the logic (F8b2's finding on maps 2 and 4)
+@DFR+DFL_JX..DFR+DFL_JW?st_one
+# (F8b4) the drum's box wanted (msx/solids.asm df_want: DFL_NX to DFL_NS): its columns are those the page holds
+# (d_base on the V9938, col_lo and col_hi on the V9958, masked above), so it follows the page builds' timing; only
+# msx/drum6.asm's copy into the job's box reads it (map 4's HB-F1XDJ replays parted at DFR+9 and +12, F8b3)
+@DFR+DFL_NX..DFR+DFL_NS?st_one
+# (F8b4) the drum's picture in VRAM and its tile slots held (DFL_PIC, DFL_HOLD): set by its job's start and freed once
+# its picture is off the pages (msx/drumvdp.asm df_hold, df_free), read only by its picture's load (msx/drum6.asm) and
+# its job; with the box above masked, map 4's HB-F1XDJ replay differed here at tick 134, then parted at bm_on (140)
+@DFR+DFL_PIC..DFR+DFL_HOLD?st_one
+# (b6) map 2's record count st_sn (68 -> 78: the van's ten children, records 68-77 of tools/spawnlist.py VAN_CHILDREN,
+# taken by msx/van.asm only): the list's length, on purpose; the walk itself (sp_idx) stays compared
+st_sn
+
+# (F7j5) the rifle's tip's state and place (msx/far10.asm x_tip10): set again each picture before its writers read them
+# (r_tip and t_place: ck_arm+1, ck_arm+2, free bytes until F7j5)
+@ck_arm+1..ck_arm+2
+# (F5x3) map 3's slabs' VDP job (msx/far17.asm, SBR = LF_RAM on map 3): the pictures drawn and wanted (SB_D, SB_W),
+# the job's state and its unions (SBJ, SBU), the cells drawn (SB_E) and the temporaries (SBT), SBR+5 to SBR+97. Only
+# the job's routines read them (sb_job and its steps, sb_done, sb_eset, sb_shrink, sb_region, sb_b2b; sbt_w keeps a
+# moved entry's SB_W till the job's end), so they follow when the job runs, as ed_job does: F5x2's sb_job wait for a
+# row job (rj_on) parted main 4e1c860's map 3 replay on them at tick 229 (Expert), the job's gates (GC_CMD, DFD)
+# differing just before. The blocks' en_on (SBR+0..4) stays compared. The region is other code's on other maps
+# (map 4's presses and magnets, the front, the bonus rounds): masked on map 3 only. So are the region the job writes
+# for the other VDP objects' jobs from them (sb_region: LVD + 0-4 and LV_ANY; lv_obst's box, LVD + 13-17), which only
+# those jobs read (the drum's df_meet, sd_meet, the field objects' wait): the same replay parted on LVD at tick 230.
+@LF_RAM+5..LF_RAM+97?st_map=3
+@LVD..LVD+4?st_map=3
+@LVD+13..LVD+17?st_map=3
+@LV_ANY..LV_ANY?st_map=3
+# (F10b4) and the lift's picture's line and its cache's origin (LVD+10, +11: msx/liftvdp.asm lj6 at its job's end,
+# msx/vscroll_far.asm's ring trim with the ring's top): the HB-F1XDJ's map 3 replay of main 1c413e0 on F10b4's builds
+# parted there alone (ticks 228, 261); masked, it parts at the known gates after (sl_blk, the camera's y).
+@LVD+10..LVD+11?st_map=3
+# (F5x3) map 4's presses' band and the magnets' job (PMB = MGJ, msx/press_ram.inc, msx/magvdp.asm: the band's lines,
+# columns, the step's phase and counters), read and written only by the VDP's code (msx/pressvdp.asm, msx/press16.asm's
+# bands, msx/magvdp.asm): the HB-F1XDJ's map 4 replay of main 4e1c860 on F5x's build parted on PMB+2 alone at tick
+# 123, the drum's job (DFD, DFR) and the command log differing the tick before. Masked on map 4 only (the lifts' slots).
+@PMB..PMB+7?st_map=4
+# (FIX28) pmp_fd, VARS+255: the pump's flag for the VRAM streams (msx/isr.asm pmp_fed), set when a job's step ran:
+# VDP timing, not logic (by address: main names that byte RJ_CH+1)
+@RJ_CH+1..RJ_CH+1
+# (LZ1) the ceiling lasers' held look on the Z80 machines (msx/fighters.inc ffc2): a laser's picture state, its pair
+# (FF_MP, FF_SH), keeps frame 2 (LA_HOLD) through the lit period where main's follows frames 2-5; its logic (FS_*: the
+# frame, the step, the touch) is compared. Map 6's lasers are its records 8-10 and 20-22 (their pairs at FF_RAM), map
+# 7's 3-5, 10-12 and 35-37 (at FF_MP7), in tools/mkrom.py ff_table's order. The turbo R draws every frame, as main
+@FF_RAM+16..FF_RAM+21?st_map=6
+@FF_RAM+40..FF_RAM+45?st_map=6
+@FF_MP7+6..FF_MP7+11?st_map=7
+@FF_MP7+20..FF_MP7+25?st_map=7
+@FF_MP7+70..FF_MP7+75?st_map=7
+# (FIX49) map 1's object slot mirror and ED-209's job's gunmen (msx/omirror.asm): om_vs and om_ved follow the spawns; the rest
+# is the pictures' job's
+om_vs om_ved om_redo om_cut2 om_st om_j om_cb
+# (FIX49's check, the main thread) TRX1: on map 3 on the R800 the flights' 1-bit masks' keep bytes live at C7A0h-C832h
+# (FF_S+18..FF_S+164, maps 5-7's fighters' place): picture data, which a build's VDP timing changes (m3g/f3g t141)
+@FF_S+18..FF_S+164?st_map=3
+
+# --- the renderer's RAM (renderlint.py) ---
+SB_SAV SBV FF_RAM FF_JOB FF_K FF_REC FF_LON FF_LOR
+RF_AH RJ_AH RJ_WT RJ_SU SBR SB_ON LVL STY_PAGE
+STY_STEP SB_D BP_T BP_DIR PMJ SB_W PM_BMS MGR
+SBJ_C0 SBJ MGL SBJ_NC SBJ_M SBJ_X0 NZ_ADR SBJ_W
+NZ_RND SBU SBJ_O SBJ_FD SB_E PMB MGJ SBT
+SB_HLD MG_WANT PM_CP DFD ZJ_K zj_id ZJ_LST ZJ_VA
+ZX_OFF outm32 en2_rec ND nd_row nd_rp nd_pg nd_acc
+nd_lv nd_rate nd_zp nd_v0 sd_hook sdc_tick sdc_feed sdc_w2d
+sdc_wallj bn_acc bn_pg bn_v0 be_y sd_mrq P1_BUF P1_ZERO
+P1_COL P1_BK P1_WB P1_K PCGETX P1_RAM PCFUSEX P1_RUN
+FG_M FF_SEND FF_LIVE FF_PEAK FF_Q P1_END RF_BLK RBM_AT
+RF_ON RF_TK RF_SBD RJR DW_X DW_Y RJ_AGE RJR_END
+RJB RJ_FP RJP RJ_HLD RF_OFF RJ_OFF RJ_T0 RF_AMX
+RJ_AMX RJB_END DFR PCR PCQX DL DL_N DL_I
+DL_PH DL_A DL_B DL_M DL_K DL_IT DL_END CG_Y
+CG_BK CG_BD CG_OFF CG_HCN CG_RT CG_RJ CG_RJR om_vs
+om_ved om_redo om_cut2 om_st om_j om_cb e7_r0 ex_df
+ex_dfl e7_r1 e7_rj ex_nf ex_ngf e7_ux ex_nsm e7_uw
+e7_set e7_jf e7_sl ed_anc e7_sf e7_gm e7_ls e7_x0
+e7_r23 e7_vb0 e7_sx e7_sy e7_vx e7_vw E7R_END ch_dn
+ch_fs VN_ME VN_MKL VN_MKR ch_pic rf_r0 RF_A rf_r1
+rf_rj rf_hk RF_A_END b5_jn RF_B5S b5_bud RF_B rf_cr
+rf_cc rf_js rf_jf rf_t0 rf_nf RF_B_END CG_ST CG_T
+CG_JT CG_JL CG_MS CG_MI CG_WHY CG_NV CG_NB CG_NE
+CG_NJ CG_K CG_VJ CG_RING CG_V b6_cr b6_rx b6_ry
+b6_rx0 b6_cc0 b6_nt fo_cur fo_jpic fo_jdy fo_sn fo_s0
+fo_x0 fo_pgv fo_side fo_cb fo_jcap fo_pj fo_nj xf_j
+xf_d xf_mx xf_a xf_w xf_f0 xf_a2 xf_r0 xf_v0
+ERAM_END bm_on BM_ON bm_x bm_y ed_job bm_f e7_lk
+bm_t e7_ll B4Q_PC bm_df e7_src B4Q_PL bm_jf VQ_PL
+e7_vl e7_hx e7_hw e7_hh e7_bud vf_on vf_job vf_ux
+vf_uw vf_uy vf_uh vf_own cr_init cr_tick cr_feed fo_patch
+fo_nbr SW_HGA cj_x cj_page last_tick nx_r5 nx_r6 cam_rem
+r_left anchor_x anchor_y cmd_t GC_CMD r_hid cmd_own cmd_left
+cmd_gate cmd_redo cmd_lock anchor16 flip_wait sh_place b_place B6_RJCH
+rec_tail enu_chg enu_cutv ey_base an_hi cut_hn cut_ht st_edh
+e_tl en_cut tb_nb vm_cls vm_org vm_dvt vm_nvt vm_bk
+vm_vp vm_ov vm_ej vm_obx vm_oby vm_ox vm_oy vm_ow
+fo_ej b_w0 b_wn b_at r_nb en_last pp_t pp_rank
+pp_i b_rrows shot_hid sh_t2 n_s1 n_b1 p2_place n_pj
+wl_lo wl_hi wl_g n_t2 hc_hi DBM_SP DBM_SY SW_IA
+PL SW_YL PL_CAND PL_BS PL_BM PL_MX PL_GRP PL_NG
+PL_LS SW_CUR PAD4 PL_T1 PL_T1E PL_T2 PL_T2E PL_END
+NX_SW FC_NX st_L st_cy0 st_cymax cj_first cj_base cj_mrow
+cam_yrem cam_ystep rj_row rj_col rj_end rj_pass rj_page rj_base
+cam_lk fo_pic fo_dy fo_wpic fo_wdy fo_dirty fo_st fo_si
+edt edf SW_HRC gn_js gn_nx gn_ny gn_nf gn_no
+gn_ux gn_uy gn_uw gn_uh gn_part GN_ANY gn_rr gc_x
+gc_y gc_w gc_h gc_ox gc_oy gc_dir gc_pg BKR
+bk_res bk_set bk_dx bk_dy bk_dw bk_dh bk_dpx bk_nx
+bk_ny bk_nw bk_nh bk_np bk_nf bk_px bk_ux bk_uy
+bk_uw bk_uh bk_sl BK_ANY bk_pw bk_vl bk_vw bk_ptr
+bk_v bk_rr bk_feed bk_part bk_jt bk_k vm_mir vm_one
+tk_lset tk_lsl tk_lptr bp_req bp_in vm_tj vm_rq pv_due
+pv_sh pv_eb pv_slot pv_sb pv_ly0 pv_ly1 pv_dy0 pv_w2k
+HUD_VA3 S_START E7_BX1 E7_BX0 GUN1_DX GUN1_DY SBP_L GUN0_DX
+GUN0_DY MGP_LEFT SBP_T BB_DY0 BB_DX0
