@@ -124,7 +124,7 @@ def crates_inc(prefix: Path, out: Path, ground=None) -> None:
 
 ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py, the burst's first picture in its strip)
            "CP_CAB", "CAB_B",                         # (F8c: msx/crane.asm, tools/msxcrane.py: its first piece, its box's bottom)
-           "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0",          # the labels whose value 0 is meant (the check after the assembly)
+           "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0", "V9K", "CROWDS",         # the labels whose value 0 is meant (the check after the assembly)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
     "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
@@ -604,6 +604,12 @@ def main(argv: list[str]) -> int:
         return 2                                # at a time (the up-high slot)
     if m5cap != 2:
         print(f"M5_CAP {m5cap}: map 5's troopers {'none' if m5cap == 0 else 'one at a time'} (a lab build)", file=sys.stderr)
+    crowds = int(os.environ.get("CROWDS", "1"))     # (K3e) maps 1-2's crowd slots (msx/enemies.asm eu_xs): 1 the
+    if crowds not in (0, 1):                        # arcade's crowds (K2a, K2b), 0 release 1.0.0's caps (the Makefile's
+        print("CROWDS must be 0 or 1", file=sys.stderr)  # CROWDS, exported)
+        return 2
+    if crowds == 0:
+        print("CROWDS 0: maps 1-2's crowd slots off (release 1.0.0's caps)", file=sys.stderr)
     rbcap = int(os.environ.get("RB_CAP", "1"))  # (M6b2d) map 6's dome robots live at once (msx/far23.asm rb_room); the
     if rbcap not in (1, 2):                     # others wait in RB_PQ. Up to RB_N's 2 blocks: a cap of 4 (all 16 of the
         print("RB_CAP must be 1 or 2 (4 needs RB_N 4 on map 6: m6b2d.md)", file=sys.stderr)  # climb's appear) needs
@@ -1182,6 +1188,7 @@ def main(argv: list[str]) -> int:
         f"PC_R8MAPS:  equ {(1 << p1_map) if p1_head else 0}",
         f"M5_CAP:     equ {m5cap}",
         f"RB_CAP:     equ {rbcap}",
+        f"CROWDS:     equ {crowds}",
         f"THUG100:    equ {thug100}",
         f"RBV:        equ {rbv}",
         *([f"FF_SLOTS:   equ {ffslots}"] if any(n == 6 for n, _ in maps) else []),   # (M6b3) the fighters' stream

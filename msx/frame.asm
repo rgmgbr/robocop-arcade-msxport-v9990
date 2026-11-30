@@ -11,15 +11,21 @@ wait_tick:                      ; feed the VDP until two VBLs have passed since 
         call mapa
         call ed_idle
 wt1:
+        if V9K == 0
         ld a,(show_pending)
         or a
         jr nz,wait_tick
+        endif
         ld a,(tk_x)             ; (2 VBLs a picture at least, 3 at x_cad_set's pace: msx/far2.asm)
         add a,2
         ld c,a
         ld a,(last_tick)
         ld b,a
+        if V9K                  ; (K3e) the V9990 edition: paced by the V9990's frames (V9_VBL, its VI's count,
+        ld a,(V9_VBL)           ; msx/v9k/v9r.asm v9_irq); the V9958 shows no picture, so none to wait for
+        else
         ld a,(vbl_count)
+        endif
         sub b
         cp c
         jr c,wait_tick
@@ -47,9 +53,13 @@ tk_go:                          ; a logic tick, Z (P7: one a picture, or 2-3 whe
         call read_input
         call lift_w             ; the lifts (task_1B, before his tick: msx/lift_far.asm)
         call robocop
+        if V9K == 0             ; (K3e: the V9990 build feeds the V9958 only in wait_tick's idle time)
         call feed_step          ; (the VDP fed between the tick's stages too: the V9938's page builds,
-        call eb_update          ; the play-field objects' jobs, a command at a time)
+        endif                   ; the play-field objects' jobs, a command at a time)
+        call eb_update
+        if V9K == 0
         call feed_step
+        endif
         call en_update          ; the spawn list and the enemy's tick (task_07, task_19)
         if MAGNETS | (LAB == 85) | (LAB == 84)  ; (UX1a: MAGNETS, tools/mkrom.py --mag; F7t1h: lab 84 the magnets without the presses)
         ld a,(cpu_r8)           ; (TM1) the R800 only: on the Z80 machines map 4 has no magnets and plays as before (the
@@ -60,18 +70,26 @@ tk_go:                          ; a logic tick, Z (P7: one a picture, or 2-3 whe
         call fx_far
 tk_nm:
         endif
+        if V9K == 0
         call vpoll              ; (b6i: the van's VDP work between the long stages)
+        endif
         call fo_tick            ; the play-field objects whose picture changed (field.asm)
         call cr_tick            ; the crates (crates.asm, run from RAM)
+        if V9K == 0
         call vpoll
+        endif
         call edt                ; ED-209 (msx/ed209.asm, the far bank)
         call map_end            ; (a map without its boss yet: its end)
+        if V9K == 0
         call feed_step
+        endif
         if TAGSPR
         call tag_energy
         endif
         call shots_move
+        if V9K == 0
         call feed_step
+        endif
         call an_update          ; the props' animated cell (stage 1's police car's light)
         call camera_decide
         xor a
@@ -79,6 +97,16 @@ tk_nm:
 
 picture:                        ; the last tick's picture: RoboCop's composition, the sprites (the budget,
         call robo_frames_comp   ; the uploads, the SAT), the HUD's row, the display registers in nx_*
+        if V9K                  ; (K3e) the V9990 edition: the V9990's picture only (msx/v9k/v9r.asm v9_pic, with
+        in a,(0A8h)             ; page 0 on its RAM; this code runs from the cartridge). r_comp stays: the bullets'
+        push af                 ; logic reads it. The V9958's picture (robo_sprites' budget, uploads and table,
+        or 3                    ; pc_mask, hud_update, show_set) is gone: its screen keeps the set-up's message
+        out (0A8h),a
+        call V9R_AT+3
+        pop af
+        out (0A8h),a
+        ret
+        endif
         call robo_sprites       ; (it feeds the VDP after the budget and after his upload too)
         ld a,FAR7_BANK          ; (F5's b5) map 2's scenery pieces in front of the sprites: the set's
         call mapa               ; patterns masked where a piece is opaque (msx/pieces.asm)
@@ -88,18 +116,13 @@ picture:                        ; the last tick's picture: RoboCop's composition
         if RBV
         call rb_drain           ; (RD2) map 5's dome robots' list ended before the picture is shown (msx/isr.asm)
         endif
-        if V9K
-        in a,(0A8h)             ; (K3c, K3d) the V9990's picture first (msx/v9k/v9r.asm v9_pic) with page 0 on its RAM
-        push af                 ; (this code runs from the cartridge: no stub in RAM), then show_set
-        or 3
-        out (0A8h),a
-        call V9R_AT+3
-        pop af
-        out (0A8h),a
-        endif
         jp show_set
 
 tk_more:                        ; Z when one more tick may run before the picture, its step shown: V9938
+        if V9K                  ; (K3e) the V9990 edition: the layers take any step (no ring to wait for)
+        xor a
+        ret
+        endif
         ld a,(is9958)           ; no page being built (b_state 1-2: a burst's camera would reach the
         or a                    ; page's edge before the build and hold the game there, test90's walk
         jr nz,tm58              ; and stop on the MSX2) and the camera's page shown or built (cam_ready38:
