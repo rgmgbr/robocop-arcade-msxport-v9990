@@ -237,6 +237,10 @@ fxr1:
 
 ; --- the stage's end and the game over (the main loop, flow set): never returns
 x_flow_go:
+        if V9K
+        ld a,(cpu_r8)           ; (K3c) the V9990 test ROM: map 1 again after its end or a game over
+        jp restart              ; (msx/rsclr_far.asm: a new game's round 1)
+        endif
         ld a,(flow)
         cp FL_OVER
         jp z,fg_over
