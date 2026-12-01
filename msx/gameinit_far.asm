@@ -684,6 +684,9 @@ fo_atlas:                       ; A = an atlas's first bank, C = its VRAM addres
 
 ; --- the interrupts (msx/isr.asm)
 isr_install:                    ; IM 2: the split's line interrupt and the VBL, both ours (the BIOS's
+        if V9K                  ; (fix 2026-11-30) interrupts off from here: v9b_isr below turns the V9990's
+        di                      ; interrupts on before IM 2 is set; with interrupts on, IM 1's BIOS routine took them,
+        endif                   ; never acknowledged them, and the stack ran down (test ROM 5's crash, no keys pressed)
         ld hl,IM2_TAB           ; interrupt routine no longer runs: no H.TIMI, NEWKEY, JIFFY)
         ld de,IM2_TAB+1
         ld bc,256

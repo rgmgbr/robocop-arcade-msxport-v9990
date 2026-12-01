@@ -84,7 +84,7 @@ HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 5                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+V9_TESTID: equ 6                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
