@@ -87,7 +87,8 @@ def light_block(E, camxw):
     cam_x = camxw - 256
     x0 = E["V9_LT_XW"] + (cam_x >> 2) - cam_x
     s, p = (x0 >> 3) - 1, x0 & 7
-    return {(s + c, r): E["V9_LTB"] + p * E["V9_LTPH"] + 9 * r + c for r in range(6) for c in range(9)}
+    return {(s + c, r): E["V9_LTB"] + p * E["V9_LTPH"] + 9 * r + c if 0 < c < 8 else 0     # (M17) its edge columns:
+            for r in range(6) for c in range(9)}                                            # the back's sky name 0
 
 
 def tiles(d, vars_, data, E):
@@ -148,7 +149,7 @@ def canvas_px(d, E, layer="A"):
     light's 16 there (their names change with its phase)."""
     cv = canvas(E) if layer == "A" else Ranges([range(E["V9_CAR_PBL"], E["V9_CAR_PBL"] + 16)] if "V9_CAR_PBL" in E else [])
     if layer == "B" and "V9_LTB" in E:          # (K3v) the traffic light's block: its names change with its phase
-        cv = Ranges(list(cv.rs) + [range(E["V9_LTB"], E["V9_LTB"] + 9 * E["V9_LTPH"])])
+        cv = Ranges(list(cv.rs) + [range(E["V9_LTB"], E["V9_LTB"] + 8 * E["V9_LTPH"])])
     base = 0x7C000 if layer == "A" else 0x7E000
     out = set()
     if not len(cv):
