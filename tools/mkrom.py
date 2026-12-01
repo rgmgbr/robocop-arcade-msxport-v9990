@@ -1473,8 +1473,8 @@ def main(argv: list[str]) -> int:
             image[at:at + 2048] = map_strips[num][i * 2048:(i + 1) * 2048]
     if opl:                     # (S1ab) the OPL4's streams, linear (tools/opl4/opl4music.py), into the room
         data = opl.read_bytes() # left: empty banks, then the effects' strips' slots left, then the far banks'
-        PGT = 0x17C0            # tails; each read at A000h-B7FFh (the MSX Pico+'s rule, as the music's). The
-        if sb and len(sb) > PGT:  # pages' table at the sound bank's 17C0h (msx/opl4/player.asm OP_PGT)
+        PGT = 0x17C8            # tails; each read at A000h-B7FFh (the MSX Pico+'s rule, as the music's). The
+        if sb and len(sb) > PGT:  # pages' table at the sound bank's 17C8h (msx/opl4/player.asm OP_PGT; S1f: 11 pages)
             print(f"the sound is {len(sb)} bytes: over the OPL pages' table at {PGT:04X}h", file=sys.stderr)
             return 1
         used = set(range(CODE_BANKS)) | {labels["SND_BANK"], 255} | set(far_banks)
@@ -1501,7 +1501,7 @@ def main(argv: list[str]) -> int:
             image[b * BANK + o:b * BANK + o + n] = data[lin:lin + n]
             pages.append((b, 0xA0 + (o >> 8), 0xB8, lin))
             lin += 0x1800 - o
-        if lin < len(data) or len(pages) > 12:
+        if lin < len(data) or len(pages) > 11:
             print(f"{opl}: {len(data)} bytes, no room for them ({len(pages)} pages)", file=sys.stderr)
             return 1
         tab = b"".join(bytes((b, s0, e0, l & 0xFF, l >> 8)) for b, s0, e0, l in pages) + b"\xff"

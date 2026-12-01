@@ -32,9 +32,12 @@ anything generated in `build/`.
 - A device that runs a **Konami SCC MegaROM** (the Konami5 mapper) of **2 MiB**, in the other cartridge
   slot, as for the MSX2 edition.
 
-- Optional: an **OPL4 sound cartridge** (MoonSound or compatible). With one, the music plays on its FM as
-  the arcade's YM3812 does, and the arcade's samples on its wavetable. On a turbo R both cartridge slots
-  are already taken (the V9990 board and the game), so the OPL4 needs a slot expander.
+- Optional: an **OPL4 sound cartridge** (MoonSound or compatible) or an **OPL3 cartridge** (at the MoonSound's
+  FM ports C4h-C7h or at C0h-C3h). With one, all the music plays on its FM, as the arcade's YM3812 and the
+  YM2203's FM voices of its tunes do (the stage clear's jingle too), and on an OPL4 with wave RAM the arcade's
+  samples on its wavetable; the sound effects stay on the SCC and the PSG. It is found by its I/O ports, in any
+  slot or subslot: on a turbo R both cartridge slots are already taken (the V9990 board and the game), so it
+  goes in a slot expander.
 
 ## Tested
 

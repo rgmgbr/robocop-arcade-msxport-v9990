@@ -27,8 +27,8 @@ FM_C0:  equ 0C0h                ; (S1e) the same four at C0h-C3h: an OPL3 cartri
                                 ;   ports (opl_on 3; fm_pc)
 WV_A:   equ 07Eh                ; the wave part's register select
 WV_D:   equ 07Fh
-OP_PGT: equ 097C0h              ; the pages: bank, first address's high byte, end's, linear start (word);
-                                ; bank FFh ends (tools/mkrom.py --opl, at the sound bank's 17C0h)
+OP_PGT: equ 097C8h              ; the pages (S1f: from 97C8h, 11 at most): bank, first address's high byte, end's, linear start (word);
+                                ; bank FFh ends (tools/mkrom.py --opl, at the sound bank's 17C8h)
 
 CH_POS:  equ 0                  ; a channel (OP_CH bytes from OPLR): word, its linear position
 CH_WAIT: equ 2                  ;   bit 7 0: ticks to wait (bits 5-0); 1: an item's writes due (bits 6-4
