@@ -172,6 +172,14 @@ set ::GT_MACH {
     c C-BIOS_MSX2              44 9
     p C-BIOS_MSX2+             55 8
 }
+# (M1F500b) a disk ROM that the BIOS starts before the game: the Expert with the DDX 3.0 disk interface in slot 1 and
+# the ROM in slot 2 (tools/openmsx_game.tcl rg_fresh_go's MACHINE+@EXT), the Sony HB-F500P's case (its drive at 0-1).
+# Release 1.0.0 froze there (the disk's H.TIMI on the game's RAM; its RAM search left bank 0 at 6000h). The game
+# starts GT_DT_D s later than on the plain Expert (254 VBLs, the disk's set-up): the gate list runs map 1's walk on it
+# as on the Expert (the same keys and dumps: its own course, a smoke run with its own reference rows), and the front
+# list the front with no key, at the Expert's moments + GT_DT_D (the same pictures)
+set ::GT_DISK {d Gradiente_Expert20+@DDX_3.0 11 5}
+set ::GT_DT_D 4.239
 proc gt_seq {from to step} {
     set l {}
     for {set t $from} {$t <= $to} {incr t $step} { lappend l $t }
@@ -229,6 +237,9 @@ proc gt_jobs {list rom args} {
                 set d [expr {$l eq "g" ? [concat [gt_mv 0 {*}[gt_seq 24 60 6] 62] [gt_mv 0 [expr {100 + $::GT_H1}]]] : [gt_mv 0 {*}[gt_seq 24 84 6]]}]
                 lappend jobs [list g $rom $m ${l}_m1 m1 $s1 [gt_mv 0 130] $d 0 0 0 [concat hp_on [gt_mv 0 20 130]]]
             }
+            foreach {l m s1 s2} $::GT_DISK {
+                lappend jobs [list g $rom $m ${l}_m1 m1 $s1 [gt_mv 0 130] [gt_mv 0 {*}[gt_seq 24 84 6]] 0 0 0 [concat hp_on [gt_mv 0 20 130]]]
+            }
             foreach {l m s1 s2} $::GT_MACH { lappend jobs [list g $rom $m ${l}_m2 m2 $s2 [gt_mv 1 63] [gt_mv 1 {*}[gt_seq 48 62 2]] [gt_mv 0 24.5] 2428 0 [concat hp_on [gt_mv 1 30 63]]] }
             # (map 3's log begins in the round change into map 3: after the bonus round, F6)
             foreach {l m s1 s2} $::GT_MACH { set ::GT_B [gt_b $m]; lappend jobs [list g $rom $m ${l}_m3 m3 $s2 [gt_mv 2 82] [gt_mv 2 {*}[gt_seq 62 76 2]] [format %.1f [expr {[gt_late 40 1] + $::GT_B}]] 2528 0 [concat hp_on [gt_mv 2 41 82]]] }
@@ -257,6 +268,11 @@ proc gt_jobs {list rom args} {
         front {
             foreach {l m s1 s2} $::GT_MACH {
                 lappend jobs [list fr $rom $m ${l}_fr $s1 $::FRONT_END [dict get $::FRONT_AT $l] [dict get $::FRONT_STILL $l]]
+            }
+            foreach {l m s1 s2} $::GT_DISK {
+                set at {}; foreach t [dict get $::FRONT_AT e] { lappend at [format %.3f [expr {$t + $::GT_DT_D}]] }
+                set st {}; foreach t [dict get $::FRONT_STILL e] { lappend st [format %.3f [expr {$t + $::GT_DT_D}]] }
+                lappend jobs [list fr $rom $m ${l}_fr $s1 [expr {$::FRONT_END + $::GT_DT_D}] $at $st]
             }
         }
         rec - play {

@@ -553,7 +553,12 @@ run whose differences from the last reference are explained.
 ### The runs
 
 Tags are `<machine>_<run>`: `e` Gradiente_Expert20 (MSX2), `x` Sony_HB-F1XDJ_128K_Lite (MSX2+), `g`
-Panasonic_FS-A1GT (turbo R), `c` C-BIOS_MSX2, `p` C-BIOS_MSX2+. Each run is a freshly powered machine
+Panasonic_FS-A1GT (turbo R), `c` C-BIOS_MSX2, `p` C-BIOS_MSX2+.
+`d` Gradiente_Expert20+DDX_3.0 (M1F500b, 2026-12-01): the Expert with the DDX 3.0 disk interface in slot 1 and the
+ROM in slot 2, so that the BIOS starts a disk ROM before the game (the Sony HB-F500P's case: release 1.0.0 froze
+there). queue.tcl's GT_DISK: map 1's walk in the gate list (the Expert's keys and dumps; its game starts GT_DT_D =
+4.239 s, 254 VBLs, later, so its course is its own) and the front with no key in the front list (the Expert's
+moments + GT_DT_D). Each run is a freshly powered machine
 with random RAM (the seed), the Z80 at 3,579,545 Hz, unthrottled.
 
 **The bonus round (F6, 2026-11-18).** Round 3, the shooting bonus round (msx/far9.asm), now comes between map 2 and

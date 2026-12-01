@@ -65,13 +65,27 @@
 init:
         di
         ld sp,0F380h
+        xor a                   ; (M1F500b) the mapper's banks set, never taken from power-on: a disk ROM the
+        ld (BANK_4000),a        ; BIOS starts before this one (the Sony HB-F500P's drive at 0-1, a disk
+        inc a                   ; interface in a lower slot) looks for RAM by writing into every slot's page 1:
+        ld (BANK_6000),a        ; the DDX 3.0 writes 711Ch, our 6000h register, and left bank 0 there (the
+                                ; fixed code's second half, hud_update and time_init, read as bank 0's bytes:
+                                ; game_init came back before isr_install, a black screen). This code runs in
+                                ; 4000h-5FFFh, the BIOS having found bank 0 there; 8000h and A000h below
         ld a,0C9h               ; (M1F500) the BIOS's interrupt hooks made RET before the game takes page 3's
         ld (H_KEYI),a           ; RAM (C000h-F37Fh, zeroed at restart): a ROM the BIOS started before this one
         ld (H_TIMI),a           ; (a lower slot: the Sony HB-F500P's disk drive at 0-1) keeps its work area
-                                ; there and hooks H.TIMI, and the front's IM 1 phases (the BIOS's routine)
-                                ; would run it on our bytes. The game returns to no ROM, and from game_init
-                                ; on its own IM 2 routine takes the interrupts (no BIOS hook is called)
+        ld (H_KEYC),a           ; there and hooks H.TIMI, and the front's IM 1 phases (the BIOS's routine)
+                                ; would run it on our bytes (H.KEYC: its key scan, on a key's change). The
+                                ; game returns to no ROM, and from game_init on its own IM 2 routine takes
+                                ; the interrupts. The BIOS calls it makes: ENASLT, RSLREG and CHGCPU call no
+                                ; hook; INITXT and CHPUT (msx/guard.asm's message) run before restart wipes
+                                ; any ROM's work area
         call page2_rom
+        ld a,2                  ; (M1F500b) 8000h and A000h on banks 2 and 3, as at power-on, now that page 2
+        ld (BANK_8000),a        ; is the cartridge's (the same disk ROM may have written there too)
+        inc a
+        ld (BANK_A000),a
         call rom_guard          ; (a device that holds less than the 2 MiB: a message, msx/guard.asm)
         call cpu_detect         ; (a turbo R: this code into its RAM, the game on the R800)
         ld a,(cpu_r8)
