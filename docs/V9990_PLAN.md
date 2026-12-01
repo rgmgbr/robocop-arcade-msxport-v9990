@@ -45,6 +45,11 @@ code's; the arcade's rounds are: 1 = map 1, 2 = map 2, 3 and 6 = the shooting bo
 
 ## The crowds over 16 sprites a line
 
+**The user's choice (2026-11-30), from K4b's previews (build/v9k/previews_k4b/street_index.png): (b).** After the
+re-cut, the overflow on a line over 16 is drawn into layer A, with layer A's 15-colour bank fitted per scene to the
+scenery and those objects (K4b's worst street picture: the objects at mean dE 11.2, the scenery 0.1). The whole
+map is measured first; where the scenery would visibly lose colour, (c) applies there: those objects left out.
+
 The arcade passes 16 cells on a line in 17.0 / 27.2 / 45.5 % of the frames of maps 2 / 3 / 5 (up to 36 on one
 line), and in at most 1.6 % elsewhere; map 5 passes 125 cells in 1.85 % of its frames (V: study [A]). The bosses,
 the bonus rounds and the maps' later parts are unmeasured (I). With no caps and no flicker, the means are, in this
