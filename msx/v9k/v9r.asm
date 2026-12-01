@@ -29,6 +29,7 @@ ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
 ED_FACE:   equ tc_slot+5
 ED_GF:     equ tc_slot+13
+ED_FL:     equ tc_slot+19       ; (K3v) its hit's flash ticks (msx/ed209.asm ex_fl: two a hit)
 ED_SM:     equ tc_slot+46       ; (K3f) its smoke's frame 1-4 (+$43; 0 none: msx/ed209.asm ex_sm)
 VBM_ON:     equ ERAM_END+2       ; (K3f) the crates' explosion (msx/boom.asm, ED-209's bytes before it comes): 2 shown
 VBM_X:      equ ERAM_END+3       ; word: its box's map x
@@ -1806,6 +1807,12 @@ ocr4:   pop de
 obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over its body
         or a
         ret z
+        ld hl,0                 ; (K3v) its hit's flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit):
+        ld a,(ED_FL)            ; the green records, V9_EDFL - V9_ED_BASE on (tools/v9k/mkv9game.py)
+        or a
+        jr z,oe0
+        ld hl,V9_EDFL-V9_ED_BASE
+oe0:    ld (edfo),hl
         ld hl,(ED_X)
         ld a,h
         or l
@@ -1846,6 +1853,8 @@ obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over 
         ld l,c
         ld h,0
         ld de,V9_SM_BASE
+        add hl,de
+        ld de,(edfo)
         add hl,de
         call ent_rec
         pop hl
@@ -1904,6 +1913,8 @@ oe1:    ld hl,(ax16)            ; the gun's anchor
         ld h,0
         ld de,V9_EDG_BASE
         add hl,de
+        ld de,(edfo)
+        add hl,de
         call ent_rec
         pop hl
         ld (ay16),hl
@@ -1919,6 +1930,8 @@ oe_body:
         ld l,a
         ld h,0
         ld de,V9_ED_BASE
+        add hl,de
+        ld de,(edfo)
         add hl,de
         jp ent_rec
 

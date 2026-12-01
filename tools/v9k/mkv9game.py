@@ -271,6 +271,22 @@ def main(argv):
         for face in (0, 1):
             en_tab.append(P.record(mxc06_cells(enemy_ents(prog, L32(0x3BB9E + 4 * k), bool(face), 4), 0, 0)[::-1]))
     sm_dy = [s16(struct.unpack_from(">H", prog, 0xBF40 + 2 * (f + 1))[0]) for f in range(8)]   # by body frame 1-8
+    # (K3v) ED-209's hit flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit; K3s's REA): its body, gun
+    # and smoke green, laid out as ENTAB's ED_BASE to SM_BASE + 8 (the records between them repeated), so that a flash's
+    # record is the normal one + EDFL - ED_BASE (msx/v9k/v9r.asm obj_ed while ex_fl); in ENTAB after everything else
+    assert gun_base == ed_base + 16 and eb_base == gun_base + 6
+    ed_g = []
+    for f, at in enumerate(ed_fs, 1):
+        for face in (0, 1):
+            ed_g.append(P.record(green(mxc06_cells(enemy_ents(prog, at, bool(face), ED_PAL), 0, 0)[::-1])))
+    for k in range(3):
+        for face in (0, 1):
+            ed_g.append(P.record(green(mxc06_cells(enemy_ents(prog, L32(ED_GUNS + 4 * k), bool(face), ED_PAL), 0, 0)[::-1])))
+    ed_g += en_tab[eb_base:sm_base]
+    for k in range(4):
+        for face in (0, 1):
+            ed_g.append(P.record(green(mxc06_cells(enemy_ents(prog, L32(0x3BB9E + 4 * k), bool(face), 4), 0, 0)[::-1])))
+    assert len(ed_g) == sm_base + 8 - ed_base
     # (K3k) the enemies' bullets by their direction (task_14 $73A2: $3893E by type, then by proj_dirs' picture +$12
     # ($70D2 + 12d + 8: 1 across, 2-4 the slopes, 5 down), flips +$14 X, +$15 Y; one cell, palette 4, centred):
     # types 0-2 (the gunmen's: $169, $168, $16A) and type 5 (ED-209's shells: $6A8, $6A6, $6A7, $6A5), 16 each
@@ -401,10 +417,10 @@ def main(argv):
     robo_v = [v for v in robo_tab if v != 0xFFFF]
     order = (cr_recs + [en_tab[i] for i in range(eb_base, len(en_tab))] + [en_tab[i] for i in own_pv] + robo_v +
              [en_tab[i] for i in range(ed_base, eb_base)] + list(en_tab[:ed_base]) + body_tab +
-             [v for v in robo_g if v != 0xFFFF] + body_g)
+             [v for v in robo_g if v != 0xFFFF] + body_g + ed_g)            # (K3v) ED-209's flash's keys last
     names = ["crates"] * len(cr_recs) + ["bullets+shots"] * (len(en_tab) - eb_base) + ["enemies"] * len(own_pv) + ["RoboCop"] * len(robo_v) + \
         ["ED-209"] * (eb_base - ed_base) + ["enemies (other palette)"] * ed_base + ["bodies"] * len(body_tab) + \
-        ["his flash"] * (len(robo_v) + len(body_g))
+        ["his flash"] * (len(robo_v) + len(body_g)) + ["ED-209's flash"] * len(ed_g)
     for rid, nm in zip(order, names):
         r = recs[rid]
         for k in range(r[0]):
@@ -620,6 +636,8 @@ def main(argv):
     # (K3v) ED-209's hit flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit; K3s's REA): its body, gun
     # and smoke green, laid out as ENTAB's ED_BASE to SM_BASE + 8 (the records between them repeated), so that a flash's
     # record is the normal one + EDFL - ED_BASE (msx/v9k/v9r.asm obj_ed while ex_fl); their keys last
+    lab["EDFL"] = len(en_tab)                                     # (K3v) ED-209's flash (ed_g)
+    en_tab += ed_g
     ent = b"".join(struct.pack("<H", v) for v in en_tab)          # the enemies' pictures: bank 1 on, whole banks
     assert len(ent) <= 2 * BANK, f"ENTAB {len(ent)} bytes"
     lab["ENTAB_B"] = 1
