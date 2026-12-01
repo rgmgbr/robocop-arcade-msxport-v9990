@@ -45,7 +45,8 @@ HARD = re.compile(
     r'(?i)\b(vdp_(data|ctrl|pal|ind|busy|wait|cmd|cmd_go|issue)|wrreg|vram_ati?|outi(_b|64|32|16)?|otir|otdr|outd|'
     r'inir|indr|band_(cut|next|fast|grow)|cmd_(kick|stopg?|page|go)|feed_(step|one)|issue_tile(_m)?|tc_(get|load)|'
     r'pump|vpoll|vaddr|vm_copy|fx_hmmv|gn_copy|gc_go|show_set|col_(start|now)|v58_\w+|v38_\w+|line_addr|satf|sb_\w+|'
-    r'sw_\w+|en_rows|robo_rows|rs_upload|en_upload|scan_bands|pv_gcopy|pv_cache|iv_spr)\b')
+    r'sw_\w+|en_rows|robo_rows|rs_upload|en_upload|scan_bands|pv_gcopy|pv_cache|iv_spr|'
+    r'v_(oc|od|ocd|op|ic|otd|ind|otp|busy|wait|jwait|cmd|jcmd|wrreg|vat|jvati))\b')   # (K10a: msx/v9k/fvmac.inc)
 PORT = re.compile(r'(?i)\b(out|in)\b[^;]*\(\s*(0?9[89ab]h|#9[89ab]|\$9[89ab]|0x9[89ab])\s*\)')
 PORTC = re.compile(r'(?i)\b(out|in)\b[^;]*\(c\)')
 SOFT = re.compile(r'(?i)\b(\w*job\w*|\w*_pic\w*|pv_\w+|cg_hold|cg_hld|cam_ready38|camv_rdy_w|cya_held|tk_more|st_edh|'

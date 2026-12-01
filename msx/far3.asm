@@ -4,6 +4,7 @@
 ; set-up (msx/game.asm restart), with its own interrupt routine; its helpers are copies of
 ; msx/far2.asm's (each far bank its own: they cannot call each other).
         include "main_labels.inc"
+        include "v9k/fvmac.inc"
         org FAR_AT
 j_front:     jp x_front
 j_map_end_far: jp x_map_end    ; (the tick: a map without its boss yet, msx/frame.asm map_end)
@@ -17,7 +18,7 @@ fx_vbl:                         ; the next VBL (the interrupt routine counts the
         ld c,a
 fv1:
         push bc
-        call vdp_busy
+        v_busy
         pop bc
         ld a,(vbl_count)
         cp c
@@ -61,7 +62,7 @@ fx_go:
         ld a,1
         ld (fx_cmd+9),a         ; NX = 256
         ld hl,fx_cmd
-        jp vdp_cmd
+        v_jcmd
 fx_clr:
         ld hl,fx_cmd
         ld b,15
@@ -121,18 +122,18 @@ td_row:                         ; DE = the page line, C = x / 2, B = the width, 
         push bc
         ld a,(fx_addr+2)
         di
-        out (VDP_CTRL),a        ; the reading address
+        v_oc                    ; the reading address
         ld a,08Eh
-        out (VDP_CTRL),a
+        v_oc
         ld a,l
-        out (VDP_CTRL),a
+        v_oc
         ld a,h
         and 03Fh
-        out (VDP_CTRL),a
+        v_oc
         ei
         ld hl,TXT_BUF
         ld c,VDP_DATA
-        inir
+        v_ind
         pop bc
         pop hl                  ; HL -> the text, DE -> the buffer
         push bc
@@ -175,11 +176,11 @@ tdr_w:
         ld hl,(fx_addr)
         ld a,(fx_addr+2)
         di
-        call vram_at
+        v_vat
         ei
         pop hl
         ld c,VDP_DATA
-        otir
+        v_otd
         ret
 line_addr:                      ; DE = a page line (0-1023), C = x / 2 -> A = A16-A14, HL = A13-A0
         ld a,e                  ; (BC, DE kept)
@@ -240,6 +241,9 @@ fc_line:                        ; A = a line: black in page 1 (the front's scree
 ; attack or jump starts. Returns with the display off, IM 1 and the variables it used zeroed.
 x_front:
         di
+        if V9K                  ; (K10a) the V9990 in B1 (msx/v9k/v9front.asm): the front's pages on its output
+        call FV_INIT
+        endif
         ld a,SND_BANK           ; the sound's state and chips (the intro story's tune; under B800h here:
         call map8               ; the MSX Pico+ rule)
         call snd_init
@@ -255,32 +259,32 @@ fr1:
         ld a,(hl)
         cp 0FFh
         jr z,fr2
-        out (VDP_CTRL),a
+        v_oc
         inc hl
         ld a,(hl)
-        out (VDP_CTRL),a
+        v_oc
         inc hl
         jr fr1
 fr2:
         ld a,(RG9SAV)
         or 080h                 ; 212 lines, the machine's own 50/60 Hz
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+9
-        out (VDP_CTRL),a
+        v_oc
         xor a
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+16
-        out (VDP_CTRL),a        ; R#16 = 0
+        v_oc                    ; R#16 = 0
         ld b,32
 fr3:
         xor a                   ; (the palette black)
-        out (VDP_PAL),a
+        v_op
         djnz fr3
         ei
         ld de,0                 ; the whole VRAM black (an NY of 0: 1,024 lines), before the pictures
         ld bc,0*256+000h
         call fx_hmmv
-        call vdp_wait
+        v_wait
         call fr_title           ; (the title into page 0, the port's credit under it)
         ld hl,tx_port1
         ld de,0
@@ -299,7 +303,7 @@ fr3:
         call kb_map
 fe0:
         ld bc,06201h
-        call wrreg              ; the display on
+        v_wrreg                 ; the display on
         ld a,(front_mode)       ; (a press in the demo: the story at once)
         or a
         jp nz,fr_go
@@ -424,17 +428,22 @@ fr_go:
 fr_out:
         di                      ; the start: the display off, no line interrupt, IM 1, the inputs as at
         ld bc,02201h            ; power-on
-        call wrreg
+        v_wrreg
         di
         ld a,006h               ; R#0: G4 without IE1 (the BIOS's routine would not acknowledge FH)
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+0
-        out (VDP_CTRL),a
+        v_oc
         ld a,SND_BANK           ; the chips silent now: without the front's routine nothing would update
         call map8               ; them till the game's set-up (a tune's notes and noise held meanwhile)
         call snd_init
         ld a,SPR_BANK           ; (the SCC's registers away from B800h-BFFFh: the MSX Pico+)
         call map8
+        if V9K                  ; (K10a) the V9990's frame interrupt off, then P1 and map 1's data again (the front's
+        ld a,FAR30_BANK         ; pages took its patterns): msx/v9k/v9boot.asm v9b_fend (fx_far: FAR3 back)
+        ld hl,FAR_AT+6
+        call fx_far
+        endif
         im 1
         xor a
         ld (isr_own),a          ; (the BIOS's routine again: vdp_busy puts R#15 back to 0)
@@ -462,7 +471,7 @@ fr_title:                       ; the picture (blob TITLE, 27,136 bytes) into pa
         xor a
         ld h,a
         ld l,a
-        call vram_at
+        v_vat
         ei
         ld a,TITLE_BANK
         ld e,4                  ; (banks)
@@ -478,7 +487,7 @@ z2ft1:
 z2ft2:
         ld bc,VDP_DATA          ; (B = 0: 256 bytes an OTIR)
 ft3:
-        otir
+        v_otd
         dec d
         jr nz,ft3
         pop af
@@ -506,7 +515,7 @@ zje1:
         sub c
         ret p
         push bc
-        call vdp_busy
+        v_busy
         pop bc
         jr zje1
 zj_slot:                        ; A = a load's VBLs on the Z80 at 60 Hz, B the R800's, C the Z80's at 50 Hz (the plain
@@ -654,7 +663,7 @@ fs_slide:                       ; HL -> the steps (a count, its 15-byte commands
 fsl1:
         push bc
         push hl
-        call vdp_cmd
+        v_cmd
         pop hl
         ld bc,15
         add hl,bc
@@ -662,7 +671,7 @@ fsl1:
 fsl2:
         djnz fsl1
         push hl
-        call vdp_wait
+        v_wait
         ld a,(STY_STEP)          ; (the page this step drew: page 0 the even steps')
         ld (STY_PAGE),a
         rrca
@@ -739,11 +748,11 @@ fg1:
         push hl
         call line_addr
         di
-        call vram_at
+        v_vat
         ei
         pop hl
         ld bc,4*256+VDP_DATA
-        otir
+        v_otd
         pop bc
         inc de
         djnz fg1
@@ -807,7 +816,7 @@ fr_waitz:                       ; (R6b) fr_wait for one VBL, the job unpacked ti
         ld a,(vbl_count)
         ld c,a
         push bc
-        call vdp_busy
+        v_busy
         rrca
         jr c,frz1
         pop bc
@@ -870,7 +879,7 @@ bp_screen:
         ld de,256               ; (page 1 black, then the picture from line BP_TOP; an NY of 0 would be
         ld bc,212*256+000h      ; 1,024 lines: test54 lost the title and the story's pictures so)
         call fx_hmmv
-        call vdp_wait
+        v_wait
         ld c,1                  ; (R6: blob BPP packed, BP_LINES lines: tools/zxpics.py; R6b: msx/far15.asm's job 1)
         ld hl,zj_new
         call zj_far
@@ -1002,11 +1011,11 @@ bpu1:
         add hl,de
         di
         ld a,1
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+16
-        out (VDP_CTRL),a
+        v_oc
         ld bc,00E00h+VDP_PAL
-        otir
+        v_otp
         ei
         ret
 bp_type:                        ; HL -> a text (as fs_type's), C = VBLs a glyph: drawn over the picture
@@ -1107,25 +1116,25 @@ bpr1:
         ld c,a
         call line_addr          ; A, HL: the row's address
         di
-        out (VDP_CTRL),a
+        v_oc
         ld a,08Eh
-        out (VDP_CTRL),a
+        v_oc
         ld a,l
-        out (VDP_CTRL),a
+        v_oc
         ld a,(BP_DIR)
         or h
         and 07Fh
-        out (VDP_CTRL),a
+        v_oc
         ei
         pop hl
         ld bc,4*256+VDP_DATA
         ld a,(BP_DIR)
         or a
         jr nz,bpr2
-        inir
+        v_ind
         jr bpr3
 bpr2:
-        otir
+        v_otd
 bpr3:
         pop bc
         inc de
@@ -1135,26 +1144,26 @@ bpr3:
 fs_pal:                         ; HL -> 32 palette bytes
         di
         xor a
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+16
-        out (VDP_CTRL),a
+        v_oc
         ld bc,02000h+VDP_PAL
-        otir
+        v_otp
         ei
         ret
 fs_flash:                       ; a VBL of (230, 230, 230) everywhere: all 16 entries (6, 6, 6)
         call fx_vbl
         di
         xor a
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+16
-        out (VDP_CTRL),a
+        v_oc
         ld b,16
 ffl1:
         ld a,066h
-        out (VDP_PAL),a
+        v_op
         ld a,006h
-        out (VDP_PAL),a
+        v_op
         djnz ffl1
         ei
         ret
@@ -1162,13 +1171,13 @@ fs_dark:                        ; the next VBL black (the palette), pages 0-1 cl
         call fx_vbl
         di
         xor a
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+16
-        out (VDP_CTRL),a
+        v_oc
         xor a
         ld b,32
 fdk1:
-        out (VDP_PAL),a
+        v_op
         djnz fdk1
         ei
         ld (STY_STEP),a
@@ -1181,7 +1190,7 @@ fdk1:
         ld de,256
         ld bc,212*256+000h
         call fx_hmmv
-        jp vdp_wait
+        v_jwait
 
 ; --- the attract's film (blobs FILM1, FILM2 at 8000h, tools/msxfilm.py: the arcade's frames 1040-1636 one by
 ; one): RoboCop's holster opening and his hand drawing the gun on page 1, the gun rising and firing and
@@ -1238,20 +1247,20 @@ ffm3:
         push hl
         ex de,hl
         di
-        call vram_at
+        v_vat
         ei
         pop hl
         ld b,(hl)
         inc hl
         ld c,VDP_DATA
-        otir
+        v_otd
         jr ffm0
 ffm4:
         dec a
         jr nz,ffm5
         call ffm_wait
         push hl
-        call vdp_cmd
+        v_cmd
         pop hl
         ld de,15
         add hl,de
@@ -1297,7 +1306,7 @@ ffm8:
         jp ffm0
 ffm_wait:
         push hl
-        call vdp_wait
+        v_wait
         pop hl
         ret
 
@@ -1320,13 +1329,13 @@ sn_step:                        ; (BEST PLAYERS, each VBL) 256 bytes of page 2's
         and 3
         or 4
         di
-        call vram_at
+        v_vat
         ei
         ld de,(NZ_RND)
         ld b,0
 nzs1:
         call sn_rnd
-        out (VDP_DATA),a
+        v_od
         djnz nzs1
         ld (NZ_RND),de
         xor a
@@ -1387,9 +1396,9 @@ nzw2:
 sn_greys:                       ; B entries from A, each a grey of level C + 0-3 (7 at most)
         ld de,(NZ_RND)
         di
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+16
-        out (VDP_CTRL),a        ; R#16 = A
+        v_oc                    ; R#16 = A
 ngr1:
         ld a,c                  ; (level 0: black)
         or a
@@ -1416,16 +1425,16 @@ ngr2:
         ld a,7
 ngr3:
         or h
-        out (VDP_PAL),a         ; (R << 4 | B, G)
+        v_op                    ; (R << 4 | B, G)
         ld a,l
-        out (VDP_PAL),a
+        v_op
         djnz ngr1
         ei
         ld (NZ_RND),de
         ret
 lg_prep:                        ; (the title's start) page 1: the logo alone, page 0's lines 36-91
         ld hl,lg_cmd
-        jp vdp_cmd
+        v_jcmd
 lg_cmd:                         ; HMMM: page 0's lines 36-91 to page 1's
         dw 0,36,0,256+36,256,56
         db 0,0,0D0h
@@ -1460,7 +1469,7 @@ flg1:
         ld de,256
         ld bc,212*256+000h
         call fx_hmmv
-        call vdp_wait
+        v_wait
         xor a
         ret
 lg_faces:                       ; the logo's faces (the title's entries 2, 3, 5, 6, 7): C 0 black, else
@@ -1499,13 +1508,16 @@ fr_isr:                         ; IM 2 with the front's routine at ISR_RAM (the 
         xor a                   ; (F13c: no palette write queued; the map's RAM held a game's)
         ld (FR_PQN),a
         ld a,FR_R19S            ; R#19: the effects' last refill (msx/sound.asm pcm_schf)
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+19
-        out (VDP_CTRL),a
+        v_oc
         ld a,016h               ; R#0: G4, IE1 (the effects' line interrupts)
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+0
-        out (VDP_CTRL),a
+        v_oc
+        if V9K                  ; (K10a) the V9990's frame interrupt: the front's clock (fisr_rom)
+        call FV_VION
+        endif
         ei
         ret
 fisr_rom:                       ; (run at ISR_RAM) a line interrupt: the effects' refill; the VBL: its
@@ -1534,6 +1546,7 @@ fis0:
         in a,(VDP_CTRL)         ; S#0: acknowledges VBLANK
         rlca
         jr nc,fis1
+        if V9K == 0             ; (K10a: the V9990 edition does these at the V9990's frame, fv_vbl)
         ld a,(FR_R2)            ; R#2: the page to show (the story's slides)
         out (VDP_CTRL),a
         ld a,080h+2
@@ -1554,9 +1567,19 @@ fis0:
 fis2:
         ld hl,vbl_count
         inc (hl)
+        endif
         call pcm_vbl_go
         call snd_isr
 fis1:
+        if V9K                  ; (K10a) the V9990's frame (its VI): the front's clock, the page it shows, the palette
+        in a,(066h)             ; queued (msx/v9k/v9front.asm fv_vbl); the V9958's frame keeps the sound and the effects'
+        rrca                    ; lines
+        jr nc,fis9
+        ld a,1
+        out (066h),a
+        call FV_VBL
+fis9:
+        endif
         pop hl
         pop de
         pop bc

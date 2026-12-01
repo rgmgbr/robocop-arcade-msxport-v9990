@@ -612,3 +612,23 @@ SPR0:      equ 4               ; the shots' first attribute (the tag has 0-3: it
 SPR0:      equ 0
         endif
 
+; (K10a) the front on the V9990: msx/v9k/v9front.asm (FAR32), copied by msx/v9k/v9boot.asm at every restart into
+; MAPRAM's part that only the play uses (C700h-CAFFh: FF_*, the crowds, maps 2-7's tables, all set by x_game_init
+; after the front), called through msx/v9k/fvmac.inc's macros
+FV_AT:     equ 0C700h
+FV_LEN:    equ 0400h
+FV_CTRL:   equ FV_AT
+FV_DATA:   equ FV_AT+3
+FV_PAL:    equ FV_AT+6
+FV_STAT:   equ FV_AT+9
+FV_OTIRD:  equ FV_AT+12
+FV_INIRD:  equ FV_AT+15
+FV_OTIRP:  equ FV_AT+18
+FV_BUSY:   equ FV_AT+21
+FV_WAIT:   equ FV_AT+24
+FV_CMD:    equ FV_AT+27
+FV_WRREG:  equ FV_AT+30
+FV_VRAMAT: equ FV_AT+33
+FV_INIT:   equ FV_AT+36
+FV_VION:   equ FV_AT+39
+FV_VBL:    equ FV_AT+42
