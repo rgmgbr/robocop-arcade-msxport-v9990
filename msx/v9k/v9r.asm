@@ -243,55 +243,7 @@ v9_stop:                        ; (restart, interrupts off) the V9990's interrup
         ld (v9_ready),a
         ret
 
-v9_round:                       ; (isr_install, interrupts off) the round's first picture: the cache empty, the
-        xor a                   ; (K3k) no punch's spark at a round's start (player_vars zeroes $FFB26D; and the
-        ld (pk_f),a             ; power-on RAM)
-        ld (pk_vis),a
-        ld hl,KEYMAP            ; rings filled at the camera, the display and the interrupts on
-        ld de,KEYMAP+1
-        ld bc,V9_NKEY+4
-        ld (hl),0
-        ldir
-        ld hl,SLOTKEY
-        ld de,SLOTKEY+1
-        ld bc,512-1
-        ld (hl),0FFh
-        ldir
-        ld hl,SLOTPIC
-        ld de,SLOTPIC+1
-        ld bc,255
-        ld (hl),0FEh
-        ldir
-        ld hl,RING_F
-        ld de,RING_F+1
-        ld bc,127
-        ld (hl),0FFh
-        ldir
-        ld hl,HUDL
-        ld de,HUDL+1
-        ld bc,4*V9_NBLK-1
-        ld (hl),0FFh
-        ldir
-        xor a                   ; (K3e) the HUD's table part built again
-        ld (hud_ok),a
-        ld (hurt9),a            ; (T14) no hit flash in the round's first picture (hurt9 held the power-on RAM's byte)
-        ld (lt_nx),a            ; (K3v) no traffic light's block (the power-on RAM's bytes)
-        ld (lt_on),a
-        ld (lt_ph),a
-        ld hl,HUDP
-        ld de,HUDP+1
-        ld bc,V9_NBLK
-        ld (hl),0
-        ldir
-        ld hl,VARS9
-        ld de,VARS9+1
-        ld bc,12
-        ld (hl),0
-        ldir
-        xor a
-        ld (hand),a
-        ld (v9_ticks),a
-        ld (v9_ticks+1),a
+v9_round:                       ; (isr_install, interrupts off; K3v: msx/v9k/v9boot.asm v9b_rclr cleared its state first) the round's first picture: the cache empty, the
         ld a,(sh_8)
         ld (cur8),a
         call cam_regs
