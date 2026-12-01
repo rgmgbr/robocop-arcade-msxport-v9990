@@ -2042,6 +2042,11 @@ pqk:
 ; there) it reads S#0 as the split's routine does.
 pcm_isr_rom:
         push af
+        if V9K                  ; (K3i) the V9990's interrupt (P#6 VI or HI) first, as msx/isrfar.asm isr8_rom: without it a
+        in a,(066h)             ; V9990 flag that came while ISR_RAM held this routine was never cleared, and its /INT
+        and 3                   ; brought the R800 straight back here (two V9958 reads and RETI, a loop): about 17 ms of
+        jp nz,V9_DISP           ; each picture's 49 on map 1 with the crowds on (K3i's PC samples), and the HUD's swaps late
+        endif
         push bc
         push de
         push hl
@@ -2079,8 +2084,10 @@ pis_ei:
         ei
         reti
 PCM_ISR_LEN: equ $-pcm_isr_rom
+        if V9K == 0             ; (K3i: the V9990 edition runs on the R800 only, never through the Z80 turbo's stubs)
         if (pis_s1-pcm_isr_rom-14) | (pis_ei-pcm_isr_rom-TB_PCEI)
         error "msx/sound.asm: the Z80 turbo's stub (msx/cold_far.asm x_tb_isr) no longer fits pcm_isr_rom"
+        endif
         endif
         if PCM_ISR_LEN > PCM_ISR_MAX
         error "msx/sound.asm: pcm_isr_rom past PCM_ISR_MAX (msx/equ.inc): the stack lies above it"
