@@ -2039,7 +2039,29 @@ obj_spark:                      ; (K3k) his punch's spark (player_spark $19260: 
         ret z
         ld hl,(pk_x)
         ld de,(pk_y)
-        call anchor
+        bit 3,a                 ; (K3n) his shot spent by a hit (sk_put's CBh): one step on, where the arcade drew it
+        jr z,osk1               ; last (shot_vel3's whole parts by its code: within a pixel)
+        push de
+        push hl
+        ld a,(sk_c)
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,shot_vel3+1
+        add hl,de
+        ld a,(hl)
+        inc hl
+        inc hl
+        ld c,(hl)
+        pop hl
+        call add_signed
+        ex (sp),hl
+        ld a,c
+        call add_signed
+        ex de,hl
+        pop hl
+osk1:   call anchor
         ld hl,V9_EB_BASE+8
         jp ent_rec
 

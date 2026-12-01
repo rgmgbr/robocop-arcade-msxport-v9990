@@ -711,16 +711,16 @@ pks1:   add hl,de
         pop af
         ret
 
-sk_put:                         ; (K3n) IX = his spent shot (weapons 0, 1), A = pk_f: shot_spark $1146A's picture, $167
-        push hl                 ; at the shot's place for one tick: the next tick's after a hit (A = 83h: the arcade's
-        ld (pk_f),a             ; objects spend it before task_0d, which shows it again two ticks after its last
-        ld l,(ix+2)             ; picture), the one after on the street (C3h: shot_fly draws it, then probes)
-        ld h,(ix+3)
+sk_put:                         ; (K3n) IX = his spent shot (weapons 0, 1), A = pk_f: shot_spark $1146A's picture, $167,
+        ld (pk_f),a             ; for one tick two ticks after the tick it is spent (MAME: the arcade draws it that
+        ld l,(ix+2)             ; tick, then spends it): on the street at its place (C3h), after a hit one step on
+        ld h,(ix+3)             ; (CBh: the port tests the hit before the move; msx/v9k/v9r.asm obj_spark); HL lost
         ld (pk_x),hl
         ld l,(ix+5)
         ld h,(ix+6)
         ld (pk_y),hl
-        pop hl
+        ld a,(ix+0)
+        ld (sk_c),a
         ret
 
 pk_tick:                        ; (K3k) player_spark $19260, in his task after his frame (before the objects' tick,
@@ -880,7 +880,7 @@ sth3:
         cp 8
         jr z,sth_w2
         if V9K
-        ld a,83h                ; (K3n) its spark the next tick (shot_spark $1146A)
+        ld a,0CBh               ; (K3n) its spark two ticks on, one step further (shot_spark $1146A)
         call sk_put
         endif
         ld (ix+0),0FFh          ; the shot is spent (weapon 0), one shot less on the screen

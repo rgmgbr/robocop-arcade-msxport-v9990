@@ -879,7 +879,7 @@ ehs1:
         ld a,01Dh               ; (obj_step3 on the armoured: sound $1D)
         call sfx
         if V9K
-        ld a,83h                ; (K3n) its spark the next tick (shot_spark)
+        ld a,0CBh               ; (K3n) its spark two ticks on, one step further (shot_spark)
         call sk_put
         endif
         ld (ix+0),0FFh          ; the shot spent
