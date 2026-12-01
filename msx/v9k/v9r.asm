@@ -499,16 +499,30 @@ cq_all:                         ; the window's columns not in the rings into COL
         ld hl,(camxw)           ; layer A: world columns x/8 - 1 to x/8 + 34
         ld ix,RING_F
         ld bc,V9_FC_C0*256+V9_FC_N
+        ld d,36
         ld a,V9P_BANK+V9_FC_B
         call cq_layer
         ld a,080h
         ld (cqf),a
-        ld hl,(tmpw)
+        ld d,36                 ; (F16) while the police car is shown (car_nx: the last picture's), layer B's view is layer
+        ld a,(car_nx)           ; A's x + V9_CAR_K8 columns (obj_car), past the back's own: its columns queued too (T16's
+        or a                    ; v9check, whole columns of layer B wrong at the first walk; hidden by layer A there)
+        jr z,cqa1
+        ld a,(nxreg+1)
+        ld hl,nxreg+3
+        sub (hl)
+        add a,V9_CAR_K8
+        and 03Fh
+        cp 32
+        jr nc,cqa1
+        add a,d
+        ld d,a
+cqa1:   ld hl,(tmpw)
         ld ix,RING_B
         ld bc,V9_BC_C0*256+V9_BC_N
         ld a,V9P_BANK+V9_BC_B
 cq_layer:                       ; HL = the layer's world x, IX = its ring, B = its first column, C = its columns,
-        ld (recb),a             ; A = its first bank
+        ld (recb),a             ; A = its first bank, D the columns walked from x/8 - 1 (F16; 36 the window's)
         srl h
         rr l
         srl h
@@ -516,7 +530,7 @@ cq_layer:                       ; HL = the layer's world x, IX = its ring, B = i
         srl h
         rr l
         dec l
-        ld h,36
+        ld h,d
 cq1:    ld a,l
         sub b
         jr c,cq_next
