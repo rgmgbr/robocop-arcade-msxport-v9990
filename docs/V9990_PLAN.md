@@ -518,3 +518,33 @@ with lab keys, A every 5 s from 220 s). Previews: build/v9k/previews_k3j (index.
   previews_k3j/shots.png): his frames, places and the shots' pictures match. **Not checked yet:** the other weapons and
   aims, every enemy's bullets by angle (muzzle, first place, path), the bike's pictures and crash (it comes late in the
   port, above), the explosions of every kind, the punch's spark, the grenades: each needs a MAME course to its moment.
+### K3k: map 1's pictures against the arcade, the user's list; test ROM 12 (2026-12-01)
+
+Sources added by K3k: **[K3k]** build/archive/k3k/k3k.md; the runs SP/v9k/k3k_g (gtC: the gate's m1 keys, the course
+of K3j's MAME run b, bursts at ticks 0-13, 169-177, 367-393; gtI/stI no key 90/60 s; gtL the long course 115 s; gtX
+a CHEAT=1 INVULN=1 lab of test 12 to ED-209's fight); previews build/v9k/previews_k3k (index.png: MAME | V9990).
+- **V [K3k], the enemies' bullets were drawn by their direction as if it were a kind:** obj_bullets took eb_tab's +1
+  (the direction 0-15, msx/bullets.asm) as the V9958's kind: 9 of 16 directions showed another picture, 9-13 none, the
+  spark (+12) the bullet, the grenade's frames 16-19 two wrong and two missing. Fixed: the arcade's own pictures by
+  direction (task_14 $73A2: $3893E by type, then proj_dirs' picture +$12 and flips +$14/+$15): types 0-2 $169 across,
+  $168 the slopes, $16A down; type 5 (ED-209's shells) $6A8 across and the shallow slope, $6A6, $6A7, $6A5 down; the
+  spark $167 (but type 6); the grenade by +1 - 16.
+- **V [K3k], weapon 1's shots** (the three-way gun, map 1's pickup) are cells $150-$154 by direction (shot_frames
+  $1583E[1]), mirrored X on the left half, Y on the lower (MAME: $151 X, $153 Y); the port drew the pistol's. Fixed
+  (records by direction, the shot's code 16-31). Not seen in a run (no course picks the gun up).
+- **V [K3k], his punch's spark:** punch_spark_at ($5BBA, from obj_step4 $5570 and solid_punch $1A618) puts it at his
+  fist's box's centre 12 px further on his side (x +- 31, y - 45 or crouched - 34); player_spark ($19260, his task)
+  shows $167 palette 4 for 4 ticks. MAME (same keys): the punch at 170, the spark 171-174; the port the same 4
+  pictures with the course's one-tick lead, at the same place (previews_k3k/6_punch_spark.png). V9K only (the MSX2
+  edition keeps the user's "no hit sparks" of 2026-11-14).
+- **V [K3k], the police car** ($19: 12 cells of palette 5, the light $4DA/$4DB/$4DC/$4DB of palette 4) drawn as a prop
+  at (295, 479) while on screen, its light by an_phase; class 2 ((c) leaves it out first).
+- **V [K3k], the renderer's RAM:** the new pictures' keys (2,582) passed the key map's room (OVL0 2A00h): OVL0 2A40h,
+  OV_MAX 72 (map 1's scenes are all (c)).
+- **I [K3k], left:** the enemies' bullets' muzzle flash ($389CE by type: $16C across, $16B slopes, $16D down; 2 ticks at
+  the first place; not types 5-6; MAME 367-368); his shots' hit spark (shot_spark $1146A, frame 4 $167, 2-3 ticks:
+  the port frees the shot at once, a logic change); the bike not seen in the port's pictures at 367-393 (it comes at
+  338, K3l), its crash and the grenades not reached on the same keys.
+- **V [K3k], checks:** v9check 0 faults (gtC 86 dumps, gtI 2, stI 1, gtL 94 of 95: d087.0 caught no frame, the round's
+  restart; gtX 121); IM 2, SP CFABh-CFBFh at each run's end; a picture a tick (gtL: 30 ticks and 30 pictures a
+  second at 20-22 s); `make rom TAG=12`, `make test` (187, OK, 16 skipped).
