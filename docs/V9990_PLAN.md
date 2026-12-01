@@ -468,3 +468,48 @@ Sources added by K4d: **[K4d]** build/archive/k4d/k4d.md; the runs SP/v9k/k4d_ru
 - **V [K3i]: logic waits for the V9958's columns and ED-209's V9958 load** (trram): without them the crates' explosion
   never started and ED-209's fight began at count 64 against 90; they stay until the logic gets their completions.
 - **V [K3i]: MAME's palette-3 sprites on map 1 are the biker's motorcycle and wheel**, not the glass shards (K3b).
+### K3j: map 1 against the arcade, the long runs; test ROM 11 (2026-12-01)
+
+Sources added by K3j: **[K3j]** build/archive/k3j/k3j.md; the port's record gtA (test 11, `Panasonic_FS-A1GT+gfx9000`,
+the gate's course m1 in tr.tcl's rec mode: the keys and the state a tick, 3,412 ticks) and its replay on the FS-A1ST;
+MAME's run of the same keys (`make walk` with MAMEWALK_KEYS from gtA's keys one tick later, tools/v9k/mamev9k.lua over
+a pilot that gives none: snapshots every 2 ticks); v9run.tcl's runs gtS (the same course's pictures every 0.5 s and the
+sound commands queued, `sfx`), gtI/stI (no key from the reset, 185 s) and gtL/stL (340 s: the course, ED-209's fight
+with lab keys, A every 5 s from 220 s). Previews: build/v9k/previews_k3j (index.png: MAME beside the port).
+
+- **V [K3j], the course is the arcade's to tick 215:** with the port's keys a tick later in MAME (MAME's tick T + 1 =
+  the port's T; the port's tick 1 is MAME's line 1), the camera and RoboCop's x and y are equal on ticks 1-215, and the
+  energies and scores too, but for the round's first group (below).
+- **V [K3j], the differences found (the port's; not fixed in K3j, the budget):**
+  - **the police car** ($19, palette 5, cells $4CE-$4DB at world x 256-335): MAME draws it on ticks 1-74; the V9990
+    build never does (the pairs at camera 256). I: the V9990 layers are the arcade's tile layers, which do not hold it
+    (it is sprites there), and the logic's slots give the renderer no object for it;
+  - **the round's first three street thugs** come a tick late: MAME takes them at tick 1 (x 507, 523, 539), the port at
+    tick 2; they walk 4 px behind and touch RoboCop a tick later (energy and score a tick later at ticks 29-37). The
+    next groups match tick and place (tick 152: x 635, 651);
+  - **RoboCop's landing tick:** MAME keeps x on it (tick 216: 659, 477 -> 659, 480), the port moves him by the air
+    speed (659 -> 662): the courses part there by 3 px;
+  - **the bike** ($05) comes at tick 338, camera 768 in the port, at tick 251, camera 591 in MAME (I: after the
+    landing's 3 px the courses differ, but not by 177 px of camera: the record's take or its slot, to find);
+  - **TIME:** the arcade's clock is 3:00 at line 0 and 2:58 by tick 26 (it runs during the round's start); the
+    port's starts at its first tick and counts 29 ticks a second (the rule kept): it shows 1-2 s more at the same tick;
+  - **the end of the energy:** both lose the last of it at ticks 395-401; the arcade (one credit) ends the game; the
+    port goes on (tick 405: energy 40, in place) and, at later losses, restarts the round from its start or begins a
+    new game (gtL: new games at 130 s and 170 s). I: release 1.0.0's rule for a machine without coins.
+- **V [K3j], the sound commands** (gtS against MAME, the port's course a tick ahead from tick 100): the effects match
+  code for code ($48 at 29, 33, 37 in both; $3F/$48 169/170; $45 195/196; $48 207-209/208-210; $06 215/216; $48 251);
+  MAME's $30 and $33 at ticks 2 and 3 are the port's $30 at its tick 0 and its tune started by the music player, not
+  through `sfx` (I). The OPL4 was not in the gate's machines: the commands are the logic's, the same with it (I).
+- **V [K3j], the glass shards:** MAME's map 1 draws sprite palettes 0, 1, 3, 4, 5, 6, 7, 10, 12 and 15 only (K3a's
+  9,000 ticks and K3j's 415): 3 is the biker, 5 the police car, 6 the crates, 7 the pickup; `obj_07` ($8C0A, REA) is a
+  window figure whose frame toggles 1/2 every 16 ticks. No glass object exists on map 1: nothing to draw.
+- **V [K3j], the piece beside a falling gunman:** the arcade's falling gunman up high ($02, frame 4) lists a separate
+  gun cell ($271, $277, $279, $27A, palette 10) beside the body, and palette-4 sparks ($169, $16C) where the shots hit
+  (MAME's lists at ticks 449, 583-746): the port's frame records come from the same lists; kept.
+- **V [K3j], the V9990's own differences on map 1** (no fix): 212 lines (the arcade's 28-239); the HUD's top group 20
+  lines lower (layout A); the colours fitted to the banks (K3b); characters left out of a picture whole where a line
+  would pass 16 sprites (K4d's (c)).
+- **V [K3j], the long runs (test 11):** no key for 185 s, GT and ST: 5,211 ticks on both, v9check 9 and 6 dumps, 0
+  faults; 340 s with keys (deaths at ED-209's fight, two new games, the round restarted), GT and ST: 9,477 ticks on
+  both, v9check 29 and 8 dumps, 0 faults; gtS 28 dumps, 0 faults. ED-209 beaten and its retreat: K3i's labs on test
+  10's code (test 11 differs by its number only).
