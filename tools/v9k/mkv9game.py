@@ -271,6 +271,22 @@ def main(argv):
         for face in (0, 1):
             en_tab.append(P.record(mxc06_cells(enemy_ents(prog, L32(0x3BB9E + 4 * k), bool(face), 4), 0, 0)[::-1]))
     sm_dy = [s16(struct.unpack_from(">H", prog, 0xBF40 + 2 * (f + 1))[0]) for f in range(8)]   # by body frame 1-8
+    # (K3v) ED-209's hit flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit; K3s's REA): its body, gun
+    # and smoke green, laid out as ENTAB's ED_BASE to SM_BASE + 8 (the records between them repeated), so that a flash's
+    # record is the normal one + EDFL - ED_BASE (msx/v9k/v9r.asm obj_ed while ex_fl); in ENTAB after everything else
+    assert gun_base == ed_base + 16 and eb_base == gun_base + 6
+    ed_g = []
+    for f, at in enumerate(ed_fs, 1):
+        for face in (0, 1):
+            ed_g.append(P.record(green(mxc06_cells(enemy_ents(prog, at, bool(face), ED_PAL), 0, 0)[::-1])))
+    for k in range(3):
+        for face in (0, 1):
+            ed_g.append(P.record(green(mxc06_cells(enemy_ents(prog, L32(ED_GUNS + 4 * k), bool(face), ED_PAL), 0, 0)[::-1])))
+    ed_g += en_tab[eb_base:sm_base]
+    for k in range(4):
+        for face in (0, 1):
+            ed_g.append(P.record(green(mxc06_cells(enemy_ents(prog, L32(0x3BB9E + 4 * k), bool(face), 4), 0, 0)[::-1])))
+    assert len(ed_g) == sm_base + 8 - ed_base
     # (K3k) the enemies' bullets by their direction (task_14 $73A2: $3893E by type, then by proj_dirs' picture +$12
     # ($70D2 + 12d + 8: 1 across, 2-4 the slopes, 5 down), flips +$14 X, +$15 Y; one cell, palette 4, centred):
     # types 0-2 (the gunmen's: $169, $168, $16A) and type 5 (ED-209's shells: $6A8, $6A6, $6A7, $6A5), 16 each
@@ -401,10 +417,10 @@ def main(argv):
     robo_v = [v for v in robo_tab if v != 0xFFFF]
     order = (cr_recs + [en_tab[i] for i in range(eb_base, len(en_tab))] + [en_tab[i] for i in own_pv] + robo_v +
              [en_tab[i] for i in range(ed_base, eb_base)] + list(en_tab[:ed_base]) + body_tab +
-             [v for v in robo_g if v != 0xFFFF] + body_g)
+             [v for v in robo_g if v != 0xFFFF] + body_g + ed_g)            # (K3v) ED-209's flash's keys last
     names = ["crates"] * len(cr_recs) + ["bullets+shots"] * (len(en_tab) - eb_base) + ["enemies"] * len(own_pv) + ["RoboCop"] * len(robo_v) + \
         ["ED-209"] * (eb_base - ed_base) + ["enemies (other palette)"] * ed_base + ["bodies"] * len(body_tab) + \
-        ["his flash"] * (len(robo_v) + len(body_g))
+        ["his flash"] * (len(robo_v) + len(body_g)) + ["ED-209's flash"] * len(ed_g)
     for rid, nm in zip(order, names):
         r = recs[rid]
         for k in range(r[0]):
@@ -562,6 +578,18 @@ def main(argv):
     swaps["mid"] = swaps["mid"] + [[1, LMP_E, [L["bank1"][LMP_E].tolist()]]]   # (last: v9scenes reads the first)
     info["lamp"] = {"red_R": lamp_r, "core_px": int(lm.sum()), "entry": LMP_E, "foot_px": int(foot.sum()), "foot_to": near7,
                     "foot_colour": L["bank1"][near7].tolist(), "arcade_reds": [list(map(int, c)) for c in V.to5(lrgb)]}
+    lmp_run = len(swaps["blank"]) - 1             # (K3u) the lamp's run: its R byte is SW_LMPR
+    # (K3v) the traffic light as the arcade draws it, K3u's way (c) (the user's map 1 item 15, the user's choice):
+    # tools/v9k/v9light.py; its runs follow the counted ones (msx/v9k/v9r.asm lt_cnt counts them in at its cameras)
+    import v9light
+    cam_lt = V.camera(cap)
+    FP, FCOL, BPAT, lt_runs, lt_eq, lt_rep = v9light.bake(L, FP, FCOL, BPAT, prog, V.decode_tiles(V.region(zip_path, "tiles1")),
+                                                          lpal, lm, int(cam_lt[:, 4].min()), int(cam_lt[:, 4].max()))
+    ncount = {"blank": len(swaps["blank"]), "mid": len(swaps["mid"])}
+    swaps["blank"] = swaps["blank"] + lt_runs["blank"]
+    swaps["mid"] = swaps["mid"] + lt_runs["mid"]
+    swaps["lt"] = lt_runs["lt"]
+    info["light"] = lt_rep
 
     # --- the head blob v9h: fixed tables first (bank 0), then the picture index and the records
     head = bytearray()
@@ -574,15 +602,16 @@ def main(argv):
     lab = {}
     lab["PAL"] = put("pal", bytes(int(v) for b in (L["bank0"], L["bank1"], S["banks"][2], S["banks"][3]) for rgb in b
                                   for v in rgb))
-    for name in ("blank", "mid", "low", "car"):
+    for name in ("blank", "mid", "low", "car", "lt"):
         rs = swaps[name]
-        d = bytearray([len(rs)])
-        for b, e0, c in rs:
+        d = bytearray([ncount.get(name, len(rs))])      # (K3v) the light's runs past the count (lt_cnt adds them)
+        for i, (b, e0, c) in enumerate(rs):
+            if name == "blank" and i == lmp_run:
+                lab["SW_LMPR"] = len(head) + len(d) + 2     # (K3t) the lamp's run's R byte
             d += bytes([((b * 16 + e0) * 4) & 0xFF, 3 * len(c)]) + bytes(int(v) for rgb in c for v in rgb)
         lab["SW_" + name.upper()] = put(name, bytes(d))
-        if name == "blank":
-            lab["SW_LMPR"] = lab["SW_BLANK"] + len(d) - 3       # (K3t) the lamp's run's R byte (the blank's last run)
     lab["GLYPH"] = put("glyphs", b"".join(glyphs))
+    assert lab["GLYPH"] - lab["SW_BLANK"] <= 0x3C00 - 0x3A80, "the swaps' runs pass SWRAM (3A80h-3BFFh)"
     blk = bytearray([len(blocks)])
     for row, col, x, y in blocks:
         gi = TOP_ROWS.index(row) if row in TOP_ROWS else 4 + BOT_ROWS.index(row)
@@ -604,6 +633,11 @@ def main(argv):
     en_tab += robo_g
     lab["BODYG"] = len(en_tab)
     en_tab += body_g
+    # (K3v) ED-209's hit flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit; K3s's REA): its body, gun
+    # and smoke green, laid out as ENTAB's ED_BASE to SM_BASE + 8 (the records between them repeated), so that a flash's
+    # record is the normal one + EDFL - ED_BASE (msx/v9k/v9r.asm obj_ed while ex_fl); their keys last
+    lab["EDFL"] = len(en_tab)                                     # (K3v) ED-209's flash (ed_g)
+    en_tab += ed_g
     ent = b"".join(struct.pack("<H", v) for v in en_tab)          # the enemies' pictures: bank 1 on, whole banks
     assert len(ent) <= 2 * BANK, f"ENTAB {len(ent)} bytes"
     lab["ENTAB_B"] = 1
@@ -678,8 +712,10 @@ def main(argv):
             f"V9_SH_BASE: equ {sh_base}", f"V9_GR_BASE: equ {gr_base}", f"V9_SM_BASE: equ {sm_base}",
             f"V9_EBD_BASE: equ {ebd_base}", f"V9_EBF_BASE: equ {ebf_base}", f"V9_W1_BASE: equ {w1_base}", f"V9_CAR_BASE: equ {car_base}",
             f"V9_CAR_X0: equ {car_x0}", f"V9_CAR_X1: equ {car_x1}", f"V9_LMP_RED: equ {info['lamp']['red_R']}",
+            f"V9_NBLANK: equ {ncount['blank']}", f"V9_NMID: equ {ncount['mid']}",
             f"V9_EXPL_BASE: equ {ety[0x0E][0]}", f"V9_BM_DX: equ {bm_dx}", f"V9_BM_DY: equ {bm_dy}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
     inc += [f"V9_{k}: equ {v}" for k, v in car_eq.items()]
+    inc += [f"{k}: equ {v}" for k, v in lt_eq.items()]
     for (g, w), i in gl_index.items():
         inc.append(f"GL_{g.upper()}_{w:04X}: equ {i}")
     (out / "v9h.bin").write_bytes(v9h)

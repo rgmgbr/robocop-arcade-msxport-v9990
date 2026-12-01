@@ -575,12 +575,9 @@ fvi1:   ld (hl),a
         ld hl,fv_rg
         ld bc,19*256+V9P_REG
         otir
-        ld a,14                 ; (F16) entry 0, the backdrop, black till the front's palette (the play's grey before)
-        out (V9P_SEL),a
-        xor a
-        out (V9P_REG),a
-        out (V9P_PAL),a
-        out (V9P_PAL),a
+        xor a                   ; (F16) entry 0, the backdrop, black till the front's palette (the play's grey before);
+        out (V9P_PAL),a         ; (M17) the palette pointer R#14 is 0 from fv_rg (its ninth byte): 6 bytes for room, the
+        out (V9P_PAL),a         ; front's code ended past FV_LEN once F16's and RH2's met (CB05h)
         out (V9P_PAL),a
         jp fv_ena
 fv_rg:  db 081h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,040h, 0,0, 0,0, 0,0
