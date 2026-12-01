@@ -382,9 +382,13 @@ vr1:    push af
         call scroll_w
         ld a,(cur8)
         call map8
-        ld a,8                  ; the display on
+        ld a,8                  ; (K3p) the display off until the round's first picture: the arcade shows black before
+        out (V9_SEL),a          ; it (MAME on the port's keys: ticks 0-1 black, the street from tick 2), where the
+        ld a,002h               ; V9990 showed the bare street for about 2.3 s (T13); the backdrop black meanwhile
+        out (V9_REG),a          ; (R#15: bank 1's entry 1, black in every band; bank 0's entry 0 is a grey)
+        ld a,15
         out (V9_SEL),a
-        ld a,082h
+        ld a,17
         out (V9_REG),a
         ld a,V9_IL_MID
         call set_il
@@ -752,6 +756,14 @@ vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put 
         di                      ; may come in meanwhile; a nested HI's swap selects other registers, so each register
         ld hl,nxreg             ; run is made with them off: K3d)
         call scroll_w
+        ld a,8                  ; (K3p) the display on from the round's first picture (R#8 and R#15 each picture)
+        out (V9_SEL),a
+        ld a,082h
+        out (V9_REG),a
+        ld a,15
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
         ld a,3
         ld de,0FE00h
         call wadr_i
