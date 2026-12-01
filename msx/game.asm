@@ -65,6 +65,12 @@
 init:
         di
         ld sp,0F380h
+        ld a,0C9h               ; (M1F500) the BIOS's interrupt hooks made RET before the game takes page 3's
+        ld (H_KEYI),a           ; RAM (C000h-F37Fh, zeroed at restart): a ROM the BIOS started before this one
+        ld (H_TIMI),a           ; (a lower slot: the Sony HB-F500P's disk drive at 0-1) keeps its work area
+                                ; there and hooks H.TIMI, and the front's IM 1 phases (the BIOS's routine)
+                                ; would run it on our bytes. The game returns to no ROM, and from game_init
+                                ; on its own IM 2 routine takes the interrupts (no BIOS hook is called)
         call page2_rom
         call rom_guard          ; (a device that holds less than the 2 MiB: a message, msx/guard.asm)
         call cpu_detect         ; (a turbo R: this code into its RAM, the game on the R800)
