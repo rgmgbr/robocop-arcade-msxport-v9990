@@ -1452,6 +1452,9 @@ spt_s1:
         jp nz,spt_gone
         jr sp_came
 spt_up:
+        ld a,d                  ; (K3q) the camera where it was when its record came into view (it waited for no
+        or e                    ; slot): as recorded, as the arcade's obj_spawn (MAME: map 1's gunman of record 19,
+        jp z,sp_came            ; variant 2 at x 1,087, 3 px right of the view, is up at once, not rising)
         ld hl,32                ; (F8b) the camera gone left 33 px or more since its record came into view (map 3's
         add hl,de               ; leftward legs; map 1's camera wavers by a few px): the rule mirrored
         bit 7,h
