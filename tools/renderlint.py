@@ -190,8 +190,9 @@ def v9k_out(files):
         ls = files.get(path, [])
         i = next((k for k, l in enumerate(ls) if l.startswith(name + ':')), None)
         code = [] if i is None else [c.split() for c in (code_of(l) for l in ls[i + 1:i + 12]) if c]
-        if code[:3] != [['if', 'V9K'], ['ret'], ['endif']]:
-            bad.append(f'{path}: {name} must begin with "if V9K / ret / endif" (V9958-only work in the V9990 build)')
+        if code[:2] != [['if', 'V9K'], ['ret']] or code[2:3] not in ([['endif']], [['else']]):  # (D1: or the MSX2 body in else)
+            bad.append(f'{path}: {name} must begin with "if V9K / ret / endif" or "if V9K / ret / else" (V9958-only work '
+                       f'in the V9990 build)')
     for path, name in V9K_CALLS_OUT:
         st = []                                 # [kind, in its else]: kind 0 "if V9K == 0", 1 "if V9K", 2 another
         for k, l in enumerate(files.get(path, [])):

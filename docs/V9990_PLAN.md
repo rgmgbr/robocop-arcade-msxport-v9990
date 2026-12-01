@@ -711,3 +711,52 @@ rom`, `make test` (187, OK, 16 skipped). The fixed code is 16,381 of 16,384 byte
 #### Left (I)
 The spent shot's last picture; the bullets' flash and angles 2, 4, 6 and ED-209's in a V9990 picture (vL's dumps
 every 0.5 s were not searched); maps 2-7's shot bounds; the bullets' and the ground test's other maps.
+
+### D1: the start-up as robust as release 1.0.1's (2026-12-01)
+
+Sources: **[D1]** build/archive/d1/d1.md; tools/v9k/startup.tcl and startup.py (tools/gate/README.md, "The V9990 edition's
+start-up"). Release 1.0.1 of the MSX2 edition fixed two start-up faults that this edition shares (docs/M1F500.md,
+docs/M2MFR.md): a disk ROM that the BIOS starts before the game, and the MegaFlashROM SCC+ SD's OPFXSD 1.18.
+- **V [D1], the fixed code's room:** 16,381 -> 15,960 bytes, 424 free (a TAG=201 build: 16,031, 353 free; `make rom TAG=n`
+  fits again). Nothing moved to a far bank: six routines return at once in this edition (`if V9K / ret`), and their MSX2
+  bodies, assembled but never run, now sit in the conditional's `else`: tk_more 29 bytes, sw_arm 28, tc_load 129, vram_at
+  17, vram_ati 23, en_prep 225 (451 in all; upstream's fixes took 28, this edition's hook block 2). What the edition runs
+  is unchanged: no new far call, nothing new run from the ROM on the R800 (the fixed code still runs from its RAM copy,
+  turbor.asm code_to_ram). tools/renderlint.py takes en_prep's `if V9K / ret / else` beside `/ endif`.
+- **V [D1], upstream's fixes (cherry-picked with -x: 31a495e, 1aabf0d, b1deb10, 7305ae3, d5f7a9b):** init writes the four
+  bank registers (5000h, 7000h at once; 9000h, B000h after page2_rom): the DDX 3.0's RAM search writes 711Ch, and here
+  code_to_ram would otherwise copy bank 0 as the fixed code's second half. The guard's tag at bank 254's 1FF0h (tools/mkrom.py
+  GUARD_BANK). rg_fresh_go keeps this edition's MACHINE+EXT (`ext`, the ROM in slot 1); upstream's disk-first form is now
+  `+@EXT` (`exta EXT`, the ROM in slot 2), and queue.tcl's GT_DISK reads Gradiente_Expert20+@DDX_3.0.
+- **V [D1], this edition's init needs more hooks than upstream's:** msx/v9k/v9boot.asm v9b_boot calls INITXT and CHPUT after
+  restart has zeroed page 3's RAM (the V9958's message at power-on), where a ROM started first keeps its work area; upstream's
+  note ("INITXT and CHPUT run before the wipe") does not hold here. init makes every hook from H.KEYI to H.KYEA RET
+  (FD9Ah-FDD5h, 12 hooks, one LDIR). The hooks the BIOS entered after init on the FS-A1GT and FS-A1ST (startup.tcl's
+  breakpoints, every set-up): H.KEYI and H.TIMI 145 (idle) or 149 (played) times (the front's IM 1 phases, game_init before
+  isr_install), H.CHPU 108 and H.INIP once (v9b_boot's message), H.KEYC and H.KYEA twice in the played runs (the key scan
+  in a short IM 1 phase about 48 s in). From isr_install on, the V9990's IM 2 set-up calls no BIOS hook.
+- **V [D1], bank 254:** main's ROM keeps nothing in banks 252-254 (all FFh) and only the tag in bank 255. Now bank 254 holds
+  the tag alone and bank 255 is empty: OPFXSD 1.18's missing bank holds nothing the game reads.
+- **V [D1], the turbo R's set-up d:** tools/gate/v9k.tcl GT_V9D, Panasonic_FS-A1GT+gfx9000+moonsound+@DDX_3.0; startup.tcl
+  runs it beside the slot expander, the MegaFlashROM SCC+ SD and the plain set-up.
+- **V [D1], the runs** (openMSX 22, MSX-AI's overlay mode; fresh machines, random RAM and V9990 VRAM, the gfx9000 and the
+  moonsound; idle 90 s, played 75 s with the shooting walk; OK = IM 2, SP in CFxxh and the V9990's frames moving, and the
+  played runs in map 1 from init + 20 s):
+
+  | Set-up | Machine | Main 8ac44a1 (release 1.0.0's start-up) | D1 idle | D1 played |
+  |---|---|---|---|---|
+  | a: DDX 3.0 in slot 1, ROM in slot 2 | FS-A1GT | **frozen**: IM 1, SP EEABh, the V9990's display off, V9_VBL stuck; the CPU in the DDX's ROM (slot 1 in page 1) | OK, init 9.13 s | OK |
+  | b: slot expander in slot 1, DDX 3.0 in 1-0, ROM in 1-1 | FS-A1GT | not run | OK, init 9.14 s | OK |
+  | c: MegaFlashROM SCC+ SD, flashed by its ROM disk's OPFXSD 1.18 (tag found in the flash at 211FF0h) | FS-A1GT | not run | OK, init 4.96 s | OK |
+  | p: the ROM alone in slot 1 | FS-A1GT | not run | OK, init 4.91 s | OK |
+  | a | FS-A1ST | not run | - | OK |
+
+  The five V9990 pictures at init + 60 s (the played runs) show map 1 in play: RoboCop facing two thugs, the HUD (TIME 2:50,
+  POWER), the same scene on every set-up.
+- **V [D1], the logic:** trram, main's ROM (f4b250a5...) recorded and D1's (408ce124...) replayed on map 1's gate course
+  (FS-A1GT+gfx9000, 130 s): PASS, 3,509 ticks, no unmasked byte differs (masked: pal_base's address, the renderer's queue).
+  `make rom`, `make test` (187, OK, 16 skipped).
+- **V [D1]:** the DDX 3.0 delays the game's init by 4.216 s on the FS-A1GT (GT_V9D_DT; upstream's GT_DT_D 4.239 s on the
+  Expert).
+- **Left [D1]:** a disk ROM that also searches page 2 (init sets 9000h and B000h too: not met in openMSX); Nextor-based
+  interfaces started first; the guard's message on a 1 MiB device (unchanged code).

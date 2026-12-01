@@ -65,7 +65,32 @@
 init:
         di
         ld sp,0F380h
+        xor a                   ; (M1F500b) the mapper's banks set, never taken from power-on: a disk ROM the
+        ld (BANK_4000),a        ; BIOS starts before this one (the Sony HB-F500P's drive at 0-1, a disk
+        inc a                   ; interface in a lower slot) looks for RAM by writing into every slot's page 1:
+        ld (BANK_6000),a        ; the DDX 3.0 writes 711Ch, our 6000h register, and left bank 0 there (the
+                                ; fixed code's second half, hud_update and time_init, read as bank 0's bytes:
+                                ; game_init came back before isr_install, a black screen). This code runs in
+                                ; 4000h-5FFFh, the BIOS having found bank 0 there; 8000h and A000h below
+        ld hl,H_KEYI            ; (M1F500, D1) the BIOS's hooks from H.KEYI to H.KYEA (FD9Ah-FDD5h) made RET
+        ld de,H_KEYI+1          ; before the game takes page 3's RAM (C000h-F37Fh, zeroed at restart): a ROM the
+        ld bc,H_KYEA+4-H_KEYI   ; BIOS started before this one (a lower slot: the Sony HB-F500P's disk drive at
+        ld (hl),0C9h            ; 0-1, a disk interface in slot 1) keeps its work area there and hooks H.TIMI,
+        ldir                    ; and the BIOS would run it on our bytes: the front's IM 1 phases (H.KEYI,
+                                ; H.TIMI; H.KEYC: its key scan, on a key's change) and, in this edition, the
+                                ; V9958's message that msx/v9k/v9boot.asm v9b_boot prints after restart's wipe
+                                ; (INITXT and CHPUT: H.CHPU, H.DSPC, H.ERAC, H.DSPF, H.ERAF, H.TOTX, H.INIP; upstream
+                                ; makes only H.KEYI, H.TIMI and H.KEYC RET, its messages coming before the wipe).
+                                ; tools/v9k/startup.tcl counts the hooks entered after init: H.KEYI, H.TIMI, H.CHPU,
+                                ; H.INIP, H.KEYC and H.KYEA on the FS-A1GT (D1)
+                                ; The game returns to no ROM, and from game_init on its own IM 2 routine takes the
+                                ; interrupts (the V9990's and the V9958's, msx/gameinit_far.asm isr_install). The
+                                ; other BIOS calls it makes, ENASLT, RSLREG and CHGCPU, call no hook
         call page2_rom
+        ld a,2                  ; (M1F500b) 8000h and A000h on banks 2 and 3, as at power-on, now that page 2
+        ld (BANK_8000),a        ; is the cartridge's (the same disk ROM may have written there too)
+        inc a
+        ld (BANK_A000),a
         call rom_guard          ; (a device that holds less than the 2 MiB: a message, msx/guard.asm)
         call cpu_detect         ; (a turbo R: this code into its RAM, the game on the R800)
         ld a,(cpu_r8)
