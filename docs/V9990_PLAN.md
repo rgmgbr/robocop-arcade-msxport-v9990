@@ -655,9 +655,13 @@ SP/v9k/k3p_w (carcheck.py, cmpq.py). Previews: build/v9k/previews_k3p (24 pairs,
   and MAME's logic ticks stop there (I: the game over, no coin); with his energy held on both sides, MAME's round ends at tick 2,599 (ED-209 destroyed).
 - **V [K3p], the first divergence, not fixed (budget):** tick 35, the second thug punched up and back (sprite slot 0,
   block E225h): his push (block +25: 8, 6, 4, 2, 0 by 2 a tick) gives x steps +6, +4, +2 in both; at the tick it reaches 0
-  the port moves 0, MAME moves its flight's vx (+3, MAME's object +$0A); from then on 3 px behind. **I:** the shared
-  logic's knock-back flight (robocop-arcade has the same code), the code not found within the budget. RoboCop's first
-  difference, tick 403 (he stops at x 984, MAME 986), was not looked at (I: a consequence).
+  the port moves 0, MAME moves its flight's vx (+3, MAME's object +$0A); from then on 3 px behind. **V:** the thug is
+  dying (en_dead 1) and block +24-25 is en_bounce (8.8); msx/enemies.asm et0 runs en_slow instead of the type's handler
+  (en_ai, whose en_fall moves the flight +3) while the bounce is not 0 at the tick's start, so on the tick it reaches 0
+  nothing moves it. **I:** the arcade's obj_run_c goes on to the handler in the tick the bounce ends (not read in REA:
+  budget). Shared logic (robocop-arcade has the same code); not fixed: a change there moves every map's bounces and must
+  be checked on the gate's courses. RoboCop's first difference, tick 403 (he stops at x 984, MAME 986), was not looked
+  at (I: a consequence).
 - **V [K3p], the round's start (item 3, V9K, 2943d53):** MAME on the port's keys shows black at the round's ticks 0 and 1
   and the street from tick 2; the V9990 showed the bare street about 2.3 s before its first picture (T13). Now the
   display stays off with a black backdrop (R#15 17: bank 1's entry 1; bank 0's entry 0, the backdrop, is a grey) until
