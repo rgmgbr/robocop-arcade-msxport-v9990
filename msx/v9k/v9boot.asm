@@ -20,6 +20,7 @@
         jp v9b_isr              ; FAR_AT+3
         jp v9b_fend             ; FAR_AT+6 (K10a: msx/far3.asm fr_out, through fx_far)
         jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
+        jp v9b_over             ; FAR_AT+12 (K10b: msx/far2.asm x_flow_go, a game over, through fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -285,6 +286,10 @@ vo_rg:    equ VC_V+45           ;   R#17-R#25 read (9)
 vo_pal:   equ VC_V+54           ;   entries 62-63 kept (6)
 vc_px:    equ VC_V+64           ;   16: a tile's or a sprite's pixels
 vo_cb:    equ VC_V+80           ;   21: a command (R#32-R#52)
+vo_r15:   equ VC_V+61           ;   (K10b) the P1 picture's R#15, page 8000h's bank at a compose's call, READY?'s first frame
+vo_sh8:   equ VC_V+62
+vo_t0:    equ VC_V+63
+VC_PRM:   equ 014ADh            ; (K10b) msx/v9k/v9comp.asm vo_rg (VC_V + 45 there, in VO_SEG: it checks it)
 
 v9b_open:
         ld a,(vbl_count)        ; 1. the first picture's upload (V9_HOLD: the display stays off), 60 frames at most
@@ -298,15 +303,18 @@ vo1:    ld a,(VO_RDY)
         jr z,vo1
         ld c,a
         djnz vo1
-vo2:    call vo_comp            ; 2. composed into C
-        di                      ; 3. READY?: the V9990's interrupts off (no swap: READY?'s own two colours)
+vo2:    di                      ; 2. READY? at once (K10b: the compose after it, while it shows): the V9990's interrupts
         ld a,9
         out (064h),a
         xor a
         out (063h),a
         ld a,7
         out (066h),a
-        ld a,17                 ; the picture's R#17-R#25 kept (P1 again after the shutter)
+        ld a,15                 ; off (no swap: READY?'s own two colours); the picture's R#15 and R#17-R#25 kept (the
+        out (064h),a            ; compose's, P1 again after the shutter)
+        in a,(063h)
+        ld (vo_r15),a
+        ld a,17
         out (064h),a
         ld hl,vo_rg
         ld bc,9*256+063h
@@ -353,8 +361,18 @@ vo2:    call vo_comp            ; 2. composed into C
         call vo_text
         ld b,0C2h               ; the display on (no cursor)
         call vo_r8
-        ld b,73
-        call vo_wait
+        ld a,(vbl_count)
+        ld (vo_t0),a
+        call vo_cinit           ; 3. the first tick's picture composed into C meanwhile (B mode: msx/v9k/v9comp.asm), a
+vo3:    call vo_cline           ; line at a time; READY? for 73 frames, or till the compose's end if that comes later
+        cp 212
+        jr nz,vo3
+        ld a,(vo_t0)
+        ld c,a
+vo4:    ld a,(vbl_count)
+        sub c
+        cp 73
+        jr c,vo4
         ld a,VO_BLACK           ; the texts away, the entries back, the V9990's interrupts (the swaps) on again
         call vo_dclr
         di
@@ -416,6 +434,52 @@ vo2:    call vo_comp            ; 2. composed into C
         ld a,(st_tune)
         ld (mus_q),a
 vo9:    jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
+; --- (K10b) a game over (msx/far2.asm x_flow_go, the continue's tune asked): release 1.0.0's fg_over on the V9990. His
+; last picture held 2 s, the shutter's sound, black (release 1.0.0's closing shutter left out: it would need the picture
+; composed, 1.8 s with the swaps stopped), GAME OVER (msx/far2.asm's tx_gameover: the arcade's record text, READY?'s
+; green and edge) on black for 4 s in B mode on D; the V9990's interrupts left off for bt_over's restart.
+v9b_over:
+        ld b,120
+        call vo_wait
+        ld a,030h
+        call sfx
+        di
+        ld a,9
+        out (064h),a
+        xor a
+        out (063h),a
+        ld a,7
+        out (066h),a
+        ld hl,vo_rgb            ; B mode BP6 on D, the display off
+        ld a,6
+        out (064h),a
+        ld bc,3*256+063h
+        otir
+        ld a,17
+        out (064h),a
+        ld bc,4*256+063h
+        otir
+        ld a,15                 ; the backdrop black
+        out (064h),a
+        ld a,VO_BLACK
+        out (063h),a
+        ld a,14                 ; GAME OVER's colours in entries 62-63
+        out (064h),a
+        ld a,VO_G*4
+        out (063h),a
+        ld hl,vo_rdy
+        ld bc,6*256+061h
+        otir
+        ei
+        ld a,VO_BLACK
+        call vo_dclr
+        ld hl,tx_gameover
+        ld de,VO_D+83           ; (flow.inc's line 98 less 15, as READY?'s texts)
+        call vo_text
+        ld b,0C2h
+        call vo_r8
+        ld b,240
+        jp vo_wait
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
 vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
         db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0
@@ -783,10 +847,22 @@ vop_o:  ld a,e
         out (060h),a
         ret
 
-vo_comp:                        ; (K10a) the compositor (FAR33, msx/v9k/v9comp.asm) into the RAM's segment VO_SEG at page
+vo_cinit:                       ; (K10a) the compositor (FAR33, msx/v9k/v9comp.asm) into the RAM's segment VO_SEG at page
         di                      ; 0 (play's page 0 is the RAM's slot), run there with the interrupts off (no cartridge
-        ld a,(sh_8)             ; read on the R800: K10a's first build, run from this bank, took 4.9 s)
-        push af
+        ld hl,(vo_rg+8)         ; read on the R800: K10a's first build, run from this bank, took 4.9 s). K10b: the P1
+        ld a,(vo_r15)           ; picture's R#17-R#25 and R#15 (READY? shows B mode now) passed on the stack to its
+        ld h,a                  ; vo_rg (VC_PRM), then vc_init (its sprite table read)
+        push hl
+        ld hl,(vo_rg+6)
+        push hl
+        ld hl,(vo_rg+4)
+        push hl
+        ld hl,(vo_rg+2)
+        push hl
+        ld hl,(vo_rg)
+        push hl
+        ld a,(sh_8)
+        ld (vo_sh8),a
         ld a,FAR33_BANK
         call map8
         ld a,VO_SEG
@@ -795,11 +871,30 @@ vo_comp:                        ; (K10a) the compositor (FAR33, msx/v9k/v9comp.a
         ld de,0100h
         ld bc,VC_LEN
         ldir
-        call 0100h
+        ld hl,VC_PRM
+        ld b,5
+voci1:  pop de
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        djnz voci1
+        call 0100h              ; (vc_init)
+        jr vocl1
+vo_cline:                       ; (K10b) one line more composed (vc_lines, the interrupts off meanwhile): A = the lines done
+        di                      ; (212: all)
+        ld a,(sh_8)
+        ld (vo_sh8),a
+        ld a,VO_SEG
+        out (0FCh),a
+        ld b,1
+        call 0103h              ; (vc_lines)
+vocl1:  ld b,a
         ld a,8                  ; (V9_SEG: msx/v9k/v9boot.asm's page 0 segment)
         out (0FCh),a
-        pop af
+        ld a,(vo_sh8)
         call map8
+        ld a,b
         ei
         ret
 
