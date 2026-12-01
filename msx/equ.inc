@@ -17,6 +17,8 @@ RG9SAV:    equ 0FFE8h
 MSXVER:    equ 002Dh           ; 3: a turbo R
 CHGCPU:    equ 0180h           ; the turbo R's CPU switch (A = 81h: the R800, ROM mode, the LED on)
 SLTTBL:    equ 0FCC5h          ; the BIOS's copies of the secondary slot registers
+H_KEYI:    equ 0FD9Ah          ; (M1F500) the hooks the BIOS's interrupt routine (IM 1) calls: at every
+H_TIMI:    equ 0FD9Fh          ;   interrupt, and at each VBL (msx/game.asm init makes both RET)
 BANK_8000: equ 09000h
 BANK_A000: equ 0B000h
 MAPRAM:    equ 0C000h          ; MAP_COLS x 16 words
