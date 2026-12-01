@@ -499,9 +499,13 @@ fr_spic:                        ; (R6b) the story's pictures (blob STORY packed:
         ld c,0                  ; each at VRAM lines 512, 608, 768 and 864) as msx/far15.asm's job 0: unpacked in the
         ld hl,zj_new            ; plain build's load time (ST_LOAD: its OTIR's VBLs, so the story starts at the same
         call zj_far             ; VBL after the start) and then in the story's waits (fs_waitz), each scene waiting
-        ld a,ST_LOAD            ; only for its own picture (fr_story)
+        if V9K                  ; only for its own picture (fr_story). (K10b) The V9990 edition: no load time, the
+        xor a                   ; arcade's 28 frames from the start to the first picture (MAME: the start at 260, its
+        else                    ; tune $32 at 271), the pictures unpacked in the story's own waits
+        ld a,ST_LOAD
         ld bc,ST_LOAD8*256+ST_LOAD50
         call zj_slot
+        endif
         ld hl,vbl_count
         add a,(hl)
         ld c,a
