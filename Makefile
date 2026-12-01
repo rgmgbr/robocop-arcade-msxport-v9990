@@ -271,7 +271,8 @@ M7_ON ?= 1
 # (SND1; TB138, 2026-11-28) SCCFX_ON=1 by default since test138: the in-game effects as SCC voices with PSG noise
 # on the MSX2 and the MSX2+ (blob SCX, tools/msxsccfx.py; msx/sound.asm syn_try). The turbo R's R800 keeps the PCM, as
 # do the voices, the attract's effects and the jingle. SCCFX_ON=0 builds the PCM-only game of main before TB138.
-SCCFX_ON ?= 1
+# (K5) The V9990 edition (V9K_ROM=1) runs on the R800 only: no SCC effects (their blob and code out).
+SCCFX_ON ?= $(if $(filter 1,$(V9K_ROM)),0,1)
 M7MAP = $(if $(filter 1,$(M6_ON)),$(if $(filter 1,$(M7_ON)),7))
 # (REPRO1) map 7's sets join `make m27` here, below M7MAP: a rule's prerequisites are expanded as it is read, and the
 # m27 line's own $(if $(M7MAP),m27kid m27enemies7) above it always came out empty
@@ -308,10 +309,11 @@ CAD ?= 4,8,4,3,2
 # sprites through their masks (msx/pieces.asm): map 3's stair flights go behind RoboCop, the cheapest way (its 9 banks
 # of strips out of the ROM, no masks, no scan)
 MAG ?= 2
-PCMAPS ?= 2,5
+# (K5) The V9990 edition: no map's pieces (the V9958's sprite masks; 0 names no map).
+PCMAPS ?= $(if $(filter 1,$(V9K_ROM)),0,2$(comma)5)
 # (TRX1) PCR8: the maps whose pieces mask the sprites on the turbo R's R800 only (map 3's stair flights: the user's
 # decision, 2026-11-28), through FAR24's copy of msx/pieces.asm and a 1-bit blob (tools/mkrom.py); empty: none
-PCR8 ?= 3
+PCR8 ?= $(if $(filter 1,$(V9K_ROM)),,3)
 # A lab build's switch (tools/mkrom.py --lab N: LAB in rom.inc, 0 in the product): the lab numbers of
 # docs/F5_DESIGN.md section 9 (91: stage 1's left-facing thugs drawn mirrored in maps 2-7). Never shipped.
 LAB ?=
@@ -421,8 +423,8 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4
 		$(BUILD)/rom/game$(if $(filter 1,$(V9K_ROM)),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(CHEAT)),_cheat).rom $(if $(TAG),--tag $(TAG)) \
 		$(if $(filter 1,$(CHEAT)),--cheat) $(if $(filter 1,$(INVULN)),--invuln) --damage $(DAMAGE) --energy $(ENERGY) --diff $(DIFF) --cad $(CAD) $(if $(LAB),--lab $(LAB)) --mag $(MAG) --pcmaps $(PCMAPS) $(if $(PCR8),--pcr8 $(PCR8) )\
 		--blob SPR=$(BUILD)/conv/robocop_spr.bin \
-		--blob ENE=$(BUILD)/conv/enemies_spr.bin \
-		--blob HUD=$(BUILD)/conv/hud.bin \
+		--blob ENE=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/enemies_spr.bin) \
+		--blob HUD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/hud.bin) \
 		--blob FLD=$(BUILD)/conv/field_z.bin \
 		--blob ED=$(BUILD)/conv/ed209.bin \
 		--blob BM=$(BUILD)/conv/boom.bin \
@@ -433,7 +435,7 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4
 		--blobhi TITLE=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/title.bin) --blobhi STORY=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/story_z.bin) \
 		--blobhi BPP=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bpp_z.bin) --blobhi BPD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bp_data.bin) \
 		--blobhi FILM1=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/film1.bin) --blobhi FILM2=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/film2.bin) \
-		--blobhi MUS=$(BUILD)/conv/music.bin $(if $(EN2MAPS),--blobhi EN2=$(EN2BLOB) --en2 $(EN2MAPS)) $(if $(M7MAP),--en2last --blobhi SM7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/sfx_m7.bin)) \
+		--blobhi MUS=$(BUILD)/conv/music.bin $(if $(EN2MAPS),--blobhi EN2=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(EN2BLOB)) --en2 $(EN2MAPS)) $(if $(M7MAP),--en2last --blobhi SM7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/sfx_m7.bin)) \
 		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
 		$(if $(M27MAPS),--blobhi BS5=$(M27)/boss5.bin) $(if $(M6MAP),--blobhi B6A=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6c.bin)) \
 		$(if $(M7MAP),--blobhi ED7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ed25.bin) --blobhi M26=$(BUILD)/conv/miss26.bin --blobhi KD27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/kid.bin)) \
