@@ -180,6 +180,7 @@ set ::GT_MACH {
 # list the front with no key, at the Expert's moments + GT_DT_D (the same pictures)
 set ::GT_DISK {d Gradiente_Expert20+@DDX_3.0 11 5}
 set ::GT_DT_D 4.239
+proc gt_dt {l} { set o {}; foreach t $l { lappend o [format %.3f [expr {$t + $::GT_DT_D}]] }; return $o }
 proc gt_seq {from to step} {
     set l {}
     for {set t $from} {$t <= $to} {incr t $step} { lappend l $t }
@@ -237,8 +238,10 @@ proc gt_jobs {list rom args} {
                 set d [expr {$l eq "g" ? [concat [gt_mv 0 {*}[gt_seq 24 60 6] 62] [gt_mv 0 [expr {100 + $::GT_H1}]]] : [gt_mv 0 {*}[gt_seq 24 84 6]]}]
                 lappend jobs [list g $rom $m ${l}_m1 m1 $s1 [gt_mv 0 130] $d 0 0 0 [concat hp_on [gt_mv 0 20 130]]]
             }
+            # (M1F500b's gate: at the Expert's own seconds d_m1's first dump, 27.1 s, fell in its round's start and was
+            # made 4.4 s late, "not that moment": its end, dumps and holds window come GT_DT_D later)
             foreach {l m s1 s2} $::GT_DISK {
-                lappend jobs [list g $rom $m ${l}_m1 m1 $s1 [gt_mv 0 130] [gt_mv 0 {*}[gt_seq 24 84 6]] 0 0 0 [concat hp_on [gt_mv 0 20 130]]]
+                lappend jobs [list g $rom $m ${l}_m1 m1 $s1 [gt_dt [gt_mv 0 130]] [gt_dt [gt_mv 0 {*}[gt_seq 24 84 6]]] 0 0 0 [concat hp_on [gt_dt [gt_mv 0 20 130]]]]
             }
             foreach {l m s1 s2} $::GT_MACH { lappend jobs [list g $rom $m ${l}_m2 m2 $s2 [gt_mv 1 63] [gt_mv 1 {*}[gt_seq 48 62 2]] [gt_mv 0 24.5] 2428 0 [concat hp_on [gt_mv 1 30 63]]] }
             # (map 3's log begins in the round change into map 3: after the bonus round, F6)
