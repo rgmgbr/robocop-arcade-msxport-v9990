@@ -200,7 +200,7 @@ def main(argv):
     boom_inc = (conv / "boom.inc").read_text()
     bm_dx, bm_dy = (int(re.search(n + r":\s*equ\s*(-?\d+)", boom_inc).group(1)) for n in ("BM_DX", "BM_DY"))
 
-    def comp_cells(typ, f, face):
+    def comp_cells(typ, f, face, flash=False):
         """(K3f) the types drawn by a routine of their own (tools/msxenemies.py COMPOSITES), at 1:1: the motorcycle
         (draw_05 $8B54: three records by +$39, +$12, +$3A, later on top), the bike's wheels (draw_06 $8BE8: $39182 by
         frame, two wheels 8t px either side of the slot's middle, the slot at the arcade's x - 16 + WHEEL_DX), the
@@ -209,6 +209,8 @@ def main(argv):
             ents = []
             for table, i in zip((0x3900A, 0x39086, 0x390E6), ((1, 1, 1), (2, 1, 2), (3, 2, 3), (4, 2, 4), (5, 3, 5))[f - 1]):
                 ents += enemy_ents(prog, L32(table + 4 * (i - 1)), face, 0)
+            if flash:       # (K3m) obj_draw $7ABA: every piece in palette 15 while +$2B (a hit's 2-tick flash: MAME 310)
+                ents = [(fl, dy, dx, code, 15, cb) for fl, dy, dx, code, pal, cb in ents]
             return mxc06_cells(ents, 0, 0)
         if typ == 0x06:
             rot, t = 1 + (f - 1) // WHEEL_T, (f - 1) % WHEEL_T
@@ -221,14 +223,15 @@ def main(argv):
     for typ in ENEMY_TYPES:
         comp = typ in COMP_N
         fs = [None] * COMP_N[typ] if comp else frame_set(prog, typ)
-        own = not comp and any(pc[5] == 15 for at in fs for pc in pieces(prog, at))
+        own = (not comp and any(pc[5] == 15 for at in fs for pc in pieces(prog, at))) or typ == 0x05
+        # (K3m) the motorcycle's pieces are palettes 3 and 10, but obj_draw draws every piece in 15 during the flash
         base = len(en_tab)
         for pv, opal in enumerate((10, 12, 15) if own else (10,)):     # (K3f) 15: a hit's flash (+$2B)
             for f, at in enumerate(fs, 1):
                 for kind in range(3):
                     for face in (0, 1):
                         if comp:
-                            cl = comp_cells(typ, f, bool(face))
+                            cl = comp_cells(typ, f, bool(face), opal == 15)
                         else:
                             g = gun_rec(prog, typ, f, kind) if (typ in ARMED and kind) else None
                             cl = mxc06_cells(enemy_ents(prog, at, bool(face), opal, g), 0, 0)
