@@ -125,7 +125,7 @@ tk_more:                        ; Z when one more tick may run before the pictur
         if V9K                  ; (K3e) the V9990 edition: the layers take any step (no ring to wait for)
         xor a
         ret
-        endif
+        else
         ld a,(is9958)           ; no page being built (b_state 1-2: a burst's camera would reach the
         or a                    ; page's edge before the build and hold the game there, test90's walk
         jr nz,tm58              ; and stop on the MSX2) and the camera's page shown or built (cam_ready38:
@@ -141,6 +141,7 @@ tm58:
         jp nc,v58_need
         or 1
         ret
+        endif                   ; (D1) the MSX2 path above is dead in the V9990 edition: assembled out (room)
 
 cam_ready38:                    ; V9938: Z when this tick's camera step can be shown: within the page
         ld a,(st_flags)         ; (the vertical maps: both ways, msx/vscroll_far.asm)

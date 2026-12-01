@@ -203,7 +203,7 @@ ivf1:
 sw_arm:                         ; (cf4b; the VBL's and the effects' line interrupts, interrupts off) the switch
         if V9K                  ; (K4d) never in the V9990 edition: the V9958 keeps the boot's message, and on the R800
         ret                     ; SW_RAM holds no routine (msx/isrfar.asm x_isr_copy copies sw_isr_rom for the Z80 only)
-        endif
+        else
         ld a,(SW_DUE)           ; due this frame before the line interrupt armed (LAST_R19; maps 1 and 5: R#19
         or a                    ; in the display's order, no wrap; the effects' lines kept apart, msx/swfar.asm
         ret z                   ; pl_snap): its line interrupt in that one's place, ISR_RAM's head its routine
@@ -218,6 +218,7 @@ sw_arm:                         ; (cf4b; the VBL's and the effects' line interru
         ld hl,SW_RAM
         ld (ISR_RAM+1),hl
         ret
+        endif                   ; (D1) the MSX2 path above is dead in the V9990 edition: assembled out (room)
 sw_pcm:                         ; (cf4b; PCM_ISR, its FH just read) the switch due on this very line (the
         ld a,(SW_DUE)           ; planner put it on an effects' line, whose refill runs 6-17 lines: msx/
         or a                    ; swfar.asm pl_snap): table B's R#5 first, its first byte about 130 T-states
