@@ -1964,11 +1964,74 @@ obu3:   push hl
         call anchor
         pop hl
         call ent_rec
+        call obu_flash          ; (K3n)
 obu2:   ld de,EB_LEN
         add ix,de
         pop bc
         djnz obu1
         ret
+
+obu_flash:                      ; (K3n) a bullet's muzzle flash (task_14's second FUN_74BA while +$1E: $389CE by type and
+        ld a,(ix+0)             ; picture, palette 4, centred on the first place +$18/+$1A, flipped in X as the bullet):
+        dec a                   ; types 1-2 here (the gunmen's; not ED-209's shells, type 5, nor 6), on its first two
+        cp 2                    ; ticks (+13: the ticks it has moved, msx/bullets.asm), not as a spark (+12). The first
+        ret nc                  ; place: its place less a step for each move and the one of its first tick (eb_step).
+        ld a,(ix+12)            ; MAME: types 1-2's flash two ticks at the muzzle (K3n, map 1's 9,000 ticks)
+        or a
+        ret nz
+        ld a,(ix+1)
+        cp 16
+        ret nc
+        ld a,(ix+13)
+        cp 2
+        ret nc
+        inc a
+        ld b,a                  ; the steps back
+        push bc
+        ld a,(ix+9)
+        rla
+        sbc a,a
+        ld c,a                  ; vx's sign
+        ld d,(ix+2)
+        ld l,(ix+3)
+        ld h,(ix+4)
+obf1:   ld a,d
+        sub (ix+8)
+        ld d,a
+        ld a,l
+        sbc a,(ix+9)
+        ld l,a
+        ld a,h
+        sbc a,c
+        ld h,a
+        djnz obf1
+        pop bc
+        push hl                 ; the first place's x
+        ld a,(ix+11)
+        rla
+        sbc a,a
+        ld c,a
+        ld d,(ix+5)
+        ld l,(ix+6)
+        ld h,(ix+7)
+obf2:   ld a,d
+        sub (ix+10)
+        ld d,a
+        ld a,l
+        sbc a,(ix+11)
+        ld l,a
+        ld a,h
+        sbc a,c
+        ld h,a
+        djnz obf2
+        ex de,hl
+        pop hl
+        call anchor
+        ld l,(ix+1)
+        ld h,0
+        ld de,V9_EBF_BASE
+        add hl,de
+        jp ent_rec
 
 obj_spark:                      ; (K3k) his punch's spark (player_spark $19260: one cell $167, palette 4, centred on
         ld a,(pk_vis)           ; punch_spark_at's place, in his list after his frame: in front of him; 4 ticks,

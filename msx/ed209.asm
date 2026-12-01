@@ -878,6 +878,10 @@ ehs1:
         jr z,ehs4
         ld a,01Dh               ; (obj_step3 on the armoured: sound $1D)
         call sfx
+        if V9K
+        ld a,83h                ; (K3n) its spark the next tick (shot_spark)
+        call sk_put
+        endif
         ld (ix+0),0FFh          ; the shot spent
         ld hl,r_nshots
         ld a,(hl)
