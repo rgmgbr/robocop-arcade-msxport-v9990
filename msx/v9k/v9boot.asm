@@ -138,7 +138,7 @@ vb_w5:  djnz vb_w1
         ldir
         ld hl,'V'+256*'9'
         ld (V9_MARK),hl
-        call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
+        call vb_stall           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
         pop af
         out (0A8h),a
@@ -157,6 +157,14 @@ v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at
         pop af
         jp map8
 
+VS_STEND: equ 3C6Ah             ; (F16) msx/v9k/v9r.asm V9_STEND: st_load's end (a word in CELLBUF, free at a set-up)
+VS_KF:    equ (512-V9_ST_Y1)/16*16      ; (F16) the store's keys under the front's pages (B1, 4 bits: layer A's lines 0-511);
+        if (VS_KF < 16) | (VS_KF > V9_NSTORE) | (VS_KF > 16*V9_ST_R1)  ; the others keep their cells through the front
+        error "msx/v9k/v9boot.asm: the store's keys under the front's pages out of range"
+        endif
+vb_stall:                       ; (F16) v9_init's st_load: every key (a restart)
+        ld hl,V9_NSTORE
+        ld (VS_STEND),hl
 vb_bdark:                       ; (F16) the backdrop black: entry 17 (bank 1's entry 1, black in every band of the play's
         ld a,14                 ; palette) black, R#15 = 17 (v9_round's too); the display off shows it (T16's and F16's
         out (064h),a            ; runs: the boot's tan, the grey of the play's entry 0 for 1.3 s after the story)
@@ -183,6 +191,8 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
         push af
         call v9b_ram0
         push af
+        ld hl,VS_KF             ; (F16) st_load: only the keys under the front's pages (T16: v9_init took 1.18 s of black after
+        ld (VS_STEND),hl        ; the story, most of it the store's 1,312 keys)
         call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
         pop af
@@ -445,9 +455,15 @@ VS_KD1:   equ (VO_D+212-V9_ST_Y1+15)/16*16
         if (VS_KD1 > V9_NSTORE) | (VS_KD1 > 16*V9_ST_R1)
         error "msx/v9k/v9boot.asm: D's rows pass the store's keys"
         endif
+VS_RAM:   equ 3D00h             ; msx/v9k/v9r.asm LINECNT (256, rebuilt every picture): vs_key runs there (from this bank,
+                                ; on the R800's slow cartridge reads, the 448 keys took 0.85 s)
 vo_store:
         ld a,(sh_8)
         push af
+        ld hl,vs_key
+        ld de,VS_RAM
+        ld bc,vs_kend-vs_key
+        ldir
         ld hl,VS_KC0
         ld de,VS_KC1
         call vs_keys
@@ -459,7 +475,7 @@ vo_store:
 vs_keys:                        ; HL = the first key, DE = past the last
         push hl
         push de
-        call vs_key
+        call VS_RAM             ; vs_key
         pop de
         pop hl
         inc hl
@@ -606,6 +622,10 @@ vsk5:   pop bc
         cp 16
         jr nz,vsk1
         ret
+vs_kend:                        ; (relative jumps only: it runs at VS_RAM)
+        if vs_kend-vs_key > 256
+        error "msx/v9k/v9boot.asm: vs_key passes LINECNT's 256 bytes"
+        endif
 
 vo_copy:                        ; A = a line: C's into D's (LMMM, B mode)
         ld hl,vo_cb
