@@ -53,6 +53,9 @@ tk_go:                          ; a logic tick, Z (P7: one a picture, or 2-3 whe
         call read_input
         call lift_w             ; the lifts (task_1B, before his tick: msx/lift_far.asm)
         call robocop
+        if V9K
+        call pk_tick            ; (K3k) his punch's spark (player_spark, the end of his task)
+        endif
         if V9K == 0             ; (K3e: the V9990 build feeds the V9958 only in wait_tick's idle time)
         call feed_step          ; (the VDP fed between the tick's stages too: the V9938's page builds,
         endif                   ; the play-field objects' jobs, a command at a time)

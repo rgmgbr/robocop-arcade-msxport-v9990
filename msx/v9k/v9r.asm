@@ -91,7 +91,7 @@ HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 10               ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+V9_TESTID: equ 12               ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
@@ -302,6 +302,9 @@ v9_stop:                        ; (restart, interrupts off) the V9990's interrup
         ret
 
 v9_round:                       ; (isr_install, interrupts off) the round's first picture: the cache empty, the
+        xor a                   ; (K3k) no punch's spark at a round's start (player_vars zeroes $FFB26D; and the
+        ld (pk_f),a             ; power-on RAM)
+        ld (pk_vis),a
         ld hl,KEYMAP            ; rings filled at the camera, the display and the interrupts on
         ld de,KEYMAP+1
         ld bc,V9_NKEY+4
@@ -770,6 +773,7 @@ vp1:    push ix
         ld (nobj),a
         ld (ocls),a
         call obj_shots
+        call obj_spark          ; (K3k)
         call obj_robo
         call obj_bullets
         ld a,1
@@ -781,6 +785,7 @@ vp1:    push ix
         ld a,2
         call ov_cls
         call obj_crates
+        call obj_car            ; (K3k) a prop as the crates
         xor a
         call ov_cls
         call obj_ed
@@ -1916,37 +1921,86 @@ oe_body:
         add hl,de
         jp ent_rec
 
-obj_bullets:                    ; the enemies' bullets (eb_tab: type, kind, x, y): one cell each, centred
-        ld ix,eb_tab
-        ld b,EB_N
-obu1:   push bc
+obj_bullets:                    ; the enemies' bullets (eb_tab: type, direction, x, y; task_14 $73A2): one cell each,
+        ld ix,eb_tab            ; centred. (K3k) The picture by the direction +1 (0-15: proj_dirs' picture and flips,
+        ld b,EB_N               ; mkv9game's V9_EBD_BASE: types 0-2, then type 5, ED-209's shells), the spark $167
+obu1:   push bc                 ; while +12 counts (task_14's +$1F, not for type 6), the grenade's frames by +1 16-19
         ld a,(ix+0)
         or a
         jr z,obu2
-        ld a,(ix+1)             ; (K3f) kinds 0-8 the bullets, 14-17 the grenades (V9_GR_BASE = V9_EB_BASE + 14)
-        cp 9
-        jr c,obu3
-        cp 14
-        jr c,obu2
-        cp 18
+        ld c,a
+        ld hl,V9_EB_BASE+8      ; the spark
+        ld a,(ix+12)
+        or a
+        jr z,obu4
+        ld a,c
+        cp 6
+        jr nz,obu3
+obu4:   ld a,(ix+1)
+        cp 16
+        jr c,obu5
+        sub 16                  ; the grenade's frames 1-4 (msx/thrower.asm grt_frame)
+        cp 4
         jr nc,obu2
-obu3:   push af
+        ld l,a
+        ld h,0
+        ld de,V9_GR_BASE
+        add hl,de
+        jr obu3
+obu5:   ld l,a
+        ld h,0
+        ld de,V9_EBD_BASE
+        add hl,de
+        ld a,c
+        cp 5
+        jr nz,obu3
+        ld de,16
+        add hl,de
+obu3:   push hl
         ld l,(ix+3)
         ld h,(ix+4)
         ld e,(ix+6)
         ld d,(ix+7)
         call anchor
-        pop af
-        ld l,a
-        ld h,0
-        ld de,V9_EB_BASE
-        add hl,de
+        pop hl
         call ent_rec
 obu2:   ld de,EB_LEN
         add ix,de
         pop bc
         djnz obu1
         ret
+
+obj_spark:                      ; (K3k) his punch's spark (player_spark $19260: one cell $167, palette 4, centred on
+        ld a,(pk_vis)           ; punch_spark_at's place, in his list after his frame: in front of him; 4 ticks,
+        or a                    ; msx/props.asm pk_tick)
+        ret z
+        ld hl,(pk_x)
+        ld de,(pk_y)
+        call anchor
+        ld hl,V9_EB_BASE+8
+        jp ent_rec
+
+obj_car:                        ; (K3k) map 1's police car ($19, obj_19 $9004: spawned at the round's first tick at
+        ld a,(st_map)           ; (295, 479), facing right; its roof light by an_update's phase, 4 ticks each) while
+        dec a                   ; the window shows it (the arcade frees it once it is behind the camera)
+        ret nz
+        ld hl,(camxw)
+        ld de,295+V9_CAR_X1
+        or a
+        sbc hl,de
+        ret nc
+        ld a,(an_phase)
+        and 3
+        ld l,a
+        ld h,0
+        ld de,V9_CAR_BASE
+        add hl,de
+        push hl
+        ld hl,295
+        ld de,479
+        call anchor
+        pop hl
+        jp ent_rec
 
 obj_shots:                      ; RoboCop's shots (sh_tab: y, x on the V9958's sprite plane, pattern, kind)
         ld ix,sh_tab
@@ -1972,7 +2026,26 @@ osh1:   push bc
         ld h,0
         ld de,V9_SH_BASE
         add hl,de
-        call ent_rec
+        ld a,NSHOTS             ; (K3k) weapon 1's shots (codes 16-31: 16 + direction) in their own pictures
+        sub b                   ; ($150-$154, shot_frames $1583E[1]): the code of the shot this row shows
+        add a,a                 ; (rs_shots: row k of sh_tab is shots' slot k)
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        push hl
+        ld hl,shots
+        add hl,de
+        ld a,(hl)
+        pop hl
+        sub 16
+        cp 16
+        jr nc,osh3
+        ld l,a
+        ld h,0
+        ld de,V9_W1_BASE
+        add hl,de
+osh3:   call ent_rec
 osh2:   ld de,4
         add ix,de
         pop bc

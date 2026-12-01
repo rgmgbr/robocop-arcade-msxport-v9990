@@ -157,6 +157,9 @@ ctp3:
         ld (close_any),a
         ret
 ctp4:
+        if V9K
+        call pk_set             ; (K3k) its spark (solid_punch $1A618: punch_spark_at, then the sound)
+        endif
         ld a,00Bh               ; (solid_punch: sound $0B; its explosion's $25 replaces it on FM 2)
         call sfx
         ld a,025h
