@@ -60,6 +60,7 @@ lt_on:     equ 3CABh            ; (K3v) 1: the shown picture shows the light (it
 lt_ph:     equ 3CACh            ; (K3v) 1: this frame's restore at V9_IL_LT still to come
 lt_s:      equ 3CADh            ; (K3v) its block's first ring column in the back
 lt_pat:    equ 3CAEh            ; (K3v) word: its block's first pattern
+edfo:      equ 3CB0h            ; (K3v) word: ED-209's records' offset (its hit's flash: the green ones)
 lmp_t0:    equ 3CA9h            ; (K3u) the picture's tick before the traffic light's lamp spawns (its trigger)
         if CMDB+21 > cblob
         error "msx/v9k/v9r.asm: cblob overlaps CMDB"
