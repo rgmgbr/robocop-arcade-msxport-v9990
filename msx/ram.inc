@@ -185,7 +185,16 @@ EB_SLOT:   equ 46              ; the bullets' patterns (tools/msxsprites.py EBUL
                                ; thrower's grenade, GRENADE, kinds 14-17: patterns 46-58); the
                                ; enemies' are 20-45 (ENE_SLOT0, ENE_SLOT1), RoboCop's main entries 0-19
                                ; (he is never cut: his one-layer versions are not uploaded)
+        if V9K                  ; (K3r) the V9990 edition: the arcade's 20 (proj_spawn $6FB2 makes one while fewer than 20
+EB_N:      equ 20              ;   are out): eb_tab E480h-E5BFh, over the V9958's sprite tables (SW_IA, SW_IB, PL: never
+                               ;   run in this edition, docs/V9990_PLAN.md K3r), DBM_S0-S1 after it (E5C0h-E5DFh)
+        else
 EB_N:      equ 6               ; the enemies' bullets at once (the arcade's projectile table has 20)
+        endif
+EB_NV:     equ 6               ; (K3r) the V9958 path's bullets: its budget, sprite tables and pvdp's places (msx/bud_far.asm,
+                               ;   msx/swfar.asm, msx/pvdp.asm, PV_N, sat_buf), the flames' FF_AGE and pj_fire's slots
+                               ;   (maps 5-7: msx/pjfire.inc, msx/flames.inc): EB_N in the MSX2 edition, the V9990
+                               ;   edition's first six (its V9958 shows only the boot's message)
 MK_SLOT:   equ EB_SLOT+11      ; the ITEM marker's two patterns (tools/msxmark.py), in the slots of the
                                ; grenade's kinds 16-17 (never shown: the grenade is drawn by the VDP)
 EB_LEN:    equ 16
@@ -248,7 +257,7 @@ sh_hit:    equ VARS+06F2h      ; E6F2h: NSHOTS: shot k's logic slots hit (bit n:
                                ;   shot is made, F5's weapon 2)
 sat_buf:   equ VARS+1536       ; E600h: 4 (MAXEN + MAXSPR + EB_N + NSHOTS) + 1 bytes: the enemy's,
                                ; RoboCop's, the bullets' and the shots' attributes, 4 bytes each, then 216
-        if (sat_buf+4*(MAXEN+MAXSPR+EB_N+NSHOTS)+1-ty_idx) | (ty_idx-sat_buf-173) | (ty_idx+64 > ene_b-4) | ((ty_idx&255)+63 > 255)
+        if (sat_buf+4*(MAXEN+MAXSPR+EB_NV+NSHOTS)+1-ty_idx) | (ty_idx-sat_buf-173) | (ty_idx+64 > ene_b-4) | ((ty_idx&255)+63 > 255)
         error "msx/ram.inc: ty_idx not right after sat_buf (tools/gate/mask_logic.txt masks sat_buf+173..+236), over ene_b, or across a page (ty_has)"
         endif
         if (sh_hit+NSHOTS > VARS+06F5h) | (sh_hit < ene_b+1)
@@ -525,7 +534,7 @@ FF_LOX:    equ FF_LOR+2        ;   word: its logic (FF_S + its index x FF_LEN; M
 FF_BASE:   equ FF_LOX+2        ; (F12a5) word: the map's FF_MP (FF_MP, or FF_MP7 on map 7: x_ff_init), before RJ_AH
         endif
         if 1-M6_ON             ; (M6b4b: with M6_ON 1, FF_MAX 46 leaves the row tail no room for FF_AGE and the stream's
-FF_AGE:    equ FF_LOX+2        ; (F10c) EB_N bytes: each bullet's age while it is a flame (type 6: task_17's +$20,
+FF_AGE:    equ FF_LOX+2        ; (F10c) EB_NV bytes: each bullet's age while it is a flame (type 6: task_17's +$20,
                                ;   msx/far23.asm fa_tick; set 0 by x_pj_fire)
         endif
         if M6_ON
@@ -545,8 +554,8 @@ FG_CL:     equ FG_CX+1
 FG_SY:     equ FG_CL+1         ;   the tile's SY and the page's DY (low bytes) for the copies' parts
 FG_DY:     equ FG_SY+1
 FG_END:    equ FG_DY+1
-FF_AGE:    equ FG_END          ; (M6b4b) EB_N bytes (the flames' ages), out of the row tail
-FF_LIVE:   equ FF_AGE+EB_N     ; (M6b3) the slots taken (live fighters, and dead ones whose pictures have not settled),
+FF_AGE:    equ FG_END          ; (M6b4b) EB_NV bytes (the flames' ages), out of the row tail
+FF_LIVE:   equ FF_AGE+EB_NV     ; (M6b3) the slots taken (live fighters, and dead ones whose pictures have not settled),
 FF_PEAK:   equ FF_LIVE+1       ;   their most since the map's start (the lab logs both),
 FF_OVF:    equ FF_PEAK+1       ;   the spawns refused for want of a slot (never, while FF_PEAK < FF_SLOTS),
 FF_NS:     equ FF_OVF+1        ;   a slot's FS_F for the spawn test when none is free (ff_spawn sets its bit 2),
@@ -554,11 +563,11 @@ FF_SP:     equ FF_NS+1         ;   word: ff_pic's next status (its compare's wal
 FF_END:    equ FF_SP+2
 FF_Q:      equ FF_END          ; (M6b4b) msx/fighters.inc ff_q: the walk's cell's place j for ffj_tile
 FF_QEND:   equ FF_Q+1          ;   then (M6_ON 1) DBM_S2's 12 bytes
-        if (FF_LOX+2+2*M7_ON > MAPRAM+236) | (FF_QEND+12 > 0C8C0h) | (FF_SLOTS < 13) | (FF_SLOTS > 50) | ((FF_AGE+EB_N-1)/256-FF_AGE/256)
+        if (FF_LOX+2+2*M7_ON > MAPRAM+236) | (FF_QEND+12 > 0C8C0h) | (FF_SLOTS < 13) | (FF_SLOTS > 50) | ((FF_AGE+EB_NV-1)/256-FF_AGE/256)
         error "msx/ram.inc: the fighters' stream meets RJ_AH or RB_SAV (C8C0h), or FF_SLOTS is not 13-50"
         endif
         endif
-        if (FF_LOX+2+EB_N*(1-M6_ON) > MAPRAM+256) | ((FF_MP+2*FF_MAX-1)/256-FF_MP/256) | (CG2+14 > 0CBF2h)
+        if (FF_LOX+2+EB_NV*(1-M6_ON) > MAPRAM+256) | ((FF_MP+2*FF_MAX-1)/256-FF_MP/256) | (CG2+14 > 0CBF2h)
         error "msx/ram.inc: the fixed fighters past the row table's tail or CG2 (M7_ON), FF_MP across a page, or CG2 on DBM_S3"
         endif
         if M7_ON
@@ -932,7 +941,7 @@ pv_slot:   equ W2_END+3        ; PV_N x 4: each projectile's last place (his sho
                                ;   page line, its kind (bits 0-3) and its box's lines - 1 (bits 4-7); or its
                                ;   sprite's place in the picture shown: its plane x, 0 (1: EC, x 32 more), its
                                ;   first row's line, its kind (pv_sb's plane); FFh in the fourth byte: none
-PV_N:      equ NSHOTS+EB_N
+PV_N:      equ NSHOTS+EB_NV
 pv_sb:     equ pv_slot+4*PV_N  ; word: the sprite plane's left edge (spr_base) of the places kept
 pv_ly0:    equ pv_sb+2         ; (cf2e) the page lines of the boxes drawn: the first, then the end (0: none;
 pv_ly1:    equ pv_sb+3         ;   msx/pvdp.asm pv_span: vdp_cmd_go's filter)
@@ -1234,7 +1243,7 @@ DBM_SP:    equ DBM_S0+12
 DBM_SY:    equ DBM_S1+12
 BB_V:      equ DBM_S3+DBM_LEN  ; (FIX39) map 7: 2 bytes, a set each: 1 while its sprite patterns BB_PAT-BB_PAT+3 are the
                                ;   ball's (msx/bud_far.asm bb_v7), CBFEh-CBFFh, before BITREV
-        if (DBM_S1+DBM_LEN > bcnt) | (DBM_S2+DBM_LEN > tc_slot+384) | (DBM_S3+DBM_LEN+2 > BITREV)
+        if (DBM_S1+DBM_LEN > bcnt+240*V9K) | (DBM_S2+DBM_LEN > tc_slot+384) | (DBM_S3+DBM_LEN+2 > BITREV)
         error "msx/ram.inc: the bombs' slots meet bcnt, B5J or BITREV"
         endif
 
@@ -1243,8 +1252,14 @@ BB_V:      equ DBM_S3+DBM_LEN  ; (FIX39) map 7: 2 bytes, a set each: 1 while its
 ; Logic only: the old renderer draws none of them (K3's renderer will). Slot numbers XS_S on (7 is the hostage's
 ; slot H); their blocks have en_on's layout and come in and out of en_on as the other slots' do.
 XS_S:      equ 8               ; the first crowd slot's number
-XS_N1:     equ 6               ; map 1's: CC00h-CCF5h (BITREV's page: maps 2-7's, free on map 1)
-XS_B1:     equ 0CC00h
+XS_B1:     equ 0CC00h          ; map 1's first run: CC00h-CCF5h (BITREV's page: maps 2-7's, free on map 1), XS_NA slots
+XS_NA:     equ 6
+        if V9K                  ; (K3r) the V9990 edition (the turbo R only): map 1's second run, XS_N1 - XS_NA slots in
+XS_N1:     equ 12              ;   page 0's RAM at XS_BB (0004h-00F9h): the renderer's mapper segment V9_SEG
+XS_BB:     equ 4               ;   (msx/v9k/v9boot.asm) below its code (V9R_AT 0100h). Page 0 shows that RAM from
+        else                   ;   game_init's end to the next restart (msx/game.asm): the logic, the renderer and the
+XS_N1:     equ XS_NA           ;   V9990's interrupt all reach it at fixed addresses (docs/V9990_PLAN.md, K3r)
+        endif
 XS_N2:     equ 9               ; map 2's: C760h-C8D0h (maps 2-7's free C760h-C8E8h)
 XS_B2:     equ 0C760h
 xs_ptr:    equ 0CE01h          ; word: the working crowd slot's block (sl_ptr's for a slot XS_S on); CE01h-CE0Fh are
@@ -1255,6 +1270,6 @@ pk_vis:    equ 0CE09h          ;   shown in this tick's picture (player_spark's 
 pk_x:      equ 0CE0Ah          ;   word: its place (punch_spark_at's $FFB26E, $FFB270: the world's x and y)
 pk_y:      equ 0CE0Ch
 sk_c:      equ 0CE0Eh          ; (K3n, V9K) his spent shot's code (sk_put: the step of obj_spark's hit case)
-        if (XS_B1+XS_N1*SL_LEN > IM2_TAB) | (XS_B2+XS_N2*SL_LEN > 0C8E9h) | (V9_VBL+1 > PCM_ISR) | (sk_c+1 > PCM_ISR)
+        if (XS_B1+XS_NA*SL_LEN > IM2_TAB) | (DBM_S1+16 > bcnt+240) | (XS_B2+XS_N2*SL_LEN > 0C8E9h) | (V9_VBL+1 > PCM_ISR) | (sk_c+1 > PCM_ISR)
         error "msx/ram.inc: the crowd slots (K2a) overlap"
         endif

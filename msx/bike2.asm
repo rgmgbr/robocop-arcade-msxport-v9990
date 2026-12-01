@@ -405,8 +405,7 @@ x7t1:
         ld a,(ix+0)
         or a
         jr z,x7t2
-        ld de,SL_LEN
-        add ix,de
+        call xs_adv             ; (K3r) the next crowd slot's block (map 1's second run: msx/enemies.asm)
         inc c
         djnz x7t1
         ret

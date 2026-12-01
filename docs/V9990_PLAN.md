@@ -625,6 +625,63 @@ a CHEAT=1 INVULN=1 lab of test 12 to ED-209's fight); previews build/v9k/preview
   restart; gtX 121); IM 2, SP CFABh-CFBFh at each run's end; a picture a tick (gtL: 30 ticks and 30 pictures a
   second at 20-22 s); `make rom TAG=12`, `make test` (187, OK, 16 skipped).
 
+### K3r: map 1's crowds and bullets at the arcade's counts; the turbo R's message by V9_TESTID (2026-12-01)
+
+Sources added by K3r: **[K3r]** build/archive/k3r/k3r.md; runs SP/v9k/k3r_g (go.tcl, seq.tcl: trA-trC gtQ's course by
+tools/gate/tr.tcl play mode, 2,700 ticks, his energy held, against MAME's SP/v9k/k3p_mame/q with SP/v9k/k3r_w/cmpr.py,
+K3p's cmpq.py with the crowd's two runs; trS, trS2 the RAM surveys on K3q's ROM; vU, vI, vIst the checks); REA (Ghidra)
+on obj_07 $8C0A, the handler table $4806 and the drawers' table $5FFC.
+- **V [K3r], the bullets (V9K):** EB_N 20, the arcade's table (proj_spawn $6FB2). eb_tab stays at E480h and runs to
+  E5BFh, over the V9958's sprite tables (msx/swfar.asm SW_IA E500h, SW_IB E540h, PL E580h, bcnt's page), which this
+  edition never runs: msx/frame.asm picture returns before robo_sprites, and the survey trS (K3q's ROM, gtQ's course,
+  every read and write by the game's code after the first tick) found none in E500h-E5EFh. Map 5's bombs DBM_S0-S1
+  follow eb_tab (E5C0h-E5DFh); E5F0h-E5FFh (the split's state, CUR_R5 to SW_PASS) is live and untouched. EB_NV (6)
+  sizes what stays the V9958 path's (pv_slot and PV_N, sat_buf, msx/bud_far.asm, swfar.asm, pvdp.asm) and the flames'
+  FF_AGE with pj_fire's slots (maps 5-7 keep six flames: left for their steps); in the MSX2 edition EB_NV is EB_N.
+  tools/ramlint.py lists the overlaps in ALLOW with that reason; map 4's FC_HD (msx/far24.asm, the V9958's cells) is
+  among them: map 4's V9990 step must give it RAM of its own.
+- **V [K3r], map 1's crowd slots (V9K):** XS_N1 12 (6 before), in two runs: XS_B1 CC00h-CCF5h (XS_NA 6, as before) and
+  XS_BB 0004h-00F9h, page 0's RAM: the renderer's mapper segment V9_SEG (8) below its code (V9R_AT 0100h). Street
+  types at once: 13 (the street slot and 12). msx/enemies.asm eu_xs, xs_adv (msx/bike2.asm's walk) and the renderer's
+  obj_slots go from the first run's last slot to XS_BB; xs_clrb clears the second run at sprites_init.
+- **V [K3r], why page 0 is safe:** page 0 shows segment 8 from game_init's end to the next restart (msx/game.asm: restart
+  puts the BIOS back first). The play calls no BIOS routine (grep: INITXT, CHPUT, RSLREG, ENASLT, CHGCPU only at the
+  start, in the guard and in the labs; GTSTCK and GTTRIG unused), runs IM 2 from page 3 (IM2_TAB CD00h, ISR_RAM), and
+  the V9990's stubs (frame.asm picture, v9_vecst, v9b_isr, v9b_boot) save and give back A8h, so page 0 stays on that
+  RAM; the renderer never uses 0000h-00FFh (its code from 0100h, its RAM from 2000h). xs_clrb switches page 0 with the
+  interrupts off (IM 1 would take 0038h from that RAM before isr_install). Checked by watchpoints over trC, vU, vI and
+  vIst: the game's code never touched 0004h-00F9h with page 0 on the BIOS after the set-up, and never read page 0
+  outside the second run while it showed the RAM (the hits were the BIOS's own boot reads, cpu_detect's MSXVER,
+  hc_page's CGTABL, RDPRIM's, and v9b_boot's V9_MARK, which wants the RAM).
+- **V [K3r], refuted plan:** segment 8's 2C10h-2F7Fh first held the tables (trA): msx/v9k/v9ovf.asm's OVL0, OBJT, OBJB,
+  OBJI and HYS (K4c, K4d) live there; the bullets took junk at tick 3 and the machine crashed (SP FFFBh). The survey
+  trS2 then found no free page-3 run of 410 bytes or more on map 1 (the tile cache D100h-D5FFh is written in play).
+- **V [K3r], the same keys (trB, trC: ROM 730b3d9a...):** RoboCop equal to tick 647 (K3q 562): the shot of tick 555
+  is fired, 8 bullets live at 563 (MAME 7-8), his loss at 563 as MAME's. Every object equal to tick 236 (K3q 197): at
+  198 eight street thugs, as MAME's. From 237 MAME's $07 has no port object; without it, equal to tick 311. At 312 the
+  bike's explosion is the port's own (its $0E 8 px up, K3q) and a thug at x 891 moves a tick early (MAME 887; left).
+  RoboCop at 648: x 1,206 against 1,203 in a jump (left). On the course: at most 9 street types at once (8 of the 12
+  crowd slots), 9 bullets (tick 975); MAME's 12 street types at 877 come after the courses part (port 9).
+- **V [K3r], item 2, MAME's $07 (REA):** obj_07 ($8C0A; the handler table $4806 + 4 x type) moves nothing and fires
+  nothing: every 16 ticks (+$1B from $10) it turns +$12 between pictures 1 and 2 and sets +$29 (its picture changed).
+  Its drawer is $8C32 (the table $5FFC + 4 x type; no Ghidra function there, not read). The sym's "a gunman in a
+  window" is not borne out (I: a still, two-picture prop at (824, 304)). The port has none because map 1's record 12
+  is a type neither the fixed code nor map 1's bank plays (docs/V9990_CROWDS.md row 4). Not fixed: its pictures for
+  the V9990 and a slot (left).
+- **V [K3r], item 3, the top crate:** on trB, cr_st goes from 3 to 2 at tick 531 (close_any 527-530): the top crate
+  breaks the tick MAME's does. Left: MAME's explosion is an object $0E at (1232, 455) for 531-541, the port's crate
+  break has none in its slots (its own picture; not compared). **I:** K3q's vC replayed gtQ's keys by time (m1L),
+  where RoboCop is not on MAME's course.
+- **V [K3r], item 6:** msx/v9k/v9boot.asm's message takes the number from V9_TESTID (moved to msx/equ.inc, still 14):
+  "ROBOCOP V9K TEST14" (the ROM's bytes), "ROBOCOP V9K" with V9_TESTID 0.
+- **V [K3r], checks (ROM 730b3d9a...):** v9check 0 faults (vU 130 dumps, coherence 0; vI 3; vIst 3); v9_ovf 0,
+  v9_ovmax 0, v9_miss 0 (no line over 16); no key 92 s: 2,427 ticks, IM 2, SP CFBFh (GT) and CFBDh (ST); 29.97 ticks a
+  second (30-91 s) on the GT and the ST; gtQ's course on the GT 29.96 a second, 29.97 at the crowds (540-600, 840-900),
+  its worst 30 ticks 28.76 at 2,217 (K3q's ROM 28.79 there: not this step's); `make rom`, `make rom TAG=14`, `make
+  test` (187, OK, 16 skipped); the fixed code 16,069 (315 free). Not rerun: the police car's pixel check. Left: the
+  pictures of item 5 and their pairs (MAME's crates 528-540 are in SP/v9k/k3p_mame/qs/snap; the port's trD took 0
+  of its 4 tick dumps).
+
 ### K3q: map 1 on the same keys toward the round's end: three shared-logic fixes, two caps found (2026-12-01)
 
 Sources added by K3q: **[K3q]** build/archive/k3q/k3q.md; the port replaying K3p's gtQ record (tools/gate/tr.tcl play

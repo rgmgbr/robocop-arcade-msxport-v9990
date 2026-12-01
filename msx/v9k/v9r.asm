@@ -99,7 +99,10 @@ HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 14               ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+                                ; V9_TESTID (msx/equ.inc, K3r): the test ROM's number shown in the HUD (0: none)
+        if XS_BB+(XS_N1-XS_NA)*SL_LEN > V9R_AT
+        error "msx/v9k/v9r.asm: map 1's second run of crowd slots (msx/ram.inc XS_BB, K3r) meets the renderer's code"
+        endif
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
@@ -1646,9 +1649,16 @@ obj_slots:                      ; the enemies: the street's two slots, the field
         call os_run
         ld a,(st_map)           ; (K3d) the crowd slots (docs/V9990_CROWDS.md): map 1's XS_N1 blocks at XS_B1, map 2's
         ld ix,XS_B1             ; XS_N2 at XS_B2 (en_on's layout)
-        ld b,XS_N1
+        ld b,XS_NA
         dec a
         call z,os_run
+        if XS_NA < XS_N1        ; (K3r) map 1's second run, page 0's RAM (msx/ram.inc XS_BB)
+        ld a,(st_map)
+        ld ix,XS_BB
+        ld b,XS_N1-XS_NA
+        dec a
+        call z,os_run
+        endif
         ld a,(st_map)
         ld ix,XS_B2
         ld b,XS_N2
