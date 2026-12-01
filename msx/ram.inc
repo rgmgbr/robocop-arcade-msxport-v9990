@@ -1265,6 +1265,8 @@ XS_B2:     equ 0C760h
 xs_ptr:    equ 0CE01h          ; word: the working crowd slot's block (sl_ptr's for a slot XS_S on); CE01h-CE0Fh are
 xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_ISR); xs_end: XS_S + the map's count
 V9_VBL:    equ 0CE04h          ; (K3e, V9K) the V9990's frames (its VI, msx/v9k/v9r.asm v9_irq): the V9990 edition's pace
+V9_BUSY:   equ 0CE0Fh          ; (RH2, F2, V9K) bit 0: the V9990's blank work running (msx/v9k/v9r.asm v9_irq), bit 7: the
+                                ;   music a V9958 VBL left for its end (msx/isr.asm iv_clock)
 V9_HOLD:   equ 0CE05h          ; (K10a, V9K) 1: a picture's upload leaves the V9990's display off (the round's opening)
 pk_f:      equ 0CE08h          ; (K3k, V9K) his punch's spark ($FFB26D: bit 7 on, ticks in bits 0-2; msx/props.asm),
 pk_vis:    equ 0CE09h          ;   shown in this tick's picture (player_spark's turn),
