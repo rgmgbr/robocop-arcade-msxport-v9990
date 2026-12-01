@@ -92,6 +92,7 @@ vb_halt:
         halt
         jr vb_halt
 vb_found:
+        call vb_bdark           ; (F16) the V9990's output black from here (its power-on palette showed a tan screen)
         call INITXT
         ld a,(VB_RG9SAV)        ; (K3g) 212 lines from here on, as release 1.0.0's game screen: the effects'
         or 080h                 ; line interrupts (msx/sound.asm, R#23 0 with r19_adj = -VIEW_Y) keep their
@@ -137,6 +138,7 @@ vb_w5:  djnz vb_w1
         ldir
         ld hl,'V'+256*'9'
         ld (V9_MARK),hl
+        call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
         pop af
         out (0A8h),a
@@ -155,6 +157,21 @@ v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at
         pop af
         jp map8
 
+vb_bdark:                       ; (F16) the backdrop black: entry 17 (bank 1's entry 1, black in every band of the play's
+        ld a,14                 ; palette) black, R#15 = 17 (v9_round's too); the display off shows it (T16's and F16's
+        out (064h),a            ; runs: the boot's tan, the grey of the play's entry 0 for 1.3 s after the story)
+        ld a,17*4
+        out (063h),a
+        xor a
+        out (061h),a
+        out (061h),a
+        out (061h),a
+        ld a,15
+        out (064h),a
+        ld a,17
+        out (063h),a
+        ret
+
 v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) the front's end: the V9990's frame
         ld a,9                  ; interrupt off, then P1, the palettes and map 1's data again (v9_init: the front's
         out (064h),a            ; pages, B1 at lines 0-1023, took the layers' patterns); back to FAR3
@@ -166,6 +183,7 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
         push af
         call v9b_ram0
         push af
+        call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
         pop af
         out (0A8h),a
