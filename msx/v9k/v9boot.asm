@@ -13,6 +13,7 @@
 ; Page 0 shows the RAM only inside the stubs and these calls; the BIOS is back in page 0 everywhere else.
 
         include "main_labels.inc"
+        include "v9k.inc"       ; (F16) the store's equates (vo_store)
 
         org FAR_AT
         jp v9b_boot             ; FAR_AT+0
@@ -351,7 +352,7 @@ vo2:    call vo_comp            ; 2. composed into C
         jr z,vo9
         ld a,(st_tune)
         ld (mus_q),a
-vo9:    ret                     ; (fx_far maps the caller's bank back)
+vo9:    jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
 vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
         db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0
@@ -407,6 +408,187 @@ vof1:   ld a,(V9_VBL)
         ld a,(V9_VBL)
 vof2:   ld (vo_t),a
         ret
+; --- (F16) C and D lie on the store (msx/v9k/v9r.asm st_line: rows of 16 keys from layer A's line V9_ST_Y1; C's lines 256-467
+; and D's 512-723 hit keys 0-223 and 256-479, the shots', the bullets' and the enemies' first cells: T16's play showed them as
+; garbage and flat blocks). After the shutter, each of those keys is sent again from its blob as st_load sends it at the
+; set-up (cell_send: flipped as it goes), a line at a time with the interrupts off (the V9990's blank writes VRAM too).
+VS_NSWAP: equ 3E00h             ; msx/v9k/v9r.asm NSWAP (256: each byte with its nibbles swapped) and cblob (4: the cell
+VS_CBLOB: equ 3CA0h             ; blobs' first banks), in the renderer's RAM (page 0 here, as in play)
+vs_x:     equ VC_V+102          ;   a key's x in bytes (0-120)
+vs_f:     equ VC_V+103          ;   its flips (bit 0 Y, bit 1 X)
+vs_a:     equ VC_V+104          ;   word: its first line's A15-A8, A18-A16
+        if (VO_C < V9_ST_Y1) | (VO_D < VO_C+212) | (VO_D+212 > 1536) | (V9_ST_Y1 & 15)
+        error "msx/v9k/v9boot.asm: vo_store expects C and D on the store's first area, C first (lines V9_ST_Y1-1535)"
+        endif
+VS_KC0:   equ (VO_C-V9_ST_Y1)/16*16
+VS_KC1:   equ (VO_C+212-V9_ST_Y1+15)/16*16
+VS_KD0:   equ (VO_D-V9_ST_Y1)/16*16
+VS_KD1:   equ (VO_D+212-V9_ST_Y1+15)/16*16
+        if (VS_KD1 > V9_NSTORE) | (VS_KD1 > 16*V9_ST_R1)
+        error "msx/v9k/v9boot.asm: D's rows pass the store's keys"
+        endif
+vo_store:
+        ld a,(sh_8)
+        push af
+        ld hl,VS_KC0
+        ld de,VS_KC1
+        call vs_keys
+        ld hl,VS_KD0
+        ld de,VS_KD1
+        call vs_keys
+        pop af
+        jp map8
+vs_keys:                        ; HL = the first key, DE = past the last
+        push hl
+        push de
+        call vs_key
+        pop de
+        pop hl
+        inc hl
+        ld a,l
+        cp e
+        jr nz,vs_keys
+        ld a,h
+        cp d
+        jr nz,vs_keys
+        ret
+vs_key:                         ; HL = a key (msx/v9k/v9r.asm st_key, st_line, cell_send)
+        push hl
+        add hl,hl               ; its word (cell id x 4 + flips): the head's bank V9_STK_B + 2k / 8192
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,V9H_BANK+V9_STK_B
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        pop hl
+        ld a,l                  ; x = (k mod 16) x 8
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld (vs_x),a
+        srl h                   ; the row's line / 16: V9_ST_Y1 / 16 + k / 16 (Q); the line's address Q x 2048
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        add a,V9_ST_Y1/16
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld (vs_a),hl            ; L = A15-A8, H = A18-A16
+        ld a,e
+        and 3
+        ld (vs_f),a
+        srl d                   ; DE = the cell id: blob id / 512, bank + (id / 64) mod 8, at 8000h + (id mod 64) x 128
+        rr e
+        srl d
+        rr e
+        ld a,d
+        rrca
+        and 7
+        ld l,a
+        ld h,0
+        ld bc,VS_CBLOB
+        add hl,bc
+        ld b,(hl)
+        ld a,e
+        rlca
+        rlca
+        and 3
+        ld c,a
+        ld a,d
+        and 1
+        add a,a
+        add a,a
+        or c
+        add a,b
+        call map8
+        ld a,e
+        and 03Fh
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,08000h
+        add hl,de
+        ld a,(vs_f)
+        rrca
+        jr nc,vsk0
+        ld de,15*8              ; flip Y: from its last line up
+        add hl,de
+vsk0:   ld c,0                  ; C = the place's line 0-15
+vsk1:   push bc
+        di
+        xor a                   ; R#0-R#2: (line & 1) x 128 + x, A15-A8 + line / 2, A18-A16
+        out (064h),a
+        ld a,c
+        rrca
+        and 080h
+        ld b,a
+        ld a,(vs_x)
+        or b
+        out (063h),a
+        ld a,c
+        srl a
+        ld b,a
+        ld a,(vs_a)
+        add a,b
+        out (063h),a
+        ld a,(vs_a+1)
+        out (063h),a
+        ld a,(vs_f)
+        bit 1,a
+        jr nz,vsk2
+        ld bc,8*256+060h
+        otir
+        jr vsk4
+vsk2:   push de                 ; flip X: the line's bytes from its last, their nibbles swapped
+        ld de,7
+        add hl,de
+        ld d,VS_NSWAP/256
+        ld b,8
+vsk3:   ld e,(hl)
+        ld a,(de)
+        out (060h),a
+        dec hl
+        djnz vsk3
+        ld de,9
+        add hl,de
+        pop de
+vsk4:   ei
+        ld a,(vs_f)
+        rrca
+        jr nc,vsk5
+        ld de,-16               ; flip Y: the line above
+        add hl,de
+vsk5:   pop bc
+        inc c
+        ld a,c
+        cp 16
+        jr nz,vsk1
+        ret
+
 vo_copy:                        ; A = a line: C's into D's (LMMM, B mode)
         ld hl,vo_cb
         ld b,21

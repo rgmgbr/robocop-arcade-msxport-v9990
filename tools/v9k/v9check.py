@@ -11,6 +11,10 @@ For each dump RUNDIR/d* (tools/v9k/v9run.tcl; .v9vars holds 3900h-3AFFh of the r
   .v9bands' timing) whose colour differs between the two bands' palettes: they would change in mid-line;
 - coherence (dumps of one burst, dSSS.S_KK in a row): each layer's colour index at every image pixel visible in two
   consecutive frames must not change (a pixel the scenery keeps between frames shown in a row must not change).
+- store (F16): every key of the sprites' store (layer A's VRAM from line V9_ST_Y1: msx/v9k/v9r.asm st_line, st_load) against
+  the converter's own cells (GAMEDIR/v9h.bin's key table, GAMEDIR/v9c*.bin, flipped as cell_send flips them), not
+  against what the ROM's tables point at: a key whose 16 lines differ is a mismatch (test ROM 16: K10a's opening drew its
+  bitmaps over 448 keys, and the enemies and his shots showed garbage while the tiles passed).
 (K4c) Layer A's entries that point into the crowds' canvases (GAMEDIR/v9k_scenes.inc's V9_CVY, msx/v9k/v9ovf.asm: the
 objects drawn into layer A over their cells) are not mismatches: they are counted (canvas), and their pixels are left
 out of the coherence check (an object there moves as the arcade's does).
@@ -155,12 +159,40 @@ def layer_idx(d, layer):
     return out
 
 
+def store_ref(game, E):
+    """The store's expected bytes: [(VRAM address of its line 0, 16 lines of 8 bytes)] for keys 0..V9_NSTORE-1."""
+    import glob
+    import struct
+    head = open(os.path.join(game, "v9h.bin"), "rb").read()
+    keys = struct.unpack_from("<%dH" % E["V9_NKEY"], head, E["V9_STK_B"] * 8192)
+    cells = b"".join(open(f, "rb").read() for f in sorted(glob.glob(os.path.join(game, "v9c[0-9].bin"))))
+    ref = []
+    for k in range(E["V9_NSTORE"]):
+        cid, fl = keys[k] >> 2, keys[k] & 3
+        rows = [cells[cid * 128 + 8 * r:cid * 128 + 8 * r + 8] for r in range(16)]
+        if fl & 1:
+            rows = rows[::-1]
+        if fl & 2:
+            rows = [bytes(((b >> 4) | ((b & 15) << 4)) for b in r[::-1]) for r in rows]
+        row = k // 16
+        y = E["V9_ST_Y1"] + 16 * row if row < E["V9_ST_R1"] else 1792 + 16 * (row - E["V9_ST_R1"])
+        ref.append(((y * 128 + (k % 16) * 8), rows))
+    return ref
+
+
+def store_bad(d, ref):
+    """The keys whose store place in the dump differs from the converter's cell."""
+    return [k for k, (a, rows) in enumerate(ref)
+            if any(bytes(d.vram[a + 128 * r:a + 128 * r + 8]) != rows[r] for r in range(16))]
+
+
 def main(argv):
     run, game = argv[0], argv[1]
     E = equates(os.path.join(game, "v9k.inc"))
     if os.path.exists(os.path.join(game, "v9k_scenes.inc")):
         E.update(equates(os.path.join(game, "v9k_scenes.inc")))
     data = open(os.path.join(game, "v9p.bin"), "rb").read()
+    ref = store_ref(game, E)
     names = sorted(f[:-7] for f in os.listdir(run) if f.endswith(".v9vram"))
     fails = 0
     prev = {}
@@ -174,7 +206,9 @@ def main(argv):
         vars_ = [int(x) for x in open(p + ".v9vars").read().split()]
         camxw, back, bad = tiles(d, vars_, data, E)
         sw = swaps(d)
-        line = f"{n}: camxw {camxw} back {back} tiles_bad {len(bad)} {bad[:3]} canvas {tiles.canvas} swap_px {sw}"
+        sb = store_bad(d, ref)
+        line = (f"{n}: camxw {camxw} back {back} tiles_bad {len(bad)} {bad[:3]} canvas {tiles.canvas} swap_px {sw}"
+                f" store_bad {len(sb)} {sb[:3]}")
         m = re.match(r"(d\d+\.\d)_(\d+)$", n)
         if m:
             key, k = m.group(1), int(m.group(2))
@@ -188,7 +222,7 @@ def main(argv):
                 line += f" coherent_diff A {diff['A']} B {diff['B']}"
                 fails += diff["A"] + diff["B"] > 0
             prev[key] = (k, cur)
-        fails += len(bad) > 0 or bool(sw)
+        fails += len(bad) > 0 or bool(sw) or len(sb) > 0
         print(line)
     print(f"v9check: {len(names)} dumps, {fails} with faults")
     return 1 if fails else 0
