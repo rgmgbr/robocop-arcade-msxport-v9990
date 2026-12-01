@@ -66,7 +66,7 @@ bk_a5:                          ; action 5: on its back wheel towards him, the j
 b5a:
         ld a,(en_air)           ; in the air: en_move flies it
         or a
-        ret nz
+        jr nz,bk_land
         call bk_edge
         jr nz,b5b
         ld a,2                  ; at the view's edge: the turn
@@ -128,6 +128,10 @@ bk_anim:                        ; $8948: its wheels, every 3 ticks
         inc a
         ld (en_frame),a
         ret
+
+bk_land:                        ; (K3o) in the air: its landing tick's wall probe, FAR7's (msx/bike2.asm x_bk_land)
+        ld hl,bk_land7
+        jp f7_call
 
 bk_a2:                          ; action 2: the turn, facing the camera; 4 ticks, then the script
         ld a,(en_ph)
@@ -327,6 +331,15 @@ whs1:
         ld (ix+en_frame-en_on),1
         ld (ix+en_anim-en_on),1
         ret
+
+f7_call:                        ; (K3o) HL = an entry of FAR7: run with FAR7 at A000h, then the bank that was there back
+        ld a,(sh_a)             ; (map 1's enemy ticks: FAR's)
+        push af
+        ld a,FAR7_BANK
+        call mapa
+        call jp_hl
+        pop af
+        jp mapa
 
 x_bk_loss:                      ; A = his loss by its touch ($599C by type): the bike 6, the thugs 3; the
         ld a,(en_type)          ; bike's also knocks him back 32 px away from it ($596E: msx/knock.asm)
