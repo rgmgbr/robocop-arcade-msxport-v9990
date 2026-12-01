@@ -1,6 +1,6 @@
 ; msx/v9k/v9hud.asm (K3v, 2026-12-01; included by msx/v9k/v9boot.asm: the far bank FAR30, run at A000h): the HUD's
 ; part of each picture, moved out of the renderer's RAM (msx/v9k/v9r.asm, K3e-K3i) to make room there. msx/v9k/v9r.asm
-; v9_pic calls v9h_hud through fx_far (FAR_AT+12) with page 0 on the renderer's RAM (msx/v9k/v9ram.inc); the two
+; v9_pic calls v9h_hud through fx_far (FAR_AT+15) with page 0 on the renderer's RAM (msx/v9k/v9ram.inc); the two
 ; renderer routines it uses are reached through the renderer's jump table.
 
 put_raw:   equ V9R_AT+15        ; msx/v9k/v9r.asm put_raw (the jump table)

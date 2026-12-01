@@ -1085,3 +1085,40 @@ build/v9k/previews_k3v (MAME left, the V9990 right: ED-209 hit and between hits)
 - **Checks:** `make rom`, `make rom TAG=16`, `make test` (187, OK, 16 skipped) pass; ovf 0, ovmax 0, miss 0, hy_ntog 0 in
   every dump (vL 362, vC 130); vL's end: SP CFABh, IM 2. **Not done:** the idle runs (vI's end event never came, as K3u's vL;
   vIst cut short) and so the 29/s pace on the GT and the ST; vC ended at once (ticks 1): v9check not run on it. V9_TESTID 16.
+
+### K10b: START at the arcade's pace, the border black in play, GAME OVER and the name entry (2026-12-01)
+
+Sources: **[K10b]** build/archive/k10b/k10b.md; runs SP/v9k/k10bw (m1: the phase timer, B0 before and B1 after; m2: GAME OVER;
+m3: A the FS-A1GT + gfx9000 + moonsound, START from the attract at 75 s; S the FS-A1ST; N the GT without the moonsound;
+I idle 90 s; m4/m5: idle at 54-66 s); MAME's start.txt (build/archive/k10a's: the start at 260). Marks: V verified, I inference.
+- **V [K10b], main a88fece did not build:** RH2's capped fv_wait and F16's black entry 0 together put msx/v9k/v9front.asm 5
+  bytes past FV_LEN (fv_9c across CB00h). c0ec8b6: F16's write keeps R#14 = 0 from fv_rg's run (6 bytes less; fv_end CAFFh).
+- **V [K10b], the arcade's START (MAME):** the start at frame 260, the story's tune $32 at 271, READY? at 777, $30 at 859: the
+  arcade shows its intro story (about 9.0 s) before READY?; it does not open at once. The port's story keeps release 1.0.0's
+  holds (the user's 2026-11-18 order: 45 frames a scene, the riot's cursor 96: 3.07 s more than the arcade's).
+- **V [K10b], the phases (GT, seed 41, START at 10 s from the title; m1 B0 -> B1):** START to the story's first picture 0.98 ->
+  0.55 s (the plain build's load wait gone on the V9990: the arcade's 28 frames, 0.49 s); the story 11.70 s both; the story's
+  end to READY? 2.14 -> 0.55 s (v9_init 0.31, the set-up 0.14, the first tick and its upload 0.07, the compose 1.59 -> during
+  READY?, READY? drawn 0.03); START to READY? 14.82 -> 12.79 s (A from the attract 12.83); START to play 17.25 -> 15.77 s.
+- **V [K10b], the compose during READY? (f1d1df1):** msx/v9k/v9comp.asm reads P1's data in B mode (the CPU's address A is
+  the byte (A & 1) x 40000h + A / 2: vc_radr moves the bank to A0, every other byte read), takes R#15 and R#17-R#25 from
+  v9b_open (vo_cinit passes them), writes C as B mode's own lines, a line a call (vo_cline: the interrupts on between); the
+  composite against the P1 render (k10bcmp.py, B1's dump as P1 came back): 0 of 54,272 pixels differ. READY? stays till the
+  compose ends: 1.76 s (the arcade's 73 frames: 1.27 s).
+- **V [K10b], the border (f1ff4ac):** layer B's entry 0 (the backdrop, R#15 0 in play) black, its 15 others fitted beside it
+  (tools/v9k/v9layers.py: 27 colours, mean dE 1.58, was 1.55; max 9.0, was 11.2; no colour lost); no raster swap writes
+  entry 0 (the HUD's take 1-15, the car's bank 0's 1-15, the lights' layer A's 7). bcheck.py on 39 dumps of A, S, N, I (play,
+  READY?, GAME OVER, the front): 0 border lines not black.
+- **V [K10b], GAME OVER and the name entry (88f4e5e):** x_flow_go on a game over: msx/v9k/v9boot.asm v9b_over (his last
+  picture 2 s with the continue's tune, the shutter's sound, black, GAME OVER on black 4 s in B mode), then bt_over (bt_restart
+  keeps the V9958's message as fx_restart_m): A and S (800,000 set at x_flow_go) the name entry at rank 1, then the attract; N
+  (300) the attract. Release 1.0.0's closing shutter is left out (it would need the compose with the swaps stopped).
+- **V [K10b], checks (final ROM c26ccbea...):** three lives lost in A, S, N (his energy 0 every 3 s); IM 2 in all 2,500 play
+  polls of each; the pace 300 ticks in 10.0 s; v9check 18 dumps, 0 with faults (tiles, swaps, store); idle 90 s: IM 2 from
+  11 s (IM 1 in the boot), SP CFA9h-CFC7h; `make rom`, `make rom TAG=16` (7e83b465...), `make test` (187, OK, 16 skipped).
+- **V [K10b], found, not fixed:** idle, seed 9: at 60.0 s the attract shows B1's page 2 (SCAY 512: the film's raw data or the
+  power-on VRAM) for under 0.25 s between BEST PLAYERS' closing and PRIME DIRECTIVES; the same on B0 (without K10b's items);
+  test ROM 16's 1-s samples missed or lacked it. **I:** FR_R2 at page 2 for a frame at that change.
+- **Left [K10b]:** a faster compositor (READY? to 73 frames); the 0.55 s black (v9_init and the set-up write P1's VRAM, which
+  the story's B1 addresses cannot reach); the closing shutter before GAME OVER; the attract's cycle (item 5, not looked into);
+  page 2's flash in the attract.
