@@ -419,8 +419,10 @@ def main(argv):
         "top": [0x0082, 0x0080, 0x0081] + [0x30 + d for d in range(10)] + [0x6100, 0x6101, 0x6102] +
                [0x6030 + d for d in range(11)] + [0x1000 + c for c in range(0xC4, 0xC8)] +
                [0x7000 + c for c in range(0x70, 0x74)] + [0x2000 + c for c in range(0xAA, 0xC4)],
-        "bot": [0x5084, 0x5085, 0x5086, 0x5087] + [0x4064 + k for k in range(9)] + [0x2045, 0x204E, 0x204D, 0x2059] +
-               [0x2064 + k for k in range(9)]}       # (K3f) the bars: $64 full, $64 + 8 - the points, $6C empty
+        "bot": [0x5084, 0x5085, 0x5086, 0x5087] + [0x4064 + k for k in range(8)] + [0x408F] +
+               [0x2045, 0x204E, 0x204D, 0x2059] + [0x2064 + k for k in range(8)] + [0x208F]}
+    # (K3f) the bars: $64 full, $64 + 8 - the points (1-7); (K3m) an empty cell is $8F, the grey ticks (hud_power $1FF2),
+    # the ninth glyph of each bar (K3f took $6C, a char the arcade never shows there)
     glyphs, gl_index, blocks = [], {}, []
     for g, rows in groups.items():
         weight = {}
@@ -475,6 +477,9 @@ def main(argv):
         y0 = V.HUD_TOP if g == "top" else V.HUD_BOT
         for pr in range(0, len(rows), 2):
             occ = [any(words_t[t][rows[pr + k] * 32 + c] & 0xFFF for t in dumps for k in (0, 1)) for c in range(32)]
+            if g == "bot":      # (K3m) the bars' whole reach, seen or not: POWER (col 9) and its 10 cells at most
+                for c in range(8, 23):      # (cols 13-22: r_emax 80), ENEMY (col 8) and its 8 (13-20); an empty
+                    occ[c] = True           # block takes no sprite (HUDM 0)
             c = 0
             while c < 32:
                 if occ[c]:
