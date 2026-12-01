@@ -1254,6 +1254,7 @@ pk_f:      equ 0CE08h          ; (K3k, V9K) his punch's spark ($FFB26D: bit 7 on
 pk_vis:    equ 0CE09h          ;   shown in this tick's picture (player_spark's turn),
 pk_x:      equ 0CE0Ah          ;   word: its place (punch_spark_at's $FFB26E, $FFB270: the world's x and y)
 pk_y:      equ 0CE0Ch
-        if (XS_B1+XS_N1*SL_LEN > IM2_TAB) | (XS_B2+XS_N2*SL_LEN > 0C8E9h) | (V9_VBL+1 > PCM_ISR) | (pk_y+2 > PCM_ISR)
+sk_c:      equ 0CE0Eh          ; (K3n, V9K) his spent shot's code (sk_put: the step of obj_spark's hit case)
+        if (XS_B1+XS_N1*SL_LEN > IM2_TAB) | (XS_B2+XS_N2*SL_LEN > 0C8E9h) | (V9_VBL+1 > PCM_ISR) | (sk_c+1 > PCM_ISR)
         error "msx/ram.inc: the crowd slots (K2a) overlap"
         endif

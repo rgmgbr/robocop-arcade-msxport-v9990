@@ -624,3 +624,52 @@ a CHEAT=1 INVULN=1 lab of test 12 to ED-209's fight); previews build/v9k/preview
 - **V [K3k], checks:** v9check 0 faults (gtC 86 dumps, gtI 2, stI 1, gtL 94 of 95: d087.0 caught no frame, the round's
   restart; gtX 121); IM 2, SP CFABh-CFBFh at each run's end; a picture a tick (gtL: 30 ticks and 30 pictures a
   second at 20-22 s); `make rom TAG=12`, `make test` (187, OK, 16 skipped).
+
+### K3n: map 1's shots and bullets against MAME (2026-12-01)
+
+Sources added by K3n: **[K3n]** build/archive/k3n/k3n.md; previews build/v9k/previews_k3n.
+
+#### 2. His shots (V, same keys, tick by tick)
+- Found: the port freed his shots at camera + 264 (the arcade's shot_offscreen keeps them to camera + 304) and map 1
+  skipped the ground test: weapon 1 fired again at tick 28 (MAME 40); the fan's down-right shot flew through the street.
+- Fixed (shared logic, upstream the same lines): map 1's bounds (camera, camera + 304] on both axes; the $81 test on
+  map 1. Now equal (cell, flips, place) on 555 of 567 ticks (weapon 1) and 565 of 567 (pistol), every pose. The 14 left
+  are one picture: the arcade draws a spent shot in the tick it is spent; the port frees it first (left: a picture).
+- The muzzle flash: his composition's frames, the same in the pairs.
+
+#### 3. His shots' hit spark (V)
+MAME: $167, palette 4, one tick, two ticks after the tick a shot is spent, at its place (hits and the street; not 2-3
+ticks). Fixed (this edition only, msx/enemies.asm sk_put through the punch's spark): C3h on the street, CBh after a
+hit (one step on: the port tests a hit before the move). Pairs at ticks 19-21 (w1_spark_*, w0_spark_*).
+
+#### 4. The enemies' bullets
+MAME's 9,000 ticks of map 1 (make v9cap) give every angle the arcade fires there:
+
+| enemy | direction | MAME's cell (tracks) | step a tick | port's cell | flash (MAME = port) |
+|---|---|---|---|---|---|
+| gunmen (types 1-2) | 0 right | $169 (11) | (4, 0) | $169 | $16C, 2 ticks |
+| gunmen | 8 left | $169 X (4) | (-4, 0) | $169 X | $16C X |
+| gunmen | 2 right-down | $168 (6) | (3, 4) | $168 | $16B |
+| gunmen | 6 left-down | $168 X (665) | (-3, 4) | $168 X | $16B X |
+| gunmen | 4 down | $16A (167) | (0, 6) | $16A | $16D |
+| ED-209 (type 5) | 7 | $6A8 X (247) | (-4, 2) | $6A8 X | none |
+| ED-209 | 6 | $6A6 X (99) | (-3, 4) | $6A6 X | none |
+| ED-209 | 5 | $6A7 X (2) | (-2, 5) | $6A7 X | none |
+| ED-209 | 1-3 (facing right) | not fired in MAME's play | | $6A8, $6A6, $6A7 | none |
+
+- The cells: the port's records come from the same tables (task_14 $3893E, proj_dirs $70D2); K3n drops their Y flip
+  (FUN_74BA flips X only: +$15 mirrors the offset). V by construction; in a picture only the left one (pairs 366-374).
+- The flash: **fixed** (this edition): $389CE's cells, the bullet's X flip, at the first place, its first two ticks, types
+  1-2 (not ED-209's). V against MAME's counts; not yet seen in a V9990 picture.
+- The first place: **fixed** (shared logic, upstream the same order): the arcade's bullet is one step past its flash in its
+  first picture (task_17 moves it after the objects' task); the port moved it a tick later. eb_fire now moves it once.
+- The path: eb_vel from $70D2 x 22, MAME's steps above (I: equal by construction; not compared tick by tick).
+
+#### Checks (V)
+v9check 491 dumps, 0 faults (vw1 158, vw0 158, vI 3, vC 31, vL 141), no line over 16, no miss. No key from the reset
+for 90 s (vI): IM 2, SP CFBDh (every run CFA7h-CFBFh). The pace: 2,366 pictures in 4,874 frames, 29.1 a second. `make
+rom`, `make test` (187, OK, 16 skipped). The fixed code is 16,381 of 16,384 bytes.
+
+#### Left (I)
+The spent shot's last picture; the bullets' flash and angles 2, 4, 6 and ED-209's in a V9990 picture (vL's dumps
+every 0.5 s were not searched); maps 2-7's shot bounds; the bullets' and the ground test's other maps.

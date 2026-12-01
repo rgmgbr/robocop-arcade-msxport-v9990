@@ -276,8 +276,17 @@ def main(argv):
     ebd_base = len(en_tab)
     for typ in (1, 5):
         for d in range(16):
-            code, fx, fy = proj_cell(typ, d)
-            en_tab.append(P.record([(code, BULLET_PAL, fx, fy, -8, -8, False)]))
+            code, fx, fy = proj_cell(typ, d)     # (K3n) FUN_74BA: +$14 flips X; +$15 only mirrors the piece's dy
+            en_tab.append(P.record([(code, BULLET_PAL, fx, False, -8, -8, False)]))   # (-16 - dy: centred, no change)
+    # (K3n) the bullets' muzzle flash: task_14's second FUN_74BA while +$1E, for types 0-4, 7, 8 ($389CE by type, then by
+    # proj_dirs' picture; one cell, palette 4, centred on the first place +$18/+$1A, flipped in X as the bullet): types
+    # 0-2's ($16C across, $16B the slopes, $16D down), by direction 0-15
+    ebf_base = len(en_tab)
+    for d in range(16):
+        frame, fx = prog[0x70D2 + 12 * d + 8], prog[0x70D2 + 12 * d + 10]
+        at = L32(L32(0x389CE + 4) + 4 * frame)
+        assert struct.unpack_from(">H", prog, at)[0] == 1, f"flash direction {d}: one piece"
+        en_tab.append(P.record([(struct.unpack_from(">H", prog, at + 4)[0], BULLET_PAL, bool(fx), False, -8, -8, False)]))
     # (K3k) weapon 1's shots (the three-way gun, map 1's pickup) by direction 0-15 (0 up, clockwise): shot_frames
     # $1583E[1][d] frame 0 (cells $150-$154), mirrored as task_0d's shot_emit does (MAME: $151 X at 15, $153 Y at 5):
     # X for the left half (9-15), Y for the lower (5-11)
@@ -600,7 +609,7 @@ def main(argv):
             f"V9_NBLK: equ {len(blocks)}", f"V9_NCELL: equ {ncell}", f"V9_NCBLOB: equ {len(cblobs)}",
             f"V9_ED_BASE: equ {ed_base}", f"V9_EDG_BASE: equ {gun_base}", f"V9_EB_BASE: equ {eb_base}",
             f"V9_SH_BASE: equ {sh_base}", f"V9_GR_BASE: equ {gr_base}", f"V9_SM_BASE: equ {sm_base}",
-            f"V9_EBD_BASE: equ {ebd_base}", f"V9_W1_BASE: equ {w1_base}", f"V9_CAR_BASE: equ {car_base}",
+            f"V9_EBD_BASE: equ {ebd_base}", f"V9_EBF_BASE: equ {ebf_base}", f"V9_W1_BASE: equ {w1_base}", f"V9_CAR_BASE: equ {car_base}",
             f"V9_CAR_X0: equ {car_x0}", f"V9_CAR_X1: equ {car_x1}",
             f"V9_EXPL_BASE: equ {ety[0x0E][0]}", f"V9_BM_DX: equ {bm_dx}", f"V9_BM_DY: equ {bm_dy}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
     for (g, w), i in gl_index.items():

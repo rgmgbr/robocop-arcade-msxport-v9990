@@ -75,7 +75,7 @@ sm1:
         push bc
         ld a,(ix+0)             ; (F7c: free, FFh, or weapon 3's, codes 48-63: moved by msx/solids.asm w3_tick)
         cp 48
-        jr nc,sm_next
+        jp nc,sm_next
         add a,a
         add a,a
         ld e,a
@@ -104,6 +104,11 @@ sm1:
         call add_88
         inc (ix+7)
         ; off the screen: the centre left of the camera + 8 or past it + 263, or above line 8
+        ; (K3n) map 1: shot_offscreen's (camera, camera + 304] on both axes ($11376, D6 304: the arcade's shots fly
+        ; 32 px past the right edge; MAME on the same keys); maps 2-7 keep the bounds above
+        ld a,(st_one)
+        or a
+        jr nz,sm_one
         ld l,(ix+2)
         ld h,(ix+3)
         ld de,(cam_x)
@@ -125,10 +130,9 @@ sm1:
         ld a,h
         or a
         jr nz,sm_kill
-        ld a,(st_one)           ; (maps 2-7, W2-07: weapons 0 and 1 spent where their point is $81 ground, the
-        or a                    ; street or a solid; weapon 2, codes 8-15, has no ground stop: F5's b4b)
-        jr nz,sm_next
-        ld a,(ix+0)
+sm_gnd: ld a,(ix+0)             ; (maps 2-7, W2-07, and map 1 since K3n: weapons 0 and 1 spent where their point
+                                ; is $81 ground, the street or a solid; weapon 2, codes 8-15, has no ground stop:
+                                ; F5's b4b)
         and 0F8h
         cp 8
         jr z,sm_next
@@ -139,6 +143,30 @@ sm1:
         call gnd_probe
         cp 3
         jr nz,sm_next
+        if V9K
+        ld a,0C3h               ; (K3n) its spark two ticks on (shot_fly drew it, then the probe spent it)
+        call sk_put
+        endif
+        jr sm_kill
+sm_one: ld l,(ix+2)             ; (K3n) map 1: x - the camera (cam_x + 256) in 1-304, y - its y (v_shy - 8) the same
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,-(WORLD_X0+1)
+        add hl,de
+        ld de,304
+        or a
+        sbc hl,de               ; (unsigned: the negatives too)
+        jr nc,sm_kill
+        ld l,(ix+5)
+        ld h,(ix+6)
+        ld de,-(WORLD_Y0+1)     ; (map 1's cam_y: WORLD_Y0)
+        add hl,de               ; (y - cam_y - 1: unsigned, the bound below takes the negatives too)
+        ld de,304
+        or a
+        sbc hl,de
+        jr c,sm_gnd
 sm_kill:
         ld (ix+0),0FFh
         ld hl,r_nshots
