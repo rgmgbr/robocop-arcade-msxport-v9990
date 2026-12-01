@@ -201,6 +201,9 @@ ivf1:
         ret
 
 sw_arm:                         ; (cf4b; the VBL's and the effects' line interrupts, interrupts off) the switch
+        if V9K                  ; (K4d) never in the V9990 edition: the V9958 keeps the boot's message, and on the R800
+        ret                     ; SW_RAM holds no routine (msx/isrfar.asm x_isr_copy copies sw_isr_rom for the Z80 only)
+        endif
         ld a,(SW_DUE)           ; due this frame before the line interrupt armed (LAST_R19; maps 1 and 5: R#19
         or a                    ; in the display's order, no wrap; the effects' lines kept apart, msx/swfar.asm
         ret z                   ; pl_snap): its line interrupt in that one's place, ISR_RAM's head its routine
