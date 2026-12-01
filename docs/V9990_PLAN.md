@@ -679,7 +679,8 @@ on obj_07 $8C0A, the handler table $4806 and the drawers' table $5FFC.
   second (30-91 s) on the GT and the ST; gtQ's course on the GT 29.96 a second, 29.97 at the crowds (540-600, 840-900),
   its worst 30 ticks 28.76 at 2,217 (K3q's ROM 28.79 there: not this step's); `make rom`, `make rom TAG=14`, `make
   test` (187, OK, 16 skipped); the fixed code 16,069 (315 free). Not rerun: the police car's pixel check. Left: the
-  pictures of item 5 and their pairs (no MAME snapshots at those ticks).
+  pictures of item 5 and their pairs (MAME's crates 528-540 are in SP/v9k/k3p_mame/qs/snap; the port's trD took 0
+  of its 4 tick dumps).
 
 ### K3q: map 1 on the same keys toward the round's end: three shared-logic fixes, two caps found (2026-12-01)
 
