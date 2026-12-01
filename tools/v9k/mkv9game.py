@@ -518,6 +518,50 @@ def main(argv):
     info["car_layer_a"] = car_rep
     swaps["blank"] = swaps["blank"] + car_runs["blank"]
     swaps["car"] = car_runs["car"]
+    # (K3t) map 1's traffic light (the user's map 1 item 14): the arcade's red lamp is an object ($07, obj_07 $8C0A, spawn
+    # record $DC48, trigger (815, 304)) whose frame toggles every 16 ticks from its spawn: frame 1 the cell $8B (palette 4,
+    # flipped) at world (829, 289), frame 2 none. All 32 of its pixels lie on the light's black (layer A's entry 1), so
+    # here its bright core (16 pixels; its dark-red rim stays black) is layer A's entry 7 (no scenery pixel uses it on the top band's lines in the whole map): the blank's
+    # last run sets it in the top band, black, and obj_lmp writes its red byte while lit; MID's last run puts its play
+    # colour back. Its scenery pixels on lines 32-39 (16, the light's foot, world x 830-833) leave entry 7 for their
+    # nearest, so that no pixel of it is on the lines MID's runs are written in.
+    LMP_X, LMP_Y, LMP_E = 829, 289, 7
+    from msxlevel import lab as cielab
+    fl = L["front_idx"]
+    assert not (fl[V.WIN_TOP - 256:V.WIN_TOP - 256 + 32] == LMP_E).any(), "the lamp's entry is used on the top band"
+    lpal = V.load_palette(cap).astype(np.int64)
+    lpen = V.cell_pens(sprite_cells(Path(zip_path)), 0x8B, True, False).astype(np.int64)
+    lrgb = lpal[256 + 4 * 16 + lpen[lpen > 0]]
+    lamp_r = int(V.to5(lrgb).max(0)[0])                       # the brightest red's R (G, B 0): one byte to write
+    lfp = [p for p in FP]
+    fb = [int(v) for v in L["front_box"]]
+    lm = np.zeros((L["front_idx"].shape), bool)
+    lm[LMP_Y - 256:LMP_Y - 240, LMP_X - 256:LMP_X - 240] = lpen > 0
+    assert (fl[lm] == 1).all(), "the lamp's pixels are not all on the light's black"
+    lr5 = np.zeros(lpen.shape, np.int64)
+    lr5[lpen > 0] = V.to5(lrgb)[:, 0]
+    lm[LMP_Y - 256:LMP_Y - 240, LMP_X - 256:LMP_X - 240] = lr5 >= 15  # its bright core (16 of 32): the dark rim stays black
+    near7 = int(np.array([e for e in range(1, 14) if e != LMP_E])[
+        V.cost(cielab(V.shown(L["bank1"][LMP_E:LMP_E + 1].astype(np.int64))),
+               cielab(V.shown(L["bank1"][[e for e in range(1, 14) if e != LMP_E]].astype(np.int64)))).argmin(1)[0]])
+    foot = np.zeros_like(lm)
+    foot[V.WIN_TOP - 256 + 32:V.WIN_TOP - 256 + 40] = fl[V.WIN_TOP - 256 + 32:V.WIN_TOP - 256 + 40] == LMP_E
+    for ty in range(32, 64):
+        for tx in range(32, fl.shape[1] // 8 + 32):
+            blk = fl[ty * 8 - 256:ty * 8 - 248, tx * 8 - 256:tx * 8 - 248]
+            ml, mf = lm[ty * 8 - 256:ty * 8 - 248, tx * 8 - 256:tx * 8 - 248], foot[ty * 8 - 256:ty * 8 - 248, tx * 8 - 256:tx * 8 - 248]
+            if ml.any() or mf.any():
+                c, r = tx - fb[0] // 8, ty - fb[1] // 8
+                nb = np.asarray(lfp[int(FCOL[c, r])], np.uint8).copy()
+                nb[ml] = LMP_E
+                nb[mf] = near7
+                FCOL[c, r] = len(lfp)
+                lfp.append(nb)
+    FP = np.array(lfp, np.uint8)
+    swaps["blank"] = swaps["blank"] + [[1, LMP_E, [[0, 0, 0]]]]
+    swaps["mid"] = swaps["mid"] + [[1, LMP_E, [L["bank1"][LMP_E].tolist()]]]   # (last: v9scenes reads the first)
+    info["lamp"] = {"red_R": lamp_r, "core_px": int(lm.sum()), "entry": LMP_E, "foot_px": int(foot.sum()), "foot_to": near7,
+                    "foot_colour": L["bank1"][near7].tolist(), "arcade_reds": [list(map(int, c)) for c in V.to5(lrgb)]}
 
     # --- the head blob v9h: fixed tables first (bank 0), then the picture index and the records
     head = bytearray()
@@ -536,6 +580,8 @@ def main(argv):
         for b, e0, c in rs:
             d += bytes([((b * 16 + e0) * 4) & 0xFF, 3 * len(c)]) + bytes(int(v) for rgb in c for v in rgb)
         lab["SW_" + name.upper()] = put(name, bytes(d))
+        if name == "blank":
+            lab["SW_LMPR"] = lab["SW_BLANK"] + len(d) - 3       # (K3t) the lamp's run's R byte (the blank's last run)
     lab["GLYPH"] = put("glyphs", b"".join(glyphs))
     blk = bytearray([len(blocks)])
     for row, col, x, y in blocks:
@@ -631,7 +677,7 @@ def main(argv):
             f"V9_ED_BASE: equ {ed_base}", f"V9_EDG_BASE: equ {gun_base}", f"V9_EB_BASE: equ {eb_base}",
             f"V9_SH_BASE: equ {sh_base}", f"V9_GR_BASE: equ {gr_base}", f"V9_SM_BASE: equ {sm_base}",
             f"V9_EBD_BASE: equ {ebd_base}", f"V9_EBF_BASE: equ {ebf_base}", f"V9_W1_BASE: equ {w1_base}", f"V9_CAR_BASE: equ {car_base}",
-            f"V9_CAR_X0: equ {car_x0}", f"V9_CAR_X1: equ {car_x1}",
+            f"V9_CAR_X0: equ {car_x0}", f"V9_CAR_X1: equ {car_x1}", f"V9_LMP_RED: equ {info['lamp']['red_R']}",
             f"V9_EXPL_BASE: equ {ety[0x0E][0]}", f"V9_BM_DX: equ {bm_dx}", f"V9_BM_DY: equ {bm_dy}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
     inc += [f"V9_{k}: equ {v}" for k, v in car_eq.items()]
     for (g, w), i in gl_index.items():

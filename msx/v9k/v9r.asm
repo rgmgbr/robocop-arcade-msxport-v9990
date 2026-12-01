@@ -834,7 +834,7 @@ vp1:    push ix
         ld a,2
         call ov_cls
         call obj_crates
-        call obj_car            ; (K3k) a prop as the crates
+        call obj_lmp            ; (K3t) map 1's traffic light's lamp, then (K3k) the police car, a prop as the crates
         xor a
         call ov_cls
         call obj_ed
@@ -2147,6 +2147,21 @@ osk1:   call anchor
         ld hl,V9_EB_BASE+8
         jp ent_rec
 
+obj_lmp:                        ; (K3t) map 1's traffic light (the user's item 14): the arcade's lamp ($07, obj_07 $8C0A,
+        ld a,(st_map)           ; spawn record $DC48, trigger (815, 304)) toggles every 16 ticks from its spawn, lit on
+        dec a                   ; the second 16 (cell $8B). Here layer A's entry 7 in the top band (the blank's last run:
+        jr nz,obj_car           ; tools/v9k/mkv9game.py), black or red from the camera's trigger on: the phase by the
+        ld hl,(camxw)           ; round's tick, as MAME's on its walk (spawn at tick 253: lit 269-284, 301-316, ...)
+        ld de,815-256
+        or a
+        sbc hl,de
+        jr c,obj_car
+        ld a,(v9_ticks)
+        add a,3                 ; (-253 mod 32)
+        and 16
+        jr z,olm1
+        ld a,V9_LMP_RED
+olm1:   ld (SWRAM+V9_SW_LMPR-V9_SW_BLANK),a
 obj_car:                        ; (K3p) map 1's police car ($19, obj_19 $9004, at (295, 479), facing right) is layer A's own
         xor a                   ; patterns (tools/v9k/v9car.py: no sprite, so the crowds' rule never leaves it out). While
         ld (car_nx),a           ; the window shows it (the arcade frees it once it is behind the camera): its band's colours
