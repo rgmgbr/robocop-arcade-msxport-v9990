@@ -19,88 +19,7 @@
         include "main_labels.inc"
         include "v9k.inc"
 
-V9_VRAM:   equ 60h
-V9_PALP:   equ 61h
-V9_REG:    equ 63h
-V9_SEL:    equ 64h
-V9_STAT:   equ 65h
-V9_INT:    equ 66h
-V9_SYS:    equ 67h
-
-KEYMAP:    equ 2000h            ; V9_NKEY: a key's slot + 1 (the store index; 0: none)
-SLOTKEY:   equ 3100h            ; 2 x 256: each slot's key (FFFFh none)
-SLOTPIC:   equ 3300h            ; 256: the picture that last used each slot
-SATBUF:    equ 3400h            ; 125 x 4: the next sprite table
-COLQ:      equ 3600h            ; the columns for the next blank: n, then each its ring column (bit 7: layer B), 2 x NROWS
-HUDG:      equ 3780h            ; 6 x 32: the HUD's text rows (glyph numbers, 0 blank)
-HUDL:      equ 3840h            ; 4 a block: the glyphs its cells hold
-HUDM:      equ 38A0h            ; a block's banks (bit 0: bank 0's cell, bit 1: bank 1's)
-RING_F:    equ 3A00h            ; 64: the world column (low byte) each ring column of layer A holds (FFh none)
-RING_B:    equ 3A40h            ; 64: layer B's
-SWRAM:     equ 3A80h            ; the swaps' runs (copied from the head: blank, mid, low)
-CELLBUF:   equ 3C00h            ; 128: a HUD cell being uploaded
-CMDB:      equ 3C80h            ; (K3f) 21: LMMM's R#32-R#52 (SX, SY, DX, DY, NX, NY, ARG, LOP, mask, FC, BC, OP)
-NSWAP:     equ 3E00h            ; 256: each byte with its nibbles swapped (a mirrored cell's pixels)
-LINECNT:   equ 3D00h            ; 256: the sprites on each line of the next table
-VARS9:     equ 3900h
-v9_ready:  equ VARS9            ; 1: a picture waits for the blank
-hud_st:    equ VARS9+1          ; the line interrupts taken this frame
-v9_npic:   equ VARS9+2          ; word: the pictures built
-v9_frames: equ VARS9+4          ; word: the V9990's frames
-v9_shown:  equ VARS9+6          ; word: the pictures shown
-v9_ovf:    equ VARS9+8          ; word: the sprite-lines over 16 (the V9990 drops them), all pictures
-v9_ovmax:  equ VARS9+10         ; the most on one line
-v9_miss:   equ VARS9+11         ; word: pieces with no slot, objects with no picture
-nxreg:     equ VARS9+13         ; 4: R#19, R#20, R#23, R#24 for the next blank
-camxw:     equ VARS9+17         ; word: the world x of the screen's left (cam_x + 256)
-camyw:     equ VARS9+19         ; word: cam_y + 36 (the window's first line, raster 36)
-nsat:      equ VARS9+21         ; the next table's entries
-hand:      equ VARS9+22         ; the cache's clock hand
-ax16:      equ VARS9+23         ; word: an object's anchor, screen x
-ay16:      equ VARS9+25         ; word: screen y (the V9990's line)
-cur8:      equ VARS9+27         ; the caller's bank at 8000h
-recb:      equ VARS9+28         ; a picture record's bank
-blk_k:     equ VARS9+29
-tmpw:      equ VARS9+30         ; word
-v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
-hurt9:     equ VARS9+45         ; (K3o) r_hurt at the last picture (his hit's flash, obj_robo)
-V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
-cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
-car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
-car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
-car_ph:    equ 3CA6h            ; (K3p) 1: this frame's car band still to begin (the line interrupt at V9_CAR_IL)
-car_lnx:   equ 3CA7h            ; (K3p) word: the light's names for the picture being built (a row of car_lt)
-lmp_t0:    equ 3CA9h            ; (K3u) the picture's tick before the traffic light's lamp spawns (its trigger)
-        if CMDB+21 > cblob
-        error "msx/v9k/v9r.asm: cblob overlaps CMDB"
-        endif
-v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
-pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
-flipk:     equ VARS9+40         ; the flips of the cell cell_send loads
-hmask:     equ VARS9+41         ; the banks a HUD block's cells use
-cqw:       equ VARS9+42         ; (cols_queue) the world column, the data's, the layer's flag
-cqd:       equ VARS9+43
-cqf:       equ VARS9+44
-GLY4:      equ VARS9+48         ; 4: a HUD block's glyphs
-hud_chg:   equ VARS9+52         ; (K3e) a HUD block changed this picture
-hud_ok:    equ VARS9+53         ; (K3e) HSAT and HLINE hold the HUD's last build (0 at a round's start)
-hud_n:     equ VARS9+54         ; (K3e) its table entries
-dsth:      equ VARS9+56         ; (K3f) cell_send's place, A18-16
-cq_lf:     equ VARS9+186        ; (K3i) word: layer A's world x (to its column) at cols_queue's last run
-cq_lb:     equ VARS9+188        ; (K3i) word: layer B's
-cq_more:   equ VARS9+190        ; (K3i) nonzero: columns still owed (5 queued at the last run)
-sat_top:   equ VARS9+191        ; (K3i) the entries the last table used (those past it are hidden in SATBUF and VRAM)
-sat_n:     equ VARS9+192        ; (K3i) the entries the blank uploads (this table's, or the last one's if longer)
-hud_same:  equ VARS9+193        ; (K3i) 1: the HUD's inputs as at its last build (hud_sprites copies its table part)
-HSIG:      equ VARS9+194        ; (K3i) HSIG_N: the HUD's inputs at its last build
-HSAT:      equ 2F80h            ; (K3e) 4 x 2 x V9_NBLK: the HUD's part of the table (after KEYMAP)
-HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
-        if (KEYMAP+V9_NKEY+4 > HSAT) | (HSAT+8*V9_NBLK > SLOTKEY)
-        error "msx/v9k/v9r.asm: HSAT overlaps KEYMAP or SLOTKEY"
-        endif
-HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
-
-HEAD:      equ V9H_BANK
+        include "v9ram.inc"     ; (K3v) the renderer's RAM and ports (shared with msx/v9k/v9hud.asm in FAR30)
                                 ; V9_TESTID (msx/equ.inc, K3r): the test ROM's number shown in the HUD (0: none)
         if XS_BB+(XS_N1-XS_NA)*SL_LEN > V9R_AT
         error "msx/v9k/v9r.asm: map 1's second run of crowd slots (msx/ram.inc XS_BB, K3r) meets the renderer's code"
@@ -110,6 +29,7 @@ ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
 ED_FACE:   equ tc_slot+5
 ED_GF:     equ tc_slot+13
+ED_FL:     equ tc_slot+19       ; (K3v) its hit's flash ticks (msx/ed209.asm ex_fl: two a hit)
 ED_SM:     equ tc_slot+46       ; (K3f) its smoke's frame 1-4 (+$43; 0 none: msx/ed209.asm ex_sm)
 VBM_ON:     equ ERAM_END+2       ; (K3f) the crates' explosion (msx/boom.asm, ED-209's bytes before it comes): 2 shown
 VBM_X:      equ ERAM_END+3       ; word: its box's map x
@@ -122,6 +42,9 @@ VBM_F:      equ ERAM_END+7       ; its picture 1-6
         jp v9_irq               ; 0106h
         jp v9_round             ; 0109h
         jp v9_stop              ; 010Ch
+        jp put_raw              ; 010Fh (K3v) for the HUD's code in FAR30 (msx/v9k/v9hud.asm)
+        jp mul16                ; 0112h
+        jp cell_vram            ; 0115h
 
 ; --- the chip's access, K0's rules
 wadr:                           ; the VRAM write address A:DE (A = bits 18-16), the run whole (interrupts off)
@@ -323,52 +246,7 @@ v9_stop:                        ; (restart, interrupts off) the V9990's interrup
         ld (v9_ready),a
         ret
 
-v9_round:                       ; (isr_install, interrupts off) the round's first picture: the cache empty, the
-        xor a                   ; (K3k) no punch's spark at a round's start (player_vars zeroes $FFB26D; and the
-        ld (pk_f),a             ; power-on RAM)
-        ld (pk_vis),a
-        ld hl,KEYMAP            ; rings filled at the camera, the display and the interrupts on
-        ld de,KEYMAP+1
-        ld bc,V9_NKEY+4
-        ld (hl),0
-        ldir
-        ld hl,SLOTKEY
-        ld de,SLOTKEY+1
-        ld bc,512-1
-        ld (hl),0FFh
-        ldir
-        ld hl,SLOTPIC
-        ld de,SLOTPIC+1
-        ld bc,255
-        ld (hl),0FEh
-        ldir
-        ld hl,RING_F
-        ld de,RING_F+1
-        ld bc,127
-        ld (hl),0FFh
-        ldir
-        ld hl,HUDL
-        ld de,HUDL+1
-        ld bc,4*V9_NBLK-1
-        ld (hl),0FFh
-        ldir
-        xor a                   ; (K3e) the HUD's table part built again
-        ld (hud_ok),a
-        ld (hurt9),a            ; (T14) no hit flash in the round's first picture (hurt9 held the power-on RAM's byte)
-        ld hl,HUDP
-        ld de,HUDP+1
-        ld bc,V9_NBLK
-        ld (hl),0
-        ldir
-        ld hl,VARS9
-        ld de,VARS9+1
-        ld bc,12
-        ld (hl),0
-        ldir
-        xor a
-        ld (hand),a
-        ld (v9_ticks),a
-        ld (v9_ticks+1),a
+v9_round:                       ; (isr_install, interrupts off; K3v: msx/v9k/v9boot.asm v9b_rclr cleared its state first) the round's first picture: the cache empty, the
         ld a,(sh_8)
         ld (cur8),a
         call cam_regs
@@ -724,7 +602,15 @@ v9_irq:
         ld (hud_st),a
         dec a
         jr nz,vq_h2
-        ld a,(car_on)           ; (K3p) the police car's band: its colours from line V9_CAR_IL to the bottom band's swap
+        ld a,(lt_on)            ; (K3v) the traffic light's entries back at line V9_IL_LT (its cameras show no car)
+        ld (lt_ph),a
+        or a
+        jr z,vq_m0
+        xor a
+        ld (car_ph),a
+        ld a,V9_IL_LT
+        jr vq_m1
+vq_m0:  ld a,(car_on)           ; (K3p) the police car's band: its colours from line V9_CAR_IL to the bottom band's swap
         ld (car_ph),a
         or a
         ld a,V9_IL_LOW          ; (line V9_IL_MID) the layers' colours back after the top band
@@ -736,7 +622,22 @@ vq_m1:  call set_il
         jr vq_v
 vq_h2:  dec a
         jr nz,vq_v
-        ld a,(car_ph)
+        ld a,(lt_ph)            ; (K3v, line V9_IL_LT) the light's entries back: layer A's 3-15 (the blank's first run, the
+        or a                    ; scene's colours) and bank 0's 6-8 (SW_LT); the bottom band next
+        jr z,vq_h4
+        xor a
+        ld (lt_ph),a
+        inc a
+        ld (hud_st),a
+        ld a,V9_IL_LOW
+        call set_il
+        ld hl,SWRAM+1
+        ld b,1
+        call sw1
+        ld hl,SWRAM+V9_SW_LT-V9_SW_BLANK
+        call swap
+        jr vq_v
+vq_h4:  ld a,(car_ph)
         or a
         jr z,vq_h3
         xor a                   ; (K3p, line V9_CAR_IL) the car's colours into layer A's free entries; the bottom band next
@@ -761,6 +662,7 @@ vq_v:   bit 0,b
         ld a,(v9_ready)         ; (K4c) a new scene's colours with its first picture, before the runs write them
         or a
         jr z,vq_s
+        call lt_cnt             ; (K3v) the traffic light's runs counted in with its picture
         ld a,(scn_pend)
         or a
         call nz,scn_apply
@@ -811,6 +713,7 @@ vqt1:   add a,a
         otir
 vqt2:   call cols_write
         call car_vbl            ; (K3p) the police car's band and light as this picture's
+        call lt_vbl             ; (K3v) the traffic light's block in layer B
         call ovr_write          ; (K4c) the name table's entries of the objects in layer A
         di
         ld hl,V9_BUSY           ; (RH2, F2) the music a V9958 VBL left meanwhile (bit 7), now (msx/isr.asm snd_isr: the
@@ -848,8 +751,9 @@ vp1:    push ix
         call cols_queue
         xor a
         ld (nsat),a
-        call hud_build          ; (K3i: LINECNT is cleared in hud_sprites' build only; its copy covers lines 0-211)
-        call hud_sprites
+        ld a,FAR30_BANK         ; (K3v) hud_build and hud_sprites (msx/v9k/v9hud.asm in FAR30; K3i: LINECNT is cleared in
+        ld hl,FAR_AT+12         ; hud_sprites' build only, its copy covers lines 0-211)
+        call fx_far
         xor a                   ; (K4c) the objects' marks (msx/v9k/v9ovf.asm): their classes
         ld (nobj),a
         ld (ocls),a
@@ -1923,6 +1827,12 @@ ocr4:   pop de
 obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over its body
         or a
         ret z
+        ld hl,0                 ; (K3v) its hit's flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit):
+        ld a,(ED_FL)            ; the green records, V9_EDFL - V9_ED_BASE on (tools/v9k/mkv9game.py)
+        or a
+        jr z,oe0
+        ld hl,V9_EDFL-V9_ED_BASE
+oe0:    ld (edfo),hl
         ld hl,(ED_X)
         ld a,h
         or l
@@ -1963,6 +1873,8 @@ obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over 
         ld l,c
         ld h,0
         ld de,V9_SM_BASE
+        add hl,de
+        ld de,(edfo)
         add hl,de
         call ent_rec
         pop hl
@@ -2021,6 +1933,8 @@ oe1:    ld hl,(ax16)            ; the gun's anchor
         ld h,0
         ld de,V9_EDG_BASE
         add hl,de
+        ld de,(edfo)
+        add hl,de
         call ent_rec
         pop hl
         ld (ay16),hl
@@ -2036,6 +1950,8 @@ oe_body:
         ld l,a
         ld h,0
         ld de,V9_ED_BASE
+        add hl,de
+        ld de,(edfo)
         add hl,de
         jp ent_rec
 
@@ -2187,6 +2103,7 @@ obj_lmp:                        ; (K3t) map 1's traffic light (the user's item 1
         ld a,(st_map)           ; spawn record $DC48, trigger (815, 304)) toggles every 16 ticks from its spawn, lit on
         dec a                   ; the second 16 (cell $8B). Here layer A's entry 7 in the top band (the blank's lamp run:
         jr nz,obj_car           ; tools/v9k/mkv9game.py), black or red from the camera's trigger on: (K3u) the phase by
+        call obj_lt             ; (K3v) the light's block in the back
         ld hl,(camxw)           ; round's tick, as MAME's on its walk (spawn at tick 253: lit 269-284, 301-316, ...)
         ld de,815-256
         or a
@@ -2269,6 +2186,154 @@ cvk2:   pop bc
         ret
 
 
+obj_lt:                         ; (K3v) map 1's traffic light as the arcade's, K3u's way (c) (tools/v9k/v9light.py): while the
+        ld hl,(camxw)           ; window shows it (camxw V9_LT_X0 on, V9_LT_NX of them) its block in the back: the ring
+        ld de,V9_LT_X0          ; column and phase of the light's x there (V9_LT_XW + cam_x / 4 - cam_x: the back's left
+        or a                    ; is 256 + cam_x / 4); the picture after it leaves, the sky block once at the same column
+        sbc hl,de
+        ld de,V9_LT_NX
+        or a
+        sbc hl,de
+        jr c,olt1
+        ld a,(lt_nx)
+        dec a
+        ld a,0
+        jr nz,olt0
+        ld hl,V9_LTB+8*V9_LTPH  ; (the ninth block: sky)
+        ld (lt_pat),hl
+        ld a,2
+olt0:   ld (lt_nx),a
+        ret
+olt1:   ld hl,(cam_x)
+        ld d,h
+        ld e,l
+        srl d
+        rr e
+        srl d
+        rr e
+        or a
+        sbc hl,de
+        ex de,hl
+        ld hl,V9_LT_XW
+        or a
+        sbc hl,de               ; the light's x in the back
+        ld a,l
+        and 7
+        push hl
+        ld b,a                  ; its phase x V9_LTPH (54: 27 x 2): the block's patterns
+        add a,a
+        add a,a
+        ld c,a
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        sub c
+        sub b
+        ld l,a
+        ld h,0
+        add hl,hl
+        if V9_LTPH-54
+        error "msx/v9k/v9r.asm: obj_lt takes 54 patterns a phase"
+        endif
+        ld de,V9_LTB
+        add hl,de
+        ld (lt_pat),hl
+        pop hl
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        dec a                   ; the block's first column: one left of the light's (its edge columns sky)
+        and 03Fh
+        ld (lt_s),a
+        ld a,1
+        ld (lt_nx),a
+        ret
+
+lt_cnt:                         ; (K3v, the blank of a new picture) the light shown or not (lt_on from lt_nx): its runs counted
+        ld a,(lt_nx)            ; in, the blank's and MID's last ones (tools/v9k/v9light.py), or left out
+        cp 1
+        ld a,0
+        jr nz,ltc1
+        inc a
+ltc1:   ld (lt_on),a
+        or a
+        ld a,V9_NBLANK
+        jr z,ltc2
+        add a,V9_NLT_B
+ltc2:   ld (SWRAM),a
+        ld a,(lt_on)
+        or a
+        ld a,V9_NMID
+        jr z,ltc3
+        add a,V9_NLT_M
+ltc3:   ld (SWRAM+V9_SW_MID-V9_SW_BLANK),a
+        ret
+
+lt_vbl:                         ; (K3v, the blank of a new picture) the light's block in layer B: 6 rows of 9 names from ring
+        ld a,(lt_nx)            ; column lt_s (two runs a row where the ring wraps), the patterns from lt_pat on (9 a row);
+        or a                    ; every picture while it shows (the columns' own writes come first), the sky block once
+        ret z
+        cp 2
+        jr nz,ltv0
+        xor a
+        ld (lt_nx),a
+ltv0:   ld hl,(lt_pat)
+        ld de,V9_NT_B           ; row 36's names (the columns' first row)
+        ld b,6
+ltv1:   push bc
+        push de
+        ld a,(lt_s)
+        ld c,a
+        add a,a
+        add a,e
+        ld e,a
+        ld a,64
+        sub c
+        cp 9
+        jr c,ltv2
+        ld a,9
+ltv2:   ld b,a
+        push af
+        call ltv_run
+        pop af
+        sub 9
+        jr z,ltv3
+        neg
+        ld b,a
+        pop de
+        push de
+        call ltv_run
+ltv3:   pop de
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,ltv4
+        inc d
+ltv4:   pop bc
+        djnz ltv1
+        ret
+ltv_run:                        ; B names from DE (A18-16 7), the patterns from HL on
+        push bc
+        push de
+        ld a,7
+        call wadr_x
+        pop de
+        pop bc
+ltr1:   ld a,l
+        out (V9_VRAM),a
+        ld a,h
+        out (V9_VRAM),a
+        inc hl
+        djnz ltr1
+        ret
+
 obj_shots:                      ; RoboCop's shots, from the logic's table (shots: code, x, y). (K3s) Not sh_tab: its rows
         ld ix,shots             ; are the V9958's sprite plane's, built by rs_shots in robo_sprites, which this edition's
         ld b,NSHOTS             ; picture (msx/frame.asm) never runs: they stayed 0, three shots at the window's corner
@@ -2324,554 +2389,6 @@ osh2:   ld de,SHOT_LEN
         djnz osh1
         ret
 
-; --- the HUD (layout A): the text rows from the logic's values, the changed blocks into their slots
-hud_build:
-        ld hl,hsig_t            ; (K3i) the HUD's inputs (all that hud_build reads): as at the last build, with its table part
-        ld de,HSIG              ; kept (hud_ok), nothing to build (hud_same: hud_sprites copies that part, as when no block
-        ld b,HSIG_N             ; changed: K3h built the rows and compared every block's glyphs every picture)
-        ld c,0
-hsg1:   push bc
-        ld c,(hl)
-        inc hl
-        ld b,(hl)
-        inc hl
-        ld a,(bc)
-        ex de,hl
-        cp (hl)
-        ld (hl),a
-        inc hl
-        ex de,hl
-        pop bc
-        jr z,hsg2
-        ld c,1
-hsg2:   djnz hsg1
-        ld a,(hud_ok)
-        or a
-        jr z,hsg3
-        ld a,c
-        or a
-        jr nz,hsg3
-        inc a
-        ld (hud_same),a
-        ret
-hsg3:   xor a
-        ld (hud_same),a
-        ld hl,HUDG
-        ld de,HUDG+1
-        ld bc,6*32-1
-        ld (hl),0
-        ldir
-        ld a,GL_TOP_0081        ; row 2: HI
-        ld (HUDG+12),a
-        if V9_TESTID            ; (K3d) a test ROM's number over 1UP (row 2, columns 1-2: the first block's blank half)
-        ld a,GL_TOP_0030+V9_TESTID/10
-        ld (HUDG+1),a
-        ld a,GL_TOP_0030+V9_TESTID-V9_TESTID/10*10
-        ld (HUDG+2),a
-        endif
-        ld a,GL_TOP_0082        ; row 3: 1UP
-        ld (HUDG+32+1),a
-        ld a,GL_TOP_0080
-        ld (HUDG+32+2),a
-        ld hl,score             ; the score: its digits from the first not zero (two at least), the last at column 10
-        ld de,HUDG+32+3
-        call digits8
-        ld a,(score)            ; HI: 50000, or the score past it
-        or a
-        jr nz,hb_hs
-        ld a,(score+1)
-        cp 5
-        jr nc,hb_hs
-        ld hl,hi_def
-        jr hb_hi
-hb_hs:  ld hl,score
-hb_hi:  ld de,HUDG+13
-        call digits8
-        ld hl,HUDG+64+15        ; row 4: TIME, the weapon's group
-        ld (hl),GL_TOP_6100
-        inc hl
-        ld (hl),GL_TOP_6101
-        inc hl
-        ld (hl),GL_TOP_6102
-        ld a,(wp_cur)           ; (K3h) the weapon's group from the logic, as the arcade's hud_weapon ($1A398): its icon
-        ld hl,wpi0              ; ($1B2A6's lists: columns 26-27 of rows 4-5), ':' (column 28), then its rounds' two BCD
-        or a                    ; digits ($1B30E: 20AC + 2 x the digit, its lower half + 1) or "Full" ($FFB248 bit 7)
-        jr z,hb_wi
-        ld hl,wpi1
-        dec a
-        jr z,hb_wi
-        ld hl,wpi_n             ; (weapons 2 and 3, $306C-$306F and $2074-$207B: their glyphs come with the maps that give
-hb_wi:  ld de,HUDG+64+26        ; them; blank meanwhile)
-        ldi
-        ldi
-        ld de,HUDG+96+26
-        ldi
-        ldi
-        ld a,GL_TOP_20AA
-        ld (HUDG+64+28),a
-        ld a,GL_TOP_20AB
-        ld (HUDG+96+28),a
-        ld a,(wp_ammo)
-        ld hl,wpi_f             ; ("Full": 20C2/20C3, 20C0/20C1)
-        bit 7,a
-        jr nz,hb_wf
-        ld c,a
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0Fh
-        add a,a
-        add a,GL_TOP_20AC
-        ld (HUDG+64+29),a
-        inc a
-        ld (HUDG+96+29),a
-        ld a,c
-        and 0Fh
-        add a,a
-        add a,GL_TOP_20AC
-        ld (HUDG+64+30),a
-        inc a
-        ld (HUDG+96+30),a
-        jr hb_wd
-hb_wf:  ld de,HUDG+64+29
-        ldi
-        ldi
-        ld de,HUDG+96+29
-        ldi
-        ldi
-hb_wd:
-        ld a,(t_min)
-        and 0Fh
-        add a,GL_TOP_6030
-        ld (HUDG+96+14),a
-        ld a,GL_TOP_603A
-        ld (HUDG+96+15),a
-        ld a,(t_sec)
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0Fh
-        add a,GL_TOP_6030
-        ld (HUDG+96+16),a
-        ld a,(t_sec)
-        and 0Fh
-        add a,GL_TOP_6030
-        ld (HUDG+96+17),a
-        ld hl,HUDG+128+9        ; row 29: POWER and its bar (r_emax / 8 cells, 8 a cell)
-        ld (hl),GL_BOT_5084
-        inc hl
-        ld (hl),GL_BOT_5085
-        inc hl
-        ld (hl),GL_BOT_5086
-        inc hl
-        ld (hl),GL_BOT_5087
-        ld a,(r_emax)
-        rrca
-        rrca
-        rrca
-        and 01Fh
-        jr nz,hb1
-        inc a
-hb1:    cp 11
-        jr c,hb2
-        ld a,10
-hb2:    ld b,a
-        ld a,(r_energy)         ; (K3f) the arcade's codes: $64 full (red under 8 points, palette 2: I)
-        ld c,GL_BOT_4064
-        cp 8
-        jr nc,hb3
-        ld c,GL_BOT_2064
-hb3:
-        ld hl,HUDG+128+13
-        call bar
-        ld a,(b_on)             ; row 30: ENEMY and its bar in a boss fight
-        or a
-        ret z
-        ld hl,enemy_t
-        ld de,HUDG+160+8
-        ld bc,5
-        ldir
-        ld a,(b_step)           ; (K3m) hud_enemy $343A: 8 cells of $2064, the first while the boss has energy, each next
-        ld e,a                  ; one while what is left is a cell's worth (b_step: $FFB578, its energy at the start / 8,
-        ld a,(b_hp)             ; 1 at least); the others blank (K3f drew 5 cells of 8 points each, as POWER's)
-        or a
-        ret z
-        ld hl,HUDG+160+13
-        ld (hl),GL_BOT_2064
-        sub e
-        jr nc,hbe1
-        xor a
-hbe1:   ld d,a
-        ld b,7
-hbe2:   inc hl
-        ld a,d
-        cp e
-        ret c
-        sub e
-        ld d,a
-        ld (hl),GL_BOT_2064
-        djnz hbe2
-        ret
-bar:                            ; A = the value, B = the cells, C = the full cell's glyph, HL = the row (K3f: the arcade's
-        ld e,a                  ; hud_power $1FF2: a point a pixel, the full cells, a partial one C + 8 - the points,
-bar1:   ld a,e                  ; the empty ones C + 8: the glyph of $8F, K3m)
-        sub 8
-        jr c,bar2
-        ld e,a
-        ld a,c
-        ld (hl),a
-        jr bar3
-bar2:   ld a,c
-        add a,8
-        sub e
-        ld (hl),a
-        ld e,0
-bar3:   inc hl
-        djnz bar1
-        ret
-
-digits8:                        ; HL = 4 BCD bytes (the highest first), DE = the row's place of the first digit:
-        ld b,8                  ; the digits from the first not zero, the last two always (glyphs GL_TOP_0030 + d)
-        ld c,0                  ; (C: a digit shown)
-dg1:    ld a,(hl)
-        rrca
-        rrca
-        rrca
-        rrca
-        call dg_one
-        ld a,(hl)
-        call dg_one
-        inc hl
-        ld a,b
-        or a
-        jr nz,dg1
-        ret
-dg_one: and 0Fh
-        jr nz,dg2
-        bit 0,c
-        jr nz,dg2
-        ld a,b
-        cp 3
-        jr nc,dg3
-        xor a
-dg2:    ld c,1
-        add a,GL_TOP_0030
-        ld (de),a
-dg3:    inc de
-        dec b
-        ret
-
-hi_def: db 0,5,0,0
-hsig_t: equ v9hsig             ; (K3u) the HUD's inputs: in the fixed code (msx/game.asm), this code's room
-HSIG_N: equ V9HSIG_N
-        if (GL_BOT_408F-GL_BOT_4064-8) | (GL_BOT_208F-GL_BOT_2064-8) | (GL_BOT_406B-GL_BOT_4064-7) | (GL_BOT_206B-GL_BOT_2064-7)
-        error "msx/v9k/v9r.asm: the bars' glyphs are not $64-$6B then $8F in order (bar: C + 8 - the points)"
-        endif
-        if HSIG+HSIG_N > VARS9+256
-        error "msx/v9k/v9r.asm: HSIG passes VARS9"
-        endif
-wpi0:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_10C7,GL_TOP_10C5 ; (K3h) the icons: rows 4 then 5 ($1B2A6's lists)
-wpi1:   db GL_TOP_7072,GL_TOP_7070,GL_TOP_7073,GL_TOP_7071
-wpi_n:  db 0,0,0,0
-wpi_f:  db GL_TOP_20C2,GL_TOP_20C0,GL_TOP_20C3,GL_TOP_20C1
-        if GL_TOP_20BF-GL_TOP_20AC-19
-        error "msx/v9k/v9r.asm: the weapon group's digits (GL_TOP_20AC-20BF) are not in order"
-        endif
-enemy_t: db GL_BOT_2045,GL_BOT_204E,GL_BOT_2045,GL_BOT_204D,GL_BOT_2059
-
-hud_sprites:                    ; (K3e) two passes. Each block's 4 glyphs: changed, its cells (one a bank) written into
-        ld a,(hud_same)         ; (K3i) the inputs unchanged: the last build's part
-        or a
-        jr nz,hs_same
-        xor a                   ; its other pair of slots (hud_cells) and hud_chg set. Then the sprites: while no block
-        ld (hud_chg),a          ; changed, the last build's table part and line counts copied (HSAT, HLINE: the HUD's
-hs1:    ld (blk_k),a            ; sprites are the table's first); else built again and kept
-        cp V9_NBLK
-        jr nc,hs_two
-        call hs_blk
-        ld a,(hl)               ; the text row (0-5), the column, x, y
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        inc hl
-        add a,(hl)
-        ld e,a
-        ld d,0
-        ld hl,HUDG
-        add hl,de
-        ld a,(hl)
-        ld (GLY4),a
-        inc hl
-        ld a,(hl)
-        ld (GLY4+1),a
-        ld de,31
-        add hl,de
-        ld a,(hl)
-        ld (GLY4+2),a
-        inc hl
-        ld a,(hl)
-        ld (GLY4+3),a
-        ld a,(blk_k)            ; the same as its cells hold: no upload
-        add a,a
-        add a,a
-        ld e,a
-        ld d,0
-        ld hl,HUDL
-        add hl,de
-        ld de,GLY4
-        ld b,4
-        ld c,0
-hs4:    ld a,(de)
-        cp (hl)
-        jr z,hs5
-        ld c,1
-        ld (hl),a
-hs5:    inc hl
-        inc de
-        djnz hs4
-        ld a,c
-        or a
-        jr z,hs6
-        ld (hud_chg),a
-        call hud_cells
-hs6:    ld a,(blk_k)
-        inc a
-        jr hs1
-hs_two: ld a,(hud_chg)
-        or a
-        jr nz,hs_build
-        ld a,(hud_ok)
-        or a
-        jr z,hs_build
-hs_same:
-        ld a,(hud_n)            ; the last build's part of the table
-        ld (nsat),a
-        ld hl,HSAT
-        ld de,SATBUF
-        call hs_copy
-        ld hl,HLINE
-        ld de,LINECNT
-        ld bc,212
-        ldir
-        ret
-hs_build:
-        ld hl,LINECNT           ; (K3i) the lines' counts from 0 (moved here from v9_pic: the other path's copy of HLINE
-        ld de,LINECNT+1         ; covers lines 0-211, and nothing writes lines 212-255)
-        ld bc,255
-        ld (hl),0
-        ldir
-        xor a
-hs2:    ld (blk_k),a
-        cp V9_NBLK
-        jr nc,hs_keep
-        call hs_blk
-        inc hl
-        inc hl
-        ld c,(hl)
-        inc hl
-        ld b,(hl)               ; (x, y)
-        ld a,(blk_k)
-        ld e,a
-        ld d,0
-        ld hl,HUDM
-        add hl,de
-        ld a,(hl)
-        bit 0,a
-        push af
-        ld a,0
-        call nz,hud_put
-        pop af
-        bit 1,a
-        ld a,1
-        call nz,hud_put
-        ld a,(blk_k)
-        inc a
-        jr hs2
-hs_keep:
-        ld a,(nsat)
-        ld (hud_n),a
-        ld hl,SATBUF
-        ld de,HSAT
-        call hs_copy
-        ld hl,LINECNT
-        ld de,HLINE
-        ld bc,212
-        ldir
-        ld a,1
-        ld (hud_ok),a
-        ret
-hs_copy:                        ; A entries (4 bytes each) from HL to DE
-        or a
-        ret z
-        add a,a
-        add a,a
-        ld c,a
-        ld b,0
-        ldir
-        ret
-hs_blk: ld a,HEAD               ; HL = block blk_k's entry + 1 (the head's bank mapped)
-        call map8
-        ld a,(blk_k)
-        add a,a
-        add a,a
-        ld l,a
-        ld h,0
-        ld de,08000h+V9_BLOCKS+1
-        add hl,de
-        ret
-
-hud_put:                        ; A = the bank (0, 1): block blk_k's cell of that bank, its shown pair, at C, B
-        push bc
-        ld (pbank),a
-        ld e,a
-        ld a,(blk_k)
-        ld l,a
-        ld h,0
-        ld a,(nsat)
-        cp 125
-        jr nc,hp_x
-        push de
-        ld de,HUDP
-        add hl,de
-        pop de
-        ld a,(hl)
-        add a,a
-        add a,e
-        ld e,a
-        ld a,(blk_k)
-        add a,a
-        add a,a
-        add a,e
-        add a,V9_HUD_SLOT0
-        ld e,b
-        ld d,0
-        ld b,0
-        call put_raw
-hp_x:   pop bc
-        ret
-
-hud_cells:                      ; blk_k's glyphs (GLY4): its phase flipped, its two cells (bank 0, bank 1) built and
-        ld a,(blk_k)            ; written into the new pair
-        ld e,a
-        ld d,0
-        ld hl,HUDP
-        add hl,de
-        ld a,(hl)
-        xor 1
-        ld (hl),a
-        ld a,HEAD
-        call map8
-        xor a
-        ld (hmask),a
-        ld c,0                  ; C = the bank part
-hc0:    ld b,0                  ; B = the place
-hc1:    push bc
-        ld hl,GLY4
-        ld e,b
-        ld d,0
-        add hl,de
-        ld a,(hl)
-        ld de,zero32
-        or a
-        jr z,hc3
-        dec a
-        ld l,a
-        ld h,0
-        push bc
-        ld de,65
-        call mul16
-        pop bc
-        ld de,08000h+V9_GLYPH
-        add hl,de
-        ld a,c
-        inc a
-        and (hl)
-        ld de,zero32
-        jr z,hc3
-        ld a,c
-        inc a
-        push hl
-        ld hl,hmask
-        or (hl)
-        ld (hl),a
-        pop hl
-        inc hl
-        ld a,c
-        or a
-        jr z,hc2
-        ld de,32
-        add hl,de
-hc2:    ex de,hl
-hc3:    ld hl,CELLBUF
-        call hc_place
-        pop bc
-        inc b
-        ld a,b
-        cp 4
-        jr c,hc1
-        push bc
-        ld a,(blk_k)
-        ld e,a
-        ld d,0
-        ld hl,HUDP
-        add hl,de
-        ld a,(hl)
-        add a,a
-        add a,c
-        ld e,a
-        ld a,(blk_k)
-        add a,a
-        add a,a
-        add a,e
-        add a,V9_HUD_SLOT0
-        call cell_vram
-        pop bc
-        inc c
-        ld a,c
-        cp 2
-        jr c,hc0
-        ld a,(blk_k)
-        ld e,a
-        ld d,0
-        ld hl,HUDM
-        add hl,de
-        ld a,(hmask)
-        ld (hl),a
-        ret
-
-hc_place:                       ; DE = 32 bytes (8 lines of 4) into CELLBUF at place B (0 TL, 1 TR, 2 BL, 3 BR)
-        ld a,b
-        and 1
-        add a,a
-        add a,a
-        ld c,a                  ; 4 bytes right for TR, BR
-        ld a,b
-        and 2
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        add a,a                 ; 64 bytes down for BL, BR
-        add a,c
-        ld c,a
-        ld b,0
-        add hl,bc
-        ld b,8
-hp1:    push bc
-        ld bc,4
-        ex de,hl
-        ldir
-        ex de,hl
-        ld bc,4
-        add hl,bc
-        pop bc
-        djnz hp1
-        ret
-zero32: equ v9zero             ; (K3u) 32 zero bytes (a blank HUD quarter): in the fixed code (msx/game.asm)
 
         include "v9ovf.asm"     ; (K4c) the crowds past 16 sprites a line
 

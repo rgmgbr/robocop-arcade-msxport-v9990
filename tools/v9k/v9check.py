@@ -79,6 +79,17 @@ def canvas(E):
     return Ranges(rs)
 
 
+def light_block(E, camxw):
+    """(K3v) map 1's traffic light's block in layer B while the window shows it (msx/v9k/v9r.asm obj_lt, lt_vbl;
+    tools/v9k/v9light.py): {(the back's world column, row from row0): its name}, or {} (none shown)."""
+    if "V9_LTB" not in E or not 0 <= camxw - E["V9_LT_X0"] < E["V9_LT_NX"]:
+        return {}
+    cam_x = camxw - 256
+    x0 = E["V9_LT_XW"] + (cam_x >> 2) - cam_x
+    s, p = (x0 >> 3) - 1, x0 & 7
+    return {(s + c, r): E["V9_LTB"] + p * E["V9_LTPH"] + 9 * r + c for r in range(6) for c in range(9)}
+
+
 def tiles(d, vars_, data, E):
     r = d.regs
     sa = (r[19] & 7) + 8 * (r[20] & 0x3F)
@@ -89,6 +100,7 @@ def tiles(d, vars_, data, E):
     bad = []
     cv = canvas(E)
     ncv = 0
+    lt = light_block(E, camxw)
     for layer, x, base in (("A", camxw, 0x7C000), ("B", back, 0x7E000)):
         for w in range(x // 8, (x + 255) // 8 + 1):
             exp = column(data, E, layer, w)
@@ -97,6 +109,11 @@ def tiles(d, vars_, data, E):
             for rr, e in enumerate(exp):
                 a = base + (row0 + rr) * 128 + (w & 63) * 2
                 got = d.vram[a] + 256 * d.vram[a + 1]
+                if layer == "B" and (w, rr) in lt:
+                    e = lt[(w, rr)]         # (K3v) the traffic light's block, from the shown picture's camera
+                    if got == e:
+                        ncv += 1
+                        continue
                 if got != e and layer == "A" and got in cv:
                     ncv += 1
                 elif got != e and layer == "B" and 0 <= got - E.get("V9_CAR_PBL", -99) < 16:
@@ -130,6 +147,8 @@ def canvas_px(d, E, layer="A"):
     """Layer A's image pixels whose name entry points into a canvas (K4c); (K3t) layer B's, into the police car's
     light's 16 there (their names change with its phase)."""
     cv = canvas(E) if layer == "A" else Ranges([range(E["V9_CAR_PBL"], E["V9_CAR_PBL"] + 16)] if "V9_CAR_PBL" in E else [])
+    if layer == "B" and "V9_LTB" in E:          # (K3v) the traffic light's block: its names change with its phase
+        cv = Ranges(list(cv.rs) + [range(E["V9_LTB"], E["V9_LTB"] + 9 * E["V9_LTPH"])])
     base = 0x7C000 if layer == "A" else 0x7E000
     out = set()
     if not len(cv):
