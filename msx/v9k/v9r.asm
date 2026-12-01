@@ -69,6 +69,7 @@ car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the 
 car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
 car_ph:    equ 3CA6h            ; (K3p) 1: this frame's car band still to begin (the line interrupt at V9_CAR_IL)
 car_lnx:   equ 3CA7h            ; (K3p) word: the light's names for the picture being built (a row of car_lt)
+lmp_t0:    equ 3CA9h            ; (K3u) the picture's tick before the traffic light's lamp spawns (its trigger)
         if CMDB+21 > cblob
         error "msx/v9k/v9r.asm: cblob overlaps CMDB"
         endif
@@ -2159,15 +2160,19 @@ osk1:   call anchor
 
 obj_lmp:                        ; (K3t) map 1's traffic light (the user's item 14): the arcade's lamp ($07, obj_07 $8C0A,
         ld a,(st_map)           ; spawn record $DC48, trigger (815, 304)) toggles every 16 ticks from its spawn, lit on
-        dec a                   ; the second 16 (cell $8B). Here layer A's entry 7 in the top band (the blank's last run:
-        jr nz,obj_car           ; tools/v9k/mkv9game.py), black or red from the camera's trigger on: the phase by the
+        dec a                   ; the second 16 (cell $8B). Here layer A's entry 7 in the top band (the blank's lamp run:
+        jr nz,obj_car           ; tools/v9k/mkv9game.py), black or red from the camera's trigger on: (K3u) the phase by
         ld hl,(camxw)           ; round's tick, as MAME's on its walk (spawn at tick 253: lit 269-284, 301-316, ...)
         ld de,815-256
         or a
         sbc hl,de
-        jr c,obj_car
         ld a,(v9_ticks)
-        add a,3                 ; (-253 mod 32)
+        jr nc,olm2
+        ld (lmp_t0),a           ; (K3u) before the trigger: the tick kept (the arcade spawns the lamp at the trigger's tick)
+        jr obj_car
+olm2:   ld hl,lmp_t0            ; (K3u) the ticks since its spawn: the arcade's +$1B from $10 turns its frame every 16
+        sub (hl)                ; (K3t's rule, (t + 3) & 16, was MAME's walk's: the spawn at tick 253 only)
+        dec a
         and 16
         jr z,olm1
         ld a,V9_LMP_RED
