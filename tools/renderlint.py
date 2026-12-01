@@ -175,6 +175,35 @@ def read_known(path):
     return k
 
 
+# (K3h) The V9958-only work the V9990 build (V9K 1) must skip: each routine of V9K_OUT begins with "if V9K / ret /
+# endif", and each call of V9K_CALLS_OUT sits in an "if V9K == 0" block (or an "if V9K" block's else).
+V9K_OUT = [('budget.asm', 'en_prep'), ('ed209.asm', 'ed_want')]
+V9K_CALLS_OUT = [('ed209.asm', 'gn_tick')]
+
+
+def v9k_out(files):
+    bad = []
+    for path, name in V9K_OUT:
+        ls = files.get(path, [])
+        i = next((k for k, l in enumerate(ls) if l.startswith(name + ':')), None)
+        code = [] if i is None else [c.split() for c in (code_of(l) for l in ls[i + 1:i + 12]) if c]
+        if code[:3] != [['if', 'V9K'], ['ret'], ['endif']]:
+            bad.append(f'{path}: {name} must begin with "if V9K / ret / endif" (V9958-only work in the V9990 build)')
+    for path, name in V9K_CALLS_OUT:
+        st = []                                 # [kind, in its else]: kind 0 "if V9K == 0", 1 "if V9K", 2 another
+        for k, l in enumerate(files.get(path, [])):
+            c = (code_of(l) or '').split()
+            if c[:1] == ['if']:
+                st.append([0 if c[1:] == ['V9K', '==', '0'] else 1 if c[1:] == ['V9K'] else 2, False])
+            elif c[:1] == ['else'] and st:
+                st[-1][1] = True
+            elif c[:1] == ['endif'] and st:
+                st.pop()
+            elif c[:2] == ['call', name] and not any((kd == 0 and not e) or (kd == 1 and e) for kd, e in st):
+                bad.append(f'{path}:{k + 1}: call {name} outside "if V9K == 0" (V9958-only work in the V9990 build)')
+    return bad
+
+
 def lint(files, known):
     chs, owner, logic, entries, ports = analyse(files)
     bad = []
@@ -188,6 +217,7 @@ def lint(files, known):
     for ch in chs:     # a routine recorded as the logic's that now touches the VDP or names a non-entry renderer label
         if f'{ch.path}:{ch.name}' in known['logic'] and ch.cls == 'R' and CLASS.get(ch.path) in ROUTINED:
             bad.append(f'{ch.path}:{ch.start}: {ch.name}, the logic\'s in the map, now touches the VDP ({ch.flag})')
+    bad += v9k_out(files)
     return bad, chs, entries, ports
 
 
@@ -312,7 +342,13 @@ def selftest(files, known):
     hit = [b for b in bad if 'x_rlneg' in b]
     ok = any('touches the VDP' in b for b in hit) and any('not an entry point' in b for b in hit)
     print(f'selftest: the port write and the call of {r} from a logic routine: {"caught" if ok else "MISSED"}')
-    return 0 if ok else 1
+    g = dict(files)                             # (K3h) en_prep's V9K guard and gn_tick's taken away: both caught
+    g['budget.asm'] = [l for l in files['budget.asm'] if not l.startswith('        if V9K                  ; (K3h)')]
+    g['ed209.asm'] = files['ed209.asm'] + ['        call gn_tick']
+    bad2 = v9k_out(g)
+    ok2 = any('en_prep' in b for b in bad2) and any('gn_tick' in b for b in bad2) and not v9k_out(files)
+    print(f'selftest: the V9958-only work back in the V9990 build: {"caught" if ok2 else "MISSED"}')
+    return 0 if ok and ok2 else 1
 
 
 def main():

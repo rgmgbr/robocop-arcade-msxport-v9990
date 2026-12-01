@@ -84,7 +84,7 @@ HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 8                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+V9_TESTID: equ 9                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
@@ -1412,8 +1412,11 @@ pr_2:   push bc
         ld d,a
         pop af
         call put_s
-        ld a,(recb)             ; (the cache's upload mapped another bank)
-        call map8
+        ld a,(sh_8)             ; (the cache's upload mapped another bank: the record's again, only then: K3h)
+        ld hl,recb
+        cp (hl)
+        ld a,(hl)
+        call nz,map8
         jr pr_n
 pr_full:
         pop de
@@ -1958,14 +1961,54 @@ hb_hi:  ld de,HUDG+13
         ld (hl),GL_TOP_6101
         inc hl
         ld (hl),GL_TOP_6102
-        ld hl,wpn1
-        ld de,HUDG+64+26
-        ld bc,5
-        ldir
-        ld hl,wpn2              ; row 5
+        ld a,(wp_cur)           ; (K3h) the weapon's group from the logic, as the arcade's hud_weapon ($1A398): its icon
+        ld hl,wpi0              ; ($1B2A6's lists: columns 26-27 of rows 4-5), ':' (column 28), then its rounds' two BCD
+        or a                    ; digits ($1B30E: 20AC + 2 x the digit, its lower half + 1) or "Full" ($FFB248 bit 7)
+        jr z,hb_wi
+        ld hl,wpi1
+        dec a
+        jr z,hb_wi
+        ld hl,wpi_n             ; (weapons 2 and 3, $306C-$306F and $2074-$207B: their glyphs come with the maps that give
+hb_wi:  ld de,HUDG+64+26        ; them; blank meanwhile)
+        ldi
+        ldi
         ld de,HUDG+96+26
-        ld bc,5
-        ldir
+        ldi
+        ldi
+        ld a,GL_TOP_20AA
+        ld (HUDG+64+28),a
+        ld a,GL_TOP_20AB
+        ld (HUDG+96+28),a
+        ld a,(wp_ammo)
+        ld hl,wpi_f             ; ("Full": 20C2/20C3, 20C0/20C1)
+        bit 7,a
+        jr nz,hb_wf
+        ld c,a
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,a
+        add a,GL_TOP_20AC
+        ld (HUDG+64+29),a
+        inc a
+        ld (HUDG+96+29),a
+        ld a,c
+        and 0Fh
+        add a,a
+        add a,GL_TOP_20AC
+        ld (HUDG+64+30),a
+        inc a
+        ld (HUDG+96+30),a
+        jr hb_wd
+hb_wf:  ld de,HUDG+64+29
+        ldi
+        ldi
+        ld de,HUDG+96+29
+        ldi
+        ldi
+hb_wd:
         ld a,(t_min)
         and 0Fh
         add a,GL_TOP_6030
@@ -2072,8 +2115,13 @@ dg3:    inc de
         ret
 
 hi_def: db 0,5,0,0
-wpn1:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_20AA,GL_TOP_20C2,GL_TOP_20C0
-wpn2:   db GL_TOP_10C7,GL_TOP_10C5,GL_TOP_20AB,GL_TOP_20C3,GL_TOP_20C1
+wpi0:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_10C7,GL_TOP_10C5 ; (K3h) the icons: rows 4 then 5 ($1B2A6's lists)
+wpi1:   db GL_TOP_7072,GL_TOP_7070,GL_TOP_7073,GL_TOP_7071
+wpi_n:  db 0,0,0,0
+wpi_f:  db GL_TOP_20C2,GL_TOP_20C0,GL_TOP_20C3,GL_TOP_20C1
+        if GL_TOP_20BF-GL_TOP_20AC-19
+        error "msx/v9k/v9r.asm: the weapon group's digits (GL_TOP_20AC-20BF) are not in order"
+        endif
 enemy_t: db GL_BOT_2045,GL_BOT_204E,GL_BOT_2045,GL_BOT_204D,GL_BOT_2059
 
 hud_sprites:                    ; (K3e) two passes. Each block's 4 glyphs: changed, its cells (one a bank) written into
