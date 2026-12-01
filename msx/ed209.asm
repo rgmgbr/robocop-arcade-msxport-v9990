@@ -103,7 +103,9 @@ zxt0:                           ; the stage's first tick: the crates'
         or a
         call z,bm_load
 zxt1:
-        call gn_tick
+        if V9K == 0             ; (K3h) the grenades' V9958 pictures (msx/gren.asm): none in the V9990 edition, which draws
+        call gn_tick            ; them from eb_tab (msx/v9k/v9r.asm obj_bullets, kinds 14-17); ed_job stays theirs no more
+        endif
         ld a,(st_bbank)         ; (F5's b6) a map with a boss bank: its boss there (map 2's van, msx/van.asm),
         or a                    ; the motorcycle's picture through its phases, the crates' explosion before
         jr z,zxt2               ; them
@@ -1072,6 +1074,9 @@ ed_clear:                       ; the stage's clear: msx/far2.asm x_ed_clr (this
 ; flash or smoke differ from those drawn and VRAM holds its cells; meanwhile those VRAM lacks are
 ; loaded (the other facing's when it turns: it is drawn as it was until its picture's cells are in)
 ed_want:
+        if V9K                  ; (K3h) no V9958 picture of it in the V9990 edition (msx/v9k/v9r.asm obj_ed draws it from
+        ret                     ; ex_x, ex_f, ex_face, ex_gf, ex_sm): no job, no cache (ex_job and ex_cw stay 0), so
+        endif                   ; ed_lags never holds a stride and ed_unpaint has nothing to put back
         ld a,(ex_job)
         or a
         ret nz                  ; (a job running)

@@ -564,6 +564,9 @@ bo1:
         ret
 
 en_prep:                        ; the working slot's sprites this tick, in its draw block: its picture
+        if V9K                  ; (K3h) the V9958's sprite budget shows nothing in the V9990 edition, which draws the slots
+        ret                     ; from their own state (msx/v9k/v9r.asm os_one): no draw block, no bands, no pairs (DR_ON
+        endif                   ; stays 0, e_m 0); it cost 5-10 ms a picture with the crowds on (K3h's profile)
         call db_ptr             ; (en_rec), its anchor's line and its 216 rule, its bands (first line,
         ld (iy+DR_ON),0          ; rows) appended to e_nb and its pairs (their band's line, rank) to e_tl,
         ld a,(en_on)            ; its first pair there (DR_PB); its anchor's x waits for the plane's left
