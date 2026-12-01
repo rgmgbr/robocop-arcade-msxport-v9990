@@ -1,9 +1,11 @@
 ; msx/opl4/player.asm: the arcade's tunes on an OPL4's FM or an OPL3's (docs/OPL4_STUDY.md, step S1ab).
 ; Assembled into the sound's bank 3Fh (msx/sound.asm includes it at its end). Two calls:
 ; - opl_init from snd_init (msx/sound.asm x_snd_init, after its clears): finds an OPL3-compatible FM at
-;   C4h-C7h (the MoonSound's ports) by its status and its timer 1, then the OPL4's wave part at 7Eh-7Fh
-;   by its ID (wave register 2, bits 7-5 = 001) and the wave RAM's size (a non-destructive test a 128 KiB
-;   block); opl_on (msx/ram.inc): 0 none (v1.0.0's sound, untouched), 1 an OPL3's FM, 2 an OPL4; bits 6-2
+;   C4h-C7h (the MoonSound's ports) by its status and its timer 1, else (S1e) an OPL3 at C0h-C3h (a cartridge
+;   jumpered for the MSX-Audio's ports: its status's bits 2-1 clear, an MSX-Audio's set), then the OPL4's wave
+;   part at 7Eh-7Fh by its ID (wave register 2, bits 7-5 = 001) and the wave RAM's size (a non-destructive test
+;   a 128 KiB block); opl_on (msx/ram.inc): 0 none (v1.0.0's sound, untouched), 1 an OPL3's FM, 2 an OPL4, 3 an
+;   OPL3 at C0h-C3h (fm_pc: the FM's ports); bits 6-2
 ;   the wave RAM in 128 KiB blocks (for S1c). The FM silent (keys off, the carriers at TL 3Fh).
 ; - opl_tick from snd_tick when opl_on is nonzero: mus_q is the OPL's (v1.0.0's music player never runs
 ;   then; its RAM, mus_v, holds this one's state: msx/ram.inc OPLR); the effects stay v1.0.0's.
@@ -21,6 +23,8 @@ FM_A:   equ 0C4h                ; bank 0's register select; read: the status (bi
 FM_D:   equ 0C5h
 FM_A2:  equ 0C6h                ; bank 1's
 FM_D2:  equ 0C7h
+FM_C0:  equ 0C0h                ; (S1e) the same four at C0h-C3h: an OPL3 cartridge jumpered for the MSX-Audio's
+                                ;   ports (opl_on 3; fm_pc)
 WV_A:   equ 07Eh                ; the wave part's register select
 WV_D:   equ 07Fh
 OP_PGT: equ 097C0h              ; the pages: bank, first address's high byte, end's, linear start (word);
@@ -49,26 +53,45 @@ OP_LVL:  equ 10                 ; 7.5 dB
         endif
 
 ; --- the FM's writes ----------------------------------------------------------------------------
+fm_w2:                          ; bank 1's register D = E (A lost)
+        ld a,FM_A2-FM_A
+        jr fw1
 fm_w:                           ; bank 0's register D = E (A lost)
-        ld a,d
-        out (FM_A),a
+        xor a
+fw1:
+        push bc
+        call fm_pc
+        out (c),d
         call fm_bz
-        ld a,e
-        out (FM_D),a
+        inc c
+        out (c),e
+        pop bc
 fm_bz:                          ; BUSY polled, then a short wait (an OPL3 has no BUSY: 32 of its clocks)
-        in a,(FM_A)
+        call fm_st
         rra
         jr c,fm_bz
         ex (sp),hl
         ex (sp),hl
         ret
-fm_w2:                          ; bank 1's register D = E
-        ld a,d
-        out (FM_A2),a
-        call fm_bz
-        ld a,e
-        out (FM_D2),a
-        jr fm_bz
+fm_st:                          ; (S1e) A = the FM's status
+        push bc
+        xor a
+        call fm_pc
+        in a,(c)
+        pop bc
+        ret
+fm_pc:                          ; (S1e) C = A + the FM's first port: C4h, or C0h with opl_on 3 (an OPL3 cartridge
+        ld c,a                  ;   jumpered for the MSX-Audio's ports, C0h-C3h; openMSX's OPL3Cartridge)
+        ld a,(opl_on)
+        and 3
+        cp 3
+        ld a,FM_A
+        jr nz,fpc1
+        ld a,FM_C0
+fpc1:
+        add a,c
+        ld c,a
+        ret
 wv_w:                           ; the wave part's register D = E
         ld a,d
         out (WV_A),a
@@ -83,12 +106,16 @@ wv_r:                           ; A = the wave part's register A
         ret
 
 ; --- power-on (snd_init): the detection -----------------------------------------------------------
-oi_tst:                         ; C = the status's bits 7-5 once timer 1 has overflowed (C0h on an OPL), the
-        ld de,0460h             ; timers stopped and their flags reset after: the timers masked, flags reset
+oi_tst:                         ; C = the status's bits 7-5 once timer 1 has overflowed (C0h on an OPL; 0 with
+        call fm_st              ; nothing at fm_pc's ports), the timers stopped and their flags reset after
+        inc a
+        ld c,a
+        ret z                   ; (S1e) nothing there: FFh
+        ld de,0460h             ; the timers masked, flags reset
         call fm_w
         ld de,0480h
         call fm_w
-        in a,(FM_A)
+        call fm_st
         and 0E0h
         ld c,0
         ret nz                  ; flags that do not clear: not an OPL
@@ -103,7 +130,7 @@ oi_t:
         sub b
         cp 100
         jr c,oi_t
-        in a,(FM_A)
+        call fm_st
         and 0E0h
         ld c,a
         ld de,0460h
@@ -112,26 +139,39 @@ oi_t:
         jp fm_w
 
 opl_init:
-        in a,(FM_A)             ; nothing at C4h: FFh
-        inc a
-        ret z
-        ld a,i                  ; (interrupts off meanwhile: timer 1's flag asserts the OPL's IRQ, and the
-        push af                 ; interrupt routines know nothing of it)
+        ld a,i                  ; (interrupts off meanwhile: timer 1's flag asserts the OPL's IRQ, the interrupt
+        push af                 ; routines know nothing of it, and opl_on moves fm_pc's ports in the search)
         di
+        call oi_tst             ; an OPL at C4h-C7h (opl_on 0: fm_pc's ports there)
+        ld b,1
+        ld a,c
+        cp 0C0h                 ; IRQ and timer 1's flag: an OPL
+        jr z,oi_f
+        ld a,3                  ; (S1e) else an OPL3 at C0h-C3h, a cartridge jumpered for the MSX-Audio's ports
+        ld (opl_on),a           ;   (openMSX's OPL3Cartridge): opl_on 3 moves fm_pc's ports there
         call oi_tst
+        call fm_st              ; its status's bits 2-1, the flags reset: 0 on an OPL3, set on an MSX-Audio's Y8950
+        and 6                   ;   or an OPL2 (those are left alone)
+        or c
+        ld b,3
+        cp 0C0h
+        jr z,oi_f
+        ld b,0
+oi_f:
+        ld a,b
+        ld (opl_on),a
         pop af
         jp po,oi_di
         ei
 oi_di:
-        ld a,c
-        cp 0C0h                 ; IRQ and timer 1's flag: an OPL
-        ret nz
-        ld a,1
-        ld (opl_on),a
+        ld a,b
+        or a
+        ret z
         ld de,0503h             ; 105h: NEW (the OPL3's mode) and NEW2 (the OPL4's wave part)
         call fm_w2
         ld de,0438h             ; 104h: bank 1's channels 0+3, 1+4, 2+5 as four-operator voices (S1d: the YM2203's)
         call fm_w2
+        djnz oi_fm              ; (S1e) the OPL4's wave part only beside an FM at C4h (opl_on 1)
         ld a,2                  ; the wave part's register 2: its ID in bits 7-5
         call wv_r
         and 0E0h
