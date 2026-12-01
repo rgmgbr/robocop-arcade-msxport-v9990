@@ -1602,8 +1602,13 @@ os_one: ld a,(ix+0)
         ret z
         ld a,(ix+en_hid-en_on)
         or a
+        jr z,os_vis
+        ld a,(ix+en_type-en_on) ; (K3m) hidden: the motorcycle ($05) hides itself from the V9958's sprites (msx/bike.asm:
+        cp 005h                 ; msx/bikevdp.asm draws it into the play field), as does the explosion its slot becomes on
+        jr z,os_vis             ; its death's tick ($0E, its first picture): both drawn here as the arcade's (draw_05
+        cp 00Eh                 ; $8B54, draw_0e $54BA); any other hidden object is left out
         ret nz
-        ld a,(ix+en_type-en_on)
+os_vis: ld a,(ix+en_type-en_on)
         cp 040h
         ret nc
         ld l,a
@@ -1666,7 +1671,15 @@ os2:    ld c,a
         ld h,(ix+en_x-en_on+1)
         ld e,(ix+en_y-en_on)
         ld d,(ix+en_y-en_on+1)
-        call anchor
+        ld a,(ix+en_type-en_on) ; (K3m) an explosion ($0E): the logic's place is the arcade's less 8 (msx/bike.asm ex_at,
+        cp 00Eh                 ; msx/weapons.asm x_ex_spawn: the MSX2's 2/3 picture has its middle 16 above it, the
+        jr nz,os3               ; arcade's 24); drawn here at 1:1 (draw_0e $54BA's records), so 8 lower: the arcade's
+        ld a,e
+        add a,8
+        ld e,a
+        jr nc,os3
+        inc d
+os3:    call anchor
         pop hl
 ent_rec:                        ; HL = an ENTAB number: its record
         add hl,hl
@@ -2221,13 +2234,30 @@ hb3:
         ld de,HUDG+160+8
         ld bc,5
         ldir
-        ld a,(b_hp)
-        ld b,5
-        ld c,GL_BOT_2064
+        ld a,(b_step)           ; (K3m) hud_enemy $343A: 8 cells of $2064, the first while the boss has energy, each next
+        ld e,a                  ; one while what is left is a cell's worth (b_step: $FFB578, its energy at the start / 8,
+        ld a,(b_hp)             ; 1 at least); the others blank (K3f drew 5 cells of 8 points each, as POWER's)
+        or a
+        ret z
         ld hl,HUDG+160+13
+        ld (hl),GL_BOT_2064
+        sub e
+        jr nc,hbe1
+        xor a
+hbe1:   ld d,a
+        ld b,7
+hbe2:   inc hl
+        ld a,d
+        cp e
+        ret c
+        sub e
+        ld d,a
+        ld (hl),GL_BOT_2064
+        djnz hbe2
+        ret
 bar:                            ; A = the value, B = the cells, C = the full cell's glyph, HL = the row (K3f: the arcade's
         ld e,a                  ; hud_power $1FF2: a point a pixel, the full cells, a partial one C + 8 - the points,
-bar1:   ld a,e                  ; the empty ones C + 8)
+bar1:   ld a,e                  ; the empty ones C + 8: the glyph of $8F, K3m)
         sub 8
         jr c,bar2
         ld e,a
@@ -2275,8 +2305,14 @@ dg3:    inc de
         ret
 
 hi_def: db 0,5,0,0
-hsig_t: dw score,score+1,score+2,score+3,wp_cur,wp_ammo,t_min,t_sec,r_emax,r_energy,b_on,b_hp
+hsig_t: dw score,score+1,score+2,score+3,wp_cur,wp_ammo,t_min,t_sec,r_emax,r_energy,b_on,b_hp,b_step
 HSIG_N: equ ($-hsig_t)/2
+        if (GL_BOT_408F-GL_BOT_4064-8) | (GL_BOT_208F-GL_BOT_2064-8) | (GL_BOT_406B-GL_BOT_4064-7) | (GL_BOT_206B-GL_BOT_2064-7)
+        error "msx/v9k/v9r.asm: the bars' glyphs are not $64-$6B then $8F in order (bar: C + 8 - the points)"
+        endif
+        if HSIG+HSIG_N > VARS9+256
+        error "msx/v9k/v9r.asm: HSIG passes VARS9"
+        endif
 wpi0:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_10C7,GL_TOP_10C5 ; (K3h) the icons: rows 4 then 5 ($1B2A6's lists)
 wpi1:   db GL_TOP_7072,GL_TOP_7070,GL_TOP_7073,GL_TOP_7071
 wpi_n:  db 0,0,0,0
