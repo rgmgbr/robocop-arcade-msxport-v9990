@@ -21,6 +21,7 @@
         jp v9b_fend             ; FAR_AT+6 (K10a: msx/far3.asm fr_out, through fx_far)
         jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
         jp v9b_over             ; FAR_AT+12 (K10b: msx/far2.asm x_flow_go, a game over, through fx_far)
+        jp v9h_hud              ; FAR_AT+15 (K3v, M17: +15, K10b took +12; msx/v9k/v9hud.asm, the HUD's part of v9_pic, through fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -915,6 +916,7 @@ v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off
         ldir
         call v9b_ram0
         push af
+        call v9b_rclr           ; (K3v) the renderer's state for the round (msx/v9k/v9hud.asm)
         call V9R_AT+9           ; v9_round
         pop af
         out (0A8h),a
@@ -977,3 +979,6 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
         db "openMSX: set videosource + TAB",13,10,0
 
         include "flow.inc"      ; (K10a) PLAYER 1, READY? (tools/msxfront.py, as msx/far2.asm)
+                                ; (M17) v9k.inc (map 1's renderer data: the HUD's glyphs and blocks) is included at the top (F16)
+        include "v9ram.inc"     ; (K3v) the renderer's RAM
+        include "v9hud.asm"     ; (K3v) the HUD's part of each picture (moved from the renderer's RAM)
