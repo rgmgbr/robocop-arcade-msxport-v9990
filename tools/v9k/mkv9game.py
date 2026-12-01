@@ -262,6 +262,37 @@ def main(argv):
         for face in (0, 1):
             en_tab.append(P.record(mxc06_cells(enemy_ents(prog, L32(0x3BB9E + 4 * k), bool(face), 4), 0, 0)[::-1]))
     sm_dy = [s16(struct.unpack_from(">H", prog, 0xBF40 + 2 * (f + 1))[0]) for f in range(8)]   # by body frame 1-8
+    # (K3k) the enemies' bullets by their direction (task_14 $73A2: $3893E by type, then by proj_dirs' picture +$12
+    # ($70D2 + 12d + 8: 1 across, 2-4 the slopes, 5 down), flips +$14 X, +$15 Y; one cell, palette 4, centred):
+    # types 0-2 (the gunmen's: $169, $168, $16A) and type 5 (ED-209's shells: $6A8, $6A6, $6A7, $6A5), 16 each
+    def proj_cell(typ, d):
+        frame, fx, fy = prog[0x70D2 + 12 * d + 8], prog[0x70D2 + 12 * d + 10], prog[0x70D2 + 12 * d + 11]
+        at = L32(L32(0x3893E + 4 * typ) + 4 * frame)
+        assert struct.unpack_from(">H", prog, at)[0] == 1, f"type {typ} direction {d}: one piece"
+        return struct.unpack_from(">H", prog, at + 4)[0], bool(fx), bool(fy)
+    ebd_base = len(en_tab)
+    for typ in (1, 5):
+        for d in range(16):
+            code, fx, fy = proj_cell(typ, d)
+            en_tab.append(P.record([(code, BULLET_PAL, fx, fy, -8, -8, False)]))
+    # (K3k) weapon 1's shots (the three-way gun, map 1's pickup) by direction 0-15 (0 up, clockwise): shot_frames
+    # $1583E[1][d] frame 0 (cells $150-$154), mirrored as task_0d's shot_emit does (MAME: $151 X at 15, $153 Y at 5):
+    # X for the left half (9-15), Y for the lower (5-11)
+    w1_base = len(en_tab)
+    for d in range(16):
+        at = L32(L32(L32(0x1583E + 4) + 4 * d))
+        code = struct.unpack_from(">H", prog, at + 8)[0]
+        en_tab.append(P.record([(code, SHOT_PAL, 9 <= d <= 15, 5 <= d <= 11, -8, -8, False)]))
+    # (K3k) the police car ($19, obj_19 $9004; map 1's first spawn record at (295, 479), facing right): frames 1-4,
+    # its roof light the last piece ($4DA, $4DB, $4DC, $4DB, 4 ticks each: msx/props.asm an_phase 0-3)
+    car_base = len(en_tab)
+    car_fs = frame_set(prog, 0x19)[:4]
+    for at in car_fs:
+        en_tab.append(P.record(mxc06_cells(enemy_ents(prog, at, False, 5), 0, 0)[::-1]))
+    car_x0 = min(x for c, p, fx, fy, x, y, fl in mxc06_cells(enemy_ents(prog, car_fs[0], False, 5), 0, 0))
+    car_x1 = max(x for c, p, fx, fy, x, y, fl in mxc06_cells(enemy_ents(prog, car_fs[0], False, 5), 0, 0)) + 16
+    info["car"] = [[(f"{c:03X}", p, fx, fy, x, y) for c, p, fx, fy, x, y, fl in
+                    mxc06_cells(enemy_ents(prog, at, False, 5), 0, 0)] for at in car_fs]
 
     def solid_ents(typ):
         """(K3f) a solid's picture (FUN_19fae: $1B16A by type: a mask, bit i entry i two cells high, the palette word,
@@ -561,6 +592,8 @@ def main(argv):
             f"V9_NBLK: equ {len(blocks)}", f"V9_NCELL: equ {ncell}", f"V9_NCBLOB: equ {len(cblobs)}",
             f"V9_ED_BASE: equ {ed_base}", f"V9_EDG_BASE: equ {gun_base}", f"V9_EB_BASE: equ {eb_base}",
             f"V9_SH_BASE: equ {sh_base}", f"V9_GR_BASE: equ {gr_base}", f"V9_SM_BASE: equ {sm_base}",
+            f"V9_EBD_BASE: equ {ebd_base}", f"V9_W1_BASE: equ {w1_base}", f"V9_CAR_BASE: equ {car_base}",
+            f"V9_CAR_X0: equ {car_x0}", f"V9_CAR_X1: equ {car_x1}",
             f"V9_EXPL_BASE: equ {ety[0x0E][0]}", f"V9_BM_DX: equ {bm_dx}", f"V9_BM_DY: equ {bm_dy}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
     for (g, w), i in gl_index.items():
         inc.append(f"GL_{g.upper()}_{w:04X}: equ {i}")

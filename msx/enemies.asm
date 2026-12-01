@@ -611,6 +611,9 @@ ep4:
         jr nz,eh_touch          ; (this punch has hit it already)
         inc a
         ld (en_hitp),a
+        if V9K
+        call pk_set             ; (K3k) its spark (punch_spark_at, before the sound as obj_step4 $5570)
+        endif
         ld a,3                  ; (obj_step4: $3F on the thugs, else $0B)
         call en_sfx
         ld a,4                  ; a punch's damage (killed: its touch still runs, MAP2_TRUTH 2.1)
