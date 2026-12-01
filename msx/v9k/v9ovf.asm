@@ -21,18 +21,18 @@
 
         include "v9k_scenes.inc"   ; (first: the equates below use its numbers; z80asm takes a forward one as 0)
 
-OVL0:     equ 2C10h            ; (K3k: 2A00h before the bullets' and the car's keys; K3m: 2A40h before the bike's flash; K3o: 2A70h before his hit's flash, 410 keys) OV_MAX x 6: a picture's overrides (name-table address, the map's entry, the canvas's)
 OV_MAX:   equ 36               ; (K3k: 80 before, K3m: 72, K3o: 70; map 1's scenes are all (c): no override; maps 2-7's (b) props will want room back)
+OVL0:     equ HSAT-12*OV_MAX   ; (K3v: below HSAT and REMAP2, 2C10h before; (K3k: 2A00h before the bullets' and the car's keys; K3m: 2A40h before the bike's flash; K3o: 2A70h before his hit's flash, 410 keys) OV_MAX x 6: a picture's overrides (name-table address, the map's entry, the canvas's)
 OVL1:     equ OVL0+6*OV_MAX
-OBJT:     equ 2DC0h            ; 2 x OB_MAX: each object's first table entry, its class (1 enemy, 2 prop, 0 never
+OBJT:     equ 3080h            ; 2 x OB_MAX: each object's first table entry, its class (1 enemy, 2 prop, 0 never
 OB_MAX:   equ 32               ; moved; bit 7 taken out, bit 6 drawn into layer A)
-OBJB:     equ 2E00h            ; 4 x OB_MAX: its cells: first and last world column, first and last row + 2
-OBJI:     equ 2E80h            ; (K4d) 2 x OB_MAX: each object's id (an enemy's slot block; a prop: FFh, its order)
+OBJB:     equ 3000h            ; 4 x OB_MAX: its cells: first and last world column, first and last row + 2
+OBJI:     equ 30C0h            ; (K4d) 2 x OB_MAX: each object's id (an enemy's slot block; a prop: FFh, its order)
 HYS:      equ 2F00h            ; (K4d) HY_N x 8: the objects out lately (the hysteresis): id (0: free), state (bit 7 out,
 HY_N:     equ 16               ; bit 6 seen this picture), count (out: pictures in a row with room; in: pictures since its
 HY_HOLD:  equ 12               ; return), word: the pictures out. Out: HY_HOLD pictures in a row with room before it comes
 HY_WIN:   equ 25               ; back; a leave within HY_WIN pictures of a return counts as a toggle
-        if (OVL1+6*OV_MAX > OBJT) | (OBJB+4*OB_MAX > OBJI) | (OBJI+2*OB_MAX > HYS) | (HYS+8*HY_N > HSAT) | (HYS&255) | (OVL0 < KEYMAP+V9_NKEY+4)
+        if (OVL1+6*OV_MAX > HSAT) | (HYS+8*HY_N > OBJB) | (OBJB+4*OB_MAX > OBJT) | (OBJT+2*OB_MAX > OBJI) | (OBJI+2*OB_MAX > SLOTKEY) | (HYS&255) | (OBJB&255) | (KEYMAP+V9_NKEY+4 > HYS)
         error "msx/v9k/v9ovf.asm: its tables overlap the renderer's"
         endif
 ocls:     equ VARS9+57         ; the class of the objects being placed
@@ -1579,6 +1579,9 @@ owl1:   push bc
         ret
 
 ; --- the tables (copied with the code; filled at a scene change)
-        ds (256-($&255))&255, 0
+        if $ > OVL0
+        error "msx/v9k/v9ovf.asm: the renderer's code reaches OVL0 (K3v: its tables below REMAP2)"
+        endif
+        ds 1E00h-$, 0           ; (K3v) OVL0, OVL1 and HSAT here (msx/v9k/v9ram.inc), REMAP2 at 1E00h
 REMAP2: ds 256, 0               ; bank 2's pixel pairs in layer A's entries
 REMAP3: ds 256, 0               ; bank 3's
