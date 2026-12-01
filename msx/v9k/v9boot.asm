@@ -59,20 +59,37 @@ v9b_boot:                       ; (page 0's RAM only with the interrupts off: IM
         ld a,7
         out (066h),a
         call v9b_fv             ; (K10a) the front's layer into RAM (restart's clear has passed)
+        ld a,25                 ; (RH2, F1) a restart keeps the renderer in RAM and the V9990's set-up only when the
+        out (064h),a            ; chip is as v9_init left it (R#25 0Ch; 00h after a reset of the chip or the machine,
+        in a,(063h)             ; whose RAM keeps the mark) and the mark is this ROM's: "V9" and the sum of this ROM's
+        cp 0Ch                  ; renderer (another ROM's, after a loader's restart that kept the RAM and the chip, is
+        jr nz,vb_first          ; copied again); else the power-on path: the probe, the message, the copy, v9_init
+        ld a,(sh_8)
+        push af
+        ld a,FAR31_BANK
+        call map8
+        ld hl,08000h
+        call vb_sum             ; DE = this ROM's renderer's sum
+        pop af
+        call map8
         call v9b_ram0
         push af
         ld hl,(V9_MARK)
-        ld de,'V'+256*'9'
+        ld bc,'V'+256*'9'
         or a
+        sbc hl,bc
+        jr nz,vb_new
+        ld hl,(V9_MARK+2)
         sbc hl,de
-        jr nz,vb_first
+        jr nz,vb_new
         call V9R_AT+12          ; v9_stop: its state for a new round
         pop af
         out (0A8h),a
         ret
-vb_first:
+vb_new:
         pop af
         out (0A8h),a            ; (the BIOS back in page 0)
+vb_first:
         ld a,27                 ; v9_probe
         out (064h),a
         ld a,05h
@@ -134,6 +151,9 @@ vb_w5:  djnz vb_w1
         ld de,V9R_AT
         ld bc,V9R_LEN
         ldir
+        ld hl,V9R_AT            ; (RH2, F1) the mark: "V9" and the renderer's sum
+        call vb_sum
+        ld (V9_MARK+2),de
         ld hl,'V'+256*'9'
         ld (V9_MARK),hl
         call V9R_AT             ; v9_init
@@ -141,6 +161,21 @@ vb_w5:  djnz vb_w1
         out (0A8h),a
         pop af
         jp map8
+
+vb_sum:                         ; (RH2, F1) DE = the sum of the renderer's V9R_LEN bytes from HL (two running byte sums,
+        ld bc,V9R_LEN           ; Fletcher's: the order of the bytes counts)
+        ld de,0
+vbs1:   ld a,(hl)
+        add a,e
+        ld e,a
+        add a,d
+        ld d,a
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,vbs1
+        ret
 
 v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at FV_AT: the front's VDP layer
         ld a,(sh_8)
