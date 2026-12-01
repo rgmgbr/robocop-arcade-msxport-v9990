@@ -21,9 +21,9 @@
 
         include "v9k_scenes.inc"   ; (first: the equates below use its numbers; z80asm takes a forward one as 0)
 
-OVL0:     equ 2A00h            ; OV_MAX x 6: a picture's overrides (name-table address, the map's entry, the canvas's)
-OVL1:     equ 2BE0h
-OV_MAX:   equ 80
+OVL0:     equ 2A40h            ; (K3k: 2A00h before the bullets' and the car's keys) OV_MAX x 6: a picture's overrides (name-table address, the map's entry, the canvas's)
+OV_MAX:   equ 72               ; (K3k: 80 before; map 1's scenes are all (c): no override)
+OVL1:     equ OVL0+6*OV_MAX
 OBJT:     equ 2DC0h            ; 2 x OB_MAX: each object's first table entry, its class (1 enemy, 2 prop, 0 never
 OB_MAX:   equ 32               ; moved; bit 7 taken out, bit 6 drawn into layer A)
 OBJB:     equ 2E00h            ; 4 x OB_MAX: its cells: first and last world column, first and last row + 2
