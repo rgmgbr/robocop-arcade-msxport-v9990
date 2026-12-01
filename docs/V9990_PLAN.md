@@ -408,3 +408,35 @@ labs of the FS-A1GT (seed 41, 230 s, K4a's keys) and test ROM 5 on the FS-A1ST.
   the fight's weighting (the first re-cut) the fight kept 5-8 pictures at 17-19 on line 77.
 - **V [K4b], the pace:** crowds off 22.0 pictures and 27.7 ticks a second, crowds on 19.5 and 27.6 (K4a: 19.9 and 27.7,
   17.9 and 27.5): fewer sprites, fewer cells to copy.
+
+### K4c: map 1's scenes and the overflow into layer A, (b) (2026-12-01; not finished)
+
+Sources added by K4c: **[K4c]** build/archive/k4c/k4c.md; tools/v9k/v9scenes.py (build/v9k/game/v9k_scenes.inc,
+scenes.json, build/v9k/previews_k4c); msx/v9k/v9ovf.asm; same-logic runs of test ROMs 6 and 7 (tools/gate/tr.tcl,
+trram.py) on the FS-A1GT+gfx9000.
+- **V [K4c], K5's open question:** test 6 never puts bank 1 at 8000h through map8 (0 calls in 120 s with keys, 0 idle);
+  test 7 does (5,634 with keys, 220 idle): from en_rec (msx/budget.asm, the V9958 sprite budget, en_prep's epf0: 4,227)
+  reading K5's stubbed ENE, pmp_fed's bank restores after it, and hud_draw once (the stubbed HUD). **The logic is equal:**
+  trram with mask_render.txt (less the labels these builds lack, plus the OPL4 player's RAM OPLR..OPLR+127, the sound's
+  fade timed by the frames) PASS over 3,099 ticks with keys and 2,662 idle. The readers are render-side and masked.
+- **V [K4c], map 1's front layer and the bank swap:** layer A's patterns keep one set of indices for the map, so a
+  scene can only change entry colours, and only entries no pixel shows when it begins or ends (else a pixel the arcade
+  keeps changes). The window (camxw 256-1536) shows 9-15 of the 15 entries at every camera; the cuts with the fewest
+  are camxw 752 (9 shown) and 1232 (11). Three scenes: 256-744, 752-1224, 1232-1536 (ED-209's fight in the last).
+- **V [K4c], the fit** (the entries shown at a cut keep today's colour; the others fitted to the scenery and the
+  objects that may move there, palettes 10, 12, 15 and 5, 6; the scenery kept to a mean dE of 0.5, 0.5 % over 15, 0.1 %
+  breaks): scene 0 entries 10, 15 changed, scenery 0.23 / 0 % / 0, objects 19.6 / 66.8 % over 15 / 1.06 % breaks; scene 1
+  entries 5, 14, scenery 0.32 / 0.39 % / 0, objects 15.9 / 43.5 % / 1.06 %; scene 2 entries 5, 14, scenery 0.06 / 0.2 % / 0,
+  objects 15.6 / 62.9 % / 1.06 %. No scene needs (c) by the scenery rule, but the objects get far less than K4b's
+  preview of (b) (11.2 / 27 %), which re-indexed the scenery freely: a swap cannot. A first fit without the mean cap
+  moved a wall's beige to olive (mean 2.3 but visible): the cap stays.
+- **V [K4c], the renderer (msx/v9k/v9ovf.asm):** objects marked by class (enemies, props, never moved), taken out from
+  the last listed up while a line is over 16 (later objects over them too; never-moved ones keep them in), drawn into a
+  canvas of layer A patterns (lines 1840-2031, two sets; remap slots 1824-1839; the store's second region now 1792-1823)
+  by LMMM (the scenery's 8 x 8 patterns, then the cells remapped by the CPU, with TP), the name table pointed at it in
+  the blank and put back after. **It crashes the game at the first in-game scene change** (camxw 752, 20.36 s in the
+  cheat lab, seed 41): 0.13 s later SP is 5846h at camv_rdy_w/v58_regs (msx/scroll.asm) with page 0 on the BIOS; no
+  code ran inside the remap tables; the cause is not found. Before it (11-20 s) 0 lines over 16 and v9check's tiles and
+  swaps clean on the bursts. No test ROM 8 was released.
+- **V [K4c], z80asm:** an `equ` whose expression names a label defined later (here an include's) evaluates to 0
+  silently: v9k_scenes.inc is included first.
