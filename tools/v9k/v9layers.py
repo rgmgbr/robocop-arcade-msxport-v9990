@@ -7,7 +7,8 @@
   transparent) becomes P1's layer A, the back (tiles2, drawn opaque) layer B, both over the used blocks' box, from the
   program's block maps and the palette RAM of MAME's capture (tools/v9k/mamev9k.lua, tick 400; v9conv.PAL_TICK).
 - One 16-colour bank a layer (the main thread's bank plan): B = bank 0, its 16 colours all usable (R#15 = 0: the
-  backdrop is entry 0, which layer B's index 0 shows); A = bank 1, index 0 transparent, 15 colours. Each bank is
+  backdrop is entry 0, which layer B's index 0 shows; K10b: entry 0 is black, the arcade's border, and layer B's other
+  15 are fitted beside it); A = bank 1, index 0 transparent, 15 colours. Each bank is
   fitted by tools/v9k/v9conv.py's rule to the pixels the V9990's window shows over the camera's whole course
   (world x as the capture's scroll registers moved, the window's lines 292-503), each world pixel once.
 - Patterns: 8 x 8 at 4 bits, deduplicated (layer A's pattern 0 is the empty one), against the budgets: 8,160 for A
@@ -77,14 +78,17 @@ def convert(which, prog, tiles, pal, cam, k, transparent):
     opaque = pens != 0 if transparent else np.ones(pens.shape, bool)
     m = seen & opaque
     u, cnt = np.unique(rgb[m], axis=0, return_counts=True)
-    free, _ = V.fit_bank(u, cnt, k, restarts=8)
-    bank = np.concatenate([np.zeros((1, 3), np.int64), free]) if transparent else free
+    # (K10b) layer B's entry 0 is the backdrop (R#15 0), which the border shows too: black, the arcade's border (the main
+    # thread's decision); its pixels' colours fitted to the other 15 beside it (black among the candidates)
+    free, _ = V.fit_bank(u, cnt, k if transparent else k - 1, fixed5=() if transparent else [(0, 0, 0)], restarts=8)
+    bank = np.concatenate([np.zeros((1, 3), np.int64), free])
+    cand, off = (free, 1) if transparent else (bank, 0)
     allu, inv = np.unique(rgb.reshape(-1, 3), axis=0, return_inverse=True)
-    near = V.nearest(allu, free) + (1 if transparent else 0)
+    near = V.nearest(allu, cand) + off
     idx = near[inv.reshape(-1)].reshape(pens.shape).astype(np.uint8)
     if transparent:
         idx[~opaque] = 0
-    fig = V.figures(u, cnt, bank[V.nearest(u, free) + (1 if transparent else 0)])
+    fig = V.figures(u, cnt, bank[V.nearest(u, cand) + off])
     shown = np.round(V.shown(bank[idx])).astype(np.uint8)
     de = V.de76(rgb, shown)
     worst = {}
