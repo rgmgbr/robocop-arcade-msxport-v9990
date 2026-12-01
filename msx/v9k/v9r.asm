@@ -64,6 +64,7 @@ blk_k:     equ VARS9+29
 tmpw:      equ VARS9+30         ; word
 v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
 hurt9:     equ VARS9+45         ; (K3o) r_hurt at the last picture (his hit's flash, obj_robo)
+V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
 cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
 car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
 car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
@@ -1297,11 +1298,11 @@ stld1:  push hl
         call cell_send
         pop hl
         inc hl
-        ld a,l
-        cp V9_NSTORE & 0FFh
+        ld a,(V9_STEND)         ; (F16) the keys to load, set by msx/v9k/v9boot.asm: V9_NSTORE at a restart, after the
+        cp l                    ; story only those under the front's pages (its B1 pages: layer A's lines 0-511)
         jr nz,stld1
-        ld a,h
-        cp V9_NSTORE / 256
+        ld a,(V9_STEND+1)
+        cp h
         jr nz,stld1
         ret
 
@@ -1436,10 +1437,7 @@ cu_n2:  pop bc
         djnz cu_ln
         ret
 
-lmmm_t: dw 0, 0, 0, 0, 16, 16    ; (K3f) LMMM in P1 (layer A's space: a line is 128 bytes): SX, SY, DX, DY, NX, NY,
-        db 0, 0Ch               ; ARG, LOP (0Ch: WC = SC), the write mask, FC, BC, OP (40h LMMM)
-        dw 0FFFFh, 0, 0
-        db 40h
+lmmm_t: equ v9lmmm             ; (K3f) LMMM's constant registers; (F16) in the fixed code (msx/game.asm), this code's room
 
 cell_vram:
         ld e,a
