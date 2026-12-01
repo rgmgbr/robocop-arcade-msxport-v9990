@@ -197,3 +197,9 @@ mn_pic:
         include "ground.inc"
                                 ; (field_tab.inc, the play-field objects' fld_tab: msx/far18.asm since INT9,
                                 ;  beside its only reader, msx/fojob.asm fo_ent)
+
+        if V9K                  ; (K3u) the renderer's read-only tables (msx/v9k/v9r.asm zero32, hsig_t): its code, copied
+v9zero: ds 32,0                 ; to 0100h of its RAM segment, ran past 2000h (its tables' alignment) after K3r, K3s and K3t
+v9hsig: dw score,score+1,score+2,score+3,wp_cur,wp_ammo,t_min,t_sec,r_emax,r_energy,b_on,b_hp,b_step
+V9HSIG_N: equ ($-v9hsig)/2
+        endif

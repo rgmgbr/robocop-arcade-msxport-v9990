@@ -2534,8 +2534,8 @@ dg3:    inc de
         ret
 
 hi_def: db 0,5,0,0
-hsig_t: dw score,score+1,score+2,score+3,wp_cur,wp_ammo,t_min,t_sec,r_emax,r_energy,b_on,b_hp,b_step
-HSIG_N: equ ($-hsig_t)/2
+hsig_t: equ v9hsig             ; (K3u) the HUD's inputs: in the fixed code (msx/game.asm), this code's room
+HSIG_N: equ V9HSIG_N
         if (GL_BOT_408F-GL_BOT_4064-8) | (GL_BOT_208F-GL_BOT_2064-8) | (GL_BOT_406B-GL_BOT_4064-7) | (GL_BOT_206B-GL_BOT_2064-7)
         error "msx/v9k/v9r.asm: the bars' glyphs are not $64-$6B then $8F in order (bar: C + 8 - the points)"
         endif
@@ -2841,7 +2841,7 @@ hp1:    push bc
         pop bc
         djnz hp1
         ret
-zero32: ds 32,0
+zero32: equ v9zero             ; (K3u) 32 zero bytes (a blank HUD quarter): in the fixed code (msx/game.asm)
 
         include "v9ovf.asm"     ; (K4c) the crowds past 16 sprites a line
 
