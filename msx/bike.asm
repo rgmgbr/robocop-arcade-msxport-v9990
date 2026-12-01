@@ -278,7 +278,11 @@ ex_at:                          ; (the arcade's places less 8: the 2/3 explosion
         dw 0, 0                 ; (a crate's: msx/weapons.asm x_ex_spawn)
 
 x_ex_ai:                        ; an explosion's tick (obj_0e $546C: its pictures 2-6 two ticks each,
-        ld hl,en_anim           ; durations at $54B2; the first only on its first tick)
+        if V9K                  ; durations at $54B2; the first only on its first tick)
+        ld hl,ex_ai7            ; (K3o) the V9990's: FAR7's msx/bike2.asm x_ex7, the bike's three at the arcade's ticks
+        jp f7_call
+        else
+        ld hl,en_anim
         dec (hl)
         ret nz
         ld (hl),2
@@ -295,6 +299,7 @@ x_ex_ai:                        ; an explosion's tick (obj_0e $546C: its picture
         dec a                   ; the second: the wheels fly ($885A, at the arcade's own tick: the death
         call z,wh_spawn         ; script's third step)
         jp ex_first
+        endif
 ex_end:
         xor a
         ld (en_on),a
