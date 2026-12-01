@@ -406,7 +406,7 @@ bwf3:
         ld a,NSHOTS
         call wr_rows
         ld ix,eb_tab            ; the bullets on the plane
-        ld b,EB_N
+        ld b,EB_NV
 bwf4:
         bit 0,(ix+13)
         jr z,bwf5
@@ -905,7 +905,7 @@ bt9:
         sla c
         djnz bt1
         ld ix,eb_tab
-        ld bc,EB_N*256+1        ; (C: the bullet's bit in pv_eb)
+        ld bc,EB_NV*256+1        ; (C: the bullet's bit in pv_eb)
 bt11:
         push bc
         bit 0,(ix+13)
@@ -1161,7 +1161,7 @@ pjr3:
         inc a
         ld c,a
         ld ix,eb_tab
-        ld b,EB_N
+        ld b,EB_NV
 pjr5:
         ld a,(ix+13)
         and 7
@@ -1320,7 +1320,7 @@ pjc3:
         inc a
         ld c,a
         ld ix,eb_tab
-        ld b,EB_N
+        ld b,EB_NV
 pjc5:
         push bc
         ld a,(ix+13)
@@ -1805,7 +1805,7 @@ bb_z:                           ; (FIX39) a ball's two rows transparent
 
 bb_lob:                         ; (FIX39, map 7) B = an entry (0-3): IX -> the B-th type-7 bullet without its spark in
         ld ix,eb_tab            ; eb_tab's order ($25's lob), Z; NZ none. Its +13 made 0: it leaves the bullets' plane
-        ld c,EB_N               ; (their tiers, rows, colour rows and msx/pvdp.asm's D), eb_cnt one less
+        ld c,EB_NV               ; (their tiers, rows, colour rows and msx/pvdp.asm's D), eb_cnt one less
 bl1:
         ld a,(ix+0)
         cp 7

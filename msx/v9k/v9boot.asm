@@ -194,7 +194,15 @@ s_none: db "ROBOCOP V9990 EDITION",13,10,13,10
         db "THIS EDITION NEEDS AN MSX TURBO R",13,10
         db "WITH A V9990.",13,10,0
 s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-bit name index wraps, rows 25-26
-        db "ROBOCOP V9K TEST14",13,10,13,10 ; show indices 0-55 again (the test ROM's number: keep it V9_TESTID's)
+        if V9_TESTID            ; show indices 0-55 again. (K3r) The test ROM's number from V9_TESTID (msx/equ.inc), none
+        db "ROBOCOP V9K TEST"   ; in a release (V9_TESTID 0)
+        if V9_TESTID > 9
+        db 030h+V9_TESTID/10
+        endif
+        db 030h+V9_TESTID-V9_TESTID/10*10,13,10,13,10
+        else
+        db "ROBOCOP V9K",13,10,13,10
+        endif
         db "THE PICTURE IS ON THE V9990",13,10
         db "(GFX9000) OUTPUT.",13,10,13,10
         db "openMSX: set videosource + TAB",13,10,0

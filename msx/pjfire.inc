@@ -6,7 +6,7 @@ x_pj_fire:                      ; A = the direction, C = the type, HL = x, DE = 
         ld ix,eb_tab            ; unit ($70D2), 8.8
         ld hl,EB_LEN
         ex de,hl
-        ld a,EB_N
+        ld a,EB_NV
 pjf1:
         inc (ix+0)
         dec (ix+0)

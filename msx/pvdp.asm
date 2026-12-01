@@ -250,7 +250,7 @@ pps9:
         sla c
         djnz pps1
         ld ix,eb_tab            ; the bullets
-        ld bc,EB_N*256+1
+        ld bc,EB_NV*256+1
 ppb1:
         ld a,(ix+13)
         rrca
@@ -342,7 +342,7 @@ psv3:
         jr z,psv9
         ld e,d
         ld d,0
-        ld b,EB_N
+        ld b,EB_NV
         jr psv1
 psv9:
         pop de

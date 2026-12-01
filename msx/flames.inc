@@ -23,7 +23,7 @@ fa_tick:                        ; each flame's age + 1; past 15 gone ($71EE, bef
         and 3
         ret nz
         ld ix,eb_tab
-        ld b,EB_N
+        ld b,EB_NV
 fat1:
         ld a,(ix+0)
         cp 6
