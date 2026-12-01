@@ -760,6 +760,9 @@ vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put 
         di                      ; may come in meanwhile; a nested HI's swap selects other registers, so each register
         ld hl,nxreg             ; run is made with them off: K3d)
         call scroll_w
+        ld a,(V9_HOLD)          ; (K10a) the round's opening (msx/v9k/v9boot.asm v9b_open): the display kept off
+        or a
+        jr nz,vq_nd
         ld a,8                  ; (K3p) the display on from the round's first picture (R#8 and R#15 each picture)
         out (V9_SEL),a
         ld a,082h
@@ -768,6 +771,7 @@ vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put 
         out (V9_SEL),a
         xor a
         out (V9_REG),a
+vq_nd:
         ld a,3
         ld de,0FE00h
         call wadr_i
