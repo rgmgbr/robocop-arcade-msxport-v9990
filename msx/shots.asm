@@ -143,6 +143,10 @@ sm_gnd: ld a,(ix+0)             ; (maps 2-7, W2-07, and map 1 since K3n: weapons
         call gnd_probe
         cp 3
         jr nz,sm_next
+        if V9K
+        ld a,0C3h               ; (K3n) its spark two ticks on (shot_fly drew it, then the probe spent it)
+        call sk_put
+        endif
         jr sm_kill
 sm_one: ld l,(ix+2)             ; (K3n) map 1: x - the camera (cam_x + 256) in 1-304, y - its y (v_shy - 8) the same
         ld h,(ix+3)

@@ -162,6 +162,13 @@ ebu1:
         ld (ix+0),0             ; the spark is over
         jp ebu9
 ebu2:                           ; (SPD6: the move through HL and DE, 282 T-states against IX's 422)
+        if V9K
+        ld a,(ix+13)            ; (K3n) the ticks it has moved, to 2: its muzzle flash's (msx/v9k/v9r.asm obu_flash;
+        cp 2                    ; +13 is the V9958's sprite plane's, unused in this edition)
+        jr nc,ebu2v
+        inc (ix+13)
+ebu2v:
+        endif
         call eb_move            ; (K3n: also in the tick it is fired, eb_fire)
         ld l,(ix+3)             ; gone at or left of the camera - 8, or right of it + 264
         ld h,(ix+4)
