@@ -862,7 +862,7 @@ mus_cd:    equ SNDR+12         ; ticks to the earliest record's end (msx/sound.a
 mus_min:   equ SNDR+13         ;   are walked only then, each mus_min shorter), and that span
 mus_chg:   equ SNDR+14         ; the voices with changes to write, voice k in bit k (mus_out runs; M1)
 opl_on:    equ SNDR+15         ; (S1ab) an OPL at C4h (msx/opl4/player.asm opl_init, every snd_init): bits 1-0
-                               ;   0 none, 1 an OPL3's FM, 2 an OPL4; bits 6-2 its wave RAM in 128 KiB blocks
+                               ;   0 none, 1 an OPL3's FM, 2 an OPL4, 3 an OPL3 at C0h-C3h (S1e); bits 6-2 its wave RAM in 128 KiB blocks
 mus_v:     equ SNDR+16         ; 8 voices x 16 bytes (msx/sound.asm MV_...)
 SNDR_END:  equ mus_v+8*16
 OPLR:      equ mus_v           ; (S1ab) 128 bytes: the OPL player's state (msx/opl4/player.asm) where v1.0.0's
