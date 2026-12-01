@@ -2199,8 +2199,6 @@ obj_lt:                         ; (K3v) map 1's traffic light as the arcade's, K
         dec a
         ld a,0
         jr nz,olt0
-        ld hl,V9_LTB+8*V9_LTPH  ; (the ninth block: sky)
-        ld (lt_pat),hl
         ld a,2
 olt0:   ld (lt_nx),a
         ret
@@ -2278,15 +2276,11 @@ ltc3:   ld (SWRAM+V9_SW_MID-V9_SW_BLANK),a
 
 lt_vbl:                         ; (K3v, the blank of a new picture) the light's block in layer B: 6 rows of 9 names from ring
         ld a,(lt_nx)            ; column lt_s (two runs a row where the ring wraps), the patterns from lt_pat on (9 a row);
-        or a                    ; every picture while it shows (the columns' own writes come first), the sky block once
-        ret z
-        cp 2
-        jr nz,ltv0
-        xor a
-        ld (lt_nx),a
-ltv0:   ld hl,(lt_pat)
-        ld de,V9_NT_B           ; row 36's names (the columns' first row)
-        ld b,6
+        or a                    ; every picture while it shows (the columns' own writes come first). (M17) Its edge columns
+        ret z                   ; (0 and 8), and the whole block once after the light leaves the window (lt_nx 2), get the
+        ld hl,(lt_pat)          ; back's own sky name 0, as the stream's: a column the block leaves holds the stream's name
+        ld de,V9_NT_B           ; (K3v's sky-only light patterns there were pixel-identical, but v9check flagged them).
+        ld b,6                  ; Row 36's names first (the columns' first row)
 ltv1:   push bc
         push de
         ld a,(lt_s)
@@ -2301,6 +2295,12 @@ ltv1:   push bc
         ld a,9
 ltv2:   ld b,a
         push af
+        ld a,(lt_nx)            ; (M17) C: the first name's column in the block, 8 for the sky block (every name sky)
+        dec a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
         call ltv_run
         pop af
         sub 9
@@ -2318,19 +2318,32 @@ ltv3:   pop de
         inc d
 ltv4:   pop bc
         djnz ltv1
+        ld a,(lt_nx)            ; the sky block once
+        cp 2
+        ret nz
+        xor a
+        ld (lt_nx),a
         ret
-ltv_run:                        ; B names from DE (A18-16 7), the patterns from HL on
-        push bc
+ltv_run:                        ; B names from DE (A18-16 7), the patterns from HL on; C the first one's column in the block
+        push bc                 ; (M17: column 0, and 8 on, the back's sky name 0)
         push de
         ld a,7
         call wadr_x
         pop de
         pop bc
-ltr1:   ld a,l
+ltr1:   ld e,l                  ; (DE free here: the caller keeps its own)
+        ld d,h
+        ld a,c
+        dec a
+        cp 7
+        jr c,ltr2
+        ld de,0
+ltr2:   ld a,e
         out (V9_VRAM),a
-        ld a,h
+        ld a,d
         out (V9_VRAM),a
         inc hl
+        inc c
         djnz ltr1
         ret
 

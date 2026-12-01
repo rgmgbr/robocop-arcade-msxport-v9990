@@ -17,8 +17,9 @@ The borrowed colours are K3u's greedy choice for way (c) (build/archive/k3u/ways
 takes its nearest entry usable on its line (v9conv's cost), as there.
 The back scrolls at a quarter of the front's speed, so the light's part in it is a block of the back's ring, 6 rows (world
 rows 36-41, the window's lines -4 to 43) by 9 columns, that the blank writes each picture where the front's light falls
-(msx/v9k/v9r.asm lt_vbl): 8 phases (the light's x in the back, mod 8) of 54 patterns (the block's edge columns sky: a
-column the block leaves is put back), and a ninth of sky, written once when the light leaves the window.
+(msx/v9k/v9r.asm lt_vbl): 8 phases (the light's x in the back, mod 8) of 54 patterns. (M17) The block's edge columns are
+sky in every phase: lt_vbl writes them as the back's own sky name 0, so that a column the block leaves holds the stream's
+name, and the whole block likewise once when the light leaves the window (K3v's ninth block of sky patterns is gone).
 """
 import numpy as np
 
@@ -136,7 +137,7 @@ def bake(L, FP, FCOL, BPAT, prog, tiles, pal, lamp, xa, xb):
                 FP.append(blk)
                 na += 1
             FCOL[c, r] = done[key]
-    # layer B: the block of each phase (and the sky one); the back's own pixels it covers are sky at every camera
+    # layer B: the block of each phase (M17: no sky one); the back's own pixels it covers are sky at every camera
     xmin = min(256 + (c - 256) // 4 + LT_X - c for c in range(*CAMS)) - 8 - 7
     xmax = max(256 + (c - 256) // 4 + LT_X - c for c in range(*CAMS)) + 8 * NCOL
     yb = ROW_A * 8 - bb[1]
@@ -145,10 +146,9 @@ def bake(L, FP, FCOL, BPAT, prog, tiles, pal, lamp, xa, xb):
     BP = [p for p in BPAT]
     by, bx = ys[inb] + fb[1] - ROW_A * 8, xs[inb] + fb[0] - LT_X
     bv = idx[inb] - 16
-    for p in range(9):
+    for p in range(8):              # (M17) no ninth block of sky: lt_vbl writes the back's own sky name 0 instead
         img = np.full((8 * NROW, 8 * NCOL), SKY, np.uint8)
-        if p < 8:
-            img[by, bx + 8 + p] = bv
+        img[by, bx + 8 + p] = bv
         for r in range(NROW):
             for cc in range(NCOL):
                 BP.append(img[8 * r:8 * r + 8, 8 * cc:8 * cc + 8].copy())
@@ -160,7 +160,7 @@ def bake(L, FP, FCOL, BPAT, prog, tiles, pal, lamp, xa, xb):
     eq = {"V9_IL_LT": IL_LT, "V9_LTB": ltb, "V9_LT_XW": LT_X, "V9_NLT_B": len(runs["blank"]), "V9_NLT_M": len(runs["mid"]),
           "V9_LTPH": PH, "V9_LT_X0": CAMS[0], "V9_LT_NX": CAMS[1] - CAMS[0]}
     rep = {"pixels": int(len(ys)), "in_back": int(inb.sum()), "back_lines": sorted(set(lines[inb].tolist())),
-           "il_lt": IL_LT, "cameras": list(CAMS), "new_a_patterns": na, "back_patterns": 9 * PH, "first_back_pattern": ltb,
+           "il_lt": IL_LT, "cameras": list(CAMS), "new_a_patterns": na, "back_patterns": 8 * PH, "first_back_pattern": ltb,
            "vs_arcade": {"mean_dE": round(float(de.mean()), 2), "max_dE": round(float(de.max()), 1),
                          "off_dE5": int((de > 5).sum()), "off_dE10": int((de > 10).sum())}}
     return np.array(FP, np.uint8), FCOL, np.array(BP, np.uint8), runs, eq, rep
