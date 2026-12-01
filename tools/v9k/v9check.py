@@ -52,11 +52,27 @@ def nearest(v, low9):
     return min((base - 512, base, base + 512), key=lambda x: abs(x - v))
 
 
+class Ranges:
+    """Pattern-number ranges as one (in, len)."""
+    def __init__(self, rs):
+        self.rs = rs
+
+    def __contains__(self, n):
+        return any(n in r for r in self.rs)
+
+    def __len__(self):
+        return sum(len(r) for r in self.rs)
+
+
 def canvas(E):
-    """The canvases' pattern numbers (K4c), or an empty range."""
-    if "V9_CVY" not in E:
-        return range(0)
-    return range(E["V9_CVY"] // 8 * 32, (E["V9_CVY"] + 192) // 8 * 32)
+    """The canvases' pattern numbers (K4c), and (K3p) the police car's light's 16 (its names change with its phase:
+    tools/v9k/v9car.py), or none."""
+    rs = []
+    if "V9_CVY" in E:
+        rs.append(range(E["V9_CVY"] // 8 * 32, (E["V9_CVY"] + 192) // 8 * 32))
+    if "V9_CAR_P0" in E:
+        rs.append(range(E["V9_CAR_P0"], E["V9_CAR_P0"] + 16))
+    return Ranges(rs)
 
 
 def tiles(d, vars_, data, E):
