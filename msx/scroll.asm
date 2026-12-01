@@ -225,10 +225,8 @@ fs1:
         ld a,(is9958)           ; V9958: a column the ring lacks starts before a new job (the camera
         or a                    ; never waits for the ring: a killed gunman's hop, a job on every
         jr z,fs1j               ; tick, kept the edge's column from starting, test25's first build)
-        if V9K == 0             ; (K3i) the V9990 edition draws no V9958 column: none is ever owed
         call v58_need
         jr nz,fs_scroll
-        endif
 fs1j:
         call vdp_busy
         rrca
@@ -448,9 +446,6 @@ vnd_no:
         ret
 
 v58_columns:                    ; keep [cx - 1, cx + 17] drawn, one new column at a time
-        if V9K                  ; (K3i) the V9958's play field: none in the V9990 edition (its V9958 keeps the boot's
-        ret                     ; message; K3i's PC samples found these columns, fs_scroll and cx_of in wait_tick's idle
-        endif                   ; loop: 3.2 ms a picture of V9958 work)
         ld a,(cj_row)
         cp CJ_END
         ret c                   ; a column is still being drawn

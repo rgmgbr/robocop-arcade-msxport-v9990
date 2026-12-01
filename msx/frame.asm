@@ -7,11 +7,9 @@ wait_tick:                      ; feed the VDP until two VBLs have passed since 
         ld a,(ED_PH)            ; picture's time (msx/far2.asm x_cad_set: the next one's ticks)
         dec a                   ; (ED-209 coming: its cells in the idle time, a line a call: msx/ed209.asm
         jr nz,wt1               ; x_ed_idle)
-        if V9K == 0             ; (K3i) not in the V9990 edition: no V9958 cells of ED-209 (msx/ed209.asm ed_full)
         ld a,FAR_BANK
         call mapa
         call ed_idle
-        endif
 wt1:
         if V9K == 0
         ld a,(show_pending)
