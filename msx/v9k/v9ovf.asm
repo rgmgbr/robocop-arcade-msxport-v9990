@@ -560,7 +560,8 @@ orn0:   ld hl,(scn_ptr)
         inc hl
         ld a,(hl)
         ld (c_k),a
-        call ob_boxes
+        or a                    ; (the cells' boxes only where a class may be drawn into layer A: ob_hit, ovf_draw)
+        call nz,ob_boxes
         call hy_pre             ; the objects out lately: out again
         call hy_back            ; those with room HY_HOLD pictures in a row: back
         call ov_over
@@ -805,29 +806,52 @@ hyn2:   ld (hl),d
         scf
         ret
 
-hy_pre:                         ; each object of an id out: out of the table again; every id marked is seen
+hy_pre:                         ; each entry's objects found (seen), and out of the table again while it is out
+        ld hl,HYS
+hyp1:   ld (hy_ptr),hl
+        inc l
+        ld a,(hl)
+        or a
+        jr z,hyp9               ; (free)
+        ld d,a
+        dec l
+        ld e,(hl)
+        ld (hy_id),de
         ld c,0
-hyp1:   ld a,(nobj)
+hyp2:   ld a,(nobj)
         cp c
-        ret z
+        jr z,hyp9
         push bc
+        call obj_id
+        ld hl,(hy_id)
+        ld a,e
+        cp l
+        jr nz,hyp8
+        ld a,d
+        cp h
+        jr nz,hyp8
         call ob_ent
         and 7Fh
-        jr z,hyp9               ; (never moved)
-        call obj_id
-        call hy_look
-        jr nc,hyp9
+        jr z,hyp8               ; (never moved)
+        ld hl,(hy_ptr)
         inc l
         inc l
         set 6,(hl)
         bit 7,(hl)
-        jr z,hyp9
+        jr z,hyp8
         pop bc
         push bc
         call obj_take
-hyp9:   pop bc
+hyp8:   pop bc
         inc c
-        jr hyp1
+        jr hyp2
+hyp9:   ld hl,(hy_ptr)
+        ld a,l
+        add a,8
+        ld l,a
+        cp 8*HY_N
+        jr c,hyp1
+        ret
 
 hy_back:                        ; each id out (and seen): its objects' entries counted back; all their lines within 16:
         ld hl,HYS               ; one more picture with room (HY_HOLD in a row: back in the table), else 0 again
