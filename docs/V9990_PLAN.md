@@ -461,3 +461,10 @@ Sources added by K4d: **[K4d]** build/archive/k4d/k4d.md; the runs SP/v9k/k4d_ru
   picture still take about 43 ms (v9_pic 28, the enemies' slots 8, the interrupts 5): build/archive/k3h/k3h.md.
 - **V [K3h]: the weapon group** is the arcade's hud_weapon ($1A398): icon lists $1B2A6, digits $1B30E (20AC + 2d),
   ':' 20AA/20AB, "Full" 20C2 20C0 / 20C3 20C1; MAME's text layer agrees (ticks 20-1340).
+- **V [K3i]: the pace.** pcm_isr_rom (the effects' V9958 line-interrupt routine in ISR_RAM) lacked isr8_rom's V9990
+  check: a V9990 flag that came while it was installed looped the R800 through it (17.4 ms of each 49 ms picture). With
+  the check, and the renderer's columns, SAT, HUD and LINECNT work cut (12.6 ms a picture from 27.1), map 1 with the
+  crowds on shows a picture every tick: 29.25 pictures and 29.33 ticks a second on the FS-A1GT and the FS-A1ST.
+- **V [K3i]: logic waits for the V9958's columns and ED-209's V9958 load** (trram): without them the crates' explosion
+  never started and ED-209's fight began at count 64 against 90; they stay until the logic gets their completions.
+- **V [K3i]: MAME's palette-3 sprites on map 1 are the biker's motorcycle and wheel**, not the glass shards (K3b).

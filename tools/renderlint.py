@@ -179,6 +179,9 @@ def read_known(path):
 # endif", and each call of V9K_CALLS_OUT sits in an "if V9K == 0" block (or an "if V9K" block's else).
 V9K_OUT = [('budget.asm', 'en_prep'), ('ed209.asm', 'ed_want')]
 V9K_CALLS_OUT = [('ed209.asm', 'gn_tick')]
+# (K3i) not here, logic waits for them (trram on map 1, test 9 against K3i's first try): the V9958's columns (the crates'
+# redraw waits for them, and the crates' explosion for that: it never started) and ED-209's V9958 load (its fight began at
+# count 64, the arcade's, against count 90 in test 9).
 
 
 def v9k_out(files):
@@ -199,7 +202,7 @@ def v9k_out(files):
                 st[-1][1] = True
             elif c[:1] == ['endif'] and st:
                 st.pop()
-            elif c[:2] == ['call', name] and not any((kd == 0 and not e) or (kd == 1 and e) for kd, e in st):
+            elif c[:1] == ['call'] and len(c) > 1 and c[1].split(',')[-1] == name and not any((kd == 0 and not e) or (kd == 1 and e) for kd, e in st):
                 bad.append(f'{path}:{k + 1}: call {name} outside "if V9K == 0" (V9958-only work in the V9990 build)')
     return bad
 
