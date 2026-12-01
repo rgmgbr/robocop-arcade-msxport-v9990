@@ -64,6 +64,7 @@ blk_k:     equ VARS9+29
 tmpw:      equ VARS9+30         ; word
 v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
 hurt9:     equ VARS9+45         ; (K3o) r_hurt at the last picture (his hit's flash, obj_robo)
+V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
 cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
 car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
 car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
@@ -501,16 +502,30 @@ cq_all:                         ; the window's columns not in the rings into COL
         ld hl,(camxw)           ; layer A: world columns x/8 - 1 to x/8 + 34
         ld ix,RING_F
         ld bc,V9_FC_C0*256+V9_FC_N
+        ld d,36
         ld a,V9P_BANK+V9_FC_B
         call cq_layer
         ld a,080h
         ld (cqf),a
-        ld hl,(tmpw)
+        ld d,36                 ; (F16) while the police car is shown (car_nx: the last picture's), layer B's view is layer
+        ld a,(car_nx)           ; A's x + V9_CAR_K8 columns (obj_car), past the back's own: its columns queued too (T16's
+        or a                    ; v9check, whole columns of layer B wrong at the first walk; hidden by layer A there)
+        jr z,cqa1
+        ld a,(nxreg+1)
+        ld hl,nxreg+3
+        sub (hl)
+        add a,V9_CAR_K8
+        and 03Fh
+        cp 32
+        jr nc,cqa1
+        add a,d
+        ld d,a
+cqa1:   ld hl,(tmpw)
         ld ix,RING_B
         ld bc,V9_BC_C0*256+V9_BC_N
         ld a,V9P_BANK+V9_BC_B
 cq_layer:                       ; HL = the layer's world x, IX = its ring, B = its first column, C = its columns,
-        ld (recb),a             ; A = its first bank
+        ld (recb),a             ; A = its first bank, D the columns walked from x/8 - 1 (F16; 36 the window's)
         srl h
         rr l
         srl h
@@ -518,7 +533,7 @@ cq_layer:                       ; HL = the layer's world x, IX = its ring, B = i
         srl h
         rr l
         dec l
-        ld h,36
+        ld h,d
 cq1:    ld a,l
         sub b
         jr c,cq_next
@@ -1292,11 +1307,11 @@ stld1:  push hl
         call cell_send
         pop hl
         inc hl
-        ld a,l
-        cp V9_NSTORE & 0FFh
+        ld a,(V9_STEND)         ; (F16) the keys to load, set by msx/v9k/v9boot.asm: V9_NSTORE at a restart, after the
+        cp l                    ; story only those under the front's pages (its B1 pages: layer A's lines 0-511)
         jr nz,stld1
-        ld a,h
-        cp V9_NSTORE / 256
+        ld a,(V9_STEND+1)
+        cp h
         jr nz,stld1
         ret
 
@@ -1431,10 +1446,7 @@ cu_n2:  pop bc
         djnz cu_ln
         ret
 
-lmmm_t: dw 0, 0, 0, 0, 16, 16    ; (K3f) LMMM in P1 (layer A's space: a line is 128 bytes): SX, SY, DX, DY, NX, NY,
-        db 0, 0Ch               ; ARG, LOP (0Ch: WC = SC), the write mask, FC, BC, OP (40h LMMM)
-        dw 0FFFFh, 0, 0
-        db 40h
+lmmm_t: equ v9lmmm             ; (K3f) LMMM's constant registers; (F16) in the fixed code (msx/game.asm), this code's room
 
 cell_vram:
         ld e,a

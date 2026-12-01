@@ -13,6 +13,7 @@
 ; Page 0 shows the RAM only inside the stubs and these calls; the BIOS is back in page 0 everywhere else.
 
         include "main_labels.inc"
+        include "v9k.inc"       ; (F16) the store's equates (vo_store)
 
         org FAR_AT
         jp v9b_boot             ; FAR_AT+0
@@ -108,6 +109,7 @@ vb_halt:
         halt
         jr vb_halt
 vb_found:
+        call vb_bdark           ; (F16) the V9990's output black from here (its power-on palette showed a tan screen)
         call INITXT
         ld a,(VB_RG9SAV)        ; (K3g) 212 lines from here on, as release 1.0.0's game screen: the effects'
         or 080h                 ; line interrupts (msx/sound.asm, R#23 0 with r19_adj = -VIEW_Y) keep their
@@ -156,6 +158,7 @@ vb_w5:  djnz vb_w1
         ld (V9_MARK+2),de
         ld hl,'V'+256*'9'
         ld (V9_MARK),hl
+        call vb_stall           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
         pop af
         out (0A8h),a
@@ -189,6 +192,29 @@ v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at
         pop af
         jp map8
 
+VS_STEND: equ 3C6Ah             ; (F16) msx/v9k/v9r.asm V9_STEND: st_load's end (a word in CELLBUF, free at a set-up)
+VS_KF:    equ (512-V9_ST_Y1)/16*16      ; (F16) the store's keys under the front's pages (B1, 4 bits: layer A's lines 0-511);
+        if (VS_KF < 16) | (VS_KF > V9_NSTORE) | (VS_KF > 16*V9_ST_R1)  ; the others keep their cells through the front
+        error "msx/v9k/v9boot.asm: the store's keys under the front's pages out of range"
+        endif
+vb_stall:                       ; (F16) v9_init's st_load: every key (a restart)
+        ld hl,V9_NSTORE
+        ld (VS_STEND),hl
+vb_bdark:                       ; (F16) the backdrop black: entry 17 (bank 1's entry 1, black in every band of the play's
+        ld a,14                 ; palette) black, R#15 = 17 (v9_round's too); the display off shows it (T16's and F16's
+        out (064h),a            ; runs: the boot's tan, the grey of the play's entry 0 for 1.3 s after the story)
+        ld a,17*4
+        out (063h),a
+        xor a
+        out (061h),a
+        out (061h),a
+        out (061h),a
+        ld a,15
+        out (064h),a
+        ld a,17
+        out (063h),a
+        ret
+
 v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) the front's end: the V9990's frame
         ld a,9                  ; interrupt off, then P1, the palettes and map 1's data again (v9_init: the front's
         out (064h),a            ; pages, B1 at lines 0-1023, took the layers' patterns); back to FAR3
@@ -200,6 +226,9 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
         push af
         call v9b_ram0
         push af
+        ld hl,VS_KF             ; (F16) st_load: only the keys under the front's pages (T16: v9_init took 1.18 s of black after
+        ld (VS_STEND),hl        ; the story, most of it the store's 1,312 keys)
+        call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
         pop af
         out (0A8h),a
@@ -386,7 +415,7 @@ vo2:    call vo_comp            ; 2. composed into C
         jr z,vo9
         ld a,(st_tune)
         ld (mus_q),a
-vo9:    ret                     ; (fx_far maps the caller's bank back)
+vo9:    jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
 vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
         db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0
@@ -442,6 +471,197 @@ vof1:   ld a,(V9_VBL)
         ld a,(V9_VBL)
 vof2:   ld (vo_t),a
         ret
+; --- (F16) C and D lie on the store (msx/v9k/v9r.asm st_line: rows of 16 keys from layer A's line V9_ST_Y1; C's lines 256-467
+; and D's 512-723 hit keys 0-223 and 256-479, the shots', the bullets' and the enemies' first cells: T16's play showed them as
+; garbage and flat blocks). After the shutter, each of those keys is sent again from its blob as st_load sends it at the
+; set-up (cell_send: flipped as it goes), a line at a time with the interrupts off (the V9990's blank writes VRAM too).
+VS_NSWAP: equ 3E00h             ; msx/v9k/v9r.asm NSWAP (256: each byte with its nibbles swapped) and cblob (4: the cell
+VS_CBLOB: equ 3CA0h             ; blobs' first banks), in the renderer's RAM (page 0 here, as in play)
+vs_x:     equ VC_V+102          ;   a key's x in bytes (0-120)
+vs_f:     equ VC_V+103          ;   its flips (bit 0 Y, bit 1 X)
+vs_a:     equ VC_V+104          ;   word: its first line's A15-A8, A18-A16
+        if (VO_C < V9_ST_Y1) | (VO_D < VO_C+212) | (VO_D+212 > 1536) | (V9_ST_Y1 & 15)
+        error "msx/v9k/v9boot.asm: vo_store expects C and D on the store's first area, C first (lines V9_ST_Y1-1535)"
+        endif
+VS_KC0:   equ (VO_C-V9_ST_Y1)/16*16
+VS_KC1:   equ (VO_C+212-V9_ST_Y1+15)/16*16
+VS_KD0:   equ (VO_D-V9_ST_Y1)/16*16
+VS_KD1:   equ (VO_D+212-V9_ST_Y1+15)/16*16
+        if (VS_KD1 > V9_NSTORE) | (VS_KD1 > 16*V9_ST_R1)
+        error "msx/v9k/v9boot.asm: D's rows pass the store's keys"
+        endif
+VS_RAM:   equ 3D00h             ; msx/v9k/v9r.asm LINECNT (256, rebuilt every picture): vs_key runs there (from this bank,
+                                ; on the R800's slow cartridge reads, the 448 keys took 0.85 s)
+vo_store:
+        ld a,(sh_8)
+        push af
+        ld hl,vs_key
+        ld de,VS_RAM
+        ld bc,vs_kend-vs_key
+        ldir
+        ld hl,VS_KC0
+        ld de,VS_KC1
+        call vs_keys
+        ld hl,VS_KD0
+        ld de,VS_KD1
+        call vs_keys
+        pop af
+        jp map8
+vs_keys:                        ; HL = the first key, DE = past the last
+        push hl
+        push de
+        call VS_RAM             ; vs_key
+        pop de
+        pop hl
+        inc hl
+        ld a,l
+        cp e
+        jr nz,vs_keys
+        ld a,h
+        cp d
+        jr nz,vs_keys
+        ret
+vs_key:                         ; HL = a key (msx/v9k/v9r.asm st_key, st_line, cell_send)
+        push hl
+        add hl,hl               ; its word (cell id x 4 + flips): the head's bank V9_STK_B + 2k / 8192
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,V9H_BANK+V9_STK_B
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        pop hl
+        ld a,l                  ; x = (k mod 16) x 8
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld (vs_x),a
+        srl h                   ; the row's line / 16: V9_ST_Y1 / 16 + k / 16 (Q); the line's address Q x 2048
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        add a,V9_ST_Y1/16
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld (vs_a),hl            ; L = A15-A8, H = A18-A16
+        ld a,e
+        and 3
+        ld (vs_f),a
+        srl d                   ; DE = the cell id: blob id / 512, bank + (id / 64) mod 8, at 8000h + (id mod 64) x 128
+        rr e
+        srl d
+        rr e
+        ld a,d
+        rrca
+        and 7
+        ld l,a
+        ld h,0
+        ld bc,VS_CBLOB
+        add hl,bc
+        ld b,(hl)
+        ld a,e
+        rlca
+        rlca
+        and 3
+        ld c,a
+        ld a,d
+        and 1
+        add a,a
+        add a,a
+        or c
+        add a,b
+        call map8
+        ld a,e
+        and 03Fh
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,08000h
+        add hl,de
+        ld a,(vs_f)
+        rrca
+        jr nc,vsk0
+        ld de,15*8              ; flip Y: from its last line up
+        add hl,de
+vsk0:   ld c,0                  ; C = the place's line 0-15
+vsk1:   push bc
+        di
+        xor a                   ; R#0-R#2: (line & 1) x 128 + x, A15-A8 + line / 2, A18-A16
+        out (064h),a
+        ld a,c
+        rrca
+        and 080h
+        ld b,a
+        ld a,(vs_x)
+        or b
+        out (063h),a
+        ld a,c
+        srl a
+        ld b,a
+        ld a,(vs_a)
+        add a,b
+        out (063h),a
+        ld a,(vs_a+1)
+        out (063h),a
+        ld a,(vs_f)
+        bit 1,a
+        jr nz,vsk2
+        ld bc,8*256+060h
+        otir
+        jr vsk4
+vsk2:   push de                 ; flip X: the line's bytes from its last, their nibbles swapped
+        ld de,7
+        add hl,de
+        ld d,VS_NSWAP/256
+        ld b,8
+vsk3:   ld e,(hl)
+        ld a,(de)
+        out (060h),a
+        dec hl
+        djnz vsk3
+        ld de,9
+        add hl,de
+        pop de
+vsk4:   ei
+        ld a,(vs_f)
+        rrca
+        jr nc,vsk5
+        ld de,-16               ; flip Y: the line above
+        add hl,de
+vsk5:   pop bc
+        inc c
+        ld a,c
+        cp 16
+        jr nz,vsk1
+        ret
+vs_kend:                        ; (relative jumps only: it runs at VS_RAM)
+        if vs_kend-vs_key > 256
+        error "msx/v9k/v9boot.asm: vs_key passes LINECNT's 256 bytes"
+        endif
+
 vo_copy:                        ; A = a line: C's into D's (LMMM, B mode)
         ld hl,vo_cb
         ld b,21
