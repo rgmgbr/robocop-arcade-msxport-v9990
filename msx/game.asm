@@ -103,6 +103,13 @@ rs_round:
         ld a,(vbl_count)
         endif
         ld (last_tick),a
+        call tk_go              ; (K3l) the arcade's first tick: stage_tune's step 0 runs the tasks before its shutter
+        ld b,34                 ; opens (in the second): the first group's spawns and first steps. The clock: its
+k3l_clk:                        ; $14FA counts every frame from time_init through the shutter's, 74 by the end of the
+        push bc                 ; second tick (MAME: 2:59, 42 frames left, the second off at the decrement past 0, in
+        call hud_clock          ; the 24th tick): 36 of the port's ticks, this one's, these 34 and the next's
+        pop bc
+        djnz k3l_clk
 main:
         call wait_tick          ; A = the VBLs the last picture took (2 on)
         call cad_set            ; tk_left: this picture's ticks (P7, msx/far2.asm x_cad_set)
