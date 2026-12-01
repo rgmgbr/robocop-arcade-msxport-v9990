@@ -964,3 +964,63 @@ Previews: build/v9k/previews_k3s (index.png; MAME left, the V9990 right).
   (v9check's tiles, 0 bad), no car sprite; I1 (no key from the reset, 92 s): IM 2, SP CFBDh, 2,427 ticks; the pace: L1 and
   L0 599 pictures in 20.0 s of play (29.9 a second); `make rom`, `make rom TAG=14` (code 16,064: 320 bytes free) and `make test` (187 tests, OK (skipped=16)) pass. The fixed code 15,993 of 16,384 (unchanged: K3s
   changed only FAR31's renderer). V9_TESTID 14.
+
+### K10a: the front and the round's opening on the V9990 (2026-12-01)
+
+Sources added by K10a: **[K10a]** build/archive/k10a/k10a.md; the runs SP/v9k/k10a_g (r1 idle 182 s and release 1.0.0's ROM
+on the same FS-A1GT, m1; r2 the attract's timelines of both; r5, r6 (moonsound), r9 the flow; r7 (moonsound) play and
+v9check; r8 the FS-A1ST); MAME's frames 776-930 of a start (tools/mamestart.lua, the coin at 200, the start at 260).
+Previews: build/v9k/previews_k10a (index.png; MAME left, the V9990 right; the last pair release 1.0.0's title against
+the V9990's).
+- **V [K10a], the front (059c208, 5afa586):** msx/far3.asm and msx/far15.asm keep release 1.0.0's logic; each V9938 port
+  access is a macro (msx/v9k/fvmac.inc; the V9K 0 build's bytes unchanged) calling the front's layer (msx/v9k/v9front.asm,
+  FAR32, copied to C700h at every restart: MAPRAM's part only the play uses). The V9990 in B1, 4 bits a pixel, 256 wide:
+  the V9938's VRAM address is the V9990's byte address (two pixels a byte, the left one high, as openMSX's BP4), so every
+  byte lands on the same pixels; HMMV/LMMV as LMMV, HMMM/LMMM/YMMM as LMMM, HMMC as LMMC, the logical operations as truth
+  tables; the page and R#23 as SCAY rolled by 256 lines; the palette's 3 bits as 5 (0, 4, 9, 13, 18, 22, 27, 31); BL as
+  R#8's DISP. The front's clock is the V9990's frame (fisr_rom's exit: vbl_count, the page, the queued palette); the
+  V9958's keeps the sound. The V9958 keeps the boot's message (TEXT1: R#0 00h/10h, R#1 70h in every run).
+- **V [K10a], pixel-exact:** the title on the V9990 (run 1, 40 s) and release 1.0.0's V9958 page on the same machine (m1,
+  35 s): 212 of 212 lines equal, the palettes equal after the conversion; every static screen of the attract matched one
+  of release 1.0.0's (212/212); the moving ones partly (different moments of the cycle).
+- **V [K10a], the stills back in the ROM:** TITLE, STORY, BPP, BPD, FILM1, FILM2 (no longer `@` stubs): banks 123-143 (21:
+  TITLE 123-127, STORY 128-129, BPP 130, BPD 131, FILM1 132-135, FILM2 136-143); FAR32 (bank 61) and FAR33 (bank 62)
+  were free; the blobs after them moved (MUS 128 -> 144, V9H 168 -> 192, S7 223 -> 246).
+- **V [K10a], the flow (r5, r6, r9; FS-A1GT with and without the moonsound; r8 the FS-A1ST):** power-on, the attract, a
+  start in BEST PLAYERS (14 s) and one at the title, the story, round 1's opening, play, a game over (forced in r5, r6,
+  r9: lives 1, energy 0; r7's walk lost its lives at 63.5 s), the front's attract again (restart's mode 0), a start at
+  the title, round 1's opening again. Map 1's end still starts round 1 again (mode 2, msx/rsclr_far.asm). IM 2 and SP
+  CFxxh in the front and in play; no key for 182 s on the GT (r1): the attract cycling, IM 2, SP CFC3h.
+- **V [K10a], a short press missed:** a 0.2 s press during BEST PLAYERS' closing (fx_close, about 0.9 s that read no
+  input) does not start the game, as in release 1.0.0 (the same code); a longer one does.
+- **V [K10a], the attract's cycle:** 37.36 s on the V9990 against release 1.0.0's 37.50 s on the same machine (r2,
+  FR_R2 polled every 20 ms over 200 s: the title -3.6 frames, BEST PLAYERS -5, the film -5, the logo +3.5 a cycle).
+  **I:** the R6b load constants or the waits' clock; not looked into (budget).
+- **V [K10a], the round's opening against MAME (MAME's frames 776-930; r6, r7):** PLAYER 1 READY? at the arcade's places
+  in layout A's window (rows at the window's lines 75 and 91: the arcade's 103 and 119 less 28; x 96 and 104) and
+  colours ((34, 195, 90) and its edge (0, 123, 34), 5 bits (4, 24, 11) and (0, 15, 4)); the shutter as MAME's: every
+  other line from the arcade's centre (its lines 119 and 120: the window's 91 and 92) out, 4 a side the first frame, 2
+  each after, 60 a side (29 frames), a frame, the lines between (29): the shown lines equal to MAME's frames 861, 862,
+  863, 864, 865, 866 and 882 (0 lines differ), the other sampled pairs within 1-5 lines (MAME sampled every 2-4 frames);
+  59 frames as MAME's 861-919. Release 1.0.0's 212-line shutter (centre 105.5, 53 frames) stays the MSX2 edition's.
+- **V [K10a], how:** the first tick's picture is uploaded with V9_HOLD (msx/v9k/v9r.asm: the display stays off), then
+  composed from the V9990's P1 state (msx/v9k/v9comp.asm, FAR33, run from RAM segment 9 at page 0 with the interrupts
+  off: V9990PxConverter.cc's P1 rules: layer B with its pixel 0 the backdrop, layer A's non-zero pixels, the first 16
+  sprites of a line in table order with the disabled ones counted, behind layer A by bit 5) into a B-mode bitmap (BP6:
+  the same 64 entries, so the raster swaps keep its colours) at physical 8000h/48000h; READY? drawn into the shown bitmap
+  (physical 10000h/50000h) with the V9990's interrupts off (entries 62-63 meanwhile, put back); the shutter copies lines
+  (LMMM) in the V9990's blank; then P1 with the same picture. The composite against v9990screen.py's P1 render of the same
+  VRAM and palette: 0 pixels differ.
+- **V [K10a], the timing:** READY? 73 frames, black 9, $30 and the clock running, 2, the shutter 59, the tune 3 later
+  (release 1.0.0's x_st_open). Tick 1 now runs before READY? with t_run 1 (release 1.0.0's order: x_st_open's t_run,
+  then tk_go) and its picture after it (robo_frames_comp: r_comp one tick earlier than before). **I:** no logic change at
+  tick 2 (no bullet yet); trram not run (budget).
+- **V [K10a], the extra black:** the compose takes 1.66-1.76 s (V9_HOLD set to B mode, r6-r9) before READY?, after the
+  set-up's own black; the arcade shows READY? right after the riot text. Left: faster composing.
+- **V [K10a], checks (final ROM 49f78007...):** `make rom`, `make rom TAG=15` (code 16,165), `make test` (187, OK, 16
+  skipped; banklint 0 hits; renderlint PASS: tools/renderlint.py counts fvmac's macros as VDP touches); the fixed code
+  16,094 (290 free); the pace 599 ticks in 20.000 s (29.95 a second, r7); v9check 18 dumps (a 12-dump burst among them),
+  0 with faults (r7). V9_TESTID 15.
+- **Left [K10a]:** GAME OVER's screen and the record (the name entry) after a game over (x_flow_go still restarts at
+  once); the attract's 7-9 frames a cycle; the compose's time; the real-hardware review of the layer (palette writes in
+  the blank and register runs with the interrupts off follow the datasheet; P#0 streams with no wait are unverified).
