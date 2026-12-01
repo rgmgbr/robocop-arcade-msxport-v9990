@@ -1906,9 +1906,9 @@ pcm_req:
         ret z
 pq_cmd:
         ld c,a
-        ld a,(opl_on)           ; (S1c) an OPL4 with wave RAM: the OKI's phrases on its wavetable
-        cp 6                    ;   (msx/opl4/oki.asm ok_cmd; the other commands back at pq_c1)
-        jp nc,ok_cmd
+        ld a,(opl_on)           ; (S1c, S1f) an OPL: msx/opl4/oki.asm ok_cmd (the clear's jingle $3B the OPL's tune;
+        or a                    ;   with wave RAM the OKI's phrases on its wavetable; the other commands back at
+        jp nz,ok_cmd            ;   pq_c1)
 pq_c1:
         ld a,c
         sub 048h
@@ -2209,5 +2209,5 @@ SND_END:
         error "msx/sound.asm: over 97FFh (the SCC's registers from 9800h)"
         endif
         if $ > OP_PGT
-        error "msx/sound.asm: the sound bank reaches the OPL pages' table (97C0h)"
+        error "msx/sound.asm: the sound bank reaches the OPL pages' table (97C8h)"
         endif

@@ -7,19 +7,27 @@
 ; stop, so a phrase on another voice plays on. Each command has its voice (MAME's writes to the OKI, oki_tab), and
 ; here the voice is slot 0-3: the phrase stops what its slot plays (a key-off, RR 15: at once) and starts.
 ; With 128 KiB of wave RAM, $4B (map 7's) is not there: it stays v1.0.0's (the SCC's PCM), as every other
-; effect does. Without an OPL4 nothing here runs.
+; effect does. Without an OPL nothing here runs.
+; (S1f) With any OPL (opl_on nonzero) the stage clear's jingle $3B, the arcade's YM3812 tune that v1.0.0 plays as
+; an effect (the SCC's PCM), is the OPL player's tune OPL_TUNES (msx/opl4/player.asm, tools/opl4/opl4music.py):
+; ok_jg asks for it through mus_q, which opl_tick reads in the same VBL (snd_isr follows pcm_vbl_go everywhere).
 
-ok_cmd:                         ; C = the command (pcm_req's pq_cmd); not an OKI phrase here: back to pq_c1
+ok_cmd:                         ; C = the command (pcm_req's pq_cmd, opl_on nonzero); not the OPL's: back to pq_c1
         ld a,c
+        cp 03Bh                 ; (S1f) the clear's jingle, the YM3812's tune: the OPL's (ok_jg), never the SCC's
+        jr z,ok_jg
         sub 03Eh
         cp 18
         jp nc,pq_c1
         ld e,a
-        cp 0Dh                  ; ($4B: in the wave RAM with 256 KiB or more only, opl_on 0Ah on)
-        jr nz,okc1
         ld a,(opl_on)
-        cp 0Ah
+        cp 0Ah                  ; 256 KiB of wave RAM or more (opl_on 0Ah on): every phrase on the wavetable
+        jr nc,okc1
+        cp 6                    ; (no wave RAM, opl_on 1-3: v1.0.0's path)
         jp c,pq_c1
+        ld a,e
+        cp 0Dh                  ; ($4B: in the wave RAM with 256 KiB or more only)
+        jp z,pq_c1
 okc1:
         ld hl,oki_tab
         ld a,e
@@ -69,6 +77,10 @@ ok_ws:                          ; the slot's register D + C = E
         add a,c
         ld d,a
         jp wv_w
+ok_jg:                          ; (S1f) the jingle on the OPL (a request pending in this VBL gives way: the last wins)
+        ld a,OPL_TUNES
+        ld (mus_q),a
+        ret
 
         include "oki_tab.inc"   ; tools/opl4/okiwave.py
         if (oki_tab & 0FFh) > 0EEh
