@@ -43,7 +43,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from opl4cap import ARC_FS, DEV_FS, parse, segments, opl_state  # noqa: E402
 
-TUNES = [0x33, 0x38, 0x32, 0x3C, 0x31, 0x35, 0x37, 0x3A, 0x39, 0x3D]   # mus_q 1-10 (tools/msxmusic.py)
+TUNES = [0x33, 0x38, 0x32, 0x3C, 0x31, 0x35, 0x37, 0x3A, 0x39, 0x3D, 0x3B]   # mus_q 1-10 (tools/msxmusic.py); (S1f) 11 the clear's jingle $3B (an effect without an OPL)
 KNOWN_LOOP = {0x33: 2496, 0x38: 624, 0x31: 768, 0x35: 3432, 0x39: 2496, 0x37: 6240}
 PAGE = 6144                     # A000h-B7FFh a bank
 HDR = 40 * len(TUNES)
