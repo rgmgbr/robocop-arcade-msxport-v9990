@@ -283,6 +283,8 @@ scr_init7: equ FAR_AT+9        ;   (b6v: x_game_init through msx/isr.asm far_go;
 spr_init7: equ FAR_AT+12       ;   set-up, the sprite tables (msx/scrinit_far.asm, msx/sprinit_far.asm)
 rt_stage7: equ FAR_AT+15       ;   (b6g: msx/far2.asm x_flow_go, x_game_init) the texts between the rounds:
 rt_intro7: equ FAR_AT+18       ;   the clear's, the next round's intro (msx/rtext.asm)
+bk_land7:  equ FAR_AT+21       ; (K3o, msx/bike.asm bk_land through f7_call) map 1's motorcycle's landing tick (msx/bike2.asm)
+ex_ai7:    equ FAR_AT+24       ; (K3o, msx/bike.asm x_ex_ai through f7_call) the V9990's explosions' tick (msx/bike2.asm x_ex7)
 vb_tick:   equ FAR_AT          ; msx/far8.asm's (FAR8_BANK, map 2's boss bank: st_bbank; F5's b6, moved from
 vb_feed:   equ FAR_AT+3        ;   FAR7 by b6b): the van's tick, its job's step (msx/van.asm, through bb_call),
 van_wo:    equ FAR_AT+6        ;   a passenger's way out of it (msx/enemies.asm en_step)

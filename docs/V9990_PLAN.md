@@ -625,6 +625,44 @@ a CHEAT=1 INVULN=1 lab of test 12 to ED-209's fight); previews build/v9k/preview
   restart; gtX 121); IM 2, SP CFABh-CFBFh at each run's end; a picture a tick (gtL: 30 ticks and 30 pictures a
   second at 20-22 s); `make rom TAG=12`, `make test` (187, OK, 16 skipped).
 
+### K3o: map 1's list, part three: the bullets' angles in pictures, the grenades, the bike, the flashes (2026-12-01)
+
+Sources added by K3o: **[K3o]** build/archive/k3o/k3o.md; REA on obj_step4 $54F2, obj_step5 $560E, punch_ok $4CF6,
+touch_self_loss $4D24, obj_05 $85C6, obj_05_act5 $8A20, obj_after $76AE, solid_pickup $1A450; MAME o (the port's record
+gtO's keys a tick, snapshots 250-335), lv (v9cap's course, snapshots at the bullets, the grenade, the explosions); the
+port's runs SP/v9k/k3o_g (tr gtO; vH, vH2, vB, vB2, vL, vI, vI2). Previews: build/v9k/previews_k3o (40 pairs, index.png).
+- **V [K3o], the same keys a tick:** the gate's m1 keys are timed in seconds; on main they reach the port 2 ticks later
+  than on K3l's ROM (the record's first R at 94, MAME c's at 92). MAME driven by the port's own record (gtO's keys a tick)
+  is equal to it on ticks 1-311 (RoboCop x, y, state, energy; the bike x, y, energy), 1-409 but the dying bike's type.
+- **V [K3o], the bike's touch damage:** as the arcade's. On the same keys a tick MAME's bike also goes 6 -> 1 at 267 (his
+  punch 4 and its touch 1 in one tick: punch_ok[$05] = 1, obj_05 sets +$27 7, REA) and dies at its second touch, 312, in
+  both. K3m's "rides on" compared the port with MAME's c course, whose keys came 2 ticks earlier. No fix needed there.
+- **V [K3o], its landing tick (shared logic, fixed a0e1cd4):** obj_after's wall probe ($7A5C's word 42, a line over the
+  new y) meets the street when the move takes the falling bike below it: x kept (MAME 278: 663 as at 277); the port moved
+  8 px, its second touch 2 ticks late. Now the probe in FAR7 (msx/bike2.asm x_bk_land, through RAM3's f7_call): the courses
+  equal to 311. Upstream has the same code (msx/bike.asm b5a, msx/obj01.asm o1_wall's map-1 return): it has it too (I).
+  Maps 2-7's bike (bike2.asm, o1_wall after en_fall) may share it (not looked at).
+- **V [K3o], the bike's three explosions (V9K, fixed):** the second in a free crowd slot of map 1 at the first's third
+  tick, this slot going on as the third at the first's end with the wheels: +0, +2, +11 ticks (MAME 265, 267, 276; the
+  wheels 276), RAM log vB/vB2 bk_log.txt; no free crowd slot: one at a time. x_ex_ai's body moved to FAR7 (x_ex7) on the
+  V9990 build.
+- **V [K3o], his hit's flash (V9K, fixed):** player_put_frame draws him in palette 15 while $FFB25C; MAME on the same keys
+  shows it in the 8 pictures after the loss's (313-320 for 312; 268-275 for 267). The converter makes his compositions
+  and bodies in palette 15 (ENTAB V9_ROBOG, V9_BODYG; 410 keys: 2,659 -> 3,069), obj_robo draws them while the last
+  picture's r_hurt was not 0: the port's pictures green at 313-320 (V, green pixels counted on both sides).
+  KEYMAP grew: OVL0 2A70h -> 2C10h, OV_MAX 70 -> 36 (map 1 uses no override; maps 2-7's (b) props will want room back).
+- **V [K3o], the bullets in pictures:** the gunmen's 0, 8, 2, 6, 4 and ED-209's 5 at their first picture (the muzzle
+  flash) and two ticks on, beside MAME's; ED-209's 6 beside its mirror 2, its 7 ($6A8) not fired in the port's course
+  (I: by construction). Different courses: the same kind of event, not the same moment.
+- **I [K3o], the grenades:** the port's first grenade (vL, its burst of 35 pictures) beside MAME's 781-846: thrown, flying;
+  not compared tick by tick (no same-keys course reaches the thrower).
+- **V [K3o], map 1's weapons (REA):** solid_pickup gives weapon 1 for solid 0, 2 for 1, 3 for 5 (30, 30, 15 rounds);
+  map 1's crates drop solid 0 once (x 1232) and nothing else; MAME's 9,000 ticks: weapons 0 (8,361 ticks) and 1 (640) only.
+- **Left [K3o]:** the crates', the boom's and ED-209's explosions not paired; the spent shot's last picture (budget).
+- **V [K3o], checks (final ROM f4b250a5...):** v9check 0 faults (vH2 200, vB2 110, vI2 3; the earlier ROM's vH 131,
+  vB 80, vL 453, vI 3), no line over 16 (ovmax 0); no key 90 s: 2,368 ticks, IM 2, SP CFADh; `make rom`, `make test`
+  (187, OK, 16 skipped). The fixed code 16,381 of 16,384 (unchanged); RAM3 holds f7_call and two stubs.
+
 ### K3n: map 1's shots and bullets against MAME (2026-12-01)
 
 Sources added by K3n: **[K3n]** build/archive/k3n/k3n.md; previews build/v9k/previews_k3n.

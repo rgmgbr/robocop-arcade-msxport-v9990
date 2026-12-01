@@ -63,6 +63,7 @@ recb:      equ VARS9+28         ; a picture record's bank
 blk_k:     equ VARS9+29
 tmpw:      equ VARS9+30         ; word
 v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
+hurt9:     equ VARS9+45         ; (K3o) r_hurt at the last picture (his hit's flash, obj_robo)
 cblob:     equ VARS9+34         ; 3: the cell blobs' first banks
 v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
 pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
@@ -1522,6 +1523,11 @@ obj_robo:                       ; RoboCop: a whole body, or legs and torso (and 
         add a,c
         ld l,a
         ld h,0
+        push hl
+        call orb_hurt           ; (K3o) his hit's flash: the green bodies (ENTAB's V9_BODYG on)
+        pop hl
+        ld de,V9_BODYG
+        jr nz,orb_g
         add hl,hl
         ld de,08000h+V9_BODY
         jr orb_go
@@ -1558,6 +1564,11 @@ orb2:   ld a,(r_legs)
         ld a,l
         or c
         ld l,a
+        push hl
+        call orb_hurt           ; (K3o) his hit's flash: the green compositions (ENTAB's V9_ROBOG on)
+        pop hl
+        ld de,V9_ROBOG
+        jr nz,orb_g
         add hl,hl
         ld de,08000h+V9_ROBO
 orb_go: add hl,de
@@ -1567,6 +1578,16 @@ orb_go: add hl,de
         ld l,a
         jp pic_rec
 torsos: db 048h,000h,001h,002h,003h,004h,015h,016h,017h
+orb_g:  add hl,de
+        jp ent_rec
+orb_hurt:                       ; (K3o) NZ while his hit's flash shows: player_put_frame draws him in palette 15 (greens)
+        ld a,(r_hurt)           ; while $FFB25C (8 at player_loss, less 1 a tick): MAME on the port's keys shows it in the
+        ld hl,hurt9             ; 8 pictures after the loss's (313-320 for 312): r_hurt as the last picture had it
+        ld c,(hl)               ; (HL, C spent; the caller's index kept on the stack)
+        ld (hl),a
+        ld a,c
+        or a
+        ret
 
 obj_slots:                      ; the enemies: the street's two slots, the field's five, the hostage
         ld ix,sl_blk

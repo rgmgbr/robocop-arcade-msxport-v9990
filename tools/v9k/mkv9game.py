@@ -178,7 +178,8 @@ def main(argv):
     def lift(legs):
         return -11 if legs == 0x13 else 0 if legs == 0x14 else (-1 if (legs - 0x0A) & 2 else 0)
 
-    robo_tab = []
+    robo_tab, robo_g = [], []
+    green = lambda pcs: [(p[0], 15) + tuple(p[2:]) for p in pcs]     # noqa: E731 (K3o) palette 15: his hit's flash
     for legs in LEGS:
         for t in TORSOS:
             for fl in (0, 1):
@@ -186,12 +187,17 @@ def main(argv):
                     lg = 0x12 if t == 0x04 and legs != 0x14 else legs
                     if legs == 0x12:
                         robo_tab.append(0xFFFF)
+                        robo_g.append(0xFFFF)
                         continue
                     parts = [(frs[lg], 0, left), (frs[t], lift(legs), left)]
                     if fl and t in GUN_TORSOS:
                         parts.append((frs[t + 5], lift(legs), False))
                     robo_tab.append(P.record(robo_pieces(parts)))
+                    robo_g.append(P.record(green(robo_pieces(parts))))
     body_tab = [P.record(robo_pieces([(frs[b], 0, left)])) for b in BODIES for left in (0, 1)]
+    # (K3o) RoboCop's hit flash (player_put_frame: every piece in palette 15 while $FFB25C): the same compositions and
+    # bodies, green; their numbers in ENTAB after everything else (V9_ROBOG, V9_BODYG), their keys last
+    body_g = [P.record(green(robo_pieces([(frs[b], 0, left)]))) for b in BODIES for left in (0, 1)]
 
     # --- the enemies (obj_draw; armed types with their gun by +$1E), in +$13 10 and 12
     L32 = lambda a: struct.unpack_from(">I", prog, a)[0]      # noqa: E731
@@ -394,9 +400,11 @@ def main(argv):
               if i < nf * 6]
     robo_v = [v for v in robo_tab if v != 0xFFFF]
     order = (cr_recs + [en_tab[i] for i in range(eb_base, len(en_tab))] + [en_tab[i] for i in own_pv] + robo_v +
-             [en_tab[i] for i in range(ed_base, eb_base)] + list(en_tab[:ed_base]) + body_tab)
+             [en_tab[i] for i in range(ed_base, eb_base)] + list(en_tab[:ed_base]) + body_tab +
+             [v for v in robo_g if v != 0xFFFF] + body_g)
     names = ["crates"] * len(cr_recs) + ["bullets+shots"] * (len(en_tab) - eb_base) + ["enemies"] * len(own_pv) + ["RoboCop"] * len(robo_v) + \
-        ["ED-209"] * (eb_base - ed_base) + ["enemies (other palette)"] * ed_base + ["bodies"] * len(body_tab)
+        ["ED-209"] * (eb_base - ed_base) + ["enemies (other palette)"] * ed_base + ["bodies"] * len(body_tab) + \
+        ["his flash"] * (len(robo_v) + len(body_g))
     for rid, nm in zip(order, names):
         r = recs[rid]
         for k in range(r[0]):
@@ -537,6 +545,10 @@ def main(argv):
     lab["NCR"] = len(crs)
     assert len(head) <= BANK, f"the head's tables take {len(head)} bytes"
     head += bytes(BANK - len(head))
+    lab["ROBOG"] = len(en_tab)                                    # (K3o) his hit's flash: ENTAB numbers
+    en_tab += robo_g
+    lab["BODYG"] = len(en_tab)
+    en_tab += body_g
     ent = b"".join(struct.pack("<H", v) for v in en_tab)          # the enemies' pictures: bank 1 on, whole banks
     assert len(ent) <= 2 * BANK, f"ENTAB {len(ent)} bytes"
     lab["ENTAB_B"] = 1
