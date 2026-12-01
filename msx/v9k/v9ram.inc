@@ -54,6 +54,12 @@ car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the 
 car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
 car_ph:    equ 3CA6h            ; (K3p) 1: this frame's car band still to begin (the line interrupt at V9_CAR_IL)
 car_lnx:   equ 3CA7h            ; (K3p) word: the light's names for the picture being built (a row of car_lt)
+lt_nx:     equ 3CAAh            ; (K3v) the traffic light's block for the picture being built (obj_lt): 0 none, 1 its
+                                ; phase's, 2 the sky's (once, after it leaves the window)
+lt_on:     equ 3CABh            ; (K3v) 1: the shown picture shows the light (its runs counted in: lt_cnt)
+lt_ph:     equ 3CACh            ; (K3v) 1: this frame's restore at V9_IL_LT still to come
+lt_s:      equ 3CADh            ; (K3v) its block's first ring column in the back
+lt_pat:    equ 3CAEh            ; (K3v) word: its block's first pattern
 lmp_t0:    equ 3CA9h            ; (K3u) the picture's tick before the traffic light's lamp spawns (its trigger)
         if CMDB+21 > cblob
         error "msx/v9k/v9r.asm: cblob overlaps CMDB"
