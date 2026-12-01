@@ -161,10 +161,7 @@ sm_one: ld l,(ix+2)             ; (K3n) map 1: x - the camera (cam_x + 256) in 1
         jr nc,sm_kill
         ld l,(ix+5)
         ld h,(ix+6)
-        ld de,(v_shy)
-        or a
-        sbc hl,de
-        ld de,7
+        ld de,-(WORLD_Y0+1)     ; (map 1's cam_y: WORLD_Y0)
         add hl,de               ; (y - cam_y - 1: unsigned, the bound below takes the negatives too)
         ld de,304
         or a
