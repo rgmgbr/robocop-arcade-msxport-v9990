@@ -347,6 +347,7 @@ v9_round:                       ; (isr_install, interrupts off) the round's firs
         ldir
         xor a                   ; (K3e) the HUD's table part built again
         ld (hud_ok),a
+        ld (hurt9),a            ; (T14) no hit flash in the round's first picture (hurt9 held the power-on RAM's byte)
         ld hl,HUDP
         ld de,HUDP+1
         ld bc,V9_NBLK
