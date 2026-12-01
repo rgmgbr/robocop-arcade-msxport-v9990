@@ -64,7 +64,14 @@ blk_k:     equ VARS9+29
 tmpw:      equ VARS9+30         ; word
 v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
 hurt9:     equ VARS9+45         ; (K3o) r_hurt at the last picture (his hit's flash, obj_robo)
-cblob:     equ VARS9+34         ; 3: the cell blobs' first banks
+cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
+car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
+car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
+car_ph:    equ 3CA6h            ; (K3p) 1: this frame's car band still to begin (the line interrupt at V9_CAR_IL)
+car_lnx:   equ 3CA7h            ; (K3p) word: the light's names for the picture being built (a row of car_lt)
+        if CMDB+21 > cblob
+        error "msx/v9k/v9r.asm: cblob overlaps CMDB"
+        endif
 v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
 pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
 flipk:     equ VARS9+40         ; the flips of the cell cell_send loads
@@ -198,6 +205,13 @@ vin1:   ld c,a
         if V9_NCBLOB > 2
         ld a,V9C3_BANK
         ld (cblob+2),a
+        endif
+        if V9_NCBLOB > 3
+        ld a,V9C4_BANK          ; (K3p) the fourth blob (cells 1,536 on: K3o's flash put the car's cells there, unmapped)
+        ld (cblob+3),a
+        endif
+        if V9_NCBLOB > 4
+        error "msx/v9k/v9r.asm: more than 4 cell blobs"
         endif
         ld a,V9P_BANK+V9_FA_B   ; layer A's patterns at 00000h, B's at 40000h
         ld bc,V9_FA_N
@@ -350,6 +364,9 @@ v9_round:                       ; (isr_install, interrupts off) the round's firs
         ld a,(sh_8)
         ld (cur8),a
         call cam_regs
+        call obj_car            ; (K3p) the police car's band from the round's first frame (the street shown)
+        ld a,(car_nx)
+        ld (car_on),a
         call ovf_round          ; (K4c) the scene's colours, no object in layer A
         ld a,1                  ; (K3i) cols_queue runs whatever the camera
         ld (cq_more),a
@@ -365,9 +382,13 @@ vr1:    push af
         call scroll_w
         ld a,(cur8)
         call map8
-        ld a,8                  ; the display on
+        ld a,8                  ; (K3p) the display off until the round's first picture: the arcade shows black before
+        out (V9_SEL),a          ; it (MAME on the port's keys: ticks 0-1 black, the street from tick 2), where the
+        ld a,002h               ; V9990 showed the bare street for about 2.3 s (T13); the backdrop black meanwhile
+        out (V9_REG),a          ; (R#15: bank 1's entry 1, black in every band; bank 0's entry 0 is a grey)
+        ld a,15
         out (V9_SEL),a
-        ld a,082h
+        ld a,17
         out (V9_REG),a
         ld a,V9_IL_MID
         call set_il
@@ -681,14 +702,31 @@ v9_irq:
         ld (hud_st),a
         dec a
         jr nz,vq_h2
+        ld a,(car_on)           ; (K3p) the police car's band: its colours from line V9_CAR_IL to the bottom band's swap
+        ld (car_ph),a
+        or a
         ld a,V9_IL_LOW          ; (line V9_IL_MID) the layers' colours back after the top band
-        call set_il
+        jr z,vq_m1
+        ld a,V9_CAR_IL
+vq_m1:  call set_il
         ld hl,SWRAM+V9_SW_MID-V9_SW_BLANK
         call swap
         jr vq_v
 vq_h2:  dec a
         jr nz,vq_v
-        ld hl,SWRAM+V9_SW_LOW-V9_SW_BLANK      ; (line V9_IL_LOW) the bottom band's colours
+        ld a,(car_ph)
+        or a
+        jr z,vq_h3
+        xor a                   ; (K3p, line V9_CAR_IL) the car's colours into layer A's free entries; the bottom band next
+        ld (car_ph),a
+        inc a
+        ld (hud_st),a
+        ld a,V9_IL_LOW
+        call set_il
+        ld hl,car_sw
+        call swap
+        jr vq_v
+vq_h3:  ld hl,SWRAM+V9_SW_LOW-V9_SW_BLANK      ; (line V9_IL_LOW) the bottom band's colours
         call swap
 vq_v:   bit 0,b
         ret z
@@ -718,6 +756,14 @@ vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put 
         di                      ; may come in meanwhile; a nested HI's swap selects other registers, so each register
         ld hl,nxreg             ; run is made with them off: K3d)
         call scroll_w
+        ld a,8                  ; (K3p) the display on from the round's first picture (R#8 and R#15 each picture)
+        out (V9_SEL),a
+        ld a,082h
+        out (V9_REG),a
+        ld a,15
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
         ld a,3
         ld de,0FE00h
         call wadr_i
@@ -736,6 +782,7 @@ vqt1:   add a,a
         ld b,a
         otir
 vqt2:   call cols_write
+        call car_vbl            ; (K3p) the police car's band and light as this picture's
         call ovr_write          ; (K4c) the name table's entries of the objects in layer A
         di
         xor a
@@ -2099,9 +2146,11 @@ osk1:   call anchor
         ld hl,V9_EB_BASE+8
         jp ent_rec
 
-obj_car:                        ; (K3k) map 1's police car ($19, obj_19 $9004: spawned at the round's first tick at
-        ld a,(st_map)           ; (295, 479), facing right; its roof light by an_update's phase, 4 ticks each) while
-        dec a                   ; the window shows it (the arcade frees it once it is behind the camera)
+obj_car:                        ; (K3p) map 1's police car ($19, obj_19 $9004, at (295, 479), facing right) is layer A's own
+        xor a                   ; patterns (tools/v9k/v9car.py: no sprite, so the crowds' rule never leaves it out). While
+        ld (car_nx),a           ; the window shows it (the arcade frees it once it is behind the camera): its band's colours
+        ld a,(st_map)           ; (car_on, the line interrupt at V9_CAR_IL) and its roof light's phase (an_update's, 4 ticks
+        dec a                   ; each), whose names the blank writes
         ret nz
         ld hl,(camxw)
         ld de,295+V9_CAR_X1
@@ -2110,16 +2159,42 @@ obj_car:                        ; (K3k) map 1's police car ($19, obj_19 $9004: s
         ret nc
         ld a,(an_phase)
         and 3
+        add a,a
+        add a,a
+        add a,a
         ld l,a
         ld h,0
-        ld de,V9_CAR_BASE
+        ld de,car_lt
         add hl,de
-        push hl
-        ld hl,295
-        ld de,479
-        call anchor
-        pop hl
-        jp ent_rec
+        ld (car_lnx),hl
+        ld a,1
+        ld (car_nx),a
+        ret
+
+car_vbl:                        ; (K3p) a new picture's blank: the car's band as the picture's, its light's names (2 rows of 2)
+        ld a,(car_nx)
+        ld (car_on),a
+        or a
+        ret z
+        ld hl,(car_lnx)
+        ld de,V9_CAR_NA0
+        call cv_row
+        ld de,V9_CAR_NA1
+cv_row: ld a,7
+        call wadr_x
+        ld bc,4*256+V9_VRAM
+        otir
+        ret
+
+car_sw: db V9_CAR_NSW           ; (K3p) swap's runs: the car's colours into layer A's entries free on its lines
+        db 4*(16+V9_CAR_E0),3,V9_CAR_R0,V9_CAR_G0,V9_CAR_B0
+        if V9_CAR_NSW > 1
+        db 4*(16+V9_CAR_E1),3,V9_CAR_R1,V9_CAR_G1,V9_CAR_B1
+        endif
+car_lt: dw V9_CAR_P0,V9_CAR_P0+1,V9_CAR_P0+2,V9_CAR_P0+3        ; the light's tiles a phase (an_phase 0-3)
+        dw V9_CAR_P0+4,V9_CAR_P0+5,V9_CAR_P0+6,V9_CAR_P0+7
+        dw V9_CAR_P0+8,V9_CAR_P0+9,V9_CAR_P0+10,V9_CAR_P0+11
+        dw V9_CAR_P0+12,V9_CAR_P0+13,V9_CAR_P0+14,V9_CAR_P0+15
 
 obj_shots:                      ; RoboCop's shots (sh_tab: y, x on the V9958's sprite plane, pattern, kind)
         ld ix,sh_tab
