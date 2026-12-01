@@ -626,6 +626,10 @@ epr0:
         ld a,(e_nb)
         ld e,a
         add a,b
+        if V9K                  ; (K4d) the V9958's budget shows nothing in this edition, but its tables must hold: with
+        cp 17                   ; the crowds on, more than 16 pairs overran e_tl into e_m, and the next appends wrote over
+        jr nc,epr2              ; CUR_SW .. SW_DUE (bcnt+249): the VBL armed the V9958's second table, ISR_RAM jumped to
+        endif                   ; SW_RAM (empty on the R800), RST 38h's BIOS routine never cleared the V9990's interrupt
         ld (e_nb),a
         ld d,0
         ld hl,e_bands
@@ -654,6 +658,10 @@ epr2:
         ld a,(e_m)
         ld e,a
         add a,b
+        if V9K                  ; (K4d) e_tl holds 16 pairs (above)
+        cp 17
+        jr nc,epr4
+        endif
         ld (e_m),a
         ld d,0
         ld hl,e_tl
