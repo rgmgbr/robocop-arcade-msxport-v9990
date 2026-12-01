@@ -1122,3 +1122,41 @@ I idle 90 s; m4/m5: idle at 54-66 s); MAME's start.txt (build/archive/k10a's: th
 - **Left [K10b]:** a faster compositor (READY? to 73 frames); the 0.55 s black (v9_init and the set-up write P1's VRAM, which
   the story's B1 addresses cannot reach); the closing shutter before GAME OVER; the attract's cycle (item 5, not looked into);
   page 2's flash in the attract.
+
+### M17 (2026-12-01): K3v merged and finished, the checks K3v skipped, test ROM 17
+
+Sources: **[M17]** build/archive/m17/m17.md; runs SP/v9k/m17_g (m17_L.tcl: L, map 1's long course as K3v's vL, every
+picture's edfo logged; m17_go.tcl: G, I2, I3, S, N as T16's; m17_go2.tcl: G2, the game over; m17_go3.tcl: B, bursts while
+firing); SP/m17w (m17an.py, m17light.py). Previews: build/v9k/previews_m17.
+- **V [M17], the merges:** K3v's msx/v9k/v9ram.inc takes F16's V9_STEND; msx/v9k/v9boot.asm included v9k.inc twice (F16's
+  and K3v's: 344 duplicate equates), K3v's dropped. FAR30's FAR_AT+12 was taken by K3v (v9h_hud) and K10b (v9b_over):
+  v9h_hud moved to FAR_AT+15. The front's overflow of a88fece: K10b's fix kept.
+- **V [M17], the light's leftover names (f822ddb):** lt_vbl writes the back's sky name 0 at the block's edge columns and,
+  once, for the block the light leaves; the ninth block of sky patterns dropped (432 patterns). Run L, 582 dumps: tiles_bad
+  0 in all (K3v: 257 of 362 with faults); swap_px 0; ovf, ovmax, miss, hy_ntog 0.
+- **V [M17], K10b's black entry 0 and the light:** tools/v9k/v9light.py's guards (bank 0's 1, 3 and 6-8 unused by the back
+  on the light's lines at its cameras) hold on K10b's refitted bank; no swap writes entry 0.
+- **V [M17], the light against MAME (L, cameras 600-776, 22 dumps):** the lamp lit at ticks 165-171, 195-203, 225-238,
+  262-267 and dark between (16-tick phases); the body and the lamp as K3u's row 4 beside MAME's t412/t414
+  (2_traffic_light_vs_mame_x3.png). The HUD's top group (layout A) covers part of the light at some cameras.
+- **I [M17]:** the per-dump dE against MAME's light (6.9 and 7.2 in the clearest dumps, up to 32 elsewhere) counts the
+  HUD's digits and the sprites over it; not separated.
+- **V [M17], ED-209's flash against MAME:** MAME (K3p's qs trace, 16 hits): +$2B is 1 for exactly one tick a hit (never 2
+  at the trace's point). Test ROM 17 (L, 65 hits): one green picture for 52, two for 13 (one picture longer than the
+  arcade). At each fight's start 16-21 pictures are built with ED_FL nonzero and no hit, while ED-209 is not drawn (no
+  green pixels in those pictures, checked at 56.8-57.4 s before the main merge).
+- **I [M17]:** the two-picture hits are those whose ed_damage comes after ed_fight's decrement in the tick (msx/ed209.asm);
+  a renderer-side rule (green only when ED_FL rose since the last picture) would give the arcade's one tick.
+- **V [M17], the pace:** S (FS-A1ST) and N (FS-A1GT) identical, 29.87-29.96 pictures and ticks a second over the first 16 s
+  of play (29.9-30.0 by the 1-s samples); L (GT, 300 s): 28.6-30.1 a 10-s window, median 29.0; the V9990's frames 59.92 a
+  second.
+- **V [M17], idle 90 s with no key:** I2 (GT + moonsound) and I3 (ST): the front runs (17 distinct pictures of 18), SP in
+  CFxxh, IM 2 at the end; no play reached.
+- **V [M17], the play check (G, G2, on the GT + moonsound):** START to play 15.87 s; the energy's 0 at play + 16.5, 30.7 and
+  42.7 s; GAME OVER shown, then BEST PLAYERS 6.9 s after the last; IM 2 in every play poll, SP CFA1-CFCD; v9check 0 faults
+  in G's, S's and N's play dumps (store_bad 0). L: store_bad only in the opening's pictures and the round's first 0.4 s
+  (27.2-30.4 s, and at its two restarts), 0 after; the picture at 30.4 s shows no garbage.
+- **I [M17], RoboCop's shots:** none caught in flight (B: bursts of 12 frames at play + 4.1 and 6.5 s): a sprite (pattern 69,
+  palette 2) at his gun for the 2 firing ticks a press; the impact sparks are drawn on the thugs he hits. MAME's trace: the
+  player's shot state lasts 3 ticks a press (84 of 100 presses). Whether the arcade shows a shot in flight: open, to be
+  compared picture by picture.
