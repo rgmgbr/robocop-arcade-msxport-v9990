@@ -478,9 +478,7 @@ vo_go:  ld (vo_cb+20),a         ; OP
         ld (vo_cb+13),a         ; LOP: the source
         ld hl,0FFFFh
         ld (vo_cb+14),hl        ; WM
-vog1:   in a,(065h)             ; (the engine idle)
-        rrca
-        jr c,vog1
+        call vo_ce              ; (the engine idle)
         di
         ld a,32
         out (064h),a
@@ -488,9 +486,15 @@ vog1:   in a,(065h)             ; (the engine idle)
         ld bc,21*256+063h
         otir
         ei
-vog2:   in a,(065h)
+vo_ce:                          ; (RH2) CE polled for at most 65,536 reads (about 160 ms), as the renderer's waits
+        ld de,0
+voce1:  in a,(065h)
         rrca
-        jr c,vog2
+        ret nc
+        dec de
+        ld a,d
+        or e
+        jr nz,voce1
         ret
 vo_r8:  di                      ; R#8 = B
         ld a,8
