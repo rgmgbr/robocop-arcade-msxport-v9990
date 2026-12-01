@@ -75,7 +75,7 @@ sm1:
         push bc
         ld a,(ix+0)             ; (F7c: free, FFh, or weapon 3's, codes 48-63: moved by msx/solids.asm w3_tick)
         cp 48
-        jr nc,sm_next
+        jp nc,sm_next
         add a,a
         add a,a
         ld e,a
@@ -142,19 +142,18 @@ sm_gnd: ld a,(ix+0)             ; (maps 2-7, W2-07, and map 1 since K3n: weapons
         ld d,(ix+6)
         call gnd_probe
         cp 3
-        jr z,sm_kill
-        jr sm_next
+        jr nz,sm_next
+        jr sm_kill
 sm_one: ld l,(ix+2)             ; (K3n) map 1: x - the camera (cam_x + 256) in 1-304, y - its y (v_shy - 8) the same
         ld h,(ix+3)
         ld de,(cam_x)
         or a
         sbc hl,de
-        ld de,WORLD_X0+1
-        or a
-        sbc hl,de
-        jr c,sm_kill
+        ld de,-(WORLD_X0+1)
+        add hl,de
         ld de,304
-        sbc hl,de               ; (no carry here)
+        or a
+        sbc hl,de               ; (unsigned: the negatives too)
         jr nc,sm_kill
         ld l,(ix+5)
         ld h,(ix+6)

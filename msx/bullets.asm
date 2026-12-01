@@ -82,62 +82,17 @@ ebf2:
         ld (ix+11),a
         ld a,c                  ; (K3n) moved once in the tick it is fired, as task_17 moves it after the objects'
         cp 6                    ; task that spawned it (MAME: the bullet one step past its muzzle flash in its first
-        call nz,eb_step         ; picture); not the flames (type 6, their own steps)
-        ld a,c                  ; its sound by type (proj_spawn's $70C8: msx/sound.asm turns 50h + the
+        jr z,ebf3               ; picture); not the flames (type 6, their own steps)
+        push bc
+        call eb_move
+        pop bc
+ebf3:   ld a,c                  ; its sound by type (proj_spawn's $70C8: msx/sound.asm turns 50h + the
         cp 16                   ; type into it)
         ret nc
         add a,050h
         jp sfx
 
-eb_step:                        ; (K3n) IX = a bullet: x += vx, y += vy (8.8 into the 24-bit places, as eb_update's
-        ld a,(ix+9)             ; move); C kept
-        rla
-        sbc a,a
-        ld b,a
-        ld a,(ix+2)
-        add a,(ix+8)
-        ld (ix+2),a
-        ld a,(ix+3)
-        adc a,(ix+9)
-        ld (ix+3),a
-        ld a,(ix+4)
-        adc a,b
-        ld (ix+4),a
-        ld a,(ix+11)
-        rla
-        sbc a,a
-        ld b,a
-        ld a,(ix+5)
-        add a,(ix+10)
-        ld (ix+5),a
-        ld a,(ix+6)
-        adc a,(ix+11)
-        ld (ix+6),a
-        ld a,(ix+7)
-        adc a,b
-        ld (ix+7),a
-        ret
-
-eb_update:                      ; task_17, each bullet: its spark's ticks (+$1F), else its move; gone 8 px
-        ld a,(r_seq)            ; out of the camera's view; on the street's ground the spark (3 ticks);
-        and 3                   ; against his body (the HuC6280's test) the spark (4 ticks) and his loss
-        ret nz                  ; ($2335 by type, x DAMAGE_X); all wait while he draws his gun
-        ld ix,eb_tab
-        ld b,EB_N
-ebu1:
-        push bc
-        ld a,(ix+0)
-        or a
-        jp z,ebu9
-        ld a,(ix+12)
-        or a
-        jr z,ebu2
-        dec a
-        ld (ix+12),a
-        jp nz,ebu9
-        ld (ix+0),0             ; the spark is over
-        jp ebu9
-ebu2:                           ; (SPD6: the move through HL and DE, 282 T-states against IX's 422)
+eb_move:                        ; (K3n) IX = a bullet: x += vx, y += vy (task_17's move, eb_update's; BC as it leaves it)
         push ix
         pop de
         ld hl,9
@@ -185,6 +140,29 @@ ebu2:                           ; (SPD6: the move through HL and DE, 282 T-state
         adc a,b
         ld (hl),a
         ld a,e
+        ret
+
+eb_update:                      ; task_17, each bullet: its spark's ticks (+$1F), else its move; gone 8 px
+        ld a,(r_seq)            ; out of the camera's view; on the street's ground the spark (3 ticks);
+        and 3                   ; against his body (the HuC6280's test) the spark (4 ticks) and his loss
+        ret nz                  ; ($2335 by type, x DAMAGE_X); all wait while he draws his gun
+        ld ix,eb_tab
+        ld b,EB_N
+ebu1:
+        push bc
+        ld a,(ix+0)
+        or a
+        jp z,ebu9
+        ld a,(ix+12)
+        or a
+        jr z,ebu2
+        dec a
+        ld (ix+12),a
+        jp nz,ebu9
+        ld (ix+0),0             ; the spark is over
+        jp ebu9
+ebu2:                           ; (SPD6: the move through HL and DE, 282 T-states against IX's 422)
+        call eb_move            ; (K3n: also in the tick it is fired, eb_fire)
         ld l,(ix+3)             ; gone at or left of the camera - 8, or right of it + 264
         ld h,(ix+4)
         ld de,(cam_x)
