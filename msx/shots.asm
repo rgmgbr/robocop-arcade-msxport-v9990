@@ -104,6 +104,11 @@ sm1:
         call add_88
         inc (ix+7)
         ; off the screen: the centre left of the camera + 8 or past it + 263, or above line 8
+        ; (K3n) map 1: shot_offscreen's (camera, camera + 304] on both axes ($11376, D6 304: the arcade's shots fly
+        ; 32 px past the right edge; MAME on the same keys); maps 2-7 keep the bounds above
+        ld a,(st_one)
+        or a
+        jr nz,sm_one
         ld l,(ix+2)
         ld h,(ix+3)
         ld de,(cam_x)
@@ -125,10 +130,9 @@ sm1:
         ld a,h
         or a
         jr nz,sm_kill
-        ld a,(st_one)           ; (maps 2-7, W2-07: weapons 0 and 1 spent where their point is $81 ground, the
-        or a                    ; street or a solid; weapon 2, codes 8-15, has no ground stop: F5's b4b)
-        jr nz,sm_next
-        ld a,(ix+0)
+sm_gnd: ld a,(ix+0)             ; (maps 2-7, W2-07, and map 1 since K3n: weapons 0 and 1 spent where their point
+                                ; is $81 ground, the street or a solid; weapon 2, codes 8-15, has no ground stop:
+                                ; F5's b4b)
         and 0F8h
         cp 8
         jr z,sm_next
@@ -138,7 +142,31 @@ sm1:
         ld d,(ix+6)
         call gnd_probe
         cp 3
-        jr nz,sm_next
+        jr z,sm_kill
+        jr sm_next
+sm_one: ld l,(ix+2)             ; (K3n) map 1: x - the camera (cam_x + 256) in 1-304, y - its y (v_shy - 8) the same
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,WORLD_X0+1
+        or a
+        sbc hl,de
+        jr c,sm_kill
+        ld de,304
+        sbc hl,de               ; (no carry here)
+        jr nc,sm_kill
+        ld l,(ix+5)
+        ld h,(ix+6)
+        ld de,(v_shy)
+        or a
+        sbc hl,de
+        ld de,7
+        add hl,de               ; (y - cam_y - 1: unsigned, the bound below takes the negatives too)
+        ld de,304
+        or a
+        sbc hl,de
+        jr c,sm_gnd
 sm_kill:
         ld (ix+0),0FFh
         ld hl,r_nshots

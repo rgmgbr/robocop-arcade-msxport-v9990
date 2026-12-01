@@ -80,11 +80,43 @@ ebf2:
         inc hl
         ld a,(hl)
         ld (ix+11),a
+        ld a,c                  ; (K3n) moved once in the tick it is fired, as task_17 moves it after the objects'
+        cp 6                    ; task that spawned it (MAME: the bullet one step past its muzzle flash in its first
+        call nz,eb_step         ; picture); not the flames (type 6, their own steps)
         ld a,c                  ; its sound by type (proj_spawn's $70C8: msx/sound.asm turns 50h + the
         cp 16                   ; type into it)
         ret nc
         add a,050h
         jp sfx
+
+eb_step:                        ; (K3n) IX = a bullet: x += vx, y += vy (8.8 into the 24-bit places, as eb_update's
+        ld a,(ix+9)             ; move); C kept
+        rla
+        sbc a,a
+        ld b,a
+        ld a,(ix+2)
+        add a,(ix+8)
+        ld (ix+2),a
+        ld a,(ix+3)
+        adc a,(ix+9)
+        ld (ix+3),a
+        ld a,(ix+4)
+        adc a,b
+        ld (ix+4),a
+        ld a,(ix+11)
+        rla
+        sbc a,a
+        ld b,a
+        ld a,(ix+5)
+        add a,(ix+10)
+        ld (ix+5),a
+        ld a,(ix+6)
+        adc a,(ix+11)
+        ld (ix+6),a
+        ld a,(ix+7)
+        adc a,b
+        ld (ix+7),a
+        ret
 
 eb_update:                      ; task_17, each bullet: its spark's ticks (+$1F), else its move; gone 8 px
         ld a,(r_seq)            ; out of the camera's view; on the street's ground the spark (3 ticks);
