@@ -625,6 +625,54 @@ a CHEAT=1 INVULN=1 lab of test 12 to ED-209's fight); previews build/v9k/preview
   restart; gtX 121); IM 2, SP CFABh-CFBFh at each run's end; a picture a tick (gtL: 30 ticks and 30 pictures a
   second at 20-22 s); `make rom TAG=12`, `make test` (187, OK, 16 skipped).
 
+### K3p: map 1's police car in layer A, the fourth cell blob, the same keys to the end of map 1, the round's black start (2026-12-01)
+
+Sources added by K3p: **[K3p]** build/archive/k3p/k3p.md; tools/v9k/v9car.py; the runs SP/v9k/k3p_g (vU0 main 8ac44a1 and
+vU1, vU2 k3p: the gate's m1 keys, a burst of 130 frames over ticks 0-64; vI1, vI2 no key 92 s; tr gtP (m1 then K3o's walk
+right shooting, 7,068 ticks) and gtQ (the same with his energy held at 40 at each tk_go, 8,436 ticks); vE gtQ's course
+with bursts at its events); MAME on the port's records (SP/v9k/k3p_mame u, p, q with POKE energy, qs snapshots);
+SP/v9k/k3p_w (carcheck.py, cmpq.py). Previews: build/v9k/previews_k3p (24 pairs, index.png; MAME left, the V9990 right).
+- **V [K3p], the user's report (the car vanishes while the first three thugs are punched down beside it):** reproduced on
+  main 8ac44a1: the crowds' rule (c) left the car (13 sprites, class 2) out of 18 of the 130 pictures (ticks ~55-63, the
+  renderer's ov_pics 0 -> 9). A second fault on main: since K3o the cells are 1,569 (four blobs of 512) but the ROM and
+  the renderer's table held three: cells 1,536-1,568, the car's among them, were read from another bank (garbage pixels).
+- **V [K3p], the fourth blob (V9K, a5d7eaa):** V9C4 in the ROM (Makefile), cblob 4 entries at 3CA0h (VARS9+34's 3 bytes
+  ran into v9_wait), mkv9game removes stale blobs.
+- **V [K3p], the car in layer A (V9K, a5d7eaa; the plan's means 1, "of the same kind" as (b)):** the car never moves, so
+  tools/v9k/v9car.py draws frame 1's body and its roof light over the scenery's tiles at the sprites' place (world x 256-335,
+  lines 140-187 of the window), 37 new patterns, and the light's four phases as 16 patterns (941-956) whose 2 x 2 names
+  the blank writes (car_vbl); obj_car draws no sprite. Its colours: all 15 entries of layer A's bank show at its cameras,
+  but entries 7 and 15 are unused by the scenery on lines 120-191 at every camera that shows it: a raster swap at line
+  120 (V9_CAR_IL, after MID; the LOW swap at 192 rewrites entries 3-15) gives them its two main greys (8, 8, 8) and
+  (4, 4, 4), exact; black is entry 1; the rest go to their nearest entry: over its pixels mean dE 0.91, p95 4.1, 1.7 %
+  over 15, 1.3 % lightness moved over 20 (its highlights (23, 23, 23) and (27, 27, 27) -> (15, 16, 16); the light's dark
+  red (12, 1, 1) -> (12, 5, 0); preview 0_car_colours_sprites_vs_layerA.png). No sprite of it is left, so no character
+  gives way to it. On the user's scene (vU1, vU2): the car in all 130 pictures (its grey pixels 727 in each), the band on,
+  0 car sprites, at most 14 sprites a line, ov_pics 0; v9check 0 faults (130 + 134 dumps; it knows the light's patterns).
+- **V [K3p], the same keys to the end of map 1 (item 1):** MAME driven by the port's record (the keys a tick) equals the
+  port: RoboCop (x, y, state, energy) on ticks 1-402; every object (type, x, y; the car excepted, the renderer's) on
+  ticks 1-34. K3o's "equal to 311" compared RoboCop and the bike only. Without help both lose all his energy at tick 405
+  and MAME's logic ticks stop there (I: the game over, no coin); with his energy held on both sides, MAME's round ends at tick 2,599 (ED-209 destroyed).
+- **V [K3p], the first divergence, not fixed (budget):** tick 35, the second thug punched up and back (sprite slot 0,
+  block E225h): his push (block +25: 8, 6, 4, 2, 0 by 2 a tick) gives x steps +6, +4, +2 in both; at the tick it reaches 0
+  the port moves 0, MAME moves its flight's vx (+3, MAME's object +$0A); from then on 3 px behind. **I:** the shared
+  logic's knock-back flight (robocop-arcade has the same code), the code not found within the budget. RoboCop's first
+  difference, tick 403 (he stops at x 984, MAME 986), was not looked at (I: a consequence).
+- **V [K3p], the round's start (item 3, V9K, 2943d53):** MAME on the port's keys shows black at the round's ticks 0 and 1
+  and the street from tick 2; the V9990 showed the bare street about 2.3 s before its first picture (T13). Now the
+  display stays off with a black backdrop (R#15 17: bank 1's entry 1; bank 0's entry 0, the backdrop, is a grey) until
+  the blank that shows the first picture (vU2: 9.5 and 10.5 s black, R#8 02h).
+- **V [K3p], T13's green figure and orange-brown thugs:** the green figure is RoboCop's own hit flash (energy lost),
+  green in MAME too at the same ticks (pairs 0_after_t33, t40); the knocked-back thugs' orange-brown matches MAME's
+  (0_after_t40, t50).
+- **I [K3p], item 2 on gtQ's course (the courses parted at 35/403):** pairs of the same kind of event, not the same
+  moment: the crates' explosion (MAME 531-535: no port explosion at those ticks), the grenade (thrown MAME 727, port
+  733), ED-209's bullets (1064, 1132): not compared tick by tick. ED-209's explosion (MAME 2,540-2,597) has no port
+  picture (its course never destroys it). The spent shot's last picture: not done.
+- **V [K3p], checks (final ROM dce84965...):** v9check 0 faults (vU2 134, vI2 3); no line over 16 (v9_ovmax 0, at most 14
+  a line); no key 92 s: 2,427 ticks, IM 2, SP CFBDh; the pace 29.95 pictures and ticks a second (vU2, 20-29 s);
+  `make rom`, `make test` (187, OK, 16 skipped); the fixed code 16,381 (unchanged); V9_TESTID 13.
+
 ### K3o: map 1's list, part three: the bullets' angles in pictures, the grenades, the bike, the flashes (2026-12-01)
 
 Sources added by K3o: **[K3o]** build/archive/k3o/k3o.md; REA on obj_step4 $54F2, obj_step5 $560E, punch_ok $4CF6,
