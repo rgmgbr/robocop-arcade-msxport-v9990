@@ -177,9 +177,11 @@ def read_known(path):
 
 # (K3h) The V9958-only work the V9990 build (V9K 1) must skip: each routine of V9K_OUT begins with "if V9K / ret /
 # endif", and each call of V9K_CALLS_OUT sits in an "if V9K == 0" block (or an "if V9K" block's else).
-V9K_OUT = [('budget.asm', 'en_prep'), ('ed209.asm', 'ed_want'), ('scroll.asm', 'v58_columns')]
-V9K_CALLS_OUT = [('ed209.asm', 'gn_tick'), ('ed209.asm', 'el_run'), ('frame.asm', 'ed_idle'),   # (K3i: ED-209's V9958 cells,
-                 ('scroll.asm', 'v58_need')]                                                     # the V9958's columns)
+V9K_OUT = [('budget.asm', 'en_prep'), ('ed209.asm', 'ed_want')]
+V9K_CALLS_OUT = [('ed209.asm', 'gn_tick')]
+# (K3i) not here, logic waits for them (trram on map 1, test 9 against K3i's first try): the V9958's columns (the crates'
+# redraw waits for them, and the crates' explosion for that: it never started) and ED-209's V9958 load (its fight began at
+# count 64, the arcade's, against count 90 in test 9).
 
 
 def v9k_out(files):
