@@ -11,6 +11,9 @@ For each dump RUNDIR/d* (tools/v9k/v9run.tcl; .v9vars holds 3900h-3AFFh of the r
   .v9bands' timing) whose colour differs between the two bands' palettes: they would change in mid-line;
 - coherence (dumps of one burst, dSSS.S_KK in a row): each layer's colour index at every image pixel visible in two
   consecutive frames must not change (a pixel the scenery keeps between frames shown in a row must not change).
+(K4c) Layer A's entries that point into the crowds' canvases (GAMEDIR/v9k_scenes.inc's V9_CVY, msx/v9k/v9ovf.asm: the
+objects drawn into layer A over their cells) are not mismatches: they are counted (canvas), and their pixels are left
+out of the coherence check (an object there moves as the arcade's does).
 Prints a line a dump and a summary; exit 1 on any mismatch.
 """
 import math
@@ -49,6 +52,13 @@ def nearest(v, low9):
     return min((base - 512, base, base + 512), key=lambda x: abs(x - v))
 
 
+def canvas(E):
+    """The canvases' pattern numbers (K4c), or an empty range."""
+    if "V9_CVY" not in E:
+        return range(0)
+    return range(E["V9_CVY"] // 8 * 32, (E["V9_CVY"] + 192) // 8 * 32)
+
+
 def tiles(d, vars_, data, E):
     r = d.regs
     sa = (r[19] & 7) + 8 * (r[20] & 0x3F)
@@ -57,6 +67,8 @@ def tiles(d, vars_, data, E):
     back = nearest(256 + (camxw - 256) // 4, sb)
     row0 = (E["V9_NT_A"] - 0xC000) // 128
     bad = []
+    cv = canvas(E)
+    ncv = 0
     for layer, x, base in (("A", camxw, 0x7C000), ("B", back, 0x7E000)):
         for w in range(x // 8, (x + 255) // 8 + 1):
             exp = column(data, E, layer, w)
@@ -65,8 +77,11 @@ def tiles(d, vars_, data, E):
             for rr, e in enumerate(exp):
                 a = base + (row0 + rr) * 128 + (w & 63) * 2
                 got = d.vram[a] + 256 * d.vram[a + 1]
-                if got != e:
+                if got != e and layer == "A" and got in cv:
+                    ncv += 1
+                elif got != e:
                     bad.append((layer, w, rr, got, e))
+    tiles.canvas = ncv
     return camxw, back, bad
 
 
@@ -89,6 +104,20 @@ def swaps(d):
     return n
 
 
+def canvas_px(d, E):
+    """Layer A's image pixels whose name entry points into a canvas (K4c)."""
+    cv = canvas(E)
+    out = set()
+    if not len(cv):
+        return out
+    for cy in range(64):
+        for cx in range(64):
+            a = 0x7C000 + cy * 128 + cx * 2
+            if d.vram[a] + 256 * d.vram[a + 1] in cv:
+                out |= {(cx * 8 + i, cy * 8 + j) for i in range(8) for j in range(8)}
+    return out
+
+
 def layer_idx(d, layer):
     r = d.regs
     if layer == "A":
@@ -109,6 +138,8 @@ def layer_idx(d, layer):
 def main(argv):
     run, game = argv[0], argv[1]
     E = equates(os.path.join(game, "v9k.inc"))
+    if os.path.exists(os.path.join(game, "v9k_scenes.inc")):
+        E.update(equates(os.path.join(game, "v9k_scenes.inc")))
     data = open(os.path.join(game, "v9p.bin"), "rb").read()
     names = sorted(f[:-7] for f in os.listdir(run) if f.endswith(".v9vram"))
     fails = 0
@@ -123,13 +154,16 @@ def main(argv):
         vars_ = [int(x) for x in open(p + ".v9vars").read().split()]
         camxw, back, bad = tiles(d, vars_, data, E)
         sw = swaps(d)
-        line = f"{n}: camxw {camxw} back {back} tiles_bad {len(bad)} {bad[:3]} swap_px {sw}"
+        line = f"{n}: camxw {camxw} back {back} tiles_bad {len(bad)} {bad[:3]} canvas {tiles.canvas} swap_px {sw}"
         m = re.match(r"(d\d+\.\d)_(\d+)$", n)
         if m:
             key, k = m.group(1), int(m.group(2))
             cur = {L: layer_idx(d, L) for L in "AB"}
+            cur["cv"] = canvas_px(d, E)
             if key in prev and prev[key][0] == k - 1:
-                diff = {L: sum(1 for a, v in cur[L].items() if a in prev[key][1][L] and prev[key][1][L][a] != v) for L in "AB"}
+                skip = {"A": cur["cv"] | prev[key][1]["cv"], "B": set()}
+                diff = {L: sum(1 for a, v in cur[L].items() if a in prev[key][1][L] and prev[key][1][L][a] != v
+                               and a not in skip[L]) for L in "AB"}
                 line += f" coherent_diff A {diff['A']} B {diff['B']}"
                 fails += diff["A"] + diff["B"] > 0
             prev[key] = (k, cur)

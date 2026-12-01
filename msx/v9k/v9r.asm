@@ -84,7 +84,7 @@ HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 7                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+V9_TESTID: equ 8                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
@@ -141,6 +141,9 @@ wadr_i:                         ; the same, interrupts left as they are (the int
 
 ; --- set-up
 v9_init:                        ; power-on (interrupts off): P1, the palettes, map 1's patterns, the display off
+        xor a                   ; (K4c) cell_send uploads the sprites' cells (no remap)
+        ld (rmph),a
+        call hy_zero            ; (K4d) the crowds' counts from power-on
         ld a,2
         out (V9_SYS),a
         xor a
@@ -334,6 +337,7 @@ v9_round:                       ; (isr_install, interrupts off) the round's firs
         ld a,(sh_8)
         ld (cur8),a
         call cam_regs
+        call ovf_round          ; (K4c) the scene's colours, no object in layer A
         ld a,16                 ; every window column of both layers now (5 a pass)
 vr1:    push af
         call cols_queue
@@ -644,7 +648,13 @@ vq_v:   bit 0,b
         ld (hud_st),a
         ld a,V9_IL_MID
         call set_il
-        ld hl,SWRAM             ; the top band's colours (the bottom band's put back)
+        ld a,(v9_ready)         ; (K4c) a new scene's colours with its first picture, before the runs write them
+        or a
+        jr z,vq_s
+        ld a,(scn_pend)
+        or a
+        call nz,scn_apply
+vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put back)
         call swap
         ld hl,(v9_frames)
         inc hl
@@ -668,6 +678,7 @@ vq_v:   bit 0,b
         ld b,250
         otir
         call cols_write
+        call ovr_write          ; (K4c) the name table's entries of the objects in layer A
         di
         xor a
         ld (v9_ready),a
@@ -695,6 +706,7 @@ vp1:    push ix
         ld a,(sh_8)
         ld (cur8),a
         call cam_regs
+        call scn_check          ; (K4c) the camera's scene
         call cols_queue
         xor a
         ld (nsat),a
@@ -705,13 +717,25 @@ vp1:    push ix
         ldir
         call hud_build
         call hud_sprites
+        xor a                   ; (K4c) the objects' marks (msx/v9k/v9ovf.asm): their classes
+        ld (nobj),a
+        ld (ocls),a
         call obj_shots
         call obj_robo
         call obj_bullets
+        ld a,1
+        call ov_cls
         call obj_slots
+        xor a
+        call ov_cls
         call obj_boom
+        ld a,2
+        call ov_cls
         call obj_crates
+        xor a
+        call ov_cls
         call obj_ed
+        call ovf_run            ; (K4c) the lines over 16: objects into layer A, or left out
         call sat_close
         call ce_wait            ; (K3f) the last cell copied
         ld hl,(v9_npic)
@@ -1209,6 +1233,9 @@ cu_y0:  ld b,16
 cu_ln:  push bc
         ld a,(dsth)             ; the line's VRAM address, the run whole
         call wadr_x
+        ld a,(rmph)             ; (K4c) a cell for layer A: its colours remapped
+        or a
+        jr nz,cu_rm
         ld a,(flipk)
         bit 1,a
         jr nz,cu_fx
@@ -1225,6 +1252,37 @@ cu_fx1: ld e,(hl)
         out (V9_VRAM),a
         dec hl
         djnz cu_fx1
+        ld de,9
+        add hl,de
+        pop de
+        jr cu_nx
+cu_rm:  push de                 ; (K4c) through the remap table (rmph), then the nibbles swapped under flip X
+        ld a,(flipk)
+        bit 1,a
+        jr nz,cu_rx
+        ld a,(rmph)
+        ld d,a
+        ld b,8
+cu_r1:  ld e,(hl)
+        ld a,(de)
+        out (V9_VRAM),a
+        inc hl
+        djnz cu_r1
+        pop de
+        jr cu_nx
+cu_rx:  ld de,7
+        add hl,de
+        ld b,8
+cu_r2:  ld a,(rmph)
+        ld d,a
+        ld e,(hl)
+        ld a,(de)
+        ld e,a
+        ld d,NSWAP/256
+        ld a,(de)
+        out (V9_VRAM),a
+        dec hl
+        djnz cu_r2
         ld de,9
         add hl,de
         pop de
@@ -1289,6 +1347,7 @@ pic_rec:
         ld a,h
         cp 0FFh
         ret z
+        call om_mark            ; (K4c) an object
         ld e,l                  ; the index: 3 bytes a record, from the head's bank V9_INDEX_B
         ld d,h
         add hl,hl
@@ -2299,6 +2358,8 @@ hp1:    push bc
         djnz hp1
         ret
 zero32: ds 32,0
+
+        include "v9ovf.asm"     ; (K4c) the crowds past 16 sprites a line
 
         if $ > 2000h
         error "msx/v9k/v9r.asm: the code passes 2000h (the renderer's RAM)"

@@ -545,7 +545,7 @@ def main(argv):
     # cache (line 1536, 30000h), then lines 1792-2031 (38000h on; the sprite table at 3FE00h, line 2044)
     st_y1 = -(-len(fa) // (128 * 16)) * 16
     st_r1 = (1536 - st_y1) // 16
-    st_cap = 16 * (st_r1 + (2032 - 1792) // 16)
+    st_cap = 16 * (st_r1 + (1824 - 1792) // 16)   # (K4c) lines 1824-1839 the remap slots, 1840-2031 the canvases (msx/v9k/v9ovf.asm)
     lab["ST_Y1"], lab["ST_R1"], lab["NKEY"], lab["NSTORE"] = st_y1, st_r1, len(keys), min(len(keys), st_cap)
     info.update(keys=len(keys), store_room=st_cap, store_y1=st_y1)
     print(f"mkv9game: the store holds {min(len(keys), st_cap)} of {len(keys)} keys")
