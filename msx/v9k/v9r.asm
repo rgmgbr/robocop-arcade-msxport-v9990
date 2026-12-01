@@ -99,7 +99,7 @@ HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 14               ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+                                ; V9_TESTID (msx/equ.inc, K3r): the test ROM's number shown in the HUD (0: none)
         if XS_BB+(XS_N1-XS_NA)*SL_LEN > V9R_AT
         error "msx/v9k/v9r.asm: map 1's second run of crowd slots (msx/ram.inc XS_BB, K3r) meets the renderer's code"
         endif
