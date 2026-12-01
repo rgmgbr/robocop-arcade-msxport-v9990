@@ -1267,6 +1267,8 @@ xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_IS
 V9_VBL:    equ 0CE04h          ; (K3e, V9K) the V9990's frames (its VI, msx/v9k/v9r.asm v9_irq): the V9990 edition's pace
 V9_BUSY:   equ 0CE0Fh          ; (RH2, F2, V9K) bit 0: the V9990's blank work running (msx/v9k/v9r.asm v9_irq), bit 7: the
                                 ;   music a V9958 VBL left for its end (msx/isr.asm iv_clock)
+V9_NEST:   equ 0CE06h          ; (RH2, F2, V9K) word: ISR_RAM's routine while a V9958 refill runs with the interrupts on
+V9_GATE:   equ 0CFF1h          ;   (msx/isr.asm rfi_on); V9_GATE: msx/v9k/v9boot.asm v9_gate's copy (V9_DISP + 31)
 V9_HOLD:   equ 0CE05h          ; (K10a, V9K) 1: a picture's upload leaves the V9990's display off (the round's opening)
 pk_f:      equ 0CE08h          ; (K3k, V9K) his punch's spark ($FFB26D: bit 7 on, ticks in bits 0-2; msx/props.asm),
 pk_vis:    equ 0CE09h          ;   shown in this tick's picture (player_spark's turn),
