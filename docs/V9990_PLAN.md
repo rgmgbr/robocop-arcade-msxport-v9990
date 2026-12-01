@@ -861,3 +861,49 @@ docs/M2MFR.md): a disk ROM that the BIOS starts before the game, and the MegaFla
   Expert).
 - **Left [D1]:** a disk ROM that also searches page 2 (init sets 9000h and B000h too: not met in openMSX); Nextor-based
   interfaces started first; the guard's message on a 1 MiB device (unchanged code).
+
+### K3s: the user's three findings in test ROM 14: his shots, the grenade's explosion, ED-209's flash (2026-12-01)
+
+Sources added by K3s: **[K3s]** build/archive/k3s/k3s.md; REA on draw_2c $BEA0, obj_draw $7ABA, obj_draw_at $7C4E; the
+runs SP/v9k/k3s_g (go.tcl: a line a logic tick and a picture, dense dumps while he fires, while a grenade or the explosion
+is on, while ED-209 is on): R14 test ROM 14 (d24c2e4d) and K1 the K3s ROM on one course (the gate's m1 keys to 30 s, a pose
+cycle 30-46 s, the walk right shooting to 130 s, his energy held at 40 a tick), L1 and L0 K3n's shots lab on the K3s ROM
+(the same keys as MAME's w1 and w0), I1 no key 92 s; MAME's snapshots of K3n's labs and K3p's qs (no new MAME run).
+Previews: build/v9k/previews_k3s (index.png; MAME left, the V9990 right).
+- **V [K3s], his shots were never drawn (item 10):** msx/v9k/v9r.asm obj_shots read sh_tab, the V9958's sprite rows that
+  rs_shots builds inside robo_sprites, and this edition's picture (msx/frame.asm, `if V9K`) never runs robo_sprites: on
+  test ROM 14 the rows were 0 in all 3,487 pictures of R14, so each picture recorded three shot sprites (kind 0, ENTAB 985)
+  at the window's corner (ax16 8, ay16 7) and none of his shots (1,052 pictures had shots in the logic). K3n's "shots in
+  pictures" were its logic records; its V9990 pictures held only the muzzle flash (his composition's).
+- **V [K3s], fixed (V9K, 724aeef):** obj_shots reads shots (code, x, y) as the bullets are read: anchor on (x, y), the
+  picture by shot_kind3 (weapon 1's by the code 16-31, as before), none when more than a cell off the window (the arcade
+  keeps a shot to camera + 304). L1 and L0 against MAME's w1 and w0 at the same ticks: the three-way shots and the pistol's
+  at each pose (standing, crouched, up, up-right, left, up-left, jumping, walking) in MAME's places (previews 1a, 1b, 1d);
+  K1 against R14 in normal play: the shots drawn where test ROM 14 drew none (1c). sh_tab's old y formula (VIEW_Y added,
+  not taken) would have put them 34 lines low: anchor's is the bullets' and RoboCop's.
+- **V [K3s], no explosion of msx/boom.asm showed (item 11):** obj_boom gave anchor the box's page line (VBM_YB less
+  V9_BM_DY, 0-255) as the world's y (camyw is 292 on map 1): every such explosion (the crates', and the grenade's before
+  ED-209 comes, bm_reqc) was drawn 256 lines above the window. R14: bm_on 2 with bm_f 1-6 at ticks 999-1006 (the grenade
+  that touched him at 998) and at the crates' (532-545, 600-610), nothing on the screen.
+- **V [K3s], fixed (V9K, ab4dc8a):** the page line + 256. K1: the grenade's explosion at 998-1005 (its white flash, then
+  the red balls darkening, as MAME's 759-765 on K3p's qs course), the crates' at 941-951 and 967 on (preview 2, 2b). The
+  grenade's throw, flight and roll were drawn already (V9_GR_BASE's four frames, K3k). **I:** its depth (under RoboCop:
+  obj_boom comes after obj_robo) not checked against the arcade's lists; the two courses differ (the same kind of moment).
+- **V [K3s], ED-209's flash, the arcade's rule (item 12, REA):** draw_2c draws the body with obj_draw and the gun and the
+  smoke with obj_draw_at; both put every piece in palette 15 while the object's +$2B is not 0 (else +$13, or the piece's
+  own when it is 15). A hit sets +$2B to 2 (FUN_4BA2): two ticks a hit. MAME t1064 on K3p's qs: ED-209 green. The port's
+  logic keeps the counter (msx/ed209.asm ex_fl: ed_damage 2, ed_fight one less a tick; ed_init zeroes EDO, so no
+  power-on byte reaches it: T14's fault cannot come back through it).
+- **V [K3s], why the V9990 shows none, left (budget and room):** obj_ed draws ED-209 from V9_ED_BASE, V9_EDG_BASE and
+  V9_SM_BASE only; the converter makes no palette-15 picture of ED-209 (K3o made RoboCop's: ROBOG, BODYG). The fix is
+  K3o's way: ED-209's body, gun and smoke records in palette 15 (mkv9game.py) and obj_ed taking them while ex_fl. Its cost:
+  about 478 more keys (ED-209's group holds 478: I, the same pieces in palette 15) and their cells (about 61 KB, a fifth
+  cell blob and a cblob entry); KEYMAP has 15 bytes before OVL0 (V9_NKEY 3,069 at 2000h, OVL0 2C10h) and OV_MAX 0 would
+  free only 432: room the RAM plan (K3r) must give first. A palette swap cannot stand in: in ED-209's pictures bank 3 also
+  holds the window gunmen's and the thugs' colours (K1's sprite tables, pE01199-pE01318).
+- **V [K3s], checks (the K3s ROM, 210ea2f8...):** v9check 0 faults (K1 413 dumps, L1 276, L0 273, I1); no line over 16
+  (ovf 0, ovmax 0) and no miss in K1, L1, L0; hy_ntog 0 (no object came back and left again within 25 pictures: no
+  blinking), (c) at work in K1 (ov_pics 184, 12 leaves); the police car: its layer-A patterns in every dump that shows it
+  (v9check's tiles, 0 bad), no car sprite; I1 (no key from the reset, 92 s): IM 2, SP CFBDh, 2,427 ticks; the pace: L1 and
+  L0 599 pictures in 20.0 s of play (29.9 a second); `make rom`, `make rom TAG=14` (code 16,064: 320 bytes free) and `make test` (187 tests, OK (skipped=16)) pass. The fixed code 15,993 of 16,384 (unchanged: K3s
+  changed only FAR31's renderer). V9_TESTID 14.
