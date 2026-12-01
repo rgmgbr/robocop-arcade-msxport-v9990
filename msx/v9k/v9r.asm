@@ -759,6 +759,8 @@ vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put 
         ld a,(v9_ready)
         or a
         ret z
+        ld a,1                  ; (RH2, F2) the blank's work running: a V9958 VBL meanwhile leaves the music to its end
+        ld (V9_BUSY),a          ; (msx/isr.asm iv_clock)
         ei                      ; the picture: the scroll, the sprite table, the columns (the game's interrupts
         di                      ; may come in meanwhile; a nested HI's swap selects other registers, so each register
         ld hl,nxreg             ; run is made with them off: K3d)
@@ -796,6 +798,11 @@ vqt2:   call cols_write
         call car_vbl            ; (K3p) the police car's band and light as this picture's
         call ovr_write          ; (K4c) the name table's entries of the objects in layer A
         di
+        ld hl,V9_BUSY           ; (RH2, F2) the music a V9958 VBL left meanwhile (bit 7), now (msx/isr.asm snd_isr: the
+        ld a,(hl)               ; interrupts on inside, off again at its end)
+        ld (hl),0
+        rla
+        call c,snd_isr
         xor a
         ld (v9_ready),a
         ld hl,(v9_shown)
