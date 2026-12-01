@@ -509,6 +509,15 @@ def main(argv):
                     c += 1
     assert 4 * len(blocks) <= 256 - HUD_SLOT0, f"{len(blocks)} HUD blocks"
     swaps = json.loads(str(H["swaps"][0]))
+    # (K3t) map 1's police car: every colour of the arcade's, each pixel in the layer whose bank holds it on its band
+    # (tools/v9k/v9car.py: layer B's patterns and columns too, and the swaps' runs it adds)
+    import v9car
+    FP, FCOL, BPAT, BCOL, car_eq, car_rep, car_runs = v9car.bake(
+        L, S, info["car"], int(H["il"][1]), ROW0, (0x7C000 + ROW0 * 128) & 0xFFFF, (0x7E000 + ROW0 * 128) & 0xFFFF,
+        sprite_cells(Path(zip_path)), V.load_palette(cap), str(out / "car_layers.png"))
+    info["car_layer_a"] = car_rep
+    swaps["blank"] = swaps["blank"] + car_runs["blank"]
+    swaps["car"] = car_runs["car"]
 
     # --- the head blob v9h: fixed tables first (bank 0), then the picture index and the records
     head = bytearray()
@@ -521,7 +530,7 @@ def main(argv):
     lab = {}
     lab["PAL"] = put("pal", bytes(int(v) for b in (L["bank0"], L["bank1"], S["banks"][2], S["banks"][3]) for rgb in b
                                   for v in rgb))
-    for name in ("blank", "mid", "low"):
+    for name in ("blank", "mid", "low", "car"):
         rs = swaps[name]
         d = bytearray([len(rs)])
         for b, e0, c in rs:
@@ -570,13 +579,8 @@ def main(argv):
     v9h = bytes(head)
 
     # --- v9p: the patterns' images and the columns
-    # (K3p) map 1's police car into layer A's patterns (tools/v9k/v9car.py): no sprite of it, its band's colours
-    import v9car
-    FP, FCOL, car_eq, car_rep = v9car.bake(L, S, info["car"], int(H["il"][1]), ROW0, (0x7C000 + ROW0 * 128) & 0xFFFF,
-                                           str(out / "car_layer_a.png"))
-    info["car_layer_a"] = car_rep
     fa = vram_image(FP)
-    ba = vram_image(L["back_pat"])
+    ba = vram_image(BPAT)                           # (K3t) the back's patterns and the car's
     pblob = bytearray()
 
     def bank_align():
@@ -593,7 +597,7 @@ def main(argv):
     colinfo = {}
     k = 0                                           # one stream: layer A's columns, then B's (index from BC_I0)
     c_bank0 = len(pblob) // BANK
-    for layer, cols, box in (("FC", FCOL, L["front_box"]), ("BC", L["back_cols"], L["back_box"])):
+    for layer, cols, box in (("FC", FCOL, L["front_box"]), ("BC", BCOL, L["back_box"])):
         c0 = int(box[0]) // 8
         r0 = ROW0 - int(box[1]) // 8
         lab[layer + "_B"], lab[layer + "_C0"], lab[layer + "_N"], lab[layer + "_I0"] = c_bank0, c0, cols.shape[0], k
