@@ -275,6 +275,9 @@ v9_round:                       ; (isr_install, interrupts off) the round's firs
         xor a                   ; (K3e) the HUD's table part built again
         ld (hud_ok),a
         ld (hurt9),a            ; (T14) no hit flash in the round's first picture (hurt9 held the power-on RAM's byte)
+        ld (lt_nx),a            ; (K3v) no traffic light's block (the power-on RAM's bytes)
+        ld (lt_on),a
+        ld (lt_ph),a
         ld hl,HUDP
         ld de,HUDP+1
         ld bc,V9_NBLK
@@ -630,7 +633,15 @@ v9_irq:
         ld (hud_st),a
         dec a
         jr nz,vq_h2
-        ld a,(car_on)           ; (K3p) the police car's band: its colours from line V9_CAR_IL to the bottom band's swap
+        ld a,(lt_on)            ; (K3v) the traffic light's entries back at line V9_IL_LT (its cameras show no car)
+        ld (lt_ph),a
+        or a
+        jr z,vq_m0
+        xor a
+        ld (car_ph),a
+        ld a,V9_IL_LT
+        jr vq_m1
+vq_m0:  ld a,(car_on)           ; (K3p) the police car's band: its colours from line V9_CAR_IL to the bottom band's swap
         ld (car_ph),a
         or a
         ld a,V9_IL_LOW          ; (line V9_IL_MID) the layers' colours back after the top band
@@ -642,7 +653,22 @@ vq_m1:  call set_il
         jr vq_v
 vq_h2:  dec a
         jr nz,vq_v
-        ld a,(car_ph)
+        ld a,(lt_ph)            ; (K3v, line V9_IL_LT) the light's entries back: layer A's 3-15 (the blank's first run, the
+        or a                    ; scene's colours) and bank 0's 6-8 (SW_LT); the bottom band next
+        jr z,vq_h4
+        xor a
+        ld (lt_ph),a
+        inc a
+        ld (hud_st),a
+        ld a,V9_IL_LOW
+        call set_il
+        ld hl,SWRAM+1
+        ld b,1
+        call sw1
+        ld hl,SWRAM+V9_SW_LT-V9_SW_BLANK
+        call swap
+        jr vq_v
+vq_h4:  ld a,(car_ph)
         or a
         jr z,vq_h3
         xor a                   ; (K3p, line V9_CAR_IL) the car's colours into layer A's free entries; the bottom band next
@@ -667,6 +693,7 @@ vq_v:   bit 0,b
         ld a,(v9_ready)         ; (K4c) a new scene's colours with its first picture, before the runs write them
         or a
         jr z,vq_s
+        call lt_cnt             ; (K3v) the traffic light's runs counted in with its picture
         ld a,(scn_pend)
         or a
         call nz,scn_apply
@@ -715,6 +742,7 @@ vqt1:   add a,a
         otir
 vqt2:   call cols_write
         call car_vbl            ; (K3p) the police car's band and light as this picture's
+        call lt_vbl             ; (K3v) the traffic light's block in layer B
         call ovr_write          ; (K4c) the name table's entries of the objects in layer A
         di
         xor a
@@ -2090,6 +2118,7 @@ obj_lmp:                        ; (K3t) map 1's traffic light (the user's item 1
         ld a,(st_map)           ; spawn record $DC48, trigger (815, 304)) toggles every 16 ticks from its spawn, lit on
         dec a                   ; the second 16 (cell $8B). Here layer A's entry 7 in the top band (the blank's lamp run:
         jr nz,obj_car           ; tools/v9k/mkv9game.py), black or red from the camera's trigger on: (K3u) the phase by
+        call obj_lt             ; (K3v) the light's block in the back
         ld hl,(camxw)           ; round's tick, as MAME's on its walk (spawn at tick 253: lit 269-284, 301-316, ...)
         ld de,815-256
         or a
@@ -2171,6 +2200,154 @@ cvk2:   pop bc
         djnz cv_blk
         ret
 
+
+obj_lt:                         ; (K3v) map 1's traffic light as the arcade's, K3u's way (c) (tools/v9k/v9light.py): while the
+        ld hl,(camxw)           ; window shows it (camxw V9_LT_X0 on, V9_LT_NX of them) its block in the back: the ring
+        ld de,V9_LT_X0          ; column and phase of the light's x there (V9_LT_XW + cam_x / 4 - cam_x: the back's left
+        or a                    ; is 256 + cam_x / 4); the picture after it leaves, the sky block once at the same column
+        sbc hl,de
+        ld de,V9_LT_NX
+        or a
+        sbc hl,de
+        jr c,olt1
+        ld a,(lt_nx)
+        dec a
+        ld a,0
+        jr nz,olt0
+        ld hl,V9_LTB+8*V9_LTPH  ; (the ninth block: sky)
+        ld (lt_pat),hl
+        ld a,2
+olt0:   ld (lt_nx),a
+        ret
+olt1:   ld hl,(cam_x)
+        ld d,h
+        ld e,l
+        srl d
+        rr e
+        srl d
+        rr e
+        or a
+        sbc hl,de
+        ex de,hl
+        ld hl,V9_LT_XW
+        or a
+        sbc hl,de               ; the light's x in the back
+        ld a,l
+        and 7
+        push hl
+        ld b,a                  ; its phase x V9_LTPH (54: 27 x 2): the block's patterns
+        add a,a
+        add a,a
+        ld c,a
+        ld a,b
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        sub c
+        sub b
+        ld l,a
+        ld h,0
+        add hl,hl
+        if V9_LTPH-54
+        error "msx/v9k/v9r.asm: obj_lt takes 54 patterns a phase"
+        endif
+        ld de,V9_LTB
+        add hl,de
+        ld (lt_pat),hl
+        pop hl
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        dec a                   ; the block's first column: one left of the light's (its edge columns sky)
+        and 03Fh
+        ld (lt_s),a
+        ld a,1
+        ld (lt_nx),a
+        ret
+
+lt_cnt:                         ; (K3v, the blank of a new picture) the light shown or not (lt_on from lt_nx): its runs counted
+        ld a,(lt_nx)            ; in, the blank's and MID's last ones (tools/v9k/v9light.py), or left out
+        cp 1
+        ld a,0
+        jr nz,ltc1
+        inc a
+ltc1:   ld (lt_on),a
+        or a
+        ld a,V9_NBLANK
+        jr z,ltc2
+        add a,V9_NLT_B
+ltc2:   ld (SWRAM),a
+        ld a,(lt_on)
+        or a
+        ld a,V9_NMID
+        jr z,ltc3
+        add a,V9_NLT_M
+ltc3:   ld (SWRAM+V9_SW_MID-V9_SW_BLANK),a
+        ret
+
+lt_vbl:                         ; (K3v, the blank of a new picture) the light's block in layer B: 6 rows of 9 names from ring
+        ld a,(lt_nx)            ; column lt_s (two runs a row where the ring wraps), the patterns from lt_pat on (9 a row);
+        or a                    ; every picture while it shows (the columns' own writes come first), the sky block once
+        ret z
+        cp 2
+        jr nz,ltv0
+        xor a
+        ld (lt_nx),a
+ltv0:   ld hl,(lt_pat)
+        ld de,V9_NT_B           ; row 36's names (the columns' first row)
+        ld b,6
+ltv1:   push bc
+        push de
+        ld a,(lt_s)
+        ld c,a
+        add a,a
+        add a,e
+        ld e,a
+        ld a,64
+        sub c
+        cp 9
+        jr c,ltv2
+        ld a,9
+ltv2:   ld b,a
+        push af
+        call ltv_run
+        pop af
+        sub 9
+        jr z,ltv3
+        neg
+        ld b,a
+        pop de
+        push de
+        call ltv_run
+ltv3:   pop de
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,ltv4
+        inc d
+ltv4:   pop bc
+        djnz ltv1
+        ret
+ltv_run:                        ; B names from DE (A18-16 7), the patterns from HL on
+        push bc
+        push de
+        ld a,7
+        call wadr_x
+        pop de
+        pop bc
+ltr1:   ld a,l
+        out (V9_VRAM),a
+        ld a,h
+        out (V9_VRAM),a
+        inc hl
+        djnz ltr1
+        ret
 
 obj_shots:                      ; RoboCop's shots, from the logic's table (shots: code, x, y). (K3s) Not sh_tab: its rows
         ld ix,shots             ; are the V9958's sprite plane's, built by rs_shots in robo_sprites, which this edition's
