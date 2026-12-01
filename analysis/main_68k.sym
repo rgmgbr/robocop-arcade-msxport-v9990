@@ -112,7 +112,7 @@ c7e0 task_09 a stage's special by map (task09_specials $C806: map 4 $C828 the ar
 6a02 obj_02_again a new type $02 from a dying one (obj_02's +$18 $Ex): its variant, x and y (+$42, +$44), +$46 (one less), +$13, energy 1, +$41 as +$1E and +$41, +$20, +$28 (REA 2026-11-12)
 85c6 obj_05 type $05, the motorcycle: script (5, FF) (6, FF); energy 6, 800 points; drawn by draw_05 in three parts
 8baa obj_06 type $06, a motorcycle's wheel: 48 ticks, frames 1-2 every 5 ticks, no gravity, no box
-8c0a obj_07 type $07: a gunman in a window (inferred)
+8c0a obj_07 type $07, map 1's traffic light's red lamp (K3t, REA): when +$1B is 0, +$12 (the frame) 1<->2, +$29 1, +$1B 16; then +$1B - 1: a toggle every 16 ticks from its spawn; frames $3921A: 1 = $39222 (cell $8B, palette 4, flipped), 2 = $385E6 (none); spawn record $DC48 (815, 304)
 546c obj_0e type $0E, an explosion: the frame + 1 on its first run and every second run (expl_durations); freed on its 11th run: frame 1 one tick (none when run in the tick it is made), frames 2-6 two ticks each
 a048 obj_14 type $14, map 3's wrecking ball: a pendulum about (+$40, +$42) (the cab's boom), radius +$44 88-136, angle +$38 (256 a turn) pulled towards 64 by 0.156 a tick; sound $1C at each side; never damaged (it stops shots); touch -4, knock-back 32
 a772 obj_1d type $1D, the bald thrower: (stage 1, twice: triggers 1487 and 1663, y 479); script by variant ($A866), actions $A878; killed before his throw: drops his grenade

@@ -65,8 +65,8 @@ class Ranges:
 
 
 def canvas(E):
-    """The canvases' pattern numbers (K4c), and (K3p) the police car's light's 16 (its names change with its phase:
-    tools/v9k/v9car.py), or none."""
+    """The canvases' pattern numbers (K4c), and (K3p) the police car's light's 16 in layer A (its names change with its
+    phase: tools/v9k/v9car.py; K3t: its 16 in layer B are allowed in tiles()), or none."""
     rs = []
     if "V9_CVY" in E:
         rs.append(range(E["V9_CVY"] // 8 * 32, (E["V9_CVY"] + 192) // 8 * 32))
@@ -95,6 +95,8 @@ def tiles(d, vars_, data, E):
                 got = d.vram[a] + 256 * d.vram[a + 1]
                 if got != e and layer == "A" and got in cv:
                     ncv += 1
+                elif got != e and layer == "B" and 0 <= got - E.get("V9_CAR_PBL", -99) < 16:
+                    ncv += 1                # (K3t) the police car's light in layer B: its names change with its phase
                 elif got != e:
                     bad.append((layer, w, rr, got, e))
     tiles.canvas = ncv
@@ -120,15 +122,17 @@ def swaps(d):
     return n
 
 
-def canvas_px(d, E):
-    """Layer A's image pixels whose name entry points into a canvas (K4c)."""
-    cv = canvas(E)
+def canvas_px(d, E, layer="A"):
+    """Layer A's image pixels whose name entry points into a canvas (K4c); (K3t) layer B's, into the police car's
+    light's 16 there (their names change with its phase)."""
+    cv = canvas(E) if layer == "A" else Ranges([range(E["V9_CAR_PBL"], E["V9_CAR_PBL"] + 16)] if "V9_CAR_PBL" in E else [])
+    base = 0x7C000 if layer == "A" else 0x7E000
     out = set()
     if not len(cv):
         return out
     for cy in range(64):
         for cx in range(64):
-            a = 0x7C000 + cy * 128 + cx * 2
+            a = base + cy * 128 + cx * 2
             if d.vram[a] + 256 * d.vram[a + 1] in cv:
                 out |= {(cx * 8 + i, cy * 8 + j) for i in range(8) for j in range(8)}
     return out
@@ -176,8 +180,9 @@ def main(argv):
             key, k = m.group(1), int(m.group(2))
             cur = {L: layer_idx(d, L) for L in "AB"}
             cur["cv"] = canvas_px(d, E)
+            cur["cvb"] = canvas_px(d, E, "B")
             if key in prev and prev[key][0] == k - 1:
-                skip = {"A": cur["cv"] | prev[key][1]["cv"], "B": set()}
+                skip = {"A": cur["cv"] | prev[key][1]["cv"], "B": cur["cvb"] | prev[key][1]["cvb"]}
                 diff = {L: sum(1 for a, v in cur[L].items() if a in prev[key][1][L] and prev[key][1][L][a] != v
                                and a not in skip[L]) for L in "AB"}
                 line += f" coherent_diff A {diff['A']} B {diff['B']}"

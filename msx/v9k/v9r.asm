@@ -727,7 +727,7 @@ vq_h2:  dec a
         ld (hud_st),a
         ld a,V9_IL_LOW
         call set_il
-        ld hl,car_sw
+        ld hl,SWRAM+V9_SW_CAR-V9_SW_BLANK       ; (K3t) layer A's two entries, then bank 0's 15 (tools/v9k/v9car.py)
         call swap
         jr vq_v
 vq_h3:  ld hl,SWRAM+V9_SW_LOW-V9_SW_BLANK      ; (line V9_IL_LOW) the bottom band's colours
@@ -837,7 +837,7 @@ vp1:    push ix
         ld a,2
         call ov_cls
         call obj_crates
-        call obj_car            ; (K3k) a prop as the crates
+        call obj_lmp            ; (K3t) map 1's traffic light's lamp, then (K3k) the police car, a prop as the crates
         xor a
         call ov_cls
         call obj_ed
@@ -2157,6 +2157,21 @@ osk1:   call anchor
         ld hl,V9_EB_BASE+8
         jp ent_rec
 
+obj_lmp:                        ; (K3t) map 1's traffic light (the user's item 14): the arcade's lamp ($07, obj_07 $8C0A,
+        ld a,(st_map)           ; spawn record $DC48, trigger (815, 304)) toggles every 16 ticks from its spawn, lit on
+        dec a                   ; the second 16 (cell $8B). Here layer A's entry 7 in the top band (the blank's last run:
+        jr nz,obj_car           ; tools/v9k/mkv9game.py), black or red from the camera's trigger on: the phase by the
+        ld hl,(camxw)           ; round's tick, as MAME's on its walk (spawn at tick 253: lit 269-284, 301-316, ...)
+        ld de,815-256
+        or a
+        sbc hl,de
+        jr c,obj_car
+        ld a,(v9_ticks)
+        add a,3                 ; (-253 mod 32)
+        and 16
+        jr z,olm1
+        ld a,V9_LMP_RED
+olm1:   ld (SWRAM+V9_SW_LMPR-V9_SW_BLANK),a
 obj_car:                        ; (K3p) map 1's police car ($19, obj_19 $9004, at (295, 479), facing right) is layer A's own
         xor a                   ; patterns (tools/v9k/v9car.py: no sprite, so the crowds' rule never leaves it out). While
         ld (car_nx),a           ; the window shows it (the arcade frees it once it is behind the camera): its band's colours
@@ -2168,14 +2183,19 @@ obj_car:                        ; (K3p) map 1's police car ($19, obj_19 $9004, a
         or a
         sbc hl,de
         ret nc
+        ld hl,(nxreg)           ; (K3t) layer B's x scroll: layer A's + V9_CAR_K8 columns for the whole picture (layer A is
+        ld a,h                  ; opaque over the window at these cameras), the car's body in the back's columns there
+        add a,V9_CAR_K8         ; (tools/v9k/v9car.py)
+        and 03Fh
+        ld h,a
+        ld (nxreg+2),hl
         ld a,(an_phase)
         and 3
         add a,a
         add a,a
-        add a,a
         ld l,a
         ld h,0
-        ld de,car_lt
+        ld de,V9_CAR_P0         ; (K3t) the light's first pattern this phase (layer A's; layer B's + V9_CAR_PBL - V9_CAR_P0)
         add hl,de
         ld (car_lnx),hl
         ld a,1
@@ -2189,23 +2209,35 @@ car_vbl:                        ; (K3p) a new picture's blank: the car's band as
         ret z
         ld hl,(car_lnx)
         ld de,V9_CAR_NA0
-        call cv_row
-        ld de,V9_CAR_NA1
-cv_row: ld a,7
+        call cv_q
+        ld bc,V9_CAR_PBL-V9_CAR_P0-4    ; (K3t) the light in layer B too
+        add hl,bc
+        ld de,V9_CAR_NBL0
+cv_q:   ld bc,2*256+2
+cv_blk:                         ; (K3t) HL = the first pattern, DE = the top row's name address: B rows of C names, the
+        push bc                 ; patterns consecutive (HL past them on return)
+        push de
+        ld a,7
         call wadr_x
-        ld bc,4*256+V9_VRAM
-        otir
+        pop de
+        pop bc
+        push bc
+        ld b,c
+cvk1:   ld a,l
+        out (V9_VRAM),a
+        ld a,h
+        out (V9_VRAM),a
+        inc hl
+        djnz cvk1
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,cvk2
+        inc d
+cvk2:   pop bc
+        djnz cv_blk
         ret
 
-car_sw: db V9_CAR_NSW           ; (K3p) swap's runs: the car's colours into layer A's entries free on its lines
-        db 4*(16+V9_CAR_E0),3,V9_CAR_R0,V9_CAR_G0,V9_CAR_B0
-        if V9_CAR_NSW > 1
-        db 4*(16+V9_CAR_E1),3,V9_CAR_R1,V9_CAR_G1,V9_CAR_B1
-        endif
-car_lt: dw V9_CAR_P0,V9_CAR_P0+1,V9_CAR_P0+2,V9_CAR_P0+3        ; the light's tiles a phase (an_phase 0-3)
-        dw V9_CAR_P0+4,V9_CAR_P0+5,V9_CAR_P0+6,V9_CAR_P0+7
-        dw V9_CAR_P0+8,V9_CAR_P0+9,V9_CAR_P0+10,V9_CAR_P0+11
-        dw V9_CAR_P0+12,V9_CAR_P0+13,V9_CAR_P0+14,V9_CAR_P0+15
 
 obj_shots:                      ; RoboCop's shots, from the logic's table (shots: code, x, y). (K3s) Not sh_tab: its rows
         ld ix,shots             ; are the V9958's sprite plane's, built by rs_shots in robo_sprites, which this edition's
