@@ -518,3 +518,37 @@ with lab keys, A every 5 s from 220 s). Previews: build/v9k/previews_k3j (index.
   previews_k3j/shots.png): his frames, places and the shots' pictures match. **Not checked yet:** the other weapons and
   aims, every enemy's bullets by angle (muzzle, first place, path), the bike's pictures and crash (it comes late in the
   port, above), the explosions of every kind, the punch's spark, the grenades: each needs a MAME course to its moment.
+### K3l: map 1's timing against the arcade (2026-12-01)
+
+Sources added by K3l: **[K3l]** build/archive/k3l/k3l.md; the port's records gtB and gtC (test 12, GT, the gate's m1
+course in rec mode, 3,415 ticks); MAME's walks of their keys at the same tick (the port's tick k is now MAME's tick k:
+its line T + 1 is MAME's line T); REA on $17D6C, $18B1E, $18B48, $18BE4 and the probe table $18C46.
+
+- **V [K3l], the first group a tick late:** the arcade's round starts with a logic tick before its shutter opens
+  (stage_tune's step 0; shutter_open runs inside the second tick, 58 frames with no task): the spawner takes records
+  0-3 and the thugs step once (MAME line 1: 507, 523, 539). The port's first tick was the arcade's second. Fix
+  (8cc0f11, msx/game.asm): one tk_go after the set-up. Now the same tick and place, their touches too.
+- **V [K3l], the landing:** $18B1E's probes in the air are $18C46 + 8 x ($FFB237 & 3) (falling, facing right: (-12, 0),
+  (0, 0), (12, 0), (14, -1)); $18B48: a side probe on a solid puts x back to $FFB24E (his x before the tick's moves),
+  then the centre probe lands him. On the street the side probes are in the ground on the landing tick, so x stays
+  (MAME 216: 659). The keys were the same there (R). The map-1 path (msx/shots.asm sa_one) lacked it, pg_air_x
+  (maps 2-7) has it. Fix (8cc0f11): x back on every landing there.
+- **V [K3l], TIME:** the arcade's $14FA counts every frame from time_init (3 frames before its first tick) through the
+  shutter's: 2:59 with 42 frames left at the second tick's end, a second off at the decrement past 0 (58 frames). The
+  port's clock ran from its first tick. Fix (8cc0f11): 34 hud_clock steps after the first tick. The seconds change on
+  MAME's ticks (2:58 at 24, 2:57 at 53, 2:56 at 82; checked to 300).
+- **V [K3l], the bike's take:** the motorcycle $05 waited for the street slot (release 1.0.0's one street slot; K2a/K2b
+  lifted it for $2B, $01, $1D only); a thug held it for 87 ticks. Fix (d109934, this side only, xs_turn): a free crowd
+  slot takes it at once. Now MAME's tick 251, camera 591, x 871.
+- **V [K3l], energy out:** release 1.0.0's three lives (README, "Differences from the arcade"): kept, by design.
+- **V [K3l], upstream:** the first tick, the clock and the landing are release 1.0.0's logic (robocop-arcade 74f9ac0:
+  the same game.asm start, time_init and sa_one): 8cc0f11 touches only msx/shots.asm and msx/game.asm. The bike's wait is
+  upstream's own cap (one street slot): not a fault there.
+- **V [K3l], the next difference:** the courses are equal to tick 311 (were 215). At 310 the bike touches him (MAME:
+  -6 energy, state 4 at 311); the port's state 4 comes at 313 (x 784 against 785 at 312). Not fixed.
+- **I [K3l]:** the V9990 renderer skips hidden objects (os_one, en_hid) and the bike sets en_hid (bikevdp draws it on
+  the V9958): it would not be drawn on the V9990 (K3k's pictures; not looked at).
+- **V [K3l], checks:** no course is unchanged against main (every round's start changed); trram gtB (35 steps) against
+  gtC (34): the same logic over the 2,333 ticks with the same keys; no key from the reset for 90 s on the GT: 2,366
+  ticks, IM 2, SP CFC1h; `make rom TAG=12` and `make test` (187, OK, 16 skipped).
+

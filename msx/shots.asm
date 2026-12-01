@@ -404,6 +404,10 @@ sa_one:
         sbc hl,de
         call c,cr_land          ; (above the street: a crate's top, crates.asm)
         jr c,sa8
+        ld hl,(r_lastx)         ; (K3l) $18B48 before the landing: falling, a side probe on a solid (x - 12 and
+        ld (rx),hl              ; x + 12 at his feet: the street's, or a crate's top) puts x back to its place
+        xor a                   ; before the tick's moves ($FFB24E), as pg_air_x on the other maps (MAME: tick 216,
+        ld (rx_f),a             ; x 659 kept, y 477 -> 480)
         ld hl,(ry)
         ld a,l
         and 0F8h
