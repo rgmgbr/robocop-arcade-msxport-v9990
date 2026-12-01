@@ -1788,9 +1788,9 @@ obj_boom:                       ; (K3f) the crates' explosion before ED-209 come
         cp 6
         ret nc
         push af
-        ld a,(VBM_YB)
-        ld l,a
-        ld h,0
+        ld a,(VBM_YB)           ; (K3s) its page line + 256: the world's y that anchor takes (it was drawn 256 lines
+        ld l,a                  ; up, off the window: no explosion showed, the crates' nor the grenade's)
+        ld h,1
         ld de,-V9_BM_DY
         add hl,de
         ex de,hl
