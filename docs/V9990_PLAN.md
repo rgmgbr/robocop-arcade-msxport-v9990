@@ -455,3 +455,9 @@ Sources added by K4d: **[K4d]** build/archive/k4d/k4d.md; the runs SP/v9k/k4d_ru
   idle 100 s); 22 and 35 leaves, 0 toggles, 12-25 pictures out (means 15.6 and 14.6); v9check 0 faults (150 dumps).
 - **V [K4d], the pace:** 16.8 pictures and 28.7 ticks a second (GT lab, 60-180 s; K4b's 18.0-18.2 and 29.0).
 - **I [K4d]:** the FS-A1ST was not run (its firmware is missing from the lane's profile).
+- **V [K3h]: the V9958's leftovers.** With the crowds on, map 1's V9990 build still ran the V9958's sprite budget
+  (en_prep/en_rec), ED-209's V9958 picture (ed_want's job) and the grenades' (gn_tick): out of V9K builds (renderlint's
+  V9K_OUT), the pace 17.1 -> 20.2 pictures a second (29.2 ticks) on the FS-A1GT, 19.7 on the FS-A1ST. One tick and one
+  picture still take about 43 ms (v9_pic 28, the enemies' slots 8, the interrupts 5): build/archive/k3h/k3h.md.
+- **V [K3h]: the weapon group** is the arcade's hud_weapon ($1A398): icon lists $1B2A6, digits $1B30E (20AC + 2d),
+  ':' 20AA/20AB, "Full" 20C2 20C0 / 20C3 20C1; MAME's text layer agrees (ticks 20-1340).
