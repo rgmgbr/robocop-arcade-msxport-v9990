@@ -51,11 +51,12 @@ xr_clr:
         and 07Fh
         ld (front_mode),a
         if V9K
-        ld a,2                  ; (K3c) straight into round 1 (the front's mode 2 with st_carry a new game's: no
-        ld (front_mode),a       ; title, no attract)
+        cp 2                    ; (K10a) the front as release 1.0.0's (power-on, a game over: the attract); (K3c) map
+        jr nz,xr_v9f            ; 1's end: round 1 again (the front's mode 2 with st_carry a new game's)
         ld a,LIVES
         ld (st_carry+4),a
         ld a,1
         ld (st_carry+5),a
+xr_v9f:
         endif
         jp (ix)

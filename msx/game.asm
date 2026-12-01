@@ -132,6 +132,11 @@ rs_round:
         or 3                    ; routine and runs IM 2 from page 3; the V9990's stubs keep page 0 on this RAM
         out (0A8h),a
         endif
+        if V9K                  ; (K10a) the clock runs from the first tick (msx/far2.asm x_st_open's order); its
+        ld a,1                  ; picture's upload leaves the display off (the round's opening, below)
+        ld (t_run),a
+        ld (V9_HOLD),a
+        endif
         if V9K                  ; (K3e) the V9990 edition's pace: its frames (msx/frame.asm wait_tick)
         ld a,(V9_VBL)
         else
@@ -139,6 +144,14 @@ rs_round:
         endif
         ld (last_tick),a
         call tk_go              ; (K3l) the arcade's first tick: stage_tune's step 0 runs the tasks before its shutter
+        if V9K                  ; (K10a) the round's opening on the V9990: the first tick's picture, READY?, the shutter
+        call picture            ; over it, its sound, the tune (msx/v9k/v9boot.asm v9b_open); the pace from its end
+        ld a,FAR30_BANK
+        ld hl,FAR_AT+9
+        call kb_map
+        ld a,(V9_VBL)
+        ld (last_tick),a
+        endif
         ld b,34                 ; opens (in the second): the first group's spawns and first steps. The clock: its
 k3l_clk:                        ; $14FA counts every frame from time_init through the shutter's, 74 by the end of the
         push bc                 ; second tick (MAME: 2:59, 42 frames left, the second off at the decrement past 0, in
