@@ -614,18 +614,14 @@ v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off
 v9_vecst:
         push bc
         push de
-        push hl
-        push ix                 ; (RH2, F2) IX and IY too: the V9990's interrupt may now come in during a V9958 refill
-        push iy                 ; (msx/isr.asm rfi_on), whose code uses IX
-        in a,(0A8h)
+        push hl                 ; (RH2, F2: v9_irq uses neither IX, IY nor the shadow registers: it now comes in during
+        in a,(0A8h)             ; the V9958's refills, msx/sound.asm rfi_on, whose code uses IX)
         push af
         or 3
         out (0A8h),a
         call V9R_AT+6           ; v9_irq
         pop af
         out (0A8h),a
-        pop iy
-        pop ix
         pop hl
         pop de
         pop bc
@@ -633,7 +629,7 @@ v9_vecst:
         ei
         reti
 v9_gate:                        ; (RH2, F2) V9_GATE: ISR_RAM's routine while a V9958 refill runs with the interrupts on
-        push af                 ; (msx/isr.asm rfi_on): the V9990's interrupt to the dispatcher; any other back with
+        push af                 ; (msx/sound.asm rfi_on): the V9990's interrupt to the dispatcher; any other back with
         in a,(066h)             ; the interrupts off (still pending, it comes again after the refill)
         and 3
         jp nz,V9_DISP
