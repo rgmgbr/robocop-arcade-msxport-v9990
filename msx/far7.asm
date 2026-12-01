@@ -19,6 +19,7 @@ j_scr_init7: jp screen_init      ; (b6v: x_game_init, FAR2, through the fixed co
 j_spr_init7: jp sprites_init     ;   the sprite tables (FAR4's since room r1: its room went to item D)
 j_rt_stage7: jp x_rt_stage       ; (b6g: msx/far2.asm x_flow_go, x_game_init, through far_go) the texts
 j_rt_intro7: jp x_rt_intro       ;   between the rounds (msx/rtext.asm)
+j_bk_land7:  jp x_bk_land        ; (K3o: msx/bike.asm bk_land through f7_call) map 1's motorcycle's landing tick
         include "pieces.inc"    ; (pc_tab: tools/mkrom.py)
         include "pieces.asm"
         include "bike2.asm"

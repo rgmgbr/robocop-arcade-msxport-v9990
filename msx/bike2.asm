@@ -283,3 +283,39 @@ be_no_:
         or 1
         ret
 
+; --- (K3o) map 1's motorcycle in the air (msx/bike.asm bk_land, through f7_call: FAR7 at A000h): obj_after's wall
+; probe ($76AE; $7A5C's first word: 42 px ahead, a line over its new y) runs in its landing tick too, the move taking
+; it below the street's top before the landing probes put it back on it: there the probe meets the street, solid, and
+; x is kept (MAME, K3l's course: 277 x 663 y 476, 278 x 663 y 479; the port moved on 8 px, its second touch 2 ticks
+; late). Falling only (rising, the arcade moves x whatever it meets); not dying (x_bk_ai returns first). Map 1 has no
+; walls in en_move (o1_wall): the probe is made here, before en_move, and a solid point takes its step back from x,
+; which en_move adds again (action 5's 8 px a tick: no fraction). en_land is not set: action 5's +$2D count, 4 ticks
+; blocked, is not ported (msx/bike.asm).
+x_bk_land:
+        ld a,(en_vy+1)
+        rla
+        ret c
+        ld a,(en_vx+1)          ; its step
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld hl,(en_x)
+        add hl,de               ; the new x
+        push de
+        ld bc,42
+        bit 7,d
+        jr z,xbl1
+        ld bc,-42
+xbl1:
+        add hl,bc
+        call o1_ny              ; DE = the new y - 1 (HL kept)
+        call gnd_probe          ; A = 0: nothing there (BC, DE kept)
+        pop de
+        or a
+        ret z
+        ld hl,(en_x)            ; solid: x less its step (carry clear)
+        sbc hl,de
+        ld (en_x),hl
+        ret
+
