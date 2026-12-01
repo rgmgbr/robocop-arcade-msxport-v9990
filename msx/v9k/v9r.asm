@@ -167,6 +167,8 @@ v9_init:                        ; power-on (interrupts off): P1, the palettes, m
         out (V9_SYS),a
         xor a
         out (V9_SYS),a
+        out (06Fh),a            ; (RH2, F3) P#F 0: a Video9000-type board (the V9990 with a superimposer) shows the
+                                ; V9990 alone (its reset value 10h shows the V99x8's); a GFX9000-type board ignores it
         ld hl,NSWAP             ; the nibble swap table
         xor a
 vin1:   ld c,a
