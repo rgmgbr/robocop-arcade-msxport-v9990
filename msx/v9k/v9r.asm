@@ -143,6 +143,7 @@ wadr_i:                         ; the same, interrupts left as they are (the int
 v9_init:                        ; power-on (interrupts off): P1, the palettes, map 1's patterns, the display off
         xor a                   ; (K4c) cell_send uploads the sprites' cells (no remap)
         ld (rmph),a
+        call hy_zero            ; (K4d) the crowds' counts from power-on
         ld a,2
         out (V9_SYS),a
         xor a

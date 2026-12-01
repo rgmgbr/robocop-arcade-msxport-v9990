@@ -42,6 +42,11 @@ ENEMY_PALS, PROP_PALS = (10, 12, 15), (5, 6)
 OBJ_PIX = 1500                  # one crowd picture's moved pixels (K4b's worst: 1,432)
 LAMBDAS = (1, 2, 4, 8, 16, 32)
 MAX_OVER15, MAX_BREAK, MAX_MEAN = 0.5, 0.1, 0.5
+# (K4d, the user's choice of 2026-12-01, "C e b") the characters (the enemies' palettes) are never drawn into layer A:
+# only the still props are fitted, and a scene draws them (flags 2) only when their colours hold in its bank (K3b's
+# guards: no hue turned, no lightness moved, no colour to grey, and a mean dE as small as the sprites' own conversion's)
+FIT_PALS = PROP_PALS
+PROP_MAX_MEAN, PROP_MAX_OVER15 = 5.0, 2.0
 
 
 def breaks(f):
@@ -83,7 +88,7 @@ def main(argv):
     ow = {}
     for k in range(len(keys)):
         p = int(keys[k, 1])
-        if p in ENEMY_PALS + PROP_PALS and bank_of[p] >= 2:
+        if p in FIT_PALS and bank_of[p] >= 2:
             cnt = np.bincount(v9[k].ravel(), minlength=16)
             for i in range(1, 16):
                 if cnt[i]:
@@ -152,7 +157,14 @@ def main(argv):
                     "scenery": V.figures(today8[1:], n_e[1:] + 1e-9, bank1[1:]), "objects": V.figures(o8, ow_n, bank1[a_k])}
             flags = 0
         else:
-            flags = 3
+            flags = 2
+        ob = best["objects"]
+        if flags and not (breaks(ob) == 0 and ob["mean_dE"] <= PROP_MAX_MEAN and ob["over15_pct"] <= PROP_MAX_OVER15):
+            # the props' colours do not hold in the fitted bank: (c) for them too, today's bank kept (no swap)
+            a_k = V.cost(lab(o8), lab(V.shown(bank1[1:]))).argmin(1) + 1
+            best = {"lambda": 0, "bank": bank1.copy(), "assign": a_k, "fitted_objects": ob,
+                    "scenery": V.figures(today8[1:], n_e[1:] + 1e-9, bank1[1:]), "objects": V.figures(o8, ow_n, bank1[a_k])}
+            flags = 0
         # the remap: every sprite colour of banks 2, 3 to its nearest entry of the scene's bank
         maps = {}
         for bk in (2, 3):
@@ -160,7 +172,7 @@ def main(argv):
             maps[bk] = [0] + [int(v) for v in near]
         scenes.append({"start": a, "end": b - 8, "entries_at_cuts": sorted(fixed), "fitted_entries": var,
                        "case": "b" if flags else "c", "flags": flags, "lambda": best["lambda"],
-                       "scenery": best["scenery"], "objects": best["objects"],
+                       "scenery": best["scenery"], "objects": best["objects"], "fitted_objects": best.get("fitted_objects"),
                        "bank": best["bank"].tolist(), "map2": maps[2], "map3": maps[3],
                        "changed_entries": [e for e in range(1, 16) if (best["bank"][e] != bank1[e]).any()]})
     # the swap runs (K3b): the blank's run of bank 1 from entry 3, the mid line's run of entries 14-15
@@ -203,7 +215,10 @@ def main(argv):
         print(f"v9scenes: scene {i} camxw {s['start']}-{s['end']} ({s['case']}, lambda {s['lambda']}): fixed "
               f"{len(s['entries_at_cuts'])}, changed {s['changed_entries']}; scenery {s['scenery']['mean_dE']} / "
               f"{s['scenery']['over15_pct']} % / breaks {round(breaks(s['scenery']), 2)} %; objects "
-              f"{s['objects']['mean_dE']} / {s['objects']['over15_pct']} % / breaks {round(breaks(s['objects']), 2)} %")
+              f"{s['objects']['mean_dE']} / {s['objects']['over15_pct']} % / breaks {round(breaks(s['objects']), 2)} %"
+              + (f"; props in the fitted bank {s['fitted_objects']['mean_dE']} / {s['fitted_objects']['over15_pct']} % / breaks "
+                 f"{round(breaks(s['fitted_objects']), 2)} % (hue {s['fitted_objects']['hue_turned45_pct']}, lightness "
+                 f"{s['fitted_objects']['lightness_moved20_pct']}, grey {s['fitted_objects']['chroma_to_grey_pct']})" if s.get('fitted_objects') else ""))
     if cap and prev:
         previews(L, S, scenes, cap, prev, o8)
 

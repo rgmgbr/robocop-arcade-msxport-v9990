@@ -27,7 +27,12 @@ OV_MAX:   equ 80
 OBJT:     equ 2DC0h            ; 2 x OB_MAX: each object's first table entry, its class (1 enemy, 2 prop, 0 never
 OB_MAX:   equ 32               ; moved; bit 7 taken out, bit 6 drawn into layer A)
 OBJB:     equ 2E00h            ; 4 x OB_MAX: its cells: first and last world column, first and last row + 2
-        if (OVL1+6*OV_MAX > OBJT) | (OBJB+4*OB_MAX > HSAT) | (OVL0 < KEYMAP+V9_NKEY+4)
+OBJI:     equ 2E80h            ; (K4d) 2 x OB_MAX: each object's id (an enemy's slot block; a prop: FFh, its order)
+HYS:      equ 2F00h            ; (K4d) HY_N x 8: the objects out lately (the hysteresis): id (0: free), state (bit 7 out,
+HY_N:     equ 16               ; bit 6 seen this picture), count (out: pictures in a row with room; in: pictures since its
+HY_HOLD:  equ 12               ; return), word: the pictures out. Out: HY_HOLD pictures in a row with room before it comes
+HY_WIN:   equ 25               ; back; a leave within HY_WIN pictures of a return counts as a toggle
+        if (OVL1+6*OV_MAX > OBJT) | (OBJB+4*OB_MAX > OBJI) | (OBJI+2*OB_MAX > HYS) | (HYS+8*HY_N > HSAT) | (HYS&255) | (OVL0 < KEYMAP+V9_NKEY+4)
         error "msx/v9k/v9ovf.asm: its tables overlap the renderer's"
         endif
 ocls:     equ VARS9+57         ; the class of the objects being placed
@@ -60,6 +65,18 @@ c_mr:     equ VARS9+139        ; a map row
 c_wc:     equ VARS9+140        ; a world column
 ov_pics:  equ VARS9+141        ; word: pictures with objects taken out
 CMD2:     equ VARS9+144        ; 21: LMMM's R#32-R#52 for the canvas (cell_up's CMDB untouched)
+nprop:    equ VARS9+165        ; (K4d) the props marked so far (their ids)
+hy_nout:  equ VARS9+166        ; word: the leaves (an object out of the table, from in)
+hy_ntog:  equ VARS9+168        ; word: the leaves within HY_WIN pictures of a return (toggles)
+hy_nback: equ VARS9+170        ; word: the returns
+hy_sumd:  equ VARS9+172        ; word: the pictures out, summed over the returns
+hy_maxd:  equ VARS9+174        ; word: the longest stay out (pictures)
+hy_full:  equ VARS9+176        ; word: leaves with no free entry (back the next picture)
+hy_md:    equ VARS9+178        ; hy_run's mode
+hy_pass:  equ VARS9+179        ; ovf_pick's pass
+hy_id:    equ VARS9+180        ; word
+hy_ptr:   equ VARS9+182        ; word
+hy_many:  equ VARS9+184        ; word: pictures with more than OB_MAX objects (not sorted)
 V9_SCN_REC: equ 80
 RS_HI:    equ V9_RSY*128/65536    ; the remap slots' VRAM address (A18-16, then bits 15-8)
 RS_MID:   equ (V9_RSY*128/256)&255
@@ -74,10 +91,11 @@ ovf_round:
         ld (rmph),a
         ld (nobj),a
         ld (rslot),a
-        ld hl,0
-        ld (v9_ovobj),hl
-        ld (v9_ovcut),hl
-        ld (ov_pics),hl
+        ld hl,HYS               ; (K4d) the hysteresis's table empty (its counts run from power-on: hy_zero)
+        ld b,8*HY_N
+orr2:   ld (hl),0
+        inc hl
+        djnz orr2
         ld hl,OVL0
         ld (ovl_new),hl
         ld hl,OVL1
@@ -90,6 +108,18 @@ ovf_round:
         ld (scn_cur),a
         call scn_check
         jp scn_apply
+
+hy_zero:                        ; (K4d; v9_init, power-on) the counts of the objects drawn into layer A or left out
+        ld hl,0
+        ld (v9_ovobj),hl
+        ld (v9_ovcut),hl
+        ld (ov_pics),hl
+        ld hl,hy_nout
+        ld b,hy_many+2-hy_nout
+hz1:    ld (hl),0
+        inc hl
+        djnz hz1
+        ret
 
 ; --- the scene of the camera (v9_pic, after cam_regs): a new one's remap tables, its colours for the blank
 scn_check:
@@ -210,6 +240,10 @@ scn_apply:                      ; (interrupts off: the blank before its swap, or
 
 ; --- the objects' marks: pic_rec's (each picture record an object) and v9_pic's class changes
 ov_cls: ld (ocls),a
+        push af                 ; (K4d) the props' order from each class change
+        xor a
+        ld (nprop),a
+        pop af
 om_mark:                        ; a new object from the next table entry, of class (ocls); BC, DE, HL kept
         push hl
         ld a,(nobj)
@@ -232,6 +266,21 @@ omk1:   push de
         inc hl
         ld a,(ocls)
         ld (hl),a
+        ld de,OBJI-OBJT-1       ; (K4d) its id: an enemy's (or the hostage's) slot block IX, a prop's FFh and order
+        add hl,de
+        cp 2
+        jr z,omk2
+        push ix
+        pop de
+        jr omk3
+omk2:   ld a,(nprop)
+        inc a
+        ld (nprop),a
+        ld e,a
+        ld d,0FFh
+omk3:   ld (hl),e
+        inc hl
+        ld (hl),d
         pop de
         pop hl
         ret
@@ -482,7 +531,12 @@ ob_hit:                         ; C, E = two objects: NZ when their cells meet
 obh_n:  xor a
         ret
 
-; --- the picture (v9_pic, after the objects, before sat_close)
+; --- the picture (v9_pic, after the objects, before sat_close). (K4d, the user's choice of 2026-12-01, "C e b"): the
+; characters (class 1: the enemies, the hostage) are never drawn into layer A: on a line over 16 the lowest-priority one
+; is left out of the picture, whole (every object of its id); a prop (class 2) is drawn into layer A only in a scene whose
+; flags hold its class (its colours hold in the scene's bank: tools/v9k/v9scenes.py), else left out too. No blinking:
+; an object left out stays out (hy_pre) until its lines have had room HY_HOLD pictures in a row (hy_back), and objects
+; back in the table lately are taken last (ovf_pick's first pass passes them over).
 ovf_run:
         ld a,(cv_set)
         xor 1
@@ -494,13 +548,24 @@ ovf_run:
         ld (ov_ptr),hl
         ld a,(nobj)
         or a
-        ret z
+        jp z,hy_post
         cp OB_MAX+1
-        ret nc
-        call ov_over
-        ret z
+        jr c,orn0
+        ld hl,(hy_many)
+        inc hl
+        ld (hy_many),hl
+        jp hy_post
+orn0:   ld hl,(scn_ptr)
+        inc hl
+        inc hl
+        ld a,(hl)
+        ld (c_k),a
         call ob_boxes
-        call ovf_pick
+        call hy_pre             ; the objects out lately: out again
+        call hy_back            ; those with room HY_HOLD pictures in a row: back
+        call ov_over
+        call nz,ovf_pick
+        call hy_post
         ld a,(ov_sel)
         or a
         ret z
@@ -529,24 +594,42 @@ orn2:   inc hl
         djnz orn1
         ret
 
-ovf_pick:                       ; from the last object up, while a line is over 16
-        ld a,(nobj)
+ovf_pick:                       ; from the last object up, while a line is over 16 (the first pass passes over the
+        xor a                   ; objects back in the table lately)
+        ld (hy_pass),a
+opk0:   ld a,(nobj)
         ld c,a
 opk1:   ld a,c
         or a
-        ret z
+        jp z,opk_e
         dec c
         push bc
         call ob_ent
         or a
         jr z,opk_n              ; never moved
         jp m,opk_n              ; taken already
+        ld (c_wc),a             ; (its class)
         ld a,b
         or a
         jr z,opk_n
         call obj_over
         jr z,opk_n
-        ld a,c                  ; a later object over it that is never moved keeps it in the table
+        ld a,(hy_pass)
+        or a
+        jr nz,opk1b
+        call obj_id
+        call hy_look            ; (an entry: back lately, the out ones are taken already)
+        jr c,opk_n
+opk1b:  pop bc
+        push bc
+        ld a,(c_wc)
+        ld e,a
+        ld a,(c_k)
+        and e
+        jr nz,opk_b
+        call obj_takeid         ; (c): out of the picture, whole
+        jr opk_n
+opk_b:  ld a,c                  ; (b), into layer A: a later object over it that is never moved keeps it in the table
         inc a
         ld e,a
 opk2:   ld a,(nobj)
@@ -566,7 +649,7 @@ opk2:   ld a,(nobj)
         jr z,opk_n
 opk2n:  inc e
         jr opk2
-opk3:   call obj_take           ; it, then every later object over it
+opk3:   call obj_takeid         ; it, then every later object over it (all of them under every sprite)
         pop bc
         push bc
         ld a,c
@@ -584,7 +667,7 @@ opk4:   ld a,(nobj)
         ld c,e
         call ob_ent
         bit 7,a
-        call z,obj_take
+        call z,obj_takeid
         pop bc
         pop de
 opk4n:  inc e
@@ -594,7 +677,333 @@ opk_n:  pop bc
         call ov_over
         pop bc
         ret z
-        jr opk1
+        jp opk1
+opk_e:  ld a,(hy_pass)
+        or a
+        ret nz
+        inc a
+        ld (hy_pass),a
+        jp opk0
+
+obj_id:                         ; C = an object: DE = its id
+        ld l,c
+        ld h,0
+        add hl,hl
+        ld de,OBJI
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ret
+
+obj_takeid:                     ; C = an object: it and every other object of its id out of the table, the id out
+        push bc
+        call obj_id
+        ld (hy_id),de
+        ld c,0
+oti1:   ld a,(nobj)
+        cp c
+        jr z,oti9
+        push bc
+        call obj_id
+        ld hl,(hy_id)
+        ld a,e
+        cp l
+        jr nz,oti2
+        ld a,d
+        cp h
+        jr nz,oti2
+        call ob_ent
+        bit 7,a
+        jr nz,oti2
+        and 7Fh
+        jr z,oti2               ; (never moved: not one of them)
+        call obj_take
+oti2:   pop bc
+        inc c
+        jr oti1
+oti9:   pop bc
+
+hy_leave:                       ; C = an object just taken: its id out (a new entry, or one back lately: a toggle)
+        push bc
+        call obj_id
+        call hy_look
+        jr c,hyv1
+        call hy_new
+        jr nc,hyv_f
+        jr hyv2
+hyv1:   inc l
+        inc l
+        ld a,(hl)
+        dec l
+        dec l
+        rla
+        jr c,hyv9               ; (out already)
+        push hl
+        ld hl,(hy_ntog)
+        inc hl
+        ld (hy_ntog),hl
+        pop hl
+hyv2:   push hl
+        ld hl,(hy_nout)
+        inc hl
+        ld (hy_nout),hl
+        pop hl
+        inc l
+        inc l
+        ld (hl),0C0h            ; out, seen
+        inc l
+        xor a
+        ld (hl),a               ; no picture with room yet
+        inc l
+        ld (hl),a               ; its pictures out
+        inc l
+        ld (hl),a
+hyv9:   pop bc
+        ret
+hyv_f:  ld hl,(hy_full)
+        inc hl
+        ld (hy_full),hl
+        pop bc
+        ret
+
+hy_look:                        ; DE = an id: CY and HL -> its entry; NC: none
+        ld hl,HYS
+        ld b,HY_N
+hyl1:   ld a,(hl)
+        cp e
+        jr nz,hyl2
+        inc l
+        ld a,(hl)
+        dec l
+        cp d
+        jr nz,hyl2
+        scf
+        ret
+hyl2:   ld a,l
+        add a,8
+        ld l,a
+        djnz hyl1
+        or a
+        ret
+
+hy_new:                         ; DE = an id: CY and HL -> a free entry, now the id's; NC: the table full
+        ld hl,HYS+1
+        ld b,HY_N
+hyn1:   ld a,(hl)
+        or a
+        jr z,hyn2
+        ld a,l
+        add a,8
+        ld l,a
+        djnz hyn1
+        or a
+        ret
+hyn2:   ld (hl),d
+        dec l
+        ld (hl),e
+        scf
+        ret
+
+hy_pre:                         ; each object of an id out: out of the table again; every id marked is seen
+        ld c,0
+hyp1:   ld a,(nobj)
+        cp c
+        ret z
+        push bc
+        call ob_ent
+        and 7Fh
+        jr z,hyp9               ; (never moved)
+        call obj_id
+        call hy_look
+        jr nc,hyp9
+        inc l
+        inc l
+        set 6,(hl)
+        bit 7,(hl)
+        jr z,hyp9
+        pop bc
+        push bc
+        call obj_take
+hyp9:   pop bc
+        inc c
+        jr hyp1
+
+hy_back:                        ; each id out (and seen): its objects' entries counted back; all their lines within 16:
+        ld hl,HYS               ; one more picture with room (HY_HOLD in a row: back in the table), else 0 again
+hyk1:   ld (hy_ptr),hl
+        inc l
+        ld a,(hl)
+        or a
+        jr z,hyk9               ; (free)
+        inc l
+        ld a,(hl)
+        and 0C0h
+        cp 0C0h
+        jr nz,hyk9              ; (in, or its object gone)
+        dec l
+        ld d,(hl)
+        dec l
+        ld e,(hl)
+        ld (hy_id),de
+        ld a,1
+        call hy_run             ; its entries counted in
+        ld a,3
+        call hy_run             ; NZ: a line of theirs over 16
+        ld hl,(hy_ptr)
+        jr nz,hyk_no
+        ld a,l
+        add a,3
+        ld l,a
+        inc (hl)
+        ld a,(hl)
+        cp HY_HOLD
+        jr c,hyk_w
+        ld (hl),0               ; back: the count is now its pictures since
+        dec l
+        res 7,(hl)
+        inc l
+        inc l
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld hl,(hy_sumd)
+        add hl,de
+        ld (hy_sumd),hl
+        ld hl,(hy_maxd)
+        or a
+        sbc hl,de
+        jr nc,hyk_m
+        ld (hy_maxd),de
+hyk_m:  ld hl,(hy_nback)
+        inc hl
+        ld (hy_nback),hl
+        ld a,4
+        call hy_run             ; its objects back in the table
+        jr hyk9
+hyk_no: ld a,l
+        add a,3
+        ld l,a
+        ld (hl),0
+hyk_w:  ld a,2
+        call hy_run             ; out again
+hyk9:   ld hl,(hy_ptr)
+        ld a,l
+        add a,8
+        ld l,a
+        cp 8*HY_N
+        jr c,hyk1
+        ret
+
+hy_run:                         ; A = a mode (hy_ent's), (hy_id): each taken object of the id; NZ (mode 3): a line over 16
+        ld (hy_md),a
+        ld c,0
+hye1:   ld a,(nobj)
+        cp c
+        jr z,hye_x
+        push bc
+        call obj_id
+        ld hl,(hy_id)
+        ld a,e
+        cp l
+        jr nz,hye9
+        ld a,d
+        cp h
+        jr nz,hye9
+        call ob_ent
+        bit 7,a
+        jr z,hye9
+        ld a,(hy_md)
+        cp 4
+        jr nz,hye2
+        res 7,(hl)
+        ld hl,ov_sel
+        dec (hl)
+hye2:   ld a,b
+        or a
+        jr z,hye9
+hye3:   push bc
+        ld a,(hy_md)
+        call hy_ent
+        pop bc
+        jr nz,hye_y
+        ld de,4
+        add ix,de
+        djnz hye3
+hye9:   pop bc
+        inc c
+        jr hye1
+hye_y:  pop bc
+        or 1
+        ret
+hye_x:  xor a
+        ret
+
+hy_ent:                         ; A = the mode, IX -> an entry: 1 its lines' counts +1, 2 -1, 3 NZ if one is over 16,
+        cp 3                    ; 4 kept in the table (its mark to leave cleared)
+        jp z,ent_over
+        cp 4
+        jr z,hyt4
+        ld c,a
+        call ent_lines
+        dec c
+        jr nz,hyt2
+hyt1:   ld a,l
+        cp 212
+        jr nc,hyt_z
+        inc (hl)
+        inc l
+        djnz hyt1
+        jr hyt_z
+hyt2:   ld a,l
+        cp 212
+        jr nc,hyt_z
+        dec (hl)
+        inc l
+        djnz hyt2
+hyt_z:  xor a
+        ret
+hyt4:   res 4,(ix+3)
+        xor a
+        ret
+
+hy_post:                        ; the entries: not seen this picture freed; an out one a picture longer out; an in one
+        ld hl,HYS               ; freed HY_WIN pictures after its return
+hyq1:   inc l
+        ld a,(hl)
+        or a
+        jr z,hyq9
+        inc l
+        bit 6,(hl)
+        jr nz,hyq2
+        dec l
+        ld (hl),0
+        jr hyq9
+hyq2:   res 6,(hl)
+        ld a,(hl)
+        inc l
+        rla
+        jr nc,hyq4
+        inc l
+        inc (hl)
+        jr nz,hyq9
+        inc l
+        inc (hl)
+        jr hyq9
+hyq4:   inc (hl)
+        ld a,(hl)
+        cp HY_WIN
+        jr c,hyq9
+        dec l
+        dec l
+        ld (hl),0
+hyq9:   ld a,l
+        and 0F8h
+        add a,8
+        ld l,a
+        cp 8*HY_N
+        jr c,hyq1
+        ret
 
 ovf_draw:                       ; the taken objects of the scene's drawn classes into layer A, the others left out
         ld hl,(scn_ptr)
