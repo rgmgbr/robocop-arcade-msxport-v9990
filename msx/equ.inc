@@ -20,7 +20,8 @@ SLTTBL:    equ 0FCC5h          ; the BIOS's copies of the secondary slot registe
 H_KEYI:    equ 0FD9Ah          ; (M1F500) the hooks the BIOS's interrupt routine (IM 1) calls: at every
 H_TIMI:    equ 0FD9Fh          ;   interrupt, at each VBL, and (M1F500b) in its key scan on a key's change
 H_KEYC:    equ 0FDCCh          ;   (KEYCOD); msx/game.asm init makes them RET, with (D1) every hook between
-                               ;   (FD9Ah-FDD0h: INITXT's and CHPUT's, msx/v9k/v9boot.asm's message)
+                               ;   (FD9Ah-FDD5h: INITXT's and CHPUT's, msx/v9k/v9boot.asm's message) and H.KYEA
+H_KYEA:    equ 0FDD1h          ; (D1) the key scan's other hook (KEYINT, on a key's change)
 BANK_4000: equ 05000h          ; (M1F500b) the Konami SCC mapper's registers of 4000h and 6000h: banks 0
 BANK_6000: equ 07000h          ;   and 1 there are set by init, not taken from power-on
 BANK_8000: equ 09000h
