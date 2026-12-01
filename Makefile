@@ -1002,9 +1002,10 @@ opl4cap:
 
 # S1a (docs/OPL4_STUDY.md section 8): the tunes the port plays (msx/sound.asm's mus_q 1-10: $33, $38, $32,
 # $3C, $31, $35, $37, $3A, $39, $3D), each alone and long enough for its loop to show twice ($37's is 6240
-# ticks), then stage 1's tune faded as task_01 does ($C2-$DE every 2 of the 68000's frames, then $C0):
-# $(BUILD)/opl4/tunes/opl.txt and opl.wav. About 760 s of emulated time, capped.
-OPL4TUNES ?= 33:80,38:24,32:12,3C:6,31:32,35:100,37:250,3A:45,39:120,3D:30,33:8,$(shell python3 -c "print(','.join('+%02X:0.0348' % c for c in range(0xC2, 0xDE, 2)))"),+DE:3,+C0:3
+# ticks), then stage 1's tune faded as task_01 does ($C2-$DE every 2 of the 68000's frames, then $C0), then
+# (S1f) the clear's jingle $3B (the port's effect without an OPL, the OPL player's tune 11 with one):
+# $(BUILD)/opl4/tunes/opl.txt and opl.wav. About 770 s of emulated time, capped.
+OPL4TUNES ?= 33:80,38:24,32:12,3C:6,31:32,35:100,37:250,3A:45,39:120,3D:30,33:8,$(shell python3 -c "print(','.join('+%02X:0.0348' % c for c in range(0xC2, 0xDE, 2)))"),+DE:3,+C0:3,3B:8
 .PHONY: opl4tunes opl4music
 opl4tunes: $(BUILD)/opl4/tunes/opl.txt
 $(BUILD)/opl4/tunes/opl.txt: tools/opl4/mameopl.lua
