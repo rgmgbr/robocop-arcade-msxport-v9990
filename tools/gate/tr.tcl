@@ -60,6 +60,9 @@ proc tr_run {scene seed end round tdumps kdumps {extra ""}} {
     foreach {from to last} {VARS RAM3_AT 0  ERAM RAM2_AT 0  GNR ed_vc 1  MAPRAM IM2_TAB 0} {
         lappend ::tr_blocks [list $from [L $from] [expr {[L $to] - [L $from] + $last}]]
     }
+    if {![catch {L XS_BB} b] && [L XS_N1] > [L XS_NA]} {   ;# (K3r) the V9990 edition's second run of map 1's crowd slots
+        lappend ::tr_blocks [list P0 $b [expr {([L XS_N1] - [L XS_NA]) * [L SL_LEN]}]]   ;# (page 0's RAM, msx/ram.inc)
+    }
     gt_write ${::gt_tag}_ram.txt [concat [list "# $::gt_tag: the RAM a logic tick in $::gt_tag.ram: block, first address, bytes"] $::tr_blocks]
     set ::tr_rf [open [file join $::GT_TRACE $::gt_tag.ram] wb]
     fconfigure $::tr_rf -translation binary

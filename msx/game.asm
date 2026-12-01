@@ -98,6 +98,11 @@ restart:                        ; (A = cpu_r8 + 2 x the front's mode: 0 the attr
         di                      ; once; interrupts off, IM 1, no line interrupt: the game's end,
         ld sp,STK_TOP           ; msx/far2.asm, comes back here for the title) the game's RAM zeroed,
         ld b,a                  ; cpu_r8 and front_mode set: msx/far2.asm x_rs_clr (F7s3: in FAR2 for
+        if V9K                  ; (K3r) page 0 back on the BIOS: the front, the bonus round and the set-up as before
+        in a,(0A8h)
+        and 0FCh
+        out (0A8h),a
+        endif
         ld a,RS_BANK            ; the fixed code's room; FAR29 in M6_ON 1 builds since TB134b: msx/equ.inc)
         call mapa
         ld a,b
@@ -122,6 +127,11 @@ rs_round:
         call mapa               ; map, the code run from RAM, the sprites, RoboCop, the first screen, the
         call game_init          ; HUD, the props, the field's atlas, the sound, READY?, the interrupts and
                                 ; the shutter's opening; in the far bank since F1, FULL_PORT_PLAN.md)
+        if V9K                  ; (K3r) page 0 on its RAM (msx/v9k/v9boot.asm V9_SEG) until the next restart: the crowd
+        in a,(0A8h)             ; slots and the bullets are there (msx/ram.inc XS_B1, eb_tab). The play calls no BIOS
+        or 3                    ; routine and runs IM 2 from page 3; the V9990's stubs keep page 0 on this RAM
+        out (0A8h),a
+        endif
         if V9K                  ; (K3e) the V9990 edition's pace: its frames (msx/frame.asm wait_tick)
         ld a,(V9_VBL)
         else

@@ -63,7 +63,7 @@ SIZE = {
     "FF_MP7": "2*FF_MAX",                           # (F12c14) map 7's pairs (msx/ram.inc)
     "ch_pic": "1", "VQ_SET": "1",                   # (FIX25) a flag and a state (msx/crane.asm, msx/van.asm), not up to
                                                     #   the next name
-    "XS_B1": "XS_N1*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
+    "XS_B1": "XS_NA*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
@@ -151,6 +151,13 @@ EVERY_SPANS = [
 # (FIX25) Names the every-map code touches only behind a test of their own map (each reference read): they keep their
 # maps. {name: reason}
 _MAPS27 = "maps 2-7's overlay or tables (MAPRAM): "
+# (K3r) The V9990 edition: EB_N 20, so eb_tab (E480h-E5BFh) and map 5's bombs DBM_S0-S1 after it (E5C0h-E5DFh) lie on the
+# V9958's sprite tables, which this edition never runs (msx/frame.asm picture returns before robo_sprites; K3r's survey on
+# gtQ's course: no read or write of E500h-E5EFh after the first tick). Map 4's FC_HD (msx/far24.asm, its V9958 cells) is
+# the same path: map 4's V9990 step must give it RAM of its own before map 4 plays in this edition.
+K3R_V9K = ("SW_IA", "SW_IB", "PL", "FC_HD", "PL_CAND", "PL_BS", "PL_BM", "PL_MX", "PL_GRP", "PL_NG", "PL_LS")
+K3R_REASON = "(K3r) the V9990 edition's 20 bullets and the bombs after them over the V9958's sprite tables, never run there"
+
 GUARDED = {
     "front_mode": "read by game.asm restart (the next round: no attract), before the map's set-up fills MAPRAM",
     "outm32": _MAPS27 + "msx/budget.asm enu_pat calls it on DR_MIR, which only maps 2-7 set",
@@ -180,6 +187,8 @@ ALLOW = {
     frozenset(("BF_X", "DW_X")): "map 5: the fight's anchors over the walk's windows, free from the hand-over on (BM3d)",
     frozenset(("BF_X", "DW_Y")): "map 5: the fight's anchors over the walk's windows, free from the hand-over on (BM3d)",
 }
+ALLOW.update({frozenset((a, b)): K3R_REASON for a in ("eb_tab", "DBM_S0", "DBM_SP", "DBM_S1", "DBM_SY") for b in K3R_V9K})
+
 ALLOW.update({frozenset(("PCQX", "MAPRAM")): "(TRX1) PCQX is PCQ (C040h) in FAR7's build of msx/pieces.asm, which masks maps 2 and 5 "
               "only; FAR24's copy, the one map 3 runs (on the R800), puts it at PCR (msx/pieces_r8.asm)"})
 # (FIX25) The every-map rule's pairs, read and found by design

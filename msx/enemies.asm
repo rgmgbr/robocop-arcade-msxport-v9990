@@ -133,7 +133,7 @@ eu_xs:                          ; (K2a) the crowd slots (maps 1-2): street thugs
         ld hl,XS_B2
         ld b,XS_S+XS_N2
         dec a
-        jr nz,rp_tick
+        jp nz,rp_tick
 eux1:
         ld (xs_ptr),hl
         ld a,b
@@ -165,12 +165,54 @@ eux3:
         ld hl,(xs_ptr)
         ld de,SL_LEN
         add hl,de
+        if XS_NA < XS_N1        ; (K3r) map 1's second run (msx/ram.inc XS_BB) after its first run's last slot
+        ld a,(st_map)
+        dec a
+        jr nz,eux4
+        ld a,(cur_slot)
+        cp XS_S+XS_NA-1
+        jr nz,eux4
+        ld hl,XS_BB
+eux4:
+        endif
         ld (xs_ptr),hl
         ld hl,cur_slot
         inc (hl)
         ld a,(xs_end)
         cp (hl)
         jr nz,eux2
+        jr rp_tick
+xs_adv:                         ; (K3r) IX -> crowd slot C's block: the next slot's (map 1's second run, msx/ram.inc XS_BB,
+        ld de,SL_LEN            ; after the first run's last slot; msx/bike2.asm's walk)
+        add ix,de
+        if XS_NA < XS_N1
+        ld a,c
+        cp XS_S+XS_NA-1
+        ret nz
+        ld ix,XS_BB
+        endif
+        ret
+        if XS_NA < XS_N1
+xs_clrb:                        ; (K3r) map 1's second run of crowd slots free (msx/sprinit_far.asm sprites_init): page 0 on its
+        ld a,i                  ; RAM meanwhile, the interrupts off (IM 1 would take 0038h from it before isr_install; P/V =
+        push af                 ; IFF2, their state given back), then page 0 as it was
+        di
+        in a,(0A8h)
+        push af
+        or 3
+        out (0A8h),a
+        ld hl,XS_BB
+        ld de,XS_BB+1
+        ld bc,(XS_N1-XS_NA)*SL_LEN-1
+        ld (hl),0
+        ldir
+        pop af
+        out (0A8h),a
+        pop af
+        ret po
+        ei
+        ret
+        endif
 rp_tick:                        ; the replacements to come: at their time, into the field slots' queue
         ld hl,rp_tab            ; (the tick after: obj_02_again's new object, behind its maker in the
         ld b,RP_N               ; table, runs from his death's 25th tick, MAME m1n: deaths at 971 and
