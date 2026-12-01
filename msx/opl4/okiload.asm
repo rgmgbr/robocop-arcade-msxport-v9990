@@ -210,6 +210,9 @@ okl4:
         ld (BANK_8000),a        ; (from here the rows are not mapped: IX not read again)
         ld c,07Fh
 okl5:
+        in a,(0C4h)             ; (RH2, F5) BUSY before every byte: the datasheet's 88 master clocks (2.6 us) between
+        rra                     ; the wave part's writes hold whatever this loop's pace (3.2 us a byte from the ROM in
+        call c,okl_bz           ; openMSX, which never shows BUSY), with okl_bz's deadline while it stays set
         outi
         ld a,h
         cp 097h
