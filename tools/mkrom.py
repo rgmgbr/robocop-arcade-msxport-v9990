@@ -414,7 +414,8 @@ ROM_MIN = 128 * 1024
 SND_BANK = 0x3F                 # (ROOM1) msx/equ.inc's SND_BANK, the sound's bank: the far banks keep below it or go
                                 # after the blobs (checked against the labels)
 SFX_BANK = 64                   # the effects' PCM, past the sound's bank 3Fh
-GUARD_AT = 0x1FF0               # msx/guard.asm rom_guard's tag in the last bank (bank 255: a 2 MB image)
+GUARD_AT = 0x1FF0               # msx/guard.asm rom_guard's tag at GUARD_BANK's 1FF0h (a 2 MB image)
+GUARD_BANK = 254               # (M2MFR) not the last bank: OPFXSD 1.18 (MegaFlashROM SCC+ SD) loads 255 banks
 GUARD_TAG = b"RCABANK\xff"
 TILE_END = 0xE000      # the tile cache (VRAM 10000h on) must end below the sprite tables at 1E000h
 
@@ -915,7 +916,7 @@ def main(argv: list[str]) -> int:
     need = sum(len(v) // 2048 for v in map_strips.values())
     fresh = hi_end
     while need > len(slots):                    # (whole banks after the last blob, 4 slots each; the
-        if fresh & 0x3F != 0x3F:                # last bank keeps rom_guard's tag)
+        if fresh & 0x3F != 0x3F:                # last bank, 255, stays empty)
             slots += [(fresh, o) for o in range(0, BANK, 2048)]
         fresh += 1
         if fresh > 255:
@@ -934,7 +935,7 @@ def main(argv: list[str]) -> int:
     far_banks, nb = [], fresh                   # (ROOM1) the far banks: in a row from far_bank below the
     for n in range(len(fars)):                  # sound's bank; the others after the last blob and the
         if far_bank + n < SND_BANK:             # strips' fresh banks (none of them moves), never in a bank
-            far_banks.append(far_bank + n)      # whose low 6 bits are 3Fh nor in the guard's bank 255
+            far_banks.append(far_bank + n)      # whose low 6 bits are 3Fh (bank 255 included)
             continue
         while nb & 0x3F == 0x3F:
             nb += 1
@@ -945,7 +946,7 @@ def main(argv: list[str]) -> int:
         print(f"two far banks with one name: {' '.join(far_names)}", file=sys.stderr)
         return 1
     if far_banks and max(far_banks) > 254:
-        print(f"the far banks reach bank {max(far_banks)}: past 2 MB less the guard's bank", file=sys.stderr)
+        print(f"the far banks reach bank {max(far_banks)}: past 2 MB less the last bank", file=sys.stderr)
         return 1
     bank_of = {name: b for name, _, b in blob_at}
     # maps 2-7's set (--m27; tools/convsets.py, docs/FULL_PORT_PLAN.md 8.6): its blobs, RoboCop's delta made
@@ -1511,11 +1512,11 @@ def main(argv: list[str]) -> int:
             f"bank {b} {(s0 - 0xA0) << 8:04X}h-17FFh" for b, s0, e0, l in pages))
     if "rom_guard" in labels:   # (msx/guard.asm: a device that holds less shows another bank there)
         if size != 256 * BANK:
-            print(f"the image is {size} bytes: msx/guard.asm reads its tag at bank 255 (2 MB)", file=sys.stderr)
+            print(f"the image is {size} bytes: msx/guard.asm reads its tag at bank {GUARD_BANK} (2 MB)", file=sys.stderr)
             return 1
-        at = 255 * BANK + GUARD_AT
+        at = GUARD_BANK * BANK + GUARD_AT
         if any(v not in (0x00, 0xFF) for v in image[at:at + len(GUARD_TAG)]):
-            print(f"data at the last bank's {GUARD_AT:04X}h: no room for rom_guard's tag", file=sys.stderr)
+            print(f"data at bank {GUARD_BANK}'s {GUARD_AT:04X}h: no room for rom_guard's tag", file=sys.stderr)
             return 1
         image[at:at + len(GUARD_TAG)] = GUARD_TAG
     if b"OPLL" in image:
