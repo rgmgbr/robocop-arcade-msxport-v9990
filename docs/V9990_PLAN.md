@@ -1051,3 +1051,37 @@ the V9990's).
 - **Left [K10a]:** GAME OVER's screen and the record (the name entry) after a game over (x_flow_go still restarts at
   once); the attract's 7-9 frames a cycle; the compose's time; the real-hardware review of the layer (palette writes in
   the blank and register runs with the interrupts off follow the datasheet; P#0 streams with no wait are unverified).
+
+### K3v: the renderer's room, map 1's traffic light as the user chose (K3u's (c)), ED-209's green flash (2026-12-01)
+
+Sources: **[K3v]** build/archive/k3v/k3v.md; tools/v9k/v9light.py (rewritten for way (c)); runs SP/v9k/k3v_g (go.tcl: vL the
+long course m1L with his energy held, dumps 100-170 s every 0.25 s and to 300 s every 2 s, a dump 0.04 s after each of
+ED-209's hits; vC the car scene; vI, vIst no key); SP/v9k/k3v_w (an2.py, an3.py: the back's rows; ana.py). Previews:
+build/v9k/previews_k3v (MAME left, the V9990 right: ED-209 hit and between hits).
+- **V [K3v], room (0571f90, 5670093):** the HUD's code (hud_build, hud_sprites and theirs, 949 bytes) and v9_round's clears
+  (about 100) run from FAR30 (msx/v9k/v9hud.asm, included by msx/v9k/v9boot.asm; v9_pic calls v9h_hud through fx_far at
+  FAR_AT+12; v9b_isr calls v9b_rclr before v9_round); they reach put_raw, mul16 and cell_vram through the renderer's jump
+  table (010Fh-0115h); the RAM map is msx/v9k/v9ram.inc. OVL0-OVL1 and HSAT moved below REMAP2 (1BB0h-1DFFh), HYS, OBJB,
+  OBJT, OBJI to 2F00h-30FFh: KEYMAP may run to 2EFFh (3,836 keys; 3,069 before K3v, 3,625 after ED-209's flash). The code
+  ends near 1B06h at the head (about 170 bytes before OVL0; 0 before). FAR30 3,035 of 8,192 bytes. The fixed code unchanged
+  (16,152). VRAM: the back's patterns 40000h-45FFFh (the light's 486 from 273).
+- **V [K3v], the light, way (c) (8df27f0):** as K3u's row 4: K3u's greedy colours; layer A's 13, 10 (lines 0-54) and 7, 14,
+  15 (36-54); the back's bank 0 1, 3 (lines 0-30, the blank's; MID puts them back) and 6, 7, 8 (36-43; K3u's 1, 3, 4: no
+  back pixel shows 6-8 on lines 28-63 at cameras 545-847, an3.py, while 1 and 3 show from lines 44 and 46); runs counted in
+  by lt_cnt in the blank of the picture that shows the light (camxw 545-847); restore at V9_IL_LT (55). The back's part is a
+  block of its ring (rows 36-41, 9 columns) written each picture by lt_vbl at the light's x in the back (800 + cam_x/4 -
+  cam_x), 8 phases of 54 patterns: no scroll split. The back's rows 36-41 are sky over x 341-647 (asserted). Conversion
+  against the arcade's light: mean dE 2.59, max 19.8, 110 of 943 over dE 5 (K3u's (c): 2.58, 19.8, 109).
+- **V [K3v], a fault left:** the block's edge columns are light patterns (sky only), so each column the block leaves keeps a
+  sky-only light pattern where the stream has its sky (pattern 0): pixel-identical (all 66 left in vL's ring are entry 2
+  only) but v9check's tiles flag them (257 of 362 vL dumps, 6-162 names). Fix: lt_vbl writes the back's own sky name (0) at
+  the block's edges and for the leaving block (the ninth phase dropped).
+- **I [K3v], the light in openMSX against MAME: not measured.** vL's dumps at 100-170 s came after the camera had passed the
+  light (ED-209 by tick 1,000, 65 s); ana.py's MAME crop matching failed. Next: dumps at cameras 545-847, lightrun.py.
+- **V [K3v], ED-209's flash (49ea703):** its 16 body, 6 gun and 8 smoke records in palette 15 (V9_EDFL 1,550, laid out as
+  V9_ED_BASE..V9_SM_BASE+8), obj_ed adds edfo while ex_fl (ED_FL, tc_slot+19). +556 keys, +278 cells (the fourth blob 5
+  banks; the ROM's last free bank is 253). vL: 16 hits (ticks 1,000-1,947); one dump (tick 1,649) shows it green (2,932
+  green pixels against 288 in the others; the 0.04 s delay mostly missed the 2 ticks). Power-on: ed_init zeroes EDO.
+- **Checks:** `make rom`, `make rom TAG=16`, `make test` (187, OK, 16 skipped) pass; ovf 0, ovmax 0, miss 0, hy_ntog 0 in
+  every dump (vL 362, vC 130); vL's end: SP CFABh, IM 2. **Not done:** the idle runs (vI's end event never came, as K3u's vL;
+  vIst cut short) and so the 29/s pace on the GT and the ST; vC ended at once (ticks 1): v9check not run on it. V9_TESTID 16.
