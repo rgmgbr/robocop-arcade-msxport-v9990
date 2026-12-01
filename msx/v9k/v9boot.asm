@@ -59,20 +59,37 @@ v9b_boot:                       ; (page 0's RAM only with the interrupts off: IM
         ld a,7
         out (066h),a
         call v9b_fv             ; (K10a) the front's layer into RAM (restart's clear has passed)
+        ld a,25                 ; (RH2, F1) a restart keeps the renderer in RAM and the V9990's set-up only when the
+        out (064h),a            ; chip is as v9_init left it (R#25 0Ch; 00h after a reset of the chip or the machine,
+        in a,(063h)             ; whose RAM keeps the mark) and the mark is this ROM's: "V9" and the sum of this ROM's
+        cp 0Ch                  ; renderer (another ROM's, after a loader's restart that kept the RAM and the chip, is
+        jr nz,vb_first          ; copied again); else the power-on path: the probe, the message, the copy, v9_init
+        ld a,(sh_8)
+        push af
+        ld a,FAR31_BANK
+        call map8
+        ld hl,08000h
+        call vb_sum             ; DE = this ROM's renderer's sum
+        pop af
+        call map8
         call v9b_ram0
         push af
         ld hl,(V9_MARK)
-        ld de,'V'+256*'9'
+        ld bc,'V'+256*'9'
         or a
+        sbc hl,bc
+        jr nz,vb_new
+        ld hl,(V9_MARK+2)
         sbc hl,de
-        jr nz,vb_first
+        jr nz,vb_new
         call V9R_AT+12          ; v9_stop: its state for a new round
         pop af
         out (0A8h),a
         ret
-vb_first:
+vb_new:
         pop af
         out (0A8h),a            ; (the BIOS back in page 0)
+vb_first:
         ld a,27                 ; v9_probe
         out (064h),a
         ld a,05h
@@ -134,6 +151,9 @@ vb_w5:  djnz vb_w1
         ld de,V9R_AT
         ld bc,V9R_LEN
         ldir
+        ld hl,V9R_AT            ; (RH2, F1) the mark: "V9" and the renderer's sum
+        call vb_sum
+        ld (V9_MARK+2),de
         ld hl,'V'+256*'9'
         ld (V9_MARK),hl
         call V9R_AT             ; v9_init
@@ -141,6 +161,21 @@ vb_w5:  djnz vb_w1
         out (0A8h),a
         pop af
         jp map8
+
+vb_sum:                         ; (RH2, F1) DE = the sum of the renderer's V9R_LEN bytes from HL (two running byte sums,
+        ld bc,V9R_LEN           ; Fletcher's: the order of the bytes counts)
+        ld de,0
+vbs1:   ld a,(hl)
+        add a,e
+        ld e,a
+        add a,d
+        ld d,a
+        inc hl
+        dec bc
+        ld a,b
+        or c
+        jr nz,vbs1
+        ret
 
 v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at FV_AT: the front's VDP layer
         ld a,(sh_8)
@@ -443,9 +478,7 @@ vo_go:  ld (vo_cb+20),a         ; OP
         ld (vo_cb+13),a         ; LOP: the source
         ld hl,0FFFFh
         ld (vo_cb+14),hl        ; WM
-vog1:   in a,(065h)             ; (the engine idle)
-        rrca
-        jr c,vog1
+        call vo_ce              ; (the engine idle)
         di
         ld a,32
         out (064h),a
@@ -453,9 +486,15 @@ vog1:   in a,(065h)             ; (the engine idle)
         ld bc,21*256+063h
         otir
         ei
-vog2:   in a,(065h)
+vo_ce:                          ; (RH2) CE polled for at most 65,536 reads (about 160 ms), as the renderer's waits
+        ld de,0
+voce1:  in a,(065h)
         rrca
-        jr c,vog2
+        ret nc
+        dec de
+        ld a,d
+        or e
+        jr nz,voce1
         ret
 vo_r8:  di                      ; R#8 = B
         ld a,8
@@ -575,8 +614,8 @@ v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off
 v9_vecst:
         push bc
         push de
-        push hl
-        in a,(0A8h)
+        push hl                 ; (RH2, F2: v9_irq uses neither IX, IY nor the shadow registers: it now comes in during
+        in a,(0A8h)             ; the V9958's refills, msx/sound.asm rfi_on, whose code uses IX)
         push af
         or 3
         out (0A8h),a
@@ -589,9 +628,19 @@ v9_vecst:
         pop af
         ei
         reti
+v9_gate:                        ; (RH2, F2) V9_GATE: ISR_RAM's routine while a V9958 refill runs with the interrupts on
+        push af                 ; (msx/sound.asm rfi_on): the V9990's interrupt to the dispatcher; any other back with
+        in a,(066h)             ; the interrupts off (still pending, it comes again after the refill)
+        and 3
+        jp nz,V9_DISP
+        pop af
+        reti
 v9_vecend:
         if V9_DISP+v9_vecend-v9_vecst > 0D000h
         error "msx/v9k/v9boot.asm: the dispatcher passes CFFFh"
+        endif
+        if (V9_DISP+v9_gate-v9_vecst) - V9_GATE
+        error "msx/v9k/v9boot.asm: V9_GATE (msx/ram.inc) is not v9_gate's copy"
         endif
 
 s_none: db "ROBOCOP V9990 EDITION",13,10,13,10

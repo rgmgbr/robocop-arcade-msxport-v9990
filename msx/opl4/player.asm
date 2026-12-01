@@ -66,11 +66,23 @@ fw1:
         inc c
         out (c),e
         pop bc
-fm_bz:                          ; BUSY polled, then a short wait (an OPL3 has no BUSY: 32 of its clocks)
-        call fm_st
+fm_bz:                          ; BUSY polled, then a short wait (an OPL3 has no BUSY: 32 of its clocks). (RH2, F4) At
+        call fm_st              ; most about 100 us (26 counts of the turbo R's system timer, E6h; a write takes 1.7-2.6
+        rra                     ; us): carry set when BUSY never cleared (oi_tst: no OPL there)
+        jr nc,fbz2
+        push bc
+        in a,(0E6h)
+        ld b,a
+fbz1:   call fm_st
         rra
-        jr c,fm_bz
-        ex (sp),hl
+        jr nc,fbz0
+        in a,(0E6h)
+        sub b
+        cp 26
+        jr c,fbz1
+        scf
+fbz0:   pop bc
+fbz2:   ex (sp),hl
         ex (sp),hl
         ret
 fm_st:                          ; (S1e) A = the FM's status
@@ -111,6 +123,9 @@ oi_tst:                         ; C = the status's bits 7-5 once timer 1 has ove
         inc a
         ld c,a
         ret z                   ; (S1e) nothing there: FFh
+        call fm_bz              ; (RH2, F4) a BUSY bit that never clears: no OPL there
+        ld c,0
+        ret c
         ld de,0460h             ; the timers masked, flags reset
         call fm_w
         ld de,0480h
