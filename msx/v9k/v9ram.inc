@@ -1,0 +1,87 @@
+; msx/v9k/v9ram.inc (K3v, 2026-12-01): the V9990 renderer's RAM in page 0 (mapper segment V9_SEG) and its ports, out of
+; msx/v9k/v9r.asm, so that code of the renderer's in a ROM bank (msx/v9k/v9hud.asm in FAR30) reads the same map.
+; Page 0: 0004h-00F9h map 1's second run of crowd slots (msx/ram.inc XS_BB); 0100h on the code (msx/v9k/v9r.asm,
+; copied by msx/v9k/v9boot.asm), then OVL0-OVL1 and HSAT below REMAP2 (1E00h) and REMAP3 (1F00h); KEYMAP from 2000h
+; to HYS (msx/v9k/v9ovf.asm: 2F00h), HYS, OBJB, OBJT and OBJI to 3100h; SLOTKEY and the rest to 3FFFh.
+
+V9_VRAM:   equ 60h
+V9_PALP:   equ 61h
+V9_REG:    equ 63h
+V9_SEL:    equ 64h
+V9_STAT:   equ 65h
+V9_INT:    equ 66h
+V9_SYS:    equ 67h
+
+KEYMAP:    equ 2000h            ; V9_NKEY: a key's slot + 1 (the store index; 0: none)
+SLOTKEY:   equ 3100h            ; 2 x 256: each slot's key (FFFFh none)
+SLOTPIC:   equ 3300h            ; 256: the picture that last used each slot
+SATBUF:    equ 3400h            ; 125 x 4: the next sprite table
+COLQ:      equ 3600h            ; the columns for the next blank: n, then each its ring column (bit 7: layer B), 2 x NROWS
+HUDG:      equ 3780h            ; 6 x 32: the HUD's text rows (glyph numbers, 0 blank)
+HUDL:      equ 3840h            ; 4 a block: the glyphs its cells hold
+HUDM:      equ 38A0h            ; a block's banks (bit 0: bank 0's cell, bit 1: bank 1's)
+RING_F:    equ 3A00h            ; 64: the world column (low byte) each ring column of layer A holds (FFh none)
+RING_B:    equ 3A40h            ; 64: layer B's
+SWRAM:     equ 3A80h            ; the swaps' runs (copied from the head: blank, mid, low)
+CELLBUF:   equ 3C00h            ; 128: a HUD cell being uploaded
+CMDB:      equ 3C80h            ; (K3f) 21: LMMM's R#32-R#52 (SX, SY, DX, DY, NX, NY, ARG, LOP, mask, FC, BC, OP)
+NSWAP:     equ 3E00h            ; 256: each byte with its nibbles swapped (a mirrored cell's pixels)
+LINECNT:   equ 3D00h            ; 256: the sprites on each line of the next table
+VARS9:     equ 3900h
+v9_ready:  equ VARS9            ; 1: a picture waits for the blank
+hud_st:    equ VARS9+1          ; the line interrupts taken this frame
+v9_npic:   equ VARS9+2          ; word: the pictures built
+v9_frames: equ VARS9+4          ; word: the V9990's frames
+v9_shown:  equ VARS9+6          ; word: the pictures shown
+v9_ovf:    equ VARS9+8          ; word: the sprite-lines over 16 (the V9990 drops them), all pictures
+v9_ovmax:  equ VARS9+10         ; the most on one line
+v9_miss:   equ VARS9+11         ; word: pieces with no slot, objects with no picture
+nxreg:     equ VARS9+13         ; 4: R#19, R#20, R#23, R#24 for the next blank
+camxw:     equ VARS9+17         ; word: the world x of the screen's left (cam_x + 256)
+camyw:     equ VARS9+19         ; word: cam_y + 36 (the window's first line, raster 36)
+nsat:      equ VARS9+21         ; the next table's entries
+hand:      equ VARS9+22         ; the cache's clock hand
+ax16:      equ VARS9+23         ; word: an object's anchor, screen x
+ay16:      equ VARS9+25         ; word: screen y (the V9990's line)
+cur8:      equ VARS9+27         ; the caller's bank at 8000h
+recb:      equ VARS9+28         ; a picture record's bank
+blk_k:     equ VARS9+29
+tmpw:      equ VARS9+30         ; word
+v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
+hurt9:     equ VARS9+45         ; (K3o) r_hurt at the last picture (his hit's flash, obj_robo)
+cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
+car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
+car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
+car_ph:    equ 3CA6h            ; (K3p) 1: this frame's car band still to begin (the line interrupt at V9_CAR_IL)
+car_lnx:   equ 3CA7h            ; (K3p) word: the light's names for the picture being built (a row of car_lt)
+lmp_t0:    equ 3CA9h            ; (K3u) the picture's tick before the traffic light's lamp spawns (its trigger)
+        if CMDB+21 > cblob
+        error "msx/v9k/v9r.asm: cblob overlaps CMDB"
+        endif
+v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
+pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
+flipk:     equ VARS9+40         ; the flips of the cell cell_send loads
+hmask:     equ VARS9+41         ; the banks a HUD block's cells use
+cqw:       equ VARS9+42         ; (cols_queue) the world column, the data's, the layer's flag
+cqd:       equ VARS9+43
+cqf:       equ VARS9+44
+GLY4:      equ VARS9+48         ; 4: a HUD block's glyphs
+hud_chg:   equ VARS9+52         ; (K3e) a HUD block changed this picture
+hud_ok:    equ VARS9+53         ; (K3e) HSAT and HLINE hold the HUD's last build (0 at a round's start)
+hud_n:     equ VARS9+54         ; (K3e) its table entries
+dsth:      equ VARS9+56         ; (K3f) cell_send's place, A18-16
+cq_lf:     equ VARS9+186        ; (K3i) word: layer A's world x (to its column) at cols_queue's last run
+cq_lb:     equ VARS9+188        ; (K3i) word: layer B's
+cq_more:   equ VARS9+190        ; (K3i) nonzero: columns still owed (5 queued at the last run)
+sat_top:   equ VARS9+191        ; (K3i) the entries the last table used (those past it are hidden in SATBUF and VRAM)
+sat_n:     equ VARS9+192        ; (K3i) the entries the blank uploads (this table's, or the last one's if longer)
+hud_same:  equ VARS9+193        ; (K3i) 1: the HUD's inputs as at its last build (hud_sprites copies its table part)
+HSIG:      equ VARS9+194        ; (K3i) HSIG_N: the HUD's inputs at its last build
+HSAT:      equ 1D60h            ; (K3e) 4 x 2 x V9_NBLK: the HUD's part of the table (K3v: below REMAP2, 2F80h before)
+HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
+        if HSAT+8*V9_NBLK > 1E00h
+        error "msx/v9k/v9ram.inc: HSAT passes REMAP2 (1E00h)"
+        endif
+HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
+
+HEAD:      equ V9H_BANK
