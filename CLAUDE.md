@@ -26,7 +26,9 @@ edition, including the two workspace rules the user set aside for it.
   the HUD's top group at the top of the screen (20 lines lower on the play than in the arcade), the bottom
   group (POWER, ENEMY) at its place.
 - **The crowds: every enemy the arcade shows**, with none of the MSX2 edition's caps. Flicker stays barred
-  (zero glitches).
+  (zero glitches). Where a line still passes 16 sprites after the re-cut (K4b), the overflow is drawn into layer A
+  with layer A's palette bank shared per scene: the user's choice (b), 2026-11-30, from K4b's previews. Each map is
+  measured whole first; where the scenery would visibly lose colour, those objects are left out there (option c).
 - **The title screen: the MSX2 edition's, unchanged.** It is frozen.
 - **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it), plus
   **OPL4 support** (the user, 2026-11-30: "vamos incluir o suporte ao OPL4"): with an OPL4 cartridge
