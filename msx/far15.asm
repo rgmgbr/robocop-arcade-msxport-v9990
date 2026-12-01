@@ -158,14 +158,20 @@ bt_restart:                     ; A = the front's mode: msx/far2.asm fx_restart_
         call snd_init
         ld a,SPR_BANK
         call map8
+        if V9K                  ; (K10b, as msx/far2.asm fx_restart_m) the V9990 edition's V9958 keeps the boot's message:
+        ld a,(RG0SAV)           ; R#0 its own, no line interrupt; R#1 untouched
+        else
         ld a,006h               ; R#0: G4, no line interrupt
+        endif
         out (VDP_CTRL),a
         ld a,080h+0
         out (VDP_CTRL),a
+        if V9K == 0
         ld a,022h               ; R#1: the display off, the VBL interrupt
         out (VDP_CTRL),a
         ld a,080h+1
         out (VDP_CTRL),a
+        endif
         ld a,(TB_KIND)          ; (TRB1) a Z80 turbo: the standard clock from here, before the S#1 read and its
         and 3                   ; S1_GAP turns (counted at 3.58 MHz); the game's routines' exits keep it (TB_MODE 1)
         jr z,q15_tb

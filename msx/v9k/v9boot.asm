@@ -20,6 +20,7 @@
         jp v9b_isr              ; FAR_AT+3
         jp v9b_fend             ; FAR_AT+6 (K10a: msx/far3.asm fr_out, through fx_far)
         jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
+        jp v9b_over             ; FAR_AT+12 (K10b: msx/far2.asm x_flow_go, a game over, through fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -433,6 +434,52 @@ vo4:    ld a,(vbl_count)
         ld a,(st_tune)
         ld (mus_q),a
 vo9:    jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
+; --- (K10b) a game over (msx/far2.asm x_flow_go, the continue's tune asked): release 1.0.0's fg_over on the V9990. His
+; last picture held 2 s, the shutter's sound, black (release 1.0.0's closing shutter left out: it would need the picture
+; composed, 1.8 s with the swaps stopped), GAME OVER (msx/far2.asm's tx_gameover: the arcade's record text, READY?'s
+; green and edge) on black for 4 s in B mode on D; the V9990's interrupts left off for bt_over's restart.
+v9b_over:
+        ld b,120
+        call vo_wait
+        ld a,030h
+        call sfx
+        di
+        ld a,9
+        out (064h),a
+        xor a
+        out (063h),a
+        ld a,7
+        out (066h),a
+        ld hl,vo_rgb            ; B mode BP6 on D, the display off
+        ld a,6
+        out (064h),a
+        ld bc,3*256+063h
+        otir
+        ld a,17
+        out (064h),a
+        ld bc,4*256+063h
+        otir
+        ld a,15                 ; the backdrop black
+        out (064h),a
+        ld a,VO_BLACK
+        out (063h),a
+        ld a,14                 ; GAME OVER's colours in entries 62-63
+        out (064h),a
+        ld a,VO_G*4
+        out (063h),a
+        ld hl,vo_rdy
+        ld bc,6*256+061h
+        otir
+        ei
+        ld a,VO_BLACK
+        call vo_dclr
+        ld hl,tx_gameover
+        ld de,VO_D+83           ; (flow.inc's line 98 less 15, as READY?'s texts)
+        call vo_text
+        ld b,0C2h
+        call vo_r8
+        ld b,240
+        jp vo_wait
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
 vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
         db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0
