@@ -180,7 +180,9 @@ etc0:
         add hl,de               ; x_ed_idle: all 30 722 bytes by count 60 with no idle time at all (the
         ld (ed_bud),hl          ; MSX2's), and the turbo R's idle time loads them with its ticks no
         bit 7,h                 ; longer: test71 loaded 1 KB a tick, its ticks 2 VBLs to 3 for 1.2 s)
-        call z,el_run
+        if V9K == 0             ; (K3i) the V9990 edition draws ED-209 from its own store: no V9958 cells to load (ed_full
+        call z,el_run           ; answers Z there, so it comes at count 64, as the arcade's ed209_spawn and as before: the
+        endif                   ; load always ended by count 60)
         ld hl,(ed_cnt)
         ld de,64
         or a
@@ -347,6 +349,10 @@ el_bud:
         ret
 
 ed_full:                        ; Z: VRAM holds all its cells
+        if V9K                  ; (K3i) the V9990 edition: always (no V9958 picture of it, K3h; no load, K3i)
+        xor a
+        ret
+        endif
         ld hl,(ed_mask)
         ld de,ED_ALL
         or a

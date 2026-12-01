@@ -177,8 +177,9 @@ def read_known(path):
 
 # (K3h) The V9958-only work the V9990 build (V9K 1) must skip: each routine of V9K_OUT begins with "if V9K / ret /
 # endif", and each call of V9K_CALLS_OUT sits in an "if V9K == 0" block (or an "if V9K" block's else).
-V9K_OUT = [('budget.asm', 'en_prep'), ('ed209.asm', 'ed_want')]
-V9K_CALLS_OUT = [('ed209.asm', 'gn_tick')]
+V9K_OUT = [('budget.asm', 'en_prep'), ('ed209.asm', 'ed_want'), ('scroll.asm', 'v58_columns')]
+V9K_CALLS_OUT = [('ed209.asm', 'gn_tick'), ('ed209.asm', 'el_run'), ('frame.asm', 'ed_idle'),   # (K3i: ED-209's V9958 cells,
+                 ('scroll.asm', 'v58_need')]                                                     # the V9958's columns)
 
 
 def v9k_out(files):
@@ -199,7 +200,7 @@ def v9k_out(files):
                 st[-1][1] = True
             elif c[:1] == ['endif'] and st:
                 st.pop()
-            elif c[:2] == ['call', name] and not any((kd == 0 and not e) or (kd == 1 and e) for kd, e in st):
+            elif c[:1] == ['call'] and len(c) > 1 and c[1].split(',')[-1] == name and not any((kd == 0 and not e) or (kd == 1 and e) for kd, e in st):
                 bad.append(f'{path}:{k + 1}: call {name} outside "if V9K == 0" (V9958-only work in the V9990 build)')
     return bad
 
