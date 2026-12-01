@@ -575,12 +575,9 @@ fvi1:   ld (hl),a
         ld hl,fv_rg
         ld bc,19*256+V9P_REG
         otir
-        ld a,14                 ; (F16) entry 0, the backdrop, black till the front's palette (the play's grey before)
-        out (V9P_SEL),a
-        xor a
-        out (V9P_REG),a
-        out (V9P_PAL),a
-        out (V9P_PAL),a
+        xor a                   ; (F16) entry 0, the backdrop, black till the front's palette (the play's grey before);
+        out (V9P_PAL),a         ; (K10b) the pointer is R#14 = 0 from fv_rg (6 bytes less: RH2 and F16 together ran 5
+        out (V9P_PAL),a         ; past FV_LEN, fv_9c across CB00h)
         out (V9P_PAL),a
         jp fv_ena
 fv_rg:  db 081h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,040h, 0,0, 0,0, 0,0
