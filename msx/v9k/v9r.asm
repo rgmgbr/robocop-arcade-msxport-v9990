@@ -76,6 +76,13 @@ hud_chg:   equ VARS9+52         ; (K3e) a HUD block changed this picture
 hud_ok:    equ VARS9+53         ; (K3e) HSAT and HLINE hold the HUD's last build (0 at a round's start)
 hud_n:     equ VARS9+54         ; (K3e) its table entries
 dsth:      equ VARS9+56         ; (K3f) cell_send's place, A18-16
+cq_lf:     equ VARS9+186        ; (K3i) word: layer A's world x (to its column) at cols_queue's last run
+cq_lb:     equ VARS9+188        ; (K3i) word: layer B's
+cq_more:   equ VARS9+190        ; (K3i) nonzero: columns still owed (5 queued at the last run)
+sat_top:   equ VARS9+191        ; (K3i) the entries the last table used (those past it are hidden in SATBUF and VRAM)
+sat_n:     equ VARS9+192        ; (K3i) the entries the blank uploads (this table's, or the last one's if longer)
+hud_same:  equ VARS9+193        ; (K3i) 1: the HUD's inputs as at its last build (hud_sprites copies its table part)
+HSIG:      equ VARS9+194        ; (K3i) HSIG_N: the HUD's inputs at its last build
 HSAT:      equ 2F80h            ; (K3e) 4 x 2 x V9_NBLK: the HUD's part of the table (after KEYMAP)
 HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
         if (KEYMAP+V9_NKEY+4 > HSAT) | (HSAT+8*V9_NBLK > SLOTKEY)
@@ -84,7 +91,7 @@ HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
 
 HEAD:      equ V9H_BANK
-V9_TESTID: equ 9                ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
+V9_TESTID: equ 10               ; (K3d) the test ROM's number shown in the HUD (0: none, the release)
 ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
 ED_Y:      equ tc_slot+2
 ED_F:      equ tc_slot+4
@@ -271,6 +278,8 @@ sh1:    ld (hl),0E0h
         ld (hl),010h
         inc hl
         djnz sh1
+        xor a                   ; (K3i) every entry hidden: none to hide at the next table
+        ld (sat_top),a
         ld a,3
         ld de,0FE00h
         call wadr_i
@@ -338,6 +347,8 @@ v9_round:                       ; (isr_install, interrupts off) the round's firs
         ld (cur8),a
         call cam_regs
         call ovf_round          ; (K4c) the scene's colours, no object in layer A
+        ld a,1                  ; (K3i) cols_queue runs whatever the camera
+        ld (cq_more),a
         ld a,16                 ; every window column of both layers now (5 a pass)
 vr1:    push af
         call cols_queue
@@ -416,7 +427,42 @@ cam_regs:                       ; nxreg from cam_x: front x = cam_x + 256, back 
         ld (camyw),hl
         ret
 
-cols_queue:                     ; the window's columns not in the rings into COLQ (at most 5 a picture)
+cols_queue:                     ; (K3i) only when a layer's column changed or columns are still owed (5 queued last time):
+        ld hl,(camxw)           ; with the camera's columns still, the rings hold every window column (K3h's cols_queue,
+        ld a,l                  ; 1.2 ms a picture, found none to queue on most pictures)
+        and 0F8h
+        ld l,a
+        ld de,(tmpw)
+        ld a,e
+        and 0F8h
+        ld e,a
+        ld a,(cq_more)
+        or a
+        jr nz,cqm1
+        ld bc,(cq_lf)
+        sbc hl,bc
+        add hl,bc
+        jr nz,cqm1
+        ex de,hl
+        ld bc,(cq_lb)
+        or a
+        sbc hl,bc
+        add hl,bc
+        ex de,hl
+        jr nz,cqm1
+        xor a
+        ld (COLQ),a
+        ret
+cqm1:   ld (cq_lf),hl
+        ld (cq_lb),de
+        call cq_all
+        ld a,(COLQ)
+        cp 5
+        ccf
+        sbc a,a
+        ld (cq_more),a
+        ret
+cq_all:                         ; the window's columns not in the rings into COLQ (at most 5 a picture)
         xor a
         ld (COLQ),a
         ld (cqf),a
@@ -672,12 +718,20 @@ vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put 
         ld de,0FE00h
         call wadr_i
         ei
-        ld hl,SATBUF
-        ld bc,250*256+V9_VRAM
+        ld hl,SATBUF            ; (K3i) the entries in use or just left only (sat_n x 4 bytes; those past them stay hidden):
+        ld a,(sat_n)            ; K3h sent all 500 bytes every picture
+        ld c,V9_VRAM
+        cp 64
+        jr c,vqt1
+        ld b,0                  ; (64 entries: 256 bytes)
         otir
-        ld b,250
+        sub 64
+vqt1:   add a,a
+        add a,a
+        jr z,vqt2
+        ld b,a
         otir
-        call cols_write
+vqt2:   call cols_write
         call ovr_write          ; (K4c) the name table's entries of the objects in layer A
         di
         xor a
@@ -710,12 +764,7 @@ vp1:    push ix
         call cols_queue
         xor a
         ld (nsat),a
-        ld hl,LINECNT
-        ld de,LINECNT+1
-        ld bc,255
-        ld (hl),a
-        ldir
-        call hud_build
+        call hud_build          ; (K3i: LINECNT is cleared in hud_sprites' build only; its copy covers lines 0-211)
         call hud_sprites
         xor a                   ; (K4c) the objects' marks (msx/v9k/v9ovf.asm): their classes
         ld (nobj),a
@@ -751,10 +800,18 @@ vp1:    push ix
         ld a,(cur8)
         jp map8
 
-sat_close:                      ; the rest of the table hidden; the lines' counts over 16 summed
-        ld a,(nsat)
+sat_close:                      ; the last table's entries past this one hidden (K3i: those past both are hidden already, and
+        ld a,(nsat)             ; the blank uploads the longer of the two: sat_n); the lines' counts over 16 summed
         ld c,a
-        ld a,125
+        ld a,(sat_top)
+        cp c
+        jr nc,scz1
+        ld a,c
+scz1:   ld (sat_n),a
+        ld b,a
+        ld a,c
+        ld (sat_top),a
+        ld a,b
         sub c
         jr z,sc2
         ld b,a
@@ -1924,6 +1981,36 @@ osh2:   ld de,4
 
 ; --- the HUD (layout A): the text rows from the logic's values, the changed blocks into their slots
 hud_build:
+        ld hl,hsig_t            ; (K3i) the HUD's inputs (all that hud_build reads): as at the last build, with its table part
+        ld de,HSIG              ; kept (hud_ok), nothing to build (hud_same: hud_sprites copies that part, as when no block
+        ld b,HSIG_N             ; changed: K3h built the rows and compared every block's glyphs every picture)
+        ld c,0
+hsg1:   push bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(bc)
+        ex de,hl
+        cp (hl)
+        ld (hl),a
+        inc hl
+        ex de,hl
+        pop bc
+        jr z,hsg2
+        ld c,1
+hsg2:   djnz hsg1
+        ld a,(hud_ok)
+        or a
+        jr z,hsg3
+        ld a,c
+        or a
+        jr nz,hsg3
+        inc a
+        ld (hud_same),a
+        ret
+hsg3:   xor a
+        ld (hud_same),a
         ld hl,HUDG
         ld de,HUDG+1
         ld bc,6*32-1
@@ -2115,6 +2202,8 @@ dg3:    inc de
         ret
 
 hi_def: db 0,5,0,0
+hsig_t: dw score,score+1,score+2,score+3,wp_cur,wp_ammo,t_min,t_sec,r_emax,r_energy,b_on,b_hp
+HSIG_N: equ ($-hsig_t)/2
 wpi0:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_10C7,GL_TOP_10C5 ; (K3h) the icons: rows 4 then 5 ($1B2A6's lists)
 wpi1:   db GL_TOP_7072,GL_TOP_7070,GL_TOP_7073,GL_TOP_7071
 wpi_n:  db 0,0,0,0
@@ -2125,6 +2214,9 @@ wpi_f:  db GL_TOP_20C2,GL_TOP_20C0,GL_TOP_20C3,GL_TOP_20C1
 enemy_t: db GL_BOT_2045,GL_BOT_204E,GL_BOT_2045,GL_BOT_204D,GL_BOT_2059
 
 hud_sprites:                    ; (K3e) two passes. Each block's 4 glyphs: changed, its cells (one a bank) written into
+        ld a,(hud_same)         ; (K3i) the inputs unchanged: the last build's part
+        or a
+        jr nz,hs_same
         xor a                   ; its other pair of slots (hud_cells) and hud_chg set. Then the sprites: while no block
         ld (hud_chg),a          ; changed, the last build's table part and line counts copied (HSAT, HLINE: the HUD's
 hs1:    ld (blk_k),a            ; sprites are the table's first); else built again and kept
@@ -2187,6 +2279,7 @@ hs_two: ld a,(hud_chg)
         ld a,(hud_ok)
         or a
         jr z,hs_build
+hs_same:
         ld a,(hud_n)            ; the last build's part of the table
         ld (nsat),a
         ld hl,HSAT
@@ -2198,6 +2291,11 @@ hs_two: ld a,(hud_chg)
         ldir
         ret
 hs_build:
+        ld hl,LINECNT           ; (K3i) the lines' counts from 0 (moved here from v9_pic: the other path's copy of HLINE
+        ld de,LINECNT+1         ; covers lines 0-211, and nothing writes lines 212-255)
+        ld bc,255
+        ld (hl),0
+        ldir
         xor a
 hs2:    ld (blk_k),a
         cp V9_NBLK
