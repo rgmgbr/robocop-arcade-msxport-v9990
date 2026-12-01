@@ -674,7 +674,8 @@ SP/v9k/k3p_w (carcheck.py, cmpq.py). Previews: build/v9k/previews_k3p (24 pairs,
   733), ED-209's bullets (1064, 1132): not compared tick by tick. ED-209's explosion (MAME 2,540-2,597) has no port
   picture (its course never destroys it). The spent shot's last picture: not done.
 - **V [K3p], checks (final ROM dce84965...):** v9check 0 faults (vU2 134, vI2 3); no line over 16 (v9_ovmax 0, at most 14
-  a line); no key 92 s: 2,427 ticks, IM 2, SP CFBDh; the pace 29.95 pictures and ticks a second (vU2, 20-29 s);
+  a line; the long course vE, 158 dumps to tick 1,196 with the crowds' (c) at work: 0 faults, at most 16 a line; its dump
+  at 8.5 s caught no frame); no key 92 s: 2,427 ticks, IM 2, SP CFBDh; the pace 29.95 pictures and ticks a second (vU2, 20-29 s);
   `make rom`, `make test` (187, OK, 16 skipped); the fixed code 16,381 (unchanged); V9_TESTID 13.
 
 ### K3o: map 1's list, part three: the bullets' angles in pictures, the grenades, the bike, the flashes (2026-12-01)
