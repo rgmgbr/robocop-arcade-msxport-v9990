@@ -518,6 +518,48 @@ with lab keys, A every 5 s from 220 s). Previews: build/v9k/previews_k3j (index.
   previews_k3j/shots.png): his frames, places and the shots' pictures match. **Not checked yet:** the other weapons and
   aims, every enemy's bullets by angle (muzzle, first place, path), the bike's pictures and crash (it comes late in the
   port, above), the explosions of every kind, the punch's spark, the grenades: each needs a MAME course to its moment.
+### K3m: map 1's list, part two: the HUD's bars, the bike, the explosions (2026-12-01)
+
+Sources added by K3m: **[K3m]** build/archive/k3m/k3m.md; REA on hud_power $1FF2, hud_enemy $343A, hud_enemy_init
+$3418, draw_05 $8B54, xrefs of $1FF2 ($363A: every pass); MAME walks k3m_mame/pw ($FFB242 poked before each pass, 40-0)
+and bk (the bike's +$17 set to 1 before tick 253), on K3l's gtC keys; the port's runs SP/v9k/k3m_g (P: the bars poked at
+v9_pic; B, B3: the gate's m1 keys, bursts at 241-290 and 274-324; B2: the bike's en_hp set to 1; I: no key 90 s);
+previews build/v9k/previews_k3m (index.png).
+- **V [K3m], the bars' cause:** POWER's empty cell was char $6C: K3f's glyphs were $64-$6C, but hud_power writes $8F (the
+  grey ticks) for a cell with no point ($64 full, $64 + 8 - r for 1-7). ENEMY's bar was drawn as POWER's (5 cells of 8
+  points, partial cells): hud_enemy draws 8 cells of $2064, the first while the boss has energy (+$17), each next one
+  while what is left is at least $FFB578 (b_step), the others blank. Fix (4b833b4): the glyphs $64-$6B then $8F
+  (mkv9game.py), hud_build's ENEMY by hud_enemy's rule, b_step in hsig_t.
+- **V [K3m], the bars against MAME:** POWER at every value 40-0 (5 cells; red under 8) equal to MAME's pictures with the
+  same value; ENEMY at b_hp 40-0 (b_step 5): the cells by the rule, pictures equal to MAME's ED-209 fight at 8, 7, 6, 5
+  and 0 cells (m1 capture 1080, 1200, 1240, 1280; m1ed 2880); 1-4 cells: no MAME picture (the same glyph).
+- **V [K3m], the blocks:** the capture's columns (8-20) covered map 1's bars; POWER's 10 cells (r_emax 80) reach column
+  22: the bottom group now covers 8-22 (20 blocks of 20; an empty block takes no sprite).
+- **I [K3m], HUDM and HUDP:** HUDM is rebuilt with a block's cells (hud_cells) and read only by hs_build, which runs
+  whenever a block changed; v9_pic builds only after the last picture was shown (v9_ready): the pair written is never
+  the shown one. No fault found by reading; none seen in the runs.
+- **V [K3m], the real hit:** MAME's 310 (13 -> 7, red); the port's bar turns red at 312: the touch comes 1-2 ticks later
+  (K3l's open item), the bar's picture is right at each value.
+- **V [K3m], the bike drawn:** the bike sets en_hid for the V9958 (bikevdp), os_one skipped it: now hidden $05 and $0E
+  are drawn (4b833b4). Its pictures 3-4 (251-260), 5 (the turn, 280) and 1-2 (285 on) at MAME's tick and place (same
+  camera); the wheels at MAME's 276, their spread at 280 equal.
+- **V [K3m], its hit flash:** obj_draw $7ABA draws every piece in palette 15 while +$2B; the bike's pieces are palettes 3
+  and 10, so K3f built no flash variant. Added for $05 (a64b057; keys 2,582 -> 2,656, OVL0 2A70h, OV_MAX 70). **I:** not
+  yet seen in a picture (no burst on a flash tick).
+- **V [K3m], the bike's touch (shared logic, not fixed):** MAME: each touch costs the bike 1 (+$17 6 -> 5 at 265, 5 -> 4
+  at 310, RoboCop -6 each time); the port: 6 -> 1 at its first touch (266-268) and dead at the second (311: its
+  explosions from 312 while MAME's rides on); the port's punch spark at 312. **I:** his punch lands on the bike in the
+  port, not in the arcade; msx/bike.asm and the punch are release 1.0.0's: upstream has it too.
+- **V [K3m], the explosions:** the slot explosions' places in the logic are the arcade's less 8 (ex_at, x_ex_spawn: the
+  MSX2's 2/3 picture); the V9990 draws them at 1:1, so os_one now draws them 8 lower (4b833b4): the bike's first at
+  MAME's place (265). The bike's three come one at a time (release 1.0.0's choice, M4): MAME 265, 267, 276 (11 ticks
+  each, overlapping), the port 265, 276, 287 (a logic change for this edition: left). Not checked: the crates', the
+  boom before ED-209, ED-209's, the grenades' (no same-keys course reaches them).
+- **V [K3m], also seen:** RoboCop's hit flash (green, MAME 267-270, 312-314) is not drawn on the V9990.
+- **V [K3m], checks (final ROM e7d1fd39...):** v9check 0 faults (P 82, B3 101, B2 141, I 3 dumps; the first ROM's
+  P, B, B2, B3, I too), 0 lines over 16; no key from the reset for 90 s on the GT: 2,368 ticks (29.97 a second), IM 2,
+  SP CFB3h; `make rom`, `make test` (187, OK, 16 skipped). V9_TESTID left at 12.
+
 ### K3l: map 1's timing against the arcade (2026-12-01)
 
 Sources added by K3l: **[K3l]** build/archive/k3l/k3l.md; the port's records gtB and gtC (test 12, GT, the gate's m1
