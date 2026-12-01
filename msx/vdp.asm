@@ -728,7 +728,7 @@ outi16:
 vram_at:                        ; A = A16-A14, HL = A13-A0: VRAM writes from there (interrupts off)
         if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no VRAM address
         ret
-        endif
+        else
         out (VDP_CTRL),a
         ld a,08Eh
         out (VDP_CTRL),a
@@ -739,10 +739,11 @@ vram_at:                        ; A = A16-A14, HL = A13-A0: VRAM writes from the
         or 040h
         out (VDP_CTRL),a
         ret
+        endif                   ; (D1) the MSX2 path above is dead in the V9990 edition: assembled out (room)
 vram_ati:                       ; vram_at with the interrupts on, before and after: off only for each of
         if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no VRAM address
         ret
-        endif
+        else
         di                      ; its port 99h pairs, R#14 and the address (no interrupt routine touches
         out (VDP_CTRL),a        ; either), 47 and 51 T-states. The callers' "di / call vram_at / ei" held
         ld a,08Eh               ; the split's interrupt up to 148 (F4b-1: its display off past line 200's
@@ -759,6 +760,7 @@ vram_ati:                       ; vram_at with the interrupts on, before and aft
         out (VDP_CTRL),a
         ei
         ret
+        endif                   ; (D1) the MSX2 path above is dead in the V9990 edition: assembled out (room)
 
 ; (screen_init: msx/scrinit_far.asm, in the far bank: the fixed code's room)
 ; (cmd_tile0: msx/gameinit_far.asm, in the far bank FAR2 since F1, docs/FULL_PORT_PLAN.md)
