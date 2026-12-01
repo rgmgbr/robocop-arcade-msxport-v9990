@@ -267,7 +267,7 @@ plp3:
         inc a
         ld c,a
         ld hl,eb_tab+13
-        ld b,EB_N
+        ld b,EB_NV
 plp5:
         ld a,(hl)
         and 7
@@ -608,7 +608,7 @@ plm3:
         inc a
         ld c,a
         ld ix,eb_tab
-        ld b,EB_N
+        ld b,EB_NV
 plm5:
         ld a,(ix+13)
         and 7

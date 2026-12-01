@@ -64,7 +64,7 @@ sprites_init:
         call si_zero
         ld a,(st_map)           ; (K2a) the crowd slots free (maps 1-2, msx/enemies.asm eu_xs)
         ld hl,XS_B1
-        ld bc,XS_N1*SL_LEN
+        ld bc,XS_NA*SL_LEN
         dec a
         jr z,si_xs
         ld hl,XS_B2
@@ -74,6 +74,9 @@ sprites_init:
         jr si_xs9
 si_xs:
         call si_zero
+        if XS_NA < XS_N1        ; (K3r) map 1's second run, in page 0's RAM (msx/enemies.asm xs_clrb)
+        call xs_clrb
+        endif
 si_xs9:
         ld hl,rp_tab            ; no gunman's replacement to come, no grenade within his fist
         ld bc,2*RP_N+1
@@ -101,11 +104,21 @@ si_xs9:
         ld (n_eb),a
         ld (eb_cnt),a
         ld hl,eb_tab            ; no bullets
+        if EB_N*EB_LEN > 255    ; (K3r: the V9990 edition's 320 bytes)
+        ld b,EB_N*EB_LEN/2
+si_eb:
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        djnz si_eb
+        else
         ld b,EB_N*EB_LEN
 si_eb:
         ld (hl),a
         inc hl
         djnz si_eb
+        endif
         if RBV
         push bc                 ; (BM1b) nor bombs (msx/far27.asm dbm_clr: map 5's own slots)
         push de

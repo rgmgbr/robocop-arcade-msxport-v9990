@@ -27,7 +27,7 @@ FC_HX:     equ sat_buf+128      ; 8: the lists' heads of page lines 248-255 (HF1
 FC_CB:     equ sat_buf+136      ; 2: the colour rows' page-7 high byte of planes 0-31 and of planes 32-63
 FC_HD:     equ bcnt             ; 248: each page line's first plane whose top row is on it (FFh: none; the
                                 ; budget's page, free while the tick has stopped, up to bcnt+247 only)
-        if ((FC_HX&255)+8 > 256) | (FC_CB+2 > sat_buf+4*(MAXEN+MAXSPR+EB_N+NSHOTS)+1) | (FC_HD&255) | (CUR_R5-bcnt-248)
+        if ((FC_HX&255)+8 > 256) | (FC_CB+2 > sat_buf+4*(MAXEN+MAXSPR+EB_NV+NSHOTS)+1) | (FC_HD&255) | (CUR_R5-bcnt-248)
         error "msx/far24.asm: FC_HX across a page, FC_CB past sat_buf, FC_HD not page-aligned or bcnt's ISR bytes moved"
         endif
 ; (F7t2c) fc_hide scanned all 64 planes for each line: on the Z80 machines 15-19 of the shutter's 53 steps took two
