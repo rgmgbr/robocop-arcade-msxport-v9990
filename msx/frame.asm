@@ -94,8 +94,22 @@ tk_nm:
         call feed_step
         endif
         call an_update          ; the props' animated cell (stage 1's police car's light)
+        call gun_ask
         call camera_decide
         xor a
+        ret
+
+gun_ask:                        ; map 1's gun draw: its state 0 (t02_map1 $952A) asks it at the tick's end, once the
+        ld a,(r_gun)            ; camera's x is $34F and he has no gun, whatever his state (K3q: MAME's he and the
+        ld hl,r_seq             ; objects still move in that tick); he draws it from the next tick's state 0
+        or (hl)                 ; (player_st0 $17BBC: msx/robocop.asm sg1 by r_seq), the objects wait from the next
+        ret nz                  ; tick (task_19). The other maps draw it at the round's start (robo_init)
+        ld hl,(cam_x)
+        ld de,GUN_CAM
+        sbc hl,de
+        ret c
+        inc a
+        ld (r_seq),a
         ret
 
 picture:                        ; the last tick's picture: RoboCop's composition, the sprites (the budget,

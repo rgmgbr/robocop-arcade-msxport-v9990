@@ -128,18 +128,8 @@ sg1:
         ld a,(st_step)          ; (maps 2-7: the tick after the round's gun draw, stage_tune's step 2: the
         or a                    ; joystick cleared once more, the map's tune; msx/far2.asm x_st_after)
         call nz,st_after_w
-        ld a,(r_gun)            ; map 1's gun draw: its state 0 (t02_map1 $952A) asks it at the tick's end
-        or a                    ; once the camera's x is $34F and he has no gun; he draws it in the next
-        jr nz,sg2               ; tick's state 0 (player_st0 $17BBC): here, after that tick's camera_apply
-        ld hl,(cam_x)           ; (the other maps draw it at the round's start: robo_init)
-        ld de,GUN_CAM
-        or a
-        sbc hl,de
-        jr c,sg2
-        ld a,1
-        ld (r_seq),a
-        jp sg_seq
-sg2:
+sg2:                            ; (map 1's gun draw: asked at the tick's end, msx/frame.asm gun_ask; drawn from the
+                                ; next tick's state 0 by r_seq, above)
         ld a,(st_one)
         or a
         jr nz,sg_one
