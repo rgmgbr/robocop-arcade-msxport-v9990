@@ -94,7 +94,7 @@ tcg5:
 tc_load:                        ; DE = a tile, C = a slot: its 16 lines of 8 bytes into the slot
         if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: no tile into VRAM
         ret
-        endif
+        else
         ld a,d                  ; (the strip: tile / 16; st_strips[strip]: its bank and its offset's
         ld b,e                  ; high byte, at 8000h)
         srl a
@@ -183,3 +183,4 @@ tcl1:
         pop bc
         djnz tcl1
         ret
+        endif                   ; (D1) the MSX2 path above is dead in the V9990 edition: assembled out (room)

@@ -9,6 +9,15 @@ set ::GT_V9 {
     w Panasonic_FS-A1ST+gfx9000 42
 }
 set ::V9_END 40
+# (D1, 2026-12-01) the disk-first set-up's turbo R form (upstream's set-up d, GT_DISK, M1F500b): the DDX 3.0 disk
+# interface in slot 1 and the ROM in slot 2 (tools/openmsx_game.tcl rg_fresh_go's +@EXT), with the gfx9000 and the
+# moonsound: the BIOS starts the disk ROM before the game (it hooks H.TIMI and writes the game's 6000h bank register,
+# 711Ch, looking for RAM). A MACHINE for tools/v9k/v9run.tcl v9r_go, tools/v9k/v9quiet.tcl vq_go and the edition's
+# idle check; tools/v9k/startup.tcl runs it with the slot expander, the MegaFlashROM SCC+ SD and the plain set-up
+# (README, "The V9990 edition's start-up"). Its game starts GT_V9D_DT s later than on the plain FS-A1GT (D1: init at
+# 9.127 s against 4.911 s): a job at fixed seconds adds it, as upstream's GT_DT_D.
+set ::GT_V9D {d Panasonic_FS-A1GT+gfx9000+moonsound+@DDX_3.0 43}
+set ::GT_V9D_DT 4.216
 
 # v9_go ROM MACHINE TAG SEED: the bench's test ROM (msx/v9k/v9test.asm; ROMS/game_ROM.rom with game_ROM.labels and
 # game_ROM.frames: `make v9k`) on MACHINE. At each frame listed in game_ROM.frames (the ROM's own count v9_frame,

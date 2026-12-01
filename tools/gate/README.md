@@ -553,7 +553,12 @@ run whose differences from the last reference are explained.
 ### The runs
 
 Tags are `<machine>_<run>`: `e` Gradiente_Expert20 (MSX2), `x` Sony_HB-F1XDJ_128K_Lite (MSX2+), `g`
-Panasonic_FS-A1GT (turbo R), `c` C-BIOS_MSX2, `p` C-BIOS_MSX2+. Each run is a freshly powered machine
+Panasonic_FS-A1GT (turbo R), `c` C-BIOS_MSX2, `p` C-BIOS_MSX2+.
+`d` Gradiente_Expert20+@DDX_3.0 (M1F500b, 2026-12-01): the Expert with the DDX 3.0 disk interface in slot 1 and the
+ROM in slot 2, so that the BIOS starts a disk ROM before the game (the Sony HB-F500P's case: release 1.0.0 froze
+there). queue.tcl's GT_DISK: map 1's walk in the gate list (the Expert's keys and dumps; its game starts GT_DT_D =
+4.239 s, 254 VBLs, later, so its course is its own) and the front with no key in the front list (the Expert's
+moments + GT_DT_D). Each run is a freshly powered machine
 with random RAM (the seed), the Z80 at 3,579,545 Hz, unthrottled.
 
 **The bonus round (F6, 2026-11-18).** Round 3, the shooting bonus round (msx/far9.asm), now comes between map 2 and
@@ -956,3 +961,28 @@ checks every dump against tests/v9k_model.py's pictures (drawn from the scene de
 not from the renderer), the command engine's copy, and the negative controls. A new reference run's fixtures:
 `python3 tools/v9990screen.py --fixture OUT/dumps/v_k0_fNNNN tests/data/v9k/v_k0_fNNNN.json.gz` (the bytes the
 picture reads, a few KB), which `make test` checks with no openMSX.
+### The V9990 edition's start-up (D1, 2026-12-01)
+
+Release 1.0.1 of the MSX2 edition fixed two start-up faults that this edition shares (docs/M1F500.md, docs/M2MFR.md):
+a disk ROM that the BIOS starts before the game (its H.TIMI hook on the game's RAM; its RAM search writing the game's
+6000h bank register, 711Ch) and the MegaFlashROM SCC+ SD's OPFXSD 1.18, which loads 255 of a 2 MiB ROM's 256 banks.
+`tools/v9k/startup.tcl` runs a game ROM on the turbo R's set-ups, each with the gfx9000 and the moonsound, on fresh
+machines with random RAM; `tools/v9k/startup.py` judges its log (its docstring and the Tcl file's header are the manual):
+
+- `a` the disk-first set-up, the turbo R's form of set-up `d` (tools/gate/v9k.tcl GT_V9D,
+  `Panasonic_FS-A1GT+gfx9000+moonsound+@DDX_3.0` wherever a job takes a machine): the DDX 3.0 in slot 1, the ROM in slot 2;
+- `b` a slot expander in slot 1: the DDX 3.0 in subslot 1-0, the ROM in 1-1;
+- `c` the MegaFlashROM SCC+ SD flashed by its ROM disk's OPFXSD 1.18 (`su_flash`, M2MFR's way);
+- `p` the ROM alone in slot 1.
+
+A run is idle (90 s: at its end IM 2, SP in CFxxh, the V9990's frames moving) or played (the shooting walk, 75 s: map 1
+with IM 2 from init + 20 s, a V9990 dump at 60 s to look at); the BIOS hooks entered after init are counted. Release
+1.0.0's start-up (main before D1, 8ac44a1) freezes on `a`: the control.
+
+    source {<checkout>/tools/v9k/startup.tcl}
+    su_init {OUT}
+    set jobs [list [list ai Panasonic_FS-A1GT [su_set a {ROM}] 2 idle 502 {LABELS}] \
+                   [list cp Panasonic_FS-A1GT [su_set c] {1 0} play 510 {LABELS}]]
+    su_flash Gradiente_Expert20 {OUT/sd.img} {DIR} {opfxsd rom.rom} [list su_run $jobs]    ;# DIR holds ROM.ROM
+    python3 tools/v9k/startup.py OUT/su_log.txt
+

@@ -44,14 +44,26 @@ proc rg_fresh {machine rom {script ""}} {
     set ::pause on
     after realtime 0.1 [list rg_fresh_go $machine $rom $script]
 }
+# MACHINE+EXT+...: openMSX's machine, its extensions (ext, the first free slot each) and the ROM in slot 1.
+# (M1F500b, D1) An extension written @EXT goes into slot 1 and the ROM into slot 2, so that the BIOS starts the
+# extension's ROM first: the disk-first set-up, a disk ROM that hooks H.TIMI and looks for RAM in every slot's page 1
+# before the game starts (the Sony HB-F500P's case). Upstream's Gradiente_Expert20+DDX_3.0 is Gradiente_Expert20+@DDX_3.0
+# here; the turbo R's form: Panasonic_FS-A1GT+gfx9000+moonsound+@DDX_3.0 (tools/gate/v9k.tcl GT_V9D)
 proc rg_fresh_go {machine rom script} {
     set exts [lassign [split $machine +] base]
     if {[catch {machine $base} err]} {
         set ::rg_error $err
         return
     }
-    carta insert $rom -romtype KonamiSCC
+    set first [lsearch -inline -glob $exts @*]
+    if {$first ne ""} {
+        exta [string range $first 1 end]
+        cartb insert $rom -romtype KonamiSCC
+    } else {
+        carta insert $rom -romtype KonamiSCC
+    }
     foreach e $exts {
+        if {[string index $e 0] eq "@"} continue
         if {[catch {ext $e} err]} {
             set ::rg_error "ext $e: $err"
             return
