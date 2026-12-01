@@ -1453,8 +1453,8 @@ xs_turn:                        ; (K2a) a crowd slot free: the street queue's he
         ld c,0                  ; street thug $2B, the arcade's first free object of 30 (not map 2's van children,
         call spq_of             ; records 68 on: the street slot's, msx/van.asm); (K2b) or a street walker $01 or
         ld a,(hl)               ; the bald thrower $1D (their ledge variants, $01 4 and $1D 2, queue up high and
-                                ; never come here); any other waits for the street slot (the motorcycle $05: the
-                                ; bike's actor 0; the type bank's types: their slot bits and the hostage's slot H)
+                                ; never come here); (K3l) or the motorcycle $05; any other waits for the street slot
+                                ; (the type bank's types: their slot bits and the hostage's slot H)
         or a
         ret z
         inc hl
@@ -1479,7 +1479,10 @@ xs_t1:
         cp 001h
         jr z,xs_t2
         cp 01Dh
-        ret nz
+        jr z,xs_t2
+        cp 005h                 ; (K3l) the motorcycle $05 too: the arcade's first free object takes it at once (it
+        ret nz                  ; waited for the street slot's thug: K3j's course, 87 ticks late; its V9958 drawing,
+                                ; bikevdp's actor 0, is not the V9990's picture)
 xs_t2:
         ld c,0
         jp spt_q

@@ -24,7 +24,7 @@ Step: K2a = done here; K2b = the next step. File and label give where the cap li
 
 | # | Cap or compromise | Where | v1.0.0 | The arcade (V/I, source) | Plan | Step |
 |---|---|---|---|---|---|---|
-| 1 | **One street slot** | msx/enemies.asm en_update (slots 0-1, eu_slot), sp_slot (C = 0), spq_of; msx/budget.asm's header (two slots) | one street walker at a time; the others wait in the street queue | obj_spawn ($2822) puts each record in the first free object of 30 ($FF8FC8-$FF9837), and drops it when none is free (V: ARCADE_ANALYSIS.md, "Spawns, objects, hits") | crowd slots (section 2) | **K2a for $2B on maps 1-2; K2b for $01 and $1D there**; the motorcycle $05, the type bank's types ($06, $09, $03 with $04) and maps 3-7 next |
+| 1 | **One street slot** | msx/enemies.asm en_update (slots 0-1, eu_slot), sp_slot (C = 0), spq_of; msx/budget.asm's header (two slots) | one street walker at a time; the others wait in the street queue | obj_spawn ($2822) puts each record in the first free object of 30 ($FF8FC8-$FF9837), and drops it when none is free (V: ARCADE_ANALYSIS.md, "Spawns, objects, hits") | crowd slots (section 2) | **K2a for $2B on maps 1-2; K2b for $01 and $1D there; K3l for the motorcycle $05 (map 1)**; the type bank's types ($06, $09, $03 with $04) and maps 3-7 next |
 | 2 | The street queue's drops | msx/ram.inc SP_WAIT 8; msx/enemies.asm sq_push (full: the oldest dropped), sp_turn with q_exp (msx/ram2.asm: dropped once the camera has moved 256 px) | records lost while they wait | none: no queue (V, as row 1) | gone once every street type has a crowd slot | K2b |
 | 3 | The up-high sprite slot (slot 1) | msx/enemies.asm sp_slot (sps2: $01 variant 4, $1D variant 2) | one at a time | no limit of its own (30 objects; V, row 1) | crowd slots | K2b |
 | 4 | The types sp_slot passes over | msx/enemies.asm sp_slot, ty_q_x / ty_has (the map's type bank) | a type that neither the fixed code nor the map's bank plays is dropped | every record spawns (V, row 1); on map 1's MAME walk, 8 $0E, 2 $1E and one $07 spawned, against one $0E in the port (V, section 3) | list them by map (tools/spawnlist.py --stage N, its PORTED column) and port them | K2b |
@@ -144,7 +144,8 @@ there are the course's.
 **The differences that remain, and their causes:**
 - **$2B: none.** 22 of 22 on map 1 and 4 of 4 on map 2. Map 1's six crowd slots were all in use at times, so XS_N1 is
   a cap of its own until the room of section 2 comes.
-- **$01, $1D, $03 with $04, $09, $05:** still one at a time in the street slot (rows 1 and 18-19). Map 2's $01: 3
+- **$01, $1D, $03 with $04, $09, $05:** still one at a time in the street slot (rows 1 and 18-19). (K3l: $05 takes a
+  free crowd slot at once since 2026-12-01: on K3j's course it waited 87 ticks behind the street slot's thug.) Map 2's $01: 3
   against 7.
 - **$02:** 9 against 17 on map 1. The causes are the field slots' turns and RP_N (rows 5-6), and the courses' length
   (MAME's pilot stays 4,000 ticks; each kill brings a replacement).
@@ -188,7 +189,8 @@ section 2). k1bfit's "enemies live" column counts slots 0-6 only, so its fit doe
 ## 6. Left for K2b
 1. RAM for 30 objects and 20 projectiles (section 2, way (b) or (a)), then EB_N 20 and the crowd counts beyond
    XS_N1 6 and XS_N2 9.
-2. (K2b: $01 and $1D done.) Crowd slots for the motorcycle $05, the type bank's types and the up-high ones. Each one's coupling: the hostage's slot H, the van's
+2. (K2b: $01 and $1D done; K3l: $05 done, xs_turn; its V9958 drawing, bikevdp's actor 0, stays the street slot's.)
+   Crowd slots for the type bank's types and the up-high ones. Each one's coupling: the hostage's slot H, the van's
    passenger (en_step at cur_slot 0), the bike's actor 0 (msx/bikevdp.asm), the type bank's slot bits
    (msx/far6.asm:963), weapon 2's marks.
 3. The gunmen up high without the field slots' turns and with RP_N's replacements whole (K2b: on map 1 they already
