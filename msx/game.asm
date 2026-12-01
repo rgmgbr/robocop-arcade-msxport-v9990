@@ -72,15 +72,18 @@ init:
                                 ; fixed code's second half, hud_update and time_init, read as bank 0's bytes:
                                 ; game_init came back before isr_install, a black screen). This code runs in
                                 ; 4000h-5FFFh, the BIOS having found bank 0 there; 8000h and A000h below
-        ld a,0C9h               ; (M1F500) the BIOS's interrupt hooks made RET before the game takes page 3's
-        ld (H_KEYI),a           ; RAM (C000h-F37Fh, zeroed at restart): a ROM the BIOS started before this one
-        ld (H_TIMI),a           ; (a lower slot: the Sony HB-F500P's disk drive at 0-1) keeps its work area
-        ld (H_KEYC),a           ; there and hooks H.TIMI, and the front's IM 1 phases (the BIOS's routine)
-                                ; would run it on our bytes (H.KEYC: its key scan, on a key's change). The
-                                ; game returns to no ROM, and from game_init on its own IM 2 routine takes
-                                ; the interrupts. The BIOS calls it makes: ENASLT, RSLREG and CHGCPU call no
-                                ; hook; INITXT and CHPUT (msx/guard.asm's message) run before restart wipes
-                                ; any ROM's work area
+        ld hl,H_KEYI            ; (M1F500, D1) the BIOS's hooks from H.KEYI to H.KEYC (FD9Ah-FDD0h) made RET
+        ld de,H_KEYI+1          ; before the game takes page 3's RAM (C000h-F37Fh, zeroed at restart): a ROM the
+        ld bc,H_KEYC+4-H_KEYI   ; BIOS started before this one (a lower slot: the Sony HB-F500P's disk drive at
+        ld (hl),0C9h            ; 0-1, a disk interface in slot 1) keeps its work area there and hooks H.TIMI,
+        ldir                    ; and the BIOS would run it on our bytes: the front's IM 1 phases (H.KEYI,
+                                ; H.TIMI; H.KEYC: its key scan, on a key's change) and, in this edition, the
+                                ; V9958's message that msx/v9k/v9boot.asm v9b_boot prints after restart's wipe
+                                ; (INITXT and CHPUT: H.CHPU, H.DSPC, H.ERAC, H.DSPF, H.ERAF, H.TOTX, H.INIP; upstream
+                                ; makes only H.KEYI, H.TIMI and H.KEYC RET, its messages coming before the wipe).
+                                ; The game returns to no ROM, and from game_init on its own IM 2 routine takes the
+                                ; interrupts (the V9990's and the V9958's, msx/gameinit_far.asm isr_install). The
+                                ; other BIOS calls it makes, ENASLT, RSLREG and CHGCPU, call no hook
         call page2_rom
         ld a,2                  ; (M1F500b) 8000h and A000h on banks 2 and 3, as at power-on, now that page 2
         ld (BANK_8000),a        ; is the cartridge's (the same disk ROM may have written there too)
