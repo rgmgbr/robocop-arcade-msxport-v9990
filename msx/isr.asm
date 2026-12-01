@@ -146,6 +146,14 @@ vh_applied:                     ; (the checks' breakpoint: a tick's display is n
         ld (flip_wait),a
 iv_clock:                       ; (TM1: the TIME counts logic ticks now: msx/frame.asm tk_go, msx/hud.asm hud_clock)
         pop de
+        if V9K                  ; (RH2, F2) inside the V9990's blank work (msx/v9k/v9r.asm v9_irq, V9_BUSY bit 0): the
+        ld a,(V9_BUSY)          ; music after it (bit 7: due; v9_irq calls snd_isr at its end), so that the sprite
+        or a                    ; table, the columns and the overlays keep to the blank (a tune's notes on the OPL4
+        jr z,snd_isr            ; took 55 lines there)
+        ld a,081h
+        ld (V9_BUSY),a
+        ret
+        endif
 snd_isr:                        ; the music (msx/sound.asm in bank SND_BANK at 8000h, the SCC's
         ld hl,(sh_8)            ; registers at 9800h with it), then the main program's banks back.
         push hl                 ; It runs with interrupts on (up to 90 lines at a tune's notes): the

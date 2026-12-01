@@ -94,11 +94,22 @@ okl_wr:                         ; the wave part's register D = E (BC, DE, HL kep
         call okl_bz
         ld a,e
         out (07Fh),a
-okl_bz:
+okl_bz:                         ; (RH2, F4) BUSY polled for at most about 100 us (26 counts of the system timer, E6h)
         in a,(0C4h)
         rra
-        jr c,okl_bz
-        ex (sp),hl
+        jr nc,okb2
+        push bc
+        in a,(0E6h)
+        ld b,a
+okb1:   in a,(0C4h)
+        rra
+        jr nc,okb0
+        in a,(0E6h)
+        sub b
+        cp 26
+        jr c,okb1
+okb0:   pop bc
+okb2:   ex (sp),hl
         ex (sp),hl
         ret
 okl_wd:                         ; E to the wave memory (register 6; its address goes on)
@@ -199,6 +210,9 @@ okl4:
         ld (BANK_8000),a        ; (from here the rows are not mapped: IX not read again)
         ld c,07Fh
 okl5:
+        in a,(0C4h)             ; (RH2, F5) BUSY before every byte: the datasheet's 88 master clocks (2.6 us) between
+        rra                     ; the wave part's writes hold whatever this loop's pace (3.2 us a byte from the ROM in
+        call c,okl_bz           ; openMSX, which never shows BUSY), with okl_bz's deadline while it stays set
         outi
         ld a,h
         cp 097h

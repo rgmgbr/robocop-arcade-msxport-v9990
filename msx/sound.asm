@@ -36,9 +36,17 @@
         org SND_AT
 j_snd_tick:  jp x_snd_tick
 j_snd_init:  jp x_snd_init
+        if V9K
+j_pcm_vbl:   jp w_pcm_vbl        ; (RH2, F2) the refills with the V9990's interrupts on (rfi_on)
+        else
 j_pcm_vbl:   jp x_pcm_vbl
+        endif
 j_pcm_line:  jp x_pcm_line
+        if V9K
+j_pcm_split: jp w_pcm_split
+        else
 j_pcm_split: jp x_pcm_split
+        endif
 j_en_snd:    jp x_en_snd
 j_pcm_front: jp x_pcm_front
 j_opl_res:   jp x_opl_res        ; (S1ab, msx/opl4/player.asm)
@@ -1021,9 +1029,41 @@ x_pcm_line:                     ; (the front's line interrupt, msx/isr.asm pcm_f
         call pcm_sync
         pop ix
         jp sw_arm
+        if V9K
+rfi_on:                         ; (RH2, F2) a V9958 refill with the interrupts on, ISR_RAM's routine V9_GATE meanwhile
+        ld hl,(ISR_RAM+1)       ; (msx/v9k/v9boot.asm v9_gate): the V9990's interrupts reach its dispatcher, so the
+        ld (V9_NEST),hl         ; HUD's raster swaps keep their lines (the refills held them off up to 6.6 lines);
+        ld hl,V9_GATE           ; any other comes back with the interrupts off and waits for the refill's end. HL lost
+        ld (ISR_RAM+1),hl
+        ei
+        ret
+w_pcm_vbl:                      ; (RH2, F2) j_pcm_vbl's and j_pcm_split's refills (msx/isr.asm pcm_vbl_go, pcm_split_go)
+        call rfi_on
+        call x_pcm_vbl
+        jr rfi_off
+w_pcm_split:
+        call rfi_on
+        call x_pcm_split
+rfi_off:                        ; the interrupts off, ISR_RAM's routine back unless the refill set another (DE, HL lost)
+        di
+        ld hl,(ISR_RAM+1)
+        ld de,V9_GATE
+        or a
+        sbc hl,de
+        ret nz
+        ld hl,(V9_NEST)
+        ld (ISR_RAM+1),hl
+        ret
+        endif
 x_pcm_lf:                       ; (PACE1) PCM_ISR's own call (interrupts off, AF, BC, DE, HL kept there):
+        if V9K
+        call rfi_on             ; (RH2, F2) the refill with the V9990's interrupts on (msx/isr.asm)
+        endif
         ld a,(pcm_ev)           ; the refill, the switch's line (sw_arm's own first test inline), then the
         call pcm_sync           ; main program's banks back; pcm_sync keeps IX itself
+        if V9K
+        call rfi_off
+        endif
         ld a,(SW_DUE)
         or a
         call nz,sw_arm

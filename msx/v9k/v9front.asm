@@ -417,11 +417,18 @@ fv_busy:                        ; A bit 0: a command running
         in a,(V9P_STAT)
         and 1
         ret
-fv_wait:
+fv_wait:                        ; (RH2) CE polled for at most 65,536 reads (about 160 ms), as the renderer's waits
         push af
+        push de
+        ld de,0
 fvw1:   in a,(V9P_STAT)
         rrca
-        jr c,fvw1
+        jr nc,fvw2
+        dec de
+        ld a,d
+        or e
+        jr nz,fvw1
+fvw2:   pop de
         pop af
         ret
 fv_cmd:                         ; HL -> the V9938's R#32-R#46
