@@ -562,6 +562,7 @@ v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off
         ldir
         call v9b_ram0
         push af
+        call v9b_rclr           ; (K3v) the renderer's state for the round (msx/v9k/v9hud.asm)
         call V9R_AT+9           ; v9_round
         pop af
         out (0A8h),a
