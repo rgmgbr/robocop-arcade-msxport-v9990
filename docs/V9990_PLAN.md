@@ -440,3 +440,18 @@ trram.py) on the FS-A1GT+gfx9000.
   swaps clean on the bursts. No test ROM 8 was released.
 - **V [K4c], z80asm:** an `equ` whose expression names a label defined later (here an include's) evaluates to 0
   silently: v9k_scenes.inc is included first.
+
+
+### K4d: map 1's crowds on, (c) and (b) as the user chose; the crash (2026-12-01)
+
+Sources added by K4d: **[K4d]** build/archive/k4d/k4d.md; the runs SP/v9k/k4d_runs (gtL2, gtK2, gtI2, crash2-5).
+- **V [K4d], K4c's crash:** not the stack's depth: en_prep (msx/budget.asm, the V9958's budget, still run) overran e_tl's
+  16 pairs with the crowds on, then e_m, and wrote CUR_SW..SW_DUE; the VBL armed the V9958's second table, ISR_RAM jumped
+  to SW_RAM (empty on the R800), RST 38h's BIOS routine never cleared the V9990's interrupt and the nested interrupts
+  took the stack down. Fixed under V9K (appends capped, sw_arm a ret).
+- **V [K4d], (b) for props:** map 1's props (palettes 5, 6) in the scenes' fitted banks: 7.57 / 11.76 / 5.77 mean dE, 14.2 /
+  14.12 / 1.37 % over 15, lightness moved on 0.21 %: none holds, so map 1 keeps one bank and the props get (c).
+- **V [K4d], (c) with hysteresis:** 0 pictures with a line over 16 (GT lab 3,945 pictures, test 8 with keys 200 s and
+  idle 100 s); 22 and 35 leaves, 0 toggles, 12-25 pictures out (means 15.6 and 14.6); v9check 0 faults (150 dumps).
+- **V [K4d], the pace:** 16.8 pictures and 28.7 ticks a second (GT lab, 60-180 s; K4b's 18.0-18.2 and 29.0).
+- **I [K4d]:** the FS-A1ST was not run (its firmware is missing from the lane's profile).
