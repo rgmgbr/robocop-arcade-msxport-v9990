@@ -215,4 +215,8 @@ mn_pic:
 v9zero: ds 32,0                 ; to 0100h of its RAM segment, ran past 2000h (its tables' alignment) after K3r, K3s and K3t
 v9hsig: dw score,score+1,score+2,score+3,wp_cur,wp_ammo,t_min,t_sec,r_emax,r_energy,b_on,b_hp,b_step
 V9HSIG_N: equ ($-v9hsig)/2
+v9lmmm: dw 0, 0, 0, 0, 16, 16     ; (K3f, F16: msx/v9k/v9r.asm lmmm_t's room) LMMM in P1 (layer A's space: a line is 128
+        db 0, 0Ch               ; bytes): SX, SY, DX, DY, NX, NY, ARG, LOP (0Ch: WC = SC), the write mask, FC, BC, OP
+        dw 0FFFFh, 0, 0         ; (40h LMMM)
+        db 40h
         endif
