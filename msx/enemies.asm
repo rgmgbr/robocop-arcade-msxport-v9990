@@ -349,22 +349,19 @@ ets4:
         ret z
         jp en_death             ; (killed this tick: its death starts at once)
 
-en_slow:                        ; obj_run_c: the bounce loses 2 px a tick; through 0 it stops
-        ld hl,(en_bounce)
-        ld de,0200h
-        bit 7,h
-        jr nz,esl1
+en_slow:                        ; obj_run_c ($59CA): the bounce goes 2 px a tick towards 0. From above 0: past 0 (a
+        ld hl,(en_bounce)       ; borrow) it stops and its x speed with it; reaching 0 it keeps the speed, which
+        ld de,0200h             ; obj_after moves it by in that tick (a killed thug's flight: K3q). From below 0 it
+        bit 7,h                 ; only adds 2 (the clear after an overflow there never comes): the speed is kept,
+        jr nz,esl1              ; and past 0 the next tick's step from above stops it
         or a
         sbc hl,de
         jr nc,esl2
-        jr esl0
-esl1:
-        add hl,de
-        bit 7,h
-        jr nz,esl2
-esl0:
         ld hl,0
         ld (en_vx),hl
+        jr esl2
+esl1:
+        add hl,de
 esl2:
         ld (en_bounce),hl
         ret
@@ -1055,12 +1052,28 @@ ef1:
 ; The arcade sets MXC06's flash bit on the last pose's last ticks (+$30; MAME's object log: the dead
 ; thug's entries carry it): the chip then draws it every other video frame, a shimmer, not a blink.
 ; The port draws it steadily, as it is seen (the user, 2026-11-08: the arcade's enemies do not blink).
-en_death:                       ; obj_step6: it stands where it fell (a bounce still slides it); each pose
+en_death:                       ; obj_step6 ($4DAA): it stands where it fell (a bounce still slides it); each pose
         ld a,(en_type)          ; of its death script ($4FB8) for its ticks; then it goes (the bike: its
         cp 005h                 ; explosions, msx/bike.asm)
         jp z,bk_death
+        ld a,(en_air)           ; (K3q) in the air its first pose is held, no tick counted, for the types of $4F5C
+        or a                    ; ($01, $03, $09, $0F, $1D, $2B; MAME: a thug's frame 6, its tick 1, to his
+        jr z,ed_gnd             ; landing, even while he bounces), and it keeps its x speed (the hop's, MAME's +$0A
+        ld a,(en_dstep)         ; 3.0: the tick its bounce ends, obj_after moves it by that speed, en_slow); on the
+        dec a                   ; ground it has none
+        jr nz,ed_air
+        ld a,(en_type)
+        ld hl,ed_hold
+        ld bc,6
+        cpir
+        ret z
+        jr ed_air
+ed_hold:
+        db 001h,003h,009h,00Fh,01Dh,02Bh
+ed_gnd:
         ld hl,0
         ld (en_vx),hl
+ed_air:
         ld a,(en_dtick)
         or a
         jr nz,ed_dec

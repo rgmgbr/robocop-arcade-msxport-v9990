@@ -62,16 +62,11 @@ hop3:
         ret
 
 x_dh:                           ; (en_ai, a killed thug's or thrower's tick) in the air: its hop's x
-        ld a,(en_air)           ; speed, and its death script's pose held (+$1B FFh while +$2C: the
-        or a                    ; step's ticks count once it has landed)
+        ld a,(en_air)           ; speed (its first pose is held while it flies by msx/enemies.asm en_death,
+        or a                    ; obj_step6 $4DAA: K3q)
         ret z
         ld hl,(en_svx)
         ld (en_vx),hl
-        ld a,(en_dtick)
-        or a
-        ret z
-        inc a
-        ld (en_dtick),a
         ret
 
 x_dscr3:                        ; (en_death, A = its type) HL -> its death script: the street thug's,
