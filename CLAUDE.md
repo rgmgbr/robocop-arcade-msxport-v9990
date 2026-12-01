@@ -15,10 +15,15 @@ edition, including the two workspace rules the user set aside for it.
 - **The target: an MSX turbo R (its R800) with a V9990 at I/O 60h-6Fh, and nothing else.** No MSX2 or
   MSX2+ path and no V9938/V9958 drawing; the turbo R's own V9958 shows only a message. This is the
   user's exception to the workspace's "MSX2 baseline" rule, for this edition only.
-- **Tests in openMSX only.** The user owns no turbo R and no V9990, and real-hardware tests are out of the
-  project. The README and every release's notes say so plainly. The user validates candidates in their
+- **Our tests in openMSX only.** The user owns no turbo R and no V9990. The user validates candidates in their
   own openMSX (FS-A1GT with the gfx9000 extension). Because openMSX does not model the V9990's waits
-  and timing, the code follows the V9990's datasheet where openMSX would not need it.
+  and timing, the code follows the V9990's datasheet where openMSX would not need it, and the OPL4's
+  (YMF278B) likewise.
+- **Players with the real hardware** (the user, 2026-12-01): from the test ROM with map 1 complete and the front, the
+  user sends test ROMs to players who own a turbo R with a V9990 and an OPL4, to test on real hardware. Before such a
+  ROM goes out, its V9990, OPL4 and R800 accesses are reviewed against the datasheets, and its notes tell those
+  testers what to set up, what to look at and how to report. Until their reports come, the README and every
+  release's notes say "tested in emulation only".
 - **This repository** is the edition's own: github.com/rgmgbr/robocop-arcade-msxport-v9990, private until
   the user opens it. Never mix it with robocop-arcade-msxport.
 - **The HUD as in the arcade:** its layout and places over the play, in its own colours (raster palette swaps).
