@@ -570,7 +570,12 @@ def main(argv):
     v9h = bytes(head)
 
     # --- v9p: the patterns' images and the columns
-    fa = vram_image(L["front_pat"])
+    # (K3p) map 1's police car into layer A's patterns (tools/v9k/v9car.py): no sprite of it, its band's colours
+    import v9car
+    FP, FCOL, car_eq, car_rep = v9car.bake(L, S, info["car"], int(H["il"][1]), ROW0, (0x7C000 + ROW0 * 128) & 0xFFFF,
+                                           str(out / "car_layer_a.png"))
+    info["car_layer_a"] = car_rep
+    fa = vram_image(FP)
     ba = vram_image(L["back_pat"])
     pblob = bytearray()
 
@@ -588,7 +593,7 @@ def main(argv):
     colinfo = {}
     k = 0                                           # one stream: layer A's columns, then B's (index from BC_I0)
     c_bank0 = len(pblob) // BANK
-    for layer, cols, box in (("FC", L["front_cols"], L["front_box"]), ("BC", L["back_cols"], L["back_box"])):
+    for layer, cols, box in (("FC", FCOL, L["front_box"]), ("BC", L["back_cols"], L["back_box"])):
         c0 = int(box[0]) // 8
         r0 = ROW0 - int(box[1]) // 8
         lab[layer + "_B"], lab[layer + "_C0"], lab[layer + "_N"], lab[layer + "_I0"] = c_bank0, c0, cols.shape[0], k
@@ -624,12 +629,16 @@ def main(argv):
             f"V9_EBD_BASE: equ {ebd_base}", f"V9_EBF_BASE: equ {ebf_base}", f"V9_W1_BASE: equ {w1_base}", f"V9_CAR_BASE: equ {car_base}",
             f"V9_CAR_X0: equ {car_x0}", f"V9_CAR_X1: equ {car_x1}",
             f"V9_EXPL_BASE: equ {ety[0x0E][0]}", f"V9_BM_DX: equ {bm_dx}", f"V9_BM_DY: equ {bm_dy}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
+    inc += [f"V9_{k}: equ {v}" for k, v in car_eq.items()]
     for (g, w), i in gl_index.items():
         inc.append(f"GL_{g.upper()}_{w:04X}: equ {i}")
     (out / "v9h.bin").write_bytes(v9h)
     (out / "v9p.bin").write_bytes(v9p)
     for i, b in enumerate(cblobs):
         (out / f"v9c{i + 1}.bin").write_bytes(b)
+    for st in out.glob("v9c*.bin"):                # (K3p) no stale blob past this build's
+        if int(st.stem[3:]) > len(cblobs):
+            st.unlink()
     (out / "v9k.inc").write_text("\n".join(inc) + "\n")
     info.update(cells=ncell, records=len(recs), pictures=len(en_tab) + len(robo_tab) + len(body_tab),
                 head_bytes=len(v9h), patterns_cols_bytes=len(v9p), cell_bytes=128 * ncell, blocks=blocks,
