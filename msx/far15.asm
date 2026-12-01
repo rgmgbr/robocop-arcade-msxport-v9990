@@ -22,6 +22,7 @@
 ;   bt_entry  (msx/far3.asm x_front, the front's mode 4, its routine installed, page 1 black and shown, the
 ;             display still off) the name entry, then the palette black; back to FAR3
         include "main_labels.inc"
+        include "v9k/fvmac.inc"
         org FAR_AT
 j_bt_over:   jp x_bt_over
 j_bt_end:    jp x_bt_end
@@ -569,7 +570,7 @@ q15_bdo1:
         cp (hl)
         jr z,q15_bdo1
         ld bc,06201h            ; the display on
-        call wrreg
+        v_wrreg
         if BT_TUNE
         ld a,BT_TUNE            ; the entry's tune ($3D at $1DC04)
         ld (mus_q),a
@@ -825,11 +826,11 @@ q15_bvw3:
 bt_pal:                         ; HL -> 32 palette bytes
         di
         xor a
-        out (VDP_CTRL),a
+        v_oc
         ld a,080h+16
-        out (VDP_CTRL),a
+        v_oc
         ld bc,02000h+VDP_PAL
-        otir
+        v_otp
         ei
         ret
 bt_text:                        ; HL -> a text (FEh, its line, its column; glyphs; FFh) on page 1 at once
@@ -894,20 +895,20 @@ q15_bcx1:
         rlca
         and 3
         di
-        out (VDP_CTRL),a
+        v_oc
         ld a,08Eh
-        out (VDP_CTRL),a
+        v_oc
         ld a,l
-        out (VDP_CTRL),a
+        v_oc
         ld a,h
         and 03Fh
         or 040h
-        out (VDP_CTRL),a
+        v_oc
         ld b,4
         ld c,VDP_DATA
 q15_bcx2:
         ld a,(de)
-        out (c),a
+        v_ocd
         inc de
         djnz q15_bcx2
         ei
@@ -1108,7 +1109,7 @@ zj_vram:                        ; the VRAM's write address: the stream's base + 
         rlca
         and 3
         or b                    ; A = A16-A14
-        jp vram_ati
+        v_jvati
 
 zj_eos:                         ; a stream's end
         ld hl,ZJ_N
@@ -1173,7 +1174,7 @@ zu_lit:
         call zx_cnt
 zl1:
         ld a,(hl)
-        out (VDP_DATA),a
+        v_od
         ld (de),a
         inc e
         inc l
@@ -1295,7 +1296,7 @@ zc0:
         ld h,d
 zc1:
         ld a,(hl)
-        out (VDP_DATA),a
+        v_od
         ld (de),a
         inc l
         inc e
@@ -1362,7 +1363,7 @@ zr_tok:
         bit 5,h                 ; (the token the bank's last byte: its literals in the next bank)
         call nz,zr_bank
         ld c,VDP_DATA
-        otir
+        v_otd
         jp zr_tok
 zr_zero:
         sub 07Fh                ; 1-128 zeros
@@ -1376,7 +1377,7 @@ zr_zero:
         push hl
         ld hl,ZX_RING
         ld c,VDP_DATA
-        otir
+        v_otd
         pop hl
         jp zr_tok
 zr_skip:

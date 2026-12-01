@@ -17,6 +17,8 @@
         org FAR_AT
         jp v9b_boot             ; FAR_AT+0
         jp v9b_isr              ; FAR_AT+3
+        jp v9b_fend             ; FAR_AT+6 (K10a: msx/far3.asm fr_out, through fx_far)
+        jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -56,6 +58,7 @@ v9b_boot:                       ; (page 0's RAM only with the interrupts off: IM
         out (063h),a
         ld a,7
         out (066h),a
+        call v9b_fv             ; (K10a) the front's layer into RAM (restart's clear has passed)
         call v9b_ram0
         push af
         ld hl,(V9_MARK)
@@ -139,6 +142,408 @@ vb_w5:  djnz vb_w1
         pop af
         jp map8
 
+v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at FV_AT: the front's VDP layer
+        ld a,(sh_8)
+        push af
+        ld a,FAR32_BANK
+        call map8
+        ld hl,08000h
+        ld de,FV_AT
+        ld bc,FV_LEN
+        ldir
+        pop af
+        jp map8
+
+v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) the front's end: the V9990's frame
+        ld a,9                  ; interrupt off, then P1, the palettes and map 1's data again (v9_init: the front's
+        out (064h),a            ; pages, B1 at lines 0-1023, took the layers' patterns); back to FAR3
+        xor a
+        out (063h),a
+        ld a,7
+        out (066h),a
+        ld a,(sh_8)
+        push af
+        call v9b_ram0
+        push af
+        call V9R_AT             ; v9_init
+        pop af
+        out (0A8h),a
+        pop af
+        jp map8                 ; (fx_far maps FAR3 back)
+
+; --- (K10a) the round's opening on the V9990 (msx/game.asm after the first tick and its picture, asked with V9_HOLD
+; set: the display off at its upload; page 0 on its RAM as in play, IM 2, the interrupts on). The arcade (K3l; MAME's
+; frames 776-925 of a start with the coin at 200 and the start at 260, build/archive/k10a): PLAYER 1 READY? 777-849
+; (its green (34, 195, 90) and the edge (0, 123, 34), at its lines 104-127), black, the shutter's sound $30 at 859,
+; the shutter 861-919 over everything shown (the layers, the sprites, the HUD: every other line from the centre out, 4
+; a side the first frame and 2 more each frame after, then the lines in between), the round's tune at 922; the picture
+; it opens is the first tick's (stage_tune's step 0 runs before shutter_open). Here with release 1.0.0's times
+; (msx/far2.asm x_st_open: READY? 73 frames, 9, $30, 2, the shutter's 53, 3, the tune): the first tick's P1 picture
+; composed (vc_comp) into the bitmap C in B mode (BP6: 8 bits a pixel through the same 64 entries, so the raster
+; swaps keep its colours), READY? drawn into the shown bitmap D, then the shutter copies C's lines into D a V9990 frame
+; at a time (LMMM in its blank), and P1 shows the same picture again.
+VO_C:     equ 256               ; C's first line (B mode, 256 bytes a line: CPU 10000h, physical 8000h and 48000h) and
+VO_D:     equ 512               ; D's (CPU 20000h, physical 10000h and 50000h): clear of P1's data (layer A's patterns
+                                ; below 8000h, B's 40000h-41BFFh, the cells from 30000h, the names from 7C000h)
+VO_BLACK: equ 17                ; bank 1's entry 1: black in every band (K3p's backdrop)
+VO_G:     equ 62                ; READY?'s green and its edge: entries 62 and 63 meanwhile (put back after)
+VO_SEG:   equ 9                 ; the compositor's RAM segment (page 0 meanwhile; V9_SEG 8 is the renderer's)
+VC_LEN:   equ 0700h             ; its bytes (msx/v9k/v9comp.asm checks it)
+VO_RDY:   equ 3900h             ; v9_ready (VARS9): a picture waits for the blank
+VC_OUT:   equ 3600h             ; (page 0's RAM: COLQ, rebuilt every picture) the line composed
+VC_INFO:  equ 3D00h             ; (LINECNT, rebuilt every picture) its marks: 1 layer A's pixel, 2 a sprite's
+VC_V:     equ 3C00h             ; (CELLBUF, a HUD cell's upload) the variables:
+vc_y:     equ VC_V              ;   the line
+vc_ax:    equ VC_V+1            ;   words: layer A's x and y scroll, layer B's
+vc_ay:    equ VC_V+3
+vc_bx:    equ VC_V+5
+vc_by:    equ VC_V+7
+vc_bd:    equ VC_V+9            ;   the backdrop's entry (R#15)
+vc_sg:    equ VC_V+10           ;   the sprites' patterns' A18-A16 (R#25)
+vc_nv:    equ VC_V+11           ;   the line's sprites shown, the most it may show (16 less the disabled ones)
+vc_mx:    equ VC_V+12
+vc_vis:   equ VC_V+13           ;   16: their numbers
+vc_skip:  equ VC_V+29           ;   pixels of the first tile left out
+vc_lay:   equ VC_V+30           ;   0 layer B, 1 layer A
+vc_pl:    equ VC_V+31           ;   word: the pattern line's offset
+vc_nm:    equ VC_V+33           ;   word: the name row (A18-A16 7)
+vc_t:     equ VC_V+35           ;   the tile column; a sprite's line in it
+vc_dst:   equ VC_V+36           ;   word: OUT's next pixel
+vc_pn:    equ VC_V+38           ;   a sprite's pattern, attribute, level, palette bank
+vc_at:    equ VC_V+39
+vc_lv:    equ VC_V+40
+vc_bk:    equ VC_V+41
+vo_line:  equ VC_V+42           ;   the shutter's line and its lines a frame
+vo_n:     equ VC_V+43
+vo_t:     equ VC_V+44           ;   V9_VBL's last value
+vo_left:  equ VC_V+60           ;   the shutter's lines left a side
+vo_rg:    equ VC_V+45           ;   R#17-R#25 read (9)
+vo_pal:   equ VC_V+54           ;   entries 62-63 kept (6)
+vc_px:    equ VC_V+64           ;   16: a tile's or a sprite's pixels
+vo_cb:    equ VC_V+80           ;   21: a command (R#32-R#52)
+
+v9b_open:
+        ld a,(vbl_count)        ; 1. the first picture's upload (V9_HOLD: the display stays off), 60 frames at most
+        ld c,a
+        ld b,60
+vo1:    ld a,(VO_RDY)
+        or a
+        jr z,vo2
+        ld a,(vbl_count)
+        cp c
+        jr z,vo1
+        ld c,a
+        djnz vo1
+vo2:    call vo_comp            ; 2. composed into C
+        di                      ; 3. READY?: the V9990's interrupts off (no swap: READY?'s own two colours)
+        ld a,9
+        out (064h),a
+        xor a
+        out (063h),a
+        ld a,7
+        out (066h),a
+        ld a,17                 ; the picture's R#17-R#25 kept (P1 again after the shutter)
+        out (064h),a
+        ld hl,vo_rg
+        ld bc,9*256+063h
+        inir
+        ld a,14                 ; entries 62-63 kept, READY?'s colours there
+        out (064h),a
+        ld a,VO_G*4
+        out (063h),a
+        ld hl,vo_pal
+        ld bc,3*256+061h
+        inir
+        inc a                   ; (the pointer past the 4th byte: entry 63)
+        out (064h),a
+        ld a,14
+        out (064h),a
+        ld a,VO_G*4+4
+        out (063h),a
+        ld bc,3*256+061h
+        inir
+        ld a,14
+        out (064h),a
+        ld a,VO_G*4
+        out (063h),a
+        ld hl,vo_rdy
+        ld bc,6*256+061h
+        otir
+        ld hl,vo_rgb            ; B mode BP6 on D, the display off
+        ld a,6
+        out (064h),a
+        ld bc,3*256+063h
+        otir
+        ld a,17
+        out (064h),a
+        ld bc,4*256+063h
+        otir
+        ei
+        ld a,VO_BLACK
+        call vo_dclr
+        ld hl,tx_player1        ; (msx/far2.asm's texts, tools/msxfront.py: the arcade's glyphs, 4 bits a pixel; their
+        ld de,VO_D+75           ; lines here the arcade's 103 and 119 less 28: layout A's window)
+        call vo_text
+        ld hl,tx_ready
+        ld de,VO_D+91
+        call vo_text
+        ld b,0C2h               ; the display on (no cursor)
+        call vo_r8
+        ld b,73
+        call vo_wait
+        ld a,VO_BLACK           ; the texts away, the entries back, the V9990's interrupts (the swaps) on again
+        call vo_dclr
+        di
+        ld a,14
+        out (064h),a
+        ld a,VO_G*4
+        out (063h),a
+        ld hl,vo_pal
+        ld bc,3*256+061h
+        otir
+        ld a,14
+        out (064h),a
+        ld a,VO_G*4+4
+        out (063h),a
+        ld bc,3*256+061h
+        otir
+        ld a,7
+        out (066h),a
+        ld a,9
+        out (064h),a
+        ld a,3                  ; (IEV, IEH: msx/v9k/v9r.asm v9_round's)
+        out (063h),a
+        ei
+        ld b,9
+        call vo_wait
+        ld a,030h               ; the shutter's sound, the clock running (msx/far2.asm x_st_open)
+        call sfx
+        ld a,1
+        ld (t_run),a
+        ld b,2
+        call vo_wait
+        ld a,(V9_VBL)
+        ld (vo_t),a
+        ld c,91                 ; 4. the shutter: every other line from the arcade's centre out (its lines 119 and 120,
+        call vo_phase           ; the window's 91 and 92), then the lines between
+        call vo_frame
+        ld c,90
+        call vo_phase
+        call vo_frame           ; 5. P1 again in the V9990's blank: the same picture, the display on
+        di
+        ld hl,vo_rgp
+        ld a,6
+        out (064h),a
+        ld bc,3*256+063h
+        otir
+        ld a,17
+        out (064h),a
+        ld hl,vo_rg
+        ld bc,4*256+063h
+        otir
+        ei
+        xor a
+        ld (V9_HOLD),a
+        ld b,3
+        call vo_wait
+        ld a,(st_one)           ; map 1's tune now (msx/far2.asm x_st_open: stage_tune's step 2)
+        or a
+        jr z,vo9
+        ld a,(st_tune)
+        ld (mus_q),a
+vo9:    ret                     ; (fx_far maps the caller's bank back)
+vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
+vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
+        db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0
+vo_rgp: db 005h,000h,082h       ; R#6-R#8: P1 as msx/v9k/v9r.asm rg_p1, the display on
+
+vo_phase:                       ; C = the set's line above the centre: MAME's shutter, 4 lines a side the first frame, 2
+        ld a,c                  ; each after, 60 a side (the arcade's 240 lines: 29 frames), those outside layout A's
+        add a,32                ; window (the arcade's lines 28-239) left out; below the centre the line 183 - A
+        ld (vo_line),a          ; (vo_line: the line + 32)
+        ld a,60
+        ld (vo_left),a
+        ld a,4
+        ld (vo_n),a
+vop1:   call vo_frame
+        ld a,(vo_n)
+        ld b,a
+vop2:   ld a,(vo_left)
+        or a
+        ret z
+        dec a
+        ld (vo_left),a
+        push bc
+        ld a,(vo_line)
+        sub 32
+        call nc,vo_copy         ; (above the window: none)
+        ld a,(vo_line)
+        ld c,a
+        ld a,215
+        sub c                   ; (183 - the line)
+        cp 212
+        call c,vo_copy
+        pop bc
+        ld a,(vo_line)
+        sub 2
+        ld (vo_line),a
+        djnz vop2
+        ld a,2
+        ld (vo_n),a
+        jr vop1
+vo_frame:                       ; the V9990's next frame (V9_VBL, its VI: msx/v9k/v9r.asm v9_irq); 0.1 s at most
+        ld a,(vbl_count)
+        ld c,a
+        ld b,6
+vof1:   ld a,(V9_VBL)
+        ld hl,vo_t
+        cp (hl)
+        jr nz,vof2
+        ld a,(vbl_count)
+        cp c
+        jr z,vof1
+        ld c,a
+        djnz vof1
+        ld a,(V9_VBL)
+vof2:   ld (vo_t),a
+        ret
+vo_copy:                        ; A = a line: C's into D's (LMMM, B mode)
+        ld hl,vo_cb
+        ld b,21
+voc1:   ld (hl),0
+        inc hl
+        djnz voc1
+        ld l,a
+        ld h,VO_C/256
+        ld (vo_cb+2),hl         ; SY
+        ld h,VO_D/256
+        ld (vo_cb+6),hl         ; DY
+        ld a,1
+        ld (vo_cb+9),a          ; NX 256
+        ld (vo_cb+10),a         ; NY 1
+        ld a,40h
+        jr vo_go
+vo_dclr:                        ; D's 212 lines of the entry A (LMMV, B mode)
+        ld hl,vo_cb
+        ld b,21
+vod1:   ld (hl),0
+        inc hl
+        djnz vod1
+        ld (vo_cb+16),a         ; FC (8 bits: its byte twice)
+        ld (vo_cb+17),a
+        ld a,VO_D/256
+        ld (vo_cb+7),a          ; DY
+        ld a,1
+        ld (vo_cb+9),a
+        ld a,212
+        ld (vo_cb+10),a
+        ld a,20h
+vo_go:  ld (vo_cb+20),a         ; OP
+        ld a,0Ch
+        ld (vo_cb+13),a         ; LOP: the source
+        ld hl,0FFFFh
+        ld (vo_cb+14),hl        ; WM
+vog1:   in a,(065h)             ; (the engine idle)
+        rrca
+        jr c,vog1
+        di
+        ld a,32
+        out (064h),a
+        ld hl,vo_cb
+        ld bc,21*256+063h
+        otir
+        ei
+vog2:   in a,(065h)
+        rrca
+        jr c,vog2
+        ret
+vo_r8:  di                      ; R#8 = B
+        ld a,8
+        out (064h),a
+        ld a,b
+        out (063h),a
+        ei
+        ret
+vo_wait:                        ; B frames of vbl_count
+        ld a,(vbl_count)
+        ld c,a
+vow1:   ld a,(vbl_count)
+        cp c
+        jr z,vow1
+        djnz vo_wait
+        ret
+vo_text:                        ; HL -> a text (x / 2, its line, the bytes a row; 8 rows), DE = D's line for its first
+        ld c,(hl)               ; pens: 15 the green, 11 the edge, the rest black
+        inc hl
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,8
+vot1:   push af
+        push bc
+        push de
+        ld a,c                  ; the write address: line DE, x = 2 C (B mode: the V9990 maps it)
+        add a,a
+        di
+        push af
+        xor a
+        out (064h),a
+        pop af
+        out (063h),a
+        ld a,e
+        out (063h),a
+        ld a,d
+        out (063h),a
+        ei
+vot2:   ld a,(hl)
+        rrca
+        rrca
+        rrca
+        rrca
+        call vo_pen
+        ld a,(hl)
+        call vo_pen
+        inc hl
+        djnz vot2
+        pop de
+        inc de
+        pop bc
+        pop af
+        dec a
+        jr nz,vot1
+        ret
+vo_pen: and 0Fh
+        cp 15
+        ld e,VO_G
+        jr z,vop_o
+        cp 11
+        ld e,VO_G+1
+        jr z,vop_o
+        ld e,VO_BLACK
+vop_o:  ld a,e
+        out (060h),a
+        ret
+
+vo_comp:                        ; (K10a) the compositor (FAR33, msx/v9k/v9comp.asm) into the RAM's segment VO_SEG at page
+        di                      ; 0 (play's page 0 is the RAM's slot), run there with the interrupts off (no cartridge
+        ld a,(sh_8)             ; read on the R800: K10a's first build, run from this bank, took 4.9 s)
+        push af
+        ld a,FAR33_BANK
+        call map8
+        ld a,VO_SEG
+        out (0FCh),a
+        ld hl,08000h
+        ld de,0100h
+        ld bc,VC_LEN
+        ldir
+        call 0100h
+        ld a,8                  ; (V9_SEG: msx/v9k/v9boot.asm's page 0 segment)
+        out (0FCh),a
+        pop af
+        call map8
+        ei
+        ret
+
 vb_str: ld a,(hl)
         or a
         ret z
@@ -206,3 +611,5 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
         db "THE PICTURE IS ON THE V9990",13,10
         db "(GFX9000) OUTPUT.",13,10,13,10
         db "openMSX: set videosource + TAB",13,10,0
+
+        include "flow.inc"      ; (K10a) PLAYER 1, READY? (tools/msxfront.py, as msx/far2.asm)

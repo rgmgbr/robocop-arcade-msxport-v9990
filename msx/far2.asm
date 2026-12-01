@@ -251,7 +251,12 @@ x_flow_go:
         out (063h),a            ; over at 68.4 s: a reset, then the BIOS hung). R#9 = 0 and P#6's flags cleared first
         ld a,7
         out (066h),a
-        ld a,1
+        ld a,(flow)             ; (K10a) a game over: the front (the attract, as release 1.0.0 after its record);
+        cp FL_OVER              ; map 1's end: round 1 again (msx/rsclr_far.asm)
+        ld a,2
+        jr nz,xfg_v9
+        xor a
+xfg_v9:
         jp fx_restart_m
         endif
         ld a,(flow)
@@ -422,6 +427,12 @@ st_ready:                       ; PLAYER 1 READY? on page 0's black
         xor a
         jp txt_draw
 x_st_open:                      ; (after isr_install: READY? on screen)
+        if V9K                  ; (K10a) READY?, the shutter, their sound and the tune on the V9990 after the first tick
+        xor a                   ; (msx/game.asm, msx/v9k/v9boot.asm v9b_open)
+        ld (fx_wait),a
+        ld (fx_tmode),a
+        ret
+        endif
         ld b,73
         call fx_waitn
         call fx_tbase           ; the texts away (lines 90-113)
