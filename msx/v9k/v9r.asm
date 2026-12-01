@@ -752,7 +752,7 @@ vp1:    push ix
         xor a
         ld (nsat),a
         ld a,FAR30_BANK         ; (K3v) hud_build and hud_sprites (msx/v9k/v9hud.asm in FAR30; K3i: LINECNT is cleared in
-        ld hl,FAR_AT+12         ; hud_sprites' build only, its copy covers lines 0-211)
+        ld hl,FAR_AT+15         ; hud_sprites' build only, its copy covers lines 0-211)
         call fx_far
         xor a                   ; (K4c) the objects' marks (msx/v9k/v9ovf.asm): their classes
         ld (nobj),a

@@ -244,6 +244,18 @@ fxr1:
 ; --- the stage's end and the game over (the main loop, flow set): never returns
 x_flow_go:
         if V9K
+        ld a,(flow)             ; (K10b) a game over: release 1.0.0's fg_over on the V9990 (msx/v9k/v9boot.asm v9b_over:
+        cp FL_OVER              ; his last picture held, black, GAME OVER), then the record (msx/far15.asm bt_over: the
+        jr nz,xfg_v0            ; name entry when the score is at least the tenth's, then the attract)
+        ld a,4                  ; (the continue's tune, as release 1.0.0's)
+        ld (mus_q),a
+        ld a,FAR30_BANK
+        ld hl,FAR_AT+12
+        call fx_far
+        ld a,FAR15_BANK
+        ld hl,bt_over
+        jp kb_map
+xfg_v0:
         di                      ; (K3c, K3d) the V9990 test ROM: map 1 again after its end or a game over (msx/rsclr_far.asm:
         ld a,9                  ; a new game's round 1), through fx_restart_m's shutdown (the sound, the V9958's line
         out (064h),a            ; interrupt, IM 1). K3d: K3c jumped to restart in IM 2 with the V9990's interrupts on; the

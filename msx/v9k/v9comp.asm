@@ -31,7 +31,7 @@ vc_at:    equ VC_V+39
 vc_lv:    equ VC_V+40
 vc_bk:    equ VC_V+41
 vc_ln:    equ VC_V+42           ;   VC_LIST's length
-vo_rg:    equ VC_V+45           ;   R#17-R#25 read (9)
+vo_rg:    equ VC_V+45           ;   R#17-R#25, then R#15 (10: msx/v9k/v9boot.asm vo_cinit's)
 vc_px:    equ VC_V+64           ;   16: a tile's or a sprite's pixels
 vc_row:   equ VC_V+80           ;   the name row; the rows cached (B, A); the cache in use
 vc_rb:    equ VC_V+81
@@ -45,17 +45,14 @@ VC_NA:    equ 1580h             ; layer A's
 ; into C, a line at a time, by V9990PxConverter.cc's P1 rules (openMSX 22): layer B (bank 0; its pixel 0 the
 ; backdrop), layer A's pixels not 0 over it (bank 1: rg_p1's R#13), then the first 16 sprites of the line in table
 ; order (a disabled one counted, a sprite drawn where no sprite is yet: under a lower number; behind layer A's pixel
-; when its attribute's bit 5 is set). P1 mode: CPU addresses are the VRAM's; C's even pixels at 8000h + 128 x line,
-; its odd ones at 48000h + 128 x line (B mode's interleave, openMSX V9990VRAM transformBx).
-vc_comp:
-        ld a,17                 ; R#17-R#25, R#15
-        out (064h),a
-        ld hl,vo_rg
-        ld bc,9*256+063h
-        inir
-        ld a,15
-        out (064h),a
-        in a,(063h)
+; when its attribute's bit 5 is set). (K10b) Run while READY? shows, in B mode: the CPU's address A is the VRAM's byte
+; (A & 1) x 40000h + A / 2 (openMSX V9990VRAM transformBx), so each P1 byte read is every other byte of a run (vc_radr),
+; and C's line is the CPU's 10000h + 256 x line. vo_cinit puts the P1 picture's R#17-R#25 and R#15 in vo_rg first,
+; then calls vc_init; vo_cline calls vc_lines a line at a time (the interrupts on between).
+        jp vc_init              ; 0100h (msx/v9k/v9boot.asm vo_cinit)
+        jp vc_lines             ; 0103h (vo_cline)
+vc_init:
+        ld a,(vo_rg+9)          ; R#15
         and 03Fh
         ld (vc_bd),a
         ld hl,(vo_rg)           ; SCAY: R#17, R#18's bits 4-0
@@ -85,10 +82,15 @@ vc_comp:
         ld hl,0FE00h
         call vc_radr
         ld hl,VC_SAT
-        ld bc,0*256+060h
-        inir
-        ld b,500-256
-        inir
+        ld de,500
+vci1:   in a,(060h)
+        ld (hl),a
+        inc hl
+        in a,(060h)             ; (B mode: the other bank's byte between)
+        dec de
+        ld a,d
+        or e
+        jr nz,vci1
         ld hl,VC_SAT            ; the sprites any display line may show (Y 211-239 never: their 16 lines miss 0-211)
         ld de,VC_LIST
         ld bc,125*256+0
@@ -114,12 +116,17 @@ vpf3:   inc hl
         ld (vc_ra),a
         xor a
         ld (vc_y),a
-vcc1:   call vc_line
+        ret
+vc_lines:                       ; (K10b) B lines more at most: A = the lines done (212: all)
+vcc1:   push bc
+        call vc_line
+        pop bc
         ld a,(vc_y)
         inc a
         ld (vc_y),a
         cp 212
-        jr nz,vcc1
+        ret z
+        djnz vcc1
         ret
 vc_x:   and 7                   ; A = R#19 (or R#23), L = R#20 (or R#24): HL = (A & 7) + 8 x L, 9 bits
         ld h,0
@@ -149,28 +156,14 @@ vc_line:
         ld de,(vc_ax)
         call vc_layer
         call vc_sprites
-        ld a,(vc_y)             ; C's line: 8000h + 128 x line (even pixels), 48000h + the same (odd)
-        ld l,0
-        srl a
-        rr l
-        add a,VO_C/2
+        ld a,(vc_y)             ; C's line: the CPU's 10000h + 256 x line in B mode (VO_C's line 256 on)
         ld h,a
-        ld c,0
-        push hl
+        ld l,0
+        ld c,VO_C/256
         call vc_wadr
         ld hl,VC_OUT
-        call vc_half
-        pop hl
-        ld c,4
-        call vc_wadr
-        ld hl,VC_OUT+1
-vc_half:
-        ld b,128
-vch1:   ld a,(hl)
-        out (060h),a
-        inc hl
-        inc hl
-        djnz vch1
+        ld bc,0*256+060h
+        otir
         ret
 vc_layer:                       ; HL = the layer's y scroll, DE its x scroll; vc_lay 0 (B) or 1 (A)
         ld a,(vc_y)
@@ -226,8 +219,12 @@ vcl2b:  ld (vc_nc),bc
         push de
         call vc_radr
         ld hl,(vc_nc)
-        ld bc,128*256+060h
-        inir
+        ld b,128
+vcn1:   in a,(060h)
+        ld (hl),a
+        inc hl
+        in a,(060h)             ; (B mode: the other bank's byte between)
+        djnz vcn1
         pop de
 vcl2c:
         ld a,e                  ; x: the first tile's column, its pixels left out
@@ -293,6 +290,8 @@ vcl4:   call vc_radr
         ld b,4
 vcl5:   in a,(060h)
         ld c,a
+        in a,(060h)             ; (B mode: the other bank's byte between)
+        ld a,c
         rrca
         rrca
         rrca
@@ -470,6 +469,8 @@ vsp1:   push de
         ld b,8
 vsp2:   in a,(060h)
         ld c,a
+        in a,(060h)             ; (B mode: the other bank's byte between)
+        ld a,c
         rrca
         rrca
         rrca
@@ -520,10 +521,24 @@ vsp6:   inc hl
         inc de
         djnz vsp4
         ret
-vc_radr:                        ; C:H:L (A18-A16, A15-A8, A7-A0): the read address (the interrupts are off)
+vc_radr:                        ; C:H:L = a VRAM byte (A18-A16, A15-A8, A7-A0): its read address in B mode (K10b), the bank
+        ld a,c                  ; (A18) into A0 and the rest one bit up (the interrupts are off)
+        and 4
+        rrca
+        rrca
+        ld b,a
+        sla l
+        rl h
+        ld a,c
+        rla
+        and 7
+        ld c,a
+        ld a,l
+        or b
+        ld l,a
         ld a,3
         jr vca1
-vc_wadr:                        ; the write address
+vc_wadr:                        ; the write address (B mode: the CPU's own)
         xor a
 vca1:   out (064h),a
         ld a,l
@@ -536,6 +551,9 @@ vca1:   out (064h),a
 
         if (vc_px/256) != ((vc_px+15)/256)
         error "msx/v9k/v9comp.asm: vc_px across a 256-byte page"
+        endif
+        if vo_rg != 014ADh      ; (K10b: msx/v9k/v9boot.asm VC_PRM)
+        error "msx/v9k/v9comp.asm: vo_rg moved (msx/v9k/v9boot.asm VC_PRM)"
         endif
         if $ > 0100h+0700h
         error "msx/v9k/v9comp.asm: past VC_LEN (msx/v9k/v9boot.asm)"
