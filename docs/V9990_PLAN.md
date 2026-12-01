@@ -441,7 +441,6 @@ trram.py) on the FS-A1GT+gfx9000.
 - **V [K4c], z80asm:** an `equ` whose expression names a label defined later (here an include's) evaluates to 0
   silently: v9k_scenes.inc is included first.
 
-
 ### K4d: map 1's crowds on, (c) and (b) as the user chose; the crash (2026-12-01)
 
 Sources added by K4d: **[K4d]** build/archive/k4d/k4d.md; the runs SP/v9k/k4d_runs (gtL2, gtK2, gtI2, crash2-5).
@@ -964,3 +963,31 @@ Previews: build/v9k/previews_k3s (index.png; MAME left, the V9990 right).
   (v9check's tiles, 0 bad), no car sprite; I1 (no key from the reset, 92 s): IM 2, SP CFBDh, 2,427 ticks; the pace: L1 and
   L0 599 pictures in 20.0 s of play (29.9 a second); `make rom`, `make rom TAG=14` (code 16,064: 320 bytes free) and `make test` (187 tests, OK (skipped=16)) pass. The fixed code 15,993 of 16,384 (unchanged: K3s
   changed only FAR31's renderer). V9_TESTID 14.
+
+### K3t: map 1's police car with every colour of the arcade's; the traffic light's blink (2026-12-01)
+
+Sources: **[K3t]** build/archive/k3t/k3t.md; tools/v9k/v9car.py; runs SP/v9k/k3t_g (vC the user's scene, vI no key 92 s,
+vL the long course m1L with his energy held, dumps every 0.25 s from 100 s); MAME SP/v9k/k3t_mame (lt, lt2: taps on the
+palette RAM and both tile RAMs); SP/v9k/k3t_w (ways.py, carrun.py). Previews: build/v9k/previews_k3t (0_index_car.png).
+- **V [K3t], the reference:** the arcade's car drawn from its cells in MAME's palette (draw order as the list) equals
+  MAME's snapshot at tick 2 (camera 256) pixel for pixel; 21 colours (20 in 5 bits) over its 4 light phases, 7,976 px.
+- **V [K3t], the ways against it (mean dE, max, px over dE 5):** K3p (main) 4.15, 52.4, 2,482; (a1) 8 merges of the
+  band's scenery colours 0.79, 39.1, 94, but 35 % of the band's scenery pixels move (mean dE 14.7); (a2) 6 bands of 8
+  lines 1.53, 54.9, 623 (6 swaps a picture); (b) layer B, 15 fitted 0.66, 23.3, 78; (c) each pixel in the layer whose
+  bank holds its colour 0.59, 30.6, 6 (two colours, 6 px, to their nearest). Layer A is opaque over the whole window at
+  the car's cameras (256-400) and on lines 120-191; the back's columns 32-47 are never seen on the car's lines.
+- **V [K3t], (c) implemented (baf6a37):** bank 0's 15 entries (the swap at V9_CAR_IL, from SWRAM; the blank puts
+  1-3 back), layer A's black and entries 7, 15; layer B's x scroll = layer A's + 8 while the window shows the car
+  (obj_car), the body in the back's columns 33-42 (76 layer-B patterns), the light's names in both layers by phase.
+  vC: the car in every street picture (1,993 of 1,994 px exact), 13 sprites a line at most, v9_ovmax 0, v9check 0 (130);
+  vI: 2,427 ticks, IM 2, 29.97 pictures a second; renderer +1 byte.
+- **V [K3t], the traffic light:** no palette or tile write after the round's load (MAME taps, ticks 3-700). The red is
+  object $07 (obj_07 $8C0A): +$12 1<->2 every 16 ticks (+$1B), frame 1 cell $8B (palette 4, flipped) at (829, 289),
+  frame 2 none; spawn $DC48 at the trigger (815, 304): MAME's walk tick 253 (camera 560), lit 269-284, 301-316, ...
+  The port had no $07. Fixed (af86ca4): its bright core (16 of 32 px, all on the light's black) is layer A's entry 7
+  (free on the top band's lines map-wide), black or red (25) by the blank's last run, obj_lmp writing the red byte;
+  the light's foot (16 px of entry 7, lines 32-39) takes entry 10 (4, 6, 7). vL: v9check 0 picture faults (one dump
+  caught no frame), lit by (t + 3) & 16 in 23 of 24 dumps (one a picture late at a boundary).
+- **I [K3t], the lamp's phase:** the round's tick's, equal to MAME's when the lamp spawns at tick 253 modulo 32 (its
+  walk); vL spawned it at tick 142, 15 ticks off the arcade's rule. The exact rule (a tick kept at its trigger) needs
+  about 17 bytes: the renderer has 4 left (main had 36 before REMAP2's alignment; code end 1DDCh).
