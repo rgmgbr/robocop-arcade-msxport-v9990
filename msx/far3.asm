@@ -440,9 +440,9 @@ fr_out:
         ld a,SPR_BANK           ; (the SCC's registers away from B800h-BFFFh: the MSX Pico+)
         call map8
         if V9K                  ; (K10a) the V9990's frame interrupt off, then P1 and map 1's data again (the front's
-        ld a,FAR30_BANK         ; pages took its patterns): msx/v9k/v9boot.asm v9b_fend, back to FAR3
+        ld a,FAR30_BANK         ; pages took its patterns): msx/v9k/v9boot.asm v9b_fend (fx_far: FAR3 back)
         ld hl,FAR_AT+6
-        call kb_map
+        call fx_far
         endif
         im 1
         xor a
@@ -1525,16 +1525,6 @@ fisr_rom:                       ; (run at ISR_RAM) a line interrupt: the effects
         push bc
         push de
         push hl
-        if V9K                  ; (K10a) the V9990's frame first: the front's clock, the page it shows, the palette queued
-        in a,(066h)             ; (msx/v9k/v9front.asm fv_vbl); the V9958's frame keeps the sound and the effects' lines
-        rrca
-        jr nc,fis_58
-        ld a,1
-        out (066h),a
-        call FV_VBL
-        jr fis1
-fis_58:
-        endif
         ld a,1
         out (VDP_CTRL),a
         ld a,08Fh
@@ -1581,6 +1571,15 @@ fis2:
         call pcm_vbl_go
         call snd_isr
 fis1:
+        if V9K                  ; (K10a) the V9990's frame (its VI): the front's clock, the page it shows, the palette
+        in a,(066h)             ; queued (msx/v9k/v9front.asm fv_vbl); the V9958's frame keeps the sound and the effects'
+        rrca                    ; lines
+        jr nc,fis9
+        ld a,1
+        out (066h),a
+        call FV_VBL
+fis9:
+        endif
         pop hl
         pop de
         pop bc

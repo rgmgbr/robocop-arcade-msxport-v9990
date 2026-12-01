@@ -17,8 +17,8 @@
         org FAR_AT
         jp v9b_boot             ; FAR_AT+0
         jp v9b_isr              ; FAR_AT+3
-        jp v9b_fend             ; FAR_AT+6 (K10a: msx/far3.asm fr_out, through kb_map)
-        jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through kb_map)
+        jp v9b_fend             ; FAR_AT+6 (K10a: msx/far3.asm fr_out, through fx_far)
+        jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -169,9 +169,7 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
         pop af
         out (0A8h),a
         pop af
-        call map8
-        ld a,FAR3_BANK
-        jp mapa
+        jp map8                 ; (fx_far maps FAR3 back)
 
 ; --- (K10a) the round's opening on the V9990 (msx/game.asm after the first tick and its picture, asked with V9_HOLD
 ; set: the display off at its upload; page 0 on its RAM as in play, IM 2, the interrupts on). The arcade (K3l; MAME's
@@ -353,8 +351,7 @@ vo2:    call vo_comp            ; 2. composed into C
         jr z,vo9
         ld a,(st_tune)
         ld (mus_q),a
-vo9:    ld a,FAR2_BANK          ; (msx/game.asm: back after game_init's bank)
-        jp mapa
+vo9:    ret                     ; (fx_far maps the caller's bank back)
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
 vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
         db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0

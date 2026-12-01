@@ -148,7 +148,7 @@ rs_round:
         call picture            ; over it, its sound, the tune (msx/v9k/v9boot.asm v9b_open); the pace from its end
         ld a,FAR30_BANK
         ld hl,FAR_AT+9
-        call kb_map
+        call fx_far
         ld a,(V9_VBL)
         ld (last_tick),a
         endif
