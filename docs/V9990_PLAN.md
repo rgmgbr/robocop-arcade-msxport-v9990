@@ -625,6 +625,54 @@ a CHEAT=1 INVULN=1 lab of test 12 to ED-209's fight); previews build/v9k/preview
   restart; gtX 121); IM 2, SP CFABh-CFBFh at each run's end; a picture a tick (gtL: 30 ticks and 30 pictures a
   second at 20-22 s); `make rom TAG=12`, `make test` (187, OK, 16 skipped).
 
+### K3q: map 1 on the same keys toward the round's end: three shared-logic fixes, two caps found (2026-12-01)
+
+Sources added by K3q: **[K3q]** build/archive/k3q/k3q.md; the port replaying K3p's gtQ record (tools/gate/tr.tcl play
+mode, its first 2,700 ticks, his energy held at 40 at each tk_go: SP/v9k/k3q_g, runs trf1-trf3) against MAME on the
+same keys (SP/v9k/k3p_mame/q, POKE energy) with K3p's cmpq.py (the car $19 left out); REA (Ghidra) on task_19 $473C,
+obj_run_c $59CA, obj_after $76AE, obj_step6 $4DAA, t02_map1 $952A. Previews: build/v9k/previews_k3q (8 pairs,
+index.png; MAME left, the V9990 right).
+- **V [K3q], obj_run_c ($59CA):** task_19 runs it instead of the handler while +$32 is not 0 (K3p's I refuted: it never
+  runs the handler). From above 0 (subi.l #$20000, bcc) reaching 0 keeps +$0A, only a borrow past 0 clears both, and
+  obj_after ($76AE) moves the object by +$0A in that tick; from below 0 (addi.l #$20000, bvc) no overflow ever comes, so
+  the clear at $59DA never runs: the speed is kept, and past 0 the next tick's step from above clears both.
+- **V [K3q], obj_step6 ($4DAA):** a dying object at step 1 (+$18) of a type of $4F5C ($01, $03, $09, $0F, $1D, $2B) in the
+  air (+$2C) returns at once: its first pose held, no tick counted, +$0A kept; else +$0A cleared on the ground only, then
+  the count. MAME: the first punched thug's frame 6 (tick 1) from tick 29 to his landing at 51, bounce ticks too; frame 7
+  at 52-57, frame 8 at 58-74, gone at 75.
+- **V [K3q], tick 35 fixed (shared, 0655e1d):** en_death cleared en_vx every tick and x_dh gave it back only in ticks the
+  handler runs, so in the tick the bounce ended it moved 0; x_dh also held the second pose and the bounce ticks counted
+  (his body gone 5 ticks early, tick 70). Now en_slow is obj_run_c, en_death keeps en_vx in the air and holds the first
+  pose of $4F5C's types, x_dh only gives the speed back: every object equal to tick 197.
+- **V [K3q], tick 403 fixed (shared, 4ca3238):** t02_map1 ($952A) sets $FFB3CA bit 0 at the tick's end once cam x >= $34F
+  with $FFB3C6 bit 7 set (MAME line 403: sc 01, RoboCop and the objects moved in that tick); sg1 asked it after the tick's
+  camera_apply, a tick early. Now frame.asm gun_ask at tk_go's end, whatever his state: the draw spans 403-438 in both.
+- **V [K3q], tick 460 fixed (shared, d9d7abd):** MAME's gunman of record 19 (variant 2, x 1,087, 3 px right of the view) is
+  up at once and his fire count ($1E) runs from his spawn (his shot at 446); sp_turn's F8b rule (a gunman within 16 px
+  right of the view rises) made him rise for 8 ticks, his shot at 454. The rule now applies only when the camera has
+  moved since his record came into view: RoboCop equal to tick 562.
+- **V [K3q], tick 198 (objects), not fixed:** MAME spawns records 10 and 11 in one tick and shows 8 thugs $2B at once; the
+  port's street thugs have sprite slot 0 and map 1's 6 crowd slots (CC00h-CCF5h), 7, so record 11 waits in the queue. On
+  gtQ's course MAME shows at most 8 $2B, 11 street thugs ($2B, $01; tick 877) and 6 gunmen (686) at once. tools/ramlint.py
+  --free 1:41 finds only CFD3h-CFFFh on map 1: more crowd slots need RAM (a K2-like step).
+- **V [K3q], tick 563 (RoboCop), not fixed:** EB_N is 6 (eb_tab E480h, 16 bytes each, bcnt at E500h), the arcade's table 20;
+  MAME holds 7-8 bullets at 555-563 (12 at most on the course). The shot of tick 555 (from 1199, 378, down) finds the six
+  full, the port's next comes at 559, and MAME's hit at 563 does not happen. **I:** EB_N 8 would end at E500h if
+  E4E0h-E4FFh is free (not checked).
+- **V [K3q], not compared:** MAME's $07 (obj_07, record 12) at (824, 304) from tick 237 has no object in the port's slots; the
+  bike $05 is the port's own representation (tick 312: its wheels $0E 8 px apart in y). Not looked at.
+- **V [K3q], item 3:** the crates' explosion, ticks 528-540 (RoboCop equal there; run vC: gtQ's time keys, energy held, a
+  burst of 40 frames from 28.55 s): MAME's top crate ($0B) breaks at 531 and its explosion $0E (1232, 455) shows 531-541;
+  the port's crate does not break on those ticks: left (cause not looked at). The grenades (MAME 727), ED-209's bullets
+  (1,064 on) and explosion (2,540-2,597) and a spent shot's last picture come after the courses part: left.
+- **V [K3q], checks (ROM a5eec22c...):** v9check 0 faults (vU 130 dumps, vI 3; coherence 0: no blinking); at most 13
+  sprites a line (v9_ovmax 0, ov_pics 0); the police car's 727 grey pixels from tick 5 on (0 at tick 0, the black start);
+  no key 92 s: 2,427 ticks, IM 2, SP CFBFh; 29.97 ticks a second (30-91 s); `make rom`, `make rom TAG=14`, `make test`
+  (187, OK, 16 skipped); the fixed code 15,993 (391 free); V9_TESTID 14.
+- **I [K3q], robocop-arcade (the same shared code):** its same-logic refs would part on every course with a killed thug or
+  thrower (the first pose held to the landing, the body gone later), a bounce's end (its step; a thug bounced left keeps
+  his walk), map 1's gun draw (a tick later) and map 1's window gunmen just right of the view (up at once): its refs
+  are to be recorded again, with its own checks.
 ### K3p: map 1's police car in layer A, the fourth cell blob, the same keys to the end of map 1, the round's black start (2026-12-01)
 
 Sources added by K3p: **[K3p]** build/archive/k3p/k3p.md; tools/v9k/v9car.py; the runs SP/v9k/k3p_g (vU0 main 8ac44a1 and
