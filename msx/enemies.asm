@@ -685,6 +685,47 @@ fb2:
         ld (bx_a+5),a
         ret
 
+        if V9K
+pk_set:                         ; (K3k) his punch lands (obj_step4 $5570, solid_punch $1A618: punch_spark_at $5BBA):
+        push af                 ; the spark at his fist's box's centre 12 px further on his side, $FFB26D = $80
+        push bc
+        push de
+        push hl
+        ld a,(r_aim)
+        call fist_box
+        ld hl,(bx_a)
+        ld de,12
+        ld a,(r_aim)
+        bit 2,a
+        jr z,pks1
+        ld de,-12
+pks1:   add hl,de
+        ld (pk_x),hl
+        ld hl,(bx_a+2)
+        ld (pk_y),hl
+        ld a,80h
+        ld (pk_f),a
+        pop hl
+        pop de
+        pop bc
+        pop af
+        ret
+
+pk_tick:                        ; (K3k) player_spark $19260, in his task after his frame (before the objects' tick,
+        xor a                   ; which may land a punch for the next): while bit 7, shown and counted; gone at 4
+        ld (pk_vis),a
+        ld a,(pk_f)
+        bit 7,a
+        ret z
+        ld (pk_vis),a
+        inc a
+        bit 2,a
+        jr z,pkt1
+        xor a
+pkt1:   ld (pk_f),a
+        ret
+        endif
+
 robo_body:                      ; bx_a: his body ($C92E, task_08): in the air y - 32, 4 x 24; crouched
         ld hl,(rx)              ; y - 20, 4 x 20; else y - 26, 4 x 26
         ld (bx_a),hl
