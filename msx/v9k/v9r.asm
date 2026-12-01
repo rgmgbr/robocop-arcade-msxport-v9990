@@ -1798,9 +1798,9 @@ obj_boom:                       ; (K3f) the crates' explosion before ED-209 come
         cp 6
         ret nc
         push af
-        ld a,(VBM_YB)
-        ld l,a
-        ld h,0
+        ld a,(VBM_YB)           ; (K3s) its page line + 256: the world's y that anchor takes (it was drawn 256 lines
+        ld l,a                  ; up, off the window: no explosion showed, the crates' nor the grenade's)
+        ld h,1
         ld de,-V9_BM_DY
         add hl,de
         ex de,hl
@@ -2207,43 +2207,48 @@ car_lt: dw V9_CAR_P0,V9_CAR_P0+1,V9_CAR_P0+2,V9_CAR_P0+3        ; the light's ti
         dw V9_CAR_P0+8,V9_CAR_P0+9,V9_CAR_P0+10,V9_CAR_P0+11
         dw V9_CAR_P0+12,V9_CAR_P0+13,V9_CAR_P0+14,V9_CAR_P0+15
 
-obj_shots:                      ; RoboCop's shots (sh_tab: y, x on the V9958's sprite plane, pattern, kind)
-        ld ix,sh_tab
-        ld b,NSHOTS
+obj_shots:                      ; RoboCop's shots, from the logic's table (shots: code, x, y). (K3s) Not sh_tab: its rows
+        ld ix,shots             ; are the V9958's sprite plane's, built by rs_shots in robo_sprites, which this edition's
+        ld b,NSHOTS             ; picture (msx/frame.asm) never runs: they stayed 0, three shots at the window's corner
 osh1:   push bc
         ld a,(ix+0)
-        cp HIDE_Y
+        cp 0FFh                 ; (free)
         jr z,osh2
-        ld e,a                  ; the V9958's line y + 1 is raster y + 1 + VIEW_Y: the V9990's y + 1 + VIEW_Y - 36
+        ld l,(ix+2)             ; its place (x, y: the world's, as the bullets'), its picture centred on it; off the
+        ld h,(ix+3)             ; window by more than a cell: none (the arcade keeps a shot to camera + 304)
+        ld e,(ix+5)
+        ld d,(ix+6)
+        call anchor
+        ld de,16
+        add hl,de
+        ld a,h
+        or a
+        jr nz,osh2
+        ld hl,(ax16)
+        add hl,de
+        ld a,h
+        or a
+        jr z,osh4
+        dec a
+        jr nz,osh2
+        ld a,l
+        cp 32
+        jr nc,osh2
+osh4:   ld a,(ix+0)             ; its picture by the code (shot_kind3, as rs_shots' kind)
+        and 31
+        ld e,a
         ld d,0
-        ld hl,VIEW_Y-36+9
+        ld hl,shot_kind3
         add hl,de
-        ld (ay16),hl
-        ld l,(ix+1)
-        ld h,0
-        ld de,8
-        add hl,de
-        ld (ax16),hl
-        ld a,(ix+3)
+        ld a,(hl)
         cp 5
         jr nc,osh2
         ld l,a
         ld h,0
         ld de,V9_SH_BASE
         add hl,de
-        ld a,NSHOTS             ; (K3k) weapon 1's shots (codes 16-31: 16 + direction) in their own pictures
-        sub b                   ; ($150-$154, shot_frames $1583E[1]): the code of the shot this row shows
-        add a,a                 ; (rs_shots: row k of sh_tab is shots' slot k)
-        add a,a
-        add a,a
-        ld e,a
-        ld d,0
-        push hl
-        ld hl,shots
-        add hl,de
-        ld a,(hl)
-        pop hl
-        sub 16
+        ld a,(ix+0)             ; (K3k) weapon 1's shots (codes 16-31: 16 + direction) in their own pictures
+        sub 16                  ; ($150-$154, shot_frames $1583E[1])
         cp 16
         jr nc,osh3
         ld l,a
@@ -2251,7 +2256,7 @@ osh1:   push bc
         ld de,V9_W1_BASE
         add hl,de
 osh3:   call ent_rec
-osh2:   ld de,4
+osh2:   ld de,SHOT_LEN
         add ix,de
         pop bc
         djnz osh1
