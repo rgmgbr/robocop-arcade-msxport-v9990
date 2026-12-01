@@ -513,3 +513,8 @@ with lab keys, A every 5 s from 220 s). Previews: build/v9k/previews_k3j (index.
   faults; 340 s with keys (deaths at ED-209's fight, two new games, the round restarted), GT and ST: 9,477 ticks on
   both, v9check 29 and 8 dumps, 0 faults; gtS 28 dumps, 0 faults. ED-209 beaten and its retreat: K3i's labs on test
   10's code (test 11 differs by its number only).
+- **V [K3j], the user's list for map 1** (build/archive/k3j/USER_LIST_2026-12-01.md, found during the step): checked
+  only RoboCop's pistol shots walking and jumping, at the same camera on ticks 58-208 (MAME | port, 3x:
+  previews_k3j/shots.png): his frames, places and the shots' pictures match. **Not checked yet:** the other weapons and
+  aims, every enemy's bullets by angle (muzzle, first place, path), the bike's pictures and crash (it comes late in the
+  port, above), the explosions of every kind, the punch's spark, the grenades: each needs a MAME course to its moment.
