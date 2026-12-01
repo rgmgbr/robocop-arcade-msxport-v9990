@@ -1045,8 +1045,10 @@ V9MAP ?= $(BUILD)/v9k/map1_A
 V9STUBS := TITLE STORY BPP BPD FILM1 FILM2 BON END ED7 SM7 B6A B6C KD27 RBF TK27
 v9game: $(V9CAPSTAMP) $(if $(filter $(BUILD)/v9k/map1_%,$(V9MAP)),$(V9MAP)/v9win.stamp)
 	$(VPYTHON) -I tools/v9k/mkv9game.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(V9MAP) $(BUILD)/v9k/game
+	$(VPYTHON) -I tools/v9k/v9scenes.py $(V9MAP) $(BUILD)/v9k/game $(V9CAP) $(BUILD)/v9k/previews_k4c
 v9inc: v9game
 	@mkdir -p $(BUILD)/rom
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
+	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
