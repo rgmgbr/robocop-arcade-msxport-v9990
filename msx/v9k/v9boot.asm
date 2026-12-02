@@ -1,7 +1,7 @@
 ; msx/v9k/v9boot.asm (the far bank FAR30, mapped at A000h): the V9990 edition's start (K3c, the test ROM).
 ;
 ; - v9b_boot (msx/cold_far.asm x_vdp_tb, every restart, interrupts off): the V9990's interrupts off; at power-on (no
-;   mark in page 0's RAM) the V9990 looked for at 60h-6Fh (R#27 written and read back, msx/v9k/v9test.asm v9_probe):
+;   mark in page 0's RAM) the V9990 looked for at 60h-6Fh (TM1: 55h and AAh written into its VRAM and read back):
 ;   without one the V9958 says so and the machine stops; with one the V9958 says that the picture is on the V9990's
 ;   output (with the test ID) for two seconds. Then the renderer (FAR31, msx/v9k/v9r.asm, assembled at 0100h) is
 ;   copied into page 0's RAM (the RAM slot, mapper segment V9_SEG), where it runs with page 0 switched to it, and
@@ -66,11 +66,12 @@ v9b_boot:                       ; (page 0's RAM only with the interrupts off: IM
         ld a,7
         out (066h),a
         call v9b_fv             ; (K10a) the front's layer into RAM (restart's clear has passed)
-        ld a,25                 ; (RH2, F1) a restart keeps the renderer in RAM and the V9990's set-up only when the
-        out (064h),a            ; chip is as v9_init left it (R#25 0Ch; 00h after a reset of the chip or the machine,
-        in a,(063h)             ; whose RAM keeps the mark) and the mark is this ROM's: "V9" and the sum of this ROM's
-        cp 0Ch                  ; renderer (another ROM's, after a loader's restart that kept the RAM and the chip, is
-        jr nz,vb_first          ; copied again); else the power-on path: the probe, the message, the copy, v9_init
+        ld a,(v9_cold)          ; (RH2, F1; TM1) a restart keeps the renderer in RAM and the V9990's set-up only after
+        or a                    ; the game's own restart (v9_cold 0: msx/turbor.asm; 1 again after a power-on or a reset,
+        jr nz,vb_first          ; which reset the chip too; no V9990 register is read back: RH2's R#25 read was one) and
+                                ; when the mark is this ROM's: "V9" and the sum of this ROM's renderer (another ROM's,
+                                ; after a loader's restart that kept the RAM and the chip, is copied again); else the
+                                ; power-on path: the probe, the message, the copy, v9_init
         ld a,(sh_8)
         push af
         ld a,FAR31_BANK
@@ -106,16 +107,39 @@ vb_first:
         call vb_str
         jr vb_halt
 vb_tr:
-        ld a,27                 ; v9_probe
-        out (064h),a
-        ld a,05h
+        xor a                   ; (TM1) the V9990 looked for as a reference turbo R + V9990 game that runs on real
+        out (064h),a            ; hardware does it: two bytes written into its VRAM at 00000h and read back. No register
+        call vb_gap             ; is read back (RH2's R#27 probe was one: a re-creation of the chip may not return its
+        out (063h),a            ; registers). R#0-R#2: the write address 00000h. Each access a few us after the last,
+        call vb_gap             ; as at the Z80's pace (the R800 runs this; v9_init's patterns overwrite the two bytes)
         out (063h),a
-        ld a,27
+        call vb_gap
+        out (063h),a
+        call vb_gap
+        ld a,055h
+        out (060h),a
+        call vb_gap
+        cpl
+        out (060h),a
+        call vb_gap
+        ld a,3                  ; R#3-R#5: the read address 00000h
         out (064h),a
-        in a,(063h)
-        and 0Fh
-        cp 05h
+        call vb_gap
+        xor a
+        out (063h),a
+        call vb_gap
+        out (063h),a
+        call vb_gap
+        out (063h),a
+        call vb_gap
+        in a,(060h)
+        cp 055h
+        jr nz,vb_none
+        call vb_gap
+        in a,(060h)
+        cp 0AAh
         jr z,vb_found
+vb_none:
         call INITXT
         ld hl,s_none
         call vb_str
@@ -175,12 +199,21 @@ vb_w5:  djnz vb_w1
         ld (V9_MARK),hl
         call vb_stall           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
+        xor a                   ; (TM1) set up: the game's restarts keep it (msx/turbor.asm v9_cold, page 1's RAM copy)
+        ld (v9_cold),a
         pop af
         out (0A8h),a
         pop af
         jp map8
 
-vb_sum:                         ; (RH2, F1) DE = the sum of the renderer's V9R_LEN bytes from HL (two running byte sums,
+vb_gap:                         ; (TM1) about 5 us on the R800 (A and the flags kept): the detection's pace
+        push bc
+        ld b,8
+vbg1:   djnz vbg1
+        pop bc
+        ret
+
+vb_sum:                        ; (RH2, F1) DE = the sum of the renderer's V9R_LEN bytes from HL (two running byte sums,
         ld bc,V9R_LEN           ; Fletcher's: the order of the bytes counts)
         ld de,0
 vbs1:   ld a,(hl)
@@ -324,30 +357,26 @@ vo2:    di                      ; 2. READY? at once (K10b: the compose after it,
         out (063h),a
         ld a,7
         out (066h),a
-        ld a,15                 ; off (no swap: READY?'s own two colours); the picture's R#15 and R#17-R#25 kept (the
-        out (064h),a            ; compose's, P1 again after the shutter)
-        in a,(063h)
-        ld (vo_r15),a
-        ld a,17
-        out (064h),a
-        ld hl,vo_rg
-        ld bc,9*256+063h
-        inir
-        ld a,14                 ; entries 62-63 kept, READY?'s colours there
-        out (064h),a
-        ld a,VO_G*4
-        out (063h),a
-        ld hl,vo_pal
-        ld bc,3*256+061h
-        inir
-        inc a                   ; (the pointer past the 4th byte: entry 63)
-        out (064h),a
-        ld a,14
-        out (064h),a
-        ld a,VO_G*4+4
-        out (063h),a
-        ld bc,3*256+061h
-        inir
+        ld a,(v9_r15)           ; off (no swap: READY?'s own two colours). (TM1) The picture's R#15 and R#17-R#25 (the
+        ld (vo_r15),a           ; compose's, P1 again after the shutter) from the renderer's RAM, no register read back:
+        ld hl,vo_rgk            ; R#15 as v9_round or v9_irq last wrote it (v9_r15); R#17-R#25 P1's (v9_init's rg_p1:
+        ld de,vo_rg             ; nothing writes R#17, R#18, R#21, R#22 or R#25 in play) with the x scrolls the blank
+        ld bc,9                 ; wrote (nxreg: R#19, R#20, R#23, R#24)
+        ldir
+        ld hl,(nxreg)
+        ld (vo_rg+2),hl
+        ld hl,(nxreg+2)
+        ld (vo_rg+6),hl
+        ld a,(sh_8)             ; entries 62-63 kept, READY?'s colours there: (TM1) as v9_init loaded them, the head's
+        push af                 ; palette (no swap run and no scene's colours reach past entry 31), no palette read back
+        ld a,HEAD
+        call map8
+        ld hl,08000h+V9_PAL+3*VO_G
+        ld de,vo_pal
+        ld bc,6
+        ldir
+        pop af
+        call map8
         ld a,14
         out (064h),a
         ld a,VO_G*4
@@ -498,6 +527,8 @@ vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 19
 vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
         db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0
 vo_rgp: db 005h,000h,082h       ; R#6-R#8: P1 as msx/v9k/v9r.asm rg_p1, the display on
+vo_rgk: db V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, 0Ch
+                                ; (TM1) R#17-R#25 as msx/v9k/v9r.asm rg_p1 (the x scrolls from nxreg at v9b_open)
 
 vo_phase:                       ; C = the set's line above the centre: MAME's shutter, 4 lines a side the first frame, 2
         ld a,c                  ; each after, 60 a side (the arcade's 240 lines: 29 frames), those outside layout A's

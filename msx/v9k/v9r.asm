@@ -276,6 +276,7 @@ vr1:    push af
         out (V9_SEL),a
         ld a,17
         out (V9_REG),a
+        ld (v9_r15),a           ; (TM1) R#15 kept in RAM: msx/v9k/v9boot.asm v9b_open reads no register back
         ld a,V9_IL_MID
         call set_il
         ld a,12
@@ -693,6 +694,7 @@ vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put 
         out (V9_SEL),a
         xor a
         out (V9_REG),a
+        ld (v9_r15),a           ; (TM1) R#15 kept in RAM (v9b_open)
 vq_nd:
         ld a,3
         ld de,0FE00h

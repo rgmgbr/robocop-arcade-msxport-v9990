@@ -94,16 +94,16 @@ okl_wr:                         ; the wave part's register D = E (BC, DE, HL kep
         call okl_bz
         ld a,e
         out (07Fh),a
-okl_bz:                         ; (RH2, F4) BUSY polled for at most about 100 us (26 counts of the system timer, E6h)
-        in a,(0C4h)
-        rra
-        jr nc,okb2
+okl_bz:                         ; (RH2, F4) BUSY polled for at most about 100 us (26 counts of the system timer, E6h);
+        in a,(0C4h)             ; (TM1) BUSY and LD (bits 1-0), as player.asm's fm_bz
+        and 3
+        jr z,okb2
         push bc
         in a,(0E6h)
         ld b,a
 okb1:   in a,(0C4h)
-        rra
-        jr nc,okb0
+        and 3
+        jr z,okb0
         in a,(0E6h)
         sub b
         cp 26
