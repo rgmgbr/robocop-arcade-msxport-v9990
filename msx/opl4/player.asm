@@ -16,8 +16,8 @@
 ; The tick: the tune's ticks a VBL (x 4096, 60 or 50 Hz as RG9SAV says, as v1.0.0) through an accumulator,
 ; so the arcade's tempo is kept; a tick's writes at the VBL where it falls. The fade (MQ_FADE): v1.0.0's
 ; timing (FADE_T VBLs a step, silence at the 15th), each step adding the arcade's 2 to its carriers' TL
-; (operator 2 of every channel, as its driver does for $C2-$DE). The datasheet's waits: BUSY (status bit 0)
-; polled after every register select and write, and a few cycles more for an OPL3 (no BUSY flag).
+; (operator 2 of every channel, as its driver does for $C2-$DE). The datasheet's waits: BUSY and (TM1) LD (status
+; bits 1-0) polled after every register select and write, and a few cycles more for an OPL3 (no BUSY flag).
 
 FM_A:   equ 0C4h                ; bank 0's register select; read: the status (bit 0 BUSY, 1 LD; 7-5 IRQ, timers)
 FM_D:   equ 0C5h
@@ -68,14 +68,14 @@ fw1:
         pop bc
 fm_bz:                          ; BUSY polled, then a short wait (an OPL3 has no BUSY: 32 of its clocks). (RH2, F4) At
         call fm_st              ; most about 100 us (26 counts of the turbo R's system timer, E6h; a write takes 1.7-2.6
-        rra                     ; us): carry set when BUSY never cleared (oi_tst: no OPL there)
-        jr nc,fbz2
-        push bc
+        and 3                   ; us): carry set when BUSY never cleared (oi_tst: no OPL there). (TM1) BUSY and LD (bits
+        jr z,fbz2               ; 1-0) both, as a reference turbo R + V9990 + OPL4 game that runs on real hardware polls
+        push bc                 ; them before each access (an OPL3's bits 1-0 are 0)
         in a,(0E6h)
         ld b,a
 fbz1:   call fm_st
-        rra
-        jr nc,fbz0
+        and 3
+        jr z,fbz0
         in a,(0E6h)
         sub b
         cp 26
