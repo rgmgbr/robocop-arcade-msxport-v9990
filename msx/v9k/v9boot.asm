@@ -5,7 +5,9 @@
 ;   without one the V9958 says so and the machine stops; with one the V9958 says that the picture is on the V9990's
 ;   output (with the test ID) for two seconds. Then the renderer (FAR31, msx/v9k/v9r.asm, assembled at 0100h) is
 ;   copied into page 0's RAM (the RAM slot, mapper segment V9_SEG), where it runs with page 0 switched to it, and
-;   v9_init sets the V9990 up (P1, the palettes, map 1's patterns, the display off).
+;   v9_init sets the V9990 up (P1, the palettes, map 1's patterns, the display off). (TR1) Before that probe, the
+;   main BIOS's MSX version (002Dh): on anything but a turbo R (3) the machine's own VDP shows s_ntr (the edition's
+;   machine, the test ID) and the machine stops, the V9990 never probed.
 ; - v9b_isr (msx/gameinit_far.asm isr_install, every round, interrupts off): the IM 2 entry stub at V9_VEC x 257
 ;   (the table holds V9_VEC: the V9990's interrupts first, the game's routine at ISR_RAM otherwise) and the picture
 ;   stub at V9_PICSTUB (msx/frame.asm picture ends there: the V9990's picture, then show_set), both in page 3, then
@@ -30,6 +32,8 @@ V9_MARK:   equ 3FF0h
 VB_WRTVDP: equ 0047h            ; (the BIOS: B to register C, kept in its copies)
 VB_FILVRM: equ 0056h            ; (the BIOS: BC bytes A from VRAM HL)
 VB_TXTNAM: equ 0F3B3h           ; (the BIOS: SCREEN 0's name table)
+VB_MSXVER: equ 002Dh            ; (TR1: the main BIOS's MSX version: 0 MSX1, 1 MSX2, 2 MSX2+, 3 turbo R)
+VB_CHGCLR: equ 0062h            ; (TR1: the BIOS: R#7 from FORCLR and BAKCLR in SCREEN 0)
 VB_RG9SAV: equ 0FFE8h           ; (the BIOS's copy of R#9)            ; "V9" once the renderer is in page 0 (survives restart's clear of C000h-F37Fh)
 
 v9b_ram0:                       ; page 0 to the RAM's slot (3-x, the subslot page 3's) on segment V9_SEG: A = A8h's
@@ -93,6 +97,15 @@ vb_new:
         pop af
         out (0A8h),a            ; (the BIOS back in page 0)
 vb_first:
+        ld a,(VB_MSXVER)        ; (TR1) the machine first: the main BIOS's version byte read in page 0, which holds the
+        cp 3                    ; BIOS here (restart put slot 0 back; INITXT and CHPUT below are called there), as at
+        jr z,vb_tr              ; init (msx/turbor.asm cpu_detect). Anything but a turbo R (an MSX2 or MSX2+ with a
+        call INITXT             ; GFX9000 ran the game on its Z80 before, test ROM 18): s_ntr and the stop below, the
+        call VB_CHGCLR          ; V9990 never probed. CHGCLR: INITXT leaves R#7, and an MSX1's VDP (3-bit register
+        ld hl,s_ntr             ; numbers) takes x_vdp_detect's R#15 writes as R#7's, the last 0 (text and backdrop 0)
+        call vb_str
+        jr vb_halt
+vb_tr:
         ld a,27                 ; v9_probe
         out (064h),a
         ld a,05h
@@ -964,6 +977,18 @@ s_none: db "ROBOCOP V9990 EDITION",13,10,13,10
         db "NO V9990 (GFX9000) FOUND AT I/O 60H.",13,10
         db "THIS EDITION NEEDS AN MSX TURBO R",13,10
         db "WITH A V9990.",13,10,0
+s_ntr:  db "ROBOCOP V9990 EDITION",13,10,13,10       ; (TR1) anything but a turbo R
+        db "THIS EDITION NEEDS AN MSX TURBO R",13,10
+        db "WITH A V9990 (GFX9000) AT I/O 60H.",13,10
+        if V9_TESTID            ; the test ROM's number as s_v9k shows it (none in a release)
+        db 13,10
+        db "ROBOCOP V9K TEST"
+        if V9_TESTID > 9
+        db 030h+V9_TESTID/10
+        endif
+        db 030h+V9_TESTID-V9_TESTID/10*10,13,10
+        endif
+        db 0
 s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-bit name index wraps, rows 25-26
         if V9_TESTID            ; show indices 0-55 again. (K3r) The test ROM's number from V9_TESTID (msx/equ.inc), none
         db "ROBOCOP V9K TEST"   ; in a release (V9_TESTID 0)
