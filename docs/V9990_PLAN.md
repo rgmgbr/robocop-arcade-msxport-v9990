@@ -1349,3 +1349,73 @@ lab, 300 s). Previews: build/v9k/previews_k4f (1_user_spot_pair.png: K4e's befor
 - **I [K4f], not K4f's:** long1's dumps at the third pass's first pictures (250.0 s) had 426-448 keys of the sprites' store
   unlike the converter's (v9check's store), the picture right (RoboCop, a thug, the car): the store's reload after the
   round's opening, in progress.
+
+### K4g (2026-12-02): ED-209's fight within 16 sprites a line, its room kept ahead; test ROM 22
+
+Sources: **[K4g]** build/archive/k4g/k4g.md (the main checkout's); msx/v9k/v9gate.asm (g_edon, g_edadd, g_edsub, g_shsub,
+the static count and g_cert); tools/v9k/mkv9game.py (V9_EDENV); tools/v9k/k4g/k4g_go.tcl (K4f's run log plus, every 0.5 s,
+the spawner's three queues, their heads' waits and ED_PH), k4g_log.py and k4g_chain.tcl (runs one after another, each
+with a deadline). Runs (fresh machines + gfx9000 + moonsound, random power-on RAM, START at 10 s, the K-steps' walk from
+26 s): L1, L2 (the cheat lab CHEAT=1 INVULN=1 TAG=93 of this commit, FS-A1GT, seeds 45 and 46, 300 s: round 1 three
+times), L3 (the same on the FS-A1ST, seed 48); PG, PS (test ROM 22, normal play, FS-A1GT seed 41 and FS-A1ST seed 43,
+160 s); SP (test ROM 22, K4f's spot4: seed 41, the walk to 62 s, end 70 s); P21 (test ROM 21, PG's keys, 100 s); SN (L1's
+keys, dumps at rounds 2 and 3's openings); ID2, IS (test ROM 22, no key, 92 s, FS-A1GT seed 47 and FS-A1ST seed 49).
+- **V [K4g], ED-209's room** (V9_EDENV, made by mkv9game from the re-cut records): the most sprites its picture puts on a
+  line, by the line's dy from its feet, over its body's frames 1-8 and facings, its gun's frames 1-3 (at EDGUN) or none,
+  its smoke's 1-4 (at SMDY) or none, normal or flashing: 137 lines (dy -125 to +11; its feet on window line 187, ED_Y 479
+  less camyw 292); 12 at most (dy -92 to -80: body, gun, smoke); 6 on its legs' lines (dy -56 to +4), 7-8 at dy -44 to
+  -32 (the gun down); its top rows (dy -124 to -104) 0-4 without the smoke, 2-10 with it. Its shells: 3 in flight at
+  most (FUN_B772's volley of 3 every 64 ticks; MAME's capture of map 1, K3a, 9,000 ticks: 3 at most, in 1,816 ticks, and
+  3 on a line at most), on every line from dy -83 down (the gun's place y - 80 at most + 5, less 8: a cell centred; they
+  only fall).
+- **V [K4g], the gate with it:** from cam_x at CAM_MAX (camxw 1536, msx/ed209.asm et_wait: ED_PH 0 there) through ED_PH 1
+  and 2, until ED_PH 3 (gone), a head's lines count ED-209's room and 3 shells on the shells' lines, in place of its last
+  picture's entries (msx/v9k/v9r.asm marks them: g_eds-g_ede around obj_ed, g_ebs-g_ebe around obj_bullets; a bullet
+  object of type 5 there is a shell). They are counted first with the head's own cells and death room only (the static
+  count, no picture read): over 17 - margin there, the head is refused for good while the room is kept (g_cert: refused
+  again at once each tick, and tk_more draws no picture for it).
+- **V [K4g], why the street's walkers wait through the fight** (the reserve cannot hold them): on ED-209's legs' lines
+  (window lines 131-191) its picture puts 6 a line (7-8 where its gun points down) and its shells 3; the street's queue
+  keeps 6 free (K4f), so the lines may hold 10 before the walker, and a walker is 2 a line standing, 4 lying on its feet's
+  band. Even with no margin: 6 + 3 + RoboCop's 2 + a walker lying 4 = 15 on that band, 16 with RoboCop's wider legs, 17
+  with one bullet: no room can be promised there while ED-209 can fire. Every street walker is refused by the static
+  count while ED-209 is there; one comes as it leaves (ED_PH 3), the others stay queued as the stage ends. The gunmen up
+  high and the field's (queues 1 and 2) were not held in these runs.
+- **V [K4g], the long runs** (lines over 16 / characters left out / props left out / holds, their waits in ticks):
+  L1 0 / 0 / 0 / 50, 1-1,432 (mean 93.7); L2 the same as L1 (the seed changes only the power-on RAM, which the game clears);
+  L3 0 / 0 / 0 / 49, 1-1,432 (mean 95.6). The longest two (1,417 and 1,432 ticks, 49-50 s) are street walkers held
+  through ED-209's fights, coming as it left; without them the longest is 110. Queued at a fight's start: 7 street
+  walkers and 2 up high (waiting for the up-high slot, not the gate); at round 1's end 5 street walkers never came. K4f's
+  long2: 64 holds, 1-424, and 12 pictures with 17-18 a line.
+- **V [K4g], test ROM 22 in normal play:** PG (FS-A1GT) and PS (FS-A1ST) the same: 32 holds (1-106, mean 35.0), ED-209's
+  fight from 72.5 s (ED_PH 2) until RoboCop's last life ended at 87.5 s, a second game's fight from 137.5 s to the run's
+  end at 160 s: 0 lines over 16, 0 characters left out, IM 2, SP CF75-CFCD. P21 (test ROM 21, the same keys): 21 holds
+  (1-107), 0 over 16 in that run.
+- **V [K4g], the user's spot (SP):** 15 holds (1-76 ticks, mean 27.4; K4f's spot4 27.3), 7 at the cross street (cameras
+  589-989: 76, 1, 1, 42, 40, 13, 43; spot4 had 12 for the sixth), 0 lines over 16, 0 left out.
+- **V [K4g], pictures:** v9check 0 faults on SP's 7 dumps, PG's 6 play dumps (70-86 s, 5 in the fight), L1's 11 play
+  dumps (80-100 s, the first fight; 218-226 s, the second's end); PG's 90-s dump falls in the GAME OVER pause after the
+  play's last picture (87.5 s: 224 store keys unlike, no play picture), its later ones and L1's others in the rounds'
+  changes (no frame captured).
+- **V [K4g], pace** (pictures and logic ticks a second): the street (46-60 s) PG 29.14 (P21 29.21); SP 29.45 and 29.49
+  (46-70 s; spot4 29.49 and 29.53); ED-209's fight PG 28.92 (75-87 s; P21 27.50), L1 29.00 (75-90 s; K4f's long2 27.40).
+  The fight is faster: no walkers on the window, and the held head's answer kept.
+- **V [K4g], idle** (test ROM 22, no key from the reset, samples to 91.5 s): ID2 (FS-A1GT) IM 2, SP CF8D-CFC7; IS
+  (FS-A1ST) IM 2, SP CF93-CFC7; the front runs (the harness writes no result file at an idle run's end, as in K4f's
+  idle2: the chain's marker says so).
+- **V [K4g], K4f's store note:** SN, L1's keys, dumps every 0.1-0.4 s at rounds 2 and 3's openings: store_bad 416-448 in
+  the opening's pictures (camxw 0), 151 and 354 in the round's first picture (144.2 s and 244.0 s: npic 1, no tick yet),
+  0 from 1 s on (145.0, 147, 150, 245.0, 247, 250, 253, 255.5 s). The pictures are right (RoboCop, the police car, a thug:
+  SN/sheet.png): the known transient of M17 ("the opening's pictures and the round's first 0.4 s"), the store's reload
+  after the opening; its unlike keys are not used by the pictures shown.
+- **V [K4g], the rest of the never-held list:** the police car and the crates are props (class 2: (b) or (c) as before,
+  never a character's line); map 1 has no hostage ($03, $04 come on maps 2-7); the crates' explosion (V9_EXPL_BASE's 6
+  frames) is 3 a line at most (dy -47 to +8 from its place), only before ED-209 (ED_PH 0), in place of the crate it
+  breaks; his shots are 3 in flight at most, one cell each on his gun's line. Within the margins: none passed 16 in the
+  runs.
+- **V [K4g], test ROM 22:** build/rom/game_v9k_test22.rom of this commit (V9_TESTID 22), SHA-256
+  ec7229e0f5a6e69125b6fd163011e7f91fc3b0cdb28ee8ceb52ce0cdfc1cfa10; make rom, make rom TAG=22, make test: 187 tests OK
+  (16 skipped); its notes ("New since test 21"), Tcl and testers' notes in the clone's build/msx.
+- **I [K4g]:** the fight's crowd is smaller than the arcade's (its street walkers come after ED-209); the reserve covers
+  only the walkers that come from the camera at CAM_MAX on: walkers alive from before stay, and none passed 16 in these
+  runs. Later maps' ED-209s (maps 5-7) get their own steps.

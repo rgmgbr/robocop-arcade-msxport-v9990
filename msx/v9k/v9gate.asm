@@ -26,6 +26,13 @@
 ; - Never held (g_never): the motorcycle and its rider ($05); the hostage's taker and the hostage ($03, $04) and map 2's
 ;   van children (records 68 on), for the maps whose gates come later. RoboCop, his shots, ED-209, the police car, the
 ;   props, the crates' explosion and the boss's arrival never come through the queues, so the gate never sees them.
+; - (K4g) ED-209 and its shells: their room kept ahead (g_ed), from the camera it comes at until it is gone: the most its
+;   picture puts on each line (body, gun, smoke, any frame) and its 3 shells on every line a shell can fall through, in
+;   place of its last picture's entries. On its legs' lines that leaves no room for a street walker with the street's
+;   margin (6 + 3 shells + RoboCop's 2-3 over 16), so the street's walkers wait through its fight; the gunmen up high
+;   come as its top rows and smoke leave room. The rest of the never-held list grows a line by little: the police car
+;   and the crates are props ((b) or (c) as before), the crates' explosion is 3 a line at most in place of its crate,
+;   his shots 3 at most on his gun's line (within the margins); map 1 has no hostage.
 ; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
 ;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
 
@@ -85,10 +92,24 @@ gg1:    ld a,c                  ; B = the queue's bit
 gg1b:   rla
         djnz gg1b
         ld b,a
+        ld a,c
+        ld (g_q),a
         ld a,(g_ref)            ; its head refused in this tick already: it waits (NC)
         and b
         ret nz
+        ld a,(g_cert)           ; (K4g) its head refused for good while ED-209's room is kept (the static count, no
+        and b                   ; picture read: the same answer in every tick): it waits again at once
+        jr z,gg1d
         push bc
+        call g_edon
+        jp c,gg_no
+        pop bc
+        ld a,b                  ; (its room no longer kept: decided again)
+        cpl
+        ld hl,g_cert
+        and (hl)
+        ld (hl),a
+gg1d:   push bc
         call spq_of             ; HL -> the queue: count, head, records
         inc hl
         ld e,(hl)
@@ -165,25 +186,18 @@ gg3:    ld (hl),a
         call g_cells
         ld a,(g_ty)
         call g_feet
-        call g_lines            ; + the last picture's counts
+        call g_edon             ; (K4g) ED-209's room kept (never held: from the camera it comes at until it is gone):
+        jr nc,gg3a              ; its picture's most and its shells' on the head's lines first, the static count; over
+        call g_edadd            ; with it the head is refused for good (no picture read: tk_more draws none for it)
+        call g_over
+        jr c,gg_cert
+        call g_edsub            ; (then its last picture's entries and its shells' out of the counts below)
+gg3a:   call g_lines            ; + the last picture's counts
         call g_satsub           ; - the last picture's enemies
         call g_live             ; + every live enemy's cells now (and a living walker's death's room)
         call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
-        pop bc                  ; C = the queue: the street's keeps G_MARGIN_W free, the others G_MARGIN
-        push bc
-        ld a,c
-        or a
-        ld c,17-G_MARGIN
-        jr nz,gg3w
-        ld c,17-G_MARGIN_W
-gg3w:   ld hl,GWORK
-        ld a,(g_n)
-        ld b,a
-gg4:    ld a,(hl)
-        cp c
-        jr nc,gg_no
-        inc l
-        djnz gg4
+        call g_over             ; the street's queue keeps G_MARGIN_W free, the others G_MARGIN
+        jr c,gg_no
 gg_yes: pop bc                  ; it comes: its wait counted
         ld a,c
         call g_wptr
@@ -226,6 +240,37 @@ gg_no:  pop bc                  ; it waits: its queue refused for this tick, one
         dec hl
         ld (hl),e
         or a
+        ret
+
+gg_cert:
+        ld hl,g_cert            ; (K4g) refused for good while ED-209's room is kept
+        ld a,(g_q)
+        inc a
+        ld b,a
+        xor a
+        scf
+ggc1:   rla
+        djnz ggc1
+        or (hl)
+        ld (hl),a
+        jr gg_no
+
+g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the queue's margin (the street's G_MARGIN_W)
+        or a
+        ld c,17-G_MARGIN
+        jr nz,gov0
+        ld c,17-G_MARGIN_W
+gov0:   ld hl,GWORK
+        ld a,(g_n)
+        ld b,a
+gov1:   ld a,(hl)
+        cp c
+        jr nc,gov2
+        inc l
+        djnz gov1
+        or a
+        ret
+gov2:   scf
         ret
 
 g_wptr: add a,a                 ; A = a queue: HL -> its head's wait (DE spent)
@@ -733,11 +778,202 @@ gl1:    ld de,(camyw)
         ld a,(ix+en_type-en_on)
         jp g_feet
 
+; --- (K4g) ED-209's room, kept ahead: it is never held, its fight waits for no one and its shells grow its lines with
+; nothing coming in (K4f's long run: walkers came while its lines had room, then its shells grew them to 17-18). From the
+; camera it comes at (cam_x at CAM_MAX: msx/ed209.asm et_wait; ED_PH 0 there, then 1 and 2) until it is gone (ED_PH 3),
+; each line of the span gets the most its picture puts there (V9_EDENV by the line's dy from its feet, made by
+; tools/v9k/mkv9game.py: its body's frames 1-8 and facings, its gun's frames 1-3 or none, its smoke's 1-4 or none,
+; normal or flashing) and its shells' most in flight (G_SHN) on every line from the highest a shell starts on (G_SHDY)
+; down; its last picture's entries (g_eds to g_ede) and its shells' (g_shsub) come out of the count first.
+G_EDY:    equ 479               ; ED-209's y on map 1 (msx/ed209.asm ED_Y, ed_init: keep them in step)
+G_SHDY:   equ -83               ; a shell's highest first line from its feet: the gun's place y - 80 at most ($BE08 by
+                                ; frame), + 5 its across frame's ($BE28), less 8 (one cell centred); shells only fall
+G_SHN:    equ 3                 ; its shells in flight at most: a volley of 3 every 64 ticks (FUN_B772); MAME's map 1
+                                ; (K3a's capture, 9,000 ticks): 3 at most, and 3 on a line at most
+G_SHI:    equ G_SHDY-V9_EDENV_DY
+G_OBJI:   equ OBJT+2*OB_MAX     ; the objects' ids (msx/v9k/v9ovf.asm OBJI, 30C0h: keep in step)
+        if (G_SHI < 0) | (G_SHI > 255)
+        error "msx/v9k/v9gate.asm: G_SHDY outside V9_EDENV's lines"
+        endif
+
+g_edon: ld a,(ED_PH)            ; CY: ED-209's room is kept (map 1's gate): ED_PH 1-2, or 0 with the camera at CAM_MAX
+        cp 3
+        ret nc                  ; (3, 4: gone, the stage's clear)
+        or a
+        scf
+        ret nz
+        ld hl,(cam_x)           ; (0: not come yet: from the camera it comes at, msx/ed209.asm et_wait)
+        ld de,CAM_MAX
+        or a
+        sbc hl,de
+        ccf
+        ret
+
+g_edsub:
+        ld a,-1                 ; its last picture's entries out of the count
+        ld (g_d),a
+        ld a,(g_eds)
+        ld c,a
+        ld a,(g_ede)
+        sub c
+        jr z,ged2
+        jr c,ged2
+        ld b,a
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+ged1:   ld a,(hl)               ; y - 1
+        inc a
+        push hl
+        push bc
+        call g_sband
+        pop bc
+        pop hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz ged1
+ged2:   jp g_shsub              ; its shells' too
+
+g_edadd:
+        ld hl,G_EDY             ; DE = the index in V9_EDENV of the span's first line
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ex de,hl
+        ld a,(g_top)
+        ld l,a
+        ld h,0
+        or a
+        sbc hl,de
+        ld de,-V9_EDENV_DY
+        add hl,de
+        ex de,hl
+        ld a,HEAD
+        call map8
+        ld hl,GWORK
+        ld a,(g_n)
+        ld b,a
+ged3:   ld a,d
+        or a
+        jr z,ged4
+        rla
+        jr c,ged7               ; (above its picture: nothing)
+        ld c,G_SHN              ; (below its picture: its shells)
+        jr ged6
+ged4:   ld c,0
+        ld a,e
+        cp G_SHI
+        jr c,ged5
+        ld c,G_SHN
+ged5:   ld a,e
+        cp V9_EDENV_N
+        jr nc,ged6
+        push hl
+        ld hl,08000h+V9_EDENV
+        add hl,de
+        ld a,(hl)
+        pop hl
+        add a,c
+        ld c,a
+ged6:   ld a,(hl)
+        add a,c
+        ld (hl),a
+ged7:   inc l
+        inc de
+        djnz ged3
+        ret
+
+g_shsub:                        ; ED-209's shells in the last picture out of the count: the objects whose first entry is
+        ld a,(nobj)             ; among the bullets' (g_ebs to g_ebe), each its eb_tab block (OBJI), of type 5 now
+        or a
+        ret z
+        cp OB_MAX+1
+        ret nc                  ; (too many: not sorted; their entries stay counted, so the head waits)
+        ld c,0
+gsh1:   ld a,(nobj)
+        cp c
+        ret z
+        ld l,c
+        ld h,0
+        add hl,hl
+        push hl
+        ld de,OBJT
+        add hl,de
+        ld b,(hl)               ; B = its first entry
+        pop hl
+        ld de,G_OBJI
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = its id
+        ld a,b
+        ld hl,g_ebs
+        cp (hl)
+        jr c,gsh_n
+        ld hl,g_ebe
+        cp (hl)
+        jr nc,gsh_n
+        ld a,(de)               ; its block's type: 5, ED-209's shell
+        cp 5
+        jr nz,gsh_n
+        ld a,c                  ; its entries: to the next object's first, or nsat
+        inc a
+        ld hl,nobj
+        cp (hl)
+        ld a,(nsat)
+        jr z,gsh2
+        ld l,c
+        ld h,0
+        add hl,hl
+        ld de,OBJT+2
+        add hl,de
+        ld a,(hl)
+gsh2:   sub b
+        jr z,gsh_n
+        jr c,gsh_n
+        push bc
+        ld e,a
+        ld l,b
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld bc,SATBUF
+        add hl,bc
+        ld b,e
+gsh3:   ld a,(hl)
+        inc a
+        push hl
+        push bc
+        call g_sband
+        pop bc
+        pop hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz gsh3
+        pop bc
+gsh_n:  inc c
+        jr gsh1
+
 ; --- tk_more on the V9990 (msx/frame.asm): NZ, the picture now, before a tick in which the gate may decide; Z otherwise
 v9g_more:
         call g_map
         jr nc,gm_z
-        ld a,(sp_q)             ; an enemy waits in a queue
+        ld a,(sp_q)             ; an enemy waits in a queue (K4g: not the street's head refused for good while ED-209's
+        or a                    ; room is kept: its answer reads no picture)
+        jr z,gm0
+        ld a,(g_cert)
+        rrca
+        jr nc,gm_nz
+        call g_edon
+        jr nc,gm_nz
+gm0:    xor a
         ld hl,sp_q+SPQ_LEN
         or (hl)
         ld hl,sp_q+2*SPQ_LEN
@@ -773,4 +1009,6 @@ v9g_more:
         or a
         ret
 gm_z:   xor a
+        ret
+gm_nz:  or 1
         ret
