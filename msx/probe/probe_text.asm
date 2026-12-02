@@ -275,6 +275,14 @@ su_4:   ld hl,s_tim
         jp nz,su_v9
         ld hl,s_nov9
         call tx_str
+        ld a,(vdta)
+        call tx_hex2
+        ld a,' '
+        call tx_ch
+        ld a,(vdtb)
+        call tx_hex2
+        ld hl,s_nov9r
+        call tx_str
         ld a,(r27a)
         call tx_hex2
         ld a,' '
@@ -681,10 +689,10 @@ int_ln: call tx_str             ; HL = the label, IX = VI's and HI's counts
         jp tx_c3
 
 ; --- the texts
-s_run0: db "ROBOCOP V9990 PROBE PR1: running, about 30 seconds. Touch nothing.",0
+s_run0: db "ROBOCOP V9990 PROBE PR2: running, about 30 seconds. Touch nothing.",0
 s_run1: db "The summary comes here. If this stays over 2 minutes, take the photo anyway.",0
 s_run2: db "step",0
-s_t0:   db "ROBOCOP V9990 PROBE PR1 (2026-12-02) - please send ONE photo of this screen",0
+s_t0:   db "ROBOCOP V9990 PROBE PR2 (2026-12-02) - please send ONE photo of this screen",0
 s_msx:  db "MSX ",0
 t_ver:  dw s_v0,s_v1,s_v2,s_v3,s_v4
 s_v0:   db "1",0
@@ -706,7 +714,8 @@ s_slot: db " | slot ",0
 s_tim:  db " | timer ",0
 t_tim:  dw s_stop,s_ok
 s_stop: db "STOP",0
-s_nov9: db "NO V9990 at I/O 60h-6Fh (R#27 read back ",0
+s_nov9: db "NO V9990 at I/O 60h (VRAM read back ",0
+s_nov9r: db ", R#27 ",0
 s_nov9b: db "): its tests skipped",0
 s_v9a:  db "V9990 ok P#5 ",0
 s_v9b:  db " P#6 ",0
