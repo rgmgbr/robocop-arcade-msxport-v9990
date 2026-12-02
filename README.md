@@ -42,14 +42,19 @@ anything generated in `build/`.
 ## Tested
 
 - **In emulation only:** openMSX 22.0 (the Panasonic FS-A1GT and FS-A1ST with the gfx9000 extension).
-- **Not on real hardware:** the author owns no turbo R with a V9990. openMSX does not model all of the
-  V9990's timing, so the code follows the V9990's datasheet even where openMSX would not need it.
+- **Not on real hardware yet:** the author owns no turbo R with a V9990. openMSX does not model all of the
+  V9990's timing, so the code follows the V9990's and the OPL4's datasheets even where openMSX would not need it.
+  From test ROM 18 on, players who own the hardware test it; their reports will be noted here.
 
 ## Status
 
-The tree still holds the MSX2 edition's code at release 1.0.0. The V9990 drawing replaces it step by
-step, as the plan lists. The V9990 bench and map 1's first pictures are in place (`make v9k`, `make
-v9view`; tools/gate/README.md).
+Test ROMs, no release yet. Test ROM 18 (2026-12-01) holds round 1 complete:
+- map 1 with every enemy the arcade shows, its pictures and its timing checked against the arcade's (MAME);
+- the front (the title, the attract, START, GAME OVER and BEST PLAYERS' name entry) and the round's opening;
+- the music on an OPL4 when one is found.
+
+After round 1 it starts round 1 again: rounds 2 to 9 come next, map by map. The test ROMs for testers are in
+this repository's pre-releases (Releases), each with its notes.
 
 ## Building from your own arcade set
 
