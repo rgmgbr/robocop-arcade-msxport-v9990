@@ -1,0 +1,29 @@
+ROBOCOP V9990 PROBE (PR1) - instructions for testers
+=====================================================
+
+What it is
+  A small test ROM (16 KiB, no mapper) for an MSX turbo R with a V9990 board at I/O 60h-6Fh (a GFX9000 or a
+  compatible board) and, if you have one, an OPL4 cartridge (MoonSound or compatible). It checks what the
+  ROBOCOP arcade port's V9990 edition needs: the V9990's registers, its VRAM written and read at many speeds,
+  its palette, its command engine, its interrupts, and the OPL4. It is not the game. It writes nothing to
+  disks or flash memory, and needs no key or joystick.
+
+What to do
+  1. Load ROBOCOP_V9990_PROBE.ROM as a plain ROM (16 KiB, no mapper): from your flash cartridge's menu
+     (for example the Carnivore 2's) or from any ROM cartridge.
+  2. Power the machine on (or start the ROM from the cartridge's menu).
+  3. Watch the turbo R's own screen (not the V9990's): it says "running" and counts steps. Touch nothing.
+     After about 30 seconds the summary appears there: 24 lines of white text on blue.
+     (The V9990's screen shows noise during the tests, then plain green or red.)
+  4. Take ONE photo of the turbo R's whole screen, sharp enough to read the numbers. The last line,
+     RESULT CODE, matters most.
+  5. Send the photo to the person who gave you the ROM, with your set-up: the machine, the V9990 board
+     (make, version, how it is connected), the OPL4 cartridge, how the ROM was loaded, any slot expander.
+
+If the screen still says "running" after two minutes, take the photo anyway (the step number tells where
+it stopped), then switch the machine off.
+
+The ROM and the notes come from the ROBOCOP arcade port for the MSX turbo R + V9990, a free fan project:
+github.com/rgmgbr/robocop-arcade-msxport-v9990. ROBOCOP (c) 1988 Data East Corporation; RoboCop TM & (c)
+1987 Orion Pictures Corporation. The port is unofficial and not affiliated with or endorsed by them; a
+rights holder can ask for its removal through an issue there.
