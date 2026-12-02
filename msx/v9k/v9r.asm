@@ -1980,7 +1980,13 @@ obu4:   ld a,(ix+1)
         ld h,0
         ld de,V9_GR_BASE
         add hl,de
-        jr obu3
+        push hl                 ; (K3w) the grenade at its object's place, the bullet's y + 7 (msx/thrower.asm gr_spawn): its
+        ld l,(ix+6)             ; records are the arcade's $1E pictures from that place (tools/v9k/mkv9game.py gr_base); it
+        ld h,(ix+7)             ; was drawn 7 px above it, its hit box (msx/m1far.asm gr_hit: 4 x 4 there) under its picture
+        ld de,7
+        add hl,de
+        ex de,hl
+        jr obu3g
 obu5:   ld l,a
         ld h,0
         ld de,V9_EBD_BASE
@@ -1991,10 +1997,10 @@ obu5:   ld l,a
         ld de,16
         add hl,de
 obu3:   push hl
-        ld l,(ix+3)
-        ld h,(ix+4)
         ld e,(ix+6)
         ld d,(ix+7)
+obu3g:  ld l,(ix+3)
+        ld h,(ix+4)
         call anchor
         pop hl
         call ent_rec
