@@ -762,7 +762,11 @@ vp1:    push ix
         call obj_shots
         call obj_spark          ; (K3k)
         call obj_robo
+        ld a,(nsat)             ; (K4g) the bullets' entries and ED-209's, marked for the crowd gate (msx/v9k/v9gate.asm g_ed)
+        ld (g_ebs),a
         call obj_bullets
+        ld a,(nsat)
+        ld (g_ebe),a
         ld a,1
         call ov_cls
         call obj_slots
@@ -775,7 +779,11 @@ vp1:    push ix
         call obj_lmp            ; (K3t) map 1's traffic light's lamp, then (K3k) the police car, a prop as the crates
         xor a
         call ov_cls
+        ld a,(nsat)
+        ld (g_eds),a
         call obj_ed
+        ld a,(nsat)
+        ld (g_ede),a
         call ovf_run            ; (K4c) the lines over 16: objects into layer A, or left out
         call sat_close
         call ce_wait            ; (K3f) the last cell copied
