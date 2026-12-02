@@ -10,9 +10,15 @@
 ; - The room on a line of the head's first picture (frame 1, its record's palette): the last picture's count as shown
 ;   (LINECNT: the HUD, RoboCop, his shots, the bullets, the props, ED-209, the enemies), less the enemies' entries in that
 ;   picture, plus every live enemy's cells now, wherever it is (one that came in the last ticks and has not walked into
-;   the window yet counts: no two come into the same room), plus the head's own cells; the head comes when every one of
-;   its lines stays within 16 - G_MARGIN. G_MARGIN is for what grows with nothing coming in: a thug's death (2 a line
-;   standing, 4 lying on its feet's band, K4a), RoboCop's wide frames, the shots and bullets.
+;   the window yet counts: no two come into the same room), plus the head's own cells, plus each walker's death ($2B,
+;   $01, $1D, the head too: lying it is 4 a line on its feet's band, K4a; g_feet keeps 4 there less its lowest row's
+;   cells), plus the motorcycle ahead (g_ahead: a $05 among the spawner's next 4 records within 768 pixels, its frame-1
+;   cells: it is never held, so its room is kept before it comes); the head comes when every one of its lines stays
+;   within 16 - its margin. The margin is for what grows with nothing coming in: RoboCop's wide frames, his shots and the
+;   bullets, an enemy's frame wider than its first, ED-209 and its bullets, walkers that close in on RoboCop's line and die
+;   there. The street's queue (0: the walkers $2B, $01, $1D) keeps G_MARGIN_W (6) free, the others G_MARGIN (3). K4f's
+;   runs: margins 2 and 4 without g_feet and g_ahead let lines pass 16 at the cross street; 3 with them none there, but a
+;   long run passed 16 (17-18 a line) at the round's end (walkers closing in, ED-209 and its bullets) and at camera 1066.
 ; - One decision a queue a tick (g_tick, counted by msx/enemies.asm g_spw): a head refused waits the whole tick.
 ; - Deterministic for the same keys: a decision reads the last picture's counts, so it is taken only in a tick right after
 ;   a picture. v9g_more (msx/frame.asm tk_more) ends a burst of ticks before any tick that may decide: while a queue holds
@@ -25,6 +31,7 @@
 
 G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
 G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
+G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
 
 ; --- the gate (msx/enemies.asm g_hook, spt_q): C = a slot's queue (0 the street's, 1 up high, 2-6 the field slots'), its head
 ; waiting for a free slot: CY it comes now, NC it waits (BC spent: g_hook keeps them; IX, IY kept; 8000h's bank kept)
@@ -162,11 +169,18 @@ gg3:    ld (hl),a
         call g_satsub           ; - the last picture's enemies
         call g_live             ; + every live enemy's cells now (and a living walker's death's room)
         call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
-        ld hl,GWORK
+        pop bc                  ; C = the queue: the street's keeps G_MARGIN_W free, the others G_MARGIN
+        push bc
+        ld a,c
+        or a
+        ld c,17-G_MARGIN
+        jr nz,gg3w
+        ld c,17-G_MARGIN_W
+gg3w:   ld hl,GWORK
         ld a,(g_n)
         ld b,a
 gg4:    ld a,(hl)
-        cp 17-G_MARGIN
+        cp c
         jr nc,gg_no
         inc l
         djnz gg4

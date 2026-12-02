@@ -103,6 +103,19 @@ There both layers' banks are full on those lines, and the skyline in any other b
 gives way there is the user's choice: the back's colours, the characters' colours, or (c) stays. Elsewhere (cameras
 336-520 and 1016-1152) the canvas would hold. Nothing was built; the test ROMs keep (c).
 
+**K4f (2026-12-02; the ledger's K4f): the user's option 1, the crowd gate, built for map 1.** The user chose option 1
+("1"): "When the crowd would pass 16 sprites on a line, the next enemy waits out of the window until there is room (one dies
+or moves away). Every character is shown, in its own colours, without flicker; in those moments the crowd is a little
+smaller than the arcade's. It is the rule for every map." Not chosen: the skyline giving colour (2), flicker (3). Rule (c)
+no longer takes out an enemy or a hostage; props give way as before ("C e b"). The gate (msx/v9k/v9gate.asm) sits where every
+enemy of map 1 comes in, the spawn queues: a queue's head comes into a free slot only when every line of its first picture
+stays within 16 less a margin (6 for the street's walkers, 3 for the others), counting the last picture's lines without its
+enemies, every live enemy's cells, the head's own, each walker's room to die (4 a line lying) and the motorcycle about to
+come (never held). Map 1, the K-steps' walk on the product ROM: no line over 16, no character left out; at the user's spot 7
+enemies waited (1-76 ticks), 15 from the start to camera 1137. **Open:** a cheat-lab long run still passes 16 (17-18) in
+12 pictures of ED-209's fight (ED-209, its bullets, two walkers). Later maps: their own steps (G_MAPS, their never-held
+types).
+
 ## The steps
 
 Each step is one agent with a brief, one at a time, lean (token-efficiency); the main thread reviews, merges
@@ -1278,3 +1291,61 @@ dumps at the first leaves. Previews: build/v9k/previews_k4e (the user's spot bef
   1016-1152 (25 % of the course), the canvas as proposed stands.
 - **I [K4e]:** the code's (c) takes out only the object and its id (ovf_pick's (c) path); "every later object over it" is
   (b)'s rule (opk_b), which a canvas under every sprite would need.
+
+### K4f (2026-12-02): the crowd gate, the user's option 1, on map 1; (c) for props only; test ROM 21
+
+Sources: **[K4f]** build/archive/k4f/k4f.md (the main checkout's); msx/v9k/v9gate.asm; tools/v9k/k4f/k4f_go.tcl (a run's
+log: each hold at g_came, each picture with a line over 16 at sat_close's sc5 with the sprite table and the objects, (c)'s
+leaves at hy_leave, a sample every 0.5 s) and k4f_log.py (its summary). Runs on fresh machines + gfx9000 + moonsound, random
+power-on RAM, START at 10 s, the K-steps' walk from 26 s: spot4 (the product ROM of this commit, FS-A1GT, seed 41, the walk to
+62 s, end 70 s, bursts of 3 dumps at 47.3-51 s and one at 48.86 s), long2 (the cheat lab CHEAT=1 INVULN=1 TAG=93 of this
+commit, FS-A1GT, seed 45, the walk to 300 s: round 1 three times, ED-209's fight twice), idle2 (test ROM 21 itself, FS-A1GT,
+seed 47, no key, 90 s); with the street's margin at 3: spot3 (FS-A1GT, seed 41), st1 (FS-A1ST, seed 43), long1 (the cheat
+lab, 300 s). Previews: build/v9k/previews_k4f (1_user_spot_pair.png: K4e's before at camera 621, the same camera after).
+- **V [K4f], where map 1's enemies come in:** every one through the spawner's queues (msx/enemies.asm: the spawner fills
+  sp_q's queues, 0 the street's, 1 up high, 2 the field's; sp_turn, and xs_turn for the crowd slots, let spt_q pop a queue's
+  head into a free slot; spt_rec, en_spawn). A street enemy is placed at its edge and walks in (spt_rec: moved by the camera's
+  move since its record came into view); a gunman up high rises in the view. msx/ram2.asm x_q_exp drops a waiting enemy whose
+  record went out of reach, never on a gated map (g_on). K4e's leaves (objects 4, 6, 7) were enemies of the crowd slots
+  (CC00h + k x 29h) and the street slot (E225h); the runs' types on the crowd's lines: $2B, $01 and $05.
+- **V [K4f], the gate** (FAR30's v9g_gate, asked by spt_q through g_hook): one decision a queue a tick (g_tick, g_ref); a head
+  refused stays in its queue (not spawned: never seen, never acting) and is asked again the next tick. A line's count for the
+  head's first picture (frame 1): LINECNT (the last picture as shown) less that picture's class-1 entries (OBJT, SATBUF), plus
+  every live enemy's cells now (any x: one that came and has not walked in yet counts), the head's cells, each walker's room
+  to die (g_feet: $2B, $01, $1D and the head, 4 a line on its feet's band less its lowest row's cells) and the motorcycle
+  ahead (g_ahead: a $05 among the spawner's next 4 records within 768 pixels, never held). It comes when every line stays
+  within 16 - G_MARGIN_W (6) for the street's queue, 16 - G_MARGIN (3) for the others.
+- **V [K4f], determinism:** a decision reads the last picture, so tk_more (msx/frame.asm, v9g_more) draws the picture before
+  any tick that may decide (a queue holds an enemy, or the spawner's next record is within the next tick's reach). spot3
+  (FS-A1GT, seed 41) and st1 (FS-A1ST, seed 43), the same ROM and keys: the same 14 holds at the same times, cameras and waits;
+  long1's first pass (the cheat lab) the same to 55.1 s.
+- **V [K4f], never held:** $05 (the motorcycle and its rider), $03 and $04 (the hostage's taker and the hostage), map 2's van
+  children (records 68 on, for map 2's step) (g_never). RoboCop, his shots, ED-209, the police car, the props, the crates'
+  explosion and the boss's arrival never come through the queues.
+- **V [K4f], the margin:** 2 and 4 (spot2) without g_feet and g_ahead: lines over 16 at the cross street (spot2: 17 pictures,
+  most 19: the motorcycle, 4-5 a line, over the thugs; walkers dying together, 4 a line each). 3 with them: none in spot3 and
+  st1, but long1 23 pictures (17-18): walkers closing in on RoboCop's line and dying there (three lying, two standing and
+  RoboCop: 18), once at camera 1066, and ED-209 with its bullets and two walkers. The street's queue at 6 (this commit): spot4
+  none; long2 12, all in ED-209's fight at camera 1536 (94.8 s, 181.5-181.6 s, 199.1-199.6 s; 17-18 on lines 141-175):
+  ED-209 5-7, its bullets 2-6, RoboCop 1-3 and two walkers (2 + 2 standing, or 4 + 4 lying).
+- **V [K4f], (c)** (ovf_pick skips class 1): characters taken out: spot4 0, long1 0, long2 0;
+  props: spot4 0, long1 1, long2 0.
+- **V [K4f], the holds** (ticks, 28.7 a second): spot4 15 (1-76, mean 27.3), 7 at the cross street (cameras 513-1023: 76, 1,
+  1, 42, 40, 12, 43); long2 64 holds (waits 1-424 ticks, mean 49.7, median 38); (c) took out 0 props and 0 characters; the longest two, 420 and 424 ticks (14.6-14.8 s), are walkers held through ED-209's fight.
+- **V [K4f], pace:** spot4 29.49 pictures and 29.53 ticks a second (46-70 s; test ROM 20: 29.3); spot3 28.9 and 29.0 (42-52
+  s); st1 28.6 and 28.7.
+- **V [K4f], pictures:** tools/v9k/v9check.py: spot4 13 dumps, 0 faults (8 coherent pairs); spot3 24 play dumps, 0 (14
+  pairs); long2 13 play dumps, 0 (its burst at 250 s caught the round's change: no frame). The pair at camera 621: RoboCop,
+  the motorcycle and its rider coming in from the left, a thug lying; test ROM 20 had left enemies out there.
+- **V [K4f], idle and machines:** test ROM 21 with no key from the reset, 90 s: IM 2, SP CF95-CFC7, no crash. The FS-A1ST
+  (st1, the street's margin at 3): the FS-A1GT's holds, no line over 16, IM 2, SP CF99-CFCD.
+- **V [K4f], test ROM 21:** build/rom/game_v9k_test21.rom of this commit, SHA-256 9b0c649c35cab48e245d25c42a565775f0c9e0ac810fa667359a45be462ebefa; make test: 187 tests OK
+  (16 skipped); no new test (the gate's checks are the runs above).
+- **I [K4f]:** a held street enemy comes from its edge and walks in, as any waiting enemy does; no mid-screen pop was seen in
+  the dumps (not every hold was pictured).
+- **I [K4f], open:** ED-209's fight still passes 16 in the cheat lab (about a second in each fight): walkers that came while
+  ED-209's lines had room, then its bullets grew. Next: hold the street's queue while ED-209 is on the window (it is never
+  held, and its fight waits for no walker), or keep its bullets' room; then a long run with none.
+- **I [K4f], not K4f's:** long1's dumps at the third pass's first pictures (250.0 s) had 426-448 keys of the sprites' store
+  unlike the converter's (v9check's store), the picture right (RoboCop, a thug, the car): the store's reload after the
+  round's opening, in progress.
