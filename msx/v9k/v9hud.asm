@@ -56,9 +56,16 @@ hsg3:   xor a
         ld a,GL_TOP_0030+V9_TESTID-V9_TESTID/10*10
         ld (HUDG+2),a
         endif
-        ld a,GL_TOP_0082        ; row 3: 1UP
-        ld (HUDG+32+1),a
-        ld a,GL_TOP_0080
+        ld a,GL_TOP_LIFE        ; row 3: (K3w) his lives where the arcade's 1UP is, as the MSX2 edition shows them (msx/hud.asm
+        ld (HUDG+32+1),a        ; hr_score, the user's choice 2026-11-11): his helmet, then the lives beyond this one (2 at
+        ld a,(lives)            ; the start, 0 on the last; 9 at most)
+        or a
+        jr z,hb_lv
+        dec a
+        cp 10
+        jr c,hb_lv
+        ld a,9
+hb_lv:  add a,GL_TOP_0030
         ld (HUDG+32+2),a
         ld hl,score             ; the score: its digits from the first not zero (two at least), the last at column 10
         ld de,HUDG+32+3
