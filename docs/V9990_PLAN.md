@@ -94,6 +94,15 @@ the same pixels, banks, flash and depth order; 6,517 pieces become 4,984): with 
 pictures over 16 (about 2 %; most 22: six thugs side by side), down from 173-185. The previews of means (a)-(c) for that
 street are in build/v9k/previews_k4b (the main checkout's); the test ROMs keep CROWDS=0.
 
+**K4e (2026-12-02; the ledger's K4e): the user's order, no character left out; the means not found at the cross street.**
+The user saw enemies vanish with the second wave at the start of map 1 (rule (c)) and ordered that no character is ever
+left out. The main thread's means, the overflow drawn into a canvas in layer B with B in front of A from line 128 (R#27),
+fails its first check: at the cross street under the traffic light (cameras 513-1023, lines 60-187) the back's skyline
+shows through the front on the crowd's lines, and the user's spot is there (4 of the run's 5 leaves at cameras 575-621).
+There both layers' banks are full on those lines, and the skyline in any other bank moves by a mean dE of 13-20, so what
+gives way there is the user's choice: the back's colours, the characters' colours, or (c) stays. Elsewhere (cameras
+336-520 and 1016-1152) the canvas would hold. Nothing was built; the test ROMs keep (c).
+
 ## The steps
 
 Each step is one agent with a brief, one at a time, lean (token-efficiency); the main thread reviews, merges
@@ -1233,3 +1242,39 @@ Report: build/archive/tm1/tm1.md (git-ignored). Nothing of the reference is in t
   refusal text.
 - **I:** the remaining reads of the V9990 are VRAM (the detection, the compose), P#5 (the boot's 2 s wait, CE polls)
   and P#6; a board that fails those is not covered by the reference's evidence either.
+
+### K4e (2026-12-02): the layer-B canvas for map 1's overflow checked; check (a) fails at the cross street, not built
+
+Sources: **[K4e]** build/archive/k4e/k4e.md (the main checkout's); tools/v9k/k4e/ (check_a.py, check_a2.py, check_a3.py on
+build/v9k/map1_A/layers.npz; vram_holes.py and leaves.py on the run; k4e_go.tcl, the run); the run spot1: `make rom` of main
+cbd266f (2546e807...), a fresh FS-A1GT + gfx9000 + moonsound, seed 41, START at 10 s, the K-steps' walk from 26 s (right and
+right+fire every 0.2 s, a jump every 25th), each leave of (c) logged at hy_leave with the sprite table and the objects, band
+dumps at the first leaves. Previews: build/v9k/previews_k4e (the user's spot before; no after).
+- **V [K4e], the user's spot:** play from about 41 s; (c)'s first leaves at 45.81 s (camera 458: an enemy, 7 entries, lines
+  134-197, bank 3), 47.35 and 47.39 s (cameras 575-577: two enemies, 6 entries each, lines 124-187, bank 3), 48.82 and
+  48.85 s (camera 621: an enemy of 7 entries, lines 134-197, bank 3, and one of 13, lines 140-202, banks 2 and 3); 3 returns
+  by 49.5 s. Before (c) lines 172-187 carry 17-18 sprites: RoboCop and five or six enemies. Four of the five leaves are at
+  the cross street's cameras.
+- **V [K4e], (a) fails.** The converted map (layer A's indices on the window's lines, y scroll 292): layer A is transparent on
+  lines 60-187 at cameras 513-1023 (the cross street under the traffic light, world x 768-1020: 192-381 pixels a line) and
+  on lines 60-128 at cameras 1153-1536 (x 1153-1535; lines 124-128 at 1235-1502); layer B shows non-black pixels through
+  every one of them (12 of bank 0's entries on lines 128-187). On VRAM (the run): at camera 621, 6,032 transparent pixels
+  of layer A on lines 120-187, each over a non-black back pixel; at camera 458 none. A canvas in front of layer A (R#27 PRY
+  2) with B's rows pointing at it would show the backdrop there instead of the skyline.
+- **V [K4e], the cross street's colours in another bank** (the back's pixels seen through the gap, lines 124-187, cameras
+  513-1023; CIE76 dE of the shown colours): sprite bank 2 mean 13.3 (20.5 % over 15), bank 3 20.2 (95 %), layer A's bank
+  1 13.5 (26.8 %); every pixel over dE 5. On those lines layer A shows 14 of its bank's 15 entries, layer B 12 of 15.
+- **V [K4e], (b) holds:** [PM] "When in P1 mode, layer "A" is selected at SX9=0 and layer "B" at SX9=1" (DX9 likewise) and
+  "In P1 mode, writing is prohibited on the side not specified as the transfer destination. (Layer "A":R#46, Layer
+  "B":R#47)"; [OM] V9990P1::addressOf takes x bit 9 as A18 and the write mask's byte by A18; v9lmmm's mask is FFFFh.
+- **V [K4e], (c):** 4 of the 5 leaves use bank 3 only, 1 banks 2 and 3. **(d):** 2 of 5 top at line 124; with y scroll 292
+  B's row 52 covers lines 124-131 (rows 52-62 show lines 124-211), and PRY's region starts at 128, so only their entries from
+  line 128 down could go. **(e):** the car shows while camxw < 336 (obj_car: 295 + V9_CAR_X1), its colours in layer B's bank
+  from line 120; no leave of the run under 336. **(f):** the line interrupts are 32, then 55 (the light, cameras 545-847),
+  120 (the car) or 192: a canvas's write would be one more stop at 121-127 where neither shows. **(g):** not measured.
+- **I [K4e]:** in P1 a line has two layer banks besides the sprites' 16; at the cross street both are full on the crowd's
+  lines, so a 17th sprite there has no place in its own colours unless the back's colours (or the characters') give way.
+  Where layer A is opaque from line 121 (RH2's drift of 1.5 lines included) to 211 and the car is gone, cameras 336-520 and
+  1016-1152 (25 % of the course), the canvas as proposed stands.
+- **I [K4e]:** the code's (c) takes out only the object and its id (ovf_pick's (c) path); "every later object over it" is
+  (b)'s rule (opk_b), which a canvas under every sprite would need.
