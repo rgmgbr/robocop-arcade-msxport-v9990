@@ -1485,7 +1485,13 @@ anchor:                         ; HL = world x, DE = world y: ax16 = x - (cam_x 
         ret
 
 obj_robo:                       ; RoboCop: a whole body, or legs and torso (and the flash): player_put_frame
-        ld hl,(rx)
+        ld a,(r_invul)          ; (K3w) a new life's ticks ($FFB54F): not drawn in every other picture, as the MSX2
+        or a                    ; edition's (msx/robosprites.asm rs_hd, spr_set's parity; the arcade's MXC06 flash bit):
+        jr z,orb_on             ; his body, his gun's flash and his hit's flash blink together; hurt9 still follows r_hurt
+        ld a,(v9_npic)
+        rrca
+        jp c,orb_hurt
+orb_on: ld hl,(rx)
         ld de,(ry)
         call anchor
         ld a,HEAD
@@ -1827,10 +1833,10 @@ ocr4:   pop de
 obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over its body
         or a
         ret z
-        ld hl,0                 ; (K3v) its hit's flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit):
-        ld a,(ED_FL)            ; the green records, V9_EDFL - V9_ED_BASE on (tools/v9k/mkv9game.py)
-        or a
-        jr z,oe0
+        ld hl,0                 ; (K3v) its hit's flash (draw_2c: every piece in palette 15 while +$2B): the green records,
+        ld a,(ED_FL)            ; V9_EDFL - V9_ED_BASE on (tools/v9k/mkv9game.py); (K3w) only in the hit's own tick, ex_fl 2
+        cp 2                    ; (msx/ed209.asm: ed_damage comes after ed_fight's decrement), as MAME's +$2B is 1 for one
+        jr nz,oe0               ; tick a hit (M17); 1, the tick after, drew a second green picture on 13 of 65 hits
         ld hl,V9_EDFL-V9_ED_BASE
 oe0:    ld (edfo),hl
         ld hl,(ED_X)
@@ -1980,7 +1986,13 @@ obu4:   ld a,(ix+1)
         ld h,0
         ld de,V9_GR_BASE
         add hl,de
-        jr obu3
+        push hl                 ; (K3w) the grenade at its object's place, the bullet's y + 7 (msx/thrower.asm gr_spawn): its
+        ld l,(ix+6)             ; records are the arcade's $1E pictures from that place (tools/v9k/mkv9game.py gr_base); it
+        ld h,(ix+7)             ; was drawn 7 px above it, its hit box (msx/m1far.asm gr_hit: 4 x 4 there) under its picture
+        ld de,7
+        add hl,de
+        ex de,hl
+        jr obu3g
 obu5:   ld l,a
         ld h,0
         ld de,V9_EBD_BASE
@@ -1991,10 +2003,10 @@ obu5:   ld l,a
         ld de,16
         add hl,de
 obu3:   push hl
-        ld l,(ix+3)
-        ld h,(ix+4)
         ld e,(ix+6)
         ld d,(ix+7)
+obu3g:  ld l,(ix+3)
+        ld h,(ix+4)
         call anchor
         pop hl
         call ent_rec

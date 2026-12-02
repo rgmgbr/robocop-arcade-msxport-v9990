@@ -40,6 +40,7 @@ from mkv9view import vram_image, ROW0, NROWS  # noqa: E402
 from robocop_frames import frames as robo_frames, sprite_cells  # noqa: E402
 from enemy_frames import frame_set, pieces, entries, gun as gun_rec, ARMED  # noqa: E402
 from msxhud import char_ROM  # noqa: E402
+import msxhud  # noqa: E402
 from levelprops import stacks as crate_stacks  # noqa: E402
 from v9hud import arcade_pens, hud_picture, cover, assign  # noqa: E402
 
@@ -460,6 +461,7 @@ def main(argv):
     # (K3f) the bars: $64 full, $64 + 8 - the points (1-7); (K3m) an empty cell is $8F, the grey ticks (hud_power $1FF2),
     # the ninth glyph of each bar (K3f took $6C, a char the arcade never shows there)
     glyphs, gl_index, blocks = [], {}, []
+    life_glyph = 0
     for g, rows in groups.items():
         weight = {}
         per = []
@@ -509,6 +511,26 @@ def main(argv):
             gl_index[(g, w)] = len(glyphs) + 1
             glyphs.append(bytes([mask]) + bytes(b for r in img[0] for b in pack4([int(x) for x in r])) +
                           bytes(b for r in img[1] for b in pack4([int(x) for x in r])))
+        if g == "top":      # (K3w) his lives' icon: the MSX2 edition's helmet (tools/msxhud.py LIFE_ICON, the user's choice
+            # of 2026-11-11), each of its colours as this group's nearest (CIELAB); the visor's black inside the helmet,
+            # the cell's other pixels clear (the play shows there, as round the arcade's characters)
+            near = {}
+            for ch, rgb in (("W", (255, 255, 255)), ("G", (146, 146, 146)), ("S", (224, 160, 112)), (".", (0, 0, 0))):
+                lv = V.lab(V.shown(np.array([[round(c * 31 / 255) for c in rgb]])))[0]
+                near[ch] = int(np.argmin(((lab_cols - lv) ** 2).sum(-1)))
+            img = {0: np.zeros((8, 8), np.uint8), 1: np.zeros((8, 8), np.uint8)}
+            for yy, line in enumerate(msxhud.LIFE_ICON):
+                xs = [x for x, ch in enumerate(line) if ch != "."]
+                for xx, ch in enumerate(line):
+                    if ch == "." and not (xs and xs[0] < xx < xs[-1]):
+                        continue
+                    b, e = entry[near[ch]]
+                    img[b][yy, xx] = e
+            mask = (1 if img[0].any() else 0) | (2 if img[1].any() else 0)
+            life_glyph = len(glyphs) + 1
+            glyphs.append(bytes([mask]) + bytes(b for r in img[0] for b in pack4([int(x) for x in r])) +
+                          bytes(b for r in img[1] for b in pack4([int(x) for x in r])))
+            print("mkv9game: the life icon's colours (5 bits):", {ch: five[i] for ch, i in near.items()})
         # the blocks: the union of the run's occupied columns, covered left to right (v9hud.py cover)
         y0 = V.HUD_TOP if g == "top" else V.HUD_BOT
         for pr in range(0, len(rows), 2):
@@ -718,6 +740,7 @@ def main(argv):
     inc += [f"{k}: equ {v}" for k, v in lt_eq.items()]
     for (g, w), i in gl_index.items():
         inc.append(f"GL_{g.upper()}_{w:04X}: equ {i}")
+    inc.append(f"GL_TOP_LIFE: equ {life_glyph}")
     (out / "v9h.bin").write_bytes(v9h)
     (out / "v9p.bin").write_bytes(v9p)
     for i, b in enumerate(cblobs):
