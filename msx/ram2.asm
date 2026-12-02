@@ -156,14 +156,19 @@ wh2:
         ds q_exp-$              ; (F7j) its last bytes: msx/equ.inc q_exp
 x_q_exp:                        ; (sp_turn, a waiting street enemy come, DE = the camera's move since its record came
         ld a,(ty_idx+00Fh)      ; into view) carry: gone (256 px or more), but never on map 4 (the rifle sniper's
-        or a                    ; type bank: msx/far10.asm x_q_push10)
+        if V9K                  ; type bank: msx/far10.asm x_q_push10), nor (K4f) on a map with the crowd gate (msx/v9k/
+        ld hl,g_on              ; v9gate.asm g_on): an enemy that waited for room comes from its edge whatever the
+        or (hl)                 ; camera's move (no character left out)
+        else
+        or a
+        endif
         ret nz
         ld hl,256
         sbc hl,de
         ret
 x_end:
         if x_end-RAM2_END
-        error "msx/ram2.asm: q_exp is not RAM2's last 11 bytes"
+        error "msx/ram2.asm: q_exp is not RAM2's last 11 bytes (14 on the V9990)"
         endif
 
         org RAM3_AT

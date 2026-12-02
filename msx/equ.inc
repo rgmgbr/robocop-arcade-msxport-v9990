@@ -111,7 +111,10 @@ CJ_END:    equ 32              ; cj_row's end (a job idle there): it counts from
 IM2_TAB:   equ 0CD00h          ; 257 bytes of IM2_VEC (I = CDh): any data-bus value leads to ISR_RAM
 IM2_VEC:   equ 0CFh
 V9R_AT:    equ 0100h           ; (K3c, V9K) the V9990 renderer's code in page 0's RAM (msx/v9k/v9r.asm) and its jump table
-V9_TESTID: equ 20               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+G_V9:      equ 3FD4h           ; (K4f, V9K) the crowd gate's bytes in page 0's RAM (msx/v9k/v9gate.asm; after HLINE, below V9_MARK)
+g_tick:    equ G_V9            ; (K4f) the logic's ticks (mod 256: en_update's g_spw), the gate's one decision a tick
+g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
+V9_TESTID: equ 21               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
@@ -369,7 +372,10 @@ q_push10:  equ FAR_AT+42       ; (F7j) msx/far10.asm's: map 4's queues, the spaw
 q_turn10:  equ FAR_AT+45       ;   (msx/enemies.asm through msx/ramx.asm qx_push, qx_turn and f10c: map 4 only)
 qx_turn:   equ f10c-14         ; (F7j) msx/ramx.asm's, before j_f10c: map 4's street queue's hooks from the fixed code
 qx_push:   equ qx_turn-9       ;   (msx/enemies.asm spawner, sp_turn), and their state (msx/ram.inc q_dat) before them
-q_exp:     equ RAM2_END-11     ; (F7j) msx/ram2.asm's last bytes: sp_turn's expiry of a waiting street enemy (none on map 4)
+q_exp:     equ RAM2_END-11-3*V9K ; (K4f: 3 more bytes on the V9990)
+                               ; (F7j) msx/ram2.asm's last bytes: sp_turn's expiry of a waiting street enemy (none on map 4)
+g_gatef:   equ FAR_AT+18       ; (K4f) FAR30's (msx/v9k/v9boot.asm): the gate (C = a queue: CY it comes, NC it waits)
+g_moref:   equ FAR_AT+21       ; (K4f) FAR30's: tk_more on the V9990 (NZ: the picture before the next tick)
 flg10:     equ FAR_AT+48       ; (F7j4) msx/far10.asm's: over the table's 32, the effects give way first (robo_sprites rs_rm)
 tip10:     equ FAR_AT+51       ; (F7j5) msx/far10.asm's: the rifle's tip last where a line holds over 8 (robo_sprites)
 tipc10:    equ FAR_AT+54       ; (F7j5) its colour rows at its place (msx/swfar.asm x_sat's end)
