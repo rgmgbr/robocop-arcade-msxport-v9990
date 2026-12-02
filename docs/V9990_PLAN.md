@@ -1160,3 +1160,43 @@ firing); SP/m17w (m17an.py, m17light.py). Previews: build/v9k/previews_m17.
   palette 2) at his gun for the 2 firing ticks a press; the impact sparks are drawn on the thugs he hits. MAME's trace: the
   player's shot state lasts 3 ticks a press (84 of 100 presses). Whether the arcade shows a shot in flight: open, to be
   compared picture by picture.
+
+### K3w (2026-12-01): the grenade a target, the new life's blink, his lives in the HUD, ED-209's flash, his shots in flight; test ROM 18
+
+Sources: **[K3w]** build/archive/k3w/k3w.md; REA (Ghidra) on obj_1e $A626, obj_step4 $54F2, obj_step5 $560E; MAME
+SP/v9k/k3w_mame P and S (K3p's q keys to ticks 788 and 865, then a punch at the falling grenade, crouched fire); runs
+SP/v9k/k3w_g (lab.tcl G1, G2: grenades held in his shot's path or his fist; lab2.tcl A1, lab3.tcl A2: the K3w ROM's labs, the
+blink, the HUD, ED-209's edlog, his shots; k3w_go.tcl: M17's battery on test ROM 18). Previews: build/v9k/previews_k3w.
+- **V [K3w], the arcade's grenade:** obj_1e sets +$27 3 on its first tick, 7 once it rolls (its own end after 18 ticks of
+  roll, no points); obj_step4 punches an object with +$27 & 0Bh, punch_ok and his aim not 0 (in his fist and not
+  punching: $FFB3C6 |= 4, his attack punches); obj_step5 touches with +$27 bit 1 (in flight too). MAME: P, his punch at
+  tick 793 destroys the falling grenade at (1438, 429), 11 px ahead and 51 up (+100, $0E); S, a crouched shot destroys
+  the dropped grenade (th_dead, (1656, 447) at 872) at 875 (+100).
+- **V [K3w], the port's logic is the arcade's (release 1.0.0's, no shared fault):** msx/m1far.asm gr_hit, from
+  msx/thrower.asm x_gr_tick in eb_update's loop over all EB_N 20 bullets: a grenade held 24 px ahead of his shot is shot
+  (gr_pay's caller B966h, +100); held in his fist, his attack punches it (B985h, +100); held at MAME's P place (+12, -56)
+  it is punched (A1 tick 594). Not EB_N 20 (the hit test is the grenade's own, slots 0 and 3 in the labs), not a crowd
+  slot (a grenade is a bullet).
+- **V [K3w], the cause, this edition's (a7e21c7, V9K):** msx/v9k/v9r.asm obj_bullets anchored the grenade's records (the
+  arcade's $1E pictures from the object's place) at the bullet's place, the object's y - 7: it showed 7 px above the box
+  his shots and fist meet. Now at y + 7. **I:** the MSX2 edition draws it with its lowest row on the object's y
+  (msx/gren.asm), so it does not have this fault (its code read, not run).
+- **V [K3w], the new life (ce41652, V9K):** sd_life's r_invul (128 ticks) and its no loss, no knock-back run on this
+  edition (shared); obj_robo now draws nothing on odd v9_npic while r_invul (his body, gun flash and hit flash together),
+  as msx/robosprites.asm rs_hd on spr_set's parity. A1: after each life lost, he shows in every other picture (previews 2).
+- **V [K3w], his lives (c391b42, V9K):** row 3's 1UP gives way to GL_TOP_LIFE (tools/msxhud.py LIFE_ICON in the top
+  group's colours: white (28, 28, 28), the jaw (25, 21, 11), the visor black, the corners clear) and the lives beyond this
+  one in the HUD's digits; msx/game.asm v9hsig holds lives. A1: 2 at the start, 1 after one life, 0 on the last; the test
+  number stays on row 2 (previews 3).
+- **V [K3w], ED-209's flash (953d85d, V9K):** green only while ED_FL is 2, the hit's own tick (ed_damage comes after
+  ed_fight's decrement). A1: 22 hits, one green picture each (M17: 13 of 65 had two). The MSX2 edition flashes while
+  ex_fl is not 0 (ed_want's ex_nfl): two ticks a hit, the same difference from the arcade (not changed there).
+- **V [K3w], his shots in flight:** A2 (the gate's m1 keys): the shot of tick 367 flies 14 ticks (x 1063 to 1231); burst
+  pictures 16-28 show it each picture at its height, moving with it (previews 5). **I:** the frames' ticks are taken from
+  the time; the streak sits about two ticks ahead of that estimate.
+- **V [K3w], checks (test ROM 18, d838551a...):** v9check 0 faults in G2's, S's and N's play dumps; G2's game-over
+  dumps have store_bad 224 (entries 256-258), as M17's test 17 G2 (GAME OVER's B mode, not K3w's); the counters of all 231
+  dumps: ovf 0, ovmax 0, miss 0; S and N 29.93 ticks and 30.00 pictures a second (play + 1 to 16 s); I2 and I3 idle 90 s:
+  the front runs, IM 2, SP CFBBh and CFB3h; G2 to GAME OVER and the front (6.9 s after the last life), IM 2 in all 1,287
+  play polls; `make rom` (code 16,187), `make rom TAG=18` (16,258), `make test` (187, OK, 16 skipped). The renderer's
+  code +26 bytes (its last label 1B34h, OVL0 1BB0h). V9_TESTID 18 (bd30911).
