@@ -263,7 +263,7 @@ HSIG_N: equ V9HSIG_N
         if (GL_BOT_408F-GL_BOT_4064-8) | (GL_BOT_208F-GL_BOT_2064-8) | (GL_BOT_406B-GL_BOT_4064-7) | (GL_BOT_206B-GL_BOT_2064-7)
         error "msx/v9k/v9r.asm: the bars' glyphs are not $64-$6B then $8F in order (bar: C + 8 - the points)"
         endif
-        if HSIG+HSIG_N > VARS9+256
+        if HSIG+HSIG_N > g_eds         ; (K4g: VARS9+252 on, the crowd gate's marks)
         error "msx/v9k/v9r.asm: HSIG passes VARS9"
         endif
 wpi0:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_10C7,GL_TOP_10C5 ; (K3h) the icons: rows 4 then 5 ($1B2A6's lists)
