@@ -1485,7 +1485,13 @@ anchor:                         ; HL = world x, DE = world y: ax16 = x - (cam_x 
         ret
 
 obj_robo:                       ; RoboCop: a whole body, or legs and torso (and the flash): player_put_frame
-        ld hl,(rx)
+        ld a,(r_invul)          ; (K3w) a new life's ticks ($FFB54F): not drawn in every other picture, as the MSX2
+        or a                    ; edition's (msx/robosprites.asm rs_hd, spr_set's parity; the arcade's MXC06 flash bit):
+        jr z,orb_on             ; his body, his gun's flash and his hit's flash blink together; hurt9 still follows r_hurt
+        ld a,(v9_npic)
+        rrca
+        jp c,orb_hurt
+orb_on: ld hl,(rx)
         ld de,(ry)
         call anchor
         ld a,HEAD
