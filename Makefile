@@ -1065,3 +1065,16 @@ probe:
 	cd $(BUILD)/probe && z80asm -o probe_ram.bin probe_ram.asm && z80asm -o probe.bin probe.asm
 	$(PYTHON) -I tools/probe/mkprobe.py $(BUILD)/probe $(BUILD)/msx/ROBOCOP_V9990_PROBE.ROM
 	cp msx/probe/ROBOCOP_V9990_PROBE.txt $(BUILD)/msx/
+
+# PR3 (2026-12-02): the palette and OPL4 probe ROM for the first tester's FPGA V9990 (msx/probe3/, a 16 KiB plain ROM
+# like PR2's, its loader and tools/probe/mkprobe.py reused): T1 the palette written and read back in the blank, in the
+# middle of the picture and with the display off (P1 and B1 at 4 bits), T2 the play's own swap, T3 two test pictures
+# on the V9990 (5 s each, forever), T4 the OPL4 (raw reads, the reference game's way, the game's own detection); one
+# summary on the turbo R's own screen. openMSX's checks: tools/probe/pr3run.tcl, tools/probe/pr1render.py.
+.PHONY: probe3
+probe3:
+	@mkdir -p $(BUILD)/probe3 $(BUILD)/msx
+	cp msx/probe3/*.asm $(BUILD)/probe3/
+	cd $(BUILD)/probe3 && z80asm -o probe_ram.bin p3_ram.asm && z80asm -o probe.bin probe3.asm
+	$(PYTHON) -I tools/probe/mkprobe.py $(BUILD)/probe3 $(BUILD)/msx/ROBOCOP_V9990_PROBE3.ROM
+	cp msx/probe3/ROBOCOP_V9990_PROBE3.txt $(BUILD)/msx/
