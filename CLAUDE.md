@@ -37,6 +37,10 @@ edition, including the two workspace rules the user set aside for it.
   brown): (c) for the characters (RoboCop, the enemies, the hostages: the lowest-priority ones left out of that
   picture whole, with hysteresis so that nothing blinks), (b) only for still props whose colours hold in the scene's
   shared layer-A bank; any other prop gets (c) too.
+- **No character is ever left out** (the user, 2026-12-02, after seeing enemies vanish with map 1's second wave:
+  "Não podemos deixar isso acontecer"). K4e (docs/V9990_PLAN.md) found that the layer-B canvas proposed for it cannot
+  hold at map 1's cross street, where the back shows through the front on the crowd's lines; what gives way there is the
+  user's choice. Until one is chosen, (c) stays in the test ROMs.
 - **The title screen: the MSX2 edition's, unchanged.** It is frozen.
 - **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it), plus
   **OPL4 support** (the user, 2026-11-30: "vamos incluir o suporte ao OPL4"): with an OPL4 cartridge
