@@ -131,6 +131,8 @@ decbuf:     equ VARS+128        ; 6
 hk_save:    equ VARS+134        ; 10: H.KEYI and H.TIMI
 mdbuf:      equ VARS+144        ; 24
 cbuf:       equ VARS+168        ; 20
+vdta:       equ VARS+188        ; (PR2) the detection's two VRAM bytes read back
+vdtb:       equ VARS+189
 resv:       equ VARS+256        ; 3 columns x 15 tests x (errors, ticks)
 wloop:      equ VARS+512        ; 32: the OUTI loop made for each NOP count
 
@@ -355,7 +357,21 @@ v9_det: in a,(VP5)
         ld (st5),a
         in a,(VP6)
         ld (st6),a
-        ld a,27                 ; R#27 written and read back twice (05h, 0Ah: the low nibble), as the game's probe
+        call vwa0               ; (PR2) found by VRAM read-back, as the game since test ROM 20 (no register read as the
+        ld a,55h                ; gate: a board that returns no register still gets every test): 55h, AAh at 0
+        out (VP0),a
+        call iod
+        ld a,0AAh
+        out (VP0),a
+        call iod
+        call vra0
+        in a,(VP0)
+        ld (vdta),a
+        call iod
+        in a,(VP0)
+        ld (vdtb),a
+        call iod
+        ld a,27                 ; R#27 written and read back twice (05h, 0Ah: the low nibble): shown, not a gate
         ld e,05h
         call wr_reg
         ld a,27
@@ -367,13 +383,11 @@ v9_det: in a,(VP5)
         ld a,27
         call rd_reg
         ld (r27b),a
-        ld a,(r27a)
-        and 0Fh
-        cp 05h
+        ld a,(vdta)
+        cp 55h
         ret nz
-        ld a,(r27b)
-        and 0Fh
-        cp 0Ah
+        ld a,(vdtb)
+        cp 0AAh
         ret nz
         ld a,1
         ld (v9ok),a

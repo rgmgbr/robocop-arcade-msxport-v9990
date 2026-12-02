@@ -1,4 +1,4 @@
-ROBOCOP V9990 PROBE (PR1) - instructions for testers
+ROBOCOP V9990 PROBE (PR2) - instructions for testers
 =====================================================
 
 What it is
