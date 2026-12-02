@@ -24,8 +24,9 @@ edition, including the two workspace rules the user set aside for it.
   ROM goes out, its V9990, OPL4 and R800 accesses are reviewed against the datasheets, and its notes tell those
   testers what to set up, what to look at and how to report. Until their reports come, the README and every
   release's notes say "tested in emulation only".
-- **This repository** is the edition's own: github.com/rgmgbr/robocop-arcade-msxport-v9990, private until
-  the user opens it. Never mix it with robocop-arcade-msxport.
+- **This repository** is the edition's own: github.com/rgmgbr/robocop-arcade-msxport-v9990, public since
+  2026-12-01 (the user's order). Test ROMs for testers go out as its GitHub pre-releases (tag test-N on the commit
+  the ROM was built from), with the testers' notes. Never mix it with robocop-arcade-msxport.
 - **The HUD as in the arcade:** its layout and places over the play, in its own colours (raster palette swaps).
   The window is **layout A** (the user, 2026-11-30, from K3b's previews): the arcade's visible lines 28-239;
   the HUD's top group at the top of the screen (20 lines lower on the play than in the arcade), the bottom
