@@ -31,16 +31,19 @@ edition, including the two workspace rules the user set aside for it.
   The window is **layout A** (the user, 2026-11-30, from K3b's previews): the arcade's visible lines 28-239;
   the HUD's top group at the top of the screen (20 lines lower on the play than in the arcade), the bottom
   group (POWER, ENEMY) at its place.
-- **The crowds: every enemy the arcade shows**, with none of the MSX2 edition's caps. Flicker stays barred
-  (zero glitches). Where a line still passes 16 sprites after the re-cut (K4b): the user's choice of 2026-12-01
-  ("C e b", after K4c measured (b) on map 1: characters in layer A lost their colours, the thugs' skin turned dark
-  brown): (c) for the characters (RoboCop, the enemies, the hostages: the lowest-priority ones left out of that
-  picture whole, with hysteresis so that nothing blinks), (b) only for still props whose colours hold in the scene's
-  shared layer-A bank; any other prop gets (c) too.
-- **No character is ever left out** (the user, 2026-12-02, after seeing enemies vanish with map 1's second wave:
-  "Não podemos deixar isso acontecer"). K4e (docs/V9990_PLAN.md) found that the layer-B canvas proposed for it cannot
-  hold at map 1's cross street, where the back shows through the front on the crowd's lines; what gives way there is the
-  user's choice. Until one is chosen, (c) stays in the test ROMs.
+- **The crowds: every enemy the arcade shows**, with none of the MSX2 edition's caps. Flicker stays barred (zero
+  glitches).
+- **No character is ever left out** (the user, 2026-12-02: "Não podemos deixar isso acontecer", after enemies vanished
+  with map 1's second wave under rule (c); of the three options after K4e the user chose option 1, "1"):
+
+  > When the crowd would pass 16 sprites on a line, the next enemy waits out of the window until there is room (one dies
+  > or moves away). Every character is shown, in its own colours, without flicker; in those moments the crowd is a little
+  > smaller than the arcade's. It is the rule for every map.
+
+  Rule (c) is gone for characters (RoboCop, the enemies, the hostages): none leaves the picture. The props as before (the
+  user's "C e b" of 2026-12-01): (b) only for still props whose colours hold in the scene's shared layer-A bank, any
+  other prop (c), with hysteresis so that nothing blinks. The gate is built for map 1 (K4f, msx/v9k/v9gate.asm); each
+  later map gets its own step. Not chosen: the skyline giving colour (option 2), flicker (option 3).
 - **The title screen: the MSX2 edition's, unchanged.** It is frozen.
 - **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it), plus
   **OPL4 support** (the user, 2026-11-30: "vamos incluir o suporte ao OPL4"): with an OPL4 cartridge

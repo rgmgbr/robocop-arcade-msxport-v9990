@@ -24,6 +24,8 @@
         jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
         jp v9b_over             ; FAR_AT+12 (K10b: msx/far2.asm x_flow_go, a game over, through fx_far)
         jp v9h_hud              ; FAR_AT+15 (K3v, M17: +15, K10b took +12; msx/v9k/v9hud.asm, the HUD's part of v9_pic, through fx_far)
+        jp v9g_gate             ; FAR_AT+18 (K4f: msx/equ.inc g_gatef; msx/v9k/v9gate.asm, the crowd gate, from msx/enemies.asm g_hook)
+        jp v9g_more             ; FAR_AT+21 (K4f: msx/equ.inc g_moref; tk_more on the V9990, msx/frame.asm)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -197,6 +199,11 @@ vb_w5:  djnz vb_w1
         ld (V9_MARK+2),de
         ld hl,'V'+256*'9'
         ld (V9_MARK),hl
+        ld hl,G_V9              ; (K4f) the crowd gate's bytes and counts from power-on (msx/v9k/v9gate.asm)
+        ld b,G_LEN
+vbgz1:   ld (hl),0
+        inc hl
+        djnz vbgz1
         call vb_stall           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         call V9R_AT             ; v9_init
         xor a                   ; (TM1) set up: the game's restarts keep it (msx/turbor.asm v9_cold, page 1's RAM copy)
@@ -339,6 +346,13 @@ vo_t0:    equ VC_V+63
 VC_PRM:   equ 014ADh            ; (K10b) msx/v9k/v9comp.asm vo_rg (VC_V + 45 there, in VO_SEG: it checks it)
 
 v9b_open:
+        xor a                   ; (K4f) the round's queues start empty (msx/sprinit_far.asm): no head's wait carried
+        ld hl,g_wt
+        ld b,6
+vbgz0:   ld (hl),a
+        inc hl
+        djnz vbgz0
+        ld (g_ref),a
         ld a,(vbl_count)        ; 1. the first picture's upload (V9_HOLD: the display stays off), 60 frames at most
         ld c,a
         ld b,60
@@ -1038,3 +1052,4 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
                                 ; (M17) v9k.inc (map 1's renderer data: the HUD's glyphs and blocks) is included at the top (F16)
         include "v9ram.inc"     ; (K3v) the renderer's RAM
         include "v9hud.asm"     ; (K3v) the HUD's part of each picture (moved from the renderer's RAM)
+        include "v9gate.asm"    ; (K4f) the crowd gate: the next enemy waits out of the window until there is room
