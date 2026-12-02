@@ -1419,3 +1419,52 @@ keys, dumps at rounds 2 and 3's openings); ID2, IS (test ROM 22, no key, 92 s, F
 - **I [K4g]:** the fight's crowd is smaller than the arcade's (its street walkers come after ED-209); the reserve covers
   only the walkers that come from the camera at CAM_MAX on: walkers alive from before stay, and none passed 16 in these
   runs. Later maps' ED-209s (maps 5-7) get their own steps.
+- **Correction [K4h]:** "the arcade's walkers come during the fight" (K4g's brief and the line above) was an inference.
+  MAME's capture of the fight (m1ed, 1,756 ticks) shows **no street thug during ED-209's fight**, only the gunmen up
+  high. The street walkers our gate holds at ED-209's arrival are a backlog of earlier holds.
+
+### K4h (2026-12-02): ED-209's lower body in a layer-B canvas; built, not merged
+
+Sources: **[K4h]** build/archive/k4h/k4h.md (the main checkout's); branch k4h-canvas (local, not pushed; head dfca022 on
+055fb6b): tools/v9k/v9cv.py, msx/v9k/v9cv.asm, tools/v9k/k4h/.
+- **V [K4h], the checks:**
+  - (a) layer A is opaque on every window pixel of lines 100-211 at CAM_MAX (camera 1536);
+  - (b) ED-209's pixels on lines >= 128 are all in sprite bank 2, its flash's all in bank 3 (a bank swap);
+  - (c) MAME draws nothing behind ED-209 (its smoke in front of RoboCop);
+  - (d) layer B's command lines 512-1919 are free;
+  - (e) openMSX syncs R#13 and the X scroll mid-frame, not R#27.
+- **V [K4h], the arcade's fight:** no street thug in the whole fight (MAME m1ed), only the gunmen up high. Ours (test ROM
+  22): none during the fight, 1 at ED-209's death (the backlog released at ED_PH 3).
+- **V [K4h], the DIP switches:** the port runs MAME's defaults for the set robocop: Difficulty Normal, Player Energy
+  Medium, losses x1, Brink Time Normal.
+- **V [K4h], the holds by stretch, test ROM 22** (holds/ticks; before the cross street, the cross street, after it, the
+  fight):
+  - L1: 14/121, 18/671, 16/1045, 2/2849;
+  - PG (normal play): 9/97, 13/433, 10/591, 0;
+  - SP: 4/40, 7/216, 4/155.
+
+  So in normal play, 32 holds and about 1,121 ticks (39 s) of later entries over the round, most from the cross street
+  on.
+- **I [K4h], not merged:**
+  - the canvas did not let the street walkers in (ED-209's sprite part, its gun and the pieces across line 128, reaches
+    line 157);
+  - the fight's pace in normal play fell to 24.5 pictures a second (test ROM 22: 28.9);
+  - k4h_edcmp.py found no canvas-on picture equal to test ROM 22's, so ED-209's picture is not verified;
+  - and the arcade shows no street thug in the fight anyway.
+
+  Test ROM 22's fight stays. The canvas code is kept on the local branch for later maps.
+
+### PR3 (2026-12-02): the palette and OPL4 probe for the first tester's FPGA V9990
+
+Sources: **[PR3]** build/archive/pr3/pr3.md; msx/probe3/, `make probe3`, tools/probe/pr3run.tcl. ROBOCOP_V9990_PROBE3.ROM
+(16 KiB, SHA-256 63443c75a9ff64b23a51812263be56c16661d0ddc8878cff2d76306e90f827d7), reproduced by a fresh clone.
+- **V [PR3], what the first tester's PR2 showed:** VRAM, registers, commands and interrupts are right on his FPGA V9990;
+  palette read-backs were wrong (67 and 64 of 192); no OPL4 answered at C4h then.
+- **V [PR3], the reference game in openMSX:**
+  - it stays in P1 (R#6 05h, R#13 01h) through its title and attract;
+  - it writes the palette only from its line interrupt at line 227, in the blank.
+
+  Ours writes the palette mid-picture (the play's raster swaps) and shows the front in B1 at 4 bits.
+- **V [PR3], our OPL4 detection** (msx/opl4/player.asm oi_tst) is stricter than the reference's: a 100 us BUSY deadline,
+  the flags' reset and a timer-1 IRQ test before the wave ID. Fix: the wave ID first, a longer BUSY deadline.
+- **Open [PR3]:** the tester's photos.
