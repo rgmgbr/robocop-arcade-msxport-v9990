@@ -1833,10 +1833,10 @@ ocr4:   pop de
 obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over its body
         or a
         ret z
-        ld hl,0                 ; (K3v) its hit's flash (draw_2c: every piece in palette 15 while +$2B, two ticks a hit):
-        ld a,(ED_FL)            ; the green records, V9_EDFL - V9_ED_BASE on (tools/v9k/mkv9game.py)
-        or a
-        jr z,oe0
+        ld hl,0                 ; (K3v) its hit's flash (draw_2c: every piece in palette 15 while +$2B): the green records,
+        ld a,(ED_FL)            ; V9_EDFL - V9_ED_BASE on (tools/v9k/mkv9game.py); (K3w) only in the hit's own tick, ex_fl 2
+        cp 2                    ; (msx/ed209.asm: ed_damage comes after ed_fight's decrement), as MAME's +$2B is 1 for one
+        jr nz,oe0               ; tick a hit (M17); 1, the tick after, drew a second green picture on 13 of 65 hits
         ld hl,V9_EDFL-V9_ED_BASE
 oe0:    ld (edfo),hl
         ld hl,(ED_X)
