@@ -18,7 +18,11 @@ lab_bike:
         ret
         endif
 en_update:                      ; the spawner's queues, then each slot: its block in at en_on, a free one
-        call spawner            ; takes its oldest waiting enemy, its tick, its sprites' bands and pairs
+        if V9K                  ; takes its oldest waiting enemy, its tick, its sprites' bands and pairs
+        call g_spw              ; (K4f: the tick counted first for the crowd gate, msx/v9k/v9gate.asm)
+        else
+        call spawner
+        endif
         ld hl,sl_blk            ; (en_prep), its block back; after the street slot its hostage, the slot H
         ld (db_own0),hl         ; (msx/ramx.asm h_step: her sprites through its draw block, db_own0)
         ld hl,gr_close          ; (en_prep), its block back; a grenade within his fist (eb_update, before)
@@ -1434,6 +1438,10 @@ spt_q:
         ld a,(hl)
         or a
         ret z
+        if V9K                  ; (K4f) the crowd gate (msx/v9k/v9gate.asm): no room on its lines, the head waits in its
+        call g_hook             ; queue (not spawned: never seen, never acting) and comes at the first tick with room
+        ret nc
+        endif
         dec (hl)
         inc hl
         ld e,(hl)               ; E = the entry (the head)
@@ -1572,6 +1580,21 @@ spt_gone:
         xor a
         ld (en_on),a
         jp sp_turn
+        if V9K
+g_spw:                          ; (K4f) en_update: the logic's tick counted (the gate's one decision a tick), the spawner
+        ld hl,g_tick
+        inc (hl)
+        jp spawner
+g_hook:                         ; (K4f) spt_q, C = the queue, HL -> it (non-empty): CY its head may come now (BC, HL kept)
+        push hl
+        push bc
+        ld a,FAR30_BANK
+        ld hl,g_gatef
+        call fx_far
+        pop bc
+        pop hl
+        ret
+        endif
 xs_turn:                        ; (K2a) a crowd slot free: the street queue's head comes at once when it is a
         ld c,0                  ; street thug $2B, the arcade's first free object of 30 (not map 2's van children,
         call spq_of             ; records 68 on: the street slot's, msx/van.asm); (K2b) or a street walker $01 or

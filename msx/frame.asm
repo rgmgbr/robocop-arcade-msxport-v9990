@@ -136,9 +136,10 @@ picture:                        ; the last tick's picture: RoboCop's composition
         jp show_set
 
 tk_more:                        ; Z when one more tick may run before the picture, its step shown: V9938
-        if V9K                  ; (K3e) the V9990 edition: the layers take any step (no ring to wait for)
-        xor a
-        ret
+        if V9K                  ; (K3e) the V9990 edition: the layers take any step (no ring to wait for); (K4f) but the
+        ld a,FAR30_BANK         ; crowd gate decides only right after a picture (its lines' counts are the last tick's):
+        ld hl,g_moref           ; NZ while an enemy waits in a queue or a record may come in the next tick
+        jp fx_far
         else
         ld a,(is9958)           ; no page being built (b_state 1-2: a burst's camera would reach the
         or a                    ; page's edge before the build and hold the game there, test90's walk

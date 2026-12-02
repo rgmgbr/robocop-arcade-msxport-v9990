@@ -1,0 +1,776 @@
+; msx/v9k/v9gate.asm (K4f, 2026-12-02; included by msx/v9k/v9boot.asm: the far bank FAR30, run at A000h): the crowd gate.
+; The user's rule (2026-12-02, option 1): when the crowd would pass 16 sprites on a line, the next enemy waits out of the
+; window until there is room (one dies or moves away); every character is shown, in its own colours, without flicker.
+; It is the rule for every map; G_MAPS names the maps whose gate is built (map 1, K4f). docs/V9990_PLAN.md, K4f.
+; - Where: the spawn queues. msx/enemies.asm spt_q asks v9g_gate (through g_hook) before a queue's head comes into a free
+;   slot (the street slot, the up-high slot, the field slots, the crowd slots: every enemy of map 1 comes that way). No
+;   room on its lines: it stays in its queue, never spawned (never seen, never acting on RoboCop), and comes at the first
+;   tick with room, placed as any waiting enemy is (msx/enemies.asm spt_rec: from its edge, moved by the camera's move
+;   since its record came into view; a gunman up high rises in the view; msx/ram2.asm x_q_exp drops none on a gated map).
+; - The room on a line of the head's first picture (frame 1, its record's palette): the last picture's count as shown
+;   (LINECNT: the HUD, RoboCop, his shots, the bullets, the props, ED-209, the enemies), less the enemies' entries in that
+;   picture, plus every live enemy's cells now, wherever it is (one that came in the last ticks and has not walked into
+;   the window yet counts: no two come into the same room), plus the head's own cells, plus each walker's death ($2B,
+;   $01, $1D, the head too: lying it is 4 a line on its feet's band, K4a; g_feet keeps 4 there less its lowest row's
+;   cells), plus the motorcycle ahead (g_ahead: a $05 among the spawner's next 4 records within 768 pixels, its frame-1
+;   cells: it is never held, so its room is kept before it comes); the head comes when every one of its lines stays
+;   within 16 - its margin. The margin is for what grows with nothing coming in: RoboCop's wide frames, his shots and the
+;   bullets, an enemy's frame wider than its first, ED-209 and its bullets, walkers that close in on RoboCop's line and die
+;   there. The street's queue (0: the walkers $2B, $01, $1D) keeps G_MARGIN_W (6) free, the others G_MARGIN (3). K4f's
+;   runs: margins 2 and 4 without g_feet and g_ahead let lines pass 16 at the cross street; 3 with them none there, but a
+;   long run passed 16 (17-18 a line) at the round's end (walkers closing in, ED-209 and its bullets) and at camera 1066.
+; - One decision a queue a tick (g_tick, counted by msx/enemies.asm g_spw): a head refused waits the whole tick.
+; - Deterministic for the same keys: a decision reads the last picture's counts, so it is taken only in a tick right after
+;   a picture. v9g_more (msx/frame.asm tk_more) ends a burst of ticks before any tick that may decide: while a queue holds
+;   an enemy, or while the spawner's next record is within reach of the next tick's camera.
+; - Never held (g_never): the motorcycle and its rider ($05); the hostage's taker and the hostage ($03, $04) and map 2's
+;   van children (records 68 on), for the maps whose gates come later. RoboCop, his shots, ED-209, the police car, the
+;   props, the crates' explosion and the boss's arrival never come through the queues, so the gate never sees them.
+; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
+;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
+
+G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
+G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
+G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
+
+; --- the gate (msx/enemies.asm g_hook, spt_q): C = a slot's queue (0 the street's, 1 up high, 2-6 the field slots'), its head
+; waiting for a free slot: CY it comes now, NC it waits (BC spent: g_hook keeps them; IX, IY kept; 8000h's bank kept)
+v9g_gate:
+        call g_map
+        jr c,gg_on
+        xor a
+        ld (g_on),a
+        scf
+        ret
+gg_on:  ld a,1
+        ld (g_on),a
+        push ix
+        push iy
+        ld a,(sh_8)
+        push af
+        call gg_go
+        pop de                  ; (D = the caller's bank at 8000h; the result's flags kept)
+        push af
+        ld a,d
+        call map8
+        pop af
+        pop iy
+        pop ix
+        ret
+
+g_map:                          ; CY: the round's map has the gate (A, B spent)
+        ld a,(st_map)
+        ld b,a
+        ld a,G_MAPS
+gmp1:   rrca
+        djnz gmp1
+        ret
+
+gg_go:  ld a,c                  ; (the field slots 2-6 share queue 2)
+        cp 3
+        jr c,gg0
+        ld c,2
+gg0:    ld a,(g_tick)           ; a new tick: no refusal yet
+        ld hl,g_rtk
+        cp (hl)
+        jr z,gg1
+        ld (hl),a
+        xor a
+        ld (g_ref),a
+gg1:    ld a,c                  ; B = the queue's bit
+        inc a
+        ld b,a
+        xor a
+        scf
+gg1b:   rla
+        djnz gg1b
+        ld b,a
+        ld a,(g_ref)            ; its head refused in this tick already: it waits (NC)
+        and b
+        ret nz
+        push bc
+        call spq_of             ; HL -> the queue: count, head, records
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,0
+        add hl,de
+        ld a,(hl)               ; its head's record (bit 7: a replacement)
+        and 07Fh
+        ld b,a
+        ld a,(st_map)           ; (map 2's van children, records 68 on: never held)
+        cp 2
+        jr nz,gg1c
+        ld a,b
+        cp 68
+        jp nc,gg_yes
+gg1c:   ld a,b
+        call sp_rec             ; IX -> it (its map's list at 8000h)
+        ld a,(ix+0)
+        call g_never
+        jp z,gg_yes
+        ld l,(ix+8)             ; its y on the window's lines (the last picture's camera: camyw)
+        ld h,(ix+9)
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ld (g_gy),hl
+        ld c,(ix+10)            ; its palette, its +$1E, frame 1, no flash, facing 0 (msx/cold_far.asm x_en_spawn)
+        ld e,(ix+12)
+        ld a,(ix+0)
+        ld (g_ty),a
+        ld b,0
+        ld d,1
+        ld l,b
+        call g_pic
+        jp c,gg_yes             ; (no picture: nothing on the lines)
+        call g_rec
+        jp z,gg_yes
+        ld a,0FFh               ; its lines within the window's 212
+        ld (g_top),a
+        xor a
+        ld (g_bot),a
+        push hl
+        push bc
+        call g_span
+        pop bc
+        pop hl
+        ld a,(g_top)
+        inc a
+        jp z,gg_yes             ; (none on the window's lines)
+        ld a,(g_top)            ; g_n lines from g_top (at most 128: the lowest ones, its feet's)
+        ld e,a
+        ld a,(g_bot)
+        sub e
+        cp 128
+        jr c,gg2
+        ld a,(g_bot)
+        sub 127
+        ld (g_top),a
+        ld a,127
+gg2:    inc a
+        ld (g_n),a
+        push hl
+        push bc
+        ld hl,GWORK
+        ld b,a
+        xor a
+gg3:    ld (hl),a
+        inc l
+        djnz gg3
+        pop bc
+        pop hl
+        ld a,1                  ; its own cells, and its death's room on its feet's band
+        ld (g_d),a
+        call g_cells
+        ld a,(g_ty)
+        call g_feet
+        call g_lines            ; + the last picture's counts
+        call g_satsub           ; - the last picture's enemies
+        call g_live             ; + every live enemy's cells now (and a living walker's death's room)
+        call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
+        pop bc                  ; C = the queue: the street's keeps G_MARGIN_W free, the others G_MARGIN
+        push bc
+        ld a,c
+        or a
+        ld c,17-G_MARGIN
+        jr nz,gg3w
+        ld c,17-G_MARGIN_W
+gg3w:   ld hl,GWORK
+        ld a,(g_n)
+        ld b,a
+gg4:    ld a,(hl)
+        cp c
+        jr nc,gg_no
+        inc l
+        djnz gg4
+gg_yes: pop bc                  ; it comes: its wait counted
+        ld a,c
+        call g_wptr
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,d
+        or e
+        jr z,gy9
+        xor a
+        ld (hl),a
+        dec hl
+        ld (hl),a
+        ld hl,(g_nh)
+        inc hl
+        ld (g_nh),hl
+        ld hl,(g_sw)
+        add hl,de
+        ld (g_sw),hl
+        ld hl,(g_mw)
+        or a
+        sbc hl,de
+        jr nc,g_came
+        ld (g_mw),de
+g_came: scf                     ; (the checks' label: C = the queue, DE = the ticks the enemy that comes now waited)
+        ret
+gy9:    scf
+        ret
+gg_no:  pop bc                  ; it waits: its queue refused for this tick, one more tick of its head's wait
+        ld a,(g_ref)
+        or b
+        ld (g_ref),a
+        ld a,c
+        call g_wptr
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc de
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        or a
+        ret
+
+g_wptr: add a,a                 ; A = a queue: HL -> its head's wait (DE spent)
+        ld l,a
+        ld h,0
+        ld de,g_wt
+        add hl,de
+        ret
+
+g_never:                        ; A = a type: Z when it is never held
+        cp 005h                 ; the motorcycle and its rider
+        ret z
+        cp 003h                 ; the hostage's taker and the hostage (maps 2-7: a script's pair)
+        ret z
+        cp 004h
+        ret
+
+; --- an object's picture as msx/v9k/v9r.asm os_vis and ent_rec, pic_rec find it (keep them in step)
+g_pic:                          ; A = type, B = flash, C = palette, D = frame, E = +$1E, L = facing: HL = its ENTAB number,
+        cp 040h                 ; CY none (8000h's bank spent)
+        ccf
+        ret c
+        push hl
+        push de
+        push bc
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,08000h+V9_ETYPE
+        add hl,de
+        ld a,HEAD
+        call map8
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = its base
+        inc hl
+        ld c,(hl)               ; C = its frames
+        inc hl
+        ld a,(hl)
+        pop hl                  ; H = flash, L = palette
+        bit 7,a
+        jr z,gpc_n2
+        ld b,0                  ; B: +$13 12's pictures, or 2nf a hit's flash
+        rrca
+        jr nc,gpc1
+        ld a,h
+        or a
+        jr z,gpc0
+        ld a,c
+        add a,a
+        ld b,a
+        jr gpc1
+gpc0:   ld a,l
+        cp 12
+        jr nz,gpc1
+        ld b,c
+gpc1:   pop hl                  ; H = frame, L = +$1E
+        ld a,h
+        dec a
+        cp c
+        jr nc,gpc_n1
+        add a,b
+        ld c,l
+        ld l,a
+        ld h,0
+        push de
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de               ; x 3
+        ld a,c
+        cp 3
+        jr c,gpc2
+        xor a
+gpc2:   ld e,a
+        ld d,0
+        add hl,de               ; + its kind
+        add hl,hl               ; x 2
+        pop de
+        add hl,de               ; + its base
+        pop de                  ; E = facing
+        ld a,e
+        and 1
+        ld e,a
+        ld d,0
+        add hl,de
+        or a
+        ret
+gpc_n2: pop hl
+gpc_n1: pop hl
+        scf
+        ret
+
+g_rec:                          ; HL = an ENTAB number: HL -> its record's entries at 8000h, B of them (Z: none)
+        add hl,hl
+        ld a,h
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca
+        and 7
+        add a,HEAD+V9_ENTAB_B
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,h
+        cp 0FFh
+        jr z,grc_n
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de               ; 3n
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,HEAD+V9_INDEX_B
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
+        ld a,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        add a,HEAD
+        ex de,hl
+        call map8
+        ld b,(hl)
+        inc hl
+        ld a,b
+        or a
+        ret
+grc_n:  xor a
+        ret
+
+; --- the lines
+g_span:                         ; B entries from HL, (g_gy): (g_top), (g_bot) the first and last of their lines on the window
+k4gs1:    inc hl
+        inc hl
+        inc hl
+        ld a,(hl)               ; oy
+        inc hl
+        push hl
+        push bc
+        call g_first
+        ld a,h
+        or a
+        jr z,gs_p
+        inc a
+        jr nz,gs_n
+        ld a,l
+        cp 0F1h
+        jr c,gs_n
+        add a,15
+        ld e,a
+        ld d,0
+        jr gs_m
+gs_p:   ld a,l
+        cp 212
+        jr nc,gs_n
+        ld d,a
+        add a,15
+        cp 212
+        jr c,gs_p2
+        ld a,211
+gs_p2:  ld e,a
+gs_m:   ld a,(g_top)
+        cp d
+        jr c,gs_m2
+        ld a,d
+        ld (g_top),a
+gs_m2:  ld a,(g_bot)
+        cp e
+        jr nc,gs_n
+        ld a,e
+        ld (g_bot),a
+gs_n:   pop bc
+        pop hl
+        djnz k4gs1
+        ret
+
+g_first:                        ; A = a cell's oy: HL = its first line (g_gy + oy, signed)
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        ld de,(g_gy)
+        add hl,de
+        ret
+
+g_cells:                        ; B entries from HL, (g_gy): each cell's 16 lines counted by (g_d) in GWORK; (g_mx) its
+        xor a                   ; lowest cells' first line + 4000h (0: none), (g_mc) the cells there
+        ld (g_mx),a
+        ld (g_mx+1),a
+gc1:    inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        push hl
+        push bc
+        call g_first
+        push hl
+        ld de,4000h
+        add hl,de
+        ld de,(g_mx)
+        or a
+        sbc hl,de
+        jr c,gc3                ; (above the lowest so far)
+        ld a,h
+        or l
+        add hl,de
+        ld (g_mx),hl
+        ld hl,g_mc
+        jr z,gc2
+        ld (hl),0               ; (a new lowest row)
+gc2:    inc (hl)
+gc3:    pop hl
+        call g_band
+        pop bc
+        pop hl
+        djnz gc1
+        ret
+
+g_feet:                         ; A = a living object's type: a street walker ($2B, $01, $1D) lies 4 sprites wide on its
+        cp 02Bh                 ; feet's band when it dies (K4a): the cells its lowest row lacks for that, counted there
+        jr z,gf1
+        cp 001h
+        jr z,gf1
+        cp 01Dh
+        ret nz
+gf1:    ld hl,(g_mx)
+        ld a,h
+        or l
+        ret z
+        ld a,(g_mc)
+        sub 4
+        ret nc
+        neg
+        ld (g_d),a
+        ld de,-4000h
+        add hl,de
+        call g_band
+        ld a,1
+        ld (g_d),a
+        ret
+
+g_ahead:                        ; the spawner's next records: a motorcycle ($05) within a screen of its trigger counted as
+        ld a,1                  ; it will come (frame 1): it is never held, so the room is kept for it
+        ld (g_d),a
+        ld a,(sp_idx)
+        ld c,a
+        ld b,4
+gah1:   ld a,c
+        ld hl,st_sn
+        cp (hl)
+        ret nc
+        push bc
+        call sp_rec
+        ld a,(ix+0)
+        cp 005h
+        jr nz,gah2
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,512+256
+        or a
+        sbc hl,de
+        jr nc,gah2
+        ld l,(ix+8)
+        ld h,(ix+9)
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ld (g_gy),hl
+        ld c,(ix+10)
+        ld e,(ix+12)
+        ld a,005h
+        ld b,0
+        ld d,1
+        ld l,b
+        call g_pic
+        jr c,gah9
+        call g_rec
+        call nz,g_cells
+gah9:   pop bc
+        ret
+gah2:   pop bc
+        inc c
+        djnz gah1
+        ret
+
+g_band:                         ; HL = a band's first line (16 lines, signed): (g_d) into GWORK on those within the span
+        ld a,(g_top)
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
+        ld a,h
+        or a
+        jr z,gb_p
+        inc a
+        ret nz
+        ld a,l                  ; above the span's first line: those from it
+        add a,16
+        ret nc
+        ret z
+        ld b,a
+        ld l,0
+        ld a,(g_n)
+        cp b
+        jr nc,gb_go
+        ld b,a
+        jr gb_go
+gb_p:   ld a,(g_n)
+        ld b,a
+        ld a,l
+        cp b
+        ret nc
+        ld a,b
+        sub l
+        cp 16
+        jr c,gb_c
+        ld a,16
+gb_c:   ld b,a
+gb_go:  ld a,l
+        add a,GWORK&255
+        ld l,a
+        ld h,GWORK/256
+        ld a,(g_d)
+        ld c,a
+gb_l:   ld a,(hl)
+        add a,c
+        ld (hl),a
+        inc l
+        djnz gb_l
+        ret
+
+g_lines:                        ; the last picture's counts on the span's lines into GWORK
+        ld a,(g_top)
+        ld e,a
+        ld d,LINECNT/256
+        ld hl,GWORK
+        ld a,(g_n)
+        ld b,a
+gln1:   ld a,(de)
+        add a,(hl)
+        ld (hl),a
+        inc e
+        inc l
+        djnz gln1
+        ret
+
+g_satsub:                       ; the last picture's enemies (class 1) out of the counts: their table entries' lines
+        ld a,-1
+        ld (g_d),a
+        ld a,(nobj)
+        or a
+        ret z
+        cp OB_MAX+1
+        ret nc                  ; (too many: not sorted; their entries stay counted, so the head waits)
+        ld c,0
+gss1:   ld a,(nobj)
+        cp c
+        ret z
+        ld l,c
+        ld h,0
+        add hl,hl
+        ld de,OBJT
+        add hl,de
+        ld b,(hl)               ; its first entry
+        inc hl
+        ld a,(hl)
+        cp 1                    ; (bit 7: taken out, out of LINECNT already)
+        jr nz,gss_n
+        inc hl
+        ld a,c
+        inc a
+        ld e,a
+        ld a,(nobj)
+        cp e
+        ld a,(nsat)
+        jr z,gss2
+        ld a,(hl)               ; the next object's first entry
+gss2:   sub b
+        jr z,gss_n
+        jr c,gss_n
+        push bc
+        ld e,a
+        ld l,b
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld bc,SATBUF
+        add hl,bc
+        ld b,e
+gss3:   ld a,(hl)               ; y - 1 (E0h: below the display)
+        inc a
+        push hl
+        push bc
+        call g_sband
+        pop bc
+        pop hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz gss3
+        pop bc
+gss_n:  inc c
+        jr gss1
+
+g_sband:                        ; A = a table entry's first line (mod 256: put_raw's y from -15 to 211)
+        cp 212
+        jr c,gsb_p
+        cp 241
+        ret c
+        ld l,a
+        ld h,0FFh
+        jp g_band
+gsb_p:  ld l,a
+        ld h,0
+        jp g_band
+
+g_live:                         ; every live enemy's cells now (the slots as msx/v9k/v9r.asm obj_slots walks them), any x
+        ld a,1
+        ld (g_d),a
+        ld ix,sl_blk
+        ld b,2
+        call gl_run
+        ld ix,fo_blk
+        ld b,FO_N
+        call gl_run
+        ld a,(st_map)
+        cp 1
+        jr nz,gl_m2
+        ld ix,XS_B1
+        ld b,XS_NA
+        call gl_run
+        if XS_NA < XS_N1
+        ld ix,XS_BB
+        ld b,XS_N1-XS_NA
+        call gl_run
+        endif
+        jr gl_h
+gl_m2:  cp 2
+        jr nz,gl_h
+        ld ix,XS_B2
+        ld b,XS_N2
+        call gl_run
+gl_h:   ld a,(h_on)
+        or a
+        ret z
+        ld ix,H_BLK
+        ld b,1
+gl_run: push bc
+        call gl_one
+        ld de,SL_LEN
+        add ix,de
+        pop bc
+        djnz gl_run
+        ret
+gl_one: ld a,(ix+0)             ; (hidden or not: one hidden this tick may show the next)
+        or a
+        ret z
+        ld l,(ix+en_y-en_on)
+        ld h,(ix+en_y-en_on+1)
+        ld a,(ix+en_type-en_on) ; (an explosion $0E: drawn 8 lower, as obj_slots)
+        cp 00Eh
+        jr nz,gl1
+        ld de,8
+        add hl,de
+gl1:    ld de,(camyw)
+        or a
+        sbc hl,de
+        ld (g_gy),hl
+        ld l,(ix+en_face-en_on)
+        ld b,(ix+en_flash-en_on)
+        ld c,(ix+en_pal-en_on)
+        ld d,(ix+en_frame-en_on)
+        ld e,(ix+en_f1e-en_on)
+        ld a,(ix+en_type-en_on)
+        call g_pic
+        ret c
+        call g_rec
+        ret z
+        call g_cells
+        ld a,(ix+en_dead-en_on) ; (dead: its lying picture is counted already)
+        or a
+        ret nz
+        ld a,(ix+en_type-en_on)
+        jp g_feet
+
+; --- tk_more on the V9990 (msx/frame.asm): NZ, the picture now, before a tick in which the gate may decide; Z otherwise
+v9g_more:
+        call g_map
+        jr nc,gm_z
+        ld a,(sp_q)             ; an enemy waits in a queue
+        ld hl,sp_q+SPQ_LEN
+        or (hl)
+        ld hl,sp_q+2*SPQ_LEN
+        or (hl)
+        ret nz
+        ld a,(r_state)          ; (the stage's end: none comes)
+        cp 5
+        jr z,gm_z
+        ld a,(sp_idx)           ; the spawner's next record within reach of the next tick's camera (its trigger at
+        ld hl,st_sn             ; cam_x + 256 to + 512; a tick moves the camera 16 px at most)
+        cp (hl)
+        jr nc,gm_z
+        push ix
+        ld b,a
+        ld a,(sh_8)
+        push af
+        ld a,b
+        call sp_rec
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,512+17
+        or a
+        sbc hl,de               ; CY: it may come
+        pop de
+        ld a,d
+        call map8
+        pop ix
+        ld a,0
+        rla
+        or a
+        ret
+gm_z:   xor a
+        ret

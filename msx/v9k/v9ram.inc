@@ -88,6 +88,30 @@ hud_same:  equ VARS9+193        ; (K3i) 1: the HUD's inputs as at its last build
 HSIG:      equ VARS9+194        ; (K3i) HSIG_N: the HUD's inputs at its last build
 HSAT:      equ 1D60h            ; (K3e) 4 x 2 x V9_NBLK: the HUD's part of the table (K3v: below REMAP2, 2F80h before)
 HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
+; (K4f) the crowd gate (msx/v9k/v9gate.asm): its bytes from G_V9 (msx/equ.inc: g_tick, g_on first), after HLINE and below
+; V9_MARK (3FF0h, msx/v9k/v9boot.asm), cleared at power-on; its work lines in the 128 bytes after HYS (msx/v9k/v9ovf.asm)
+g_rtk:     equ G_V9+2           ; the tick of the refusals in g_ref
+g_ref:     equ G_V9+3           ; bit q: queue q's head refused in that tick
+g_wt:      equ G_V9+4           ; 3 words: the ticks each queue's head has waited so far
+g_nh:      equ G_V9+10          ; word: the holds (enemies that waited for room, from power-on)
+g_sw:      equ G_V9+12          ; word: their ticks, summed
+g_mw:      equ G_V9+14          ; word: the longest
+g_top:     equ G_V9+16          ; the head's first line on the window
+g_bot:     equ G_V9+17          ; its last
+g_n:       equ G_V9+18          ; the lines checked from g_top (at most 128)
+g_d:       equ G_V9+19          ; +1 or -1: g_band's count
+g_gy:      equ G_V9+20          ; word: an object's y on the window's lines (its world y - camyw)
+g_mx:      equ G_V9+22          ; word: an object's lowest cells' first line + 4000h (msx/v9k/v9gate.asm g_cells)
+g_mc:      equ G_V9+24          ; its cells there
+g_ty:      equ G_V9+25          ; the head's type
+G_LEN:     equ 26
+GWORK:     equ 2F80h            ; 128: the lines' counts from g_top
+OBJT:      equ 3080h            ; (K4c, from msx/v9k/v9ovf.asm) 2 x OB_MAX: each object's first table entry, its class (1
+OB_MAX:    equ 32               ; enemy, 2 prop, 0 never moved; bit 7 taken out, bit 6 drawn into layer A)
+nobj:      equ VARS9+58         ; (K4c) the objects marked this picture (0FFh: too many, no move this picture)
+        if (HLINE+212 > G_V9) | (G_V9+G_LEN > 3FF0h) | (GWORK&127) | (GWORK+128 > 3000h)
+        error "msx/v9k/v9ram.inc: the crowd gate's bytes overlap"
+        endif
         if HSAT+8*V9_NBLK > 1E00h
         error "msx/v9k/v9ram.inc: HSAT passes REMAP2 (1E00h)"
         endif
