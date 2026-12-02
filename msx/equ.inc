@@ -111,7 +111,7 @@ CJ_END:    equ 32              ; cj_row's end (a job idle there): it counts from
 IM2_TAB:   equ 0CD00h          ; 257 bytes of IM2_VEC (I = CDh): any data-bus value leads to ISR_RAM
 IM2_VEC:   equ 0CFh
 V9R_AT:    equ 0100h           ; (K3c, V9K) the V9990 renderer's code in page 0's RAM (msx/v9k/v9r.asm) and its jump table
-V9_TESTID: equ 18               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+V9_TESTID: equ 19               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
