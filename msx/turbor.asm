@@ -32,7 +32,15 @@ cd_z80:
         di
         ret
 
-code_to_ram:                    ; banks 0-1 (this code, 4000h-7FFFh) copied into the RAM's segment 4 and
+        if V9K
+v9_cold:                        ; (TM1) 1 from the ROM: code_to_ram copies it into the RAM at every power-on and reset,
+        db 1                    ; and msx/v9k/v9boot.asm v9b_boot clears it in that copy once the V9990 is set up, so a
+        if v9_cold >= 05000h    ; restart of the game keeps the set-up without reading a V9990 register back
+        error "msx/turbor.asm: v9_cold past 4FFFh (a write there on ROM would reach the mapper's registers)"
+        endif
+        endif
+
+code_to_ram:                   ; banks 0-1 (this code, 4000h-7FFFh) copied into the RAM's segment 4 and
         di                      ; shown in page 1 from now on: the R800 fetches the cartridge at ~4-5
         in a,(0A8h)             ; cycles a byte, its RAM at ~1 (H2, H4). The RAM is page 3's slot (3-0
         push af                 ; on a turbo R, expanded); the copy goes through page 2, whose

@@ -49,6 +49,7 @@ blk_k:     equ VARS9+29
 tmpw:      equ VARS9+30         ; word
 v9_ticks:  equ VARS9+32         ; word: the pictures since the round began (the gate's pace: logic ticks are the game's)
 hurt9:     equ VARS9+45         ; (K3o) r_hurt at the last picture (his hit's flash, obj_robo)
+v9_r15:    equ VARS9+46         ; (TM1) R#15 as the renderer last wrote it (msx/v9k/v9boot.asm v9b_open: no read back)
 V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
 cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
 car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
