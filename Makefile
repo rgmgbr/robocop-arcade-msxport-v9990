@@ -1053,3 +1053,15 @@ v9inc: v9game
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
+
+# PR1: the probe ROM for testers with real hardware (msx/probe/, a 16 KiB plain ROM, no mapper): the machine, the
+# V9990 (registers, VRAM writes and reads at every pace, palette, command engine, interrupts) and the OPL4 on one
+# summary screen of the turbo R's own output: build/msx/ROBOCOP_V9990_PROBE.ROM and its testers' instructions.
+# openMSX's checks: tools/probe/pr1run.tcl and tools/probe/pr1render.py.
+.PHONY: probe
+probe:
+	@mkdir -p $(BUILD)/probe $(BUILD)/msx
+	cp msx/probe/*.asm $(BUILD)/probe/
+	cd $(BUILD)/probe && z80asm -o probe_ram.bin probe_ram.asm && z80asm -o probe.bin probe.asm
+	$(PYTHON) -I tools/probe/mkprobe.py $(BUILD)/probe $(BUILD)/msx/ROBOCOP_V9990_PROBE.ROM
+	cp msx/probe/ROBOCOP_V9990_PROBE.txt $(BUILD)/msx/
