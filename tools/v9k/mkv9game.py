@@ -647,6 +647,32 @@ def main(argv):
     lab["ETYPE"] = put("etype", bytes(et))
     lab["EDGUN"] = put("edgun", bytes(v & 0xFF for gx, gy in gun_at for v in (gx, gy)))
     lab["SMDY"] = put("smdy", bytes(v & 0xFF for v in sm_dy))
+    # (K4g) ED-209's room on each line, for the crowd gate (msx/v9k/v9gate.asm g_ed): the most sprites its picture puts
+    # on a line, by the line's dy from its feet (its anchor's y), over its body's frames 1-8 and facings, with its gun's
+    # frames 1-3 (at gun_at by body frame) or none and its smoke's frames 1-4 (at sm_dy) or none, normal or flashing
+    # (ed_g): the re-cut cells (new), each on its 16 lines
+    def rec_lines(rid, dy0):
+        c = {}
+        for _cid, _fx, _fy, _fl, _ox, oy in new[rid]:
+            for y in range(dy0 + oy, dy0 + oy + 16):
+                c[y] = c.get(y, 0) + 1
+        return c
+    ed_env = {}
+    for tab in (en_tab[ed_base:sm_base + 8], ed_g):
+        for k in range(8):
+            for face in (0, 1):
+                body = rec_lines(tab[2 * k + face], 0)
+                guns = [rec_lines(tab[16 + 2 * g + face], gun_at[k][1]) for g in range(3)] + [{}]
+                sms = [rec_lines(tab[sm_base - ed_base + 2 * s + face], sm_dy[k]) for s in range(4)] + [{}]
+                for gl in guns:
+                    for sl in sms:
+                        for y in set(body) | set(gl) | set(sl):
+                            ed_env[y] = max(ed_env.get(y, 0), body.get(y, 0) + gl.get(y, 0) + sl.get(y, 0))
+    env_dy, env_n = min(ed_env), max(ed_env) + 1 - min(ed_env)
+    assert -128 <= env_dy < 0 and env_n < 256, (env_dy, env_n)
+    lab["EDENV"] = put("edenv", bytes(ed_env.get(env_dy + i, 0) for i in range(env_n)))
+    lab["EDENV_DY"], lab["EDENV_N"] = env_dy, env_n
+    info["ed_env"] = {"dy": env_dy, "n": env_n, "most": max(ed_env.values())}
     lab["CRT"] = put("crt", bytes(cr_tab))
     lab["NCR"] = len(crs)
     assert len(head) <= BANK, f"the head's tables take {len(head)} bytes"

@@ -104,8 +104,14 @@ g_gy:      equ G_V9+20          ; word: an object's y on the window's lines (its
 g_mx:      equ G_V9+22          ; word: an object's lowest cells' first line + 4000h (msx/v9k/v9gate.asm g_cells)
 g_mc:      equ G_V9+24          ; its cells there
 g_ty:      equ G_V9+25          ; the head's type
-G_LEN:     equ 26
+g_q:       equ G_V9+26          ; (K4g) the queue being decided (0-2)
+g_cert:    equ G_V9+27          ; (K4g) bit q: queue q's head refused for good while ED-209's room is kept (g_edon)
+G_LEN:     equ 28
 GWORK:     equ 2F80h            ; 128: the lines' counts from g_top
+g_eds:     equ VARS9+252        ; (K4g) the last picture's sprite-table entries of ED-209 (msx/v9k/v9r.asm, around obj_ed):
+g_ede:     equ VARS9+253        ;   its first and nsat after it (msx/v9k/v9gate.asm g_ed takes them out of the count)
+g_ebs:     equ VARS9+254        ; (K4g) and the enemies' bullets' (around obj_bullets): an object whose first entry lies
+g_ebe:     equ VARS9+255        ;   between them is a bullet, its id its eb_tab block (g_shsub: ED-209's shells, type 5)
 OBJT:      equ 3080h            ; (K4c, from msx/v9k/v9ovf.asm) 2 x OB_MAX: each object's first table entry, its class (1
 OB_MAX:    equ 32               ; enemy, 2 prop, 0 never moved; bit 7 taken out, bit 6 drawn into layer A)
 nobj:      equ VARS9+58         ; (K4c) the objects marked this picture (0FFh: too many, no move this picture)
