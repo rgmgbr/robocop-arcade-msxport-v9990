@@ -1200,3 +1200,36 @@ blink, the HUD, ED-209's edlog, his shots; k3w_go.tcl: M17's battery on test ROM
   the front runs, IM 2, SP CFBBh and CFB3h; G2 to GAME OVER and the front (6.9 s after the last life), IM 2 in all 1,287
   play polls; `make rom` (code 16,187), `make rom TAG=18` (16,258), `make test` (187, OK, 16 skipped). The renderer's
   code +26 bytes (its last label 1B34h, OVL0 1BB0h). V9_TESTID 18 (bd30911).
+
+### TM1 (2026-12-02): the V9990's and the OPL4's set-up as a reference game that runs on real hardware does it; test ROM 20
+The reference: a turbo R + V9990 + OPL4 game that runs on real hardware (another author's work in progress), read in
+openMSX's debugger (its disassembler at I/O watchpoints, FS-A1GT + gfx9000 + moonsound); REA has no Z80 back end.
+Report: build/archive/tm1/tm1.md (git-ignored). Nothing of the reference is in this repository.
+- **V [the reference]:** it finds the V9990 by VRAM: R#0-R#2 0, 55h and AAh to P#0, R#3-R#5 0, two P#0 reads
+  compared (on the Z80, its accesses 3.35 us apart). It reads no register back anywhere: its scroll registers go out by
+  OTIR from a RAM copy, its P#3 is only written. It resets the chip (P#7 2 then 0, P#F 0) and writes its registers
+  (P#4 then P#3, one by one) twice: on the Z80 at power-on and again on the R800 later, with no wait after the reset
+  either time; its VRAM, palette and register runs on the R800 are as fast as ours (1.4-2.2 us a byte, OTIR). IM 1:
+  P#5 read, P#6 read, each flag (CE, VI, HI) cleared by writing its bit to P#6; R#9 written with the interrupts off.
+- **V [the reference, OPL4]:** before every access it polls status (C4h) bits 1-0, BUSY and LD, with no deadline
+  (only its detection has one: 65,536 polls); FM 105h = 02h then wave register 2's ID; a timer-2 measure (its FT2
+  flag polled without a deadline); the wave RAM test by writing and reading back; the wave RAM's upload by OUTs to
+  7Fh with no poll (2.5 us a byte); in play its FM writes are timed by the system timer (7 counts apart), no poll.
+- **V [ours, before TM1]:** the detection read R#27 back; a restart's warm path read R#25 back; v9b_open (PLAYER 1
+  READY?) read R#15, R#17-R#25 and palette entries 62-63 back, then wrote R#17-R#20 and the entries from them: on a board
+  that does not return registers that is a wrong scroll for the whole round. The rest matched: P#7 and P#F, R#6 05h,
+  R#7 0, R#8 02h (512 KiB), the palette by R#14 0 and 192 bytes, the R800's set-up, the IRQ's acknowledge by P#6.
+- **Changed [TM1]:** the detection by VRAM read-back, each access about 5 us apart (vb_gap); the warm path by
+  msx/turbor.asm v9_cold (a byte of the fixed code: code_to_ram copies its 1 at every power-on and reset, v9b_boot
+  clears it once the V9990 is set up); v9b_open takes R#15 from v9_r15 (VARS9+46, written with R#15 in v9_round and
+  v9_irq), R#17-R#25 from rg_p1's values with nxreg's x scrolls, entries 62-63 from the head's palette (no swap run or
+  scene colour reaches past entry 31: verified on build/v9k/game/v9h.bin). The OPL4's waits (fm_bz, okl_bz) test bits
+  1-0 as the reference does (an OPL3's are 0); their deadlines stay. Kept: the R800 for the set-up (the reference's
+  second set-up is the R800's too), our BUSY poll after each wave-RAM byte (slower than the reference, safer).
+- **V [checks]:** make rom TAG=20 and make test (187 tests, OK); openMSX, fresh FS-A1GTs with random RAM: gfx9000 +
+  moonsound, no key 90 s (the front; opl_on 16h); the same with the shooting walk: ticks 525 at 45 s and 1,139 at 74 s,
+  a game over and the warm restart, the next round's interrupts at 84.8 s, the same ticks, registers, palette and
+  pictures as test ROM 19 on the same seed and keys but the test number; gfx9000 alone, no key 30 s; no gfx9000: the
+  refusal text.
+- **I:** the remaining reads of the V9990 are VRAM (the detection, the compose), P#5 (the boot's 2 s wait, CE polls)
+  and P#6; a board that fails those is not covered by the reference's evidence either.
