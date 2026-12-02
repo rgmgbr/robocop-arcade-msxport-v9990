@@ -1,0 +1,37 @@
+ROBOCOP V9990 PROBE (PR3) - instructions for testers
+=====================================================
+
+What it is
+  A small test ROM (16 KiB, no mapper) for an MSX turbo R with a V9990 board at I/O 60h-6Fh (a GFX9000 or a
+  compatible board) and, if you have one, an OPL4 cartridge (MoonSound or compatible). It looks closer at two
+  things the previous probe (PR2) found: the V9990's palette (the colours) and the OPL4. It writes and reads
+  the palette at different moments of the picture, shows two test pictures on the V9990, and checks the OPL4
+  in two ways. It is not the game. It writes nothing to disks or flash memory, and needs no key or joystick.
+
+What to do
+  1. Load ROBOCOP_V9990_PROBE3.ROM as a plain ROM (16 KiB, no mapper): from your flash cartridge's menu
+     (for example the Carnivore 2's) or from any ROM cartridge. Keep the same set-up as for PR2 (the V9990
+     board and the OPL4 cartridge plugged in).
+  2. Power the machine on (or start the ROM from the cartridge's menu).
+  3. Watch the turbo R's own screen (not the V9990's): it says "running" and counts steps. Touch nothing.
+     After about 10 seconds the summary appears there: 24 lines of white text on blue.
+  4. PHOTO 1 (the one that matters most): the turbo R's whole screen with the summary, sharp enough to read
+     every number. The last line, RESULT CODE, matters most.
+  5. Then the V9990's screen shows two test pictures in turn, 5 seconds each, again and again. Line 21 of the
+     turbo R's screen says which one is on: "PICTURE 1 of 2" or "PICTURE 2 of 2". If you can:
+     PHOTO 2: the V9990's screen while the turbo R says PICTURE 1;
+     PHOTO 3: the V9990's screen while the turbo R says PICTURE 2.
+     Each picture should show 16 vertical bars of clearly different colours, black at the left. If a picture
+     shows bars that are all red, all green or all blue, or flickers, that is exactly what we need to see:
+     please photograph it (a short video is welcome too).
+  6. Send the photos to the person who gave you the ROM, with your set-up: the machine, the V9990 board (make,
+     version, core, how it is connected), the OPL4 cartridge (make, model), how the ROM was loaded, any slot
+     expander, and in which slot each cartridge sits.
+
+If the screen still says "running" after two minutes, take the photo anyway (the step number tells where
+it stopped), then switch the machine off.
+
+The ROM and the notes come from the ROBOCOP arcade port for the MSX turbo R + V9990, a free fan project:
+github.com/rgmgbr/robocop-arcade-msxport-v9990. ROBOCOP (c) 1988 Data East Corporation; RoboCop TM & (c)
+1987 Orion Pictures Corporation. The port is unofficial and not affiliated with or endorsed by them; a
+rights holder can ask for its removal through an issue there.
