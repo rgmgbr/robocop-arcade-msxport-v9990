@@ -54,7 +54,8 @@ G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walke
 G_EDIN:   equ 150               ; (K4k) the most ticks ED-209's entrance waits for room on its lines (v9g_edin)
 G_GND:    equ G_EDY             ; (K4k) map 1's street, the ground an object in the air lands on (msx/bike.asm: the
                                 ; motorcycle's jump; a walker's jump, a gunman's fall: en_air)
-        if (sp_ap < V9_MARK+4) | (g_nof > 3FFFh) | (g_nof != g_edin+1)
+SP_APN:   equ 7                 ; (K4k) the street's records waiting apart at most (sp_ap; then the spawner waits, K4i)
+        if (sp_ap < V9_MARK+4) | (g_nof > 3FFFh) | (g_nof != g_edin+1) | (g_edin != sp_ap+SP_APN)
         error "msx/v9k/v9gate.asm: sp_ap, sp_apc, g_edin not in page 0's bytes past V9_MARK"
         endif
 
@@ -1001,9 +1002,7 @@ gsh_n:  inc c
 v9g_more:
         call g_map
         jr nc,gm_z
-        ld a,(sp_ap)            ; (K4k) the street's record apart joins its queue once the queue has room (v9g_full)
-        or a
-        call nz,g_join
+        call g_join             ; (K4k) the street's records apart join its queue as it has room (v9g_full)
         ld a,(sp_q)             ; an enemy waits in a queue (K4g: not the street's head refused for good while ED-209's
         or a                    ; room is kept: its answer reads no picture)
         jr z,gm0
@@ -1214,10 +1213,11 @@ v9g_bike:
         ret
 
 ; --- (K4k) a street record read with the street's queue full on a gated map (msx/enemies.asm spq, C = its queue, through
-; fx_far): CY on to sq_push (another queue, no gate, or room); NC Z it waits apart (sp_ap, its index + 1, sp_apc its
-; camera) and the spawner goes on with the next records, every queue's; NC NZ one waits apart already: the spawner reads
-; this one again at the next tick (sp_idx back one, K4i's rule). It joins its queue when the queue has room (g_join,
-; from v9g_more after each tick), at the end, with its own camera.
+; fx_far): CY on to sq_push (another queue, no gate, or room once those apart have joined); NC Z it waits apart (sp_ap,
+; SP_APN places) and the spawner goes on with the next records, every queue's; NC NZ no place apart: the spawner reads it
+; again at the next tick (sp_idx back one, K4i's rule). Those apart join the street's queue, lowest index first, as it
+; has room (g_join: here and from v9g_more after each tick), with the camera of that moment (K4k's first try kept one
+; apart: a second one held the spawner, records 45 and 48 never came).
 v9g_full:
         ld a,c
         or a
@@ -1227,35 +1227,49 @@ v9g_full:
         or a
         scf
         ret z
+        call g_join
         ld a,(sp_q)
         cp SP_WAIT
         ret c
-        ld a,(sp_ap)
+        ld hl,sp_ap
+        ld b,SP_APN
+gfu0:   ld a,(hl)
         or a
-        jr nz,gfu1
-        ld a,(sp_idx)
-        ld (sp_ap),a
-        ld hl,(cam_x)
-        ld (sp_apc),hl
-        xor a
-        ret
-gfu1:   ld hl,sp_idx
+        jr z,gfu2
+        inc hl
+        djnz gfu0
+        ld hl,sp_idx
         dec (hl)
         or 1
         ret
-g_join: ld hl,sp_q              ; (the street's queue, room in it)
-        ld a,(hl)
+gfu2:   ld a,(sp_idx)           ; (its index + 1)
+        ld (hl),a
+        xor a
+        ret
+g_join: ld a,(sp_q)             ; (room in the street's queue)
         cp SP_WAIT
         ret nc
-        ld a,(sp_ap)
-        dec a
-        ld b,a
-        xor a
-        ld (sp_ap),a
+        ld hl,sp_ap
+        ld b,SP_APN
+        ld c,0FFh               ; C = the lowest index + 1 apart, DE -> its place
+gj1:    ld a,(hl)
+        or a
+        jr z,gj2
+        cp c
+        jr nc,gj2
         ld c,a
-        call sq_push            ; (msx/enemies.asm: HL -> its camera word's high byte)
-        ld de,(sp_apc)
-        ld (hl),d
-        dec hl
-        ld (hl),e
-        ret
+        ld e,l
+        ld d,h
+gj2:    inc hl
+        djnz gj1
+        ld a,c
+        inc a
+        ret z                   ; (none apart)
+        xor a
+        ld (de),a
+        ld b,c
+        dec b
+        ld c,a
+        ld hl,sp_q
+        call sq_push            ; (msx/enemies.asm: at its end, with the camera of the moment)
+        jr g_join
