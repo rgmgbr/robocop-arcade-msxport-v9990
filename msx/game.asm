@@ -136,7 +136,9 @@ rs_round:
         push hl                 ; (K4k) no street record apart, ED-209's entrance's waits 0 (msx/equ.inc sp_ap, g_edin)
         ld hl,sp_ap
         ld (hl),0
-        ld hl,g_edin
+        ld hl,g_edin            ; (and g_nof)
+        ld (hl),0
+        inc hl
         ld (hl),0
         pop hl
         ld a,1                  ; picture's upload leaves the display off (the round's opening, below)
