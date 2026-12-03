@@ -1942,3 +1942,57 @@ Branch k4j (scratchpad clone SP/v9k/k4i), from k4i's df0d680. Stopped at the bud
   "New since test 24" and "Known missing or wrong" updated). **Not sendable** until L1's lines over 16 in the second pass are explained and fixed and the pace is
   measured; in normal play ED-209 still comes by the cap with walkers on the street (the arcade: none in its fight; how
   it clears them not found).
+
+### K4l (2026-12-03): ED-209's arrival by its own cells, the pace measured and partly recovered, test ROM 26
+
+Branch k4l (scratchpad clone SP/v9k/k4i), from k4k's 0b6db32; not pushed. Runs in SP/v9k/k4l_runs (W_* test ROM 26 and its
+lab, W_TW2 the same code with ID 25; P24/P25, R*/T* the profiles); builds SP/v9k/k4l_b0 (test ROM 25's code), k4l_b2 (ID 25),
+k4l_b3 (test ROM 26).
+- **The profile** (tools/v9k/k4l: k4l_prof.tcl samples the R800's PC every 0.2 ms of emulated time in TM2F's walk, with
+  each picture's sprites and records and each full gate evaluation; k4l_prof.py names the samples by routine and part;
+  k4l_pace.py the pictures and ticks a second). **V [K4l], 60-72 s, ms a picture, test ROM 25 / 24:** the renderer 17.07 /
+  17.20 with 63.1 / 74.2 sprites and 16.8 / 17.4 records a picture; the gate 10.69 / 0.79; the enemies 5.69 / 4.87; the
+  interrupts and sound 5.42 / 4.71; the scroll 0.08 / 3.37; all 41.8 / 34.8 (23.92 / 28.76 pictures a second). At 32-46 s
+  the gate 9.76 / 5.54. **V:** one full evaluation of a waiting head a tick (queue 0, the street's, in 391 of 391 ticks at
+  32-46 s; queue 2, the field's, in every tick at 60-86 s), each about 10 ms; its band adds (16 lines a cell) 2.8 ms of it.
+  **I:** the loss is more work for the same characters (heads that wait through the street's end and ED-209's fight, which
+  test ROM 24 dropped), not more characters: test ROM 24 drew more sprites a picture there. (The renderer's samples in the
+  first runs were lost to pc_in_slot's "true" in a %d: fixed, T25/T26 have them.)
+- **Code:** ED-209's arrival (v9g_edin, gi_x): its arrival picture, standing at x 1856 from count 16 to its first stride,
+  has its leftmost cell of any frame, gun and smoke at V9_EDLX (-61, tools/v9k/mkv9game.py) from its feet: wholly right of
+  the window at CAM_MAX (screen x 259), it puts no cell there and comes at once; its cells come onto the window with its
+  strides, the queues' heads kept off its lines (g_edon); else K4k's count. The gate's counts as differences in GWORK
+  (g_band +d at a band's first line, -d after its last; g_lines, g_edadd, gi_env add each line's change; g_over and gi6 sum
+  them up): every line's count the same mod 256. g_pv 3FFDh. V9_TESTID 26.
+- **V [K4l], ED-209:** ED_PH 2 at count 64 with no wait (63 ticks from the first logged tick at the camera's end) in every
+  first pass: PG, PS, L1, L2, L3; g_edin 0 at every arrival, the second passes' too.
+- **V [K4l], pace** (TM2F's walk, the same ticks as test ROM 25's stretches): the street (ticks 169-560) 28.93 pictures a
+  second (test ROM 25 27.93, test ROM 24 28.79); its end (ticks 923-1210) 24.26 (23.92, 28.70). The fight: the walk's
+  RoboCop dies in it before 74 s (test ROM 24's too); the k4f harness PG: 60-72 s 26.75 (24.33, 27.42), 74-86 s 22.75
+  (27.00 with ED-209 at 77.9 s, 28.25).
+- **V [K4l], lines over 16:** PG 0 (most 16), PS 0, SP 0 (most 15); **L1 4, L2 5, L3 4 (most 18): 150.13-150.47 s, lines
+  172-174, round 1's second pass at camera 589-621** (street records 13, 8 and 9 let in at ticks 2632-2649, the motorcycle's
+  scene; K4j's 176.2 s case was there too). Not isolated: the earlier ED-209 ends the first pass at 139.7 s, so the second
+  pass runs another course than K4k's. TM2F's walk: not counted by its harness.
+- **V [K4l], never came:** PG 8, PS 8, L1 8 and 8, L2 8 and 8, L3 8 and 8, SP 0, TM2F's walk 0 (K4k: PG 8, PS 10, L1 9 and 9,
+  L2 9 and 9, SP 0). Holds/ticks by stretch (before, cross, after, fight): PG 8/72, 12/574, 18/779, 0; L1 11/83, 18/835,
+  26/1183, 2/3101; SP 4/36, 6/268, 9/330 (K4k: PG 6/85, 12/469, 19/863, 0; L1 11/84, 17/800, 25/1131, 4/5171; SP 4/36, 6/275,
+  9/325). MAME not run again (budget).
+- **V [K4l], v9check** (K4k's bursts): every dump flagged by swap_px, as test ROM 25's. Other faults: PG 3 dumps at 87.0 s,
+  store_bad 224 (keys 256-258), the fault test ROM 25's PG has at 95.0 s (ED-209's fight); L1 3 dumps at 150.0 s with canvas
+  54 (counted, not a mismatch). No new kind of fault.
+- **V [K4l], paltime** (TM2F's walk, test ROM 26): every palette write in the lines' horizontal blanks (75-285 clocks after
+  the picture's end; the blank 60-288): 0 in the drawn area. **Idle** (no key from power-on, 90 s): IM 2, SP CFAF; the OPL4
+  found and playing (9,314 FM, 135,431 wave writes). make test: 187 OK, 16 skipped.
+- **Pictures against test ROM 25: not matched tick by tick.** The walk's dumps are taken at fixed times and the faster
+  pace moves the ticks: 6 of 90 identical (24.0-31.5 s), the rest at other ticks. The holds differ too (TM2F's walk 38/1527
+  against 40/1468): a decision reads the last picture, and the pictures fall on other ticks. **I:** the gate's sums are the
+  same by construction; a tick-matched comparison needs dumps by tick.
+- **Options left for the pace** (the waiting head's evaluation, about 8 ms a tick now): count each live enemy's lines
+  from a per-record table of its cells' first lines instead of walking its cells; skip the quick refusals' far calls
+  (v9g_gate is called for every free slot, about 0.7 ms a tick: a g_ref test in msx/enemies.asm g_hook, 4-6 bytes of main
+  code); decide a waiting head every second tick (later entries by a tick at most: not exact).
+- **Test ROM 26:** V9_TESTID 26, `make rom TAG=26` (9356155); ROBOCOP_ARCADE_V9990_test26.ROM SHA-256
+  09001f854a768fe95bf7f58c211329d234ec3cd5f79849c0d926179f311037e7, its notes and tcl in the clone's build/msx (New since
+  test 25, Known missing or wrong, the testers' Speed line). **Open before sending:** the labs' 4-5 pictures over 16 in
+  round 1's second pass.
