@@ -13,7 +13,10 @@
 #     moment may differ between builds: the dumps after it are timed from GAMEOVER.)
 # A dump OUT/TAG/dTTT.T (rg_dump9_now's files) is taken at the front's next frame (msx/v9k/v9front.asm fv_vbl's entry,
 # FV_VBL = C72Ah: the picture its last frame showed); when none comes within 40 ms, in P1 by rg_dump9 (the play's whole
-# frame, its raster bands), else (B mode, the V9990's interrupts off) at once. (TM3C) READY, PLAY and GAMEOVER by R#8's
+# frame, its raster bands), else (B mode, the V9990's interrupts off) at once. (TM3G) A front in P1 (branch tm3g-p1)
+# shows R#8 with SPD (0C2h), the opening's and the play's not (082h). ::tc_shift TAG REF: the run TAG's d-dumps from 1.2 s after its
+# READY are taken later by 35 frames plus (its READY less REF's: the READY line of the log REF), so that a build whose
+# READY? holds 108 frames (test ROM 27) is compared with one of 73 aligned at READY?'s end. (TM3C) READY, PLAY and GAMEOVER by R#8's
 # display bit and V9_HOLD as well as R#6 (the opening and GAME OVER in P1), the dump's way by R#9's IEV. OUT/TAG.txt: the run's log. At the end
 # OUT/ALLDONE and the machine paused.
 set ::TC_DIR [file dirname [file normalize [info script]]]
@@ -44,6 +47,12 @@ proc tc_next {} {
     foreach f [glob -nocomplain -directory $::tc_dir d*] { file delete $f }
     set ::tc_fh [open [file join $::tc_out $::TCTAG.txt] w]
     set ::tc_want ""; set ::tc_s 0; set ::tc_nt 0; set ::tc_last ""; set ::tc_done 0
+    unset -nocomplain ::tc_rt ::tc_ref
+    if {[info exists ::tc_shift] && [dict exists $::tc_shift $::TCTAG]} {
+        set f [open [dict get $::tc_shift $::TCTAG]]
+        foreach line [split [read $f] \n] { if {[lindex $line 0] eq "READY"} { set ::tc_ref [lindex $line 1] } }
+        close $f
+    }
     set ::v9b_bp ""; set ::v9b_q {}; set ::v9b_st wait
     tc_lab $::TCLAB.labels ::L
     tc_lab $::TCLAB.far2.labels ::L2
@@ -55,7 +64,7 @@ proc tc_go {} {
     debug set_bp 0xC72A {} tc_fvbl
     debug set_bp $::L(tk_go) {} {incr ::tc_nt}
     if {$::TCMODE eq "idle"} {
-        set end 110.0; set step 1.0
+        set end 110.0; set step 1.0; set ::tc_abs 1
         after time 90.0 tc_state
         after time 90.5 tc_state
     } else {
@@ -75,6 +84,13 @@ proc tc_start {} {
 }
 proc tc_req {name} {
     if {[string index $name 0] eq "d" && [info exists ::tc_abs] && !$::tc_abs} return
+    if {[string index $name 0] eq "d" && [info exists ::tc_ref] && [info exists ::tc_rt] && [machine_info time] >= $::tc_rt + 1.2} {
+        after time [expr {35 / 59.94 + $::tc_rt - $::tc_ref}] [list tc_req1 $name]
+        return
+    }
+    tc_req1 $name
+}
+proc tc_req1 {name} {
     if {$::tc_want ne ""} { tc_log "MISS $::tc_want" }
     set ::tc_want $name
     after time 0.04 [list tc_fb $name]
@@ -110,7 +126,7 @@ proc tc_poll {} {
     if {$k ne $::tc_last} { tc_log [format "C %.3f r6 %02X r8 %02X r15 %d s%d" $t $r6 $r8 [tc_v9 15] $::tc_s] }
     set ::tc_last $k
     set hold [peek $::L(V9_HOLD)]
-    if {$::tc_s == 1 && ($r8 & 0x80) && ($r6 == 0x82 || ($r6 == 5 && $hold != 0))} { set ::tc_s 2; tc_log [format "READY %.3f" $t] }
+    if {$::tc_s == 1 && ($r8 & 0x80) && ($r6 == 0x82 || ($r6 == 5 && ($r8 & 0x40) == 0 && $hold != 0))} { set ::tc_s 2; set ::tc_rt $t; tc_log [format "READY %.3f" $t] }
     if {$::tc_s == 2 && $r6 == 5 && ($r8 & 0x80) && $hold == 0} {
         set ::tc_s 3
         tc_log [format "PLAY %.3f" $t]
@@ -125,7 +141,7 @@ proc tc_poll {} {
         for {set k 0} {$k < 80} {incr k} { set dt [expr {0.25 + 0.5 * $k}]; after time $dt [list tc_req [format g%05.2f $dt]] }
         after time 40.5 tc_end
     }
-    if {$::tc_s == 5 && $r6 == 0x81} { set ::tc_s 6; tc_log [format "FRONT %.3f mode %d" $t [peek $::L(front_mode)]] }
+    if {$::tc_s == 5 && ($r6 == 0x81 || ($r8 & 0xC0) == 0xC0)} { set ::tc_s 6; tc_log [format "FRONT %.3f mode %d" $t [peek $::L(front_mode)]] }
     after time 0.005 tc_poll
 }
 proc tc_over {} {
