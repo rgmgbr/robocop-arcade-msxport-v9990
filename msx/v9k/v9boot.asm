@@ -165,24 +165,25 @@ vb_found:
         call VB_FILVRM
         ld hl,s_v9k
         call vb_str
-        ld b,120                ; about two seconds (the V9990's frames: P#5 VR rises once a frame)
-vb_w1:  ld de,0
-vb_w2:  in a,(065h)
-        and 040h
-        jr nz,vb_w3
+        in a,(0E7h)             ; (TM2B) about two seconds by the turbo R's system timer: 2,000 steps of its count's
+        ld c,a                  ; high byte (E7h, 1.0 ms each), and 32 x 65,536 polls at most (over 3.5 s on the R800)
+        ld de,2000              ; should it stand still. The wait by P#5's VR (120 V9990 frames, 65,536 polls each at
+        ld hl,0                 ; most) took about 30 s on a V9990 whose VR never shows; no V9990 port is read here
+        ld b,32
+vb_w1:  in a,(0E7h)
+        cp c
+        jr z,vb_w2
+        ld c,a
         dec de
         ld a,d
         or e
-        jr nz,vb_w2
-vb_w3:  ld de,0
-vb_w4:  in a,(065h)
-        and 040h
-        jr z,vb_w5
-        dec de
-        ld a,d
-        or e
-        jr nz,vb_w4
-vb_w5:  djnz vb_w1
+        jr z,vb_w3
+vb_w2:  dec hl
+        ld a,h
+        or l
+        jr nz,vb_w1
+        djnz vb_w1
+vb_w3:
         di                      ; (the BIOS's calls may have turned them on)
         ld a,(sh_8)             ; the renderer: FAR31's bank at 8000h, copied into page 0's RAM
         push af
