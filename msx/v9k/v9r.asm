@@ -9,7 +9,8 @@
 ;   field, hostage) and ED-209, each a picture of the arcade's pieces (its cells, uploaded into a 216-slot VRAM cache
 ;   at 30000h, mirrored or flipped as they go in); a piece with MXC06's flash bit every other picture;
 ; - the HUD (layout A): the arcade's text characters at their places from the logic's values, its colours by K3b's
-;   raster palette swaps (the vertical blank and the line interrupts at V9_IL_MID and V9_IL_LOW).
+;   raster palette swaps (TM2A: the line interrupts at V9_IL_BLK, in the vertical blank, and the bands' from V9_BL_MID
+;   on, in the lines' horizontal blanks only).
 ; The datasheet's rules (docs/V9990_PLAN.md's ledger, K0): register runs whole with interrupts off, the full VRAM
 ; address at each change, R#14 before each palette run, palette writes only where no pixel shows those entries.
 ; The picture is prepared in RAM and the VRAM's cells and HUD blocks written while the display runs (only slots no
@@ -115,13 +116,9 @@ vin1:   ld c,a
         ld (cur8),a
         ld a,HEAD
         call map8
-        ld a,14
-        out (V9_SEL),a
-        xor a
-        out (V9_REG),a
-        ld hl,08000h+V9_PAL
-        ld bc,192*256+V9_PALP
-        otir
+        ld hl,08000h+V9_PAL-2   ; (TM2A) the round's palette (a run: R#14 0, 192 bytes) in the lines' horizontal blanks
+        ld b,1                  ; (bandw; P1's timing set above)
+        call bw_run
         ld hl,08000h+V9_SW_BLANK        ; the swaps' runs into RAM (the interrupt maps no bank)
         ld de,SWRAM
         ld bc,V9_GLYPH-V9_SW_BLANK
@@ -277,7 +274,7 @@ vr1:    push af
         ld a,17
         out (V9_REG),a
         ld (v9_r15),a           ; (TM1) R#15 kept in RAM: msx/v9k/v9boot.asm v9b_open reads no register back
-        ld a,V9_IL_MID
+        ld a,V9_IL_BLK          ; (TM2A) the blank's line interrupt first
         call set_il
         ld a,12
         out (V9_SEL),a
@@ -590,18 +587,79 @@ sw1:    push bc
         djnz sw1
         ret
 
+; (TM2A) a band's runs, V9_BANDN bytes in each line's horizontal blank: never while the V9990 draws (the real chip shows a
+; palette write as a dot where the beam is: docs/V9990_PLAN.md, TM2A). HL = the runs as swap's, each from a new line
+; (tools/v9k/mkv9game.py orders them so that each entry changes on lines that show neither its old nor its new colour,
+; tools/v9k/v9win.py --plan). Each line: HR 0 (its picture), HR 1 (the picture's end: the right border), V9_BANDD loops
+; past the border into the true blank (232 master clocks, 10.8 us), then the bytes (OTIR, ~1.9 us each). The waits are
+; capped together (V9_BANDW polls, ~2.5 lines): past the cap the band is left for this picture. Out: B 0. (bw_run: B
+; runs from HL without their count: v9_init's palette.)
+bandw:  ld b,(hl)
+        inc hl
+bw_run: push bc
+        ld a,14
+        out (V9_SEL),a
+        ld a,(hl)
+        inc hl
+        out (V9_REG),a
+        ld d,(hl)               ; D = the run's bytes left
+        inc hl
+        ld c,V9_PALP
+bw_ln:  ld a,d                  ; this line's: up to V9_BANDN
+        sub V9_BANDN
+        ld b,V9_BANDN
+        jr nc,bw_n
+        add a,b
+        ld b,a
+        xor a
+bw_n:   ld d,a
+        ld e,V9_BANDW
+bw_w0:  in a,(V9_STAT)          ; HR 0: the line's picture
+        and 20h
+        jr z,bw_w1
+        dec e
+        jr nz,bw_w0
+        jr bw_to
+bw_w1:  in a,(V9_STAT)          ; HR 1: its end
+        and 20h
+        jr nz,bw_w2
+        dec e
+        jr nz,bw_w1
+bw_to:  pop bc                  ; a wait past its cap: the band left for this picture
+        ld b,0
+        ret
+bw_w2:  ld a,V9_BANDD           ; past the right border
+bw_d:   dec a
+        jr nz,bw_d
+        otir
+        ld a,d
+        or a
+        jr nz,bw_ln
+        pop bc
+        djnz bw_run
+        ret
+
 ; --- the interrupt (from the stub: AF, BC, DE, HL saved, page 0 on this RAM, interrupts off)
 v9_irq:
         in a,(V9_INT)
         ld b,a
         bit 1,b
-        jr z,vq_v
+        jp z,vq_v
         ld a,2                  ; HI: the line interrupt, acknowledged first
         out (V9_INT),a
         ld a,(hud_st)
         inc a
         ld (hud_st),a
         dec a
+        jr nz,vq_h0
+        ld a,V9_BL_MID          ; (TM2A, line V9_IL_BLK: the vertical blank) the blank's runs (the top band's colours, the
+        call set_il             ; bottom band's put back, the scene's): no palette write while the V9990 draws, the border
+        in a,(V9_STAT)          ; included (docs/V9990_PLAN.md, TM2A); VR 0 (a mode of more lines: the opening's, GAME
+        and 40h                 ; OVER's) shows that line: none then
+        ld hl,SWRAM
+        call nz,swap
+        jp vq_v
+vq_h0:  dec a
         jr nz,vq_h2
         ld a,(lt_on)            ; (K3v) the traffic light's entries back at line V9_IL_LT (its cameras show no car)
         ld (lt_ph),a
@@ -609,56 +667,50 @@ v9_irq:
         jr z,vq_m0
         xor a
         ld (car_ph),a
-        ld a,V9_IL_LT
+        ld a,V9_BL_LT
+        ld hl,SWRAM+V9_SW_MIDL-V9_SW_BLANK      ; (TM2A) its cameras' own runs: the light's colours first
         jr vq_m1
 vq_m0:  ld a,(car_on)           ; (K3p) the police car's band: its colours from line V9_CAR_IL to the bottom band's swap
         ld (car_ph),a
         or a
-        ld a,V9_IL_LOW          ; (line V9_IL_MID) the layers' colours back after the top band
-        jr z,vq_m1
-        ld a,V9_CAR_IL
-vq_m1:  call set_il
-        ld hl,SWRAM+V9_SW_MID-V9_SW_BLANK
-        call swap
+        ld a,V9_BL_LOW          ; (line V9_BL_MID) the layers' colours back after the top band
+        jr z,vq_m2
+        ld a,V9_BL_CAR
+vq_m2:  ld hl,SWRAM+V9_SW_MID-V9_SW_BLANK
+vq_m1:  call set_il             ; (HL kept)
+        call bandw
         jr vq_v
-vq_h2:  dec a
-        jr nz,vq_v
-        ld a,(lt_ph)            ; (K3v, line V9_IL_LT) the light's entries back: layer A's 3-15 (the blank's first run, the
-        or a                    ; scene's colours) and bank 0's 6-8 (SW_LT); the bottom band next
-        jr z,vq_h4
+vq_h2:  cp 3                    ; (TM2A) the next band, or the bottom band after the light's or the car's
+        jr nc,vq_v
+        ld a,(lt_ph)            ; (K3v, line V9_IL_LT) the light's entries back: layer A's 10, 13 and 14 (the blank's first
+        or a                    ; run's, the scene's colours: v9ovf.asm scn_apply) and bank 0's 6-8 (SW_LT); the bottom
+        jr z,vq_h4              ; band next
         xor a
         ld (lt_ph),a
-        inc a
-        ld (hud_st),a
-        ld a,V9_IL_LOW
+        ld a,V9_BL_LOW
         call set_il
-        ld hl,SWRAM+1
-        ld b,1
-        call sw1
         ld hl,SWRAM+V9_SW_LT-V9_SW_BLANK
-        call swap
+        call bandw
         jr vq_v
 vq_h4:  ld a,(car_ph)
         or a
         jr z,vq_h3
-        xor a                   ; (K3p, line V9_CAR_IL) the car's colours into layer A's free entries; the bottom band next
+        xor a                   ; (K3p, line V9_BL_CAR) the car's colours into layer A's free entries; the bottom band next
         ld (car_ph),a
-        inc a
-        ld (hud_st),a
-        ld a,V9_IL_LOW
+        ld a,V9_BL_LOW
         call set_il
         ld hl,SWRAM+V9_SW_CAR-V9_SW_BLANK       ; (K3t) layer A's two entries, then bank 0's 15 (tools/v9k/v9car.py)
-        call swap
+        call bandw
         jr vq_v
-vq_h3:  ld hl,SWRAM+V9_SW_LOW-V9_SW_BLANK      ; (line V9_IL_LOW) the bottom band's colours
-        call swap
+vq_h3:  ld hl,SWRAM+V9_SW_LOW-V9_SW_BLANK      ; (line V9_BL_LOW) the bottom band's colours
+        call bandw
 vq_v:   bit 0,b
         ret z
-        ld a,1                  ; VI: the vertical blank
+        ld a,1                  ; VI: the display's end (the bottom border)
         out (V9_INT),a
         xor a
         ld (hud_st),a
-        ld a,V9_IL_MID
+        ld a,V9_IL_BLK          ; (TM2A) the blank's runs from the line interrupt in the vertical blank
         call set_il
         ld a,(v9_ready)         ; (K4c) a new scene's colours with its first picture, before the runs write them
         or a
@@ -667,9 +719,7 @@ vq_v:   bit 0,b
         ld a,(scn_pend)
         or a
         call nz,scn_apply
-vq_s:   ld hl,SWRAM             ; the top band's colours (the bottom band's put back)
-        call swap
-        ld hl,(v9_frames)
+vq_s:   ld hl,(v9_frames)
         inc hl
         ld (v9_frames),hl
         ld hl,V9_VBL            ; (K3e) the game's pace: msx/frame.asm wait_tick
@@ -2287,13 +2337,7 @@ ltc1:   ld (lt_on),a
         ld a,V9_NBLANK
         jr z,ltc2
         add a,V9_NLT_B
-ltc2:   ld (SWRAM),a
-        ld a,(lt_on)
-        or a
-        ld a,V9_NMID
-        jr z,ltc3
-        add a,V9_NLT_M
-ltc3:   ld (SWRAM+V9_SW_MID-V9_SW_BLANK),a
+ltc2:   ld (SWRAM),a            ; (TM2A) MID's runs at its cameras: their own table (SW_MIDL, v9_irq)
         ret
 
 lt_vbl:                         ; (K3v, the blank of a new picture) the light's block in layer B: 6 rows of 9 names from ring

@@ -613,6 +613,39 @@ def main(argv):
     swaps["lt"] = lt_runs["lt"]
     info["light"] = lt_rep
 
+    # (TM2A) no palette write while the V9990 draws (the real chip shows a write as a dot where the beam is; docs/
+    # V9990_PLAN.md, TM2A): the blank's runs go into the vertical blank (msx/v9k/v9r.asm, the line interrupt at
+    # V9_IL_BLK), the bands' into the lines' horizontal blanks (bandw: V9_BANDN bytes a line, each run from a new line;
+    # 3: the R800's OTIR to P#1 is 2.0 us a byte in openMSX, with a 3.3-us stall about every 32 us (TM2A's run A2)).
+    # Each band's entries keep their final colours; its runs are ordered so that each entry changes on lines that show
+    # neither its old nor its new colour (tools/v9k/v9win.py --plan checks it at every camera of the map):
+    # - MID (line V9_BL_MID): bank 0's 11-15, then 4-10, then layer A's 14-15 and the lamp's 7; MIDL, the light's cameras'
+    #   own: the light's colours first (layer A's 14-15 and 7, bank 0's 6-8), then bank 0's 9-15 and 1-5;
+    # - LT (line V9_BL_LT): the light's layer-A colours out (10, 13-14: the scene's, copied from the blank's first run by
+    #   msx/v9k/v9ovf.asm scn_apply, 11-12 with them unchanged; 7 and 15 show no more at its cameras), then bank 0's 6-8;
+    # - LOW (line V9_BL_LOW): layer A's 4-15, then 3 (its last scenery line 190); CAR (line V9_BL_CAR) as before.
+    def finals(runs):
+        f = {}
+        for b, e0, c in runs:
+            for i, rgb in enumerate(c):
+                f[(b, e0 + i)] = list(rgb)
+        return f
+
+    def regroup(f, order):
+        assert set(f) == {(b, e0 + i) for b, e0, n in order for i in range(n)}, (sorted(f), order)
+        return [[b, e0, [f[(b, e0 + i)] for i in range(n)]] for b, e0, n in order]
+    assert swaps["blank"][0][:2] == [1, 3] and len(swaps["blank"][0][2]) == 13, "the blank's first run: layer A's 3-15"
+    assert [r[:2] for r in swaps["lt"]] == [[0, 6]] and len(swaps["lt"][0][2]) == 3, swaps["lt"]
+    f_blank0 = finals(swaps["blank"][:1])
+    swaps["midl"] = regroup(finals(swaps["mid"]), [(1, 14, 2), (1, 7, 1), (0, 6, 3), (0, 9, 7), (0, 1, 5)])
+    swaps["mid"] = regroup(finals(swaps["mid"][:ncount["mid"]]), [(0, 11, 5), (0, 4, 7), (1, 14, 2), (1, 7, 1)])
+    swaps["low"] = regroup(finals(swaps["low"]), [(1, 4, 12), (1, 3, 1)])
+    swaps["lt"] = regroup({(1, e): f_blank0[(1, e)] for e in range(10, 15)}, [(1, 10, 5)]) + swaps["lt"]
+    # the scene's direct entries (layer A's 1-2, msx/v9k/v9ovf.asm scn_apply) a run of the blank's, past its counted ones
+    dir_run = ncount["blank"]
+    swaps["blank"].insert(dir_run, [1, 1, [L["bank1"][1].tolist(), L["bank1"][2].tolist()]])
+    ncount["blank"] += 1
+
     # --- the head blob v9h: fixed tables first (bank 0), then the picture index and the records
     head = bytearray()
 
@@ -622,17 +655,24 @@ def main(argv):
         head += data
         return at
     lab = {}
+    put("palrun", bytes([0, 192]))                  # (TM2A) the palette as a run (v9_init's bw_run)
     lab["PAL"] = put("pal", bytes(int(v) for b in (L["bank0"], L["bank1"], S["banks"][2], S["banks"][3]) for rgb in b
                                   for v in rgb))
-    for name in ("blank", "mid", "low", "car", "lt"):
+    for name in ("blank", "mid", "midl", "low", "car", "lt"):
         rs = swaps[name]
-        d = bytearray([ncount.get(name, len(rs))])      # (K3v) the light's runs past the count (lt_cnt adds them)
+        d = bytearray([ncount["blank"] if name == "blank" else len(rs)])      # (K3v) the light's runs past the count (lt_cnt adds them)
         for i, (b, e0, c) in enumerate(rs):
+            if name == "blank" and i == dir_run:
+                lab["SW_DIRD"] = len(head) + len(d) + 2     # (TM2A) the scene's direct entries' bytes
             if name == "blank" and i == lmp_run:
                 lab["SW_LMPR"] = len(head) + len(d) + 2     # (K3t) the lamp's run's R byte
             d += bytes([((b * 16 + e0) * 4) & 0xFF, 3 * len(c)]) + bytes(int(v) for rgb in c for v in rgb)
         lab["SW_" + name.upper()] = put(name, bytes(d))
     lab["GLYPH"] = put("glyphs", b"".join(glyphs))
+    lt0 = lab["SW_LT"] - lab["SW_BLANK"]          # (TM2A) LT's layer-A runs' bytes: the blank's first run's (scn_apply)
+    tm2a_eq = [f"V9_LT_S1: equ {3 + 3 * (10 - 3)}", f"V9_LT_D1: equ {lt0 + 3}", "V9_LT_N1: equ 15",
+               "V9_BANDN: equ 3", "V9_BANDD: equ 3", "V9_BANDW: equ 64", "V9_IL_BLK: equ 227", "V9_BL_MID: equ 30",
+               "V9_BL_LT: equ V9_IL_LT", "V9_BL_CAR: equ V9_CAR_IL-1", "V9_BL_LOW: equ 183"]
     assert lab["GLYPH"] - lab["SW_BLANK"] <= 0x3C00 - 0x3A80, "the swaps' runs pass SWRAM (3A80h-3BFFh)"
     blk = bytearray([len(blocks)])
     for row, col, x, y in blocks:
@@ -705,6 +745,12 @@ def main(argv):
     lab["STK_B"] = len(head) // BANK
     head += b"".join(struct.pack("<H", k) for k in keys)
     v9h = bytes(head)
+    # (TM2A) the layers' final patterns and columns, the cameras and the palette: tools/v9k/v9win.py finds from them the
+    # window lines on which each palette entry shows, at every camera (the raster swaps' windows)
+    cam_w = V.camera(cap)
+    np.savez_compressed(out / "layers_final.npz", FP=np.asarray(FP, np.uint8), FCOL=np.asarray(FCOL), BPAT=np.asarray(BPAT, np.uint8),
+                        BCOL=np.asarray(BCOL), front_box=np.asarray(L["front_box"]), back_box=np.asarray(L["back_box"]),
+                        camf=cam_w[:, 4], camb=cam_w[:, 5], row0=ROW0, nrows=NROWS, scroll_y=V.CAM_Y + V.WIN_TOP)
 
     # --- v9p: the patterns' images and the columns
     fa = vram_image(FP)
@@ -760,7 +806,7 @@ def main(argv):
             f"V9_SH_BASE: equ {sh_base}", f"V9_GR_BASE: equ {gr_base}", f"V9_SM_BASE: equ {sm_base}",
             f"V9_EBD_BASE: equ {ebd_base}", f"V9_EBF_BASE: equ {ebf_base}", f"V9_W1_BASE: equ {w1_base}", f"V9_CAR_BASE: equ {car_base}",
             f"V9_CAR_X0: equ {car_x0}", f"V9_CAR_X1: equ {car_x1}", f"V9_LMP_RED: equ {info['lamp']['red_R']}",
-            f"V9_NBLANK: equ {ncount['blank']}", f"V9_NMID: equ {ncount['mid']}",
+            f"V9_NBLANK: equ {ncount['blank']}", f"V9_NMID: equ {ncount['mid']}", *tm2a_eq,
             f"V9_EXPL_BASE: equ {ety[0x0E][0]}", f"V9_BM_DX: equ {bm_dx}", f"V9_BM_DY: equ {bm_dy}", f"V9_NREC: equ {len(recs)}", f"V9_NGLYPH: equ {len(glyphs)}"]
     inc += [f"V9_{k}: equ {v}" for k, v in car_eq.items()]
     inc += [f"{k}: equ {v}" for k, v in lt_eq.items()]

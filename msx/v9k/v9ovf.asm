@@ -212,15 +212,12 @@ sto3:   ld a,(hl)
 scn_apply:                      ; (interrupts off: the blank before its swap, or the round's start) the scene's colours
         xor a
         ld (scn_pend),a
-        ld hl,(scn_ptr)
+        ld hl,(scn_ptr)         ; (TM2A) its direct entries: a run of the blank's (no palette write here)
         ld de,35+3*(SC_DIR0-1)
         add hl,de
-        ld a,14
-        out (V9_SEL),a
-        ld a,SC_R14
-        out (V9_REG),a
-        ld bc,3*SC_DIRN*256+V9_PALP
-        otir
+        ld de,SWRAM+V9_SW_DIRD-V9_SW_BLANK
+        ld bc,3*SC_DIRN
+        ldir
         ld hl,(scn_ptr)
         ld de,35+3*(SC_BLK_E0-1)
         add hl,de
@@ -232,6 +229,10 @@ scn_apply:                      ; (interrupts off: the blank before its swap, or
         add hl,de
         ld de,SWRAM+SC_MID_OFF
         ld bc,3*SC_MID_N
+        ldir
+        ld hl,SWRAM+V9_LT_S1    ; (TM2A) the light's band's layer-A run: the blank's first run's (the scene's) colours
+        ld de,SWRAM+V9_LT_D1
+        ld bc,V9_LT_N1
         ldir
         ret
 
