@@ -74,7 +74,7 @@ proc k4f_arm {} {
     debug set_bp $::rg_label(spt_rec) {} k4i_ebp
     debug set_bp [k4i_L gg1d] {} k4i_dec
     debug set_bp [expr {[k4i_L gf1] + 21}] {} k4i_feetbp
-    debug set_bp [expr {[k4i_L gg3a] + 9}] {} k4i_s2bp
+    debug set_bp [k4i_L gg_ah] {} k4i_s2bp
     debug set_bp [k4i_L gg_no] {} k4i_no
     debug set_bp $::rg_label(tk_go) {} k4i_tick
     debug set_watchpoint write_mem $::rg_label(joy) {} k4i_joy

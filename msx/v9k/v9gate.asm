@@ -45,6 +45,9 @@ G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
 G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
 G_MARGIN_W: equ 2               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
                                 ; (K4f 6; K4i: each hold of test ROM 24 let in at once, the same keys, passed no line over 16)
+G_MARGIN_B: equ 6               ; (K4i) the street's while the bike ($05) is on the street or about to come, or an explosion
+                                ; ($0E) is: the bike is never held, 5 a line, and the walkers sq_head dropped before K4i now
+                                ; wait behind it (K4i's runs with 2 there: 17-19 a line at the user's spot, camera 621)
 
 ; --- the gate (msx/enemies.asm g_hook, spt_q): C = a slot's queue (0 the street's, 1 up high, 2-6 the field slots'), its head
 ; waiting for a free slot: CY it comes now, NC it waits (BC spent: g_hook keeps them; IX, IY kept; 8000h's bank kept)
@@ -204,8 +207,10 @@ gg3:    ld (hl),a
         call g_edsub            ; (then its last picture's entries and its shells' out of the counts below)
 gg3a:   call g_lines            ; + the last picture's counts
         call g_satsub           ; - the last picture's enemies
+        xor a                   ; (K4i) g_bot from here: the bike or an explosion seen (g_live, g_ahead): G_MARGIN_B
+        ld (g_bot),a
         call g_live             ; + every live enemy's cells now (and a living walker's death's room)
-        call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
+gg_ah:  call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
         call g_over             ; the street's queue keeps G_MARGIN_W free, the others G_MARGIN
         jr c,gg_no
 gg_yes: pop bc                  ; it comes: its wait counted
@@ -265,11 +270,15 @@ ggc1:   rla
         ld (hl),a
         jr gg_no
 
-g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the queue's margin (the street's G_MARGIN_W)
-        or a
-        ld c,17-G_MARGIN
+g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the queue's margin (the street's G_MARGIN_W, or
+        or a                    ; G_MARGIN_B with the bike or an explosion seen: g_bot non-zero; in ED-209's static count
+        ld c,17-G_MARGIN        ; g_bot is the span's last line, so G_MARGIN_B there too, as K4g's 6)
         jr nz,gov0
         ld c,17-G_MARGIN_W
+        ld a,(g_bot)
+        or a
+        jr z,gov0
+        ld c,17-G_MARGIN_B
 gov0:   ld hl,GWORK
         ld a,(g_n)
         ld b,a
@@ -555,6 +564,7 @@ gah1:   ld a,c
         ld a,(ix+0)
         cp 005h
         jr nz,gah2
+        ld (g_bot),a            ; (K4i) G_MARGIN_B (g_over)
         ld l,(ix+2)
         ld h,(ix+3)
         ld de,(cam_x)
@@ -760,6 +770,13 @@ gl_run: push bc
 gl_one: ld a,(ix+0)             ; (hidden or not: one hidden this tick may show the next)
         or a
         ret z
+        ld a,(ix+en_type-en_on) ; (K4i) the bike or an explosion: g_bot for g_over
+        cp 005h
+        jr z,gl0
+        cp 00Eh
+        jr nz,gl0b
+gl0:    ld (g_bot),a
+gl0b:
         ld l,(ix+en_y-en_on)
         ld h,(ix+en_y-en_on+1)
         ld a,(ix+en_type-en_on) ; (an explosion $0E: drawn 8 lower, as obj_slots)
