@@ -2497,3 +2497,74 @@ every frame where VRAM, the registers or the palette changed, against the draft 
   OPL4, the walks, idle, no OPL4, no V9990, the pace.
 - tools/v9k/tm3h: th.tcl (tm2c.tcl's runs with the front's events, the commands and a dump per changed frame; its
   reset mode does not fire yet) and cmpf.py (the dumps paired by time and compared).
+
+## TM3I (2026-12-03): the front in P1 at the draft's frames after GAME OVER and after the reset; the name entry still one frame late in 3 frames, so test ROM 28 stays TM3F's build
+
+Branch tm3i from tm3h (2a6ecbe), clone SP/v9k/tm3c. openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, against TM3F's build
+(the B1 draft, 50cd5a67).
+
+**Verified: why TM3H's front came one frame late after GAME OVER.** Not the clear (TM3H's inference):
+- x_front comes 0.5 ms before a vertical retrace there (49.628869 s); msx/v9k/v9boot.asm v9b_fblk waits for the retrace's
+  rise (vb_palw). TM3H ran the front's views' 5 commands (vf_p1) before that wait: it missed the draft's retrace and took
+  the next (the palette black at 49.647052 s against the draft's 49.630363), and everything after it moved one frame.
+- From the ei to fr_isr the draft takes 124.65 ms after GAME OVER, 124.76 at power-on: its whole-VRAM clear 36.7 ms (B1),
+  the title 62.9, the credit 24.9. TM3H's P1: the clear 55.1 ms (two LMMVs), the title 62.9, the credit 7.1 (commands):
+  0.65-1.07 ms longer in all.
+
+**The fix (msx/far3.asm x_front, msx/v9k/v9boot.asm):**
+- Before the retrace's wait only the draft's own work (P1's 19 registers: the B1 draft's fv_init wrote its 19 there).
+- After it, layer B's lines 0-511 (the V9938's pages 2-3) cleared by one LMMV (all 21 registers), not waited for.
+- At x_front's ei (v9b_fview, FAR30 +36): the turbo R's system timer read (I/O E6h-E7h, 3.911 us a tick; STY_T0 holds
+  it till fr_isr), the views' commands (after layer B's clear), then layer A's lines 212-511 in three LMMVs (44, 128 and
+  128 lines), the last not waited for: the title's lines 0-211 are written whole by the CPU meanwhile.
+- Before fr_isr (v9b_ftw, FAR30 +39): till 31,836 ticks (124.51 ms) from the ei, so that fr_isr comes at the draft's
+  time whatever P1's commands take, as long as they end by then; later, at once (a wrap past 256 ms would wait once more).
+- fr_isr: power-on 10.481538 s against 10.481604 (66 us earlier, 2.6 ms after its frame's start); after GAME OVER
+  49.779116 against 49.779087 (29 us later, 0.38 ms before the next frame). The display on at 49.785 s, as the draft's.
+
+**Windows (openMSX):** after GAME OVER the work from the ei to the wait takes about 83 ms of the 124.5 ms (layer B's clear
+ends about 2 ms after the ei; the views 1.5 ms; layer A's three 2.4 + 6.9 + 6.9 ms, the last under the title; the credit's
+two commands): 42 ms to spare. At twice openMSX's command time, about 1.6 ms (layer B's clear, 55 ms from the retrace,
+would end 30 ms after the ei). At power-on the OPL4's set-up leaves layer B's clear 1.7 s.
+
+**Not done: the story's largest slide step.** Its margin stays 13.9 ms against its 19.5 ms of commands: its page is hidden
+only from the frame that shows the other one, so more needs a third page (a view on layer A's lines 512-723 and the slide
+in three pages), not started for want of calls.
+
+**The frames (tools/v9k/tm3i/ti.tcl, a dump per changed frame; tools/v9k/tm3h/cmpf.py):**
+- From power-on (the title, the attract, its pages, the story), against TM3H's draft run: 1,003 of 1,004 identical; the
+  accepted cursor bar at 12.900 s (14 pixels).
+- After GAME OVER (the high-score page, the typing, the attract): 970 of 971 identical. The one at 52.2005 s (10 pixels,
+  a 3x7 cursor bar at x 19-21, y 42-48) comes 2.42 s after bp_screen's start, as the accepted one at power-on: the
+  draft's B1 merge across a VBL.
+- **The name entry: 1,121 of 1,124 identical; 3 frames one frame late** (the new frame is the draft's previous one):
+  - 50.1966 s, the entry's first picture (4,264 pixels): msx/far15.asm x_bt_entry draws the page, then turns the display
+    on at the next VBL; P1's drawing ends one VBL later than the draft's (26 frames from bt_entry against 25);
+  - 50.2801 and 50.8475 s, the edited row's blink colours (349 pixels, y 48-54): its palette change one frame late, twice.
+  - The fix to come: the display on at a VBL count from be_vbl (the draft's), with P1's drawing shorter than the draft's
+    by its own time; the blink's palette writes queued before the heavier frames.
+- The reset: the reset now fires (PC 0000h, both builds); the frames' comparison (SP/tm3i_work/R, dr against nr) had not ended at the report: not checked.
+
+**The rest (the final build, b2):**
+- The walk (tools/v9k/tm3b, against TM3G's FINW): the logic bytes identical at every tick of 3 plays (1,595, 1,595, 111);
+  3,103 pictures uploaded at the same ticks; the 96 frames rendered identical (their VRAM and R#3-R#4 differ: the
+  draft's VRAM reads and its front's leftovers outside the play's patterns).
+- VRAM reads: the draft 24,362 (24,360 at its front's merge), the new build 2 (the detection's).
+- The OPL4 (the walk's io trace, power-on through round 1 and two more plays): 206 data registers written in both, the
+  same counts (FM 16,277 and 4,050, wave 137,868); 203 registers' sequences identical, 3 differ: FM registers 141 and 149
+  (one write counted under the other: 18/21 against 17/22) and wave register 6 (an order difference at its 110th value).
+  Not located in time.
+- Paltime: 316 writes in the drawn area against the draft's 314, all at the power-on set-up (PC 0173h, 7.44 s, the
+  display off), lines 0-5 and 260-261; the rest the same.
+- The pace: 299 ticks in 10 s in every game run, as the draft's.
+- Not run (the brief: stop at the first fault): idle 110 s, no OPL4, no V9990.
+
+**The tools (tools/v9k/tm3i/ti.tcl):** th.tcl's runs with E lines after GAMEOVER too, the epoch, fr_isr, fr_title,
+txt_draw; `after info` gives lines "after#N: time T command": th.tcl's word loop cancelled tc_start and tc_poll, and its
+reset failed when tm2c.tcl's PACE event (quotes) broke `lindex`; ti_cancel takes the id by regexp. Mode entry: the score
+99,999,990 and front_mode poked to 4 at x_front after GAMEOVER (the test ROMs' x_rs_clr clears modes 2-4, K3c: a score
+alone never reaches the name entry), attack pressed 1.5-6.5 s after its first VBL; mode reset: the reset button at 33 s
+after 18 s of play, START at 48 s.
+
+**Test ROM 28: TM3F's build** (50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7), its 4 files in
+build/msx with TM3F's notes, unchanged.
