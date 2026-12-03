@@ -1468,3 +1468,40 @@ Sources: **[PR3]** build/archive/pr3/pr3.md; msx/probe3/, `make probe3`, tools/p
 - **V [PR3], our OPL4 detection** (msx/opl4/player.asm oi_tst) is stricter than the reference's: a 100 us BUSY deadline,
   the flags' reset and a timer-1 IRQ test before the wave ID. Fix: the wave ID first, a longer BUSY deadline.
 - **Open [PR3]:** the tester's photos.
+
+### TM2B (2026-12-02): the OPL4 and the start-up as the reference game does them
+
+Sources: **[TM2B]** build/archive/tm2b/tm2b.md; **[DS4]** Yamaha's YMF278B datasheet (map.grauw.nl's
+yamaha_ymf278b.pdf, a 20-page scan, read through OCR; not in the repository); **[OM4]** openMSX 22's
+src/sound/YMF278B.cc, YMF262.cc. Clone branch tm2b, f93dece (the code).
+- **V [DS4] p. 7, the waits:** after an address write or a data write, "56 master clock cycles (for FM) or 88 cycles
+  (for PCM) are needed before the next write cycle or read cycle": 1.65 and 2.60 us at 33.8688 MHz. Nothing else is
+  given (no read wait, no per-byte memory figure; the memory interface's write cycle is 600 ns).
+- **V [DS4] p. 13, the status:** bit 7 IRQ, 6 FT1, 5 FT2, 1 LD, 0 BUSY. BUSY "is valid while NEW2 = 1" and is 1 while an
+  address or data is written; LD "is valid while NEW2 = 1", reads 1 (status 02h) at the first status read after NEW2 is
+  set, then 0, then 1 while a wave table header loads. No duration is given for either.
+- **V [DS4] p. 9, 11-12:** 105h NEW2 opens the wave registers and the status's BUSY and LD; 04h RST resets /IRQ and
+  FT1-FT2, MT1-MT2 mask the flags, ST1-ST2 start the timers (80.8 and 323.1 us steps); wave register 2: the ID (bits
+  7-5), the header base, the memory type, the memory access (bit 0); 3-5 the address, 6 the memory's data.
+- **V [OM4]:** BUSY for 56 / 88 master clocks after FM / wave accesses, 28 (0.83 us) after a write to registers 3-6
+  ("confirmed on real HW"), LD for 10,000 (295 us) after a header load; it shows BUSY and LD whatever NEW2 is, never
+  reads C4h as FFh, ignores wave writes with NEW2 0 (reads work).
+- **V [TM2B], the start-up in openMSX** (FS-A1GT + gfx9000, power-on to the title's first picture, V9990 R#8 DISP on):
+  test ROM 20's OPL4 code (main 6340a63) 8.75 s with no OPL4, 10.78 s with one, 26.91 s when its status reads BUSY and
+  LD during the wave RAM's load (a forced-status build), 8.75 s when C4h reads FFh (the OPL4 missed); now 8.76 s,
+  10.44 s, 10.68 s, and 10.43 s with C4h FFh (the OPL4 found by its ID, driven with fixed waits).
+- **V [TM2B], unchanged sound:** the wave RAM after the load identical (134,368 bytes), the 304 wave register writes
+  of 40 s identical, 170 of 176 FM registers' value sequences identical (the 6 others: a write repeated at a tune's
+  restart, the title 0.34 s earlier); the forced-FFh build's writes identical to the normal run's. The street's pace
+  29.0 pictures a second (433 in 46-61 s), test ROM 20's code 29.0 (433) on the same run. 90 s with no key: IM 2, SP
+  CFB5h. make test: 187 OK (16 skipped).
+- **I [TM2B], tester 3's black V9990:** his OPL4 is the only one test ROM 20 finds, so his is the only start-up that
+  loads the wave RAM, polling C4h before each of 134,368 bytes with the V9990 black; a status that shows BUSY during
+  the load costs about 120 us a byte (18 s). Not proven: his turbo R's own screen keeping our V9958 message and the
+  title coming after about 25 s would confirm it.
+- **Changed [TM2B]:** the OPL4 found by its wave ID after 105h = 03h (C4h polled at most 250 ms only when it answers;
+  an FFh status found too, op_fix), no timer test for it, its timers masked and IRQ reset before the interrupts; fixed
+  waits after every FM and wave access (no poll in play); the load's bytes without a status read; the boot's 2 s by
+  the system timer; 5 us after a VRAM address in the compose.
+- **Open [TM2B]:** the front's and v9_init's CE waits (65,536 polls each) unchanged; the load runs from the ROM
+  (about 1.4 s in openMSX; from RAM, as the reference, about 0.5 s).

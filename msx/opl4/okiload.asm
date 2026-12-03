@@ -14,12 +14,17 @@
 ; The order: $3E-$4A, $4C-$4F (17 phrases, 129,725 bytes), then $4B with 256 KiB or more (opl_on 0Ah on); 128 KiB
 ; ends at 21FFFFh. The banks are read at 8000h (the code runs at A000h), the interrupts off meanwhile (the VBL's
 ; sound maps 8000h itself), bank 3Fh mapped back after.
-; The datasheet's waits: BUSY (status bit 0) polled after every register select and write but the memory's
-; bytes (28 master cycles each, 0.83 us: an MSX's OUTI is slower; openMSX's R800, 3.17 us an OTIR byte).
+; (TM2B) The waits, as the YMF278B's datasheet and the reference game: BUSY and LD (status bits 1-0) polled clear
+; before each register select (okl_bz: at most 403 us; a timeout, or op_fix already set, leaves the status unused),
+; then fixed waits after the select and the data (okl_dl, at least 3.07 us: the datasheet's 88 master clocks are
+; 2.60 us); the phrases' bytes at a fixed pace with no status read (at least 3 us a byte; the reference game's
+; 2.51 us works on real hardware). The whole load is bounded: about 0.5 s of bytes, plus one 403 us deadline.
 ; RAM: OPLR (opl_init's scratch then, as oi_ram's): +0 the data's next address (3 bytes), +3 the phrase, +4 its
-; bank, +5 the rows' base; oi_ram's +126 (1: a memory read gives the byte before) kept.
+; bank, +5 the rows' base; oi_ram's OKL_LAT (1: a memory read gives the byte before) kept; op_fix (+126) read.
 
 OKL_MAG:   equ 00F8h            ; the signature: 2000F8h-2000FBh
+OKL_LAT:   equ OPLR+125         ; (TM2B: +126 is op_fix now) oi_ram's read latch flag
+op_fix:    equ OPLR+126         ; (TM2B) msx/opl4/player.asm's op_fix (opl_init sets it; okl_bz may)
 
 x_ok_load:
         call oi_ram             ; (S1d) the wave RAM's size into opl_on first
@@ -42,7 +47,7 @@ okl0:
         ld c,20h
         ld hl,OKL_MAG
         call okl_adr
-        ld a,(OPLR+126)
+        ld a,(OKL_LAT)
         or a
         call nz,okl_rd
         ld hl,okl_sig
@@ -89,38 +94,50 @@ okl3:
 okl_x:
         ld de,0210h             ; the memory's access off (the headers' place kept)
 okl_wr:                         ; the wave part's register D = E (BC, DE, HL kept)
+        call okl_bz
         ld a,d
         out (07Eh),a
-        call okl_bz
+        call okl_dl
         ld a,e
         out (07Fh),a
-okl_bz:                         ; (RH2, F4) BUSY polled for at most about 100 us (26 counts of the system timer, E6h);
-        in a,(0C4h)             ; (TM1) BUSY and LD (bits 1-0), as player.asm's fm_bz
+okl_dl:                         ; (TM2B) the fixed wait after an access: with its call, 4 DJNZ turns are at least 3.07 us
+        push bc                 ; (A and the flags kept)
+        ld b,4
+okd1:   djnz okd1
+        pop bc
+        ret
+okl_bz:                         ; (TM2B) before a select: BUSY and LD (bits 1-0) polled clear for at most 103 counts of
+        ld a,(op_fix)           ; the system timer (E6h, 3.911 us each: 403 us, over the datasheet's ~300 us header
+        or a                    ; load); a timeout sets op_fix, so that no later access polls. A lost
+        ret nz
+okl_s1: in a,(0C4h)
         and 3
-        jr z,okb2
+        ret z
         push bc
         in a,(0E6h)
         ld b,a
-okb1:   in a,(0C4h)
+okb1:
+okl_s2: in a,(0C4h)
         and 3
         jr z,okb0
         in a,(0E6h)
         sub b
-        cp 26
+        cp 103
         jr c,okb1
+        ld a,1
+        ld (op_fix),a
 okb0:   pop bc
-okb2:   ex (sp),hl
-        ex (sp),hl
         ret
 okl_wd:                         ; E to the wave memory (register 6; its address goes on)
         ld d,6
         jr okl_wr
 okl_rd:                         ; A = the wave memory's next byte
+        call okl_bz
         ld a,6
         out (07Eh),a
-        call okl_bz
+        call okl_dl
         in a,(07Fh)
-        ret
+        jr okl_dl
 okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
         ld d,3
         ld e,c
@@ -196,9 +213,10 @@ okl4:
         ld a,(OPLR+2)
         ld c,a
         call okl_adr
+        call okl_bz
         ld a,6                  ; (register 6 selected: the bytes to 7Fh)
         out (07Eh),a
-        call okl_bz
+        call okl_dl
         ld a,(ix+0)
         add a,SFX_BANK
         ld (OPLR+4),a
@@ -209,11 +227,10 @@ okl4:
         push de
         ld (BANK_8000),a        ; (from here the rows are not mapped: IX not read again)
         ld c,07Fh
-okl5:
-        in a,(0C4h)             ; (RH2, F5) BUSY before every byte: the datasheet's 88 master clocks (2.6 us) between
-        rra                     ; the wave part's writes hold whatever this loop's pace (3.2 us a byte from the ROM in
-        call c,okl_bz           ; openMSX, which never shows BUSY), with okl_bz's deadline while it stays set
-        outi
+okl5:                           ; (TM2B) no status read: a byte every 22 R800 cycles at least (3.07 us; the datasheet's
+        outi                    ; 88 master clocks are 2.60 us, the reference game's pace 2.51 us)
+        push hl
+        pop hl
         ld a,h
         cp 097h
         jr nz,okl6
@@ -247,10 +264,13 @@ okl_hdr:   db 000h,0F0h,000h,0FFh,000h  ; LFO/VIB, AR/D1R, DL/D2R, RC/RR, AM
 okl_sig:   db "OKI",18                  ; the signature (the phrases' count)
 
 okl_rr:                         ; (S1d) A = the wave part's register A (oi_ram's)
-        out (07Eh),a
+        push af
         call okl_bz
+        pop af
+        out (07Eh),a
+        call okl_dl
         in a,(07Fh)
-        ret
+        jp okl_dl
 
 oi_ram:                         ; (S1d: from msx/opl4/player.asm, the sound bank full) the wave RAM's size (from 200000h, 128 KiB a block, its mirrors in mind:
         ld a,2                  ; the signatures written from block 15 down, each block read back from 0
@@ -318,7 +338,7 @@ or_r1:
         jr nz,or_n
         ld a,1
 or_r2:
-        ld (OPLR+126),a         ; (1: the reads lag a byte, a latch: the kept bytes from the second)
+        ld (OKL_LAT),a         ; (1: the reads lag a byte, a latch: the kept bytes from the second)
         inc c
         bit 4,c
         jr z,or_r
@@ -339,7 +359,7 @@ or_b:
         ld h,0
         ld de,OPLR
         add hl,de
-        ld a,(OPLR+126)
+        ld a,(OKL_LAT)
         add a,l
         ld l,a
         ld b,3
