@@ -2841,3 +2841,18 @@ still in the vertical blank. V9_TESTID 30 (test ROM 29's was still 28, so its HU
   - no key for 110 s from power-on in a new openMSX process: running;
   - make test: 190 tests OK;
   - the play's pace: 299 ticks in 10 s, as test ROM 29.
+
+## Test ROM 30 sent (2026-12-03, the main thread)
+- **The build:** a fresh clone of 7428603 builds the same ROM (SHA-256 989b84cc...75da); make test: 190 tests OK.
+- **C2's open item** was the walk's plays ending 2 and 4 frames later than test ROM 29's. The main thread compared
+  each tick's time in C1's walk and C2's (tb.txt):
+  - Verified: neither walk has a window inside its plays. The only long gap is the play's start: 3,120.6 ms in test
+    ROM 29 against 3,120.7 in test ROM 30 in play 1, and 0.7 ms longer in play 2.
+  - Verified: no tick takes a whole frame more in test ROM 30. The largest single difference is 13 ms, and test ROM
+    30 is the faster build there. The offset builds up in sub-frame steps between ticks 399 and 568.
+  - Verified, on the product path without the OPL4: READY?, PLAY, GAME OVER and the front come at the same times in
+    both builds, and the pace is 299 ticks in 10 s in both.
+  - Inference: the logic runs back to back in that stretch, and it starts from the play's sub-millisecond difference
+    in phase. It is not a window, and the logic bytes are identical at every tick.
+- **The notes:** C2's files; the .txt's last line says that a fresh clone of main builds the same ROM. The probe stays
+  probe 4.
