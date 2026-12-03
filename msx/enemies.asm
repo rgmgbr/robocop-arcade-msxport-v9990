@@ -1297,11 +1297,13 @@ sp_l88:
         cp 005h
         jp z,sq_bike
         if V9K                  ; (K4i, K4k) the crowd gate's map: the street's queue full (sq_push would drop its oldest
-        push hl                 ; waiting enemy: no character left out), the record waits apart and the spawner goes on
-        ld a,FAR30_BANK         ; with the next records (msx/v9k/v9gate.asm v9g_full: K4j's sp_idx back one held every
-        ld hl,g_fullf           ; queue's records, record 45 182 ticks late); one apart already: read again next tick
+        push bc                 ; waiting enemy: no character left out), the record waits apart and the spawner goes on
+        push hl                 ; with the next records (msx/v9k/v9gate.asm v9g_full: K4j's sp_idx back one held every
+        ld a,FAR30_BANK         ; queue's records, record 45 182 ticks late); one apart already: read again next tick
+        ld hl,g_fullf           ; (C, the queue, kept for sq_push: fx_far spends BC)
         call fx_far
         pop hl
+        pop bc
         jr c,spq1
         jp z,spawner
         ret

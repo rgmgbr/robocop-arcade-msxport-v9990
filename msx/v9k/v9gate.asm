@@ -54,7 +54,7 @@ G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walke
 G_EDIN:   equ 150               ; (K4k) the most ticks ED-209's entrance waits for room on its lines (v9g_edin)
 G_GND:    equ G_EDY             ; (K4k) map 1's street, the ground an object in the air lands on (msx/bike.asm: the
                                 ; motorcycle's jump; a walker's jump, a gunman's fall: en_air)
-        if (sp_ap < V9_MARK+4) | (g_edin > 3FFFh)
+        if (sp_ap < V9_MARK+4) | (g_nof > 3FFFh) | (g_nof != g_edin+1)
         error "msx/v9k/v9gate.asm: sp_ap, sp_apc, g_edin not in page 0's bytes past V9_MARK"
         endif
 
@@ -805,6 +805,9 @@ gl_at:  ld de,(camyw)           ; HL = its world y: its cells on the window's li
         call g_rec
         ret z
         call g_cells
+        ld a,(g_nof)            ; (K4k: ED-209's entrance counts what is there, no death to come)
+        or a
+        ret nz
         ld a,(ix+en_dead-en_on) ; (dead: its lying picture is counted already)
         or a
         ret nz
@@ -1050,9 +1053,11 @@ gm_nz:  or 1
         ret
 
 ; --- (K4k) ED-209's entrance (msx/ed209.asm et_come, its count at 15, through fx_far): CY it comes now. Its picture's
-; most on each of its lines (V9_EDENV: any frame of its body, gun and smoke) and its shells' (g_edadd), with the last
-; picture's counts less its enemies' and every live enemy's cells now (a living walker's death's room, an object's
-; landing: g_live), each line of the window within 16; else it waits a tick (NC, g_edin counted), G_EDIN ticks at most.
+; most on each of its lines (V9_EDENV: any frame of its body, gun and smoke; no shell yet), with the last picture's
+; counts less its enemies' and every live enemy's cells now (an object's landing too, no death's room: g_nof), each line
+; of the window within 16; else it waits a tick (NC, g_edin counted), G_EDIN ticks at most. (A first try with its shells
+; and the deaths' rooms, the gate's room for a head, waited the most in every pass: the HUD, RoboCop and its shells
+; alone fill its legs' lines.)
 ; It never waits for a queue: the queues' heads wait for its room (g_edon) from the camera's end.
 v9g_edin:
         call g_map
@@ -1118,10 +1123,14 @@ gi4:    ld a,b
 gi5:    ld (hl),a
         inc l
         djnz gi5
-        call g_edadd            ; + its most and its shells'
+        call gi_env             ; + its most a line
         call g_lines            ; + the last picture's counts
         call g_satsub           ; - the last picture's enemies
+        ld a,1
+        ld (g_nof),a
         call g_live             ; + every live enemy's cells now
+        xor a
+        ld (g_nof),a
         ld hl,GWORK
         ld a,(g_n)
         ld b,a
@@ -1141,9 +1150,36 @@ gi6:    ld a,(hl)
         jr nz,gi1
         scf
         ret
-gi_no:  pop bc
+gi_no:  pop bc                  ; (the checks' label: A = the count, (g_top) + the line's index in GWORK = L - GWORK)
         pop hl
         or a
+        ret
+gi_env: ld hl,G_EDY             ; V9_EDENV on the span's lines (the span within its lines: g_edadd's index, no shells)
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ex de,hl
+        ld a,(g_top)
+        ld l,a
+        ld h,0
+        or a
+        sbc hl,de
+        ld de,-V9_EDENV_DY
+        add hl,de
+        ex de,hl
+        ld a,HEAD
+        call map8
+        ld hl,08000h+V9_EDENV
+        add hl,de
+        ld de,GWORK
+        ld a,(g_n)
+        ld b,a
+gie1:   ld a,(de)
+        add a,(hl)
+        ld (de),a
+        inc hl
+        inc e
+        djnz gie1
         ret
 
 ; --- (K4i) the bike's record taken on a gated map (msx/enemies.asm sq_bike, through fx_far): at the street queue's head,

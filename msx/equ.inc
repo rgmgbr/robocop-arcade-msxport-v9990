@@ -118,6 +118,7 @@ sp_ap:     equ 3FF4h           ; (K4k, V9K) the street's record waiting apart wh
                                ; opening (msx/game.asm)
 sp_apc:    equ 3FF5h           ; (K4k) word: its camera (cam_x) when its record came into view
 g_edin:    equ 3FF7h           ; (K4k) the ticks ED-209's entrance has waited for room (msx/v9k/v9gate.asm v9g_edin)
+g_nof:     equ 3FF8h           ; (K4k) 1 while v9g_edin counts: no death's room (g_live); 0 at the round's opening
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
 V9_TESTID: equ 25               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)

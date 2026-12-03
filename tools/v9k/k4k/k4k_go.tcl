@@ -12,3 +12,7 @@ proc k4f_arm {} {
     debug set_watchpoint write_mem $::rg_label(ED_PH) {} k4k_ph
     debug set_watchpoint write_mem 0x3FF4 {} k4k_ap
 }
+# "EI t tick top line count"   ED-209's entrance refused (v9g_edin gi_no): the first line over 16 and its count
+proc k4k_ei {} { if {![k4i_far]} return; k4j_put [format "EI %s %d %d %d" [k4j_hdr] [peek [k4i_L g_top]] [expr {([reg hl] & 255) - ([k4i_L GWORK] & 255)}] [reg a]] }
+if {[info procs k4k_arm1] eq ""} { rename k4f_arm k4k_arm1 }
+proc k4f_arm {} { k4k_arm1; if {[dict exists $::k4f_l30 gi_no]} { debug set_bp [dict get $::k4f_l30 gi_no] {} k4k_ei } }
