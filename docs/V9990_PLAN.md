@@ -2435,3 +2435,80 @@ TM3F's open checks, on test ROM 28:
 - Pace (the walk, 40-60 s): 26.75 ticks and 26.70 pictures a second (test ROM 27: 26.10 ticks).
 - Idle: 110 s with no key from power-on, in a new openMSX process: IM 2, SP CF9B-CFC1, 109 pictures, no tick.
 - make test: pass.
+
+## PR4 (2026-12-03): the probe sent with test ROM 28
+
+Branch pr4 (from tm3g 5b56f06). `make probe4`: build/msx/ROBOCOP_V9990_PROBE4.ROM (16 KiB plain ROM, no mapper; PR2's
+loader and tools/probe/mkprobe.py; the RAM code 6,672 bytes) and ROBOCOP_V9990_PROBE4.txt (the testers' page, PR3's
+form). Sources: msx/probe4/ (probe4.asm, p4_ram.asm, p4_opl.asm, p4_text.asm); openMSX's checks:
+tools/probe/pr4run.tcl with tools/probe/pr1render.py and tools/v9990screen.py. `make probe3` and `make probe` (PR2)
+rebuild byte-identical (63443c75..., fecc21e6..., as MAIN/build/msx).
+
+What it does, in order (every wait capped; about 20 s from power-on to the summary in openMSX):
+1. Test ROM 28's start-up, with the game's steps copied (the routines live in banks the probe does not have): the
+   OPL4's ports read raw first (PR3); the R800 (cpu_detect); the V9990 found by 55h/AAh at 00000h read back (vb_tr,
+   about 5 us between accesses); entry 17 black in the vertical blank and R#15 17 (vb_bdark, vb_palw: VR 0, VR 1, 16 HR
+   rises); the boot's 2 s by E7h; vb_bdark again; P#7's soft reset (power-on only); P#F 0; R#9 0, P#6 7; R#6-R#28 in
+   one OTIR run with the display off (rg_p1: P1, SCAY 292, SCBY 36); the palette's 192 bytes by OTIR with the display
+   off; the patterns by P#0 in P1 (layer A at 00000h, B at 40000h); every sprite hidden (sat_hide's bytes); entry 48 read
+   (tiny9990's rule), entry 0 again in the blank. Not copied: the V9958's screen work, the nibble table, st_load (the
+   sprite store; no sprite is shown). The OPL4 as opl_init (TM2B): C4h; if not FFh, BUSY|LD polled clear for 250 ms at
+   most (oi_bz), else op_fix 1; 105h = 03h; the wave ID; an OPL4's timers stopped; then (TM3B) 4 bytes written into the
+   wave memory at 200000h and 5 read back, each access after BUSY|LD read clear (wv_bz, 782 us). Each wait's time is
+   on the summary.
+2. Chip or FPGA: R#0-R#5, R#13, R#14 written (3A55Ah, 23CC3h, 01h, C0h) and read through P#4 with WII and RII; P#4
+   read right after the reset and after the set-up. All FFh: "V9990: YAMAHA CHIP"; R#0, R#1, R#3, R#4, R#13 as written:
+   "V9990: FPGA (TINY9990 FAMILY)"; else "V9990: UNKNOWN", the bytes shown in each case (the third-party core's notes:
+   write-only registers read back, P#4 0 after a reset).
+3. VRAM signatures at 00000h, 40000h, 7C000h, 7E000h, all written, then read back (display off).
+4. P#0 reads: 1,024 bytes at 60000h by INIR on the R800, then on the Z80 (CHGCPU 80h), then the R800 again.
+5. The bands (picture 1, P1, layer A 256 x 212 of stripes; R#13 01h; B blank): an IM 2 routine (a 257-byte table)
+   with v9_irq's line work: at 227 the blank's run (45 bytes by swap's OTIR, when VR shows), at 27, 55, 119, 183 a band
+   by bandw (an entry in each line's horizontal blank: HR 0, HR 1, 3 loops, 3 OUTIs; waits capped at 64 reads), the
+   VI setting line 227 again. Unlike the game, every frame has both the light's line (55) and the car's (119); the
+   entries and colours are the probe's (8, 3, 3 and 8 entries a frame: 22 lines of writes). The picture shows each
+   band's entries above it in their old colours and below it in their new ones, and is black on the bands' lines
+   (26-36, 54-59, 118-123, 182-192). Counted over 10 s after a second's calibration: each line interrupt's time after
+   VI (the system timer, read at the routine's entry) against its earliest, late by 1, 2, 3+ lines; the frames; the
+   interrupts missing, extra or foreign; the waits past their caps (blanks missed); HR read 0 right after an entry's
+   third byte (a write outside the blank); VR 0 at 227.
+6. Layer B's grid (pictures 2 and 3): B's patterns 0-703 (the back's range, the light's 273 on included) and A's 0-703,
+   each tile's line 0 the layer's colour (B yellow, A cyan), lines 1 and 6 its 256-block (red, green, blue), lines 2-5
+   its low byte in bits (2 pixels a bit), line 7 B's black; 704/705 an orange chequer (the marker) and a blank. B's
+   names: 22 rows of tiles 0-703 from row 5 (a: test ROM 28's, SCBY 36) or row 37 (b: test ROMs 20-27's, SCBY 292),
+   every other row the marker; A's names as the game keeps them (rows 36-62, SCAY 292): rows 59-62 its tiles 0-31,
+   256-287, 512-543, 672-703, rows 37-58 blank, the rest the marker. Both pictures are the same when the board is
+   right; orange shows a board that takes other rows.
+7. The summary on the turbo R's screen (24 lines, the RESULT CODE: bit 0 first, shown as 8 hex digits), then pictures
+   1 (8 s, the bands running), 2 and 3 (6 s each) forever, line 21 naming the one on.
+
+The RESULT CODE's bits: 0 no V9990 (its tests skipped); 1 a set-up wait past its cap; 2 a VRAM signature wrong; 3 P#0
+reads wrong on the R800; 4 on the Z80 (or not made); 5 an FPGA of the tiny9990 family; 6 neither chip nor that FPGA;
+7 line interrupts late by a line or more; 8 horizontal blanks missed; 9 HR 0 after a write; 10 line interrupts missing
+or extra, VR 0 at 227, or no frame counted; 11 foreign interrupts; 12 no OPL4; 13 its status not used (C4h FFh or
+BUSY|LD past 250 ms); 14 a wave access past its 782 us; 15 the wave memory not read back; 16 C4h answered at one time
+(start, R800) and not at the other; 17 no R800 confirmed; 18 the system timer stopped.
+
+Verified (openMSX 22, lane b, MSX-AI overlay; tools/probe/pr4run.tcl; SP/v9k/pr4/build/probe4/run1 and run2):
+- FS-A1GT + gfx9000 + moonsound: RESULT CODE 0000 0000. "V9990: YAMAHA CHIP": R#0-5, R#13, R#14 FF, P#4 FF after the
+  reset and after the set-up (openMSX reads write-only registers and P#4 as FFh). Signatures right; P#0 reads 0 wrong
+  on the R800 and on the Z80. OPL4: raw C4h-C7h 00, 7Eh FF, 7Fh 00 at both times; C4h 00, BUSY|LD clear in 15 us, ID
+  20, found; the wave memory read back 5A A5 3C C3 (then 00), the longest wait 11 us, no timeout. Waits in the blank
+  15,011, 17,032 and 15,054 us; the 2 s wait ended on time.
+- The bands: 599 frames in 10 s, 2,997 line interrupts all on time (the latest 0.2 lines after the earliest), none
+  missing, extra or foreign, 13,189 entries written (22 a frame), no blank missed, no HR 0 after a write, VR 1 at every
+  227; after VI: 227 at 14.9 lines, 27 at 76.8, 55 at 104.9, 119 at 168.9, 183 at 232.9 (a frame 261.8: the timer's
+  step). The same at the end of the run (1,553 frames, the later band pictures included).
+- Without moonsound: 0000 1000 (bit 12 only; every OPL4 port FFh, the status not used, ID FF). FS-A1GT alone: 0000
+  1001 (no V9990, no OPL4; the detection's first byte FF). FS-A1ST + gfx9000: 0000 1000, the rest as the FS-A1GT's.
+- The pictures (tools/v9990screen.py on the dumps): picture 1's stripes with black gaps at screen lines 26-36, 54-59,
+  118-123, 182-192 (the dumps hold one palette, so the per-line colours are not in them); pictures 2 and 3 identical
+  pixel for pixel on both machines, no orange; B's 704 tiles and A's 4 rows in their colours.
+- make test passes. A fresh clone's `make probe4` gives the same SHA-256.
+
+Not verified / limits:
+- openMSX models no V9990 waits or bus collisions, and the late, missed and outside-the-blank counters were never
+  non-zero here: their paths ran only with zero counts. Real boards are the test.
+- "HR 0 after the third byte" catches a write that runs into the next line's picture; a write in the border (HR 1)
+  is not told apart from one in the true blank.
+- The probe's routine reads the system timer at its entry before the line work (a few us the game does not spend).

@@ -1078,3 +1078,16 @@ probe3:
 	cd $(BUILD)/probe3 && z80asm -o probe_ram.bin p3_ram.asm && z80asm -o probe.bin probe3.asm
 	$(PYTHON) -I tools/probe/mkprobe.py $(BUILD)/probe3 $(BUILD)/msx/ROBOCOP_V9990_PROBE3.ROM
 	cp msx/probe3/ROBOCOP_V9990_PROBE3.txt $(BUILD)/msx/
+
+# PR4 (2026-12-03): the probe ROM sent with test ROM 28 (msx/probe4/, a 16 KiB plain ROM like PR3's, its loader and
+# tools/probe/mkprobe.py reused): test ROM 28's start-up (the V9990's detection and set-up, the OPL4's detection and
+# wave accesses), chip or FPGA by the write-only registers read back, VRAM signatures, P#0 reads at the R800's and the
+# Z80's speed, the play's palette bands counted over 10 s on a P1 picture, layer B's grid with both scroll set-ups; the
+# summary on the turbo R's own screen. openMSX's checks: tools/probe/pr4run.tcl, tools/probe/pr1render.py.
+.PHONY: probe4
+probe4:
+	@mkdir -p $(BUILD)/probe4 $(BUILD)/msx
+	cp msx/probe4/*.asm $(BUILD)/probe4/
+	cd $(BUILD)/probe4 && z80asm -o probe_ram.bin p4_ram.asm && z80asm -o probe.bin probe4.asm
+	$(PYTHON) -I tools/probe/mkprobe.py $(BUILD)/probe4 $(BUILD)/msx/ROBOCOP_V9990_PROBE4.ROM
+	cp msx/probe4/ROBOCOP_V9990_PROBE4.txt $(BUILD)/msx/
