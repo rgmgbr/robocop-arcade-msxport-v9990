@@ -2727,3 +2727,53 @@ lost. Open on it:
 
 It goes into a later test ROM once those close. The probe's P#0 read counts (result bits 3 and 4) will tell how much
 the FPGA boards need it.
+
+## C1 (2026-12-03): round 1's wrong colours (the car, the bottom HUD, the back) fixed; test ROM 29
+
+**The user's report on test ROM 28** (their openMSX, FS-A1GT + gfx9000 + moonsound): the police car's colours and the
+bottom HUD's wrong; the back's colours wrong and changing during the play. Two updates from the user during the step:
+only those colours are checked (RoboCop's green, the arcade's hit flash, is not); the user saw it first in test ROM 28.
+
+**Verified (openMSX, each test ROM as sent, on the product's path: a fresh power-on, the front, START, the story, the
+round's start with the car; every V9990 palette write and line interrupt logged with the beam's line):**
+- Test ROM 22 takes four line interrupts a frame at the car's start (32, 120 the car, 192 the bottom band); test ROMs 23,
+  27 and 28 only two (227 the blank's runs, 27 MID): no car band and no bottom band. Every test ROM's bytes agree: 14-22
+  assemble the car's line as 120 and the light's as 55; 23-28 as 0.
+- **The cause:** TM2A (319849a, first in test ROM 23) wrote `V9_BL_LT: equ V9_IL_LT` and `V9_BL_CAR: equ V9_CAR_IL-1`
+  into build/v9k/game/v9k.inc before the two names are defined there (v9light.py's and v9car.py's equates come further
+  down), and the assembler took them as 0. At the light's and the car's cameras the line interrupt after MID went to
+  line 0, which the next VI replaces: neither their band nor the bottom band ran. So the car kept layer A's free
+  entries (light grey, white), the bottom HUD kept the play's colours (the POWER bar brown) and, at the light's
+  cameras, the light's entries stayed on the far layer below its lines (grey and white buildings, light cyan sky)
+  until the window passed it. Other cameras were right (ED-209's fight: the POWER bar blue).
+- **The user's "first in 28":** test ROMs 23-27 run the same way in openMSX (27's car scene is light grey with the POWER
+  bar brown on the same path); what 28 changed was not this.
+- **Why the checks missed it:** they compared each build with the one before; and tools/v9990screen.py's band renders
+  are not openMSX's picture for TM2A's builds (TM3D's preview notes saw the missing bands and blamed the dump). On test
+  ROM 28's car scene they differ from the palette openMSX holds on each line (tools/v9k/palline.py, rebuilt from every
+  write) by 1,235 pixels (the top HUD among them); palline's picture is the reference for colour verdicts until the
+  renderer's band model is redone.
+
+**The fix (35b2925):** mkv9game.py writes the two lines as numbers (55, 119) and refuses an equate that names one
+defined further down the include; tests/test_v9equ.py checks every equate of v9k.inc that names another as assembled in
+both units that include it (far30, far31), with a negative control; it fails on test ROM 28's build. Test ROM 29
+differs from test ROM 28 in three bytes: the two lines and the ROM's number.
+
+**Checks (test ROM 29's code):**
+- Product path: four line interrupts a frame at the car's start (227, 27, 119, 183), no palette write in the drawn area;
+  palline's picture (openMSX's own palette by line) has the car dark grey with its light bar, the POWER bar blue and the
+  top HUD in its colours, as MAME's frame at the same camera; test ROM 28's has the car light grey and the bar brown.
+- Tick-locked walk (TM3G's FINW form) against test ROM 28's: the logic bytes identical at every tick of both full plays
+  (1,595 ticks each; the third cut by the run's end); the light's band at line 55 and the car's at 119 now run; the
+  only drawn-area palette writes are the round's set-up loads at PC 0173h (the power-on's, as test ROM 27's walk, and the
+  restart's), unchanged code; the bands' writes all in horizontal or vertical blanks.
+- Per pixel against TM3D's per-camera model (the arcade's colours by camera, the build's band lines): the bottom HUD 0
+  wrong pixels in every scene of the walk (the car, the light's 6 cameras, the street, the end at camera 1536) for
+  test ROM 29, 402-473 for test ROM 28 at the car's and the light's cameras (the check catches the fault); the
+  scenery's wrong pixels at the light's cameras fell from 3,982-5,849 to 651-2,752 (the rest equal in both builds at
+  every other camera: the model's top-band lines, see the renderer above). Not verified pixel by pixel for the top HUD
+  and the scenery's top lines: palline's pictures show them right.
+- No key for 110 s from power-on in a new openMSX process: running (the state at 90, 90.5 and 110 s); without the OPL4:
+  round 1 to GAME OVER; the pace on the product path 299 ticks in 10 s (test ROM 28: 299); make test 190 tests OK.
+- Not run: no-V9990 (the code that shows the turbo R's message is byte-identical to test ROM 28's); ED-209's fight and
+  the round's end on the cheat lab (no code they run changed: the bands at their cameras are MID and LOW as before).
