@@ -611,20 +611,19 @@ bw_ln:  ld a,d                  ; this line's: an entry
         sub V9_BANDN
         ld d,a
         ld e,V9_BANDW
-        ld b,0
-bw_w0:  in a,(V9_STAT)          ; HR 0: the line's picture
+        ld b,e
+bw_w0:  in a,(V9_STAT)          ; HR 0: the line's picture (past its cap, no V9990: on)
         and 20h
         jr z,bw_w1
         dec e
         jr nz,bw_w0
-bw_to:  pop bc                  ; a wait past its cap: the band left for this picture
-        ld b,0
-        ret
 bw_w1:  in a,(V9_STAT)          ; HR 1: its end
         and 20h
         jr nz,bw_w2
         djnz bw_w1
-        jr bw_to
+bw_to:  pop bc                  ; a wait past its cap: the band left for this picture
+        ld b,0
+        ret
 bw_w2:  ld a,V9_BANDD           ; past the right border
 bw_d:   dec a
         jr nz,bw_d
@@ -646,6 +645,9 @@ v9_irq:
         jp z,vq_v
         ld a,2                  ; HI: the line interrupt, acknowledged first
         out (V9_INT),a
+        ld a,(V9_HOLD)          ; (TM2D) the round's opening (msx/v9k/v9boot.asm v9b_open): its frames do no line's work
+        or a                    ; (the HI flag is set at line V9_IL_BLK with IEH off too, and comes with the shutter's VI)
+        jp nz,vq_v
         ld a,(hud_st)
         inc a
         ld (hud_st),a

@@ -491,9 +491,9 @@ vo4:    ld a,(vbl_count)
         out (064h),a
         ld a,3                  ; (IEV, IEH: msx/v9k/v9r.asm v9_round's)
         out (063h),a
-        ei
-        xor a
+        xor a                   ; (TM2D) the hold off before the interrupts (v9_irq: no line's work while it holds)
         ld (V9_HOLD),a
+        ei
         ld b,3
         call vo_wait
         ld a,(st_one)           ; map 1's tune now (msx/far2.asm x_st_open: stage_tune's step 2)
