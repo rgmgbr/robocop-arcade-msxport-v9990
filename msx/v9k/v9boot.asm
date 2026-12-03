@@ -315,59 +315,53 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
 ; the shutter 861-919 over everything shown (the layers, the sprites, the HUD: every other line from the centre out, 4
 ; a side the first frame and 2 more each frame after, then the lines in between), the round's tune at 922; the picture
 ; it opens is the first tick's (stage_tune's step 0 runs before shutter_open). Here with release 1.0.0's times
-; (msx/far2.asm x_st_open: READY? 73 frames, 9, $30, 2, the shutter's 53, 3, the tune): the first tick's P1 picture
-; composed (vc_comp) into the bitmap C in B mode (BP6: 8 bits a pixel through the same 64 entries, so the raster
-; swaps keep its colours), READY? drawn into the shown bitmap D, then the shutter copies C's lines into D a V9990 frame
-; at a time (LMMM in its blank), and P1 shows the same picture again.
-VO_C:     equ 256               ; C's first line (B mode, 256 bytes a line: CPU 10000h, physical 8000h and 48000h) and
-VO_D:     equ 512               ; D's (CPU 20000h, physical 10000h and 50000h): clear of P1's data (layer A's patterns
-                                ; below 8000h, B's 40000h-41BFFh, the cells from 30000h, the names from 7C000h)
+; (msx/far2.asm x_st_open: READY? 73 frames, 9, $30, 2, the shutter's 53, 3, the tune).
+; (TM3C) All in P1, the display's mode from power-on (TM3A #6 and #7): no other mode, no VRAM read. Layer A shows D, a
+; bitmap of its own patterns (its name rows 0-26, free: the play's are rows 36-62), over the play's own layer B: D's
+; pixel 1 (bank 1's entry 1, black in every band) hides everything under it. READY? and GAME OVER are sprites of bank 3
+; (their pens in entries 62-63) over D all black. C, layer A's view of the picture, is composed from its tiles by LMMM
+; (map 1's columns from the stream: its scenes put no object into layer A); the shutter copies C's lines into D and
+; each shown sprite's lines into a masked cell (the table points at those, blank at first), and at its end layer A's
+; scroll and the table go back to the play's: the same picture, as test ROM 27's composed one in B mode.
+VO_C:     equ 256               ; C's first line (P1 commands in layer A's space: 256 pixels, 128 bytes a line) and D's:
+VO_D:     equ 512               ; on the store's lines (vo_store sends those keys again), clear of layer A's patterns
+VO_DPAT:  equ VO_D/8*32         ; D's first pattern (rows of 32 patterns of 8 lines)
+VO_ONE:   equ 01111h            ; LMMV's colour: pixel 1 (D's black)
 VO_BLACK: equ 17                ; bank 1's entry 1: black in every band (K3p's backdrop)
 VO_G:     equ 62                ; READY?'s green and its edge: entries 62 and 63 meanwhile (put back after)
-VO_SEG:   equ 9                 ; the compositor's RAM segment (page 0 meanwhile; V9_SEG 8 is the renderer's)
-VC_LEN:   equ 0700h             ; its bytes (msx/v9k/v9comp.asm checks it)
 VO_RDY:   equ 3900h             ; v9_ready (VARS9): a picture waits for the blank
-VC_OUT:   equ 3600h             ; (page 0's RAM: COLQ, rebuilt every picture) the line composed
-VC_INFO:  equ 3D00h             ; (LINECNT, rebuilt every picture) its marks: 1 layer A's pixel, 2 a sprite's
+VO_SPL:   equ 3600h             ; (COLQ: no picture built meanwhile; emptied after) the shutter's sprites: their count, then
+                                ; each shown entry's Y, cell and masked cell (3 x 125 at most), in the table's order
+VO_USE:   equ 3D00h             ; (LINECNT, rebuilt every picture) 256: the cells in use
 VC_V:     equ 3C00h             ; (CELLBUF, a HUD cell's upload) the variables:
-vc_y:     equ VC_V              ;   the line
-vc_ax:    equ VC_V+1            ;   words: layer A's x and y scroll, layer B's
-vc_ay:    equ VC_V+3
-vc_bx:    equ VC_V+5
-vc_by:    equ VC_V+7
-vc_bd:    equ VC_V+9            ;   the backdrop's entry (R#15)
-vc_sg:    equ VC_V+10           ;   the sprites' patterns' A18-A16 (R#25)
-vc_nv:    equ VC_V+11           ;   the line's sprites shown, the most it may show (16 less the disabled ones)
-vc_mx:    equ VC_V+12
-vc_vis:   equ VC_V+13           ;   16: their numbers
-vc_skip:  equ VC_V+29           ;   pixels of the first tile left out
-vc_lay:   equ VC_V+30           ;   0 layer B, 1 layer A
-vc_pl:    equ VC_V+31           ;   word: the pattern line's offset
-vc_nm:    equ VC_V+33           ;   word: the name row (A18-A16 7)
-vc_t:     equ VC_V+35           ;   the tile column; a sprite's line in it
-vc_dst:   equ VC_V+36           ;   word: OUT's next pixel
-vc_pn:    equ VC_V+38           ;   a sprite's pattern, attribute, level, palette bank
-vc_at:    equ VC_V+39
-vc_lv:    equ VC_V+40
-vc_bk:    equ VC_V+41
 vo_line:  equ VC_V+42           ;   the shutter's line and its lines a frame
 vo_n:     equ VC_V+43
 vo_t:     equ VC_V+44           ;   V9_VBL's last value
-vo_left:  equ VC_V+60           ;   the shutter's lines left a side
-vo_rg:    equ VC_V+45           ;   R#17-R#25 read (9)
+vo_rg:    equ VC_V+45           ;   R#17-R#25 (9)
 vo_pal:   equ VC_V+54           ;   entries 62-63 kept (6)
-vc_px:    equ VC_V+64           ;   16: a tile's or a sprite's pixels
+vo_left:  equ VC_V+60           ;   the shutter's lines left a side
+vo_y:     equ VC_V+62           ;   a display line (the shutter's; a text's sprite Y)
+vo_t0:    equ VC_V+63           ;   READY?'s first frame
+vo_fx:    equ VC_V+64           ;   C's compose: the fine x, the first world column (word; a text's rows), the tile column
+vo_w:     equ VC_V+65           ;   (a text's sprite), its x, its source's x offset (a text's cell), its width (a text's
+vo_tc:    equ VC_V+67           ;   bytes a row), the tile row (a text's bytes in this sprite)
+vo_x:     equ VC_V+68
+vo_sx:    equ VC_V+69
+vo_nx:    equ VC_V+70
+vo_r:     equ VC_V+71
+vo_ns:    equ VC_V+72           ;   the texts' next sprite
+vo_lp:    equ VC_V+73           ;   word: the shutter's list's next item
+vo_fc:    equ VC_V+75           ;   the next masked cell to try
 vo_cb:    equ VC_V+80           ;   21: a command (R#32-R#52)
-vo_r15:   equ VC_V+61           ;   (K10b) the P1 picture's R#15, page 8000h's bank at a compose's call, READY?'s first frame
-vo_sh8:   equ VC_V+62
-vo_t0:    equ VC_V+63
-VC_PRM:   equ 014ADh            ; (K10b) msx/v9k/v9comp.asm vo_rg (VC_V + 45 there, in VO_SEG: it checks it)
+        if (vo_fc+1 > vo_cb) | (vo_cb+21 > VC_V+102) | (VO_D+212 > 1536)
+        error "msx/v9k/v9boot.asm: the opening's variables, cells or bitmaps overlap"
+        endif
 
 v9b_open:
         xor a                   ; (K4f) the round's queues start empty (msx/sprinit_far.asm): no head's wait carried
         ld hl,g_wt
         ld b,6
-vbgz0:   ld (hl),a
+vbgz0:  ld (hl),a
         inc hl
         djnz vbgz0
         ld (g_ref),a
@@ -382,18 +376,16 @@ vo1:    ld a,(VO_RDY)
         jr z,vo1
         ld c,a
         djnz vo1
-vo2:    di                      ; 2. READY? at once (K10b: the compose after it, while it shows): the V9990's interrupts
-        ld a,9
-        out (064h),a
-        xor a
-        out (063h),a
+vo2:    di                      ; 2. READY? at once (C composed after it, while it shows): the V9990's interrupts off
+        ld a,9                  ; (no swap: READY?'s own two colours). (TM1) The picture's R#17-R#25 (layer A's again
+        out (064h),a            ; after the shutter) from the renderer's RAM, no register read back: P1's (v9_init's
+        xor a                   ; rg_p1: nothing writes R#17, R#18, R#21, R#22 or R#25 in play) with the x scrolls the
+        out (063h),a            ; blank wrote (nxreg: R#19, R#20, R#23, R#24)
         ld a,7
         out (066h),a
-        ld a,(v9_r15)           ; off (no swap: READY?'s own two colours). (TM1) The picture's R#15 and R#17-R#25 (the
-        ld (vo_r15),a           ; compose's, P1 again after the shutter) from the renderer's RAM, no register read back:
-        ld hl,vo_rgk            ; R#15 as v9_round or v9_irq last wrote it (v9_r15); R#17-R#25 P1's (v9_init's rg_p1:
-        ld de,vo_rg             ; nothing writes R#17, R#18, R#21, R#22 or R#25 in play) with the x scrolls the blank
-        ld bc,9                 ; wrote (nxreg: R#19, R#20, R#23, R#24)
+        ld hl,vo_rgk
+        ld de,vo_rg
+        ld bc,9
         ldir
         ld hl,(nxreg)
         ld (vo_rg+2),hl
@@ -413,41 +405,31 @@ vo2:    di                      ; 2. READY? at once (K10b: the compose after it,
         ld b,6
         ld a,VO_G*4
         call vb_palw
-        ld hl,vo_rgb            ; B mode BP6 on D, the display off
-        ld a,6
-        out (064h),a
-        ld bc,3*256+063h
-        otir
-        ld a,17
-        out (064h),a
-        ld bc,4*256+063h
-        otir
+        call vo_ra0             ; (TM3C) layer A on D, the display still off
         ei
-        ld a,VO_BLACK
-        call vo_dclr
+        ld a,1                  ; the cells free for the texts and the shutter: the cache's with no key (v9b_rclr emptied
+        call vo_umap            ; it at the round's start) and none of the picture's
+        call vo_bmap            ; D black, every sprite hidden
         ld hl,tx_player1        ; (msx/far2.asm's texts, tools/msxfront.py: the arcade's glyphs, 4 bits a pixel; their
-        ld de,VO_D+75           ; lines here the arcade's 103 and 119 less 28: layout A's window)
-        call vo_text
+        ld a,75                 ; lines here the arcade's 103 and 119 less 28: layout A's window) as sprites
+        call vo_txt
         ld hl,tx_ready
-        ld de,VO_D+91
-        call vo_text
-        ld b,0C2h               ; the display on (no cursor)
+        ld a,91
+        call vo_txt
+        ld b,082h               ; the display on (P1, its sprites on)
         call vo_r8
         ld a,(vbl_count)
         ld (vo_t0),a
-        call vo_cinit           ; 3. the first tick's picture composed into C meanwhile (B mode: msx/v9k/v9comp.asm), a
-vo3:    call vo_cline           ; line at a time; READY? for 73 frames, or till the compose's end if that comes later
-        cp 212
-        jr nz,vo3
+        call vo_comp            ; 3. the first tick's picture's layer A composed into C meanwhile, the shutter's masked
+        call vo_mprep           ; cells made ready; READY? for 73 frames
         ld a,(vo_t0)
         ld c,a
 vo4:    ld a,(vbl_count)
         sub c
         cp 73
         jr c,vo4
-        ld a,VO_BLACK           ; the texts away, the entries back, the V9990's interrupts (the swaps) on again
-        call vo_dclr
-        di
+        call vo_msat            ; the texts away: the picture's table on the masked cells (blank: black yet), the entries
+        di                      ; back, the V9990's interrupts (the swaps) on again
         ld hl,vo_pal            ; (TM2A) in the vertical blank (vb_palw; the interrupts off: the next 3 bytes in it too)
         ld b,3
         ld a,VO_G*4
@@ -462,8 +444,8 @@ vo4:    ld a,(vbl_count)
         out (066h),a
         ld a,9
         out (064h),a
-        ld a,1                  ; (TM2D) IEV only: the shutter's B mode shows none of the play's colours and puts line
-        out (063h),a            ; V9_IL_BLK in its border, so no runs, no bands till P1 (step 5: IEH again)
+        ld a,1                  ; (TM2D) IEV only: no runs, no bands till the shutter's end (step 5: IEH again), as the
+        out (063h),a            ; shutter of test ROM 27 (its B mode showed none of the play's colours)
         ei
         ld b,9
         call vo_wait
@@ -480,17 +462,24 @@ vo4:    ld a,(vbl_count)
         call vo_frame
         ld c,90
         call vo_phase
-        call vo_frame           ; 5. P1 again in the V9990's blank: the same picture, the display on
-        di
-        ld hl,vo_rgp
-        ld a,6
-        out (064h),a
-        ld bc,3*256+063h
-        otir
+        call vo_frame           ; 5. layer A's own view and the picture's table again in the V9990's blank: the same
+        di                      ; picture
         ld a,17
         out (064h),a
         ld hl,vo_rg
         ld bc,4*256+063h
+        otir
+        xor a                   ; the table (SATBUF: the picture's, 500 bytes) at 3FE00h
+        out (064h),a
+        out (063h),a
+        ld a,0FEh
+        out (063h),a
+        ld a,3
+        out (063h),a
+        ld hl,SATBUF
+        ld bc,250*256+060h
+        otir
+        ld b,250
         otir
         ld a,2                  ; (TM2D) the line interrupt's flag of the shutter's frames cleared, then IEH again: this
         out (066h),a            ; frame's line V9_IL_BLK (its true blank in P1) has the runs, the bands follow
@@ -500,7 +489,8 @@ vo4:    ld a,(vbl_count)
         out (063h),a
         xor a                   ; (TM2D) the hold off before the interrupts (v9_irq: no line's work while it holds)
         ld (V9_HOLD),a
-        ld a,082h               ; (TM3B) R#8 as vo_rgp wrote it (msx/v9k/v9r.asm v9_irq writes it only when it changes)
+        ld (VO_SPL),a           ; (TM3C) COLQ empty again (the shutter's list was there)
+        ld a,082h               ; (TM3B) R#8 as written at READY? (msx/v9k/v9r.asm v9_irq writes it only when it changes)
         ld (v9_r8),a
         ei
         ld b,3
@@ -512,9 +502,9 @@ vo4:    ld a,(vbl_count)
         ld (mus_q),a
 vo9:    jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
 ; --- (K10b) a game over (msx/far2.asm x_flow_go, the continue's tune asked): release 1.0.0's fg_over on the V9990. His
-; last picture held 2 s, the shutter's sound, black (release 1.0.0's closing shutter left out: it would need the picture
-; composed, 1.8 s with the swaps stopped), GAME OVER (msx/far2.asm's tx_gameover: the arcade's record text, READY?'s
-; green and edge) on black for 4 s in B mode on D; the V9990's interrupts left off for bt_over's restart.
+; last picture held 2 s, the shutter's sound, black (release 1.0.0's closing shutter left out), GAME OVER (msx/far2.asm's
+; tx_gameover: the arcade's record text, READY?'s green and edge) on black for 4 s; the V9990's interrupts left off for
+; bt_over's restart. (TM3C) In P1 as the opening's READY?: layer A on D all black, the text as sprites.
 v9b_over:
         ld b,120
         call vo_wait
@@ -527,20 +517,16 @@ v9b_over:
         out (063h),a
         ld a,7
         out (066h),a
-        ld a,2                  ; (TM2F) out of the play before B mode: the V9990 sets P#6's VI and HI with R#9 0 too,
-        ld (V9_HOLD),a          ; and the V9958's interrupts (isr8_rom; PCM_ISR, the shutter sound's lines) found them
-        xor a                   ; and ran the bands over GAME OVER (TM2E: 50 frames). msx/v9k/v9r.asm v9_irq: no line's
-        ld (VO_RDY),a           ; work while V9_HOLD holds, and no picture waiting (none is made after the play), so its
-                                ; VI only counts the frames (set_il aside) till the next round's opening (v9b_boot too)
-        ld hl,vo_rgb            ; B mode BP6 on D, the display off
-        ld a,6
+        ld a,2                  ; (TM2F) out of the play: the V9990 sets P#6's VI and HI with R#9 0 too, and the V9958's
+        ld (V9_HOLD),a          ; interrupts (isr8_rom; PCM_ISR, the shutter sound's lines) found them and ran the bands
+        xor a                   ; over GAME OVER (TM2E: 50 frames). msx/v9k/v9r.asm v9_irq: no line's work while V9_HOLD
+        ld (VO_RDY),a           ; holds, and no picture waiting (none is made after the play), so its VI only counts the
+                                ; frames (set_il aside) till the next round's opening (v9b_boot too)
+        ld a,8                  ; (TM3C) P1 still: the display off, layer A on D
         out (064h),a
-        ld bc,3*256+063h
-        otir
-        ld a,17
-        out (064h),a
-        ld bc,4*256+063h
-        otir
+        ld a,002h
+        out (063h),a
+        call vo_ra0
         ld a,15                 ; the backdrop black
         out (064h),a
         ld a,VO_BLACK
@@ -550,22 +536,28 @@ v9b_over:
         ld a,VO_G*4
         call vb_palw
         ei
-        ld a,VO_BLACK
-        call vo_dclr
+        xor a                   ; (the next round's v9b_rclr empties the cache and builds the HUD again: any cache cell)
+        call vo_umap
+        call vo_bmap
         ld hl,tx_gameover
-        ld de,VO_D+83           ; (flow.inc's line 98 less 15, as READY?'s texts)
-        call vo_text
-        ld b,0C2h
+        ld a,83                 ; (flow.inc's line 98 less 15, as READY?'s texts)
+        call vo_txt
+        ld b,082h
         call vo_r8
         ld b,240
         jp vo_wait
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
-vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the display off, no cursor, 512 KiB
-        db 0,VO_D/256,0,0       ; R#17-R#20: SCAY D's line, SCAX 0
-vo_rgp: db 005h,000h,082h       ; R#6-R#8: P1 as msx/v9k/v9r.asm rg_p1, the display on
 vo_rgk: db V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, 0Ch
                                 ; (TM1) R#17-R#25 as msx/v9k/v9r.asm rg_p1 (the x scrolls from nxreg at v9b_open)
-
+vo_ra0:                         ; (TM3C) R#17-R#20 0: layer A's view on D (its name rows 0-26 from x 0); interrupts off
+        ld a,17
+        out (064h),a
+        xor a
+        out (063h),a
+        out (063h),a
+        out (063h),a
+        out (063h),a
+        ret
 vb_palw:                        ; (TM2A) B bytes from HL into the palette from R#14 = A, in the vertical blank: VR's rise
         ld c,a                  ; (the display's end), then 16 lines (HR's rises: display line 228); the interrupts off
         ld a,i                  ; meanwhile and put back as they were; every wait capped (VR ~0.2 s, a line 256 polls).
@@ -858,12 +850,10 @@ vs_kend:                        ; (relative jumps only: it runs at VS_RAM)
         error "msx/v9k/v9boot.asm: vs_key passes LINECNT's 256 bytes"
         endif
 
-vo_copy:                        ; A = a line: C's into D's (LMMM, B mode)
-        ld hl,vo_cb
-        ld b,21
-voc1:   ld (hl),0
-        inc hl
-        djnz voc1
+vo_copy:                        ; (TM3C) A = a display line: D's from C's (LMMM), then each shown sprite's line there from
+        ld (vo_y),a             ; its cell into its masked cell (LMMM)
+        call vo_cb0
+        ld a,(vo_y)
         ld l,a
         ld h,VO_C/256
         ld (vo_cb+2),hl         ; SY
@@ -873,23 +863,62 @@ voc1:   ld (hl),0
         ld (vo_cb+9),a          ; NX 256
         ld (vo_cb+10),a         ; NY 1
         ld a,40h
-        jr vo_go
-vo_dclr:                        ; D's 212 lines of the entry A (LMMV, B mode)
-        ld hl,vo_cb
-        ld b,21
-vod1:   ld (hl),0
+        call vo_go
+        ld hl,VO_SPL
+        ld a,(hl)
+        or a
+        ret z
+        ld b,a
         inc hl
-        djnz vod1
-        ld (vo_cb+16),a         ; FC (8 bits: its byte twice)
-        ld (vo_cb+17),a
-        ld a,VO_D/256
-        ld (vo_cb+7),a          ; DY
-        ld a,1
-        ld (vo_cb+9),a
-        ld a,212
-        ld (vo_cb+10),a
-        ld a,20h
-vo_go:  ld (vo_cb+20),a         ; OP
+voc1:   push bc
+        push hl
+        ld a,(vo_y)             ; its line on this one: y - (Y + 1), 0-15
+        sub (hl)
+        dec a
+        cp 16
+        jr nc,voc2
+        ld c,a
+        inc hl
+        ld a,(hl)               ; its cell
+        inc hl
+        ld b,(hl)               ; its masked cell (its own: none found, shown whole)
+        cp b
+        jr z,voc2
+        push bc
+        call vo_cxy
+        ld (vo_cb),hl           ; SX, SY
+        ld (vo_cb+2),de
+        pop bc
+        ld a,b
+        call vo_cxy
+        ld (vo_cb+4),hl         ; DX, DY
+        ld (vo_cb+6),de
+        ld hl,16
+        ld (vo_cb+8),hl         ; NX 16
+        ld l,1
+        ld (vo_cb+10),hl        ; NY 1
+        xor a
+        ld (vo_cb+12),a         ; ARG
+        ld h,a
+        ld l,a
+        ld (vo_cb+16),hl        ; FC, BC
+        ld (vo_cb+18),hl
+        ld a,40h
+        call vo_go
+voc2:   pop hl
+        inc hl
+        inc hl
+        inc hl
+        pop bc
+        djnz voc1
+        ret
+vo_cb0: ld hl,vo_cb             ; the command's 21 bytes zeroed
+        ld b,21
+vcb1:   ld (hl),0
+        inc hl
+        djnz vcb1
+        ret
+vo_go:  ld (vo_cb+20),a         ; OP (every register of the command written before it: TM3C, the FPGA V9990s)
         ld a,0Ch
         ld (vo_cb+13),a         ; LOP: the source
         ld hl,0FFFFh
@@ -927,109 +956,550 @@ vow1:   ld a,(vbl_count)
         jr z,vow1
         djnz vo_wait
         ret
-vo_text:                        ; HL -> a text (x / 2, its line, the bytes a row; 8 rows), DE = D's line for its first
-        ld c,(hl)               ; pens: 15 the green, 11 the edge, the rest black
-        inc hl
-        inc hl
-        ld b,(hl)
-        inc hl
-        ld a,8
-vot1:   push af
-        push bc
-        push de
-        ld a,c                  ; the write address: line DE, x = 2 C (B mode: the V9990 maps it)
+vo_txt:                         ; (TM3C) HL -> a text (x / 2, its line, the bytes a row; 8 rows), A = the display line of
+        dec a                   ; its first row: sprites of 16 x 16 from the entry vo_ns on (free cache cells (vo_cell), bank 3:
+        ld (vo_y),a             ; pens 15 and 11 into its pixels 14 and 15, the rest 0; a cell's line k on the line Y + 1
+        ld a,(hl)               ; + k), as test ROM 27's B-mode text over D's black
         add a,a
-        di
+        ld (vo_x),a
+        inc hl
+        inc hl
+        ld a,(hl)
+        ld (vo_nx),a
+        inc hl
+        ld (vo_w),hl
+        xor a
+        ld (vo_tc),a
+vtx1:   ld a,(vo_tc)            ; this sprite's bytes in a row: those past 8 x it, 8 at most
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(vo_nx)
+        sub c
+        ret z
+        ret c
+        cp 8
+        jr c,vtx2
+        ld a,8
+vtx2:   ld (vo_r),a
+        call vo_cell            ; its cell (none: no more sprites)
+        ret c
+        ld (vo_sx),a
+        ld c,0
+vtx3:   push bc                 ; its line C
+        ld a,(vo_sx)
+        call vo_cadr
+        pop bc
+        push bc
+        ld b,8
+        ld a,c
+        cp 8
+        jr nc,vtx6              ; (lines 8-15: 0)
+        ld hl,(vo_w)            ; the text's row C, from 8 x the sprite
+        ld a,(vo_nx)
+        ld e,a
+        ld d,0
+        inc c
+vtx4:   dec c
+        jr z,vtx4a
+        add hl,de
+        jr vtx4
+vtx4a:  ld a,(vo_tc)
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        add hl,de
+        ld a,(vo_r)
+        ld c,a
+vtx5:   ld a,(hl)               ; (vo_lut: two pens into two pixels)
+        push hl
+        ld hl,vo_lut
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld a,(hl)
+        pop hl
+        out (060h),a
+        inc hl
+        dec b
+        dec c
+        jr nz,vtx5
+        inc b
+        dec b
+        jr z,vtx7
+vtx6:   xor a
+        out (060h),a
+        djnz vtx6
+vtx7:   pop bc
+        inc c
+        ld a,c
+        cp 16
+        jr c,vtx3
+        ld a,(vo_ns)            ; its table entry: Y, the cell, x + 16 x it, bank 3 in front
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0FEh
+        ld a,3
+        call vo_wadr
+        ld a,(vo_y)
+        out (060h),a
+        ld a,(vo_sx)
+        out (060h),a
+        ld a,(vo_tc)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld hl,vo_x
+        add a,(hl)
+        out (060h),a
+        ld a,0C0h
+        out (060h),a
+        ld hl,vo_ns
+        inc (hl)
+        ld hl,vo_tc
+        inc (hl)
+        jp vtx1
+vo_lut:                         ; (TM3C) a text's byte (two pens) into a cell's (two pixels): 15 -> 14, 11 -> 15, the rest 0
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0F0h,0FFh,0F0h,0F0h,0F0h,0FEh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,00h,0Fh,00h,00h,00h,0Eh
+        db 0E0h,0E0h,0E0h,0E0h,0E0h,0E0h,0E0h,0E0h,0E0h,0E0h,0E0h,0EFh,0E0h,0E0h,0E0h,0EEh
+
+vo_bmap:                        ; (TM3C) layer A's name rows 0-26 on D (row r, column c: pattern VO_DPAT + 32 r + c), D
+        ld a,7                  ; black (pixel 1), every sprite hidden, the texts' sprites from entry 0
+        ld de,0C000h
+        ld hl,VO_DPAT
+        ld b,V9_NROWS
+vbm1:   push bc
         push af
+        call vo_wadr
+        ld bc,32*256+060h
+vbm2:   out (c),l
+        out (c),h
+        inc l
+        djnz vbm2
+        ld a,l
+        or a
+        jr nz,vbm2a
+        inc h
+vbm2a:  ld a,e
+        add a,128
+        ld e,a
+        jr nc,vbm3
+        inc d
+vbm3:   pop af
+        pop bc
+        djnz vbm1
+        call vo_cb0
+        ld a,VO_D/256
+        ld (vo_cb+7),a          ; DY
+        ld a,1
+        ld (vo_cb+9),a          ; NX 256
+        ld a,212
+        ld (vo_cb+10),a         ; NY
+        ld hl,VO_ONE
+        ld (vo_cb+16),hl        ; FC
+        ld a,20h                ; LMMV
+        call vo_go
+        xor a
+        ld (vo_ns),a
+        ld a,3
+        ld de,0FE00h
+        call vo_wadr
+        ld b,125
+vbm4:   ld a,0E0h               ; (msx/v9k/v9r.asm sat_hide's)
+        out (060h),a
+        xor a
+        out (060h),a
+        out (060h),a
+        ld a,10h
+        out (060h),a
+        djnz vbm4
+        ret
+
+vo_comp:                        ; (TM3C) C: layer A as the picture shows it, from its tiles (map 1's columns from the
+        ld a,(sh_8)             ; stream, as msx/v9k/v9r.asm cq_layer reads them; its scenes put no object into layer A),
+        push af                 ; each tile's part in the window by LMMM: world column camxw / 8 + t at x 8 t - camxw mod
+        ld hl,(camxw)           ; 8, name row r (36 + r) at y 8 r - 4 (SCAY 292)
+        ld a,l
+        and 7
+        ld (vo_fx),a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld (vo_w),hl
+        xor a
+        ld (vo_tc),a
+vcm1:   ld a,(vo_tc)            ; the tile column's x, its source's x offset and its width
+        or a
+        jr nz,vcm2
+        ld a,(vo_fx)
+        ld (vo_sx),a
+        neg
+        add a,8
+        ld (vo_nx),a
+        xor a
+        ld (vo_x),a
+        jr vcm4
+vcm2:   cp 32
+        jr nz,vcm3
+        ld a,(vo_fx)
+        or a
+        jp z,vcm9               ; (x 0: column 32 not shown)
+        ld (vo_nx),a
+        neg
+        ld (vo_x),a
+        xor a
+        ld (vo_sx),a
+        jr vcm4
+vcm3:   add a,a
+        add a,a
+        add a,a
+        ld hl,vo_fx
+        sub (hl)
+        ld (vo_x),a
+        xor a
+        ld (vo_sx),a
+        ld a,8
+        ld (vo_nx),a
+vcm4:   ld hl,(vo_w)            ; its names: the stream's column (world column - V9_FC_C0), bank V9P_BANK + V9_FC_B + it /
+        ld a,(vo_tc)            ; V9_COLS_PB at (it mod V9_COLS_PB) x 2 x V9_NROWS
+        ld e,a
+        ld d,0
+        add hl,de
+        ld de,V9_FC_C0
+        or a
+        sbc hl,de
+        jp c,vcm8               ; (not in the stream: not in the rings either)
+        ld de,V9_FC_N
+        or a
+        sbc hl,de
+        jp nc,vcm8
+        add hl,de
+        ld a,V9P_BANK+V9_FC_B
+        ld de,V9_COLS_PB
+vcm5:   or a
+        sbc hl,de
+        jr c,vcm6
+        inc a
+        jr vcm5
+vcm6:   add hl,de
+        push af
+        ld de,2*V9_NROWS
+        call V9R_AT+18          ; (msx/v9k/v9r.asm mul16: HL = L x DE)
+        ld de,08000h
+        add hl,de
+        pop af
+        call map8
+        xor a
+        ld (vo_r),a
+vcm7:   ld e,(hl)               ; row r's name: SX = (n mod 32) x 8 + the offset, SY = (n / 32) x 8 (+ 4 on row 0)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ld a,e
+        and 31
+        add a,a
+        add a,a
+        add a,a
+        ld hl,vo_sx
+        add a,(hl)
+        ld l,a
+        ld h,0
+        ld (vo_cb),hl
+        ld a,e
+        and 0E0h
+        ld e,a
+        srl d
+        rr e
+        srl d
+        rr e
+        ld a,(vo_r)
+        or a
+        jr nz,vcm7a
+        inc de
+        inc de
+        inc de
+        inc de
+vcm7a:  ld (vo_cb+2),de
+        ld a,(vo_x)
+        ld l,a
+        ld h,0
+        ld (vo_cb+4),hl         ; DX
+        ld a,(vo_r)             ; DY = C's + 8 r - 4 (row 0: its lines 4-7 at 0), NY 8 (4)
+        or a
+        ld b,4
+        ld hl,VO_C
+        jr z,vcm7b
+        add a,a
+        add a,a
+        add a,a
+        sub 4
+        ld l,a
+        ld b,8
+vcm7b:  ld (vo_cb+6),hl
+        ld a,(vo_nx)
+        ld l,a
+        ld h,0
+        ld (vo_cb+8),hl         ; NX
+        ld l,b
+        ld (vo_cb+10),hl        ; NY
+        xor a
+        ld (vo_cb+12),a         ; ARG
+        ld l,a
+        ld (vo_cb+16),hl        ; FC, BC
+        ld (vo_cb+18),hl
+        ld a,40h
+        call vo_go
+        pop hl
+        ld a,(vo_r)
+        inc a
+        ld (vo_r),a
+        cp V9_NROWS
+        jp c,vcm7
+vcm8:   ld a,(vo_tc)
+        inc a
+        ld (vo_tc),a
+        cp 33
+        jp c,vcm1
+vcm9:   pop af
+        jp map8
+
+vo_umap:                        ; (TM3C) VO_USE, the cells in use: the HUD's (V9_HUD_SLOT0 on, its blocks' pairs) always;
+        ld c,a                  ; A 1: also the cache's with a key (SLOTKEY) and every cell of the picture's table
+        ld hl,VO_USE            ; (SATBUF); vo_cell takes the free ones from V9_HUD_SLOT0 - 1 down
+        xor a
+vum0:   ld (hl),a
+        inc l
+        jr nz,vum0
+        ld l,V9_HUD_SLOT0
+        ld b,256-V9_HUD_SLOT0
+vum1:   ld (hl),1
+        inc l
+        djnz vum1
+        ld a,V9_HUD_SLOT0-1
+        ld (vo_fc),a
+        ld a,c
+        or a
+        ret z
+        ld hl,SATBUF+1
+        ld b,125
+vum2:   ld e,(hl)
+        ld d,VO_USE/256
+        ld a,1
+        ld (de),a
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz vum2
+        ld hl,VO_USE
+        ld de,SLOTKEY+1
+        ld b,V9_HUD_SLOT0
+vum3:   ld a,(de)
+        inc a
+        jr z,vum4
+        ld (hl),1
+vum4:   inc hl
+        inc de
+        inc de
+        djnz vum3
+        ret
+vo_cell:                        ; (TM3C) A = a free cell from vo_fc down, marked in use; C when none is left
+        ld a,(vo_fc)
+        ld l,a
+        ld h,VO_USE/256
+        inc l
+vce1:   dec l
+        ld a,l
+        cp 0FFh
+        scf
+        ret z
+        ld a,(hl)
+        or a
+        jr nz,vce1
+        ld (hl),1
+        ld a,l
+        dec a
+        ld (vo_fc),a
+        ld a,l
+        or a                    ; NC
+        ret
+
+vo_mprep:                       ; (TM3C) the shutter's sprites (in READY?'s time): each entry the picture shows (SATBUF)
+        ld hl,VO_SPL+1          ; gets a masked cell (vo_cell), blank, its lines copied in as the shutter opens them
+        ld (vo_lp),hl           ; (vo_copy); VO_SPL lists them in the table's order (with no cell left, its own: shown
+        xor a                   ; whole)
+        ld (VO_SPL),a
+        ld hl,SATBUF
+        ld b,125
+vmp5:   push bc
+        push hl
+        call vo_shown
+        jr c,vmp9
+        ld a,(hl)               ; Y, its cell
+        inc hl
+        ld c,(hl)
+        ld de,(vo_lp)
+        ld (de),a
+        inc de
+        ld a,c
+        ld (de),a
+        inc de
+        ld (vo_lp),de
+        push bc
+        call vo_cell
+        pop bc
+        jr nc,vmp7
+        ld a,c
+        jr vmp8
+vmp7:   push af
+        call vo_cclr
+        pop af
+vmp8:   ld de,(vo_lp)
+        ld (de),a
+        inc de
+        ld (vo_lp),de
+        ld hl,VO_SPL
+        inc (hl)
+vmp9:   pop hl
+        ld de,4
+        add hl,de
+        pop bc
+        djnz vmp5
+        ret
+
+vo_msat:                        ; (TM3C) the texts away: the picture's table (SATBUF) with each shown entry on its masked
+        ld a,3                  ; cell (blank yet: the screen stays black)
+        ld de,0FE00h
+        call vo_wadr
+        ld hl,SATBUF
+        ld de,VO_SPL+3
+        ld b,125
+vms1:   push bc
+        call vo_shown
+        ld a,(hl)
+        out (060h),a
+        inc hl
+        ld a,(hl)
+        jr c,vms2
+        ld a,(de)
+        inc de
+        inc de
+        inc de
+vms2:   out (060h),a
+        inc hl
+        ld a,(hl)
+        out (060h),a
+        inc hl
+        ld a,(hl)
+        out (060h),a
+        inc hl
+        pop bc
+        djnz vms1
+        ret
+
+vo_shown:                       ; (TM3C) HL = a table entry (kept): NC when the picture shows it (Y not 211-239, as
+        ld a,(hl)               ; msx/v9k/v9comp.asm's rule of test ROM 27; not disabled)
+        sub 211
+        cp 240-211
+        ret c
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        dec hl
+        dec hl
+        dec hl
+        and 10h
+        ret z
+        scf
+        ret
+
+vo_cclr:                        ; (TM3C) A = a cell: blank (LMMV 16 x 16, 0)
+        push af
+        call vo_cb0
+        pop af
+        ld c,0
+        call vo_cxy
+        ld (vo_cb+4),hl
+        ld (vo_cb+6),de
+        ld a,16
+        ld (vo_cb+8),a
+        ld (vo_cb+10),a
+        ld a,20h
+        jp vo_go
+vo_cxy:                         ; (TM3C) A = a cell, C = its line: HL = its x, DE = its line in layer A's space (msx/v9k/
+        ld b,a                  ; v9r.asm cell_up's: (A mod 16) x 16, 1536 + (A / 16) x 16 + C)
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        ld a,b
+        and 0F0h
+        add a,c
+        ld e,a
+        ld d,1536/256
+        ret
+vo_cadr:                        ; (TM3C) A = a cell, C = its line: the write address of its 8 bytes (30000h + (A mod 16)
+        ld b,a                  ; x 8 + (A / 16) x 2048 + C x 128)
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld a,c
+        rrca
+        and 80h
+        or e
+        ld e,a
+        ld a,b
+        and 0F0h
+        rrca
+        ld d,a
+        ld a,c
+        srl a
+        add a,d
+        ld d,a
+        ld a,3
+vo_wadr:                        ; (TM3C) the VRAM write address A:DE (A = bits 18-16), the run whole; the interrupts on
+        push af                 ; after
+        di
         xor a
         out (064h),a
-        pop af
-        out (063h),a
         ld a,e
         out (063h),a
         ld a,d
         out (063h),a
-        ei
-vot2:   ld a,(hl)
-        rrca
-        rrca
-        rrca
-        rrca
-        call vo_pen
-        ld a,(hl)
-        call vo_pen
-        inc hl
-        djnz vot2
-        pop de
-        inc de
-        pop bc
         pop af
-        dec a
-        jr nz,vot1
-        ret
-vo_pen: and 0Fh
-        cp 15
-        ld e,VO_G
-        jr z,vop_o
-        cp 11
-        ld e,VO_G+1
-        jr z,vop_o
-        ld e,VO_BLACK
-vop_o:  ld a,e
-        out (060h),a
-        ret
-
-vo_cinit:                       ; (K10a) the compositor (FAR33, msx/v9k/v9comp.asm) into the RAM's segment VO_SEG at page
-        di                      ; 0 (play's page 0 is the RAM's slot), run there with the interrupts off (no cartridge
-        ld hl,(vo_rg+8)         ; read on the R800: K10a's first build, run from this bank, took 4.9 s). K10b: the P1
-        ld a,(vo_r15)           ; picture's R#17-R#25 and R#15 (READY? shows B mode now) passed on the stack to its
-        ld h,a                  ; vo_rg (VC_PRM), then vc_init (its sprite table read)
-        push hl
-        ld hl,(vo_rg+6)
-        push hl
-        ld hl,(vo_rg+4)
-        push hl
-        ld hl,(vo_rg+2)
-        push hl
-        ld hl,(vo_rg)
-        push hl
-        ld a,(sh_8)
-        ld (vo_sh8),a
-        ld a,FAR33_BANK
-        call map8
-        ld a,VO_SEG
-        out (0FCh),a
-        ld hl,08000h
-        ld de,0100h
-        ld bc,VC_LEN
-        ldir
-        ld hl,VC_PRM
-        ld b,5
-voci1:  pop de
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        djnz voci1
-        call 0100h              ; (vc_init)
-        jr vocl1
-vo_cline:                       ; (K10b) one line more composed (vc_lines, the interrupts off meanwhile): A = the lines done
-        di                      ; (212: all)
-        ld a,(sh_8)
-        ld (vo_sh8),a
-        ld a,VO_SEG
-        out (0FCh),a
-        ld b,1
-        call 0103h              ; (vc_lines)
-vocl1:  ld b,a
-        ld a,8                  ; (V9_SEG: msx/v9k/v9boot.asm's page 0 segment)
-        out (0FCh),a
-        ld a,(vo_sh8)
-        call map8
-        ld a,b
+        out (063h),a
         ei
         ret
-
 vb_str: ld a,(hl)
         or a
         ret z
