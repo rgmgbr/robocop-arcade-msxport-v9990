@@ -33,12 +33,15 @@ bm_tick:                        ; (ed_tick, ED_PH 0) its pictures into VRAM once
         cp 2
         jr z,bmt_step
         ret nc                  ; (3: being taken off)
+        if V9K                  ; (TM3F) the V9990 edition draws it from bm_on and bm_f alone (msx/v9k/v9r.asm obj_boom):
+        jr bmt_q                ; no V9958 job (the capture, its pictures, the cache back) and no wait for one or for
+        endif                   ; the crate's cells' (cr_jk): its pictures are its ticks' whatever the VDP's timing
         ld a,FAR16_BANK         ; none: the next request, once the crate's cells are on the pages, no job under way and
         ld hl,bmq16             ; no grenade's end pending (F7t3h: msx/far16.asm x_bmq16)
         call fx_far
         ret nz
-        ld hl,(BM_Q0)
-        ld a,h
+bmt_q:  ld hl,(BM_Q0)           ; (test ROMs 26-28: its start waited 7-11 ticks for the V9958's jobs, by their timing;
+        ld a,h                  ; the arcade's begins as the crate breaks)
         or l
         ret z
         ld de,BM_DX-WORLD_X0    ; its box: its map x (even), its page line
@@ -46,6 +49,9 @@ bm_tick:                        ; (ed_tick, ED_PH 0) its pictures into VRAM once
         res 0,l
         ld a,(BM_Q0+2)
         add a,BM_DY
+        if V9K
+        ld d,a
+        else
         push hl
         push af
         ld b,BM_W
@@ -63,6 +69,7 @@ bm_tick:                        ; (ed_tick, ED_PH 0) its pictures into VRAM once
         pop de
         pop hl
         ret nz
+        endif
         ld (bm_x),hl
         ld a,d
         ld (bm_y),a
@@ -80,8 +87,10 @@ bm_tick:                        ; (ed_tick, ED_PH 0) its pictures into VRAM once
         ld (bm_on),a
         xor a
         ld (bm_df),a
+        if V9K == 0
         ld a,16                 ; (its job: the capture, then its first picture)
         ld (ed_job),a
+        endif
         ret
 bmt_step:
         ld a,(bm_f)
@@ -94,6 +103,14 @@ bmt_step:
         inc a
         ld (bm_f),a
 bmt_want:                       ; (the VDP idle of its job: the picture wanted, or its end)
+        if V9K
+        ld a,(bm_f)             ; (TM3F: 7, gone at once)
+        cp 7
+        ret c
+        xor a
+        ld (bm_on),a
+        ret
+        else
         ld a,(ed_job)
         or a
         ret nz
@@ -107,6 +124,7 @@ bmt_want:                       ; (the VDP idle of its job: the picture wanted, 
         ld a,17
         ld (ed_job),a
         ret
+        endif
 bmt_end:
         ld a,(ed_job)
         or a
