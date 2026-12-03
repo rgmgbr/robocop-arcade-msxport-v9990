@@ -275,7 +275,7 @@ vr1:    push af
         out (V9_REG),a          ; R#9: IEV and IEH
         ret
 
-rg_p1:  db 05h,0,02h,0,0,0,0,1,0,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, 0Ch,0,0,0
+rg_p1:  db 05h,0,02h,0,0,0,0,1,0,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_YB&255,V9_SCROLL_YB/256,0,0, 0Ch,0,0,0
                                 ; R#6-R#28: P1 (512 wide, 4 bits), the display off, sprites on, 512 KiB, the
                                 ; interrupts off, R#13 layer A bank 1 and B bank 0, the scrolls, R#25 the window 30000h
 
