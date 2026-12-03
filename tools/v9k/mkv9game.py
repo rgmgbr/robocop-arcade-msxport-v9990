@@ -738,6 +738,70 @@ def main(argv):
                 ed_lx += [c[4] for c in new[tab[sm_base - ed_base + 2 * s_ + 1]]]
     lab["EDLX"] = min(ed_lx)
     info["ed_env"] = {"dy": env_dy, "n": env_n, "most": max(ed_env.values())}
+    # (K4m) each type's room, for the crowd gate (msx/v9k/v9gate.asm g_env, g_espan): by the line's dy from its y, the most
+    # cells any of its pictures puts on that line (ENTAB from its base: every frame, kind and facing, palette 12's and the
+    # flash's pictures when it has them: g_pic's numbers); $0E's 8 lower (msx/v9k/v9r.asm obj_slots draws it so); the
+    # motorcycle's ($05) with its explosions' (its slot becomes each). As an upper bound in ENV_P pieces at most (the least
+    # excess, summed over its lines): (dy, change) pairs from its first line, the last one past its last line. V9_ENVT: a
+    # word a type (0: none), the address at 8000h of its pairs' count and pairs.
+    ENV_P = 6
+
+    def type_env(typ):
+        base, nf, own = ety[typ]
+        e = {}
+        for i in range(base, base + 6 * nf * (3 if own else 1)):
+            if i < len(en_tab) and en_tab[i] not in (None, 0xFFFF):
+                for y, v in rec_lines(en_tab[i], 8 if typ == 0x0E else 0).items():
+                    e[y] = max(e.get(y, 0), v)
+        return e
+
+    def env_pieces(e):
+        lo, hi = min(e), max(e)
+        v = [e.get(d, 0) for d in range(lo, hi + 1)]
+        n = len(v)
+        cost = [[0] * (n + 1) for _ in range(n + 1)]
+        for a in range(n):
+            m = t = 0
+            for b in range(a + 1, n + 1):
+                m, t = max(m, v[b - 1]), t + v[b - 1]
+                cost[a][b] = m * (b - a) - t
+        inf = 1 << 30
+        best = [[inf] * (n + 1) for _ in range(ENV_P + 1)]
+        cut = [[0] * (n + 1) for _ in range(ENV_P + 1)]
+        best[0][0] = 0
+        for k in range(1, ENV_P + 1):
+            for b in range(1, n + 1):
+                for a in range(b):
+                    c = best[k - 1][a] + cost[a][b]
+                    if c < best[k][b]:
+                        best[k][b], cut[k][b] = c, a
+        k = min(range(1, ENV_P + 1), key=lambda k: best[k][n])
+        segs, b = [], n
+        while k:
+            a = cut[k][b]
+            segs.append((a, b))
+            b, k = a, k - 1
+        pairs, prev = [], 0
+        for a, b in reversed(segs):
+            val = max(v[a:b])
+            if val != prev:
+                pairs.append((lo + a, val - prev))
+                prev = val
+        pairs.append((lo + n, -prev))
+        assert all(-128 <= d < 128 and -128 <= c < 128 for d, c in pairs), pairs
+        return pairs
+    envs = {t: type_env(t) for t in ety}
+    for y, v in envs.get(0x0E, {}).items():
+        if 0x05 in envs:
+            envs[0x05][y] = max(envs[0x05].get(y, 0), v)
+    lab["ENVT"] = put("envt", bytes(2 * 64))
+    info["env"] = {}
+    for t in sorted(envs):
+        if envs[t]:
+            pr = env_pieces(envs[t])
+            at = put("env%02x" % t, bytes([len(pr)]) + b"".join(struct.pack("<bb", d, c) for d, c in pr))
+            struct.pack_into("<H", head, lab["ENVT"] + 2 * t, 0x8000 + at)
+            info["env"]["%02X" % t] = {"pieces": pr, "most": max(envs[t].values()), "lines": [min(envs[t]), max(envs[t])]}
     lab["CRT"] = put("crt", bytes(cr_tab))
     lab["NCR"] = len(crs)
     assert len(head) <= BANK, f"the head's tables take {len(head)} bytes"
