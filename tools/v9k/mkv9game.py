@@ -725,6 +725,18 @@ def main(argv):
     assert -128 <= env_dy < 0 and env_n < 256, (env_dy, env_n)
     lab["EDENV"] = put("edenv", bytes(ed_env.get(env_dy + i, 0) for i in range(env_n)))
     lab["EDENV_DY"], lab["EDENV_N"] = env_dy, env_n
+    # (K4l) its leftmost cell facing left (its arrival's facing), from its feet: any body frame, gun frame (at gun_at's x,
+    # negated as msx/v9k/v9r.asm obj_ed does facing left) and smoke frame, normal or flashing (msx/v9k/v9gate.asm v9g_edin:
+    # an arrival picture wholly right of the window puts no cell on it)
+    ed_lx = []
+    for tab in (en_tab[ed_base:sm_base + 8], ed_g):
+        for k in range(8):
+            ed_lx += [c[4] for c in new[tab[2 * k + 1]]]
+            for g in range(3):
+                ed_lx += [c[4] - gun_at[k][0] for c in new[tab[16 + 2 * g + 1]]]
+            for s_ in range(4):
+                ed_lx += [c[4] for c in new[tab[sm_base - ed_base + 2 * s_ + 1]]]
+    lab["EDLX"] = min(ed_lx)
     info["ed_env"] = {"dy": env_dy, "n": env_n, "most": max(ed_env.values())}
     lab["CRT"] = put("crt", bytes(cr_tab))
     lab["NCR"] = len(crs)

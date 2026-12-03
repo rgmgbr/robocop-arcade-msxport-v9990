@@ -286,7 +286,10 @@ g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the que
 gov0:   ld hl,GWORK
         ld a,(g_n)
         ld b,a
-gov1:   ld a,(hl)
+        ld e,0                  ; (K4l) E: the line's count, the differences summed
+gov1:   ld a,e
+        add a,(hl)
+        ld e,a
         cp c
         jr nc,gov2
         inc l
@@ -633,17 +636,26 @@ gb_p:   ld a,(g_n)
         jr c,gb_c
         ld a,16
 gb_c:   ld b,a
-gb_go:  ld a,l
+gb_go:  ld a,l                  ; (K4l) GWORK holds the lines' counts as differences (each line's less the line before):
+        add a,b                 ; a band is +d at its first line and -d after its last (none at the span's end); g_over
+        ld c,a                  ; and gi6 sum them up. Every count as before (mod 256), its 16 adds a band gone (K4l's
+        ld a,l                  ; profile: the gate's band adds were a quarter of its time)
         add a,GWORK&255
         ld l,a
         ld h,GWORK/256
         ld a,(g_d)
-        ld c,a
-gb_l:   ld a,(hl)
-        add a,c
+        ld b,a
+        add a,(hl)
         ld (hl),a
-        inc l
-        djnz gb_l
+        ld a,(g_n)
+        cp c
+        ret z
+        ld a,c
+        add a,GWORK&255
+        ld l,a
+        ld a,(hl)
+        sub b
+        ld (hl),a
         ret
 
 g_lines:                        ; the last picture's counts on the span's lines into GWORK
@@ -653,9 +665,13 @@ g_lines:                        ; the last picture's counts on the span's lines 
         ld hl,GWORK
         ld a,(g_n)
         ld b,a
+        ld c,0                  ; (K4l: as differences, C the line before's count)
 gln1:   ld a,(de)
+        sub c
         add a,(hl)
         ld (hl),a
+        ld a,(de)
+        ld c,a
         inc e
         inc l
         djnz gln1
@@ -823,6 +839,7 @@ gl_at:  ld de,(camyw)           ; HL = its world y: its cells on the window's li
 ; normal or flashing) and its shells' most in flight (G_SHN) on every line from the highest a shell starts on (G_SHDY)
 ; down; its last picture's entries (g_eds to g_ede) and its shells' (g_shsub) come out of the count first.
 G_EDY:    equ 479               ; ED-209's y on map 1 (msx/ed209.asm ED_Y, ed_init: keep them in step)
+G_EDX0:   equ 1856              ; (K4l) its arrival's x on map 1 (msx/ed209.asm ED_X0, ed_init: keep them in step)
 G_SHDY:   equ -83               ; a shell's highest first line from its feet: the gun's place y - 80 at most ($BE08 by
                                 ; frame), + 5 its across frame's ($BE28), less 8 (one cell centred); shells only fall
 G_SHN:    equ 3                 ; its shells in flight at most: a volley of 3 every 64 ticks (FUN_B772); MAME's map 1
@@ -892,6 +909,8 @@ g_edadd:
         ex de,hl
         ld a,HEAD
         call map8
+        xor a                   ; (K4l: as differences, g_pv the line before's value)
+        ld (g_pv),a
         ld hl,GWORK
         ld a,(g_n)
         ld b,a
@@ -917,9 +936,13 @@ ged5:   ld a,e
         pop hl
         add a,c
         ld c,a
-ged6:   ld a,(hl)
+ged6:   ld a,(g_pv)
+        neg
         add a,c
+        add a,(hl)
         ld (hl),a
+        ld a,c
+        ld (g_pv),a
 ged7:   inc l
         inc de
         djnz ged3
@@ -1070,7 +1093,7 @@ v9g_edin:
         push iy
         ld a,(sh_8)
         push af
-        call gi_go
+        call gi_x
         pop de
         push af
         ld a,d
@@ -1081,6 +1104,18 @@ v9g_edin:
         ret c
         ld hl,g_edin            ; (it waits: counted)
         inc (hl)
+        ret
+gi_x:   ld hl,G_EDX0+V9_EDLX    ; (K4l) its arrival picture by its own cells: from count 16 to its first stride (ED_PH 1,
+        ld de,(camxw)           ; then its fight's first 48 ticks, still) it stands at x 1856, facing left; its leftmost
+        or a                    ; cell of any frame, gun and smoke (V9_EDLX, tools/v9k/mkv9game.py) right of the window
+        sbc hl,de               ; puts none there: it comes (test ROM 24's 64 ticks); its cells come onto the window with
+        bit 7,h                 ; its strides, walking in, the queues' heads kept off its lines (g_edon). Else its most
+        jr nz,gi_go             ; a line, as K4k's
+        ld de,256
+        or a
+        sbc hl,de
+        jr c,gi_go
+        scf
         ret
 gi_go:  ld hl,G_EDY+V9_EDENV_DY ; HL = its first line on the window (signed), B its lines left
         ld de,(camyw)
@@ -1133,7 +1168,10 @@ gi5:    ld (hl),a
         ld hl,GWORK
         ld a,(g_n)
         ld b,a
-gi6:    ld a,(hl)
+        ld e,0                  ; (K4l) E: the line's count, the differences summed
+gi6:    ld a,e
+        add a,(hl)
+        ld e,a
         cp 17
         jr nc,gi_no
         inc l
@@ -1173,9 +1211,12 @@ gi_env: ld hl,G_EDY             ; V9_EDENV on the span's lines (the span within 
         ld de,GWORK
         ld a,(g_n)
         ld b,a
+        ld c,0                  ; (K4l: as differences, C the line before's)
 gie1:   ld a,(de)
         add a,(hl)
+        sub c
         ld (de),a
+        ld c,(hl)
         inc hl
         inc e
         djnz gie1
