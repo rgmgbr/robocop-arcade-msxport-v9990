@@ -146,10 +146,6 @@ et_wait:                        ; the camera at the map's end: its arrival count
         ret c
         ld a,1
         ld (ED_PH),a
-        if V9K                  ; (K4k) its entrance's waits from 0 (et_come, msx/v9k/v9gate.asm v9g_edin)
-        xor a
-        ld (g_edin),a
-        endif
         ld a,MQ_FADE            ; (task_01's fade of the stage's tune, $C2-$DE)
         ld (mus_q),a
         ld hl,0
@@ -172,11 +168,9 @@ et_come:                        ; (counted once the play field's work is over: n
         ret z
 etc0:
         if V9K                  ; (K4k) count 16 brings its object (ed_init): on a map with the crowd gate its entrance
-        ld hl,(ed_cnt)          ; waits, the count held at 15, while its picture and shells would put a line of the window
-        ld de,15                ; over 16 with what is there (msx/v9k/v9gate.asm v9g_edin: G_EDIN ticks at most, counted
-        or a                    ; in g_edin); it never waits for a queue (the arcade's time: test ROM 24's, K4k)
-        sbc hl,de
-        jr nz,etc1
+        ld a,(ed_cnt)           ; waits, the count held at 15, while its picture and shells would put a line of the window
+        cp 15                   ; over 16 with what is there (msx/v9k/v9gate.asm v9g_edin: G_EDIN ticks at most, counted
+        jr nz,etc1              ; in g_edin, 0 at the round's opening); it never waits for a queue (the arcade's time)
         ld a,FAR30_BANK
         ld hl,g_edinf
         call fx_far

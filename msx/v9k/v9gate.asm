@@ -998,6 +998,9 @@ gsh_n:  inc c
 v9g_more:
         call g_map
         jr nc,gm_z
+        ld a,(sp_ap)            ; (K4k) the street's record apart joins its queue once the queue has room (v9g_full)
+        or a
+        call nz,g_join
         ld a,(sp_q)             ; an enemy waits in a queue (K4g: not the street's head refused for good while ED-209's
         or a                    ; room is kept: its answer reads no picture)
         jr z,gm0
@@ -1172,4 +1175,51 @@ v9g_bike:
         inc hl
         ld (hl),d
         scf
+        ret
+
+; --- (K4k) a street record read with the street's queue full on a gated map (msx/enemies.asm spq, C = its queue, through
+; fx_far): CY on to sq_push (another queue, no gate, or room); NC Z it waits apart (sp_ap, its index + 1, sp_apc its
+; camera) and the spawner goes on with the next records, every queue's; NC NZ one waits apart already: the spawner reads
+; this one again at the next tick (sp_idx back one, K4i's rule). It joins its queue when the queue has room (g_join,
+; from v9g_more after each tick), at the end, with its own camera.
+v9g_full:
+        ld a,c
+        or a
+        scf
+        ret nz
+        ld a,(g_on)
+        or a
+        scf
+        ret z
+        ld a,(sp_q)
+        cp SP_WAIT
+        ret c
+        ld a,(sp_ap)
+        or a
+        jr nz,gfu1
+        ld a,(sp_idx)
+        ld (sp_ap),a
+        ld hl,(cam_x)
+        ld (sp_apc),hl
+        xor a
+        ret
+gfu1:   ld hl,sp_idx
+        dec (hl)
+        or 1
+        ret
+g_join: ld hl,sp_q              ; (the street's queue, room in it)
+        ld a,(hl)
+        cp SP_WAIT
+        ret nc
+        ld a,(sp_ap)
+        dec a
+        ld b,a
+        xor a
+        ld (sp_ap),a
+        ld c,a
+        call sq_push            ; (msx/enemies.asm: HL -> its camera word's high byte)
+        ld de,(sp_apc)
+        ld (hl),d
+        dec hl
+        ld (hl),e
         ret

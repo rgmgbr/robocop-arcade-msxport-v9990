@@ -1210,11 +1210,6 @@ spawner:                        ; task_07: the records whose trigger point has c
         ld a,(r_state)          ; (none from the stage's end on: RoboCop's state 5)
         cp 5
         ret z
-        if V9K                  ; (K4k) the street's record waiting apart first, into its queue once it has room
-        ld a,(sp_ap)
-        or a
-        call nz,sq_apart
-        endif
         ld a,(sp_idx)           ; camera, the camera + 256], y in [cam_y, cam_y + 256]), in order, each
         ld hl,st_sn             ; into its slot's queue: the street enemies to slot 0, those up high to
         cp (hl)
@@ -1301,26 +1296,14 @@ sp_l88:
         ld a,(ix+0)
         cp 005h
         jp z,sq_bike
-        if V9K                  ; (K4i) the crowd gate's map (g_on): the street's queue full (sq_push would drop the oldest
-        ld a,c                  ; waiting enemy: no character left out): (K4k) the record waits apart (sp_ap, its camera in
-        or a                    ; sp_apc) and the spawner goes on with the next records, every queue's (K4j's sp_idx back
-        jr nz,spq1              ; one held them all: record 45, up high, 182 ticks late); it joins its queue as the queue
-        ld a,(g_on)             ; frees (sq_apart). A second one while one waits apart: read again at the next tick
-        or a
-        jr z,spq1
-        ld a,(hl)
-        cp SP_WAIT
+        if V9K                  ; (K4i, K4k) the crowd gate's map: the street's queue full (sq_push would drop its oldest
+        push hl                 ; waiting enemy: no character left out), the record waits apart and the spawner goes on
+        ld a,FAR30_BANK         ; with the next records (msx/v9k/v9gate.asm v9g_full: K4j's sp_idx back one held every
+        ld hl,g_fullf           ; queue's records, record 45 182 ticks late); one apart already: read again next tick
+        call fx_far
+        pop hl
         jr c,spq1
-        ld a,(sp_ap)
-        or a
-        jr nz,spq0
-        ld a,(sp_idx)           ; (its index + 1)
-        ld (sp_ap),a
-        ld hl,(cam_x)
-        ld (sp_apc),hl
-        jp spawner
-spq0:   ld hl,sp_idx
-        dec (hl)
+        jp z,spawner
         ret
 spq1:
         endif
@@ -1343,26 +1326,6 @@ sq_bike:                        ; (K4i) the bike's record: on the crowd gate's m
 sqb0:
         endif
         jp sq_head
-
-        if V9K
-sq_apart:                       ; (K4k) the street's record apart (sp_ap) into the street's queue if it has room, with the
-        ld hl,sp_q              ; camera it came into view with (sp_apc); its queue's newer records come after it (none
-        ld a,(hl)               ; joins while it waits apart)
-        cp SP_WAIT
-        ret nc
-        ld a,(sp_ap)
-        dec a
-        ld b,a
-        xor a
-        ld (sp_ap),a
-        ld c,a
-        call sq_push            ; (HL -> its camera word's high byte)
-        ld de,(sp_apc)
-        ld (hl),d
-        dec hl
-        ld (hl),e
-        ret
-        endif
 
 sq_push:                        ; HL -> slot C's queue (spq_of), B = an entry: at its end, with the camera
         ld a,(hl)               ; of the moment (full: its oldest is dropped, the stage's newer enemies
