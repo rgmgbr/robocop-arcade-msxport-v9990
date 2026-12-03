@@ -565,14 +565,26 @@ x_bt_entry:
         ld bc,BPD_GG
         call bt_gl
         ld hl,29*256+0
+        if V9K
+        call bt_cellxf          ; (TM3L)
+        else
         call bt_cellxy
+        endif
         ld a,9
         ld (be_dig),a
         ld a,'A'
         ld (be_shown),a
         ld bc,BPD_GE
         call bt_gl
+        if V9K
+        ld hl,(be_cx)           ; (TM3L) be_cell's, through bt_cellxf
+        ld b,l
+        ld l,h
+        ld h,b
+        call bt_cellxf
+        else
         call be_cell
+        endif
         ld hl,vbl_count         ; (F13c) the display on right after a VBL, never mid-frame (INT2's raster log: line
         if V9K                  ; 89 of the Expert's first frame). The VBL is counted by be_due, be_vbl kept
         ld a,(be_vbl)           ; (TM3J) at be_vbl's next VBL, the B1 draft's: P1's drawing of the two cells above
@@ -940,6 +952,83 @@ q15_bcx2:
 
 bt_chars:                       ; the entry's 39 characters ($1E010): A-Z, 0-9, a space, $8C rub out, $8D end
         db "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ", 08Ch, 08Dh
+
+        if V9K
+bt_cellxf:                      ; (TM3L) bt_cellxy's cell (A a glyph, L the line, H the column), its rows written straight
+                                ; to the V9990: x_bt_entry's two cells after be_vbl alone (every other cell keeps the
+                                ; layer's port 99h pairs, so that the other pages' frames stay the B1 draft's)
+        push af                 ; (VRAM 8000h + 128 line + 4 column)
+        ld a,h
+        add a,a
+        add a,a
+        ld e,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld d,080h
+        add hl,de               ; HL = the cell's first byte
+        pop af
+        push hl
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,BPD_GLYPH
+        add hl,de
+        ex de,hl                ; DE -> its 32 bytes
+        pop hl
+        ld b,8
+q15_bcx3:                       ; a row: the V9990's write address straight to R#0-R#2 (layer A's 8000h + 128 line
+        di                      ; + 4 column: msx/v9k/v9front.asm fv_adr's registers and port writes, in its order),
+        xor a                   ; its 4 bytes to P#0, the interrupts off for each as before. Without the layer's V9938
+        out (064h),a            ; protocol (4 port 99h calls a row) these two cells take a fraction of the time, so
+        ld a,l                  ; that they end before the V9990's VBL, as the B1 draft's did (TM3J, TM3K: the
+        out (063h),a            ; blink's tune then asked before the V9958's VBL, at the draft's)
+        ld a,h
+        out (063h),a
+        xor a
+        out (063h),a
+        ld a,(de)
+        out (060h),a
+        inc de
+        ld a,(de)
+        out (060h),a
+        inc de
+        ld a,(de)
+        out (060h),a
+        inc de
+        ld a,(de)
+        out (060h),a
+        inc de
+        ei
+        ld a,l
+        add a,128
+        ld l,a
+        jr nc,q15_bcx4
+        inc h
+q15_bcx4:
+        djnz q15_bcx3
+        ld bc,-128              ; the layer's R#14 as the port 99h pairs left it: the last row's A16-A14
+        add hl,bc
+        ld a,h
+        rlca
+        rlca
+        and 3
+        di
+        v_oc
+        ld a,08Eh
+        v_oc
+        ei
+        ret
+        endif
 
 ; --- (R6, R6b) the pictures loaded once, packed (docs/ROM_ROOM_PLAN.md C1; tools/zxpics.py, tools/zx0.py): ZX0 (version
 ; 2, dzx0_standard's forward streams) with offsets of at most 256, unpacked to port 98h. robocop2's msx/photo.asm
