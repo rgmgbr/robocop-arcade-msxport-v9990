@@ -13,7 +13,8 @@
 #     moment may differ between builds: the dumps after it are timed from GAMEOVER.)
 # A dump OUT/TAG/dTTT.T (rg_dump9_now's files) is taken at the front's next frame (msx/v9k/v9front.asm fv_vbl's entry,
 # FV_VBL = C72Ah: the picture its last frame showed); when none comes within 40 ms, in P1 by rg_dump9 (the play's whole
-# frame, its raster bands), else (B mode, the V9990's interrupts off) at once. OUT/TAG.txt: the run's log. At the end
+# frame, its raster bands), else (B mode, the V9990's interrupts off) at once. (TM3C) READY, PLAY and GAMEOVER by R#8's
+# display bit and V9_HOLD as well as R#6 (the opening and GAME OVER in P1), the dump's way by R#9's IEV. OUT/TAG.txt: the run's log. At the end
 # OUT/ALLDONE and the machine paused.
 set ::TC_DIR [file dirname [file normalize [info script]]]
 source [file join $::TC_DIR .. openmsx_game.tcl]
@@ -89,7 +90,7 @@ proc tc_fb {name} {
     if {$::tc_want ne $name} return
     set ::tc_want ""
     set r6 [tc_v9 6]
-    if {($r6 & 0xC0) == 0} {
+    if {[tc_v9 9] & 1} {
         rg_dump9 [file join $::tc_dir $name] - $::tc_nt
         tc_log [format "D %s p1 %.4f" $name [machine_info time]]
     } else {
@@ -108,15 +109,17 @@ proc tc_poll {} {
     set k "$r6 $r8"
     if {$k ne $::tc_last} { tc_log [format "C %.3f r6 %02X r8 %02X r15 %d s%d" $t $r6 $r8 [tc_v9 15] $::tc_s] }
     set ::tc_last $k
-    if {$::tc_s == 1 && $r6 == 0x82 && ($r8 & 0x80)} { set ::tc_s 2; tc_log [format "READY %.3f" $t] }
-    if {$::tc_s == 2 && $r6 == 5 && ($r8 & 0x80)} {
+    set hold [peek $::L(V9_HOLD)]
+    if {$::tc_s == 1 && ($r8 & 0x80) && ($r6 == 0x82 || ($r6 == 5 && $hold != 0))} { set ::tc_s 2; tc_log [format "READY %.3f" $t] }
+    if {$::tc_s == 2 && $r6 == 5 && ($r8 & 0x80) && $hold == 0} {
         set ::tc_s 3
         tc_log [format "PLAY %.3f" $t]
         after time 2.0 {set ::tc_t2 $::tc_nt; tc_state}
         after time 12.0 {tc_log [format "PACE %d ticks in 10.0 s" [expr {$::tc_nt - $::tc_t2}]]; tc_state; set ::tc_abs 0}
         after time 12.5 tc_over
     }
-    if {$::tc_s == 4 && $r6 == 0x82 && ($r8 & 0x80)} {
+    if {$::tc_s == 4 && !($r8 & 0x80)} { set ::tc_off 1 }
+    if {$::tc_s == 4 && $::tc_off && ($r8 & 0x80) && ($r6 == 0x82 || $r6 == 5)} {
         set ::tc_s 5
         tc_log [format "GAMEOVER %.3f" $t]
         for {set k 0} {$k < 80} {incr k} { set dt [expr {0.25 + 0.5 * $k}]; after time $dt [list tc_req [format g%05.2f $dt]] }
@@ -127,7 +130,7 @@ proc tc_poll {} {
 }
 proc tc_over {} {
     if {$::tc_s > 4 || $::tc_done} return
-    if {$::tc_s < 4} { set ::tc_s 4; set ::tc_abs 0; tc_log [format "OVER %.3f" [machine_info time]] }
+    if {$::tc_s < 4} { set ::tc_s 4; set ::tc_off 0; set ::tc_abs 0; tc_log [format "OVER %.3f" [machine_info time]] }
     poke $::L(lives) 1
     poke $::L(r_energy) 0
     after time 0.5 tc_over
