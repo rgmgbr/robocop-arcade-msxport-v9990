@@ -2856,3 +2856,63 @@ still in the vertical blank. V9_TESTID 30 (test ROM 29's was still 28, so its HU
     in phase. It is not a window, and the logic bytes are identical at every tick.
 - **The notes:** C2's files; the .txt's last line says that a fresh clone of main builds the same ROM. The probe stays
   probe 4.
+
+## TM3K (2026-12-03): main merged into the front in P1; the OPL4 as test ROM 30's; the blink tried with the interrupts held crashes the machine, so no test ROM 31
+
+Branch tm3k from tm3j (ae020a2), main 50f5bf7 merged (84a914a: v9b_open merged with no conflict, C2's change kept; the
+ledger main's). Clone SP/v9k/tm3c. openMSX, FS-A1GT + gfx9000 + moonsound, seed 41; the B1 draft is TM3F's build
+(50cd5a67); test ROM 30 is 989b84cc.
+
+**1. The blink: tried, crashes. The try is on branch tm3k-di (one commit on the merge, not on tm3k).**
+- The try (msx/far15.asm x_bt_entry): the interrupts off from be_vbl's count through the two cells (bt_cellni: bt_cellxy
+  without its EI), the display's switch and the tune's request. The VI (P#6 bit 0) and VR (P#5 bit 6) choose between the
+  display at once and the next VBL, and the EI comes after the request. renderlint refused a wait with an unconditional
+  jump inside x_bt_entry (it starts a new routine), so the wait counts to be_vbl + 1 or + 2. Build bcf9cf1f (V9_TESTID
+  31; make test 190 OK).
+- Verified: the display came on with VR set, and the request came before the EI with the V9958's VBL pending, as planned.
+- **Verified: the machine crashed 0.2 ms later** (tools/v9k/tm3k/cr2.tcl, every instruction from 50.1641 s). At the EI the
+  V9958 had its line interrupt (FH) and its VBL pending, and the V9990 its VI. fisr_rom took FH (pcm_fline, pcm_split),
+  nested the VBL (pcm_vbl_go, pcm_vbl), then FH again, then the VI (fv_vbl). The main program came back at 3F0Dh, and the
+  next interrupt, 15 ms later, jumped to 0000h. At the run's end: PC 0038h, IM 1, SP 2DC1h, no front frame after the
+  entry's display-on.
+- Inference: the effects' chain on the V9958 (its line interrupt and its VBL) cannot be held over a cell's drawing
+  (about 17 ms from be_vbl's count here), nor taken in that order. Holding the interrupts is ruled out; the way left is
+  P1's entry page drawn at least 2.5 ms faster, so that the cells end before the V9990's VBL.
+
+**2. The OPL4: the final build's sequences are test ROM 30's.** Traced walks of 200 s (TM3G's FINW form;
+tools/v9k/tm3j/oplreg.py):
+- the draft against itself (FINW and a second walk, D2): 206 alike;
+- the final build against itself: the session's first walk (N1) against the second and third (N2, N3): 13 differ
+  (a50-a200, 96.7-145 s); N2 against N3: 206 alike. These are the runs' differences: the first walk after a boot differs;
+- **N2 against test ROM 30's walk (C2's WC2): 206 alike.** Against the draft: 32 differ, as test ROM 30's own walk
+  against the draft (32; C1's walk against the draft: 31). That is C1's and C2's play timing (play 2 starts 84 ms and
+  play 3 283 ms later than in the draft), not the front;
+- the sound requests (tools/v9k/tm3k/pq.tcl, the walk to 125 s): the 31 music requests (mus_q) and the 286 effect
+  requests (the sfx queue) are taken at the same ticks as test ROM 30's;
+- TM3J's six registers (TM3J's build, before the merge) were not run again.
+
+**3. The checks (build bcf9cf1f, the crashing try: they hold for everything but the name entry):**
+- The frames against the draft (tools/v9k/tm3i/ti.tcl, cmpf.py): from power-on 1,003 of 1,004 identical (the accepted bar
+  at 12.8999 s); the reset 1,102 of 1,103 (the 14-pixel bar at 44.2478 s, as TM3J); after GAME OVER not concluded (the
+  forced game over came one frame earlier than in the draft's run, and the shift was not settled); the name entry
+  crashed.
+- The io trace (N1): R#6 05h only (7 writes, the first at 7.4446 s); P#0 read twice (the detection, 5.046 s); no P#2
+  access; 14,117 commands, each with all 21 registers.
+- The walk's logic bytes: identical at every tick of the 3 plays (1,595, 1,595, 100) against FINW (N1 and N2); the plays
+  start at test ROM 30's times (38.73, 116.06, 193.51 s).
+- Paltime (PTN against the draft's PTD): faults on drawn lines 316 against 314, all on lines 0-5 and 260-261 (the
+  power-on set-up, the display off), as TM3I.
+- Palline (actual palette by line): play 1's walk dumps (ticks 30-1590: the car at 30, the light at 150-300) against
+  test ROM 30's (WC2): in every dump only the HUD's test number differs (41-45 pixels, lines 0-7, x 17-23). The window
+  at round 1's start (SP/tm3k_work/O31, C2's run) was made but not compared.
+- The pace: 299 ticks in 10 s (PLAY 30.374 s, the draft's). make test: 190 tests OK.
+- Not run: idle 110 s, no OPL4, no V9990.
+
+**4. The harness (tools/v9k/tm3k/play.tcl).** C2 lifts V9_HOLD at READY?'s end, so tm2c.tcl's PLAY came 1.2 s early.
+play.tcl takes PLAY at V9_HOLD's second write of 0 after READY (the shutter's end: 30.374 s, the draft's), and pokes
+lives 1 only once: poked every 0.5 s, it let RoboCop come back for 77 s and GAMEOVER never came. tm2c.tcl's tc_next
+`after info` loop failed once at gameA's end (the PACE event's quotes): ti_cancel instead. C2's c2pt.tcl replaces the
+tm2c procs of a session: run it last or alone.
+
+**Test ROM 31: not built.** Branch tm3k holds the merge, TM3J's name entry (the blink one frame late twice) and these
+tools; the try is on tm3k-di.
