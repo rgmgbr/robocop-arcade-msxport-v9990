@@ -1896,6 +1896,47 @@ Branch k4j (scratchpad clone SP/v9k/k4i), from k4i's df0d680. Stopped at the bud
   fight): to be measured in TM2F's harness before any sending.
 - **Idle and OPL4:** the final chain's idle run stalled (its wrapper did not arm in the reused session); K4j's first build
   (the same idle path): t 90.00 fm 9314 wave 135431 im 2 sp CFAF pc C7B1. make test: 187 OK, 16 skipped.
+- **V [K4k], the lines over 16 (K4j's 6, L1/L2 176.2-176.5 s, lines 172-174):** RoboCop 2, the motorcycle ($05) 4, four
+  street thugs ($2B: 2 lying 4 wide, 2 standing) on those lines; no ledge walker. The gate let record 9 in at tick 2744
+  with 10 on line 172 (margin 6) while the motorcycle was in its jump over RoboCop (msx/bike.asm b5_jump, en_air), its
+  cells 45 lines higher; it landed at tick ~2755 (+4) and the count rose to 19-22 with no entry. The fix: g_live counts
+  an object in the air also where it lands (G_GND, map 1's street y 479: the jump, a walker's jump, a gunman's fall).
+  The exact K4j run did not replay in a new session (the courses part at tick 647), so the cause was read from K4j's
+  own logs (N_L1's R and O lines) and the bike's slot traced in a replay (ISO).
+- **Code (branch k4k):** K4j's v9g_edwait, g_edw, g_edk and G_EDCAP removed; g_edon test ROM 24's (ED-209's room from
+  the camera's end, every queue); ED-209's entrance (msx/ed209.asm et_come at count 15 -> v9g_edin): waits while its
+  V9_EDENV most a line with the window's content (last picture's counts, live enemies, landings; no shells, no deaths'
+  rooms, g_nof) passes 16 on a line, G_EDIN 150 ticks at most, counted in g_edin (3FFBh). The street's records beyond
+  its full queue wait apart (sp_ap, 7 places at 3FF4h, v9g_full; g_join from v9g_more, lowest index first, the camera
+  of the join) and the spawner goes on. Two dead ends on the way: one place apart (a second street record held the
+  spawner: records 45, 48 never came); fx_far spends BC (the street records' cameras went to queue 2's words).
+- **V [K4k], runs** (build b45d8de; FS-A1GT/ST + gfx9000 + moonsound; tools/v9k/k4k/k4k_go.tcl): pictures over 16:
+  0 in PG (most 16), PS, L1, L2, L3 (300 s, 3 passes, most 15), SP and TM2F's walk.
+- **V [K4k], ED-209** (ticks from the camera's end to ED_PH 2; test ROM 24: 64): PG 216 and 219 (its entrance's 150,
+  the bound); PS 64 (0); L1/L3 75 (8), 68 (0), 219 (150); L2 217, 214 (150, 150). **I:** the entrance check is
+  conservative: its refusals read 21-25 on window line 172 (V9_EDENV's most of any frame), yet every entrance at the
+  bound showed no line over 16; ED-209 walks in from x 1856, off the view. Next: its first pictures' own cells.
+- **V [K4k], records** (first pass): 31 and 34 at 585-589 and 601-605 (the arcade's 594, 610); 45: PG 728, L2 750, L1 1937
+  (after the fight; the arcade's 736); 48: PG 736 (the arcade's 752), else waits for room to the round's end.
+- **V [K4k], never came** (queued at the round's end): PG 8, PS 10, L1 9 and 9, L2 9 and 9, SP 0 (test ROM 24: PG 17,
+  L1 15 and 16; K4j: 1-3): the street's backlog at the camera's end waits through ED-209's fight (its room kept).
+- **V [K4k], MAME** (X_L1's keys to tick 1486, courses part at 652): 32 records both spawned; later than the arcade
+  (records, ticks summed, longest): before 13, 1732, 244; cross 5, 1053, 299; after 2, 95, 48; fight 0; not let out 17
+  (test ROM 24: 9/310/130, 6/607/167, 4/3088/1469, not let out 17; K4j: 13/1782/288, 9/2394/323, 12/3387/346, 3).
+  Holds/ticks by stretch (before, cross, after, fight): PG 6/85, 12/469, 19/863, 0; L1 11/84, 17/800, 25/1131, 4/5171;
+  SP 4/36, 6/275, 9/325.
+- **V [K4k], v9check** (the same bursts on test ROM 24 and 25, the same harness): every dump flagged by swap_px in both;
+  dumps with another fault: PG 3 of 30 (24: 6 of 30), L1 0 of 33 (24: 3 of 33). Not matched dump by dump (budget).
+- **V [K4k], paltime** (TM2F's walk): 0 writes in the drawn area. **Idle** (fresh session, no key, 90 s): IM 2, SP
+  CFAF; the OPL4 found and playing (9,314 FM, 135,431 wave writes). make test: 187 OK, 16 skipped.
+- **V [K4k], pace** (pictures a second from the 0.5 s samples): TM2F's harness, the street 32-46 s 27.93 (test ROM 24
+  28.79), 60-72 s 23.92 (28.67), the fight 74-86 s 23.42; the k4f harness PG against test ROM 24's run: 60-72 s 24.33
+  (27.42), 74-86 s 27.00 (28.25). **I:** more walkers on the window at the street's end (none dropped, the ledge's three,
+  the kept backlog) and the gate's landing count; not broken down (budget).
+- **Test ROM 25:** V9_TESTID 25, `make rom TAG=25` (b45d8de); ROBOCOP_ARCADE_V9990_test25.ROM SHA-256
+  531a40c0362e00f870340fc94600dbcc7d0c3e34e567beb5080657851ddf3419, its notes and tcl in the clone's build/msx (notes revised:
+  New since test 24, Known missing or wrong). The main thread reviews them; the pace drop and ED-209's conservative
+  entrance are open.
 - **Test ROM 25:** V9_TESTID 25, `make rom TAG=25`; ROBOCOP_ARCADE_V9990_test25.ROM SHA-256
   04a44417b66367a906ec1b59c04e38dc9def6388e239b0aed2843fc71aa890a9 and its 3 files in the clone's build/msx (notes drafted,
   "New since test 24" and "Known missing or wrong" updated). **Not sendable** until L1's lines over 16 in the second pass are explained and fixed and the pace is
