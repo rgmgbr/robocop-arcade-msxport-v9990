@@ -1558,3 +1558,52 @@ Marks: V verified, I inference.
   testbench, 17 sources and an openMSX port trace to make; it could not show the palette's bug anyway.
 - **For TM2A and TM2B:** nothing in their parts. v9_init stays the only V9990 reset, vb_init after it (both calls); a
   palette read anywhere else must be of entry 48 (or be followed by one), else that entry takes every later write.
+
+### TM2A (2026-12-02): no palette write while the V9990 draws (the play's raster swaps); built, not finished
+
+Sources: **[TM2A]** build/archive/tm2a/tm2a.md; tools/v9k/paltime.tcl and paltime.py (every P#1 write placed on the
+beam), tools/v9k/v9win.py --plan (the bands against the entries' windows). Runs (FS-A1GT + gfx9000, K4f's walk, seed 41):
+B1 main 6340a63's build (test ROM 22's palette code), 100 s; A2 this branch with 4 bytes a line; A3 with 3, 160 s (the
+street, the light, the car, ED-209's fight, two GAME OVERs, two openings).
+
+- **V [TM2A], Yamaha's datasheet (E-version):** P1's line is 1,368 master clocks (21.477 MHz, 63.7 us): the picture 1,024,
+  the right border 56, the right blank 32, the horizontal sync 100, the left blank 100, the left border 56 (p. 102): the
+  true horizontal blank is 232 clocks (10.8 us) in one piece, 56 clocks after the picture's end. NTSC's frame 262 lines:
+  the picture 212, the bottom border 14, the bottom blank 4, the vertical sync 3, the top blank 15, the top border 14 (the
+  vertical blank 22 lines); PAL's 313: 212, 37, 5, 3, 15, 41 (23 lines; p. 103). P#5's VR and HR mark the vertical and
+  horizontal non-display periods, the borders included (p. 76). IL counts from the picture's first line; R#12's IX in
+  64-clock units. The pages read give no rule for palette writes during display.
+- **V [TM2A], openMSX 22 (V9990DisplayTiming):** the same line (2,736 ticks of 42.95 MHz); its true blank 60-292 clocks
+  after the picture's end, its bottom border 15 lines; IX from the line's sync, 256 clocks before the picture (the
+  datasheet and the core: from the picture's start). bandw waits for HR's fall and rise, so it is right either way.
+- **V [TM2A], the core (t9990_timing.sv, from the brief):** DA = !VR && !HR (the picture), DE = HD && VD (the borders
+  included); its palette is dual-ported (no dots there).
+- **V [TM2A], the R800 in openMSX:** OTIR to P#1 2.0 us a byte in display lines, 1.7 us in the vertical blank, with a
+  3.3-us stall about every 32 us (6 % of the gaps); the HR poll's spread about 2 us. With 4 bytes a line (A2) 15 % of the
+  bands' bytes fell in the left border (up to 360 clocks): **N = 3 bytes a blank** (worst case: the poll 2 + 2 gaps 4 +
+  one stall 3.3 = 9.5 us of 10.8).
+- **The inventory, 14 sources:** in play and the rounds' changes (11, all changed): v9_init's palette (192 bytes, now
+  3 a line in the lines' blanks), the blank's runs (~130 bytes, now at the line interrupt at 227, VR checked), the
+  scene's direct entries (6, now a run of the blank's), MID (45), the light's MID runs (27, now its own table MIDL, 54),
+  LT (48, now 24), CAR (51), LOW (39), v9b_open's READY (6), its restore (6) and GAME OVER's (6) colours (vb_palw, in the
+  vertical blank). Not changed (the brief): vb_bdark (start-up, 3), the front's fv_ent and fv_vbl.
+- **V [TM2A], before (B1):** 717,417 writes, 596,465 in the drawn area, in 3,922 of 3,938 frames: 152 a frame (at most
+  232), about 310 a picture.
+- **V [TM2A], after (A3):** 1,100,228 writes, 5,950 in the drawn area in 716 of 6,342 frames: the front's 2,915 and
+  vb_bdark's 6 (not changed); the blank's runs in the two openings (22-24 s, 92-94 s: 2,462; another mode, the line
+  interrupt at 227 lands in its border); bandw 569 (0.09 a frame: a third byte past the blank after a stall); 33,936 of
+  the bands' bytes within 1 us of the blank's edges.
+- **V [TM2A], the windows:** v9win --plan, every camera of map 1, the HUD's sprites: MID lines 30-44, MIDL 30-47, LT
+  55-62, CAR 119-135 (layer A's two car entries change at the car's line by design), LOW 183-195: every entry changes on
+  lines showing neither its old nor its new colour (three rewritten with their own colour). Latency (A3): MID one line
+  late in 35 of 6,032 frames, LOW in 55 of 4,990; the blank's line interrupt late only in the openings.
+- **V [TM2A], pace (pictures a second):** the street (32-46 s) B1 29.64, A2 28.71, A3 28.43; ED-209's fight (60-72 s)
+  B1 29.08, A2 28.67, A3 28.58. Below test ROM 22's (29.14, 28.92): the polling costs 28 lines a frame at the normal
+  cameras, 39 at the light's, 45 at the car's (1.8-2.9 ms).
+- **V [TM2A], pictures (A3's 15 dumps):** v9check tiles 0, the store as known (GAME OVER's pause, the opening);
+  swap_px 1,700-2,100 a play dump: its model takes a band as one mid-line change on all its lines, so it counts entries
+  shown on the band's lines away from their own change line; the per-entry check is v9win --plan. Not done: the
+  same-tick comparison with test ROM 22, the 90-s idle run (A3's samples: IM 2, SP CFA5-CFC9).
+- **Left (I):** the pace (options: a line interrupt for each line of a band instead of polling between the blanks; fewer
+  band bytes by re-indexing the HUD's colours; CAR's 45 bytes into MID at the car's cameras); the openings (skip the
+  bands and the blank while the opening's mode shows line 227, or its own line); bandw's 0.09 a frame.
