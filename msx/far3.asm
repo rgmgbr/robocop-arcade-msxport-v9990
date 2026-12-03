@@ -351,10 +351,25 @@ fr3:
         v_op
         djnz fr3
         ei
+        if V9K                  ; (TM3I) the front's clock from here (msx/v9k/v9boot.asm v9b_fview): fr_isr below at the
+        ld a,FAR30_BANK         ; B1 draft's time (its whole-VRAM clear, the title, the credit), whatever P1's commands
+        ld hl,FAR_AT+36         ; take. Layer B's lines 0-511 (pages 2-3) are being cleared since v9b_fblk; then the
+        call fx_far             ; views' commands, layer A's lines 212-511 (page 0 under the title, page 1) in three,
+        ld de,212               ; the last one not waited for: the title's lines 0-211, written whole by the CPU, meanwhile
+        ld bc,44*256+000h
+        call fx_hmmv
+        ld de,256
+        ld bc,128*256+000h
+        call fx_hmmv
+        ld de,384
+        ld bc,128*256+000h
+        call fx_hmmv
+        else
         ld de,0                 ; the whole VRAM black (an NY of 0: 1,024 lines), before the pictures
         ld bc,0*256+000h
         call fx_hmmv
         v_wait
+        endif
         call fr_title           ; (the title into page 0, the port's credit under it)
         ld hl,tx_port1
         ld de,0
@@ -364,6 +379,11 @@ fr3:
         ld de,0
         ld a,1
         call txt_draw
+        if V9K                  ; (TM3I) the draft's time (msx/v9k/v9boot.asm v9b_ftw)
+        ld a,FAR30_BANK
+        ld hl,FAR_AT+39
+        call fx_far
+        endif
         call fr_isr             ; the VBL's routine (its count, the music's player)
         ld a,(front_mode)       ; (F13b) mode 4: the name entry (msx/far15.asm bt_entry, page 1 black and shown),
         cp 4                    ; then the attract (front_mode 0)
