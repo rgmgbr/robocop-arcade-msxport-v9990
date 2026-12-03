@@ -1,0 +1,64 @@
+ROBOCOP V9990 PROBE (PR4) - instructions for testers
+=====================================================
+
+What it is
+  A small test ROM (16 KiB, no mapper) that comes with test ROM 28, for an MSX turbo R with a V9990 board at
+  I/O 60h-6Fh (a GFX9000, a PowerGraph or another compatible board, chip or FPGA) and, if you have one, an
+  OPL4 cartridge (MoonSound or compatible). It starts the V9990 and the OPL4 exactly as test ROM 28 does,
+  then checks the things your reports on test ROM 20 left open: whether the board has Yamaha's chip or an
+  FPGA, the V9990's memory, the colour changes the game makes during the picture, and the game's back layer.
+  It is not the game. It writes nothing to disks or flash memory, and needs no key or joystick.
+
+What to do
+  1. Load ROBOCOP_V9990_PROBE4.ROM as a plain ROM (16 KiB, no mapper): from your flash cartridge's menu or
+     from any ROM cartridge. Keep the same set-up as for the game (the V9990 board and the OPL4 cartridge
+     plugged in, in the same slots).
+  2. Power the machine on (or start the ROM from the cartridge's menu).
+  3. Watch the turbo R's own screen (not the V9990's): it says "running" and counts steps. Touch nothing.
+     After about 20 seconds the summary appears there: 24 lines of white text on blue.
+  4. PHOTO 1 (the one that matters most): the turbo R's whole screen with the summary, sharp enough to read
+     every number. The last line, RESULT CODE, matters most; the line "V9990: ..." (YAMAHA CHIP, FPGA or
+     UNKNOWN) too.
+  5. Then the V9990's screen shows three test pictures in turn, again and again: picture 1 for 8 seconds,
+     pictures 2 and 3 for 6 seconds each. Line 21 of the turbo R's screen says which one is on. Please take,
+     for each picture, a photo of the V9990's screen while line 21 names it (a short video of the V9990's
+     screen through one whole turn, about 20 seconds, is even better):
+     PICTURE 1 (THE BANDS): vertical colour stripes in five bands, separated by four black gaps (the lines
+       where the game changes colours during the picture). Dark colours at the top, brighter ones below.
+       The black gaps and the black border must stay clean: any dot, dash, sparkle or flicker on the black,
+       or a stripe that changes colour inside its band, is exactly what we are looking for. A video shows
+       it best.
+     PICTURE 2 (LAYER B, set-up a, as test ROM 28) and PICTURE 3 (LAYER B, set-up b, as test ROMs 20-27):
+       a grid of small tiles. 22 rows with a yellow top line (the game's back layer): the first 8 rows red,
+       the next 8 green, the last 6 blue, each tile with white and grey bits; below them 4 rows with cyan
+       lines (the front layer): red, green, blue, blue. Pictures 2 and 3 should look exactly the same.
+       Orange-and-grey chequered tiles anywhere, garbage, or a picture that differs from the other one is
+       what we need to see.
+  6. Send the photos (or the video) to the person who gave you the ROM, with your set-up:
+     - the machine (FS-A1ST or FS-A1GT, any modification);
+     - the V9990 board (make, version; chip or FPGA and its core's version if you know it) and its slot;
+     - the OPL4 cartridge (make, model) and its slot, and any other cartridge or slot expander;
+     - how the ROM was loaded (which flash cartridge, which mapper setting);
+     - how the V9990's video reaches the screen (RGB, composite, VGA, HDMI, a scaler; the monitor or TV).
+
+The RESULT CODE (for the curious: the photo is enough)
+  8 hex digits, the highest bits first; 0 0 0 0  0 0 0 0 means everything as on Yamaha's chip with an OPL4.
+  Each bit is one finding (bit 0 is the last digit's lowest bit):
+   0 no V9990 found at 60h (its tests skipped)       10 bands: line interrupts missing or extra, or VR 0 at 227
+   1 a set-up wait reached its time limit            11 bands: interrupts that were not the V9990's
+   2 a VRAM signature not read back                  12 no OPL4 found
+   3 VRAM reads wrong at the R800's speed            13 OPL4: its status not usable (fixed waits instead)
+   4 VRAM reads wrong at the Z80's speed             14 OPL4: a wave access waited past its time limit
+   5 an FPGA V9990 of the tiny9990 family (not a fault)  15 OPL4: its wave memory not read back
+   6 a V9990 that answers neither as chip nor FPGA   16 C4h answered at one moment and not at the other
+   7 bands: line interrupts late by a line or more   17 no R800 confirmed
+   8 bands: horizontal blanks missed                 18 the turbo R's system timer stopped
+   9 bands: a colour write outside the blank
+
+If the screen still says "running" after two minutes, take the photo anyway (the step number tells where it
+stopped), then switch the machine off.
+
+The ROM and the notes come from the ROBOCOP arcade port for the MSX turbo R + V9990, a free fan project:
+github.com/rgmgbr/robocop-arcade-msxport-v9990. ROBOCOP (c) 1988 Data East Corporation, licensed from Ocean
+Software Ltd.; RoboCop TM & (c) 1987 Orion Pictures Corporation. The port is unofficial, free of charge, and
+not affiliated with or endorsed by them; a rights holder can ask for its removal through an issue there.
