@@ -638,3 +638,4 @@ FV_VRAMAT: equ FV_AT+33
 FV_INIT:   equ FV_AT+36
 FV_VION:   equ FV_AT+39
 FV_VBL:    equ FV_AT+42
+FV_ENT:    equ FV_AT+45          ; (TM2D) msx/v9k/v9front.asm fv_ent, for msx/far3.asm fisr_rom
