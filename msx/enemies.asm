@@ -1627,11 +1627,11 @@ g_hook:                         ; (K4f) spt_q, C = the queue, HL -> it (non-empt
 xs_turn:                        ; (K2a) a crowd slot free: the street queue's head comes at once when it is a
         ld c,0                  ; street thug $2B, the arcade's first free object of 30 (not map 2's van children,
         call spq_of             ; records 68 on: the street slot's, msx/van.asm); (K2b) or a street walker $01 or
-        ld a,(hl)               ; the bald thrower $1D (their ledge variants, $01 4 and $1D 2, queue up high and
-                                ; never come here); (K3l) or the motorcycle $05; any other waits for the street slot
-                                ; (the type bank's types: their slot bits and the hostage's slot H)
+        ld a,(hl)               ; the bald thrower $1D (their ledge variants, $01 4 and $1D 2, queue up high: K4j, on the
+                                ; gated map 1 they come here too, xs_up); (K3l) or the motorcycle $05; any other waits for
+                                ; the street slot (the type bank's types: their slot bits and the hostage's slot H)
         or a
-        ret z
+        jr z,xs_up
         inc hl
         ld e,(hl)
         inc hl
@@ -1656,11 +1656,25 @@ xs_t1:
         cp 01Dh
         jr z,xs_t2
         cp 005h                 ; (K3l) the motorcycle $05 too: the arcade's first free object takes it at once (it
-        ret nz                  ; waited for the street slot's thug: K3j's course, 87 ticks late; its V9958 drawing,
+        jr nz,xs_up                  ; waited for the street slot's thug: K3j's course, 87 ticks late; its V9958 drawing,
                                 ; bikevdp's actor 0, is not the V9990's picture)
 xs_t2:
         ld c,0
+        if V9K
+        call spt_q
+        ld a,(en_on)
+        or a
+        ret nz
+xs_up:                          ; (K4j) map 1 (the gate's): the up-high queue's head (a walker on the ledge, $01 4 or $1D 2:
+        ld a,(st_map)           ; msx/enemies.asm sp_slot) in a free crowd slot, as the arcade's free objects take them
+        dec a                   ; (MAME, L1's keys: records 30, 31 and 34 on the ledge at once; the one up-high slot held
+        ret nz                  ; 31 and 34 back to the round's end)
+        ld c,1
         jp spt_q
+        else
+        jp spt_q
+xs_up:  ret
+        endif
 sp_win:                         ; (SPAWN5, sp_came) en_ywin's window; on map 3 a street walker (not a doorway's thug: msx/
         call en_ywin            ; far6.asm x_ty_o1s) also wants its feet within the view's 256 lines, else it goes: the
         ret nc                  ; camera has climbed or come down the zigzag since its record came into view, its street

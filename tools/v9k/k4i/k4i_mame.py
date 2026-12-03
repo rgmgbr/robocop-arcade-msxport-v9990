@@ -9,8 +9,8 @@ OUT/k4i_keys.txt "tick keys cam_x"). MAMEDIR: tools/mamewalk.lua's run on that r
 +slot:type.variant@x,y/recN": obj_spawn of record N). The port's tick k is MAME's tick k (K3l). Only the round's first
 pass (until the port's camera goes back) and the records both sides spawned are compared; a record the arcade spawned
 and the port never let out of its queue in that pass is listed apart. Stretches by the arcade's camera at its spawn as
-K4h's (below 560, 560-999, 1000 on) and the fight (the camera at CAM_MAX, 1536 + 256 in MAME's terms: its trace's cam
-is the port's cam_x + 256). Prints, by stretch: records, those later than the arcade, the late ticks summed, the
+K4h's (below 560, 560-999, 1000 on) and the fight (the camera at its end: CAM_MAX 1280 + 256 = 1536 in MAME's terms, its
+trace's cam being the port's cam_x + 256; K4j: K4i's 1536 + 256 was never reached, so no record counted there). Prints, by stretch: records, those later than the arcade, the late ticks summed, the
 longest; and the tick where the two cameras first part by more than 8 pixels (the courses differ from there on).
 """
 import re
@@ -20,7 +20,7 @@ ORDER = ("before", "cross", "after", "fight")
 
 
 def stretch(cam):
-    if cam >= 1536 + 256:
+    if cam >= 1536:
         return "fight"
     c = cam - 256
     return "before" if c < 560 else "cross" if c < 1000 else "after"

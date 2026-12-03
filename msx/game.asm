@@ -133,6 +133,14 @@ rs_round:
         out (0A8h),a
         endif
         if V9K                  ; (K10a) the clock runs from the first tick (msx/far2.asm x_st_open's order); its
+        push hl                 ; (K4j) ED-209's wait and its arrival's case from 0 (msx/equ.inc g_edw, g_edk)
+        ld hl,g_edw
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        pop hl
         ld a,1                  ; picture's upload leaves the display off (the round's opening, below)
         ld (t_run),a
         ld (V9_HOLD),a
