@@ -1657,3 +1657,35 @@ with the moonsound).
   needed. (Inference: identical by TM2A's v9win --plan; TM2D changed no run and no line, only the place in the blank.)
 - **Test ROM 23:** 479132c (V9_TESTID 23), `make rom TAG=23`, `make test` (187 OK, 16 skipped); SHA-256
   fa25f80beef77495fedc33fcfa30e45f9d8f91c1509ff77cedcd894a16dafdc1 (the same bytes on a second build).
+
+### TM2D, the main thread's review (2026-12-03): the bands' slack against a late line interrupt
+- **V, the build:** a fresh clone of 03e3f2b, `make rom TAG=23`: the same SHA-256 (fa25f80b...); `make test` 187 OK
+  (16 skipped).
+- **V, v9win --plan with every band moved by whole lines** (its `place` shifted): on time every band fits. One line late:
+  MID, LT and CAR still fit; MIDL breaks at the light's cameras (bank 0's 8, 1 and 3 on lines 36, 44 and 46) and LOW at
+  layer A's 3 (line 196, the first with its bottom-HUD colour). Two lines late: also MIDL's bank 0 7, LT's layer A 13 and
+  LOW's layer A 15. One line early: LOW breaks (layer A's 12 on line 190).
+- **V, how often a band is late (paltime --bands, TM2D's run D2):** on time or one line late; one line late in about 1 %
+  of the frames (MID 33 and LOW 43 bursts of about 5,000). The tool counts the blank after line L's picture as line L+1
+  when the byte is more than 92 clocks past the picture's end, so its 0 and 1 are both on time.
+- **V, the narrowest windows:** at the light's cameras, layer A's 14-15 and bank 0's 6-8 change on lines 30-35 at the
+  latest (the light's own colours from line 36), bank 0's 6 and layer A's 15 not before line 30. With MIDL's 18 entries
+  from line 30, an earliest-deadline search finds no order with a line of slack. LOW: layer A's 3 on 190-195, 12 on
+  191-204, 15 up to 195; the order layer A's 4-11, 3, 15, 12-14 leaves every entry 3 lines of slack (2 runs more).
+- **V, SWRAM:** 383 of its 384 bytes (V9_GLYPH - V9_SW_BLANK). Each extra run costs 2 bytes.
+- **Inference, the risk left in test ROM 23:** in a frame whose band starts a line late, one line shows one entry's old
+  colour: line 196 (the bottom HUD's top line) or line 36 at the light's cameras; in openMSX about 1 % of the frames. On
+  the real machines the line interrupt comes 256 master clocks later in the line (IX, TM2A). Also, the turbo R's V9958
+  runs on its own clock, so its interrupts drift across the V9990's frame (the split's wait i8_wait, pcm_split_go,
+  isr_vbl): a band can be late more often, and by more than a line, for some seconds every few minutes. openMSX keeps
+  the two frames locked, so it cannot show this.
+- **Next (TM2E):**
+  - two lines of slack for every entry:
+    - LOW's runs reordered;
+    - MIDL from an earlier line at the light's cameras (its own line interrupt), or the top HUD's colours re-indexed
+      off the light's entries;
+  - SWRAM's room: the three same-colour entries dropped (bank 0's 2 in MIDL; layer A's 11-12 in LT, with scn_apply's
+    copy split), which also gives back 3 lines of pace;
+  - the bands' lateness measured with the two frames drifting (the V9958 at 50 Hz in a lab build), and the V9958's
+    interrupt paths shortened where they hold a band back;
+  - then the pace (R#13's palette offsets or a line interrupt for each band line).
