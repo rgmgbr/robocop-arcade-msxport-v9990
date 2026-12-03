@@ -189,6 +189,8 @@ gg1c:   ld a,b
         ld (g_mx),hl
         call g_espan
         jp c,gg_yes             ; (none on the window's lines)
+        call g_wit              ; (K4n) the line its queue's last refusal found fullest still over: it waits (the whole
+        jp c,gg_no              ; count's answer, a line of its span over, from that line alone)
         ld a,(g_n)
         ld b,a
         ld hl,GWORK
@@ -210,7 +212,7 @@ gg3a:   call g_lines            ; + the last picture's counts
         call g_live             ; + every live enemy's cells now (and a living walker's death's room)
 gg_ah:  call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
         call g_over             ; the street's queue keeps G_MARGIN_W free, the others G_MARGIN
-        jr c,gg_no
+        jr c,gg_wno
 gg_yes: pop bc                  ; it comes: its wait counted
         ld a,c
         call g_wptr
@@ -255,6 +257,9 @@ gg_no:  pop bc                  ; it waits: its queue refused for this tick, one
         or a
         ret
 
+gg_wno: call g_wmax             ; (K4n) its span's fullest line kept for its queue's next decision (g_wit)
+        jr gg_no
+
 gg_cert:
         ld hl,g_cert            ; (K4g) refused for good while ED-209's room is kept
         ld a,(g_q)
@@ -288,6 +293,99 @@ gov1:   ld a,e
         ret
 gov2:   scf
         ret
+
+; --- (K4n) a waiting head's refusal from one line. K4n's profile of PG's fight: queue 2's head (record 48) waited
+; through it, its whole count made in every tick (7.1 ms a picture: the static part, the last picture's lines, the
+; enemies' entries out, every live enemy's room in, g_over over up to 128 lines), each time refused. A refusal keeps
+; its span's fullest line (g_wmax); the next decision for that queue counts that line alone first (g_cnt with the
+; span narrowed to it: the same routines, the same sums, so the same count there), and a line over is the whole
+; count's answer, a line of the span over: it waits (gg_no) with no other line counted. Otherwise (or outside the span)
+; the whole count, as before. Every decision as before. Not for the street's queue while ED-209's room is kept:
+; there the whole count's static test sets g_cert, which v9g_more reads for the pictures' ticks.
+g_wit:                          ; CY: the witness line over (refused); NC: the whole count to make
+        ld a,(g_q)
+        or a
+        jr nz,gwi1
+        call g_edon
+        ccf
+        ret nc
+gwi1:   call g_wlp
+        ld a,(g_top)
+        ld c,a
+        ld a,(g_n)
+        ld e,a
+        ld a,(hl)
+        sub c                   ; its index in the span
+        cp e
+        ret nc                  ; (outside the span: the whole count)
+        ld a,(hl)
+        ld (g_top),a            ; the span: that line alone
+        ld a,1
+        ld (g_n),a
+        push bc
+        push de
+        call g_cnt
+        pop de
+        pop bc
+        ld a,c                  ; the span back (the flags kept)
+        ld (g_top),a
+        ld a,e
+        ld (g_n),a
+        ret
+g_cnt:                          ; the head's count on the span as gg_go's whole count makes it, its static test aside:
+        ld a,(g_n)              ; CY a line over (g_over)
+        ld b,a
+        ld hl,GWORK
+        xor a
+gcn0:   ld (hl),a
+        inc l
+        djnz gcn0
+        ld a,(g_ty)
+        ld hl,(g_mx)
+        call g_env
+        call g_edon
+        jr nc,gcn1
+        call g_edadd
+        call g_edsub
+gcn1:   call g_lines
+        call g_satsub
+        call g_live
+        call g_ahead
+        jp g_over
+g_wmax:                         ; the span's fullest line (the first of them) into its queue's witness
+        ld hl,GWORK
+        ld a,(g_n)
+        ld b,a
+        ld de,0                 ; E the line's count (the differences summed), D the most so far
+        ld c,d                  ; C its index
+gwm1:   ld a,e
+        add a,(hl)
+        ld e,a
+        cp d
+        jr c,gwm2
+        jr z,gwm2
+        ld d,a
+        ld a,l
+        sub GWORK&255
+        ld c,a
+gwm2:   inc l
+        djnz gwm1
+        ld a,(g_top)
+        add a,c
+        push af
+        call g_wlp
+        pop af
+        ld (hl),a
+        ret
+g_wlp:  ld hl,g_bot             ; HL -> queue (g_q)'s witness: g_bot for queue 0, g_gy's bytes for 1 and 2 (the per-cell
+        ld a,(g_q)              ; count's, unused since K4m; any value is only a line to try)
+        or a
+        ret z
+        add a,(g_gy-1)&255
+        ld l,a
+        ret
+                                ; (g_bot G_V9+17, g_gy G_V9+20 and +21: one page, msx/v9k/v9ram.inc; no assembly-time
+                                ; check here: z80asm reads names defined further down as 0 in an if)
 
 g_wptr: add a,a                 ; A = a queue: HL -> its head's wait (DE spent)
         ld l,a

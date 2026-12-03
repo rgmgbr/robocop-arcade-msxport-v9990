@@ -97,10 +97,11 @@ g_nh:      equ G_V9+10          ; word: the holds (enemies that waited for room,
 g_sw:      equ G_V9+12          ; word: their ticks, summed
 g_mw:      equ G_V9+14          ; word: the longest
 g_top:     equ G_V9+16          ; the head's first line on the window
-g_bot:     equ G_V9+17          ; its last
+g_bot:     equ G_V9+17          ; its last (K4n: queue 0's witness line, v9gate.asm g_wit; g_span is not called)
 g_n:       equ G_V9+18          ; the lines checked from g_top (at most 128)
 g_d:       equ G_V9+19          ; +1 or -1: g_band's count
-g_gy:      equ G_V9+20          ; word: an object's y on the window's lines (its world y - camyw)
+g_gy:      equ G_V9+20          ; word: an object's y on the window's lines (its world y - camyw; K4n: queues 1 and 2's
+                               ; witness lines, v9gate.asm g_wit; g_first is not called)
 g_mx:      equ G_V9+22          ; word: an object's lowest cells' first line + 4000h (msx/v9k/v9gate.asm g_cells)
 g_mc:      equ G_V9+24          ; its cells there
 g_ty:      equ G_V9+25          ; the head's type
