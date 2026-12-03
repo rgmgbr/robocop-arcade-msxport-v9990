@@ -71,7 +71,7 @@ def main(argv):
     H, V, W = [], [], []
     for line in open(log):
         p = line.split()
-        if not p:
+        if not p or len(p) < (4 if p[0] == "W" else 2):   # (a run's last line may be cut short)
             continue
         if p[0] == "H":
             H.append(float(p[1]))
