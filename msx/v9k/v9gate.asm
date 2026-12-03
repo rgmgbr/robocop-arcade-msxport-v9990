@@ -35,9 +35,9 @@
 ;   his shots 3 at most on his gun's line (within the margins); map 1 has no hostage.
 ; - (K4i) The round's opening (V9_HOLD: msx/game.asm till msx/v9k/v9boot.asm v9b_open's end): no picture of the round
 ;   yet (the renderer's counts are the last round's, or power-on RAM's) and nothing on the window but what comes now: the
-;   heads come, as the arcade's first group does at its first tick. ED-209 waits for the street's backlog (v9g_edwait,
-;   msx/ed209.asm et_wait): the street's queue keeps its room only from ED_PH 1, so its walkers come before the fight, as
-;   in the arcade (MAME: no street thug in the fight). The street's margin is G_MARGIN_W (K4i's runs: docs/V9990_PLAN.md).
+;   heads come, as the arcade's first group does at its first tick. ED-209 waits for the backlog (v9g_edwait, msx/ed209.asm
+;   et_wait; K4j: every queue's, its count in g_edw): the queues keep its room only from ED_PH 1, so the walkers, the
+;   gunmen up high and the ledge's walkers come before the fight, as in the arcade (MAME: no street thug in the fight). The street's margin is G_MARGIN_W (K4i's runs: docs/V9990_PLAN.md).
 ; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
 ;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
 
@@ -46,10 +46,10 @@ G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the
 G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
                                 ; (K4f's 6 kept: K4i's runs with 2 let a line reach 19-20 after an entry at 14 or less, a
                                 ; rise of 6, though each hold of test ROM 24 let in alone passed no line over 16)
-G_EDCAP:  equ 200               ; (K4i) the most ticks ED-209 waits for the street's backlog (about 7 s)
-G_MARGIN_B: equ 6               ; (K4i) the street's while the bike ($05) is on the street or about to come, or an explosion
-                                ; ($0E) is: the bike is never held, 5 a line, and the walkers sq_head dropped before K4i now
-                                ; wait behind it (K4i's runs with 2 there: 17-19 a line at the user's spot, camera 621)
+G_EDCAP:  equ 600               ; (K4j) the most ticks ED-209 waits for the backlog (about 21 s; K4j's runs: docs/V9990_PLAN.md)
+        if (g_edw < V9_MARK+4) | (g_edk > 3FFFh)
+        error "msx/v9k/v9gate.asm: g_edw, g_edk not in page 0's bytes past V9_MARK"
+        endif
 
 ; --- the gate (msx/enemies.asm g_hook, spt_q): C = a slot's queue (0 the street's, 1 up high, 2-6 the field slots'), its head
 ; waiting for a free slot: CY it comes now, NC it waits (BC spent: g_hook keeps them; IX, IY kept; 8000h's bank kept)
@@ -209,8 +209,6 @@ gg3:    ld (hl),a
         call g_edsub            ; (then its last picture's entries and its shells' out of the counts below)
 gg3a:   call g_lines            ; + the last picture's counts
         call g_satsub           ; - the last picture's enemies
-        xor a                   ; (K4i) g_bot from here: the bike or an explosion seen (g_live, g_ahead): G_MARGIN_B
-        ld (g_bot),a
         call g_live             ; + every live enemy's cells now (and a living walker's death's room)
 gg_ah:  call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
         call g_over             ; the street's queue keeps G_MARGIN_W free, the others G_MARGIN
@@ -272,15 +270,11 @@ ggc1:   rla
         ld (hl),a
         jr gg_no
 
-g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the queue's margin (the street's G_MARGIN_W, or
-        or a                    ; G_MARGIN_B with the bike or an explosion seen: g_bot non-zero; in ED-209's static count
-        ld c,17-G_MARGIN        ; g_bot is the span's last line, so G_MARGIN_B there too, as K4g's 6)
+g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the queue's margin (the street's G_MARGIN_W)
+        or a
+        ld c,17-G_MARGIN
         jr nz,gov0
         ld c,17-G_MARGIN_W
-        ld a,(g_bot)
-        or a
-        jr z,gov0
-        ld c,17-G_MARGIN_B
 gov0:   ld hl,GWORK
         ld a,(g_n)
         ld b,a
@@ -566,7 +560,6 @@ gah1:   ld a,c
         ld a,(ix+0)
         cp 005h
         jr nz,gah2
-        ld (g_bot),a            ; (K4i) G_MARGIN_B (g_over)
         ld l,(ix+2)
         ld h,(ix+3)
         ld de,(cam_x)
@@ -772,13 +765,6 @@ gl_run: push bc
 gl_one: ld a,(ix+0)             ; (hidden or not: one hidden this tick may show the next)
         or a
         ret z
-        ld a,(ix+en_type-en_on) ; (K4i) the bike or an explosion: g_bot for g_over
-        cp 005h
-        jr z,gl0
-        cp 00Eh
-        jr nz,gl0b
-gl0:    ld (g_bot),a
-gl0b:
         ld l,(ix+en_y-en_on)
         ld h,(ix+en_y-en_on+1)
         ld a,(ix+en_type-en_on) ; (an explosion $0E: drawn 8 lower, as obj_slots)
@@ -825,20 +811,9 @@ G_OBJI:   equ OBJT+2*OB_MAX     ; the objects' ids (msx/v9k/v9ovf.asm OBJI, 30C0
         error "msx/v9k/v9gate.asm: G_SHDY outside V9_EDENV's lines"
         endif
 
-g_edon: ld a,(ED_PH)            ; CY: ED-209's room is kept (map 1's gate): ED_PH 1-2, or 0 with the camera at CAM_MAX
-        cp 3                    ; for the queues but the street's (K4i: ED-209 waits for the street's backlog there,
-        ret nc                  ; v9g_edwait) (3, 4: gone, the stage's clear)
-        or a
-        scf
-        ret nz
-        ld a,(g_q)
-        or a
-        ret z                   ; (the street's: NC)
-        ld hl,(cam_x)           ; (0: not come yet: from the camera it comes at, msx/ed209.asm et_wait)
-        ld de,CAM_MAX
-        or a
-        sbc hl,de
-        ccf
+g_edon: ld a,(ED_PH)            ; CY: ED-209's room is kept (map 1's gate): ED_PH 1-2, from its arrival until it is gone
+        dec a                   ; (K4j: before it every queue's backlog comes, v9g_edwait, as the arcade's records spawned
+        cp 2                    ; before its camera's end; 0 not come, 3 and 4 gone and the stage's clear)
         ret
 
 g_edsub:
@@ -1058,14 +1033,19 @@ v9g_edwait:
         call g_map
         ccf
         ret c                   ; (no gate: at once)
-        ld hl,ED_PH+2           ; (K4i) the wait's ticks: ed_cnt's high byte (msx/ed209.asm), unused before ED_PH 1, whose
-        inc (hl)                ; start clears the word. In the cheat lab's 300-s walks a walker lived on beside the
-        ld a,(hl)               ; invulnerable RoboCop and ED-209 never came: after G_EDCAP ticks it comes anyway, and
-        cp G_EDCAP              ; what still waits then waits through the fight, as before K4i
-        ccf
-        ret c
-        ld a,(sp_q)             ; (the street's queue: its count)
+        ld hl,(g_edw)           ; (K4j) the wait's ticks in g_edw (msx/equ.inc; K4i's count in ED_PH+2 was bm_on, the crates'
+        inc hl                  ; explosion's flag: its first tick made it 1 and et_w0 never called et_wait again). After
+        ld (g_edw),hl           ; G_EDCAP ticks it comes anyway (a walker kept alive beside the cheat lab's invulnerable
+        ld de,G_EDCAP           ; RoboCop): what still waits comes when there is room, in the fight or after it
         or a
+        sbc hl,de
+        ld a,2
+        jr nc,gw_come
+        ld a,(sp_q)             ; (K4j) every queue's backlog first: the street's, up high, the field's (their records came
+        ld hl,sp_q+SPQ_LEN      ; into view before the camera's end, as the arcade's spawns before its fight)
+        or (hl)
+        ld hl,sp_q+2*SPQ_LEN
+        or (hl)
         ret nz
         push ix
         ld ix,sl_blk
@@ -1090,6 +1070,13 @@ v9g_edwait:
         call gw_run
         endif
 gw9:    pop ix
+        ret nc
+        ld a,1                  ; (the backlog's end)
+gw_come:
+        ld (g_edk),a            ; (K4j) the case, the wait from 0 again (ED_PH 1 follows: msx/ed209.asm et_wait)
+        ld hl,0
+        ld (g_edw),hl
+        scf
         ret
 gw_run: ld a,(ix+0)             ; B slots from IX: NC at a street walker's on the street's level on the window
         or a
