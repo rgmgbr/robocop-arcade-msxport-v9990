@@ -36,7 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import v9conv as V  # noqa: E402
 import v9recut as RC  # noqa: E402
 from mkv9test import pack4  # noqa: E402
-from mkv9view import vram_image, ROW0, NROWS  # noqa: E402
+from mkv9view import vram_image, ROW0, ROW0_B, NROWS  # noqa: E402
 from robocop_frames import frames as robo_frames, sprite_cells  # noqa: E402
 from enemy_frames import frame_set, pieces, entries, gun as gun_rec, ARMED  # noqa: E402
 from msxhud import char_ROM  # noqa: E402
@@ -551,7 +551,7 @@ def main(argv):
     # (tools/v9k/v9car.py: layer B's patterns and columns too, and the swaps' runs it adds)
     import v9car
     FP, FCOL, BPAT, BCOL, car_eq, car_rep, car_runs = v9car.bake(
-        L, S, info["car"], int(H["il"][1]), ROW0, (0x7C000 + ROW0 * 128) & 0xFFFF, (0x7E000 + ROW0 * 128) & 0xFFFF,
+        L, S, info["car"], int(H["il"][1]), ROW0, (0x7C000 + ROW0 * 128) & 0xFFFF, (0x7E000 + ROW0_B * 128) & 0xFFFF,
         sprite_cells(Path(zip_path)), V.load_palette(cap), str(out / "car_layers.png"))
     info["car_layer_a"] = car_rep
     swaps["blank"] = swaps["blank"] + car_runs["blank"]
@@ -888,7 +888,8 @@ def main(argv):
     for k, v in lab.items():
         inc.append(f"V9_{k}: equ {v}")
     inc += [f"V9_NROWS: equ {NROWS}", f"V9_NT_A: equ 0{(0x7C000 + ROW0 * 128) & 0xFFFF:04X}h",
-            f"V9_NT_B: equ 0{(0x7E000 + ROW0 * 128) & 0xFFFF:04X}h", f"V9_SCROLL_Y: equ {V.CAM_Y + V.WIN_TOP}",
+            f"V9_NT_B: equ 0{(0x7E000 + ROW0_B * 128) & 0xFFFF:04X}h", f"V9_SCROLL_Y: equ {V.CAM_Y + V.WIN_TOP}",
+            f"V9_SCROLL_YB: equ {V.CAM_Y + V.WIN_TOP - 256}",
             f"V9_IL_MID: equ {int(H['il'][0])}", f"V9_IL_LOW: equ {int(H['il'][1])}", f"V9_HUD_SLOT0: equ {HUD_SLOT0}",
             f"V9_NBLK: equ {len(blocks)}", f"V9_NCELL: equ {ncell}", f"V9_NCBLOB: equ {len(cblobs)}",
             f"V9_ED_BASE: equ {ed_base}", f"V9_EDG_BASE: equ {gun_base}", f"V9_EB_BASE: equ {eb_base}",

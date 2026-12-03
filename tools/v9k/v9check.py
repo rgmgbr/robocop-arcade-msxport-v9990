@@ -106,6 +106,7 @@ def tiles(d, vars_, data, E):
     ncv = 0
     lt = light_block(E, camxw)
     for layer, x, base in (("A", camxw, 0x7C000), ("B", back, 0x7E000)):
+        row0 = (E["V9_NT_A"] - 0xC000) // 128 if layer == "A" else (E["V9_NT_B"] - 0xE000) // 128  # (TM3F) B: rows 4-30
         for w in range(x // 8, (x + 255) // 8 + 1):
             exp = column(data, E, layer, w)
             if exp is None:

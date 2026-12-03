@@ -547,7 +547,7 @@ v9b_over:
         ld b,240
         jp vo_wait
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
-vo_rgk: db V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, 0Ch
+vo_rgk: db V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_YB&255,V9_SCROLL_YB/256,0,0, 0Ch
                                 ; (TM1) R#17-R#25 as msx/v9k/v9r.asm rg_p1 (the x scrolls from nxreg at v9b_open)
 vo_ra0:                         ; (TM3C) R#17-R#20 0: layer A's view on D (its name rows 0-26 from x 0); interrupts off
         ld a,17
