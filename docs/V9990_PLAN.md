@@ -1689,3 +1689,53 @@ with the moonsound).
   - the bands' lateness measured with the two frames drifting (the V9958 at 50 Hz in a lab build), and the V9958's
     interrupt paths shortened where they hold a band back;
   - then the pace (R#13's palette offsets or a line interrupt for each band line).
+
+### TM2E: the bands with slack, the two clocks drifting, test ROM 24 (2026-12-03)
+
+- **V [TM2E], the slack** (tools/v9k/v9slack.py; tools/v9k/v9win.py `--late N`: the plan with every band N lines late,
+  at every camera of map 1; v9win now knows the bottom HUD's bars, layer A's 10 and 11 from lines 196-205, which
+  hud.npz lacks): test ROM 23 (7e026e8) MIDL 0 and LOW 0 lines late; now MID 7, MIDL 3, LT 3, CAR 4, LOW 3.
+  `v9win.py --plan --late 3` fits.
+- **V [TM2E], the bands' contents:** MIDL drops bank 0's 2 (the blank's own colour, asserted in tools/v9k/mkv9game.py);
+  LT drops layer A's 11-12 (the blank's colours; msx/v9k/v9ovf.asm scn_apply's copy split, checked at assembly time).
+  SWRAM 384 of 384 bytes. Orders: MIDL (1,7,1) (0,7,2) (0,6,1) (1,14,2) (0,1,1) (0,9,7) (0,3,3); MID (0,9,7) (1,14,2)
+  (1,7,1) (0,4,5); LOW (1,7,5) (1,13,3) (1,3,4) (1,12,1); LT (1,10,1) (1,13,2), then its own.
+- **V [TM2E], no split wait in this edition:** msx/isrfar.asm isr8_rom's FH branch calls pcm_split_go at once (msx/equ.inc
+  SPLIT_R19E: the FH comes on the split's line itself); the V9958 shows only the message. The sound's lines and the
+  music's tick unchanged.
+- **V [TM2E], a freeze found in the drift lab:** at 63 s ISR_RAM held `jp CF00h`, IFF 0, PC 24A9: msx/sound.asm
+  arm_split's three LDIs into ISR_RAM ran inside the refill's interrupts-on window (rfi_on), and a V9990 interrupt
+  between them jumped through a half-written vector. Fix: set_isr writes the vector with one LD, into V9_NEST while
+  V9_GATE holds ISR_RAM (head_pcm uses it too). After it no freeze in 160 s of the drift lab.
+- **V [TM2E], the drift lab** (msx/gameinit_far.asm, LAB=90 only, never shipped: the V9958 at 50 Hz against the V9990's
+  60 Hz, so its interrupts sweep the V9990's frame; tools/v9k/paltime.py `--isr`, markers at the dispatcher, isr8_rom,
+  PCM_ISR and V9_GATE): test ROM 23's code, play to 62.5 s: bands up to 2 lines late (11 bands, all held by isr8_rom's
+  split wait), the dispatcher up to 1.59 lines after the line interrupt, then the freeze. TM2E, play to 73.9 s: 0
+  writes in the drawn area, the dispatcher at most 0.83 line late, bands at most 1 line late (held by PCM_ISR 88,
+  isr8_rom 31, other 22): within the slack of 3.
+- **V [TM2E], test ROM 24's walk** (FS-A1GT + gfx9000, seed 41, K4f's walk, 160 s): 0 palette writes in the drawn area
+  in 5,832 frames; in the play the bands at most 2 lines late (MID/MIDL 37 frames, LOW 11).
+- **V [TM2E], the bands' colours line by line** (tools/v9k/palline.py; tools/v9k/paltime.tcl now logs R#14's pointer and
+  each P#1 value): the walk's 90 dumps: every play picture identical to the on-time plan's, with every band 1, 2 and
+  3 lines late too, and to test ROM 22's design lines (MID 32, LT 55, CAR 120, LOW 192). Drift lab: "palline: 90 dumps, 2 with a band late; 3 variant(s) DIFFER". The check
+  covers timing, not content: a band that never runs is invisible to it (v9win checks the content).
+- **V [TM2E], the bands the walk ran:** play frames with LT's writes (lines 56-70): test ROM 24's walk 0, test ROM 23's D2 0; with CAR's (lines 120-140): 0 and 0. The same bands in both ROMs.
+- **V [TM2E], the front and the opening** (TM2D's tm2c harness, against TM2D's runs of test ROM 23): N1 (no key from the
+  reset) 109 pictures identical; N2 and N3: the play pictures differ only in the test number (28 pixels, lines 0-7,
+  x 17-23; one picture 7 more in the top HUD, the play's timing); 8 of N3's 80 pictures after GAME OVER differ (**I:**
+  its 8 in the bitmap mode, R#6 82h: the next point). paltime N1-N3: 0 writes in the drawn area. Idle: S 90.00 IM 2 SP
+  CFA7, S 90.50 IM 2 SP CFA1. MoonSound (N3's machine at 90.7 s, the front): FM registers 156 non-zero, 5 channels
+  keyed on; wave registers 62 non-zero, 1 keyed on.
+- **V [TM2E], open: the bands go on after the play ends** (test ROMs 23 and 24 alike). In the walk, 50 frames from
+  74.39 s and from 139.71 s (test ROM 23's D2: 75.0 and 145.0 s), the V9990 already shows the bitmap screen (R#6 82h,
+  its own 64 colours) while the band routine still runs: MID at line 55 and LOW at about line 203 (their line
+  interrupts answered 20-28 lines late; what holds them there not measured), the blank's runs skipped. At 75.0 s three
+  of the picture's entries (bank 1's 7, 14, 15) were rewritten with other colours. The drift lab's 92 bytes in the
+  drawn area after its play's end are these writes. The fix, not made here: stop the bands (the V9990's line
+  interrupt) before the switch to the bitmap screen.
+- **V [TM2E], the pace** (K4f's walk, k4f_log.txt's pictures; the street 32-46 s, ED-209's fight 60-72 s): test ROM 23
+  (TM2D's D2) 28.43 and 28.42; test ROM 24 28.79 and 28.75; B1 (test ROM 22's palette code) 29.64 and 29.08. **Still
+  below B1.** Not tried (the budget): a line interrupt for each band line, R#13's offsets.
+- **V [TM2E], test ROM 24:** V9_TESTID 24, `make rom TAG=24`, `make test` (187 tests OK);
+  ROBOCOP_ARCADE_V9990_test24.ROM SHA-256 323a6d8758c0b4850faba56e91d98983ea2f8560f0bd0fffaf5aaf771a904086 (built from ab7395c's tree; the commit after it changes only a
+  test and this ledger).

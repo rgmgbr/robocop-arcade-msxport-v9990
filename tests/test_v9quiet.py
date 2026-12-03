@@ -101,7 +101,8 @@ class TestV9Quiet(unittest.TestCase):
             vdp.write_text(text.replace('if V9K                  ; (K3g) the V9990 edition\'s V9958 keeps the boot\'s '
                                         'message: no command', '        if V9K == 2', 1))
             isrf = Path(tmp) / 'isrfar.asm'
-            isrf.write_text(isrf.read_text().replace('if V9K == 0             ; (K3g)', 'if 1 ; (K3g)', 1))
+            isrf.write_text(isrf.read_text().replace('if V9K == 0             ; (K3g)', 'if 1 ; (K3g)', 1)
+                            .replace('if V9K                  ; (TM2E)', 'if 0 ; (TM2E)', 1))   # (TM2E: its split's path)
             got = problems(Path(tmp))
             self.assertTrue(any('vdp_issue' in g for g in got), got)
             self.assertTrue(any('isrfar.asm:' in g for g in got), got)
