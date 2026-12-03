@@ -2916,3 +2916,73 @@ tm2c procs of a session: run it last or alone.
 
 **Test ROM 31: not built.** Branch tm3k holds the merge, TM3J's name entry (the blink one frame late twice) and these
 tools; the try is on tm3k-di.
+
+## TM3L (2026-12-03): the blink tried with the entry's two cells written straight to the V9990: they end before the VBL, but the entry's pictures then differ; TM3J's entry kept; no test ROM 31
+
+Branch tm3l from tm3k (a423847), clone SP/v9k/tm3c; the try on branch tm3l-fast (4560839). openMSX, FS-A1GT + gfx9000 +
+moonsound, seed 41; the B1 draft is TM3F's build (50cd5a67), its front runs TM3J's (SP/tm3j_work/F4); test ROM 30 is
+989b84cc. Runs in SP/tm3l_work; the harness in tools/v9k/tm3l.
+
+**1. The blink.**
+- **Measured** (tools/v9k/tm3l/pr.tcl on TM3K's head, run E0): the entry's 323 cells take 1.18 ms each in openMSX (the
+  layer's port 99h pairs); be_vbl is read 1.57 ms before the V9990's VBL; the two cells after it take 2.72 ms (1.26 and
+  1.47) and end 1.23 ms after that VBL; the tune's request (50.164648 s) comes after the music tick (50.163699 s).
+- **Ruled out:** a faster path for every cell. The 321 cells before be_vbl would end many frames sooner and move
+  be_vbl's frame, so the entry's first picture would move too.
+- **Tried (tm3l-fast):** bt_cellxf (msx/far15.asm). It draws bt_cellxy's cell with its rows written straight to the
+  V9990's R#0-R#2 and P#0: the layer's port writes, in its order, with the layer's R#14 kept. It is used only for
+  x_bt_entry's two cells after be_vbl. Build 56f62889 (V9_TESTID 31; run F/ne2).
+  - **Verified:** the cells end before the VBL. The V9990's VBL is at 50.163276 s, the display comes on at 50.163315 s
+    and the tune is asked at 50.163351 s; the music tick takes the request at 50.163602 s, as in the draft.
+  - **Verified:** but the entry's pictures differ from its first picture on. Against TM3K's head with the same timing
+    (E0, game over at the same 45.498 s): 158 of 182 frames differ, about 1,500 pixels each (1,516 at 50.1800 s).
+    Against the draft, aligned (see 2): 290 frames differ, 50.1966-55.0206 s.
+  - **Not located** within the budget. Inference: that count is the size of the edited row, which suggests its pens
+    6-7 (the blink's colours) rather than the two cells.
+- **Kept: TM3J's entry** (tm3l's code is tm3k's). **Verified:** its frames against the draft, aligned (F/de against
+  E0/ne0: the entry's first 182 frames, both blinks included): 180 identical. **50.2801 and 50.8475 s differ, 349
+  pixels each** (y 48-54: the edited row's blink colours, one frame late), as in TM3J.
+
+**2. The harness.**
+- **Verified:** TM3K's forced game over (tools/v9k/tm3k/play.tcl) does not always come. GAMEOVER came in 5 of 8 runs:
+  45.498 s, and 40.477 s without the OPL4. In the other 3 (n0, ne, ne1) RoboCop never died after OVER (42.874 s), and
+  in the first run without the OPL4 he never died after 37.853 s.
+- **Settled in the comparison:** the draft's runs (F4) have GAMEOVER at 45.513 s, one V9990 frame later (bt_entry at
+  49.780261 against 49.763612 s). tools/v9k/tm3h/cmpf.py's SHIFT -0.0167 pairs the draft's frames with ours one frame
+  earlier.
+- **Verified:** tm2c.tcl's tc_next `after info` loop stopped the queue again at gameA's end (the PACE event pending). In
+  the session it was replaced by ti.tcl's ti_cancel.
+
+**3. The checks.** Build 56f62889 unless said. Its fast path runs only in the name entry, so the results hold for
+tm3l's code everywhere but the entry (the code after bt_chars moved 120 bytes).
+- **The frames against the draft:**
+  - from power-on: 1,003 of 1,004 identical (the accepted bar at 12.8999 s, 14 pixels);
+  - after the reset: 1,102 of 1,103 (the 14-pixel bar at 44.2478 s);
+  - **after GAME OVER: not concluded.** gameB against the draft, aligned: 1,993 of 2,268 identical, 275 differ: 52.2005
+    s (10 pixels), then the attract at 72.23-74.39 s and 81.29-82.74 s (937 to 26,521 pixels a frame). The entry's
+    code is not run there;
+  - the name entry: see 1.
+- **The window at round 1's start** (palline, 200 frames from READY? against test ROM 30's run c2w/O30): only the HUD's
+  test number differs (62 dumps; lines 0-7, x 17-23; 3,462 pixels in all).
+- **The play:**
+  - palline at the car and the light (play 1's walk dumps, N3 against WC2): only the HUD's test number differs (45
+    pixels, lines 0-7, x 17-23) in every dump;
+  - the walks' logic bytes are identical at every tick of the 3 plays (1,595, 1,595 and 100 ticks) against the draft's
+    FINW and against WC2; the plays start at 38.73, 116.06 and 193.51 s.
+- **The OPL4:** N2 against WC2: 206 alike; N2 against N3: 206 alike. N1 (the session's first walk) against N2: 13
+  differ, as in TM3K.
+- **The io trace** (N1): R#6 05h only (7 writes, the first at 7.4446 s); P#0 read twice (5.046 s); no P#2 access;
+  14,117 commands, each with all 21 registers.
+- **Paltime** (PTN against the draft's PTD): faults on drawn lines, 316 against 314, all on lines 0-5 and 260-261 (the
+  power-on set-up, the display off), as in TM3I and TM3K.
+- **Idle:** no key for 110 s from a fresh power-on, in a new openMSX process: IM 2, SP CFC3, the front running.
+- **No OPL4:** GAME OVER at 40.477 s and the front again at 44.703 s. **No V9990:** the refusal text.
+- **The pace:** 299 ticks in 10 s (PLAY 30.374 s); 300 without the OPL4.
+- **make test:** OK (skipped=18).
+
+**Test ROM 31: not built.** The frames after GAME OVER are not concluded, and the fast path changes the entry's
+pictures. Branch tm3l holds TM3K's code (the blink one frame late twice), this ledger and the harness. The try is on
+tm3l-fast. To do:
+- locate bt_cellxf's difference, or rebuild tm3l with V9_TESTID 31 and run its entry;
+- settle gameB's attract differences (a run whose game over comes at the draft's 45.513 s, or the draft run again in
+  the same session).
