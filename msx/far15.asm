@@ -1500,9 +1500,9 @@ zrv2:
 x_bk_rows:
         ld hl,fx_cmd            ; fx_cmd cleared; HL = the cursor's x, DE = its row 5's line (page 1)
         ld b,15
-bkc1:   ld (hl),0
+bkz1:   ld (hl),0
         inc hl
-        djnz bkc1
+        djnz bkz1
         ld a,(STY_X)
         add a,a
         add a,a

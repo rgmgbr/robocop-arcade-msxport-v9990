@@ -2435,3 +2435,65 @@ TM3F's open checks, on test ROM 28:
 - Pace (the walk, 40-60 s): 26.75 ticks and 26.70 pictures a second (test ROM 27: 26.10 ticks).
 - Idle: 110 s with no key from power-on, in a new openMSX process: IM 2, SP CF9B-CFC1, 109 pictures, no tick.
 - make test: pass.
+
+## TM3H (2026-12-03): the front in P1 not finished (one frame late after GAME OVER); test ROM 28 stays TM3F's build
+
+Branch tm3h: tm3g (5b56f06), tm3g-p1's commit cherry-picked (27232a8), the cursor and the story's timing (b770edd), this
+ledger. The pictures were compared with tools/v9k/tm2c.tcl's runs on the FS-A1GT with the gfx9000 extension, a dump at
+every frame where VRAM, the registers or the palette changed, against the draft (TM3F's build, 50cd5a67).
+
+### What changed (b770edd)
+- **The cursor** (bp_rows; msx/far15.asm x_bk_rows, reached through FAR_AT+27: FAR3 was full, now 8,141 of 8,192
+  bytes):
+  - x_front sets BP_VS to 0: no rows saved yet. Until the first save, a write-back writes BP_SAVE's RAM bytes (0 from
+    power-on) through the V9938 layer, as the V9938 path does. Line 1552's power-on bytes are never written back.
+  - A save copies rows 5-6 under the cursor to line 1552 by LMMM (VRAM to VRAM: no read) and sets BP_VS; a write-back
+    then copies them back by LMMM.
+  - A line's first call (A = STY_X) writes the 8 saved bytes where the B1 draft's linear write pointer stands (BP_VP:
+    row 6's line, x + 8, carried to the next line past x 255), as one or two LMMMs.
+- **The story's timing** (msx/far3.asm):
+  - fs_dark: the palette black at its VBL, then one clear of 256x468 (page 0 and page 1's 212 lines; the V9938 layer's
+    HMMV, an LMMV on the V9990). fr_go's call (fsd_k) sets the black palette only.
+  - fs_slide: each step's commands start at a VBL counted from the step's start (STY_T0), the CPU waits for their end
+    (CE), and the page shows at the step's second VBL, as in the draft. fs_pal waits for the commands first.
+
+- **renderlint** (the ledger's commit): its FIX marks fs_dark, fsd_k, x_bk_rows, bkr and bkw as the renderer's (they
+  draw through fx_go and the V9938 layer's calls, which its heuristic does not see); x_bk_rows is recorded as an entry
+  point (FAR15's jump table, as the other x_ routines); the cursor's loop label bkc1 is now bkz1 (bikevdp.asm has a
+  bkc1). make test passes.
+
+### Verified
+- **The front from power-on** (the title, the attract, the high-score page, the story): 1,003 of 1,004 dumped frames
+  identical to the draft's at the same frame; START 15.000, READY 27.929 and PLAY 30.374 s, as the draft's. The one
+  that differs, at 12.900 s (14 pixels): the draft shows the high-score page's typing cursor bar for one frame at a
+  line's first place, where its B1 merge (about 5.25 ms) crosses a VBL; the P1 copy (about 1.8 ms) does not.
+- **The front after GAME OVER** (dumps only after GAME OVER: with dumps over the first front, the play diverged): one
+  frame late from the high-score page on. The display on at 49.800 s against 49.785 s; the typing's events 16.7 ms
+  later at every VBL count (VBL 36: 50.405 against 50.388 s; VBL 129: 51.952 against 51.935 s); 1,091 of 2,275 dumped
+  frames differ (the changing ones, shifted by one frame).
+- **Not reached or not run** (the front is not finished): the name entry (both builds entered the front in mode 0
+  after GAME OVER), the front after the reset button (the run's reset did not fire), the io trace, paltime, the
+  OPL4's sequences, the walks, idle, no OPL4, no V9990, the pace.
+
+### Inferences
+- The lag after GAME OVER: x_front clears the V9938 layer's 1,024 lines with two LMMVs of 256x512, the display off,
+  about 55 ms at openMSX's P1 rate, against the draft's one B1 HMMV of 36.6 ms. Nothing anchored to a VBL follows
+  before bp_screen takes its first VBL (D), so the extra 18 ms cross a VBL. From power-on the same clear moves no
+  picture: x_front starts at another phase of its frame there (not measured).
+- The margins, from openMSX's P1 rates with the display on (LMMV 25, LMMM 52 cycles of 42.95 MHz a pixel), not
+  measured per transition: the story's largest slide step (LMMV 160x10 and LMMM 160x96, about 19.5 ms) ends about
+  13.9 ms before its frame, under the aim of its own time to spare; the 112x96 steps (about 13 ms) about 20 ms;
+  fs_dark's clear (about 69.7 ms) at least 97 ms before the next colours.
+
+### Test ROM 28
+- It stays the draft: TM3F's build, SHA-256 50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7, with
+  TM3F's notes (this step's edits to them undone). The 4 files are in the clone's build/msx.
+
+### Next, for the front in P1
+- An anchor for bp_screen's first VBL, counted from the front's first VBL, with the draft's counts after GAME OVER,
+  after the name entry and after the reset (measured first), or a clear that no picture waits for.
+- The story's largest slide step drawn ahead in rows not shown, so that its margin reaches its own time.
+- Then the brief's whole check list: the name entry at every cursor place, the reset, the io trace, paltime, the
+  OPL4, the walks, idle, no OPL4, no V9990, the pace.
+- tools/v9k/tm3h: th.tcl (tm2c.tcl's runs with the front's events, the commands and a dump per changed frame; its
+  reset mode does not fire yet) and cmpf.py (the dumps paired by time and compared).
