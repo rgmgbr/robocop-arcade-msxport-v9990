@@ -2436,6 +2436,83 @@ TM3F's open checks, on test ROM 28:
 - Idle: 110 s with no key from power-on, in a new openMSX process: IM 2, SP CF9B-CFC1, 109 pictures, no tick.
 - make test: pass.
 
+## PR4 (2026-12-03): the probe sent with test ROM 28
+
+Branch pr4 (from tm3g 5b56f06). `make probe4`: build/msx/ROBOCOP_V9990_PROBE4.ROM (16 KiB plain ROM, no mapper; PR2's
+loader and tools/probe/mkprobe.py; the RAM code 6,672 bytes) and ROBOCOP_V9990_PROBE4.txt (the testers' page, PR3's
+form). Sources: msx/probe4/ (probe4.asm, p4_ram.asm, p4_opl.asm, p4_text.asm); openMSX's checks:
+tools/probe/pr4run.tcl with tools/probe/pr1render.py and tools/v9990screen.py. `make probe3` and `make probe` (PR2)
+rebuild byte-identical (63443c75..., fecc21e6..., as MAIN/build/msx).
+
+What it does, in order (every wait capped; about 20 s from power-on to the summary in openMSX):
+1. Test ROM 28's start-up, with the game's steps copied (the routines live in banks the probe does not have): the
+   OPL4's ports read raw first (PR3); the R800 (cpu_detect); the V9990 found by 55h/AAh at 00000h read back (vb_tr,
+   about 5 us between accesses); entry 17 black in the vertical blank and R#15 17 (vb_bdark, vb_palw: VR 0, VR 1, 16 HR
+   rises); the boot's 2 s by E7h; vb_bdark again; P#7's soft reset (power-on only); P#F 0; R#9 0, P#6 7; R#6-R#28 in
+   one OTIR run with the display off (rg_p1: P1, SCAY 292, SCBY 36); the palette's 192 bytes by OTIR with the display
+   off; the patterns by P#0 in P1 (layer A at 00000h, B at 40000h); every sprite hidden (sat_hide's bytes); entry 48 read
+   (tiny9990's rule), entry 0 again in the blank. Not copied: the V9958's screen work, the nibble table, st_load (the
+   sprite store; no sprite is shown). The OPL4 as opl_init (TM2B): C4h; if not FFh, BUSY|LD polled clear for 250 ms at
+   most (oi_bz), else op_fix 1; 105h = 03h; the wave ID; an OPL4's timers stopped; then (TM3B) 4 bytes written into the
+   wave memory at 200000h and 5 read back, each access after BUSY|LD read clear (wv_bz, 782 us). Each wait's time is
+   on the summary.
+2. Chip or FPGA: R#0-R#5, R#13, R#14 written (3A55Ah, 23CC3h, 01h, C0h) and read through P#4 with WII and RII; P#4
+   read right after the reset and after the set-up. All FFh: "V9990: YAMAHA CHIP"; R#0, R#1, R#3, R#4, R#13 as written:
+   "V9990: FPGA (TINY9990 FAMILY)"; else "V9990: UNKNOWN", the bytes shown in each case (the third-party core's notes:
+   write-only registers read back, P#4 0 after a reset).
+3. VRAM signatures at 00000h, 40000h, 7C000h, 7E000h, all written, then read back (display off).
+4. P#0 reads: 1,024 bytes at 60000h by INIR on the R800, then on the Z80 (CHGCPU 80h), then the R800 again.
+5. The bands (picture 1, P1, layer A 256 x 212 of stripes; R#13 01h; B blank): an IM 2 routine (a 257-byte table)
+   with v9_irq's line work: at 227 the blank's run (45 bytes by swap's OTIR, when VR shows), at 27, 55, 119, 183 a band
+   by bandw (an entry in each line's horizontal blank: HR 0, HR 1, 3 loops, 3 OUTIs; waits capped at 64 reads), the
+   VI setting line 227 again. Unlike the game, every frame has both the light's line (55) and the car's (119); the
+   entries and colours are the probe's (8, 3, 3 and 8 entries a frame: 22 lines of writes). The picture shows each
+   band's entries above it in their old colours and below it in their new ones, and is black on the bands' lines
+   (26-36, 54-59, 118-123, 182-192). Counted over 10 s after a second's calibration: each line interrupt's time after
+   VI (the system timer, read at the routine's entry) against its earliest, late by 1, 2, 3+ lines; the frames; the
+   interrupts missing, extra or foreign; the waits past their caps (blanks missed); HR read 0 right after an entry's
+   third byte (a write outside the blank); VR 0 at 227.
+6. Layer B's grid (pictures 2 and 3): B's patterns 0-703 (the back's range, the light's 273 on included) and A's 0-703,
+   each tile's line 0 the layer's colour (B yellow, A cyan), lines 1 and 6 its 256-block (red, green, blue), lines 2-5
+   its low byte in bits (2 pixels a bit), line 7 B's black; 704/705 an orange chequer (the marker) and a blank. B's
+   names: 22 rows of tiles 0-703 from row 5 (a: test ROM 28's, SCBY 36) or row 37 (b: test ROMs 20-27's, SCBY 292),
+   every other row the marker; A's names as the game keeps them (rows 36-62, SCAY 292): rows 59-62 its tiles 0-31,
+   256-287, 512-543, 672-703, rows 37-58 blank, the rest the marker. Both pictures are the same when the board is
+   right; orange shows a board that takes other rows.
+7. The summary on the turbo R's screen (24 lines, the RESULT CODE: bit 0 first, shown as 8 hex digits), then pictures
+   1 (8 s, the bands running), 2 and 3 (6 s each) forever, line 21 naming the one on.
+
+The RESULT CODE's bits: 0 no V9990 (its tests skipped); 1 a set-up wait past its cap; 2 a VRAM signature wrong; 3 P#0
+reads wrong on the R800; 4 on the Z80 (or not made); 5 an FPGA of the tiny9990 family; 6 neither chip nor that FPGA;
+7 line interrupts late by a line or more; 8 horizontal blanks missed; 9 HR 0 after a write; 10 line interrupts missing
+or extra, VR 0 at 227, or no frame counted; 11 foreign interrupts; 12 no OPL4; 13 its status not used (C4h FFh or
+BUSY|LD past 250 ms); 14 a wave access past its 782 us; 15 the wave memory not read back; 16 C4h answered at one time
+(start, R800) and not at the other; 17 no R800 confirmed; 18 the system timer stopped.
+
+Verified (openMSX 22, lane b, MSX-AI overlay; tools/probe/pr4run.tcl; SP/v9k/pr4/build/probe4/run1 and run2):
+- FS-A1GT + gfx9000 + moonsound: RESULT CODE 0000 0000. "V9990: YAMAHA CHIP": R#0-5, R#13, R#14 FF, P#4 FF after the
+  reset and after the set-up (openMSX reads write-only registers and P#4 as FFh). Signatures right; P#0 reads 0 wrong
+  on the R800 and on the Z80. OPL4: raw C4h-C7h 00, 7Eh FF, 7Fh 00 at both times; C4h 00, BUSY|LD clear in 15 us, ID
+  20, found; the wave memory read back 5A A5 3C C3 (then 00), the longest wait 11 us, no timeout. Waits in the blank
+  15,011, 17,032 and 15,054 us; the 2 s wait ended on time.
+- The bands: 599 frames in 10 s, 2,997 line interrupts all on time (the latest 0.2 lines after the earliest), none
+  missing, extra or foreign, 13,189 entries written (22 a frame), no blank missed, no HR 0 after a write, VR 1 at every
+  227; after VI: 227 at 14.9 lines, 27 at 76.8, 55 at 104.9, 119 at 168.9, 183 at 232.9 (a frame 261.8: the timer's
+  step). The same at the end of the run (1,553 frames, the later band pictures included).
+- Without moonsound: 0000 1000 (bit 12 only; every OPL4 port FFh, the status not used, ID FF). FS-A1GT alone: 0000
+  1001 (no V9990, no OPL4; the detection's first byte FF). FS-A1ST + gfx9000: 0000 1000, the rest as the FS-A1GT's.
+- The pictures (tools/v9990screen.py on the dumps): picture 1's stripes with black gaps at screen lines 26-36, 54-59,
+  118-123, 182-192 (the dumps hold one palette, so the per-line colours are not in them); pictures 2 and 3 identical
+  pixel for pixel on both machines, no orange; B's 704 tiles and A's 4 rows in their colours.
+- make test passes. A fresh clone's `make probe4` gives the same SHA-256.
+
+Not verified / limits:
+- openMSX models no V9990 waits or bus collisions, and the late, missed and outside-the-blank counters were never
+  non-zero here: their paths ran only with zero counts. Real boards are the test.
+- "HR 0 after the third byte" catches a write that runs into the next line's picture; a write in the border (HR 1)
+  is not told apart from one in the true blank.
+- The probe's routine reads the system timer at its entry before the line work (a few us the game does not spend).
+
 ## TM3H (2026-12-03): the front in P1 not finished (one frame late after GAME OVER); test ROM 28 stays TM3F's build
 
 Branch tm3h: tm3g (5b56f06), tm3g-p1's commit cherry-picked (27232a8), the cursor and the story's timing (b770edd), this
@@ -2623,3 +2700,159 @@ commands covers a chip up to about 1.7 times slower.
 
 **Test ROM 28: TM3F's build** (50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7), its 4 files in
 build/msx with TM3F's notes, unchanged.
+
+## Test ROM 28 and probe 4 sent (2026-12-03, the main thread)
+
+Sent to the user together, for the one round of real-hardware tests:
+- **Test ROM 28 = TM3F's build,** SHA-256 50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7. A fresh clone
+  of main (bd5fef1) builds the same ROM. In it:
+  - the front still in B1, with its VRAM reads;
+  - the opening and GAME OVER in P1;
+  - the crates' explosion by ticks;
+  - layer B's scroll under 256;
+  - READY? at 73 frames.
+- **Probe 4 (PR4),** SHA-256 b5bb548985b5405661106401fba3436af82654d25a84ed16909c8e40aa1b1c83.
+- **The notes,** with the main thread's edits:
+  - the test number in "How to report";
+  - "may need" for layer B's scroll (an inference);
+  - the probe's paragraph;
+  - the credit line in full.
+
+**The front in P1 (TM3G-TM3J) is not in test ROM 28.** It is kept on branch tm3j (ae020a2), pushed so that it is not
+lost. Open on it:
+- the name entry's blink, one frame late twice: the entry's tune is asked after the V9958's VBL;
+- the traced walk's four further OPL4 registers (113, 52, 85, 184), not located;
+- not read on its final build: after GAME OVER, the final reset, paltime, the walk's logic bytes, idle, no OPL4 and no
+  V9990.
+
+It goes into a later test ROM once those close. The probe's P#0 read counts (result bits 3 and 4) will tell how much
+the FPGA boards need it.
+
+## C1 (2026-12-03): round 1's wrong colours (the car, the bottom HUD, the back) fixed; test ROM 29
+
+**The user's report on test ROM 28** (their openMSX, FS-A1GT + gfx9000 + moonsound): the police car's colours and the
+bottom HUD's wrong; the back's colours wrong and changing during the play. Two updates from the user during the step:
+only those colours are checked (RoboCop's green, the arcade's hit flash, is not); the user saw it first in test ROM 28.
+
+**Verified (openMSX, each test ROM as sent, on the product's path: a fresh power-on, the front, START, the story, the
+round's start with the car; every V9990 palette write and line interrupt logged with the beam's line):**
+- Test ROM 22 takes four line interrupts a frame at the car's start (32, 120 the car, 192 the bottom band); test ROMs 23,
+  27 and 28 only two (227 the blank's runs, 27 MID): no car band and no bottom band. Every test ROM's bytes agree: 14-22
+  assemble the car's line as 120 and the light's as 55; 23-28 as 0.
+- **The cause:** TM2A (319849a, first in test ROM 23) wrote `V9_BL_LT: equ V9_IL_LT` and `V9_BL_CAR: equ V9_CAR_IL-1`
+  into build/v9k/game/v9k.inc before the two names are defined there (v9light.py's and v9car.py's equates come further
+  down), and the assembler took them as 0. At the light's and the car's cameras the line interrupt after MID went to
+  line 0, which the next VI replaces: neither their band nor the bottom band ran. So the car kept layer A's free
+  entries (light grey, white), the bottom HUD kept the play's colours (the POWER bar brown) and, at the light's
+  cameras, the light's entries stayed on the far layer below its lines (grey and white buildings, light cyan sky)
+  until the window passed it. Other cameras were right (ED-209's fight: the POWER bar blue).
+- **The user's "first in 28":** test ROMs 23-27 run the same way in openMSX (27's car scene is light grey with the POWER
+  bar brown on the same path); what 28 changed was not this.
+- **Why the checks missed it:** they compared each build with the one before; and tools/v9990screen.py's band renders
+  are not openMSX's picture for TM2A's builds (TM3D's preview notes saw the missing bands and blamed the dump). On test
+  ROM 28's car scene they differ from the palette openMSX holds on each line (tools/v9k/palline.py, rebuilt from every
+  write) by 1,235 pixels (the top HUD among them); palline's picture is the reference for colour verdicts until the
+  renderer's band model is redone.
+
+**The fix (35b2925):** mkv9game.py writes the two lines as numbers (55, 119) and refuses an equate that names one
+defined further down the include; tests/test_v9equ.py checks every equate of v9k.inc that names another as assembled in
+both units that include it (far30, far31), with a negative control; it fails on test ROM 28's build. Test ROM 29
+differs from test ROM 28 in three bytes: the two lines and the ROM's number.
+
+**Checks (test ROM 29's code):**
+- Product path: four line interrupts a frame at the car's start (227, 27, 119, 183), no palette write in the drawn area;
+  palline's picture (openMSX's own palette by line) has the car dark grey with its light bar, the POWER bar blue and the
+  top HUD in its colours, as MAME's frame at the same camera; test ROM 28's has the car light grey and the bar brown.
+- Tick-locked walk (TM3G's FINW form) against test ROM 28's: the logic bytes identical at every tick of both full plays
+  (1,595 ticks each; the third cut by the run's end); the light's band at line 55 and the car's at 119 now run; the
+  only drawn-area palette writes are the round's set-up loads at PC 0173h (the power-on's, as test ROM 27's walk, and the
+  restart's), unchanged code; the bands' writes all in horizontal or vertical blanks.
+- Per pixel against TM3D's per-camera model (the arcade's colours by camera, the build's band lines): the bottom HUD 0
+  wrong pixels in every scene of the walk (the car, the light's 6 cameras, the street, the end at camera 1536) for
+  test ROM 29, 402-473 for test ROM 28 at the car's and the light's cameras (the check catches the fault); the
+  scenery's wrong pixels at the light's cameras fell from 3,982-5,849 to 651-2,752 (the rest equal in both builds at
+  every other camera: the model's top-band lines, see the renderer above). Not verified pixel by pixel for the top HUD
+  and the scenery's top lines: palline's pictures show them right.
+- No key for 110 s from power-on in a new openMSX process: running (the state at 90, 90.5 and 110 s); without the OPL4:
+  round 1 to GAME OVER; the pace on the product path 299 ticks in 10 s (test ROM 28: 299); make test 190 tests OK.
+- Not run: no-V9990 (the code that shows the turbo R's message is byte-identical to test ROM 28's); ED-209's fight and
+  the round's end on the cheat lab (no code they run changed: the bands at their cameras are MID and LOW as before).
+
+## Test ROM 29 sent (2026-12-03, the main thread)
+- **The build:** a fresh clone of 0238c05 builds the same ROM (SHA-256 fe80aec7...4e64); make test: 190 tests OK.
+  Against test ROM 28 the ROM differs in three bytes: 3AD01h (the ROM's number), 78436h (55, the light's line) and
+  78448h (119, the car's line).
+- **The top lines at the light's cameras:** C1's per-camera sheet, drawn with the band renderer, showed the top HUD and
+  the building's top lines in red and blue there. palline (openMSX's own palette by line) on C1's walk dumps shows them
+  right at ticks 30 (the car), 150, 180, 240 and 300 (the light). There every band burst is on time or one line late,
+  and every variant matches the plan. So the red and blue come from the renderer, as C1 found at the car.
+- **The notes:** C1's files, plus the testers' report line "the test number (29)", and the .txt's last line says that a
+  fresh clone of main builds the same ROM. The probe stays probe 4.
+
+## C2 (2026-12-03): the window at round 1's start in the play's colours (the police car, and the HUD); test ROM 30
+
+**The user's report on test ROM 29:** "na abertura da janela (antes do jogo iniciar) o carro ainda continua com as cores
+trocadas. o resto está OK": while the window opens at round 1's start, the police car light grey and white.
+
+**Verified (openMSX, test ROM 29 as sent, the product's path: power-on with random RAM, the front, START, the story,
+READY?, the shutter, the play, with the MoonSound; every P#1 byte, R#14 pointer and R#9 write with the beam's place, every
+V9990 interrupt's entry, and a band dump at each of the 200 VIs from READY?, rendered by tools/v9k/palline.py's actual
+palette by line):**
+- The frames: READY? 73 (no palette write), 12 black, the shutter 58 (8, 12, ... 202 lines open), 3, then the play.
+- Test ROM 29 writes no palette byte from READY? to the play's first frame. v9b_open runs the window with IEV only
+  (TM2D) and V9_HOLD 1, so v9_irq does no line's work, and every line shows the layers' colours: the palette then equals
+  MID's run in every entry.
+- **The cause:** TM3C put the opening in P1 on the play's own layers and palette but kept TM2D's "no runs, no bands"
+  for the shutter, which was meant for test ROM 27's B mode (a picture with its own colours). So the car's band entries
+  (bank 0's 1-15, layer A's 7 and 15) kept the layers' light grey and white. **The HUD had the same fault:** the TIME and
+  the scores grey and the POWER bar brown in the window's last frames. The last shutter frame differs from the play's
+  first frame (the same picture, no index differs) in 3,428 pixels: 1,766 on the car's lines, 974 on lines 0-26, 483
+  below line 188, 207 on lines 27-45. MAME shows the car and the HUD in their colours through the shutter.
+
+**The fix (msx/v9k/v9boot.asm v9b_open):** at READY?'s end the hold is lifted and IEH set with IEV, so every frame of the
+window runs the play's line work (the blank's runs at 227, MID 27, the car 119, LOW 183) and has the play's colours
+on each line. Step 5 no longer clears the HI flag. Line 227 passes during step 5 (its R#9 write is 9 lines later), and
+in the first build the cleared flag left one frame in the last band's colours. Now that interrupt comes at step 5's EI,
+still in the vertical blank. V9_TESTID 30 (test ROM 29's was still 28, so its HUD number showed 28).
+- **Not taken: a band for the car alone,** as the brief asked. In v9_irq it needs about 80 bytes, and the renderer's
+  page-0 code has 4 bytes left below OVL0 (that build failed there). It would also keep the HUD grey and brown in the
+  window, with a jump of 1,600 pixels at the play's first frame.
+
+**Checks (test ROM 30, 989b84cc...75da):**
+- **palline, 200 frames from READY?, against test ROM 29's:**
+  - READY? is identical. The lines still closed stay black, and the open lines per frame are identical in every frame.
+  - The full shutter frames equal test ROM 29's first play frame except for 17 pixels, the HUD's test number.
+  - The play's frames are identical to test ROM 29's except for those 17 pixels.
+  - Every variant matches the plan in all 200 dumps (27 with a band 1-2 lines late; test ROM 29: 21).
+  - The car in the window is as MAME's frames of the round's start: dark grey with its light bar.
+- **paltime:** 0 writes in the drawn area (test ROM 29: 0), all in the blanks. The step 5 frame's blank runs are at lines
+  236-240.
+- **No OPL4, product path with PLAY taken at the first tick:**
+  - Test ROMs 29 and 30 are identical: READY? 22.907, PLAY 25.868, the same PC and ticks at +2 s and +12 s, 299 ticks
+    in 10 s, GAME OVER 40.977, the front 45.073.
+  - tools/v9k/tm2c.tcl takes PLAY at V9_HOLD 0, which now comes at READY?'s end. Its forced death then fell 1.2 s
+    early and never came. tm2c_c2.tcl takes PLAY at the play's first tick.
+- **Tick-locked walk (FINW) against C1's (test ROM 29's code):** the logic bytes are identical at every tick (1,595 +
+  1,595 + 100), and the V9990 and OPL4 accesses are the same.
+- **Open:** play 1's last tick comes 2 frames later than in C1's walk, and play 2's 4 frames later. The walk's plays
+  start without the opening, so a restart's window is the likely place: the bands add about 3 ms a frame to the shutter's
+  work. Not verified. The first window, at round 1's start, keeps every frame.
+- **The rest:**
+  - no key for 110 s from power-on in a new openMSX process: running;
+  - make test: 190 tests OK;
+  - the play's pace: 299 ticks in 10 s, as test ROM 29.
+
+## Test ROM 30 sent (2026-12-03, the main thread)
+- **The build:** a fresh clone of 7428603 builds the same ROM (SHA-256 989b84cc...75da); make test: 190 tests OK.
+- **C2's open item** was the walk's plays ending 2 and 4 frames later than test ROM 29's. The main thread compared
+  each tick's time in C1's walk and C2's (tb.txt):
+  - Verified: neither walk has a window inside its plays. The only long gap is the play's start: 3,120.6 ms in test
+    ROM 29 against 3,120.7 in test ROM 30 in play 1, and 0.7 ms longer in play 2.
+  - Verified: no tick takes a whole frame more in test ROM 30. The largest single difference is 13 ms, and test ROM
+    30 is the faster build there. The offset builds up in sub-frame steps between ticks 399 and 568.
+  - Verified, on the product path without the OPL4: READY?, PLAY, GAME OVER and the front come at the same times in
+    both builds, and the pace is 299 ticks in 10 s in both.
+  - Inference: the logic runs back to back in that stretch, and it starts from the play's sub-millisecond difference
+    in phase. It is not a window, and the logic bytes are identical at every tick.
+- **The notes:** C2's files; the .txt's last line says that a fresh clone of main builds the same ROM. The probe stays
+  probe 4.

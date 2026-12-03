@@ -128,6 +128,24 @@ def enemy_ents(prog, at, facing, obj_pal, gun_at=None):
     return [(f, dy, dx, code, pal, pcs[k][3]) for k, (f, dy, dx, code, pal) in enumerate(ent)]
 
 
+def fwd_refs(inc):
+    """(C1) Refuse an equate that names one defined further down the include: the assembler takes such a name as 0
+    (K4m's G_GND, C1's V9_BL_LT and V9_BL_CAR)."""
+    at = {}
+    for i, ln in enumerate(inc):
+        m = re.match(r"^(\w+):\s+equ\s", ln)
+        if m:
+            at.setdefault(m.group(1), i)
+    bad = []
+    for i, ln in enumerate(inc):
+        m = re.match(r"^(\w+):\s+equ\s+([^;]*)", ln)
+        if m:
+            for name in re.findall(r"\b[A-Za-z_]\w*\b", m.group(2)):
+                if at.get(name, -1) > i:
+                    bad.append(f"{m.group(1)} names {name}, defined further down")
+    assert not bad, "v9k.inc: " + "; ".join(bad)
+
+
 def main(argv):
     if len(argv) != 6:
         sys.exit(__doc__)
@@ -685,7 +703,11 @@ def main(argv):
     assert [r[:2] + [len(r[2])] for r in swaps["lt"][:2]] == [[1, 10, 1], [1, 13, 2]], swaps["lt"]
     tm2a_eq = [f"V9_LT_S1: equ {3 + 3 * (10 - 3)}", f"V9_LT_D1: equ {lt0 + 3}", "V9_LT_N1: equ 3",
                "V9_BANDN: equ 3", "V9_BANDD: equ 3", "V9_BANDW: equ 64", "V9_IL_BLK: equ 227", "V9_BL_MID: equ 27",
-               "V9_BL_LT: equ V9_IL_LT", "V9_BL_CAR: equ V9_CAR_IL-1", "V9_BL_LOW: equ 183"]
+               f"V9_BL_LT: equ {int(lt_eq['V9_IL_LT'])}", f"V9_BL_CAR: equ {int(car_eq['CAR_IL']) - 1}",
+               "V9_BL_LOW: equ 183"]
+    # (C1) the light's and the car's band lines as numbers: TM2A's "V9_BL_LT: equ V9_IL_LT" and "V9_BL_CAR: equ
+    # V9_CAR_IL-1" named equates defined further down this include, and the assembler took them as 0 (test ROMs 23-28:
+    # the light's and the car's line interrupts at line 0, so neither band nor the bottom band ran at their cameras)
     assert lab["GLYPH"] - lab["SW_BLANK"] <= 0x3C00 - 0x3A80, "the swaps' runs pass SWRAM (3A80h-3BFFh)"
     blk = bytearray([len(blocks)])
     for row, col, x, y in blocks:
@@ -910,6 +932,7 @@ def main(argv):
     for st in out.glob("v9c*.bin"):                # (K3p) no stale blob past this build's
         if int(st.stem[3:]) > len(cblobs):
             st.unlink()
+    fwd_refs(inc)
     (out / "v9k.inc").write_text("\n".join(inc) + "\n")
     info.update(cells=ncell, records=len(recs), pictures=len(en_tab) + len(robo_tab) + len(body_tab),
                 head_bytes=len(v9h), patterns_cols_bytes=len(v9p), cell_bytes=128 * ncell, blocks=blocks,
