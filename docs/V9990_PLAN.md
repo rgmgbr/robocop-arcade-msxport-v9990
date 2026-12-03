@@ -2389,3 +2389,49 @@ new vs nopl: 46 pictures identical, 108 differ, 10 dumps in one run only; R#6 (d
 
 Test ROM 28 notes: the explosion and the back layer's scroll in "New since test 27", READY?'s 1.8 s out of "Known
 missing or wrong", the script's first line says test ROM 28. The main thread reviews them.
+
+## TM3G (2026-12-03): the front in P1 kept on a branch, TM3F's open checks, test ROM 28 as TM3F built it
+
+Test ROM 28 stays TM3F's build (bee949d's code, rebuilt bit for bit at f82818d). The front in P1 is on branch tm3g-p1
+(6aa24ac) and is not in test ROM 28: its runs showed two faults that are still open.
+
+Verified:
+- P1's command coordinates: X bit 9 picks the layer (x 0-255: layer A's pattern lines; 512-767: layer B's) and bit 8 is
+  not used. openMSX's V9990CmdEngine (V9990P1::addressOf: `(x & 0x200) << 9`) and an FPGA clone's blitter (address
+  {X[9], Y[10:0], X[7:3], 00}) agree. tm3g-p1's first build took x 256-511 for layer B, so its fills landed in layer A
+  (a fill meant for 7EF80h was found at 3EF80h). Fixed on the branch.
+- openMSX's command timing in P1 (V9990CmdEngine.cc, LMMV_TIMING and LMMM_TIMING, display on, sprites off): 25 and 52
+  clocks of 42.95 MHz a pixel, against B1's 6 and 9 at 4 bpp. The story's page clears (LMMV 256 x 212: 31.6 ms against
+  7.6 ms) and its picture copies take 4 to 6 times as long. In tm3g-p1's run the title came up at the draft's frame
+  (10.484 s) and the story's pictures matched, but its transitions at 18.0, 20.0-20.5 and 23.0 s showed later and the
+  front ended 200 ms late (READY 28.129 s against 27.929 s). The play matched once aligned (PACE 299 ticks in 10 s).
+- The cursor (the name entry and the high-score table, msx/far3.asm bp_rows): its first call on a line (bp_curon
+  straight after `ld (STY_X),a`) comes with A = STY_X, not 0, so it writes the saved rows back before saving any. The
+  V9938 path writes BP_SAVE's RAM bytes (0 at first). tm3g-p1's LMMM path copies line 1552's power-on bytes instead:
+  34 bytes of noise on the high-score page, at 5 cursor places.
+
+To finish the front in P1 (a later step):
+- the cursor: a save area that is 0 from power-on and that the play never writes (line 1552 is in the sprite cache),
+  written back first just as the V9938 path does;
+- the story's timing: the slower commands must not move a picture. One way to measure first: a page being shown that is
+  cleared whole could be cleared with the display off (both show only the backdrop, entry 0). Else the user decides
+  whether the later transitions are acceptable.
+
+Item 2, layer A's scroll in the play: it stays at Y 292 (rows 36-62). The opening's view of D holds layer A's rows 0-26
+while the play's rows are filled, so the play's rows cannot start under row 32 unless the opening's view moves to 256 or
+more (TM3F, 79c6558). The front in P1 also uses rows 0-53 of layer A.
+
+TM3F's open checks, on test ROM 28:
+- paltime (100 s, the same walk, seed 41): test ROM 28 and test ROM 27 alike. 314 writes in the drawn area, all from
+  BPD_DE+356 at 7.4446 s (the power-on palette, as the display goes off), by display line 0:49, 1:46, 2:48, 3:46, 4:47,
+  5:10, 260:21, 261:47 in both. No palette write on a picture line that 27 does not make. The rest: near 04E9 (8,078
+  against 7,966) and near 04ED (4,103 against 3,927), all in the blanks (test ROM 28's walk has 63 more frames with
+  writes: READY? is 35 frames shorter).
+- The opening and GAME OVER against test ROM 27, aligned at READY?'s end (tools/v9k/tm2c.tcl ::tc_shift): the front is
+  identical and so is every GAME OVER picture. The play's pictures differ by 12-37 pixels (inference: the test number on
+  the screen), and by 1,437 and 436 at 32.5 and 33.5 s (the crates' explosion, TM3F).
+- OPL4: from power-on to round 1, the same accesses on each port (143,017 writes). Round 1's first 60 s: 12,966 writes
+  against 12,946, on the same ports, 98 % alike in order (inference: test ROM 28's play starts 35 frames earlier).
+- Pace (the walk, 40-60 s): 26.75 ticks and 26.70 pictures a second (test ROM 27: 26.10 ticks).
+- Idle: 110 s with no key from power-on, in a new openMSX process: IM 2, SP CF9B-CFC1, 109 pictures, no tick.
+- make test: pass.
