@@ -150,6 +150,9 @@ xet1:
         jr nz,xet2
         dec (hl)
 xet2:                           ; then the crates' explosion before the grenades: ed_tick runs gn_tick before bm_tick,
+        if V9K                  ; (TM3F: none in the V9990 edition, whose bm_tick takes a request and steps it alone,
+        ret                     ; msx/boom.asm)
+        endif
         ld a,(ED_PH)            ; and a grenade that moves takes each tick's free job, so while the bald thrower's
         or a                    ; grenades flew a grenade's own explosion (bm_reqc) waited unshown 126 ticks and more
         ret nz                  ; on map 1 (F7t3g's lab; F7t3f's kill lab on map 4: a step kept 200 ticks). (Its
