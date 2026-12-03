@@ -144,8 +144,8 @@ et_wait:                        ; the camera at the map's end: its arrival count
         or a
         sbc hl,de
         ret c
-        if V9K                  ; (K4i, K4j) the backlog first (msx/v9k/v9gate.asm v9g_edwait): its arrival waits while a
-        ld a,FAR30_BANK         ; queue holds an enemy or a street walker is on the street (map 1's gate), G_EDCAP at most
+        if V9K                  ; (K4i, K4j) the backlog first (msx/v9k/v9gate.asm v9g_edwait): its arrival waits while the
+        ld a,FAR30_BANK         ; street's queue holds an enemy or a walker is on the street (map 1's gate), G_EDCAP at most
         ld hl,g_edwf
         call fx_far
         ret nc
