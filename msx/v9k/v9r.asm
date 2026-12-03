@@ -84,28 +84,10 @@ wadr_i:                         ; the same, interrupts left as they are (the int
         ret
 
 ; --- set-up
-v9_init:                        ; power-on (interrupts off): P1, the palettes, map 1's patterns, the display off
-        xor a                   ; (K4c) cell_send uploads the sprites' cells (no remap)
-        ld (rmph),a
-        call hy_zero            ; (K4d) the crowds' counts from power-on
-        ld a,2
-        out (V9_SYS),a
-        xor a
-        out (V9_SYS),a
-        out (06Fh),a            ; (RH2, F3) P#F 0: a Video9000-type board (the V9990 with a superimposer) shows the
-                                ; V9990 alone (its reset value 10h shows the V99x8's); a GFX9000-type board ignores it
-        ld hl,NSWAP             ; the nibble swap table
-        xor a
-vin1:   ld c,a
-        rrca
-        rrca
-        rrca
-        rrca
-        ld (hl),a
-        inc l
-        ld a,c
-        inc a
-        jr nz,vin1
+v9_init:                        ; power-on (interrupts off): P1, the palettes, map 1's patterns, the display off. (TM3B)
+        xor a                   ; The soft reset (P#7, at power-on only), P#F 0 and the nibble swap table come first, from
+        ld (rmph),a             ; msx/v9k/v9boot.asm vb_init (the renderer's room). (K4c) cell_send uploads the sprites'
+        call hy_zero            ; cells (no remap). (K4d) the crowds' counts from power-on
         call v9_stop
         ld hl,rg_p1
         ld a,6
@@ -116,9 +98,13 @@ vin1:   ld c,a
         ld (cur8),a
         ld a,HEAD
         call map8
-        ld hl,08000h+V9_PAL-2   ; (TM2A) the round's palette (a run: R#14 0, 192 bytes) in the lines' horizontal blanks
-        ld b,1                  ; (bandw; P1's timing set above)
-        call bw_run
+        ld a,14                 ; (TM3B) the round's palette: 192 bytes from R#14 0 at once with the display off (rg_p1),
+        out (V9_SEL),a          ; as the reference game loads its palette at power-on (TM3A), not 3 bytes a line in the
+        xor a                   ; horizontal blanks (TM2A's bw_run)
+        out (V9_REG),a
+        ld hl,08000h+V9_PAL
+        ld bc,192*256+V9_PALP
+        otir
         ld hl,08000h+V9_SW_BLANK        ; the swaps' runs into RAM (the interrupt maps no bank)
         ld de,SWRAM
         ld bc,V9_GLYPH-V9_SW_BLANK
@@ -269,6 +255,7 @@ vr1:    push af
         out (V9_SEL),a          ; it (MAME on the port's keys: ticks 0-1 black, the street from tick 2), where the
         ld a,002h               ; V9990 showed the bare street for about 2.3 s (T13); the backdrop black meanwhile
         out (V9_REG),a          ; (R#15: bank 1's entry 1, black in every band; bank 0's entry 0 is a grey)
+        ld (v9_r8),a            ; (TM3B) R#8 as written: v9_irq writes R#8 and R#15 only when they change
         ld a,15
         out (V9_SEL),a
         ld a,17
@@ -738,15 +725,24 @@ vq_s:   ld hl,(v9_frames)
         ld a,(V9_HOLD)          ; (K10a) the round's opening (msx/v9k/v9boot.asm v9b_open): the display kept off
         or a
         jr nz,vq_nd
-        ld a,8                  ; (K3p) the display on from the round's first picture (R#8 and R#15 each picture)
+        ld hl,v9_r8             ; (K3p) the display on from the round's first picture. (TM3B) R#8 and R#15 written only
+        ld a,082h               ; when they change, as the reference game (TM3A #10): v9_r8 and v9_r15 (TM1: kept in RAM
+        cp (hl)                 ; for v9b_open) hold what v9_round, msx/v9k/v9boot.asm v9b_open's end and this code wrote
+        jr z,vq_r15
+        ld (hl),a
+        ld a,8
         out (V9_SEL),a
-        ld a,082h
+        ld a,(hl)
         out (V9_REG),a
+vq_r15: dec hl                  ; (v9_r15: v9_r8 - 1)
+        ld a,(hl)
+        or a
+        jr z,vq_nd
         ld a,15
         out (V9_SEL),a
         xor a
         out (V9_REG),a
-        ld (v9_r15),a           ; (TM1) R#15 kept in RAM (v9b_open)
+        ld (hl),a
 vq_nd:
         ld a,3
         ld de,0FE00h
