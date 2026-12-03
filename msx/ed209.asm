@@ -144,6 +144,12 @@ et_wait:                        ; the camera at the map's end: its arrival count
         or a
         sbc hl,de
         ret c
+        if V9K                  ; (K4i) the street's backlog first (msx/v9k/v9gate.asm v9g_edwait): its arrival waits while
+        ld a,FAR30_BANK         ; the street's queue holds an enemy or a street walker is in a slot (map 1's gate)
+        ld hl,g_edwf
+        call fx_far
+        ret nc
+        endif
         ld a,1
         ld (ED_PH),a
         ld a,MQ_FADE            ; (task_01's fade of the stage's tune, $C2-$DE)

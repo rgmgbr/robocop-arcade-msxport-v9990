@@ -33,12 +33,18 @@
 ;   come as its top rows and smoke leave room. The rest of the never-held list grows a line by little: the police car
 ;   and the crates are props ((b) or (c) as before), the crates' explosion is 3 a line at most in place of its crate,
 ;   his shots 3 at most on his gun's line (within the margins); map 1 has no hostage.
+; - (K4i) The round's opening (V9_HOLD: msx/game.asm till msx/v9k/v9boot.asm v9b_open's end): no picture of the round
+;   yet (the renderer's counts are the last round's, or power-on RAM's) and nothing on the window but what comes now: the
+;   heads come, as the arcade's first group does at its first tick. ED-209 waits for the street's backlog (v9g_edwait,
+;   msx/ed209.asm et_wait): the street's queue keeps its room only from ED_PH 1, so its walkers come before the fight, as
+;   in the arcade (MAME: no street thug in the fight). The street's margin is G_MARGIN_W (K4i's runs: docs/V9990_PLAN.md).
 ; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
 ;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
 
 G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
 G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
-G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
+G_MARGIN_W: equ 2               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
+                                ; (K4f 6; K4i: each hold of test ROM 24 let in at once, the same keys, passed no line over 16)
 
 ; --- the gate (msx/enemies.asm g_hook, spt_q): C = a slot's queue (0 the street's, 1 up high, 2-6 the field slots'), its head
 ; waiting for a free slot: CY it comes now, NC it waits (BC spent: g_hook keeps them; IX, IY kept; 8000h's bank kept)
@@ -51,6 +57,10 @@ v9g_gate:
         ret
 gg_on:  ld a,1
         ld (g_on),a
+        ld a,(V9_HOLD)          ; (K4i) the round's opening: no picture of the round yet, nothing on the window: it comes
+        or a
+        scf
+        ret nz
         push ix
         push iy
         ld a,(sh_8)
@@ -797,11 +807,14 @@ G_OBJI:   equ OBJT+2*OB_MAX     ; the objects' ids (msx/v9k/v9ovf.asm OBJI, 30C0
         endif
 
 g_edon: ld a,(ED_PH)            ; CY: ED-209's room is kept (map 1's gate): ED_PH 1-2, or 0 with the camera at CAM_MAX
-        cp 3
-        ret nc                  ; (3, 4: gone, the stage's clear)
+        cp 3                    ; for the queues but the street's (K4i: ED-209 waits for the street's backlog there,
+        ret nc                  ; v9g_edwait) (3, 4: gone, the stage's clear)
         or a
         scf
         ret nz
+        ld a,(g_q)
+        or a
+        ret z                   ; (the street's: NC)
         ld hl,(cam_x)           ; (0: not come yet: from the camera it comes at, msx/ed209.asm et_wait)
         ld de,CAM_MAX
         or a
@@ -971,6 +984,8 @@ v9g_more:
         ld a,(g_cert)
         rrca
         jr nc,gm_nz
+        xor a                   ; (the street's)
+        ld (g_q),a
         call g_edon
         jr nc,gm_nz
 gm0:    xor a
@@ -1011,4 +1026,110 @@ gm0:    xor a
 gm_z:   xor a
         ret
 gm_nz:  or 1
+        ret
+
+; --- (K4i) ED-209's arrival (msx/ed209.asm et_wait, through fx_far, the camera at CAM_MAX): CY it comes now. On a map
+; with the gate, the street's backlog comes first, as in the arcade (MAME's fight, K4h: no street thug in it; the walkers
+; our gate held came later than the arcade's): it waits while the street's queue holds an enemy or a street walker ($2B,
+; $01, $1D: standing, dying or lying) is on the street's level on the window (its feet below window line 128, its x
+; within 32 px of the view: a walker up on a ledge or far off the view never ends the wait, K4i's first try stood at
+; CAM_MAX for good); then its room is kept (g_edon) and no street walker comes into its fight. The street's walkers
+; come to RoboCop at the map's end and die (or he does): the wait ends with them.
+v9g_edwait:
+        call g_map
+        ccf
+        ret c                   ; (no gate: at once)
+        ld a,(sp_q)             ; (the street's queue: its count)
+        or a
+        ret nz
+        push ix
+        ld ix,sl_blk
+        ld b,2
+        call gw_run
+        jr nc,gw9
+        ld ix,fo_blk
+        ld b,FO_N
+        call gw_run
+        jr nc,gw9
+        ld a,(st_map)
+        cp 1
+        scf
+        jr nz,gw9
+        ld ix,XS_B1
+        ld b,XS_NA
+        call gw_run
+        if XS_NA < XS_N1
+        jr nc,gw9
+        ld ix,XS_BB
+        ld b,XS_N1-XS_NA
+        call gw_run
+        endif
+gw9:    pop ix
+        ret
+gw_run: ld a,(ix+0)             ; B slots from IX: NC at a street walker's on the street's level on the window
+        or a
+        jr z,gw_n
+        ld a,(ix+en_type-en_on)
+        cp 02Bh
+        jr z,gw1
+        cp 001h
+        jr z,gw1
+        cp 01Dh
+        jr nz,gw_n
+gw1:    ld l,(ix+en_y-en_on)    ; (its feet on window line 128 or lower)
+        ld h,(ix+en_y-en_on+1)
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        jr c,gw_n
+        ld de,128
+        sbc hl,de
+        jr c,gw_n
+        ld l,(ix+en_x-en_on)    ; (its x from 32 px left of the view to 32 px right of it)
+        ld h,(ix+en_x-en_on+1)
+        ld de,(camxw)
+        or a
+        sbc hl,de
+        ld de,32
+        add hl,de
+        ld de,256+64
+        or a
+        sbc hl,de
+        ccf
+        ret nc
+gw_n:   ld de,SL_LEN
+        add ix,de
+        djnz gw_run
+        scf
+        ret
+
+; --- (K4i) the bike's record taken on a gated map (msx/enemies.asm sq_bike, through fx_far): at the street queue's head,
+; the walkers waiting there kept behind it (msx/bike.asm sq_head drops them: test ROM 24's held walkers were left out
+; there, K4i). CY done; NC the queue full (sq_head as before). It is never held (g_never): it comes at once.
+v9g_bike:
+        ld hl,sp_q
+        ld a,(hl)
+        cp SP_WAIT
+        ret nc
+        inc (hl)
+        inc hl
+        ld a,(hl)
+        dec a
+        and SP_WAIT-1
+        ld (hl),a
+        inc hl
+        ld e,a
+        ld d,0
+        add hl,de
+        ld a,(sp_idx)
+        dec a
+        ld (hl),a
+        ld a,e
+        ld c,0
+        call spc_of
+        ld de,(cam_x)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        scf
         ret

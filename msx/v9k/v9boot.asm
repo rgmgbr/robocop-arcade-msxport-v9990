@@ -27,6 +27,8 @@
         jp v9g_gate             ; FAR_AT+18 (K4f: msx/equ.inc g_gatef; msx/v9k/v9gate.asm, the crowd gate, from msx/enemies.asm g_hook)
         jp v9g_more             ; FAR_AT+21 (K4f: msx/equ.inc g_moref; tk_more on the V9990, msx/frame.asm)
         jp v9b_fblk             ; FAR_AT+24 (TM2D: msx/far3.asm x_front, the front's black palette, through fx_far)
+        jp v9g_edwait           ; FAR_AT+27 (K4i: msx/equ.inc g_edwf; msx/ed209.asm et_wait, ED-209 after the street's backlog)
+        jp v9g_bike             ; FAR_AT+30 (K4i: msx/equ.inc g_bikef; msx/enemies.asm sq_bike, no walker dropped for the bike)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
