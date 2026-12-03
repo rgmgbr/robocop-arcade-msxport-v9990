@@ -574,10 +574,21 @@ x_bt_entry:
         call bt_gl
         call be_cell
         ld hl,vbl_count         ; (F13c) the display on right after a VBL, never mid-frame (INT2's raster log: line
-        ld a,(hl)               ; 89 of the Expert's first frame). The VBL is counted by be_due, be_vbl kept
+        if V9K                  ; 89 of the Expert's first frame). The VBL is counted by be_due, be_vbl kept
+        ld a,(be_vbl)           ; (TM3J) at be_vbl's next VBL, the B1 draft's: P1's drawing of the two cells above
+        cp (hl)                 ; may end just after it (2.4 ms later than the draft's in openMSX). Then the display
+        jr z,q15_bdo1           ; comes on at once while the V9990 is still in that VBL's vertical non-display
+        in a,(065h)             ; period (P#5 bit 6, VR: no picture line shown yet), else at the next VBL (on a
+        and 040h                ; slower chip; and on one whose VR never shows); the entry's tune and its frames
+        jr nz,q15_bdo2          ; then start at the draft's VBLs
+        ld a,(hl)
+        else
+        ld a,(hl)
+        endif
 q15_bdo1:
         cp (hl)
         jr z,q15_bdo1
+q15_bdo2:
         ld bc,06201h            ; the display on
         v_wrreg
         if BT_TUNE
