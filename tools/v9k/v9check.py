@@ -35,7 +35,10 @@ def equates(path):
         m = re.match(r"(\w+):\s+equ\s+(\S+)", line)
         if m:
             v = m.group(2)
-            e[m.group(1)] = int(v[:-1], 16) if v.endswith("h") else int(v)
+            try:
+                e[m.group(1)] = int(v[:-1], 16) if v.endswith("h") else int(v)
+            except ValueError:          # (TM2A) an equate of another's name (V9_BL_LT: equ V9_IL_LT): not needed here
+                continue
     return e
 
 
