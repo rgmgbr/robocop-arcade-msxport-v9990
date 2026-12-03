@@ -2132,3 +2132,70 @@ R#13 switches and moving HUD pieces into the layers do not change the count.
 - **The bands:** the user's choice, against the testers' reports on test ROM 24's horizontal-blank writes.
 - **The pace without the bands:** about B1's 29.64 and 29.08 pictures a second (TM2A, TM2E). The logic ticks do not
   change.
+
+### TM3B (2026-12-03): the reference game's ways where nothing seen or heard changes (TM3A's plan A); test ROM 27
+
+- **Code (branch tm3b):**
+  - **#5, the soft reset at power-on only:** msx/v9k/v9boot.asm vb_init takes A (1 from v9b_boot's power-on path, 0 from
+    v9b_fend: the front's end after the story, after each GAME OVER and after round 1's end). With 0 it writes no P#7: a
+    command still running ends first (P#5 CE, capped at 65,536 reads), then v9_init's R#6-R#28 (rg_p1) rewrite the
+    state with the display off. P#F 0 and the nibble table moved from v9_init to vb_init (the renderer had 2 bytes
+    below OVL0; 5 now).
+  - **TM2C's rule, now:** the power-on reset is the only one; vb_init reads entry 48 after v9_init at both calls; with
+    no later reset tiny9990's read entry stays 48 (the second read reads the same entry).
+  - **#11:** msx/opl4/player.asm wv_w calls wv_bz before each of its two accesses: C4h bits 1-0 polled clear (op_s4),
+    okc2's deadline (200 counts of the system timer, 782 us); past it op_fix is set (fixed waits from then on, as
+    oi_bz). The FM writes unchanged.
+  - **#10:** v9_irq writes R#8 only when v9_r8 (VARS9+47, new; v9_round stores 02h, v9b_open's end 82h) is not 82h, and
+    R#15 only when v9_r15 is not 0.
+  - **v9_init's palette:** 192 bytes by OTIR from R#14 0 right after rg_p1 (the display off), not bw_run's 3 a line.
+  - **#7:** no read replaced (below).
+- **The method:** tick-locked walks (SP/tm3b_work/go.tcl; tools/v9k/tm3b): K4f's runs (seed 41, FS-A1GT + gfx9000 +
+  moonsound, START at 10 s), but in the play each tick's input is set at msx/input.asm ri3 from the tick's number
+  (right, right+fire every 6 ticks, a jump every 25th), so a build whose timing moves sees the same keys at the same
+  ticks; every V9990/OPL4 access logged (tm3a_io.tcl); a V9990 frame (rg_dump9, its bands) after the upload of each
+  picture whose tick is a multiple of 30; the logic's bytes E020h-E03Fh each tick. Test ROM 26 (e1cb5e1d) against
+  TM3B's lab (V9_TESTID 26, 1711353d); test ROM 27 differs from that lab in 4 bytes (banks 29 and 59: the number).
+- **V [TM3B], the play identical:** the walk (200 s: three plays, two GAME OVERs, two restarts) and the cheat lab
+  (CHEAT=1 INVULN=1, 300 s: round 1's end twice, three plays): every play starts at the same moment in both builds;
+  ticks 1595/1595/56 and 2392/2392/1739, the logic's bytes identical at every tick; 95 and 193 frames rendered
+  (tools/v9990screen.py, bands included) all identical. The raw dumps differ only in sprite cells not on the picture
+  (2-17 bytes: the next picture's cells being sent) and once R#0-R#1 (the write address).
+- **V [TM3B], the sound:** from the first play on, each of the 206 OPL4 data registers' write sequence identical
+  (values and order). Before the play one note more in FM A4h/B4h at 26.0 s (the walk's first keys in the story: the
+  title tune's phase, I below).
+- **V [TM3B], the new ways (io.txt):** P#7 written at 7.44 s only (test ROM 26: also at each front's end, 38.28,
+  116.27, 194.05 s); R#8 never written by v9_irq in play (test ROM 26: 3,245 times), R#15 once a play (3,245); the
+  palette's set-up load 192 bytes at once from v9_init's OTIR with the display off, 441 of its 768 writes (4 loads) in
+  the picture's period, as the reference game's power-on load (142 of 624 there); every play palette write in a blank
+  (0 in the picture, as test ROM 26); 960 wave accesses from wv_w in the walk (1,620 in the lab), each after a C4h read
+  with BUSY and LD clear.
+- **V [TM3B], the OPL4 poll's cost:** a phrase's key-off to key-on 547 us mean in test ROM 26, 823 us now (+276 us
+  mean, +368 most: about 27 us a polled access in openMSX, the code read from the ROM); 80 phrases in 200 s (0.007 a
+  frame), so about 2 us a frame on average and 0.37 ms in a frame with a phrase.
+- **V [TM3B], the forced BUSY** (op_s4 and okc2 forced to 03h, tools/opl4/oplforce.py; 110 s): the play went on; its
+  23 wave registers' and 183 FM registers' sequences equal the normal run's over the same span.
+- **V [TM3B], the front** (tools/v9k/tm2c.tcl, game mode, + moonsound): 76 pictures identical, 9 differ (d013.0-d017.5,
+  28-46 pixels): the high-score table's and the story's typing one character ahead, the same text. START 15.000,
+  READY 27.919, PLAY 30.940 s and PACE 300 in both. **I:** the power-on set-up is about 3.8 ms shorter (the palette at
+  once), so the front can start a V9990 frame earlier; its typing then leads by a frame until START. The old run's
+  forced death did not end its game (as TM2F's N2), so GAME OVER's dumps exist in the new run only; GAME OVER's path is
+  covered by the walks.
+- **V [TM3B], idle** (a fresh session, test ROM 27, no key 110 s): S 90.00 IM 2 SP CF9B, S 90.50 IM 2 SP CFA3. The
+  OPL4 at 110 s: FM registers 111 non-zero, wave registers 58, 1 keyed on. No OPL4 (FS-A1GT + gfx9000): PACE 299, GAME
+  OVER at 41.0 s. No V9990 (FS-A1GT): "NO V9990 (GFX9000) FOUND AT I/O 60H. THIS EDITION NEEDS AN MSX TURBO R WITH A
+  V9990."
+- **V [TM3B], the pace** (k4f_log.py on the walks): 55-68 s 28.92 pictures and 28.85 ticks a second, 80-98 s 27.50 and
+  27.44, 135-150 s 28.87 and 28.87, in both builds.
+- **#7, for TM3C (no read replaced):** none has a RAM/ROM source or a VDP copy giving every picture the same:
+  - the front (msx/far3.asm through msx/v9k/v9front.asm fv_inird, 24,360 reads in a walk): td_row reads the picture's
+    row under a line of text to merge the glyphs' pixels (an LMMM with TP from an off-screen strip could do it);
+    bp_rows keeps the 8 bytes under the story's cursor (an LMMM copy could keep them);
+  - the opening's compositor (msx/v9k/v9comp.asm, 1,000 + 41,472 + 325,632 + 23,040 reads a round): the sprite table
+    (SATBUF holds it, but in V9_SEG while VO_SEG is in page 0), the name rows, the patterns' lines and the sprites' cells
+    of the P1 picture, only in VRAM whole; 4-bit P1 data into 8-bit B lines is no LMMM's work. Gone when the opening
+    shows P1 itself (TM3C).
+  - the detection's 2 reads stay (the reference's way).
+- **Test ROM 27:** V9_TESTID 27, `make rom TAG=27`, `make test` (187 tests OK, 16 skipped);
+  ROBOCOP_ARCADE_V9990_test27.ROM SHA-256 24e26524aea9fa8afe19bacb0667499d30a1fef119a47efa688dce84d533add4; its 4 files in
+  the clone's build/msx, "New since test 26" in the notes (for the main thread's review).
