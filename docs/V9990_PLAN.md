@@ -2062,8 +2062,8 @@ oplpoll.py, palcount.py).
 - O1, test ROM 26 with K4f's walk (100 s): power-on, the front, the opening, the car's, the light's and the street's
   cameras, ED-209's fight, GAME OVER's switch.
 - O2, test ROM 26 with no key (75 s).
-- REF, the reference game (110 s): power-on, its title and attract, its play. Its play is recognised by the accesses,
-  not by a picture.
+- REF, the reference game (110 s): power-on, its title and attract, its play (its V9990 dump at 109 s shows it;
+  rendered in the scratchpad only).
 - Not traced: our name entry (the front's code).
 
 **V [TM3A], the reference game:**
