@@ -43,8 +43,10 @@
 
 G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
 G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
-G_MARGIN_W: equ 2               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
-                                ; (K4f 6; K4i: each hold of test ROM 24 let in at once, the same keys, passed no line over 16)
+G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
+                                ; (K4f's 6 kept: K4i's runs with 2 let a line reach 19-20 after an entry at 14 or less, a
+                                ; rise of 6, though each hold of test ROM 24 let in alone passed no line over 16)
+G_EDCAP:  equ 200               ; (K4i) the most ticks ED-209 waits for the street's backlog (about 7 s)
 G_MARGIN_B: equ 6               ; (K4i) the street's while the bike ($05) is on the street or about to come, or an explosion
                                 ; ($0E) is: the bike is never held, 5 a line, and the walkers sq_head dropped before K4i now
                                 ; wait behind it (K4i's runs with 2 there: 17-19 a line at the user's spot, camera 621)
@@ -1056,6 +1058,12 @@ v9g_edwait:
         call g_map
         ccf
         ret c                   ; (no gate: at once)
+        ld hl,ED_PH+2           ; (K4i) the wait's ticks: ed_cnt's high byte (msx/ed209.asm), unused before ED_PH 1, whose
+        inc (hl)                ; start clears the word. In the cheat lab's 300-s walks a walker lived on beside the
+        ld a,(hl)               ; invulnerable RoboCop and ED-209 never came: after G_EDCAP ticks it comes anyway, and
+        cp G_EDCAP              ; what still waits then waits through the fight, as before K4i
+        ccf
+        ret c
         ld a,(sp_q)             ; (the street's queue: its count)
         or a
         ret nz
