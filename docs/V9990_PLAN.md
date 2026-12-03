@@ -2327,3 +2327,65 @@ PowerGraph's wrong layer B (inferred, no board here): a core that drops bit 8 of
 reference ROM keeps both scroll Ys under 256 with layer B's patterns at 40000h the same way. Proposed fix (not done:
 the scroll writes belong to the bands): the play's names at rows 4-30 (ROW0 4, V9_SCROLL_Y 36 in
 tools/v9k/mkv9game.py and mkv9view), R#18 and R#22 bit 0 then 0, and the opening's lines moved with them.
+
+### TM3F (2026-12-03): the crates' explosion by ticks, layer B's scroll under 256, test ROM 28
+
+Branch tm3f (from tm3c 18ed9b7): 9895e3f (the explosion), 79c6558 (layer B's scroll), then this ledger. Test ROM 28:
+SHA-256 50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7 (the clone's build/msx, 4 files; not sent). Runs: SP/tm3f_work.
+
+1. The crates' explosion: cause verified, fixed, proved at two timings
+- Cause: msx/boom.asm bm_tick took a request only with the crate's cells' V9958 job done (cr_jk 0) and no V9958 job
+  running (ed_job), and ended only after its V9958 job's steps (ed_feed: a command a pump call, the VDP idle): paced by
+  the V9958 and the pump, not by ticks. Logged every tick (E020h-E03Fh, D620h-D67Fh, E9F8h-E9FFh; walk.tcl): with the
+  same logic, test ROM 27 and TM3C's draft start the second crate's explosion at tick 569 (break 558), TM3C's code
+  with READY? at 108 frames at 565; the first crate's at 457 (break 450).
+- TM3C's other differences follow: the crowd gate counts the explosion's sprites, so a thug waited 128 ticks, not 129
+  (k4f_log H), and from there the thugs and a window gunman's bullet differ. TM3C's "pickup" at 600-660 is a thug; its
+  22 pixels from 780 are that bullet. No pickup appears in these walks (no lower crate is broken).
+- TM3C's final draft (READY? 73) matches test ROM 27 in openMSX (94 of 94 dumps) by chance; on a real machine the start
+  moves with the timing (test ROMs 26-28 alike).
+- Fix (9895e3f, V9990 edition only): bm_tick takes a request at once and steps it by the ticks alone (no V9958 job, no
+  wait); x_edt16 takes none. Its first picture is the break's tick (450, 558), then pictures 2-6 two ticks each, as
+  obj_0e. The arcade's begins as the crate breaks, with its flash (docs/ARCADE_ANALYSIS.md); not checked against MAME
+  frame by frame.
+- Proof, READY? at 73 and at 108 frames: the explosion's state identical every tick; the gate's holds identical; every
+  dump showing its own tick (the renderer's tick, .v9vars bytes 2, 6, 32) identical, 90 of 90. The other 4 caught the
+  next tick's picture (108's 480 is 481, 73's 600 is 601). A renderer-delay build did not fit page 0: not run.
+- Against test ROM 27: logic bytes (E020h-E03Fh) identical every tick, plays 1-2 (1,595 ticks each); pictures differ
+  where intended (the explosion 7-11 ticks sooner, then the gate's thug and the bullet): 36 of 94 dumps.
+
+2. The scroll (79c6558): layer B only
+- Layer B's names at rows 4-30, SCBY 36 (R#22 bit 0 clear): V9_NT_B, NT_B_HI, V9_SCROLL_YB from tools/v9k/mkv9view.py
+  ROW0_B; rg_p1 and vo_rgk write it; tools/v9k/v9check.py reads B at its rows.
+- Layer A stays at rows 36-62, SCAY 292: the opening's and GAME OVER's view of D uses layer A's rows 0-26 (vo_bmap,
+  vo_ra0), and two 27-row views do not fit under line 256. The reported fault was layer B's (layer A right at 292).
+  Moving A too needs the opening redesigned (D on rows 4-30, the play's names written back at the shutter's end).
+- Pictures: the final build against the fix-only build, 94 of 94 dumps identical (plays 1-2).
+- Opening and GAME OVER (tools/v9k/tm2c.tcl), test ROM 27 against the final build:
+old vs new: 58 pictures identical, 26 differ, 81 dumps in one run only; R#6 (display on) {'off': 21, '81': 34, '05': 29}
+  differs: d029.5 (8673 pixels)
+  differs: d030.0 (19242 pixels)
+  differs: d030.5 (11750 pixels)
+  differs: d031.0 (1624 pixels)
+  differs: d031.5 (3112 pixels)
+  differs: d032.0 (4457 pixels)
+  differs: d032.5 (4500 pixels)
+- The final build with and without the OPL4:
+new vs nopl: 46 pictures identical, 108 differ, 10 dumps in one run only; R#6 (display on) {'off': 18, '81': 99, '05': 37}
+  differs: d009.5 (9089 pixels)
+  differs: d010.0 (4721 pixels)
+  differs: d011.0 (9823 pixels)
+
+3. The other runs (the final build)
+- paltime (100 s, PT): faults by display line 0:49, 1:46, 2:48, 3:46, 4:47, 5:10, 260:21, 261:47; the band lines'
+  writes all in blanks. Not compared with test ROM 27's: to check before sending.
+- Idle: 110 s with no key from a new machine's power-on (tm2c idle; the same openMSX process, not a new one): IM 2,
+  SP CF9F-CFC3.
+- No V9990 (FS-A1GT alone): "NO V9990 (GFX9000) FOUND AT I/O 60H. THIS EDITION NEEDS AN MSX TURBO R WITH A V9990."
+- OPL4: the game plays without it (tm2c nopl). Register sequences not compared for the final build (its walk's I/O
+  log stayed empty); the sound code is untouched.
+- Pace, plays 1-2: 27.57 ticks and 27.59 pictures a second (test ROM 27: 27.31 and 27.33).
+- make test: pass. make rom TAG=28: FAR within 8,192 bytes (the first version was 19 bytes over).
+
+Test ROM 28 notes: the explosion and the back layer's scroll in "New since test 27", READY?'s 1.8 s out of "Known
+missing or wrong", the script's first line says test ROM 28. The main thread reviews them.
