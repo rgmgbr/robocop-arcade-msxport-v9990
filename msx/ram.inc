@@ -1275,7 +1275,8 @@ V9_BUSY:   equ 0CE0Fh          ; (RH2, F2, V9K) bit 0: the V9990's blank work ru
                                 ;   music a V9958 VBL left for its end (msx/isr.asm iv_clock)
 V9_NEST:   equ 0CE06h          ; (RH2, F2, V9K) word: ISR_RAM's routine while a V9958 refill runs with the interrupts on
 V9_GATE:   equ 0CFE9h          ;   (msx/sound.asm rfi_on); V9_GATE: msx/v9k/v9boot.asm v9_gate's copy (V9_DISP + 23)
-V9_HOLD:   equ 0CE05h          ; (K10a, V9K) 1: a picture's upload leaves the V9990's display off (the round's opening)
+V9_HOLD:   equ 0CE05h          ; (K10a, V9K) 1: a picture's upload leaves the V9990's display off (the round's opening);
+                               ; (TM2F) 2: out of the play (GAME OVER's switch, map 1's end, every restart): no line's work
 pk_f:      equ 0CE08h          ; (K3k, V9K) his punch's spark ($FFB26D: bit 7 on, ticks in bits 0-2; msx/props.asm),
 pk_vis:    equ 0CE09h          ;   shown in this tick's picture (player_spark's turn),
 pk_x:      equ 0CE0Ah          ;   word: its place (punch_spark_at's $FFB26E, $FFB270: the world's x and y)

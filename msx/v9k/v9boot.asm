@@ -68,6 +68,8 @@ v9b_boot:                       ; (page 0's RAM only with the interrupts off: IM
         out (063h),a
         ld a,7
         out (066h),a
+        ld a,2                  ; (TM2F) out of the play (restart's clear has passed; msx/ram.inc V9_HOLD): msx/v9k/v9r.asm
+        ld (V9_HOLD),a          ; v9_irq does no line's work till the round's opening (msx/game.asm 1, v9b_open's end 0)
         call v9b_fv             ; (K10a) the front's layer into RAM (restart's clear has passed)
         ld a,(v9_cold)          ; (RH2, F1; TM1) a restart keeps the renderer in RAM and the V9990's set-up only after
         or a                    ; the game's own restart (v9_cold 0: msx/turbor.asm; 1 again after a power-on or a reset,
@@ -518,6 +520,11 @@ v9b_over:
         out (063h),a
         ld a,7
         out (066h),a
+        ld a,2                  ; (TM2F) out of the play before B mode: the V9990 sets P#6's VI and HI with R#9 0 too,
+        ld (V9_HOLD),a          ; and the V9958's interrupts (isr8_rom; PCM_ISR, the shutter sound's lines) found them
+        xor a                   ; and ran the bands over GAME OVER (TM2E: 50 frames). msx/v9k/v9r.asm v9_irq: no line's
+        ld (VO_RDY),a           ; work while V9_HOLD holds, and no picture waiting (none is made after the play), so its
+                                ; VI only counts the frames (set_il aside) till the next round's opening (v9b_boot too)
         ld hl,vo_rgb            ; B mode BP6 on D, the display off
         ld a,6
         out (064h),a

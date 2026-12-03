@@ -263,6 +263,8 @@ xfg_v0:
         out (063h),a            ; over at 68.4 s: a reset, then the BIOS hung). R#9 = 0 and P#6's flags cleared first
         ld a,7
         out (066h),a
+        ld a,2                  ; (TM2F) out of the play: no line's work till the next round's opening (msx/v9k/v9r.asm
+        ld (V9_HOLD),a          ; v9_irq; msx/v9k/v9boot.asm v9b_boot sets it again after restart's clear)
         ld a,(flow)             ; (K10a) a game over: the front (the attract, as release 1.0.0 after its record);
         cp FL_OVER              ; map 1's end: round 1 again (msx/rsclr_far.asm)
         ld a,2

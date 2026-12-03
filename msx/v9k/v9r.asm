@@ -646,7 +646,8 @@ v9_irq:
         ld a,2                  ; HI: the line interrupt, acknowledged first
         out (V9_INT),a
         ld a,(V9_HOLD)          ; (TM2D) the round's opening (msx/v9k/v9boot.asm v9b_open): its frames do no line's work
-        or a                    ; (the HI flag is set at line V9_IL_BLK with IEH off too, and comes with the shutter's VI)
+        or a                    ; (the HI flag is set at line V9_IL_BLK with IEH off too, and comes with the shutter's VI);
+                                ; (TM2F) nor those out of the play (2: GAME OVER, map 1's end, every restart, the front)
         jp nz,vq_v
         ld a,(hud_st)
         inc a
