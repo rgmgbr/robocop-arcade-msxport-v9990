@@ -591,8 +591,10 @@ sw1:    push bc
 ; palette write as a dot where the beam is: docs/V9990_PLAN.md, TM2A). HL = the runs as swap's, each from a new line
 ; (tools/v9k/mkv9game.py orders them so that each entry changes on lines that show neither its old nor its new colour,
 ; tools/v9k/v9win.py --plan). Each line: HR 0 (its picture), HR 1 (the picture's end: the right border), V9_BANDD loops
-; past the border into the true blank (232 master clocks, 10.8 us), then the bytes (OTIR, ~1.9 us each). The waits are
-; capped together (V9_BANDW polls, ~2.5 lines): past the cap the band is left for this picture. Out: B 0. (bw_run: B
+; past the border into the true blank (232 master clocks, 10.8 us), then an entry's 3 bytes (OUTI, ~1.9 us each; every
+; run is whole entries). (TM2D) The wait for HR's rise is a 4-instruction loop (B its cap) and the bytes go out by OUTI:
+; the third byte lands in the blank also after an R800 refresh stall (3.1 us) in the wait (TM2A's 0.09 a frame did
+; not). The waits are capped (V9_BANDW, 256 reads): past a cap the band is left for this picture. Out: B 0. (bw_run: B
 ; runs from HL without their count: v9_init's palette.)
 bandw:  ld b,(hl)
         inc hl
@@ -605,33 +607,30 @@ bw_run: push bc
         ld d,(hl)               ; D = the run's bytes left
         inc hl
         ld c,V9_PALP
-bw_ln:  ld a,d                  ; this line's: up to V9_BANDN
+bw_ln:  ld a,d                  ; this line's: an entry
         sub V9_BANDN
-        ld b,V9_BANDN
-        jr nc,bw_n
-        add a,b
-        ld b,a
-        xor a
-bw_n:   ld d,a
+        ld d,a
         ld e,V9_BANDW
+        ld b,0
 bw_w0:  in a,(V9_STAT)          ; HR 0: the line's picture
         and 20h
         jr z,bw_w1
         dec e
         jr nz,bw_w0
-        jr bw_to
-bw_w1:  in a,(V9_STAT)          ; HR 1: its end
-        and 20h
-        jr nz,bw_w2
-        dec e
-        jr nz,bw_w1
 bw_to:  pop bc                  ; a wait past its cap: the band left for this picture
         ld b,0
         ret
+bw_w1:  in a,(V9_STAT)          ; HR 1: its end
+        and 20h
+        jr nz,bw_w2
+        djnz bw_w1
+        jr bw_to
 bw_w2:  ld a,V9_BANDD           ; past the right border
 bw_d:   dec a
         jr nz,bw_d
-        otir
+        outi
+        outi
+        outi
         ld a,d
         or a
         jr nz,bw_ln

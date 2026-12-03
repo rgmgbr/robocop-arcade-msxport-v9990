@@ -154,6 +154,12 @@ FR_PEND:    equ MAPRAM+324      ; a sound to start when the effect playing ends 
 FR_PQN:     equ MAPRAM+325      ; (F13c) a palette write queued for the next VBL (msx/far3.asm fr_pq, fisr_rom): its
 FR_PQI:     equ MAPRAM+326      ;   bytes (0: none, set last), its first entry, the bytes (32 at most)
 FR_PQB:     equ MAPRAM+327
+FR_DQB:     equ MAPRAM+359      ; (TM2D, V9K) the front's direct palette writes (msx/v9k/v9front.asm fvp2): 16 x (the V9938's
+                                ;   first byte with bit 7 set: to write, the second), written in the V9990's vertical
+                                ;   blank by msx/far3.asm fisr_rom; cleared by x_front (fx_pblk). C167h-C186h: one page
+        if (FR_DQB/256) - ((FR_DQB+31)/256)
+        error "msx/ram.inc: FR_DQB across a 256-byte page"
+        endif
 shots:     equ VARS+200        ; 3 shots ($FFB286): aim (FFh: free), x (fraction, word), y (the same), age
 SHOT_LEN:  equ 8
 NSHOTS:    equ 3               ; weapon 0: three on screen at most ($185E2)

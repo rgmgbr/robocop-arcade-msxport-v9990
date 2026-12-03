@@ -50,6 +50,7 @@ V9P_INT:   equ 066h
         jp fv_init              ; +36: the V9990 in B1, its interrupts off, the display off (the front's start)
         jp fv_vion              ; +39: its frame interrupt on (msx/far3.asm fr_isr, IM 2 installed)
         jp fv_vbl               ; +42: (fisr_rom, interrupts off) the V9990's frame: vbl_count, the page, the palette
+        jp fv_ent               ; +45: (TM2D: msx/far3.asm fisr_rom) entry A = E, D (the V9938's bytes; E's bit 7 ignored)
 
 ; --- port 99h: the V9938's two bytes (a register write, or a VRAM address)
 fv_ctrl:
@@ -484,11 +485,18 @@ fvp2:   push bc
         push de
         ld d,a
         ld a,(fv_pb1)
-        ld e,a
+        or 080h                 ; (TM2D) kept in FR_DQB (bit 7: to write) for the V9990's vertical blank: msx/far3.asm
+        ld e,a                  ; fisr_rom writes it there, never while the V9990 draws (docs/V9990_PLAN.md, TM2D)
         ld a,(fv_pp)
         push af
+        add a,a
+        add a,FR_DQB&255
+        ld l,a
+        ld h,FR_DQB/256
         call fv_dis
-        call fv_ent
+        ld (hl),e
+        inc hl
+        ld (hl),d
         call fv_ena
         pop af
         inc a
@@ -574,22 +582,14 @@ fvi1:   ld (hl),a
         djnz fvi1
         ld a,01Fh
         ld (fv_r2),a
-        ld a,9
-        out (V9P_SEL),a
-        xor a
-        out (V9P_REG),a
-        ld a,7
+        ld a,7                  ; (TM2D: R#9 0, the interrupts off, in fv_rg's run: 7 bytes for fvp2's FR_DQB)
         out (V9P_INT),a
         ld a,6
         out (V9P_SEL),a
         ld hl,fv_rg
         ld bc,19*256+V9P_REG
         otir
-        xor a                   ; (F16) entry 0, the backdrop, black till the front's palette (the play's grey before);
-        out (V9P_PAL),a         ; (K10b) the pointer is R#14 = 0 from fv_rg (6 bytes less: RH2 and F16 together ran 5
-        out (V9P_PAL),a         ; past FV_LEN, fv_9c across CB00h)
-        out (V9P_PAL),a
-        jr fv_ena
+        jr fv_ena               ; (F16, TM2D) the palette black at once, in the vertical blank: x_front's fx_pblk
 fv_rg:  db 081h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,000h, 0,0, 0,0, 0,0
                                 ; R#6-R#24: B1 (4 bits, 256 wide), NTSC, the display off, no cursor, 512 KiB; no
                                 ; interrupt; R#13 0 (the palette, entries 0-15); backdrop 0; SCAY 0, no roll (TM2C)

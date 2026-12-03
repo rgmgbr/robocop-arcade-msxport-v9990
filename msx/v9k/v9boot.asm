@@ -26,6 +26,7 @@
         jp v9h_hud              ; FAR_AT+15 (K3v, M17: +15, K10b took +12; msx/v9k/v9hud.asm, the HUD's part of v9_pic, through fx_far)
         jp v9g_gate             ; FAR_AT+18 (K4f: msx/equ.inc g_gatef; msx/v9k/v9gate.asm, the crowd gate, from msx/enemies.asm g_hook)
         jp v9g_more             ; FAR_AT+21 (K4f: msx/equ.inc g_moref; tk_more on the V9990, msx/frame.asm)
+        jp v9b_fblk             ; FAR_AT+24 (TM2D: msx/far3.asm x_front, the front's black palette, through fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -257,19 +258,28 @@ vb_stall:                       ; (F16) v9_init's st_load: every key (a restart)
         ld hl,V9_NSTORE
         ld (VS_STEND),hl
 vb_bdark:                       ; (F16) the backdrop black: entry 17 (bank 1's entry 1, black in every band of the play's
-        ld a,14                 ; palette) black, R#15 = 17 (v9_round's too); the display off shows it (T16's and F16's
-        out (064h),a            ; runs: the boot's tan, the grey of the play's entry 0 for 1.3 s after the story)
-        ld a,17*4
-        out (063h),a
-        xor a
-        out (061h),a
-        out (061h),a
-        out (061h),a
+        ld hl,vb_k0             ; palette) black, R#15 = 17 (v9_round's too); the display off shows it (T16's and F16's
+        ld b,3                  ; runs: the boot's tan, the grey of the play's entry 0 for 1.3 s after the story).
+        ld a,17*4               ; (TM2D) in the vertical blank (vb_palw): no palette write while the V9990 draws
+        call vb_palw
         ld a,15
         out (064h),a
         ld a,17
         out (063h),a
         ret
+vb_k0:  ds 48,0                 ; (TM2D) zeros: vb_bdark's entry, v9b_fblk's 16
+
+v9b_fblk:                       ; (TM2D, msx/far3.asm x_front through fx_far, interrupts off, after fv_init) FR_DQB
+        ld hl,FR_DQB            ; cleared (msx/v9k/v9front.asm fvp2's direct writes, msx/far3.asm fisr_rom); the
+        ld b,32                 ; palette's entries 0-15 black in the V9990's vertical blank (F16: no grey backdrop, no
+        xor a                   ; title in the play's colours before its own; till TM2D fv_init wrote entry 0 at once
+vfb1:   ld (hl),a               ; and x_front's 32 bytes followed, mid-frame)
+        inc hl
+        djnz vfb1
+        ld hl,vb_k0
+        ld b,48
+        xor a
+        jp vb_palw
 
 v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) the front's end: the V9990's frame
         ld a,9                  ; interrupt off, then P1, the palettes and map 1's data again (v9_init: the front's
@@ -445,8 +455,8 @@ vo4:    ld a,(vbl_count)
         out (066h),a
         ld a,9
         out (064h),a
-        ld a,3                  ; (IEV, IEH: msx/v9k/v9r.asm v9_round's)
-        out (063h),a
+        ld a,1                  ; (TM2D) IEV only: the shutter's B mode shows none of the play's colours and puts line
+        out (063h),a            ; V9_IL_BLK in its border, so no runs, no bands till P1 (step 5: IEH again)
         ei
         ld b,9
         call vo_wait
@@ -475,6 +485,12 @@ vo4:    ld a,(vbl_count)
         ld hl,vo_rg
         ld bc,4*256+063h
         otir
+        ld a,2                  ; (TM2D) the line interrupt's flag of the shutter's frames cleared, then IEH again: this
+        out (066h),a            ; frame's line V9_IL_BLK (its true blank in P1) has the runs, the bands follow
+        ld a,9
+        out (064h),a
+        ld a,3                  ; (IEV, IEH: msx/v9k/v9r.asm v9_round's)
+        out (063h),a
         ei
         xor a
         ld (V9_HOLD),a
@@ -1112,13 +1128,9 @@ vb_init:
         ld a,48*4
         out (063h),a
         in a,(061h)             ; tiny9990's read entry: 48 from here
-        ld a,14
-        out (064h),a
-        xor a
-        out (063h),a
         ld a,HEAD               ; entry 0 again (the callers map their bank back after)
         call map8
         ld hl,08000h+V9_PAL
-        ld bc,3*256+061h
-        otir
-        ret
+        ld b,3
+        xor a
+        jp vb_palw              ; (TM2D) in the vertical blank: no palette write while the V9990 draws

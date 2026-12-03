@@ -243,6 +243,9 @@ x_front:
         di
         if V9K                  ; (K10a) the V9990 in B1 (msx/v9k/v9front.asm): the front's pages on its output
         call FV_INIT
+        ld a,FAR30_BANK         ; (TM2D) the palette black in the V9990's vertical blank, FR_DQB cleared: msx/v9k/
+        ld hl,FAR_AT+24         ; v9boot.asm v9b_fblk (fx_far: FAR3 back)
+        call fx_far
         endif
         ld a,SND_BANK           ; the sound's state and chips (the intro story's tune; under B800h here:
         call map8               ; the MSX Pico+ rule)
@@ -1581,7 +1584,52 @@ fis1:
         jr nc,fis9
         ld a,1
         out (066h),a
-        call FV_VBL
+        ld hl,FR_DQB+30         ; (TM2D) the front's palette writes (its direct ones in FR_DQB, fv_vbl's queue FR_PQ*) in
+        ld b,16                 ; the true vertical blank, never in the bottom border (the VI comes at the display's
+        xor a                   ; end): 16 lines (HR's rises) after it, the interrupts on meanwhile (the effects' line
+fisq:   or (hl)                 ; interrupts); FR_DQB's entries first, then fv_vbl's (FR_PQ's after them, their order
+        dec hl                  ; till TM2D: a direct write at once, the queue at the next VI). Each wait capped
+        dec hl
+        djnz fisq
+        and 080h
+        ld hl,FR_PQN
+        or (hl)
+        jr z,fisv
+        ei
+        ld b,16
+fisw0:  ld c,0
+fisw1:  in a,(065h)             ; a line: HR 0, then HR 1
+        and 20h
+        jr z,fisw2
+        dec c
+        jr nz,fisw1
+fisw2:  in a,(065h)
+        and 20h
+        jr nz,fisw3
+        dec c
+        jr nz,fisw2
+fisw3:  djnz fisw0
+        di
+        ld hl,FR_DQB
+        xor a
+fisd:   bit 7,(hl)
+        jr z,fisd1
+        ld e,(hl)
+        res 7,(hl)
+        inc hl
+        ld d,(hl)
+        dec hl
+        push af
+        push hl
+        call FV_ENT             ; entry A = E, D (E's bit 7 masked by fv_lut)
+        pop hl
+        pop af
+fisd1:  inc hl
+        inc hl
+        inc a
+        cp 16
+        jr nz,fisd
+fisv:   call FV_VBL
 fis9:
         endif
         pop hl
