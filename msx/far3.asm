@@ -1586,7 +1586,7 @@ fis1:
         out (066h),a
         ld hl,FR_DQB+30         ; (TM2D) the front's palette writes (its direct ones in FR_DQB, fv_vbl's queue FR_PQ*) in
         ld b,16                 ; the true vertical blank, never in the bottom border (the VI comes at the display's
-        xor a                   ; end): 16 lines (HR's rises) after it, the interrupts on meanwhile (the effects' line
+        xor a                   ; end): 16 lines (HR's rises) after it, the interrupts off meanwhile (~1 ms; the effects' line
 fisq:   or (hl)                 ; interrupts); FR_DQB's entries first, then fv_vbl's (FR_PQ's after them, their order
         dec hl                  ; till TM2D: a direct write at once, the queue at the next VI). Each wait capped
         dec hl
@@ -1595,8 +1595,7 @@ fisq:   or (hl)                 ; interrupts); FR_DQB's entries first, then fv_v
         ld hl,FR_PQN
         or (hl)
         jr z,fisv
-        ei
-        ld b,16
+        ld b,16                 ; (the interrupts off: a nested one would make the count late, into the top border)
 fisw0:  ld c,0
 fisw1:  in a,(065h)             ; a line: HR 0, then HR 1
         and 20h
