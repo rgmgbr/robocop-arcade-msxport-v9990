@@ -15,7 +15,7 @@ What to do
      plugged in, in the same slots).
   2. Power the machine on (or start the ROM from the cartridge's menu).
   3. Watch the turbo R's own screen (not the V9990's): it says "running" and counts steps. Touch nothing.
-     After about 15 seconds the summary appears there: 24 lines of white text on blue.
+     After about 20 seconds the summary appears there: 24 lines of white text on blue.
   4. PHOTO 1 (the one that matters most): the turbo R's whole screen with the summary, sharp enough to read
      every number. The last line, RESULT CODE, matters most; the line "V9990: ..." (YAMAHA CHIP, FPGA or
      UNKNOWN) too.
@@ -59,6 +59,6 @@ If the screen still says "running" after two minutes, take the photo anyway (the
 stopped), then switch the machine off.
 
 The ROM and the notes come from the ROBOCOP arcade port for the MSX turbo R + V9990, a free fan project:
-github.com/rgmgbr/robocop-arcade-msxport-v9990. ROBOCOP (c) 1988 Data East Corporation; RoboCop TM & (c)
-1987 Orion Pictures Corporation. The port is unofficial and not affiliated with or endorsed by them; a
-rights holder can ask for its removal through an issue there.
+github.com/rgmgbr/robocop-arcade-msxport-v9990. ROBOCOP (c) 1988 Data East Corporation, licensed from Ocean
+Software Ltd.; RoboCop TM & (c) 1987 Orion Pictures Corporation. The port is unofficial, free of charge, and
+not affiliated with or endorsed by them; a rights holder can ask for its removal through an issue there.
