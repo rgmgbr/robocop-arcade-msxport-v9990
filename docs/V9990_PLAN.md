@@ -1505,3 +1505,56 @@ src/sound/YMF278B.cc, YMF262.cc. Clone branch tm2b, f93dece (the code).
   the system timer; 5 us after a VRAM address in the compose.
 - **Open [TM2B]:** the front's and v9_init's CE waits (65,536 polls each) unchanged; the load runs from the ROM
   (about 1.4 s in openMSX; from RAM, as the reference, about 0.5 s).
+
+### TM2C (2026-12-02): the first tester's FPGA V9990, its known bugs worked around with no change on real chips
+
+Sources: **[TM2C]** build/archive/tm2c/tm2c.md; tools/v9k/tm2c.tcl and tools/v9k/tm2c.py (the runs: SP/v9k/tm2c_runs).
+The bug list comes from the core's authors and from its derivative's: **tiny9990** by Shinobu Hashimoto (buppu3;
+github.com/buppu3/tnCart, rtl/src/peripheral/video/tiny9990, as in Albert Herranz's (herraa1) msx-vdpcartproto-v9990),
+**V9990TANG 0.3beta** by Papipapito, and **MSX-V9990-WonderTang** by Angel Rodriguez Prada (DIFFERENCES.md section 1,
+CHANGELOG 0.5), which checked each bug against Yamaha's manual. Each bug below was checked in tiny9990's own source.
+Marks: V verified, I inference.
+- **V [TM2C], met: the palette's entry 0.** t9990_palette.sv 166: the palette memory's address is the write's only
+  while the registered write enable is up, else the last P#1 read's (t9990_port.sv 639; 0 at a reset, 604; P#7's SRS
+  resets the port, t9990.sv 106 and 151): on the board each write also lands in that entry. v9_init's reset (v9r.asm
+  91-93) came before its 192-byte upload (123) and every later write (the front's, the play's swaps): entry 0, the
+  front's colour 0 and border, took the last colour written (the tester's blue screen, test ROM 20). **Fix:**
+  msx/v9k/v9boot.asm vb_init (appended; vb_found and v9b_fend call it in v9_init's place): v9_init, one read of entry
+  48, then entry 0 written again from the play's palette. Entry 48 never shows: colour 0 of P1's bank 3; R#15 is 0 or
+  17; the front's B1 uses entries 0-15; the B-mode pictures have no pixel 48. No other code reads the palette.
+- **V [TM2C], met: R#18's R256.** t9990_bitmap.sv 171 (4 bits, 256 wide, R256) takes Y[7:0] only (Y = SCAY + the line,
+  84): every page rolls inside page 0's lines. The front showed its pages as SCAY = page x 256 rolled by 256
+  (v9front.asm fv_scrq): the tester's title (page 1) came out as page 0, where the front loads and draws (I: his
+  "shapes right, colours wrong, flickering"). **Fix:** no roll (R#18 = the page; fv_rg's 040h now 0); the front's R#23
+  is always 0 (msx/far3.asm fr_regs), so no shown line passes its page's end, and tiny9990 then reads Y[11:0] (173).
+- **V [TM2C], in the layer, not used: P#2 without TR.** t9990_port.sv 658: a P#2 byte is taken only while the engine
+  asks for one, and /WAIT covers P#0 and P#1 only (471). The layer sent HMMC as LMMC with its bytes to P#2 unpolled,
+  but the front's data has no HMMC (tools/msxfront.py and msxfilm.py emit HMMM, HMMV, LMMM). Its bytes now wait for TR
+  (fv_p2: at most 65,536 reads; K0 rule 5).
+- **V [TM2C], not met:** colour 0 in BP2/BP4/BP6 (t9990_bitmap.sv 365, 383: R#15's entry shows): the front's R#15 is
+  0 (R#7 only 0, msx/far3.asm fr_regs), and in the B-mode pictures colour 0 can only be the play's backdrop, entry 0,
+  black as R#15's 17; P#6's CE read as 1 while a command runs (t9990_port.sv 872): no code tests P#6's bit 2 (v9_irq
+  bits 0-1, v9_gate `and 3`, fisr_rom bit 0); a P#6 write losing an event of the same instant (888-894): each write
+  acknowledges the bit just read, microseconds after its event, the next enabled one lines (HI) or a frame (VI) away,
+  CE's interrupt off (I: no coincidence); R#17/R#21 mid-picture: the play writes no R#17, R#18, R#21, R#22, the front
+  only in fv_vbl (its frame interrupt) or with the display off; R#27 in P1 (t9990_pattern.sv 322, 342: 0 read as 4):
+  ours is 0 (rg_p1), the core's borders fall past the 256 x 212 picture; TP with a partial WM: WM is FFFFh in every
+  command; LMCM and POINT: never issued; P#0 without a read buffer: the boot's two bytes and the compositor's reads
+  (v9comp.asm) are of data no command is drawing then (I); the write-only registers and the palette's read-back (blue
+  for green): nothing reads them (TM2C's read of entry 48 drops its value); DY after a block command: every command
+  writes R#32-R#52 whole.
+- **V [TM2C], met, left:** P1's sprites a line higher on tiny9990 (harmless; a fix would move them on the chip).
+- **V [TM2C], the ROM:** against test ROM 22 (main 6340a63 with TAG=22 reproduces it: ec7229e0...), only FAR30 (vb_init
+  and its two calls' operands) and FAR32 (the front's layer: 1,021 of FV_LEN's 1,024 bytes; jr where in range) change.
+  The renderer (FAR31) and FAR30's play code (v9hud, v9gate) are byte-identical at the same addresses.
+- **V [TM2C], openMSX (FS-A1GT + gfx9000, seed 41; test ROM 22 against the same with TM2C, frame-aligned dumps rendered
+  by tools/v9990screen.py):** idle 110 s with the moonsound, 109 of 109 pictures identical (the title, BEST PLAYERS,
+  PRIME DIRECTIVES, the film, COMMAND.COM); a game without and with the moonsound, 155 of 155 and 165 of 165 identical
+  (the attract, the story, READY?, the shutter, 12.5 s of the street, GAME OVER, the name entry at rank 1, the attract
+  again), every flow event at the same time; the pace 299 (300 with the moonsound) logic ticks in 10 s in both; idle at
+  90 s IM 2, SP CFBDh and CF91h (test ROM 22: CFB3h, CF8Fh). A first game run poked the game over once: test ROM 22's
+  game went on (the same ROM, inputs and poke ended it in the second run): the harness, not the ROM.
+- **Not run [TM2C]:** the simulation of tiny9990 on our ROM's start (V9990TANG's testbench): no simulator installed, the
+  testbench, 17 sources and an openMSX port trace to make; it could not show the palette's bug anyway.
+- **For TM2A and TM2B:** nothing in their parts. v9_init stays the only V9990 reset, vb_init after it (both calls); a
+  palette read anywhere else must be of entry 48 (or be followed by one), else that entry takes every later write.
