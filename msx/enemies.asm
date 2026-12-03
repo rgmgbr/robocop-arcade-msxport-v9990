@@ -1295,12 +1295,41 @@ sp_l88:
         call nz,qx_push         ; sniper at once), then the next record
         ld a,(ix+0)
         cp 005h
-        jp z,sq_head
+        jp z,sq_bike
+        if V9K                  ; (K4i) the crowd gate's map (g_on): the street's queue full, the record waits unread (sq_push
+        ld a,c                  ; would drop the oldest waiting enemy: no character left out); the spawner reads it again
+        or a                    ; at the next tick
+        jr nz,spq1
+        ld a,(g_on)
+        or a
+        jr z,spq1
+        ld a,(hl)
+        cp SP_WAIT
+        jr c,spq1
+        ld hl,sp_idx
+        dec (hl)
+        ret
+spq1:
+        endif
         ld a,(sp_idx)
         dec a
         ld b,a
         call sq_push
         jp spawner
+sq_bike:                        ; (K4i) the bike's record: on the crowd gate's map at the street queue's head, the walkers
+        if V9K                  ; waiting there kept behind it (msx/v9k/v9gate.asm v9g_bike); else, or the queue full,
+        ld a,(g_on)             ; sq_head (msx/bike.asm: the others dropped)
+        or a
+        jr z,sqb0
+        push hl
+        ld a,FAR30_BANK
+        ld hl,g_bikef
+        call fx_far
+        pop hl
+        jp c,spawner
+sqb0:
+        endif
+        jp sq_head
 
 sq_push:                        ; HL -> slot C's queue (spq_of), B = an entry: at its end, with the camera
         ld a,(hl)               ; of the moment (full: its oldest is dropped, the stage's newer enemies

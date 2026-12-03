@@ -39,10 +39,8 @@ j_bk_far19:   jp x_boss_key     ; (M6d: msx/hud.asm hud_update through fx_far) a
 ; code's room: reached from msx/input.asm read_input's lab_keys every tick, this bank mapped, A000h's bank kept
 x_gk19:                         ; (MAG4) x_grade_keys itself; a cheat build first calls it, then its F5 and F4
         if CHEAT                ; (msx/far3.asm x_cheat_keys, msx/input.asm lab_keys's until MAG4: moved for the fixed
-        call x_grade_keys       ; code's room, MAG 2's cheat build was 5 bytes over) with FAR3 at A000h; fx_far maps
-        ld a,FAR3_BANK          ; this bank back and lab_keys its caller's
-        ld hl,cheat_keys
-        jp fx_far
+        call x_grade_keys       ; code's room, MAG 2's cheat build was 5 bytes over); (K4i) here since FAR3 has had no
+        jp x_cheat_keys         ; room for them (TM2D): msx/cheatkeys.inc below
         endif
 x_grade_keys:                   ; a test build: keys 9 and 0, the HUD's diagnosis on the MSX2 on and off
         ld a,1                  ; (hud_diag: msx/isr.asm); keys 1-3 (keyboard row 0 bits 1-3, 0 =
@@ -123,4 +121,8 @@ x_boss_key:                       ; a test build: key 4 shows ENEMY (a boss of 6
         ld (b_step),a
         ei
         ret
+        endif
+
+        if CHEAT
+        include "cheatkeys.inc" ; (K4i) the tagged cheat build's F5 and F4 (msx/far3.asm's until TM2D filled FAR3)
         endif
