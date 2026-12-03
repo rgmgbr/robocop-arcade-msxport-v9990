@@ -1230,8 +1230,12 @@ head_pcm:                       ; ISR_RAM: jp PCM_ISR (not in the front: msx/far
         ld a,0C3h
         ld (ISR_RAM),a
         ld hl,PCM_ISR
+        if V9K
+        jr set_isr
+        else
         ld (ISR_RAM+1),hl
         ret
+        endif
 arm_split:                      ; the split's line interrupt next, its routine's first bytes back (the
         ld a,(pcm_fr)           ; front: its line FR_R19S, its own routine kept)
         or a
@@ -1249,12 +1253,30 @@ asp1:
         ret z
         xor a
         ld (pcm_head),a
+        if V9K
+        ld hl,(isr_head+1)
+set_isr:                        ; (TM2E) HL = ISR_RAM's next routine (its jump's target; the opcode stays C3h). While a
+        push de                 ; refill runs with the interrupts on (rfi_on: ISR_RAM on V9_GATE) it goes to V9_NEST,
+        push hl                 ; which rfi_off puts back with them off: arm_split's three LDIs with them on let an
+        ld hl,(ISR_RAM+1)       ; interrupt between the second and the third jump to CF00h (TM2E's lab run with the
+        ld de,V9_GATE           ; V9958 at 50 Hz: the game crashed at 63 s; a real turbo R's two clocks drift so), and
+        or a                    ; a routine set by the refill took the V9958's interrupts inside it (V9958 accesses
+        sbc hl,de               ; amid the refill's R#19 writes)
+        pop hl
+        pop de
+        jr z,sti1
+        ld (ISR_RAM+1),hl
+        ret
+sti1:   ld (V9_NEST),hl
+        ret
+        else
         ld hl,isr_head
         ld de,ISR_RAM
         ldi
         ldi
         ldi
         ret
+        endif
 arm_r19:                        ; R#19 = A + r19_adj (the vertical maps' play field: its R#23 - VIEW_Y,
         push hl                 ; F4; 0 in maps 1 and 5 and in the front); kept in LAST_R19 (cf4b: sw_arm)
         ld hl,r19_adj

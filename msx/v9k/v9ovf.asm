@@ -217,24 +217,28 @@ scn_apply:                      ; (interrupts off: the blank before its swap, or
         add hl,de
         ld de,SWRAM+V9_SW_DIRD-V9_SW_BLANK
         ld bc,3*SC_DIRN
-        ldir
-        ld hl,(scn_ptr)
-        ld de,35+3*(SC_BLK_E0-1)
-        add hl,de
+        ldir                    ; (TM2E) HL on the scene's entry SC_BLK_E0 (SC_DIR0+SC_DIRN), then past entry 15
         ld de,SWRAM+SC_BLK_OFF
         ld bc,3*SC_BLK_N
         ldir
-        ld hl,(scn_ptr)
-        ld de,35+3*(SC_MID_E0-1)
-        add hl,de
+        ld bc,3*(SC_MID_E0-SC_BLK_E0-SC_BLK_N)
+        add hl,bc
         ld de,SWRAM+SC_MID_OFF
         ld bc,3*SC_MID_N
         ldir
-        ld hl,SWRAM+V9_LT_S1    ; (TM2A) the light's band's layer-A run: the blank's first run's (the scene's) colours
-        ld de,SWRAM+V9_LT_D1
+        ld hl,SWRAM+V9_LT_S1    ; (TM2A) the light's band's layer-A runs: the blank's first run's (the scene's) colours;
+        ld de,SWRAM+V9_LT_D1    ; (TM2E) entry 10 to the first, entries 13-14 to the second (tools/v9k/mkv9game.py)
         ld bc,V9_LT_N1
         ldir
+        ld bc,6
+        add hl,bc
+        inc de
+        inc de
+        ldir
         ret
+        if (SC_BLK_E0 - SC_DIR0 - SC_DIRN) | (SC_BLK_E0 + SC_BLK_N - 16) | (V9_LT_N1 - 3)
+        error "msx/v9k/v9ovf.asm: scn_apply's copies follow the scene's entries in order (1-2, 3-15, 14-15; LT 10, 13-14)"
+        endif
 
 ; --- the objects' marks: pic_rec's (each picture record an object) and v9_pic's class changes
 ov_cls: ld (ocls),a

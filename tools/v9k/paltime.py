@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Every V9990 palette write's place on the beam (TM2A, 2026-12-02): tools/v9k/paltime.tcl's log.
 
-    paltime.py OUT/paltime.txt [LABELS ...] [--margin MCLK] [--from S] [--to S] [--bands L,L,...]
+    paltime.py OUT/paltime.txt [LABELS ...] [--margin MCLK] [--from S] [--to S] [--bands L,L,...] [--isr]
+    paltime.py --isr-at LABELS      (TM2E) the Tcl list {ENTRY EXIT} for paltime.tcl's ::pt_isr
+
+--isr (TM2E; the log with paltime.tcl's ::pt_isr markers): each band's line interrupt from its line's start to the
+V9990's dispatcher (D), in lines; for the bands that began a line late or more, what ran between: isr8_rom's V9958
+path ("8" .. "9": the VBL, the split's FH and its refill), PCM_ISR (the effects' line interrupts), else "other" (the
+main program's or the V9990's own interrupts-off code).
 
 The rule (docs/V9990_PLAN.md, TM2A): no write to P#1 while the V9990 draws, the border included; writes only in the
 vertical blank or in a line's true horizontal blank. The beam, in master clocks (21.477 MHz, 1,368 a line) and lines,
@@ -30,6 +36,7 @@ UC = 3579545 * 12                   # openMSX's V9990 clock (42.95 MHz): 2 UC ti
 L = 2736 / UC                       # a line, s
 F = 262 * L                         # an NTSC frame, s
 MCLK = 1368 / L                     # master clocks a second
+PEND = 1276 / MCLK                  # (TM2E) a line's picture end after the line's start (openMSX, R#16 0)
 
 
 def phase(times, period):
@@ -38,8 +45,25 @@ def phase(times, period):
     return t0 + min((t - t0) % period for t in times)
 
 
+def isr_at(labels):
+    """isr8_rom's V9958 path (past the V9990's test: push bc) and its last EI, in its RAM copy at ISR8_AT."""
+    lab = {}
+    for line in open(labels):
+        m = re.match(r"(\w+):\s+equ\s+\$([0-9a-fA-F]+)", line)
+        if m:
+            lab[m.group(1)] = int(m.group(2), 16)
+    base = 0xD000 - lab["isr8_rom"]
+    return f"{{{base + lab['isr8_rom'] + 8} {base + lab['i8_wait'] - 3}}}"
+
+
 def main(argv):
+    if argv[1:2] == ["--isr-at"]:
+        print(isr_at(argv[2]))
+        return 0
     args = [a for a in argv[1:]]
+    want_isr = "--isr" in args
+    if want_isr:
+        args.remove("--isr")
     margin, t_from, t_to = 21, 0.0, 1e9
     bands = []
     if "--bands" in args:
@@ -68,7 +92,7 @@ def main(argv):
                 except ValueError:
                     pass
     addrs = sorted(names)
-    H, V, W = [], [], []
+    H, V, W, M = [], [], [], []
     for line in open(log):
         p = line.split()
         if not p or len(p) < (4 if p[0] == "W" else 2):   # (a run's last line may be cut short)
@@ -79,6 +103,8 @@ def main(argv):
             V.append(float(p[1]))
         elif p[0] == "W":
             W.append((float(p[1]), int(p[2], 16), int(p[3])))
+        elif p[0] in ("D", "8", "9", "Q", "G"):
+            M.append((float(p[1]), p[0], int(p[2]) if len(p) > 2 else 0))
     if len(H) < 20 or len(V) < 2:
         sys.exit(f"paltime: too few edges for the phase (H {len(H)}, V {len(V)})")
     ph, pv = phase(H, L), phase(V, F)
@@ -146,10 +172,55 @@ def main(argv):
                 late[(start, dl - start if start is not None else None)] += 1
             prev = (fr, dl)
         print("  bursts (first line, lines late): count:", ", ".join(f"{a}:{b}" for a, b in sorted(late.items(), key=str)))
+    if bands and lw and want_isr:
+        isr_report(W, M, bands, pv, ph, t_from, t_to)
     print("  writes by display line:", ", ".join(f"{a}:{b}" for a, b in sorted(allw.items())))
     if by_line:
         print("  faults by display line:", ", ".join(f"{a}:{b}" for a, b in sorted(by_line.items())[:60]))
     return 1 if tot else 0
+
+
+def isr_report(W, M, bands, pv, ph, t_from, t_to):
+    """(TM2E) Each band burst's lateness and its line interrupt's way to the dispatcher (paltime.tcl's markers)."""
+    import bisect
+    mt = [m[0] for m in M]
+    bursts, prev = [], None
+    for t, _pc, _st in W:
+        if not t_from <= t < t_to:
+            continue
+        k = int(((t - pv) % F) // L)
+        if 15 <= k <= 35:
+            continue
+        kb = int(((t - pv - PEND) % F) // L)            # the line whose picture's end precedes the write (its blank)
+        dl = 212 + kb if kb < 50 else kb - 50
+        fr = int((t - pv - PEND) // F)
+        if prev is None or fr != prev[0] or not 0 <= dl - prev[1] <= 2:
+            start = max((b for b in bands if b <= dl), default=None)
+            if start is not None:
+                bursts.append((t, fr, start, dl - start))
+        prev = (fr, dl)
+    worst, cause = Counter(), Counter()
+    lat = []
+    for t, fr, start, late in bursts:
+        t_il = pv + fr * F + (50 + start) * L                 # the band's line's start (openMSX's IX 0: its sync)
+        i = bisect.bisect_left(mt, t_il - L)
+        d = next((m for m in M[i:] if m[1] == "D" and m[0] >= t_il - L / 4 and m[2] & 2), None)
+        if d is None or d[0] > t:
+            continue
+        held = (d[0] - t_il) / L
+        lat.append(held)
+        if late < 1:
+            continue
+        between = {m[1] for m in M[i:bisect.bisect_left(mt, d[0])] if m[0] >= t_il - L}
+        why = "isr8_rom (the V9958's VBL or FH)" if "8" in between else "PCM_ISR" if "Q" in between else "other"
+        cause[(late, why)] += 1
+        worst[why] = max(worst[why], late)
+    if lat:
+        lat.sort()
+        print(f"  the bands' line interrupts to the dispatcher (lines from the line's start): median {lat[len(lat) // 2]:.2f},"
+              f" 99 % {lat[int(len(lat) * 0.99)]:.2f}, 99.9 % {lat[int(len(lat) * 0.999)]:.2f}, most {lat[-1]:.2f}"
+              f" ({len(lat)} bands)")
+    print("  late bands (lines late, held by): count:", ", ".join(f"{a}:{b}" for a, b in sorted(cause.items())) or "none")
 
 
 if __name__ == "__main__":
