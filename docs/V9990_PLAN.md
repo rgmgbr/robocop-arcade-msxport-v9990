@@ -2777,3 +2777,14 @@ differs from test ROM 28 in three bytes: the two lines and the ROM's number.
   round 1 to GAME OVER; the pace on the product path 299 ticks in 10 s (test ROM 28: 299); make test 190 tests OK.
 - Not run: no-V9990 (the code that shows the turbo R's message is byte-identical to test ROM 28's); ED-209's fight and
   the round's end on the cheat lab (no code they run changed: the bands at their cameras are MID and LOW as before).
+
+## Test ROM 29 sent (2026-12-03, the main thread)
+- **The build:** a fresh clone of 0238c05 builds the same ROM (SHA-256 fe80aec7...4e64); make test: 190 tests OK.
+  Against test ROM 28 the ROM differs in three bytes: 3AD01h (the ROM's number), 78436h (55, the light's line) and
+  78448h (119, the car's line).
+- **The top lines at the light's cameras:** C1's per-camera sheet, drawn with the band renderer, showed the top HUD and
+  the building's top lines in red and blue there. palline (openMSX's own palette by line) on C1's walk dumps shows them
+  right at ticks 30 (the car), 150, 180, 240 and 300 (the light). There every band burst is on time or one line late,
+  and every variant matches the plan. So the red and blue come from the renderer, as C1 found at the car.
+- **The notes:** C1's files, plus the testers' report line "the test number (29)", and the .txt's last line says that a
+  fresh clone of main builds the same ROM. The probe stays probe 4.
