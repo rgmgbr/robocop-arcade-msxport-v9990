@@ -2986,3 +2986,42 @@ tm3l-fast. To do:
 - locate bt_cellxf's difference, or rebuild tm3l with V9_TESTID 31 and run its entry;
 - settle gameB's attract differences (a run whose game over comes at the draft's 45.513 s, or the draft run again in
   the same session).
+
+## TM3M (2026-12-03): after GAME OVER against test ROM 30, with the game over forced at the same tick: 273 frames still differ, so they come from the front in P1, not from the play's timing; no test ROM 31
+
+Branch tm3m from tm3l (30c1ebe), clone SP/v9k/tm3c: V9_TESTID 31 (e3335a7), nothing else in the code. Build 29612459
+(make rom TAG=31: test tag TEST31; not sent). Test ROM 30: SP/fresh30's build (989b84cc, the SHA of MAIN/build/msx's).
+openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, tools/v9k/tm3i/ti.tcl + tools/v9k/tm3k/play.tcl; gameB on lane a and
+the entry on lane b, each ROM after the other in one session (tools/v9k/tm3m/ga.tcl, gb.tcl); runs in SP/tm3m_work.
+
+**1. The harness.**
+- **Verified:** play.tcl's forced game over (lives 1, energy 0 every 0.5 s from PLAY + 12.5 s) never came with test ROM
+  30: OVER at 42.874 s, no death till the run's end at 120 s (gameB and entry alike). It waits for the game's own check
+  (msx/shots.asm r_jumpcheck), which runs in some of RoboCop's states only.
+- **Settled:** ga.tcl and gb.tcl force it at the tk_go of logic tick 360 (tm2c.tcl's tc_nt): lives 1, energy 0, and the
+  death as r_jumpcheck's rj0 starts it (r_f236 bit 6, r_next 6). tm2c.tcl's tc_next loop over `after info` is replaced by
+  ti.tcl's ti_cancel.
+- **Verified:** in the four runs OVER at 42.853899 s (tick 360), GAMEOVER at 45.433 s, BTOVER at 49.430 s; in the entry
+  runs MODE4 at 49.545383 s and x_bt_entry at 49.697 s: the same frames in both ROMs.
+
+**2. After GAME OVER against test ROM 30** (G/B30 against G/B31, cmpf.py, no shift):
+- **Verified:** 2,259 frames paired, 1,986 identical, 273 differ: 52.1170 s (10 pixels), then the attract at 72.14-74.3 s
+  (937 pixels and more) and 81.2-82.66 s (up to 7,471 pixels a frame); 61 runs in all (SP/tm3m_work/cmp_G.txt).
+- **So the draft's differences come from the front in P1, not from the play's timing:** TM3L's (275 frames: 52.2005 s,
+  72.23-74.39 s, 81.29-82.74 s, against the draft, aligned) are the same ones, 0.065-0.085 s earlier with this game over.
+- **Verified,** the front's events after GAMEOVER (416 in each run): the first divergence is at the front's start.
+  fr_title comes at 49.5875 s in the candidate against 49.6078 s. zj_end comes at 49.7369 s (vbl_count 2) against
+  49.7048 s (vbl_count 0): two frames later. bp_type then runs at the same times (from 50.3050 s).
+- **Not located** within the budget (50 tool calls): which of the P1 front's steps after a game makes the 52.1 s frame
+  and the attract's title sequence at 72.1 s and 81.2 s differ. No change made to the front.
+
+**3. The name entry** (E/e30 against E/e31, the same run form): 1,124 frames paired, 1,122 identical; 50.1966 and
+50.7641 s differ, 349 pixels each: the two accepted blink frames (TM3L's 50.2801 and 50.8475 s with its game over).
+
+**4. make test:** OK (skipped=18).
+
+**Test ROM 31: not built** (no files): the frames after GAME OVER differ from test ROM 30's in 273 frames, and their
+cause in the front in P1 is not fixed. To do:
+- locate the post-game front's difference: from x_front's epoch (49.547 s, the same in both) to zj_end (2 frames later in
+  the candidate), and the attract's title steps at 72.1 s and 81.2 s (fr_title, fs_slide, fs_pal: the .ev E lines);
+- fix it, run tools/v9k/tm3m/ga.tcl and gb.tcl again (with the same tick-360 game over), then test ROM 31.
