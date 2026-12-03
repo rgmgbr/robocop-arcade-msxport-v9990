@@ -3025,3 +3025,56 @@ cause in the front in P1 is not fixed. To do:
 - locate the post-game front's difference: from x_front's epoch (49.547 s, the same in both) to zj_end (2 frames later in
   the candidate), and the attract's title steps at 72.1 s and 81.2 s (fr_title, fs_slide, fs_pal: the .ev E lines);
 - fix it, run tools/v9k/tm3m/ga.tcl and gb.tcl again (with the same tick-360 game over), then test ROM 31.
+
+## TM3N (2026-12-03): the 273 frames after GAME OVER are the attract's own in P1, from power-on as well: the play leaves nothing behind; P1's commands in openMSX are slower than B1's (the film, the logo's static); no fix, no test ROM 31
+
+Branch tm3n from tm3m (8153d6a), clone SP/v9k/tm3c: no code change; tools/v9k/tm3n/pa.tcl (the attract from power-on
+with no key, test ROM 30 against the candidate b31, 29612459) and cmpev.py (two runs' events paired). Runs in
+SP/tm3n_work (openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, lane a).
+
+**1. What the play leaves.**
+- **Verified** (the front's dumps): R#6-R#28 at the front after GAME OVER are power-on's (R#6 05h, R#8 42h then C2h,
+  R#9 01h, R#13 00h, R#15 00h, R#21 F8h, R#25 0Ch, R#26-R#28 00h); at 81.2-82.1 s layer A's page-1 view (rows 0-26,
+  columns 32-63) has no wrong name, page 1 holds the logo alone and is shown (R#20 20h) from 81.22 s.
+- **Verified:** the earlier runs never reached the film. tools/v9k/tm3i/ti.tcl's gameA presses START at 15 s (the
+  story; its dumps 10.3-28.8 s), the reset run starts a game at 48 s, and the film starts at fr_title + 21.1 s.
+
+**2. From power-on with no key** (pa.tcl: gameA's START cancelled, the dumps 29.0-46.0 s; tools/v9k/tm3h/cmpf.py):
+- **Verified:** 1,019 frames paired, 826 identical, 193 differ: the film at 32.93-35.09 s (16 runs) and the logo's
+  static at 41.99-43.47 s (44 runs). 59 of these 60 runs are TM3M's after GAME OVER one for one: 39.217 s later, the
+  same frame and pixel counts (937, 14,421, 26,521, ... 7,471). The 60th is one more static frame (43.4725 s).
+- **Verified,** the events (cmpev.py): the film's step at vbl 63 ends with fs_pal at vbl 66 in the candidate against 64
+  (32.9462 s against 32.9108 s; after GAME OVER 72.1633 against 72.1280 s); the next cycle's bp_screen comes two VBLs
+  later (47.877 s, vbl 193, against 47.844 s, 191; after GAME OVER at 87.06 s, the same).
+- **Verified,** the first run (the dumps at 10.3-28.8 s, BEST PLAYERS and PRIME DIRECTIVES): 1,096 of 1,097 identical;
+  12.8999 s differs (14 pixels), TM3L's accepted bar. Its twin after GAME OVER is the 52.117 s frame (10 pixels): both
+  at fr_title + 2.530 s.
+
+**3. The cause.**
+- **Verified** (openMSX 22, src/video/v9990/V9990CmdEngine.cc, the copy in build/archive/rh1/sources): a command's
+  rate in UC ticks (42.95 MHz) a pixel, sprites off: P1's LMMV 25 in the display area and 9 outside it or with the
+  display off, LMMM 52 and 18; B1's at 4 bits LMMV 6 and 6, LMMM 9 and 9. R#8's DISP takes effect at the next frame's
+  start.
+- **Verified** (the events): a 212-line page fill takes 23-26 ms in P1 in the film against 7.7-8.0 ms in B1. The film's
+  step at vbl 63 (pages 1 and 2 black, a 4-line copy, a 46 x 63 copy, then its palette) takes 52 ms in P1 against 17 ms,
+  so its palette comes two VBLs later. The reveal's copies of 64-127 lines take 20-40 ms in P1 against 3-7 ms, so some
+  of its page changes come a VBL later.
+- **Verified:** the bp_screen fill after GAME OVER takes 39.9 ms to zj_end against 11.6 ms at power-on, because the
+  display-on write before it takes effect at a frame start that comes during the fill after GAME OVER (the V9990's frame
+  phase at x_front) and after it at power-on. Its picture is the same (fr_pq at the same VBL in both builds).
+- **Inference:** the static one frame later comes from the title's countdown (fr_loop, a VBL at a time). After the
+  film, page 1's fill, which the logo's copy waits for (lg_prep), holds the CPU about 30 ms in P1 (8 ms in B1), so
+  the countdown starts a VBL later.
+
+**4. No fix** (none was made): the play leaves nothing that the front must undo, so the brief's fix in the front's path
+after a game has no target. The film's step at vbl 63 needs about 52 ms of P1 commands before the VBL that shows it
+(17 ms in B1): openMSX's P1 rates cannot give it. **Test ROM 31: not built** (no files). The other checks were not run
+again (no code change).
+
+**For the main thread's decision:**
+- (A) accept the P1 attract's later frames as a known difference: the film's palette and page changes one or two VBLs
+  late at its step at vbl 63 and in the reveal, and the logo's static a frame later. Nothing else differs.
+- (B) keep test ROM 30's B1 front.
+- (C) a P1-specific film and title. The countdown would be counted from the film's end (the logo's 44 runs, inference),
+  and the clears done ahead in idle frames. Even then the step at vbl 63 cannot reach the draft's VBL in openMSX
+  unless its two page fills are avoided.
