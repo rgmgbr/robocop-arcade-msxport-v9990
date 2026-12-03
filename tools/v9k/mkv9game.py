@@ -629,8 +629,8 @@ def main(argv):
     # - LT (line V9_BL_LT): the light's layer-A colours out (10, then 13-14: the scene's, copied from the blank's first
     #   run by msx/v9k/v9ovf.asm scn_apply; 11-12, which nothing changed, left out; 7 and 15 show no more at its
     #   cameras), then bank 0's 6-8 (3 lines);
-    # - LOW (line V9_BL_LOW): layer A's 4-7, 13-15, 3 (its last scenery line 190), 8-12 (5 lines); CAR (line V9_BL_CAR)
-    #   as before (4 lines).
+    # - LOW (line V9_BL_LOW): layer A's 7-11, 13-15, 3-6 (3's last scenery line 190), 12 (3 lines, the bottom HUD's bars
+    #   counted: tools/v9k/v9win.py BARS); CAR (line V9_BL_CAR) as before (4 lines).
     def finals(runs):
         f = {}
         for b, e0, c in runs:
@@ -649,7 +649,7 @@ def main(argv):
     del f_midl[(0, 2)]
     swaps["midl"] = regroup(f_midl, [(1, 7, 1), (0, 7, 2), (0, 6, 1), (1, 14, 2), (0, 1, 1), (0, 9, 7), (0, 3, 3)])
     swaps["mid"] = regroup(finals(swaps["mid"][:ncount["mid"]]), [(0, 9, 7), (1, 14, 2), (1, 7, 1), (0, 4, 5)])
-    swaps["low"] = regroup(finals(swaps["low"]), [(1, 4, 4), (1, 13, 3), (1, 3, 1), (1, 8, 5)])
+    swaps["low"] = regroup(finals(swaps["low"]), [(1, 7, 5), (1, 13, 3), (1, 3, 4), (1, 12, 1)])
     swaps["lt"] = regroup({(1, e): f_blank0[(1, e)] for e in (10, 13, 14)}, [(1, 10, 1), (1, 13, 2)]) + swaps["lt"]
     # the scene's direct entries (layer A's 1-2, msx/v9k/v9ovf.asm scn_apply) a run of the blank's, past its counted ones
     dir_run = ncount["blank"]

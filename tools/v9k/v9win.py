@@ -20,6 +20,11 @@ LT_CAMS = (545, 847)
 LIGHT = {(1, 13): (0, 54), (1, 10): (0, 54), (1, 7): (36, 54), (1, 14): (36, 54), (1, 15): (36, 54),
          (0, 1): (0, 30), (0, 3): (0, 30), (0, 6): (36, 43), (0, 7): (36, 43), (0, 8): (36, 43)}
 CAR_LINES = (140, 187)
+# (TM2E) The bottom HUD's first line for each layer-A entry as the play's pictures show it (tools/v9k/palline.py on
+# TM2E's dumps): its bars and their frames (dynamic cells, not in hud.npz's sprites) use entries 10 and 11 from lines
+# 196 and 197, before hud.npz's first use.
+BARS = {1: 196, 3: 196, 4: 196, 5: 197, 6: 198, 7: 197, 8: 197, 9: 199, 10: 196, 11: 197, 12: 205, 13: 198, 14: 199,
+        15: 196}
 
 
 def usage(gamedir):
@@ -124,7 +129,8 @@ def plan(gamedir, huddir, late=0):
         v = [x for x in v if x is not None]
         return max(v) if v else None
     top = lambda b, e: mx(*[ln for ln in hud.get((b, e), ()) if ln < 100])
-    bot = lambda b, e: min([ln for ln in hud.get((b, e), ()) if ln >= 100], default=None)
+    bot = lambda b, e: min([ln for ln in hud.get((b, e), ()) if ln >= 100] + ([BARS[e]] if b == 1 and e in BARS else []),
+                           default=None)
     before = lambda c, b, e, s: mx(*[ln for ln in lines_of(use, c, b, e) if ln < s])
     after = lambda c, b, e, s: next((ln for ln in lines_of(use, c, b, e) if ln >= s), None)
     blank, bv = runs("BLANK")
