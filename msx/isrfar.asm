@@ -253,6 +253,11 @@ isr8_rom:
         in a,(c)                ; S#1 (the read acknowledges FH)
         rrca
         jr nc,i8_s0
+        if V9K                  ; (TM2E) the V9990 edition's V9958 shows a still message: its first FH is the split's line
+        call pcm_split_go       ; itself (SPLIT_R19E, msx/equ.inc) and the effects' refill comes at once. i8_wait's
+        ld c,VDP_CTRL           ; interrupts-on wait (3 lines a frame) is gone: any interrupt ended it, the V9990's too,
+        jr i8_s0                ; whose band then waited for this routine (docs/V9990_PLAN.md, TM2E)
+        else
         ld a,SPLIT_R19-V9K*VIEW_Y
         out (c),a
         ld a,080h+19
@@ -306,6 +311,7 @@ i8d2:
         in a,(c)                ; S#1: the split's match acknowledged (R#15 still 1)
         call pcm_split_go       ; R#19: the effects' next line, else the next frame's first match
         ld c,VDP_CTRL
+        endif
 i8_s0:
         xor a
         out (c),a

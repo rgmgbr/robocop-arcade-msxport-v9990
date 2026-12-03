@@ -24,7 +24,17 @@ proc pt_calend {} {
     pt_put [format "C %.9f" [machine_info time]]
     flush $::pt_fh
 }
-proc pt_w {} { pt_put [format "W %.9f %04X %d" [machine_info time] [reg pc] [debug read ioports 0x65]] }
+# (TM2E) W's last field the byte written; "P t v" each write of R#14 (the palette pointer, P#4's selection followed
+# with its auto-increment), for tools/v9k/palline.py; with ::pt_isr set to {ENTRY EXIT} (isr8_rom's V9958 path and its
+# last EI, in RAM: tools/v9k/paltime.py --isr-at) the interrupts' paths: "D t flags" at the V9990's dispatcher
+# (V9_DISP, P#6's flags), "8 t" and "9 t" at isr8_rom's V9958 path and its end, "Q t" at PCM_ISR, "G t" at V9_GATE.
+proc pt_w {} { pt_put [format "W %.9f %04X %d %d" [machine_info time] [reg pc] [debug read ioports 0x65] $::wp_last_value] }
+proc pt_sel {} { set ::pt_sel [expr {$::wp_last_value & 0x3F}]; set ::pt_inc [expr {!($::wp_last_value & 0x80)}] }
+proc pt_reg {} {
+    if {$::pt_sel == 14} { pt_put [format "P %.9f %d" [machine_info time] $::wp_last_value] }
+    if {$::pt_inc} { set ::pt_sel [expr {($::pt_sel + 1) & 0x3F}] }
+}
+proc pt_mark {c {v ""}} { pt_put [format "%s %.9f%s" $c [machine_info time] $v] }
 proc pt_flush {} { flush $::pt_fh; after time 2 pt_flush }
 proc pt_arm {} {
     set ::pt_fh [open [file join $::v9r_out paltime.txt] w]
@@ -33,6 +43,17 @@ proc pt_arm {} {
     set ::pt_cond [debug set_condition 1 pt_step]
     after time $::pt_cal pt_calend
     debug set_watchpoint write_io 0x61 {} pt_w
+    set ::pt_sel 0
+    set ::pt_inc 1
+    debug set_watchpoint write_io 0x64 {} pt_sel
+    debug set_watchpoint write_io 0x63 {} pt_reg
+    if {[info exists ::pt_isr]} {
+        debug set_bp 0xCFD2 {} {pt_mark D " [debug read ioports 0x66]"}
+        debug set_bp [lindex $::pt_isr 0] {} {pt_mark 8}
+        debug set_bp [lindex $::pt_isr 1] {} {pt_mark 9}
+        debug set_bp 0xCE10 {} {pt_mark Q}
+        debug set_bp 0xCFE9 {} {pt_mark G}
+    }
     after time 2 pt_flush
 }
 proc pt_run {args} {

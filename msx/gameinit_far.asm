@@ -748,6 +748,14 @@ isi2:
         out (VDP_CTRL),a
         ld a,080h+19
         out (VDP_CTRL),a        ; R#19: FH at the end of display line 197 (the R800's: 195)
+        if V9K & (LAB == 90)    ; (TM2E's lab 90, never shipped) the V9958 at 50 Hz, so that its interrupts sweep across
+        ld a,(RG9SAV)           ; the V9990's frame as a real turbo R's own clock makes them drift (openMSX keeps the
+        or 2                    ; two frames locked): the bands' lateness measured (tools/v9k/paltime.py --isr)
+        ld (RG9SAV),a
+        out (VDP_CTRL),a
+        ld a,080h+9
+        out (VDP_CTRL),a
+        endif
         if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: its R#0 (TEXT1) with IE1
         ld a,(RG0SAV)
         or 010h

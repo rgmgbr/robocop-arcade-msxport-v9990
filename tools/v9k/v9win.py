@@ -3,7 +3,10 @@
 every camera of map 1, and whether a band's writes (4 bytes in each line's horizontal blank, a run's bytes in order, each
 run from a new line) change every entry on lines where neither its old nor its new colour shows.
 
-    v9win.py GAMEDIR HUDDIR [--plan]
+    v9win.py GAMEDIR HUDDIR [--plan [--late N]]
+
+--late N (TM2E): the plan checked also with every band started 1 to N lines late (its line interrupt held back by
+another interrupt's routine): each entry's bytes N lines on, on top of the on-time check.
 
 Classes of cameras (the window's world x, camxw): the police car's (camxw < 295 + V9_CAR_X1: layer B scrolls with layer
 A, which is opaque but for the car's place), the traffic light's (545-847: K3v's light, its own colours on its lines)
@@ -76,8 +79,8 @@ def place(start, runs, nb=4):
     return out, ln
 
 
-def check(name, start, runs, use, hud, classes, old, new, nb=4):
-    pl, end = place(start, runs, nb)
+def check(name, start, runs, use, hud, classes, old, new, nb=4, late=0):
+    pl, end = place(start + late, runs, nb)
     bad = []
     for (b, e), (l1, l2) in pl.items():
         for cls in classes:
@@ -85,12 +88,13 @@ def check(name, start, runs, use, hud, classes, old, new, nb=4):
             ok = (lo is None or l1 >= lo) and (hi is None or l2 < hi)
             if not ok:
                 bad.append(f"{cls} b{b}e{e} lines {l1}-{l2} window after {lo} before {hi}")
-    print(f"{name}: lines {start}-{end - 1} ({end - start}), {sum(3 * n for _, _, n in runs)} bytes; "
+    print(f"{name}{f' {late} late' if late else ''}: lines {start + late}-{end - 1} ({end - start - late}), "
+          f"{sum(3 * n for _, _, n in runs)} bytes; "
           f"{'ok' if not bad else 'VIOLATIONS: ' + '; '.join(bad)}")
     return not bad
 
 
-def plan(gamedir, huddir):
+def plan(gamedir, huddir, late=0):
     """(TM2A) The built bands (v9h.bin's runs, v9k.inc's lines) against the windows: 0 if every entry changes on lines
     showing neither its old nor its new colour. Old: the top HUD's (MID), the light's own (LT, MIDL's play colours), the
     play's above the band's line; new: the play's from the band's line, the light's from its first line (MIDL's light
@@ -134,39 +138,42 @@ def plan(gamedir, huddir):
     ldata = {(1, 14), (1, 15), (1, 7), (0, 6), (0, 7), (0, 8)}
     nb = inc["V9_BANDN"]
     ok = True
-    s = inc["V9_BL_MID"]
-    r, _ = runs("MID")
-    ok &= check("MID", s, r, use, hud, ("normal", "car"), lambda c, b, e: mx(top(b, e), before(c, b, e, s)),
-                lambda c, b, e: after(c, b, e, s), nb)
-    r, v = runs("MIDL")
-    same = {k for k in v if bvl.get(k) == v[k]}                 # rewritten with the colour it has: no change
-    ok &= check("MIDL", s, r, use, hud, ("light",),
-                lambda c, b, e: None if (b, e) in same else mx(top(b, e), before(c, b, e, 36 if (b, e) in ldata else s),
-                                                                 None if (b, e) in ldata else LIGHT.get((b, e), (0, None))[1]),
-                lambda c, b, e: None if (b, e) in same else LIGHT[(b, e)][0] if (b, e) in ldata else after(c, b, e, s), nb)
-    s = inc["V9_IL_LT"]
-    prior = {**bvl, **v}
-    r, v = runs("LT")
-    same_lt = {k for k in v if prior.get(k) == v[k]}
-    same |= same_lt
-    ok &= check("LT", s, r, use, hud, ("light",),
-                lambda c, b, e: None if (b, e) in same_lt else mx(LIGHT.get((b, e), (0, None))[1], before(c, b, e, s)),
-                lambda c, b, e: None if (b, e) in same_lt else after(c, b, e, s), nb)
-    s = inc["V9_CAR_IL"] - 1
-    r, _ = runs("CAR")
-    ok &= check("CAR", s, r, use, hud, ("car",), lambda c, b, e: None if b else before(c, b, e, s),
-                lambda c, b, e: None if b else after(c, b, e, s), nb)
-    s = inc["V9_BL_LOW"]
-    r, _ = runs("LOW")
-    ok &= check("LOW", s, r, use, hud, ("normal", "car", "light"), lambda c, b, e: before(c, b, e, 212),
-                lambda c, b, e: bot(b, e), nb)
+    same = set()
+    for k in range(late + 1):
+        s = inc["V9_BL_MID"]
+        r, _ = runs("MID")
+        ok &= check("MID", s, r, use, hud, ("normal", "car"), lambda c, b, e: mx(top(b, e), before(c, b, e, s)),
+                    lambda c, b, e: after(c, b, e, s), nb, k)
+        r, v = runs("MIDL")
+        same = {k for k in v if bvl.get(k) == v[k]}                 # rewritten with the colour it has: no change
+        ok &= check("MIDL", s, r, use, hud, ("light",),
+                    lambda c, b, e: None if (b, e) in same else mx(top(b, e), before(c, b, e, 36 if (b, e) in ldata else s),
+                                                                     None if (b, e) in ldata else LIGHT.get((b, e), (0, None))[1]),
+                    lambda c, b, e: None if (b, e) in same else LIGHT[(b, e)][0] if (b, e) in ldata else after(c, b, e, s), nb, k)
+        s = inc["V9_IL_LT"]
+        prior = {**bvl, **v}
+        r, v = runs("LT")
+        same_lt = {k for k in v if prior.get(k) == v[k]}
+        same |= same_lt
+        ok &= check("LT", s, r, use, hud, ("light",),
+                    lambda c, b, e: None if (b, e) in same_lt else mx(LIGHT.get((b, e), (0, None))[1], before(c, b, e, s)),
+                    lambda c, b, e: None if (b, e) in same_lt else after(c, b, e, s), nb, k)
+        s = inc["V9_CAR_IL"] - 1
+        r, _ = runs("CAR")
+        ok &= check("CAR", s, r, use, hud, ("car",), lambda c, b, e: None if b else before(c, b, e, s),
+                    lambda c, b, e: None if b else after(c, b, e, s), nb, k)
+        s = inc["V9_BL_LOW"]
+        r, _ = runs("LOW")
+        ok &= check("LOW", s, r, use, hud, ("normal", "car", "light"), lambda c, b, e: before(c, b, e, 212),
+                    lambda c, b, e: bot(b, e), nb, k)
     print(f"v9win: the bands {'fit their windows' if ok else 'BREAK their windows'} (same colour rewritten: {sorted(same)})")
     return 0 if ok else 1
 
 
 if __name__ == "__main__":
     if "--plan" in sys.argv:
-        sys.exit(plan(sys.argv[1], sys.argv[2]))
+        late = int(sys.argv[sys.argv.index("--late") + 1]) if "--late" in sys.argv else 0
+        sys.exit(plan(sys.argv[1], sys.argv[2], late))
     use, hud = usage(sys.argv[1]), hud_lines(sys.argv[2])
     for cls in ("normal", "car", "light"):
         for b in (0, 1):

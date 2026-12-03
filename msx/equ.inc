@@ -114,12 +114,13 @@ V9R_AT:    equ 0100h           ; (K3c, V9K) the V9990 renderer's code in page 0'
 G_V9:      equ 3FD4h           ; (K4f, V9K) the crowd gate's bytes in page 0's RAM (msx/v9k/v9gate.asm; after HLINE, below V9_MARK)
 g_tick:    equ G_V9            ; (K4f) the logic's ticks (mod 256: en_update's g_spw), the gate's one decision a tick
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
-V9_TESTID: equ 23               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+V9_TESTID: equ 24               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
                                ;   jumps to ISR8_AT; tools/ramlint.py --free 1:40), above the stack (K3c's CECEh lay in it)
-SPLIT_R19E: equ SPLIT_R19-3   ; the R800's first FH, the end of display line 195 (isr8_rom)
+SPLIT_R19E: equ SPLIT_R19-3+3*V9K ; the R800's first FH, the end of display line 195 (isr8_rom; TM2E: the V9990
+                               ;   edition's at the split's line itself, 198: no wait)
 ISR8_AT:   equ 0D000h          ; the R800's interrupt routine (isr8_rom; ISR_RAM jumps to it): its timed
                                ; loops inside one 256-byte page
 DLY8A:     equ 40              ; the R800's split: turns before R#8 (sprites off),

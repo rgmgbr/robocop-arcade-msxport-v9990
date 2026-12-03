@@ -619,11 +619,18 @@ def main(argv):
     # 3: the R800's OTIR to P#1 is 2.0 us a byte in openMSX, with a 3.3-us stall about every 32 us (TM2A's run A2)).
     # Each band's entries keep their final colours; its runs are ordered so that each entry changes on lines that show
     # neither its old nor its new colour (tools/v9k/v9win.py --plan checks it at every camera of the map):
-    # - MID (line V9_BL_MID): bank 0's 11-15, then 4-10, then layer A's 14-15 and the lamp's 7; MIDL, the light's cameras'
-    #   own: the light's colours first (layer A's 14-15 and 7, bank 0's 6-8), then bank 0's 9-15 and 1-5;
-    # - LT (line V9_BL_LT): the light's layer-A colours out (10, 13-14: the scene's, copied from the blank's first run by
-    #   msx/v9k/v9ovf.asm scn_apply, 11-12 with them unchanged; 7 and 15 show no more at its cameras), then bank 0's 6-8;
-    # - LOW (line V9_BL_LOW): layer A's 4-15, then 3 (its last scenery line 190); CAR (line V9_BL_CAR) as before.
+    # (TM2E) Each order leaves every entry at least 3 lines of slack for a band that starts late (the line interrupt held
+    # back by another interrupt's routine; tools/v9k/v9win.py --plan --late N, tools/v9k/v9slack.py's exact search), and
+    # no entry is rewritten with the colour it already has:
+    # - MID (line V9_BL_MID, 27): bank 0's 9-15, layer A's 14-15 (v9scenes.py's run: the first of layer A's), the lamp's
+    #   7, bank 0's 4-8 (7 lines of slack); MIDL, the light's cameras' own from the same line: layer A's 7, bank 0's 7-8
+    #   and 6, layer A's 14-15, bank 0's 1, 9-15 and 3-5 (3 lines); bank 0's 2 left out (the blank's light run writes it
+    #   with the play's colour);
+    # - LT (line V9_BL_LT): the light's layer-A colours out (10, then 13-14: the scene's, copied from the blank's first
+    #   run by msx/v9k/v9ovf.asm scn_apply; 11-12, which nothing changed, left out; 7 and 15 show no more at its
+    #   cameras), then bank 0's 6-8 (3 lines);
+    # - LOW (line V9_BL_LOW): layer A's 4-7, 13-15, 3 (its last scenery line 190), 8-12 (5 lines); CAR (line V9_BL_CAR)
+    #   as before (4 lines).
     def finals(runs):
         f = {}
         for b, e0, c in runs:
@@ -637,10 +644,13 @@ def main(argv):
     assert swaps["blank"][0][:2] == [1, 3] and len(swaps["blank"][0][2]) == 13, "the blank's first run: layer A's 3-15"
     assert [r[:2] for r in swaps["lt"]] == [[0, 6]] and len(swaps["lt"][0][2]) == 3, swaps["lt"]
     f_blank0 = finals(swaps["blank"][:1])
-    swaps["midl"] = regroup(finals(swaps["mid"]), [(1, 14, 2), (1, 7, 1), (0, 6, 3), (0, 9, 7), (0, 1, 5)])
-    swaps["mid"] = regroup(finals(swaps["mid"][:ncount["mid"]]), [(0, 11, 5), (0, 4, 7), (1, 14, 2), (1, 7, 1)])
-    swaps["low"] = regroup(finals(swaps["low"]), [(1, 4, 12), (1, 3, 1)])
-    swaps["lt"] = regroup({(1, e): f_blank0[(1, e)] for e in range(10, 15)}, [(1, 10, 5)]) + swaps["lt"]
+    f_midl = finals(swaps["mid"])
+    assert finals(swaps["blank"])[(0, 2)] == f_midl[(0, 2)], "MIDL's bank 0 entry 2 changes: keep it in the band"
+    del f_midl[(0, 2)]
+    swaps["midl"] = regroup(f_midl, [(1, 7, 1), (0, 7, 2), (0, 6, 1), (1, 14, 2), (0, 1, 1), (0, 9, 7), (0, 3, 3)])
+    swaps["mid"] = regroup(finals(swaps["mid"][:ncount["mid"]]), [(0, 9, 7), (1, 14, 2), (1, 7, 1), (0, 4, 5)])
+    swaps["low"] = regroup(finals(swaps["low"]), [(1, 4, 4), (1, 13, 3), (1, 3, 1), (1, 8, 5)])
+    swaps["lt"] = regroup({(1, e): f_blank0[(1, e)] for e in (10, 13, 14)}, [(1, 10, 1), (1, 13, 2)]) + swaps["lt"]
     # the scene's direct entries (layer A's 1-2, msx/v9k/v9ovf.asm scn_apply) a run of the blank's, past its counted ones
     dir_run = ncount["blank"]
     swaps["blank"].insert(dir_run, [1, 1, [L["bank1"][1].tolist(), L["bank1"][2].tolist()]])
@@ -670,8 +680,11 @@ def main(argv):
         lab["SW_" + name.upper()] = put(name, bytes(d))
     lab["GLYPH"] = put("glyphs", b"".join(glyphs))
     lt0 = lab["SW_LT"] - lab["SW_BLANK"]          # (TM2A) LT's layer-A runs' bytes: the blank's first run's (scn_apply)
-    tm2a_eq = [f"V9_LT_S1: equ {3 + 3 * (10 - 3)}", f"V9_LT_D1: equ {lt0 + 3}", "V9_LT_N1: equ 15",
-               "V9_BANDN: equ 3", "V9_BANDD: equ 3", "V9_BANDW: equ 64", "V9_IL_BLK: equ 227", "V9_BL_MID: equ 30",
+    # (TM2E) scn_apply copies entry 10 (V9_LT_N1 bytes) to LT's first run, then entries 13-14 (6 bytes: the source 6
+    # bytes on, the run's 2 head bytes skipped) to its second
+    assert [r[:2] + [len(r[2])] for r in swaps["lt"][:2]] == [[1, 10, 1], [1, 13, 2]], swaps["lt"]
+    tm2a_eq = [f"V9_LT_S1: equ {3 + 3 * (10 - 3)}", f"V9_LT_D1: equ {lt0 + 3}", "V9_LT_N1: equ 3",
+               "V9_BANDN: equ 3", "V9_BANDD: equ 3", "V9_BANDW: equ 64", "V9_IL_BLK: equ 227", "V9_BL_MID: equ 27",
                "V9_BL_LT: equ V9_IL_LT", "V9_BL_CAR: equ V9_CAR_IL-1", "V9_BL_LOW: equ 183"]
     assert lab["GLYPH"] - lab["SW_BLANK"] <= 0x3C00 - 0x3A80, "the swaps' runs pass SWRAM (3A80h-3BFFh)"
     blk = bytearray([len(blocks)])
