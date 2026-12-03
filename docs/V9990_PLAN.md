@@ -1996,3 +1996,54 @@ k4l_b3 (test ROM 26).
   09001f854a768fe95bf7f58c211329d234ec3cd5f79849c0d926179f311037e7, its notes and tcl in the clone's build/msx (New since
   test 25, Known missing or wrong, the testers' Speed line). **Open before sending:** the labs' 4-5 pictures over 16 in
   round 1's second pass.
+
+### K4m (2026-12-03): the motorcycle's scene closed by each enemy type's room, the gate's cost cut, test ROM 26 rebuilt
+
+Branch k4m from k4l (8b2942d); the code is 098c229; not merged.
+
+- **V [K4m], the cause:** in msx/v9k/v9gate.asm `G_GND: equ G_EDY` stood before G_EDY's definition, and z80asm assembles
+  an equate naming one defined further down as 0 (gl_one's `ld de,G_GND` was `11 00 00`). K4k's landing count never
+  worked: an enemy in the air or dying was counted only where it was. L1's case (round 1's second pass, ticks 2632-2649,
+  cameras 589-621): the motorcycle (record 13) and thugs 8 and 9 came with line 172 predicted at 4, while the bike was in
+  its jump (lines 76-155) and two thugs were flung up (lines 88-160); at ticks 2670-2679 lines 172-174 showed 17-18:
+  RoboCop 1-2, the landed bike 5-6, the two thugs falling and lying 3-4 each, two more thugs 2 each. The death room also
+  went on the current frame's lowest band only, and frames lower than the first (the bike's lines 134-197) were missed.
+- **V [K4m], the fix:** `G_GND: equ 479`, with an assembly-time check against G_EDY. Each enemy's room comes from its
+  type's envelope (V9_ENVT in the head bank, made by tools/v9k/mkv9game.py: the most cells a line over every picture of
+  the type, as an upper bound of at most 6 pieces; $0E's merged into $05's), counted where the enemy is and, when it is
+  above the street and in the air, dying or within 64 px of it, on the street too; the waiting head and the motorcycle
+  ahead by the same tables. The per-cell walk (g_pic, g_rec, g_span, g_cells, g_feet) is no longer called.
+- **V [K4m], the sweep** (tools/v9k/k4m: k4m_go.tcl logs each "it comes" decision's per-line prediction and every
+  picture's line counts and objects; k4m_sweep.py compares them): 16 courses from power-on (as good as savestates here:
+  the runs are deterministic and map 1 reads no random word, so the courses differ by their keys), five key variants
+  (later steps, jumps, standing and firing, backing up) in each of round 1's three passes, plus the plain walk. 15
+  crossed the motorcycle's scene (19 crossings, 1088 pictures with the bike, most 13 on a line): **0 pictures over 16**.
+  The same courses on K4l's code: 5 pictures over 16.
+- **V [K4m], left to the margin:** 108 decisions had a line where the following pictures showed more than predicted
+  (most 7): RoboCop's own moves (3-5 cells), the props (C760, FF02, FF03), the shots and bullets, the bike's wheels ($06)
+  and explosions in the crowd's slots ($0E). The street's margin (6) covered them in every course. RoboCop's room is not
+  modelled (his entries in the picture carry no reliable object id). A second sweep, chained after the idle job, ran
+  with that job's procedures (no keys, no decision log): discarded.
+- **V [K4m], the gate's cost:** besides the tables, a queue refused in this tick waits before the pushes (g_ref,
+  g_rtk). TM2F's walk (k4l_prof): 6.16 ms a picture at 32-46 s (K4l 9.76, test ROM 24 5.54), 0.63 at 60-72 s (K4l
+  10.69, test ROM 24 0.79).
+- **V [K4m], the pace** (pictures a second; K4l and test ROM 24 in brackets): TM2F's walk 29.93 at 32-46 s (28.93,
+  28.79) and 29.00 at 60-72 s (24.08, 28.70); PG 28.58 at 60-72 s (26.75, 27.42) and 25.92 at 74-86 s, ED-209's fight
+  (22.75, 28.25). Intervals (mean, sd, max, ms): the walk at 32-46 s 33.5, 5.0, 57.0 (test ROM 24 34.7, 5.9, 72.3), at
+  60-72 s 34.4, 10.4, 85.7 (34.7, 10.5, 89.7); PG's fight 38.5, 12.1, 102.8 (K4l 36.9, 13.4, 108.1).
+- **I [K4m], PG's fight is not the waiting heads:** no queue waits in it (holds 0), so turns would not help; its cost
+  lies elsewhere. Open: profile the fight.
+- **V [K4m], verification (k4m_b2, the same bytes as test ROM 26):** lines over 16: 0 in L1, L2, L3 (300 s, most 16),
+  PG, PS (160 s, most 14), SP (most 14) and the sweep; TM2F's walk is not measured by line (its run logs no line
+  counts). ED-209: count 64 (63 ticks after the camera's end) at every run's first arrival; its entrance waited 0 at
+  every arrival. Never came: PG 9, PS 9, L1, L2 and L3 9 and 8, SP 0, TM2F's walk 0: **one more than K4l's at round 1's
+  first end** (a queue-2 head queued at camera 1477). v9check: swap_px (every run, as K4l's), store_bad (PG 3 dumps,
+  the walk 9), canvas (the walk 13): K4l's kinds, none new. paltime: 0 writes in the drawn area (0 of 6354 frames).
+  90 s with no key from a fresh power-on: IM 2, SP CFA1-CFC3. The OPL4 found and playing (FM 9314 and wavetable 135431
+  writes by 90 s). make test: OK (16 skipped).
+- **I [K4m], the extra one that never came:** the landings and deaths now counted keep the street's lines full longer
+  near its end; a smaller street margin would let it in, but the margin is what covers the unmodelled 7 above. The
+  main thread's call.
+- **Test ROM 26:** rebuilt from 098c229 (`make rom TAG=26`, `make test`), SHA-256
+  e1cb5e1d030022caf68bc48d21dffac28fef788d3a9c3fa26ae4da38497b67fc; its notes updated in the clone's build/msx (not
+  sent).
