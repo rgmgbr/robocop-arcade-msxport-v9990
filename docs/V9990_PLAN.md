@@ -149,6 +149,13 @@ parts stay approximated (I); its SSG is the MSX's PSG, exact as in v1.0.0 (V).
 The OPL4 is optional: it is detected at power-on, and without it the sound is v1.0.0's. On a turbo R it needs a slot
 expander. Like the V9990, it is tested in openMSX only (its moonsound extension).
 
+**The second FM bank stays** (the user, 2026-12-03: "ok, manteremos"). The reference game uses only FM bank 0 in play
+(TM3A). Our tunes use bank 1 too: the YM2203's voices in tunes $31, $32, $36, $3C and $3D play as three OPL3
+four-operator voices there. In bank 0 they would take 6 of its 9 channels from the YM3812's tunes. Moving them would
+change those tunes: as PSG squares (v1.0.0's way), or as wavetable samples, which need more sample RAM than every
+board has. Yamaha's YMF278B and YMF262 have both banks. So this is revisited only if a tester reports missing
+instruments.
+
 | Step | Work |
 |---|---|
 | S0 | The study and a probe: the chips' roles measured in MAME; the OPL4 (FM, wavetable, sample RAM, ports, waits); the music's path (the arcade's register writes replayed, or its 6502 driver ported); the YM2203's parts; the samples; openMSX's moonsound on the FS-A1GT with the gfx9000; the effort |
