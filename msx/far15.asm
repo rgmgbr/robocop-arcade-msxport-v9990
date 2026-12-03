@@ -558,42 +558,69 @@ x_bt_entry:
         ld (be_dig),a
         ld (be_shown),a
         ld (be_ph),a
-        ld a,(vbl_count)
-        ld (be_vbl),a
-        ld a,'9'                ; (TIME 9 and the 'A' before the display: $1DF98's text)
-        ld (be_dig),a
+        if V9K                  ; (TM3K) the interrupts off from be_vbl's count to the entry's tune request (mus_q,
+        di                      ; below): the music ticks at the V9958's frame (fisr_rom: its S#0 before the V9990's
+        endif                   ; VI), which in openMSX comes about 0.5 ms after the V9990's; P1's two cells end after
+        ld a,(vbl_count)        ; both, so TM3J's request (1.3 ms after the VI) went to the next V9958 frame and the
+        ld (be_vbl),a           ; blink came one frame late twice. Held, that frame's tick takes the request at the EI,
+        ld a,'9'                ; as the B1 draft's did (its request 0.6 ms before the tick)
+        ld (be_dig),a           ; (TIME 9 and the 'A' before the display: $1DF98's text)
         ld bc,BPD_GG
         call bt_gl
         ld hl,29*256+0
+        if V9K
+        call bt_cellni
+        else
         call bt_cellxy
+        endif
         ld a,9
         ld (be_dig),a
         ld a,'A'
         ld (be_shown),a
         ld bc,BPD_GE
         call bt_gl
+        if V9K
+        ld hl,(be_cx)           ; (be_cell's, the interrupts kept off)
+        ld b,l
+        ld l,h
+        ld h,b
+        call bt_cellni
+        else
         call be_cell
+        endif
         ld hl,vbl_count         ; (F13c) the display on right after a VBL, never mid-frame (INT2's raster log: line
         if V9K                  ; 89 of the Expert's first frame). The VBL is counted by be_due, be_vbl kept
-        ld a,(be_vbl)           ; (TM3J) at be_vbl's next VBL, the B1 draft's: P1's drawing of the two cells above
-        cp (hl)                 ; may end just after it (2.4 ms later than the draft's in openMSX). Then the display
-        jr z,q15_bdo1           ; comes on at once while the V9990 is still in that VBL's vertical non-display
-        in a,(065h)             ; period (P#5 bit 6, VR: no picture line shown yet), else at the next VBL (on a
-        and 040h                ; slower chip; and on one whose VR never shows); the entry's tune and its frames
-        jr nz,q15_bdo2          ; then start at the draft's VBLs
-        ld a,(hl)
+        ld a,(be_vbl)           ; (TM3J, TM3K) at be_vbl's next VBL, the B1 draft's: P1's drawing of the two cells
+        ld b,a                  ; above may end just after it (2.4 ms later than the draft's in openMSX), its VI
+        in a,(066h)             ; then pending (P#6 bit 0; the interrupts off). Then the display comes on at once
+        rrca                    ; while the V9990 is still in that VBL's vertical non-display period (P#5 bit 6, VR:
+        jr nc,q15_bdo3          ; no picture line shown yet), the tune asked, and the interrupts on: the V9958's
+        in a,(065h)             ; frame (the tune's tick) and the V9990's (fv_vbl) are served then. Else (a slower
+        and 040h                ; chip; one whose VR never shows) the VI served, then the next VBL (be_vbl + 2);
+        jr nz,q15_bdo2          ; with no VI yet, the next VBL (be_vbl + 1) waited for with the interrupts on, as
+        inc b                   ; the draft's
+q15_bdo3:
+        ei
+        inc b
+        ld a,b
+q15_bdo4:
+        cp (hl)
+        jr nz,q15_bdo4
         else
         ld a,(hl)
-        endif
 q15_bdo1:
         cp (hl)
         jr z,q15_bdo1
+        endif
 q15_bdo2:
         ld bc,06201h            ; the display on
         v_wrreg
         if BT_TUNE
         ld a,BT_TUNE            ; the entry's tune ($3D at $1DC04)
         ld (mus_q),a
+        endif
+        if V9K
+        ei                      ; (TM3K) after the request
         endif
 be_loop:
         call be_due
@@ -937,6 +964,67 @@ q15_bcx2:
         pop bc
         djnz q15_bcx1
         ret
+
+        if V9K
+bt_cellni:                      ; (TM3K) bt_cellxy with the interrupts left as the caller's (off: x_bt_entry's
+                                ; two cells before the display and the tune's request)
+        push af                 ; (VRAM 8000h + 128 line + 4 column; a row a port 99h pair)
+        ld a,h
+        add a,a
+        add a,a
+        ld e,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld d,080h
+        add hl,de               ; HL = the cell's first byte
+        pop af
+        push hl
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,BPD_GLYPH
+        add hl,de
+        ex de,hl                ; DE -> its 32 bytes
+        pop hl
+        ld b,8
+q15_bcn1:
+        push bc
+        ld a,h
+        rlca
+        rlca
+        and 3
+        v_oc
+        ld a,08Eh
+        v_oc
+        ld a,l
+        v_oc
+        ld a,h
+        and 03Fh
+        or 040h
+        v_oc
+        ld b,4
+        ld c,VDP_DATA
+q15_bcn2:
+        ld a,(de)
+        v_ocd
+        inc de
+        djnz q15_bcn2
+        ld bc,128
+        add hl,bc
+        pop bc
+        djnz q15_bcn1
+        ret
+        endif
 
 bt_chars:                       ; the entry's 39 characters ($1E010): A-Z, 0-9, a space, $8C rub out, $8D end
         db "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ", 08Ch, 08Dh
