@@ -87,16 +87,12 @@ gg_on:  ld a,1
         scf
         ret nz
         ld a,c                  ; (K4m) its queue refused in this tick already (gg_go's tests, in its order): it waits, no
-        cp 3                    ; pushes, no bank (K4l's profile: these refusals, one a free slot, about 0.7 ms a tick)
-        jr c,gge0
-        ld a,2
-gge0:   inc a
+        cp 2                    ; pushes, no bank (K4l's profile: these refusals, one a free slot, about 0.7 ms a tick);
+        ld b,4                  ; (K4n) B its bit with no loop: 1, 2, or 4 (the field slots 2-6 share queue 2)
+        jr nc,gge1
+        inc a
         ld b,a
-        xor a
-        scf
-gge1:   rla
-        djnz gge1
-        ld b,a
+gge1:
         ld a,(g_tick)
         ld hl,g_rtk
         cp (hl)
@@ -349,7 +345,12 @@ gcn0:   ld (hl),a
         call g_edsub
 gcn1:   call g_lines
         call g_satsub
-        call g_live
+        ld a,(GWORK)            ; (one line, g_wit's) what is there but the enemies, with the head's and ED-209's rooms:
+        cp 128                  ; a lower bound of the line's count (the live enemies' rooms and the motorcycle ahead
+        jr nc,gcn2              ; only add); over already, and not below 0 (mod 256), it waits without them
+        call g_over
+        ret c
+gcn2:   call g_live
         call g_ahead
         jp g_over
 g_wmax:                         ; the span's fullest line (the first of them) into its queue's witness
@@ -1142,7 +1143,12 @@ ged7:   inc l
         ret
 
 g_shsub:                        ; ED-209's shells in the last picture out of the count: the objects whose first entry is
-        ld a,(nobj)             ; among the bullets' (g_ebs to g_ebe), each its eb_tab block (OBJI), of type 5 now
+        ld a,(g_ebe)            ; among the bullets' (g_ebs to g_ebe), each its eb_tab block (OBJI), of type 5 now;
+        ld hl,g_ebs             ; (K4n) none when the last picture had no bullet (g_ebe not past g_ebs)
+        cp (hl)
+        ret c
+        ret z
+        ld a,(nobj)
         or a
         ret z
         cp OB_MAX+1

@@ -2047,3 +2047,44 @@ Branch k4m from k4l (8b2942d); the code is 098c229; not merged.
 - **Test ROM 26:** rebuilt from 098c229 (`make rom TAG=26`, `make test`), SHA-256
   e1cb5e1d030022caf68bc48d21dffac28fef788d3a9c3fa26ae4da38497b67fc; its notes updated in the clone's build/msx (not
   sent).
+
+### K4n (2026-12-03): ED-209's fight, the waiting head counted from one line, test ROM 27
+
+Branch k4n from k4m's c83a260; not pushed. Runs in SP/v9k/k4n_runs (P24, P26, P27, Q27 the fight's profiles; V_* the first
+build's chain, W_* and S2 the final build's); builds SP/v9k/k4n_b1 (first step), k4n_b2 (test ROM 27).
+- **V [K4n], the fight's breakdown** (PG's harness, 74-86 s, K4l's sampler, ms a picture, test ROM 24 / 26): the renderer
+  17.06 / 16.50; the gate 0.79 / 7.89; the interrupts and sound 5.71 / 6.02; the enemies 4.90 / 4.99; the scroll's
+  feed (spare time before the picture's field) 3.11 / 0.32; all 35.39 / 38.53. Sprites a picture 69.8 / 66.0, records
+  15.4 against 17.4: test ROM 26 draws fewer characters there.
+- **V [K4n], the cause:** record 48 (a field enemy, queue 2) is queued at 69.1 s (camera 1469) and waits through the
+  whole fight (test ROM 24 let it in at once at 69.5 s); the gate made its whole count in every tick (311 evaluations in
+  311 ticks: g_edadd 1.6 ms, the enemies' entries out 0.8, ED-209's entries and shells out 0.7, the bands 1.1, g_lines
+  0.75, g_over 0.6, ...), each refused. **I:** K4m's "0 holds" counted heads that came after waiting; this one never came
+  in the fight. More work, not more characters.
+- **Code (aba255c, then the final):** msx/v9k/v9gate.asm g_wit: a refusal keeps its span's fullest line (g_wmax) as its
+  queue's witness (g_bot, g_gy: the per-cell count's bytes, unused since K4m); the next decision counts that line alone
+  first (g_cnt: the same routines on a one-line span, so the same count there); over, the head waits with the whole
+  count's answer; else (or outside the span) the whole count. Not for the street's queue while ED-209's room is kept
+  (its static test sets g_cert, which v9g_more reads). Then: on that line, what is there but the enemies with the
+  head's and ED-209's rooms is a lower bound (the live enemies' rooms and the motorcycle ahead only add; not below 0,
+  mod 256): over, no g_live; g_shsub returns at once when the last picture had no bullet; the queue's bit with no loop.
+  Every decision as before by construction. V9_TESTID 27.
+- **V [K4n], the gate in the fight:** 7.89 -> 4.12 ms a picture; all 38.53 -> 35.71 (test ROM 24 35.39).
+- **V [K4n], the pace** (pictures a second; intervals mean, sd, max ms): the street (TM2F's walk, 32-46 s) 29.96 (33.4,
+  5.2, 57.0; test ROM 26 29.89: 33.5, 5.0, 57.1); its end (60-72 s) 28.53 (35.0, 10.0, 90.5; test ROM 26 28.98: 34.5,
+  10.2, 85.7); PG's fight (74-86 s) 28.00 by k4l_pace (intervals 35.6, 11.0, 94.7; test ROM 24 28.25: 35.3, 12.0, 104.8;
+  test ROM 26 25.92: 38.5, 12.1, 102.8). **Not met:** the fight 0.25 short of 28.25 (its spread better than test ROM
+  24's); the end 0.45 under test ROM 26's: in this walk a queue-2 head waits there (the gate 4.30 ms against 0.63), the
+  faster pace having moved the ticks.
+- **V [K4n], verification (k4n_b2, test ROM 27's bytes):** lines over 16: 0 in L1, L2, L3 (300 s, most 14), PG, PS (160 s,
+  most 14), SP (most 14) and K4m's sweep (16 courses: 0 over 16, 0 decisions above their prediction). ED-209: count 64
+  (63 ticks after the camera's end) at every first arrival, its entrance waited 0. Never came: PG 10, PS 10 (test ROM
+  26: 9, 9: **one more**, the round ends at 112.8 s with 10 queued), L1 16, L2 16, L3 15 (test ROM 26: 17 each), SP 0, the
+  walk 0. Idle 90 s from power-on: IM 2, SP CFA1-CFB1; the OPL4 found and playing (FM 9314, wavetable 135431 writes).
+  make test: OK (16 skipped). **Not concluded:** v9check (tools/v9k/v9check.py ended with an IndexError on these runs'
+  dumps as invoked here); paltime (the summary line not taken; writes counted at lines 27-28, the top HUD's edge).
+- **Open:** the fight's last 0.25: the one-line count's object walks (g_satsub, g_shsub, g_edsub, g_live, about 3 ms);
+  the per-slot refusals (0.6 ms; a g_ref clear in g_spw would let v9g_gate test them first: 4 bytes of main code);
+  never came +1 in PG and PS; v9check and paltime with K4m's arguments.
+- **Test ROM 27:** `make rom TAG=27`, `make test`; ROBOCOP_ARCADE_V9990_test27.ROM SHA-256
+  3fe8e318a7dcbf5d0646a4e5535a4a859fd70ce68b0bcd8c0cf2192d592154ec, its notes and tcl in the clone's build/msx (not sent).
