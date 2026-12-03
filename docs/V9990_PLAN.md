@@ -2047,3 +2047,88 @@ Branch k4m from k4l (8b2942d); the code is 098c229; not merged.
 - **Test ROM 26:** rebuilt from 098c229 (`make rom TAG=26`, `make test`), SHA-256
   e1cb5e1d030022caf68bc48d21dffac28fef788d3a9c3fa26ae4da38497b67fc; its notes updated in the clone's build/msx (not
   sent).
+
+### TM3A (2026-12-03): every V9990 and OPL4 access against the reference game's; the play's palette with no write during the picture
+
+Sources: **[TM3A]** build/archive/tm3a/tm3a.md (git-ignored); tools/v9k/tm3a/ (tm3a_io.tcl, tm3a_go.tcl, iocmp.py,
+oplpoll.py, palcount.py).
+
+**The runs:**
+- openMSX, FS-A1GT + gfx9000 + moonsound.
+- Every access to 60h-6Fh, C4h-C7h and 7Eh-7Fh, with P#5's VR/HR at that access:
+  - P: the picture;
+  - H: the horizontal non-display period;
+  - V: the vertical one.
+- O1, test ROM 26 with K4f's walk (100 s): power-on, the front, the opening, the car's, the light's and the street's
+  cameras, ED-209's fight, GAME OVER's switch.
+- O2, test ROM 26 with no key (75 s).
+- REF, the reference game (110 s): power-on, its title and attract, its play. Its play is recognised by the accesses,
+  not by a picture.
+- Not traced: our name entry (the front's code).
+
+**V [TM3A], the reference game:**
+- **The palette:** written only in the vertical blank (its line interrupt at 227), or with the display off at power-on.
+- **The line interrupt:** IL is written once (227).
+- **The mode:** R#6 05h (P1) from power-on through title, attract and play.
+- **Resets:** P#7 at power-on only (two set-ups).
+- **VRAM reads:** only its detection's two.
+- **Interrupts:** R#9 IEV, IEV+IECE, IEV+IEH+IECE.
+- **P#5:** about 15 reads a frame in play.
+- **VDP commands:** LMMM, LMMV and BMXL, issued during the picture too.
+- **VRAM writes through P#0:** during the picture too (about 257 a frame).
+- **The scroll registers:** in the vertical blank.
+- **The OPL4:** 1-3 status polls (C4h) before every wave register access in play; FM writes in play with no poll,
+  timed.
+
+**V [TM3A], the differences of test ROM 26 (12 of 19 kinds):**
+- **The palette in the true horizontal blanks:** the bands, 110-185 bytes a frame; v9_init's load 3 a line. **0 during
+  the picture.**
+- **R#14 during the picture:** 5-6 a frame.
+- **IL rewritten 3-5 times a frame:** 27, 55, 119, 183, 227.
+- **P#5 polls:** 390-600 a frame in play, mostly during the picture; 1,100-1,150 in the front.
+- **P#7 reset at each round's set-up.**
+- **B modes for the front (81h), the opening and GAME OVER (82h).**
+- **VRAM reads:** the front about 10 a frame, the opening about 715.
+- **The palette read** (TM2C's entry 48).
+- **R#9 without IECE.**
+- **R#8 and R#15 rewritten every picture.**
+- **The OPL4's wave registers written with no poll in play:** 170 of 204 addresses, all 204 data.
+- **FM array 1 used in play.**
+
+Already the reference's: the commands, P#0's writes during the picture, the scroll registers, 6Fh, no register
+read-back, the FM timing, the wave-RAM upload with no poll, the set-up (TM1, TM2B).
+
+**V [TM3A], the play's colours with one palette a picture** (palcount.py on this commit's build/v9k; identical to test
+ROM 26's):
+- **The HUD:** 18 colours.
+- **The characters:** 30. Banks 2-3: every entry used by their arcade palettes. The HUD shares 3 colours with them.
+- **The layers:** 9-32 colours a picture.
+- **971 of map 1's 1,281 cameras need more than 60 colours** (64 entries, less each bank's transparent 0):
+  - the car's 256-335: 70-72;
+  - the light's 545-847: 68-76;
+  - the street's 513-544, 848-1020 and 1153-1535: 61-73.
+- **Layer A needs more than its 15 entries** at 5 car cameras (16) and 191 light cameras (16-18).
+- **Within 60 by count:** 336-512, 1021-1152 and 1536 (ED-209's fight). Their fit by bank is not shown: the HUD's cells
+  mix black with its own colours.
+
+So **no allocation keeps every colour with no palette write during the picture**. No previews were made (the user's
+update: zero colour change).
+
+**I [TM3A], what would keep them:**
+- the bands in the true horizontal blanks (test ROMs 23-26), the only way to show more than 60 colours a picture;
+- or a per-picture allocation where the count fits, with the bands elsewhere.
+
+R#13 switches and moving HUD pieces into the layers do not change the count.
+
+**I [TM3A], the plan:**
+- **Without the user's choice:**
+  - P#7 only at power-on;
+  - the OPL4's wave registers polled in play;
+  - R#8 and R#15 written on change;
+  - LMMM copies instead of VRAM reads;
+  - v9_init's palette in the vertical blank;
+  - the front, the opening and GAME OVER in P1, pixel-identical (checked with tm2c.py);
+  - TM2C's palette read kept.
+- **The bands:** the user's choice, against the testers' reports on test ROM 24's horizontal-blank writes.
+- **The pace without the bands:** about B1's 29.64 and 29.08 pictures a second (TM2A, TM2E). The logic ticks do not
+  change.
