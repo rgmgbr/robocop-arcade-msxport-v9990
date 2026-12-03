@@ -206,7 +206,7 @@ vbgz1:   ld (hl),0
         inc hl
         djnz vbgz1
         call vb_stall           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
-        call V9R_AT             ; v9_init
+        call vb_init            ; v9_init (TM2C: vb_init, at the code's end)
         xor a                   ; (TM1) set up: the game's restarts keep it (msx/turbor.asm v9_cold, page 1's RAM copy)
         ld (v9_cold),a
         pop af
@@ -285,7 +285,7 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
         ld hl,VS_KF             ; (F16) st_load: only the keys under the front's pages (T16: v9_init took 1.18 s of black after
         ld (VS_STEND),hl        ; the story, most of it the store's 1,312 keys)
         call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
-        call V9R_AT             ; v9_init
+        call vb_init            ; v9_init (TM2C: vb_init, at the code's end)
         pop af
         out (0A8h),a
         pop af
@@ -1054,3 +1054,29 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
         include "v9ram.inc"     ; (K3v) the renderer's RAM
         include "v9hud.asm"     ; (K3v) the HUD's part of each picture (moved from the renderer's RAM)
         include "v9gate.asm"    ; (K4f) the crowd gate: the next enemy waits out of the window until there is room
+
+; --- (TM2C, 2026-12-02) v9_init and tiny9990's palette rule, at the code's end so that nothing before it moves.
+; tiny9990 (buppu3's FPGA V9990, on the first tester's board) also writes each palette write's data into the entry of
+; the last palette read (t9990_palette.sv: the memory's address goes from the write's to the read's as the write
+; closes); that entry is 0 after a reset, and v9_init's reset (P#7) comes before its upload, so colour 0 and the border
+; took the upload's last colour (his blue screen). After v9_init: one read of entry 48, which never shows (colour 0 of
+; P1's bank 3; R#15 is 0 or 17; the front's B1 uses entries 0-15; the B-mode pictures have no pixel 48), then entry 0
+; written again from the play's palette. No other code reads the palette (no other reset), so 48 takes every later
+; write's leftovers. On the chip: a read, and entry 0 rewritten with its own value. Interrupts off (v9_init's callers).
+vb_init:
+        call V9R_AT             ; v9_init
+        ld a,14
+        out (064h),a
+        ld a,48*4
+        out (063h),a
+        in a,(061h)             ; tiny9990's read entry: 48 from here
+        ld a,14
+        out (064h),a
+        xor a
+        out (063h),a
+        ld a,HEAD               ; entry 0 again (the callers map their bank back after)
+        call map8
+        ld hl,08000h+V9_PAL
+        ld bc,3*256+061h
+        otir
+        ret
