@@ -142,6 +142,8 @@ STY_GT:     equ MAPRAM+263      ;   word: the glyphs' table
 BP_ON:      equ MAPRAM+266      ;   BEST PLAYERS: its shades cycling, the cycle's VBL, the cursor's rows'
 BP_T:       equ MAPRAM+267      ;   direction (0 read, 40h write), those 8 bytes, a one-cell text record
 BP_DIR:     equ MAPRAM+268
+BP_VS:      equ MAPRAM+269      ;   (TM3H, the V9990 edition) the cursor's rows saved in VRAM since the front's start,
+BP_VP:      equ MAPRAM+270      ;   the B1 draft's write pointer after a write (row 6's page-1 line, x + 8)
 BP_SAVE:    equ MAPRAM+272
 BP_REC:     equ MAPRAM+280      ;   (35 bytes)
 STY_DLY:    equ MAPRAM+315      ;   pd_type's VBLs a glyph (0: the directives' 3 and 4)
