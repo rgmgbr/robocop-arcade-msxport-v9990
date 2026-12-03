@@ -2199,3 +2199,73 @@ R#13 switches and moving HUD pieces into the layers do not change the count.
 - **Test ROM 27:** V9_TESTID 27, `make rom TAG=27`, `make test` (187 tests OK, 16 skipped);
   ROBOCOP_ARCADE_V9990_test27.ROM SHA-256 24e26524aea9fa8afe19bacb0667499d30a1fef119a47efa688dce84d533add4; its 4 files in
   the clone's build/msx, "New since test 26" in the notes (for the main thread's review).
+
+### TM3D (2026-12-03): the play's palette with no write during the picture: the allocations, every colour that changes, and previews
+
+Branch tm3d (clone SP/v9k/tm3d, from main 9726fa1). No change to msx/. Tools: tools/v9k/tm3d/ (tm3d_lib.py: map 1's
+colours by camera and element, the dumps rendered with each pixel's source; alloc.py: allocations A, B and C;
+preview.py: the previews and swatch sheets; tables.py: the tables below). Previews: build/archive/tm3d/preview/.
+
+**In short.** No allocation keeps the arcade's colours. Each one changes colours that test ROM 26 (and test ROM 27,
+whose pictures are identical) shows as the arcade does:
+- **A, the HUD gives way:** the scenery stays, except 4 front colours and 7 back colours (the traffic light's, the car's
+  red, and 4 back greys that merge with them). The HUD changes 31 colours in its 8 elements. Three of them read as
+  other colours: TIME's yellow becomes green (dE 58.5); the ENEMY bar's magenta becomes grey (dE 77.7); the POWER
+  bar's light blue becomes dark blue and its cyan white (dE 37-61). Lost colours: at most 26 in one picture (3 of them near-invisible, dE under 3: the HUD's black,
+  white and dark red as the characters' (1,1,1), (27,27,27) and (12,1,1)). It changes 2.8-9.2 % of a picture's pixels.
+- **B, the scenery gives way:** the HUD stays exact and takes 20 entries. Layer A keeps 7 entries of its own and layer B
+  only 3. 14 front colours and 32 back colours change (worst dE 31.8 and 39.9): the signs, the bricks, the sky and the
+  city flatten. Lost colours: at most 27 in one picture. It changes 8.8-39.5 % of a picture's pixels.
+- **C, a mix** (the score, TIME and both bars exact; the icon, its screen, Full and the labels give way): the HUD's
+  exact colours take 17 entries, and layer B keeps only 2. So C changes 9 front, 33 back and 14 HUD colours. Lost
+  colours: at most 38 in one picture. It changes 6.0-39.1 % of a picture's pixels. It beats neither A nor B.
+- **Recommendation: keep the bands (test ROM 27 as it is).** They write nothing during the picture, and they are the
+  only way to show the arcade's colours. If a tester's real V9990 shows dots with the horizontal-blank writes (test ROMs
+  23-27), A is the fallback with the fewest changes. Its three worst HUD colours could then be kept by spending scenery
+  entries, a variant not previewed here.
+
+**What was measured**, and two corrections to TM3A's model
+
+- **The model** (tools/v9k/tm3d/tm3d_lib.py, after TM3A's palcount.py): for each of map 1's 1,281 cameras, the colours
+  that test ROM 26's bands show in each element, with their pixels.
+  - Layer A and layer B take each line's palette from the build's runs: the blank's, MID or MIDL, LT, CAR and LOW, at
+    the design lines.
+  - The HUD comes from hud.npz's 448 snapshots, split into 8 elements by place: the top line (the lives, the score,
+    HI), TIME, the icon, its blue screen, Full (the gun), the POWER/ENEMY labels, the POWER bar and the ENEMY bar. The
+    bars' cells are split by colour family.
+  - The characters' 30 colours (banks 2-3) never change.
+  - Per class, layer A needs 15 colours in the street (the fight is camera 1536, in this class), 16 at the car and 18
+    at the light. Layer B needs 15, except at the light (below).
+- **Correction 1, the light's block in layer B.** TM3A's count used layers_final.npz's back, which has no light block.
+  At the light's cameras (545-847), layer B also shows the light's block, which lt_vbl writes into the back's ring:
+  - 5 colours: (11,7,0), (4,2,0), (2,2,0), (0,0,4) and (9,9,7), with 97, 86, 3, 2 and 2 pixels a picture in the walk's
+    dumps;
+  - so layer B needs up to 20 colours there, not 15;
+  - the model adds them at every light camera (an inference from the dumps at cameras 627-808).
+- **Correction 2, the dumps' band record (verify the verifier).** rg_dump9 records the bands from the moment the dump
+  starts, so a dump's first band is MID's palette:
+  - tools/v9990screen.py renders every play dump of test ROMs 23-27 with the top HUD in the play's colours (grey text
+    where the screen shows green and yellow);
+  - 36 of the 288 dumps (the light's and the car's cameras, and the round's start) also lack the LT, CAR and LOW bands:
+    their bottom HUD renders in the play's colours;
+  - the gate's renders of those test ROMs therefore never showed the top HUD as the screen does;
+  - the previews rebuild each line's palette from v9h.bin's runs, as the bands write it. They take the characters'
+    colours and the lamp's phase from the dump.
+- **The rule for every allocation:**
+  - one palette a picture, written in the vertical blank (line 227's runs);
+  - each element's colours map to one colour over the whole of map 1, so a HUD colour never switches with the camera,
+    and a scenery colour never switches inside a scene;
+  - the entries are counted camera by camera: a merged colour holds one entry over the cameras where any of its colours
+    shows, and entries are reused only between cameras;
+  - the cost is v9conv.py's: CIELAB with a and b weighted 1.6, the lightness tolerance, and K3b's hue and lightness
+    guard;
+  - the scenery's merges take the nearest pairs first, until every camera fits;
+  - the HUD's colours that give way go to the nearest colour loaded in every picture (the characters' bank 2 or 3,
+    whichever costs the element less);
+  - "Reads as another colour?" flags a hue turned past 30 degrees (both chromas 15 or more), a colour shown grey, a
+    lightness moved past 20, or K3b's guard.
+- **Lost colours:** distinct arcade colours shown as one colour in the same picture. Every one is counted, with the
+  characters' 30 colours counted as always on screen, so the count is an upper bound. Near-invisible losses (the
+  worst member under dE 3, such as the HUD's black as the characters' (1,1,1)) are listed apart from visible ones.
+
+**Report and previews:** build/archive/tm3d/tm3d.md (every changed colour and lost colour per allocation, the plan for TM3E) and build/archive/tm3d/preview/ (test ROM 26 | A | B | C at 2x, the changed pixels under each, the light's lamp phases, the swatch sheets); the allocations' data build/archive/tm3d/alloc.json.
