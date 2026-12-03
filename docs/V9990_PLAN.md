@@ -1849,7 +1849,7 @@ with the moonsound).
 ### K4j (2026-12-03): ED-209's arrival wait, map 1's characters, test ROM 25 (stopped at the budget)
 
 Branch k4j (scratchpad clone SP/v9k/k4i), from k4i's df0d680. Stopped at the budget: **test ROM 25 built but not sendable**
-(the cheat lab L1/L2: 6 pictures with a line over 16 at ED-209's arrival by the cap).
+(the cheat lab L1/L2: 6 pictures with a line over 16, 10.6 s into round 1's second pass; cause not isolated).
 
 - **V [K4j], the cause** (C_L1: K4i's lab ROM, L1's keys, 110 s, tools/v9k/k4j/k4j_go.tcl's write watch): at tick 784 (the camera's
   end) v9g_edwait's `inc (hl)` (PC B604) wrote bm_on (ED_PH+2) 1; ED_PH stayed 0 to the end. bm_on was then written only by
@@ -1869,8 +1869,9 @@ Branch k4j (scratchpad clone SP/v9k/k4i), from k4i's df0d680. Stopped at the bud
   the street; RoboCop died in the fight at 101 and 108 s, as test ROM 24's at 94 s); L1, L2 by the cap twice; L3 by the
   cap, then by the backlog's end (302 ticks). With the cap at 600 (build K) PG and PS reached GAME OVER at 102 and 105 s
   before ED-209 came (the walkers on the street kill RoboCop; the count pauses during explosions).
-- **Lines over 16:** final build PG 0 (most 15), PS 0 (15), L3 0 (15), **L1 and L2 6 (most 18): 176.2 s line 174 (17), 176.2 s line 172 (18), 176.3 s line 172 (17), 176.3 s line 172 (17), 176.5 s line 172 (17), 176.5 s line 172 (17)**, after the cap
-  brought ED-209 with walkers alive on the street; SP (build K: the same play before the camera's end) 0. Build K (cap
+- **Lines over 16:** final build PG 0 (most 15), PS 0 (15), L3 0 (15), **L1 and L2 6 (most 18): 176.2 s line 174 (17), 176.2 s line 172 (18), 176.3 s line 172 (17), 176.3 s line 172 (17), 176.5 s line 172 (17), 176.5 s line 172 (17)**,
+  10.6 s into round 1's second pass (the stage's clear at 152.4 s, the restart at 165.6 s), not at ED-209: not isolated
+  (build K's L1, whose second pass began at 179.3 s, had none); SP (build K: the same play before the camera's end) 0. Build K (cap
   600): 0 in all (most 16). TM2F's walk: not counted by its harness.
 - **The never-let-out records** (MAME 0.289 on K_L1's keys): rec0 $19 a prop (on the screen ticks 1-35, gone 92): not a
   character. rec12 $07 the window gunman, not ported (spawn 147 at 824,304; on the screen 147-309; gone 685): a step of its
@@ -1890,13 +1891,13 @@ Branch k4j (scratchpad clone SP/v9k/k4i), from k4i's df0d680. Stopped at the bud
   3 (2 walkers still queued at the cap, and rec48), L3 1, SP 0.
 - **v9check:** every burst dump is flagged, as in K4i's F_PG and F_L1 (24 of 24): PG 16 of 30 and L1 22 of 33 by swap_px
   alone; the others not broken down (budget). **paltime** (TM2F's walk, final ROM): 0 writes in the drawn area.
-- **Pace** (pictures a second from the run's picture log, PG): street 32-46 s 7.71 (test ROM 24 on the same harness
-  7.79); fight 10.72 (90-100 s; test ROM 24 28.80, 73-83 s). TM2F's 28.79/28.67 came from k4f_log's
-  count, whose window arguments this harness did not take.
+- **Pace: not measured reliably.** k4f_log.py's window arguments did not apply in this harness; the picture log gives PG's
+  fight (90.3-100 s, RoboCop's death within it) 10.7 pictures a second against test ROM 24's 28.8 (73.5-83.5 s, a clean
+  fight): to be measured in TM2F's harness before any sending.
 - **Idle and OPL4:** the final chain's idle run stalled (its wrapper did not arm in the reused session); K4j's first build
   (the same idle path): t 90.00 fm 9314 wave 135431 im 2 sp CFAF pc C7B1. make test: 187 OK, 16 skipped.
 - **Test ROM 25:** V9_TESTID 25, `make rom TAG=25`; ROBOCOP_ARCADE_V9990_test25.ROM SHA-256
   04a44417b66367a906ec1b59c04e38dc9def6388e239b0aed2843fc71aa890a9 and its 3 files in the clone's build/msx (notes drafted,
-  "New since test 24" and "Known missing or wrong" updated). **Not sendable** until ED-209's arrival by the cap waits for
-  its room (its envelope and the walkers' cells within 16 on its lines), or the arcade's handling of the street's walkers
-  at ED-209's arrival (MAME: none in its fight) is found and ported.
+  "New since test 24" and "Known missing or wrong" updated). **Not sendable** until L1's lines over 16 in the second pass are explained and fixed and the pace is
+  measured; in normal play ED-209 still comes by the cap with walkers on the street (the arcade: none in its fight; how
+  it clears them not found).
