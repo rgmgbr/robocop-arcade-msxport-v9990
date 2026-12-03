@@ -2788,3 +2788,56 @@ differs from test ROM 28 in three bytes: the two lines and the ROM's number.
   and every variant matches the plan. So the red and blue come from the renderer, as C1 found at the car.
 - **The notes:** C1's files, plus the testers' report line "the test number (29)", and the .txt's last line says that a
   fresh clone of main builds the same ROM. The probe stays probe 4.
+
+## C2 (2026-12-03): the window at round 1's start in the play's colours (the police car, and the HUD); test ROM 30
+
+**The user's report on test ROM 29:** "na abertura da janela (antes do jogo iniciar) o carro ainda continua com as cores
+trocadas. o resto está OK": while the window opens at round 1's start, the police car light grey and white.
+
+**Verified (openMSX, test ROM 29 as sent, the product's path: power-on with random RAM, the front, START, the story,
+READY?, the shutter, the play, with the MoonSound; every P#1 byte, R#14 pointer and R#9 write with the beam's place, every
+V9990 interrupt's entry, and a band dump at each of the 200 VIs from READY?, rendered by tools/v9k/palline.py's actual
+palette by line):**
+- The frames: READY? 73 (no palette write), 12 black, the shutter 58 (8, 12, ... 202 lines open), 3, then the play.
+- Test ROM 29 writes no palette byte from READY? to the play's first frame. v9b_open runs the window with IEV only
+  (TM2D) and V9_HOLD 1, so v9_irq does no line's work, and every line shows the layers' colours: the palette then equals
+  MID's run in every entry.
+- **The cause:** TM3C put the opening in P1 on the play's own layers and palette but kept TM2D's "no runs, no bands"
+  for the shutter, which was meant for test ROM 27's B mode (a picture with its own colours). So the car's band entries
+  (bank 0's 1-15, layer A's 7 and 15) kept the layers' light grey and white. **The HUD had the same fault:** the TIME and
+  the scores grey and the POWER bar brown in the window's last frames. The last shutter frame differs from the play's
+  first frame (the same picture, no index differs) in 3,428 pixels: 1,766 on the car's lines, 974 on lines 0-26, 483
+  below line 188, 207 on lines 27-45. MAME shows the car and the HUD in their colours through the shutter.
+
+**The fix (msx/v9k/v9boot.asm v9b_open):** at READY?'s end the hold is lifted and IEH set with IEV, so every frame of the
+window runs the play's line work (the blank's runs at 227, MID 27, the car 119, LOW 183) and has the play's colours
+on each line. Step 5 no longer clears the HI flag. Line 227 passes during step 5 (its R#9 write is 9 lines later), and
+in the first build the cleared flag left one frame in the last band's colours. Now that interrupt comes at step 5's EI,
+still in the vertical blank. V9_TESTID 30 (test ROM 29's was still 28, so its HUD number showed 28).
+- **Not taken: a band for the car alone,** as the brief asked. In v9_irq it needs about 80 bytes, and the renderer's
+  page-0 code has 4 bytes left below OVL0 (that build failed there). It would also keep the HUD grey and brown in the
+  window, with a jump of 1,600 pixels at the play's first frame.
+
+**Checks (test ROM 30, 989b84cc...75da):**
+- **palline, 200 frames from READY?, against test ROM 29's:**
+  - READY? is identical. The lines still closed stay black, and the open lines per frame are identical in every frame.
+  - The full shutter frames equal test ROM 29's first play frame except for 17 pixels, the HUD's test number.
+  - The play's frames are identical to test ROM 29's except for those 17 pixels.
+  - Every variant matches the plan in all 200 dumps (27 with a band 1-2 lines late; test ROM 29: 21).
+  - The car in the window is as MAME's frames of the round's start: dark grey with its light bar.
+- **paltime:** 0 writes in the drawn area (test ROM 29: 0), all in the blanks. The step 5 frame's blank runs are at lines
+  236-240.
+- **No OPL4, product path with PLAY taken at the first tick:**
+  - Test ROMs 29 and 30 are identical: READY? 22.907, PLAY 25.868, the same PC and ticks at +2 s and +12 s, 299 ticks
+    in 10 s, GAME OVER 40.977, the front 45.073.
+  - tools/v9k/tm2c.tcl takes PLAY at V9_HOLD 0, which now comes at READY?'s end. Its forced death then fell 1.2 s
+    early and never came. tm2c_c2.tcl takes PLAY at the play's first tick.
+- **Tick-locked walk (FINW) against C1's (test ROM 29's code):** the logic bytes are identical at every tick (1,595 +
+  1,595 + 100), and the V9990 and OPL4 accesses are the same.
+- **Open:** play 1's last tick comes 2 frames later than in C1's walk, and play 2's 4 frames later. The walk's plays
+  start without the opening, so a restart's window is the likely place: the bands add about 3 ms a frame to the shutter's
+  work. Not verified. The first window, at round 1's start, keeps every frame.
+- **The rest:**
+  - no key for 110 s from power-on in a new openMSX process: running;
+  - make test: 190 tests OK;
+  - the play's pace: 299 ticks in 10 s, as test ROM 29.
