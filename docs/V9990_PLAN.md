@@ -2269,3 +2269,8 @@ whose pictures are identical) shows as the arcade does:
   worst member under dE 3, such as the HUD's black as the characters' (1,1,1)) are listed apart from visible ones.
 
 **Report and previews:** build/archive/tm3d/tm3d.md (every changed colour and lost colour per allocation, the plan for TM3E) and build/archive/tm3d/preview/ (test ROM 26 | A | B | C at 2x, the changed pixels under each, the light's lamp phases, the swatch sheets); the allocations' data build/archive/tm3d/alloc.json.
+
+**The user's decision (2026-12-03, after these previews): the bands stay** ("Manter as faixas").
+- Every colour stays the arcade's, as test ROM 27 shows it.
+- If a real V9990 shows a fault on the bands' lines, the question comes back, with allocation A as the fallback.
+- TM3E (the bands removed) is not done.
