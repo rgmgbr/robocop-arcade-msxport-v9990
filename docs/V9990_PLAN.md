@@ -1739,3 +1739,64 @@ with the moonsound).
 - **V [TM2E], test ROM 24:** V9_TESTID 24, `make rom TAG=24`, `make test` (187 tests OK);
   ROBOCOP_ARCADE_V9990_test24.ROM SHA-256 323a6d8758c0b4850faba56e91d98983ea2f8560f0bd0fffaf5aaf771a904086 (built from ab7395c's tree; the commit after it changes only a
   test and this ledger).
+
+### TM2F: no line work after the play ends (GAME OVER); test ROM 24 rebuilt (2026-12-03)
+
+- **V [TM2F], the mechanism** (tools/v9k/paltime.py's `--isr` markers in TM2E's walk log, test ROM 24 as TM2E built it):
+  v9b_over's switch (74.39 s) writes R#9 = 0 and clears P#6, but the V9990 goes on setting VI and HI (the dispatcher's
+  flags 5 and 6). After it, per 0.1 s: 36 PCM_ISR entries (6 a frame: the shutter sound's PCM lines), 12 of them into
+  the dispatcher, and 12 dispatcher entries from isr8_rom (2 a frame: the V9958's VBL and the split's FH). With V9_HOLD
+  0, v9_irq's HI path ran the swap and the bands (504 bytes per 0.1 s, PCs 04C1 and 04F7-04FB) till 75.21 s, when the
+  shutter sound's lines ended: the 50 frames. After that only isr8_rom's two entries a frame, each with one flag, which
+  never take the band machine past its first step (no writes). The same from 139.71 s.
+- **V [TM2F], the fix:** V9_HOLD 2 (msx/ram.inc: out of the play) in msx/v9k/v9boot.asm v9b_over's DI block (with R#9
+  = 0, before B mode; v9_ready (VO_RDY) cleared there too: no picture's VRAM on another screen), in msx/far2.asm xfg_v0's
+  (map 1's end, R#9 = 0), and in v9b_boot at every restart after restart's RAM clear (the front, the name entry and the
+  round's set-up: v9_round's R#9 = 3 comes before msx/game.asm's V9_HOLD 1). msx/game.asm (K10a) still sets 1 at the
+  round's start and v9b_open's end clears it. msx/v9k/v9r.asm v9_irq unchanged: its HI path skips the line work while
+  V9_HOLD is non-zero, its VI path does a picture's work only when one waits (none is made out of the play: only
+  set_il and the frame counts). The renderer (bank 60) is the same bytes as TM2E's; only banks 31 (FAR2) and 59 (FAR30)
+  differ. A check inside v9_irq did not fit: the renderer's code ends 2 bytes below OVL0 (1BAEh, OVL0 1BB0h).
+  R#9's writers: v9_init (rg_p1: 0, after v9_stop), v9_stop (0), v9_round (3, V9_HOLD 2 till msx/game.asm's 1),
+  v9b_open (0, 1, 3 under V9_HOLD 1, 0 at its end), v9b_over (0: 2), v9b_fend (0, then v9_init), xfg_v0 (0: 2);
+  msx/v9k/v9view.asm (2) is the scene viewer's, not the game's. The mode (R#6): v9b_over, v9b_open, v9_init and the
+  front (msx/v9k/v9front.asm, under msx/far3.asm fisr_rom, which polls P#6 itself and never enters v9_irq).
+- **V [TM2F], writes in the drawn area** (FS-A1GT + gfx9000, seed 41; tools/v9k/paltime.py): K4f's walk, 180 s (three
+  plays, GAME OVER at 74.73 and 144.40 s, the openings at 91.5 and 161.2 s) 0 in 6,940 frames with writes; the drift lab
+  (LAB=90, 160 s, the play's end and GAME OVER at 74.75 s included) 0 in 3,016 frames (TM2E: 92 bytes); N1 0, N2 0, N3
+  0 (tools/v9k/tm2c.tcl's runs, paltime armed in each).
+- **V [TM2F], no swap or band write out of the play:** from each GAME OVER's switch to the next play's first frame the
+  renderer's palette PCs (swap 04C1, bandw and bw_run 04F7-04FB) write only v9_init's 192-byte palette load at the
+  front's end (91.50 and 161.17 s; bw_run, in the lines' blanks), never from v9_irq. After the switch: v9b_over's 6
+  bytes (GAME OVER's colours, vb_palw), v9b_fblk's 48, then the front's.
+- **V [TM2F], GAME OVER's pictures** (N3, + moonsound; 45 dumps every 2 V9990 frames from the switch at 46.029 s, then
+  g00.25-g03.75 every 0.5 s; tools/v9990screen.py): the first, the display off, all black (R#15 17, entry 17 black);
+  from 0.067 s on every picture black with GAME OVER in READY?'s green (4, 24, 11) and edge (0, 15, 4), 54,117 + 140 +
+  15 pixels, the same in all 52 dumps; entries 17, 62 and 63 unchanged. Against TM2E's N3 (tools/v9k/tm2c.py): 155
+  pictures identical, 10 differ (g07.75-g10.75, g22.75, g23.25, g35.75, in the name entry's and the attract's
+  animation). **I:** a timing phase, not content: GAMEOVER (the display on) comes 5 ms sooner (46.069 against 46.074 s:
+  no bands take the clear's time), the front's clock is the same (FRONT 50.180 s in both), and the dumps are timed from
+  GAMEOVER; the 10 that differ are exactly those taken less than 5 ms after their request (a front frame before TM2E's),
+  none taken later differs.
+- **V [TM2F], palline** (tools/v9k/palline.py, `--late 3`): the walk "90 dumps, 1 with a band late; every variant matches
+  the plan" (1, 2 and 3 lines late); the drift lab "90 dumps, 2 with a band late; every variant matches the plan".
+- **V [TM2F], the bands 2 lines late** (item 3): in the walk (paltime's bursts) MID 46 frames, LOW 9. The holder
+  (a per-instruction log of the PCs while P#6's HI waits for the dispatcher, the play's first 0.7 s): v9b_open's
+  vo_store (F16: the store's keys sent again after the shutter), its vs_key run from VS_RAM (3D00h) with the
+  interrupts off a line at a time: 29 waits of 0.25-0.82 line in the play's first 0.4 s, each with IFF 0. In the walk
+  43 of MID's 56 late bursts (a count of first writes 2 lines after the band's line) fall in the three plays' first
+  0.75 s; PCM_ISR holds 10, other code 3; LOW's 19: other code. Not shortened: vs_key's runs need the interrupts off
+  (v9_irq's VI path sets the VRAM address too), splitting them costs code in v9b_open, and those bands stay within the
+  slack (palline clean 3 lines late).
+- **V [TM2F], idle** (N1, no key from the reset): S 90.00 IM 2 SP CFA7, S 90.50 IM 2 SP CFA1; 109 pictures identical to
+  TM2E's N1. N2: 75 pictures identical (its forced death does not end that game, as in TM2E's N2).
+- **V [TM2F], the OPL4** (N3's machine at 93.3 s, the front): FM registers 158 non-zero, 7 channels keyed on; wave
+  registers 62 non-zero, 1 keyed on.
+- **V [TM2F], the pace** (K4f's walk, tools/v9k/k4f/k4f_log.py): the street (32-46 s) 28.79, ED-209's fight (60-72 s)
+  28.67 (TM2E 28.79 and 28.75). **I:** this walk's play is not TM2E's (its GAME OVERs at 74.73 and 144.40 s against
+  74.39 and 139.71 s; the random word follows the start-up's timing, v9b_boot's two more instructions); the play's
+  code is the same bytes (FAR30's moved by 5), and tm2c's PACE is TM2E's (N2 299, N3 300 ticks in 10 s).
+- **V [TM2F], test ROM 24 rebuilt:** V9_TESTID 24, `make rom TAG=24`, `make test` (187 tests OK, 16 skipped);
+  ROBOCOP_ARCADE_V9990_test24.ROM SHA-256 0c5f000f17aab19047bf86fa0a102fb330285454a6f935015520d8a20e16ad94; build/msx's
+  notes: the GAME OVER item out of "Known missing or wrong", "New since test 23" and the testers' "What to look at"
+  (GAME OVER's screen) added, the HUD's room "up to 3 lines late" kept (palline clean in both runs).
