@@ -1607,3 +1607,53 @@ street, the light, the car, ED-209's fight, two GAME OVERs, two openings).
 - **Left (I):** the pace (options: a line interrupt for each line of a band instead of polling between the blanks; fewer
   band bytes by re-indexing the HUD's colours; CAR's 45 bytes into MID at the car's cameras); the openings (skip the
   bands and the blank while the opening's mode shows line 227, or its own line); bandw's 0.09 a frame.
+
+### TM2D (2026-12-03): the palette writes in the true blanks finished; test ROM 23
+Sources: **[TM2D]** build/archive/tm2d/tm2d.md; the runs in SP/v9k/tm2d_runs (FS-A1GT + gfx9000, seed 41): D1 and D2,
+K4f's walk for 160 s with tools/v9k/paltime (D1 before the openings' and the front's fixes); TC, tools/v9k/tm2c.tcl
+runs O1-O3 test ROM 22, M1-M3 main 8c90cbd (built here), N1-N3 this branch (paltime on the N runs; mode idle, game, game
+with the moonsound).
+- **Changed [TM2D]:**
+  - bandw: HR's rise read by a 4-instruction loop (B its cap, V9_BANDW), the HR 0 wait falling into it; the entry's
+    3 bytes by OUTI (36 master clocks apart; OTIR's 42).
+  - v9_irq: while V9_HOLD holds (the round's opening) an HI is acknowledged and nothing else. v9b_open: R#9 = IEV only
+    through the shutter; at step 5 the HI flag cleared, the hold off, then IEH and EI.
+  - The front: fv_ent's direct writes queued in FR_DQB (fvp2); the front's interrupt writes them and FR_PQ (fv_vbl)
+    16 HR rises after VI, the interrupts off meanwhile; x_front's black palette by vb_palw (FAR30 v9b_fblk);
+    vb_bdark and vb_init's palette by vb_palw. TM2C's rules kept (v9_init the only reset, vb_init after it, the
+    palette read of entry 48).
+- **V [TM2D], found (D1):** 3,509 writes in the drawn area. The openings' 3,348 by swap: the HI flag is set at line
+  V9_IL_BLK with IEH off too, and the shutter's VI came with it, so v9_irq ran the blank's runs at VI time in the
+  borders. The front's 161 by fv_ent at 8.8, 79 and 146 s: its 16-line wait with the interrupts on, made late by a
+  nested interrupt (the writes in the top border and on lines 8-15).
+- **V [TM2D], the writes (paltime):** D2, 160 s of round 1 (the street, the light, the car, ED-209's fight, the game
+  overs and the openings after them): 1,075,470 writes, **0 in the drawn area** (TM2A's A3: 5,950). N1 (110 s idle: the
+  title, the attract, the story): 54,729, 0. N2 (the story, READY?, the shutter, the street, GAME OVER, the name entry,
+  the attract): 163,323, 0. N3 (the same with the moonsound): 165,396, 0.
+- **V [TM2D], bandw's bytes (D2), master clocks after the picture's end (the true blank 60-288):** the first 75-195,
+  the second 111-237, the third 147-285; third at 270 or later 33 of 158,842, at 280 or later 6. The margin at the end
+  is 3 clocks at worst in openMSX (an R800 refresh stall in the wait). A 2-cycle earlier start (margins 9 and 9) needs
+  two bytes the renderer lacks (it ends at OVL0 - 1).
+- **V [TM2D], the pace** (pictures a second, K4f's walk; the street 32-46 s, ED-209's fight 60-72 s): B1 (main
+  6340a63, test ROM 22's palette code) 29.64 and 29.08; A3 (TM2A) 28.43 and 28.58; D2 28.43 and 28.42. **Not at the
+  baseline.** The logic ticks the same: 299 in the street's 10 s in main and here.
+- **Inference [TM2D], the pace:** the band lines' polling (one line a band entry) is the cost. A line interrupt a band
+  line costs the R800 interrupt path (the stub, P#6 read and acknowledge, R#14, IL: about 10 I/O of ~1.9 us, plus the
+  lateness check) for each line, so it would win back about half; R#13's palette offsets (a register write a band in
+  place of 3 bytes an entry) would win it all but need the palette laid out in 16-entry banks (mkv9game). Neither built.
+- **V [TM2D], idle 90 s (N1):** IM 2, SP CFB1h and CFA1h at 90 and 90.5 s.
+- **V [TM2D], the OPL4 (N3):** by 90 s 12,436 FM and 137,963 wave port writes (main 12,528 and 137,963; test ROM 22
+  12,468 and 137,963): found and playing. Without one: 2 FM and 1 wave write (TM2B's ID probe).
+- **V [TM2D], the pictures (tm2c.py; this branch's vertical-blank writes moved to the next frame's top):** against
+  main 8c90cbd, the game 127 of 155 identical, with the moonsound 95 of 165; against test ROM 22, 47 of 75 and 95 of
+  165 (test ROM 22 against main itself: 55 of 75 and 131 of 165, TM2B's start-up). The differing ones:
+  - the front's start and the opening, by time: the title's display on at 8.824 s (main 8.759), READY? 50 ms and PLAY
+    20 ms later (vb_palw waits for the vertical blank: vb_bdark, vb_init, x_front's black, the opening's entries);
+  - the play: a steady 2,282-2,292 pixels on rows 30-31 and 140-191. rg_dump9's record holds the palette at the line
+    interrupts' entries (main: lines 32, 120, 192; here 30 and 227), and bandw writes one entry a line after the
+    entry, so the record misses the per-line writes. In the same dumps the next frame's top palette is identical (23
+    of 23 against main, 15 of 15 against test ROM 22), the VRAM in 17 of 23.
+  So the bands' colours are **not shown identical** by this harness; a capture of each P#1 write's value and line is
+  needed. (Inference: identical by TM2A's v9win --plan; TM2D changed no run and no line, only the place in the blank.)
+- **Test ROM 23:** 479132c (V9_TESTID 23), `make rom TAG=23`, `make test` (187 OK, 16 skipped); SHA-256
+  fa25f80beef77495fedc33fcfa30e45f9d8f91c1509ff77cedcd894a16dafdc1 (the same bytes on a second build).
