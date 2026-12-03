@@ -13,8 +13,8 @@
 #     moment may differ between builds: the dumps after it are timed from GAMEOVER.)
 # A dump OUT/TAG/dTTT.T (rg_dump9_now's files) is taken at the front's next frame (msx/v9k/v9front.asm fv_vbl's entry,
 # FV_VBL = C72Ah: the picture its last frame showed); when none comes within 40 ms, in P1 by rg_dump9 (the play's whole
-# frame, its raster bands), else (B mode, the V9990's interrupts off) at once. (TM3G) A front in P1 (branch tm3g-p1)
-# shows R#8 with SPD (0C2h), the opening's and the play's not (082h). ::tc_shift TAG REF: the run TAG's d-dumps from 1.2 s after its
+# frame, its raster bands), else (B mode, the V9990's interrupts off) at once. (TM3G) The front in P1 too: its R#8 has SPD
+# (0C2h shown), the opening's and the play's not (082h). ::tc_shift TAG REF: the run TAG's d-dumps from 1.2 s after its
 # READY are taken later by 35 frames plus (its READY less REF's: the READY line of the log REF), so that a build whose
 # READY? holds 108 frames (test ROM 27) is compared with one of 73 aligned at READY?'s end. (TM3C) READY, PLAY and GAMEOVER by R#8's
 # display bit and V9_HOLD as well as R#6 (the opening and GAME OVER in P1), the dump's way by R#9's IEV. OUT/TAG.txt: the run's log. At the end

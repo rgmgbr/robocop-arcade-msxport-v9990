@@ -4,19 +4,24 @@
 ; Release 1.0.0's front (msx/far3.asm and msx/far15.asm: the title, the attract's BEST PLAYERS, PRIME DIRECTIVES, the
 ; film and COMMAND.COM, the story after the start, the name entry) draws the V9938's SCREEN 5 pages through its ports.
 ; In this edition each of those port accesses calls this layer (msx/v9k/fvmac.inc), which keeps the V9938's protocol and
-; gives the same picture on the V9990 in B1 at 4 bits a pixel and 256 pixels a line:
-; - the VRAM: the V9938's 17-bit address is the V9990's byte address (128 bytes a line, two pixels a byte, the left one
-;   in the high nibble), so pages 0-3 are the image's lines 0-1023 and every byte lands on the same two pixels;
-; - the commands (R#32-R#46): HMMV and LMMV as LMMV, HMMM, LMMM and YMMM as LMMM, HMMC as LMMC, their logical
-;   operations as the V9990's truth tables (TIMP's transparency its TP), an NX of 0 256 dots, an NY of 0 1,024 lines;
-;   HMMC's bytes to P#2 each after TR (TM2C: tiny9990, an FPGA V9990, drops a byte sent with TR 0: it has no /WAIT
-;   there; the datasheet's own protocol, docs/V9990_PLAN.md K0 rule 5);
-; - the page (R#2) and the vertical scroll (R#23): SCAY = page x 256 + R#23, with no roll (TM2C: R#18's R256 left
-;   off, as tiny9990 rolls every page in page 0's lines; the front's R#23 is always 0, msx/far3.asm fr_regs, so no
-;   shown line passes its page's end);
-; - the palette (R#16, port 9Ah): entries 0-15, the V9938's 3 bits a colour as the V9990's 5 (fv_lv: the levels nearest
-;   openMSX's V9938 output, 255 x n / 7 against 8 x v + v / 4); the border (R#7): the backdrop (R#15);
-; - the display (R#1's BL): R#8's DISP; the status S#2: P#5 (the same bits: TR 7, VR 6, HR 5, CE 0).
+; gives the same picture on the V9990 in P1 (TM3G: the display's mode from power-on to power-off, R#6 05h, no B mode):
+; - the VRAM (TM3G): pages 0-1 (the V9938's addresses 00000h-0FFFFh) are layer A's pattern lines 0-511 and pages 2-3
+;   (10000h-1FFFFh) layer B's (40000h-4FFFFh), 128 bytes a line, two pixels a byte, the left one in the high nibble: the
+;   VRAM B1's interleave took before. The commands' lines 512-1023 are layer B's 0-511 (x + 512: in P1 a command's X bit
+;   9 picks the layer and bit 8 is not used, in openMSX's command engine and the FPGA clones' alike); a line from 1024
+;   (none of the V9938's: msx/far3.asm's work lines in the sprite cache) is layer A's own;
+; - the commands (R#32-R#46): HMMV and LMMV as LMMV, HMMM, LMMM and YMMM as LMMM, their logical operations as the V9990's
+;   truth tables (TIMP's transparency its TP), an NX of 0 256 dots, an NY of 0 1,024 lines (pages 0-1, then 2-3); every
+;   command with its 21 registers; HMMC left out (no P#2 access: TM3G; the front sends none);
+; - the page shown (R#2) as views of the name tables (msx/v9k/v9boot.asm vf_p1), each a bitmap of its patterns: layer A's
+;   rows 0-26 pages 0 (columns 0-31) and 1 (32-63), its rows 27-53 blank; layer B's rows 31-57 blank (columns 0-31) and
+;   page 2 (32-63); every scroll Y under 256. Page 3 is never shown (it would show page 2). R#23 (always 0 in the front,
+;   msx/far3.asm fr_regs) is added to layer A's scroll Y;
+; - the palette (R#16, port 9Ah): entries 0-15 (both layers' bank 0), the V9938's 3 bits a colour as the V9990's 5 (fv_lv:
+;   the levels nearest openMSX's V9938 output, 255 x n / 7 against 8 x v + v / 4); pixel 0 shows the backdrop, entry 0
+;   (R#15 0: the front's R#7 is always 0), as B1's pixel 0 did; sprites off (R#8's SPD);
+; - the display (R#1's BL): R#8's DISP; the status S#2: P#5 (the same bits: TR 7, VR 6, HR 5, CE 0). No VRAM read
+;   (TM3G: msx/far3.asm's merges and saved rows are LMMM copies).
 ; The V9958 keeps the boot's message (TEXT1): only its interrupts' registers are written (R#0's IE1, R#19).
 ; The front's clock is the V9990's frame: fisr_rom (msx/far3.asm) calls fv_vbl at its frame interrupt (vbl_count, the
 ; page FR_R2, the queued palette FR_PQ*), so the front's pictures change in the V9990's blank as they did in the
@@ -40,14 +45,14 @@ V9P_INT:   equ 066h
         jp fv_pal               ; +6: OUT (9Ah),A
         jp fv_stat              ; +9: IN A,(99h) (S#2)
         jp fv_otird             ; +12: OTIR to 98h (HL, B)
-        jp fv_inird             ; +15: INIR from 98h (HL, B)
+        jp fv_rt                ; +15: (TM3G) INIR from 98h: none (the front reads no VRAM)
         jp fv_otirp             ; +18: OTIR to 9Ah (HL, B)
         jp fv_busy              ; +21: vdp_busy (A bit 0: a command running)
         jp fv_wait              ; +24: vdp_wait
         jp fv_cmd               ; +27: vdp_cmd (HL -> R#32-R#46)
         jp fv_wrreg             ; +30: wrreg (B the value, C the register)
         jp fv_vram_at           ; +33: vram_at, vram_ati (A = A16-A14, HL = A13-A0: the write address)
-        jp fv_init              ; +36: the V9990 in B1, its interrupts off, the display off (the front's start)
+        jp fv_init              ; +36: the layer's state (the front's start; msx/v9k/v9boot.asm v9b_fblk: P1's set-up)
         jp fv_vion              ; +39: its frame interrupt on (msx/far3.asm fr_isr, IM 2 installed)
         jp fv_vbl               ; +42: (fisr_rom, interrupts off) the V9990's frame: vbl_count, the page, the palette
         jp fv_ent               ; +45: (TM2D: msx/far3.asm fisr_rom) entry A = E, D (the V9938's bytes; E's bit 7 ignored)
@@ -100,7 +105,9 @@ fvc_x:  pop de
         pop hl
         pop af
         ret
-fv_adr:                         ; A = R#0 or R#3; C:H:L the address (A18-A16, A15-A8, A7-A0)
+fv_adr:                         ; A = R#0 or R#3; C:H:L the V9938's address (A16, A15-A8, A7-A0): (TM3G) A16 1
+        sla c                   ; (pages 2-3) layer B's 40000h
+        sla c
         call fv_dis
         out (V9P_SEL),a
         ld a,l
@@ -217,34 +224,47 @@ fvr_c:  cp 15                   ; R#32-R#46
         ld d,0
         ld hl,fv_cmdb
         add hl,de
-        cp 12
-        jr nz,fvr_c1
-        ld a,(fv_xfer)          ; R#44 while HMMC runs: its next byte (fv_p2)
-        or a
-        jp nz,fv_p2
-fvr_c1: ld (hl),b
+        ld (hl),b
         cp 14
         ret nz
         jr fv_exec              ; R#46: the command
 
-fv_scrq:                        ; (interrupts off) SCAY = the page x 256 + R#23, no roll (TM2C: R#18 bits 7-6 0)
+FVA_BY:  equ 216                 ; (TM3G) layer A's blank view: name rows 27-53
+FVB_Y:   equ 248                 ; layer B's views: name rows 31-57 (msx/v9k/v9boot.asm vf_p1's)
+fv_scrq:                        ; (interrupts off; TM3G) the page's view: R#17-R#24 (every scroll Y under 256)
         ld a,17
         out (V9P_SEL),a
-        ld a,(fv_r23)
-        out (V9P_REG),a
         ld a,(fv_r2)
-        rlca
-        rlca
-        rlca
-        and 3
+        and 060h                ; the page x 32
+        ld b,a
+        ld a,(fv_r23)
+        bit 6,b
+        jr z,fsq1
+        add a,FVA_BY            ; pages 2-3: layer A blank
+fsq1:   out (V9P_REG),a         ; R#17-R#18: SCAY
+        xor a
+        out (V9P_REG),a
+        out (V9P_REG),a         ; R#19-R#20: SCAX, 256 for page 1 (columns 32-63)
+        ld a,b
+        cp 020h
+        ld a,0
+        jr nz,fsq2
+        ld a,32
+fsq2:   out (V9P_REG),a
+        ld a,FVB_Y              ; R#21-R#22: SCBY
+        out (V9P_REG),a
+        xor a
+        out (V9P_REG),a
+        out (V9P_REG),a         ; R#23-R#24: SCBX, 256 for pages 2-3 (page 2's view), else 0 (the blank view)
+        ld a,b
+        and 040h
+        rrca
         out (V9P_REG),a
         ret
 
 ; --- the command from fv_cmdb (the V9938's R#32-R#46) as the V9990's R#32-R#52 (fv_9c)
 fv_exec:
         call fv_wait
-        xor a
-        ld (fv_xfer),a
         ld hl,fv_cmdb
         ld de,fv_9c
         ld bc,8
@@ -369,32 +389,39 @@ fve7:   neg
         jr nz,fve8
         inc h
 fve8:   ld (fv_9c+8),hl
-fve6:   call fv_dis
+fve6:   ld a,(fv_9c+11)         ; (TM3G) an NY of 1,024 (an NY of 0: msx/far3.asm's whole VRAM from line 0): layer A's
+        cp 4                    ; lines 0-511 (pages 0-1), then layer B's (pages 2-3)
+        jr nz,fve9
+        ld a,2
+        ld (fv_9c+11),a
+        call fve9
+        call fv_wait
+        ld hl,fv_9c+5           ; DX + 512: layer B's
+        inc (hl)
+        inc (hl)
+fve9:   ld hl,fv_9c+3           ; SY, DY: the V9938's lines 512-1023 (pages 2-3) as layer B's 0-511 (x + 512)
+        call fv_tr
+        ld l,fv_9c+7-(fv_9c/256*256)
+        call fv_tr
+        call fv_dis
         ld a,32
         out (V9P_SEL),a
         ld hl,fv_9c
         ld bc,21*256+V9P_REG
         otir
-        call fv_ena
-        ld a,(fv_9c+20)
-        cp 010h
+        jp fv_ena
+fv_tr:  ld a,(hl)               ; HL -> a Y's high byte (2 or 3: lines 512-1023)
+        and 0FEh
+        cp 2
         ret nz
-        ld (fv_xfer),a          ; HMMC: its first byte (CLR), the rest through R#44
-        ld a,(fv_clr)
-        ld b,a
-fv_p2:  ld de,0                 ; (TM2C) byte B to P#2 once TR is 1, polled for at most 65,536 reads (about 160 ms)
-fvq1:   in a,(V9P_STAT)
-        rlca
-        jr c,fvq2
-        dec de
-        ld a,d
-        or e
-        jr nz,fvq1
-fvq2:   ld a,b
-        out (V9P_CMD),a
+        res 1,(hl)
+        dec l
+        dec l
+        inc (hl)                ; its X's high byte (0: the V9938's X) + 2
+        inc (hl)
         ret
 fv_lops: db 0Ch,08h,0Eh,06h,03h  ; IMP, AND, OR, EOR, NOT
-fv_ops:  db 000h,0FFh,0FFh,0FFh, 0FFh,0FFh,0FFh,0FFh, 020h,040h,0FFh,0FFh, 020h,040h,040h,010h
+fv_ops:  db 000h,0FFh,0FFh,0FFh, 0FFh,0FFh,0FFh,0FFh, 020h,040h,0FFh,0FFh, 020h,040h,040h,0FFh
         if (fv_lops/256) != ((fv_ops+15)/256)
         error "msx/v9k/v9front.asm: fv_lops and fv_ops across a 256-byte page"
         endif
@@ -411,14 +438,7 @@ fv_otird:                       ; OTIR's (HL, B; C kept)
         ld c,a
         pop af
         ret
-fv_inird:
-        push af
-        ld a,c
-        ld c,V9P_VRAM
-        inir
-        ld c,a
-        pop af
-        ret
+fv_rt:  ret
 
 ; --- the status: S#2's bits from P#5
 fv_stat:
@@ -571,9 +591,9 @@ fv_ena:
 fve_x:  pop af
         ret
 
-; --- the front's start (msx/far3.asm x_front): B1, 4 bits, 256 wide, the display off, no interrupt
+; --- the front's start (msx/far3.asm x_front, the interrupts off): the layer's state; P1's registers and the views
+; next (msx/v9k/v9boot.asm v9b_fblk, TM3G)
 fv_init:
-        call fv_dis
         ld hl,fv_z
         ld b,fv_zn
         xor a
@@ -582,17 +602,7 @@ fvi1:   ld (hl),a
         djnz fvi1
         ld a,01Fh
         ld (fv_r2),a
-        ld a,7                  ; (TM2D: R#9 0, the interrupts off, in fv_rg's run: 7 bytes for fvp2's FR_DQB)
-        out (V9P_INT),a
-        ld a,6
-        out (V9P_SEL),a
-        ld hl,fv_rg
-        ld bc,19*256+V9P_REG
-        otir
-        jr fv_ena               ; (F16, TM2D) the palette black at once, in the vertical blank: x_front's fx_pblk
-fv_rg:  db 081h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,000h, 0,0, 0,0, 0,0
-                                ; R#6-R#24: B1 (4 bits, 256 wide), NTSC, the display off, no cursor, 512 KiB; no
-                                ; interrupt; R#13 0 (the palette, entries 0-15); backdrop 0; SCAY 0, no roll (TM2C)
+        ret
 fv_vion:                        ; (fr_isr, IM 2) the V9990's frame interrupt on
         call fv_dis
         ld a,7
@@ -645,7 +655,6 @@ fv_r2:   db 0
 fv_pp:   db 0                   ; the palette's entry (R#16) and its byte phase
 fv_pph:  db 0
 fv_pb1:  db 0
-fv_xfer: db 0                   ; HMMC running: R#44 to P#2
 fv_ie:   db 0
 fv_clr:  db 0
 fv_cmdb: ds 15                  ; the V9938's R#32-R#46

@@ -112,10 +112,16 @@ td2:
         jr nz,td1
         ret
 td_row:                         ; DE = the page line, C = x / 2, B = the width, HL -> the row's bytes
+        if V9K
+        ld a,(fx_tmode)         ; (TM3G) the merge with no VRAM read: tdv
+        or a
+        jr nz,tdv
+        endif
         push hl
         call line_addr          ; A, HL: the VRAM address
         ld (fx_addr),hl
         ld (fx_addr+2),a
+        if V9K == 0
         ld a,(fx_tmode)
         or a
         jr z,tdr_w
@@ -172,6 +178,7 @@ tm4:
         pop bc
         ld hl,TXT_BUF
         push hl
+        endif
 tdr_w:
         ld hl,(fx_addr)
         ld a,(fx_addr+2)
@@ -182,6 +189,64 @@ tdr_w:
         ld c,VDP_DATA
         v_otd
         ret
+        if V9K
+tdv:                            ; (TM3G) the glyph's 8 rows onto layer A's lines 1544-1551 at x / 2 = C (the sprite
+        push hl                 ; cache's first slots, emptied at each round's start; never read back), then after
+        ld a,(fx_tmode)         ; the 8th one LMMM with TP into the page's 8 lines: their 0 nibbles keep the picture,
+        ld l,a                  ; as the V9938's read and merge did. fx_tmode counts the rows (1-8, then 9)
+        inc a
+        ld (fx_tmode),a
+        dec l
+        ld a,l
+        rrca
+        and 080h
+        add a,c
+        ld h,a
+        di
+        xor a
+        out (064h),a            ; R#0-R#2: 30400h + 128 (row - 1) + C
+        ld a,h
+        out (063h),a
+        ld a,l
+        srl a
+        add a,004h
+        out (063h),a
+        ld a,3
+        out (063h),a
+        ei
+        pop hl
+        push bc
+        ld c,060h
+        otir
+        pop bc
+        ld a,(fx_tmode)
+        cp 9
+        ret nz
+        push de
+        push bc
+        call fx_clr
+        pop bc
+        pop hl
+        ld de,-7
+        add hl,de
+        ld (fx_cmd+6),hl        ; DY: the glyph's first line
+        ld a,c
+        add a,a
+        ld (fx_cmd),a           ; SX
+        ld (fx_cmd+4),a         ; DX
+        ld hl,1544
+        ld (fx_cmd+2),hl        ; SY (no V9938 line: msx/v9k/v9front.asm leaves it layer A's)
+        ld a,b
+        add a,a
+        ld (fx_cmd+8),a         ; NX (0: 256)
+        ld a,8
+        ld (fx_cmd+10),a        ; NY
+        ld a,098h               ; LMMM, TIMP
+        ld (fx_cmd+14),a
+        ld hl,fx_cmd
+        call FV_CMD
+        jp FV_WAIT
+        endif
 line_addr:                      ; DE = a page line (0-1023), C = x / 2 -> A = A16-A14, HL = A13-A0
         ld a,e                  ; (BC, DE kept)
         and 07Fh
@@ -241,7 +306,7 @@ fc_line:                        ; A = a line: black in page 1 (the front's scree
 ; attack or jump starts. Returns with the display off, IM 1 and the variables it used zeroed.
 x_front:
         di
-        if V9K                  ; (K10a) the V9990 in B1 (msx/v9k/v9front.asm): the front's pages on its output
+        if V9K                  ; (K10a, TM3G) the V9990 in P1 (msx/v9k/v9front.asm): the front's pages on its output
         call FV_INIT
         ld a,FAR30_BANK         ; (TM2D) the palette black in the V9990's vertical blank, FR_DQB cleared: msx/v9k/
         ld hl,FAR_AT+24         ; v9boot.asm v9b_fblk (fx_far: FAR3 back)
@@ -1109,6 +1174,35 @@ bp_curoff:                      ; the two rows under the cursor back
         ld a,040h
 bp_rows:                        ; HL -> 8 bytes; A = 0 read them from the cursor's rows 5-6, 40h write
         ld (BP_DIR),a           ; them there
+        if V9K                  ; (TM3G) no VRAM read: the cursor's two rows (8 pixels) copied by LMMM onto layer A's
+        call fx_clr             ; lines 1552-1553 (the sprite cache's first slots, never read back) and back
+        ld a,(STY_X)
+        add a,a
+        add a,a
+        add a,a
+        ld (fx_cmd),a           ; SX
+        ld (fx_cmd+4),a         ; DX (the same x)
+        ld a,(STY_Y)
+        add a,5
+        ld e,a
+        ld d,1                  ; (page 1)
+        ld hl,1552
+        ld a,(BP_DIR)
+        or a
+        jr z,bpv1
+        ex de,hl                ; (40h: back)
+bpv1:   ld (fx_cmd+2),de        ; SY
+        ld (fx_cmd+6),hl        ; DY
+        ld a,8
+        ld (fx_cmd+8),a         ; NX
+        ld a,2
+        ld (fx_cmd+10),a        ; NY
+        ld a,090h               ; LMMM
+        ld (fx_cmd+14),a
+        ld hl,fx_cmd
+        call FV_CMD
+        jp FV_WAIT
+        else
         ld a,(STY_Y)
         add a,5
         ld e,a
@@ -1147,6 +1241,7 @@ bpr3:
         inc de
         djnz bpr1
         ret
+        endif
 
 fs_pal:                         ; HL -> 32 palette bytes
         di
