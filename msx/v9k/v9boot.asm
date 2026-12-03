@@ -391,13 +391,10 @@ vo2:    di                      ; 2. READY? at once (K10b: the compose after it,
         ldir
         pop af
         call map8
-        ld a,14
-        out (064h),a
+        ld hl,vo_rdy            ; (TM2A) in the vertical blank (vb_palw)
+        ld b,6
         ld a,VO_G*4
-        out (063h),a
-        ld hl,vo_rdy
-        ld bc,6*256+061h
-        otir
+        call vb_palw
         ld hl,vo_rgb            ; B mode BP6 on D, the display off
         ld a,6
         out (064h),a
@@ -433,13 +430,10 @@ vo4:    ld a,(vbl_count)
         ld a,VO_BLACK           ; the texts away, the entries back, the V9990's interrupts (the swaps) on again
         call vo_dclr
         di
-        ld a,14
-        out (064h),a
+        ld hl,vo_pal            ; (TM2A) in the vertical blank (vb_palw; the interrupts off: the next 3 bytes in it too)
+        ld b,3
         ld a,VO_G*4
-        out (063h),a
-        ld hl,vo_pal
-        ld bc,3*256+061h
-        otir
+        call vb_palw
         ld a,14
         out (064h),a
         ld a,VO_G*4+4
@@ -520,13 +514,10 @@ v9b_over:
         out (064h),a
         ld a,VO_BLACK
         out (063h),a
-        ld a,14                 ; GAME OVER's colours in entries 62-63
-        out (064h),a
+        ld hl,vo_rdy            ; GAME OVER's colours in entries 62-63 (TM2A: in the vertical blank, vb_palw)
+        ld b,6
         ld a,VO_G*4
-        out (063h),a
-        ld hl,vo_rdy
-        ld bc,6*256+061h
-        otir
+        call vb_palw
         ei
         ld a,VO_BLACK
         call vo_dclr
@@ -543,6 +534,57 @@ vo_rgb: db 082h,000h,042h       ; R#6-R#8: B mode, 8 bits, 256 wide; NTSC; the d
 vo_rgp: db 005h,000h,082h       ; R#6-R#8: P1 as msx/v9k/v9r.asm rg_p1, the display on
 vo_rgk: db V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, 0Ch
                                 ; (TM1) R#17-R#25 as msx/v9k/v9r.asm rg_p1 (the x scrolls from nxreg at v9b_open)
+
+vb_palw:                        ; (TM2A) B bytes from HL into the palette from R#14 = A, in the vertical blank: VR's rise
+        ld c,a                  ; (the display's end), then 16 lines (HR's rises: display line 228); the interrupts off
+        ld a,i                  ; meanwhile and put back as they were; every wait capped (VR ~0.2 s, a line 256 polls).
+        push af                 ; (msx/v9k/v9r.asm vbpw's twin: this bank's code calls no page-0 routine)
+        di
+        push bc
+        ld de,0
+vbp0:   in a,(065h)             ; VR 0, then VR 1
+        and 40h
+        jr z,vbp1
+        dec de
+        ld a,d
+        or e
+        jr nz,vbp0
+        jr vbp4
+vbp1:   in a,(065h)
+        and 40h
+        jr nz,vbp2
+        dec de
+        ld a,d
+        or e
+        jr nz,vbp1
+        jr vbp4
+vbp2:   ld d,16
+vbp3:   ld e,0
+vbp3a:  in a,(065h)             ; a line: HR 0, then HR 1
+        and 20h
+        jr z,vbp3b
+        dec e
+        jr nz,vbp3a
+        jr vbp4
+vbp3b:  in a,(065h)
+        and 20h
+        jr nz,vbp3c
+        dec e
+        jr nz,vbp3b
+        jr vbp4
+vbp3c:  dec d
+        jr nz,vbp3
+vbp4:   pop bc
+        ld a,14
+        out (064h),a
+        ld a,c
+        out (063h),a
+        ld c,061h
+        otir
+        pop af
+        ret po
+        ei
+        ret
 
 vo_phase:                       ; C = the set's line above the centre: MAME's shutter, 4 lines a side the first frame, 2
         ld a,c                  ; each after, 60 a side (the arcade's 240 lines: 29 frames), those outside layout A's
