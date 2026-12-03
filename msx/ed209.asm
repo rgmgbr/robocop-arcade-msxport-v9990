@@ -144,14 +144,12 @@ et_wait:                        ; the camera at the map's end: its arrival count
         or a
         sbc hl,de
         ret c
-        if V9K                  ; (K4i, K4j) the backlog first (msx/v9k/v9gate.asm v9g_edwait): its arrival waits while the
-        ld a,FAR30_BANK         ; street's queue holds an enemy or a walker is on the street (map 1's gate), G_EDCAP at most
-        ld hl,g_edwf
-        call fx_far
-        ret nc
-        endif
         ld a,1
         ld (ED_PH),a
+        if V9K                  ; (K4k) its entrance's waits from 0 (et_come, msx/v9k/v9gate.asm v9g_edin)
+        xor a
+        ld (g_edin),a
+        endif
         ld a,MQ_FADE            ; (task_01's fade of the stage's tune, $C2-$DE)
         ld (mus_q),a
         ld hl,0
@@ -173,6 +171,18 @@ et_come:                        ; (counted once the play field's work is over: n
         cp 2
         ret z
 etc0:
+        if V9K                  ; (K4k) count 16 brings its object (ed_init): on a map with the crowd gate its entrance
+        ld hl,(ed_cnt)          ; waits, the count held at 15, while its picture and shells would put a line of the window
+        ld de,15                ; over 16 with what is there (msx/v9k/v9gate.asm v9g_edin: G_EDIN ticks at most, counted
+        or a                    ; in g_edin); it never waits for a queue (the arcade's time: test ROM 24's, K4k)
+        sbc hl,de
+        jr nz,etc1
+        ld a,FAR30_BANK
+        ld hl,g_edinf
+        call fx_far
+        ret nc
+etc1:
+        endif
         ld hl,(ed_cnt)
         inc hl
         ld (ed_cnt),hl
