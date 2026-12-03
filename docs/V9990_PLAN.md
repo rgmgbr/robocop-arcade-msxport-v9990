@@ -1845,3 +1845,58 @@ with the moonsound).
 - **Next:** take ED-209's wait back to test ROM 24's (et_wait's g_edwf call, g_edon's and v9g_more's street change),
   keeping the opening, the bike and the full-queue changes (0 over 16 up to CAM_MAX), or count the wait in a free byte of
   the gate's block and find the field records' part; then the fight in each run, the pace in TM2F's harness, test ROM 25.
+
+### K4j (2026-12-03): ED-209's arrival wait, map 1's characters, test ROM 25 (stopped at the budget)
+
+Branch k4j (scratchpad clone SP/v9k/k4i), from k4i's df0d680. Stopped at the budget: **test ROM 25 built but not sendable**
+(the cheat lab L1/L2: 6 pictures with a line over 16 at ED-209's arrival by the cap).
+
+- **V [K4j], the cause** (C_L1: K4i's lab ROM, L1's keys, 110 s, tools/v9k/k4j/k4j_go.tcl's write watch): at tick 784 (the camera's
+  end) v9g_edwait's `inc (hl)` (PC B604) wrote bm_on (ED_PH+2) 1; ED_PH stayed 0 to the end. bm_on was then written only by
+  13 crates' explosions (2 at AE31, bm_tick taking a request; 3 at A659/AE72; 0 at AFD4), each followed one tick after its
+  end by B604's 1: et_wait (and the cap's count) ran only in those ticks. bm_tick treats 1 as none (it takes requests) and
+  the renderer draws the explosion at bm_on 2 only: no stray picture, the 13 explosions were requested ones. Fixed builds:
+  bm_on written 0, 2 and 3 only in every run.
+- **The counter:** g_edw, a word at 3FF4h (page 0's RAM past V9_MARK's 4 bytes; g_edk 3FF6h the case). Nothing else names
+  3FF4h-3FFFh (grep); the write watch over every run (PG, PS, SP, L1-L3 300 s) saw only msx/game.asm's round opening
+  (408F-4095) and v9g_edwait (B5D6, B621, B627). Cleared at the round's opening and at ED_PH 1.
+- **G_MARGIN_B removed** with its g_bot writes (g_over's C 11 for the street either way).
+- **Code:** ED-209 waits for the street's queue and no walker on the street (K4i's test), its room kept from ED_PH 1 for
+  every queue (K4i: from the camera's end for the queues up high); the up-high queue's ledge walkers ($01 4, $1D 2) take
+  free crowd slots on map 1 (msx/enemies.asm xs_up); G_EDCAP 360 counted ticks. A first try waited for every queue: record
+  48 (a gunman up high waiting for room) kept ED-209 away until RoboCop died.
+- **ED-209's arrivals** (final build): PG and PS by the cap at 87.7 and 87.9 s (the street's queue empty, walkers still on
+  the street; RoboCop died in the fight at 101 and 108 s, as test ROM 24's at 94 s); L1, L2 by the cap twice; L3 by the
+  cap, then by the backlog's end (302 ticks). With the cap at 600 (build K) PG and PS reached GAME OVER at 102 and 105 s
+  before ED-209 came (the walkers on the street kill RoboCop; the count pauses during explosions).
+- **Lines over 16:** final build PG 0 (most 15), PS 0 (15), L3 0 (15), **L1 and L2 6 (most 18): 176.2 s line 174 (17), 176.2 s line 172 (18), 176.3 s line 172 (17), 176.3 s line 172 (17), 176.5 s line 172 (17), 176.5 s line 172 (17)**, after the cap
+  brought ED-209 with walkers alive on the street; SP (build K: the same play before the camera's end) 0. Build K (cap
+  600): 0 in all (most 16). TM2F's walk: not counted by its harness.
+- **The never-let-out records** (MAME 0.289 on K_L1's keys): rec0 $19 a prop (on the screen ticks 1-35, gone 92): not a
+  character. rec12 $07 the window gunman, not ported (spawn 147 at 824,304; on the screen 147-309; gone 685): a step of its
+  own. rec31, rec34 ($01 4, the ledge): the arcade has three at once (records 30, 31, 34: on the screen 580-1159, 596-1125,
+  612-1936); now let out at ticks 593 and 609 (the arcade's 594, 610). rec45, rec48 ($02, gunmen up high; the arcade's
+  spawns 736 and 752, on the screen to the round's end): rec45 comes at the camera's end (tick 918: queued late behind the
+  full street queue's stall, K4i's no-drop rule); rec48 waits for room (14 a line with margin 3: the ledge's walkers and the
+  other gunmen up high) and never came in any pass.
+- **MAME, entry ticks** (L1's keys to tick 1486; courses part at 661): records both spawned 46 (test ROM 24: 32); later than
+  the arcade (records, ticks summed, longest): before 13, 1782, 288; cross 9, 2394, 323; after 12, 3387, 346; fight 0
+  (test ROM 24: 9, 310, 130; 6, 607, 167; 4, 3088, 1469). Not let out: 3 (rec0, rec12, rec48; test ROM 24: 17).
+  k4i_mame.py's fight stretch began at MAME's camera 1792, never reached: fixed to 1536 (no record spawns there).
+- **Holds/ticks by stretch** (before, cross, after, fight): test ROM 24 PG 9/98, 13/458, 13/631, 0; L1 16/150, 18/700,
+  21/1039, 2/2832; SP 5/46, 7/207, 4/181. Final: PG 7/58, 12/557, 35/1436, 0; L1 10/89, 13/556, 33/1368, 0; SP (K) 4/36,
+  6/277, 9/325.
+- **Characters that never came** (held at their round's end): test ROM 24 PG 17, L1 15 and 16; final PG 1, PS 1, L1 1 and
+  3 (2 walkers still queued at the cap, and rec48), L3 1, SP 0.
+- **v9check:** every burst dump is flagged, as in K4i's F_PG and F_L1 (24 of 24): PG 16 of 30 and L1 22 of 33 by swap_px
+  alone; the others not broken down (budget). **paltime** (TM2F's walk, final ROM): 0 writes in the drawn area.
+- **Pace** (pictures a second from the run's picture log, PG): street 32-46 s 7.71 (test ROM 24 on the same harness
+  7.79); fight 10.72 (90-100 s; test ROM 24 28.80, 73-83 s). TM2F's 28.79/28.67 came from k4f_log's
+  count, whose window arguments this harness did not take.
+- **Idle and OPL4:** the final chain's idle run stalled (its wrapper did not arm in the reused session); K4j's first build
+  (the same idle path): t 90.00 fm 9314 wave 135431 im 2 sp CFAF pc C7B1. make test: 187 OK, 16 skipped.
+- **Test ROM 25:** V9_TESTID 25, `make rom TAG=25`; ROBOCOP_ARCADE_V9990_test25.ROM SHA-256
+  04a44417b66367a906ec1b59c04e38dc9def6388e239b0aed2843fc71aa890a9 and its 3 files in the clone's build/msx (notes drafted,
+  "New since test 24" and "Known missing or wrong" updated). **Not sendable** until ED-209's arrival by the cap waits for
+  its room (its envelope and the walkers' cells within 16 on its lines), or the arcade's handling of the street's walkers
+  at ED-209's arrival (MAME: none in its fight) is found and ported.

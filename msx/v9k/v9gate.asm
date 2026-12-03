@@ -47,7 +47,9 @@ G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the
 G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
                                 ; (K4f's 6 kept: K4i's runs with 2 let a line reach 19-20 after an entry at 14 or less, a
                                 ; rise of 6, though each hold of test ROM 24 let in alone passed no line over 16)
-G_EDCAP:  equ 600               ; (K4j) the most ticks ED-209 waits for the backlog (about 21 s; K4j's runs: docs/V9990_PLAN.md)
+G_EDCAP:  equ 360               ; (K4j) the most ticks ED-209 waits for the street's backlog, counted while et_wait runs (no
+                                ; explosion or job under way): K4j's walk PG emptied the street's queue 290 counted ticks after
+                                ; the camera's end and died 140 later with walkers still on the street (docs/V9990_PLAN.md, K4j)
         if (g_edw < V9_MARK+4) | (g_edk > 3FFFh)
         error "msx/v9k/v9gate.asm: g_edw, g_edk not in page 0's bytes past V9_MARK"
         endif
