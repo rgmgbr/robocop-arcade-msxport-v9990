@@ -16,8 +16,9 @@
 ; The tick: the tune's ticks a VBL (x 4096, 60 or 50 Hz as RG9SAV says, as v1.0.0) through an accumulator,
 ; so the arcade's tempo is kept; a tick's writes at the VBL where it falls. The fade (MQ_FADE): v1.0.0's
 ; timing (FADE_T VBLs a step, silence at the 15th), each step adding the arcade's 2 to its carriers' TL
-; (operator 2 of every channel, as its driver does for $C2-$DE). The datasheet's waits: BUSY and (TM1) LD (status
-; bits 1-0) polled after every register select and write, and a few cycles more for an OPL3 (no BUSY flag).
+; (operator 2 of every channel, as its driver does for $C2-$DE). (TM2B) The datasheet's waits as fixed waits (fm_dl)
+; after every register select and write, the status never polled in play (as a reference turbo R + V9990 + OPL4
+; game that runs on real hardware drives the FM): an OPL4 whose status cannot be read is driven the same way.
 
 FM_A:   equ 0C4h                ; bank 0's register select; read: the status (bit 0 BUSY, 1 LD; 7-5 IRQ, timers)
 FM_D:   equ 0C5h
@@ -46,6 +47,8 @@ op_step: equ OPLR+121           ; word: the tune's ticks a VBL x 4096
 op_fade: equ OPLR+123           ; the fade's steps so far
 op_fdt:  equ OPLR+124           ; VBLs to its next step (0: none)
 op_c:    equ OPLR+125           ; the channel walked
+op_fix:  equ OPLR+126           ; (TM2B) with an OPL4: 1 when its status is not used (C4h read FFh, or BUSY/LD never
+                                ; cleared in oi_bz or okiload.asm's okl_bz): fixed waits only; free in play otherwise
 op_lvl:  equ OPLR+127           ; (S1d) the carriers' TL offset (0 or OP_LVL; oi_ram's scratch at power-on only)
 OP_LVL:  equ 10                 ; 7.5 dB
         if op_c >= OPLR+128
@@ -53,6 +56,12 @@ OP_LVL:  equ 10                 ; 7.5 dB
         endif
 
 ; --- the FM's writes ----------------------------------------------------------------------------
+; (TM2B) Yamaha's YMF278B datasheet: after an address (register select) or a data write, 56 master clocks (1.65 us at
+; 33.8688 MHz) for the FM, 88 (2.60 us) for the wave part, before the next write or read; the status's BUSY and LD
+; (bits 1-0) are valid only with NEW2 (105h bit 1) set. An OPL3 (YMF262) needs 32 of its clocks (2.2 us at 14.32 MHz).
+; fm_dl after every access: with its call, 4 DJNZ turns are at least 22 R800 cycles (3.07 us) even at the R800's full
+; speed (this code runs from the cartridge's ROM, slower: about 10 us in openMSX). No status read (the reference's FM
+; writes poll none either; it leaves 12 DJNZ turns between a select and its data, at least 27 us between writes).
 fm_w2:                          ; bank 1's register D = E (A lost)
         ld a,FM_A2-FM_A
         jr fw1
@@ -62,35 +71,22 @@ fw1:
         push bc
         call fm_pc
         out (c),d
-        call fm_bz
+        call fm_dl
         inc c
         out (c),e
         pop bc
-fm_bz:                          ; BUSY polled, then a short wait (an OPL3 has no BUSY: 32 of its clocks). (RH2, F4) At
-        call fm_st              ; most about 100 us (26 counts of the turbo R's system timer, E6h; a write takes 1.7-2.6
-        and 3                   ; us): carry set when BUSY never cleared (oi_tst: no OPL there). (TM1) BUSY and LD (bits
-        jr z,fbz2               ; 1-0) both, as a reference turbo R + V9990 + OPL4 game that runs on real hardware polls
-        push bc                 ; them before each access (an OPL3's bits 1-0 are 0)
-        in a,(0E6h)
-        ld b,a
-fbz1:   call fm_st
-        and 3
-        jr z,fbz0
-        in a,(0E6h)
-        sub b
-        cp 26
-        jr c,fbz1
-        scf
-fbz0:   pop bc
-fbz2:   ex (sp),hl
-        ex (sp),hl
+fm_dl:                          ; (TM2B) the fixed wait after an access (A and the flags kept)
+        push bc
+        ld b,4
+fdl1:   djnz fdl1
+        pop bc
         ret
 fm_st:                          ; (S1e) A = the FM's status
         push bc
         xor a
         call fm_pc
-        in a,(c)
-        pop bc
+op_s3:  in a,(c)                ; (TM2B: op_s1-op_s3, okl_s1, okl_s2 and okc2 are the status reads: tools/opl4/oplforce.py
+        pop bc                  ;   makes the forced-status test builds from them)
         ret
 fm_pc:                          ; (S1e) C = A + the FM's first port: C4h, or C0h with opl_on 3 (an OPL3 cartridge
         ld c,a                  ;   jumpered for the MSX-Audio's ports, C0h-C3h; openMSX's OPL3Cartridge)
@@ -107,15 +103,15 @@ fpc1:
 wv_w:                           ; the wave part's register D = E
         ld a,d
         out (WV_A),a
-        call fm_bz
+        call fm_dl
         ld a,e
         out (WV_D),a
-        jr fm_bz
+        jr fm_dl
 wv_r:                           ; A = the wave part's register A
         out (WV_A),a
-        call fm_bz
+        call fm_dl
         in a,(WV_D)
-        ret
+        jr fm_dl
 
 ; --- power-on (snd_init): the detection -----------------------------------------------------------
 oi_tst:                         ; C = the status's bits 7-5 once timer 1 has overflowed (C0h on an OPL; 0 with
@@ -123,9 +119,6 @@ oi_tst:                         ; C = the status's bits 7-5 once timer 1 has ove
         inc a
         ld c,a
         ret z                   ; (S1e) nothing there: FFh
-        call fm_bz              ; (RH2, F4) a BUSY bit that never clears: no OPL there
-        ld c,0
-        ret c
         ld de,0460h             ; the timers masked, flags reset
         call fm_w
         ld de,0480h
@@ -153,11 +146,61 @@ oi_t:
         ld de,0480h
         jp fm_w
 
+oi_bz:                          ; (TM2B) C4h's BUSY and LD (bits 1-0) polled clear for at most about 250 ms: 250 steps
+        in a,(0E7h)             ; of the system timer's high byte (1.0 ms each), and 4 x 65,536 polls should the timer
+        ld c,a                  ; stand still. A timeout sets op_fix: the status is not used again (fixed waits)
+        ld de,250
+        ld hl,0
+        ld b,4
+obz1:
+op_s2:  in a,(FM_A)
+        and 3
+        ret z
+        in a,(0E7h)
+        cp c
+        jr z,obz2
+        ld c,a
+        dec de
+        ld a,d
+        or e
+        jr z,obz3
+obz2:   dec hl
+        ld a,h
+        or l
+        jr nz,obz1
+        djnz obz1
+obz3:   ld a,1
+        ld (op_fix),a
+        ret
+
 opl_init:
         ld a,i                  ; (interrupts off meanwhile: timer 1's flag asserts the OPL's IRQ, the interrupt
         push af                 ; routines know nothing of it, and opl_on moves fm_pc's ports in the search)
         di
-        call oi_tst             ; an OPL at C4h-C7h (opl_on 0: fm_pc's ports there)
+        xor a                   ; (TM2B) the OPL4 first, as the reference game finds it, with no timer test: C4h's
+        ld (op_fix),a           ; status, if anything drives it (not FFh), polled for BUSY and LD clear (oi_bz, about
+op_s1:  in a,(FM_A)             ; 250 ms at most; they are valid only after NEW2, so a timeout only sets op_fix);
+        inc a                   ; then 105h = 03h (NEW, NEW2) through C6h/C7h and the wave part's ID (register 2, bits
+        jr nz,oi_s              ; 7-5 = 001) through 7Eh/7Fh. An OPL4 whose C4h reads FFh is found by its ID as well,
+        inc a                   ; with op_fix 1: its status never read (fixed waits)
+        ld (op_fix),a
+        jr oi_n
+oi_s:   call oi_bz
+oi_n:   ld de,0503h
+        call fm_w2
+        ld a,2
+        call wv_r
+        and 0E0h
+        cp 20h
+        jr nz,oi_o3
+        ld de,0460h             ; an OPL4: its timers stopped and masked, their flags and its IRQ reset before the
+        call fm_w               ; interrupts come back (no timer is started for it)
+        ld de,0480h
+        call fm_w
+        ld b,2
+        jr oi_f
+oi_o3:
+        call oi_tst             ; else an OPL3's FM at C4h-C7h by its timer 1 (opl_on 0: fm_pc's ports there)
         ld b,1
         ld a,c
         cp 0C0h                 ; IRQ and timer 1's flag: an OPL
@@ -186,14 +229,9 @@ oi_di:
         call fm_w2
         ld de,0438h             ; 104h: bank 1's channels 0+3, 1+4, 2+5 as four-operator voices (S1d: the YM2203's)
         call fm_w2
-        djnz oi_fm              ; (S1e) the OPL4's wave part only beside an FM at C4h (opl_on 1)
-        ld a,2                  ; the wave part's register 2: its ID in bits 7-5
-        call wv_r
-        and 0E0h
-        cp 20h
+        ld a,b                  ; (TM2B) the wave part only with an OPL4 (opl_on 2, found by its ID above)
+        cp 2
         jr nz,oi_fm
-        ld a,2
-        ld (opl_on),a
         push ix                 ; (S1c) the slots of the OKI's voices silent, its phrases into the wave RAM once (S1d: the
                                 ;   RAM's size first, okiload.asm's oi_ram)
         ld ix,sfx_tab+8*03Eh    ;   (msx/opl4/okiload.asm in FAR16: release 1.0.0's PCM, sfx_tab's rows)

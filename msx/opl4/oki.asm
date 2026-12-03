@@ -60,6 +60,12 @@ okc1:
         ld d,008h               ; the tone: its header loads (status bit 1, LD: about 300 us, the datasheet)
         ld e,l
         call ok_ws
+        ld a,(op_fix)           ; (TM2B) the status not used (op_fix): 80 counts (313 us, over the header load's
+        or a                    ; ~300 us) in place of the poll
+        ld h,200
+        jr z,okc1b
+        ld h,80
+okc1b:
         in a,(0E6h)
         ld b,a
 okc2:
@@ -68,7 +74,7 @@ okc2:
         jr z,okc3
         in a,(0E6h)             ; (a deadline: 200 counts of the turbo R's timer, 782 us)
         sub b
-        cp 200
+        cp h
         jr c,okc2
 okc3:
         ld de,06880h            ; the key on (pan 0: both sides)
