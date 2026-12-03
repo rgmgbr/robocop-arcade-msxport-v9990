@@ -1800,3 +1800,48 @@ with the moonsound).
   ROBOCOP_ARCADE_V9990_test24.ROM SHA-256 0c5f000f17aab19047bf86fa0a102fb330285454a6f935015520d8a20e16ad94; build/msx's
   notes: the GAME OVER item out of "Known missing or wrong", "New since test 23" and the testers' "What to look at"
   (GAME OVER's screen) added, the HUD's room "up to 3 lines late" kept (palline clean in both runs).
+
+### K4i (2026-12-03): map 1's enemies at the arcade's times (stopped at the budget)
+
+- **Runs** (tools/v9k/k4i: k4i_go.tcl logs the gate's refusals, the spawn records queued and let out, the keys and each
+  picture's most sprites a line, and replays each hold with its enemy let in at once (k4i_cf); k4i_log.py; k4i_mame.py
+  compares entry ticks with MAME 0.289 driven by the port's keys). FS-A1GT/ST + gfx9000 + moonsound; PG, PS the walk
+  160 s; SP the user's spot; L1-L3 the cheat lab (CHEAT=1 INVULN=1 TAG=93) 300 s. Stretches as K4h's.
+- **V [K4i], before (test ROM 24's code, 0c5f000f):** PG 38 holds; each let in alone on the same keys passed no line over
+  16 (38 of 38). Holds/ticks by stretch: PG before 9/98, cross 13/458, after 13/631, fight 0; L1 16/150, 18/700,
+  21/1039, fight 2/2832; SP 5/46, 7/207, 4/181. Never came: PG 17 at its GAME OVER; L1 15 and 16 in its two passes.
+- **V [K4i], enemies lost before:** the motorcycle's record (msx/bike.asm x_sq_head) reset the street's queue to the bike
+  alone, dropping every walker waiting (5 a pass at the user's spot, records 7-11); a full street queue dropped its
+  oldest; at ED-209's arrival the street's backlog (L1: 6) waited through the fight and the round ended with it
+  queued; 2 up-high records wait for the one up-high slot in every pass.
+- **V [K4i], MAME before (L1's keys; the courses part at tick 688):** 32 records both spawned; later than the arcade
+  (records, ticks summed, longest): before 9, 310, 130; cross 6, 607, 167; after 4, 3088, 1469; fight 0. 17 records
+  the arcade spawned were never let out in that pass (5 the bike's drops, rec0 a prop, rec12 $07 not ported).
+- **V [K4i], the margin is needed together:** the street's margin 2 (builds T2, T3): pictures over 16 PG 41 and 16
+  (most 21 and 20: camera 621-677 the bike, 5 thugs and RoboCop; 924-938 five walkers, $02, $01), SP 20 and 3, L1 5,
+  L3 12. A line rose by 6 after an entry at 14 or less: each hold alone is not needed, but several entries converge on
+  RoboCop's line, so G_MARGIN_W stays 6 (K4f's).
+- **Code (branch k4i):** V9_HOLD lets the round's opening enemies come at once (2 of SP's 3 'need' holds were the first
+  ticks' stale LINECNT); v9g_bike puts the bike at the street queue's head and keeps the walkers behind it
+  (G_MARGIN_B 6 while the bike or an explosion is on the street); a full street queue keeps its next record (sp_idx
+  back one) instead of dropping one; ED-209's arrival waits for the street's backlog (v9g_edwait: the queue empty and no
+  street walker on the window; G_EDCAP 200 ticks); g_edon leaves the street's queue without ED-209's room before
+  ED_PH 1. The cheat keys moved to msx/cheatkeys.inc (far19 in cheat builds: the tagged lab's FAR3 was 53 bytes over).
+- **V [K4i], after (that code, G_MARGIN_W 6; ROM ffdd330a, not sent):** 0 pictures over 16 in SP, PG, PS, L1, L2, L3
+  and TM2F's walk. Holds/ticks: PG 8/72, 12/554, 36/1408; L1 4/36, 6/275, 18/759; SP 4/36, 6/274, 9/362 (more than
+  before: the walkers the bike dropped now wait and come). PG's 59 holds each passed no line over 16 alone. MAME (L1's
+  keys, taken to tick 1486; the courses part at 669): 43 records both spawned; later: before 13, 1778, 287; cross 9,
+  2340, 346; after 11, 3209, 391; not let out 6 (rec0, rec12, 2 up high, 2 field).
+- **V [K4i], the blocker: ED-209 never came** in any final run: the camera at CAM_MAX and ED_PH 0 to the run's end (L1-L3
+  300 s, PG and PS 160 s). L1's queues: street 0, up high 2, field 2 (the field head waiting 6,645 ticks: two records
+  at camera 1536). With the street's margin 2 (T3) ED-209 came at 82 s with the field queue empty. The cap did not end
+  it. **I:** its counter (ED_PH+2, ed_cnt's high byte) is rewritten before ED_PH 1, or ED-209's arrival waits on the
+  two field records (ED-209's room reserved for the field queue at CAM_MAX while the street's walkers fill the lines).
+  Not isolated within the budget: **test ROM 25 was not made.**
+- **V [K4i], pace (k4i harness, PG):** 46-60 s 27.79 pictures a second (test ROM 24: 28.14); 75-87 s 24.00 (28.33,
+  where test ROM 24 was in the fight with the backlog held; here the street's end with it in). Not TM2F's harness.
+- **V [K4i], idle, OPL4, tests:** no key from the reset (the uncapped build): IM 2, SP CFAF at 90 s; the OPL4 found and
+  playing (9,314 FM and 135,431 wave port writes by 90 s). make test: OK (16 skipped).
+- **Next:** take ED-209's wait back to test ROM 24's (et_wait's g_edwf call, g_edon's and v9g_more's street change),
+  keeping the opening, the bike and the full-queue changes (0 over 16 up to CAM_MAX), or count the wait in a free byte of
+  the gate's block and find the field records' part; then the fight in each run, the pace in TM2F's harness, test ROM 25.
