@@ -40,7 +40,8 @@ MODULES = {
          'kid27.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12'}
 CLASS = {(n if n.endswith('.inc') else n + '.asm'): c for c, ns in MODULES.items() for n in ns.split()}
 KEPT, ROUTINED = set('LSTP'), set('MP')
-FIX = {}        # routine -> 'K' or 'R': overrides of the heuristic (none needed on v1.0.0 so far)
+FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R'}  # routine -> 'K' or 'R': overrides of the heuristic
+# (TM3H: the V9990 front's fs_dark, fsd_k and cursor routines draw through fx_go and the V9938 layer's calls)
 HARD = re.compile(
     r'(?i)\b(vdp_(data|ctrl|pal|ind|busy|wait|cmd|cmd_go|issue)|wrreg|vram_ati?|outi(_b|64|32|16)?|otir|otdr|outd|'
     r'inir|indr|band_(cut|next|fast|grow)|cmd_(kick|stopg?|page|go)|feed_(step|one)|issue_tile(_m)?|tc_(get|load)|'
