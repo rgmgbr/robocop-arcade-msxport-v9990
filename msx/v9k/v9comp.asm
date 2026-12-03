@@ -547,6 +547,10 @@ vca1:   out (064h),a
         out (063h),a
         ld a,c
         out (063h),a
+        push bc                 ; (TM2B) about 5 us before the first data access, as the detection's pace (v9boot.asm
+        ld b,8                  ; vb_gap): the datasheet holds a P#0 read with WAIT until its data is ready, and this
+vca2:   djnz vca2               ; gap covers a re-creation of the chip that does not
+        pop bc
         ret
 
         if (vc_px/256) != ((vc_px+15)/256)
