@@ -29,6 +29,7 @@
         jp v9b_fblk             ; FAR_AT+24 (TM2D: msx/far3.asm x_front, the front's black palette, through fx_far)
         jp v9g_edin             ; FAR_AT+27 (K4k: msx/equ.inc g_edinf; msx/ed209.asm et_come, ED-209's entrance)
         jp v9g_bike             ; FAR_AT+30 (K4i: msx/equ.inc g_bikef; msx/enemies.asm sq_bike, no walker dropped for the bike)
+        jp v9g_full             ; FAR_AT+33 (K4k: msx/equ.inc g_fullf; msx/enemies.asm spq, the street's record apart)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
