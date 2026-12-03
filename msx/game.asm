@@ -133,13 +133,14 @@ rs_round:
         out (0A8h),a
         endif
         if V9K                  ; (K10a) the clock runs from the first tick (msx/far2.asm x_st_open's order); its
-        push hl                 ; (K4k) no street record apart, ED-209's entrance's waits 0 (msx/equ.inc sp_ap, g_edin)
+        push hl                 ; (K4k) no street record apart, ED-209's entrance's waits 0 (msx/equ.inc sp_ap to g_nof)
+        push bc
         ld hl,sp_ap
-        ld (hl),0
-        ld hl,g_edin            ; (and g_nof)
-        ld (hl),0
+        ld b,g_nof+1-sp_ap
+rsr_0:  ld (hl),0
         inc hl
-        ld (hl),0
+        djnz rsr_0
+        pop bc
         pop hl
         ld a,1                  ; picture's upload leaves the display off (the round's opening, below)
         ld (t_run),a

@@ -113,12 +113,11 @@ IM2_VEC:   equ 0CFh
 V9R_AT:    equ 0100h           ; (K3c, V9K) the V9990 renderer's code in page 0's RAM (msx/v9k/v9r.asm) and its jump table
 G_V9:      equ 3FD4h           ; (K4f, V9K) the crowd gate's bytes in page 0's RAM (msx/v9k/v9gate.asm; after HLINE, below V9_MARK)
 g_tick:    equ G_V9            ; (K4f) the logic's ticks (mod 256: en_update's g_spw), the gate's one decision a tick
-sp_ap:     equ 3FF4h           ; (K4k, V9K) the street's record waiting apart while its queue is full (its index + 1, 0
-                               ; none: msx/enemies.asm), past V9_MARK's 4 bytes, used by nothing else; 0 at the round's
-                               ; opening (msx/game.asm)
-sp_apc:    equ 3FF5h           ; (K4k) word: its camera (cam_x) when its record came into view
-g_edin:    equ 3FF7h           ; (K4k) the ticks ED-209's entrance has waited for room (msx/v9k/v9gate.asm v9g_edin)
-g_nof:     equ 3FF8h           ; (K4k) 1 while v9g_edin counts: no death's room (g_live); 0 at the round's opening
+sp_ap:     equ 3FF4h           ; (K4k, V9K) SP_APN bytes: the street's records waiting apart while its queue is full (each
+                               ; an index + 1, 0 none: msx/v9k/v9gate.asm v9g_full), past V9_MARK's 4 bytes, used by
+                               ; nothing else; 0 at the round's opening (msx/game.asm), with g_edin and g_nof
+g_edin:    equ 3FFBh           ; (K4k) the ticks ED-209's entrance has waited for room (msx/v9k/v9gate.asm v9g_edin)
+g_nof:     equ 3FFCh           ; (K4k) 1 while v9g_edin counts: no death's room (g_live)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
 V9_TESTID: equ 25               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
