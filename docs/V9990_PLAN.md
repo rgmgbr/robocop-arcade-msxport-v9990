@@ -2274,3 +2274,56 @@ whose pictures are identical) shows as the arcade does:
 - Every colour stays the arcade's, as test ROM 27 shows it.
 - If a real V9990 shows a fault on the bands' lines, the question comes back, with allocation A as the fallback.
 - TM3E (the bands removed) is not done.
+
+## TM3C (2026-12-03): the opening and GAME OVER in P1, the V9990 access audit, the PowerGraph finding
+
+Branch tm3c (from main a42f362, test ROM 27's code). Test ROM 28: SHA-256
+46d92ec90e66af751aac015f84ce441bcc579c6fd56aab3982efe3338144764c (build/msx, not sent).
+
+What changed (verified by the runs below):
+- PLAYER 1 READY?, the shutter and GAME OVER are drawn in P1: R#6 stays 05h from the round's set-up to GAME OVER.
+  The play's first picture is composed from the column stream into layer A's lines 256 (C) and 512 (D) with LMMM
+  (msx/v9k/v9boot.asm vo_comp); the shutter copies C's lines into D one line a frame (vo_copy) and masks the play's
+  sprites through free cache cells (vo_mprep, vo_cell: a slot up to 175 with no key and not in the sprite table;
+  the HUD's slots 176-255 untouched); the texts are sprites in free cache cells (vo_txt). Every command writes all
+  21 registers (vo_go). msx/v9k/v9comp.asm and its far segment are gone; the opening and GAME OVER read no VRAM.
+- READY? holds its designed 73 frames (test ROM 27's compositor overran it to about 108): play starts about 0.57 s
+  sooner. One constant restores the old length if wanted.
+- Not done: the title, the attract, the story and the name entry are still B1 with their VRAM reads (24,360 a
+  front pass, at one PC); so R#6 is not 05h on the front and P#0 is read after detection there.
+
+Verified:
+- make rom TAG=28 and make test pass.
+- tools/v9k/tm2c.tcl: READY?, every compared shutter frame and GAME OVER render identical to test ROM 27 (62 of 62
+  dumps); READY?'s first frame 27.929 s against 27.919 s (the poll's step).
+- Tick-locked walks (tools/v9k/tm3b form): the logged logic bytes (E020h-E03Fh) are identical every tick in plays 1
+  and 2; pictures identical to tick 540.
+- OPL4 register sequences identical over test ROM 27's length; without OPL4 the game plays to GAME OVER.
+- Pace, plays 1-2: 27.57 logic ticks and 27.58 pictures a second (test ROM 27: 27.31 and 27.32).
+- P#2: no port 62h in the code. VRAM reads: detection's 2, then only the front's.
+
+Open (not resolved):
+- From play tick 570 the pictures differ at the same logic tick: the crates' explosion (test ROM 27: 9 sprites;
+  TM3C: 5), the pickup above the crates (shown by 27 at ticks 600, 630 and 660, not by TM3C), and 22 pixels at
+  y 92-125, x 106-132 from tick 780. Test ROMs 26 and 27 agree with each other; only TM3C differs. Both pictures
+  are clean (no stray cells). Inference, not verified: the explosion starts through ED-209's VDP job (msx/boom.asm:
+  ed_job 16, its picture wanted only with the job idle), so it depends on timing as well as ticks, and the shorter
+  READY? moves that timing. Not ruled out: state the opening leaves to the renderer. Next: log bm_on, bm_f and
+  cr_st every tick in both builds, or walk with READY? at 27's length.
+- Not run (budget): paltime, 90 s idle from a fresh power-on, the run without a V9990.
+
+Audit, V9990 accesses against the FPGA core's notes and the datasheet:
+| Access | Difference | Where | Action |
+|---|---|---|---|
+| P#0 reads | the FPGA has no read buffer (new data where the chip gives the old) | detection 2; the front's B1 pictures | opening and GAME OVER: removed; front: left (next step) |
+| P#2 | a read with TR 0 gives stale data on the FPGA | not used | none |
+| R#18/R#22 bit 0 (scroll Y at 256 or more) | older cores of the same line wrapped the vertical scroll inside the first 256 lines | play: SCAY = SCBY = 292 | in the bands: reported, not changed (the bands stay) |
+| R#22 bits 7-6 | undocumented layer switches on the FPGA | written 0 | none |
+| Command end | the opening's command waits: not checked against P#6's CE flag | | |
+| R#6 B1/P1 switch | a mode change mid-session on the FPGA | opening and GAME OVER | removed there; front left |
+
+PowerGraph's wrong layer B (inferred, no board here): a core that drops bit 8 of SCBY (R#22 bit 0) shows name rows
+4-30 for layer B, which the game never writes: wrong tiles in layer B in the whole game while layer A is right. The
+reference ROM keeps both scroll Ys under 256 with layer B's patterns at 40000h the same way. Proposed fix (not done:
+the scroll writes belong to the bands): the play's names at rows 4-30 (ROW0 4, V9_SCROLL_Y 36 in
+tools/v9k/mkv9game.py and mkv9view), R#18 and R#22 bit 0 then 0, and the opening's lines moved with them.
