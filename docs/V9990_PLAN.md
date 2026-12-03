@@ -2568,3 +2568,58 @@ after 18 s of play, START at 48 s.
 
 **Test ROM 28: TM3F's build** (50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7), its 4 files in
 build/msx with TM3F's notes, unchanged.
+
+## TM3J (2026-12-03): the name entry's first picture at the draft's frame; its blink still one frame late twice, so test ROM 28 stays TM3F's build
+
+Branch tm3j from tm3i (f0160f9), clone SP/v9k/tm3c. openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, against TM3F's build
+(the B1 draft, 50cd5a67). The final build: 9fad8c18 (V9_TESTID 28; make test passed).
+
+**1. The name entry (msx/far15.asm x_bt_entry).** The display now comes on at be_vbl's next VBL, the draft's: P1's two
+cells after be_vbl end 1.26 ms after that VBL in openMSX (the draft's 1.06 ms before it), so the display comes on at once
+while the V9990 is still in that VBL's vertical non-display period (P#5 bit 6, VR), else at the next VBL (a slower chip,
+or one whose VR never shows). The entry's first picture is now at the draft's frame (50.1966 s).
+- **Verified: 1,122 of 1,124 frames identical** (typing included); **2 differ: 50.2801 and 50.8475 s** (349 pixels each,
+  y 48-54: the edited row's blink colours, one frame late).
+- **Verified, why:** the entry's tune is asked (mus_q) right after the display's switch: 50.18134 s against the draft's
+  50.18002. The music ticks at the V9958's VBL (msx/isr.asm), about 0.5 ms after the V9990's in openMSX (about 50.1806 s):
+  it takes the draft's request, not ours, so the tune starts one V9958 VBL later (50.1972 s). Its start holds the main
+  program about 60.8 ms in both builds: the entry's first two blink colours land at the VBLs of 50.2644 and 50.2811 s
+  against 50.2478 and 50.2644; the tune's later 43 ms tick moves frame 62's colour (VBL 50.8485 against 50.8318).
+- Tried and reverted: the V9958 VBL's music left due by V9_BUSY bit 0 and made by the main program after the request
+  (build 29934415): the tune still started at 50.1972 and the entry's pictures changed from 50.1966 on (290 frames):
+  V9_BUSY is read on the V9990's side too.
+- **To do:** ask the tune at the draft's V9958 VBL, for example the two cells and the display's switch with the
+  interrupts off (the V9958's VBL held till the request: check first that bt_cellxy's rows leave them off), or P1's
+  entry page drawn at least 2.5 ms faster (be_vbl must stay in the same frame).
+
+**2. The reset** (SP/tm3j_work/R): the draft against TM3I's build: 1,102 of 1,103 frames identical; one at 44.2478 s,
+14 pixels (x 16-22, y 47-48: the draft's dark green bar for one frame, none in ours), the size of the accepted cursor
+bar at power-on. The final build's own reset run (SP/tm3j_work/F3 nR) had not been compared at the report.
+
+**3. The OPL4's 3 sequences of TM3I:**
+- **Wave register 6: identical.** The io trace keeps a run of writes as its first and last values: with the middle
+  values unknown, all 135,328 writes agree (36,916 positions with both values known). TM3I's "order difference" was
+  the trace's form.
+- **FM registers 141 and 149: from the runs.** At 103.0216 s the music writes channel 8's registers (op_c 8; the C8h
+  write follows); a V9990 interrupt (CFFDh, P#6 06h) comes at owr2's first instruction in both builds. The draft's
+  traced walk (TM3G's FINW) wrote 8 to 8Dh (channel 5's carrier); the same draft ROM's walk without the io trace (P3D,
+  tools/v9k/tm3j/p3.tcl) writes 95h there, as the new build does traced and untraced (P3N): the draft's 8Dh is that
+  run's own, and 95h is the channel the stream asks for.
+- **Open:** the final build's traced walk (NEWW3) against FINW shows 6 registers apart: 141 and 149 as above, and
+  113, 52, 85, 184 at 68.52 s and 96.67-102.9 s, which TM3I's walk (only the entry's code differs) did not show. Not
+  located: a second traced walk of each build would tell the runs from the build.
+
+**4. Accepted:** the story's largest slide step keeps its 13.9 ms margin. openMSX's P1 command rates
+(V9990CmdEngine.cc LMMV_TIMING and LMMM_TIMING) are per mode, which suggests measured values; 13.9 ms on 19.5 ms of
+commands covers a chip up to about 1.7 times slower.
+
+**The rest (the final build):**
+- From power-on: 1,003 of 1,004 frames identical (the accepted bar at 12.8999 s, 14 pixels). READY 27.929, PLAY
+  30.374 s, the pace 299 ticks in 10 s: as the draft's.
+- The io trace (the walk, 3 plays): R#6 05h only (7 writes, the first at 7.4446 s); P#0 reads 2 (the detection, 5.046 s);
+  no P#2 access; 14,117 commands, each with all 21 registers.
+- Not read at the report (the runs are in SP/tm3j_work): after GAME OVER (F3 nB), the final build's reset (F3 nR),
+  paltime (PTN3), the walk's logic bytes (NEWW3), idle 110 s, no OPL4 and no V9990 (I4).
+
+**Test ROM 28: TM3F's build** (50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7), its 4 files in
+build/msx with TM3F's notes, unchanged.
