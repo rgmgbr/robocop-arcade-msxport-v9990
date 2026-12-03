@@ -440,12 +440,14 @@ vo4:    ld a,(vbl_count)
         out (063h),a
         ld bc,3*256+061h
         otir
-        ld a,7
-        out (066h),a
-        ld a,9
+        xor a                   ; (C2) the hold off from READY?'s end: the shutter's frames have the play's line work (the
+        ld (V9_HOLD),a          ; blank's runs, the bands: msx/v9k/v9r.asm v9_irq), each line in its colours as in the play
+        ld a,7                  ; from the window's first frame (TM2D's IEV only, from test ROM 27's B mode, left every line
+        out (066h),a            ; of the P1 shutter in the layers' colours till the play: the police car light grey and
+        ld a,9                  ; white, the HUD's top band grey and its bottom band's POWER bar brown in test ROM 29)
         out (064h),a
-        ld a,1                  ; (TM2D) IEV only: no runs, no bands till the shutter's end (step 5: IEH again), as the
-        out (063h),a            ; shutter of test ROM 27 (its B mode showed none of the play's colours)
+        ld a,3                  ; IEV and IEH (step 5 as before: the flag cleared, IEH, the hold off)
+        out (063h),a
         ei
         ld b,9
         call vo_wait
@@ -481,12 +483,10 @@ vo4:    ld a,(vbl_count)
         otir
         ld b,250
         otir
-        ld a,2                  ; (TM2D) the line interrupt's flag of the shutter's frames cleared, then IEH again: this
-        out (066h),a            ; frame's line V9_IL_BLK (its true blank in P1) has the runs, the bands follow
-        ld a,9
-        out (064h),a
-        ld a,3                  ; (IEV, IEH: msx/v9k/v9r.asm v9_round's)
-        out (063h),a
+        ld a,9                  ; (C2) IEV and IEH as since READY?'s end (msx/v9k/v9r.asm v9_round's), no flag cleared: when
+        out (064h),a            ; line V9_IL_BLK passed in this step (openMSX: 9 lines before its end), its line interrupt
+        ld a,3                  ; comes at the EI below, still in the vertical blank, and this frame has its runs and bands
+        out (063h),a            ; (test ROM 30's first build cleared the flag, as TM2D: a frame in the last band's colours)
         xor a                   ; (TM2D) the hold off before the interrupts (v9_irq: no line's work while it holds)
         ld (V9_HOLD),a
         ld (VO_SPL),a           ; (TM3C) COLQ empty again (the shutter's list was there)
