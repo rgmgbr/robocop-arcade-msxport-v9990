@@ -43,6 +43,15 @@
 ;   window over 16 with what is there. An object in the air (the motorcycle's jump, a walker's jump, a gunman's fall) is
 ;   counted where it lands too, on the street's ground (g_live, G_GND): K4j's 6 pictures over 16 were the motorcycle
 ;   landing on lines a walker let in during its jump had taken.
+; - (K4m) Each enemy's room by its type's pictures (V9_ENVT, tools/v9k/mkv9game.py; g_env): on each line, the most
+;   cells any of its pictures puts there (every frame, kind and facing: its walk, its attacks, its death flung up, lying
+;   4 wide; the motorcycle's with its explosions'), from its y, as an upper bound in 6 pieces at most. The head counts
+;   its room at its record's y (its lines: g_espan), a live enemy its room where it is and, above the street's ground
+;   in the air, dying or within 64 px of it, where it lands (G_GND) too; the motorcycle ahead its room at its record's
+;   y. K4m's sweep (tools/v9k/k4m): with frame 1, the frame now and the death's room on the frame's lowest band, the
+;   pictures after a decision passed its prediction by up to 9 a line (thugs flung up and lying, the motorcycle's
+;   frames, frames 10 lines lower than frame 1's), and the motorcycle's scene put 17-18 on lines 172-174.
+; - (K4m) A queue refused in this tick already waits at once (the same test as gg1's, before the pushes and the banks).
 ; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
 ;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
 
@@ -52,8 +61,11 @@ G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walke
                                 ; (K4f's 6 kept: K4i's runs with 2 let a line reach 19-20 after an entry at 14 or less, a
                                 ; rise of 6, though each hold of test ROM 24 let in alone passed no line over 16)
 G_EDIN:   equ 150               ; (K4k) the most ticks ED-209's entrance waits for room on its lines (v9g_edin)
-G_GND:    equ G_EDY             ; (K4k) map 1's street, the ground an object in the air lands on (msx/bike.asm: the
-                                ; motorcycle's jump; a walker's jump, a gunman's fall: en_air)
+G_GND:    equ 479               ; (K4k) map 1's street, the ground an object in the air lands on (msx/bike.asm: the
+                                ; motorcycle's jump; a walker's jump, a gunman's fall: en_air). (K4m) A number, not
+                                ; G_EDY: an equate naming one defined further down is 0 here (z80asm), so K4k's
+                                ; landings were counted at world y 0, off the window (the motorcycle's scene's lines
+                                ; over 16); G_EDY's definition checks that they agree
 SP_APN:   equ 7                 ; (K4k) the street's records waiting apart at most (sp_ap; then the spawner waits, K4i)
         if (sp_ap < V9_MARK+4) | (g_nof > 3FFFh) | (g_nof != g_edin+1) | (g_edin != sp_ap+SP_APN)
         error "msx/v9k/v9gate.asm: sp_ap, sp_apc, g_edin not in page 0's bytes past V9_MARK"
@@ -74,7 +86,25 @@ gg_on:  ld a,1
         or a
         scf
         ret nz
-        push ix
+        ld a,c                  ; (K4m) its queue refused in this tick already (gg_go's tests, in its order): it waits, no
+        cp 3                    ; pushes, no bank (K4l's profile: these refusals, one a free slot, about 0.7 ms a tick)
+        jr c,gge0
+        ld a,2
+gge0:   inc a
+        ld b,a
+        xor a
+        scf
+gge1:   rla
+        djnz gge1
+        ld b,a
+        ld a,(g_tick)
+        ld hl,g_rtk
+        cp (hl)
+        jr nz,gge2
+        ld a,(g_ref)
+        and b
+        ret nz                  ; (NC)
+gge2:   push ix
         push iy
         ld a,(sh_8)
         push af
@@ -153,62 +183,22 @@ gg1c:   ld a,b
         ld a,(ix+0)
         call g_never
         jp z,gg_yes
-        ld l,(ix+8)             ; its y on the window's lines (the last picture's camera: camyw)
-        ld h,(ix+9)
-        ld de,(camyw)
-        or a
-        sbc hl,de
-        ld (g_gy),hl
-        ld c,(ix+10)            ; its palette, its +$1E, frame 1, no flash, facing 0 (msx/cold_far.asm x_en_spawn)
-        ld e,(ix+12)
-        ld a,(ix+0)
-        ld (g_ty),a
-        ld b,0
-        ld d,1
-        ld l,b
-        call g_pic
-        jp c,gg_yes             ; (no picture: nothing on the lines)
-        call g_rec
-        jp z,gg_yes
-        ld a,0FFh               ; its lines within the window's 212
-        ld (g_top),a
-        xor a
-        ld (g_bot),a
-        push hl
-        push bc
-        call g_span
-        pop bc
-        pop hl
-        ld a,(g_top)
-        inc a
-        jp z,gg_yes             ; (none on the window's lines)
-        ld a,(g_top)            ; g_n lines from g_top (at most 128: the lowest ones, its feet's)
-        ld e,a
-        ld a,(g_bot)
-        sub e
-        cp 128
-        jr c,gg2
-        ld a,(g_bot)
-        sub 127
-        ld (g_top),a
-        ld a,127
-gg2:    inc a
-        ld (g_n),a
-        push hl
-        push bc
-        ld hl,GWORK
+        ld (g_ty),a             ; (K4m) its room (V9_ENVT, g_env) at its record's y: every picture its type shows there, on
+        ld l,(ix+8)             ; its room's lines (g_espan); frame 1 and its death's room before (K4m's sweep: pictures
+        ld h,(ix+9)             ; after a decision passed its prediction by up to 9 a line)
+        ld (g_mx),hl
+        call g_espan
+        jp c,gg_yes             ; (none on the window's lines)
+        ld a,(g_n)
         ld b,a
+        ld hl,GWORK
         xor a
 gg3:    ld (hl),a
         inc l
         djnz gg3
-        pop bc
-        pop hl
-        ld a,1                  ; its own cells, and its death's room on its feet's band
-        ld (g_d),a
-        call g_cells
         ld a,(g_ty)
-        call g_feet
+        ld hl,(g_mx)
+        call g_env
         call g_edon             ; (K4g) ED-209's room kept (never held: from the camera it comes at until it is gone):
         jr nc,gg3a              ; its picture's most and its shells' on the head's lines first, the static count; over
         call g_edadd            ; with it the head is refused for good (no picture read: tk_more draws none for it)
@@ -580,22 +570,10 @@ gah1:   ld a,c
         or a
         sbc hl,de
         jr nc,gah2
-        ld l,(ix+8)
+        ld l,(ix+8)             ; (K4m) its room (V9_ENVT: its pictures and its explosions') at its record's y
         ld h,(ix+9)
-        ld de,(camyw)
-        or a
-        sbc hl,de
-        ld (g_gy),hl
-        ld c,(ix+10)
-        ld e,(ix+12)
         ld a,005h
-        ld b,0
-        ld d,1
-        ld l,b
-        call g_pic
-        jr c,gah9
-        call g_rec
-        call nz,g_cells
+        call g_env
 gah9:   pop bc
         ret
 gah2:   pop bc
@@ -789,47 +767,161 @@ gl_run: push bc
 gl_one: ld a,(ix+0)             ; (hidden or not: one hidden this tick may show the next)
         or a
         ret z
-        ld l,(ix+en_y-en_on)
-        ld h,(ix+en_y-en_on+1)
-        ld a,(ix+en_type-en_on) ; (an explosion $0E: drawn 8 lower, as obj_slots)
-        cp 00Eh
-        jr nz,gl1
-        ld de,8
+        ld l,(ix+en_y-en_on)    ; (K4m) its room (V9_ENVT, g_env) at its y: every picture its type shows (its frames, its
+        ld h,(ix+en_y-en_on+1)  ; death flung up and lying; the explosion's 8 lower, as obj_slots draws it; the
+        ld a,(ix+en_type-en_on) ; motorcycle's explosions with it), in place of its frame now and g_feet's room
+        call g_env
+        ld l,(ix+en_y-en_on)    ; above the street's ground (map 1's gate, the only one): where it lands too, when it is
+        ld h,(ix+en_y-en_on+1)  ; in the air (a jump, a fall), dying (flung up, it falls and lies there) or within 64 px of
+        ld de,G_GND             ; the ground (a hop, a fling: K4k's en_air alone missed the thugs the shots and the
+        or a                    ; motorcycle fling); up high on its ledge, alive and on its feet: there only
+        sbc hl,de
+        ret nc
+        ld a,(ix+en_air-en_on)
+        or (ix+en_dead-en_on)
+        jr nz,gl_l
+        ld de,64
         add hl,de
-gl1:    call gl_at              ; its cells where it is
-        ld a,(ix+en_air-en_on)  ; (K4k) in the air above the street's ground (map 1's gate, the only one): its cells where
-        or a                    ; it lands too (its frame now), and a walker's death's room there; K4j's 6 pictures over
-        ret z                   ; 16: a walker came while the motorcycle jumped over RoboCop, onto the lines it landed on
-        ld hl,G_GND-1
-        ld e,(ix+en_y-en_on)
-        ld d,(ix+en_y-en_on+1)
-        or a
-        sbc hl,de
-        ret c
+        ret nc
+gl_l:   ld a,(ix+en_type-en_on)
         ld hl,G_GND
-gl_at:  ld de,(camyw)           ; HL = its world y: its cells on the window's lines from there
+        jp g_env
+
+; --- (K4m) a type's room (V9_ENVT, tools/v9k/mkv9game.py): (dy, change) pairs from its first line (dy from its y), the
+; last one past its last line; the bound of every picture of the type on each line, in 6 pieces at most
+g_elist:                        ; A = a type: HL -> its pairs at 8000h (the head's bank mapped), B their count; Z none
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,08000h+V9_ENVT
+        add hl,de
+        ld a,HEAD
+        call map8
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        or h
+        ret z
+        ld b,(hl)
+        inc hl
+        ld a,b
+        or a
+        ret
+g_wl:   ld l,a                  ; A = a dy, DE = a world y: HL = its window line (DE + dy - camyw, signed; DE kept)
+        rla
+        sbc a,a
+        ld h,a
+        add hl,de
+        push de
+        ld de,(camyw)
         or a
         sbc hl,de
-        ld (g_gy),hl
-        ld l,(ix+en_face-en_on)
-        ld b,(ix+en_flash-en_on)
-        ld c,(ix+en_pal-en_on)
-        ld d,(ix+en_frame-en_on)
-        ld e,(ix+en_f1e-en_on)
-        ld a,(ix+en_type-en_on)
-        call g_pic
-        ret c
-        call g_rec
+        pop de
+        ret
+g_espan:                        ; A = a type, HL = its world y: (g_top), (g_n) its room's lines on the window (at most 128,
+        ex de,hl                ; the lowest); CY none there (or no room listed)
+        push de
+        call g_elist
+        pop de
+        scf
         ret z
-        call g_cells
-        ld a,(g_nof)            ; (K4k: ED-209's entrance counts what is there, no death to come)
+        ld a,(hl)               ; its first line
+        push hl
+        call g_wl
+        ex (sp),hl
+        dec b
+        ld c,b
+        ld b,0
+        add hl,bc
+        add hl,bc
+        ld a,(hl)               ; one past its last line
+        call g_wl
+        pop bc                  ; BC = its first line, HL = past its last (signed)
+        bit 7,h
+        jr nz,gsp_n
+        ld a,h
         or a
-        ret nz
-        ld a,(ix+en_dead-en_on) ; (dead: its lying picture is counted already)
+        jr nz,gsp_e
+        ld a,l
+        cp 213
+        jr c,gsp1
+gsp_e:  ld l,212
+gsp1:   bit 7,b
+        jr nz,gsp_t
+        ld a,b
         or a
-        ret nz
-        ld a,(ix+en_type-en_on)
-        jp g_feet
+        jr nz,gsp_n
+        ld a,c
+        jr gsp2
+gsp_t:  xor a
+gsp2:   ld h,a                  ; H = the first line, L = past the last (0-212)
+        ld a,l
+        sub h
+        jr c,gsp_n
+        jr z,gsp_n
+        cp 129
+        jr c,gsp3
+        ld a,l
+        sub 128
+        ld h,a
+        ld a,128
+gsp3:   ld (g_n),a
+        ld a,h
+        ld (g_top),a
+        or a
+        ret
+gsp_n:  scf
+        ret
+g_env:                          ; A = a type, HL = its world y: its room's pairs into GWORK (the differences: a pair above
+        ex de,hl                ; the span on its first line, below it none)
+        push de
+        call g_elist
+        pop de
+        ret z
+        push hl
+        ld hl,(camyw)
+        ex de,hl
+        or a
+        sbc hl,de
+        ld a,(g_top)
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
+        ex de,hl                ; DE = its y's index in GWORK (signed)
+        pop hl
+ge1:    ld a,(hl)               ; dy
+        inc hl
+        ld c,(hl)               ; its change
+        inc hl
+        push hl
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        add hl,de
+        bit 7,h
+        jr nz,ge_0
+        ld a,h
+        or a
+        jr nz,ge_n
+        ld a,(g_n)
+        dec a
+        cp l
+        jr c,ge_n
+        ld a,l
+        jr ge_a
+ge_0:   xor a
+ge_a:   add a,GWORK&255
+        ld l,a
+        ld h,GWORK/256
+        ld a,c
+        add a,(hl)
+        ld (hl),a
+ge_n:   pop hl
+        djnz ge1
+        ret
 
 ; --- (K4g) ED-209's room, kept ahead: it is never held, its fight waits for no one and its shells grow its lines with
 ; nothing coming in (K4f's long run: walkers came while its lines had room, then its shells grew them to 17-18). From the
@@ -839,6 +931,9 @@ gl_at:  ld de,(camyw)           ; HL = its world y: its cells on the window's li
 ; normal or flashing) and its shells' most in flight (G_SHN) on every line from the highest a shell starts on (G_SHDY)
 ; down; its last picture's entries (g_eds to g_ede) and its shells' (g_shsub) come out of the count first.
 G_EDY:    equ 479               ; ED-209's y on map 1 (msx/ed209.asm ED_Y, ed_init: keep them in step)
+        if G_GND != G_EDY
+        error "msx/v9k/v9gate.asm: G_GND is not map 1's street (G_EDY)"
+        endif
 G_EDX0:   equ 1856              ; (K4l) its arrival's x on map 1 (msx/ed209.asm ED_X0, ed_init: keep them in step)
 G_SHDY:   equ -83               ; a shell's highest first line from its feet: the gun's place y - 80 at most ($BE08 by
                                 ; frame), + 5 its across frame's ($BE28), less 8 (one cell centred); shells only fall
