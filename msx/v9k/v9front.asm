@@ -9,7 +9,11 @@
 ;   in the high nibble), so pages 0-3 are the image's lines 0-1023 and every byte lands on the same two pixels;
 ; - the commands (R#32-R#46): HMMV and LMMV as LMMV, HMMM, LMMM and YMMM as LMMM, HMMC as LMMC, their logical
 ;   operations as the V9990's truth tables (TIMP's transparency its TP), an NX of 0 256 dots, an NY of 0 1,024 lines;
-; - the page (R#2) and the vertical scroll (R#23): SCAY = page x 256 + R#23, rolled by 256 lines (R#18's R256);
+;   HMMC's bytes to P#2 each after TR (TM2C: tiny9990, an FPGA V9990, drops a byte sent with TR 0: it has no /WAIT
+;   there; the datasheet's own protocol, docs/V9990_PLAN.md K0 rule 5);
+; - the page (R#2) and the vertical scroll (R#23): SCAY = page x 256 + R#23, with no roll (TM2C: R#18's R256 left
+;   off, as tiny9990 rolls every page in page 0's lines; the front's R#23 is always 0, msx/far3.asm fr_regs, so no
+;   shown line passes its page's end);
 ; - the palette (R#16, port 9Ah): entries 0-15, the V9938's 3 bits a colour as the V9990's 5 (fv_lv: the levels nearest
 ;   openMSX's V9938 output, 255 x n / 7 against 8 x v + v / 4); the border (R#7): the backdrop (R#15);
 ; - the display (R#1's BL): R#8's DISP; the status S#2: P#5 (the same bits: TR 7, VR 6, HR 5, CE 0).
@@ -137,21 +141,21 @@ fv_reg:
         jp nc,fvr_c
         ld a,c
         or a
-        jp z,fvr0
+        jr z,fvr0
         dec a
-        jp z,fvr1
+        jr z,fvr1
         dec a
-        jp z,fvr2
+        jr z,fvr2
         cp 7-2
-        jp z,fvr7
+        jr z,fvr7
         cp 14-2
-        jp z,fvr14
+        jr z,fvr14
         cp 15-2
-        jp z,fvr15
+        jr z,fvr15
         cp 16-2
-        jp z,fvr16
+        jr z,fvr16
         cp 19-2
-        jp z,fvr19
+        jr z,fvr19
         cp 23-2
         ret nz                  ; (R#8, R#9, R#17, R#18, R#25-R#27: nothing on the V9990; the V9958 keeps its own)
         ld a,b                  ; R#23: the vertical scroll
@@ -214,18 +218,15 @@ fvr_c:  cp 15                   ; R#32-R#46
         add hl,de
         cp 12
         jr nz,fvr_c1
-        ld a,(fv_xfer)          ; R#44 while HMMC runs: its next byte
+        ld a,(fv_xfer)          ; R#44 while HMMC runs: its next byte (fv_p2)
         or a
-        jp z,fvr_c1
-        ld a,b
-        out (V9P_CMD),a
-        ret
+        jp nz,fv_p2
 fvr_c1: ld (hl),b
         cp 14
         ret nz
-        jp fv_exec              ; R#46: the command
+        jr fv_exec              ; R#46: the command
 
-fv_scrq:                        ; (interrupts off) SCAY = the page x 256 + R#23, rolled by 256 lines (R256)
+fv_scrq:                        ; (interrupts off) SCAY = the page x 256 + R#23, no roll (TM2C: R#18 bits 7-6 0)
         ld a,17
         out (V9P_SEL),a
         ld a,(fv_r23)
@@ -235,7 +236,6 @@ fv_scrq:                        ; (interrupts off) SCAY = the page x 256 + R#23,
         rlca
         rlca
         and 3
-        or 040h
         out (V9P_REG),a
         ret
 
@@ -380,6 +380,16 @@ fve6:   call fv_dis
         ret nz
         ld (fv_xfer),a          ; HMMC: its first byte (CLR), the rest through R#44
         ld a,(fv_clr)
+        ld b,a
+fv_p2:  ld de,0                 ; (TM2C) byte B to P#2 once TR is 1, polled for at most 65,536 reads (about 160 ms)
+fvq1:   in a,(V9P_STAT)
+        rlca
+        jr c,fvq2
+        dec de
+        ld a,d
+        or e
+        jr nz,fvq1
+fvq2:   ld a,b
         out (V9P_CMD),a
         ret
 fv_lops: db 0Ch,08h,0Eh,06h,03h  ; IMP, AND, OR, EOR, NOT
@@ -579,10 +589,10 @@ fvi1:   ld (hl),a
         out (V9P_PAL),a         ; (K10b) the pointer is R#14 = 0 from fv_rg (6 bytes less: RH2 and F16 together ran 5
         out (V9P_PAL),a         ; past FV_LEN, fv_9c across CB00h)
         out (V9P_PAL),a
-        jp fv_ena
-fv_rg:  db 081h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,040h, 0,0, 0,0, 0,0
+        jr fv_ena
+fv_rg:  db 081h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,000h, 0,0, 0,0, 0,0
                                 ; R#6-R#24: B1 (4 bits, 256 wide), NTSC, the display off, no cursor, 512 KiB; no
-                                ; interrupt; R#13 0 (the palette, entries 0-15); backdrop 0; SCAY 0 rolled by 256
+                                ; interrupt; R#13 0 (the palette, entries 0-15); backdrop 0; SCAY 0, no roll (TM2C)
 fv_vion:                        ; (fr_isr, IM 2) the V9990's frame interrupt on
         call fv_dis
         ld a,7
@@ -591,7 +601,7 @@ fv_vion:                        ; (fr_isr, IM 2) the V9990's frame interrupt on
         out (V9P_SEL),a
         ld a,1
         out (V9P_REG),a
-        jp fv_ena
+        jr fv_ena
 
 ; --- (fisr_rom, interrupts off) the V9990's frame: the front's clock, the page it shows, the palette queued
 fv_vbl:
