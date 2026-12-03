@@ -2512,3 +2512,218 @@ Not verified / limits:
 - "HR 0 after the third byte" catches a write that runs into the next line's picture; a write in the border (HR 1)
   is not told apart from one in the true blank.
 - The probe's routine reads the system timer at its entry before the line work (a few us the game does not spend).
+
+## TM3H (2026-12-03): the front in P1 not finished (one frame late after GAME OVER); test ROM 28 stays TM3F's build
+
+Branch tm3h: tm3g (5b56f06), tm3g-p1's commit cherry-picked (27232a8), the cursor and the story's timing (b770edd), this
+ledger. The pictures were compared with tools/v9k/tm2c.tcl's runs on the FS-A1GT with the gfx9000 extension, a dump at
+every frame where VRAM, the registers or the palette changed, against the draft (TM3F's build, 50cd5a67).
+
+### What changed (b770edd)
+- **The cursor** (bp_rows; msx/far15.asm x_bk_rows, reached through FAR_AT+27: FAR3 was full, now 8,141 of 8,192
+  bytes):
+  - x_front sets BP_VS to 0: no rows saved yet. Until the first save, a write-back writes BP_SAVE's RAM bytes (0 from
+    power-on) through the V9938 layer, as the V9938 path does. Line 1552's power-on bytes are never written back.
+  - A save copies rows 5-6 under the cursor to line 1552 by LMMM (VRAM to VRAM: no read) and sets BP_VS; a write-back
+    then copies them back by LMMM.
+  - A line's first call (A = STY_X) writes the 8 saved bytes where the B1 draft's linear write pointer stands (BP_VP:
+    row 6's line, x + 8, carried to the next line past x 255), as one or two LMMMs.
+- **The story's timing** (msx/far3.asm):
+  - fs_dark: the palette black at its VBL, then one clear of 256x468 (page 0 and page 1's 212 lines; the V9938 layer's
+    HMMV, an LMMV on the V9990). fr_go's call (fsd_k) sets the black palette only.
+  - fs_slide: each step's commands start at a VBL counted from the step's start (STY_T0), the CPU waits for their end
+    (CE), and the page shows at the step's second VBL, as in the draft. fs_pal waits for the commands first.
+
+- **renderlint** (the ledger's commit): its FIX marks fs_dark, fsd_k, x_bk_rows, bkr and bkw as the renderer's (they
+  draw through fx_go and the V9938 layer's calls, which its heuristic does not see); x_bk_rows is recorded as an entry
+  point (FAR15's jump table, as the other x_ routines); the cursor's loop label bkc1 is now bkz1 (bikevdp.asm has a
+  bkc1). make test passes.
+
+### Verified
+- **The front from power-on** (the title, the attract, the high-score page, the story): 1,003 of 1,004 dumped frames
+  identical to the draft's at the same frame; START 15.000, READY 27.929 and PLAY 30.374 s, as the draft's. The one
+  that differs, at 12.900 s (14 pixels): the draft shows the high-score page's typing cursor bar for one frame at a
+  line's first place, where its B1 merge (about 5.25 ms) crosses a VBL; the P1 copy (about 1.8 ms) does not.
+- **The front after GAME OVER** (dumps only after GAME OVER: with dumps over the first front, the play diverged): one
+  frame late from the high-score page on. The display on at 49.800 s against 49.785 s; the typing's events 16.7 ms
+  later at every VBL count (VBL 36: 50.405 against 50.388 s; VBL 129: 51.952 against 51.935 s); 1,091 of 2,275 dumped
+  frames differ (the changing ones, shifted by one frame).
+- **Not reached or not run** (the front is not finished): the name entry (both builds entered the front in mode 0
+  after GAME OVER), the front after the reset button (the run's reset did not fire), the io trace, paltime, the
+  OPL4's sequences, the walks, idle, no OPL4, no V9990, the pace.
+
+### Inferences
+- The lag after GAME OVER: x_front clears the V9938 layer's 1,024 lines with two LMMVs of 256x512, the display off,
+  about 55 ms at openMSX's P1 rate, against the draft's one B1 HMMV of 36.6 ms. Nothing anchored to a VBL follows
+  before bp_screen takes its first VBL (D), so the extra 18 ms cross a VBL. From power-on the same clear moves no
+  picture: x_front starts at another phase of its frame there (not measured).
+- The margins, from openMSX's P1 rates with the display on (LMMV 25, LMMM 52 cycles of 42.95 MHz a pixel), not
+  measured per transition: the story's largest slide step (LMMV 160x10 and LMMM 160x96, about 19.5 ms) ends about
+  13.9 ms before its frame, under the aim of its own time to spare; the 112x96 steps (about 13 ms) about 20 ms;
+  fs_dark's clear (about 69.7 ms) at least 97 ms before the next colours.
+
+### Test ROM 28
+- It stays the draft: TM3F's build, SHA-256 50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7, with
+  TM3F's notes (this step's edits to them undone). The 4 files are in the clone's build/msx.
+
+### Next, for the front in P1
+- An anchor for bp_screen's first VBL, counted from the front's first VBL, with the draft's counts after GAME OVER,
+  after the name entry and after the reset (measured first), or a clear that no picture waits for.
+- The story's largest slide step drawn ahead in rows not shown, so that its margin reaches its own time.
+- Then the brief's whole check list: the name entry at every cursor place, the reset, the io trace, paltime, the
+  OPL4, the walks, idle, no OPL4, no V9990, the pace.
+- tools/v9k/tm3h: th.tcl (tm2c.tcl's runs with the front's events, the commands and a dump per changed frame; its
+  reset mode does not fire yet) and cmpf.py (the dumps paired by time and compared).
+
+## TM3I (2026-12-03): the front in P1 at the draft's frames after GAME OVER and after the reset; the name entry still one frame late in 3 frames, so test ROM 28 stays TM3F's build
+
+Branch tm3i from tm3h (2a6ecbe), clone SP/v9k/tm3c. openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, against TM3F's build
+(the B1 draft, 50cd5a67).
+
+**Verified: why TM3H's front came one frame late after GAME OVER.** Not the clear (TM3H's inference):
+- x_front comes 0.5 ms before a vertical retrace there (49.628869 s); msx/v9k/v9boot.asm v9b_fblk waits for the retrace's
+  rise (vb_palw). TM3H ran the front's views' 5 commands (vf_p1) before that wait: it missed the draft's retrace and took
+  the next (the palette black at 49.647052 s against the draft's 49.630363), and everything after it moved one frame.
+- From the ei to fr_isr the draft takes 124.65 ms after GAME OVER, 124.76 at power-on: its whole-VRAM clear 36.7 ms (B1),
+  the title 62.9, the credit 24.9. TM3H's P1: the clear 55.1 ms (two LMMVs), the title 62.9, the credit 7.1 (commands):
+  0.65-1.07 ms longer in all.
+
+**The fix (msx/far3.asm x_front, msx/v9k/v9boot.asm):**
+- Before the retrace's wait only the draft's own work (P1's 19 registers: the B1 draft's fv_init wrote its 19 there).
+- After it, layer B's lines 0-511 (the V9938's pages 2-3) cleared by one LMMV (all 21 registers), not waited for.
+- At x_front's ei (v9b_fview, FAR30 +36): the turbo R's system timer read (I/O E6h-E7h, 3.911 us a tick; STY_T0 holds
+  it till fr_isr), the views' commands (after layer B's clear), then layer A's lines 212-511 in three LMMVs (44, 128 and
+  128 lines), the last not waited for: the title's lines 0-211 are written whole by the CPU meanwhile.
+- Before fr_isr (v9b_ftw, FAR30 +39): till 31,836 ticks (124.51 ms) from the ei, so that fr_isr comes at the draft's
+  time whatever P1's commands take, as long as they end by then; later, at once (a wrap past 256 ms would wait once more).
+- fr_isr: power-on 10.481538 s against 10.481604 (66 us earlier, 2.6 ms after its frame's start); after GAME OVER
+  49.779116 against 49.779087 (29 us later, 0.38 ms before the next frame). The display on at 49.785 s, as the draft's.
+
+**Windows (openMSX):** after GAME OVER the work from the ei to the wait takes about 83 ms of the 124.5 ms (layer B's clear
+ends about 2 ms after the ei; the views 1.5 ms; layer A's three 2.4 + 6.9 + 6.9 ms, the last under the title; the credit's
+two commands): 42 ms to spare. At twice openMSX's command time, about 1.6 ms (layer B's clear, 55 ms from the retrace,
+would end 30 ms after the ei). At power-on the OPL4's set-up leaves layer B's clear 1.7 s.
+
+**Not done: the story's largest slide step.** Its margin stays 13.9 ms against its 19.5 ms of commands: its page is hidden
+only from the frame that shows the other one, so more needs a third page (a view on layer A's lines 512-723 and the slide
+in three pages), not started for want of calls.
+
+**The frames (tools/v9k/tm3i/ti.tcl, a dump per changed frame; tools/v9k/tm3h/cmpf.py):**
+- From power-on (the title, the attract, its pages, the story), against TM3H's draft run: 1,003 of 1,004 identical; the
+  accepted cursor bar at 12.900 s (14 pixels).
+- After GAME OVER (the high-score page, the typing, the attract): 970 of 971 identical. The one at 52.2005 s (10 pixels,
+  a 3x7 cursor bar at x 19-21, y 42-48) comes 2.42 s after bp_screen's start, as the accepted one at power-on: the
+  draft's B1 merge across a VBL.
+- **The name entry: 1,121 of 1,124 identical; 3 frames one frame late** (the new frame is the draft's previous one):
+  - 50.1966 s, the entry's first picture (4,264 pixels): msx/far15.asm x_bt_entry draws the page, then turns the display
+    on at the next VBL; P1's drawing ends one VBL later than the draft's (26 frames from bt_entry against 25);
+  - 50.2801 and 50.8475 s, the edited row's blink colours (349 pixels, y 48-54): its palette change one frame late, twice.
+  - The fix to come: the display on at a VBL count from be_vbl (the draft's), with P1's drawing shorter than the draft's
+    by its own time; the blink's palette writes queued before the heavier frames.
+- The reset: the reset now fires (PC 0000h, both builds); the frames' comparison (SP/tm3i_work/R, dr against nr) had not ended at the report: not checked.
+
+**The rest (the final build, b2):**
+- The walk (tools/v9k/tm3b, against TM3G's FINW): the logic bytes identical at every tick of 3 plays (1,595, 1,595, 111);
+  3,103 pictures uploaded at the same ticks; the 96 frames rendered identical (their VRAM and R#3-R#4 differ: the
+  draft's VRAM reads and its front's leftovers outside the play's patterns).
+- VRAM reads: the draft 24,362 (24,360 at its front's merge), the new build 2 (the detection's).
+- The OPL4 (the walk's io trace, power-on through round 1 and two more plays): 206 data registers written in both, the
+  same counts (FM 16,277 and 4,050, wave 137,868); 203 registers' sequences identical, 3 differ: FM registers 141 and 149
+  (one write counted under the other: 18/21 against 17/22) and wave register 6 (an order difference at its 110th value).
+  Not located in time.
+- Paltime: 316 writes in the drawn area against the draft's 314, all at the power-on set-up (PC 0173h, 7.44 s, the
+  display off), lines 0-5 and 260-261; the rest the same.
+- The pace: 299 ticks in 10 s in every game run, as the draft's.
+- Not run (the brief: stop at the first fault): idle 110 s, no OPL4, no V9990.
+
+**The tools (tools/v9k/tm3i/ti.tcl):** th.tcl's runs with E lines after GAMEOVER too, the epoch, fr_isr, fr_title,
+txt_draw; `after info` gives lines "after#N: time T command": th.tcl's word loop cancelled tc_start and tc_poll, and its
+reset failed when tm2c.tcl's PACE event (quotes) broke `lindex`; ti_cancel takes the id by regexp. Mode entry: the score
+99,999,990 and front_mode poked to 4 at x_front after GAMEOVER (the test ROMs' x_rs_clr clears modes 2-4, K3c: a score
+alone never reaches the name entry), attack pressed 1.5-6.5 s after its first VBL; mode reset: the reset button at 33 s
+after 18 s of play, START at 48 s.
+
+**Test ROM 28: TM3F's build** (50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7), its 4 files in
+build/msx with TM3F's notes, unchanged.
+
+## TM3J (2026-12-03): the name entry's first picture at the draft's frame; its blink still one frame late twice, so test ROM 28 stays TM3F's build
+
+Branch tm3j from tm3i (f0160f9), clone SP/v9k/tm3c. openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, against TM3F's build
+(the B1 draft, 50cd5a67). The final build: 9fad8c18 (V9_TESTID 28; make test passed).
+
+**1. The name entry (msx/far15.asm x_bt_entry).** The display now comes on at be_vbl's next VBL, the draft's: P1's two
+cells after be_vbl end 1.26 ms after that VBL in openMSX (the draft's 1.06 ms before it), so the display comes on at once
+while the V9990 is still in that VBL's vertical non-display period (P#5 bit 6, VR), else at the next VBL (a slower chip,
+or one whose VR never shows). The entry's first picture is now at the draft's frame (50.1966 s).
+- **Verified: 1,122 of 1,124 frames identical** (typing included); **2 differ: 50.2801 and 50.8475 s** (349 pixels each,
+  y 48-54: the edited row's blink colours, one frame late).
+- **Verified, why:** the entry's tune is asked (mus_q) right after the display's switch: 50.18134 s against the draft's
+  50.18002. The music ticks at the V9958's VBL (msx/isr.asm), about 0.5 ms after the V9990's in openMSX (about 50.1806 s):
+  it takes the draft's request, not ours, so the tune starts one V9958 VBL later (50.1972 s). Its start holds the main
+  program about 60.8 ms in both builds: the entry's first two blink colours land at the VBLs of 50.2644 and 50.2811 s
+  against 50.2478 and 50.2644; the tune's later 43 ms tick moves frame 62's colour (VBL 50.8485 against 50.8318).
+- Tried and reverted: the V9958 VBL's music left due by V9_BUSY bit 0 and made by the main program after the request
+  (build 29934415): the tune still started at 50.1972 and the entry's pictures changed from 50.1966 on (290 frames):
+  V9_BUSY is read on the V9990's side too.
+- **To do:** ask the tune at the draft's V9958 VBL, for example the two cells and the display's switch with the
+  interrupts off (the V9958's VBL held till the request: check first that bt_cellxy's rows leave them off), or P1's
+  entry page drawn at least 2.5 ms faster (be_vbl must stay in the same frame).
+
+**2. The reset** (SP/tm3j_work/R): the draft against TM3I's build: 1,102 of 1,103 frames identical; one at 44.2478 s,
+14 pixels (x 16-22, y 47-48: the draft's dark green bar for one frame, none in ours), the size of the accepted cursor
+bar at power-on. The final build's own reset run (SP/tm3j_work/F3 nR) had not been compared at the report.
+
+**3. The OPL4's 3 sequences of TM3I:**
+- **Wave register 6: identical.** The io trace keeps a run of writes as its first and last values: with the middle
+  values unknown, all 135,328 writes agree (36,916 positions with both values known). TM3I's "order difference" was
+  the trace's form.
+- **FM registers 141 and 149: from the runs.** At 103.0216 s the music writes channel 8's registers (op_c 8; the C8h
+  write follows); a V9990 interrupt (CFFDh, P#6 06h) comes at owr2's first instruction in both builds. The draft's
+  traced walk (TM3G's FINW) wrote 8 to 8Dh (channel 5's carrier); the same draft ROM's walk without the io trace (P3D,
+  tools/v9k/tm3j/p3.tcl) writes 95h there, as the new build does traced and untraced (P3N): the draft's 8Dh is that
+  run's own, and 95h is the channel the stream asks for.
+- **Open:** the final build's traced walk (NEWW3) against FINW shows 6 registers apart: 141 and 149 as above, and
+  113, 52, 85, 184 at 68.52 s and 96.67-102.9 s, which TM3I's walk (only the entry's code differs) did not show. Not
+  located: a second traced walk of each build would tell the runs from the build.
+
+**4. Accepted:** the story's largest slide step keeps its 13.9 ms margin. openMSX's P1 command rates
+(V9990CmdEngine.cc LMMV_TIMING and LMMM_TIMING) are per mode, which suggests measured values; 13.9 ms on 19.5 ms of
+commands covers a chip up to about 1.7 times slower.
+
+**The rest (the final build):**
+- From power-on: 1,003 of 1,004 frames identical (the accepted bar at 12.8999 s, 14 pixels). READY 27.929, PLAY
+  30.374 s, the pace 299 ticks in 10 s: as the draft's.
+- The io trace (the walk, 3 plays): R#6 05h only (7 writes, the first at 7.4446 s); P#0 reads 2 (the detection, 5.046 s);
+  no P#2 access; 14,117 commands, each with all 21 registers.
+- Not read at the report (the runs are in SP/tm3j_work): after GAME OVER (F3 nB), the final build's reset (F3 nR),
+  paltime (PTN3), the walk's logic bytes (NEWW3), idle 110 s, no OPL4 and no V9990 (I4).
+
+**Test ROM 28: TM3F's build** (50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7), its 4 files in
+build/msx with TM3F's notes, unchanged.
+
+## Test ROM 28 and probe 4 sent (2026-12-03, the main thread)
+
+Sent to the user together, for the one round of real-hardware tests:
+- **Test ROM 28 = TM3F's build,** SHA-256 50cd5a67020faeca2989a82d522f845fc68b1b6b6ab5548b233ce3bff44268e7. A fresh clone
+  of main (bd5fef1) builds the same ROM. In it:
+  - the front still in B1, with its VRAM reads;
+  - the opening and GAME OVER in P1;
+  - the crates' explosion by ticks;
+  - layer B's scroll under 256;
+  - READY? at 73 frames.
+- **Probe 4 (PR4),** SHA-256 b5bb548985b5405661106401fba3436af82654d25a84ed16909c8e40aa1b1c83.
+- **The notes,** with the main thread's edits:
+  - the test number in "How to report";
+  - "may need" for layer B's scroll (an inference);
+  - the probe's paragraph;
+  - the credit line in full.
+
+**The front in P1 (TM3G-TM3J) is not in test ROM 28.** It is kept on branch tm3j (ae020a2), pushed so that it is not
+lost. Open on it:
+- the name entry's blink, one frame late twice: the entry's tune is asked after the V9958's VBL;
+- the traced walk's four further OPL4 registers (113, 52, 85, 184), not located;
+- not read on its final build: after GAME OVER, the final reset, paltime, the walk's logic bytes, idle, no OPL4 and no
+  V9990.
+
+It goes into a later test ROM once those close. The probe's P#0 read counts (result bits 3 and 4) will tell how much
+the FPGA boards need it.
