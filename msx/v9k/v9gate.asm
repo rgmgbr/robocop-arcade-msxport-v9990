@@ -35,9 +35,10 @@
 ;   his shots 3 at most on his gun's line (within the margins); map 1 has no hostage.
 ; - (K4i) The round's opening (V9_HOLD: msx/game.asm till msx/v9k/v9boot.asm v9b_open's end): no picture of the round
 ;   yet (the renderer's counts are the last round's, or power-on RAM's) and nothing on the window but what comes now: the
-;   heads come, as the arcade's first group does at its first tick. ED-209 waits for the backlog (v9g_edwait, msx/ed209.asm
-;   et_wait; K4j: every queue's, its count in g_edw): the queues keep its room only from ED_PH 1, so the walkers, the
-;   gunmen up high and the ledge's walkers come before the fight, as in the arcade (MAME: no street thug in the fight). The street's margin is G_MARGIN_W (K4i's runs: docs/V9990_PLAN.md).
+;   heads come, as the arcade's first group does at its first tick. ED-209 waits for the street's backlog (v9g_edwait,
+;   msx/ed209.asm et_wait; K4j: its count in g_edw, G_EDCAP at most): every queue keeps its room only from ED_PH 1, so
+;   the walkers, the gunmen up high and the ledge's walkers come before the fight when there is room, as in the arcade
+;   (MAME: no street thug in the fight). The street's margin is G_MARGIN_W (K4i's runs: docs/V9990_PLAN.md).
 ; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
 ;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
 
@@ -812,7 +813,7 @@ G_OBJI:   equ OBJT+2*OB_MAX     ; the objects' ids (msx/v9k/v9ovf.asm OBJI, 30C0
         endif
 
 g_edon: ld a,(ED_PH)            ; CY: ED-209's room is kept (map 1's gate): ED_PH 1-2, from its arrival until it is gone
-        dec a                   ; (K4j: before it every queue's backlog comes, v9g_edwait, as the arcade's records spawned
+        dec a                   ; (K4j: before it the records of every queue come with room, as the arcade's spawned
         cp 2                    ; before its camera's end; 0 not come, 3 and 4 gone and the stage's clear)
         ret
 
@@ -1041,12 +1042,9 @@ v9g_edwait:
         sbc hl,de
         ld a,2
         jr nc,gw_come
-        ld a,(sp_q)             ; (K4j) every queue's backlog first: the street's, up high, the field's (their records came
-        ld hl,sp_q+SPQ_LEN      ; into view before the camera's end, as the arcade's spawns before its fight)
-        or (hl)
-        ld hl,sp_q+2*SPQ_LEN
-        or (hl)
-        ret nz
+        ld a,(sp_q)             ; (the street's queue: its count. K4j's first runs waited for every queue: a gunman up high
+        or a                    ; (record 48) waiting for room on the lines the ledge's walkers fill kept ED-209 away till
+        ret nz                  ; RoboCop's end in normal play; the queues up high and the field's keep its room from ED_PH 1)
         push ix
         ld ix,sl_blk
         ld b,2
