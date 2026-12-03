@@ -212,6 +212,7 @@ vbgz1:   ld (hl),0
         inc hl
         djnz vbgz1
         call vb_stall           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
+        ld a,1                  ; (TM3B) power-on: the V9990's soft reset first (vb_init)
         call vb_init            ; v9_init (TM2C: vb_init, at the code's end)
         xor a                   ; (TM1) set up: the game's restarts keep it (msx/turbor.asm v9_cold, page 1's RAM copy)
         ld (v9_cold),a
@@ -300,6 +301,7 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
         ld hl,VS_KF             ; (F16) st_load: only the keys under the front's pages (T16: v9_init took 1.18 s of black after
         ld (VS_STEND),hl        ; the story, most of it the store's 1,312 keys)
         call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
+        xor a                   ; (TM3B) no reset after power-on (TM3A #5, as the reference game)
         call vb_init            ; v9_init (TM2C: vb_init, at the code's end)
         pop af
         out (0A8h),a
@@ -498,6 +500,8 @@ vo4:    ld a,(vbl_count)
         out (063h),a
         xor a                   ; (TM2D) the hold off before the interrupts (v9_irq: no line's work while it holds)
         ld (V9_HOLD),a
+        ld a,082h               ; (TM3B) R#8 as vo_rgp wrote it (msx/v9k/v9r.asm v9_irq writes it only when it changes)
+        ld (v9_r8),a
         ei
         ld b,3
         call vo_wait
@@ -1131,7 +1135,40 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
 ; P1's bank 3; R#15 is 0 or 17; the front's B1 uses entries 0-15; the B-mode pictures have no pixel 48), then entry 0
 ; written again from the play's palette. No other code reads the palette (no other reset), so 48 takes every later
 ; write's leftovers. On the chip: a read, and entry 0 rewritten with its own value. Interrupts off (v9_init's callers).
+; (TM3B, 2026-12-03) The soft reset at power-on only (A 1, v9b_boot), as the reference game; at the front's end (A 0,
+; v9b_fend: after the story, after each GAME OVER and restart) no reset: a command still running ends first, then
+; v9_init's R#6-R#28 rewrite the chip's state with the display off. TM2C's rule becomes: the power-on reset the only
+; one, vb_init's read of entry 48 after v9_init at both calls; with no later reset the read entry stays 48 (the read
+; again at the front's end reads the same entry).
 vb_init:
+        or a
+        jr z,vbi1
+        ld a,2                  ; (TM3B) the V9990's soft reset (P#7) at power-on only (till TM3B v9_init's, at every
+        out (067h),a            ; set-up)
+        xor a
+        out (067h),a
+        jr vbi3
+vbi1:   ld hl,0                 ; (TM3B) no reset: a command still running ends first (P#5 CE, bit 0; at most 65,536
+vbi2:   in a,(065h)             ; reads)
+        rrca
+        jr nc,vbi3
+        dec hl
+        ld a,h
+        or l
+        jr nz,vbi2
+vbi3:   xor a                   ; (RH2, F3; TM3B: from v9_init) P#F 0: a Video9000-type board (the V9990 with a
+        out (06Fh),a            ; superimposer) shows the V9990 alone (its reset value 10h shows the V99x8's); a
+        ld hl,NSWAP             ; GFX9000-type board ignores it. (TM3B: from v9_init) the nibble swap table
+vbi4:   ld c,a
+        rrca
+        rrca
+        rrca
+        rrca
+        ld (hl),a
+        inc l
+        ld a,c
+        inc a
+        jr nz,vbi4
         call V9R_AT             ; v9_init
         ld a,14
         out (064h),a

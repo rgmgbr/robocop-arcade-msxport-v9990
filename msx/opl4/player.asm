@@ -100,13 +100,34 @@ fpc1:
         add a,c
         ld c,a
         ret
-wv_w:                           ; the wave part's register D = E
-        ld a,d
+wv_w:                           ; the wave part's register D = E (in play: msx/opl4/oki.asm). (TM3B) Each access after
+        call wv_bz              ; C4h's BUSY and LD read clear (wv_bz), as the reference game drives the wave part (TM3A
+        ld a,d                  ; #11); the fixed waits stay
         out (WV_A),a
         call fm_dl
+        call wv_bz
         ld a,e
         out (WV_D),a
         jr fm_dl
+wv_bz:                          ; (TM3B) C4h's BUSY and LD (bits 1-0) polled clear while op_fix is 0, with okc2's deadline
+        ld a,(op_fix)           ; (msx/opl4/oki.asm: 200 counts of the turbo R's system timer, 782 us; a tone's header
+        or a                    ; loads in about 300 us). A deadline passed sets op_fix: the status is not used again
+        ret nz                  ; (fixed waits only, as oi_bz). A and the flags lost
+        push bc
+        in a,(0E6h)
+        ld b,a
+wbz1:
+op_s4:  in a,(FM_A)             ; (tools/opl4/oplforce.py: the play's status reads are op_s4 and okc2)
+        and 3
+        jr z,wbz2
+        in a,(0E6h)
+        sub b
+        cp 200
+        jr c,wbz1
+        ld a,1
+        ld (op_fix),a
+wbz2:   pop bc
+        ret
 wv_r:                           ; A = the wave part's register A
         out (WV_A),a
         call fm_dl
