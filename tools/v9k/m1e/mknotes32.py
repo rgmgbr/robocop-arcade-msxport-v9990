@@ -44,6 +44,10 @@ def common(s):
 # the notes
 s = open(os.path.join(src, "ROBOCOP_ARCADE_V9990_test31.txt")).read()
 s = common(s)
+# the fight's pace is accepted as it is (the user, 2026-12-03): no longer "being worked on"
+fight = "about 28); being worked on;\n"
+assert fight in s, fight
+s = s.replace(fight, "about 28);\n")
 s = s.replace("New in test ROM 31:\n", "New in test ROM 32:\n" + "\n".join(wrap(t, "-", "  ") for t in NEW)
               + "\n\nAlso in this ROM (new in test ROM 31):\n", 1)
 for gone in ("- the gunman in a window early in round 1 is not in the game yet;\n", "- the closing window at the round's end;\n"):
