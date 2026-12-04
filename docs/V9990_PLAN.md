@@ -3289,3 +3289,53 @@ Branch m1w (scratchpad clone SP/v9k/m1w, from main d48111c). Sources: REA (Ghidr
 - Not run on the final build: dense dumps, the front from power-on, idle 110 s, no OPL4, no V9990, the pace, paltime;
   the OPL4 sequences not compared (oplreg shows the added $30s and the shift).
 - Inference: map 1's layer A has no objects (all (c) scenes), so vo_comp's picture is layer A's; (b) scenes need ovr's.
+
+## M1D (2026-12-04): the new life's black as the arcade's; the closing's start and the round end's last frame still open; no test ROM 32
+
+### Measured (M1C's final build 6291c560, openMSX, a line per V9990 frame)
+- A new life: closing's last rows, then vo_store (C's and D's store rows: 19-20 frames), time_init, the new picture, then
+  v9b_lopen (vo_comp of C: about 16 frames; 891 LMMM at about 0.3 ms each in openMSX), its $30 about 42 frames after.
+- The closing's preparation (D composed, masked cells) about 23 frames before its $30. It cannot run in the play: the
+  play's cache misses copy cells from the store under D (msx/v9k/v9r.asm cell_up).
+
+### What changed (branch m1c)
+- C is composed behind the closing's rows (msx/v9k/v9boot.asm vo_cstep: a quarter column, 7 LMMM, a frame; the rest
+  after the last row, display off). camxw saved (V9_CAM, renderer RAM VARS9+34, free since K3p); v9b_lopen keeps C when
+  the camera is the closing's, else composes it.
+- The store's rows under C and D come back only at the opening's end (vo9), as at the round's opening. Meanwhile the
+  renderer uploads every cache miss by the CPU (cell_up's V9_NSTORE operand, msx/v9k/v9ram.inc CU_NST, set to 0;
+  msx/v9k/v9r.asm checks its place).
+- vo_comp takes column and row ranges (vo_cmpr).
+
+### Checks (FS-A1GT + gfx9000 + moonsound, seed 41, M1C's harness A: dumps of every V9990 frame)
+- **Run A** (half columns, 14 LMMM a frame):
+  - the same timing;
+  - 4 open rows torn at the new life (159, 151, 19, 25): a step caught by a VI.
+- **Run B** (quarter columns, build 7a476398):
+  - **The new life:**
+    - the closing's $30 at 46.957 s, its rows 57 visible steps;
+    - its last rows at 47.994 s;
+    - the opening's $30 at 48.228 s: 14 frames of black, as MAME's (1467-1481);
+    - the $30s 1.271 s apart (MAME 77 frames);
+    - the opening's rows from 48.277 s, 54 steps (8, then 4 a frame), as the round's;
+    - open rows changed while closing: 0.
+  - **The round's end:**
+    - $30 58.462 s;
+    - 2 rows (117, 122) differ in the last dump (59.442): the last step was in progress at the last VI, and x_flow_go's
+      shutdown then cut the frame's bands. Unchanged from M1C. Not fixed.
+  - **palline:** 753 dumps, 92 with a band late; every variant matches the plan.
+- In both runs the kill at 34 s did nothing, as in M1C's run A, and the clear at 88 s fell before play. So each run has
+  one course of each, not two.
+
+### Open, so no test ROM 32
+- **The closing's start:** its $30 is still 0.43 s after test ROM 31's (46.527 s in run A3). D's composition comes
+  first.
+  - A way: compose D from the death on, with the CPU path set then.
+  - It needs the camera fixed through the death, and its cost on the death's pace measured.
+- **The round's end's last frame:** see Run B above.
+- **Not run on the final build:**
+  - the gate's pace (item 4), paltime's drawn-area rule, the io rules;
+  - the walks' logic bytes, the OPL4's sequences;
+  - the front from power-on, idle, no OPL4, no V9990, make test.
+- **Inference, unverified:** cell_up's CPU path (cu_cpu, st_key, cell_send) uploads any key as st_load does. The
+  sprites' shapes in the new life's opening were not compared.

@@ -587,6 +587,17 @@ vo_cd:    equ VC_V+108          ;   (M1C) word: vo_comp's first line (C's or D's
 vcl_m:    equ VC_V+110          ;   (M1C) the closing's kind (0 the round's end, 3 a new life) and its frame (0-60)
 vcl_k:    equ VC_V+111
 vo_life:  equ VC_V+112          ;   (M1C) 1: a new life's opening (v9b_lopen), 0: the round's (v9b_open)
+vo_c0:    equ VC_V+113          ;   (M1D) vo_cmpr's columns vo_c0 to vo_c1 - 1 (vo_comp: 0-32)
+vo_c1:    equ VC_V+114
+vo_r0:    equ VC_V+115          ;   (M1D) vo_cmpr's rows vo_r0 to vo_r1 - 1 (vo_comp: all), vo_r1 right after vo_r0
+vo_r1:    equ VC_V+116
+vcl_h:    equ VC_V+117          ;   (M1D) a new life's closing: C's next quarter column (vo_cstep, 0-132)
+V9_CAM:   equ 3922h             ; (M1D) word: camxw when the closing made C (msx/v9k/v9ram.inc VARS9+34, free since K3p moved
+V9_CRDY:  equ 3924h             ;   cblob), and 1 when C is whole: kept through the new life's first picture for v9b_lopen
+VS_CUNST: equ 086Ch             ; (M1D) msx/v9k/v9ram.inc CU_NST (checked at the end, after its include)
+        if (vcl_h >= VC_V+128) | (vo_r1 != vo_r0+1)
+        error "msx/v9k/v9boot.asm: M1D's variables overlap"
+        endif
         if (vo_fc+1 > vo_cb) | (vo_cb+21 > VC_V+102) | (VO_D+212 > 1536)
         error "msx/v9k/v9boot.asm: the opening's variables, cells or bitmaps overlap"
         endif
@@ -747,7 +758,9 @@ vo_sh1: ld b,2
         jr z,vo9
         ld a,(st_tune)
         ld (mus_q),a
-vo9:    jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
+vo9:    ld hl,V9_NSTORE         ; (M1D) cell_up's store again (a new life's closing set it to 0)
+        ld (VS_CUNST),hl
+        jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
 ; --- (K10b) a game over (msx/far2.asm x_flow_go, the continue's tune asked): release 1.0.0's fg_over on the V9990. His
 ; last picture held 2 s, the shutter's sound, black (release 1.0.0's closing shutter left out), GAME OVER (msx/far2.asm's
 ; tx_gameover: the arcade's record text, READY?'s green and edge) on black for 4 s; the V9990's interrupts left off for
@@ -809,7 +822,16 @@ v9b_eclose:                     ; (msx/far2.asm x_flow_go, map 1's end) the rows
 v9b_lclose:                     ; (msx/cold_far.asm sd_life: its $30 here) the rows 3 frames after it, then the display
         ld a,3                  ; off and held (V9_HOLD: bit 7 and vbl_count's 7 bits at the end) till the new life's picture
 vcl0:   ld (vcl_m),a
-        ld a,(V9_VBL)
+        or a                    ; (M1D) a new life: C made behind the rows (vo_cstep) for this camera, the opening's; the
+        jr z,vcl0a              ; store's rows under C and D out till the opening's end (vo9): the new life's first
+        ld hl,(camxw)           ; picture's cells by the CPU (msx/v9k/v9r.asm cell_up, CU_NST 0)
+        ld (V9_CAM),hl
+        ld hl,0
+        ld (VS_CUNST),hl
+        xor a
+        ld (V9_CRDY),a
+        ld (vcl_h),a
+vcl0a:  ld a,(V9_VBL)
         ld (vo_t0),a
         ld a,(vbl_count)        ; the last picture shown (its upload done), 60 frames at most
         ld c,a
@@ -843,6 +865,7 @@ vcl2:   ld hl,VO_D              ; D: layer A's picture (not shown yet), its name
         ld b,2
 vcl3:   push bc
         call vo_frame
+        call vo_cstep
         pop bc
         djnz vcl3
 vcl4:   xor a
@@ -897,7 +920,8 @@ vcl_e:  call vo_shr
         jr nz,vcl6
         ld a,030h
         call sfx
-vcl6:   ld hl,vcl_k
+vcl6:   call vo_cstep           ; (M1D) a new life: C's next half column behind the rows
+        ld hl,vcl_k
         inc (hl)
         ld a,(hl)
         cp 61
@@ -927,7 +951,43 @@ vcl7:   ld a,(vbl_count)        ; a new life: its end's frame; the masked cells 
         or 80h
         ld (V9_HOLD),a
         ei
-        jp vo_store             ; the store's rows under D back: the new life's cells come from there
+vcl8:   ld a,(vcl_h)            ; (M1D) C's last half columns (display off), then C whole; the store's rows under C and D
+        cp 132                  ; come back at the opening's end (vo9; M1C's vo_store here took 20 frames of the black)
+        jr nc,vcl9
+        call vo_cstep
+        jr vcl8
+vcl9:   ld a,1
+        ld (V9_CRDY),a
+        ret
+vo_cstep:                       ; (M1D) a new life's closing: C's next quarter column (vcl_h 0-131: column vcl_h / 4, rows
+        ld a,(vcl_m)            ; 7 q to 7 q + 6), at most 7 LMMM a frame behind the rows (run A: half columns, 14, made
+        or a                    ; a step a frame late now and then); none at the round's end
+        ret z
+        ld a,(vcl_h)
+        cp 132
+        ret nc
+        inc a
+        ld (vcl_h),a
+        dec a
+        ld c,a
+        srl a
+        srl a
+        ld (vo_c0),a
+        inc a
+        ld (vo_c1),a
+        ld a,c
+        and 3
+        ld c,a
+        add a,a
+        add a,a
+        add a,a
+        sub c
+        ld (vo_r0),a
+        add a,7
+        ld (vo_r1),a
+        ld hl,VO_C
+        ld (vo_cd),hl
+        jp vo_cmpr
 vo_shr:                         ; (M1C) A = an arcade row (0-239) closed: the window's line A - 28 (none above it); C kept
         sub 28
         ret c
@@ -1133,9 +1193,19 @@ vlo2:   ld a,(V9_HOLD)          ; the closing's end
         call vo_bmap            ; D black, every sprite hidden
         ld b,082h               ; the display on: black
         call vo_r8
-        ld hl,VO_C
+        ld a,(V9_CRDY)          ; (M1D) C made by the closing for this camera: kept (else made now)
+        or a
+        jr z,vlo2a
+        ld hl,(camxw)
+        ld de,(V9_CAM)
+        or a
+        sbc hl,de
+        jr z,vlo2b
+vlo2a:  ld hl,VO_C
         ld (vo_cd),hl
         call vo_comp
+vlo2b:  xor a
+        ld (V9_CRDY),a
         call vo_mprep
         call vo_msat            ; the table on the masked cells (blank)
         di                      ; the hold off, IEV and IEH (C2): the bands
@@ -1750,7 +1820,15 @@ vbm4:   ld a,0E0h               ; (msx/v9k/v9r.asm sat_hide's)
         ret
 
 vo_comp:                        ; (TM3C) C: layer A as the picture shows it, from its tiles (map 1's columns from the
-        ld a,(sh_8)             ; stream, as msx/v9k/v9r.asm cq_layer reads them; its scenes put no object into layer A),
+        xor a                   ; stream, as msx/v9k/v9r.asm cq_layer reads them; its scenes put no object into layer A),
+        ld (vo_c0),a            ; (M1D: every column and row; vo_cmpr: columns vo_c0 to vo_c1 - 1, rows vo_r0 to vo_r1 - 1)
+        ld (vo_r0),a
+        ld a,33
+        ld (vo_c1),a
+        ld a,V9_NROWS
+        ld (vo_r1),a
+vo_cmpr:
+        ld a,(sh_8)
         push af                 ; each tile's part in the window by LMMM: world column camxw / 8 + t at x 8 t - camxw mod
         ld hl,(camxw)           ; 8, name row r (36 + r) at y 8 r - 4 (SCAY 292)
         ld a,l
@@ -1763,7 +1841,7 @@ vo_comp:                        ; (TM3C) C: layer A as the picture shows it, fro
         srl h
         rr l
         ld (vo_w),hl
-        xor a
+        ld a,(vo_c0)
         ld (vo_tc),a
 vcm1:   ld a,(vo_tc)            ; the tile column's x, its source's x offset and its width
         or a
@@ -1833,6 +1911,13 @@ vcm7:   ld e,(hl)               ; row r's name: SX = (n mod 32) x 8 + the offset
         ld d,(hl)
         inc hl
         push hl
+        ld a,(vo_r)             ; (M1D) rows vo_r0 to vo_r1 - 1 only
+        ld hl,vo_r0
+        cp (hl)
+        jr c,vcm7s
+        inc hl
+        cp (hl)
+        jr nc,vcm7s
         ld a,e
         and 31
         add a,a
@@ -1887,7 +1972,7 @@ vcm7b:  ld (vo_cb+6),hl
         ld (vo_cb+18),hl
         ld a,40h
         call vo_go
-        pop hl
+vcm7s:  pop hl
         ld a,(vo_r)
         inc a
         ld (vo_r),a
@@ -1896,7 +1981,8 @@ vcm7b:  ld (vo_cb+6),hl
 vcm8:   ld a,(vo_tc)
         inc a
         ld (vo_tc),a
-        cp 33
+        ld hl,vo_c1
+        cp (hl)
         jp c,vcm1
 vcm9:   pop af
         jp map8
@@ -2211,6 +2297,9 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
         include "flow.inc"      ; (K10a) PLAYER 1, READY? (tools/msxfront.py, as msx/far2.asm)
                                 ; (M17) v9k.inc (map 1's renderer data: the HUD's glyphs and blocks) is included at the top (F16)
         include "v9ram.inc"     ; (K3v) the renderer's RAM
+        if (V9_CAM != VARS9+34) | (V9_CRDY != VARS9+36) | (V9_CRDY >= v9_wait) | (VS_CUNST != CU_NST)
+        error "msx/v9k/v9boot.asm: M1D's renderer RAM equates (V9_CAM, V9_CRDY, VS_CUNST) off msx/v9k/v9ram.inc"
+        endif
         include "v9hud.asm"     ; (K3v) the HUD's part of each picture (moved from the renderer's RAM)
                                 ; (M1C) msx/v9k/v9gate.asm, the crowd gate, is in FAR24 (msx/far24.asm): room here for the closing shutter
 

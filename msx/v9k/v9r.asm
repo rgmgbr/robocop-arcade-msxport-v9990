@@ -1133,6 +1133,9 @@ cell_up:                        ; (K3f) A = the slot, (tmpw) = the key: the cell
         ld c,a                  ; command engine (LMMM, CE 0 first; R#52 last); only while v9_ready is 0. A key past the
         ld hl,(tmpw)            ; store (V9_NSTORE on): the CPU's upload, as K3e's
         ld de,V9_NSTORE
+        if $-2 != CU_NST
+        error "msx/v9k/v9r.asm: cell_up's V9_NSTORE operand moved (msx/v9k/v9ram.inc CU_NST)"
+        endif
         or a
         sbc hl,de
         jr nc,cu_cpu
