@@ -3834,3 +3834,26 @@ Dumps and logs over 20 MB deleted; kept in SP/fz3_work: ana.txt, D1-D4.spec.txt,
   - probe-4's page now says it comes with test ROM 34 (before it, test ROM 31) and starts the chips as test ROMs 31
     and 34 do;
   - test-31's page opens with a note: test ROM 34 replaces it, since test ROM 31 can stop at the high-score table.
+
+## A second tester's report on test ROM 31 (2026-12-04, relayed by the user)
+- **The report** (the user's words, translated): on test ROM 31 the music was missing for a good part of the game, and
+  some other sound effects seemed to come at random during the play.
+- **Probe 4 on the same machine** (the tester's photo, build/archive/reports): RESULT CODE 0000 0000, all as expected.
+  - **The machine:** the turbo R with the R800 confirmed; the probe ran in slot 1-0; the timer was right.
+  - **The V9990:** Yamaha's chip; the VRAM signatures and the P#0 reads were right.
+  - **The OPL4:** found (ID 20); BUSY/LD clear in 15 us; its wave memory written and read back (5A A5 3C C3), with the
+    longest wait 7 us and no timeout.
+  - **The bands:** 599 V9990 frames in 10 s; line interrupts 2995 on time, none late, missing or extra; no blank missed;
+    no other interrupt.
+  - **The shortest frame, 261.8 lines:** this is fmin, the shortest gap between two VIs. Interrupt latency counts in it,
+    so it is not a rate. 599 frames in 10 s is the V9958's 59.9 Hz: no evidence of drift on this machine.
+- **Inference, not verified: the music tick's re-entry at tune starts.** M1J found it; SR1 fixed it in test ROM 33, so
+  the fix is in test ROM 34.
+  - In openMSX the inner tick ran inside op_cmd's set-up of the new tune. It wrote 3-6 of the first step's registers
+    from a half-set-up state (SR1's nests 1, 4 and 5: 55h, 95h, B8h, C8h and others).
+  - A stream writes only the values that change, so a wrong value can stay for the whole tune.
+  - openMSX runs the V9990 and the V9958 from one clock. On a real machine each chip has its own crystal, so the nested
+    call can land elsewhere in the set-up. There it can spoil more of the tune (instruments silent until the next tune)
+    and leave values in wrong registers (stray notes).
+- **Next:** the tester plays test ROM 34 the same way. If the music still goes missing, the report should say when it
+  starts to play, and whether the stray sounds are extra sounds or missing ones.
