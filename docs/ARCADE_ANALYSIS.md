@@ -504,7 +504,8 @@ record whenever the inputs, state or frames shown change).
   - street thugs ($2B) in twos and threes from both edges, walking 4 px a tick;
   - thugs ($01, variants 1 and 3; variant 4 on ledges at y 319-383);
   - gunmen up high ($02, at y 327-359);
-  - a window gunman ($07) and the motorcycle ($05, 8 px a tick; called "the runner" until
+  - a "window gunman" ($07; corrected 2026-12-03 from REA and MAME: the traffic light's red lamp, `obj_07`
+    $8C0A, one 16 x 16 cell blinking every 16 ticks; the gunmen in windows are the $02s) and the motorcycle ($05, 8 px a tick; called "the runner" until
     2026-11-09, below);
   - events: $19 at the start (the police car), $1D twice (to be read). (A "$14" seen in the
     object log was not an object: the logger read 40 slots of a 30-entry table; obj_14 is a
@@ -713,7 +714,7 @@ record whenever the inputs, state or frames shown change).
     the type $01 thugs the same (+16, +32, -272, -288; v4 +24 on the ledge); the runner +32; the
     gunmen up high are places of the scenery: variant 2 at +16 (just off the right edge, already
     up when it scrolls in), variant 1 at -32 (32 px inside the view, rising); the window gunman
-    +9.
+    +9 (corrected 2026-12-03: $07 is the traffic light's red lamp, `obj_07` $8C0A, below; no gunman).
 - **The police car** (the spawn list's first record, type $19 at x 295, y 479; MAME's object log
   and its frame records, 2026-11-08): RoboCop's car, parked at stage 1's left end. Verified:
   - its frame set (`tools/enemy_frames.py`, sets[$19 - 1]): 4 frames of 8 pieces; pieces 1-7

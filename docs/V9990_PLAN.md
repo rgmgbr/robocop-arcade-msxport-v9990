@@ -1823,7 +1823,7 @@ with the moonsound).
   queued; 2 up-high records wait for the one up-high slot in every pass.
 - **V [K4i], MAME before (L1's keys; the courses part at tick 688):** 32 records both spawned; later than the arcade
   (records, ticks summed, longest): before 9, 310, 130; cross 6, 607, 167; after 4, 3088, 1469; fight 0. 17 records
-  the arcade spawned were never let out in that pass (5 the bike's drops, rec0 a prop, rec12 $07 not ported).
+  the arcade spawned were never let out in that pass (5 the bike's drops, rec0 a prop, rec12 $07 not ported; M1W: rec12 is the traffic light's red lamp, a palette blink since K3t, no object).
 - **V [K4i], the margin is needed together:** the street's margin 2 (builds T2, T3): pictures over 16 PG 41 and 16
   (most 21 and 20: camera 621-677 the bike, 5 thugs and RoboCop; 924-938 five walkers, $02, $01), SP 20 and 3, L1 5,
   L3 12. A line rose by 6 after an entry at 14 or less: each hold alone is not needed, but several entries converge on
@@ -1882,7 +1882,8 @@ Branch k4j (scratchpad clone SP/v9k/k4i), from k4i's df0d680. Stopped at the bud
   600): 0 in all (most 16). TM2F's walk: not counted by its harness.
 - **The never-let-out records** (MAME 0.289 on K_L1's keys): rec0 $19 a prop (on the screen ticks 1-35, gone 92): not a
   character. rec12 $07 the window gunman, not ported (spawn 147 at 824,304; on the screen 147-309; gone 685): a step of its
-  own. rec31, rec34 ($01 4, the ledge): the arcade has three at once (records 30, 31, 34: on the screen 580-1159, 596-1125,
+  own. (Corrected by M1W: rec12 is not a gunman but the traffic light's red lamp, obj_07, K3r/K3t; this edition shows it
+  as a palette blink since K3t, with no object in the slots, so the comparisons count it as never let out.) rec31, rec34 ($01 4, the ledge): the arcade has three at once (records 30, 31, 34: on the screen 580-1159, 596-1125,
   612-1936); now let out at ticks 593 and 609 (the arcade's 594, 610). rec45, rec48 ($02, gunmen up high; the arcade's
   spawns 736 and 752, on the screen to the round's end): rec45 comes at the camera's end (tick 918: queued late behind the
   full street queue's stall, K4i's no-drop rule); rec48 waits for room (14 a line with margin 3: the ledge's walkers and the
@@ -3197,3 +3198,48 @@ alone: the refusal text at 9 s, identical to TM3L's.
   - What test ROM 31 adds, the front drawn by P1's commands, is not in the probe. The testers see it on the title and
     the attract.
   - A probe of P1's commands comes only if a report shows the front wrong on a board.
+
+## M1W (2026-12-03): round 1's "window gunman" (record 12) is the traffic light's red lamp, shown since K3t: nothing to port; where the arcade closes the window
+
+Branch m1w (scratchpad clone SP/v9k/m1w, from main d48111c). Sources: REA (Ghidra, build/arcade/maincpu.bin), MAME 0.289
+(tools/v9k/m1w/mamecont.lua and rows.py; the run in SP/m1w_work/cont), K3j, K3r, K3t-K3v, robocop-arcade's tag v1.0.0.
+
+- **V [M1W], record 12 is not a gunman.** The record ($DC48, tools/spawnlist.py): type $07 variant 1, trigger (815, 304),
+  at (824, 304), palette 4 (+$13), energy 0 (+$17). Its handler `obj_07` ($8C0A, REA, 11 instructions): when +$1B is 0,
+  +$12 turns between 1 and 2, +$29 1, +$1B 16; then +$1B - 1. It never moves, fires or tests a hit. Its frames ($3921A):
+  1 = $39222, one piece (cell $8B, palette 4, flipped); 2 = $385E6, no piece. One 16 x 16 cell, shown 16 ticks of every
+  32: the traffic light's red lamp (MAME's picture: build/v9k/previews_k3t/7_traffic_light_phases.png, lit at tick 412,
+  dark at 414).
+- **V [M1W], the facts the brief gave him belong to others.** The 48 x 32 gunman in palette 10, hit only at $D59E
+  (-52, -64, 4, 16), firing ED-209's shells, is the van's window gunman: part of map 2's $0C. The MSX2 edition's "window
+  gunman" (FIX27, msx/field.asm) is the gunman up high ($02) in his window; release 1.0.0 plays no $07 either (its
+  tools/spawnlist.py: PORTED 01 02 05 1D 2B).
+- **V [M1W], this edition already shows record 12:** K3t (af86ca4) made the lamp layer A's entry 7, red or black by the
+  blank's last run; K3u keeps its phase from the trigger's tick, as the arcade's spawn; K3v (8df27f0) draws the whole light
+  as the user chose (K3u's row 4). Nothing has touched V9_LMP_RED since af86ca4. The comparisons count rec12 as never let
+  out only because no object stands for it in the port's slots (as rec0, the police car).
+- **I [M1W]:** test ROM 31's notes ("the gunman in a window early in round 1 is not in the game yet") come from K4j's label
+  (the sym's early name "window gunman" for $07, refuted by K3r). Round 1's gunmen in windows are records 19-48 ($02,
+  from x 1087); every one comes but rec48 (K4k: at 736 in PG, the arcade's 752; elsewhere it waits for room to the
+  round's end, one of the known characters that never came).
+- **Nothing ported; the ROM unchanged:** `make rom TAG=31` from this branch gives build/rom/game_v9k_test31.rom, SHA-256
+  ba741212b2d0bb276c4f1f206148c5ca92d12480b25a7b4df4be6c66e307cb7a: test ROM 31's bytes (untagged game_v9k.rom
+  48bfa3bb...84a2); make test: 190 tests, OK (16 skipped). The brief's checks (logic bytes, the gate, paltime, the io rules, the
+  OPL4, the front, idle, no OPL4, no V9990, the pace) are TM3P's, on this same ROM. Changed: tools/spawnlist.py's name for
+  $07, the labels in docs/ARCADE_ANALYSIS.md and K4i's and K4j's lines; added tools/v9k/m1w.
+- **V [M1W], the closing window in the arcade (for M1C).**
+  - REA: `shutter_close` ($2A1A) has two callers: `main_loop` $3762 (after a map's clear, maps 1-6, before stage_text) and
+    `player_restart` $3D78 (a continue: a new life at his place, before its `shutter_open`). None at the game's end:
+    CONTINUE?'s count runs out into BEST PLAYERS with no shutter, and no GAME OVER shows with one player (docs/ARCADE_ANALYSIS.md,
+    "One life").
+  - MAME, a continue (mamecont.lua, every frame, frames from power-on: coin 200, start 260, energy 0 at 860; $3E 922;
+    $C0, $01 953-954; $3C 955; coin 1301, start 1340): $30 at 1404; the first black rows at 1407; the even rows from the
+    top (0, 2, ...) and the odd ones from the bottom (239, 237, ...), 2 a side a frame, meet at the centre at 1436;
+    then the other rows from the edges in, 2 a side a frame, all 240 rows black at 1467 (63 frames after the $30). Rows
+    226-239 were black already (the HUD gone under CONTINUE?). $30 again at 1481, the opening from 1483 (the same frames
+    reversed).
+  - MAME, the round's end (docs/ARCADE_ANALYSIS.md, "The stage's end", build/mame/endfx): STAGE CLEAR and the jingle $3B at
+    3001, $30 at 3331, the same order (the in-between rows from the edges in, 2 a side a frame, to 3360, rows 119-120 with
+    the last step; then the others), black at 3390; then stage_text. **I:** the continue's capture puts the first rows 3
+    frames and the black 63 frames after the $30, the round end's notes 59: M1C measures the round's end frame by frame,
+    as TM3C did for the opening.

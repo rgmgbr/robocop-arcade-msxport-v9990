@@ -50,7 +50,7 @@ import struct
 import sys
 from pathlib import Path
 
-NAMES = {0x01: "thug", 0x02: "gunman up high", 0x05: "motorcycle", 0x07: "window gunman", 0x19: "start object",
+NAMES = {0x01: "thug", 0x02: "gunman up high", 0x05: "motorcycle", 0x07: "traffic light's red lamp", 0x19: "start object",
          0x1D: "bald thrower", 0x2B: "street thug"}
 PORTED = (0x01, 0x02, 0x05, 0x1D, 0x2B)   # the types msx/enemies.asm and its kin play (2026-11-11)
 SPAWN_TABLE = 0xDB0C                      # the lists' longs by map (FUN_279E)
