@@ -1,15 +1,19 @@
 #!/usr/bin/env python3
 """M1E (2026-12-04): test ROM 32's notes, testers' page and openMSX script from test ROM 31's as published.
 
-    mknotes32.py SRCDIR DSTDIR SHA256 [--late-close]
+    mknotes32.py SRCDIR DSTDIR SHA256 [--late-close] [--late-restart]
 
 SRCDIR holds ROBOCOP_ARCADE_V9990_test31.txt, _TESTERS.txt and robocop_v9990_test31.tcl; DSTDIR gets the test32 files.
---late-close adds the known delay of a new life's closing (BRIEF_m1e item 3)."""
+--late-close adds the known delay of a new life's closing (BRIEF_m1e item 3).
+--late-restart adds the play's late restart after each opening (M1H: 32-34 frames after the opening's last row, the
+arcade's 1)."""
 import os, sys
 
 src, dst, sha = sys.argv[1], sys.argv[2], sys.argv[3]
 late = "--late-close" in sys.argv
+restart = "--late-restart" in sys.argv
 OLD_SHA = "ba741212b2d0bb276c4f1f206148c5ca92d12480b25a7b4df4be6c66e307cb7a"
+RESTART = "after the window opens, the play starts about half a second later than in the arcade"
 LATE = "when a new life starts, the screen begins to close about 0.4 s later than in the arcade"
 NEW = ["the screen now closes like a window at the end of the round and when a new life starts, as in the arcade.",
        "a correction: test ROM 31's notes listed a gunman in a window early in round 1 as missing: there is none; that "
@@ -45,6 +49,8 @@ s = s.replace("New in test ROM 31:\n", "New in test ROM 32:\n" + "\n".join(wrap(
 for gone in ("- the gunman in a window early in round 1 is not in the game yet;\n", "- the closing window at the round's end;\n"):
     assert gone in s, gone
     s = s.replace(gone, "")
+if restart:
+    s = s.replace("Known missing or wrong:\n", "Known missing or wrong:\n- " + RESTART + ";\n", 1)
 if late:
     s = s.replace("Known missing or wrong:\n", "Known missing or wrong:\n- " + LATE + ";\n", 1)
 a = "Built from main (make rom TAG=31, make test); a fresh clone of main builds the same ROM."
@@ -57,6 +63,8 @@ s = common(s)
 new = "## New in test ROM 32\n" + "\n".join(wrap(t[0].upper() + t[1:], "-", "  ") for t in NEW) + "\n"
 if late:
     new += wrap("Known: " + LATE + ".", "-", "  ") + "\n"
+if restart:
+    new += wrap("Known: " + RESTART + ".", "-", "  ") + "\n"
 s = s.replace("## New in test ROM 31\n", new + "\n## Also in this ROM (new in test ROM 31)\n", 1)
 open(os.path.join(dst, "ROBOCOP_ARCADE_V9990_test32_TESTERS.txt"), "w").write(s)
 # the openMSX script
