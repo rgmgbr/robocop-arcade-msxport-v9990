@@ -3398,3 +3398,72 @@ Not done:
   runs); openMSX's writes failed ("no space left on device"), and run K2 went on past its END, logging, until stopped.
 - Then: the cheat build's 4 bytes; (a) if tried; (d)'s fixed patterns against the frames before the closing, on two
   courses; the checks above not done; then test ROM 32 with mknotes32.py.
+
+## M1G (2026-12-04): the new life's closing start measured, not changed; the new life checked on two courses; the lab build fits
+
+Branch m1c (clone SP/v9k/m1c, not pushed), head after this section; the product build is still 5890663a (V9_TESTID 32,
+`make rom TAG=32` rebuilt after the lab change: the same SHA-256). Branch lab31 (d48111c + the lab change). Runs:
+SP/m1g_work (T31, T32: the death's timing; mame: the camera; N1: the new life's two courses; lab31, lab32: the cheat
+ROMs). Tools: tools/v9k/m1g.
+
+### (a) The closing's start: measured, kept as 1f78519's (no code changed)
+Verified (openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, tools/v9k/m1g/tmG.tcl: a line per V9990 frame; test ROM 31
+and 5890663a, the same course; their kill at 56.0 s took, the one at 46.0 s did not in these two runs):
+- The death: r_state 6 at 56.004 s, sd_life at 56.508 s: 30 V9990 frames, 16 ticks, a picture every 2 frames (15 in
+  the 30 frames), the same times on both ROMs.
+- Test ROM 31's $30 at 56.508 s (sd_life); 5890663a's at 56.935 s, 25 frames later.
+- 5890663a after sd_life: vo_comp (D) 368 ms (22 frames), vo_bnam 9 ms, vo_umap 3 ms, vo_mprep 18 ms, vo_mfull 23 ms,
+  the switch and vo_msat, then the $30; the rows' loop 24 ms after it.
+- wait_tick's idle time in the death (main to main+3): 345 ms of its 504 ms (68 %), on both ROMs.
+- MAME (tools/v9k/m1g/mamecam.lua over M1W's mamecont.lua): the camera words $FF8F7C and $FF8F7E stay 256, 256 from
+  frame 840 to 1500 (the death's $3E at 922, the closing's $30 at 1404, the opening's at 1481). The port's camxw: 256
+  through the death. RoboCop had not walked in either, so this shows no move, not that none can happen. REA not opened.
+Why not built (inference from the numbers above):
+- D's composition takes 368 ms; the death's whole idle time is 345 ms, in the lightest scene (RoboCop standing at the
+  street's start). Spread over the idle time only, D is not finished at sd_life; spread over more, the death's
+  pictures lose their pace (each takes about 11 ms of its 33).
+- With D unfinished, its rest and the masks (44 ms) follow the $30: the rows at least 5 frames after it instead of 3,
+  more with more enemies. Building it with the four keep checks did not fit the 30 calls.
+- So the closing's $30 stays 0.39-0.42 s after the life is lost; mknotes32.py --late-close keeps its line.
+
+### The new life checked whole (5890663a; run N1, tools/v9k/m1g/hG.tcl = M1E's hE.tcl with the slots' dumps)
+Kills at 46.0 s (camera 256) and 56.0 s (camera 456: RoboCop walked right 50.0-53.5 s); a dump every V9990 frame from
+0.5 s before each kill to 6.5 s after its life was lost (903 dumps). Verified:
+- Course 1: life lost 46.540 s; closing $30 46.957 s; 57 visible steps from 47.026 s (rows 229 231, MAME's third) to
+  47.994 s (117 122; the last three as MAME's); 14 frames black; opening $30 48.228 s (1.271 s after the closing's);
+  its rows 48.277-49.229 s, 54 steps (8, then 4 a frame).
+- Course 2: life lost 56.520 s; closing $30 56.905 s; steps 56.972-57.940 s (the same rows); opening $30 58.179 s
+  (1.274 s after); its rows 58.224-59.175 s, 54 steps.
+- Open rows changed while closing: 0 and 0 (tools/v9k/m1c/ana.py on palline's renders).
+- palline: 903 dumps, 104 with a band late; every variant matches the plan.
+- Sprites in keyed slots (tools/v9k/m1e/slots.py): bad 0 (its 3658 "bad" are all keyless slots against the window's
+  first dump).
+- (d) The keyless sprites. The brief's premise does not hold for all of them (msx/v9k/v9r.asm slot_of keys the
+  cache's slots 0-175; the masked cells are taken from those (msx/v9k/v9boot.asm vo_cell, from vo_fc down) and lose
+  their keys at vo_inval; the HUD's slots from V9_HUD_SLOT0 176 alternate in pairs and are rewritten when the HUD
+  changes). Against the dump 0.5 s before each kill, keyless slots 152-175 (masked cells) and 176-243 (the HUD: the
+  POWER bar at the death and at the new life) differ, by design. So two checks instead (tools/v9k/m1g/sprchk.py):
+  - outside the shutters, every slot shown in two dumps in a row keeps its 16 lines: 4647 and 6488 pairs, changed 0;
+  - in the shutters, each shown entry's 16 lines equal the same entry's in the frozen picture (the closing: the last
+    dump before its $30; the opening: the first after its last step) or are blank: the closings 22528 lines each, the
+    openings 17280 and 23040; other 0; no entry moved or new.
+- v9check (K4m's arguments) after each opening (228 and 230 dumps): tiles_bad or store_bad only in the first 33 and 30
+  (49.245-49.779 s, 59.192-59.676 s): the store's rows under C and D coming back (vo9's vo_store), and in the first 2-3
+  of them tiles_bad (layer A still on C, its view at 0: the checker's camera 0 and 512); those frames' renders equal
+  the opening's last frame. No cache miss in those windows (misses at 50.096-50.497 s and 59.792 s, none under D).
+  After them: no fault but swap_px. canvas counts layer A's objects, not a fault.
+- The io rules (tools/v9k/tm3j/ioch.py): R#6 05h only (3 writes); P#0 read twice (5.046 s, the start-up check); P#2
+  never; 8225 commands, all with the 21 registers.
+- paltime: faults only on display lines 0-5 and 260-261 (the display-off writes since TM3P); none on another line.
+Not done: the round's opening was not dumped, so its store restore was not compared with the new life's.
+
+### The lab build fits
+- The cause: msx/far3.asm is a full bank (8192 bytes) in the product; a cheat build added its slot j_cheat_keys (3
+  bytes) and a stub's ret (8196).
+- The change (all under `if CHEAT`): FAR3 has no cheat slot; every cheat build's F5 and F4 are FAR19's (msx/far19.asm:
+  an untagged build's j_gk_far19 slot jumps to x_cheat_keys, msx/cheatkeys.inc there; msx/input.asm lab_keys maps
+  FAR19 and calls gk_far19). msx/equ.inc's cheat_keys is unused.
+- m1c: `make rom CHEAT=1 INVULN=1` builds (RBV 1); `make rom TAG=32` keeps 5890663a. lab31 (d48111c + the same
+  change): its cheat ROM builds; `make rom TAG=31` keeps test ROM 31's ba741212.
+- The cheat ROMs, with their labels: SP/m1g_work/lab32 (ea59a63f), SP/m1g_work/lab31 (822731a4). F5 in round 1 ends
+  the map on both (tools/v9k/m1g/ckeys.tcl: flow 1 at once).
