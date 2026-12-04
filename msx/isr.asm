@@ -155,21 +155,32 @@ iv_clock:                       ; (TM1: the TIME counts logic ticks now: msx/fra
         ret
         endif
 snd_isr:                        ; the music (msx/sound.asm in bank SND_BANK at 8000h, the SCC's
-        ld hl,(sh_8)            ; registers at 9800h with it), then the main program's banks back.
-        push hl                 ; It runs with interrupts on (up to 90 lines at a tune's notes): the
-        ld a,SND_BANK           ; effects' line interrupts come through, and map back the shadows,
-        ld (sh_8),a             ; the music's own meanwhile (msx/sound.asm map_sa); the main
-        ld (BANK_8000),a        ; program's on the stack
-        ei
-        call snd_tick
+        if V9K                  ; registers at 9800h with it), then the main program's banks back.
+        ld hl,SND_RUN           ; It runs with interrupts on (up to 90 lines at a tune's notes): the
+        ld a,(hl)               ; effects' line interrupts come through, and map back the shadows,
+        inc (hl)                ; the music's own meanwhile (msx/sound.asm map_sa); the main
+        or a                    ; program's on the stack. (SR1, V9K) The re-entry guard: every caller
+        ret nz                  ; enters with the interrupts off (iv_clock, msx/v9k/v9r.asm v9_irq,
+        endif                   ; msx/far3.asm fis2, far9.asm bis1, far13.asm nis2). A call while a
+        ld hl,(sh_8)            ; tick runs (at a tune's start on the OPL4: a V9958 VBL through
+        push hl                 ; iv_clock, or v9_irq's deferred call) only counts one more tick due
+        ld a,SND_BANK           ; in SND_RUN and returns: no bank changed, no driver code run (a tick
+        ld (sh_8),a             ; run inside another cut its FM address/data pairs: M1J). The running
+        ld (BANK_8000),a        ; call's snd_tick (msx/sound.asm x_snd_run) runs the ticks counted
+        ei                      ; meanwhile at its end, one after another, the interrupts off between
+        call snd_tick           ; them; then the banks back
         di
         pop hl
         ld (sh_8),hl
+        if V9K
+        jp pcm_back             ; (SR1) the banks back from sh_a and sh_8, as below (the fixed code's room)
+        else
         ld a,h
         ld (BANK_A000),a
         ld a,l
         ld (BANK_8000),a
         ret
+        endif
 
 iv_vert:                        ; (the vertical maps) R#23: the tick's with its display; the R#19s'
         ld a,(show_pending)     ; offset; the V9958's R#2, the ring's pages (the split's page 3 before)
