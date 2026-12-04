@@ -929,7 +929,22 @@ vcl6:   call vo_cstep           ; (M1D) a new life: C's next half column behind 
         ld a,(vcl_m)
         or a
         jr nz,vcl7
-        ld (VO_SPL),a           ; (COLQ empty again) the round's end: black till x_flow_go's restart
+        ld (VO_SPL),a           ; (COLQ empty again) the round's end: black till x_flow_go's restart. (M1E) The last rows'
+        ld b,3                  ; frame and two more shown whole (all 240 rows black, every band at its line; M1D's last
+vcl_r:  push bc                 ; dump had rows 117 and 122 open and no band: x_flow_go's shutdown stopped the V9990's
+        call vo_frame           ; interrupts in mid-frame), then the display off in a blank, the backdrop black (as a new
+        pop bc                  ; life's, vcl7), before that shutdown
+        djnz vcl_r
+        di
+        ld a,8
+        out (064h),a
+        ld a,002h
+        out (063h),a
+        ld a,15
+        out (064h),a
+        ld a,VO_BLACK
+        out (063h),a
+        ei
         ret
 vcl7:   ld a,(vbl_count)        ; a new life: its end's frame; the masked cells out of the cache, COLQ empty again
         ld (vo_t0),a
