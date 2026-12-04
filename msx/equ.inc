@@ -235,7 +235,7 @@ satf:      equ FAR_AT+21       ; (cf4c, robo_sprites) a pass's attribute table (
 bm_tickf:  equ FAR_AT+24       ; (F7t3g, msx/far16.asm x_edt16) msx/boom.asm bm_tick: a request taken before the grenades
 front:     equ FAR_AT          ; (msx/far3.asm, FAR3_BANK) the attract, the title and the start; then
 map_end_far: equ FAR_AT+3      ;   (the tick, a map without its boss yet: msx/frame.asm map_end) its end;
-cheat_keys: equ FAR_AT+6       ;   (a cheat build, the tick: msx/far3.asm's third slot) F5 and F4;
+cheat_keys: equ FAR_AT+6       ;   (M1G: unused, FAR3 has no cheat slot; msx/far19.asm gk_far19's has them) F5 and F4;
 st_open:   equ FAR_AT+3        ;   msx/far2.asm's (FAR2_BANK): PLAYER 1 READY? and the shutter's opening;
 flow_go:   equ FAR_AT+6        ;   the stage's end or the game over, then restart (never returns);
 ed_clr:    equ FAR_AT+9        ;   (the tick, ED-209's phase 3) the stage's clear on the arcade's time
