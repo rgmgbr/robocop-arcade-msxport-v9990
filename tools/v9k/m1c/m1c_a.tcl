@@ -1,7 +1,7 @@
 # M1C harness A (lane a): the closing shutters on two new lives (energy 0 at 34 s and 46 s) and two round ends (flow 1 at
 # 58 s and 85 s), a dump at every V9990 frame through each closing and the opening after it, paltime's log, the $30 calls.
 set ::C /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/v9k/m1c
-set ::v9r_out /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/m1c_work/A22
+set ::v9r_out /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/m1c_work/A2
 source $::C/tools/openmsx_game.tcl
 source $::C/tools/v9k/paltime.tcl
 rg_labels /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/m1c_work/rom2/game_v9k.labels

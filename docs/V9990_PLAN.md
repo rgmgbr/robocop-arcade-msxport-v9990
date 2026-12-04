@@ -3243,3 +3243,49 @@ Branch m1w (scratchpad clone SP/v9k/m1w, from main d48111c). Sources: REA (Ghidr
     the last step; then the others), black at 3390; then stage_text. **I:** the continue's capture puts the first rows 3
     frames and the black 63 frames after the $30, the round end's notes 59: M1C measures the round's end frame by frame,
     as TM3C did for the opening.
+
+## M1C (2026-12-04): the closing shutter in P1 at map 1's end and at a new life; not finished, no test ROM 32
+
+### MAME (verified)
+- **A continue** (M1W's tools/v9k/m1w/mamecont.lua snapshots, frames from power-on): $30 at 1404; rows from 1407, one
+  step a frame: the top's even rows 0-118 and the bottom's odd rows 239-121, 2 a side (1407-1436); rows 119 and 120
+  (1437); the top's odd rows 1-115 and the bottom's even rows 238-124, 2 a side (1438-1466); rows 117 and 122 (1467):
+  all 240 black after 61 frames. No open row changes meanwhile: the picture is frozen (the CONTINUE? scene, HUD gone).
+  Black to 1482; the opening's $30 at 1481, its rows from 1483 (4 a side, then 2, as the round's opening).
+- **The round's end** (robocop-arcade's build/mame/endfx snapshots, snapshot i = control frame 3300 + i, matching the
+  ledger's 3360 and 3390): the same 61 frames of rows, 3330-3390, frozen; its $30 at 3331, a frame after the first rows.
+  A new MAME run (mameplayer LONG=1) died before the clear: not captured again.
+- M1W's 63 and 59 frames are the $30's places: 3 frames before the rows at a continue, 1 after them at the round's end.
+- Never at the game's end (M1W). Not in scope: the arcade shows no GAME OVER with one player; this edition does.
+
+### Before M1C (test ROM 31, openMSX run A3)
+- A new life: sd_life's $30, the new life at once, no shutter. Map 1's end (flow forced to 1): no $30, no shutter, then
+  the front (R#8 C2, V9_HOLD 2 at 100 s). M1C's build behaves the same after its closing.
+
+### What changed (branch m1c)
+- msx/v9k/v9boot.asm: v9b_eclose (map 1's end, from msx/far2.asm xfg_v0) and v9b_lclose (a new life, from
+  msx/cold_far.asm sd_life): layer A's picture composed into D (vo_comp), switched in a blank with each shown sprite on a
+  masked cell (whole copies), then MAME's 61 frames of rows (D's line black, each masked cell's line clear) with the
+  bands running. v9b_lopen (msx/game.asm after the new life's first picture): v9b_open's shutter without READY?, its
+  $30 at least 14 frames after the closing's end. A new life's $30 is now played by the closing, after its preparation,
+  2-3 frames before the rows.
+- msx/v9k/v9gate.asm moved to FAR24 (msx/far24.asm; msx/equ.inc g_*f at FAR_AT+15..+27; 5 callers): FAR30 had 390 bytes.
+
+### Checks (openMSX FS-A1GT + gfx9000 + moonsound, seed 41)
+- Build 817aeb80 (the $30 still sd_life's), 752 dumps of every V9990 frame through two closings and the openings after:
+  the rows as MAME's (the last three steps as 1465-1467; the bottom's first rows already black in the play's picture);
+  open rows changed while closing: 0 at the new life, 2 at the round's end (band lines); palline: every variant matches
+  the plan in all 752 dumps (58 with a band 1-2 lines late, as known). The new life's opening: 8 rows, then 4 a frame.
+  The round's end: first rows 58.441 s, $30 58.450 s (MAME 3330, 3331).
+- Final build 6291c560 ($30 moved): the closing's and the opening's $30s 1.76 s apart (MAME 1.28 s). Its dumps were
+  lost (the harness's dump hooks removed before the run).
+- Walk N1 (final build): R#6 05h only, P#0 read twice (start-up), no P#2, 31,558 commands all with 21 registers.
+- Walks' logic bytes against TM3P's N1/N2: N1: OPL4 data writes: old FM0 16275 FM1 4050 wave 137868; new 16826 3839 137344 wave accesses after the play start: old 6740 (after a clear status read 3860), new 5340 (3180); new without: ['108.1738 w 126 2', '108.1738 r 12; N2: OPL4 data writes: old FM0 16288 FM1 4050 wave 137868; new 16826 3839 137344 wave accesses after the play start: old 6740 (after a clear status read 3860), new 5340 (3180); new without: ['108.1905 w 126 2', '108.1905 r 12;
+- make test: OK (build 817aeb80).
+
+### Open, so no test ROM 32
+- The new life's black between closing and opening is about 42 frames (MAME 14): the new picture, vo_store and the
+  opening's composition fall in it. Its closing starts about 0.39 s after test ROM 31's $30 (the preparation first).
+- Not run on the final build: dense dumps, the front from power-on, idle 110 s, no OPL4, no V9990, the pace, paltime;
+  the OPL4 sequences not compared (oplreg shows the added $30s and the shift).
+- Inference: map 1's layer A has no objects (all (c) scenes), so vo_comp's picture is layer A's; (b) scenes need ovr's.
