@@ -33,6 +33,9 @@ j_zj_new:    jp x_zj_new
 j_zj_run:    jp x_zj_run
 j_zj_need:   jp x_zj_need
 j_zr_vram:   jp x_zr_vram
+        if V9K
+j_bk_rows:   jp x_bk_rows
+        endif
 
 BT_SIG:    equ 0B7A5h          ; hs_sig when the table is valid
 BT_TUNE:   equ 10              ; the entry's tune $3D (msx/sound.asm's number: tools/msxmusic.py MUSIC_MAPS)
@@ -571,10 +574,21 @@ x_bt_entry:
         call bt_gl
         call be_cell
         ld hl,vbl_count         ; (F13c) the display on right after a VBL, never mid-frame (INT2's raster log: line
-        ld a,(hl)               ; 89 of the Expert's first frame). The VBL is counted by be_due, be_vbl kept
+        if V9K                  ; 89 of the Expert's first frame). The VBL is counted by be_due, be_vbl kept
+        ld a,(be_vbl)           ; (TM3J) at be_vbl's next VBL, the B1 draft's: P1's drawing of the two cells above
+        cp (hl)                 ; may end just after it (2.4 ms later than the draft's in openMSX). Then the display
+        jr z,q15_bdo1           ; comes on at once while the V9990 is still in that VBL's vertical non-display
+        in a,(065h)             ; period (P#5 bit 6, VR: no picture line shown yet), else at the next VBL (on a
+        and 040h                ; slower chip; and on one whose VR never shows); the entry's tune and its frames
+        jr nz,q15_bdo2          ; then start at the draft's VBLs
+        ld a,(hl)
+        else
+        ld a,(hl)
+        endif
 q15_bdo1:
         cp (hl)
         jr z,q15_bdo1
+q15_bdo2:
         ld bc,06201h            ; the display on
         v_wrreg
         if BT_TUNE
@@ -1487,5 +1501,114 @@ zrv2:
         otir
         ex de,hl
         jr zrv1
+        if V9K
+; --- (TM3G, TM3H) msx/far3.asm bp_rows on the V9990 (BP_DIR set; through zj_far): no VRAM read. A read (BP_DIR 0) copies
+; the cursor's two rows (8 pixels) by LMMM to layer A's lines 1552-1553, x 0-7 (the sprite cache's first slot: no front
+; command writes it) and sets BP_VS (msx/far3.asm x_front clears it). A write is the B1 draft's: while BP_VS is 0 (no read
+; since the front's start) BP_SAVE's RAM bytes, else that copy back by LMMM. The draft's first call on a line (bp_curon
+; after FEh, BP_DIR = STY_X: a read address set, then 8 bytes sent) wrote BP_SAVE at its write pointer, the 8 bytes after
+; bp_curoff's row 6 (BP_VP): so here as well. (TM3G copied line 1552's bytes back before any read: 34 bytes of noise.)
+x_bk_rows:
+        ld hl,fx_cmd            ; fx_cmd cleared; HL = the cursor's x, DE = its row 5's line (page 1)
+        ld b,15
+bkz1:   ld (hl),0
+        inc hl
+        djnz bkz1
+        ld a,(STY_X)
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        ld h,b
+        ld a,(STY_Y)
+        add a,5
+        ld e,a
+        ld d,1
+        ld a,(BP_DIR)
+        or a
+        jr nz,bkw
+        inc a
+        ld (BP_VS),a
+        ld (fx_cmd),hl          ; SX, SY: the cursor's row 5
+        ld (fx_cmd+2),de
+        ld hl,1552
+        ld (fx_cmd+6),hl        ; DY (DX 0)
+        jr bk_2
+bkw:    ld a,(BP_VS)
+        or a
+        jr z,bkr
+        ld a,(BP_DIR)
+        cp 040h
+        jr nz,bkp
+        ld (fx_cmd+4),hl        ; DX, DY: the cursor's row 5
+        ld (fx_cmd+6),de
+        ld a,e
+        inc a
+        ld (BP_VP),a            ; (the draft's write pointer after it: row 6, x + 8)
+        ld a,l
+        add a,8
+        ld (BP_VP+1),a
+        jr nc,bkw1
+        ld hl,BP_VP             ; (x past the line's end: the next line's start, as the draft's linear pointer)
+        inc (hl)
+bkw1:   ld hl,1552
+        ld (fx_cmd+2),hl        ; SY (SX 0)
+bk_2:   ld a,2
+bk_go:  ld (fx_cmd+10),a        ; NY
+        ld a,8
+        ld (fx_cmd+8),a         ; NX
+        ld a,090h               ; LMMM
+        ld (fx_cmd+14),a
+        ld hl,fx_cmd
+        call FV_CMD
+        jp FV_WAIT
+bkp:    ld a,(BP_VP)            ; (the first call on a line) the saved rows from the pointer: row 5's 4 bytes, then
+        ld (fx_cmd+6),a         ; row 6's
+        ld a,1
+        ld (fx_cmd+7),a         ; DY (page 1)
+        ld a,(BP_VP+1)
+        ld (fx_cmd+4),a         ; DX
+        ld hl,1552
+        call bkp1
+        ld hl,fx_cmd+4
+        ld a,(hl)
+        add a,8
+        ld (hl),a
+        jr nc,bkp0
+        ld hl,fx_cmd+6          ; (past the line's end: the next line's start, as the draft's linear pointer)
+        inc (hl)
+bkp0:   ld hl,1553
+bkp1:   ld (fx_cmd+2),hl        ; SY
+        ld a,1
+        jr bk_go
+bkr:    ld a,l                  ; (BP_VS 0) BP_SAVE's RAM bytes as the draft's: 40h each row's 4 at its address (the
+        srl a                   ; V9938 path), the first call on a line its 8 at the write pointer (no address set)
+        ld c,a                  ; (C = x / 2)
+        ld hl,BP_SAVE
+        ld a,(BP_DIR)
+        cp 040h
+        ld b,8
+        jr nz,bkr2
+        call bkr1               ; row 5
+        inc e                   ; row 6
+bkr1:   push hl                 ; DE = a page line, C = x / 2: A = A16-A14, HL = A13-A0 (msx/far3.asm line_addr's)
+        ld a,e
+        and 07Fh
+        srl a
+        ld h,a
+        ld a,0
+        rra
+        or c
+        ld l,a
+        ld a,e
+        rlca
+        ld a,d
+        rla
+        call FV_VRAMAT
+        pop hl
+        ld b,4
+bkr2:   v_otd
+        ret
+        endif
 zr_zb:
         ds 128,0

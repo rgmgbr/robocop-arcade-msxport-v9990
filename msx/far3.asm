@@ -112,10 +112,16 @@ td2:
         jr nz,td1
         ret
 td_row:                         ; DE = the page line, C = x / 2, B = the width, HL -> the row's bytes
+        if V9K
+        ld a,(fx_tmode)         ; (TM3G) the merge with no VRAM read: tdv
+        or a
+        jr nz,tdv
+        endif
         push hl
         call line_addr          ; A, HL: the VRAM address
         ld (fx_addr),hl
         ld (fx_addr+2),a
+        if V9K == 0
         ld a,(fx_tmode)
         or a
         jr z,tdr_w
@@ -172,6 +178,7 @@ tm4:
         pop bc
         ld hl,TXT_BUF
         push hl
+        endif
 tdr_w:
         ld hl,(fx_addr)
         ld a,(fx_addr+2)
@@ -182,6 +189,64 @@ tdr_w:
         ld c,VDP_DATA
         v_otd
         ret
+        if V9K
+tdv:                            ; (TM3G) the glyph's 8 rows onto layer A's lines 1544-1551 at x / 2 = C (the sprite
+        push hl                 ; cache's first slots, emptied at each round's start; never read back), then after
+        ld a,(fx_tmode)         ; the 8th one LMMM with TP into the page's 8 lines: their 0 nibbles keep the picture,
+        ld l,a                  ; as the V9938's read and merge did. fx_tmode counts the rows (1-8, then 9)
+        inc a
+        ld (fx_tmode),a
+        dec l
+        ld a,l
+        rrca
+        and 080h
+        add a,c
+        ld h,a
+        di
+        xor a
+        out (064h),a            ; R#0-R#2: 30400h + 128 (row - 1) + C
+        ld a,h
+        out (063h),a
+        ld a,l
+        srl a
+        add a,004h
+        out (063h),a
+        ld a,3
+        out (063h),a
+        ei
+        pop hl
+        push bc
+        ld c,060h
+        otir
+        pop bc
+        ld a,(fx_tmode)
+        cp 9
+        ret nz
+        push de
+        push bc
+        call fx_clr
+        pop bc
+        pop hl
+        ld de,-7
+        add hl,de
+        ld (fx_cmd+6),hl        ; DY: the glyph's first line
+        ld a,c
+        add a,a
+        ld (fx_cmd),a           ; SX
+        ld (fx_cmd+4),a         ; DX
+        ld hl,1544
+        ld (fx_cmd+2),hl        ; SY (no V9938 line: msx/v9k/v9front.asm leaves it layer A's)
+        ld a,b
+        add a,a
+        ld (fx_cmd+8),a         ; NX (0: 256)
+        ld a,8
+        ld (fx_cmd+10),a        ; NY
+        ld a,098h               ; LMMM, TIMP
+        ld (fx_cmd+14),a
+        ld hl,fx_cmd
+        call FV_CMD
+        jp FV_WAIT
+        endif
 line_addr:                      ; DE = a page line (0-1023), C = x / 2 -> A = A16-A14, HL = A13-A0
         ld a,e                  ; (BC, DE kept)
         and 07Fh
@@ -241,11 +306,13 @@ fc_line:                        ; A = a line: black in page 1 (the front's scree
 ; attack or jump starts. Returns with the display off, IM 1 and the variables it used zeroed.
 x_front:
         di
-        if V9K                  ; (K10a) the V9990 in B1 (msx/v9k/v9front.asm): the front's pages on its output
+        if V9K                  ; (K10a, TM3G) the V9990 in P1 (msx/v9k/v9front.asm): the front's pages on its output
         call FV_INIT
         ld a,FAR30_BANK         ; (TM2D) the palette black in the V9990's vertical blank, FR_DQB cleared: msx/v9k/
         ld hl,FAR_AT+24         ; v9boot.asm v9b_fblk (fx_far: FAR3 back)
         call fx_far
+        xor a                   ; (TM3H) no cursor rows saved in VRAM yet (bp_rows)
+        ld (BP_VS),a
         endif
         ld a,SND_BANK           ; the sound's state and chips (the intro story's tune; under B800h here:
         call map8               ; the MSX Pico+ rule)
@@ -284,10 +351,25 @@ fr3:
         v_op
         djnz fr3
         ei
+        if V9K                  ; (TM3I) the front's clock from here (msx/v9k/v9boot.asm v9b_fview): fr_isr below at the
+        ld a,FAR30_BANK         ; B1 draft's time (its whole-VRAM clear, the title, the credit), whatever P1's commands
+        ld hl,FAR_AT+36         ; take. Layer B's lines 0-511 (pages 2-3) are being cleared since v9b_fblk; then the
+        call fx_far             ; views' commands, layer A's lines 212-511 (page 0 under the title, page 1) in three,
+        ld de,212               ; the last one not waited for: the title's lines 0-211, written whole by the CPU, meanwhile
+        ld bc,44*256+000h
+        call fx_hmmv
+        ld de,256
+        ld bc,128*256+000h
+        call fx_hmmv
+        ld de,384
+        ld bc,128*256+000h
+        call fx_hmmv
+        else
         ld de,0                 ; the whole VRAM black (an NY of 0: 1,024 lines), before the pictures
         ld bc,0*256+000h
         call fx_hmmv
         v_wait
+        endif
         call fr_title           ; (the title into page 0, the port's credit under it)
         ld hl,tx_port1
         ld de,0
@@ -297,6 +379,11 @@ fr3:
         ld de,0
         ld a,1
         call txt_draw
+        if V9K                  ; (TM3I) the draft's time (msx/v9k/v9boot.asm v9b_ftw)
+        ld a,FAR30_BANK
+        ld hl,FAR_AT+39
+        call fx_far
+        endif
         call fr_isr             ; the VBL's routine (its count, the music's player)
         ld a,(front_mode)       ; (F13b) mode 4: the name entry (msx/far15.asm bt_entry, page 1 black and shown),
         cp 4                    ; then the attract (front_mode 0)
@@ -347,6 +434,10 @@ fc_go1:
         jp nz,fr_go
         ld hl,title_pal
         call fs_pal
+        if V9K                  ; (TM3O) the VBL the film ended at: the countdown counts from it (P1's fill and copy
+        ld a,(vbl_count)        ; below hold the CPU past the next VBL in openMSX; B1's ended before it)
+        ld (STY_T0),a
+        endif
         ld a,01Fh               ; (the title's page)
         ld (FR_R2),a
         ld de,256               ; (page 1 black again meanwhile)
@@ -354,7 +445,17 @@ fc_go1:
         call fx_hmmv
         call lg_prep            ; (page 1: the logo alone, for the arcade's 1876)
         ld hl,1876-FILM_END     ; (the arcade's title with its texts till its frame 1876; its entrance in
-        ld (STY_T0),hl          ; the film)
+        if V9K                  ; the film)
+        ld a,(STY_T0)           ; (TM3O) less the VBLs since the film's end
+        ld b,a
+        ld a,(vbl_count)
+        sub b
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
+        endif
+        ld (STY_T0),hl
 fr_loop:
         ld b,1
         call fr_wait
@@ -425,7 +526,11 @@ fr_go:
         ld a,FAR15_BANK         ; (F13b) the play time from 0 (msx/far15.asm bt_start: the arcade's $1586 from the
         ld hl,bt_start          ; start)
         call kb_map
+        if V9K                  ; (TM3H) its VBLs and palette alone: fr_story's own fs_dark clears pages 0-1 two VBLs
+        call fsd_k              ; later, the palette black meanwhile (one command less to wait for)
+        else
         call fs_dark            ; (the story's pictures again: the attract's film takes pages 2 and 3)
+        endif
         call fr_spic
         call fr_story           ; the arcade's intro story
 fr_out:
@@ -658,6 +763,50 @@ fs_gaps:
         db 10,16,13,11
 
 fs_slide:                       ; HL -> the steps (a count, its 15-byte commands), FFh
+        if V9K                  ; (TM3H) each step's commands from the VBL that showed the last step's page (the draft's
+        ld a,(vbl_count)        ; start less one VBL: the page they draw is hidden from then); its page shown at the
+        ld (STY_T0),a           ; draft's VBL (the step's start + 1), and only after they end. P1's commands may take up
+fsv1:   ld a,(hl)               ; to two frames (openMSX: 19.5 ms for the largest step, B1's 3.4 ms); later, a step
+        inc hl                  ; is shown later, never torn
+        ld b,a
+        inc a
+        jr z,fsv_t              ; (FFh: the end, at the draft's VBL)
+        inc b
+        jr fsv3
+fsv2:   push bc
+        push hl
+        v_cmd
+        pop hl
+        ld bc,15
+        add hl,bc
+        pop bc
+fsv3:   djnz fsv2
+        push hl
+        v_wait
+        call fsv_t              ; (the draft's start of this step reached)
+        ld a,(STY_STEP)
+        ld (STY_PAGE),a
+        rrca
+        rrca
+        rrca
+        or 01Fh
+        ld (FR_R2),a            ; (shown at the next VBL)
+        ld a,(STY_STEP)
+        xor 1
+        ld (STY_STEP),a
+        call fx_vbl             ; (shown: the next step's page is hidden)
+        ld hl,STY_T0
+        inc (hl)
+        inc (hl)
+        pop hl
+        jr fsv1
+fsv_t:  ld a,(STY_T0)           ; till vbl_count reaches STY_T0
+        ld c,a
+fsvt1:  ld a,(vbl_count)
+        sub c
+        ret p
+        jr fsvt1
+        else
         ld a,(hl)
         cp 0FFh
         ret z
@@ -699,6 +848,7 @@ fsl3:
         jr c,fsl3
         pop hl
         jr fs_slide
+        endif
 
 fs_type:                        ; HL -> a text (FEh, its line, its column; glyphs; FFh): a glyph a VBL
         ld a,(hl)
@@ -1109,6 +1259,10 @@ bp_curoff:                      ; the two rows under the cursor back
         ld a,040h
 bp_rows:                        ; HL -> 8 bytes; A = 0 read them from the cursor's rows 5-6, 40h write
         ld (BP_DIR),a           ; them there
+        if V9K                  ; (TM3G, TM3H) no VRAM read: msx/far15.asm bk_rows
+        ld hl,bk_rows
+        jp zj_far
+        else
         ld a,(STY_Y)
         add a,5
         ld e,a
@@ -1147,8 +1301,13 @@ bpr3:
         inc de
         djnz bpr1
         ret
+        endif
 
 fs_pal:                         ; HL -> 32 palette bytes
+        if V9K
+        v_wait                  ; (TM3H) fs_dark's clear ended before any colour shows
+        endif
+fs_paln:                        ; (TM3O) the film's (no wait: its commands run into hidden pages over several VBLs)
         di
         xor a
         v_oc
@@ -1175,6 +1334,18 @@ ffl1:
         ei
         ret
 fs_dark:                        ; the next VBL black (the palette), pages 0-1 cleared, page 0 shown
+        if V9K                  ; (TM3H) pages 0-1 cleared by one command (layer A's lines 0-467), not waited for (P1's
+        call fsd_p              ; takes 70 ms in openMSX, B1's pair 15 ms): it ends in the black that follows (fs_pal
+        call fx_clr             ; waits for it before any colour), and fs_dark returns after the next VBL, as the B1
+        ld hl,468               ; draft's did (its pair ended 2 ms after it), whatever the command's time
+        ld (fx_cmd+10),hl
+        ld a,0C0h
+        call fx_go
+        jp fx_vbl
+fsd_k:  call fsd_p
+        jp fx_vbl
+fsd_p:
+        endif
         call fx_vbl
         di
         xor a
@@ -1191,6 +1362,9 @@ fdk1:
         ld (STY_PAGE),a
         ld a,01Fh
         ld (FR_R2),a
+        if V9K
+        ret
+        else
         ld de,0
         ld bc,212*256+000h
         call fx_hmmv
@@ -1198,6 +1372,7 @@ fdk1:
         ld bc,212*256+000h
         call fx_hmmv
         v_jwait
+        endif
 
 ; --- the attract's film (blobs FILM1, FILM2 at 8000h, tools/msxfilm.py: the arcade's frames 1040-1636 one by
 ; one): RoboCop's holster opening and his hand drawing the gun on page 1, the gun rising and firing and
@@ -1240,7 +1415,7 @@ ffm1:
 ffm2:
         dec a
         jr nz,ffm3
-        call fs_pal
+        call fs_paln
         jr ffm0
 ffm3:
         dec a
@@ -1473,8 +1648,13 @@ flg1:
         ret nz
         ld hl,pd_pal            ; (COMMAND.COM's palette: the logo's entries black at once, then page 1
         call fs_pal             ; black under it)
+        if V9K                  ; (TM3O) the logo's lines 36-91 alone, the rest of page 1 black since lg_prep: P1's fill
+        ld de,256+36            ; of the page held the CPU past the next VBL in openMSX, B1's ended before it
+        ld bc,56*256+000h
+        else
         ld de,256
         ld bc,212*256+000h
+        endif
         call fx_hmmv
         v_wait
         xor a

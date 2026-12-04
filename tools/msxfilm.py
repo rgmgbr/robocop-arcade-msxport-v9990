@@ -362,21 +362,30 @@ def silhouette(film: Film, d: Path, data: tuple) -> None:
     rows, y0, f1352, sil, sx0, sx1, sy0, sy1, pal, fire_e = data
     film.to(1333)
     film.pal([(0, 0, 0)] * 16)
-    film.cmd(hmmv(0, P1, 256, 212))
-    film.cmd(hmmv(0, P2, 256, 212))
-    film.show(P1)
     hidden = P2
     pal_cols = pal.msx[:]
     pal_cols[1] = (0, 0, 0)
     first = True
-    for f in (1334, 1337, 1340, 1343, 1346, 1349, 1352):
+    # (TM3O) the V9990's P1 commands are slow (openMSX: 25 and 52 UC ticks a pixel for a fill and a copy in the display
+    # area, a 128-line copy 40 ms): each step's commands start at the VBL from which its page is hidden (the last
+    # step's), its page shown at the arcade's frame all the same. Pages 1 and 2 are cleared only where the gun and its
+    # shots drew (lines 0-87; the rest is black since gun()'s clears), each just before its first step: page 2 (shown,
+    # the palette black) at 1333, page 1 (hidden from 1332) with step 1337's commands from 1334
+    dirty = {P1, P2}
+    steps = (1334, 1337, 1340, 1343, 1346, 1349, 1352)
+    for i, f in enumerate(steps):
         a = frame(d, f)[rows]
         nz = np.flatnonzero((a.sum(2) > 3).any(1))
         e = int(nz[0]) if nz.size else 128       # the fire's edge: its rows e..127 of the window
-        film.to(f - 1)
+        if i:
+            film.to(steps[i - 1])
+        if hidden in dirty:
+            film.cmd(hmmv(0, hidden, 256, 112 + DY))
+            dirty.discard(hidden)
         film.cmd(hmmm(0, FIRE_Y, 0, hidden + y0 + e, 256, 128 - e))
         film.cmd(bytes([sx0, 0, SIL_Y & 255, SIL_Y >> 8, sx0, 0, (hidden + y0 + sy0) & 255,
                         (hidden + y0 + sy0) >> 8, sx1 - sx0, 0, sy1 - sy0, 0, 0, 0, 0x98]))
+        film.to(f - 1)
         film.show(hidden)
         if first:
             film.to(f)
@@ -508,25 +517,19 @@ def title_entrance(film: Film, d: Path, title: bytes, title_pal: list) -> None:
     film.to(1391)
     film.show(P1)
     pal = list(title_pal)
-    steps = set(range(1420, 1464, 3)) | {1464}
+    steps = sorted(set(range(1420, 1464, 3)) | {1464})
+    # (TM3O) each step's commands (the logo's copy, the rows its older place left) start at the VBL from which its page
+    # is hidden (the last step's; the first step's 3 VBLs before it): P1's commands take up to 20 ms there in openMSX.
+    # The bytes that still differ and the page shown at the step's frame as before
+    early = {(steps[i - 1] if i else steps[0] - 3): s for i, s in enumerate(steps)}
     for k in range(1392, TITLE_END - 1):
         p = ent.palette(k, pal)
         if k in steps:
             hid = P1 if shown == P2 else P2
-            y = logo_y(k)
             film.to(k - 1)
-            h = min(LOGO_H, 212 - y)
-            film.cmd(hmmm(LX0, LOGO_PAGE, LX0, hid + y, LX1 - LX0, h))
-            page[hid][y:y + h, LX0:LX1] = ent.logo[:h, LX0:LX1]
-            if ly[hid] is not None:
-                t0, t1 = y + h, min(212, ly[hid] + LOGO_H)
-                if t1 > t0:
-                    film.cmd(hmmv_c(LX0, hid + t0, LX1 - LX0, t1 - t0, 0xFF))
-                    page[hid][t0:t1, LX0:LX1] = 15
-            T = ent.picture(k, y)
+            T = ent.picture(k, logo_y(k))
             film.diff(pack(page[hid]), pack(T), hid)
             page[hid] = T
-            ly[hid] = y
             film.show(hid)
             shown = hid
             film.to(k)
@@ -541,6 +544,18 @@ def title_entrance(film: Film, d: Path, title: bytes, title_pal: list) -> None:
             T = ent.picture(k, ly[shown])
             film.diff(pack(page[shown]), pack(T), shown)
             page[shown] = T
+        if k in early:
+            hid = P1 if shown == P2 else P2
+            y = logo_y(early[k])
+            h = min(LOGO_H, 212 - y)
+            film.cmd(hmmm(LX0, LOGO_PAGE, LX0, hid + y, LX1 - LX0, h))
+            page[hid][y:y + h, LX0:LX1] = ent.logo[:h, LX0:LX1]
+            if ly[hid] is not None:
+                t0, t1 = y + h, min(212, ly[hid] + LOGO_H)
+                if t1 > t0:
+                    film.cmd(hmmv_c(LX0, hid + t0, LX1 - LX0, t1 - t0, 0xFF))
+                    page[hid][t0:t1, LX0:LX1] = 15
+            ly[hid] = y
     film.emit(bytes([5, 0x1F]))                  # page 0: the title, its own palette a VBL later
     film.to(TITLE_END)
     film.pal(title_pal)
