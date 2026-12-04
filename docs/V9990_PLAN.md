@@ -3280,7 +3280,7 @@ Branch m1w (scratchpad clone SP/v9k/m1w, from main d48111c). Sources: REA (Ghidr
 - Final build 6291c560 ($30 moved): the closing's and the opening's $30s 1.76 s apart (MAME 1.28 s). Its dumps were
   lost (the harness's dump hooks removed before the run).
 - Walk N1 (final build): R#6 05h only, P#0 read twice (start-up), no P#2, 31,558 commands all with 21 registers.
-- Walks' logic bytes against TM3P's N1/N2: N1: OPL4 data writes: old FM0 16275 FM1 4050 wave 137868; new 16826 3839 137344 wave accesses after the play start: old 6740 (after a clear status read 3860), new 5340 (3180); new without: ['108.1738 w 126 2', '108.1738 r 12; N2: OPL4 data writes: old FM0 16288 FM1 4050 wave 137868; new 16826 3839 137344 wave accesses after the play start: old 6740 (after a clear status read 3860), new 5340 (3180); new without: ['108.1905 w 126 2', '108.1905 r 12;
+- Walks N1/N2 (final build) against TM3P's: tools/v9k/tm3b/tb_cmp.py reported only the OPL4's counts (the logic bytes not compared, open): N1: OPL4 data writes: old FM0 16275 FM1 4050 wave 137868; new 16826 3839 137344 wave accesses after the play start: old 6740 (after a clear status read 3860), new 5340 (3180); new without: ['108.1738 w 126 2', '108.1738 r 12; N2: OPL4 data writes: old FM0 16288 FM1 4050 wave 137868; new 16826 3839 137344 wave accesses after the play start: old 6740 (after a clear status read 3860), new 5340 (3180); new without: ['108.1905 w 126 2', '108.1905 r 12;
 - make test: OK (build 817aeb80).
 
 ### Open, so no test ROM 32
