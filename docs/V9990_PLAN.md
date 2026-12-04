@@ -3569,3 +3569,38 @@ Verified (tm3b's tick-locked walks, 200 s, FS-A1GT + gfx9000 + moonsound; W31 te
 - The front from power-on (pa.tcl): run on 98399922 (SP/m1i_work/PF/A32), not compared (M1H's test ROM 31 dumps, PF31/A31, are gone). Idle 110 s: not run.
 - A fresh clone of m1c at ebee843: make rom TAG=32 builds 983999224504... (the same SHA-256); make test ran to its end: test rc=0 (/var/folders/pf/n_y9y79j6q78q37dp_bmnr100000gn/T/tmpzj4ac7s8).
 - Next: the FM difference from tick about 1413 (log the music's commands and the driver's channels on both); the gate's code byte by byte; far19's and ram2's bytes; slots.py with the real labels; the front and idle; then test ROM 32.
+
+## M1J (2026-12-04): the last checks on 98399922 pass; test ROM 32 made
+
+Runs: SP/m1j_work. Tools: tools/v9k/m1j (jw.tcl: M1I's walks with the music's and the sounds' commands logged; sndcmp.py: two walks' commands by logic tick and their FM streams tune by tune; fmorph.py: cut FM address/data pairs; gatecmp.py: the gate's code label by label after relocation; jC.tcl: the music tick's nesting probe; the lane files, anaJ.sh, post.sh); tools/v9k/m1g/sprchk.py takes its windows as arguments.
+
+### The OPL4: pass (the same commands at the same ticks); the FM's difference explained
+- Walks (tm3b's tick-locked walks, 200 s, FS-A1GT + gfx9000 + moonsound): J31 test ROM 31 (ba741212), J33 98399922. Logged by logic tick: mus_q's writes, sfx's ring writes, op_tune's writes, ok_cmd (the wavetable's commands at the VBL).
+- Requests, effects and tunes: 599 equal in order (value, play, tick). The branch adds only the closings' $30: SQ 48 at ticks 887 and 1252 of each play (at 887: 72.565 s, the closing's, and 73.906 s, the opening's; test ROM 31 one, 72.077 s). The driver's takes: 21 equal. The wavetable: 504 equal in order, plus the same four $30s. Test ROM 31's last 19 events (play 2's end, from 190.9 s) lie past J33's 200 s.
+- The FM from 96.8 s: the request 4 (the continue's tune, msx/far2.asm) at play 1's last tick, 1595, on both. Tune 2 (request 2 at tick 786: 68.59 s and 68.60 s) plays on through both new lives; the request comes 28.15 s into it on test ROM 31 (96.73 s) and 34.79 s into it on the branch (103.39 s): the two closings (ticks 887-888: 3.35 s against 0.06 s; 1252-1253: 3.37 s against 0.07 s). Cut at the tune starts (op_tune's writes, 24 in common), the FM writes are equal register by register in 1770 segments; in play 1's tune-2 segment test ROM 31's writes are a prefix of the branch's (47 registers); play 2's the same, but for two registers (below).
+- Found (pre-existing, not fixed): the music tick is re-entered at tune starts. J33n (98399922's walk again, x_snd_tick's entry and return logged, ran to 15485 s): entered while running 423 times, depth 2, only at tune starts (the front's requests and ticks 1, 786 and 1595 of each play); both entries come from snd_isr (snd_isr+16, 43E4h, on both stacks; the inner one's holds sh_8 = 7F3Fh, the sound bank already mapped, then CFFDh). When the inner tick falls between an FM address write and its data, the data goes to the register the inner tick addressed last: cut pairs (fmorph.py) J31 2 (96.757 s and 174.089 s: the continue's tune), J33 3 (the same two, and 152.612 s: play 2's tick-786 tune start, register 71h's 216 written to 55h). Inference: snd_isr runs with interrupts on (msx/isr.asm) and nothing stops a second interrupt's music call while a tune start's OPL4 writes run (iv_clock's jr z,snd_isr once V9_BUSY is clear, or msx/v9k/v9r.asm's deferred call). To fix in a later step: a re-entry guard in snd_isr (a nested call marks the tick due and returns; the outer runs it at its end), or each FM pair with interrupts off.
+- Also: in play 2's front after GAME OVER, test ROM 31's request 3 came 0.633 s after request 5; 0.516 s in its play 1 and in both of the branch's plays.
+
+### The ROM diff (test ROM 31's build against 98399922): explained
+- far19 (4 bytes at 120, 3 bytes more): msx/cold_far.asm sd_life (in FAR19), M1C's change: `ld a,030h; call sfx` became `ld a,FAR30_BANK; ld hl,FAR_AT+45; call fx_far` (v9b_lclose, the new life's closing, which sounds the $30).
+- ram2 (1 byte at 3329, 13 to 14): msx/weapons.asm (in RAM2) `ld (hl),HC_TY_0+TAG-10*(TAG/10)`: the HUD's test number's last digit, 1 to 2.
+- The gate (gatecmp.py; msx/v9k/v9gate.asm's labels, test ROM 31's FAR30 B633h-BE22h against FAR24 A153h-A943h): 125 labels; 83 bodies identical, 42 differ only by 71 relocated words; only gg_on differs (18 to 19 bytes: M1I's fix).
+
+### The new life on one course (N1, M1I's hG run on 98399922): pass
+- The kill at 46.0 s did not take; at 56.0 s: life lost 56.520 s, the closing's $30 56.905 s, the opening's 58.178 s.
+- tools/v9k/m1e/slots.py with the real FAR30 labels: bad 0 among the keyed sprites (27106 shown). Its 5111 fixed-pattern flags are keyless slots that change by design: the HUD's pairs (176-243, from 46.175 s) and the shutter's masked cells (170-175, from 56.889 s); sprchk.py checks those.
+- tools/v9k/m1g/sprchk.py (56.0, 56.905, 57.940, 58.179, 59.175): 5353 slot pairs, changed 0; the closing's 22528 lines (frozen 13312, blank 9216), other 0; the opening's 21120 (12151, 8969), other 0; moved or new 0.
+- v9check: store faults 56.505-56.872 s (the closing's preparation); tiles, canvas and store 56.889-59.225 s (the shutter); store only 59.242-59.676 s (vo_store bringing the store's rows back); none 59.692-63.013 s (200 dumps). Canvas counts (not faults) 45.5-51.7 s.
+- palline: 1050 dumps, 33 with a band late; every variant matches the plan. paltime: faults only on display lines 0-5 and 260-261. The io rules: R#6 05h only (3 writes), P#0 read twice (5.046 s), P#2 never, 5341 commands, all with the 21 registers.
+
+### The front, idle, no OPL4, no V9990, the screens: pass
+- The front from power-on (pa.tcl): test ROM 31 (PF/A31) against 98399922 (PF/A32, run again: M1I's dumps were gone): 2404 frames paired, 2404 identical.
+- Idle 110 s from a fresh power-on, in a new openMSX process: IM 2, SP CFBF-CFC7 at its end; the OPL4 playing (FM 9314, wavetable 135431 writes by 90 s, K4m's numbers).
+- No OPL4 (FS-A1GT + gfx9000, two runs): the play from 25.35 s, GAME OVER (its dumps from 43.77 s), on to 80.98 s, IM 2.
+- No V9990 (FS-A1GT): "NO V9990 (GFX9000) FOUND AT I/O 60H. THIS EDITION NEEDS AN MSX TURBO R WITH A V9990."
+- The turbo R's own screen: "ROBOCOP V9K TEST32"; the HUD shows 32 (N1 at 50.0 s).
+
+### Test ROM 32
+- No build input changed since ebee843 (only tools), so M1I's fresh-clone build stands: 983999224504da077d15e042026d2efecfd10c34af0caa7c1866aa1d9d8b9054 (make rom TAG=32; make test rc=0).
+- tools/v9k/m1e/mknotes32.py --late-close --late-restart from MAIN/build/msx's test ROM 31 files; the 4 files in the clone's build/msx: ROBOCOP_ARCADE_V9990_test32.ROM, ROBOCOP_ARCADE_V9990_test32.txt, ROBOCOP_ARCADE_V9990_test32_TESTERS.txt, robocop_v9990_test32.tcl. The notes read once.
+- Open: the music tick's re-entry at tune starts (above), in test ROM 31 too; on a real OPL4 it may put an FM data byte in the wrong register for a moment.
