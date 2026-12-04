@@ -3700,3 +3700,59 @@ V9990's R#9, P#6, P#5; a breakpoint at ISR_RAM when the front's routine runs wit
   failed (TEXT1 vpeek at 5 s); get_screen read the refusal above.
 
 ### Test ROM 34: none: a check did not pass or did not finish
+
+## FZ2 (2026-12-04): test ROM 34's last checks; no test ROM 34 (two checks not done)
+Branch fz1 (clone SP/v9k/m1c, from 5a611f3, not pushed). Runs: SP/fz2_work. Tools: tools/v9k/fz2 (jw2.tcl: M1J's walk with
+SR1's probes and paltime, ok_cmd's and op_tune's places from the labels; fz2.tcl: FZ1's fz.tcl with the game's path; gdana.py).
+
+### The builds (V)
+- make rom TAG=34 in the clone: 674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1.
+- A fresh clone of fz1 at 5a611f3 (SP/v9k/fz2_fresh): make rom TAG=34 gives the same; make test rc 0, run to its end
+  (banklint, ramlint, renderlint, 169 unit tests ok).
+
+### The walk against test ROM 33: pass (one inference)
+S34 (test ROM 34's build, 674bfb15) against S33 (test ROM 33's walk run again on SR1's rom33g: S33's io trace had been
+deleted): M1J's walk, 200 s, FS-A1GT + gfx9000 + moonsound, the io trace. The walk's far30 labels are the gate's (far24's
+with FAR30_BANK 35h), as SR1's rom33g; jw.tcl's fixed ok_cmd (92D4h) is 92DEh in test ROM 34, so jw2.tcl reads it.
+- (V) The plays at 38.73 s and 122.75 s on both, 1595 ticks each. RoboCop's bytes (E020h-E03Fh) identical at every tick;
+  tb_cmp: the logic bytes identical at all 1595 ticks of both plays.
+- (V) The enemies' slots: the gate's decisions (play 1, ticks 1-887: 1081 and 1081) and its counts lines (1845, 1845)
+  equal; the waits before ticks 2, 888 and 1253 equal. Bytes that differ, from tick 387 (both plays alike): E298h, E29Ah
+  (1137 ticks), E29Ch (1014), E050h-E05Ah and E0A8h-E0B2h (43-138), D620h's block from tick 394, E9F8h from 396. Labels:
+  E298h sp_qc+2, E29Ah sp_qc+4, E29Ch sp_qc+6, E050h cmd_t, E0A8h last_cmd, D620h fo_cb+9, D658h xf_mx, E9F8h fo_si. (I) The gate's known timing dependence (M1I; SR1 saw the same kind from tick 398); not traced byte by byte here.
+- (V) Pictures uploaded 3005 and 3007, 3002 at the same (play, tick); all 100 frame dumps differ in VRAM ((I) at least the
+  HUD's test number, 32 in rom33g; not checked pixel by pixel).
+- (V) Sound: 11262 music ticks on both (1663, 4988, 4611 by play), all at depth 1 (no nesting; the guard's counted calls
+  12 on both); requests, effects and tunes 603 equal in order by (play, tick); the driver's takes 21 equal; the
+  wavetable's commands 508 equal; the FM by tune 1872 sequences equal, none parting; FM writes 40758 on both; the OPL4's
+  206 data registers' sequences identical; fmorph.py's cut pairs 0 on both.
+- (V) The io rules (ioch.py), S34 as S33: R#6 05h only (6 writes, the first at 7.445 s), P#0 read twice (5.046 s), P#2
+  never, 30093 commands, all with the 21 registers.
+- (V) paltime: S34 1,480,971 palette writes; 637 flagged in the drawn area (picture or border), in 4 of 8437 frames, all on
+  display lines 0-5 and 260-261 (the first at 7.4446 s, the front's set-up); none on lines 6-259. By line S34 94 97 96 94
+  97 12 52 95, S33 94 98 97 94 97 13 51 95: M1J's and TM3O's accepted state ("faults only on display lines 0-5 and
+  260-261"). Strictly, neither ROM has no write in the border lines: the main thread judges.
+
+### The drift through the rest of the front: not done
+- (V) GD2 (the V9990 at 50 Hz, 220 s): START at 10 s, then the play with no key ran to the end (4806 logic ticks) without
+  GAME OVER: the record, the name entry and the attract after them were not reached. What it covered: the front from
+  power-on with BEST PLAYERS' typing (9 glyphs) under the drift: 0 freezes, 0 gate entries, rfi_on with pcm_fr set 1887
+  times (8.84-24.61 s), all with the interrupts off; 13186 samples, SP CF93h-F378h (F0xxh only at boot), IFF 7 in 10408,
+  0 in 2773 (longest 115 samples, at boot); the end: PC 41ADh, SP CFCDh, IM 2, IFF 7.
+- (V) GD1 (the V9958 at 50 Hz) is void: its 1/60 s sampler stopped after the first sample (the cause not found; GD2 ran
+  the same script on the other lane), so the drift (written at each sample) and the freeze detector did not run. Its
+  other probes: 0 gate entries, rfi_on with pcm_fr set 1604 times, all with the interrupts off; alive at 220 s.
+- The bonus rounds' and the ending's routines (bisr_rom, nisr_rom): test ROM 34 cannot reach them (after round 1 the game
+  starts round 1 again: test ROM 33's notes, "Known missing or wrong"); not run.
+
+### On screen
+- (V) The turbo R's screen (S34, 20 s): "ROBOCOP V9K TEST34 / THE PICTURE IS ON THE V9990 (GFX9000) OUTPUT. / openMSX:
+  set videosource + TAB".
+- The HUD's 34: not rendered: palline.py found no dumps in the walk ((I) it reads k4f's timed dumps; the walk has tick dumps).
+
+### Test ROM 34: none
+Not done: the drift through GAME OVER and the name entry (both drifts), the HUD's 34. mknotes34.py's "New in test ROM 34"
+is now the brief's three points (committed, not run). Next: the drift runs with a play that ends (the walk's keys), both
+drifts on lane b, about 260 s each; the HUD from a tick dump.
+- Harness notes: paltime.tcl sources k4f_go.tcl, so it goes before jw.tcl (sourced after, it replaced the walk's k4f_arm:
+  the first runs on both lanes were void); the walk's far30 labels must be the gate's; dumps and io traces deleted.
