@@ -34,7 +34,11 @@
         include "main_labels.inc"
 
         org SND_AT
+        if V9K
+j_snd_tick:  jp x_snd_run        ; (SR1) the tick, then the ticks due meanwhile (msx/isr.asm snd_isr's guard)
+        else
 j_snd_tick:  jp x_snd_tick
+        endif
 j_snd_init:  jp x_snd_init
         if V9K
 j_pcm_vbl:   jp w_pcm_vbl        ; (RH2, F2) the refills with the V9990's interrupts on (rfi_on)
@@ -2154,6 +2158,11 @@ PCM_ISR_LEN: equ $-pcm_isr_rom
         if PCM_ISR_LEN > PCM_ISR_MAX
         error "msx/sound.asm: pcm_isr_rom past PCM_ISR_MAX (msx/equ.inc): the stack lies above it"
         endif
+        if V9K                  ; (SR1) msx/ram.inc SND_RUN (msx/isr.asm snd_isr's guard) in the room past the routine
+        if PCM_ISR+PCM_ISR_LEN > SND_RUN
+        error "msx/sound.asm: pcm_isr_rom over SND_RUN (msx/ram.inc)"
+        endif
+        endif
 
 ; A = an event of the working slot's enemy (msx/enemies.asm, through snd_far with this bank at 8000h):
 ; the arcade's sound for it, queued (sfx). 0 its death (obj_damage): type 4 $47, the $4C90 = 1 types
@@ -2271,6 +2280,17 @@ pcm_schfp:                      ; 50 Hz (313 lines): the VBL, lines 250, 2, 66, 
 SFX_TAB_END:
         if SFX_TAB_END-sfx_tab < 052h*8
         error "sfx_tab.inc has no rows 50h-51h (his punch's pairs, pq_cmd): run make sfx"
+        endif
+
+        if V9K
+x_snd_run:                      ; (SR1, V9K) j_snd_tick, from msx/isr.asm snd_isr (interrupts on): the tick, then
+        call x_snd_tick         ; each tick a call counted while it ran (SND_RUN, snd_isr's re-entry guard), one
+        di                      ; after another with the interrupts off between them; back with the interrupts
+        ld hl,SND_RUN           ; off and SND_RUN 0 (snd_isr then maps the main program's banks back). Here, after
+        dec (hl)                ; the tables, so that no other code of the bank moves. HL lost
+        ret z
+        ei
+        jr x_snd_run
         endif
 
 SND_END:

@@ -1275,6 +1275,10 @@ xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_IS
 V9_VBL:    equ 0CE04h          ; (K3e, V9K) the V9990's frames (its VI, msx/v9k/v9r.asm v9_irq): the V9990 edition's pace
 V9_BUSY:   equ 0CE0Fh          ; (RH2, F2, V9K) bit 0: the V9990's blank work running (msx/v9k/v9r.asm v9_irq), bit 7: the
                                 ;   music a V9958 VBL left for its end (msx/isr.asm iv_clock)
+SND_RUN:   equ 0CE50h          ; (SR1, V9K) the music's ticks due, the running one's included (msx/isr.asm snd_isr's
+                               ;   re-entry guard, msx/sound.asm x_snd_run; 0: none running): in PCM_ISR's room past its routine (64 bytes in
+                               ;   this edition: msx/sound.asm checks it), under OM_RAM; restart's clear zeroes it at
+                               ;   power-on; nothing else reads or writes it
 V9_NEST:   equ 0CE06h          ; (RH2, F2, V9K) word: ISR_RAM's routine while a V9958 refill runs with the interrupts on
 V9_GATE:   equ 0CFE9h          ;   (msx/sound.asm rfi_on); V9_GATE: msx/v9k/v9boot.asm v9_gate's copy (V9_DISP + 23)
 V9_HOLD:   equ 0CE05h          ; (K10a, V9K) 1: a picture's upload leaves the V9990's display off (the round's opening);
