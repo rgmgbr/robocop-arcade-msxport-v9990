@@ -15,13 +15,25 @@ j_map_end_far: jp x_map_end    ; (the tick: a map without its boss yet, msx/fram
 fx_vbl:                         ; the next VBL (the interrupt routine counts them); the V9938's bands
         ld a,(vbl_count)        ; of a long command go on meanwhile (vdp_busy)
         ld c,a
+fx_vblc:                        ; (FZ1) till vbl_count leaves C, capped at 65,536 polls (a status read each: over 0.2 s
+        push de                 ; on the R800, never reached while a frame interrupt counts); then the count moves on
+        ld de,0                 ; here, so that no wait of the front stops for good (BC, DE, HL kept)
 fv1:
         push bc
         v_busy
         pop bc
         ld a,(vbl_count)
         cp c
-        jr z,fv1
+        jr nz,fv2
+        dec de
+        ld a,d
+        or e
+        jr nz,fv1
+        push hl
+        ld hl,vbl_count
+        inc (hl)
+        pop hl
+fv2:    pop de
         ret
 fx_waitn:                       ; B VBLs (0: 256)
         push bc
@@ -383,7 +395,8 @@ fr3:
         ld hl,FAR_AT+39
         call fx_far
         endif
-        call fr_isr             ; the VBL's routine (its count, the music's player)
+        ld hl,fr_isr            ; (FZ1: msx/far15.asm x_fr_isr, far3's room) the VBL's routine (its count, the music's player)
+        call zj_far
         ld a,(front_mode)       ; (F13b) mode 4: the name entry (msx/far15.asm bt_entry, page 1 black and shown),
         cp 4                    ; then the attract (front_mode 0)
         jr nz,fe0
@@ -626,7 +639,7 @@ zje1:
         sub c
         ret p
         push bc
-        v_busy
+        call fx_vbl             ; (FZ1: the next VBL, capped)
         pop bc
         jr zje1
 zj_slot:                        ; A = a load's VBLs on the Z80 at 60 Hz, B the R800's, C the Z80's at 50 Hz (the plain
@@ -801,10 +814,7 @@ fsv3:   djnz fsv2
         jr fsv1
 fsv_t:  ld a,(STY_T0)           ; till vbl_count reaches STY_T0
         ld c,a
-fsvt1:  ld a,(vbl_count)
-        sub c
-        ret p
-        jr fsvt1
+        jp zje1                 ; (FZ1: zj_end's wait, capped)
         else
         ld a,(hl)
         cp 0FFh
@@ -983,9 +993,7 @@ fr_waitz:                       ; (R6b) fr_wait for one VBL, the job unpacked ti
 frz1:
         pop bc
 frz2:
-        ld a,(vbl_count)
-        cp c
-        jr z,frz2
+        call fx_vblc            ; (FZ1: capped)
         jr frw_go
 fr_wait:                        ; B VBLs (0: 256), the inputs read at each: NZ when attack or jump starts
         push bc
@@ -1675,157 +1683,21 @@ lgf1:
 lg_ent:
         db 2,3,5,6,7
 
-fr_isr:                         ; IM 2 with the front's routine at ISR_RAM (the table as isr_install's)
-        di
-        ld hl,IM2_TAB
-        ld de,IM2_TAB+1
-        ld bc,256
-        ld (hl),IM2_VEC
-        ldir
-        ld hl,fisr_rom
-        ld de,ISR_RAM
-        ld bc,FISR_LEN
-        ldir
-        ld a,IM2_TAB/256
-        ld i,a
-        im 2
-        ld a,1                  ; (ours: vdp_busy leaves R#15 at 2, fisr_rom sets it first)
-        ld (isr_own),a
-        xor a                   ; (F13c: no palette write queued; the map's RAM held a game's)
-        ld (FR_PQN),a
-        ld a,FR_R19S            ; R#19: the effects' last refill (msx/sound.asm pcm_schf)
-        v_oc
-        ld a,080h+19
-        v_oc
-        ld a,016h               ; R#0: G4, IE1 (the effects' line interrupts)
-        v_oc
-        ld a,080h+0
-        v_oc
-        if V9K                  ; (K10a) the V9990's frame interrupt: the front's clock (fisr_rom)
-        call FV_VION
-        endif
-        ei
-        ret
-fisr_rom:                       ; (run at ISR_RAM) a line interrupt: the effects' refill; the VBL: its
-        push af                 ; count, the effects' requests and refill, the music (msx/isr.asm)
-        push bc
-        push de
-        push hl
-        ld a,1
-        out (VDP_CTRL),a
-        ld a,08Fh
-        out (VDP_CTRL),a        ; R#15 = 1
-        in a,(VDP_CTRL)         ; S#1 (the read acknowledges FH)
-        ld c,a
-        ld b,S1_GAP             ; (no VDP write closer than 21/29 us to the read that took FH: the
-fisg:                           ; Hotbit's, robocop2's SP_GAP; it came 4.7 us after it till F4b-1)
-        djnz fisg
-        xor a
-        out (VDP_CTRL),a
-        ld a,08Fh
-        out (VDP_CTRL),a        ; R#15 = 0
-        rrc c
-        jr nc,fis0
-        call pcm_fline
-        jr fis1
-fis0:
-        in a,(VDP_CTRL)         ; S#0: acknowledges VBLANK
-        rlca
-        jr nc,fis1
-        if V9K == 0             ; (K10a: the V9990 edition does these at the V9990's frame, fv_vbl)
-        ld a,(FR_R2)            ; R#2: the page to show (the story's slides)
-        out (VDP_CTRL),a
-        ld a,080h+2
-        out (VDP_CTRL),a
-        ld a,(FR_PQN)           ; (F13c) a palette write queued (fr_pq): made here, in the blank, never mid-frame
-        or a
-        jr z,fis2
-        ld b,a
-        ld a,(FR_PQI)
-        out (VDP_CTRL),a
-        ld a,080h+16
-        out (VDP_CTRL),a
-        ld hl,FR_PQB
-        ld c,VDP_PAL
-        otir
-        xor a
-        ld (FR_PQN),a
-fis2:
-        ld hl,vbl_count
-        inc (hl)
-        endif
-        call pcm_vbl_go
-        call snd_isr
-fis1:
-        if V9K                  ; (K10a) the V9990's frame (its VI): the front's clock, the page it shows, the palette
-        in a,(066h)             ; queued (msx/v9k/v9front.asm fv_vbl); the V9958's frame keeps the sound and the effects'
-        rrca                    ; lines
-        jr nc,fis9
-        ld a,1
-        out (066h),a
-        ld hl,FR_DQB+30         ; (TM2D) the front's palette writes (its direct ones in FR_DQB, fv_vbl's queue FR_PQ*) in
-        ld b,16                 ; the true vertical blank, never in the bottom border (the VI comes at the display's
-        xor a                   ; end): 16 lines (HR's rises) after it, the interrupts off meanwhile (~1 ms; the effects' line
-fisq:   or (hl)                 ; interrupts); FR_DQB's entries first, then fv_vbl's (FR_PQ's after them, their order
-        dec hl                  ; till TM2D: a direct write at once, the queue at the next VI). Each wait capped
-        dec hl
-        djnz fisq
-        and 080h
-        ld hl,FR_PQN
-        or (hl)
-        jr z,fisv
-        ld b,16                 ; (the interrupts off: a nested one would make the count late, into the top border)
-fisw0:  ld c,0
-fisw1:  in a,(065h)             ; a line: HR 0, then HR 1
-        and 20h
-        jr z,fisw2
-        dec c
-        jr nz,fisw1
-fisw2:  in a,(065h)
-        and 20h
-        jr nz,fisw3
-        dec c
-        jr nz,fisw2
-fisw3:  djnz fisw0
-        di
-        ld hl,FR_DQB
-        xor a
-fisd:   bit 7,(hl)
-        jr z,fisd1
-        ld e,(hl)
-        res 7,(hl)
-        inc hl
-        ld d,(hl)
-        dec hl
-        push af
-        push hl
-        call FV_ENT             ; entry A = E, D (E's bit 7 masked by fv_lut)
-        pop hl
-        pop af
-fisd1:  inc hl
-        inc hl
-        inc a
-        cp 16
-        jr nz,fisd
-fisv:   call FV_VBL
-fis9:
-        endif
-        pop hl
-        pop de
-        pop bc
-        pop af
-        ei
-        reti
-FISR_LEN:  equ $-fisr_rom
-        if ISR_RAM+FISR_LEN > SW_RAM
-        error "msx/far3.asm: fisr_rom past SW_RAM"
-        endif
 fr_pq:                          ; (F13c) HL -> B palette bytes (B <= 32) for the entries from A: written by fisr_rom at
         push af                 ; the next VBL, in the blank (after a write still waiting)
+        ld de,0                 ; (FZ1) capped at 65,536 polls (over 0.2 s on the R800), then the write waiting dropped
 fpq1:
         ld a,(FR_PQN)
         or a
+        jr z,fpq2
+        ex (sp),hl
+        ex (sp),hl
+        dec de
+        ld a,d
+        or e
         jr nz,fpq1
+        ld (FR_PQN),a
+fpq2:
         ld de,FR_PQB
         ld c,b
         push bc

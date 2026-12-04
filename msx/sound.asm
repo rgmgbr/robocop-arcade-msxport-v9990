@@ -1035,12 +1035,19 @@ x_pcm_line:                     ; (the front's line interrupt, msx/isr.asm pcm_f
         jp sw_arm
         if V9K
 rfi_on:                         ; (RH2, F2) a V9958 refill with the interrupts on, ISR_RAM's routine V9_GATE meanwhile
+        push af                 ; (FZ1) never with a front's routine at ISR_RAM (pcm_fr: msx/far3.asm fisr_rom, far9's
+        ld a,(pcm_fr)           ; bisr_rom, far13's nisr_rom). That is code from ISR_RAM's first byte, not a jump, and
+        or a                    ; V9_GATE's address over its 2nd and 3rd bytes made it "push af / jp (hl)": an interrupt
+        jr nz,rfo_fr            ; amid the refill (the V9990's frame, its clock drifting against the V9958's) jumped
+        pop af                  ; through HL (test ROM 31's crash at BEST PLAYERS' typing on an FPGA V9990)
         ld hl,(ISR_RAM+1)       ; (msx/v9k/v9boot.asm v9_gate): the V9990's interrupts reach its dispatcher, so the
         ld (V9_NEST),hl         ; HUD's raster swaps keep their lines (the refills held them off up to 6.6 lines);
         ld hl,V9_GATE           ; any other comes back with the interrupts off and waits for the refill's end. HL lost
         ld (ISR_RAM+1),hl
         ei
         ret
+rfo_fr: pop af                  ; (FZ1) the front's refill with the interrupts off, as its routine calls it (x_pcm_vbl's
+        ret                     ; rule); rfi_off then finds no V9_GATE there and leaves ISR_RAM alone
 w_pcm_vbl:                      ; (RH2, F2) j_pcm_vbl's and j_pcm_split's refills (msx/isr.asm pcm_vbl_go, pcm_split_go)
         call rfi_on
         call x_pcm_vbl

@@ -266,7 +266,8 @@ zj_new:    equ FAR_AT+15       ; (R6b) the packed pictures' jobs (msx/far15.asm 
 zj_run:    equ FAR_AT+18       ;   C = a VBL count: unpacked till vbl_count reaches it; C = streams: unpacked till no
 zj_need:   equ FAR_AT+21       ;   more are unfinished. A = the streams unfinished (tools/zxpics.py)
 zr_vram:   equ FAR_AT+24       ; (R7) a field atlas's zero-run stream into VRAM (msx/gameinit_far.asm fo_atlas)
-bk_rows:   equ FAR_AT+27       ; (TM3H, the V9990 edition) msx/far3.asm bp_rows's cursor rows with no VRAM read
+fr_isr:    equ FAR_AT+27       ; (FZ1) msx/far15.asm x_fr_isr: the front's IM 2 and fisr_rom, moved from msx/far3.asm (its room)
+bk_rows:   equ FAR_AT+30       ; (TM3H, the V9990 edition) msx/far3.asm bp_rows's cursor rows with no VRAM read
 zj_id:     equ RAMX_AT-19      ; (R6b) the last job queued (zj_new; restart's clear: 0), its streams unfinished:
 ZJ_N:      equ RAMX_AT-3       ;   msx/far3.asm bp_screen's picture unpacked already
 nd_entry:  equ FAR_AT          ; msx/far13.asm's (FAR13_BANK, F13a): the ending (round 10, mode 3 via msx/far9.asm)
