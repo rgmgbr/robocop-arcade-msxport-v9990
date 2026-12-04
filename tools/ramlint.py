@@ -188,6 +188,9 @@ ALLOW = {
     frozenset(("BF_X", "DW_Y")): "map 5: the fight's anchors over the walk's windows, free from the hand-over on (BM3d)",
 }
 ALLOW.update({frozenset((a, b)): K3R_REASON for a in ("eb_tab", "DBM_S0", "DBM_SP", "DBM_S1", "DBM_SY") for b in K3R_V9K})
+# (SR1) the V9990 edition's pcm_isr_rom is 64 bytes (PCM_ISR_LEN 40h): SND_RUN (CE50h, msx/isr.asm snd_isr's re-entry
+# guard) is the room's byte after it; msx/sound.asm stops the build if the routine ever reaches it
+ALLOW[frozenset(("pcm_isr_code", "SND_RUN"))] = "SR1: SND_RUN in PCM_ISR's room past the 64-byte routine (msx/sound.asm checks it)"
 
 ALLOW.update({frozenset(("PCQX", "MAPRAM")): "(TRX1) PCQX is PCQ (C040h) in FAR7's build of msx/pieces.asm, which masks maps 2 and 5 "
               "only; FAR24's copy, the one map 3 runs (on the R800), puts it at PCR (msx/pieces_r8.asm)"})
