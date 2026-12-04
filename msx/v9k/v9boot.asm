@@ -24,14 +24,17 @@
         jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
         jp v9b_over             ; FAR_AT+12 (K10b: msx/far2.asm x_flow_go, a game over, through fx_far)
         jp v9h_hud              ; FAR_AT+15 (K3v, M17: +15, K10b took +12; msx/v9k/v9hud.asm, the HUD's part of v9_pic, through fx_far)
-        jp v9g_gate             ; FAR_AT+18 (K4f: msx/equ.inc g_gatef; msx/v9k/v9gate.asm, the crowd gate, from msx/enemies.asm g_hook)
-        jp v9g_more             ; FAR_AT+21 (K4f: msx/equ.inc g_moref; tk_more on the V9990, msx/frame.asm)
+        ds 3,0C9h               ; FAR_AT+18 (M1C: v9g_gate moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
+        ds 3,0C9h               ; FAR_AT+21 (M1C: v9g_more moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
         jp v9b_fblk             ; FAR_AT+24 (TM2D: msx/far3.asm x_front, the front's black palette, through fx_far)
-        jp v9g_edin             ; FAR_AT+27 (K4k: msx/equ.inc g_edinf; msx/ed209.asm et_come, ED-209's entrance)
-        jp v9g_bike             ; FAR_AT+30 (K4i: msx/equ.inc g_bikef; msx/enemies.asm sq_bike, no walker dropped for the bike)
-        jp v9g_full             ; FAR_AT+33 (K4k: msx/equ.inc g_fullf; msx/enemies.asm spq, the street's record apart)
+        ds 3,0C9h               ; FAR_AT+27 (M1C: v9g_edin moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
+        ds 3,0C9h               ; FAR_AT+30 (M1C: v9g_bike moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
+        ds 3,0C9h               ; FAR_AT+33 (M1C: v9g_full moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
         jp v9b_fview            ; FAR_AT+36 (TM3I: msx/far3.asm x_front at its ei: the front's clock, its views; fx_far)
         jp v9b_ftw              ; FAR_AT+39 (TM3I: x_front before fr_isr: the B1 draft's time; fx_far)
+        jp v9b_eclose           ; FAR_AT+42 (M1C: msx/far2.asm x_flow_go, map 1's end: the closing shutter; fx_far)
+        jp v9b_lclose           ; FAR_AT+45 (M1C: msx/cold_far.asm sd_life, a new life: the closing shutter; fx_far)
+        jp v9b_lopen            ; FAR_AT+48 (M1C: msx/game.asm, a new life's first picture: its opening; fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -580,6 +583,10 @@ vo_ns:    equ VC_V+72           ;   the texts' next sprite
 vo_lp:    equ VC_V+73           ;   word: the shutter's list's next item
 vo_fc:    equ VC_V+75           ;   the next masked cell to try
 vo_cb:    equ VC_V+80           ;   21: a command (R#32-R#52)
+vo_cd:    equ VC_V+108          ;   (M1C) word: vo_comp's first line (C's or D's)
+vcl_m:    equ VC_V+110          ;   (M1C) the closing's kind (0 the round's end, 3 a new life) and its frame (0-60)
+vcl_k:    equ VC_V+111
+vo_life:  equ VC_V+112          ;   (M1C) 1: a new life's opening (v9b_lopen), 0: the round's (v9b_open)
         if (vo_fc+1 > vo_cb) | (vo_cb+21 > VC_V+102) | (VO_D+212 > 1536)
         error "msx/v9k/v9boot.asm: the opening's variables, cells or bitmaps overlap"
         endif
@@ -647,6 +654,10 @@ vo2:    di                      ; 2. READY? at once (C composed after it, while 
         call vo_r8
         ld a,(vbl_count)
         ld (vo_t0),a
+        ld hl,VO_C              ; (M1C) C, the shutter's source; the round's opening
+        ld (vo_cd),hl
+        xor a
+        ld (vo_life),a
         call vo_comp            ; 3. the first tick's picture's layer A composed into C meanwhile, the shutter's masked
         call vo_mprep           ; cells made ready; READY? for 73 frames
         ld a,(vo_t0)
@@ -678,11 +689,14 @@ vo4:    ld a,(vbl_count)
         ei
         ld b,9
         call vo_wait
-        ld a,030h               ; the shutter's sound, the clock running (msx/far2.asm x_st_open)
+vo_sh0: ld a,030h               ; the shutter's sound, the clock running (msx/far2.asm x_st_open)
         call sfx
+        ld a,(vo_life)          ; (M1C) a new life's opening: its clock as the play left it
+        or a
+        jr nz,vo_sh1
         ld a,1
         ld (t_run),a
-        ld b,2
+vo_sh1: ld b,2
         call vo_wait
         ld a,(V9_VBL)
         ld (vo_t),a
@@ -691,6 +705,9 @@ vo4:    ld a,(vbl_count)
         call vo_frame
         ld c,90
         call vo_phase
+        ld a,(vo_life)          ; (M1C) a new life's: its masked cells out of the cache
+        or a
+        call nz,vo_inval
         call vo_frame           ; 5. layer A's own view and the picture's table again in the V9990's blank: the same
         di                      ; picture
         ld a,17
@@ -722,6 +739,9 @@ vo4:    ld a,(vbl_count)
         ei
         ld b,3
         call vo_wait
+        ld a,(vo_life)          ; (M1C) a new life: no tune (the play's goes on)
+        or a
+        jr nz,vo9
         ld a,(st_one)           ; map 1's tune now (msx/far2.asm x_st_open: stage_tune's step 2)
         or a
         jr z,vo9
@@ -773,6 +793,373 @@ v9b_over:
         call vo_r8
         ld b,240
         jp vo_wait
+; --- (M1C) the closing shutter, the arcade's shutter_close ($2A1A, REA): from main_loop $3762 after a map's clear and from
+; player_restart $3D78 at a continue; never at the game's end. MAME (build/archive/m1c/m1c.md) shows the same rows at both,
+; over the picture shown, frozen (no open row changes): the arcade's rows (its 240; layout A's window shows 28-239 as lines
+; 0-211) a frame each: the top's even rows from 0 and the bottom's odd from 239, 2 a side a frame (30 frames), then 119 and
+; 120, then the top's odd from 1 and the bottom's even from 238, 2 a side (29 frames), then 117 and 122: 61 frames, then all
+; black. The round's end: the first rows at its $30's frame (MAME 3330, the $30 3331); a continue: the first rows 3 frames
+; after its $30 (1404, 1407), black 14 frames, the opening's $30 (1481) and the opening (v9b_lopen). Here layer A shows D:
+; its picture composed into D first (vo_comp: map 1's layer A has no object, its scenes all (c)), switched in a blank with
+; each shown sprite on a masked cell, a whole copy: the same picture. Each row closed: D's line black (pixel 1) and that line
+; of each masked cell clear. The bands run through it (each line in its colours, as the opening's since C2).
+v9b_eclose:                     ; (msx/far2.asm x_flow_go, map 1's end) the rows, the $30 with the first
+        xor a
+        jr vcl0
+v9b_lclose:                     ; (msx/cold_far.asm sd_life: its $30 here) the rows 3 frames after it, then the display
+        ld a,3                  ; off and held (V9_HOLD: bit 7 and vbl_count's 7 bits at the end) till the new life's picture
+vcl0:   ld (vcl_m),a
+        ld a,(V9_VBL)
+        ld (vo_t0),a
+        ld a,(vbl_count)        ; the last picture shown (its upload done), 60 frames at most
+        ld c,a
+        ld b,60
+vcl1:   ld a,(VO_RDY)
+        or a
+        jr z,vcl2
+        ld a,(vbl_count)
+        cp c
+        jr z,vcl1
+        ld c,a
+        djnz vcl1
+vcl2:   ld hl,VO_D              ; D: layer A's picture (not shown yet), its names on rows 0-26 (free in play)
+        ld (vo_cd),hl
+        call vo_comp
+        call vo_bnam
+        ld a,2                  ; every shown sprite on a masked cell (any cell not in the table), a whole copy
+        call vo_umap
+        call vo_mprep
+        call vo_mfull
+        call vo_frame           ; in the V9990's blank: layer A on D, the table on the masked cells
+        di
+        call vo_ra0
+        ei
+        call vo_msat
+        ld a,(vcl_m)            ; a new life: its $30 now (sd_life's, once the shutter is ready), the rows 3 frames after
+        or a                    ; it (MAME: 1404, 1407; the sound goes out at the next VBL)
+        jr z,vcl4
+        ld a,030h
+        call sfx
+        ld b,2
+vcl3:   push bc
+        call vo_frame
+        pop bc
+        djnz vcl3
+vcl4:   xor a
+        ld (vcl_k),a
+vcl5:   call vo_frame
+        ld a,(vcl_k)
+        cp 30
+        jr c,vcl_a
+        jr z,vcl_c
+        cp 60
+        jr z,vcl_l
+        sub 31                  ; the top's odd rows from 1, the bottom's even from 238
+        add a,a
+        add a,a
+        ld c,a
+        inc a
+        call vo_shr
+        ld a,c
+        add a,3
+        call vo_shr
+        ld a,238
+        sub c
+        call vo_shr
+        ld a,236
+        sub c
+        jr vcl_e
+vcl_a:  add a,a                 ; the top's even rows from 0, the bottom's odd from 239
+        add a,a
+        ld c,a
+        call vo_shr
+        ld a,c
+        add a,2
+        call vo_shr
+        ld a,239
+        sub c
+        call vo_shr
+        ld a,237
+        sub c
+        jr vcl_e
+vcl_c:  ld a,119
+        call vo_shr
+        ld a,120
+        jr vcl_e
+vcl_l:  ld a,117
+        call vo_shr
+        ld a,122
+vcl_e:  call vo_shr
+        ld a,(vcl_k)            ; the round's end: its $30 with the first rows
+        ld c,a
+        ld a,(vcl_m)
+        or c
+        jr nz,vcl6
+        ld a,030h
+        call sfx
+vcl6:   ld hl,vcl_k
+        inc (hl)
+        ld a,(hl)
+        cp 61
+        jr c,vcl5
+        ld a,(vcl_m)
+        or a
+        jr nz,vcl7
+        ld (VO_SPL),a           ; (COLQ empty again) the round's end: black till x_flow_go's restart
+        ret
+vcl7:   ld a,(vbl_count)        ; a new life: its end's frame; the masked cells out of the cache, COLQ empty again
+        ld (vo_t0),a
+        call vo_inval
+        xor a
+        ld (VO_SPL),a
+        call vo_frame           ; the display off (black, the backdrop black), held: no line's work, and the next picture's
+        di                      ; upload leaves it off (msx/v9k/v9r.asm v9_irq); msx/game.asm then runs v9b_lopen
+        ld a,8
+        out (064h),a
+        ld a,002h
+        out (063h),a
+        ld a,15
+        out (064h),a
+        ld a,VO_BLACK
+        out (063h),a
+        ld (v9_r8-1),a          ; (v9_r15: the play's backdrop again at its first upload after the opening)
+        ld a,(vo_t0)
+        or 80h
+        ld (V9_HOLD),a
+        ei
+        jp vo_store             ; the store's rows under D back: the new life's cells come from there
+vo_shr:                         ; (M1C) A = an arcade row (0-239) closed: the window's line A - 28 (none above it); C kept
+        sub 28
+        ret c
+        push bc
+        call vo_shut
+        pop bc
+        ret
+vo_shut:                        ; (M1C) A = a display line closed: D's line black (LMMV pixel 1), then that line of each
+        ld (vo_y),a             ; listed sprite's masked cell clear (LMMV 0); vo_copy's reverse
+        call vo_cb0
+        ld a,(vo_y)
+        ld l,a
+        ld h,VO_D/256
+        ld (vo_cb+6),hl         ; DY
+        ld a,1
+        ld (vo_cb+9),a          ; NX 256
+        ld (vo_cb+10),a         ; NY 1
+        ld hl,VO_ONE
+        ld (vo_cb+16),hl        ; FC
+        ld a,20h
+        call vo_go
+        ld hl,VO_SPL
+        ld a,(hl)
+        or a
+        ret z
+        ld b,a
+        inc hl
+vsh1:   push bc
+        push hl
+        ld a,(vo_y)             ; its line on this one: y - (Y + 1), 0-15
+        sub (hl)
+        dec a
+        cp 16
+        jr nc,vsh2
+        ld c,a
+        inc hl
+        ld a,(hl)               ; its cell, its masked cell (its own: none found, shown whole)
+        inc hl
+        cp (hl)
+        jr z,vsh2
+        ld a,(hl)
+        push af
+        call vo_cb0
+        pop af
+        call vo_cxy
+        ld (vo_cb+4),hl         ; DX, DY
+        ld (vo_cb+6),de
+        ld a,16
+        ld (vo_cb+8),a          ; NX 16
+        ld a,1
+        ld (vo_cb+10),a         ; NY 1
+        ld a,20h                ; LMMV, FC 0
+        call vo_go
+vsh2:   pop hl
+        inc hl
+        inc hl
+        inc hl
+        pop bc
+        djnz vsh1
+        ret
+vo_mfull:                       ; (M1C) each listed sprite's masked cell its whole cell (LMMM 16 x 16): the same picture
+        ld hl,VO_SPL
+        ld a,(hl)
+        or a
+        ret z
+        ld b,a
+        inc hl
+vmf1:   push bc
+        push hl
+        inc hl
+        ld a,(hl)               ; its cell
+        inc hl
+        ld b,(hl)               ; its masked cell
+        cp b
+        jr z,vmf2
+        push bc
+        push af
+        call vo_cb0
+        pop af
+        ld c,0
+        call vo_cxy
+        ld (vo_cb),hl           ; SX, SY
+        ld (vo_cb+2),de
+        pop bc
+        ld a,b
+        ld c,0
+        call vo_cxy
+        ld (vo_cb+4),hl         ; DX, DY
+        ld (vo_cb+6),de
+        ld a,16
+        ld (vo_cb+8),a          ; NX, NY 16
+        ld (vo_cb+10),a
+        ld a,40h
+        call vo_go
+vmf2:   pop hl
+        inc hl
+        inc hl
+        inc hl
+        pop bc
+        djnz vmf1
+        ret
+vo_inval:                       ; (M1C) the listed masked cells out of the cache (msx/v9k/v9r.asm slot_of: SLOTKEY, KEYMAP):
+        ld hl,VO_SPL            ; their keys sent again when next wanted
+        ld a,(hl)
+        or a
+        ret z
+        ld b,a
+        inc hl
+vin1:   push bc
+        inc hl
+        ld a,(hl)               ; its cell
+        inc hl
+        cp (hl)
+        ld a,(hl)               ; its masked cell
+        inc hl
+        push hl
+        jr z,vin2
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld de,SLOTKEY
+        add hl,de
+        ld e,(hl)
+        ld (hl),0FFh
+        inc hl
+        ld d,(hl)
+        ld (hl),0FFh
+        ld a,d
+        inc a
+        jr z,vin2
+        ld hl,KEYMAP
+        add hl,de
+        ld (hl),0
+vin2:   pop hl
+        pop bc
+        djnz vin1
+        ret
+vo_bnam:                        ; (M1C) vo_bmap's names only: layer A's name rows 0-26 on D (row r, column c: VO_DPAT + 32 r
+        ld a,7                  ; + c)
+        ld de,0C000h
+        ld hl,VO_DPAT
+        ld b,V9_NROWS
+vbn1:   push bc
+        push af
+        call vo_wadr
+        ld bc,32*256+060h
+vbn2:   out (c),l
+        out (c),h
+        inc l
+        djnz vbn2
+        ld a,l
+        or a
+        jr nz,vbn3
+        inc h
+vbn3:   ld a,e
+        add a,128
+        ld e,a
+        jr nc,vbn4
+        inc d
+vbn4:   pop af
+        pop bc
+        djnz vbn1
+        ret
+; --- (M1C) a new life's opening, the arcade's after a continue (player_restart $3D78: shutter_open; MAME: black 1467-1482,
+; its $30 at 1481, the rows from 1483 as the round's): msx/game.asm after the new life's first picture (V9_HOLD from
+; v9b_lclose: the display off). v9b_open's steps without READY?: the $30 14 frames after the closing's end, then its shutter.
+v9b_lopen:
+        ld a,(vbl_count)        ; 1. the picture's upload (the display off), 60 frames at most
+        ld c,a
+        ld b,60
+vlo1:   ld a,(VO_RDY)
+        or a
+        jr z,vlo2
+        ld a,(vbl_count)
+        cp c
+        jr z,vlo1
+        ld c,a
+        djnz vlo1
+vlo2:   ld a,(V9_HOLD)          ; the closing's end
+        and 7Fh
+        ld (vo_t0),a
+        ld a,1
+        ld (vo_life),a
+        di                      ; 2. as v9b_open's: the V9990's interrupts off, R#17-R#25 kept, layer A on D
+        ld a,9
+        out (064h),a
+        xor a
+        out (063h),a
+        ld a,7
+        out (066h),a
+        ld hl,vo_rgk
+        ld de,vo_rg
+        ld bc,9
+        ldir
+        ld hl,(nxreg)
+        ld (vo_rg+2),hl
+        ld hl,(nxreg+2)
+        ld (vo_rg+6),hl
+        call vo_ra0
+        ei
+        ld a,2                  ; any cell not in the table (vo_inval at the end)
+        call vo_umap
+        call vo_bmap            ; D black, every sprite hidden
+        ld b,082h               ; the display on: black
+        call vo_r8
+        ld hl,VO_C
+        ld (vo_cd),hl
+        call vo_comp
+        call vo_mprep
+        call vo_msat            ; the table on the masked cells (blank)
+        di                      ; the hold off, IEV and IEH (C2): the bands
+        xor a
+        ld (V9_HOLD),a
+        ld a,7
+        out (066h),a
+        ld a,9
+        out (064h),a
+        ld a,3
+        out (063h),a
+        ei
+        ld e,20                 ; the $30 14 frames after the closing's end (20 frames at most)
+vlo3:   ld a,(vbl_count)
+        ld hl,vo_t0
+        sub (hl)
+        and 7Fh
+        cp 14
+        jp nc,vo_sh0
+        ld b,1
+        call vo_wait
+        dec e
+        jr nz,vlo3
+        jp vo_sh0
 vo_rdy: db 4,24,11, 0,15,4      ; READY?'s green and edge (5 bits: MAME's 34, 195, 90 and 0, 123, 34)
 vo_rgk: db V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_YB&255,V9_SCROLL_YB/256,0,0, 0Ch
                                 ; (TM1) R#17-R#25 as msx/v9k/v9r.asm rg_p1 (the x scrolls from nxreg at v9b_open)
@@ -1478,7 +1865,7 @@ vcm7a:  ld (vo_cb+2),de
         ld a,(vo_r)             ; DY = C's + 8 r - 4 (row 0: its lines 4-7 at 0), NY 8 (4)
         or a
         ld b,4
-        ld hl,VO_C
+        ld hl,(vo_cd)           ; (M1C) C's or D's first line
         jr z,vcm7b
         add a,a
         add a,a
@@ -1542,6 +1929,9 @@ vum2:   ld e,(hl)
         inc hl
         inc hl
         djnz vum2
+        ld a,c                  ; (M1C) 2: the cache's cells with a key free too (the closing shutter's:
+        cp 2                    ; vo_inval after it, or a restart)
+        ret z
         ld hl,VO_USE
         ld de,SLOTKEY+1
         ld b,V9_HUD_SLOT0
@@ -1822,7 +2212,7 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
                                 ; (M17) v9k.inc (map 1's renderer data: the HUD's glyphs and blocks) is included at the top (F16)
         include "v9ram.inc"     ; (K3v) the renderer's RAM
         include "v9hud.asm"     ; (K3v) the HUD's part of each picture (moved from the renderer's RAM)
-        include "v9gate.asm"    ; (K4f) the crowd gate: the next enemy waits out of the window until there is room
+                                ; (M1C) msx/v9k/v9gate.asm, the crowd gate, is in FAR24 (msx/far24.asm): room here for the closing shutter
 
 ; --- (TM2C, 2026-12-02) v9_init and tiny9990's palette rule, at the code's end so that nothing before it moves.
 ; tiny9990 (buppu3's FPGA V9990, on the first tester's board) also writes each palette write's data into the entry of

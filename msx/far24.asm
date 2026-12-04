@@ -13,6 +13,16 @@ j_fc_nospr24: jp x_fc_nospr     ; (HF1: msx/far2.asm fx_nospr) no sprite shown, 
 j_pc_mask24: jp x_pc_mask      ; (TRX1, FAR7's x_pc_mask through p1_r8) map 3's stair flights on the R800
 j_pc_init24: jp x_pc_init      ;   (FAR7's x_pc_init) no set holds masks; P1_RAM's code (msx/pieces_r8.asm)
         endif
+        if V9K                  ; (M1C) the crowd gate (msx/v9k/v9gate.asm, K4f), moved here from FAR30 (its code unchanged):
+        if PC_R8MAPS == 0       ; its entries at FAR_AT+15 on (msx/equ.inc g_gatef ...)
+        ds 6,0C9h
+        endif
+j_g_gatef:  jp v9g_gate        ; FAR_AT+15 (msx/enemies.asm g_hook)
+j_g_moref:  jp v9g_more        ; FAR_AT+18 (msx/frame.asm tk_more)
+j_g_edinf:  jp v9g_edin        ; FAR_AT+21 (msx/ed209.asm et_come)
+j_g_bikef:  jp v9g_bike        ; FAR_AT+24 (msx/enemies.asm sq_bike)
+j_g_fullf:  jp v9g_full        ; FAR_AT+27 (msx/enemies.asm spq)
+        endif
 
 ; (F7t2b) The shutter over the sprites shown, as the arcade's. shutter_close ($2A1A, REA) sets frame_ready ($FF8006)
 ; without sprites_build, so the VBL's DMA shows the last tick's sprite RAM through the closing: MAME (build/f7t2b, map
@@ -252,4 +262,11 @@ fns1:
         endif
         if $ > 0B800h
         error "msx/far24.asm: code at B800h on (the MSX Pico+ rule)"
+        endif
+
+        if V9K                  ; (M1C) the crowd gate, from FAR30 (msx/v9k/v9boot.asm had it)
+        include "v9k.inc"       ; (map 1's renderer data and equates, as FAR30 has them)
+V9_MARK:   equ 3FF0h            ; (msx/v9k/v9boot.asm's)
+        include "v9k/v9ram.inc"
+        include "v9k/v9gate.asm"
         endif

@@ -51,8 +51,14 @@ sd1:
         ld (r_body),a
         ret
 sd_life:
+        if V9K                  ; (M1C) the arcade's closing shutter at a continue (player_restart $3D78: shutter_close
+        ld a,FAR30_BANK         ; $2A1A) over the death's last picture: its $30 (this one) once the shutter is ready, the
+        ld hl,FAR_AT+45         ; rows 3 frames after it; the display then held black till the new life's first picture,
+        call fx_far             ; which msx/game.asm opens (msx/v9k/v9boot.asm v9b_lclose, v9b_lopen)
+        else
         ld a,030h
         call sfx
+        endif
         call time_init          ; a new life: the stage's time again (player_restart $3D78), full energy,
         ld a,(r_emax)           ; INVUL ticks without losses; his place, his gun and the stage as they
         ld (r_energy),a         ; were (player_vars $3A74: state 0, aim right; the energy: its maximum, UX1b)

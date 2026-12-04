@@ -1299,7 +1299,7 @@ sp_l88:
         if V9K                  ; (K4i, K4k) the crowd gate's map: the street's queue full (sq_push would drop its oldest
         push bc                 ; waiting enemy: no character left out), the record waits apart and the spawner goes on
         push hl                 ; with the next records (msx/v9k/v9gate.asm v9g_full: K4j's sp_idx back one held every
-        ld a,FAR30_BANK         ; queue's records, record 45 182 ticks late); one apart already: read again next tick
+        ld a,FAR24_BANK         ; queue's records, record 45 182 ticks late); one apart already: read again next tick
         ld hl,g_fullf           ; (C, the queue, kept for sq_push: fx_far spends BC)
         call fx_far
         pop hl
@@ -1320,7 +1320,7 @@ sq_bike:                        ; (K4i) the bike's record: on the crowd gate's m
         or a
         jr z,sqb0
         push hl
-        ld a,FAR30_BANK
+        ld a,FAR24_BANK
         ld hl,g_bikef
         call fx_far
         pop hl
@@ -1615,7 +1615,7 @@ g_spw:                          ; (K4f) en_update: the logic's tick counted (the
 g_hook:                         ; (K4f) spt_q, C = the queue, HL -> it (non-empty): CY its head may come now (BC, HL kept)
         push hl
         push bc
-        ld a,FAR30_BANK
+        ld a,FAR24_BANK
         ld hl,g_gatef
         call fx_far
         pop bc
