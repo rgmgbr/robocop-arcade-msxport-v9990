@@ -8,9 +8,8 @@
         org FAR_AT
 j_front:     jp x_front
 j_map_end_far: jp x_map_end    ; (the tick: a map without its boss yet, msx/frame.asm map_end)
-        if CHEAT
-j_cheat_keys: jp x_cheat_keys   ; (a cheat build: tools/mkrom.py --cheat)
-        endif
+                                ; (M1G) no cheat slot here: every cheat build's F5 and F4 are FAR19's (msx/far19.asm,
+                                ; msx/cheatkeys.inc): the slot's 3 bytes and a ret put the full bank 4 bytes over
 
 ; --- helpers
 fx_vbl:                         ; the next VBL (the interrupt routine counts them); the V9938's bands
@@ -1890,11 +1889,3 @@ x_map_end:
         ld (h_e),a
         ret
 
-        if CHEAT
-        if TAG == 0
-        include "cheatkeys.inc"  ; (K4i) a cheat build's F5 and F4; a tagged cheat build has them in FAR19
-        else
-x_cheat_keys:
-        ret
-        endif
-        endif

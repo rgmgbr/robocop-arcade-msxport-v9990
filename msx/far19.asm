@@ -27,6 +27,10 @@ j_tb_isr19:   jp x_tb_isr       ; (TRB1: msx/isrfar.asm x_isr_copy through fx_fa
         if TAG
 j_gk_far19:   jp x_gk19         ; (FIX28b: msx/input.asm lab_keys, the bank at A000h kept) a test build's keys (MAG4: x_gk19)
 j_bk_far19:   jp x_boss_key     ; (M6d: msx/hud.asm hud_update through fx_far) a test build's key 4, the ENEMY bar
+        else
+        if CHEAT                ; (M1G: msx/input.asm lab_keys, gk_far19's slot) an untagged cheat build's F5 and F4
+j_gk_far19:   jp x_cheat_keys   ; (msx/cheatkeys.inc below: FAR3 had no room for them)
+        endif
         endif
         include "cold_far.asm"  ; (room r2; FAR4's until ROOM1)
         include "pvload_far.asm" ; (F7b, b4f, F7d; FAR10's until ROOM1)
@@ -124,5 +128,5 @@ x_boss_key:                       ; a test build: key 4 shows ENEMY (a boss of 6
         endif
 
         if CHEAT
-        include "cheatkeys.inc" ; (K4i) the tagged cheat build's F5 and F4 (msx/far3.asm's until TM2D filled FAR3)
+        include "cheatkeys.inc" ; (K4i) the cheat builds' F5 and F4 (msx/far3.asm's until TM2D filled FAR3; M1G: untagged too)
         endif
