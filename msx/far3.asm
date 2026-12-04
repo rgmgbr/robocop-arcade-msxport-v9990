@@ -434,6 +434,10 @@ fc_go1:
         jp nz,fr_go
         ld hl,title_pal
         call fs_pal
+        if V9K                  ; (TM3O) the VBL the film ended at: the countdown counts from it (P1's fill and copy
+        ld a,(vbl_count)        ; below hold the CPU past the next VBL in openMSX; B1's ended before it)
+        ld (STY_T0),a
+        endif
         ld a,01Fh               ; (the title's page)
         ld (FR_R2),a
         ld de,256               ; (page 1 black again meanwhile)
@@ -441,7 +445,17 @@ fc_go1:
         call fx_hmmv
         call lg_prep            ; (page 1: the logo alone, for the arcade's 1876)
         ld hl,1876-FILM_END     ; (the arcade's title with its texts till its frame 1876; its entrance in
-        ld (STY_T0),hl          ; the film)
+        if V9K                  ; the film)
+        ld a,(STY_T0)           ; (TM3O) less the VBLs since the film's end
+        ld b,a
+        ld a,(vbl_count)
+        sub b
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de
+        endif
+        ld (STY_T0),hl
 fr_loop:
         ld b,1
         call fr_wait
@@ -1293,6 +1307,7 @@ fs_pal:                         ; HL -> 32 palette bytes
         if V9K
         v_wait                  ; (TM3H) fs_dark's clear ended before any colour shows
         endif
+fs_paln:                        ; (TM3O) the film's (no wait: its commands run into hidden pages over several VBLs)
         di
         xor a
         v_oc
@@ -1400,7 +1415,7 @@ ffm1:
 ffm2:
         dec a
         jr nz,ffm3
-        call fs_pal
+        call fs_paln
         jr ffm0
 ffm3:
         dec a
@@ -1633,8 +1648,13 @@ flg1:
         ret nz
         ld hl,pd_pal            ; (COMMAND.COM's palette: the logo's entries black at once, then page 1
         call fs_pal             ; black under it)
+        if V9K                  ; (TM3O) the logo's lines 36-91 alone, the rest of page 1 black since lg_prep: P1's fill
+        ld de,256+36            ; of the page held the CPU past the next VBL in openMSX, B1's ended before it
+        ld bc,56*256+000h
+        else
         ld de,256
         ld bc,212*256+000h
+        endif
         call fx_hmmv
         v_wait
         xor a
