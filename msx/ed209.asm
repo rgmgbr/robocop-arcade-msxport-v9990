@@ -171,7 +171,7 @@ etc0:
         ld a,(ed_cnt)           ; waits, the count held at 15, while its picture and shells would put a line of the window
         cp 15                   ; over 16 with what is there (msx/v9k/v9gate.asm v9g_edin: G_EDIN ticks at most, counted
         jr nz,etc1              ; in g_edin, 0 at the round's opening); it never waits for a queue (the arcade's time)
-        ld a,FAR30_BANK
+        ld a,FAR24_BANK
         ld hl,g_edinf
         call fx_far
         ret nc

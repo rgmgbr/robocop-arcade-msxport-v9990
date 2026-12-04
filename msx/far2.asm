@@ -256,6 +256,9 @@ x_flow_go:
         ld hl,bt_over
         jp kb_map
 xfg_v0:
+        ld a,FAR30_BANK         ; (M1C) map 1's end: the arcade's closing shutter with its $30 over the cleared scene
+        ld hl,FAR_AT+42         ; (main_loop $3762's shutter_close $2A1A: msx/v9k/v9boot.asm v9b_eclose), then as before
+        call fx_far
         di                      ; (K3c, K3d) the V9990 test ROM: map 1 again after its end or a game over (msx/rsclr_far.asm:
         ld a,9                  ; a new game's round 1), through fx_restart_m's shutdown (the sound, the V9958's line
         out (064h),a            ; interrupt, IM 1). K3d: K3c jumped to restart in IM 2 with the V9990's interrupts on; the

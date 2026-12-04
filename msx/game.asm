@@ -185,6 +185,17 @@ mn_tk:
         jr mn_tk
 mn_pic:
         call picture
+        if V9K                  ; (M1C) a new life's closing (msx/cold_far.asm sd_life) left the display off and held: the
+        ld a,(V9_HOLD)          ; opening over this picture (msx/v9k/v9boot.asm v9b_lopen), the pace from its end
+        or a
+        jr z,mn_lo
+        ld a,FAR30_BANK
+        ld hl,FAR_AT+48
+        call fx_far
+        ld a,(V9_VBL)
+        ld (last_tick),a
+mn_lo:
+        endif
         ld a,(flow)             ; the stage's end or the game's (msx/far2.asm: back to restart)
         or a
         jr z,main
