@@ -2,9 +2,9 @@ ROBOCOP V9990 PROBE (PR4) - instructions for testers
 =====================================================
 
 What it is
-  A small test ROM (16 KiB, no mapper) that comes with test ROM 28, for an MSX turbo R with a V9990 board at
+  A small test ROM (16 KiB, no mapper) that comes with test ROM 31, for an MSX turbo R with a V9990 board at
   I/O 60h-6Fh (a GFX9000, a PowerGraph or another compatible board, chip or FPGA) and, if you have one, an
-  OPL4 cartridge (MoonSound or compatible). It starts the V9990 and the OPL4 exactly as test ROM 28 does,
+  OPL4 cartridge (MoonSound or compatible). It starts the V9990 and the OPL4 exactly as test ROM 31 does,
   then checks the things your reports on test ROM 20 left open: whether the board has Yamaha's chip or an
   FPGA, the V9990's memory, the colour changes the game makes during the picture, and the game's back layer.
   It is not the game. It writes nothing to disks or flash memory, and needs no key or joystick.
@@ -28,7 +28,8 @@ What to do
        The black gaps and the black border must stay clean: any dot, dash, sparkle or flicker on the black,
        or a stripe that changes colour inside its band, is exactly what we are looking for. A video shows
        it best.
-     PICTURE 2 (LAYER B, set-up a, as test ROM 28) and PICTURE 3 (LAYER B, set-up b, as test ROMs 20-27):
+     PICTURE 2 (LAYER B, set-up a, as test ROM 31) and PICTURE 3 (LAYER B, set-up b, as test ROM 20):
+       (the turbo R's screen calls set-up a "test ROM 28": test ROMs 28 to 31 set layer B up the same way)
        a grid of small tiles. 22 rows with a yellow top line (the game's back layer): the first 8 rows red,
        the next 8 green, the last 6 blue, each tile with white and grey bits; below them 4 rows with cyan
        lines (the front layer): red, green, blue, blue. Pictures 2 and 3 should look exactly the same.

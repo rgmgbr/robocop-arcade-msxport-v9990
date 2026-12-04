@@ -3172,3 +3172,28 @@ film read from 62.213 to 82.321 s, then nothing to 96.0 s, where the front still
 alone: the refusal text at 9 s, identical to TM3L's.
 
 **7. Test ROM 31: built.** The fresh clone SP/tm3p_fresh (`git clone -b tm3p`, arcade/robocop.zip copied): make rom, make rom TAG=31 and make test (OK (skipped=16)) pass; its ROM's SHA-256 ba741212b2d0bb276c4f1f206148c5ca92d12480b25a7b4df4be6c66e307cb7a equals the clone's build (TM3O's ba741212). On screen: the HUD shows 31 above the lives (N1's play dump at tick 30; test ROM 30's walk shows 30 there), the turbo R's own screen "ROBOCOP V9K TEST31" (noms2's end). The 4 files, in SP/v9k/tm3c/build/msx (tools/v9k/tm3o/mknotes.py from test ROM 30's notes as sent; the blink under "Known missing or wrong"): ROBOCOP_ARCADE_V9990_test31.ROM, ROBOCOP_ARCADE_V9990_test31.txt, ROBOCOP_ARCADE_V9990_test31_TESTERS.txt, robocop_v9990_test31.tcl.
+
+## Test ROM 31 sent and published with probe 4 (2026-12-03, the main thread)
+- **The build:** tm3p (d53e97e) merged into main as ca68263. A fresh clone of main builds the same ROM (SHA-256
+  ba741212...7cb7a); make test: 190 tests OK (16 skipped). `make probe4` gives probe 4's ROM unchanged (b5bb5489...1c83).
+- **Sent to the user,** then published on the user's order ("publique ambos no release"): one pre-release, test-31, with
+  the test ROM's four files and probe 4's two.
+- **Text fixes before publishing** (no ROM changed):
+  - probe 4's page says it comes with test ROM 31 and starts the V9990 and the OPL4 exactly as test ROM 31 does.
+    Verified: test ROM 31's start-up is test ROM 28's plus vf_pon after vb_init, which sets up the front's views and
+    starts no chip. Picture 2's set-up a is test ROM 31's; the probe's own screen still calls it test ROM 28's;
+  - the testers' page: real machines have tried test ROM 20, so this round is not their first test;
+  - the notes' last line: built from main.
+- **The files' SHA-256:**
+  - the ROM: ba741212b2d0bb276c4f1f206148c5ca92d12480b25a7b4df4be6c66e307cb7a;
+  - the notes: 898b560962232b3c7f40862549bf6fe345a562a06f72fd896d26291bed7476b9;
+  - the testers' page: bdabea3c060ca7a9debdbbd1de501e32c9682b8a082fcb659d011e60967e6596;
+  - the openMSX script: 6eda3ed350a251b25a3e959d794246755a5f944d6fd3310a8cadc0ed89345c28;
+  - probe 4's ROM: b5bb548985b5405661106401fba3436af82654d25a84ed16909c8e40aa1b1c83;
+  - probe 4's page: 88148a82998b3e0e16bc2187774435fa1c74be92598f8f05c9bf0bf17fbfe92a.
+- **Is a new probe needed?** No. This is the main thread's judgement, told to the user.
+  - Probe 4 covers what the reports on test ROM 20 left open: chip or FPGA, the VRAM, the bands, layer B and the OPL4.
+  - Test ROM 31 starts the chips as test ROM 28 does.
+  - What test ROM 31 adds, the front drawn by P1's commands, is not in the probe. The testers see it on the title and
+    the attract.
+  - A probe of P1's commands comes only if a report shows the front wrong on a board.
