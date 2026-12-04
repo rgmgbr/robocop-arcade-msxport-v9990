@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FZ1 (2026-12-04): test ROM 34's notes, testers' page and openMSX script from test ROM 33's as sent.
+"""FZ1 (2026-12-04; FZ2: "New in test ROM 34" as three points for players): test ROM 34's notes, testers' page and openMSX script from test ROM 33's as sent.
 
     mknotes34.py SRCDIR DSTDIR SHA256
 
@@ -10,13 +10,11 @@ import os, sys
 
 src, dst, sha = sys.argv[1], sys.argv[2], sys.argv[3]
 OLD_SHA = "c59bcb92f646e9d55d4fe814662043e96ed18b25361be5d127ddb98d78833c9f"
-NEW = ["the attract no longer stops at BEST PLAYERS on some V9990 boards (it stopped a few seconds in, while the ranking "
-       "was being typed). The cause: while a sound effect played, the routine that feeds it changed two bytes of the "
-       "attract's interrupt routine for a moment; where the V9990's frames run at a slightly different rate from the "
-       "turbo R's own video chip (as on an FPGA V9990), a V9990 interrupt could come in that moment, and the machine "
-       "jumped to a wrong address. That routine is no longer touched in the attract. Also, the attract's clock now goes "
-       "on from the turbo R's own video chip if the V9990's frame interrupt ever stops coming, and every wait of the "
-       "attract has a time limit, so none of them can hang."]
+NEW = ["the game no longer crashes in the front (at the high-score table, BEST PLAYERS, while its letters are typed) on "
+       "V9990 boards whose picture runs at a slightly different speed from the turbo R's own;",
+       "the cause: a sound effect's routine briefly overwrote the front's interrupt routine. The same fix covers the "
+       "other screens that had it;",
+       "the front's waits now have time limits."]
 ALSO = "new in test ROM 33, which was not published"
 
 
