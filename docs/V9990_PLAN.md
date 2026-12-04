@@ -3604,3 +3604,48 @@ Runs: SP/m1j_work. Tools: tools/v9k/m1j (jw.tcl: M1I's walks with the music's an
 - No build input changed since ebee843 (only tools), so M1I's fresh-clone build stands: 983999224504da077d15e042026d2efecfd10c34af0caa7c1866aa1d9d8b9054 (make rom TAG=32; make test rc=0).
 - tools/v9k/m1e/mknotes32.py --late-close --late-restart from MAIN/build/msx's test ROM 31 files; the 4 files in the clone's build/msx: ROBOCOP_ARCADE_V9990_test32.ROM, ROBOCOP_ARCADE_V9990_test32.txt, ROBOCOP_ARCADE_V9990_test32_TESTERS.txt, robocop_v9990_test32.tcl. The notes read once.
 - Open: the music tick's re-entry at tune starts (above), in test ROM 31 too; on a real OPL4 it may put an FM data byte in the wrong register for a moment.
+
+## SR1 (2026-12-04): the music tick's re-entry guard; test ROM 33
+
+Branch sr1 from m1c (ff8c6b4), clone SP/v9k/m1c, not pushed. Runs: SP/sr1_work. Tools: tools/v9k/sr1 (regfile.py: the music ticks and the OPL4's FM register file at the old walk's nests; mknotes33.py); the probes SP/sr1_work/sprobe.tcl (x_snd_tick's entries and returns as M1J's jC.tcl; snd_isr entered with the interrupts on, or while a tick runs).
+
+### The fix
+- msx/isr.asm snd_isr (V9K): a call while a tick runs adds one to SND_RUN and returns (`ld hl,SND_RUN / ld a,(hl) / inc (hl) / or a / ret nz`): no bank changed, no driver code run. The running call's snd_tick is now msx/sound.asm x_snd_run (j_snd_tick's target, after the tables so that no other code of the sound bank moves): x_snd_tick, then with the interrupts off `dec (SND_RUN)`; while ticks are due, `ei` and the next one; back with the interrupts off and SND_RUN 0; snd_isr then maps the banks back, now through pcm_back (the fixed code had 4 bytes free; net +1 byte there).
+- SND_RUN = CE50h (msx/ram.inc): in PCM_ISR's room (CE10h-CE51h) past its routine, which is 64 bytes in this edition (PCM_ISR_LEN 40h; msx/sound.asm now stops the build if the routine reaches SND_RUN), under OM_RAM (CE52h). Restart's clear (C000h-F37Fh, msx/rsclr_far.asm) zeroes it at power-on; nothing else refers to it. tools/ramlint.py allows it beside pcm_isr_code.
+- Cost a frame (Z80 T-states; the R800 takes fewer cycles): the guard 37, the tail through pcm_back 28 more, x_snd_run's call and test 63.
+- The callers enter with the interrupts off: iv_clock (the V9958 VBL routine: msx/isr.asm's only ei on that path is snd_isr's; pcm_vbl_go comes back through rfi_off's di), msx/v9k/v9r.asm v9_irq (di before the call), far3.asm fis2, far9.asm bis1, far13.asm nis2 (right after pcm_vbl_go). Measured: snd_isr never entered with the interrupts on (0 in every walk).
+- Other ways into the driver while a tick runs: the effects' line interrupts write only SCC channel 2 (never the music's) and no PSG or OPL4 port; a nested VBL's x_pcm_vbl writes the OPL4's wavetable (ok_cmd, ports 7Eh-7Fh, which opl_tick never writes) and the PSG (syn_tick); ok_jg and the play's sfx write only queues (mus_q, the sfx ring). Inference, not changed: with no OPL4, a VBL inside a tick could cut the SCC music's PSG pairs with syn_tick's; the walk with no OPL4 had no call inside a tick.
+- msx/equ.inc V9_TESTID 33: `make rom TAG=` sets only RAM2's digit; V9_TESTID sets the HUD's number and the turbo R's message.
+
+### The re-entry: pass
+- S33 (test ROM 33's walk, 200 s, FS-A1GT + gfx9000 + moonsound, M1J's jw.tcl with the io trace and the probes): 11262 music ticks, all at depth 1. The guard counted 12 calls (one each), at the (play, tick) where test ROM 32 nested in S32 (the same walk on 98399922 again: 12 at depth 2): the front's tick 0 twice, ticks 1, 786 and 1595 (three times) of each play.
+
+### The ticks and the commands: pass
+- 11262 music ticks on both (by play 1663, 4988, 4611 on both).
+- sndcmp.py: requests, effects and tunes 603 equal in order by (play, tick); the driver's takes 21 equal; the wavetable's commands 508 equal.
+
+### The FM: pass, the differences explained
+- fmorph.py: cut pairs S32 1 (187.440 s: bank 0's address 34h followed by A7h; play 2's last tick, the continue's tune; M1J's J33 had 3), S33 0.
+- sndcmp.py's segments (cut at the 24 tune starts): 1782 register sequences equal; the 7 segments that differ (3, 8, 9, 13, 18, 19, 23) all begin at a tune start where S32 nested; there S32 has the inner ticks' extra values (70 sequences of which S33's is a prefix, 20 others). FM data writes S32 16849 (bank 0) and 3619 (bank 1), S33 16760 and 3619.
+- The register file after the ticks (regfile.py: the writes applied as the chip takes them, the ticks paired by order): nests 2, 3, 7, 8 equal; nests 1, 4, 5, 6, 9 differ in 3-6 registers of the new tune's first step, none of them a cut pair's (nest 1: 55h, 95h, B8h, C8h; nest 4: 35h, 55h, 75h, 92h, A8h, B8h; nest 5: 55h, A8h, B8h). Inference: S32's inner tick ran inside op_cmd's set-up of the new tune and wrote them from its half-set-up state; S33's counted tick runs after the set-up. Nests 10-12 (187.4-194.3 s): from the continue's tune at play 2's end, S33's front runs 2 frames later than S32's (the commands equal by play and tick), so pairing by order compares other moments there: not checked register by register.
+
+### The logic: pass
+- tb_cmp.py: RoboCop's E020h-E03Fh identical at every tick of both plays (1595 each; the plays at 38.73 s and 122.75 s on both).
+- M1I's ana.py (tb.txt without the new lines, with the labels): the gate's decisions and counts equal (play 1: 1081 and 1845 lines). Bytes that differ: pal_base (E355h, from tick 1: a pointer into the fixed code, 1 byte higher), the VDP's queue (last_cmd, cmd_t, sp_qc, tk_n), and from tick 398 the field objects' idle-time job (fo_nj, fo_jcap, fo_cb, fo_pj, fo_si, xf_*) with BM_ON/BM_Q bytes in 8 ticks: the gate's known timing dependence (M1I). Pictures uploaded 3007 and 3005 (2990 at the same tick); 8 of 100 frame dumps differ in VRAM.
+
+### The ROM diff (romdiff.py; test ROM 32 rebuilt at ebee843 in SP/sr1_work/b32: 98399922)
+- code: snd_isr's guard (7 bytes in at 43D4h) and its tail (jp pcm_back); 557 relocated words; o1_acts (6F1Ah, now 6F1Bh), a table of words that each point 1 byte higher (romdiff reads it as small blocks).
+- far banks and ramx: relocated words only (far32 identical); far30 also the turbo R's message's two digits (2 to 3) and the HUD's last digit (6 to 7): V9_TESTID; ram2: TAG's digit (14 to 15).
+- snd: j_snd_tick's target (809Ah to 9698h, x_snd_run), x_snd_run's 12 bytes at the end, 13 relocated words.
+- The final ROM differs from the build the walks ran (44bea0d4, V9_TESTID 32) only in those 3 bytes of far30.
+
+### The front, idle, no OPL4, no V9990
+- The front from power-on (pa.tcl): PF/A33 against test ROM 32 (PF/A32, run again: M1J's dumps were gone): 2404 frames paired, 2404 identical. Pass.
+- Idle 110 s from a fresh power-on in a new openMSX process: IM 2, SP CFC1-CFC7 at its end. Pass.
+- No OPL4 (S33n, FS-A1GT + gfx9000, the walk to 140 s): play 1 from 22.69 s, GAME OVER, the front, play 2 from 106.28 s; 7789 ticks, depth 1 only. Pass.
+- No V9990 (FS-A1GT): "ROBOCOP V9990 EDITION / NO V9990 (GFX9000) FOUND AT I/O 60H. THIS EDITION NEEDS AN MSX TURBO R WITH A V9990." The refusal shows no test number (as test ROM 32's).
+- On screen: the walks ran with V9_TESTID still 32 (the turbo R showed "ROBOCOP V9K TEST32"); the final ROM holds "ROBOCOP V9K TEST33" and the HUD's digits 3 and 3 (the 3 bytes above). Not yet seen on a capture of the final ROM (the step's tool budget).
+
+### Test ROM 33
+- A fresh clone of sr1 (SP/v9k/sr1_fresh): make rom TAG=33 builds c59bcb92f646e9d55d4fe814662043e96ed18b25361be5d127ddb98d78833c9f; make test rc 0, to its end.
+- tools/v9k/sr1/mknotes33.py from test ROM 32's files in MAIN/build/msx; the 4 files in the clone's build/msx: ROBOCOP_ARCADE_V9990_test33.ROM, ROBOCOP_ARCADE_V9990_test33.txt, ROBOCOP_ARCADE_V9990_test33_TESTERS.txt, robocop_v9990_test33.tcl. The notes read once.
