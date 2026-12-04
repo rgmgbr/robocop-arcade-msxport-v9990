@@ -54,6 +54,8 @@ v9_r8:     equ VARS9+47         ; (TM3B) R#8 as last written (v9_round 02h; v9b_
         if v9_r8 != v9_r15+1
         error "msx/v9k/v9ram.inc: v9_irq reaches v9_r15 as v9_r8 - 1"
         endif
+CU_NST:    equ 086Ch            ; (M1D) cell_up's V9_NSTORE operand (msx/v9k/v9r.asm checks it): msx/v9k/v9boot.asm sets 0 from a
+                               ; new life's closing to its opening's end (the store's rows under C and D out): the CPU uploads
 V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
 cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
 car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
