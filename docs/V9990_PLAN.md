@@ -3117,3 +3117,51 @@ candidate 29612459. Runs in SP/tm3o_work (openMSX, FS-A1GT + gfx9000 + moonsound
 
 **3. Test ROM 31: not built** (the 80-call budget). To do: test ROM 30's reset run again (alone, or after a gameA run),
 the io rules on N1/io.txt, paltime's difference, then test ROM 31 (tools/v9k/tm3o/mknotes.py: blink note only).
+
+## TM3P (2026-12-03): TM3O's unfinished checks (the reset, the walks, paltime, the io rules, the OPL4, no OPL4, no V9990) all pass; test ROM 31 built from a fresh clone
+
+Branch tm3p from tm3o (1d0cae3), clone SP/v9k/tm3c; no code change. Runs in SP/tm3p_work (two openMSX lanes, FS-A1GT +
+gfx9000 + moonsound unless said, seed 41) on TM3O's build ba741212, the final build. The harness: tools/v9k/tm3p.
+
+**2. The reset: verified.** Test ROM 30's R30 again, after a gameA run (A30) in a fresh session (rsp.tcl): its events as
+R31's (START 15.000, READY 27.929, PLAY 30.374, RESET 33.000, START 48.000, READY 60.929, PLAY 62.154, END 70.000, 248
+ticks). Against TM3O's R31: 1,103 frames paired, 1,102 identical; 44.2478 s (14 pixels), the accepted bar.
+
+**3. The walks: verified** (wbp.tcl: N1, N2, PTN in a fresh session, then test ROM 30's PTN as PT30).
+- N1's S samples: the harness. The new N1, again the session's first walk, has all 399 samples (31.5-38 s included) and
+  its k4f_log.txt is byte-identical to TM3L's N1. TM3O's N1 files were damaged in the writing: io.txt has 3 interleaved
+  lines at 30.25-36.57 s (two writers on one file), tb.txt lacks play 1's R line (13 lines differ), k4f_log.txt lacks
+  21 samples (31.5-38.0 and 39.0-42.0 s). TM3O's N2 and PTN are whole.
+- The logic bytes (tb.txt, 32 bytes a tick): N1 and N2, 3,290 ticks each, identical at every tick to TM3L's N1 and N2
+  and to test ROM 30's walk (c2w/WC2); the plays start at 38.7303, 116.0636 and 193.5126 s in all. PTN's k4f_log,
+  v9r_log and v9r_res are identical to TM3L's PTN; against PT30, v9r_log and v9r_res identical, k4f_log only in 35
+  samples' SP at 9.5-38.0 s (the front and the opening, the front's code), none from the round's start.
+
+**4. Paltime: verified.**
+- Against TM3L's PTN: identical (18,823,865 bytes, as TM3K's). TM3O read its file while the walk's paltime channel was
+  still open (nothing closes it after the walk; its last buffered bytes reach the file at a flush or the session's end:
+  TM3O's file is 13 min younger than its DONE). Here the file lacked 1,113 bytes until the channel was flushed.
+- Against test ROM 30 (PT30, the same walk): power-on to 8.6 s, 198 writes, same times and values (the writer at A69F
+  for A439: moved with the front's bank); 8.6-10.0 s, 51 writes, same values, under 1 us apart; START to the round
+  (10.0-38.73 s: the front's START path, READY?, the opening window), 13,884 writes in both by the same RAM writer
+  (CA33/CA39/CA3F for CA14/CA1A/CA20, 31 bytes on), 10,125 of them 1-12 us apart and 208 positions in another order:
+  the band interrupt's latency follows the main code, the P1 front's instead of B1's; all in the blanks, and the frames
+  there match test ROM 30's (item 2's reset run, START to PLAY + 3.8 s). The round (38.7303-100.0 s): 679,029 writes,
+  identical in time and value (writers A556/A69F for A2F0/A439). 39 writes past 100.0 s only in PTN: the run's tail.
+- Drawn lines: PTN 316 writes, PT30 314, all by BPD_DE+356 at the power-on set-up (7.4446 s, 2 frames, the display
+  off) on display lines 0-5 and 260-261 in both: no write on a drawn line where test ROM 30 has none.
+
+**5. The io rules: verified** (the new N1/io.txt, no damaged line; tools/v9k/tm3j/ioch.py reads it as is): R#6 05h only
+(7 writes, the first at 7.4446 s); P#0 read twice (5.046 s, the start-up check); no P#2 access; 14,117 commands, each
+with all 21 registers.
+
+**6. The OPL4: verified.** N2 against test ROM 30's walk (WC2): 206 registers' sequences alike, 0 differ; against TM3L's
+N2: 206 alike.
+
+**7a. No OPL4, no V9990: verified** (iap.tcl). FS-A1GT + gfx9000: a session's first run never gets the forced game over
+(as TM3O found): noms played round 1 to 120 s, no fault. noms2 and noms3: READY 22.907, PLAY 25.353, OVER 37.853, GAME
+OVER 40.477, the front at 44.703 s (as TM3L's noms3); noms3's watchpoints on the film's bank selects (132-143): the
+film read from 62.213 to 82.321 s, then nothing to 96.0 s, where the front still runs (PC A012, SP CFC3, IM 2). FS-A1GT
+alone: the refusal text at 9 s, identical to TM3L's.
+
+**7. Test ROM 31: built.** The fresh clone SP/tm3p_fresh (`git clone -b tm3p`, arcade/robocop.zip copied): make rom, make rom TAG=31 and make test (OK (skipped=16)) pass; its ROM's SHA-256 ba741212b2d0bb276c4f1f206148c5ca92d12480b25a7b4df4be6c66e307cb7a equals the clone's build (TM3O's ba741212). On screen: the HUD shows 31 above the lives (N1's play dump at tick 30; test ROM 30's walk shows 30 there), the turbo R's own screen "ROBOCOP V9K TEST31" (noms2's end). The 4 files, in SP/v9k/tm3c/build/msx (tools/v9k/tm3o/mknotes.py from test ROM 30's notes as sent; the blink under "Known missing or wrong"): ROBOCOP_ARCADE_V9990_test31.ROM, ROBOCOP_ARCADE_V9990_test31.txt, ROBOCOP_ARCADE_V9990_test31_TESTERS.txt, robocop_v9990_test31.tcl.
