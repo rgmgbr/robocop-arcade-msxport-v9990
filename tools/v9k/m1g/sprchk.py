@@ -1,4 +1,4 @@
-# M1G (d): the keyless sprites (SLOTKEY FFFFh: msx/v9k/v9r.asm slot_of keys only the cache's slots 0-175; the HUD's from
+# M1G (d) (M1J: the windows may be given as arguments): the keyless sprites (SLOTKEY FFFFh: msx/v9k/v9r.asm slot_of keys only the cache's slots 0-175; the HUD's from
 # V9_HUD_SLOT0 176 alternate pairs, "the shown pair is never written"; masked cells: msx/v9k/v9boot.asm vo_cell)
 # 1. stability, outside the shutters: a slot shown in two dumps in a row keeps its 16 lines (keyless and keyed);
 # 2. the shutters' masked cells: each shown entry's 16 lines, each equal to that entry's line in the frozen picture (the
@@ -6,6 +6,9 @@
 import glob, re, sys
 R = sys.argv[1]
 W = [(46.0, 46.957, 47.994, 48.228, 49.229), (56.0, 56.905, 57.940, 58.179, 59.175)]
+# (M1J) windows from the arguments when given: sprchk.py RUN [K,S1,E1,S2,O2 ...] (the kill, the closing's $30, its last row,
+# the opening's $30, its last step), for a run whose deaths are not M1G's
+if len(sys.argv) > 2: W = [tuple(float(x) for x in a.split(',')) for a in sys.argv[2:]]
 dumps = sorted((float(re.search(r'd(\d+\.\d+)\.v9vram$', p).group(1)), p[:-6]) for p in glob.glob(R + '/d*.v9vram'))
 def rd(b): return open(b + 'v9vram', 'rb').read()
 def lines(v, s): return [v[0x30000 + (s % 16) * 8 + (s // 16) * 2048 + 128 * r:][:8] for r in range(16)]
