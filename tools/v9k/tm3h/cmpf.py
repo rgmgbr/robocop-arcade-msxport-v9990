@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """TM3H: two runs' per-frame front dumps compared (th.tcl: OUT/TAG.ev's F lines, a dump only when the frame changed).
-    cmpf.py OUT A B [SHIFT]   frames paired by time (within 6 ms; B's times less SHIFT seconds)"""
+    cmpf.py OUT A B [SHIFT]   frames paired by time (within 6 ms; B's times less SHIFT seconds)
+A and B are tags in OUT (OUT/TAG.ev, OUT/TAG/), or paths to another run's tag (DIR/TAG: DIR/TAG.ev, DIR/TAG/), so that
+two runs made in different folders compare (M1H: M1E's call failed in seq(), test ROM 31's A31 not being in OUT)."""
 import hashlib, os, sys
 from multiprocessing import Pool
 sys.path.insert(0, os.environ['SP'] + "/v9k/tm3c/tools")
 import v9990screen as V
 
 def seq(out, tag):
+    base = tag if os.sep in tag else os.path.join(out, tag)
+    if not os.path.exists(base + ".ev"):
+        sys.exit("cmpf.py: no %s.ev (a tag in OUT, or DIR/TAG for another folder's run)" % base)
     s, last = [], None
-    for line in open(os.path.join(out, tag + ".ev")):
+    for line in open(base + ".ev"):
         w = line.split()
-        if w and w[0] == "F":
-            if w[2] == "dump":
-                last = os.path.join(out, tag, w[1])
+        if len(w) >= 2 and w[0] == "F":
+            if len(w) >= 3 and w[2] == "dump":
+                last = os.path.join(base, w[1])
             s.append((float(w[1][1:]), last))
     return s
 

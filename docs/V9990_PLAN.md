@@ -3468,3 +3468,68 @@ Not done: the round's opening was not dumped, so its store restore was not compa
   change): its cheat ROM builds; `make rom TAG=31` keeps test ROM 31's ba741212.
 - The cheat ROMs, with their labels: SP/m1g_work/lab32 (ea59a63f), SP/m1g_work/lab31 (822731a4). F5 in round 1 ends
   the map on both (tools/v9k/m1g/ckeys.tcl: flow 1 at once).
+
+## M1H (2026-12-04): the last checks fail (the gate after a new life, the walks); no test ROM 32
+
+Branch m1c (clone SP/v9k/m1c, not pushed); the product build is still 5890663a (V9_TESTID 32). Runs: SP/m1h_work.
+Tools: tools/v9k/m1h; tools/v9k/tm3h/cmpf.py fixed; tools/v9k/m1e/mknotes32.py --late-restart.
+
+### The gate in FAR24 (K4m's courses): fails
+Verified (openMSX FS-A1GT/FS-A1ST + gfx9000 + moonsound; test ROM 31 ba741212 with lab31 822731a4, the branch's
+5890663a with lab32 ea59a63f read with FAR24's labels as FAR30's; tools/v9k/m1h/post.sh, SP/m1h_work/post_gate.txt):
+- Lines over 16 sprites: test ROM 31 0 in PG, PS, SP, T, L1-L3 (most 14); the branch PG 22 pictures (most 28), PS 22
+  (most 28), SP 2 (most 18), T and L1-L3 0.
+- Every over-16 picture follows a new life's opening (PG 89.76-90.81 s and 92.56-93.38 s, SP 67.20-67.24 s), display
+  lines 140-182.
+- At a new life's first tick after the closing every queued enemy comes out in that tick: PG tick 1177 (87.94 s) 9
+  (queue 0 records 33-43, queue 2 record 48), SP tick 576 (62.88 s) 9 (queue 0 records 15-24, queues 5 and 6 records
+  25, 26). Test ROM 31 at the same new life (SP) lets records 15, 16, 17, 18, 22 in one at a time (61.29-69.06 s).
+- Inference, not verified: the closing keeps its lists in LINECNT's RAM (3D00h: VO_USE, msx/v9k/v9boot.asm), so the
+  gate's first decision after it reads those instead of the last picture's line counts (the round's opening does the
+  same, but its queues start empty: v9b_open zeroes g_wt and g_ref). To try: the counts kept or rebuilt, or no gate
+  decision until a picture's counts, after v9b_lclose and v9b_lopen.
+- ED-209's first arrival: count 64 (63 ticks after the camera's end), entrance waited 0, in PG and PS on both ROMs.
+- Never came: test ROM 31 PG 9, PS 9, SP, T, L1-L3 0; the branch PG 3, PS 3 (camera 1536), SP, T, L1-L3 0: no more.
+- Pace (pictures a second, test ROM 31 first): the street 32-46 s (T) 29.82, 29.82; its end 60-72 s (T) 26.96, 27.81,
+  (PG) 29.26, 20.65; ED-209's fight 74-86 s (PG) 26.87, 26.95. PG's 60-72 s holds the branch's first new life (no
+  picture 61.22-64.57 s); the courses are keyed by time, so after the first death they are no longer test ROM 31's.
+- L1, L2 and L3 give the same numbers (seeds 45, 46, 48) on each ROM.
+
+### The walks (tm3b's tick-locked walks, 200 s; N31 test ROM 31, N32 the branch; SP/m1h_work/tb_cmp.txt): fail
+- RoboCop's bytes (E020h-E03Fh) identical through tick 1472 of each play; the new lives at ticks 888 and 1253 pause
+  the logic 3.39 s and 3.44 s, the bytes equal after them. At tick 1473 the branch sets r_next 6 (he dies; GAME OVER),
+  test ROM 31 does not (r_state 0, he walks on to tick 1595). Plays: 1595 ticks and 1488.
+- The enemies' bytes (D620h-D67Fh, E9F8h-E9FFh; logged, not compared by tb_cmp.py) differ from tick 476 (57.8 s),
+  before any closing: one object's update a tick later (the branch's 477-478 = test ROM 31's 476-477); 328 ticks
+  differ in play 1. Cause not found; inference: a gate decision a tick apart (it decides right after a picture).
+- REA (build/arcade/maincpu.bin, Ghidra): shutter_close $2A1A calls only wait_vbl1 $17BA (waits for the vblank count
+  $FF8004, clears it) and the sound command $199A ($30), between its row writes ($0100 from $FF8098 up and $FF8298
+  down, 4 a frame); no task runs in it: the arcade's logic stops during the closing, as ours.
+- The OPL4's sequences: not comparable while the walks diverge (registers 206 and 206, sequences identical 40, differ
+  166; FM0 writes 16288 and 16697, wave 137868 and 137344).
+
+### The play's restart after each opening (no code changed)
+- MAME (m1h_mame.lua: per frame the shutter's row-table writes, read_inputs' and the objects' writes): the round's
+  opening $30 at 859, rows 860-920, the first tick 921; a continue's $30 at 1481, rows 1482-1542, the first tick 1543:
+  1 frame after the last row.
+- Ours (tmH.tcl, tmH2.tcl): the round's $30 29.304 s, 62 steps to 30.354 s, vo_store 30.422 s, the first tick
+  30.886 s (0.53 s, about 32 frames, after the last step); a new life's $30 48.228 s, last row 49.229 s, vo_inval
+  49.279 s, vo_store 49.350 s, the first tick 49.804 s (0.575 s, about 34 frames). Test ROM 31's notes do not cover it:
+  mknotes32.py --late-restart adds "after the window opens, the play starts about half a second later than in the
+  arcade".
+
+### The front, idle, no OPL4, no V9990, the HUD: pass
+- The front from power-on (pa.tcl's run): test ROM 31 run again (PF31/A31) against 5890663a (PF/A32): 2404 frames
+  paired, 2404 identical. cmpf.py: a tag may be another folder's run (DIR/TAG); M1E's call failed in seq() because
+  A31 was not in OUT (TM3O's A31 dumps are gone).
+- Idle (110 s, fresh power-on, a new openMSX process): IM 2, SP CF9F-CFC5; the OPL4 playing (FM 9314, wavetable 135431
+  writes by 90 s, K4m's numbers).
+- No OPL4: GAME OVER at 37.85 s, the front running to 120 s; the second run to 80.98 s.
+- No V9990: the refusal text (s_none, no test number by design: s_ntr and s_v9k carry it). With the V9990, the turbo
+  R's own screen: "ROBOCOP V9K TEST32". The HUD shows 32 (K32_TW at 52.5 s, rendered).
+- Fresh clone of m1c (beada4e) from GitHub, make rom TAG=32 and make test: not finished at this commit
+
+### Open, so no test ROM 32
+- The gate after a new life (every queued enemy at once, up to 28 sprites on a line).
+- The walks: the enemies' tick apart from 57.8 s and RoboCop's death at tick 1473; find what moves the decision.
+- Then the courses, the walks and the OPL4's sequences again; test ROM 32 with mknotes32.py --late-close --late-restart.
