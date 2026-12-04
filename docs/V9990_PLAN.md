@@ -3533,3 +3533,39 @@ Verified (openMSX FS-A1GT/FS-A1ST + gfx9000 + moonsound; test ROM 31 ba741212 wi
 - The gate after a new life (every queued enemy at once, up to 28 sprites on a line).
 - The walks: the enemies' tick apart from 57.8 s and RoboCop's death at tick 1473; find what moves the decision.
 - Then the courses, the walks and the OPL4's sequences again; test ROM 32 with mknotes32.py --late-close --late-restart.
+
+## M1I (2026-12-04): the gate after a new life fixed; the walks' early difference explained; no test ROM 32
+
+Branch m1c (clone SP/v9k/m1c, not pushed), the fix in ebee843. Product build 983999224504da077d15e042026d2efecfd10c34af0caa7c1866aa1d9d8b9054 (V9_TESTID 32); lab build (CHEAT=1 INVULN=1) a7dd027c. Runs: SP/m1i_work. Tools: tools/v9k/m1i (gl.tcl: the tick-locked walks with every gate call logged; ana.py: two walks compared; romdiff.py: two builds part by part; oplseq.py: the OPL4's register sequences).
+
+### The gate after a new life: fixed
+Verified (tm3b's tick-locked walks, 200 s, FS-A1GT + gfx9000 + moonsound; W31 test ROM 31 ba741212, W32 5890663a, W33 98399922):
+- Test ROM 31 at the new life (play 1, tick 887, sd_life's tick): the gate reads 3D00h = the death's last picture's counts (picture 886's hash); the street's head refused. Tick 888: the picture after tick 887.
+- 5890663a: tick 887's gate calls come after v9b_lclose, inside sd_life's tick, with V9_HOLD A9h (a new life's hold, bit 7): gg_on took any hold as the round's opening and let every head in without counts (8 calls); 3D00h held VO_USE. Tick 888 (after v9b_lopen) read vs_key's code (vo_store at VS_RAM = 3D00h). M1H's inference was the second half.
+- The fix: msx/v9k/v9gate.asm gg_on lets heads in only for V9_HOLD 1-7Fh (the round's opening); msx/v9k/v9boot.asm lc_keep and lc_back keep LINECNT (256) at LC_SAVE 2F80h (GWORK and OBJB, each written before it is read) from v9b_lclose's start to its end (vcl9, after vo_inval) and from v9b_lopen's start to its end (vo9, after vo_store; the round's opening as before). The round's opening and the round end's closing unchanged: the round's first tick holds 1, then the gate reads what test ROM 31's reads (the walks' gate lines equal from tick 1).
+- W33 against W31: every gate line (verdicts, the counts g_lines reads, GWORK at g_over) equal in order in plays 1 and 2 (3634 and 3634), through both new lives (ticks 887-888, 1252-1253). RoboCop's bytes equal through both plays (1595 ticks each); 5890663a's GAME OVER at tick 1473 is gone.
+- K4m's courses (98399922; the lab build with FAR24's labels as FAR30's): lines over 16: 0 in PG, PS, SP, T, L1-L3 (most 14). SP's new life: the waiting records come one at a time with test ROM 31's waits (53, 28, 58, 40 ticks), 3.24 s later (the closing's and opening's pause). Never came: PG 9, PS 9, SP, T, L1-L3 0 (test ROM 31 the same). ED-209: 63 ticks after the camera's end, its entrance waited 0, on both. Pace (pictures a second, test ROM 31 first): T 32-46 s 29.82, 29.82; T 60-72 s 26.96, 27.36; PG 74-86 s 26.87, 27.01; PG 60-72 s holds the new life's pause: outside it 29.26, 28.75 (the courses are keyed by time: after a death they are no longer the same play).
+
+### The walks' early difference (tick 476): explained; not the gate
+- The gate's verdicts and counts at ticks 440-480 are equal (83 and 83; 42 pictures with the same counts), and so to the new life.
+- The bytes M1H took for the enemies' (D620h-D67Fh, E9F8h-E9FFh) are the play-field objects' drawing job (msx/field.asm, fojob.asm, fieldnb.asm: fo_cb, fo_jcap, fo_pj, fo_nj, xf_*, fo_si) and the crates' and explosion's state. The job issues one V9938 command per feed_step call in the idle time, so its state at a tick's sample moves with the CPU's timing.
+- The timing: the branch's ticks fall later (0.3 ms at tick 476, 16-24 ms by tick 580); the V9938's command queue (cmd_t, last_cmd) differs from tick 467, the cadence (tk_n, tk_left) from 541 and 548.
+- Its one logic effect: v9g_more (tk_more, run only between a burst's ticks, so by the cadence) calls g_join, which puts a street record waiting apart into the queue with the camera of the moment: test ROM 31 at tick 582 (camera 040Ah), the branch at tick 606 (0410h). The queues are equal after that; only that record's camera word (sp_qc+6) differs, and it stays queued to each play's end (the queue full, its head refused). The enemies' slots (en_*, sl_blk, sp_q, sp_idx) are equal in both plays.
+- No cheap way back to the old timing: the per-picture cost is msx/game.asm's V9_HOLD test after each picture (M1C's opening hook, 20 bytes), and the field job reacts to any shift.
+- The builds part by part (romdiff.py, test ROM 31's build against 98399922): far32 identical; far3-far18, far20-far23, far25-far29, far31, ramx, snd: relocated words only (the fixed code moved by game.asm's 20 bytes). code: those 20 bytes, the jr across them, the gate's call sites' bank (FAR30 to FAR24) and slots (18 to 15, 21 to 18, 30 to 24, 33 to 27), sd_life's call (3 bytes more); far: ED-209's et_come (bank, slot 27 to 21); far2: x_flow_go's call (8 bytes); far24: the gate's slots (21 bytes) and the gate (2051 bytes); far30: the gate out, the closings in. Not explained yet: far19 (4 bytes at 120; inference: M1G's change to FAR19's slot) and ram2 (1 byte at 3329, 13 to 14). The gate's code against FAR30's old code byte by byte: not done (its verdicts and counts are equal in the walks).
+
+### The OPL4's sequences: not passed
+- FM (ports C5h, C7h; each register's values in order): no write added or missing through both new lives up to 96.8 s of W33 (the closings' and openings' $30 writes no FM register). From 96.8 s (tick about 1413, after the second new life; 6.7 s of pauses by then) 1820 FM writes differ. Cause not found (not ED-209's phases: ticks 723 and 787, the same on both).
+- The wavetable (port 7Fh): cut by the 200 s run, and the sample data's blocks are logged in other run lengths.
+
+### The new life on one course (N1: tools/v9k/m1g/hG.tcl on 98399922; the kill at 46.0 s did not take, the one at 56.0 s did: life lost 56.520 s)
+- The opening: 54 steps 58.224-59.175 s (8 rows, then 4 a frame), M1G's course 2's.
+- palline: 1050 dumps, 33 with a band late; every variant matches the plan.
+- v9check: the last dumps without tiles_bad or store_bad (swap_px only); the dumps right after the opening not reviewed.
+- The io rules: R#6 05h only (3 writes), P#0 read twice (5.046 s), P#2 never, 5341 commands, all with the 21 registers. paltime: faults only on display lines 0-5 and 260-261.
+- The sprites (tools/v9k/m1e/slots.py): failed to run (it needs the real FAR30 labels: VO_D).
+
+### Not done, so no test ROM 32
+- The front from power-on (pa.tcl): run on 98399922 (SP/m1i_work/PF/A32), not compared (M1H's test ROM 31 dumps, PF31/A31, are gone). Idle 110 s: not run.
+- A fresh clone of m1c at ebee843: make rom TAG=32 builds 983999224504... (the same SHA-256); make test ran to its end: test rc=0 (/var/folders/pf/n_y9y79j6q78q37dp_bmnr100000gn/T/tmpzj4ac7s8).
+- Next: the FM difference from tick about 1413 (log the music's commands and the driver's channels on both); the gate's code byte by byte; far19's and ram2's bytes; slots.py with the real labels; the front and idle; then test ROM 32.
