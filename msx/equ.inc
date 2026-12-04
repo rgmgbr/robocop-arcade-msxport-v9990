@@ -120,7 +120,7 @@ g_edin:    equ 3FFBh           ; (K4k) the ticks ED-209's entrance has waited fo
 g_nof:     equ 3FFCh           ; (K4k) 1 while v9g_edin counts: no death's room (g_live)
 g_pv:      equ 3FFDh           ; (K4l) msx/v9k/v9gate.asm g_edadd: the line before's value (the counts as differences)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
-V9_TESTID: equ 30               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+V9_TESTID: equ 31               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
@@ -266,6 +266,7 @@ zj_new:    equ FAR_AT+15       ; (R6b) the packed pictures' jobs (msx/far15.asm 
 zj_run:    equ FAR_AT+18       ;   C = a VBL count: unpacked till vbl_count reaches it; C = streams: unpacked till no
 zj_need:   equ FAR_AT+21       ;   more are unfinished. A = the streams unfinished (tools/zxpics.py)
 zr_vram:   equ FAR_AT+24       ; (R7) a field atlas's zero-run stream into VRAM (msx/gameinit_far.asm fo_atlas)
+bk_rows:   equ FAR_AT+27       ; (TM3H, the V9990 edition) msx/far3.asm bp_rows's cursor rows with no VRAM read
 zj_id:     equ RAMX_AT-19      ; (R6b) the last job queued (zj_new; restart's clear: 0), its streams unfinished:
 ZJ_N:      equ RAMX_AT-3       ;   msx/far3.asm bp_screen's picture unpacked already
 nd_entry:  equ FAR_AT          ; msx/far13.asm's (FAR13_BANK, F13a): the ending (round 10, mode 3 via msx/far9.asm)

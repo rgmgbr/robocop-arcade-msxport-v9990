@@ -2863,3 +2863,312 @@ still in the vertical blank. V9_TESTID 30 (test ROM 29's was still 28, so its HU
     in phase. It is not a window, and the logic bytes are identical at every tick.
 - **The notes:** C2's files; the .txt's last line says that a fresh clone of main builds the same ROM. The probe stays
   probe 4.
+
+## TM3K (2026-12-03): main merged into the front in P1; the OPL4 as test ROM 30's; the blink tried with the interrupts held crashes the machine, so no test ROM 31
+
+Branch tm3k from tm3j (ae020a2), main 50f5bf7 merged (84a914a: v9b_open merged with no conflict, C2's change kept; the
+ledger main's). Clone SP/v9k/tm3c. openMSX, FS-A1GT + gfx9000 + moonsound, seed 41; the B1 draft is TM3F's build
+(50cd5a67); test ROM 30 is 989b84cc.
+
+**1. The blink: tried, crashes. The try is on branch tm3k-di (one commit on the merge, not on tm3k).**
+- The try (msx/far15.asm x_bt_entry): the interrupts off from be_vbl's count through the two cells (bt_cellni: bt_cellxy
+  without its EI), the display's switch and the tune's request. The VI (P#6 bit 0) and VR (P#5 bit 6) choose between the
+  display at once and the next VBL, and the EI comes after the request. renderlint refused a wait with an unconditional
+  jump inside x_bt_entry (it starts a new routine), so the wait counts to be_vbl + 1 or + 2. Build bcf9cf1f (V9_TESTID
+  31; make test 190 OK).
+- Verified: the display came on with VR set, and the request came before the EI with the V9958's VBL pending, as planned.
+- **Verified: the machine crashed 0.2 ms later** (tools/v9k/tm3k/cr2.tcl, every instruction from 50.1641 s). At the EI the
+  V9958 had its line interrupt (FH) and its VBL pending, and the V9990 its VI. fisr_rom took FH (pcm_fline, pcm_split),
+  nested the VBL (pcm_vbl_go, pcm_vbl), then FH again, then the VI (fv_vbl). The main program came back at 3F0Dh, and the
+  next interrupt, 15 ms later, jumped to 0000h. At the run's end: PC 0038h, IM 1, SP 2DC1h, no front frame after the
+  entry's display-on.
+- Inference: the effects' chain on the V9958 (its line interrupt and its VBL) cannot be held over a cell's drawing
+  (about 17 ms from be_vbl's count here), nor taken in that order. Holding the interrupts is ruled out; the way left is
+  P1's entry page drawn at least 2.5 ms faster, so that the cells end before the V9990's VBL.
+
+**2. The OPL4: the final build's sequences are test ROM 30's.** Traced walks of 200 s (TM3G's FINW form;
+tools/v9k/tm3j/oplreg.py):
+- the draft against itself (FINW and a second walk, D2): 206 alike;
+- the final build against itself: the session's first walk (N1) against the second and third (N2, N3): 13 differ
+  (a50-a200, 96.7-145 s); N2 against N3: 206 alike. These are the runs' differences: the first walk after a boot differs;
+- **N2 against test ROM 30's walk (C2's WC2): 206 alike.** Against the draft: 32 differ, as test ROM 30's own walk
+  against the draft (32; C1's walk against the draft: 31). That is C1's and C2's play timing (play 2 starts 84 ms and
+  play 3 283 ms later than in the draft), not the front;
+- the sound requests (tools/v9k/tm3k/pq.tcl, the walk to 125 s): the 31 music requests (mus_q) and the 286 effect
+  requests (the sfx queue) are taken at the same ticks as test ROM 30's;
+- TM3J's six registers (TM3J's build, before the merge) were not run again.
+
+**3. The checks (build bcf9cf1f, the crashing try: they hold for everything but the name entry):**
+- The frames against the draft (tools/v9k/tm3i/ti.tcl, cmpf.py): from power-on 1,003 of 1,004 identical (the accepted bar
+  at 12.8999 s); the reset 1,102 of 1,103 (the 14-pixel bar at 44.2478 s, as TM3J); after GAME OVER not concluded (the
+  forced game over came one frame earlier than in the draft's run, and the shift was not settled); the name entry
+  crashed.
+- The io trace (N1): R#6 05h only (7 writes, the first at 7.4446 s); P#0 read twice (the detection, 5.046 s); no P#2
+  access; 14,117 commands, each with all 21 registers.
+- The walk's logic bytes: identical at every tick of the 3 plays (1,595, 1,595, 100) against FINW (N1 and N2); the plays
+  start at test ROM 30's times (38.73, 116.06, 193.51 s).
+- Paltime (PTN against the draft's PTD): faults on drawn lines 316 against 314, all on lines 0-5 and 260-261 (the
+  power-on set-up, the display off), as TM3I.
+- Palline (actual palette by line): play 1's walk dumps (ticks 30-1590: the car at 30, the light at 150-300) against
+  test ROM 30's (WC2): in every dump only the HUD's test number differs (41-45 pixels, lines 0-7, x 17-23). The window
+  at round 1's start (SP/tm3k_work/O31, C2's run) was made but not compared.
+- The pace: 299 ticks in 10 s (PLAY 30.374 s, the draft's). make test: 190 tests OK.
+- Not run: idle 110 s, no OPL4, no V9990.
+
+**4. The harness (tools/v9k/tm3k/play.tcl).** C2 lifts V9_HOLD at READY?'s end, so tm2c.tcl's PLAY came 1.2 s early.
+play.tcl takes PLAY at V9_HOLD's second write of 0 after READY (the shutter's end: 30.374 s, the draft's), and pokes
+lives 1 only once: poked every 0.5 s, it let RoboCop come back for 77 s and GAMEOVER never came. tm2c.tcl's tc_next
+`after info` loop failed once at gameA's end (the PACE event's quotes): ti_cancel instead. C2's c2pt.tcl replaces the
+tm2c procs of a session: run it last or alone.
+
+**Test ROM 31: not built.** Branch tm3k holds the merge, TM3J's name entry (the blink one frame late twice) and these
+tools; the try is on tm3k-di.
+
+## TM3L (2026-12-03): the blink tried with the entry's two cells written straight to the V9990: they end before the VBL, but the entry's pictures then differ; TM3J's entry kept; no test ROM 31
+
+Branch tm3l from tm3k (a423847), clone SP/v9k/tm3c; the try on branch tm3l-fast (4560839). openMSX, FS-A1GT + gfx9000 +
+moonsound, seed 41; the B1 draft is TM3F's build (50cd5a67), its front runs TM3J's (SP/tm3j_work/F4); test ROM 30 is
+989b84cc. Runs in SP/tm3l_work; the harness in tools/v9k/tm3l.
+
+**1. The blink.**
+- **Measured** (tools/v9k/tm3l/pr.tcl on TM3K's head, run E0): the entry's 323 cells take 1.18 ms each in openMSX (the
+  layer's port 99h pairs); be_vbl is read 1.57 ms before the V9990's VBL; the two cells after it take 2.72 ms (1.26 and
+  1.47) and end 1.23 ms after that VBL; the tune's request (50.164648 s) comes after the music tick (50.163699 s).
+- **Ruled out:** a faster path for every cell. The 321 cells before be_vbl would end many frames sooner and move
+  be_vbl's frame, so the entry's first picture would move too.
+- **Tried (tm3l-fast):** bt_cellxf (msx/far15.asm). It draws bt_cellxy's cell with its rows written straight to the
+  V9990's R#0-R#2 and P#0: the layer's port writes, in its order, with the layer's R#14 kept. It is used only for
+  x_bt_entry's two cells after be_vbl. Build 56f62889 (V9_TESTID 31; run F/ne2).
+  - **Verified:** the cells end before the VBL. The V9990's VBL is at 50.163276 s, the display comes on at 50.163315 s
+    and the tune is asked at 50.163351 s; the music tick takes the request at 50.163602 s, as in the draft.
+  - **Verified:** but the entry's pictures differ from its first picture on. Against TM3K's head with the same timing
+    (E0, game over at the same 45.498 s): 158 of 182 frames differ, about 1,500 pixels each (1,516 at 50.1800 s).
+    Against the draft, aligned (see 2): 290 frames differ, 50.1966-55.0206 s.
+  - **Not located** within the budget. Inference: that count is the size of the edited row, which suggests its pens
+    6-7 (the blink's colours) rather than the two cells.
+- **Kept: TM3J's entry** (tm3l's code is tm3k's). **Verified:** its frames against the draft, aligned (F/de against
+  E0/ne0: the entry's first 182 frames, both blinks included): 180 identical. **50.2801 and 50.8475 s differ, 349
+  pixels each** (y 48-54: the edited row's blink colours, one frame late), as in TM3J.
+
+**2. The harness.**
+- **Verified:** TM3K's forced game over (tools/v9k/tm3k/play.tcl) does not always come. GAMEOVER came in 5 of 8 runs:
+  45.498 s, and 40.477 s without the OPL4. In the other 3 (n0, ne, ne1) RoboCop never died after OVER (42.874 s), and
+  in the first run without the OPL4 he never died after 37.853 s.
+- **Settled in the comparison:** the draft's runs (F4) have GAMEOVER at 45.513 s, one V9990 frame later (bt_entry at
+  49.780261 against 49.763612 s). tools/v9k/tm3h/cmpf.py's SHIFT -0.0167 pairs the draft's frames with ours one frame
+  earlier.
+- **Verified:** tm2c.tcl's tc_next `after info` loop stopped the queue again at gameA's end (the PACE event pending). In
+  the session it was replaced by ti.tcl's ti_cancel.
+
+**3. The checks.** Build 56f62889 unless said. Its fast path runs only in the name entry, so the results hold for
+tm3l's code everywhere but the entry (the code after bt_chars moved 120 bytes).
+- **The frames against the draft:**
+  - from power-on: 1,003 of 1,004 identical (the accepted bar at 12.8999 s, 14 pixels);
+  - after the reset: 1,102 of 1,103 (the 14-pixel bar at 44.2478 s);
+  - **after GAME OVER: not concluded.** gameB against the draft, aligned: 1,993 of 2,268 identical, 275 differ: 52.2005
+    s (10 pixels), then the attract at 72.23-74.39 s and 81.29-82.74 s (937 to 26,521 pixels a frame). The entry's
+    code is not run there;
+  - the name entry: see 1.
+- **The window at round 1's start** (palline, 200 frames from READY? against test ROM 30's run c2w/O30): only the HUD's
+  test number differs (62 dumps; lines 0-7, x 17-23; 3,462 pixels in all).
+- **The play:**
+  - palline at the car and the light (play 1's walk dumps, N3 against WC2): only the HUD's test number differs (45
+    pixels, lines 0-7, x 17-23) in every dump;
+  - the walks' logic bytes are identical at every tick of the 3 plays (1,595, 1,595 and 100 ticks) against the draft's
+    FINW and against WC2; the plays start at 38.73, 116.06 and 193.51 s.
+- **The OPL4:** N2 against WC2: 206 alike; N2 against N3: 206 alike. N1 (the session's first walk) against N2: 13
+  differ, as in TM3K.
+- **The io trace** (N1): R#6 05h only (7 writes, the first at 7.4446 s); P#0 read twice (5.046 s); no P#2 access;
+  14,117 commands, each with all 21 registers.
+- **Paltime** (PTN against the draft's PTD): faults on drawn lines, 316 against 314, all on lines 0-5 and 260-261 (the
+  power-on set-up, the display off), as in TM3I and TM3K.
+- **Idle:** no key for 110 s from a fresh power-on, in a new openMSX process: IM 2, SP CFC3, the front running.
+- **No OPL4:** GAME OVER at 40.477 s and the front again at 44.703 s. **No V9990:** the refusal text.
+- **The pace:** 299 ticks in 10 s (PLAY 30.374 s); 300 without the OPL4.
+- **make test:** OK (skipped=18).
+
+**Test ROM 31: not built.** The frames after GAME OVER are not concluded, and the fast path changes the entry's
+pictures. Branch tm3l holds TM3K's code (the blink one frame late twice), this ledger and the harness. The try is on
+tm3l-fast. To do:
+- locate bt_cellxf's difference, or rebuild tm3l with V9_TESTID 31 and run its entry;
+- settle gameB's attract differences (a run whose game over comes at the draft's 45.513 s, or the draft run again in
+  the same session).
+
+## TM3M (2026-12-03): after GAME OVER against test ROM 30, with the game over forced at the same tick: 273 frames still differ, so they come from the front in P1, not from the play's timing; no test ROM 31
+
+Branch tm3m from tm3l (30c1ebe), clone SP/v9k/tm3c: V9_TESTID 31 (e3335a7), nothing else in the code. Build 29612459
+(make rom TAG=31: test tag TEST31; not sent). Test ROM 30: SP/fresh30's build (989b84cc, the SHA of MAIN/build/msx's).
+openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, tools/v9k/tm3i/ti.tcl + tools/v9k/tm3k/play.tcl; gameB on lane a and
+the entry on lane b, each ROM after the other in one session (tools/v9k/tm3m/ga.tcl, gb.tcl); runs in SP/tm3m_work.
+
+**1. The harness.**
+- **Verified:** play.tcl's forced game over (lives 1, energy 0 every 0.5 s from PLAY + 12.5 s) never came with test ROM
+  30: OVER at 42.874 s, no death till the run's end at 120 s (gameB and entry alike). It waits for the game's own check
+  (msx/shots.asm r_jumpcheck), which runs in some of RoboCop's states only.
+- **Settled:** ga.tcl and gb.tcl force it at the tk_go of logic tick 360 (tm2c.tcl's tc_nt): lives 1, energy 0, and the
+  death as r_jumpcheck's rj0 starts it (r_f236 bit 6, r_next 6). tm2c.tcl's tc_next loop over `after info` is replaced by
+  ti.tcl's ti_cancel.
+- **Verified:** in the four runs OVER at 42.853899 s (tick 360), GAMEOVER at 45.433 s, BTOVER at 49.430 s; in the entry
+  runs MODE4 at 49.545383 s and x_bt_entry at 49.697 s: the same frames in both ROMs.
+
+**2. After GAME OVER against test ROM 30** (G/B30 against G/B31, cmpf.py, no shift):
+- **Verified:** 2,259 frames paired, 1,986 identical, 273 differ: 52.1170 s (10 pixels), then the attract at 72.14-74.3 s
+  (937 pixels and more) and 81.2-82.66 s (up to 7,471 pixels a frame); 61 runs in all (SP/tm3m_work/cmp_G.txt).
+- **So the draft's differences come from the front in P1, not from the play's timing:** TM3L's (275 frames: 52.2005 s,
+  72.23-74.39 s, 81.29-82.74 s, against the draft, aligned) are the same ones, 0.065-0.085 s earlier with this game over.
+- **Verified,** the front's events after GAMEOVER (416 in each run): the first divergence is at the front's start.
+  fr_title comes at 49.5875 s in the candidate against 49.6078 s. zj_end comes at 49.7369 s (vbl_count 2) against
+  49.7048 s (vbl_count 0): two frames later. bp_type then runs at the same times (from 50.3050 s).
+- **Not located** within the budget (50 tool calls): which of the P1 front's steps after a game makes the 52.1 s frame
+  and the attract's title sequence at 72.1 s and 81.2 s differ. No change made to the front.
+
+**3. The name entry** (E/e30 against E/e31, the same run form): 1,124 frames paired, 1,122 identical; 50.1966 and
+50.7641 s differ, 349 pixels each: the two accepted blink frames (TM3L's 50.2801 and 50.8475 s with its game over).
+
+**4. make test:** OK (skipped=18).
+
+**Test ROM 31: not built** (no files): the frames after GAME OVER differ from test ROM 30's in 273 frames, and their
+cause in the front in P1 is not fixed. To do:
+- locate the post-game front's difference: from x_front's epoch (49.547 s, the same in both) to zj_end (2 frames later in
+  the candidate), and the attract's title steps at 72.1 s and 81.2 s (fr_title, fs_slide, fs_pal: the .ev E lines);
+- fix it, run tools/v9k/tm3m/ga.tcl and gb.tcl again (with the same tick-360 game over), then test ROM 31.
+
+## TM3N (2026-12-03): the 273 frames after GAME OVER are the attract's own in P1, from power-on as well: the play leaves nothing behind; P1's commands in openMSX are slower than B1's (the film, the logo's static); no fix, no test ROM 31
+
+Branch tm3n from tm3m (8153d6a), clone SP/v9k/tm3c: no code change; tools/v9k/tm3n/pa.tcl (the attract from power-on
+with no key, test ROM 30 against the candidate b31, 29612459) and cmpev.py (two runs' events paired). Runs in
+SP/tm3n_work (openMSX, FS-A1GT + gfx9000 + moonsound, seed 41, lane a).
+
+**1. What the play leaves.**
+- **Verified** (the front's dumps): R#6-R#28 at the front after GAME OVER are power-on's (R#6 05h, R#8 42h then C2h,
+  R#9 01h, R#13 00h, R#15 00h, R#21 F8h, R#25 0Ch, R#26-R#28 00h); at 81.2-82.1 s layer A's page-1 view (rows 0-26,
+  columns 32-63) has no wrong name, page 1 holds the logo alone and is shown (R#20 20h) from 81.22 s.
+- **Verified:** the earlier runs never reached the film. tools/v9k/tm3i/ti.tcl's gameA presses START at 15 s (the
+  story; its dumps 10.3-28.8 s), the reset run starts a game at 48 s, and the film starts at fr_title + 21.1 s.
+
+**2. From power-on with no key** (pa.tcl: gameA's START cancelled, the dumps 29.0-46.0 s; tools/v9k/tm3h/cmpf.py):
+- **Verified:** 1,019 frames paired, 826 identical, 193 differ: the film at 32.93-35.09 s (16 runs) and the logo's
+  static at 41.99-43.47 s (44 runs). 59 of these 60 runs are TM3M's after GAME OVER one for one: 39.217 s later, the
+  same frame and pixel counts (937, 14,421, 26,521, ... 7,471). The 60th is one more static frame (43.4725 s).
+- **Verified,** the events (cmpev.py): the film's step at vbl 63 ends with fs_pal at vbl 66 in the candidate against 64
+  (32.9462 s against 32.9108 s; after GAME OVER 72.1633 against 72.1280 s); the next cycle's bp_screen comes two VBLs
+  later (47.877 s, vbl 193, against 47.844 s, 191; after GAME OVER at 87.06 s, the same).
+- **Verified,** the first run (the dumps at 10.3-28.8 s, BEST PLAYERS and PRIME DIRECTIVES): 1,096 of 1,097 identical;
+  12.8999 s differs (14 pixels), TM3L's accepted bar. Its twin after GAME OVER is the 52.117 s frame (10 pixels): both
+  at fr_title + 2.530 s.
+
+**3. The cause.**
+- **Verified** (openMSX 22, src/video/v9990/V9990CmdEngine.cc, the copy in build/archive/rh1/sources): a command's
+  rate in UC ticks (42.95 MHz) a pixel, sprites off: P1's LMMV 25 in the display area and 9 outside it or with the
+  display off, LMMM 52 and 18; B1's at 4 bits LMMV 6 and 6, LMMM 9 and 9. R#8's DISP takes effect at the next frame's
+  start.
+- **Verified** (the events): a 212-line page fill takes 23-26 ms in P1 in the film against 7.7-8.0 ms in B1. The film's
+  step at vbl 63 (pages 1 and 2 black, a 4-line copy, a 46 x 63 copy, then its palette) takes 52 ms in P1 against 17 ms,
+  so its palette comes two VBLs later. The reveal's copies of 64-127 lines take 20-40 ms in P1 against 3-7 ms, so some
+  of its page changes come a VBL later.
+- **Verified:** the bp_screen fill after GAME OVER takes 39.9 ms to zj_end against 11.6 ms at power-on, because the
+  display-on write before it takes effect at a frame start that comes during the fill after GAME OVER (the V9990's frame
+  phase at x_front) and after it at power-on. Its picture is the same (fr_pq at the same VBL in both builds).
+- **Inference:** the static one frame later comes from the title's countdown (fr_loop, a VBL at a time). After the
+  film, page 1's fill, which the logo's copy waits for (lg_prep), holds the CPU about 30 ms in P1 (8 ms in B1), so
+  the countdown starts a VBL later.
+
+**4. No fix** (none was made): the play leaves nothing that the front must undo, so the brief's fix in the front's path
+after a game has no target. The film's step at vbl 63 needs about 52 ms of P1 commands before the VBL that shows it
+(17 ms in B1): openMSX's P1 rates cannot give it. **Test ROM 31: not built** (no files). The other checks were not run
+again (no code change).
+
+**For the main thread's decision:**
+- (A) accept the P1 attract's later frames as a known difference: the film's palette and page changes one or two VBLs
+  late at its step at vbl 63 and in the reveal, and the logo's static a frame later. Nothing else differs.
+- (B) keep test ROM 30's B1 front.
+- (C) a P1-specific film and title. The countdown would be counted from the film's end (the logo's 44 runs, inference),
+  and the clears done ahead in idle frames. Even then the step at vbl 63 cannot reach the draft's VBL in openMSX
+  unless its two page fills are avoided.
+
+## TM3O (2026-12-03): the P1 attract on test ROM 30's frames (the film's slow commands into hidden pages ahead, its palettes not waiting, the countdown from the film's end, the logo's clear only its lines); test ROM 31 not built (checks unfinished within the budget)
+
+Branch tm3o from tm3n (63a9e23), clone SP/v9k/tm3c: 76a0e58 (the change, tools/v9k/tm3o's runs) and this ledger. Build
+ba741212 (make rom TAG=31; not sent): only bank 32 (the front's code) and the film's banks 139-142 differ from TM3M's
+candidate 29612459. Runs in SP/tm3o_work (openMSX, FS-A1GT + gfx9000 + moonsound, seed 41).
+
+**1. Feasible (item 3), made.**
+- tools/msxfilm.py: the silhouette's steps (1334-1352) and the reveal's (1420-1464) start their commands at the VBL from
+  which their page is hidden (the last step's VBL; 1420's 3 VBLs before it), so P1's slow copies get 2-3 frames instead
+  of 1; each page is shown at the same frame as before (05 after a wait to the step's VBL less one). At 1333 only page
+  2's lines 0-87 are cleared (the gun and its shots drew nowhere else in pages 1-2), page 1's lines 0-87 with step
+  1337's commands from 1334 (page 1 hidden since 1332): test ROM 30 showed page 2 whole with the silhouette's palette
+  at 1334, and so does P1 now.
+- msx/far3.asm (V9K): the film's palettes by fs_paln, without fs_pal's wait for the command (B1's film never waited);
+  fr_loop's countdown less the VBLs since the film's end (P1's page-1 fill held the CPU past the next VBL, B1's did not);
+  fr_logo's end clears only the logo's lines 36-91 of page 1 (the rest black since lg_prep). renderlint: fs_paln is a
+  new entry point (tools/renderlint_known.txt).
+
+**2. The checks (verified unless said).**
+- The attract from power-on with no key, dumps 10.3-50.6 s (tools/v9k/tm3o/pa.tcl, through the second bp_screen) against
+  test ROM 30: 2,404 frames paired, 2,402 identical; 12.8999 s (14 pixels) and 50.2647 s (13 pixels) differ, the
+  accepted cursor bar at bp_screen + 2.417 s in both cycles. The second bp_screen at the same VBL (191) in both.
+- After GAME OVER (ga.tcl): 2,259 paired, 2,258 identical; 52.1170 s (10 pixels), the accepted bar. Test ROM 30's
+  last 5 frames (87.41-87.48 s) have no pair: the run's tail. The bp_screen after the attract at 87.061 s in both.
+- The name entry (gb.tcl): 1,124 paired, 1,122 identical; 50.1966 and 50.7641 s (349 pixels each), the accepted blink.
+- A fresh session's first run never gets ga/gb's forced game over (e30 first: no OVER in 120 s): ga.tcl and gb.tcl now
+  start with a throwaway run (x31); B30, B31, e30 and e31 all OVER at tick 360 (42.853899 s).
+- The reset: test ROM 30's run R30 is void (it followed the throwaway 'rmeas' run in its session: 400 dumps of 1,103).
+  R31 against TM3L's draft run F/dR (the B1 front): 1,103 paired, 1,102 identical; 44.2478 s (14 pixels), the bar.
+- The walks (wb.tcl): N2's logic log identical to TM3L's N2; N1's lacks TM3L's N1's S samples at 31.5-38 s (lines
+  63-76); PTN's logic and V9990 logs identical to TM3L's PTN; its paltime.txt differs (not analysed).
+- Not verified: the io trace's rules (tools/v9k/tm3j/ioch.py does not read N1/io.txt's form); the OPL4's sequences.
+- Idle: no key for 110 s from a fresh power-on in a new openMSX process: IM 2, SP CFBF, the front running at 110 s.
+- No OPL4 (FS-A1GT + gfx9000): not finished within the budget. No V9990: not finished within the budget.
+- The pace: 299 ticks in 10 s (B31, e31). make test: OK (renderlint with fs_paln's entry).
+
+**3. Test ROM 31: not built** (the 80-call budget). To do: test ROM 30's reset run again (alone, or after a gameA run),
+the io rules on N1/io.txt, paltime's difference, then test ROM 31 (tools/v9k/tm3o/mknotes.py: blink note only).
+
+## TM3P (2026-12-03): TM3O's unfinished checks (the reset, the walks, paltime, the io rules, the OPL4, no OPL4, no V9990) all pass; test ROM 31 built from a fresh clone
+
+Branch tm3p from tm3o (1d0cae3), clone SP/v9k/tm3c; no code change. Runs in SP/tm3p_work (two openMSX lanes, FS-A1GT +
+gfx9000 + moonsound unless said, seed 41) on TM3O's build ba741212, the final build. The harness: tools/v9k/tm3p.
+
+**2. The reset: verified.** Test ROM 30's R30 again, after a gameA run (A30) in a fresh session (rsp.tcl): its events as
+R31's (START 15.000, READY 27.929, PLAY 30.374, RESET 33.000, START 48.000, READY 60.929, PLAY 62.154, END 70.000, 248
+ticks). Against TM3O's R31: 1,103 frames paired, 1,102 identical; 44.2478 s (14 pixels), the accepted bar.
+
+**3. The walks: verified** (wbp.tcl: N1, N2, PTN in a fresh session, then test ROM 30's PTN as PT30).
+- N1's S samples: the harness. The new N1, again the session's first walk, has all 399 samples (31.5-38 s included) and
+  its k4f_log.txt is byte-identical to TM3L's N1. TM3O's N1 files were damaged in the writing: io.txt has 3 interleaved
+  lines at 30.25-36.57 s (two writers on one file), tb.txt lacks play 1's R line (13 lines differ), k4f_log.txt lacks
+  21 samples (31.5-38.0 and 39.0-42.0 s). TM3O's N2 and PTN are whole.
+- The logic bytes (tb.txt, 32 bytes a tick): N1 and N2, 3,290 ticks each, identical at every tick to TM3L's N1 and N2
+  and to test ROM 30's walk (c2w/WC2); the plays start at 38.7303, 116.0636 and 193.5126 s in all. PTN's k4f_log,
+  v9r_log and v9r_res are identical to TM3L's PTN; against PT30, v9r_log and v9r_res identical, k4f_log only in 35
+  samples' SP at 9.5-38.0 s (the front and the opening, the front's code), none from the round's start.
+
+**4. Paltime: verified.**
+- Against TM3L's PTN: identical (18,823,865 bytes, as TM3K's). TM3O read its file while the walk's paltime channel was
+  still open (nothing closes it after the walk; its last buffered bytes reach the file at a flush or the session's end:
+  TM3O's file is 13 min younger than its DONE). Here the file lacked 1,113 bytes until the channel was flushed.
+- Against test ROM 30 (PT30, the same walk): power-on to 8.6 s, 198 writes, same times and values (the writer at A69F
+  for A439: moved with the front's bank); 8.6-10.0 s, 51 writes, same values, under 1 us apart; START to the round
+  (10.0-38.73 s: the front's START path, READY?, the opening window), 13,884 writes in both by the same RAM writer
+  (CA33/CA39/CA3F for CA14/CA1A/CA20, 31 bytes on), 10,125 of them 1-12 us apart and 208 positions in another order:
+  the band interrupt's latency follows the main code, the P1 front's instead of B1's; all in the blanks, and the frames
+  there match test ROM 30's (item 2's reset run, START to PLAY + 3.8 s). The round (38.7303-100.0 s): 679,029 writes,
+  identical in time and value (writers A556/A69F for A2F0/A439). 39 writes past 100.0 s only in PTN: the run's tail.
+- Drawn lines: PTN 316 writes, PT30 314, all by BPD_DE+356 at the power-on set-up (7.4446 s, 2 frames, the display
+  off) on display lines 0-5 and 260-261 in both: no write on a drawn line where test ROM 30 has none.
+
+**5. The io rules: verified** (the new N1/io.txt, no damaged line; tools/v9k/tm3j/ioch.py reads it as is): R#6 05h only
+(7 writes, the first at 7.4446 s); P#0 read twice (5.046 s, the start-up check); no P#2 access; 14,117 commands, each
+with all 21 registers.
+
+**6. The OPL4: verified.** N2 against test ROM 30's walk (WC2): 206 registers' sequences alike, 0 differ; against TM3L's
+N2: 206 alike.
+
+**7a. No OPL4, no V9990: verified** (iap.tcl). FS-A1GT + gfx9000: a session's first run never gets the forced game over
+(as TM3O found): noms played round 1 to 120 s, no fault. noms2 and noms3: READY 22.907, PLAY 25.353, OVER 37.853, GAME
+OVER 40.477, the front at 44.703 s (as TM3L's noms3); noms3's watchpoints on the film's bank selects (132-143): the
+film read from 62.213 to 82.321 s, then nothing to 96.0 s, where the front still runs (PC A012, SP CFC3, IM 2). FS-A1GT
+alone: the refusal text at 9 s, identical to TM3L's.
+
+**7. Test ROM 31: built.** The fresh clone SP/tm3p_fresh (`git clone -b tm3p`, arcade/robocop.zip copied): make rom, make rom TAG=31 and make test (OK (skipped=16)) pass; its ROM's SHA-256 ba741212b2d0bb276c4f1f206148c5ca92d12480b25a7b4df4be6c66e307cb7a equals the clone's build (TM3O's ba741212). On screen: the HUD shows 31 above the lives (N1's play dump at tick 30; test ROM 30's walk shows 30 there), the turbo R's own screen "ROBOCOP V9K TEST31" (noms2's end). The 4 files, in SP/v9k/tm3c/build/msx (tools/v9k/tm3o/mknotes.py from test ROM 30's notes as sent; the blink under "Known missing or wrong"): ROBOCOP_ARCADE_V9990_test31.ROM, ROBOCOP_ARCADE_V9990_test31.txt, ROBOCOP_ARCADE_V9990_test31_TESTERS.txt, robocop_v9990_test31.tcl.

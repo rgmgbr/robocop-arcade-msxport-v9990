@@ -102,6 +102,7 @@ entry fs_dark
 entry fs_flash
 entry fs_glyph
 entry fs_pal
+entry fs_paln
 entry fsp_step
 entry fsw_k
 entry fsw_s0
@@ -201,6 +202,7 @@ entry x_b4ld10
 entry x_b6_feed
 entry x_b6_sk
 entry x_bk_feed
+entry x_bk_rows
 entry x_bt_entry
 entry x_bud
 entry x_camv_apply

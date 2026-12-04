@@ -30,6 +30,8 @@
         jp v9g_edin             ; FAR_AT+27 (K4k: msx/equ.inc g_edinf; msx/ed209.asm et_come, ED-209's entrance)
         jp v9g_bike             ; FAR_AT+30 (K4i: msx/equ.inc g_bikef; msx/enemies.asm sq_bike, no walker dropped for the bike)
         jp v9g_full             ; FAR_AT+33 (K4k: msx/equ.inc g_fullf; msx/enemies.asm spq, the street's record apart)
+        jp v9b_fview            ; FAR_AT+36 (TM3I: msx/far3.asm x_front at its ei: the front's clock, its views; fx_far)
+        jp v9b_ftw              ; FAR_AT+39 (TM3I: x_front before fr_isr: the B1 draft's time; fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
@@ -214,6 +216,7 @@ vbgz1:   ld (hl),0
         call vb_stall           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
         ld a,1                  ; (TM3B) power-on: the V9990's soft reset first (vb_init)
         call vb_init            ; v9_init (TM2C: vb_init, at the code's end)
+        call vf_pon             ; (TM3G) the front's lasting views
         xor a                   ; (TM1) set up: the game's restarts keep it (msx/turbor.asm v9_cold, page 1's RAM copy)
         ld (v9_cold),a
         pop af
@@ -256,7 +259,7 @@ v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at
         jp map8
 
 VS_STEND: equ 3C6Ah             ; (F16) msx/v9k/v9r.asm V9_STEND: st_load's end (a word in CELLBUF, free at a set-up)
-VS_KF:    equ (512-V9_ST_Y1)/16*16      ; (F16) the store's keys under the front's pages (B1, 4 bits: layer A's lines 0-511);
+VS_KF:    equ (512-V9_ST_Y1)/16*16      ; (F16) the store's keys under the front's pages (TM3G: pages 0-1 layer A's lines 0-511);
         if (VS_KF < 16) | (VS_KF > V9_NSTORE) | (VS_KF > 16*V9_ST_R1)  ; the others keep their cells through the front
         error "msx/v9k/v9boot.asm: the store's keys under the front's pages out of range"
         endif
@@ -276,6 +279,7 @@ vb_bdark:                       ; (F16) the backdrop black: entry 17 (bank 1's e
 vb_k0:  ds 48,0                 ; (TM2D) zeros: vb_bdark's entry, v9b_fblk's 16
 
 v9b_fblk:                       ; (TM2D, msx/far3.asm x_front through fx_far, interrupts off, after fv_init) FR_DQB
+        call vf_p1              ; (TM3G) P1's registers first (the B1 draft's fv_init wrote its own 19 here)
         ld hl,FR_DQB            ; cleared (msx/v9k/v9front.asm fvp2's direct writes, msx/far3.asm fisr_rom); the
         ld b,32                 ; palette's entries 0-15 black in the V9990's vertical blank (F16: no grey backdrop, no
         xor a                   ; title in the play's colours before its own; till TM2D fv_init wrote entry 0 at once
@@ -285,7 +289,230 @@ vfb1:   ld (hl),a               ; and x_front's 32 bytes followed, mid-frame)
         ld hl,vb_k0
         ld b,48
         xor a
-        jp vb_palw
+        call vb_palw            ; (TM3I) then layer B's lines 0-511 (the V9938's pages 2-3) cleared from the vertical
+        call vf_ce              ; blank on: the draft's B1 clear came at x_front's ei, and P1's took longer. No picture
+        ld a,32                 ; waits for it: the views' commands after x_front's ei (v9b_fview) wait for its end.
+        out (064h),a            ; Nothing comes before the vertical blank's wait but the draft's work: TM3H's views'
+        ld hl,vfc_b             ; commands there made it miss the draft's blank after GAME OVER (the front one frame
+        ld bc,21*256+063h       ; late)
+        otir
+        ret
+
+; --- (TM3G) the front in P1 (TM3A #6): the display's mode stays P1 from power-on (R#6 05h, as the play's). msx/v9k/
+; v9front.asm draws the V9938's pages 0-1 into layer A's pattern lines 0-511 and pages 2-3 into layer B's (B1's VRAM:
+; v9b_fend sends the same keys again). The page shown is a view of the name tables, each a bitmap of its patterns (row
+; r, column c: the page's first pattern + 32 r + c), every scroll Y under 256 (msx/v9k/v9front.asm fv_scrq):
+; - layer A's rows 0-26: page 0 (columns 0-31; the opening's D view takes them, so each front copies them back from page
+;   2's, the same names) and page 1 (32-63, nothing else writes them); rows 27-53 (columns 0-31, the play's rows 36-53
+;   among them): blank, VF_ZA's name, copied from layer B's row 58 at each front;
+; - layer B's rows 31-57 (none of the play's): blank (columns 0-31, VF_ZB's name) and page 2 (32-63).
+; Built by VDP commands from a few names the CPU writes (no VRAM read): at power-on (vf_pon) the lasting ones, at each
+; front (vf_p1) layer A's two. A view's names are row r's name in column 0 (32 r: the CPU's) copied across, OR'ed with
+; row 0's (column c: c) copied down; page 1's those OR'ed with 400h. Blank patterns: VF_ZA, layer A's 7967 (lines
+; 1984-1991, past the store), VF_ZB, layer B's 4369 (lines 1088-1095, past its patterns), 32 zeros each at each front;
+; VF_ZB's name has 4 equal nibbles (an LMMV fills it). Pixel 0 of both layers shows the backdrop, entry 0 (R#15 0), as
+; B1's pixel 0 showed entry 0; sprites off (SPD). The interrupts stay off (x_front's, v9b_boot's).
+VF_ZA:    equ 7967
+VF_ZB:    equ 4369
+        if (VF_ZA != 01F1Fh) | (VF_ZB != 01111h)
+        error "msx/v9k/v9boot.asm: VF_ZA or VF_ZB moved"
+        endif
+vf_p1:
+        ld a,7                  ; the V9990's interrupt flags cleared (R#9 0 in the run)
+        out (066h),a
+        ld a,6
+        out (064h),a
+        ld hl,vf_rg
+        ld bc,19*256+063h
+        otir
+        ret
+; --- (TM3I) the front's clock: the turbo R's system timer (I/O E6h-E7h, 3.579545 MHz / 14: 3.911 us a tick). x_front
+; reads it at its ei (v9b_fview) and calls fr_isr at FV_W2D ticks from then (v9b_ftw): the B1 draft's time in openMSX (its
+; whole-VRAM clear, the title, the credit: 124.65-124.76 ms from its ei, at power-on, after GAME OVER and after the
+; reset), so that the front's first counted VBL and its music's start are the draft's whatever P1's commands take, as
+; long as they end by then (openMSX: about 83 ms after GAME OVER); later, at once (a wrap past 256 ms waits once more).
+; The ticks wait in STY_T0, free from x_front's ei to its fr_isr (bp_screen and the story set it later).
+FV_W2D:  equ 31836
+v9b_fview:                      ; (msx/far3.asm x_front at its ei, through fx_far) the clock from now, then the front's
+        call vb_tmr            ; views (layer A's two names) after layer B's clear (v9b_fblk)
+        ld (STY_T0),hl
+        ld hl,vfc_f
+        ld b,5
+        jr vf_run
+v9b_ftw:                        ; (x_front before fr_isr, through fx_far) till FV_W2D ticks from v9b_fview's
+        call vb_tmr
+        ld de,(STY_T0)
+        or a
+        sbc hl,de
+        ld de,FV_W2D
+        or a
+        sbc hl,de
+        jr c,v9b_ftw
+        ret
+vb_tmr:                        ; HL = the timer, read again when its high byte moved meanwhile (A spent)
+        in a,(0E7h)
+        ld h,a
+        in a,(0E6h)
+        ld l,a
+        in a,(0E7h)
+        cp h
+        jr nz,vb_tmr
+        ret
+vf_pon:                         ; (power-on, after v9_init) the lasting views: layer B's two, layer A's page 1, row 58
+        ld a,7
+        ld de,0EFC0h            ; page 2's column 0 (layer B's names 7E000h, row 31, column 32): 32 r
+        ld hl,0
+        ld b,27
+vfo1:   push bc
+        call vf_adr
+        ld a,l
+        out (060h),a
+        ld a,h
+        out (060h),a
+        ld bc,32
+        add hl,bc
+        ld a,7
+        pop bc
+        djnz vfo1
+        ld de,0FD00h            ; layer B's row 58, columns 0-31: VF_ZA's name (copied into layer A's blank view)
+        call vf_adr
+        ld hl,VF_ZA
+        call vf_row32
+        call vf_srow            ; the scratch (layer A's row 27): column c, c
+        ld hl,0
+        ld bc,32*256+060h
+vfo2:   out (c),l
+        out (c),h
+        inc l
+        djnz vfo2
+        ld hl,vfc_p
+        ld b,8
+        call vf_run             ; across, down, OR, page 1's copy
+        call vf_srow            ; the scratch: 400h
+        ld hl,0400h
+        call vf_row32
+        ld hl,vfc_q
+        ld b,3
+vf_run:                         ; B commands from HL (21 bytes each: R#32-R#52, every register), each after the last's
+vfr1:   call vf_ce              ; end; returns after the last's end
+        ld a,32
+        out (064h),a
+        push bc
+        ld bc,21*256+063h
+        otir
+        pop bc
+        djnz vfr1
+vf_ce:  push de                 ; P#5's CE polled for at most 65,536 reads
+        ld de,0
+vfc1:   in a,(065h)
+        rrca
+        jr nc,vfc2
+        dec de
+        ld a,d
+        or e
+        jr nz,vfc1
+vfc2:   pop de
+        ret
+vf_srow:                        ; the write address: layer A's names, row 27 (7CD80h), after the last command's end
+        call vf_ce
+        ld a,7
+        ld de,0CD80h
+vf_adr: push af                 ; the write address A:DE (A = bits 18-16), the interrupts as they are (off); DE + 128
+        xor a
+        out (064h),a
+        ld a,e
+        out (063h),a
+        ld a,d
+        out (063h),a
+        pop af
+        out (063h),a
+        ld a,e
+        add a,128
+        ld e,a
+        ret nc
+        inc d
+        ret
+vf_row32:                       ; 32 names HL
+        ld bc,32*256+060h
+vfr32:  out (c),l
+        out (c),h
+        djnz vfr32
+        ret
+vf_rg:  db 005h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,000h, 0,0, 248,0, 0,0
+                                ; R#6-R#24: P1 (05h), NTSC, the display off, sprites off (SPD), 512 KiB; no interrupt;
+                                ; R#13 0 (both layers entries 0-15); backdrop 0; layer A on page 0's view, layer B on
+                                ; its blank view (scroll Y 248: msx/v9k/v9front.asm FVB_Y)
+; The commands (P1's space: x 0-255 layer A's patterns, 512-767 layer B's (X bit 9 picks the layer, bit 8 is not used),
+; 128 bytes a line; layer A's names from line 1920 at x 512, layer B's from 1984; a name 4 pixels): SX, SY, DX, DY, NX,
+; NY, ARG, LOP, WM, FC, BC, CMD
+vfc_b:  dw 0,0, 512,0, 256,512              ; (TM3I) layer B's lines 0-511 black (LMMV; x_front's whole-VRAM clear's
+        db 0,0Ch                                ; second half till TM3H)
+        dw 0FFFFh,0,0
+        db 020h
+vfc_f:  dw 0,0, 248,1984, 8,8               ; VF_ZA's pixels 0 (LMMV)
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 020h
+        dw 0,0, 648,1088, 8,8               ; VF_ZB's
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 020h
+        dw 512,2042, 512,1947, 128,1        ; layer B's row 58 into layer A's row 27 (LMMM)
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 512,1947, 512,1948, 128,26       ; down: layer A's blank view
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 640,2015, 512,1920, 128,27       ; page 2's view into page 0's
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+vfc_p:  dw 640,2015, 644,2015, 4,27         ; page 2's column 0 across: 1, 2, 4, 8, 16 names
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 640,2015, 648,2015, 8,27
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 640,2015, 656,2015, 16,27
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 640,2015, 672,2015, 32,27
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 640,2015, 704,2015, 64,27
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 512,1947, 512,1948, 128,26       ; the scratch's row down
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 512,1947, 640,2015, 128,27       ; OR'ed into page 2's view: 32 r + c
+        db 0,0Eh
+        dw 0FFFFh,0,0
+        db 040h
+        dw 640,2015, 640,1920, 128,27       ; page 1's view: a copy
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+vfc_q:  dw 512,1947, 512,1948, 128,26       ; the scratch's 400h down
+        db 0,0Ch
+        dw 0FFFFh,0,0
+        db 040h
+        dw 512,1947, 640,1920, 128,27       ; OR'ed into page 1's view: 1,024 + 32 r + c
+        db 0,0Eh
+        dw 0FFFFh,0,0
+        db 040h
+        dw 0,0, 512,2015, 128,27            ; layer B's blank view: VF_ZB's name (LMMV)
+        db 0,0Ch
+        dw 0FFFFh,VF_ZB,0
+        db 020h
 
 v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) the front's end: the V9990's frame
         ld a,9                  ; interrupt off, then P1, the palettes and map 1's data again (v9_init: the front's
