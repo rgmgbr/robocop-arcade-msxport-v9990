@@ -3463,7 +3463,8 @@ Not done: the round's opening was not dumped, so its store restore was not compa
 - The change (all under `if CHEAT`): FAR3 has no cheat slot; every cheat build's F5 and F4 are FAR19's (msx/far19.asm:
   an untagged build's j_gk_far19 slot jumps to x_cheat_keys, msx/cheatkeys.inc there; msx/input.asm lab_keys maps
   FAR19 and calls gk_far19). msx/equ.inc's cheat_keys is unused.
-- m1c: `make rom CHEAT=1 INVULN=1` builds (RBV 1); `make rom TAG=32` keeps 5890663a. lab31 (d48111c + the same
+- m1c: `make rom CHEAT=1 INVULN=1` builds (RBV 1); `make rom TAG=32` keeps 5890663a. A tagged lab build (`make rom TAG=93 CHEAT=1
+  INVULN=1`) builds too. lab31 (d48111c + the same
   change): its cheat ROM builds; `make rom TAG=31` keeps test ROM 31's ba741212.
 - The cheat ROMs, with their labels: SP/m1g_work/lab32 (ea59a63f), SP/m1g_work/lab31 (822731a4). F5 in round 1 ends
   the map on both (tools/v9k/m1g/ckeys.tcl: flow 1 at once).
