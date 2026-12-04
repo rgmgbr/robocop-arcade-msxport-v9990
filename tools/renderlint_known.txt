@@ -102,6 +102,7 @@ entry fs_dark
 entry fs_flash
 entry fs_glyph
 entry fs_pal
+entry fs_paln
 entry fsp_step
 entry fsw_k
 entry fsw_s0
