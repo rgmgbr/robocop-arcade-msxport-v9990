@@ -3339,3 +3339,62 @@ Branch m1w (scratchpad clone SP/v9k/m1w, from main d48111c). Sources: REA (Ghidr
   - the front from power-on, idle, no OPL4, no V9990, make test.
 - **Inference, unverified:** cell_up's CPU path (cu_cpu, st_key, cell_send) uploads any key as st_load does. The
   sprites' shapes in the new life's opening were not compared.
+
+## M1E (2026-12-04): the round end's last frame whole; the checks only in part; no test ROM 32
+
+### What changed (branch m1c, 9baa972)
+- The round end's last frame (M1D's (b)): the frame of the closing's last rows and two more run with every band, then
+  the display goes off in a blank, before x_flow_go's shutdown (msx/v9k/v9boot.asm). V9_TESTID 32 (msx/equ.inc).
+- tools/v9k/m1e: the closings' harness with the sprites' slots (hE.tcl: beside each dump a .v9slot, the renderer's
+  SLOTKEY at 3100h-32FFh), slots.py, the checks' chains (kchain.tcl, kpost.sh, wE.tcl, paE.tcl, iaE.tcl, idE.tcl,
+  chb.tcl, clean.tcl); mknotes32.py: test ROM 32's notes, testers' page and script from test ROM 31's as published
+  (--late-close adds (a)'s line).
+
+### Checks (openMSX FS-A1GT + gfx9000 + moonsound, seed 41; the build 5890663a)
+Verified:
+- The round end, runs A and B (a dump every V9990 frame): the closing's last step (rows 117 and 122) at 59.459 s (A)
+  and 65.466 s (B); every later dump has its 212 rows black, and the last one no band burst (palline: 0 pixels off the
+  plan). Rows changed while closing (torn or not frozen): 0 in both. palline: A 351 dumps, B 350, every variant as the
+  plan.
+- The round end's closing rows: the first step closes the arcade's rows 229 and 231 (MAME's third step); the last three
+  are MAME's last three (109 111 128 130, 113 115 124 126, 117 122).
+- The new life's sounds, runs K and K2 (the harness's deaths at 46.0 s and 56.0 s): the closing's $30 at 46.957 s and
+  56.935 s, 0.42 s after the life is lost (46.540 s, 56.520 s); the opening's at 48.228 s (as in M1D's run) and
+  58.209 s.
+- The new life's sprites, run K2 (K's course again, with the slots' dumps: 445 dumps, 45.958-59.108 s;
+  tools/v9k/m1e/slots.py): every sprite whose slot the cache manages shows its key's cell (620 shown, bad 0); the
+  cache's misses in the window, 5 at 46.025 s and 4 at 46.292 s, have no key in the store's rows under D.
+- The io rules, runs A, B and K: R#6 05h only; P#0 read twice (5.046 s, the start-up check); P#2 never; every command
+  (3952, 3952, 8136) with all 21 registers.
+- paltime, runs A, B and K: faults only on display lines 0-5 and 260-261 (from 8 s: about 24 a line), the lines of the
+  writes with the display off that test ROMs 30 and 31 have (TM3P); none on another line.
+- make test passes in a fresh clone of 9baa972; its test ROM 32 is the branch's,
+  5890663a8d3b9de5d1a4f4e273d143890e8e9f2b521f19f580aa32cecce3b12b.
+
+Inferred, not verified:
+- tools/v9k/m1c/ana.py's "as MAME 0 of 57" pairs our steps with MAME's 61 by index. MAME's steps that close only rows
+  already black in the window's bottom rows (237 239, 233 235, and the second pass's 236 238, 232 234) change nothing
+  here, so the two lists are shifted by them; only the first three and the last three steps were read.
+
+Not done:
+- (a) The new life's closing start: not tried. M1D's timing stays (0.43 s after test ROM 31's $30, M1D);
+  mknotes32.py --late-close writes its line in "Known missing or wrong".
+- (d) The sprites with fixed patterns (no key: 8802 of the 9422 shown in K2): slots.py compares them with the window's
+  first dump, not with the same frames' sprites before the closing; 6016 differ by that measure, which is no verdict.
+  One course only, and K2's dumps end at 59.108 s, before its second opening ends.
+- palline on the new life: run K has no dumps palline reads; K2's palette log has a broken line at 59.140 s (written
+  with the disk full), so palline stops (ValueError) and ana.py has no pictures: the new life's rows and colours were
+  not read on this build.
+- The gate in FAR24: the cheat lab build (RBV 1) overflows msx/far3.asm (8196 bytes, over a bank's 8192) at test ROM
+  31's code and at the branch's, so test ROM 32's courses did not run; test ROM 31's ran in part (K31_PG, K31_SP,
+  K31_TW; PS and T stopped at their start), and their analysis failed for lack of disk.
+- The walks' logic bytes (tb_cmp.py) and the OPL4's sequences: not run.
+- The front from power-on: run (PF/A32), but tools/v9k/tm3h/cmpf.py failed in seq() against test ROM 31's A31, and
+  the dumps were then deleted for the disk.
+- Idle (110 s, a fresh session), no OPL4, no V9990: not run.
+
+### Open, so no test ROM 32
+- The disk: the volume had 0.5-1.5 GiB free through the step (the scratchpad holds over 80 GB of earlier steps'
+  runs); openMSX's writes failed ("no space left on device"), and run K2 went on past its END, logging, until stopped.
+- Then: the cheat build's 4 bytes; (a) if tried; (d)'s fixed patterns against the frames before the closing, on two
+  courses; the checks above not done; then test ROM 32 with mknotes32.py.
