@@ -3811,3 +3811,26 @@ as "Also in this ROM (new in test ROM 33, which was not published)", above test 
 other game's or tester's name.
 Not covered (as FZ2): the bonus rounds' and the ending's routines (bisr_rom, nisr_rom), which test ROM 34 cannot reach.
 Dumps and logs over 20 MB deleted; kept in SP/fz3_work: ana.txt, D1-D4.spec.txt, sheet.png, hud34_top.png.
+
+## Test ROM 34 sent and published (2026-12-04, the main thread)
+- **The build:** fz1 (ba5d82f, with sr1 and m1c under it) fast-forwarded into main. From FZ2's fresh clone (06d19ec:
+  make rom TAG=34 gives 674bfb15...21d1, make test passed) to this commit only docs/ and tools/v9k/fz3 changed. A fresh
+  clone of this commit builds the same ROM.
+- **Sent to the user,** then published on the user's order ("Publique"): the pre-release test-34, with the test ROM's
+  four files exactly as sent. No text changed: the notes still say "Built from branch fz1", which main now holds.
+- **The files' SHA-256:**
+  - the ROM: 674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1;
+  - the notes: 6cf71a9b6f03eff9e428e8f9d2902aaaab40428c1ced892835f8fa1d34fa0182;
+  - the testers' page: 32da731f47e9f048d2bdfd31cedb67671c62c14d3a5aea78a2cd6b0cad77b02a;
+  - the openMSX script: 30ac532a350393df2c221c0547f5ce0f244194a85f0d39ee6b8870c11fe26505.
+- **Is a new probe needed?** No. The user asked; this is the main thread's judgement.
+  - Test ROM 34 starts the V9990 and the OPL4 with test ROM 31's code. Since d48111c, v9_init (msx/v9k/v9r.asm) has
+    gained only an assembly-time check, and v9_reset (msx/v9k/v9test.asm), msx/opl4/* and msx/far16.asm are unchanged.
+  - What test ROM 34 fixes, the front's crash when the two frames drift, hangs on the V9990's frame rate against the
+    V9958's. Probe 4's bands test already measures it: 603 V9990 frames in 10 s on a tester's FPGA board, the fact
+    that led FZ1 to the cause.
+  - Testers who have run probe 4 need not run it again. Probe 4's files are unchanged.
+- **The pages:**
+  - probe-4's page now says it comes with test ROM 34 (before it, test ROM 31) and starts the chips as test ROMs 31
+    and 34 do;
+  - test-31's page opens with a note: test ROM 34 replaces it, since test ROM 31 can stop at the high-score table.
