@@ -3527,7 +3527,7 @@ Verified (openMSX FS-A1GT/FS-A1ST + gfx9000 + moonsound; test ROM 31 ba741212 wi
 - No OPL4: GAME OVER at 37.85 s, the front running to 120 s; the second run to 80.98 s.
 - No V9990: the refusal text (s_none, no test number by design: s_ntr and s_v9k carry it). With the V9990, the turbo
   R's own screen: "ROBOCOP V9K TEST32". The HUD shows 32 (K32_TW at 52.5 s, rendered).
-- Fresh clone of m1c (beada4e) from GitHub, make rom TAG=32 and make test: not finished at this commit
+- Fresh clone of m1c (beada4e) from GitHub, make rom TAG=32 and make test: not finished in the step's time (stopped; M1E's fresh clone of 9baa972 built 5890663a and passed make test)
 
 ### Open, so no test ROM 32
 - The gate after a new life (every queued enemy at once, up to 28 sprites on a line).
