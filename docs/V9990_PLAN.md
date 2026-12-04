@@ -3649,3 +3649,54 @@ Branch sr1 from m1c (ff8c6b4), clone SP/v9k/m1c, not pushed. Runs: SP/sr1_work. 
 ### Test ROM 33
 - A fresh clone of sr1 (SP/v9k/sr1_fresh): make rom TAG=33 builds c59bcb92f646e9d55d4fe814662043e96ed18b25361be5d127ddb98d78833c9f; make test rc 0, to its end.
 - tools/v9k/sr1/mknotes33.py from test ROM 32's files in MAIN/build/msx; the 4 files in the clone's build/msx: ROBOCOP_ARCADE_V9990_test33.ROM, ROBOCOP_ARCADE_V9990_test33.txt, ROBOCOP_ARCADE_V9990_test33_TESTERS.txt, robocop_v9990_test33.tcl. The notes read once.
+
+## FZ1 (2026-12-04): the front's crash at BEST PLAYERS on an FPGA V9990, found and fixed; test ROM 34
+Branch fz1 (SP/v9k/m1c, from sr1 14bde98, not pushed): 9f4508d (the fix, the fallback clock, the caps, tools/v9k/fz1), 910e050
+(V9_TESTID 34), then this ledger. Runs: SP/fz1_work (tools/v9k/fz1/fz.tcl: every 1/60 s the PC, IFF, SP, vbl_count, FR_PQN, the
+V9990's R#9, P#6, P#5; a breakpoint at ISR_RAM when the front's routine runs with its 2nd and 3rd bytes not its own).
+
+### Reproduced: the two frames drifting (V)
+- No freeze in openMSX's locked frames: test ROM 31's and 33's builds, the front from power-on, base, cmdtiming broken, random RAM
+  (seeds 1-3), the Z80 start ('1' held): the same front events and 5740 commands in 130 s in each.
+- Drift, both builds, every run: (a) the V9958 at 50 Hz from power-on (R#9 and RG9SAV bit 1 each 1/60 s: TM2E's lab 90 carried
+  into the front): at 9.2439 s the front's routine entered with ISR_RAM+1..2 = E9 CF (V9_GATE, CFE9h) instead of C5 D5, the
+  interrupted PC 8639h (the SND bank: an effect's refill inside rfi_on's interrupts-on window), HL CFE9h; then PCs 0004h, 0114h,
+  07E4h (the BIOS) and a freeze (IFF 0) at 11.26 s. (b) The V9990 at 50 Hz (its R#7 PAL bit), the V9958 at 60: the same at
+  9.5783 s, two glyphs into the ranking's typing; at 9.594 s PC 0340h, SP F37Eh, then a loop in the BIOS with IFF 0.
+- The cause (V): msx/sound.asm rfi_on (RH2/F2) writes V9_GATE over ISR_RAM+1..2 and enables the interrupts for an effect's refill
+  (w_pcm_vbl, w_pcm_split); rfi_off puts the bytes back. Written for the play, where ISR_RAM is a jump (C3h). In the front
+  ISR_RAM holds fisr_rom's code (F5 C5 D5 E5 ...): it read "push af / jp (hl)" while a refill ran, and an interrupt there (a V9990
+  VI, or a V9958 line interrupt pushed into the window) jumped through HL. Refills run only while an effect plays; BEST PLAYERS'
+  typing is the front's first effect.
+- (I) The tester's V9990 frame (60.3 Hz) drifts a third of a frame a second against the V9958's (59.9 Hz), so a VI soon lands in
+  a refill's window; openMSX keeps one phase and never did. far9's bisr_rom and far13's nisr_rom (bonus rounds, ending) had the
+  same hazard; the fix covers them (x_pcm_front sets pcm_fr for all three).
+
+### The fix (V: built, run)
+- rfi_on: with pcm_fr set, no gate and no ei (the refill with the interrupts off, as fisr_rom calls it: x_pcm_vbl's rule);
+  rfi_off then finds no V9_GATE. The play (pcm_fr 0) unchanged but for the test (Z80: 45 T-states a refill).
+- far3 had 4 bytes left: fr_isr and fisr_rom moved to msx/far15.asm (x_fr_isr; entry fr_isr = FAR_AT+27, bk_rows now +30),
+  called through zj_far. ISR_RAM's copy: the same code, 157 bytes with the fallback clock (room 225).
+- The fallback clock: fis_nv (in ISR_RAM's copy) counts the V9958's frames since the V9990's last VI; from the 3rd without one
+  the VI's work (FR_DQB's entries, fv_vbl) runs from the V9958's frame, at each one till a VI comes. (I) Never where the VI
+  comes: at most 2 V9958 frames between two VIs at 50-60 Hz either way.
+- Caps, 65,536 polls each ((I) over 0.2 s on the R800): far3 fx_vbl/fx_vblc (then vbl_count moves on), zj_end (fx_vbl a step),
+  fs_slide's fsv_t (zj_end's), fr_waitz, fr_pq (then the waiting palette write dropped); far15 bt_pqw and the table's clear
+  (likewise), bt_vbl1 and the entry's first VBL (the count moves on). fv_wait was capped already.
+
+### Checks (the code of test ROM 34; the runs on its build with V9_TESTID 33, 309ca4da)
+- The front from power-on (tools/v9k/fz1/paF.tcl, cmpf.py): test ROM 33 against FZ1: 2404 frames paired, 2404 identical. Pass.
+- Every variant, 130 s of attract (3 cycles), START, 35 s of play: base, cmdtiming broken, both drifts, Z80, random RAM 1-3,
+  moonsound: 0 freezes, 0 gate entries, 5809 front commands (V9990 at 50 Hz: 4582), 568-576 logic ticks (417). The one still
+  stretch (3.1 s) is the game start's load, in the base run too. Pass.
+- A game (ti.tcl emeas, 30 s of play): READY? 22.91 s, PLAY 24.13, GAME OVER 56.75, the record 60.74, the name entry 60.97, the
+  front 61.38; events after: bp_screen fx_hmmv zj_end fr_isr fr_pq fr_isr bp_type txt_draw bp_type txt_draw fr_isr bp_type txt_draw fr_isr
+- Idle 110 s, fresh openMSX: END 110.0000 frames 6592 freezes 0 maxstill 210 nc 4513 nt 0 gates 0 vbl 176 pc C9A9 sp CFBD im 2 iff 7
+- No V9990: "ROBOCOP V9990 EDITION / NO V9990 (GFX9000) FOUND AT I/O 60H. THIS EDITION NEEDS AN MSX TURBO R WITH A V9990."
+- The io rules (tools/v9k/tm3j/ioch.py, the walk SP/fz1_work/PT): not finished
+- paltime (the same walk): not finished
+- make test (fresh clone): FAILED or not finished; make rom TAG=34: the clone 674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1, the fresh clone 674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1.
+- Not done (budget): the HUD's number in play was dumped (g33) but not rendered; the turbo R's text read on the base build
+  failed (TEXT1 vpeek at 5 s); get_screen read the refusal above.
+
+### Test ROM 34: none: a check did not pass or did not finish
