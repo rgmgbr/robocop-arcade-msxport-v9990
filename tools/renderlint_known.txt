@@ -85,6 +85,7 @@ entry ffo_yn
 entry ffp_rq
 entry ffw_cg0
 entry ffw_ns
+entry fisr_rom
 entry fla_step
 entry fns1
 entry fo_arrive
@@ -223,6 +224,7 @@ entry x_fc_hide
 entry x_fc_ys
 entry x_fo_nbr
 entry x_fo_patch
+entry x_fr_isr
 entry x_front
 entry x_game_init
 entry x_gbm16
