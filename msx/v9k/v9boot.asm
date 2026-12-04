@@ -760,7 +760,11 @@ vo_sh1: ld b,2
         ld (mus_q),a
 vo9:    ld hl,V9_NSTORE         ; (M1D) cell_up's store again (a new life's closing set it to 0)
         ld (VS_CUNST),hl
-        jp vo_store             ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
+        ld a,(vo_life)          ; (M1I) a new life's: its first picture's counts back after vo_store (VS_RAM), so the gate's
+        or a                    ; first decisions read them, as test ROM 31's; the round's opening as before
+        jp z,vo_store           ; (F16) the store's rows under C and D back; (fx_far maps the caller's bank back)
+        call vo_store
+        jp lc_back
 ; --- (K10b) a game over (msx/far2.asm x_flow_go, the continue's tune asked): release 1.0.0's fg_over on the V9990. His
 ; last picture held 2 s, the shutter's sound, black (release 1.0.0's closing shutter left out), GAME OVER (msx/far2.asm's
 ; tx_gameover: the arcade's record text, READY?'s green and edge) on black for 4 s; the V9990's interrupts left off for
@@ -820,6 +824,7 @@ v9b_eclose:                     ; (msx/far2.asm x_flow_go, map 1's end) the rows
         xor a
         jr vcl0
 v9b_lclose:                     ; (msx/cold_far.asm sd_life: its $30 here) the rows 3 frames after it, then the display
+        call lc_keep            ; (M1I) the death's last picture's counts kept (VO_USE is LINECNT's RAM): vcl9
         ld a,3                  ; off and held (V9_HOLD: bit 7 and vbl_count's 7 bits at the end) till the new life's picture
 vcl0:   ld (vcl_m),a
         or a                    ; (M1D) a new life: C made behind the rows (vo_cstep) for this camera, the opening's; the
@@ -973,7 +978,8 @@ vcl8:   ld a,(vcl_h)            ; (M1D) C's last half columns (display off), the
         jr vcl8
 vcl9:   ld a,1
         ld (V9_CRDY),a
-        ret
+        jp lc_back              ; (M1I) the death's last picture's counts back: the gate's decisions left in sd_life's
+                                ; tick read them, as test ROM 31's (msx/v9k/v9gate.asm g_lines, gg_on)
 vo_cstep:                       ; (M1D) a new life's closing: C's next quarter column (vcl_h 0-131: column vcl_h / 4, rows
         ld a,(vcl_m)            ; 7 q to 7 q + 6), at most 7 LMMM a frame behind the rows (run A: half columns, 14, made
         or a                    ; a step a frame late now and then); none at the round's end
@@ -1170,6 +1176,7 @@ vbn4:   pop af
 ; its $30 at 1481, the rows from 1483 as the round's): msx/game.asm after the new life's first picture (V9_HOLD from
 ; v9b_lclose: the display off). v9b_open's steps without READY?: the $30 14 frames after the closing's end, then its shutter.
 v9b_lopen:
+        call lc_keep            ; (M1I) the new life's first picture's counts kept (vo_umap, vo_store use LINECNT's RAM)
         ld a,(vbl_count)        ; 1. the picture's upload (the display off), 60 frames at most
         ld c,a
         ld b,60
@@ -1379,6 +1386,20 @@ VS_KD1:   equ (VO_D+212-V9_ST_Y1+15)/16*16
         endif
 VS_RAM:   equ 3D00h             ; msx/v9k/v9r.asm LINECNT (256, rebuilt every picture): vs_key runs there (from this bank,
                                 ; on the R800's slow cartridge reads, the 448 keys took 0.85 s)
+LC_SAVE:  equ 2F80h             ; (M1I) 256: LINECNT kept through a new life's closing and through its opening: GWORK (the
+                                ; gate's work) and msx/v9k/v9ovf.asm OBJB (the overflow rule's boxes), each written before
+                                ; it is read, in a decision and in a picture
+                                ; (a number: v9ram.inc comes further down; msx/v9k/v9gate.asm checks GWORK)
+lc_keep:                        ; (M1I) LINECNT into LC_SAVE
+        ld hl,LINECNT
+        ld de,LC_SAVE
+        jr lck1
+lc_back:                        ; (M1I) LC_SAVE into LINECNT
+        ld hl,LC_SAVE
+        ld de,LINECNT
+lck1:   ld bc,256
+        ldir
+        ret
 vo_store:
         ld a,(sh_8)
         push af

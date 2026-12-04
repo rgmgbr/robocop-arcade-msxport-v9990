@@ -66,6 +66,9 @@ G_GND:    equ 479               ; (K4k) map 1's street, the ground an object in 
                                 ; G_EDY: an equate naming one defined further down is 0 here (z80asm), so K4k's
                                 ; landings were counted at world y 0, off the window (the motorcycle's scene's lines
                                 ; over 16); G_EDY's definition checks that they agree
+        if GWORK != 3000h-128   ; (M1I) msx/v9k/v9boot.asm LC_SAVE (2F80h, 256) is GWORK and msx/v9k/v9ovf.asm OBJB (3000h)
+        error "msx/v9k/v9gate.asm: GWORK is not LC_SAVE's 2F80h"
+        endif
 SP_APN:   equ 7                 ; (K4k) the street's records waiting apart at most (sp_ap; then the spawner waits, K4i)
         if (sp_ap < V9_MARK+4) | (g_nof > 3FFFh) | (g_nof != g_edin+1) | (g_edin != sp_ap+SP_APN)
         error "msx/v9k/v9gate.asm: sp_ap, sp_apc, g_edin not in page 0's bytes past V9_MARK"
@@ -83,9 +86,9 @@ v9g_gate:
 gg_on:  ld a,1
         ld (g_on),a
         ld a,(V9_HOLD)          ; (K4i) the round's opening: no picture of the round yet, nothing on the window: it comes
-        or a
-        scf
-        ret nz
+        dec a                   ; (M1I: V9_HOLD 1-7Fh only. A new life's hold, bit 7 from msx/v9k/v9boot.asm v9b_lclose's
+        cp 7Fh                  ; end to v9b_lopen's, decides as a play tick, on the death's last picture's counts kept
+        ret c                   ; through the closing, as test ROM 31, which had no hold there) (CY: it comes)
         ld a,c                  ; (K4m) its queue refused in this tick already (gg_go's tests, in its order): it waits, no
         cp 3                    ; pushes, no bank (K4l's profile: these refusals, one a free slot, about 0.7 ms a tick)
         jr c,gge0
