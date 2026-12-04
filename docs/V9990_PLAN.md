@@ -3078,3 +3078,42 @@ again (no code change).
 - (C) a P1-specific film and title. The countdown would be counted from the film's end (the logo's 44 runs, inference),
   and the clears done ahead in idle frames. Even then the step at vbl 63 cannot reach the draft's VBL in openMSX
   unless its two page fills are avoided.
+
+## TM3O (2026-12-03): the P1 attract on test ROM 30's frames (the film's slow commands into hidden pages ahead, its palettes not waiting, the countdown from the film's end, the logo's clear only its lines); test ROM 31 not built (checks unfinished within the budget)
+
+Branch tm3o from tm3n (63a9e23), clone SP/v9k/tm3c: 76a0e58 (the change, tools/v9k/tm3o's runs) and this ledger. Build
+ba741212 (make rom TAG=31; not sent): only bank 32 (the front's code) and the film's banks 139-142 differ from TM3M's
+candidate 29612459. Runs in SP/tm3o_work (openMSX, FS-A1GT + gfx9000 + moonsound, seed 41).
+
+**1. Feasible (item 3), made.**
+- tools/msxfilm.py: the silhouette's steps (1334-1352) and the reveal's (1420-1464) start their commands at the VBL from
+  which their page is hidden (the last step's VBL; 1420's 3 VBLs before it), so P1's slow copies get 2-3 frames instead
+  of 1; each page is shown at the same frame as before (05 after a wait to the step's VBL less one). At 1333 only page
+  2's lines 0-87 are cleared (the gun and its shots drew nowhere else in pages 1-2), page 1's lines 0-87 with step
+  1337's commands from 1334 (page 1 hidden since 1332): test ROM 30 showed page 2 whole with the silhouette's palette
+  at 1334, and so does P1 now.
+- msx/far3.asm (V9K): the film's palettes by fs_paln, without fs_pal's wait for the command (B1's film never waited);
+  fr_loop's countdown less the VBLs since the film's end (P1's page-1 fill held the CPU past the next VBL, B1's did not);
+  fr_logo's end clears only the logo's lines 36-91 of page 1 (the rest black since lg_prep). renderlint: fs_paln is a
+  new entry point (tools/renderlint_known.txt).
+
+**2. The checks (verified unless said).**
+- The attract from power-on with no key, dumps 10.3-50.6 s (tools/v9k/tm3o/pa.tcl, through the second bp_screen) against
+  test ROM 30: 2,404 frames paired, 2,402 identical; 12.8999 s (14 pixels) and 50.2647 s (13 pixels) differ, the
+  accepted cursor bar at bp_screen + 2.417 s in both cycles. The second bp_screen at the same VBL (191) in both.
+- After GAME OVER (ga.tcl): 2,259 paired, 2,258 identical; 52.1170 s (10 pixels), the accepted bar. Test ROM 30's
+  last 5 frames (87.41-87.48 s) have no pair: the run's tail. The bp_screen after the attract at 87.061 s in both.
+- The name entry (gb.tcl): 1,124 paired, 1,122 identical; 50.1966 and 50.7641 s (349 pixels each), the accepted blink.
+- A fresh session's first run never gets ga/gb's forced game over (e30 first: no OVER in 120 s): ga.tcl and gb.tcl now
+  start with a throwaway run (x31); B30, B31, e30 and e31 all OVER at tick 360 (42.853899 s).
+- The reset: test ROM 30's run R30 is void (it followed the throwaway 'rmeas' run in its session: 400 dumps of 1,103).
+  R31 against TM3L's draft run F/dR (the B1 front): 1,103 paired, 1,102 identical; 44.2478 s (14 pixels), the bar.
+- The walks (wb.tcl): N2's logic log identical to TM3L's N2; N1's lacks TM3L's N1's S samples at 31.5-38 s (lines
+  63-76); PTN's logic and V9990 logs identical to TM3L's PTN; its paltime.txt differs (not analysed).
+- Not verified: the io trace's rules (tools/v9k/tm3j/ioch.py does not read N1/io.txt's form); the OPL4's sequences.
+- Idle: no key for 110 s from a fresh power-on in a new openMSX process: IM 2, SP CFBF, the front running at 110 s.
+- No OPL4 (FS-A1GT + gfx9000): not finished within the budget. No V9990: not finished within the budget.
+- The pace: 299 ticks in 10 s (B31, e31). make test: OK (renderlint with fs_paln's entry).
+
+**3. Test ROM 31: not built** (the 80-call budget). To do: test ROM 30's reset run again (alone, or after a gameA run),
+the io rules on N1/io.txt, paltime's difference, then test ROM 31 (tools/v9k/tm3o/mknotes.py: blink note only).
