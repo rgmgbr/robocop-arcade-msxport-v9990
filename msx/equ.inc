@@ -120,7 +120,7 @@ g_edin:    equ 3FFBh           ; (K4k) the ticks ED-209's entrance has waited fo
 g_nof:     equ 3FFCh           ; (K4k) 1 while v9g_edin counts: no death's room (g_live)
 g_pv:      equ 3FFDh           ; (K4l) msx/v9k/v9gate.asm g_edadd: the line before's value (the counts as differences)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
-V9_TESTID: equ 33               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+V9_TESTID: equ 34               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
