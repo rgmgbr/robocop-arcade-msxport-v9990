@@ -3756,3 +3756,58 @@ is now the brief's three points (committed, not run). Next: the drift runs with 
 drifts on lane b, about 260 s each; the HUD from a tick dump.
 - Harness notes: paltime.tcl sources k4f_go.tcl, so it goes before jw.tcl (sourced after, it replaced the walk's k4f_arm:
   the first runs on both lanes were void); the walk's far30 labels must be the gate's; dumps and io traces deleted.
+
+## FZ3 (2026-12-04): the drift through GAME OVER and the name entry, the HUD's 34: pass; test ROM 34 made
+Branch fz1 (clone SP/v9k/m1c, from 06d19ec, not pushed). Runs: SP/fz3_work. Tools: tools/v9k/fz3 (fz3.tcl: FZ1's fz.tcl
+with FZ2's probes, TM3O's forced death at logic tick 360, ti.tcl's way into the name entry, V9990 dumps, a guarded
+sampler; fzana.py). Every run: FS-A1GT + gfx9000, no moonsound, test ROM 34's build (674bfb15), power-on, START at 10 s,
+no key in play.
+
+### Verified
+- make rom TAG=34 in the clone: 674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1.
+- FZ2's void GD1 explained: a session's first poke loads openMSX's _disasm.tcl, whose "namespace import disasm::*" fails
+  there ("can't import command peek16: already exists"). Under the drift the first poke is in the 1/60 s sampler, which
+  stopped. D1 logged the same error at its first sample (0.0167 s) and went on under fz3.tcl's guard. In D2 the first
+  poke was the forced death's at tick 360, lost the same way; the second try (tick 810) worked. fz3.tcl's fz_go now
+  takes the error in a catch.
+- A game over does not reach the name entry in test ROM 34 with a score under the tenth's: D1 and D2 went from the
+  record (x_bt_over) to the attract. The test ROMs' restart also clears front modes 2-4 (msx/rsclr_far.asm K3c). D3 and
+  D4 reach it as ti.tcl's entry mode does: the score 99,999,990 set with the forced death, and front_mode 4 at x_front's
+  entry after the record.
+- D3 (drift: the V9958 at 50 Hz) and D4 (drift2: the V9990 at 50 Hz), 150 s each:
+  - the death at 38.06 and 42.69 s; the record at 45.79 and 49.33 s (score 99999990); the entry at 46.02 and
+    49.56 s; the entry ends (BEST PLAYERS) at 51.97 and 56.13 s;
+  - the letters: attack at 1.50, 3.15 and 4.50 s, each with its effect 2Dh queued (3 in each run). D4's 4th press
+    (5.95 s) fell in the entry's closing and queued nothing; D3's came after the end and was held back. The dumps show
+    the name: "A", then "AFH" (D3) and "ADF" (D4; the held right moves fewer letters at 50 Hz), TIME 9 to 7 or 8;
+  - after the entry: BEST PLAYERS with the new name first (332 typing events), the film (69.49 and 77.04 s), BEST
+    PLAYERS again (89.33 and 100.74 s, 332 typing events), the film, BEST PLAYERS (126.70 and 145.36 s);
+  - the rendered dumps (tools/v9990screen.py): the entry with its letters; BEST PLAYERS typed over the RoboCop picture,
+    then complete with the new first row; the film's picture;
+  - 0 freezes, 0 gate entries; rfi_on with pcm_fr set 11,717 and 13,854 times, all with the interrupts off; samples
+    8990 of 8990, the longest gap 1/60 s; SP CF93h-F378h, none outside C000h-F380h; IFF 7 in 7583 and 7342 samples,
+    0 in 1407 and 1645, 3 in 0 and 3; at the end IM 2, IFF 7, SP CFBDh and CFB9h;
+  - the longest still stretch is at boot (0-4.2 s and 0-5.1 s);
+  - the longest stretches with the interrupts off: D3 270 samples at 29.53-34.02 s in play (ticks 104-238 moving),
+    PCs 04D7h-04DDh (bw_w1 to bw_to); D4 219 samples at 83.0-86.6 s in the film (vbl_count moving), PCs in ISR_RAM's
+    copy (CFDBh, CFE5h, CFE9h) and 8757h.
+- D1 (drift) and D2 (drift2), 180 s each, the same path without the entry (the record, then the attract): 0 freezes, 0
+  gate entries; rfi_on with pcm_fr set 14,707 and 15,280 times, all with the interrupts off; samples 10,788 of 10,788;
+  SP CF93h/CF8Dh-F378h, none outside; 4 and 3 BEST PLAYERS pages after the record, each with 332 typing events.
+- The HUD's 34: the V9990 dumped in play at tick 300 (each run's hud dump), rendered: "34" at the HUD's top left above
+  RoboCop's lives, where test ROM 33's notes put "33" (where 1UP was). The digits' top rows are on the picture's first line.
+  The dump's single palette has no bands, so the render's HUD colours are the play's.
+
+### Inferred
+- The interrupts-off stretches are code doing its work with the interrupts off, not stalls: the ticks and vbl_count move
+  through them. In play it is the bands' line wait; in the film at 50 Hz, the front's interrupt routine.
+- Test ROM 33 shows "33" in the same place: the HUD's code is the same, only V9_TESTID differs. Not rendered here.
+
+### Test ROM 34: made
+In the clone's build/msx: ROBOCOP_ARCADE_V9990_test34.ROM (674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1),
+ROBOCOP_ARCADE_V9990_test34.txt, ROBOCOP_ARCADE_V9990_test34_TESTERS.txt, robocop_v9990_test34.tcl (tools/v9k/fz1/mknotes34.py
+from test ROM 33's files as sent). Both notes read once: "New in test ROM 34" in three plain points; test ROM 33's section
+as "Also in this ROM (new in test ROM 33, which was not published)", above test ROM 32's; "Built from branch fz1"; no
+other game's or tester's name.
+Not covered (as FZ2): the bonus rounds' and the ending's routines (bisr_rom, nisr_rom), which test ROM 34 cannot reach.
+Dumps and logs over 20 MB deleted; kept in SP/fz3_work: ana.txt, D1-D4.spec.txt, sheet.png, hud34_top.png.
