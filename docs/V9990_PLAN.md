@@ -3884,3 +3884,39 @@ Dumps and logs over 20 MB deleted; kept in SP/fz3_work: ana.txt, D1-D4.spec.txt,
   - whether they come in horizontal strips;
   - whether they stay or change from picture to picture;
   - whether the front ran through BEST PLAYERS with no key.
+
+### The first tester's video of test ROM 34 (2026-12-04, from the user)
+Sources: build/archive/reports/test34_tester1_fpga.mp4 (85 s, a phone's recording of both screens), its stills there;
+**[WT]** the MSX-V9990-WonderTang fork's notes (SP/t9990src/wondertang: CHANGELOG.md 0.5 of 2026-11-27,
+DIFFERENCES.md line 22), the tiny9990 family's sources as in TM2C.
+- **V, no freeze:** the front from the boot; BEST PLAYERS typed three rows (MURPHY, LEWIS, ED-209) in about 2.5 s, past
+  test ROM 31's freeze point; then START, the story, the opening and about 55 s of play.
+  - **Not seen:** a whole table, because START came first.
+- **V, wrong colours (against openMSX and the arcade):**
+  - **The border around the play window is blue.** On the chip it is entry 17, VO_BLACK, black in every band.
+  - **Some backgrounds are blue,** black on the chip: around the story's RoboCop picture, and a blank screen for
+    1.5 s before BEST PLAYERS.
+  - **In the street,** the wall above FOXY LADY and the door on its right are blue, tan and dark on the chip.
+  - **Right:** the bricks, the signs, RoboCop, the thugs, the HUD's digits and the POWER bar.
+  - **The same blue** fills that screen before the game runs (the board's own state; the turbo R shows its loader
+    then).
+- **V [WT], the board's bug, as the core's authors describe it:** after a reset, writing a colour left remains in entry 0;
+  the background and the border came out blue instead of black. It came from tiny9990: the palette memory's address
+  changed at the same instant the write closed. The simulation did not show it; it was found by measuring on the board.
+  The fork's 0.5 fixed it ("Entry 0 is no longer corrupted", tested on the board).
+- **I, why TM2C's workaround is not enough on this board.**
+  - **The assumption:** TM2C moved the read address to entry 48, on the reading that each write's second landing is
+    exactly the read address.
+  - **A race:** when the address changes as the write closes, the second landing can mix bits of the entry written and
+    of 48. That gives entry 0 from writes to entries 1-15, and entry 17 from odd entries below 32.
+  - **The bands** write the palette in every picture, so the damage is renewed in each one.
+- **I, no fix on our side that leaves the other machines as they are.** Each write would need a palette read of its
+  own entry first, so that the address does not change when the write closes. That costs the bands' blank time on every
+  machine, against the dots rule of TM2A.
+- **The user (2026-12-04):** "o que me preocupa é ficar fazendo pequenas correções para cada um específico, e isso causar
+  glitches em outras máquinas ou na maioria": no fixes for one board that risk the others.
+- **Proposed:**
+  - no change to the game for this;
+  - the next testers' notes say that FPGA boards whose tiny9990 core predates the fix show blue backgrounds and some
+    wrong colours;
+  - the board's maker or a core update is the remedy.
