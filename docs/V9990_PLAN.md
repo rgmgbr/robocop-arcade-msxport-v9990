@@ -4182,3 +4182,63 @@ Sources:
 - (I) **The ranking:** 1. the play's tunes on the real OPL4's FM; 2. the effects' SCC channel on the tester's
   cartridge; 3. the machine's own noise under the play's load. No fix and no test ROM 36. The SCC-random run did not
   run.
+
+## YM4 (2026-12-05): the play's hiss, the arcade's own FM sound or not (build/archive/ym4/ym4.md)
+**Verdict (b): no fix, no test ROM.** Branch ym4 (from ym3's 7d0d09b), not pushed. Tools: tools/v9k/ym4 (mame_ym4.sh,
+h4.tcl, h4io.tcl, hseg.py, regcmp.py, io2vgm.py).
+
+### Verified
+- **The arcade in MAME 0.289** (mame_ym4.sh). Three runs:
+  - `make audio`'s walk with -wavwrite;
+  - the same walk with MAMEPLAYER_MUTE=fx, the YM3812 alone;
+  - tools/mamesound.lua's $32, $33 and $38, each alone.
+
+  The 8-16 kHz band's floor (hseg.py: the 10th percentile of 0.25-s frames, in dBFS), the YM3812 alone:
+
+  | Segment | The floor | The median |
+  |---|---|---|
+  | The story's $32 | -62.4 | -61.9 |
+  | The street's $33 | -62.4 | -58.7 |
+  | The fade | -113.1 | |
+  | The ED-209's $38 | -80.2 | -62.1 |
+
+  - Each tune alone: -56.0, -62.1 and -81.3.
+  - No rise from the story to the street; the ED-209's tune is 18 dB under the story's.
+  - The arcade's whole mix has a steady floor in the play, but from its effects (the gunfight from 30 s), not its
+    music.
+- **The port in openMSX:** test ROM 35 on FS-A1GT + gfx9000 + moonsound, the mix recorded whole (h4.tcl). The floors:
+  - the front's tune 05: -59.0;
+  - the story's 03: -68.3;
+  - the street's 01: -68.9, with the effects;
+  - the ED-209's 02: -67.1, with the effects.
+
+  No FB7 floor either.
+- **The port's FM writes** (h4io.tcl's log of C4h-C7h; regcmp.py against the tunes run). The documented changes are
+  taken out first: op_lvl's TL + 10 on the carriers, the fade's steps, C0h's 30h.
+  - **The ED-209's tune:** every value written to 20h-95h and C0h-C8h is one the arcade writes in $38 (429 writes).
+  - **The street's tune:** seven writes clear channel 2 once: 00h to 22h, 25h, 62h, 65h, 82h and 85h, and C2h = 30h.
+  - **FB and CNT by channel** are the arcade's. Every channel is CNT 0 in the play's tunes.
+  - **The pace:** the shortest gaps between FM accesses, in openMSX's R800 timing, are 13.0 us from a select to its
+    data and 32.0 us from a data byte to the next. The datasheet asks for 1.65 us.
+- **The other candidates:**
+  - the F-numbers are scaled for the OPL4 FM's 49,516 Hz, so they set only the pitch;
+  - op_lvl (OP_LVL 10, 7.5 dB) acts on the carriers only, clamped at 3Fh;
+  - the mix, F8h = 36h (the FM at -18 dB) and F9h = 00h, is written once at power-on and is the same in the front and
+    the play.
+
+### Inferred
+- (I) By MAME's ymfm, the arcade's board plays these tunes with no hiss.
+- (I) What is left:
+  - the real OPL4's FM may render the arcade's FB7 patches unlike both emulators' cores;
+  - or YM3's ranks 2-3: the effects' SCC channel, or the machine's own analog noise.
+
+  Separating them needs a recording made on the hardware, or a model of the real OPL3/OPL4 chip.
+
+### Not done
+- **ymfm's YMF278B playing the port's writes.** io2vgm.py makes the VGM files, but MAME 0.289's vgmplay needs chip ROMs
+  that are not here (ym2413_instruments.bin, ym2608_adpcm_rom.bin, dl-1425.bin).
+- **openMSX's FM alone.** Setting the other devices' `<name>_volume` to 0 left the mix identical: they were not muted.
+
+### Lanes and disk
+- Lane a is released and openMSX is shut down. No MAME run is left.
+- SP/ym4_work holds 92 MB, with nothing over 20 MB.
