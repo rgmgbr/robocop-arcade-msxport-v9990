@@ -4242,3 +4242,25 @@ h4.tcl, h4io.tcl, hseg.py, regcmp.py, io2vgm.py).
 ### Lanes and disk
 - Lane a is released and openMSX is shut down. No MAME run is left.
 - SP/ym4_work holds 92 MB, with nothing over 20 MB.
+
+## Test ROM 35 published (2026-12-05, the main thread)
+- **The build:** ym4 (68d9363, with ym3 and ym2 under it) fast-forwarded into main. From ym2's 93fb495 (a fresh clone's
+  make rom TAG=35 gives c267b8c2...70e1, make test passed) to this commit only docs/ and tools/v9k/ym3, ym4 changed,
+  none of them an input of make rom or make test. A fresh clone of this commit builds the same ROM.
+- **Published:** the pre-release test-35, with the test ROM's four files exactly as sent to the user. No text changed:
+  the notes still say "Built from branch ym2", which main now holds.
+- **The files' SHA-256:**
+  - the ROM: c267b8c211ba7379217f52d9a4f2a9c8acea1a4de2105acad44a0091c2b770e1;
+  - the notes: e80bca498bbb1de46e7860325a996373e50defee0b43ea8e2fb82a96464276dd;
+  - the testers' page: 08b9e496695c5b02ea243d1f5809f29f69cac1f4f6ef91deaf31907725a8c89f;
+  - the openMSX script: 39271c6373de7ec5a99e83ee0daac872eb8973c5fafb18c1db23cad193d697e7.
+- **Is a new probe needed?** No. The user asked; this is the main thread's judgement.
+  - Since test ROM 34 (8784ff8) only msx/equ.inc (V9_TESTID) and msx/v9k/v9front.asm (fv_exec's write mask) have
+    changed. Test ROM 35 starts the V9990 and the OPL4 with test ROM 34's code, which is test ROM 31's.
+  - What test ROM 35 fixes shows on the screen, in the story after START. A player sees it; no probe measures it.
+  - Testers who have run probe 4 need not run it again. Probe 4's files are unchanged.
+- **The pages:**
+  - probe-4's page now says it comes with test ROM 35 (before it, test ROMs 31 and 34) and starts the chips as test
+    ROMs 31, 34 and 35 do;
+  - test-34's page opens with a note: test ROM 35 replaces it, since on Yamaha's V9990 chip test ROM 34 shows the
+    story's pictures as white rectangles.
