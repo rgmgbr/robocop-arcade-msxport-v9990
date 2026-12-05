@@ -3925,3 +3925,87 @@ DIFFERENCES.md line 22), the tiny9990 family's sources as in TM2C.
   - the next testers' notes say that FPGA boards whose tiny9990 core predates the fix show blue backgrounds and some
     wrong colours;
   - the board's maker or a core update is the remedy.
+
+## YM1 (2026-12-04): the white story pictures on Yamaha's V9990 and the play's hiss (no fix yet)
+
+**Status:** stopped at the 90-call budget. No fix, no test ROM 35: neither cause is verified. Branch ym1 (clone
+SP/v9k/m1c, from main 3b31a08; not pushed) holds the step's tools (tools/v9k/ym1) and this ledger.
+
+Sources: [DS] Yamaha's V9990 datasheet (E-version; OCR of the whole PDF in SP/ym1_work/v9990_full.txt), [PM] the V9990
+programmer's manual text (SP/v9k_manual.txt), [OM] openMSX 22's V9990CmdEngine.cc, [T9] tiny9990's
+t9990_blit_addr.sv, [REF] TM3A's trace of the reference game (5,613 commands), [R1] this step's run: test ROM 34 on
+FS-A1GT + gfx9000 + moonsound from power-on, START at 44 s, every V9990 port write logged
+(tools/v9k/ym1/ym1run.tcl; 3,233 commands), [RP] tools/v9k/ym1/replay.py (the log replayed on the run's VRAM dump).
+
+### The white pictures
+
+#### Verified
+- `make rom TAG=34` in the clone: 674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1 (the brief's).
+- **[R1] The front's P1 commands:** every one with WM FFFFh. LMMM within layer A 2,833 (552 with TP), LMMV on A 284
+  and on B 14, LMMM within B 36, and **66 LMMM from layer B to layer A** (SX9 1, DX9 0): the story's four pictures
+  (44.56-51.88 s, e.g. picture 1's last S(512,0) D(48,298) N(160,96), 15.5 ms in openMSX), and the attract's gun and
+  silhouette scenes and the title's logo (31.79-35.04 s).
+- **[REF] The reference game in P1** (R#6 05h, as ours): never a copy across the layers (SX9 = DX9 in all 5,613
+  commands), and WM always the destination layer's byte only (00FFh for layer A, FF00h for layer B), never FFFFh.
+- **[DS] p. 74 and the SX/DX pages:** "When in P1 mode, screen 'A' is selected at SX9=0 and screen 'B' at SX9=1" (DX9
+  likewise); "In P1 mode, writing is prohibited on the side not specified as the transfer destination. (Screen 'A':
+  R#46, Screen 'B': R#47)"; P#0: "If writing to this port has taken place before completion of data write in VRAM, a
+  WAIT signal is output"; CSR/CSW cycle time 8 TC at least. [OM] and [T9] take X bit 9 as the layer and write only
+  the destination's layer whatever the WM.
+- **Where white comes from:** the film's flash fills layer B's lines 0-211 with colour 15 (LMMV FC FFFFh, 33.75 s) and
+  layer A's lines 256-467 (33.73 s). At START, openMSX's layer B holds FFh in 56 % of picture 1's region and 86 % of
+  picture 2's; the story's pictures are unpacked over it by the CPU (P#0, 40000h-4DFFFh) at 44.04-46.36 s.
+- **[RP] V0** (openMSX's rules) reproduces the story picture for picture. **V1** (WM taken literally: both layers
+  written), **V2** (no crossing: the source read from the destination's layer) and **V3** (both) give black or broken
+  pictures, never white rectangles: none of them alone is the chip's behaviour.
+- **The title's logo** (right in the video) is itself a copy from layer B to layer A (S(528,256) D(16,292) N(232,56) at
+  35.04 s); its source was written by the CPU into layer B at 31.5-32.6 s, with the display on (as the story's), about
+  a third of its bytes in the frame's blank (the story's: about half). Only 1,506 of picture 1's bytes were written
+  while a command ran (openMSX's timing), none of pictures 2-4's.
+- **P#0's pace:** the reference game writes P#0 faster (median 1.96 us a byte) than the front (2.9 us for the logo).
+- **Not compared: the video's attract film.** The main thread's stills at 16, 20 and 28 s show PRIME DIRECTIVES, black
+  and white, not the scenes named; openMSX's film is in SP/ym1_work/rp/attract.png (28.5-36 s).
+
+#### Inferences, ranked
+1. **On the Yamaha chip the story's pictures were not in layer B when they were copied**, so the copies showed the
+   film's white fill; picture 1's left strip (its source columns 0-47) is the part that was. What removed them is not
+   verified: the logo's source, written the same way 2.6 s before its copy, survived. The difference between the two:
+   between the story's unpack and its copies, the page clears (fs_dark: LMMV of layer A's lines 0-467) and the slides'
+   fills and copies run on layer A, with WM FFFFh, at the same addresses as the pictures in layer B.
+2. **WM FFFFh against the datasheet's P1 rule** (the reference game masks the other layer every time): if the chip
+   writes both layers, those commands overwrite the pictures in layer B (V1). V1 alone gives black, so the rule would
+   need a second effect (for instance what the other layer receives) to give white.
+3. **Copies across the layers** (never in the reference game): unlikely alone, since the logo comes out right.
+
+#### The fix proposed (not made): the reference game's way, for every machine
+- WM = the destination layer's byte (fv_exec: DX9 0 → 00FFh, 1 → FF00h).
+- The V9938's pages 2-3 in layer A's lines 512-1023 (fv_adr A16 → 10000h, fv_tr and the NY split gone), so that no
+  copy crosses the layers and no front data lives in layer B; page 2's view (shown at 22.2 s, the static) in PNT(A)'s
+  rows 27-53, columns 32-63 (msx/v9k/v9boot.asm vf_pon). openMSX's pictures stay identical by construction: check with
+  [RP] V0 against a run of the new ROM and with tools/v9k/tm3o/pa.tcl + tm3h/cmpf.py.
+- **A probe settles the mechanism in one round:** a byte pattern written into layer B and read back; an LMMV with WM
+  FFFFh on layer A and layer B's bytes read back; a copy from B to A read back; each as a result code on screen.
+
+### The play's hiss
+
+#### Verified
+- **openMSX's sound** (SP/ym1_work/s_ms.wav and s_no.wav: random main RAM, START at 30 s, the story, the street to 110 s;
+  tools/v9k/ym1/floor.py, the quietest 50 ms above 4 kHz each second): **with the moonsound** the story's floor is
+  -66 to -68 dB and the play's -57 to -79 (mostly -62 to -68): **no floor that comes in the play only.** Without it the
+  play has a steady -52 dB floor (the story -55, the attract's first seconds -74).
+- **No code writes the turbo R's PCM ports A4h/A5h** (msx/ searched): its MUTE, SEL and FILT stay as the BIOS left them,
+  the same in the front and the play.
+- **The OKI phrases on the OPL4** (msx/opl4/oki.asm, okiload.asm): each loops on a zero written after it; $4B plays on
+  the wavetable only with 256 KiB of wave RAM or more; the headers are written by the loader.
+
+#### Inferences, ranked
+1. A source that openMSX renders silent or does not model and that runs in the play only: the effects that stay
+   v1.0.0's (the SCC's PCM, its channels and line interrupts) on the flash cartridge's SCC, or a PSG channel (the
+   steady -52 dB floor of the run without the moonsound shows that the play holds something on at a low level there).
+2. The turbo R PCM path: ruled out as a play-only cause (never written).
+3. Random wave RAM: unlikely (the phrases' loops and headers are written).
+- **Next:** per-channel recordings (openMSX's record_channels) of the play with the moonsound, to name the channel
+  that is on between effects.
+
+### Disk and lanes
+- SP/ym1_work: the V9990 dumps deleted after the analysis; kept: r1.log, the recordings (under 20 MB each) and the sheets in SP/ym1_work/rp. Lane a released, openMSX shut down.
