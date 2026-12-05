@@ -4158,3 +4158,27 @@ Sources:
   - idle from power-on;
   - a game and the name entry on this build;
   - the hiss.
+
+## YM3 (2026-12-05): test ROM 35's remaining checks; the play's hiss (build/archive/ym3/ym3.md)
+- (V) **Test ROM 35 (c267b8c2) passed every check:**
+  - the io rules: R#6 05h only, P#0 read twice, P#2 never, 30,093 commands with their 21 registers;
+  - WM: fv_exec's 1,638 commands all WM 00FFh with DX9 0 (none to layer B in the walk); the play's 28,424 commands
+    and 31 others at the front's times (LMMM within layer B at 8.66 s and after a game) keep WM FFFFh;
+  - paltime: test ROM 34's faults line by line (lines 0-5 and 260-261 only);
+  - "ROBOCOP V9K TEST35" on the turbo R's screen at 20 s, and "35" on the HUD;
+  - idle 110 s from power-on: alive, the pictures changing, the interrupts on;
+  - GAME OVER 45.433 s and the name entry 49.697 s.
+- (V) **The video's hiss gap (84-88 s) is the ED-209's entry:** the ENEMY bar, a black frame, and in openMSX about 3 s
+  with no music between the street's tune and the ED-209's.
+- (V) **openMSX's per-channel recordings (tools/v9k/ym3/h3.tcl, chan.py): no channel holds a floor between sounds in
+  the play.**
+  - Play-only channels: the SCC's ch3 (the effects outside $3E-$4F) and FM ch6-ch9 (the play's tunes).
+  - The OKI's wave slots are silent between phrases. The PSG never sounds.
+  - With the MoonSound's wave RAM random at power-on, every figure is identical.
+  - record_channels names files by the device's name; the cartridge SCC's is the ROM's whole path, and openMSX died.
+- (V) **okiload's pace and the loop:**
+  - okiload polls BUSY/LD and writes at least 10.6 us a byte in openMSX's timing (the datasheet: 2.60 us).
+  - The datasheet's text says nothing of the loop's end or interpolation. openMSX's model reads the zero again.
+- (I) **The ranking:** 1. the play's tunes on the real OPL4's FM; 2. the effects' SCC channel on the tester's
+  cartridge; 3. the machine's own noise under the play's load. No fix and no test ROM 36. The SCC-random run did not
+  run.
