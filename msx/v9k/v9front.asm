@@ -321,9 +321,7 @@ fve3:   ld hl,fv_lops
         bit 3,b
         jr z,fve4
         or 010h
-fve4:   ld (fv_9c+13),a
-        ld hl,0FFFFh
-        ld (fv_9c+14),hl        ; WM
+fve4:   ld (fv_9c+13),a         ; (WM: at fve9, from the destination's layer)
         ld a,(fv_clr)           ; FC: CLR's nibble four times (HMMV: its byte twice)
         ld b,a
         ld a,c
@@ -403,6 +401,12 @@ fve9:   ld hl,fv_9c+3           ; SY, DY: the V9938's lines 512-1023 (pages 2-3)
         call fv_tr
         ld l,fv_9c+7-(fv_9c/256*256)
         call fv_tr
+        ld a,(fv_9c+5)          ; (YM2) WM: the destination layer's byte alone (DX9 0: layer A's R#46, 00FFh; 1: layer
+        and 002h                ; B's R#47, FF00h), as the datasheet (p. 74) asks in P1: "writing is prohibited on the
+        ld hl,000FFh            ; side not specified as the transfer destination". With FFFFh Yamaha's chip also wrote
+        jr z,fvea               ; the other layer at the destination's offsets: test ROM 34's white story pictures
+        ld hl,0FF00h            ; (docs/V9990_PLAN.md, YM2); openMSX and tiny9990 write the destination's layer alone
+fvea:   ld (fv_9c+14),hl
         call fv_dis
         ld a,32
         out (V9P_SEL),a
