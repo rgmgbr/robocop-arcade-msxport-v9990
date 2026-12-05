@@ -3915,6 +3915,11 @@ DIFFERENCES.md line 22), the tiny9990 family's sources as in TM2C.
   machine, against the dots rule of TM2A.
 - **The user (2026-12-04):** "o que me preocupa é ficar fazendo pequenas correções para cada um específico, e isso causar
   glitches em outras máquinas ou na maioria": no fixes for one board that risk the others.
+- **The board, from the probes (the user, 2026-12-04: no need to ask the tester).**
+  - **V:** probe 4 identified it as an FPGA of the tiny9990 family (RESULT CODE 0000 1020).
+  - **V:** PR2's palette read-backs on it were wrong in 64 and 67 of 192 bytes (PR3).
+  - **I:** 64 is one component in each of the 64 entries, the core's green read as blue. The fork fixed that bug as well
+    (WT: "Reading green through P#1 no longer returns blue"), so the board's core predates the fork's fixes.
 - **Proposed:**
   - no change to the game for this;
   - the next testers' notes say that FPGA boards whose tiny9990 core predates the fix show blue backgrounds and some
