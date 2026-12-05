@@ -4124,3 +4124,37 @@ Sources:
 - Both lanes are released, and openMSX is shut down.
 - The dumps of SP/ym2_work/G (a stuck first run) and of P (the attract compare, done) are deleted. G2's are kept for
   item 1 of the next step.
+
+### After YM2: the main thread (2026-12-05)
+- **V, the frames with START:** openMSX's frames of the fix (its TAG=34 build, V9_TESTID 34) against test ROM 34, from
+  YM2's runs in SP/ym2_work/G2 (tools/v9k/tm3h/cmpf.py):
+
+  | Run | What it covers | Frames identical |
+  |---|---|---|
+  | gameA | START, the story, READY? | 1,004 of 1,004 |
+  | gameB | a game to GAME OVER, the attract again | 2,200 of 2,200 |
+  | entry | the name entry | 1,124 of 1,124 |
+
+  With YM2's attract (2,404 of 2,404), **the fix changes nothing that openMSX shows.**
+  - The byte differences YM2 counted are in nothing shown.
+  - **YM2's "ValueError" was its shell loop.** The Bash tool's shell is zsh, where `set -- $p` does not split words.
+    cmpf.py runs with explicit arguments and ~/.venvs/msxports/bin/python3.
+  - The dumps are deleted; the results are in SP/ym2_work/main_thread_cmpf.txt.
+- **V, the test number:** the TAG=35 build still held "ROBOCOP V9K TEST34". `TAG` names the files only. The number shown
+  on the turbo R's screen and in the HUD is V9_TESTID (msx/equ.inc), bumped by hand for each test ROM: 35 in 1d835fd.
+- **V, test ROM 35:** `make rom TAG=35` on ym2 gives c267b8c211ba7379217f52d9a4f2a9c8acea1a4de2105acad44a0091c2b770e1.
+  - The ROM holds "ROBOCOP V9K TEST35" twice.
+  - A fresh clone builds the same.
+  - `make test`: 190 tests, OK (16 skipped).
+- **The notes,** from tools/v9k/ym2/mknotes35.py: "New in test ROM 35" (the story's pictures, the V9990 manual's rule).
+  Two items are added to Known and to the testers' page:
+  - FPGA boards whose tiny9990 core predates the fork's 0.5 palette fix show a blue border, blue backgrounds and a few
+    wrong colours: the board's core, not the game. This is the proposal under "The first tester's video of test ROM 34".
+  - The play's hiss, heard with test ROM 34 on one turbo R with Yamaha's chip and an OPL4: not found yet, and openMSX
+    does not reproduce it.
+- **Sent to the user, not published.** The checks still open go to YM3 (build/archive/ym3/BRIEF_ym3.md):
+  - the io rules and paltime;
+  - "TEST35" on both screens;
+  - idle from power-on;
+  - a game and the name entry on this build;
+  - the hiss.

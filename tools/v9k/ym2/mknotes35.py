@@ -13,8 +13,16 @@ OLD_SHA = "674bfb1573984ddbbb0253048c46350ac67114cd0bfebb0c2408d598701921d1"
 NEW = ["the story's pictures (after START): their drawing now follows the V9990 manual's rule for Yamaha's chip, "
        "where each drawing command may write only the picture layer it is meant for. On a turbo R with Yamaha's "
        "V9990, test ROM 34 showed them as white rectangles;",
-       "if a picture still comes out white or blank on a Yamaha chip, please report it, with a photo of the screen."]
+       "if a picture still comes out white or blank on a Yamaha chip, please report it, with a photo of the screen;",
+       "nothing else should look or sound different from test ROM 34."]
 ALSO = "new in test ROM 34"
+# (the main thread, 2026-12-05) the ledger's proposal after the first tester's video of test ROM 34, and the hiss
+# reported with test ROM 34 on Yamaha's chip and an OPL4 (not found yet)
+FPGA = ("on FPGA V9990 boards whose tiny9990 core predates its authors' fix of a palette fault (the "
+        "MSX-V9990-WonderTang core's version 0.5), the border and some backgrounds come out blue and a few colours are "
+        "wrong: that is the board's core, not the game, and an updated core is the remedy")
+HISS = ("with test ROM 34 a background hiss was heard during play (not in the front or the story) on one turbo R with "
+        "Yamaha's V9990 and an OPL4; its cause is not found yet, and openMSX does not reproduce it")
 
 
 def wrap(text, first, rest, width=118):
@@ -48,11 +56,22 @@ s = once(s, "New in test ROM 34:\n", "New in test ROM 35:\n" + "\n".join(wrap(t,
          + "\n\nAlso in this ROM (" + ALSO + "):\n")
 s = once(s, "Built from branch fz1 (make rom TAG=34, make test); a fresh clone of the branch builds the same ROM.",
          "Built from branch ym2 (make rom TAG=35, make test); a fresh clone of the branch builds the same ROM.")
+s = once(s, "- after the end of round 1 the game starts round 1 again",
+         wrap(FPGA + ";", "-", "  ") + "\n" + wrap(HISS + ";", "-", "  ") + "\n"
+         + "- after the end of round 1 the game starts round 1 again")
 open(os.path.join(dst, "ROBOCOP_ARCADE_V9990_test35.txt"), "w").write(s)
 # the testers' page
 s = common(open(os.path.join(src, "ROBOCOP_ARCADE_V9990_test34_TESTERS.txt")).read())
-new = "## New in test ROM 35\n" + "\n".join(wrap(t[0].upper() + t[1:], "-", "  ") for t in NEW) + "\n"
+new = "## New in test ROM 35\n" + "\n".join(wrap(t[0].upper() + t[1:].rstrip(";.") + ".", "-", "  ") for t in NEW) + "\n"
 s = once(s, "## New in test ROM 34\n", new + "\n## Also in this ROM (" + ALSO + ")\n")
+s = once(s, "only test ROM 20 has been tried so far, and your reports on it led to most of the changes below. Thank you.",
+         "only test ROMs 20, 31 and 34 have been tried so far, and your reports led to most of the changes below. Thank you.")
+s = once(s, "interrupt lines to the MSX).\n",
+         "interrupt lines to the MSX).\n" + wrap(FPGA[0].upper() + FPGA[1:] + ".", "  ", "  ") + "\n")
+s = once(s, "at a good level? Any missing voice, noise or stuck note?\n",
+         "at a good level? Any missing voice, noise or stuck note?\n"
+         + wrap("Known: " + HISS + ". If you hear it, please say whether it is there without the OPL4 too.", "  ", "  ")
+         + "\n")
 open(os.path.join(dst, "ROBOCOP_ARCADE_V9990_test35_TESTERS.txt"), "w").write(s)
 # the openMSX script
 s = open(os.path.join(src, "robocop_v9990_test34.tcl")).read()
