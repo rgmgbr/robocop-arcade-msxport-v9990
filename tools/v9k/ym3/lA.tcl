@@ -1,0 +1,8 @@
+# YM3 lane a: FZ2's walk (jw2.tcl: paltime first, M1J's walk, SR1's probes; 200 s, FS-A1GT + gfx9000 + moonsound, the
+# io trace) on test ROM 35 (c267b8c2), far30 labels = the gate's; then the per-channel sound runs (h3.tcl)
+source /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/fz2_work/jw2.tcl
+set ::W /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/ym3_work/A
+set ::tq_name A
+j_sig /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/ym3_work/rom35g/game_v9k_test35; s_sig /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/ym3_work/rom35g/game_v9k_test35
+set ::tq [list [list tb_run /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/ym3_work/rom35g/game_v9k_test35 /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/ym3_work/A/S35 200] [list eval "m1e_clean; j_ptoff; source /private/tmp/claude-501/-Users-rodrigogarcia-Library-Mobile-Documents-com-apple-CloudDocs-Projects-VSCode-Projects-msxports/7b14b162-83e2-4077-bca6-1d4010268986/scratchpad/ym3_work/h3.tcl; h3_start"]]
+tq_next
