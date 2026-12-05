@@ -3857,3 +3857,30 @@ Dumps and logs over 20 MB deleted; kept in SP/fz3_work: ana.txt, D1-D4.spec.txt,
     and leave values in wrong registers (stray notes).
 - **Next:** the tester plays test ROM 34 the same way. If the music still goes missing, the report should say when it
   starts to play, and whether the stray sounds are extra sounds or missing ones.
+
+## The first tester's report on test ROM 34 (2026-12-04, relayed by the user)
+- **The report** (the user's words, translated): the tester with the FPGA V9990 (tiny9990 family, the same board as the
+  12-02 and 12-04 reports) played test ROM 34. On that V9990 several colours were swapped. No photos yet.
+- **V, from the report:** test ROM 31's freeze in the front did not stop the play on that board.
+  - **Not known yet:** whether the front ran with no key through BEST PLAYERS' typing, the place where test ROM 31 froze.
+- **V, a static check of test ROM 34's code (main 8784ff8): TM2C's palette workaround is intact.**
+  - **The bug it covers:** on tiny9990 each palette write also lands in the entry of the last P#1 read.
+  - **The only V9990 palette read** is vb_init's read of entry 48 (msx/v9k/v9boot.asm). The bands and the other palette
+    uploads only write (OTIR, OUTI).
+  - **The only P#7 write** (the soft reset) is on vb_init's power-on path (TM3B's rule).
+  - **So** every palette write's second landing is entry 48, which never shows.
+  - **The two other block reads** (msx/v9k/fvmac.inc v_ind, msx/far2.asm) read the V9958's port 98h.
+- **Inference, not verified:** which screens and lines show the swapped colours is not known. These are the places
+  where the board may differ from the chip and from openMSX:
+  - **the bands:** the play writes the palette during the picture, while the reference game writes its own only in the
+    blank (PR3);
+  - **the picture's lines against the line interrupts:** tiny9990 shows P1's sprites a line higher (TM2C). TM2E checked
+    the bands up to 3 lines late, not early;
+  - **the front's colours** in P1, since test ROM 31.
+- **The user's decision (2026-12-04):** wait for more reports on test ROM 34 before any adjustment; then the port goes
+  on map by map.
+- **Next:** the tester's photos or a video of the swapped colours. The useful facts:
+  - which screens show them;
+  - whether they come in horizontal strips;
+  - whether they stay or change from picture to picture;
+  - whether the front ran through BEST PLAYERS with no key.
