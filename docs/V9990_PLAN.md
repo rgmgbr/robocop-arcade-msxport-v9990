@@ -4009,3 +4009,118 @@ FS-A1GT + gfx9000 + moonsound from power-on, START at 44 s, every V9990 port wri
 
 ### Disk and lanes
 - SP/ym1_work: the V9990 dumps deleted after the analysis; kept: r1.log, the recordings (under 20 MB each) and the sheets in SP/ym1_work/rp. Lane a released, openMSX shut down.
+
+## YM2 (2026-12-05): the story's white pictures on Yamaha's V9990 (the datasheet's write mask), the hiss's channel, test ROM 35
+
+**Status:** stopped at the 75-call budget. The fix is made and committed: branch ym2, clone SP/v9k/m1c, 087b3a9, then
+this ledger. Not pushed. **No test ROM 35:** item 3's frame checks with START are not verified, and item 5's checks are
+not all done. **The hiss's channel is not named.**
+
+Sources:
+- [R1] YM1's port log of test ROM 34: FS-A1GT + gfx9000 + moonsound, from power-on, START at 44 s.
+- [AN] tools/v9k/ym2/an.py.
+- [SH] tools/v9k/ym2/shadow.py: the P1 commands replayed on [R1]. Each command marks the other layer's bytes at the
+  destination's offsets as written, whatever the value.
+- [DS] Yamaha's V9990 datasheet.
+- [V] The video's stills: SP/yamvid/out/story.png and sheet.png, and the logo at 23-27 s (SP/ym2_work/vid).
+
+### Item 2: what the story's unpack does differently
+
+### Verified
+- **P#0's pace [AN]:** the story's unpack is the slowest of the three. The datasheet's minimum cycle of 8 TC (about
+  0.37 us) is never approached.
+  - **The story** (44.0-46.5 s; 52,928 bytes in 1,009 runs). Over the 2,000-byte runs (exact): 14.3 us a byte at least,
+    16.0 median. Over every run of 8 bytes or more (an upper bound): 12.1 at least, 19.9 median. No run under 0.5 us.
+  - **The logo** (31-33 s; 22,960 bytes): 2.53 at least, 3.55 median (upper bounds).
+  - **The reference game** (from YM1): 1.96 median.
+- **The loop:** msx/far15.asm zj_run's ZX0 loops, zl1 for literals and zc1 for copies. Each byte is a `call FV_DATA`
+  (jp, `out (60h),a`, ret) between the ring's load and store, with the Elias decoding between runs.
+- **The address set-ups (R#0-R#2):** every set-up is P#4 = 0, followed at once by R#0, R#1 and R#2, with nothing in
+  between: 951 of 951 in the story's window and 470 of 470 in the logo's. Each runs with the interrupts off (fv_adr's
+  fv_dis).
+  - **In the story's window:** a median of 4 bytes after each set-up (the typed glyph rows between the unpack's
+    slices), 12,288 at most.
+  - **In the logo's window:** a median of 22.
+- **Between the unpack's chunks:**
+  - the frame interrupt's scroll writes (P#4 17, R#17-R#24): 147;
+  - its palette writes: 32 to R#14 and 96 to P#1;
+  - P#6: 147;
+  - 13 commands.
+
+  Nothing else writes R#0-R#2.
+- **Where the bytes land:** every picture's source is in layer B before the commands that copy it. The copies'
+  other-layer writes then cover exactly the parts that came out white.
+  - **Picture 1** (40000h-42FFFh, layer B lines 0-95) is written at 44.041-44.389 s, before its slide
+    (44.558-44.840 s).
+  - **Pictures 2-4** are written at 44.398-46.358 s. fs_dark's clear (an LMMV of layer A's lines 0-467) follows at
+    46.613 s, then their slides at 46.80-51.88 s.
+  - **No unpack chunk matches the edge.** A linear stream of 128-byte lines cannot leave a column edge through all 96
+    lines.
+  - **Picture 1's slide** copies S(512,y) to D(48,y') with WM FFFFh. The other layer's bytes at the destination's
+    offsets are layer B's columns 48-207, on lines 0-121 and 256-393.
+  - **The replay [SH] of picture 1:** its last copy (44.8245 s) reads source columns 48-159 after such writes, and
+    columns 0-47 never (70.0 % of the source). That is the video's right left strip.
+  - **Pictures 2-4:** every copy reads a source whose every pixel was written so, because fs_dark covers layer B's
+    lines 0-467. In the video they are whole white rectangles.
+- **The ranking:**
+  1. **WM FFFFh.** [DS] p. 74: in P1, "writing is prohibited on the side not specified as the transfer destination
+     (Screen 'A': R#46, Screen 'B': R#47)". The reference game masks the other layer every time. This difference matches
+     the white parts and the right strip.
+  2. **Nothing the datasheet names** in the pace, the set-ups or the interrupt's traffic. The story's unpack is slower
+     than the logo's, which came out right, and its set-ups are as protected.
+
+### Inferences
+- **The value is not determined.** Which value the chip writes into the other layer is not known; it showed white in
+  the story.
+- **The logo does not settle it.** Under the same replay, the logo's last step read 35.7 % written-over source, and the
+  title's copy at 37.99 s read a page 0 written over entirely. Yet the video's logo looks right. The value may depend
+  on the command (a copy within one layer, a copy across the layers, a fill).
+
+### Item 3: the fix, for every machine (087b3a9)
+- **The code:** msx/v9k/v9front.asm fv_exec sets WM at fve9, after fv_tr and the NY split, from the destination's DX9:
+  0 gives 00FFh (layer A, R#46), 1 gives FF00h (layer B, R#47). That is the datasheet's rule and the reference game's
+  practice. openMSX and tiny9990 write the destination's layer alone.
+- **The builds:**
+  - the fix with TAG=34: 4d7e73d1ec8bf792b2721bb0e312c842acf061bb37f7cc2076bbf9a227d7506b;
+  - TAG=35: 5d432ffe9c57ed2261c165fb68fa24c61000eb7c3c3bde8ea74aeab84163e2ce;
+  - a fresh clone's `make rom TAG=35`: the same 5d432ffe..., with arcade/ linked: the original's data is not in git;
+  - the fresh clone's `make test`: 190 tests, OK (26 skipped).
+- **openMSX's frames, test ROM 34 against the fix with TAG=34:**
+  - **The attract from power-on:** no START, to 51 s: BEST PLAYERS, PRIME DIRECTIVES, the film, the title's logo,
+    COMMAND.COM and BEST PLAYERS again. Run in tools/v9k/fz1/paF.tcl's form and compared with cmpf.py: 2,404 frames
+    paired, **2,404 identical.**
+  - **Not verified:** with START (gameA: the story to READY?), a game to GAME OVER and the attract (gameB), and the name
+    entry (entry). These runs were made in tools/v9k/tm3o/ga.tcl's form, in SP/ym2_work/G2, dumps kept.
+    - cmpf.py stopped on every one of them with "ValueError: not enough values to unpack (expected 3, got 2)"; not
+      diagnosed.
+    - Byte for byte, with R#46-R#47 left out, the dumps differ from the first command after power-on: gameA 232 of
+      1,003 frames from 10.497 s, gameB 470 of 2,198, entry 121 of 1,124. Not explained. Whether the pictures differ is
+      not known.
+- **Test ROM 35's own runs:**
+  - a game reached GAME OVER (45.43 s), and the name entry (bt_entry 49.70 s);
+  - the idle run's 120 s ended, but its freeze figures were not read;
+  - the V9958's text was not read: get_screen at 3 s answered "Screen mode 6 not supported";
+  - the walk for the io rules and paltime (tools/v9k/tm3o/wb.tcl's form) never started its first walk: SP/ym2_work/N1
+    is empty.
+
+### Item 4: the hiss's channel: not named
+- hiss.tcl's first two runs called `record_channels start -prefix` and recorded nothing.
+- It now calls `record_channels all -prefix`. That rerun was chained after the walk, which never ended, so it did not
+  run.
+
+### Test ROM 35: none
+- **Why:** the frame checks with START are not verified, and the io rules, paltime, the idle figures and "TEST35" on
+  both screens were not done within the budget.
+- **Ready for it:** tools/v9k/ym2/mknotes35.py generates the notes, the testers' page and the openMSX script from test
+  ROM 34's.
+
+### Next
+1. **cmpf.py's error on ga.tcl-form runs.** Render the pairs at 10.497 s and later from SP/ym2_work/G2's dumps. If the
+   pictures are the same, the fix's frames are proven.
+2. **The rest of the checks:** the wb.tcl walk (its tm3g_work/walk.tcl set-up), hiss.tcl, the idle run's figures and
+   test ROM 35.
+
+### Lanes and disk
+- Both lanes are released, and openMSX is shut down.
+- The dumps of SP/ym2_work/G (a stuck first run) and of P (the attract compare, done) are deleted. G2's are kept for
+  item 1 of the next step.
