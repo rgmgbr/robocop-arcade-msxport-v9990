@@ -7,8 +7,9 @@ first snd_init to the run's end), the seconds after the first tune request with 
 the wave part's writes, the state at the end (opl_on, op_fix, op_on, SND_RUN, V9_BUSY) and the registers that decide
 what is heard: F8h/F9h (the mix), 00h-01h (the wave test bits), the wave slots keyed on (68h-7Fh bit 7), 105h (NEW,
 NEW2), the FM channels keyed on (B0h-B8h bit 5, both banks) and the outputs (C0h-C8h bits 5-4, bank 0).
-"Music" is "yes" when the FM is written in every second after the first request, F8h does not mute it and the
-outputs are on; "effects only" otherwise.
+"Music" is "yes" when the FM is written in every whole second while a tune is asked for (from a request 01h-EFh
+to the next stop or fade, F0h-FFh), F8h does not mute it and the outputs are on; "effects only" otherwise. "0-s"
+counts the seconds of those spans with no FM write.
 """
 import statistics
 import sys
@@ -47,10 +48,15 @@ def main():
     for r in runs(sys.argv[1]):
         fms, wvs = r.get("FMS", []), r.get("WVS", [])
         t0 = int(r["new"][0]) if r["new"] else 0
-        q0 = int(r["mq"][0][0]) + 1 if r["mq"] else len(fms)
-        after = fms[q0:]
-        zero = sum(1 for x in after if x == 0)
-        med = statistics.median(after) if after else 0
+        spans, on = [], None
+        for tq, v in r["mq"] + [(float(len(fms)), "FF")]:
+            if on is not None and int(v, 16) >= 0xF0:
+                spans.append((on, tq)); on = None
+            elif int(v, 16) < 0xF0 and on is None:
+                on = tq
+        secs = [s for a, b in spans for s in range(int(a) + 1, min(int(b), len(fms)))]
+        zero = sum(1 for s in secs if fms[s] == 0)
+        med = statistics.median([fms[s] for s in secs]) if secs else 0
         wv, fm = r.get("WVR", bytes(256)), r.get("FMR", bytes(512))
         wkey = sum(1 for s in range(24) if wv[0x68 + s] & 0x80)
         fkey = sum(1 for b in (0, 0x100) for c in range(9) if fm[b + 0xB0 + c] & 0x20)

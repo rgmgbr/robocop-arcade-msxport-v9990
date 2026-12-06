@@ -10,7 +10,8 @@
 ; F-number, the tone (its header loads), TL with level direct, key on, with no wait for the header's load (the manual,
 ; p. 19, bars only the tone's header registers meanwhile); the interrupts off meanwhile (ok_tick writes the wave part
 ; from the VBL). Every phrase ends with its key off, as that game ends every sound: ok_cnt counts the VBLs to its end
-; (its length / 128 + 2 at 60 Hz: the chip's 7848.8 Hz is 130.8 bytes a VBL; x 27/32 at 50 Hz, 157.0 bytes a VBL),
+; (its length / 128 x 5/4 + 2, at most 255, at 60 Hz: the chip's 7848.8 Hz is 130.8 bytes a VBL; x 27/32 at 50 Hz,
+; 157.0 bytes a VBL),
 ; and ok_tick then sets TL 7Fh with level direct and keys the slot off; till then, the loop on the zero.
 ; With 128 KiB of wave RAM, $4B (map 7's) is not there: it stays v1.0.0's (the SCC's PCM), as every other
 ; effect does. Without an OPL nothing here runs.
@@ -89,13 +90,17 @@ okc1:
         inc hl
         ld h,(hl)
         ld l,a
-        add hl,hl               ; H = the length / 128 (its bit 8 in the carry: then 255)
+        add hl,hl               ; H = the length / 128 (its bit 8 in the carry: then the most, 255)
         ld a,h
-        jr nc,okc2
-        ld a,0FDh
-okc2:
+        jr c,okc2
+        ld e,a                  ; and a quarter more: the ticks due run back to back after a late one, so the tick
+        srl a                   ; may come faster than the VBL for a while (13 % in OR2's walk, ED-209's voice cut
+        srl a                   ; 90 ms early without it); the slot then loops on its zero a little longer
+        add a,e
+        jr c,okc2
         cp 0FEh
         jr c,okc3
+okc2:
         ld a,0FDh
 okc3:
         add a,2
