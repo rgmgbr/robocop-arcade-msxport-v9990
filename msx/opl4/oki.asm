@@ -5,17 +5,27 @@
 ; The arcade's OKI MSM6295 has four voices; its driver sends before each phrase a stop byte, (~status & 0Fh) << 3
 ; with the chosen voice's bit (docs/ARCADE_ANALYSIS.md "Commands"): only the idle voices and the one it takes
 ; stop, so a phrase on another voice plays on. Each command has its voice (MAME's writes to the OKI, oki_tab), and
-; here the voice is slot 0-3: the phrase stops what its slot plays (a key-off, RR 15: at once) and starts.
+; here the voice is slot 0-3: the phrase silences what its slot plays and starts. (OR2) The slot's writes in the order
+; of an OPL4 game that plays right on real machines: TL 7Fh with level direct (silent at once), key off, octave,
+; F-number, the tone (its header loads), TL with level direct, key on, with no wait for the header's load (the manual,
+; p. 19, bars only the tone's header registers meanwhile); the interrupts off meanwhile (ok_tick writes the wave part
+; from the VBL). Every phrase ends with its key off, as that game ends every sound: ok_cnt counts the VBLs to its end
+; (its length / 128 + 2 at 60 Hz: the chip's 7848.8 Hz is 130.8 bytes a VBL; x 27/32 at 50 Hz, 157.0 bytes a VBL),
+; and ok_tick then sets TL 7Fh with level direct and keys the slot off; till then, the loop on the zero.
 ; With 128 KiB of wave RAM, $4B (map 7's) is not there: it stays v1.0.0's (the SCC's PCM), as every other
 ; effect does. Without an OPL nothing here runs.
 ; (S1f) With any OPL (opl_on nonzero) the stage clear's jingle $3B, the arcade's YM3812 tune that v1.0.0 plays as
 ; an effect (the SCC's PCM), is the OPL player's tune OPL_TUNES (msx/opl4/player.asm, tools/opl4/opl4music.py):
 ; ok_jg asks for it through mus_q, which opl_tick reads in the same VBL (snd_isr follows pcm_vbl_go everywhere).
 
+ok_cnt: equ mus_on              ; (OR2) 4 bytes: each slot's VBLs to its phrase's end (0: none). v1.0.0's mus_on to
+                                ; mus_fade (msx/ram.inc), which only its own music player uses: never with an OPL;
+                                ; zeroed by snd_init
+
 ok_cmd:                         ; C = the command (pcm_req's pq_cmd, opl_on nonzero); not the OPL's: back to pq_c1
         ld a,c
         cp 03Bh                 ; (S1f) the clear's jingle, the YM3812's tune: the OPL's (ok_jg), never the SCC's
-        jr z,ok_jg
+        jp z,ok_jg
         sub 03Eh
         cp 18
         jp nc,pq_c1
@@ -47,37 +57,77 @@ okc1:
         ld a,e                  ; L = the tone's low 8 bits (384 + the phrase)
         add a,080h
         ld l,a
-        ld de,06800h            ; the slot's key off (RR 15: the OKI's stop)
+        ld a,i                  ; (OR2) the interrupts off meanwhile (P/V their state)
+        push af
+        di
+        ld de,050FFh            ; TL 7Fh with level direct: silent at once
         call ok_ws
-        ld d,050h
-        ld e,b
-        call ok_ws
-        ld de,02065h            ; FN 434's low 7 bits and the tone's bit 8
+        ld de,06800h            ; key off (pan 0)
         call ok_ws
         ld de,038E3h            ; OCT -2, FN's high bits: 44,100 x 2^(OCT-1) x 1458 / 1024 = 7848.8 Hz (the PCM's
-                                ; 7849.9; S1c's first run with OCT -3 played an octave low in openMSX)
+        call ok_ws              ; 7849.9; S1c's first run with OCT -3 played an octave low in openMSX)
+        ld de,02065h            ; FN 434's low 7 bits and the tone's bit 8
         call ok_ws
         ld d,008h               ; the tone: its header loads (status bit 1, LD: about 300 us, the datasheet)
         ld e,l
         call ok_ws
-        ld a,(op_fix)           ; (TM2B) the status not used (op_fix): 80 counts (313 us, over the header load's
-        or a                    ; ~300 us) in place of the poll
-        ld h,200
-        jr z,okc1b
-        ld h,80
-okc1b:
-        in a,(0E6h)
-        ld b,a
-okc2:
-        in a,(FM_A)
-        and 2
-        jr z,okc3
-        in a,(0E6h)             ; (a deadline: 200 counts of the turbo R's timer, 782 us)
-        sub b
-        cp h
-        jr c,okc2
-okc3:
+        ld d,050h               ; its TL with level direct
+        ld e,b
+        call ok_ws
         ld de,06880h            ; the key on (pan 0: both sides)
+        call ok_ws
+        ld a,l                  ; the countdown: sfx_tab's row of 3Eh + the phrase (its length at +3, with 64 zeros)
+        sub 042h                ; (L = 80h + the phrase)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,sfx_tab+3
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        add hl,hl               ; H = the length / 128 (its bit 8 in the carry: then 255)
+        ld a,h
+        jr nc,okc2
+        ld a,0FDh
+okc2:
+        cp 0FEh
+        jr c,okc3
+        ld a,0FDh
+okc3:
+        add a,2
+        ld e,a
+        ld a,(pcm_pal)          ; 50 Hz: x 27/32
+        or a
+        jr z,okc4
+        ld a,e
+        srl a
+        srl a
+        srl a
+        ld d,a
+        srl a
+        srl a
+        add a,d
+        cpl
+        inc a
+        add a,e
+        ld e,a
+okc4:
+        ld hl,ok_cnt
+        ld a,c
+        add a,l
+        ld l,a
+        jr nc,okc5
+        inc h
+okc5:
+        ld (hl),e
+        pop af
+        ret po
+        ei
+        ret
 ok_ws:                          ; the slot's register D + C = E
         ld a,d
         add a,c
@@ -86,6 +136,27 @@ ok_ws:                          ; the slot's register D + C = E
 ok_jg:                          ; (S1f) the jingle on the OPL (a request pending in this VBL gives way: the last wins)
         ld a,OPL_TUNES
         ld (mus_q),a
+        ret
+
+ok_tick:                        ; (OR2; msx/sound.asm x_snd_tick, every VBL with an OPL) each slot's countdown: at its
+        ld hl,ok_cnt            ; phrase's end TL 7Fh with level direct, then the key off (BC, DE, HL lost)
+        ld c,0
+okt1:
+        ld a,(hl)
+        or a
+        jr z,okt2
+        dec (hl)
+        jr nz,okt2
+        ld de,050FFh
+        call ok_ws
+        ld de,06800h
+        call ok_ws
+okt2:
+        inc hl
+        inc c
+        ld a,c
+        cp 4
+        jr c,okt1
         ret
 
         include "oki_tab.inc"   ; tools/opl4/okiwave.py

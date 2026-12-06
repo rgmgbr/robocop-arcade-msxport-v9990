@@ -16,9 +16,9 @@
 ; The tick: the tune's ticks a VBL (x 4096, 60 or 50 Hz as RG9SAV says, as v1.0.0) through an accumulator,
 ; so the arcade's tempo is kept; a tick's writes at the VBL where it falls. The fade (MQ_FADE): v1.0.0's
 ; timing (FADE_T VBLs a step, silence at the 15th), each step adding the arcade's 2 to its carriers' TL
-; (operator 2 of every channel, as its driver does for $C2-$DE). (TM2B) The datasheet's waits as fixed waits (fm_dl)
-; after every register select and write, the status never polled in play (as a reference turbo R + V9990 + OPL4
-; game that runs on real hardware drives the FM): an OPL4 whose status cannot be read is driven the same way.
+; (operator 2 of every channel, as its driver does for $C2-$DE). (OR2) Every access as the manual and an OPL4 game
+; that plays right on real machines: BUSY polled before it, the datasheet's waits after it (fm_bz, fm_dl); the
+; start-up defines every register of both parts at every snd_init, whatever a previous program left in the chip.
 
 FM_A:   equ 0C4h                ; bank 0's register select; read: the status (bit 0 BUSY, 1 LD; 7-5 IRQ, timers)
 FM_D:   equ 0C5h
@@ -47,21 +47,25 @@ op_step: equ OPLR+121           ; word: the tune's ticks a VBL x 4096
 op_fade: equ OPLR+123           ; the fade's steps so far
 op_fdt:  equ OPLR+124           ; VBLs to its next step (0: none)
 op_c:    equ OPLR+125           ; the channel walked
-op_fix:  equ OPLR+126           ; (TM2B) with an OPL4: 1 when its status is not used (C4h read FFh, or BUSY/LD never
-                                ; cleared in oi_bz or okiload.asm's okl_bz): fixed waits only; free in play otherwise
+op_fix:  equ OPLR+126           ; (OR2) 1 when the status is not polled (a poll's deadline passed since snd_init, or
+                                ; an OPL3 at C0h-C3h): the fixed waits only
 op_lvl:  equ OPLR+127           ; (S1d) the carriers' TL offset (0 or OP_LVL; oi_ram's scratch at power-on only)
 OP_LVL:  equ 10                 ; 7.5 dB
         if op_c >= OPLR+128
         error "msx/opl4/player.asm: its state passes mus_v's 128 bytes"
         endif
 
-; --- the FM's writes ----------------------------------------------------------------------------
-; (TM2B) Yamaha's YMF278B datasheet: after an address (register select) or a data write, 56 master clocks (1.65 us at
-; 33.8688 MHz) for the FM, 88 (2.60 us) for the wave part, before the next write or read; the status's BUSY and LD
-; (bits 1-0) are valid only with NEW2 (105h bit 1) set. An OPL3 (YMF262) needs 32 of its clocks (2.2 us at 14.32 MHz).
-; fm_dl after every access: with its call, 4 DJNZ turns are at least 22 R800 cycles (3.07 us) even at the R800's full
-; speed (this code runs from the cartridge's ROM, slower: about 10 us in openMSX). No status read (the reference's FM
-; writes poll none either; it leaves 12 DJNZ turns between a select and its data, at least 27 us between writes).
+; --- the FM's and the wave part's writes ----------------------------------------------------------------------------
+; (OR2) As Yamaha's YMF278B Application Manual (p. 12: "Confirm that the BUSY flag is "0" before accessing a register")
+; and an OPL4 game that plays right on real machines: the status's BUSY (C4h bit 0) polled clear before every register
+; select and every data access, FM and wave part alike (fm_bz, with a deadline); LD (bit 1) never polled before a
+; write. The datasheet's waits stay as a floor: fm_dl after every access (56 master clocks, 1.65 us, for the FM, 88,
+; 2.60 us, for the wave part; 4 DJNZ turns with the call are at least 22 R800 cycles, 3.07 us, at the R800's full
+; speed). An OPL3 (YMF262) has no BUSY: its status's bit 0 reads 0 (opl_on 1), and at C0h-C3h (opl_on 3) nothing is
+; polled (op_fix 1). The FM's writes come from the VBL's tick (interrupts on); the main program's wave writes
+; (msx/opl4/oki.asm ok_cmd) run with the interrupts off, so that no tick's write comes between a poll and its access;
+; and an access of the tick's leaves fm_dl's 3.07 us behind it, over BUSY's 2.60 us at most, before the main program
+; goes on.
 fm_w2:                          ; bank 1's register D = E (A lost)
         ld a,FM_A2-FM_A
         jr fw1
@@ -70,8 +74,10 @@ fm_w:                           ; bank 0's register D = E (A lost)
 fw1:
         push bc
         call fm_pc
+        call fm_bz
         out (c),d
         call fm_dl
+        call fm_bz
         inc c
         out (c),e
         pop bc
@@ -81,12 +87,33 @@ fm_dl:                          ; (TM2B) the fixed wait after an access (A and t
 fdl1:   djnz fdl1
         pop bc
         ret
+fm_bz:                          ; (OR2) BUSY (C4h bit 0) polled clear for at most 26 counts of the turbo R's system timer
+        ld a,(op_fix)           ; (E6h, 3.911 us each: about 100 us, against BUSY's 2.60 us). A deadline passed sets
+        or a                    ; op_fix: the status is not polled again till the next snd_init (the fixed waits only).
+        ret nz                  ; A and the flags lost
+op_s4:  in a,(FM_A)             ; (tools/opl4/oplforce.py: the status reads are op_s1-op_s4, okl_s1 and okl_s2)
+        rrca
+        ret nc
+        push bc
+        in a,(0E6h)
+        ld b,a
+fbz1:   in a,(FM_A)
+        rrca
+        jr nc,fbz2
+        in a,(0E6h)
+        sub b
+        cp 26
+        jr c,fbz1
+        ld a,1
+        ld (op_fix),a
+fbz2:   pop bc
+        ret
 fm_st:                          ; (S1e) A = the FM's status
         push bc
         xor a
         call fm_pc
-op_s3:  in a,(c)                ; (TM2B: op_s1-op_s3, okl_s1, okl_s2 and okc2 are the status reads: tools/opl4/oplforce.py
-        pop bc                  ;   makes the forced-status test builds from them)
+op_s3:  in a,(c)
+        pop bc
         ret
 fm_pc:                          ; (S1e) C = A + the FM's first port: C4h, or C0h with opl_on 3 (an OPL3 cartridge
         ld c,a                  ;   jumpered for the MSX-Audio's ports, C0h-C3h; openMSX's OPL3Cartridge)
@@ -100,41 +127,41 @@ fpc1:
         add a,c
         ld c,a
         ret
-wv_w:                           ; the wave part's register D = E (in play: msx/opl4/oki.asm). (TM3B) Each access after
-        call wv_bz              ; C4h's BUSY and LD read clear (wv_bz), as the reference game drives the wave part (TM3A
-        ld a,d                  ; #11); the fixed waits stay
+wv_w:                           ; the wave part's register D = E (in play: msx/opl4/oki.asm), BUSY polled before the
+        call fm_bz              ; select and before the data (OR2)
+        ld a,d
         out (WV_A),a
         call fm_dl
-        call wv_bz
+        call fm_bz
         ld a,e
         out (WV_D),a
         jr fm_dl
-wv_bz:                          ; (TM3B) C4h's BUSY and LD (bits 1-0) polled clear while op_fix is 0, with okc2's deadline
-        ld a,(op_fix)           ; (msx/opl4/oki.asm: 200 counts of the turbo R's system timer, 782 us; a tone's header
-        or a                    ; loads in about 300 us). A deadline passed sets op_fix: the status is not used again
-        ret nz                  ; (fixed waits only, as oi_bz). A and the flags lost
-        push bc
-        in a,(0E6h)
-        ld b,a
-wbz1:
-op_s4:  in a,(FM_A)             ; (tools/opl4/oplforce.py: the play's status reads are op_s4 and okc2)
-        and 3
-        jr z,wbz2
-        in a,(0E6h)
-        sub b
-        cp 200
-        jr c,wbz1
-        ld a,1
-        ld (op_fix),a
-wbz2:   pop bc
-        ret
-wv_r:                           ; A = the wave part's register A
+wv_r:                           ; A = the wave part's register A, BUSY polled before the select and the read (D lost)
+        ld d,a
+        call fm_bz
+        ld a,d
         out (WV_A),a
         call fm_dl
+        call fm_bz
         in a,(WV_D)
         jr fm_dl
+wv_fill:                        ; (OR2) the wave part's registers D to H-1 = E
+        call wv_w
+        inc d
+        ld a,d
+        cp h
+        jr nz,wv_fill
+        ret
+fm_fill:                        ; (OR2) the FM's registers D to H-1 = E, in both banks
+        call fm_w
+        call fm_w2
+        inc d
+        ld a,d
+        cp h
+        jr nz,fm_fill
+        ret
 
-; --- power-on (snd_init): the detection -----------------------------------------------------------
+; --- power-on (snd_init): the detection, then the start-up ------------------------------------------------------
 oi_tst:                         ; C = the status's bits 7-5 once timer 1 has overflowed (C0h on an OPL; 0 with
         call fm_st              ; nothing at fm_pc's ports), the timers stopped and their flags reset after
         inc a
@@ -167,49 +194,46 @@ oi_t:
         ld de,0480h
         jp fm_w
 
-oi_bz:                          ; (TM2B) C4h's BUSY and LD (bits 1-0) polled clear for at most about 250 ms: 250 steps
-        in a,(0E7h)             ; of the system timer's high byte (1.0 ms each), and 4 x 65,536 polls should the timer
-        ld c,a                  ; stand still. A timeout sets op_fix: the status is not used again (fixed waits)
-        ld de,250
-        ld hl,0
-        ld b,4
-obz1:
+oi_rdy:                         ; (OR2) BUSY and LD (C4h bits 1-0) polled clear for at most 255 counts of the system
+        in a,(0E6h)             ; timer (1.0 ms): after NEW2 the first read gives LD, once (the manual, p. 13). A
+        ld b,a                  ; deadline passed sets op_fix (the fixed waits only)
+ordy1:
 op_s2:  in a,(FM_A)
         and 3
         ret z
-        in a,(0E7h)
-        cp c
-        jr z,obz2
+        in a,(0E6h)
+        sub b
+        cp 255
+        jr c,ordy1
+        ld a,1
+        ld (op_fix),a
+        ret
+
+oi_ms:                          ; (OR2) B steps of the system timer's high byte (E7h, 1.0 ms each: B-1 to B ms; at most
+        in a,(0E7h)             ; 65,536 reads a step should the timer stand still). A, C and HL lost
         ld c,a
-        dec de
-        ld a,d
-        or e
-        jr z,obz3
-obz2:   dec hl
+        ld hl,0
+oms1:   in a,(0E7h)
+        cp c
+        jr nz,oms2
+        dec hl
         ld a,h
         or l
-        jr nz,obz1
-        djnz obz1
-obz3:   ld a,1
-        ld (op_fix),a
+        jr nz,oms1
+oms2:   djnz oi_ms
         ret
 
 opl_init:
         ld a,i                  ; (interrupts off meanwhile: timer 1's flag asserts the OPL's IRQ, the interrupt
         push af                 ; routines know nothing of it, and opl_on moves fm_pc's ports in the search)
         di
-        xor a                   ; (TM2B) the OPL4 first, as the reference game finds it, with no timer test: C4h's
-        ld (op_fix),a           ; status, if anything drives it (not FFh), polled for BUSY and LD clear (oi_bz, about
-op_s1:  in a,(FM_A)             ; 250 ms at most; they are valid only after NEW2, so a timeout only sets op_fix);
-        inc a                   ; then 105h = 03h (NEW, NEW2) through C6h/C7h and the wave part's ID (register 2, bits
-        jr nz,oi_s              ; 7-5 = 001) through 7Eh/7Fh. An OPL4 whose C4h reads FFh is found by its ID as well,
-        inc a                   ; with op_fix 1: its status never read (fixed waits)
-        ld (op_fix),a
-        jr oi_n
-oi_s:   call oi_bz
-oi_n:   ld de,0503h
+op_s1:  in a,(FM_A)             ; (OR2) C4h reading FFh: nothing drives C4h-C7h (the reference game's test), neither an
+        inc a                   ; OPL4 nor an OPL3 there; only an OPL3 at C0h-C3h is looked for
+        jr z,oi_c0
+        ld de,0503h             ; 105h = 03h (NEW, NEW2) first, as the reference game (BUSY reads 0 before NEW2: p. 12)
         call fm_w2
-        ld a,2
+        call oi_rdy             ; BUSY and LD clear, then the ID (p. 13)
+        ld a,2                  ; the wave part's ID: register 2, bits 7-5 = 001
         call wv_r
         and 0E0h
         cp 20h
@@ -226,8 +250,11 @@ oi_o3:
         ld a,c
         cp 0C0h                 ; IRQ and timer 1's flag: an OPL
         jr z,oi_f
-        ld a,3                  ; (S1e) else an OPL3 at C0h-C3h, a cartridge jumpered for the MSX-Audio's ports
-        ld (opl_on),a           ;   (openMSX's OPL3Cartridge): opl_on 3 moves fm_pc's ports there
+oi_c0:
+        ld a,1                  ; (S1e) else an OPL3 at C0h-C3h, a cartridge jumpered for the MSX-Audio's ports
+        ld (op_fix),a           ;   (openMSX's OPL3Cartridge): opl_on 3 moves fm_pc's ports there (OR2: op_fix 1, an
+        ld a,3                  ;   OPL3's status has no BUSY and C4h is not its)
+        ld (opl_on),a
         call oi_tst
         call fm_st              ; its status's bits 2-1, the flags reset: 0 on an OPL3, set on an MSX-Audio's Y8950
         and 6                   ;   or an OPL2 (those are left alone)
@@ -250,12 +277,68 @@ oi_di:
         call fm_w2
         ld de,0438h             ; 104h: bank 1's channels 0+3, 1+4, 2+5 as four-operator voices (S1d: the YM2203's)
         call fm_w2
-        ld a,b                  ; (TM2B) the wave part only with an OPL4 (opl_on 2, found by its ID above)
+        ld de,0403Fh            ; (OR2) a chip not reset (a flash cartridge's menu, a loader) may still sound: the FM's
+        ld h,056h               ;   operators at TL 3Fh and RR 15, its keys off (both banks), then
+        call fm_fill
+        ld de,0800Fh
+        ld h,096h
+        call fm_fill
+        ld de,0B000h
+        ld h,0B9h
+        call fm_fill
+        ld a,(opl_on)           ;   with the FM at C4h-C7h (opl_on 1-2: an OPL4 even if its ID read failed) the wave
+        dec a                   ;   part's test registers 00h-01h = 0 (p. 17: "left at 0 for normal operation"; the
+        cp 2                    ;   reference never writes them), and every slot at TL 7Fh with level direct, then
+        jr nc,oi_s3             ;   keyed off with DAMP (pp. 21-22: -96 dB in about 10.9 ms)
+        ld de,00000h
+        ld h,002h
+        call wv_fill
+        ld de,050FFh
+        ld h,068h
+        call wv_fill
+        ld e,040h
+        ld h,080h
+        call wv_fill
+oi_s3:
+        ld b,12                 ; 11-12 ms: the damp over, the FM's release (RR 15) too
+        call oi_ms
+        ld a,(opl_on)
+        dec a
+        cp 2
+        jr nc,oi_s4
+        ld de,02000h            ; the reference's start-up: the wave part's registers 20h-F9h = 0 in order (each slot's
+        ld h,0FAh               ;   F-number, octave, TL, key off, LFO, VIB, AR, D1R, DL, D2R, RC, RR, AM; F8h, F9h),
+        call wv_fill            ;   then F8h always: the FM at -9 dB, the reset's value (msx/opl4/okiload.asm: 36h
+        ld de,0F81Bh            ;   with the OKI's phrases in its RAM); F9h, the wave part at 0 dB; 02h = 10h (tones
+        call wv_w               ;   384-511's headers at 200000h, the memory's access off)
+        ld de,0F900h
+        call wv_w
+        ld de,00210h
+        call wv_w
+oi_s4:
+        ld de,02000h            ; the FM by the manual, both banks: 20h-F5h = 0 (operators, F-numbers, keys, the
+        ld h,0C0h               ;   waveforms) but C0h-C8h = 30h (CHA and CHB, the reset's: p. 38); 01h-03h (the test
+        call fm_fill            ;   register, the timers), 08h and BDh = 0
+        ld e,030h
+        ld h,0C9h
+        call fm_fill
+        ld e,000h
+        ld h,0F6h
+        call fm_fill
+        ld d,001h
+        ld h,004h
+        call fm_fill
+        ld d,008h
+        ld h,009h
+        call fm_fill
+        ld d,0BDh
+        ld h,0BEh
+        call fm_fill
+        ld a,(opl_on)           ; (TM2B) the OKI's phrases only with an OPL4 (opl_on 2, found by its ID above)
         cp 2
         jr nz,oi_fm
-        push ix                 ; (S1c) the slots of the OKI's voices silent, its phrases into the wave RAM once (S1d: the
-                                ;   RAM's size first, okiload.asm's oi_ram)
-        ld ix,sfx_tab+8*03Eh    ;   (msx/opl4/okiload.asm in FAR16: release 1.0.0's PCM, sfx_tab's rows)
+        push ix                 ; (S1c) its phrases into the wave RAM once (S1d: the RAM's size first, okiload.asm's
+        ld ix,sfx_tab+8*03Eh    ;   oi_ram; msx/opl4/okiload.asm in FAR16: release 1.0.0's PCM, sfx_tab's rows)
         ld a,FAR16_BANK
         ld hl,okl16
         call fx_far
@@ -267,26 +350,6 @@ oi_fm:
         cpl
         and OP_LVL
         ld (op_lvl),a
-        ld de,0100h             ; (the OPL3's test register) 0, BDh 0 (no rhythm), 08h 0
-        call fm_w
-        ld de,0BD00h
-        call fm_w
-        ld de,0800h
-        call fm_w
-        ld d,0E0h               ; E0h-F5h 0: the sine (the YM3812 ignores them with register 1's WSE 0)
-oi_ws:
-        call fm_w
-        inc d
-        ld a,d
-        cp 0F6h
-        jr c,oi_ws
-        ld d,0B0h               ; bank 1's keys off
-oi_k1:
-        call fm_w2
-        inc d
-        ld a,d
-        cp 0B9h
-        jr c,oi_k1
         ld a,0BFh               ; (the effects' PSG writes take the tune's mixer: no tune voice on the PSG)
         ld (psg_mix),a
         jp op_quiet

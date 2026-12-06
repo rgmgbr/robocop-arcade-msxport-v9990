@@ -1,7 +1,7 @@
 ; msx/opl4/okiload.asm: the OKI's phrases into an OPL4's wave RAM (docs/OPL4_STUDY.md, step S1c), in FAR16 (msx/far16.asm
 ; includes it; its jump table's j_okl16). msx/opl4/player.asm opl_init calls it at every snd_init once an OPL4 is
 ; found (msx/isr.asm fx_far: this bank at A000h, the sound's bank 3Fh at 8000h), IX = sfx_tab's row of $3E.
-; - The four slots of the OKI's voices (0-3) keyed off: snd_init's silence (msx/opl4/oki.asm plays them).
+; - (OR2) Every slot is silenced and keyed off before this by msx/opl4/player.asm opl_init (the start-up).
 ; - With wave RAM (opl_on 6 or more) and no signature OKL_MAG at 2000F8h: the phrases loaded, the signature last.
 ;   snd_init runs at each game's start and end too: then the signature is there and nothing loads again. A reset
 ;   keeps the wave RAM; a power-on finds random bytes there, so it loads.
@@ -14,11 +14,12 @@
 ; The order: $3E-$4A, $4C-$4F (17 phrases, 129,725 bytes), then $4B with 256 KiB or more (opl_on 0Ah on); 128 KiB
 ; ends at 21FFFFh. The banks are read at 8000h (the code runs at A000h), the interrupts off meanwhile (the VBL's
 ; sound maps 8000h itself), bank 3Fh mapped back after.
-; (TM2B) The waits, as the YMF278B's datasheet and the reference game: BUSY and LD (status bits 1-0) polled clear
-; before each register select (okl_bz: at most 403 us; a timeout, or op_fix already set, leaves the status unused),
-; then fixed waits after the select and the data (okl_dl, at least 3.07 us: the datasheet's 88 master clocks are
-; 2.60 us); the phrases' bytes at a fixed pace with no status read (at least 3 us a byte; the reference game's
-; 2.51 us works on real hardware). The whole load is bounded: about 0.5 s of bytes, plus one 403 us deadline.
+; (OR2) The waits, as the YMF278B's manual (p. 12) and an OPL4 game that plays right on real machines: BUSY (status
+; bit 0; LD never) polled clear before each register select and before each data access (okl_bz: at most 403 us; a
+; timeout, or op_fix already set, leaves the status unused), then fixed waits after the select and the data (okl_dl,
+; at least 3.07 us: the datasheet's 88 master clocks are 2.60 us); the phrases' bytes at a fixed pace with no status
+; read, as that game loads its own (at least 3 us a byte; its 2.8 us works on real machines). The whole load is
+; bounded: about 0.5 s of bytes, plus the deadlines.
 ; RAM: OPLR (opl_init's scratch then, as oi_ram's): +0 the data's next address (3 bytes), +3 the phrase, +4 its
 ; bank, +5 the rows' base; oi_ram's OKL_LAT (1: a memory read gives the byte before) kept; op_fix (+126) read.
 
@@ -28,12 +29,6 @@ op_fix:    equ OPLR+126         ; (TM2B) msx/opl4/player.asm's op_fix (opl_init 
 
 x_ok_load:
         call oi_ram             ; (S1d) the wave RAM's size into opl_on first
-        ld de,06800h            ; slots 0-3 keyed off
-        ld b,4
-okl0:
-        call okl_wr
-        inc d
-        djnz okl0
         ld a,(opl_on)
         cp 6
         ret c                   ; (no wave RAM)
@@ -98,6 +93,7 @@ okl_wr:                         ; the wave part's register D = E (BC, DE, HL kep
         ld a,d
         out (07Eh),a
         call okl_dl
+        call okl_bz             ; (OR2) BUSY before the data too
         ld a,e
         out (07Fh),a
 okl_dl:                         ; (TM2B) the fixed wait after an access: with its call, 4 DJNZ turns are at least 3.07 us
@@ -106,20 +102,20 @@ okl_dl:                         ; (TM2B) the fixed wait after an access: with it
 okd1:   djnz okd1
         pop bc
         ret
-okl_bz:                         ; (TM2B) before a select: BUSY and LD (bits 1-0) polled clear for at most 103 counts of
-        ld a,(op_fix)           ; the system timer (E6h, 3.911 us each: 403 us, over the datasheet's ~300 us header
-        or a                    ; load); a timeout sets op_fix, so that no later access polls. A lost
+okl_bz:                         ; (OR2) before an access: BUSY (bit 0) polled clear for at most 103 counts of the system
+        ld a,(op_fix)           ; timer (E6h, 3.911 us each: 403 us); a timeout sets op_fix, so that no later access
+        or a                    ; polls. A lost
         ret nz
 okl_s1: in a,(0C4h)
-        and 3
-        ret z
+        rrca
+        ret nc
         push bc
         in a,(0E6h)
         ld b,a
 okb1:
 okl_s2: in a,(0C4h)
-        and 3
-        jr z,okb0
+        rrca
+        jr nc,okb0
         in a,(0E6h)
         sub b
         cp 103
@@ -136,6 +132,7 @@ okl_rd:                         ; A = the wave memory's next byte
         ld a,6
         out (07Eh),a
         call okl_dl
+        call okl_bz             ; (OR2) BUSY before the read too
         in a,(07Fh)
         jr okl_dl
 okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
@@ -269,6 +266,7 @@ okl_rr:                         ; (S1d) A = the wave part's register A (oi_ram's
         pop af
         out (07Eh),a
         call okl_dl
+        call okl_bz             ; (OR2) BUSY before the read too
         in a,(07Fh)
         jp okl_dl
 

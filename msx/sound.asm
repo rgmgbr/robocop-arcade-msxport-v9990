@@ -204,6 +204,7 @@ stk_x:
 stk_opl:
         push iy
         call opl_tick
+        call ok_tick            ; (OR2) the OKI's phrases keyed off at their ends (msx/opl4/oki.asm)
         pop iy
         jr stk_x
 
