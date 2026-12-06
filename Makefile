@@ -990,6 +990,14 @@ $(TRTH):
 	echo "$(TRTH_SHA)  $@.part" | shasum -a 256 -c -
 	mv $@.part $@
 
+# Yamaha's YMF278B (OPL4) Application Manual (docs/OPL4_MANUAL_INDEX.md): the user's copy, put in the git-ignored
+# reference/ by hand (it cannot be fetched). Its OCR (manual.txt) is made when the PDF is there.
+OPL4MAN = reference/YMF278B-OPL4-Application-Manual/YMF278B_OPL4_Application_Manual.pdf
+reference: $(if $(wildcard $(OPL4MAN)),$(dir $(OPL4MAN))manual.txt)
+$(dir $(OPL4MAN))manual.txt: $(OPL4MAN)
+	swift tools/pdf_text.swift $< > $@.part
+	mv $@.part $@
+
 # The OPL4 study (docs/OPL4_STUDY.md): the sound CPU's writes to its three chips with their IRQ and tick
 # (tools/opl4/mameopl.lua) and MAME's output, every tune, every effect and every OKI sample command alone:
 # $(BUILD)/opl4/cap/opl.txt and opl.wav (44.1 kHz). About 700 s of emulated time, capped.

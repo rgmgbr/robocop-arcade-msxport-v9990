@@ -4264,3 +4264,17 @@ h4.tcl, h4io.tcl, hseg.py, regcmp.py, io2vgm.py).
     ROMs 31, 34 and 35 do;
   - test-34's page opens with a note: test ROM 35 replaces it, since on Yamaha's V9990 chip test ROM 34 shows the
     story's pictures as white rectangles.
+
+## The testers on test ROM 35 (2026-12-06, the main thread)
+- **The user, after the last tester's reports:**
+  - "acredito que resolvemos tudo relacionado a v9990! tudo perfeito funcionando": the V9990 is right on the testers'
+    machines.
+  - "porém a OPL4 continua com problemas. som falhando e ruídos de fundo": with an OPL4, sounds fail and there is a
+    background noise.
+- **A tester's video of test ROM 35** (the user's, 2026-12-05): build/archive/reports/test35_turbor_gt.mp4 (131.9 s;
+  a turbo R FS-A1GT). It shows the front, the story's pictures (right, not white) and the street.
+- **The user's order:** take references that work on real machines, the manual and a ROM. Reverse-engineer an OPL4
+  game's code and ours, and bring ours as close to it as possible.
+  - The manual is now in reference/ (docs/OPL4_MANUAL_INDEX.md), and the OPL4 reference ROM in
+    reference/opl4-reference-rom (both git-ignored).
+  - The next steps: OR1 compares the reference ROM's OPL4 code and ours against the manual, and OR2 fixes ours.

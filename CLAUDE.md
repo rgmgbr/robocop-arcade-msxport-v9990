@@ -75,6 +75,15 @@ edition, including the two workspace rules the user set aside for it.
   page numbers: docs/TURBOR_HANDBOOK_INDEX.md; read it in the 10-page chunks under pages/.
 - The V9990 reference: Yamaha's V9990 datasheet (the E-version on map.grauw.nl) and openMSX's
   src/video/v9990 source, as the study cites them.
+- The OPL4 reference. The user, 2026-12-06: the emulator gives a false sense that things work; follow references that
+  work on real machines, the manual and a ROM.
+  - **The manual:** Yamaha's YMF278B (OPL4) Application Manual (1994; a scan in English, 71 pages) in
+    reference/YMF278B-OPL4-Application-Manual. It is git-ignored: never commit it. manual.txt beside it is its OCR,
+    for grep. Its index, with page numbers: docs/OPL4_MANUAL_INDEX.md.
+  - **The datasheet:** build/archive/rh1/ocr/ymf278b.txt.
+  - **The OPL4 reference ROM:** a game known to play right on real turbo R + V9990 + OPL4 machines, in
+    reference/opl4-reference-rom (git-ignored). Its OPL4 code is the model for ours wherever the manual leaves a choice.
+    Never commit it or anything from it, and never name it in the repository (as with the V9990's reference game).
 
 ## MAME gotchas
 - Headless on macOS needs `SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy` and the input providers
