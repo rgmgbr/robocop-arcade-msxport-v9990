@@ -4278,3 +4278,62 @@ h4.tcl, h4io.tcl, hseg.py, regcmp.py, io2vgm.py).
   - The manual is now in reference/ (docs/OPL4_MANUAL_INDEX.md), and the OPL4 reference ROM in
     reference/opl4-reference-rom (both git-ignored).
   - The next steps: OR1 compares the reference ROM's OPL4 code and ours against the manual, and OR2 fixes ours.
+
+## OR1 (2026-12-06): the OPL4 on real machines: the manual and the OPL4 reference ROM against test ROM 35 (build/archive/or1/or1.md)
+Branch or1 (clone SP/v9k/m1c, from 59a661c): tools/v9k/or1 (or1io.tcl, the port log; or1refrun.tcl; or1ours.tcl;
+or1an.py) and the manual's rules (docs/OPL4_MANUAL_INDEX.md). No code in msx/ changed.
+
+### Verified
+- **The video of test ROM 35** (a turbo R FS-A1GT, a phone's microphone).
+  - There is no music in the story (39-53 s) or the street (57-120 s): neither the chords nor the melody of openMSX's
+    $32 or $33 recording.
+  - The effects are there: the gunshots' shape, the story's beeps.
+  - The 8-16 kHz floor in the play is 12-15 dB over the front's and about 30 dB over the room's, steady, with no music
+    playing.
+- **The end of round 1 writes nothing new to the chip.**
+  - x_opl_res writes the carriers' TL and B0h.
+  - The jingle $3B is a tune whose first tick writes the same per-channel registers as every tune.
+  - The globals come only from snd_init, the same at every call.
+  - Every snd_init clears SNDR and SFXR and runs opl_init again.
+  - SND_RUN (CE50h) and V9_BUSY (CE0Fh) gate the music. They lie outside those areas, and only restart's clear zeroes
+    them. Neither can stay stuck for minutes: SND_RUN's increment wraps; v9_irq zeroes V9_BUSY.
+  - rg_ram_random covers every 64-KiB block of the main RAM.
+- **The OPL4 reference ROM** (openMSX log; mapper ASCII16-X).
+  - Detection: C4h ≠ FFh.
+  - Start-up: 105h = 03h first, then wave 20h-F9h = 0 (218 writes), F8h = 1Bh, 02h = 10h, FM 04h = 60h/80h.
+  - The load: 02h = 11h, one 06h select, OTIR of a header + sample image (0.61 s, interrupts off, start-up only),
+    02h = 10h.
+  - Every access: BUSY (bit 0) polled before the select and before the data, with no deadline and no LD.
+  - The FM part is not used (3 writes in 130 s).
+  - A sound: TL 7Fh + level direct, key off + pan, OCT, FN, WN, TL + level direct, key on about 50 us after WN (no LD
+    wait).
+  - Every sound ends with a key-off (1044 key-ons, 1068 key-offs, no damp).
+  - Play writes come from a main-program routine in RAM, with interrupts on.
+  - Headers: DL/D2R FFh, RC/RR 0Fh.
+- **Ours** (test ROM 35, the same log).
+  - We poll BUSY and LD before NEW2.
+  - The ID read comes 32 us after NEW2.
+  - F8h = 36h and F9h = 00h only with wave RAM.
+  - Wave slots 4-23 are never written.
+  - The FM has fixed waits and no status.
+  - A phrase stays keyed on, looping on its zero.
+- **REA cannot open Z80 code:** its raw-binary architectures are 6502, x86, x86_64, arm, arm64 and m68k. The
+  reference's routines were read from their bytes.
+
+### Inferred
+- **The top fault** (no music until round 1's end) is not explained by the chip's registers. Left: (A) the player
+  not running, (B) the wrong kind detected at power-on, (C) a muted chip. A probe showing opl_on, op_fix, op_on,
+  mus_q, SND_RUN, V9_BUSY and the FM writes a second decides it.
+- **The play's hiss** is not the FM tune in this run. First suspect: the OKI slots left keyed on.
+- **Real-chip risks at power-on:**
+  - status 06h before NEW2, so our 250 ms poll and op_fix 1;
+  - an ID read during the post-NEW2 LD;
+  - an unwritten F8h, slots 4-23 and the test registers on a chip that was not reset.
+
+### OR2's plan (or1.md section 4)
+- The probe and the gates cleared at snd_init.
+- The reference's start-up: wave 20h-F9h = 0, F8h and F9h always, BUSY-only polls.
+- The FM cleared by the manual.
+- BUSY before every select and data.
+- The reference's phrase order with no LD wait, and a key-off at each phrase's end.
+- Levels unchanged.
