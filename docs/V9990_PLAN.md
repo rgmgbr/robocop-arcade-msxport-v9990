@@ -4337,3 +4337,39 @@ or1an.py) and the manual's rules (docs/OPL4_MANUAL_INDEX.md). No code in msx/ ch
 - BUSY before every select and data.
 - The reference's phrase order with no LD wait, and a key-off at each phrase's end.
 - Levels unchanged.
+
+## OR2 (2026-12-06): the OPL4 driven the manual's way and the OPL4 reference's; test ROM 36
+Verified (openMSX 22, Panasonic_FS-A1GT + gfx9000 + moonsound):
+- Test ROM 35 under 19 power-on conditions (the RAM filled with 00h, FFh, 55h, AAh, E5h, rg_ram_random under 6 seeds; the
+  chip not reset: F8h at 3Fh and another value, the wave slots keyed on, the test registers nonzero, the FM at random, all
+  together, all together with the RAM at FFh; tools/v9k/or2/or2cond.tcl, or2cond.py): every run the same, the attract's
+  first tune at 10.48 s and its FM in every second. No "effects only": the top fault is not reproduced in openMSX.
+- Test ROM 35 leaves a chip that was not reset as it found it (21 wave slots left keyed on, the test registers kept), and
+  keys no phrase's slot off. Test ROM 36 under the worst condition: no slot keyed on, the test registers 00h, F8h 36h, the
+  music from the first tune (10.55 s).
+- Every RAM byte the music's path reads (V9_BUSY, SND_RUN, V9_HOLD, SNDR's sh_8, sh_a, mus_q, opl_on, OPLR, op_on, op_fix,
+  SFXR's pcm_pal) lies in C000h-F37Fh, which restart's clear zeroes in every mode; snd_init or the tick sets each before
+  its first read. None is set only by the way out of round 1.
+- The start-up at every snd_init: 105h = 03h, then BUSY and LD polled with a deadline before the ID; whatever opl_on comes
+  out (1-3) the chip is defined: the FM of both banks by the manual (20h-BFh = 0, C0h-C8h = 30h, C9h-F5h = 0, 01h-03h, 08h,
+  BDh = 0, 104h = 38h), and for opl_on 1-2 the wave part (00h-01h = 0, every slot damped and keyed off, 20h-F9h = 0, F8h,
+  F9h, 02h = 10h). The test registers are written 0 although the OPL4 reference never writes them: the manual's normal
+  operation (p. 17) needs them 0.
+- Every OPL4 register access, FM and wave, follows a BUSY poll before the select and before the data, with a deadline
+  (fm_bz about 100 us, okl_bz about 400 us; then fixed waits only); the fixed wait after each access stays (at least
+  3.07 us, more than BUSY's 2.60 us, so a poll split by an interrupt routine's write is still safe); the phrases' writes
+  run with interrupts off. In the walk of test ROM 36 (attract and round 1): 62,997 polls, no timeout; the wave memory's
+  bytes alone go unpolled at a fixed pace, as the reference's.
+- The phrases in the reference's order (TL 7Fh + level direct, key off, octave, F-number, wave number, level, key on), no
+  LD wait, each slot keyed off (TL 7Fh, then key off) by a countdown of its length / 128 x 5/4 + 2 ticks: in the walk 61
+  phrases keyed off 0.086-0.564 s after their end, 8 cut by the next phrase, none early.
+- Against test ROM 35: the requests, tunes, effects, wavetable phrases and ticks equal and in order, the FM writes the
+  same; the frames identical (shifted 0.070 s: each snd_init takes 65-130 ms longer in openMSX); idle 120 s, a game to
+  the name entry, paltime and the V9990's io rules as before. Test ROM 36: 7203452a (a fresh clone gives the same).
+Inferred (not shown):
+- The top fault: at the first snd_init after power-on the chip comes from its reset with NEW2 clear, and test ROM 35
+  polled the status before NEW2 (up to 250 ms, then fixed waits) and read the ID 32 us after NEW2 with no poll. That is
+  the one difference between power-on and the way out of round 1 that our RAM does not explain; openMSX answers at once
+  in any state. Test ROM 36 no longer depends on it.
+- The hiss: wave slots left keyed on after their phrases and a chip left in test mode are the first suspects; test ROM 36
+  removes both. The testers' reports decide.
