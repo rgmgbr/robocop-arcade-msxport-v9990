@@ -83,7 +83,7 @@ s = swap_par(s, "For players with the real machines: ROBOCOP_ARCADE_V9990_test36
              "look at, how to report), and the probe that goes with it, ROBOCOP_V9990_PROBE4.ROM with its page "
              "ROBOCOP_V9990_PROBE4.txt (to run once on the real machines).",
              wrap("For players with the real machines: ROBOCOP_ARCADE_V9990_test36_TESTERS.txt (what to set up, what to "
-                  "look at, how to report).", "", ""))
+                  "look at, how to report).", "", "").replace("\n ", "\n").lstrip())  # (no indent: wrap's "" start)
 s = swap_par(s, "- " + OLD_HISS + ";", wrap(HISS + ";", "-", "  "))
 open(os.path.join(dst, "ROBOCOP_ARCADE_V9990_test36.txt"), "w").write(s)
 # the testers' page
