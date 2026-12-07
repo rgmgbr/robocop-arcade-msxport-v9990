@@ -4373,3 +4373,35 @@ Inferred (not shown):
   in any state. Test ROM 36 no longer depends on it.
 - The hiss: wave slots left keyed on after their phrases and a chip left in test mode are the first suspects; test ROM 36
   removes both. The testers' reports decide.
+
+## Test ROM 36 published (2026-12-06, the main thread)
+- **The build:** or2 (09f97f5, with or1 under it) fast-forwarded into main. From 8a55ce1, test ROM 36's build, to 09f97f5
+  only docs/V9990_PLAN.md and tools/v9k/or2/mknotes36.py changed, neither an input of make rom or make test. A fresh
+  clone of 09f97f5 gives the same ROM with make rom TAG=36, and its make test passes.
+- **The last checks on the final ROM** (OR2c, build/archive/or2c/or2c.md), all passed:
+  - idle for 120 s from a fresh power-on: the interrupts on at the end, the front's last ten pictures all different,
+    and 1,093 of 1,093 frames identical to test ROM 35's with OR2's known 0.07 s shift;
+  - a game to GAME OVER and the name entry: every event at the time of OR2's first build (GAME OVER 45.598 s, the name
+    entry 50.015 s). The queued run did not take the forced death, as on OR2's first build: the harness's fault, not
+    the ROM's; run alone, it did;
+  - the worst condition (or2.md 1.2): the attract's first tune (05h) at 10.55 s, with FM writes in every second of it;
+  - the V9958's message at 20 s: "ROBOCOP V9K TEST36".
+- **The HUD's "36":** OR2c's render could not tell its second digit from an 8. The main thread settled it from the
+  code and the font:
+  - the HUD writes glyph GL_TOP_0036 (10 in build/rom/v9k.inc, the arcade's char 36h), by the same expression that
+    gives the 6 of the V9958's message, which OR2c read;
+  - in the arcade's font, chars 36h and 38h have the same outline and differ only in their shading.
+- **Published:** the pre-release test-36, with the test ROM's four files exactly as sent to the user.
+- **The files' SHA-256:**
+  - the ROM: 7203452a7eb1e56468db29974e4910b30cddd864949ecc798c9cbd3d979e7fd6;
+  - the notes: be971d8b2eb1802e8be4ccfb34a3b2c75a1d20d20ee0f743c9339d52252259a7;
+  - the testers' page: 4b132e3340b141da6629c263667959ff848cf220bb1ad7af7928b070aae3fe87;
+  - the openMSX script: 129f110664af62cc5191e1619af6d1c6f71171b3c68c0c806ebc504b05ce6dfd.
+- **No probe with test ROM 36.**
+  - The V9990 is right on the testers' machines.
+  - Test ROM 36 starts the OPL4 in a new way, which probe 4 does not.
+  - The test ROM is itself the test: its notes ask the testers whether the music plays from the first power-on, and
+    whether the hiss is there with and without the OPL4.
+- **The pages:**
+  - test-35's page opens with a note: test ROM 36 replaces it;
+  - probe-4's page opens with a note: it is not needed for test ROM 36.
