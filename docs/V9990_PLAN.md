@@ -4573,3 +4573,20 @@ Left as they are (minor, not fixed):
 - run-1: on a Z80, T+ runs about 0.4 s behind JIFFY.
 - run-2: placeholders on step 2's live lines.
 - Line 26's FIX after the C0h path, explained in the key.
+
+## Probe 5B published (2026-12-08, the main thread)
+- **The build:** pr5b (b4d2567, with pr5 under it) fast-forwarded into main. The ROM was built from bf15f81. A fresh
+  clone of bf15f81 gives the same ROM with make probe5, test ROM 36's ROM (7203452a...) with make rom TAG=36, and its
+  make test passes. From bf15f81 to b4d2567 only docs/V9990_PLAN.md and the notes changed. The notes are
+  msx/probe5/ROBOCOP_V9990_PROBE5B.txt, which make probe5 copies and does not assemble.
+- **Published:** the pre-release probe-5b, with the probe's two files exactly as sent to the user.
+- **The files' SHA-256:**
+  - the ROM: 3a7bf4107d54fc4dfeaf52916f3cf40270ee51b540bc83d0dcca24a3eb5cd123 (BUILD 41BFH on its summary);
+  - the notes: 61fc4f58addce48edaa9f894a33fed0004ea11d8272c75182d5d096ee5feeefc.
+- **The pages:**
+  - probe-4's page: under its opening note, a pointer to probe 5B for the OPL4;
+  - test-36's page opens with a note: probe 5B comes with it, for the OPL4.
+- **What the reports decide** (inferred, not shown):
+  - if the testers hear everything in the probe from a power-on, the faults come only with the game's own screens and
+    timing, and the next step is a test ROM that records the game's OPL4 accesses;
+  - if the probe fails too, its summary's figures narrow the cause.
