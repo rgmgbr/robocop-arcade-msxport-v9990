@@ -32,10 +32,10 @@ x_ok_load:
         ld a,(opl_on)
         cp 6
         ret c                   ; (no wave RAM)
-        ld de,0F836h            ; the mix (F8h, F9h: bits 2-0 left, 5-3 right; 0 dB, -2.5, -6, -8.5 ... -18 dB, off):
-        call okl_wr             ;   the FM at -18 dB (the reset's -8.5 dB, 1Bh), the wave part at 0 dB, so that the
-        ld de,0F900h            ;   voices stand against the music as near the arcade's balance as the PCM's full
-        call okl_wr             ;   scale allows (S1c's measurement in build/archive/s1c/s1c.md)
+        ld de,0F836h            ; the mix (F8h, F9h: bits 2-0 left, 5-3 right; 0 dB, -3, -6, -9 ... -18 dB in 3 dB steps,
+        call okl_wr             ;   7 off: the manual, PDF p. 24 [21]): the FM at -18 dB (the reset's -9 dB, 1Bh), the
+        ld de,0F900h            ;   wave part at 0 dB, so that the voices stand against the music as near the arcade's
+        call okl_wr             ;   balance as the PCM's full scale allows (S1c's measurement in build/archive/s1c/s1c.md)
         ld (OPLR+5),ix
         ld de,0211h             ; register 2: tones 384-511's headers at 200000h; the memory's access on
         call okl_wr
@@ -185,11 +185,8 @@ okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
 
 okl_one:                        ; phrase A (command 3Eh + A): its header, then its bytes (A kept)
         push af
-        if LAB == 55            ; (PR5, the probe build only) the phrase's load timed (msx/equ.inc P5_TP; A back)
-        call P5J_TMR
-        ld (P5_TP),hl
-        pop af
-        push af
+        if LAB == 55            ; (PR5, the probe build only) the phrase's load timed (msx/equ.inc P5_TP; PR5b, U5:
+        call P5J_LP0            ; P5J_LP0, P5J_LDT at each bank, P5J_LP1 at the end, so that no time wraps)
         endif
         ld (OPLR+3),a
         ld l,a                  ; its row: sfx_tab + 8 x (3Eh + A)
@@ -282,6 +279,9 @@ okl5:                           ; (TM2B) no status read: a byte every 22 R800 cy
         ld a,(hl)
         ld (BANK_8000),a
         ld hl,08000h
+        if LAB == 55            ; (PR5b, U5) the bank's time added to the phrase's (msx/equ.inc P5J_LDT)
+        call P5J_LDT
+        endif
 okl6:
         dec de
         ld a,d
@@ -297,25 +297,8 @@ okl6:
         ld hl,OPLR+2
         inc (hl)
 okl7:
-        if LAB == 55            ; (PR5) its counts into P5_LSUM (24 bits), the longest in P5_LMAX, P5_LDN + 1
-        call P5J_TMR
-        ld de,(P5_TP)
-        or a
-        sbc hl,de
-        ex de,hl
-        ld hl,(P5_LSUM)
-        add hl,de
-        ld (P5_LSUM),hl
-        jr nc,p5o1
-        ld hl,P5_LSUM+2
-        inc (hl)
-p5o1:   ld hl,(P5_LMAX)
-        or a
-        sbc hl,de
-        jr nc,p5o2
-        ld (P5_LMAX),de
-p5o2:   ld hl,P5_LDN
-        inc (hl)
+        if LAB == 55            ; (PR5) its counts into P5_LSUM (24 bits), the longest in P5_LMAX, P5_LDN + 1 (PR5b:
+        call P5J_LP1            ; P5J_LP1, DE the phrase's bytes; 24 bits a phrase, its loads over 200 ms counted)
         endif
         pop af
         ret

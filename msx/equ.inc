@@ -658,9 +658,12 @@ FV_ENT:    equ FV_AT+45          ; (TM2D) msx/v9k/v9front.asm fv_ent, for msx/fa
 ; in msx/opl4/player.asm, oki.asm and okiload.asm read the timebase through P5J_T6, P5J_T7 and P5J_TMR (the turbo R's system
 ; timer, else the probe's soft timer: no E6h or E7h read on a Z80) and write P5H's figures; with P5BB 1 (PR6) they also
 ; call the black box's entries after each OPL4 access (P5J_BBF, P5J_BBW, P5J_BBR); P5_VAR is PR6's start-up variant.
+; (PR5b, 2026-12-08: probe 5B) The hooks call the program's entries (P5J_FWC on), so that the sound's bank, full, keeps
+; room; oi_rdy's deadline is P5J_RDY's (D1: past 255 counts or a wrap of the 8-bit count, whatever the timebase's step).
         if LAB == 55
 p5go:      equ FAR_AT          ; the loader (msx/probe5/p5.asm, FAR33: tools/mkrom.py --farx; P5X_BANK its second bank)
 P5BB:      equ 0               ; (PR6) 1: the black box's calls at the OPL4's accesses
+P5_JFY:    equ 0FC9Eh          ; (PR5b, D3) the BIOS's JIFFY: its VBLs since its start (the loader reads it first)
 P5J:       equ 0100h           ; the program's jump table in page 0's RAM (msx/probe5/p5_main.asm):
 P5J_GO:    equ P5J+0           ;   its start (the loader's jump)
 P5J_T6:    equ P5J+3           ;   A = the timebase's low byte (counts of 3.911 us; BC, DE, HL kept, the flags lost)
@@ -669,33 +672,59 @@ P5J_TMR:   equ P5J+9           ;   HL = its 16 bits (A lost)
 P5J_BBF:   equ P5J+12          ;   (PR6) after an FM write: D the register, E the data, C the data's port (C5h, C7h)
 P5J_BBW:   equ P5J+15          ;   (PR6) after a wave part's write: D the register, E the data
 P5J_BBR:   equ P5J+18          ;   (PR6) after a wave part's read: A the data (wv_r: D the register; okl_rd: register 6)
+P5J_FWC:   equ P5J+21          ;   (PR5b) player.asm fw1: an FM write counted (P5_FW; every register and flag kept)
+P5J_TKC:   equ P5J+24          ;   (PR5b) op_tick1: a tick counted (P5_TK; every register and flag kept)
+P5J_BZM:   equ P5J+27          ;   (PR5b) fm_bz: A = its wait (counts) at a poll, the longest into P5_BZM (A, BC, DE, HL
+                               ;   kept)
+P5J_RDY:   equ P5J+30          ;   (PR5b, D1) oi_rdy: A = its wait (counts, 8 bits) at a poll that saw BUSY or LD: carry,
+                               ;   poll on; no carry past the deadline (255 counts, or the count wrapped), P5_RDY then 255
+                               ;   (BC, DE, HL kept)
+P5J_IDH:   equ P5J+33          ;   (PR5b, D2) opl_init: A = register 2 as it read it (every register kept)
+P5J_LDH:   equ P5J+36          ;   (PR5b, N1) oki.asm ok_cmd: A = the status right after the tone's write (BC, DE, HL kept)
+P5J_LP0:   equ P5J+39          ;   (PR5b, U5) okiload.asm okl_one: a phrase's load starts (AF, BC, DE kept; HL lost)
+P5J_LDT:   equ P5J+42          ;   (PR5b, U5) okl5: a bank's bytes sent (BC, DE, HL kept; A and the flags lost)
+P5J_LP1:   equ P5J+45          ;   (PR5b, U5) okl7: the phrase sent, DE its bytes (every register lost)
+P5J_LEN:   equ 48
 P5H:       equ 0080h           ; the hooks' figures:
 P5_FW:     equ P5H+0           ; word: the FM's writes (player.asm fw1)
 P5_TK:     equ P5H+2           ; word: the music's ticks (player.asm op_tick1)
 P5_BZM:    equ P5H+4           ; fm_bz's longest wait (counts; its slow path only)
 P5_FXF:    equ P5H+5           ; 1: fm_bz's deadline passed
-P5_RDY:    equ P5H+6           ; oi_rdy's wait (counts at its last poll)
+P5_RDY:    equ P5H+6           ; oi_rdy's wait (counts at its last poll that saw BUSY or LD; 255: its deadline)
 P5_FXR:    equ P5H+7           ; 1: oi_rdy's deadline passed
 P5_LDA:    equ P5H+8           ; the status (C4h) right after oki.asm ok_cmd's tone write
 P5_WVM:    equ P5H+9           ; okiload.asm okl_bz's longest wait (counts)
 P5_FXW:    equ P5H+10          ; 1: okl_bz's deadline passed
 P5_LDN:    equ P5H+11          ; the phrases loaded (okl_one)
-P5_TP:     equ P5H+12          ; word: a phrase's load start (the timebase)
+P5_TP:     equ P5H+12          ; word: the timebase at a phrase's load start, then at each bank's end (P5J_LDT)
 P5_LSUM:   equ P5H+14          ; 3 bytes: the load's counts
-P5_LMAX:   equ P5H+17          ; word: the longest phrase's load (counts)
-P5_TG:     equ P5H+19          ; word: the load's start
-P5_TE:     equ P5H+21          ; word: the load's end, the signature written
-P5_TRT:    equ P5H+23          ; 1: the turbo R's system timer is there (the BIOS's version 3)
-P5_SAC:    equ P5H+24          ; 3: the soft timer: a fraction, then its count (16 bits)
-P5_SIN:    equ P5H+27          ; word: its step a read (8.8 counts), from the VBL's calibration
-P5_VER:    equ P5H+29          ; the main BIOS's version byte (1 MSX2, 2 MSX2+, 3 turbo R; the loader's)
-P5_VAR:    equ P5H+30          ; (PR6) the start-up's variant: 0 test ROM 36's
-P5H_LEN:   equ 31
+P5_LMAX:   equ P5H+17          ; 3 bytes: the longest phrase's load (counts)
+P5_TG:     equ P5H+20          ; word: the load's start
+P5_TE:     equ P5H+22          ; word: the load's end, the signature written
+P5_TRT:    equ P5H+24          ; 1: the turbo R's system timer is the timebase (the BIOS's version 3, its E7h seen counting)
+P5_SAC:    equ P5H+25          ; 3: the soft timer: a fraction, then its count (16 bits)
+P5_SIN:    equ P5H+28          ; word: its step a read (8.8 counts), from the VBL's calibration
+P5_VER:    equ P5H+30          ; the main BIOS's version byte (1 MSX2, 2 MSX2+, 3 turbo R; the loader's)
+P5_VAR:    equ P5H+31          ; (PR6) the start-up's variant: 0 test ROM 36's
+P5_JIF:    equ P5H+32          ; (PR5b) word: JIFFY at the loader's start (the loader's)
+P5_SEG:    equ P5H+34          ; (PR5b, U7) FFh: page 0's RAM as the BIOS left it; else the segment written to FCh
+P5_RDN:    equ P5H+35          ; (PR5b) oi_rdy's polls that saw BUSY or LD (255 at most)
+P5_IDR:    equ P5H+36          ; (PR5b) register 2 as opl_init read it (P5J_IDH)
+P5_IDF:    equ P5H+37          ; (PR5b) 1: opl_init read it
+P5_LDS:    equ P5H+38          ; (PR5b) 1: P5_LDA written (an OKI phrase started on the wave part)
+P5_LPH:    equ P5H+39          ; (PR5b, U5) 3: the phrase's load so far (counts)
+P5_LOV:    equ P5H+42          ; (PR5b, U5) the phrases whose load took over 200 ms
+P5_LBY:    equ P5H+43          ; (PR5b) 3: the bytes loaded
+P5_LMB:    equ P5H+46          ; (PR5b) word: the largest phrase's bytes
+P5H_LEN:   equ 48
 P5_RAM:    equ 3000h           ; the probe's RAM (its program under it):
-P5V:       equ P5_RAM          ; 256: its variables (msx/probe5/p5_main.asm)
-P5_TXB:    equ P5_RAM+100h     ; 32 x 26: the text
+P5V:       equ P5_RAM          ; 512: its variables (msx/probe5/p5_main.asm)
+P5_TXB:    equ P5_RAM+200h     ; 32 x 26: the text
 P5_SHB:    equ P5_TXB+32*26    ; 32 x 26: what the screens show
 P5_LNB:    equ P5_SHB+32*26    ; 128: a line of the V9990's patterns
 P5_FNT:    equ P5_LNB+128      ; 1,024: the BIOS's font, characters 0-127 (the loader's copy)
 P5_END:    equ P5_FNT+1024
+        if P5_END > 4000h
+        error "msx/equ.inc: the probe's RAM passes page 0"
+        endif
         endif

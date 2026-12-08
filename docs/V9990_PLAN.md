@@ -4459,3 +4459,73 @@ Hooks for PR6 (not built):
   (player.asm's FM write and wave accesses; okiload.asm okl_wr, okl_rd);
 - P5_VAR (P5H+30) picks the start-up from p5_mtab (only p5_seq, test ROM 36's, now);
 - the text module (p5_txt.asm): the 32 x 26 buffer, p5_show to both screens, SCREEN 5's bitmap for a QR code.
+
+## PR5b (2026-12-08): probe 5B, the review's fixes (build/archive/pr5b/pr5b.md)
+Probe 5 was reviewed (build/archive/pr5/pr5_review.md: no blocker, but defects that could make the photo state false
+things). PR5b fixes them on branch pr5b. make probe5 (or probe5b) gives build/msx/ROBOCOP_V9990_PROBE5B.ROM (SHA-256
+a957cbe1...) and its notes ROBOCOP_V9990_PROBE5B.txt (55af42f2...); not sent, not published. The summary's line 2 shows
+the build ID, BUILD F8B0H: the CRC-16 (CCITT) of the program as copied to RAM (tools/v9k/pr5b/p5bid.py computes it from
+the ROM). Test ROM 36 is unchanged (make rom TAG=36: 7203452a); every change to the game's files is under LAB 55 or a
+comment. make test passes (190 tests, 18 skipped).
+- **The fixes, by the review's IDs:**
+  - D1: no deadline is an equality. Limits of 128 counts or less are met by "cp n / jr c" (the soft step is capped at
+    229 counts a read); oi_rdy (P5J_RDY under LAB 55) and way B's LD wait end on 255 or a wrap of the 8-bit count
+    (p5_dl), the saturated value stored, LATE or FIX set. tools/v9k/pr5b/p5bdl.py models it.
+  - D2: NO OPL4 FOUND only for opl_on 0; 1 and 3 say FM AT C4H / C0H, OPL4 ID NOT SEEN, with register 2's raw byte and
+    the ID bits. Step 2 runs for any opl_on but 0 (no voice below 6), step 5 for 1-2 (and 6 on), steps 3-4 for 6 on.
+  - D3: JIFFY (FC9Eh) read at the loader's entry; T+ (the time since the BIOS's start) on every screen, each step's
+    start on the summary (lines 23-24); S#0's F polled while the interrupts are off, those VBLs counted.
+  - D4: FM timer 1 (array 0, C4h/C5h, or C0h/C1h with opl_on 3) at each part's start and 1 s later, interrupts off,
+    FT1 polled with a deadline, then IRQ reset and the timers masked and stopped: FM TIMER OK/NO (line 18).
+  - D6: below opl_on 6 step 2's voice is not played (VOICE: NO WAVE RAM, NOT PLAYED). D7: A: NO WAIT (TEST ROM 36),
+    B: LD WAIT, the manual's p. 19 [16] cited (it bars only some registers during a header's load, not TL or the key on).
+  - D8: the 18 wave headers (200000h-2000D7h) read back with the game's rule (register 6 selected before every read, the
+    latch's read dropped when OKL_LAT is 1) against okl_one's 12 bytes, on their own row (line 14); $4B's skipped with
+    128 KiB. The signature and the phrases keep PR5's readback (register 6 selected once): a machine where only one of
+    the two works shows it (U10).
+  - N1: "<1 POLL", "1 POLL", "255+", "65535+", "--" for a voice never started, FIX C0H for the C0h path, the wave rows
+    hidden with no wave RAM. N2: only bits 7-5 as the ID, the raw byte shown. N3: the B starts whose first read saw LD
+    counted (LD SET n OF m), LATE saturated. N4: step 5 writes DAMP (40h) to 68h-7Fh before the key offs. N6, N7, N9:
+    comments corrected (the SCC runs as in test ROM 36; the mix's 3 dB steps, PDF p. 24 [21]), "~" before a Z80's
+    estimated microseconds. N10: the build ID, hex values marked H, MISS per step, the A row named for what it reads.
+  - U1: past 64 foreign interrupts in a row with no VBL, p5_isr returns without EI and counts INT STUCK (line 5). U2:
+    p5v_vbl read again before a MISS is counted. U3: register 2 read a second time for the display (ID2), opl_on
+    untouched. U4: on a version-3 BIOS E7h must count (10 steps or more over 1-2 frames) before the system timer is
+    used; the timer in use on line 5. U5: per-phrase load times in 24 bits, through each bank, those over 200 ms
+    counted. U7: the loader writes a pattern at 0000h of the RAM it maps into page 0 and looks for it at C000h (page 3)
+    and 4000h (page 1); if it shows there, it tries the mapper's segments 3, 0, 1, 2 for page 0 (FCh), else it stops
+    with a message.
+  - The notes: plain English, the video from power-on to the summary, the Q2 and Q3 grids, the TIME row, how the probe
+    was started and when (question 1), Q4's "no difference" and "all too quiet", the listening chain (question 7),
+    OPL_ON 01H/03H, FM TIMER NO on a re-creation, T+, "~", A and B, the SCC, what a clean run clears (D12).
+Verified (openMSX 22, MSX-AI lane a; tools/v9k/pr5b/p5brun.tcl and p5bcheck.py; the final ROM a957cbe1):
+- Six machines reached the summary, each screen equal to the probe's text buffer (the MSX VDP's SCREEN 5 bitmap read
+  back against the font; the V9990's layer A names), the build ID F8B0H on each: FS-A1GT + gfx9000 + moonsound (163.6 s
+  from power-on), FS-A1GT + moonsound (163.2 s), FS-A1FX + moonsound (172.8 s), Expert 2.0 + moonsound (172.4 s), C-BIOS
+  MSX2 EU + moonsound (50 Hz, 172.2 s), C-BIOS MSX2 EU alone (NO OPL4 FOUND, 16.5 s).
+- With the moonsound: opl_on 16h, register 2 20h/30h (ID 1/1), FM TIMER OK six times, 18 phrases loaded, the signature
+  and 18 headers read back with 0 bad bytes, every phrase too (on a Z80 the first 2 KiB of each), way A's LD read set
+  after the tone 10 of 10, way B's LD set at its first read 46 of 46 and clear after 289 us (turbo R; ~183 us estimated
+  on a Z80), none late, no MISS, no INT STUCK, no deadline passed.
+- PR5's turbo R start-up figures were each one 256 ms wrap short (U5): SND_INIT 1,750 ms (not 1,492), LOAD 1,656 ms
+  (not 1,399), the longest phrase 353 ms (not 138); openMSX's own watch of snd_init gives 1,753 ms. The R800 loads
+  134,052 bytes at about 12.4 us a byte.
+- Three more runs: a held V9990 interrupt injected 20 s in (U1): INT STUCK 255+, the summary still reached; an OPL3 at
+  C4h (opl_on 01H: FM AT C4H, OPL4 ID NOT SEEN, register 2 FFh, steps 2 and 5) and an OPL3 at C0h (opl_on 03H, FIX
+  C0H, step 2 only).
+- T+ against the emulated time from power-on: a constant 3-5 s on the FS-A1GT, FS-A1FX and Expert (the BIOS's clock
+  starting late), within 1 s on C-BIOS; it moves less than about 1 s over a run.
+- The deadline model (p5bdl.py): on a Z80 at 2.0-8.0 MHz every deadline ends within 2 x its limit in the soft timer's
+  counts (fm_bz's and p5_wbz's 26 counts at 1.9997 x the worst); on the turbo R's E6h/E7h within one count over it;
+  every P5_SIN the clamp allows ends with no count wrapping first. In real time a Z80's soft counts are estimates: fm_bz's
+  26 counts (102 us) can take 357 us at 2.2 MHz. PR5's exact-255 rule never ends at 13 calibrations between 2.0 and
+  8.0 MHz.
+Inferred (not shown):
+- On a real chip, way B's LD SET count and the header rows will tell whether LD rises at once (U11) and whether the
+  readback rules agree (U10); openMSX shows only that both work there.
+Errata to PR5's section above (and pr5.md): the start-up, the load and the longest phrase on the turbo R are 1,750,
+1,656 and 353 ms (U5); way B is not "the manual's" way (D7); PR5's step 5 keyed off without DAMP (N4); F8h's table is
+on PDF p. 24 [21] (N7); the SCC is not off: the sound's tick turns it on as in test ROM 36, at volume 0 (N6).
+Not checked: real machines; the Sony HB-F1XD, HB-F1XDJ and HB-F500P (ROMs missing in the MCP's openMSX set-up);
+re-creations of the OPL4 (none in openMSX); a real held interrupt (only the injected one); a flash cartridge's menu as
+the start; the review's D9, D12 (the game's context), N5, N8, U6, U8, U9, U10 and U11 (PR6's).

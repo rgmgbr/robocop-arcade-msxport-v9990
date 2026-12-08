@@ -1,10 +1,11 @@
-; msx/probe5/p5_txt.asm: the probe's text (PR5): a 32 x 26 buffer (P5_TXB) and what the screens show of it (P5_SHB);
-; p5_show draws the rows that changed. On the MSX VDP (any V9938 or V9958) in SCREEN 5 (G4, 256 x 212, 4 bits a pixel: a
-; bitmap, so PR6 can draw a QR code there): a text row is 1,024 bytes from row x 1,024, the BIOS's font (P5_FNT, the
-; loader's copy) in colour 15 on colour 1. On a V9990 (ports 60h-6Fh, found by test ROM 28's detection) in P1, as test
-; ROM 28 and probe 4 set it up after its 2 s: layer A's patterns 0-127 the same font, its names the text (rows 0-25).
+; msx/probe5/p5_txt.asm: the probe's text (PR5; PR5b): a 32 x 26 buffer (P5_TXB) and what the screens show of it
+; (P5_SHB); p5_show draws the rows that changed. A row's text stops at its end (p5_ch: nothing runs into the next row).
+; On the MSX VDP (any V9938 or V9958) in SCREEN 5 (G4, 256 x 212, 4 bits a pixel: a bitmap, so PR6 can draw a QR code
+; there): a text row is 1,024 bytes from row x 1,024, the BIOS's font (P5_FNT, the loader's copy) in colour 15 on colour
+; 1. On a V9990 (ports 60h-6Fh, found by test ROM 28's detection) in P1, as test ROM 28 and probe 4 set it up after its
+; 2 s: layer A's patterns 0-127 the same font, its names the text (rows 0-25).
 
-p5_cls: ld hl,P5_TXB            ; every row blank, then the title (row 0) and the machine (rows 2-3)
+p5_cls: ld hl,P5_TXB            ; every row blank, then the title and T+ (row 0: D3) and the machine (rows 2-3)
         ld de,P5_TXB+1
         ld bc,32*26-1
         ld (hl),' '
@@ -12,6 +13,11 @@ p5_cls: ld hl,P5_TXB            ; every row blank, then the title (row 0) and th
         ld de,0
         ld hl,t5_title
         call p5_ats
+        ld a,(p5v_tfz)          ; T+: the summary's, frozen, else now's
+        or a
+        ld hl,(p5v_tls)
+        call z,p5_tnow
+        call p5_ttl
         jp p5_mach
 p5_ats:                         ; row D blanked, then string HL at its column E
 p5_rowl:
@@ -32,7 +38,7 @@ q5t0:   ld (hl),' '
         pop de
         pop bc
         pop hl
-p5_at:  push hl                 ; D = the row, E = the column (D, E kept; HL kept)
+p5_at:  push hl                 ; D = the row, E = the column (BC, DE, HL kept): the cursor, its row's end
         ld l,d
         ld h,0
         add hl,hl
@@ -40,13 +46,23 @@ p5_at:  push hl                 ; D = the row, E = the column (D, E kept; HL kep
         add hl,hl
         add hl,hl
         add hl,hl
+        ld a,h
+        add a,P5_TXB/256
+        ld h,a
+        push hl
+        ld a,l
+        add a,32
+        ld l,a
+        jr nc,q5at1
+        inc h
+q5at1:  ld (p5v_rend),hl
+        pop hl
         ld a,e
         add a,l
         ld l,a
-        ld a,h
-        adc a,P5_TXB/256
-        ld h,a
-        ld (p5v_cur),hl
+        jr nc,q5at2
+        inc h
+q5at2:  ld (p5v_cur),hl
         pop hl
         ret
 p5_str: ld a,(hl)               ; HL = a string ending in 0
@@ -56,11 +72,24 @@ p5_str: ld a,(hl)               ; HL = a string ending in 0
         inc hl
         jr p5_str
 p5_sp:  ld a,' '
-p5_ch:  push hl                 ; (BC, DE, HL kept)
+p5_ch:  push hl                 ; A at the cursor, nothing past its row's end (AF, BC, DE, HL kept)
+        push de
+        push af
         ld hl,(p5v_cur)
+        ld de,(p5v_rend)
+        or a
+        sbc hl,de
+        jr nc,q5ch1
+        add hl,de
+        pop af
         ld (hl),a
         inc hl
         ld (p5v_cur),hl
+        pop de
+        pop hl
+        ret
+q5ch1:  pop af
+        pop de
         pop hl
         ret
 p5_pick:                        ; HL = the A-th word of HL's table
@@ -139,6 +168,65 @@ q5n3:   add hl,hl
         sub 10
         inc l
 q5n4:   djnz q5n3
+        pop bc
+        ret
+p5_hx:  call p5_h2              ; A in hex, "H" after it
+        ld a,'H'
+        jp p5_ch
+p5_hxc: inc c                   ; (N2) A as p5_hx; "--" when C is 0 (not read)
+        dec c
+        jr nz,p5_hx
+        ld a,'-'
+        call p5_ch
+        jp p5_ch
+p5_idb: inc c                   ; (N2) the ID in register 2 A (bits 7-5) in decimal; "-" when C is 0 (not read)
+        dec c
+        jr z,q5ib1
+        rlca
+        rlca
+        rlca
+        and 7
+        jp p5_d8
+q5ib1:  ld a,'-'
+        jp p5_ch
+p5_d8s: push af                 ; A in decimal, "+" after 255 (a count at its most)
+        call p5_d8
+        pop af
+        inc a
+        ret nz
+        ld a,'+'
+        jp p5_ch
+p5_decs:                        ; HL in decimal, "+" after 65,535 (a count at its most)
+        push hl
+        call p5_dec
+        pop hl
+        ld a,h
+        and l
+        inc a
+        ret nz
+        ld a,'+'
+        jp p5_ch
+p5_dc24:                        ; A:HL in decimal (BC, DE kept)
+        push bc
+        push de
+        ld de,10
+        ld c,0FFh               ; (the digits' end)
+        push bc
+q5dc1:  call p5_dv24            ; A:HL / 10, C the digit
+        push bc
+        ld b,a
+        or h
+        or l
+        ld a,b
+        jr nz,q5dc1
+q5dc2:  pop bc
+        ld a,c
+        cp 0FFh
+        jr z,q5dc3
+        add a,'0'
+        call p5_ch
+        jr q5dc2
+q5dc3:  pop de
         pop bc
         ret
 
@@ -344,13 +432,16 @@ q5v5e:  ld a,(hl)
         out (VDP_CTRL),a
         ld a,040h
         out (VDP_CTRL),a
-        ld bc,128*212
+        ld b,128*212/256        ; (D3) S#0's F every 256 bytes (the interrupts off: its VBLs into p5v_vx)
+        ld c,0
 q5v5f:  ld a,011h
         out (VDP_DATA),a
-        dec bc
-        ld a,b
-        or c
+        nop
+        nop
+        dec c
         jr nz,q5v5f
+        call p5_fpl
+        djnz q5v5f
         ld a,060h               ; R#1: the display on, IE0 (the VBL's interrupt)
         out (VDP_CTRL),a
         ld a,080h+1

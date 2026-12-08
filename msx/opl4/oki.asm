@@ -73,8 +73,8 @@ okc1:
         ld e,l
         call ok_ws
         if LAB == 55            ; (PR5, the probe build only) the status right after the tone's write: LD (bit 1)
-        in a,(0C4h)             ; still set when TL and the key on follow (msx/equ.inc P5_LDA)
-        ld (P5_LDA),a
+        in a,(0C4h)             ; still set when TL and the key on follow (msx/equ.inc P5_LDA; PR5b: P5J_LDH sets
+        call P5J_LDH            ; P5_LDS too, the start seen)
         endif
         ld d,050h               ; its TL with level direct
         ld e,b

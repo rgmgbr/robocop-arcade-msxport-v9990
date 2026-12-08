@@ -1094,14 +1094,15 @@ probe3:
 # runs the probe from there on any MSX2, MSX2+ or turbo R, a V9990 only as a second screen: the start-up timed, the music
 # in three parts as the game asks for it, the phrases two ways, the balance, the silence, a summary. The hooks (LAB 55
 # only) in msx/opl4/player.asm, oki.asm and okiload.asm; test ROM 36's bytes unchanged.
-# build/msx/ROBOCOP_V9990_PROBE5.ROM and its notes.
-.PHONY: probe5
-probe5:
+# PR5b (2026-12-08, build/archive/pr5b/BRIEF_pr5b.md): ROBOCOP V9990 PROBE 5B, the review's fixes (`make probe5b` the same).
+# build/msx/ROBOCOP_V9990_PROBE5B.ROM and its notes.
+.PHONY: probe5 probe5b
+probe5 probe5b:
 	$(MAKE) --no-print-directory rom LAB=55 TAG=36
 	@mkdir -p $(BUILD)/msx
-	cp $(BUILD)/rom/game_v9k_test36_probe5.rom $(BUILD)/msx/ROBOCOP_V9990_PROBE5.ROM
-	cp msx/probe5/ROBOCOP_V9990_PROBE5.txt $(BUILD)/msx/
-	shasum -a 256 $(BUILD)/msx/ROBOCOP_V9990_PROBE5.ROM
+	cp $(BUILD)/rom/game_v9k_test36_probe5.rom $(BUILD)/msx/ROBOCOP_V9990_PROBE5B.ROM
+	cp msx/probe5/ROBOCOP_V9990_PROBE5B.txt $(BUILD)/msx/
+	shasum -a 256 $(BUILD)/msx/ROBOCOP_V9990_PROBE5B.ROM $(BUILD)/msx/ROBOCOP_V9990_PROBE5B.txt
 
 # PR4 (2026-12-03): the probe ROM sent with test ROM 28 (msx/probe4/, a 16 KiB plain ROM like PR3's, its loader and
 # tools/probe/mkprobe.py reused): test ROM 28's start-up (the V9990's detection and set-up, the OPL4's detection and

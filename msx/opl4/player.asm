@@ -72,12 +72,8 @@ fm_w2:                          ; bank 1's register D = E (A lost)
 fm_w:                           ; bank 0's register D = E (A lost)
         xor a
 fw1:
-        if LAB == 55            ; (PR5, the probe build only) the FM's writes counted (msx/equ.inc P5_FW)
-        push hl
-        ld hl,(P5_FW)
-        inc hl
-        ld (P5_FW),hl
-        pop hl
+        if LAB == 55            ; (PR5, the probe build only) the FM's writes counted (msx/equ.inc P5_FW; PR5b: through
+        call P5J_FWC            ; the program's P5J_FWC, the sound's bank being full)
         endif
         push bc
         call fm_pc
@@ -122,13 +118,8 @@ fbz1:   in a,(FM_A)
         in a,(0E6h)
         endif
         sub b
-        if LAB == 55            ; (PR5) the longest wait (P5_BZM), the deadline (P5_FXF)
-        push hl
-        ld hl,P5_BZM
-        cp (hl)
-        jr c,$+3
-        ld (hl),a
-        pop hl
+        if LAB == 55            ; (PR5) the longest wait (P5_BZM; PR5b: P5J_BZM), the deadline (P5_FXF)
+        call P5J_BZM
         endif
         cp 26
         jr c,fbz1
@@ -260,10 +251,11 @@ op_s2:  in a,(FM_A)
         in a,(0E6h)
         endif
         sub b
-        if LAB == 55            ; (PR5) the wait at the last poll (P5_RDY), the deadline (P5_FXR)
-        ld (P5_RDY),a
+        if LAB == 55            ; (PR5) the wait at the last poll (P5_RDY), the deadline (P5_FXR). (PR5b, D1) P5J_RDY: no
+        call P5J_RDY            ; carry past 255 counts or a wrap of the 8-bit count, a threshold that the timebase's step
+        else                    ; cannot jump (the probe's soft timer on a Z80 steps 7-28 counts a read: "cp 255" alone
+        cp 255                  ; could miss it and never end)
         endif
-        cp 255
         jr c,ordy1
         ld a,1
         ld (op_fix),a
@@ -307,6 +299,9 @@ op_s1:  in a,(FM_A)             ; (OR2) C4h reading FFh: nothing drives C4h-C7h 
         call oi_rdy             ; BUSY and LD clear, then the ID (p. 13)
         ld a,2                  ; the wave part's ID: register 2, bits 7-5 = 001
         call wv_r
+        if LAB == 55            ; (PR5b, D2) the byte read (msx/equ.inc P5_IDR, P5_IDF)
+        call P5J_IDH
+        endif
         and 0E0h
         cp 20h
         jr nz,oi_o3
@@ -511,10 +506,8 @@ ot1:
         ret
 
 op_tick1:                       ; a tick: the 9 channels in turn
-        if LAB == 55            ; (PR5) the ticks counted (P5_TK)
-        ld hl,(P5_TK)
-        inc hl
-        ld (P5_TK),hl
+        if LAB == 55            ; (PR5) the ticks counted (P5_TK; PR5b: P5J_TKC)
+        call P5J_TKC
         endif
         xor a
         ld ix,OPLR

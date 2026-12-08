@@ -1,0 +1,149 @@
+ROBOCOP V9990 PROBE 5B - instructions for testers
+=================================================
+
+What it is
+  A test ROM about the OPL4 only (a MoonSound or any compatible cartridge, with Yamaha's own chip or a
+  re-creation). It is not the game: no title, no play. It starts the OPL4 exactly as test ROM 36 does. Then it
+  plays the game's own music and voices in five short steps, and shows on screen what it measures.
+  It needs no key or joystick. It writes nothing to disks or flash memory. From power-on to the last screen it
+  takes about 3 minutes.
+  It runs on any MSX2, MSX2+ or turbo R, with or without a V9990 board. It uses only the OPL4's sample RAM (it
+  puts the game's sounds there itself), never the wave ROM.
+  Probe 5B replaces probe 5. It corrects probe 5's mistakes and adds a few checks.
+
+What to set up
+  - The machine and cartridges you used for test ROM 36 (the V9990 board too, if you have one: it only shows the
+    text). Load this ROM the same way: a 2 MiB Konami SCC ROM, like test ROM 36.
+  - If you can, start from a power-on: switch the machine OFF, wait 10 seconds, switch it ON and start the
+    probe. The faults reported so far happen from a power-on. If you start it another way, that is fine: just
+    tell us how (question 1).
+  - Your phone, ready to film the whole run with sound (see "What to report").
+  - Listen as you listened to test ROM 36, at the same volume. Do not change the volume during the run.
+
+What you will see
+  White text on dark blue, on the MSX's own screen and, with a V9990, on the V9990's screen too (the same text
+  on both). The top line says ROBOCOP V9990 PROBE 5B and, on the right, T+ and a time (see "Good to know").
+  The next lines say which step runs and what to listen for. Touch nothing until the last screen, SUMMARY,
+  appears. It then stays.
+
+The five steps: what to listen for
+  STEP 1, THE START-UP (silent, a few seconds). The probe waits 2 seconds, as test ROM 36 does after
+    power-on. Then it starts the OPL4 as test ROM 36 does, and puts the game's sounds into the OPL4's sample
+    RAM. Nothing to hear.
+  STEP 2, THE MUSIC (about 1 minute). Three parts. The screen says which one plays (NOW: PART 1 OF 3 ...). Its
+    line TIME counts the seconds since the probe asked for the part's tune.
+      PART 1: the attract's tune (the title's), 15 seconds;
+      PART 2: the ED-209 fight's tune, 15 seconds. As in the game, the playing tune fades out first, and the
+              probe asks for the fight's tune two seconds later;
+      PART 3: the attract's tune again, 15 seconds.
+    After each part the screen says THE VOICE: ROBOCOP, and the spoken "ROBOCOP" plays once. (With no sample
+    RAM the screen says VOICE: NO WAVE RAM, NOT PLAYED instead, and no voice plays.)
+    If a part's music starts late, look at the line TIME when the music starts. Write that number down, or say
+    it aloud for the video.
+    QUESTION 2. Please fill in this grid:
+      Part 1: music yes/no ___  starts at once / late (TIME = ___ s)  complete yes/no ___  voice after it yes/no ___
+      Part 2: music yes/no ___  starts at once / late (TIME = ___ s)  complete yes/no ___  voice after it yes/no ___
+      Part 3: music yes/no ___  starts at once / late (TIME = ___ s)  complete yes/no ___  voice after it yes/no ___
+    ("At once" means within a second. "Complete" means melody, bass and drums.)
+  STEP 3, THE PHRASES (about 45 seconds). First the screen says CHECKING THE OPL4 MEMORY (silent, a few
+    seconds). Then come four groups of five sounds, one or two seconds apart. The screen numbers each one
+    (NOW: 1 OF 5 ... NOW: 5 OF 5):
+      GROUP 1: the spoken "ROBOCOP" (the title's voice), way A;
+      GROUP 2: the same voice, way B;
+      GROUP 3: RoboCop's punch, way A;
+      GROUP 4: the punch, way B.
+    Way A, shown as "A: NO WAIT (TEST ROM 36)", starts each sound as test ROM 36 does. Way B, shown as
+    "B: LD WAIT", first waits until the OPL4 says it has loaded the sound's settings (see "Good to know").
+    QUESTION 3. Which numbers (1 to 5) did you hear in each group? For example "1 2 3 4 5", "2 3 4 5" or "none".
+      Group 1 (voice, A): numbers heard ______________
+      Group 2 (voice, B): numbers heard ______________
+      Group 3 (punch, A): numbers heard ______________
+      Group 4 (punch, B): numbers heard ______________
+    Was any of them cut short, distorted or much quieter than the others? Which ones?
+  STEP 4, THE BALANCE (36 seconds). The street tune (round 1's) with a punch each second (way B), at three
+    music levels of 12 seconds each. The screen says which one plays (NOW: A, NOW: B, NOW: C):
+      A: MUSIC -18 DB (TEST ROM 36): the music as loud as in test ROM 36;
+      B: MUSIC -12 DB: louder;
+      C: MUSIC -9 DB (OPL4 DEFAULT): louder still, the OPL4's own level after a reset.
+    QUESTION 4. Which level gives the best balance between the music and the punch: A, B or C? Or do all three
+    sound the same ("no difference")? Or is the music too quiet at all three ("all too quiet")?
+  STEP 5, THE SILENCE (10 seconds). Everything is stopped:
+      NOW: 1 (5 seconds): every OPL4 voice damped and off, the OPL4's mix as in the game;
+      NOW: 2 (5 seconds): every voice off, and the OPL4's mix turned fully down.
+    QUESTION 5. Do you hear a hiss, hum or other noise in 1, in 2, in both, or in neither?
+
+What to report (a reply to the message that brought this test)
+  1. A VIDEO with sound of the whole run, filmed with your phone: from switching the machine on to the
+     SUMMARY. Keep the screen in view. Hold the phone near what you listen to (the speakers or the
+     headphones), so that it hears what you hear.
+  2. A PHOTO of the SUMMARY screen (either screen will do), sharp enough to read every number.
+  3. QUESTION 1, how you started the probe:
+       - from a power-on, with the cartridge already in;
+       - from a flash cartridge's menu (the menu may run other programs first: which cartridge?);
+       - from DOS;
+       - after a reset.
+     And about how many seconds after switching the machine on did the probe start?
+  4. The grids of questions 2 and 3, and your answers to questions 4 and 5.
+  5. If the probe stops before the SUMMARY: a photo of the screen where it stopped.
+  6. QUESTION 6, your OPL4 cartridge: its maker and model; its sample RAM, if you know it (the summary's line 6,
+     WAVE RAM, shows what the probe found); and whether it has Yamaha's own chip or an FPGA or other
+     re-creation, if you know.
+  7. QUESTION 7, how the sound reaches your ears:
+     a) Where does the OPL4's sound come out: the cartridge's own audio jack, mixed into the MSX's own sound, or
+        both? If both, which one did you listen to?
+     b) Into what does it go: headphones; amplified or PC speakers; Bluetooth speakers or a Bluetooth
+        transmitter; a mixer or an amplifier; the TV or monitor?
+        For speakers: do they switch to standby by themselves when there is no sound (often called "auto
+        standby" or "auto power off")? Do they have a light that changes when sound starts?
+     c) If you can, run the probe a second time with headphones plugged straight into the cartridge's audio
+        jack (or into the MSX's audio output, if that is where the OPL4's sound goes). Did anything change? Keep
+        the volume as it was in the first run.
+  8. Your machine, if the summary's lines 3 and 4 do not show it right (its model, any turbo or upgrade), and
+     the slots you used for the cartridges.
+  9. Anything else you noticed (clicks, a sound playing twice, a step that took much longer than said).
+
+Good to know
+  - Lines are counted from the top of the screen: the line with the title is line 1.
+  - T+ (top right) is the time since the machine's start-up began, in minutes and seconds. Its clock starts a
+    moment after you switch on (up to about 5 seconds later on some machines). A reset restarts it. Started
+    from a menu, it includes the time spent in the menu. The clock goes round after about 18 minutes (about 22
+    on a 50 Hz machine), so if you start the probe later than that after switching on, T+ shows too little.
+    The summary's lines 23 and 24 give T+ at the start of each step (S1 to S5) and at the end.
+  - Line 2 of the summary shows BUILD and a number: the ROM's own check. For this ROM it reads BUILD F8B0H. If
+    it shows another number, the ROM file is damaged or is not this one.
+  - OPL_ON (the summary's line 7) is what the start-up found, the same way test ROM 36 finds it:
+      00H: nothing. The probe says NO OPL4 FOUND and goes to the summary after a few seconds.
+      01H: an FM part answers at the OPL4's ports (C4H), but the OPL4's ID was not seen. This is an OPL3, or an
+           OPL4 whose ID could not be read. Test ROM 36 then plays the music on the FM part only, with no
+           voices. The probe runs step 2 (with no voice) and step 5.
+      02H: an OPL4, but no sample RAM was found. Step 2 runs with no voice, then step 5; steps 3 and 4 are
+           skipped.
+      03H: an FM part at C0H, the MSX-AUDIO's ports (for example an OPL3 cartridge set to them), and no OPL4.
+           The probe runs step 2 only, with no voice.
+      06H or more: an OPL4 with sample RAM (16H means 640 KB). All five steps run.
+  - FM TIMER (line 18) says OK or NO twice for each part of step 2: at the part's start and one second later.
+    It checks that the OPL4's FM part runs its timer when the probe sets it. On Yamaha's own chip, NO means the
+    FM part did not take the probe's writes. On a re-creation NO need not mean that: a re-creation may simply
+    have no such timer.
+  - Way A and way B: to start a sound, the OPL4 first loads the sound's settings from its memory. That takes
+    about 300 microseconds (Yamaha's YMF278B application manual, printed page 16). Test ROM 36 does not wait
+    for it (way A). Way B waits until the OPL4's LD flag says the load is over. The manual does not ask for
+    this wait. Way B asks whether a real chip needs it.
+  - A "~" before a number: with TIMER SOFT on line 5 (an MSX2 or MSX2+), the probe has no clock for short
+    times, so it estimates them by counting. Take those numbers as rough. A "+" after a number: it reached its
+    limit; the real value is at least that.
+  - The game cartridge's SCC is switched on during the whole probe, as in the game, but it stays silent: the
+    gunshots and the other SCC effects are not played. The punch and the voices come from the OPL4. So how loud
+    the music is against the gunshots in the game also depends on how the OPL4's sound and the MSX's sound are
+    mixed (question 7).
+  - A clean run (all the music and every sound heard) clears your cartridge and the OPL4's start-up. It does
+    not clear the game itself: the probe does not run the game's screens and their timing, so a fault that
+    comes only with them would not show here.
+  - The numbers on the summary are for us; you need not understand them. Please send the video and the photo
+    even if everything sounded fine: a good result is as useful as a bad one.
+
+About this test
+  ROBOCOP is (c) 1988 Data East Corporation; RoboCop TM & (c) 1987 Orion Pictures Corporation. This probe is
+  part of a free, unofficial fan port to the MSX turbo R with a V9990, not made, endorsed or approved by
+  them. It is free of charge. Rights holders who want it removed can ask through an issue on the project's
+  page (github.com/rgmgbr/robocop-arcade-msxport-v9990), and it will be.
