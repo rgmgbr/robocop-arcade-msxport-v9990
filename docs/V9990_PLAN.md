@@ -4590,3 +4590,33 @@ Left as they are (minor, not fixed):
   - if the testers hear everything in the probe from a power-on, the faults come only with the game's own screens and
     timing, and the next step is a test ROM that records the game's OPL4 accesses;
   - if the probe fails too, its summary's figures narrow the cause.
+
+## Probe 5B on an MSX2+ with an emulated OPL4 (2026-12-08, the user's run)
+The user ran the published probe 5B (BUILD 41BFH) on their SX-2, an FPGA MSX2+: a Z80 at 3.54 MHz, 60 Hz, a V9958, no
+V9990. Their MSX Pico+ (firmware v2.13) held the probe's ROM and emulated a MoonSound with 256 KiB of sample RAM. The
+probe started from the cartridge's menu, 44 s after power-on. The summary's photo is in build/archive/pr5b/. Shown:
+- **The OPL4 found as test ROM 36 finds it:** OPL_ON 0AH (256 KiB), register 2 20H on both reads, ID 1/1.
+- **The start-up:** SND_INIT ~3685 ms and LOAD ~3669 ms, the soft timer's estimates on a Z80. It loaded 18 phrases,
+  134,052 bytes.
+- **The memory:**
+  - the signature 4FH 4BH 49H 12H read back with no read latch (LAT 0);
+  - 18 phrases checked (2 KiB each), 0 bad;
+  - 18 headers, 0 bad.
+- **The music:** complete in all three parts. P1 T1041 W1621, P2 T1030 W1709, P3 T1041 W1621; openMSX's runs gave
+  T1037-1040 and W1616-1709. FM TIMER OK at every check.
+- **No wait was ever needed:**
+  - WAIT FM 0, RDY <1 POLL, WV 0;
+  - LD never seen set: A 0 of 10, B 0 of 46, B's wait <1 poll.
+- **The mix registers** (F8h, F9h) read back FFH: this emulation does not return them.
+- **No VBL missed** in any step (MISS 0 0 0 0 0); STUCK 0, SP 0, LN 0. The steps at T+ 0:44, 0:50, 1:50, 2:37 and 3:15;
+  the end at 3:27.
+- **The user:** everything played ("funcionou tudo"). The levels were very low on this machine (open; the probe does
+  not measure loudness).
+- **The cartridge's sample RAM** was set to 0 KiB at first. The probe then said NO WAVE RAM, and the game would play its
+  voices on the SCC there.
+
+Inferred (not shown):
+- On this emulation the start-up, the loading and the music work from a power-on, as in openMSX.
+- Neither shows the real chip's timing: BUSY and LD are never set there. A fault that comes from writing while a real
+  YMF278B is busy or still loading a header cannot show on either. The real-chip testers' reports decide.
+- An emulated OPL4 needs its sample RAM set: 128 KiB holds round 1's phrases, 256 KiB holds every phrase.
