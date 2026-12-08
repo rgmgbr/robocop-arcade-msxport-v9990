@@ -93,11 +93,6 @@ What to report (a reply to the message that brought this test)
         both? If both, which one did you listen to?
      b) Into what does it go: headphones; amplified or PC speakers; Bluetooth speakers or a Bluetooth
         transmitter; a mixer or an amplifier; the TV or monitor?
-        For speakers: do they switch to standby by themselves when there is no sound (often called "auto
-        standby" or "auto power off")? Do they have a light that changes when sound starts?
-     c) If you can, run the probe a second time with headphones plugged straight into the cartridge's audio
-        jack (or into the MSX's audio output, if that is where the OPL4's sound goes). Did anything change? Keep
-        the volume as it was in the first run.
   8. Your machine, if the summary's lines 3 and 4 do not show it right (its model, any turbo or upgrade), and
      the slots you used for the cartridges.
   9. Anything else you noticed (clicks, a sound playing twice, a step that took much longer than said).

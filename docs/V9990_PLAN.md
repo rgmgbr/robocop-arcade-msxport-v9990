@@ -4464,7 +4464,7 @@ Hooks for PR6 (not built):
 Probe 5 was reviewed (build/archive/pr5/pr5_review.md: no blocker, but defects that could make the photo state false
 things). PR5b fixes them on branch pr5b. make probe5 (or probe5b) gives build/msx/ROBOCOP_V9990_PROBE5B.ROM (SHA-256
 3a7bf410..., after the verifiers' fixes below; the first build was a957cbe1...) and its notes ROBOCOP_V9990_PROBE5B.txt
-(ce758c03...; first 55af42f2...); not sent, not published. The summary's line 2 shows the build ID, BUILD 41BFH (first
+(61fc4f58...; before question 7's change ce758c03..., first 55af42f2...); not sent, not published. The summary's line 2 shows the build ID, BUILD 41BFH (first
 F8B0H): the CRC-16 (CCITT) of the program as copied to RAM (tools/v9k/pr5b/p5bid.py computes it from the ROM). Test ROM
 36 is unchanged (make rom TAG=36: 7203452a); every change to the game's files is under LAB 55 or a comment. make test
 passes (190 tests, 18 skipped).
@@ -4534,7 +4534,7 @@ re-creations of the OPL4 (none in openMSX); a real held interrupt (only the inje
 the start; the review's D9, D12 (the game's context), N5, N8, U6, U8, U9, U10 and U11 (PR6's).
 After the verifiers (2026-12-08): three independent checks of the first build (a review of the diff, an audit of the
 deadlines with its own model and openMSX runs, a run of their own) found two major defects. Both are fixed in the final
-build (ROM 3a7bf410..., notes ce758c03..., BUILD 41BFH):
+build (ROM 3a7bf410..., notes 61fc4f58... after question 7's change below, BUILD 41BFH):
 - diff-1 and deadline-3: D4's teardown wrote RST (0480h) before the mask and stop (0460h), the reverse of oi_tst's and
   opl_init's order. A chip or core that keeps IRQ set until the next RST could hold /INT after each FM TIMER check, and
   the probe would then stop the music by itself. Now 0460h, then 0480h: RST is the last write.
@@ -4546,6 +4546,10 @@ build (ROM 3a7bf410..., notes ce758c03..., BUILD 41BFH):
   - the waits run the VBL's work (pcm_vbl_go, snd_isr) through p5_fpw while the interrupts are off, so the music goes on;
   - p5_cal and p5_vbe poll S#0's F after an INT STUCK.
 - diff-2: the notes' OPL_ON 01H and 02H lines are corrected: test ROM 36 plays the voices on the SCC there.
+- The notes' question 7 no longer asks about speakers that go to standby by themselves, nor for a second run with
+  headphones. The user, 2026-12-08: the physical speakers are not the cause, since other ROMs play right on the same
+  set-ups. The analyses' checkers had rejected that idea too. Question 7 keeps where the sound comes out and into what,
+  which the balance (question 4) needs.
 
 Verified on the final ROM (openMSX 22, lane a, pr5b_verify/main_recheck/dl_run.tcl with the new build's addresses):
 - **A V9990 /INT held from 20 s:**
