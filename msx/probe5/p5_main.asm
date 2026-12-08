@@ -61,7 +61,7 @@ P5_WVD:  equ 07Fh              ;   data
 P5_FMS:  equ 0C4h              ; its status: bit 0 BUSY, bit 1 LD, bit 5 FT2, bit 6 FT1, bit 7 IRQ
 OKL_MAGP: equ 00F8h            ; msx/opl4/okiload.asm OKL_MAG: the signature at 2000F8h
 P5_PSZ:  equ 2048              ; a Z80's readback: the first 2 KiB of each phrase (the whole on a turbo R)
-P5_SPL:  equ 64                ; (U1) other devices' interrupts in a row, with no VBL between: a held /INT
+P5_SPL:  equ 64                ; (U1) other devices' interrupts with the main program not run between: a held /INT
 P5_PTL:  equ 12                ; step 2's figures a part (p5v_pt)
 
 p5v_vbl: equ P5V+0             ; word: the VBLs (p5_isr)
@@ -122,8 +122,9 @@ p5v_wn:  equ P5V+124           ; word: its turns left
 p5v_crc: equ P5V+126           ; (N10) word: the program's CRC, the build's ID
 p5v_bls: equ P5V+128           ; (N3) (B) starts whose first read saw LD set
 p5v_bw:  equ P5V+129           ; (D1) (B)'s wait at its last poll
-p5v_spr: equ P5V+130           ; (U1) other devices' interrupts in a row, with no VBL between
-p5v_stk: equ P5V+131           ; (U1) INT STUCK: p5_isr's returns with the interrupts off (255 at most)
+p5v_spr: equ P5V+130           ; (U1) other devices' interrupts since p5_w1 last ran (a VBL does not clear it)
+p5v_stk: equ P5V+131           ; (U1) INT STUCK: p5_isr's returns with the interrupts off (255 at most; once not 0,
+                               ; every other device's interrupt returns so at once)
 p5v_e70: equ P5V+132           ; (U4) E7h at the check's start
 p5v_e7d: equ P5V+133           ; (U4) E7h's steps over 2 VBLs
 p5v_vx:  equ P5V+134           ; (D3) word: the VBLs while the interrupts were off (S#0's F polled; snd_init's time)

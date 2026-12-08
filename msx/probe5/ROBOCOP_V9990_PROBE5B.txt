@@ -24,7 +24,7 @@ What you will see
   White text on dark blue, on the MSX's own screen and, with a V9990, on the V9990's screen too (the same text
   on both). The top line says ROBOCOP V9990 PROBE 5B and, on the right, T+ and a time (see "Good to know").
   The next lines say which step runs and what to listen for. Touch nothing until the last screen, SUMMARY,
-  appears. It then stays.
+  appears: after about 3 minutes, or up to about 6 if line 3 says NO VBL. It then stays.
 
 The five steps: what to listen for
   STEP 1, THE START-UP (silent, a few seconds). The probe waits 2 seconds, as test ROM 36 does after
@@ -109,15 +109,15 @@ Good to know
     from a menu, it includes the time spent in the menu. The clock goes round after about 18 minutes (about 22
     on a 50 Hz machine), so if you start the probe later than that after switching on, T+ shows too little.
     The summary's lines 23 and 24 give T+ at the start of each step (S1 to S5) and at the end.
-  - Line 2 of the summary shows BUILD and a number: the ROM's own check. For this ROM it reads BUILD F8B0H. If
+  - Line 2 of the summary shows BUILD and a number: the ROM's own check. For this ROM it reads BUILD 41BFH. If
     it shows another number, the ROM file is damaged or is not this one.
   - OPL_ON (the summary's line 7) is what the start-up found, the same way test ROM 36 finds it:
       00H: nothing. The probe says NO OPL4 FOUND and goes to the summary after a few seconds.
       01H: an FM part answers at the OPL4's ports (C4H), but the OPL4's ID was not seen. This is an OPL3, or an
-           OPL4 whose ID could not be read. Test ROM 36 then plays the music on the FM part only, with no
-           voices. The probe runs step 2 (with no voice) and step 5.
-      02H: an OPL4, but no sample RAM was found. Step 2 runs with no voice, then step 5; steps 3 and 4 are
-           skipped.
+           OPL4 whose ID could not be read. Test ROM 36 then plays the music on that FM part, and the voices as
+           it does with no OPL4, on the SCC. The probe runs step 2 (with no voice) and step 5.
+      02H: an OPL4, but no sample RAM was found. Test ROM 36 then plays the voices on the SCC too. Step 2 runs
+           with no voice, then step 5; steps 3 and 4 are skipped.
       03H: an FM part at C0H, the MSX-AUDIO's ports (for example an OPL3 cartridge set to them), and no OPL4.
            The probe runs step 2 only, with no voice.
       06H or more: an OPL4 with sample RAM (16H means 640 KB). All five steps run.

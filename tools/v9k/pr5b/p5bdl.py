@@ -24,7 +24,15 @@ timer's own measure from the reference read to the read the loop leaves on. Chec
   4. The old rule ("sub b / cp 255 / jr c": PR5's oi_rdy and p5_okb, an exact 255): its worst time over the band of
      3.58 MHz machines (CAL 2,835-2,875, the review's) and the calibrations at 2.0-8.0 MHz where it never ends (P5_SIN a
      multiple of 512: an even whole step).
-Exit 0 when 1-3 hold.
+  5. (PR5b's fixes, the verifiers' deadline-2) No VBL to calibrate by (CAL 0: P5_SIN 0EEDh, 3.58 MHz's step) on a Z80 at
+     2.0, 3.58 and 8.0 MHz: each loop's real time against its limit, and p5_w1's turn (the run's waits: about 9,100 of
+     them at 60 Hz). An estimate's, as 1's real time.
+  6. (PR5b's fixes, the verifiers' deadline-1, U1) A held /INT on a Z80 at 2.0-8.0 MHz, 50 and 60 Hz, the sound off and on
+     (the VBL's work 2,000-15,000 T): from the main program's EI, every phase of the frame, the time until it runs again.
+     p5_isr's rule: P5_SPL (64) other devices' entries with the main program not run between (a VBL's entry does not
+     clear the count, so the nested runs from snd_isr's EI add up), then back with the interrupts off (INT STUCK), and
+     once STUCK every other device's entry back so at once: each later EI costs one entry.
+Exit 0 when 1-3 and 6 hold (6: the main program runs again within 4 frames from every phase).
 """
 import sys
 
@@ -92,6 +100,7 @@ def main():
     print("1. A Z80 at 2.0-8.0 MHz (CAL 1,600-6,400) on the soft timer, the status held, every starting phase:")
     print(f"   {'loop':8s} {'limit':>9s} {'elapsed':>9s} {'x limit':>7s} | {'nominal':>8s} {'real':>8s} {'x':>5s} "
           f"{'at CAL':>6s}  where")
+    rworst = (0.0, "", 0)                               # the worst real time against its limit: x, loop, CAL
     for name, kind, limit, turn, where in LOOPS:
         unit = 256 if kind == "t7" else 1                # E7h's limit: steps of 256 counts
         nominal = limit * unit * COUNT_US
@@ -111,6 +120,8 @@ def main():
         lim = limit * unit
         if most > 2 * lim:
             ok = False
+        if worst / nominal > rworst[0]:
+            rworst = (worst / nominal, name, wcal)
         lt = f"{limit} st" if kind == "t7" else f"{limit}"
         print(f"   {name:8s} {lt:>9s} {most:9.2f} {most / lim:7.3f} | {nominal:7.0f}u {worst:7.0f}u {worst / nominal:5.2f} "
               f"{wcal:6d}  {where}")
@@ -180,9 +191,102 @@ def main():
           + ", ".join(f"CAL {c} {per[c] * 1000:.0f} ms" for c in (2844, 2854, 2856)))
     never = [c for c in range(1600, 6401) if step(c) % 512 == 0]
     print(f"   at 2.0-8.0 MHz it never ends at CAL {never or 'none'}; PR5b's rule ends at every one (1 above)")
-    print("result:", "every deadline ends within 2 x its limit (the Z80's soft timer at 2.0-8.0 MHz, the turbo R's E6h "
-          "and E7h), and at any P5_SIN, no count wrapping first" if ok else "FAILED")
+    print("5. No VBL (CAL 0: P5_SIN 0EEDh, 3.58 MHz's step), the status held: the real time against the limit "
+          "(an estimate's):")
+    nworst = (0.0, "", 0.0)
+    w1turn = {}
+    for name, kind, limit, turn, where in LOOPS:
+        unit = 256 if kind == "t7" else 1
+        nominal = limit * unit * COUNT_US
+        line = []
+        for mhz in (2.0, 3.58, 8.0):
+            f = mhz * 1e6
+            t = 0.0
+            for p in (range(256) if kind != "t7" else range(0, 65536, 61)):
+                k, _ = reads(kind, limit, 0x0EED, p)
+                t = max(t, (T6_T + k * turn) / f * 1e6)
+            line.append(f"{mhz:4.2f} MHz {t / nominal:4.2f} x")
+            if t / nominal > nworst[0]:
+                nworst = (t / nominal, name, mhz)
+            if name == "p5_w1":
+                w1turn[mhz] = t / 1000.0
+        print(f"   {name:8s} " + ", ".join(line))
+    print("   p5_w1's turn with no VBL: " + ", ".join(f"{m:4.2f} MHz {w1turn[m]:.1f} ms" for m in (2.0, 3.58, 8.0))
+          + f" (against a frame's 16.7 ms: the run's ~9,100 waits take {9100 * w1turn[3.58] / 1000:.0f} s at 3.58 MHz, "
+          f"{9100 * w1turn[2.0] / 1000:.0f} s at 2.0 MHz)")
+    print("6. U1, a held /INT on a Z80 (P5_SPL 64): from the main program's EI, the time until it runs again "
+          "(the interrupts off, INT STUCK):")
+    uok, uworst = True, 0.0
+    for snd, work in ((False, 0), (True, 2000), (True, 7000), (True, 15000)):
+        for hz in (60, 50):
+            line = []
+            for mhz in (2.0, 2.5, 3.0, 3.58, 4.0, 5.37, 7.16, 8.0):
+                frame = 1.0 / (59.92 if hz == 60 else 50.16)
+                most = 0.0
+                for i in range(40):
+                    t = held_int(mhz * 1e6, frame, snd, work, frame * i / 40)
+                    if t is None or t > 4 * frame:
+                        uok = False
+                        t = t if t is not None else 99.0
+                    most = max(most, t)
+                uworst = max(uworst, most / frame)
+                line.append(f"{mhz:4.2f}:{most * 1000:5.1f}")
+            tag = f"sound {'on, its work ' + format(work, '6,d') + ' T' if snd else 'off' + ' ' * 20}"
+            print(f"   {tag} {hz} Hz, ms at MHz: " + " ".join(line))
+    print(f"   the longest: {uworst:.2f} frames; then each EI costs one entry ({E_FOREIGN + E_STUCK_D} T)")
+    ok = ok and uok
+    print("result:", (f"every deadline ends within 2 x its limit in its timer's counts (the Z80's soft timer at 2.0-8.0 "
+                       f"MHz, the turbo R's E6h and E7h), and at any P5_SIN, no count wrapping first. In real time on a "
+                       f"Z80 (an estimate's: a soft read stands for 220 T) within {rworst[0]:.2f} x its limit at worst "
+                       f"({rworst[1]} at CAL {rworst[2]}); with no VBL (CAL 0) within {nworst[0]:.2f} x ({nworst[1]} at "
+                       f"{nworst[2]:.1f} MHz); on the turbo R within its limit and a count. A held /INT: the main "
+                       f"program runs again within {uworst:.2f} frames") if ok else "FAILED")
     return 0 if ok else 1
+
+
+# --- 6. U1: a held /INT on a Z80 ---------------------------------------------------------------------------------------
+# p5_isr's other device's entry (msx/probe5/p5_tb.asm, S1_GAP 6), T with the M1 waits: the acknowledge and jp 25, six
+# pushes 82, S#0 30, R#15 = 1, S#1 and the gap 144, R#15 = 0 and FH 60, p5v_sp 59, the STUCK test 27, p5v_spr and its
+# compare 52, six pops, EI and RET 92: 571 (the verifiers' 544 before the STUCK test). Once STUCK: the test taken (+5),
+# no p5v_spr (-52), p5v_stk + 1 (+36), no EI (-5): 16 T less. The 64th: its compare not taken (-5), p5v_stk + 1, no EI.
+E_FOREIGN = 571
+E_STUCK_D = -16
+E_LAST_D = 26
+E_VBL0 = 300                    # the VBL's entry with the sound off: count, EI, RET
+
+
+def held_int(f, frame, snd, work, phase):
+    """Seconds from the main program's EI at `phase` (after a VBL) till it runs again, with a held /INT. work: the
+    VBL's own work with the sound on (pcm_vbl_go, snd_isr, snd_tick), split around snd_isr's EI."""
+    tf = frame * f
+    t = phase * f
+    nxt = tf                    # the next VBL's flag
+    spr = 0
+    while t < 60 * tf:
+        if t >= nxt:            # an entry that finds the VBL's flag: its count; the run's count stays (U1)
+            nxt += tf
+            if not snd:
+                t += E_VBL0
+                continue
+            t += work // 3      # pcm_vbl_go, snd_isr up to its EI: the nested entries count on
+            due = 1
+            while spr < 64:
+                if t >= nxt:    # a VBL inside: snd_isr's guard (SND_RUN + 1), EI again
+                    nxt += tf
+                    t += E_VBL0 + 600
+                    due += 1
+                    continue
+                t += E_FOREIGN
+                spr += 1
+            t += E_LAST_D       # the 64th: back into snd_tick with the interrupts off
+            t += due * (2 * work // 3) + (due - 1) * (E_FOREIGN + E_STUCK_D)   # the ticks due, an entry at each EI
+            t += 92 + E_FOREIGN + E_STUCK_D     # p5_isr's EI and RET: one entry, back at once
+            return (t - phase * f) / f
+        t += E_FOREIGN
+        spr += 1
+        if spr >= 64:
+            return (t + E_LAST_D - phase * f) / f
+    return None
 
 
 if __name__ == "__main__":

@@ -7,9 +7,11 @@
 ; (fm_bz's and p5_wbz's 26, oi_t's and p5_ftc's 100, okl_bz's 103: "cp n / jr c") is met by an 8-bit count under
 ; max(230, twice the limit), before it can wrap; the 255-count ones (oi_rdy, p5_okb's LD) end on p5_dl's 255 or a wrap of
 ; the 8-bit count. The model, tools/v9k/pr5b/p5bdl.py: every one ends whatever P5_SIN; on a Z80 at 2.0-8.0 MHz within
-; twice its limit in the soft timer's counts (in real time within 3.6 times: fm_bz's 26 counts, 102 us, take 357 us at
-; 2.2 MHz, two reads of a 307 T turn), on the turbo R's system timer within a count over it. Long waits count VBLs
-; (p5_w1, its own deadline 25 ms of the timebase; then a miss, counted for its step).
+; twice its limit in the soft timer's counts, but in real time only within about 3.6 times (fm_bz's 26 counts, 102 us,
+; take 357-369 us at 2.2 MHz, two reads of a 305-307 T turn; with no VBL to calibrate by, 3.8 times at 2.0 MHz), on the
+; turbo R's system timer within a count over it. Long waits count VBLs (p5_w1, its own deadline 25 ms of the timebase;
+; then a miss, counted for its step). (U1) A held /INT: INT STUCK after 64 other devices' entries with the main program
+; not run between, then each of them back at once with the interrupts off (p5_isr); the model's part 6.
 
 p5_t6s:                         ; (P5J_T6, the soft timer) A = its low byte, advanced a step (BC, DE, HL kept)
         push hl
@@ -74,17 +76,17 @@ p5_tmck:                        ; the BIOS's version 3: E7h read, then again at 
         ld hl,p5_tmrr
         ld (P5J_TMR+1),hl
         ret
-p5_vbe:                         ; a VBL's edge by p5_isr's count (at most 65,536 turns)
-        ld hl,p5v_vbl
-        ld a,(hl)
+p5_vbe:                         ; a VBL's edge by p5_isr's count, or (U1) with the interrupts off after a held /INT by
+        ld de,(p5v_vbl)         ; S#0's F (p5_fpw); at most 65,536 turns
         ld bc,0
-q5e1:   cp (hl)
+q5e1:   call p5_fpw
+        ld hl,(p5v_vbl)
+        or a
+        sbc hl,de
         ret nz
         dec bc
-        ld e,a
         ld a,b
         or c
-        ld a,e
         jr nz,q5e1
         ret
 
@@ -95,7 +97,10 @@ p5_cal:
         cp 60
         jr z,q5c0
         ld b,10
-q5c0:   ld hl,p5v_vbl           ; a VBL's edge first (65,536 turns at most)
+q5c0:   ld a,(p5v_stk)          ; (U1) INT STUCK since p5_main's EI (its first): the interrupts are off, S#0's F polled
+        or a                    ; instead
+        jp nz,q5cp
+        ld hl,p5v_vbl           ; a VBL's edge first (65,536 turns at most)
         ld a,(hl)
         ld de,0
 q5c1:   cp (hl)
@@ -154,6 +159,47 @@ q5c7:   ld (P5_SIN),hl
 q5c9:   ld bc,0                 ; no VBL: the step stays 3.58 MHz's
         ld (p5v_cal),bc
         ret
+q5cp:   ld e,b                  ; (U1) the same count, the interrupts off: S#0's F read by the loop (each VBL counted
+        ld bc,0                 ; into p5v_vbl); a VBL's edge first (65,536 polls at most)
+q5cq:   in a,(VDP_CTRL)
+        rlca
+        jr c,q5cr
+        dec bc
+        ld a,b
+        or c
+        jr nz,q5cq
+        jr q5c9
+q5cr:   call q5cv
+        ld bc,0
+q5cs:   inc bc                  ; 7     (T with the M1 wait: q5c3's)
+        in a,(VDP_CTRL)         ; 12
+        rlca                    ; 5
+        jr c,q5ct               ; 8
+q5cu:   ld a,b                  ; 5
+        or c                    ; 5
+        jr z,q5c9               ; 8
+        ex (sp),hl              ; 8 x 20
+        ex (sp),hl
+        ex (sp),hl
+        ex (sp),hl
+        ex (sp),hl
+        ex (sp),hl
+        ex (sp),hl
+        ex (sp),hl
+        ld a,(hl)               ; 8
+        inc hl                  ; 7
+        add hl,bc               ; 12
+        jr q5cs                 ; 13    (250)
+q5ct:   call q5cv               ; a VBL: (the turn's few T more, hz / 5 times)
+        dec e
+        jr nz,q5cu
+        jp q5c4
+q5cv:   push hl                 ; p5v_vbl + 1
+        ld hl,(p5v_vbl)
+        inc hl
+        ld (p5v_vbl),hl
+        pop hl
+        ret
 
 ; --- the interrupts (IM 1: 0038h jumps here) -----------------------------------------------------------------------------
 p5_isr:                         ; the MSX VDP's VBL (its count; once the sound runs, the effects' requests and the music,
@@ -166,9 +212,7 @@ p5_isr:                         ; the MSX VDP's VBL (its count; once the sound r
         in a,(VDP_CTRL)         ; S#0 (R#15 is 0 outside this routine): the read takes the VBL's flag
         rlca
         jr nc,q5i2
-        xor a                   ; (U1) a VBL: the run of other devices' interrupts ends
-        ld (p5v_spr),a
-        ld hl,(p5v_vbl)
+        ld hl,(p5v_vbl)         ; a VBL ((U1) it does not end a run of other devices' interrupts: p5_w1 does)
         inc hl
         ld (p5v_vbl),hl
         ld a,(p5v_snd)
@@ -204,15 +248,17 @@ q5i4:   ld hl,(p5v_sp)          ; another device's interrupt (65,535 at most)
         or l
         jr z,q5i6
         ld (p5v_sp),hl
-q5i6:   ld hl,p5v_spr           ; (U1) P5_SPL of them in a row, no VBL between: a held /INT. Back with the interrupts
-        inc (hl)                ; off (INT STUCK), so that the program goes on (its waits poll S#0's F then, p5_fpw)
+q5i6:   ld a,(p5v_stk)          ; (U1) once INT STUCK, every one back at once with the interrupts off
+        or a
+        jr nz,q5i7
+        ld hl,p5v_spr           ; else P5_SPL of them with the main program not run between (p5_w1 clears the count;
+        inc (hl)                ; a VBL does not, nor its work's own EIs, snd_isr's: their runs add up): a held /INT
         ld a,(hl)
         cp P5_SPL
         jr c,q5i9
-        ld (hl),0
-        ld hl,p5v_stk
-        inc (hl)
-        jr nz,q5i8
+q5i7:   ld hl,p5v_stk           ; back with the interrupts off (INT STUCK, counted, 255 at most), so that the program
+        inc (hl)                ; goes on: then each EI of its costs one entry, its waits poll S#0's F and run the
+        jr nz,q5i8              ; VBL's work (p5_fpw), the calibration polls (p5_cal), U4's edges too (p5_vbe)
         dec (hl)
 q5i8:   pop iy
         pop ix
@@ -232,6 +278,8 @@ q5i9:   pop iy
 
 ; --- waits (each with its deadline) ----------------------------------------------------------------------------------
 p5_w1:                          ; a VBL (p5_isr's count), at most 25 ms of the timebase (then a miss)
+        xor a                   ; (U1) the main program runs: the run of other devices' interrupts ends
+        ld (p5v_spr),a
         ld de,(p5v_vbl)
         call P5J_T7
         ld c,a
@@ -263,15 +311,28 @@ q5wm2:  inc (hl)
         ret nz
         dec (hl)
         ret
-p5_fpw:                         ; (U1) the interrupts off: S#0's F read, a VBL counted (A, HL lost)
-        ld a,i
-        ret pe
+p5_fpw:                         ; (U1) the interrupts off: S#0's F read, a VBL counted and, once the sound runs, its
+        ld a,i                  ; work as p5_isr's (pcm_vbl_go, snd_isr), so that the music and the phrases go on
+        ret pe                  ; after a held /INT (A, HL lost; BC, DE, IX, IY kept)
         in a,(VDP_CTRL)
         rlca
         ret nc
         ld hl,(p5v_vbl)
         inc hl
         ld (p5v_vbl),hl
+        ld a,(p5v_snd)
+        or a
+        ret z
+        push bc
+        push de
+        push ix
+        push iy
+        call pcm_vbl_go
+        call snd_isr            ; (its EI: a held /INT then costs one entry, back with the interrupts off)
+        pop iy
+        pop ix
+        pop de
+        pop bc
         ret
 p5_fpl:                         ; (D3) inside the probe's loops with the interrupts off: S#0's F read, a VBL counted into
         in a,(VDP_CTRL)         ; p5v_vx (A lost)
@@ -492,9 +553,14 @@ p5_ftc:                         ; FM timer 1 at the FM's ports (array 0: C4h-C5h
         di                      ; 1, whose 04h is CONNECTION SEL), as opl_init's oi_tst: the timers stopped and masked,
         ld de,0460h             ; their flags and IRQ reset; timer 1 at FFh (80.8 us: the manual, PDF p. 44 [41]) and
         call p5_fw              ; started, timer 2 masked; the status polled for FT1 (bit 6) for at most 100 counts
-        ld de,0480h             ; (391 us; a step under 156 counts cannot jump that threshold); then the flags and IRQ
-        call p5_fw              ; reset, the timers masked and stopped, before the interrupts come back (PDF p. 45 [42]).
-        ld de,02FFh             ; A = 1 when FT1 rose (OK), 2 when not (NO)
+        ld de,0480h             ; (391 us; a step under 156 counts cannot jump that threshold); then, as oi_tst ends,
+        call p5_fw              ; the timers masked and stopped (60h) and only then the flags and IRQ reset (80h), the
+                                ; last write: the manual and the datasheet name only RST as clearing IRQ and taking
+                                ; /IRQ high (PDF pp. 12 [9], 45 [42]), and a write with RST set may leave 04h's other
+                                ; bits as they were (an OPL2's and an OPL3's do: timer 1 would run on, its next
+                                ; overflow 80.8 us later); all before the interrupts come back. A = 1 when FT1 rose
+                                ; (OK), 2 when not (NO)
+        ld de,02FFh
         call p5_fw
         ld de,0421h
         call p5_fw
@@ -512,9 +578,9 @@ q5fc1:  call p5_fst
 q5fc2:  ld c,1
 q5fc3:  call p5_fst
         ld (p5v_fs),a
-        ld de,0480h
+        ld de,0460h             ; (the timers masked and stopped first, RST last: oi_tst's and opl_init's order)
         call p5_fw
-        ld de,0460h
+        ld de,0480h
         call p5_fw
         call p5_fst
         ld (p5v_fs+1),a

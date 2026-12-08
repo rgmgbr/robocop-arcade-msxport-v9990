@@ -4463,10 +4463,11 @@ Hooks for PR6 (not built):
 ## PR5b (2026-12-08): probe 5B, the review's fixes (build/archive/pr5b/pr5b.md)
 Probe 5 was reviewed (build/archive/pr5/pr5_review.md: no blocker, but defects that could make the photo state false
 things). PR5b fixes them on branch pr5b. make probe5 (or probe5b) gives build/msx/ROBOCOP_V9990_PROBE5B.ROM (SHA-256
-a957cbe1...) and its notes ROBOCOP_V9990_PROBE5B.txt (55af42f2...); not sent, not published. The summary's line 2 shows
-the build ID, BUILD F8B0H: the CRC-16 (CCITT) of the program as copied to RAM (tools/v9k/pr5b/p5bid.py computes it from
-the ROM). Test ROM 36 is unchanged (make rom TAG=36: 7203452a); every change to the game's files is under LAB 55 or a
-comment. make test passes (190 tests, 18 skipped).
+3a7bf410..., after the verifiers' fixes below; the first build was a957cbe1...) and its notes ROBOCOP_V9990_PROBE5B.txt
+(ce758c03...; first 55af42f2...); not sent, not published. The summary's line 2 shows the build ID, BUILD 41BFH (first
+F8B0H): the CRC-16 (CCITT) of the program as copied to RAM (tools/v9k/pr5b/p5bid.py computes it from the ROM). Test ROM
+36 is unchanged (make rom TAG=36: 7203452a); every change to the game's files is under LAB 55 or a comment. make test
+passes (190 tests, 18 skipped).
 - **The fixes, by the review's IDs:**
   - D1: no deadline is an equality. Limits of 128 counts or less are met by "cp n / jr c" (the soft step is capped at
     229 counts a read); oi_rdy (P5J_RDY under LAB 55) and way B's LD wait end on 255 or a wrap of the 8-bit count
@@ -4488,7 +4489,8 @@ comment. make test passes (190 tests, 18 skipped).
     counted (LD SET n OF m), LATE saturated. N4: step 5 writes DAMP (40h) to 68h-7Fh before the key offs. N6, N7, N9:
     comments corrected (the SCC runs as in test ROM 36; the mix's 3 dB steps, PDF p. 24 [21]), "~" before a Z80's
     estimated microseconds. N10: the build ID, hex values marked H, MISS per step, the A row named for what it reads.
-  - U1: past 64 foreign interrupts in a row with no VBL, p5_isr returns without EI and counts INT STUCK (line 5). U2:
+  - U1: past 64 foreign interrupts in a row with no VBL, p5_isr returns without EI and counts INT STUCK (line 5); the
+    verifiers' deadline-1 changed it (below). U2:
     p5v_vbl read again before a MISS is counted. U3: register 2 read a second time for the display (ID2), opl_on
     untouched. U4: on a version-3 BIOS E7h must count (10 steps or more over 1-2 frames) before the system timer is
     used; the timer in use on line 5. U5: per-phrase load times in 24 bits, through each bank, those over 200 ms
@@ -4498,7 +4500,7 @@ comment. make test passes (190 tests, 18 skipped).
   - The notes: plain English, the video from power-on to the summary, the Q2 and Q3 grids, the TIME row, how the probe
     was started and when (question 1), Q4's "no difference" and "all too quiet", the listening chain (question 7),
     OPL_ON 01H/03H, FM TIMER NO on a re-creation, T+, "~", A and B, the SCC, what a clean run clears (D12).
-Verified (openMSX 22, MSX-AI lane a; tools/v9k/pr5b/p5brun.tcl and p5bcheck.py; the final ROM a957cbe1):
+Verified (openMSX 22, MSX-AI lane a; tools/v9k/pr5b/p5brun.tcl and p5bcheck.py; the first build's ROM a957cbe1):
 - Six machines reached the summary, each screen equal to the probe's text buffer (the MSX VDP's SCREEN 5 bitmap read
   back against the font; the V9990's layer A names), the build ID F8B0H on each: FS-A1GT + gfx9000 + moonsound (163.6 s
   from power-on), FS-A1GT + moonsound (163.2 s), FS-A1FX + moonsound (172.8 s), Expert 2.0 + moonsound (172.4 s), C-BIOS
@@ -4510,7 +4512,8 @@ Verified (openMSX 22, MSX-AI lane a; tools/v9k/pr5b/p5brun.tcl and p5bcheck.py; 
 - PR5's turbo R start-up figures were each one 256 ms wrap short (U5): SND_INIT 1,750 ms (not 1,492), LOAD 1,656 ms
   (not 1,399), the longest phrase 353 ms (not 138); openMSX's own watch of snd_init gives 1,753 ms. The R800 loads
   134,052 bytes at about 12.4 us a byte.
-- Three more runs: a held V9990 interrupt injected 20 s in (U1): INT STUCK 255+, the summary still reached; an OPL3 at
+- Three more runs: a held V9990 interrupt injected 20 s in (U1; the FS-A1GT's R800 only): INT STUCK 255+, the summary
+  still reached, step 2's music stopped (P1 T449, P2 T6, P3 T9) and way A's starts with it (A: 0 OF 0); an OPL3 at
   C4h (opl_on 01H: FM AT C4H, OPL4 ID NOT SEEN, register 2 FFh, steps 2 and 5) and an OPL3 at C0h (opl_on 03H, FIX
   C0H, step 2 only).
 - T+ against the emulated time from power-on: a constant 3-5 s on the FS-A1GT, FS-A1FX and Expert (the BIOS's clock
@@ -4529,3 +4532,40 @@ on PDF p. 24 [21] (N7); the SCC is not off: the sound's tick turns it on as in t
 Not checked: real machines; the Sony HB-F1XD, HB-F1XDJ and HB-F500P (ROMs missing in the MCP's openMSX set-up);
 re-creations of the OPL4 (none in openMSX); a real held interrupt (only the injected one); a flash cartridge's menu as
 the start; the review's D9, D12 (the game's context), N5, N8, U6, U8, U9, U10 and U11 (PR6's).
+After the verifiers (2026-12-08): three independent checks of the first build (a review of the diff, an audit of the
+deadlines with its own model and openMSX runs, a run of their own) found two major defects. Both are fixed in the final
+build (ROM 3a7bf410..., notes ce758c03..., BUILD 41BFH):
+- diff-1 and deadline-3: D4's teardown wrote RST (0480h) before the mask and stop (0460h), the reverse of oi_tst's and
+  opl_init's order. A chip or core that keeps IRQ set until the next RST could hold /INT after each FM TIMER check, and
+  the probe would then stop the music by itself. Now 0460h, then 0480h: RST is the last write.
+- deadline-1: U1's limit did not free a Z80 from a held /INT. A VBL inside a run of foreign entries cleared the count,
+  and snd_isr's EI let a nested run in, so the main program never ran again (FS-A1FX at 3.58 MHz and 60 Hz, C-BIOS at
+  50 Hz, injected at 20 s: no summary by 420 s). Now:
+  - only p5_w1 (the main program) clears the count;
+  - once INT STUCK, every foreign entry returns at once without EI;
+  - the waits run the VBL's work (pcm_vbl_go, snd_isr) through p5_fpw while the interrupts are off, so the music goes on;
+  - p5_cal and p5_vbe poll S#0's F after an INT STUCK.
+- diff-2: the notes' OPL_ON 01H and 02H lines are corrected: test ROM 36 plays the voices on the SCC there.
+
+Verified on the final ROM (openMSX 22, lane a, pr5b_verify/main_recheck/dl_run.tcl with the new build's addresses):
+- **A V9990 /INT held from 20 s:**
+  - FS-A1FX at 3.58 MHz and 60 Hz: the summary at 189.6 s, against the control's 174.3 s. The music is complete (P1-P3
+    T1037-1040, W1616-1709), STUCK 255+, SP 9563.
+  - C-BIOS MSX2 EU at 50 Hz: the summary at 185.5 s.
+- **The same /INT held from 14 s,** on the FS-A1FX at 2.0 MHz: the summary at 192.7 s, the music complete, STUCK 2.
+- **FS-A1GT + gfx9000 + moonsound:** the summary at 163.5 s, with the first build's figures (the E6H timer, SND_INIT
+  1751 ms, LOAD 1656 ms).
+- **C-BIOS MSX2 EU with no OPL4:** NO OPL4 FOUND at 16.5 s.
+- **Expert + OPL3Cartridge_Moonsound_compatible:** "FM AT C4H, OPL4 ID NOT SEEN", the music on that FM, FM TIMER OK, the
+  summary at 88.5 s.
+- **A /INT held from before the probe starts** (4 s on the FS-A1FX at 2 MHz) hangs the BIOS's own handler, with the PC in
+  the BIOS, before the probe ever runs. That is outside the probe's reach.
+
+Left as they are (minor, not fixed):
+- deadline-2: on a Z80 the short BUSY limits take up to about 3.6 times their time in real time. They are bounded, and
+  nothing hangs.
+- deadline-4: a narrow case in which E7h wraps, on a turbo R that sees no VBL.
+- deadline-5: the label NO VBL after an INT STUCK during the calibration.
+- run-1: on a Z80, T+ runs about 0.4 s behind JIFFY.
+- run-2: placeholders on step 2's live lines.
+- Line 26's FIX after the C0h path, explained in the key.
