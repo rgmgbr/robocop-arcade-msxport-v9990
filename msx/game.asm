@@ -92,8 +92,14 @@ init:
         inc a
         ld (BANK_A000),a
         call rom_guard          ; (a device that holds less than the 2 MiB: a message, msx/guard.asm)
+        if LAB == 55            ; (PR5) the OPL4 probe build: msx/probe5/p5.asm's loader in place of the game (it calls
+        ld a,FAR33_BANK         ; cpu_detect first: the R800 as test ROM 36's; none of the game's set-up runs: no V9990
+        call mapa               ; boot, no front, no play; the main code's room: 2 bytes more than test ROM 36's)
+        jp p5go
+        else
         call cpu_detect         ; (a turbo R: this code into its RAM, the game on the R800)
         ld a,(cpu_r8)
+        endif
 restart:                        ; (A = cpu_r8 + 2 x the front's mode: 0 the attract, 1 the start at
         di                      ; once; interrupts off, IM 1, no line interrupt: the game's end,
         ld sp,STK_TOP           ; msx/far2.asm, comes back here for the title) the game's RAM zeroed,

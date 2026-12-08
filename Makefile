@@ -420,7 +420,7 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)
 	$(foreach m,$(MAPS),$(call SPAWN_MAP,$(m)))
 	$(PYTHON) -I tools/mkrom.py $(BUILD)/conv/stage1 96 msx/game.asm \
-		$(BUILD)/rom/game$(if $(filter 1,$(V9K_ROM)),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(CHEAT)),_cheat).rom $(if $(TAG),--tag $(TAG)) \
+		$(BUILD)/rom/game$(if $(filter 1,$(V9K_ROM)),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(CHEAT)),_cheat)$(if $(filter 55,$(LAB)),_probe5).rom $(if $(TAG),--tag $(TAG)) \
 		$(if $(filter 1,$(CHEAT)),--cheat) $(if $(filter 1,$(INVULN)),--invuln) --damage $(DAMAGE) --energy $(ENERGY) --diff $(DIFF) --cad $(CAD) $(if $(LAB),--lab $(LAB)) --mag $(MAG) --pcmaps $(PCMAPS) $(if $(PCR8),--pcr8 $(PCR8) )\
 		--blob SPR=$(BUILD)/conv/robocop_spr.bin \
 		--blob ENE=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/enemies_spr.bin) \
@@ -439,7 +439,7 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4
 		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
 		$(if $(M27MAPS),--blobhi BS5=$(M27)/boss5.bin) $(if $(M6MAP),--blobhi B6A=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6c.bin)) \
 		$(if $(M7MAP),--blobhi ED7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ed25.bin) --blobhi M26=$(BUILD)/conv/miss26.bin --blobhi KD27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/kid.bin)) \
-		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm --blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin))
+		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm $(if $(filter 55,$(LAB)),--farx msx/probe5/p5.asm )--blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin))
 
 # The whole port's ROM budget (tools/rombudget.py, docs/ROM_BUDGET.md): every stage's tiles and every
 # object type's frames from the arcade's data, priced at stage 1's conversions
@@ -1086,6 +1086,22 @@ probe3:
 	cd $(BUILD)/probe3 && z80asm -o probe_ram.bin p3_ram.asm && z80asm -o probe.bin probe3.asm
 	$(PYTHON) -I tools/probe/mkprobe.py $(BUILD)/probe3 $(BUILD)/msx/ROBOCOP_V9990_PROBE3.ROM
 	cp msx/probe3/ROBOCOP_V9990_PROBE3.txt $(BUILD)/msx/
+
+# PR5 (2026-12-07): ROBOCOP V9990 PROBE 5, the OPL4 probe for the testers (build/archive/pr5/BRIEF_pr5.md and its addenda):
+# test ROM 36's game ROM (TAG 36) built with LAB 55, every bank of the sound where test ROM 36 has it (the sound's code and
+# data, the OKI's phrases, the OPL4's streams at their product places). Init jumps to msx/probe5/p5.asm (FAR33, in a free
+# bank past the blobs: mkrom --farx, P5X_BANK its second) in place of the game: it calls cpu_detect, puts page 0 on RAM and
+# runs the probe from there on any MSX2, MSX2+ or turbo R, a V9990 only as a second screen: the start-up timed, the music
+# in three parts as the game asks for it, the phrases two ways, the balance, the silence, a summary. The hooks (LAB 55
+# only) in msx/opl4/player.asm, oki.asm and okiload.asm; test ROM 36's bytes unchanged.
+# build/msx/ROBOCOP_V9990_PROBE5.ROM and its notes.
+.PHONY: probe5
+probe5:
+	$(MAKE) --no-print-directory rom LAB=55 TAG=36
+	@mkdir -p $(BUILD)/msx
+	cp $(BUILD)/rom/game_v9k_test36_probe5.rom $(BUILD)/msx/ROBOCOP_V9990_PROBE5.ROM
+	cp msx/probe5/ROBOCOP_V9990_PROBE5.txt $(BUILD)/msx/
+	shasum -a 256 $(BUILD)/msx/ROBOCOP_V9990_PROBE5.ROM
 
 # PR4 (2026-12-03): the probe ROM sent with test ROM 28 (msx/probe4/, a 16 KiB plain ROM like PR3's, its loader and
 # tools/probe/mkprobe.py reused): test ROM 28's start-up (the V9990's detection and set-up, the OPL4's detection and

@@ -72,6 +72,10 @@ okc1:
         ld d,008h               ; the tone: its header loads (status bit 1, LD: about 300 us, the datasheet)
         ld e,l
         call ok_ws
+        if LAB == 55            ; (PR5, the probe build only) the status right after the tone's write: LD (bit 1)
+        in a,(0C4h)             ; still set when TL and the key on follow (msx/equ.inc P5_LDA)
+        ld (P5_LDA),a
+        endif
         ld d,050h               ; its TL with level direct
         ld e,b
         call ok_ws

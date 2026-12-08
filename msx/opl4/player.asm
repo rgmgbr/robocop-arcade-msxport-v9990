@@ -72,6 +72,13 @@ fm_w2:                          ; bank 1's register D = E (A lost)
 fm_w:                           ; bank 0's register D = E (A lost)
         xor a
 fw1:
+        if LAB == 55            ; (PR5, the probe build only) the FM's writes counted (msx/equ.inc P5_FW)
+        push hl
+        ld hl,(P5_FW)
+        inc hl
+        ld (P5_FW),hl
+        pop hl
+        endif
         push bc
         call fm_pc
         call fm_bz
@@ -80,6 +87,11 @@ fw1:
         call fm_bz
         inc c
         out (c),e
+        if LAB == 55
+        if P5BB                 ; (PR6's black box: msx/equ.inc P5J_BBF)
+        call P5J_BBF
+        endif
+        endif
         pop bc
 fm_dl:                          ; (TM2B) the fixed wait after an access (A and the flags kept)
         push bc
@@ -95,17 +107,36 @@ op_s4:  in a,(FM_A)             ; (tools/opl4/oplforce.py: the status reads are 
         rrca
         ret nc
         push bc
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)
+        endif
         ld b,a
 fbz1:   in a,(FM_A)
         rrca
         jr nc,fbz2
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)
+        endif
         sub b
+        if LAB == 55            ; (PR5) the longest wait (P5_BZM), the deadline (P5_FXF)
+        push hl
+        ld hl,P5_BZM
+        cp (hl)
+        jr c,$+3
+        ld (hl),a
+        pop hl
+        endif
         cp 26
         jr c,fbz1
         ld a,1
         ld (op_fix),a
+        if LAB == 55
+        ld (P5_FXF),a
+        endif
 fbz2:   pop bc
         ret
 fm_st:                          ; (S1e) A = the FM's status
@@ -135,6 +166,11 @@ wv_w:                           ; the wave part's register D = E (in play: msx/o
         call fm_bz
         ld a,e
         out (WV_D),a
+        if LAB == 55
+        if P5BB                 ; (PR6's black box: msx/equ.inc P5J_BBW)
+        call P5J_BBW
+        endif
+        endif
         jr fm_dl
 wv_r:                           ; A = the wave part's register A, BUSY polled before the select and the read (D lost)
         ld d,a
@@ -144,6 +180,11 @@ wv_r:                           ; A = the wave part's register A, BUSY polled be
         call fm_dl
         call fm_bz
         in a,(WV_D)
+        if LAB == 55
+        if P5BB                 ; (PR6's black box: msx/equ.inc P5J_BBR)
+        call P5J_BBR
+        endif
+        endif
         jr fm_dl
 wv_fill:                        ; (OR2) the wave part's registers D to H-1 = E
         call wv_w
@@ -179,10 +220,18 @@ oi_tst:                         ; C = the status's bits 7-5 once timer 1 has ove
         call fm_w
         ld de,0421h
         call fm_w
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)             ; 100 counts of the turbo R's system timer (3.911 us each): 391 us (the
+        endif
         ld b,a                  ; timer's first overflow may take two of its 80 us steps)
 oi_t:
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)
+        endif
         sub b
         cp 100
         jr c,oi_t
@@ -195,25 +244,48 @@ oi_t:
         jp fm_w
 
 oi_rdy:                         ; (OR2) BUSY and LD (C4h bits 1-0) polled clear for at most 255 counts of the system
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)             ; timer (1.0 ms): after NEW2 the first read gives LD, once (the manual, p. 13). A
+        endif
         ld b,a                  ; deadline passed sets op_fix (the fixed waits only)
 ordy1:
 op_s2:  in a,(FM_A)
         and 3
         ret z
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)
+        endif
         sub b
+        if LAB == 55            ; (PR5) the wait at the last poll (P5_RDY), the deadline (P5_FXR)
+        ld (P5_RDY),a
+        endif
         cp 255
         jr c,ordy1
         ld a,1
         ld (op_fix),a
+        if LAB == 55
+        ld (P5_FXR),a
+        endif
         ret
 
 oi_ms:                          ; (OR2) B steps of the system timer's high byte (E7h, 1.0 ms each: B-1 to B ms; at most
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T7: no E7h read on a Z80)
+        call P5J_T7
+        else
         in a,(0E7h)             ; 65,536 reads a step should the timer stand still). A, C and HL lost
+        endif
         ld c,a
         ld hl,0
-oms1:   in a,(0E7h)
+oms1:
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T7: no E7h read on a Z80)
+        call P5J_T7
+        else
+        in a,(0E7h)
+        endif
         cp c
         jr nz,oms2
         dec hl
@@ -439,6 +511,11 @@ ot1:
         ret
 
 op_tick1:                       ; a tick: the 9 channels in turn
+        if LAB == 55            ; (PR5) the ticks counted (P5_TK)
+        ld hl,(P5_TK)
+        inc hl
+        ld (P5_TK),hl
+        endif
         xor a
         ld ix,OPLR
 ot2:

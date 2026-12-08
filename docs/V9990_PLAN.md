@@ -4405,3 +4405,57 @@ Inferred (not shown):
 - **The pages:**
   - test-35's page opens with a note: test ROM 36 replaces it;
   - probe-4's page opens with a note: it is not needed for test ROM 36.
+
+## PR5 (2026-12-07): probe 5, the OPL4's sound tests (build/archive/pr5/pr5.md)
+The probe ROM (make probe5: build/msx/ROBOCOP_V9990_PROBE5.ROM and its notes ROBOCOP_V9990_PROBE5.txt); not sent, not
+published. On the user's order the probe is about the OPL4 only: no game option, nothing of the V9990 tested, the game's
+V9990 set-up never run; a V9990, when there, only shows the same text as the MSX VDP.
+- **The build:** LAB 55 of the game's build (make rom LAB=55 TAG=36). The game's own sound code and data (snd_init,
+  pcm_front, snd_isr, sfx, the music, the OKI phrases and their load) run under the probe's program: a loader in bank 253
+  (msx/probe5/p5.asm) copies it into page 0's RAM at 0100h (p5_main.asm, p5_tb.asm, p5_opl.asm, p5_txt.asm; IM 1). Under
+  LAB 55 only, the sound code reads its timebase through P5J_T6, P5J_T7, P5J_TMR and writes its figures into P5H (0080h).
+  Test ROM 36 is unchanged (make rom TAG=36: 7203452a); make test passes.
+- **Any machine:** an MSX2, MSX2+ or turbo R, with or without a V9990: the CPU (R800 or Z80), the VDP (V9938, V9958), 50
+  or 60 Hz and the V9990 found at run time. The timebase: the turbo R's system timer (E6h, E7h; the BIOS's version 3);
+  elsewhere a soft timer whose step is calibrated against the VBL (no E6h or E7h read, no MULUB or MULUW on a Z80). Every
+  poll has a deadline; the waits count VBLs, each VBL with a deadline of 25 ms (MISS). The text: SCREEN 5 on the MSX VDP
+  (32 x 26 characters, the BIOS's font), P1 on the V9990 (test ROM 28's set-up order) from 2 s after the start.
+- **The steps** (the summary 163 s after the start on the turbo R, 171 s on a Z80):
+  1. the start-up as test ROM 36's (snd_init, then the front's sound start), timed on a turbo R;
+  2. the music in three parts of 15 s, each followed by the spoken "ROBOCOP" ($46): the attract's tune (5); the ED-209
+     fight's, asked for as the game asks (a fade, then 2 after 64 ticks); the attract's again;
+  3. the phrases, the voice ($46) and the punch ($3F), five of each way A (test ROM 36's: sfx and the tick) and way B
+     (the manual's: LD polled clear after the tone's write, at most 1 ms, before TL and the key on);
+  4. the street tune (1) with the punch each second, at F8h 36h, 24h and 1Bh, 12 s each;
+  5. the silence: every slot damped and keyed off; 5 s at F8h 36h and F9h 00h, 5 s at 3Fh and 3Fh;
+  then the summary, for a photo.
+Verified (openMSX, the final ROM 1e7a0d03; tools/v9k/pr5/p5run.tcl and p5check.py):
+- Six machines: FS-A1GT + gfx9000 + moonsound, FS-A1GT + moonsound, FS-A1FX + moonsound (MSX2+), Expert 2.0 + moonsound
+  (MSX2, 60 Hz), C-BIOS MSX2 EU + moonsound (50 Hz), C-BIOS MSX2 EU alone. On each, every screen shows the probe's text
+  (the V9990's too), and the summary is reached.
+- With the moonsound: opl_on 16h (640 KB of wave RAM), the ID 30h; 18 phrases loaded and read back with 0 bad bytes (on a
+  Z80 the first 2 KiB of each), the signature 4F 4B 49 12. In each part 1,029-1,043 ticks and 1,616-1,709 FM writes, the
+  first 2-4 VBLs after the request, the voice after each; registers 2, F8h and F9h 30h, 36h, 00h after each part. Way A:
+  LD still set at the key on, 10 of 10. Way B: LD clear after 296 us (turbo R) to 308-312 us (Z80), none late. No
+  deadline passed. On the turbo R the start-up takes 1,492 ms, the load 1,399 ms, the longest phrase 138 ms.
+- The requests are the game's: 5, FEh, 2 (2.1 s later), 5, FFh, then 1 for step 4. 59 key ons, all of the voice (13) and
+  the punch (46). The mix writes: snd_init's (F8h 36h, F9h 00h), step 4's 36h, 24h, 1Bh and back, step 5's and back.
+- Without the moonsound: NO OPL4 (C4h reads FFh), the summary 11 s after the start, no request.
+- The sound (openMSX's soundlog, each second's RMS): step 2's music -39 to -43 dBFS; step 3's voice -27, the punch -33;
+  step 4's A -32, B -31, C -29 (the punch included); step 5 silent. openMSX's OPL4 has no noise floor, so step 5 says
+  nothing of real chips.
+- The shots never play on the OPL4: the game's effects (the YM2203's) play on the game cartridge's SCC, through the MSX's
+  own sound. The OPL4's wave part plays only the OKI phrases ($3E-$4F), its FM part the music.
+- F8h 36h is the FM at -18 dB on both sides (3 dB a step: 24h -12 dB, 1Bh -9 dB, 3Fh off); F9h 00h is the wave part at
+  0 dB.
+- On the turbo R 1-2 of about 9,200 VBL waits a run ended by their deadline (MISS); none on a Z80.
+Inferred (not shown):
+- The turbo R's MISS: a VBL whose interrupt came late or whose flag was lost. Each costs at most 25 ms of a wait.
+- On a Z80 the load cannot be timed: it runs with the interrupts off, and the soft timer advances only when read. The
+  summary says so.
+Not checked: real machines; the Sony HB-F1XD, HB-F1XDJ and HB-F500P (ROMs missing in the MCP's openMSX set-up).
+Hooks for PR6 (not built):
+- the jump table at P5J (0100h): T6, T7, TMR, and BBF, BBW, BBR (ret stubs), called after each OPL4 access when P5BB is 1
+  (player.asm's FM write and wave accesses; okiload.asm okl_wr, okl_rd);
+- P5_VAR (P5H+30) picks the start-up from p5_mtab (only p5_seq, test ROM 36's, now);
+- the text module (p5_txt.asm): the 32 x 26 buffer, p5_show to both screens, SCREEN 5's bitmap for a QR code.

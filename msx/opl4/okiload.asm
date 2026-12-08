@@ -58,6 +58,10 @@ okl_go:
         ld a,i                  ; (the interrupts off: P/V their state)
         push af
         di
+        if LAB == 55            ; (PR5, the probe build only) the load's start (msx/equ.inc P5_TG)
+        call P5J_TMR
+        ld (P5_TG),hl
+        endif
         ld hl,0100h
         ld (OPLR),hl
         ld a,20h
@@ -83,6 +87,10 @@ okl3:
         call okl_wd
         inc hl
         djnz okl3
+        if LAB == 55            ; (PR5) the load's end, the signature written (P5_TE)
+        call P5J_TMR
+        ld (P5_TE),hl
+        endif
         pop af
         jp po,okl_x
         ei
@@ -96,6 +104,11 @@ okl_wr:                         ; the wave part's register D = E (BC, DE, HL kep
         call okl_bz             ; (OR2) BUSY before the data too
         ld a,e
         out (07Fh),a
+        if LAB == 55
+        if P5BB                 ; (PR6's black box: msx/equ.inc P5J_BBW)
+        call P5J_BBW
+        endif
+        endif
 okl_dl:                         ; (TM2B) the fixed wait after an access: with its call, 4 DJNZ turns are at least 3.07 us
         push bc                 ; (A and the flags kept)
         ld b,4
@@ -110,18 +123,37 @@ okl_s1: in a,(0C4h)
         rrca
         ret nc
         push bc
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)
+        endif
         ld b,a
 okb1:
 okl_s2: in a,(0C4h)
         rrca
         jr nc,okb0
+        if LAB == 55            ; (PR5) the timebase (msx/equ.inc P5J_T6: no E6h read on a Z80)
+        call P5J_T6
+        else
         in a,(0E6h)
+        endif
         sub b
+        if LAB == 55            ; (PR5) the longest wait (P5_WVM), the deadline (P5_FXW)
+        push hl
+        ld hl,P5_WVM
+        cp (hl)
+        jr c,$+3
+        ld (hl),a
+        pop hl
+        endif
         cp 103
         jr c,okb1
         ld a,1
         ld (op_fix),a
+        if LAB == 55
+        ld (P5_FXW),a
+        endif
 okb0:   pop bc
         ret
 okl_wd:                         ; E to the wave memory (register 6; its address goes on)
@@ -134,6 +166,11 @@ okl_rd:                         ; A = the wave memory's next byte
         call okl_dl
         call okl_bz             ; (OR2) BUSY before the read too
         in a,(07Fh)
+        if LAB == 55
+        if P5BB                 ; (PR6's black box: msx/equ.inc P5J_BBR)
+        call P5J_BBR
+        endif
+        endif
         jr okl_dl
 okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
         ld d,3
@@ -148,6 +185,12 @@ okl_adr:                        ; the wave memory's address C:HL (registers 3-5)
 
 okl_one:                        ; phrase A (command 3Eh + A): its header, then its bytes (A kept)
         push af
+        if LAB == 55            ; (PR5, the probe build only) the phrase's load timed (msx/equ.inc P5_TP; A back)
+        call P5J_TMR
+        ld (P5_TP),hl
+        pop af
+        push af
+        endif
         ld (OPLR+3),a
         ld l,a                  ; its row: sfx_tab + 8 x (3Eh + A)
         ld h,0
@@ -254,6 +297,26 @@ okl6:
         ld hl,OPLR+2
         inc (hl)
 okl7:
+        if LAB == 55            ; (PR5) its counts into P5_LSUM (24 bits), the longest in P5_LMAX, P5_LDN + 1
+        call P5J_TMR
+        ld de,(P5_TP)
+        or a
+        sbc hl,de
+        ex de,hl
+        ld hl,(P5_LSUM)
+        add hl,de
+        ld (P5_LSUM),hl
+        jr nc,p5o1
+        ld hl,P5_LSUM+2
+        inc (hl)
+p5o1:   ld hl,(P5_LMAX)
+        or a
+        sbc hl,de
+        jr nc,p5o2
+        ld (P5_LMAX),de
+p5o2:   ld hl,P5_LDN
+        inc (hl)
+        endif
         pop af
         ret
 

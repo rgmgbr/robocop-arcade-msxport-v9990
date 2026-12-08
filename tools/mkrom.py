@@ -125,6 +125,7 @@ def crates_inc(prefix: Path, out: Path, ground=None) -> None:
 ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py, the burst's first picture in its strip)
            "CP_CAB", "CAB_B",                         # (F8c: msx/crane.asm, tools/msxcrane.py: its first piece, its box's bottom)
            "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0", "V9K", "CROWDS",         # the labels whose value 0 is meant (the check after the assembly)
+           "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
     "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
@@ -668,6 +669,11 @@ def main(argv: list[str]) -> int:
         i = argv.index("--far")                 # msx/far2.asm), after the main code, with its labels
         fars.append(None if argv[i + 1] == "-" else Path(argv[i + 1]))   # (ROOM1: "-" a reserved bank)
         argv = argv[:i] + argv[i + 2:]
+    farx = len(fars)                            # (PR5) --farx: a far bank after the others, in a fresh bank past the
+    if "--farx" in argv:                        # blobs (a probe build's: the game's banks and the OPL4 streams' pages
+        i = argv.index("--farx")                # stay where the product has them)
+        fars.append(Path(argv[i + 1]))
+        argv = argv[:i] + argv[i + 2:]
     snd = None
     if "--snd" in argv:                         # the sound (msx/sound.asm): ROM bank 3Fh at 8000h, where the
         i = argv.index("--snd")                 # Konami SCC mapper shows the SCC's registers (9800h) with it
@@ -934,13 +940,21 @@ def main(argv: list[str]) -> int:
     print(f"tile strips: {need} in free slots ({len(slots)} slots left)")
     far_banks, nb = [], fresh                   # (ROOM1) the far banks: in a row from far_bank below the
     for n in range(len(fars)):                  # sound's bank; the others after the last blob and the
-        if far_bank + n < SND_BANK:             # strips' fresh banks (none of them moves), never in a bank
+        if far_bank + n < SND_BANK and n < farx:    # strips' fresh banks (none of them moves), never in a bank
             far_banks.append(far_bank + n)      # whose low 6 bits are 3Fh (bank 255 included)
             continue
         while nb & 0x3F == 0x3F:
             nb += 1
         far_banks.append(nb)
         nb += 1
+    p5x, p5x_data = None, b""                   # (PR5) --farx's second bank (P5X_BANK, never a 3Fh one): its
+    if farx < len(fars):                        # assembly's bytes past the first 8 KiB (msx/probe5/p5.asm)
+        while nb & 0x3F == 0x3F:
+            nb += 1
+        p5x, nb = nb, nb + 1
+        if p5x > 254:
+            print(f"--farx's second bank {p5x}: past 2 MB less the last bank", file=sys.stderr)
+            return 1
     far_names = [far_name(f, n) for n, f in enumerate(fars)]     # (INT2) a farK.asm named by its file must not
     if len(set(far_names)) != len(far_names):                  # take another bank's name by its place
         print(f"two far banks with one name: {' '.join(far_names)}", file=sys.stderr)
@@ -1208,7 +1222,8 @@ def main(argv: list[str]) -> int:
         f"TAG_BG:     equ {lightest_darkest(pal)[1]}",
         f"RAM2_BANK:  equ {ram2_bank}",
         f"FAR_BANK:   equ {far_bank}",
-    ] + [f"{far_name(f, n)}_BANK:  equ {far_banks[n]}" for n, f in enumerate(fars) if n] + [
+    ] + [f"{far_name(f, n)}_BANK:  equ {far_banks[n]}" for n, f in enumerate(fars) if n] + (
+        [f"P5X_BANK:   equ {p5x}"] if p5x is not None else []) + [
         f"SFX_BANK:   equ {SFX_BANK}",
         f"SPD_S3B:    equ {spd_s3b}            ; (F7h1) state 3's first head (0: none; msx/st3.asm)",
         f"SPD_W3B:    equ {spd_w3b}            ; (F7r) the rifle's head (0: none; msx/robosprites.asm)",
@@ -1377,6 +1392,8 @@ def main(argv: list[str]) -> int:
             print(r.stdout + r.stderr, file=sys.stderr)
             return 1
         fb = fbin.read_bytes()
+        if n == farx and p5x is not None and len(fb) <= 2 * BANK:    # (PR5) the rest into P5X_BANK
+            fb, p5x_data = fb[:BANK], fb[BANK:]
         if len(fb) > BANK:
             print(f"{far}: {len(fb)} bytes, over a bank's {BANK}", file=sys.stderr)
             return 1
@@ -1456,6 +1473,8 @@ def main(argv: list[str]) -> int:
         if (name, path) in blobs_hi:
             image = image.ljust(b * BANK, b"\0") + replace.get(name, path.read_bytes())
     hi_far = [(far_banks[n], fb) for n, fb in enumerate(fbs) if far_banks[n] >= SND_BANK]
+    if p5x_data:
+        hi_far.append((p5x, p5x_data))
     size = ROM_MIN
     while size < max([len(image)] + [(b + 1) * BANK for b, _ in hi_far]):
         size *= 2
@@ -1478,7 +1497,7 @@ def main(argv: list[str]) -> int:
         if sb and len(sb) > PGT:  # pages' table at the sound bank's 17C8h (msx/opl4/player.asm OP_PGT; S1f: 11 pages)
             print(f"the sound is {len(sb)} bytes: over the OPL pages' table at {PGT:04X}h", file=sys.stderr)
             return 1
-        used = set(range(CODE_BANKS)) | {labels["SND_BANK"], 255} | set(far_banks)
+        used = set(range(CODE_BANKS)) | {labels["SND_BANK"], 255} | set(far_banks) | ({p5x} if p5x is not None else set())
         for name, path, b in blob_at:
             used |= set(range(b, b + (path.stat().st_size + BANK - 1) // BANK))
         if sfx:

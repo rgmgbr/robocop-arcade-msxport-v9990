@@ -651,3 +651,51 @@ FV_INIT:   equ FV_AT+36
 FV_VION:   equ FV_AT+39
 FV_VBL:    equ FV_AT+42
 FV_ENT:    equ FV_AT+45          ; (TM2D) msx/v9k/v9front.asm fv_ent, for msx/far3.asm fisr_rom
+
+; (PR5, LAB 55 only: the OPL4 probe build, `make probe5`; msx/probe5/) msx/game.asm init jumps to msx/probe5/p5.asm's
+; loader (FAR33) after cpu_detect; the loader puts page 0 on RAM and copies the probe's program there (P5J on). Page 0's RAM
+; holds the program, the hooks' figures (P5H) and the probe's RAM (P5_RAM on): the game never runs in that build. The hooks
+; in msx/opl4/player.asm, oki.asm and okiload.asm read the timebase through P5J_T6, P5J_T7 and P5J_TMR (the turbo R's system
+; timer, else the probe's soft timer: no E6h or E7h read on a Z80) and write P5H's figures; with P5BB 1 (PR6) they also
+; call the black box's entries after each OPL4 access (P5J_BBF, P5J_BBW, P5J_BBR); P5_VAR is PR6's start-up variant.
+        if LAB == 55
+p5go:      equ FAR_AT          ; the loader (msx/probe5/p5.asm, FAR33: tools/mkrom.py --farx; P5X_BANK its second bank)
+P5BB:      equ 0               ; (PR6) 1: the black box's calls at the OPL4's accesses
+P5J:       equ 0100h           ; the program's jump table in page 0's RAM (msx/probe5/p5_main.asm):
+P5J_GO:    equ P5J+0           ;   its start (the loader's jump)
+P5J_T6:    equ P5J+3           ;   A = the timebase's low byte (counts of 3.911 us; BC, DE, HL kept, the flags lost)
+P5J_T7:    equ P5J+6           ;   A = its high byte (1.0 ms)
+P5J_TMR:   equ P5J+9           ;   HL = its 16 bits (A lost)
+P5J_BBF:   equ P5J+12          ;   (PR6) after an FM write: D the register, E the data, C the data's port (C5h, C7h)
+P5J_BBW:   equ P5J+15          ;   (PR6) after a wave part's write: D the register, E the data
+P5J_BBR:   equ P5J+18          ;   (PR6) after a wave part's read: A the data (wv_r: D the register; okl_rd: register 6)
+P5H:       equ 0080h           ; the hooks' figures:
+P5_FW:     equ P5H+0           ; word: the FM's writes (player.asm fw1)
+P5_TK:     equ P5H+2           ; word: the music's ticks (player.asm op_tick1)
+P5_BZM:    equ P5H+4           ; fm_bz's longest wait (counts; its slow path only)
+P5_FXF:    equ P5H+5           ; 1: fm_bz's deadline passed
+P5_RDY:    equ P5H+6           ; oi_rdy's wait (counts at its last poll)
+P5_FXR:    equ P5H+7           ; 1: oi_rdy's deadline passed
+P5_LDA:    equ P5H+8           ; the status (C4h) right after oki.asm ok_cmd's tone write
+P5_WVM:    equ P5H+9           ; okiload.asm okl_bz's longest wait (counts)
+P5_FXW:    equ P5H+10          ; 1: okl_bz's deadline passed
+P5_LDN:    equ P5H+11          ; the phrases loaded (okl_one)
+P5_TP:     equ P5H+12          ; word: a phrase's load start (the timebase)
+P5_LSUM:   equ P5H+14          ; 3 bytes: the load's counts
+P5_LMAX:   equ P5H+17          ; word: the longest phrase's load (counts)
+P5_TG:     equ P5H+19          ; word: the load's start
+P5_TE:     equ P5H+21          ; word: the load's end, the signature written
+P5_TRT:    equ P5H+23          ; 1: the turbo R's system timer is there (the BIOS's version 3)
+P5_SAC:    equ P5H+24          ; 3: the soft timer: a fraction, then its count (16 bits)
+P5_SIN:    equ P5H+27          ; word: its step a read (8.8 counts), from the VBL's calibration
+P5_VER:    equ P5H+29          ; the main BIOS's version byte (1 MSX2, 2 MSX2+, 3 turbo R; the loader's)
+P5_VAR:    equ P5H+30          ; (PR6) the start-up's variant: 0 test ROM 36's
+P5H_LEN:   equ 31
+P5_RAM:    equ 3000h           ; the probe's RAM (its program under it):
+P5V:       equ P5_RAM          ; 256: its variables (msx/probe5/p5_main.asm)
+P5_TXB:    equ P5_RAM+100h     ; 32 x 26: the text
+P5_SHB:    equ P5_TXB+32*26    ; 32 x 26: what the screens show
+P5_LNB:    equ P5_SHB+32*26    ; 128: a line of the V9990's patterns
+P5_FNT:    equ P5_LNB+128      ; 1,024: the BIOS's font, characters 0-127 (the loader's copy)
+P5_END:    equ P5_FNT+1024
+        endif
