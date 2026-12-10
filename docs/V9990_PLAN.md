@@ -4621,10 +4621,13 @@ Inferred (not shown):
   YMF278B is busy or still loading a header cannot show on either. The real-chip testers' reports decide.
 - An emulated OPL4 needs its sample RAM set: 128 KiB holds round 1's phrases, 256 KiB holds every phrase.
 
-## Probe 5B on a real turbo R with a V9990 and a real OPL4 (2026-12-10, a tester's video)
+## Probe 5B on a real turbo R with a V9990 and a real OPL4 (2026-12-10, a tester's report and video)
 A tester filmed a whole run of the published probe 5B (BUILD 41BFH) on a real turbo R: the R800 at 60 Hz, a V9958, a
-V9990, a real OPL4 with 2 MiB of wave RAM. The probe started from a flash cartridge's menu. The video (170 s, a phone
-filming the TV, with its sound) is in build/archive/pr5b/. T+ on the screens = the video's time + 26 s. Shown on the
+V9990, a real OPL4 with 2 MiB of wave RAM. The probe started from a flash cartridge's menu.
+- **The tester's report (through the user):** the first run after power-on was silent, with no sound at all. After
+  a reset, the probe ran again and everything played.
+- **The video is that second run, after the reset.** It runs 170 s, filmed by a phone at the TV, with its sound, and
+  is in build/archive/pr5b/. T+ on the screens = the video's time + 26 s. Shown on the
 screens (the summary read from the video's frames):
 - **The OPL4 found:** OPL_ON 42H (2048 KiB), register 2 20H then 30H (the ID, then opl_init's bit 4), ID 1/1;
   C4H 00H 00H 00H, NOW 00H, FIX 0.
@@ -4663,31 +4666,27 @@ Measured from the video's sound (the mid channel's RMS; a phone in the room, so 
   in the muted half.
 
 Inferred (not shown):
-- **The shared code works on a real chip.** Test ROM 36 shares this code with the probe: opl_init, oi_ram, x_ok_load,
-  pcm_front, the player's requests and ticks at the VBL, and sfx/ok_cmd for the phrases. On a real turbo R with a V9990
-  and a real YMF278B, it runs right from power-on's loading through every tune and phrase, with the chip's real BUSY and
-  LD timing.
-- **Way A works on the real chip.** Way A (TL and the key on written while the header loads) is test ROM 36's way, and
-  it plays on the real chip, as D7 read the manual.
-- **The cause lies in what the game does differently.** S1, S2 and S5 (the OPL4 silent after power-on until ED-209's
-  fight, then everything plays, the attract's speech included: BRIEF_pr5.md) must come from what the game does
-  differently. These are the review's fidelity differences (build/archive/pr5/pr5_review.md section 5):
-  - F2, the time since power-on. Here the start-up came 31 s after the BIOS's start, after the cartridge's menu, so a
-    cause that recovers with time (C1) is not excluded.
-  - F3, the first request: about 0.1-0.4 s after the load in the game, about 2 s here.
-  - F4, snd_init run three times.
-  - F6, the interrupt context.
-  - F7, the V9990's work.
-- **S3:** at test ROM 36's level the music is about 21 dB under the OPL4's punch. The tester's choice in step 4 decides.
-  The SCC's shots were not measured (D11).
+- **The probe reproduces S1.** BRIEF_pr5.md: the OPL4 is silent after power-on and fine after a reset. The fault is
+  therefore in the power-on path that the probe shares with test ROM 36: the OPL4's state after power-on, and what
+  opl_init and x_ok_load read and write at that time. It is not in the game's interrupts, the V9990 or the game's own
+  sequence.
+- **The first run most likely wrote nothing to the OPL4.** The run after the reset loaded the 18 phrases again
+  (LOADED 18, LOAD 2248 ms), and x_ok_load skips the load when it reads its signature at 2000F8h. So the first run most
+  likely left no signature: it did not find the OPL4 or its wave RAM, or its writes did not land. This holds unless the
+  cartridge's memory loses its content at a reset, which is not known.
+- **After a reset, the shared code works on a real chip.** It runs from the loading through every tune and phrase,
+  with the chip's real BUSY and LD timing (LD 281 us, against the manual's ~300 us). Way A, test ROM 36's way, plays.
+- **A suspect, to be checked against the first run's figures:** the chip not fully cleared by the power-on's reset
+  (for instance, the cartridge's clock starting late against the slot's /RESET), while the reset button clears it.
+  Then opl_init's first status read (C4h FFh: nothing there, so oi_c0) or its ID read (register 2) fails, leaving
+  opl_on at 0 or 1: no load and no tune.
+- **S3:** at test ROM 36's level the music sits about 21 dB under the OPL4's punch. The tester's choice in step 4
+  decides. The SCC's shots were not measured (D11).
 
 Open, for the user's decision:
-- Questions to the tester, which need no new ROM:
-  - how test ROM 36 was started, and how long after power-on;
-  - test ROM 36 started after a minute in the menu: is the attract's music there? This separates C1 from the game's
-    sequence;
-  - after a reset, without a power-off;
-  - step 4's choice and step 5's hiss.
-- Then, with the budget reconfirmed, PR6:
-  - the start-up variants on test ROM 36's own sequence (section 6, rank 2);
-  - or the black box (rank 3).
+- **The first run's figures.** The tester leaves the machine off for a minute, powers it on, and starts the probe as
+  before. The tester then photographs step 1's results (rows 4-10) and the summary. After that, the reset and a second
+  run, its summary photographed too.
+  - Also: did the silent run go through steps 2-5 with the counters moving, or show NO OPL4 FOUND and jump to the
+    summary?
+- **The fix then goes into opl_init's power-on path,** in both the probe and the game, on the user's order.
