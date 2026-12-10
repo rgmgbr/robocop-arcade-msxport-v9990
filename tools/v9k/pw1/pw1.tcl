@@ -4,7 +4,7 @@
 #   set ::pw_dir DIR; set ::pw_q {{TAG MACHINE RAM FAULTS END KEYS} ...}; source tools/openmsx_game.tcl; source this;
 #   pw_start. DIR/ALLDONE at the end. RAM: - or rN (rg_ram_random N). KEYS: {} or a list {time keys ...} (rg_press).
 # FAULTS: ff1 (op_s1 reads FFh at its first read only), ffall (always), ffboot (through the first opl_init), idall (the
-#   ID wrong always), pfall (the proof fails always: pwd_pf and pwt_pf see C 0), dead20 (the proof and the load's read
+#   ID wrong always), pfall (the proof fails always: pwp_s2 never reads the overflow), dead20 (the proof and the load's read
 #   back fail till 20 s; at 20 s the wave RAM's signature erased, as writes that never landed).
 # DIR/pw.log: RUN, SI (x_snd_init), DET (x_pw_det), OUT (pwd_e: C, attempts), OIDI (oi_di: B), LOAD/RB (x_ok_load's
 # load and its read back), OPLQ (op_quiet: opl_init's end), WRUN/WPF (the watch's run and its proof: C), REDO/REDOEND,
@@ -54,8 +54,9 @@ proc pw_go {} {
     pw_bpf pwd_e {pw_log [format "OUT %s C %d attempts %d kind %d took %.3f ms op_fix %d" [pw_t] [reg c] [peek $::PM(OPLR)] [peek [expr {$::PM(OPLR) + 3}]] [expr {([machine_info time] - $::pw_t0) * 1000}] [peek [expr {$::PM(OPLR) + 126}]]]}
     pw_bps oi_di {pw_log "OIDI [pw_t] B [reg b]"}
     pw_bpf okl_go {set ::pw_tl [machine_info time]; pw_log "LOAD [pw_t]"}
-    pw_bpf okl_ok {pw_log [format "RB %s ok load %.1f ms" [pw_t] [expr {([machine_info time] - $::pw_tl) * 1000}]]}
-    pw_bpf okl_bad {pw_log [format "RB %s bad load %.1f ms" [pw_t] [expr {([machine_info time] - $::pw_tl) * 1000}]]}
+    set ::pw_rbb 0
+    pw_bpf okl_ok {if {!$::pw_rbb} { pw_log [format "RB %s ok load %.1f ms" [pw_t] [expr {([machine_info time] - $::pw_tl) * 1000}]] }; set ::pw_rbb 0}
+    pw_bpf okl_bad {set ::pw_rbb 1; pw_log [format "RB %s bad load %.1f ms" [pw_t] [expr {([machine_info time] - $::pw_tl) * 1000}]]}
     pw_bps op_quiet {if {$::pw_det > $::pw_on} { pw_log [format "OPLQ %s opl_on %02X op_fix %d pw %s" [pw_t] [peek $::PM(opl_on)] [peek [expr {$::PM(OPLR) + 126}]] [pw_pw]]; set ::pw_on $::pw_det }}
     pw_bpf pwt0 {set ::pw_tw [machine_info time]}
     set a [expr {$::PF(pwt_pf) + 1}]
@@ -70,9 +71,10 @@ proc pw_go {} {
         debug set_bp [expr {$::PF(op_s1) + 2}] [pw_sig [expr {$::PF(op_s1) + 2}] 45] pw_ffhit
     }
     if {"idall" in $::pw_flt} { debug set_bp $::PF(pwd_id) [pw_sig $::PF(pwd_id) 45] {reg a 0} }
-    if {"pfall" in $::pw_flt} { pw_bpf pwd_pf {reg c 0}; pw_bpf pwt_pf {reg c 0} }
+    set a [expr {$::PF(pwp_s2) + 2}]
+    if {"pfall" in $::pw_flt} { debug set_bp $a [pw_sig $a 45] {reg a 0} }
     if {"dead20" in $::pw_flt} {
-        pw_bpf pwd_pf {if {$::pw_dead} { reg c 0 }}; pw_bpf pwt_pf {if {$::pw_dead} { reg c 0 }}
+        debug set_bp $a [pw_sig $a 45] {if {$::pw_dead} { reg a 0 }}
         pw_bpf okl_rb {if {$::pw_dead} { reg a [expr {[peek [reg hl]] ^ 0xFF}] }}
         after time 20.0 pw_alive
     }

@@ -1,18 +1,20 @@
 ; msx/opl4/pwdet.asm (PW1, 2026-12-10): the OPL4's start-up made robust against a chip that a power-on leaves uncleared or
 ; not yet working (docs/V9990_PLAN.md, PW1). In FAR16 (msx/far16.asm includes it; its jump table's j_pwd16, j_pww16), run
-; at A000h with the sound's bank 3Fh at 8000h: every OPL4 access goes through that bank's own routines (msx/equ.inc pw_fw
-; to pw_fm: msx/opl4/player.asm fw1, wv_r, wv_w, oi_rdy, oi_tst, oi_ms, oi_set, oi_fm), so OR2's polls and waits stay.
+; at A000h with the sound's bank 3Fh at 8000h. The detection's first steps go through that bank's own routines (msx/equ.inc
+; pw_fw to pw_fm: msx/opl4/player.asm fw1, wv_r, oi_rdy, oi_ms, oi_set, oi_fm); the reset's work and the proof write through
+; this bank's (pwf_w, msx/opl4/okiload.asm okl_wr: BUSY polled first, the datasheet's waits after, as OR2's), shorter.
 ; - x_pw_det (msx/opl4/player.asm opl_init, every snd_init, the interrupts off): attempts. Each is test ROM 36's detection
 ;   (op_s1: C4h reading FFh, nothing there; 105h = 03h; oi_rdy; the ID, wave register 2 bits 7-5 = 001), then the proof
-;   (oi_tst: the timers' flags reset and read 0, timer 1 started, its overflow read, C0h, the flags and the IRQ reset again,
-;   all before the interrupts come back). A failed attempt (C4h FFh, oi_rdy's deadline passed, a wrong ID, the proof
+;   (pwd_prf, oi_tst's method: the timers' flags reset and read 0, timer 1 started, its overflow read, C0h, the flags and
+;   the IRQ reset again; the interrupts off from the timer's start). Each attempt starts with op_fix 0 (it polls). A failed attempt (C4h FFh, oi_rdy's deadline passed, a wrong ID, the proof
 ;   failed) does the reset's work by hand (pwd_clr) and waits 10 ms. The bound: PW_NB attempts at the first opl_init
 ;   after a power-on or a reset (pw_boot 0: about 1 s with a chip that answers), PW_N3 at any later one, PW_N3 at most
 ;   whenever every op_s1 read gave FFh (about 20 ms more than test ROM 36 without an OPL4). Then test ROM 36's outcomes
 ;   from the last attempt: the ID right, an OPL4 (opl_on 2) even without the proof, the watch armed then; a wrong ID,
 ;   oi_o3 (an OPL3 by its timer at C4h); C4h FFh, oi_c0.
 ; - x_pw_tick (msx/opl4/player.asm opl_tick, every VBL while pw_wt is nonzero): the watch of an OPL4 kept without its
-;   proof. Every PW_WT VBLs (about 1 s) the reset's work by hand and the proof, the interrupts off. When it passes (the
+;   proof. Every PW_WT VBLs (about 1 s) the reset's work by hand (the interrupts as the tick has them: on; nothing else
+;   writes the OPL4 meanwhile) and the proof (the interrupts off from the timer's start to its stop). When it passes (the
 ;   chip working at last): op_fix 0 (a deadline passed meanwhile forgotten), the start-up's registers again (oi_set
 ;   without its 12 ms wait, F8h as the phrases want it, oi_fm), no load (the next snd_init finds no signature and loads),
 ;   and the tune playing from its start (its request into mus_q, as a tune's start writes its instruments), unless a
@@ -32,6 +34,7 @@ PW_KFF:  equ 1                  ; the failures (msx/ram.inc pw_bk bits 2-0): C4h
 PW_KRDY: equ 2                  ;   BUSY and LD past oi_rdy's deadline (op_fix set),
 PW_KID:  equ 3                  ;   a wrong ID,
 PW_KPRF: equ 4                  ;   the proof failed (no overflow read)
+PW_TT:   equ 60                 ; the proof's deadline: 60 counts of the system timer (235 us; timer 1 overflows within 160 us)
 pw_on:   equ OPLR+117           ; msx/opl4/player.asm's op_on (a tune playing),
 pw_tune: equ OPLR+118           ;   op_tune (its number: its request is 1 more),
 pw_fdt:  equ OPLR+124           ;   op_fdt (VBLs to the fade's next step, 0: none); op_fix: msx/opl4/okiload.asm's
@@ -51,6 +54,7 @@ pwd_at:
         inc (hl)
         xor a
         ld (PD_R),a
+        ld (op_fix),a           ; (each attempt polls: op_fix after it is its own deadlines')
 op_s1:  in a,(0C4h)             ; (OR2) C4h reading FFh: nothing drives C4h-C7h (the reference game's test), neither an
         inc a                   ; OPL4 nor an OPL3 there (tools/opl4/oplforce.py: the first status read)
         jr nz,pwd1
@@ -78,7 +82,7 @@ pwd_id: and 0E0h                ; (the checks' faults: a wrong ID here)
         or a
         ld a,PW_KRDY
         jr nz,pwd_f
-        call pw_tst             ; the proof: C = C0h when timer 1's overflow was read after its flags read 0
+        call pwd_prf            ; the proof: C = C0h when timer 1's overflow was read after its flags read 0
 pwd_pf: ld a,c                  ; (the checks' faults: a failed proof here)
         cp 0C0h
         ld a,PW_KPRF
@@ -161,30 +165,79 @@ pwd_x:
         ld a,c
         ret
 
-pwd_clr:                        ; the reset's work by hand (/IC's, p. 35): 105h = 00h then 03h (NEW and NEW2 set again from
-        ld de,0500h             ; 0), the timers stopped and masked, their flags and the IRQ reset (04h = 60h, then 80h),
-        ld a,2                  ; the FM's test register 01h = 0 in both arrays, the wave part's test registers 00h-01h = 0
-        call pw_fw              ; (p. 17), then op_fix 0 so that the next accesses poll again. A, B, C, HL lost
+pwd_clr:                        ; the reset's work by hand (/IC's, p. 35), op_fix 0 first so that its accesses poll: 105h =
+        xor a                   ; 00h then 03h (NEW and NEW2 set again from 0), the timers stopped and masked, their flags and
+        ld (op_fix),a           ; the IRQ reset (04h = 60h, then 80h), the FM's test register 01h = 0 in both arrays, the wave
+        ld de,0500h             ; part's test registers 00h-01h = 0 (p. 17). A, DE lost
+        call pwf_w2
         ld e,03h
-        ld a,2
-        call pw_fw
+        call pwf_w2
         ld de,0460h
-        xor a
-        call pw_fw
+        call pwf_w0
         ld e,80h
-        xor a
-        call pw_fw
+        call pwf_w0
         ld de,0100h
-        xor a
-        call pw_fw
-        ld a,2
-        call pw_fw
+        call pwf_w0
+        call pwf_w2
         ld de,0000h
-        call pw_ww
+        call okl_wr
         inc d
-        call pw_ww
-        xor a
-        ld (op_fix),a
+        jp okl_wr
+
+pwf_w2: ld a,2                  ; bank 1's register D = E (C4h + 2)
+        jr pwf_w
+pwf_w0: xor a                   ; bank 0's register D = E: BUSY polled before the select and the data (okl_bz, op_fix), the
+pwf_w:  push bc                 ; datasheet's waits after them (okl_dl). A lost
+        add a,0C4h
+        ld c,a
+        call okl_bz
+        out (c),d
+        call okl_dl
+        call okl_bz
+        inc c
+        out (c),e
+        pop bc
+        jp okl_dl
+
+pwd_prf:                        ; the proof (oi_tst's method): C = C0h when the timers' flags read 0 after their reset and timer
+        ld c,0                  ; 1 (02h = FFh, started by 04h = 21h with timer 2 masked) is then read overflowed (bits 7-5
+        in a,(0C4h)             ; C0h: IRQ, FT1) within PW_TT counts of the system timer; else 0 (FFh at C4h, flags that do
+        inc a                   ; not clear, no overflow). The interrupts off from the timer's start to the end, where the
+        ret z                   ; timers are stopped and masked and their flags and the IRQ reset (no timer runs before:
+        ld de,0460h             ; the IRQ cannot rise). A, B, DE lost
+        call pwf_w0
+        ld e,80h
+        call pwf_w0
+pwp_s1: in a,(0C4h)             ; (the flags after the reset: 0)
+        and 0E0h
+        ret nz
+        ld de,02FFh
+        call pwf_w0
+        ld a,i
+        push af
+        di
+        ld de,0421h
+        call pwf_w0
+        in a,(0E6h)
+        ld b,a
+pwp_t:
+pwp_s2: in a,(0C4h)             ; (the checks' faults: the overflow never read, here)
+        and 0E0h
+        cp 0C0h
+        jr z,pwp_ok
+        in a,(0E6h)
+        sub b
+        cp PW_TT
+        jr c,pwp_t
+        jr pwp_r
+pwp_ok: ld c,a
+pwp_r:  ld de,0460h
+        call pwf_w0
+        ld e,80h
+        call pwf_w0
+        pop af
+        ret po
+        ei
         ret
 
 x_pw_tick:                      ; (opl_tick, pw_wt nonzero) the watch
@@ -202,14 +255,8 @@ x_pw_tick:                      ; (opl_tick, pw_wt nonzero) the watch
         dec (hl)
 pwt0:
         endif
-        ld a,i
-        push af
-        di
         call pwd_clr
-        call pw_tst
-        pop af
-        jp po,pwt1
-        ei
+        call pwd_prf
 pwt1:
 pwt_pf: ld a,c                  ; (the checks' faults: a failed proof here)
         cp 0C0h
@@ -225,7 +272,7 @@ pwt_pf: ld a,c                  ; (the checks' faults: a failed proof here)
         ld a,(opl_on)           ; with the phrases in the wave RAM: the mix as x_ok_load sets it (the FM at -18 dB)
         cp 6
         ld de,0F836h
-        call nc,pw_ww
+        call nc,okl_wr
         call pw_fm              ; the voices' level, psg_mix, the keys off
         ld a,(mus_q)            ; the tune playing from its start, as its request would, unless a request is pending or a
         or a                    ; fade is under way

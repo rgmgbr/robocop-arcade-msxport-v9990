@@ -583,12 +583,10 @@ pcm_front: equ SND_AT+18       ;   (the front, after snd_init) the effects there
 opl_res:   equ SND_AT+21       ;   (S1ab) x_ending: an OPL's tune kept in SND_KEEP written again (msx/opl4/player.asm)
 pw_fw:     equ SND_AT+24       ;   (PW1) msx/opl4/pwdet.asm's (FAR16) calls into msx/opl4/player.asm: fw1 (A 0 bank 0, 2 bank 1),
 pw_wr:     equ SND_AT+27       ;   wv_r,
-pw_ww:     equ SND_AT+30       ;   wv_w,
-pw_rdy:    equ SND_AT+33       ;   oi_rdy,
-pw_tst:    equ SND_AT+36       ;   oi_tst,
-pw_ms:     equ SND_AT+39       ;   oi_ms,
-pw_set:    equ SND_AT+42       ;   oi_set (the start-up's registers),
-pw_fm:     equ SND_AT+45       ;   oi_fm (the voices' level, the keys off)
+pw_rdy:    equ SND_AT+30       ;   oi_rdy,
+pw_ms:     equ SND_AT+33       ;   oi_ms,
+pw_set:    equ SND_AT+36       ;   oi_set (the start-up's registers),
+pw_fm:     equ SND_AT+39       ;   oi_fm (the voices' level, the keys off)
 FR_R19S:   equ 198             ; the front's last refill: FH at the end of display line 198 (R#23 0)
 PCM_ISR:   equ 0CE10h          ; the effects' line interrupt routine (pcm_isr_rom; ISR_RAM jumps to it
                                ; when the next line interrupt is theirs)
