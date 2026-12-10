@@ -4820,4 +4820,5 @@ Inferred (not shown):
     1 ms a second, and the game may slip one VBL every few seconds.
   - On the testers' chips the proof passes once the chip works: probe 5B read FM TIMER OK at all six checks on a real
     OPL4, and at every check on the user's emulated OPL4. So the watch runs only while the chip is not yet working.
-
+- **Published:** test ROM 37 as the pre-release test-37 (2026-12-10), with its notes, the testers' page and the openMSX
+  script. The pages of test-36, probe-5b and probe-4 point to it.
