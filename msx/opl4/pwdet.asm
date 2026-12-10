@@ -14,8 +14,9 @@
 ;   from the last attempt: the ID right, an OPL4 (opl_on 2) even without the proof, the watch armed then; a wrong ID,
 ;   oi_o3 (an OPL3 by its timer at C4h); C4h FFh, oi_c0.
 ; - x_pw_tick (msx/opl4/player.asm opl_tick, every VBL while pw_wt is nonzero): the watch of an OPL4 kept without its
-;   proof. Every PW_WT VBLs (about 1 s) the reset's work by hand (the interrupts as the tick has them: on; nothing else
-;   writes the OPL4 meanwhile) and the proof (the interrupts off from the timer's start to its stop). When it passes (the
+;   proof. Every PW_WT VBLs (about 1 s) the reset's work by hand without 105h (pwd_cw: a chip that plays meanwhile
+;   keeps its NEW and NEW2; the interrupts as the tick has them: on; nothing else writes the OPL4 meanwhile) and the
+;   proof (the interrupts off from the timer's start to its stop). When it passes (the
 ;   chip working at last): op_fix 0 (a deadline passed meanwhile forgotten), the start-up's registers again (oi_set
 ;   without its 12 ms wait, F8h as the phrases want it, oi_fm), no load (the next snd_init finds no signature and loads),
 ;   and the tune playing from its start (its request into mus_q, as a tune's start writes its instruments), unless a
@@ -166,6 +167,10 @@ pwd_x:
         ld a,c
         ret
 
+pwd_cw:                         ; (the main thread's review) the watch's: pwd_clr without 105h, so that a chip that plays
+        xor a                   ; while its proof fails (no timer seen) keeps its NEW and NEW2 (no click, no note lost each
+        ld (op_fix),a           ; second); the other writes put values a working chip already holds. A, DE lost
+        jr pwd_c1
 pwd_clr:                        ; the reset's work by hand (/IC's, p. 35), op_fix 0 first so that its accesses poll: 105h =
         xor a                   ; 00h then 03h (NEW and NEW2 set again from 0), the timers stopped and masked, their flags and
         ld (op_fix),a           ; the IRQ reset (04h = 60h, then 80h), the FM's test register 01h = 0 in both arrays, the wave
@@ -173,7 +178,7 @@ pwd_clr:                        ; the reset's work by hand (/IC's, p. 35), op_fi
         call pwf_w2
         ld e,03h
         call pwf_w2
-        ld de,0460h
+pwd_c1: ld de,0460h
         call pwf_w0
         ld e,80h
         call pwf_w0
@@ -256,7 +261,7 @@ x_pw_tick:                      ; (opl_tick, pw_wt nonzero) the watch
         dec (hl)
 pwt0:
         endif
-        call pwd_clr
+        call pwd_cw
         call pwd_prf
 pwt1:
 pwt_pf: ld a,c                  ; (the checks' faults: a failed proof here)
