@@ -4690,3 +4690,29 @@ Open, for the user's decision:
   - Also: did the silent run go through steps 2-5 with the counters moving, or show NO OPL4 FOUND and jump to the
     summary?
 - **The fix then goes into opl_init's power-on path,** in both the probe and the game, on the user's order.
+
+## Probe 5B's silent start is intermittent (2026-12-10, the tester's report through the user)
+- **Shown (the tester's words, through the user):**
+  - The first run after a power-on was silent.
+  - After the reset, everything played: that run is the video.
+  - 24 hours later, after a power-on, everything played again.
+  - The tester will not be asked to run the same probe again (the user's decision).
+- **The manual:**
+  - /IC's reset pulse must last at least 3000 master clock cycles: about 89 us at 33.8688 MHz (p. 62 [PDF 65]).
+  - /IC clears the registers (p. 35 [PDF 38]).
+- **Inferred (not shown):** the fault fits a chip that some power-ons leave uncleared. The cartridge's clock starts
+  after the slot's /RESET has ended, so the chip keeps random register contents. The reset button always clears it,
+  because the clock is running by then. opl_init then trusts its first answers:
+  - one status read (op_s1: FFh, so oi_c0);
+  - one ID read, after oi_rdy's 1 ms (otherwise oi_o3);
+  - no retry and no proof that the chip obeys.
+  - A chip left with random contents can fail any of these, and then the sound stays off until the next snd_init.
+  - In test ROM 36 the sound came back mid-session with no reset. So a later start-up can reach the chip.
+- **Proposed, for the user's decision: opl_init's power-on hardening (test ROM 37, no new probe).**
+  - Do the reset's work by hand before the detection: 105h NEW/NEW2, the timers stopped and their flags reset, the test
+    registers 0.
+  - Retry the detection for up to about 1 s, and only when an answer is wrong.
+  - Check FM timer 1 as the proof, and redo the start-up if it fails.
+  - Have the later snd_inits retry when no OPL4 was found.
+  - Add a black box to the test builds: the attempts and the first status and ID read, shown beside the test ID.
+  - Check it in openMSX with injected wrong answers (each kind), plus the usual machines with and without an OPL4.
