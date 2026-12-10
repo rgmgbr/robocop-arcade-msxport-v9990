@@ -2,7 +2,8 @@
 ; includes it; its jump table's j_okl16). msx/opl4/player.asm opl_init calls it at every snd_init once an OPL4 is
 ; found (msx/isr.asm fx_far: this bank at A000h, the sound's bank 3Fh at 8000h), IX = sfx_tab's row of $3E.
 ; - (OR2) Every slot is silenced and keyed off before this by msx/opl4/player.asm opl_init (the start-up).
-; - With wave RAM (opl_on 6 or more) and no signature OKL_MAG at 2000F8h: the phrases loaded, the signature last.
+; - With wave RAM (opl_on 6 or more) and no signature OKL_MAG at 2000F8h: the phrases loaded, the signature last, then
+;   (PW1) read back: wrong, the wave RAM counts as absent (opl_on 2) till the next snd_init.
 ;   snd_init runs at each game's start and end too: then the signature is there and nothing loads again. A reset
 ;   keeps the wave RAM; a power-on finds random bytes there, so it loads.
 ; The data: release 1.0.0's own PCM of the OKI's commands $3E-$4F (tools/msxsfx.py: MAME's output at 7849.9 Hz,
@@ -87,6 +88,32 @@ okl3:
         call okl_wd
         inc hl
         djnz okl3
+        ld c,20h                ; (PW1) the signature read back: wrong (writes that did not land: a chip not working), the
+        ld hl,OKL_MAG           ;   wave RAM counts as absent (opl_on's bits 6-2 cleared: the voices on v1.0.0's path,
+        call okl_adr            ;   msx/opl4/oki.asm ok_cmd's pq_c1; the FM's mix back to the reset's -9 dB, as without
+        ld a,(OKL_LAT)          ;   the phrases); the next snd_init finds no signature and loads again
+        or a
+        call nz,okl_rd
+        ld hl,okl_sig
+        ld b,4
+okl_r4:
+        call okl_rd
+okl_rb: cp (hl)                 ; (the checks' faults: a wrong byte here)
+        jr nz,okl_bad
+        inc hl
+        djnz okl_r4
+        jr okl_ok
+okl_bad:
+        ld a,(opl_on)
+        and 3
+        ld (opl_on),a
+        ld de,0F81Bh
+        call okl_wr
+        if V9_TESTID
+        ld hl,pw_bk             ; (the black box, msx/ram.inc: bit 5)
+        set 5,(hl)
+        endif
+okl_ok:
         if LAB == 55            ; (PR5) the load's end, the signature written (P5_TE)
         call P5J_TMR
         ld (P5_TE),hl

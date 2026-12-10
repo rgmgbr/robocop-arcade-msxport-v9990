@@ -54,6 +54,17 @@ j_pcm_split: jp x_pcm_split
 j_en_snd:    jp x_en_snd
 j_pcm_front: jp x_pcm_front
 j_opl_res:   jp x_opl_res        ; (S1ab, msx/opl4/player.asm)
+j_pw_fw:     jp fw1              ; (PW1) msx/opl4/pwdet.asm's (FAR16) OPL4 accesses: an FM register D = E (A 0 bank 0, 2 bank 1),
+j_pw_wr:     jp wv_r             ;   the wave part's register A read, its register D = E, BUSY and LD polled clear, the timer's
+j_pw_ww:     jp wv_w             ;   proof (C = C0h), B ms, the start-up's registers, the voices' level and the keys off
+j_pw_rdy:    jp oi_rdy           ;   (msx/opl4/player.asm)
+j_pw_tst:    jp oi_tst
+j_pw_ms:     jp oi_ms
+j_pw_set:    jp oi_set
+j_pw_fm:     jp oi_fm
+        if (j_pw_fw-pw_fw) | (j_pw_fm-pw_fm)
+        error "msx/sound.asm: the jump table is not msx/equ.inc's (pw_fw, pw_fm)"
+        endif
 
 SCC_WAVE:   equ 09800h          ; 32 bytes a channel (channels 0-3; 4 plays 3's)
 SCC_FREQ:   equ 09880h          ; 2 bytes a channel: the period's low 8 bits, its high 4

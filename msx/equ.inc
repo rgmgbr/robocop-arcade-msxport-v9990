@@ -120,7 +120,7 @@ g_edin:    equ 3FFBh           ; (K4k) the ticks ED-209's entrance has waited fo
 g_nof:     equ 3FFCh           ; (K4k) 1 while v9g_edin counts: no death's room (g_live)
 g_pv:      equ 3FFDh           ; (K4l) msx/v9k/v9gate.asm g_edadd: the line before's value (the counts as differences)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
-V9_TESTID: equ 36               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+V9_TESTID: equ 37               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
@@ -290,6 +290,8 @@ pm_bmo16:  equ FAR_AT+18       ;   (F7t3h) the explosion's picture over a press'
 bmq16:     equ FAR_AT+21       ;   (F7t3h) msx/boom.asm bm_tick's request: not while a grenade's end is pending
 gbm16:     equ FAR_AT+27       ;   (MAG6) msx/gren.asm gj44-gj46: a grenade's union and the crates' explosion's box
 okl16:     equ FAR_AT+30       ; (S1c) msx/opl4/okiload.asm (FAR16): the OKI's slots silent, its phrases into an OPL4's wave RAM
+pwd16:     equ FAR_AT+33       ; (PW1) msx/opl4/pwdet.asm (FAR16): the OPL4's detection in attempts (opl_init),
+pww16:     equ FAR_AT+36       ;   its watch (opl_tick)
 mg_tick:   equ FAR_AT          ; msx/far14.asm's (FAR14_BANK, F7t1e): map 4's magnets (msx/magnet.asm; lab 85 only)
 mv_step14: equ FAR_AT+3        ;   (F7t1f, msx/magvdp.asm) their picture's job's step, its want after the presses',
 mv_tick14: equ FAR_AT+6        ;   their pictures' load at the map's start, a solid's cell under them (sd_meet)
@@ -579,6 +581,14 @@ pcm_split: equ SND_AT+12       ;   after the split's writes,
 en_snd:    equ SND_AT+15       ;   an enemy's sound (A = the event: msx/sound.asm x_en_snd),
 pcm_front: equ SND_AT+18       ;   (the front, after snd_init) the effects there (x_pcm_front)
 opl_res:   equ SND_AT+21       ;   (S1ab) x_ending: an OPL's tune kept in SND_KEEP written again (msx/opl4/player.asm)
+pw_fw:     equ SND_AT+24       ;   (PW1) msx/opl4/pwdet.asm's (FAR16) calls into msx/opl4/player.asm: fw1 (A 0 bank 0, 2 bank 1),
+pw_wr:     equ SND_AT+27       ;   wv_r,
+pw_ww:     equ SND_AT+30       ;   wv_w,
+pw_rdy:    equ SND_AT+33       ;   oi_rdy,
+pw_tst:    equ SND_AT+36       ;   oi_tst,
+pw_ms:     equ SND_AT+39       ;   oi_ms,
+pw_set:    equ SND_AT+42       ;   oi_set (the start-up's registers),
+pw_fm:     equ SND_AT+45       ;   oi_fm (the voices' level, the keys off)
 FR_R19S:   equ 198             ; the front's last refill: FH at the end of display line 198 (R#23 0)
 PCM_ISR:   equ 0CE10h          ; the effects' line interrupt routine (pcm_isr_rom; ISR_RAM jumps to it
                                ; when the next line interrupt is theirs)

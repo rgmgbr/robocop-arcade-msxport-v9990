@@ -7,6 +7,7 @@
 ;   a 128 KiB block); opl_on (msx/ram.inc): 0 none (v1.0.0's sound, untouched), 1 an OPL3's FM, 2 an OPL4, 3 an
 ;   OPL3 at C0h-C3h (fm_pc: the FM's ports); bits 6-2
 ;   the wave RAM in 128 KiB blocks (for S1c). The FM silent (keys off, the carriers at TL 3Fh).
+; - (PW1) the detection's attempts and the watch: msx/opl4/pwdet.asm (FAR16), through this bank's pw_fw-pw_fm.
 ; - opl_tick from snd_tick when opl_on is nonzero: mus_q is the OPL's (v1.0.0's music player never runs
 ;   then; its RAM, mus_v, holds this one's state: msx/ram.inc OPLR); the effects stay v1.0.0's.
 ; The streams: tools/opl4/opl4music.py (blob OPL: a stream a channel, each tick's writes but those that
@@ -291,26 +292,14 @@ opl_init:
         ld a,i                  ; (interrupts off meanwhile: timer 1's flag asserts the OPL's IRQ, the interrupt
         push af                 ; routines know nothing of it, and opl_on moves fm_pc's ports in the search)
         di
-op_s1:  in a,(FM_A)             ; (OR2) C4h reading FFh: nothing drives C4h-C7h (the reference game's test), neither an
-        inc a                   ; OPL4 nor an OPL3 there; only an OPL3 at C0h-C3h is looked for
+        ld a,FAR16_BANK         ; (PW1) the OPL4 by its status, its ID and its timer (the proof), in attempts with the
+        ld hl,pwd16             ;   reset's work by hand between them (msx/opl4/pwdet.asm x_pw_det, FAR16; op_s1, the
+        call fx_far             ;   first status read, there): A = 2 an OPL4 (its ID right; its timers stopped, their
+        ld b,a                  ;   flags and its IRQ reset; the watch armed if its proof never passed), 1 an answer at
+        cp 2                    ;   C4h with a wrong ID (an OPL3 at C4h looked for), 0 C4h reading FFh (only an OPL3 at
+        jr z,oi_f               ;   C0h-C3h looked for)
+        or a
         jr z,oi_c0
-        ld de,0503h             ; 105h = 03h (NEW, NEW2) first, as the reference game (BUSY reads 0 before NEW2: p. 12)
-        call fm_w2
-        call oi_rdy             ; BUSY and LD clear, then the ID (p. 13)
-        ld a,2                  ; the wave part's ID: register 2, bits 7-5 = 001
-        call wv_r
-        if LAB == 55            ; (PR5b, D2) the byte read (msx/equ.inc P5_IDR, P5_IDF)
-        call P5J_IDH
-        endif
-        and 0E0h
-        cp 20h
-        jr nz,oi_o3
-        ld de,0460h             ; an OPL4: its timers stopped and masked, their flags and its IRQ reset before the
-        call fm_w               ; interrupts come back (no timer is started for it)
-        ld de,0480h
-        call fm_w
-        ld b,2
-        jr oi_f
 oi_o3:
         call oi_tst             ; else an OPL3's FM at C4h-C7h by its timer 1 (opl_on 0: fm_pc's ports there)
         ld b,1
@@ -340,6 +329,27 @@ oi_di:
         ld a,b
         or a
         ret z
+        call oi_set             ; (PW1) the registers (msx/opl4/pwdet.asm x_pw_tick's redo: oi_set, then oi_fm)
+        ld a,(opl_on)           ; (TM2B) the OKI's phrases only with an OPL4 (opl_on 2, found by its ID above)
+        cp 2
+        jr nz,oi_fm
+        push ix                 ; (S1c) its phrases into the wave RAM once (S1d: the RAM's size first, okiload.asm's
+        ld ix,sfx_tab+8*03Eh    ;   oi_ram; msx/opl4/okiload.asm in FAR16: release 1.0.0's PCM, sfx_tab's rows)
+        ld a,FAR16_BANK
+        ld hl,okl16
+        call fx_far
+        pop ix
+oi_fm:
+        ld a,(opl_on)           ; (S1d) the voices' level: with the OKI's phrases on the wavetable (opl_on 6 on) the
+        cp 6                    ;   music's carriers OP_LVL TL steps lower, so that voices and music stand as in the
+        sbc a,a                 ;   arcade (MAME's balance; the PCM is at full scale): build/archive/s1d/s1d.md
+        cpl
+        and OP_LVL
+        ld (op_lvl),a
+        ld a,0BFh               ; (the effects' PSG writes take the tune's mixer: no tune voice on the PSG)
+        ld (psg_mix),a
+        jp op_quiet
+oi_set:
         ld de,0503h             ; 105h: NEW (the OPL3's mode) and NEW2 (the OPL4's wave part)
         call fm_w2
         ld de,0438h             ; 104h: bank 1's channels 0+3, 1+4, 2+5 as four-operator voices (S1d: the YM2203's)
@@ -367,8 +377,10 @@ oi_di:
         ld h,080h
         call wv_fill
 oi_s3:
-        ld b,12                 ; 11-12 ms: the damp over, the FM's release (RR 15) too
-        call oi_ms
+        ld a,(pw_rd)            ; 11-12 ms: the damp over, the FM's release (RR 15) too; (PW1) none in the watch's redo
+        or a                    ;   (pw_rd 1: a chip that was not working sounded nothing)
+        ld b,12
+        call z,oi_ms
         ld a,(opl_on)
         dec a
         cp 2
@@ -400,26 +412,7 @@ oi_s4:
         call fm_fill
         ld d,0BDh
         ld h,0BEh
-        call fm_fill
-        ld a,(opl_on)           ; (TM2B) the OKI's phrases only with an OPL4 (opl_on 2, found by its ID above)
-        cp 2
-        jr nz,oi_fm
-        push ix                 ; (S1c) its phrases into the wave RAM once (S1d: the RAM's size first, okiload.asm's
-        ld ix,sfx_tab+8*03Eh    ;   oi_ram; msx/opl4/okiload.asm in FAR16: release 1.0.0's PCM, sfx_tab's rows)
-        ld a,FAR16_BANK
-        ld hl,okl16
-        call fx_far
-        pop ix
-oi_fm:
-        ld a,(opl_on)           ; (S1d) the voices' level: with the OKI's phrases on the wavetable (opl_on 6 on) the
-        cp 6                    ;   music's carriers OP_LVL TL steps lower, so that voices and music stand as in the
-        sbc a,a                 ;   arcade (MAME's balance; the PCM is at full scale): build/archive/s1d/s1d.md
-        cpl
-        and OP_LVL
-        ld (op_lvl),a
-        ld a,0BFh               ; (the effects' PSG writes take the tune's mixer: no tune voice on the PSG)
-        ld (psg_mix),a
-        jp op_quiet
+        jp fm_fill
 
 ; --- the silence and the resume -----------------------------------------------------------------
 op_quiet:                       ; keys off and the carriers at TL 3Fh (the other registers kept: x_ending
@@ -469,6 +462,13 @@ or1:
 
 ; --- the VBL (snd_tick) ----------------------------------------------------------------------------
 opl_tick:
+        ld a,(pw_wt)            ; (PW1) the watch of an OPL4 kept without its proof (msx/opl4/pwdet.asm x_pw_tick; FAR16
+        or a                    ;   at A000h meanwhile, the music's bank mapped again by its next seek)
+        jr z,ot0
+        ld a,FAR16_BANK
+        ld hl,pww16
+        call fx_far
+ot0:
         ld a,(mus_q)
         or a
         call nz,op_cmd

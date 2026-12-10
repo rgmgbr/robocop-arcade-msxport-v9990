@@ -5,8 +5,8 @@ Each SITE is LABELS:BANK:BASE:LABEL[+OFFSET]: the instruction at LABEL (+OFFSET)
 at BASE (hex) and stored in the ROM's 8 KiB bank BANK (decimal), must be a status read, `in a,(n)` (DB nn) or
 `in a,(c)` (ED 78); it becomes `ld a,VALUE` (3E VALUE, the same two bytes). VALUE FFh stands for an OPL4 whose status
 cannot be read (nothing drives C4h), 03h for BUSY and LD that never clear. The game's own status reads carry the
-labels op_s1-op_s3, okc2 (msx/opl4/player.asm, oki.asm: the sound bank) and okl_s1, okl_s2 (msx/opl4/okiload.asm,
-FAR16). Never a product ROM: the result is for openMSX's checks only.
+labels op_s2-op_s4, okc2 (msx/opl4/player.asm, oki.asm: the sound bank), okl_s1, okl_s2 (msx/opl4/okiload.asm, FAR16)
+and (PW1) op_s1 (msx/opl4/pwdet.asm, FAR16). Never a product ROM: the result is for openMSX's checks only.
 """
 import re
 import sys

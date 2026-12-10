@@ -16,6 +16,11 @@ j_bmq16:     jp x_bmq16         ; (F7t3h) msx/boom.asm bm_tick: may a request be
 j_edv16:     jp ed_voice        ; (FIX49) msx/ed209.asm ed_fight's voice, moved here for FAR's room
 j_gbm16:     jp x_gbm16         ; (MAG6) msx/gren.asm gj44-gj46: a grenade's union and the crates' explosion's box (below)
 j_okl16:     jp x_ok_load       ; (S1c) msx/opl4/player.asm opl_init: the OKI's slots silent, its phrases into an OPL4's wave RAM
+j_pwd16:     jp x_pw_det        ; (PW1) msx/opl4/player.asm opl_init: the OPL4's detection in attempts (msx/opl4/pwdet.asm)
+j_pww16:     jp x_pw_tick       ; (PW1) msx/opl4/player.asm opl_tick: the watch of an OPL4 kept without its proof
+        if (j_pwd16-pwd16) | (j_pww16-pww16)
+        error "msx/far16.asm: j_pwd16 or j_pww16 is not msx/equ.inc's"
+        endif
         if j_edv16-edv16
         error "msx/far16.asm: j_edv16 is not msx/equ.inc's edv16"
         endif
@@ -457,6 +462,7 @@ gbc_no:
         ret
 
         include "opl4/okiload.asm" ; (S1c) x_ok_load: the OKI's phrases into an OPL4's wave RAM (j_okl16)
+        include "opl4/pwdet.asm" ; (PW1) x_pw_det, x_pw_tick: the OPL4's detection in attempts and its watch (j_pwd16, j_pww16)
         if $ > 0B800h
         error "msx/far16.asm: code at B800h on (the MSX Pico+ rule: x_ok_load runs with bank 3Fh at 9000h)"
         endif

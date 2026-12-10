@@ -1141,6 +1141,28 @@ FF_SCI:    equ BT_END+1        ; FF_SLOTS bytes: each slot's record's first cell
         error "msx/ram.inc: the fighters' change list past BUF's FF_MP7 or KBUF's PC_FRM, or FF_CL, FF_SCI or FF_ST across a page"
         endif
         endif
+; (PW1) the OPL4's start-up (msx/opl4/pwdet.asm, FAR16): KBUF's last bytes before PC_FRM, above restart's clear (C000h-
+; F37Fh) and outside snd_init's (SNDR, SFXR); zeroed once a power-on or a reset (msx/cold_far.asm x_tb_detect at the first
+; restart, TB_KIND 0), so that the first opl_init after it is the boot's
+PW_RAM:    equ PC_FRM-5
+pw_boot:   equ PW_RAM          ; the boot's attempts (0: no opl_init since the power-on or the reset)
+pw_bk:     equ PW_RAM+1        ; (test builds) the black box: bits 2-0 the boot's first failure (0 none, 1 C4h FFh, 2 BUSY and
+                               ;   LD past oi_rdy's deadline, 3 a wrong ID, 4 the proof), 3 the boot ended without its proof
+                               ;   passed, 4 an OPL4 found only at a later snd_init, 5 a load's signature read back wrong,
+                               ;   6 the chip seen working later (the watch, or a later snd_init's proof), 7 the boot's
+                               ;   outcome an OPL4 (msx/v9k/v9hud.asm hud_pw: the HUD's code)
+pw_sec:    equ PW_RAM+2        ; (test builds) the watch's runs (about 1 s each) till bit 6, to 255
+pw_wt:     equ PW_RAM+3        ; the watch: VBLs to its next run (0: off)
+pw_rd:     equ PW_RAM+4        ; 1 during the watch's redo (msx/opl4/player.asm oi_set: no 12 ms wait)
+PW_LEN:    equ 5
+        if (PW_RAM <= BT_END) | (PW_RAM+PW_LEN > PC_FRM)
+        error "msx/ram.inc: PW_RAM not between TB_KIND and PC_FRM"
+        endif
+        if M6_ON
+        if FF_SCI+FF_SLOTS > PW_RAM
+        error "msx/ram.inc: the fighters' FF_SCI over PW_RAM"
+        endif
+        endif
 
 ; The stack (msx/equ.inc STK_TOP, F5's b4c): from restart on under the interrupt routine, CE52h-CFCEh. Up to
 ; b4c it began at F380h, over these variables: its deepest calls (the HB-F1XDJ's BIOS interrupt routine in

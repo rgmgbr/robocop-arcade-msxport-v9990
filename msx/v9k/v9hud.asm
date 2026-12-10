@@ -55,6 +55,7 @@ hsg3:   xor a
         ld (HUDG+1),a
         ld a,GL_TOP_0030+V9_TESTID-V9_TESTID/10*10
         ld (HUDG+2),a
+        call hud_pw             ; (PW1) the OPL4 start-up's code beside it (columns 3-5), when something happened
         endif
         ld a,GL_TOP_LIFE        ; row 3: (K3w) his lives where the arcade's 1UP is, as the MSX2 edition shows them (msx/hud.asm
         ld (HUDG+32+1),a        ; hr_score, the user's choice 2026-11-11): his helmet, then the lives beyond this one (2 at
@@ -256,6 +257,61 @@ dg2:    ld c,1
 dg3:    inc de
         dec b
         ret
+
+        if V9_TESTID
+hud_pw:                         ; (PW1) the OPL4 start-up's black box (msx/ram.inc pw_bk, pw_boot, pw_sec) as three digits at
+        ld a,(pw_bk)            ; row 2, columns 3-5, after the test ROM's number (blank in the arcade's HUD), shown only
+        bit 6,a                 ; when something happened. 9SS: the chip seen working SS seconds after the boot (99: 99
+        jr nz,pwh_al             ; or more). Else KAD: K the boot's first failure (0 none, 1 C4h FFh, 2 BUSY and LD stuck,
+        ld c,a                  ; 3 a wrong ID, 4 the proof; 4 more when the boot ended without its proof passed), A its
+        and 7                   ; attempts (9: 9 or more), D 1 if the OPL4 was found only at a later snd_init, plus 2 if a
+        bit 3,c                 ; load's signature read back wrong. A clean boot (K 0, A 1, D 0): nothing
+        jr z,pwh1
+        add a,4
+pwh1:    ld b,a
+        ld a,(pw_boot)
+        cp 10
+        jr c,pwh2
+        ld a,9
+pwh2:    ld d,a
+        ld a,c
+        rlca
+        rlca
+        rlca
+        rlca
+        and 3
+        ld e,a
+        or b
+        jr nz,pwh_pt
+        ld a,d
+        cp 2
+        ret c
+        jr pwh_pt
+pwh_al:  ld b,9
+        ld a,(pw_sec)
+        cp 99
+        jr c,pwh3
+        ld a,99
+pwh3:    ld d,-1
+pwh4:    inc d
+        sub 10
+        jr nc,pwh4
+        add a,10
+        ld e,a
+pwh_pt:  ld hl,HUDG+3
+        ld a,b
+        add a,GL_TOP_0030
+        ld (hl),a
+        inc hl
+        ld a,d
+        add a,GL_TOP_0030
+        ld (hl),a
+        inc hl
+        ld a,e
+        add a,GL_TOP_0030
+        ld (hl),a
+        ret
+        endif
 
 hi_def: db 0,5,0,0
 hsig_t: equ v9hsig             ; (K3u) the HUD's inputs: in the fixed code (msx/game.asm), this code's room

@@ -246,6 +246,11 @@ xvt1:
         or a
         ret nz
 x_tb_detect:
+        ld hl,PW_RAM            ; (PW1) the OPL4 start-up's bytes (msx/ram.inc PW_RAM) zeroed once a power-on or a reset
+        ld b,PW_LEN             ;   (TB_KIND 0, msx/turbor.asm cpu_detect), so that the next opl_init is the boot's
+xtd0:   ld (hl),0
+        inc hl
+        djnz xtd0
         ld a,080h               ; none, unless found below
         ld (TB_KIND),a
         ld a,(cpu_r8)
