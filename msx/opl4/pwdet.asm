@@ -6,7 +6,8 @@
 ; - x_pw_det (msx/opl4/player.asm opl_init, every snd_init, the interrupts off): attempts. Each is test ROM 36's detection
 ;   (op_s1: C4h reading FFh, nothing there; 105h = 03h; oi_rdy; the ID, wave register 2 bits 7-5 = 001), then the proof
 ;   (pwd_prf, oi_tst's method: the timers' flags reset and read 0, timer 1 started, its overflow read, C0h, the flags and
-;   the IRQ reset again; the interrupts off from the timer's start). Each attempt starts with op_fix 0 (it polls). A failed attempt (C4h FFh, oi_rdy's deadline passed, a wrong ID, the proof
+;   the IRQ reset again; the interrupts off from the timer's start). Each attempt starts with op_fix 0 (it polls). A
+;   failed attempt (C4h FFh, oi_rdy's deadline passed, a wrong ID, the proof
 ;   failed) does the reset's work by hand (pwd_clr) and waits 10 ms. The bound: PW_NB attempts at the first opl_init
 ;   after a power-on or a reset (pw_boot 0: about 1 s with a chip that answers), PW_N3 at any later one, PW_N3 at most
 ;   whenever every op_s1 read gave FFh (about 20 ms more than test ROM 36 without an OPL4). Then test ROM 36's outcomes
