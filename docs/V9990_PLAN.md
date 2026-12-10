@@ -4620,3 +4620,74 @@ Inferred (not shown):
 - Neither shows the real chip's timing: BUSY and LD are never set there. A fault that comes from writing while a real
   YMF278B is busy or still loading a header cannot show on either. The real-chip testers' reports decide.
 - An emulated OPL4 needs its sample RAM set: 128 KiB holds round 1's phrases, 256 KiB holds every phrase.
+
+## Probe 5B on a real turbo R with a V9990 and a real OPL4 (2026-12-10, a tester's video)
+A tester filmed a whole run of the published probe 5B (BUILD 41BFH) on a real turbo R: the R800 at 60 Hz, a V9958, a
+V9990, a real OPL4 with 2 MiB of wave RAM. The probe started from a flash cartridge's menu. The video (170 s, a phone
+filming the TV, with its sound) is in build/archive/pr5b/. T+ on the screens = the video's time + 26 s. Shown on the
+screens (the summary read from the video's frames):
+- **The OPL4 found:** OPL_ON 42H (2048 KiB), register 2 20H then 30H (the ID, then opl_init's bit 4), ID 1/1;
+  C4H 00H 00H 00H, NOW 00H, FIX 0.
+- **The start-up:** SND_INIT 2374 ms, LOAD 2248 ms (the system timer). LOADED 18, LONGEST 480 ms, one phrase over
+  200 ms. WAIT FM 0, RDY 7, WV 0.
+- **The memory:** the signature 4FH 4BH 49H 12H, LAT 0; 18 phrases checked, 0 bad; 18 headers, 0 bad.
+- **The music:** P1 T1037 W1616 F3, P2 T1027 W1709 F2, P3 T1037 W1616 F3 (the first FM write 2-3 VBLs after each
+  request), each P1 V02H. FM TIMER OK at all six checks.
+- **The mix registers read back:** F8h 36h, F9h 00h after each part; register 2 30H at the end.
+- **LD on the real chip:**
+  - A: LD read set right after the tone's write, 10 of 10;
+  - B: LD set 46 of 46, none late; LD's wait 281 us on average, 292 us at most.
+  - The manual gives about 300 us for a header's load.
+- **The timing:** the steps at T+ 0:31, 0:35, 1:33, 2:18, 2:55, the end at 3:06. MISS 0 0 0 0 0, SP 0, LN 0, STUCK 0;
+  END FM WAIT 0, FIX 0.
+- **Not shown:** the tester's written answers (which level in step 4, a hiss in step 5).
+
+Measured from the video's sound (the mid channel's RMS; a phone in the room, so levels are relative):
+- **The music:** heard in all three parts from their first second, 20-25 dB over the probe's own silences (step 5).
+- **The voice ("ROBOCOP"):** heard after each part, 15-20 dB over the music.
+- **Step 3:** 5 of 5 heard in each group, at equal levels within a group:
+  - group 1, the voice, way A: T+ 1:39-1:48;
+  - group 2, the voice, way B: T+ 1:51-2:00;
+  - group 3, the punch, way A: T+ 2:03-2:07;
+  - group 4, the punch, way B: T+ 2:10-2:14.
+  - A and B are equal in level.
+- **Step 4:** the music between the punches (the median of 50 ms frames) was:
+  - A (F8h 36h): -46.2 dB;
+  - B (24h): -40.3 dB;
+  - C (1Bh): -35.5 dB.
+  - That is +5.9 and +4.8 dB, against the register's +6 and +3 dB.
+  - The punch's peaks stayed at -24 to -26 dB. The music sits about 21 dB under them at A (test ROM 36's level), 15 dB
+    at B and 11 dB at C.
+- **Step 5:** both halves are at the room's level: medians -67.2 dB (the game's mix) and -68.9 dB (muted). No
+  broadband hiss. Faint narrow lines near 3.2 kHz and 9.4-9.8 kHz appear in the first half (and in step 1) and are gone
+  in the muted half.
+
+Inferred (not shown):
+- **The shared code works on a real chip.** Test ROM 36 shares this code with the probe: opl_init, oi_ram, x_ok_load,
+  pcm_front, the player's requests and ticks at the VBL, and sfx/ok_cmd for the phrases. On a real turbo R with a V9990
+  and a real YMF278B, it runs right from power-on's loading through every tune and phrase, with the chip's real BUSY and
+  LD timing.
+- **Way A works on the real chip.** Way A (TL and the key on written while the header loads) is test ROM 36's way, and
+  it plays on the real chip, as D7 read the manual.
+- **The cause lies in what the game does differently.** S1, S2 and S5 (the OPL4 silent after power-on until ED-209's
+  fight, then everything plays, the attract's speech included: BRIEF_pr5.md) must come from what the game does
+  differently. These are the review's fidelity differences (build/archive/pr5/pr5_review.md section 5):
+  - F2, the time since power-on. Here the start-up came 31 s after the BIOS's start, after the cartridge's menu, so a
+    cause that recovers with time (C1) is not excluded.
+  - F3, the first request: about 0.1-0.4 s after the load in the game, about 2 s here.
+  - F4, snd_init run three times.
+  - F6, the interrupt context.
+  - F7, the V9990's work.
+- **S3:** at test ROM 36's level the music is about 21 dB under the OPL4's punch. The tester's choice in step 4 decides.
+  The SCC's shots were not measured (D11).
+
+Open, for the user's decision:
+- Questions to the tester, which need no new ROM:
+  - how test ROM 36 was started, and how long after power-on;
+  - test ROM 36 started after a minute in the menu: is the attract's music there? This separates C1 from the game's
+    sequence;
+  - after a reset, without a power-off;
+  - step 4's choice and step 5's hiss.
+- Then, with the budget reconfirmed, PR6:
+  - the start-up variants on test ROM 36's own sequence (section 6, rank 2);
+  - or the black box (rank 3).
