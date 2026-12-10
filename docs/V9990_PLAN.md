@@ -4716,3 +4716,63 @@ Open, for the user's decision:
   - Have the later snd_inits retry when no OPL4 was found.
   - Add a black box to the test builds: the attempts and the first status and ID read, shown beside the test ID.
   - Check it in openMSX with injected wrong answers (each kind), plus the usual machines with and without an OPL4.
+
+## PW1 (2026-12-10): the OPL4's start-up in attempts, its proof, the watch, the load read back; test ROM 37 (build/archive/pw1/pw1.md)
+The design (BRIEF_pw1.md with its Addendum 1: the OPL4 was found by its ID in every silent start, so the chip answers but
+does not work yet):
+- **msx/opl4/pwdet.asm (FAR16) x_pw_det**, called by opl_init at every snd_init (interrupts off): attempts. Each is test
+  ROM 36's detection (C4h; 105h = 03h; oi_rdy; the ID) and then the FM timer 1 proof (the flags reset and read 0, timer
+  1 started, its overflow read as C0h within a deadline, the flags and the IRQ reset again; the interrupts off only from
+  the timer's start to its stop, the IRQ never left asserted). A failed attempt does the reset's work by hand (105h 00h
+  then 03h, 04h 60h then 80h, FM 01h = 0 in both arrays, wave 00h-01h = 0, op_fix 0) and waits 10 ms. Bounds: 90
+  attempts at the first opl_init after a power-on or a reset (about 1 s), 3 at a later one, 3 whenever every C4h read
+  gave FFh. The outcomes are test ROM 36's (the ID right: an OPL4, opl_on 2, even without the proof; a wrong ID: oi_o3,
+  then oi_c0).
+- **x_pw_tick (the watch)**, from opl_tick while pw_wt is nonzero (an OPL4 kept without its proof): every 60 VBLs the
+  reset's work and the proof. When the proof passes: op_fix 0, the start-up's registers again (oi_set without its 12 ms
+  wait, F8h, oi_fm), no load, and the current tune restarted through mus_q (a pending request or a fade under way keeps
+  its meaning). Until the phrases load the voices take v1.0.0's SCC path (opl_on below 6: msx/opl4/oki.asm ok_cmd's
+  pq_c1).
+- **msx/opl4/okiload.asm:** after the load the signature (20h:OKL_MAG) is read back; if wrong, the wave RAM counts as
+  absent (opl_on &= 3, F8h = 1Bh) and the next snd_init loads again.
+- **The black box (test builds only):** msx/ram.inc pw_boot, pw_bk, pw_sec (PW_RAM = PC_FRM-5, above restart's clear,
+  zeroed by x_tb_detect after a power-on or a reset); msx/v9k/v9hud.asm hud_pw shows three digits after the test number,
+  blank after a clean start. "9SS": the boot's OPL4 failed its proof and the watch saw it work at its SS-th run (one a
+  second from the first run of the tick, about 12.5 s after the power-on in openMSX; 99 = 99 or more). Otherwise "KAD":
+  K the boot's first failure (0 none, 1 C4h FFh, 2 BUSY and LD stuck, 3 a wrong ID, 4 the proof; plus 4 if the boot
+  ended without its proof passed), A the boot's attempts (9 = 9 or more), D 1 if the OPL4 was found only at a later
+  snd_init, plus 2 if a load's signature read back wrong.
+- **Room:** the sound bank 6051 bytes (ends 97A3h, below OP_PGT 97C8h); FAR16 4586 bytes (ends B1E9h, below B800h).
+
+Verified (openMSX 22, Panasonic_FS-A1GT + gfx9000 + moonsound; the faults by tools/v9k/pw1/pw1.tcl, summed by pw1sum.py):
+- Clean: 1 attempt, x_pw_det 0.666 ms; the music from the first tune; no watch; the HUD's three digits blank.
+- C4h FFh on the first attempt only: found at the second (HUD 37120).
+- C4h FFh always: 3 attempts, 20.07 ms more than test ROM 36; oi_c0 (HUD 37530). With no MoonSound: 20.07 ms more at
+  each snd_init.
+- A wrong ID always: 891 ms at the boot (90 attempts), 20.6 ms at later snd_inits; oi_o3's OPL3 (HUD 37790).
+- The proof failing always, the ID right: the phrases loaded (opl_on 16) and kept; the watch ran 32 times, about 1.16 ms
+  each (HUD 37890).
+- The dead chip (the proof and the readback forced to fail for 20 s): 90 attempts (981 ms), the readback wrong (opl_on
+  2, the voices on the SCC path); the watch's ninth run passed at 20.54 s, its redo took 57.1 ms and the tune restarted
+  at 20.60 s; the game's snd_init at 40.2 s loaded the phrases (opl_on 16) (HUD 37909).
+- C4h FFh at the boot only: the OPL4 found at the next snd_init and the phrases loaded (1658 ms in openMSX); the pause
+  there about 1.75 s longer in openMSX (HUD 37531).
+- Against test ROM 36 (seed 41): the idle run from a fresh power-on (110 s, rg_ram_random): its 1093 front frames
+  identical; a game to its forced game over (tick 360), the high-score page and the attract: 2196 frames identical (3
+  more of test ROM 37's after the run's end unpaired); a game to the name entry: every event at the same time (PLAY
+  30.509, the game over 43.004, GAMEOVER 45.598, BTOVER 49.597, ENTRY 50.015, FRONT 50.435); a frame of the play (PLAY +
+  4 s): 29 pixels differ, all in x 17-23, y 0-7, the test number's second digit. The turbo R's screen shows "ROBOCOP V9K
+  TEST37".
+- make test passes (banklint with it); make probe5 builds. Test ROM 37: 2a37730d (make rom TAG=37).
+Not met, not run:
+- The watch's run costs about 1.1 ms in openMSX (the target was 0.5 ms) and the redo 57 ms (the target 5 ms; the full
+  register set-up, with the interrupts on, once, when the chip comes alive).
+- The walk's checks (sndcmp against test ROM 36, ioch, paltime) were not run: FZ2's walk (tools/v9k/m1j/jw.tcl through
+  tools/v9k/paltime.tcl's k4f_go.tcl) stops in k4f_arm0, which looks up g_came in FAR30's labels; msx/v9k/v9gate.asm is
+  no longer in FAR30. The first emeas run of test ROM 37 missed its forced game over (the harness's hook did not fire);
+  its rerun with a log line in the hook fired at tick 360, as test ROM 36's.
+Inferred (not shown):
+- The real chip's times differ: with LOAD's 2248 ms (probe 5B), the late find's pause about 2.35 s.
+- A chip whose timer never passes the proof but plays gets the reset's work once a second from the watch (105h 00h then
+  03h among it) while the music plays: a click or a lost note each second is possible on a real chip. If testers hear
+  it, drop 105h from the watch's clear or stop the watch after some runs.
