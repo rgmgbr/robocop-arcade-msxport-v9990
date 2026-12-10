@@ -4773,6 +4773,51 @@ Not met, not run:
   its rerun with a log line in the hook fired at tick 360, as test ROM 36's.
 Inferred (not shown):
 - The real chip's times differ: with LOAD's 2248 ms (probe 5B), the late find's pause about 2.35 s.
-- A chip whose timer never passes the proof but plays gets the reset's work once a second from the watch (105h 00h then
-  03h among it) while the music plays: a click or a lost note each second is possible on a real chip. If testers hear
-  it, drop 105h from the watch's clear or stop the watch after some runs.
+- (Superseded by the review below: the watch no longer writes 105h.) A chip whose timer never passes the proof but plays
+  got the reset's work once a second from the watch (105h 00h then 03h among it) while the music played: a click or a
+  lost note each second was possible on a real chip.
+
+### PW1's review (the main thread, 2026-12-10)
+- **The change (00b147d):** the watch's reset work leaves 105h alone (msx/opl4/pwdet.asm pwd_cw: pwd_clr without 105h
+  00h then 03h). A chip that plays while its proof fails keeps NEW and NEW2; the watch's other writes (04h 60h then 80h,
+  FM 01h = 0 in both arrays, wave 00h-01h = 0) put values that a working chip already holds. The attempts at the boot
+  and at each snd_init keep the full pwd_clr (nothing plays there).
+- **Verified** (openMSX 22, Panasonic_FS-A1GT + gfx9000 + moonsound):
+  - The eight fault runs again on the reviewed build (tools/v9k/pw1/pw1.tcl): every outcome, end state and HUD code as
+    before (37___, 37120, 37909, 37530, 37790, 37890, 37531, 37530). 105h was written 878 times against 960: the watch's
+    two writes a run are gone (8 runs in the dead chip's case, 33 in the failing proof's). The watch's run takes 0.98 ms
+    (about 1.16 ms before); the redo still takes 57.1 ms.
+  - FZ2's walk (the attract and round 1, 200 s, seed 41, the io trace and paltime) on test ROM 36, on test ROM 37, and
+    on test ROM 37 with the proof failing always (pfall: the watch runs every second from 12.5 s to the end):
+    - **sndcmp, 36 against 37:** equal and in the same order: the plays (1,595 ticks each), the requests, effects and
+      tunes (603), the drivers' takes (21) and the wavetable phrases (508). The FM writes differ in two ways:
+      - timer 1's registers 02h and 04h at each snd_init (the proof);
+      - where the game slips one VBL against the music (the segments start 17, 33, 16, 16 and 50 ms later; the fade
+        at play 1 tick 722 comes at 66.664 s against 66.647 s). The same writes then interleave one VBL apart, for
+        example a fade step against a note (register 54h: 44 against 56 once).
+    - **ioch:** the three walks alike. R#6 {5: 6}; P#0 read twice at 5.046 s; P#2 never; 30,078 commands (30,077 with
+      pfall), none without all 21 registers.
+    - **paltime:** writes in the drawn area: 634 (36), 633 (37), 633 (37 pfall). All are BPD_DE+356's at the start
+      (7.44 s, 4 frames), on display lines 0-5 and 260-261 as before (counts within 5). The watch's proof, with the
+      interrupts off, put no palette write in the drawn area.
+    - **37 pfall:**
+      - 105h was written only at the boot's attempts (8-9 s: 269) and at the snd_inits (38, 109-110, 123 and 194 s:
+        64), never by the watch. FM 01h was written 296 times (9 in the clean walk).
+      - The plays are equal.
+      - 16 voice requests (value 81, every 60 logic ticks from play 1 tick 638) come one logic tick later, up to 0.2 s
+        later. The game slips about one VBL every 7.5 s against test ROM 37's clean walk: the watch costs about 1 ms
+        a second.
+- **The harness:** tm3g_work/walk.tcl's clone (v9k/tm3c) is gone, so copies point at this clone (SP pw1_work/walk_p.tcl,
+  gl_p.tcl, jw_p.tcl and jw2p2.tcl). The gate's labels come from FAR24 (pw1_work/wcommon.tcl's tb_run, with FAR24_BANK
+  for the gate's log), because M1C moved msx/v9k/v9gate.asm there. The second walk in one session wrote its io lines
+  into tb.txt; they were split afterwards. The walks' traces were deleted after these figures (summaries in pw1_work/keep).
+- **The build:** a fresh clone of pw1 at 00b147d builds the same test ROM 37, SHA-256
+  3522bd2126b95487d8840d1a95c1ceb2977bb74c766894627ca091370e675c16 (make rom TAG=37), and make test passes (190 tests,
+  18 skipped). That ROM replaces 2a37730d, which was never sent. The notes come from tools/v9k/pw1/mknotes37.py run
+  with that SHA, with no barred words.
+- **Inferred (not shown):**
+  - On a chip that never passes the proof (no timer seen) but plays, the watch runs for the whole game. It costs about
+    1 ms a second, and the game may slip one VBL every few seconds.
+  - On the testers' chips the proof passes once the chip works: probe 5B read FM TIMER OK at all six checks on a real
+    OPL4, and at every check on the user's emulated OPL4. So the watch runs only while the chip is not yet working.
+
