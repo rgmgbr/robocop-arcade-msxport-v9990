@@ -4822,3 +4822,68 @@ Inferred (not shown):
     OPL4, and at every check on the user's emulated OPL4. So the watch runs only while the chip is not yet working.
 - **Published:** test ROM 37 as the pre-release test-37 (2026-12-10), with its notes, the testers' page and the openMSX
   script. The pages of test-36, probe-5b and probe-4 point to it.
+
+## Test ROM 37 on a real turbo R with a real OPL4 (2026-12-11, a tester's video through the user)
+The report (through the user): the problem persists, nothing changed. The video (210.8 s, a phone at the TV, with its
+sound) is in build/archive/t37real/ with the spectrograms and the scripts. It is one session from a power-on: the flash
+cartridge's menu (0-4 s), the attract, START at about 64 s, the story, map 1's street from 83 s, RoboCop's death at about
+108 s, ED-209 from about 116 s, its end at about 165 s, the stage clear's jingle (169.6-175 s), then the front again
+(BEST PLAYERS at 177 s, PRIME DIRECTIVES, the story's pictures, the title).
+
+Shown (the video's frames and sound against openMSX: test ROM 37 from a power-on, FS-A1GT + gfx9000 + moonsound, START
+at 60 s; in the attract the video = openMSX + 6.44 s):
+- **The HUD's black box after "37" is blank:** the boot found the OPL4 at its first attempt, the timer proof passed,
+  the wave RAM's signature read back right, and no later snd_init changed that.
+- **No OPL4 sound at all from the power-on to about 108 s.**
+  - The attract: no tune (the floor at -79 dB where openMSX's music sits near -57 dB), and none of its voices ($41,
+    $4A, $46 at their aligned times: the room's floor in the spectrogram).
+  - The story's tune and voices: absent.
+  - The street's tune: absent from 86 to 107 s. The cross-correlation with openMSX's street tune at its lag is about 0;
+    a synthetic test finds the tune at 0.25-0.55.
+  - The SCC's effects play at their times.
+- **At RoboCop's death the OPL4 comes back.**
+  - His cry ($3E, slot 3) is heard at 108.1-108.85 s: the session's first OPL4 sound.
+  - The street tune is heard from 108.9 s at the latest. The high band, where the cry has nothing, shows its lines from
+    108.85-108.9 s; before 108.7 s the street's noise masks that band.
+  - The tune comes back at the phase it had from its start at 83.5 s: it ran unheard.
+- **From there everything plays:** the street tune till its fade (about 116 s); ED-209's tune (its 10.96 s loop
+  found); ED-209's voices ($44, $45, $4E, $43, $4C); the jingle.
+- **After the stage's end, silent again.**
+  - The front's BEST PLAYERS page plays only its typing (the SCC).
+  - No attract tune.
+  - No "ROBOCOP" voice at the title. openMSX has it 3.6 s before the logo's shine; the video has the shine at 208.3 s and
+    nothing before it.
+- **A coincidence in time.**
+  - The street tune ($33: an intro of 1402 ticks of 17.52 ms, then its loop) enters its loop part at 108.08 s, within
+    0.05 s of the cry.
+  - Its tick 1401 rewrites the voices of channels 1-2 only (22 writes); its tick 0 wrote 8 channels (88 writes).
+  - The attract's tune ($31, an intro of 6 ticks) and ED-209's ($38, 5) write all their voices at tick 0 and none at
+    their loops.
+- **openMSX, the death forced at 90 s (r_next 6):**
+  - The OPL4 gets only the cry's seven wave writes (53h FFh, 6Bh 00h, 3Bh E3h, 23h 65h, 0Bh 80h, 53h 05h, 6Bh 80h) and
+    its key-off 0.785 s later (53h FFh, 6Bh 00h). These are the same kind as the attract's phrases on slot 3.
+  - sd_life's $30 goes to the SCC.
+  - With random main RAM (seed 1), openMSX plays normally.
+
+Inferred (not shown):
+- **The chip answers and still sounds nothing.** It gives its ID, its timer and its RAM's bytes back. So the fault
+  comes after the detection: in the state our start-up leaves, or in how the chip takes the play's writes. PW1's
+  hardening, for a chip that does not answer, does not reach it.
+- **Every snd_init seen in this session left the OPL4 silent:** the boot's, START's, and after the stage's end
+  fx_restart's and x_front's. The silence ended at the death, or at the street tune's loop part, which coincides.
+- **The chip's state before snd_init matters.** After a reset, a start-up works (probe 5B). Silent here: after a
+  power-on, and after playing.
+- **Ruled out:**
+  - a warm-up (it went silent again after the stage's end);
+  - the CHA/CHB bits (set in both banks);
+  - only the louder tunes being heard (the tunes' levels are alike);
+  - random main RAM (openMSX, seed 1).
+- **Not known:** what snd_init leaves that a death could undo. In openMSX the death writes nothing special.
+- **Not monitored by test ROM 37:**
+  - op_fix: one BUSY deadline passed stops the polling till the next snd_init;
+  - the status's bits during play;
+  - whether the chip keeps the play's writes (the wave part's registers read back: the manual, p. 8, "PCM and MIX
+    register can be read");
+  - F8h, F9h and 02h during play.
+- **Open, for the user's decision:** a test build whose black box watches the chip during play and shows it on the
+  HUD, with a recovery when the chip stops taking writes.
