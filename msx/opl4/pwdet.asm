@@ -23,6 +23,8 @@
 ;   request is pending (a tune, the fade, the stop) or a fade is under way. Until the phrases load, the voices take
 ;   v1.0.0's path on the SCC (opl_on below 6: msx/opl4/oki.asm ok_cmd's pq_c1).
 ; - The black box (test builds, V9_TESTID nonzero): msx/ram.inc pw_bk, pw_sec; msx/v9k/v9hud.asm hud_pw shows it.
+; - (MN1) The V9990 edition's test builds: the OPL4 monitor on the turbo R's own screen (msx/opl4/pwmon.asm): x_pw_tick
+;   runs every opl_tick there (mn_tick first, the watch only when armed), x_pw_det's end writes its INIT line.
 
 PD_N:    equ OPLR               ; x_pw_det's scratch in the player's state (snd_init zeroed it; oi_ram's later): the
 PD_MAX:  equ OPLR+1             ;   attempts, their bound,
@@ -144,8 +146,12 @@ pwd4:   set 3,b
 pwd5:   ld a,b
         ld (pw_bk),a
         endif
+        if V9K * V9_TESTID
+        jp mn_init              ; (MN1) the monitor's INIT line (msx/opl4/pwmon.asm); A = C
+        else
         ld a,c
         ret
+        endif
 pwd_l:                          ; a later opl_init
         if V9_TESTID
         ld a,c
@@ -164,8 +170,12 @@ pwd6:   ld a,(pw_wt)
         set 6,(hl)              ; the boot's OPL4 unproven, its proof passed now: working (pw_sec)
 pwd_x:
         endif
+        if V9K * V9_TESTID
+        jp mn_init              ; (MN1) the monitor's INIT line (msx/opl4/pwmon.asm); A = C
+        else
         ld a,c
         ret
+        endif
 
 pwd_cw:                         ; (the main thread's review) the watch's: pwd_clr without 105h, so that a chip that plays
         xor a                   ; while its proof fails (no timer seen) keeps its NEW and NEW2 (no click, no note lost each
@@ -246,7 +256,13 @@ pwp_r:  ld de,0460h
         ei
         ret
 
-x_pw_tick:                      ; (opl_tick, pw_wt nonzero) the watch
+x_pw_tick:                      ; (opl_tick, pw_wt nonzero; MN1: every opl_tick in the V9990 edition's test builds) the watch
+        if V9K * V9_TESTID
+        call mn_tick            ; (MN1) the monitor (msx/opl4/pwmon.asm), then the watch only when armed
+        ld a,(pw_wt)
+        or a
+        ret z
+        endif
         ld hl,pw_wt
         dec (hl)
         ret nz

@@ -45,6 +45,8 @@ VB_FILVRM: equ 0056h            ; (the BIOS: BC bytes A from VRAM HL)
 VB_TXTNAM: equ 0F3B3h           ; (the BIOS: SCREEN 0's name table)
 VB_MSXVER: equ 002Dh            ; (TR1: the main BIOS's MSX version: 0 MSX1, 1 MSX2, 2 MSX2+, 3 turbo R)
 VB_CHGCLR: equ 0062h            ; (TR1: the BIOS: R#7 from FORCLR and BAKCLR in SCREEN 0)
+VB_LDIRVM: equ 005Ch            ; (MN1: the BIOS: BC bytes from HL to VRAM DE)
+VB_WRTVRM: equ 004Dh            ; (MN1: the BIOS: A to VRAM HL)
 VB_RG9SAV: equ 0FFE8h           ; (the BIOS's copy of R#9)            ; "V9" once the renderer is in page 0 (survives restart's clear of C000h-F37Fh)
 
 v9b_ram0:                       ; page 0 to the RAM's slot (3-x, the subslot page 3's) on segment V9_SEG: A = A8h's
@@ -174,8 +176,35 @@ vb_found:
         ld bc,3*40
         ld a,' '
         call VB_FILVRM
+        if V9_TESTID            ; (MN1) a test build: the OPL4 monitor's labels (msx/opl4/pwmon.asm writes the values
+        ld hl,s_mon             ;   during the game), the log's line and the start-ups' count 0
+mnb1:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        inc a
+        jr z,mnb2
+        ld c,(hl)
+        inc hl
+        ld b,0
+        push hl
+        push bc
+        call VB_LDIRVM
+        pop bc
+        pop hl
+        add hl,bc
+        jr mnb1
+mnb2:   xor a
+        ld hl,0700h             ; (pwmon.asm's MN_PTR, MN_CNT)
+        call VB_WRTVRM
+        xor a
+        ld hl,0701h
+        call VB_WRTVRM
+        else
         ld hl,s_v9k
         call vb_str
+        endif
         in a,(0E7h)             ; (TM2B) about two seconds by the turbo R's system timer: 2,000 steps of its count's
         ld c,a                  ; high byte (E7h, 1.0 ms each), and 32 x 65,536 polls at most (over 3.5 s on the R800)
         ld de,2000              ; should it stand still. The wait by P#5's VR (120 V9990 frames, 65,536 polls each at
@@ -2316,6 +2345,47 @@ s_ntr:  db "ROBOCOP V9990 EDITION",13,10,13,10       ; (TR1) anything but a turb
         db 030h+V9_TESTID-V9_TESTID/10*10,13,10
         endif
         db 0
+        if V9_TESTID            ; (MN1) the OPL4 monitor's labels: each its VRAM address (TEXT1's name table at 0, 40 a
+s_mon:  dw 2*40                 ;   row), its length, its text; FFFFh ends (msx/opl4/pwmon.asm's fields: values at columns
+        db mnl0e-mnl0             ;   5, 18 and 31, 3 columns each; rows 0-1 blank, as at 212 lines rows 25-26 show them)
+mnl0:    db "ROBOCOP V9K TEST"
+        db 030h+V9_TESTID/10, 030h+V9_TESTID-V9_TESTID/10*10
+        db " OPL4 MONITOR"
+mnl0e:   dw 3*40
+        db mnl1e-mnl1
+mnl1:    db "GAME ON THE V9990 OUTPUT CLOCK"
+mnl1e:   dw 4*40
+        db mnl2e-mnl2
+mnl2:    db "CHIP 02 F8 F9 C4  WR RD FX"
+mnl2e:   dw 6*40
+        db mnl3e-mnl3
+mnl3:    db "PLAY ON TU PL FD  FT LV BX BT"
+mnl3e:   dw 8*40
+        db mnl4e-mnl4
+mnl4:    db "KEY"
+mnl4e:   dw 9*40
+        db mnl5e-mnl5
+mnl5:    db "TL"
+mnl5e:   dw 10*40
+        db mnl6e-mnl6
+mnl6:    db "POS"
+mnl6e:   dw 11*40
+        db mnl7e-mnl7
+mnl7:    db "SLOT TN FN OC TL  KY LF AR DL  RR AM CT"
+mnl7e:   dw 12*40
+        db 2
+        db "S0"
+        dw 13*40
+        db 2
+        db "S1"
+        dw 14*40
+        db 2
+        db "S2"
+        dw 15*40
+        db 2
+        db "S3"
+        dw 0FFFFh
+        endif
 s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-bit name index wraps, rows 25-26
         if V9_TESTID            ; show indices 0-55 again. (K3r) The test ROM's number from V9_TESTID (msx/equ.inc), none
         db "ROBOCOP V9K TEST"   ; in a release (V9_TESTID 0)

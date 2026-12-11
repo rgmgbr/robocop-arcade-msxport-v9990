@@ -462,12 +462,18 @@ or1:
 
 ; --- the VBL (snd_tick) ----------------------------------------------------------------------------
 opl_tick:
+        if V9K * V9_TESTID      ; (MN1) the V9990 edition's test builds: every tick, for the OPL4 monitor on the turbo R's
+        ld a,FAR16_BANK         ;   own screen (msx/opl4/pwmon.asm mn_tick; x_pw_tick then runs the watch when armed)
+        ld hl,pww16
+        call fx_far
+        else
         ld a,(pw_wt)            ; (PW1) the watch of an OPL4 kept without its proof (msx/opl4/pwdet.asm x_pw_tick; FAR16
         or a                    ;   at A000h meanwhile, the music's bank mapped again by its next seek)
         jr z,ot0
         ld a,FAR16_BANK
         ld hl,pww16
         call fx_far
+        endif
 ot0:
         ld a,(mus_q)
         or a

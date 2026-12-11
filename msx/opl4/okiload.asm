@@ -123,6 +123,10 @@ okl_ok:
         ei
 okl_x:
         ld de,0210h             ; the memory's access off (the headers' place kept)
+        if V9K * V9_TESTID
+        call okl_wr
+        jp mn_load              ; (MN1) the monitor's LOAD line (msx/opl4/pwmon.asm)
+        endif
 okl_wr:                         ; the wave part's register D = E (BC, DE, HL kept)
         call okl_bz
         ld a,d

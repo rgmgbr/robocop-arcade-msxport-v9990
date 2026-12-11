@@ -463,6 +463,9 @@ gbc_no:
 
         include "opl4/okiload.asm" ; (S1c) x_ok_load: the OKI's phrases into an OPL4's wave RAM (j_okl16)
         include "opl4/pwdet.asm" ; (PW1) x_pw_det, x_pw_tick: the OPL4's detection in attempts and its watch (j_pwd16, j_pww16)
+        if V9K * V9_TESTID
+        include "opl4/pwmon.asm" ; (MN1) the V9990 edition's test builds: the OPL4 monitor on the turbo R's own screen
+        endif
         if $ > 0B800h
         error "msx/far16.asm: code at B800h on (the MSX Pico+ rule: x_ok_load runs with bank 3Fh at 9000h)"
         endif
