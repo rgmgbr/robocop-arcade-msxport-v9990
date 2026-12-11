@@ -4887,3 +4887,66 @@ Inferred (not shown):
   - F8h, F9h and 02h during play.
 - **Open, for the user's decision:** a test build whose black box watches the chip during play and shows it on the
   HUD, with a recovery when the chip stops taking writes.
+
+## MN1 (2026-12-11): test ROM 38, the OPL4 monitor on the turbo R's own screen
+The user's idea (2026-12-11): show the measurements on the turbo R's own video output, not on the V9990's HUD. The V9958
+keeps the boot's TEXT1 screen and nothing else writes it after the boot (tests/test_v9quiet.py), so its rows 2-24 hold
+the monitor: msx/opl4/pwmon.asm in FAR16, assembled only in the V9990 edition's test builds (V9K and V9_TESTID nonzero);
+msx/v9k/v9boot.asm writes its labels at power-on.
+- **What it shows:**
+  - CHIP: 02h, F8h, F9h and the status read back; the write test (slot 23's 37h, a slot never keyed on: the value
+    written, the value read back); op_fix.
+  - PLAY: opl_on, op_tune, op_on, op_fade; op_fdt, op_lvl, the black box (pw_bk), the boot's attempts (pw_boot).
+  - KEY and TL: channels 0-8's B0h value and carrier TL as the player wrote them (the FM part cannot be read back).
+  - POS: channel 0's stream position and op_acc.
+  - S0-S3: the OKI slots' registers read back (TN, FN, OC, TL; KY, LF, AR, DL; RR, AM) and ok_cnt.
+  - The log, nine lines (the newest marked ">", wrapping), each with the RTC's time:
+    - INIT: each snd_init's detection (the outcome, PD_N, PD_K, op_fix, pw_bk, pw_wt, the count since power-on);
+    - LOAD: x_ok_load's end (opl_on, pw_bk, op_fix, then 02h, F8h, F9h read back);
+    - TUNE: a request in mus_q (it, op_tune, op_on, op_fade);
+    - PHRS: a phrase's start (the slot; its TN, TL, KY, AR, DL, RR once LD clears; the status);
+    - FIX!: op_fix set (the status);
+    - WRIT: the write test failed (written, read, the status);
+    - REGS: 02h, F8h or F9h off their values (the three, opl_on).
+- **Its writes to the OPL4:** slot 23's 37h only. No timer proof: its 235 us with the interrupts off would delay the
+  V9990's bands. Each V9958 access sequence runs with the interrupts off, at most 7 accesses (56 us).
+- **Its RAM:** six bytes of release 1.0.0's music player, unused with an OPL (SNDR+7 to +10, +12, +13). The log's next
+  line and the start-ups' count are in the V9958's VRAM (0700h, 0701h).
+- **Repairs nothing:** no recovery and no op_fix change, so the fault shows as in test ROM 37.
+
+Shown (openMSX, FS-A1GT + gfx9000 + moonsound):
+- **The screen** (tools/v9k/mn1/mnrun.tcl, mntxt.py), from a power-on, no key for 60 s, START at 60 s, RoboCop's death
+  forced at 90 s; seed 7 and none:
+  - INIT at the boot (02 01 00 00 80 00 01), LOAD 2 s later (16 80 00 30 36 00);
+  - the attract's TUNE 05 and its phrases on slot 3 (AR F0: the header loaded);
+  - after START, two INIT and LOAD pairs in one second (counts 2 and 3: two snd_inits), TUNE 01, the street's
+    phrases on slot 0;
+  - the death's cry: PHRS 03 80;
+  - CHIP 30 36 00 00 throughout; the write test's values equal; FX 00.
+- **FZ2's walk against test ROM 37** (200 s, seed 41; pw1_work's harness):
+  - the requests, effects and tunes (603), the driver's takes (21) and the wavetable's commands (508) are equal in
+    order;
+  - the FM streams are equal but where the pace moved a tune's segment boundary (124 registers a prefix, 4 other; test
+    ROMs 36 and 37 had 10 other);
+  - ioch: the same;
+  - paltime: 639 writes in the drawn area against 633, all the known start-up fault BPD_DE+356 at 7.43 s; the bands
+    at most 2 lines late in both (434 bursts 2 lines late against 407).
+- **The pace:** each 1595-tick play takes 0.44-0.46 % longer than test ROM 37's (+0.29 s).
+- **The cost** (tools/v9k/mn1/mncost.tcl: opl_tick's FAR16 call to its return, interrupts meanwhile included). The
+  code runs from the cartridge's ROM, where the R800 is slow.
+  - First build (a phrase's check every tick, a field every 4 ticks): 131 us a tick (median), 1.4-2.0 % of the
+    R800, the pace 0.6 % slower.
+  - Final build (the check only while a phrase plays or just ended, a field every 8 ticks: all of them in 3.6 s):
+    62 us, 0.8-1.2 %.
+- make test passes (190 tests, 18 skipped), from the fresh clone too.
+
+Inferred (not shown):
+- The monitor's reads go through the same BUSY polling and waits as the game's own; on a real chip they could still
+  change its timing a little.
+- A V9990 board that shows both pictures on one output (a Video9000 type) may hide the monitor; the testers' page asks
+  for the turbo R's own connector.
+
+**Test ROM 38:** 5aa6436fa19323a7e84f690244d23b5ed10182eab0ecfcb77bd79f2594fe2aa3 (branch mn1 at b25b877, make rom
+TAG=38 from a fresh clone, the same as the work clone's; make test), with its notes, the testers' page (how to see
+and film the monitor) and the openMSX script (robocop_monitor, robocop_game), from tools/v9k/mn1/mknotes38.py over
+test ROM 37's as sent, in build/msx; the runs' summaries in build/archive/mn1. Sent to the user, not published.
