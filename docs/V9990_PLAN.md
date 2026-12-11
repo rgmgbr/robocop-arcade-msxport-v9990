@@ -4950,3 +4950,6 @@ Inferred (not shown):
 TAG=38 from a fresh clone, the same as the work clone's; make test), with its notes, the testers' page (how to see
 and film the monitor) and the openMSX script (robocop_monitor, robocop_game), from tools/v9k/mn1/mknotes38.py over
 test ROM 37's as sent, in build/msx; the runs' summaries in build/archive/mn1. Sent to the user, not published.
+- **Published:** test ROM 38 as the pre-release test-38 (2026-12-11, the user's order), with its notes, the
+  testers' page and the openMSX script. The pages of test-37 and test-36 point to it; probe-5b's and probe-4's say
+  they are not needed for it.
