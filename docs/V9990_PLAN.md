@@ -4953,3 +4953,48 @@ test ROM 37's as sent, in build/msx; the runs' summaries in build/archive/mn1. S
 - **Published:** test ROM 38 as the pre-release test-38 (2026-12-11, the user's order), with its notes, the
   testers' page and the openMSX script. The pages of test-37 and test-36 point to it; probe-5b's and probe-4's say
   they are not needed for it.
+
+## Test ROM 38 on a real turbo R with a real OPL4 (2026-12-11, a tester's video through the user)
+
+The video (5:00; build/archive/t38real with its pictures and scripts): the monitor on the turbo R's own screen, filmed
+on a TV, the room's sound; the game's picture not filmed. The user: the sound stopped after RoboCop's death, at 4:14.
+
+Shown (the monitor read frame by frame; the room's sound measured: tools in t38real/tools, floor.txt):
+- **Three games** by the monitor's clock: game 1 from 19:23:06 to map 1's end (MQ_STOP at 19:24:46), the front,
+  game 2 from 19:25:49 to its game over (19:27:01-03), the front, game 3 from 19:27:26. The video's 4:10.5 is
+  19:27:02 (the cry, below).
+- **Every start-up** in the video (INIT 06 to 0F): the OPL4 at the first attempt, no failure, the proof passed
+  (pw_wt 0), op_fix 0, the black box 80; every LOAD 42 80 00 30 36 00 (the phrases kept, the signature right).
+- **In every frame read** (19:22:52 to 19:27:50): CHIP 30 36 00 00, the write test's two values equal, FX 00; no
+  FIX!, WRIT or REGS line.
+- **The sound worked** from the video's start (the story's tune 3 at 0:01-0:11: its notes in the spectrogram)
+  through game 1, the front (tune 5 by 2:12, the "ROBOCOP" voice at 2:19) and game 2.
+- **The game over:** the fade (TUNE FE at 19:27:01), the cry ($3E, PHRS 03 80 at 19:27:02, heard at 4:10.5), the
+  fade's end and the continue's tune (TUNE 04 at 19:27:03). From 4:11.0 the room's floor (the phone's gate, about
+  -81 dB): no OPL4 sound till 4:36.
+- **Within the silence:**
+  - two start-ups as above (INIT 0C and 0D, 19:27:09-10);
+  - TUNE 05, then at once TUNE 03 (the story: heard at 0:01-0:11, now at the floor);
+  - the player playing: at 19:27:06 tune 4, keys on in 8 channels, carrier TLs 03h-17h, fade 0, level 0A; at
+    19:27:13 tune 3, keys on, its position moving;
+  - short sounds: the story's typing clicks and two upward sweeps (4:13, 4:33).
+- **The end of the silence:** MQ_STOP at 19:27:20, two start-ups (0E, 0F at 19:27:22-23), TUNE 01 at 19:27:26, the
+  street's phrases from 19:27:27 ($48, then $3F with them at 19:27:29). The sound is back from 4:37: the floor at -38 to
+  -59 dB as in game 1, and game 3's first 10 s match game 1's at 256.9 s (the start-ups are 257 s apart).
+- **The phrases' TN** (their TL as build/conv/oki_tab.txt): 80 $3E, 81 $3F, 83 $41, 85 $43, 87 $45, 88 $46, 8A $48,
+  8B $49, 8C $4A, 8E $4C.
+
+Inferred (not shown):
+- The short sounds within the silence are the SCC's and the PSG's (their shapes); the OPL4's sound was cut, theirs
+  was not.
+- During the silence the chip took every access, kept every register that can be read right, and passed two complete
+  start-ups (every register of both parts written again); the silence went on. So it is not the chip's state as the
+  program sets it: not a lost write, a stuck BUSY, a lost wave RAM, the mix registers or the player.
+- What no program can read is left: the FM's sound as it leaves the synthesis, and everything after the chip (its DAC,
+  the cartridge's output, the room's audio chain).
+- The pattern is that of an auto-mute or a noise gate. The sound was cut at a moment of near silence (the fade's
+  end) and came back with loud voices (test ROM 37: the cry; test ROM 38: the street's start). In test ROM 37 the
+  OPL4 was silent from the power-on until the cry.
+- Not proven: the tester's set-up is unknown (the OPL4 cartridge's model, how its sound reaches the speakers).
+- Asked through the user: the cartridge and its audio path. One check settles it: headphones at the cartridge's own
+  jack while the speakers are silent.
