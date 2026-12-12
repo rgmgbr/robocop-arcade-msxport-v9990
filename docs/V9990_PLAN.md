@@ -5227,3 +5227,66 @@ Report: build/archive/cr2/cr2.md. Branch cr2 from main 376bb39.
   (tiles); idle 110 s from a power-on: IM 2 throughout. T 29.85 pictures a second at 32-46 s (29.85).
 - **Not done:** record 48 (a field gunman, queue 2) still never comes: its head's prediction 15 on line 4 (the HUD's 7,
   its room 2, the live gunmen's 6); a proven smaller room on the HUD's lines (the brief's step 3) is the next step.
+
+## CR3 (2026-12-12): three street walkers at once, the exact worst case and the gate's accounting; the dead in layer A (a study)
+
+Branch cr3 (clone SP/v9k/cr3, from b1d17cf; not pushed): tools/v9k/cr3 and this section; no product code changed. Runs:
+SP/v9k/cr3_runs. Report: build/archive/cr3/cr3.md; previews (x3, arcade-derived, not committed): build/archive/cr3/previews.
+Inputs: CR1's runs (test ROM 39's code: C_PG, C_PS, C_SP; its lab: A_L1; MAME on L1's keys), MAME's opening on L1's keys,
+REA (Ghidra) on maincpu.bin. No openMSX run (CR2 held both lanes).
+
+### The worst case on the walkers' lines
+- **V:** map 1's street is one line: world y 479 = window line 187 always (cam_y 256 on a one-page map, camyw = cam_y + 36).
+  The walkers' cells make a band, dy -15..+13.
+- **V (tools/v9k/cr3/cr3_frames.py, mkv9game's own cells):** the 4 a line on dy -15..0 is the lying frame alone ($2B 8,
+  $01 12, $1D 12, the death scripts' last poses; $2B and $01 share it). Living frames 2 a line at most but $01's 6 (3 on
+  -37..-34); the dying poses $2B 7 and $01 11 put 3 on -13..0, $1D 11 3 on -31..-16.
+- **V, the other contributors' bounds:** RoboCop's room (cr1-robo) 3 on dy -15..-14, 2 on -13..+9, 5 on -32..-22; his
+  shots 3 and never below dy -26 (NSHOTS, muzzle -64..-44, +11 crouched); props 0 for the characters (rule (c) takes a
+  class-2 object out of a line over 16; back after HY_HOLD 12 pictures with room); the motorcycle 5-6; a gunman fallen on
+  the street 2; ED-209 fills its legs' lines; the HUD's bottom group 5 (7 at times) from line 196 (dy +9). Bullets have no
+  bound a line in the code (20 in flight).
+- **V (MAME, L1's keys, tools/v9k/cr3/cr3_mame.py):** projectiles on one line: the lying band (world 464-479) 3 at most,
+  the walkers' body band 6; one shooter's burst 4 on a line. Muzzles from the shooter's y: $01 -48 across, -25 falling 45
+  degrees, -10 down, +2 crouched across; $02 +7/+10 falling 45 degrees, +19/+22 down. Map 1's $01 and $02 carry pistols
+  and submachine guns (+$1E 1, 2).
+- **V:** CR1's pictures with three walkers: at most 14 a line (the opening: three $2B lying, 12, and RoboCop 2).
+- **V (from the bounds):** three walkers of the worst mix with RoboCop and his shots: 15 on dy -15..-14, 14 on -13..0, 16
+  on -37..-34 and -31..-26: **three are guaranteed while nothing else reaches their lines**; one bullet or spark, the
+  motorcycle, an explosion or a fallen gunman there breaks it. Four: 18-19 on the lying band, never with the dead as
+  sprites.
+
+### The accounting (for the build after CR2's merge; cr3.md A2)
+- In gg_go, `g_lines` and `g_satsub` give way to: the HUD's entries (g_hud), RoboCop's room (cr1-robo's g_robo), his
+  shots (3 above his y - 26), every bullet in flight with the lines it will cross (eb_tab; a falling one to the street + 16,
+  its spark), each shooter's bullets to come as part of its room (new V9_BULT: a $01 4 or 1 by its gun on dy -56..+9, a
+  gunman 2 or 1 from its muzzle down to the street), the explosion now and 3 a line on each crate on the window; props
+  nothing ((c)); G_MARGIN_W = G_MARGIN = 0. The opening and ED-209's tests as now.
+- **I, cost:** about 40-60 band adds in place of the 128-line walk; +0.5 to +1.5 ms on the gate's 6-8 ms a picture (CR1's
+  g_robo alone: +0.6 to +1.3).
+
+### The replay (tools/v9k/cr3/cr3_replay.py on CR1's cr1_parts.txt and k4m_pics.txt)
+- **V, L1's first pass (ticks 1-713),** each live $01 at 4 on dy -56..+9, each gunman at 2 below it: 78 of 997 refusals
+  come in; 6 heads earlier by 231 ticks (before the cross street 144, the cross street 87); the window's mean at most
+  2.01 -> 2.50 before the cross street (MAME 3.76), 5.00 -> 5.24 on it (6.33), all 3.99 -> 4.31 (5.43). It also holds 5
+  of the 11 heads margin 6 let in (a burst's worst case did not fit). PG's run: 154 of 2,796, ten $2B by 307 ticks, all
+  before the cross street.
+- **V:** without the shooters' reserve, 943 of PG's refusals would come in: not safe (a burst puts 4 on a line).
+- **Not shown by a replay:** the cascade, the safety (only the built ROM's runs), the bullets' paths, pistol or submachine
+  gun per $01, the pace.
+
+### The dead in layer A
+- **V (REA):** death_scripts $4FB8: $2B poses 6, 7, 8 for 2, 6, 17 ticks; $01 10, 11, 12 the same; $1D 9-12 for 6, 6, 6,
+  17; $02 3, 4, 5 for 11, 17, 17. obj_step6 ($4DAA) holds the first pose while in the air; the last pose sets +$30 2, and
+  at its count 8 bit 0 (MXC06's flash bit: drawn every other video frame, 28.7 Hz) for its last 9 ticks.
+- **V (MAME):** a $2B or $01: 23 ticks flung up (to y 424) and back, then poses 7 and 8 still at y 479 for 6 and 17 ticks,
+  removed 46 ticks after the kill; $1D 56. Bodies lying still at once: 4 at most (9 ticks). The port draws the dead
+  steadily (msx/enemies.asm en_death, the user's decision of 2026-11-08).
+- **V (tools/v9k/cr3/cr3_colours.py):** in all three scenes' layer-A banks no colour of a lying picture is exact; dE mean
+  10.8-15.4, 26-53 % of the pixels over 15, 2-3 hue breaks; the tan skin goes dark brown (the user's rule). Only 2-6
+  entries a scene may change (K4c), too few for a body's 13-14 colours.
+- **V:** a body covers 16-18 of layer A's patterns (the lying band's two 8-aligned rows); four bodies 72.
+- **I:** 2-3 ms of the R800 to draw a body in (K4c's canvas path), 0.05 ms to restore; layer A sits under every sprite,
+  so the body stays behind the living and over the street. K4c's canvas crashed at its first scene change (never found).
+- **V (rooms):** with the dead in layer A the lying band takes 2-3 a walker: four fit (14 and 16), five do not; the replay
+  gains 7 heads by 335 ticks instead of 6 by 231 on L1's first pass.
