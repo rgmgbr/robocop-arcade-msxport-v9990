@@ -10,6 +10,18 @@ edition, including the two workspace rules the user set aside for it.
   its code is release 1.0.0's, tag v1.0.0 = 2e1c152 there). Plan and steps: `docs/V9990_PLAN.md`.
 - The docs inherited from the fork point (RELEASE_v1.0.0.md, FULL_PORT_PLAN.md, HANDOFF.md, ITCHIO.md, ...)
   describe the MSX2 edition: they are its history, not this edition's state.
+- **Map 1 is finished** (the user, 2026-12-12, on test ROM 42: "ficou excelente, muito próximo! podemos dar como
+  encerrado o mapa 1 finalmente!"). Its standard is the bar for every later map:
+  - the pictures as the arcade's, with the colours nearest the arcade;
+  - the HUD at the arcade's places;
+  - every enemy the arcade shows, none left out, never over 16 sprites a line, no flicker;
+  - the arcade's timing and sound;
+  - the round's change and the front;
+  - a test ROM checked on every course, validated by the user.
+- **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
+  - A later map is never surveyed, planned or built before the current one is finished.
+  - Speed comes from more work on the current map only.
+  - Map 2 (the arcade's round 2) is the current map.
 
 ## The user's decisions (2026-11-30)
 - **The target: an MSX turbo R (its R800) with a V9990 at I/O 60h-6Fh, and nothing else.** No MSX2 or
