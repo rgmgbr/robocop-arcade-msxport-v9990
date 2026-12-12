@@ -128,7 +128,7 @@ ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py
            "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
            "OPL_BAL", "OP_LVL", "OPL_UP",             # (LV1, FX1: msx/equ.inc: the OPL4's music at the chip's level; OPL_UP 0 with OPL_BAL 1)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
-    "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
+    "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "CR2W", "CR2T", "CR2V", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
     "BN_BG", "GUN0_X",                                 # (F6: the bonus's screen first in its blob, the gun's atlas x)
     "STZ_0", "BPZ_0", "ENZ_0", "BN_TAB", "BN_BOX",     # (R6, tools/zxpics.py: a packed blob's first stream; BON's tables
@@ -625,6 +625,19 @@ def main(argv: list[str]) -> int:
         return 2
     if rbv:
         print("RBV 1: map 5's dome robots' logic, not drawn (a lab build)", file=sys.stderr)
+    cr2w = int(os.environ.get("CR2W", "1"))     # (CR2) map 1's street backlog at the camera's end (docs/V9990_PLAN.md,
+    cr2n = int(os.environ.get("CR2N", "2"))     # CR2): 1 the product's since test ROM 41 (the user's way A): ED-209 waits
+                                                # (0 test ROM 40's code, byte-equal; 2 and 3 CR2's lab builds)
+    cr2t = int(os.environ.get("CR2T", "90"))    # (CR2W 3) a hold's most ticks (0: none), then the camera moves on
+    cr2v = int(os.environ.get("CR2V", "1"))     # 1: the backlog lasts while a street walker is on the window; 0: its
+    if cr2v not in (0, 1):                      # queue and those apart only
+        print("CR2V must be 0 or 1", file=sys.stderr)
+        return 2
+    if cr2w not in (0, 1, 2, 3) or not 1 <= cr2n <= 7 or not 0 <= cr2t <= 255:  # for it; 2 it comes after ED-209; 3 the
+        print("CR2W must be 0-3, CR2N 1-7, CR2T 0-255", file=sys.stderr)  # scroll waits while CR2N or more street records
+        return 2                                # wait (CR2T ticks at most a hold, till fewer wait), then as 1
+    if cr2w != 1:
+        print(f"CR2W {cr2w} CR2N {cr2n} CR2T {cr2t} CR2V {cr2v}: map 1's street backlog (a lab build)", file=sys.stderr)
     ffslots = int(os.environ.get("FF_SLOTS", "24"))  # (M6b3, M6_ON 1) the fixed fighters' stream's slots (msx/ram.inc
     if not 13 <= ffslots <= 50:                 # FF_S): 18, map 6's peak of 17 on the climb (m6b1.md) and one more
         print("FF_SLOTS must be 13-50", file=sys.stderr)
@@ -1213,6 +1226,10 @@ def main(argv: list[str]) -> int:
         f"CROWDS:     equ {crowds}",
         f"THUG100:    equ {thug100}",
         f"RBV:        equ {rbv}",
+        f"CR2W:       equ {cr2w}",
+        f"CR2N:       equ {cr2n}",
+        f"CR2T:       equ {cr2t}",
+        f"CR2V:       equ {cr2v}",
         *([f"FF_SLOTS:   equ {ffslots}"] if any(n == 6 for n, _ in maps) else []),   # (M6b3) the fighters' stream
         f"CAD_MAX:    equ {cad[0]}",
         f"CAD_ADAPT:  equ {cad[1]}",

@@ -591,6 +591,17 @@ camera_decide:
         ld a,(st_flags)         ; (the vertical maps: both axes with the arcade's locks, far)
         rrca
         jp c,camv_dec_w
+        if CR2W == 3
+        ld a,FAR24_BANK         ; (CR2, a lab build) the scroll waits while CR2N or more of map 1's street records wait
+        ld hl,g_scwf            ; (msx/v9k/v9gate.asm v9g_scw); RoboCop walks on to the view's edge (r_clamp)
+        call fx_far
+        jr nc,cd_go
+        xor a
+        ld (cam_rem),a
+        ld (cam_step),a
+        ret
+cd_go:
+        endif
         ld a,(cam_rem)
         or a
         jr nz,cd_step
