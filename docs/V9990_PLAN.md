@@ -5082,3 +5082,29 @@ not published.
   (printed p. 21, PDF p. 24; p. 12, PDF p. 15): after a reset F8h is -9 dB and F9h 0 dB "to balance the FM sound and PCM
   volume", so test ROM 39's mix is the chip's own default. Offered to the user: the voices compressed (louder without
   passing full scale; their timbre changes a little), previews first.
+- **Corrected (2026-12-12, the user's question on the window's sound):** "not by levels" holds only for the loudest
+  sounds. The other effects play under the SCC's full (the shutter $30 at volume 3 of 15, eleven effects at 2), and the
+  quieter phrases' TL goes up to 7.5 dB ($41, $4A): those can come up. FX1, below.
+
+## FX1: with an OPL4 the effects and the OKI's phrases up by the music's rise (test ROM 40, 2026-12-12)
+- **The user (2026-12-12):** "com relacao aos efeitos, por que nao podemos subir mais? por exemplo o efeito de janela se
+  abrindo no inicio mal da para escutar agora depois desse ajuste", then "as vozes do robocop e do ed-209 tambem sobem?"
+- **The change**, only with an OPL4 (opl_on's bits 1-0 = 2; bits 6-2 hold its wave RAM, so the test masks them).
+  msx/equ.inc OPL_UP = 22 x (1 - OPL_BAL) steps of 0.75 dB, 16.5 dB: the music's rise in test ROM 39.
+  - **An effect's SCC volume** goes through msx/sound.asm fx_up (x 10^(16.5/20), 15 at most) at pq_take, the only
+    writer of PS_VOL. 1 becomes 7 ($28), 2 becomes 13 (eleven effects), 3 to 6 become 15 (nine: $11, $12, $13, $14,
+    $16, $20, $24, $2F, $30). The shutter $30 rises 3 → 15, +14.0 dB. His shots ($04, $07, $09, $18) were at 15.
+  - **An OKI phrase's TL** is lowered by OPL_UP, floored at 0 (msx/opl4/oki.asm okc1), so every phrase plays at TL 0.
+    The rises: $41 and $4A 7.5 dB; $43 4.5; $42, $46 and $48 3.8; $45 and $49 3.0; $3E, $3F and $47 0.8. The others
+    were at 0.
+  - **Without an OPL4** (none, or an OPL3's FM only) nothing changes.
+- **Inference:** where they are not capped, the effects come back to test ROM 38's balance against the music. The capped
+  ones come back less, and the phrases at most 7.5 dB, so they stay under the arcade's balance against the music: one
+  SCC voice at full and TL 0 are the ceilings. Among the effects the quieter come close to the loudest: the enemies'
+  shots $0A, $0F and $10 at 13, against his at 15.
+- **Verified (2026-12-12):** make rom TAG=40 and make test (190 OK, 18 skipped) on branch fx1 and in a fresh clone of it,
+  the same ROM, SHA-256 870c9259effc40883722e3c82b688cd96c17a63ef159aab2d1cd0baa587a75fe; sent to the user with its
+  notes (tools/v9k/fx1/mknotes40.py over test ROM 39's as sent). pq_take's B and C (now the volume's index) are dead
+  after it: its one way in is pcm_req's tail from x_pcm_vbl's queue loop, which reloads them; SCCFX_ON is 0 in this
+  edition, so every SCC effect's volume goes through PS_VOL. The openMSX check (the volumes and the TL writes logged,
+  test ROM 39 against 40, with and without the MoonSound) waits for a lane.
