@@ -128,7 +128,7 @@ ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py
            "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
            "OPL_BAL", "OP_LVL", "OPL_UP",             # (LV1, FX1: msx/equ.inc: the OPL4's music at the chip's level; OPL_UP 0 with OPL_BAL 1)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
-    "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "CR2W", "CR2T", "CR2V", "CR5F", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
+    "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "CR2W", "CR2T", "CR2V", "CR5F", "CR6F", "CR6W", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
     "BN_BG", "GUN0_X",                                 # (F6: the bonus's screen first in its blob, the gun's atlas x)
     "STZ_0", "BPZ_0", "ENZ_0", "BN_TAB", "BN_BOX",     # (R6, tools/zxpics.py: a packed blob's first stream; BON's tables
@@ -644,6 +644,18 @@ def main(argv: list[str]) -> int:
         return 2
     if cr5f != 1:
         print(f"CR5F {cr5f}: ED-209's hold without the field queue (test ROM 42's code, a lab build)", file=sys.stderr)
+    cr6f = int(os.environ.get("CR6F", "1"))     # (CR6) 1 the product's since test ROM 44 (the user's option 3, 2026-12-12):
+    if cr6f not in (0, 1):                      # ED-209's hold no longer waits for the field slots' queue (map 1's record
+        print("CR6F must be 0 or 1", file=sys.stderr)  # 48 comes during its fight, as in the arcade); 0 test ROM 43's code
+        return 2
+    if cr6f != 1:
+        print(f"CR6F {cr6f}: ED-209 waits for the field queue too (test ROM 43's code, a lab build)", file=sys.stderr)
+    cr6w = int(os.environ.get("CR6W", "0"))     # (CR6, a lab build) 1: in ED-209's fight the field slots' queue's head
+    if cr6w not in (0, 1):                      # (map 1's record 48) is gated with ED-209 by its last picture, as test
+        print("CR6W must be 0 or 1", file=sys.stderr)  # ROM 41's gate counts everything else (not proven: no exact room
+        return 2                                # exists there, build/archive/cr6/cr6.md); 0 the product's
+    if cr6w:
+        print("CR6W 1: record 48 gated in ED-209's fight by its last picture (a lab build)", file=sys.stderr)
     ffslots = int(os.environ.get("FF_SLOTS", "24"))  # (M6b3, M6_ON 1) the fixed fighters' stream's slots (msx/ram.inc
     if not 13 <= ffslots <= 50:                 # FF_S): 18, map 6's peak of 17 on the climb (m6b1.md) and one more
         print("FF_SLOTS must be 13-50", file=sys.stderr)
@@ -1237,6 +1249,8 @@ def main(argv: list[str]) -> int:
         f"CR2T:       equ {cr2t}",
         f"CR2V:       equ {cr2v}",
         f"CR5F:       equ {cr5f}",
+        f"CR6F:       equ {cr6f}",
+        f"CR6W:       equ {cr6w}",
         *([f"FF_SLOTS:   equ {ffslots}"] if any(n == 6 for n, _ in maps) else []),   # (M6b3) the fighters' stream
         f"CAD_MAX:    equ {cad[0]}",
         f"CAD_ADAPT:  equ {cad[1]}",
