@@ -346,10 +346,15 @@ comma := ,
 # low 6 bits are 3Fh, so one that would straddle bank 191 or 255 starts past it and leaves a hole): blobs of 5
 # banks or fewer go before any blob that would straddle 191 or 255. TK27 (2) and VAN27 (3) fill 186-190, which BK27
 # left empty when it came first; the far banks go last
-M27BLOBS = --m27 $(M27MAPS) --blobhi SPD=$(M27)/robocop_delta.bin --blobhi FL27=$(M27)/field_z.bin \
-		--blobhi FL28=$(M27)/field8_z.bin --blobhi BM27=$(M27)/boom.bin --blobhi GN27=$(M27)/gren.bin \
-		--blobhi TK27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/taker.bin) --blobhi VAN27=$(M27)/van.bin \
-		--blobhi DF27=$(M27)/drum.bin --blobhi BK27=$(M27)/bike.bin --blobhi BS4=$(M27)/boss4.bin \
+# (m2a) The V9990 edition (V9K_ROM=1) leaves out every MSX2-only picture of maps 1-2 and maps 2-7's set: VAN27, DF27,
+# BK27, FL27, FL28, BM27, GN27, SPD (RoboCop's maps 2-7 delta: spr_hb stays SPR_BANK, tools/mkrom.py), and map 1's FLD,
+# BM and GN, as "@" stubs (NAME_BANK 1, the .inc kept); their readers are gated with V9K, tools/stublint.py checks it.
+# Map 1's BIKE and ED stay: the motorcycle's set loads and slab jobs (msx/bikevdp.asm) time ED-209's arrival (msx/ed209.asm
+# et_w0 waits for no job left), and el_line still maps ED in that arrival (build/archive/m2a/m2a.md)
+M27BLOBS = --m27 $(M27MAPS) --blobhi SPD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/robocop_delta.bin) --blobhi FL27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/field_z.bin) \
+		--blobhi FL28=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/field8_z.bin) --blobhi BM27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boom.bin) --blobhi GN27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/gren.bin) \
+		--blobhi TK27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/taker.bin) --blobhi VAN27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/van.bin) \
+		--blobhi DF27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/drum.bin) --blobhi BK27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/bike.bin) --blobhi BS4=$(M27)/boss4.bin \
 		--blobhi CRN3=$(M27)/crane.bin $(if $(filter 1,$(RBV)),--blobhi RB5=$(M27)/robot5.bin --blobhi RBF=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/robot5f.bin) --blobhi BMB=$(M27)/bomb5.bin)
 # each map's spawn list (tools/spawnlist.py: map 1's the blob SPN, the others' build/rom/spawn<N>.bin), one
 # recipe line a map (tools/labrom.sh reads them one by one); mkrom refuses a list in an older format
@@ -412,6 +417,10 @@ ROM_M27 = $(if $(M27MAPS),$(M27_LEVELS) $(addprefix $(M27)/,$(M27_SET)))
 # renderer and map 1's V9990 data, `make v9game`, which needs MAME's capture: `make v9cap`); `make rom V9K_ROM=0` builds
 # release 1.0.0's game as robocop-arcade-msxport does (build/rom/game.rom), which stays reproducible there (tag v1.0.0)
 V9K_ROM ?= 1
+# (m2a) V9K_POISON=1: a lab build (never sent) whose stubs all name one free bank filled with a marker (tools/mkrom.py
+# --poison: build/rom/game_v9k*_poison.rom); tools/v9k/m2a/m2a_watch.tcl counts the maps of that bank on a course: the
+# proof that the V9990 path never reads a stub (0 maps). Without it the build is unchanged
+V9K_POISON ?=
 rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
@@ -420,15 +429,15 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)
 	$(foreach m,$(MAPS),$(call SPAWN_MAP,$(m)))
 	$(PYTHON) -I tools/mkrom.py $(BUILD)/conv/stage1 96 msx/game.asm \
-		$(BUILD)/rom/game$(if $(filter 1,$(V9K_ROM)),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(CHEAT)),_cheat)$(if $(filter 55,$(LAB)),_probe5).rom $(if $(TAG),--tag $(TAG)) \
-		$(if $(filter 1,$(CHEAT)),--cheat) $(if $(filter 1,$(INVULN)),--invuln) --damage $(DAMAGE) --energy $(ENERGY) --diff $(DIFF) --cad $(CAD) $(if $(LAB),--lab $(LAB)) --mag $(MAG) --pcmaps $(PCMAPS) $(if $(PCR8),--pcr8 $(PCR8) )\
+		$(BUILD)/rom/game$(if $(filter 1,$(V9K_ROM)),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(CHEAT)),_cheat)$(if $(filter 55,$(LAB)),_probe5)$(if $(filter 1,$(V9K_POISON)),_poison).rom $(if $(TAG),--tag $(TAG)) \
+		$(if $(filter 1,$(V9K_POISON)),--poison) $(if $(filter 1,$(CHEAT)),--cheat) $(if $(filter 1,$(INVULN)),--invuln) --damage $(DAMAGE) --energy $(ENERGY) --diff $(DIFF) --cad $(CAD) $(if $(LAB),--lab $(LAB)) --mag $(MAG) --pcmaps $(PCMAPS) $(if $(PCR8),--pcr8 $(PCR8) )\
 		--blob SPR=$(BUILD)/conv/robocop_spr.bin \
 		--blob ENE=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/enemies_spr.bin) \
 		--blob HUD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/hud.bin) \
-		--blob FLD=$(BUILD)/conv/field_z.bin \
+		--blob FLD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/field_z.bin) \
 		--blob ED=$(BUILD)/conv/ed209.bin \
-		--blob BM=$(BUILD)/conv/boom.bin \
-		--blob GN=$(BUILD)/conv/gren.bin \
+		--blob BM=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/boom.bin) \
+		--blob GN=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/gren.bin) \
 		--blob BIKE=$(BUILD)/conv/bike.bin \
 		--blob SPN=$(BUILD)/rom/spawn1.bin \
 		--ram2 msx/ram2.asm --ramx msx/ramx.asm --far msx/far.asm --far msx/far2.asm --far msx/far3.asm --far msx/far4.asm --far msx/far5.asm --far msx/far6.asm --far msx/far7.asm --far msx/far8.asm --far msx/far9.asm --far msx/far10.asm --far msx/far11.asm --far msx/far12.asm --far msx/far13.asm --far msx/far14.asm --far msx/far15.asm --far msx/far16.asm --far msx/far17.asm --far msx/far18.asm --far msx/far19.asm $(if $(filter 1,$(M6_ON)),--far msx/far20.asm --far msx/far21.asm,--far - --far -) --far msx/far22.asm --far msx/far23.asm --far msx/far24.asm --far msx/far25.asm --far msx/far26.asm $(if $(filter 1,$(RBV)),--far msx/far27.asm,$(if $(filter 1,$(M6_ON)),--far -)) $(if $(filter 1,$(M6_ON)),--far msx/far28.asm --far msx/far29.asm) --snd msx/sound.asm --sfx $(BUILD)/conv/sfx.bin --opl $(BUILD)/conv/opl4.bin \
@@ -881,7 +890,13 @@ renderlint:
 	$(PYTHON) -I tools/renderlint.py
 	$(PYTHON) -I tools/renderlint.py --selftest
 
-test: banklint ramlint renderlint
+# (m2a) The V9990 edition's stubs (tools/stublint.py): no stub's bank and no picture bank variable (bm_b, gn_b, fld_b,
+# fld8_b, bk_b, spr_hb) read outside `if V9K == 0`, but for its lists of routines dead in the V9K build; tests/test_stublint.py
+# is its negative control
+stublint:
+	$(PYTHON) -I tools/stublint.py
+
+test: banklint ramlint renderlint stublint
 	$(PYTHON) -I -m unittest discover -s tests -v
 
 # The V9990 bench's test ROM (K0, 2026-11-30): msx/v9k/v9test.asm with the data tools/v9k/mkv9test.py encodes from
