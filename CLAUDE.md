@@ -47,7 +47,10 @@ edition, including the two workspace rules the user set aside for it.
 - **The street's backlog at its end** (the user, 2026-12-12: "(1) O ED-209 espera"). The thugs still waiting when the
   street ends come in before ED-209, and ED-209 waits until they are gone. Its fight stays without street thugs, as in
   the arcade, so ED-209 comes later than the arcade's by that time.
-  - Not chosen: (2), the backlog after ED-209 is destroyed; (3), the scroll held while thugs wait.
+  - Not chosen: (3), the scroll held while thugs wait.
+  - Rejected: (2), the backlog after ED-209 is destroyed. The user: "NENHUM inimigo deve aparecer apos a morte do
+    ed-209. ele é o boss. Morreu a fase encerra".
+  - So no enemy comes in at or after a boss's death. Its death ends the round, as in the arcade.
   - Before this, those thugs never came, because the round ended first.
 - **The title screen: the MSX2 edition's, unchanged.** It is frozen.
 - **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it), plus
