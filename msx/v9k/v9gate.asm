@@ -55,11 +55,19 @@
 ; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
 ;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
 
+; - (CR4, test ROM 42) The gate by exact reserves (CR3's design A2), margin 0 on every queue: a head comes when every line
+;   of its reserve stays within 16 with everything else's reserve: the HUD's entries now and its growth (G_HUDM, the one
+;   bound not proven), RoboCop's room through his jumps (and a crate's top while crates may be on the window), his shots
+;   and the spark (weapon 1's fan while he may hold it), the bullets and grenades in flight, every live enemy's reserve
+;   (its room for the rest of its life: its hops, falls and jumps, its death lying; a shooter's bullets to come), the
+;   play field's explosion where one may come, the motorcycle about to come, ED-209 and its shells while kept. The
+;   reserves: tools/v9k/mkv9game.py write_cr4_reserves (v9cls.inc). docs/V9990_PLAN.md, CR4.
 G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
-G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
-G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
-                                ; (K4f's 6 kept: K4i's runs with 2 let a line reach 19-20 after an entry at 14 or less, a
-                                ; rise of 6, though each hold of test ROM 24 let in alone passed no line over 16)
+G_MARGIN: equ 0                 ; (CR4) sprites a line kept free: none, every bound is a reserve
+g_cl:     equ g_mx              ; (CR4) word: the head's reserve (g_mx, g_gy, g_bot and g_mc are K4f's, no longer used by
+g_cy:     equ g_gy              ;   the head's test): its y, the past-last line of its span, the window's flags (g_zone:
+g_s1:     equ g_bot             ;   bit 0 crates on or near the window, 1 weapon 1 possible, 2 a crate's explosion
+g_zf:     equ g_mc              ;   possible, 3 a grenade's)
 G_EDIN:   equ 150               ; (K4k) the most ticks ED-209's entrance waits for room on its lines (v9g_edin)
 G_GND:    equ 479               ; (K4k) map 1's street, the ground an object in the air lands on (msx/bike.asm: the
                                 ; motorcycle's jump; a walker's jump, a gunman's fall: en_air). (K4m) A number, not
@@ -200,34 +208,60 @@ gg1c:   ld a,b
         ld a,(ix+0)
         call g_never
         jp z,gg_yes
-        ld (g_ty),a             ; (K4m) its room (V9_ENVT, g_env) at its record's y: every picture its type shows there, on
-        ld l,(ix+8)             ; its room's lines (g_espan); frame 1 and its death's room before (K4m's sweep: pictures
-        ld h,(ix+9)             ; after a decision passed its prediction by up to 9 a line)
-        ld (g_mx),hl
-        call g_espan
+        ld (g_ty),a             ; (CR4) its reserve (v9cls.inc, g_ccls: its room for the rest of its life by its type,
+        ld b,(ix+1)             ; variant, gun and y, its bullets to come with it) at its record's y, on its lines
+        ld c,(ix+12)            ; (g_cspan: all of them, in passes of 128 at most)
+        ld e,(ix+8)
+        ld d,(ix+9)
+        ld h,0
+        call g_ccls
+        jp z,gg_yes             ; (none listed)
+        ld (g_cl),hl
+        ld (g_cy),de
+        call g_cspan
         jp c,gg_yes             ; (none on the window's lines)
-        ld a,(g_n)
+        call g_zone
+gp1:    ld a,(g_top)            ; a pass: from g_top, 128 lines at most
+        ld b,a
+        ld a,(g_s1)
+        sub b
+        cp 129
+        jr c,gp2
+        ld a,128
+gp2:    ld (g_n),a
         ld b,a
         ld hl,GWORK
         xor a
 gg3:    ld (hl),a
         inc l
         djnz gg3
-        ld a,(g_ty)
-        ld hl,(g_mx)
-        call g_env
+        ld hl,(g_cl)
+        ld de,(g_cy)
+        call g_cadd
         call g_edon             ; (K4g) ED-209's room kept (never held: from the camera it comes at until it is gone):
         jr nc,gg3a              ; its picture's most and its shells' on the head's lines first, the static count; over
         call g_edadd            ; with it the head is refused for good (no picture read: tk_more draws none for it)
         call g_over
-        jr c,gg_cert
-        call g_edsub            ; (then its last picture's entries and its shells' out of the counts below)
-gg3a:   call g_lines            ; + the last picture's counts
-        call g_satsub           ; - the last picture's enemies
-        call g_live             ; + every live enemy's cells now (and a living walker's death's room)
-gg_ah:  call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
-        call g_over             ; the street's queue keeps G_MARGIN_W free, the others G_MARGIN
-        jr c,gg_no
+        jp c,gg_cert
+gg3a:   call g_hudr             ; (CR4) + the HUD's entries now (HLINE) and its growth (G_HUDM)
+        call g_rob              ; + RoboCop's room (his jumps, a crate's top while crates may be on the window)
+        call g_shot             ; + his shots and the spark (weapon 1's fan while he may hold it)
+        call g_bul              ; + the bullets and grenades in flight (ED-209's shells in g_edadd)
+        call g_livc             ; + every live enemy's reserve
+        call g_boom             ; + the play field's explosion where one may come
+gg_ah:  call g_ahc              ; + the motorcycle about to come (it is never held)
+        call g_over             ; every line within 16 (margin 0)
+        jp c,gg_no
+        ld a,(g_n)              ; the next pass
+        ld b,a
+        ld a,(g_top)
+        add a,b
+        ld (g_top),a
+        ld b,a
+        ld a,(g_s1)
+        cp b
+        jr z,gg_yes
+        jr nc,gp1
 gg_yes: pop bc                  ; it comes: its wait counted
         ld a,c
         call g_wptr
@@ -285,12 +319,8 @@ ggc1:   rla
         ld (hl),a
         jr gg_no
 
-g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the queue's margin (the street's G_MARGIN_W)
-        or a
-        ld c,17-G_MARGIN
-        jr nz,gov0
-        ld c,17-G_MARGIN_W
-gov0:   ld hl,GWORK
+g_over: ld c,17-G_MARGIN        ; CY: a line of the pass reaches 17 (CR4: margin 0, every queue)
+        ld hl,GWORK
         ld a,(g_n)
         ld b,a
         ld e,0                  ; (K4l) E: the line's count, the differences summed
@@ -1571,3 +1601,429 @@ gsw2:
 gsw_y:  ret                     ; (the checks' label: CY, the camera held; C = the records waiting)
         endif
         endif
+
+; --- (CR4) the reserves (CR3's design A2: docs/V9990_PLAN.md, CR4). A reserve is a list of tools/v9k/mkv9game.py
+; write_cr4_reserves (v9cls.inc): its entries' count, then 4 bytes each: dy (word), its anchor (0 the object's y, 1 the
+; street's ground G_GND, 2 the window's line 0), its change; summed from the window's top, the most cells the object
+; can put on each line for the rest of its life. Its first entry is its first line, its last one past its last.
+g_ccls:                         ; A = a type, B = its variant, C = its gun (+$1E), DE = its world y, H = its death flag (0
+        push af                 ; living): HL -> its reserve, NZ (Z: none listed). DE, BC kept (g_ctab: the first match;
+        ld a,h                  ; FFh any)
+        or a
+        jr z,gcc0
+        ld a,1
+gcc0:   ld l,a                  ; L = the state (0 living, 1 dying)
+        pop af
+        push ix
+        ld ix,g_ctab
+gcc1:   ld h,a
+        ld a,(ix+0)
+        or a
+        jr z,gcc_n
+        cp h
+        jr nz,gcc_x
+        ld a,(ix+1)
+        cp 0FFh
+        jr z,gcc2
+        cp b
+        jr nz,gcc_x
+gcc2:   ld a,(ix+2)
+        cp 0FFh
+        jr z,gcc3
+        cp c
+        jr nz,gcc_x
+gcc3:   ld a,(ix+3)
+        cp 0FFh
+        jr z,gcc4
+        cp l
+        jr nz,gcc_x
+gcc4:   ld a,(ix+5)             ; (y FFFFh: any; no world y has FFh above)
+        cp 0FFh
+        jr z,gcc_y
+        cp d
+        jr nz,gcc_x
+        ld a,(ix+4)
+        cp e
+        jr nz,gcc_x
+gcc_y:  ld l,(ix+6)
+        ld h,(ix+7)
+        pop ix
+        or 1
+        ret
+gcc_x:  push de
+        ld de,8
+        add ix,de
+        pop de
+        ld a,h
+        jr gcc1
+gcc_n:  pop ix
+        xor a
+        ret
+
+g_cline:                        ; HL -> an entry, DE = the object's world y: HL = its window line (signed; DE kept)
+        push de
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(hl)
+        or a
+        jr z,gcl1
+        ld de,G_GND
+        dec a
+        jr z,gcl1
+        ld de,(camyw)
+gcl1:   ex de,hl
+        add hl,bc
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        pop de
+        ret
+
+g_cspan:                        ; HL -> a reserve, DE = the object's world y: (g_top) its first line on the window, (g_s1)
+        ld a,(hl)               ; past its last (1-212); CY none there
+        or a
+        scf
+        ret z
+        inc hl
+        push af
+        push hl
+        call g_cline
+        ex (sp),hl
+        pop bc                  ; BC = its first line
+        pop af
+        push bc
+        dec a
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        add hl,bc
+        call g_cline            ; HL = past its last
+        pop bc
+        bit 7,h
+        jr nz,gcs_n
+        ld a,h
+        or a
+        jr nz,gcs_e
+        ld a,l
+        cp 213
+        jr c,gcs1
+gcs_e:  ld l,212
+gcs1:   bit 7,b
+        jr nz,gcs_t
+        ld a,b
+        or a
+        jr nz,gcs_n
+        ld a,c
+        cp 212
+        jr nc,gcs_n
+        jr gcs2
+gcs_t:  xor a
+gcs2:   ld h,a                  ; H = its first line, L = past its last
+        ld a,l
+        sub h
+        jr c,gcs_n
+        jr z,gcs_n
+        ld a,h
+        ld (g_top),a
+        ld a,l
+        ld (g_s1),a
+        or a
+        ret
+gcs_n:  scf
+        ret
+
+g_cadd:                         ; HL -> a reserve, DE = the object's world y: its changes into GWORK, the pass's lines (a
+        ld a,(hl)               ; change above them on the first, below them none). DE, IX kept
+        or a
+        ret z
+        ld b,a
+        inc hl
+gca1:   push bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(hl)               ; its anchor
+        inc hl
+        push hl
+        push de
+        or a
+        jr z,gca2
+        ld de,G_GND
+        dec a
+        jr z,gca2
+        ld de,(camyw)
+gca2:   ex de,hl
+        add hl,bc
+        ld de,(camyw)
+        or a
+        sbc hl,de               ; its window line
+        ld a,(g_top)
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de               ; its index in GWORK (signed)
+        pop de
+        ex (sp),hl
+        ld c,(hl)               ; its change
+        inc hl
+        ex (sp),hl
+        bit 7,h
+        jr nz,gca_0
+        ld a,h
+        or a
+        jr nz,gca_n
+        ld a,(g_n)
+        dec a
+        cp l
+        jr c,gca_n
+        ld a,l
+        jr gca_a
+gca_0:  xor a
+gca_a:  add a,GWORK&255
+        ld l,a
+        ld h,GWORK/256
+        ld a,c
+        add a,(hl)
+        ld (hl),a
+gca_n:  pop hl
+        pop bc
+        djnz gca1
+        ret
+
+g_zone:                         ; (g_zf) the window's flags for this decision: crates on or near the window (camxw from
+        ld hl,(camxw)           ; V9_CZ0 to V9_CZ1: RoboCop on a crate's top, weapon 1's pickup, a crate's explosion), or
+        ld de,V9_CZ0            ; weapon 1 held or its shots (codes 16-31) still in flight
+        or a
+        sbc hl,de
+        jr c,gz1
+        ld hl,(camxw)
+        ld de,V9_CZ1+1
+        or a
+        sbc hl,de
+        jr nc,gz1
+        ld a,7
+        jr gz9
+gz1:    ld a,(wp_cur)
+        or a
+        jr nz,gz8
+        ld ix,shots
+        ld b,NSHOTS
+gz2:    ld a,(ix+0)
+        and 0F0h
+        cp 010h
+        jr z,gz8
+        ld de,SHOT_LEN
+        add ix,de
+        djnz gz2
+        xor a
+        jr gz9
+gz8:    ld a,2
+gz9:    ld (g_zf),a
+        ret
+
+g_hudr:                         ; the HUD's entries now (HLINE, its last build's counts) and its growth (gc_chud: G_HUDM 2
+        ld a,(g_top)            ; on its lines, 0-31 and 196-211: not proven, a margin)
+        ld e,a
+        ld d,HLINE/256
+        ld hl,GWORK
+        ld a,(g_n)
+        ld b,a
+        ld c,0
+ghd1:   ld a,(de)
+        sub c
+        add a,(hl)
+        ld (hl),a
+        ld a,(de)
+        ld c,a
+        inc e
+        inc l
+        djnz ghd1
+        ld hl,gc_chud
+        jp g_cadd
+
+g_rob:  ld hl,gc_cr0            ; RoboCop's room: from the street up to his jump's top, or a crate's top's
+        ld a,(g_zf)
+        rrca
+        jr nc,grb1
+        ld hl,gc_crc
+grb1:   jp g_cadd
+
+g_shot: ld hl,gc_cs1            ; his shots and the spark: weapon 1's fan when possible, else weapon 0's
+        ld a,(g_zf)
+        and 2
+        jr nz,gst1
+        ld hl,gc_cs0
+gst1:   jp g_cadd
+
+g_bul:  ld ix,eb_tab            ; the bullets in flight (msx/bullets.asm eb_tab): across on their own lines, the others to
+        ld b,EB_N               ; the street's spark or to the window's top, each muzzle flash (types 1-2, their first 2
+gbu1:   push bc                 ; ticks) about its place; a grenade from 70 px over it to the street; ED-209's shells
+        ld a,(ix+0)             ; in g_edadd while kept
+        or a
+        jr z,gbu9
+        cp 5
+        jr nz,gbu2
+        call g_edon
+        jr c,gbu9
+        ld a,5
+gbu2:   ld e,(ix+6)
+        ld d,(ix+7)
+        cp GR_ROLL
+        jr nc,gbu_r
+        cp GR_FLY
+        jr nc,gbu_f
+        ld c,a
+        ld a,(ix+1)
+        and 15
+        ld hl,gc_cbac
+        jr z,gbu_x
+        cp 8
+        jr z,gbu_x
+        ld hl,gc_cbdn
+        jr c,gbu_x
+        ld hl,gc_cbup
+gbu_x:  push bc
+        call g_cadd
+        pop bc
+        ld a,c
+        cp 3
+        jr nc,gbu9
+        ld a,(ix+13)
+        cp 2
+        jr nc,gbu9
+        ld hl,gc_cbfl
+        call g_cadd
+        jr gbu9
+gbu_f:  ld hl,gc_cgfl
+        jr gbu_g
+gbu_r:  ld hl,gc_cgrl
+gbu_g:  ld a,(g_zf)
+        or 8
+        ld (g_zf),a
+        call g_cadd
+gbu9:   ld de,EB_LEN
+        add ix,de
+        pop bc
+        djnz gbu1
+        ret
+
+g_livc: ld ix,sl_blk            ; every live enemy's reserve (the slots as msx/v9k/v9r.asm obj_slots walks them, as g_live)
+        ld b,2
+        call glc_run
+        ld ix,fo_blk
+        ld b,FO_N
+        call glc_run
+        ld a,(st_map)
+        cp 1
+        jr nz,glc_m2
+        ld ix,XS_B1
+        ld b,XS_NA
+        call glc_run
+        if XS_NA < XS_N1
+        ld ix,XS_BB
+        ld b,XS_N1-XS_NA
+        call glc_run
+        endif
+        jr glc_h
+glc_m2: cp 2
+        jr nz,glc_h
+        ld ix,XS_B2
+        ld b,XS_N2
+        call glc_run
+glc_h:  ld a,(h_on)
+        or a
+        ret z
+        ld ix,H_BLK
+        ld b,1
+glc_run:
+        push bc
+        call glc_one
+        ld de,SL_LEN
+        add ix,de
+        pop bc
+        djnz glc_run
+        ret
+glc_one:
+        ld a,(ix+0)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on) ; (a living thrower: a grenade's explosion may come)
+        cp 01Dh
+        jr nz,glo1
+        ld a,(ix+en_dead-en_on)
+        or a
+        jr nz,glo1
+        ld a,(g_zf)
+        or 8
+        ld (g_zf),a
+glo1:   ld a,(ix+en_type-en_on)
+        ld b,(ix+en_var-en_on)
+        ld c,(ix+en_f1e-en_on)
+        ld e,(ix+en_y-en_on)
+        ld d,(ix+en_y-en_on+1)
+        ld h,(ix+en_dead-en_on)
+        call g_ccls
+        ret z
+        jp g_cadd
+
+g_boom: ld a,(ED_PH)            ; the play field's explosion (msx/boom.asm: one at a time, shown in ED_PH 0 only; bm_on
+        or a                    ; at EDR + 2, EDR = ED_PH): one shown or asked for (BM_Q0, BM_Q1) anywhere a crate's or a
+        ret nz                  ; grenade's may be, else a crate's while crates may be on the window, a grenade's while a
+        ld a,(ED_PH+2)          ; thrower lives or a grenade flies
+        ld hl,BM_Q0
+        or (hl)
+        inc hl
+        or (hl)
+        ld hl,BM_Q1
+        or (hl)
+        inc hl
+        or (hl)
+        ld a,(g_zf)
+        jr z,gbm1
+        or 0Ch
+gbm1:   and 0Ch
+        ret z
+        ld hl,gc_cbmb
+        cp 0Ch
+        jr z,gbm2
+        ld hl,gc_cbmc
+        cp 4
+        jr z,gbm2
+        ld hl,gc_cbmg
+gbm2:   jp g_cadd
+
+g_ahc:  ld a,(sp_idx)           ; the motorcycle about to come (as g_ahead: a $05 among the spawner's next 4 records within
+        ld c,a                  ; 768 px of its trigger): its reserve, its jump's too
+        ld b,4
+gac1:   ld a,c
+        ld hl,st_sn
+        cp (hl)
+        ret nc
+        push bc
+        call sp_rec
+        ld a,(ix+0)
+        cp 005h
+        jr nz,gac2
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,512+256
+        or a
+        sbc hl,de
+        jr nc,gac2
+        ld hl,gc_c05
+        call g_cadd
+        pop bc
+        ret
+gac2:   pop bc
+        inc c
+        djnz gac1
+        ret
+
+        include "v9cls.inc"     ; (CR4) the reserves (tools/v9k/mkv9game.py write_cr4_reserves, a build file)

@@ -146,6 +146,184 @@ def fwd_refs(inc):
     assert not bad, "v9k.inc: " + "; ".join(bad)
 
 
+def write_cr4_reserves(out, info, ety, en_tab, envs, rec_lines, robo_tab, body_tab, crs):
+    """(CR4) The crowd gate's reserves for map 1 (msx/v9k/v9gate.asm, CR4; docs/V9990_PLAN.md, CR4): for each object, the
+    most cells it can put on each line for the rest of its life, from its pictures' cells (rec_lines) and its motion as
+    the code bounds it. A list: (anchor, dy, change) entries, anchor 0 the object's y, 1 the street's ground (G_GND, 479),
+    2 the window's line 0; the changes summed from the window's top give the most a line (the gate's GWORK differences).
+    Its first entry is its first line and its last one past its last (g_cspan). Written as out/v9cls.inc, the gate's data
+    in FAR24 (a build file: the cells come from the arcade's set)."""
+    G = 479
+
+    def frame_env(typ, frames):                 # the given frames' most a line (every kind and facing), from its y
+        base, nf, own = ety[typ]
+        e = {}
+        for kind in range(3 if own else 1):
+            for f in frames:
+                for s in range(6):
+                    i = base + kind * 6 * nf + (f - 1) * 6 + s
+                    if i < len(en_tab) and en_tab[i] not in (None, 0xFFFF):
+                        for y, v in rec_lines(en_tab[i], 8 if typ == 0x0E else 0).items():
+                            e[y] = max(e.get(y, 0), v)
+        return e
+
+    def shift(e, d):
+        return {y + d: v for y, v in e.items()}
+
+    def smear(e, h):                            # its pictures anywhere from its place to h px above it
+        o = {}
+        for y, v in e.items():
+            for k in range(h + 1):
+                o[y - k] = max(o.get(y - k, 0), v)
+        return o
+
+    def emax(*es):
+        o = {}
+        for e in es:
+            for y, v in e.items():
+                o[y] = max(o.get(y, 0), v)
+        return o
+
+    def eadd(*es):
+        o = {}
+        for e in es:
+            for y, v in e.items():
+                o[y] = o.get(y, 0) + v
+        return o
+
+    def band(a, b, n):
+        return {y: n for y in range(a, b + 1)}
+
+    def gp(e):                                  # a room from the ground: its exact changes
+        o, prev = [], 0
+        for y in range(min(e), max(e) + 2):
+            v = e.get(y, 0)
+            if v != prev:
+                o.append((1, y, v - prev))
+                prev = v
+        return o
+    # the motions (the code's own numbers): a killed thug's, thrower's or street $01's hop (msx/thrower.asm x_hop: vy
+    # -10, en_fall's gravity 1 px a tick: 55 px up), its first death pose held in the air (en_death); $01's jump (v3,
+    # msx/obj01.asm o1_jump vy -12, o1_phys +1 a tick: 78 px); a $01 killed off the street (the ledge, a jump's air) a
+    # falling $02 at y - 32 with the gunman's death (frames 3-5: msx/cold_far.asm o1_dies), or (another slot) its own
+    # death falling to the street; a killed gunman's fall from his y to the street (hop_gm vy 0, en_fall); the
+    # motorcycle's jump (msx/bike.asm b5_jump vy -9: 45 px); RoboCop's jump (msx/robocop.asm st_air: 42 px at most) from
+    # the street or a crate's top (the crates' boxes, msx/crates.asm cr_in: 32 and 64 px up: 106 px)
+    e01, e02, e1d, e2b = envs[0x01], envs[0x02], envs[0x1D], envs[0x2B]
+    f345 = frame_env(0x02, [3, 4, 5])
+    f10 = frame_env(0x01, [10])
+    b2b = emax(e2b, smear(frame_env(0x2B, [6]), 55))
+    b1d = emax(e1d, smear(frame_env(0x1D, [9]), 55))
+    gren = band(-136, 8, 2)                     # its two grenades at most in flight (thrown from y - 55, vy -5, gravity
+    #                                             48/256: 70 px up; rolling on the street at y 472; a cell centred)
+    b01 = {1: emax(e01, smear(f10, 55), smear(f345, 32)),
+           3: emax(e01, smear(frame_env(0x01, [9]), 78), smear(f10, 78), smear(f345, 110)),
+           4: emax(e01, shift(e01, 383 - G), smear(f345, G - (383 - 32)), smear(f10, G - 383))}
+    # the shooters' bullets to come (a cell each, centred on the bullet's y; its muzzle flash a cell for its first two
+    # pictures): type $01's burst of 4 three ticks apart (msx/obj01.asm o1_fire) across from y - 48, or down from y - 25
+    # to the street's spark (y 480 on, its cell to 492): 4 + the flash across, 2 + the flash a line down (11.6-16.5 px
+    # apart); the pistol's one shot and its flash; the ledge's (v4) every 47 ticks: across 2 in flight + the flash
+    # (the flash a cell at its first place, the muzzle: the down muzzles at y - 25 to y - 10, far23.asm s1_m1, s1_m2)
+    fl01 = band(-25 - 8, -10 + 7, 1)
+    gun01 = {1: eadd(band(-56, -41, 2), band(-33, 16, 1), fl01), 2: eadd(band(-56, -41, 5), band(-33, 16, 2), fl01)}
+    gun01v4 = eadd(band(383 - G - 56, 383 - G - 41, 3), band(383 - G - 33, 16, 1), shift(fl01, 383 - G))
+    gun01any = emax(gun01[2], eadd(band(383 - G - 56, 383 - G - 41, 9), band(383 - G - 33, 16, 2), shift(fl01, 383 - G)))
+    # the gunman ($02, msx/enemies.asm gm_*): down only, from y + 7 (pistol: one shot, 41 ticks apart) or y + 10 (bursts
+    # of 4, 3 ticks apart, every 61): 1 a line, or 2, and the flash about the muzzle (y + 7 to y + 22, or y + 10 to y + 19)
+    b02 = {y: emax(shift(e02, y - G), smear(f345, G - y)) for y in (359, 327)}
+    gun02 = {1: (-1, 1, 7 - 8, 22 + 7), 2: (2, 2, 10 - 8, 19 + 7)}
+    lo3, hi3 = min(f345), max(f345)
+    top3 = max(v for y, v in f345.items() if y <= 0)
+    low3 = max([v for y, v in f345.items() if y > 0] + [0])
+    c02d = [(0, lo3, top3), (1, 1, low3 - top3), (1, hi3 + 1, -low3)]
+    assert hi3 > 0 and low3 <= top3, (lo3, hi3, top3, low3)
+    e02y = gp(e02)
+    c02any = sorted([(0, d, c) for _a, d, c in e02y] + [(0, lo3, top3)] + [(0, 2, 3)]) + \
+        [(1, 1, low3 - top3), (1, 17, -3), (1, hi3 + 1, -low3)]
+    def rmax(rids):
+        o = {}
+        for rid in rids:
+            if rid != 0xFFFF:
+                for y, v in rec_lines(rid, 0).items():
+                    o[y] = max(o.get(y, 0), v)
+        return o
+    robo = rmax(robo_tab + body_tab)            # every picture of his, on the ground
+    nl = len(robo_tab) // len(LEGS)
+    k14 = LEGS.index(0x14) * nl
+    air = rmax(robo_tab[k14:k14 + nl] + body_tab)   # in the air: legs 14h (msx/shots.asm sa8) with any torso, or a body
+    TOP = -400
+    cls = {
+        "c2b": gp(b2b), "c1d": gp(eadd(b1d, gren)), "c1dd": gp(b1d),
+        "c01v4g1": gp(eadd(b01[4], gun01v4)), "c01v4d": gp(b01[4]),
+        "c01any": gp(eadd(emax(*b01.values()), gun01any)), "c01anyd": gp(emax(*b01.values())),
+        "c02d": c02d, "c02any": c02any,
+        "c05": gp(smear(envs[0x05], 45)),
+        "cr0": gp(emax(robo, shift(robo, 1), smear(air, 42))),
+        "crc": gp(emax(robo, shift(robo, 1), shift(robo, -32), shift(robo, -64), smear(air, 106))),
+        # his shots (msx/shots.asm, weapons.asm; NSHOTS 3) and the spark (one): weapon 0 across from y - 44 (crouched
+        # y - 33) to 42 px up in a jump, 12 px a tick; up and diagonal shots never two on a line (one shot 4 ticks
+        # apart at least: 45 px and more between them); weapon 1's fan (3 at once, none on the screen before it): 3
+        # rising together, one 22.5 degrees down to the street and its spark there
+        "cs0": gp(eadd(band(TOP, -25, 3), band(-94, -25, 1))), "cs1": gp(eadd(band(TOP, -25, 4), band(-24, 17, 2))),
+        "chud": [(2, 0, 2), (2, 32, -2), (2, 196, 2), (2, 212, -2)],   # G_HUDM: the HUD's growth (not proven)
+        "cbac": [(0, -8, 1), (0, 8, -1)], "cbdn": [(0, -8, 1), (1, 17, -1)], "cbup": [(2, TOP, 1), (0, 8, -1)],
+        "cbfl": [(0, -19, 1), (0, 20, -1)], "cgfl": [(0, -78, 1), (1, 9, -1)], "cgrl": [(1, -16, 1), (1, 9, -1)],
+    }
+    for v in (1, 3):
+        for g in (1, 2):
+            cls[f"c01v{v}g{g}"] = gp(eadd(b01[v], gun01[g]))
+        cls[f"c01v{v}d"] = gp(b01[v])
+    for y in (359, 327):
+        for g in (1, 2):
+            a0, n0, f0, f1 = gun02[g]
+            cls[f"c02_{y}_{g}"] = gp(eadd(b02[y], band(y - G + a0, 16, n0), band(y - G + f0, y - G + f1, 1)))
+    for t, n in ((0x0E, "c0e"), (0x06, "c06")):
+        if t in envs and envs[t]:
+            cls[n] = gp(smear(envs[t], 45 if t == 0x0E else 64))   # the motorcycle's explosion and its pieces
+    # the play field's explosion (msx/boom.asm, one at a time, ED_PH 0 only): $0E's frames, 3 a line at most, from 47
+    # lines over its place to 8 under; a crate's at its y + 24, a grenade's at its y + 7 (472 rolling, 70 px up in flight)
+    cy = [c[0] for _x, cr in crs for c in cr]
+    assert cy and all(400 <= y <= 480 for y in cy), cy
+    bc0, bc1 = min(cy) + 24 - 47 - G, max(cy) + 24 + 8 - G
+    bg0, bg1 = (G - 55 - 70 + 7) - 47 - G, (472 + 7) + 8 - G
+    cls["cbmc"] = [(1, bc0, 3), (1, bc1 + 1, -3)]
+    cls["cbmg"] = [(1, bg0, 3), (1, bg1 + 1, -3)]
+    cls["cbmb"] = [(1, min(bc0, bg0), 3), (1, max(bc1, bg1) + 1, -3)]
+    xs = [x for x, _cr in crs]
+    cz0, cz1 = min(xs) - 16 - 256 - 320, max(xs) + 16       # (camxw) a crate on the window from min - 272 to max + 16
+    ANY, ANYW = 0xFF, 0xFFFF
+    ctab = [(0x2B, ANY, ANY, ANY, ANYW, "c2b"), (0x1D, ANY, ANY, 0, ANYW, "c1d"), (0x1D, ANY, ANY, 1, ANYW, "c1dd"),
+            (0x01, 4, 1, 0, 383, "c01v4g1"), (0x01, 4, ANY, 1, ANYW, "c01v4d"),
+            (0x01, 1, 1, 0, ANYW, "c01v1g1"), (0x01, 1, 2, 0, ANYW, "c01v1g2"), (0x01, 1, ANY, 1, ANYW, "c01v1d"),
+            (0x01, 3, 1, 0, ANYW, "c01v3g1"), (0x01, 3, 2, 0, ANYW, "c01v3g2"), (0x01, 3, ANY, 1, ANYW, "c01v3d"),
+            (0x01, ANY, ANY, 0, ANYW, "c01any"), (0x01, ANY, ANY, 1, ANYW, "c01anyd"),
+            (0x02, ANY, ANY, 1, ANYW, "c02d")] + \
+           [(0x02, ANY, g, 0, y, f"c02_{y}_{g}") for y in (359, 327) for g in (1, 2)] + \
+           [(0x02, ANY, ANY, 0, ANYW, "c02any"), (0x05, ANY, ANY, ANY, ANYW, "c05")] + \
+           [(t, ANY, ANY, ANY, ANYW, n) for t, n in ((0x0E, "c0e"), (0x06, "c06")) if n in cls]
+    lines = ["; (CR4) the crowd gate's reserves, map 1 (tools/v9k/mkv9game.py write_cr4_reserves; V9_CZ0, V9_CZ1 in v9k.inc:",
+             "; no equate here, z80asm reads a forward one as 0)"]
+    for n, pr in cls.items():
+        assert 0 < len(pr) < 64 and sum(c for _a, _d, c in pr) == 0, (n, pr)
+        assert all(-128 <= c < 128 and -32768 <= d < 32768 for _a, d, c in pr), (n, pr)
+        lines.append(f"gc_{n}: db {len(pr)}")
+        lines += [f"        dw 0{d & 0xFFFF:04X}h\n        db {a},0{c & 255:02X}h" for a, d, c in pr]
+    lines.append("g_ctab:")
+    lines += [f"        db 0{t:02X}h,0{v:02X}h,0{g:02X}h,0{s:02X}h\n        dw 0{y:04X}h,gc_{n}" for t, v, g, s, y, n in ctab]
+    lines.append("        db 0")
+    (out / "v9cls.inc").write_text("\n".join(lines) + "\n")
+
+    def most(pr):                               # the counts a line, from the first entry's line (G-anchored lists)
+        c, m = 0, {}
+        for _a, d, ch in sorted(pr, key=lambda e: e[1]):
+            c += ch
+            m[d] = c
+        return m
+    info["cr4"] = {"cz": [cz0, cz1], "cls": {n: pr for n, pr in cls.items()},
+                   "most": {n: max(most(pr).values()) for n, pr in cls.items() if all(a == 1 for a, _d, _c in pr)}}
+    return cz0, cz1
+
+
 def main(argv):
     if len(argv) != 6:
         sys.exit(__doc__)
@@ -824,6 +1002,7 @@ def main(argv):
             at = put("env%02x" % t, bytes([len(pr)]) + b"".join(struct.pack("<bb", d, c) for d, c in pr))
             struct.pack_into("<H", head, lab["ENVT"] + 2 * t, 0x8000 + at)
             info["env"]["%02X" % t] = {"pieces": pr, "most": max(envs[t].values()), "lines": [min(envs[t]), max(envs[t])]}
+    lab["CZ0"], lab["CZ1"] = write_cr4_reserves(out, info, ety, en_tab, envs, rec_lines, robo_tab, body_tab, crs)
     lab["CRT"] = put("crt", bytes(cr_tab))
     lab["NCR"] = len(crs)
     assert len(head) <= BANK, f"the head's tables take {len(head)} bytes"
