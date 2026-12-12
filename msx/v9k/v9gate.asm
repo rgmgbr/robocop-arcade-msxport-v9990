@@ -241,7 +241,12 @@ go3:    ld (hl),a
         call g_env
         call g_edon             ; (K4g) ED-209's room kept (never held: from the camera it comes at until it is gone):
         jr nc,go3a              ; its picture's most and its shells' on the head's lines first, the static count; over
-        call g_edadd            ; with it the head is refused for good (no picture read: tk_more draws none for it)
+        if CR6W                 ; with it the head is refused for good (no picture read: tk_more draws none for it).
+        ld a,(g_q)              ; (CR6W 1, CR6's lab build) the field slots' queue (map 1's record 48) in its fight: ED-209
+        cp 2                    ; by its last picture, as this gate counts everything else (not proven)
+        jr z,go3a
+        endif
+        call g_edadd
         call g_over
         jp c,gg_cert
         call g_edsub            ; (then its last picture's entries and its shells' out of the counts below)
@@ -1541,6 +1546,10 @@ gj2:    inc hl
 ; ran only when the spawner read a street record with its queue full or within a burst of ticks (v9g_more), so once
 ; every record had been read, at one tick a picture, those apart stayed apart for good and ED-209 never came (CR5's run
 ; KRTU, round 2: records 41, 43, 44, 46 and 47; test ROMs 41-42 the same; TIME ran out and RoboCop lost a life).
+; (CR6F 1, CR6, test ROM 44, the user's option 3) The field slots' queue no longer holds ED-209 (a player who never shot
+; the gunmen up high met TIME 0:00 there with no ED-209). Record 48 comes under this gate while ED-209's room is not kept;
+; in its fight the gate's exact count has no room for him on any line (tools/v9k/cr6/cr6_room.py: ED-209's room, RoboCop's
+; and his shots' make 23 a line on his lines before him), and no head comes from ED-209's energy 0.
 v9g_blog:
         push ix
         if CR5F
@@ -1554,7 +1563,7 @@ gbl_all:
         or a
         scf
         ret nz
-        if CR5F
+        if CR5F & (CR6F == 0)   ; (CR6F 1, test ROM 44: the field queue no longer holds ED-209; g_join above stays)
         ld a,(sp_q+2*SPQ_LEN)
         or a
         scf
