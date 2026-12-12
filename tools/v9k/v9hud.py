@@ -23,6 +23,13 @@
   the HUD's colours nor a half-written entry can show anywhere else. Each cell takes one bank (a sprite has one).
   The colours are the arcade's snapped to 5 bits when they fit, else fitted by tools/v9k/v9conv.py's rule.
 Writes OUTDIR/hud.npz (cells, banks, per-dump sprite lists, the swaps) and hud.json (the figures).
+
+Map 2 (m2b, 2026-12-12; V9K_MAP=2, tools/v9k/map2.mk `v9win2`): the camera moves vertically, so the entries the window
+shows on each band change along the camera's (x, y) course. tools/v9k/v9layers.py gives the bank's entries free on
+each band over the whole course (free_top, free_bot: what the swaps above use; bank 0 is all free, the back being
+empty); here they are also taken frame by frame (LAYERS' window.npz, every frame of the capture): OUTDIR/hud_frames.npz
+(per frame: bank 1's entries shown on the top band and on the bottom band) and, in hud.json's "course", the entries
+free at every frame of each stretch (arcade.md c: A-F) with the HUD's colour figures if its swaps used them.
 """
 import itertools
 import json
@@ -101,6 +108,68 @@ def assign(cells, free, k):
             if best is None or split < best[0]:
                 best = (split, s)
     return {c: (small if c in best[1] else big) for c in range(k)}
+
+
+def group_fit(weight, pal, fr):
+    """The figures of a HUD group's colours (weight: {colour number: pixels}) in the free entries fr ({bank: [entries]}),
+    with main()'s rule: 5-bit colours, the nearest two merged into the heavier while they outnumber the entries."""
+    cols = sorted(weight)
+    five = sorted({tuple(int(x) for x in V.to5(pal[v])) for v in cols})
+    num = {v: five.index(tuple(int(x) for x in V.to5(pal[v]))) for v in cols}
+    n_free = sum(len(e) for e in fr.values())
+    merged = []
+    while len(five) > n_free and len(five) > 1:
+        lab5 = V.lab(V.shown(np.array(five)))
+        dd = np.sqrt(((lab5[:, None] - lab5[None]) ** 2).sum(-1)) + np.eye(len(five)) * 1e9
+        i, j = np.unravel_index(np.argmin(dd), dd.shape)
+        wt = [sum(weight[v] for v in cols if num[v] == q) for q in range(len(five))]
+        keep, drop = (i, j) if wt[i] >= wt[j] else (j, i)
+        merged.append((five[drop], five[keep], round(float(dd[i, j]), 1)))
+        num = {v: (keep if q == drop else q) for v, q in num.items()}
+        used5 = sorted(set(num.values()))
+        five = [five[q] for q in used5]
+        num = {v: used5.index(q) for v, q in num.items()}
+    src = np.array([pal[v] for v in cols]).astype(np.int64)
+    figs = V.figures(src, np.array([weight[v] for v in cols], np.float64), np.array([five[num[v]] for v in cols]))
+    return {"colours5": len(five) + len(merged), "free": n_free, "merged": merged, "mean_dE": figs["mean_dE"],
+            "max_dE": figs["max_dE"], "over15_pct": figs["over15_pct"]}
+
+
+def course2(cap, layers_path, out, pal, weight):
+    """Map 2: bank 1's entries shown on each band, frame by frame along the capture's camera course, and the HUD's
+    colours in the entries free at every frame of each stretch (bank 0's 15 beside them)."""
+    L = np.load(layers_path, allow_pickle=True)
+    W = np.load(Path(layers_path).parent / "window.npz")
+    tab = W[f"tab_{Path(cap).name}"]
+    idx, (x0, y0, x1, y1) = L["front_idx"], (int(v) for v in L["front_box"])
+    top_n, bot0 = V.HUD_TOP + 32 + V.SWAP_MARGIN, V.HUD_BOT - V.SWAP_MARGIN
+    per = {}
+    for wx, wy in np.unique(tab[:, 4:6], axis=0):
+        full = np.zeros((V.WIN_H, 256), np.uint8)
+        a0, a1, b0, b1 = max(wy, y0), min(wy + V.WIN_H, y1), max(wx, x0), min(wx + 256, x1)
+        full[a0 - wy:a1 - wy, b0 - wx:b1 - wx] = idx[a0 - y0:a1 - y0, b0 - x0:b1 - x0]
+        on_t, on_b = np.zeros(16, bool), np.zeros(16, bool)
+        on_t[np.unique(full[:top_n])] = True
+        on_b[np.unique(full[bot0:])] = True
+        per[(int(wx), int(wy))] = (on_t, on_b)
+    shown_top = np.array([per[(int(a), int(b))][0] for a, b in tab[:, 4:6]])
+    shown_bot = np.array([per[(int(a), int(b))][1] for a, b in tab[:, 4:6]])
+    np.savez_compressed(out / "hud_frames.npz", frame=tab[:, 0], tick=tab[:, 1], wx=tab[:, 4], wy=tab[:, 5],
+                        stretch=tab[:, 8], shown_top=shown_top, shown_bot=shown_bot,
+                        bands=np.array([[0, top_n], [bot0, V.WIN_H]]))
+    res = {"bands": {"top": [0, top_n - 1], "bottom": [bot0, V.WIN_H - 1]}, "frames": int(len(tab)), "stretches": {}}
+    for si, sn in enumerate(str(v) for v in W["stretches"]):
+        m = tab[:, 8] == si
+        if not m.any():
+            continue
+        ft = [e for e in range(1, 16) if not shown_top[m, e].any()]
+        fb = [e for e in range(1, 16) if not shown_bot[m, e].any()]
+        res["stretches"][sn] = {"frames": int(m.sum()), "free_top_bank1": ft, "free_bot_bank1": fb,
+                                "top": group_fit(weight["top"], pal, {1: ft, 0: list(range(1, 16))}),
+                                "bot": group_fit(weight["bot"], pal, {1: fb, 0: list(range(1, 16))}),
+                                "top_bank1_only": group_fit(weight["top"], pal, {1: ft}) if ft else None,
+                                "bot_bank1_only": group_fit(weight["bot"], pal, {1: fb}) if fb else None}
+    return res
 
 
 def main(argv):
@@ -215,6 +284,12 @@ def main(argv):
                                "low_spans_lines": [il_low, il_low + int(np.ceil(span["low"]))]}
     info["cells"] = len(cells)
     info["bytes_cells"] = 128 * len(cells)
+    if V.MAP != 1:
+        info["map"] = V.MAP
+        info["course"] = course2(cap, argv[3], out, pal, weight)
+        for sn, d in info["course"]["stretches"].items():
+            print(f"v9hud: stretch {sn}: bank 1 free top {d['free_top_bank1']}, bottom {d['free_bot_bank1']}; with bank 0's 15: "
+                  f"top mean dE {d['top']['mean_dE']} (max {d['top']['max_dE']}), bottom {d['bot']['mean_dE']} (max {d['bot']['max_dE']})")
     np.savez_compressed(out / "hud.npz", cells=np.array(cells, np.uint8), cell_bank=np.array(cell_bank),
                         dumps=np.array(dumps), il=np.array([il_mid, il_low]),
                         sprites=np.array([np.array(sprites[t], np.int64).reshape(-1, 4) for t in dumps], dtype=object),

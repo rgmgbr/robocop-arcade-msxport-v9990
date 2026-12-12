@@ -22,6 +22,25 @@ colours change at the blank that shows the scene's first picture, and a pixel th
 Writes GAMEDIR/v9k_scenes.inc (the scene table and the swap runs' offsets for v9ovf.asm), GAMEDIR/scenes.json (the
 figures) and, with CAPDIR, PREVDIR/scenes_worst.png (the worst scene: MAME's picture at its camera, the V9990's layers
 today and with the scene's bank, the moved objects' cells as sprites and in layer A) and PREVDIR/scenes_banks.png.
+
+Map 2 (m2b, 2026-12-12; V9K_MAP=2, tools/v9k/map2.mk `v9win2`):
+
+    V9K_MAP=2 v9scenes.py LAYERSDIR OUTDIR [CAPDIR]
+
+- The course: the camera never goes back (arcade.md a.2: right along the upper street, down at x 768, right along the
+  lower street), so its place is one number, s = (x - 256) + (y - 256), 0-1280: (256 + s, 256) to s 512, (768, s - 256)
+  to s 768, (s, 512) after. Every frame of LAYERSDIR's window.npz is checked to lie within MARGIN of it.
+- The cuts, as map 1's: the course every 8 px, cut where window V9K_WIN shows the fewest of the front bank's entries
+  (local minima within 96 px, at most MAX_AT_CUT entries, 256 px apart, at most 7 cuts, s 256-1152).
+- The banks refitted per scene: the pixels the window shows at a cut (the window at the cut, MARGIN px wider each
+  way: the shake and the registers' 2-px lead) keep their index, and the entries they use keep their colour in both
+  scenes' banks, so no pixel shown at a scene change changes colour. A pixel shown only inside one scene (the camera
+  never goes back, so it belongs to that scene alone) is indexed again: the scene's other entries are fitted
+  (tools/v9k/v9conv.py's rule, K3b's guards) to those pixels, each world pixel once, beside the kept ones.
+- Writes OUTDIR/scenes2.npz (the world's indices after the scenes, each scene's bank, its course span and cuts, the
+  owner scene of each world pixel: -1 shown at a cut or never) and OUTDIR/scenes2.json (the figures: per scene and per
+  stretch, the one bank's against the scenes', the patterns after re-indexing, the bytes a scene change writes).
+  Map 2's game data (the scene table for the renderer) is step m2d's: no .inc is written here.
 """
 import json
 import os
@@ -53,7 +72,149 @@ def breaks(f):
     return f["hue_turned45_pct"] + f["lightness_moved20_pct"] + f["chroma_to_grey_pct"]
 
 
+# --- map 2 (m2b)
+MARGIN = 4                      # px: the hostage's shake (4 px, arcade.md a.2) and the registers' 2-px lead (m2n)
+MAX_AT_CUT = 12                 # as map 1's cuts: at most 12 of the 15 entries shown at a cut
+
+
+def path(s):
+    """The camera's (x, y) at course position s (map 2)."""
+    s = int(s)
+    return (256 + s, 256) if s <= 512 else (768, s - 256) if s <= 768 else (s, 512)
+
+
+def win_rect(cx, cy, box, margin=0):
+    x0, y0, x1, y1 = box
+    wy = cy + V.WIN_TOP
+    return (max(wy - margin, y0) - y0, min(wy + V.WIN_H + margin, y1) - y0,
+            max(cx - margin, x0) - x0, min(cx + 256 + margin, x1) - x0)
+
+
+def pair_figures(src8, dst5, mask):
+    """V.figures over the (arcade colour, shown 5-bit colour) pairs of the masked pixels, each pixel once."""
+    pairs = np.concatenate([src8[mask].astype(np.int64), dst5[mask].astype(np.int64)], 1)
+    u, cnt = np.unique(pairs, axis=0, return_counts=True)
+    return V.figures(u[:, :3], cnt, u[:, 3:])
+
+
+def main2(argv):
+    from v9layers import patterns
+    ldir, out = argv[1], argv[2]
+    os.makedirs(out, exist_ok=True)
+    L = np.load(os.path.join(ldir, "layers.npz"), allow_pickle=True)
+    W = np.load(os.path.join(ldir, "window.npz"))
+    idx, bank, rgb, opq = L["front_idx"], L["bank1"].astype(np.int64), L["front_rgb"], L["front_opaque"]
+    box = tuple(int(v) for v in L["front_box"])
+    x0, y0 = box[:2]
+    tabs = {k[4:]: W[k] for k in W.files if k.startswith("tab_")}
+    off_path = {}
+    for name, tab in tabs.items():
+        cx, cy = tab[:, 4], tab[:, 5] - V.WIN_TOP
+        sp = (cx - 256) + (cy - 256)
+        px = np.array([path(min(1280, max(0, v)))[0] for v in sp])
+        py = np.array([path(min(1280, max(0, v)))[1] for v in sp])
+        off_path[name] = int(np.maximum(np.abs(px - cx), np.abs(py - cy)).max())
+        assert off_path[name] <= MARGIN, f"v9scenes: {name}'s camera leaves the course by {off_path[name]} px"
+    course = list(range(0, 1281, 8))
+
+    def shown(s, margin=0):
+        r0, r1, c0, c1 = win_rect(*path(s), box, margin)
+        return idx[r0:r1, c0:c1]
+    used = {c: set(int(e) for e in np.unique(shown(c))) - {0} for c in course}
+    cand = []
+    for c in course:
+        n = len(used[c])
+        near = [len(used[d]) for d in course if abs(d - c) <= 96]
+        if n <= MAX_AT_CUT and n == min(near) and 256 <= c <= 1152:
+            cand.append((n, c))
+    cuts = []
+    for n, c in sorted(cand):
+        if all(abs(c - d) >= 256 for d in cuts) and len(cuts) < 7:
+            cuts.append(c)
+    cuts.sort()
+    bounds = [0] + cuts + [1281]
+    # the pixels shown at the cuts (kept), and each scene's own pixels
+    at_cut = np.zeros(idx.shape, bool)
+    for c in cuts:
+        r0, r1, c0, c1 = win_rect(*path(c), box, MARGIN)
+        at_cut[r0:r1, c0:c1] = True
+    owner = np.full(idx.shape, -1, np.int8)
+    seen_sc = []
+    for i in range(len(bounds) - 1):
+        m = np.zeros(idx.shape, bool)
+        for s_ in range(bounds[i], min(bounds[i + 1], 1281)):
+            r0, r1, c0, c1 = win_rect(*path(s_), box, MARGIN if s_ in (bounds[i], bounds[i + 1] - 1) else 0)
+            m[r0:r1, c0:c1] = True
+        seen_sc.append(m)
+        owner[m & ~at_cut & (owner < 0)] = i
+    idx2 = idx.copy()
+    banks, scenes = [], []
+    for i in range(len(bounds) - 1):
+        keep = {0}
+        for c in (bounds[i], bounds[i + 1]):
+            if c in cuts:
+                r0, r1, c0, c1 = win_rect(*path(c), box, MARGIN)
+                keep |= set(int(e) for e in np.unique(idx[r0:r1, c0:c1]))
+        var = [e for e in range(1, 16) if e not in keep]
+        own = (owner == i) & opq
+        bk = bank.copy()
+        if var and own.any():
+            u, cnt = np.unique(rgb[own], axis=0, return_counts=True)
+            kept = sorted(keep)
+            free, _ = V.fit_bank(u, cnt, len(var), fixed5=bank[kept], restarts=8)
+            bk[var] = free
+            allu, inv = np.unique(rgb[own], axis=0, return_inverse=True)
+            idx2[own] = V.nearest(allu, bk)[inv.reshape(-1)].astype(np.uint8)
+        banks.append(bk)
+        scenes.append({"course": [bounds[i], min(bounds[i + 1], 1281) - 1],
+                       "camera_from": path(bounds[i]), "camera_to": path(min(bounds[i + 1], 1281) - 1),
+                       "entries_kept": sorted(keep - {0}), "entries_refitted": var,
+                       "own_pixels": int(own.sum()), "bytes_at_change": 3 * len(var)})
+    banks = np.array(banks)
+    # what each world pixel shows: its owner scene's bank (a kept pixel's colour is the same in every bank)
+    shown5 = bank[idx]
+    for i, bk in enumerate(banks):
+        m = owner == i
+        shown5[m] = bk[idx2[m]]
+    base5 = bank[idx]
+    for i, sc in enumerate(scenes):
+        m = seen_sc[i] & opq
+        sc["figures_one_bank"] = pair_figures(rgb, base5, m)
+        sc["figures_scenes"] = pair_figures(rgb, shown5, m)
+    by_st = {}
+    for si, sn in enumerate(str(v) for v in W["stretches"]):
+        m = np.zeros(idx.shape, bool)
+        for tab in tabs.values():
+            for wx, wy in np.unique(tab[tab[:, 8] == si][:, 4:6], axis=0):
+                r0, r1, c0, c1 = win_rect(int(wx), int(wy) - V.WIN_TOP, box)
+                m[r0:r1, c0:c1] = True
+        m &= opq
+        if m.any():
+            by_st[sn] = {"one_bank": pair_figures(rgb, base5, m), "scenes": pair_figures(rgb, shown5, m)}
+    pats2, _ = patterns(idx2, True)
+    pats1, _ = patterns(idx, True)
+    np.savez_compressed(os.path.join(out, "scenes2.npz"), front_idx=idx2, banks=banks, owner=owner,
+                        cuts=np.array(cuts), bounds=np.array(bounds), front_box=np.array(box))
+    rep = {"map": V.MAP, "window": V.WIN, "cuts_course": cuts, "cuts_camera": [path(c) for c in cuts],
+           "entries_shown_by_course": {c: len(used[c]) for c in course}, "off_path_px": off_path,
+           "patterns_one_bank": len(pats1), "patterns_scenes": len(pats2), "scenes": scenes, "by_stretch": by_st}
+    json.dump(rep, open(os.path.join(out, "scenes2.json"), "w"), indent=1, default=int)
+    print(f"v9scenes: map {V.MAP}: cuts at course {cuts} (cameras {[path(c) for c in cuts]}); patterns {len(pats1)} -> "
+          f"{len(pats2)}; the camera off the course by {off_path} px at most")
+    for i, sc in enumerate(scenes):
+        a, b = sc["figures_one_bank"], sc["figures_scenes"]
+        print(f"v9scenes: scene {i} course {sc['course']}: kept {sc['entries_kept']}, refitted {sc['entries_refitted']}; "
+              f"mean dE {a['mean_dE']} -> {b['mean_dE']}, p95 {a['p95_dE']} -> {b['p95_dE']}, breaks "
+              f"{round(a['hue_swapped_pct'] + a['lightness_moved20_pct'], 2)} -> {round(b['hue_swapped_pct'] + b['lightness_moved20_pct'], 2)} %")
+    for sn, d in by_st.items():
+        print(f"v9scenes: stretch {sn}: mean dE {d['one_bank']['mean_dE']} -> {d['scenes']['mean_dE']}, p95 "
+              f"{d['one_bank']['p95_dE']} -> {d['scenes']['p95_dE']}")
+    return 0
+
+
 def main(argv):
+    if V.MAP != 1:
+        return main2(argv)
     m1, game = argv[1], argv[2]
     cap = argv[3] if len(argv) > 3 else None
     prev = argv[4] if len(argv) > 4 else None
