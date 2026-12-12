@@ -5388,3 +5388,81 @@ Inferences:
 - The field queue's wait costs nothing to a player who shoots up while the street's backlog comes in; it holds
   ED-209 only where a gunman up high would otherwise be left out. A player who never shoots up loses a life at each
   TIME-out: the arcade's ED-209 comes at its time whatever the gunmen up high do, so that is the hold's price.
+
+## M2B (2026-12-12): map 2's pictures measured: the captures, the converters by map, the layer designs, the van's arena; L4t and Way B recommended
+
+Brief: build/archive/m2b/BRIEF_m2b.md; report: build/archive/m2b/m2b.md; previews: build/v9k/previews_map2 (index.png
+and figures.txt, `make -f Makefile -f tools/v9k/map2.mk v9prev2`). Parts base, ds, l1l4, l2l3, arena, sprites and synth
+(tools/v9k/m2b/). No openMSX, no REA; MAME 0.289 headless only. The designs: L1 (scenery in B, props in A, the play's
+sprites behind A by PR1), L4 (L1 with the scenery cells 16 px or more from every prop box in A where they gain), L4t (L4
+with every cell the HUD's top band shows kept in B; this step's variant), L2t (scenery split over A and B, the top
+band's cells in B, props as sprites coloured from bank 0), L3 (scenery in A, B empty, a third sprite bank).
+
+Verified facts:
+- The captures (map2.mk v9cap2, v9cap2q): MAME run m2n (ticks 0-2355) repeats the survey's in every data file (the van's
+  energy 0 at tick 1644, the clear at 2082); m2q runs ticks 0-1117. The converters by map (V9K_MAP=2: v9conv, v9layers,
+  v9hud, v9scenes): map 2's front over x 256-1535, y 256-767 in one bank of 15 + black, 827 patterns, 160 columns of 64
+  rows; the back has no block; the front rebuilt at each snapshot's scroll registers equals MAME's in 172 of 174
+  snapshots (the two others are tick 0, black). Map 1 unchanged: make v9game gives the 34 files of base's
+  map1_sha256.txt (build/v9k/game, map1, map1_A) byte for byte, checked again at the step's end.
+- Yamaha's documents: [DS] (the V9990 catalog, LSI-2199902) is silent on these facts; they come from [AM], the "V9990
+  E-VDP-III Application Manual" (LSI-2499903, 1992.09; printed page = PDF page - 6; SHA-256 4bc9443a...8f8a72):
+  - PR1 (SAT byte 3, bit 5) puts a sprite behind the front screen and over the rear one; PR0 hides it; SC5-SC4 pick its
+    palette bank ([AM] p. 32, PDF 38; p. 30, PDF 36). With R#27 = 0 layer A is the front everywhere: T1's prior holds.
+  - R#13: layer A's bank is bits 1-0 (PLTO3-2), layer B's bits 3-2 (PLTO5-4); the sprites do not use R#13 (p. 83, PDF
+    89; p. 20, PDF 26). The backdrop (R#15) lies under the rear screen (p. 84, PDF 90; p. 32).
+  - R#27: B in front from display line 64, 128 or 192 down and/or from dot 64, 128 or 192 rightwards, the union of the
+    two; inside it a PR1 sprite is behind B and over A (p. 85, PDF 91; p. 29, PDF 35). It cannot follow a moving object.
+  - The blitter: SX9/DX9 pick the screen, linear addresses reach all 512 KiB, write masks R#46 (VRAM0, A) and R#47
+    (VRAM1, B) (p. 51-53, PDF 57-59). The ledger's ym1/ym2 "[DS] p. 74" for P1's write mask is [AM] p. 53 (PDF 59).
+- The scenery (each world pixel window A shows once; mean / p95 dE, share past K3b's guards): L1 and L3 (the base bank)
+  A 2.44/8.5 0.079 %, B 2.47/8.5 0.044 %, C 1.85/7.3 0, D 2.02/7.5 0.028 %, E 2.07/6.8 0.036 %; L4 0 past (A 2.23/5.5,
+  B 2.17/7.3); L4t 0 past (A 2.29/7.5, B 2.31/8.3, C 1.74/6.8, D 1.86/6.7, E 2.01/4.7; 743 cells in A against L4's
+  1,168); L2t 0 past (A 2.26/5.3, B 2.15/5.9).
+- The props ($0A, $0B: 38 still cells, 18 colours): in 15 entries 0.94-1.26 mean dE by stretch, in 8 entries 2.88-3.37
+  (max 11.4), none past the guards at any k from 4 to 15. The police car $19: L1 (in B, entries 11-14 swapped on its
+  lines) 4.68/7.3 with 0.457 % past (9 px of the emblem's blue shown grey); L4 and L4t (27 of its 44 cells in A)
+  4.35/7.3, 0 past.
+- The HUD by raster swaps (top group 17 colours, bottom 13; one entry a line in the blank, TM2D): L4t exact on A, B and
+  E; C top 5 merges (max dE 22.4) and bottom 2 (16.1); D top 4 (16.1); swap slack 2 lines or more. L4: 5-7 top merges
+  on A-D (max 42.3). L1: C bottom 8 merges (mean 15.6, max 50.4), B bottom slack 1 line. L2t: one merge on A and B
+  (map 1's yellow pair), exact elsewhere. L3: bank 1 holds 2-5 of the top group, so bank 0 (its third sprite bank)
+  must take the rest on the bands.
+- The sprites (T1's demand: 100 colours in 11 palettes; window A shows 60.4 sprite colours a tick on average, at most 83
+  in m2n and 91 in m2q, against map 1's 42.1 and 52 by the same count): two banks with each palette's weight at least
+  2 %: mean dE 5.97, p95 12.0, none past (RoboCop 4.81, the hostage's teal dress 8.04, the chainsaw thug 9.25); with
+  K3b's own weights 5.79 and 0.005 % past (the pickups' pen 2 only, tan shown dark brown). Three banks: 4.03 with the
+  floor, none past (RoboCop 1.78). With the props and the car among the sprites: two banks 6.44 and 0.319 % past (every
+  thug's white shown beige), three banks 5.13 and 0.018 % (the pickups). The hit flash (palette 15, 6 greens): 6.01 in
+  two banks, no break.
+- Lines over 16 (every sprite on all its 16 lines): with the props out of the sprites (T1), the ticks with a line over 16
+  fall from 42.2 to 18.7 % (m2n B), 54.8 to 12.1 % (m2n E), 78.2 to 67.3 % (m2q B) and 90.1 to 25.3 % (m2q E). L2 and
+  L3 keep the props among the sprites, with the arcade's figures.
+- The depth on the streets (A-E, every tick of both runs, against the arcade's list order): T1 0 px with list 4's order
+  (an explosion or the HELP bubble goes behind A when a prop cell listed after it meets its box); with list 4 always in
+  front, 421 px in m2n ticks 248-254 (B). L3 with the props drawn into A: 3,284-16,241 px a stretch (the boots over the
+  rubble).
+- The van's arena (m2n ticks 1194-2355, m2q 967-1117; the arcade's depth is its list order in 65 of 65 snapshots): Way B
+  (the van drawn into layer B, the props in A, masks and list 4's order) 0 px wrong, a line over 16 on 4.1 and 25.2 % of
+  the ticks (most 22 and 21); Way A (the van alone in A, the props as sprites) and Way R (the van alone in B, R#27 =
+  04h) 0 px, 27.8 and 72.8 % (most 26 and 28); the props in B behind the boots 70,710 and 14,375 px. Way B redraws
+  40.0 % of m2n's pictures, 19,725 dots on average (22.0 ms at K0's rate), at most 30,976, in 67,840 B of VRAM. The van
+  holds the guards with 7 codes or more (6: 0.547 % past).
+- ROM (8 KiB banks, raw / ZX0): L1 55,936 B (9) / 17,362 (3); L4 79,104 (12) / 21,617 (3); L4t 75,520 (12) / 20,435 (3);
+  L2t 68,608 (9) / 17,688 (3); L3 47,104 (6) / 17,081 (3); rom.md (c) estimated 6-7 banks raw.
+- MXC06's flash bit is w2 & 0x800 (docs/ARCADE_ANALYSIS.md), not w0 & 0x1000 (m2bapi.py corrected). Every measure drew
+  each listed entry, so no figure changes.
+
+Inferences:
+- The recommendation, by the brief's order, and D2's default: L4t on the streets, Way B in the van's arena, two sprite
+  banks. T1's three conditions hold under L4 and L4t (the characters hold K3b's guards in two banks, the scenery is 0 %
+  past, Way B keeps the arena's order); under L1 the second fails. L3's third bank brings the characters nearer the
+  arcade (RoboCop 1.8-2.0 against 4.8), but the props then go back among the sprites or the boots show over the rubble,
+  and its bank 0 carries the HUD's colours on the bands. The user decides in D2.
+- Way B's canvas cost comes from openMSX's command rates (K0). Scaled from K4h's 4.4 pictures a second, it loses about
+  4.5-5 pictures a second in the arena and about 11 while the van moves; K4h's canvas was never merged. m2j measures it
+  first, with Way A as the fallback (0 px, no canvas, more enemies held).
+- List 4's order needs the port's list 4 in the arcade's slot order (REA, m2i). The HUD's bottom group in the arena
+  under Way B (the van's pixels reach window line 192, the arena's rubble lies on the bottom band) is not measured.
+- When the chip takes R#13, R#27, palette and scroll writes, the patterns' clear code and P1's XY blitter mapping: [AM]
+  is silent; a real chip or a reference ROM decides.
