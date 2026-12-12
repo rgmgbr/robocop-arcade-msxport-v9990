@@ -14,10 +14,11 @@ OLD_SHA = "e37b5574e0cf1cf0a07dfcd3044b46bf2582e4a30647c0810a3b9d37d1e0550d"
 W = 118
 NEW = ["more thugs at once at the start of round 1's street, as in the arcade: before the cross street, three thugs are "
        "on the screen together in about three pictures out of four in our runs (one in four in test ROM 41), and the "
-       "street there shows 2.7 enemies on average (2.1 in test ROM 41, about 3.8 in the arcade). A thug now comes only "
-       "when every sprite it may ever show, with everything else on the screen at its widest, keeps each line within 16 "
-       "sprites, so no sprite piece is cut or missing and nothing flickers: in our runs no line carried more than 14;",
-       "from the cross street on, the crowds are as in test ROM 41;",
+       "street there shows 2.7 enemies on average (2.1 in test ROM 41). A thug now comes there only when every sprite it "
+       "may ever show, with everything else on the screen at its widest, keeps each line within 16 sprites, so no sprite "
+       "piece is cut or missing and nothing flickers: in our runs no line carried more than 14;",
+       "from the cross street on, the crowds are as in test ROM 41; ED-209 can come a few seconds earlier or later "
+       "than in test ROM 41 (up to about six in our runs) when thugs are still waiting at the street's end;",
        "one gunman near the end of the street still never comes, as in every test ROM so far;",
        "nothing else should look or sound different from test ROM 41."]
 WATCH = ("**Please watch the start of the street:** up to three thugs come together before the cross street. Please "

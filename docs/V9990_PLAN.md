@@ -5290,3 +5290,43 @@ REA (Ghidra) on maincpu.bin. No openMSX run (CR2 held both lanes).
   so the body stays behind the living and over the street. K4c's canvas crashed at its first scene change (never found).
 - **V (rooms):** with the dead in layer A the lying band takes 2-3 a walker: four fit (14 and 16), five do not; the replay
   gains 7 heads by 335 ticks instead of 6 by 231 on L1's first pass.
+
+## CR4 (2026-12-12): map 1's crowd gate by exact reserves before the cross street; test ROM 42 (d4ba8242)
+
+The brief: build CR3's design A2 (exact reserves, margin 0, limit 16 on every queue) for three street thugs at once with
+no enemy left out (build/archive/cr4/BRIEF_cr4.md, report cr4.md).
+
+Verified:
+- tools/v9k/mkv9game.py `write_cr4_reserves` -> build/v9k/game/v9cls.inc: each character class's most sprites a line
+  for the rest of its life (ENVT frames smeared over its proven travel: death hops 55 px, the $01's jump 78 px, falls to
+  the street, the motorcycle's jump 45 px; gunmen's bullets and flashes by gun). msx/v9k/v9gate.asm, while camxw < 560
+  (G_CR4X): the HUD as drawn plus G_HUDM 2, RoboCop's room (jumps; the crates' zone camxw 640-1472), his shots (weapon
+  1's fan), each bullet to the end of its path, every living character's reserve, ED-209's shells, the explosion, the
+  motorcycle ahead, the candidate's reserve; margin 0. From camxw 560 on, test ROM 41's gate (margins 6 and 3).
+  FAR24 bank 53 2550 -> 4625 bytes.
+- The exact gate on the whole street (62a7975): over 16 0 in 27 runs, but the window after the cross street fell to
+  1.70 and 1.16 enemies (test ROM 41 2.85, 6.88), ED-209 never came in KRG/KRT and 18 records never came. Kept only
+  before the cross street (cb3692d).
+- Test ROM 42 against 41, the same courses: over 16 0 in every run (PG, PS, KRG, KRT, T, L1-L3, c1A-c3E, KRL, KRS,
+  idle, TW), most a line 14 (41: up to 16). Before the cross street (PG) mean 2.68 enemies (2.11), three walkers in
+  73.7 % of the pictures (26.3 %), KRS 78.1 % (26.3 %); cross 2.75 (2.85); after 6.90 (6.88). L1 against MAME: before
+  2.13 (2.01; the arcade 3.76), cross 5.00 (5.01; 6.33), after 8.18 (8.14; 8.58).
+- KRL: ED-209 418-464 ticks after the camera's end (41: 249-420), TIME 2:16-2:20 at arrival (2:19-2:26); nothing queued
+  at ED_PH 1-4, so no entry at or after ED-209's death. Never came: record 48 only, as in test ROM 41.
+- Pace (T): 29.79 and 29.33 pictures a second at 32-46 and 60-72 s (41: 29.86, 29.42). paltime and v9check as test ROM
+  41's (v9check: no tile fault in a framed dump).
+- KRGF/KRTF (product ROM, energy kept on every frame, tools/v9k/cr4/cr4_kr.tcl): 3 rounds cleared each, ED-209 344-535
+  ticks after the camera's end (41's KRG/KRT 276-536), TIME 2:15-2:25 at arrival, no entry from its death, 48 only
+  never came, over 16 0. Idle 110 s without the MoonSound: IM 2 to the end, as with it.
+- KRS after twd in one openMSX session logs no pictures (twd leaves its hooks armed): run it alone, as lane41s.tcl did.
+
+Inferences:
+- The exact reserves of every living character at once leave too little room on the window's upper lines once the
+  cross street's gunmen up high and the crates' zone are counted; hence the hybrid.
+- Record 48 ($02 v2, gun 2, y 359) needs its 2 sprites, 2 for each other living gunman up high, the HUD's top group (7)
+  and RoboCop's upward shots (3) on those lines: it fits only with at most one other gunman up high alive.
+- KRG/KRT as CR2 ran them (energy restored at each key change) ended by game overs at the street's end, ED-209 never
+  coming: a burst of hits within 0.2 s there takes more than RoboCop's 40 points.
+
+Unproven (margins kept there only): G_HUDM 2; the $06/$0E debris' travel; the crates' zone's 320 px lead; the gate
+after the cross street.
