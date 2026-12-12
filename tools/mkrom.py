@@ -126,7 +126,7 @@ ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py
            "CP_CAB", "CAB_B",                         # (F8c: msx/crane.asm, tools/msxcrane.py: its first piece, its box's bottom)
            "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0", "V9K", "CROWDS",         # the labels whose value 0 is meant (the check after the assembly)
            "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
-           "OPL_BAL", "OP_LVL",                       # (LV1: msx/equ.inc, test ROM 39: the OPL4's music at the chip's level)
+           "OPL_BAL", "OP_LVL", "OPL_UP",             # (LV1, FX1: msx/equ.inc: the OPL4's music at the chip's level; OPL_UP 0 with OPL_BAL 1)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
     "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)

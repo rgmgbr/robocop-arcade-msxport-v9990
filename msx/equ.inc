@@ -120,13 +120,17 @@ g_edin:    equ 3FFBh           ; (K4k) the ticks ED-209's entrance has waited fo
 g_nof:     equ 3FFCh           ; (K4k) 1 while v9g_edin counts: no death's room (g_live)
 g_pv:      equ 3FFDh           ; (K4l) msx/v9k/v9gate.asm g_edadd: the line before's value (the counts as differences)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
-V9_TESTID: equ 39               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+V9_TESTID: equ 40               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 OPL_BAL:   equ 0                ; (LV1) the OPL4's music against its voices: 1 the arcade's balance (S1d: the FM's mix
                                 ;   at -18 dB, the music's carriers OP_LVL lower), 0 the chip's own level (test ROM 39:
                                 ;   the FM's mix at -9 dB, the reset's; the carriers' TL as the arcade wrote them), the
                                 ;   music 16.5 dB louder; the voices as before (the PCM at full scale, F9h 0 dB)
 OPL_MIX:   equ 01Bh+(036h-01Bh)*OPL_BAL ; (LV1) F8h with the OKI's phrases in the wave RAM (msx/opl4/okiload.asm)
+OPL_UP:    equ 22*(1-OPL_BAL)   ; (FX1) with an OPL4 and OPL_BAL 0, the effects and the OKI's phrases up by the music's
+                                ;   rise, 16.5 dB (22 steps of 0.75 dB), each to its full at most: the SCC's volume by
+                                ;   msx/sound.asm fx_up, a phrase's TL less OPL_UP (msx/opl4/oki.asm). The user
+                                ;   (2026-12-12): the window's sound hardly heard over test ROM 39's music
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
                                ;   jumps to ISR8_AT; tools/ramlint.py --free 1:40), above the stack (K3c's CECEh lay in it)

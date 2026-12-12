@@ -2077,11 +2077,32 @@ pq_take:                        ; HL = the entry, C = the command, B = its chann
         inc hl
         inc hl
         ld a,(hl)
+        if OPL_UP
+        ld c,a                  ; (FX1) with an OPL4 (opl_on's bits 1-0 2; bits 6-2 its wave RAM) the SCC's volume up
+        ld a,(opl_on)           ;   by the music's rise (fx_up)
+        and 3
+        cp 2
+        ld a,c
+        jr nz,pq_v
+        ld b,0
+        push hl
+        ld hl,fx_up
+        add hl,bc
+        ld a,(hl)
+        pop hl
+pq_v:
+        endif
         ld (ix+PS_VOL),a
         ld (ix+PS_ON),3
         ld a,1
         ld (pcm_new),a
         ret
+        if OPL_UP
+fx_up:  db 0,7,13,15,15,15,15,15,15,15,15,15,15,15,15,15 ; (FX1) an SCC volume x 10^(16.5/20), 15 at most (with an OPL4)
+        if OPL_UP - 22
+        error "msx/sound.asm: fx_up is OPL_UP 22's (16.5 dB): make it anew"
+        endif
+        endif
 pq_share:                       ; Z: the slot plays on one of B's YM2203 voices
         ld a,(ix+PS_ON)
         or a

@@ -51,6 +51,12 @@ okc1:
         ld c,a
         ld a,(hl)               ; bits 5-0 TL / 2: register 50h's TL x 2 and LD (the level at once)
         and 03Fh
+        if OPL_UP
+        sub OPL_UP              ; (FX1) up by the music's rise (msx/equ.inc OPL_UP), to full (TL 0) at most
+        jr nc,okc_up
+        xor a
+okc_up:
+        endif
         add a,a
         add a,a
         inc a
