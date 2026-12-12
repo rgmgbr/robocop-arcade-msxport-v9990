@@ -5065,3 +5065,6 @@ Inferred (not shown):
 a fresh clone builds the same; make test), with its notes, the testers' page and the openMSX script from
 tools/v9k/lv1/mknotes39.py over test ROM 38's as sent (no barred word, no long line), in build/msx. Sent to the user,
 not published.
+- **Published:** test ROM 39 as the pre-release test-39 (2026-12-11, the user's order), with its notes, the
+  testers' page and the openMSX script. The pages of test-38, test-37 and test-36 point to it; probe-5b's and
+  probe-4's say they are not needed for it.
