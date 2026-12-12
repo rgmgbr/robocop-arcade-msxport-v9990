@@ -17,13 +17,18 @@
 # - v9win2:  window A on map 2 (build/v9k/map2_$(V9K_WIN)): the layers again with V9K_WIN, the window's lines at
 #            each camera (x, y) (window.npz), the HUD's colours along the camera's course (v9hud.py) and the scenes
 #            by (x, y) with their banks refitted (v9scenes.py).
-# - v9prev2: map 2's previews for the user (build/v9k/previews_map2): a stub until a later part of the step fills it.
+# - v9prev2: the index of map 2's previews (build/v9k/previews_map2/index.png) and the figures as a table beside it
+#            (figures.txt), by tools/v9k/m2b/synth/m2bindex.py from the parts' previews there (l4t/, l1l4/, l2l3/,
+#            arena/, sprites/: made by each part's *_prev.py, build/archive/m2b/m2b.md lists them). The figures are
+#            collected from the parts' run folders (V9M2BRUNS: their JSON outputs) into figures.json when those are
+#            present; otherwise figures.json is read as it stands.
 # Map 1 is untouched: V9K_MAP defaults to 1 in every converter.
 V9CAP2 ?= $(BUILD)/v9k/mame2/m2n
 V9CAP2Q ?= $(BUILD)/v9k/mame2/m2q
 V9M2 ?= $(BUILD)/v9k/map2
 V9M2W = $(BUILD)/v9k/map2_$(V9K_WIN)
 V9PREV2 ?= $(BUILD)/v9k/previews_map2
+V9M2BRUNS ?= $(BUILD)/v9k/m2b_runs
 V9CAP2SECONDS ?= 150
 V9CAP2QSECONDS ?= 100
 V9MAP2CONV := tools/v9k/v9layers.py tools/v9k/v9conv.py tools/v9k/m2b/base/m2bcheck.py
@@ -61,4 +66,5 @@ v9win2: images $(V9M2)/v9map2.stamp
 	@touch $(V9M2W)/v9win.stamp
 
 v9prev2:
-	@echo "v9prev2: map 2's previews ($(V9PREV2)) are not built yet: a later part of step m2b fills this target"
+	@mkdir -p "$(V9PREV2)"
+	$(VPYTHON) -I tools/v9k/m2b/synth/m2bindex.py "$(V9PREV2)" "$(V9M2BRUNS)"
