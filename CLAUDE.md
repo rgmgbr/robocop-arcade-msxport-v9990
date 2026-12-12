@@ -49,6 +49,10 @@ edition, including the two workspace rules the user set aside for it.
   **OPL4 support** (the user, 2026-11-30: "vamos incluir o suporte ao OPL4"): with an OPL4 cartridge
   (MoonSound or compatible) found at power-on, the arcade's YM3812 music plays on the OPL4's FM and its OKI
   samples on its wavetable; without one, the MSX2 edition's sound. It is optional, never a requirement.
+- **The OPL4's levels** (the user, 2026-12-12, after test ROM 39 ended the real OPL4's silences): the music at the
+  chip's own level (msx/equ.inc OPL_BAL 0: F8h -9 dB, the reset's, the carriers as the arcade wrote them), louder against
+  the voices and the effects than in the arcade. The voices and the effects are already at full scale, so the arcade's
+  balance would need the music lower again: test ROM 39's levels stay.
 
 ## The MSX2 edition (upstream)
 - robocop-arcade-msxport (msxports/robocop-arcade) stays the edition for every MSX2, MSX2+ and turbo R.

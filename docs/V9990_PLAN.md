@@ -5068,3 +5068,17 @@ not published.
 - **Published:** test ROM 39 as the pre-release test-39 (2026-12-11, the user's order), with its notes, the
   testers' page and the openMSX script. The pages of test-38, test-37 and test-36 point to it; probe-5b's and
   probe-4's say they are not needed for it.
+
+## Test ROM 39 on a real turbo R with an OPL4 (2026-12-12, the user's report)
+- **V (the user, from the tester's machine):** "o problema foi sanado": the OPL4's sound no longer goes silent. The levels
+  are higher than the arcade's: the music against the voices and the effects.
+- **The user's decision (2026-12-12):** keep test ROM 39's levels (OPL_BAL 0) and go on with the port.
+- **The user's question (2026-12-12): could the voices and the effects come up to the music instead, for the arcade's
+  balance?** Not by levels:
+  - each OKI phrase is stored with its peak at full scale (tools/opl4/okiwave.py), the loudest at TL 0-0.8 dB, and the
+    PCM mix F9h is at 0 dB, its most;
+  - the shots play at the SCC's full (tools/msxsfx.py).
+  Only a lower music would give back the arcade's balance, and the low music is what test ROM 39 removed. The manual
+  (printed p. 21, PDF p. 24; p. 12, PDF p. 15): after a reset F8h is -9 dB and F9h 0 dB "to balance the FM sound and PCM
+  volume", so test ROM 39's mix is the chip's own default. Offered to the user: the voices compressed (louder without
+  passing full scale; their timbre changes a little), previews first.
