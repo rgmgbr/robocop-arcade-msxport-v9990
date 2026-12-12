@@ -5330,3 +5330,58 @@ Inferences:
 
 Unproven (margins kept there only): G_HUDM 2; the $06/$0E debris' travel; the crates' zone's 320 px lead; the gate
 after the cross street.
+
+## CR5 (2026-12-12): ED-209 waits for the field gunman near the street's end; test ROM 43 (d5b97fbf)
+
+Brief: build/archive/cr5/BRIEF_cr5.md; report: build/archive/cr5/cr5.md. Map 1's record 48 ($02 v2, gun 2, y 359,
+trigger 1727), the field gunman up high near the street's end, never came in test ROMs 40-42.
+
+Verified facts:
+- The hold (msx/ed209.asm et_wait, msx/v9k/v9gate.asm v9g_blog; tools/mkrom.py CR5F 1, 0 = test ROM 42's code: 4
+  bytes apart from d4ba8242, the test number's): decided once a round at the camera's end, on if the street's queue,
+  those apart or the field slots' queue (queue 2) holds a record. While on, each tick those apart join the street's
+  queue as it has room (g_join), then ED_PH 1 waits while the street's queue, the field queue or the apart list holds a
+  record or a street walker is on the window. Not waited for: the ledge's queue (empty at every street's end measured),
+  the gunmen up high on the window. g_cert/v9g_edin, ED-209's room from ED_PH 1 only and no entry from its energy 0 as
+  before. FAR30 8125 -> 8129 bytes, FAR24 4625 -> 4634.
+- A bug since test ROM 41, fixed: g_join ran only on a street read with the queue full or between two ticks of one
+  picture (v9g_more from tk_more). At the street's end, at one tick a picture, those apart stayed apart for good and
+  ED-209 never came: KRTU (GT, the gunmen up high shot) round 2 on test ROM 42 and on test ROM 43 before the fix
+  (byte-equal logs), records 41, 43, 44, 46, 47; TIME ran out at 320.0 s and RoboCop lost a life.
+- TIME 0:00 kills RoboCop, in the arcade (REA, maincpu $181F2: energy $FFB242 <= 0 or the clock $FF8FB6 = 0 -> $181D0,
+  $FFB236 bit 6, state 6) and in the port (msx/shots.asm r_jumpcheck). CR2's "no death at 0:00" was an inference.
+- The gunmen up high shot (product ROM, energy on every frame; KRGU GT + MoonSound, KRTU GT, KRLU lab, 600 s): 11
+  rounds, 48 came at the camera's end (camxw 1536) 1.9-8.6 s after it, once one of 36, 42, 45 was shot (two others
+  alive on the window in 10 of 11: CR4's "at most one other alive" does not hold). ED_PH 1 13.3-20.0 s after the
+  camera's end, TIME 2:10-2:21; rounds cleared at TIME 1:13-1:39. Never came 0, over 16 0 (most 14), no entry from
+  ED-209's death. KRGU's runs equal test ROM 42's: shot while the backlog still comes, 48 came there too.
+- Never shooting up (KRGF, KRG, KRT, KRS): ED-209 never comes; 48 refused while the three gunmen up high stand on the
+  window (up to 9605 ticks); TIME 0:00 at 199.9-231.3 s kills RoboCop with no hit, the new life finds the same wait
+  (0:00 again at 377.9-394.6 s). KRS: also 46 and 47 queued, refused for room. On test ROM 42, KRG and KRT: ED-209 in
+  every round 9.7-16.5 s after the camera's end, 48 never came.
+- Over 16 0 in every run: L1-L3 (lab, no up shots: they end with 48 and two street records queued), c1A-c3E, KRLU,
+  KRGU, KRTU, KRGF, KRG, KRT, KRS, PG, PS (most 14). PG/PS: game over at the street's end with 48 queued, as 42's.
+- Pace (T, cr1_post.sh): 29.86 and 29.37 pictures a second at 32-46 and 60-72 s, as test ROM 42's with the same tool.
+  paltime as 42's (faults only on lines 0-5 and 260-261: 47, 48, 47, 48, 48, 12; 20, 48). v9check (TW, 90 dumps):
+  tiles 0 in all, store faults in 16, as 42's. Idle 110 s from the power-on: with MoonSound the log byte-equal to
+  42's; without it IM 2 to the end, SP CFBD-CFC1.
+- CR4's review (build/archive/cr4/cr4_review.json), its verified findings: from camxw ~446 to 559 the exact path
+  refuses every $2B head even on an empty window (the motorcycle's lookahead 6, RoboCop's room 5 and his shots 4 make
+  15 on world lines 447-454, a head's 2 make 17), so the heads wait for test ROM 41's gate at 560. The motorcycle is
+  counted only once it is among the spawner's next 4 records (from about camxw 446): thugs that came in before carry no
+  room for it, as in test ROM 41's gate; no run showed more than 11 on its lines. Units: G_CR4X compares camxw with
+  560 (cam_x 304), not cr1_ana.py's "before the cross street" (cam_x < 560, camxw < 816): CR4's 2.68 enemies "before"
+  (cr4_win.py) is camxw < 560, its 2.13 against the arcade's 3.76 (cr1_ana.py) camxw < 816. Comments, docstring and
+  test ROM 43's notes corrected, the ROM unchanged. Refuted: the boundary mix; the thrower's grenade not reserved for
+  a queued $1D head (it cannot happen before camxw 560); the B800h guard; the notes' "earlier or later".
+- The street's end, harder in test ROM 42? Not reproduced: CR2's own KRG and KRT on test ROM 42 (energy back at each
+  key change) died at no street's end; the bursts there are the throwers' grenades (-10), the most within 0.2 s 13 on
+  42 and 20 in any CR5 run (RoboCop: 40). CR4's game overs came from another course (after PG/PS in one session: keys
+  apart from tick 24, camera's end tick 875 against 821). The arcade on CR4's keys: ED-209 63 ticks after the camera's
+  end, 4 hits (10 points) before it, then 28 (124), the most within 0.2 s 14. Report only; nothing changed.
+- A fresh clone of branch cr5 builds d5b97fbf (make rom TAG=43); make test: 190 tests, OK (18 skipped).
+
+Inferences:
+- The field queue's wait costs nothing to a player who shoots up while the street's backlog comes in; it holds
+  ED-209 only where a gunman up high would otherwise be left out. A player who never shoots up loses a life at each
+  TIME-out: the arcade's ED-209 comes at its time whatever the gunmen up high do, so that is the hold's price.
