@@ -5385,3 +5385,65 @@ Inferences:
 - The field queue's wait costs nothing to a player who shoots up while the street's backlog comes in; it holds
   ED-209 only where a gunman up high would otherwise be left out. A player who never shoots up loses a life at each
   TIME-out: the arcade's ED-209 comes at its time whatever the gunmen up high do, so that is the hold's price.
+
+## CR6 (2026-12-12): ED-209 no longer waits for the field gunman; no proven room for him in its fight; test ROM 44 (147dd074)
+
+Brief: build/archive/cr6/BRIEF_cr6.md; report: build/archive/cr6/cr6.md. The user's option 3 (2026-12-12): record 48
+(the last gunman up high, $02 v2 at (1743, 359), trigger 1727) comes during ED-209's fight, as in the arcade, and
+ED-209 no longer waits for him.
+
+Verified facts:
+- The arcade (REA, maincpu task_07 $27BC): a record is taken when camera x ($FF8F7C) <= its trigger x <= camera x + 256
+  and camera y ($FF8F7E) <= trigger y <= camera y + 256, trigger y > camera y - 48. Record 48 is due from camera x 1471,
+  65 px before the camera's end (1536).
+- MAME 0.289 walks (Difficulty Normal, energy poked; tools/v9k/cr6/cr6_mame.py): record 48 spawns at camera 1471-1472
+  on every course, before ED-209: on CR4's KRG keys 32 ticks before the camera's end and 95 before ED-209; on the KRGU
+  and KRTU keys 197 and 260. He stands at (1743, 359), frames 1-2, and fires (64 shots in KRG42's fight); never shot,
+  he stays through the fight with the other three gunmen up high (all four on the view at ED-209 +0, +300, +600 ticks).
+  Shot (KRGU tick 993, KRTU 1036), he falls y 359 -> 479 in 22 ticks (frames 3, 4; +1..+7 a tick), lies in frame 5 and
+  is gone 39 ticks after the hit. Fights (ED-209's arrival to its energy 0): 955 ticks (KRGU), 1158 (KRTU), 1256
+  (KRG42). Standing and firing every 2 or 11 ticks (F2, F11), ED-209 was still alive at tick 2600, 1654 ticks after its
+  arrival (22 hits, the fire rate made no difference).
+- The hold (tools/mkrom.py CR6F 1; 0 = test ROM 43's code, d5b97fbf byte-equal with TAG=43): msx/ed209.asm et_wait and
+  msx/v9k/v9gate.asm gbl_all no longer test the field slots' queue (queue 2); CR5's g_join on every tick of the wait
+  stays; the street's queue, those apart and a street walker on the window still hold ED_PH 1. Record 48's way in is
+  test ROM 41's gate from camxw 560 on, as before; from ED_PH 1 on K4g's static ED-209 room counts too, and no head
+  comes from ED-209's energy 0.
+- The exact count (tools/v9k/cr6/cr6_room.py: CR4's reserves, v9game.json cr4.cls; V9_EDENV; the HUD 7 a line on lines
+  0-15 and 6 on 16-31; chud 2): record 48's whole-life reserve spans window lines 4-211 (2 a line on 4-68, 5 on 69-93,
+  4 on 94-187, 3 on 188-203, 1 below); ED-209's room lines 62-198, at most 13, its shells 3 from line 104. In ED-209's
+  fight the reserves without record 48 make 23 a line on his lines with no other gunman up high, 26/29/32 with 1/2/3;
+  with him 27-36, over 16 on lines 98-165: no fight has a proven room for him. ED-209 without sprites: 16 with no other
+  gunman up high, 19 with one. The HUD's top group without sprites changes no binding line; K4h's lower-body canvas
+  covers lines 128 on only (the peak is on lines 100-102). Before ED-209, with no street walker: 14/16/20/24 for 0-3
+  other gunmen up high; with one walker 15/18.
+- Test ROM 44 (make rom TAG=44) = 147dd0749bf1d762a974407b6bf11e963ea36a05fbbca659cffc50551a68a0d2; code 16381 bytes;
+  make test: 190 tests, OK (18 skipped); a fresh clone of branch cr6 builds the same ROM.
+- Test ROM 44's runs (tools/v9k/cr5/cr5_kr.tcl, cr5_ana.py, tools/v9k/cr6/cr6_fight.py; energy kept):
+  - KRGU, KRTU (shoot up): as test ROM 43's. Record 48 came 1.9-8.1 s after the camera's end, once one of records 36,
+    42 and 45 was shot, 9.8-20.3 s before ED_PH 2; ED_PH 1 16.1-20.0 s after the end (TIME 2:10-2:19); fights 33.7-46.4
+    s; every round cleared; never came 0.
+  - KRG (= KRGF: byte-equal logs), KRT (never shoot up): ED_PH 1 9.7-16.5 s after the camera's end (TIME 2:15-2:25; test
+    ROM 42's 12.6-16.5 and 9.7-14.1), fights 35.5-45.4 s, every round cleared (TIME 1:27-1:42), no TIME-out. Record 48
+    never came in any round: 3 of 3 in KRG, 4 of 4 in KRT (the 4th round unfinished at the run's end).
+  - KRLU (lab): record 48 came in all 5 rounds. KRS, KRF ({RA R}), L1-L3, PG, PS: the street's own stall as before
+    (46, 47 and 48 queued; ED-209 never came where the throwers stay behind RoboCop; TIME 0:00 cost a life at 231-232 s).
+  - Over 16: 0 in every run (the 15-course sweep, L1-L3, KRLU, KRG, KRGF, KRT, KRGU, KRTU, KRS, KRF, PG, PS, TW); the
+    most a line 14. In fight pictures the most a line 13-14, on lines 0-90 at most 14 (KRG, record 48 out) and 12 with
+    record 48 in (KRGU). Entries from ED-209's energy 0: 0 everywhere.
+  - Pace (T) 29.86 and 29.37 pictures a second (32-46 s, 60-72 s), as test ROM 43; paltime's faults by display line as
+    test ROM 43's; the idle path with and without the MoonSound: k4f logs byte-equal to test ROM 43's; v9check (TW): 81
+    dumps with a frame, tiles 0 bad, store faults in 16 (as in CR5), 9 dumps without a frame.
+- CR6W 1 (a lab build, not proven: in the fight the field queue's head counts ED-209 by its last picture, as the gate
+  counts the rest, margin 3): KRG, KRGF, KRT: record 48 still never came (2-3 rounds each), the most a line 15; KRGU and
+  KRTU as test ROM 44. Not in the product.
+
+Inferences:
+- With the three other gunmen up high alive (a player who never shoots up), neither the exact count nor test ROM 41's
+  margins find room for record 48 before ED-209 or in its fight. The binding lines are the gunmen's falls (each one's
+  whole-life reserve, 4-5 a line on lines 69-187) on ED-209's and RoboCop's lines; only a change that takes the falls or
+  ED-209 off the sprites, with the others gone, gives a proven room, and none measured gives one with them alive.
+- The fight's length does not decide his entry: in the fight he never has room, whatever its length; before it he
+  comes once another gunman up high is shot.
+- Test ROM 44 is test ROM 43 for a player who shoots up; for one who never does it is test ROM 42's behaviour (ED-209
+  on time, record 48 left out) without test ROM 43's TIME-out.
