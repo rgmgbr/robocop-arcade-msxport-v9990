@@ -21,7 +21,7 @@ edition, including the two workspace rules the user set aside for it.
 - **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
   - A later map is never surveyed, planned or built before the current one is finished.
   - Speed comes from more work on the current map only.
-  - Map 2 (the arcade's round 2) is the current map.
+  - Map 2 (the arcade's round 2) is the current map. Its plan: `docs/V9990_MAP2_PLAN.md`.
 
 ## The user's decisions (2026-11-30)
 - **The target: an MSX turbo R (its R800) with a V9990 at I/O 60h-6Fh, and nothing else.** No MSX2 or

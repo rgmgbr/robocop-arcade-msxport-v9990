@@ -118,6 +118,9 @@ types).
 
 ## The steps
 
+Map 1's steps are below. Map 2's plan (2026-12-12; the arcade's round 2) is its own file: `docs/V9990_MAP2_PLAN.md`.
+Each step's findings still go into this file's ledger.
+
 Each step is one agent with a brief, one at a time, lean (token-efficiency); the main thread reviews, merges
 and pushes. The steps start after the weekly budget's reset (2026-12-01 07:00).
 
