@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Step m2b's shared functions for map 2 (2026-12-12): the world, window A at any camera, the stretches, MAME's
-capture, and the bank fits with K3b's guards. SP/v9k/m2b_runs/base/API.md documents them for the step's parts.
+capture, and the bank fits with K3b's guards. $M2B_RUNS/base/API.md documents them for the step's parts.
 
     V9K_MAP=2 python3 -I tools/v9k/m2b/base/m2bapi.py example      (from the clone's root: runs every example)
 
@@ -133,7 +133,8 @@ _CELLS = None
 def sprite_layer(cap, tick, pal=None):
     """The tick's sprites as MAME draws them, in the arcade's colours: (rgb (240, 256, 3) uint8, mask (240, 256) bool,
     the palette number of each pixel (-1 none)), raster lines 8-247, later entries over earlier ones. The flash bit
-    (w0 & 0x1000) is ignored: every listed entry is drawn."""
+    (w2 & 0x800: word 2 bit 11, docs/ARCADE_ANALYSIS.md; w0 & 0x1000 is the height's high bit) is ignored: every
+    listed entry is drawn."""
     global _CELLS
     from robocop_frames import sprite_cells
     if _CELLS is None:
