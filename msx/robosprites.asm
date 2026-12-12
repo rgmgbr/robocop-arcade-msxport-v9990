@@ -110,6 +110,7 @@ ft_arms:
         ld (r_flh),a            ; (P7: held for the picture, whichever of its ticks fired)
 ft_aim:
         if SPD_W3B
+        if V9K == 0             ; (m2a) the V9990 edition: spr_hb stays SPR_BANK (SPD a stub; no V9958 head)
         ld a,(spr_hb)           ; (F7r) weapon 3 on a map that shows maps 2-7's set (stage 1's head: SPR_BANK):
         cp SPR_BANK             ; the rifle's head, whose gun ids give the rifle's torsos $24-$28 ($18EEC: $24 +
         jr z,ft_w3              ; $18FE4[aim]), its flash ($18F98: $2A, $2C, $2E) and the legs $12 aiming up
@@ -128,6 +129,7 @@ ft_w3b:
         ld (set_comp),a         ; keys them by r_comp alone; the rifle's torso stayed the pistol's)
         ld (set_comp+1),a
 ft_w3:
+        endif
         endif
         ld a,(r_aim)            ; the gun's torso by aim ($18FE4), never mirrored
         ld e,a

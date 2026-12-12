@@ -92,9 +92,11 @@ s3_frame:                       ; (F7h1) his frames (player_frames_st3 $1911A, R
         rrca                    ; keeps r_comp
         ld b,a
 s3f1:
+        if V9K == 0             ; (m2a) the V9990 edition: spr_hb stays SPR_BANK (SPD a stub; no V9958 head)
         ld a,SPD_S3B
         add a,b
         ld (spr_hb),a
+        endif
         ld a,(ST3_W)
         cp 3
         ret nc                  ; (FFh: his death asked)
