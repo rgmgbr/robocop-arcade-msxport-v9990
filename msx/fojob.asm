@@ -747,6 +747,7 @@ fr_none:
         or a
         ret
 fo_atl:                         ; the gunman's second atlas (msx/field.asm FLD8_Y; x_map_set's fld8_b): a
+        if V9K == 0             ; (m2a: a V9958 command's line; FL28 a stub in the V9990 edition)
         ld a,(fld8_b)           ; palette-8 object's frames FLD8_Y - FIELD_Y0 lines lower than fld_tab says
         or a
         ret z
@@ -762,6 +763,7 @@ fo_atl:                         ; the gunman's second atlas (msx/field.asm FLD8_
         ld de,FLD8_Y-FIELD_Y0
         add hl,de
         ld (fo_cb+2),hl
+        endif
         ret
 
 fo_go:                          ; A = the command: fo_cb issued (the VDP idle: fo_feed's caller saw it)

@@ -436,8 +436,13 @@ x_st_two:
         ld (r_flash),a          ; (no muzzle flash: the torsos $20 and $48 have none)
         ld (r_flh),a
 st2a:
+        if V9K == 0
         ld a,(spr_hb)           ; (maps 2-7's set: its head is the delta's, msx/far4.asm x_map_set)
         cp SPR_BANK
+        else
+        ld a,(ms_set)           ; (m2a) the V9990 edition keeps spr_hb SPR_BANK: maps 2-7's set is ms_set's bit 0
+        and 1                   ; (msx/far4.asm x_map_set), where spr_hb was the delta's (st3's heads too: maps 3-4)
+        endif
         ld a,020h               ; (the whole-body slot $20: legs $0A, torso $20)
         jr nz,st2b
         ld a,0FFh               ; (stage 1's set: a pose, legs and torso)

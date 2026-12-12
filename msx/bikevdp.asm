@@ -777,6 +777,11 @@ bks_1:                          ; (one facing stored, the taker: the set's own b
         ret
 bk_load:
         ld (bk_set),a
+        if V9K                  ; (m2a) the V9990 edition, maps 2-7 (ms_set bit 0): no V9958 band to load (BK27 a stub
+        ld a,(ms_set)           ; there): the set is the band's at once, bk_tick's state and jobs as before (msx/v9k/
+        rrca                    ; v9r.asm draws it). Map 1's BIKE loads as before: its time in the tick is map 1's
+        ret c                   ; (ED-209's arrival waits for the motorcycle's jobs, msx/ed209.asm et_w0)
+        endif
         xor a                   ; (its pixels as stored; F5's one-facing classes load the other facing
         if LAB == 96            ; mirrored: ld_mir)
         ld a,(st_one)           ; (lab 96, never shipped: every set loaded mirrored in maps 2-7, its band
@@ -872,6 +877,13 @@ bkl5:
 ; not yet whole (bk_tick draws nothing meanwhile: the band holds parts of two sets)
 TK_LN:     equ 8                ; (F5's b4: 5 took his turn 5 ticks)
 tk_load:
+        if V9K                  ; (m2a) the V9990 edition: no V9958 band (TK27 a stub there): the set whole at once
+        ld (bk_set),a
+        ld a,0FFh
+        ld (tk_lset),a
+        or a                    ; (NC: whole)
+        ret
+        endif
         ld hl,tk_lset
         cp (hl)
         jr z,tkl1
@@ -950,7 +962,9 @@ lmr1:
         dec de
         ld l,a
         ld a,(hl)
+        if V9K == 0             ; (m2a: no V9958 write in the V9990 edition, msx2.md (c); unreachable there: bk_load)
         out (VDP_DATA),a
+        endif
         djnz lmr1
         pop hl
         ret
@@ -1486,6 +1500,16 @@ bj51_end:
         ld (ed_job),a
         ret
 bk_srng:                        ; (F5's b3) the new picture's entries in its set's table: bk_sl its first, bk_part
+        if V9K                  ; (m2a) the V9990 edition, maps 2-7 (ms_set bit 0): no table (BK27, TK27 stubs), no
+        ld a,(ms_set)           ; entries: bj51 draws none. Map 1's (BIKE) as before, its jobs' count map 1's
+        rrca
+        jr nc,bsr_1
+        xor a
+        ld (bk_sl),a
+        ld (bk_part),a
+        ret
+bsr_1:
+        endif
         ld a,(bk_set)           ; one past its last (both N when it has none). bj51 drew from entry 0 and passed
         call bk_seta            ; every other picture's, a feeder call each (the taker's table: 44 entries, 4-6 a
         ld b,(iy+5)             ; picture's: 41 calls of about 800 T a job). Step 48 is over: bk_part is free
