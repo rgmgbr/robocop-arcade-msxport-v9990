@@ -123,8 +123,57 @@ v9_init:                        ; power-on (interrupts off): P1, the palettes, m
         ld a,V9C4_BANK          ; (K3p) the fourth blob (cells 1,536 on: K3o's flash put the car's cells there, unmapped)
         ld (cblob+3),a
         endif
+                                ; (m2a) cblob holds 16 (msx/v9k/v9ram.inc): blobs 5-16 when there are
         if V9_NCBLOB > 4
-        error "msx/v9k/v9r.asm: more than 4 cell blobs"
+        ld a,V9C5_BANK
+        ld (cblob+4),a
+        endif
+        if V9_NCBLOB > 5
+        ld a,V9C6_BANK
+        ld (cblob+5),a
+        endif
+        if V9_NCBLOB > 6
+        ld a,V9C7_BANK
+        ld (cblob+6),a
+        endif
+        if V9_NCBLOB > 7
+        ld a,V9C8_BANK
+        ld (cblob+7),a
+        endif
+        if V9_NCBLOB > 8
+        ld a,V9C9_BANK
+        ld (cblob+8),a
+        endif
+        if V9_NCBLOB > 9
+        ld a,V9C10_BANK
+        ld (cblob+9),a
+        endif
+        if V9_NCBLOB > 10
+        ld a,V9C11_BANK
+        ld (cblob+10),a
+        endif
+        if V9_NCBLOB > 11
+        ld a,V9C12_BANK
+        ld (cblob+11),a
+        endif
+        if V9_NCBLOB > 12
+        ld a,V9C13_BANK
+        ld (cblob+12),a
+        endif
+        if V9_NCBLOB > 13
+        ld a,V9C14_BANK
+        ld (cblob+13),a
+        endif
+        if V9_NCBLOB > 14
+        ld a,V9C15_BANK
+        ld (cblob+14),a
+        endif
+        if V9_NCBLOB > 15
+        ld a,V9C16_BANK
+        ld (cblob+15),a
+        endif
+        if V9_NCBLOB > 16
+        error "msx/v9k/v9r.asm: more than 16 cell blobs (cblob)"
         endif
         ld a,V9P_BANK+V9_FA_B   ; layer A's patterns at 00000h, B's at 40000h
         ld bc,V9_FA_N
@@ -1292,7 +1341,7 @@ cell_send:                      ; (tmpw) = cell id x 4 + flips, (dsth):DE = the 
         rr l                    ; HL = the id
         ld a,h                  ; blob = id / 512, bank = (id / 64) mod 8, offset (id mod 64) x 128
         rrca
-        and 7
+        and 0Fh                 ; (m2a) 16 blobs at most (cblob, msx/v9k/v9ram.inc)
         ld e,a
         ld d,0
         push hl

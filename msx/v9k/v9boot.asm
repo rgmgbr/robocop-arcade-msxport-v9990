@@ -1399,7 +1399,7 @@ vof2:   ld (vo_t),a
 ; garbage and flat blocks). After the shutter, each of those keys is sent again from its blob as st_load sends it at the
 ; set-up (cell_send: flipped as it goes), a line at a time with the interrupts off (the V9990's blank writes VRAM too).
 VS_NSWAP: equ 3E00h             ; msx/v9k/v9r.asm NSWAP (256: each byte with its nibbles swapped) and cblob (4: the cell
-VS_CBLOB: equ 3CA0h             ; blobs' first banks), in the renderer's RAM (page 0 here, as in play)
+VS_CBLOB: equ 38E0h             ; blobs' first banks: m2a's 16), in the renderer's RAM (page 0 here, as in play)
 vs_x:     equ VC_V+102          ;   a key's x in bytes (0-120)
 vs_f:     equ VC_V+103          ;   its flips (bit 0 Y, bit 1 X)
 vs_a:     equ VC_V+104          ;   word: its first line's A15-A8, A18-A16
@@ -1507,7 +1507,7 @@ vs_key:                         ; HL = a key (msx/v9k/v9r.asm st_key, st_line, c
         rr e
         ld a,d
         rrca
-        and 7
+        and 0Fh                 ; (m2a) 16 blobs at most
         ld l,a
         ld h,0
         ld bc,VS_CBLOB
@@ -2405,6 +2405,9 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
         include "v9ram.inc"     ; (K3v) the renderer's RAM
         if (V9_CAM != VARS9+34) | (V9_CRDY != VARS9+36) | (V9_CRDY >= v9_wait) | (VS_CUNST != CU_NST)
         error "msx/v9k/v9boot.asm: M1D's renderer RAM equates (V9_CAM, V9_CRDY, VS_CUNST) off msx/v9k/v9ram.inc"
+        endif
+        if VS_CBLOB != cblob
+        error "msx/v9k/v9boot.asm: VS_CBLOB off msx/v9k/v9ram.inc cblob"
         endif
         include "v9hud.asm"     ; (K3v) the HUD's part of each picture (moved from the renderer's RAM)
                                 ; (M1C) msx/v9k/v9gate.asm, the crowd gate, is in FAR24 (msx/far24.asm): room here for the closing shutter
