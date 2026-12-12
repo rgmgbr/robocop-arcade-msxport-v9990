@@ -119,7 +119,8 @@ sp_ap:     equ 3FF4h           ; (K4k, V9K) SP_APN bytes: the street's records w
 g_edin:    equ 3FFBh           ; (K4k) the ticks ED-209's entrance has waited for room (msx/v9k/v9gate.asm v9g_edin)
 g_nof:     equ 3FFCh           ; (K4k) 1 while v9g_edin counts: no death's room (g_live)
 G_SCT:     equ 3FFFh           ; (CR2, CR2W 3 lab builds) the scroll's hold's ticks so far (msx/v9k/v9gate.asm v9g_scw)
-G_CR2:     equ 3FFEh           ; (CR2, CR2W 2 lab builds) 1 while ED-209 has gone and map 1's street backlog comes (msx/ed209.asm)
+G_CR2:     equ 3FFEh           ; (CR2) CR2W 1: the street's hold at its end (0 undecided, 1 on, 2 off); CR2W 2: 1 while ED-209 has
+                               ; gone and map 1's street backlog comes (msx/ed209.asm)
 g_pv:      equ 3FFDh           ; (K4l) msx/v9k/v9gate.asm g_edadd: the line before's value (the counts as differences)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
 V9_TESTID: equ 40               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,

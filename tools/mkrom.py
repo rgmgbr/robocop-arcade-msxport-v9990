@@ -625,8 +625,9 @@ def main(argv: list[str]) -> int:
         return 2
     if rbv:
         print("RBV 1: map 5's dome robots' logic, not drawn (a lab build)", file=sys.stderr)
-    cr2w = int(os.environ.get("CR2W", "0"))     # (CR2) map 1's street backlog at the camera's end, lab builds only (docs/
-    cr2n = int(os.environ.get("CR2N", "2"))     # V9990_PLAN.md, CR2): 0 the product's (test ROM 40's code); 1 ED-209 waits
+    cr2w = int(os.environ.get("CR2W", "1"))     # (CR2) map 1's street backlog at the camera's end (docs/V9990_PLAN.md,
+    cr2n = int(os.environ.get("CR2N", "2"))     # CR2): 1 the product's since test ROM 41 (the user's way A): ED-209 waits
+                                                # (0 test ROM 40's code, byte-equal; 2 and 3 CR2's lab builds)
     cr2t = int(os.environ.get("CR2T", "90"))    # (CR2W 3) a hold's most ticks (0: none), then the camera moves on
     cr2v = int(os.environ.get("CR2V", "1"))     # 1: the backlog lasts while a street walker is on the window; 0: its
     if cr2v not in (0, 1):                      # queue and those apart only
@@ -635,7 +636,7 @@ def main(argv: list[str]) -> int:
     if cr2w not in (0, 1, 2, 3) or not 1 <= cr2n <= 7 or not 0 <= cr2t <= 255:  # for it; 2 it comes after ED-209; 3 the
         print("CR2W must be 0-3, CR2N 1-7, CR2T 0-255", file=sys.stderr)  # scroll waits while CR2N or more street records
         return 2                                # wait (CR2T ticks at most a hold, till fewer wait), then as 1
-    if cr2w:
+    if cr2w != 1:
         print(f"CR2W {cr2w} CR2N {cr2n} CR2T {cr2t} CR2V {cr2v}: map 1's street backlog (a lab build)", file=sys.stderr)
     ffslots = int(os.environ.get("FF_SLOTS", "24"))  # (M6b3, M6_ON 1) the fixed fighters' stream's slots (msx/ram.inc
     if not 13 <= ffslots <= 50:                 # FF_S): 18, map 6's peak of 17 on the climb (m6b1.md) and one more

@@ -69,3 +69,57 @@ proc cr2_swait {d rest done} {
     if {[file exists $d]} { cr2_seq $rest $done; return }
     after realtime 5 [list cr2_swait $d $rest $done]
 }
+# (CR2) the kill course K (cr2_kill PRE OUT DONE): L1's walk (seed 45, FS-A1GT, the lab ROM: invulnerable) to 71 s (the
+# camera at its end in every build's L1), then in turn 1 s left and 4 s right (the walk's R and RA every 0.2 s, its jump every 25th) to 400 s, so that the street's
+# walkers on either side of RoboCop die (L1's walk fires right only: the walkers behind him live on)
+proc cr2_kinst {} {
+    if {[string first cr2K2 [info body k4f_keys]] >= 0} return
+    if {[info procs cr2_keysm] ne ""} { rename cr2_keysm {} }
+    rename k4f_keys cr2_keysm
+    proc k4f_keys {end mode} {
+        # cr2K2
+        if {$mode eq "walk" && $::k4m_var eq "KR"} { after time 26 [list cr2_kr_tick $end]; return {0 - 10.00 A 10.30 -} }
+        if {$mode ne "walk" || $::k4m_var ne "K"} { return [cr2_keysm $end $mode] }
+        set k {}
+        foreach {t p} [k4m_keys0 $end $mode] { if {$t < $::k4m_tv} { lappend k $t $p } }
+        return [k4m_steps $k $::k4m_tv $end 0.2 {L LA L LA L R RA R RA R RA R RA R RA R RA R RA R RA R RA R RA} 25]
+    }
+}
+proc cr2_kill {pre o done} {
+    set ::W [file dirname $o]
+    set LB [cr1_rl $pre]
+    file delete -force $done
+    k4g_chain [list [list ${o}K "cr2_kinst; set ::k4m_var K; set ::k4m_tv 71.0; set ::k4m_from 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $::CR1_G ${o}K 45 400 walk {} {}"]] $done
+}
+# (CR2, test ROM 41) KR, a player that reacts: from 26 s, every 0.2 s, while the camera is at its end and ED-209 has not
+# come (ED_PH 0) 1 s left and 1 s right in turn, the fire pressed every 0.4 s (the street's last walkers on either side
+# die); else K4f's walk (R and RA, RJ every 25th). With ::cr2_kr_fill 1 RoboCop's energy (r_energy) is kept at its most
+# so far: a product ROM's course through ED-209's fight and the round's end. Kinds for cr2_seq: krl (the lab, seed 45,
+# GT + MoonSound, 600 s: three passes), krg (GT + MoonSound, seed 41, 400 s), krt (GT, no MoonSound, 400 s), idle (GT +
+# MoonSound, seed 41, no key for 110 s from the power-on), twd (CR1's TW: TM2F's walk with dumps; last in a session)
+proc cr2_kr_tick {end} {
+    if {[machine_info time] > $end} return
+    set n [incr ::cr2_kr_n]
+    if {[k4f_w16 0x3911] >= 1536 && [peek $::rg_label(ED_PH)] == 0} {
+        set p [lindex {L LA L LA L LA L LA L LA R RA R RA R RA R RA R RA} [expr {$n % 20}]]
+    } else {
+        set p [expr {$n % 25 == 0 ? "RJ" : ($n % 2 ? "RA" : "R")}]
+    }
+    rg_press $p
+    if {$::cr2_kr_fill} {
+        set e [peek $::rg_label(r_energy)]
+        if {$e > $::cr2_kr_emax} { set ::cr2_kr_emax $e } elseif {$e < $::cr2_kr_emax} { poke $::rg_label(r_energy) $::cr2_kr_emax }
+    }
+    after time 0.2 [list cr2_kr_tick $end]
+}
+proc cr2_kr1 {pre o done name machine seed end fill {mode walk}} {
+    set ::W [file dirname $o]
+    set LB [cr1_rl $pre]
+    file delete -force $done
+    k4g_chain [list [list ${o}$name "cr2_kinst; set ::k4m_var KR; set ::k4m_from 0; set ::cr2_kr_fill $fill; set ::cr2_kr_n 0; set ::cr2_kr_emax 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $machine ${o}$name $seed $end $mode {} {}"]] $done
+}
+proc cr2_krl {pre o done} { cr2_kr1 $pre $o $done KRL $::CR1_G 45 600 0 }
+proc cr2_krg {pre o done} { cr2_kr1 $pre $o $done KRG $::CR1_G 41 400 1 }
+proc cr2_krt {pre o done} { cr2_kr1 $pre $o $done KRT $::CR1_T 41 400 1 }
+proc cr2_idle {pre o done} { cr2_kr1 $pre $o $done I $::CR1_G 41 110 0 idle }
+proc cr2_twd {pre o done} { cr1_prod $pre $o $done TW }

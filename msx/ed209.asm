@@ -143,8 +143,36 @@ et_wait:                        ; the camera at the map's end: its arrival count
         ld de,CAM_MAX
         or a
         sbc hl,de
+        if CR2W == 1
+        jr nc,etw_e
+        xor a                   ; (CR2W 1, the user's way A, 2026-12-12) the street's hold undecided while the camera
+        ld (G_CR2),a            ; moves
+        ret
+etw_e:  ld a,(G_CR2)            ; the hold, decided once a round at the street's end: 1 on (street records still wait
+        or a                    ; then: in the street's queue or apart), 2 off (none: ED-209 at its time, as before)
+        jr nz,etw_d
+        ld a,(sp_q)
+        ld hl,sp_ap
+        ld b,7                  ; (SP_APN, msx/v9k/v9gate.asm)
+etw_a:  or (hl)
+        inc hl
+        djnz etw_a
+        or a
+        ld a,2
+        jr z,etw_s
+        dec a
+etw_s:  ld (G_CR2),a
+etw_d:  dec a                   ; while on, its arrival waits until the street's queue and those apart are empty and no
+        jr nz,etw_go            ; street walker is on the window (msx/v9k/v9gate.asm v9g_blog)
+        ld a,FAR24_BANK
+        ld hl,g_blogf
+        call fx_far
         ret c
-        if (CR2W == 1) | (CR2W == 3)
+etw_go:
+        else
+        ret c
+        endif
+        if CR2W == 3
         ld a,FAR24_BANK         ; (CR2, lab builds) its arrival waits for map 1's street backlog (msx/v9k/v9gate.asm
         ld hl,g_blogf           ; v9g_blog: the street's queue and those apart empty, no street walker on the window)
         call fx_far
