@@ -5106,5 +5106,15 @@ not published.
   the same ROM, SHA-256 870c9259effc40883722e3c82b688cd96c17a63ef159aab2d1cd0baa587a75fe; sent to the user with its
   notes (tools/v9k/fx1/mknotes40.py over test ROM 39's as sent). pq_take's B and C (now the volume's index) are dead
   after it: its one way in is pcm_req's tail from x_pcm_vbl's queue loop, which reloads them; SCCFX_ON is 0 in this
-  edition, so every SCC effect's volume goes through PS_VOL. The openMSX check (the volumes and the TL writes logged,
-  test ROM 39 against 40, with and without the MoonSound) waits for a lane.
+  edition, so every SCC effect's volume goes through PS_VOL.
+- **Verified in openMSX (2026-12-12; tools/v9k/fx1 fxrun.tcl, fxcmp.py, fxenv.py; build/archive/fx1):** four runs from
+  a power-on (FS-A1GT + gfx9000, seed 7, START at 60 s, a death at 90 s, 121 s), test ROMs 40 and 39 each with and
+  without the MoonSound, logging every PS_VOL and PS_CMD write, every OPL4 TL write (7Eh = 50h-67h, its value at 7Fh)
+  and every tune.
+  - **With the MoonSound:** the same 98 effect starts in the same order, each test ROM 40 volume fx_up of test ROM 39's.
+    The window's $30 at the round's start is 15 against 3, and the sound's 0.6 s after it 58.5 dB against 44.6 (no
+    other sound then): +13.9 dB. The seven phrase starts write 01h (TL 0) against 05h, 15h and 29h. The start-up's 00h
+    clears and every other OPL4 write come at the same times, within the log's 0.1 ms.
+  - **Without it:** the same 106 effect starts, volumes and tunes, within 0.1 ms. The 50 ms loudness envelopes agree to
+    0.01 dB on average and 0.2 dB at the 99th percentile; the sound is offset by at most one sample (23 us). FX1's opl_on
+    test adds a few cycles, so the PCM's samples move by that much: not audible.
