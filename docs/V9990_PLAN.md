@@ -5187,3 +5187,12 @@ the window's counts against MAME and the holds' parts; cr1_post.sh: K4m's number
   refused about as often. The binding rooms are the walkers' (4 a line on their feet's band, kept for one lying or
   dying). More entries with none vanishing need smaller proven rooms (what a walker can still show from its state; the
   gunmen's rooms on the HUD's lines, surplus at least 3), or the user's decision on the street's backlog at its end.
+- **V (the main thread, 2026-12-12, after the user asked why three thugs show at the round's start): street walkers at
+  once on the window.** From CR1's runs of test ROM 39 (k4m_pics.txt, the types $01, $1D and $2B in each picture after
+  the round's opening):
+  - PG: 1 in 40 % of the pictures, 2 in 42 %, 3 in 16 %, 4 in 11 pictures;
+  - L1: 1 in 58 %, 2 in 22 %, 3 in 19 %, 4 in 44 pictures.
+
+  The opening's first group is three $2B at once (K4i: the heads come with nothing on the window yet). So cr1.md's
+  inference "at most two walkers fit the street's band" does not describe the picture. The hold is the gate's worst case:
+  every walker counted as if lying 4 a line, plus the margin, on the head's lines.
