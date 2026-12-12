@@ -54,7 +54,7 @@ v9_r8:     equ VARS9+47         ; (TM3B) R#8 as last written (v9_round 02h; v9b_
         if v9_r8 != v9_r15+1
         error "msx/v9k/v9ram.inc: v9_irq reaches v9_r15 as v9_r8 - 1"
         endif
-CU_NST:    equ 086Ch            ; (M1D) cell_up's V9_NSTORE operand (msx/v9k/v9r.asm checks it): msx/v9k/v9boot.asm sets 0 from a
+CU_NST:    equ 0721h            ; (M1D; m2a: 0721h) cell_up's V9_NSTORE operand (msx/v9k/v9r.asm checks it): msx/v9k/v9boot.asm sets 0 from a
                                ; new life's closing to its opening's end (the store's rows under C and D out): the CPU uploads
 V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
                                 ; (m2a) cblob: 38E0h (16 blobs), below VARS9: 3CA0h-3CA3h free

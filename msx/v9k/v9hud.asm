@@ -5,7 +5,7 @@
 
 put_raw:   equ V9R_AT+15        ; msx/v9k/v9r.asm put_raw (the jump table)
 mul16:     equ V9R_AT+18        ; msx/v9k/v9r.asm mul16
-cell_vram: equ V9R_AT+21        ; msx/v9k/v9r.asm cell_vram
+                                ; (m2a) cell_vram: below (moved from msx/v9k/v9r.asm; wadr through page 0's table)
 
 v9h_hud:                        ; (K3v) hud_build, then hud_sprites (v9_pic's order before)
         call hud_build
@@ -674,4 +674,40 @@ v9b_rclr:                       ; (K3v, from msx/v9k/v9r.asm v9_round, room ther
         ld (hand),a
         ld (v9_ticks),a
         ld (v9_ticks+1),a
+        ret
+
+
+; --- (m2a) moved from msx/v9k/v9r.asm (page 0): its only caller is here (hud_cells)
+cell_vram:
+        ld e,a
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld e,c
+        ld hl,CELLBUF
+        ld b,16
+cv1:    push bc
+        ld a,3
+        call r0_wadr
+        ld bc,8*256+V9_VRAM
+        otir
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,cv2
+        inc d
+cv2:    pop bc
+        djnz cv1
         ret
