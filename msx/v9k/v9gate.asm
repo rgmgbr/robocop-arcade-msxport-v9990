@@ -64,8 +64,10 @@
 ;   play field's explosion where one may come, the motorcycle about to come, ED-209 and its shells while kept. The
 ;   reserves: tools/v9k/mkv9game.py write_cr4_reserves (v9cls.inc). docs/V9990_PLAN.md, CR4.
 G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
-G_CR4X:   equ 560               ; (CR4) the exact reserves before the cross street (camxw under 560: the street's thugs
-                                ; alone, cr1_ana.py's stretch); from it on test ROM 41's test (CR4's runs with the exact
+G_CR4X:   equ 560               ; (CR4) the exact reserves on the street's first part: camxw (cam_x + 256) under 560, so
+                                ; cam_x under 304, the street's thugs alone. Not cr1_ana.py's "before the cross street"
+                                ; (cam_x under 560, camxw under 816: CR5's correction of CR4's comment, the ROM unchanged).
+                                ; From camxw 560 on test ROM 41's test (CR4's runs with the exact
                                 ; reserves everywhere: the gunmen's falls and bullets to come, the crates' explosions and
                                 ; weapon 1 left the street after the cross street at 1.2 enemies and ED-209 never came)
 G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
@@ -1530,8 +1532,20 @@ gj2:    inc hl
 ; v9g_blog: CY while the street's backlog lasts: a record in its queue (sp_q) or apart (sp_ap), or a street walker on the
 ; window (types $2B, $01 but variant 4, $1D but variant 2: the ledge's walkers queue up high; in any slot, its x within
 ; the camera's range, (camera - 16, camera + 272] as obj_in_view's). A, B, DE, HL, IX spent.
+; (CR5F 1, CR5, test ROM 43) Also while the field slots' queue (queue 2, the gunmen up high, $02) holds a record: map 1's
+; record 48 (the field gunman near the street's end, trigger 1727) is in it at the camera's end and was refused for good
+; once ED-209's room was kept (g_cert), so it never came in test ROMs 40-42. It comes under the gate from the cross street
+; on (G_MARGIN), once the gunmen up high on the window leave room; a gunman up high already on the window does not hold
+; ED-209 (the arcade's come during its fight). The field queue has no records apart (v9g_full: the street's alone).
+; (CR5F 1) And first the street's records apart join its queue as it has room (g_join), every tick of the wait: g_join
+; ran only when the spawner read a street record with its queue full or within a burst of ticks (v9g_more), so once
+; every record had been read, at one tick a picture, those apart stayed apart for good and ED-209 never came (CR5's run
+; KRTU, round 2: records 41, 43, 44, 46 and 47; test ROMs 41-42 the same; TIME ran out and RoboCop lost a life).
 v9g_blog:
         push ix
+        if CR5F
+        call g_join
+        endif
         call gbl_all
         pop ix
         ret
@@ -1540,6 +1554,12 @@ gbl_all:
         or a
         scf
         ret nz
+        if CR5F
+        ld a,(sp_q+2*SPQ_LEN)
+        or a
+        scf
+        ret nz
+        endif
         ld hl,sp_ap
         ld b,SP_APN
 gbl0:   ld a,(hl)

@@ -128,7 +128,7 @@ ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py
            "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
            "OPL_BAL", "OP_LVL", "OPL_UP",             # (LV1, FX1: msx/equ.inc: the OPL4's music at the chip's level; OPL_UP 0 with OPL_BAL 1)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
-    "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "CR2W", "CR2T", "CR2V", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
+    "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "CR2W", "CR2T", "CR2V", "CR5F", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
     "BN_BG", "GUN0_X",                                 # (F6: the bonus's screen first in its blob, the gun's atlas x)
     "STZ_0", "BPZ_0", "ENZ_0", "BN_TAB", "BN_BOX",     # (R6, tools/zxpics.py: a packed blob's first stream; BON's tables
@@ -638,6 +638,12 @@ def main(argv: list[str]) -> int:
         return 2                                # wait (CR2T ticks at most a hold, till fewer wait), then as 1
     if cr2w != 1:
         print(f"CR2W {cr2w} CR2N {cr2n} CR2T {cr2t} CR2V {cr2v}: map 1's street backlog (a lab build)", file=sys.stderr)
+    cr5f = int(os.environ.get("CR5F", "1"))     # (CR5) 1 the product's since test ROM 43: ED-209's hold at the street's
+    if cr5f not in (0, 1):                      # end waits for the field slots' queue too (map 1's record 48, the field
+        print("CR5F must be 0 or 1", file=sys.stderr)  # gunman near the end); 0 test ROM 42's code, byte-equal
+        return 2
+    if cr5f != 1:
+        print(f"CR5F {cr5f}: ED-209's hold without the field queue (test ROM 42's code, a lab build)", file=sys.stderr)
     ffslots = int(os.environ.get("FF_SLOTS", "24"))  # (M6b3, M6_ON 1) the fixed fighters' stream's slots (msx/ram.inc
     if not 13 <= ffslots <= 50:                 # FF_S): 18, map 6's peak of 17 on the climb (m6b1.md) and one more
         print("FF_SLOTS must be 13-50", file=sys.stderr)
@@ -1230,6 +1236,7 @@ def main(argv: list[str]) -> int:
         f"CR2N:       equ {cr2n}",
         f"CR2T:       equ {cr2t}",
         f"CR2V:       equ {cr2v}",
+        f"CR5F:       equ {cr5f}",
         *([f"FF_SLOTS:   equ {ffslots}"] if any(n == 6 for n, _ in maps) else []),   # (M6b3) the fighters' stream
         f"CAD_MAX:    equ {cad[0]}",
         f"CAD_ADAPT:  equ {cad[1]}",
