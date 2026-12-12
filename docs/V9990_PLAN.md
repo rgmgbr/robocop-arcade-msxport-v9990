@@ -5187,3 +5187,34 @@ the window's counts against MAME and the holds' parts; cr1_post.sh: K4m's number
   refused about as often. The binding rooms are the walkers' (4 a line on their feet's band, kept for one lying or
   dying). More entries with none vanishing need smaller proven rooms (what a walker can still show from its state; the
   gunmen's rooms on the HUD's lines, surplus at least 3), or the user's decision on the street's backlog at its end.
+
+## CR2 (2026-12-12): map 1's street backlog; the user's way (A) in test ROM 41 (e37b5574)
+
+Report: build/archive/cr2/cr2.md. Branch cr2 from main 376bb39.
+- **Verified, the arcade:** player_camera ($18772) follows RoboCop unless cam_lock ($FF8FA9) bits stop it (task_06
+  $4170: the map's edges and script locks; task_03 $2CF6: lock_grids by the camera's place); t02_map1 ($952A) locks all
+  at camera $600 and spawns ED-209; nothing there reads the enemies: the camera never stops for enemies on round 1.
+- **Verified, test ROM 40:** 13 records a round never come in L1 (8 queued and 7 apart at the camera's end, tick 829),
+  14 in PG and PS; CR1's k4i_log counted only those still queued (8-9). At ED-209's gone 23, 24, 27, 28 came in.
+- **Verified, the ways (lab options CR2W 1-3, CR2N, CR2T, CR2V; over 16 0 in every run, the sweeps included):** (A)
+  ED-209 waits: ends only when the walkers behind RoboCop die (the lab's walk leaves two throwers, $1D 35 and 44,
+  alive: 46 and 47 wait for good, the prediction 14-15 on line 172 against 7-11 shown). (B) after ED-209: the same
+  stall before the clear. (C) the scroll waits: capped at 90 ticks no gain; uncapped every street record came, the
+  scroll held up to 9-10 s at a time (RoboCop at the right edge), the clear 42.7-58.0 s later. The first (A) and (C)
+  builds' g_edon refused every street head from the round's start (CY left set at ED_PH 0): fixed before the runs.
+- **The user:** way (A); later, no enemy at or after ED-209's death.
+- **Test ROM 41 (CR2W 1, tools/mkrom.py's default; CR2W 0 = test ROM 40 byte-equal):** msx/ed209.asm et_wait decides
+  the hold once a round at the street's end (on when the street's queue or the apart list holds a record: G_CR2) and
+  holds ED-209's arrival until both are empty and no street walker is on the window (v9g_blog); g_edon keeps its room
+  only from ED_PH 1; msx/v9k/v9gate.asm v9g_gate lets no queue's head in on map 1 from ED-209's energy 0 (ex_hp,
+  tc_slot+15) through ED_PH 3-4. make rom TAG=41 e37b5574e0cf1cf0a07dfcd3044b46bf2582e4a30647c0810a3b9d37d1e0550d,
+  make test 190 OK (18 skipped).
+- **Verified, test ROM 41's runs:** with a player that shoots on both sides (KRL lab 5 rounds, KRG GT + MoonSound and
+  KRT GT, energy kept, 3 rounds each) never came only 48 a round; ED-209's fight 249-536 ticks after the camera's end
+  (about 8.5-18 s; the arcade 63); TIME 2:13-2:26 at its arrival, 0:00 stays (no death from it); entries from ED-209's
+  death 0 in all 10 cleared rounds; the round's end 6-16 s later. The lab's walk (L1-L3) and the product's walk with
+  energy kept (KRS) stall with the throwers alive. Over 16: 0 everywhere (L1-L3 and the sweep 14, KRL 15, KRG 16).
+  paltime as test ROM 40's (lines 0-5, 260-261); v9check as test ROM 40's but one dump inside a new life's shutter
+  (tiles); idle 110 s from a power-on: IM 2 throughout. T 29.85 pictures a second at 32-46 s (29.85).
+- **Not done:** record 48 (a field gunman, queue 2) still never comes: its head's prediction 15 on line 4 (the HUD's 7,
+  its room 2, the live gunmen's 6); a proven smaller room on the HUD's lines (the brief's step 3) is the next step.

@@ -109,7 +109,7 @@ proc cr2_krinst {} {
     rename rg_press cr2_press0
     proc rg_press {keys} {
         if {[info exists ::cr2_kr_on] && $::cr2_kr_on && $::v9r_nt > 0} {
-            if {[k4f_w16 0x3911] >= 1536 && [peek $::rg_label(ED_PH)] == 0} {
+            if {$::cr2_kr_react && [k4f_w16 0x3911] >= 1536 && [peek $::rg_label(ED_PH)] == 0} {
                 set keys [lindex {L LA L LA L LA L LA L LA R RA R RA R RA R RA R RA} [expr {[incr ::cr2_kr_n] % 20}]]
             }
             if {$::cr2_kr_fill} {
@@ -120,15 +120,17 @@ proc cr2_krinst {} {
         cr2_press0 $keys
     }
 }
-proc cr2_kr1 {pre o done name machine seed end fill} {
+proc cr2_kr1 {pre o done name machine seed end fill {react 1}} {
     set ::W [file dirname $o]
     set LB [cr1_rl $pre]
     file delete -force $done
-    k4g_chain [list [list ${o}$name "cr2_krinst; set ::cr2_kr_on 1; set ::cr2_kr_fill $fill; set ::cr2_kr_n 0; set ::cr2_kr_emax 0; set ::k4m_var w; set ::k4m_from 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $machine ${o}$name $seed $end walk {} {}"]] $done
+    k4g_chain [list [list ${o}$name "cr2_krinst; set ::cr2_kr_on 1; set ::cr2_kr_fill $fill; set ::cr2_kr_react $react; set ::cr2_kr_n 0; set ::cr2_kr_emax 0; set ::k4m_var w; set ::k4m_from 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $machine ${o}$name $seed $end walk {} {}"]] $done
 }
 proc cr2_krl {pre o done} { cr2_kr1 $pre $o $done KRL $::CR1_G 45 600 0 }
 proc cr2_krg {pre o done} { cr2_kr1 $pre $o $done KRG $::CR1_G 41 400 1 }
 proc cr2_krt {pre o done} { cr2_kr1 $pre $o $done KRT $::CR1_T 41 400 1 }
+# krs: the plain walk with the energy kept (GT + MoonSound, seed 41, 400 s): the hold that does not end, and the TIME
+proc cr2_krs {pre o done} { cr2_kr1 $pre $o $done KRS $::CR1_G 41 400 1 0 }
 proc cr2_twd {pre o done} { set ::cr2_kr_on 0; cr1_prod $pre $o $done TW }
 # (CR2) idle (cr2_idle PRE OUT DONE): no key for 110 s from the power-on (GT + MoonSound, seed 41). v9r_end's breakpoint
 # needs the V9990's dispatcher, which the title and the attract do not have: without it the run ends at once
