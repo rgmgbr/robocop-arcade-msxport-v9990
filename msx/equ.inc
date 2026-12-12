@@ -123,7 +123,7 @@ G_CR2:     equ 3FFEh           ; (CR2) CR2W 1: the street's hold at its end (0 u
                                ; gone and map 1's street backlog comes (msx/ed209.asm)
 g_pv:      equ 3FFDh           ; (K4l) msx/v9k/v9gate.asm g_edadd: the line before's value (the counts as differences)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
-V9_TESTID: equ 40               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
+V9_TESTID: equ 42               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
                                 ;   the release; K3r: here so that msx/v9k/v9boot.asm sees it too)
 OPL_BAL:   equ 0                ; (LV1) the OPL4's music against its voices: 1 the arcade's balance (S1d: the FM's mix
                                 ;   at -18 dB, the music's carriers OP_LVL lower), 0 the chip's own level (test ROM 39:
