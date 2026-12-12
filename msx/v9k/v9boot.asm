@@ -24,10 +24,10 @@
         jp v9b_open             ; FAR_AT+9 (K10a: msx/game.asm, the round's opening, through fx_far)
         jp v9b_over             ; FAR_AT+12 (K10b: msx/far2.asm x_flow_go, a game over, through fx_far)
         jp v9h_hud              ; FAR_AT+15 (K3v, M17: +15, K10b took +12; msx/v9k/v9hud.asm, the HUD's part of v9_pic, through fx_far)
-        ds 3,0C9h               ; FAR_AT+18 (M1C: v9g_gate moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
-        ds 3,0C9h               ; FAR_AT+21 (M1C: v9g_more moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
+        jp v9s_init            ; FAR_AT+18 (m2a: page 0's v9_init, msx/v9k/v9rset.asm; M1C's place)
+        jp v9s_round           ; FAR_AT+21 (m2a: page 0's v9_round, msx/v9k/v9rset.asm; M1C's place)
         jp v9b_fblk             ; FAR_AT+24 (TM2D: msx/far3.asm x_front, the front's black palette, through fx_far)
-        ds 3,0C9h               ; FAR_AT+27 (M1C: v9g_edin moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
+        jp v9s_stop            ; FAR_AT+27 (m2a: page 0's v9_stop, msx/v9k/v9rset.asm; M1C's place)
         ds 3,0C9h               ; FAR_AT+30 (M1C: v9g_bike moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
         ds 3,0C9h               ; FAR_AT+33 (M1C: v9g_full moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
         jp v9b_fview            ; FAR_AT+36 (TM3I: msx/far3.asm x_front at its ei: the front's clock, its views; fx_far)
@@ -623,7 +623,7 @@ vo_r1:    equ VC_V+116
 vcl_h:    equ VC_V+117          ;   (M1D) a new life's closing: C's next quarter column (vo_cstep, 0-132)
 V9_CAM:   equ 3922h             ; (M1D) word: camxw when the closing made C (msx/v9k/v9ram.inc VARS9+34, free since K3p moved
 V9_CRDY:  equ 3924h             ;   cblob), and 1 when C is whole: kept through the new life's first picture for v9b_lopen
-VS_CUNST: equ 086Ch             ; (M1D) msx/v9k/v9ram.inc CU_NST (checked at the end, after its include)
+VS_CUNST: equ 0721h             ; (M1D; m2a: 0721h) msx/v9k/v9ram.inc CU_NST (checked at the end, after its include)
         if (vcl_h >= VC_V+128) | (vo_r1 != vo_r0+1)
         error "msx/v9k/v9boot.asm: M1D's variables overlap"
         endif
@@ -1399,7 +1399,7 @@ vof2:   ld (vo_t),a
 ; garbage and flat blocks). After the shutter, each of those keys is sent again from its blob as st_load sends it at the
 ; set-up (cell_send: flipped as it goes), a line at a time with the interrupts off (the V9990's blank writes VRAM too).
 VS_NSWAP: equ 3E00h             ; msx/v9k/v9r.asm NSWAP (256: each byte with its nibbles swapped) and cblob (4: the cell
-VS_CBLOB: equ 3CA0h             ; blobs' first banks), in the renderer's RAM (page 0 here, as in play)
+VS_CBLOB: equ 38E0h             ; blobs' first banks: m2a's 16), in the renderer's RAM (page 0 here, as in play)
 vs_x:     equ VC_V+102          ;   a key's x in bytes (0-120)
 vs_f:     equ VC_V+103          ;   its flips (bit 0 Y, bit 1 X)
 vs_a:     equ VC_V+104          ;   word: its first line's A15-A8, A18-A16
@@ -1507,7 +1507,7 @@ vs_key:                         ; HL = a key (msx/v9k/v9r.asm st_key, st_line, c
         rr e
         ld a,d
         rrca
-        and 7
+        and 0Fh                 ; (m2a) 16 blobs at most
         ld l,a
         ld h,0
         ld bc,VS_CBLOB
@@ -2406,6 +2406,11 @@ s_v9k:  db 13,10,13,10          ; (K3g) rows 0-1 blank: at 212 lines TEXT1's 10-
         if (V9_CAM != VARS9+34) | (V9_CRDY != VARS9+36) | (V9_CRDY >= v9_wait) | (VS_CUNST != CU_NST)
         error "msx/v9k/v9boot.asm: M1D's renderer RAM equates (V9_CAM, V9_CRDY, VS_CUNST) off msx/v9k/v9ram.inc"
         endif
+        include "v9rjt.inc"     ; (m2a) page 0's jump table (msx/v9k/v9hud.asm's cell_vram, msx/v9k/v9rset.asm)
+        include "v9ovf.inc"     ; (m2a) msx/v9k/v9ovf.asm's variables (msx/v9k/v9rset.asm ovf_round, hy_zero)
+        if VS_CBLOB != cblob
+        error "msx/v9k/v9boot.asm: VS_CBLOB off msx/v9k/v9ram.inc cblob"
+        endif
         include "v9hud.asm"     ; (K3v) the HUD's part of each picture (moved from the renderer's RAM)
                                 ; (M1C) msx/v9k/v9gate.asm, the crowd gate, is in FAR24 (msx/far24.asm): room here for the closing shutter
 
@@ -2463,3 +2468,6 @@ vbi4:   ld c,a
         ld b,3
         xor a
         jp vb_palw              ; (TM2D) in the vertical blank: no palette write while the V9990 draws
+
+
+        include "v9rset.asm"    ; (m2a) the renderer's set-up, out of page 0 (at the end: nothing before it moves)
