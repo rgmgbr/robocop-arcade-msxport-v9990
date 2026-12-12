@@ -18,6 +18,11 @@ edition, including the two workspace rules the user set aside for it.
   - the arcade's timing and sound;
   - the round's change and the front;
   - a test ROM checked on every course, validated by the user.
+- **Map 1 stays closed as test ROM 44 has it** (the user, 2026-12-12, after CR6: "Estamos gastando orçamento demais para
+  uma diferença muito pequena no mapa 1 que ja estava fechado").
+  - The known difference: the last gunman up high at the street's end (record 48) comes only once another gunman up high
+    is shot. With four of them under the HUD's top group, his lines would pass 16 (CR6).
+  - A small difference on a closed map goes into the notes' known differences, not into a new step.
 - **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
   - A later map is never surveyed, planned or built before the current one is finished.
   - Speed comes from more work on the current map only.
