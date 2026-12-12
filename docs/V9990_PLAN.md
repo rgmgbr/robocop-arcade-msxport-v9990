@@ -5085,47 +5085,58 @@ not published.
 
 ## CR1 (2026-12-12): map 1's crowd against the arcade measured; RoboCop's room built and verified, no gain; no test ROM 41
 
-Branch cr1 (clone SP/v9k/cr1, from d070f25; not pushed): the tools and this section, test ROM 39's code. Branch cr1-robo
-(from cr1): the experiment below, not adopted. Runs: SP/v9k/cr1_runs. Tools: tools/v9k/cr1 (cr1_go.tcl: K4m's courses
-with each gate evaluation's parts logged, the lab's chain with the 15-course sweep; cr1_ana.py: the window counts
-against MAME and the holds' breakdown; cr1_post.sh). Report: build/archive/cr1/cr1.md.
+Branch cr1 (clone SP/v9k/cr1, from d070f25; not pushed): the tools and this section, with test ROM 39's code. Branch
+cr1-robo (cr1 and one commit): the experiment below, not adopted. Runs: SP/v9k/cr1_runs. Tools: tools/v9k/cr1
+(cr1_go.tcl: K4m's courses with each gate evaluation's parts logged, the lab's chain with a 15-course sweep; cr1_ana.py:
+the window's counts against MAME and the holds' parts; cr1_post.sh: K4m's numbers a run). Report: build/archive/cr1/cr1.md.
 
 ### Test ROM 39's code against the arcade
-- **V:** `make rom TAG=39` gives 466d3ba6 (test ROM 39 as sent); the untagged build is another ROM (TAG is code). The
-  tagged lab (TAG=93 CHEAT=1 INVULN=1) no longer fits (main code 16385 bytes); the untagged lab (tools/labrom.sh
-  CHEAT=1 INVULN=1) builds.
-- **V, entries** (L1's keys in MAME 0.289, round 1, energy kept; the courses part at tick 714): records both spawned 30;
-  later than the arcade (records, ticks summed, longest): before the cross street 13, 3192, 500; the cross street 6,
-  1076, 419; after it 1, 24, 24. Spawned by the arcade before tick 714 and never let out in that pass: records 23, 24,
-  27, 28, 32, 33, 35 (besides record 0, a prop, and 12, the lamp).
-- **V, on the window** (types 01, 02, 03, 05, 1D, 2B; MAME's on its 256 columns, ours in the pictures; ticks 1-713):
-  before the cross street the arcade 3.76, the port 2.01 (fewer in 60 % of the ticks); the cross street 6.33 and 5.00
-  (67 %); after it (53 ticks) 8.60 and 8.06 (30 %); all 5.43 and 3.99 (61 %).
-- **V, never came:** PG 9 and PS 9 (8 street records at cameras 1101-1475, 1 field record), L1 8 in each of its three
-  passes, SP 0: the street's backlog at the camera's end, refused for good through ED-209's fight (g_cert).
-- **V, the holds** (PG; each refused evaluation's first line at its limit): the street's queue 1476, that line's
+- **V:** `make rom TAG=39` gives 466d3ba6 (test ROM 39 as sent); the untagged build is another ROM (the tag moves code).
+  The tagged lab (TAG=93 CHEAT=1 INVULN=1) no longer fits (main code 16385 bytes); the untagged lab (tools/labrom.sh
+  with CHEAT=1 INVULN=1) builds.
+- **V, entries** (L1's keys in MAME 0.289, round 1, energy kept; the two courses part at tick 714): records spawned by
+  both 30; later than the arcade (records, ticks summed, longest): before the cross street 13, 3192, 500; the cross
+  street 6, 1076, 419; after it 1, 24, 24. Spawned by the arcade before tick 714 and not let out in that pass: records
+  23, 24, 27, 28, 32, 33, 35 (besides record 0, a prop, and 12, the lamp).
+- **V, on the window** (types 01, 02, 03, 05, 1D, 2B; the arcade's on its 256 columns, ours in the pictures; ticks
+  1-713): before the cross street the arcade 3.76, the port 2.01 (fewer in 60 % of the ticks); the cross street 6.33
+  and 5.00 (67 %); after it (53 ticks) 8.60 and 8.06 (30 %); all 5.43 and 3.99 (61 %).
+- **V, never came:** PG 9, PS 9 (8 street records at cameras 1101-1475, 1 field record), L1 16 (8 at each of the two
+  rounds' ends in its 300 s), SP 0: the street's backlog at the camera's end, refused for good (g_cert) while ED-209's
+  room is kept.
+- **V, the holds** (PG; each refused evaluation's first line at its limit): the street's queue 1476; that line's
   prediction 12.2 = the head 2.8 + the last picture 5.4 - its enemies 2.6 + the live rooms 6.2 + the motorcycle ahead
-  0.4, the limit 11 (margin 6), the most shown there after it 7.5 (surplus 2.0); up high 155 at 14 (lines 24-31, surplus
-  2.9); the field 1165 at 15 on lines 0-7 (the HUD's top group 7 + three gunmen's rooms 6 + the head 2; surplus 4.3, at
-  least 3).
-- **V, what the margin covered** (k4m_sweep.py on PG, PS, SP, L1): 90 decisions with a later picture over the
-  prediction, by 6 at most (RoboCop 3-5, props scrolling in, bullets, his shots), on lines that showed 7-13.
-- **V, pace:** TM2F's walk 29.85 pictures a second at 32-46 s (intervals 33.5 / 4.6 / 58.8 ms), 23.16 at 60-72 s (a new
-  life's pause in it); PG's fight 26.76 (37.4 / 9.9 / 99.9). Lines over 16: 0 everywhere (most 14). ED-209 at count 64.
+  0.4, against the limit 11 (margin 6); the most shown there after it 7.5 (surplus 2.0, from -3 to 10); lines 168-175
+  623 times, 136-143 323, 152-159 248, 120-127 128. Up high 155 at 14 (lines 24-31, surplus 2.9). The field 1165 at 15
+  on lines 0-7 (the HUD's top group 7 + three gunmen's rooms 6 + the head 2; surplus 4.3, at least 3).
+- **V, what the margin covers** (k4m_sweep.py on PG, PS, SP, L1): 90 decisions with a later picture over the
+  prediction, by 6 at most (RoboCop 3-5, props scrolling in, bullets, his shots), none on a line near 16. On an
+  untagged build's PG log, margin 3 would have let 448 of the street's 1634 refusal ticks through, margin 2 all of up
+  high's.
+- **V, pace:** TM2F's walk 29.85 pictures a second at 32-46 s (intervals 33.5 / 4.6 / 58.8 ms), 23.16 at 60-72 s (a
+  new life's pause in it); PG's fight 26.76 (37.4 / 9.9 / 99.9). Lines over 16: 0 (most 14). ED-209 63 ticks after the
+  camera's end, its entrance waited 0. In the lab the rounds end at 143.3 and 240.1 s.
 
-### The experiment (branch cr1-robo, ff7e4dcb, V9_TESTID 41: not sent)
+### The experiment (branch cr1-robo; built as ff7e4dcb with V9_TESTID 41, never sent)
 - **Code:** RoboCop's room counted in place of his last picture's entries (msx/v9k/v9gate.asm g_robo: the last object
-  before g_ebs, 3 entries at least; V9_ENVT's 3Fh from tools/v9k/mkv9game.py RTY: 1 at dy -127..-112, 3 at -111..-49, 4
-  at -48..-33, 5 at -32..-22, 3 at -21..-14, 2 at -13..9), at his y and on the ground in a jump; G_MARGIN_W 6 -> 3; ED-209's
-  static test kept at 6 (G_MARGIN_E; without it the fight's heads were counted in full every tick: 20.88 pictures a
-  second). The renderer has no byte left for a mark of his first entry (6 bytes reached OVL0).
-- **V, safe:** 0 pictures over 16 in PG, PS, SP (most 14), L1-L3 (most 15) and the sweep courses run (12 on the first
-  build, 5 on the second), (c) leaves 0; decisions over their prediction PG+PS+SP 22, most 4 (test ROM 39: 54, most 6).
-- **V, no gain:** holds PG 43 / 2403 ticks (35 / 2124), never came PG 9, PS 9, L1 9 and 8; ED-209 at count 64.
-- **V, cost:** TM2F's walk 29.49 at 32-46 s (-1.2 %); PG's fight 26.34 (-1.6 %); the gate (k4l_prof, ms a picture) 6.31 ->
-  7.57 at 32-46 s, 7.75 -> 8.57 at 60-72 s, 7.74 -> 8.36 at 74-86 s. make test: OK.
-- **I:** RoboCop's real room (3-5 over his body's lines) takes what the margin's cut frees. The binding rooms are the
-  walkers' own: lying, each puts 4 a line on the feet's band, so with RoboCop's 2 there and 3 kept free, two walkers and
-  a head fill 13; the arcade has up to 8-9 enemies on the window at the street's end. More, without any vanishing,
-  needs smaller proven rooms (what a walker can still show from its state; the gunmen's rooms on the HUD's lines) or
-  the user's decision on the backlog (the arcade shows no thug in ED-209's fight).
+  before g_ebs with 3 entries at least; V9_ENVT's 3Fh from tools/v9k/mkv9game.py RTY, his poses' most a line: 1 at dy
+  -127..-112, 3 at -111..-49, 4 at -48..-33, 5 at -32..-22, 3 at -21..-14, 2 at -13..9), at his y and, while he is
+  above it, at the ground's line; G_MARGIN_W 6 -> 3; ED-209's static test kept at 6 (G_MARGIN_E). The renderer has no
+  byte left for a mark of his first entry (6 bytes reached OVL0).
+- **V:** without G_MARGIN_E (the first build) the street's heads were no longer refused for good in ED-209's fight,
+  which ran at 20.88 pictures a second; with it at 26.34.
+- **V, safe:** 0 pictures over 16 in PG, PS, SP (most 14), L1-L3 (most 15, 14, 14) and the 15 sweep courses (most 14;
+  keys varied from 45.5, 150.0 and 246.5 s, each group through a whole street: its cross street, the motorcycle,
+  ED-209's arrival); the first build likewise in the same 21 runs (L3 most 16). (c) leaves 0. Decisions over their
+  prediction: PG, PS and SP 22, by 4 at most (test ROM 39 on PG, PS, SP and L1: 90, by 6).
+- **V, no gain:** holds PG 43 / 2403 ticks (test ROM 39: 35 / 2124); never came PG 9, PS 9 (9, 9), L1-L3 17 each (9 and
+  8 at the two rounds' ends; the first build 18), the sweep's courses 9 at each round's end they reach; ED-209 as in
+  test ROM 39. In the lab the rounds end later (150.5 and 253.7 s).
+- **V, cost:** TM2F's walk 29.49 at 32-46 s (-1.2 %); PG's fight 26.34 (-1.6 %); the gate (k4l_prof, ms a picture)
+  6.31 -> 7.57 at 32-46 s, 7.75 -> 8.57 at 60-72 s, 7.74 -> 8.36 at 74-86 s. make test: OK.
+- **Not run on it:** MAME's entries and the window's means (the lab's keys changed with the build), v9check, paltime's
+  count, the idle run, the OPL4.
+- **I:** RoboCop's own room (3-5 a line over his body) takes about what the margin's cut frees, so the heads are
+  refused about as often. The binding rooms are the walkers' (4 a line on their feet's band, kept for one lying or
+  dying). More entries with none vanishing need smaller proven rooms (what a walker can still show from its state; the
+  gunmen's rooms on the HUD's lines, surplus at least 3), or the user's decision on the street's backlog at its end.
