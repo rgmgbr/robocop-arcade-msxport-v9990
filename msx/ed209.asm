@@ -157,13 +157,18 @@ etw_e:  ld a,(G_CR2)            ; the hold, decided once a round at the street's
 etw_a:  or (hl)
         inc hl
         djnz etw_a
+        if CR5F
+        ld hl,sp_q+2*SPQ_LEN    ; (CR5F 1, test ROM 43) or a gunman up high still in the field slots' queue (map 1's
+        or (hl)                 ; record 48, the field gunman near the street's end, never came in test ROMs 40-42)
+        endif
         or a
         ld a,2
         jr z,etw_s
         dec a
 etw_s:  ld (G_CR2),a
-etw_d:  dec a                   ; while on, its arrival waits until the street's queue and those apart are empty and no
-        jr nz,etw_go            ; street walker is on the window (msx/v9k/v9gate.asm v9g_blog)
+etw_d:  dec a                   ; while on, its arrival waits until the street's queue and those apart are empty, no
+        jr nz,etw_go            ; street walker is on the window and (CR5F 1) the field slots' queue is empty (msx/v9k/
+                                ; v9gate.asm v9g_blog)
         ld a,FAR24_BANK
         ld hl,g_blogf
         call fx_far

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """tools/v9k/cr4/cr4_win.py (CR4, 2026-12-12): map 1's crowd on the window, a run of tools/v9k/cr2/cr2_go.tcl's courses
-with pictures logged (OUT/k4m_pics.txt, OUT/k4i_keys.txt), by stretch of the camera (tools/v9k/cr1/cr1_ana.py's: before
-the cross street, the camera c = cam_x + 256 under 560; the cross street to 1000; after it; the round's first pass only):
+with pictures logged (OUT/k4m_pics.txt, OUT/k4i_keys.txt), by stretch of the camera c = camxw = cam_x + 256 (the
+round's first pass only): "before", c under 560 (cam_x under 304, the street's first part, msx/v9k/v9gate.asm G_CR4X's
+stretch); "cross", c 560 to 1000; "after", c 1000 on. (CR5's correction: "before" here is not tools/v9k/cr1/cr1_ana.py's
+"before the cross street", cam_x under 560, camxw under 816; CR4's 2.68 enemies "before" is this file's c under 560,
+cr1_ana.py's 2.13 against the arcade's 3.76 is camxw under 816.)
 
     cr4_win.py RUN [RUN ...]
 
