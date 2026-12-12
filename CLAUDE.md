@@ -44,6 +44,11 @@ edition, including the two workspace rules the user set aside for it.
   user's "C e b" of 2026-12-01): (b) only for still props whose colours hold in the scene's shared layer-A bank, any
   other prop (c), with hysteresis so that nothing blinks. The gate is built for map 1 (K4f, msx/v9k/v9gate.asm); each
   later map gets its own step. Not chosen: the skyline giving colour (option 2), flicker (option 3).
+- **The street's backlog at its end** (the user, 2026-12-12: "(1) O ED-209 espera"). The thugs still waiting when the
+  street ends come in before ED-209, and ED-209 waits until they are gone. Its fight stays without street thugs, as in
+  the arcade, so ED-209 comes later than the arcade's by that time.
+  - Not chosen: (2), the backlog after ED-209 is destroyed; (3), the scroll held while thugs wait.
+  - Before this, those thugs never came, because the round ended first.
 - **The title screen: the MSX2 edition's, unchanged.** It is frozen.
 - **The sound:** the MSX2 edition's engine (the study's recommendation; the user did not change it), plus
   **OPL4 support** (the user, 2026-11-30: "vamos incluir o suporte ao OPL4"): with an OPL4 cartridge
