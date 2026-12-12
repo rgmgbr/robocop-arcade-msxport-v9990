@@ -5394,8 +5394,9 @@ Inferences:
 Brief: build/archive/m2b/BRIEF_m2b.md; report: build/archive/m2b/m2b.md; previews: build/v9k/previews_map2 (index.png
 and figures.txt, `make -f Makefile -f tools/v9k/map2.mk v9prev2`). Parts base, ds, l1l4, l2l3, arena, sprites and synth
 (tools/v9k/m2b/). No openMSX, no REA; MAME 0.289 headless only. The designs: L1 (scenery in B, props in A, the play's
-sprites behind A by PR1), L4 (L1 with the scenery cells 16 px or more from every prop box in A where they gain), L4t (L4
-with every cell the HUD's top band shows kept in B; this step's variant), L2t (scenery split over A and B, the top
+sprites behind A by PR1 but list 4's), L4 (L1 with the scenery cells 16 px or more from every prop box in A where they
+gain; a play sprite behind A only when its 16 x 16 box meets a prop's, so the picture is L1's), L4t (L4 with every cell
+the HUD's top band shows kept in B; this step's variant), L2t (scenery split over A and B, the top
 band's cells in B, props as sprites coloured from bank 0), L3 (scenery in A, B empty, a third sprite bank).
 
 Verified facts:
@@ -5404,7 +5405,7 @@ Verified facts:
   v9hud, v9scenes): map 2's front over x 256-1535, y 256-767 in one bank of 15 + black, 827 patterns, 160 columns of 64
   rows; the back has no block; the front rebuilt at each snapshot's scroll registers equals MAME's in 172 of 174
   snapshots (the two others are tick 0, black). Map 1 unchanged: make v9game gives the 34 files of base's
-  map1_sha256.txt (build/v9k/game, map1, map1_A) byte for byte, checked again at the step's end.
+  map1_sha256.txt (build/v9k/game, map1, map1_A and the ROM) byte for byte, checked again at the step's end.
 - Yamaha's documents: [DS] (the V9990 catalog, LSI-2199902) is silent on these facts; they come from [AM], the "V9990
   E-VDP-III Application Manual" (LSI-2499903, 1992.09; printed page = PDF page - 6; SHA-256 4bc9443a...8f8a72):
   - PR1 (SAT byte 3, bit 5) puts a sprite behind the front screen and over the rear one; PR0 hides it; SC5-SC4 pick its
@@ -5415,8 +5416,9 @@ Verified facts:
     two; inside it a PR1 sprite is behind B and over A (p. 85, PDF 91; p. 29, PDF 35). It cannot follow a moving object.
   - The blitter: SX9/DX9 pick the screen, linear addresses reach all 512 KiB, write masks R#46 (VRAM0, A) and R#47
     (VRAM1, B) (p. 51-53, PDF 57-59). The ledger's ym1/ym2 "[DS] p. 74" for P1's write mask is [AM] p. 53 (PDF 59).
-- The scenery (each world pixel window A shows once; mean / p95 dE, share past K3b's guards): L1 and L3 (the base bank)
-  A 2.44/8.5 0.079 %, B 2.47/8.5 0.044 %, C 1.85/7.3 0, D 2.02/7.5 0.028 %, E 2.07/6.8 0.036 %; L4 0 past (A 2.23/5.5,
+- The scenery (each world pixel window A shows once; mean / p95 dE, share past K3b's guards): L1 (the base bank)
+  A 2.44/8.5 0.079 %, B 2.47/8.5 0.044 %, C 1.85/7.3 0, D 2.02/7.5 0.028 %, E 2.07/6.8 0.036 % (L3 the same but A
+  2.42/8.5 0.077 %); L4 0 past (A 2.23/5.5,
   B 2.17/7.3); L4t 0 past (A 2.29/7.5, B 2.31/8.3, C 1.74/6.8, D 1.86/6.7, E 2.01/4.7; 743 cells in A against L4's
   1,168); L2t 0 past (A 2.26/5.3, B 2.15/5.9).
 - The props ($0A, $0B: 38 still cells, 18 colours): in 15 entries 0.94-1.26 mean dE by stretch, in 8 entries 2.88-3.37
@@ -5426,7 +5428,7 @@ Verified facts:
 - The HUD by raster swaps (top group 17 colours, bottom 13; one entry a line in the blank, TM2D): L4t exact on A, B and
   E; C top 5 merges (max dE 22.4) and bottom 2 (16.1); D top 4 (16.1); swap slack 2 lines or more. L4: 5-7 top merges
   on A-D (max 42.3). L1: C bottom 8 merges (mean 15.6, max 50.4), B bottom slack 1 line. L2t: one merge on A and B
-  (map 1's yellow pair), exact elsewhere. L3: bank 1 holds 2-5 of the top group, so bank 0 (its third sprite bank)
+  (dE 10), exact elsewhere. L3: bank 1 holds 2-5 of the top group, so bank 0 (its third sprite bank)
   must take the rest on the bands.
 - The sprites (T1's demand: 100 colours in 11 palettes; window A shows 60.4 sprite colours a tick on average, at most 83
   in m2n and 91 in m2q, against map 1's 42.1 and 52 by the same count): two banks with each palette's weight at least
