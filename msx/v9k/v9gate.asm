@@ -55,7 +55,8 @@
 ; - The record (the checks' labels): g_came (DE = the ticks the enemy that comes now waited); g_nh holds, g_sw their ticks
 ;   summed, g_mw the longest (from power-on: msx/v9k/v9boot.asm's renderer RAM is not cleared between rounds).
 
-; - (CR4, test ROM 42) The gate by exact reserves (CR3's design A2), margin 0 on every queue: a head comes when every line
+; - (CR4, test ROM 42) Before the cross street (G_CR4X), the gate by exact reserves (CR3's design A2), margin 0: a head
+;   comes when every line
 ;   of its reserve stays within 16 with everything else's reserve: the HUD's entries now and its growth (G_HUDM, the one
 ;   bound not proven), RoboCop's room through his jumps (and a crate's top while crates may be on the window), his shots
 ;   and the spark (weapon 1's fan while he may hold it), the bullets and grenades in flight, every live enemy's reserve
@@ -63,7 +64,14 @@
 ;   play field's explosion where one may come, the motorcycle about to come, ED-209 and its shells while kept. The
 ;   reserves: tools/v9k/mkv9game.py write_cr4_reserves (v9cls.inc). docs/V9990_PLAN.md, CR4.
 G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
-G_MARGIN: equ 0                 ; (CR4) sprites a line kept free: none, every bound is a reserve
+G_CR4X:   equ 560               ; (CR4) the exact reserves before the cross street (camxw under 560: the street's thugs
+                                ; alone, cr1_ana.py's stretch); from it on test ROM 41's test (CR4's runs with the exact
+                                ; reserves everywhere: the gunmen's falls and bullets to come, the crates' explosions and
+                                ; weapon 1 left the street after the cross street at 1.2 enemies and ED-209 never came)
+G_MARGIN: equ 3                 ; sprites a line kept free for what grows on the window with nothing coming in
+G_MARGIN_W: equ 6               ; the same for the street's queue (0): its walkers close in on RoboCop's line and lie 4 wide
+                                ; (K4f's 6 kept: K4i's runs with 2 let a line reach 19-20 after an entry at 14 or less, a
+                                ; rise of 6, though each hold of test ROM 24 let in alone passed no line over 16)
 g_cl:     equ g_mx              ; (CR4) word: the head's reserve (g_mx, g_gy, g_bot and g_mc are K4f's, no longer used by
 g_cy:     equ g_gy              ;   the head's test): its y, the past-last line of its span, the window's flags (g_zone:
 g_s1:     equ g_bot             ;   bit 0 crates on or near the window, 1 weapon 1 possible, 2 a crate's explosion
@@ -208,7 +216,41 @@ gg1c:   ld a,b
         ld a,(ix+0)
         call g_never
         jp z,gg_yes
-        ld (g_ty),a             ; (CR4) its reserve (v9cls.inc, g_ccls: its room for the rest of its life by its type,
+        ld (g_ty),a
+        ld hl,(camxw)           ; (CR4) before the cross street: the exact reserves (gg_cr4); from it on, test ROM 41's
+        ld de,G_CR4X
+        or a
+        sbc hl,de
+        jr c,gg_cr4
+        ld l,(ix+8)             ; (K4m) its room (V9_ENVT, g_env) at its record's y: every picture its type shows there, on
+        ld h,(ix+9)             ; its room's lines (g_espan); frame 1 and its death's room before (K4m's sweep: pictures
+        ld (g_mx),hl            ; after a decision passed its prediction by up to 9 a line)
+        call g_espan
+        jp c,gg_yes             ; (none on the window's lines)
+        ld a,(g_n)
+        ld b,a
+        ld hl,GWORK
+        xor a
+go3:    ld (hl),a
+        inc l
+        djnz go3
+        ld a,(g_ty)
+        ld hl,(g_mx)
+        call g_env
+        call g_edon             ; (K4g) ED-209's room kept (never held: from the camera it comes at until it is gone):
+        jr nc,go3a              ; its picture's most and its shells' on the head's lines first, the static count; over
+        call g_edadd            ; with it the head is refused for good (no picture read: tk_more draws none for it)
+        call g_over
+        jp c,gg_cert
+        call g_edsub            ; (then its last picture's entries and its shells' out of the counts below)
+go3a:   call g_lines            ; + the last picture's counts
+        call g_satsub           ; - the last picture's enemies
+        call g_live             ; + every live enemy's cells now (and a living walker's death's room)
+        call g_ahead            ; + the motorcycle's first picture while it is about to come (it is never held)
+        call g_over             ; the street's queue keeps G_MARGIN_W free, the others G_MARGIN
+        jp c,gg_no
+        jp gg_yes
+gg_cr4: ld a,(g_ty)             ; (CR4) its reserve (v9cls.inc, g_ccls: its room for the rest of its life by its type,
         ld b,(ix+1)             ; variant, gun and y, its bullets to come with it) at its record's y, on its lines
         ld c,(ix+12)            ; (g_cspan: all of them, in passes of 128 at most)
         ld e,(ix+8)
@@ -241,7 +283,7 @@ gg3:    ld (hl),a
         call g_edon             ; (K4g) ED-209's room kept (never held: from the camera it comes at until it is gone):
         jr nc,gg3a              ; its picture's most and its shells' on the head's lines first, the static count; over
         call g_edadd            ; with it the head is refused for good (no picture read: tk_more draws none for it)
-        call g_over
+        call g_ovr0
         jp c,gg_cert
 gg3a:   call g_hudr             ; (CR4) + the HUD's entries now (HLINE) and its growth (G_HUDM)
         call g_rob              ; + RoboCop's room (his jumps, a crate's top while crates may be on the window)
@@ -250,7 +292,7 @@ gg3a:   call g_hudr             ; (CR4) + the HUD's entries now (HLINE) and its 
         call g_livc             ; + every live enemy's reserve
         call g_boom             ; + the play field's explosion where one may come
 gg_ah:  call g_ahc              ; + the motorcycle about to come (it is never held)
-        call g_over             ; every line within 16 (margin 0)
+        call g_ovr0             ; every line within 16 (margin 0)
         jp c,gg_no
         ld a,(g_n)              ; the next pass
         ld b,a
@@ -319,8 +361,14 @@ ggc1:   rla
         ld (hl),a
         jr gg_no
 
-g_over: ld c,17-G_MARGIN        ; CY: a line of the pass reaches 17 (CR4: margin 0, every queue)
-        ld hl,GWORK
+g_ovr0: ld c,17                  ; (CR4) CY: a line of the pass reaches 17 (margin 0)
+        jr gov0
+g_over: ld a,(g_q)              ; CY: a line of the span reaches 17 less the queue's margin (the street's G_MARGIN_W)
+        or a
+        ld c,17-G_MARGIN
+        jr nz,gov0
+        ld c,17-G_MARGIN_W
+gov0:   ld hl,GWORK
         ld a,(g_n)
         ld b,a
         ld e,0                  ; (K4l) E: the line's count, the differences summed
