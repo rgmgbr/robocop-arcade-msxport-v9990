@@ -118,6 +118,8 @@ sp_ap:     equ 3FF4h           ; (K4k, V9K) SP_APN bytes: the street's records w
                                ; nothing else; 0 at the round's opening (msx/game.asm), with g_edin and g_nof
 g_edin:    equ 3FFBh           ; (K4k) the ticks ED-209's entrance has waited for room (msx/v9k/v9gate.asm v9g_edin)
 g_nof:     equ 3FFCh           ; (K4k) 1 while v9g_edin counts: no death's room (g_live)
+G_SCT:     equ 3FFFh           ; (CR2, CR2W 3 lab builds) the scroll's hold's ticks so far (msx/v9k/v9gate.asm v9g_scw)
+G_CR2:     equ 3FFEh           ; (CR2, CR2W 2 lab builds) 1 while ED-209 has gone and map 1's street backlog comes (msx/ed209.asm)
 g_pv:      equ 3FFDh           ; (K4l) msx/v9k/v9gate.asm g_edadd: the line before's value (the counts as differences)
 g_on:      equ G_V9+1          ; (K4f) 1 while the round's map is gated (msx/ram2.asm x_q_exp: no waiting enemy dropped)
 V9_TESTID: equ 40               ; (K3d) the test ROM's number shown in the HUD and the turbo R's message (0: none,
@@ -399,6 +401,8 @@ g_moref:   equ FAR_AT+18       ; (K4f) FAR24's (M1C: from FAR30): tk_more on the
 g_edinf:   equ FAR_AT+21       ; (K4k) FAR24's (M1C: from FAR30): ED-209's entrance, room on its lines (CY: it comes now)
 g_fullf:   equ FAR_AT+27       ; (K4k) FAR24's (M1C: from FAR30): a street record with its queue full (CY sq_push, NC Z apart, NC NZ again)
 g_bikef:   equ FAR_AT+24       ; (K4i) FAR24's (M1C: from FAR30): the bike's record at the street queue's head, the others kept (CY: done)
+g_blogf:   equ FAR_AT+30       ; (CR2, CR2W lab builds) FAR24's: CY while map 1's street backlog lasts (msx/v9k/v9gate.asm v9g_blog)
+g_scwf:    equ FAR_AT+33       ; (CR2, CR2W 3) FAR24's: CY the camera holds this tick (v9g_scw)
 flg10:     equ FAR_AT+48       ; (F7j4) msx/far10.asm's: over the table's 32, the effects give way first (robo_sprites rs_rm)
 tip10:     equ FAR_AT+51       ; (F7j5) msx/far10.asm's: the rifle's tip last where a line holds over 8 (robo_sprites)
 tipc10:    equ FAR_AT+54       ; (F7j5) its colour rows at its place (msx/swfar.asm x_sat's end)

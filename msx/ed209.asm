@@ -144,6 +144,16 @@ et_wait:                        ; the camera at the map's end: its arrival count
         or a
         sbc hl,de
         ret c
+        if (CR2W == 1) | (CR2W == 3)
+        ld a,FAR24_BANK         ; (CR2, lab builds) its arrival waits for map 1's street backlog (msx/v9k/v9gate.asm
+        ld hl,g_blogf           ; v9g_blog: the street's queue and those apart empty, no street walker on the window)
+        call fx_far
+        ret c
+        endif
+        if CR2W == 2
+        xor a
+        ld (G_CR2),a
+        endif
         ld a,1
         ld (ED_PH),a
         ld a,MQ_FADE            ; (task_01's fade of the stage's tune, $C2-$DE)
@@ -675,6 +685,16 @@ ed_retreat:                     ; x past camera + 336: gone (the stage's clear);
         or a
         sbc hl,de
         jr nc,zer1
+        if CR2W == 2
+        ld a,FAR24_BANK         ; (CR2, a lab build) gone: map 1's street backlog first (msx/v9k/v9gate.asm v9g_blog), its
+        ld hl,g_blogf           ; room no longer kept (g_edon: G_CR2 1); ED_PH stays 2 till it is over
+        call fx_far
+        ld a,0
+        rla
+        ld (G_CR2),a
+        or a
+        ret nz
+        endif
         ld a,3
         ld (ED_PH),a
         ld a,MQ_STOP            ; (the arcade's $C0 and $01: silence)

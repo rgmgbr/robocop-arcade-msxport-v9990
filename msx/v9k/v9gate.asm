@@ -952,14 +952,28 @@ g_edon: ld a,(ED_PH)            ; CY: ED-209's room is kept (map 1's gate): ED_P
         cp 3                    ; (K4k: test ROM 24's again, for every queue: K4j's wait for the backlog brought ED-209 by
         ret nc                  ; its cap, 12 s late; 3, 4: gone, the stage's clear)
         or a
+        if CR2W == 2            ; (CR2W 2, a lab build) ED_PH 1-2: kept but while ED-209 has gone with the street's backlog
+        jr z,ged0               ; still to come (G_CR2 1, msx/ed209.asm ed_retreat)
+        ld a,(G_CR2)
+        rrca
+        ccf
+        ret
+ged0:
+        else
         scf
         ret nz
+        endif
+        if (CR2W == 1) | (CR2W == 3)
+        or a                    ; (CR2W 1, 3, lab builds: ED_PH 0 is NC, its room kept from its arrival, ED_PH 1, on;
+        ret                     ; the scf above set CY: CR2's first builds kept every head out from the round's start)
+        else
         ld hl,(cam_x)           ; (0: not come yet: from the camera it comes at, msx/ed209.asm et_wait)
         ld de,CAM_MAX
         or a
         sbc hl,de
         ccf
         ret
+        endif
 
 g_edsub:
         ld a,-1                 ; its last picture's entries out of the count
@@ -1412,3 +1426,134 @@ gj2:    inc hl
         ld hl,sp_q
         call sq_push            ; (msx/enemies.asm: at its end, with the camera of the moment)
         jr g_join
+
+        if CR2W
+; --- (CR2, 2026-12-12; lab builds only: tools/mkrom.py CR2W, CR2N; docs/V9990_PLAN.md, CR2) map 1's street backlog at
+; the camera's end: the records the street's queue still holds there came after ED-209's fight in no build (refused for
+; good while its room is kept, g_cert), so they never came. The ways measured: CR2W 1, ED-209 waits for the backlog
+; (msx/ed209.asm et_wait; g_edon keeps its room from ED_PH 1 only); 2, the backlog comes after ED-209 has gone (msx/
+; ed209.asm ed_retreat: ED_PH stays 2 with G_CR2 1, its room no longer kept, until the backlog is over; then its gone as
+; before: the silence, STAGE CLEAR, the clear); 3, the scroll waits while CR2N or more street records wait (msx/scroll.asm
+; camera_decide, v9g_scw), then as 1 at the camera's end.
+; v9g_blog: CY while the street's backlog lasts: a record in its queue (sp_q) or apart (sp_ap), or a street walker on the
+; window (types $2B, $01 but variant 4, $1D but variant 2: the ledge's walkers queue up high; in any slot, its x within
+; the camera's range, (camera - 16, camera + 272] as obj_in_view's). A, B, DE, HL, IX spent.
+v9g_blog:
+        push ix
+        call gbl_all
+        pop ix
+        ret
+gbl_all:
+        ld a,(sp_q)
+        or a
+        scf
+        ret nz
+        ld hl,sp_ap
+        ld b,SP_APN
+gbl0:   ld a,(hl)
+        or a
+        scf
+        ret nz
+        inc hl
+        djnz gbl0
+        if CR2V == 0            ; (CR2V 0: the queue and those apart only; CR2's first runs, CR2V 1: the bald throwers, $1D,
+        or a                    ; stand on the window throwing while the lab's walk fires away from them, so ED-209 never
+        ret                     ; came, K4j's builds' trouble too)
+        endif
+        ld ix,sl_blk
+        ld b,2
+        call gbl_run
+        ret c
+        ld ix,fo_blk
+        ld b,FO_N
+        call gbl_run
+        ret c
+        ld ix,XS_B1
+        ld b,XS_NA
+        call gbl_run
+        if XS_NA < XS_N1
+        ret c
+        ld ix,XS_BB
+        ld b,XS_N1-XS_NA
+        call gbl_run
+        endif
+        ret
+gbl_run:
+        ld a,(ix+0)
+        or a
+        jr z,gbl_n
+        ld a,(ix+en_type-en_on)
+        cp 02Bh
+        jr z,gbl_w
+        cp 001h
+        jr z,gbl_1
+        cp 01Dh
+        jr nz,gbl_n
+        ld a,(ix+en_var-en_on)
+        cp 2
+        jr z,gbl_n
+        jr gbl_w
+gbl_1:  ld a,(ix+en_var-en_on)
+        cp 4
+        jr z,gbl_n
+gbl_w:  ld l,(ix+en_x-en_on)     ; (on the window: x - (camera + WORLD_X0 - 16) in [1, 288])
+        ld h,(ix+en_x-en_on+1)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,WORLD_X0-16
+        or a
+        sbc hl,de
+        jr c,gbl_n
+        jr z,gbl_n
+        ld de,289
+        or a
+        sbc hl,de
+        jr nc,gbl_n
+gbl_y:  scf                     ; (the checks' label: IX -> the walker)
+        ret
+gbl_n:  ld de,SL_LEN
+        add ix,de
+        djnz gbl_run
+        or a
+        ret
+
+        if CR2W == 3
+; v9g_scw (msx/scroll.asm camera_decide, through fx_far): CY the camera holds this tick: on the gated map, before the
+; camera's end, with CR2N or more street records waiting (sp_q and those apart)
+v9g_scw:
+        call g_map
+        ret nc                  ; (no gate: no hold)
+        ld hl,(cam_x)
+        ld de,CAM_MAX
+        or a
+        sbc hl,de
+        ret nc                  ; (at the end: no hold)
+        ld a,(sp_q)
+        ld c,a
+        ld hl,sp_ap
+        ld b,SP_APN
+gsw0:   ld a,(hl)
+        or a
+        jr z,gsw1
+        inc c
+gsw1:   inc hl
+        djnz gsw0
+        ld a,c
+        cp CR2N
+        jr nc,gsw2
+        xor a                   ; (fewer wait: no hold, and the next may last CR2T ticks again)
+        ld (G_SCT),a
+        ret
+gsw2:
+        if CR2T                 ; (CR2's first builds, no cap: the scroll held for good at camera 112, 44 s into the
+        ld hl,G_SCT             ; walk: the motorcycle's room ahead, g_ahead, kept its 2 heads out while the scroll waited
+        ld a,(hl)               ; for them) a hold lasts CR2T ticks at most, then the camera moves on till fewer wait
+        cp CR2T
+        ret nc
+        inc (hl)
+        endif
+        scf
+gsw_y:  ret                     ; (the checks' label: CY, the camera held; C = the records waiting)
+        endif
+        endif

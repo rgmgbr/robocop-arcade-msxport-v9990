@@ -22,6 +22,12 @@ j_g_moref:  jp v9g_more        ; FAR_AT+18 (msx/frame.asm tk_more)
 j_g_edinf:  jp v9g_edin        ; FAR_AT+21 (msx/ed209.asm et_come)
 j_g_bikef:  jp v9g_bike        ; FAR_AT+24 (msx/enemies.asm sq_bike)
 j_g_fullf:  jp v9g_full        ; FAR_AT+27 (msx/enemies.asm spq)
+        if CR2W                 ; (CR2, lab builds: msx/v9k/v9gate.asm's end)
+j_g_blogf:  jp v9g_blog        ; FAR_AT+30 (msx/ed209.asm et_wait, ed_retreat)
+        if CR2W == 3
+j_g_scwf:   jp v9g_scw         ; FAR_AT+33 (msx/scroll.asm camera_decide)
+        endif
+        endif
         endif
 
 ; (F7t2b) The shutter over the sprites shown, as the arcade's. shutter_close ($2A1A, REA) sets frame_ready ($FF8006)
