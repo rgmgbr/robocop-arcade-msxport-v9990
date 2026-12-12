@@ -85,6 +85,20 @@ v9g_gate:
         ret
 gg_on:  ld a,1
         ld (g_on),a
+        if CR2W == 1
+        ld a,(st_one)           ; (CR2, test ROM 41; the user, 2026-12-12: no enemy comes at or after ED-209's death, the
+        or a                    ; boss's: the round ends there, as the arcade's t02_map1) from its energy 0 (ED_PH 2 with
+        jr z,gg_ed0             ; msx/ed209.asm ex_hp, EDO+15 = tc_slot+15, at 0) and through ED_PH 3-4 every queue's head
+        ld a,(ED_PH)            ; waits (NC)
+        cp 3
+        ret nc
+        cp 2
+        jr nz,gg_ed0
+        ld a,(tc_slot+15)
+        or a
+        ret z
+gg_ed0:
+        endif
         ld a,(V9_HOLD)          ; (K4i) the round's opening: no picture of the round yet, nothing on the window: it comes
         dec a                   ; (M1I: V9_HOLD 1-7Fh only. A new life's hold, bit 7 from msx/v9k/v9boot.asm v9b_lclose's
         cp 7Fh                  ; end to v9b_lopen's, decides as a play tick, on the death's last picture's counts kept

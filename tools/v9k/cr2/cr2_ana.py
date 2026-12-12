@@ -57,9 +57,11 @@ def main(argv):
             p = ln.split()
             if len(p) == 3:
                 keys.append((int(p[0]), int(p[2])))
-        PH, C = [], []
+        PH, C, D = [], [], []
         for ln in rd(run, "cr2_log.txt"):
             p = ln.split()
+            if p and p[0] == "D":
+                D.append((float(p[1]), int(p[2])))
             if p and p[0] == "PH":
                 PH.append((float(p[1]), int(p[2]), int(p[4]), p[5] + ":" + p[6], int(p[7]), int(p[8])))
             elif p and p[0] == "C":
@@ -119,6 +121,13 @@ def main(argv):
             if r == 0:
                 ps = pace(ts, 32, 46)
                 line += f"; street pace (32-46 s) {ps:.2f}" if ps else ""
+            dth = next((d for d in D if k0 < d[1] <= k1), None)    # ED-209's death (its energy 0): entries from it on
+            if dth:
+                late = sorted(e[4] for e in E if dth[1] <= e[1] < k1)
+                line += f"; ED-209's death {dth[0]:.1f} s, entries from it on {len(late)} {late}"
+            elif 3 in ph:
+                late = sorted(e[4] for e in E if ph[3][1] <= e[1] < k1)
+                line += f"; entries from ED_PH 3 on {len(late)} {late}"
             came = {e[4] for e in E if k0 <= e[1] < k1}
             nev = sorted(chars - came)
             how = "cleared" if k0 in ends else ("the run's end" if k1 == 10 ** 9 else "a game over or restart")

@@ -2,6 +2,7 @@
 # builds (tools/mkrom.py CR2W, CR2N: map 1's street backlog), with in OUT/cr2_log.txt:
 #   "PH t tick camxw ph min sec q0 ap"   ED_PH written (the value: 1 the arrival counted, 2 the fight, 3 gone, 4 the clear),
 #                                        the TIME then (BCD minutes, seconds), the street queue's count and those apart
+#   "D t tick camxw"                     ED-209's energy (msx/ed209.asm ex_hp, tc_slot + 15) written 0 in its fight (ED_PH 2)
 #   "C t tick camxw rxv n"               (CR2W 3) a tick the scroll is held (msx/v9k/v9gate.asm gsw_y): RoboCop's x in the
 #                                        view (rx - camera - 256), the street records waiting
 # usage: source this file; then cr2_lab PRE OUT DONE [SWEEP] (L1-L3, 300 s, then CR1's 15 sweep courses to TV + 60 s),
@@ -14,6 +15,9 @@ proc cr2_ph {} {
     cr2_put [format "PH %.4f %d %d %d %02x %02x %d %d" [machine_info time] $::v9r_nt [k4f_w16 0x3911] $::wp_last_value \
         [peek $::rg_label(t_min)] [peek $::rg_label(t_sec)] [peek $::rg_label(sp_q)] [cr2_ap]]
 }
+proc cr2_hp {} {
+    if {$::wp_last_value == 0} { cr2_put [format "D %.4f %d %d" [machine_info time] $::v9r_nt [k4f_w16 0x3911]] }
+}
 proc cr2_scw {} {
     set rv [expr {[k4f_w16 $::rg_label(rx)] - [k4f_w16 $::rg_label(cam_x)] - 256}]
     cr2_put [format "C %.4f %d %d %d %d" [machine_info time] $::v9r_nt [k4f_w16 0x3911] $rv [expr {[reg bc] & 255}]]
@@ -22,10 +26,12 @@ if {[info procs cr2_arm0] eq ""} { rename k4f_arm cr2_arm0 }
 proc k4f_arm {} {
     cr2_arm0
     debug set_watchpoint write_mem $::rg_label(ED_PH) {} cr2_ph
+    debug set_watchpoint write_mem [expr {$::rg_label(tc_slot) + 15}] {[peek $::rg_label(ED_PH)] == 2} cr2_hp
     if {[dict exists $::k4f_l30 gsw_y]} { debug set_bp [k4i_L gsw_y] {[k4i_far]} cr2_scw }
 }
 proc cr2_lab {pre o done {sweep 1}} {
     set ::W [file dirname $o]
+    set ::cr2_kr_on 0
     set LB [cr1_rl $pre]
     file delete -force $done
     set j {}
@@ -42,6 +48,7 @@ proc cr2_lab {pre o done {sweep 1}} {
 }
 proc cr2_prod {pre o done {which {PG PS}}} {
     set ::W [file dirname $o]
+    set ::cr2_kr_on 0
     set PR [cr1_rl $pre]
     file delete -force $done
     set j {}
@@ -78,7 +85,6 @@ proc cr2_kinst {} {
     rename k4f_keys cr2_keysm
     proc k4f_keys {end mode} {
         # cr2K2
-        if {$mode eq "walk" && $::k4m_var eq "KR"} { after time 26 [list cr2_kr_tick $end]; return {0 - 10.00 A 10.30 -} }
         if {$mode ne "walk" || $::k4m_var ne "K"} { return [cr2_keysm $end $mode] }
         set k {}
         foreach {t p} [k4m_keys0 $end $mode] { if {$t < $::k4m_tv} { lappend k $t $p } }
@@ -91,35 +97,51 @@ proc cr2_kill {pre o done} {
     file delete -force $done
     k4g_chain [list [list ${o}K "cr2_kinst; set ::k4m_var K; set ::k4m_tv 71.0; set ::k4m_from 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $::CR1_G ${o}K 45 400 walk {} {}"]] $done
 }
-# (CR2, test ROM 41) KR, a player that reacts: from 26 s, every 0.2 s, while the camera is at its end and ED-209 has not
-# come (ED_PH 0) 1 s left and 1 s right in turn, the fire pressed every 0.4 s (the street's last walkers on either side
-# die); else K4f's walk (R and RA, RJ every 25th). With ::cr2_kr_fill 1 RoboCop's energy (r_energy) is kept at its most
-# so far: a product ROM's course through ED-209's fight and the round's end. Kinds for cr2_seq: krl (the lab, seed 45,
-# GT + MoonSound, 600 s: three passes), krg (GT + MoonSound, seed 41, 400 s), krt (GT, no MoonSound, 400 s), idle (GT +
-# MoonSound, seed 41, no key for 110 s from the power-on), twd (CR1's TW: TM2F's walk with dumps; last in a session)
-proc cr2_kr_tick {end} {
-    if {[machine_info time] > $end} return
-    set n [incr ::cr2_kr_n]
-    if {[k4f_w16 0x3911] >= 1536 && [peek $::rg_label(ED_PH)] == 0} {
-        set p [lindex {L LA L LA L LA L LA L LA R RA R RA R RA R RA R RA} [expr {$n % 20}]]
-    } else {
-        set p [expr {$n % 25 == 0 ? "RJ" : ($n % 2 ? "RA" : "R")}]
+# (CR2, test ROM 41) KR, a player that reacts: K4f's walk (R and RA every 0.2 s from 26 s, RJ every 25th), except that
+# while the game plays (ticks counted), the camera is at its end and ED-209 has not come (ED_PH 0), each of the walk's
+# key changes becomes 1 s left and 1 s right in turn, the fire pressed every 0.4 s, so that the street's last walkers on
+# either side die (rg_press, tools/openmsx_game.tcl, wrapped). With ::cr2_kr_fill 1 RoboCop's energy (r_energy) is kept
+# at its most so far: a product ROM's course through ED-209's fight and the round's end. Kinds for cr2_seq: krl (the
+# lab, seed 45, GT + MoonSound, 600 s: three passes), krg (GT + MoonSound, seed 41, 400 s), krt (GT, no MoonSound,
+# 400 s), twd (CR1's TW: TM2F's walk with dumps; last in a session)
+proc cr2_krinst {} {
+    if {[info procs cr2_press0] ne ""} return
+    rename rg_press cr2_press0
+    proc rg_press {keys} {
+        if {[info exists ::cr2_kr_on] && $::cr2_kr_on && $::v9r_nt > 0} {
+            if {[k4f_w16 0x3911] >= 1536 && [peek $::rg_label(ED_PH)] == 0} {
+                set keys [lindex {L LA L LA L LA L LA L LA R RA R RA R RA R RA R RA} [expr {[incr ::cr2_kr_n] % 20}]]
+            }
+            if {$::cr2_kr_fill} {
+                set e [peek $::rg_label(r_energy)]
+                if {$e > $::cr2_kr_emax} { set ::cr2_kr_emax $e } elseif {$e < $::cr2_kr_emax} { poke $::rg_label(r_energy) $::cr2_kr_emax }
+            }
+        }
+        cr2_press0 $keys
     }
-    rg_press $p
-    if {$::cr2_kr_fill} {
-        set e [peek $::rg_label(r_energy)]
-        if {$e > $::cr2_kr_emax} { set ::cr2_kr_emax $e } elseif {$e < $::cr2_kr_emax} { poke $::rg_label(r_energy) $::cr2_kr_emax }
-    }
-    after time 0.2 [list cr2_kr_tick $end]
 }
-proc cr2_kr1 {pre o done name machine seed end fill {mode walk}} {
+proc cr2_kr1 {pre o done name machine seed end fill} {
     set ::W [file dirname $o]
     set LB [cr1_rl $pre]
     file delete -force $done
-    k4g_chain [list [list ${o}$name "cr2_kinst; set ::k4m_var KR; set ::k4m_from 0; set ::cr2_kr_fill $fill; set ::cr2_kr_n 0; set ::cr2_kr_emax 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $machine ${o}$name $seed $end $mode {} {}"]] $done
+    k4g_chain [list [list ${o}$name "cr2_krinst; set ::cr2_kr_on 1; set ::cr2_kr_fill $fill; set ::cr2_kr_n 0; set ::cr2_kr_emax 0; set ::k4m_var w; set ::k4m_from 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $machine ${o}$name $seed $end walk {} {}"]] $done
 }
 proc cr2_krl {pre o done} { cr2_kr1 $pre $o $done KRL $::CR1_G 45 600 0 }
 proc cr2_krg {pre o done} { cr2_kr1 $pre $o $done KRG $::CR1_G 41 400 1 }
 proc cr2_krt {pre o done} { cr2_kr1 $pre $o $done KRT $::CR1_T 41 400 1 }
-proc cr2_idle {pre o done} { cr2_kr1 $pre $o $done I $::CR1_G 41 110 0 idle }
-proc cr2_twd {pre o done} { cr1_prod $pre $o $done TW }
+proc cr2_twd {pre o done} { set ::cr2_kr_on 0; cr1_prod $pre $o $done TW }
+# (CR2) idle (cr2_idle PRE OUT DONE): no key for 110 s from the power-on (GT + MoonSound, seed 41). v9r_end's breakpoint
+# needs the V9990's dispatcher, which the title and the attract do not have: without it the run ends at once
+proc cr2_vend {} {
+    if {[rg_v9stub]} { set ::v9r_bp [debug set_bp [lindex $::v9b_at 1] {} v9r_take]; return }
+    set ::v9r_bp [debug set_bp 0xFFFF {} {}]
+    v9r_take
+}
+proc cr2_idle {pre o done} {
+    set ::W [file dirname $o]
+    set ::cr2_kr_on 0
+    set LB [cr1_rl $pre]
+    file delete -force $done
+    if {[info procs cr2_vend0] eq ""} { rename v9r_end cr2_vend0; proc v9r_end {} { cr2_vend } }
+    k4g_chain [list [list ${o}I "set ::k4m_var w; set ::k4m_from 0; unset -nocomplain ::k4f_walkend; k4f_run $LB $::CR1_G ${o}I 41 110 idle {} {}"]] $done
+}
