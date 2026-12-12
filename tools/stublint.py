@@ -55,7 +55,6 @@ DEAD = {
     ("far10.asm", "x_flg10"): "robo_sprites' rs_rm: skipped with V9K",
     ("budget.asm", "en_rec"): "the V9958 budget (ENE): msx/budget.asm runs from robo_sprites only (skipped with V9K, K5)",
     ("budget.asm", "er_l92"): "the same budget's enemies' records (ENE): robo_sprites only",
-    ("hud.asm", "hud_draw"): "the HUD's V9958 characters (HUD, K5): reached only from hud_update, skipped with V9K",
     ("far9.asm", "bn_type"): "the bonus round (BON): never entered with V9K (msx/rsclr_far.asm's V9K block starts round 1 "
                              "again at every round's end)",
     ("far9.asm", "bi2"): "the bonus round's pictures (BON): never entered with V9K (the same)",

@@ -1530,6 +1530,9 @@ W2_PAT:    equ 55
         error "msx/solids.asm: W2_PAT is not MK_SLOT - 2 (msx/far10.asm's rifle takes 55-57: RF_PAT)"
         endif
 x_sd_w2d:                       ; (rs_shots' end, w2_on: msx/ramx.asm's stub) IX, DE, B spent
+        if V9K                  ; (m2a) the V9990 edition: never called (msx/frame.asm picture returns before
+        ret                     ; robo_sprites, whose rs_shots alone calls sdc_w2d): these V9958 sprites and their
+        else                    ; tables w2_tab, w3_tab left out of far6.bin, its room for step m2h (MAP2_PLAN 4.2)
         ld ix,shots
         ld de,sh_tab
         ld b,NSHOTS
@@ -1708,5 +1711,6 @@ w2_kinds:                       ; by aim (code - 8): up, up-right, right, (down:
         if W2_KLEN-100
         error "msx/solids.asm: w2_tab's records are not 100 bytes (tools/msxw2.py)"
         endif
+        endif                   ; (m2a: V9K's x_sd_w2d)
 
 ; --- (b4f) weapon 2's ten pictures for item D: msx/far10.asm x_w2pv10 since F7b (the room)
