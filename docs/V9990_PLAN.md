@@ -4998,3 +4998,70 @@ Inferred (not shown):
 - Not proven: the tester's set-up is unknown (the OPL4 cartridge's model, how its sound reaches the speakers).
 - Asked through the user: the cartridge and its audio path. One check settles it: headphones at the cartridge's own
   jack while the speakers are silent.
+
+## Test ROM 38's video against probe 5B's and test ROM 37's: what brings the OPL4 back (2026-12-11, the main thread)
+The user's answers to the questions above: the cartridge is a Tecnobytes OPL4 (its audio path not known); the tester plays
+other OPL4 games on the same machine (two were named) and none goes silent, so the fault is in this port. Measured from
+the archived videos (build/archive/t38real, build/archive/pr5b; 20 ms and 50 ms frames of the phone's sound).
+Shown:
+- **The balance on the real chip equals openMSX's.** Probe 5B's step 4 (the street tune, a punch each second, the FM's
+  mix at 36h, 24h, 1Bh): the punch's peak (the highest 50 ms frame) over the music's median between the punches, in dB.
+  | F8h | openMSX, full band | real chip, full band | openMSX, 400-2500 Hz | real chip, 400-2500 Hz |
+  |---|---|---|---|---|
+  | 36h | 24.3 | 23.5 | 18.2 | 19.4 |
+  | 24h | 17.9 | 17.2 | 12.2 | 12.9 |
+  | 1Bh | 13.7 | 13.0 | 7.5 | 9.0 |
+  - So the music is not quieter on the real chip than in openMSX or the arcade (S1d): within 1.5 dB.
+- **Test ROM 38, the silence's end.** Game 3's street tune started about 4:33.7 (game 1's onset at 0:16.76 plus the
+  start-ups' lag, 256.9 s) and was not heard until 4:37.04. There the level jumps from the room's floor (about -80 dB)
+  to -18.6 dB, the same frame level as game 1's event at 0:20.00; the monitor logs PHRS $3F (slot 2, TL 0.8 dB) at
+  19:27:29, at that moment. The tune is heard from that frame on. A $48 (slot 0, TL 3.8 dB) logged at 19:27:27 falls on
+  an event at 4:35.62 that peaks at -39.4 dB and drops back to the floor; nothing else comes back then.
+- **Test ROM 38, during the silence** (the frame at 19:27:13): CHIP 30 36 00 00, the write test 72/72, FX 00; PLAY 42 02
+  01 00, LV 0A, BX 80; KEY and TL of a tune playing; the four slots keyed off (their registers 0 after the INIT, the
+  tone numbers kept). Two snd_inits fell in the silence (0C/0D at 19:27:09-10, 0E/0F at 19:27:22-23), each writing every
+  register of both parts; it went on through both.
+- **Test ROM 37** (its section above): the attract's voices $41 and $4A (TL 7.5 dB) and $46 (TL 3.8 dB), slot 3, did not
+  bring the sound back; the cry $3E (TL 0.8 dB), slot 3, did.
+- **What brought it back, both videos:** a phrase at TL 0.8 dB ($3E on slot 3, $3F on slot 2), never the music, never a
+  phrase at TL 3.8 dB or more.
+- **Not every silence ends the sound.** In test ROM 38's first game, tunes started after 1.1-3 s of silence (0:15.68,
+  2:05.68, 2:58.30) and were heard from their first notes.
+- **The loop and the end of our phrases** follow the manual (p. 27: the end = the samples less one, inverted) and a
+  report from a real machine (msx.org, 2014: the loop at the length less one, or the real chip reads past the end): our
+  loop is the length less one, on a zero.
+Inferred (not shown):
+- **The chip keeps playing through the silence.** The registers that can be read back stay right, the music player's
+  state moves as in a normal play, and two complete start-ups do not end it. So the cut is after the chip's digital
+  output, on the OPL4's own audio path (the SCC's effects were heard meanwhile in both videos).
+- **The cut is level-dependent.** It reopens only with the port's loudest voices, which reach the PCM's full scale,
+  and stays open with the music once open. The music sits 16.5 dB under the chip's own level (S1d: the FM's mix at
+  -18 dB against the reset's -9 dB, the carriers 7.5 dB lower), so on its own it never reopens it. Other OPL4 games play
+  their FM at the usual level (not measured here).
+- **Not the cause:** a voice left sounding (the slots read keyed off, and the sound came back on a different slot from
+  the one that played before the silence); a register left wrong (two start-ups); the phrases' loop (above); the mix
+  registers (read back right).
+- **The test:** the music at the chip's own level (LV1). If the OPL4 then never goes silent, the balance against the
+  voices is the user's decision (the voices cannot go over full scale).
+
+## LV1 (2026-12-11): test ROM 39, the OPL4's music at the chip's own level
+- **The change:** msx/equ.inc OPL_BAL 0 (1: the arcade's balance, S1d). x_ok_load's F8h becomes OPL_MIX (1Bh, the FM at
+  -9 dB, the chip's reset value; 36h with OPL_BAL 1), and so do pwdet.asm's redo and the monitor's REGS check. OP_LVL
+  becomes 10 x OPL_BAL: the carriers keep the arcade's TL. The voices stay as they were (F9h 0 dB, oki_tab's TLs). The
+  music is 16.5 dB louder; against the voices that is 16.5 dB off the arcade's balance.
+Shown (openMSX, FS-A1GT + gfx9000 + moonsound, from a power-on, seed 7: no key for 60 s, START, RoboCop's death forced
+at 90 s; the same run with test ROM 38; tools: SP lv1/lvrun.tcl, t39tools/segcmp.py):
+- **The levels** (the median of 50 ms frames, test ROM 39 against 38): the attract's tune +16.5 dB, its second part
+  +17.0, the story's tune +17.1, the street's tune +17.1, after the death +16.6 and +17.1. No sample clips in openMSX's
+  output (the highest peak -8.6 dBFS).
+- **The monitor:** CHIP 30 1B 00 00, the write test equal, FX 00; LV 00; no REGS or FIX! line; INIT and LOAD at each
+  snd_init, the death's PHRS 03 80.
+- **make test:** 190 tests, OK (18 skipped), in the work clone and in the fresh clone.
+Inferred (not shown):
+- openMSX mixes the MoonSound's FM and wave parts as separate sound devices, so its output cannot show the chip's own
+  sum clipping. Scaled by the voices' full scale (the cry's peak), the music's highest peaks now come near the chip's
+  full scale, so a loud voice over loud music may clip on the real chip. The testers' page asks about it.
+**Test ROM 39:** 466d3ba64f7a2e38caabf068d52920ccbafe1ba642e56faddf6ac7b426697011 (branch lv1 at 5b61fa8, make rom TAG=39;
+a fresh clone builds the same; make test), with its notes, the testers' page and the openMSX script from
+tools/v9k/lv1/mknotes39.py over test ROM 38's as sent (no barred word, no long line), in build/msx. Sent to the user,
+not published.
