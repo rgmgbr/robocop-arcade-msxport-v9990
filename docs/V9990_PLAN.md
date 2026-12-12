@@ -5118,6 +5118,17 @@ not published.
   - **Without it:** the same 106 effect starts, volumes and tunes, within 0.1 ms. The 50 ms loudness envelopes agree to
     0.01 dB on average and 0.2 dB at the 99th percentile; the sound is offset by at most one sample (23 us). FX1's opl_on
     test adds a few cycles, so the PCM's samples move by that much: not audible.
+- **Reviewed against the manual (2026-12-12):**
+  - **The value:** register 50h-67h holds TL in D7-D1 (24, 12, 6, 3, 1.5, 0.75 and 0.375 dB) and LD in D0, "1" setting
+    the level at once (printed p. 21, PDF p. 24). So 01h is 0 dB with level direct, and test ROM 39's 29h was 7.5 dB.
+    The OPL4 reference ROM writes 01h, 41h and 61h there for its sounds (OR1: build/archive/or1/or1.md), so it plays
+    at TL 0 too.
+  - **Only the value changed:** the order and the waits of the writes are as before (okc1).
+  - **Unknown:** neither the manual nor the datasheet says what the chip's digital mix does past full scale. The
+    datasheet gives the output as 16-bit two's complement, not whether it saturates or wraps. Phrases at TL 0 or
+    0.8 dB could already sound together before (his punch $3F with $4B or $4C). With FX1, a punch with a thug's cry
+    ($48 at 3.8 dB before) is up to 3.8 dB louder.
+  - **Testers' check:** whether any sound comes out distorted or too loud. The notes ask it.
 
 ## CR1 (2026-12-12): map 1's crowd against the arcade measured; RoboCop's room built and verified, no gain; no test ROM 41
 
