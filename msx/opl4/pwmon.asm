@@ -324,7 +324,7 @@ mni5:   dec a
         ld a,0F9h
         call mn_wv
         ld d,a
-        ld e,036h
+        ld e,OPL_MIX            ; (LV1) x_ok_load's F8h
         ld a,(opl_on)
         cp 6
         jr nc,mni7

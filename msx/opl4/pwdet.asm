@@ -293,7 +293,7 @@ pwt_pf: ld a,c                  ; (the checks' faults: a failed proof here)
         ld (pw_rd),a
         ld a,(opl_on)           ; with the phrases in the wave RAM: the mix as x_ok_load sets it (the FM at -18 dB)
         cp 6
-        ld de,0F836h
+        ld de,0F800h+OPL_MIX    ; (LV1) OPL_MIX
         call nc,okl_wr
         call pw_fm              ; the voices' level, psg_mix, the keys off
         ld a,(mus_q)            ; the tune playing from its start, as its request would, unless a request is pending or a

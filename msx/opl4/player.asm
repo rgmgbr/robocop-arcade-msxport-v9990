@@ -51,7 +51,7 @@ op_c:    equ OPLR+125           ; the channel walked
 op_fix:  equ OPLR+126           ; (OR2) 1 when the status is not polled (a poll's deadline passed since snd_init, or
                                 ; an OPL3 at C0h-C3h): the fixed waits only
 op_lvl:  equ OPLR+127           ; (S1d) the carriers' TL offset (0 or OP_LVL; oi_ram's scratch at power-on only)
-OP_LVL:  equ 10                 ; 7.5 dB
+OP_LVL:  equ 10*OPL_BAL         ; 7.5 dB (LV1: 0 with OPL_BAL 0, msx/equ.inc)
         if op_c >= OPLR+128
         error "msx/opl4/player.asm: its state passes mus_v's 128 bytes"
         endif

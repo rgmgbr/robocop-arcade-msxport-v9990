@@ -33,8 +33,9 @@ x_ok_load:
         ld a,(opl_on)
         cp 6
         ret c                   ; (no wave RAM)
-        ld de,0F836h            ; the mix (F8h, F9h: bits 2-0 left, 5-3 right; 0 dB, -3, -6, -9 ... -18 dB in 3 dB steps,
-        call okl_wr             ;   7 off: the manual, PDF p. 24 [21]): the FM at -18 dB (the reset's -9 dB, 1Bh), the
+        ld de,0F800h+OPL_MIX    ; the mix (F8h, F9h: bits 2-0 left, 5-3 right; 0 dB, -3, -6, -9 ... -18 dB in 3 dB steps,
+        call okl_wr             ;   7 off: the manual, PDF p. 24 [21]): the FM at -18 dB (the reset's -9 dB, 1Bh; LV1:
+                                ;   OPL_MIX, the reset's with OPL_BAL 0), the
         ld de,0F900h            ;   wave part at 0 dB, so that the voices stand against the music as near the arcade's
         call okl_wr             ;   balance as the PCM's full scale allows (S1c's measurement in build/archive/s1c/s1c.md)
         ld (OPLR+5),ix
