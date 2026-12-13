@@ -82,6 +82,7 @@ flg_e2: call sc_rest             ; (m2r5) STAGE CLEAR's colours back (the displa
         jr z,flg0
         call fl_tset            ; map 2's end: its clear text (MAME's r4n; "ROBOCOP upholds the law.", BONUS 20000) and
         ld c,5                  ; its points, then the front (docs/V9990_MAP2_PLAN.md T4), through the name entry after a
+                                ; record (m2r5: m2_rec, RTX_MODE 8; none: 0, restart as before)
         call fl_wait
         ld c,0
         call fl_text
@@ -89,7 +90,7 @@ flg_e2: call sc_rest             ; (m2r5) STAGE CLEAR's colours back (the displa
         call fl_doff
         call fl_award
         call m2_vpon            ; (m2r3) the front's lasting views back
-        jp fl_rs
+        jp m2_rec               ; (m2r5) a record taken as after map 2's game over (m2_over's): the entry, then the front
 flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, the display on
         ld c,5
         call fl_wait
@@ -1599,6 +1600,7 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
                                 ; (m2r4) the record as msx/far15.asm x_bt_over's (bt_over, never run here since K3c: x_rs_clr's
                                 ; `and 1` keeps restart's front mode 0), then fl_rs: RTX_MODE 8 (the front's mode 4: x_front's
                                 ; name entry, bt_entry, then the attract) after a record, 0 (the attract at once) without one
+m2_rec:                         ; (m2r5) map 2's end comes here too (fl_go: the game ends there in this build, T4)
         ld a,(st_map)           ; ($1DC5E: RD = $FFB218, the map)
         ld (hs_rd),a
         xor a
