@@ -2108,7 +2108,7 @@ mt_r3:  ld (hl),a
 ; blank's ovr_write puts it back after car_vbl.
 d3_scl3:
         call d3_scl2
-        if LAB == 62            ; (m2j's item 1, a lab build only: Way B's pace, msx/v9k/v9van.asm)
+        if (LAB == 62) | (LAB == 63) | (LAB == 64) ; (m2j's item 1, m2j2's item 1: lab builds only, msx/v9k/v9van.asm)
         call ds_car
         jp vv_pic
         endif
@@ -2282,8 +2282,8 @@ kc_tab: dw V9_CAR_NA0
         if ((V9_CAR_NA0 & 127) > 124) | ((V9_CAR_NBL0 & 127) > 124)
         error "msx/v9k/v9draw.asm: kc_tab takes car_vbl's 2 names of a row in one name row"
         endif
-        if LAB == 62
-        include "v9van.asm"     ; (m2j's item 1) the lab's canvas
+        if (LAB == 62) | (LAB == 63) | (LAB == 64)
+        include "v9van.asm"     ; (m2j's item 1) the lab's canvas; (m2j2's item 1) the strip's pace
         endif
 m2i_end:
         if (GT1 & 255) | (GT3 & 255) | ($ > FAR_AT+2000h) | (L4Q+2*L4_MAX > GDIR) | ((L4Q & 255) > 256-2*L4_MAX)

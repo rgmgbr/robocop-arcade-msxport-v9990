@@ -563,6 +563,312 @@ lb_wadr:                        ; the write address 7E000h + row A x 128 + C
         jp r0_wadri
         endif
 
-        if LAB != 62
+
+        if (LAB == 63) | (LAB == 64)
+; Lab 63 (m2j2, 2026-12-13; tools/mkrom.py --lab 63, never shipped): the pace of the rubble's strip under Way A (the
+; m2j2 brief's forms (a) and (e): the van alone in layer A, its X scroll following the van, the arena's rubble composited
+; into A's strip row). From the van's arrival (Tcl writes 5Ah into LB_ON: tools/v9k/m2j/m2j_lab.tcl's kinds), each
+; picture whose van x or wheel frame differs from the shown buffer's draws the hidden buffer's strip with the commands
+; and sizes the product takes, into layer A's canvas lines (1840-1895, never named on map 2: its scenes are (c)): the
+; van's 8 strip lines over the 264 visible pixels from a clean source (LMMM, split at A's 256-pixel pattern rows and its
+; 512-pixel ring), then the rubble's three pieces (48, 48 and 64 pixels at the arena's screen x 0, 96 and 176) with TP
+; (LMMM) at the A-x the van's scroll gives them; then that buffer is the one shown. Nothing is shown: the cost alone.
+LB:      equ tc_slot+406        ; (D296h) lab 62's place (msx/van.asm VR_BLK + 2 x SL_LEN = D296h)
+LB_ON:   equ LB                 ; 5Ah: the lab on
+LB_ST:   equ LB+1               ; 0: its keys to set (m2j_lab.tcl writes 0)
+LB_SH:   equ LB+2               ; the buffer shown (0, 1)
+LB_KY:   equ LB+3               ; each buffer's key: the van's x (word) and its wheel frame
+LB_AX:   equ LB+9               ; the piece: A-x (word, 0-511), width (word), the source's x (word), its mode
+LB_W:    equ LB+11
+LB_SX:   equ LB+13
+LB_MD:   equ LB+15              ; 0: the van's source (A-x rows), 1: the rubble's band (screen x)
+LB_BY:   equ LB+16              ; the hidden buffer's first line (word)
+LB_CMD:  equ LB+18              ; 21: R#32-R#52
+LB_END:  equ LB+39
+        if (LB < 0D296h) | (LB_END > tc_slot+512)
+        error "msx/v9k/v9van.asm: lab 63's bytes off the tile cache's free tail"
+        endif
+LY_S0:   equ 1840               ; buffer 0 (A-x 0-255, then 256-511), buffer 1, the van's clean strip, the rubble's band
+LY_S1:   equ 1856
+LY_VS:   equ 1872
+LY_RB:   equ 1888
+VNX_ON:  equ tc_slot+64         ; msx/van.asm's VN: vn_on, vn_x (VN_XW), vn_wh
+VNX_WH:  equ tc_slot+77
+        if VN_XW != VNX_ON+2
+        error "msx/v9k/v9van.asm: the van's state moved (msx/van.asm VN)"
+        endif
+
+vv_pic: ld a,(LB_ON)
+        cp 5Ah
+        ret nz
+        ld a,(VNX_ON)
+        or a
+        ret z
+        ld a,(LB_ST)
+        or a
+        jr nz,vv1
+        inc a
+        ld (LB_ST),a
+        xor a
+        ld (LB_SH),a
+        ld hl,LB_KY
+        ld b,6
+vv0:    ld (hl),0FFh
+        inc hl
+        djnz vv0
+vv1:    ld a,(LB_SH)            ; the shown buffer holds the van now: nothing to draw
+        call vv_key
+        ret z
+        ld a,(LB_SH)
+        xor 1
+        ld c,a
+        call vv_key
+        jr z,vv_flip            ; the hidden one holds it: shown from this picture
+        ld de,(VN_XW)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld a,(VNX_WH)
+        ld (hl),a
+        push bc
+        call vv_draw
+        pop bc
+vv_flip:
+        ld a,c
+        ld (LB_SH),a
+        ret
+
+vv_key: ld l,a                  ; A = a buffer: HL -> its key; Z: the van's now (x, wheels); C kept
+        add a,a
+        add a,l
+        ld e,a
+        ld d,0
+        ld hl,LB_KY
+        add hl,de
+        push hl
+        ld de,(VN_XW)
+        ld a,(hl)
+        cp e
+        jr nz,vk1
+        inc hl
+        ld a,(hl)
+        cp d
+        jr nz,vk1
+        inc hl
+        ld a,(VNX_WH)
+        cp (hl)
+vk1:    pop hl
+        ret
+
+        if LAB == 64
+vv_draw:                        ; C = the hidden buffer: 12 composite cells, then 64 names
+        ld hl,LY_S0
+        ld a,c
+        or a
+        jr z,vw0
+        ld hl,LY_S1
+vw0:    ld (LB_BY),hl
+        ld b,12
+vw1:    push bc
+        ld a,b                  ; the cell's place: x = 8 x (b - 1) in the buffer's first row
+        dec a
+        add a,a
+        add a,a
+        add a,a
+        ld (LB_AX),a
+        xor a
+        ld (LB_MD),a
+        call vw_cell            ; the van's cell, opaque
+        ld a,1
+        ld (LB_MD),a
+        call vw_cell            ; the rubble's shifted cell with TP
+        pop bc
+        djnz vw1
+        call r0_cewait
+        ld a,i                  ; the strip row's 64 names (the lab: into the canvas's line 1904)
+        push af
+        di
+        ld de,(1904*128) & 0FFFFh
+        ld a,(1904*128) >> 16
+        call r0_wadri
+        ld hl,VNX_ON
+        ld bc,128*256+V9_VRAM
+        otir
+        pop af
+        ret po
+        ei
+        ret
+vw_cell:
+        ld a,(LB_AX)
+        ld (LB_CMD),a           ; SX: the source's same x (the van's clean strip, or the rubble's band)
+        ld (LB_CMD+4),a         ; DX
+        xor a
+        ld (LB_CMD+1),a
+        ld (LB_CMD+5),a
+        ld hl,LY_VS
+        ld a,(LB_MD)
+        or a
+        jr z,vwc1
+        ld hl,LY_RB
+vwc1:   ld (LB_CMD+2),hl
+        ld hl,(LB_BY)
+        ld (LB_CMD+6),hl
+        ld hl,8
+        ld (LB_CMD+8),hl
+        ld (LB_CMD+10),hl
+        jp vs_cmd
+        endif
+        if LAB == 63
+vv_draw:                        ; C = the hidden buffer
+        ld hl,LY_S0
+        ld a,c
+        or a
+        jr z,vd0
+        ld hl,LY_S1
+vd0:    ld (LB_BY),hl
+        ld hl,(VN_XW)           ; the van's window x: vn_x - camxw - 79; A's scroll x = -that, mod 512
+        ld de,(camxw)
+        or a
+        sbc hl,de
+        ld de,79
+        sbc hl,de
+        ex de,hl
+        ld hl,0
+        or a
+        sbc hl,de
+        ld a,h
+        and 1
+        ld h,a
+        push hl                 ; the scroll's A-x
+        ld (LB_AX),hl
+        ld hl,264
+        ld (LB_W),hl
+        xor a
+        ld (LB_MD),a
+        call vv_split           ; the van's strip over the visible pixels
+        ld a,1
+        ld (LB_MD),a
+        pop hl
+        push hl
+        ld de,0
+        ld bc,48
+        call vv_rub
+        pop hl
+        push hl
+        ld de,96
+        ld bc,48
+        call vv_rub
+        pop hl
+        ld de,176
+        ld bc,64
+vv_rub: ld (LB_SX),de           ; HL = the scroll's A-x, DE = the piece's screen x, BC = its width
+        add hl,de
+        ld a,h
+        and 1
+        ld h,a
+        ld (LB_AX),hl
+        ld (LB_W),bc
+vv_split:                       ; (LB_AX, LB_W) in pieces that end at A's 256-pixel rows
+        ld hl,(LB_W)
+        ld a,h
+        or l
+        ret z
+        ld a,(LB_AX)            ; n = min(w, 256 - (ax mod 256))
+        neg
+        ld e,a
+        ld d,0
+        jr nz,vs1
+        inc d                   ; (ax mod 256 = 0: 256)
+vs1:    or a
+        sbc hl,de
+        jr nc,vs2
+        add hl,de               ; w < n: n = w
+        ex de,hl
+vs2:    ld (LB_CMD+8),de        ; NX
+        ld a,(LB_MD)
+        or a
+        ld a,(LB_AX)
+        ld b,a                  ; B = DX's low byte
+        ld hl,LY_VS
+        jr z,vs3
+        ld a,(LB_SX)
+        ld hl,LY_RB
+        jr vs4
+vs3:    ld a,(LB_AX+1)          ; the van's source: the same A-x row as the destination's
+        or a
+        jr z,vs4a
+        ld de,8
+        add hl,de
+vs4a:   ld a,b
+vs4:    ld (LB_CMD),a           ; SX (layer A: high byte 0)
+        xor a
+        ld (LB_CMD+1),a
+        ld (LB_CMD+5),a
+        ld (LB_CMD+2),hl        ; SY
+        ld a,b
+        ld (LB_CMD+4),a         ; DX
+        ld hl,(LB_BY)
+        ld a,(LB_AX+1)
+        or a
+        jr z,vs5
+        ld de,8
+        add hl,de
+vs5:    ld (LB_CMD+6),hl        ; DY
+        ld hl,8
+        ld (LB_CMD+10),hl       ; NY
+        call vs_cmd
+        jp vs7
+        endif
+vs_cmd: xor a
+        ld (LB_CMD+12),a        ; ARG
+        ld (LB_CMD+16),a
+        ld (LB_CMD+17),a
+        ld (LB_CMD+18),a
+        ld (LB_CMD+19),a
+        dec a
+        ld (LB_CMD+14),a
+        ld (LB_CMD+15),a
+        ld a,(LB_MD)
+        or a
+        ld a,0Ch                ; WC = SC
+        jr z,vs6
+        ld a,1Ch                ; TP
+vs6:    ld (LB_CMD+13),a
+        ld a,40h                ; LMMM
+        ld (LB_CMD+20),a
+        call r0_cewait
+        ld hl,LB_CMD
+        ld a,i
+        push af
+        di
+        ld a,32
+        out (V9_SEL),a
+        ld bc,21*256+V9_REG
+        otir
+        pop af
+        ret po
+        ei
+        ret
+        if LAB == 63
+vs7:    ld de,(LB_CMD+8)        ; the next piece: ax += n (mod 512), w -= n, sx += n
+        ld hl,(LB_AX)
+        add hl,de
+        ld a,h
+        and 1
+        ld h,a
+        ld (LB_AX),hl
+        ld hl,(LB_SX)
+        add hl,de
+        ld (LB_SX),hl
+        ld hl,(LB_W)
+        or a
+        sbc hl,de
+        ld (LB_W),hl
+        jp vv_split
+        endif
+        endif
+
+        if (LAB != 62) & (LAB != 63) & (LAB != 64)
 vv_pic: ret
         endif
