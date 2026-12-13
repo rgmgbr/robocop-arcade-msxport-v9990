@@ -375,3 +375,10 @@ were never changed.
   9800h-9FFFh when it is mapped at 8000h-9FFFh. The poison lab build (V9K_POISON=1) takes the highest free bank under
   the guard (254), and bank 255 when none is left (tools/mkrom.py).
 - **The ROM is full.** Any later step that needs a bank must first make room (packing or sharing), not take one.
+
+## Measured: V9990 edition, m2j, map 2's van, round 1 (2026-12-13)
+
+- No bank changed: FAR8 (msx/van.asm, bank 34) is 4,818 B (4,799 before). 255 of 256 banks still hold data.
+- The van's Way A pictures (round 2, m2j2), measured by tools/v9k/m2j/v9vana.py: the body and both wheel frames, 150
+  patterns, 4,800 B raw, 1,682 B with ZX0; the door's frames come on top. The room: V9C7's last bank (248) has 7,040 B
+  free (55 cell slots), reached by tools/mkrom.py --blobtail (V9ZT's way).

@@ -28,6 +28,8 @@ VQ_R:      equ ED_PH+7          ; the background's next map row and column
 VQ_C:      equ ED_PH+8
 VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next line
 VQ_PL:     equ ED_PH+10
+VAN_D1:    equ 1                ; (m2j) D1 (a): 1 the van waits for the street's backlog at T + 63 (0: it comes at once)
+VAN_BLW:   equ 300              ; (m2j) its cap in ticks
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
 ; (kept: ED_PH+2 bm_on, +6 ed_job, +11-16 the explosion's requests, +19 ex_job, +24 on the motorcycle's)
@@ -121,10 +123,19 @@ x_vb_tick:
         ld (ED_PH),a
         ld a,MQ_FADE
         ld (mus_q),a
+        if V9K                  ; (m2j, msx2.md (b) 10) the V9990 edition draws the van with no V9938 set-up: VQ_SET 4 at
+        ld hl,0FFFFh            ; T (vq_load never runs, nor its holds: b5's movers dropped, b6's street actor evicted),
+        ld (VQ_T),hl            ; and VQ_T from -1, so that VQ_T 63 is T + 63: the tune and van_spawn at T + 63, the van's
+                                ; first tick at T + 64 (BP-02)
+        ld a,4
+        ld (VQ_SET),a
+        xor a
+        else
         ld hl,0
         ld (VQ_T),hl
         xor a
         ld (VQ_SET),a
+        endif
         ld (VQ_PH),a
         ld a,VB_R0
         ld (VQ_R),a
@@ -178,7 +189,22 @@ vt_set:
         or a
         sbc hl,de
         jr c,vt_wait
+        if V9K & VAN_D1         ; (m2j, D1 (a): docs/V9990_MAP2_PLAN.md D1) the street's backlog comes in first and the van
+        ld a,(ED_PH)            ; waits for it from T + 63, as ED-209 does on map 1 (msx/ed209.asm et_wait: v9g_blog, CY
+        cp 2                    ; while a record waits in the street's queue or apart), VQ_T counting on; VAN_BLW ticks
+        jp nc,van_life          ; at most (a safety cap: the gate keeps the boss's room from ED_PH 1, msx/v9k/v9gate.asm
+        ld de,VAN_BLW           ; g_edon). ED_PH 2 on: the van's life, as VQ_T past 63 before
+        or a
+        sbc hl,de
+        jr nc,vts_go
+        ld a,FAR24_BANK
+        ld hl,g_blogf
+        call fx_far
+        ret c
+vts_go:
+        else
         jp nz,van_life
+        endif
         ld a,2                  ; T + 63: the boss tune and the van with its riders
         ld (ED_PH),a
         ld (mus_q),a
@@ -217,8 +243,10 @@ vi1:
         ld (hl),a
         inc hl
         ld (hl),a
-        ld (sp_q),a             ; (b6b, the crew's rule) the arena's enemies still waiting for a sprite slot
-        ld (sp_q+SPQ_LEN),a     ; never come (none may start a mover: its home's hold writes the tile cache's
+        if V9K == 0             ; (m2j, msx2.md (b) 4: on the V9990 edition they come, as the arcade's; no mover's hold
+        ld (sp_q),a             ; writes the van's RAM there: bk_slot writes tc_slot only for a tile the cache holds, and
+        ld (sp_q+SPQ_LEN),a     ; tc_load loads none) (b6b, the crew's rule) the arena's enemies still waiting for a
+        endif                   ; sprite slot never come (none may start a mover: its home's hold writes the tile cache's
         ld hl,0                 ; RAM, the van's); (b6h) its two riders (van_spawn) made at once in their blocks,
         ld (vd_r),hl            ; no sprite slot (vr_tick runs them, the job draws them); none drawn yet
         ld (vj_r),hl
@@ -1046,6 +1074,9 @@ vn_box:                         ; HL = dx, DE = dy, B = half w, C = half h: bx_b
 ; --- its picture: the one wanted now (x, wheels, gunman, his flash, the hit's flash, smoke, door) against
 ; the one drawn; a job when they differ and none runs
 vn_want:
+        if V9K                  ; (m2j) the V9990 edition: no V9938 picture job (msx/v9k draws the van)
+        ret
+        endif
         ld a,(ex_job)
         or a
         ret nz

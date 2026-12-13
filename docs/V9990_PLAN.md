@@ -6720,3 +6720,56 @@ The step's report: build/archive/m2i3/m2i3.md. Product ROM `make rom TAG=44` 2e3
   map 1's code. Precedent: map 1 at zero cost; the cheaper of two ways with the same picture.
 - Open, in order: switch 1's held picture on the quiet courses (with m2pf's measure); the light's phase against MAME's
   (frozen through the opening, then 2 ticks apart), if the user wants it closer than map 1's.
+
+## M2J (2026-12-13): map 2's van, round 1: Way B's pace measured (Way A chosen), the van at T + 63, D1 (a), b4; no test ROM
+
+The step's report: build/archive/m2j/m2j.md. Product ROM `make rom TAG=44` 8f6896ec (not sent). The van is still not
+drawn: item 3 (Way A), item 5's b7 and b8, and item 6's pictures go to round 2 (m2j2).
+
+**Verified (V):**
+- **V [M2J]:** Way B's canvas, as lab 62 draws it (msx/v9k/v9van.asm, LAB 62 only: each picture the union of the old and
+  new boxes restored from a clean band, LMMM, then the van's 176 x 88 with TP, two canvases in layer B's ring halves,
+  the command engine waited for), costs 58 ms a picture while the van rocks, 70 ms while it rolls and 8 ms while it stands
+  (GT; ST the same): 6.74 against 11.09 pictures a second in the fight with the V9938 set-up still running, about 9.8 on
+  item 2's base. Map 1's precedent is 24-27 in ED-209's fight, so Way B cannot come near it: **Way A** (m2b's fallback;
+  K4h's canvas left out of map 1 for its pace).
+- **V [M2J]:** on the V9990 edition the van comes at T + 63 on both machines (clear courses: T 1205, the van and its two
+  riders 1268; quiet courses 967 and 1030), against T + 297 (GT) and T + 282 (ST) before. msx/van.asm sets VQ_SET 4 and
+  VQ_T -1 at T (no V9938 set-up: vq_load never runs, so b5's dropped motorcycles and b6's evicted street actor are gone
+  too, and b10), and vn_want returns at once (no V9938 picture job).
+- **V [M2J]:** the pace in the arena with no V9938 work (clear courses, GT / ST): the fight 22.82 / 23.08 pictures a
+  second (15.81 / 12.64 before), the roll 29.00 / 29.04, the stop and the passengers 23.67 / 23.94; the course 22.66 /
+  22.86 (20.41 / 19.66).
+- **V [M2J]:** D1 (a) is in msx/van.asm's T + 63 rule (VAN_D1 1): the van waits while v9g_blog (FAR24) says the street's
+  backlog lasts, VQ_T counting on, VAN_BLW 300 ticks at most. In the four courses the backlog was empty at T + 63; no
+  record but the van's 10 children was made after T (riders 68-69 at T + 63, passengers 70-77 at S + 41 + 33 n; MAME
+  S + 40 + 33 n). The round still ends after the last passenger (C, then FL_CLEAR).
+- **V [M2J]:** b4 undone on the V9990 edition (sp_q no longer emptied at the van's arrival). No mover's hold writes the
+  van's RAM there: bk_slot writes tc_slot only for a tile the cache holds, and tc_load loads none.
+- **V [M2J]:** a first form counted D1's wait in VQ_PC/VQ_PL (ED_PH + 9): ramlint found it met boom.asm's bm_df and bm_jf
+  on map 2. The final form counts with VQ_T (no RAM).
+- **V [M2J]:** Way A's van, measured (tools/v9k/m2j/v9vana.py, the arcade's draw_0c parts in d2s's B0_L5): the body and
+  both wheel frames are 150 layer-A patterns (4,800 B raw, 1,682 B ZX0), 172 names a frame, 18 cells rewritten when the
+  wheels turn; colours 3.22 / 8.4 mean / p95 dE in the van's 7 entries 9-15, the hit flash 3.45 / 11.8 in B0_flash_L5's.
+- **V [M2J]:** VRAM at the arena (a dump 2 s after the van's arrival, tools/v9k/m2j/m2j_vram.py): layer A names patterns
+  0-42 only (00000h-007FFh), layer B 0-913 (40000h-473FFh), the sprites' window 30000h-37FFFh (R#25 0Ch). Layer A's
+  area is allocated whole by design (tools/v9k/mkv9game.py: the store's lines 16-1535 and 1792-1823, the remap slots
+  1824-1839, the canvases 1840-2031, VF_ZA at 1984; the sprite window; the table at 3FE00h). m2b's Way B map (the van at
+  46800h) lies inside today's B patterns.
+- **V [M2J]:** map 1 at zero cost: zcost against 28c27e09 lists FAR8 (bank 34, msx/van.asm) only; FAR8's sites
+  x_vb_tick, vt_set, vts_go, vn_init and vn_want ran 0 times on map 1 before the clear in 7 courses (KRGF, TLC, TLE, idle
+  GT/ST, M2QS, M2GS; x_vb_tick ran after it); TLC and TLE play 1 0 ticks differ and frames equal, KRGF equal to the
+  clear, idle equal but one stack sample, as main's baseline; poison 0. The V9958 kept quiet (the same 8 boot writers).
+
+**Inferences (I):**
+- **I [M2J]:** Way A's VRAM: its 4,800 B of patterns must borrow about 3 of the store's rows (48 keys) in the arena, as
+  the front borrows the store's rows and vo_store gives them back (F16), or the canvases if the arena leaves them free.
+- **I [M2J]:** the arena's rubble (layer A, window lines 180-187) must leave A under Way A: kept in front of the van and
+  the boots by a composite strip in A (about 6,000 px of commands a moved picture), or put into B (m2b: 70,710 px at a
+  wrong depth over 1,136 m2n ticks), or made sprites (27.8 % of the ticks pass 16 on a line: the gate would hold the
+  passengers). The strip keeps the depth and the crowd: m2j2's choice, by map 1's rule (characters first).
+- **I [M2J]:** bank 0 at T (B0_L5: the scenery's black + 8 entries) needs the arena's B patterns re-indexed from scene 3's
+  bank; to change no picture between frames it goes with a flip (a re-indexed copy of the arena's names in the ring's
+  other half, B's Y scroll + 256 and the palette in one blank).
+- **I [M2J]:** the ROM room for the van's data: V9C7's last bank (248) has 7,040 B free (55 cell slots): tools/mkrom.py
+  --blobtail NAME=V9C7:file puts it there.
