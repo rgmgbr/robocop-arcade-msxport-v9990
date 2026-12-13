@@ -1561,6 +1561,8 @@ d3_scl2:
         call ds_tk              ; (m2i2) the taker behind his hostage, the bars, the solids with their ITEM marker and the
         call ds_sol             ; flying drum (behind every character), weapon 2's shot (moved to the HUD's end)
         call ds_w2
+        call vv_spr             ; (m2j3) the van's riders and parts, list 3 (msx/v9k/v9van.asm)
+ds_vvs:                         ; (m2j3) (vv_spr's return: tools/v9k/m2j3/m2j3_lab.tcl's profile)
         ld a,(nsat)
         push af                 ; list 4's first entry
         ld hl,L4_N
@@ -1615,7 +1617,7 @@ dsl5:   inc hl
         inc hl
         inc c
         djnz dsl3
-        ret
+        jp vv_part              ; (m2j3) the van's arena: the lists' depth (msx/v9k/v9van.asm)
 ds_h:   inc a                   ; A = h_rec or h_rec2: FFh, the block's hostage runs
         ret nz
         ld b,1

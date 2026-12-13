@@ -390,3 +390,15 @@ were never changed.
   as 5 ZX0 streams (1,790 B, a row of 32 patterns each). Bank 248 keeps 4,744 B free (37 cell slots) for m2j3's cells.
 - FAR33 (bank 59): 7,796 B, 400 B free (m2j2's Way A: 1,274 B). FAR8 (bank 34): 4,821 B (+3). Page 0's map 2 code: 9 B
   left before M2OS (17ABh-17B3h). 255 of 256 banks still hold data.
+
+## Measured: V9990 edition, m2j3, map 2's van: its sprites and its door (2026-12-13)
+
+- **Bank 248 (V9C7's last):** V9C7 4,224 B (33 cells: the 9 m2i3 left there and m2j3's 24, tools/v9k/m2j3/m2j3_extra.py: the
+  window gunman's two frames, his flash, the smoke's four), then 449 B free, then V9VN 3,519 B from 9241h to the bank's
+  end (m2j2's 2,296 B and the door's VV_DOOR, 1,223 B: frames 1 and 2 as 15 and 22 cells laid over the scenery's).
+- **V9H2 (banks 16-22, build/v9k/game2/lo7.bin):** map 2's set gains 7 records (1233-1239, M2_VAN = 3070); banks 16-21
+  differ, bank 22 and BIKE (23) do not. Map 2's data only: never mapped on map 1 (m2j3's map 1 lane, maps.txt).
+- **FAR33 (bank 59):** 8,093 B, 99 B free (+297: vv_spr, vv_part, vs9). **FAR8 (bank 34):** 5,441 B, 2,751 B free
+  (+620: vn_flist, vn_sort, the door's vn_dstep, b7). Page 0: unchanged (9 B left before M2OS). FAR30 and FAR34: not
+  touched (m2r4's).
+- 255 of 256 banks still hold data. zcost against main's e7769e56: 0 bytes outside the classes.

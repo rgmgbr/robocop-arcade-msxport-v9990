@@ -18,7 +18,12 @@ The blob (offsets in m2j2.inc):
 - VV_FLR: B0_flash_L5's entries 9-15 (21 bytes): the hit's flash;
 - VV_G1, VV_G2: the grids (VV_W x VV_H bytes, row by row): 0 an empty cell, else 1 + the pattern's number;
 - VV_Z0, VV_Z1, ...: the patterns as layer A's VRAM holds them, a row of 32 (1 KiB) a ZX0 stream (tools/zx0.py, offsets
-  of at most 256, as msx/v9k/v9unz.asm's): FAR33 unpacks one a picture (msx/v9k/v9van.asm).
+  of at most 256, as msx/v9k/v9unz.asm's): FAR33 unpacks one a picture (msx/v9k/v9van.asm);
+- VV_DOOR (m2j3): the door's frames for layer B (list 1, behind the body: draw_0c's $39978, frame 1 at S, frame 2 at
+  S + 8), at the van's stop (x VV_SX, y VAN_Y): for each frame a count, then per 8 x 8 cell of the world's grid with a
+  door pixel a byte (its row from VV_DR0's by 4 + its column from VV_DC0's) and its 32 bytes as layer B's VRAM holds a
+  pattern's lines, each pixel the nearest of B0_L5's entries 9-15, 0 where the door has none (the scenery's kept):
+  msx/van.asm vn_dstep lays them over the cells layer B names there (FAR8).
 
 The include also holds the nibble map of the arena's scenery from scene 3's bank (d2s's banks_c[3], the arena's before
 T) to B0_L5's entries 1-8: each scene-3 entry the B0_L5 entry most of its pixels take in d2s's fit (m2j2's count over
@@ -43,6 +48,10 @@ from robocop_frames import sprite_cells  # noqa: E402
 
 # scene 3's entry -> B0_L5's: m2j2's majority count (the arena's window, d2s's idxB_c against the nearest of 1-8)
 NIB_USED = {0: 0, 1: 6, 2: 7, 3: 2, 4: 1, 5: 4, 6: 8, 7: 2, 8: 2, 9: 5, 11: 7, 12: 8, 14: 8, 15: 3}
+# (m2j3) the door: the van's stop (msx/van.asm: x 1439, MAME m2n's from tick 1720), its y, the door's grid
+VV_SX, VAN_Y = 1439, 735
+VV_DC0, VV_DR0 = 188, 81            # the door's box's first world column (x 1504) and row (y 648)
+VV_DNX = 40                         # its patterns: layer B's 1972-2011 (msx/v9k/v9van.asm VV_NC0's 20 before)
 
 
 def main(argv):
@@ -114,11 +123,41 @@ def main(argv):
             print("mkv9van.py: a stream does not unpack to its row", file=sys.stderr)
             return 1
         streams.append(z)
+    # (m2j3) the door at the van's stop: its frames' pixels on the world's 8 x 8 grid
+    door, ndc, dde = bytearray(), [], []
+    for at in P["door"]:
+        m, c, lx, ty = layer(at)
+        wx, wy = VV_SX + lx, VAN_Y + ty
+        c0, r0 = wx // 8, wy // 8
+        w8, h8 = (wx + m.shape[1] + 7) // 8 - c0, (wy + m.shape[0] + 7) // 8 - r0
+        on = np.zeros((h8 * 8, w8 * 8), bool)
+        rgb = np.zeros((h8 * 8, w8 * 8, 3), np.int32)
+        on[wy - r0 * 8:wy - r0 * 8 + m.shape[0], wx - c0 * 8:wx - c0 * 8 + m.shape[1]] = m
+        rgb[wy - r0 * 8:wy - r0 * 8 + m.shape[0], wx - c0 * 8:wx - c0 * 8 + m.shape[1]][m] = c[m]
+        idx = np.zeros(on.shape, np.uint8)
+        e, de = va.nearest(rgb[on].astype(np.float64), b0, ents)
+        idx[on] = e
+        dde.extend(de.tolist())
+        cl = []
+        for cy in range(h8):
+            for cx in range(w8):
+                cell = idx[cy * 8:cy * 8 + 8, cx * 8:cx * 8 + 8]
+                if cell.any():
+                    dc, dr = c0 + cx - VV_DC0, r0 + cy - VV_DR0
+                    if not (0 <= dc < 4 and 0 <= dr < 64):
+                        print(f"mkv9van.py: a door cell off its grid ({c0 + cx}, {r0 + cy})", file=sys.stderr)
+                        return 1
+                    cl.append(bytes([dr * 4 + dc]) + (cell[:, 0::2] << 4 | cell[:, 1::2]).tobytes())
+        ndc.append(len(cl))
+        door += bytes([len(cl)]) + b"".join(cl)
+    if sum(ndc) > VV_DNX:
+        print(f"mkv9van.py: the door's {sum(ndc)} cells past its {VV_DNX} patterns", file=sys.stderr)
+        return 1
     rgb5 = lambda pal, lo, hi: bytes(int(v) for e in range(lo, hi + 1) for v in pal[e])  # noqa: E731
     blob = bytearray()
     off = {}
     parts = [("VV_RGB", rgb5(b0, 1, 15)), ("VV_FLR", rgb5(bf, 9, 15)), ("VV_G1", grids[1].tobytes()),
-             ("VV_G2", grids[2].tobytes())] + [(f"VV_Z{r}", z) for r, z in enumerate(streams)]
+             ("VV_G2", grids[2].tobytes())] + [(f"VV_Z{r}", z) for r, z in enumerate(streams)] + [("VV_DOOR", bytes(door))]
     for name, data in parts:
         off[name] = len(blob)
         blob += data
@@ -140,12 +179,17 @@ def main(argv):
             "blob_bytes": len(blob), "raw_pattern_bytes": 32 * np_, "pattern_rows": nrow,
             "zx0_bytes_by_row": [len(z) for z in streams],
             "colours_mean_p95_dE": [round(float(np.mean(des)), 2), round(float(np.percentile(des, 95)), 1)],
-            "nibble_map": nib, "offsets": off}
+            "nibble_map": nib, "offsets": off,
+            "door_cells_by_frame": ndc, "door_bytes": len(door),
+            "door_colours_mean_p95_dE": [round(float(np.mean(dde)), 2), round(float(np.percentile(dde, 95)), 1)]}
     (out / "v9van.json").write_text(json.dumps(figs, indent=1))
     inc = ["; build/v9k/game2/m2j2.inc: tools/v9k/m2j2/mkv9van.py's (m2j2): map 2's van under Way A (generated)"]
     inc += [f"{k}: equ {v}" for k, v in off.items()]
     inc += [f"VV_BLOB_LEN: equ {len(blob)}", f"VV_NP: equ {np_}", f"VV_NROW: equ {nrow}", f"VV_W: equ {W}", f"VV_H: equ {H}",
-            f"VV_DX: equ {vx}            ; the box's left edge from the van's x", f"VV_DY: equ {vy}            ; its top from VAN_Y"]
+            f"VV_DX: equ {vx}            ; the box's left edge from the van's x", f"VV_DY: equ {vy}            ; its top from VAN_Y",
+            f"VV_DC0: equ {VV_DC0 & 63}           ; (m2j3) the door's first column in layer B's ring (the world's {VV_DC0})",
+            f"VV_DR0: equ {VV_DR0}          ; its first world row", f"VV_DN1: equ {ndc[0]}           ; frame 1's cells",
+            f"VV_DN2: equ {ndc[1]}           ; frame 2's"]
     inc.append("vv_nlo: db " + ",".join(str(v) for v in nib) + "        ; scene 3's entry -> B0_L5's (low nibble)")
     inc.append("vv_nhi: db " + ",".join(str(v * 16) for v in nib) + "  ; (high nibble)")
     (out / "m2j2.inc").write_text("\n".join(inc) + "\n")
