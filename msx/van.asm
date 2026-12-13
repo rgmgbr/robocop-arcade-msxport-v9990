@@ -247,8 +247,10 @@ vi1:
         ld (hl),a
         inc hl
         ld (hl),a
-        ld (sp_q),a             ; (b6b, the crew's rule) the arena's enemies still waiting for a sprite slot
-        ld (sp_q+SPQ_LEN),a     ; never come (none may start a mover: its home's hold writes the tile cache's
+        if V9K == 0             ; (m2j, msx2.md (b) 4: on the V9990 edition they come, as the arcade's; no mover's hold
+        ld (sp_q),a             ; writes the van's RAM there: bk_slot writes tc_slot only for a tile the cache holds, and
+        ld (sp_q+SPQ_LEN),a     ; tc_load loads none) (b6b, the crew's rule) the arena's enemies still waiting for a
+        endif                   ; sprite slot never come (none may start a mover: its home's hold writes the tile cache's
         ld hl,0                 ; RAM, the van's); (b6h) its two riders (van_spawn) made at once in their blocks,
         ld (vd_r),hl            ; no sprite slot (vr_tick runs them, the job draws them); none drawn yet
         ld (vj_r),hl
