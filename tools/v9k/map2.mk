@@ -22,6 +22,13 @@
 #            arena/, sprites/: made by each part's *_prev.py, build/archive/m2b/m2b.md lists them). The figures are
 #            collected from the parts' run folders (V9M2BRUNS: their JSON outputs) into figures.json when those are
 #            present; otherwise figures.json is read as it stands.
+# - v9m2f:   step m2f (map 2's sprites under design L5, tools/v9k/m2f/: m2fcommon.py's docstring): the three sprite banks'
+#            final fit (m2f_fit.py), the HUD's swap lists (m2f_hud.py), the police car as sprites in bank 3 (m2f_car.py;
+#            the HUD's lists again, the car's bank-3 entries off stretch A's bottom swaps, and the car checked against
+#            them), the records and cells with the re-cut, the lines over 16 and the count (m2f_gen.py). Reads m2b's and
+#            d2s's run folders (M2B_RUNS, D2S_RUNS); writes the data m2d, m2e and m2i read into $(V9M2F) (fit.npz,
+#            hud_swaps.json, car.npz, sprites2.npz) and the figures into $(V9M2FRUNS) (fit, hud, car, gen .json).
+# - v9m2fprev: the characters' colours under the final fit beside MAME, 3x, into $(V9PREV2)/m2f (index.png).
 # Map 1 is untouched: V9K_MAP defaults to 1 in every converter.
 V9CAP2 ?= $(BUILD)/v9k/mame2/m2n
 V9CAP2Q ?= $(BUILD)/v9k/mame2/m2q
@@ -31,11 +38,16 @@ V9PREV2 ?= $(BUILD)/v9k/previews_map2
 V9M2BRUNS ?= $(BUILD)/v9k/m2b_runs
 V9CAP2SECONDS ?= 150
 V9CAP2QSECONDS ?= 100
+V9M2F ?= $(BUILD)/v9k/map2_m2f
+V9M2FRUNS ?= $(BUILD)/v9k/m2f_runs
+M2B_RUNS ?= $(BUILD)/v9k/m2b_runs
+D2S_RUNS ?= $(BUILD)/v9k/d2s_runs
+V9M2FENV = V9K_MAP=2 M2B_RUNS="$(M2B_RUNS)" D2S_RUNS="$(D2S_RUNS)" M2F_RUNS="$(V9M2FRUNS)" M2F_OUT="$(V9M2F)"
 V9MAP2CONV := tools/v9k/v9layers.py tools/v9k/v9conv.py tools/v9k/m2b/base/m2bcheck.py
 V9MAP2WALK = $(MAKE) --no-print-directory walk WALKOUT=$(BUILD)/v9k/mame2 WALKROUND=2 WALKPOKE=energy,clock \
 	WALKDIFF=normal WALKSNAP=20 WALKPILOT=tools/v9k/mamev9k.lua
 
-.PHONY: v9cap2 v9cap2q v9map2 v9win2 v9prev2
+.PHONY: v9cap2 v9cap2q v9map2 v9win2 v9prev2 v9m2f v9m2fprev
 
 v9cap2: images
 	$(V9MAP2WALK) WALK=$(notdir $(V9CAP2)) WALKTICKS=2700 WALKSECONDS=$(V9CAP2SECONDS) \
@@ -68,3 +80,14 @@ v9win2: images $(V9M2)/v9map2.stamp
 v9prev2:
 	@mkdir -p "$(V9PREV2)"
 	$(VPYTHON) -I tools/v9k/m2b/synth/m2bindex.py "$(V9PREV2)" "$(V9M2BRUNS)"
+
+v9m2f: images
+	$(V9M2FENV) $(VPYTHON) -I tools/v9k/m2f/m2f_fit.py
+	$(V9M2FENV) $(VPYTHON) -I tools/v9k/m2f/m2f_hud.py
+	$(V9M2FENV) $(VPYTHON) -I tools/v9k/m2f/m2f_car.py "$(SET)" $(IMG)/maincpu.bin
+	$(V9M2FENV) $(VPYTHON) -I tools/v9k/m2f/m2f_hud.py
+	$(V9M2FENV) $(VPYTHON) -I tools/v9k/m2f/m2f_car.py "$(SET)" $(IMG)/maincpu.bin
+	$(V9M2FENV) $(VPYTHON) -I tools/v9k/m2f/m2f_gen.py "$(SET)" $(IMG)/maincpu.bin
+
+v9m2fprev:
+	$(V9M2FENV) M2F_PREV="$(V9PREV2)/m2f" $(VPYTHON) -I tools/v9k/m2f/m2f_prev.py "$(SET)"
