@@ -739,6 +739,12 @@ def main(argv: list[str]) -> int:
     if "--v9k" in argv:                         # (K3c) the turbo R + V9990 edition's test build: V9K in rom.inc
         argv.remove("--v9k")
         v9k = 1
+    blobs_end = []                              # (m2d) --blobend NAME=file: as --blobhi, placed after the maps' blobs, so
+    while "--blobend" in argv:                  # that a later map's set moves no bank of the blobs before it
+        i = argv.index("--blobend")
+        name, path = argv[i + 1].split("=", 1)
+        blobs_end.append((name, Path(path)))
+        argv = argv[:i] + argv[i + 2:]
     while "--blobhi" in argv:
         i = argv.index("--blobhi")
         name, path = argv[i + 1].split("=", 1)
@@ -915,6 +921,7 @@ def main(argv: list[str]) -> int:
     ram2_bank = bank                            # (its bank, after the blobs)
     far_bank = ram2_bank + (1 if ram2 else 0)   # (the far code's, after it)
     hi_end = SFX_BANK + ((sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
+    blobs_hi += blobs_end
     if en2_last:
         blobs_hi.sort(key=lambda nb: nb[0] == "EN2")
     if blobs_hi:                                # (after the effects; read at 8000h, so never in a bank

@@ -35,7 +35,7 @@ v9s_init:                        ; power-on (interrupts off): P1, the palettes, 
 ; another map's, else to VS_STEND as the caller set it), then R#13 and the Y scrolls from the MT. The callers map their
 ; bank at 8000h back (cur8). Map 1's set gives the V9990 and the renderer what v9_init gave before (its MT holds the
 ; values its code was assembled with: tools/v9k/m2d/m2d_sites.py checks it).
-mp_banks:                       ; each map's banks: the head, the patterns, then its cell blobs' first banks (4)
+mp_banks:                       ; each map's banks (9): the head, the patterns, then its cell blobs' first banks (7)
         db V9H_BANK, V9P_BANK, V9C1_BANK
         if V9_NCBLOB > 1
         db V9C2_BANK
@@ -55,10 +55,30 @@ mp_banks:                       ; each map's banks: the head, the patterns, then
         if V9_NCBLOB > 4
         error "msx/v9k/v9rset.asm: map 1 holds more than 4 cell blobs (mp_banks)"
         endif
-        if V9K_MAP2
-        db V9H2_BANK, V9P2_BANK, V9C5_BANK, V9C6_BANK, V9C7_BANK, 0
+        db 0, 0, 0              ; (slots 4-6: another map's own blobs)
+        if V9K_MAP2             ; map 2: its head (ED's old banks, V9H2), its patterns (map 1's until its layers land),
+        db V9H2_BANK            ; map 1's cell blobs (slots 0-3: the cells it shares, tools/v9k/m2d/mkv9map2.py) and its own
+        if V9K_M2P
+        db V9P2_BANK
         else
-        db V9H_BANK, V9P_BANK, V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK
+        db V9P_BANK
+        endif
+        db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK
+        if V9K_M2NC > 1
+        db V9C6_BANK
+        else
+        db 0
+        endif
+        if V9K_M2NC > 2
+        db V9C7_BANK
+        else
+        db 0
+        endif
+        if (V9_NCBLOB != 4) | (V9K_M2NC < 1) | (V9K_M2NC > 3)
+        error "msx/v9k/v9rset.asm: map 2's cells take map 1's 4 blobs as slots 0-3 and 1-3 of its own (mp_banks)"
+        endif
+        else
+        db V9H_BANK, V9P_BANK, V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, 0, 0, 0
         endif
 mp_rtab: db 1, 2, 0FFh, 4, 3, 0FFh, 5, 6, 7, 8   ; msx/gameinit_far.asm round_tab: each round's map
 
@@ -90,8 +110,9 @@ v9_mapset:
         ld e,l
         ld d,h
         add hl,hl
-        add hl,de
-        add hl,hl               ; x 6
+        add hl,hl
+        add hl,hl
+        add hl,de               ; x 9
         ld de,mp_banks
         add hl,de
         push hl                 ; its banks

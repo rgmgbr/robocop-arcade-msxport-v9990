@@ -45,8 +45,8 @@ def main(argv):
     desc = [(f30[d0 + 2 * i], f30[d0 + 2 * i + 1]) for i in range(n)]
     names = {v: k for k, v in l31.items() if k.startswith("mp_") and k != "mp_sites"}
     maps = [(1, inc["V9H_BANK"], inc["V9P_BANK"])]
-    if "V9P2_BANK" in inc:
-        maps.append((2, inc["V9H2_BANK"], inc["V9P2_BANK"]))
+    if "V9C5_BANK" in inc:                          # (map 2: its patterns are map 1's until V9P2 lands)
+        maps.append((2, inc["V9H2_BANK"], inc.get("V9P2_BANK", inc["V9P_BANK"])))
     bad = 0
     for m, hb, pb in maps:
         h = rom[hb * BANK + mt["MT_AT"]:hb * BANK + mt["MT_AT"] + mt["MT_LEN"]]
