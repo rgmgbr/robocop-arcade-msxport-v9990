@@ -187,7 +187,7 @@ proc m2h2_arm {} {
     set b7 [m2a_lab $::m2h2_pre.far7.labels FAR7_BANK]
     debug set_bp [m2a_lab $::m2h2_pre.ram2.labels x_bk_death] {} \
         {m2h2_cut [format "BK %d %d %d %d" [m2h2_n] [peek $::rg_label(cur_slot)] [m2c_w $::rg_label(en_x)] [m2c_w $::rg_label(en_y)]]}
-    debug set_bp [m2a_lab $::m2h2_pre.far6.labels x7o1] "\[peek 0xF241\] == $b6" {m2h2_cut "X2 [m2h2_n]"}
+    catch {debug set_bp [m2a_lab $::m2h2_pre.far6.labels x7o1] "\[peek 0xF241\] == $b6" {m2h2_cut "X2 [m2h2_n]"}}
     debug set_bp [m2a_lab $::m2h2_pre.far7.labels x7_wheels] "\[peek 0xF241\] == $b7" {m2h2_cut "WH [m2h2_n]"}
 }
 proc m2h2_shots {} {
@@ -205,3 +205,29 @@ proc m2h2_shots {} {
 }
 if {[info procs m2h2_tick1] eq ""} { rename m2c_tick m2h2_tick1 }
 proc m2c_tick {} { m2h2_tick1; if {[info exists ::m2c_go] && $::m2c_go && !$::m2c_ended && [peek $::rg_label(st_map)] == 2} { m2h2_shots } }
+# --- (m2h2 part 7) the van's set-up from T, tick by tick (a diagnosis of the van's wait), in OUT/<course>/m2h2_van.txt:
+#   "J n ED_PH ed_job ex_job VQ_SET cj_row rj_on cr_jk cam_rem" at a tick's start while ED_PH is 1, when one changes;
+#   "VT n k" the van's tile steps (msx/van.asm vq_tile, FAR8) the tick before ran, when not 0
+proc cr2_m2clearJ {pre o done} {
+    set ::m2h2_kind ""; set ::m2h2_pre $pre; set ::m2h2_jl 1; set ::m2h2_js ""; set ::m2h2_vt 0
+    m2h2_koff; cr2_m2clear $pre $o $done
+}
+if {[info procs m2h2_arm2] eq ""} { rename m2h2_arm m2h2_arm2 }
+proc m2h2_arm {} {
+    m2h2_arm2
+    if {![info exists ::m2h2_jl] || !$::m2h2_jl} return
+    set b8 [m2a_lab $::m2h2_pre.far8.labels FAR8_BANK]
+    debug set_bp [m2a_lab $::m2h2_pre.far8.labels vq_tile] "\[peek 0xF241\] == $b8" {incr ::m2h2_vt}
+}
+if {[info procs m2h2_tick2] eq ""} { rename m2c_tick m2h2_tick2 }
+proc m2c_tick {} {
+    m2h2_tick2
+    if {![info exists ::m2h2_jl] || !$::m2h2_jl} return
+    if {![info exists ::m2c_go] || !$::m2c_go || $::m2c_ended || [peek $::rg_label(st_map)] != 2} return
+    set e $::rg_label(ED_PH)
+    if {[peek $e] != 1} { set ::m2h2_vt 0; return }
+    set s [list [peek $e] [peek [expr {$e + 6}]] [peek [expr {$e + 19}]] [peek [expr {$e + 5}]] [peek $::rg_label(cj_row)] \
+        [peek $::rg_label(rj_on)] [peek $::rg_label(cr_jk)] [peek $::rg_label(cam_rem)]]
+    if {$s ne $::m2h2_js} { m2h2_put m2h2_van.txt "J [m2h2_n] $s"; set ::m2h2_js $s }
+    if {$::m2h2_vt} { m2h2_put m2h2_van.txt "VT [m2h2_n] $::m2h2_vt"; set ::m2h2_vt 0 }
+}
