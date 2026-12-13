@@ -2,7 +2,7 @@
 """Step m2k: map 2's colours on the V9990 at round 2 (openMSX dumps from tools/v9k/m2k/m2k_hooks.tcl) against what
 each band, character and HUD pixel should show, and beside MAME run m2n.
 
-    m2k_caps.py V9K M2F D2S MAP1 OUT DUMPDIR [--low JSON] [--mame RUN] [--pics NAME...]      (~/.venvs/msxports python)
+    m2k_caps.py V9K M2F D2S MAP1 OUT DUMPDIR [--low JSON] [--mame RUN] [--car NPZ] [--pics NAME...]  (~/.venvs/msxports python)
 
 V9K: build/v9k (map2/window.npz, mame2/m2n/snap); M2F: m2f's folder (fit.npz: map 2's sprite banks 1-3); D2S: d2s's
 runs (bank0.npz: L5c's scene banks); MAP1: the prefix of a dump of map 1's play on the product ROM (its bands give the
@@ -35,6 +35,10 @@ bank 0 against the four scenes), the blank's swap's margin before line 0 and the
 (m2i) With DUMPDIR/m2i_pics.txt (tools/v9k/m2i/m2i_obj.tcl): per dump "objects", each enemy slot's object drawn,
 its palette and flash against the game's state and MAME's RUN (default m2n) at the picture's tick
 (tools/v9k/m2i/m2i_objchk.py), and their summary by type in the totals.
+(m2i3) With --car NPZ (m2f's car.npz): a dump whose bands hold the car band's line (CARL, after MID: car_on) expects bank 3's
+swapped entries from that band on as the car's; the car's sprite entries (bank 3, behind layer A, whose pattern is one
+of its cells) are checked against the car's bank 3 (car_pixels, car_pixels_differing), every other entry as
+before (a character's bank-3 pixel in a swapped entry below the car band would differ).
 Pictures OUT/m2k_NAME.png: MAME m2n's nearest frame | the V9990's picture | the differences (red: a character's
 pixel, yellow: the HUD's, cyan: the scenery's).
 """
@@ -54,6 +58,7 @@ import m2i_objchk as OC  # noqa: E402
 
 CUTS = (512, 768, 1144)
 TOP, MID, LOW = 27, 183, 212
+CARL = 119                      # (m2i3) map 1's car band line (msx/v9k/v9r.asm V9_BL_CAR), map 2's too
 FRONT = {}
 _p1s = V.p1_sprites
 
@@ -185,6 +190,14 @@ def main(argv):
     mrun = "m2n"
     if "--mame" in argv:                                # (m2i) the MAME run beside the course (m2n: m2clear's)
         i = argv.index("--mame"); mrun = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
+    car = None
+    if "--car" in argv:                                 # (m2i3) the police car: its band and its sprites (m2f's car.npz)
+        i = argv.index("--car"); car = np.load(argv[i + 1]); argv = argv[:i] + argv[i + 2:]
+        car_b3, car_sw = car["bank3"].astype(np.int64) & 0x1F, [int(e) for e in car["swapped"]]
+        car_px = {np.ascontiguousarray(c[::fy or 1, ::fx or 1]).astype(np.uint8).tobytes()
+                  for c in car["cells"] for fx in (1, -1) for fy in (1, -1)}
+        car_lt = {np.ascontiguousarray(car["cells"][i][::fy or 1, ::fx or 1]).astype(np.uint8).tobytes(): int(k[0])
+                  for i, k in enumerate(car["keys"]) if k[1] != 5 for fx in (1, -1) for fy in (1, -1)}
     pics = argv[argv.index("--pics") + 1:] if "--pics" in argv else None
     out.mkdir(parents=True, exist_ok=True)
     fit = np.load(m2f / "fit.npz")["banks"].astype(np.int64) & 0x1F
@@ -233,9 +246,13 @@ def main(argv):
             tot.setdefault("low_stretch", {})
             tot["low_stretch"][str(st)] = tot["low_stretch"].get(str(st), 0) + 1
         lp = line_pals(bands)
+        car_on = car is not None and any(b0 == CARL for b0, _ in bands)      # (m2i3) the car band ran (MID -> CARL)
         exp, exps = {}, {}
         for b0, _ in bands:
             e = np.concatenate([banks_c[scene], fit[1], fit[2], fit[3]])
+            if car_on and b0 >= CARL:                   # its swapped entries from the car band to the blank
+                for ce in car_sw:
+                    e[48 + ce] = car_b3[ce]
             if b0 < TOP:
                 for i, c in hud_top.items():
                     e[i] = c
@@ -270,10 +287,32 @@ def main(argv):
             r["hud_n_ram"] = hud_n
             hud_n = sat_hud
         cbad, hbad, nchar, nhud, sbanks = {}, {}, 0, 0, {}
+        car_sn, ncar, carbad = set(), 0, 0
+        if car is not None:                             # (m2i3) the car's entries: bank 3, behind layer A, a car cell's
+            window = (d.regs[25] & 0x0E) << 14                                      # pixels in its pattern
+            for sn in range(125):
+                a = 0x3FE00 + 4 * sn
+                attr, n = d.v(a + 3), d.v(a + 1)
+                if (attr >> 6) != 3 or not attr & 0x20 or attr & 0x10:
+                    continue
+                cpx = bytes(v for row in range(16) for k in range(8)
+                            for v in (d.v(window + 128 * ((n & 0xF0) + row) + 8 * (n & 0x0F) + k) >> 4,
+                                      d.v(window + 128 * ((n & 0xF0) + row) + 8 * (n & 0x0F) + k) & 15))
+                if cpx in car_px:
+                    car_sn.add(sn)
+                if cpx in car_lt:                       # the roof light's piece (its own palette): its code and place
+                    r["car_light"] = [car_lt[cpx], d.v(a + 2) | (attr & 3) << 8, d.v(a)]
+            r["car_entries"] = len(car_sn)
         mask = np.zeros((LOW, V.W), np.int64)
         for (y, x), (sn, idx) in tags.items():
             bank, pen = idx // 16, idx % 16
             shown = lp[y][idx]
+            if sn in car_sn:
+                ncar += 1
+                if (shown != car_b3[pen]).any():
+                    carbad += 1
+                    mask[y, x] = 1
+                continue
             if sn >= hud_n:
                 nchar += 1
                 sbanks[bank] = sbanks.get(bank, 0) + 1
@@ -297,6 +336,13 @@ def main(argv):
             tot["char"][k] = tot["char"].get(k, 0) + v
         for k, v in hbad.items():
             tot["hud"][k] = tot["hud"].get(k, 0) + v
+        if car is not None:
+            r.update({"car_band": car_on, "car_pixels": ncar, "car_pixels_differing": carbad})
+            tot.setdefault("car", {"dumps": 0, "band": 0, "pixels": 0, "differing": 0})
+            tot["car"]["dumps"] += 1 if car_sn else 0
+            tot["car"]["band"] += 1 if car_on else 0
+            tot["car"]["pixels"] += ncar
+            tot["car"]["differing"] += carbad
         r.update({"char_pixels": nchar, "char_pixels_differing": cbad, "char_sprite_pixels_by_bank": sbanks,
                   "hud_pixels": nhud, "hud_n": hud_n, "hud_pixels_differing": hbad})
         if opics is not None:

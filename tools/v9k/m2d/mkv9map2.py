@@ -247,6 +247,38 @@ def main(argv):
                 out += struct.pack("<Hbb", key_at[k] | (0x2000 if fl else 0) | {1: 0x4000, 2: 0, 3: 0x1000}[b2], ox, oy)
             xrec[name].append(len(recs2))
             recs2.append(bytes(out))
+    # (m2i3) the police car $19 and its light (m2f's car.npz: frames 1-4 of frame_set($19) as map 1's generator reads
+    # them, the light the first piece, in front): every piece in bank 3, whose 6 entries car.npz swaps go in from map
+    # 1's car band (V9_BL_CAR) on the pictures that show it (FAR33's ds_car); its cells map 2's own where new
+    car = np.load(m2f / "car.npz")
+    car_rec, car_new = [], 0
+    for fr in json.loads(str(car["recs"])):
+        out = bytearray([len(fr)])
+        for cid, fx, fy, fl, ox, oy in fr:
+            px = flip(car["cells"][cid].astype(np.uint8), (2 if fx else 0) | (1 if fy else 0))
+            hit = by_px.get(px.tobytes()) or own_px.get(px.tobytes())
+            if hit is None:
+                own.append(pack(px))
+                car_new += 1
+                for f in range(4):
+                    own_px.setdefault(flip(px, f).tobytes(), (OWN0 + len(own) - 1, f))
+                hit = (OWN0 + len(own) - 1, 0)
+            k = 4 * hit[0] + hit[1]
+            if k not in key_at:
+                key_at[k] = len(stk2)
+                stk2.append(k)
+                x_keys += 1
+            assert len(stk2) <= 0x1000
+            out += struct.pack("<Hbb", key_at[k] | (0x2000 if fl else 0) | 0x1000, ox, oy)
+        car_rec.append(len(recs2))
+        recs2.append(bytes(out))
+    car_runs = []                                   # the swapped entries as runs of consecutive entries (SW_CAR)
+    for e in sorted(int(v) for v in car["swapped"]):
+        c = [int(v) for v in car["bank3"][e]]
+        if car_runs and car_runs[-1][1] + len(car_runs[-1][2]) == e:
+            car_runs[-1][2].append(c)
+        else:
+            car_runs.append((3, e, [c]))
     nblob = -(-len(own) // 512)
     assert 4 + nblob <= 16 and nblob <= 3, nblob
     for i in range(nblob):
@@ -314,10 +346,12 @@ def main(argv):
         assert len(recs_) == sizes[name], (name, len(recs_), sizes[name])
         at = E1[f"V9_{name}_BASE"] if name not in ("ROBOG", "BODYG") else E1[f"V9_{name}"]
         ent2[at:at + len(recs_)] = recs_
+    assert E1["V9_ROBOG"] - E1["V9_CAR_BASE"] == len(car_rec) == 4, "(m2i3) the car's ENTAB numbers: its light's 4 phases"
+    ent2[E1["V9_CAR_BASE"]:E1["V9_CAR_BASE"] + 4] = car_rec
     for i, r in eb_recs.items():                    # (m2k) EBD and EBF
         ent2[i] = eb_rec2[r]
     empty = {"ED-209 (none on map 2)": E1["V9_EB_BASE"] - shared_lo, "SM (ED-209's smoke)":
-             E1["V9_EBD_BASE"] - E1["V9_SM_BASE"], "CAR (m2i's car.npz)": E1["V9_ROBOG"] - E1["V9_CAR_BASE"]}
+             E1["V9_EBD_BASE"] - E1["V9_SM_BASE"]}
     types, skipped = {}, {}
     for g, typ, pal, fr, kind, face, rec in index2:
         if g == "enemies":
@@ -457,7 +491,7 @@ def main(argv):
     mid = [(2, 2, fb[2][2:16].tolist())]
     sw_at = sw0
     for name, d in (("BLANK", run_bytes(blank)), ("MID", run_bytes(mid)),
-                    ("LOW", low_a + bytes(M3.LOW_MAX - len(low_a))), ("CAR", bytes([0])), ("LT", bytes([0]))):
+                    ("LOW", low_a + bytes(M3.LOW_MAX - len(low_a))), ("CAR", run_bytes(car_runs)), ("LT", bytes([0]))):
         lab["SW_" + name] = sw_at
         head[sw_at:sw_at + len(d)] = d
         sw_at += len(d)
@@ -548,13 +582,14 @@ def main(argv):
                                                "bases": [sol_base, help_base, mark_base]}, "m2k_ebd_ebf": {"records": len(eb_rec2), "entab": len(eb_recs), "new_cells": eb_new,
                                                 "banks": eb_fig}, "m2k_t10_filled": filled, "m2k_rm1": rm1,
             "m2k_runs": {k: lab[k] for k in lab if k.startswith("SW_")}, "m2k_shared_entries": shared_e,
-            "bank_fill": [len(b) for b in banks], "m2i_gmaps": gmaps}
+            "bank_fill": [len(b) for b in banks], "m2i_gmaps": gmaps,
+            "m2i3_car": {"records": car_rec, "new_cells": car_new, "runs": [[b, e, c] for b, e, c in car_runs]}}
     (g2 / "m2d_map2.json").write_text(json.dumps(info, indent=1))
     print(f"mkv9map2: {len(cells2)} cells ({shared} shown from map 1's, {len(own)} own in {nblob} blobs, "
           f"{info['own_cell_banks']} banks), head {len(v9h)} B ({info['head_banks']} banks), {len(recs2)} records, "
           f"ENTAB {len(ent2)}, RoboCop missing {missing}, same pieces as map 1's {same}, T10 skipped {skipped}; "
           f"(m2k) EBD/EBF {len(eb_recs)} entries, {len(eb_rec2)} records, {eb_new} new cells, banks {eb_fig}; "
-          f"T10 filled {filled}; RM1 {rm1}; runs {sw_at - sw0} B")
+          f"T10 filled {filled}; RM1 {rm1}; runs {sw_at - sw0} B; (m2i3) the car: records {car_rec}, {car_new} new cells")
     return 0
 
 
