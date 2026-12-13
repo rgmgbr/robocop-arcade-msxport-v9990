@@ -5455,7 +5455,9 @@ Inferences:
 
 Brief: build/archive/m2a/BRIEF_m2a.md; report: build/archive/m2a/m2a.md. Branch m2a: m2a1 (the ROM's banks: the stubs,
 the gates, tools/stublint.py, V9K_POISON) and m2a2 (the code's room: page 0, FAR33, FAR34, the blobs, RTXRAM) merged,
-then the integration (hud_draw's gate, far6.bin's room). Baseline: main 9aba439 (test ROM 44, 147dd074).
+then the integration (hud_draw's gate, far6.bin's room), then the review's fixes (b581c92: the harness's first poke;
+5b4b3b6: stublint's holes, the tick-locked courses through ED-209's fight, the game-over course, the watch). Baseline:
+main 9aba439 (test ROM 44, 147dd074).
 
 Verified facts:
 - **The free banks:**
@@ -5493,7 +5495,11 @@ Verified facts:
 
 - **The blob limit:** 16. cblob is at 38E0h (VS_CBLOB; it was at 3CA0h with 4), and blob numbers are masked with
   `and 0Fh`. Map 1 makes 4.
-- **The RAM block for m2r:** RTXRAM equ 3CC0h, 64 bytes (RTX_LEN), in msx/v9k/v9ram.inc. ramlint shows 0 new overlaps.
+- **The RAM block for m2r:** RTXRAM equ 3CC0h, 64 bytes (RTX_LEN), in msx/v9k/v9ram.inc. The asm's own checks there
+  guard it and cblob: CMDB+21 <= car_on, edfo+2 <= RTXRAM and RTXRAM+RTX_LEN <= LINECNT; HUDP+V9_NBLK+1 <= cblob and
+  cblob+16 <= VARS9. tools/ramlint.py proves nothing here: it reads C000h-FFFFh only, not page 0's renderer RAM.
+- **Bank numbers:** FAR33 is bank 59 and FAR34 bank 60. 6dd495f's message says 62 and ecbbca4's subject 253 (written
+  before the merge; 253 is the poison bank).
 - **Who maps bank 1:** nobody in play. The cartridge's start maps it once at 6000h (PC 4021h). With a MoonSound, okl4
   (msx/opl4/okiload.asm, PC AF06h in FAR16) maps it once at 8000h at power-on, for SM7. hud_draw's map at each map's
   start is gone (msx/hud.asm: the HUD bank read under `if V9K == 0`).
@@ -5501,32 +5507,86 @@ Verified facts:
   - `make rom TAG=N V9K_POISON=1` (tools/mkrom.py --poison): every stub names the highest free bank below the guard
     (253), filled with "M2A POISON BANK ";
   - the watch is tools/v9k/m2a/m2a_watch.tcl (`m2a_watch_on OUTFILE BANK`);
-  - its courses include lab2 (round 2's lab start) and idles (FS-A1ST).
-  - On KRGF, KRTF, lab2, the idles with and without the MoonSound, the FS-A1ST's, PG, PS and a 297 s game-mode run, it
-    saw 0 maps of a stub of this step. The only poison map was okl4's SM7.
+  - its courses include lab2 (round 2's lab start) and idles (FS-A1ST); tools/v9k/m2a/m2a_go.tcl is a real game over:
+    the TIME set to 0:03 once, the lives to 1 at that death's last step, then the game's own course to the record
+    (x_bt_over; the course sets the score to 800,000: rank 1) and the attract (the front's mode 0);
+  - it flags every map of the poison bank or above, and of bank 1 but 6000h's own (msx/game.asm init, PC 4021h); the
+    guard's map of its tag (bank 254 at A000h, from rom_guard) is counted apart.
+  - On KRGF, KRTF, lab2, the idles with and without the MoonSound, the FS-A1ST's, PG, PS, a 297 s game-mode run and the
+    game over with and without the MoonSound, it saw 0 maps of a stub of this step. The only poison map was okl4's SM7.
+  - lab2: RoboCop's x reached 995 at 60.78 s (the camera at 768, the upper street's end, from 58.70 s); 162 of the
+    course's 181 losses are at x 990 or more, from 60.78 s to its end at 400 s.
+  - The name entry does not come in this edition: after a game over msx/rsclr_far.asm x_rs_clr keeps the front's mode
+    0 (`and 1`, K3c). The record is kept; its entry (mode 4, x_bt_entry) is never run.
 - **Stubbed in V9K_ROM=1 builds:** VAN27, DF27, BK27, FL27, FL28, BM27, GN27, SPD, FLD, BM, GN. Map 1's BIKE and ED stay:
   - the V9K path reaches ED's el_start;
   - skipping BIKE's set loads moved map 1's ticks a VBL.
-- **tools/stublint.py** (with tests/test_stublint.py) runs in `make test`: 197 tests OK, 18 skipped.
+- **tools/stublint.py** (with tests/test_stublint.py, 16 tests: one negative control per kind of hole) runs in `make
+  test`: 206 tests OK, 16 skipped. Since the review it scans both branches of a mixed `V9K` expression (`if V9K * X`),
+  follows equate aliases of a stub's names, looks for an include beside its file too (one found nowhere is an error
+  unless it is on its list of 59 generated ones) and scans the generated tables naming a stub when built. Bank reads
+  through a table or a number are left to the poison watch. tests/test_v9equ.py runs on the latest TAG build's labels
+  (it was skipped in every TAG build) and covers FAR33 and FAR34.
 - **Map 1 per tick:** with the cadence forced to one tick a picture (frame.asm cad_set), both builds run 2 lives of
   1,453 ticks with the same logic. The only bytes that differ are relocated bank numbers and pointers, and the V9958
   feed's never-shown state. 26 of 27 pictures at every 50th tick are byte-equal.
+- **Through ED-209's fight** (the review's fix: tools/v9k/m2a/m2a_tl.tcl tle, the cadence forced, RoboCop's energy
+  kept, KRGF's keys at the street's end, 245 s; tools/v9k/m2a/m2a_tlc.py; 147dd074 against 6984e548, one session):
+  - ED-209 comes, fights and retreats at the same ticks in both (ED_PH 1 at 1091, 2 at 1155, 3 at 2485; life 1 is
+    2,761 ticks);
+  - the logged RAM differs only in ED-209's cell loader (ed_lk, ed_ll, ed_src, ed_vl, ed_vx, ed_bud, ed_mask's high
+    byte, ed_sbk at one tick), at 16 ticks of 1109-1146 (17 in life 2), and nowhere from 1147 on. The loader runs partly
+    in wait_tick's idle time (x_ed_idle), so it follows the timing. ed_sbk is compared as ED_BANK + k (ED_BANK 10h
+    became 0Fh);
+  - 112 pairs of pictures (every 50th tick, every 25th while ED-209 is in, the first 24 with RoboCop's punch's spark):
+    86 byte-equal, 19 differing only in bytes no rendered pixel shows, 7 where one run's dump caught the next picture
+    (rg_dump9 takes the next blank's), **0 differences shown**. The spark's 24 pairs are at the same ticks in both: 21
+    byte-equal, 0 shown;
+  - tools/v9k/v9check.py like for like: 112 dumps each, tiles_bad 0 and store_bad 0 in both, canvas counts in 13 of both,
+    74 lines identical and 38 differing only in swap_px.
 - **Map 1's timing is not test ROM 44's:**
   - power-on: +0.35 ms (paltime: the start-up's palette load now from FAR30, 321 writes at lines 4-13 against 318 at
     260-5);
   - each round's set-up: +0.6 ms. In the tick-locked walk it crossed a frame, and the opening came a frame later;
-  - the play: +8 frames per 1,452 pictures (3,041 against 3,033; in heavy pictures);
+  - the play: +8 frames per 1,452 pictures (3,041 against 3,033; in heavy pictures); through ED-209's fight (the TLE
+    above) 6,026 frames against 6,008 for 2,760 pictures (+0.30 %), and 5,041 against 5,029 for 2,295 in life 2;
   - so KRGF's and T's time-driven logs differ from test ROM 44's, and T's pace is 29.82 and 29.24 (29.86 and 29.37
-    before).
+    before). With the fixed harness (below), KRGF of 6984e548 splits from 147dd074's at tick 29 (a time-driven key at
+    a tick's edge: the play runs a frame behind; the first 5 losses come at the same ticks, one or two frames later,
+    the 6th elsewhere) and runs 8,583 ticks in 400 s against 8,769. That run is the baseline of later steps' KRGF
+    comparisons.
+- **The harness lost a session's first poke** (found in the review's fix; tools/openmsx_game.tcl, b581c92). openMSX 22
+  loads peek, peek16, poke and the rest of scripts/_disasm.tcl at the first call of one of them, and `info commands`
+  lists none before. The harness made its own peek and peek16 when it found none, so the load at the session's first
+  poke failed ("can't import command peek16: already exists"), with that poke. The first course of each session lost its
+  first poke: KRGF's first energy refill at tick 22 (its keys other from tick 24), the TLE's at tick 26, the game-over
+  course's TIME. Now openMSX's own are loaded first. With the fix, KRGF of 147dd074 gives the same logs first and
+  second in a session (k4i_keys, k4i_pics, k4m_pics, k4j_ed, k4f_log, cr5_ev, cr5_hits, cr5_fo, cr1_parts), the same
+  as CR6's sixth course of its session (o_44) to the 400 s end. Logs made before it compare only between runs at the
+  same place in their sessions, as m2a's did (KRGF first in every session compared).
 - **`make rom V9K_ROM=0` fails on main 9aba439 as on m2a** (msx/sound.asm 2336, 2339). With SCCFX_ON=0, both trees build
   the same ROM (9b0fa537).
 - **The quiet check:** every V9958 write, in the baseline as in m2a, comes from the OPL4 monitor's 8 sites (MN1's
   pwmon.asm, in every V9K build: V9_TESTID 43); none from elsewhere.
 
 Inferences:
-- The +8 frames come from FAR33's drawers run from the ROM (the muzzle flash, map 1's canvas) in the heaviest
-  pictures. No player sees them.
+- The extra frames' source is not located (the review: the earlier inference named map 1's canvas, which never runs on
+  map 1). Map 1's three scenes have flags 0 (build/v9k/game/v9k_scenes.inc), so ovf_draw never reaches dc_go there.
+  FAR33's code costs 0.01 ms a picture (k4l on T). On the TLE, K4l's sampler lost 71 % of its samples (87.4 of 122.7
+  ms a picture; likely crowded out by the course's breakpoints, a 1 KB log line a tick), so its groups cannot place a
+  0.3 % difference: the groups it did see differ by 0.04 ms a picture at most (render 11.77/11.73, gate 7.98/7.97, isr
+  5.94/5.98), apart from label moves (sw1 into RJ_VY6, boss4.asm). Likely many small costs (page 0's hops to FAR33 and
+  FAR30, the set-up from the ROM) whose sum crosses a frame now and then in heavy pictures. No player sees them.
+- Undoing Part 2's moves would not give test ROM 44's time-driven logs back: Part 1's gates alone split KRGF (at tick
+  2661, under the old harness).
 - The edition's logic follows the timing (the cadence, tk_more's burst cut, VBL-counted timers). So any change of the
   R800's time on map 1's path splits a time-driven course. Byte-equal KRGF and T logs need cycle-equal code on map 1's
   path.
 - SM7's load from a stub bank at power-on (map 7's effect 4Bh) is a latent bug for map 7's step; harmless before it.
+
+Open, for later steps (not this step's faults):
+- `make rom V9K_ROM=0` and the probe ROM (`make rom LAB=55 TAG=36`) fail on main 9aba439 as on m2a (msx/sound.asm 2336
+  and 2339; the V9K sound bank leaves 2 bytes). With SCCFX_ON=0 both trees build 9b0fa537.
+- FAR5 has 17 bytes free: room is needed there before map 2's bike step.
+- The Makefile's ROM step passes only V9C1-V9C4 (--blobhi): to extend when map 2's blobs come. LAB 55's --farx takes
+  FAR33's place and no FAR34 is built: it needs a FAR34 stub once FAR34 has callers.
