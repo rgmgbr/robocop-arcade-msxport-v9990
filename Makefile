@@ -421,7 +421,7 @@ V9K_ROM ?= 1
 # --poison: build/rom/game_v9k*_poison.rom); tools/v9k/m2a/m2a_watch.tcl counts the maps of that bank on a course: the
 # proof that the V9990 path never reads a stub (0 maps). Without it the build is unchanged
 V9K_POISON ?=
-rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),$(BUILD)/v9k/ed1.bin) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
+rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
