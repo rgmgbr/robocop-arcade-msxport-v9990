@@ -99,7 +99,12 @@ w2pv:
 w2v0:
         ld a,b
         ld (pv_w2k),a
+        if V9K                  ; (m2i3) the V9990 edition: none into the V9958, which keeps the boot's message (its
+        ret                     ; vram_ati is a V9K exit, so these rows went to TEXT1's screen at map 2's start:
+        nop                     ; tools/v9k/v9quiet.tcl). The nop keeps w2v1 and all after it at their places
+        else
         ld c,VDP_DATA
+        endif
         ld a,10
 w2v1:
         push af                 ; (the pictures left)
