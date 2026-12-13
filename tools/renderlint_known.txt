@@ -1928,3 +1928,5 @@ port solids.asm:sdf_free
 port solids.asm:w2d_got
 port thrower.asm:x_edf
 entry xo1          # (S1ab) msx/far13.asm x_ending: v1.0.0's voices written again, skipped when an OPL plays the tune
+entry vd_cell      # (m2j3) msx/van.asm: the door's cell maker (FAR8, run from FAR33's vv_hook through vn_dstep, v9_ready 0)
+entry vso_b        # (m2j3) msx/van.asm vn_sort's move of a behind-A entry (FAR8, called by FAR33's vv_part)
