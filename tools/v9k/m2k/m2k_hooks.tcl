@@ -11,6 +11,7 @@
 # OUT/m2k_dumps.txt: "dump NAME n N t T camxw X camyw Y cam_y C s S scn K slots TT:x:y ..." (the live characters of
 # m2c's blocks at the request: type, world x, y).
 if {![info exists ::m2k_out]} { set ::m2k_out ./ }
+if {![info exists ::m2k_sck]} { set ::m2k_sck {0x0E3F 0x0ECF} }   ;# (m2k2) scn_check's PCs (m2k's build; m2k2's: 0x0F19 0x0F6C)
 set ::m2k_cams {262 495 768}
 set ::m2k_ss {800 1180}
 set ::m2k_n 0
@@ -65,7 +66,7 @@ proc m2k_fl {} {
 }
 proc m2k_arm {} {
     set ::m2k_scn [peek 0x3947]
-    debug set_watchpoint write_mem 0x3948 {[reg pc] >= 0x0E3F && [reg pc] < 0x0ECF} m2k_cutwp
+    debug set_watchpoint write_mem 0x3948 "\[reg pc\] >= [lindex $::m2k_sck 0] && \[reg pc\] < [lindex $::m2k_sck 1]" m2k_cutwp
     debug set_bp 0x0933 {([reg a] & 6) == 6 && [peek 0x0933] == 0xE6} m2k_fl
 }
 if {[info procs m2k_tick0] eq ""} { rename m2c_tick m2k_tick0 }

@@ -140,6 +140,9 @@ def timing(d):
 
 def main(argv):
     v9k, m2f, d2s, map1, out, ddir = (Path(a) for a in argv[1:7])
+    global TOP
+    if "--top" in argv:                                 # (m2k2) MID's line on map 2 (its site mp_blm: 32)
+        i = argv.index("--top"); TOP = int(argv[i + 1]); argv = argv[:i] + argv[i + 2:]
     pics = argv[argv.index("--pics") + 1:] if "--pics" in argv else None
     out.mkdir(parents=True, exist_ok=True)
     fit = np.load(m2f / "fit.npz")["banks"].astype(np.int64) & 0x1F
@@ -216,7 +219,8 @@ def main(argv):
                     mask[y, x] = 1
             else:
                 nhud += 1
-                want = m1lp[y][m1idx.get(idx, idx)] if bank != 2 or idx in m1idx else None
+                src = m1top if y < TOP and idx in m1idx else m1lp[y]   # (m2k2) the top group to MID's line: map 1's top band
+                want = src[m1idx.get(idx, idx)] if bank != 2 or idx in m1idx else None
                 if want is None or (shown != want).any():
                     k = f"{band_of(y)} bank {bank} pen {pen}"
                     hbad[k] = hbad.get(k, 0) + 1
@@ -243,9 +247,9 @@ def main(argv):
             r["bands_scene"] = sc
             tm = timing(d)
             hl = {int(tm[k]): k[:-5] for k in tm if k.endswith("_line")}
-            if 227 in hl and 27 in hl:
-                h7, h27 = hl[227], hl[27]
-                r["blank_swap_margin_lines"] = round(tm[h27 + "_at"] - 27 - tm[h7 + "_at"] - tm[h7 + "_swap"], 2)
+            if 227 in hl and TOP in hl:
+                h7, h27 = hl[227], hl[TOP]
+                r["blank_swap_margin_lines"] = round(tm[h27 + "_at"] - TOP - tm[h7 + "_at"] - tm[h7 + "_swap"], 2)
             r["timing"] = tm
             # the pixels the cut changes: the picture with every band's bank 0 the other scenes'
             ch = {}
