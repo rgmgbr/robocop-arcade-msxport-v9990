@@ -6431,3 +6431,60 @@ m2h2's report: build/archive/m2h2/m2h2.md. The merged build 123a6da6 (main after
 - D5, renderlint's FIX names map 2's crowd loop the logic's, and it calls pump by its name. Precedent: map 1's loop.
 - D6, b14 (the crate's flash) is not built: the step's budget. Its MAME facts are in the report.
 - D7, the van's later set-up stays with m2j. Precedent: M2H's D7.
+
+## M2I (2026-12-13): map 2's objects, part 1: the hit flash, XS_BB's crowd, the hostages, list 4; no test ROM
+
+Report: build/archive/m2i/m2i.md. Product ROM 49f98453 (not sent). Commits add1ee3, f9fa308, 97fbaf8 and this section.
+
+**Verified (V):**
+- **V [M2I]:** the arcade's flash. obj_draw $7ABA at $7BBC draws every piece in palette 15 while +$2B is set.
+  Otherwise each piece uses its own palette, or +$13 when its own is 15. MAME's lists show palette 15 at T and T+1.
+- **V [M2I]:** the cause of the own-colour flashes on map 2.
+  - tools/enemy_frames.py:97 (`obj_pal if pal == 15 else pal`) and tools/v9k/m2f/m2f_gen.py:222-228 (flash records with
+    opal 15) kept the fixed-palette pieces of $03, $09, $11 and $1D in their own palettes.
+  - MAME draws them in palette 15 ($03 at 102-103, $09 at 407-408, $11 at 339-340, $1D at 1955-1956).
+- **V [M2I]:** the fix, ETYPE bit 5 (GREEN_FIX).
+  - m2_om8 sets G_ON; put_s2 calls FAR33 d3_green, which makes a green copy of the cell through cell_send's remap
+    (GT1, GT3).
+  - The renderer's choice equals en_flash in every picture: 0 wrong of 1,773, 1,857, 730 and 729 (clear and quiet,
+    FS-A1GT and FS-A1ST).
+- **V [M2I]:** d3_scl2 (from sat_close2) draws XS_BB's 6 slots and H_BLK and H2_BLK, then list 4 in front of layer A.
+  - List 4 is the $0E queued by m2_om8, then msx/boom.asm's explosion at its world y.
+  - obj_boom's map 2 rows are FFFFh. v9_miss is 0 in the four courses.
+  - The boom at 250: x 127-143 against MAME's 142; its bottom at line 193 against 195.
+- **V [M2I]:** map 1 at zero cost.
+  - zcost against fe8a146: 0 bytes outside the classes; FAR31 437 B (map2) and FAR33 3,281 B (m2k3); m2d_sites
+    unchanged.
+  - TLC: 0 ticks, 3,041 frames. TLE: 0 and 0 ticks, 6,026 and 5,041 frames.
+  - KRGF equals m2k4's to the byte. The idle path (both machines) equals m2k4's.
+  - The 7 new routines run 0 times on map 1 in KRGF, TLC, TLE, idle, idles, and the poison build's lab2, idles and tle.
+    lab2's map 2 part counts them (put_s2 391,210).
+  - The poison bank is mapped only at AF06h in bank 42.
+- **V [M2I]:** colours, records and pace.
+  - m2k_caps `--top 32 --low`: 0 character and 0 HUD pixels in every dump of the four courses.
+  - Records: 62/62 and 54/54 made in both, 0 held.
+  - Pace from 5 s: 29.4-30.4 ticks/s; the whole ST clear course 28.85, main's 28.89.
+- **V [M2I]:** m2k4_sw on the ST clear course marks switch 1's picture HELD: 5.40 frames against 4.92. Main's fe8a146
+  holds it too (5.33 against 4.92), and also switch 4 (4.57 against 4.16), with its blocks built at the same ticks.
+- **V [M2I]:** map 1's flash, for the known differences only. mkv9game.py:437-449 flashes a type only through its
+  palette-15 pieces: $1D never flashes, and mixed types flash in part. MAME m1 flashes 02, 05, 1D, 1E (not green), 2B
+  and 2C.
+
+**Inferred (I):**
+- **I [M2I]:** switch 1's held picture comes from m2h2's crowds, which make the pictures around it heavier. m2i adds
+  0.07 frames there.
+- **I [M2I]:** the port's flashes that MAME does not show within 3 ticks (20 of 33 on the GT) come from the fights'
+  drift.
+- **I [M2I]:** the taker ($03) is missing because tk_first sets en_hid (far6.asm:156), and the V9990 renderer has no
+  drawing for him. Read from the source, not traced.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, green copies at run time (cells ahead: 25.6 KB against 16 KB free). Precedent: m2k's hc_rm remap in wadr2.
+- D2, GREEN_FIX $03, $09, $11, $1D. Precedent: the arcade's $7BBC rule.
+- D3, obj_boom's map 2 rows emptied, no site (the MT's 2 bytes kept). Precedent: mkv9map2.py's ENTAB.
+- D4, list 4 in front of layer A. Precedent: the arcade's list order and map 1's obj_boom.
+- D5, d3_m2k3 at FAR_AT+0C00h. Precedent: m2k3's class by its label.
+- D6, map 1's flash fault is reported only. Precedent: "closed map: no new steps" (the user, 2026-12-12).
+- D7, G_RAM in KEYMAP's tail past map 2's keys (2BE0h-2EFFh, cleared at round start). Precedent: M2JT's page-0 tables.
+- Open, in order: 4 (the taker and HELP), 5 (props and solids, the car and its light), 6 (T10), 7 (ovr rows),
+  8 (props in layer A), 9 (the V9958 couplings).
