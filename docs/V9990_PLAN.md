@@ -6109,3 +6109,70 @@ sent).
   dumps. m2f's per-line swaps (one entry a line from 32) are the way if one is seen.
 - **I [M2K2]:** the bottom band's fix needs per-stretch LOW runs and the bottom cells' banks and pens per stretch; map 2's
   put_raw2, wadr2 and scn_chk2 are where they go, at no cost to map 1.
+
+## M2E (2026-12-13): map 2's camera on the V9990: the Y scroll, 64-row columns, the V9958 gate, the vertical camera's split, sprite bit 5; no test ROM
+Report: build/archive/m2e/m2e.md. Branch m2e (from main's 16aeb0b), commits 01aa97e and the ledger's. ROM bf2543bd (not
+sent).
+
+**Built:**
+- Five new map sites (MP_N9 48 -> 53), each in front of a map 1 call or jump, whose map 2 values point into M2JT (15B0h):
+  mp_jcq (jt_cq: cols_queue -> cq_set2), mp_scw (v9_irq: scroll_w -> scroll_w2), mp_cam (v9_pic: cam_regs ->
+  cam_regs2), mp_scl (v9_pic's end: sat_close -> sat_close2) and mp_cqc (cq1's COLQ cap: map 1 5, map 2 V9_CQ2 = 2).
+  v9mt.py places the MT's site bytes past offset 128 in PAD2's 6 bytes (SITE_SPANS): 84 of 86 B used.
+- Map 2's page-0 code past M2JT: cam_regs2 (layer B's X = camxw, no parallax; nyreg = camyw & 511), scroll_w2 (R#17-R#18
+  and R#21-R#22 from nyreg at the blank, after map 1's scroll_w; cq_more set when COLQ is full), cq_set2 (the round's
+  opening fills the window through the queue), sat_close2 (bit 5 on every play entry, hud_n to nsat, but list 4's
+  [l4_s, l4_e); list 4's bounds reset each table). It ends at 1707h; scn_key is at 17BEh.
+- mkv9p2.py: map 2's columns are 64 rows, entry j = world y 8j mod 512 (V9_NROWS 64, V9_COFF 0, NT_A C000h, NT_B E000h,
+  SCROLL_Y and SCROLL_YB 292); its read64 check compares the 64 entries with the layers' rows.
+- The V9958 gate (V9K only, same-size replacements in code map 1 never runs): ivv1 `ret/nop/nop` (iv_vert: no R#23,
+  R#2, r19_adj), iv_fh `ret/nop` (no R#15 pair), x_isr_copy's xic_r8 copies isr8_rom (not isr8v_rom, the vertical maps'
+  MSX2 split) to D000h. msx/isrfar.asm (included by far2.asm) holds the last.
+- The vertical camera apart from the V9938's rows: x_cam_yapply's cya3 jumps to cya4s under V9K (no cy_rows, so no
+  cya_held hold for rows the V9990 never draws).
+- tools/v9k/m2e: m2e_probe.tcl (vmap hits, the window at each picture's blank), m2e_wincheck.py, dropcmp.py,
+  m2e_b5.py, m2e_b5pic.py; zcost.py's class vmap (code, FAR2).
+
+**Verified (V):**
+- **V [M2E]:** zcost against 27fcb489: 0 bytes differ outside the sites, map 2's page 0 (FAR31 414 B, all at or above
+  M2JT), the set-up's tables (FAR30 2 B: a v9_mapset copy length of 2 B a site, 64h -> 6Eh, and mp_patch's MP_N 30h -> 35h;
+  FAR30's 1 site byte) and vmap (code 5 B, FAR2 5 B).
+  m2d_sites: map 1's 53 sites equal the assembled operands.
+- **V [M2E]:** vmap's four places (ivv1, iv_fh, xic8v, cya3) are never run on map 1: 0 hits in KRGF, TLC, TLE, the idle
+  courses on the FS-A1GT and the FS-A1ST, and the poison build's idles and tle. On map 2 (lab2, poison build): ivv1 and
+  iv_fh 21,539 each, xic8v 1, cya3 164.
+- **V [M2E]:** against m2k2's runs: TLC 0 ticks differ in 3 plays, frames 3,041 = 3,041, the V9958 feed equal; TLE 0 and
+  0 ticks, frames 6,026 and 5,041 equal (a second run's play 2 differs only at its last tick, whose log line the course's
+  end cut); KRGF, a session's first course, equal but 3 stack samples (k4f_log's S lines at 8.0, 8.5 and 38.5 s); idle
+  110 s from power-on equal but 2 (FS-A1GT) and 1 (FS-A1ST) stack samples. Poison: the product's idle and idles 0 maps
+  of bank 253; the poison build's lab2, idles and tle one each, at PC AF06h in bank 42.
+- **V [M2E]:** map 2, m2clear on the FS-A1GT, 2,606 pictures: every name entry the window shows (4,536,620, layers A
+  and B) equals the columns of v9p.bin, and the scroll registers equal the camera (B's X = camxw), camyw 292-548 in 72
+  values; 0 wrong.
+- **V [M2E]:** the blank's work from the VI: at most 4.92 ms; 125 pictures over 3.0 ms, all after an x move (two
+  64-row columns).
+- **V [M2E]:** beside MAME m2n by tick the window equals the arcade's (cam x, cam y) in 1,687 pictures; cam_y leaves 256
+  at tick 511 (MAME 519) and differs in 95 sampled ticks, 3 of them at the same RoboCop y. No cya_held hold is left
+  (tick 530: ay 28, was -12).
+- **V [M2E]:** colours (m2k_caps --top 32, 72 dumps): characters differ only in the bottom band's bank 1 (1,064 px,
+  m2k3's); HUD 0; the cut frames change 0 pixels (m2k2: 3,102-9,147; MAME 0).
+- **V [M2E]:** sprite bit 5: set on all 2,053 play entries, clear on all 1,277 HUD entries (74 dumps); layer A hides
+  sprite pixels in 45 of 62 dumps (p00250: 187 px, boots and a lying body behind the street's rubble).
+- **V [M2E]:** the V9958 on map 2: iv_vert's, iv_fh's and the D0xxh routine's writes are gone, and its registers and
+  palette never change. Left: port 98h writes at A512h-A520h and A52Bh (t 31.4 s, the set-up, in RAM at A000h: no far
+  unit's code), msx/rtext.asm's rt_glyph (FAR7 B77Eh, 5,408 writes from t 33.2 s: the round's texts) and the test
+  build's OPL4 monitor (B5E3h-B6C2h, every map).
+- **V [M2E]:** far banks: FAR30 8,035, FAR31 7,936 B, none over 8,192; banklint 0, ramlint 0 new, stublint, renderlint
+  PASS; make test 206 OK, 16 skipped.
+
+**Inferred (I):**
+- **I [M2E]:** the blank's late writes (past about 3.18 ms) are column writes after the registers and the SAT; openMSX
+  does not model the V9990's waits, so the budget on the chip is not proven. Map 2's worst blank (128 entries) is under
+  map 1's (135).
+- **I [M2E]:** the stack-sample differences come from the set-up's longer mp_patch (53 sites) at power-on.
+- **I [M2E]:** the shutters (v9b_open, v9b_eclose, v9b_lclose, v9b_lopen, vo_comp) cannot leave layer A's rows on map 2 at
+  zero cost: they are FAR30 code that map 1 runs, with no page-0 call to redirect. vo_bmap writes D's names into rows
+  0-26, vo_comp uses map 1's columns and SCAY 292, and the restore writes R#17-R#20 from map 1's 292: right at the
+  round's opening (cam_y 256), wrong for a new life below the first drop. m2r's.
+- **I [M2E]:** the arcade's rubble in front of the characters stands on m2b's T1; the MAME frame beside p00250 does not
+  settle it (the boots stand where the rubble is thin).
