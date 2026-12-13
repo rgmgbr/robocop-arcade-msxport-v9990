@@ -927,9 +927,11 @@ m2ct1:  call fl_ce              ; (no command meanwhile)
         ld e,a
         in a,(V9_VRAM)
         ld d,a
-        or e
+        cp M2_DPAT/256          ; (m2r3) D's names (2048 on, rows 28-54: m2_dblk writes them before both openings'
+        jr nc,m2ct2             ; compose, and this view can show those rows) are the play's zeros there; read as
+        or e                    ; tiles they put D's black into C (m2r2's life.png, frame 150: x 128-255, lines 0-140)
         call nz,m2_tile
-        ld hl,m2_t
+m2ct2:  ld hl,m2_t
         inc (hl)
         ld a,(hl)
         cp 33
@@ -1412,6 +1414,13 @@ m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD
         ld c,082h               ; the display on: D's black
         ld hl,M2X_R8
         call m2f
+        di                      ; (m2r3) the play's backdrop (entry 0) under D's black, which covers the window: the
+        ld a,15                 ; lines opened show the play's own black where both layers are clear (m2_lcl's 5 is
+        out (V9_SEL),a          ; the display-off's black)
+        xor a
+        out (V9_REG),a
+        ld (v9_r15),a
+        ei
         ld hl,M2_C              ; C for this camera
         call m2_comp
         xor a
