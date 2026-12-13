@@ -777,7 +777,10 @@ vue_e1:
         ld a,1
         call sfx
         xor a
+        if V9K                  ; (m2j3) ENEMY stays, its bar empty, to the round's end: MAME m2n's 2100-2340 (STAGE
+        else                    ; CLEAR over the arena, not in the HUD's row)
         ld (b_on),a             ; (ENEMY off: STAGE CLEAR in the HUD's row, msx/weapons.asm x_w_hud, as ED-209's clear)
+        endif
         ld (t_run),a
         ld (clr_ev),a
         ld h,a
