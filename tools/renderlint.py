@@ -40,7 +40,8 @@ MODULES = {
          'kid27.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12'}
 CLASS = {(n if n.endswith('.inc') else n + '.asm'): c for c, ns in MODULES.items() for n in ns.split()}
 KEPT, ROUTINED = set('LSTP'), set('MP')
-FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R'}  # routine -> 'K' or 'R': overrides of the heuristic
+FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',
+       'x_xs_loop2': 'K'}  # routine -> 'K' or 'R': overrides of the heuristic; (m2h2) map 2's crowd loop (msx/ramx.asm) is the logic's: it names pump, an entry point, as map 1's loop does
 # (TM3H: the V9990 front's fs_dark, fsd_k and cursor routines draw through fx_go and the V9938 layer's calls)
 HARD = re.compile(
     r'(?i)\b(vdp_(data|ctrl|pal|ind|busy|wait|cmd|cmd_go|issue)|wrreg|vram_ati?|outi(_b|64|32|16)?|otir|otdr|outd|'

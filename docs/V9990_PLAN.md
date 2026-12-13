@@ -6377,3 +6377,57 @@ and the ledger's. ROM 2971529f (not sent); poison build f3468389.
   many ticks, partly in wait_tick's idle time, not in one picture).
 - A block flipped in the picture that map 1's path then rebuilds is written into the hidden phase (map 1's HUD: two
   phases, the shown one never written; zero glitches).
+
+## M2H2 (2026-12-13): map 2's logic, second round (m2h's merged build checked, H2_BLK, new life, b11, b16); no test ROM
+
+m2h2's report: build/archive/m2h2/m2h2.md. The merged build 123a6da6 (main after m2h, m2k3) and m2h2's final build
+6954a18a, on the FS-A1GT and the FS-A1ST, with the lab2 courses against MAME m2n (the clear) and m2q (the quiet course).
+
+**Verified (V):**
+- **V [M2H2]:** map 1 at zero cost, the same on 123a6da6 and 6954a18a: m2h_cov's sites (22, then 27 with m2h2's six)
+  count 0 in krgf, tlc, tle, idle and idles, and in the poison idles and tle; TLC 1,453 ticks (two plays) with 0
+  differing and 3,041 = 3,041 frames; TLE 2,761 and 2,296 ticks with 0 differing, 6,026 and 5,041 frames equal; KRGF
+  (the session's first course), idle (110 s) and idles: every log equal but 3, 2 and 1 stack samples; the poison
+  build maps its poison bank once, the known map at PC AF06h in bank 42 at power-on. m2h2_zcost: 0 bytes outside
+  m2h's and m2h2's hooks (44 B), tails (406 B) and the overlay (388 B).
+- **V [M2H2]:** map 2 on both machines, both builds: records held 0, none lost in the clear courses; in the quiet ones
+  only 68 and 69 (the van's riders, the course ends first). m2k_caps (--top 32 --low): 0 differing character pixels
+  and 0 HUD pixels in every dump (final: 140 dumps, 366,876 and 238,649 pixels; 139 dumps, 368,042 and 236,662 on the
+  FS-A1ST); band entries differ only in the cut frames, as m2k3's (cut1's swap changes 0 pixels).
+- **V [M2H2]:** H2_BLK (C079h-C0A1h) is written outside m2h's code only by the BIOS's RAM test at power-on (7D62h,
+  7D65h), by the restart's clear (A858h, FAR29 x_rs_clr's ldir at A857h, bank 55: C000h-F37Fh zeroed, h_rec2 too) at
+  power-on, after FL_CLEAR and after the game over, and by map 1's set-up on a new game (A6DFh, FAR2). None while map
+  2's slot H lives.
+- **V [M2H2]:** a new life on map 2 (the lifeclr course): deaths at 84 (h_rec FFh) and 1991 (a passenger out), new
+  lives at 130 and 2032 with h_rec, h_rec2, tk_new and PS_X as the play left them; the clear comes (0 held, none
+  lost). A game over on map 2 (401) goes to the front and a new game on map 1 (round 1, 3 lives), where m2h's and
+  m2h2's map 2 sites count nothing over 985 ticks.
+- **V [M2H2]:** b11, the motorcycle's kill: the port's second explosion comes at D + 2 and the wheels at D + 11, with
+  $25 at D, D + 2 and D + 11, as MAME's (m2n: D 1012; explosions at D, D + 2 and D + 11, wheels at D + 11). The kill
+  itself: the port's at 971 in the clear course (987 in lifeclr), three of his shots mid-jump; MAME's at 1012, the
+  motorcycle riding into him (energy 40 to 34) after its jump took his shots at 968.
+- **V [M2H2]:** b16: his shots' last place before they are freed, from the camera: the most dx is 302-304 for each
+  weapon, none over 304, in the port as in MAME (weapon 2: 30 shots, dx 3-304, 20 past 263; MAME 29, dx 3-302, 20 past
+  263). Before m2h2, maps 2-7 freed them past camera + 263.
+- **V [M2H2]:** the van comes later on 6954a18a: T + 341, T + 338 and T + 249 (clear, clear on the FS-A1ST, lifeclr)
+  against T + 191, T + 187 and T + 189 on 123a6da6, and T + 314 on a variant with b16 off. Its set-up's background job
+  (ex_job 20) waited for column jobs until T + 49 and took 121 steps on 121 of 255 ticks; on 123a6da6 it started at
+  T + 10 and took its 121 steps on 84 of 145 ticks.
+
+**Inferred (I):**
+- **I [M2H2]:** the van's later set-up comes from the time m2h2's map 2 code takes every tick (x_sd_tk2's check of 16
+  slots, the shots' bounds through FAR6), since the set-up's steps run in the tick's leftover (M2H's I). The cost
+  itself was not measured.
+- **I [M2H2]:** the motorcycle's kill mid-jump comes from the course (b16's shots reach it; the merged build's and the
+  variant's motorcycle was never killed), not from m2h2's code after the kill.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, H2_BLK stays where m2h put it: its other writers never run while it lives. Precedent: m2h's layout.
+- D2, msx2.md's "the motorcycle's kill" is b11 (x_ex7's three explosions): one item.
+- D3, b11 on map 2: FAR6's solids tick (after en_update) finds x_ex7's explosion at its third tick in the street slot
+  or a crowd slot and makes the second one in a free crowd slot, with $25, as map 1's x7_two does in XS_B1.
+  Precedent: map 1's x7_two and the arcade's first free object.
+- D4, b16 on map 2 only: maps 3-7 keep their bounds. Precedent: K3n (map 1's shot_offscreen) and one map at a time.
+- D5, renderlint's FIX names map 2's crowd loop the logic's, and it calls pump by its name. Precedent: map 1's loop.
+- D6, b14 (the crate's flash) is not built: the step's budget. Its MAME facts are in the report.
+- D7, the van's later set-up stays with m2j. Precedent: M2H's D7.

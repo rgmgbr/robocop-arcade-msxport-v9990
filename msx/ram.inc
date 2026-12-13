@@ -1314,6 +1314,8 @@ XS_Z2:     equ XS_N2*SL_LEN+XS_N2T+2 ; the bytes sprites_init zeroes from XS_B2 
 xs_loop2:  equ RAMX_AT+6       ; msx/ramx.asm's entries in this edition (its jump table: j_xs_loop2 on)
 xs_turn2:  equ RAMX_AT+9
 tk_now:    equ RAMX_AT+12
+sm2x:      equ RAMX_AT+15      ; (m2h2, b16) msx/shots.asm's maps 2-7 bounds through RAMX (msx/ramx.asm x_sm2x), map 2's in
+sm_two6:   equ FAR_AT+36       ;   FAR6's spare entry (msx/equ.inc FAR_AT+36: msx/far6.asm x_sm_two)
         if (tk_new+1 > 0C8E9h) | ((H2_BLK < PCQ+PC_SET+1) & (PCQ < H2_BLK+SL_LEN)) | (H2_BLK+SL_LEN > MAPRAM+0FCh) | (XS_N2B*SL_LEN > 246)
         error "msx/ram.inc: map 2's crowd RAM (m2h) out of its room"
         endif

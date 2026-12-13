@@ -7,9 +7,6 @@
 ; them (mkrom checks: j_NAME at NAME). The hot code of maps 2-7 goes here, not into the fixed code.
 
         include "main_labels.inc"
-        if V9K
-xs_pmp:    equ pump            ; (m2h) renderlint classes a RAMX chunk that names pump as the renderer's
-        endif
 
         org RAMX_AT
 j_outm32:    jp x_outm32
@@ -18,8 +15,9 @@ j_en2_rec:   jp x_en2_rec
 j_xs_loop2:  jp x_xs_loop2
 j_xs_turn2:  jp x_xs_turn2
 j_tk_now:    jp x_tk_now
-        if (j_xs_loop2-xs_loop2) | (j_xs_turn2-xs_turn2) | (j_tk_now-tk_now)
-        error "msx/ramx.asm: m2h's entries not at msx/ram.inc's xs_loop2, xs_turn2, tk_now"
+j_sm2x:      jp x_sm2x          ; (m2h2, b16) msx/shots.asm's maps 2-7 bounds (sm_m27)
+        if (j_xs_loop2-xs_loop2) | (j_xs_turn2-xs_turn2) | (j_tk_now-tk_now) | (j_sm2x-sm2x)
+        error "msx/ramx.asm: m2h's entries not at msx/ram.inc's xs_loop2, xs_turn2, tk_now, sm2x"
         endif
 
 ; --- (m2h) map 2's crowd slots and its hostage pairs without the MSX2 edition's caps (docs/V9990_MAP2_PLAN.md T3, its m2h
@@ -35,7 +33,7 @@ x_xs_loop2:                     ; (msx/enemies.asm eu_xs, map 2) the crowd slots
         ld a,XS_S
         ld (cur_slot),a
 xl2a:
-        call xs_pmp             ; (pump, an entry point the logic calls, as map 1's loop does)
+        call pump               ; (an entry point the logic calls, as map 1's loop does: tools/renderlint.py FIX)
         call sl_in
         ld a,(en_on)
         or a
@@ -77,6 +75,14 @@ xl2c:
         cp (hl)
         jr nz,xl2a
         jp rp_tick
+x_sm2x:                         ; (m2h2, b16: msx/shots.asm sm_m27, IX -> a shot, maps 2-7) FAR6's x_sm_two: C off the
+        ld a,FAR6_BANK          ; screen (freed), NZ on it (on to the ground's test); Z NC maps 3-7: their bounds as before
+        ld hl,sm_two6
+        call fx_far
+        jp c,sm_kill
+        jp nz,sm_gnd
+        ld l,(ix+2)
+        jp sm_m27+3
 x_xs_turn2:                     ; (x_xs_loop2; msx/enemies.asm xs_turn on map 2) a free crowd slot: the street queue's
         ld a,(r_state)          ; head of any type but the taker $03 (the street slot's: x_tk_now), the van's children
         cp 5                    ; too, else the head of the queue up high (as map 1's xs_up, K4j): the arcade's first
