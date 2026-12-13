@@ -144,8 +144,8 @@ proc m2r_d4hit {} {
 # map 2's lab courses with each new life's closing on map 2 dumped (m2r_life, every course): a new life, the game over
 proc cr2_m2rlife {pre o done} { set ::m2r_d4 0; set ::m2r_q 0; set ::m2r_go 0; m2c_kind $pre $o $done M2L life $::CR1_G 41 200 }
 proc cr2_m2rover {pre o done} { set ::m2r_d4 0; set ::m2r_q 0; set ::m2r_go 0; m2c_kind $pre $o $done M2O over $::CR1_G 41 200 }
-# the poison build's course into round 2 by play (tools/v9k/m2a/m2a_watch.tcl's poison bank 253)
-proc cr2_m2rpp {pre o done} { set ::m2a_poison 253; cr2_m2rpq $pre $o $done }
+# the poison build's course into round 2 by play (the builds' poison bank 255: tools/mkrom.py; m2r4, 253 before)
+proc cr2_m2rpp {pre o done} { set ::m2a_poison 255; cr2_m2rpq $pre $o $done }
 proc m2r_estart {} {
     set ::m2r_en 0
     set ::m2r_ed [file join [file dirname $::m2r_cout] [format "end%d" $::m2r_cn]]
