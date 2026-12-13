@@ -6176,3 +6176,62 @@ sent).
   round's opening (cam_y 256), wrong for a new life below the first drop. m2r's.
 - **I [M2E]:** the arcade's rubble in front of the characters stands on m2b's T1; the MAME frame beside p00250 does not
   settle it (the boots stand where the rubble is thin).
+
+## M2H (2026-12-13): map 2's characters without the MSX2 edition's caps; map 1 at zero cost; no test ROM
+
+m2h's report: build/archive/m2h/m2h.md. Courses from the lab2 start against MAME m2n (the clear) and m2q (the quiet
+course), with m2c_ana.py --records, on the build 7f0b4d7a (FS-A1GT and FS-A1ST).
+
+**Verified (V):**
+- **V [M2H]:** the RAM on map 2: 15 crowd slots (cur_slot 8-22): 9 at XS_B2 (C760h-C8D0h) and 6 at XS_BB (page 0,
+  0004h-00F9h, map 1's K3r run); a second slot H, H2_BLK C079h-C0A1h (after PCQ), with h_rec2 C8E0h and tk_new C8E1h;
+  the passengers' marks PS_X C8D1h-C8DFh. ramlint: 0 new overlaps (RBV 0 and 1, with --m6 --m7).
+- **V [M2H]:** records held (made after due): 0 in the clear course (m2c: 12, the longest 29 by 253 ticks and 28 by 245),
+  0 in the quiet course and 0 on the FS-A1ST. Characters MAME has and the port never made: none in the clear course
+  (m2c: 66), and in the quiet course only 68 and 69, the van's riders (m2c: 42, 43, 45, 46, 50, 51, 61, 62, 63, 66).
+- **V [M2H]:** records that MAME makes on one tick are made on one tick: 45-46, 49-51, 54-55, 61-63 and 65-66, each 8
+  ticks after MAME's, as the course's T is (1202 against 1194). None comes 32 ticks after another.
+- **V [M2H]:** the van's eight passengers come at S + 41 + 33n (MAME S + 40 + 33n), 1819-2050 in the clear course (m2c:
+  +32 to +476, one at a time through the street slot). The clear comes at 2121 (MAME 2082, m2c 2541); FL_CLEAR at 2399
+  (m2c 2818).
+- **V [M2H]:** the van is made at T + 185 (1387; MAME T + 63, m2c T + 84). Its set-up's background job (ex_job 20) ran
+  1229-1354 (125 ticks) in the clear course and 1024-1118 in the quiet one, which ends before it is done; in m2c's
+  runs it ran 31-33 ticks.
+- **V [M2H]:** the pace: the slowest 5 s window is 29.4 ticks a second (clear) and 29.6 (quiet), against MAME's 28.72.
+- **V [M2H]:** pictures with a line over 16 sprites: clear course C 1.1 % of 181 and E 4.1 % of 145 (at most 17 and 18
+  on a line); quiet course B 10.3 % of 117 (at most 23); 0 elsewhere.
+- **V [M2H]:** the way down with MAME's keys: RoboCop leaves y 480 at tick 523 (MAME 518), and cam_y leaves 256 at 524
+  (519). His walking step (2 px a tick) and his fall's curve match tick by tick. His x is 2-4 px behind MAME's
+  throughout the walk: the port moves on the tick after an R that follows a D.
+- **V [M2H]:** map 1 at zero cost (7f0b4d7a):
+  - bytes: zcost.py finds 0 bytes outside the sites, and m2h_zcost finds 0 outside m2h's hooks (36 B), tails and the
+    overlay;
+  - m2h_cov's 22 sites all count 0 in krgf, tlc, tle, idle, idles and the poison idles and tle, and 556,735 in lab2;
+  - TLC: 1,453 ticks with 0 differing, and 3,041 = 3,041 frames;
+  - TLE: 2,761 and 2,296 ticks with 0 differing, and 6,026 and 5,041 frames equal;
+  - KRGF (the first course), idle and idles: 0 logs differ beyond times and stack samples;
+  - the poison check matches the known result.
+- **V [M2H]:** one PC outside m2h's code wrote H2_BLK's bytes on map 2. That PC is A858h, seen in the clear courses
+  (which run past the clear) and not in the quiet one. No far unit has an instruction there that writes C079h-C0A1h.
+
+**Inferred (I):**
+- **I [M2H]:** the van's set-up is slower because its job steps in the tick's idle time (feed_step; x_vb_feed declines
+  the pump's calls), and the uncapped crowd takes more of each tick. m2j owns the set-up.
+- **I [M2H]:** the write at A858h comes from RAM code at A000h (a set-up's) after the clear. H2 is never live in these
+  courses, since the pairs never overlap in MAME's runs.
+- **I [M2H]:** the way down's +5 comes from RoboCop's shared walking logic (map 1's, which is closed). m2e's -8 was
+  measured with the capped crowd.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, 15 crowd slots. Precedent: K3r's second run (plan E7).
+- D2, a free crowd slot takes queue 0's head of any type but the taker ($03), records 68-77 included, else queue 1's
+  head. Precedent: K2a/K2b/K3l/K4j and the arcade's first free object.
+- D3, the taker is made at once in the street slot, and its actor moves to a free crowd slot. Precedent: map 4's
+  q_park (F7j).
+- D4, on map 2 h_on stays 0, and h_rec is FFh while she runs. Precedent: the user's 2026-12-02 rule.
+- D5, a second slot H for an overlapping pair, its spawn waiting for her taker's first ticks (tk_new). It is map 2's
+  only: hq_put keeps h_rec on maps 3-7.
+- D6, the passengers go in crowd slots with their way-out ticks (PS_X), and the clear waits for them (vue_x), as
+  vu_end waits on VN_PS. Precedent: the arcade's S + 40 + 33n.
+- D7, the van's set-up is m2j's.
+- D8, the way down's +5 stays as it is (map 1's logic).
