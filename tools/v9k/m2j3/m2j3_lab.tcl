@@ -4,6 +4,7 @@
 #   "O n v" the door (vn_door)   "K n v" the smoke's frame (vn_sm)   "C n a b" the crew's marks (VN_PS, VN_PS + 1)
 #   "W n v" the street passenger's way out (VN_WO)   "Q n v" vv_part's front list's count (VN_FL)
 #   "R n k on dead hp" rider k's block (0-1)   "F n v" the flow   "D n NAME" a dump (rg_dump9 OUT/<course>/m2j3_NAME)
+#   "S n slot code dx dy" his shots near the cab window (its centre: the van's x - 52, y 671) from the van's arrival to D
 # Dumps at MAME m2n's ticks (tools/v9k/m2j3/m2j3_pics.py pairs them), matched from the round's own events: from T (ED_PH 1,
 # m2n's 1194) for the fight, from D (the energy 0, m2n's 1644) for the fire, from S (the door 1, m2n's 1724) for the door
 # and the passengers, from C (ED_PH 3, m2n's 2082) for the end; the first two hits' flashes (1-3 frames after the energy's
@@ -40,13 +41,42 @@ proc m2j3_arm {} {
     set ::m2j3_rd [expr {$::rg_label(en_dead) - $::rg_label(en_on)}]
     set ::m2j3_rh [expr {$::rg_label(en_hp) - $::rg_label(en_on)}]
     debug set_bp $::rg_label(tk_go) {} m2j3_tick
+    if {[info exists ::m2j3_pre]} { m2j3_prof_on }
+}
+# (::m2j3_pre set: the build's prefix) a picture's profile, "Z n vv_spr part scl2 pic cells" at sat_close (ms of emulated
+# time: vv_spr's call, vv_part to sat_close, d3_scl2 whole, v9_pic's entry to sat_close; cell_send's calls)
+proc m2j3_lab {f n} {
+    set h [open $f]; set t [read $h]; close $h
+    if {![regexp -line "^$n:\\s+equ \\\$(\[0-9a-fA-F\]+)" $t -> a]} { error "m2j3_lab: $n not in $f" }
+    return [scan $a %x]
+}
+proc m2j3_prof_on {} {
+    set f33 $::m2j3_pre.far33.labels
+    set f31 $::m2j3_pre.far31.labels
+    set c "\[peek $::rg_label(sh_a)\] == 59"
+    array set ::m2j3_z {pic 0 s0 0 v0 0 v1 0 p0 0 n 0}
+    debug set_bp [m2j3_lab $f31 v9_pic] {} {set ::m2j3_z(pic) [machine_info time]; set ::m2j3_z(n) 0; set ::m2j3_z(s0) 0; set ::m2j3_z(v0) 0; set ::m2j3_z(v1) 0; set ::m2j3_z(p0) 0}
+    debug set_bp [m2j3_lab $f33 d3_scl2] $c {set ::m2j3_z(s0) [machine_info time]}
+    debug set_bp [m2j3_lab $f33 vv_spr] $c {set ::m2j3_z(v0) [machine_info time]}
+    debug set_bp [m2j3_lab $f33 ds_vvs] $c {set ::m2j3_z(v1) [machine_info time]}
+    debug set_bp [m2j3_lab $f33 vv_part] $c {set ::m2j3_z(p0) [machine_info time]}
+    debug set_bp [m2j3_lab $f31 cell_send] {} {incr ::m2j3_z(n)}
+    debug set_bp [m2j3_lab $f31 sat_close] {} m2j3_zend
+}
+proc m2j3_zend {} {
+    if {![info exists ::m2c_go] || !$::m2c_go || [peek $::rg_label(ED_PH)] < 1 || $::m2j3_z(s0) == 0} return
+    set t [machine_info time]
+    set spr [expr {$::m2j3_z(v1) > 0 ? 1000.0 * ($::m2j3_z(v1) - $::m2j3_z(v0)) : 0}]
+    set part [expr {$::m2j3_z(p0) > 0 ? 1000.0 * ($t - $::m2j3_z(p0)) : 0}]
+    m2j3_put [format "Z %d %.3f %.3f %.3f %.3f %d" [m2j3_n] $spr $part [expr {1000.0 * ($t - $::m2j3_z(s0))}] \
+        [expr {1000.0 * ($t - $::m2j3_z(pic))}] $::m2j3_z(n)]
 }
 proc m2j3_w {k} {
     set v [expr {$::wp_last_value & 255}]
     if {[info exists ::m2j3_last($k)] && $::m2j3_last($k) == $v} return
     set n [m2j3_n]
     set ph [peek $::rg_label(ED_PH)]
-    if {$k ni {E P F} && $ph < 2} return
+    if {$k ni {E P F} && ($ph < 2 || $n <= 0)} return
     set old [expr {[info exists ::m2j3_last($k)] ? $::m2j3_last($k) : -1}]
     set ::m2j3_last($k) $v
     m2j3_put "$k $n $v"
@@ -80,6 +110,18 @@ proc m2j3_tick {} {
                 set ::m2j3_last(R$k) $r
                 m2j3_put "R $n $k $r"
             }
+        }
+    }
+    if {[peek $::rg_label(ED_PH)] == 2 && [peek [expr {$::m2j3_vn + 17}]] > 0} {
+        # his shots near the cab window (the van's x - 52, y 671: msx/van.asm vn_hits): "S n slot code dx dy"
+        set wx [expr {[peek16 [expr {$::m2j3_vn + 2}]] - 52}]
+        for {set k 0} {$k < 3} {incr k} {
+            set a [expr {$::rg_label(shots) + 8 * $k}]
+            set c [peek $a]
+            if {$c == 255} continue
+            set dx [expr {[peek16 [expr {$a + 2}]] - $wx}]
+            set dy [expr {[peek16 [expr {$a + 5}]] - 671}]
+            if {abs($dx) < 48 && abs($dy) < 80} { m2j3_put "S $n $k $c $dx $dy" }
         }
     }
     set keep {}

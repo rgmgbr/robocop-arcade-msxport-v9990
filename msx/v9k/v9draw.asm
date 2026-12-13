@@ -1562,6 +1562,7 @@ d3_scl2:
         call ds_sol             ; flying drum (behind every character), weapon 2's shot (moved to the HUD's end)
         call ds_w2
         call vv_spr             ; (m2j3) the van's riders and parts, list 3 (msx/v9k/v9van.asm)
+ds_vvs:                         ; (m2j3) (vv_spr's return: tools/v9k/m2j3/m2j3_lab.tcl's profile)
         ld a,(nsat)
         push af                 ; list 4's first entry
         ld hl,L4_N
