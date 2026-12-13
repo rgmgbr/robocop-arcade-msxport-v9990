@@ -6773,3 +6773,82 @@ drawn: item 3 (Way A), item 5's b7 and b8, and item 6's pictures go to round 2 (
   other half, B's Y scroll + 256 and the palette in one blank).
 - **I [M2J]:** the ROM room for the van's data: V9C7's last bank (248) has 7,040 B free (55 cell slots): tools/mkrom.py
   --blobtail NAME=V9C7:file puts it there.
+
+## M2R3 (2026-12-13): m2r2's leftovers on map 2: a new life's opening, the front after map 2's game over and end, the checks; no test ROM
+
+Report: build/archive/m2r3/m2r3.md. Branch m2r3 from main e43db5c. Product ROM `make rom TAG=44` f56448fa (not sent).
+
+**Verified (V):**
+- **V [M2R3]:** a new life's opening on map 2 showed the backdrop in a rectangle (x 128-255, lines 30-140, the billboard
+  prop's place) in its last frames: m2_comp composed C from names that held D's (2048 and up: the closing's copy, gone by
+  then). Its loop (m2ct1) now skips them; m2_lopen writes R#15 = 0 from the opening's display-on. m2r2_chk on a1's new
+  lives (GT and ST, above and below the drop): no rectangle; the mixed lines left are the switch frames (m2t) and the
+  transition lines.
+- **V [M2R3]:** RoboCop's and the HUD's colours after round 2's opening and after a new life: m2k_caps on 70 band dumps,
+  0 character, 0 HUD and 0 band entries differ; the car 0 of 46,356 px. m2r's and m2r2's magenta was their single-palette
+  dumps' (rg_dump9_now), not the screen's.
+- **V [M2R3]:** D4's intro on the final D4 build (cd7bd3b6) in a session without m2c_pilot.tcl: fl_hook 38.70 s, fl_d4i
+  40.57, m2_open 43.51 on GT and ST alike; the intro typed whole, 610 px as by play (ST, 142.6-145.0 s, the same blink),
+  its last frame 0 px from by play's on both machines.
+- **V [M2R3]:** the front after map 2's game over and after map 2's end showed garbage: map 2's play and shutters leave
+  every lasting view's name 0 (layer B's page 2 and row 58, layer A's page 1 and its scratch row 27; map 1's TLE dumps
+  have them). FAR34's m2_vpon calls FAR30's vf_pon (power-on's) through a new m2x entry (M2X_VPON = M2X_AT+70, `jp
+  vf_pon`, 3 B; M2X_END +73; FAR30 8,185 B, 7 B left) before m2_over's record and before map 2's end's restart. After it
+  the views have 0 wrong names; the front shows BEST PLAYERS, the story and "Riot on the downtown main street!".
+- **V [M2R3]:** map 2's end (m2c's clear lab, GT and ST): fl_go 130.35/128.33 s, m2_eclose once, the closing, the
+  black, then "ROBOCOP upholds the law. / Order is maintained. / BONUS 20000 / Standby for next call." typed whole (1,109
+  px, then its cursor blinking), fl_award's st_map x 10,000 with the display off, m2_vpon, the front from about 135 s.
+- **V [M2R3]:** STAGE CLEAR is not drawn in the lab's end: on map 2 it comes from the van's end (msx/van.asm, ENEMY off:
+  x_w_hud's STAGE CLEAR row, as ED-209's clear on map 1), which the lab skips. MAME m2n shows it from tick 2,193 over the
+  van; m2n's snaps end at t02340, with no frame of the end's text.
+- **V [M2R3]:** a new game on map 1 after map 2's game over, by tick against map 1 from power-on (TLG's play 3 against
+  TLE's play 1): 2,761 = 2,761 ticks, ED-209 1,091-2,761 in both, 6,026 = 6,026 frames; 112 picture pairs and 24 spark
+  pairs, 0 shown pixels differ. The RAM that differs: fx_line E0C1h and fx_src E0C3h at every tick (power-on 69h, a new
+  game 00: the MSX2 edition's shutter state from FAR2/FAR3 fx_close, never read on the V9990) and ED-209's cell loader
+  bytes D66Ah-D675h at ticks 1,109-1,146 (equal again from 1,147: the loader's budget follows the time).
+- **V [M2R3]:** the record's name entry never runs after a record on map 2 (GT: x_bt_over 175.46 s, q15_bto4 175.465,
+  the record inserted; x_bt_entry 0 runs; the front shows the attract). The cause: x_rs_clr (msx/rsclr_far.asm) starts
+  with `and 1` in V9K builds (K3c, test ROM 1: always a new game), so restart's front_mode is 0 after any mode and
+  bt_restart's mode 4 never reaches x_front's `cp 4` (msx/far3.asm). The entry was ported to the V9990 (FAR15's TM3J
+  display-on rule) but has not run since K3c's mask. docs/V9990_MAP2_PLAN.md asks for "the name entry, then the front".
+- **V [M2R3]:** no CONTINUE screen on the V9990 edition, as the MSX2 edition's release 1.0.0 (no coins: GAME OVER, the
+  record, the title).
+- **V [M2R3]:** the V9958 writes near rta3 (m2i2's FAR7 B77Fh, 5,408 port-98h writes) were rt_glyph's V9958 path; m2r
+  (f071b3b, not in m2i2's branch) gave it its V9990 path. tools/v9k/v9quiet.tcl over every course of the final builds (the
+  texts, the intro, the game over, the front, the end) lists only block 42's 8 sites (FAR16 opl4/pwmon.asm: the OPL4
+  monitor of the test builds, MN1).
+- **V [M2R3]:** on map 2 the HUD's score shows 4 digits (15,900 as "5900", 20,400 as "0400"; MAME "20800"); no line holds
+  more than 11 sprites.
+- **V [M2R3]:** map 1 at zero cost on the final build: banks 56 and 60 differ from main's (28c27e09); zcost against
+  zc_new8: 3 B "other", FAR30 BFF6h-BFF8h (M2X_VPON), never run on map 1. TLC 0 of 1,453 ticks in both plays (3,041
+  frames equal); TLE's play 1 0 of 2,761 (6,026 frames equal); KRGF's keys and pictures equal for 2,659 lines (the clear),
+  its log for 3,354; the idle runs equal but one stack sample (CFB1h/CFB5h). Coverage: the map-1-only courses run 0 of 32
+  sites; every other course's first runs come after the clear; m2_vpon and m2x_vp run past it. The poison build maps bank
+  255 only at AF06h (bank 42), the guard's 254 at boot. banklint 0 hits, ramlint 0 new overlaps (RBV 0 and 1),
+  renderlint PASS, stublint 0, make test 206 OK (16 skipped).
+
+**Inferred (I):**
+- **I [M2R3]:** the HUD's 4 digits: hud_sprites' score blocks cover columns 7-10 only; map 1's score stays under 10,000
+  before its clear, so map 1 never shows it.
+- **I [M2R3]:** STAGE CLEAR on map 2 shows at the van's end once m2j's van runs its end (van.asm's b_on path).
+- **I [M2R3]:** the name entry's fix, two ways: FAR34 takes map 2's record (x_bt_over's insertion and bt_seal copied, about
+  170 B, then fl_rs with RTX_MODE 8: front_mode 4 at x_front), zero cost by construction, m2r's restart copy for mode 2
+  its precedent; or x_rs_clr's V9K mask `and 1` -> `and 9` (the same value for every mode but 4), 1 byte of code run at
+  power-on, outside m2r3's files.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, C's composition skips D's names; R#15 = 0 from the opening's display-on. Precedent: m2r2's D names only while layer
+  A shows D, and its backdrop entry 0 on map 2.
+- D2, the front's views back by power-on's own vf_pon through the m2x table (3 of its 10 B), not a FAR34 copy. Precedent:
+  m2r2's m2x_tab; the cheaper of two ways with the same picture.
+- D3, no CONTINUE screen. Precedent: release 1.0.0's (no coins).
+- D4, nothing stopped for the V9958 during the texts: nothing of the game's writes there now. Precedent: m2i3's D9.
+- D5, fx_line/fx_src and ED-209's loader bytes are the listed RAM of the new game's by-tick check (never read on the
+  V9990; a budget by time). Precedent: m2r2's and m2i3's by-tick checks.
+- D6, the name entry listed open, not fixed here (the fix copies FAR15's record path into FAR34 or changes a byte run on
+  map 1, then needs the entry's first V9990 check against MAME); the HUD's digits left to v9hud.asm's owner. Precedent:
+  the brief's "if outgrown, finish what holds, list the rest as open in order" and its file list.
+- Open, in order: the name entry after a record on map 2 (above), then its picture against MAME's
+  (robocop-arcade/build/dossier/F9F13_bonus2_ending/sheet_entry_run3.png); the HUD's score on map 2 (4 digits); STAGE
+  CLEAR at the van's end against m2n's t02193+ (m2j); the end's text against a MAME capture that holds it; m2r_pl.tcl's
+  cr2_m2rpp sets ::m2a_poison 253 (the builds' poison bank is 255: it flags data bank 253's maps too).
