@@ -29,7 +29,17 @@ if {[info procs m2r_conm_m2r3] eq ""} {
         m2r_conm_m2r3 $cmd $code $result $op
         if {[llength $cmd] < 2 || $code != 0} return
         foreach {n a b} $::m2r_cp { if {$b < 0} { debug set_bp $a {} "m2r_hit $n" } }
+        if {$::m2r3_pon} { set ::m2r3_pn 0; debug set_bp $::m2r_ivc {(([debug read ioports 0xA8] >> 2) & 3) != 0} m2r3_pdf }
     }
+}
+# (item 4) map 2's play up to its end (STAGE CLEAR over the play, the jingle) as band dumps: every ::m2r3_pev-th VBL while
+# st_map is 2, from each course's start when ::m2r3_pon is 1 (DIR/bands/pC_NNNNN, C the course)
+set ::m2r3_pon 0
+set ::m2r3_pev 30
+proc m2r3_pdf {} {
+    incr ::m2r3_pn
+    if {$::m2r3_pn % $::m2r3_pev || [peek 0xE2DA] != 2} return
+    m2r3_bdump p$::m2r_cn [format p%d_%05d $::m2r_cn $::m2r3_pn] $::m2r3_pn
 }
 # (item 2) band dumps after round 2's opening (the change's series, m2r_df) and after each new life's opening on map 2
 # (m2r_df2): from the first VBL with the display on whose layer A has left D (R#17-R#20 not 224, 0, 0, 0 after a VBL
@@ -102,38 +112,46 @@ if {[info procs m2r_d4hit_m2r3] eq ""} {
         if {!$::m2r3_d4} return
         m2r_mutei
         set ::m2r_mute 1
-        cr2_press0 {}
+        # (not cr2_press0 {}: it releases row 0 too, the 2 key the game reads after this breakpoint)
+        keymatrixup 8 0xFF
+        keymatrixup 4 0x04
         if {![info exists ::m2r_dn]} { m2r_dstart }
     }
 }
 # (item 5) the front after map 2's game over (the name entry when the score is at least the tenth's: FAR15 bt_over, then
-# restart's mode 4): from m2_over's first run, rg_dump9_now every second from 7 s to 40 s into DIR/frontN/fSS (the
-# front's own interrupt routine runs there: no VBL series)
+# restart's mode 4) or its end: from fl_go's first run with st_map 2 (m2_over's or the end's), rg_dump9_now every second
+# from 2 s to 50 s into DIR/frontN/fSS (the front's own interrupt routine runs there: no VBL series), and at each time
+# of ::m2r3_fq (fractions: DIR/frontN/qNNNN, the time x 100)
 if {[info procs m2r_hit_m2r3] eq ""} {
     rename m2r_hit m2r_hit_m2r3
     proc m2r_hit {n} {
         m2r_hit_m2r3 $n
-        if {$n eq "m2_over" && ![info exists ::m2r3_fr($::m2r_cn)]} {
+        if {$n eq "fl_go" && [peek 0xE2DA] == 2 && ![info exists ::m2r3_fr($::m2r_cn)]} {
             set ::m2r3_fr($::m2r_cn) [file join [file dirname $::m2r_cout] front$::m2r_cn]
             file mkdir $::m2r3_fr($::m2r_cn)
-            for {set s 7} {$s <= 40} {incr s} { after time $s [list m2r3_fdump $::m2r_cn $s] }
+            for {set s 2} {$s <= 50} {incr s} { after time $s [list m2r3_fdump $::m2r_cn $s] }
+            foreach s $::m2r3_fq { after time $s [list m2r3_fdump $::m2r_cn $s] }
         }
     }
 }
+set ::m2r3_fq {}
 proc m2r3_fdump {cn s} {
     if {$cn != $::m2r_cn} return
     set f [open [file join $::m2r3_fr($cn) state.txt] a]
-    puts $f [format "F %d %.4f map %d round %d score %02X%02X%02X%02X lives %d pc %04X sha %d r8 %02X r6 %02X" $s [machine_info time] \
+    puts $f [format "F %s %.4f map %d round %d score %02X%02X%02X%02X lives %d pc %04X sha %d r8 %02X r6 %02X" $s [machine_info time] \
         [peek 0xE2DA] [peek 0xE2DB] [peek 0xE444] [peek 0xE445] [peek 0xE446] [peek 0xE447] [peek 0xE0BF] [reg PC] [peek 0xF241] \
         [debug read {Sunrise GFX9000 regs} 8] [debug read {Sunrise GFX9000 regs} 6]]
     close $f
-    rg_dump9_now [file join $::m2r3_fr($cn) [format f%02d $s]] - $s
+    if {$s == int($s)} { set nm [format f%02d [expr {int($s)}]] } else { set nm [format q%04d [expr {round($s * 100)}]] }
+    rg_dump9_now [file join $::m2r3_fr($cn) $nm] - $s
 }
 # (item 6) tools/v9k/v9quiet.tcl on every course of the session (::m2r3_vq 1): armed as vq_go arms it (its write
 # watch and the renderer's start, its checks every 60 s and 8 s after each x_flow_go) once the cartridge is in, without
 # vq_init's removal of the breakpoints the other hooks set; OUT = DIR/vqN; vq_io.txt and the end's line at ::m2r3_vqend
-# s after the arming (a course of 450 s: 440). ::m2r3_vqdir: the build's vq_ folder (its game_v9k.labels and
-# game_v9k.far2.labels: x_flow_go, FAR2_BANK). tools/v9k/v9quiet.tcl is sourced first in the session (it sources
+# s after the arming (a course of 450 s: 440). x_flow_go and FAR2_BANK from the inserted ROM's own labels (PRE.far2.labels,
+# PRE.labels), else from ::m2r3_vqdir (a vq_ folder: game_v9k.labels, game_v9k.far2.labels). Here the checks run every
+# 20 s up to ::m2r3_vqend and vq_finish never comes (it pauses the machine): vq_io.txt is written at each check, with
+# "io t T writes N wp W" in vq_res.txt (W: the watch's watchpoints still set, the watch's own control). tools/v9k/v9quiet.tcl is sourced first in the session (it sources
 # tools/openmsx_game.tcl again: before the files that wrap that file's procs)
 set ::m2r3_vq 0
 set ::m2r3_vqend 440
@@ -148,10 +166,18 @@ proc m2r3_oncart {cmd code result op} {
     set ::vq_writes 0
     set ::vq_faults 0
     set ::vq_msg no
-    set ::vq_end $::m2r3_vqend
-    set ::vq_checks {60 120 180 240 300 360 420}
-    set ::vq_flow [vq_label [file join $::m2r3_vqdir game_v9k.far2.labels] x_flow_go]
-    set ::vq_flowbank [vq_label [file join $::m2r3_vqdir game_v9k.labels] FAR2_BANK]
+    set ::vq_end 100000
+    set ::vq_checks {}
+    for {set t 20} {$t <= $::m2r3_vqend} {incr t 20} { lappend ::vq_checks $t }
+    # the inserted ROM's own labels (PRE.rom: PRE.far2.labels, PRE.labels), else ::m2r3_vqdir's
+    set pre [file rootname [lindex $cmd 2]]
+    if {[file exists $pre.far2.labels]} {
+        set ::vq_flow [vq_label $pre.far2.labels x_flow_go]
+        set ::vq_flowbank [vq_label $pre.labels FAR2_BANK]
+    } else {
+        set ::vq_flow [vq_label [file join $::m2r3_vqdir game_v9k.far2.labels] x_flow_go]
+        set ::vq_flowbank [vq_label [file join $::m2r3_vqdir game_v9k.labels] FAR2_BANK]
+    }
     array unset ::vq_n
     array unset ::vq_first
     vq_watch
@@ -160,4 +186,81 @@ proc m2r3_vqon {dir} {
     set ::m2r3_vqdir $dir
     set ::m2r3_vq 1
     if {[lsearch -exact [trace info execution carta] {leave m2r3_oncart}] < 0} { trace add execution carta leave m2r3_oncart }
+}
+if {[info procs vq_check_m2r3] eq ""} {
+    rename vq_check vq_check_m2r3
+    proc vq_check {t} {
+        vq_check_m2r3 $t
+        set f [open [file join $::vq_out vq_io.txt] w]
+        foreach key [lsort [array names ::vq_n]] { puts $f "$key n $::vq_n($key) first $::vq_first($key)" }
+        close $f
+        set nw 0
+        foreach {n i} [debug watchpoint list] { if {[string match "*vq_w*" $i]} { incr nw } }
+        vq_log [format "io t %.3f writes %d wp %d" [expr {[machine_info time] - $::vq_t0}] $::vq_writes $nw]
+    }
+}
+# (item 5) tlg: tle's course (tools/v9k/m2a/m2a_tl.tcl: map 1 by tick, the cadence forced, RoboCop's energy kept, KRGF's
+# keys at the street's end) on to map 2, where the energy is no longer kept and is put at 1 at each tick (a death at each
+# hit) up to the game over; the front by K4f's walk keys (they run to END: the name entry, START); then the new game's
+# play on map 1 (its first tick with st_map 1 after a play on map 2: ::m2r3_tlp) by tick as tle's play 1, its energy
+# kept from 0 and its pictures dumped as tle's play 1's (p1tNNNNN: every 50th tick, every 25th in ED-209's fight, the
+# first 24 with his punch's spark). "P t play tick st_map st_round lives score" lines in OUT/TLG/m2r3_tl.txt at each
+# play's first tick. tools/v9k/m2r3/m2r3_tlg.py makes OUT/TLG1 (that play as play 1) for tools/v9k/m2a/m2a_tlc.py.
+set ::m2r3_tlg 0
+proc cr2_tlg {pre o done} {
+    set ::tl_cad 1; set ::tl_kr 1; set ::tl_dfrom 50; set ::tl_dto 6000; set ::tl_pfrom 0
+    set ::m2r3_tlg 1; set ::m2r3_tlp -1; set ::m2r3_tlm2 0; set ::m2r3_tlq -1
+    tl_go $pre $o $done TLG 420
+}
+if {[info procs tl_ri3_m2r3] eq ""} {
+    rename tl_ri3 tl_ri3_m2r3
+    proc tl_ri3 {} {
+        if {$::m2r3_tlg && $::tl_play > 0 && [peek 0xCE05] != 2} {
+            set m [peek 0xE2DA]
+            if {$::m2r3_tlq != $::tl_play} {
+                set ::m2r3_tlq $::tl_play
+                set f [open [file join $::v9r_out m2r3_tl.txt] a]
+                puts $f [format "P %.4f %d %d %d %d %d %02X%02X%02X%02X" [machine_info time] $::tl_play $::tl_tick $m [peek 0xE2DB] \
+                    [peek 0xE0BF] [peek 0xE444] [peek 0xE445] [peek 0xE446] [peek 0xE447]]
+                close $f
+            }
+            if {$m == 2 && $::m2r3_tlp < 0} {
+                set ::m2r3_tlm2 1
+                set ::tl_kr 0
+                if {[peek $::rg_label(r_energy)] > 1} { poke $::rg_label(r_energy) 1 }
+            } elseif {$m == 1 && $::m2r3_tlm2 && $::m2r3_tlp < 0} {
+                set ::m2r3_tlp $::tl_play
+                set ::tl_kr 1
+                set ::tl_emax 0
+                set ::tl_nspk 0
+            }
+        }
+        tl_ri3_m2r3
+    }
+}
+if {[info procs tl_up_m2r3] eq ""} {
+    rename tl_up tl_up_m2r3
+    proc tl_up {} {
+        if {!$::m2r3_tlg} { tl_up_m2r3; return }
+        set n [k4f_w16 0x3902]
+        if {![dict exists $::tl_pq $n]} return
+        lassign [dict get $::tl_pq $n] p t sv
+        set ::tl_pq [dict filter $::tl_pq script {k v} { expr {$k > $n} }]
+        tl_put [format "U %.4f %d %d %d" [machine_info time] $p $t [k4f_w16 0x3902]]
+        if {$p != $::m2r3_tlp || $t < $::tl_dfrom || $t > $::tl_dto || [dict exists $::tl_done $p,$t]} return
+        set want [expr {$t % 50 == 0 || ($::tl_kr && $t % 25 == 0 && [peek $::rg_label(ED_PH)] != 0)}]
+        if {!$want && $::tl_kr && $::tl_nspk < 24 && $sv != 0} {
+            set want 1
+            incr ::tl_nspk
+            tl_put [format "K %.4f %d %d" [machine_info time] $p $t]
+        }
+        if {$want} {
+            dict set ::tl_done $p,$t 1
+            rg_dump9 [file join $::v9r_out [format p1t%05d $t]] - $t
+        }
+    }
+}
+if {[info procs cr2_tloff_m2r3] eq ""} {
+    rename cr2_tloff cr2_tloff_m2r3
+    proc cr2_tloff {pre o done} { set ::m2r3_tlg 0; cr2_tloff_m2r3 $pre $o $done }
 }
