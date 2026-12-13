@@ -1292,6 +1292,32 @@ XS_N1:     equ XS_NA           ;   V9990's interrupt all reach it at fixed addre
         endif
 XS_N2:     equ 9               ; map 2's: C760h-C8D0h (maps 2-7's free C760h-C8E8h)
 XS_B2:     equ 0C760h
+        if V9K                  ; (m2h) map 2's crowd slots and hostage pairs without the MSX2 edition's caps
+                                ; (docs/V9990_MAP2_PLAN.md T3 and its m2h section; docs/V9990_PLAN.md M2H):
+                                ; - map 2's second run: XS_N2B slots at XS_BB (page 0's 0004h-00F9h, map 1's second
+                                ;   run's room: maps 1 and 2 are never live at once) after its first run's XS_N2 at
+                                ;   XS_B2; XS_N2T in all, slots XS_S to XS_S + XS_N2T - 1 (msx/ramx.asm x_xs_loop2);
+                                ; - the slots H: H_BLK and H2_BLK, their bytes h_rec and h_rec2 (her record + 1 until
+                                ;   her taker's first tick in the street slot, tk_new; then FFh while she runs: an H
+                                ;   slot is live while its byte is FFh); h_on stays 0 on map 2 (msx/ramx.asm x_h_step);
+                                ; - PS_X: a byte a crowd slot, FFh while one of the van's passengers (records 70-77)
+                                ;   holds it (msx/van.asm vue_x waits for them before the clear);
+                                ; - sprites_init zeroes XS_B2's run with PS_X, h_rec2 and tk_new (XS_Z2 bytes), and
+                                ;   XS_BB's run (msx/sprinit_far.asm, xs_clrb)
+XS_N2B:    equ XS_N1-XS_NA     ; 6
+XS_N2T:    equ XS_N2+XS_N2B    ; 15
+H2_BLK:    equ MAPRAM+079h     ; C079h-C0A1h (map 2's free MAPRAM bytes C079h-C0FBh, after PCQ): SL_LEN
+PS_X:      equ XS_B2+XS_N2*SL_LEN ; C8D1h-C8DFh: XS_N2T bytes (maps 2-7's free C8D1h-C8E8h)
+h_rec2:    equ PS_X+XS_N2T     ; C8E0h
+tk_new:    equ h_rec2+1        ; C8E1h: 1 in a taker's first ticks (msx/far6.asm tk_first), read by x_h_step
+XS_Z2:     equ XS_N2*SL_LEN+XS_N2T+2 ; the bytes sprites_init zeroes from XS_B2 on map 2
+xs_loop2:  equ RAMX_AT+6       ; msx/ramx.asm's entries in this edition (its jump table: j_xs_loop2 on)
+xs_turn2:  equ RAMX_AT+9
+tk_now:    equ RAMX_AT+12
+        if (tk_new+1 > 0C8E9h) | ((H2_BLK < PCQ+PC_SET+1) & (PCQ < H2_BLK+SL_LEN)) | (H2_BLK+SL_LEN > MAPRAM+0FCh) | (XS_N2B*SL_LEN > 246)
+        error "msx/ram.inc: map 2's crowd RAM (m2h) out of its room"
+        endif
+        endif
 xs_ptr:    equ 0CE01h          ; word: the working crowd slot's block (sl_ptr's for a slot XS_S on); CE01h-CE0Fh are
 xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_ISR); xs_end: XS_S + the map's count
 V9_VBL:    equ 0CE04h          ; (K3e, V9K) the V9990's frames (its VI, msx/v9k/v9r.asm v9_irq): the V9990 edition's pace

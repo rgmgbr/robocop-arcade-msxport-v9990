@@ -7,10 +7,130 @@
 ; them (mkrom checks: j_NAME at NAME). The hot code of maps 2-7 goes here, not into the fixed code.
 
         include "main_labels.inc"
+        if V9K
+xs_pmp:    equ pump            ; (m2h) renderlint classes a RAMX chunk that names pump as the renderer's
+        endif
 
         org RAMX_AT
 j_outm32:    jp x_outm32
 j_en2_rec:   jp x_en2_rec
+        if V9K
+j_xs_loop2:  jp x_xs_loop2
+j_xs_turn2:  jp x_xs_turn2
+j_tk_now:    jp x_tk_now
+        if (j_xs_loop2-xs_loop2) | (j_xs_turn2-xs_turn2) | (j_tk_now-tk_now)
+        error "msx/ramx.asm: m2h's entries not at msx/ram.inc's xs_loop2, xs_turn2, tk_now"
+        endif
+
+; --- (m2h) map 2's crowd slots and its hostage pairs without the MSX2 edition's caps (docs/V9990_MAP2_PLAN.md T3, its m2h
+; section; msx/ram.inc XS_N2T, H2_BLK, PS_X, h_rec2, tk_new). In this edition the V9958's mirrored uploads (outm32) and
+; EN2's search (en2_rec) never run (msx/frame.asm picture returns before robo_sprites, msx/budget.asm en_prep at once):
+; their room holds this code. Map 1 never runs it (its words lie in MAPRAM here).
+x_outm32:
+x_en2_rec:
+        ret
+x_xs_loop2:                     ; (msx/enemies.asm eu_xs, map 2) the crowd slots as map 1's loop (eux2-eux4), XS_N2 at
+        ld hl,XS_B2             ; XS_B2 then XS_N2B at XS_BB; a free one takes its record at once (x_xs_turn2)
+        ld (xs_ptr),hl
+        ld a,XS_S
+        ld (cur_slot),a
+xl2a:
+        call xs_pmp             ; (pump, an entry point the logic calls, as map 1's loop does)
+        call sl_in
+        ld a,(en_on)
+        or a
+        call z,x_xs_turn2
+        ld hl,en_flash
+        ld a,(hl)
+        or a
+        jr z,xl2b
+        dec (hl)
+xl2b:
+        xor a
+        ld (en_close),a
+        ld (en_hid),a
+        call en_wait
+        call z,xs_step          ; (msx/game.asm: a passenger's way out of the van, else en_step)
+        ld a,(en_close)
+        ld hl,close_any
+        or (hl)
+        ld (hl),a
+        call sl_out
+        ld a,(en_on)            ; (a passenger's mark goes with it: msx/van.asm vue_x)
+        or a
+        jr nz,xl2e
+        call xs_psp             ; (A is the mark's address here: 0 written)
+        ld (hl),0
+xl2e:
+        ld hl,(xs_ptr)
+        ld de,SL_LEN
+        add hl,de
+        ld a,(cur_slot)
+        cp XS_S+XS_N2-1
+        jr nz,xl2c
+        ld hl,XS_BB
+xl2c:
+        ld (xs_ptr),hl
+        ld hl,cur_slot
+        inc (hl)
+        ld a,XS_S+XS_N2T
+        cp (hl)
+        jr nz,xl2a
+        jp rp_tick
+x_xs_turn2:                     ; (x_xs_loop2; msx/enemies.asm xs_turn on map 2) a free crowd slot: the street queue's
+        ld a,(r_state)          ; head of any type but the taker $03 (the street slot's: x_tk_now), the van's children
+        cp 5                    ; too, else the head of the queue up high (as map 1's xs_up, K4j): the arcade's first
+        ret z                   ; free object of 30 (obj_spawn $2822). None at the stage's end (sp_turn's rule)
+        ld c,0
+        call spq_of
+        ld a,(hl)
+        or a
+        jr z,xt2u
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,0
+        add hl,de
+        ld a,(hl)               ; the head's record
+        push af
+        and 07Fh
+        call sp_rec
+        pop bc                  ; (B = the record)
+        ld a,(ix+0)
+        cp 003h
+        jr z,xt2u
+        push bc
+        ld c,0
+        call spt_q
+        pop bc
+        ld a,(en_on)
+        or a
+        jr z,xt2u
+        ld a,b                  ; a passenger (records VC_R1 + 2 on, msx/van.asm): marked while it holds the slot, its
+        cp 70                   ; way out's ticks with it (msx/enemies.asm vb_spawn's VN_WO, for this slot only:
+        ret c                   ; msx/game.asm xs_step)
+        call xs_psp
+        ld a,(VN_WO)
+        or 080h
+        ld (hl),a
+        xor a
+        ld (VN_WO),a
+        ret
+xt2u:
+        ld c,1
+        jp spt_q
+x_tk_now:                       ; (msx/drum6.asm tyq_m2, map 2: a taker's record come into view, sp_idx past it, the
+        xor a                   ; street slot freed for him) he is made there now, carry back to the spawner; his hostage
+        ld (cur_slot),a
+        ld a,(sp_idx)
+        dec a
+        call en_spawn
+        ld hl,en_on
+        ld de,sl_blk
+        call slc_end-2*SL_LEN   ; (after his first tick, x_h_step: the same tick, as the arcade's pair)
+        scf
+        ret
+        else
 
 ; --- a mirrored pattern (F5a a4, docs/F5_DESIGN.md 2.2): DE -> a pool entry's 32 pattern bytes at
 ; A000h (en_upload's pool_src_e; the VRAM address set): bytes 0-15 are the left column's 16 lines,
@@ -229,6 +349,100 @@ e2_id:
         inc hl                  ; -> m
         ret
 
+        endif
+        if V9K
+x_h_step:                       ; (m2h) the slots H after the street slot's step, each by its byte (h_rec: H_BLK, h_rec2:
+        ld a,7                  ; H2_BLK): her record + 1 waits for her taker's first tick in the street slot (tk_new,
+        ld (cur_slot),a         ; msx/far6.asm tk_first), then FFh while she runs; h_on stays 0 (b2: the street slot takes
+        ld hl,h_rec             ; enemies while she runs). A second pair still running then moves into H_BLK, whose byte
+        ld de,H_BLK             ; keeps this step called (msx/enemies.asm en_update: h_on or h_rec)
+        call hx_one
+        ld hl,h_rec2
+        ld de,H2_BLK
+        call hx_one
+        xor a
+        ld (tk_new),a
+        ld hl,h_rec
+        or (hl)
+        jr nz,hx_out
+        ld a,(h_rec2)
+        or a
+        jr z,hx_out
+        ld (hl),a
+        xor a
+        ld (h_rec2),a
+        ld hl,H2_BLK
+        ld de,H_BLK
+        call slc_end-2*SL_LEN
+hx_out:
+        xor a
+        ld (cur_slot),a
+        ret
+hx_one:                         ; HL -> her byte, DE -> her block
+        ld a,(hl)
+        or a
+        ret z
+        inc a
+        jr z,hx_run
+        ld a,(tk_new)           ; (to come: her taker in his first ticks in the street slot, alive)
+        or a
+        ret z
+        ld a,(sl_blk)
+        or a
+        ret z
+        ld a,(sl_blk+en_type-en_on)
+        cp 003h
+        ret nz
+        ld a,(sl_blk+en_dead-en_on)
+        or a
+        ret nz
+        ld (tk_new),a           ; (one hostage a taker)
+        ld a,(hl)
+        ld (hl),0FFh
+        dec a
+        push de
+        push hl
+        call en_spawn
+        pop hl
+        pop de
+        jr hx_go
+hx_run:
+        push de
+        push hl
+        ex de,hl
+        ld de,en_on
+        call slc_end-2*SL_LEN
+        ld hl,en_flash
+        ld a,(hl)
+        or a
+        jr z,hx_r1
+        dec (hl)
+hx_r1:
+        pop hl
+        pop de
+hx_go:
+        push hl
+        push de
+        xor a
+        ld (en_close),a
+        ld (en_hid),a
+        call en_wait
+        call z,en_step
+        ld a,(en_close)
+        ld hl,close_any
+        or (hl)
+        ld (hl),a
+        pop de                  ; (as before; e_m0 stays 0: en_prep returns at once in this edition, msx/budget.asm)
+        ld (db_own0),de
+        ld hl,en_on
+        call slc_end-2*SL_LEN
+        pop hl
+        ld a,(en_on)
+        or a
+        ret nz
+        ld (hl),a               ; (she is gone)
+        ret
+        else
 ; --- the hostage's slot H (F5's b2; docs/F5_DESIGN.md 7.1): en_update calls it after the street slot's
 ; step while h_on or h_rec is set (maps 2-7 only: the type bank's msx/far6.asm sets them). With h_rec her
 ; record is spawned once the street slot holds a live $03, her taker come this tick or before (the
@@ -294,6 +508,7 @@ hx_out:
         xor a
         ld (cur_slot),a
         ret
+        endif
 
 ; (h_step's entry at the overlay's last 3 bytes, RAMX_END - 3: an entry added to the table above would
 ; move every label after it, and the same-logic check names map 1's words in MAPRAM by them)

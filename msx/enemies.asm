@@ -134,10 +134,18 @@ eu_xs:                          ; (K2a) the crowd slots (maps 1-2): street thugs
         ld b,XS_S+XS_N1
         dec a
         jr z,eux1
+        if V9K                  ; (m2h) map 2: its own loop with its second run (msx/ramx.asm x_xs_loop2, msx/ram.inc
+        dec a                   ; XS_N2T); maps 3-7 none. The same 9 bytes: map 1 runs none of them (jr z,eux1)
+        jp nz,rp_tick
+        jp xs_loop2
+        nop
+        nop
+        else
         ld hl,XS_B2
         ld b,XS_S+XS_N2
         dec a
         jp nz,rp_tick
+        endif
 eux1:
         ld (xs_ptr),hl
         ld a,b
@@ -1639,9 +1647,14 @@ xs_turn:                        ; (K2a) a crowd slot free: the street queue's he
         ld a,(st_map)
         cp 2
         jr nz,xs_t1
+        if V9K                  ; (m2h) map 2's rule (msx/ramx.asm x_xs_turn2: any type but the taker, the van's
+        jp xs_turn2             ; children too, then the queue up high); the same 4 bytes, map 2's only (jr nz,xs_t1)
+        nop
+        else
         ld a,b
         cp 68
         ret nc
+        endif
 xs_t1:
         ld a,b
         and 07Fh

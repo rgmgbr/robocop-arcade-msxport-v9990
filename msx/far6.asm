@@ -137,11 +137,19 @@ x_ty_queue:                     ; (sp_slot, IX -> its record at 8000h) C = its q
         cp 004h                 ; queue: her record + 1 in h_rec, spawned with her taker (msx/ramx.asm h_step;
         jr nz,tyq1              ; her record right after his, one trigger: obj_spawn's pairing)
         ld a,(sp_idx)
+        if V9K                  ; (m2h) into h_rec, or h_rec2 while h_rec's pair runs (msx/drum6.asm hq_put)
+        call hq_put
+        else
         ld (h_rec),a
+        endif
         scf
         ret
 tyq1:
+        if V9K                  ; (m2h) map 2's taker made at once in the street slot (msx/drum6.asm tyq_m2)
+        call tyq_m2
+        else
         call tr_of
+        endif
         ld a,(hl)               ; (TR_QUEUE)
         ld c,a
         cp 3
@@ -984,8 +992,14 @@ tk_scr:                         ; $832A: (action, ticks); FFh: until the action 
 tk_acts:                        ; $830A: 1 walk in, 2 hide, 3 fire, 4 show, 5 recoil, 6 again, 7 back off,
         dw tk_walkin, tk_hide, tk_fire, tk_show, tk_recoil, tk_again, tk_back, tk_away  ; 8 walk away
 tk_tick:                        ; (obj_03 $8002) off the sprite plane (drawn by the VDP: msx/bikevdp.asm); killed:
-        ld a,1                  ; the hop, its first pose held while he flies (x_dh); else his script's next
-        ld (en_hid),a           ; pair when its ticks have run out (255: until the action ends itself), each
+        if V9K                  ; the hop, its first pose held while he flies (x_dh); else his script's next
+        call tk_first           ; (m2h: en_hid 1 and tk_new, msx/drum6.asm) pair when its ticks have run out (255:
+        nop                     ; until the action ends itself), each
+        nop
+        else
+        ld a,1
+        ld (en_hid),a
+        endif
         ld a,(en_dead)          ; new pair clearing the action's phase (+$19) and counter (+$1D); then the
         or a                    ; action
         jp nz,dh
@@ -1031,7 +1045,11 @@ tkt2:
         ld a,(en_land)          ; once no hostage of his is in the table (none in H, none to come with
         or a                    ; him): his class 7 for good (+$3A)
         jr nz,tkt7
+        if V9K                  ; (m2h) h_rec2's pair too (msx/drum6.asm tk_hq)
+        call tk_hq
+        else
         ld a,(h_on)
+        endif
         ld hl,h_rec
         or (hl)
         ret nz
@@ -2180,3 +2198,76 @@ tgk_n:
 ; --- maps 2-7's solids (F5's b4b)
         include "solids.asm"
         include "drum6.asm"     ; (b4h: the flying drum's picture, slots and job's box)
+
+        if V9K
+; --- (m2h, here and not in msx/drum6.asm: the logic's, tools/renderlint.py) map 2's hostage pairs without the MSX2 edition's caps (msx/ram.inc H2_BLK, h_rec2, tk_new; msx/ramx.asm
+; x_h_step, x_tk_now), at the bank's end: map 1 runs none of it
+hq_put:                         ; (x_ty_queue, A = her record + 1) into h_rec, or h_rec2 while h_rec's pair runs
+        ld hl,h_rec
+        inc (hl)
+        dec (hl)
+        jr z,hqp1
+        ld b,a                  ; (map 2's only: maps 3-7 keep h_rec, H2_BLK is map 5's FF_RAM)
+        ld a,(st_map)
+        cp 2
+        ld a,b
+        jr nz,hqp1
+        ld hl,h_rec2
+hqp1:
+        ld (hl),a
+        ret
+tyq_m2:                         ; (x_ty_queue's tyq1) map 2's taker: made at once in the street slot (msx/ramx.asm
+        ld a,(ix+0)             ; x_tk_now: its carry, or C 0 and his queue, goes back to the spawner); else tr_of
+        cp 003h
+        jp nz,tr_of
+        ld a,(st_map)
+        cp 2
+        jp nz,tr_of
+        ld a,(sl_blk)           ; the street slot's actor moved into a free crowd slot (as map 4's sniper parks it, F7j);
+        or a                    ; another taker there, or no crowd slot free: his queue (tr_of's), for the street slot
+        jr z,tqm_go
+        ld a,(sl_blk+en_type-en_on)
+        cp 003h
+        jp z,tr_of
+        ld hl,XS_B2
+        ld b,XS_N2
+        call tqm_f
+        jr z,tqm_mv
+        ld hl,XS_BB
+        ld b,XS_N2B
+        call tqm_f
+        jp nz,tr_of
+tqm_mv:
+        ex de,hl
+        ld hl,sl_blk
+        ld bc,SL_LEN
+        ldir
+        xor a
+        ld (sl_blk),a
+tqm_go:
+        pop hl                  ; (x_ty_queue's return dropped: x_tk_now returns to its caller, the spawner)
+        jp tk_now
+tqm_f:                          ; HL -> B crowd blocks: Z and HL -> the first free one; NZ none
+        ld de,SL_LEN
+tqf1:
+        ld a,(hl)
+        or a
+        ret z
+        add hl,de
+        djnz tqf1
+        ret
+tk_first:                       ; (tk_tick's start) en_hid 1; tk_new 1 while his script has not begun: his first tick,
+        ld a,1                  ; after which his hostage comes (msx/ramx.asm x_h_step)
+        ld (en_hid),a
+        ld a,(en_scr)
+        or a
+        ret nz
+        inc a
+        ld (tk_new),a
+        ret
+tk_hq:                          ; (tk_tick's end) A = h_on or h_rec2 (h_rec ORed after it): a pair's hostage in the table
+        ld a,(h_rec2)
+        ld hl,h_on
+        or (hl)
+        ret
+        endif

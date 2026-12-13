@@ -695,9 +695,16 @@ vu_end:
         ld c,0                  ; none waiting in the street's queue or the one up high
         call vue_q
         ret nz
+        if V9K                  ; (m2h) and no passenger in map 2's crowd slots (vue_x; the same 6 bytes)
+        call vue_x
+        ret nz
+        nop
+        nop
+        else
         ld c,1
         call vue_q
         ret nz
+        endif
         ld hl,eb_tab            ; (b6b, EN-02: proj_clear $2940, objs_end_clear $5EFE) every enemy projectile
         ld de,EB_LEN            ; and grenade goes (D's and the grenades' pictures follow their bullets)
         ld b,EB_N
