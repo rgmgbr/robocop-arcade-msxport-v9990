@@ -6176,3 +6176,62 @@ sent).
   round's opening (cam_y 256), wrong for a new life below the first drop. m2r's.
 - **I [M2E]:** the arcade's rubble in front of the characters stands on m2b's T1; the MAME frame beside p00250 does not
   settle it (the boots stand where the rubble is thin).
+
+## M2K3 (2026-12-13): map 2's bottom band: the bank-1 characters on lines 183-211 and the bottom HUD in their own colours, by stretch; no test ROM
+Report: build/archive/m2k3/m2k3.md. Branch m2k3 (from main's 4f4104a), commits 8c31ef5 (the code), 5d43553 (the checks)
+and the ledger's. ROM 3eb797ef (not sent); poison build ab091622.
+
+**Built:**
+- tools/v9k/m2k3/m2k3_low.py: from m2f's hud_swaps.json, per stretch A-F (s = camxw + camyw - 548 from 0, 192, 512, 768,
+  1024, 1280): the 13 HUD pens' (bank, entry), LOW's writes in m2f's line order (min slack 2-4), the bottom cells' two
+  banks (part 0 the text's, part 1 the other: A [0,2], B [1,2], C [0,2], D [3,2], E [3,2], F [1,2]), the runs (56-64 B,
+  LOW_MAX 66) and the pens' nibble tables; build/v9k/game2/m2k3.inc and m2k3_low.json.
+- mkv9map2.py: the BLANK restores every entry any stretch writes (8 runs, 197 B; bank 2 entry 1 and bank 3's 1-15 new;
+  bank 0's 14-15 at SC_MID_OFF 159, so scn_apply's write stays right); MIDL = MID; LOW = stretch A's run (boot value);
+  V9_HPB2/3 = A's banks.
+- v9ovf.asm (page 0, map 2 only, past M2JT): scn_chk2 finds the stretch from scn_key and, at a change, copies the new
+  run into the LOW slot the interrupt does not read (M2_LOW0/M2_LOW1 in scn_tab's 240 B, free on map 2) through FAR33's
+  m3_new, which also sets the cells' banks (MTO_HUDPB+2/3) and forces the 8 bottom blocks' rebuild (HUDL 0FFh, hud_ok 0);
+  wadr2 sends a bottom cell's first row to FAR33's m3_cell (the pens remapped to the stretch's entries per part, the
+  part's HUDM bit kept right); scroll_w2 switches mp_swo's operand to the new slot in the VI that shows the picture with
+  the new cells (sw_pend, sw_new). st_cur, sw_pend, sw_new at M2K3V (17BAh). Page 0: 64 B left (177Ah-17B9h).
+- v9draw.asm (FAR33): d3_m2k3 at FAR_AT+1800h (jp m3_new, jp m3_cell), the code and m2k3.inc; FAR33 7,296 B.
+- Checks: m2k_caps.py --low (LOW line by line as bandw writes it, the stretch found from the bands; the HUD's pixels
+  checked through the stretch's pens; the shown table's HUD count, not the RAM's); m2k_hooks.tcl stK_J dumps
+  (::m2k3_stpc, ::m2k3_stj); m2k3_probe.tcl (a stretch change's times); zcost.py class m2k3; stublint knows m2k3.inc.
+
+**Verified (V):**
+- **V [M2K3]:** zcost against bf2543bd (main's test 44): banks 16 (V9H2), 57 (FAR31: map 2's code past M2JT, 354 B) and
+  59 (FAR33: m2k3's part, 719 B) differ; FAR30, the code and FAR2 equal; 0 bytes outside the classes. m2d_sites: map
+  1's 53 sites equal. The MT 84 of 86 B (no new site).
+- **V [M2K3]:** map 2, m2clear on the FS-A1GT (147 dumps) and m2clears on the FS-A1ST (147 dumps), to the clear: 0 of
+  365,342 character pixels differ (54,652 in bank 1), 0 of 254,513 HUD pixels, on every band; the stretch found in
+  every dump (A 12, B 20, C 18, D 16, E 18, F 63); the cut frames' pixel changes 0.
+- **V [M2K3]:** the switches frame by frame (a5, 12 frames from each stretch's request, 77 dumps): A->B between frames 7
+  and 8, B->C, C->D and E->F between 8 and 9, D->E between 9 and 10; every frame 0 HUD and 0 character pixels differ:
+  the cells and LOW change in the same blank.
+- **V [M2K3]:** a stretch change's picture is held: from scn_chk2's request to LOW's switch 144-176 ms (8.6-10.6 frames,
+  against about 2.2 a picture); its 16 bottom cells cost m3_cell 81-87 ms (3.6-9.9 ms each, from ROM) and map 1's path
+  (hud_cells, cell_vram) 35-38 ms. Five holds on the course (s 192, 512, 768, 1024, 1280); at 512 and 768 the cut waits
+  for the same picture (old scene with the old picture: 0 pixel changes).
+- **V [M2K3]:** map 1: TLC 0 ticks differ (3 plays), frames 3,041 = 3,041; TLE 0 and 0 ticks, frames 6,026 and 5,041
+  equal (against m2k2's b1); KRGF (a session's first course) against m2g's b2: every log equal but 3 stack samples in
+  k4f_log; idle 110 s from power-on, FS-A1GT and FS-A1ST, against m2k2's a2: equal but 2 and 1 stack samples; the
+  poison build maps bank 253 only at PC AF06h in bank 42 (lab2, idles, tle), the product's idle and idles 0.
+- **V [M2K3]:** banklint 0, ramlint 0 new overlaps, stublint, renderlint PASS; make test 206 OK, 16 skipped; make rom
+  gives 3eb797ef again.
+
+**Inferred (I):**
+- **I [M2K3]:** the hold is the one defect left: the 16 cells in one picture. Its fix: build the next stretch's bottom
+  cells into their hidden phase over the pictures before the boundary (one or two blocks a picture, from a faster
+  remap in page 0 or with zero bytes skipped), then flip the 8 blocks and switch LOW in one blank; a block that map 1's
+  hud_cells rebuilds meanwhile falls back to today's rebuild.
+- **I [M2K3]:** ENEMY (pen 12) shows only in F (b_on is set by the van at camera x 1280), so E leaves it out; if a later
+  step shows ENEMY earlier, E needs a pen-12 entry (a third bank for block 14 in m2f's list).
+
+**Decisions (the user's delegation, map 1's precedent):**
+- E drops pen 12 (precedent: map 1's HUD shows ENEMY only with the boss, K3 lists).
+- Part 0 takes the text's bank, part 1 the other; two banks a stretch (map 1: two cells a block, banks 0 and 1).
+- The BLANK restores every stretch's entries (map 1's TM2E: the blank restores what the bands write).
+- The new run goes into the slot the interrupt does not read and switches with the picture (map 1's K4c: a scene's
+  colours with its first picture).
