@@ -10,23 +10,35 @@ change the logic's timing.
 The rule checked, on the sources the V9K build assembles (msx/game.asm, the Makefile's --ram2, --ramx, --far,
 --farx and --snd files, and what each includes, followed with their conditions): every use of
 - a stub's bank (NAME_BANK of every V9K stub the Makefile names; with SPD a stub, also SPD_S3B and SPD_W3B, the
-  delta's heads, tools/mkrom.py),
+  delta's heads, tools/mkrom.py), or of an equate that names one (`X: equ VAN27_BANK+1`: any expression);
 - and every reference to the pictures' bank variables (bm_b, gn_b, fld_b, fld8_b, bk_b, spr_hb: msx/far4.asm
-  x_map_set's row; a store `ld (NAME),a` is not a read)
+  x_map_set's row; a store `ld (NAME),a` is not a read), or to an equate that is one of them (`X: equ bk_b`; an
+  expression such as `bk_b+1` is another variable and is not followed)
 lies inside `if V9K == 0` (or the `else` of `if V9K`), where the V9K build does not assemble it. The exceptions are
-two explicit lists below, each entry with its reason:
+explicit lists below, each entry with its reason:
 - DEAD: routines proven dead in the V9K build (never run: their callers are gated, or the V9K flow never reaches
   them); the dynamic proof is the poison build's courses (tools/v9k/m2a/, 0 maps of the poison bank);
-- REFS: references that are no read of a stub (the setter's store, a pointer whose one reader is gated).
-A list entry that no longer matches a hit is an error too (the lists stay exact).
+- REFS: references that are no read of a stub (the setter's store, a pointer whose one reader is gated);
+- GENERATED: the includes that are build products (build/rom, build/conv, build/conv/m27, build/conv/bonus,
+  build/conv/ending, build/v9k/game: tables and equates of tools/mkrom.py, the converters and
+  tools/v9k/mkv9game.py). Any other include that resolves nowhere in the source tree is an error;
+- TABLES: the generated tables' rows that name a stub's bank, with the code that reads the row. When a build is
+  there, every generated table the V9K build includes is scanned for the tokens; without one, they are not.
+A list entry that no longer matches is an error too (the lists stay exact; TABLES only when a build is there).
 
-Its limits: a condition other than V9K's is taken as assembled (its both branches); macros are read as plain
-lines; the generated includes (build/rom/*.inc: mapset.inc's ms_b27, taker_tab.inc's tk_bank) are data whose
-readers are the linted code; a read through a register holding a variable's address (vm_ctab's pointers) is
-followed by hand (REFS names the reader).
+The conditions (m2a's review): `if V9K == 0` (`!V9K`) is assembled only without V9K and its `else` only with it;
+`if V9K` (`V9K != 0`) the other way round. A product with V9K (`if V9K * X`, `if V9K & X`) is assembled only with
+V9K, but its `else` in both builds (X may be 0); `if (V9K == 0) & X` likewise, only without V9K and its `else` in
+both. Any other condition is taken as assembled, both branches.
 
-usage: stublint.py [--src DIR] [--makefile FILE] [-v]   prints each hit as "FILE:LINE: ROUTINE TOKEN" and exits 1
-if there is one (or a stale list entry, or a stub the m2a set expects is missing from the Makefile).
+Its limits: macros are read as plain lines; a read through a register holding a variable's address (vm_ctab's
+pointers) is followed by hand (REFS names the reader); a bank number that reaches the code as a number, or a row
+built at run time, is invisible here: the poison build's courses are the proof for those (tools/v9k/m2a/
+m2a_watch.tcl; e.g. okl4's load of SM7 through the effects' table, TABLES' entry, is the one the watch sees).
+
+usage: stublint.py [--src DIR] [--makefile FILE] [--build DIR] [-v]   prints each hit as "FILE:LINE: ROUTINE TOKEN"
+and exits 1 if there is one (or a stale list entry, an include it cannot follow, or a stub the m2a set expects is
+missing from the Makefile).
 """
 from __future__ import annotations
 
@@ -42,8 +54,10 @@ M2A_STUBS = ("VAN27", "DF27", "BK27", "FL27", "FL28", "BM27", "GN27", "SPD", "FL
 STUB_RE = re.compile(r"--blob(?:hi)?\s+(\w+)=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),@\)")
 SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)")
 LABEL_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
+EQU_RE = re.compile(r"^\s*([A-Za-z_]\w*):\s*equ\b(.*)$", re.I)
 TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 INCLUDE_RE = re.compile(r'^\s*include\s+"([^"]+)"', re.I)
+GEN_DIRS = ("rom", "conv", "conv/m27", "conv/bonus", "conv/ending", "v9k/game")     # (in build/)
 
 # Routines that never run in the V9K build: (file, routine) -> the reason
 DEAD = {
@@ -84,6 +98,28 @@ REFS = {
     ("bikevdp.asm", "kd_bank", "KD27_BANK"): "a class's bank byte, read by vm_home only (as vm_ctab's)",
 }
 
+# the includes that are build products (none is in msx/): tables and equates, never scanned as code
+GENERATED = frozenset("""
+anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
+ending_tab ff_tab field_tab film flow front ground kid_tab liftpic lifts magnetpic main_labels mapset mark mark_pat
+music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sfx_tab slabpic solids
+stages stages2 strips tag talk talk7 tkpics v9cls v9k v9k_scenes van_tab w2_pv w2_tab w3_pv w3_tab
+""".split())
+GENERATED = frozenset(f"{n}.inc" for n in GENERATED)
+
+# a generated table's row that names a stub's bank: (include, token) -> the code that reads it
+TABLES = {
+    ("mapset.inc", "BM27_BANK"): "ms_b27, maps 2-7's banks: copied by x_map_set (msx/far4.asm mss2) into bm_b..bk_b, "
+                                 "whose reads are gated (VARS)",
+    ("mapset.inc", "GN27_BANK"): "the same row",
+    ("mapset.inc", "FL27_BANK"): "the same row",
+    ("mapset.inc", "FL28_BANK"): "the same row",
+    ("mapset.inc", "BK27_BANK"): "the same row",
+    ("sfx_tab.inc", "SM7_BANK"): "effect 4Bh's row (map 7's, the high blob SM7, a stub since K5): msx/opl4/okiload.asm "
+                                 "okl4 loads every effect into the OPL4 at power-on, so with a MoonSound it maps the "
+                                 "stub's bank once (pre-existing, harmless before map 7; the poison watch's one map)",
+}
+
 
 def strip_comment(line: str) -> str:
     out, q = [], None
@@ -101,19 +137,72 @@ def strip_comment(line: str) -> str:
     return "".join(out)
 
 
-def v9k_kind(expr: str) -> str:
-    """'off': assembled only without V9K; 'on': only with V9K; '': either."""
-    e = expr.replace(" ", "")
-    if re.fullmatch(r"V9K(==|=)0|!V9K|V9K==0", e):
+def _strip(e: str) -> str:
+    while e.startswith("(") and e.endswith(")") and _balanced(e[1:-1]):
+        e = e[1:-1]
+    return e
+
+
+def _balanced(e: str) -> bool:
+    d = 0
+    for ch in e:
+        d += {"(": 1, ")": -1}.get(ch, 0)
+        if d < 0:
+            return False
+    return d == 0
+
+
+def _pure(e: str) -> str:
+    """'off' for V9K == 0, 'on' for V9K (!= 0), '' for anything else (outer brackets dropped)."""
+    e = _strip(e)
+    if re.fullmatch(r"V9K(==|=)0|!V9K|0==V9K", e):
         return "off"
-    if re.fullmatch(r"V9K(!=0)?|V9K[&*].*|.*[&*]V9K", e):
+    if re.fullmatch(r"V9K(!=0)?|0!=V9K", e):
         return "on"
     return ""
 
 
+def _factors(e: str) -> list:
+    """The top-level factors of a product or a conjunction (*, &, &&), outer brackets dropped first."""
+    e = _strip(e)
+    out, d, cur, i = [], 0, "", 0
+    while i < len(e):
+        ch = e[i]
+        d += {"(": 1, ")": -1}.get(ch, 0)
+        if d == 0 and ch in "*&":
+            out.append(cur)
+            cur = ""
+            i += 2 if e[i:i + 2] == "&&" else 1
+            continue
+        cur += ch
+        i += 1
+    out.append(cur)
+    return out
+
+
+def v9k_kind(expr: str) -> tuple:
+    """(the kind of the `if` branch, the kind of its `else`): 'off' assembled only without V9K, 'on' only with
+    V9K, '' in both. A product or conjunction is read as one only when each factor is a pure V9K test, a name, a
+    number or a bracket (`V9K * X == 0` is no product of V9K: both branches)."""
+    e = expr.replace(" ", "").replace("\t", "")
+    k = _pure(e)
+    if k:
+        return k, {"off": "on", "on": "off"}[k]
+    fs = _factors(e)
+    if len(fs) > 1 and all(_pure(f) or re.fullmatch(r"\w+", f) or (f.startswith("(") and f.endswith(")") and
+                                                                   _balanced(f[1:-1])) for f in fs):
+        kinds = {_pure(f) for f in fs}
+        if "off" in kinds:
+            return "off", ""
+        if "on" in kinds:
+            return "on", ""
+    return "", ""
+
+
 class Lint:
-    def __init__(self, src: Path, makefile: Path):
+    def __init__(self, src: Path, makefile: Path, build: Path | None = None):
         self.src = src
+        self.build = (ROOT / "build") if build is None else build
         self.mk = makefile.read_text()
         self.stubs = sorted(set(STUB_RE.findall(self.mk)))
         self.tokens = {f"{n}_BANK" for n in self.stubs}
@@ -122,45 +211,97 @@ class Lint:
         self.roots = ["game.asm"] + [p[len("msx/"):] for p in SRC_RE.findall(self.mk)]
         self.hits = []                          # (file, line, routine, token)
         self.seen = set()
+        self.files = {}                         # path -> its text, every file scanned
+        self.unresolved = {}                    # include name -> its first site
+        self.gen_used = set()                   # the generated includes the V9K build assembles
+        self.alias = {}                         # equate -> the stub token or variable it names
+        self.tables = []                        # (include, line, token): a generated table's row naming a stub
+        self.built = False
 
     def run(self) -> list:
         for r in dict.fromkeys(self.roots):
-            self.scan(r, False)
+            p = self.src / r
+            if p.exists():
+                self.collect(p, p)
+        self.aliases()
+        self.seen = set()
+        for r in dict.fromkeys(self.roots):
+            p = self.src / r
+            if p.exists():
+                self.scan(p, p, False)
+        self.scan_tables()
         return self.hits
 
-    def find(self, name: str, here: Path) -> Path | None:
-        for d in (here.parent, self.src, self.src / "v9k"):
+    def find(self, name: str, here: Path, root: Path) -> Path | None:
+        """As the assembler's -I list: beside the including file, the root's folder (tools/mkrom.py's -I), msx/ and
+        msx/v9k."""
+        for d in (here.parent, root.parent, self.src, self.src / "v9k"):
             p = d / name
             if p.exists():
                 return p
         return None
 
-    def scan(self, rel: str, off: bool):
-        path = self.find(rel, self.src / "x")
-        if path is None:
+    def collect(self, path: Path, root: Path):
+        """Pass 1: every file reached (both branches of every condition) and its equates."""
+        if path in self.files:
             return
+        self.files[path] = path.read_text(errors="replace")
+        for n, raw in enumerate(self.files[path].splitlines(), 1):
+            mi = INCLUDE_RE.match(raw)
+            if mi:
+                q = self.find(mi.group(1), path, root)
+                if q is None:
+                    self.unresolved.setdefault(mi.group(1), f"{path.relative_to(self.src).as_posix()}:{n}")
+                else:
+                    self.collect(q, root)
+
+    def aliases(self):
+        """Equates that name a stub's bank (any expression with its token) or a variable (exactly)."""
+        eqs = []
+        for text in self.files.values():
+            for raw in text.splitlines():
+                m = EQU_RE.match(strip_comment(raw))
+                if m:
+                    eqs.append((m.group(1), m.group(2).strip()))
+        changed = True
+        while changed:
+            changed = False
+            for name, expr in eqs:
+                if name in self.alias or name in self.tokens or name in VARS:
+                    continue
+                stubs = sorted(t for t in TOKEN_RE.findall(expr) if t in self.tokens or self.alias.get(t) in self.tokens)
+                if stubs:
+                    self.alias[name] = self.alias.get(stubs[0], stubs[0])
+                    changed = True
+                elif expr in VARS or self.alias.get(expr) in VARS:
+                    self.alias[name] = self.alias.get(expr, expr)
+                    changed = True
+
+    def scan(self, path: Path, root: Path, off: bool):
         key = (path, off)
         if key in self.seen:
             return
         self.seen.add(key)
+        if path not in self.files:
+            self.files[path] = path.read_text(errors="replace")
         name = path.relative_to(self.src).as_posix()
-        stack = []                              # each: [kind of the branch now, kind of the if]
+        stub_names = self.tokens | {a for a, t in self.alias.items() if t in self.tokens}
+        var_names = set(VARS) | {a for a, t in self.alias.items() if t in VARS}
+        stack = []                              # each: [kind of the branch now, kind of the else]
         routine = "-"
-        for n, raw in enumerate(path.read_text(errors="replace").splitlines(), 1):
+        for n, raw in enumerate(self.files[path].splitlines(), 1):
             code = strip_comment(raw)
             m = LABEL_RE.match(code)
             if m and not re.match(r"^\w+:\s*equ\b", code, re.I):
                 routine = m.group(1)
             s = code.strip()
             low = s.lower()
-            if low.startswith("if ") or low.startswith("if("):
-                k = v9k_kind(s[2:].strip())
-                stack.append([k, k])
+            if re.match(r"if\b", low):
+                stack.append(list(v9k_kind(s[2:].strip())))
                 continue
             if low == "else":
                 if stack:
-                    k = stack[-1][1]
-                    stack[-1][0] = {"off": "on", "on": "off"}.get(k, "")
+                    stack[-1][0] = stack[-1][1]
                 continue
             if low == "endif":
                 if stack:
@@ -169,19 +310,38 @@ class Lint:
             here_off = off or any(f[0] == "off" for f in stack)
             mi = INCLUDE_RE.match(raw)
             if mi:
-                self.scan(mi.group(1), here_off)
+                q = self.find(mi.group(1), path, root)
+                if q is not None:
+                    self.scan(q, root, here_off)
+                elif not here_off:
+                    self.gen_used.add(mi.group(1))
                 continue
             if here_off or not s:
                 continue
-            if re.match(r"^\s*[A-Za-z_]\w*:\s*equ\b", code, re.I) or low.startswith("error"):
+            if EQU_RE.match(code) or low.startswith("error"):
                 continue
             body = code[m.end():] if m else code
             toks = set(TOKEN_RE.findall(body))
-            for t in sorted(toks & self.tokens):
+            for t in sorted(toks & stub_names):
                 self.hits.append((name, n, routine, t))
-            for v in VARS:
-                if v in toks and not re.fullmatch(rf"\s*ld\s*\(\s*{v}\s*\)\s*,\s*a\s*", body, re.I):
+            for v in sorted(toks & var_names):
+                if not re.fullmatch(rf"\s*ld\s*\(\s*{v}\s*\)\s*,\s*a\s*", body, re.I):
                     self.hits.append((name, n, routine, v))
+
+    def scan_tables(self):
+        """The generated tables the V9K build includes, when a build is there: their rows' stub tokens."""
+        for inc in sorted(self.gen_used):
+            for d in GEN_DIRS:
+                p = self.build / d / inc
+                if not p.exists():
+                    continue
+                self.built = True
+                for n, raw in enumerate(p.read_text(errors="replace").splitlines(), 1):
+                    code = strip_comment(raw)
+                    if EQU_RE.match(code):
+                        continue
+                    for t in sorted(set(TOKEN_RE.findall(code)) & self.tokens):
+                        self.tables.append((inc, n, t))
 
     def verdict(self) -> tuple[list, list, list]:
         bad, used = [], set()
@@ -194,30 +354,55 @@ class Lint:
                 used.add(("R", base, r, t))
             else:
                 bad.append(h)
+        for inc, n, t in self.tables:
+            if (inc, t) in TABLES:
+                used.add(("T", inc, t))
+            else:
+                bad.append((inc, n, "(table)", t))
+        for inc, site in sorted(self.unresolved.items()):
+            if inc in GENERATED:
+                used.add(("G", inc))
+            else:
+                bad.append((site.rsplit(":", 1)[0], int(site.rsplit(":", 1)[1]), "(include)", inc))
         stale = [("D",) + k for k in DEAD if ("D",) + k not in used] + \
-                [("R",) + k for k in REFS if ("R",) + k not in used]
+                [("R",) + k for k in REFS if ("R",) + k not in used] + \
+                [("G", k) for k in sorted(GENERATED) if ("G", k) not in used]
+        if self.built:
+            stale += [("T",) + k for k in TABLES if ("T",) + k not in used]
         missing = [s for s in M2A_STUBS if s not in self.stubs]
         return bad, stale, missing
 
 
 def main(argv: list) -> int:
-    src, mk = ROOT / "msx", ROOT / "Makefile"
+    src, mk, build = ROOT / "msx", ROOT / "Makefile", ROOT / "build"
     if "--src" in argv:
         src = Path(argv[argv.index("--src") + 1])
     if "--makefile" in argv:
         mk = Path(argv[argv.index("--makefile") + 1])
-    lt = Lint(src, mk)
+    if "--build" in argv:
+        build = Path(argv[argv.index("--build") + 1])
+    lt = Lint(src, mk, build)
     lt.run()
     bad, stale, missing = lt.verdict()
     for f, n, r, t in bad:
-        print(f"{f}:{n}: {r} {t} outside `if V9K == 0`")
+        if r == "(include)":
+            print(f'{f}:{n}: include "{t}" found nowhere in {src} (a source the lint cannot follow, or a new '
+                  f"generated table: add it to GENERATED)")
+        elif r == "(table)":
+            print(f"{f}:{n}: a generated table's row names {t} (add its reader to TABLES, or gate the reader)")
+        else:
+            via = f" (an equate of {lt.alias[t]})" if t in lt.alias else ""
+            print(f"{f}:{n}: {r} {t}{via} outside `if V9K == 0`")
     for s in stale:
         print(f"stale list entry (no such hit): {' '.join(s[1:])}")
     for s in missing:
         print(f"the Makefile does not stub {s} in V9K builds (m2a)")
     if "-v" in argv:
-        print(f"stubs: {' '.join(lt.stubs)}; tokens {len(lt.tokens)}; files {len(lt.seen)}; hits {len(lt.hits)} "
-              f"({len(lt.hits) - len(bad)} on the lists)")
+        nbad = len([b for b in bad if not b[2].startswith("(")])
+        print(f"stubs: {' '.join(lt.stubs)}; tokens {len(lt.tokens)}; equates naming them {len(lt.alias)}; files "
+              f"{len(lt.files)}; hits {len(lt.hits)} ({len(lt.hits) - nbad} on the lists); generated includes "
+              f"{len(lt.unresolved)}; generated tables "
+              f"{'scanned: ' + str(len(lt.tables)) + ' rows naming a stub' if lt.built else 'not built: not scanned'}")
     return 1 if bad or stale or missing else 0
 
 

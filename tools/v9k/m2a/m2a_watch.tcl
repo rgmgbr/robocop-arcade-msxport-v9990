@@ -9,10 +9,19 @@
 #   cr2_seq [list [list krgf PRE OUT/] [list lab2 PRE OUT/lab2/] ...] DONE
 # The watch: a write to 5000h-57FFh, 7000h-77FFh, 9000h-97FFh or B000h-B7FFh while the CPU page's primary slot is the
 # cartridge's (slot 1, rg_fresh's) selects the bank at 4000h, 6000h, 8000h or A000h. Each is counted by page and
-# bank; a map of the poison bank, or of bank 1 (a code bank: the stubs' NAME_BANK in a product build), also by PC and
-# the bank the PC runs in (for the labels: build/rom/*.labels). OUTFILE is rewritten every 10 s (real time) and at
-# each new machine: a block a course, "course N MACHINE ROM", its writes, the banks by page, the poison's and bank 1's
-# sites ("map BANK at PAGE: COUNT pc PC in BANK (SP) WORD": the word at SP, map8's return address).
+# bank; a map of the poison bank or of any bank above it (m2a's review: a stub of k banks read at NAME_BANK+1.. maps
+# POISON+1..), or of bank 1 (a code bank: the stubs' NAME_BANK in a product build), also by PC and the bank the PC
+# runs in (for the labels: build/rom/*.labels). OUTFILE is rewritten every 10 s (real time) and at each new machine: a
+# block a course, "course N MACHINE ROM", its writes, "poison maps P; bank 1 maps B; the guard's 254 maps G" (P: the
+# maps of banks POISON-255 less the guard's, msx/guard.asm rom_guard's one map of bank 254 at A000h at the start, told
+# by its PC from the labels' rom_guard; B: the maps of bank 1 at 4000h, 8000h and A000h, the pages a blob is read in:
+# at 6000h bank 1 is the fixed code's own half, which msx/game.asm init writes there at the start), the banks by
+# page, the flagged sites ("map BANK at PAGE: COUNT pc PC in BANK (SP) WORD": the word at SP, map8's return address;
+# " (rom_guard)" on the guard's, " (6000h's own bank)" on init's).
+# Its limits: a stub's later banks in a product build (2..k) are code and data banks mapped all the time, so only bank
+# 1 is flagged there; in the poison build (POISON 253) a stub longer than 3 banks read at NAME_BANK+3.. wraps to banks
+# 0-5, also mapped all the time: for those the static proof (tools/stublint.py: any NAME_BANK token outside
+# `if V9K == 0`) is the one.
 #
 # The courses added here:
 #   lab2  (cr2_seq kind) map 2's lab start, step m2c's: KRGF (RoboCop's energy kept on every frame, the kill
@@ -74,7 +83,7 @@ proc m2a_hit {} {
     incr ::m2a_w
     set k [format %04X [expr {$seg << 13}]],$v
     if {[info exists ::m2a_c($k)]} { incr ::m2a_c($k) } else { set ::m2a_c($k) 1 }
-    if {$v == $::m2a_poison || $v == 1} {
+    if {$v == 1 || ($::m2a_poison > 1 && $v >= $::m2a_poison)} {
         set pc [reg PC]
         set ps [expr {$pc >> 13}]
         set in ram
@@ -90,10 +99,16 @@ proc m2a_block {} {
     set b1 0
     foreach k [lsort [array names ::m2a_c]] {
         lassign [split $k ,] page v
-        if {$v == $::m2a_poison} { incr pmaps $::m2a_c($k) }
-        if {$v == 1} { incr b1 $::m2a_c($k) }
+        if {$::m2a_poison > 1 && $v >= $::m2a_poison} { incr pmaps $::m2a_c($k) }
+        if {$v == 1 && $page ne "6000"} { incr b1 $::m2a_c($k) }
     }
-    append t "  poison maps $pmaps; bank 1 maps $b1\n"
+    set g 0
+    foreach s [array names ::m2a_s] {
+        lassign $s v page pc in sp
+        if {[m2a_isguard $v $page $pc]} { incr g $::m2a_s($s) }
+    }
+    if {$::m2a_poison > 1 && $::m2a_poison <= 254} { set pmaps [expr {$pmaps - $g}] }
+    append t "  poison maps $pmaps; bank 1 maps $b1; the guard's 254 maps $g\n"
     foreach page {4000 6000 8000 A000} {
         set l {}
         foreach k [lsort -dictionary [array names ::m2a_c $page,*]] { lappend l "[lindex [split $k ,] 1]:$::m2a_c($k)" }
@@ -101,9 +116,20 @@ proc m2a_block {} {
     }
     foreach s [lsort [array names ::m2a_s]] {
         lassign $s v page pc in sp
-        append t "  map $v at $page: $::m2a_s($s) pc $pc in $in (SP) $sp\n"
+        set note [expr {[m2a_isguard $v $page $pc] ? { (rom_guard)} : ($v == 1 && $page eq "6000" ? { (6000h's own bank)} : {})}]
+        append t "  map $v at $page: $::m2a_s($s) pc $pc in $in (SP) $sp$note\n"
     }
     return $t
+}
+# the guard's map (msx/guard.asm rom_guard: GUARD_BANK 254 at A000h, its tag read at the start), by its PC from the
+# labels a course loaded (cr2_seq's rg_labels, tm2c's ::L)
+proc m2a_isguard {v page pc} {
+    if {$v != 254 || $page ne "A000"} { return 0 }
+    set g -1
+    if {[info exists ::rg_label(rom_guard)]} { set g $::rg_label(rom_guard) } elseif {[info exists ::L(rom_guard)]} { set g $::L(rom_guard) }
+    if {$g < 0} { return 0 }
+    set p [expr {"0x$pc"}]
+    expr {$p >= $g && $p < $g + 16}
 }
 proc m2a_write {} {
     if {$::m2a_out eq ""} { return }
