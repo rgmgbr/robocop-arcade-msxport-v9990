@@ -433,7 +433,8 @@ docs/, msx/ and the Makefile (V).
     gate scenes are keys in tools/gate/gate.tcl and gatelib.py; the steps' files are tools/v9k/m2g/, tools/v9k/m2k/
     and build/archive/m2g/, m2k/.
 - **How to write them:** "MAME run m2n", "MAME run m2q", and "gate scene m2b", "gate scene m2g" and "gate scene m2k".
-- **New steps** take names that no list here holds: m2w, m2x, m2y, m2z (fix rounds from m2v).
+- **New steps** take a name that no list here holds, checked with `ls build/archive/<name>` and a grep of this plan. Fix
+  rounds take m2v onwards.
 - **The steps:** m2a-m2f, m2h-m2j, m2l, m2m, m2o, m2r, m2t and m2u. These names have no other use.
 - **Fix rounds** after the user's reports on the last test ROM: m2v, m2w, m2x, and so on.
 - The main thread adds all these names to SP/v9k/mp2_used_names.txt. This pass may edit only the plan and the briefs.
