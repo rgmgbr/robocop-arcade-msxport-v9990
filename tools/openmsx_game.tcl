@@ -35,6 +35,13 @@
 
 # peek and peek16 (openMSX's own scripts) were missing in some MSX-AI sessions (2026-11-11): the
 # breakpoints' conditions failed silently and no dump was made. Ours when absent.
+# (m2a's review, 2026-12-12) openMSX 22 loads them, with poke and the rest of scripts/_disasm.tcl, at the first call
+# of one of them, and `info commands` lists none of them before that. So ours were made in every session, and the
+# load at the session's first poke failed ("can't import command peek16: already exists"), and that poke with it:
+# the first course of a session lost its first write (KRGF's first energy refill at tick 22, its keys other from line
+# 24 on; the TLE course's at tick 26; the game-over course's TIME), and the later courses of the session did not.
+# Now openMSX's are loaded first, by a read of address 0, and ours are made only when openMSX has none after it.
+catch {peek 0}
 if {[info commands ::peek] eq ""} { proc ::peek {a} { debug read memory $a } }
 if {[info commands ::peek16] eq ""} {
     proc ::peek16 {a} { expr {[debug read memory $a] | ([debug read memory [expr {$a + 1}]] << 8)} }

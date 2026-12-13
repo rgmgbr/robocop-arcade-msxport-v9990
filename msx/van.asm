@@ -2321,7 +2321,8 @@ vqn2:
         dec a
         jr nz,vqn2
 vqn3:
-        push hl                 ; the bank: VAN27_BANK + HL / 8192
+        if V9K == 0             ; (m2a: the V9990 edition draws the van from its own bank; VAN27 a stub there, the
+        push hl                 ; line still counted) the bank: VAN27_BANK + HL / 8192
         ld a,h
         rlca
         rlca
@@ -2363,6 +2364,7 @@ vqn3:
         pop hl
         ld c,VDP_DATA
         call outi_b
+        endif
         ld hl,VQ_PL
         inc (hl)
         ld a,(ix+6)

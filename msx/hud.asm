@@ -324,9 +324,11 @@ hsd2:
         ret
 
 hud_draw:                       ; the cells whose number changed, into the strip
-        ld a,HUD_BANK
+        if V9K == 0             ; (m2a) the V9990 edition: HUD a stub; hud_init's first row (msx/gameinit_far.asm, each
+        ld a,HUD_BANK           ; map's start) still comes here, but hc_page's K3g return reads no cell
         call map8
-        ld hl,h_row             ; (PACE1: h_row at a page's start, both rows in one page: L the column)
+        endif
+        ld hl,h_row            ; (PACE1: h_row at a page's start, both rows in one page: L the column)
         ld de,h_shown
         ld b,32
 hd1:

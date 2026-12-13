@@ -25,27 +25,57 @@
         if XS_BB+(XS_N1-XS_NA)*SL_LEN > V9R_AT
         error "msx/v9k/v9r.asm: map 1's second run of crowd slots (msx/ram.inc XS_BB, K3r) meets the renderer's code"
         endif
-ED_X:      equ tc_slot          ; ED-209's object (msx/ed209.asm EDO): x, y, body frame, facing, gun frame
-ED_Y:      equ tc_slot+2
-ED_F:      equ tc_slot+4
-ED_FACE:   equ tc_slot+5
-ED_GF:     equ tc_slot+13
-ED_FL:     equ tc_slot+19       ; (K3v) its hit's flash ticks (msx/ed209.asm ex_fl: two a hit)
-ED_SM:     equ tc_slot+46       ; (K3f) its smoke's frame 1-4 (+$43; 0 none: msx/ed209.asm ex_sm)
-VBM_ON:     equ ERAM_END+2       ; (K3f) the crates' explosion (msx/boom.asm, ED-209's bytes before it comes): 2 shown
-VBM_X:      equ ERAM_END+3       ; word: its box's map x
-VBM_YB:     equ ERAM_END+5       ; its box's page line
-VBM_F:      equ ERAM_END+7       ; its picture 1-6
+        include "v9edv.inc"     ; (m2a) ED_X-ED_SM and VBM_ON-VBM_F (FAR33 reads them too)
+
+        include "v9rjt.inc"     ; (m2a) the jump table's places, for the renderer's code in ROM banks
+        if V9_NCBLOB > 16
+        error "msx/v9k/v9r.asm: more than 16 cell blobs (cblob, msx/v9k/v9ram.inc; msx/v9k/v9rset.asm v9_init)"
+        endif
 
         org 0100h
-        jp v9_init              ; 0100h
-        jp v9_pic               ; 0103h
-        jp v9_irq               ; 0106h
-        jp v9_round             ; 0109h
-        jp v9_stop              ; 010Ch
-        jp put_raw              ; 010Fh (K3v) for the HUD's code in FAR30 (msx/v9k/v9hud.asm)
-        jp mul16                ; 0112h
-        jp cell_vram            ; 0115h
+v9_init: jp s0_init             ; 0100h (m2a) in FAR30 (msx/v9k/v9rset.asm): its callers (msx/v9k/v9boot.asm) run there
+jt_pic: jp v9_pic               ; 0103h
+jt_irq: jp v9_irq               ; 0106h
+v9_round: jp s0_round           ; 0109h (m2a) in FAR30 (v9b_isr)
+v9_stop: jp s0_stop             ; 010Ch (m2a) in FAR30
+jt_praw: jp put_raw             ; 010Fh (K3v) for the HUD's code in FAR30 (msx/v9k/v9hud.asm)
+jt_mul: jp mul16                ; 0112h
+jt_wadr: jp wadr                ; 0115h (m2a: cell_vram's before, now in msx/v9k/v9hud.asm)
+; (m2a) page 0's routines for the code moved into ROM banks: FAR30's set-up and cell_vram, FAR33's drawers
+jt_stld: jp st_load
+jt_wai: jp wadr_i
+jt_cam: jp cam_regs
+jt_car: jp obj_car
+jt_cq:  jp cols_queue
+jt_cw:  jp cols_write
+jt_scw: jp scroll_w
+jt_il:  jp set_il
+jt_sck: jp scn_check
+jt_sap: jp scn_apply
+jt_obe: jp ob_ent
+jt_stk: jp st_key
+jt_cew: jp ce_wait
+jt_cs:  jp cell_send
+jt_anc: jp anchor
+jt_er:  jp ent_rec
+        if (v9_init != r0_init) | (jt_pic != r0_pic) | (jt_irq != r0_irq) | (v9_round != r0_round) | (v9_stop != r0_stop)
+        error "msx/v9k/v9r.asm: the jump table off msx/v9k/v9rjt.inc"
+        endif
+        if (jt_praw != r0_putraw) | (jt_mul != r0_mul16) | (jt_wadr != r0_wadr) | (jt_stld != r0_stload) | (jt_wai != r0_wadri)
+        error "msx/v9k/v9r.asm: the jump table off msx/v9k/v9rjt.inc"
+        endif
+        if (jt_cam != r0_camregs) | (jt_car != r0_objcar) | (jt_cq != r0_colsq) | (jt_cw != r0_colsw) | (jt_scw != r0_scrollw)
+        error "msx/v9k/v9r.asm: the jump table off msx/v9k/v9rjt.inc"
+        endif
+        if (jt_il != r0_setil) | (jt_sck != r0_scnchk) | (jt_sap != r0_scnapp) | (jt_obe != r0_obent)
+        error "msx/v9k/v9r.asm: the jump table off msx/v9k/v9rjt.inc"
+        endif
+        if (jt_stk != r0_stkey) | (jt_cew != r0_cewait) | (jt_cs != r0_csend) | (jt_anc != r0_anchor)
+        error "msx/v9k/v9r.asm: the jump table off msx/v9k/v9rjt.inc"
+        endif
+        if (jt_er != r0_entrec) | ($ != R0_END)
+        error "msx/v9k/v9r.asm: the jump table off msx/v9k/v9rjt.inc"
+        endif
 
 ; --- the chip's access, K0's rules
 wadr:                           ; the VRAM write address A:DE (A = bits 18-16), the run whole (interrupts off)
@@ -83,201 +113,8 @@ wadr_i:                         ; the same, interrupts left as they are (the int
         out (V9_REG),a
         ret
 
-; --- set-up
-v9_init:                        ; power-on (interrupts off): P1, the palettes, map 1's patterns, the display off. (TM3B)
-        xor a                   ; The soft reset (P#7, at power-on only), P#F 0 and the nibble swap table come first, from
-        ld (rmph),a             ; msx/v9k/v9boot.asm vb_init (the renderer's room). (K4c) cell_send uploads the sprites'
-        call hy_zero            ; cells (no remap). (K4d) the crowds' counts from power-on
-        call v9_stop
-        ld hl,rg_p1
-        ld a,6
-        out (V9_SEL),a
-        ld bc,23*256+V9_REG
-        otir
-        ld a,(sh_8)
-        ld (cur8),a
-        ld a,HEAD
-        call map8
-        ld a,14                 ; (TM3B) the round's palette: 192 bytes from R#14 0 at once with the display off (rg_p1),
-        out (V9_SEL),a          ; as the reference game loads its palette at power-on (TM3A), not 3 bytes a line in the
-        xor a                   ; horizontal blanks (TM2A's bw_run)
-        out (V9_REG),a
-        ld hl,08000h+V9_PAL
-        ld bc,192*256+V9_PALP
-        otir
-        ld hl,08000h+V9_SW_BLANK        ; the swaps' runs into RAM (the interrupt maps no bank)
-        ld de,SWRAM
-        ld bc,V9_GLYPH-V9_SW_BLANK
-        ldir
-        ld a,V9C1_BANK
-        ld (cblob),a
-        if V9_NCBLOB > 1
-        ld a,V9C2_BANK
-        ld (cblob+1),a
-        endif
-        if V9_NCBLOB > 2
-        ld a,V9C3_BANK
-        ld (cblob+2),a
-        endif
-        if V9_NCBLOB > 3
-        ld a,V9C4_BANK          ; (K3p) the fourth blob (cells 1,536 on: K3o's flash put the car's cells there, unmapped)
-        ld (cblob+3),a
-        endif
-        if V9_NCBLOB > 4
-        error "msx/v9k/v9r.asm: more than 4 cell blobs"
-        endif
-        ld a,V9P_BANK+V9_FA_B   ; layer A's patterns at 00000h, B's at 40000h
-        ld bc,V9_FA_N
-        ld e,0
-        call blob_up
-        ld a,V9P_BANK+V9_BA_B
-        ld bc,V9_BA_N
-        ld e,4
-        call blob_up
-        call sat_hide
-        ld hl,lmmm_t            ; (K3f) LMMM's constant registers, then the store
-        ld de,CMDB
-        ld bc,21
-        ldir
-        call st_load
-        ld a,(cur8)
-        jp map8
-
-blob_up:                        ; A = the first bank, BC = the bytes, E = A18-16 (DE 0): whole banks at 8000h
-        push bc
-        push af
-        ld a,e
-        ld de,0
-        call wadr_i
-        pop af
-        pop bc
-bu1:    push af
-        push bc
-        call map8
-        pop bc
-        ld hl,08000h
-        ld a,b
-        cp 020h
-        jr c,bu_last
-        sub 020h
-        ld b,a
-        push bc
-        ld e,32
-bu2:    ld bc,V9_VRAM
-        otir
-        dec e
-        jr nz,bu2
-        pop bc
-        pop af
-        inc a
-        ld d,a
-        ld a,b
-        or c
-        ret z
-        ld a,d
-        jr bu1
-bu_last:
-        ld e,b
-        ld a,c
-        or a
-        jr z,bu4
-        ld b,c
-        ld c,V9_VRAM
-        otir
-bu4:    ld a,e
-        or a
-        jr z,bu6
-bu5:    ld bc,V9_VRAM
-        otir
-        dec e
-        jr nz,bu5
-bu6:    pop af
-        ret
-
-sat_hide:                       ; every sprite hidden (D, below the display)
-        ld hl,SATBUF
-        ld b,125
-sh1:    ld (hl),0E0h
-        inc hl
-        ld (hl),0
-        inc hl
-        ld (hl),0
-        inc hl
-        ld (hl),010h
-        inc hl
-        djnz sh1
-        xor a                   ; (K3i) every entry hidden: none to hide at the next table
-        ld (sat_top),a
-        ld a,3
-        ld de,0FE00h
-        call wadr_i
-        ld hl,SATBUF
-        ld bc,250*256+V9_VRAM   ; 2 x 250
-        otir
-        ld b,250
-        otir
-        ret
-
-v9_stop:                        ; (restart, interrupts off) the V9990's interrupts off, no picture waiting
-        ld a,9
-        out (V9_SEL),a
-        xor a
-        out (V9_REG),a
-        ld a,7
-        out (V9_INT),a
-        xor a
-        ld (v9_ready),a
-        ret
-
-v9_round:                       ; (isr_install, interrupts off; K3v: msx/v9k/v9boot.asm v9b_rclr cleared its state first) the round's first picture: the cache empty, the
-        ld a,(sh_8)
-        ld (cur8),a
-        call cam_regs
-        call obj_car            ; (K3p) the police car's band from the round's first frame (the street shown)
-        ld a,(car_nx)
-        ld (car_on),a
-        call ovf_round          ; (K4c) the scene's colours, no object in layer A
-        ld a,1                  ; (K3i) cols_queue runs whatever the camera
-        ld (cq_more),a
-        ld a,16                 ; every window column of both layers now (5 a pass)
-vr1:    push af
-        call cols_queue
-        call cols_write
-        pop af
-        dec a
-        jr nz,vr1
-        call sat_hide
-        ld hl,nxreg
-        call scroll_w
-        ld a,(cur8)
-        call map8
-        ld a,8                  ; (K3p) the display off until the round's first picture: the arcade shows black before
-        out (V9_SEL),a          ; it (MAME on the port's keys: ticks 0-1 black, the street from tick 2), where the
-        ld a,002h               ; V9990 showed the bare street for about 2.3 s (T13); the backdrop black meanwhile
-        out (V9_REG),a          ; (R#15: bank 1's entry 1, black in every band; bank 0's entry 0 is a grey)
-        ld (v9_r8),a            ; (TM3B) R#8 as written: v9_irq writes R#8 and R#15 only when they change
-        ld a,15
-        out (V9_SEL),a
-        ld a,17
-        out (V9_REG),a
-        ld (v9_r15),a           ; (TM1) R#15 kept in RAM: msx/v9k/v9boot.asm v9b_open reads no register back
-        ld a,V9_IL_BLK          ; (TM2A) the blank's line interrupt first
-        call set_il
-        ld a,12
-        out (V9_SEL),a
-        xor a
-        out (V9_REG),a          ; R#12 IX 0
-        ld a,7
-        out (V9_INT),a
-        ld a,9
-        out (V9_SEL),a
-        ld a,3
-        out (V9_REG),a          ; R#9: IEV and IEH
-        ret
-
-rg_p1:  db 05h,0,02h,0,0,0,0,1,0,0,0, V9_SCROLL_Y&255,V9_SCROLL_Y/256,0,0, V9_SCROLL_YB&255,V9_SCROLL_YB/256,0,0, 0Ch,0,0,0
-                                ; R#6-R#28: P1 (512 wide, 4 bits), the display off, sprites on, 512 KiB, the
-                                ; interrupts off, R#13 layer A bank 1 and B bank 0, the scrolls, R#25 the window 30000h
+; --- set-up: (m2a) v9_init, blob_up, sat_hide, v9_stop, v9_round and rg_p1 run from FAR30
+; (msx/v9k/v9rset.asm, included by msx/v9k/v9boot.asm): the jump table's 0100h, 0109h and 010Ch go there
 
 ; --- the camera: the scroll registers and the columns
 cam_regs:                       ; nxreg from cam_x: front x = cam_x + 256, back = 256 + cam_x / 4 (9 bits each)
@@ -1292,7 +1129,7 @@ cell_send:                      ; (tmpw) = cell id x 4 + flips, (dsth):DE = the 
         rr l                    ; HL = the id
         ld a,h                  ; blob = id / 512, bank = (id / 64) mod 8, offset (id mod 64) x 128
         rrca
-        and 7
+        and 0Fh                 ; (m2a) 16 blobs at most (cblob, msx/v9k/v9ram.inc)
         ld e,a
         ld d,0
         push hl
@@ -1413,39 +1250,7 @@ cu_n2:  pop bc
 
 lmmm_t: equ v9lmmm             ; (K3f) LMMM's constant registers; (F16) in the fixed code (msx/game.asm), this code's room
 
-cell_vram:
-        ld e,a
-        and 0Fh
-        add a,a
-        add a,a
-        add a,a
-        ld c,a
-        ld a,e
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0Fh
-        add a,a
-        add a,a
-        add a,a
-        ld d,a
-        ld e,c
-        ld hl,CELLBUF
-        ld b,16
-cv1:    push bc
-        ld a,3
-        call wadr
-        ld bc,8*256+V9_VRAM
-        otir
-        ld a,e
-        add a,128
-        ld e,a
-        jr nc,cv2
-        inc d
-cv2:    pop bc
-        djnz cv1
-        ret
+; (m2a) cell_vram: in msx/v9k/v9hud.asm (FAR30), its only caller's bank
 
 ; --- a picture record: HL = its number; its pieces placed from ax16, ay16
 pic_rec:
@@ -1794,28 +1599,8 @@ obj_boom:                       ; (K3f) the crates' explosion before ED-209 come
         dec a
         cp 6
         ret nc
-        push af
-        ld a,(VBM_YB)           ; (K3s) its page line + 256: the world's y that anchor takes (it was drawn 256 lines
-        ld l,a                  ; up, off the window: no explosion showed, the crates' nor the grenade's)
-        ld h,1
-        ld de,-V9_BM_DY
-        add hl,de
-        ex de,hl
-        ld hl,(VBM_X)
-        ld bc,WORLD_X0-V9_BM_DX
-        add hl,bc
-        call anchor
-        pop af                  ; its record: V9_EXPL_BASE + (f - 1) x 6 (kind 0, facing 0)
-        ld l,a
-        ld h,0
-        ld e,l
-        ld d,h
-        add hl,hl
-        add hl,de
-        add hl,hl
-        ld de,V9_EXPL_BASE
-        add hl,de
-        jp ent_rec
+        ld l,d3_boom & 0FFh     ; (m2a) its picture from FAR33 (msx/v9k/v9draw.asm d3_boom), out of page 0
+        jp d3_go
 
 obj_crates:                     ; (K3f) map 1's crates and pickups (msx/crates.asm cr_st, the pickup's blink as its cts1)
         ld a,(st_map)
@@ -1894,133 +1679,8 @@ ocr4:   pop de
 obj_ed: ld a,(ED_PH)            ; ED-209 (draw_2c): its smoke over its gun over its body
         or a
         ret z
-        ld hl,0                 ; (K3v) its hit's flash (draw_2c: every piece in palette 15 while +$2B): the green records,
-        ld a,(ED_FL)            ; V9_EDFL - V9_ED_BASE on (tools/v9k/mkv9game.py); (K3w) only in the hit's own tick, ex_fl 2
-        cp 2                    ; (msx/ed209.asm: ed_damage comes after ed_fight's decrement), as MAME's +$2B is 1 for one
-        jr nz,oe0               ; tick a hit (M17); 1, the tick after, drew a second green picture on 13 of 65 hits
-        ld hl,V9_EDFL-V9_ED_BASE
-oe0:    ld (edfo),hl
-        ld hl,(ED_X)
-        ld a,h
-        or l
-        ret z
-        ld a,(ED_F)
-        dec a
-        cp 8
-        ret nc
-        ld (blk_k),a
-        ld de,(ED_Y)
-        call anchor
-        ld a,(ED_SM)            ; (K3f) its smoke (+$43 1-4) at y + SMDY by its body frame, x its anchor's
-        dec a
-        cp 4
-        jr nc,oe_ns
-        add a,a
-        ld c,a
-        ld a,(ED_FACE)
-        and 1
-        add a,c
-        ld c,a
-        ld a,HEAD
-        call map8
-        ld a,(blk_k)
-        ld e,a
-        ld d,0
-        ld hl,08000h+V9_SMDY
-        add hl,de
-        ld a,(hl)
-        ld e,a
-        rla
-        sbc a,a
-        ld d,a
-        ld hl,(ay16)
-        push hl
-        add hl,de
-        ld (ay16),hl
-        ld l,c
-        ld h,0
-        ld de,V9_SM_BASE
-        add hl,de
-        ld de,(edfo)
-        add hl,de
-        call ent_rec
-        pop hl
-        ld (ay16),hl
-oe_ns:  ld a,(ED_GF)
-        dec a
-        cp 3
-        jr nc,oe_body
-        push af
-        ld a,HEAD
-        call map8
-        ld a,(blk_k)
-        add a,a
-        ld l,a
-        ld h,0
-        ld de,08000h+V9_EDGUN
-        add hl,de
-        ld c,(hl)               ; gx (facing right), gy
-        inc hl
-        ld b,(hl)
-        ld a,(ED_FACE)
-        and 1
-        jr z,oe1
-        ld a,c
-        neg
-        ld c,a
-oe1:    ld hl,(ax16)            ; the gun's anchor
-        push hl
-        ld a,c
-        ld e,a
-        rla
-        sbc a,a
-        ld d,a
-        add hl,de
-        ld (ax16),hl
-        ld hl,(ay16)
-        push hl
-        ld a,b
-        ld e,a
-        rla
-        sbc a,a
-        ld d,a
-        add hl,de
-        ld (ay16),hl
-        pop de
-        pop bc
-        pop af
-        push bc
-        push de
-        add a,a
-        ld l,a
-        ld a,(ED_FACE)
-        and 1
-        add a,l
-        ld l,a
-        ld h,0
-        ld de,V9_EDG_BASE
-        add hl,de
-        ld de,(edfo)
-        add hl,de
-        call ent_rec
-        pop hl
-        ld (ay16),hl
-        pop hl
-        ld (ax16),hl
-oe_body:
-        ld a,(blk_k)
-        add a,a
-        ld l,a
-        ld a,(ED_FACE)
-        and 1
-        add a,l
-        ld l,a
-        ld h,0
-        ld de,V9_ED_BASE
-        add hl,de
-        ld de,(edfo)
-        add hl,de
-        jp ent_rec
+        ld l,d3_ed & 0FFh     ; (m2a) its pieces from FAR33 (msx/v9k/v9draw.asm d3_ed), out of page 0
+        jp d3_go
 
 obj_bullets:                    ; the enemies' bullets (eb_tab: type, direction, x, y; task_14 $73A2): one cell each,
         ld ix,eb_tab            ; centred. (K3k) The picture by the direction +1 (0-15: proj_dirs' picture and flips,
@@ -2092,85 +1752,20 @@ obu_flash:                      ; (K3n) a bullet's muzzle flash (task_14's secon
         ld a,(ix+13)
         cp 2
         ret nc
-        inc a
-        ld b,a                  ; the steps back
-        push bc
-        ld a,(ix+9)
-        rla
-        sbc a,a
-        ld c,a                  ; vx's sign
-        ld d,(ix+2)
-        ld l,(ix+3)
-        ld h,(ix+4)
-obf1:   ld a,d
-        sub (ix+8)
-        ld d,a
-        ld a,l
-        sbc a,(ix+9)
-        ld l,a
-        ld a,h
-        sbc a,c
-        ld h,a
-        djnz obf1
-        pop bc
-        push hl                 ; the first place's x
-        ld a,(ix+11)
-        rla
-        sbc a,a
-        ld c,a
-        ld d,(ix+5)
-        ld l,(ix+6)
-        ld h,(ix+7)
-obf2:   ld a,d
-        sub (ix+10)
-        ld d,a
-        ld a,l
-        sbc a,(ix+11)
-        ld l,a
-        ld a,h
-        sbc a,c
-        ld h,a
-        djnz obf2
-        ex de,hl
-        pop hl
-        call anchor
-        ld l,(ix+1)
-        ld h,0
-        ld de,V9_EBF_BASE
-        add hl,de
-        jp ent_rec
+        ld l,d3_flash & 0FFh    ; (m2a) the flash (IX the bullet) from FAR33 (msx/v9k/v9draw.asm d3_flash)
+        jr d3_go
 
 obj_spark:                      ; (K3k) his punch's spark (player_spark $19260: one cell $167, palette 4, centred on
         ld a,(pk_vis)           ; punch_spark_at's place, in his list after his frame: in front of him; 4 ticks,
         or a                    ; msx/props.asm pk_tick)
         ret z
-        ld hl,(pk_x)
-        ld de,(pk_y)
-        bit 3,a                 ; (K3n) his shot spent by a hit (sk_put's CBh): one step on, where the arcade drew it
-        jr z,osk1               ; last (shot_vel3's whole parts by its code: within a pixel)
-        push de
-        push hl
-        ld a,(sk_c)
-        add a,a
-        add a,a
-        ld e,a
-        ld d,0
-        ld hl,shot_vel3+1
-        add hl,de
-        ld a,(hl)
-        inc hl
-        inc hl
-        ld c,(hl)
-        pop hl
-        call add_signed
-        ex (sp),hl
-        ld a,c
-        call add_signed
-        ex de,hl
-        pop hl
-osk1:   call anchor
-        ld hl,V9_EB_BASE+8
-        jp ent_rec
+        ld l,d3_spark & 0FFh    ; (m2a) its cell from FAR33 (msx/v9k/v9draw.asm d3_spark), out of page 0
+d3_go:  ld h,d3_stub >> 8       ; (m2a) L = the low byte of a FAR33 entry (msx/v9k/v9rjt.inc d3_*, one 256-byte page)
+        ld a,FAR33_BANK
+        jp fx_far
+        if ((d3_flash >> 8) != (d3_stub >> 8)) | ((d3_canvas >> 8) != (d3_stub >> 8))
+        error "msx/v9k/v9r.asm: d3_go takes FAR33's entries in one 256-byte page (msx/v9k/v9rjt.inc)"
+        endif
 
 obj_lmp:                        ; (K3t) map 1's traffic light (the user's item 14): the arcade's lamp ($07, obj_07 $8C0A,
         ld a,(st_map)           ; spawn record $DC48, trigger (815, 304)) toggles every 16 ticks from its spawn, lit on

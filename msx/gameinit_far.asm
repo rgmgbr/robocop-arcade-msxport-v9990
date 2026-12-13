@@ -635,7 +635,8 @@ fo_init:
         if (FIELD_LINES-96) | (FLD8_LINES-71)
         error "msx/gameinit_far.asm: the field's lines are tools/zxpics.py field's (the Makefile's 96 and 71)"
         endif
-        ld a,(fld_b)            ; (stage 1's, or maps 2-7's in object palette 10: msx/far4.asm x_map_set)
+        if V9K == 0             ; (m2a) the V9990 edition: FLD, FL27, FL28 stubs, x_zr_vram's
+        ld a,(fld_b)            ; K3g return) (stage 1's, or maps 2-7's in object palette 10: msx/far4.asm x_map_set)
         ld c,FV_HI
         ld hl,FV_LO
         ld de,FIELD_LINES
@@ -647,6 +648,7 @@ fo_init:
         ld hl,FLD8_Y*128-(FLD8_Y*128/16384)*16384
         ld de,FLD8_LINES
         call fo_atlas
+        endif
 foi_n:
         ld hl,fo_blk            ; the slots free, nothing drawn
         ld de,fo_blk+1

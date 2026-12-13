@@ -33,8 +33,10 @@ gcl1:
         ld (gn_s+2),a
         ld (gn_s+GS_LEN+1),a
         ld (gn_s+GS_LEN+2),a
-        ld a,(gn_b)             ; (stage 1's or maps 2-7's: msx/far4.asm x_map_set)
+        if V9K == 0             ; (m2a) the V9990 edition: GN, GN27 stubs, the lines read nothing,
+        ld a,(gn_b)             ; outi_b's V9K chain) (stage 1's or maps 2-7's: msx/far4.asm x_map_set)
         call map8
+        endif
         ld hl,08000h
         ld de,(GN_Y-GN_Y/128*128)*128
         ld b,16

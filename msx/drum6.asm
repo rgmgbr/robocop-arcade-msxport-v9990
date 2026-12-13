@@ -292,7 +292,8 @@ dfu_e:
         ret
 
 df_load:                        ; its facing's picture from the blob DF27 (8000h: $E's rows, then $F's) into page 2's
-        ld a,(sh_8)             ; lines 672-718, x 0-31 (VRAM 15000h on: R#14 5)
+        if V9K == 0             ; (m2a: the V9990 edition draws it from its own bank; DF27 a stub there, only its
+        ld a,(sh_8)             ; facing kept) lines 672-718, x 0-31 (VRAM 15000h on: R#14 5)
         push af
         ld a,DF27_BANK
         call map8
@@ -319,8 +320,13 @@ dfl2:
         pop hl
         pop bc
         djnz dfl2
+        endif
         ld a,(ix+DFL_F)
         ld (ix+DFL_PIC),a
+        if V9K == 0
         pop af
         jp map8
+        else
+        ret
+        endif
 

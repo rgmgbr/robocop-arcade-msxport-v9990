@@ -448,6 +448,7 @@ omf9:
         ret
 
 om_pal8:                        ; HL = an atlas line: lower for a palette-8 object (msx/fojob.asm fo_atl)
+        if V9K == 0             ; (m2a: a V9958 command's line; FL28 a stub in the V9990 edition)
         ld a,(fld8_b)
         or a
         ret z
@@ -463,6 +464,7 @@ om_pal8:                        ; HL = an atlas line: lower for a palette-8 obje
         ret nz
         ld de,FLD8_Y-FIELD_Y0
         add hl,de
+        endif
         ret
 
 ; --- a gunman's strip's copy (msx/fojob.asm ff_cp, fo_cb set, IX -> the strip): onto the shown page, its lines in

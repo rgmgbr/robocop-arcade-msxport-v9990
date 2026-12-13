@@ -54,10 +54,10 @@ v9_r8:     equ VARS9+47         ; (TM3B) R#8 as last written (v9_round 02h; v9b_
         if v9_r8 != v9_r15+1
         error "msx/v9k/v9ram.inc: v9_irq reaches v9_r15 as v9_r8 - 1"
         endif
-CU_NST:    equ 086Ch            ; (M1D) cell_up's V9_NSTORE operand (msx/v9k/v9r.asm checks it): msx/v9k/v9boot.asm sets 0 from a
+CU_NST:    equ 0721h            ; (M1D; m2a: 0721h) cell_up's V9_NSTORE operand (msx/v9k/v9r.asm checks it): msx/v9k/v9boot.asm sets 0 from a
                                ; new life's closing to its opening's end (the store's rows under C and D out): the CPU uploads
 V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
-cblob:     equ 3CA0h            ; (K3p) 4: the cell blobs' first banks (VARS9+34's 3 before: K3o's cells passed 1,536)
+                                ; (m2a) cblob: 38E0h (16 blobs), below VARS9: 3CA0h-3CA3h free
 car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
 car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
 car_ph:    equ 3CA6h            ; (K3p) 1: this frame's car band still to begin (the line interrupt at V9_CAR_IL)
@@ -70,8 +70,10 @@ lt_s:      equ 3CADh            ; (K3v) its block's first ring column in the bac
 lt_pat:    equ 3CAEh            ; (K3v) word: its block's first pattern
 edfo:      equ 3CB0h            ; (K3v) word: ED-209's records' offset (its hit's flash: the green ones)
 lmp_t0:    equ 3CA9h            ; (K3u) the picture's tick before the traffic light's lamp spawns (its trigger)
-        if CMDB+21 > cblob
-        error "msx/v9k/v9r.asm: cblob overlaps CMDB"
+RTXRAM:    equ 3CC0h            ; (m2a) 64: the round's texts' drawer's (step m2r; free until it comes)
+RTX_LEN:   equ 64
+        if (CMDB+21 > car_on) | (edfo+2 > RTXRAM) | (RTXRAM+RTX_LEN > LINECNT)
+        error "msx/v9k/v9ram.inc: CMDB, the car's and the light's bytes, edfo and RTXRAM overlap"
         endif
 v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
 pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
@@ -128,5 +130,10 @@ nobj:      equ VARS9+58         ; (K4c) the objects marked this picture (0FFh: t
         error "msx/v9k/v9ram.inc: HSAT passes REMAP2 (1E00h)"
         endif
 HUDP:      equ 38C0h            ; a HUD block's phase (its two pairs of slots alternate: the shown pair is never written)
+cblob:     equ 38E0h            ; (m2a) 16: the cell blobs' first banks (K3p's 4 at 3CA0h: up to V9_NCBLOB 16, below
+                                ; VARS9, so that it never reaches v9_wait as at VARS9+34; HUDP's clear writes 21)
+        if (HUDP+V9_NBLK+1 > cblob) | (cblob+16 > VARS9)
+        error "msx/v9k/v9ram.inc: cblob meets HUDP or VARS9"
+        endif
 
 HEAD:      equ V9H_BANK
