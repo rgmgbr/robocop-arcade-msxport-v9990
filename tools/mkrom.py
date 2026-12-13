@@ -124,7 +124,7 @@ def crates_inc(prefix: Path, out: Path, ground=None) -> None:
 
 ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py, the burst's first picture in its strip)
            "CP_CAB", "CAB_B",                         # (F8c: msx/crane.asm, tools/msxcrane.py: its first piece, its box's bottom)
-           "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0", "V9K", "CROWDS",         # the labels whose value 0 is meant (the check after the assembly)
+           "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0", "V9K", "D4_ON", "CROWDS",         # the labels whose value 0 is meant (the check after the assembly)
            "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
            "OPL_BAL", "OP_LVL", "OPL_UP",             # (LV1, FX1: msx/equ.inc: the OPL4's music at the chip's level; OPL_UP 0 with OPL_BAL 1)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
@@ -739,6 +739,10 @@ def main(argv: list[str]) -> int:
     if "--v9k" in argv:                         # (K3c) the turbo R + V9990 edition's test build: V9K in rom.inc
         argv.remove("--v9k")
         v9k = 1
+    d4 = 0                                      # (m2r) D4: a test ROM's start at round 2, after its intro, with the 2
+    if "--d4" in argv:                          # key held at START (D4_ON in rom.inc: 0 in the product, which is then
+        argv.remove("--d4")                     # byte-equal: msx/v9k/v9boot.asm v9b_fend)
+        d4 = 1
     blobs_end = []                              # (m2d) --blobend NAME=file: as --blobhi, placed after the maps' blobs, so
     while "--blobend" in argv:                  # that a later map's set moves no bank of the blobs before it
         i = argv.index("--blobend")
@@ -1277,6 +1281,7 @@ def main(argv: list[str]) -> int:
         f"INVULN:     equ {cheat['INVULN']}",
         f"LAB:        equ {lab}",
         f"V9K:        equ {v9k}",
+        f"D4_ON:      equ {d4}",
         f"MAGNETS:    equ {int(mag > 0)}",
         f"MG_SLIDE:   equ {int(mag == 2)}",
         f"PC_MAPS:    equ {sum(1 << n for n in pc_at)}",

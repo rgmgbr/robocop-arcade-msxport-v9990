@@ -113,6 +113,7 @@ restart:                        ; (A = cpu_r8 + 2 x the front's mode: 0 the attr
         call mapa
         ld a,b
         call rs_clr
+rs_det:                         ; (m2r) msx/v9k/v9flow.asm's restart into the next round (its clear's mode 2 there)
         ld a,FAR19_BANK          ; (the VDP's ID: msx/cold_far.asm x_vdp_detect, FAR4 since room r2)
         call mapa
         call vdp_det19
