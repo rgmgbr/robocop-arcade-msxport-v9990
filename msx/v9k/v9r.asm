@@ -19,6 +19,7 @@
 
         include "main_labels.inc"
         include "v9k.inc"
+        include "v9mt.inc"      ; (m2d) the map table's offsets and MP_N (tools/v9k/m2d/v9mt.py)
 
         include "v9ram.inc"     ; (K3v) the renderer's RAM and ports (shared with msx/v9k/v9hud.asm in FAR30)
                                 ; V9_TESTID (msx/equ.inc, K3r): the test ROM's number shown in the HUD (0: none)
@@ -201,8 +202,10 @@ cq_all:                         ; the window's columns not in the rings into COL
         ld (cqf),a
         ld hl,(camxw)           ; layer A: world columns x/8 - 1 to x/8 + 34
         ld ix,RING_F
+mp_fcn:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld bc,V9_FC_C0*256+V9_FC_N
         ld d,36
+mp_fcb:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld a,V9P_BANK+V9_FC_B
         call cq_layer
         ld a,080h
@@ -222,7 +225,9 @@ cq_all:                         ; the window's columns not in the rings into COL
         ld d,a
 cqa1:   ld hl,(tmpw)
         ld ix,RING_B
+mp_bcn:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld bc,V9_BC_C0*256+V9_BC_N
+mp_bcb:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld a,V9P_BANK+V9_BC_B
 cq_layer:                       ; HL = the layer's world x, IX = its ring, B = its first column, C = its columns,
         ld (recb),a             ; A = its first bank, D the columns walked from x/8 - 1 (F16; 36 the window's)
@@ -263,6 +268,7 @@ cq1:    ld a,l
         inc a
         ld (COLQ),a
         ld hl,COLQ+1
+mp_nr1:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,1+2*V9_NROWS
         inc b
         dec b
@@ -282,17 +288,22 @@ cq4:    ld a,(cqw)
         ld a,(cqd)
         ld b,0
         jr z,cq5
+mp_bci:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         add a,V9_BC_I0          ; (K3d) past 255 (layer B's columns from its 64th: V9_BC_I0 192), one bank on: K3c's
         jr nc,cq5               ; 8-bit index wrapped to the stream's first columns (v9check: layer B's tiles wrong from
+mp_cp1:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         add a,256-V9_COLS_PB    ; world column 96, back x 768)
         inc b
+mp_cp2:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
 cq5:    cp V9_COLS_PB
         jr c,cq6
+mp_cp3:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         sub V9_COLS_PB
         inc b
         jr cq5
 cq6:    ld l,a
         push bc
+mp_nr2:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,2*V9_NROWS
         call mul16
         pop bc
@@ -302,6 +313,7 @@ cq6:    ld l,a
         add a,b
         call map8
         pop de
+mp_nr3:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld bc,2*V9_NROWS
         ldir
 cq_have:
@@ -338,10 +350,13 @@ cw1:    push bc
         and 03Fh
         add a,a
         ld e,a
+mp_nta:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld d,V9_NT_A/256
         bit 7,c
         jr z,cw2
+mp_ntb:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld d,V9_NT_B/256
+mp_nr4:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
 cw2:    ld b,V9_NROWS
 cw3:    ld a,7
         call wadr_x
@@ -494,6 +509,7 @@ vq_h0:  dec a
         xor a
         ld (car_ph),a
         ld a,V9_BL_LT
+mp_swl:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld hl,SWRAM+V9_SW_MIDL-V9_SW_BLANK      ; (TM2A) its cameras' own runs: the light's colours first
         jr vq_m1
 vq_m0:  ld a,(car_on)           ; (K3p) the police car's band: its colours from line V9_CAR_IL to the bottom band's swap
@@ -502,6 +518,7 @@ vq_m0:  ld a,(car_on)           ; (K3p) the police car's band: its colours from 
         ld a,V9_BL_LOW          ; (line V9_BL_MID) the layers' colours back after the top band
         jr z,vq_m2
         ld a,V9_BL_CAR
+mp_swm:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
 vq_m2:  ld hl,SWRAM+V9_SW_MID-V9_SW_BLANK
 vq_m1:  call set_il             ; (HL kept)
         call bandw
@@ -515,6 +532,7 @@ vq_h2:  cp 3                    ; (TM2A) the next band, or the bottom band after
         ld (lt_ph),a
         ld a,V9_BL_LOW
         call set_il
+mp_swt:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld hl,SWRAM+V9_SW_LT-V9_SW_BLANK
         call bandw
         jr vq_v
@@ -525,9 +543,11 @@ vq_h4:  ld a,(car_ph)
         ld (car_ph),a
         ld a,V9_BL_LOW
         call set_il
+mp_swc:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld hl,SWRAM+V9_SW_CAR-V9_SW_BLANK       ; (K3t) layer A's two entries, then bank 0's 15 (tools/v9k/v9car.py)
         call bandw
         jr vq_v
+mp_swo:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
 vq_h3:  ld hl,SWRAM+V9_SW_LOW-V9_SW_BLANK      ; (line V9_BL_LOW) the bottom band's colours
         call bandw
 vq_v:   bit 0,b
@@ -969,6 +989,7 @@ so4:    pop hl
 cell_up:                        ; (K3f) A = the slot, (tmpw) = the key: the cell copied from the store into the slot by the
         ld c,a                  ; command engine (LMMM, CE 0 first; R#52 last); only while v9_ready is 0. A key past the
         ld hl,(tmpw)            ; store (V9_NSTORE on): the CPU's upload, as K3e's
+mp_nst:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,V9_NSTORE
         if $-2 != CU_NST
         error "msx/v9k/v9r.asm: cell_up's V9_NSTORE operand moved (msx/v9k/v9ram.inc CU_NST)"
@@ -1037,6 +1058,7 @@ st_key:                         ; HL = a key: (tmpw) = its cell id x 4 + flips (
         rlca
         rlca
         and 7
+mp_stk:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         add a,HEAD+V9_STK_B
         call map8
         ld a,h
@@ -1068,12 +1090,15 @@ st_line:                        ; (K3f) HL = a key: HL = its store line (rows of
         srl h
         rr l
         ld a,l
+mp_sr1:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         cp V9_ST_R1
         jr c,stl1
+mp_sr2:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         sub V9_ST_R1
         ld l,a
         ld de,1792
         jr stl2
+mp_sy1:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
 stl1:   ld de,V9_ST_Y1
 stl2:   ld h,0
         add hl,hl
@@ -1267,6 +1292,7 @@ pic_rec:
         rlca
         rlca
         and 7
+mp_idx:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         add a,HEAD+V9_INDEX_B
         call map8
         ld a,h
@@ -1278,6 +1304,7 @@ pic_rec:
         ld e,(hl)
         inc hl
         ld d,(hl)
+mp_rcb:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         add a,HEAD
         ld (recb),a
         ex de,hl                ; HL = the record (at 8000h in bank recb)
@@ -1360,6 +1387,7 @@ obj_robo:                       ; RoboCop: a whole body, or legs and torso (and 
 orb_on: ld hl,(rx)
         ld de,(ry)
         call anchor
+mp_hd1:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld a,HEAD
         call map8
         ld a,(r_left)
@@ -1382,6 +1410,7 @@ orb_on: ld hl,(rx)
         ld de,V9_BODYG
         jr nz,orb_g
         add hl,hl
+mp_bdy:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,08000h+V9_BODY
         jr orb_go
 orb_pose:
@@ -1423,6 +1452,7 @@ orb2:   ld a,(r_legs)
         ld de,V9_ROBOG
         jr nz,orb_g
         add hl,hl
+mp_rbo:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,08000h+V9_ROBO
 orb_go: add hl,de
         ld a,(hl)
@@ -1496,8 +1526,10 @@ os_vis: ld a,(ix+en_type-en_on)
         ld h,0
         add hl,hl
         add hl,hl
+mp_ety:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,08000h+V9_ETYPE
         add hl,de
+mp_hd2:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld a,HEAD
         call map8
         ld e,(hl)
@@ -1571,6 +1603,7 @@ ent_rec:                        ; HL = an ENTAB number: its record
         rrca
         rrca
         and 7
+mp_ent:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         add a,HEAD+V9_ENTAB_B
         call map8
         ld a,h

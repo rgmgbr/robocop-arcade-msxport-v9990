@@ -421,7 +421,7 @@ V9K_ROM ?= 1
 # --poison: build/rom/game_v9k*_poison.rom); tools/v9k/m2a/m2a_watch.tcl counts the maps of that bank on a course: the
 # proof that the V9990 path never reads a stub (0 maps). Without it the build is unchanged
 V9K_POISON ?=
-rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
+rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),$(BUILD)/v9k/ed1.bin) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
@@ -435,7 +435,7 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4
 		--blob ENE=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/enemies_spr.bin) \
 		--blob HUD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/hud.bin) \
 		--blob FLD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/field_z.bin) \
-		--blob ED=$(BUILD)/conv/ed209.bin \
+		--blob ED=$(if $(filter 1,$(V9K_ROM)),$(BUILD)/v9k/ed1.bin --blob V9H2=$(BUILD)/v9k/game2/lo7.bin,$(BUILD)/conv/ed209.bin) \
 		--blob BM=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/boom.bin) \
 		--blob GN=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/gren.bin) \
 		--blob BIKE=$(BUILD)/conv/bike.bin \
@@ -448,7 +448,7 @@ rom: msxlevel sprites enemies hud field ed209 boom gren bike mark music sfx opl4
 		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
 		$(if $(M27MAPS),--blobhi BS5=$(M27)/boss5.bin) $(if $(M6MAP),--blobhi B6A=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6c.bin)) \
 		$(if $(M7MAP),--blobhi ED7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ed25.bin) --blobhi M26=$(BUILD)/conv/miss26.bin --blobhi KD27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/kid.bin)) \
-		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm $(if $(filter 55,$(LAB)),--farx msx/probe5/p5.asm ,--far msx/v9k/v9draw.asm --far msx/v9k/v9flow.asm )--blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin))
+		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm $(if $(filter 55,$(LAB)),--farx msx/probe5/p5.asm ,--far msx/v9k/v9draw.asm --far msx/v9k/v9flow.asm )--blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin $(if $(wildcard $(BUILD)/v9k/game2/v9h.bin),--blobhi V9P2=$(BUILD)/v9k/game2/v9p.bin --blobhi V9C5=$(BUILD)/v9k/game2/v9c5.bin --blobhi V9C6=$(BUILD)/v9k/game2/v9c6.bin --blobhi V9C7=$(BUILD)/v9k/game2/v9c7.bin) --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin))
 
 # The whole port's ROM budget (tools/rombudget.py, docs/ROM_BUDGET.md): every stage's tiles and every
 # object type's frames from the arcade's data, priced at stage 1's conversions
@@ -1070,10 +1070,12 @@ V9STUBS := TITLE STORY BPP BPD FILM1 FILM2 BON END ED7 SM7 B6A B6C KD27 RBF TK27
 v9game: $(V9CAPSTAMP) $(if $(filter $(BUILD)/v9k/map1_%,$(V9MAP)),$(V9MAP)/v9win.stamp)
 	$(VPYTHON) -I tools/v9k/mkv9game.py "$(SET)" $(IMG)/maincpu.bin $(V9CAP) $(V9MAP) $(BUILD)/v9k/game
 	$(VPYTHON) -I tools/v9k/v9scenes.py $(V9MAP) $(BUILD)/v9k/game $(V9CAP) $(BUILD)/v9k/previews_k4c
-v9inc: v9game
+v9inc: v9game v9game2
 	@mkdir -p $(BUILD)/rom
+	$(VPYTHON) -I tools/v9k/m2d/v9mt.py $(BUILD)/v9k/game $(BUILD)/v9k/game2
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
+	cp $(BUILD)/v9k/game/v9mt.inc $(BUILD)/v9k/game/v9mtd.inc $(BUILD)/v9k/game/v9mts.inc $(BUILD)/rom/
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 
@@ -1131,3 +1133,6 @@ probe4:
 	cd $(BUILD)/probe4 && z80asm -o probe_ram.bin p4_ram.asm && z80asm -o probe.bin probe4.asm
 	$(PYTHON) -I tools/probe/mkprobe.py $(BUILD)/probe4 $(BUILD)/msx/ROBOCOP_V9990_PROBE4.ROM
 	cp msx/probe4/ROBOCOP_V9990_PROBE4.txt $(BUILD)/msx/
+
+# (m2d) map 2 on the V9990: its set (tools/v9k/m2d), the ED stub, and the map 2 steps' targets
+include tools/v9k/map2.mk
