@@ -102,7 +102,8 @@ OWN_NAME = [
                                                    #   [play] meets the van scene's names too)
     (r"H2_BLK|PS_X|h_rec2|tk_new", (2,), "play"),  # (m2h) map 2's second slot H, its passengers' marks, h_rec2, tk_new
                                                    #   (msx/ram.inc: MAPRAM's and XS_B2's free bytes on map 2)
-    (r"xs_loop2|xs_turn2|tk_now", (2, 3, 4, 5, 6, 7), "play"),  # (m2h) entries of the maps 2-7 overlay (msx/ramx.asm)
+    (r"xs_loop2|xs_turn2|tk_now|sm2x", (2, 3, 4, 5, 6, 7), "play"),  # (m2h) entries of the maps 2-7 overlay (msx/ramx.asm)
+    # (m2h2) sm2x: msx/shots.asm sm_m27 jumps to it on maps 2-7 only (after jr nz,sm_one, st_one 0)
     (r"clr_.*", MAPS, "clear"),
     (r"BP_.*", ("best",), "play"),                 # BEST PLAYERS (msx/far15.asm), in the map's RAM
     (r"FR_.*|STY_.*|TXT_BUF", ("front",), "play"),  # the front and the story (msx/far2.asm), in the map's RAM
@@ -168,6 +169,7 @@ GUARDED = {
     "h_step": _MAPS27 + "msx/enemies.asm eu2 calls it behind its type's maps 2-7 hook (call nz)",
     "xs_loop2": _MAPS27 + "(m2h) msx/enemies.asm eu_xs jumps to it on map 2 only (jr z,eux1 for map 1, jp nz,rp_tick for 3-7)",
     "xs_turn2": _MAPS27 + "(m2h) msx/enemies.asm xs_turn jumps to it on map 2 only (cp 2 / jr nz,xs_t1)",
+    "sm2x": _MAPS27 + "(m2h2) msx/shots.asm sm_m27 jumps to it on maps 2-7 only (map 1: jr nz,sm_one, st_one 1)",
     "PS_X": "map 2's (m2h): msx/game.asm xs_psp and xs_step run only from msx/ramx.asm's map 2 crowd loop",
     "qx_push": _MAPS27 + "msx/enemies.asm sp_l88 calls it behind the spawner's maps 2-7 test (call nz)",
     "qx_turn": _MAPS27 + "msx/enemies.asm sp_turn calls it on map 4's turn only (cp 5 / call nz)",

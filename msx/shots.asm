@@ -109,7 +109,11 @@ sm1:
         ld a,(st_one)
         or a
         jr nz,sm_one
+        if V9K                  ; (m2h2, b16) maps 2-7 through msx/ramx.asm x_sm2x, in ld l,(ix+2)'s 3 bytes (map 1 never
+sm_m27: jp sm2x                 ; runs them): map 2 the arcade's shot_offscreen as map 1's (FAR6 x_sm_two), maps 3-7
+        else                    ; the bounds below (x_sm2x runs ld l,(ix+2), then sm_m27 + 3)
         ld l,(ix+2)
+        endif
         ld h,(ix+3)
         ld de,(cam_x)
         or a

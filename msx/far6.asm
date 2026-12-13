@@ -26,8 +26,16 @@ j_ty_pts:    jp x_ty_pts        ; (score_add's end) its points
 j_ty_o1:     jp x_ty_o1         ; (o1_ai, map 2's rules) type $01's doorway and the van's riders
 j_ty_o1s:    jp x_ty_o1s        ; (en_spawn, type $01) its first action
 j_ty_o1k:    jp x_ty_o1k        ; (o1_ai's action 7) the kneel
+        if V9K
+j_sm_two6:   jp x_sm_two        ; (m2h2, b16: msx/ramx.asm x_sm2x) map 2's shots' bounds; F5x3's spare entry before
+        if j_sm_two6-sm_two6
+        error "msx/far6.asm: j_sm_two6 not at msx/ram.inc's sm_two6"
+        endif
+j_sd_tick6:  jp x_sd_tk2        ; (msx/ramx.asm's stubs: RAM2's cr_tick, cr_feed, cr_wallj in maps 2-7; m2h2: map 2's
+        else                    ; bike's second explosion first, msx/far6.asm x_sd_tk2)
 sd_spare6:   ds 3,0C9h          ; (F5x3) spare: the solids' set-up went to FAR19 (msx/sdinit_far.asm, sd_init19)
 j_sd_tick6:  jp x_sd_tick       ; (msx/ramx.asm's stubs: RAM2's cr_tick, cr_feed, cr_wallj in maps 2-7)
+        endif
 j_sd_feed6:  jp x_sd_feed
 j_sd_wallj6: jp x_sd_wallj
 j_sd_w2new6: jp x_sd_w2new      ; (shot_new, weapon 2, through msx/ramx.asm's stub) its shot and its cost
@@ -2269,5 +2277,132 @@ tk_hq:                          ; (tk_tick's end) A = h_on or h_rec2 (h_rec ORed
         ld a,(h_rec2)
         ld hl,h_on
         or (hl)
+        ret
+
+; --- (m2h2, b11 and T5-07) the motorcycle's kill on map 2 as map 1's (msx/bike2.asm x_ex7 and x7_two, K3o): the
+; arcade's three explosions at D, D + 2 and D + 11, the wheels with the third (MAME m2n: 1012, 1014, 1023). x7_two
+; makes the second in a free crowd slot of map 1 only (st_map 1, XS_B1); here, once a tick after the slots' steps
+; (cr_tick runs after en_update, msx/frame.asm), each first one (the street slot's or a crowd slot's) in x7_two's
+; state takes a free crowd slot of map 2 (XS_B2's 9, then XS_BB's 6) as the second, alone (en_act 3), its first
+; picture until the next tick: the state that x7_two leaves at the tick's end, whichever slot it took. The first
+; goes on as the third with the wheels at its end (x_ex7, en_dstep 1). Map 1 never runs FAR6's solids.
+x_sd_tk2:                       ; (j_sd_tick6) BC, DE, HL kept for x_sd_tick
+        ld a,(st_map)
+        cp 2
+        jp nz,x_sd_tick
+        push bc
+        push de
+        push hl
+        ld ix,sl_blk
+        call x7_one
+        ld ix,XS_B2
+        ld b,XS_N2
+        call x7_run
+        ld ix,XS_BB
+        ld b,XS_N2B
+        call x7_run
+        pop hl
+        pop de
+        pop bc
+        jp x_sd_tick
+x7_run:                         ; IX -> B crowd blocks: each looked at
+        push bc
+        call x7_one
+        pop bc
+        ld de,SL_LEN
+        add ix,de
+        djnz x7_run
+        ret
+x7_one:                         ; IX -> a block: the first explosion at the end of its picture 2's second tick, no
+        ld a,(ix+0)             ; second yet (x7_two's test: en_act 0, en_frame 2, en_anim 1 after its tick, en_dstep 0)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on)
+        cp 00Eh
+        ret nz
+        ld a,(ix+en_act-en_on)
+        or a
+        ret nz
+        ld a,(ix+en_frame-en_on)
+        cp 2
+        ret nz
+        ld a,(ix+en_anim-en_on)
+        dec a
+        ret nz
+        ld a,(ix+en_dstep-en_on)
+        or a
+        ret nz
+        ld hl,XS_B2
+        ld b,XS_N2
+        call tqm_f
+        jr z,x7o1
+        ld hl,XS_BB
+        ld b,XS_N2B
+        call tqm_f
+        ret nz
+x7o1:
+        push hl
+        pop iy
+        ld b,SL_LEN
+x7o2:
+        ld (hl),0
+        inc hl
+        djnz x7o2
+        ld (iy+0),1
+        ld (iy+en_type-en_on),00Eh
+        ld (iy+en_frame-en_on),1
+        ld (iy+en_anim-en_on),1
+        ld (iy+en_act-en_on),3  ; (alone: it ends after its own pictures)
+        ld l,(ix+en_svx-en_on)  ; its place: the base less 16, 20 (msx/bike2.asm x7_tab's second)
+        ld h,(ix+en_svx+1-en_on)
+        ld de,-16
+        add hl,de
+        ld (iy+en_x-en_on),l
+        ld (iy+en_x+1-en_on),h
+        ld l,(ix+en_fire-en_on)
+        ld h,(ix+en_fire+1-en_on)
+        ld de,-20
+        add hl,de
+        ld (iy+en_y-en_on),l
+        ld (iy+en_y+1-en_on),h
+        ld (ix+en_dstep-en_on),1
+        ld a,025h               ; (explosion_spawn's sound)
+        jp sfx
+
+; --- (m2h2, b16: W2-04) map 2's shots off the screen as map 1's (msx/shots.asm sm_one, K3n): the arcade's
+; shot_offscreen ($11376), (camera, camera + 304] on both axes, the camera (cam_x + 256, cam_y): weapon 2's shot is
+; freed at + 304, not + 263. IX -> a shot (msx/ramx.asm x_sm2x): C off (freed); NC NZ on; NC Z not map 2 (maps 3-7
+; keep their bounds: their own steps).
+x_sm_two:
+        ld a,(st_map)
+        cp 2
+        jr z,xsm1
+        xor a
+        ret
+xsm1:
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,-(WORLD_X0+1)
+        add hl,de
+        ld de,304
+        or a
+        sbc hl,de               ; (unsigned: the negatives too; C in the view)
+        ccf
+        ret c
+        ld l,(ix+5)
+        ld h,(ix+6)
+        ld de,(cam_y)
+        or a
+        sbc hl,de
+        dec hl                  ; (y - cam_y - 1, unsigned)
+        ld de,304
+        or a
+        sbc hl,de
+        ccf
+        ret c
+        or 1
         ret
         endif
