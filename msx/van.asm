@@ -174,7 +174,11 @@ x_vb_tick:
         dec l
         ld a,l
         ld (col_lo),a
-        ld a,(vbl_count)
+        if V9K                  ; (m2j4) the coin's seed: the logic's ticks at T (msx/equ.inc g_tick, mod 256), so that
+        ld a,(g_tick)           ; the van's path follows the play's ticks, never the pictures' rate (vbl_count). The
+        else                    ; arcade's coin, $FF8008 bit 0, sums its frame waits' idle turns and their count (REA
+        ld a,(vbl_count)        ; $17BA, $17E8, $1D534): its own ticks' spare time, no generator of its own, and none
+        endif                   ; that our pictures share
         or 1
         ld (VQ_RND),a
         ld (VQ_RND+1),a

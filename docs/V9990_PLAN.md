@@ -7272,3 +7272,106 @@ Step m2j3 (branch m2j3 from main's 0a806d9; report build/archive/m2j3/m2j3.md). 
   - stublint's GENERATED takes sclr.inc: m2i's, m2i3's and m2j2's generated includes.
 - **Open, in order:** the black before READY? (+25: the keys under T, the restart; m2t, after m2pf's measure); round 2's
   first seconds (m2pf); the death's closing set-up (about 23-27 VBLs before its $30, M1D's, unchanged here).
+
+
+## M2J4 (2026-12-13): map 2: RoboCop's colours (the pictures' model), the solids' flash, m2k_caps taught, the van's coin; no test ROM
+
+Step m2j4 (branch m2j4 from main's f300c79; report build/archive/m2j4/m2j4.md). Product ROM `make rom TAG=44`
+2cf3c5457b75701884e3ab132c18d86bbf1c040b09f0f48515b5061481c82ca9, not sent.
+
+- **V [M2J4] RoboCop's feet on the screen are grey, as MAME's.** The red, magenta and cyan of m2j3's pictures
+  (m2j3_vs_t01840.png, m2j3_vs_t02340.png) are the pictures' model. A dump's bands hold the palette at the next
+  interrupt's entry, and tools/v9990screen.py draws each band from its first line, so the bottom band shows all 13 of
+  LOW's writes (stretch F: RoboCop's bank-2 pens among them) from line 183. The writes' times (tools/v9k/m2j4/
+  m2j4_lab.tcl: a watchpoint on port 61h from the frame's VI entry, R#14 with each byte) put HI 183's 13 writes at line
+  positions 183.90-195.89, one a line in each line's blank (in force 184-196), HI 32's bank-2 restores (2:2-2:15) at
+  32.93-45.85 and HI 227's in the blank. openMSX applies a palette write where the beam is; drawn so
+  (tools/v9k/m2j4/m2j4_raster.py) the feet are grey at t01840 and t02340. Seen on every build since LOW's stretch F
+  (4a1214b1, 675cd154, b03cf070 and this one), both machines: 33-35 dumps a course with a character's pen off on lines
+  183 and down in the bands' model, 0 in the true raster. The magenta TIME and score at the top of m2j3's pictures are
+  the same model's (the top band switched at 32 where the screen restores bank 2 one entry a line to 46).
+- **V [M2J4] the sweep** (tools/v9k/m2j4/m2j4_vsmame.py: every character in the arena against MAME m2n's pixels at the
+  same tick; a fault is a colour of 4 px or more farther than 56 from all of MAME's sprite colours at that tick, palette
+  15 always allowed; a suspect is a matched character's colour of 12 px or more where MAME shows mostly another), 58
+  dumps a course from MAME 1200 to 2340: true raster 0 faults on 4a1214b1, 675cd154, b03cf070 (CLR and CLS) and the
+  final build (CLR and CLS: 408 characters, 178 matched, 71,894 px); one suspect a course, t01600, the window gunman's
+  flash cell (pen 1:5 (181,189,189) where MAME shows (230,230,230), 26 px: m2f's bank-1 fit). The bands' model, as the
+  positive control: 62-71 faults in 33-35 dumps a course (RoboCop's feet: (230,16,107), (90,230,206), (230,74,206)).
+- **V [M2J4] m2k_caps** (tools/v9k/m2k/m2k_caps.py): --raster (the dump's true raster from PREFIX.v9pw, and the (line,
+  entry) pairs where its own model differs: 6,293-6,297 on 58 dumps, all at the top, HI 32's one-a-line restores of bank
+  2 against the model's switch at 32, no pixel shown differently), --mamepx (the sweep's verdicts beside its own), bank
+  0 in stretch F from Way A's switch: d2s's B0_L5 (B0_flash_L5 while the van flashes) when R#22 bit 0 is set or, with
+  the course's m2j3.txt, from VV_PH 8's first tick + 2 (the door's steps show layer B's first half: R#22 bit 0 clear,
+  B0_L5 still in force; t01700 on the final build). On the final build: 0 character, 0 HUD, 0 band and 0 scenery pixels
+  differ on 58 arena dumps a machine. On lane g (the m2clear course with m2k_hooks, 191 dumps every 20 ticks and at the
+  switches, the same play as the lab's: equal hit, event, key and ED logs; W/m2j4_runs/f/g): HUD 0, the car 7,964 px
+  with 0 differing; character pixels 141 at p01540 (the next item); band entries only in the cut frames (st2 and cut1 at
+  467, st3 at 685, cut3 at 1099; b03cf070's lane the same entries at 468, 685 and 1099), where a scene's new bank 0
+  waits for the picture that shows it (m2k3, m2k4); 35 scenery px in st3_0 and st3_1, the old picture's top rows at Y
+  scroll 29 in their own bank 0 (b03cf070's dump caught scroll 33), above the window at st3_2 (scroll 36, the new bank
+  0).
+- **V [M2J4] the solids' flash** (FAR33 ds_sol's dso_ent, +29 B): while m3_flt is not 0, solid m3_fli - 1 is drawn with
+  G_ON 1, so page 0's put_s2 draws its bank-1 and bank-3 pieces through d3_green's copies in bank 2's greens (2:7, 2:8,
+  2:12; GMAP1, GMAP3), as m2i's hit flash and m2j3's crew. Beside MAME m2s and m2s2 (m2n's walk, snapshots at the
+  ticks): a bar's hit green in two pictures (339-340 and 806-807, MAME's the same), a crate's break in one (683, 686,
+  365), the bar's last hit in none (355: it goes at once, as in MAME). The bar shows two greens, (0,230,0) and
+  (0,148,0), where MAME shows (0,208,0) and (0,142,0); the crate one, (0,197,0), where MAME shows four, (0,159,0) to
+  (0,208,0) (GMAP3 maps bank 3's entries by palettes 8 and 12's votes; the crate's palette 6 pens merge into entries 1,
+  5, 10 and 11).
+- **V [M2J4] the hit flash under the top HUD (found by lane g, open):** on map 2 the blank writes bank 2's 1-15 with the
+  top group's colours (tools/v9k/m2d/mkv9map2.py: map 1's top group in bank 2, m2k) and HI 32 puts back 2-15 one a line,
+  so the flash's greens 2:7, 2:8 and 2:12 hold the HUD's colours down to lines 38, 39 and 43. The m2clear course shows a
+  $09 in its hit flash at 1540 (en_flash 1) on window lines 21-68: on the true raster (the lab's writes of the same
+  course) 280 of its green copy's pixels on lines 21-42 show (11,11,11) 122, (28,2,7) 92 and (11,0,0) 66, where the
+  arcade draws palette 15's greens (build/archive/m2j4/m2j4_topflash_p01540_4x.png: MAME t01540 | the bands' model | the
+  true raster). MAME m2n and m2q never draw palettes 0, 7 or 15 on window lines 0-42 (palette 15's highest cell at
+  window line 48), so m2f's lists (bank 2 free on the top band in every stretch) hold for the arcade's two runs; d2s's
+  inference foresaw this case ("another play could draw a pen they never drew on a band"). Since m2i's green copies, on
+  every build; this course shows it since the van's seed (none in b03cf070's lane's dumps). Map 1's top group is in
+  banks 0 and 1 (its blank's runs (0, 4) and (1, 14), mkv9map2.py), not in its flash's bank 3.
+- **V [M2J4] seen beside the flash, the same on b03cf070:** the break's explosion is drawn under its solid (d3_scl2 puts
+  ds_sol's entries before list 4's: the lower SAT entry wins), so MAME's first frame over the green crate (683, 357)
+  shows only at its top edge; no spark at a shot's hit on a bar (MAME 340-341, 807-809).
+- **V [M2J4] the van's coin:** the arcade's is $FF8008 bit 0 (obj_0c_flip $1D534: the velocity negated when ($FFB76C &
+  $2F) = 0 and $FF8008 is even); $FF8008 gets +1 each 50-cycle turn of the frame waits (wait_vbl1 $17BA, wait_vbl2
+  $17E8) and + $FF800A (their count) at each wait's end: the arcade's own spare time, no generator of its own.
+  msx/van.asm seeds its LFSR from g_tick (the logic's ticks, mod 256) at T on the V9990, not from vbl_count. The courses
+  (m2c_ana): GT and ST give the same van (seed 181 on both, vbl_count 171 and 169): D 1685, S 1740, C 2084 (MAME 1644,
+  1724, 2082); b03cf070 (vbl_count's seed): D 1687, S 1766, C 2109. The seed-only build (0820462360c8a563, no flash)
+  gives the same events as the final. D to S: 55 ticks (MAME 80, b03cf070 79); the van stops at the same place. 0 held,
+  none lost, both machines; the passengers 16 ticks after MAME's (b03cf070 42).
+- **V [M2J4] map 1 at zero cost:** zcost against main_logs/zc_new13: banks 34 and 59 differ; FAR33's 2,591 B all in
+  class m2k3; FAR8's 2 B are the seed's operand in x_vb_tick (A068h). TLC equal (plays 1 and 2), TLE play 1 equal (6,026
+  frames; play 2 is on map 2: its logic equal to b03cf070's on all 2,405 ticks), KRGF equal to map 1's clear (138.3 s;
+  against b03cf070 to 151.3 s, on map 2), I and IS 0 logs differ, against W/m2j2_runs/m1. Run counts: ds_sol, dso_bar,
+  dso3, dso_rec, dso_ent, ds_df, d3_green, d3_scl2, vv_spr, x_vb_tick and vn_coin 0 before map 1's clear in all seven
+  courses; thousands after it in the four that reach map 2 (the positive control). TLC and the idle courses never map
+  banks 16-21 or 34. The poison build: one map of bank 255 a course (AF06h in bank 42), the guard's 254 none.
+- **V [M2J4] checks:** `make rom TAG=44` and `make test` (206 OK, 16 skipped) in one run; no far bank over 8,192 B; 255
+  of 256 banks hold data; banklint, ramlint --m6 --m7, renderlint (and its self-test) and stublint pass; v9_miss 0;
+  v9quiet: the same writers as b03cf070's, no new one. m2k4_sw (W/m2j4_runs/f/sw_g.log, sw_gb.log): switch 2 marked held
+  on the final build (8.98 frames against its neighbours' most 7.35), not on b03cf070 (8.56 against 8.98) or m2j3's
+  (8.34 against 8.84). The switch picture carries 3 ticks on all three (2.99, 2.85 and 2.78 frames a tick); its
+  neighbours carry 3 a picture here and 4 on b03cf070, as the pictures fall against the logic's ticks (ticks 0-1275
+  reached within -0.11 to +0.02 s of b03cf070's). By frames a tick, switch 1 exceeds its neighbours on every build
+  (5.74-5.78 against 2.3-3.5) and switch 4 here and on b03cf070.
+- **I [M2J4]:** that openMSX's per-write palette timing matches the real V9990 for a write in a line's blank (the
+  datasheet puts palette writes in force at once; HI 183's writes are timed to each line's blank by msx/v9k/v9r.asm
+  bandw); that the g_tick seed's 181 is a value the arcade could give (its coin has no fixed sequence to match).
+- **Decisions [M2J4] (the user's delegation, map 1's precedent):**
+  - The feet: no game change; the picture tools and the checker draw the true raster (precedent: "verify the verifier",
+    m2k3's TM2A rule that a write is in force where the beam is).
+  - The sweep's rule: foreign colours are faults, a wrong colour where MAME shows another is a suspect to look at,
+    palette 15 always allowed (precedent: m2i's flash, whose ticks follow the course's play).
+  - Item 3: bank 0 from Way A's switch by R#22 bit 0 and VV_PH (precedent: m2j2's switch at T + 59).
+  - The flash through G_ON's copies (precedent: m2i's hit flash by remap, m2j3's crew); the crate's one green kept, a
+    known difference (precedent: m2f's fit, "the colours nearest within the banks").
+  - The explosion's order and the bar's spark: not changed here, to later steps (precedent: "fix only what was
+    reported", a step's scope).
+  - The coin: the logic's ticks, not the frames (precedent: the port's logic by the arcade's ticks, TIME = 29 ticks a
+    second; m2h3's note). The gunman's flash pen (t01600, 26 px): m2f's fit, not changed.
+  - The hit flash under the top HUD: recorded, not fixed here (the fix moves the top group's or the flash's entries:
+    D2's banks and the HUD's swaps, outside this step's files; precedent: the brief's "finish what holds, list the rest
+    as open", and map 1's flash kept out of the top band's banks as the target).
+  - m2k4_sw's held verdict at switch 2: the ticks' grouping, not a slower switch (b03cf070 first, as the brief says; the
+    switch picture's frames a tick within 0.14 of b03cf070's).

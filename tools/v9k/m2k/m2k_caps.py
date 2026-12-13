@@ -41,6 +41,21 @@ of its cells) are checked against the car's bank 3 (car_pixels, car_pixels_diffe
 before (a character's bank-3 pixel in a swapped entry below the car band would differ).
 Pictures OUT/m2k_NAME.png: MAME m2n's nearest frame | the V9990's picture | the differences (red: a character's
 pixel, yellow: the HUD's, cyan: the scenery's).
+(m2j4) --raster: a dump with PREFIX.v9pw (tools/v9k/m2j4/m2j4_lab.tcl: the frame's palette writes and their times) is
+checked and pictured on its true raster (tools/v9k/m2j4/m2j4_raster.py: each write in force from the line after the
+beam's), not on this file's model of the bands; the model's line palettes are counted against the raster's
+(model_vs_raster: the (line, entry) pairs that differ; 0 where the model holds). The dump's bands as rg_dump9 writes
+them hold each band's palette at the next interrupt, after all of its run's writes: tools/v9990screen.py's pictures
+showed RoboCop's feet in the bottom HUD's colours where LOW writes them one a line (m2j3_vs_t02340.png).
+(m2j4) --mamepx: a dump with a MAME tick (its m2k_dumps.txt line's "mame M", or a name ending in tNNNNN: m2j3_lab's
+dumps) has its characters checked against MAME's pixels at that tick (tools/v9k/m2j4/m2j4_vsmame.py: a foreign colour,
+none of MAME's sprite colours near it, is a fault in red; a matched character's colour where MAME shows another is a
+suspect, for a look at the picture). Not our own palette's choice: the fit's colours stand in for MAME's only here.
+(m2j4) The van's arena (item 3): from Way A's switch at T + 59 (layer B's Y + 256, R#22 bit 0, with s >= 1280) bank 0
+is d2s's B0_L5 (arena.npz: msx/v9k/v9van.asm's scene record), entries 9-15 B0_flash_L5's while the van flashes. The
+door's steps show layer B's first half (VV_DH: R#22 bit 0 clear) with B0_L5 still in force, so with DUMPDIR/m2j3.txt
+(tools/v9k/m2j3/m2j3_lab.tcl's "P n v" lines, VV_PH) a dump from VV_PH 8's first tick + 2 on takes B0_L5 whatever R#22
+holds. Without m2j3.txt, R#22 bit 0 alone: a dump on a door's step then shows bank 0 and the scenery as differing.
 """
 import json
 import sys
@@ -55,6 +70,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import v9990screen as V  # noqa: E402
 sys.path.insert(0, str(HERE.parent / "m2i"))
 import m2i_objchk as OC  # noqa: E402
+sys.path.insert(0, str(HERE.parent / "m2j4"))
+import m2j4_raster as TR  # noqa: E402
 
 CUTS = (512, 768, 1144)
 TOP, MID, LOW = 27, 183, 212
@@ -198,6 +215,9 @@ def main(argv):
                   for c in car["cells"] for fx in (1, -1) for fy in (1, -1)}
         car_lt = {np.ascontiguousarray(car["cells"][i][::fy or 1, ::fx or 1]).astype(np.uint8).tobytes(): int(k[0])
                   for i, k in enumerate(car["keys"]) if k[1] != 5 for fx in (1, -1) for fy in (1, -1)}
+    raster = "--raster" in argv                         # (m2j4) the frame's true raster from PREFIX.v9pw
+    mamepx = "--mamepx" in argv                         # (m2j4) the characters against MAME's pixels at the dump's tick
+    argv = [a for a in argv if a not in ("--raster", "--mamepx")]
     pics = argv[argv.index("--pics") + 1:] if "--pics" in argv else None
     out.mkdir(parents=True, exist_ok=True)
     fit = np.load(m2f / "fit.npz")["banks"].astype(np.int64) & 0x1F
@@ -206,6 +226,11 @@ def main(argv):
         omame, bank_of = OC.Mame(v9k / "mame2" / mrun), np.load(m2f / "fit.npz")["bank_of"]
         ores = {}
     banks_c = np.load(d2s / "bank0.npz")["banks_c"].astype(np.int64)
+    arena = np.load(d2s / "arena.npz")                  # (m2j4) the van's arena: bank 0 from Way A's switch at T + 59
+    b0_l5, b0_fl = arena["B0_L5"].astype(np.int64), arena["B0_flash_L5"].astype(np.int64)
+    if mamepx:
+        import m2j4_vsmame as VM
+        mcols = VM.MameCols(v9k / "mame2" / mrun)
     tab = np.load(v9k / "map2" / "window.npz")["tab_m2n"]
     snaps = sorted(int(p.stem[1:]) for p in (v9k / "mame2" / "m2n" / "snap").glob("t*.png"))
     # map 1's HUD colours from its own dump
@@ -226,6 +251,11 @@ def main(argv):
     m1idx = {32 + p: p for p in range(4, 16)}                  # map 2's top group (bank 2) as map 1's glyph pens
     m1idx.update({34: 30, 35: 31})
     lines = [ln.split() for ln in (ddir / "m2k_dumps.txt").read_text().splitlines()]
+    sw_tick = None                                      # (m2j4) Way A's switch: VV_PH 8's first tick (m2j3_lab's P lines)
+    if (ddir / "m2j3.txt").exists():
+        sw = [int(w[1]) for w in (ln.split() for ln in (ddir / "m2j3.txt").read_text().splitlines())
+              if len(w) == 3 and w[0] == "P" and int(w[2]) >= 8 and int(w[1]) > 0]
+        sw_tick = min(sw) if sw else None
     meta = {w[1]: w for w in lines if w[0] == "dump"}
     names = list(meta)
     if pics is None:
@@ -239,6 +269,14 @@ def main(argv):
         key_s = camxw + camyw - 548
         scene = sum(1 for c in CUTS if key_s >= c)
         d = V.load(str(ddir / name))
+        pw = Path(str(ddir / name) + ".v9pw")
+        tb = TR.true_bands(ddir / name) if raster and pw.exists() else None
+        # (m2j4) the arena's bank 0 (item 3): from Way A's switch (layer B's Y + 256: R#22 bit 0, in stretch F) d2s's
+        # B0_L5 (msx/v9k/v9van.asm), its entries 9-15 B0_flash_L5's while the van flashes (vn_fl); before it L5c's
+        b0exp, b0kind = banks_c[scene], "scene"
+        if key_s >= 1280 and (d.regs[22] & 1 or (sw_tick is not None and int(f["n"]) >= sw_tick + 2)):
+            play = pal64(d.pal)
+            b0exp, b0kind = (b0_fl, "B0_flash_L5") if (play[9:16] == b0_fl[9:16]).all() else (b0_l5, "B0_L5")
         bands = fixed_bands(d)
         st = None
         if low is not None:
@@ -249,7 +287,7 @@ def main(argv):
         car_on = car is not None and any(b0 == CARL for b0, _ in bands)      # (m2i3) the car band ran (MID -> CARL)
         exp, exps = {}, {}
         for b0, _ in bands:
-            e = np.concatenate([banks_c[scene], fit[1], fit[2], fit[3]])
+            e = np.concatenate([b0exp, fit[1], fit[2], fit[3]])
             if car_on and b0 >= CARL:                   # its swapped entries from the car band to the blank
                 for ce in car_sw:
                     e[48 + ce] = car_b3[ce]
@@ -265,7 +303,19 @@ def main(argv):
                         e[16 * b + ee] = c
             exp[b0] = e
         r = {"tick": int(w[3]), "camxw": camxw, "camyw": camyw, "s": key_s, "scene": scene, "low_stretch": st,
-             "types": sorted({t.split(":")[0] for t in w[w.index("slots") + 1:]})}
+             "bank0": b0kind, "types": sorted({t.split(":")[0] for t in w[w.index("slots") + 1:]})}
+        tot.setdefault("bank0", {})
+        tot["bank0"][b0kind] = tot["bank0"].get(b0kind, 0) + 1
+        if tb is not None:                              # (m2j4) the model's lines against the true raster's
+            tlp = line_pals(tb)
+            mis = [(y, i // 16, i % 16) for y in range(LOW) for i in range(64)
+                   if i % 16 and (lp[y][i] != tlp[y][i]).any()]
+            r["model_vs_raster"] = len(mis)
+            if mis:
+                r["model_vs_raster_first"] = mis[:8]
+            tot["model_vs_raster"] = tot.get("model_vs_raster", 0) + len(mis)
+            tot["raster_dumps"] = tot.get("raster_dumps", 0) + 1
+            lp = tlp
         bad = {}
         for b0, p in bands:
             dif = [(i // 16, i % 16) for i in range(64) if i % 16 and (pal64(p)[i] != exp[b0][i]).any()]
@@ -273,7 +323,7 @@ def main(argv):
             for bk in {x[0] for x in dif}:
                 tot["band"][f"{band_of(b0)} bank {bk}"] = tot["band"].get(f"{band_of(b0)} bank {bk}", 0) + 1
         r["band_entries_differing"] = {str(k): v for k, v in bad.items() if v}
-        pic = render(d, bands)
+        pic = render(d, tb if tb is not None else bands)
         tags = sprite_tags(d)
         vars_ = [int(x) for x in (ddir / (name + ".v9vars")).read_text().split()]
         hud_n = vars_[0x36]
@@ -316,7 +366,7 @@ def main(argv):
             if sn >= hud_n:
                 nchar += 1
                 sbanks[bank] = sbanks.get(bank, 0) + 1
-                want = banks_c[scene][pen] if bank == 0 else fit[bank][pen]
+                want = b0exp[pen] if bank == 0 else fit[bank][pen]
                 if (shown != want).any():
                     k = f"{band_of(y)} bank {bank}"
                     cbad[k] = cbad.get(k, 0) + 1
@@ -332,6 +382,27 @@ def main(argv):
                     k = f"{band_of(y)} bank {bank} pen {pen}"
                     hbad[k] = hbad.get(k, 0) + 1
                     mask[y, x] = 2
+        mt = int(f["mame"]) if "mame" in f else (int(name[-5:]) if name[-6:-5] == "t" and name[-5:].isdigit() else None)
+        if mamepx and mt is not None and (v9k / "mame2" / mrun / "snap" / f"t{mt:05d}.png").exists():
+            m8 = np.asarray(Image.open(v9k / "mame2" / mrun / "snap" / f"t{mt:05d}.png").convert("RGB")
+                            .crop((0, 28, 256, 240)), dtype=np.int64)
+            mc_, _ = mcols.colours(mt)
+            vr = VM.compare(VM.rgb8(pic)[:LOW], m8, tags, d, hud_n, mc_)
+            r["mame_px"] = {"tick": mt, "characters": len(vr), "matched": sum(1 for x in vr if x.get("matched")),
+                            "faults": [dict(f_, entries=x["entries"]) for x in vr for f_ in x["faults"]],
+                            "suspects": [dict(f_, entries=x["entries"]) for x in vr for f_ in x.get("suspects", [])]}
+            tm_ = tot.setdefault("mame_px", {"dumps": 0, "characters": 0, "matched": 0, "faults": 0, "fault_pixels": 0,
+                                             "suspects": 0, "suspect_pixels": 0})
+            tm_["dumps"] += 1
+            tm_["characters"] += len(vr)
+            tm_["matched"] += r["mame_px"]["matched"]
+            tm_["faults"] += len(r["mame_px"]["faults"])
+            tm_["fault_pixels"] += sum(f_["pixels"] for f_ in r["mame_px"]["faults"])
+            tm_["suspects"] += len(r["mame_px"]["suspects"])
+            tm_["suspect_pixels"] += sum(f_["pixels"] for f_ in r["mame_px"]["suspects"])
+            for x in vr:
+                for (yy, xx) in x["fault_px"]:
+                    mask[yy, xx] = 1
         for k, v in cbad.items():
             tot["char"][k] = tot["char"].get(k, 0) + v
         for k, v in hbad.items():

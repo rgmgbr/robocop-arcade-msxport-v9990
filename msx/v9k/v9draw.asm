@@ -1734,6 +1734,7 @@ ds_df:  ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         ld a,(ix+DFL_F)
         and 1
         add a,00Eh
+        ld c,0FEh               ; (m2j4) not a solid's index: never in the flash (dso_ent)
         jr dso_rec
 
 dso_all:                        ; HL = dso_bar or dso_one: called for each object (IX -> it, C its index)
@@ -1780,7 +1781,7 @@ dso_bar:                        ; IX -> a bar, C its index: $11 in its frame (it
         add hl,hl               ; (f - 1) x 6: kind 0, facing 0
         ld de,M2_T11
         add hl,de
-        jp r0_entrec
+        jp dso_ent              ; (m2j4) green in its hit's flash
 
 dso_one:                        ; IX -> a crate, a drum or a pickup, C its index: its marker, then itself
         ld a,(ix+SO_KIND)
@@ -1801,16 +1802,31 @@ dso2:   call dso_st
         jr z,dso3
         call dso_blk
         ret nz
-dso3:   call dso_xy
+dso3:   push bc                 ; (m2j4) C, its index, for dso_ent
+        call dso_xy
+        pop bc
         ret c
         ld a,(ix+SO_TYPE)
         and 15
-dso_rec:                        ; A = a solid type: its record at the anchor
+dso_rec:                        ; A = a solid type, C its index: its record at the anchor
         ld l,a
         ld h,0
         ld de,M2_SOL
         add hl,de
-        jp r0_entrec
+dso_ent:                        ; (m2j4) HL = a solid's record, C = its index: the record, green while it is the solid in
+        ld a,(m3_flt)           ; its hit flash (msx/far6.asm m3_brk, m3_bfl: m3_fli its index + 1, m3_flt the pictures
+        or a                    ; left, 1 on a crate's break tick, 2 on a bar's hit): the arcade's palette 15 (solid_draw
+        jp z,r0_entrec          ; $19FAE's $F000 word while +$11), as G_ON's copies make it (page 0's put_s2, d3_green:
+        ld a,(m3_fli)           ; bank 1's and 3's pens to bank 2's greens; m2i's hit flash, the van's crew in vv_spr)
+        dec a
+        cp c
+        jp nz,r0_entrec
+        ld a,1
+        ld (G_ON),a
+        call r0_entrec
+        xor a
+        ld (G_ON),a
+        ret
 
 dso_st: ld hl,H_BLK+SDO_ST      ; C = an object: A = its state (Z: none)
         ld b,0

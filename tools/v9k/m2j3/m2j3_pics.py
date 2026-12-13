@@ -8,7 +8,12 @@ COURSE a course's folder (m2j3.txt and its m2j3_* dumps), MAME m2n's folder (bui
 20 ticks), OUT a folder. Writes OUT/<name>.png (each dump's picture, 2x) and, for a dump named after a MAME tick
 (tNNNNN), OUT/vs_<name>.png: MAME's window (the arcade's lines 28-239, layout A) | the V9990's picture, both 2x, as they
 are (no brightness change on either side). Prints each dump's tick and its sprite table: the entries shown, those behind
-layer A (byte 3 bit 5) and the most on a line (the HUD's included)."""
+layer A (byte 3 bit 5) and the most on a line (the HUD's included).
+(m2j4) A dump with PREFIX.v9pw (tools/v9k/m2j4/m2j4_lab.tcl) is pictured on its true raster (tools/v9k/m2j4/
+m2j4_raster.py). Without it, the dump's bands are drawn from their first lines as tools/v9990screen.py does: each holds
+its band's palette at the next interrupt, so the bottom band shows all 13 of LOW's writes from line 183, where the screen
+takes them one a line from 184 (m2j3's m2j3_vs_t01840.png and m2j3_vs_t02340.png showed RoboCop's feet in the bottom
+HUD's colours that way); the picture is then marked "bands" in its name (vsb_NAME.png)."""
 import sys
 from pathlib import Path
 
@@ -17,6 +22,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools"))
 import v9990screen as S  # noqa: E402
+sys.path.insert(0, str(ROOT / "tools" / "v9k" / "m2j4"))
+import m2j4_raster as TR  # noqa: E402
 from PIL import Image  # noqa: E402
 
 SAT = 0x3FE00
@@ -60,7 +67,8 @@ def main(argv):
         if not prefix.with_suffix(".v9vram").exists():
             print(f"{name}: tick {tick}: no dump")
             continue
-        d = S.load(str(prefix))
+        true = Path(str(prefix) + ".v9pw").exists()
+        d = TR.load_true(prefix) if true else S.load(str(prefix))
         p = pic(d)
         Image.fromarray(p).resize((2 * p.shape[1], 2 * p.shape[0]), Image.NEAREST).save(out / f"{name}.png")
         shown, back, most = sat(d)
@@ -73,7 +81,7 @@ def main(argv):
                 g = p[:212, :256]
                 img = np.concatenate([m, gap, g], 1)
                 Image.fromarray(img).resize((2 * img.shape[1], 2 * img.shape[0]), Image.NEAREST).save(
-                    out / f"vs_{name}.png")
+                    out / (f"vs_{name}.png" if true else f"vsb_{name}.png"))
                 note = f"; beside MAME's {snap.name}"
         print(f"{name}: tick {tick}; sprites shown {shown}, behind layer A {back}, most on a line {most}{note}")
     return 0

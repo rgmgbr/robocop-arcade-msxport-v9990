@@ -417,3 +417,10 @@ were never changed.
   into the part-1 slots of HUD blocks 3-8, which no map shows.
 - Bank 248 (V9C7's last) keeps its 449 B. 255 of 256 banks still hold data. No far bank is over 8,192 B: the largest
   is FAR30, unchanged, at 8,185 B.
+
+## Measured: V9990 edition, m2j4, map 2's solids' flash and the van's coin (2026-12-13)
+
+- **FAR33 (bank 59):** 8,122 B, 70 B free (+29: ds_sol's dso_ent, the solid in its hit's flash through G_ON's green copies).
+  Every label past ds_sol moves by 29 B (vv_spr 0BD6Bh -> 0BD88h); the labels before it do not.
+- **FAR8 (bank 34):** 5,441 B, unchanged in size: the van's coin seed reads g_tick, not vbl_count (the same `ld a,(nn)`).
+- No other bank changed in size; 255 of 256 banks still hold data.
