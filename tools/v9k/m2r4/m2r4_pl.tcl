@@ -15,9 +15,35 @@ set ::m2r4_drop 0
 set ::m2r4_name MSX
 set ::m2r4_pev 60
 set ::m2r4_et {0.30 0.60 1.00 2.00 2.90 3.30 4.30 4.70 5.70 6.10 6.50 7.00 8.00 9.00 10.00 11.00 12.00 14.00 16.00 18.00 20.00 22.00 23.00 24.00 25.00 26.00 27.00 28.00 30.00 32.00 34.00 36.00 40.00}
-proc cr2_m4go {pre o done} { set ::m2r4_tgrec 0; set ::m2r4_mode type; set ::m2r4_drop 0; set ::m2r3_pon 1; set ::m2r3_pev $::m2r4_pev; cr2_m2rgo $pre $o $done }
-proc cr2_m4gs {pre o done} { set ::m2r4_tgrec 0; set ::m2r4_mode idle; set ::m2r4_drop 0; set ::m2r3_pon 1; set ::m2r3_pev $::m2r4_pev; cr2_m2r2gs $pre $o $done }
-proc cr2_m4pp {pre o done} { set ::m2r4_tgrec 0; set ::m2r4_mode off; set ::m2r4_drop 0; set ::m2r3_pon 0; cr2_m2rpp $pre $o $done }
+proc cr2_m4go {pre o done} { set ::m2r4_hb 0; set ::m2r4_tgrec 0; set ::m2r4_mode type; set ::m2r4_drop 0; set ::m2r3_pon 1; set ::m2r3_pev $::m2r4_pev; cr2_m2rgo $pre $o $done }
+proc cr2_m4gs {pre o done} { set ::m2r4_hb 0; set ::m2r4_tgrec 0; set ::m2r4_mode idle; set ::m2r4_drop 0; set ::m2r3_pon 1; set ::m2r3_pev $::m2r4_pev; cr2_m2r2gs $pre $o $done }
+proc cr2_m4pp {pre o done} { set ::m2r4_hb 0; set ::m2r4_tgrec 0; set ::m2r4_mode off; set ::m2r4_drop 0; set ::m2r3_pon 0; cr2_m2rpp $pre $o $done }
+# m4hb (item 2): m4go with the score put at 123,400 (BCD 00 12 34 00) at map 2's ::m2r4_hbv-th VBL (counted at m2r3_pdf's
+# interrupt while st_map is 2): the score's 100,000s (block A's column 5) and HI's (block B's column 15: HI is the score past
+# 50,000) shown. Band dumps (m2r3_bdump: DIR/bands/hbC_K, m2k_dumps.txt's lines) K VBLs after the poke, K in ::m2r4_hbk,
+# instead of m4go's every ::m2r4_pev-th; "H t ..." in DIR/bands/m2r4_hb.txt. Its game over has a record: the entry, typed.
+set ::m2r4_hb 0
+set ::m2r4_hbn 0
+set ::m2r4_hbv 400
+set ::m2r4_hbk {1 3 5 7 9 13 25 51 101 201 401}
+proc cr2_m4hb {pre o done} { cr2_m4go $pre $o $done; set ::m2r4_hb 1; set ::m2r4_hbn 0; set ::m2r3_pev 1000000 }
+if {[info procs m2r3_pdf_m2r4] eq ""} {
+    rename m2r3_pdf m2r3_pdf_m2r4
+    proc m2r3_pdf {} {
+        m2r3_pdf_m2r4
+        if {!$::m2r4_hb || [peek 0xE2DA] != 2} return
+        incr ::m2r4_hbn
+        set k [expr {$::m2r4_hbn - $::m2r4_hbv}]
+        if {$k == 0} {
+            poke 0xE444 0x00; poke 0xE445 0x12; poke 0xE446 0x34; poke 0xE447 0x00
+            file mkdir [file join [file dirname $::m2r_cout] bands]
+            set f [open [file join [file dirname $::m2r_cout] bands m2r4_hb.txt] a]
+            puts $f [format "H %.4f score 00123400 (VBL %d of map 2)" [machine_info time] $::m2r4_hbn]
+            close $f
+        }
+        if {[lsearch -exact $::m2r4_hbk $k] >= 0} { m2r3_bdump hb$::m2r_cn hb$::m2r_cn\_$k $k }
+    }
+}
 proc m2r4_press {k} { if {[info procs m2r_press0_orig] ne ""} { m2r_press0_orig $k } else { cr2_press0 $k } }
 proc m2r4_rgpi {} {
     if {[info procs m2r4_rgp0] ne ""} return
@@ -124,7 +150,7 @@ if {[info procs m2r_conm_m2r4] eq ""} {
 set ::m2r4_tgrec 0
 set ::m2r4_btv 0
 proc cr2_m4tg {pre o done} {
-    set ::m2r4_tgrec 1; set ::m2r4_mode off; set ::m2r3_pon 0
+    set ::m2r4_hb 0; set ::m2r4_tgrec 1; set ::m2r4_mode off; set ::m2r3_pon 0
     set ::tl_cad 1; set ::tl_kr 1; set ::tl_dfrom 50; set ::tl_dto 6000; set ::tl_pfrom 0
     set ::m2r3_tlg 1; set ::m2r3_tlp -1; set ::m2r3_tlm2 0; set ::m2r3_tlq -1
     tl_go $pre $o $done TLGR 420
