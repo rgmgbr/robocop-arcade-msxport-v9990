@@ -745,6 +745,20 @@ def main(argv: list[str]) -> int:
         name, path = argv[i + 1].split("=", 1)
         blobs_end.append((name, Path(path)))
         argv = argv[:i] + argv[i + 2:]
+    far_tails = []                              # (m2g) --fartail NAME=FARn:file: data at the end of far bank FARn's 8 KiB
+    while "--fartail" in argv:                  # (read at 8000h; NAME_BANK and NAME_AT in rom.inc), its code checked
+        i = argv.index("--fartail")             # not to reach it (map 2's last ZX0 stream: tools/v9k/m2g/mkv9p2.py)
+        name, spec = argv[i + 1].split("=", 1)
+        fname, path = spec.split(":", 1)
+        far_tails.append((name, fname, Path(path)))
+        argv = argv[:i] + argv[i + 2:]
+    blob_tails = []                             # (m2g) --blobtail NAME=BLOB:file: data at the end of blob BLOB's last bank
+    while "--blobtail" in argv:                 # (read at 8000h; NAME_BANK and NAME_AT in rom.inc), the blob's bytes
+        i = argv.index("--blobtail")            # checked not to reach it (map 2's ZX0 stream after the title's last
+        name, spec = argv[i + 1].split("=", 1)  # 2,560 bytes: tools/v9k/m2g/mkv9p2.py)
+        bname, path = spec.split(":", 1)
+        blob_tails.append((name, bname, Path(path)))
+        argv = argv[:i] + argv[i + 2:]
     while "--blobhi" in argv:
         i = argv.index("--blobhi")
         name, path = argv[i + 1].split("=", 1)
@@ -1013,6 +1027,10 @@ def main(argv: list[str]) -> int:
         print(f"the far banks reach bank {max(far_banks)}: past 2 MB less the last bank", file=sys.stderr)
         return 1
     bank_of = {name: b for name, _, b in blob_at}
+
+    def blob_last_bank(bname):                  # (m2g) --blobtail's bank: the blob's last
+        bpath = {n: p for n, p, _ in blob_at}[bname]
+        return bank_of[bname] + (bpath.stat().st_size - 1) // BANK
     # maps 2-7's set (--m27; tools/convsets.py, docs/FULL_PORT_PLAN.md 8.6): its blobs, RoboCop's delta made
     # for the place it got (tools/sprblob.py delta_rebase: its records' banks counted from SPR_BANK), and
     # FAR4's mapset.inc: each map's set, its palette under the grades, the bike's colours
@@ -1290,7 +1308,12 @@ def main(argv: list[str]) -> int:
         f"SFX_BANK:   equ {SFX_BANK}",
         f"SPD_S3B:    equ {spd_s3b}            ; (F7h1) state 3's first head (0: none; msx/st3.asm)",
         f"SPD_W3B:    equ {spd_w3b}            ; (F7r) the rifle's head (0: none; msx/robosprites.asm)",
-    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at] + [f"{name}_BANK: equ {stub_bank}" for name, _ in stubs_hi]) + "\n" + "".join(
+    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at] + [f"{name}_BANK: equ {stub_bank}" for name, _ in stubs_hi]
+      + [ln for name, fname, path in far_tails for ln in (
+          f"{name}_BANK: equ {far_banks[[far_name(f, n) for n, f in enumerate(fars)].index(fname)]}",
+          f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}")]
+      + [ln for name, bname, path in blob_tails for ln, in (
+          [f"{name}_BANK: equ {blob_last_bank(bname)}"], [f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}"])]) + "\n" + "".join(
         path.with_suffix(".inc").read_text() for name, path in stubs_hi if path.with_suffix(".inc").exists()) + "".join(
         path.with_suffix(".inc").read_text() for name, path, _ in blob_at
         if path.with_suffix(".inc").exists() and not (name[:1] in "TMS" and name[1:].isdigit())   # (--map's: none;
@@ -1547,6 +1570,27 @@ def main(argv: list[str]) -> int:
             print(f"far bank {b}: not empty", file=sys.stderr)
             return 1
         image[b * BANK:b * BANK + len(fb)] = fb
+    for name, fname, path in far_tails:         # (m2g) into the far bank's last bytes, past its code
+        n = [far_name(f, k) for k, f in enumerate(fars)].index(fname)
+        data, b = path.read_bytes(), far_banks[n]
+        off = BANK - len(data)
+        if len(fbs[n].rstrip(b"\0")) > off or any(v not in (0x00, 0xFF) for v in image[b * BANK + off:(b + 1) * BANK]):
+            print(f"--fartail {name}: {fname}'s code ({len(fbs[n])} bytes) reaches its {len(data)} bytes", file=sys.stderr)
+            return 1
+        image[b * BANK + off:(b + 1) * BANK] = data
+        print(f"{name}: {len(data)} bytes at the end of {fname} (bank {b}, from {0x8000 + off:04X}h; its code {len(fbs[n])} bytes)")
+    for name, bname, path in blob_tails:        # (m2g) into the blob's last bank's last bytes, past the blob's
+        data, b = path.read_bytes(), blob_last_bank(bname)
+        bpath = {n: p for n, p, _ in blob_at}[bname]
+        used = bpath.stat().st_size - (b - {n: k for n, _, k in blob_at}[bname]) * BANK
+        off = BANK - len(data)
+        if b & 0x3F == 0x3F or used > off or any(v not in (0x00, 0xFF) for v in image[b * BANK + off:(b + 1) * BANK]):
+            print(f"--blobtail {name}: {bname}'s last bank {b} ({used} bytes) has no room for its {len(data)} bytes",
+                  file=sys.stderr)
+            return 1
+        image[b * BANK + off:(b + 1) * BANK] = data
+        print(f"{name}: {len(data)} bytes at the end of {bname}'s last bank (bank {b}, from {0x8000 + off:04X}h; "
+              f"{bname}'s {used} bytes before)")
     for num, places in strip_at.items():        # (E1: each strip into its slot, found empty)
         for i, (b, o) in enumerate(places):
             at = b * BANK + o

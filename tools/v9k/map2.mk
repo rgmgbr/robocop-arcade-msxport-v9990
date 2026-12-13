@@ -96,7 +96,7 @@ v9m2fprev:
 
 # (m2d) maps as data: map 2's set for the V9990 (tools/v9k/m2d/mkv9map2.py from m2f's sprites and d2s's layers) in
 # build/v9k/game2, and ED's one-bank stub (its blob's first bank: msx/ed209.asm reads only it under V9K)
-.PHONY: v9game2 v9ed1
+.PHONY: v9game2 v9ed1 v9p2
 v9ed1: ed209
 	@mkdir -p $(BUILD)/v9k
 	head -c 8192 $(BUILD)/conv/ed209.bin > $(BUILD)/v9k/ed1.bin
@@ -104,4 +104,11 @@ v9ed1: ed209
 v9game2:
 	@mkdir -p $(BUILD)/v9k/game2
 	$(VPYTHON) -I tools/v9k/m2d/mkv9map2.py $(BUILD)/v9k $(V9M2F) "$(D2S_RUNS)"
+	$(MAKE) --no-print-directory v9p2
+# (m2g) map 2's layers (d2s's L5c): the patterns as ZX0 streams, the columns, the store's place and palette bank 0 in
+# build/v9k/game2 (tools/v9k/m2g/mkv9p2.py; after mkv9map2.py, whose v9k.inc and v9h.bin it completes)
+v9p2:
+	grep -E '^(V9_VRAM|SATBUF|HSAT|ZX_RAM):' msx/v9k/v9ram.inc > $(BUILD)/v9k/game2/v9unz.inc
+	z80asm -I $(BUILD)/v9k/game2 -o $(BUILD)/v9k/game2/zxunz.bin --label=$(BUILD)/v9k/game2/zxunz.labels msx/v9k/v9unz.asm
+	$(VPYTHON) -I tools/v9k/m2g/mkv9p2.py $(BUILD)/v9k "$(D2S_RUNS)"
 endif
