@@ -1092,6 +1092,9 @@ owl1:   push bc
         if (camxw != 3911h) | (map8 != 4559h) | (os1 != 0AA7h) | (os_miss != 0B05h)
         error "msx/v9k/v9ovf.asm: map 1's places moved (tools/v9k/m2d/v9mt.py P1)"
         endif
+        if (cols_queue != 01CBh) | (scroll_w != 0331h) | (cam_regs != 0174h) | (sat_close != 0590h)
+        error "msx/v9k/v9ovf.asm: map 1's places moved (m2e: tools/v9k/m2d/v9mt.py P1)"
+        endif
         if $ > M2JT
         error "msx/v9k/v9ovf.asm: the renderer's code reaches M2JT (msx/v9k/v9ram.inc)"
         endif
@@ -1101,6 +1104,10 @@ m2jt:   jp put_s2               ; M2JT+0: pic_rec's put_s (site mp_pts)
         jp scn_chk2             ; M2JT+6: v9_pic's and ovf_round's scn_check (mp_skc, mp_skj)
         jp put_raw2             ; M2JT+9: the HUD's put_raw (mp_jpr)
         jp wadr2                ; M2JT+12: cell_vram's wadr (mp_jwa)
+        jp cq_set2              ; M2JT+15: (m2e) the set-up's cols_queue (mp_jcq: msx/v9k/v9rset.asm v9s_round)
+        jp scroll_w2            ; M2JT+18: (m2e) the blank's scroll_w (mp_scw)
+        jp cam_regs2            ; M2JT+21: (m2e) v9_pic's cam_regs (mp_cam)
+        jp sat_close2           ; M2JT+24: (m2e) v9_pic's sat_close (mp_scl)
 
 put_s2: push af                 ; (m2k) bit 14 selects bank 1: mp_b14's and 5 gives D = 6 or 7 (map 2's bank-1 pieces)
         ld a,d
@@ -1212,6 +1219,95 @@ wd2x:   pop af
         if (CELLBUF & 255) | ((V9_HUD_SLOT0+4*V9_NBTOP) & 15) | (V9_HUD_SLOT0 & 1)
         error "msx/v9k/v9ovf.asm: wadr2 takes CELLBUF at a page and the top group's slots in whole rows of 16"
         endif
+
+; --- (m2e) map 2's camera (docs/V9990_MAP2_PLAN.md m2e): both layers at the camera's x (L5: no parallax) and both Y scrolls
+; from cam_y at the blank. Map 2's columns hold their 64 rows (world y 8 r mod 512 on name row r, layers A and B from row
+; 0), so a Y move writes no name; COLQ takes two of them a picture (2 x 129 + 1 B, map 1's room at COLQ: mp_cqc), the next
+; picture walks again while it was full. The play's sprites behind layer A (P1's bit 5, T1), list 4's in front.
+V9_CQ2:  equ 2                  ; map 2's COLQ: its columns a picture (mp_cqc)
+        if COLQ+1+V9_CQ2*129 > HUDG
+        error "msx/v9k/v9ovf.asm: map 2's COLQ of 64-row columns reaches HUDG (msx/v9k/v9ram.inc)"
+        endif
+cam_regs2:                      ; (mp_cam, cq_set2) map 1's cam_regs, then layer B at layer A's x, and the Y scrolls: the
+        call cam_regs           ; window's first line (camyw) mod 512 in both layers
+        ld hl,(camxw)
+        ld (tmpw),hl            ; layer B's world x (cols_queue's)
+        ld hl,(nxreg)
+        ld (nxreg+2),hl         ; R#23-R#24 = R#19-R#20
+        ld hl,(camyw)
+        ld a,h
+        and 1
+        ld h,a
+        ld (nyreg),hl           ; R#17-R#18 and R#21-R#22
+        ret
+
+scroll_w2:                      ; (mp_scw: v9_irq's, interrupts off) map 1's x scrolls (HL = nxreg), then R#17-R#18 and
+        call scroll_w           ; R#21-R#22 (the runs whole); COLQ full: columns may be owed, so the next picture's
+        ld a,17                 ; cols_queue walks again (cq_more)
+        out (V9_SEL),a
+        ld a,(nyreg)
+        out (V9_REG),a
+        ld a,(nyreg+1)
+        out (V9_REG),a
+        ld a,21
+        out (V9_SEL),a
+        ld a,(nyreg)
+        out (V9_REG),a
+        ld a,(nyreg+1)
+        out (V9_REG),a
+        ld a,(COLQ)
+        cp V9_CQ2
+        ret c
+        ld (cq_more),a
+        ret
+
+cq_set2:                        ; (mp_jcq: v9s_round's cols_queue, interrupts off) every window column of both layers at
+        call cam_regs2          ; the camera, V9_CQ2 a pass with cols_write between; the last pass's left for v9s_round's
+cqs1:   call cols_queue         ; cols_write
+        ld a,(COLQ)
+        cp V9_CQ2
+        ret c
+        ld (cq_more),a
+        call cols_write
+        jr cqs1
+
+sat_close2:                     ; (mp_scl: v9_pic's) the play's sprites behind layer A (bit 5 of byte 3): the table's
+        ld a,(hud_n)            ; entries from the HUD's on but list 4's (the explosions $0E and the HELP bubble: their
+        ld c,a                  ; drawers, m2i's, set l4_s and l4_e - 1 to their first and last entry), then sat_close
+        ld a,(nsat)
+        sub c
+        jr z,scl3
+        jr c,scl3
+        ld b,a
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF+3
+        add hl,de
+        ld a,(l4_s)
+        ld d,a
+        ld a,(l4_e)
+        ld e,a
+scl1:   ld a,c
+        cp d
+        jr c,scl2               ; before list 4's: behind layer A
+        cp e
+        jr c,scl4               ; list 4's: in front
+scl2:   set 5,(hl)
+scl4:   inc hl
+        inc hl
+        inc hl
+        inc hl
+        inc c
+        djnz scl1
+scl3:   xor a
+        ld (l4_s),a
+        ld (l4_e),a
+        jp sat_close
+nyreg:  dw 0                    ; (m2e) R#17-R#18 (= R#21-R#22) for the next blank
+l4_s:   db 0                    ; (m2e) list 4's first entry in the table being built, and its last + 1 (none: equal)
+l4_e:   db 0
 
 ; --- the tables (copied with the code; filled at a scene change)
         if $ > scn_key

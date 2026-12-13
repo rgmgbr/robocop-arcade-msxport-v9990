@@ -7,6 +7,9 @@ every run of differing bytes with the nearest label before it (the new build's) 
   site      an operand of a map site (mp_*): v9_mapset writes it; map 1's MT value is checked by tools/v9k/m2d/m2d_sites.py
   map2      page 0 from M2JT up (map 2's code and the tables past map 1's code end)
   setup     FAR30's mp_patch/v9_mapset table operands and mp_desc's old room
+  vmap      (m2e) the V9990 edition's code of the vertical maps only, in the fixed code (bank 0: msx/isr.asm ivv1, iv_fh)
+            and FAR2 (msx/isrfar.asm xic_r8's vertical path, msx/vscroll_far.asm cya3's jump): behind st_flags bit 0,
+            which map 1 never sets; tools/v9k/m2e/m2e_probe.tcl m2e_vmap_on counts their runs on map 1's courses (0)
   other     anything else (map 1's code would differ: must be 0)
 Prints one verdict line: "zcost: map 1 code differs at N bytes outside sites" (N must be 0)."""
 import re
@@ -83,7 +86,26 @@ def main(argv):
             print(f"  {far} {a0:04X}h-{a1 - 1:04X}h ({e - s} B) {near(own, a0, lo, hi)}: {c}; "
                   f"{A[s:e][:8].hex()} -> {B[s:e][:8].hex()}")
         print(f" {far}: bytes that differ by class {cls_n}")
-    print(f"zcost: map 1 code differs at {other} bytes outside sites, map 2's page 0 and the set-up's tables")
+    # (m2e) the fixed code (bank 0, at 4000h) and FAR2 (at A000h): only m2e's vertical-map places may differ
+    VMAP = {"ivv1": (0, 3), "iv_fh": (0, 2), "xic_r8": (0x0C, 0x12), "cya3": (4, 6)}
+    for far, bk, base, lab in (("code", 0, 0x4000, ".labels"), ("far2", inc["FAR2_BANK"], 0xA000, ".far2.labels")):
+        lb = labels(str(new) + lab)
+        A, B = ra[bk * BANK:(bk + 1) * BANK], rb[bk * BANK:(bk + 1) * BANK]
+        own = {n: v for n, v in lb.items() if base <= v < base + BANK}
+        cls_n = {}
+        for s, e in runs(A, B):
+            a0, a1 = base + s, base + e
+            c = "other"
+            for n, (o0, o1) in VMAP.items():
+                if n in own and own[n] + o0 <= a0 and a1 <= own[n] + o1:
+                    c = "vmap " + n
+            if c == "other":
+                other += e - s
+            cls_n[c.split()[0]] = cls_n.get(c.split()[0], 0) + e - s
+            print(f"  {far} {a0:04X}h-{a1 - 1:04X}h ({e - s} B) {near(own, a0, base, base + BANK)}: {c}; "
+                  f"{A[s:e][:8].hex()} -> {B[s:e][:8].hex()}")
+        print(f" {far}: bytes that differ by class {cls_n}")
+    print(f"zcost: map 1 code differs at {other} bytes outside sites, map 2's page 0, the set-up's tables and vmap")
     return 1 if other else 0
 
 

@@ -35,12 +35,15 @@ FIELDS = [("MAGIC", 0, 2), ("MAP", 2, 1), ("HLEN", 3, 3), ("NCBLOB", 6, 1), ("FA
           ("HUDPB", 37, 4), ("HUDRM", 41, 1), ("PAD2", 42, 6)]
 MTO_SITE = 48
 MTO_SITE_END = 128              # (m2k2) RM1 left the MT: REMAP1 comes with map 2's scene table (one copy)
+SITE_SPANS = [(MTO_SITE, MTO_SITE_END), (42, 48)]   # (m2e) the sites past MTO_SITE_END in PAD2's 6 bytes (mp_desc's offset)
 SCN_MAX = 320                   # (m2k) page 0's SCNBUF (msx/v9k/v9ram.inc)
 
 # (m2k2) map 1's page-0 places that map 2's sites replace: 170de76a's (map 1's code never moves: msx/v9k/v9ovf.asm checks
 # each, tools/v9k/m2d/m2d_sites.py checks map 1's MT against the assembled operands); map 2's page-0 places
 P1 = {"put_s": 0x05E7, "put_raw": 0x0634, "wadr": 0x0148, "scn_check": 0x0F19, "scn_tab": 0x0E29, "camxw": 0x3911,
-      "map8": 0x4559}
+      "map8": 0x4559,
+      # (m2e) the camera's: cols_queue (the set-up's jump table), scroll_w (the blank's), cam_regs and sat_close (v9_pic's)
+      "cols_queue": 0x01CB, "scroll_w": 0x0331, "cam_regs": 0x0174, "sat_close": 0x0590}
 M2JT, SCNBUF, SCN_KEY, REMAP1 = 0x15B0, 0x17C0, 0x17BE, 0x1900   # msx/v9k/v9ram.inc
 V9_SCN_REC = 80
 
@@ -100,6 +103,13 @@ SITES = [
     ("mp_sk2", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"])),
     ("mp_scd", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"])),          # v9_mapset's copy of the scene table (and REMAP1)
     ("mp_blm", 0, lambda E: m2(E, E["V9_BL_MIDM"], E["V9_BL_MID"])),  # MID's line: the HUD's top group's last + 1
+    # (m2e) map 2's camera through M2JT (msx/v9k/v9ovf.asm): 64-row columns two a picture, layer B at the camera's x, the Y
+    # scrolls at the blank, the play's sprites behind layer A
+    ("mp_cqc", 0, lambda E: E.get("V9_CQMAX", 5)),                     # cq_layer: COLQ's columns a picture
+    ("mp_jcq", 3, lambda E: m2(E, M2JT + 15, P1["cols_queue"])),       # the set-up's cols_queue: cq_set2
+    ("mp_scw", 3, lambda E: m2(E, M2JT + 18, P1["scroll_w"])),         # the blank's scroll_w: scroll_w2 (the Y scrolls)
+    ("mp_cam", 3, lambda E: m2(E, M2JT + 21, P1["cam_regs"])),         # v9_pic's cam_regs: cam_regs2 (B at camxw)
+    ("mp_scl", 3, lambda E: m2(E, M2JT + 24, P1["sat_close"])),        # v9_pic's sat_close: sat_close2 (bit 5)
 ]
 
 
@@ -197,18 +207,22 @@ def build_mt(game, mapn, game1=None):
         mt[37 + i] = v
     put("HUDRM", E.get("V9_HUDRM", 0))
     assert E["V9_GLYPH"] - E["V9_SW_BLANK"] <= 0x3C00 - SWRAM, "the swap runs pass SWRAM"
-    desc, at = [], MTO_SITE
+    desc, span = [], 0
+    at = SITE_SPANS[0][0]
     for label, kind, f in SITES:
         v = f(E)
         n = 2 if kind == 3 else 1
         assert 0 <= v < (65536 if n == 2 else 256), (label, v)
+        while at + n > SITE_SPANS[span][1]:             # (m2e) on into the next span (the old sites keep their offsets)
+            span += 1
+            assert span < len(SITE_SPANS), f"the MT's sites need more than its {SITE_SPANS} B"
+            at = SITE_SPANS[span][0]
         mt[at:at + n] = v.to_bytes(n, "little")
         desc.append((label, kind, at))
         at += n
-    assert at <= MTO_SITE_END, f"the MT's sites take {at} B (RM1 from {MTO_SITE_END})"
     head[MT_AT:MT_AT + MT_LEN] = mt
     (game / "v9h.bin").write_bytes(bytes(head))
-    return E, desc, at, len(scn), scn_at, len(head)
+    return E, desc, sum(2 if k == 3 else 1 for _, k, _ in desc), len(scn), scn_at, len(head)
 
 
 def main(argv):
@@ -217,7 +231,7 @@ def main(argv):
         return 2
     E1, desc, used, nscn, sat, hl = build_mt(argv[1], 1)
     nbtop, blm = E1["V9_NBTOP"], E1["V9_BL_MIDM"]
-    print(f"v9mt: map 1's MT {used} B at {MT_AT:04X}h, its scene table {nscn} B at {sat}, head {hl} B")
+    print(f"v9mt: map 1's MT, its sites {used} B, at {MT_AT:04X}h, its scene table {nscn} B at {sat}, head {hl} B")
     map2 = len(argv) > 2 and (Path(argv[2]) / "v9h.bin").exists()
     if map2:
         E2, desc2, used2, nscn2, sat2, hl2 = build_mt(argv[2], 2, argv[1])
