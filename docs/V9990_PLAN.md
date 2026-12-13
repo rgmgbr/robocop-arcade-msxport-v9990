@@ -6235,3 +6235,86 @@ and the ledger's. ROM 3eb797ef (not sent); poison build ab091622.
 - The BLANK restores every stretch's entries (map 1's TM2E: the blank restores what the bands write).
 - The new run goes into the slot the interrupt does not read and switches with the picture (map 1's K4c: a scene's
   colours with its first picture).
+
+## M2K4 (2026-12-13): map 2's stretch changes without a held picture: the bottom blocks built ahead, flipped with LOW in one blank; no test ROM
+Report: build/archive/m2k4/m2k4.md. Branch m2k4 (from main's c5a0ef4), commits ac065ba (the code), c1d5229 (the checks)
+and the ledger's. ROM 2971529f (not sent); poison build f3468389.
+
+**Built:**
+- v9ovf.asm (page 0, map 2 only, past M2JT): m2rm at M2JT+27 (15CBh) remaps CELLBUF's 128 B through two nibble tables
+  in one page (H the page, C the high nibbles', B the low's), zero bytes skipped, and returns the cell's OR. scn_chk2
+  hands the stretch and s to FAR33's m4_chk every picture (the slot choice, sw_new and sw_pend moved there); wd2h calls
+  m3_cell. Page 0's code ends at 1782h: 56 B left (1782h-17B9h).
+- v9ram.inc: M4V at M2_LOW1+66 (0EADh, in scn_tab's 240 B, free on map 2): pb_st (the stretch the blocks are built
+  for), pb_v (the blocks built), sw_fl (the blocks flipped in this picture), pb_m (their HUDM masks, 8 B), scratch;
+  21 B, 87 B left before scn_key. M4_AHEAD 160.
+- v9draw.asm (FAR33, d3_m2k3 at B800h: jp m4_chk, jp m3_cell):
+  - m4_pre: while the next stretch starts within 160 of s, one bottom block a picture is built into its hidden phase
+    with the next stretch's banks and pens (m4_blk: both parts, CELLBUF remapped by m2rm, 16 rows each through wadr's
+    page 0 entry, M2_WADR 0148h, so wadr2's site is not taken).
+  - m4_chk at a change: st_cur, sw_new, m3_new (the run and the cells' banks). The built blocks flip (HUDP, HUDM from
+    pb_m); a block not built whose glyphs are known is built now (m4_blk); unknown glyphs (0FFh, a round's start) take
+    map 1's whole path as in m2k3 (hud_ok 0). m4_hud then rebuilds the HUD's SAT part, line counts and hud_n exactly
+    as hs_build, hud_put, put_raw2 and put_raw do. sw_pend: LOW switches in the blank that shows that picture.
+  - m3_cell (map 1's path for a bottom cell): clears the block's pb_v bit (map 1's path changed it: built ahead again
+    the next picture); for a block flipped in this picture it writes into the hidden phase and restores HUDP (the
+    shown phase is never written).
+  - m2k3_low.py: m2k3_from (each stretch's first s); the nibble tables 64-aligned (each stretch's in one page).
+  - FAR33 7,936 B as placed: the drawers' room below B800h unchanged (4,737 B), m2k3's and m2k4's part B800h-BEFFh,
+    256 B left above.
+- Checks (tools/v9k/m2k4): m2k4_sw.py (the frames of the pictures at each change against the 5 before and 5 after),
+  m2k4_cmp.py (the same places across builds), m2k4_parts.py (a picture's parts: head, HUD, rest; blocks built
+  ahead, cells by map 1's path), m2k4_frames.py (the old and new stretch's frames), m2k4_probe.tcl.
+
+**Verified (V):**
+- **V [M2K4]:** zcost against 3eb797ef (main's c5a0ef4): banks 57 (FAR31: map 2's page 0, 442 B) and 59 (FAR33:
+  m2k3's part, 1,428 B) differ; FAR30, the code and FAR2 equal; 0 bytes outside the classes. m2d_sites: map 1's 53
+  sites equal. The MT 84 of 86 B (no new site).
+- **V [M2K4]:** no picture is held at a stretch change. m2clear on the FS-A1GT and m2clears on the FS-A1ST give the
+  same figures: the switch pictures take 2.94, 3.06, 2.00, 4.38 and 7.01 frames (s 192, 512, 768, 1024, 1280), against
+  the most of the 5 pictures before and 5 after 4.24, 4.15, 3.03, 4.66 and 7.13. m2k3: 10.5, 9.8, 9.5, 12.2, 13.1;
+  m2k2 (no switch work) at the same places 2.8, 2.7, 1.6, 4.1, 4.2. Course: median 2.01 frames a picture, p90 3.19.
+- **V [M2K4]:** the switch pictures' HUD part 0.8-1.1 ms, but E->F's 17.5 ms: there a hit changed block 16 (POWER's
+  end) in the switch picture itself, so map 1's path rebuilt it, redirected into the hidden phase (once in the run).
+  A block built ahead costs about 7.45 ms; m3_cell 1.76 ms a cell (median; m2k3 4.3-5.3 ms). In m2clear 51 blocks
+  were built ahead and 486 bottom cells went by map 1's path.
+- **V [M2K4]:** colours. m2clear (FS-A1GT, 187 dumps): 0 of 477,350 character pixels and 0 of 317,805 HUD pixels
+  differ; m2clears (FS-A1ST): 0 and 0. The band-entry check flags only the cut frames, with 0 pixels differing. The
+  changes frame by frame (12 frames each, both machines): A->B, B->C and C->D show the old run in frame 0 only, D->E
+  and E->F in frames 0-2 (m2k3: 8-10 frames); every frame 0 character and 0 HUD pixels differ.
+- **V [M2K4]:** the pace by 5 s window against MAME m2n: 29.6-30.2 ticks/s in every window from 5 s on (m2k3
+  29.4-30.2; MAME 20.29-28.72); the first window 11.60 (m2k3 11.40, MAME 22.06: the round's start, no change there);
+  the course 28.99 (m2k3 28.90).
+- **V [M2K4]:** map 1: TLC 0 ticks differ, frames 3,041 = 3,041; TLE 0 and 0 ticks, frames 6,026 and 5,041 (against
+  m2k2's b1); KRGF (a session's first course) equal to m2k3's b1 beyond stack samples, and against m2g's b2 the same 3
+  stack samples as m2k3's; idle from power-on, FS-A1GT and FS-A1ST, equal to m2k3's a2 beyond stack samples; the
+  poison build maps bank 253 only at PC AF06h in bank 42 (lab2, idles, tle), the product's idle and idles 0.
+- **V [M2K4]:** banklint 0 (29 far units), ramlint 0 new overlaps, stublint, renderlint PASS; make test 206 OK, 16
+  skipped; make rom gives 2971529f again.
+- **V [M2K4]:** a lane's done file comes before openMSX flushes its last course's tl.txt: TLE compared before the
+  shutdown showed one tick differing (the log cut at a 4 KiB boundary), 0 after it. Compare after the shutdown.
+
+**Inferred (I):**
+- **I [M2K4]:** the camera never goes back within round 2 (22 course logs), so blocks are built toward the next
+  stretch only; a change no block was built for (none seen) builds the known blocks at the change (at most 5 blocks
+  shown, about 37 ms), and unknown glyphs take map 1's path, as m2k3.
+- **I [M2K4]:** with the camera at most 9 px a tick (6 seen), 160 gives 17 pictures or more for the 5 non-empty
+  blocks. A block that map 1's path changes in that span is built ahead again the next picture: before s 1280 hits
+  did so in the 3 pictures before the change (and the change built it once more), within those pictures' own costs.
+- **I [M2K4]:** (the code) scn_chk2 sets st_cur to 0FFh whenever scn_cur is 0FFh (ovf_round, a round's start; m2k3),
+  so a round's first picture takes the change's path with no block counted as built, and pb_v, pb_st are reset
+  there; m4_chk runs before the HUD in every picture (scn_chk2 has no other exit) and clears sw_fl first, so the
+  power-on RAM or map 1's scn_tab in that room is never read as m2k4's state.
+
+**Decisions (the user's delegation, map 1's precedent):**
+- FAR33's own builder (m4_blk) builds the blocks ahead, not map 1's hud_cells through fx_far: hud_cells has no fixed
+  entry (its address differs between builds) and an entry in FAR30 would move map 1's bytes (m2k2 and m2k3: map 2's
+  code reached only through sites and M2JT, map 1's bytes unchanged).
+- The remap runs in page 0 RAM (m2k2's wadr2: map 2's per-row work in page 0's map-2 code).
+- The variables in scn_tab's room past the LOW slots (m2k3: LOW's two slots there, map 2's own RAM).
+- The cells, their SAT entries and LOW change in one blank; m4_hud rebuilds the HUD's SAT part with the flip
+  (K4c: a scene's colours with its first picture; TM2E: the blank restores what the bands write).
+- The work is spread one block a picture before the change (map 1's ED-209: its cell loader spreads the cells over
+  many ticks, partly in wait_tick's idle time, not in one picture).
+- A block flipped in the picture that map 1's path then rebuilds is written into the hidden phase (map 1's HUD: two
+  phases, the shown one never written; zero glitches).
