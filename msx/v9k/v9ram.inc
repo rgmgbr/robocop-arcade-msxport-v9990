@@ -142,7 +142,7 @@ HEAD:      equ V9H_BANK         ; map 1's head: the shared tables' (the HUD's bl
 ; their operands, then scn_tab's place) just below OVL0 (1BB0h), and below them MV: the MT of the map loaded (MT_LEN9
 ; bytes, from the head's bank 0 at MT_AT), then v9_mreq below it. Their room is page 0's free room past the code.
 ZX_RAM:    equ HSAT-192         ; (m2g) msx/v9k/v9unz.asm's zx_v9 in a set-up (in the overlay lists' room: 192 bytes)
-MP_N9:     equ 48               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof; m2k: mp_b14,
+MP_N9:     equ 53               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof; m2k: mp_b14,
                                 ; mp_nbl; m2k2: map 2's eleven, below)
 MT_LEN9:   equ 128              ; its MT_LEN
 MV_AT:     equ 1AE8h            ; (m2k2) 170de76a's place: map 1's code reads MV's fields where it did (no byte moves)

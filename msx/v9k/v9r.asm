@@ -49,6 +49,7 @@ jt_stld: jp st_load
 jt_wai: jp wadr_i
 jt_cam: jp cam_regs
 jt_car: jp obj_car
+mp_jcq:                          ; (m2e) a map's site: v9_mapset writes its operand: map 2's cq_set2, M2JT (tools/v9k/m2d/v9mt.py)
 jt_cq:  jp cols_queue
 jt_cw:  jp cols_write
 jt_scw: jp scroll_w
@@ -262,6 +263,7 @@ cq1:    ld a,l
         cp (hl)
         jr z,cq_have
         ld a,(COLQ)
+mp_cqc:                          ; (m2e) a map's site: v9_mapset writes its operand: map 2's COLQ of two (tools/v9k/m2d/v9mt.py)
         cp 5
         jr nc,cq_have
         ld a,(cqw)
@@ -583,6 +585,7 @@ vq_s:   ld hl,(v9_frames)
         ei                      ; the picture: the scroll, the sprite table, the columns (the game's interrupts
         di                      ; may come in meanwhile; a nested HI's swap selects other registers, so each register
         ld hl,nxreg             ; run is made with them off: K3d)
+mp_scw:                          ; (m2e) a map's site: v9_mapset writes its operand: map 2's scroll_w2, M2JT (tools/v9k/m2d/v9mt.py)
         call scroll_w
         ld a,(V9_HOLD)          ; (K10a) the round's opening (msx/v9k/v9boot.asm v9b_open): the display kept off
         or a
@@ -658,6 +661,7 @@ vp1:    push ix
         push iy
         ld a,(sh_8)
         ld (cur8),a
+mp_cam:                          ; (m2e) a map's site: v9_mapset writes its operand: map 2's cam_regs2, M2JT (tools/v9k/m2d/v9mt.py)
         call cam_regs
 mp_skc:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's scn_chk2, M2JT (tools/v9k/m2d/v9mt.py)
         call scn_check          ; (K4c) the camera's scene
@@ -696,6 +700,7 @@ mp_skc:                          ; (m2k2) a map's site: v9_mapset writes its ope
         ld a,(nsat)
         ld (g_ede),a
         call ovf_run            ; (K4c) the lines over 16: objects into layer A, or left out
+mp_scl:                          ; (m2e) a map's site: v9_mapset writes its operand: map 2's sat_close2, M2JT (tools/v9k/m2d/v9mt.py)
         call sat_close
         call ce_wait            ; (K3f) the last cell copied
         ld hl,(v9_npic)

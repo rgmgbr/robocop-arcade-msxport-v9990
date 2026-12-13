@@ -42,8 +42,13 @@ xic_r8:
         ld a,(st_flags)         ; (the vertical maps: isr8v_rom, F4)
         rrca
         jr nc,xic8
+        if V9K                  ; (m2e) the V9990 edition: isr8_rom on the vertical maps too (its V9K path writes the
+        ld hl,isr8_rom          ; V9958's R#15 and R#19 only, for the sound's line); isr8v_rom's split would write R#1, R#2,
+        ld bc,ISR8_LEN          ; R#8, R#17, R#23, port 9Bh and the palette every frame (m2c). The same six bytes; map 1
+        else                    ; never comes here (st_flags bit 0)
         ld hl,isr8v_rom
         ld bc,ISR8V_LEN
+        endif
 xic8:
         ld de,ISR8_AT
         ldir

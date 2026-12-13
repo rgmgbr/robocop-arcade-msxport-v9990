@@ -214,9 +214,12 @@ def main(argv):
     (g2 / "v9h.bin").write_bytes(head)
     eq = {"FA_B": last, "FA_N": len(bA), "BA_B": last, "BA_N": len(bB), "FC_B": 0, "FC_C0": C0W, "FC_N": na,
           "FC_I0": 0, "BC_B": 0, "BC_C0": C0W, "BC_N": nb, "BC_I0": na, "COLS_PB": CPB, "CSTRIDE": STRIDE,
-          "COFF": 2 * WIN_ROW0, "ST_Y1": st_y1, "ST_R1": st_r1, "NSTORE": nstore, "PACK": 1}
+          "COFF": 0, "ST_Y1": st_y1, "ST_R1": st_r1, "NSTORE": nstore, "PACK": 1,
+          # (m2e) map 2's camera: the columns read whole (64 rows, from entry 0) onto name rows 0-63 of both layers, two a
+          # picture (msx/v9k/v9ovf.asm V9_CQ2), both Y scrolls from camyw (the set-up's: camyw at cam_y 256)
+          "NROWS": NR, "NT_A": "0C000h", "NT_B": "0E000h", "SCROLL_Y": 292, "SCROLL_YB": 292, "CQMAX": 2}
+    assert int(E["NROWS"]) in (WIN_NROWS, NR)
     set_equates(g2 / "v9k.inc", eq)
-    assert int(E["NROWS"]) == WIN_NROWS
 
     # --- the renderer's read (cq_layer): window rows 36-62 of each column, at the stride from the column's bank
     def read(idx):                                              # the stream index -> its 27 entries
@@ -226,6 +229,15 @@ def main(argv):
     rd_bad = sum(int((read(na + c) != nB[(np.arange(WIN_ROW0, WIN_ROW0 + WIN_NROWS) + 32) % NR, c]).sum())
                  for c in range(nb)) + sum(int((read(c) != nA[(np.arange(WIN_ROW0, WIN_ROW0 + WIN_NROWS) + 32) % NR, c]).sum())
                                          for c in range(na))
+    assert rd_bad == 0
+
+    def read64(idx):                                            # (m2e) the renderer's read on map 2: all 64 entries
+        bank, slot = divmod(idx, CPB)
+        at = bank * BANK + slot * STRIDE
+        return np.frombuffer(v9p[at:at + 2 * NR], "<u2")
+    rows = (np.arange(NR) + 32) % NR                            # entry j: world y 8 j mod 512 (name row j)
+    rd_bad += sum(int((read64(na + c) != nB[rows, c]).sum()) for c in range(nb)) + \
+        sum(int((read64(c) != nA[rows, c]).sum()) for c in range(na))
     assert rd_bad == 0
     res = {"check_against_d2s": chk, "pixels": pix, "renderer_read_differing_entries": rd_bad,
            "columns": {"A": [C0W, na], "A_used": [C0W + used_cols[0], C0W + used_cols[-1]], "B": [C0W, nb], "bytes": len(cblob), "banks": ncol_banks,

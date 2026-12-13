@@ -615,7 +615,11 @@ cya2:
 cya3:
         call cy_block           ; (b6x) task_06's rows: no view in an empty front block
         push hl
+        if V9K                  ; (m2e) the V9990 edition: every row of the map is in its name tables (msx/v9k/v9ovf.asm
+        jp cya4s                ; cam_regs2), so the V9938's rows (dr0-dr1, the row jobs) hold no camera; as K3e split
+        else                    ; tk_more (m2c: cya_held held it on 11 ticks of the first drop, RoboCop 28 px low)
         call cy_rows            ; B = the view's first row there, C = its last
+        endif
         ld a,(dr0)
         dec a
         cp b

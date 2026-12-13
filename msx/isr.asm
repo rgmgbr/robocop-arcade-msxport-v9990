@@ -189,7 +189,13 @@ iv_vert:                        ; (the vertical maps) R#23: the tick's with its 
         ld a,(nx_r23)
         ld (cur_r23),a
 ivv1:
+        if V9K                  ; (m2e) the V9990 edition's V9958 keeps the boot's message on the vertical maps too: no
+        ret                     ; R#23, R#2 or r19_adj (R#23 stays 0, r19_adj isr_install's 256 - VIEW_Y). The three bytes
+        nop                     ; of the MSX2 edition's ld a,(cur_r23), so that nothing after moves; map 1 never comes
+        nop                     ; here (st_flags bit 0: msx/v9k/v9ovf.asm, docs/V9990_PLAN.md M2E)
+        else
         ld a,(cur_r23)
+        endif
         out (VDP_CTRL),a
         ld a,080h+23
         out (VDP_CTRL),a
@@ -205,7 +211,12 @@ ivv1:
         out (VDP_CTRL),a
         ret
 iv_fh:                          ; S#1 read: an FH latched meanwhile acknowledged (robocop2's iv_list), then
+        if V9K                  ; (m2e) none in the V9990 edition: R#23 never changes there (iv_vert), so no FH comes
+        ret                     ; from it (the two bytes of ld a,1; map 1 never comes here)
+        nop
+        else
         ld a,1                  ; S1_GAP turns before R#15 = 0: in 9-22 frames of 2,400 (test89, maps 2 and
+        endif
         out (VDP_CTRL),a        ; 3) an FH had risen in the vertical blank, and the write came 4.7 us after
         ld a,08Fh               ; the read that took it (the Hotbit lost writes closer than 21/29 us)
         out (VDP_CTRL),a
