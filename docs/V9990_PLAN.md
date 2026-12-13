@@ -7210,3 +7210,65 @@ Step m2j3 (branch m2j3 from main's 0a806d9; report build/archive/m2j3/m2j3.md). 
   over 16 at 1932 and 2004 (m2t's gate); m2k_caps's model of Way A's B0_L5 in the arena (the scenery and bank 0 there,
   m2t's gate); weapon 1's shot boxes ($CB96) in msx/ram2.asm and msx/enemies.asm (the logic's step, map 2 only if map 1
   stays closed).
+
+## M2R5 (2026-12-13): STAGE CLEAR on maps 1 and 2, map 1's closing on the arcade's frame, map 2's record; no test ROM
+
+- **V [M2R5] the arcade:** end state 3 ($9A50) writes text $D, STAGE CLEAR, and sends the jingle $3B at once (m2r4's
+  REA reading). Its letters are the text font's (ep23+ep22), palette 0: green (34, 195, 90), edge (0, 123, 34), black
+  shadow, row 15, columns 11-21 (the arcade's lines 120-127, x 88-175). tools/v9k/m2r5/mksclr.py's cells match MAME's
+  pixels 704 of 704 (m2n t02200, t02240, t02320; endfx 0012).
+- **V [M2R5] the V9990's STAGE CLEAR:** msx/far2.asm x_ed_clr's event sound goes through ecl_v9 (the bank's end), which
+  with $3B calls FAR34's sc_arm; v9_pic's HUD call goes to sc_hud until fl_go (sc_off). Six sprites at y 92, x 88-168, in
+  the part-1 slots of HUD blocks 3-8 (no map shows them: the top group's blocks 3-8 show part 0 only, checked in map 2's
+  sprite table), each re-sent into a block's new pair when the block flips (m2_hud's rule). The colours in three entries
+  no character shows from the clear on: map 1 bank 3 pens 7, 8, 15 (entries 55, 56, 63); map 2 bank 1 pens 5, 13, 14
+  (entries 21, 29, 30; bank 1 holds the effects, the hostage, the bikes and the chainsaw thug: from the van's death on
+  only the fire's 11 and 15 show, every 20th tick of m2clear checked).
+  - Map 2's VBL swap (msx/v9k/v9view.asm hud_blank, SWRAM's blank runs) rewrites entries 21, 29 and 30 every frame (a
+    palette-port watchpoint, PC 0368h): sc_swp writes STAGE CLEAR's colours into those runs too. After the clear the entry
+    or the front comes, and the next round's v9_mapset copies the runs again.
+  - Map 2's put_raw is put_raw2, which maps the bank through the MT's HUDPB (2, 2, 0, 2): sc_hud sets each sprite's
+    byte 3 bank after the call.
+  - The renders: 704 of 704 pixels within 4 a channel of the arcade's colours, map 1 (TLE) and map 2 (GT, ticks 2240 and
+    2320). Sprites a line on lines 84-107 with STAGE CLEAR on: at most 8 on both maps (its 6, ED-209's smoke's 2 on map 1,
+    the van's fire's 2 on map 2).
+- **V [M2R5] map 1's closing on the arcade's frame:** v9b_eclose's set-up (D composed, the shown sprites on masked cells)
+  takes 25-27 VBLs before its $30 (TLE 25, KRGF 27; the $30 a VBL after the rows' start). ecl_v9 adds ECL_V9S, 28 VBLs, to
+  clr_vt at the jingle on map 1: the shutter's event comes that much earlier and the $30 falls 330-331.5 VBLs after the
+  jingle (KRGF, TLE; the arcade 3001 -> 3331 = 330). The picture is still by then (his holster's step ends at VBL 127).
+  Map 2's closing (m2_eclose, 63 frames) and the death's (v9b_lclose: the same vcl0 code, no shift) are unchanged.
+- **V [M2R5] the change by frame (KRGF, FS-A1GT; frames from fl_go, minus 27 for the arcade's from its $30):** the $30 1
+  (0), black 62 (63), the clear text 69-117 (69-117), its cursor to 213 (213), black 214-229 (215-227), the intro 231-276
+  (228-273), its cursor to 372 (369), black 373-397 (none), READY? 398 (370): +28, from main's +53. The ST equal by
+  vbl_count at fl_go, the rows and the end.
+- **V [M2R5] map 2's clear courses (m2clear GT, m2clears ST):** m2c_ana: MAME 78 of 78, the port 62, none missing, 0
+  held (made - MAME at most 42: main's ROM b03cf070 gives the same on this course, its van's riders). m2k_caps --top 32
+  --low: 0 character pixels in 119 dumps on each machine; HUD pixels differ only in the 8 dumps with STAGE CLEAR, its own
+  164 + 22 + 209 (outside m2k_caps's model, as m2r4's openings). Against main's ROM, m2c_log is byte-equal to 115.816 s
+  (ED_PH 3 at 114.39 s).
+- **V [M2R5] map 2's end with a record:** fl_go's map 2 path ends with m2_rec (m2_over's record tail): BONUS 20000 to
+  40,400, then BEST PLAYERS with the record at place 6. This reverses m2r4's D7.
+- **V [M2R5] v9quiet:** vq_watch takes "<carta's path> romblocks"; x_flow_go's check fires (116.217 s, flow+8 at
+  124.2 s on map 2's clear course).
+- **V [M2R5] map 1 at zero cost:** zcost against zc_new13 (b03cf070): banks 28 and 60 differ; FAR2's 33 B outside the
+  classes are ecl_s+5 (the call's operand) and ecl_v9's code, which run counts show never run before ED_PH 3 (x_ed_clr,
+  ecl_s+4, ecl_v9, ecl_v9a and sc_* 0 in TLC and both idle courses; first after ED_PH 3's first write in KRGF, TLE,
+  m2rqs and m2r2gs; bank 60 never at A000h in TLC or the idle courses). Against W/m2j2_runs/m1: TLC 0 of 1,453 ticks,
+  3,041 frames equal; TLE play 1 0 of 2,747 common ticks (it ends 14 ticks sooner), one more frame at tick 2596 (STAGE
+  CLEAR's first picture, at the jingle); KRGF's k4f log equal to 133.0 s (ED_PH 3 at 129.0 s); I and IS: 0 logs differ.
+  TLE's play 2 (map 2) differs from its tick 2 (cr_tk one lower): round 2 starts 28 VBLs sooner.
+- **I [M2R5]:** the remaining +25 before READY? is the keys under T (12 frames; they overwrite T's patterns, so they
+  cannot go in the texts' time as T is laid out) and the restart with round 2's set-up (13 frames, outside the change's
+  code). Round 2's first 5 s (KRGF): 11.6 ticks a second (READY? and the opening 3.1 s, then 30 a second, then 13 at the
+  camera's first move; m2r: 13.4; MAME 22.06): the opening's and the scroll's, not the change's.
+- **Decisions [M2R5] (the user's delegation of 2026-12-12, each with its precedent):**
+  - STAGE CLEAR as six sprites in the part-1 slots of HUD blocks 3-8: m2r4's option (2), m2_hud's partner slots.
+  - Its exact colours in free entries, written while no pixel shows them and put back after the closing: READY?'s VO_G
+    entries 62-63 (K0's rule).
+  - Armed by x_ed_clr's jingle: the arcade's state 3 shows the text with $3B; the call's 3 bytes kept (m2r's xfg_v0).
+  - Map 1's closing set-up taken from the wait before the shutter, not made faster: FAR30 has 7 B free, and M1D found
+    that D cannot be composed in play (cell_up copies under D). The arcade's frames by event (ecl_tab's own rule).
+  - Map 2's record through m2_over's tail (m2_rec): m2r4's D1.
+  - stublint's GENERATED takes sclr.inc: m2i's, m2i3's and m2j2's generated includes.
+- **Open, in order:** the black before READY? (+25: the keys under T, the restart; m2t, after m2pf's measure); round 2's
+  first seconds (m2pf); the death's closing set-up (about 23-27 VBLs before its $30, M1D's, unchanged here).

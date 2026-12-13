@@ -61,9 +61,18 @@ proc vq_start {seed keys} {
     vq_watch
 }
 proc vq_watch {} {
+    # (m2r5) the game ROM's own block debuggable by name: "<carta's path> romblocks" (openMSX names a cartridge ROM's after
+    # its file). The last "* romblocks" in `debug list` was another device's on the FS-A1GT ("Firmware romblocks"): its
+    # labels were 255 or 0, so the x_flow_go check below never fired (m2r4's e6 and e7).
     set ::vq_romdbg ""
+    set rom [lindex [carta] 1]
     foreach d [debug list] {
-        if {[string match "* romblocks" $d]} { set ::vq_romdbg $d }
+        if {$d eq "$rom romblocks"} { set ::vq_romdbg $d }
+    }
+    if {$::vq_romdbg eq ""} {
+        foreach d [debug list] {
+            if {[string match -nocase "*.rom romblocks" $d]} { set ::vq_romdbg $d }
+        }
     }
     debug set_watchpoint write_io {0x98 0x9B} {} vq_w
     debug set_watchpoint read_io 0x99 {} {set ::vq_latch 0}

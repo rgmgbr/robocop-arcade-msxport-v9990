@@ -141,7 +141,11 @@ ecl_ev:
 ecl_s:
         cp 0FFh
         jr z,ecl_end
+        if V9K                  ; (m2r5) the sound, and with the jingle $3B the V9990's STAGE CLEAR (ecl_v9, at this bank's
+        call ecl_v9             ; end: the same 3 bytes here, so that nothing run before ED_PH 3 moves)
+        else
         call sfx
+        endif
 ecl_n:
         ld hl,clr_ev
         inc (hl)
@@ -1004,4 +1008,26 @@ cs_px:  ld a,c
 ; --- restart's clear: msx/rsclr_far.asm (TB134b: FAR29's in M6_ON 1 builds, msx/far29.asm j29_rs, for FAR2's room)
         if 1-M6_ON
         include "rsclr_far.asm"
+        endif
+
+        if V9K                  ; (m2r5, 2026-12-13) STAGE CLEAR on the V9990 (msx/v9k/v9text.asm sc_arm, FAR34)
+ecl_v9:                         ; (x_ed_clr's events, ED_PH 3 on) A = an event's sound: sfx, then with the jingle $3B (the
+        push af                 ; arcade's end state 3, $9A50: text $D and $3B at once) STAGE CLEAR armed on the V9990
+        call sfx
+        pop af
+        cp 03Bh
+        ret nz
+        ld a,(st_map)           ; map 1: the closing's set-up (FAR30's v9b_eclose: the picture into D, the shown sprites
+        dec a                   ; on masked cells) takes ECL_V9S VBLs before its $30 and first rows; the shutter's event
+        jr nz,ecl_v9a           ; (FFh, VBL 554) comes that much earlier, so that the $30 falls on the arcade's frame
+        ld hl,(clr_vt)          ; (3331: VBL 554). The picture is still by then (his holster's step ends at VBL 127)
+        ld de,ECL_V9S
+        add hl,de
+        ld (clr_vt),hl
+ecl_v9a:
+        ld a,FAR34_BANK
+        ld hl,FAR_AT+24
+        jp fx_far
+ECL_V9S:   equ 28               ; (m2r5) the set-up took 25 VBLs in TLE and 27 in KRGF (the shown sprites), the $30 a VBL
+                                ; later: its $30 330 VBLs after the jingle, as the arcade's 3001 -> 3331, within 2 VBLs
         endif

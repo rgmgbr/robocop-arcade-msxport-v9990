@@ -57,7 +57,10 @@ v9_r8:     equ VARS9+47         ; (TM3B) R#8 as last written (v9_round 02h; v9b_
 CU_NST:    equ 0721h            ; (M1D; m2a: 0721h) cell_up's V9_NSTORE operand (msx/v9k/v9r.asm checks it): msx/v9k/v9boot.asm sets 0 from a
                                ; new life's closing to its opening's end (the store's rows under C and D out): the CPU uploads
 V9_STEND:  equ 3C6Ah            ; (F16) word: st_load's end (msx/v9k/v9boot.asm VS_STEND: CELLBUF's, free at a set-up)
-                                ; (m2a) cblob: 38E0h (16 blobs), below VARS9: 3CA0h-3CA3h free
+                                ; (m2a) cblob: 38E0h (16 blobs), below VARS9: 3CA0h-3CA3h free (m2r5: 3CA3h)
+SC_ST:     equ 3CA0h            ; (m2r5) STAGE CLEAR (msx/v9k/v9text.asm sc_arm, sc_hud): 0 off, 1 armed, 2 shown
+SC_PH:     equ 3CA1h            ; (m2r5) bit c: HUD block SC_B0 + c's phase when STAGE CLEAR's cell c went into it
+SC_T:      equ 3CA2h            ; (m2r5) sc_swp's temp: a run's bytes (3n)
 car_on:    equ 3CA4h            ; (K3p) 1: the shown picture's window shows the police car (its band's colours)
 car_nx:    equ 3CA5h            ; (K3p) the same, the picture being built
 car_ph:    equ 3CA6h            ; (K3p) 1: this frame's car band still to begin (the line interrupt at V9_CAR_IL)
