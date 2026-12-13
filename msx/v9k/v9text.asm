@@ -29,7 +29,8 @@ RTX_KEY:   equ RTXRAM+23        ; 2: the store's next key
 RTX_END:   equ RTXRAM+25        ; 2: the keys' end
 RTX_JSV:   equ RTXRAM+27        ; 2: r0_stload's jump, kept while v9_mapset runs
 RTX_RET:   equ RTXRAM+29        ; a RET: r0_stload's while v9_mapset runs
-RTX_MODE:  equ RTXRAM+30        ; restart's mode (0 the front, 4 the next round; m2r2: 8 D4's start, its intro owed)
+RTX_MODE:  equ RTXRAM+30        ; restart's mode (0 the front, 4 the next round; m2r2: 8 D4's start, its intro owed;
+                                ; m2r4: 8 after map 2's game over with a record, the front's mode 4: the name entry)
 RTX_W:     equ RTXRAM+31        ; (m2r2) 11: m2w, page 0's v9_pic jump's target on map 2 (fl_hook)
 RTX_M:     equ RTXRAM+42        ; (m2r2) 15: m2m, page 0's mul16 jump's
 RTX_R:     equ RTXRAM+57        ; (m2r2) 5: m2r, page 0's v9_round jump's
@@ -153,7 +154,9 @@ flg2:   call fl_key
         ld (RTX_MODE),a
 fl_rs:                          ; restart: x_flow_go's and fx_restart_m's shutdown (msx/far2.asm), then the front
         di                      ; (RTX_MODE 0: restart as before) or the next round (4: restart's start and its clear's
-        ld a,9                  ; mode 2 here, then restart on at rs_det, msx/game.asm)
+        ld a,9                  ; mode 2 here, then restart on at rs_det, msx/game.asm); (m2r4) 8: the same clear (the
+                                ; MSX2 edition's x_rs_clr keeps st_carry and the energy for modes 2-4), front_mode 4,
+                                ; rs_det's front: x_front's name entry (msx/far15.asm bt_entry), then the attract
         out (V9_SEL),a
         xor a
         out (V9_REG),a
@@ -191,6 +194,8 @@ flr2:   djnz flr2
         im 1
         ld a,(RTX_MODE)         ; (page 0's: read before restart's page 0 change)
         ld b,a
+        xor a                   ; (m2r4) and cleared: m2_over's 8 is no D4 start's intro owed (fl_d4i) at the next round
+        ld (RTX_MODE),a
         ld a,(cpu_r8)
         or b
         cp 4
@@ -1570,9 +1575,134 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         call m2_vpon            ; (m2r3) the front's lasting views back (the record's name entry, then the front)
         ld a,FL_OVER
         ld (flow),a
-        ld a,FAR15_BANK
-        ld hl,bt_over
-        jp kb_map
+                                ; (m2r4) the record as msx/far15.asm x_bt_over's (bt_over, never run here since K3c: x_rs_clr's
+                                ; `and 1` keeps restart's front mode 0), then fl_rs: RTX_MODE 8 (the front's mode 4: x_front's
+                                ; name entry, bt_entry, then the attract) after a record, 0 (the attract at once) without one
+        ld a,(st_map)           ; ($1DC5E: RD = $FFB218, the map)
+        ld (hs_rd),a
+        xor a
+        ld (hs_on),a            ; (the play time stops: the record takes it)
+        call m2_btv
+        ld hl,hs_tab+9*16+8     ; ($1DC38: the score under the tenth's: no record)
+        ld de,score
+        call m2_bcmp
+        ld a,0
+        jr c,m2bo9
+        ld hl,hs_tab+9*16       ; the record over the tenth ($1DC46-$1DC70): name 0, the score, 0, RD, the time
+        ld b,8
+m2bo1:  ld (hl),0
+        inc hl
+        djnz m2bo1
+        ex de,hl
+        ld hl,score
+        ld bc,4
+        ldir
+        xor a
+        ld (de),a
+        inc de
+        ld a,(hs_rd)
+        ld (de),a
+        inc de
+        ld a,(hs_min)
+        ld (de),a
+        inc de
+        ld a,(hs_sec)
+        ld (de),a
+        ld a,9                  ; up while at least the one above ($1DC84-$1DCA6)
+        ld (hs_rank),a
+        ld hl,hs_tab+9*16
+m2bo2:  ld a,(hs_rank)
+        or a
+        jr z,m2bo4
+        push hl
+        ld de,8
+        add hl,de
+        ex de,hl                ; DE -> its score
+        ld hl,-16
+        add hl,de               ; HL -> the one above's
+        call m2_bcmp
+        pop hl
+        jr c,m2bo4
+        ld d,h
+        ld e,l
+        ld bc,-16
+        add hl,bc               ; HL -> the one above, DE -> the record: swapped
+        ld b,16
+m2bo3:  ld c,(hl)
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        djnz m2bo3
+        ld hl,hs_rank
+        dec (hl)
+        ld hl,hs_tab
+        ld a,(hs_rank)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        jr m2bo2
+m2bo4:  call m2_bseal
+        ld a,8                  ; (2 x the front's mode 4: the entry, then the attract)
+m2bo9:  ld (RTX_MODE),a
+        jp fl_rs
+m2_bcmp:                        ; (far15.asm bt_cmp) C: the 4 BCD bytes at DE under those at HL (the highest first)
+        ld b,4
+m2bc1:  ld a,(de)
+        cp (hl)
+        ret nz
+        inc de
+        inc hl
+        djnz m2bc1
+        ret
+M2_BSIG:   equ 0B7A5h           ; (far15.asm BT_SIG) hs_sig when the table is valid
+m2_btv:                         ; (far15.asm bt_valid) the table's signature and sum, else the ROM's defaults (BPD_DEF)
+        ld hl,(hs_sig)
+        ld de,M2_BSIG
+        or a
+        sbc hl,de
+        jr nz,m2bv1
+        call m2_bsum
+        ld de,(hs_sum)
+        or a
+        sbc hl,de
+        ret z
+m2bv1:  ld a,(sh_8)
+        push af
+        ld a,BPD_BANK
+        call map8
+        ld hl,BPD_DEF
+        ld de,hs_tab
+        ld bc,160
+        ldir
+        pop af
+        call map8
+        xor a
+        ld (hs_on),a
+m2_bseal:                       ; (far15.asm bt_seal) the signature and the sum after a change
+        call m2_bsum
+        ld (hs_sum),hl
+        ld hl,M2_BSIG
+        ld (hs_sig),hl
+        ret
+m2_bsum:                        ; (far15.asm bt_sumc) HL = the table's 160 bytes summed
+        ld hl,0
+        ld de,hs_tab
+        ld b,160
+m2bs1:  ld a,(de)
+        add a,l
+        ld l,a
+        jr nc,m2bs2
+        inc h
+m2bs2:  inc de
+        djnz m2bs1
+        ret
 
 m2_vpon:                        ; (m2r3) the front's lasting views (FAR30's vf_pon, power-on's: layer B's page 2 and
         ld a,i                  ; row 58, layer A's page 1 and its scratch row 27), which map 2's play and shutters
