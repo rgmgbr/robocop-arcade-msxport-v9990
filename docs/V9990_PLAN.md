@@ -5586,3 +5586,68 @@ Inferences:
 - The HUD's swaps hold for MAME's two runs; another play could draw a pen they never drew on a band (the stricter count
   is the margin). The car's swap lines above 144 per entry, the blank's budget beside the HUD's, and when the chip takes
   R#13 and palette writes ([AM] is silent) are open.
+
+## M2F (2026-12-12): map 2's sprites under design L5: the final banks, the HUD's lists, the car as sprites, the records, the re-cut and the count
+
+Brief: build/archive/m2f/BRIEF_m2f.md; report: build/archive/m2f/m2f.md; previews: build/v9k/previews_map2/m2f (index.png;
+MAME | the final fit, 3x). Tools: tools/v9k/m2f/ (fit, hud, car, gen, prev; `make -f Makefile -f tools/v9k/map2.mk v9m2f
+v9m2fprev`), mkv9game.py's `piece_word` (T12). No openMSX, REA or MAME run: m2b's captures and m2b's and d2s's run
+folders. The data for the next steps (git-ignored, converted from the arcade's): build/v9k/map2_m2f (fit.npz,
+hud_swaps.json, car.npz, sprites2.npz).
+
+Verified facts:
+- **The sprite banks** (d2s's model; the start L5_top_m1robo; 38 assignments, its moves and swaps, each with the fit
+  weights raised by character until no listed character is above its L4t figure; each bank the best of seeds 1-3): 19 of
+  156 fits meet the rule (no pixel past K3b's guards, RoboCop as map 1 shows him, every character at or below L4t); the
+  least objective (689.78 million) is L5_top_m1robo's assignment with the hostage's palette 9 weighted 3 times. V9990
+  bank 1 {3 the motorcycle, 4 the effects, 9 the hostage, 11 the chainsaw thug} (a piece's bit 14), bank 2 {0 RoboCop,
+  15 his hit flash, 7 the pickups} (map 1's 12 colours at entries 1-6, 9-11, 13-15; 7, 8, 12 fitted), bank 3 {6 the
+  crates, 8, 10, 12 the thugs} (bit 12). All 4.49 / 10.7, 0 past. Mean dE (L4t; d2s's L5): RoboCop 2.56 (4.81; 2.56),
+  the hostage 7.92 (8.04; 11.22), the chainsaw thug 6.54 (9.25; 5.31), $01 palette 8 6.48 (6.49), $01 palette 12 6.09
+  (8.26; 8.25), $02 palette 8 5.74 (5.80), $02 palette 12 6.03 (8.31; 8.29), $1D 6.58 (8.01; 8.00), $03 5.65 (5.70),
+  the hit flash 3.50 (6.07; 3.50); by palette: 3 5.15 / 15.5, 4 4.13, 6 7.64, 7 3.72, 10 3.25.
+- **The HUD's lists** (window lines 0-35 and 192-211, stretches A-F, every tick of m2n and m2q; a HUD block takes its
+  pens from one bank; the swaps' slack 2 lines or more first): exact on A-F both ways ("observed" and "by palette");
+  free top 30, 20, 24, 40, 20, 25 and bottom 40, 32, 20, 43, 50, 44 (A's bottom without the car's bank-3 entries); HUD
+  sprites a line: top 8 and 6 on every stretch (L4t's 8/6), bottom 8 on A-C and F, 10 on D, 11 on E (L4t's 7); one
+  top block (row 1, column 14) in two banks; slack top 90, 57, 92, 58, 19, 3, bottom 4, 3, 4, 2, 2, 2. Sprites-first
+  lists give bottom 7-8 but slack -1 to 1 on D-F.
+- **The lines over 16 after the re-cut** (each object's cells re-cut as one picture, every sprite on its 16 lines; the
+  props and the van out, with the HUD's sprites): m2n A 0, B 6.7, C 1.4, D 0.7, E 2.1, F 0.2 % of the ticks (most 19);
+  m2q A 0, B 47.5, C 12.3, D 24.2, E 1.2, F 0 % (most 26). Without the HUD 0-0.8 % on m2n but B 6.0, and m2q B 45.5, C
+  7.6, D 24.2. Before the re-cut (m2b's T1 figures, matched): m2n B 18.7, E 12.1; m2q B 67.3, E 25.3. With the props in:
+  m2n B 29.9, E 28.9, F 20.8; with the van in on F: 32.2 (m2n) and 15.2 (m2q).
+- **The police car** (193 ticks, stretch A, shown down to window line 187): bank 3's entries 1, 5, 6, 10, 13 and 15 are
+  free on its lines and on the 6 lines above 144, entry by entry; its 12 cells (palette 5) and its light's 3 (palette 4)
+  take them with the 9 others shared: 1.71 / 5.6, max 33.9, 0 past. Stretch A's bottom swaps (from line 183) took 3:10
+  and 3:15 while the car shows: those entries left A's bottom lists, and no clash remains. The blank: 26 distinct
+  entries (17 top, 13 bottom put back, 6 the car's; map 1's blank run writes 27).
+- **RoboCop's frames:** the 124 cells he shows in the two runs are all in map 1's records (67 of his table's 73 frames);
+  no frame added.
+- **The records** (each (type, +$13) the traces show, every frame of its set in both facings, +$13 15 for a type seen
+  flashing; the composites, solids, shots as map 1's): $01 (8, 10, 12; variants 1-5, the riders' 5 too), $02 (8, 10,
+  12), $03 (10), $04 (9, 10), $05, $06, $09 (10, 12), $0E, $11 (12), $1D (8, 10), $1E, $2B (10); round 2's stacks' solids
+  0, 1, 6, 7, 11 and 12 (the standing drum $C) and the flying drum's two pictures $E and $F; weapon 2's shot $156,
+  $158, $15A, $15C, $15D by direction. 1,204 records, 2,810 keys, 924 pieces with bit 14.
+- **The count** (the re-cut's cells, 128 B each, one facing): 1,437 cells; RoboCop's own 438 (219 his palette 0, map
+  1's records and pens; 219 his hit flash, in bank 2 here and bank 3 on map 1, so not map 1's bytes); the others 999,
+  2 of them byte for byte in map 1's v9c blobs; the car 15. (ii) map 2's own set: 1,233 cells (999 + 15 + 219), 157,824
+  B, 20 banks of 8 KiB; (i) shared: 1,231 cells, 20 banks. Before the re-cut, of 940 (cell, palette) pairs, 421 are
+  map 1's too, 4 shown the same, 417 only with a pen map. 181 of RoboCop's 219 palette-0 cells are found in map 1's
+  v9c blobs.
+- **T12:** mkv9game.piece_word: key bits 0-11, bit 12 bank 3, bit 13 the flash, bit 14 bank 1; map 1's records keep
+  their bytes: make v9game gave map 1's 33 SHA-256 values unchanged.
+- **Path (b)** (msx/v9k/v9ovf.asm ov_ent: `and 3; sub 2; add a,REMAP2/256`): a bank-1 entry gives page 1Dh (HSAT's
+  page), so a bank-1 sprite on path (b) would take a wrong remap.
+
+Inferences:
+- Path (b) for m2d: a third 256-B table (REMAP1, page aligned, off 1D00h-1DFFh), `sub 2; jr nc,+2; ld a,REMAP1/256 -
+  REMAP2/256` before the add (+4 B, 2-4 R800 cycles a piece on path (b)), its fill beside REMAP2/3's (`ld de,REMAP1;
+  call ov_tab16`, +6 B; +16 B a scene in scn_tab), or bank-1 sprites kept off path (b) (about 7 B and 4-6 cycles a
+  candidate, the hostage, the chainsaw thug, the motorcycle and the effects never on the canvas). On map 2 the three
+  tables map into bank 0's entries (layer A's bank there).
+- The HUD's lists hold for the two runs' plays; "by palette" is the margin. The extra bottom HUD sprites cost up to 4.7
+  points of the ticks with a line over 16, which T11's waiting rule absorbs (no character lost, no flicker).
+- The 38 palette-0 cells of RoboCop not found in map 1's v9c blobs are map 1's by construction (the same records, pens
+  and re-cut); whether the blobs hold every key is m2d's check when the head shares them.
+- The ITEM marker and the HELP bubble, if they are not frames of $03 or $04, are open (no type of theirs in the traces).

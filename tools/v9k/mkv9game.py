@@ -102,6 +102,14 @@ class Pics:
         return self.rec_id[b]
 
 
+def piece_word(key, bank, flash):
+    """(K3f; m2f, T12) a record piece's word: the store key (bits 0-11; a cell with its flips is its own key), bit 12
+    sprite bank 3, bit 13 MXC06's flash, bit 14 sprite bank 1 (map 2's third bank under design L5; map 1's records hold
+    only banks 2 and 3, so they never set it); bank 2 has no bit."""
+    assert 0 <= key < 4096 and bank in (1, 2, 3), (key, bank)
+    return key | (0x1000 if bank == 3 else 0) | (0x2000 if flash else 0) | (0x4000 if bank == 1 else 0)
+
+
 def mxc06_cells(ents, X0, Y0):
     """obj_draw's entries (flags, dy, dx', code, pal[, colour]) -> cells (code, pal, fx, fy, x, y, flash) in the arcade's
     draw order, x and y from the object's raster position (MAME's deco_mxc06 as tools/v9k/v9conv.py cells_of)."""
@@ -634,7 +642,7 @@ def main(argv):
         for k in range(r[0]):
             w = struct.unpack_from("<H", b, 1 + 4 * k)[0]
             kk = 4 * (w & 0x0FFF) + (2 if w & 0x8000 else 0) + (1 if w & 0x4000 else 0)
-            struct.pack_into("<H", b, 1 + 4 * k, key_id[kk] | (w & 0x3000))
+            struct.pack_into("<H", b, 1 + 4 * k, piece_word(key_id[kk], cell_bank[w & 0x0FFF], w & 0x2000))
         recs[i] = bytes(b)
     assert len(keys) < 4096, f"{len(keys)} keys"
     info["key_groups"] = groups
