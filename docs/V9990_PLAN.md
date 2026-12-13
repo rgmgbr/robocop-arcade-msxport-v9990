@@ -5798,3 +5798,35 @@ Inferences:
 - The 38 palette-0 cells of RoboCop not found in map 1's v9c blobs are map 1's by construction (the same records, pens
   and re-cut); whether the blobs hold every key is m2d's check when the head shares them.
 - The ITEM marker and the HELP bubble, if they are not frames of $03 or $04, are open (no type of theirs in the traces).
+
+## FIT (2026-12-12): the fit checkpoint before m2d: map 2 needs about 31 banks after ZX0, 26 are free; ED's stub and ZX0 fill it
+
+The main thread's note (docs/V9990_MAP2_PLAN.md 3.2), from m2a's, d2s's and m2f's reports.
+
+- **The room (V, mkrom's report on main after m2a's merge e18a50c):** banks 229-253 (25 in a row) and bank 190, 26 banks.
+  Bank 253 carries m2a's poison marker in the poison build (V9K_POISON=1). The poison proof stays available, so m2d keeps
+  one free bank for it or moves the marker.
+- **The need (map 2, design L5, cell set (ii)):**
+  - the cells: 1,233 cells, 157,824 B, 20 banks (V, m2f);
+  - the layers (L5c): 59,008 B raw in 9 banks plus 2,112 B (V, d2s); after ZX0 at most 21,371 B, 3 banks (V, d2s);
+  - the head (I, from map 1's layout in mkv9game.py's v9h: a tables bank, ENTAB, the records, the index, the keys):
+    - m2f's 1,204 records take 30,204 B, 4 banks when packed as map 1's are (none crossing a bank);
+    - the index takes 3,612 B and the keys 5,620 B;
+    - with the tables' bank and ENTAB, about 8 banks. Map 1's head is 64,594 B, 8 banks.
+  - RoboCop's 38 palette-0 cells that m2f did not find byte-equal in map 1's blobs: at most 4,864 B more, if m2d's check
+    finds them missing (I).
+  - In all, 37 banks raw; 31 with ZX0 on the layers.
+- **Short by 5 banks (6 with the poison bank kept), so T7's first two steps apply:**
+  1. **ED's stub (banks 15-22):**
+     - m2a found that the V9K path reaches el_start, because ED-209's fight start waits for that load. The stub
+       therefore needs a gate in msx/ed209.asm, which m2d adds with the poison proof.
+     - Map 1 is closed, so its logic stays test ROM 44's: TLC/TLE with 0 shown differences, KRGF by tick.
+     - If skipping the load moves only frames (ED-209's start a few frames sooner, the same ticks), m2a's rule applies:
+       a known difference of map 1.
+     - If it moves the logic, the gate keeps the transfer's length: the same bytes from a one-bank stub, which frees
+       7 banks.
+  2. **ZX0 for the layers' patterns (9 banks to 3):** an R800 unpacker in v9_mapset, its time inside the round's texts.
+- **With both:** 34 banks free (33 with the poison bank kept) against 31, so 2-3 banks spare. The 7-bank form of step 1
+  leaves 32 free against 31.
+- T7's steps 3-5 are not needed for map 2. If m2d measures more than this, T7's next step comes in its order, on the
+  figures, before any content is touched.
