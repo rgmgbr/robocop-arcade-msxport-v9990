@@ -6593,3 +6593,50 @@ The step's report: build/archive/m2i2/m2i2.md. Product ROM `make rom TAG=44` a33
 - D8, the taker's kinds 1-2 as kind 0 in the data. Precedent: m2k's T10 fill of a set's missing pictures.
 - Open, in order: weapon 2's HUD icon, the police car and its light, then items 3-7 (T10, ovr rows, props in layer A,
   the V9958 couplings, switch 1's held picture).
+
+## M2R2 (2026-12-13): map 2's own shutters, backdrop and game over; D4's intro; no test ROM
+
+Report: build/archive/m2r2/m2r2.md. Branch m2r2 from main d057a34.
+
+**Verified:**
+- Map 2's round opening, a new life's closing and opening, map 2's end's closing and its game over run in FAR34
+  (msx/v9k/v9text.asm: m2_open, m2_lcl, m2_lopen, m2_eclose, m2_over), reached through page 0's jumps r0_pic,
+  r0_mul16 and r0_round pointed at RTXRAM stubs (m2w, m2m, m2r: RTXRAM+31-63) by fl_hook at map 1's clear (fl_go,
+  after fl_treg) or at D4's start, and pointed back by fl_unhk (the game over, map 2's end). FAR30's v9b_open,
+  v9b_eclose, v9b_lclose and v9b_lopen are byte for byte main's: the product ROM differs from main's (a6b29089) in bank
+  56 at BFB0h-BFF5h only (m2x_tab, 70 bytes, run only from FAR34) and in bank 60 (FAR34); zcost: 70 bytes "other",
+  all m2x_tab.
+- D (the closing's copy of layer A's view, names 2048 + 32 r + c on layer A's rows 28-54, SCAY 224) must not have
+  names before layer A is switched to it: map 2's camera shows rows 28-54 (camy 292: rows 36-63). Main's order (names
+  first) showed them on the play's view for 5 frames of a new life's closing (7 lines changed, rows 51 and 54). Now
+  the names go in after the switch, row by row from the top (64 bytes about 0.14 ms a row; a row's 8 lines take
+  0.51 ms), and come off right after the switch back, from the view's top row (m2_dclv).
+- The backdrop: v9_round writes R#15 = 17 (map 1's black: bank 1's entry 1); on map 2 entry 17 is a red. The round's
+  change showed a red display-off for 12 frames (410-421 of the change's dumps) and a red backdrop through the
+  opening. m2_rnd (after v9_round, through r0_round) writes R#15 = 0 (map 2's black); m2_sh0 writes R#15 = 0 with
+  the play's view after an opening (a new life's left m2_lcl's 5 for 35 frames).
+- D's black is entry 5, (3,2,0), in every map-2 scene (bank 0 has no other black but entry 0, which is
+  transparent on both layers); the backdrop is 5 while the display is off between a new life's closing and opening.
+- By play (GT, m2rgo): round 2's opening black (display off) 398-421, D black with PLAYER 1 READY? from 422, the
+  lines opened 508-565 each either D's black or the held picture; a new life's closing 0-72 (layer A on D at 10),
+  display off 73-77, opening 78-155, the play's view and backdrop 0 at 156; the game over (GAME OVER 4 s on bank 0
+  black), then the front's flow and a new game on map 1.
+
+**Inferred:**
+- A frame's dump taken while D's names are going in (the change's frame 10 of a new life: rows 50-54 still 0) is
+  not what the V9990 shows: the rows are written from the blank on, ahead of the lines that show them.
+- The dumps of these courses hold no band palettes (rg_dump9's bands): their HUD and sprite colours are the
+  palette at the dump's moment, not the bands'; RoboCop's colours after the opening need m2k_hooks' dumps.
+
+**Decisions (the user's delegation, 2026-12-12, by map 1's precedent):**
+- D's black = entry 5. Precedent: map 1's VO_BLACK, the black of every band, the darkest pen the scene has.
+- The hooks only from map 1's clear or D4's start (zero cost: m2a's sites rule; MT full).
+- The backdrop entry 0 on map 2 (the play's black, as v9_irq's first upload sets it on map 1).
+- Lane b3 (the final product, 8843369b): TLC 0 ticks differ, frames 3,041 equal; TLE play 1 0 of 2,761, frames
+  6,026 equal; KRGF's keys and pictures equal for 2,659 lines (the clear), its log for 3,354; m2r2's routines 0 runs
+  in TLC and idle, first after the clear in KRGF and TLE; the ST by play as the GT (m2_open 145.748 s, m2_lcl
+  152.315, m2_lopen 153.611, m2_over 169.376); the poison build maps the poison bank only at AF06h (bank 42) and
+  the guard's 254 at boot.
+- Open, in order: a new life's opening shows the backdrop where the billboard prop is (C composed before it); the
+  colours after an opening with band dumps (m2k_caps); D4's intro; map 2's end against r4n; a new game on map 1
+  after map 2's game over by tick; CONTINUE and the name entry; the switch's race measured (emutime against VI).
