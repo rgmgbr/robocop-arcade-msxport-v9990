@@ -396,8 +396,9 @@ ov_ent:                         ; IX -> an entry: its cell in layer A's colours 
         rlca
         rlca
         and 3
-        sub 2
-        add a,REMAP2/256
+        ld l,a                  ; (m2k2) the remap page by palette bank (OVB_TAB: 0 and 2-3 as before, bank 1
+        ld h,OVB_TAB/256        ; REMAP1, m2k's), in the 4 bytes of sub 2 / add a,REMAP2/256: nothing after moves
+        ld a,(hl)
         ld (rmph),a
         call r0_cewait            ; (it takes DE: first)
         ld a,RS_HI

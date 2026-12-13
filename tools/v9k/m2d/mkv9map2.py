@@ -30,7 +30,15 @@ from pathlib import Path
 
 import numpy as np
 
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tools" / "v9k"))
+import v9conv as V  # noqa: E402
+from msxlevel import lab as cielab  # noqa: E402
+
 BANK = 8192
+CUTS = (512, 768, 1144)         # (m2k) L5c's scene cuts on the course s (d2s, tools/v9k/m2b/d2s/d2scommon.py)
+KEY0 = 548                      # (m2k) scn_check's key camxw + camyw = s + 512 + 36 (camyw = cam_y + 36)
 MT_AT = 0x1F80
 OWN0 = 2048                     # map 2's own cells from cblob slot 4 (16 slots: msx/v9k/v9r.asm cell_send)
 LO_BANKS = 7                    # ED's old banks 16-22
@@ -69,6 +77,28 @@ def flip(px, f):                # key flips: bit 1 fx, bit 0 fy (m2f: keys 4 x c
 def pieces(r):
     r = bytes(r)
     return [struct.unpack_from("<Hbb", r, 1 + 4 * i) for i in range(r[0])]
+
+
+def near(src5, dst5):
+    """(m2k) each source colour's nearest destination entry (v9scenes.py's remap rule: CIELAB of the shown colours)."""
+    return V.cost(cielab(V.shown(np.asarray(src5))), cielab(V.shown(np.asarray(dst5)))).argmin(1)
+
+
+def runs_of(h, a, e):
+    """(m2k) a swap list's runs (bank, entry, [rgb]) from a head's bytes a..e (count byte first)."""
+    p, out = a + 1, []
+    while p < e and len(out) < h[a]:
+        r14, ln = h[p], h[p + 1]
+        out.append((r14 // 64, (r14 % 64) // 4, [list(h[p + 2 + 3 * i:p + 5 + 3 * i]) for i in range(ln // 3)]))
+        p += 2 + ln
+    return out
+
+
+def run_bytes(rs, count=None):
+    d = bytearray([len(rs) if count is None else count])
+    for b, e0, c in rs:
+        d += bytes([((b * 16 + e0) * 4) & 0xFF, 3 * len(c)]) + bytes(int(v) for rgb in c for v in rgb)
+    return d
 
 
 def main(argv):
@@ -133,6 +163,51 @@ def main(argv):
     for k in keys2:
         cid, f = place[k >> 2]
         stk2.append(4 * cid + (f ^ (k & 3)))
+    # (m2k) EBD and EBF (the enemies' bullets by direction and their muzzle flash, not in m2f's set): map 1's records,
+    # each cell's pens moved into the map 2 sprite bank nearest their colours (v9scenes.py's rule); a cell then equal to
+    # one of map 1's (any flips) is shown from map 1's blobs, else it is map 2's own; new keys at the store's end
+    pal1 = np.frombuffer(h1[E1["V9_PAL"]:E1["V9_PAL"] + 192], np.uint8).reshape(4, 16, 3).astype(np.int64)
+    fb = fit["banks"].astype(np.int64)
+    eb_lo, eb_hi = E1["V9_EBD_BASE"], E1["V9_W1_BASE"]
+    ent1 = struct.unpack_from(f"<{eb_hi}H", h1, E1["V9_ENTAB_B"] * BANK)
+    eb_recs = {i: ent1[i] for i in range(eb_lo, eb_hi) if ent1[i] != 0xFFFF}
+    eb_pens = {}
+    for r in set(eb_recs.values()):
+        for w, ox, oy in pieces(recs1[r]):
+            px = unpack(cell1[keys1[w & 0xFFF] >> 2])
+            eb_pens.setdefault(3 if w & 0x1000 else 2, set()).update(int(v) for v in np.unique(px) if v)
+    eb_map, eb_fig = {}, {}
+    for b1, ps in sorted(eb_pens.items()):
+        ps = sorted(ps)
+        best = None
+        for b2 in (1, 2, 3):
+            c = V.cost(cielab(V.shown(pal1[b1][ps])), cielab(V.shown(fb[b2][1:])))
+            if best is None or float(c.min(1).sum()) < best[0]:
+                best = (float(c.min(1).sum()), b2, c.argmin(1) + 1, c.min(1))
+        pm = np.arange(16)
+        pm[ps] = best[2]
+        eb_map[b1] = (best[1], pm)
+        eb_fig[b1] = {"to_bank": best[1], "pens": {int(a): int(b) for a, b in zip(ps, best[2])},
+                      "dE": [round(float(x), 2) for x in best[3]]}
+    eb_px, eb_rec2, eb_new = {}, {}, 0
+    for r in sorted(set(eb_recs.values())):
+        out = bytearray([recs1[r][0]])
+        for w, ox, oy in pieces(recs1[r]):
+            b2, pm = eb_map[3 if w & 0x1000 else 2]
+            k1 = keys1[w & 0xFFF]
+            px = flip(pm[unpack(cell1[k1 >> 2])].astype(np.uint8), k1 & 3)
+            hit = by_px.get(px.tobytes()) or eb_px.get(px.tobytes())
+            if hit is None:
+                own.append(pack(px))
+                eb_new += 1
+                for f in range(4):
+                    eb_px.setdefault(flip(px, f).tobytes(), (OWN0 + len(own) - 1, f))
+                hit = (OWN0 + len(own) - 1, 0)
+            stk2.append(4 * hit[0] + hit[1])
+            assert len(stk2) <= 0x1000
+            out += struct.pack("<Hbb", (len(stk2) - 1) | (w & 0x2000) | {1: 0x4000, 2: 0, 3: 0x1000}[b2], ox, oy)
+        eb_rec2[r] = len(recs2)
+        recs2.append(bytes(out))
     nblob = -(-len(own) // 512)
     assert 4 + nblob <= 16 and nblob <= 3, nblob
     for i in range(nblob):
@@ -200,15 +275,15 @@ def main(argv):
         assert len(recs_) == sizes[name], (name, len(recs_), sizes[name])
         at = E1[f"V9_{name}_BASE"] if name not in ("ROBOG", "BODYG") else E1[f"V9_{name}"]
         ent2[at:at + len(recs_)] = recs_
+    for i, r in eb_recs.items():                    # (m2k) EBD and EBF
+        ent2[i] = eb_rec2[r]
     empty = {"ED-209 (none on map 2)": E1["V9_EB_BASE"] - shared_lo, "SM (ED-209's smoke)":
-             E1["V9_EBD_BASE"] - E1["V9_SM_BASE"], "EBD (not in m2f's set)": E1["V9_EBF_BASE"] - E1["V9_EBD_BASE"],
-             "EBF (not in m2f's set)": E1["V9_W1_BASE"] - E1["V9_EBF_BASE"],
-             "CAR (m2i's car.npz)": E1["V9_ROBOG"] - E1["V9_CAR_BASE"]}
+             E1["V9_EBD_BASE"] - E1["V9_SM_BASE"], "CAR (m2i's car.npz)": E1["V9_ROBOG"] - E1["V9_CAR_BASE"]}
     types, skipped = {}, {}
     for g, typ, pal, fr, kind, face, rec in index2:
         if g == "enemies":
             types.setdefault(typ, []).append((pal, int(fr), kind, face, rec))
-    ety, free = {}, [0]
+    ety, free, filled = {}, [0], {}
 
     def alloc(n, at=None):
         if at is None:
@@ -223,18 +298,30 @@ def main(argv):
         es = types[typ]
         nf = max(e[1] for e in es)
         pals = collections.Counter(e[0] for e in es)
-        own_p = bool(set(pals) & {12, 15})          # msx/v9k/v9r.asm obj_slots: pv 2 the flash, 1 +$13 12, else 0
+        own_12 = bool(set(pals) & {12, 15})         # msx/v9k/v9r.asm obj_slots: pv 2 the flash, 1 +$13 12, else 0
         rest = [v for v, n in pals.most_common() if v not in (12, 15)]
         v0 = 10 if 10 in rest else (rest[0] if rest else None)
+        extra = [v for v in rest if v != v0]        # (m2k) T10: +$13 8 or 9, a fourth set (pv 3: os0, own's bit 6 and
+        assert len(extra) <= 1 and all(0 < v < 16 for v in extra), (typ, extra)     # its +$13 in bits 1-4)
+        pv3 = extra[0] if extra else None
+        own_p = own_12 or pv3 is not None
+        nset = 4 if pv3 is not None else (3 if own_p else 1)
         pv_of = {v0: 0, 12: 1, 15: 2} if own_p else {v0: 0}
-        assert typ != 0x0E or 6 * nf <= 36, nf
-        base = alloc(6 * nf * (3 if own_p else 1), expl if typ == 0x0E else None)
+        if pv3 is not None:
+            pv_of[pv3] = 3
+        assert typ != 0x0E or 6 * nf * nset <= 36, nf
+        base = alloc(6 * nf * nset, expl if typ == 0x0E else None)
         for pal, f, kind, face, rec in es:
             if pal not in pv_of:
                 skipped[f"{typ:02X}/{pal}"] = skipped.get(f"{typ:02X}/{pal}", 0) + 1
                 continue
             ent2[base + ((pv_of[pal] * nf + f - 1) * 3 + kind) * 2 + face] = rec
-        ety[typ] = (base, nf, 1 if own_p else 0)
+        for pv in ([1, 2, 3] if not own_12 else [3]) if pv3 is not None else []:     # (m2k) a set's missing pictures:
+            for i in range(6 * nf):                                                 # pv 0's (never none)
+                if ent2[base + pv * 6 * nf + i] == 0xFFFF:
+                    ent2[base + pv * 6 * nf + i] = ent2[base + i]
+                    filled[f"{typ:02X}/pv{pv}"] = filled.get(f"{typ:02X}/pv{pv}", 0) + 1
+        ety[typ] = (base, nf, (1 if own_p else 0) | (0x40 | pv3 << 1 if pv3 is not None else 0))
     w2 = groups.get(("weapon 2's shot", 0x101), [])
     w2_base = alloc(len(w2))                        # (open, m2h: no renderer code reads it yet)
     ent2[w2_base:w2_base + len(w2)] = w2
@@ -244,6 +331,58 @@ def main(argv):
     assert len(pal) == 192 and max(pal) < 32
     head[E1["V9_PAL"]:E1["V9_PAL"] + 192] = pal
     lab = {"PAL": E1["V9_PAL"], "GLYPH": E1["V9_GLYPH"], "W2_BASE": w2_base}
+    # (m2k) map 2's swap runs at map 1's place (SWRAM, v9_irq). Every play band: bank 0 the scene's L5c bank (the blank's
+    # first two runs, scn_apply's copies at a cut), the sprite banks map 2's (fit.npz). The HUD: map 1's glyphs and
+    # colours; the top group's two cells both in bank 2 (free on the top band in every stretch: m2f's lists; its
+    # bank-1 cell's pens 14-15 moved to 2-3, msx/v9k/v9hud.asm hc_rm), put back from line 27 (MID); the bottom group
+    # in bank 1's 3-15 from line 183 (map 1's LOW), put back in the blank. m2f's per-stretch lists: open (m2k.md).
+    d2s = Path(argv[3]) if len(argv) > 3 else None
+    banks_c = np.load(d2s / "bank0.npz")["banks_c"].astype(np.int64)
+    assert banks_c.shape == (4, 16, 3)
+    sw0 = E1["V9_SW_BLANK"]
+    b1runs = runs_of(h1, sw0, E1["V9_SW_MID"])
+    top0 = [c for b, e, c in b1runs if (b, e) == (0, 4)]
+    top1 = [c for b, e, c in b1runs if (b, e) == (1, 14)]
+    assert len(top0) == 1 and len(top0[0]) == 12 and len(top1) == 1 and len(top1[0]) == 2, b1runs
+    low1 = bytes(h1[E1["V9_SW_LOW"]:E1["V9_SW_CAR"]])
+    assert [r[:2] for r in runs_of(h1, E1["V9_SW_LOW"], E1["V9_SW_CAR"])] == [(1, 7), (1, 13), (1, 3), (1, 12)]
+    blank = [(0, 3, banks_c[0][3:16].tolist()), (0, 1, banks_c[0][1:3].tolist()), (1, 3, fb[1][3:16].tolist()),
+             (2, 2, top1[0]), (2, 4, top0[0])]
+    mid = [(2, 2, fb[2][2:16].tolist())]
+    sw_at = sw0
+    for name, d in (("BLANK", run_bytes(blank)), ("MIDL", run_bytes(mid)), ("MID", run_bytes(mid)), ("LOW", low1),
+                    ("CAR", bytes([0])), ("LT", bytes([0]))):
+        lab["SW_" + name] = sw_at
+        head[sw_at:sw_at + len(d)] = d
+        sw_at += len(d)
+    assert sw_at <= E1["V9_GLYPH"], sw_at
+    head[sw_at:E1["V9_GLYPH"]] = bytes(E1["V9_GLYPH"] - sw_at)
+    lab["SW_DIRD"] = sw0 + 1 + 2 + 39 + 2
+    lab["NBLANK"] = len(blank)
+    sq = equates(g1 / "v9k_scenes.inc")
+    lt_d1, lt_n = E1["V9_LT_D1"], E1["V9_LT_N1"]
+    assert sq["SC_BLK_OFF"] == 3 and sq["SC_DIR0"] == 1 and sq["SC_DIRN"] == 2       # scn_apply: entries 3-15, 1-2
+    assert lab["SW_MIDL"] - sw0 + 3 <= sq["SC_MID_OFF"] and sq["SC_MID_OFF"] + 6 <= lab["SW_MID"] - sw0, "SC_MID_OFF"
+    assert lt_d1 >= sw_at - sw0 and lt_d1 + lt_n + 2 + 6 <= 0x3C00 - 0x3A80, "scn_apply's LT copy past map 2's runs"
+    lab.update(PWMASK=5, SCY=0, HPB0=2, HPB1=2, HPB2=0, HPB3=1, HUDRM=1)
+    # (m2k) the scenes: L5c's banks_c, cut at s 512, 768, 1144; the key camxw + camyw = s + KEY0; (c) as map 1's
+    # (flags 0); each sprite colour of banks 2, 3 to the scene's nearest entry (v9scenes.py's remap)
+    scl = ["; build/v9k/game2/v9k_scenes.inc: generated by tools/v9k/m2d/mkv9map2.py (m2k), map 2's scenes (L5c's"
+           " banks_c; cuts at s " + ", ".join(map(str, CUTS)) + f"; the key camxw + camyw = s + {KEY0})"]
+    for ln in (g1 / "v9k_scenes.inc").read_text().splitlines():
+        if ": equ " in ln:
+            scl.append(f"V9_NSCN: equ {len(banks_c)}" if ln.startswith("V9_NSCN:") else ln)
+    scl.append("scn_tab:")
+    for n, bank in enumerate(banks_c):
+        maps = {bk: [0] + [int(v) + 1 for v in near(fb[bk][1:], bank[1:])] for bk in (2, 3)}
+        rgb = [int(v) for e in range(1, 16) for v in bank[e]]
+        scl += [f"        dw {KEY0 + (CUTS[n - 1] if n else 0)}", "        db 0",
+                "        db " + ",".join(map(str, maps[2])), "        db " + ",".join(map(str, maps[3])),
+                "        db " + ",".join(map(str, rgb[:24])), "        db " + ",".join(map(str, rgb[24:]))]
+    # (m2k) RM1: each bank-1 colour (map 2's) to its nearest entry among those every scene shares (REMAP1, path (b))
+    shared_e = [e for e in range(1, 16) if (banks_c[:, e] == banks_c[0, e]).all()]
+    rm1 = [0] + [shared_e[i] for i in near(fb[1][1:], banks_c[0][shared_e])]
+    lab.update({f"RM1_{i}": v for i, v in enumerate(rm1)})
     lab["ROBO"] = len(head)
     head += b"".join(struct.pack("<H", v) for v in robo2)
     lab["BODY"] = len(head)
@@ -275,7 +414,7 @@ def main(argv):
     v9h += banks[-1]
     assert len(v9h) + 240 <= LO_BANKS * BANK, f"map 2's head {len(v9h)} B: past ED's {LO_BANKS} banks"
     (g2 / "v9h.bin").write_bytes(bytes(v9h))
-    lab.update(ENTAB_B=1, INDEX_B=2, STK_B=3, NREC=len(recs2), NKEY=len(keys2), NCELL=OWN0 + len(own),
+    lab.update(ENTAB_B=1, INDEX_B=2, STK_B=3, NREC=len(recs2), NKEY=len(stk2), NCELL=OWN0 + len(own),
                NCBLOB=4 + nblob, R13=0, MAP=2)
     inc = ["; build/v9k/game2/v9k.inc: generated by tools/v9k/m2d/mkv9map2.py (m2d), map 2's equates for v9mt.py",
            "; (map 1's layer fields and scenes until map 2's layers and scn_check land)"]
@@ -286,18 +425,22 @@ def main(argv):
             inc.append(ln)
     inc += [f"{k}: equ {v}" for k, v in ov.items()]
     (g2 / "v9k.inc").write_text("\n".join(inc) + "\n")
-    (g2 / "v9k_scenes.inc").write_text((g1 / "v9k_scenes.inc").read_text())
+    (g2 / "v9k_scenes.inc").write_text("\n".join(scl) + "\n")
     info = {"cells": len(cells2), "shared_cells": shared, "own_cells": len(own), "own_blobs": nblob,
             "own_cell_banks": sum(-(-min(512, len(own) - 512 * i) // 64) for i in range(nblob)),
             "records": len(recs2), "keys": len(keys2), "head_bytes": len(v9h), "head_banks": -(-len(v9h) // BANK),
             "entab": len(ent2), "types": {f"{t:02X}": v for t, v in ety.items()}, "skipped_t10": skipped,
             "robocop_missing": missing, "robo_same_pieces_as_map1": same, "empty_shared": empty,
-            "w2_base": w2_base,
+            "w2_base": w2_base, "m2k_ebd_ebf": {"records": len(eb_rec2), "entab": len(eb_recs), "new_cells": eb_new,
+                                                "banks": eb_fig}, "m2k_t10_filled": filled, "m2k_rm1": rm1,
+            "m2k_runs": {k: lab[k] for k in lab if k.startswith("SW_")}, "m2k_shared_entries": shared_e,
             "bank_fill": [len(b) for b in banks]}
     (g2 / "m2d_map2.json").write_text(json.dumps(info, indent=1))
     print(f"mkv9map2: {len(cells2)} cells ({shared} shown from map 1's, {len(own)} own in {nblob} blobs, "
           f"{info['own_cell_banks']} banks), head {len(v9h)} B ({info['head_banks']} banks), {len(recs2)} records, "
-          f"ENTAB {len(ent2)}, RoboCop missing {missing}, same pieces as map 1's {same}, T10 skipped {skipped}")
+          f"ENTAB {len(ent2)}, RoboCop missing {missing}, same pieces as map 1's {same}, T10 skipped {skipped}; "
+          f"(m2k) EBD/EBF {len(eb_recs)} entries, {len(eb_rec2)} records, {eb_new} new cells, banks {eb_fig}; "
+          f"T10 filled {filled}; RM1 {rm1}; runs {sw_at - sw0} B")
     return 0
 
 

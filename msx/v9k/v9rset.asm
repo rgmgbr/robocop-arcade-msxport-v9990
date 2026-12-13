@@ -270,7 +270,7 @@ mpu1:   push bc
         endif
 
 mp_patch:                       ; page 0's sites (MP_TAB) from MV: mp_desc, each its value's offset and kind (0 a byte,
-        ld hl,mp_desc           ; 1 a byte + the head's bank, 2 a byte + the patterns' bank, 3 a word)
+        ld hl,MPD_TAB           ; 1 a byte + the head's bank, 2 a byte + the patterns' bank, 3 a word). (m2k2) mp_desc in page 0
         ld de,MP_TAB
         ld b,MP_N
 mpp1:   push bc
@@ -311,7 +311,8 @@ mpp4:   ld (de),a
         pop bc
         djnz mpp1
         ret
-        include "v9mtd.inc"     ; mp_desc (tools/v9k/m2d/v9mt.py)
+        ds 2*35, 0              ; (m2k2) mp_desc's room before (35 sites; now page 0's MPD_TAB, msx/v9k/v9ovf.asm): what
+                                ; follows keeps 170de76a's places
 
 v9s_stop:                        ; (restart, interrupts off) the V9990's interrupts off, no picture waiting
         ld a,9

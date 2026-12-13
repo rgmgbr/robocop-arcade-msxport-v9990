@@ -6031,3 +6031,81 @@ Decisions (the user asleep; by map 1's precedent):
 - The head's bank 0 = L5c's scene 0 (map 1's head carries its first scene's colours).
 - FAR32's end (the plan's 4.2: unassigned) and bank 126 after the title's bytes (fr_title reads its 27,136 B only; the
   title's bytes and banks unchanged) for the streams that did not fit banks 22 and 248-252.
+
+## M2K (2026-12-13): map 2's colours (characters, bands and scenes, HUD, T10, EBD/EBF); not mergeable until map 1 is zero-cost; no test ROM
+Report: build/archive/m2k/m2k.md. Branch m2k, commit ce13a03. ROM 8c453b3c (not sent).
+
+**Built:**
+- Bit 14 selects bank 1 in pic_rec (site mp_b14).
+- REMAP1, filled from the MT's RM1.
+- The scene table moved to SCNBUF (1500h, 320 B). scn_check's key is camxw + camyw (site mp_scy).
+- Map 2's swap runs:
+  - BLANK: the scene, the direct entries, fit bank 1 and the HUD top in bank 2;
+  - MID: fit bank 2;
+  - LOW: map 1's;
+  - CAR and LT: empty.
+- The HUD's top group in bank 2 (MT HUDPB, HUDRM; hc_rm).
+- T10's pv 3 slots.
+- EBD/EBF in map 2's set.
+- tools/v9k/m2k (hooks and colour checks).
+
+**Verified (V):**
+- **V [M2K]:** round 2's clear on the FS-A1GT, 72 dumps:
+  - RoboCop, the thugs and the bank-1 types each show in their own bank.
+  - 1,413 of 178,529 character pixels differ. All of them are bank-1 characters on lines 183-211, where LOW's bottom-HUD colours are in bank 1.
+- **V [M2K]:** every band's bank 0 is L5c's scene by camxw + camyw.
+- **V [M2K]:** the cuts at s 512, 768 and 1144:
+  - every frame shows one scene in all its bands;
+  - the blank's runs end 14.8 to 30.2 lines before line 0.
+- **V [M2K]:** the window pixels that change colour at the cuts are 12, about 3,300 and about 9,100. MAME changes 0. Layer B is still at map 1's x.
+- **V [M2K]:** the top HUD group is right on lines 0-26. Its pixels below line 27 (TIME's digits) take bank 2's play colours from MID.
+- **V [M2K]:** map 1's sites and logic:
+  - map 1's 38 sites equal the assembled operands;
+  - V9H differs only in 5 MT bytes, at map 1's values;
+  - TLC's logic differs at 0 ticks.
+- **V [M2K]:** map 1's timing moved:
+  - TLC frames 3,041 → 3,048;
+  - TLE has 19 and 18 ticks with logic differing;
+  - KRGF diverges from its 5th PH line.
+- **V [M2K]:** the idle path on both machines, the poison build (only PC AF06h in bank 42), the lints and make test (206 OK, 16 skipped) all pass.
+
+**Inferred (I):**
+- **I [M2K]:** map 1's timing moved because of the cycles the step adds to map 1's paths: pic_rec's cp/jr per piece, hud_put's lookup per cell, hc_rm, the os_p3 detour and scn_check's jr. These must be made zero-cost on map 1, through sites map 1 leaves as they were, before a merge.
+- **I [M2K]:** the bank-1 hit flash was not seen in the clear course. The T10 slots filled with pv 0's show the base colours.
+
+## M2K2 (2026-12-13): map 1 at zero cost under m2k's map 2 colours; MID's line on map 2; no test ROM
+Report: build/archive/m2k2/m2k2.md. Branch m2k2 (from m2k's dafa57e), commits 8d29041 and the ledger's. ROM 27fcb489 (not
+sent).
+
+**Built:**
+- Map 1's code is 170de76a's byte for byte at its places: page 0 to 15ABh (scn_tab back at 0E29h), FAR30's HUD code
+  (m2k's hud_put lookup and hc_rm left FAR30), FAR33 but ov_ent's 4 bytes (size-neutral).
+- Map 2 through 13 sites whose map 2 values point into a page-0 jump table M2JT (15B0h): put_s2 (bit 14: bank 1),
+  m2_om8 (os_one past mp_hd2's map8, with T10's pv 3), scn_chk2 (camxw + camyw), put_raw2 (HUDPB), wadr2 (m2k's hc_rm);
+  scn_check's table, key and scene-table place; MID's line (mp_blm: map 1 27, map 2 32).
+- MV stays at 1AE8h; MP_TAB (1A04h) and mp_desc (1A66h) moved below it, out of FAR30 (its 70 B kept as zeros).
+- Map 2's scene table and REMAP1 in one copy (SCNBUF 17C0h, REMAP1 1900h): v9mt.py computes REMAP1; RM1 left the MT.
+- tools/v9k/m2k2: zcost.py (the byte check against a reference ROM), krgfcmp.py, lab.py.
+
+**Verified (V):**
+- **V [M2K2]:** against 170de76a, the ROM differs in banks 16-21 (V9H2), 56 (FAR30), 57 (FAR31), 59 (FAR33), 165 (V9H) and
+  247 (V9C7). FAR30: 4 set-up operands (v9_mapset's scene-table place, mp_patch's mp_desc, MP_TAB and MP_N) and
+  mp_desc's old 70 B (zeros, never run). FAR31: equal below M2JT. FAR33: ov_ent's 4 bytes. V9H: 25 MT bytes.
+  m2d_sites: map 1's 48 sites equal the assembled operands.
+- **V [M2K2]:** ov_ent never runs on maps 1 and 2: every scene's drawn classes (c_k) are 0, so ovf_draw marks no object,
+  g_c0 stays 0FFh and odr3 returns before odr4 (d3_canvas, ov_ent's only way in).
+- **V [M2K2]:** against 170de76a's own runs (m2g's b2 and a2): TLC 0 ticks differ in 3 plays, frames 3,041 = 3,041, the
+  V9958 feed equal; TLE 0 and 0 ticks, frames 6,026 and 5,041 equal; KRGF (a session's first course) byte-equal but 2
+  stack samples; idle 110 s from power-on on the FS-A1GT and FS-A1ST equal but one stack sample each. Against
+  m2a_runs/fix/e5/km/KRGF: m2g's result exactly.
+- **V [M2K2]:** the poison build maps bank 253 only at PC AF06h in bank 42 (lab2, idles, tle); the product's idles 0.
+- **V [M2K2]:** map 2, m2clear on the FS-A1GT, 72 dumps: 1,850 of 178,445 character pixels differ, in 27 dumps, all
+  bank-1 characters on lines 183-211 (LOW, open); 0 HUD pixels of 124,423 differ with MID at 32; no character pixel
+  differs on lines 27-31; the TIME digits are yellow as MAME's (m2k2_time_cam768.png).
+- **V [M2K2]:** lints (banklint 0, ramlint 0 new, stublint, renderlint PASS) and make test (206 OK, 16 skipped).
+
+**Inferred (I):**
+- **I [M2K2]:** a character in bank 2 on lines 27-31 would take the HUD's top colours on map 2; none was there in the 72
+  dumps. m2f's per-line swaps (one entry a line from 32) are the way if one is seen.
+- **I [M2K2]:** the bottom band's fix needs per-stretch LOW runs and the bottom cells' banks and pens per stretch; map 2's
+  put_raw2, wadr2 and scn_chk2 are where they go, at no cost to map 1.

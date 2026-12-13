@@ -39,8 +39,10 @@ jt_pic: jp v9_pic               ; 0103h
 jt_irq: jp v9_irq               ; 0106h
 v9_round: jp s0_round           ; 0109h (m2a) in FAR30 (v9b_isr)
 v9_stop: jp s0_stop             ; 010Ch (m2a) in FAR30
+mp_jpr:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's put_raw2, M2JT (tools/v9k/m2d/v9mt.py)
 jt_praw: jp put_raw             ; 010Fh (K3v) for the HUD's code in FAR30 (msx/v9k/v9hud.asm)
 jt_mul: jp mul16                ; 0112h
+mp_jwa:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's wadr2, M2JT (tools/v9k/m2d/v9mt.py)
 jt_wadr: jp wadr                ; 0115h (m2a: cell_vram's before, now in msx/v9k/v9hud.asm)
 ; (m2a) page 0's routines for the code moved into ROM banks: FAR30's set-up and cell_vram, FAR33's drawers
 jt_stld: jp st_load
@@ -51,6 +53,7 @@ jt_cq:  jp cols_queue
 jt_cw:  jp cols_write
 jt_scw: jp scroll_w
 jt_il:  jp set_il
+mp_skj:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's scn_chk2, M2JT (tools/v9k/m2d/v9mt.py)
 jt_sck: jp scn_check
 jt_sap: jp scn_apply
 jt_obe: jp ob_ent
@@ -494,6 +497,7 @@ v9_irq:
         ld (hud_st),a
         dec a
         jr nz,vq_h0
+mp_blm:                          ; (m2k2) a map's site: v9_mapset writes its operand: MID's line (map 2: the HUD's top group's last + 1) (tools/v9k/m2d/v9mt.py)
         ld a,V9_BL_MID          ; (TM2A, line V9_IL_BLK: the vertical blank) the blank's runs (the top band's colours, the
         call set_il             ; bottom band's put back, the scene's): no palette write while the V9990 draws, the border
         in a,(V9_STAT)          ; included (docs/V9990_PLAN.md, TM2A); VR 0 (a mode of more lines: the opening's, GAME
@@ -655,6 +659,7 @@ vp1:    push ix
         ld a,(sh_8)
         ld (cur8),a
         call cam_regs
+mp_skc:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's scn_chk2, M2JT (tools/v9k/m2d/v9mt.py)
         call scn_check          ; (K4c) the camera's scene
         call cols_queue
         xor a
@@ -1345,10 +1350,12 @@ pr_2:   push bc
         rlca
         rlca
         rlca
+mp_b14:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 1 1 (bit 12), map 2 5 (bits 12 and 14) (tools/v9k/m2d/v9mt.py)
         and 1
         add a,2                 ; bank 2, or 3 with bit 12
         ld d,a
         pop af
+mp_pts:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's put_s2 (bit 14: bank 1), M2JT (tools/v9k/m2d/v9mt.py)
         call put_s
         ld a,(sh_8)             ; (the cache's upload mapped another bank: the record's again, only then: K3h)
         ld hl,recb
@@ -1532,6 +1539,7 @@ mp_ety:                          ; (m2d) a map's site: v9_mapset writes its oper
         add hl,de
 mp_hd2:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld a,HEAD
+mp_om8:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's m2_om8 (T10's pv 3), M2JT (tools/v9k/m2d/v9mt.py)
         call map8
         ld e,(hl)
         inc hl
@@ -1964,6 +1972,7 @@ lt_cnt:                         ; (K3v, the blank of a new picture) the light sh
         inc a
 ltc1:   ld (lt_on),a
         or a
+mp_nbl:                          ; (m2k2) a map's site: v9_mapset writes its operand: the blank's counted runs (tools/v9k/m2d/v9mt.py)
         ld a,V9_NBLANK
         jr z,ltc2
         add a,V9_NLT_B

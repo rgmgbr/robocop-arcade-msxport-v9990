@@ -30,6 +30,7 @@ SC_R14:   equ (16+SC_DIR0)*4
 
 ; --- the scene of the camera (v9_pic, after cam_regs): a new one's remap tables, its colours for the blank
 scn_check:
+mp_sk1:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's SCNBUF (tools/v9k/m2d/v9mt.py)
         ld hl,scn_tab+V9_SCN_REC
         ld c,0
 mp_nsc:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
@@ -42,6 +43,7 @@ sk1:    ld a,b
         ld d,(hl)
         dec hl
         push hl
+mp_skk:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's scn_key (camxw + camyw) (tools/v9k/m2d/v9mt.py)
         ld hl,(camxw)
         or a
         sbc hl,de
@@ -68,6 +70,7 @@ sk2:    ld a,(scn_cur)
         add hl,hl
         add hl,hl
         add hl,de               ; x 80
+mp_sk2:                          ; (m2k2) a map's site: v9_mapset writes its operand: map 2's SCNBUF (tools/v9k/m2d/v9mt.py)
         ld de,scn_tab
         add hl,de
         ld (scn_ptr),hl
@@ -1081,17 +1084,154 @@ owl1:   push bc
         djnz owl1
         ret
 
-; --- the tables (copied with the code; filled at a scene change)
-        if $ > MV_AT-1
-        error "msx/v9k/v9ovf.asm: the renderer's code reaches v9_mreq and MV (m2d: below MP_TAB)"
+; --- (m2k2) map 2's page-0 code, past map 1's: reached only through map 2's sites (M2JT). With map 1's values every
+; instruction above is 170de76a's at its place: these are the places its operands name (tools/v9k/m2d/v9mt.py P1)
+        if (put_s != 05E7h) | (put_raw != 0634h) | (wadr != 0148h) | (scn_check != 0F19h) | (scn_tab != 0E29h)
+        error "msx/v9k/v9ovf.asm: map 1's page-0 code moved (tools/v9k/m2d/v9mt.py P1 holds 170de76a's places)"
         endif
-        ds MP_TAB-$, 0          ; (m2d) v9_mreq, then MV (msx/v9k/v9ram.inc): zeros in the copy, v9_mapset's after
+        if (camxw != 3911h) | (map8 != 4559h) | (os1 != 0AA7h) | (os_miss != 0B05h)
+        error "msx/v9k/v9ovf.asm: map 1's places moved (tools/v9k/m2d/v9mt.py P1)"
+        endif
+        if $ > M2JT
+        error "msx/v9k/v9ovf.asm: the renderer's code reaches M2JT (msx/v9k/v9ram.inc)"
+        endif
+        ds M2JT-$, 0
+m2jt:   jp put_s2               ; M2JT+0: pic_rec's put_s (site mp_pts)
+        jp m2_om8               ; M2JT+3: os_one's map8 (mp_om8)
+        jp scn_chk2             ; M2JT+6: v9_pic's and ovf_round's scn_check (mp_skc, mp_skj)
+        jp put_raw2             ; M2JT+9: the HUD's put_raw (mp_jpr)
+        jp wadr2                ; M2JT+12: cell_vram's wadr (mp_jwa)
+
+put_s2: push af                 ; (m2k) bit 14 selects bank 1: mp_b14's and 5 gives D = 6 or 7 (map 2's bank-1 pieces)
+        ld a,d
+        cp 6
+        jr c,ps2a
+        ld d,1
+ps2a:   pop af
+        jp put_s
+
+m2_om8: pop de                  ; os_one from mp_hd2's map8 on (its return dropped), with map 2's T10: a fourth set (pv 3,
+        call map8               ; m2k's os_p3) beside map 1's three; then os_one's own os1 or os_miss
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = its base
+        inc hl
+        ld c,(hl)               ; C = its frames
+        inc hl
+        ld a,(hl)
+        bit 7,a
+        jp z,os_miss
+        ld b,0
+        rrca
+        jp nc,os1
+        ld a,(ix+en_flash-en_on)
+        or a
+        jr z,m2o0
+        ld a,c
+        add a,a
+        ld b,a
+        jp os1
+m2o0:   ld a,(ix+en_pal-en_on)
+        cp 12
+        jr nz,m2o3
+        ld b,c
+        jp os1
+m2o3:   bit 6,(hl)              ; a fourth set: +$13 8 or 9, its number in the type's own byte's bits 1-4
+        jp z,os1
+        add a,a
+        xor (hl)
+        and 01Eh
+        jp nz,os1
+        ld a,c
+        add a,a
+        add a,c
+        ld b,a                  ; pv 3: 3nf
+        jp os1
+
+scn_chk2:                       ; (m2k) map 2's scene key: camxw + camyw (its course s + 548, right, the way down, right)
+        ld hl,(camxw)
+        ld de,(camyw)
+        add hl,de
+        ld (scn_key),hl
+        jp scn_check
+
+put_raw2:                       ; (m2k) the HUD's palette bank from the MT's HUDPB by group (the top group: blocks below
+        push af                 ; V9_NBTOP; map 2's top group 2, 2)
+        push hl
+        ld a,(blk_k)
+        cp V9_NBTOP
+        ld a,(pbank)            ; hud_put's bank part (0, 1)
+        jr c,prw1
+        add a,2
+prw1:   ld hl,MV_AT+MTO_HUDPB
+        add a,l
+        ld l,a
+        ld a,(hl)
+        ld (pbank),a
+        pop hl
+        pop af
+        jp put_raw
+        if ((MV_AT+MTO_HUDPB) & 255) > 252
+        error "msx/v9k/v9ovf.asm: put_raw2 takes HUDPB in one page"
+        endif
+
+wadr2:                          ; (m2k's hc_rm) cell_vram's first row (HL = CELLBUF) of a top block's bank-part-1 cell (slot
+        push af                 ; V9_HUD_SLOT0 + 4 blk + 2 phase + 1, blk below V9_NBTOP): its pens 14-15 to 2-3, as both
+        ld a,l                  ; its cells show in bank 2 (put_raw2)
+        or a
+        jr nz,wd2x
+        ld a,h
+        cp CELLBUF/256
+        jr nz,wd2x
+        ld a,e                  ; DE = the slot's place: E = (slot mod 16) x 8, D = (slot / 16) x 8
+        and 8
+        jr z,wd2x
+        ld a,d
+        cp (V9_HUD_SLOT0+4*V9_NBTOP)/2
+        jr nc,wd2x
+        push bc
+        push hl
+        ld b,128
+wd2a:   ld a,(hl)
+        cp 0E0h
+        jr c,wd2b
+        sub 0C0h
+wd2b:   ld c,a
+        and 0Fh
+        cp 0Eh
+        ld a,c
+        jr c,wd2c
+        sub 0Ch
+wd2c:   ld (hl),a
+        inc hl
+        djnz wd2a
+        pop hl
+        pop bc
+wd2x:   pop af
+        jp wadr
+        if (CELLBUF & 255) | ((V9_HUD_SLOT0+4*V9_NBTOP) & 15) | (V9_HUD_SLOT0 & 1)
+        error "msx/v9k/v9ovf.asm: wadr2 takes CELLBUF at a page and the top group's slots in whole rows of 16"
+        endif
+
+; --- the tables (copied with the code; filled at a scene change)
+        if $ > scn_key
+        error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches scn_key (msx/v9k/v9ram.inc)"
+        endif
+        if (SCNBUF + SCN_MAX != REMAP1) | (REMAP1 & 255) | (scn_key + 2 != SCNBUF) | (OVB_TAB != REMAP1 + 256)
+        error "msx/v9k/v9ovf.asm: scn_key, SCNBUF, REMAP1 and OVB_TAB in a row (msx/v9k/v9ram.inc)"
+        endif
+        ds OVB_TAB-$, 0         ; (m2k2) m2e's room, scn_key, SCNBUF and REMAP1 (v9_mapset's copy of map 2's): zeros
+ovb_tab: db REMAP2/256-2, REMAP1/256, REMAP2/256, REMAP2/256+1  ; (m2k2) ov_ent's page by palette bank
+        ds MP_TAB-$, 0
+mp_scd: equ MP_TAB+2*MP_N-1     ; (m2k2) a map's site: the scene table's place (map 1 scn_tab, map 2 SCNBUF)
 mp_sites:                       ; (m2d) MP_TAB: each map site's operand (tools/v9k/m2d/v9mt.py, msx/v9k/v9rset.asm
         include "v9mts.inc"     ; mp_patch), then scn_tab's place (v9_mapset copies the map's scene table there)
         dw scn_tab
-        if (mp_sites != MP_TAB) | ($ != OVL0) | (MP_N != MP_N9) | (MT_LEN != MT_LEN9)
-        error "msx/v9k/v9ovf.asm: MP_TAB is not MP_N9 + 1 words below OVL0, or v9ram.inc's MP_N9 / MT_LEN9 are not v9mt.py's"
+        include "v9mtd.inc"     ; (m2k2) mp_desc, here (MPD_TAB) instead of FAR30
+        if (mp_sites != MP_TAB) | (mp_desc != MPD_TAB) | ($ > v9_mreq) | (MP_N != MP_N9) | (MT_LEN != MT_LEN9)
+        error "msx/v9k/v9ovf.asm: MP_TAB or mp_desc off msx/v9k/v9ram.inc, or they reach v9_mreq"
         endif
+        ds OVL0-$, 0            ; (m2k2) v9_mreq, MV (170de76a's place) and the old MP_TAB's 72 B: zeros in the copy
         ds 1E00h-$, 0           ; (K3v) OVL0, OVL1 and HSAT here (msx/v9k/v9ram.inc), REMAP2 at 1E00h
         if $ != 1E00h
         error "msx/v9k/v9ovf.asm: REMAP2 off 1E00h (msx/v9k/v9draw.asm takes it there)"
