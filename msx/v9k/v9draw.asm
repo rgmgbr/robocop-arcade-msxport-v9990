@@ -1554,6 +1554,9 @@ d3_scl2:
         ld a,(h_rec2)
         ld ix,H2_BLK
         call ds_h
+        call ds_tk              ; (m2i2) the taker behind his hostage, the bars, the solids with their ITEM marker and the
+        call ds_sol             ; flying drum (behind every character), weapon 2's shot (moved to the HUD's end)
+        call ds_w2
         ld a,(nsat)
         push af                 ; list 4's first entry
         ld hl,L4_N
@@ -1577,6 +1580,7 @@ dsl2:   djnz dsl1
         xor a
         ld (L4_N),a
         call ds_boom
+        call ds_help            ; (m2i2) the HELP bubble
         pop af
         ld d,a                  ; D, E: list 4's first entry and the one past its last
         ld a,(nsat)
@@ -1649,6 +1653,403 @@ ds_boom:                        ; msx/boom.asm's explosion (obj_boom's tests; ma
         add hl,hl
         ld de,M2_EXPL
         add hl,de
+        jp r0_entrec
+
+; (m2i2, 2026-12-13) map 2's other objects at the picture's end (d3_scl2, past the crowd's runs and the hostages), the
+; logic's state read only (but tk_fl, the taker's picture latch):
+; - ds_tk: the taker ($03) in a street slot. The logic hides him (msx/far6.asm tk_first: en_hid 1; the MSX2 edition draws
+;   him by the VDP, msx/bikevdp.asm tk_frame), so os_one draws him here with en_hid 0 for the call, after his hostage's
+;   blocks (behind her: the arcade's list 1 draws her after him). His hit's flash: th_dmg moves en_flash to tk_fl; the
+;   arcade draws $03 in palette 15 in the hit's tick and the next (MAME m2n 102-103, 109-110), so the latch is taken
+;   and his records are the green ones while cr_tk is within those 2 ticks (G_TKT, G_TKF)
+ds_tk:  ld ix,sl_blk
+        call dtk_one
+        ld ix,sl_blk+SL_LEN
+dtk_one:
+        ld a,(ix+0)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on)
+        cp 003h
+        ret nz
+        ld hl,tk_fl
+        ld a,(hl)
+        or a
+        jr z,dtk1
+        ld (hl),0
+        ld a,(cr_tk)
+        add a,2
+        ld (G_TKT),a
+        ld a,1
+        ld (G_TKF),a
+dtk1:   ld a,(G_TKF)
+        or a
+        jr z,dtk3
+        ld a,(cr_tk)
+        ld b,a
+        ld a,(G_TKT)
+        sub b
+        dec a
+        cp 2
+        ld a,1
+        jr c,dtk3
+        xor a
+        ld (G_TKF),a
+dtk3:   ld c,(ix+en_flash-en_on)
+        ld b,(ix+en_hid-en_on)
+        push bc
+        ld (ix+en_flash-en_on),a
+        ld (ix+en_hid-en_on),0
+        call M2OS+3
+        pop bc
+        ld (ix+en_flash-en_on),c
+        ld (ix+en_hid-en_on),b
+        ret
+
+; - ds_sol: the solids (msx/solids.asm: maps 2-7's crates, drums, pickups and bars; their count cr_jk+1, object c at
+;   PAL_RAM+SDR_OBJ + 16 c, its state at H_BLK+SDO_ST + c), as sd_show draws them: state 0 or SO_HID, none; a pickup
+;   blinking (SDO_PT's bit 15) not on cr_tk's bit-2 turns. The arcade's solids list (solid_draw $19FAE: behind every
+;   character), each crate's ITEM marker in front of it (sd_mark's rule: SDO_MK bit 7 on, bit 6 its pickup's, its step
+;   k in bits 0-2; none on cr_tk's bit-3 turns, the arcade's $FF800A bit 3, nor on its pickup's blink's off turns, nor
+;   once its object is gone); a bar ($11, list 1: before the solids) in its frame; then the flying drum (PAL_RAM+SDR_DF)
+ds_sol: ld hl,dso_bar           ; the bars first (list 1), then the solids list's
+        call dso_all
+        ld hl,dso_one
+        call dso_all
+ds_df:  ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
+        ld a,(ix+DFL_ON)
+        or a
+        ret z
+        ld l,(ix+DFL_X)
+        ld h,(ix+DFL_X+1)
+        ld e,(ix+DFL_Y)
+        ld d,(ix+DFL_Y+1)
+        call ds_vis
+        ret c
+        ld a,(ix+DFL_F)
+        and 1
+        add a,00Eh
+        jr dso_rec
+
+dso_all:                        ; HL = dso_bar or dso_one: called for each object (IX -> it, C its index)
+        ld a,(cr_jk+1)
+        or a
+        ret z
+        ld b,a
+        ld c,0
+        ld ix,PAL_RAM+SDR_OBJ
+dso1:   push hl
+        push bc
+        call dso_jhl
+        pop bc
+        pop hl
+        ld de,SO_LEN
+        add ix,de
+        inc c
+        djnz dso1
+        ret
+dso_jhl:
+        jp (hl)
+
+dso_bar:                        ; IX -> a bar, C its index: $11 in its frame (its state 1-6)
+        ld a,(ix+SO_KIND)
+        cp 2
+        ret nz
+        call dso_st
+        ret z
+        ld a,(ix+SO_HID)
+        or a
+        ret nz
+        push bc
+        call dso_xy
+        pop bc
+        ret c
+        call dso_st
+        dec a
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        add hl,hl               ; (f - 1) x 6: kind 0, facing 0
+        ld de,M2_T11
+        add hl,de
+        jp r0_entrec
+
+dso_one:                        ; IX -> a crate, a drum or a pickup, C its index: its marker, then itself
+        ld a,(ix+SO_KIND)
+        cp 2
+        ret nc
+        or a
+        jr nz,dso2
+        push bc
+        call dso_mk
+        pop bc
+dso2:   call dso_st
+        ret z
+        ld a,(ix+SO_HID)
+        or a
+        ret nz
+        ld a,(ix+SO_KIND)
+        or a
+        jr z,dso3
+        call dso_blk
+        ret nz
+dso3:   call dso_xy
+        ret c
+        ld a,(ix+SO_TYPE)
+        and 15
+dso_rec:                        ; A = a solid type: its record at the anchor
+        ld l,a
+        ld h,0
+        ld de,M2_SOL
+        add hl,de
+        jp r0_entrec
+
+dso_st: ld hl,H_BLK+SDO_ST      ; C = an object: A = its state (Z: none)
+        ld b,0
+        add hl,bc
+        ld a,(hl)
+        or a
+        ret
+
+dso_blk:                        ; C = a pickup: NZ on its blink's off turns
+        ld hl,H_BLK+SDO_PT+1
+        ld b,0
+        add hl,bc
+        add hl,bc
+        bit 7,(hl)
+        ret z
+        ld a,(cr_tk)
+        and 4
+        ret
+
+dso_xy: ld l,(ix+SO_X)          ; IX -> an object: its anchor (CY: off the window)
+        ld h,(ix+SO_X+1)
+        ld e,(ix+SO_Y)
+        ld d,(ix+SO_Y+1)
+ds_vis:                         ; HL = world x, DE = world y: the anchor, CY when the object is off the window by more
+        call r0_anchor          ; than its pictures reach (x - camxw in [-64, 320), y - camyw in [-48, 304))
+        ld hl,(ax16)
+        ld de,64
+        add hl,de
+        ld a,h
+        or a
+        jr z,dsv1
+        dec a
+        scf
+        ret nz
+        ld a,l
+        cp 128
+        ccf
+        ret c
+dsv1:   ld hl,(ay16)
+        ld de,48
+        add hl,de
+        ld a,h
+        or a
+        ret z
+        dec a
+        scf
+        ret nz
+        ld a,l
+        cp 96
+        ccf
+        ret
+
+dso_mk:                         ; IX -> a crate (C its index): its ITEM marker, over it or over its pickup (IX kept)
+        ld a,(ix+SO_NEXT)
+        cp 0FFh
+        ret z
+        ld d,a                  ; D = its pickup
+        ld hl,H_BLK+SDO_MK
+        ld b,0
+        add hl,bc
+        ld a,(hl)
+        bit 7,a
+        ret z
+        ld e,a                  ; E = the marker's byte
+        ld a,(cr_tk)
+        and 8
+        ret nz
+        push ix
+        call dso_st
+        jr z,dmk2
+        bit 6,e                 ; over the crate
+        jr z,dmk3
+dmk9:   pop ix
+        ret
+dmk2:   bit 6,e                 ; the crate gone: over its pickup while it is there and shown
+        jr z,dmk9
+        ld c,d
+        call dso_st
+        jr z,dmk9
+        call dso_blk
+        jr nz,dmk9
+        ld l,c                  ; IX -> the pickup
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,PAL_RAM+SDR_OBJ
+        add hl,bc
+        push hl
+        pop ix
+dmk3:   push de
+        call dso_xy
+        pop de
+        pop ix
+        ret c
+        ld a,e
+        and 7
+        ld l,a
+        ld h,0
+        ld de,M2_MARK
+        add hl,de
+        jp r0_entrec
+
+; - ds_w2: weapon 2's shot (codes 8-15: 8 + his aim, msx/solids.asm x_sd_w2new; one at most), which page 0's obj_shots
+;   leaves out: its record by direction (2 x the aim: weapon 2's shot_frames $1583E[2], as weapon 1's 16 + direction),
+;   off the window by more than a cell none (obj_shots' rule); its entries then moved to the HUD's end, where obj_shots
+;   puts weapon 0's and 1's (the arcade's order: his shots in front of RoboCop and every character)
+ds_w2:  ld a,(nsat)
+        ld (G_W2B),a            ; (the first entry's number, kept while the shots are drawn)
+        ld ix,shots
+        ld b,NSHOTS
+dw1:    push bc
+        ld a,(ix+0)
+        and 0F8h
+        cp 8
+        jr nz,dw2
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld e,(ix+5)
+        ld d,(ix+6)
+        call r0_anchor
+        ld hl,(ay16)
+        ld de,16
+        add hl,de
+        ld a,h
+        or a
+        jr nz,dw2
+        ld hl,(ax16)
+        add hl,de
+        ld a,h
+        or a
+        jr z,dw3
+        dec a
+        jr nz,dw2
+        ld a,l
+        cp 32
+        jr nc,dw2
+dw3:    ld a,(ix+0)
+        and 7
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,M2_W2
+        add hl,de
+        push ix
+        call r0_entrec
+        pop ix
+dw2:    ld de,SHOT_LEN
+        add ix,de
+        pop bc
+        djnz dw1
+        ld a,(G_W2B)            ; their entries [n0, nsat): k of them, at most 3, to the HUD's end (the others up)
+        ld c,a
+        ld a,(nsat)
+        sub c
+        ret z
+        ret c
+        cp 4
+        ret nc
+        ld b,a                  ; B = k
+        ld a,(hud_n)
+        cp c
+        ret nc                  ; (nothing between the HUD and them)
+        push bc
+        ld l,c                  ; their 4k bytes into G_W2B
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ld a,b
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        push bc
+        ld de,G_W2B
+        ldir
+        pop bc                  ; BC = 4k
+        pop de                  ; D = k, E = n0
+        push bc
+        ld a,(hud_n)
+        ld b,a
+        ld a,e
+        sub b                   ; the entries between: n0 - hud_n
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        push hl                 ; their bytes
+        ld l,e
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF-1
+        add hl,de               ; HL = their last byte (SATBUF + 4 n0 - 1)
+        pop bc
+        pop de                  ; DE = 4k
+        push de
+        push hl
+        add hl,de
+        ex de,hl                ; DE = the last byte's new place
+        pop hl
+        lddr
+        pop bc                  ; 4k
+        ld a,(hud_n)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ex de,hl
+        ld hl,G_W2B
+        ldir
+        ret
+
+; - ds_help: the HELP bubble (draw_04 $854A: hostage_bubble at her x, y, in list 4: in front of every sprite) while her
+;   block runs and its en_land says it shows (the logic's +$38, +$43 < 14 and alive: msx/far6.asm)
+ds_help:
+        ld a,(h_rec)
+        ld ix,H_BLK
+        call dhp1
+        ld a,(h_rec2)
+        ld ix,H2_BLK
+dhp1:   inc a
+        ret nz
+        ld a,(ix+0)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on)
+        cp 004h
+        ret nz
+        ld a,(ix+en_land-en_on)
+        or a
+        ret z
+        ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld e,(ix+en_y-en_on)
+        ld d,(ix+en_y-en_on+1)
+        call ds_vis
+        ret c
+        ld hl,M2_HELP
         jp r0_entrec
 m2i_end:
         if (GT1 & 255) | (GT3 & 255) | ($ > FAR_AT+2000h) | (L4Q+2*L4_MAX > GDIR) | ((L4Q & 255) > 256-2*L4_MAX)

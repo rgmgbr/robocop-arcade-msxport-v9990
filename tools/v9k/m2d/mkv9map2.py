@@ -211,6 +211,42 @@ def main(argv):
             out += struct.pack("<Hbb", (len(stk2) - 1) | (w & 0x2000) | {1: 0x4000, 2: 0, 3: 0x1000}[b2], ox, oy)
         eb_rec2[r] = len(recs2)
         recs2.append(bytes(out))
+    # (m2i2) the records m2f's set lacks (tools/v9k/m2i2/m2i2_extra.py): the HELP bubble and the ITEM marker's five
+    # steps. Each cell from map 1's blobs or map 2's own where equal (any flips), else map 2's own; a key the store
+    # holds already is used again, else a new key at its end
+    sys.path.insert(0, str(ROOT / "tools" / "v9k" / "m2i2"))
+    import m2i2_extra as X2  # noqa: E402
+    own_px = {}
+    for i, c in enumerate(own):
+        px = unpack(c)
+        for f in range(4):
+            own_px.setdefault(flip(px, f).tobytes(), (OWN0 + i, f))
+    key_at = {}
+    for i, k in enumerate(stk2):
+        key_at.setdefault(k, i)
+    xrec, x_new, x_keys = {}, 0, 0
+    for name, recs_ in X2.records(ROOT, z["penmap"].astype(np.int64), z["bank_of"],
+                                           np.load(m2f / "fit.npz")["banks"].astype(np.int64)).items():
+        xrec[name] = []
+        for rec_ in recs_:
+            out = bytearray([len(rec_)])
+            for px, b2, fl, ox, oy in rec_:
+                hit = by_px.get(px.tobytes()) or own_px.get(px.tobytes())
+                if hit is None:
+                    own.append(pack(px))
+                    x_new += 1
+                    for f in range(4):
+                        own_px.setdefault(flip(px, f).tobytes(), (OWN0 + len(own) - 1, f))
+                    hit = (OWN0 + len(own) - 1, 0)
+                k = 4 * hit[0] + hit[1]
+                if k not in key_at:
+                    key_at[k] = len(stk2)
+                    stk2.append(k)
+                    x_keys += 1
+                assert len(stk2) <= 0x1000
+                out += struct.pack("<Hbb", key_at[k] | (0x2000 if fl else 0) | {1: 0x4000, 2: 0, 3: 0x1000}[b2], ox, oy)
+            xrec[name].append(len(recs2))
+            recs2.append(bytes(out))
     nblob = -(-len(own) // 512)
     assert 4 + nblob <= 16 and nblob <= 3, nblob
     for i in range(nblob):
@@ -326,6 +362,12 @@ def main(argv):
                 if ent2[base + pv * 6 * nf + i] == 0xFFFF:
                     ent2[base + pv * 6 * nf + i] = ent2[base + i]
                     filled[f"{typ:02X}/pv{pv}"] = filled.get(f"{typ:02X}/pv{pv}", 0) + 1
+        if typ == 0x03:                             # (m2i2) the taker: the logic's +$1E is round 2's spawn record's
+            for i in range(nset * nf):              # (1), the arcade's pictures all kind 0's: kinds 1-2 as kind 0
+                for kind in (1, 2):
+                    for face in (0, 1):
+                        if ent2[base + (i * 3 + kind) * 2 + face] == 0xFFFF:
+                            ent2[base + (i * 3 + kind) * 2 + face] = ent2[base + i * 6 + face]
         ety[typ] = (base, nf, (1 if own_p else 0) | (0x40 | pv3 << 1 if pv3 is not None else 0)
                     | (0x20 if typ in GREEN_FIX and own_12 else 0))
     # (m2i) the hit flash by remap: obj_draw ($7BBC) gives every piece palette 15 while +$2B (MAME m2n/m2q: the taker
@@ -359,6 +401,27 @@ def main(argv):
     w2 = groups.get(("weapon 2's shot", 0x101), [])
     w2_base = alloc(len(w2))                        # (open, m2h: no renderer code reads it yet)
     ent2[w2_base:w2_base + len(w2)] = w2
+    # (m2i2) the solids by their type (m2f's "solids" group: 16 numbers, solid types 0-15), the HELP bubble, the ITEM
+    # marker by its step k (0-4): FAR33's d3_scl2 draws them (m2i.inc's M2_SOL, M2_HELP, M2_MARK, M2_W2, M2_T11)
+    sol = {int(g[3]): g[6] for g in index2 if g[0] == "solids"}
+    for name in xrec:                               # (m2i2) a solid whose colours a bank loses: m2i2_extra's record
+        if name.startswith("SOL"):                  # with its overlay pieces
+            sol[int(name[3:], 16)] = xrec[name][0]
+    sol_base = alloc(16)
+    for t, r in sol.items():
+        ent2[sol_base + t] = r
+    help_base = alloc(1)
+    ent2[help_base] = xrec["HELP"][0]
+    mark_base = alloc(5)
+    ent2[mark_base:mark_base + 5] = xrec["MARK"]
+    assert ety[0x11][2] & 1, "(m2i2) the bar's pictures are its +$13 12 set (pv 1)"
+    with open(g2 / "m2i.inc", "a") as f:
+        f.write(f"M2_SOL:   equ {sol_base}           ; (m2i2) the solids' records by type (0-15; FFFFh none)\n"
+                f"M2_HELP:  equ {help_base}           ; (m2i2) the HELP bubble's record\n"
+                f"M2_MARK:  equ {mark_base}           ; (m2i2) the ITEM marker's records by step k (0-4)\n"
+                f"M2_W2:    equ {w2_base}           ; (m2i2) weapon 2's shot by direction (0-15)\n"
+                f"M2_T11:   equ {ety[0x11][0] + 6 * ety[0x11][1]}           ; (m2i2) the bar $11's records, its +$13 12 set "
+                f"(frame f: + (f - 1) x 6)\n")
     # the head
     head = bytearray(h1[:E1["V9_GLYPH"]])           # the palette run and the swaps' runs at map 1's places
     pal = bytes(int(v) for b in fit["banks"] for rgb in b for v in rgb)
@@ -478,7 +541,11 @@ def main(argv):
             "records": len(recs2), "keys": len(keys2), "head_bytes": len(v9h), "head_banks": -(-len(v9h) // BANK),
             "entab": len(ent2), "types": {f"{t:02X}": v for t, v in ety.items()}, "skipped_t10": skipped,
             "robocop_missing": missing, "robo_same_pieces_as_map1": same, "empty_shared": empty,
-            "w2_base": w2_base, "m2k_ebd_ebf": {"records": len(eb_rec2), "entab": len(eb_recs), "new_cells": eb_new,
+            "w2_base": w2_base, "m2i2_extra": {"solids": {f"{t:X}": r for t, r in sorted(sol.items())},
+                                             "overlays": {f"{t:X}": {f"{pl}/{pn}": v for (pl, pn), v in o.items()}
+                                                          for t, o in X2.OVERLAYS.items()},
+                                               "records": xrec, "new_cells": x_new, "new_keys": x_keys,
+                                               "bases": [sol_base, help_base, mark_base]}, "m2k_ebd_ebf": {"records": len(eb_rec2), "entab": len(eb_recs), "new_cells": eb_new,
                                                 "banks": eb_fig}, "m2k_t10_filled": filled, "m2k_rm1": rm1,
             "m2k_runs": {k: lab[k] for k in lab if k.startswith("SW_")}, "m2k_shared_entries": shared_e,
             "bank_fill": [len(b) for b in banks], "m2i_gmaps": gmaps}

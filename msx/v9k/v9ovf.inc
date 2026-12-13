@@ -72,4 +72,7 @@ GT3:      equ 2E00h            ; bank 3's
 L4_N:     equ G_RAM+8          ; (m2i) list 4's explosions waiting for d3_scl2 (msx/v9k/v9ovf.asm m2_om8): their count, 80h
 L4_MAX:   equ 4                ;   while d3_scl2 draws them; L4Q: their slot blocks (IX), L4_MAX words
 L4Q:      equ G_RAM+10
+G_TKT:    equ G_RAM+18         ; (m2i2) the taker's hit flash: the tick (cr_tk) it ends at, G_TKF 1 while it holds
+G_TKF:    equ G_RAM+19         ;   (msx/v9k/v9draw.asm ds_tk)
+G_W2B:    equ G_RAM+20         ; (m2i2) weapon 2's shots' entries on their way to the HUD's end: 3 x 4 bytes (ds_w2)
 M2OS:     equ M2K3V-6          ; (m2i) page 0's jp os_run, jp os_one for FAR33 (msx/v9k/v9ovf.asm m2os)
