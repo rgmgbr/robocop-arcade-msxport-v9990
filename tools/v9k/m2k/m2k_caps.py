@@ -16,6 +16,12 @@ takes the palette of the band at 212 or later when there is one (checked on MAP1
 HUD colours, bank 0 entries 4-15).
 
 What each pixel should show, by band (entry 0 is never checked):
+(m2k3) With --low JSON (build/v9k/game2/m2k3_low.json): the bottom band as m2k3 builds it. LOW's writes go out one
+entry a line (msx/v9k/v9r.asm bandw: the run's entry k in force from line 184 + k, TM2E's plan), so lines 183-195 take
+the palette before LOW with the first k entries from the band after it; the dump's stretch is the one whose writes
+the band after LOW holds; the bottom band's expected entries are the play's but those written; a bottom HUD pixel
+(bank, pen) shows map 1's colour of the glyph pen the stretch maps to that entry (none: differing); the scenery is
+checked against the scene's bank 0 on every line (an entry LOW writes and the scenery shows counts).
 - bank 0, every band: L5c's scene bank (banks_c) at the dump's course s = camxw + camyw - 548 (cuts 512, 768, 1144);
 - banks 1-3: m2f's fit banks, except the HUD's entries: the top band's bank 2 entries 2-15 (map 2's top group, both
   parts: entries 4-15 map 1's top band bank 0 4-15, entries 2-3 map 1's bank 1 14-15) and the bottom band's (183-211)
@@ -73,6 +79,29 @@ def line_pals(bands):
             k += 1
         out.append(pal64(bands[k][1]))
     return out
+
+
+def low_lines(bands, low):
+    """(m2k3) The bands with LOW's writes line by line, and the dump's stretch (None: no stretch's writes match)."""
+    i = [k for k, b in enumerate(bands) if b[0] == MID]
+    if not i or i[0] == 0:
+        return bands, None
+    i = i[0]
+    q = pal64(bands[i][1])
+    st = None
+    for sn, v in low.items():
+        if all((q[16 * b + e] == np.array(c)).all() for b, e, c in v["writes"]):
+            st = sn
+            break
+    if st is None:
+        return bands, None
+    cur = list(bands[i - 1][1])
+    out = bands[:i] + [(MID, list(cur))]
+    for k, (b, e, _) in enumerate(low[st]["writes"]):
+        x = 4 * (16 * b + e)
+        cur[x:x + 3] = list(bands[i][1][x:x + 3])
+        out.append((MID + 1 + k, list(cur)))
+    return out + bands[i + 1:], st
 
 
 def band_of(y):
@@ -143,6 +172,11 @@ def main(argv):
     global TOP
     if "--top" in argv:                                 # (m2k2) MID's line on map 2 (its site mp_blm: 32)
         i = argv.index("--top"); TOP = int(argv[i + 1]); argv = argv[:i] + argv[i + 2:]
+    low = None
+    if "--low" in argv:                                 # (m2k3) the bottom band by stretch
+        i = argv.index("--low"); low = json.loads(Path(argv[i + 1]).read_text()); argv = argv[:i] + argv[i + 2:]
+        for v in low.values():
+            v["inv"] = {(b, e): int(p) for p, (b, e) in v["ent"].items()}
     pics = argv[argv.index("--pics") + 1:] if "--pics" in argv else None
     out.mkdir(parents=True, exist_ok=True)
     fit = np.load(m2f / "fit.npz")["banks"].astype(np.int64) & 0x1F
@@ -181,17 +215,27 @@ def main(argv):
         scene = sum(1 for c in CUTS if key_s >= c)
         d = V.load(str(ddir / name))
         bands = fixed_bands(d)
+        st = None
+        if low is not None:
+            bands, st = low_lines(bands, low)
+            tot.setdefault("low_stretch", {})
+            tot["low_stretch"][str(st)] = tot["low_stretch"].get(str(st), 0) + 1
         lp = line_pals(bands)
-        exp = {}
+        exp, exps = {}, {}
         for b0, _ in bands:
             e = np.concatenate([banks_c[scene], fit[1], fit[2], fit[3]])
             if b0 < TOP:
                 for i, c in hud_top.items():
                     e[i] = c
-            if b0 >= MID:
+            if b0 >= MID and low is None:
                 e[16 + 3:32] = m1low[16 + 3:32]
+            exps[b0] = e.copy()
+            if b0 >= MID and st is not None:
+                for k, (b, ee, c) in enumerate(low[st]["writes"]):
+                    if b0 >= MID + 1 + k:
+                        e[16 * b + ee] = c
             exp[b0] = e
-        r = {"tick": int(w[3]), "camxw": camxw, "camyw": camyw, "s": key_s, "scene": scene,
+        r = {"tick": int(w[3]), "camxw": camxw, "camyw": camyw, "s": key_s, "scene": scene, "low_stretch": st,
              "types": sorted({t.split(":")[0] for t in w[w.index("slots") + 1:]})}
         bad = {}
         for b0, p in bands:
@@ -204,6 +248,15 @@ def main(argv):
         tags = sprite_tags(d)
         vars_ = [int(x) for x in (ddir / (name + ".v9vars")).read_text().split()]
         hud_n = vars_[0x36]
+        # (m2k3) the shown table's HUD entries: its leading entries with the HUD's slots (V9_HUD_SLOT0 = 176 on). The RAM's
+        # hud_n is the picture's in the making: while a long picture is built (a stretch change), it may already be the
+        # next picture's count while the blank has not yet shown its table
+        sat_hud = 0
+        while sat_hud < 125 and d.v(0x3FE00 + 4 * sat_hud + 1) >= 176:
+            sat_hud += 1
+        if sat_hud != hud_n:
+            r["hud_n_ram"] = hud_n
+            hud_n = sat_hud
         cbad, hbad, nchar, nhud, sbanks = {}, {}, 0, 0, {}
         mask = np.zeros((LOW, V.W), np.int64)
         for (y, x), (sn, idx) in tags.items():
@@ -221,6 +274,9 @@ def main(argv):
                 nhud += 1
                 src = m1top if y < TOP and idx in m1idx else m1lp[y]   # (m2k2) the top group to MID's line: map 1's top band
                 want = src[m1idx.get(idx, idx)] if bank != 2 or idx in m1idx else None
+                if low is not None and y >= MID:                        # (m2k3) the stretch's entry: map 1's glyph pen
+                    orig = low[st]["inv"].get((bank, pen)) if st is not None else None
+                    want = m1low[16 + orig] if orig is not None else None
                 if want is None or (shown != want).any():
                     k = f"{band_of(y)} bank {bank} pen {pen}"
                     hbad[k] = hbad.get(k, 0) + 1
@@ -232,7 +288,8 @@ def main(argv):
         r.update({"char_pixels": nchar, "char_pixels_differing": cbad, "char_sprite_pixels_by_bank": sbanks,
                   "hud_pixels": nhud, "hud_n": hud_n, "hud_pixels_differing": hbad})
         # the scenery: pixels whose colour differs from the same picture in its expected palettes
-        ebands = [(b0, [v for c in exp[b0] for v in (int(c[0]), int(c[1]), int(c[2]), 0)]) for b0, _ in bands]
+        ebands = [(b0, [v for c in (exps if low is not None else exp)[b0] for v in (int(c[0]), int(c[1]), int(c[2]), 0)])
+                  for b0, _ in bands]
         pe = render(d, ebands)
         lay = ((pic != pe).any(2)) & (mask == 0)
         for (y, x) in tags:
@@ -241,8 +298,13 @@ def main(argv):
         mask[lay] = 3
         if name.startswith("cut"):
             sc = {}
+            wr = {}                                     # (m2k3) bank 0's entries LOW wrote by each band's line
+            for b0, _ in bands:
+                wr[b0] = {e for k, (b, e, _) in enumerate(low[st]["writes"]) if b == 0 and b0 >= MID + 1 + k} \
+                    if st is not None else set()
             for b0, p in bands:
-                m = [k for k in range(4) if (pal64(p)[1:16] == banks_c[k][1:16]).all()]
+                keep = [e for e in range(1, 16) if e not in wr[b0]]
+                m = [k for k in range(4) if (pal64(p)[keep] == banks_c[k][keep]).all()]
                 sc[str(b0)] = m[0] if m else -1
             r["bands_scene"] = sc
             tm = timing(d)
@@ -256,8 +318,12 @@ def main(argv):
             for k in range(4):
                 if k == scene:
                     continue
-                ob = [(b0, [v for c in np.concatenate([banks_c[k], pal64(p)[16:]]) for v in (*map(int, c), 0)])
-                      for b0, p in bands]
+                ob = []
+                for b0, p in bands:
+                    b0p = banks_c[k].copy()
+                    for e in wr[b0]:
+                        b0p[e] = pal64(p)[e]
+                    ob.append((b0, [v for c in np.concatenate([b0p, pal64(p)[16:]]) for v in (*map(int, c), 0)]))
                 ch[k] = int((render(d, ob) != pic).any(2).sum())
             r["pixels_changed_with_scene"] = ch
         res["dumps"][name] = r
