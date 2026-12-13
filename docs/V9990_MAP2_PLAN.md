@@ -428,7 +428,12 @@ docs/, msx/ and the Makefile (V).
   - m2p: this survey;
   - m2 and m2mfr: the MSX2 edition's archive.
 - **Shared:** m2b is also a gate scene. Step m2b keeps its name, because its brief and folder exist.
-- **How to write them:** "MAME run m2n", "MAME run m2q" and "gate scene m2b".
+  - m2g and m2k too (2026-12-13): the main thread named m2d's split steps without checking this list. Step m2g was
+    merged before it was seen, and step m2k had started, so both keep their names, as m2b did. No file collides: the
+    gate scenes are keys in tools/gate/gate.tcl and gatelib.py; the steps' files are tools/v9k/m2g/, tools/v9k/m2k/
+    and build/archive/m2g/, m2k/.
+- **How to write them:** "MAME run m2n", "MAME run m2q", and "gate scene m2b", "gate scene m2g" and "gate scene m2k".
+- **New steps** take names that no list here holds: m2w, m2x, m2y, m2z (fix rounds from m2v).
 - **The steps:** m2a-m2f, m2h-m2j, m2l, m2m, m2o, m2r, m2t and m2u. These names have no other use.
 - **Fix rounds** after the user's reports on the last test ROM: m2v, m2w, m2x, and so on.
 - The main thread adds all these names to SP/v9k/mp2_used_names.txt. This pass may edit only the plan and the briefs.
