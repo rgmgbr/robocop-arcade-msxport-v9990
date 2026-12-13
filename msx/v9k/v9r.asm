@@ -307,6 +307,7 @@ mp_nr2:                          ; (m2d) a map's site: v9_mapset writes its oper
         ld de,2*V9_NROWS
         call mul16
         pop bc
+mp_cof:                          ; (m2g) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,08000h
         add hl,de
         ld a,(recb)

@@ -172,6 +172,12 @@ mpb1:   ld a,(hl)
         inc hl
         inc de
         djnz mpb1
+        if V9K_M2P
+        ld a,(MV_AT+MTO_PACK)   ; (m2g) packed patterns (map 2's): their ZX0 streams (mp_unz)
+        or a
+        call nz,mp_unz
+        jr nz,mpz1
+        endif
         ld a,(v9_pbank)         ; layer A's patterns at 00000h, B's at 40000h
         ld hl,MV_AT+MTO_FA_B
         add a,(hl)
@@ -184,7 +190,7 @@ mpb1:   ld a,(hl)
         ld bc,(MV_AT+MTO_BA_N)
         ld e,4
         call blob_up
-        call sat_hide
+mpz1:   call sat_hide
         ld hl,lmmm_t            ; (K3f) LMMM's constant registers, then the store
         ld de,CMDB
         ld bc,21
@@ -223,6 +229,45 @@ mp_regs: db 13
         dw MV_AT+MTO_SCROLL_YB
         db 22
         dw MV_AT+MTO_SCROLL_YB+1
+
+        if V9K_M2P
+        include "v9zx.inc"      ; (m2g) V9ZX_LEN, then mp_zl: map 2's ZX0 streams (tools/v9k/m2g/mkv9p2.py)
+mp_unz:                         ; (m2g) a packed map's patterns (MV's PACK): zx_v9 (msx/v9k/v9unz.asm, at FAR32's end) into
+        ld a,V9ZF_BANK          ; page 0's RAM (ZX_RAM), then each stream of mp_zl (the VRAM's A18-16 and A15-0, its bank,
+        call map8               ; its address at 8000h) unpacked into the V9990's VRAM. A stream lies in one bank
+        ld hl,V9ZF_AT
+        ld de,ZX_RAM
+        ld bc,V9ZX_LEN
+        ldir
+        ld hl,mp_zl
+        ld b,(hl)
+        inc hl
+mpu1:   push bc
+        ld a,(hl)               ; the VRAM's write address
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        call r0_wadri
+        pop hl
+        ld a,(hl)               ; its bank (map8 keeps the registers)
+        inc hl
+        call map8
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ex de,hl
+        call ZX_RAM
+        pop hl
+        pop bc
+        djnz mpu1
+        or h                    ; (NZ: v9_mapset's test)
+        ret
+        endif
 
 mp_patch:                       ; page 0's sites (MP_TAB) from MV: mp_desc, each its value's offset and kind (0 a byte,
         ld hl,mp_desc           ; 1 a byte + the head's bank, 2 a byte + the patterns' bank, 3 a word)
@@ -465,4 +510,7 @@ sh1:    ld (hl),0E0h
 rs_end:
         if rs_end > OVL1
         error "msx/v9k/v9rset.asm: the set-up's RAM part passes OVL0's list (OVL1)"
+        endif
+        if ZX_RAM < rs_end      ; (m2g) msx/v9k/v9unz.asm's place above blob_up and sat_hide
+        error "msx/v9k/v9rset.asm: ZX_RAM (msx/v9k/v9ram.inc) is below the set-up's RAM part"
         endif
