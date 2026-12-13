@@ -28,7 +28,6 @@ VQ_R:      equ ED_PH+7          ; the background's next map row and column
 VQ_C:      equ ED_PH+8
 VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next line
 VQ_PL:     equ ED_PH+10
-VQ_W:      equ VQ_PC            ; (m2j, V9K: VQ_PC and VQ_PL, the loader's, unused there) word: D1 (a)'s ticks of waiting
 VAN_D1:    equ 1                ; (m2j) D1 (a): 1 the van waits for the street's backlog at T + 63 (0: it comes at once)
 VAN_BLW:   equ 300              ; (m2j) its cap in ticks
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
@@ -125,10 +124,9 @@ x_vb_tick:
         ld a,MQ_FADE
         ld (mus_q),a
         if V9K                  ; (m2j, msx2.md (b) 10) the V9990 edition draws the van with no V9938 set-up: VQ_SET 4 at
-        ld hl,0                 ; T (vq_load never runs, nor its holds: b5's movers dropped, b6's street actor evicted),
-        ld (VQ_W),hl            ; and VQ_T from -1, so that VQ_T 63 is T + 63: the tune and van_spawn at T + 63, the van's
-        dec hl                  ; first tick at T + 64 (BP-02); D1 (a)'s wait counted in VQ_W
-        ld (VQ_T),hl
+        ld hl,0FFFFh            ; T (vq_load never runs, nor its holds: b5's movers dropped, b6's street actor evicted),
+        ld (VQ_T),hl            ; and VQ_T from -1, so that VQ_T 63 is T + 63: the tune and van_spawn at T + 63, the van's
+                                ; first tick at T + 64 (BP-02)
         ld a,4
         ld (VQ_SET),a
         xor a
@@ -191,23 +189,21 @@ vt_set:
         or a
         sbc hl,de
         jr c,vt_wait
-        jp nz,van_life
         if V9K & VAN_D1         ; (m2j, D1 (a): docs/V9990_MAP2_PLAN.md D1) the street's backlog comes in first and the van
-        ld hl,(VQ_W)            ; waits for it, as ED-209 does on map 1 (msx/ed209.asm et_wait: v9g_blog, CY while a
-        inc hl                  ; record waits in the street's queue or apart); VAN_BLW ticks at most (a safety cap: the
-        ld (VQ_W),hl            ; gate keeps the boss's room from ED_PH 1, msx/v9k/v9gate.asm g_edon)
-        ld de,VAN_BLW
+        ld a,(ED_PH)            ; waits for it from T + 63, as ED-209 does on map 1 (msx/ed209.asm et_wait: v9g_blog, CY
+        cp 2                    ; while a record waits in the street's queue or apart), VQ_T counting on; VAN_BLW ticks
+        jp nc,van_life          ; at most (a safety cap: the gate keeps the boss's room from ED_PH 1, msx/v9k/v9gate.asm
+        ld de,VAN_BLW           ; g_edon). ED_PH 2 on: the van's life, as VQ_T past 63 before
         or a
         sbc hl,de
         jr nc,vts_go
         ld a,FAR24_BANK
         ld hl,g_blogf
         call fx_far
-        jr nc,vts_go
-        ld hl,62
-        ld (VQ_T),hl
-        ret
+        ret c
 vts_go:
+        else
+        jp nz,van_life
         endif
         ld a,2                  ; T + 63: the boss tune and the van with its riders
         ld (ED_PH),a
