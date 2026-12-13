@@ -52,7 +52,10 @@ dumps) has its characters checked against MAME's pixels at that tick (tools/v9k/
 none of MAME's sprite colours near it, is a fault in red; a matched character's colour where MAME shows another is a
 suspect, for a look at the picture). Not our own palette's choice: the fit's colours stand in for MAME's only here.
 (m2j4) The van's arena (item 3): from Way A's switch at T + 59 (layer B's Y + 256, R#22 bit 0, with s >= 1280) bank 0
-is d2s's B0_L5 (arena.npz: msx/v9k/v9van.asm's scene record), entries 9-15 B0_flash_L5's while the van flashes.
+is d2s's B0_L5 (arena.npz: msx/v9k/v9van.asm's scene record), entries 9-15 B0_flash_L5's while the van flashes. The
+door's steps show layer B's first half (VV_DH: R#22 bit 0 clear) with B0_L5 still in force, so with DUMPDIR/m2j3.txt
+(tools/v9k/m2j3/m2j3_lab.tcl's "P n v" lines, VV_PH) a dump from VV_PH 8's first tick + 2 on takes B0_L5 whatever R#22
+holds. Without m2j3.txt, R#22 bit 0 alone: a dump on a door's step then shows bank 0 and the scenery as differing.
 """
 import json
 import sys
@@ -248,6 +251,11 @@ def main(argv):
     m1idx = {32 + p: p for p in range(4, 16)}                  # map 2's top group (bank 2) as map 1's glyph pens
     m1idx.update({34: 30, 35: 31})
     lines = [ln.split() for ln in (ddir / "m2k_dumps.txt").read_text().splitlines()]
+    sw_tick = None                                      # (m2j4) Way A's switch: VV_PH 8's first tick (m2j3_lab's P lines)
+    if (ddir / "m2j3.txt").exists():
+        sw = [int(w[1]) for w in (ln.split() for ln in (ddir / "m2j3.txt").read_text().splitlines())
+              if len(w) == 3 and w[0] == "P" and int(w[2]) >= 8 and int(w[1]) > 0]
+        sw_tick = min(sw) if sw else None
     meta = {w[1]: w for w in lines if w[0] == "dump"}
     names = list(meta)
     if pics is None:
@@ -266,7 +274,7 @@ def main(argv):
         # (m2j4) the arena's bank 0 (item 3): from Way A's switch (layer B's Y + 256: R#22 bit 0, in stretch F) d2s's
         # B0_L5 (msx/v9k/v9van.asm), its entries 9-15 B0_flash_L5's while the van flashes (vn_fl); before it L5c's
         b0exp, b0kind = banks_c[scene], "scene"
-        if key_s >= 1280 and d.regs[22] & 1:
+        if key_s >= 1280 and (d.regs[22] & 1 or (sw_tick is not None and int(f["n"]) >= sw_tick + 2)):
             play = pal64(d.pal)
             b0exp, b0kind = (b0_fl, "B0_flash_L5") if (play[9:16] == b0_fl[9:16]).all() else (b0_l5, "B0_L5")
         bands = fixed_bands(d)

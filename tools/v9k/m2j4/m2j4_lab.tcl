@@ -61,3 +61,37 @@ proc v9b_write {} {
         if {[info exists ::m2j4_wp] && $::m2j4_wp ne ""} { catch {debug remove_watchpoint $::m2j4_wp}; set ::m2j4_wp "" }
     }
 }
+# - (item 2) the solids' flash: each write of m3_flt (C8E4h; 1 on a crate's break tick, 2 on a bar's hit) from 0 logs
+#   "X n v k" (the tick, the value, m3_fli: the solid's index + 1) into m2j3.txt and, for the first ::m2j4_nfl (8)
+#   of them, dumps the next four frames (m2j3_sfK_1-4, 1/60 s apart; a frame shows the picture of a tick drawn
+#   before it, so the flash's picture is among them unless its tick's picture is skipped).
+if {![info exists ::m2j4_nfl]} { set ::m2j4_nfl 8 }
+if {[info procs m2j4_arm0] eq ""} { rename k4f_arm m2j4_arm0 }
+proc k4f_arm {} { m2j4_arm0; if {[info exists ::m2c_on] && $::m2c_on} { m2j4_arm } }
+proc m2j4_arm {} {
+    set ::m2j4_fk 0
+    set ::m2j4_flv 0
+    set a [expr {[info exists ::rg_label(m3_flt)] ? $::rg_label(m3_flt) : 0xC8E4}]
+    set ::m2j4_fli [expr {$a - 1}]
+    if {[info exists ::m2j4_fwp]} { catch {debug remove_watchpoint $::m2j4_fwp} }
+    set ::m2j4_fwp [debug set_watchpoint write_mem $a {} m2j4_flt]
+    if {[info exists ::m2j4_vwp]} { catch {debug remove_watchpoint $::m2j4_vwp} }
+    set ::m2j4_vwp [debug set_watchpoint write_mem $::rg_label(ED_PH) {} m2j4_ed]
+}
+# - (item 4) "V n vbl_count g_tick" at ED_PH's 1 (T: the van's coin seeded from g_tick, before m2j4 from vbl_count)
+proc m2j4_ed {} {
+    if {($::wp_last_value & 255) != 1} return
+    set g [expr {[info exists ::rg_label(g_tick)] ? $::rg_label(g_tick) : 0x3FD4}]
+    m2j3_put "V [m2j3_n] [peek $::rg_label(vbl_count)] [peek $g]"
+}
+proc m2j4_flt {} {
+    set v [expr {$::wp_last_value & 255}]
+    set old $::m2j4_flv
+    set ::m2j4_flv $v
+    if {$v == 0 || $old != 0} return
+    incr ::m2j4_fk
+    m2j3_put "X [m2j3_n] $v [peek $::m2j4_fli]"
+    if {$::m2j4_fk <= $::m2j4_nfl} {
+        foreach i {1 2 3 4} { after time [expr {$i / 60.0}] [list m2j3_dump [format "sf%d_%d" $::m2j4_fk $i]] }
+    }
+}
