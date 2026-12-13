@@ -19,7 +19,11 @@
 - MAME's capture (tools/v9k/mamev9k.lua): v9k_sprites.txt, v9k_scroll.txt, v9k_pal_TTTTT.bin, v9k_text_TTTTT.bin.
 - The window: the V9990's 212 lines show the arcade's raster lines 36-247 (its visible lines 28-239: MAME's
   picture rows 28-239), the bottom 212 of its 240 (docs/V9990_PLAN.md, K3a).
+- The map (m2b, 2026-12-12): V9K_MAP picks it (default 1, map 1; 2, the arcade's round 2), as V9K_WIN picks the window.
+  Map 1's layers never scroll vertically (CAM_Y 256, asserted); map 2's camera moves in x and y, so camera() gives the
+  y registers and the layers' world y too, and CAM_Y is None there (a map-1-only tool fails at once on map 2).
 """
+import os
 import struct
 import sys
 import zipfile
@@ -51,7 +55,12 @@ WIN_TOP = WINDOWS[WIN]["win_top"]   # A, B: the V9990's line 0 = raster line 36 
 HUD_TOP, HUD_BOT = WINDOWS[WIN]["hud_top"], WINDOWS[WIN]["hud_bot"]
 HUD_TOP_ROWS, HUD_BOT_ROWS = (2, 3, 4, 5), (29, 30)
 SWAP_MARGIN = 4                     # the lines a swap's write may span past its band (K3b measures them)
-CAM_Y = 256                         # map 1's layers' y scroll (both, every frame: the capture)
+# (m2b) the maps: the arcade's stage of each and its layers' fixed y scroll (None: the camera moves vertically). Map 2's
+# world is x 256-1535 by y 256-767 (its front's six blocks; build/archive/m2p/arcade.md a.1); its back has no block.
+MAPS = {1: {"stage": 1, "cam_y": 256}, 2: {"stage": 2, "cam_y": None}}
+MAP = int(os.environ.get("V9K_MAP", "1"))
+STAGE = MAPS[MAP]["stage"]
+CAM_Y = MAPS[MAP]["cam_y"]          # map 1's layers' y scroll (both, every frame: the capture); None on map 2
 PAL_TICK = 400                      # the palette dump the conversion uses (tile palettes: the same in every dump)
 
 
@@ -275,11 +284,21 @@ def cell_pens(cells, code, fx=False, fy=False):
 def camera(cap):
     """Per frame of play: (frame, tick, fx, bx, FXW, BXW): the registers and the layers' world x (the front's from
     the camera's x at the first frame; the back's from the same place: it starts at the front's scroll and moves a
-    quarter of the camera's moves, tools/levelmap.py)."""
+    quarter of the camera's moves, tools/levelmap.py).
+    (m2b) On a map whose camera moves vertically (map 2) four columns follow: (fy, by, FYW, BYW), the y registers and
+    the layers' world y, unwrapped as x from the camera's y at the first frame (the window's line 0 shows world line
+    FYW + WIN_TOP). Map 2's back has no block and its registers follow the front's (MAME run m2n: bx = fx, by = fy in
+    every frame)."""
     s = read_scroll(cap)
     ticks = read_ticks(cap)
-    assert (s[:, 3] == CAM_Y).all() and (s[:, 5] == CAM_Y).all(), "map 1's layers do not scroll vertically"
+    if CAM_Y is not None:
+        assert (s[:, 3] == CAM_Y).all() and (s[:, 5] == CAM_Y).all(), "map 1's layers do not scroll vertically"
     cam0 = ticks[int(s[0, 1])][0]
     fxw = unwrap(s[:, 2], cam0)
     bxw = unwrap(s[:, 4], cam0 + ((s[0, 4] - s[0, 2] + 256) % 512) - 256)
-    return np.stack([s[:, 0], s[:, 1], s[:, 2], s[:, 4], fxw, bxw], 1)
+    if CAM_Y is not None:
+        return np.stack([s[:, 0], s[:, 1], s[:, 2], s[:, 4], fxw, bxw], 1)
+    camy0 = ticks[int(s[0, 1])][1]
+    fyw = unwrap(s[:, 3], camy0)
+    byw = unwrap(s[:, 5], camy0 + ((s[0, 5] - s[0, 3] + 256) % 512) - 256)
+    return np.stack([s[:, 0], s[:, 1], s[:, 2], s[:, 4], fxw, bxw, s[:, 3], s[:, 5], fyw, byw], 1)
