@@ -1,9 +1,20 @@
 ; msx/v9k/v9flow.asm (FAR34, m2a, 2026-12-12): the V9990 edition's bank for map 2's flow and logic (steps m2r, m2h,
-; m2j, m2t), in the V9K build only (the Makefile's V9K --far list). Its stub entry point until they come.
+; m2j, m2t), in the V9K build only (the Makefile's V9K --far list).
+; (m2r, 2026-12-13) FAR_AT+3: a round's end (msx/far2.asm x_flow_go's V9K block): map 1's clear into round 2 as the
+; arcade (docs/ARCADE_ANALYSIS.md, MAME's frames 5439-5681), msx/v9k/v9text.asm; FAR_AT+6: a text's frame (msx/rtext.asm
+; rt_vbl).
 
         include "main_labels.inc"
+        include "v9k.inc"       ; (m2r) the renderer's equates (v9ram.inc's checks)
+        include "v9ram.inc"     ; (m2r) the renderer's RAM (RTXRAM, MV, the store's end)
+        include "v9rjt.inc"     ; (m2r) page 0's jump table (r0_stkey, r0_csend, r0_wadri)
+        include "v9mt.inc"      ; (m2r) the map table's offsets (MV's R#13, scroll, palette, store layout)
 
         org FAR_AT
         jp fl_none              ; FAR_AT+0: the stub entry point
+        jp fl_go                ; FAR_AT+3 (m2r: msx/far2.asm x_flow_go, a round's end; never back)
+        jp fl_step              ; FAR_AT+6 (m2r: msx/rtext.asm rt_vbl, a text's frame)
 fl_none:
         ret
+
+        include "v9text.asm"    ; (m2r) the round's change and its texts on the V9990

@@ -21,6 +21,17 @@ x_rt_stage:                     ; (msx/far2.asm x_flow_go, through far_go: the s
         ld (rt_8000),a
         ld a,RTX_BANK
         call map8
+        if V9K                  ; (m2r) msx/v9k/v9flow.asm's: C = 0 the clear's text, 1 the next round's intro (st_map's),
+        ld a,2                  ; typed on the V9990's T (msx/v9k/v9text.asm: display line E on T's line E + 2), the
+        ld (rt_base),a          ; store's keys in its frames (rt_vbl); its first character's VBL waited for there
+        ld hl,RTX_STAGE
+        dec c
+        jr nz,rtsv
+        ld hl,RTX_INTRO
+rtsv:   ld a,(st_map)
+        call rt_text
+        call nz,rt_type
+        else
         call pal_of
         ld de,TXT_BUF
         ld bc,32
@@ -53,11 +64,15 @@ rts1:
 rts2:
         pop hl
         call rt_type
+        endif
 rt_done:
         ld a,(rt_8000)
         jp map8
 
 x_rt_intro:                     ; (msx/gameinit_far.asm, the next round: after isr_install, page 0 black, no
+        if V9K                  ; (m2r) none here: round 2's intro is typed by msx/v9k/v9flow.asm before the restart
+        ret                     ; into it (D4's start and the labs' none): the V9958 quiet
+        else
         ld a,(sh_8)             ; READY? yet) its intro typed on the map's palette with RT_W white (PAL_RAM:
         ld (rt_8000),a          ; the map's grades, or stage 1's copied there; msx/far4.asm x_tx_off puts the
         ld a,RTX_BANK           ; map's own back before the scene shows); returns right after a VBL with the
@@ -143,7 +158,9 @@ rti5:
         djnz rti3
         call vdp_wait
         jp rt_done
+        endif
 
+        if V9K == 0             ; (m2r) the V9958's only (the V9990's T: msx/v9k/v9text.asm)
 rt_hmmv:                        ; HMMV black (entry 1) of D lines from page 0's line E, at fx_cmd's DX and NX
         push de
         xor a
@@ -175,6 +192,7 @@ rbs1:
         ld (rt_base),a
         ret
 
+        endif
 rt_text:                        ; A = the map, HL = RTX_STAGE or RTX_INTRO -> HL -> its text, Z: none
         add a,a
         ld e,a
@@ -188,6 +206,11 @@ rt_text:                        ; A = the map, HL = RTX_STAGE or RTX_INTRO -> HL
         ret
 
 rt_vbl:                         ; the next VBL (the interrupt routine counts them)
+        if V9K                  ; (m2r) msx/v9k/v9flow.asm fl_step: the store's next keys, then the next VBL
+        ld a,FAR34_BANK
+        ld hl,FAR_AT+6
+        jp fx_far
+        else
         ld a,(vbl_count)
         ld b,a
 rtv1:
@@ -195,6 +218,7 @@ rtv1:
         cp b
         jr z,rtv1
         ret
+        endif
 
 rt_type:                        ; HL -> a text (its line count; by line: its display line, column, mode,
         ld a,(hl)               ; count and glyphs): a character a VBL, then its cursor 32 VBLs, or to an
@@ -326,6 +350,33 @@ rt_glyph:                       ; A = a glyph, E = a display line: its 8 rows at
         add a,a
         ld d,a                  ; D = its byte in the line
         ld b,8
+        if V9K                  ; (m2r) the V9990's T (msx/v9k/v9text.asm): its line E x 128 + D in layer A's
+rtg1:   push bc                 ; patterns (A18-16 0), the address set with the interrupts off (R#0-R#2)
+        ld a,e
+        rrca
+        and 080h
+        or d
+        ld c,a
+        ld a,e
+        srl a
+        ld b,a
+        di
+        xor a
+        out (064h),a
+        ld a,c
+        out (063h),a
+        ld a,b
+        out (063h),a
+        xor a
+        out (063h),a
+        ei
+        ld bc,4*256+060h
+        otir
+        pop bc
+        inc e
+        djnz rtg1
+        ret
+        else
 rtg1:
         push bc
         push hl
@@ -349,6 +400,7 @@ rtg1:
         inc e
         djnz rtg1
         ret
+        endif
 
 rt_attack:                      ; NZ: attack pressed since the last call, a call a VBL (the arcade's $FF8DD1 bit 4,
         ld a,15                 ; read_inputs $18A2: a new press, or one more each 48 frames it is held, $FF8DD4):

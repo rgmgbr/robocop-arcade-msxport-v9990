@@ -256,25 +256,11 @@ x_flow_go:
         ld hl,bt_over
         jp kb_map
 xfg_v0:
-        ld a,FAR30_BANK         ; (M1C) map 1's end: the arcade's closing shutter with its $30 over the cleared scene
-        ld hl,FAR_AT+42         ; (main_loop $3762's shutter_close $2A1A: msx/v9k/v9boot.asm v9b_eclose), then as before
-        call fx_far
-        di                      ; (K3c, K3d) the V9990 test ROM: map 1 again after its end or a game over (msx/rsclr_far.asm:
-        ld a,9                  ; a new game's round 1), through fx_restart_m's shutdown (the sound, the V9958's line
-        out (064h),a            ; interrupt, IM 1). K3d: K3c jumped to restart in IM 2 with the V9990's interrupts on; the
-        xor a                   ; clear zeroed the IM 2 table and the next interrupt went to 0000h (the shooting walk's game
-        out (063h),a            ; over at 68.4 s: a reset, then the BIOS hung). R#9 = 0 and P#6's flags cleared first
-        ld a,7
-        out (066h),a
-        ld a,2                  ; (TM2F) out of the play: no line's work till the next round's opening (msx/v9k/v9r.asm
-        ld (V9_HOLD),a          ; v9_irq; msx/v9k/v9boot.asm v9b_boot sets it again after restart's clear)
-        ld a,(flow)             ; (K10a) a game over: the front (the attract, as release 1.0.0 after its record);
-        cp FL_OVER              ; map 1's end: round 1 again (msx/rsclr_far.asm)
-        ld a,2
-        jr nz,xfg_v9
-        xor a
-xfg_v9:
-        jp fx_restart_m
+        ld a,FAR34_BANK         ; (m2r) a round's end: msx/v9k/v9flow.asm fl_go (FAR34, never back): the closing shutter
+        ld hl,FAR_AT+3          ; with its $30 (msx/v9k/v9boot.asm v9b_eclose, as before), then map 1's clear text, map 2's
+        call fx_far             ; set and round 2's intro on the V9990, round 2 through restart (st_carry: the score, the
+        ds 30,0                 ; lives, the round, the energy); map 2's end: the front, as before. The block's old room
+                                ; (38 bytes) kept: what follows keeps its place (map 1's zero cost)
         endif
         ld a,(flow)
         cp FL_OVER

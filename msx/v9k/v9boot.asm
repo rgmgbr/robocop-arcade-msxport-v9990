@@ -29,8 +29,9 @@
         jp v9s_round           ; FAR_AT+21 (m2a: page 0's v9_round, msx/v9k/v9rset.asm; M1C's place)
         jp v9b_fblk             ; FAR_AT+24 (TM2D: msx/far3.asm x_front, the front's black palette, through fx_far)
         jp v9s_stop            ; FAR_AT+27 (m2a: page 0's v9_stop, msx/v9k/v9rset.asm; M1C's place)
-        ds 3,0C9h               ; FAR_AT+30 (M1C: v9g_bike moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
-        ds 3,0C9h               ; FAR_AT+33 (M1C: v9g_full moved to FAR24 with msx/v9k/v9gate.asm; msx/equ.inc)
+        ld a,2                  ; FAR_AT+30 (m2r: msx/v9k/v9flow.asm fl_go, the round's change: map 2's set, v9_mapset(2);
+        jp v9_mapset            ; FAR_AT+30-35, M1C's free entries: v9g_bike and v9g_full moved to FAR24 with
+        ret                     ; msx/v9k/v9gate.asm; msx/equ.inc)
         jp v9b_fview            ; FAR_AT+36 (TM3I: msx/far3.asm x_front at its ei: the front's clock, its views; fx_far)
         jp v9b_ftw              ; FAR_AT+39 (TM3I: x_front before fr_isr: the B1 draft's time; fx_far)
         jp v9b_eclose           ; FAR_AT+42 (M1C: msx/far2.asm x_flow_go, map 1's end: the closing shutter; fx_far)
