@@ -212,6 +212,21 @@ Needed by m2j (the van) and m2t (the gate). **Default:** (a), with a build switc
 
 **D2. The look of map 2's pictures, the props' depth and the van's arena (the previews of step m2b).**
 
+**Decided (the user, 2026-12-12, option A): design L5.** Step d2s measured it beside L4t (build/archive/d2s/d2s.md; the
+ledger's D2S subsection).
+- **The layers:** both tile layers on palette bank 0 (R#13 = 00h on map 2, 01h on map 1): the scenery in layer B, the
+  props in layer A.
+- **The sprites:** banks 1-3, with T12's third bank (bit 14 of a piece's word).
+  - RoboCop's bank is V9990 bank 2 at map 1's entries, so he looks the same on both maps.
+  - Every character must be at least as near the arcade as under L4t. The hostage's palette is weighted for that (the main
+    thread's estimate: build/archive/d2s/main_thread/NOTES.md).
+- **The police car:** sprites sharing bank 3, with 6 entries swapped above it.
+- **The van's arena:** Way B, its rubble from bank 0 at T.
+- **What each step does differently:** d2s.md section 4.
+- **D1, D3 and D4 take their defaults.** The user delegated the decisions on 2026-12-12 ("Tome as decisoes por mim
+  baseado nos resultados que ja obtivemos no mapa 1"): every open question until the user is back is decided by map 1's
+  precedent and recorded with it.
+
 The upper street shows up to 49 colours in a window, against 15 in a V9990 bank. The rubble and the railings stand in front
 of every character in the arcade, and are drawn over their boots (V). The van's arena has its own order (1.1).
 
