@@ -5911,3 +5911,58 @@ Decisions, by the user's delegation of 2026-12-12 and map 1's precedent:
 - The clear shoots only the passengers once the van stops (the MAME lua's rule).
 - The van's window gunman is approximated by jump shots while the van drives.
 - The FS-A1ST runs seed 43 (CR1's precedent).
+
+## M2D (2026-12-13): maps as data (the head's map table and v9_mapset), ED's one-bank stub, map 2's sprite set in the ROM; no test ROM
+
+Brief: build/archive/m2d/BRIEF_m2d.md; report: build/archive/m2d/m2d.md. Tools: tools/v9k/m2d/ (v9mt.py, the map table
+and the sites' tables; mkv9map2.py, map 2's set from m2f's; m2d_sites.py, each site's value against the assembled
+operand). Product ROM game_v9k_test44 d42710af (main's 6984e548 before); poison build 0d011af5. openMSX: FS-A1GT +
+gfx9000 (+ MoonSound) and FS-A1ST + gfx9000, K4f's harness with m2a's courses (krgf, tlc, tle, idle, idles, lab2).
+
+Verified facts:
+- **The map table (MT).** 128 B at 1F80h of each head's bank 0 (98 used): the per-map fields (the cell blobs' count,
+  the patterns' blobs, the palette, the swaps, the store, the scene table's place, the Y scrolls, R#13) and the values
+  of 34 page-0 sites. v9_mapset (FAR30) copies it into MV (page 0, 1AEAh), writes each site's operand (mp_patch: the
+  sites' addresses at MP_TAB, 1B6Ah-1BAFh, under OVL0), the palette, the swaps, the scene table (into page 0's own
+  240 B scn_tab), the cell blobs (cblob), both layers' patterns, the store and R#13 and the scrolls. It runs at the
+  front's end (the starting round's map, from st_carry+5) and in v9s_round when the round's map differs.
+- **Map 1's code is unchanged.** FAR31's image differs from main's only in MP_TAB (70 B); every one of the 34 sites
+  holds map 1's assembled operand (m2d_sites.py: 0 differ). FAR30 7,547 -> 7,946 B (246 free).
+- **ED's one-bank stub.** Under V9K, el_start takes `ld a,ED_BANK` for `add a,ED_BANK` (the same size and cycles): the
+  transfer keeps its length and time from ED's first bank; ED's blob is its first 8 KiB (bank 15) and banks 16-22 are
+  map 2's (V9H2). On the TLE course the only logic byte that differs is BM_Q0+0, the transfer's source bank (main ED_BANK
+  + k, now ED_BANK, + 1 on a crossing), from tick 1107 to the end; ED_PH, the frames and the pictures are the same.
+- **Map 2's set (mkv9map2.py, from m2f's set (ii)).** 1,437 cells: 183 equal (with flips) to one of map 1's and shown
+  from map 1's blobs (cblob slots 0-3), 1,254 its own in V9C5-V9C7 (20 banks, 228-247). 1,204 records, 2,810 keys.
+  Its head is 46,896 B, 6 banks (16-21): bank 0 the palette (fit.npz, at map 1's V9_PAL), map 1's swap runs, ROBO, BODY,
+  ETYPE, records and the MT; bank 1 ENTAB (2,646 entries); bank 2 the index; bank 3 the keys; records in every tail.
+  ENTAB keeps map 1's shared numbers: EB, SH, GR, W1, ROBOG and BODYG filled from m2f's index in map 1's order; the
+  explosions at EXPL_BASE (702); map 2's types around them (01 0, 02 288, 03 414, 04 576, 05 738, 06 1550, 09 1730,
+  11 2072, 1D 2198, 1E 2414, 2B 2486), weapon 2's shot at 2630.
+- **The ROM.** Banks that differ from main's product: 16-22 (map 2's head; 22 padding), 27 (ED's gate), 56 (FAR30),
+  57 (FAR31's MP_TAB), 165 (map 1's MT), 172 (map 1's scene table, appended to its head), 227 (padding after S7),
+  228-247 (map 2's cells). No other bank moves (mkrom --blobend: after the maps' blobs). Free: 22, 126, 248-252; 253
+  stays the poison marker, 255 empty.
+- **Map 1 by tick (each course as a session's first, as m2a said).** KRGF: cr2_log, cr5_*, k4i_keys, k4i_pics, k4m_pics,
+  v9r_* byte-equal to main's; k4f_log differs in its stack samples and in 5 events 0.1 ms later in the same ticks (the
+  play's first frame, tick 2660, tick 5632). TLC: 0 differing ticks in 3 plays, 29 picture pairs equal, 0 shown
+  differences. TLE: BM_Q0 alone (above), 112 picture pairs equal, 0 shown differences. The idle path (no keys from
+  power-on, 110 s) on the FS-A1GT and the FS-A1ST: logs equal but for the stack samples.
+- **A KRGF after a TLE in the same session differs from a session's first** (seen with the builds before and after map
+  2's set alike: their logs equal each other's), so KRGF is compared only as a session's first course.
+- **The poison check.** lab2, idles and tle on the poison build: 1 map of bank 253 each, at PC AF06h in bank 42 (m2c's
+  known site: the OKI load at power-on with a MoonSound); the product's lab2: 0.
+- **Round 2 from the lab start (lab2, product).** v9_mapset loads map 2's set: MV's MT map 2, cblob 182 192 200 208
+  228 236 244, R#13 00h; the play runs to 400 s (30 ticks a second). The characters show map 2's pictures in map 2's
+  sprite colours; the scenery is map 1's patterns in map 2's palette (map 2's layers are not built yet), and bank-1
+  pieces show in bank 2's colours (pic_rec's bit 14 is not read yet).
+- **The lints and tests.** banklint 0 hits, ramlint 0 new overlaps, stublint 0 (v9mt, v9mtd, v9mts added to its
+  GENERATED list), make test 206 tests OK (16 skipped), make rom TAG=44 builds.
+
+Inferences:
+- 0.1 ms at the game's start is v9_mapset's extra work over the old inline set-up (the MT, the sites, the scene table).
+- 7 banks are free for map 2's layers (5 in a row). L5's patterns with ZX0 take about 3 (d2s: 21,371 B unbounded); the
+  columns are not counted yet. If the layers need more, T7's next step comes in its order.
+- Not in map 2's set: EBD and EBF (the enemies' bullets by direction and their muzzle flash) and ED's region: those
+  ENTAB numbers hold FFFFh, which pic_rec skips. T10's +$13 8 and 9 variants (182 entries) have no slot in
+  obj_slots' palette rule (10, 12, 15).

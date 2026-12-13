@@ -32,6 +32,7 @@ SC_R14:   equ (16+SC_DIR0)*4
 scn_check:
         ld hl,scn_tab+V9_SCN_REC
         ld c,0
+mp_nsc:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld b,V9_NSCN-1
 sk1:    ld a,b
         or a
@@ -125,6 +126,7 @@ scn_apply:                      ; (interrupts off: the blank before its swap, or
         ld hl,(scn_ptr)         ; (TM2A) its direct entries: a run of the blank's (no palette write here)
         ld de,35+3*(SC_DIR0-1)
         add hl,de
+mp_dir:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld de,SWRAM+V9_SW_DIRD-V9_SW_BLANK
         ld bc,3*SC_DIRN
         ldir                    ; (TM2E) HL on the scene's entry SC_BLK_E0 (SC_DIR0+SC_DIRN), then past entry 15
@@ -1080,8 +1082,15 @@ owl1:   push bc
         ret
 
 ; --- the tables (copied with the code; filled at a scene change)
-        if $ > OVL0
-        error "msx/v9k/v9ovf.asm: the renderer's code reaches OVL0 (K3v: its tables below REMAP2)"
+        if $ > MV_AT-1
+        error "msx/v9k/v9ovf.asm: the renderer's code reaches v9_mreq and MV (m2d: below MP_TAB)"
+        endif
+        ds MP_TAB-$, 0          ; (m2d) v9_mreq, then MV (msx/v9k/v9ram.inc): zeros in the copy, v9_mapset's after
+mp_sites:                       ; (m2d) MP_TAB: each map site's operand (tools/v9k/m2d/v9mt.py, msx/v9k/v9rset.asm
+        include "v9mts.inc"     ; mp_patch), then scn_tab's place (v9_mapset copies the map's scene table there)
+        dw scn_tab
+        if (mp_sites != MP_TAB) | ($ != OVL0) | (MP_N != MP_N9) | (MT_LEN != MT_LEN9)
+        error "msx/v9k/v9ovf.asm: MP_TAB is not MP_N9 + 1 words below OVL0, or v9ram.inc's MP_N9 / MT_LEN9 are not v9mt.py's"
         endif
         ds 1E00h-$, 0           ; (K3v) OVL0, OVL1 and HSAT here (msx/v9k/v9ram.inc), REMAP2 at 1E00h
         if $ != 1E00h

@@ -136,4 +136,18 @@ cblob:     equ 38E0h            ; (m2a) 16: the cell blobs' first banks (K3p's 4
         error "msx/v9k/v9ram.inc: cblob meets HUDP or VARS9"
         endif
 
-HEAD:      equ V9H_BANK
+HEAD:      equ V9H_BANK         ; map 1's head: the shared tables' (the HUD's blocks and glyphs) and the code's assembled
+                                ; values (map 1's); (m2d) a picture's code reads the loaded map's (v9_hbank, its sites)
+; (m2d) maps as data (msx/v9k/v9rset.asm v9_mapset, tools/v9k/m2d/v9mt.py): page 0's map sites (MP_TAB, MP_N9 + 1 words:
+; their operands, then scn_tab's place) just below OVL0 (1BB0h), and below them MV: the MT of the map loaded (MT_LEN9
+; bytes, from the head's bank 0 at MT_AT), then v9_mreq below it. Their room is page 0's free room past the code.
+MP_N9:     equ 34               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it)
+MT_LEN9:   equ 128              ; its MT_LEN
+MP_TAB:    equ 1BB0h-2*(MP_N9+1)
+MV_AT:     equ MP_TAB-MT_LEN9
+v9_mreq:   equ MV_AT-1          ; the map v9_init loads (msx/v9k/v9boot.asm: power-on 0, map 1's; v9b_fend the round's)
+v9_map:    equ MV_AT+2          ; the map whose set is loaded (its MT's MTO_MAP; 0 at power-on)
+v9_hbank:  equ MV_AT+33         ; its head's first bank (MTO_PAD, free in the MT: v9_mapset writes them)
+v9_pbank:  equ MV_AT+34         ; its patterns' first bank
+v9_hstk:   equ MV_AT+35         ; its head's bank + the keys' (MTO_STK_B)
+v9_stmap:  equ MV_AT+36         ; the map whose keys the store holds (0: none)

@@ -448,7 +448,12 @@ el_start:                      ; A = the cell to load: its place, size and bytes
         rlca
         rlca
         and 7
+        if V9K == 0
         add a,ED_BANK
+        else                    ; (m2d) the V9990 edition: ED's blob is a one-bank stub (ED's first bank, tools/mkrom.py's
+        ld a,ED_BANK            ; ED from the Makefile's V9K rule): every cell's bytes from it at the same cost (ld a,n for
+        endif                   ; add a,n), so the transfer to the turbo R's V9958 keeps its length and time (m2a: the V9K
+                                ; path reaches el_start, ED-209's fight start waits for it); banks 16-22 go to map 2
         ld (ed_sbk),a
         ld a,d
         and 1Fh

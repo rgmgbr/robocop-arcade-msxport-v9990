@@ -16,6 +16,7 @@
 
         include "main_labels.inc"
         include "v9k.inc"       ; (F16) the store's equates (vo_store)
+        include "v9mt.inc"      ; (m2d) the map table's offsets (tools/v9k/m2d/v9mt.py)
 
         org FAR_AT
         jp v9b_boot             ; FAR_AT+0
@@ -557,6 +558,9 @@ v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) th
         push af
         call v9b_ram0
         push af
+        ld a,(st_carry+5)       ; (m2d) the starting round's map (msx/gameinit_far.asm x_game_init): its set
+        call mp_rmap
+        ld (v9_mreq),a
         ld hl,VS_KF             ; (F16) st_load: only the keys under the front's pages (T16: v9_init took 1.18 s of black after
         ld (VS_STEND),hl        ; the story, most of it the store's 1,312 keys)
         call vb_bdark           ; (F16) the backdrop black while v9_init loads the play's palette (entry 0 its grey)
@@ -667,7 +671,7 @@ vo2:    di                      ; 2. READY? at once (C composed after it, while 
         ld (vo_rg+6),hl
         ld a,(sh_8)             ; entries 62-63 kept, READY?'s colours there: (TM1) as v9_init loaded them, the head's
         push af                 ; palette (no swap run and no scene's colours reach past entry 31), no palette read back
-        ld a,HEAD
+        ld a,(v9_hbank)         ; (m2d) the loaded map's head
         call map8
         ld hl,08000h+V9_PAL+3*VO_G
         ld de,vo_pal
@@ -787,7 +791,7 @@ vo_sh1: ld b,2
         jr z,vo9
         ld a,(st_tune)
         ld (mus_q),a
-vo9:    ld hl,V9_NSTORE         ; (M1D) cell_up's store again (a new life's closing set it to 0)
+vo9:    ld hl,(MV_AT+MTO_NSTORE)  ; (M1D) cell_up's store again (a new life's closing set it to 0; m2d: the map's)
         ld (VS_CUNST),hl
         ld a,(vo_life)          ; (M1I) a new life's: its first picture's counts back after vo_store (VS_RAM), so the gate's
         or a                    ; first decisions read them, as test ROM 31's; the round's opening as before
@@ -1436,11 +1440,39 @@ vo_store:
         ld de,VS_RAM
         ld bc,vs_kend-vs_key
         ldir
-        ld hl,VS_KC0
-        ld de,VS_KC1
+        ld a,(v9_hstk)          ; (m2d) the loaded map's: the keys' bank, the store's first row (VS_KC0 to VS_KD1 as
+        ld (VS_RAM+vsk_stk+1-vs_key),a  ; their equates, from its V9_ST_Y1: rows of 16 from a multiple of 16)
+        ld hl,(MV_AT+MTV_mp_sy1)
+        push hl
+        ld a,l
+        srl h
+        rra
+        srl h
+        rra
+        srl h
+        rra
+        srl h
+        rra
+        ld (VS_RAM+vsk_sy+1-vs_key),a
+        pop hl                  ; V9_ST_Y1 again
+        push hl
+        ld de,VO_C
+        ex de,hl
+        or a
+        sbc hl,de               ; VO_C - V9_ST_Y1
+        ld de,224               ; (212 lines + 15) / 16 x 16
+        ex de,hl
+        add hl,de
+        ex de,hl
         call vs_keys
-        ld hl,VS_KD0
-        ld de,VS_KD1
+        pop de
+        ld hl,VO_D
+        or a
+        sbc hl,de
+        ld de,224
+        ex de,hl
+        add hl,de
+        ex de,hl
         call vs_keys
         pop af
         jp map8
@@ -1466,7 +1498,7 @@ vs_key:                         ; HL = a key (msx/v9k/v9r.asm st_key, st_line, c
         rlca
         rlca
         and 7
-        add a,V9H_BANK+V9_STK_B
+vsk_stk: add a,V9H_BANK+V9_STK_B  ; (m2d) vo_store writes the loaded map's
         call map8
         ld a,h
         and 01Fh
@@ -1491,7 +1523,7 @@ vs_key:                         ; HL = a key (msx/v9k/v9r.asm st_key, st_line, c
         srl h
         rr l
         ld a,l
-        add a,V9_ST_Y1/16
+vsk_sy: add a,V9_ST_Y1/16      ; (m2d) vo_store writes the loaded map's
         ld l,a
         ld h,0
         add hl,hl
@@ -2462,7 +2494,7 @@ vbi4:   ld c,a
         ld a,48*4
         out (063h),a
         in a,(061h)             ; tiny9990's read entry: 48 from here
-        ld a,HEAD               ; entry 0 again (the callers map their bank back after)
+        ld a,(v9_hbank)         ; entry 0 again (the callers map their bank back after; m2d: the loaded map's head)
         call map8
         ld hl,08000h+V9_PAL
         ld b,3

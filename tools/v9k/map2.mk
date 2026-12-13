@@ -1,3 +1,5 @@
+ifndef MAP2MK_IN
+MAP2MK_IN := 1
 # tools/v9k/map2.mk: map 2 (the arcade's round 2) for the V9990 edition, step m2b (2026-12-12). Read beside the
 # Makefile, whose variables (BUILD, SET, IMG, VPYTHON, V9K_WIN) and `walk` target it uses:
 #
@@ -91,3 +93,15 @@ v9m2f: images
 
 v9m2fprev:
 	$(V9M2FENV) M2F_PREV="$(V9PREV2)/m2f" $(VPYTHON) -I tools/v9k/m2f/m2f_prev.py "$(SET)"
+
+# (m2d) maps as data: map 2's set for the V9990 (tools/v9k/m2d/mkv9map2.py from m2f's sprites and d2s's layers) in
+# build/v9k/game2, and ED's one-bank stub (its blob's first bank: msx/ed209.asm reads only it under V9K)
+.PHONY: v9game2 v9ed1
+v9ed1: ed209
+	@mkdir -p $(BUILD)/v9k
+	head -c 8192 $(BUILD)/conv/ed209.bin > $(BUILD)/v9k/ed1.bin
+	cp $(BUILD)/conv/ed209.inc $(BUILD)/v9k/ed1.inc
+v9game2:
+	@mkdir -p $(BUILD)/v9k/game2
+	$(VPYTHON) -I tools/v9k/m2d/mkv9map2.py $(BUILD)/v9k $(V9M2F) "$(D2S_RUNS)"
+endif

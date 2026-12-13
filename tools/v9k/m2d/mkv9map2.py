@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""tools/v9k/m2d/mkv9map2.py (m2d): map 2's set for the V9990 (the arcade's round 2), from m2f's sprite set (ii).
+
+Usage: mkv9map2.py V9K M2F [D2S] -- V9K is build/v9k (map 1's set in V9K/game, map 2's written to V9K/game2), M2F
+m2f's folder (sprites2.npz, fit.npz). D2S (d2s's runs, for map 2's layers) is not read yet: map 2's layers are open
+(m2d's priority 3), so its MT keeps map 1's layer fields and patterns.
+
+Writes V9K/game2: v9h.bin (the head, 7 banks at most: ED's old banks 16-22, tools/v9k/m2d/v9mt.py's lo7.bin),
+v9c5.bin.. (map 2's own cells, 512 a blob, as map 1's v9c*.bin), v9k.inc and v9k_scenes.inc (what v9mt.py reads),
+m2d_map2.json (the figures).
+
+The head, as tools/v9k/mkv9game.py lays out map 1's, with the records in every bank's free tail (the head fits 7
+banks): bank 0 the palette (at map 1's V9_PAL: msx/v9k/v9boot.asm reads READY?'s colours there), the swaps' runs (map
+1's, until m2e), ROBO, BODY, ETYPE, records, and the MT at 1F80h (v9mt.py); bank 1 ENTAB from its start; bank 2 the
+index from its start; bank 3 the store's keys from its start; then records. ENTAB keeps map 1's shared numbers
+(ED_BASE to EDFL: immediates in page 0 and FAR33) and the explosions at EXPL_BASE; map 2's enemy types around them.
+
+Cells: a map 2 cell that equals one of map 1's (any flips) is shown from map 1's blobs (cblob slots 0-3: V9C1-V9C4,
+the store's key gets map 1's cell id and the flips that make it); the others are map 2's own (slots 4 on: V9C5..).
+RoboCop's tables (ROBO, BODY and his flash's ROBOG, BODYG) and ENTAB's shared numbers come from map 1's by matching
+the records' shown pieces (cell pixels after flips, bank and flash bits, offsets).
+"""
+import ast
+import collections
+import json
+import re
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+BANK = 8192
+MT_AT = 0x1F80
+OWN0 = 2048                     # map 2's own cells from cblob slot 4 (16 slots: msx/v9k/v9r.asm cell_send)
+LO_BANKS = 7                    # ED's old banks 16-22
+
+
+def equates(path):
+    e = {}
+    for ln in Path(path).read_text().splitlines():
+        m = re.match(r"^(\w+):\s*equ\s+(.+?)\s*(;.*)?$", ln)
+        if m:
+            v = m.group(2)
+            try:
+                e[m.group(1)] = int(v[:-1], 16) if v.lower().endswith("h") else int(v, 0)
+            except ValueError:
+                pass
+    return e
+
+
+def unpack(cb):
+    a = np.frombuffer(cb, np.uint8)
+    return np.stack([a >> 4, a & 15], 1).reshape(16, 16)
+
+
+def pack(px):
+    return bytes(int(px[r, i]) << 4 | int(px[r, i + 1]) for r in range(16) for i in range(0, 16, 2))
+
+
+def flip(px, f):                # key flips: bit 1 fx, bit 0 fy (m2f: keys 4 x cell + 2 fx + fy)
+    if f & 2:
+        px = px[:, ::-1]
+    if f & 1:
+        px = px[::-1, :]
+    return np.ascontiguousarray(px)
+
+
+def pieces(r):
+    r = bytes(r)
+    return [struct.unpack_from("<Hbb", r, 1 + 4 * i) for i in range(r[0])]
+
+
+def main(argv):
+    if len(argv) < 3:
+        print(__doc__.strip().splitlines()[2], file=sys.stderr)
+        return 2
+    v9k, m2f = Path(argv[1]), Path(argv[2])
+    g1, g2 = v9k / "game", v9k / "game2"
+    if not (m2f / "sprites2.npz").exists():
+        print("mkv9map2: no m2f set (make v9m2f): map 2's set not made")
+        return 0
+    g2.mkdir(parents=True, exist_ok=True)
+    E1 = equates(g1 / "v9k.inc")
+    h1 = (g1 / "v9h.bin").read_bytes()
+    # map 1's cells by id (512 a blob), its keys and records (the head's index and store)
+    blobs1 = [(g1 / f"v9c{i}.bin").read_bytes() for i in range(1, E1["V9_NCBLOB"] + 1)]
+    cell1 = {}
+    for b, blob in enumerate(blobs1):
+        for j in range(len(blob) // 128):
+            cell1[512 * b + j] = blob[128 * j:128 * j + 128]
+    assert len(cell1) == E1["V9_NCELL"], (len(cell1), E1["V9_NCELL"])
+    keys1 = [struct.unpack_from("<H", h1, E1["V9_STK_B"] * BANK + 2 * k)[0] for k in range(E1["V9_NKEY"])]
+    recs1 = []
+    for r in range(E1["V9_NREC"]):
+        b, a = struct.unpack_from("<BH", h1, E1["V9_INDEX_B"] * BANK + 3 * r)
+        at = b * BANK + a - 0x8000
+        recs1.append(h1[at:at + 1 + 4 * h1[at]])
+    shown1 = {}                                     # (id, flips) -> the shown pixels' bytes
+
+    def show1(key):
+        cid, f = key >> 2, key & 3
+        if (cid, f) not in shown1:
+            shown1[(cid, f)] = flip(unpack(cell1[cid]), f).tobytes()
+        return shown1[(cid, f)]
+
+    def sig1(r):
+        return tuple((show1(keys1[w & 0xFFF]), w & 0xF000, ox, oy) for w, ox, oy in pieces(recs1[r]))
+
+    # map 2's set (ii)
+    z = np.load(m2f / "sprites2.npz", allow_pickle=True)
+    cells2 = z["cells"].astype(np.uint8)
+    keys2 = [int(k) for k in z["keys"]]
+    recs2 = [bytes(r) for r in z["recs"]]
+    index2 = json.loads(str(z["index"]))
+    fit = np.load(m2f / "fit.npz")
+    # its cells: map 1's where equal (any flips), else its own
+    by_px = {}
+    for cid in sorted(cell1):
+        px = unpack(cell1[cid])
+        for f in range(4):
+            by_px.setdefault(flip(px, f).tobytes(), (cid, f))
+    place, own = [], []
+    for c in range(len(cells2)):
+        hit = by_px.get(np.ascontiguousarray(cells2[c]).tobytes())
+        if hit:
+            place.append(hit)
+        else:
+            place.append((OWN0 + len(own), 0))
+            own.append(pack(cells2[c]))
+    shared = sum(1 for p in place if p[0] < OWN0)
+    stk2 = []
+    for k in keys2:
+        cid, f = place[k >> 2]
+        stk2.append(4 * cid + (f ^ (k & 3)))
+    nblob = -(-len(own) // 512)
+    assert 4 + nblob <= 16 and nblob <= 3, nblob
+    for i in range(nblob):
+        (g2 / f"v9c{5 + i}.bin").write_bytes(b"".join(own[512 * i:512 * i + 512]))
+    for i in range(nblob, 3):
+        (g2 / f"v9c{5 + i}.bin").unlink(missing_ok=True)
+
+    def show2(key):
+        cid, f = stk2[key] >> 2, stk2[key] & 3
+        return show1(4 * cid + f) if cid < OWN0 else flip(unpack(own[cid - OWN0]), f).tobytes()
+
+    sig2 = {}
+    for r, rb in enumerate(recs2):
+        sig2.setdefault(tuple((show2(w & 0xFFF), w & 0xF000, ox, oy) for w, ox, oy in pieces(rb)), r)
+
+    # RoboCop's tables in map 1's order (tools/v9k/mkv9game.py robo_tab, body_tab), from m2f's index; his flash (+$13
+    # 15) at ENTAB's ROBOG and BODYG
+    LEGS, BODIES = list(range(0x0A, 0x15)), list(range(0x1E, 0x48))
+    TORSOS = [0x48, 0x00, 0x01, 0x02, 0x03, 0x04, 0x15, 0x16, 0x17]
+    rob, groups = {}, {}
+    for g, typ, pal, fr, kind, face, rec in index2:
+        if g == "RoboCop":
+            rob[(pal, ast.literal_eval(fr), face)] = rec
+        elif g != "enemies":
+            groups.setdefault((g, typ), []).append(rec)
+    missing = {}
+
+    def robo(pal, keys_, what):
+        for k in keys_:
+            if (pal, k[0], k[1]) in rob:
+                return rob[(pal, k[0], k[1])]
+        missing[what] = missing.get(what, 0) + 1
+        return 0xFFFF
+    robo2, robog = [], []
+    for legs in LEGS:
+        for t in TORSOS:
+            for fl in (0, 1):
+                for left in (0, 1):
+                    lg = 0x12 if t == 0x04 and legs != 0x14 else legs
+                    if legs == 0x12:
+                        robo2.append(0xFFFF)
+                        robog.append(0xFFFF)
+                        continue
+                    ks = [((legs, t, fl), left), ((lg, t, fl), left)]
+                    robo2.append(robo(0, ks, "ROBO"))
+                    robog.append(robo(15, ks, "ROBOG"))
+    body2 = [robo(0, [(b, left)], "BODY") for b in BODIES for left in (0, 1)]
+    bodyg = [robo(15, [(b, left)], "BODYG") for b in BODIES for left in (0, 1)]
+    nrobo, nbody = (E1["V9_BODY"] - E1["V9_ROBO"]) // 2, (E1["V9_ETYPE"] - E1["V9_BODY"]) // 2
+    assert (len(robo2), len(body2)) == (nrobo, nbody), (len(robo2), len(body2))
+    robo1 = struct.unpack_from(f"<{nrobo}H", h1, E1["V9_ROBO"])
+    same = sum(1 for r1, r2 in zip(robo1, robo2) if r1 != 0xFFFF and r2 != 0xFFFF
+               and sig2.get(sig1(r1)) == r2)
+    # ENTAB: map 1's shared numbers (ED_BASE to EDFL: page 0's and FAR33's immediates), the explosions at EXPL_BASE,
+    # map 2's types around them
+    shared_lo, shared_hi, expl = E1["V9_ED_BASE"], E1["V9_EDFL"], E1["V9_EXPL_BASE"]
+    ent2 = [0xFFFF] * shared_hi
+    sh = groups.get(("shots", 0x101), [])
+    blocks = [("EB", sh[:9]), ("SH", sh[9:14]), ("GR", groups.get(("shots", 0x1E), [])),
+              ("W1", groups.get(("weapon 1's shot", 0x101), [])), ("ROBOG", robog), ("BODYG", bodyg)]
+    sizes = {"EB": E1["V9_SH_BASE"] - E1["V9_EB_BASE"], "SH": E1["V9_GR_BASE"] - E1["V9_SH_BASE"],
+             "GR": E1["V9_SM_BASE"] - E1["V9_GR_BASE"], "W1": E1["V9_CAR_BASE"] - E1["V9_W1_BASE"],
+             "ROBOG": E1["V9_BODYG"] - E1["V9_ROBOG"], "BODYG": E1["V9_EDFL"] - E1["V9_BODYG"]}
+    for name, recs_ in blocks:
+        assert len(recs_) == sizes[name], (name, len(recs_), sizes[name])
+        at = E1[f"V9_{name}_BASE"] if name not in ("ROBOG", "BODYG") else E1[f"V9_{name}"]
+        ent2[at:at + len(recs_)] = recs_
+    empty = {"ED-209 (none on map 2)": E1["V9_EB_BASE"] - shared_lo, "SM (ED-209's smoke)":
+             E1["V9_EBD_BASE"] - E1["V9_SM_BASE"], "EBD (not in m2f's set)": E1["V9_EBF_BASE"] - E1["V9_EBD_BASE"],
+             "EBF (not in m2f's set)": E1["V9_W1_BASE"] - E1["V9_EBF_BASE"],
+             "CAR (m2i's car.npz)": E1["V9_ROBOG"] - E1["V9_CAR_BASE"]}
+    types, skipped = {}, {}
+    for g, typ, pal, fr, kind, face, rec in index2:
+        if g == "enemies":
+            types.setdefault(typ, []).append((pal, int(fr), kind, face, rec))
+    ety, free = {}, [0]
+
+    def alloc(n, at=None):
+        if at is None:
+            at = free[0]
+            while not all(at + i >= len(ent2) or (ent2[at + i] == 0xFFFF and not shared_lo <= at + i < shared_hi
+                                                      and not expl <= at + i < expl + 36) for i in range(n)):
+                at += 1
+            free[0] = at + n
+        ent2.extend([0xFFFF] * max(0, at + n - len(ent2)))
+        return at
+    for typ in sorted(types, key=lambda t: (t != 0x0E, t)):
+        es = types[typ]
+        nf = max(e[1] for e in es)
+        pals = collections.Counter(e[0] for e in es)
+        own_p = bool(set(pals) & {12, 15})          # msx/v9k/v9r.asm obj_slots: pv 2 the flash, 1 +$13 12, else 0
+        rest = [v for v, n in pals.most_common() if v not in (12, 15)]
+        v0 = 10 if 10 in rest else (rest[0] if rest else None)
+        pv_of = {v0: 0, 12: 1, 15: 2} if own_p else {v0: 0}
+        assert typ != 0x0E or 6 * nf <= 36, nf
+        base = alloc(6 * nf * (3 if own_p else 1), expl if typ == 0x0E else None)
+        for pal, f, kind, face, rec in es:
+            if pal not in pv_of:
+                skipped[f"{typ:02X}/{pal}"] = skipped.get(f"{typ:02X}/{pal}", 0) + 1
+                continue
+            ent2[base + ((pv_of[pal] * nf + f - 1) * 3 + kind) * 2 + face] = rec
+        ety[typ] = (base, nf, 1 if own_p else 0)
+    w2 = groups.get(("weapon 2's shot", 0x101), [])
+    w2_base = alloc(len(w2))                        # (open, m2h: no renderer code reads it yet)
+    ent2[w2_base:w2_base + len(w2)] = w2
+    # the head
+    head = bytearray(h1[:E1["V9_GLYPH"]])           # the palette run and the swaps' runs at map 1's places
+    pal = bytes(int(v) for b in fit["banks"] for rgb in b for v in rgb)
+    assert len(pal) == 192 and max(pal) < 32
+    head[E1["V9_PAL"]:E1["V9_PAL"] + 192] = pal
+    lab = {"PAL": E1["V9_PAL"], "GLYPH": E1["V9_GLYPH"], "W2_BASE": w2_base}
+    lab["ROBO"] = len(head)
+    head += b"".join(struct.pack("<H", v) for v in robo2)
+    lab["BODY"] = len(head)
+    head += b"".join(struct.pack("<H", v) for v in body2)
+    et = bytearray(4 * 64)
+    for typ, (base, nf, own_p) in ety.items():
+        struct.pack_into("<HBB", et, 4 * typ, base, nf, own_p | 0x80)
+    lab["ETYPE"] = len(head)
+    head += et
+    ent = b"".join(struct.pack("<H", v) for v in ent2)
+    idx_len, stk = 3 * len(recs2), b"".join(struct.pack("<H", v) for v in stk2)
+    assert len(ent) <= BANK and idx_len <= BANK and len(stk) <= BANK
+    banks = [bytearray(head), bytearray(ent), bytearray(idx_len), bytearray(stk)]
+    limits = [MT_AT, BANK, BANK, BANK]
+    index = []
+    for rb in recs2:                                # each record in the first tail that holds it (none across a bank)
+        for b in range(len(banks) + 1):
+            if b == len(banks):
+                banks.append(bytearray())
+                limits.append(BANK)
+            if len(banks[b]) + len(rb) <= limits[b]:
+                index.append((b, 0x8000 + len(banks[b])))
+                banks[b] += rb
+                break
+    banks[2][:idx_len] = b"".join(struct.pack("<BH", b, a) for b, a in index)
+    v9h = bytearray()
+    for b in banks[:-1]:
+        v9h += b + bytes(BANK - len(b))
+    v9h += banks[-1]
+    assert len(v9h) + 240 <= LO_BANKS * BANK, f"map 2's head {len(v9h)} B: past ED's {LO_BANKS} banks"
+    (g2 / "v9h.bin").write_bytes(bytes(v9h))
+    lab.update(ENTAB_B=1, INDEX_B=2, STK_B=3, NREC=len(recs2), NKEY=len(keys2), NCELL=OWN0 + len(own),
+               NCBLOB=4 + nblob, R13=0, MAP=2)
+    inc = ["; build/v9k/game2/v9k.inc: generated by tools/v9k/m2d/mkv9map2.py (m2d), map 2's equates for v9mt.py",
+           "; (map 1's layer fields and scenes until map 2's layers and scn_check land)"]
+    ov = {f"V9_{k}": v for k, v in lab.items()}
+    for ln in (g1 / "v9k.inc").read_text().splitlines():
+        m = re.match(r"^(\w+):\s*equ\b", ln)
+        if not (m and m.group(1) in ov):
+            inc.append(ln)
+    inc += [f"{k}: equ {v}" for k, v in ov.items()]
+    (g2 / "v9k.inc").write_text("\n".join(inc) + "\n")
+    (g2 / "v9k_scenes.inc").write_text((g1 / "v9k_scenes.inc").read_text())
+    info = {"cells": len(cells2), "shared_cells": shared, "own_cells": len(own), "own_blobs": nblob,
+            "own_cell_banks": sum(-(-min(512, len(own) - 512 * i) // 64) for i in range(nblob)),
+            "records": len(recs2), "keys": len(keys2), "head_bytes": len(v9h), "head_banks": -(-len(v9h) // BANK),
+            "entab": len(ent2), "types": {f"{t:02X}": v for t, v in ety.items()}, "skipped_t10": skipped,
+            "robocop_missing": missing, "robo_same_pieces_as_map1": same, "empty_shared": empty,
+            "w2_base": w2_base,
+            "bank_fill": [len(b) for b in banks]}
+    (g2 / "m2d_map2.json").write_text(json.dumps(info, indent=1))
+    print(f"mkv9map2: {len(cells2)} cells ({shared} shown from map 1's, {len(own)} own in {nblob} blobs, "
+          f"{info['own_cell_banks']} banks), head {len(v9h)} B ({info['head_banks']} banks), {len(recs2)} records, "
+          f"ENTAB {len(ent2)}, RoboCop missing {missing}, same pieces as map 1's {same}, T10 skipped {skipped}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

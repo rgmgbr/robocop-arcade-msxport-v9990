@@ -21,91 +21,167 @@ v9s_init:                        ; power-on (interrupts off): P1, the palettes, 
         otir
         ld a,(sh_8)
         ld (cur8),a
-        ld a,HEAD
-        call map8
-        ld a,14                 ; (TM3B) the round's palette: 192 bytes from R#14 0 at once with the display off (rg_p1),
-        out (V9_SEL),a          ; as the reference game loads its palette at power-on (TM3A), not 3 bytes a line in the
-        xor a                   ; horizontal blanks (TM2A's bw_run)
-        out (V9_REG),a
-        ld hl,08000h+V9_PAL
-        ld bc,192*256+V9_PALP
-        otir
-        ld hl,08000h+V9_SW_BLANK        ; the swaps' runs into RAM (the interrupt maps no bank)
-        ld de,SWRAM
-        ld bc,V9_GLYPH-V9_SW_BLANK
-        ldir
-        ld a,V9C1_BANK
-        ld (cblob),a
+        ld a,(v9_mreq)          ; (m2d) the map asked (power-on 0: map 1's; msx/v9k/v9boot.asm v9b_fend: the round's)
+        call v9_mapset          ; its set: the palette, the swaps' runs, the cell blobs, the patterns, the store
+        ld a,(cur8)
+        jp map8
+
+; --- (m2d) maps as data (docs/V9990_MAP2_PLAN.md T7, m2d; tools/v9k/m2d/v9mt.py). A map's set: its head (the MT in its
+; bank 0 at MT_AT, the tables, ENTAB, the records, the index, the keys, the scene table), its patterns and columns and its
+; cell blobs. v9_mapset (A = a map; one with no set takes map 1's) loads it with the interrupts off, page 0 on its RAM
+; and blob_up and sat_hide in OVL0 (rs_copy): the MT into MV, page 0's sites (mp_patch: the picture's code reads no
+; table), the palette (R#14 0, 192 bytes), the swaps' runs into SWRAM, the scene table into scn_tab, the cell blobs'
+; banks (cblob), both layers' patterns, the sprite table hidden, LMMM's registers, the store (every key when it holds
+; another map's, else to VS_STEND as the caller set it), then R#13 and the Y scrolls from the MT. The callers map their
+; bank at 8000h back (cur8). Map 1's set gives the V9990 and the renderer what v9_init gave before (its MT holds the
+; values its code was assembled with: tools/v9k/m2d/m2d_sites.py checks it).
+mp_banks:                       ; each map's banks (9): the head, the patterns, then its cell blobs' first banks (7)
+        db V9H_BANK, V9P_BANK, V9C1_BANK
         if V9_NCBLOB > 1
-        ld a,V9C2_BANK
-        ld (cblob+1),a
+        db V9C2_BANK
+        else
+        db 0
         endif
         if V9_NCBLOB > 2
-        ld a,V9C3_BANK
-        ld (cblob+2),a
+        db V9C3_BANK
+        else
+        db 0
         endif
         if V9_NCBLOB > 3
-        ld a,V9C4_BANK          ; (K3p) the fourth blob (cells 1,536 on: K3o's flash put the car's cells there, unmapped)
-        ld (cblob+3),a
+        db V9C4_BANK
+        else
+        db 0
         endif
-                                ; (m2a) cblob holds 16 (msx/v9k/v9ram.inc): blobs 5-16 when there are
         if V9_NCBLOB > 4
-        ld a,V9C5_BANK
-        ld (cblob+4),a
+        error "msx/v9k/v9rset.asm: map 1 holds more than 4 cell blobs (mp_banks)"
         endif
-        if V9_NCBLOB > 5
-        ld a,V9C6_BANK
-        ld (cblob+5),a
+        db 0, 0, 0              ; (slots 4-6: another map's own blobs)
+        if V9K_MAP2             ; map 2: its head (ED's old banks, V9H2), its patterns (map 1's until its layers land),
+        db V9H2_BANK            ; map 1's cell blobs (slots 0-3: the cells it shares, tools/v9k/m2d/mkv9map2.py) and its own
+        if V9K_M2P
+        db V9P2_BANK
+        else
+        db V9P_BANK
         endif
-        if V9_NCBLOB > 6
-        ld a,V9C7_BANK
-        ld (cblob+6),a
+        db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK
+        if V9K_M2NC > 1
+        db V9C6_BANK
+        else
+        db 0
         endif
-        if V9_NCBLOB > 7
-        ld a,V9C8_BANK
-        ld (cblob+7),a
+        if V9K_M2NC > 2
+        db V9C7_BANK
+        else
+        db 0
         endif
-        if V9_NCBLOB > 8
-        ld a,V9C9_BANK
-        ld (cblob+8),a
+        if (V9_NCBLOB != 4) | (V9K_M2NC < 1) | (V9K_M2NC > 3)
+        error "msx/v9k/v9rset.asm: map 2's cells take map 1's 4 blobs as slots 0-3 and 1-3 of its own (mp_banks)"
         endif
-        if V9_NCBLOB > 9
-        ld a,V9C10_BANK
-        ld (cblob+9),a
+        else
+        db V9H_BANK, V9P_BANK, V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, 0, 0, 0
         endif
-        if V9_NCBLOB > 10
-        ld a,V9C11_BANK
-        ld (cblob+10),a
+mp_rtab: db 1, 2, 0FFh, 4, 3, 0FFh, 5, 6, 7, 8   ; msx/gameinit_far.asm round_tab: each round's map
+
+mp_rmap:                        ; A = a round (0: the first), A = the map whose set it shows (1 or 2)
+        or a
+        jr nz,mpr1
+        inc a
+mpr1:   cp 11
+        jr nc,mps1
+        ld e,a
+        ld d,0
+        ld hl,mp_rtab-1
+        add hl,de
+        ld a,(hl)
+mp_set:                         ; A = a map: A = the map whose set it shows (1 or 2)
+        if V9K_MAP2
+        cp 2
+        ret z
         endif
-        if V9_NCBLOB > 11
-        ld a,V9C12_BANK
-        ld (cblob+11),a
-        endif
-        if V9_NCBLOB > 12
-        ld a,V9C13_BANK
-        ld (cblob+12),a
-        endif
-        if V9_NCBLOB > 13
-        ld a,V9C14_BANK
-        ld (cblob+13),a
-        endif
-        if V9_NCBLOB > 14
-        ld a,V9C15_BANK
-        ld (cblob+14),a
-        endif
-        if V9_NCBLOB > 15
-        ld a,V9C16_BANK
-        ld (cblob+15),a
-        endif
-        if V9_NCBLOB > 16
-        error "msx/v9k/v9rset.asm: more than 16 cell blobs (cblob)"
-        endif
-        ld a,V9P_BANK+V9_FA_B   ; layer A's patterns at 00000h, B's at 40000h
-        ld bc,V9_FA_N
+mps1:   ld a,1
+        ret
+
+v9_mapset:
+        call mp_set
+        ld c,a                  ; C = the map
+        dec a
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de               ; x 9
+        ld de,mp_banks
+        add hl,de
+        push hl                 ; its banks
+        ld a,(v9_stmap)
+        ld b,a                  ; B = the store's map
+        push bc
+        ld a,(hl)
+        call map8
+        ld hl,08000h+MT_AT      ; the MT into MV
+        ld de,MV_AT
+        ld bc,MT_LEN
+        ldir
+        pop bc
+        pop hl
+        ld a,(hl)
+        ld (v9_hbank),a
+        inc hl
+        ld a,(hl)
+        ld (v9_pbank),a
+        inc hl
+        push hl                 ; the cell blobs' banks
+        push bc
+        ld a,(v9_hbank)
+        ld hl,MV_AT+MTO_STK_B
+        add a,(hl)
+        ld (v9_hstk),a
+        call mp_patch
+        ld a,14                 ; the palette: 192 bytes from R#14 0 (the display off), as v9_init's (TM3B)
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld hl,(MV_AT+MTO_PAL)
+        set 7,h
+        ld bc,192*256+V9_PALP
+        otir
+        ld hl,(MV_AT+MTO_SW_BLANK)      ; the swaps' runs into RAM (the interrupt maps no bank)
+        set 7,h
+        ld de,SWRAM
+        ld bc,(MV_AT+MTO_SW_LEN)
+        ldir
+        ld a,(MV_AT+MTO_SCN_B)  ; the scene table into scn_tab (page 0's, map 1's size: v9mt.py checks)
+        ld hl,v9_hbank
+        add a,(hl)
+        call map8
+        ld hl,(MV_AT+MTO_SCN_OFF)
+        ld de,(MP_TAB+2*MP_N9)
+        ld bc,(MV_AT+MTO_SCN_LEN)
+        ldir
+        pop bc
+        pop hl
+        push bc
+        ld de,cblob             ; the cell blobs' first banks
+        ld a,(MV_AT+MTO_NCBLOB)
+        ld b,a
+mpb1:   ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        djnz mpb1
+        ld a,(v9_pbank)         ; layer A's patterns at 00000h, B's at 40000h
+        ld hl,MV_AT+MTO_FA_B
+        add a,(hl)
+        ld bc,(MV_AT+MTO_FA_N)
         ld e,0
         call blob_up
-        ld a,V9P_BANK+V9_BA_B
-        ld bc,V9_BA_N
+        ld a,(v9_pbank)
+        ld hl,MV_AT+MTO_BA_B
+        add a,(hl)
+        ld bc,(MV_AT+MTO_BA_N)
         ld e,4
         call blob_up
         call sat_hide
@@ -113,9 +189,84 @@ v9s_init:                        ; power-on (interrupts off): P1, the palettes, 
         ld de,CMDB
         ld bc,21
         ldir
+        pop bc
+        ld a,b                  ; the store: every key when it holds another map's (B), or none (power-on)
+        cp c
+        jr nz,mps2
+        dec a                   ; map 1 kept: VS_STEND as the caller set it (v9b_fend: the keys under the front's pages)
+        jr z,mps3
+mps2:   ld hl,(MV_AT+MTO_NSTORE)
+        ld (V9_STEND),hl
+mps3:   ld a,c
+        ld (v9_stmap),a
         call r0_stload
-        ld a,(cur8)
-        jp map8
+        ld hl,mp_regs           ; R#13 and the Y scrolls (R#17-R#18, R#21-R#22) from the MT
+        ld b,5
+mpg1:   ld a,(hl)
+        out (V9_SEL),a
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(de)
+        out (V9_REG),a
+        djnz mpg1
+        ret
+mp_regs: db 13
+        dw MV_AT+MTO_R13
+        db 17
+        dw MV_AT+MTO_SCROLL_Y
+        db 18
+        dw MV_AT+MTO_SCROLL_Y+1
+        db 21
+        dw MV_AT+MTO_SCROLL_YB
+        db 22
+        dw MV_AT+MTO_SCROLL_YB+1
+
+mp_patch:                       ; page 0's sites (MP_TAB) from MV: mp_desc, each its value's offset and kind (0 a byte,
+        ld hl,mp_desc           ; 1 a byte + the head's bank, 2 a byte + the patterns' bank, 3 a word)
+        ld de,MP_TAB
+        ld b,MP_N
+mpp1:   push bc
+        ld c,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        push hl
+        ex de,hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = the site
+        inc hl
+        push hl
+        ld b,0
+        ld hl,MV_AT
+        add hl,bc               ; HL = its value
+        ld c,a
+        ld a,(hl)
+        dec c
+        jp m,mpp4               ; 0: the byte
+        jr nz,mpp2
+        ld hl,v9_hbank          ; 1
+        add a,(hl)
+        jr mpp4
+mpp2:   dec c
+        jr nz,mpp3
+        ld hl,v9_pbank          ; 2
+        add a,(hl)
+        jr mpp4
+mpp3:   ld (de),a               ; 3: the word
+        inc de
+        inc hl
+        ld a,(hl)
+mpp4:   ld (de),a
+        pop de
+        pop hl
+        pop bc
+        djnz mpp1
+        ret
+        include "v9mtd.inc"     ; mp_desc (tools/v9k/m2d/v9mt.py)
 
 v9s_stop:                        ; (restart, interrupts off) the V9990's interrupts off, no picture waiting
         ld a,9
@@ -132,6 +283,11 @@ v9s_round:                       ; (isr_install, interrupts off; K3v: msx/v9k/v9
         call rs_copy            ; (m2a) sat_hide into page 0 (OVL0)
         ld a,(sh_8)
         ld (cur8),a
+        ld a,(st_map)           ; (m2d) a round of another map than the set loaded: its set first (interrupts off, the
+        call mp_set             ; display off: the last round's closing; m2r's texts will carry it, T6)
+        ld hl,v9_map
+        cp (hl)
+        call nz,v9_mapset
         call r0_camregs
         call r0_objcar            ; (K3p) the police car's band from the round's first frame (the street shown)
         ld a,(car_nx)
