@@ -10,7 +10,7 @@
 #          word's bits 13 and 14: (A & 6) == 6 after its four rlca), at most 4, 40 ticks apart
 #   stK_J  (m2k3, with ::m2k3_stpc {LO HI}: scn_chk2's PCs) four frames in a row from the picture whose scn_chk2 set a new
 #          stretch (st_cur, M2K3V 17BAh: its LOW run and the bottom blocks' cells change at the blank that shows it)
-#   (m2k3) ::m2k_every: the pNNNNN dumps' spacing in ticks (default 50)
+#   (m2k3) ::m2k_every: the pNNNNN dumps' spacing in ticks (default 50); ::m2k3_stj: the stK_J frames (default 4)
 # OUT/m2k_dumps.txt: "dump NAME n N t T camxw X camyw Y cam_y C s S scn K slots TT:x:y ..." (the live characters of
 # m2c's blocks at the request: type, world x, y).
 if {![info exists ::m2k_out]} { set ::m2k_out ./ }
@@ -22,6 +22,7 @@ set ::m2k_s 0
 set ::m2k_cut 0
 set ::m2k_fln 0
 if {![info exists ::m2k_every]} { set ::m2k_every 50 }
+if {![info exists ::m2k3_stj]} { set ::m2k3_stj 4 }
 set ::m2k3_st -1
 set ::m2k3_stn 0
 set ::m2k_flt -100
@@ -77,7 +78,7 @@ proc m2k3_stwp {} {
     set ::m2k3_st $v
     incr ::m2k3_stn
     m2k_put "stretch $::m2k3_stn n $::m2k_n st $v t [format %.6f [machine_info time]]"
-    foreach j {0 1 2 3} { m2k_dump st${::m2k3_stn}_$j }
+    for {set j 0} {$j < $::m2k3_stj} {incr j} { m2k_dump st${::m2k3_stn}_$j }
 }
 proc m2k_arm {} {
     if {[info exists ::m2k3_stpc]} {

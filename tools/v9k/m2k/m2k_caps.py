@@ -248,6 +248,15 @@ def main(argv):
         tags = sprite_tags(d)
         vars_ = [int(x) for x in (ddir / (name + ".v9vars")).read_text().split()]
         hud_n = vars_[0x36]
+        # (m2k3) the shown table's HUD entries: its leading entries with the HUD's slots (V9_HUD_SLOT0 = 176 on). The RAM's
+        # hud_n is the picture's in the making: while a long picture is built (a stretch change), it may already be the
+        # next picture's count while the blank has not yet shown its table
+        sat_hud = 0
+        while sat_hud < 125 and d.v(0x3FE00 + 4 * sat_hud + 1) >= 176:
+            sat_hud += 1
+        if sat_hud != hud_n:
+            r["hud_n_ram"] = hud_n
+            hud_n = sat_hud
         cbad, hbad, nchar, nhud, sbanks = {}, {}, 0, 0, {}
         mask = np.zeros((LOW, V.W), np.int64)
         for (y, x), (sn, idx) in tags.items():
