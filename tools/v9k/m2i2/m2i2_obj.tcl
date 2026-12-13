@@ -43,3 +43,15 @@ proc m2k_arm {} {
 }
 if {[info procs m2i2_fin0] eq ""} { rename m2c_fin m2i2_fin0 }
 proc m2c_fin {args} { m2i2_flush; uplevel 1 [list m2i2_fin0 {*}$args] }
+# (m2i2) extra dumps at the round's ticks in ::m2i2_dumpat (named qNNNNN; m2k_hooks.tcl's pNNNNN every ::m2k_every)
+if {![info exists ::m2i2_dumpat]} { set ::m2i2_dumpat {} }
+if {[info procs m2i2_hook0] eq ""} { rename m2k_hook m2i2_hook0 }
+proc m2k_hook {} {
+    m2i2_hook0
+    if {![info exists ::m2a_lab2t] || [peek $::rg_label(st_map)] != 2} return
+    set i [lsearch -exact $::m2i2_dumpat $::m2k_n]
+    if {$i >= 0} {
+        set ::m2i2_dumpat [lreplace $::m2i2_dumpat $i $i]
+        if {$::m2k_n % $::m2k_every != 0} { m2k_dump q[format %05d $::m2k_n] }
+    }
+}
