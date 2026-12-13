@@ -2548,7 +2548,8 @@ m2x_ov: ld hl,tx_gameover       ; v9b_over's
 m2x_vc: ld hl,vcm_mr
         ld de,vbi_r
         ret
+m2x_vp: jp vf_pon               ; (m2r3) the front's lasting views, as at power-on (map 2's game over and end)
 m2x_e:
-        if (m2x_wt != M2X_WAIT) | (m2x_r8 != M2X_R8) | (m2x_um != M2X_UMAP) | (m2x_rd != M2X_RDY) | (m2x_ov != M2X_OVR) | (m2x_vc != M2X_VCM) | (m2x_e != M2X_END) | (m2x_e > 0C000h)
+        if (m2x_wt != M2X_WAIT) | (m2x_r8 != M2X_R8) | (m2x_um != M2X_UMAP) | (m2x_rd != M2X_RDY) | (m2x_ov != M2X_OVR) | (m2x_vc != M2X_VCM) | (m2x_vp != M2X_VPON) | (m2x_e != M2X_END) | (m2x_e > 0C000h)
         error "msx/v9k/v9boot.asm: m2x_tab is not msx/v9k/v9ram.inc's M2X"
         endif

@@ -85,6 +85,7 @@ flg_e2: di                      ; the V9990's interrupts off, its flags cleared 
         call fl_step
         call fl_doff
         call fl_award
+        call m2_vpon            ; (m2r3) the front's lasting views back
         jp fl_rs
 flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, the display on
         ld c,5
@@ -1566,11 +1567,23 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         ld hl,M2X_WAIT
         call m2f
         call m2_dclr            ; (bank 0 black: nothing shows) D's names off
+        call m2_vpon            ; (m2r3) the front's lasting views back (the record's name entry, then the front)
         ld a,FL_OVER
         ld (flow),a
         ld a,FAR15_BANK
         ld hl,bt_over
         jp kb_map
+
+m2_vpon:                        ; (m2r3) the front's lasting views (FAR30's vf_pon, power-on's: layer B's page 2 and
+        ld a,i                  ; row 58, layer A's page 1 and its scratch row 27), which map 2's play and shutters
+        push af                 ; overwrite; x_front builds page 0's view from them (m2r3's front dumps after map 2's
+        di                      ; game over: every view's name 0, the name entry not shown). The interrupts off
+        ld hl,M2X_VPON          ; meanwhile, as at power-on (its address and command runs), then as they were
+        call m2f
+        pop af
+        ret po
+        ei
+        ret
 
 m2_palw:                        ; (FAR30's vb_palw's twin) B bytes from HL into the palette from R#14 = A, in the
         ld c,a                  ; vertical blank: VR's rise (the display's end), then 16 lines (HR's rises); the

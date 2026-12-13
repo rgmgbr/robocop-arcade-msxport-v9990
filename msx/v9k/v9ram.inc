@@ -91,7 +91,8 @@ M2X_LCBK:  equ M2X_AT+36
 M2X_RDY:   equ M2X_AT+39
 M2X_OVR:   equ M2X_AT+55
 M2X_VCM:   equ M2X_AT+63
-M2X_END:   equ M2X_AT+70
+M2X_VPON:  equ M2X_AT+70        ; (m2r3) vf_pon: the front's lasting views, as at power-on
+M2X_END:   equ M2X_AT+73
 M2V:       equ 3C00h            ; (m2r2) FAR30's shutter variables map 2's share (msx/v9k/v9boot.asm VC_V, checked there):
 M2V_T:     equ M2V+44           ;   vo_t, vo_pal (6), vo_y, vo_t0, vo_fx to vo_r (8: map 2's compose's; FAR30's vo_comp
 M2V_PAL:   equ M2V+54           ;   never runs on map 2), vo_ns, vo_cd (word), vcl_m, vcl_k, vo_life
