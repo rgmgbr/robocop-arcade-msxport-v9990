@@ -7039,3 +7039,97 @@ Report: build/archive/m2r4/m2r4.md. Branch m2r4 from main 894c1f7. Product ROM `
   2. The record at map 2's end (D7, round 3's step).
   3. m2l: the end's 1.59 s hold against MAME's 0.52 s, and the jingle's ticks.
   4. v9quiet.tcl's choice of debuggable.
+
+## M2H3 (2026-12-13): map 2's logic, third round (the shots' order, the taker, b14, the flashes, cr_tk); no test ROM
+
+m2h3's report: build/archive/m2h3/m2h3.md. Its build 4b1b845f (main 6dda535's f63df76e and m2h3's commits 2510975,
+57c26e3, f0686b7), on the FS-A1GT and the FS-A1ST, with m2c's clear and quiet courses against MAME m2n and m2q. The
+port's T, C, Z and B lines at tk_go n hold the state tick n - 1 left (one tick subtracted below); its D lines
+(en_damage) fall in tick n.
+
+**Verified (V):**
+- **V [M2H3]:** the arcade's order (REA, MAME m2n): task_0d moves his shots before task_19 tests them. The taker is hit
+  at 102 by shot 8 at x 530, its place after that tick's move (518 at the end of 101). The port's tk_go runs en_update
+  before shots_move, so every map's tests saw the shots a tick late. map 2's FAR6 types (the taker $03, the hostage $04,
+  $09) now test them at their moved place (m3_sbx, ths2's hook in FAR6). The fixed code's types ($01, $02, $05, $2B)
+  keep the lag, as map 1 does.
+- **V [M2H3]:** the taker, both machines: hits at 102, 109, 117 and 207, MAME's. His action, frame, energy and x are
+  MAME's at every tick from 98 to 206, and his fall from 207 to 240 (x, y, frame). Before: 101, 103, 110, 118 (an extra
+  hit on the tick he became shootable, then dead 89 ticks early). The $09 hits that both courses share came a tick
+  earlier (409 -> 408; 422 -> 421, MAME's 421).
+- **V [M2H3]:** solid_draw ($19FAE) draws a solid in palette 15 while +$11 is set, then, once broken, turns it into its
+  next type 8 px lower (or removes it) in the same call. So a 1-punch crate is one picture in palette 15 on its break
+  tick, and its pickup comes from the next tick. MAME m2n's flags 82h -> 83h at 912/913 are the ITEM marker's done bit,
+  not a 4-tick flash.
+  - The port now keeps the broken crate's state for its break tick's picture (m3_brk). The next solids tick (m3_tk,
+    m3_fin) removes it and shows its pickup.
+  - The 917 crate's pickup counts 320 at the end of 918 and 319 at the end of 919, MAME's ticks. Before, it was a tick
+    early.
+  - m3_fli (the solid's index + 1) and m3_flt (pictures left: 1 for a crate's break, 2 for a bar's hit) mark the flash
+    for the renderer.
+- **V [M2H3]:** cr_tk is $FF800A on map 2: (n - 1) mod 256 at the end of tick n. The ITEM marker steps at 901, 905, 909
+  and 913, MAME's. Before: 900, 904, 908, 912.
+- **V [M2H3]:** the records, both machines: 0 held and none lost in all four courses. Every MAME character is made
+  (62 of 78 by the port in the clear courses, 54 of 70 in the quiet ones). Records 68 and 69 of the quiet course are
+  made at 1030, MAME m2q's 1030, in the baseline too: m2j's T + 63 closed m2h2's 87 ticks.
+- **V [M2H3]:** m2k_caps (--top 32 --low --car): 0 differing character pixels, 0 HUD pixels and 0 car pixels (6,489)
+  on both clear courses' dumps.
+- **V [M2H3]:** map 1 at zero cost:
+  - m2h3_zcost against zc_new12: 0 bytes outside the hooks (22 B), the tail (247 B) and the overlay. m2k2's zcost.py:
+    0 bytes.
+  - TLC: 1,453 ticks twice, 0 differing, 3,041 = 3,041 frames. TLE's play 1: 2,761 ticks, 0 differing, 6,026 = 6,026
+    frames. Its play 2 is map 2 (cr_tk a step lower from its tick 2, this step's phase).
+  - KRGF: every log equal to map 1's clear (tick 2,659), against m2j2's 4a1214b1. idle and idles: 0 logs differ
+    beyond times and stack samples.
+  - m2h3's ten sites count 0 in TLC, idle and idles. In KRGF, TLE and TLGR they run only in the map 2 part (m3h_tk =
+    eux_h, m2h's map-2 tick site: 7,529, 2,407, 3,269). Positive control: lab2, 10,469.
+  - The poison build maps bank 255 only at PC AF06h in bank 42, and 254 only through rom_guard at boot (lab2, idles,
+    tle).
+  - banklint, ramlint (--m6 --m7) and renderlint (with its self-test) pass, as does stublint. No far bank is over
+    8,192 B (the largest is FAR30, at 8,185). `make rom TAG=44` and `make test` (206 tests) pass in one run.
+- **V [M2H3]:** a new game after map 2's game over and the entry (TLGR) against TLE's play 1:
+  - 2,761 = 2,761 ticks and 6,026 = 6,026 frames (15 pictures took a frame more, 15 a frame fewer: the VBL phase);
+  - the RAM differs only in the known list: fx_line E0C1h, fx_src E0C3h, and ED-209's loader D66Ah-D675h (ticks
+    1,135-1,146). m2h3's C8E2h-C8E6h are zeroed by x_rs_clr.
+
+**Inferred (I):**
+- **I [M2H3]:** the motorcycle (item 3) dies at 971 to the pilot's punch (4), which meets it a tick late. The bike is
+  made at 956 against MAME's 955, and its shots hit at 967 and 968 against MAME's 957 and 966's three. MAME's bike takes
+  its touch at 970 and lives to 1012. Its hit and touch boxes ($D4CC, $CE68: (0, -26, 8, 26)) are the port's eh_bike
+  box. The fixed code's order (shared with map 1) and the course explain it: reported, not changed.
+- **I [M2H3]:** crates 7 (816,463) and B (1184,719) break 8 and 9 ticks after MAME's:
+  - crate 7: MAME's RoboCop steps to x 772 at 356 while punching, and the port's stays at 770 until 360;
+  - crate B: 2 px short, its A presses shots until close_any.
+  This is RoboCop's shared logic.
+- **I [M2H3]:** at a crate's break tick + 1, until cr_tick removes it, the pending crate is still a wall for RoboCop
+  and the walkers (sd_in reads SDO_ST); MAME's is gone. RoboCop's x, y and state equal the baseline's at every tick to
+  1,728, so it never showed in these courses.
+- **I [M2H3]:** the van's coin (msx/van.asm vn_coin) is seeded from vbl_count at the van's start (van.asm 157-160). So
+  its path depends on the frames before it. Same keys and same RoboCop to 1,685 and 1,728, yet:
+  - the van's x differs from 1,366;
+  - D -> S lasts 78 ticks, against 42 at f63df76e (MAME 80);
+  - the passengers come 42 ticks after MAME's, not 3.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, the moved shots only for map 2's FAR6 types; the fixed code's lag is reported. Precedent: one map at a time and
+  map 1 closed (small differences on a closed map go to known differences); the brief's "report only".
+- D2, b14 as logic: the crate's state a tick longer and its pickup a tick later, the flash as marks for the renderer.
+  Precedent: m2i2's flash by the logic's state; the brief's "logic only".
+- D3, the bar's flash for 2 pictures and the crate's for 1, as MAME's palette 15 at 339-340 and solid_draw's one call.
+  Precedent: fidelity by default.
+- D4, cr_tk's phase on map 2 only (m3_tk's skip on its first solids tick). Precedent: map 1 closed; map 2 through its own
+  hooks.
+- D5, the motorcycle and crates 7 and B unchanged (known differences of the shared code). Precedent: M2H D8 and the
+  closed map.
+- D6, the pending crate's wall at tick + 1 left open (it never showed; budget). Precedent: the brief's "finish what
+  holds; the rest becomes m2h4".
+
+**Open, in order (m2h4 or the main thread):**
+1. The renderer (main thread, msx/v9k/ FAR33 ds_sol): while m3_flt is not 0, draw solid m3_fli - 1 (C960h + 16 x
+   index) in the arcade's sprite palette 15 (solid_draw's $F000 word): 1 picture on a crate's break tick (it keeps its
+   state), 2 on a bar's hit.
+2. The pending crate's wall at tick + 1: remove it before robocop's tick (a map-2 hook before sd_in's first call), or
+   skip m3_pc - 1 in sd_in.
+3. Pictures at the exact ticks (MAME's snapshots every 20 ticks, the dumps every 25): the crate's break (917), the
+   motorcycle's jump (966-971), the taker's hits (102, 109, 117).
+4. The van's coin seed (m2j3's): from the round's tick, not vbl_count, so the van's path does not move with the frames.
