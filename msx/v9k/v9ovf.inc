@@ -56,3 +56,16 @@ hy_id:    equ VARS9+180        ; word
 hy_ptr:   equ VARS9+182        ; word
 hy_many:  equ VARS9+184        ; word: pictures with more than OB_MAX objects (not sorted)
 V9_SCN_REC: equ 80
+; (m2i) the hit flash by remap (msx/v9k/v9ovf.asm m2_om8, put_s2; msx/v9k/v9draw.asm d3_green), in KEYMAP's tail past map
+; 2's keys (tools/v9k/m2d/mkv9map2.py checks them below G_RAM's): a round's start (v9b_rclr) clears it up to map 1's
+; V9_NKEY + 4, so G_OK and the directory start at 0 and the tables are built again at the first green piece
+G_RAM:    equ 2BF0h
+G_ON:     equ G_RAM+0          ; non-zero while a flashing remap type's record is drawn
+G_OK:     equ G_RAM+1          ; GT1 and GT3 built
+G_B:      equ G_RAM+2          ; the piece's bank code (3 or 6)
+G_T:      equ G_RAM+3
+G_K:      equ G_RAM+4          ; word: the piece's key + 1 (the tag)
+G_E:      equ G_RAM+6          ; word: its directory entry
+GDIR:     equ 2C00h            ; 64 x (slot, tag): the green copies made, by tag mod 64
+GT1:      equ 2D00h            ; bank 1's pens to the greens, a byte's two at once (cell_send's remap table)
+GT3:      equ 2E00h            ; bank 3's

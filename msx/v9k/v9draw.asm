@@ -725,6 +725,7 @@ dx_col3:                        ; (m2a) msx/v9k/v9ovf.asm col3's copy: A = HL / 
         ds d3_m2k3-$, 0
         jp m4_chk               ; d3_m2k3+0: (m2k4) a picture's stretch (C, DE = s; scn_chk2): a switch, or a block ahead
         jp m3_cell              ; d3_m2k3+3: a bottom block's cell (wadr2, from FAR30's hud_cells; DE its slot's place)
+        jp d3_green             ; d3_m2k3+6: (m2i) a flashing remap type's piece: its cell's green copy (page 0's put_s2)
 
 ; (m2k4, 2026-12-13) no picture held at a switch. Over the pictures before a stretch's start (M4_AHEAD of the course s),
 ; each bottom block with glyphs is built for the next stretch into its hidden pair, one a picture (m4_pre); at the switch
@@ -1346,4 +1347,193 @@ m3c8:   ld a,c                  ; part 1: none when it has none
         include "m2k3.inc"      ; each stretch's LOW run, cell banks and nibble tables (64-aligned: each stretch's in one page)
         if (m2k3_nib & 63) | ($ > FAR_AT+2000h)
         error "msx/v9k/v9draw.asm: m2k3's nibble tables off 64 (each stretch's in one page), or FAR33 past 8 KB"
+        endif
+
+; (m2i, 2026-12-13) the hit flash by remap. obj_draw ($7BBC) gives every piece palette 15 while +$2B (MAME m2n/m2q: the
+; taker $03, the chainsaw thug $09, $11 and the thrower $1D green for 2 ticks); their pieces have fixed palettes, so
+; their +$13 15 records are their own colours (tools/v9k/m2d/mkv9map2.py: ETYPE bit 5). Each such piece's cell goes to a
+; slot of its own through cell_send's remap table (GT1 for bank 1's pens, GT3 for bank 3's: palette 15's greens, bank
+; 2's entries 7, 8, 12, which LOW never writes), drawn in bank 2. A copy is kept while it is shown in a row (GDIR: its
+; slot still SLOTKEY FFFFh and used in this picture or the last); a new one takes a slot as slot_of's clock does.
+d3_green:                       ; C = the slot slot_of gave its own cell, D = 3 or 6: A = the copy's slot (CY: none)
+        ld a,d
+        ld (G_B),a
+        ld a,(G_OK)
+        or a
+        call z,dg_build
+        ld a,c                  ; its key (SLOTKEY + 2 x slot) + 1: the tag
+        call dg_sk
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        inc hl
+        ld (G_K),hl
+        ld a,l
+        add a,a
+        add a,a
+        ld l,a
+        ld h,GDIR/256
+        ld (G_E),hl
+        ld e,(hl)               ; E = the entry's slot, then its tag against this one
+        inc l
+        ld a,(hl)
+        inc l
+        ld h,(hl)
+        ld l,a
+        ld bc,(G_K)
+        or a
+        sbc hl,bc
+        jr nz,dg_new
+        ld a,e
+        call dg_sk
+        ld a,(hl)
+        inc hl
+        and (hl)
+        inc a
+        jr nz,dg_new            ; a key took the slot since
+        ld l,e
+        ld h,SLOTPIC/256
+        ld a,(v9_npic)
+        cp (hl)
+        jr z,dg_hit
+        dec a
+        cp (hl)
+        jr nz,dg_new            ; not shown in the last picture: a set-up may have cleared it
+        inc a
+dg_hit: ld (hl),a
+        ld a,e
+        or a
+        ret
+dg_new: ld a,(v9_npic)          ; a slot as slot_of's so_new takes one (SLOTPIC not this picture nor the last)
+        ld c,a
+        ld a,(hand)
+        ld b,V9_HUD_SLOT0
+dgn1:   inc a
+        cp V9_HUD_SLOT0
+        jr c,dgn2
+        xor a
+dgn2:   ld l,a
+        ld h,SLOTPIC/256
+        ld e,a
+        ld a,(hl)
+        cp c
+        jr z,dgn3
+        inc a
+        cp c
+        jr nz,dg_got
+dgn3:   ld a,e
+        djnz dgn1
+        ld hl,(v9_miss)         ; none: the piece as it is
+        inc hl
+        ld (v9_miss),hl
+        scf
+        ret
+dg_got: ld a,e
+        ld (hand),a
+        ld (hl),c               ; SLOTPIC: this picture
+        call dg_sk              ; its old key out (KEYMAP 0), SLOTKEY FFFFh: no key finds the copy
+        push hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,h
+        cp 0FFh
+        jr z,dgg1
+        ld bc,KEYMAP
+        add hl,bc
+        ld (hl),0
+dgg1:   pop hl
+        ld (hl),0FFh
+        inc hl
+        ld (hl),0FFh
+        ld hl,(G_E)             ; the directory: the slot and the tag
+        ld (hl),e
+        inc l
+        ld bc,(G_K)
+        ld (hl),c
+        inc l
+        ld (hl),b
+        ld h,b
+        ld l,c
+        dec hl
+        push de
+        call r0_stkey           ; (tmpw) = the key's cell id x 4 + flips
+        pop de
+        ld a,(G_B)
+        cp 6
+        ld a,GT1/256
+        jr z,dgg2
+        ld a,GT3/256
+dgg2:   ld (rmph),a
+        ld a,e                  ; DE = the slot's place (cell_up's cu_cpu): 30000h + (slot mod 16) x 8 + (slot / 16) x 2048
+        push af
+        and 0F0h
+        rrca
+        ld d,a
+        pop af
+        push af
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld a,3
+        ld (dsth),a
+        call r0_csend
+        xor a
+        ld (rmph),a
+        pop af                  ; the copy's slot, NC
+        or a
+        ret
+dg_sk:  add a,a                 ; A = a slot: HL = SLOTKEY + 2 x slot (slot_of's so_got)
+        ld l,a
+        ld a,0
+        adc a,SLOTKEY/256
+        ld h,a
+        ret
+dg_build:                       ; GT1 and GT3: a byte's two pens to their greens (GMAP1, GMAP3)
+        ld de,GMAP1
+        ld h,GT1/256
+        call dgb
+        ld de,GMAP3
+        ld h,GT3/256
+        call dgb
+        ld a,1
+        ld (G_OK),a
+        ret
+dgb:    ld l,0
+dgb1:   ld a,l
+        and 0Fh
+        add a,e
+        ld c,a
+        ld b,d
+        ld a,(bc)
+        ld (G_T),a
+        ld a,l
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,e
+        ld c,a
+        ld a,(bc)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,(G_T)
+        or c
+        ld (hl),a
+        inc l
+        jr nz,dgb1
+        ret
+m2i_end0:
+        include "m2i.inc"       ; GMAP1, GMAP3 (tools/v9k/m2d/mkv9map2.py)
+m2i_end:
+        if ((GMAP1 & 255) > 240) | ((GMAP3 & 255) > 240) | (GT1 & 255) | (GT3 & 255) | ($ > FAR_AT+2000h)
+        error "msx/v9k/v9draw.asm: GMAP1/GMAP3 across a page, GT1/GT3 off a page, or FAR33 past 8 KB"
         endif

@@ -1145,11 +1145,31 @@ m2r3:   or (hl)
         endif
 
 put_s2: push af                 ; (m2k) bit 14 selects bank 1: mp_b14's and 5 gives D = 6 or 7 (map 2's bank-1 pieces)
-        ld a,d
+        ld a,(G_ON)             ; (m2i) a piece of a flashing remap type (m2_om8): its cell's green copy in bank 2
+        or a
+        jr nz,ps2g
+ps2b:   ld a,d
         cp 6
         jr c,ps2a
         ld d,1
 ps2a:   pop af
+        jp put_s
+ps2g:   ld a,d                  ; (m2i) D = 3 (bank 3's pens) or 6 (bank 1's): FAR33's d3_green gives the copy's slot
+        cp 2                    ; (CY: none, the piece then as it is); a bank-2 piece as it is
+        jr z,ps2b
+        pop af
+        push bc
+        push de
+        ld c,a
+        ld hl,d3_m2k3+6
+        ld a,FAR33_BANK
+        call fx_far
+        pop de
+        pop bc
+        push af
+        jr c,ps2b
+        pop af
+        ld d,2
         jp put_s
 
 m2_om8: pop de                  ; os_one from mp_hd2's map8 on (its return dropped), with map 2's T10: a fourth set (pv 3,
@@ -1169,10 +1189,19 @@ m2_om8: pop de                  ; os_one from mp_hd2's map8 on (its return dropp
         ld a,(ix+en_flash-en_on)
         or a
         jr z,m2o0
-        ld a,c
+        bit 5,(hl)              ; (m2i) a remap type (ETYPE bit 5: its records keep their palettes): its pieces green
+        jr z,m2o1               ; (put_s2), G_ON back to 0 when its record is drawn
+        ld (G_ON),a
+        ld hl,m2_gclr
+        push hl
+m2o1:   ld a,c
         add a,a
         ld b,a
         jp os1
+m2_gclr:
+        xor a
+        ld (G_ON),a
+        ret
 m2o0:   ld a,(ix+en_pal-en_on)
         cp 12
         jr nz,m2o3
