@@ -6488,3 +6488,54 @@ Report: build/archive/m2i/m2i.md. Product ROM 49f98453 (not sent). Commits add1e
 - D7, G_RAM in KEYMAP's tail past map 2's keys (2BE0h-2EFFh, cleared at round start). Precedent: M2JT's page-0 tables.
 - Open, in order: 4 (the taker and HELP), 5 (props and solids, the car and its light), 6 (T10), 7 (ovr rows),
   8 (props in layer A), 9 (the V9958 couplings).
+
+## M2R (2026-12-13): the round's change on the V9990: map 1's clear into round 2 by play, map 2's end, D4's start; no test ROM
+
+The report: build/archive/m2r/m2r.md. FAR34 (msx/v9k/v9text.asm, 877 B) types the round's clear text on the V9990 (T,
+layer A's own patterns as a bitmap), adds the points at its end, and from map 1 sets map 2 (v9_mapset(2) through
+FAR30's free slot) in the black, types round 2's intro while map 2's store keys load, then restarts into round 2 with
+st_carry and the energy carried (fl_rs: restart's steps and x_rs_clr's mode-2 clear, then rs_det). msx/rtext.asm's V9K
+parts type into the V9990; msx/far2.asm's xfg_v0 calls FAR34; D4 (test ROMs) in msx/gameinit_far.asm.
+
+**Verified (V):**
+- **V [M2R]:** KRGF's pilot (seed 41) clears map 1 at tick 2,659 (138.2578 s) on the GT and the ST, then plays round 2
+  to 450 s on both; every VBL's state of the change (1,500 VBLs) equal on both but the sampled bank.
+- **V [M2R]:** frames from the closing's start (the texts typed whole): closing 0-88, clear text 94-142, its cursor to
+  238, black 239-254, intro 256-301, its cursor to 397, black 398-434, READY? 435. The arcade with D3: 0-63, 69-117,
+  213, 215-227, 228-273, 369, none, 370.
+- **V [M2R]:** +10,000 when the clear text ends (5,900 -> 15,900); lives 3 and energy 40/40 carried.
+- **V [M2R]:** no V9958 port write from m2r's code (watchpoint 98h-9Bh by PC, fl_go to the course's end).
+- **V [M2R]:** zcost against 49f98453: FAR30 5 B (FAR_AT+30's slot) and FAR2 32 B (xfg_v0) besides FAR7, FAR9 and
+  FAR34; far31, far33, code none. m2r's routines run 0 times on map 1 before its clear (KRGF's first 2,659 ticks, TLC, TLE's first play, idle and idles on both machines).
+- **V [M2R]:** TLC: 0 ticks differ from 0d893567 (1,453 + 1,453); TLE: play 1 0 of 2,761 (to map 1's clear), its play 2
+  is round 2 now (the old build's new game); idle and idles: every common log equal.
+- **V [M2R]:** D4 at x_game_init (0.36 s after the front's end): round 2's set-up at 40.58 s as the lab's, ticks to
+  200 s; the product with D4 off byte-equal (the D4 build differs in FAR2 only).
+- **V [M2R]:** map 2's end: its text typed whole ("ROBOCOP upholds the law. / Order is maintained. / BONUS 20000 /
+  Standby for next call."); by play (KRGF's pilot, E070h at 1 every 5 s on map 2) the front 4.5 s after fl_go.
+- **V [M2R]:** a new life on map 2 (lab life): lives 3 -> 2, play on; its closing and opening red and mixed (map 1's
+  shutters, FAR30). A game over on map 2: the front 6.7 s after the death. No hang in either.
+- **V [M2R]:** the poison build into round 2 by play: the poison bank only at AF06h in bank 42, the guard's 254 at
+  410Ch (rom_guard). Lints and make test pass. Product 6a5dba09, D4 317d309a.
+- **V [M2R]:** before the fix, the black phases showed map 2's entry 17 (red, (24,3,1)) as the backdrop: R#15 = 0.
+- **V [M2R]:** D4 asked at v9b_fend (map 2 as v9_mreq at the front's end) stalled the start (no tick from 38 s).
+- **V [M2R]:** round 2's opening by play uses map 1's v9b_open: READY? over map 2's entry 1 (dark olive) and an opening
+  of mixed columns; the lab's start shows the same.
+- **V [M2R]:** round 2's ticks: none from its first (146.0 s) to 148.6 s (READY?, opening), 26.4 a second to 154 s,
+  11.6 from 153 to 157.5 s (the first scroll), then 30; its first 5 s: 13.4 a second (lab 11.60, MAME 22.06).
+
+**Inferred (I):**
+- **I [M2R]:** the closing's 88 frames (arcade 63) are v9b_eclose's own (map 1's, unchanged); every later frame carries
+  the +25.
+- **I [M2R]:** D4's stall at v9b_fend: v9_init with map 2 asked and only the front's keys (VS_KF); 1,024 maps of bank 0
+  at 8000h and A000h. Not traced further.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, T a layer A bitmap. Precedent: TM3C's D. D2, the code in FAR34 (FAR7: 21 B free under B800h). Precedent: the
+  Pico+ rule. D3, fl_rs bypasses x_rs_clr (byte-identical). Precedent: map 1 at zero cost. D4, v9_mapset(2) through
+  FAR30's free slot, r0_stload on a RET meanwhile. Precedent: M2JT's page-0 tables. D5, the V9990's interrupts off,
+  vbl_count's pace. Precedent: x_flow_go's shutdown (K10a). D6, map 2's end: text, points, the front. Precedent: T4.
+  D7, D4 at x_game_init (the lab's place). Precedent: m2a's lab2. D8, R#15 = 0. Precedent: the play's backdrop.
+- Open, in order: 1 map 2's opening, new life, CONTINUE and game over pictures (a map-2 path beside FAR30's map-1
+  shutters); 2 D4's intro; 3 MAME's pictures side by side; 4 map 2's end against MAME; 5 the new game on map 1 after a
+  map-2 game by tick.

@@ -26,6 +26,7 @@ proc cr2_m2rqs {pre o done} { set ::m2r_q 1; set ::m2r_go 0; cr5_kr1 $pre $o $do
 proc cr2_m2rgo {pre o done} { set ::m2r_q 1; set ::m2r_go 1; cr5_kr1 $pre $o $done M2GO $::CR1_G 41 450 0 1 }
 set ::m2r_go 0
 proc m2r_gok {} {
+    if {![info exists ::m2r_gon]} return
     if {[peek 0xE2DA] == 2 && [peek 0xE070] > 1} { poke 0xE070 1 }
     after time 5 m2r_gok
 }
@@ -82,8 +83,10 @@ proc m2r_hit {n} {
     if {$::m2r_ct($n) eq "-"} { set ::m2r_ct($n) [format %.4f [machine_info time]] }
     if {$n eq "fl_go" && ![info exists ::m2r_dn]} { m2r_dstart }
     if {$n eq "fl_go" && $::m2r_q} { m2r_mutei; set ::m2r_mute 1; cr2_press0 {} }
+    # map 2's end (st_map 2 at fl_go): its own dump series DIR/endN (every 2nd VBL, 600 VBLs), the keys back 10 s on
+    if {$n eq "fl_go" && [peek 0xE2DA] == 2 && ![info exists ::m2r_en]} { m2r_estart; if {$::m2r_q} { after time 10 {set ::m2r_mute 0} } }
     if {$n eq "rti" && $::m2r_mute} { after time 4 {set ::m2r_mute 0} }
-    if {$n eq "rti" && $::m2r_go && ![info exists ::m2r_gon]} { set ::m2r_gon 1; set ::m2r_ln 0; after time 4 {set ::cr2_kr_fill 0; m2r_gok}; debug set_bp 0xA69B {[peek 0xF241] == 56} m2r_life; debug set_bp 0xA927 {[peek 0xF241] == 56} {incr ::m2r_lo} }
+    if {$n eq "rti" && $::m2r_go && ![info exists ::m2r_gon]} { set ::m2r_gon 1; set ::m2r_ln 0; after time 4 {set ::cr2_kr_fill 0; m2r_gok}; debug set_bp 0xA927 {[peek 0xF241] == 56} {incr ::m2r_lo} }
 }
 proc m2r_conm {cmd code result op} {
     if {[llength $cmd] < 2 || $code != 0} { return }
@@ -92,7 +95,11 @@ proc m2r_conm {cmd code result op} {
     incr ::m2r_cn
     set ::m2r_clab "course $::m2r_cn [lindex $cmd 1]"
     set ::m2r_w [dict create]
-    unset -nocomplain ::m2r_dn ::m2r_gon ::m2r_l2n ::m2r_tf ::m2r_tg
+    unset -nocomplain ::m2r_dn ::m2r_gon ::m2r_l2n ::m2r_tf ::m2r_tg ::m2r_en
+    set ::m2r_mute 0
+    set ::m2r_ln 0
+    set ::m2r_lo 0
+    debug set_bp 0xA69B {[peek 0xF241] == 56 && [peek 0xE2DA] == 2} m2r_life
     foreach {n a b} $::m2r_cp {
         set ::m2r_cc($n) 0
         set ::m2r_ct($n) -
@@ -102,7 +109,7 @@ proc m2r_conm {cmd code result op} {
     # front's end (v9b_fend, FAR30) and x_game_init's times written to DIR/d4time.txt
     if {$::m2r_d4} {
         debug set_bp 0xA49F {[peek 0xF241] == 56 && ![info exists ::m2r_tf]} {set ::m2r_tf [machine_info time]}
-        debug set_bp 0xA198 {[peek 0xF241] == 28 && ![info exists ::m2r_tg]} {set ::m2r_tg [machine_info time]; keymatrixdown 0 0x04; after time 1 {keymatrixup 0 0x04}; set f [open [file join [file dirname $::m2r_cout] d4time.txt] a]; puts $f "course $::m2r_cn v9b_fend [expr {[info exists ::m2r_tf] ? $::m2r_tf : -1}] x_game_init $::m2r_tg"; close $f}
+        debug set_bp 0xA198 {[peek 0xF241] == 28 && ![info exists ::m2r_tg]} m2r_d4hit
     }
     catch m2r_cwrite
 }
@@ -125,4 +132,33 @@ proc m2r_df {} {
     flush $::m2r_dfh
     if {$n < 420 || ($n % 15 == 0)} { rg_dump9_now [file join $::m2r_ddir [format c%04d $n]] - $n }
     if {$n >= 1500} { debug remove_bp $::m2r_dbp; close $::m2r_dfh }
+}
+proc m2r_d4hit {} {
+    set ::m2r_tg [machine_info time]
+    keymatrixdown 0 0x04
+    after time 1 {keymatrixup 0 0x04}
+    set f [open [file join [file dirname $::m2r_cout] d4time.txt] a]
+    puts $f [format "course %d v9b_fend %s x_game_init %s" $::m2r_cn [expr {[info exists ::m2r_tf] ? $::m2r_tf : -1}] $::m2r_tg]
+    close $f
+}
+# map 2's lab courses with each new life's closing on map 2 dumped (m2r_life, every course): a new life, the game over
+proc cr2_m2rlife {pre o done} { set ::m2r_d4 0; set ::m2r_q 0; set ::m2r_go 0; m2c_kind $pre $o $done M2L life $::CR1_G 41 200 }
+proc cr2_m2rover {pre o done} { set ::m2r_d4 0; set ::m2r_q 0; set ::m2r_go 0; m2c_kind $pre $o $done M2O over $::CR1_G 41 200 }
+# the poison build's course into round 2 by play (tools/v9k/m2a/m2a_watch.tcl's poison bank 253)
+proc cr2_m2rpp {pre o done} { set ::m2a_poison 253; cr2_m2rpq $pre $o $done }
+proc m2r_estart {} {
+    set ::m2r_en 0
+    set ::m2r_ed [file join [file dirname $::m2r_cout] [format "end%d" $::m2r_cn]]
+    file mkdir $::m2r_ed
+    set ::m2r_ef [open [file join $::m2r_ed state.txt] w]
+    set ::m2r_eb [debug set_bp $::m2r_ivc {(([debug read ioports 0xA8] >> 2) & 3) != 0} m2r_df3]
+}
+proc m2r_df3 {} {
+    set n $::m2r_en
+    incr ::m2r_en
+    puts $::m2r_ef [format "C %d %.4f map %d round %d score %02X%02X%02X%02X lives %d pc %04X sha %d r8 %02X" $n [machine_info time] \
+        [peek 0xE2DA] [peek 0xE2DB] [peek 0xE444] [peek 0xE445] [peek 0xE446] [peek 0xE447] [peek 0xE0BF] [reg PC] [peek 0xF241] \
+        [debug read {Sunrise GFX9000 regs} 8]]
+    if {$n % 2 == 0} { rg_dump9_now [file join $::m2r_ed [format c%04d $n]] - $n }
+    if {$n >= 600} { debug remove_bp $::m2r_eb; close $::m2r_ef }
 }
