@@ -358,9 +358,11 @@
 0xcb0e	label	shot_boxes
 0xcc86	label	w3_boxes
 0xccd0	label	touch_boxes
+0xce68	label	touch_box_05
 0xcf3a	label	van_touch_box
 0xd0ce	label	boxes_1e
 0xd334	label	hit_boxes
+0xd4cc	label	hit_box_05
 0xd59e	label	van_hit_box
 0xd8a5	label	huc_proj_damage
 0xd9fa	label	huc_body_boxes

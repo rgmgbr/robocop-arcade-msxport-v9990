@@ -792,7 +792,7 @@ ths1:                           ; died (no more)
         and (hl)
         jr nz,ths5
 ths2:
-        call th_sboxes
+m3h_sbx: call m3_sbx            ; (m2h3: th_sboxes there; map 2 tests his shots where this tick moves them)
         jr z,ths5
         call th_hit
         ld a,(en_dead)
@@ -2404,5 +2404,151 @@ xsm1:
         ccf
         ret c
         or 1
+        ret
+        endif
+
+        if V9K
+; --- (m2h3) map 2's logic, third round (docs/V9990_PLAN.md M2H3). Each entry is reached from a same-size hook on a
+; path map 1 never runs (FAR6's solids and types tick on maps 2-7 only) and keeps maps 3-7 as they were.
+m3_sbx:                         ; (th_scan's m3h_sbx) IX -> one of his shots: th_sboxes; on map 2 where this tick's move
+        ld a,(st_map)           ; takes it (shots_move's add_88 by shot_vel3), then back: the arcade's task_0d moves his
+        cp 2                    ; shots before task_19's tests (REA obj_step3 $4A40 reads +2, +6 as they are; MAME m2n:
+        jp nz,th_sboxes         ; the taker's hit at 102 by the shot at x 530, its place after that tick's move); the
+        ld a,(ix+0)             ; port's en_update runs before shots_move (msx/frame.asm), on every map
+        cp 48
+        jp nc,th_sboxes         ; (weapon 3: msx/solids.asm w3_tick moves it)
+        ld l,(ix+1)
+        ld h,(ix+2)
+        push hl
+        ld l,(ix+3)
+        ld h,(ix+4)
+        push hl
+        ld l,(ix+5)
+        ld h,(ix+6)
+        push hl
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,shot_vel3
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        push ix
+        pop hl
+        inc hl                  ; x
+        call add_88
+        pop hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push ix
+        pop hl
+        ld bc,4                 ; y
+        add hl,bc
+        call add_88
+        call th_sboxes
+        pop hl                  ; (the flags kept: th_sboxes's NZ, a hit)
+        ld (ix+5),l
+        ld (ix+6),h
+        pop hl
+        ld (ix+3),l
+        ld (ix+4),h
+        pop hl
+        ld (ix+1),l
+        ld (ix+2),h
+        ret
+m3_tk:                          ; (sdt_go's m3h_tk, each tick before the objects, maps 2-7) cr_tk + 1; on map 2 first
+        ld a,(st_map)           ; the hit flash's pictures, then a crate broken in the last tick gone and its pickup
+        cp 2                    ; shown (b14), and on its first solids tick cr_tk left as it is: the ITEM marker's steps
+        jr nz,m3t_inc           ; and blink, the pickups' blink on cr_tk's bits as the arcade's on $FF800A, one tick
+        ld hl,m3_flt            ; behind the port's (MAME m2n: the marker's steps at 901, 905, 909, 913; the port's at
+        ld a,(hl)               ; 900, 904, 908, 912 with cr_tk = the round's tick)
+        or a
+        jr z,m3t1
+        dec (hl)
+m3t1:
+        ld a,(m3_pc)
+        or a
+        call nz,m3_fin
+        ld a,(m3_tkf)
+        or a
+        jr nz,m3t_inc
+        inc a
+        ld (m3_tkf),a
+        ret
+m3t_inc:
+        ld hl,cr_tk
+        inc (hl)
+        ret
+m3_brk:                         ; (sd_punch's m3h_brk) C = the crate or drum his punch breaks now, IX -> it: its state 0;
+        ld a,(st_map)           ; on map 2 a crate stays one more tick, shown in its hit flash (REA solid_punch $1A59C:
+        cp 2                    ; +$11 = 4 and bit 5 at the punch; solid_draw $19FAE draws it with palette 15 while
+        jr nz,m3b_now           ; +$11, then turns it into its pickup in the same call: one picture; MAME m2n: the
+        ld a,(ix+SO_TYPE)       ; crate at (1152, 719) broken at 917, its pickup from 918)
+        cp 00Ch
+        jr z,m3b_now            ; (the drum flies off at once: b4h's df_start, MAME's place every tick)
+        ld a,(m3_pc)            ; (a break still pending from this tick: done now)
+        or a
+        call nz,m3_fin
+        ld a,c
+        inc a
+        ld (m3_pc),a
+        ld (m3_fli),a
+        ld a,1
+        ld (m3_flt),a
+        ret
+m3b_now:
+        call sd_st
+        ld (hl),0
+        ret
+m3_pk1:                         ; (sd_punch's m3h_pk) C = the pickup of the crate broken now: shown; on map 2 from the
+        ld a,(st_map)           ; next tick, with its crate's end (m3_tk, m3_fin)
+        cp 2
+        jr nz,m3p_now
+        ld a,(m3_pc)
+        or a
+        jr z,m3p_now
+        ld a,c
+        inc a
+        ld (m3_pp),a
+        ret
+m3p_now:
+        call sd_st
+        ld (hl),1
+        ret
+m3_fin:                         ; A = a broken crate's index + 1: its state 0, its pickup's (m3_pp) 1 (BC kept)
+        push bc
+        dec a
+        ld c,a
+        call sd_st
+        ld (hl),0
+        ld a,(m3_pp)
+        or a
+        jr z,m3f1
+        dec a
+        ld c,a
+        call sd_st
+        ld (hl),1
+m3f1:
+        xor a
+        ld (m3_pc),a
+        ld (m3_pp),a
+        pop bc
+        ret
+m3_bfl:                         ; (sd_bar's m3h_bfl) his punch on a bar, C its index: sound $0B; on map 2 its hit flash
+        ld a,00Bh               ; for two pictures (MAME m2n: palette 15 at 339-340, the punch at 339)
+        call sfx
+        ld a,(st_map)
+        cp 2
+        ret nz
+        ld a,c
+        inc a
+        ld (m3_fli),a
+        ld a,2
+        ld (m3_flt),a
         ret
         endif

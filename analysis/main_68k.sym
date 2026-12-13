@@ -963,3 +963,15 @@ be06 ed209_gun_at the gun's place from the feet by body frame - 1: (35, -74), (3
 193fa lift_check a lift's per-tick test inside task_1b's loop (M6c2, REA; role inferred)
 19472 lift_grab the grab: within 16 px of the lift's x and 3 px of its y - 6, no state test (msx/lift_far.asm lf_ride; M6c2, REA)
 19446 lift_down a lift's ride down (M6c2, REA; role inferred)
+
+# Map 2's hits and solids by tick (m2h3, 2026-12-13; REA on maincpu.bin, checked against MAME m2n's trace)
+# - task_0d (his shots) moves them before task_19's tests: MAME m2n's taker is hit at tick 102 by shot 8 at x 530, its
+#   place after that tick's move (518 at the end of 101); the port tested them before its move (msx/far6.asm m3_sbx).
+# - obj_step2's position long: bit 31 = +$14 bit 0 (facing left), so box_hit mirrors each box's dx for an object
+#   facing left.
+# - solid_punch sets +$11 = 4 and, at the type's count, bit 5; solid_draw draws the solid in palette 15 that same tick,
+#   then turns it into its next type (8 px lower) or removes it: a 1-punch crate is one picture in palette 15, and
+#   its pickup is shown, counted ($0140 ticks) and can be taken from the next tick. Flags 82h->83h before the break
+#   are the ITEM marker's done bit (bit 0), not a flash.
+d4cc hit_box_05 the motorcycle's (type 5) hit box, frames 1-3: (0, -26, 8, 26), as the port's eh_bike box
+ce68 touch_box_05 the motorcycle's touch box (touch_boxes, type 5): (0, -26, 8, 26)

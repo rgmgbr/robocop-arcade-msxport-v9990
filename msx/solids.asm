@@ -96,9 +96,9 @@ sdt_np:
         endif
         call fx_far
         jp df_want
-sdt_go:
-        ld hl,cr_tk             ; each object: his punch, his body, its time, then its drawing and its
-        inc (hl)                ; marker
+sdt_go:                         ; each object: his punch, his body, its time, then its drawing and its
+m3h_tk: call m3_tk              ; marker (m2h3: cr_tk + 1 there, map 2's phase and b14's pending break: msx/far6.asm)
+        nop
         xor a
         ld (mk_n),a
         ld a,(cr_jk+1)
@@ -384,8 +384,9 @@ sdp_out:
         xor a
         ret
 sdp_brk:
-        call sd_st
-        ld (hl),0
+m3h_brk: call m3_brk             ; (m2h3: sd_st's state 0 there; map 2's crates a tick later, b14: msx/far6.asm)
+        nop
+        nop
         ld a,00Bh               ; (sound $0B; a crate's explosion's $25 replaces it on FM 2)
         call sfx
         ld a,(ix+SO_TYPE)
@@ -412,8 +413,9 @@ sdp_crate:
         jr z,sdp_pts
         push bc
         ld c,a
-        call sd_st
-        ld (hl),1
+m3h_pk: call m3_pk1             ; (m2h3: sd_st's state 1 there; map 2's a tick later, b14: msx/far6.asm)
+        nop
+        nop
         ld hl,H_BLK+SDO_PT
         call sd_hlc
         call sd_hlc
@@ -695,8 +697,9 @@ sbr_hit:
         or a
         jr nz,sbr_out
         inc (ix+SO_HIT)
-        ld a,00Bh
-        call sfx
+m3h_bfl: call m3_bfl            ; (m2h3: sound $0B there; map 2's bar flash: msx/far6.asm)
+        nop
+        nop
         ld a,(ix+SO_HP)
         sub 4
         ld (ix+SO_HP),a
