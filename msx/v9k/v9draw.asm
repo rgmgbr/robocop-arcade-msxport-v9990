@@ -1276,6 +1276,9 @@ m3c3:   inc c
         ret
 
 m3_cell:                        ; (m2k3) DE = the slot's place (E = (slot mod 16) x 8: bit 3 the part, bit 4 the phase;
+        ld a,d                  ; (m2i3) a top block's cell (wadr2's top path): m3_top
+        cp (V9_HUD_SLOT0+4*V9_NBTOP)/2
+        jp c,m3_top
         ld a,e                  ; D = (slot / 16) x 8), CELLBUF as hud_cells built it, HEAD at 8000h; the stretch st_cur.
         rlca                    ; Part 0: CELLBUF from the glyphs' bank-1 parts; part 1: as built. Each pixel kept when
         rlca                    ; its pen's entry is in the part's bank, with that entry's pen; the part's bit in hmask
@@ -2051,6 +2054,49 @@ dhp1:   inc a
         ret c
         ld hl,M2_HELP
         jp r0_entrec
+
+; (m2i3, 2026-12-13) a top block's cell on map 2 (wadr2's top path through m3_cell; DE = its slot's place, E bit 3 the
+; part; CELLBUF as hud_cells built it, before its upload). Weapon 2's icon: block M3_WPBLK holds wpi_n's blanks while
+; wp_cur is 2 (map 1's glyphs lack the icon, round 1 never gives weapon 2), so its part-0 cell is the icon's
+; (tools/v9k/m2i3/m2i3_hud.py: $306E $306C / $306F $306D in bank 2's pens) with its bit in hmask (HUDM: the cell's
+; sprite). (m2k's hc_rm, moved here from page 0) a part-1 cell's pens 14-15 to 2-3: both cells show in bank 2 (put_raw2).
+        include "m2i3w.inc"     ; M3_WPBLK, M3_WPMSK, m3_wpi (128 B)
+m3_top:
+        bit 3,e
+        jr nz,mt_rm
+        ld a,(blk_k)
+        cp M3_WPBLK
+        ret nz
+        ld a,(wp_cur)
+        cp 2
+        ret nz
+mt_wp:  push de
+        ld hl,m3_wpi
+        ld de,CELLBUF
+        ld bc,128
+        ldir
+        pop de
+        ld hl,hmask
+        ld a,(hl)
+        or M3_WPMSK
+        ld (hl),a
+        ret
+mt_rm:  ld hl,CELLBUF
+        ld b,128
+mt_r1:  ld a,(hl)
+        cp 0E0h
+        jr c,mt_r2
+        sub 0C0h
+mt_r2:  ld c,a
+        and 0Fh
+        cp 0Eh
+        ld a,c
+        jr c,mt_r3
+        sub 0Ch
+mt_r3:  ld (hl),a
+        inc hl
+        djnz mt_r1
+        ret
 m2i_end:
         if (GT1 & 255) | (GT3 & 255) | ($ > FAR_AT+2000h) | (L4Q+2*L4_MAX > GDIR) | ((L4Q & 255) > 256-2*L4_MAX)
         error "msx/v9k/v9draw.asm: GT1/GT3 off a page, FAR33 past 8 KB, or L4Q past GDIR or across a page"

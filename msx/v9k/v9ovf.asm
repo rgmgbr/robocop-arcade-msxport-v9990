@@ -1293,10 +1293,10 @@ prw1:   ld hl,MV_AT+MTO_HUDPB
         error "msx/v9k/v9ovf.asm: put_raw2 takes HUDPB in one page"
         endif
 
-wadr2:                          ; (m2k's hc_rm) cell_vram's first row (HL = CELLBUF) of a top block's bank-part-1 cell (slot
-        push af                 ; V9_HUD_SLOT0 + 4 blk + 2 phase + 1, blk below V9_NBTOP): its pens 14-15 to 2-3, as both
-        ld a,l                  ; its cells show in bank 2 (put_raw2)
-        or a
+wadr2:                          ; (m2k's hc_rm; m2i3: in FAR33) cell_vram's first row (HL = CELLBUF) of a block's cell:
+        push af                 ; a top block's (below V9_NBTOP) through FAR33's m3_cell (m3_top: weapon 2's icon, and a
+        ld a,l                  ; bank-part-1 cell's pens 14-15 to 2-3, as both its cells show in bank 2: put_raw2), a
+        or a                    ; bottom block's at wd2h (its own call: tools/v9k/m2k4/m2k4_probe.tcl's bottom cells)
         jr nz,wd2x
         ld a,h
         cp CELLBUF/256
@@ -1304,29 +1304,16 @@ wadr2:                          ; (m2k's hc_rm) cell_vram's first row (HL = CELL
         ld a,d                  ; DE = the slot's place: E = (slot mod 16) x 8, D = (slot / 16) x 8
         cp (V9_HUD_SLOT0+4*V9_NBTOP)/2
         jr nc,wd2h              ; (m2k3) a bottom block's cell: its stretch's bank and pens (FAR33's d3_m2k3+3)
-        ld a,e
-        and 8
-        jr z,wd2x
         push bc
         push hl
-        ld b,128
-wd2a:   ld a,(hl)
-        cp 0E0h
-        jr c,wd2b
-        sub 0C0h
-wd2b:   ld c,a
-        and 0Fh
-        cp 0Eh
-        ld a,c
-        jr c,wd2c
-        sub 0Ch
-wd2c:   ld (hl),a
-        inc hl
-        djnz wd2a
+        ld hl,d3_m2k3+3
+        ld a,FAR33_BANK
+        call fx_far
         pop hl
         pop bc
 wd2x:   pop af
         jp wadr
+        ds 20,0                 ; (m2i3) hc_rm's old room in page 0 (free: wd2h and the code past it at their places)
 wd2h:   push bc                 ; (m2k3) FAR33's m3_cell: the stretch's banks and pens; (m2k4) DE back as its slot's
         push hl                 ; place: a block flipped at a switch keeps the pair built ahead
         ld hl,d3_m2k3+3
