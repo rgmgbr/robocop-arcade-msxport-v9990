@@ -382,3 +382,11 @@ were never changed.
 - The van's Way A pictures (round 2, m2j2), measured by tools/v9k/m2j/v9vana.py: the body and both wheel frames, 150
   patterns, 4,800 B raw, 1,682 B with ZX0; the door's frames come on top. The room: V9C7's last bank (248) has 7,040 B
   free (55 cell slots), reached by tools/mkrom.py --blobtail (V9ZT's way).
+
+## Measured: V9990 edition, m2j2, map 2's van in layer A (2026-12-13)
+
+- V9VN (tools/v9k/m2j2/mkv9van.py, `--blobtail V9VN=V9C7`): 2,296 B at the end of V9C7's last bank (bank 248, from
+  9708h): B0_L5's colours (45 B), the flash's (21 B), the two wheel frames' grids (2 x 220 B) and the van's 150 patterns
+  as 5 ZX0 streams (1,790 B, a row of 32 patterns each). Bank 248 keeps 4,744 B free (37 cell slots) for m2j3's cells.
+- FAR33 (bank 59): 7,796 B, 400 B free (m2j2's Way A: 1,274 B). FAR8 (bank 34): 4,821 B (+3). Page 0's map 2 code: 9 B
+  left before M2OS (17ABh-17B3h). 255 of 256 banks still hold data.

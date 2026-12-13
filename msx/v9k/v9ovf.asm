@@ -1345,6 +1345,7 @@ cam_regs2:                      ; (mp_cam, cq_set2) map 1's cam_regs, then layer
         and 1
         ld h,a
         ld (nyreg),hl           ; R#17-R#18 and R#21-R#22
+        ld (nyregb),hl          ; (m2j2) R#21-R#22 apart (FAR33's Way A: layer A at the van from the arena's switch)
         ret
 
 scroll_w2:                      ; (mp_scw: v9_irq's, interrupts off) map 1's x scrolls (HL = nxreg), then R#17-R#18 and
@@ -1364,9 +1365,9 @@ sw2a:   ld a,17
         out (V9_REG),a
         ld a,21
         out (V9_SEL),a
-        ld a,(nyreg)
+        ld a,(nyregb)
         out (V9_REG),a
-        ld a,(nyreg+1)
+        ld a,(nyregb+1)
         out (V9_REG),a
         ld a,(COLQ)
         cp V9_CQ2
@@ -1390,6 +1391,10 @@ sat_close2:                     ; (mp_scl: v9_pic's) (m2i) FAR33's d3_scl2: the 
         call fx_far
         jp sat_close
 nyreg:  dw 0                    ; (m2e) R#17-R#18 (= R#21-R#22) for the next blank
+nyregb: dw 0                    ; (m2j2) R#21-R#22 (cam_regs2: nyreg's; FAR33's Way A: + 256 from the arena's switch)
+        if (nyreg != M2_NYREG) | (nyregb != M2_NYREG+2)
+        error "msx/v9k/v9ovf.asm: nyreg and nyregb off M2_NYREG (msx/v9k/v9ram.inc)"
+        endif
 
         if $ > M2OS
         error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches M2OS (msx/v9k/v9ovf.inc)"

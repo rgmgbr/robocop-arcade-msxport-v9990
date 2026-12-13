@@ -202,6 +202,7 @@ M2_STCUR:  equ M2K3V            ; (m2k4) FAR33's names for them: st_cur, sw_pend
 M2_SWPEND: equ M2K3V+1
 M2_SWNEW:  equ M2K3V+2
 M2RM:      equ M2JT+27          ; (m2k4) map 2's page-0 remap of a bottom cell's pens (msx/v9k/v9ovf.asm m2rm), for FAR33
+M2_NYREG:  equ 17A7h            ; (m2j2) page 0's nyreg and nyregb (msx/v9k/v9ovf.asm checks), for FAR33's Way A
 MP_SWO:    equ 043Bh            ; (m2k4) mp_swo (msx/v9k/v9r.asm): LOW's run's operand at +1 (msx/v9k/v9ovf.asm checks)
 M2_WADR:   equ 0148h            ; (m2k4) wadr, map 1's place (checked there): FAR33's cells written past wadr2's site
 M4V:       equ M2_LOW1+66       ; (m2k4) map 2's RAM in scn_tab's room past the LOW slots: the bottom blocks built ahead

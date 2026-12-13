@@ -130,6 +130,7 @@ x_vb_tick:
         ld a,4
         ld (VQ_SET),a
         xor a
+        ld (VN+50),a            ; (m2j2) Way A's job from its first step (msx/v9k/v9van.asm VV_PH, in vj_l's room)
         else
         ld hl,0
         ld (VQ_T),hl
