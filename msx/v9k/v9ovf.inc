@@ -59,7 +59,7 @@ V9_SCN_REC: equ 80
 ; (m2i) the hit flash by remap (msx/v9k/v9ovf.asm m2_om8, put_s2; msx/v9k/v9draw.asm d3_green), in KEYMAP's tail past map
 ; 2's keys (tools/v9k/m2d/mkv9map2.py checks them below G_RAM's): a round's start (v9b_rclr) clears it up to map 1's
 ; V9_NKEY + 4, so G_OK and the directory start at 0 and the tables are built again at the first green piece
-G_RAM:    equ 2BF0h
+G_RAM:    equ 2BE0h
 G_ON:     equ G_RAM+0          ; non-zero while a flashing remap type's record is drawn
 G_OK:     equ G_RAM+1          ; GT1 and GT3 built
 G_B:      equ G_RAM+2          ; the piece's bank code (3 or 6)
@@ -69,3 +69,7 @@ G_E:      equ G_RAM+6          ; word: its directory entry
 GDIR:     equ 2C00h            ; 64 x (slot, tag): the green copies made, by tag mod 64
 GT1:      equ 2D00h            ; bank 1's pens to the greens, a byte's two at once (cell_send's remap table)
 GT3:      equ 2E00h            ; bank 3's
+L4_N:     equ G_RAM+8          ; (m2i) list 4's explosions waiting for d3_scl2 (msx/v9k/v9ovf.asm m2_om8): their count, 80h
+L4_MAX:   equ 4                ;   while d3_scl2 draws them; L4Q: their slot blocks (IX), L4_MAX words
+L4Q:      equ G_RAM+10
+M2OS:     equ M2K3V-6          ; (m2i) page 0's jp os_run, jp os_one for FAR33 (msx/v9k/v9ovf.asm m2os)

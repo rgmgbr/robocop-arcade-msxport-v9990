@@ -1173,7 +1173,27 @@ ps2g:   ld a,d                  ; (m2i) D = 3 (bank 3's pens) or 6 (bank 1's): F
         jp put_s
 
 m2_om8: pop de                  ; os_one from mp_hd2's map8 on (its return dropped), with map 2's T10: a fourth set (pv 3,
-        call map8               ; m2k's os_p3) beside map 1's three; then os_one's own os1 or os_miss
+        ld e,a                  ; m2k's os_p3) beside map 1's three; then os_one's own os1 or os_miss. (m2i) An explosion
+        ld a,(ix+en_type-en_on) ; ($0E: list 4's) waits in L4Q for FAR33's d3_scl2 (L4_N 80h there: drawn), in front of
+        cp 00Eh                 ; layer A, past the other sprites; with L4Q full, drawn now
+        jr nz,m2oa
+        ld a,(L4_N)
+        cp L4_MAX
+        jr nc,m2oa
+        inc a
+        ld (L4_N),a
+        add a,a
+        add a,(L4Q-2) & 255
+        ld l,a
+        ld h,L4Q >> 8
+        push ix
+        pop bc
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        ret
+m2oa:   ld a,e
+        call map8
         ld e,(hl)
         inc hl
         ld d,(hl)               ; DE = its base
@@ -1377,48 +1397,22 @@ cqs1:   call cols_queue         ; cols_write
         call cols_write
         jr cqs1
 
-sat_close2:                     ; (mp_scl: v9_pic's) the play's sprites behind layer A (bit 5 of byte 3): the table's
-        ld a,(hud_n)            ; entries from the HUD's on but list 4's (the explosions $0E and the HELP bubble: their
-        ld c,a                  ; drawers, m2i's, set l4_s and l4_e - 1 to their first and last entry), then sat_close
-        ld a,(nsat)
-        sub c
-        jr z,scl3
-        jr c,scl3
-        ld b,a
-        ld l,c
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld de,SATBUF+3
-        add hl,de
-        ld a,(l4_s)
-        ld d,a
-        ld a,(l4_e)
-        ld e,a
-scl1:   ld a,c
-        cp d
-        jr c,scl2               ; before list 4's: behind layer A
-        cp e
-        jr c,scl4               ; list 4's: in front
-scl2:   set 5,(hl)
-scl4:   inc hl
-        inc hl
-        inc hl
-        inc hl
-        inc c
-        djnz scl1
-scl3:   xor a
-        ld (l4_s),a
-        ld (l4_e),a
+sat_close2:                     ; (mp_scl: v9_pic's) (m2i) FAR33's d3_scl2: the crowd's second run and the hostages, list 4
+        ld hl,d3_m2k3+9         ; (the explosions and the boom in front of layer A), then the play's other sprites behind
+        ld a,FAR33_BANK         ; layer A (bit 5 of byte 3); then sat_close
+        call fx_far
         jp sat_close
 nyreg:  dw 0                    ; (m2e) R#17-R#18 (= R#21-R#22) for the next blank
-l4_s:   db 0                    ; (m2e) list 4's first entry in the table being built, and its last + 1 (none: equal)
-l4_e:   db 0
 
-        if $ > M2K3V
-        error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches M2K3V (msx/v9k/v9ram.inc)"
+        if $ > M2OS
+        error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches M2OS (msx/v9k/v9ovf.inc)"
         endif
-        ds M2K3V-$, 0
+        ds M2OS-$, 0
+m2os:   jp os_run               ; M2OS: (m2i) page 0's os_run (IX the first block, B the count) and os_one, for FAR33's
+        jp os_one               ; d3_scl2 (msx/v9k/v9draw.asm)
+        if $ != M2K3V
+        error "msx/v9k/v9ovf.asm: M2OS's entries off M2K3V (msx/v9k/v9ovf.inc)"
+        endif
 st_cur:  db 0FFh                ; (m2k3) the stretch (0-5, 0FFh: none yet), its LOW run's switch, the run
 sw_pend: db 0
 sw_new:  dw 0
