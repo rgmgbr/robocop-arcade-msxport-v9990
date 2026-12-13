@@ -108,7 +108,24 @@ RIDER_DY:  equ -80              ; (their y from the van's; x - 40, x - 16: vl_ri
         if (VR_BLK+2*SL_LEN > tc_slot+512) | (VD1R+2 > VN_PS) | (VN+242+2*VG_LEN > VR_BLK) | (VN_MK < VD1R+2) | (VN_MON >= VN_PS)
         error "msx/van.asm: the riders' state does not fit the tile cache's RAM"
         endif
+        if (VR_BLK != VN_PS+60) | (vn_gd != tc_slot+75) | (vn_sm != tc_slot+84) | (vn_fl != tc_slot+82) | (VN+127 != tc_slot+64+47+80)
+        error "msx/van.asm: msx/v9k/v9van.asm's VV_RB, VV_VGD, VV_VSM or VV_VFL off the van's state (m2j3)"
+        endif
+; (m2j3) msx/v9k/v9van.asm's vv_part: the crew's blocks in front of layer A (vn_flist), in vj_l's room past Way A's
+VN_FL:     equ VN+127           ; state (VN+47-VN+126): the count, then VN_FLX words
+VN_FLX:    equ 8
+VN_WOF:    equ 9                ; (a passenger's way out: list 5 with fewer ticks left)
+        if (VN_FL+1+2*VN_FLX > vd_r) | (XS_N2T != XS_N2+XS_N2B)
+        error "msx/van.asm: VN_FL past vj_l's room, or the crowd slots' runs"
+        endif
 
+        if V9K                  ; (m2j3) FAR8's entries for msx/v9k/v9van.asm (FAR33, through fx_far), past msx/far8.asm's
+vn_jsort:  jp vn_sort           ; table: FAR_AT+9 vv_part's table order, FAR_AT+12 the door's VRAM step
+vn_jdoor:  jp vn_dstep
+        if vn_jsort != FAR_AT+9
+        error "msx/van.asm: vn_jsort off FAR_AT+9 (msx/v9k/v9van.asm calls it there)"
+        endif
+        endif
 ; --- the tick (bb_call from msx/ed209.asm x_ed_tick)
 x_vb_tick:
         ld a,(ED_PH)
@@ -131,6 +148,7 @@ x_vb_tick:
         ld (VQ_SET),a
         xor a
         ld (VN+50),a            ; (m2j2) Way A's job from its first step (msx/v9k/v9van.asm VV_PH, in vj_l's room)
+        ld (VN_FL),a            ; (m2j3) no crew in front yet
         else
         ld hl,0
         ld (VQ_T),hl
@@ -1075,8 +1093,8 @@ vn_box:                         ; HL = dx, DE = dy, B = half w, C = half h: bx_b
 ; --- its picture: the one wanted now (x, wheels, gunman, his flash, the hit's flash, smoke, door) against
 ; the one drawn; a job when they differ and none runs
 vn_want:
-        if V9K                  ; (m2j) the V9990 edition: no V9938 picture job (msx/v9k draws the van)
-        ret
+        if V9K                  ; (m2j) the V9990 edition: no V9938 picture job (msx/v9k draws the van); (m2j3) the
+        jp vn_flist             ; picture's front blocks instead
         endif
         ld a,(ex_job)
         or a
@@ -2667,3 +2685,116 @@ vqt4:
 vqt5:
         ld hl,cmd_p
         jp vdp_cmd_go
+
+        if V9K
+; --- (m2j3) for msx/v9k/v9van.asm's vv_part (FAR33): the van's crew in front of layer A by the arcade's lists, as slot
+; blocks (the renderer's marks' ids): a passenger once out of the van (list 5: its way out's ticks left under VN_WOF,
+; VN_WO for the street slot's, its PS_X byte's for a crowd slot's: msx/game.asm xs_step; MAME m2n: 16 ticks in list 2)
+; and a killed rider in the slot up high (VN_PS + 1 = 1). Each tick, at its end (vn_want): VN_FL its count, its words
+; after it (VN_FLX at most), in vj_l's room past Way A's state (VN+127 on: the V9938 job's, never run here).
+vn_flist:
+        ld hl,VN_FL+1
+        ld b,0
+        ld a,(VN_PS)            ; the street slot's passenger
+        inc a
+        jr nz,vfl1
+        ld a,(VN_WO)
+        cp VN_WOF
+        ld de,sl_blk
+        call c,vfl_add
+vfl1:   ld a,(VN_PS+1)          ; the slot up high's rider
+        dec a
+        ld de,sl_blk+SL_LEN
+        call z,vfl_add
+        ld de,XS_B2             ; the crowd slots: XS_B2's run, then XS_BB's
+        ld ix,PS_X
+        ld c,XS_N2T
+vfl2:   ld a,(ix+0)
+        cp 80h
+        jr c,vfl3
+        and 7Fh
+        cp VN_WOF
+        call c,vfl_add
+vfl3:   inc ix
+        push hl
+        ld hl,SL_LEN
+        add hl,de
+        ex de,hl
+        pop hl
+        dec c
+        ld a,c
+        cp XS_N2T-XS_N2
+        jr nz,vfl4
+        ld de,XS_BB
+vfl4:   or a
+        jr nz,vfl2
+        ld a,b
+        ld (VN_FL),a
+        ret
+vfl_add:
+        ld a,b
+        cp VN_FLX
+        ret nc
+        inc b
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ret
+
+; vn_sort (FAR_AT+9): C > 0 sprite table entries from DE, those with bit 5 of byte 3 clear (in front of layer A) first,
+; then the others, each part's order kept (the others through the room at IX, C x 4 bytes at most)
+vn_sort:
+        ld h,d
+        ld l,e
+        push ix
+        ld b,c
+        ld c,0
+vso1:   inc hl
+        inc hl
+        inc hl
+        bit 5,(hl)
+        dec hl
+        dec hl
+        dec hl
+        jr nz,vso_b
+        push bc
+        ldi
+        ldi
+        ldi
+        ldi
+        pop bc
+        jr vso_n
+vso_b:  inc c
+        ld a,(hl)
+        ld (ix+0),a
+        inc hl
+        ld a,(hl)
+        ld (ix+1),a
+        inc hl
+        ld a,(hl)
+        ld (ix+2),a
+        inc hl
+        ld a,(hl)
+        ld (ix+3),a
+        inc hl
+        inc ix
+        inc ix
+        inc ix
+        inc ix
+vso_n:  djnz vso1
+        pop hl
+        ld a,c
+        or a
+        ret z
+        ld b,0
+        sla c
+        rl b
+        sla c
+        rl b
+        ldir
+        ret
+
+vn_dstep:                       ; (FAR_AT+12) the door's VRAM step (m2j3 item 2)
+        ret
+        endif

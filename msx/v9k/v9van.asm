@@ -1434,6 +1434,181 @@ vv_front:                       ; (d3_scl2) C = the first entry that may go behi
         ld c,a
         ret
 
+; --- (m2j3) the van's sprites, list 3 in front of layer A (docs/V9990_MAP2_PLAN.md T2; MAME m2n's lists), from d3_scl2
+; before list 4: its riders as their blocks hold them (msx/van.asm VR_BLK: alive, and killed while no sprite slot took
+; them: b8), then its parts at its x, y as draw_0c's list 3 (the first on top): the gunman's flash, the gunman, the smoke
+; (map 2's set: M2_VAN, tools/v9k/m2j3/m2j3_extra.py), green in the hit's flash (G_ON: put_s2's green copies, MAME m2n
+; 1338-1340: the gunman's cells turn palette 15 with the body). VV_S0-VV_S1: the group's entries, for vv_part.
+VV_S0:   equ VV_REC+18          ; the group's first entry and the one past its last (VV_S1 = VV_S0: none)
+VV_S1:   equ VV_REC+19
+VV_RB:   equ VN_PS+60           ; msx/van.asm VR_BLK (its two riders' blocks, SL_LEN each)
+VV_VGD:  equ tc_slot+75         ; msx/van.asm vn_gd (the gunman's frame, his flash's in the high nibble), vn_sm (the smoke)
+VV_VSM:  equ tc_slot+84
+VV_WO:   equ 9                  ; a passenger's way out (msx/van.asm x_vb_run: VN_WO's ticks left): list 2 (behind the
+                                ; body) while 9 or more are left (its ticks 1-16), list 5 after (MAME m2n: 16 ticks)
+vv_spr: ld a,(ED_PH)            ; (the van's RAM from T, its state from van_spawn on, as vr0's)
+        cp 2
+        ret c
+        ld a,(nsat)
+        ld (VV_S0),a
+        ld (VV_S1),a
+        ld a,(VV_PH)
+        cp 8
+        ret c
+        ld ix,VV_RB
+        call M2OS+3
+        ld ix,VV_RB+SL_LEN
+        call M2OS+3
+        ld hl,(VV_VX)
+        ld de,VAN_Y
+        call r0_anchor
+        ld a,(VV_VFL)
+        ld (G_ON),a
+        ld ix,VV_RB             ; (the marks' id)
+        ld a,(VV_VGD)
+        cp 10h
+        ld hl,M2_VAN+2
+        call nc,r0_entrec
+        ld a,(VV_VGD)
+        and 0Fh
+        ld de,M2_VAN-1
+        call nz,vsp_rec
+        ld a,(VV_VSM)
+        ld de,M2_VAN+2
+        or a
+        call nz,vsp_rec
+        xor a
+        ld (G_ON),a
+        ld a,(nsat)
+        ld (VV_S1),a
+        ret
+vsp_rec:                        ; A = a frame (1 on), DE = the part's ENTAB number less 1: its record
+        ld l,a
+        ld h,0
+        add hl,de
+        jp r0_entrec
+
+; vv_part (d3_scl2's end, after its bit-5 loop): while the van's group is drawn, the play's entries past RoboCop's,
+; the shots' and the bullets' (vv_front's C) in front of layer A by list: the group, list 4, a passenger once out of
+; the van (list 5) and a killed rider in the slot up high (msx/van.asm vn_flist's blocks, VV_FL, against the marks'
+; ids); the rest behind it (lists 1 and 2). Then the front ones first in the table, the order kept in each part (at a
+; dot the table's first sprite claims it: a bit-5 one listed before would hide a front one where layer A is opaque):
+; msx/van.asm vn_sort (FAR8, FAR_AT+9) through COLQ's room (the camera stands in the arena: no column owed, count 0).
+VV_FL:   equ VV_REC+80          ; msx/van.asm VN_FL (VN+127): the count, then the blocks
+VV_TMP:  equ COLQ+1             ; (the back entries, at most VV_TMN)
+VV_TMN:  equ (HUDG-COLQ-1)/4
+vv_part:
+        ld a,(ED_PH)
+        cp 2
+        ret c
+        ld a,(VV_S0)
+        ld hl,VV_S1
+        sub (hl)
+        ret z
+        neg
+        ld b,a                  ; the group: bit 5 off
+        ld a,(VV_S0)
+        call vpt_clr
+        ld a,(VV_FL)            ; the marks of the crew in front: bit 5 off
+        or a
+        jr z,vpt_sort
+        ld a,(nobj)
+        cp OB_MAX+1
+        jr nc,vpt_sort
+        or a
+        jr z,vpt_sort
+        ld b,a
+        ld hl,OBJT
+        ld de,OBJI
+vpt_m:  push bc
+        push hl
+        push de
+        ex de,hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = its id
+        ld hl,VV_FL
+        ld b,(hl)
+vpt_f:  inc hl
+        ld a,(hl)
+        inc hl
+        cp e
+        jr nz,vpt_f2
+        ld a,(hl)
+        cp d
+        jr z,vpt_y
+vpt_f2: djnz vpt_f
+        pop de
+        pop hl
+        pop bc
+        jr vpt_n
+vpt_y:  pop de
+        pop hl
+        pop bc
+        push bc
+        push hl
+        push de
+        ld c,(hl)               ; its first entry, then the next mark's (or nsat)
+        ld a,b
+        dec a
+        ld a,(nsat)
+        jr z,vpt_e
+        inc hl
+        inc hl
+        ld a,(hl)
+vpt_e:  sub c
+        jr z,vpt_z
+        jr c,vpt_z
+        ld b,a
+        ld a,c
+        call vpt_clr
+vpt_z:  pop de
+        pop hl
+        pop bc
+vpt_n:  inc hl
+        inc hl
+        inc de
+        inc de
+        djnz vpt_m
+vpt_sort:
+        ld a,(COLQ)             ; (COLQ's room free: no column owed)
+        or a
+        ret nz
+        call vv_front           ; C = the first entry that may go behind layer A
+        ld a,(nsat)
+        sub c
+        ret z
+        ret c
+        cp VV_TMN+1
+        ret nc                  ; (too many for the room: the table as it is, bit 5 kept)
+        ld l,c
+        ld c,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ex de,hl
+        ld ix,VV_TMP
+        ld hl,FAR_AT+9
+        ld a,FAR8_BANK
+        jp fx_far
+vpt_clr:                        ; A = an entry, B > 0 entries: bit 5 off
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF+3
+        add hl,de
+        ld de,4
+vpc1:   res 5,(hl)
+        add hl,de
+        djnz vpc1
+        ret
+        if VV_TMN < 64
+        error "msx/v9k/v9van.asm: vv_part's room"
+        endif
+
 vv_nrow:                        ; A = a name row (mod 64) -> DE = its offset in a ring (row x 128)
         and 63
         ld d,a

@@ -272,6 +272,33 @@ def main(argv):
             out += struct.pack("<Hbb", key_at[k] | (0x2000 if fl else 0) | 0x1000, ox, oy)
         car_rec.append(len(recs2))
         recs2.append(bytes(out))
+    # (m2j3) the van's own sprites (tools/v9k/m2j3/m2j3_extra.py): the window gunman's two frames, his muzzle flash and
+    # the smoke's four frames, list 3's parts over the body (FAR33's vv_spr draws them at the van's x, y); each cell
+    # map 1's or map 2's own where equal (any flips), else map 2's own; a key the store holds used again
+    sys.path.insert(0, str(ROOT / "tools" / "v9k" / "m2j3"))
+    import m2j3_extra as X3  # noqa: E402
+    vrec, v_new = {}, 0
+    for name, recs_ in X3.records(ROOT, z["penmap"].astype(np.int64), z["bank_of"]).items():
+        vrec[name] = []
+        for rec_ in recs_:
+            out = bytearray([len(rec_)])
+            for px, b2, fl, ox, oy in rec_:
+                hit = by_px.get(px.tobytes()) or own_px.get(px.tobytes())
+                if hit is None:
+                    own.append(pack(px))
+                    v_new += 1
+                    for f in range(4):
+                        own_px.setdefault(flip(px, f).tobytes(), (OWN0 + len(own) - 1, f))
+                    hit = (OWN0 + len(own) - 1, 0)
+                k = 4 * hit[0] + hit[1]
+                if k not in key_at:
+                    key_at[k] = len(stk2)
+                    stk2.append(k)
+                    x_keys += 1
+                assert len(stk2) <= 0x1000
+                out += struct.pack("<Hbb", key_at[k] | (0x2000 if fl else 0) | {1: 0x4000, 2: 0, 3: 0x1000}[b2], ox, oy)
+            vrec[name].append(len(recs2))
+            recs2.append(bytes(out))
     car_runs = []                                   # the swapped entries as runs of consecutive entries (SW_CAR)
     for e in sorted(int(v) for v in car["swapped"]):
         c = [int(v) for v in car["bank3"][e]]
@@ -448,6 +475,8 @@ def main(argv):
     ent2[help_base] = xrec["HELP"][0]
     mark_base = alloc(5)
     ent2[mark_base:mark_base + 5] = xrec["MARK"]
+    van_base = alloc(7)                             # (m2j3) the van's sprites: gunman 1-2, his flash, smoke 1-4
+    ent2[van_base:van_base + 7] = vrec["VGUN"] + vrec["VFLA"] + vrec["VSMK"]
     assert ety[0x11][2] & 1, "(m2i2) the bar's pictures are its +$13 12 set (pv 1)"
     with open(g2 / "m2i.inc", "a") as f:
         f.write(f"M2_SOL:   equ {sol_base}           ; (m2i2) the solids' records by type (0-15; FFFFh none)\n"
@@ -455,7 +484,9 @@ def main(argv):
                 f"M2_MARK:  equ {mark_base}           ; (m2i2) the ITEM marker's records by step k (0-4)\n"
                 f"M2_W2:    equ {w2_base}           ; (m2i2) weapon 2's shot by direction (0-15)\n"
                 f"M2_T11:   equ {ety[0x11][0] + 6 * ety[0x11][1]}           ; (m2i2) the bar $11's records, its +$13 12 set "
-                f"(frame f: + (f - 1) x 6)\n")
+                f"(frame f: + (f - 1) x 6)\n"
+                f"M2_VAN:   equ {van_base}           ; (m2j3) the van's sprites: + 0-1 the gunman's frames, + 2 his "
+                f"flash, + 3-6 the smoke's frames\n")
     # the head
     head = bytearray(h1[:E1["V9_GLYPH"]])           # the palette run and the swaps' runs at map 1's places
     pal = bytes(int(v) for b in fit["banks"] for rgb in b for v in rgb)
@@ -583,7 +614,8 @@ def main(argv):
                                                 "banks": eb_fig}, "m2k_t10_filled": filled, "m2k_rm1": rm1,
             "m2k_runs": {k: lab[k] for k in lab if k.startswith("SW_")}, "m2k_shared_entries": shared_e,
             "bank_fill": [len(b) for b in banks], "m2i_gmaps": gmaps,
-            "m2i3_car": {"records": car_rec, "new_cells": car_new, "runs": [[b, e, c] for b, e, c in car_runs]}}
+            "m2i3_car": {"records": car_rec, "new_cells": car_new, "runs": [[b, e, c] for b, e, c in car_runs]},
+            "m2j3_van": {"records": vrec, "new_cells": v_new, "entab": van_base}}
     (g2 / "m2d_map2.json").write_text(json.dumps(info, indent=1))
     print(f"mkv9map2: {len(cells2)} cells ({shared} shown from map 1's, {len(own)} own in {nblob} blobs, "
           f"{info['own_cell_banks']} banks), head {len(v9h)} B ({info['head_banks']} banks), {len(recs2)} records, "
