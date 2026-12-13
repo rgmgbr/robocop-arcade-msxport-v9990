@@ -6905,3 +6905,80 @@ Step m2j2 (branch m2j2 from main's 2953714; report build/archive/m2j2/m2j2.md). 
 - **Open [M2J2] for m2j3:** the door (B, S + 8), the fire and smoke (D to the round's end), item 4 (the van's sprites:
   the window gunman and his flash, the smoke, the riders, the shells; the bit-5 rule by list; b7, b8), item 5 (ENEMY),
   item 6 (D's timing), item 7 (MAME beside at m2n 1340, 1840 and 1980, tick-matched).
+
+## M2J3 (2026-12-13): map 2's van, round 3: its sprites, the door, the fire, ENEMY, D's timing, MAME beside; no test ROM
+
+Step m2j3 (branch m2j3 from main's 0a806d9; report build/archive/m2j3/m2j3.md). Product ROM `make rom TAG=44`
+675cd154f754cd23aaef945857e88d4c4c14e37b6bad9049d340506744e8aa17, not sent.
+
+- **V [M2J3] the van's sprites** (lanes c1-c3 and f/g, courses m2clear (FS-A1GT, seed 41) and m2clears (FS-A1ST, seed 43),
+  tick for tick the same; pictures beside MAME m2n's, tools/v9k/m2j3/m2j3_pics.py): the window gunman (2 frames), his
+  flash, the two riders alive, hit and killed (their blocks, b8: each death seen to its end), the smoke's 4 frames every
+  3 ticks from D + 1 (MAME's cadence: from D + 1 to the round's end), the hit flash's green copies on list 3. Bit 5 by list
+  (vv_part, FAR33; vn_sort, FAR8): lists 1-2 behind layer A, RoboCop, the shots, lists 3 and 5 in front, a passenger
+  behind the body (list 2) until past its edge. The most sprites on a line in the arena: 17 at tick 1932 (both courses)
+  and 2004 (m2clears), 16 at 1376, 1964, 1968, 2000, 2001, 2016; m2j2's baseline 14 (the van's sprites off). The lines
+  over 16 go to m2t's gate.
+- **V [M2J3] b7:** no enemy of the arena gives its slot up (VN_WT 0, no vn_evict); the passengers are queued at
+  S + 39 + 33 n and made at S + 40 + 33 n (8 made in crowd slots 8-11 at 1766 + 33 n; MAME's at S + 40 + 33 n).
+- **V [M2J3] the door:** frames 1 and 2 of draw_0c's $39978 in layer B (VV_DOOR, 37 cells, patterns 1972-2008), frame 1
+  at S + 2 and frame 2 from S + 10 (the pictures at 1728 and 1736-1742; MAME's door frame 1 at S, open at S + 8): the
+  shown half's names copied into the ring's first half from D + 1 (one step a picture, 7 rows a step), the flip at S
+  (VV_DH 1) and back at S + 8; nothing else names layer B in the arena (m2j3's dumps 1271-2327).
+- **V [M2J3] ENEMY:** the bar is min(8, energy) cells from the van's first tick in both; the word stays to the round's end
+  (MAME 2100-2340) on the V9990 (b_on kept; the V9938 build unchanged).
+- **V [M2J3] D's timing, the hits:** MAME m2n: 12 hits at 1313, 1338, 1339, 1368, 1369, 1405, 1434, 1490, 1518, 1555,
+  1582, 1644 (the van's first tick 1257: + 56 ... + 387), weapon 1 (the 3-way gun), a loss of 1 each, two double hits
+  (a side shot on the tick after the centre's). The port: 12 single hits at 1326 ... 1684 (+ 58 ... + 416, the van's
+  first tick 1268). The window's box (-52, -64, 4, 16) is the arcade's (analysis/main_68k.sym d59e), one hit a tick as
+  obj_step3. The arcade's $CB0E points weapon 1 at its own boxes ($CB96, REA read_bytes): up (0, 0, 4, 8), the
+  diagonals (2, -3, 4, 8) + (-2, 4, 4, 8) and (2, -3, 4, 4) + (-2, 2, 4, 4), across (2, 2, 8, 4); the port gives weapon 1
+  weapon 0's ($CB1E: across (0, 0, 6, 2), diagonals 2 x 2): msx/ram2.asm j_shot_kind3 maps codes 16-31 to weapon 0's
+  kinds and msx/enemies.asm shot_hit takes shot_boxes for both weapons. MAME's hits at 1368 (the centre, dx -13) and at
+  1339 and 1369 (the side shot, dy -25) fall outside weapon 0's boxes.
+- **I [M2J3] D's timing:** tools/v9k/m2j3/m2j3_boxes.py replays the port's own shots (m2j3_lab's S lines) against the
+  window: with weapon 0's boxes it gives the port's hits within a tick; with the arcade's weapon 1 boxes the van would die
+  at 1623 (+ 355), 61 ticks sooner (two double hits and wider reach), 32 ticks before MAME's + 387. So the boxes explain
+  about 61 ticks and the courses' play (when the volleys come) the other -32. No fault in msx/van.asm. The fault is in
+  msx/ram2.asm and msx/enemies.asm (the logic's: it touches map 1's weapon 1 too, which is closed): for the logic's step.
+- **V [M2J3] the pace** (tools/v9k/m2j3/m2j3_pace.py, 5 s windows of emulated time, m2clear; m2j2's w3 in brackets): the
+  fight 11.8 (16.2), 22.4 (26.0), 26.4 (27.5); the van moving 24.5 (28.6); the passengers 24.0 (27.2), 14.6 (20.0), 27.8
+  (28.8), 30.0 (30.0), 30.3 (29.7) pictures a second. Map 1's precedent: 27-30, 24-27 in ED-209's fight. By routine
+  (m2j3_lab's Z lines, ms a picture): vv_spr 1.2-3.4, vv_part 1.0-2.7 (the sort and the marks), the cells' uploads 4.3 a
+  picture in the fight's first window and 5.5 in the passengers' second (v9_pic 32.5 and 30.7 ms there, 17.6-21.0
+  elsewhere). The longest pictures: 11.29 frames at 1271 (Way A's switch; m2j2 10.87) and 9.74 at 1327 (the first hit's
+  flash). For m2pf (measure) and m2pf2 (raise).
+- **V [M2J3] checks on the final build:** zcost 0 bytes outside the classes (banks 16-21, V9H2's map 2 records, map 2's
+  data only); m2k_caps `--top 32 --low --car --mame m2n` on 117 dumps of m2clear: 0 character px (390,389 checked, the
+  van's sprites among them) and 0 HUD px differ, 0 car px, the flash's choice right in all 1,731 pictures; the band
+  entries and the scenery differ only in the arena's 54 dumps (1280-2340), where bank 0 is Way A's B0_L5 from T + 59
+  (the dumps' bank 0 = v9van.bin's colours), which m2k_caps's model (L5c's bank by the course) does not know; m2k4_sw: no
+  picture held at the 5 switches; v9_miss 0; v9quiet: the van's code writes nothing to the V9958 (the writers are block
+  42's at the course's start, m2j2's own: the same sites; m2clears the same counts).
+- **V [M2J3] map 1 at zero cost:** against m2j2's own runs (W/m2j2_runs/m1, the brief's baseline): TLC equal (plays 1 and
+  2: 0 logic bytes, the same frames), TLE play 1 equal (2,761 ticks, the same 6,026 frames; play 2 is map 2's), KRGF's
+  k4f log equal for 3,404 lines, to 151.9 s (map 1's clear at 138.3 s), I and IS (90 s with no key, both machines) 0 logs
+  differ; run counts (m2r_cov): x_vb_tick, vn_init, vn_want, vn_flist, vn_sort, vn_dstep, vv_hook, vv_front, vs7, vr0,
+  vv_spr, vv_part and vs9 0 on map 1 in every course, the positive control vv_hook, vv_spr and vv_part 2,443-7,857 times
+  after the clear (138.3 / 142.6 s) in the four courses that reach map 2; banks 16-21 never mapped in TLC and the idle
+  courses (map 2's set-up names V9H2_BANK: msx/v9k/v9rset.asm). The poison build: one map of bank 255 a course, at boot
+  (AF06h in bank 42, SP 10E5h: m2k2's known one), none from FAR8, FAR33 or page 0. banklint, ramlint --m6 --m7,
+  renderlint (+ two known entries, vd_cell and vso_b) and its self-test, stublint: pass; `make test`: 206 tests OK.
+- **Decisions [M2J3] (the user's delegation, map 1's precedent):**
+  - The gunman, his flash and the smoke as records of map 2's set, the riders from their own blocks (b8): as m2i2's HELP
+    and MARK records and m2i3's car (map 2's characters through the records' path); characters first (no layer lost).
+  - Bit 5 by the objects' own marks and one partition of the sprite table (the front entries first): the V9990's rule
+    that the first sprite in the table takes the pixel (tools/v9990screen.py), as m2i3's car (its bit 5 entries last).
+  - b7: no eviction on the V9990: "no character is ever left out" (the brief, map 1's crowds); the passengers a tick
+    earlier in the queue so that they come at MAME's S + 40 + 33 n (fidelity by default).
+  - The door by a flip of layer B's ring halves in one blank, its copy one step a picture from D + 1: m2j2's switch in
+    one blank (no torn picture) and Way A's job by steps.
+  - ENEMY to the round's end: fidelity by default (MAME m2n); STAGE CLEAR stays m2r4's (its D6).
+  - D's timing: van.asm unchanged (no fault there); weapon 1's boxes reported for the logic, not fixed (the brief's rule;
+    map 1 is closed: shot_hit is map 1's too).
+  - The pace measured by routine, not raised here: the plan's m2pf (measure) and m2pf2 (raise), as map 1's K4 steps
+    measured before choosing.
+- **Open, in order:** the arena's pace (the fight's first 5 s and the passengers' second 5 s: m2pf, m2pf2); the lines
+  over 16 at 1932 and 2004 (m2t's gate); m2k_caps's model of Way A's B0_L5 in the arena (the scenery and bank 0 there,
+  m2t's gate); weapon 1's shot boxes ($CB96) in msx/ram2.asm and msx/enemies.asm (the logic's step, map 2 only if map 1
+  stays closed).
