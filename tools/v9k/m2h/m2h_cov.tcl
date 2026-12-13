@@ -10,7 +10,7 @@ set ::m2h_cp {
   eux_h 0x6147 1 0   xst_h 0x6B4D 1 0   xs_psp 0x7FD6 1 0   xs_step 0x7FDF 1 0
   outm32 0xC30F 3 0  xs_loop2 0xC310 3 0  xs_turn2 0xC373 3 0  tk_now 0xC3BB 3 0  h_step 0xC3D1 3 0
   tyq_h4 0xA094 2 32 tyq_h3 0xA099 2 32 tkt_h1 0xA60A 2 32 tkt_h2 0xA660 2 32
-  hq_put 0xBAA4 2 32 tyq_m2 0xBAB0 2 32 tqm_mv 0xBAE3 2 32 tk_first 0xBAFE 2 32 tk_hq 0xBB0D 2 32
+  hq_put 0xBAA4 2 32 tyq_m2 0xBAB9 2 32 tqm_mv 0xBAEC 2 32 tk_first 0xBB07 2 32 tk_hq 0xBB16 2 32
   si_h 0xB3F6 2 33   vu_h 0xA456 2 34   vue_x 0xB2AD 2 34
 }
 proc m2h_cov_on {out} {

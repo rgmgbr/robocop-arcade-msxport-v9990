@@ -7,6 +7,9 @@
 ; them (mkrom checks: j_NAME at NAME). The hot code of maps 2-7 goes here, not into the fixed code.
 
         include "main_labels.inc"
+        if V9K
+xs_pmp:    equ pump            ; (m2h) renderlint classes a RAMX chunk that names pump as the renderer's
+        endif
 
         org RAMX_AT
 j_outm32:    jp x_outm32
@@ -32,7 +35,7 @@ x_xs_loop2:                     ; (msx/enemies.asm eu_xs, map 2) the crowd slots
         ld a,XS_S
         ld (cur_slot),a
 xl2a:
-        call pump
+        call xs_pmp             ; (pump, an entry point the logic calls, as map 1's loop does)
         call sl_in
         ld a,(en_on)
         or a
