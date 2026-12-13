@@ -5798,3 +5798,84 @@ Inferences:
 - The 38 palette-0 cells of RoboCop not found in map 1's v9c blobs are map 1's by construction (the same records, pens
   and re-cut); whether the blobs hold every key is m2d's check when the head shares them.
 - The ITEM marker and the HELP bubble, if they are not frames of $03 or $04, are open (no type of theirs in the traces).
+
+## M2C (2026-12-13): map 2's courses on the port from the lab start, against MAME m2n and m2q; the first checks; the poison check; no test ROM
+
+Brief: build/archive/m2c/BRIEF_m2c.md; report: build/archive/m2c/m2c.md. Tools: tools/v9k/m2c/ (m2c_pilot.tcl, the
+pilot and its logs on K4f's harness with m2a's round-2 lab start; m2c_ana.py, the comparisons against MAME's files).
+Product ROM game_v9k_test44 6984e548 (unchanged), poison build 54851c15 (`make rom V9K_POISON=1`). openMSX: FS-A1GT +
+gfx9000 (+ MoonSound) and FS-A1ST + gfx9000. MAME: runs m2n (the clear) and m2q (every enemy alive), build/v9k/mame2.
+
+Verified facts:
+- **The pilot reaches map 2's clear from the lab start.** FL_CLEAR at tick 2818 (FS-A1GT, seed 41) and 2838 (FS-A1ST,
+  seed 43). The product and the poison builds give byte-equal logs on the same course. A new life works (energy 1 at
+  tick 300 on the upper street, the new life at 320 with lives 2, energy 40), and so does a game over (FL_OVER at 319,
+  no name entry, as m2a found). Map 1's course cr4_kr KRGF keeps its 10 logs byte-equal to m2a's in their first lines up
+  to map 1's clear (ED_PH 4 at tick 8583); after it the game goes to round 1 (rsclr's V9K block), not to map 2.
+- **The events, the clear against m2n:**
+  - T 1194 / 1194;
+  - the van's set-up done at T+84 / T+63 (VQ_T held at 62 from T+61 to T+83);
+  - D 1677 / 1644 and S 1755 / 1724;
+  - the eight passengers one at a time, +32 to +476 ticks late;
+  - C 2541 / 2082.
+- **The records.**
+  - The clear: the port made 61 of MAME's 62 character records; the other 16 records are props and solids, which are not
+    spawned. Record 66 was never made, and 29 was made and gone in the same tick (670).
+    - Holds: 29 253, 28 245, 14 55, 27 46, 15 41, 16 27, 17 16 ticks.
+    - Records 14-17 waited behind slot H.
+  - The quiet course against m2q: 44 of MAME's 54 made. Records 42, 43 (the second taker and hostage), 45, 46, 50, 51, 61, 62, 63 and
+    66 were never made, and 29 was made and gone at once.
+    - Holds of 119-226 ticks: records 14-20 behind slot H (h_on from tick 70 to 278); 22-41 behind queue 0's head, a $09.
+- **The characters in view, mean by stretch (port / MAME).**
+  - The clear: about MAME's, except C (1.8 / 3.1).
+  - The quiet course: B 4.7 / 6.7, C 2.4 / 5.8, D 2.9 / 5.2, F 3.5 / 6.2.
+- **The sprites a line** (the port's SAT line counts): the share of pictures over 16, HUD in and out alike.
+  - The clear: C 0.5 % (most 17) and E 3.5 % (most 18), every other stretch 0.
+  - The quiet course: C 0.6 % (17).
+  - MAME's cells: B 42.2 %, E 54.8 %, F 99.4 % (m2n).
+- **The pace.** 29.8-30.2 ticks a second in every 5 s window but the first (11.6). The 5 s before T run at 29.80 against
+  MAME's 20.29.
+- **The sounds.** The same codes and first ticks for most effects.
+  - Never asked: $19 (MAME 1724), $03 (T+31) and $2A.
+  - Six codes appear only in the port, at MAME's first ticks of six others.
+  - The music goes through mus_q: 06 at 36, FE at T, 02 at T+84, FF at C, 0B at C+112.
+- **The first checks.**
+  - cam_y follows down the staircases: it leaves 256 at tick 511 (MAME 519) and reaches 512 at 678 (685). cya_held was
+    hit 11 ticks with no hold.
+  - CM-02: no stall (C took 224 ticks against 220).
+  - The van: VQ_SET 1 at T+47, 2 at T+51, 3 at T+82, 4 at T+83; ED_PH 2 and vn_on 1 at x 1616, hp 12, at T+84.
+  - obj_ed was called 2576 times with would_draw 0.
+  - v9_miss: $04 v1 281 pictures and $09 v1 900 in the clear; 200 and 266 in the quiet course.
+- **The V9958 is written on map 2 every frame from tick 1.**
+  - isr_vbl's iv_vert (4402h R#23, 4417h R#2) and iv_fh (4420h-4431h) run on st_flags bit 0 (the vertical maps), before
+    K3g's V9K gate.
+  - The split routine in RAM (D010h-D0AFh) writes R#1, R#2, R#8, R#17 and R#23, port 9Bh, and the palette through port
+    9Ah: 94,544 writes in the clear.
+  - At the round's set-up, before tick 1, port 98h is written at A512h-A52Bh and B77Fh (5,408 writes).
+- **The poison check.** Over the clear, the quiet course, the new life, the game over and the FS-A1ST's clear, the stub
+  bank (253) is mapped once a course: at power-on, by okl4 (PC AF06h in bank 42, SM7: m2a's pre-existing site). Map 2's
+  code never maps it, and nobody maps bank 1 in play.
+
+Inferences:
+- Behind the holds and losses are the MSX2 edition's caps:
+  - one slot H;
+  - one up-high slot: records 28 and 29 waited behind record 26, and 66 never came;
+  - one street slot for the type-bank types, where xs_turn takes only a crowd-type head. In the quiet course no enemy
+    dies, so queue 0's records wait to the arena.
+  No queue overflowed (at most 7 waiting), so sq_push dropped none. That is m2h's work (T3), with map 2's crowd gate
+  (G_MAPS 01h, off on map 2) for m2t. Under the user's rule (no character left out) none of the holds may stay.
+- Record 29 was made at last (tick 670) after the camera had gone down the stairs, and it left at once through sp_win
+  (outside the camera's y window): it was never seen.
+- The low line counts come from map 2's missing pictures ($03, $04, $09, the van, the riders, the solids, the props):
+  m2i's.
+- The six port-only codes are re-codes of $07, $0F, $10, $09, $18 and $28 (by first tick): m2l's to confirm.
+- The camera sits 28 lines lower than MAME's in the first drop (421 against 393 at tick 655): m2e's to check.
+- `after frame` never fires in these headless sessions, so cr4_fill's per-frame refill likely never ran in earlier steps.
+- The pace is map 1's known difference: the arcade's slowdown is not reproduced.
+
+Decisions, by the user's delegation of 2026-12-12 and map 1's precedent:
+- The lab start carries a new game's lives (3); it left them at 0.
+- The energy is refilled each tick on the clear and quiet courses (cr4's fill).
+- The clear shoots only the passengers once the van stops (the MAME lua's rule).
+- The van's window gunman is approximated by jump shots while the van drives.
+- The FS-A1ST runs seed 43 (CR1's precedent).
