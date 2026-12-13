@@ -6031,3 +6031,44 @@ Decisions (the user asleep; by map 1's precedent):
 - The head's bank 0 = L5c's scene 0 (map 1's head carries its first scene's colours).
 - FAR32's end (the plan's 4.2: unassigned) and bank 126 after the title's bytes (fr_title reads its 27,136 B only; the
   title's bytes and banks unchanged) for the streams that did not fit banks 22 and 248-252.
+
+## M2K (2026-12-13): map 2's colours (characters, bands and scenes, HUD, T10, EBD/EBF); not mergeable until map 1 is zero-cost; no test ROM
+Report: build/archive/m2k/m2k.md. Branch m2k, commit ce13a03. ROM 8c453b3c (not sent).
+
+**Built:**
+- Bit 14 selects bank 1 in pic_rec (site mp_b14).
+- REMAP1, filled from the MT's RM1.
+- The scene table moved to SCNBUF (1500h, 320 B). scn_check's key is camxw + camyw (site mp_scy).
+- Map 2's swap runs:
+  - BLANK: the scene, the direct entries, fit bank 1 and the HUD top in bank 2;
+  - MID: fit bank 2;
+  - LOW: map 1's;
+  - CAR and LT: empty.
+- The HUD's top group in bank 2 (MT HUDPB, HUDRM; hc_rm).
+- T10's pv 3 slots.
+- EBD/EBF in map 2's set.
+- tools/v9k/m2k (hooks and colour checks).
+
+**Verified (V):**
+- **V [M2K]:** round 2's clear on the FS-A1GT, 72 dumps:
+  - RoboCop, the thugs and the bank-1 types each show in their own bank.
+  - 1,413 of 178,529 character pixels differ. All of them are bank-1 characters on lines 183-211, where LOW's bottom-HUD colours are in bank 1.
+- **V [M2K]:** every band's bank 0 is L5c's scene by camxw + camyw.
+- **V [M2K]:** the cuts at s 512, 768 and 1144:
+  - every frame shows one scene in all its bands;
+  - the blank's runs end 14.8 to 30.2 lines before line 0.
+- **V [M2K]:** the window pixels that change colour at the cuts are 12, about 3,300 and about 9,100. MAME changes 0. Layer B is still at map 1's x.
+- **V [M2K]:** the top HUD group is right on lines 0-26. Its pixels below line 27 (TIME's digits) take bank 2's play colours from MID.
+- **V [M2K]:** map 1's sites and logic:
+  - map 1's 38 sites equal the assembled operands;
+  - V9H differs only in 5 MT bytes, at map 1's values;
+  - TLC's logic differs at 0 ticks.
+- **V [M2K]:** map 1's timing moved:
+  - TLC frames 3,041 → 3,048;
+  - TLE has 19 and 18 ticks with logic differing;
+  - KRGF diverges from its 5th PH line.
+- **V [M2K]:** the idle path on both machines, the poison build (only PC AF06h in bank 42), the lints and make test (206 OK, 16 skipped) all pass.
+
+**Inferred (I):**
+- **I [M2K]:** map 1's timing moved because of the cycles the step adds to map 1's paths: pic_rec's cp/jr per piece, hud_put's lookup per cell, hc_rm, the os_p3 detour and scn_check's jr. These must be made zero-cost on map 1, through sites map 1 leaves as they were, before a merge.
+- **I [M2K]:** the bank-1 hit flash was not seen in the clear course. The T10 slots filled with pv 0's show the base colours.
