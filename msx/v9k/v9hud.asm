@@ -474,10 +474,24 @@ hs_blk: ld a,HEAD               ; HL = block blk_k's entry + 1 (the head's bank 
         add hl,de
         ret
 
-hud_put:                        ; A = the bank (0, 1): block blk_k's cell of that bank, its shown pair, at C, B
-        push bc
-        ld (pbank),a
+hud_put:                        ; A = the bank (0, 1): block blk_k's cell of that bank, its shown pair, at C, B. (m2k) Its
+        push bc                 ; palette bank from the MT's HUDPB by group (map 1: 0, 1, 0, 1; map 2's top group: 2, 2)
         ld e,a
+        push de
+        call hs_blk
+        ld a,(hl)               ; its text row (hs_blk: the block's entry): 0-3 the top group
+        pop de
+        cp 4
+        ld a,e
+        jr c,hpb1
+        add a,2
+hpb1:   ld hl,MV_AT+MTO_HUDPB
+        add a,l
+        ld l,a
+        jr nc,hpb2
+        inc h
+hpb2:   ld a,(hl)
+        ld (pbank),a
         ld a,(blk_k)
         ld l,a
         ld h,0
@@ -578,6 +592,7 @@ hc3:    ld hl,CELLBUF
         add a,a
         add a,e
         add a,V9_HUD_SLOT0
+        call hc_rm              ; (m2k)
         call cell_vram
         pop bc
         inc c
@@ -591,6 +606,41 @@ hc3:    ld hl,CELLBUF
         add hl,de
         ld a,(hmask)
         ld (hl),a
+        ret
+
+hc_rm:  push af                  ; (m2k) the MT's HUDRM (map 2): a top block's bank-1 cell (C 1) has its pens 14-15 moved to
+        ld a,(MV_AT+MTO_HUDRM)  ; 2-3, as both its cells show in bank 2 (hud_put; tools/v9k/m2d/mkv9map2.py's runs)
+        or a
+        jr z,hrm9
+        ld a,c
+        or a
+        jr z,hrm9
+        push bc
+        push de
+        push hl
+        call hs_blk
+        ld a,(hl)               ; the block's text row: 0-3 the top group
+        cp 4
+        jr nc,hrm8
+        ld hl,CELLBUF
+        ld b,128
+hrm1:   ld a,(hl)
+        cp 0E0h
+        jr c,hrm2
+        sub 0C0h
+hrm2:   ld c,a
+        and 0Fh
+        cp 0Eh
+        ld a,c
+        jr c,hrm3
+        sub 0Ch
+hrm3:   ld (hl),a
+        inc hl
+        djnz hrm1
+hrm8:   pop hl
+        pop de
+        pop bc
+hrm9:   pop af
         ret
 
 hc_place:                       ; DE = 32 bytes (8 lines of 4) into CELLBUF at place B (0 TL, 1 TR, 2 BL, 3 BR)

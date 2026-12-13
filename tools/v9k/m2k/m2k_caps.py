@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Step m2k: map 2's colours on the V9990 at round 2 (openMSX dumps from tools/v9k/m2k/m2k_hooks.tcl) against what
+each band, character and HUD pixel should show, and beside MAME run m2n.
+
+    m2k_caps.py V9K M2F D2S MAP1 OUT DUMPDIR [--pics NAME...]      (~/.venvs/msxports python)
+
+V9K: build/v9k (map2/window.npz, mame2/m2n/snap); M2F: m2f's folder (fit.npz: map 2's sprite banks 1-3); D2S: d2s's
+runs (bank0.npz: L5c's scene banks); MAP1: the prefix of a dump of map 1's play on the product ROM (its bands give the
+HUD's colours); DUMPDIR: the hooks' folder (m2k_dumps.txt and the dumps). --pics: the dumps to picture (default: the
+cameras', the places past the cuts and the cut frames).
+
+The bands. rg_dump9 writes "band 0" with the palette at the first line interrupt's entry and "band L" with the
+palette at the next interrupt's entry. The blank's runs come from the line interrupt at 227, after the VI that starts
+the capture, so "band 0" holds the palette before them and "band 227" the top band's (lines 0-26). Here the top band
+takes the palette of the band at 212 or later when there is one (checked on MAP1: its top band must hold map 1's top
+HUD colours, bank 0 entries 4-15).
+
+What each pixel should show, by band (entry 0 is never checked):
+- bank 0, every band: L5c's scene bank (banks_c) at the dump's course s = camxw + camyw - 548 (cuts 512, 768, 1144);
+- banks 1-3: m2f's fit banks, except the HUD's entries: the top band's bank 2 entries 2-15 (map 2's top group, both
+  parts: entries 4-15 map 1's top band bank 0 4-15, entries 2-3 map 1's bank 1 14-15) and the bottom band's (183-211)
+  bank 1 entries 3-15 (map 1's bottom band bank 1 3-15, as on map 1);
+- a character's sprite pixel (sprite table entries from hud_n on): the fit bank's colour of its pen, whatever the band;
+- a HUD sprite pixel (entries before hud_n, .v9vars): what map 1 shows on that line for the same glyph pen (map 1's
+  line palette; map 2's top group in bank 2: pens 4-15 as map 1's bank 0, pens 2-3 as map 1's bank 1 14-15).
+Printed and in OUT/m2k_caps.json: per dump the bands' entries differing, the character and HUD pixels differing (by
+band and bank), the sprite banks, the characters' types (the hooks' slots); per cut the frames' scenes (each band's
+bank 0 against the four scenes), the blank's swap's margin before line 0 and the window pixels the cut changes.
+Pictures OUT/m2k_NAME.png: MAME m2n's nearest frame | the V9990's picture | the differences (red: a character's
+pixel, yellow: the HUD's, cyan: the scenery's).
+"""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+import v9990screen as V  # noqa: E402
+
+CUTS = (512, 768, 1144)
+TOP, MID, LOW = 27, 183, 212
+FRONT = {}
+_p1s = V.p1_sprites
+
+
+def _tap(d, pal, window, y, line, info):
+    FRONT[y] = list(info)
+    _p1s(d, pal, window, y, line, info)
+
+
+V.p1_sprites = _tap
+
+
+def pal64(p):
+    return np.array(p, np.int64).reshape(64, 4)[:, :3] & 0x1F
+
+
+def fixed_bands(d):
+    """The bands for lines 0-211: (first line, 256 numbers), the top band's palette from the band at 212 or later."""
+    late = [b for b in d.bands if b[0] >= LOW]
+    out = [(0, late[0][1] if late else d.bands[0][1])] + [b for b in d.bands if 0 < b[0] < LOW]
+    return sorted(out)
+
+
+def line_pals(bands):
+    out, k = [], 0
+    for y in range(LOW):
+        while k + 1 < len(bands) and bands[k + 1][0] <= y:
+            k += 1
+        out.append(pal64(bands[k][1]))
+    return out
+
+
+def band_of(y):
+    return "top" if y < TOP else ("play" if y < MID else "bottom")
+
+
+def sprite_tags(d):
+    """(y, x) -> (table entry, palette index) of each shown sprite pixel (v9990screen.p1_sprites' rules)."""
+    window = (d.regs[25] & 0x0E) << 14
+    tags = {}
+    for y in range(LOW):
+        info = list(FRONT.get(y, [0] * V.W))
+        visible, index_max = [], V.SPRITES_A_LINE
+        for s in range(125):
+            a = 0x3FE00 + 4 * s
+            if ((y - ((d.v(a) + 1) & 0xFF)) & 0xFF) < 16:
+                if d.v(a + 3) & 0x10:
+                    index_max -= 1
+                else:
+                    visible.append(s)
+                if len(visible) == index_max:
+                    break
+        for s in visible:
+            a = 0x3FE00 + 4 * s
+            attr = d.v(a + 3)
+            level = 2 if not attr & 0x20 else 1
+            sx = d.v(a + 2) + 256 * (attr & 0x03)
+            if sx > 1008:
+                sx -= 1024
+            row = (y - (d.v(a) + 1)) & 0xFF
+            n = d.v(a + 1)
+            pat = window + 128 * ((n & 0xF0) + row) + 8 * (n & 0x0F)
+            bank = (attr >> 2) & 0x30
+            for k in range(8):
+                data = d.v(pat + k)
+                for x, p in ((sx + 2 * k, data >> 4), (sx + 2 * k + 1, data & 0x0F)):
+                    if 0 <= x < V.W and p:
+                        if info[x] < level:
+                            tags[(y, x)] = (s, bank + p)
+                        if V.BACK_MASKS or level == 2:
+                            info[x] = 2
+    return tags
+
+
+def rgb(pic):
+    return np.round(np.array(pic, np.float64) * 255 / 31).astype(np.uint8)
+
+
+def render(d, bands):
+    FRONT.clear()
+    dd = V.Dump(d.vram, d.regs, d.pal, d.info, bands)
+    return np.array(V.render(dd)[0], np.int64)
+
+
+def timing(d):
+    w = d.info.get("timing", "").split()
+    out = {}
+    for i in range(len(w) - 1):
+        try:
+            out[w[i]] = float(w[i + 1]) if not w[i][0].isdigit() and w[i][0] != "-" else out.get(w[i])
+        except ValueError:
+            pass
+    return {k: v for k, v in out.items() if v is not None}
+
+
+def main(argv):
+    v9k, m2f, d2s, map1, out, ddir = (Path(a) for a in argv[1:7])
+    pics = argv[argv.index("--pics") + 1:] if "--pics" in argv else None
+    out.mkdir(parents=True, exist_ok=True)
+    fit = np.load(m2f / "fit.npz")["banks"].astype(np.int64) & 0x1F
+    banks_c = np.load(d2s / "bank0.npz")["banks_c"].astype(np.int64)
+    tab = np.load(v9k / "map2" / "window.npz")["tab_m2n"]
+    snaps = sorted(int(p.stem[1:]) for p in (v9k / "mame2" / "m2n" / "snap").glob("t*.png"))
+    # map 1's HUD colours from its own dump
+    m1 = V.Dump(b"", [0] * 64, [0] * 256, {}, sorted(
+        (int(w[1]), [int(x) for x in w[2:]]) for w in (ln.split() for ln in Path(str(map1) + ".v9bands").read_text()
+                                                       .splitlines()) if w and w[0] == "band"))
+    m1b = fixed_bands(m1)
+    m1top, m1low = pal64(m1b[0][1]), pal64([b for b in m1b if b[0] == MID][0][1])
+    known = [(0, 0, 0), (0, 15, 4), (4, 24, 11), (11, 0, 0), (11, 11, 11), (17, 0, 0), (24, 0, 2), (25, 21, 11),
+             (28, 2, 7), (28, 2, 13), (28, 28, 0), (28, 28, 28)]
+    m1chk = {"map1_bands": [b[0] for b in m1.bands],
+             "top_band_bank0_4_15_is_map1_top_hud": bool((m1top[4:16] == np.array(known)).all()),
+             "band0_bank0_4_15_is_map1_top_hud": bool((pal64(m1.bands[0][1])[4:16] == np.array(known)).all())}
+    print("map 1:", json.dumps(m1chk))
+    hud_top = {32 + p: m1top[p] for p in range(4, 16)}
+    hud_top.update({34: m1top[16 + 14], 35: m1top[16 + 15]})
+    m1lp = line_pals(m1b)
+    m1idx = {32 + p: p for p in range(4, 16)}                  # map 2's top group (bank 2) as map 1's glyph pens
+    m1idx.update({34: 30, 35: 31})
+    lines = [ln.split() for ln in (ddir / "m2k_dumps.txt").read_text().splitlines()]
+    meta = {w[1]: w for w in lines if w[0] == "dump"}
+    names = list(meta)
+    if pics is None:
+        pics = [n for n in names if n.startswith(("cam", "s", "cut"))]
+    res = {"map1": m1chk, "dumps": {}, "cuts": {}}
+    tot = {"char": {}, "hud": {}, "band": {}}
+    for name in names:
+        w = meta[name]
+        f = {w[i]: w[i + 1] for i in range(2, 18, 2)}
+        camxw, camyw, s = int(f["camxw"]), int(f["camyw"]), int(f["s"])
+        key_s = camxw + camyw - 548
+        scene = sum(1 for c in CUTS if key_s >= c)
+        d = V.load(str(ddir / name))
+        bands = fixed_bands(d)
+        lp = line_pals(bands)
+        exp = {}
+        for b0, _ in bands:
+            e = np.concatenate([banks_c[scene], fit[1], fit[2], fit[3]])
+            if b0 < TOP:
+                for i, c in hud_top.items():
+                    e[i] = c
+            if b0 >= MID:
+                e[16 + 3:32] = m1low[16 + 3:32]
+            exp[b0] = e
+        r = {"tick": int(w[3]), "camxw": camxw, "camyw": camyw, "s": key_s, "scene": scene,
+             "types": sorted({t.split(":")[0] for t in w[w.index("slots") + 1:]})}
+        bad = {}
+        for b0, p in bands:
+            dif = [(i // 16, i % 16) for i in range(64) if i % 16 and (pal64(p)[i] != exp[b0][i]).any()]
+            bad[b0] = dif
+            for bk in {x[0] for x in dif}:
+                tot["band"][f"{band_of(b0)} bank {bk}"] = tot["band"].get(f"{band_of(b0)} bank {bk}", 0) + 1
+        r["band_entries_differing"] = {str(k): v for k, v in bad.items() if v}
+        pic = render(d, bands)
+        tags = sprite_tags(d)
+        vars_ = [int(x) for x in (ddir / (name + ".v9vars")).read_text().split()]
+        hud_n = vars_[0x36]
+        cbad, hbad, nchar, nhud, sbanks = {}, {}, 0, 0, {}
+        mask = np.zeros((LOW, V.W), np.int64)
+        for (y, x), (sn, idx) in tags.items():
+            bank, pen = idx // 16, idx % 16
+            shown = lp[y][idx]
+            if sn >= hud_n:
+                nchar += 1
+                sbanks[bank] = sbanks.get(bank, 0) + 1
+                want = banks_c[scene][pen] if bank == 0 else fit[bank][pen]
+                if (shown != want).any():
+                    k = f"{band_of(y)} bank {bank}"
+                    cbad[k] = cbad.get(k, 0) + 1
+                    mask[y, x] = 1
+            else:
+                nhud += 1
+                want = m1lp[y][m1idx.get(idx, idx)] if bank != 2 or idx in m1idx else None
+                if want is None or (shown != want).any():
+                    k = f"{band_of(y)} bank {bank} pen {pen}"
+                    hbad[k] = hbad.get(k, 0) + 1
+                    mask[y, x] = 2
+        for k, v in cbad.items():
+            tot["char"][k] = tot["char"].get(k, 0) + v
+        for k, v in hbad.items():
+            tot["hud"][k] = tot["hud"].get(k, 0) + v
+        r.update({"char_pixels": nchar, "char_pixels_differing": cbad, "char_sprite_pixels_by_bank": sbanks,
+                  "hud_pixels": nhud, "hud_n": hud_n, "hud_pixels_differing": hbad})
+        # the scenery: pixels whose colour differs from the same picture in its expected palettes
+        ebands = [(b0, [v for c in exp[b0] for v in (int(c[0]), int(c[1]), int(c[2]), 0)]) for b0, _ in bands]
+        pe = render(d, ebands)
+        lay = ((pic != pe).any(2)) & (mask == 0)
+        for (y, x) in tags:
+            lay[y, x] = False
+        r["scenery_pixels_differing"] = int(lay.sum())
+        mask[lay] = 3
+        if name.startswith("cut"):
+            sc = {}
+            for b0, p in bands:
+                m = [k for k in range(4) if (pal64(p)[1:16] == banks_c[k][1:16]).all()]
+                sc[str(b0)] = m[0] if m else -1
+            r["bands_scene"] = sc
+            tm = timing(d)
+            hl = {int(tm[k]): k[:-5] for k in tm if k.endswith("_line")}
+            if 227 in hl and 27 in hl:
+                h7, h27 = hl[227], hl[27]
+                r["blank_swap_margin_lines"] = round(tm[h27 + "_at"] - 27 - tm[h7 + "_at"] - tm[h7 + "_swap"], 2)
+            r["timing"] = tm
+            # the pixels the cut changes: the picture with every band's bank 0 the other scenes'
+            ch = {}
+            for k in range(4):
+                if k == scene:
+                    continue
+                ob = [(b0, [v for c in np.concatenate([banks_c[k], pal64(p)[16:]]) for v in (*map(int, c), 0)])
+                      for b0, p in bands]
+                ch[k] = int((render(d, ob) != pic).any(2).sum())
+            r["pixels_changed_with_scene"] = ch
+        res["dumps"][name] = r
+        print(name, json.dumps({k: r[k] for k in r if k not in ("timing",)}))
+        if name in pics:
+            dd = np.abs(tab[:, 4].astype(int) - camxw) + np.abs(tab[:, 5].astype(int) - camyw)
+            mt = int(tab[int(np.argmin(dd)), 1])
+            snap = min(snaps, key=lambda t: abs(t - mt))
+            mrow = tab[np.argmin(np.abs(tab[:, 1].astype(int) - snap))]
+            arc = np.asarray(Image.open(v9k / "mame2" / "m2n" / "snap" / f"t{snap:05d}.png").convert("RGB"))
+            S, gap, head = 2, 24, 40
+            im = Image.new("RGB", (3 * 256 * S + 2 * gap, 240 * S + head), (24, 24, 24))
+            im.paste(Image.fromarray(arc).resize((256 * S, arc.shape[0] * S), Image.NEAREST), (0, head))
+            v9 = rgb(pic)
+            dm = (v9 // 3).astype(np.uint8)
+            for k, c in ((1, (255, 40, 40)), (2, (255, 230, 0)), (3, (0, 230, 230))):
+                dm[mask == k] = c
+            for k, p in ((1, v9), (2, dm)):
+                im.paste(Image.fromarray(p).resize((256 * S, 212 * S), Image.NEAREST), (k * (256 * S + gap), head + 28 * S))
+            dr = ImageDraw.Draw(im)
+            for k, t in enumerate((f"MAME m2n tick {snap}, window x {int(mrow[4])} y {int(mrow[5])}",
+                                   f"V9990 openMSX FS-A1GT, round 2 tick {r['tick']}, camxw {camxw} camyw {camyw}",
+                                   f"differences: red character, yellow HUD, cyan scenery (s {key_s}, scene {scene})")):
+                dr.text((k * (256 * S + gap) + 4, 4), t, fill=(255, 255, 255))
+            im.save(out / f"m2k_{name}.png")
+    res["totals"] = tot
+    (out / "m2k_caps.json").write_text(json.dumps(res, indent=1) + "\n")
+    print("totals", json.dumps(tot))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

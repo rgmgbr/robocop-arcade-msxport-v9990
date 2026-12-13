@@ -1345,9 +1345,13 @@ pr_2:   push bc
         rlca
         rlca
         rlca
-        and 1
+mp_b14:                          ; (m2k) a map's site: map 1 1 (bit 12), map 2 5 (bits 12 and 14: tools/v9k/mkv9game.py
+        and 1                   ; piece_word's T12, map 2's bank-1 pieces)
         add a,2                 ; bank 2, or 3 with bit 12
-        ld d,a
+        cp 6                    ; (m2k) 6: bit 14, bank 1 (map 1's operand 1 never gives it)
+        jr c,pr_bk
+        ld a,1
+pr_bk:  ld d,a
         pop af
         call put_s
         ld a,(sh_8)             ; (the cache's upload mapped another bank: the record's again, only then: K3h)
@@ -1509,6 +1513,17 @@ os_run: push bc
         pop bc
         djnz os_run
         ret
+os_p3:  bit 6,(hl)              ; (m2k) a fourth set (map 2's T10: +$13 8 or 9, its number in the type's bits 1-4; map
+        jr z,os1                ; 1's types: none)
+        add a,a
+        xor (hl)
+        and 01Eh
+        jr nz,os1
+        ld a,c
+        add a,a
+        add a,c
+        ld b,a                  ; pv 3: 3nf
+        jr os1
 os_one: ld a,(ix+0)
         or a
         ret z
@@ -1554,7 +1569,7 @@ mp_hd2:                          ; (m2d) a map's site: v9_mapset writes its oper
         jr os1
 os0:    ld a,(ix+en_pal-en_on)
         cp 12
-        jr nz,os1
+        jr nz,os_p3             ; (m2k) os_p3: a fourth set
         ld b,c
 os1:    ld a,(ix+en_frame-en_on)
         dec a
@@ -1964,6 +1979,7 @@ lt_cnt:                         ; (K3v, the blank of a new picture) the light sh
         inc a
 ltc1:   ld (lt_on),a
         or a
+mp_nbl:                          ; (m2k) a map's site: the blank's counted runs (map 2's own, tools/v9k/m2d/mkv9map2.py)
         ld a,V9_NBLANK
         jr z,ltc2
         add a,V9_NLT_B

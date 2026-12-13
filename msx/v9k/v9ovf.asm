@@ -19,7 +19,8 @@
 ; The datasheet's rules (the ledger, K0): the command's registers written whole with CE 0 (ce_wait) and R#52 last; the
 ; palette runs from R#14 in the blank; the VRAM address whole at each change.
 
-        include "v9k_scenes.inc"   ; (first: the equates below use its numbers; z80asm takes a forward one as 0)
+        include "v9k_sceq.inc"     ; (first: the equates below use its numbers; z80asm takes a forward one as 0). (m2k) Its
+                                   ; equates only: each map's scene table lives in SCNBUF (msx/v9k/v9ram.inc), v9_mapset's copy
 
         include "v9ovf.inc"      ; (m2a) its tables' places and its variables (FAR30 and FAR33 read them too)
 RS_HI:    equ V9_RSY*128/65536    ; the remap slots' VRAM address (A18-16, then bits 15-8)
@@ -30,7 +31,16 @@ SC_R14:   equ (16+SC_DIR0)*4
 
 ; --- the scene of the camera (v9_pic, after cam_regs): a new one's remap tables, its colours for the blank
 scn_check:
-        ld hl,scn_tab+V9_SCN_REC
+        ld hl,(camxw)           ; (m2k) the course's key: map 1 camxw; map 2 camxw + camyw, its course s + 548 (right, the
+mp_scy:                          ; way down, right: tools/v9k/m2k/m2k_map2.py)
+        jr sck0                 ; (m2k) a map's site: map 1 over the y (5), map 2 0
+        ld de,(camyw)
+        add hl,de
+sck0:   ld (scn_key),hl
+        if sck0 - mp_scy - 2 - 5
+        error "msx/v9k/v9ovf.asm: mp_scy's map 1 operand is 5 (tools/v9k/m2d/v9mt.py)"
+        endif
+        ld hl,SCNBUF+V9_SCN_REC
         ld c,0
 mp_nsc:                          ; (m2d) a map's site: v9_mapset writes its operand (tools/v9k/m2d/v9mt.py)
         ld b,V9_NSCN-1
@@ -42,7 +52,7 @@ sk1:    ld a,b
         ld d,(hl)
         dec hl
         push hl
-        ld hl,(camxw)
+        ld hl,(scn_key)
         or a
         sbc hl,de
         pop hl
@@ -68,7 +78,7 @@ sk2:    ld a,(scn_cur)
         add hl,hl
         add hl,hl
         add hl,de               ; x 80
-        ld de,scn_tab
+        ld de,SCNBUF
         add hl,de
         ld (scn_ptr),hl
         ld de,3
@@ -1082,13 +1092,16 @@ owl1:   push bc
         ret
 
 ; --- the tables (copied with the code; filled at a scene change)
-        if $ > MV_AT-1
-        error "msx/v9k/v9ovf.asm: the renderer's code reaches v9_mreq and MV (m2d: below MP_TAB)"
+        if $ > SCNBUF
+        error "msx/v9k/v9ovf.asm: the renderer's code reaches SCNBUF (m2k: then scn_key, m2e's room, REMAP1, MV)"
+        endif
+        if (REMAP1 & 255) | (scn_key+2 > REMAP1) | (REMAP1+256 > MV_AT-1) | (V9_SCN_REC*4 > SCN_MAX)
+        error "msx/v9k/v9ovf.asm: SCNBUF, scn_key and REMAP1 below MV (msx/v9k/v9ram.inc)"
         endif
         ds MP_TAB-$, 0          ; (m2d) v9_mreq, then MV (msx/v9k/v9ram.inc): zeros in the copy, v9_mapset's after
 mp_sites:                       ; (m2d) MP_TAB: each map site's operand (tools/v9k/m2d/v9mt.py, msx/v9k/v9rset.asm
         include "v9mts.inc"     ; mp_patch), then scn_tab's place (v9_mapset copies the map's scene table there)
-        dw scn_tab
+        dw SCNBUF               ; (m2k) every map's scene table there (v9_mapset's copy)
         if (mp_sites != MP_TAB) | ($ != OVL0) | (MP_N != MP_N9) | (MT_LEN != MT_LEN9)
         error "msx/v9k/v9ovf.asm: MP_TAB is not MP_N9 + 1 words below OVL0, or v9ram.inc's MP_N9 / MT_LEN9 are not v9mt.py's"
         endif

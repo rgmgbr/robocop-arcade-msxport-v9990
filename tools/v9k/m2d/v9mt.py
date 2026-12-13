@@ -29,8 +29,13 @@ SWRAM = 0x3A80                  # msx/v9k/v9ram.inc
 FIELDS = [("MAGIC", 0, 2), ("MAP", 2, 1), ("HLEN", 3, 3), ("NCBLOB", 6, 1), ("FA_B", 7, 1), ("BA_B", 8, 1),
           ("FA_N", 9, 2), ("BA_N", 11, 2), ("PAL", 13, 2), ("SW_BLANK", 15, 2), ("SW_LEN", 17, 2), ("NSTORE", 19, 2),
           ("STK_B", 21, 1), ("SCN_B", 22, 1), ("SCN_OFF", 23, 2), ("SCN_LEN", 25, 2), ("SCROLL_Y", 27, 2),
-          ("SCROLL_YB", 29, 2), ("R13", 31, 1), ("PACK", 32, 1), ("PAD", 33, 15)]
+          ("SCROLL_YB", 29, 2), ("R13", 31, 1), ("PACK", 32, 1), ("PAD", 33, 4),
+          # (m2k) the HUD's palette bank of each group's two cells (top 0, 1, bottom 0, 1: msx/v9k/v9hud.asm hud_put),
+          # its top group's pen move (hc_rm), and RM1 (REMAP1's 16 entries, v9_mapset), past the sites
+          ("HUDPB", 37, 4), ("HUDRM", 41, 1), ("PAD2", 42, 6), ("RM1", 112, 16)]
 MTO_SITE = 48
+MTO_SITE_END = 112              # (m2k) the sites' values end below RM1
+SCN_MAX = 320                   # (m2k) page 0's SCNBUF (msx/v9k/v9ram.inc)
 
 # the sites: label (page 0), kind (0 byte, 1 byte + the head's bank, 2 byte + the patterns' bank, 3 word), value
 SITES = [
@@ -69,6 +74,9 @@ SITES = [
     ("mp_nsc", 0, lambda E: E["V9_NSCN"] - 1),
     ("mp_dir", 3, lambda E: SWRAM + E["V9_SW_DIRD"] - E["V9_SW_BLANK"]),
     ("mp_cof", 3, lambda E: 0x8000 + E.get("V9_COFF", 0)),  # (m2g) the window's first entry in a column (map 1: 0)
+    ("mp_b14", 0, lambda E: E.get("V9_PWMASK", 1)),        # (m2k) pic_rec: map 2's bit 14 (bank 1) with bit 12
+    ("mp_scy", 0, lambda E: E.get("V9_SCY", 5)),           # (m2k) scn_check: map 1 jumps over camyw (5), map 2 0
+    ("mp_nbl", 0, lambda E: E["V9_NBLANK"]),               # (m2k) lt_cnt: the blank's counted runs
 ]
 
 
@@ -121,7 +129,7 @@ def build_mt(game, mapn):
     assert len(head) > BANK and not any(head[MT_AT:MT_AT + MT_LEN]), f"{game}: the head's bank 0 tail is not free"
     hlen = len(head)
     scn = scn_bytes(game / "v9k_scenes.inc")
-    assert len(scn) == 80 * E["V9_NSCN"], f"{game}: scn_tab {len(scn)} B for {E['V9_NSCN']} scenes"
+    assert len(scn) == 80 * E["V9_NSCN"] and len(scn) <= SCN_MAX, f"{game}: scn_tab {len(scn)} B for {E['V9_NSCN']} scenes"
     if hlen // BANK != (hlen + len(scn) - 1) // BANK:
         head += bytes((-hlen) % BANK)
     scn_at = len(head)
@@ -143,6 +151,11 @@ def build_mt(game, mapn):
     put("SCN_LEN", len(scn))
     put("R13", E.get("V9_R13", 1))
     put("PACK", E.get("V9_PACK", 0))
+    for i, v in enumerate(E.get(k, d) for k, d in (("V9_HPB0", 0), ("V9_HPB1", 1), ("V9_HPB2", 0), ("V9_HPB3", 1))):
+        mt[37 + i] = v
+    put("HUDRM", E.get("V9_HUDRM", 0))
+    for i in range(16):
+        mt[112 + i] = E.get(f"V9_RM1_{i}", 0)
     assert E["V9_GLYPH"] - E["V9_SW_BLANK"] <= 0x3C00 - SWRAM, "the swap runs pass SWRAM"
     desc, at = [], MTO_SITE
     for label, kind, f in SITES:
@@ -152,7 +165,7 @@ def build_mt(game, mapn):
         mt[at:at + n] = v.to_bytes(n, "little")
         desc.append((label, kind, at))
         at += n
-    assert at <= MT_LEN, f"the MT takes {at} B"
+    assert at <= MTO_SITE_END, f"the MT's sites take {at} B (RM1 from {MTO_SITE_END})"
     head[MT_AT:MT_AT + MT_LEN] = mt
     (game / "v9h.bin").write_bytes(bytes(head))
     return E, desc, at, len(scn), scn_at, len(head)

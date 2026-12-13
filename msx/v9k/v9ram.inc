@@ -142,7 +142,8 @@ HEAD:      equ V9H_BANK         ; map 1's head: the shared tables' (the HUD's bl
 ; their operands, then scn_tab's place) just below OVL0 (1BB0h), and below them MV: the MT of the map loaded (MT_LEN9
 ; bytes, from the head's bank 0 at MT_AT), then v9_mreq below it. Their room is page 0's free room past the code.
 ZX_RAM:    equ HSAT-192         ; (m2g) msx/v9k/v9unz.asm's zx_v9 in a set-up (in the overlay lists' room: 192 bytes)
-MP_N9:     equ 35               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof)
+MP_N9:     equ 38               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof; m2k: mp_b14,
+                                ; mp_scy, mp_nbl)
 MT_LEN9:   equ 128              ; its MT_LEN
 MP_TAB:    equ 1BB0h-2*(MP_N9+1)
 MV_AT:     equ MP_TAB-MT_LEN9
@@ -152,3 +153,11 @@ v9_hbank:  equ MV_AT+33         ; its head's first bank (MTO_PAD, free in the MT
 v9_pbank:  equ MV_AT+34         ; its patterns' first bank
 v9_hstk:   equ MV_AT+35         ; its head's bank + the keys' (MTO_STK_B)
 v9_stmap:  equ MV_AT+36         ; the map whose keys the store holds (0: none)
+; (m2k) page 0's room past the code (its scn_tab, map 1's 240 B, left the code: every map's scene table is copied to
+; SCNBUF by v9_mapset): SCNBUF (4 scenes of V9_SCN_REC), scn_key, then free (m2e's column queue: 1642h-18FFh, 702 B),
+; REMAP1 (bank 1's pixel pairs in layer A's entries: map 2's bank-1 sprites on path (b), filled by v9_mapset from the
+; MT's RM1), then free up to v9_mreq. msx/v9k/v9ovf.asm checks the order.
+SCNBUF:    equ 1500h            ; (m2k) SCN_MAX: the map's scene table (msx/v9k/v9ovf.asm's format)
+SCN_MAX:   equ 320
+scn_key:   equ SCNBUF+SCN_MAX   ; (m2k) word: scn_check's course key (camxw, or camxw + camyw)
+REMAP1:    equ 1900h            ; (m2k) 256

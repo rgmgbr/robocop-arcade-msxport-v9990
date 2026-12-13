@@ -397,7 +397,9 @@ ov_ent:                         ; IX -> an entry: its cell in layer A's colours 
         rlca
         and 3
         sub 2
-        add a,REMAP2/256
+        jr nc,ove_r             ; (m2k) bank 1 (map 2's bank-1 sprites; m2f 2.6's way (1)): REMAP1
+        ld a,REMAP1/256-REMAP2/256
+ove_r:  add a,REMAP2/256
         ld (rmph),a
         call r0_cewait            ; (it takes DE: first)
         ld a,RS_HI

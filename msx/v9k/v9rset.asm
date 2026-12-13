@@ -101,6 +101,16 @@ mp_set:                         ; A = a map: A = the map whose set it shows (1 o
 mps1:   ld a,1
         ret
 
+mpr_n:  and 0Fh                 ; (m2k) A = the MT's RM1(A mod 16)
+        ld hl,MV_AT+MTO_RM1
+        add a,l
+        ld l,a
+        jr nc,mpr_n1
+        inc h
+mpr_n1: ld a,(hl)
+        and 0Fh
+        ret
+
 v9_mapset:
         call mp_set
         ld c,a                  ; C = the map
@@ -153,7 +163,7 @@ v9_mapset:
         ld de,SWRAM
         ld bc,(MV_AT+MTO_SW_LEN)
         ldir
-        ld a,(MV_AT+MTO_SCN_B)  ; the scene table into scn_tab (page 0's, map 1's size: v9mt.py checks)
+        ld a,(MV_AT+MTO_SCN_B)  ; the scene table into SCNBUF (m2k: page 0's, SCN_MAX: v9mt.py checks)
         ld hl,v9_hbank
         add a,(hl)
         call map8
@@ -161,6 +171,24 @@ v9_mapset:
         ld de,(MP_TAB+2*MP_N9)
         ld bc,(MV_AT+MTO_SCN_LEN)
         ldir
+        ld de,REMAP1            ; (m2k) REMAP1(v) = RM1(v / 16) x 16 + RM1(v mod 16) (msx/v9k/v9ovf.asm ov_tab16's rule): map 2's
+mrr1:   ld a,e                  ; bank-1 sprites on path (b), into layer A's entries the map's scenes share (the MT's RM1)
+        rrca
+        rrca
+        rrca
+        rrca
+        call mpr_n
+        rlca
+        rlca
+        rlca
+        rlca
+        ld b,a
+        ld a,e
+        call mpr_n
+        or b
+        ld (de),a
+        inc e
+        jr nz,mrr1
         pop bc
         pop hl
         push bc
