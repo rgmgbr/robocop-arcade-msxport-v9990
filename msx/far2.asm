@@ -141,7 +141,11 @@ ecl_ev:
 ecl_s:
         cp 0FFh
         jr z,ecl_end
+        if V9K                  ; (m2r5) the sound, and with the jingle $3B the V9990's STAGE CLEAR (ecl_v9, at this bank's
+        call ecl_v9             ; end: the same 3 bytes here, so that nothing run before ED_PH 3 moves)
+        else
         call sfx
+        endif
 ecl_n:
         ld hl,clr_ev
         inc (hl)
@@ -1004,4 +1008,16 @@ cs_px:  ld a,c
 ; --- restart's clear: msx/rsclr_far.asm (TB134b: FAR29's in M6_ON 1 builds, msx/far29.asm j29_rs, for FAR2's room)
         if 1-M6_ON
         include "rsclr_far.asm"
+        endif
+
+        if V9K                  ; (m2r5, 2026-12-13) STAGE CLEAR on the V9990 (msx/v9k/v9text.asm sc_arm, FAR34)
+ecl_v9:                         ; (x_ed_clr's events, ED_PH 3 on) A = an event's sound: sfx, then with the jingle $3B (the
+        push af                 ; arcade's end state 3, $9A50: text $D and $3B at once) STAGE CLEAR armed on the V9990
+        call sfx
+        pop af
+        cp 03Bh
+        ret nz
+        ld a,FAR34_BANK
+        ld hl,FAR_AT+24
+        jp fx_far
         endif

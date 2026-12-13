@@ -43,6 +43,7 @@ fl_go:                          ; a round's end, FL_CLEAR (interrupts on, the V9
         ld a,(flow)             ; (m2r2) map 2's game over (fl_pic's FL_M2OV): m2_over, then the record as before
         cp FL_M2OV
         jp z,m2_over
+        call sc_off             ; (m2r5) v9_pic's HUD call back (STAGE CLEAR's sprites stay in the picture the closing shuts)
         ld a,(st_map)           ; (m2r2) map 2's end: its shutters off, its own closing (m2_eclose: its columns and its
         dec a                   ; black)
         jr z,flg_e1
@@ -52,7 +53,8 @@ fl_go:                          ; a round's end, FL_CLEAR (interrupts on, the V9
 flg_e1: ld a,FAR30_BANK         ; the closing shutter with its $30 (v9b_eclose: map 1's, as before)
         ld hl,FAR_AT+42
         call fx_far
-flg_e2: di                      ; the V9990's interrupts off, its flags cleared (x_flow_go's before restart), no line's
+flg_e2: call sc_rest             ; (m2r5) STAGE CLEAR's colours back (the display black)
+        di                      ; the V9990's interrupts off, its flags cleared (x_flow_go's before restart), no line's
         ld a,9                  ; work, no picture
         out (V9_SEL),a
         xor a
@@ -79,7 +81,7 @@ flg_e2: di                      ; the V9990's interrupts off, its flags cleared 
         dec a
         jr z,flg0
         call fl_tset            ; map 2's end: its clear text (MAME's r4n; "ROBOCOP upholds the law.", BONUS 20000) and
-        ld c,5                  ; its points, then the front (docs/V9990_MAP2_PLAN.md T4; RTX_MODE 0: restart as before)
+        ld c,5                  ; its points, then the front (docs/V9990_MAP2_PLAN.md T4), through the name entry after a
         call fl_wait
         ld c,0
         call fl_text
@@ -2003,3 +2005,432 @@ m2pw4:  pop bc
         ret
 m2_rdyc: db 4,24,11, 0,15,4      ; READY?'s green and edge (msx/v9k/v9boot.asm vo_rdy's)
 m2_zero: ds 48,0                 ; bank 0 black (the game over)
+
+; --- (m2r5, 2026-12-13) STAGE CLEAR on maps 1 and 2, as the arcade's: its end states' text $D with the jingle $3B (state
+; 3, $9A50: docs/ARCADE_ANALYSIS.md), row 15, columns 11-21, palette 0 (green, edge, black shadow), over the play until the
+; closing's rows cover it (MAME: m2n's text layer from t02200, the jingle at 2193; endfx's map 1 over the TV sign).
+; - msx/far2.asm x_ed_clr (the clear's events from the silence after ED-209's death on map 1, after the van's end on map
+;   2: ED_PH 3 on) calls sc_arm with its jingle $3B (ecl_tab's event 3, ecl_v9): v9_pic's HUD call (V9P_HUDC, page 0) to
+;   sc_hud. The MSX2 edition's STAGE CLEAR (msx/weapons.asm x_w_hud into h_row) never runs in this build: msx/frame.asm's
+;   V9K picture has no hud_update. Before ED_PH 3 nothing of this runs: map 1's code and RAM are the product's to
+;   ED-209's death.
+; - sc_hud: the map's own HUD (FAR30's v9h_hud on map 1, m2_hud on map 2), then, from the jingle on (clr_ev 4: ecl_tab's
+;   event 3 sent), six sprites at x 88-183, line SC_Y, in front of the play's (right after the
+;   HUD's, counted on their lines as the HUD's). Their cells are the letters of tools/v9k/m2r5/mksclr.py (the arcade's
+;   text ROMs: build/v9k/game/sclr.inc), in the part-1 slots of the shown pairs of the HUD's blocks SC_B0 to SC_B0+5 (row
+;   2-3's HI and score columns 12-21, rows 4-5's TIME: part 0 only, so their part-1 cells never show; m2_hud's partners
+;   are blocks 1 and 2). A block that flips (hud_cells: its new pair, part 1 zeros) gets its cell again in its new pair
+;   before the picture that shows it (m2_hud's rule): never a shown slot.
+; - The colours: the arcade's green, edge and black (5 bits, READY?'s vo_rdy) in three entries of a sprite bank that no
+;   character shows at the clear (sc_pens by map, measured: tools/v9k/m2r5/sclr_lines.py), written at the first picture
+;   (no pixel shows them: K0's rule) and put back from the map's palette after the closing (sc_rest, the display black).
+; - fl_go (the closing's start) puts the HUD call back (sc_off); the closing (FAR30's v9b_eclose, m2_eclose) closes
+;   STAGE CLEAR's sprites with the picture, as any shown sprite.
+        include "sclr.inc"      ; (SC_CELLS, SC_TEXT_X, SC_TEXT_Y: tools/v9k/m2r5/mksclr.py)
+SC_B0:     equ 3                ; the first of the six blocks whose part-1 slots hold the cells
+SC_Y:      equ SC_TEXT_Y        ; the sprites' first line (the cells' rows 0-7: the arcade's lines 120-127)
+sc_pens:   db 3, 7, 8, 15       ; map 1: sprite bank 3, pens 7, 8, 15 for green, edge, shadow (entries 55, 56, 63)
+           db 1, 5, 13, 14      ; map 2: sprite bank 1 (the effects, the hostage, the bikes, the chainsaw thug), pens 5,
+                                ; 13, 14 (entries 21, 29, 30): from the van's death on only the fire's 11 and 15 show
+sc_rgb:    db 4,24,11, 0,15,4, 0,0,0   ; the arcade's green (34, 195, 90), edge (0, 123, 34) and black, 5 bits (vo_rdy's)
+
+sc_arm:                         ; (msx/far2.asm ecl_v9: x_ed_clr's jingle $3B) v9_pic's HUD call to sc_hud, once
+        ld a,(st_map)           ; (maps 1 and 2)
+        dec a
+        cp 2
+        ret nc
+        ld a,i                  ; (page 0 on its RAM meanwhile, the interrupts off: fl_hook's)
+        push af
+        di
+        in a,(0A8h)
+        push af
+        or 3
+        out (0A8h),a
+        ld a,(V9P_HUDC+1)       ; map 1's (FAR30's v9h_hud) or map 2's (FAR34's m2_hud): to sc_hud; armed: left
+        ld hl,(V9P_HUDC+3)
+        ld de,FAR_AT+15
+        cp FAR30_BANK
+        jr z,sqa1
+        cp FAR34_BANK
+        jp nz,flh9
+        ld de,FAR_AT+21
+sqa1:   or a
+        sbc hl,de
+        jp nz,flh9
+        ld a,FAR34_BANK
+        ld (V9P_HUDC+1),a
+        ld hl,FAR_AT+27
+        ld (V9P_HUDC+3),hl
+        ld a,1
+        ld (SC_ST),a
+        xor a
+        ld (SC_PH),a
+        jp flh9
+
+sc_off:                         ; (fl_go, the closing's start) the HUD call back: map 1's, or map 2's m2_hud (fl_unhk's after)
+        ld a,i
+        push af
+        di
+        in a,(0A8h)
+        push af
+        or 3
+        out (0A8h),a
+        ld a,(V9P_HUDC+1)
+        cp FAR34_BANK
+        jp nz,flh9
+        ld hl,(V9P_HUDC+3)
+        ld de,FAR_AT+27
+        or a
+        sbc hl,de
+        jp nz,flh9
+        ld hl,FAR_AT+21
+        ld a,(st_map)
+        dec a
+        ld a,FAR34_BANK
+        jr nz,sqo1
+        ld hl,FAR_AT+15
+        ld a,FAR30_BANK
+sqo1:   ld (V9P_HUDC+1),a
+        ld (V9P_HUDC+3),hl
+        jp flh9
+
+sc_rest:                        ; (fl_go, after the closing: the display black) STAGE CLEAR's entries back from the map's
+        ld a,(SC_ST)            ; palette, STAGE CLEAR off
+        cp 2
+        ld a,0
+        ld (SC_ST),a
+        ret nz
+        call sc_map
+        ld a,(sh_8)
+        push af
+        ld a,(v9_hbank)
+        call map8
+        ld b,3
+sqr1:   push bc
+        ld a,b
+        call sc_ent
+        ld b,3
+        call fl_pals
+        pop bc
+        djnz sqr1
+        pop af
+        jp map8
+
+sc_swp:                         ; the blank's runs (SWRAM: their count, then each R#14, 3n, the bytes: msx/v9k/v9view.asm
+        ld hl,SWRAM             ; hud_blank's swap at every VBL; map 2's cover bank 1's entries) take STAGE CLEAR's
+        ld b,(hl)               ; colours where they cover its entries (map 1's entries are in none). After the clear the
+        inc hl                  ; entry or the front comes, whose round start copies the runs again (v9_mapset)
+sqw1:   ld a,b
+        or a
+        ret z
+        push bc
+        ld a,(hl)
+        inc hl
+        rrca
+        rrca
+        and 03Fh
+        ld c,a                  ; C = the run's first entry
+        ld a,(hl)
+        inc hl
+        ld (SC_T),a             ; its bytes (3n)
+        ld b,3
+sqw2:   push bc
+        push hl
+        ld a,b
+        call sc_ent
+        sub c
+        jr c,sqw3               ; below the run
+        ld e,a
+        add a,a
+        add a,e
+        ld e,a                  ; 3 (the entry - the first)
+        ld a,(SC_T)
+        dec a
+        cp e
+        jr c,sqw3               ; past the run
+        ld d,0
+        add hl,de
+        ex de,hl                ; DE -> the entry's bytes in the run
+        ld a,b                  ; HL = sc_rgb + 3 (B - 1)
+        dec a
+        ld l,a
+        add a,a
+        add a,l
+        ld l,a
+        ld h,0
+        ld bc,sc_rgb
+        add hl,bc
+        ld bc,3
+        ldir
+sqw3:   pop hl
+        pop bc
+        djnz sqw2
+        ld a,(SC_T)
+        ld e,a
+        ld d,0
+        add hl,de               ; the next run
+        pop bc
+        dec b
+        jr sqw1
+
+sc_map:                         ; IX -> the map's pens (sc_pens)
+        ld ix,sc_pens
+        ld a,(st_map)
+        dec a
+        ret z
+        ld ix,sc_pens+4
+        ret
+sc_ent:                         ; A = 1, 2, 3 (green, edge, shadow): A = its entry (16 x the bank + the pen); IX kept
+        push ix
+        ld e,a
+        ld d,0
+        add ix,de
+        ld a,(ix+0)
+        pop ix
+        ld e,a
+        ld a,(ix+0)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,e
+        ret
+
+sc_hud:                         ; (v9_pic's HUD call, FAR_AT+27, armed by sc_arm) the map's HUD, then STAGE CLEAR
+        ld a,(st_map)
+        dec a
+        jr nz,sqh0
+        ld a,FAR30_BANK
+        ld hl,FAR_AT+15
+        call fx_far
+        jr sqh1
+sqh0:   call m2_hud
+sqh1:   ld a,(SC_ST)
+        or a
+        ret z
+        ld a,(clr_ev)           ; (the jingle $3B sent: x_ed_clr's events 0-3 done)
+        cp 4
+        ret c
+        call sc_map
+        ld a,(SC_ST)
+        cp 2
+        jr z,sqh4
+        ld a,2                  ; the first picture: the colours, the six cells
+        ld (SC_ST),a
+        ld b,3
+sqh2:   push bc
+        ld a,b
+        call sc_ent
+        ld c,b                  ; HL = sc_rgb + 3 (B - 1)
+        dec c
+        ld b,0
+        ld l,c
+        ld h,b
+        add hl,hl
+        add hl,bc
+        ld bc,sc_rgb
+        add hl,bc
+        ld b,3
+        call fl_paln
+        pop bc
+        djnz sqh2
+        call sc_swp
+        ld hl,SC_CELLS
+        ld c,0
+sqh3:   push bc
+        call sc_cell
+        pop bc
+        inc c
+        ld a,c
+        cp 6
+        jr c,sqh3
+        jr sqh6
+sqh4:   ld hl,SC_CELLS          ; a later picture: a block flipped since its cell went in gets it in its new pair
+        ld c,0
+sqh5:   push bc
+        push hl
+        ld a,(SC_PH)
+        ld b,c
+        inc b
+sqh5a:  rrca
+        djnz sqh5a
+        ld a,0
+        rla
+        ld hl,HUDP+SC_B0        ; (z80asm takes "low" and "high" for IX's halves: no such operators here)
+        ld e,c
+        ld d,0
+        add hl,de
+        ld e,a
+        ld a,(hl)
+        and 1
+        cp e
+        pop hl
+        push hl
+        call nz,sc_cell
+        pop hl
+        ld de,48
+        add hl,de
+        pop bc
+        inc c
+        ld a,c
+        cp 6
+        jr c,sqh5
+sqh6:   ld hl,HUDP+SC_B0+5      ; SC_PH: the six blocks' phases now
+        ld b,6
+        ld c,0
+sqh6a:  ld a,(hl)
+        rra
+        rl c
+        dec hl
+        djnz sqh6a
+        ld a,c
+        ld (SC_PH),a
+        ld c,0                  ; the six sprites
+sqh7:   ld a,(nsat)
+        cp 125
+        ret nc
+        push bc
+        ld a,c
+        add a,SC_B0
+        ld (blk_k),a            ; (put_raw2's group on map 2: the top one)
+        ld c,a
+        call m2h_slot           ; A = the slot (B, HL lost)
+        ld e,a
+        ld a,(ix+0)
+        ld (pbank),a
+        pop bc
+        push bc
+        ld a,c
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,SC_TEXT_X
+        ld c,a
+        ld b,0
+        ld a,e
+        ld de,SC_Y
+        call r0_putraw
+        ld a,(nsat)             ; byte 3's bank as sc_pens has it (map 2's put_raw2 maps the bank through the MT's
+        dec a                   ; HUDPB, banks 2 and 0 only)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF+3
+        add hl,de
+        ld a,(ix+0)
+        rrca
+        rrca
+        ld e,a
+        ld a,(hl)
+        and 03Fh
+        or e
+        ld (hl),a
+        pop bc
+        inc c
+        ld a,c
+        cp 6
+        jr c,sqh7
+        ret
+
+sc_cell:                        ; C = cell c, HL -> its 48 bytes, IX -> the map's pens: into block SC_B0 + c's part-1 slot of
+        push hl                 ; its shown pair (rows 0-7 its letters, 8-15 zeros); HL past its bytes after
+        ld a,c
+        add a,SC_B0
+        ld c,a
+        call m2h_slot           ; A = the slot (B, HL lost): 3:DE = 30000h + 2048 (slot / 16) + 8 (slot mod 16)
+        ld e,a
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld e,c
+        pop hl
+        ld b,16
+sqc1:   push bc
+        push de
+        ld a,3
+        call m2_wadr
+        pop de
+        pop bc
+        push bc
+        push de
+        ld a,b
+        cp 9
+        jr c,sqc2
+        ld b,(hl)               ; the left 8 pixels: the green's, the edge's and the shadow's masks' high bytes
+        inc hl
+        inc hl
+        ld c,(hl)
+        inc hl
+        inc hl
+        ld d,(hl)
+        dec hl
+        dec hl
+        dec hl
+        call sc_8px
+        ld b,(hl)               ; the right 8: their low bytes
+        inc hl
+        inc hl
+        ld c,(hl)
+        inc hl
+        inc hl
+        ld d,(hl)
+        inc hl
+        call sc_8px
+        jr sqc3
+sqc2:   ld b,8
+        xor a
+sqc2a:  out (V9_VRAM),a
+        djnz sqc2a
+sqc3:   pop de
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,sqc4
+        inc d
+sqc4:   pop bc
+        djnz sqc1
+        ret
+sc_8px:                         ; B, C, D: 8 pixels' green, edge and shadow bits (bit 7 the left): 4 bytes out, 2 a byte
+        push hl
+        ld e,4
+sq8a:   call sc_px
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        call sc_px
+        or l
+        out (V9_VRAM),a
+        dec e
+        jr nz,sq8a
+        pop hl
+        ret
+sc_px:  xor a                   ; the next pixel's pen (the map's: IX+1 green, IX+2 edge, IX+3 shadow), or 0
+        sla d
+        jr nc,sqp1
+        ld a,(ix+3)
+sqp1:   sla c
+        jr nc,sqp2
+        ld a,(ix+2)
+sqp2:   sla b
+        ret nc
+        ld a,(ix+1)
+        ret
+        if (SC_B0 + 5 >= V9_NBTOP) | (SC_B0 <= M2H_PB) | (SC_TEXT_X + 80 > 255)
+        error "msx/v9k/v9text.asm: STAGE CLEAR's blocks are top blocks past m2_hud's partners, its x within 8 bits"
+        endif

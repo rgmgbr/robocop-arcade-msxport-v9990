@@ -2,7 +2,8 @@
 ; m2j, m2t), in the V9K build only (the Makefile's V9K --far list).
 ; (m2r, 2026-12-13) FAR_AT+3: a round's end (msx/far2.asm x_flow_go's V9K block): map 1's clear into round 2 as the
 ; arcade (docs/ARCADE_ANALYSIS.md, MAME's frames 5439-5681), msx/v9k/v9text.asm; FAR_AT+6: a text's frame (msx/rtext.asm
-; rt_vbl). (m2r2, 2026-12-13) FAR_AT+9-18: map 2's shutters (msx/v9k/v9text.asm's end).
+; rt_vbl). (m2r2, 2026-12-13) FAR_AT+9-18: map 2's shutters (msx/v9k/v9text.asm's end). (m2r5, 2026-12-13) FAR_AT+24-27:
+; STAGE CLEAR on maps 1 and 2 (msx/v9k/v9text.asm's end).
 
         include "main_labels.inc"
         include "v9k.inc"       ; (m2r) the renderer's equates (v9ram.inc's checks)
@@ -20,6 +21,8 @@
         jp fl_d4i               ; FAR_AT+18 (m2r2: msx/rtext.asm x_rt_intro in D4 builds: round 2's intro as by play)
         jp m2_hud               ; FAR_AT+21 (m2r4: v9_pic's HUD call on map 2, fl_hook's patch: FAR30's v9h_hud, then
                                 ; the score's and HI's digits past the head's blocks)
+        jp sc_arm               ; FAR_AT+24 (m2r5: msx/far2.asm ecl_v9, x_ed_clr's jingle: v9_pic's HUD call to sc_hud)
+        jp sc_hud               ; FAR_AT+27 (m2r5: v9_pic's HUD call from the clear on: the map's HUD, then STAGE CLEAR)
 fl_none:
         ret
 
