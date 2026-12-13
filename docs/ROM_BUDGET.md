@@ -402,3 +402,18 @@ were never changed.
   (+620: vn_flist, vn_sort, the door's vn_dstep, b7). Page 0: unchanged (9 B left before M2OS). FAR30 and FAR34: not
   touched (m2r4's).
 - 255 of 256 banks still hold data. zcost against main's e7769e56: 0 bytes outside the classes.
+
+## Measured: V9990 edition, m2r5, STAGE CLEAR on maps 1 and 2, the change's closing (2026-12-13)
+
+- **FAR34 (bank 60):** 4,643 B, 3,549 B free (+969 B from main's 3,674 B):
+  - STAGE CLEAR's code: sc_arm, sc_off, sc_rest, sc_hud, sc_cell, sc_swp, and the two entries FAR_AT+24 and +27;
+  - its data: the six cells' masks, 288 B (tools/v9k/m2r5/mksclr.py, build/v9k/game/sclr.inc), the pens by map and the
+    three colours, 17 B;
+  - m2_rec, map 2's end into m2_over's record tail: 0 B (a label, and a jump for a jump).
+- **FAR2 (bank 28):** 7,277 B, 915 B free (+32 B from 7,245 B). ecl_v9 at the bank's end, after every older byte:
+  the sound, then STAGE CLEAR's arming with the jingle, and map 1's closing set-up (ECL_V9S, 25 VBLs) taken from
+  the wait before the shutter's event. x_ed_clr's call keeps its 3 bytes (its operand changes).
+- **RAM:** SC_ST, SC_PH and SC_T at 3CA0h-3CA2h (msx/v9k/v9ram.inc; 3CA3h stays free). No VRAM area: the cells go
+  into the part-1 slots of HUD blocks 3-8, which no map shows.
+- Bank 248 (V9C7's last) keeps its 449 B. 255 of 256 banks still hold data. No far bank is over 8,192 B: the largest
+  is FAR30, unchanged, at 8,185 B.
