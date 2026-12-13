@@ -71,7 +71,13 @@ rt_done:
 
 x_rt_intro:                     ; (msx/gameinit_far.asm, the next round: after isr_install, page 0 black, no
         if V9K                  ; (m2r) none here: round 2's intro is typed by msx/v9k/v9flow.asm before the restart
-        ret                     ; into it (D4's start and the labs' none): the V9958 quiet
+        if D4_ON                ; into it (the labs' none): the V9958 quiet. (m2r2) D4's start at round 2: its intro
+        ld a,FAR34_BANK         ; as by play there (msx/v9k/v9text.asm fl_d4i)
+        ld hl,FAR_AT+18
+        jp fx_far
+        else
+        ret
+        endif
         else
         ld a,(sh_8)             ; READY? yet) its intro typed on the map's palette with RT_W white (PAL_RAM:
         ld (rt_8000),a          ; the map's grades, or stage 1's copied there; msx/far4.asm x_tx_off puts the

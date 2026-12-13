@@ -29,16 +29,29 @@ RTX_KEY:   equ RTXRAM+23        ; 2: the store's next key
 RTX_END:   equ RTXRAM+25        ; 2: the keys' end
 RTX_JSV:   equ RTXRAM+27        ; 2: r0_stload's jump, kept while v9_mapset runs
 RTX_RET:   equ RTXRAM+29        ; a RET: r0_stload's while v9_mapset runs
-RTX_MODE:  equ RTXRAM+30        ; restart's mode (0 the front, 4 the next round)
-        if RTX_MODE+1 > RTXRAM+RTX_LEN
+RTX_MODE:  equ RTXRAM+30        ; restart's mode (0 the front, 4 the next round; m2r2: 8 D4's start, its intro owed)
+RTX_W:     equ RTXRAM+31        ; (m2r2) 11: m2w, page 0's v9_pic jump's target on map 2 (fl_hook)
+RTX_M:     equ RTXRAM+42        ; (m2r2) 15: m2m, page 0's mul16 jump's
+RTX_R:     equ RTXRAM+57        ; (m2r2) 5: m2r, page 0's v9_round jump's
+RTX_IR:    equ RTXRAM+62        ; (m2r2) 2: v9_round's return in FAR30's v9b_isr (vbi_r), for fl_pic
+        if RTX_IR+2 > RTXRAM+RTX_LEN
         error "msx/v9k/v9text.asm: RTXRAM overflows"
         endif
 
 fl_go:                          ; a round's end, FL_CLEAR (interrupts on, the V9990's as in play)
-        ld a,FAR30_BANK         ; the closing shutter with its $30 (v9b_eclose: map 1's, as before)
+        ld a,(flow)             ; (m2r2) map 2's game over (fl_pic's FL_M2OV): m2_over, then the record as before
+        cp FL_M2OV
+        jp z,m2_over
+        ld a,(st_map)           ; (m2r2) map 2's end: its shutters off, its own closing (m2_eclose: its columns and its
+        dec a                   ; black)
+        jr z,flg_e1
+        call fl_unhk
+        call m2_eclose
+        jr flg_e2
+flg_e1: ld a,FAR30_BANK         ; the closing shutter with its $30 (v9b_eclose: map 1's, as before)
         ld hl,FAR_AT+42
         call fx_far
-        di                      ; the V9990's interrupts off, its flags cleared (x_flow_go's before restart), no line's
+flg_e2: di                      ; the V9990's interrupts off, its flags cleared (x_flow_go's before restart), no line's
         ld a,9                  ; work, no picture
         out (V9_SEL),a
         xor a
@@ -122,6 +135,7 @@ flg1:   call fl_key
 flg2:   call fl_key
         jr c,flg2
         call fl_treg            ; map 2's pens and R#17-R#18 back
+        call fl_hook            ; (m2r2) map 2's shutters on (page 0's v9_pic and mul16 jumps: msx/v9k/v9text.asm's end)
         ld a,1                  ; (st_map back: x_rs_clr's mode 2 clears it anyway)
         ld (st_map),a
         ld hl,score             ; st_carry: the score, the lives, the next round (msx/far2.asm fg_next)
@@ -486,3 +500,1118 @@ fl_cmdt: db 0, 0Ch              ; ARG, LOP (the source)
 fl_tblk: dw 0,0, 0,16, 256,216  ; T: layer A's lines 16-231
 fl_pblk: db 0,0,0               ; black
 fl_prw:  db 28,2,7, 28,28,28    ; the arcade's red (230,17,56) and white (230,230,230), 5 bits
+
+; --- (m2r2, 2026-12-13) map 2's shutters: the round's opening, a new life's closing and opening, the game over and the
+; end's closing on the V9990 as FAR30's map-1 shutters (msx/v9k/v9boot.asm v9b_open, v9b_lclose, v9b_lopen, v9b_over,
+; v9b_eclose: those stay map 1's, byte for byte), with map 2's own parts: C and D composed from layer A's names as the
+; V9990 shows them (m2_comp: map 2's 64-row columns, both layers at camxw and camyw mod 512; map 1's compose reads map
+; 1's column stream), D's names on layer A's rows 28-54 (zeros in every map-2 column, zeros again after) shown with
+; SCAY 224 (map 1's rows 0-26 are map 2's play), D's black pixel 5 (entry 5, (3, 2, 0): the darkest colour every map-2
+; scene and band holds; map 1's pixel 1 is map 2's dark olive (4, 4, 2), and no entry of bank 0 is black in scenes 0-2),
+; the backdrop entry 5 while the display is off between a new life's closing and opening (map 1's 17 is map 2's red),
+; the game over on every pen of bank 0 black (nothing else shown), and layer A's view back at camyw mod 512 with the
+; table. FAR30's steps that know no map (the masked cells, the frames, the rows copied from C, the store's keys, the
+; texts' sprites) through its exports (msx/v9k/v9ram.inc M2X).
+; - On map 2 only (map 1 at zero cost: nothing here runs before map 1's clear): fl_hook (map 1's clear, after map 2's
+;   set; D4's start) points page 0's v9_pic and mul16 jumps at RTXRAM's m2w and m2m, fl_unhk points them back (map 2's
+;   end, its game over: the front next); a reset copies the renderer again (msx/v9k/v9boot.asm v9_cold).
+;   - m2w: after each picture, fl_pic: the round's opening (msx/game.asm go_v9op: m2_open, then go_v9oq, past FAR30's), a
+;     new life's opening (mn_pic with V9_HOLD set: m2_lopen, then mn_lq), the game over (FL_OVER: FL_M2OV, which
+;     msx/far2.asm x_flow_go's xfg_v0 brings to fl_go: m2_over, then the record as before).
+;   - m2m: FAR30's v9b_lclose (msx/cold_far.asm sd_life) runs to its vcl2's compose, whose first mul16 comes from vo_cmpr
+;     (camxw is 256 on: a column of the stream in every view; nothing shown changed yet): m2_lcl from there, then back to
+;     sd_life (FAR30's frames dropped).
+
+FL_M2OV:   equ 3                ; flow: map 2's game over (fl_pic, from FL_OVER)
+M2_C:      equ 256              ; FAR30's C and D (msx/v9k/v9boot.asm VO_C, VO_D, VO_DPAT: its checks)
+M2_D:      equ 512
+M2_DPAT:   equ 2048
+M2_DROW:   equ 28               ; D's first name row (SCAY 224)
+M2_PEN:    equ 05555h           ; D's black: pixel 5
+M2_BLK:    equ 5                ; the backdrop between a new life's closing and opening (D's black)
+m2_fx:     equ M2V_CMP          ; the compose's fine x, first column, first row, fine y, tile column, tile row, the
+m2_c0:     equ M2V_CMP+1        ;   row's first line on the window, its lines (FAR30's vo_comp's bytes: not run on map 2)
+m2_r0:     equ M2V_CMP+2
+m2_fy:     equ M2V_CMP+3
+m2_t:      equ M2V_CMP+4
+m2_k:      equ M2V_CMP+5
+m2_y:      equ M2V_CMP+6
+m2_ny:     equ M2V_CMP+7
+m2_sy:     equ M2V_T            ; (vo_t: no frame waited during the compose) the row's first source line
+
+fl_hook:                        ; map 2's shutters on (any caller; page 0 on its RAM meanwhile, the interrupts off): page
+        ld a,i                  ; 0's v9_pic and mul16 jumps at m2w and m2m, their own targets kept in m2w's and m2m's
+        push af                 ; operands
+        di
+        in a,(0A8h)
+        push af
+        or 3
+        out (0A8h),a
+        ld hl,(r0_pic+1)
+        ld de,RTX_W
+        or a
+        sbc hl,de
+        jr z,flh9               ; (on already)
+        ld hl,flh_w
+        ld bc,flh_e-flh_w
+        ldir
+        ld hl,(r0_pic+1)
+        ld (RTX_W+1),hl
+        ld hl,(r0_mul16+1)
+        ld (RTX_M+11),hl
+        ld hl,(r0_round+1)
+        ld (RTX_R+1),hl
+        ld a,FAR30_BANK         ; vo_cmpr's return from mul16 (FAR30's vcm_mr), v9b_isr's from v9_round (vbi_r)
+        ld hl,M2X_VCM
+        call fx_far
+        ld a,l
+        ld (RTX_M+3),a
+        ld a,h
+        ld (RTX_M+8),a
+        ld (RTX_IR),de
+        ld hl,RTX_W
+        ld (r0_pic+1),hl
+        ld hl,RTX_M
+        ld (r0_mul16+1),hl
+        ld hl,RTX_R
+        ld (r0_round+1),hl
+flh9:   pop af
+        out (0A8h),a
+        pop af
+        ret po
+        ei
+        ret
+fl_unhk:                        ; map 2's shutters off: page 0's jumps back
+        ld a,i
+        push af
+        di
+        in a,(0A8h)
+        push af
+        or 3
+        out (0A8h),a
+        ld hl,(r0_pic+1)
+        ld de,RTX_W
+        or a
+        sbc hl,de
+        jr nz,flh9              ; (off already)
+        ld hl,(RTX_W+1)
+        ld (r0_pic+1),hl
+        ld hl,(RTX_M+11)
+        ld (r0_mul16+1),hl
+        ld hl,(RTX_R+1)
+        ld (r0_round+1),hl
+        jr flh9
+flh_w:  call 0                  ; m2w (RTX_W): v9_pic, then fl_pic (FAR34)
+        ld a,FAR34_BANK
+        ld hl,FAR_AT+9
+        jp fx_far
+flh_m:  ex (sp),hl              ; m2m (RTX_M): mul16 (RTX_M+11) unless the call is vo_cmpr's (vcm_mr: RTX_M+3, +8),
+        ld a,l                  ; then fl_pic (m2_lcl); A and F are mul16's own (msx/v9k/v9r.asm: its ld a,l first)
+        cp 0
+flh_ml: jr nz,flhm1
+        ld a,h
+        cp 0
+flhm1:  ex (sp),hl
+        jp nz,0
+flh_mj: jr flh_w+3
+flh_r:  call 0                  ; m2r (RTX_R): v9_round (RTX_R+1), then fl_pic (m2_rnd)
+        jr flh_w+3
+flh_ir: dw 0                    ; RTX_IR: vbi_r
+flh_e:
+        if (flh_e-flh_w != 33) | (RTX_M != RTX_W+11) | (RTX_R != RTX_M+15) | (RTX_IR != RTX_R+5) | (flh_m-flh_w != 11) | (flh_ml-flh_m != 4) | (flhm1-flh_m != 9) | (flh_mj-flh_m != 13) | (flh_r-flh_w != 26) | (flh_ir-flh_w != 31)
+        error "msx/v9k/v9text.asm: m2w and m2m are not RTXRAM's 33 bytes"
+        endif
+
+fl_pic:                         ; m2w, m2m and m2r's, by the call under fx_far's return and bank ([SP+4]): vo_cmpr's
+        ld hl,4                 ; mul16 (m2_lcl), v9b_isr's v9_round (m2_rnd), else a picture's: the round's opening, a
+        add hl,sp               ; new life's or the game over
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld a,(RTX_M+3)
+        cp l
+        jr nz,flp0
+        ld a,(RTX_M+8)
+        cp h
+        jp z,m2_lcl
+flp0:   ld de,(RTX_IR)
+        or a
+        sbc hl,de
+        jr z,m2_rnd
+        ld a,(V9_HOLD)
+        ld hl,flow
+        or (hl)
+        ret z                   ; (the play)
+        ld hl,8                 ; the picture's caller in msx/game.asm: [SP+8] (fx_far's return and bank, frame.asm's
+        add hl,sp               ; picture's return and slot under it)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push hl
+        ld hl,go_v9op
+        or a
+        sbc hl,de
+        pop hl
+        jr nz,flp1
+        ld (hl),go_v9oq/256     ; the round's opening: m2_open, then past FAR30's
+        dec hl
+        ld (hl),go_v9oq&255
+        jp m2_open
+flp1:   push hl
+        ld hl,mn_pic+3
+        or a
+        sbc hl,de
+        pop hl
+        ret nz
+        ld a,(V9_HOLD)
+        or a
+        jr z,flp2
+        ld (hl),mn_lq/256       ; a new life's opening (the closing held the display): m2_lopen, then past FAR30's
+        dec hl
+        ld (hl),mn_lq&255
+        jp m2_lopen
+flp2:   ld a,(flow)             ; the game over: FL_M2OV for x_flow_go (fl_go)
+        cp FL_OVER
+        ret nz
+        ld a,FL_M2OV
+        ld (flow),a
+        ret
+
+m2_rnd:                         ; the round's start on map 2 (m2r, interrupts off: v9b_isr's): the backdrop entry 0, map 2's
+        ld a,15                 ; black (v9_round's 17 is map 1's black, a red on map 2)
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld (v9_r15),a
+        ret
+
+fl_d4s:                         ; (D4's start at round 2, msx/gameinit_far.asm) map 2's shutters on, its intro owed
+        call fl_hook
+        ld a,i
+        push af
+        di
+        in a,(0A8h)
+        push af
+        or 3
+        out (0A8h),a
+        ld a,8
+        ld (RTX_MODE),a
+        jp flh9
+
+fl_d4i:                         ; (D4 builds, msx/rtext.asm x_rt_intro: the round's set-up, page 0 on the BIOS) round 2's
+        in a,(0A8h)             ; intro as by play (fl_go's) when D4's start owes it: T, the text, black, the store's
+        push af                 ; keys under T again, map 2's pens and R#17-R#18
+        or 3
+        out (0A8h),a
+        ld a,(RTX_MODE)
+        cp 8
+        jr nz,fld9
+        xor a
+        ld (RTX_MODE),a
+        ld a,(vbl_count)
+        ld (RTX_T0),a
+        ld (RTX_VT),a
+        ld hl,0                 ; (no store's key in the intro's frames: all sent at the set-up)
+        ld (RTX_KEY),hl
+        ld (RTX_END),hl
+        call fl_tset            ; T black on map 2's palette, its pens, the display on
+        ld c,12                 ; its first character 13 VBLs after the black's first (as by play)
+        call fl_wait
+        ld c,1
+        call fl_text
+        call fl_step
+        call fl_doff
+        ld hl,0                 ; the keys under T again
+        ld (RTX_KEY),hl
+        ld hl,FL_TKEY
+        ld (RTX_END),hl
+fld1:   call fl_key
+        jr c,fld1
+        call fl_treg
+fld9:   pop af
+        out (0A8h),a
+        ret
+
+m2f:    ld a,FAR30_BANK         ; HL = a FAR30 export (M2X), its argument in C
+        jp fx_far
+
+m2_rdyw:                        ; the last picture's upload (VO_RDY 0), 60 frames at most
+        ld a,(vbl_count)
+        ld c,a
+        ld b,60
+m2rw1:  ld a,(v9_ready)
+        or a
+        ret z
+        ld a,(vbl_count)
+        cp c
+        jr z,m2rw1
+        ld c,a
+        djnz m2rw1
+        ret
+
+m2_ioff:                        ; (interrupts off) the V9990's interrupts off, its flags cleared
+        ld a,9
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld a,7
+        out (V9_INT),a
+        ret
+m2_ion:                         ; (interrupts off) its flags cleared, IEV and IEH (the bands)
+        ld a,7
+        out (V9_INT),a
+        ld a,9
+        out (V9_SEL),a
+        ld a,3
+        out (V9_REG),a
+        ret
+
+m2_rad:                         ; (interrupts off) layer A on D: R#17-R#20 224, 0, 0, 0 (D's names on rows 28-54)
+        ld a,17
+        out (V9_SEL),a
+        ld a,M2_DROW*8
+        out (V9_REG),a
+        xor a
+        out (V9_REG),a
+        out (V9_REG),a
+        out (V9_REG),a
+        ret
+m2_rap:                         ; (interrupts off) layer A's own view: R#17-R#18 camyw mod 512 (msx/v9k/v9ovf.asm
+        ld a,17                 ; cam_regs2's), R#19-R#20 nxreg's
+        out (V9_SEL),a
+        ld hl,(camyw)
+        ld a,l
+        out (V9_REG),a
+        ld a,h
+        and 1
+        out (V9_REG),a
+        ld hl,(nxreg)
+        ld a,l
+        out (V9_REG),a
+        ld a,h
+        out (V9_REG),a
+        ret
+
+m2_wadr:                        ; the VRAM write address A:DE (A = bits 18-16), the interrupts on after
+        push af
+        di
+        xor a
+        out (V9_SEL),a
+        jr m2ad1
+m2_radr:                        ; the VRAM read address A:DE (R#3-R#5)
+        push af
+        di
+        ld a,3
+        out (V9_SEL),a
+m2ad1:  ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        pop af
+        out (V9_REG),a
+        ei
+        ret
+
+m2_cb0: ld hl,RTX_CB            ; the command's 21 bytes zeroed
+        ld b,21
+m2cb1:  ld (hl),0
+        inc hl
+        djnz m2cb1
+        ret
+m2_go:  ld (RTX_CB+20),a        ; A = OP: RTX_CB's command (vo_go's: every register written, the engine idle first)
+        ld a,0Ch
+        ld (RTX_CB+13),a        ; LOP: the source
+        ld hl,0FFFFh
+        ld (RTX_CB+14),hl       ; WM
+        call fl_ce
+        di
+        ld a,32
+        out (V9_SEL),a
+        ld hl,RTX_CB
+        ld bc,21*256+V9_REG
+        otir
+        ei
+        ret
+m2_fill:                        ; LMMV: HL = the first line, B lines, 256 wide, DE = the colour (FC)
+        push de
+        push hl
+        push bc
+        call m2_cb0
+        pop bc
+        pop hl
+        ld (RTX_CB+6),hl        ; DY
+        ld a,1
+        ld (RTX_CB+9),a         ; NX 256
+        ld a,b
+        ld (RTX_CB+10),a        ; NY
+        pop de
+        ld (RTX_CB+16),de       ; FC
+        ld a,20h
+        jp m2_go
+
+m2_c64: ld a,l                  ; A = (HL / 8) mod 64
+        srl h
+        rra
+        srl h
+        rra
+        srl h
+        rra
+        and 63
+        ret
+
+m2_comp:                        ; HL = C's or D's first line: layer A's view composed there, as the V9990 shows it (its
+        push hl                 ; names at 7C000h: column (camxw / 8 + t) mod 64 at x 8 t - camxw mod 8, row (camyw / 8
+        ld b,212                ; + k) mod 64 at y 8 k - camyw mod 8; window lines 0-211): first all 0, then each name
+        ld de,0                 ; not 0 by LMMM from its pattern ((n mod 32) x 8, (n / 32) x 8: map 2's are 0-63)
+        call m2_fill
+        pop hl
+        ld (M2V_CD),hl
+        ld hl,(camxw)
+        ld a,l
+        and 7
+        ld (m2_fx),a
+        call m2_c64
+        ld (m2_c0),a
+        ld hl,(camyw)
+        ld a,l
+        and 7
+        ld (m2_fy),a
+        call m2_c64
+        ld (m2_r0),a
+        xor a
+        ld (m2_k),a
+m2cr:   ld a,(m2_k)             ; row k: its window lines and its source's first line
+        or a
+        jr nz,m2cr1
+        ld a,(m2_fy)            ; (row 0: its lines fy to 7 at 0)
+        ld (m2_sy),a
+        ld c,a
+        ld a,8
+        sub c
+        ld (m2_ny),a
+        xor a
+        ld (m2_y),a
+        jr m2cr3
+m2cr1:  add a,a
+        add a,a
+        add a,a
+        ld hl,m2_fy
+        sub (hl)
+        cp 212
+        ret nc                  ; (past the window: done)
+        ld (m2_y),a
+        ld c,a
+        ld a,212
+        sub c
+        cp 8
+        jr c,m2cr2
+        ld a,8
+m2cr2:  ld (m2_ny),a
+        xor a
+        ld (m2_sy),a
+m2cr3:  ld a,(m2_c0)            ; its names from column c0 (the read address), column 0 after 63
+        ld c,a
+        call m2_nadr
+        xor a
+        ld (m2_t),a
+m2ct:   ld a,(m2_c0)
+        ld hl,m2_t
+        add a,(hl)
+        cp 64
+        jr nz,m2ct1
+        ld c,0
+        call m2_nadr
+m2ct1:  call fl_ce              ; (no command meanwhile)
+        in a,(V9_VRAM)
+        ld e,a
+        in a,(V9_VRAM)
+        ld d,a
+        or e
+        call nz,m2_tile
+        ld hl,m2_t
+        inc (hl)
+        ld a,(hl)
+        cp 33
+        jr c,m2ct
+        ld hl,m2_k
+        inc (hl)
+        jr m2cr
+m2_nadr:                        ; row (m2_r0 + m2_k) mod 64's name at column C: the read address
+        ld a,(m2_r0)
+        ld hl,m2_k
+        add a,(hl)
+        and 63
+        srl a                   ; 7C000h + row x 128 + C x 2
+        ld d,a
+        ld a,0
+        rra
+        ld e,a
+        ld a,c
+        add a,a
+        add a,e
+        ld e,a
+        ld a,d
+        add a,0C0h
+        ld d,a
+        ld a,7
+        jp m2_radr
+m2_tile:                        ; DE = tile t's name (row k): its part by LMMM (msx/v9k/v9boot.asm vcm7's)
+        push de
+        call m2_cb0
+        pop de
+        ld a,e                  ; SY = (n / 32) x 8 + the row's first source line
+        and 0E0h
+        ld l,a
+        ld h,d
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,(m2_sy)
+        add a,l
+        ld l,a
+        jr nc,m2ti1
+        inc h
+m2ti1:  ld (RTX_CB+2),hl
+        ld hl,(M2V_CD)          ; DY = C's or D's + y
+        ld a,(m2_y)
+        add a,l
+        ld l,a
+        jr nc,m2ti2
+        inc h
+m2ti2:  ld (RTX_CB+6),hl
+        ld a,(m2_ny)
+        ld (RTX_CB+10),a        ; NY
+        ld a,e                  ; SX: (n mod 32) x 8
+        and 31
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld a,(m2_t)
+        or a
+        jr nz,m2ti3
+        ld a,(m2_fx)            ; t 0: from fx, 8 - fx wide, at x 0
+        ld c,a
+        add a,e
+        ld (RTX_CB+0),a
+        ld a,8
+        sub c
+        ld (RTX_CB+8),a
+        jr m2ti5
+m2ti3:  cp 32
+        jr nz,m2ti4
+        ld a,(m2_fx)            ; t 32: fx wide at 256 - fx (fx 0: not shown)
+        or a
+        ret z
+        ld (RTX_CB+8),a
+        neg
+        ld (RTX_CB+4),a
+        ld a,e
+        ld (RTX_CB+0),a
+        jr m2ti5
+m2ti4:  add a,a                 ; 8 t - fx, 8 wide
+        add a,a
+        add a,a
+        ld hl,m2_fx
+        sub (hl)
+        ld (RTX_CB+4),a
+        ld a,e
+        ld (RTX_CB+0),a
+        ld a,8
+        ld (RTX_CB+8),a
+m2ti5:  ld a,40h                ; LMMM
+        jp m2_go
+
+m2_dnam:                        ; D's names on layer A's rows 28-54 (row 28 + r, column c: pattern 2048 + 32 r + c)
+        ld hl,M2_DPAT
+        jr m2dn0
+m2_dclr:                        ; those rows 0 again (map 2's columns' zeros)
+        ld hl,0
+m2dn0:  ld de,0C000h+M2_DROW*128
+        ld b,27
+m2dn1:  push bc
+        ld a,7
+        call m2_wadr
+        ld bc,32*256+V9_VRAM
+m2dn2:  out (c),l
+        out (c),h
+        ld a,h
+        or l
+        jr z,m2dn3
+        inc hl
+m2dn3:  djnz m2dn2
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,m2dn4
+        inc d
+m2dn4:  pop bc
+        djnz m2dn1
+        ret
+
+m2_dclv:                        ; D's names off with layer A on its own view (m2_rap's): its rows from the view's top,
+        ld hl,(camyw)           ; each before the picture's lines reach it (as m2_dshow's), then the others
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h
+        and 63
+        ld c,a                  ; C = the view's top row ((camyw mod 512) / 8)
+        ld b,64
+m2dv1:  ld a,c
+        sub M2_DROW
+        cp 27
+        call c,m2_drz
+        inc c
+        res 6,c
+        djnz m2dv1
+        ret
+
+m2_drz:                         ; layer A's row C (28-54): its 32 names 0; BC kept
+        push bc
+        ld a,c
+        rrca
+        ld e,a
+        and 1Fh
+        or 0C0h
+        ld d,a
+        ld a,e
+        and 80h
+        ld e,a                  ; DE = 0C000h + 128 C (7C000h + the row's)
+        ld a,7
+        call m2_wadr
+        ld bc,64*256+V9_VRAM
+        xor a
+m2dz1:  out (c),a
+        djnz m2dz1
+        pop bc
+        ret
+
+m2_dblk:                        ; (vo_bmap's) D black (pixel 5) and its names, every sprite hidden, the texts' sprites
+        call m2_dnam            ; from entry 0
+        ld hl,M2_D
+        ld b,212
+        ld de,M2_PEN
+        call m2_fill
+        xor a
+        ld (M2V_NS),a
+        ld a,3
+        ld de,0FE00h
+        call m2_wadr
+        ld b,125
+m2db1:  ld a,0E0h               ; (msx/v9k/v9r.asm sat_hide's)
+        out (V9_VRAM),a
+        xor a
+        out (V9_VRAM),a
+        out (V9_VRAM),a
+        ld a,10h
+        out (V9_VRAM),a
+        djnz m2db1
+        ret
+
+m2_shr:                         ; A = an arcade row (0-239) closed: the window's line A - 28 (none above it); BC kept
+        sub 28
+        ret c
+        push bc
+        call m2_shut
+        pop bc
+        ret
+m2_shut:                        ; A = a window line closed: D's line black (pixel 5), then that line of each listed
+        ld (M2V_Y),a            ; sprite's masked cell clear (vo_shut's)
+        ld l,a
+        ld h,M2_D/256
+        ld b,1
+        ld de,M2_PEN
+        call m2_fill
+        ld hl,COLQ
+        ld a,(hl)
+        or a
+        ret z
+        ld b,a
+        inc hl
+m2sh1:  push bc
+        push hl
+        ld a,(M2V_Y)            ; its line on this one: y - (Y + 1), 0-15
+        sub (hl)
+        dec a
+        cp 16
+        jr nc,m2sh2
+        ld c,a
+        inc hl
+        ld a,(hl)               ; its cell, its masked cell (its own: none found, shown whole)
+        inc hl
+        cp (hl)
+        jr z,m2sh2
+        ld a,(hl)               ; the masked cell's line: x (A mod 16) x 16, y 1536 + (A / 16) x 16 + C (vo_cxy's)
+        push af
+        call m2_cb0
+        pop af
+        ld b,a
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (RTX_CB+4),a         ; DX
+        ld a,b
+        and 0F0h
+        add a,c
+        ld (RTX_CB+6),a         ; DY
+        ld a,1536/256
+        ld (RTX_CB+7),a
+        ld a,16
+        ld (RTX_CB+8),a         ; NX 16
+        ld a,1
+        ld (RTX_CB+10),a        ; NY 1
+        ld a,20h                ; LMMV, FC 0
+        call m2_go
+m2sh2:  pop hl
+        inc hl
+        inc hl
+        inc hl
+        pop bc
+        djnz m2sh1
+        ret
+
+m2_rows:                        ; A = 0 (the end: its $30 with the first rows) or 3 (a new life): the closing's 61
+        ld (M2V_CLM),a          ; frames (v9b_lclose's vcl4-vcl6): the top's even rows from 0 and the bottom's odd from
+        xor a                   ; 239, 2 a side a frame (30 frames), 119 and 120, the top's odd from 1 and the bottom's
+        ld (M2V_CLK),a          ; even from 238 (29), then 117 and 122
+m2ro5:  ld hl,M2X_FRAME
+        call m2f
+        ld a,(M2V_CLK)
+        cp 30
+        jr c,m2roa
+        jr z,m2roc
+        cp 60
+        jr z,m2rol
+        sub 31
+        add a,a
+        add a,a
+        ld c,a
+        inc a
+        call m2_shr
+        ld a,c
+        add a,3
+        call m2_shr
+        ld a,238
+        sub c
+        call m2_shr
+        ld a,236
+        sub c
+        jr m2roe
+m2roa:  add a,a
+        add a,a
+        ld c,a
+        call m2_shr
+        ld a,c
+        add a,2
+        call m2_shr
+        ld a,239
+        sub c
+        call m2_shr
+        ld a,237
+        sub c
+        jr m2roe
+m2roc:  ld a,119
+        call m2_shr
+        ld a,120
+        jr m2roe
+m2rol:  ld a,117
+        call m2_shr
+        ld a,122
+m2roe:  call m2_shr
+        ld a,(M2V_CLK)          ; the end: its $30 with the first rows
+        ld c,a
+        ld a,(M2V_CLM)
+        or c
+        jr nz,m2ro6
+        ld a,030h
+        call sfx
+m2ro6:  ld hl,M2V_CLK
+        inc (hl)
+        ld a,(hl)
+        cp 61
+        jr c,m2ro5
+        ret
+
+m2_dshow:                       ; the closing's first frame: D (this camera's layer A) and its names, every shown sprite
+        ld hl,M2_D              ; on a masked cell (a whole copy), layer A on D and the table on the masked cells in
+        call m2_comp            ; the V9990's blank, then D's names (none before: map 2's view can show rows 28-54)
+        ld c,2
+        ld hl,M2X_UMAP
+        call m2f
+        ld hl,M2X_MPREP
+        call m2f
+        ld hl,M2X_MFULL
+        call m2f
+        ld hl,M2X_FRAME
+        call m2f
+        di
+        call m2_rad
+        ei
+        ld hl,M2X_MSAT
+        call m2f
+        jp m2_dnam              ; rows 28-54 = the window's lines from the top: each row (64 bytes, ~0.14 ms) before
+                                ; the picture's lines reach it (8 lines in 0.51 ms; the blank's 3.2 ms first)
+
+m2_lcl:                         ; a new life's closing (m2m: v9b_lclose's lc_keep, camera and upload's wait done; the
+        call m2_dshow           ; stack: fx_far's 2 words, vo_cmpr's return and 2 AFs, vcl2's return, sd_life's fx_far)
+        ld a,030h               ; its $30 now, the rows 3 frames after it
+        call sfx
+        ld hl,M2X_FRAME
+        call m2f
+        ld hl,M2X_FRAME
+        call m2f
+        ld a,3
+        call m2_rows
+        ld a,(vbl_count)        ; its end's frame: the masked cells out of the cache, COLQ empty again, the display off
+        ld (M2V_T0),a           ; (the backdrop D's black), held (V9_HOLD: bit 7 and vbl_count's 7 bits) till the new
+        ld hl,M2X_INVAL         ; life's picture (fl_pic: m2_lopen)
+        call m2f
+        xor a
+        ld (COLQ),a
+        ld hl,M2X_FRAME
+        call m2f
+        di
+        ld a,8
+        out (V9_SEL),a
+        ld a,002h
+        out (V9_REG),a
+        ld a,15
+        out (V9_SEL),a
+        ld a,M2_BLK
+        out (V9_REG),a
+        ld (v9_r15),a           ; (the play's backdrop 0 again at its first upload after the opening)
+        ld a,(M2V_T0)
+        or 80h
+        ld (V9_HOLD),a
+        ei
+        call m2_dclr            ; (the display off) D's names off; C is made at the opening (V9_CRDY 0)
+        xor a
+        ld (M2V_CRDY),a
+        ld hl,M2X_LCBK          ; the death's last picture's counts back (lc_back)
+        call m2f
+        ld hl,12                ; back to sd_life
+        add hl,sp
+        ld sp,hl
+        ret
+
+m2_eclose:                      ; map 2's end (fl_go): v9b_eclose's rows, its $30 with the first, then the display off
+        call m2_rdyw            ; (black); interrupts on
+        call m2_dshow
+        xor a
+        call m2_rows
+        xor a
+        ld (COLQ),a
+        ld b,3
+m2ec1:  push bc
+        ld hl,M2X_FRAME
+        call m2f
+        pop bc
+        djnz m2ec1
+        di
+        ld a,8
+        out (V9_SEL),a
+        ld a,002h
+        out (V9_REG),a
+        ld a,15
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ei
+        jp m2_dclr
+
+m2_open:                        ; the round's opening on map 2 (fl_pic: msx/game.asm's first picture, V9_HOLD 1; v9b_open's
+        xor a                   ; steps): the round's queues empty
+        ld hl,g_wt
+        ld b,6
+m2op0:  ld (hl),a
+        inc hl
+        djnz m2op0
+        ld (g_ref),a
+        call m2_rdyw            ; 1. the first picture's upload (V9_HOLD: the display stays off)
+        di                      ; 2. READY? at once, the V9990's interrupts off; entries 62-63 kept, READY?'s there
+        call m2_ioff
+        ld a,(sh_8)
+        push af
+        ld a,(v9_hbank)
+        call map8
+        ld hl,08000h+V9_PAL+3*62
+        ld de,M2V_PAL
+        ld bc,6
+        ldir
+        pop af
+        call map8
+        ld hl,m2_rdyc
+        ld b,6
+        ld a,62*4
+        call m2_palw
+        call m2_rad             ; layer A on D, the display still off
+        ei
+        ld c,1                  ; the cells free for the texts and the shutter
+        ld hl,M2X_UMAP
+        call m2f
+        call m2_dblk            ; D black, every sprite hidden
+        ld hl,M2X_RDY           ; PLAYER 1, READY?
+        call m2f
+        ld c,082h               ; the display on
+        ld hl,M2X_R8
+        call m2f
+        ld a,(vbl_count)
+        ld (M2V_T0),a
+        xor a
+        ld (M2V_LIFE),a
+        ld hl,M2_C              ; 3. C: the first tick's picture's layer A, the masked cells ready; READY? 73 frames
+        call m2_comp
+        ld hl,M2X_MPREP
+        call m2f
+        ld a,(M2V_T0)
+        ld c,a
+m2op4:  ld a,(vbl_count)
+        sub c
+        cp 73
+        jr c,m2op4
+        ld hl,M2X_MSAT          ; the texts away (the picture's table on the masked cells: blank yet), the entries back,
+        call m2f                ; the V9990's interrupts on (the bands)
+        di
+        ld hl,M2V_PAL
+        ld b,6
+        ld a,62*4
+        call m2_palw
+        xor a
+        ld (V9_HOLD),a
+        call m2_ion
+        ei
+        ld c,9
+        ld hl,M2X_WAIT
+        call m2f
+        jr m2_sh0
+
+m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD from m2_lcl; v9b_lopen's steps)
+        ld hl,M2X_LCKP          ; the new life's first picture's counts kept
+        call m2f
+        call m2_rdyw            ; 1. its upload (the display off)
+        ld a,(V9_HOLD)          ; the closing's end
+        and 7Fh
+        ld (M2V_T0),a
+        ld a,1
+        ld (M2V_LIFE),a
+        di                      ; 2. the V9990's interrupts off, layer A on D
+        call m2_ioff
+        call m2_rad
+        ei
+        ld c,2                  ; any cell not in the table
+        ld hl,M2X_UMAP
+        call m2f
+        call m2_dblk            ; D black, every sprite hidden
+        ld c,082h               ; the display on: D's black
+        ld hl,M2X_R8
+        call m2f
+        ld hl,M2_C              ; C for this camera
+        call m2_comp
+        xor a
+        ld (M2V_CRDY),a
+        ld hl,M2X_MPREP
+        call m2f
+        ld hl,M2X_MSAT          ; the table on the masked cells (blank)
+        call m2f
+        di                      ; the hold off, IEV and IEH: the bands
+        xor a
+        ld (V9_HOLD),a
+        call m2_ion
+        ei
+        ld e,20                 ; the $30 14 frames after the closing's end (20 frames at most)
+m2lo3:  ld a,(vbl_count)
+        ld hl,M2V_T0
+        sub (hl)
+        and 7Fh
+        cp 14
+        jr nc,m2_sh0
+        push de
+        ld c,1
+        ld hl,M2X_WAIT
+        call m2f
+        pop de
+        dec e
+        jr nz,m2lo3
+
+m2_sh0:                         ; both openings' shutter (v9b_open's vo_sh0): the $30, the clock running (the round's),
+        ld a,030h               ; every other line from the centre out, then the lines between; layer A's own view and
+        call sfx                ; the picture's table in the V9990's blank: the same picture
+        ld a,(M2V_LIFE)
+        or a
+        jr nz,m2s1
+        ld a,1
+        ld (t_run),a
+m2s1:   ld c,2
+        ld hl,M2X_WAIT
+        call m2f
+        ld a,(V9_VBL)
+        ld (M2V_T),a
+        ld c,91
+        ld hl,M2X_PHASE
+        call m2f
+        ld hl,M2X_FRAME
+        call m2f
+        ld c,90
+        ld hl,M2X_PHASE
+        call m2f
+        ld a,(M2V_LIFE)
+        or a
+        jr z,m2s2
+        ld hl,M2X_INVAL         ; (a new life's: its masked cells out of the cache)
+        call m2f
+m2s2:   ld hl,M2X_FRAME
+        call m2f
+        di
+        call m2_rap
+        ld a,15                 ; the play's backdrop (entry 0: black) with its view (m2_lcl's 5 and m2_rnd's 0 before)
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld (v9_r15),a
+        xor a                   ; the table (SATBUF: the picture's, 500 bytes) at 3FE00h
+        out (V9_SEL),a
+        out (V9_REG),a
+        ld a,0FEh
+        out (V9_REG),a
+        ld a,3
+        out (V9_REG),a
+        ld hl,SATBUF
+        ld bc,250*256+V9_VRAM
+        otir
+        ld b,250
+        otir
+        ld a,9                  ; IEV and IEH (no flag cleared: v9b_open's)
+        out (V9_SEL),a
+        ld a,3
+        out (V9_REG),a
+        xor a
+        ld (V9_HOLD),a
+        ld (COLQ),a
+        ld a,082h
+        ld (v9_r8),a
+        ei
+        call m2_dclv            ; D's names off at once, the rows this view shows first (layer A on it since this blank)
+        ld c,3
+        ld hl,M2X_WAIT
+        call m2f
+        ld hl,(MV_AT+MTO_NSTORE)  ; cell_up's store again, its rows under C and D sent again (vo9)
+        ld (CU_NST),hl
+        ld hl,M2X_STORE
+        call m2f
+        ld a,(M2V_LIFE)
+        or a
+        ret z
+        ld hl,M2X_LCBK          ; (a new life's: its first picture's counts back)
+        jp m2f
+
+m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's (his last picture held 2 s, the
+        call fl_unhk            ; shutter's sound, black, GAME OVER on black for 4 s) on every pen of bank 0 black
+        ld a,4                  ; (nothing else shown: layer B's scene too), then the record (msx/far15.asm bt_over)
+        ld (mus_q),a            ; as x_flow_go's (the continue's tune)
+        ld c,120
+        ld hl,M2X_WAIT
+        call m2f
+        ld a,030h
+        call sfx
+        di
+        call m2_ioff
+        ld a,2                  ; out of the play (v9b_over's: no line's work, no picture waiting)
+        ld (V9_HOLD),a
+        xor a
+        ld (v9_ready),a
+        ld a,8                  ; the display off, the backdrop black (entry 0)
+        out (V9_SEL),a
+        ld a,002h
+        out (V9_REG),a
+        call m2_rad
+        ld a,15
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld hl,m2_zero           ; bank 0 black (entries 0-15), GAME OVER's colours in 62-63 (READY?'s)
+        ld b,48
+        xor a
+        call m2_palw
+        ld hl,m2_rdyc
+        ld b,6
+        ld a,62*4
+        call m2_palw
+        ei
+        ld c,0
+        ld hl,M2X_UMAP
+        call m2f
+        call m2_dblk
+        ld hl,M2X_OVR
+        call m2f
+        ld c,082h
+        ld hl,M2X_R8
+        call m2f
+        ld c,240
+        ld hl,M2X_WAIT
+        call m2f
+        call m2_dclr            ; (bank 0 black: nothing shows) D's names off
+        ld a,FL_OVER
+        ld (flow),a
+        ld a,FAR15_BANK
+        ld hl,bt_over
+        jp kb_map
+
+m2_palw:                        ; (FAR30's vb_palw's twin) B bytes from HL into the palette from R#14 = A, in the
+        ld c,a                  ; vertical blank: VR's rise (the display's end), then 16 lines (HR's rises); the
+        ld a,i                  ; interrupts off meanwhile and put back as they were; every wait capped
+        push af
+        di
+        push bc
+        ld de,0
+m2pw0:  in a,(V9_STAT)          ; VR 0, then VR 1
+        and 40h
+        jr z,m2pw1
+        dec de
+        ld a,d
+        or e
+        jr nz,m2pw0
+        jr m2pw4
+m2pw1:  in a,(V9_STAT)
+        and 40h
+        jr nz,m2pw2
+        dec de
+        ld a,d
+        or e
+        jr nz,m2pw1
+        jr m2pw4
+m2pw2:  ld d,16
+m2pw3:  ld e,0
+m2pw3a: in a,(V9_STAT)          ; a line: HR 0, then HR 1
+        and 20h
+        jr z,m2pw3b
+        dec e
+        jr nz,m2pw3a
+        jr m2pw4
+m2pw3b: in a,(V9_STAT)
+        and 20h
+        jr nz,m2pw3c
+        dec e
+        jr nz,m2pw3b
+        jr m2pw4
+m2pw3c: dec d
+        jr nz,m2pw3
+m2pw4:  pop bc
+        ld a,14
+        out (V9_SEL),a
+        ld a,c
+        out (V9_REG),a
+        ld c,V9_PALP
+        otir
+        pop af
+        ret po
+        ei
+        ret
+m2_rdyc: db 4,24,11, 0,15,4      ; READY?'s green and edge (msx/v9k/v9boot.asm vo_rdy's)
+m2_zero: ds 48,0                 ; bank 0 black (the game over)

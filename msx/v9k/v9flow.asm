@@ -2,7 +2,7 @@
 ; m2j, m2t), in the V9K build only (the Makefile's V9K --far list).
 ; (m2r, 2026-12-13) FAR_AT+3: a round's end (msx/far2.asm x_flow_go's V9K block): map 1's clear into round 2 as the
 ; arcade (docs/ARCADE_ANALYSIS.md, MAME's frames 5439-5681), msx/v9k/v9text.asm; FAR_AT+6: a text's frame (msx/rtext.asm
-; rt_vbl).
+; rt_vbl). (m2r2, 2026-12-13) FAR_AT+9-18: map 2's shutters (msx/v9k/v9text.asm's end).
 
         include "main_labels.inc"
         include "v9k.inc"       ; (m2r) the renderer's equates (v9ram.inc's checks)
@@ -14,6 +14,10 @@
         jp fl_none              ; FAR_AT+0: the stub entry point
         jp fl_go                ; FAR_AT+3 (m2r: msx/far2.asm x_flow_go, a round's end; never back)
         jp fl_step              ; FAR_AT+6 (m2r: msx/rtext.asm rt_vbl, a text's frame)
+        jp fl_pic               ; FAR_AT+9 (m2r2: RTXRAM's m2w, after each picture on map 2: msx/v9k/v9text.asm)
+        jp m2_lcl               ; FAR_AT+12 (m2r2: a new life's closing on map 2; RTXRAM's m2m enters by fl_pic)
+        jp fl_d4s               ; FAR_AT+15 (m2r2: msx/gameinit_far.asm, D4's start at round 2: map 2's shutters on)
+        jp fl_d4i               ; FAR_AT+18 (m2r2: msx/rtext.asm x_rt_intro in D4 builds: round 2's intro as by play)
 fl_none:
         ret
 

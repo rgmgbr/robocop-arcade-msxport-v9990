@@ -75,6 +75,35 @@ RTX_LEN:   equ 64
         if (CMDB+21 > car_on) | (edfo+2 > RTXRAM) | (RTXRAM+RTX_LEN > LINECNT)
         error "msx/v9k/v9ram.inc: CMDB, the car's and the light's bytes, edfo and RTXRAM overlap"
         endif
+M2X_AT:    equ 0BFB0h           ; (m2r2) FAR30's entries for map 2's shutters (msx/v9k/v9boot.asm m2x_tab, at this fixed
+M2X_FRAME: equ M2X_AT+0         ; place; msx/v9k/v9text.asm calls them through fx_far, each one's argument in C): vo_frame,
+M2X_WAIT:  equ M2X_AT+3         ;   vo_wait (C frames), vo_r8 (R#8 = C), vo_umap (A = C), vo_mprep, vo_mfull, vo_msat,
+M2X_R8:    equ M2X_AT+7         ;   vo_inval, vo_phase (C), vo_store, lc_keep, lc_back, PLAYER 1 and READY? as sprites,
+M2X_UMAP:  equ M2X_AT+11        ;   GAME OVER as sprites, HL = vo_cmpr's return from mul16
+M2X_MPREP: equ M2X_AT+15
+M2X_MFULL: equ M2X_AT+18
+M2X_MSAT:  equ M2X_AT+21
+M2X_INVAL: equ M2X_AT+24
+M2X_PHASE: equ M2X_AT+27
+M2X_STORE: equ M2X_AT+30
+M2X_LCKP:  equ M2X_AT+33
+M2X_LCBK:  equ M2X_AT+36
+M2X_RDY:   equ M2X_AT+39
+M2X_OVR:   equ M2X_AT+55
+M2X_VCM:   equ M2X_AT+63
+M2X_END:   equ M2X_AT+70
+M2V:       equ 3C00h            ; (m2r2) FAR30's shutter variables map 2's share (msx/v9k/v9boot.asm VC_V, checked there):
+M2V_T:     equ M2V+44           ;   vo_t, vo_pal (6), vo_y, vo_t0, vo_fx to vo_r (8: map 2's compose's; FAR30's vo_comp
+M2V_PAL:   equ M2V+54           ;   never runs on map 2), vo_ns, vo_cd (word), vcl_m, vcl_k, vo_life
+M2V_Y:     equ M2V+62
+M2V_T0:    equ M2V+63
+M2V_CMP:   equ M2V+64
+M2V_NS:    equ M2V+72
+M2V_CD:    equ M2V+108
+M2V_CLM:   equ M2V+110
+M2V_CLK:   equ M2V+111
+M2V_LIFE:  equ M2V+112
+M2V_CRDY:  equ 3924h            ;   V9_CRDY (VARS9+36)
 v9_wait:   equ VARS9+37         ; word: the turns v9_pic waited for the blank (the last picture)
 pbank:     equ VARS9+39         ; the palette bank of the sprite put_raw places
 flipk:     equ VARS9+40         ; the flips of the cell cell_send loads
