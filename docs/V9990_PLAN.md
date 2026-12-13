@@ -5468,3 +5468,59 @@ Inferences:
   under Way B (the van's pixels reach window line 192, the arena's rubble lies on the bottom band) is not measured.
 - When the chip takes R#13, R#27, palette and scroll writes, the patterns' clear code and P1's XY blitter mapping: [AM]
   is silent; a real chip or a reference ROM decides.
+
+### D2S (2026-12-12): design L5 measured beside L4t (both layers on palette bank 0, three sprite banks)
+
+Brief: build/archive/d2s/BRIEF_d2s.md; report: build/archive/d2s/d2s.md; previews: build/v9k/previews_map2/l5 (index.png;
+MAME | L4t + two sprite banks | L5 + three, the sprites in each design's converted colours). Tools: tools/v9k/m2b/d2s/
+(bank0, sprites, refit, carry, arena, prev). No openMSX, REA or MAME run: m2b's captures and run folders only. L5 is L1
+with R#13 = 00h: the scenery in B, the props ($0A, $0B) in A, both on bank 0; the sprites take banks 1-3; the depth rule
+is L4t's.
+
+Verified facts:
+- Bank 0 on the streets (each cell: mean / p95 dE, share past K3b's guards; scenery, then props):
+  - L5a (L1's bank as it is): the scenery is L1's (A 0.079 %, B 0.044 %, D 0.028 %, E 0.036 % past); the props kept to
+    entries 1-15 (a layer-A pixel cannot be index 0) fail on every stretch: 8.5-13.4 % past. With black allowed they give
+    m2b's L3ii figures exactly, with 277 prop pixels black.
+  - L5b: one joint fit, the props weighted 8 (of 1-64: every weight holds the props' guards; 8 gives the lowest scenery
+    mean); every weight keeps L1's lamp light past on A and B (cream and tan shown grey and rust), so a guard pass weights
+    the colours past 10 times more (of 10, 30, 100, 300, all 0 past: the least joint cost under the original weights).
+  - L5c (L5b with map 1's scene rule, cuts at s 512, 768, 1144; 2, 4 and 3 entries rewritten, 27 B): scenery A 3.01/8.5,
+    B 2.83/8.5, C 1.88/7.3, D 2.11/7.3, E 2.23/5.9, 0 past; props A 3.75/9.6, B 5.45/9.7, C 6.07/9.7, D 5.17/9.7, E 3.27/9.6,
+    0 past. L4t: scenery 2.29/7.5, 2.31/8.3, 1.74/6.8, 1.86/6.7, 2.01/4.7; props 2.96-3.37. Every pair of frames in a row
+    (7,558 frames of m2n and m2q, 6 scene changes): 0 pixels change colour, none drawn from another scene's entries.
+- The sprites' three banks (m2bspr_fit's model, the 2 % floor). The palettes that reach the HUD's top band: 3, 4, 10,
+  11, 12; bank 0's own entries free there are 3-4 a stretch. L5_top_m1robo (one bank for palettes never on the top band,
+  holding map 1's 12 colours for RoboCop): bank 1 {0, 15, 7}, bank 2 {4, 11, 9, 3}, bank 3 {10, 12, 8, 6}; all 4.41/11.5,
+  0 past (L4t 5.97/12.0; m2b's free three-bank fit 4.03); RoboCop 2.56/6.0 against the arcade and dE 0 on every pen
+  against map 1's build (L4t: 4.81, and 3.36 weighted, 17.64 on pen 7 against map 1); the chainsaw thug 5.31 (9.25),
+  palette 10's thugs 3.22 (4.53), the hit flash 3.50 (6.07), the palette-12 thugs 8.00-8.29 (8.01-8.31), the crates 7.74
+  (8.53), the hostage's dress 11.22/26.6 (8.04/13.6). An assignment with the motorcycle in bank 3 (+1.4 % objective) keeps
+  the hostage at 9.14 and the palette-12 thugs at 5.1-5.3, with palette 10 at 4.39 and the motorcycle 6.42/20.5.
+- The HUD (m2b's rule, every tick of both runs): under L5_top_m1robo exact on A-F (top free 30, 22, 25, 41, 20, 27;
+  bottom 52, 32, 21, 43, 50, 44; slack 6 lines or more); counting every pen of a palette on the band, only B's bottom
+  group merges one colour (dE 16.1). m2b's free three-bank fit merges 4 top colours on B (16.1) and 6 on E (23.7). The
+  arena under L4t: 29 and 44 free, exact (m2b's open item).
+- The police car under L5: in B with bank 0's 5 entries free on its lines swapped, 5.08/13.2, 0 past; as sprites sharing
+  bank 3 (6 entries free on its lines), 2.52/5.6, 0 past, no line over 16 in its 193 ticks (most 13).
+- The arena under L5 (Way B): the rubble from the scenery's 8 entries fails (8.835 % past); the joint refit of bank 0 at
+  T (the van's 7 entries kept) holds: rubble weight 1, scenery 2.36/7.5, rubble 5.75/11.7, door 2.79/8.4; weight 32:
+  2.58/8.7, 2.55/7.5, 2.54/8.4. Depth 0 px at m2n 1340, 1840, 1980.
+- Depth on the streets with list 4's order 0 px (m2n 248-254, m2q 249). ROM under L5c: 59,008 B raw (9 banks), 19,259 B
+  ZX0; with the 4 scene banks and the car's 15 sprite cells 61,120 B, at most 21,371 B ZX0 (L4t 75,520 and 20,435).
+  Layer A 43 patterns (L4t 276), layer B 920 (a tile under two scenes' banks takes two patterns).
+- The piece's word after K3f (mkv9game.py): the key in bits 0-11 (flips are keys), bit 12 bank 3, bit 13 the flash;
+  bits 14-15 unused. `put_s` already writes any bank 0-3 into the SAT's byte 3. engine.md E9's stored flip copies or
+  wider words are not needed.
+- Map 1 unchanged: make v9game gave base's 34 SHA-256 values at the step's end.
+
+Inferences:
+- L5 (L5c + L5_top_m1robo + the car as sprites + Way B's joint bank 0) holds K3b's guards everywhere, and fits the
+  characters-first priority better than L4t: RoboCop identical to round 1, the HUD exact, most characters nearer; the
+  scenery (+0.1 to +0.7 mean by stretch), the props (+0.4 to +2.7), the hostage's dress and the arena's rubble pay.
+- The third bank: bit 14 = bank 1 on map 2's records only (map 1's records and R#13 = 01h unchanged), about 4
+  instructions in `pic_rec`, 0 B of ROM or VRAM; RoboCop's bank as V9990 bank 2 on map 2 with map 1's entries, so his
+  cells and records are shared. About m2f +1-2, m2d +1, m2i +1-2 agent-hours (the plan's L3 rework: 6-8).
+- The HUD's swaps hold for MAME's two runs; another play could draw a pen they never drew on a band (the stricter count
+  is the margin). The car's swap lines above 144 per entry, the blank's budget beside the HUD's, and when the chip takes
+  R#13 and palette writes ([AM] is silent) are open.
