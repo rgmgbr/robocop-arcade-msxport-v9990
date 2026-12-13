@@ -29,6 +29,8 @@ VQ_C:      equ ED_PH+8
 VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next line
 VQ_PL:     equ ED_PH+10
 VQ_W:      equ VQ_PC            ; (m2j, V9K: VQ_PC and VQ_PL, the loader's, unused there) word: D1 (a)'s ticks of waiting
+VAN_D1:    equ 1                ; (m2j) D1 (a): 1 the van waits for the street's backlog at T + 63 (0: it comes at once)
+VAN_BLW:   equ 300              ; (m2j) its cap in ticks
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
 ; (kept: ED_PH+2 bm_on, +6 ed_job, +11-16 the explosion's requests, +19 ex_job, +24 on the motorcycle's)
@@ -190,6 +192,23 @@ vt_set:
         sbc hl,de
         jr c,vt_wait
         jp nz,van_life
+        if V9K & VAN_D1         ; (m2j, D1 (a): docs/V9990_MAP2_PLAN.md D1) the street's backlog comes in first and the van
+        ld hl,(VQ_W)            ; waits for it, as ED-209 does on map 1 (msx/ed209.asm et_wait: v9g_blog, CY while a
+        inc hl                  ; record waits in the street's queue or apart); VAN_BLW ticks at most (a safety cap: the
+        ld (VQ_W),hl            ; gate keeps the boss's room from ED_PH 1, msx/v9k/v9gate.asm g_edon)
+        ld de,VAN_BLW
+        or a
+        sbc hl,de
+        jr nc,vts_go
+        ld a,FAR24_BANK
+        ld hl,g_blogf
+        call fx_far
+        jr nc,vts_go
+        ld hl,62
+        ld (VQ_T),hl
+        ret
+vts_go:
+        endif
         ld a,2                  ; T + 63: the boss tune and the van with its riders
         ld (ED_PH),a
         ld (mus_q),a
