@@ -6539,3 +6539,57 @@ parts type into the V9990; msx/far2.asm's xfg_v0 calls FAR34; D4 (test ROMs) in 
 - Open, in order: 1 map 2's opening, new life, CONTINUE and game over pictures (a map-2 path beside FAR30's map-1
   shutters); 2 D4's intro; 3 MAME's pictures side by side; 4 map 2's end against MAME; 5 the new game on map 1 after a
   map-2 game by tick.
+
+## M2I2 (2026-12-13): map 2's objects, part 2: the taker and HELP, the solids, the ITEM marker, the bars, weapon 2's shot; no test ROM
+
+The step's report: build/archive/m2i2/m2i2.md. Product ROM `make rom TAG=44` a3377baa (not sent).
+
+**Verified (V):**
+- **V [M2I2]:** FAR33's d3_scl2 draws the new objects after H2_BLK, from the logic's state only: ds_tk (the taker $03
+  from sl_blk's two street slots through os_one, en_hid 0 and his flash for that call), ds_sol (the bars $11 in their
+  +$13 12 set, the crates, drums and pickups, the ITEM marker, the flying drum $E/$F), ds_w2 (weapon 2's shot, its
+  entries moved to the HUD's end, where obj_shots puts the others) and, in list 4, ds_help (the HELP bubble while the
+  hostage's en_land is set). FAR33 6,033 B of 8,192.
+- **V [M2I2]:** the taker had no picture because his spawn record's +$1E is 1 (build/rom/spawn2.bin records 3 and 42,
+  byte 12) and map 2's ENTAB held his pictures as kind 0 only; mkv9map2.py now gives kinds 1-2 kind 0's records.
+- **V [M2I2]:** the bar's records are its +$13 12 set (pv 1, ENTAB 2444 on); its pv 0 set is empty. MAME m2n shows the
+  bar in palette 12 from tick 261, palette 15 only at 339-340 (its 2-tick hit flash, left out by the logic).
+- **V [M2I2]:** m2f's fit loses two solid colours: weapon 2's pickup's red tip (palette 7 pen 4, (28,0,4) shown as bank
+  2's (15,9,4), dE 61) and crate 6's green frame (palette 6 pen 13, (0,15,0) as bank 3's (11,11,4), dE 46). MAME m2n's
+  palettes 6 and 7 are the same at ticks 40-1600. Overlay pieces (bank 1 entry 1, bank 2 entry 7: dE 13) bring them back.
+- **V [M2I2]:** against MAME m2n/m2q (m2i2_objchk.py, both machines): the taker in every picture MAME has him, with his
+  hostage (105 of 114 pictures; the rest his death after the logic's fourth hit), place median 2 px; his flash in the
+  pictures of the hit's two ticks; the bubble at 101-110 and 114-117 (MAME 101-111, 114-123); the solids near the
+  screen within 1-3 ticks of MAME; the flying drum at MAME's place every tick (dx, dy 0); weapon 2's shot median 0 px.
+- **V [M2I2]:** map 1 at zero cost: zcost.py 0 bytes outside the map 2 classes; TLC 0 ticks differ, 3,041 frames each;
+  TLE 0/0 ticks, 6,026 and 5,041 frames; KRGF and both idle paths equal but the stack samples (as m2i's); a TLC course
+  with breakpoints on the 15 map 2 routines hits none, the lab2 course after it in the same session hits all.
+- **V [M2I2]:** map 2's checks on both machines: records 62/62 clear (0 held); m2k_caps `--top 32 --low` 0 character and
+  0 HUD pixels in every dump; the flash choices 0 bad; banklint, ramlint --m6 --m7, renderlint (+ self-test), stublint and
+  206 unit tests pass.
+- **V [M2I2]:** the picture rate (m2i2_rate.py, against m2i's courses of the same main): ST clear 21.71 -> 20.17
+  pictures/s, GT clear 20.82 -> 20.47, ST quiet 18.04 -> 16.22; the logic's pace unchanged (28.8 ticks/s).
+- **V [M2I2]:** m2k4_sw: switch 1's picture still HELD on both machines (5.40 frames against 5.01); the others OK.
+- **V [M2I2]:** the quiet course's records 68-69 ($01, MAME tick 1030) come after the course's end (tick 1118) on both
+  machines; m2i's build made them at 1117. Held 0 in both.
+- **V [M2I2]:** krgf (cr5_kr.tcl) redefines k4f_arm: m2i_cov.tcl's breakpoints are not armed for the courses after it
+  in the same session. m2i's b1 batch (krgf first) proved nothing for its tlc and tle.
+
+**Inferred (I):**
+- **I [M2I2]:** the ITEM marker's blink and steps come one tick before MAME's because cr_tk runs one ahead of the
+  arcade's $FF800A (the logic's phase, not the renderer's).
+- **I [M2I2]:** the rate's loss on the ST clear course is spread over the pictures with the new objects (the solids'
+  windows lose 1.2-3.2 pictures/s); the 55-70 s windows lose more though they draw few new records, which points at the
+  course's own drift after tick 110 (the van's record set 9 ticks later), not measured.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, the taker through os_one with en_hid and en_flash set for that call only. Precedent: m2i's ds_h for the hostages.
+- D2, his flash for the two ticks from tk_fl. Precedent: the arcade's palette 15 at T and T+1 (MAME m2n).
+- D3, the solids behind every character. Precedent: solid_draw's list $FFAF16 (the back-most) and map 1's obj_crates.
+- D4, the marker's blink by the logic's cr_tk (sd_mark's rule). Precedent: "draw what logic gives" (the brief).
+- D5, weapon 2's shot at the HUD's end with the other shots. Precedent: v9_pic's obj_shots right after the HUD.
+- D6, the bubble in list 4. Precedent: draw_04's list 4 and m2i's D4.
+- D7, overlay pieces where a bank loses a solid's colour (dE over 25). Precedent: "never lose a colour" (2026-11-24).
+- D8, the taker's kinds 1-2 as kind 0 in the data. Precedent: m2k's T10 fill of a set's missing pictures.
+- Open, in order: weapon 2's HUD icon, the police car and its light, then items 3-7 (T10, ovr rows, props in layer A,
+  the V9958 couplings, switch 1's held picture).
