@@ -723,10 +723,460 @@ dx_col3:                        ; (m2a) msx/v9k/v9ovf.asm col3's copy: A = HL / 
         error "msx/v9k/v9draw.asm: FAR33's drawers reach m2k3's part (msx/v9k/v9ram.inc d3_m2k3)"
         endif
         ds d3_m2k3-$, 0
-        jp m3_new               ; d3_m2k3+0: a new stretch (C), DE = the slot for its LOW run (scn_chk2)
-        jp m3_cell              ; d3_m2k3+3: a bottom block's cell (C = the stretch; wadr2, from FAR30's hud_cells)
+        jp m4_chk               ; d3_m2k3+0: (m2k4) a picture's stretch (C, DE = s; scn_chk2): a switch, or a block ahead
+        jp m3_cell              ; d3_m2k3+3: a bottom block's cell (wadr2, from FAR30's hud_cells; DE its slot's place)
 
-m3_new:                         ; its LOW run into the slot, the bottom group's cell banks, its blocks built again
+; (m2k4, 2026-12-13) no picture held at a switch. Over the pictures before a stretch's start (M4_AHEAD of the course s),
+; each bottom block with glyphs is built for the next stretch into its hidden pair, one a picture (m4_pre); at the switch
+; those blocks flip to that pair with their masks, and LOW's run goes in at the same blank (m4_chk). A block built
+; through m3_cell meanwhile (hud_cells: its glyphs changed) loses its pair built ahead (pb_v) and is built again at the
+; switch as before; one built again in the switch's own picture keeps the pair it was flipped to (sw_fl).
+m4_chk:                         ; C = the picture's stretch, DE = its course s (scn_chk2: v9_pic's, ovf_round's)
+        xor a                   ; the last picture's flips are shown: m3_cell's keep (sw_fl) is for its own picture only
+        ld (sw_fl),a
+        ld a,(M2_STCUR)
+        cp c
+        jp z,m4_pre
+        ld b,a                  ; a new stretch (B the last one, 0FFh at the round's start): st_cur, LOW's run into the
+        ld a,c                  ; slot the line interrupt does not read (mp_swo's operand reads the other), the cells'
+        ld (M2_STCUR),a         ; banks
+        ld hl,(MP_SWO+1)
+        ld de,M2_LOW0
+        or a
+        sbc hl,de
+        jr nz,m4c1
+        ld de,M2_LOW1
+m4c1:   ld (M2_SWNEW),de
+        push bc
+        call m3_new
+        pop bc
+        ld a,b                  ; the blocks built ahead count when built for this stretch in a stretch's pictures (not
+        inc a                   ; at the round's start: pb_* then hold another round's or the power-on's bytes)
+        jr z,m4c2
+        ld a,(pb_st)
+        cp c
+        ld a,(pb_v)
+        jr z,m4c3
+m4c2:   xor a
+m4c3:   ld (m4_t),a
+        xor a
+        ld (m4_f),a
+        ld b,0                  ; B = the bottom block (0-7)
+m4c4:   ld hl,m4_t
+        srl (hl)
+        jr nc,m4c6
+m4cp:   ld a,b                  ; built ahead: its pair shown, with its mask
+        add a,V9_NBTOP
+        ld e,a
+        ld d,0
+        ld hl,HUDP
+        add hl,de
+        ld a,(hl)
+        xor 1
+        ld (hl),a
+        ld hl,HUDM
+        add hl,de
+        ex de,hl
+        ld l,b
+        ld h,0
+        push bc
+        ld bc,pb_m
+        add hl,bc
+        pop bc
+        ld a,(hl)
+        ld (de),a
+        call m4_bit
+        ld hl,sw_fl
+        or (hl)
+        ld (hl),a
+        jr m4c7
+m4c6:   ld a,b                  ; not built ahead: with no glyph, nothing (no cell in any stretch, HUDM 0); its glyphs
+        add a,a                 ; unknown (HUDL 0FFh: a round's start), built again by hud_sprites (the HUD's inputs
+        add a,a                 ; taken as changed: hud_ok 0); else built now for the new stretch into its hidden pair
+        ld e,a                  ; (as ahead: m4_blk) and flipped as the others
+        ld d,0
+        ld hl,HUDL+4*V9_NBTOP
+        add hl,de
+        ld a,(hl)
+        cp 0FFh
+        jr z,m4cb
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        jr z,m4c7
+        ld a,(M2_STCUR)
+        ld c,a
+        call m4_blk
+        jr m4cp
+m4cb:   ld a,1
+        ld (m4_f),a
+m4c7:   inc b
+        ld a,b
+        cp V9_NBLK-V9_NBTOP
+        jr c,m4c4
+        ld a,(m4_f)             ; the table's HUD part: with a block built again, built again by hud_sprites (hud_ok 0:
+        or a                    ; its glyphs compared, hs_build); with none, rebuilt here for the flipped pairs, masks
+        jr nz,m4c9              ; and banks (m4_hud: HSAT, HLINE, hud_n as hs_build leaves them; hs_same copies them)
+        ld a,(hud_ok)
+        or a
+        call nz,m4_hud
+        jr m4ca
+m4c9:   xor a
+        ld (hud_ok),a
+m4ca:   xor a
+        ld (pb_v),a
+        dec a
+        ld (pb_st),a
+        ld a,1
+        ld (M2_SWPEND),a        ; the run from the blank that shows this picture on (scroll_w2)
+        ret
+
+m4_hud:                         ; HSAT, HLINE and hud_n as hs_build, hud_put, put_raw2 and put_raw leave them (hs_keep):
+        ld hl,HLINE             ; block by block, part 0's entry then part 1's as HUDM's bits: y - 1, the slot (V9_HUD_SLOT0
+        ld de,HLINE+1           ; + 4 blk + 2 HUDP + part), x, the bank in bits 7-6 (the MT's HUDPB, + 2 for the bottom
+        ld bc,211               ; group); each entry counted on its lines y to y + 15 below 212. The blocks' x and y in
+        ld (hl),0               ; the head's table (HEAD at 8000h: V9_BLOCKS + 1 + 4 blk: row, column, x, y)
+        ldir
+        ld a,(sh_8)
+        push af
+        ld a,HEAD
+        call map8
+        xor a
+        ld (m4_n),a
+        ld (m4_k),a
+m4u1:   ld a,(m4_k)
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,08000h+V9_BLOCKS+3
+        add hl,de
+        ld a,(hl)
+        ld (m4_x),a
+        inc hl
+        ld a,(hl)
+        ld (m4_y),a
+        xor a                   ; part 0
+        call m4_ent
+        ld a,1
+        call m4_ent
+        ld hl,m4_k
+        inc (hl)
+        ld a,(hl)
+        cp V9_NBLK
+        jr c,m4u1
+        ld a,(m4_n)
+        ld (hud_n),a
+        pop af
+        jp map8
+m4_ent:                         ; block m4_k's entry of part A when HUDM has it
+        ld c,a                  ; C = the part
+        ld a,(m4_k)
+        ld e,a
+        ld d,0
+        ld hl,HUDM
+        add hl,de
+        ld a,(hl)
+        bit 0,c
+        jr z,m4n1
+        rrca
+m4n1:   rrca
+        ret nc
+        ld hl,HUDP
+        add hl,de
+        ld a,(hl)
+        add a,a
+        add a,c
+        ld b,a                  ; 2 phase + part
+        ld a,e
+        add a,a
+        add a,a
+        add a,b
+        add a,V9_HUD_SLOT0
+        ld b,a                  ; B = the slot
+        ld a,e
+        cp V9_NBTOP
+        ld a,c
+        jr c,m4n2
+        add a,2
+m4n2:   ld hl,MV_AT+MTO_HUDPB
+        add a,l
+        ld l,a
+        ld a,(hl)
+        rrca
+        rrca
+        and 0C0h
+        ld c,a                  ; C = byte 3 (x < 256)
+        ld a,(m4_n)
+        ld l,a
+        inc a
+        ld (m4_n),a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,HSAT
+        add hl,de
+        ld a,(m4_y)
+        dec a
+        ld (hl),a
+        inc hl
+        ld (hl),b
+        inc hl
+        ld a,(m4_x)
+        ld (hl),a
+        inc hl
+        ld (hl),c
+        ld a,(m4_y)             ; its lines (put_raw's: 16 from y, or to line 211)
+        ld l,a
+        ld h,HLINE/256
+        cp 212-15
+        jr nc,m4n3
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        inc l
+        inc (hl)
+        ret
+m4n3:   ld b,16
+m4n4:   cp 212
+        ret nc
+        inc (hl)
+        inc l
+        inc a
+        djnz m4n4
+        ret
+        if (((MV_AT+MTO_HUDPB) & 255) > 252) | (HLINE & 255)
+        error "msx/v9k/v9draw.asm: m4_hud takes HUDPB in one page and HLINE at a page"
+        endif
+
+m4_pre:                         ; the stretch unchanged (C, DE = s): within M4_AHEAD of the next one's start, one bottom
+        ld a,c                  ; block with glyphs (none owed a build: HUDL 0FFh) built for it, into its hidden pair
+        cp 5
+        ret nc
+        inc a
+        ld c,a                  ; C = the next stretch
+        add a,a
+        ld l,a
+        ld h,0
+        push de
+        ld de,m2k3_from
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        pop de
+        or a
+        sbc hl,de               ; its first s less s
+        ret c
+        ld a,h
+        or a
+        ret nz
+        ld a,l
+        cp M4_AHEAD+1
+        ret nc
+        ld a,(pb_st)
+        cp c
+        jr z,m4p1
+        ld a,c
+        ld (pb_st),a
+        xor a
+        ld (pb_v),a
+m4p1:   ld b,0
+m4p2:   call m4_bit
+        ld hl,pb_v
+        and (hl)
+        jr nz,m4p3
+        ld a,b
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,HUDL+4*V9_NBTOP
+        add hl,de
+        ld a,(hl)
+        cp 0FFh
+        jr z,m4p3
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        inc hl
+        or (hl)
+        jr nz,m4_blk
+m4p3:   inc b
+        ld a,b
+        cp V9_NBLK-V9_NBTOP
+        jr c,m4p2
+        ret
+
+m4_blk:                         ; B = the bottom block, C = the stretch, HL = its HUDL entry + 3: its two cells for that
+        dec hl                  ; stretch into its hidden pair, as hud_cells and m3_cell would build them there
+        dec hl
+        dec hl
+        ld de,GLY4
+        push bc
+        ldi
+        ldi
+        ldi
+        ldi
+        pop bc
+        ld a,b
+        ld (m4_k),a
+        ld a,c
+        ld (m4_st),a
+        ld a,b
+        add a,V9_NBTOP
+        ld e,a
+        ld d,0
+        ld hl,HUDP
+        add hl,de
+        ld a,(hl)
+        xor 1                   ; the hidden pair
+        add a,a
+        ld d,a
+        ld a,e
+        add a,a
+        add a,a
+        add a,d
+        add a,V9_HUD_SLOT0
+        ld (m4_sl),a            ; its part 0's slot (V9_HUD_SLOT0 + 4 blk + 2 phase)
+        ld a,(sh_8)
+        push af
+        ld a,HEAD
+        call map8
+        call m3_gly             ; part 0: the glyphs' bank-1 parts; a bank-0 part sets the mask's bit 0 (hud_cells')
+        ld (m4_mk),a
+        xor a
+        call m4_rmx
+        jr z,m4b2
+        ld hl,m4_mk
+        set 0,(hl)
+m4b2:   ld a,(m4_sl)
+        call m4_vram
+        call m3_gly             ; part 1: the same pixels, the other bank's
+        ld a,8
+        call m4_rmx
+        jr z,m4b3
+        ld hl,m4_mk
+        set 1,(hl)
+m4b3:   ld a,(m4_sl)
+        inc a
+        call m4_vram
+        pop af
+        call map8
+        ld a,(m4_k)
+        ld b,a
+        ld e,a
+        ld d,0
+        ld hl,pb_m
+        add hl,de
+        ld a,(m4_mk)
+        ld (hl),a
+        call m4_bit
+        ld hl,pb_v
+        or (hl)
+        ld (hl),a
+        ret
+
+m4_rmx: ld hl,m4_st             ; A = the part (0, 8), the stretch m4_st's tables
+        ld c,(hl)
+m4_rm:                          ; A = the part (0, 8), C = the stretch: CELLBUF's pens to their entries (page 0's m2rm);
+        ld l,c                  ; Z: no pixel left. The tables: m2k3_nib + 64 stretch + 32 part (high nibbles, then low)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add a,a
+        add a,a
+        add a,l
+        ld l,a
+        ld de,m2k3_nib
+        add hl,de
+        ld c,l
+        ld a,l
+        add a,16
+        ld b,a
+        call M2RM
+        or a
+        ret
+
+m4_bit: push bc                 ; A = 1 << B
+        inc b
+        xor a
+        scf
+m4bt:   rla
+        djnz m4bt
+        pop bc
+        ret
+
+m4_vram:                        ; CELLBUF into slot A (as FAR30's cell_vram: 16 rows of 8 bytes, 128 apart), through wadr
+        ld e,a                  ; itself (wadr2, r0_wadr's site on map 2, would take the cell again)
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld e,c
+        ld hl,CELLBUF
+        ld b,16
+m4v1:   push bc
+        ld a,3
+        call M2_WADR
+        ld bc,8*256+V9_VRAM
+        otir
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,m4v2
+        inc d
+m4v2:   pop bc
+        djnz m4v1
+        ret
+
+m3_new:                         ; C = the stretch, DE = the slot: its LOW run there, the bottom group's cell banks
         ld a,c
         push af
         add a,a
@@ -741,7 +1191,6 @@ m3_new:                         ; its LOW run into the slot, the bottom group's 
         ld bc,66                ; the slot whole (the run's count bounds what bandw reads)
         ldir
         pop af
-        push af
         add a,a
         ld l,a
         ld h,0
@@ -750,27 +1199,16 @@ m3_new:                         ; its LOW run into the slot, the bottom group's 
         ld de,MV_AT+MTO_HUDPB+2 ; put_raw2's banks for the bottom group's parts 0 and 1
         ldi
         ldi
-        ld hl,HUDL+4*V9_NBTOP   ; the bottom blocks' glyphs unknown: hud_sprites builds their cells again (into their
-        ld b,4*(V9_NBLK-V9_NBTOP)       ; other pair) and the HUD's part of the table (hud_ok 0)
-m3n1:   ld (hl),0FFh
-        inc hl
-        djnz m3n1
-        xor a
-        ld (hud_ok),a
-        pop af
         ret
 
-m3_cell:                        ; C = the stretch, E bit 3 the part (slot V9_HUD_SLOT0 + 4 blk + 2 phase + part); HL =
-        ld a,e                  ; CELLBUF, HEAD at 8000h (hud_cells). Part 0: CELLBUF from the block's glyphs (GLY4),
-        and 8                   ; their bank-1 part (hud_cells' part 1 build); part 1: CELLBUF as hud_cells built it.
-        push af                 ; Each pixel kept when its pen's entry is in the part's bank, with that entry's pen;
-        jr nz,m3c4              ; the part's bit in hmask (HUDM: its sprite) when it has pixels
-        push bc
-        ld hl,CELLBUF
+m3_gly:                         ; CELLBUF from GLY4's glyphs' bank-1 parts (hud_cells' part 1 build), HEAD at 8000h;
+        ld hl,CELLBUF           ; A bit 0: a glyph with a bank-0 part (hud_cells' part 0 mask)
         ld de,CELLBUF+1
         ld bc,127
         ld (hl),0
         ldir
+        xor a
+        ld (m4_g0),a
         ld c,0                  ; C = the place (0 TL, 1 TR, 2 BL, 3 BR: hud_cells' hc_place)
 m3c1:   ld hl,GLY4
         ld a,l
@@ -793,6 +1231,13 @@ m3c1:   ld hl,GLY4
         add hl,de               ; x 65
         ld de,08000h+V9_GLYPH
         add hl,de
+        ld a,(hl)
+        and 1
+        ld de,m4_g0
+        ex de,hl
+        or (hl)
+        ld (hl),a
+        ex de,hl
         bit 1,(hl)              ; its bank-1 part
         jr z,m3c3
         ld de,33
@@ -825,65 +1270,60 @@ m3c3:   inc c
         ld a,c
         cp 4
         jr c,m3c1
-        pop bc
-m3c4:   pop af                  ; the tables: m2k3_nib + 64 stretch + 32 part (high nibbles, then low)
-        push af
-        ld l,c
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add a,a
-        add a,a
-        add a,l
-        ld l,a
-        ld de,m2k3_nib
+        ld a,(m4_g0)
+        ret
+
+m3_cell:                        ; (m2k3) DE = the slot's place (E = (slot mod 16) x 8: bit 3 the part, bit 4 the phase;
+        ld a,e                  ; D = (slot / 16) x 8), CELLBUF as hud_cells built it, HEAD at 8000h; the stretch st_cur.
+        rlca                    ; Part 0: CELLBUF from the glyphs' bank-1 parts; part 1: as built. Each pixel kept when
+        rlca                    ; its pen's entry is in the part's bank, with that entry's pen; the part's bit in hmask
+        rlca                    ; (HUDM: its sprite) when it has pixels. (m2k4) The block's cells built ahead are gone
+        and 3                   ; (pb_v: this build is into its hidden pair); one flipped at this picture's switch was
+        ld b,a                  ; flipped back to the shown pair by hud_cells: its phase back and DE to that pair's slot
+        ld a,d                  ; (part 0, its first cell; part 1 follows HUDP)
+        sub (V9_HUD_SLOT0+4*V9_NBTOP)/2
+        rrca
+        add a,b
+        ld b,a                  ; B = the bottom block (0-7)
+        call m4_bit
+        ld c,a
+        cpl
+        ld hl,pb_v
+        and (hl)
+        ld (hl),a
+        ld hl,sw_fl
+        ld a,(hl)
+        and c
+        jr z,m3c0
+        xor (hl)
+        ld (hl),a
+        ld a,e
+        xor 10h
+        ld e,a
+        push de
+        ld a,b
+        add a,V9_NBTOP
+        ld e,a
+        ld d,0
+        ld hl,HUDP
         add hl,de
-        push hl
-        ld a,l
-        add a,16
-        ld c,a                  ; C: the low nibbles' table (H its page)
-        ld de,CELLBUF
-        ld b,128
-m3c5:   ld a,(de)
-        and 0Fh
-        or c
-        ld l,a
-        ld a,(de)
-        and 0F0h
-        or (hl)
-        ld (de),a
-        inc de
-        djnz m3c5
-        pop hl
-        ld c,l                  ; C: the high nibbles' table
-        ld de,CELLBUF
-        ld b,128
-m3c6:   ld a,(de)
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0Fh
-        or c
-        ld l,a
-        ld a,(de)
-        and 0Fh
-        or (hl)
-        ld (de),a
-        inc de
-        djnz m3c6
-        ld hl,CELLBUF
-        ld b,128
-        xor a
-m3c7:   or (hl)
-        inc hl
-        djnz m3c7
+        ld a,(hl)
+        xor 1
+        ld (hl),a
+        pop de
+m3c0:   push de
+        ld a,e
+        and 8
+        push af
+        call z,m3_gly
+        ld a,(M2_STCUR)
         ld c,a
         pop af
+        push af
+        call m4_rm
+        ld c,a
+        pop af
+        pop de
         ld hl,hmask
         or a
         jr nz,m3c8
@@ -896,11 +1336,14 @@ m3c8:   ld a,c                  ; part 1: none when it has none
         ret nz
         res 1,(hl)
         ret
-        if (CELLBUF & 255) | (V9_HUD_SLOT0 & 3)
-        error "msx/v9k/v9draw.asm: m3_cell takes CELLBUF at a page and the HUD's slots in fours"
+        if (CELLBUF & 255) | (V9_HUD_SLOT0 & 3) | ((V9_HUD_SLOT0+4*V9_NBTOP) & 15) | (V9_NBLK-V9_NBTOP > 8)
+        error "msx/v9k/v9draw.asm: m3_cell takes CELLBUF at a page, the HUD's slots in fours, the bottom group's from a row of 16, 8 blocks at most"
+        endif
+        if ((GLY4 & 255) > 252) | (M2K3V != 17BAh)
+        error "msx/v9k/v9draw.asm: m3_gly takes GLY4 in one page"
         endif
 
-        include "m2k3.inc"      ; each stretch's LOW run, cell banks and nibble tables (256-aligned)
-        if (m2k3_nib & 255) | ($ > FAR_AT+2000h)
-        error "msx/v9k/v9draw.asm: m2k3's nibble tables off a page, or FAR33 past 8 KB"
+        include "m2k3.inc"      ; each stretch's LOW run, cell banks and nibble tables (64-aligned: each stretch's in one page)
+        if (m2k3_nib & 63) | ($ > FAR_AT+2000h)
+        error "msx/v9k/v9draw.asm: m2k3's nibble tables off 64 (each stretch's in one page), or FAR33 past 8 KB"
         endif

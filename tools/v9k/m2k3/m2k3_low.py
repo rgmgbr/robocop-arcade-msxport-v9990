@@ -5,7 +5,7 @@
 - build/v9k/game2/m2k3.inc: FAR33's data (msx/v9k/v9draw.asm m2k3's part): per stretch LOW's run (the swap format:
   the run count, then each R#14, 3n and the bytes), the bottom group's two cell banks (part 0, part 1: the MT's HUDPB
   2 and 3) and four 16-byte nibble tables (part 0 high, part 0 low, part 1 high, part 1 low: map 1's glyph pen p ->
-  the stretch's entry when its bank is the part's, else 0), 256-aligned;
+  the stretch's entry when its bank is the part's, else 0), 64-aligned (m2k4; 256 before);
 - build/v9k/game2/m2k3_low.json: the same for the checks (tools/v9k/m2k/m2k_caps.py --low).
 
 The rules:
@@ -108,6 +108,8 @@ def write(res, g2):
     inc.append("        dw " + ",".join(f"m2k3_l{s}" for s in STRETCHES))
     inc.append("m2k3_pb:                        ; each stretch's cell banks: part 0, part 1 (the MT's HUDPB 2, 3)")
     inc.append("        db " + ",".join(f"{res[s]['banks'][0]},{res[s]['banks'][1]}" for s in STRETCHES))
+    inc.append("m2k3_from:                      ; (m2k4) each stretch's first course s (msx/v9k/v9ovf.asm scn_chk2's)")
+    inc.append("        dw " + ",".join(str(S_FROM[s]) for s in STRETCHES))
     for s in STRETCHES:
         rb = run_bytes(res[s]["runs"])
         assert len(rb) <= LOW_MAX, (s, len(rb))
@@ -115,7 +117,7 @@ def write(res, g2):
         inc.append(f"m2k3_l{s}:                       ; {s}: {len(rb)} B, " +
                    " ".join(f"{b}:{e}" for b, e, _ in res[s]["writes"]))
         inc.append("        db " + ",".join(str(v) for v in rb))
-    inc.append("        ds (256 - ($ & 255)) & 255, 0")
+    inc.append("        ds (64 - ($ & 63)) & 63, 0          ; (m2k4) each stretch's 64 B in one page (its tables 16-aligned)")
     inc.append("m2k3_nib:                       ; per stretch 64 B: part 0 high, low, part 1 high, low (pen -> entry)")
     for s in STRETCHES:
         for t in res[s]["nib"]:
