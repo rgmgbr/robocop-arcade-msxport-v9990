@@ -5966,3 +5966,68 @@ Inferences:
 - Not in map 2's set: EBD and EBF (the enemies' bullets by direction and their muzzle flash) and ED's region: those
   ENTAB numbers hold FFFFh, which pic_rec skips. T10's +$13 8 and 9 variants (182 entries) have no slot in
   obj_slots' palette rule (10, 12, 15).
+
+## M2G (2026-12-13): map 2's layers (L5c) in the ROM, packed with ZX0, with an R800 unpacker in v9_mapset; no test ROM
+
+Brief: build/archive/m2g/BRIEF_m2g.md; report: build/archive/m2g/m2g.md. Tools: tools/v9k/m2g/ (mkv9p2.py, map 2's
+layers as map2.mk's v9p2; m2g_caps.py, round 2's dumps against L5c and MAME m2n), msx/v9k/v9unz.asm (zx_v9). Product
+ROM game_v9k_test44 170de76a (d42710af before); poison build 1740b9f9. openMSX: FS-A1GT + gfx9000 and FS-A1ST + gfx9000,
+m2a's courses (krgf, tlc, tle, idle, idles, lab2).
+
+Verified facts:
+- **L5c's layers as a build product.** Layer B 920 patterns (29,696 B), layer A 43 (2,048 B; its pattern 0 clear), 84 A
+  cells: d2s's carry figures, its pixels rebuilt with 0 differing and its unbounded ZX0 sizes reproduced (B 14,796 B,
+  A 755 B).
+- **The columns.** Both layers over the box's 160 world columns (32-191): 64 entries a column in the ring's order
+  (entry j = world y 8 j mod 512), 128 B, 64 a bank: 320 columns, 40,960 B, V9P2 (banks 248-252) whole. The renderer
+  reads 27 entries from entry 36 (the new site mp_cof, V9_COFF 72; map 1's operand 8000h) at the stride V9_CSTRIDE 128
+  (site mp_nr2); a model of its read gives 0 differing entries.
+- **A layer's span must cover every column the camera walks.** cq_layer skips a column outside its layer's span
+  (`sub b / jr c,cq_next`) and the name table keeps what it held. The first build took layer A's used columns (64-189):
+  at camera 262 the window's columns 32-63 kept map 1's names (864 of 945 A entries differ, 858 past A's 43 patterns),
+  at camera 495 108 of 972. Over the box (map 1's precedent: its A spans 32-223), 0 differ at cameras 262, 495, 768.
+- **ZX0 with offsets of at most 256** (zx_v9's ring): A 801 B; B in three streams by 1 KiB VRAM rows: rows 0-15 7,968 B
+  (bank 22), rows 16-23 5,374 B (bank 126, after the title's 27,136 B), rows 24-28 3,668 B (FAR32's end, after zx_v9
+  and A's stream). 17,811 B for 31,744 B of patterns.
+- **zx_v9** (162 B): v9_mapset's mp_unz copies it from FAR32's end (V9ZF_AT) to ZX_RAM (1CA0h, HSAT - 192) and calls it
+  for each mp_zl entry (bank, address, VRAM A18-0 through r0_wadri); its 256-B ring is SATBUF (3400h; sat_hide rebuilds
+  it after). Streams never cross a bank. Packed maps only (MTO_PACK); map 1 keeps blob_up.
+- **The load at round 2** (lab2, the same on both machines): v9_mapset 1.530 s (FS-A1GT 38.9026-40.4323 s), of which
+  the unpacking 0.239 s and the store's load (1,552 of 2,810 keys) most of the rest. Map 1's at power-on: 1.210 s.
+- **Round 2's dumps** (camera 262, 495, 768; ticks 44, 149, 545): the VRAM's patterns of both layers byte-equal to L5c's;
+  every walked name entry in the box equal to the columns (A and B 945, 972, 972), none past a layer's pattern count.
+- **The colours.** The head's palette bank 0 is L5c's scene 0 (m2f's fit left it black: 15 of 16 differed). At run
+  time every band's bank 0 still differs from it in 15 of 16 entries: map 1's swap runs, copied into map 2's head,
+  rewrite it. Layer B scrolls at map 1's parallax (256 + cam_x/4).
+- **The ROM against d42710af.** Banks that differ: 16 and 22 (map 2's head; B's first stream), 56 (FAR30: mp_unz and
+  mp_zl, 8,035 B, 157 free), 57 (FAR31: MP_TAB 2 B lower, MP_N9 35), 58 (FAR32's end), 126 (after the title), 165 (map
+  1's MT: one byte, the new site's operand), 247 (V9C7's unused tail, FFh to 00h), 248-252 (the columns). Every other
+  blob of map 1 the same (TITLE too). Whole banks left: none (254 of 256 hold data; 253 the poison marker, 255 empty).
+  Tails left: FAR32 2,542 B, map 2's head bank 21 2,256 B, bank 126 258 B, bank 22 224 B.
+- **Map 1 unchanged.** m2d_sites: map 1's 35 sites hold their assembled operands. KRGF as a session's first course
+  against m2a's e5 baseline: cr1_parts, cr2_log, cr5_ev/fo/hits, k4i_keys, k4i_pics, k4m_pics, k4m_yes, v9r_log,
+  v9r_res byte-equal; k4f_log and k4j_ed differ in stack samples and in events 0.1 ms later in the same ticks (38.939 s,
+  153.355 s, 278.931 s). TLC against d42710af's run: 0 differing ticks in 3 plays, frames 3,041 = 3,041, 29 picture
+  pairs equal, 0 shown. TLE: 0 differing ticks but the run's last (2296 of play 2, where the baseline's log line is cut),
+  frames 6,026 and 5,041 equal, 112 pairs equal, 0 shown, the punch's spark 24 equal. The idle path from power-on (110 s,
+  no keys) on the FS-A1GT and FS-A1ST: equal to m2d's but for stack samples and the harness's run-end line.
+- **The poison check.** On the poison build, lab2, idles and tle map bank 253 once each, at PC AF06h in bank 42 (m2c's
+  known OKI load at power-on); the product's lab2 (both machines) and idle courses: 0.
+- **The lints and tests.** banklint 0, ramlint 0 new, renderlint PASS, stublint 0 (v9zx added to GENERATED), make test
+  206 OK (16 skipped), make rom TAG=44 builds.
+
+Inferences:
+- Without m2e's swap runs for map 2, map 2 shows in map 1's band colours; with L5c's bank 0 in every band, the dumps
+  show L5c's picture at layer A's place and layer B at the parallax's (build/archive/m2g/m2g_cam*.png).
+- The 0.1 ms in map 1's events is v9_mapset's MTO_PACK test.
+
+Decisions (the user asleep; by map 1's precedent):
+- Columns of 64 rows in ring order, read 27 from row 36 through a site (d2s's format, m2e's "columns of 64 rows"; m2d's
+  sites).
+- Both layers over the box: map 1's layer A spans its course.
+- One ZX0 stream per bank region (the brief's option); a 256-B ring (msx/far15.asm zx_unz); zx_v9 run from RAM (m2a's
+  rs_copy: the R800's ROM fetches are slow).
+- The store from layer A's size (tools/v9k/mkv9game.py's rule): from line 16, 95 rows, 1,552 keys.
+- The head's bank 0 = L5c's scene 0 (map 1's head carries its first scene's colours).
+- FAR32's end (the plan's 4.2: unassigned) and bank 126 after the title's bytes (fr_title reads its 27,136 B only; the
+  title's bytes and banks unchanged) for the streams that did not fit banks 22 and 248-252.
