@@ -6773,3 +6773,39 @@ drawn: item 3 (Way A), item 5's b7 and b8, and item 6's pictures go to round 2 (
   other half, B's Y scroll + 256 and the palette in one blank).
 - **I [M2J]:** the ROM room for the van's data: V9C7's last bank (248) has 7,040 B free (55 cell slots): tools/mkrom.py
   --blobtail NAME=V9C7:file puts it there.
+
+## M2J2 (2026-12-13): map 2's van, round 2: the arena's depth (form d), bank 0 at T with the flip, the van in layer A
+
+Step m2j2 (branch m2j2 from main's 2953714; report build/archive/m2j2/m2j2.md). Product ROM `make rom TAG=44`, not sent.
+
+- **V [M2J2] the arena's depth, measured** (tools/v9k/m2j2/m2j2_depth.py on m2b's arena.py, against MAME m2n and m2q's
+  lists; wrong-depth pixels): (a) the lines rule 5,699 / 3,271; (a) WA2's box 30,703 / 3,492; (a) the box with the van's
+  cells 8,444 / 1,597; the bound 2,317 / 1,237; (c) 0 / 0 but 27.8 % / 72.8 % of the ticks pass 16 sprites on a line
+  (it holds characters: out); (d) 70,710 px in 1,136 ticks / 14,375 in 151; (e) 6 / 307; (f) 419 / 631 but 135 / 79
+  ticks pushed past 16 (out); (g) 45,352 / 2,439 and 80.6 % / 72.2 % of the ticks past 16 (out).
+- **V [M2J2] the strip's pace** (labs 63 and 64, FAR33, the product unchanged; tools/v9k/m2j2/m2j2_rate.py): the pixel
+  strip costs 4.86 / 5.22 pictures/s in the fight (GT / ST: 18.09 / 17.73 against 22.95), the 12-cell composite 5.19 /
+  5.26. Both pass K4h's 4.4 pictures/s.
+- **Decision [M2J2] (the brief's rule, K4h's precedent): form (d).** The rubble goes into layer B at the switch (its
+  cells laid over their B cells), behind every sprite: a known difference, 70,710 px over m2n's 1,136 arena ticks.
+  (b) is out: the V9990 Application Manual does not define a mid-screen scroll write (m2b). (e) stays the exact form if
+  m2pf frees about 5 pictures/s (I).
+- **V [M2J2] Way A built** (msx/v9k/v9van.asm, FAR33, from m4_chk each picture; v9_ready is 0 there, so the blank
+  leaves the VRAM pointers and SATBUF alone): from T, layer B's 28 window rows copied to the ring's other half (+ 1024),
+  map 2's 29 rows of B patterns re-indexed into n + 1024 (48000h-4FFFFh: no in-play owner past 47400h) through a
+  256-byte table in RAM, layer A's 20 rubble cells laid over B into patterns 1952 on, layer A's rows 32-63 emptied, the
+  van's frame-1 names (rows 46-56), its 150 patterns into layer A's canvas lines 1840-1879 (5 ZX0 streams, 1,790 B, the
+  ring at SATBUF, two a picture), then the switch in one blank: layer B's Y + 256 (page 0's nyregb), layer A at the
+  van, bank 0 = B0_L5 (a scene record of ours at VN+47: scn_ptr, scn_pend). After it: layer A's rows 0-31 emptied, the
+  frame-2 names (rows 14-24): the wheels' turn is layer A's Y. Each picture: layer A's X from vn_x, the hit flash
+  (B0_flash_L5's entries 9-15 while vn_fl), RoboCop, the shots, the sparks and the bullets in front of layer A.
+- **V [M2J2] the switch, by tick** (m2c clear courses, both machines): the job from T (tick 1205), the switch at 1264
+  (T + 59), the van at 1268 (T + 63); the colour change between the frames before and after it, the layers alone:
+  7,977 of 54,272 px, dE mean 0.79 (0.117 over all pixels), p95 1.59, max 2.03, none over 5 (GT and ST the same).
+- **V [M2J2] the pace:** T to the van 11.7 pictures/s (21.6 before: the job's 25 pictures), the fight 22.95 (22.87-23.13
+  before), the roll 29.3, stopped 26.7: no cost in the fight.
+- **I [M2J2]:** in the frames before the van's spawn the van's RAM is the tile cache's (vn_on and vn_fl not yet set):
+  Way A reads them only from ED_PH 2 (a first build showed a stray green van there).
+- **Open [M2J2] for m2j3:** the door (B, S + 8), the fire and smoke (D to the round's end), item 4 (the van's sprites:
+  the window gunman and his flash, the smoke, the riders, the shells; the bit-5 rule by list; b7, b8), item 5 (ENEMY),
+  item 6 (D's timing), item 7 (MAME beside at m2n 1340, 1840 and 1980, tick-matched).

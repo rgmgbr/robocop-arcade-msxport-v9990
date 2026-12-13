@@ -734,6 +734,7 @@ dx_col3:                        ; (m2a) msx/v9k/v9ovf.asm col3's copy: A = HL / 
 ; through m3_cell meanwhile (hud_cells: its glyphs changed) loses its pair built ahead (pb_v) and is built again at the
 ; switch as before; one built again in the switch's own picture keeps the pair it was flipped to (sw_fl).
 m4_chk:                         ; C = the picture's stretch, DE = its course s (scn_chk2: v9_pic's, ovf_round's)
+        call vv_hook            ; (m2j2) Way A's job and the van's scrolls (msx/v9k/v9van.asm)
         xor a                   ; the last picture's flips are shown: m3_cell's keep (sw_fl) is for its own picture only
         ld (sw_fl),a
         ld a,(M2_STCUR)
@@ -1588,8 +1589,7 @@ dsl2:   djnz dsl1
         ld d,a                  ; D, E: list 4's first entry and the one past its last
         ld a,(nsat)
         ld e,a
-        ld a,(hud_n)
-        ld c,a
+        call vv_front           ; (m2j2) C = the first entry that may go behind layer A (msx/v9k/v9van.asm)
         ld a,(nsat)
         sub c
         ret z
@@ -2282,9 +2282,7 @@ kc_tab: dw V9_CAR_NA0
         if ((V9_CAR_NA0 & 127) > 124) | ((V9_CAR_NBL0 & 127) > 124)
         error "msx/v9k/v9draw.asm: kc_tab takes car_vbl's 2 names of a row in one name row"
         endif
-        if (LAB == 62) | (LAB == 63) | (LAB == 64)
-        include "v9van.asm"     ; (m2j's item 1) the lab's canvas; (m2j2's item 1) the strip's pace
-        endif
+        include "v9van.asm"     ; (m2j's item 1) the lab's canvas; (m2j2's item 1) the strip's pace; (m2j2) Way A's van
 m2i_end:
         if (GT1 & 255) | (GT3 & 255) | ($ > FAR_AT+2000h) | (L4Q+2*L4_MAX > GDIR) | ((L4Q & 255) > 256-2*L4_MAX)
         error "msx/v9k/v9draw.asm: GT1/GT3 off a page, FAR33 past 8 KB, or L4Q past GDIR or across a page"
