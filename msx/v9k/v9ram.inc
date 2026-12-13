@@ -167,7 +167,7 @@ M2_LOW0:   equ 0E29h            ; (m2k3) 66: a stretch's LOW run (tools/v9k/m2k3
 M2_LOW1:   equ M2_LOW0+66       ; (m2k3) 66: the other
 M2K3V:     equ 17BAh            ; (m2k3) st_cur (the stretch, 0FFh none), sw_pend (1: sw_new for mp_swo at the next
                                 ;   blank with a picture), sw_new (word): map 2's page-0 data
-d3_m2k3:   equ FAR_AT+1800h     ; (m2k3) FAR33's part: +0 a new stretch (C; DE its run's slot), +3 a bottom cell
+d3_m2k3:   equ FAR_AT+0C00h     ; (m2k3) FAR33's part: +0 a new stretch (C; DE its run's slot), +3 a bottom cell (m2i: +6, +9, from 0C00h)
 M2_STCUR:  equ M2K3V            ; (m2k4) FAR33's names for them: st_cur, sw_pend, sw_new (msx/v9k/v9ovf.asm checks)
 M2_SWPEND: equ M2K3V+1
 M2_SWNEW:  equ M2K3V+2
