@@ -28,6 +28,7 @@ VQ_R:      equ ED_PH+7          ; the background's next map row and column
 VQ_C:      equ ED_PH+8
 VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next line
 VQ_PL:     equ ED_PH+10
+VQ_W:      equ VQ_PC            ; (m2j, V9K: VQ_PC and VQ_PL, the loader's, unused there) word: D1 (a)'s ticks of waiting
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
 ; (kept: ED_PH+2 bm_on, +6 ed_job, +11-16 the explosion's requests, +19 ex_job, +24 on the motorcycle's)
@@ -121,10 +122,20 @@ x_vb_tick:
         ld (ED_PH),a
         ld a,MQ_FADE
         ld (mus_q),a
+        if V9K                  ; (m2j, msx2.md (b) 10) the V9990 edition draws the van with no V9938 set-up: VQ_SET 4 at
+        ld hl,0                 ; T (vq_load never runs, nor its holds: b5's movers dropped, b6's street actor evicted),
+        ld (VQ_W),hl            ; and VQ_T from -1, so that VQ_T 63 is T + 63: the tune and van_spawn at T + 63, the van's
+        dec hl                  ; first tick at T + 64 (BP-02); D1 (a)'s wait counted in VQ_W
+        ld (VQ_T),hl
+        ld a,4
+        ld (VQ_SET),a
+        xor a
+        else
         ld hl,0
         ld (VQ_T),hl
         xor a
         ld (VQ_SET),a
+        endif
         ld (VQ_PH),a
         ld a,VB_R0
         ld (VQ_R),a
@@ -1046,6 +1057,9 @@ vn_box:                         ; HL = dx, DE = dy, B = half w, C = half h: bx_b
 ; --- its picture: the one wanted now (x, wheels, gunman, his flash, the hit's flash, smoke, door) against
 ; the one drawn; a job when they differ and none runs
 vn_want:
+        if V9K                  ; (m2j) the V9990 edition: no V9938 picture job (msx/v9k draws the van)
+        ret
+        endif
         ld a,(ex_job)
         or a
         ret nz
