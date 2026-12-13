@@ -6804,6 +6804,23 @@ Step m2j2 (branch m2j2 from main's 2953714; report build/archive/m2j2/m2j2.md). 
   7,977 of 54,272 px, dE mean 0.79 (0.117 over all pixels), p95 1.59, max 2.03, none over 5 (GT and ST the same).
 - **V [M2J2] the pace:** T to the van 11.7 pictures/s (21.6 before: the job's 25 pictures), the fight 22.95 (22.87-23.13
   before), the roll 29.3, stopped 26.7: no cost in the fight.
+- **V [M2J2] map 1 costs nothing** (product build 4a1214b1; W/m2j2_runs/m1, 7 courses on both machines):
+  - TLC: 0 of 1,453 ticks differ in both plays, and the 3,041 frames are equal.
+  - TLE play 1: 0 of 2,761 ticks differ, and the 6,026 frames are equal. Play 2 is round 2.
+  - KRGF: the keys and pictures are equal for 2,659 lines (map 1's clear), and its log for 3,354 lines (to 140.00 s).
+  - The idle runs I and IS: equal but for one stack sample (CFB1h/CFB5h), as in m2j and m2r3.
+  - vv_hook, vv_front, vs7 and vr0: 0 runs on map 1 before the clear in every course.
+    - The map-1-only courses run none. Every other course's first runs come after m2s.
+    - FAR33 itself is mapped on map 1, for its other code.
+  - zcost against zc_new9: 0 bytes of map 1's code differ outside the sites, map 2's page 0, the set-up's tables and vmap.
+  - The lints:
+    - banklint: 0 hits;
+    - ramlint `--m6 --m7`: 0 new overlaps;
+    - renderlint: PASS, with its self-test;
+    - stublint: exit 0.
+  - The tests: 206 OK, 16 skipped.
+- **Not run [M2J2]**, so open for m2j3 on its final build: m2k_caps `--top 32 --low`, the pace by 5-s window, m2k4_sw,
+  v9_miss, v9quiet and the poison build.
 - **I [M2J2]:** in the frames before the van's spawn the van's RAM is the tile cache's (vn_on and vn_fl not yet set):
   Way A reads them only from ED_PH 2 (a first build showed a stray green van there).
 - **Open [M2J2] for m2j3:** the door (B, S + 8), the fire and smoke (D to the round's end), item 4 (the van's sprites:
