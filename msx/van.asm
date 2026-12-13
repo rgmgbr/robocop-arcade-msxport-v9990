@@ -435,6 +435,10 @@ van_life:
         or a
         ret z
         call vr_tick            ; (b6h) its riders first (b6b's order: sprite slot 1's, before the van's tick)
+        if V9K                  ; (m2j3, b7) no enemy of the arena gives its slot up to the crew: the passengers come
+        xor a                   ; into map 2's crowd slots (msx/ramx.asm x_xs_turn2) and wait for one there as every
+        ld (VN_WT),a            ; character does; a killed rider's death runs in his block, drawn (b8:
+        else                    ; msx/v9k/v9van.asm vv_spr)
         ld c,1                  ; (b6b, the crew's rule) each sprite slot the crew waits for: the slot up high,
         call vn_evict           ; then the street slot, where the passengers (the map's end) wait VN_WT ticks
         ld c,0                  ; at most for an enemy of the arena that stays in the view (the arcade's own:
@@ -450,6 +454,7 @@ van_life:
 vl_w0:
         ld (hl),0
 vl_w1:
+        endif
         ld hl,vn_fl             ; (the hit's flash: the damage's tick and the next)
         ld a,(hl)
         or a
@@ -695,7 +700,11 @@ vn_unload:                      ; obj_0c_unload: a passenger every 33 ticks from
         cp 8                    ; made and none left in a queue or a sprite slot
         jr nc,vu_end
         ld hl,(vn_st)
+        if V9K                  ; (m2j3, b7) queued a tick before: made at S + 40 + 33 n as the arcade's (the crowd's
+        ld de,-39               ; turn serves the queue in the next tick: msx/ramx.asm x_xs_turn2)
+        else
         ld de,-40
+        endif
         add hl,de
         ret nc
         ld e,a                  ; (S + 40 + 33 n)
