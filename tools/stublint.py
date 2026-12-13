@@ -101,7 +101,7 @@ REFS = {
 # the includes that are build products (none is in msx/): tables and equates, never scanned as code
 GENERATED = frozenset("""
 anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
-ending_tab ff_tab field_tab film flow front ground kid_tab liftpic lifts m2k3 magnetpic main_labels mapset mark mark_pat
+ending_tab ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2k3 magnetpic main_labels mapset mark mark_pat
 music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sfx_tab slabpic solids
 stages stages2 strips tag talk talk7 tkpics v9cls v9k v9k_scenes v9mt v9mtd v9mts v9zx van_tab w2_pv w2_tab w3_pv
 w3_tab

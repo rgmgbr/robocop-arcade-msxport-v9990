@@ -2,7 +2,7 @@
 """Step m2k: map 2's colours on the V9990 at round 2 (openMSX dumps from tools/v9k/m2k/m2k_hooks.tcl) against what
 each band, character and HUD pixel should show, and beside MAME run m2n.
 
-    m2k_caps.py V9K M2F D2S MAP1 OUT DUMPDIR [--pics NAME...]      (~/.venvs/msxports python)
+    m2k_caps.py V9K M2F D2S MAP1 OUT DUMPDIR [--low JSON] [--mame RUN] [--pics NAME...]      (~/.venvs/msxports python)
 
 V9K: build/v9k (map2/window.npz, mame2/m2n/snap); M2F: m2f's folder (fit.npz: map 2's sprite banks 1-3); D2S: d2s's
 runs (bank0.npz: L5c's scene banks); MAP1: the prefix of a dump of map 1's play on the product ROM (its bands give the
@@ -32,6 +32,9 @@ checked against the scene's bank 0 on every line (an entry LOW writes and the sc
 Printed and in OUT/m2k_caps.json: per dump the bands' entries differing, the character and HUD pixels differing (by
 band and bank), the sprite banks, the characters' types (the hooks' slots); per cut the frames' scenes (each band's
 bank 0 against the four scenes), the blank's swap's margin before line 0 and the window pixels the cut changes.
+(m2i) With DUMPDIR/m2i_pics.txt (tools/v9k/m2i/m2i_obj.tcl): per dump "objects", each enemy slot's object drawn,
+its palette and flash against the game's state and MAME's RUN (default m2n) at the picture's tick
+(tools/v9k/m2i/m2i_objchk.py), and their summary by type in the totals.
 Pictures OUT/m2k_NAME.png: MAME m2n's nearest frame | the V9990's picture | the differences (red: a character's
 pixel, yellow: the HUD's, cyan: the scenery's).
 """
@@ -46,6 +49,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import v9990screen as V  # noqa: E402
+sys.path.insert(0, str(HERE.parent / "m2i"))
+import m2i_objchk as OC  # noqa: E402
 
 CUTS = (512, 768, 1144)
 TOP, MID, LOW = 27, 183, 212
@@ -177,9 +182,16 @@ def main(argv):
         i = argv.index("--low"); low = json.loads(Path(argv[i + 1]).read_text()); argv = argv[:i] + argv[i + 2:]
         for v in low.values():
             v["inv"] = {(b, e): int(p) for p, (b, e) in v["ent"].items()}
+    mrun = "m2n"
+    if "--mame" in argv:                                # (m2i) the MAME run beside the course (m2n: m2clear's)
+        i = argv.index("--mame"); mrun = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
     pics = argv[argv.index("--pics") + 1:] if "--pics" in argv else None
     out.mkdir(parents=True, exist_ok=True)
     fit = np.load(m2f / "fit.npz")["banks"].astype(np.int64) & 0x1F
+    opics = OC.load_pics(ddir / "m2i_pics.txt") if (ddir / "m2i_pics.txt").exists() else None
+    if opics is not None:                               # (m2i) each character's palette and flash (m2i_objchk.py)
+        omame, bank_of = OC.Mame(v9k / "mame2" / mrun), np.load(m2f / "fit.npz")["bank_of"]
+        ores = {}
     banks_c = np.load(d2s / "bank0.npz")["banks_c"].astype(np.int64)
     tab = np.load(v9k / "map2" / "window.npz")["tab_m2n"]
     snaps = sorted(int(p.stem[1:]) for p in (v9k / "mame2" / "m2n" / "snap").glob("t*.png"))
@@ -287,6 +299,9 @@ def main(argv):
             tot["hud"][k] = tot["hud"].get(k, 0) + v
         r.update({"char_pixels": nchar, "char_pixels_differing": cbad, "char_sprite_pixels_by_bank": sbanks,
                   "hud_pixels": nhud, "hud_n": hud_n, "hud_pixels_differing": hbad})
+        if opics is not None:
+            ores[name] = OC.check(d, tags, hud_n, opics, r["tick"], omame, bank_of)
+            r["objects"] = ores[name]
         # the scenery: pixels whose colour differs from the same picture in its expected palettes
         ebands = [(b0, [v for c in (exps if low is not None else exp)[b0] for v in (int(c[0]), int(c[1]), int(c[2]), 0)])
                   for b0, _ in bands]
@@ -349,6 +364,9 @@ def main(argv):
                                    f"differences: red character, yellow HUD, cyan scenery (s {key_s}, scene {scene})")):
                 dr.text((k * (256 * S + gap) + 4, 4), t, fill=(255, 255, 255))
             im.save(out / f"m2k_{name}.png")
+    if opics is not None:
+        tot["objects"] = OC.summary(ores)
+        tot["course_flash"] = OC.course_flash(opics, omame)
     res["totals"] = tot
     (out / "m2k_caps.json").write_text(json.dumps(res, indent=1) + "\n")
     print("totals", json.dumps(tot))
