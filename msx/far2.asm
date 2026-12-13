@@ -1017,7 +1017,17 @@ ecl_v9:                         ; (x_ed_clr's events, ED_PH 3 on) A = an event's
         pop af
         cp 03Bh
         ret nz
+        ld a,(st_map)           ; map 1: the closing's set-up (FAR30's v9b_eclose: the picture into D, the shown sprites
+        dec a                   ; on masked cells) takes ECL_V9S VBLs before its $30 and first rows; the shutter's event
+        jr nz,ecl_v9a           ; (FFh, VBL 554) comes that much earlier, so that the $30 falls on the arcade's frame
+        ld hl,(clr_vt)          ; (3331: VBL 554). The picture is still by then (his holster's step ends at VBL 127)
+        ld de,ECL_V9S
+        add hl,de
+        ld (clr_vt),hl
+ecl_v9a:
         ld a,FAR34_BANK
         ld hl,FAR_AT+24
         jp fx_far
+ECL_V9S:   equ 28               ; (m2r5) the set-up took 25 VBLs in TLE and 27 in KRGF (the shown sprites), the $30 a VBL
+                                ; later: its $30 330 VBLs after the jingle, as the arcade's 3001 -> 3331, within 2 VBLs
         endif
