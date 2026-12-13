@@ -221,6 +221,8 @@ m4_n:      equ M4V+18
 m4_x:      equ M4V+19
 m4_y:      equ M4V+20
 M4V_N:     equ 21
+M2H_S:     equ M4V+M4V_N        ; (m2r4) 2: map 2's HUD (msx/v9k/v9text.asm m2_hud): the score's two highest BCD bytes at
+                                ;   its last picture (map 2's RAM in scn_tab's room, past M4V)
 M4_AHEAD:  equ 160              ; (m2k4) the course s before a stretch's start from which its blocks are built ahead
 scn_key:   equ 17BEh            ; (m2k) word: map 2's scene key (camxw + camyw)
 SCNBUF:    equ 17C0h            ; (m2k) map 2's scene table (SCN_MAX), REMAP1 right after it (one copy)

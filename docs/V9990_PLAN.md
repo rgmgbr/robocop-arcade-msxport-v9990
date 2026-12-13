@@ -6905,3 +6905,137 @@ Step m2j2 (branch m2j2 from main's 2953714; report build/archive/m2j2/m2j2.md). 
 - **Open [M2J2] for m2j3:** the door (B, S + 8), the fire and smoke (D to the round's end), item 4 (the van's sprites:
   the window gunman and his flash, the smoke, the riders, the shells; the bit-5 rule by list; b7, b8), item 5 (ENEMY),
   item 6 (D's timing), item 7 (MAME beside at m2n 1340, 1840 and 1980, tick-matched).
+
+## M2R4 (2026-12-13): map 2's name entry, the HUD's whole score, STAGE CLEAR and the end against MAME; no test ROM
+
+Report: build/archive/m2r4/m2r4.md. Branch m2r4 from main 894c1f7. Product ROM `make rom TAG=44` ca6e0bfb (not sent).
+
+**Verified (V):**
+- **V [M2R4]:** after map 2's game over with a record, the name entry runs as the arcade's. FAR34's m2_over takes the
+  record as FAR15's x_bt_over does: m2_btv (bt_valid: signature M2_BSIG and sum, else the defaults), m2_bcmp (bt_cmp
+  against the tenth), the insertion, m2_bseal/m2_bsum (bt_seal). Then RTX_MODE 8 and fl_rs give front_mode 4, and
+  x_front's `cp 4` runs FAR15's entry unchanged. e6 (n3), from power-on: m2_over 169.34 s, m2bo4 175.465, x_bt_entry
+  175.88 on GT and ST.
+  - GT, typed "MSX": the name bytes 4D 53 58 at rank 10, the end's blink after the third letter, then the table "10 MSX
+    20900 02 02:26", PRIME DIRECTIVES and the title.
+  - ST, no key: TIME 9 to 0 in about 23 s, the letter dropped, the row's name empty.
+  - Both match MAME's sheet_entry_run3.png and entry/ (snaps 53-65) in layout, TIME, cursor, blink and table; the table's
+    rows are green (33, 181, 74), as MAME's.
+  - e8, with the score forced to 123,400 on map 2: the record at rank 1 (128,400), shown whole in the entry and the table.
+- **V [M2R4]:** fl_rs never cleared RTX_MODE. Since 8 is also D4's "intro owed" (m2r2), a D4 test ROM would have typed
+  round 2's intro at round 1 of the new game after a map-2 record. fl_rs now clears it once read (4 B).
+- **V [M2R4]:** map 1 never needs the entry: the tenth is POLICE at 20,000, and map 1 gives at most 8,900 before its
+  clear (49 records worth 7,900, ED-209's 1,000). With the clear's 10,000, map 2 starts at 18,900 at most, and there is
+  no continue to carry a score.
+- **V [M2R4]:** a new game after the entry (TLGR: the score put at 25,900 at m2_btv, the entry, the attract, the new
+  game), against TLE's play 1 from power-on: 2,761 = 2,761 ticks, 6,026 = 6,026 frames, 112 picture pairs with 0 shown
+  px differing.
+  - The RAM that differs is m2r3's list: fx_line E0C1h, fx_src E0C3h, ED-209's loader bytes D66Ah-D675h at ticks
+    1,109-1,146.
+  - The frames a picture shift by one in 36 pictures each way, with equal totals (TLG, with no record: 15).
+- **V [M2R4]:** map 2's HUD shows every digit the game reaches. The arcade prints the score as 8 digits at row 3 from
+  column 3, and HI at row 2 from column 13 (print_bcd8 $1FBE).
+  - On map 2, fl_hook patches v9_pic's HUD far call (V9P_HUDC 0516h: FAR30 FAR_AT+15, v9h_hud) to FAR34's FAR_AT+21
+    (m2_hud), only when it holds map 1's bytes; fl_unhk puts it back.
+  - m2_hud runs v9h_hud, then two sprites right after the HUD's:
+    - block A: row 3's columns 5-6, the score's 100,000s and 10,000s, x 40;
+    - block B: row 2's columns 14-15, HI's 1,000,000s and 100,000s, x 112.
+  - Their cells go into the part-1 slots of blocks 1 and 2 (the score's columns 7-10, digits only, part 1 zeros), each
+    written into a partner's new pair before the picture that shows it.
+  - Both partners are rebuilt when the score's two highest BCD bytes change (M2H_S, 0EC2h).
+  - Measured columns: MAME r4f frame 4860 has the score in cells 6-10 and HI in 16-20; the V9990 the same with five
+    digits, and cells 5-10 and 15-20 with 123,400.
+  - The first picture after a forced change shows the whole new value: no mixed digits.
+- **V [M2R4]:** m2k_caps --top 32 --low (MAP1 e6/TLC/p1t00400, MAME m2n, m2f's car):
+  - five-digit scores: 167 play dumps, 280,824 HUD px, 0 differ; 0 character, band and scenery px.
+  - six digits: 31 play dumps, 52,420 HUD px, 0 differ.
+  - The dumps inside openings (103 and 6: the opening's own sprite table, pattern numbers falling from 175) are outside
+    its model.
+- **V [M2R4]:** the HUD's sprites a line:
+  - lines 0-15: 7 under 10,000, 8 from 10,000 (block A), 9 from 100,000 (A and B);
+  - TIME's lines 16-31: 6; the bottom group: 6.
+  - With the characters, lines 0-15 held 12 at most in 198 play dumps.
+- **V [M2R4]:** the cost on map 2. TLE's play 2 ran 2,435 ticks in the time main runs 2,447 (0.5 %). The first build,
+  which rebuilt the blocks on every HUD change, cost 2.9 %.
+- **V [M2R4]:** STAGE CLEAR is not drawn on the V9990, on map 1 (test ROM 44) or map 2.
+  - x_w_hud (msx/weapons.asm) writes it into the MSX2 HUD's h_row (the V9958) only.
+  - The V9990 HUD (v9hud.asm hud_build) builds its rows from the logic's values. Its glyph set lacks S, T, A, G, C, L
+    and R.
+  - Map 1's dumps 3-9 s after ED_PH 3 (129.0 and 133.38 s) and TLE's p1t02600-02725 show none; MAME's endfx shows it
+    over the TV sign.
+  - Map 2 by play (m2j's clear courses: ED_PH 3 at C, 112.77 s on GT): none in the band dumps of ticks 2,186-2,336 or
+    3-9 s after C; MAME m2n shows it from t02193.
+  - This refutes I [M2R3]'s "at the van's end once the van runs its end": the van (msx/van.asm) is not at fault.
+- **V [M2R4]:** m2j's clear courses on n3 (e7), against m2j's f1:
+  - the records are equal: 78 of 78 in MAME, 62 made, none missing, 0 held;
+  - C at 2,069 (GT) and 2,109 (ST) against MAME's 2,082; the jingle $3B at 2,182 and 2,221 against 2,193; no v9_miss;
+  - the end's pictures are md5-identical to n2's (e4).
+- **V [M2R4]:** the end by frame against MAME r4f (tools/v9k/m2r4/mamewalk_m2r4.lua, MAMEWALK_CHANGESFROM 4860: 232
+  snaps up to round 3's set-up at 5390). GT e7, fl_go 122.0366 s:
+
+  | | V9990 | MAME |
+  |---|---|---|
+  | The closing | 63 frames from +0.153 s (1.05 s) | 62 (1.08 s) |
+  | The black | 7 frames (0.12 s) | 5 (0.09 s) |
+  | The text's first character, after the closing's first frame | 1.168 s (+1.321 s after fl_go) | 1.166 s |
+  | The typing | one character a frame, whole at +2.590 s | one a frame, to about frame 5360 |
+  | Then | m2_vpon at +4.176 s (1.59 s after the text), the front from +5 s, BEST PLAYERS from +6 s | round 3's set-up 0.52 s after the text |
+
+  - ST is the same (fl_go 123.3387 s, m2_vpon +4.175 s).
+  - The text's rows and colours match MAME's. The closing's cover is dark brown (3, 2, 0) against MAME's black: m2r2's
+    decision.
+- **V [M2R4]:** map 1 at zero cost on n3 (ca6e0bfb):
+  - zcost against zc_new10: only bank 60 (FAR34) differs, "map 1 code differs at 0 bytes outside sites, map 2's page 0,
+    the set-up's tables and vmap";
+  - TLC 0 of 1,453 ticks in both plays (3,041 frames equal); TLE's play 1 0 of 2,761 (6,026 frames equal);
+  - KRGF equal for 2,659 picture lines, 2,806 keys, 3,395 log lines and 63 hits, then map 2's change (HUD lines 0-15:
+    8 sprites against 7);
+  - idle GT and ST equal but times and stack samples;
+  - coverage: TLC and both idle courses run 0 of the 11 FAR34 sites, and every other course's first runs come after fl_go
+    and fl_hook;
+  - the poison build maps bank 255 only at AF06h (bank 42), the guard's 254 at boot;
+  - tools/v9k/v9quiet.tcl lists only block 42's OPL4 monitor (6 port-98h sites, 2 address sites) over every course, the
+    entry and the end included;
+  - banklint 0 hits, ramlint --m6 --m7 0 new overlaps, renderlint PASS (self-test caught both), stublint 0;
+  - make test 206 OK (16 skipped);
+  - FAR34 3,674 B (+603), FAR30 8,185 B unchanged, no far bank over 8,192 B.
+
+**Inferred (I):**
+- **I [M2R4]:** MAME's six-digit layout is taken from print_bcd8's columns; no MAME capture holds a six-digit score.
+- **I [M2R4]:** the score's 1,000,000 and up (columns 3-4) and HI's 10,000,000s (column 13) are never reached on map 2,
+  so they are not shown.
+- **I [M2R4]:** the frame shifts of TLG and TLGR, with equal totals, are the new game's VBL phase.
+- **I [M2R4]:** map 2's 28 entries on line 172 (M2GO's p8/p9_07140, 16 shown) are its crowd without the gate (m2t's),
+  not the HUD's.
+- **I [M2R4]:** in e6 and e7, v9quiet.tcl's vq_watch took the last "* romblocks" debuggable in `debug list`, which was
+  another one: block labels 255 or 0, and no x_flow_go flow+8 checks. Its periodic checks ran.
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, way (a): FAR34 takes map 2's record, RTX_MODE 8 gives front mode 4. Precedent: m2r's restart copy for mode 2 and the
+  brief's choice; map 1 costs nothing by construction.
+- D2, the digits through a RAM patch of v9_pic's HUD call by fl_hook, guarded by map 1's bytes, undone by fl_unhk.
+  Precedent: m2r2's page-0 jump patches in fl_hook/fl_unhk.
+- D3, the blocks' cells in the part-1 slots of the digit-only blocks 1 and 2 (all 80 HUD slots are assigned). Precedent:
+  hud_cells' pair rule (never a shown slot).
+- D4, the blocks rebuilt only when the score's two highest BCD bytes change (0.5 % on map 2, not 2.9 %). Precedent:
+  hud_build's hud_same, and good speed everywhere.
+- D5, fl_rs clears RTX_MODE once read. Precedent: m2r2's one-shot RTX_MODE 8.
+- D6, STAGE CLEAR stays a known difference of the V9990 edition on both maps. Precedent: map 1 closed as test ROM 44 has
+  it, validated without STAGE CLEAR (small differences on a closed map go to known differences), and map 2 follows map
+  1's line.
+  - The options for the user:
+    - (1) keep it, at no cost;
+    - (2) map 2 only: six sprites at row 15, columns 11-21 (lines 92-99), in green; their cells in the digit-only blocks'
+      part-1 slots while the HUD stands still; the letters from the arcade's font by a converter under tools/v9k/m2r4/
+      with Makefile and mkrom.py hunks; about 0.5 KB in FAR34; m2t counting 6 sprites on those lines; about a step;
+    - (3) both maps: a change to map 1, the user's alone.
+- D7, map 2's end goes to the front without the entry, even with a record. Precedent: T4 (until round 3's own step).
+- D8, the sixth and seventh digits checked with a forced score (123,400), as play never reaches them. Precedent: m2r3's
+  forced record score.
+- D9, columns past 999,999 not shown. Precedent: the head's blocks cover what map 1 can reach.
+- D10, the closing's dark-brown cover kept. Precedent: m2r2's decision (map 2's bank 0 has no black but entry 0).
+- Open, in order:
+  1. STAGE CLEAR (D6's options, the user's call).
+  2. The record at map 2's end (D7, round 3's step).
+  3. m2l: the end's 1.59 s hold against MAME's 0.52 s, and the jingle's ticks.
+  4. v9quiet.tcl's choice of debuggable.

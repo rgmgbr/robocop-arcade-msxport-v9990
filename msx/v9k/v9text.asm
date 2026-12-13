@@ -29,7 +29,8 @@ RTX_KEY:   equ RTXRAM+23        ; 2: the store's next key
 RTX_END:   equ RTXRAM+25        ; 2: the keys' end
 RTX_JSV:   equ RTXRAM+27        ; 2: r0_stload's jump, kept while v9_mapset runs
 RTX_RET:   equ RTXRAM+29        ; a RET: r0_stload's while v9_mapset runs
-RTX_MODE:  equ RTXRAM+30        ; restart's mode (0 the front, 4 the next round; m2r2: 8 D4's start, its intro owed)
+RTX_MODE:  equ RTXRAM+30        ; restart's mode (0 the front, 4 the next round; m2r2: 8 D4's start, its intro owed;
+                                ; m2r4: 8 after map 2's game over with a record, the front's mode 4: the name entry)
 RTX_W:     equ RTXRAM+31        ; (m2r2) 11: m2w, page 0's v9_pic jump's target on map 2 (fl_hook)
 RTX_M:     equ RTXRAM+42        ; (m2r2) 15: m2m, page 0's mul16 jump's
 RTX_R:     equ RTXRAM+57        ; (m2r2) 5: m2r, page 0's v9_round jump's
@@ -153,7 +154,9 @@ flg2:   call fl_key
         ld (RTX_MODE),a
 fl_rs:                          ; restart: x_flow_go's and fx_restart_m's shutdown (msx/far2.asm), then the front
         di                      ; (RTX_MODE 0: restart as before) or the next round (4: restart's start and its clear's
-        ld a,9                  ; mode 2 here, then restart on at rs_det, msx/game.asm)
+        ld a,9                  ; mode 2 here, then restart on at rs_det, msx/game.asm); (m2r4) 8: the same clear (the
+                                ; MSX2 edition's x_rs_clr keeps st_carry and the energy for modes 2-4), front_mode 4,
+                                ; rs_det's front: x_front's name entry (msx/far15.asm bt_entry), then the attract
         out (V9_SEL),a
         xor a
         out (V9_REG),a
@@ -191,6 +194,8 @@ flr2:   djnz flr2
         im 1
         ld a,(RTX_MODE)         ; (page 0's: read before restart's page 0 change)
         ld b,a
+        xor a                   ; (m2r4) and cleared: m2_over's 8 is no D4 start's intro owed (fl_d4i) at the next round
+        ld (RTX_MODE),a
         ld a,(cpu_r8)
         or b
         cp 4
@@ -576,6 +581,18 @@ fl_hook:                        ; map 2's shutters on (any caller; page 0 on its
         ld (r0_mul16+1),hl
         ld hl,RTX_R
         ld (r0_round+1),hl
+        ld a,(V9P_HUDC+1)       ; (m2r4) v9_pic's HUD call to m2_hud (FAR34), when it is map 1's as assembled
+        cp FAR30_BANK
+        jr nz,flh9
+        ld hl,(V9P_HUDC+3)
+        ld de,FAR_AT+15
+        or a
+        sbc hl,de
+        jr nz,flh9
+        ld a,FAR34_BANK
+        ld (V9P_HUDC+1),a
+        ld hl,FAR_AT+21
+        ld (V9P_HUDC+3),hl
 flh9:   pop af
         out (0A8h),a
         pop af
@@ -601,6 +618,13 @@ fl_unhk:                        ; map 2's shutters off: page 0's jumps back
         ld (r0_mul16+1),hl
         ld hl,(RTX_R+1)
         ld (r0_round+1),hl
+        ld a,(V9P_HUDC+1)       ; (m2r4) v9_pic's HUD call back to FAR30's v9h_hud
+        cp FAR34_BANK
+        jr nz,flh9
+        ld a,FAR30_BANK
+        ld (V9P_HUDC+1),a
+        ld hl,FAR_AT+15
+        ld (V9P_HUDC+3),hl
         jr flh9
 flh_w:  call 0                  ; m2w (RTX_W): v9_pic, then fl_pic (FAR34)
         ld a,FAR34_BANK
@@ -1570,9 +1594,351 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         call m2_vpon            ; (m2r3) the front's lasting views back (the record's name entry, then the front)
         ld a,FL_OVER
         ld (flow),a
-        ld a,FAR15_BANK
-        ld hl,bt_over
-        jp kb_map
+                                ; (m2r4) the record as msx/far15.asm x_bt_over's (bt_over, never run here since K3c: x_rs_clr's
+                                ; `and 1` keeps restart's front mode 0), then fl_rs: RTX_MODE 8 (the front's mode 4: x_front's
+                                ; name entry, bt_entry, then the attract) after a record, 0 (the attract at once) without one
+        ld a,(st_map)           ; ($1DC5E: RD = $FFB218, the map)
+        ld (hs_rd),a
+        xor a
+        ld (hs_on),a            ; (the play time stops: the record takes it)
+        call m2_btv
+        ld hl,hs_tab+9*16+8     ; ($1DC38: the score under the tenth's: no record)
+        ld de,score
+        call m2_bcmp
+        ld a,0
+        jr c,m2bo9
+        ld hl,hs_tab+9*16       ; the record over the tenth ($1DC46-$1DC70): name 0, the score, 0, RD, the time
+        ld b,8
+m2bo1:  ld (hl),0
+        inc hl
+        djnz m2bo1
+        ex de,hl
+        ld hl,score
+        ld bc,4
+        ldir
+        xor a
+        ld (de),a
+        inc de
+        ld a,(hs_rd)
+        ld (de),a
+        inc de
+        ld a,(hs_min)
+        ld (de),a
+        inc de
+        ld a,(hs_sec)
+        ld (de),a
+        ld a,9                  ; up while at least the one above ($1DC84-$1DCA6)
+        ld (hs_rank),a
+        ld hl,hs_tab+9*16
+m2bo2:  ld a,(hs_rank)
+        or a
+        jr z,m2bo4
+        push hl
+        ld de,8
+        add hl,de
+        ex de,hl                ; DE -> its score
+        ld hl,-16
+        add hl,de               ; HL -> the one above's
+        call m2_bcmp
+        pop hl
+        jr c,m2bo4
+        ld d,h
+        ld e,l
+        ld bc,-16
+        add hl,bc               ; HL -> the one above, DE -> the record: swapped
+        ld b,16
+m2bo3:  ld c,(hl)
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        djnz m2bo3
+        ld hl,hs_rank
+        dec (hl)
+        ld hl,hs_tab
+        ld a,(hs_rank)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        jr m2bo2
+m2bo4:  call m2_bseal
+        ld a,8                  ; (2 x the front's mode 4: the entry, then the attract)
+m2bo9:  ld (RTX_MODE),a
+        jp fl_rs
+m2_bcmp:                        ; (far15.asm bt_cmp) C: the 4 BCD bytes at DE under those at HL (the highest first)
+        ld b,4
+m2bc1:  ld a,(de)
+        cp (hl)
+        ret nz
+        inc de
+        inc hl
+        djnz m2bc1
+        ret
+M2_BSIG:   equ 0B7A5h           ; (far15.asm BT_SIG) hs_sig when the table is valid
+m2_btv:                         ; (far15.asm bt_valid) the table's signature and sum, else the ROM's defaults (BPD_DEF)
+        ld hl,(hs_sig)
+        ld de,M2_BSIG
+        or a
+        sbc hl,de
+        jr nz,m2bv1
+        call m2_bsum
+        ld de,(hs_sum)
+        or a
+        sbc hl,de
+        ret z
+m2bv1:  ld a,(sh_8)
+        push af
+        ld a,BPD_BANK
+        call map8
+        ld hl,BPD_DEF
+        ld de,hs_tab
+        ld bc,160
+        ldir
+        pop af
+        call map8
+        xor a
+        ld (hs_on),a
+m2_bseal:                       ; (far15.asm bt_seal) the signature and the sum after a change
+        call m2_bsum
+        ld (hs_sum),hl
+        ld hl,M2_BSIG
+        ld (hs_sig),hl
+        ret
+m2_bsum:                        ; (far15.asm bt_sumc) HL = the table's 160 bytes summed
+        ld hl,0
+        ld de,hs_tab
+        ld b,160
+m2bs1:  ld a,(de)
+        add a,l
+        ld l,a
+        jr nc,m2bs2
+        inc h
+m2bs2:  inc de
+        djnz m2bs1
+        ret
+
+; --- (m2r4) map 2's HUD: the score's and HI's digits that the head's blocks lack. The blocks (msx/v9k/v9hud.asm, the head's
+; table) show the score's columns 7-10 and HI's 16-21: map 1's score stays under 10,000 and its HI at 50,000. The arcade
+; prints both as 8 digits (print_bcd8 $1FBE: the score at row 3 from column 3, its leading zeros blank but the last two).
+; On map 2, v9_pic's far call to FAR30's v9h_hud (V9P_HUDC: msx/v9k/v9r.asm's place, map 1's code never moves) comes here
+; instead (fl_hook writes its bank and address, fl_unhk puts them back): v9h_hud, then two blocks of their own, M2H_A (row
+; 3's columns 5-6: the score's 100,000s and 10,000s) and M2H_B (row 2's columns 14-15: HI's 1,000,000s and 100,000s),
+; their sprites right after the HUD's (in front of the play's, counted on their lines as the HUD's). Each is a part-0 cell
+; (the digits' glyphs are part 0 only, pens 4-6) in the part-1 slot of its partner's shown pair: blocks 1 and 2 (the
+; score's columns 7-10: digits only, so their part-1 cells, written as zeros, never show). A partner that flips (hud_cells:
+; its new pair's two cells, part 1's zeros) has its block's cell written into that pair right after, before the picture
+; that shows it: never into a shown slot. Both blocks' digits come from the score's two highest BCD bytes (HI: the score
+; past 50,000, hud_build's): when they change, both partners are built again (HUDL's FFh), so that they flip with them.
+V9P_HUDC:  equ 0516h            ; v9_pic: ld a,FAR30_BANK / ld hl,FAR_AT+15 / call fx_far (game_v9k.far31: vp1 + 23)
+M2H_PA:    equ 1                ; block A's partner (columns 7-8 of rows 2-3)
+M2H_PB:    equ 2                ; block B's (columns 9-10)
+m2_hud:
+        ld hl,score             ; the score's two highest bytes as at the last picture (M2H_S), else both partners built
+        ld de,M2H_S             ; again
+        ld a,(de)
+        cp (hl)
+        jr nz,m2hu0
+        inc hl
+        inc de
+        ld a,(de)
+        cp (hl)
+        jr z,m2hu1
+m2hu0:  ld hl,(score)
+        ld (M2H_S),hl
+        ld a,0FFh
+        ld (HUDL+4*M2H_PA),a
+        ld (HUDL+4*M2H_PB),a
+m2hu1:  ld a,(HUDP+M2H_PA)      ; the partners' phases before v9h_hud
+        ld b,a
+        ld a,(HUDP+M2H_PB)
+        ld c,a
+        push bc
+        ld a,FAR30_BANK
+        ld hl,FAR_AT+15
+        call fx_far
+        pop bc
+        ld a,(HUDP+M2H_PA)      ; B, C not 0: that partner flipped
+        xor b
+        ld b,a
+        ld a,(HUDP+M2H_PB)
+        xor c
+        ld c,a
+        or b
+        jr z,m2hu4
+        ld a,(sh_8)
+        push af
+        push bc
+        ld a,HEAD
+        call map8
+        pop bc
+        push bc
+        ld a,b
+        or a
+        jr z,m2hu2
+        xor a                   ; block A: row 3's columns 5-6 at its bottom
+        ld (GLY4),a
+        ld (GLY4+1),a
+        ld hl,(HUDG+32+5)
+        ld (GLY4+2),hl
+        ld c,M2H_PA
+        call m2h_cell
+m2hu2:  pop bc
+        ld a,c
+        or a
+        jr z,m2hu3
+        ld hl,(HUDG+14)         ; block B: row 2's columns 14-15 at its top
+        ld (GLY4),hl
+        xor a
+        ld (GLY4+2),a
+        ld (GLY4+3),a
+        ld c,M2H_PB
+        call m2h_cell
+m2hu3:  pop af
+        call map8
+m2hu4:  ld c,M2H_PA
+        ld hl,HUDG+32+5
+        ld e,40
+        call m2h_spr
+        ld c,M2H_PB
+        ld hl,HUDG+14
+        ld e,112                ; (into m2h_spr)
+m2h_spr:                        ; C = the partner, HL -> the block's two glyphs, E = x: its sprite (none while blank)
+        ld a,(hl)
+        inc hl
+        or (hl)
+        ret z
+        ld a,(nsat)
+        cp 125
+        ret nc
+        ld a,c
+        ld (blk_k),a            ; (put_raw2's group on map 2: the top one)
+        xor a
+        ld (pbank),a            ; (part 0's bank)
+        call m2h_slot
+        ld c,e
+        ld b,0
+        ld de,0                 ; (the top group's line 0)
+        jp r0_putraw
+m2h_slot:                       ; A = partner C's part-1 slot in its shown pair (B, HL lost)
+        ld hl,HUDP
+        ld b,0
+        add hl,bc
+        ld a,(hl)
+        add a,a
+        inc a
+        ld b,a
+        ld a,c
+        add a,a
+        add a,a
+        add a,b
+        add a,V9_HUD_SLOT0
+        ret
+m2h_cell:                       ; C = the partner: GLY4's part-0 cells into its part-1 slot (HEAD at 8000h; hud_cells')
+        push bc
+        ld b,0
+m2hc1:  push bc
+        ld hl,GLY4
+        ld e,b
+        ld d,0
+        add hl,de
+        ld a,(hl)
+        ld de,v9zero
+        or a
+        jr z,m2hc3
+        dec a
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de               ; 65 a glyph
+        ld de,08000h+V9_GLYPH
+        add hl,de
+        ld de,v9zero
+        bit 0,(hl)
+        jr z,m2hc3
+        inc hl
+        ex de,hl
+m2hc3:  ld hl,CELLBUF           ; (hc_place's) 32 bytes at DE into its quarter B (0 TL, 1 TR, 2 BL, 3 BR)
+        ld a,b
+        and 1
+        add a,a
+        add a,a
+        ld c,a
+        ld a,b
+        and 2
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,c
+        ld c,a
+        ld b,0
+        add hl,bc
+        ld b,8
+m2hc4:  push bc
+        ld bc,4
+        ex de,hl
+        ldir
+        ex de,hl
+        ld bc,4
+        add hl,bc
+        pop bc
+        djnz m2hc4
+        pop bc
+        inc b
+        ld a,b
+        cp 4
+        jr c,m2hc1
+        pop bc
+        call m2h_slot
+        ld e,a                  ; (cell_vram's) the slot's 16 rows of 8 bytes at 3:DE, 128 apart
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,e
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        ld d,a
+        ld e,c
+        ld hl,CELLBUF
+        ld b,16
+m2hc5:  push bc
+        ld a,3
+        call m2_wadr
+        ld bc,8*256+V9_VRAM
+        otir
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,m2hc6
+        inc d
+m2hc6:  pop bc
+        djnz m2hc5
+        ret
+        if (CELLBUF & 255) | (V9_HUD_SLOT0 & 3) | (M2H_PB >= V9_NBTOP) | (M2H_S+2 > M2_LOW0+240)
+        error "msx/v9k/v9text.asm: m2_hud takes CELLBUF at a page, the HUD's slots in fours, top partners, M2H_S in scn_tab"
+        endif
 
 m2_vpon:                        ; (m2r3) the front's lasting views (FAR30's vf_pon, power-on's: layer B's page 2 and
         ld a,i                  ; row 58, layer A's page 1 and its scratch row 27), which map 2's play and shutters

@@ -18,6 +18,8 @@
         jp m2_lcl               ; FAR_AT+12 (m2r2: a new life's closing on map 2; RTXRAM's m2m enters by fl_pic)
         jp fl_d4s               ; FAR_AT+15 (m2r2: msx/gameinit_far.asm, D4's start at round 2: map 2's shutters on)
         jp fl_d4i               ; FAR_AT+18 (m2r2: msx/rtext.asm x_rt_intro in D4 builds: round 2's intro as by play)
+        jp m2_hud               ; FAR_AT+21 (m2r4: v9_pic's HUD call on map 2, fl_hook's patch: FAR30's v9h_hud, then
+                                ; the score's and HI's digits past the head's blocks)
 fl_none:
         ret
 
