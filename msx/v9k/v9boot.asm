@@ -549,17 +549,6 @@ vfc_q:  dw 512,1947, 512,1948, 128,26       ; the scratch's 400h down
         db 020h
 
 v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) the front's end: the V9990's frame
-        if D4_ON                ; (m2r) D4, test ROMs only (tools/mkrom.py --d4; docs/V9990_MAP2_PLAN.md D4): the 2 key held
-        xor a                   ; at the front's end (START): round 2 with the lives of a new game, after its intro
-        call kb_row             ; (msx/rtext.asm x_rt_intro has none on the V9990), map 2's set here (v9_mreq)
-        and 4
-        jr nz,vbf_d4
-        ld a,LIVES
-        ld (st_carry+4),a
-        ld a,2
-        ld (st_carry+5),a
-vbf_d4:
-        endif
         ld a,9                  ; interrupt off, then P1, the palettes and map 1's data again (v9_init: the front's
         out (064h),a            ; pages, B1 at lines 0-1023, took the layers' patterns); back to FAR3
         xor a

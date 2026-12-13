@@ -7,6 +7,19 @@
 ; answers B800h-BFFFh with the SCC's registers, so the code that runs then must sit below B800h.
 
 x_game_init:                    ; (msx/game.asm, after the front; the display off, IM 1) the game's
+        if D4_ON                ; (m2r) D4, test ROMs only (tools/mkrom.py --d4, docs/V9990_MAP2_PLAN.md D4): the 2 key
+        ld a,(st_carry+5)       ; held at a new game's set-up (the front's START) starts at round 2 with a new game's
+        or a                    ; lives, where m2a's lab start puts it (tools/v9k/m2a/m2a_watch.tcl, lab2): map 2's
+        jr nz,gi_d4             ; set then comes through v9s_round and ovf_round as from play (v9b_fend's v9_mreq
+        call kb_row             ; stays map 1's: map 2 asked there stalled the start, m2r's b5)
+        and 4
+        jr nz,gi_d4
+        ld a,LIVES
+        ld (st_carry+4),a
+        ld a,2
+        ld (st_carry+5),a
+gi_d4:
+        endif
         ld a,(st_carry+5)       ; set-up, then READY? and the shutter's opening (st_open): the round
         or a                    ; (the next one, carried by restart; else the first), its map's values
         jr nz,gi_r              ; (st_*)

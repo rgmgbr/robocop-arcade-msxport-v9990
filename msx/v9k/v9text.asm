@@ -45,6 +45,10 @@ fl_go:                          ; a round's end, FL_CLEAR (interrupts on, the V9
         out (V9_REG),a
         ld a,7
         out (V9_INT),a
+        ld a,15                 ; the backdrop entry 0, the play's, black in every map's palette (the closing's 17 is
+        out (V9_SEL),a          ; bank 1's entry 1: map 2's is red, shown while the display is off: b5's frames 245
+        xor a                   ; and 405)
+        out (V9_REG),a
         ld a,2
         ld (V9_HOLD),a
         xor a
