@@ -1019,6 +1019,9 @@ def main(argv: list[str]) -> int:
     if poison:                                  # (m2a) the poison bank: the highest one free under the guard bank
         top = max([hi_end, fresh] + [b + 1 for b in far_banks] + ([p5x + 1] if p5x is not None else []))
         free_b = [b for b in range(top, GUARD_BANK) if b & 0x3F != 0x3F]
+        if not free_b and top <= 255:           # (m2i3) none left under the guard (map 2's own cells took bank 253):
+            free_b = [255]                      # the last bank, a lab build's only (OPFXSD 1.18 loads 255 banks: no
+                                                # product's data there; mapped at 9000h its 9800h-9FFFh are the SCC's)
         if not free_b or not stubs_hi:
             print("--poison: no stub, or no free bank under the guard bank", file=sys.stderr)
             return 1

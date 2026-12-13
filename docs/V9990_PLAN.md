@@ -6640,3 +6640,83 @@ Report: build/archive/m2r2/m2r2.md. Branch m2r2 from main d057a34.
 - Open, in order: a new life's opening shows the backdrop where the billboard prop is (C composed before it); the
   colours after an opening with band dumps (m2k_caps); D4's intro; map 2's end against r4n; a new game on map 1
   after map 2's game over by tick; CONTINUE and the name entry; the switch's race measured (emutime against VI).
+
+## M2I3 (2026-12-13): map 2's objects, part 3: weapon 2's HUD icon, the police car and its light, the V9958 kept quiet; no test ROM
+
+The step's report: build/archive/m2i3/m2i3.md. Product ROM `make rom TAG=44` 2e324607 (not sent).
+
+**Verified (V):**
+- **V [M2I3]:** MAME m2n/m2q give weapon 2 in round 2 ($306E/$306C over $306F/$306D: m2n from tick 400, m2q from 300);
+  weapon 3 never; round 1 only weapons 0 and 1.
+- **V [M2I3]:** weapon 2's icon is FAR33's m3_top: wadr2 sends the top group's blocks there (its old inline hc_rm is
+  mt_rm now, page 0's 20 B left as a hole so wd2h keeps 1724h); while wp_cur is 2, block 9's part 0 is m3_wpi (128 B,
+  tools/v9k/m2i3/m2i3_hud.py from the char ROM, MAME's palette and map 1's top-group colours) and hmask's bit 0 shows it.
+  wpi_n (FAR30, map 1's data) is not changed, so no read watch was needed. MAME | V9990 at the icon: 0 pixels differ.
+- **V [M2I3]:** the car's 15 cells took one more ROM bank (V9C7 244-248, V9P2 249-253: 255 of 256 banks hold data;
+  docs/ROM_BUDGET.md); 4 records V9_CAR_BASE+0-3 (frame = the light's code $4DA/$4DB/$4DC/$4DB), map 2's SW_CAR run its
+  6 swapped bank-3 entries.
+- **V [M2I3]:** map 2's car reuses map 1's car path: FAR33's ds_car (from d3_scl3, after d3_scl2) adds its record while
+  camxw < 295 + V9_CAR_X1 and sets car_nx; the line interrupt's car band at line 119 swaps the 6 entries, the blank puts
+  them back. Its sprites take bit 5 (behind layer A), last in the SAT (behind every character: the arcade's list 1).
+- **V [M2I3]:** car_vbl's cv_q writes map 1's 8 light names (layer A 7DB40h-7DBC2h, B 7EB42h-7EBC4h) on map 2 too; ds_car
+  queues 8 override records (kc_ovr: the map's own names from the column ring, the bank v9_pbank + the MT's relative
+  fcb/bcb, a kind-2 site) that ovr_write puts back in the same blank. A first build mapped the raw MT byte: code bytes
+  as names (garbage at window x 0-15, lines 140-155); fixed. Every NT entry the rings hold equals V9P2's in every dump.
+- **V [M2I3]:** the car against MAME m2n in four courses: 0 of 92,969 (ST clear dumps) car pixels in the wrong colour,
+  place equal (zoomed at ticks 20-100), gone at camxw 338 as in MAME.
+- **V [M2I3]:** the roof light's frame follows an_phase (map 1's rule, 4 ticks a frame): 20 of 44 dumps show MAME's
+  frame. MAME holds $4DB for ticks 1-38 (the round's opening), then cycles $4DC, $4DB, $4DA, $4DB from tick 39, 2 ticks
+  ahead of the port's.
+- **V [M2I3]:** T10's filled slots never show in round 2: MAME m2n/m2q draw $04 only with +$13 9 and 10, kind 0, never
+  flashing, and $1D only with +$13 8 and 10, kind 0; the filled slots are $04's +$13 12 and flash sets and both types'
+  kinds 1-2.
+- **V [M2I3]:** the props ($0A railings, $0B rubble: 13 in m2n, the same in m2q) spawn with every layer-A column of theirs
+  past the window's right edge (18 px or more on the tick before) or below it; the 3 removed before a run's end go 510 px
+  left of the camera. Layer A's static names (m2g) show each one exactly while MAME does.
+- **V [M2I3]:** the canvas's override builder (ov_scen, map 1's NT_A rows) never runs on map 2 (0 calls of ov_ent and
+  ovs8 in every map 2 course); map 2's only override records are the car's, with map 2's own names.
+- **V [M2I3]:** the V9958 writes on map 2 were weapon 2's pictures for the MSX2 drawer (pvload_far.asm w2pv, FAR19, at
+  map 2's start: 107 rows of 8 OUTIs and 97 address pairs; vram_ati is a V9K exit, so they landed in TEXT1's screen at
+  the pointer's place). A V9K exit at w2v0 (2 bytes, w2v1 and all after it at their places) ends them; pvdp.asm's OUT and
+  pieces.asm's pfw1/pq_van wrote nothing in any course. What tools/v9k/v9quiet.tcl still lists is the OPL4 monitor's (test
+  builds only, MN1) and, in m2i2's quiet course only, rtext.asm's rta3 (FAR7, the round's texts).
+- **V [M2I3]:** map 1 at zero cost: zcost against a6b29089 lists FAR31's wadr2 (class map2, 39 B), FAR33 (class m2k3,
+  945 B), FAR19's 2 bytes at w2v0+4, FAR30's mp_banks+0Ah (map 2's row: V9P2 248 -> 249) and map 2's data banks. TLC, TLE
+  play 1 and both idle paths equal to the merged main's (m2r2's b0); KRGF equal to map 1's clear (tick 2,659), the new
+  round's set-up 9.7 ms shorter (the gate's skipped V9958 accesses). None of the new routines runs on map 1 (TLC), all
+  but mt_wp and kc_full run on map 2 in the same session (lab2); mt_wp runs on the clear courses.
+- **V [M2I3]:** TLE's play 2 (round 2 since m2r) against the merged main's: 2,449 ticks, 0 logic bytes differ; 5,700
+  frames against 5,684.
+- **V [M2I3]:** m2k4_sw on the final build: no switch picture held on either clear course (switch 1 5.73/5.72 frames
+  against 6.01/6.02); on both quiet courses switch 1 is held (3.79 against 3.09; GT's switch 2 too, 8.25 against 8.08), as
+  in m2i2's build (3.81 against 3.10). The quiet courses' switch 1 is the first picture with the new stretch's
+  characters (the busiest line 10 -> 13-14 sprites at tick 142). On the clear courses the switch picture itself is no
+  shorter than before (5.41 -> 5.73 frames): the rule passes because the picture after it takes 6.0 frames (5.0 before).
+- **V [M2I3]:** TLE's play 2 by tick against the merged main's: round 2's set-up 10.5 ms shorter (the gate), +1.6 frames
+  at its first picture, +2.0 while the camera scrolls past the car (ticks 64-84), +13.9 over ticks 108-2,449 (0.26 %).
+
+**Inferred (I):**
+- **I [M2I3]:** the switch picture's own work (m4_chk: m3_new's 66-byte copy, 8 flips, m4_hud) is about a tenth of a
+  frame by its instructions; the held pictures come from the characters entering at the stretch's start (their first
+  cells), which m2pf should measure.
+- **I [M2I3]:** the +13.9 frames after the car are this step's per-picture work on map 2 (d3_scl3's camera test,
+  m3_cell's dispatch, the top blocks' far calls); not split by measure (m2pf).
+
+**Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
+- D1, weapon 2's icon colours by K3b's nearest rule in the top group's entries (pen 5 (15,0,4) as entry 7 (11,0,0),
+  dE 14.6, 2 px). Precedent: K3b's guards for the HUD.
+- D2, wpi_n left as it is; the icon keyed on wp_cur in map 2's code. Precedent: map 1 at zero cost.
+- D3, the car on map 1's car band (line 119) and bit-5 sprites last in the SAT. Precedent: D2 (L5)'s "bit-5 sprites" and
+  K3p's band.
+- D4, the light by an_phase. Precedent: K3k/K3p (map 1's car light).
+- D5, no T10 records added. Precedent: m2i2's D8 (a set's slots the arcade never shows keep pv 0's).
+- D6, no names written for the props, and ov_scen left map 1's. Precedent: the brief's "where two ways give the same
+  picture, take the cheaper one".
+- D7, the gate in pvload_far.asm (outside the brief's named files: the measured writer is there). Precedent: K3g's
+  V9K exits (tests/test_v9quiet.py).
+- D8, on map 2 cv_q's 8 light names undone by override records in the same blank rather than stopped (stopping cv_q
+  needs a site in map 1's page 0; the MT has 2 bytes). Precedent: the brief's "add no site", map 1 at zero cost.
+- D9, pvdp.asm's OUT and pieces.asm's pfw1/pq_van left ungated: they never wrote in any course, and a gate would change
+  map 1's code. Precedent: map 1 at zero cost; the cheaper of two ways with the same picture.
+- Open, in order: switch 1's held picture on the quiet courses (with m2pf's measure); the light's phase against MAME's
+  (frozen through the opening, then 2 ticks apart), if the user wants it closer than map 1's.

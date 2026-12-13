@@ -726,7 +726,7 @@ dx_col3:                        ; (m2a) msx/v9k/v9ovf.asm col3's copy: A = HL / 
         jp m4_chk               ; d3_m2k3+0: (m2k4) a picture's stretch (C, DE = s; scn_chk2): a switch, or a block ahead
         jp m3_cell              ; d3_m2k3+3: a bottom block's cell (wadr2, from FAR30's hud_cells; DE its slot's place)
         jp d3_green             ; d3_m2k3+6: (m2i) a flashing remap type's piece: its cell's green copy (page 0's put_s2)
-        jp d3_scl2              ; d3_m2k3+9: (m2i) the picture's end on map 2 (page 0's sat_close2)
+        jp d3_scl3              ; d3_m2k3+9: (m2i) the picture's end on map 2 (page 0's sat_close2); (m2i3) then the car
 
 ; (m2k4, 2026-12-13) no picture held at a switch. Over the pictures before a stretch's start (M4_AHEAD of the course s),
 ; each bottom block with glyphs is built for the next stretch into its hidden pair, one a picture (m4_pre); at the switch
@@ -1276,6 +1276,9 @@ m3c3:   inc c
         ret
 
 m3_cell:                        ; (m2k3) DE = the slot's place (E = (slot mod 16) x 8: bit 3 the part, bit 4 the phase;
+        ld a,d                  ; (m2i3) a top block's cell (wadr2's top path): m3_top
+        cp (V9_HUD_SLOT0+4*V9_NBTOP)/2
+        jp c,m3_top
         ld a,e                  ; D = (slot / 16) x 8), CELLBUF as hud_cells built it, HEAD at 8000h; the stretch st_cur.
         rlca                    ; Part 0: CELLBUF from the glyphs' bank-1 parts; part 1: as built. Each pixel kept when
         rlca                    ; its pen's entry is in the part's bank, with that entry's pen; the part's bit in hmask
@@ -2051,6 +2054,230 @@ dhp1:   inc a
         ret c
         ld hl,M2_HELP
         jp r0_entrec
+
+; (m2i3, 2026-12-13) a top block's cell on map 2 (wadr2's top path through m3_cell; DE = its slot's place, E bit 3 the
+; part; CELLBUF as hud_cells built it, before its upload). Weapon 2's icon: block M3_WPBLK holds wpi_n's blanks while
+; wp_cur is 2 (map 1's glyphs lack the icon, round 1 never gives weapon 2), so its part-0 cell is the icon's
+; (tools/v9k/m2i3/m2i3_hud.py: $306E $306C / $306F $306D in bank 2's pens) with its bit in hmask (HUDM: the cell's
+; sprite). (m2k's hc_rm, moved here from page 0) a part-1 cell's pens 14-15 to 2-3: both cells show in bank 2 (put_raw2).
+        include "m2i3w.inc"     ; M3_WPBLK, M3_WPMSK, m3_wpi (128 B)
+m3_top:
+        bit 3,e
+        jr nz,mt_rm
+        ld a,(blk_k)
+        cp M3_WPBLK
+        ret nz
+        ld a,(wp_cur)
+        cp 2
+        ret nz
+mt_wp:  push de
+        ld hl,m3_wpi
+        ld de,CELLBUF
+        ld bc,128
+        ldir
+        pop de
+        ld hl,hmask
+        ld a,(hl)
+        or M3_WPMSK
+        ld (hl),a
+        ret
+mt_rm:  ld hl,CELLBUF
+        ld b,128
+mt_r1:  ld a,(hl)
+        cp 0E0h
+        jr c,mt_r2
+        sub 0C0h
+mt_r2:  ld c,a
+        and 0Fh
+        cp 0Eh
+        ld a,c
+        jr c,mt_r3
+        sub 0Ch
+mt_r3:  ld (hl),a
+        inc hl
+        djnz mt_r1
+        ret
+
+; (m2i3, 2026-12-13) the police car $19 on map 2 (obj_19 $9004, at (295, 479), facing right, while the window shows it:
+; map 1's obj_car rule, camxw < 295 + V9_CAR_X1, as the arcade frees it once it is behind the camera): its record
+; V9_CAR_BASE + the light's phase (an_phase's: map 1's car_lnx rule, 4 ticks a phase) as bit-5 sprites behind every
+; other entry (the arcade's list 1; D2's L5: sprites sharing bank 3), its 6 swapped entries from map 1's car band
+; (car_nx: the MID interrupt's V9_BL_CAR line, map 2's SW_CAR run; the blank puts bank 3 back). That band's blank
+; also writes map 1's light names (car_vbl: 2 x 2 in layer A at V9_CAR_NA0, 2 x 2 in layer B at V9_CAR_NBL0): each
+; place gets an override with map 2's own name there (its ring column's, from V9P2 as cq_layer reads it), so the same
+; blank's ovr_write puts it back after car_vbl.
+d3_scl3:
+        call d3_scl2
+ds_car: ld hl,(camxw)
+        ld de,295+V9_CAR_X1
+        or a
+        sbc hl,de
+        ret nc
+        ld hl,295
+        ld de,479
+        call ds_vis
+        ret c
+        ld a,(nsat)
+        push af
+        ld a,(an_phase)
+        and 3
+        ld l,a
+        ld h,0
+        ld de,V9_CAR_BASE
+        add hl,de
+        call r0_entrec
+        pop bc                  ; B: the car's first entry
+        ld a,(nsat)
+        sub b
+        ret z
+        ret c
+        ld l,b
+        ld b,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF+3
+        add hl,de
+        ld de,4
+kc1:    set 5,(hl)              ; behind layer A
+        add hl,de
+        djnz kc1
+        ld a,1
+        ld (car_nx),a
+        ld ix,kc_tab
+        ld b,8
+kc2:    push bc
+        call kc_ovr
+        ld de,5
+        add ix,de
+        pop bc
+        djnz kc2
+        ret
+kc_ovr:                         ; IX -> kc_tab's place: [its address, NT column, row x 2, layer (0 A, 1 B)]
+        ld a,(ix+4)
+        or a
+        ld hl,RING_F
+        ld de,MV_AT+MTV_mp_fcn  ; the layer's columns: C (their number), B (the first), then its first bank
+        jr z,kco1
+        ld hl,RING_B
+        ld de,MV_AT+MTV_mp_bcn
+kco1:   ld c,(ix+2)
+        ld b,0
+        add hl,bc
+        ld a,(hl)               ; the world column its ring holds there (FFh: none)
+        ex de,hl
+        ld c,(hl)
+        inc hl
+        sub (hl)
+        ret c
+        cp c
+        ret nc
+        inc hl
+        ld c,a
+        ld a,(v9_pbank)         ; the layer's first bank: the patterns' + the MT's (a site of kind 2: v9mt.py)
+        add a,(hl)
+        ld b,a
+        ld l,c
+        ld h,0
+        ld a,(ix+4)
+        or a
+        jr z,kco2
+        ld a,(MV_AT+MTV_mp_bci) ; layer B's stream index: past A's (cq_layer's V9_BC_I0)
+        ld e,a
+        ld d,0
+        add hl,de
+kco2:   ld a,l                  ; HL = the stream's column: bank B + it / 64, at 8000h + (it mod 64) x 128 + row x 2
+        rlca                    ; (map 2's COLS_PB 64, NROWS 64, COFF 0: tools/v9k/m2d/v9mt.py)
+        rlca
+        and 3
+        ld c,a
+        ld a,h
+        add a,a
+        add a,a
+        or c
+        add a,b
+        call map8
+        ld a,l
+        and 63
+        srl a
+        ld h,a
+        ld a,0
+        rra
+        or (ix+3)
+        ld l,a
+        ld a,h
+        add a,80h
+        ld h,a
+        ld e,(hl)
+        inc hl
+        ld d,(hl)               ; DE = map 2's name at that place
+        ld a,(ovn_new)
+        cp OV_MAX
+        jr nc,kc_full
+        ld b,a
+        ld hl,(ovl_new)
+        or a
+        jr z,kc_add
+kc3:    ld a,(hl)               ; a canvas record there already: it puts the place right
+        cp (ix+0)
+        jr nz,kc4
+        inc hl
+        ld a,(hl)
+        dec hl
+        cp (ix+1)
+        ret z
+kc4:    ld a,l
+        add a,6
+        ld l,a
+        jr nc,kc5
+        inc h
+kc5:    djnz kc3
+kc_add: ld hl,(ov_ptr)
+        ld a,(ix+0)
+        ld (hl),a
+        inc hl
+        ld a,(ix+1)
+        ld (hl),a
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ld (ov_ptr),hl
+        ld hl,ovn_new
+        inc (hl)
+        ret
+kc_full:
+        ld hl,(v9_miss)
+        inc hl
+        ld (v9_miss),hl
+        ret
+kc_tab: dw V9_CAR_NA0
+        db ((V9_CAR_NA0-0C000h)&127)/2,((V9_CAR_NA0-0C000h)/128)*2,0
+        dw V9_CAR_NA0+2
+        db ((V9_CAR_NA0+2-0C000h)&127)/2,((V9_CAR_NA0-0C000h)/128)*2,0
+        dw V9_CAR_NA0+128
+        db ((V9_CAR_NA0+128-0C000h)&127)/2,((V9_CAR_NA0+128-0C000h)/128)*2,0
+        dw V9_CAR_NA0+130
+        db ((V9_CAR_NA0+130-0C000h)&127)/2,((V9_CAR_NA0+128-0C000h)/128)*2,0
+        dw V9_CAR_NBL0
+        db ((V9_CAR_NBL0-0E000h)&127)/2,((V9_CAR_NBL0-0E000h)/128)*2,1
+        dw V9_CAR_NBL0+2
+        db ((V9_CAR_NBL0+2-0E000h)&127)/2,((V9_CAR_NBL0-0E000h)/128)*2,1
+        dw V9_CAR_NBL0+128
+        db ((V9_CAR_NBL0+128-0E000h)&127)/2,((V9_CAR_NBL0+128-0E000h)/128)*2,1
+        dw V9_CAR_NBL0+130
+        db ((V9_CAR_NBL0+130-0E000h)&127)/2,((V9_CAR_NBL0+128-0E000h)/128)*2,1
+        if (V9_CAR_NA1 != V9_CAR_NA0+128) | (V9_CAR_NBL1 != V9_CAR_NBL0+128) | (V9_CAR_NA0 < 0C000h) | (V9_CAR_NA0+130 > 0DFFFh) | (V9_CAR_NBL0 < 0E000h) | (V9_CAR_NBL0+130 > 0FFFFh)
+        error "msx/v9k/v9draw.asm: kc_tab takes car_vbl's places as 2 rows of 2 in map 2's name tables (7C000h, 7E000h)"
+        endif
+        if ((V9_CAR_NA0 & 127) > 124) | ((V9_CAR_NBL0 & 127) > 124)
+        error "msx/v9k/v9draw.asm: kc_tab takes car_vbl's 2 names of a row in one name row"
+        endif
 m2i_end:
         if (GT1 & 255) | (GT3 & 255) | ($ > FAR_AT+2000h) | (L4Q+2*L4_MAX > GDIR) | ((L4Q & 255) > 256-2*L4_MAX)
         error "msx/v9k/v9draw.asm: GT1/GT3 off a page, FAR33 past 8 KB, or L4Q past GDIR or across a page"

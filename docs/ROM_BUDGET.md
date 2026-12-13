@@ -364,3 +364,14 @@ were never changed.
 - **How:** the play-field atlases FLD, FL27 and FL28 (loaded once at a map's start, the display off) as zero-run streams,
   2 banks to 1 each (tools/zxpics.py field, msx/far15.asm zr_vram); KD27's zero tail cut (its 2 slots to the strips: a
   strip bank less). None of C3's boss pictures loads behind black. Report: build/archive/m2/room/r7.md.
+
+## Measured: V9990 edition, m2i3, map 2's police car (2026-12-13)
+- **Before** (main d057a34, product ROM a6b29089): **254 of 256 banks hold data**, banks 253 and 255 empty. Map 2's own
+  cells (V9C5-V9C7, 64 cells a bank): 1,274 of 1,280 slots in 20 banks (V9C7 in 244-247), V9P2 (map 2's layers' columns)
+  in 248-252.
+- **After** (m2i3): the car's 15 cells take one more bank: map 2's own cells 1,289 in 21 banks (V9C7 in 244-248), V9P2 in
+  249-253. **255 of 256 banks hold data**; bank 255 is the only one empty.
+- **Bank 255 holds no product data:** OPFXSD 1.18 loads 255 banks, and a bank whose low bits are 3Fh puts the SCC at
+  9800h-9FFFh when it is mapped at 8000h-9FFFh. The poison lab build (V9K_POISON=1) takes the highest free bank under
+  the guard (254), and bank 255 when none is left (tools/mkrom.py).
+- **The ROM is full.** Any later step that needs a bank must first make room (packing or sharing), not take one.

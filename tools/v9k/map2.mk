@@ -104,6 +104,7 @@ v9ed1: ed209
 v9game2:
 	@mkdir -p $(BUILD)/v9k/game2
 	$(VPYTHON) -I tools/v9k/m2d/mkv9map2.py $(BUILD)/v9k $(V9M2F) "$(D2S_RUNS)"
+	$(VPYTHON) -I tools/v9k/m2i3/m2i3_hud.py "$(SET)" $(BUILD)/v9k $(V9CAP2)
 	$(MAKE) --no-print-directory v9p2
 # (m2g) map 2's layers (d2s's L5c): the patterns as ZX0 streams, the columns, the store's place and palette bank 0 in
 # build/v9k/game2 (tools/v9k/m2g/mkv9p2.py; after mkv9map2.py, whose v9k.inc and v9h.bin it completes)
