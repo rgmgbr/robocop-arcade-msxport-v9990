@@ -402,3 +402,10 @@ were never changed.
   (+620: vn_flist, vn_sort, the door's vn_dstep, b7). Page 0: unchanged (9 B left before M2OS). FAR30 and FAR34: not
   touched (m2r4's).
 - 255 of 256 banks still hold data. zcost against main's e7769e56: 0 bytes outside the classes.
+
+## Measured: V9990 edition, m2j4, map 2's solids' flash and the van's coin (2026-12-13)
+
+- **FAR33 (bank 59):** 8,122 B, 70 B free (+29: ds_sol's dso_ent, the solid in its hit's flash through G_ON's green copies).
+  Every label past ds_sol moves by 29 B (vv_spr 0BD6Bh -> 0BD88h); the labels before it do not.
+- **FAR8 (bank 34):** 5,441 B, unchanged in size: the van's coin seed reads g_tick, not vbl_count (the same `ld a,(nn)`).
+- No other bank changed in size; 255 of 256 banks still hold data.
