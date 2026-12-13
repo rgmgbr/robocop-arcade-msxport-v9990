@@ -1998,6 +1998,7 @@ vcm6:   add hl,de
         push af
         ld de,2*V9_NROWS
         call V9R_AT+18          ; (msx/v9k/v9r.asm mul16: HL = L x DE)
+vcm_mr:                         ; (m2r2) its return: msx/v9k/v9text.asm's m2m tells this call from the HUD's (a label)
         ld de,08000h
         add hl,de
         pop af
@@ -2320,6 +2321,7 @@ v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off
         push af
         call v9b_rclr           ; (K3v) the renderer's state for the round (msx/v9k/v9hud.asm)
         call V9R_AT+9           ; v9_round
+vbi_r:                          ; (m2r2) its return: map 2's m2r (msx/v9k/v9text.asm fl_pic) knows it by this address
         pop af
         out (0A8h),a
         pop af
@@ -2504,3 +2506,49 @@ vbi4:   ld c,a
 
 
         include "v9rset.asm"    ; (m2a) the renderer's set-up, out of page 0 (at the end: nothing before it moves)
+
+; --- (m2r2, 2026-12-13) map 2's shutters (msx/v9k/v9text.asm, FAR34): FAR30's entries they call through fx_far, at a
+; fixed place (msx/v9k/v9ram.inc M2X_AT), each one's argument in C (fx_far takes A and spends B). Map 1's shutters above
+; are as before, byte for byte (vcm_mr is a label); nothing here runs on map 1.
+        if (vo_t != M2V_T) | (vo_pal != M2V_PAL) | (vo_y != M2V_Y) | (vo_t0 != M2V_T0) | (vo_fx != M2V_CMP) | (vo_r != M2V_CMP+7) | (vo_ns != M2V_NS) | (vo_cd != M2V_CD) | (vcl_m != M2V_CLM) | (vcl_k != M2V_CLK) | (vo_life != M2V_LIFE) | (V9_CRDY != M2V_CRDY) | (VS_CUNST != CU_NST)
+        error "msx/v9k/v9boot.asm: msx/v9k/v9ram.inc's M2V (m2r2) is not FAR30's shutter variables"
+        endif
+        if (VO_C != 256) | (VO_D != 512) | (VO_DPAT != 2048) | (VO_SPL != COLQ) | (VO_RDY != v9_ready) | (VO_G != 62)
+        error "msx/v9k/v9boot.asm: m2r2's map-2 shutters (msx/v9k/v9text.asm) expect C at 256, D at 512, VO_SPL at COLQ"
+        endif
+        org rs_rom+rs_end-rs_ram  ; FAR30's own addresses again (msx/v9k/v9rset.asm's RAM part ends at its org OVL0's)
+        if $ > M2X_AT
+        error "msx/v9k/v9boot.asm: FAR30 reaches m2r2's exports (msx/v9k/v9ram.inc M2X_AT)"
+        endif
+        ds M2X_AT-$,0
+m2x_tab: jp vo_frame
+m2x_wt: ld b,c
+        jp vo_wait
+m2x_r8: ld b,c
+        jp vo_r8
+m2x_um: ld a,c
+        jp vo_umap
+        jp vo_mprep
+        jp vo_mfull
+        jp vo_msat
+        jp vo_inval
+        jp vo_phase
+        jp vo_store
+        jp lc_keep
+        jp lc_back
+m2x_rd: ld hl,tx_player1        ; v9b_open's texts
+        ld a,75
+        call vo_txt
+        ld hl,tx_ready
+        ld a,91
+        jp vo_txt
+m2x_ov: ld hl,tx_gameover       ; v9b_over's
+        ld a,83
+        jp vo_txt
+m2x_vc: ld hl,vcm_mr
+        ld de,vbi_r
+        ret
+m2x_e:
+        if (m2x_wt != M2X_WAIT) | (m2x_r8 != M2X_R8) | (m2x_um != M2X_UMAP) | (m2x_rd != M2X_RDY) | (m2x_ov != M2X_OVR) | (m2x_vc != M2X_VCM) | (m2x_e != M2X_END) | (m2x_e > 0C000h)
+        error "msx/v9k/v9boot.asm: m2x_tab is not msx/v9k/v9ram.inc's M2X"
+        endif

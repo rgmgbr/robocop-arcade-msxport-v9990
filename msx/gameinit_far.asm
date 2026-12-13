@@ -18,6 +18,9 @@ x_game_init:                    ; (msx/game.asm, after the front; the display of
         ld (st_carry+4),a
         ld a,2
         ld (st_carry+5),a
+        ld a,FAR34_BANK         ; (m2r2) map 2's shutters on, round 2's intro owed (msx/v9k/v9text.asm fl_d4s)
+        ld hl,FAR_AT+15
+        call fx_far
 gi_d4:
         endif
         ld a,(st_carry+5)       ; set-up, then READY? and the shutter's opening (st_open): the round

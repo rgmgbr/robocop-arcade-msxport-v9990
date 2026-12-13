@@ -162,9 +162,11 @@ rsr_0:  ld (hl),0
         call tk_go              ; (K3l) the arcade's first tick: stage_tune's step 0 runs the tasks before its shutter
         if V9K                  ; (K10a) the round's opening on the V9990: the first tick's picture, READY?, the shutter
         call picture            ; over it, its sound, the tune (msx/v9k/v9boot.asm v9b_open); the pace from its end
+go_v9op:                        ; (m2r2) picture's return: map 2's opening (msx/v9k/v9text.asm fl_pic) goes on at go_v9oq
         ld a,FAR30_BANK
         ld hl,FAR_AT+9
         call fx_far
+go_v9oq:
         ld a,(V9_VBL)
         ld (last_tick),a
         endif
@@ -199,6 +201,7 @@ mn_pic:
         ld a,FAR30_BANK
         ld hl,FAR_AT+48
         call fx_far
+mn_lq:                          ; (m2r2) map 2's new life's opening (msx/v9k/v9text.asm fl_pic) goes on here
         ld a,(V9_VBL)
         ld (last_tick),a
 mn_lo:
