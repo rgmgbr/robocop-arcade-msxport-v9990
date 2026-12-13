@@ -898,6 +898,8 @@ VV_R0:   equ VV_REC+7           ; the window's first name row (layer B's Y at T 
 VV_NC:   equ VV_REC+8           ; word: the next composite pattern
 VV_AN:   equ VV_REC+14          ; word: a composite's A pattern
 VV_BN:   equ VV_REC+16          ; word: its B pattern
+VV_DH:   equ VV_REC+20          ; (m2j3) 1 while layer B shows the ring's first half (the door: msx/van.asm vn_dstep)
+VV_DS:   equ VV_REC+21          ; (m2j3) the door's step (msx/van.asm)
 VV_RGBR: equ VV_REC+35          ; the record's colours (entries 1-15)
 VV_VX:   equ tc_slot+66         ; msx/van.asm vn_x, vn_wh, vn_fl
 VV_VWH:  equ tc_slot+77
@@ -930,6 +932,8 @@ vh0:    ld a,(scn_cur)          ; the round's start (scn_cur 0FFh): the job agai
         inc a
         jr nz,vh1
         ld (VV_PH),a
+        ld (VV_DH),a            ; (m2j3) the door's too: layer B's second half, its first step
+        ld (VV_DS),a
 vh1:    ld a,(ED_PH)
         or a
         ret z
@@ -1330,7 +1334,7 @@ vs7:    jr nz,vs8               ; 7: the switch (Z from vh1's cp 7)
         ld (VV_PH),a
         jr vr0
 vs8:    cp 9                    ; 8: layer A's rows 0-31 emptied, then wheel frame 2's names
-        jr z,vr0
+        jr z,vs9
         ld a,(VV_K)
         cp 2
         jr z,vs8n
@@ -1347,10 +1351,15 @@ vs8n:   ld hl,V9VN_AT+VV_G2
         call vv_grid
         ld a,9
         ld (VV_PH),a
-vr0:    ld hl,(M2_NYREG)        ; the picture's scrolls: layer B's Y + 256 (nyregb)
-        push hl
-        inc h
-        ld a,h
+        jr vr0
+vs9:    ld hl,FAR_AT+12         ; 9: (m2j3) the door's step (msx/van.asm vn_dstep, FAR8), then the picture's scrolls
+        ld a,FAR8_BANK
+        call fx_far
+vr0:    ld hl,(M2_NYREG)        ; the picture's scrolls: layer B's Y + 256 (nyregb; m2j3: + 0 while VV_DH, the door's
+        push hl                 ; half)
+        ld a,(VV_DH)
+        xor 1
+        add a,h
         and 1
         ld h,a
         ld (M2_NYREG+2),hl

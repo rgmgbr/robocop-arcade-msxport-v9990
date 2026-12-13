@@ -149,6 +149,8 @@ x_vb_tick:
         xor a
         ld (VN+50),a            ; (m2j2) Way A's job from its first step (msx/v9k/v9van.asm VV_PH, in vj_l's room)
         ld (VN_FL),a            ; (m2j3) no crew in front yet
+        ld (VN+67),a            ; (m2j3) the door: layer B's second half, its first step (msx/van.asm VV_DH, VV_DS)
+        ld (VN+68),a
         else
         ld hl,0
         ld (VQ_T),hl
@@ -2795,6 +2797,283 @@ vso_n:  djnz vso1
         ldir
         ret
 
-vn_dstep:                       ; (FAR_AT+12) the door's VRAM step (m2j3 item 2)
+        include "v9k.inc"       ; (m2j3) V9_NBLK for v9ram.inc's checks (equates only)
+        include "v9k/v9ram.inc" ; (m2j3) V9_VRAM, V9_SEL, V9_REG, SATBUF
+        include "v9k/v9rjt.inc" ; (m2j3) r0_wadr
+        include "m2j2.inc"      ; (tools/v9k/m2j2/mkv9van.py) VV_DOOR, VV_DC0, VV_DN1, VV_DN2 (its tables unused here)
+; (m2j3) the door into layer B (list 1, behind the body: draw_0c's $39978, frame 1 at S, frame 2 at S + 8). FAR33's
+; vv_hook calls vn_dstep (FAR_AT+12) each picture from Way A's step 9 (v9_ready 0: the VRAM's pointers and SATBUF are
+; ours; each pointer set with the interrupts off). Its steps (VV_DS): 0 to D (the smoke on); 1-4 the shown half's 28
+; rows of names copied into the ring's first half, 7 a picture (nothing else names layer B in the arena: m2j3's dumps);
+; 5 and 6 the frames' cells laid over the cells named there, into patterns VD_P0 on (the blob's VV_DOOR,
+; tools/v9k/m2j2/mkv9van.py: 0 the scenery's pixel); 7 at S frame 1's names into the first half, which the next blank
+; shows (VV_DH 1: msx/v9k/v9van.asm vr0's nyregb); 8 at S + 8 frame 2's into the second half, shown again (VV_DH 0).
+VV_DH:     equ VN+67            ; msx/v9k/v9van.asm VV_REC+20: 1 while layer B shows the ring's first half
+VV_DS:     equ VN+68            ; VV_REC+21: the door's step
+VV_DR:     equ VN+54            ; VV_REC+7 (VV_R0): the window's first name row at T
+VD_P0:     equ 1972             ; the door's patterns (VV_DN1 + VV_DN2 of 40: 1972-2011, past the rubble's 1952-1971)
+VD_RR:     equ 14               ; VV_DR0's ring row from VV_R0's (the arena's window: world y 540 at its top line)
+VD_BUF:    equ SATBUF+256       ; a cell's 32 bytes (SATBUF free while v9_ready is 0)
+        if (VV_DN1+VV_DN2 > 40) | (VV_DS >= tc_slot+64+47+35)
+        error "msx/van.asm: the door's cells past their 40 patterns, or its state past Way A's free bytes"
+        endif
+vn_dstep:
+        ld a,(VV_DS)
+        cp 9
+        ret nc
+        cp 7
+        jr nc,vds_s
+        cp 5
+        jr nc,vds_f
+        or a
+        jr nz,vds_c
+        ld a,(vn_sm)            ; 0: from D + 1
+        or a
+        ret z
+        ld a,1
+        ld (VV_DS),a
+vds_c:  dec a                   ; 1-4: rows 7 (n - 1) on
+        ld c,a
+        add a,a
+        add a,a
+        add a,a
+        sub c
+        ld c,a
+        ld b,7
+vdc1:   push bc
+        ld a,(VV_DR)
+        add a,c
+        add a,32
+        call vd_nrow            ; the shown half's row
+        ld a,7
+        call vd_radr
+        ld a,d
+        xor 10h                 ; - 32 rows
+        ld d,a
+        ld a,7
+        call r0_wadr
+        ld bc,128*256+V9_VRAM
+vdc2:   in a,(c)
+        out (c),a
+        djnz vdc2
+        pop bc
+        inc c
+        ld a,c
+        cp 28
+        jr nc,vds_n
+        djnz vdc1
+        jr vds_n
+vds_f:  ld hl,V9VN_AT+VV_DOOR   ; 5, 6: a frame's cells into their patterns
+        ld de,VD_P0
+        cp 5
+        jr z,vdf1
+        ld de,VD_P0+VV_DN1
+        ld bc,1+33*VV_DN1
+        add hl,bc
+vdf1:   ld a,(sh_8)
+        push af
+        ld a,V9VN_BANK
+        call map8
+        ld b,(hl)
+        inc hl
+vdf2:   push bc
+        push de
+        call vd_cell
+        pop de
+        inc de
+        pop bc
+        djnz vdf2
+        pop af
+        call map8
+vds_n:  ld hl,VV_DS
+        inc (hl)
+        ret
+vds_s:  ld b,a                  ; 7 (S: the door 1), 8 (S + 8: 2)
+        sub 6
+        ld c,a
+        ld a,(vn_door)
+        cp c
+        ret c
+        ld a,(sh_8)
+        push af
+        ld a,V9VN_BANK
+        call map8
+        ld hl,V9VN_AT+VV_DOOR
+        ld de,VD_P0
+        ld a,(VV_DR)
+        add a,VD_RR
+        ld c,a                  ; frame 1 into the first half
+        ld a,b
+        cp 7
+        jr z,vds_s1
+        ld de,VD_P0+VV_DN1
+        push bc
+        ld bc,1+33*VV_DN1
+        add hl,bc
+        pop bc
+        ld a,c                  ; frame 2 into the second
+        add a,32
+        ld c,a
+vds_s1: ld (VD_BUF),de           ; (the next cell's pattern)
+        ld b,(hl)
+        inc hl
+vds_s2: push bc
+        ld a,(hl)               ; its row and column: its name there
+        rrca
+        rrca
+        and 3Fh
+        add a,c
+        call vd_nrow
+        ld a,(hl)
+        and 3
+        add a,VV_DC0
+        and 63
+        add a,a
+        add a,e
+        ld e,a
+        ld a,7
+        call r0_wadr
+        ld de,(VD_BUF)
+        ld a,e
+        out (V9_VRAM),a
+        ld a,d
+        out (V9_VRAM),a
+        inc de
+        ld (VD_BUF),de
+        ld bc,33
+        add hl,bc
+        pop bc
+        djnz vds_s2
+        pop af
+        call map8
+        ld a,(VV_DS)
+        sub 7
+        xor 1
+        ld (VV_DH),a            ; (7: 1, 8: 0)
+        jr vds_n
+vd_cell:                        ; HL -> a cell (its place, 32 bytes), DE = its pattern: laid over the scenery's; HL past
+        push de
+        ld a,(VV_DR)
+        add a,VD_RR+32          ; (the shown half's name there: the same in both halves until step 7)
+        ld c,a
+        ld a,(hl)
+        rrca
+        rrca
+        and 3Fh
+        add a,c
+        call vd_nrow
+        ld a,(hl)
+        and 3
+        add a,VV_DC0
+        and 63
+        add a,a
+        add a,e
+        ld e,a
+        inc hl
+        push hl
+        ld a,7
+        call vd_radr
+        in a,(V9_VRAM)
+        ld l,a
+        in a,(V9_VRAM)
+        and 1Fh
+        ld h,a                  ; HL = the scenery's pattern
+        call vd_pa
+        ld hl,VD_BUF
+        ld b,8
+vdk1:   push bc
+        call vd_radr
+        ld bc,4*256+V9_VRAM
+        inir
+        call vd_line
+        pop bc
+        djnz vdk1
+        pop hl                  ; the door's 32 bytes over them (a nibble 0: the scenery's)
+        ld de,VD_BUF
+        ld b,32
+vdk2:   ld a,(hl)
+        and 0F0h
+        jr nz,vdk3
+        ld a,(de)
+        and 0F0h
+vdk3:   ld c,a
+        ld a,(hl)
+        and 0Fh
+        jr nz,vdk4
+        ld a,(de)
+        and 0Fh
+vdk4:   or c
+        ld (de),a
+        inc hl
+        inc de
+        djnz vdk2
+        ex (sp),hl              ; HL = its pattern, the cells' pointer kept
+        call vd_pa
+        ld hl,VD_BUF
+        ld b,8
+vdk5:   push bc
+        call r0_wadr
+        ld bc,4*256+V9_VRAM
+        otir
+        call vd_line
+        pop bc
+        djnz vdk5
+        pop hl
+        ret
+vd_line:                        ; A:DE + 128 (the next line of a pattern)
+        push af
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,vdl1
+        inc d
+vdl1:   pop af
+        ret
+vd_nrow:                        ; A = a name row (mod 64) -> DE = 0E000h + row x 128 (layer B's names at 7E000h)
+        and 63
+        ld d,a
+        rrca
+        and 80h
+        ld e,a
+        ld a,d
+        srl a
+        or 0E0h
+        ld d,a
+        ret
+vd_radr:                        ; the VRAM read address A:DE (A = bits 18-16), A kept
+        push af
+        di
+        ld a,3
+        out (V9_SEL),a
+        ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        pop af
+        out (V9_REG),a
+        ei
+        ret
+vd_pa:                          ; HL = layer B's pattern -> A:DE its line 0 (40000h + n / 32 x 1 KiB + n % 32 x 4)
+        ld a,l
+        and 31
+        add a,a
+        add a,a
+        ld e,a
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h                  ; n / 32 = H after 3 shifts (n < 8192)
+        add a,a
+        add a,a
+        ld d,a                  ; x 1 KiB: bits 15-10 in D
+        ld a,h
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca
+        rrca
+        and 3
+        add a,4
         ret
         endif
