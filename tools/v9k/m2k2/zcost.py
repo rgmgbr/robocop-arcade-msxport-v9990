@@ -7,6 +7,7 @@ every run of differing bytes with the nearest label before it (the new build's) 
   site      an operand of a map site (mp_*): v9_mapset writes it; map 1's MT value is checked by tools/v9k/m2d/m2d_sites.py
   map2      page 0 from M2JT up (map 2's code and the tables past map 1's code end)
   setup     FAR30's mp_patch/v9_mapset table operands and mp_desc's old room
+  m2k3      (m2k3) FAR33 from d3_m2k3 (msx/v9k/v9ram.inc): map 2's bottom HUD group, called only from map 2's page 0
   vmap      (m2e) the V9990 edition's code of the vertical maps only, in the fixed code (bank 0: msx/isr.asm ivv1, iv_fh)
             and FAR2 (msx/isrfar.asm xic_r8's vertical path, msx/vscroll_far.asm cya3's jump): behind st_flags bit 0,
             which map 1 never sets; tools/v9k/m2e/m2e_probe.tcl m2e_vmap_on counts their runs on map 1's courses (0)
@@ -73,6 +74,8 @@ def main(argv):
             a0, a1 = base + s, base + e
             if far == "far31" and a0 >= lb.get("M2JT", 0x15B0):
                 c = "map2"
+            elif far == "far33" and a0 >= lb.get("d3_m2k3", 0xB800):
+                c = "m2k3"              # (m2k3) FAR33's part past the drawers' room: map 2's page-0 code calls it only
             elif any(a0 >= x and a1 <= x + 2 for x in sites):
                 c = "site " + sites[max(x for x in sites if x <= a0)]
             elif far == "far30" and (lb.get("mp_patch", -1) <= a0 < lb.get("mp_patch", -1) + 12 or

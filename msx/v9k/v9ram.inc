@@ -160,6 +160,14 @@ v9_stmap:  equ MV_AT+36         ; the map whose keys the store holds (0: none)
 ; scene table (SCNBUF) and REMAP1 in one copy of v9_mapset's (the scene table's place is a site), ov_ent's bank pages
 ; (OVB_TAB), MP_TAB and mp_desc, v9_mreq and MV. On map 2, map 1's scn_tab (0E29h, 240 B) is free too.
 M2JT:      equ 15B0h            ; (m2k2) map 2's jump table: put_s2, m2_om8, scn_chk2, put_raw2, wadr2 (3 B each)
+; (m2k3) map 2's bottom HUD group by stretch (A-F: msx/v9k/v9ovf.asm scn_chk2, wadr2, scroll_w2; msx/v9k/v9draw.asm
+; m2k3's part): LOW's run of the stretch shown and of the next one in scn_tab's room (map 2's RAM: v9_mapset(1) copies
+; map 1's scene table back); the stretch, its run's switch for the blank (msx/v9k/v9ovf.asm places them)
+M2_LOW0:   equ 0E29h            ; (m2k3) 66: a stretch's LOW run (tools/v9k/m2k3/m2k3_low.py LOW_MAX)
+M2_LOW1:   equ M2_LOW0+66       ; (m2k3) 66: the other
+M2K3V:     equ 17BAh            ; (m2k3) st_cur (the stretch, 0FFh none), sw_pend (1: sw_new for mp_swo at the next
+                                ;   blank with a picture), sw_new (word): map 2's page-0 data
+d3_m2k3:   equ FAR_AT+1800h     ; (m2k3) FAR33's part: +0 a new stretch (C; DE its run's slot), +3 a bottom cell
 scn_key:   equ 17BEh            ; (m2k) word: map 2's scene key (camxw + camyw)
 SCNBUF:    equ 17C0h            ; (m2k) map 2's scene table (SCN_MAX), REMAP1 right after it (one copy)
 SCN_MAX:   equ 320

@@ -1077,6 +1077,7 @@ v9inc: v9game v9game2
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 	cp $(BUILD)/v9k/game/v9mt.inc $(BUILD)/v9k/game/v9mtd.inc $(BUILD)/v9k/game/v9mts.inc $(BUILD)/rom/
 	if [ -f $(BUILD)/v9k/game2/v9zx.inc ]; then cp $(BUILD)/v9k/game2/v9zx.inc $(BUILD)/rom/; fi
+	if [ -f $(BUILD)/v9k/game2/m2k3.inc ]; then cp $(BUILD)/v9k/game2/m2k3.inc $(BUILD)/rom/; fi
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 

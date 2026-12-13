@@ -711,3 +711,196 @@ dx_col3:                        ; (m2a) msx/v9k/v9ovf.asm col3's copy: A = HL / 
         srl h
         rra
         ret
+
+; --- (m2k3, 2026-12-13) map 2's bottom HUD group by stretch A-F (tools/v9k/m2k3/m2k3_low.py; build/v9k/game2/m2k3.inc).
+; Map 1's bottom glyphs draw with bank 1's pens 3-15 (their bank-1 part) and map 1's LOW writes those colours at line
+; 183; on map 2 bank 1 holds characters, so each stretch takes m2f's free entries (banks 0-3) for the 13 colours: LOW's
+; run of the stretch, each bottom block's two cells in the stretch's two banks (part 0: the text's, part 1: the other;
+; the MT's HUDPB 2 and 3, put_raw2), each pixel in the cell of its colour's bank with the pen of its entry. Reached
+; from page 0 (msx/v9k/v9ovf.asm scn_chk2 and wadr2) through fx_far at its fixed place, past the drawers' room.
+        include "v9mt.inc"      ; MTO_HUDPB, V9_NBTOP
+        if $ > d3_m2k3
+        error "msx/v9k/v9draw.asm: FAR33's drawers reach m2k3's part (msx/v9k/v9ram.inc d3_m2k3)"
+        endif
+        ds d3_m2k3-$, 0
+        jp m3_new               ; d3_m2k3+0: a new stretch (C), DE = the slot for its LOW run (scn_chk2)
+        jp m3_cell              ; d3_m2k3+3: a bottom block's cell (C = the stretch; wadr2, from FAR30's hud_cells)
+
+m3_new:                         ; its LOW run into the slot, the bottom group's cell banks, its blocks built again
+        ld a,c
+        push af
+        add a,a
+        ld l,a
+        ld h,0
+        ld bc,m2k3_low
+        add hl,bc
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld bc,66                ; the slot whole (the run's count bounds what bandw reads)
+        ldir
+        pop af
+        push af
+        add a,a
+        ld l,a
+        ld h,0
+        ld bc,m2k3_pb
+        add hl,bc
+        ld de,MV_AT+MTO_HUDPB+2 ; put_raw2's banks for the bottom group's parts 0 and 1
+        ldi
+        ldi
+        ld hl,HUDL+4*V9_NBTOP   ; the bottom blocks' glyphs unknown: hud_sprites builds their cells again (into their
+        ld b,4*(V9_NBLK-V9_NBTOP)       ; other pair) and the HUD's part of the table (hud_ok 0)
+m3n1:   ld (hl),0FFh
+        inc hl
+        djnz m3n1
+        xor a
+        ld (hud_ok),a
+        pop af
+        ret
+
+m3_cell:                        ; C = the stretch, E bit 3 the part (slot V9_HUD_SLOT0 + 4 blk + 2 phase + part); HL =
+        ld a,e                  ; CELLBUF, HEAD at 8000h (hud_cells). Part 0: CELLBUF from the block's glyphs (GLY4),
+        and 8                   ; their bank-1 part (hud_cells' part 1 build); part 1: CELLBUF as hud_cells built it.
+        push af                 ; Each pixel kept when its pen's entry is in the part's bank, with that entry's pen;
+        jr nz,m3c4              ; the part's bit in hmask (HUDM: its sprite) when it has pixels
+        push bc
+        ld hl,CELLBUF
+        ld de,CELLBUF+1
+        ld bc,127
+        ld (hl),0
+        ldir
+        ld c,0                  ; C = the place (0 TL, 1 TR, 2 BL, 3 BR: hud_cells' hc_place)
+m3c1:   ld hl,GLY4
+        ld a,l
+        add a,c
+        ld l,a
+        ld a,(hl)
+        or a
+        jr z,m3c3
+        dec a
+        ld l,a
+        ld h,0
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de               ; x 65
+        ld de,08000h+V9_GLYPH
+        add hl,de
+        bit 1,(hl)              ; its bank-1 part
+        jr z,m3c3
+        ld de,33
+        add hl,de
+        ld a,c
+        and 2
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a                 ; BL, BR: 64 bytes down
+        ld e,a
+        ld a,c
+        and 1
+        add a,a
+        add a,a                 ; TR, BR: 4 right
+        add a,e
+        ld e,a
+        ld d,CELLBUF/256
+        ld b,8
+m3c2:   push bc
+        ld bc,4
+        ldir
+        ld a,e
+        add a,4
+        ld e,a
+        pop bc
+        djnz m3c2
+m3c3:   inc c
+        ld a,c
+        cp 4
+        jr c,m3c1
+        pop bc
+m3c4:   pop af                  ; the tables: m2k3_nib + 64 stretch + 32 part (high nibbles, then low)
+        push af
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add a,a
+        add a,a
+        add a,l
+        ld l,a
+        ld de,m2k3_nib
+        add hl,de
+        push hl
+        ld a,l
+        add a,16
+        ld c,a                  ; C: the low nibbles' table (H its page)
+        ld de,CELLBUF
+        ld b,128
+m3c5:   ld a,(de)
+        and 0Fh
+        or c
+        ld l,a
+        ld a,(de)
+        and 0F0h
+        or (hl)
+        ld (de),a
+        inc de
+        djnz m3c5
+        pop hl
+        ld c,l                  ; C: the high nibbles' table
+        ld de,CELLBUF
+        ld b,128
+m3c6:   ld a,(de)
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        or c
+        ld l,a
+        ld a,(de)
+        and 0Fh
+        or (hl)
+        ld (de),a
+        inc de
+        djnz m3c6
+        ld hl,CELLBUF
+        ld b,128
+        xor a
+m3c7:   or (hl)
+        inc hl
+        djnz m3c7
+        ld c,a
+        pop af
+        ld hl,hmask
+        or a
+        jr nz,m3c8
+        or c                    ; part 0: its sprite when it has pixels
+        ret z
+        set 0,(hl)
+        ret
+m3c8:   ld a,c                  ; part 1: none when it has none
+        or a
+        ret nz
+        res 1,(hl)
+        ret
+        if (CELLBUF & 255) | (V9_HUD_SLOT0 & 3)
+        error "msx/v9k/v9draw.asm: m3_cell takes CELLBUF at a page and the HUD's slots in fours"
+        endif
+
+        include "m2k3.inc"      ; each stretch's LOW run, cell banks and nibble tables (256-aligned)
+        if (m2k3_nib & 255) | ($ > FAR_AT+2000h)
+        error "msx/v9k/v9draw.asm: m2k3's nibble tables off a page, or FAR33 past 8 KB"
+        endif

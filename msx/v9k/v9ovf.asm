@@ -1156,10 +1156,49 @@ m2o3:   bit 6,(hl)              ; a fourth set: +$13 8 or 9, its number in the t
         jp os1
 
 scn_chk2:                       ; (m2k) map 2's scene key: camxw + camyw (its course s + 548, right, the way down, right)
-        ld hl,(camxw)
+        ld a,(scn_cur)          ; (m2k3) the round's start (ovf_round: scn_cur 0FFh): the stretch's state again
+        inc a
+        jr nz,sk2a
+        dec a
+        ld (st_cur),a
+sk2a:   ld hl,(camxw)
         ld de,(camyw)
         add hl,de
         ld (scn_key),hl
+        ld de,-548              ; (m2k3) the stretch (A-F: 0-5) of the course s: A below 192, B below 512, then s / 256
+        add hl,de               ; (C 2, D 3, E 4, F 5 and past: tools/v9k/m2k3/m2k3_low.py S_FROM)
+        ld a,h
+        cp 2
+        jr nc,sk2h
+        or a
+        ld a,1
+        jr nz,sk2s
+        ld a,l
+        cp 192
+        ccf
+        sbc a,a
+        and 1
+        jr sk2s
+sk2h:   cp 6
+        jr c,sk2s
+        ld a,5
+sk2s:   ld hl,st_cur
+        cp (hl)
+        jp z,scn_check
+        ld (hl),a               ; a new one: its LOW run into the slot the line interrupt does not read (M2_LOW0 or
+        ld c,a                  ; M2_LOW1), its cells' banks and the bottom blocks built again (FAR33's d3_m2k3); the
+        ld hl,(mp_swo+1)        ; run goes in at the blank that shows those cells (scroll_w2)
+        ld de,M2_LOW0
+        or a
+        sbc hl,de
+        jr nz,sk2t
+        ld de,M2_LOW1
+sk2t:   ld (sw_new),de
+        ld hl,d3_m2k3
+        ld a,FAR33_BANK
+        call fx_far
+        ld a,1
+        ld (sw_pend),a
         jp scn_check
 
 put_raw2:                       ; (m2k) the HUD's palette bank from the MT's HUDPB by group (the top group: blocks below
@@ -1190,12 +1229,12 @@ wadr2:                          ; (m2k's hc_rm) cell_vram's first row (HL = CELL
         ld a,h
         cp CELLBUF/256
         jr nz,wd2x
-        ld a,e                  ; DE = the slot's place: E = (slot mod 16) x 8, D = (slot / 16) x 8
+        ld a,d                  ; DE = the slot's place: E = (slot mod 16) x 8, D = (slot / 16) x 8
+        cp (V9_HUD_SLOT0+4*V9_NBTOP)/2
+        jr nc,wd2h              ; (m2k3) a bottom block's cell: its stretch's bank and pens (FAR33's d3_m2k3+3)
+        ld a,e
         and 8
         jr z,wd2x
-        ld a,d
-        cp (V9_HUD_SLOT0+4*V9_NBTOP)/2
-        jr nc,wd2x
         push bc
         push hl
         ld b,128
@@ -1216,6 +1255,18 @@ wd2c:   ld (hl),a
         pop bc
 wd2x:   pop af
         jp wadr
+wd2h:   push bc
+        push de
+        push hl
+        ld a,(st_cur)
+        ld c,a
+        ld hl,d3_m2k3+3
+        ld a,FAR33_BANK
+        call fx_far
+        pop hl
+        pop de
+        pop bc
+        jr wd2x
         if (CELLBUF & 255) | ((V9_HUD_SLOT0+4*V9_NBTOP) & 15) | (V9_HUD_SLOT0 & 1)
         error "msx/v9k/v9ovf.asm: wadr2 takes CELLBUF at a page and the top group's slots in whole rows of 16"
         endif
@@ -1243,7 +1294,14 @@ cam_regs2:                      ; (mp_cam, cq_set2) map 1's cam_regs, then layer
 
 scroll_w2:                      ; (mp_scw: v9_irq's, interrupts off) map 1's x scrolls (HL = nxreg), then R#17-R#18 and
         call scroll_w           ; R#21-R#22 (the runs whole); COLQ full: columns may be owed, so the next picture's
-        ld a,17                 ; cols_queue walks again (cq_more)
+        ld a,(sw_pend)          ; cols_queue walks again (cq_more). (m2k3) A new stretch's LOW run from this blank on:
+        or a                    ; the picture it shows holds the stretch's cells (scn_chk2)
+        jr z,sw2a
+        xor a
+        ld (sw_pend),a
+        ld hl,(sw_new)
+        ld (mp_swo+1),hl
+sw2a:   ld a,17
         out (V9_SEL),a
         ld a,(nyreg)
         out (V9_REG),a
@@ -1309,6 +1367,16 @@ nyreg:  dw 0                    ; (m2e) R#17-R#18 (= R#21-R#22) for the next bla
 l4_s:   db 0                    ; (m2e) list 4's first entry in the table being built, and its last + 1 (none: equal)
 l4_e:   db 0
 
+        if $ > M2K3V
+        error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches M2K3V (msx/v9k/v9ram.inc)"
+        endif
+        ds M2K3V-$, 0
+st_cur:  db 0FFh                ; (m2k3) the stretch (0-5, 0FFh: none yet), its LOW run's switch, the run
+sw_pend: db 0
+sw_new:  dw 0
+        if (st_cur != M2K3V) | ($ != scn_key) | (M2_LOW1+66 > scn_tab+240) | (M2_LOW0 != scn_tab)
+        error "msx/v9k/v9ovf.asm: m2k3's bytes off msx/v9k/v9ram.inc (M2K3V, M2_LOW0-1 in scn_tab's room)"
+        endif
 ; --- the tables (copied with the code; filled at a scene change)
         if $ > scn_key
         error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches scn_key (msx/v9k/v9ram.inc)"
