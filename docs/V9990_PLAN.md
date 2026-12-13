@@ -6643,12 +6643,17 @@ The step's report: build/archive/m2i3/m2i3.md. Product ROM `make rom TAG=44` 2e3
 - **V [M2I3]:** m2k4_sw on the final build: no switch picture held on either clear course (switch 1 5.73/5.72 frames
   against 6.01/6.02); on both quiet courses switch 1 is held (3.79 against 3.09; GT's switch 2 too, 8.25 against 8.08), as
   in m2i2's build (3.81 against 3.10). The quiet courses' switch 1 is the first picture with the new stretch's
-  characters (the busiest line 10 -> 13-14 sprites at tick 142).
+  characters (the busiest line 10 -> 13-14 sprites at tick 142). On the clear courses the switch picture itself is no
+  shorter than before (5.41 -> 5.73 frames): the rule passes because the picture after it takes 6.0 frames (5.0 before).
+- **V [M2I3]:** TLE's play 2 by tick against the merged main's: round 2's set-up 10.5 ms shorter (the gate), +1.6 frames
+  at its first picture, +2.0 while the camera scrolls past the car (ticks 64-84), +13.9 over ticks 108-2,449 (0.26 %).
 
 **Inferred (I):**
 - **I [M2I3]:** the switch picture's own work (m4_chk: m3_new's 66-byte copy, 8 flips, m4_hud) is about a tenth of a
   frame by its instructions; the held pictures come from the characters entering at the stretch's start (their first
   cells), which m2pf should measure.
+- **I [M2I3]:** the +13.9 frames after the car are this step's per-picture work on map 2 (d3_scl3's camera test,
+  m3_cell's dispatch, the top blocks' far calls); not split by measure (m2pf).
 
 **Decisions (the user's delegation of 2026-12-12, by map 1's precedents):**
 - D1, weapon 2's icon colours by K3b's nearest rule in the top group's entries (pen 5 (15,0,4) as entry 7 (11,0,0),
@@ -6662,5 +6667,9 @@ The step's report: build/archive/m2i3/m2i3.md. Product ROM `make rom TAG=44` 2e3
   picture, take the cheaper one".
 - D7, the gate in pvload_far.asm (outside the brief's named files: the measured writer is there). Precedent: K3g's
   V9K exits (tests/test_v9quiet.py).
+- D8, on map 2 cv_q's 8 light names undone by override records in the same blank rather than stopped (stopping cv_q
+  needs a site in map 1's page 0; the MT has 2 bytes). Precedent: the brief's "add no site", map 1 at zero cost.
+- D9, pvdp.asm's OUT and pieces.asm's pfw1/pq_van left ungated: they never wrote in any course, and a gate would change
+  map 1's code. Precedent: map 1 at zero cost; the cheaper of two ways with the same picture.
 - Open, in order: switch 1's held picture on the quiet courses (with m2pf's measure); the light's phase against MAME's
   (frozen through the opening, then 2 ticks apart), if the user wants it closer than map 1's.
