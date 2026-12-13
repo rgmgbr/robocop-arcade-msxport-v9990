@@ -246,3 +246,31 @@ v9lmmm: dw 0, 0, 0, 0, 16, 16     ; (K3f, F16: msx/v9k/v9r.asm lmmm_t's room) LM
         dw 0FFFFh, 0, 0         ; (40h LMMM)
         db 40h
         endif
+
+        if V9K                  ; (m2h) map 2's crowd slots: the fixed code's room at its end (map 1 runs none of it)
+xs_psp:                         ; HL -> the working crowd slot's byte in PS_X (msx/ram.inc; A spent)
+        ld a,(cur_slot)
+        add a,0+(PS_X-XS_S)&255
+        ld l,a
+        ld h,0+(PS_X-XS_S)/256
+        ret
+xs_step:                        ; (msx/ramx.asm x_xs_loop2) en_step, or the way out of the van for a passenger in a crowd
+        call xs_psp             ; slot: its ticks in its PS_X byte, bit 7 its mark (msx/van.asm x_vb_run, which en_step
+        ld a,(hl)               ; runs for the street slot's passenger alone, through VN_WO)
+        and 07Fh
+        jp z,en_step
+        ld (VN_WO),a
+        push hl
+        ld hl,van_wo
+        call bb_call
+        pop hl
+        ld a,(VN_WO)
+        or 080h
+        ld (hl),a
+        xor a
+        ld (VN_WO),a
+        ret
+        if ((PS_X-XS_S)&255)+XS_S+XS_N2T > 256
+        error "msx/game.asm: PS_X crosses a page (xs_psp)"
+        endif
+        endif

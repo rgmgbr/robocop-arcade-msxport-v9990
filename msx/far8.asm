@@ -11,6 +11,21 @@ j_van_wo:    jp x_vb_run         ; (msx/enemies.asm en_step) a passenger's way o
         include "bike_ram.inc"  ; (b6v: bk_res, the street actor's home held)
         include "van.asm"
         include "van_tab.inc"   ; (tools/msxvan.py, through tools/mkrom.py)
+        if V9K
+vue_x:                          ; (m2h, msx/van.asm vu_end; after van_tab.inc: the van's code and data stay where they were) NZ when the queue up high holds a passenger or one of map 2's crowd slots
+        ld c,1                  ; does (msx/ram.inc PS_X, msx/ramx.asm x_xs_turn2 marks it)
+        call vue_q
+        ret nz
+        ld hl,PS_X
+        ld b,XS_N2T
+        xor a
+vux1:
+        or (hl)
+        inc hl
+        djnz vux1
+        or a
+        ret
+        endif
         if $ > 0B800h
         error "msx/far8.asm: code at B800h on (the MSX Pico+ rule)"
         endif

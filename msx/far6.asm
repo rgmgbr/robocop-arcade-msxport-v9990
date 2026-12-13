@@ -137,11 +137,19 @@ x_ty_queue:                     ; (sp_slot, IX -> its record at 8000h) C = its q
         cp 004h                 ; queue: her record + 1 in h_rec, spawned with her taker (msx/ramx.asm h_step;
         jr nz,tyq1              ; her record right after his, one trigger: obj_spawn's pairing)
         ld a,(sp_idx)
+        if V9K                  ; (m2h) into h_rec, or h_rec2 while h_rec's pair runs (msx/drum6.asm hq_put)
+        call hq_put
+        else
         ld (h_rec),a
+        endif
         scf
         ret
 tyq1:
+        if V9K                  ; (m2h) map 2's taker made at once in the street slot (msx/drum6.asm tyq_m2)
+        call tyq_m2
+        else
         call tr_of
+        endif
         ld a,(hl)               ; (TR_QUEUE)
         ld c,a
         cp 3
@@ -984,8 +992,14 @@ tk_scr:                         ; $832A: (action, ticks); FFh: until the action 
 tk_acts:                        ; $830A: 1 walk in, 2 hide, 3 fire, 4 show, 5 recoil, 6 again, 7 back off,
         dw tk_walkin, tk_hide, tk_fire, tk_show, tk_recoil, tk_again, tk_back, tk_away  ; 8 walk away
 tk_tick:                        ; (obj_03 $8002) off the sprite plane (drawn by the VDP: msx/bikevdp.asm); killed:
-        ld a,1                  ; the hop, its first pose held while he flies (x_dh); else his script's next
-        ld (en_hid),a           ; pair when its ticks have run out (255: until the action ends itself), each
+        if V9K                  ; the hop, its first pose held while he flies (x_dh); else his script's next
+        call tk_first           ; (m2h: en_hid 1 and tk_new, msx/drum6.asm) pair when its ticks have run out (255:
+        nop                     ; until the action ends itself), each
+        nop
+        else
+        ld a,1
+        ld (en_hid),a
+        endif
         ld a,(en_dead)          ; new pair clearing the action's phase (+$19) and counter (+$1D); then the
         or a                    ; action
         jp nz,dh
@@ -1031,7 +1045,11 @@ tkt2:
         ld a,(en_land)          ; once no hostage of his is in the table (none in H, none to come with
         or a                    ; him): his class 7 for good (+$3A)
         jr nz,tkt7
+        if V9K                  ; (m2h) h_rec2's pair too (msx/drum6.asm tk_hq)
+        call tk_hq
+        else
         ld a,(h_on)
+        endif
         ld hl,h_rec
         or (hl)
         ret nz

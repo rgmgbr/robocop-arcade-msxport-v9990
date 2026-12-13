@@ -330,3 +330,70 @@ dfl2:
         ret
         endif
 
+        if V9K
+; --- (m2h) map 2's hostage pairs without the MSX2 edition's caps (msx/ram.inc H2_BLK, h_rec2, tk_new; msx/ramx.asm
+; x_h_step, x_tk_now), at the bank's end: map 1 runs none of it
+hq_put:                         ; (x_ty_queue, A = her record + 1) into h_rec, or h_rec2 while h_rec's pair runs
+        ld hl,h_rec
+        inc (hl)
+        dec (hl)
+        jr z,hqp1
+        ld hl,h_rec2
+hqp1:
+        ld (hl),a
+        ret
+tyq_m2:                         ; (x_ty_queue's tyq1) map 2's taker: made at once in the street slot (msx/ramx.asm
+        ld a,(ix+0)             ; x_tk_now: its carry, or C 0 and his queue, goes back to the spawner); else tr_of
+        cp 003h
+        jp nz,tr_of
+        ld a,(st_map)
+        cp 2
+        jp nz,tr_of
+        ld a,(sl_blk)           ; the street slot's actor moved into a free crowd slot (as map 4's sniper parks it, F7j);
+        or a                    ; another taker there, or no crowd slot free: his queue (tr_of's), for the street slot
+        jr z,tqm_go
+        ld a,(sl_blk+en_type-en_on)
+        cp 003h
+        jp z,tr_of
+        ld hl,XS_B2
+        ld b,XS_N2
+        call tqm_f
+        jr z,tqm_mv
+        ld hl,XS_BB
+        ld b,XS_N2B
+        call tqm_f
+        jp nz,tr_of
+tqm_mv:
+        ex de,hl
+        ld hl,sl_blk
+        ld bc,SL_LEN
+        ldir
+        xor a
+        ld (sl_blk),a
+tqm_go:
+        pop hl                  ; (x_ty_queue's return dropped: x_tk_now returns to its caller, the spawner)
+        jp tk_now
+tqm_f:                          ; HL -> B crowd blocks: Z and HL -> the first free one; NZ none
+        ld de,SL_LEN
+tqf1:
+        ld a,(hl)
+        or a
+        ret z
+        add hl,de
+        djnz tqf1
+        ret
+tk_first:                       ; (tk_tick's start) en_hid 1; tk_new 1 while his script has not begun: his first tick,
+        ld a,1                  ; after which his hostage comes (msx/ramx.asm x_h_step)
+        ld (en_hid),a
+        ld a,(en_scr)
+        or a
+        ret nz
+        inc a
+        ld (tk_new),a
+        ret
+tk_hq:                          ; (tk_tick's end) A = h_on or h_rec2 (h_rec ORed after it): a pair's hostage in the table
+        ld a,(h_rec2)
+        ld hl,h_on
+        or (hl)
+        ret
+        endif

@@ -1306,7 +1306,7 @@ XS_B2:     equ 0C760h
                                 ;   XS_BB's run (msx/sprinit_far.asm, xs_clrb)
 XS_N2B:    equ XS_N1-XS_NA     ; 6
 XS_N2T:    equ XS_N2+XS_N2B    ; 15
-H2_BLK:    equ MAPRAM+040h     ; C040h-C068h (map 2's free MAPRAM bytes C040h-C0FBh): SL_LEN
+H2_BLK:    equ MAPRAM+079h     ; C079h-C0A1h (map 2's free MAPRAM bytes C079h-C0FBh, after PCQ): SL_LEN
 PS_X:      equ XS_B2+XS_N2*SL_LEN ; C8D1h-C8DFh: XS_N2T bytes (maps 2-7's free C8D1h-C8E8h)
 h_rec2:    equ PS_X+XS_N2T     ; C8E0h
 tk_new:    equ h_rec2+1        ; C8E1h: 1 in a taker's first ticks (msx/far6.asm tk_first), read by x_h_step
@@ -1314,7 +1314,7 @@ XS_Z2:     equ XS_N2*SL_LEN+XS_N2T+2 ; the bytes sprites_init zeroes from XS_B2 
 xs_loop2:  equ RAMX_AT+6       ; msx/ramx.asm's entries in this edition (its jump table: j_xs_loop2 on)
 xs_turn2:  equ RAMX_AT+9
 tk_now:    equ RAMX_AT+12
-        if (tk_new+1 > 0C8E9h) | (H2_BLK+SL_LEN > MAPRAM+0FCh) | (XS_N2B*SL_LEN > 246)
+        if (tk_new+1 > 0C8E9h) | ((H2_BLK < PCQ+PC_SET+1) & (PCQ < H2_BLK+SL_LEN)) | (H2_BLK+SL_LEN > MAPRAM+0FCh) | (XS_N2B*SL_LEN > 246)
         error "msx/ram.inc: map 2's crowd RAM (m2h) out of its room"
         endif
         endif

@@ -68,9 +68,16 @@ sprites_init:
         dec a
         jr z,si_xs
         ld hl,XS_B2
+        if V9K                  ; (m2h) map 2: its first run with PS_X, h_rec2 and tk_new (XS_Z2), then its second run at
+        ld bc,XS_Z2             ; XS_BB through si_xs's xs_clrb (msx/ram.inc XS_N2B); the same bytes, maps 2-7's only
+        dec a
+        jr z,si_xs
+        nop
+        else
         ld bc,XS_N2*SL_LEN
         dec a
         call z,si_zero
+        endif
         jr si_xs9
 si_xs:
         call si_zero
