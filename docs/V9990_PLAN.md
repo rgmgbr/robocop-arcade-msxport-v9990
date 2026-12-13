@@ -5555,6 +5555,13 @@ Verified facts:
     a tick's edge: the play runs a frame behind; the first 5 losses come at the same ticks, one or two frames later,
     the 6th elsewhere) and runs 8,583 ticks in 400 s against 8,769. That run is the baseline of later steps' KRGF
     comparisons.
+- **Accepted as a known difference of map 1.** The main thread decided this on 2026-12-12, under the user's delegation
+  ("Tome as decisoes por mim baseado nos resultados que ja obtivemos no mapa 1"), and under the user's rule for the closed
+  map: small differences go to the known differences, never to new steps.
+  - Map 1's logic and pictures are test ROM 44's: the TLC and TLE comparisons above show 0 differences.
+  - Its pace is about 0.3 % lower: T runs at 29.82 and 29.24 ticks a second, against 29.86 and 29.37.
+  - A round's opening comes one frame later, and the power-on takes 0.35 ms more.
+  - (I) The source of the extra frames is not located.
 - **The harness lost a session's first poke** (found in the review's fix; tools/openmsx_game.tcl, b581c92). openMSX 22
   loads peek, peek16, poke and the rest of scripts/_disasm.tcl at the first call of one of them, and `info commands`
   lists none before. The harness made its own peek and peek16 when it found none, so the load at the session's first
