@@ -1109,6 +1109,41 @@ m2jt:   jp put_s2               ; M2JT+0: pic_rec's put_s (site mp_pts)
         jp cam_regs2            ; M2JT+21: (m2e) v9_pic's cam_regs (mp_cam)
         jp sat_close2           ; M2JT+24: (m2e) v9_pic's sat_close (mp_scl)
 
+m2rm:   ld de,CELLBUF           ; M2RM (m2k4): a bottom cell's pens to its part's entries, in RAM (FAR33's m3_cell and
+m2r1:   ld a,(de)               ; m4_pre, with m2k3's nibble tables there mapped: H their page, C the high nibbles'
+        or a                    ; table, B the low nibbles'); zero bytes skipped. A = the cell's bytes ORed
+        jr z,m2r2
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        or c
+        ld l,a
+        ld a,(de)
+        and 0Fh
+        or (hl)
+        ld (de),a
+        and 0Fh
+        or b
+        ld l,a
+        ld a,(de)
+        and 0F0h
+        or (hl)
+        ld (de),a
+m2r2:   inc e
+        jp p,m2r1
+        ld hl,CELLBUF
+        ld b,128
+        xor a
+m2r3:   or (hl)
+        inc l
+        djnz m2r3
+        ret
+        if (m2rm != M2RM) | (CELLBUF & 255)
+        error "msx/v9k/v9ovf.asm: m2rm off M2RM (msx/v9k/v9ram.inc), or CELLBUF off a page"
+        endif
+
 put_s2: push af                 ; (m2k) bit 14 selects bank 1: mp_b14's and 5 gives D = 6 or 7 (map 2's bank-1 pieces)
         ld a,d
         cp 6
@@ -1182,23 +1217,11 @@ sk2a:   ld hl,(camxw)
 sk2h:   cp 6
         jr c,sk2s
         ld a,5
-sk2s:   ld hl,st_cur
-        cp (hl)
-        jp z,scn_check
-        ld (hl),a               ; a new one: its LOW run into the slot the line interrupt does not read (M2_LOW0 or
-        ld c,a                  ; M2_LOW1), its cells' banks and the bottom blocks built again (FAR33's d3_m2k3); the
-        ld hl,(mp_swo+1)        ; run goes in at the blank that shows those cells (scroll_w2)
-        ld de,M2_LOW0
-        or a
-        sbc hl,de
-        jr nz,sk2t
-        ld de,M2_LOW1
-sk2t:   ld (sw_new),de
-        ld hl,d3_m2k3
-        ld a,FAR33_BANK
+sk2s:   ld c,a                  ; (m2k4) FAR33's m4_chk (d3_m2k3): C = the stretch, DE = s. A new one: its LOW run into
+        ex de,hl                ; the slot the line interrupt does not read, its cells' banks, its bottom blocks built
+        ld hl,d3_m2k3           ; ahead flipped (the others built again), the run in at the blank that shows them
+        ld a,FAR33_BANK         ; (scroll_w2); the same: near the next one's start, a block built ahead for it
         call fx_far
-        ld a,1
-        ld (sw_pend),a
         jp scn_check
 
 put_raw2:                       ; (m2k) the HUD's palette bank from the MT's HUDPB by group (the top group: blocks below
@@ -1255,16 +1278,12 @@ wd2c:   ld (hl),a
         pop bc
 wd2x:   pop af
         jp wadr
-wd2h:   push bc
-        push de
-        push hl
-        ld a,(st_cur)
-        ld c,a
+wd2h:   push bc                 ; (m2k3) FAR33's m3_cell: the stretch's banks and pens; (m2k4) DE back as its slot's
+        push hl                 ; place: a block flipped at a switch keeps the pair built ahead
         ld hl,d3_m2k3+3
         ld a,FAR33_BANK
         call fx_far
         pop hl
-        pop de
         pop bc
         jr wd2x
         if (CELLBUF & 255) | ((V9_HUD_SLOT0+4*V9_NBTOP) & 15) | (V9_HUD_SLOT0 & 1)
@@ -1376,6 +1395,9 @@ sw_pend: db 0
 sw_new:  dw 0
         if (st_cur != M2K3V) | ($ != scn_key) | (M2_LOW1+66 > scn_tab+240) | (M2_LOW0 != scn_tab)
         error "msx/v9k/v9ovf.asm: m2k3's bytes off msx/v9k/v9ram.inc (M2K3V, M2_LOW0-1 in scn_tab's room)"
+        endif
+        if (sw_pend != M2K3V+1) | (sw_new != M2K3V+2) | (mp_swo != MP_SWO) | (wadr != M2_WADR) | (M4V+M4V_N > scn_tab+240)
+        error "msx/v9k/v9ovf.asm: m2k4's places off msx/v9k/v9ram.inc (sw_pend, sw_new, MP_SWO, M2_WADR, M4V in scn_tab's room)"
         endif
 ; --- the tables (copied with the code; filled at a scene change)
         if $ > scn_key

@@ -168,6 +168,29 @@ M2_LOW1:   equ M2_LOW0+66       ; (m2k3) 66: the other
 M2K3V:     equ 17BAh            ; (m2k3) st_cur (the stretch, 0FFh none), sw_pend (1: sw_new for mp_swo at the next
                                 ;   blank with a picture), sw_new (word): map 2's page-0 data
 d3_m2k3:   equ FAR_AT+1800h     ; (m2k3) FAR33's part: +0 a new stretch (C; DE its run's slot), +3 a bottom cell
+M2_STCUR:  equ M2K3V            ; (m2k4) FAR33's names for them: st_cur, sw_pend, sw_new (msx/v9k/v9ovf.asm checks)
+M2_SWPEND: equ M2K3V+1
+M2_SWNEW:  equ M2K3V+2
+M2RM:      equ M2JT+27          ; (m2k4) map 2's page-0 remap of a bottom cell's pens (msx/v9k/v9ovf.asm m2rm), for FAR33
+MP_SWO:    equ 043Bh            ; (m2k4) mp_swo (msx/v9k/v9r.asm): LOW's run's operand at +1 (msx/v9k/v9ovf.asm checks)
+M2_WADR:   equ 0148h            ; (m2k4) wadr, map 1's place (checked there): FAR33's cells written past wadr2's site
+M4V:       equ M2_LOW1+66       ; (m2k4) map 2's RAM in scn_tab's room past the LOW slots: the bottom blocks built ahead
+pb_st:     equ M4V              ;   the stretch they are built for (0FFh: none)
+pb_v:      equ M4V+1            ;   bit b: bottom block b's hidden pair holds them (its glyphs as HUDL holds)
+sw_fl:     equ M4V+2            ;   bit b: block b flipped at this picture's switch (m3_cell keeps that pair)
+pb_m:      equ M4V+3            ;   8: their masks (HUDM's bits)
+m4_t:      equ M4V+11           ;   FAR33's temporaries: the switch's blocks, the block, the stretch, the slot, the mask,
+m4_k:      equ M4V+12           ;   the glyphs' bank-0 parts
+m4_st:     equ M4V+13
+m4_sl:     equ M4V+14
+m4_mk:     equ M4V+15
+m4_g0:     equ M4V+16
+m4_f:      equ M4V+17           ;   the switch's: a block built again (hud_ok 0); m4_hud's entries, x, y
+m4_n:      equ M4V+18
+m4_x:      equ M4V+19
+m4_y:      equ M4V+20
+M4V_N:     equ 21
+M4_AHEAD:  equ 160              ; (m2k4) the course s before a stretch's start from which its blocks are built ahead
 scn_key:   equ 17BEh            ; (m2k) word: map 2's scene key (camxw + camyw)
 SCNBUF:    equ 17C0h            ; (m2k) map 2's scene table (SCN_MAX), REMAP1 right after it (one copy)
 SCN_MAX:   equ 320
