@@ -396,10 +396,9 @@ ov_ent:                         ; IX -> an entry: its cell in layer A's colours 
         rlca
         rlca
         and 3
-        sub 2
-        jr nc,ove_r             ; (m2k) bank 1 (map 2's bank-1 sprites; m2f 2.6's way (1)): REMAP1
-        ld a,REMAP1/256-REMAP2/256
-ove_r:  add a,REMAP2/256
+        ld l,a                  ; (m2k2) the remap page by palette bank (OVB_TAB: 0 and 2-3 as before, bank 1
+        ld h,OVB_TAB/256        ; REMAP1, m2k's), in the 4 bytes of sub 2 / add a,REMAP2/256: nothing after moves
+        ld a,(hl)
         ld (rmph),a
         call r0_cewait            ; (it takes DE: first)
         ld a,RS_HI

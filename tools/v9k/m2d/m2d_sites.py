@@ -40,9 +40,8 @@ def main(argv):
     page0 = lambda a: f31[a - 0x100]                                    # noqa: E731
     tab = l31["mp_sites"]
     sites = [page0(tab + 2 * i) | page0(tab + 2 * i + 1) << 8 for i in range(n + 1)]
-    f30 = rom[inc["FAR30_BANK"] * BANK:(inc["FAR30_BANK"] + 1) * BANK]
-    d0 = l30["mp_desc"] - 0xA000
-    desc = [(f30[d0 + 2 * i], f30[d0 + 2 * i + 1]) for i in range(n)]
+    d0 = l31["mp_desc"]                             # (m2k2) mp_desc: page 0's copy (MPD_TAB), no longer FAR30's
+    desc = [(page0(d0 + 2 * i), page0(d0 + 2 * i + 1)) for i in range(n)]
     names = {v: k for k, v in l31.items() if k.startswith("mp_") and k != "mp_sites"}
     maps = [(1, inc["V9H_BANK"], inc["V9P_BANK"])]
     if "V9C5_BANK" in inc:                          # (map 2: its patterns are map 1's until V9P2 lands)

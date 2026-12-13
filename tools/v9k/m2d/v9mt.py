@@ -30,12 +30,24 @@ FIELDS = [("MAGIC", 0, 2), ("MAP", 2, 1), ("HLEN", 3, 3), ("NCBLOB", 6, 1), ("FA
           ("FA_N", 9, 2), ("BA_N", 11, 2), ("PAL", 13, 2), ("SW_BLANK", 15, 2), ("SW_LEN", 17, 2), ("NSTORE", 19, 2),
           ("STK_B", 21, 1), ("SCN_B", 22, 1), ("SCN_OFF", 23, 2), ("SCN_LEN", 25, 2), ("SCROLL_Y", 27, 2),
           ("SCROLL_YB", 29, 2), ("R13", 31, 1), ("PACK", 32, 1), ("PAD", 33, 4),
-          # (m2k) the HUD's palette bank of each group's two cells (top 0, 1, bottom 0, 1: msx/v9k/v9hud.asm hud_put),
-          # its top group's pen move (hc_rm), and RM1 (REMAP1's 16 entries, v9_mapset), past the sites
-          ("HUDPB", 37, 4), ("HUDRM", 41, 1), ("PAD2", 42, 6), ("RM1", 112, 16)]
+          # (m2k) the HUD's palette bank of each group's two cells (top 0, 1, bottom 0, 1: map 2's put_raw2 in
+          # msx/v9k/v9ovf.asm), its top group's pen move (m2k's hc_rm: map 2's wadr2)
+          ("HUDPB", 37, 4), ("HUDRM", 41, 1), ("PAD2", 42, 6)]
 MTO_SITE = 48
-MTO_SITE_END = 112              # (m2k) the sites' values end below RM1
+MTO_SITE_END = 128              # (m2k2) RM1 left the MT: REMAP1 comes with map 2's scene table (one copy)
 SCN_MAX = 320                   # (m2k) page 0's SCNBUF (msx/v9k/v9ram.inc)
+
+# (m2k2) map 1's page-0 places that map 2's sites replace: 170de76a's (map 1's code never moves: msx/v9k/v9ovf.asm checks
+# each, tools/v9k/m2d/m2d_sites.py checks map 1's MT against the assembled operands); map 2's page-0 places
+P1 = {"put_s": 0x05E7, "put_raw": 0x0634, "wadr": 0x0148, "scn_check": 0x0F19, "scn_tab": 0x0E29, "camxw": 0x3911,
+      "map8": 0x4559}
+M2JT, SCNBUF, SCN_KEY, REMAP1 = 0x15B0, 0x17C0, 0x17BE, 0x1900   # msx/v9k/v9ram.inc
+V9_SCN_REC = 80
+
+
+def m2(E, v2, v1):
+    """map 2's own page-0 code (M2JT) for every map but map 1"""
+    return v1 if E["_MAP"] == 1 else v2
 
 # the sites: label (page 0), kind (0 byte, 1 byte + the head's bank, 2 byte + the patterns' bank, 3 word), value
 SITES = [
@@ -75,8 +87,19 @@ SITES = [
     ("mp_dir", 3, lambda E: SWRAM + E["V9_SW_DIRD"] - E["V9_SW_BLANK"]),
     ("mp_cof", 3, lambda E: 0x8000 + E.get("V9_COFF", 0)),  # (m2g) the window's first entry in a column (map 1: 0)
     ("mp_b14", 0, lambda E: E.get("V9_PWMASK", 1)),        # (m2k) pic_rec: map 2's bit 14 (bank 1) with bit 12
-    ("mp_scy", 0, lambda E: E.get("V9_SCY", 5)),           # (m2k) scn_check: map 1 jumps over camyw (5), map 2 0
     ("mp_nbl", 0, lambda E: E["V9_NBLANK"]),               # (m2k) lt_cnt: the blank's counted runs
+    # (m2k2) map 2's page-0 code through M2JT (msx/v9k/v9ovf.asm), map 1's operands as assembled
+    ("mp_pts", 3, lambda E: m2(E, M2JT + 0, P1["put_s"])),          # pic_rec's put_s: put_s2 (bit 14: bank 1)
+    ("mp_om8", 3, lambda E: m2(E, M2JT + 3, P1["map8"])),           # os_one's map8: m2_om8 (T10's pv 3)
+    ("mp_skc", 3, lambda E: m2(E, M2JT + 6, P1["scn_check"])),      # v9_pic's scn_check: scn_chk2 (camxw + camyw)
+    ("mp_skj", 3, lambda E: m2(E, M2JT + 6, P1["scn_check"])),      # the jump table's (ovf_round's)
+    ("mp_jpr", 3, lambda E: m2(E, M2JT + 9, P1["put_raw"])),        # the HUD's put_raw: put_raw2 (HUDPB)
+    ("mp_jwa", 3, lambda E: m2(E, M2JT + 12, P1["wadr"])),          # cell_vram's wadr: wadr2 (hc_rm)
+    ("mp_sk1", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"]) + V9_SCN_REC),  # scn_check: the scene table
+    ("mp_skk", 3, lambda E: m2(E, SCN_KEY, P1["camxw"])),           # scn_check's key
+    ("mp_sk2", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"])),
+    ("mp_scd", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"])),          # v9_mapset's copy of the scene table (and REMAP1)
+    ("mp_blm", 0, lambda E: m2(E, E["V9_BL_MIDM"], E["V9_BL_MID"])),  # MID's line: the HUD's top group's last + 1
 ]
 
 
@@ -119,9 +142,22 @@ def scn_bytes(path):
     return bytes(out)
 
 
-def build_mt(game, mapn):
+def hud_top(game1):
+    """(m2k2) the HUD's top group (text rows 0-3: map 1's head's blocks, shared by every map): its blocks' count (the
+    first ones) and the line past its last (cells of 16 lines)"""
+    E = equates(Path(game1) / "v9k.inc")
+    h = (Path(game1) / "v9h.bin").read_bytes()
+    bl = [tuple(h[E["V9_BLOCKS"] + 1 + 4 * k:E["V9_BLOCKS"] + 5 + 4 * k]) for k in range(E["V9_NBLK"])]
+    top = [b for b in bl if b[0] < 4]
+    assert bl[:len(top)] == top, "the HUD's top blocks are not the first"
+    return len(top), max(b[3] for b in top) + 16
+
+
+def build_mt(game, mapn, game1=None):
     game = Path(game)
     E = equates(game / "v9k.inc", game / "v9k_scenes.inc")
+    E["_MAP"] = mapn
+    E["V9_NBTOP"], E["V9_BL_MIDM"] = hud_top(game1 or game)
     head = bytearray((game / "v9h.bin").read_bytes())
     if head[MT_AT:MT_AT + 2] == b"MT":                  # made before: back to the head's own length
         head = head[:int.from_bytes(head[MT_AT + 3:MT_AT + 6], "little")]
@@ -130,6 +166,12 @@ def build_mt(game, mapn):
     hlen = len(head)
     scn = scn_bytes(game / "v9k_scenes.inc")
     assert len(scn) == 80 * E["V9_NSCN"] and len(scn) <= SCN_MAX, f"{game}: scn_tab {len(scn)} B for {E['V9_NSCN']} scenes"
+    if mapn == 1:
+        assert len(scn) == 240, "map 1's scene table is page 0's scn_tab (240 B at 0E29h)"
+    else:                                           # (m2k2) SCNBUF, then REMAP1: RM1(v / 16) x 16 + RM1(v mod 16)
+        rm1 = [E.get(f"V9_RM1_{i}", 0) & 15 for i in range(16)]
+        scn = scn + bytes(SCN_MAX - len(scn)) + bytes(rm1[v >> 4] * 16 + rm1[v & 15] for v in range(256))
+        assert SCNBUF + SCN_MAX == REMAP1 and len(scn) == SCN_MAX + 256
     if hlen // BANK != (hlen + len(scn) - 1) // BANK:
         head += bytes((-hlen) % BANK)
     scn_at = len(head)
@@ -154,8 +196,6 @@ def build_mt(game, mapn):
     for i, v in enumerate(E.get(k, d) for k, d in (("V9_HPB0", 0), ("V9_HPB1", 1), ("V9_HPB2", 0), ("V9_HPB3", 1))):
         mt[37 + i] = v
     put("HUDRM", E.get("V9_HUDRM", 0))
-    for i in range(16):
-        mt[112 + i] = E.get(f"V9_RM1_{i}", 0)
     assert E["V9_GLYPH"] - E["V9_SW_BLANK"] <= 0x3C00 - SWRAM, "the swap runs pass SWRAM"
     desc, at = [], MTO_SITE
     for label, kind, f in SITES:
@@ -176,10 +216,11 @@ def main(argv):
         print(__doc__.strip().splitlines()[-6], file=sys.stderr)
         return 2
     E1, desc, used, nscn, sat, hl = build_mt(argv[1], 1)
+    nbtop, blm = E1["V9_NBTOP"], E1["V9_BL_MIDM"]
     print(f"v9mt: map 1's MT {used} B at {MT_AT:04X}h, its scene table {nscn} B at {sat}, head {hl} B")
     map2 = len(argv) > 2 and (Path(argv[2]) / "v9h.bin").exists()
     if map2:
-        E2, desc2, used2, nscn2, sat2, hl2 = build_mt(argv[2], 2)
+        E2, desc2, used2, nscn2, sat2, hl2 = build_mt(argv[2], 2, argv[1])
         assert desc2 == desc
         print(f"v9mt: map 2's MT {used2} B, its scene table {nscn2} B at {sat2}, head {hl2} B")
     if len(argv) > 2:                                   # ED's old banks 16-22 (the Makefile's V9H2 after ED's one-bank
@@ -198,7 +239,8 @@ def main(argv):
            f"MT_AT: equ {MT_AT}", f"MT_LEN: equ {MT_LEN}", f"MTO_SITE: equ {MTO_SITE}", f"MP_N: equ {len(SITES)}",
            f"V9K_MAP2: equ {1 if map2 else 0}",
            f"V9K_M2P: equ {1 if map2 and (Path(argv[2]) / 'v9p.bin').exists() else 0}",
-           f"V9K_M2NC: equ {E2['V9_NCBLOB'] - 4 if map2 else 0}"]
+           f"V9K_M2NC: equ {E2['V9_NCBLOB'] - 4 if map2 else 0}",
+           f"V9_NBTOP: equ {nbtop}", f"V9_BLMID2: equ {blm}"]
     inc += [f"MTO_{name}: equ {off}" for name, off, n in FIELDS]
     inc += [f"MTV_{label}: equ {at}" for label, kind, at in desc]
     (Path(argv[1]) / "v9mt.inc").write_text("\n".join(inc) + "\n")

@@ -142,22 +142,26 @@ HEAD:      equ V9H_BANK         ; map 1's head: the shared tables' (the HUD's bl
 ; their operands, then scn_tab's place) just below OVL0 (1BB0h), and below them MV: the MT of the map loaded (MT_LEN9
 ; bytes, from the head's bank 0 at MT_AT), then v9_mreq below it. Their room is page 0's free room past the code.
 ZX_RAM:    equ HSAT-192         ; (m2g) msx/v9k/v9unz.asm's zx_v9 in a set-up (in the overlay lists' room: 192 bytes)
-MP_N9:     equ 38               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof; m2k: mp_b14,
-                                ; mp_scy, mp_nbl)
+MP_N9:     equ 48               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof; m2k: mp_b14,
+                                ; mp_nbl; m2k2: map 2's eleven, below)
 MT_LEN9:   equ 128              ; its MT_LEN
-MP_TAB:    equ 1BB0h-2*(MP_N9+1)
-MV_AT:     equ MP_TAB-MT_LEN9
+MV_AT:     equ 1AE8h            ; (m2k2) 170de76a's place: map 1's code reads MV's fields where it did (no byte moves)
+MP_TAB:    equ 1A04h            ; (m2k2) moved below MV (with mp_desc after it, out of FAR30), so that MV stays
+MPD_TAB:   equ MP_TAB+2*(MP_N9+1)  ; (m2k2) mp_desc (tools/v9k/m2d/v9mt.py v9mtd.inc, in page 0's copy): MP_N9 x 2
 v9_mreq:   equ MV_AT-1          ; the map v9_init loads (msx/v9k/v9boot.asm: power-on 0, map 1's; v9b_fend the round's)
 v9_map:    equ MV_AT+2          ; the map whose set is loaded (its MT's MTO_MAP; 0 at power-on)
 v9_hbank:  equ MV_AT+33         ; its head's first bank (MTO_PAD, free in the MT: v9_mapset writes them)
 v9_pbank:  equ MV_AT+34         ; its patterns' first bank
 v9_hstk:   equ MV_AT+35         ; its head's bank + the keys' (MTO_STK_B)
 v9_stmap:  equ MV_AT+36         ; the map whose keys the store holds (0: none)
-; (m2k) page 0's room past the code (its scn_tab, map 1's 240 B, left the code: every map's scene table is copied to
-; SCNBUF by v9_mapset): SCNBUF (4 scenes of V9_SCN_REC), scn_key, then free (m2e's column queue: 1642h-18FFh, 702 B),
-; REMAP1 (bank 1's pixel pairs in layer A's entries: map 2's bank-1 sprites on path (b), filled by v9_mapset from the
-; MT's RM1), then free up to v9_mreq. msx/v9k/v9ovf.asm checks the order.
-SCNBUF:    equ 1500h            ; (m2k) SCN_MAX: the map's scene table (msx/v9k/v9ovf.asm's format)
+; (m2k2) map 2 at no cost to map 1 (m2k's colours, m2k2): page 0's code is 170de76a's up to its end (15ABh); map 2's own
+; page-0 code sits past it, reached only through map sites whose map 2 values point into M2JT (map 1's values are the
+; operands the code was assembled with: tools/v9k/m2d/v9mt.py, m2d_sites.py). Then free room (m2e's), scn_key, map 2's
+; scene table (SCNBUF) and REMAP1 in one copy of v9_mapset's (the scene table's place is a site), ov_ent's bank pages
+; (OVB_TAB), MP_TAB and mp_desc, v9_mreq and MV. On map 2, map 1's scn_tab (0E29h, 240 B) is free too.
+M2JT:      equ 15B0h            ; (m2k2) map 2's jump table: put_s2, m2_om8, scn_chk2, put_raw2, wadr2 (3 B each)
+scn_key:   equ 17BEh            ; (m2k) word: map 2's scene key (camxw + camyw)
+SCNBUF:    equ 17C0h            ; (m2k) map 2's scene table (SCN_MAX), REMAP1 right after it (one copy)
 SCN_MAX:   equ 320
-scn_key:   equ SCNBUF+SCN_MAX   ; (m2k) word: scn_check's course key (camxw, or camxw + camyw)
-REMAP1:    equ 1900h            ; (m2k) 256
+REMAP1:    equ 1900h            ; (m2k) 256: bank 1's pixel pairs in layer A's entries (path (b); tools/v9k/m2d/v9mt.py)
+OVB_TAB:   equ 1A00h            ; (m2k2) 4: ov_ent's remap page by palette bank (msx/v9k/v9draw.asm)
