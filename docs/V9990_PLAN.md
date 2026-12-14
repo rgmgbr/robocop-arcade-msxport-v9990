@@ -7431,3 +7431,41 @@ m2pf_lab.py, labs 63 and 64 rebased in a scratch copy). Courses: m2clear (GT), m
 - **Open, in order:** m2pf2 (candidates 1-7, each measured on m2clear and m2clears, map 1 by zcost), then (e) once more;
   m2t (the gate's cost a picture, round 2's hold, the restart's 33 frames); the logic's step (12.9 ms a tick in the
   fight: sl_copy 1.8, the solids and shots 3.8, the van 1.3, the ground 1.2).
+
+## M2H4: map 2's logic, fourth round (weapon 1's boxes, the broken crate's wall, the punch's spark) (2026-12-13)
+
+The brief: build/archive/m2h4/BRIEF_m2h4.md; the report: build/archive/m2h4/m2h4.md. Map 2 only; map 1 at zero cost
+(only FAR6's map 2 tail changes; the page-1 patch is made on map 2's solids tick and put back off map 2).
+
+**Verified (REA, MAME, runs):**
+- obj_step3 ($4A40) takes a shot's boxes at $4A8E: $CB0E's long by its weapon (+1), then that table's long by its
+  direction (+$0A); its x goes into a cleared D0, so box_hit ($7DC2) never mirrors a shot's dx. $CB0E's longs: $CB1E,
+  $CB96, $CC0E, $CC86 (weapons 0-3); only obj_step3 reads $CB0E, only $CB0E's table points at $CB96.
+- $CB96 (weapon 1, the 3-way) by direction 0-15 (0 up, clockwise): $CBD6 (0, 0, 4, 8) at 0 and 8; $CBE0 (2, -3, 4, 8),
+  (-2, 4, 4, 8) at 1-3 and 9-11; $CBF2 (2, 2, 8, 4) at 4 and 12; $CBFC (2, -3, 4, 4), (-2, 2, 4, 4) at 5-7 and 13-15
+  (read twice). Weapon 0's $CB1E: $CB5E, $CB68, $CB7A, $CB84 by twos (the port's shot_boxes, by its kinds).
+- Map 1's weapon 1 (crates.inc's stack 0 at x 1232, pickup type 0) keeps weapon 0's boxes: a known difference.
+- solid_punch ($1A59C) calls punch_spark_at ($5BBA) on a landing punch on solid types 6 and up but $E and $F, then
+  sound $0B: the spark MAME shows at the bars (m2s 340-343, m2s2 and m2s4 807-810, gone at 344 and 811: player_spark's
+  four ticks) is his punch's. The port's map 2 solids never made it; now m3_brk (crates, drums) and m3_bfl (bars) call
+  pk_set (map 1's crates' ctp4 precedent): the port's pk_vis 80-83 at 340-343 and 807-810, MAME's ticks.
+- Weapon 1 on the van (CLR = CLS, the lua's clear course): its first five hits at +57, +83, +84, +113, +114 from its
+  first tick (1268), MAME m2n's at +56, +81, +82, +111, +112 from 1257: the 3-way's double hits come now (main had single
+  hits at +83 and +113). Its energy 0 at 1597 (+329; main 1685, +417; MAME 1644, +387).
+- The taker's hits (102, 109, 117) and the bike's (967, 968, 971) equal on both builds: weapon 1's boxes change none.
+- Coverage: m4_* and W1_GO run on map 2's courses (W1_GO 1774 on CLR, 15 on the cut replays); robo_sprites 0 on
+  every course; sth_pb 21 A1 68 at the round's first tick, CD 2C 58 from its second.
+
+**Inferences:**
+- The broken crate's wall goes at the break's next tick now (m4_pc: its bit out of the 96 row masks; x_sd_in reads only the masked solids). Not proven by tick yet: no course of ours walks into a crate's place at that tick (the lua's courses crouch two ticks after a punch); the forced course m4qF (tools/v9k/m2h4/m2h4_obs.tcl) needs its lane's m2a_watch_on (the map 2 start) and has not run.
+- MAME's later van hits (+148, +177, +233, +325, +387) differ from the port's (+176, +211, +236, +262, +263, +298, +329)
+  by the course (the van's path from 1366, m2j3's area), not by the boxes.
+- The V9990 dumps taken at tk_go n + 1 show tick n's picture or the next by the frame's phase (807's spark, 971's
+  explosion, TIME's change a tick after MAME's at 808).
+
+**Decisions (precedent):**
+- Weapon 1's own boxes on map 2 only, through FAR6's tail and a RAM patch made after map 1 (the renderer's fl_hook /
+  fl_unhk RAM patches; map 1 closed as test ROM 44). Map 1's weapon 1 stays as it is: a known difference (the user's
+  rule for closed maps).
+- The spark through pk_set, as map 1's crates (K3k/K3n's player_spark, MAME's ticks there).
+- The crate's wall: its bit out of the rows' masks at the break; its state and its flash's picture kept (m2h3's b14).

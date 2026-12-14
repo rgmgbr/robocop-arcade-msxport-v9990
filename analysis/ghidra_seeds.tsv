@@ -91,6 +91,7 @@
 0x4984	label	obj_find_tv
 0x49b0	function	obj_run_b
 0x4a40	function	obj_step3
+0x4a8e	label	os3_boxes
 0x4b70	label	weapon_damage
 0x4b74	label	armour_table
 0x4ba2	function	obj_damage
@@ -356,6 +357,17 @@
 0xc894	function	end7_rescue
 0xcada	label	bomb_boxes
 0xcb0e	label	shot_boxes
+0xcb1e	label	w0_boxes
+0xcb5e	label	w0_box_up
+0xcb68	label	w0_box_ur
+0xcb7a	label	w0_box_across
+0xcb84	label	w0_box_dr
+0xcb96	label	w1_boxes
+0xcbd6	label	w1_box_up
+0xcbe0	label	w1_box_ur
+0xcbf2	label	w1_box_across
+0xcbfc	label	w1_box_dr
+0xcc0e	label	w2_boxes
 0xcc86	label	w3_boxes
 0xccd0	label	touch_boxes
 0xce68	label	touch_box_05

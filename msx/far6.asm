@@ -2450,7 +2450,7 @@ m3_sbx:                         ; (th_scan's m3h_sbx) IX -> one of his shots: th
         ld bc,4                 ; y
         add hl,bc
         call add_88
-        call th_sboxes
+        call m4_sbx             ; (m2h4: th_sboxes there; weapon 1 by its own boxes, $CB96)
         pop hl                  ; (the flags kept: th_sboxes's NZ, a hit)
         ld (ix+5),l
         ld (ix+6),h
@@ -2465,7 +2465,7 @@ m3_tk:                          ; (sdt_go's m3h_tk, each tick before the objects
         ld a,(st_map)           ; the hit flash's pictures, then a crate broken in the last tick gone and its pickup
         cp 2                    ; shown (b14), and on its first solids tick cr_tk left as it is: the ITEM marker's steps
         jr nz,m3t_inc           ; and blink, the pickups' blink on cr_tk's bits as the arcade's on $FF800A, one tick
-        ld hl,m3_flt            ; behind the port's (MAME m2n: the marker's steps at 901, 905, 909, 913; the port's at
+        call m4_tk              ; behind the port's (MAME m2n: the marker's steps at 901, 905, 909, 913; the port's at
         ld a,(hl)               ; 900, 904, 908, 912 with cr_tk = the round's tick)
         or a
         jr z,m3t1
@@ -2488,7 +2488,7 @@ m3_brk:                         ; (sd_punch's m3h_brk) C = the crate or drum his
         ld a,(st_map)           ; on map 2 a crate stays one more tick, shown in its hit flash (REA solid_punch $1A59C:
         cp 2                    ; +$11 = 4 and bit 5 at the punch; solid_draw $19FAE draws it with palette 15 while
         jr nz,m3b_now           ; +$11, then turns it into its pickup in the same call: one picture; MAME m2n: the
-        ld a,(ix+SO_TYPE)       ; crate at (1152, 719) broken at 917, its pickup from 918)
+        call m4_brk             ; crate at (1152, 719) broken at 917, its pickup from 918) (m2h4: ld a,(ix+SO_TYPE) there)
         cp 00Ch
         jr z,m3b_now            ; (the drum flies off at once: b4h's df_start, MAME's place every tick)
         ld a,(m3_pc)            ; (a break still pending from this tick: done now)
@@ -2496,7 +2496,7 @@ m3_brk:                         ; (sd_punch's m3h_brk) C = the crate or drum his
         call nz,m3_fin
         ld a,c
         inc a
-        ld (m3_pc),a
+        call m4_pc              ; (m2h4: ld (m3_pc),a there, and the crate out of x_sd_in's rows)
         ld (m3_fli),a
         ld a,1
         ld (m3_flt),a
@@ -2547,8 +2547,138 @@ m3_bfl:                         ; (sd_bar's m3h_bfl) his punch on a bar, C its i
         ret nz
         ld a,c
         inc a
-        ld (m3_fli),a
+        call m4_bfl             ; (m2h4: ld (m3_fli),a there, and his punch's spark)
         ld a,2
         ld (m3_flt),a
+        ret
+; --- (m2h4) map 2's logic, fourth round (docs/V9990_PLAN.md M2H4): weapon 1's own shot boxes, the broken crate's wall,
+; his punch's spark on the solids. Each entry is reached from a same-size hook in m2h3's map 2 code above.
+;
+; Weapon 1's boxes: obj_step3 ($4A8E) takes a shot's boxes from $CB0E's long by its weapon (+1), then that table's long by
+; its direction (+$0A); weapon 1's table is $CB96 (REA read_bytes; only obj_step3 reads $CB0E). The shot's x goes into a
+; cleared D0, so box_hit ($7DC2) never mirrors a shot's dx. The port gave weapon 1 weapon 0's kinds (RAM3's shot_kind3,
+; which also picks the shots' pictures and must stay < 5 for msx/v9k/v9r.asm obj_shots). Map 2 reaches its own boxes:
+; - his FAR6 types (the taker, the hostage, $09) through m3_sbx's call of m4_sbx;
+; - the fixed code's types and the van (msx/van.asm vn_hits) through msx/enemies.asm shot_hit's sth_pb: m4_w1on, from
+;   map 2's solids tick, copies w1_img into the RAM copy of page 1 (the turbo R's: msx/turbor.asm code_to_ram) at W1_AT,
+;   in robo_sprites' room (msx/frame.asm picture returns before it in this edition: never run), and puts a call of W1_GO
+;   at sth_pb. W1_GO puts sth_pb's ld hl,shot_boxes back at its first call off map 2 (a new game, the attract), and a
+;   reset copies page 1 again. Map 1 before its clear never runs any of it (the hook is never on there).
+W1_AT:     equ 05800h           ; (robo_sprites 57E7h .. rs_s8 586Fh; past 57FFh: never the mapper's registers' range)
+w1_img:                         ; (copied to W1_AT) weapon 1's boxes by direction ($CB96's 16 longs: count, then dx, dy,
+w1i_v:     db 1, 0,0,4,8        ;   half w, h): 0 and 8 $CBD6 (0, 0, 4, 8);
+w1i_d1:    db 2, 2,-3,4,8, -2,4,4,8     ; 1-3 and 9-11 $CBE0 (2, -3, 4, 8) and (-2, 4, 4, 8);
+w1i_a:     db 1, 2,2,8,4        ;   4 and 12 $CBF2 (2, 2, 8, 4);
+w1i_d2:    db 2, 2,-3,4,4, -2,2,4,4     ; 5-7 and 13-15 $CBFC (2, -3, 4, 4) and (-2, 2, 4, 4)
+w1i_pt:                         ; by direction mod 8, their places at W1_AT
+        dw W1_AT+w1i_v-w1_img, W1_AT+w1i_d1-w1_img, W1_AT+w1i_d1-w1_img, W1_AT+w1i_d1-w1_img
+        dw W1_AT+w1i_a-w1_img, W1_AT+w1i_d2-w1_img, W1_AT+w1i_d2-w1_img, W1_AT+w1i_d2-w1_img
+W1_PT:     equ W1_AT+w1i_pt-w1_img
+w1i_go:                         ; (shot_hit's sth_pb, through its call) IX -> his shot, DE = 2 x its kind (kept): HL such
+        ld hl,shot_boxes        ; that sth1b's add hl,de gives its box list's pointer: weapon 1's own on map 2
+        ld a,(st_map)
+        cp 2
+        jr nz,w1i_off
+        ld a,(ix+0)
+        sub 16
+        cp 16
+        ret nc                  ; (weapons 0 and 2: shot_boxes, as before)
+        and 7
+        add a,a
+        add a,W1_PT&255
+        ld l,a
+        ld h,W1_PT/256
+        or a
+        sbc hl,de
+        ret
+w1i_off:                        ; (off map 2: the hook off at once, sth_pb's ld hl,shot_boxes again)
+        ld a,021h
+        ld (sth_pb),a
+        ld (sth_pb+1),hl
+        ret
+w1_end:
+W1_GO:     equ W1_AT+w1i_go-w1_img
+        if (W1_AT < robo_sprites+25) | (W1_AT+w1_end-w1_img > rs_s8) | ((W1_PT&255)+16 > 256)
+        error "msx/far6.asm: w1_img out of robo_sprites' room (57E7h..rs_s8) or W1_PT across a page"
+        endif
+m4_tk:                          ; (m3_tk's map 2 part: ld hl,m3_flt there) shot_hit's hook on, then as before
+        push bc
+        push de
+        call m4_w1on
+        pop de
+        pop bc
+        ld hl,m3_flt
+        ret
+m4_w1on:                        ; shot_hit's hook on, once a round: w1_img at W1_AT, then sth_pb's call (the RAM copy of
+        ld a,(cpu_r8)           ; page 1 only: cpu_r8 1 follows code_to_ram)
+        or a
+        ret z
+        ld a,(sth_pb)
+        cp 0CDh
+        ret z                   ; (on already)
+        ld hl,w1_img
+        ld de,W1_AT
+        ld bc,w1_end-w1_img
+        ldir
+        ld hl,W1_GO
+        ld (sth_pb+1),hl
+        ld a,0CDh               ; (call nn: its operand first)
+        ld (sth_pb),a
+        ret
+m4_sbx:                         ; (m3_sbx, map 2) IX -> his shot at its moved place: th_sboxes; weapon 1 by its own
+        ld a,(ix+0)             ; boxes (w1_img's lists, here in FAR6)
+        sub 16
+        cp 16
+        jp nc,th_sboxes
+        and 7
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,w1i_pt
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld de,w1_img-W1_AT
+        add hl,de
+        jp tsb_b
+m4_brk:                         ; (m3_brk's map 2 part: ld a,(ix+SO_TYPE) there) his punch lands on a crate or a drum:
+        call pk_set             ; its spark (solid_punch $1A618: punch_spark_at, then sound $0B), as map 1's crates'
+        ld a,(ix+SO_TYPE)       ; (msx/crates.asm ctp4)
+        ret
+m4_bfl:                         ; (m3_bfl's map 2 part: ld (m3_fli),a there) his punch lands on a bar: its spark too
+        ld (m3_fli),a           ; (MAME m2s 340-341, m2s2 807-809)
+        jp pk_set
+m4_pc:                          ; (m3_brk's map 2 part: ld (m3_pc),a there; A = the crate's index + 1) the crate out of
+        ld (m3_pc),a            ; every map row's mask at once: x_sd_in (RoboCop's probes, the walkers', the shots' and
+        push af                 ; the bullets' stops) sees no wall from now, as solid_draw's same-call removal leaves
+        push bc                 ; none for the next tick's player_ground; its state stays for the break's picture (b14)
+        push de                 ; until m3_fin
+        push hl
+        ld hl,0FFFEh            ; (the mask to keep: all but its bit)
+        dec a
+        jr z,m4p2
+        ld b,a
+m4p1:   scf
+        rl l
+        rl h
+        djnz m4p1
+m4p2:   ex de,hl
+        ld hl,PAL_RAM+SDR_MSK
+        ld b,96
+m4p3:   ld a,(hl)
+        and e
+        ld (hl),a
+        inc hl
+        ld a,(hl)
+        and d
+        ld (hl),a
+        inc hl
+        djnz m4p3
+        pop hl
+        pop de
+        pop bc
+        pop af
         ret
         endif
