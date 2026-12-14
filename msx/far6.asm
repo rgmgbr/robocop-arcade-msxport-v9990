@@ -2417,6 +2417,8 @@ m3_sbx:                         ; (th_scan's m3h_sbx) IX -> one of his shots: th
         ld a,(ix+0)             ; port's en_update runs before shots_move (msx/frame.asm), on every map
         cp 48
         jp nc,th_sboxes         ; (weapon 3: msx/solids.asm w3_tick moves it)
+m5h_far: call m5_far            ; (m2pf2) out of reach this tick: th_sboxes's miss at once (Z, A 0), no move tried
+        jp c,m5_miss
         ld l,(ix+1)
         ld h,(ix+2)
         push hl
@@ -2680,5 +2682,34 @@ m4p3:   ld a,(hl)
         pop de
         pop bc
         pop af
+        ret
+; --- (m2pf2) map 2's logic made cheaper: the same states, hits and events on every tick (docs/V9990_PLAN.md M2PF2)
+m5_far:                         ; (m3_sbx's m5h_far, map 2) A = his shot's code (under 48), IX -> it: C when none of its
+        cp 32                   ; boxes can meet bx_b where this tick's move takes it, else NC; A kept. Codes 0-31 (weapons
+        jr nc,m5f_nc            ; 0, 2 and 1): shot_vel3's |vx| <= 12 px, 13 with add_88's carry; shot_boxes', shot_boxes2's
+        push af                 ; and w1_img's |dx| + half w <= 24; a hit needs |x - bx_b's x| < bx_b's half w + 37, so
+                                ; |x - bx_b's x| >= its half w + 40 is none (msx/enemies.asm shot_hit's PACE1 reject at
+        ld l,(ix+2)             ; + 33, its shots not moved). Codes 32-47 (never made): NC, the whole test
+        ld h,(ix+3)
+        ld de,(bx_b)
+        or a
+        sbc hl,de
+        call abs_hl
+        ld a,(bx_b+4)
+        add a,40
+        ld e,a
+        ld a,0
+        adc a,a                 ; (any half width: DE = w + 40 whole, CF 0)
+        ld d,a
+        sbc hl,de
+        jr c,m5f_in
+        pop af
+        scf
+        ret
+m5f_in: pop af
+m5f_nc: or a
+        ret
+m5_miss:                        ; (m3_sbx) th_sboxes's miss: Z, A 0, CF 0
+        xor a
         ret
         endif
