@@ -329,7 +329,258 @@ def write_cr4_reserves(out, info, ety, en_tab, envs, rec_lines, robo_tab, body_t
         return m
     info["cr4"] = {"cz": [cz0, cz1], "cls": {n: pr for n, pr in cls.items()},
                    "most": {n: max(most(pr).values()) for n, pr in cls.items() if all(a == 1 for a, _d, _c in pr)}}
+    write_cr4_reserves2(out, info, robo, air, cls)
     return cz0, cz1
+
+
+# (m2tg) map 2's grounds (world y): the upper street and the lower one; the walkway between (559-623) has no record on it
+M2_G1, M2_G2, M2_GT = 479, 735, 511
+# (m2tg) map 2's records up high (type, variant, y), from its spawn list (tools/v9k/m2c's R lines: records 2, 5, 26, 28-29,
+# 44, 47, 49, 56, 60, 65, 66): their whole-life reserves by y, the fall to their ground included
+M2_UP = [(0x01, 4, 319), (0x01, 4, 335), (0x01, 4, 351), (0x01, 4, 623), (0x02, 1, 367), (0x02, 1, 559), (0x02, 1, 623),
+         (0x02, 2, 607), (0x02, 1, 607), (0x02, 2, 623), (0x1D, 2, 591)]
+# (m2tg) the HUD's sprites by window line on map 2 (m2tg_rooms.py over m2tg's baseline courses: 8 on 0-15, 6 on 16-31,
+# 8 on 196-211), one more on each (not proven: the HUD's growth); the van's parts (its riders, the window gunman, his
+# flash, the smoke and the fire: class 0 objects of the van's RAM) by window line from T, the most CLR and CLS showed
+# (5 on 0-85, 2 on 86-115, 4 on 116-187, 1 on 188-200), one more on each (not proven)
+M2_HUD = [(2, 0, 9), (2, 16, -2), (2, 32, -7), (2, 196, 9), (2, 212, -9)]
+M2_VAN = [(2, 0, 6), (2, 86, -3), (2, 116, 2), (2, 188, -3), (2, 201, -2)]
+
+
+def write_cr4_reserves2(out, info, robo, air, cls1):
+    """(m2tg) The crowd gate's reserves for map 2 (msx/v9k/v9gate.asm g2_*; docs/V9990_PLAN.md, M2TG): CR4's whole-life
+    reserves from map 2's own pictures (m2f's sprites2.npz beside out), every list from the object's y (anchor 0) or
+    from the ground under it (anchor 1: M2_G1 at or above it, else M2_G2) or the window's line 0 (anchor 2), at most a
+    few pieces each (an upper bound: the gate's cost). Written as out/v9cls2.inc, after map 1's tables in FAR24."""
+    p = out.parent / "map2_m2f" / "sprites2.npz"
+    z = np.load(p, allow_pickle=True)
+    recs2 = [bytes(r) for r in z["recs"]]
+    index2 = json.loads(str(z["index"]))
+    lines_of = {}
+
+    def rl(rec):
+        if rec not in lines_of:
+            c, r = {}, recs2[rec]
+            for i in range(r[0]):
+                _k, _ox, oy = struct.unpack_from("<Hbb", r, 1 + 4 * i)
+                for y in range(oy, oy + 16):
+                    c[y] = c.get(y, 0) + 1
+            lines_of[rec] = c
+        return lines_of[rec]
+
+    def fenv(typ, frames=None):                 # its pictures' most a line (every palette, kind and facing), from its y
+        e = {}
+        for g, t, _pal, fr, _kind, _face, rec in index2:
+            if g == "enemies" and t == typ and (frames is None or int(fr) in frames):
+                for y, v in rl(rec).items():
+                    e[y] = max(e.get(y, 0), v)
+        return e
+
+    def shift(e, d):
+        return {y + d: v for y, v in e.items()}
+
+    def smear(e, h):
+        o = {}
+        for y, v in e.items():
+            for k in range(h + 1):
+                o[y - k] = max(o.get(y - k, 0), v)
+        return o
+
+    def drop(e, h):                             # its pictures anywhere from its place down to h px under it
+        return smear(shift(e, h), h)
+
+    def emax(*es):
+        o = {}
+        for e in es:
+            for y, v in e.items():
+                o[y] = max(o.get(y, 0), v)
+        return o
+
+    def eadd(*es):
+        o = {}
+        for e in es:
+            for y, v in e.items():
+                o[y] = o.get(y, 0) + v
+        return o
+
+    def band(a, b, n):
+        return {y: n for y in range(a, b + 1)}
+
+    PIECES = 6
+
+    def pieces(e, anchor=0):                    # (dy, change) entries from its first line: the least excess in PIECES
+        lo, hi = min(e), max(e)
+        v = [e.get(d, 0) for d in range(lo, hi + 1)]
+        n = len(v)
+        pre = [0]
+        for x in v:
+            pre.append(pre[-1] + x)
+        inf = 1 << 40
+        best = [[inf] * (n + 1) for _ in range(PIECES + 1)]
+        cut = [[0] * (n + 1) for _ in range(PIECES + 1)]
+        best[0][0] = 0
+        mx = {}
+        for a in range(n):
+            m = 0
+            for b in range(a + 1, n + 1):
+                m = max(m, v[b - 1])
+                mx[a, b] = m
+        for k in range(1, PIECES + 1):
+            for b in range(1, n + 1):
+                for a in range(b):
+                    if best[k - 1][a] == inf:
+                        continue
+                    c = best[k - 1][a] + mx[a, b] * (b - a) - (pre[b] - pre[a])
+                    if c < best[k][b]:
+                        best[k][b], cut[k][b] = c, a
+        k = min(range(1, PIECES + 1), key=lambda k: best[k][n])
+        segs, b = [], n
+        while k:
+            a = cut[k][b]
+            segs.append((a, b))
+            b, k = a, k - 1
+        o, prev = [], 0
+        for a, b in reversed(segs):
+            val = mx[a, b]
+            if val != prev:
+                o.append((anchor, lo + a, val - prev))
+                prev = val
+        o.append((anchor, lo + n, -prev))
+        return o
+
+    def flat(top, top_a, bot, bot_a, n):        # a band of n from top (anchor top_a) to past bot (anchor bot_a)
+        return [(top_a, top, n), (bot_a, bot, -n)]
+
+    def gnd(y):                                 # (msx/v9k/v9gate.asm g2_base: M2_GT) RoboCop stands at 480 on the street
+        return M2_G1 if y <= M2_GT else M2_G2
+
+    env = {t: fenv(t) for t in {e[1] for e in index2 if e[0] == "enemies"}}
+    for t in env:
+        assert env[t], t
+    e01, e02, e1d, e2b, e09 = env[0x01], env[0x02], env[0x1D], env[0x2B], env[0x09]
+    f345, f10, f9 = fenv(0x02, {3, 4, 5}), fenv(0x01, {10}), fenv(0x01, {9})
+    d2b, d1d, d01 = fenv(0x2B, {6, 7, 8}), fenv(0x1D, {9, 10, 11, 12}), fenv(0x01, {10, 11, 12})
+    # the motions as map 1's (write_cr4_reserves: the code's own numbers, the same objects' code on map 2): a death's hop
+    # 55 px, $01 v3's jump 78, a $01 killed off the street falls with the gunman's frames from y - 32, a killed gunman
+    # falls to his ground; the thrower's grenades (two in flight, from 70 px over y - 55 to the ground's roll); the
+    # chainsaw thug $09's leap (158 px up, 234 across: m2h's MAME runs) with every picture of his; the bike's jump 45
+    b2b = emax(e2b, smear(fenv(0x2B, {6}), 55))
+    b1d = emax(e1d, smear(fenv(0x1D, {9}), 55))
+    gren = band(-136, 8, 2)
+    b09 = smear(e09, 158)
+    b01 = {1: emax(e01, smear(f10, 55), smear(f345, 32)),
+           3: emax(e01, smear(f9, 78), smear(f10, 78), smear(f345, 110))}
+    b01[2] = emax(b01[1], b01[3])
+    fl01 = band(-25 - 8, -10 + 7, 1)
+    gun01 = {1: eadd(band(-56, -41, 2), band(-33, 16, 1), fl01), 2: eadd(band(-56, -41, 5), band(-33, 16, 2), fl01)}
+    cls = {}
+    # living street objects (their y is their ground: anchor 0 throughout)
+    cls["c2b"] = pieces(b2b)
+    cls["c09"] = pieces(b09)
+    cls["c1d"] = pieces(eadd(b1d, gren))
+    for v in (1, 2, 3):
+        for g in (1, 2):
+            cls[f"c01v{v}g{g}"] = pieces(eadd(b01[v], gun01[g]))
+    cls["c01any"] = pieces(eadd(emax(*b01.values()), gun01[2]))
+    # the pair (the taker $03 and his hostage $04 on one place: msx/ramx.asm x_tk_now), each with a death's hop; the
+    # motorcycle with its explosions and debris, its jump
+    b03, b04 = smear(env[0x03], 55), smear(env[0x04], 55)
+    cls["c03"], cls["c04"] = pieces(b03), pieces(b04)
+    cls["cpair"] = pieces(eadd(b03, b04))
+    e05 = emax(env[0x05], env.get(0x0E, {}), env.get(0x06, {}))
+    cls["c05"] = pieces(smear(e05, 45))
+    for t, n in ((0x0E, "c0e"), (0x06, "c06")):
+        if t in env:
+            cls[n] = pieces(smear(env[t], 45 if t == 0x0E else 64))
+    # the objects up high, by their y (anchor 0: their ground's distance is the record's): standing and firing, then
+    # falling to their ground when killed; a $01 on its ledge fires across every 47 ticks (2 in flight and the flash)
+    up = []
+    for t, v, y in M2_UP:
+        dg = gnd(y) - y
+        if t == 0x01:
+            e = emax(e01, smear(shift(f345, dg), dg + 32), smear(shift(f10, dg), dg))
+            gun = eadd(band(-56, -41, 3), band(-33, dg + 16, 1), fl01)
+            for g in (1, 2):
+                n = f"c01v4_{y}_{g}"
+                cls[n] = pieces(eadd(e, gun))
+                up.append((t, v, g, 0, y, n))
+        elif t == 0x02:
+            e = emax(e02, smear(shift(f345, dg), dg))
+            for g, (a0, n0, f0, f1) in ((1, (-1, 1, 7 - 8, 22 + 7)), (2, (2, 2, 10 - 8, 19 + 7))):
+                n = f"c02_{y}_{g}"
+                if n not in cls:
+                    cls[n] = pieces(eadd(e, band(a0, dg + 16, n0), band(f0, f1, 1)))
+                    up.append((t, 0xFF, g, 0, y, n))
+        else:
+            n = f"c1d_{y}"
+            cls[n] = pieces(eadd(emax(e1d, smear(shift(d1d, dg), dg + 55)), band(-136, dg + 8, 2)))
+            up.append((t, v, 0xFF, 0, y, n))
+    # the dying and the unlisted (any y): one band from its pictures' top over y to its ground's last line, the most of
+    # its pictures (and its bullets to come while it lives) on every line between (mixed anchors: y and the ground)
+    def band_any(e, extra_top=0, add=0):
+        return flat(min(e) - extra_top, 0, max(e) + 1, 1, max(e.values()) + add)
+    cls["c01d"] = band_any(emax(e01, d01, f345), 55)
+    cls["c02d"] = band_any(emax(e02, f345))
+    cls["c1dd"] = band_any(emax(e1d, d1d), 55)
+    cls["c2bd"] = band_any(emax(e2b, d2b), 55)
+    cls["c01upany"] = band_any(emax(e01, f345, f10), 56, 3)
+    cls["c02any"] = band_any(emax(e02, f345), 0, 2)
+    cls["c1dupany"] = flat(min(e1d) - 136, 0, 9, 1, max(e1d.values()) + 2)
+    # RoboCop (his pictures are map 1's: m2d), his shots (weapon 1's fan, the worst; weapon 2's one shot), the bullets
+    # (map 1's lists, anchor 1 the ground under the bullet), the HUD and the van (window lines)
+    # RoboCop's room now (map 1's cr0: every picture of his at his y, his jump's 42 px; from his y, ry: 480 on the
+    # street, map 1's ground 479 + 1) and his shots (map 1's cs0, weapon 0's, and cs1, weapon 1's fan: msx/v9k/v9gate.asm
+    # g2_wp picks one as map 1's g_zone does), from his y
+    cls["crob"] = pieces(emax(robo, shift(robo, 1), smear(air, 42)))
+    for n in ("cs0", "cs1"):
+        assert all(a == 1 for a, _d, _c in cls1[n]), n
+        cls[n] = [(0, d - 1, c) for _a, d, c in cls1[n]]
+    cls["cvan"] = list(M2_VAN)
+    # (m2tg) the live characters' room now (map 1's V9_ENVT and gl_one: every picture of the type at its y, its death's
+    # frames with them; the bike's with its explosions'; the explosion's 8 lower, as msx/v9k/v9r.asm obj_slots draws it):
+    # g2e_XX, by type in g2_etab (msx/v9k/v9gate.asm g2l_one; where it lands too, by gl_one's rule)
+    now = {t: dict(e) for t, e in env.items()}
+    if 0x0E in now:
+        now[0x0E] = shift(now[0x0E], 8)
+    if 0x05 in now:
+        now[0x05] = emax(now[0x05], now.get(0x0E, {}), now.get(0x06, {}))
+    for t in sorted(now):
+        cls["e%02x" % t] = pieces(now[t])
+    etab = sorted(now)
+    ANY, ANYW = 0xFF, 0xFFFF
+    ctab = [(0x2B, ANY, ANY, 0, ANYW, "c2b"), (0x2B, ANY, ANY, 1, ANYW, "c2bd"),
+            (0x09, ANY, ANY, ANY, ANYW, "c09")]
+    ctab += [(t, v, g, s, y, n) for t, v, g, s, y, n in up]
+    ctab += [(0x1D, 1, ANY, 0, ANYW, "c1d"), (0x1D, 2, ANY, 0, ANYW, "c1dupany"), (0x1D, ANY, ANY, 1, ANYW, "c1dd"),
+             (0x1D, ANY, ANY, 0, ANYW, "c1d")]
+    ctab += [(0x01, v, g, 0, ANYW, f"c01v{v}g{g}") for v in (1, 2, 3) for g in (1, 2)]
+    ctab += [(0x01, 4, ANY, 0, ANYW, "c01upany"), (0x01, ANY, ANY, 1, ANYW, "c01d"), (0x01, ANY, ANY, 0, ANYW, "c01any"),
+             (0x02, ANY, ANY, 1, ANYW, "c02d"), (0x02, ANY, ANY, 0, ANYW, "c02any"),
+             (0x03, ANY, ANY, ANY, ANYW, "c03"), (0x04, ANY, ANY, ANY, ANYW, "c04"), (0x05, ANY, ANY, ANY, ANYW, "c05")]
+    ctab += [(t, ANY, ANY, ANY, ANYW, n) for t, n in ((0x0E, "c0e"), (0x06, "c06")) if n in cls]
+    lines = ["; (m2tg) the crowd gate's reserves, map 2 (tools/v9k/mkv9game.py write_cr4_reserves2; msx/v9k/v9gate.asm",
+             "; g2_*): entries of dy (word), anchor (0 the object's y, 1 the ground under it, 2 the window's line 0), change"]
+    for n, pr in cls.items():
+        assert 0 < len(pr) < 64 and sum(c for _a, _d, c in pr) == 0, (n, pr)
+        assert all(-128 <= c < 128 and -32768 <= d < 32768 for _a, d, c in pr), (n, pr)
+        lines.append(f"g2c_{n}: db {len(pr)}")
+        lines += [f"        dw 0{d & 0xFFFF:04X}h\n        db {a},0{c & 255:02X}h" for a, d, c in pr]
+    lines.append("g2_etab:")
+    lines += [f"        db 0{t:02X}h\n        dw g2c_e{t:02x}" for t in etab]
+    lines.append("        db 0")
+    lines.append("g2_ctab:")
+    lines += [f"        db 0{t:02X}h,0{v:02X}h,0{g:02X}h,0{s:02X}h\n        dw 0{y:04X}h,g2c_{n}" for t, v, g, s, y, n in ctab]
+    lines.append("        db 0")
+    (out / "v9cls2.inc").write_text("\n".join(lines) + "\n")
+
+    def most(pr, y=0):                          # the most a line of a list placed at world y (ground by gnd)
+        c, m = 0, {}
+        for a, d, ch in sorted(pr, key=lambda e: (e[1] + (y if e[0] == 0 else gnd(y) if e[0] == 1 else 0))):
+            c += ch
+            m[d] = c
+        return max(m.values())
+    info["cr4_2"] = {"cls": {n: pr for n, pr in cls.items()}, "most": {n: most(pr) for n, pr in cls.items()},
+                     "entries": sum(len(pr) for pr in cls.values()), "ctab": len(ctab), "etab": etab}
 
 
 def main(argv):

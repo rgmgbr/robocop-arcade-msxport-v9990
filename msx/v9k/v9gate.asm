@@ -63,7 +63,12 @@
 ;   (its room for the rest of its life: its hops, falls and jumps, its death lying; a shooter's bullets to come), the
 ;   play field's explosion where one may come, the motorcycle about to come, ED-209 and its shells while kept. The
 ;   reserves: tools/v9k/mkv9game.py write_cr4_reserves (v9cls.inc). docs/V9990_PLAN.md, CR4.
-G_MAPS:   equ 01h               ; the maps with the gate (bit m - 1: map m)
+G_MAPS:   equ 03h               ; the maps with the gate (bit m - 1: map m): map 1's (K4f) and map 2's (m2tg, g2_gate)
+G_MAP1:   equ 01h               ; (m2tg) the maps whose gate reads the last picture (g_map: K4f's, with tk_more's picture
+                                ; before each tick that may decide); map 2's reads the logic's state only (g2_gate)
+        if (G_MAPS & G_MAP1) != G_MAP1
+        error "msx/v9k/v9gate.asm: G_MAP1 outside G_MAPS"
+        endif
 G_CR4X:   equ 560               ; (CR4) the exact reserves on the street's first part: camxw (cam_x + 256) under 560, so
                                 ; cam_x under 304, the street's thugs alone. Not cr1_ana.py's "before the cross street"
                                 ; (cam_x under 560, camxw under 816: CR5's correction of CR4's comment, the ROM unchanged).
@@ -97,10 +102,10 @@ SP_APN:   equ 7                 ; (K4k) the street's records waiting apart at mo
 v9g_gate:
         call g_map
         jr c,gg_on
-        xor a
-        ld (g_on),a
-        scf
-        ret
+        jp g2_gate              ; (m2tg) no gate that reads the last picture here: map 2's own (g2_gate), else none
+        nop                     ; (never run: the room of the 6 bytes before m2tg, now g2_gate's no-gate path)
+        nop
+        nop
 gg_on:  ld a,1
         ld (g_on),a
         if CR2W == 1
@@ -153,10 +158,10 @@ gge2:   push ix
         pop ix
         ret
 
-g_map:                          ; CY: the round's map has the gate (A, B spent)
+g_map:                          ; CY: the round's map has map 1's gate, the one that reads the last picture (A, B spent)
         ld a,(st_map)
         ld b,a
-        ld a,G_MAPS
+        ld a,G_MAP1
 gmp1:   rrca
         djnz gmp1
         ret
@@ -1779,7 +1784,7 @@ g_cspan:                        ; HL -> a reserve, DE = the object's world y: (g
         add hl,bc
         call g_cline            ; HL = past its last
         pop bc
-        bit 7,h
+gcs_t0: bit 7,h                 ; ((m2tg) g2_cspan's way in: BC its first line, HL past its last)
         jr nz,gcs_n
         ld a,h
         or a
@@ -2104,3 +2109,515 @@ gac2:   pop bc
         ret
 
         include "v9cls.inc"     ; (CR4) the reserves (tools/v9k/mkv9game.py write_cr4_reserves, a build file)
+
+; --- (m2tg, 2026-12-14) map 2's crowd gate: the user's rule (2026-12-02, option 1) on map 2, the arcade's round 2
+; (docs/V9990_MAP2_PLAN.md m2t's list; docs/V9990_PLAN.md, M2TG). Its code and tables lie past map 1's (v9cls.inc), so that
+; map 1's bytes and their places stay as they were; map 1 never runs any of it (v9g_gate's jp g2_gate follows g_map's CY).
+; - It reads the logic's state only, never the last picture: on map 2 the logic runs at the arcade's 30 ticks a second
+;   while the pictures run at 13-29, so a gate that reads the last picture would need a picture before every tick that
+;   may decide (map 1's tk_more), and map 2's logic would slow to the pictures' rate. Decided by the logic alone, it is
+;   the same on every machine for the same keys (the FS-A1GT and the FS-A1ST), whatever the pictures' times.
+; - CR4's exact reserves (map 1's first street part, test ROM 42), everywhere on map 2, margin 0: a head comes when every
+;   line of its reserve stays within 16 with the HUD's (M2_HUD: by window line), RoboCop's room (his pictures, a jump,
+;   two crates' tops), his shots (weapon 1's fan, the worst), every bullet and grenade in flight to the end of its path,
+;   every live character's reserve (sl_blk, fo_blk, XS_B2, XS_BB's second run, the hostages' slots H while they run:
+;   its room for the rest of its life, its hops, the $09's leap, falls to its ground, its bullets and grenades to come),
+;   the van's parts from T (M2_VAN: its riders, the window gunman, his flash, the smoke and the fire, by window line),
+;   and the motorcycle and the hostage's pair about to come (never held). The reserves: tools/v9k/mkv9game.py
+;   write_cr4_reserves2 (v9cls2.inc), from map 2's own pictures, each list from the object's y, the ground under it
+;   (M2_G1 the upper street at or above it, else M2_G2 the lower one) or the window's line 0.
+; - Never held: the van's children (records 68 on: its riders and the eight passengers, at their 33-tick timing), $05,
+;   $03 and $04 (g_never). D1's end rule (the user, 2026-12-12: no enemy after a boss's death): from the van's energy 0
+;   (ED_PH 2 with vn_hp 0, or ED_PH 3) no other head comes; it is dropped from its queue (it never came), so that the
+;   passengers behind it in the street's queue come at their time. The street's backlog at T: msx/van.asm vt_set (D1).
+; - The street's records apart (K4k, v9g_full) join its queue as it has room once a tick (g_join), as map 1's v9g_more
+;   has them join.
+M2_G1:    equ 479               ; the upper street's ground (world y): tools/v9k/mkv9game.py M2_G1, M2_G2 (keep in step)
+M2_G2:    equ 735               ; the lower street's
+G2_PAT:   equ 30                ; (m2tg) the decisions a head is refused on its reserve before its pictures alone count
+G2_MW:    equ 2                 ; (m2tg) the street's queue's margin (map 1's 6 with the picture's RoboCop; 1 let lines reach 19-20)
+G2_MO:    equ 1                 ; (m2tg) the other queues' (map 1's 3)
+g2_pic:   equ g_zf              ; (m2tg) the last picture a decision saw (v9_npic's low byte): map 1's g_zone flags' byte,
+                                ; unused on map 2
+M2_GT:    equ 511               ; the upper street's ground for every y to this one (tools/v9k/mkv9game.py M2_GT)
+G2_VNHP:  equ tc_slot+81        ; msx/van.asm vn_hp (VN + 17, VN = tc_slot + 64): the van's energy (msx/van.asm checks it)
+
+g2_gate:                        ; (v9g_gate, C = a slot's queue) map 2: CY its head comes now, NC it waits; other maps CY
+        ld a,(st_map)
+        cp 2
+        jr z,g2_on
+        xor a
+        ld (g_on),a
+        scf
+        ret
+g2_on:  ld a,1
+        ld (g_on),a
+        ld a,(V9_HOLD)          ; (K4i, M1I) the round's opening: no character on the window yet, it comes
+        dec a
+        cp 7Fh
+        ret c
+        ld a,c                  ; (K4m) its queue refused in this tick already: it waits, no pushes, no bank
+        cp 3
+        jr c,g2e0
+        ld a,2
+g2e0:   inc a
+        ld b,a
+        xor a
+        scf
+g2e1:   rla
+        djnz g2e1
+        ld b,a
+        ld a,(g_tick)
+        ld hl,g_rtk
+        cp (hl)
+        jr nz,g2e2
+        ld a,(g_ref)
+        and b
+        ret nz                  ; (NC)
+g2e2:   push ix
+        push iy
+        ld a,(sh_8)
+        push af
+        call g2_go
+        pop de
+        push af
+        ld a,d
+        call map8
+        pop af
+        pop iy
+        pop ix
+        ret
+
+g2_go:  ld a,c                  ; (the field slots 2-6 share queue 2)
+        cp 3
+        jr c,g2g0
+        ld c,2
+g2g0:   ld a,(g_tick)           ; a new tick: those apart join the street's queue as it has room
+        ld hl,g_rtk
+        cp (hl)
+        jr z,g2g1
+        ld (hl),a
+        push bc
+        call g_join
+        pop bc
+        ld a,(v9_npic)          ; a new picture: no refusal yet (the counts are the last picture's: a queue's head is
+        ld hl,g2_pic            ; decided once a picture, each tick costing a refusal's test at most)
+        cp (hl)
+        jr z,g2g1
+        ld (hl),a
+        xor a
+        ld (g_ref),a
+g2g1:   ld a,c                  ; B = the queue's bit
+        inc a
+        ld b,a
+        xor a
+        scf
+g2g1b:  rla
+        djnz g2g1b
+        ld b,a
+        ld a,c
+        ld (g_q),a
+        push bc
+        call spq_of             ; HL -> the queue: count, head, records
+        push hl
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,0
+        add hl,de
+        ld a,(hl)               ; its head's record (bit 7: a replacement)
+        pop hl
+        and 07Fh
+        cp 68                   ; (the van's children: never held)
+        jp nc,gg_yes
+        ld b,a
+        ld a,(ED_PH)            ; (D1's end rule) from the van's energy 0 on: dropped from its queue, it never comes
+        cp 3
+        jp nc,g2_drop
+        cp 2
+        jr nz,g2g2
+        ld a,(G2_VNHP)
+        or a
+        jp z,g2_drop
+g2g2:   pop de                  ; refused already in this picture (one decision a queue a picture; one entry a picture,
+        push de                 ; g2_yes): it waits, no wait counted (the van's children above never refused)
+        ld a,(g_ref)
+        and d
+        jr z,g2g3
+        pop bc
+        xor a
+        ret
+g2g3:   ld a,b
+        call sp_rec             ; IX -> it (its map's list at 8000h)
+        ld a,(ix+0)
+        call g_never
+        jp z,gg_yes
+        ld (g_ty),a
+        ld a,(g_q)              ; (the user's rule: it waits until there is room, one dying or moving away) refused
+        call g_wptr             ; G2_PAT decisions, its room is its pictures at its record's y (map 1's K4m head's), not
+        ld e,(hl)               ; its reserve: the room for the rest of its life would never come while the crowd stays
+        inc hl                  ; (the street's gunman under RoboCop's shots and his own bullets)
+        ld d,(hl)
+        ld hl,G2_PAT-1
+        or a
+        sbc hl,de
+        ld a,(g_ty)
+        jr c,g2hp
+        ld b,(ix+1)             ; its reserve (v9cls2.inc, g2_ccls: by type, variant, gun and y) at its record's y
+        ld c,(ix+12)
+        ld e,(ix+8)
+        ld d,(ix+9)
+        ld h,0
+        call g2_ccls
+        jr g2hq
+g2hp:   call g2_elist           ; its type's pictures (g2_etab)
+        ld e,(ix+8)
+        ld d,(ix+9)
+g2hq:   jp z,gg_yes             ; (none listed)
+        ld (g_cl),hl
+        ld (g_cy),de
+        call g2_cspan
+        jp c,gg_yes             ; (none on the window's lines)
+g2p1:   ld a,(g_top)            ; a pass: from g_top, 128 lines at most
+        ld b,a
+        ld a,(g_s1)
+        sub b
+        cp 129
+        jr c,g2p2
+        ld a,128
+g2p2:   ld (g_n),a
+        ld b,a
+        ld hl,GWORK
+        xor a
+g2p3:   ld (hl),a
+        inc l
+        djnz g2p3
+        ld hl,(g_cl)            ; the head's reserve
+        ld de,(g_cy)
+        call g2_add
+g2k1:   call g_lines            ; + the last picture's counts (its HUD, RoboCop, his shots, the bullets, the van's parts,
+g2k2:                           ; the props: msx/v9k/v9r.asm LINECNT, whole: the main loop builds no picture inside a tick)
+g2k3:   call g2_shs             ; - RoboCop and his shots in it, + their room from his y: every picture of his (map 1's cr0)
+        ld de,(ry)              ; and his shots' (map 1's cs0, cs1: weapon 1's fan while he holds it or its shots fly,
+        ld hl,g2c_crob          ; else weapon 0's; g_zone's choice)
+        call g2_add
+g2k4:   call g2_wp
+        ld hl,g2c_cs0
+        jr z,g2k4a
+        ld hl,g2c_cs1
+g2k4a:  ld de,(ry)
+        call g2_add
+g2k5:
+g2k6:   ld a,(ED_PH)            ; + the van's room in its life (ED_PH 2: kept ahead of its entrance, as map 1's g_edon
+        cp 2                    ; keeps ED-209's once its backlog wait is over; none while the van waits for the street's
+        ld hl,g2c_cvan          ; backlog, D1: msx/van.asm vt_set)
+        call z,g2_add
+g2k7:   call g2_ahc             ; + the motorcycle and the hostage's pair about to come (never held)
+g2k8:   ld a,(g_q)              ; every line within 16 less the queue's margin (what grows meanwhile: map 1's g_over)
+        or a
+        ld c,17-G2_MW
+        jr z,g2k9
+        ld c,17-G2_MO
+g2k9:   call gov0
+        jp c,gg_no
+        ld a,(g_n)              ; the next pass
+        ld b,a
+        ld a,(g_top)
+        add a,b
+        ld (g_top),a
+        ld b,a
+        ld a,(g_s1)
+        cp b
+        jp z,g2_yes
+        jr nc,g2p1
+        jp g2_yes
+g2_yes: ld a,0FFh               ; it comes, counted: every queue waits for the picture that shows it (its lines are the
+        ld (g_ref),a            ; next picture's: msx/v9k/v9r.asm LINECNT)
+        jp gg_yes
+g2_drop:                        ; HL -> the queue: its head taken out (msx/enemies.asm spt_q's pop), its wait ended; NC
+        dec (hl)
+        inc hl
+        ld a,(hl)
+        inc a
+        and SP_WAIT-1
+        ld (hl),a
+        pop bc
+        ld a,c
+        call g_wptr
+        xor a
+        ld (hl),a
+        inc hl
+        ld (hl),a
+g2_dr:  or a                    ; (the checks' label: C = the queue, NC)
+        ret
+
+g2_ccls:                        ; g_ccls on map 2's table (g2_ctab): A = a type, B = its variant, C = its gun (+$1E), DE =
+        push af                 ; its world y, H = its death flag: HL -> its reserve, NZ (Z: none). DE, BC kept
+        ld a,h
+        or a
+        jr z,g2cc0
+        ld a,1
+g2cc0:  ld l,a
+        pop af
+        push ix
+        ld ix,g2_ctab
+        jp gcc1
+
+g2_cline:                       ; g_cline with map 2's grounds: HL -> an entry, DE = the object's world y: HL = its line
+        push de
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(hl)
+        call g2_base
+        ex de,hl
+        add hl,bc
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        pop de
+        ret
+g2_base:                        ; A = an anchor, DE = the object's world y: DE = the anchor's world y (HL spent)
+        or a
+        ret z
+        dec a
+        jr nz,g2b2
+        ld hl,M2_GT             ; (1) the ground under it: the upper street's to M2_GT (RoboCop stands at 480), else the
+        or a                    ; lower's
+        sbc hl,de
+        ld de,M2_G1
+        ret nc
+        ld de,M2_G2
+        ret
+g2b2:   ld de,(camyw)           ; (2) the window's line 0
+        ret
+
+g2_cspan:                       ; g_cspan with map 2's grounds: HL -> a reserve, DE = the object's world y: (g_top) its first
+        ld a,(hl)               ; line on the window, (g_s1) past its last (1-212); CY none there
+        or a
+        scf
+        ret z
+        inc hl
+        push af
+        push hl
+        call g2_cline
+        ex (sp),hl
+        pop bc
+        pop af
+        push bc
+        dec a
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        add hl,bc
+        call g2_cline
+        pop bc
+        jp gcs_t0               ; (g_cspan's tail: BC its first line, HL past its last)
+
+g2_add:                         ; g_cadd with map 2's grounds: HL -> a reserve, DE = the object's world y: its changes into
+        ld a,(hl)               ; GWORK, the pass's lines (a change above them on the first, below them none). DE, IX kept
+        or a
+        ret z
+        ld b,a
+        inc hl
+g2a1:   push bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,(hl)               ; its anchor
+        inc hl
+        push hl
+        push de
+        call g2_base
+        ex de,hl
+        add hl,bc
+        ld de,(camyw)
+        or a
+        sbc hl,de               ; its window line
+        ld a,(g_top)
+        ld e,a
+        ld d,0
+        or a
+        sbc hl,de               ; its index in GWORK (signed)
+        pop de
+        ex (sp),hl
+        ld c,(hl)               ; its change
+        inc hl
+        ex (sp),hl
+        bit 7,h
+        jr nz,g2a_0
+        ld a,h
+        or a
+        jr nz,g2a_n
+        ld a,(g_n)
+        dec a
+        cp l
+        jr c,g2a_n
+        ld a,l
+        jr g2a_a
+g2a_0:  xor a
+g2a_a:  add a,GWORK&255
+        ld l,a
+        ld h,GWORK/256
+        ld a,c
+        add a,(hl)
+        ld (hl),a
+g2a_n:  pop hl
+        pop bc
+        djnz g2a1
+        ret
+
+g2_shs:                         ; RoboCop and his shots in the last picture out of the count: the objects whose id (OBJI)
+        ld a,-1                 ; is a slot of msx/shots.asm's shots or RoboCop's (shots + NSHOTS * SHOT_LEN: om_mark's IX
+                                ; for him, as the pictures' dumps show it; g_shsub's way)
+        ld (g_d),a
+        ld a,(nobj)
+        or a
+        ret z
+        cp OB_MAX+1
+        ret nc                  ; (too many: not sorted; their entries stay counted, so the head waits)
+        ld c,0
+g2s1:   ld a,(nobj)
+        cp c
+        ret z
+        ld l,c
+        ld h,0
+        add hl,hl
+        push hl
+        ld de,OBJT
+        add hl,de
+        ld b,(hl)               ; B = its first entry
+        pop hl
+        ld de,G_OBJI
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld a,(hl)               ; its id's page and offset: one of the shots' slots
+        cp shots/256
+        jr nz,g2s_n
+        ld a,e
+        sub shots&255
+        jr c,g2s_n
+        cp NSHOTS*SHOT_LEN+1
+        jr nc,g2s_n
+        ld a,c                  ; its entries: to the next object's first, or nsat
+        inc a
+        ld hl,nobj
+        cp (hl)
+        ld a,(nsat)
+        jr z,g2s2
+        ld l,c
+        ld h,0
+        add hl,hl
+        ld de,OBJT+2
+        add hl,de
+        ld a,(hl)
+g2s2:   sub b
+        jr z,g2s_n
+        jr c,g2s_n
+        push bc
+        ld e,a
+        ld l,b
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld bc,SATBUF
+        add hl,bc
+        ld b,e
+g2s3:   ld a,(hl)
+        inc a
+        push hl
+        push bc
+        call g_sband
+        pop bc
+        pop hl
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz g2s3
+        pop bc
+g2s_n:  inc c
+        jr g2s1
+        if ((shots&255)+NSHOTS*SHOT_LEN) > 255
+        error "msx/v9k/v9gate.asm: g2_shs takes the shots' slots in one page"
+        endif
+g2_elist:                       ; A = a type: HL -> its room now (g2_etab), Z none
+        ld hl,g2_etab
+        ld b,a
+g2el1:  ld a,(hl)
+        or a
+        ret z
+        inc hl
+        cp b
+        jr z,g2el2
+        inc hl
+        inc hl
+        jr g2el1
+g2el2:  ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        or h
+        ret
+g2_wp:  ld a,(wp_cur)           ; NZ: weapon 1's fan may fly (map 1's g_zone, gz1-gz8: weapon 1 or 2 held, or a shot of
+        or a                    ; codes 16-31 in flight)
+        ret nz
+        push ix
+        ld ix,shots
+        ld b,NSHOTS
+g2wp1:  ld a,(ix+0)
+        and 0F0h
+        cp 010h
+        jr z,g2wp2
+        push de
+        ld de,SHOT_LEN
+        add ix,de
+        pop de
+        djnz g2wp1
+        pop ix
+        xor a
+        ret
+g2wp2:  pop ix
+        or a
+        ret
+
+g2_ahc: ld a,(sp_idx)           ; the motorcycle ($05) and the hostage's taker ($03, with his hostage) about to come: among
+        ld c,a                  ; the spawner's next 4 records within 768 px of their trigger (g_ahc's way), at their
+        ld b,4                  ; record's y
+g2h1:   ld a,c
+        ld hl,st_sn
+        cp (hl)
+        ret nc
+        push bc
+        call sp_rec
+        ld a,(ix+0)
+        ld hl,g2c_c05
+        cp 005h
+        jr z,g2h3
+        ld hl,g2c_cpair
+        cp 003h
+        jr nz,g2h2
+g2h3:   push hl
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,512+256
+        or a
+        sbc hl,de
+        pop hl
+        jr nc,g2h2
+        ld e,(ix+8)
+        ld d,(ix+9)
+        call g2_add
+g2h2:   pop bc
+        inc c
+        djnz g2h1
+        ret
+
+        include "v9cls2.inc"    ; (m2tg) map 2's reserves (tools/v9k/mkv9game.py write_cr4_reserves2, a build file)
