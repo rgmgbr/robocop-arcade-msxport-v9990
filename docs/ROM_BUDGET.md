@@ -485,3 +485,13 @@ were never changed.
   from ds_vvs on moves by 2 B (ds_sol 0B556h -> 0B558h, vv_spr 0BDA9h -> 0BDABh, vv_front 0BD93h -> 0BD95h).
 - No other bank changed; 255 of 256 banks still hold data. zcost against main's 8c21b197 (W/main_logs/zc_new20): banks
   34 and 59 differ, FAR33's 2,858 B all in class m2k3; 0 bytes outside the classes.
+
+## Measured: V9990 edition, m2ts, round 2's start: the store's keys under T in the intro's frames (2026-12-14)
+
+- **FAR34 (bank 60):** 4,751 B, 3,441 B free (+108 B from main's 4,643 B; the 1,500 B the brief gave m2ts beside m2tg:
+  108 used). msx/v9k/v9text.asm: fl_tfree (T's rows without the intro's glyphs on one black pattern), fl_tseti and
+  fl_tsn (fl_tset split so that the names go in before the display is on), fl_key's chain (the store's end, then keys 0
+  to FL_IK0 - 1, then FL_IK1 to FL_TKEY - 1), fl_go's and fl_d4i's ranges. Every FAR34 label from fl_key on moves.
+- No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
+  main's d20900d7 (W/main_logs/zc_new21): bank 60 only; 0 bytes outside the classes (bank 60 is never at A000h on map 1
+  before ED-209's death: m2a_watch's maps on TLC, I, IS and tloff).
