@@ -22,7 +22,9 @@ M2CHAINMK_IN := 1
 # arena) stays up to date while the files after them are newer than the data before them. Map 1's data that steps 3-5
 # read (build/v9k/map1 and map 1's MAME capture; m2f also build/v9k/game and build/conv/enemies_spr.inc) are order-only
 # prerequisites: made first when missing, their times never remake map 2's.
-M2TB_ENV = V9K_MAP=2 M2B_RUNS="$(M2B_RUNS)" D2S_RUNS="$(D2S_RUNS)"
+# absolute run folders: m2b_l4t.py links L4t's layers.npz and layers.json to l1l4's (os.symlink of M2B_RUNS's path; a
+# relative one gives broken links)
+M2TB_ENV = V9K_MAP=2 M2B_RUNS="$(abspath $(M2B_RUNS))" D2S_RUNS="$(abspath $(D2S_RUNS))"
 M2TB_FITS = T1_2b_k00_generic_map_f02,T1_3b_k00_generic_map_f02,T1_2b_k00_generic_F,T1_3b_k00_generic_F
 M2TB_M2B = $(M2B_RUNS)/m2b.stamp
 M2TB_D2S = $(addprefix $(D2S_RUNS)/,bank0.npz carry.json arena.npz)
@@ -46,7 +48,8 @@ $(M2TB_M2B): $(V9M2)/layers.npz $(M2TB_CAPS) | images $(V9M1)/v9map1.stamp
 	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/l1l4/l1l4_layers.py
 	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/l1l4/l1l4_bands.py
 	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/l1l4/l1l4_rom.py
-	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/synth/m2b_l4t.py $(M2B_RUNS)/synth/l4t
+	rm -rf $(M2B_RUNS)/synth/l4t
+	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/synth/m2b_l4t.py $(abspath $(M2B_RUNS))/synth/l4t
 	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/l2l3/l2l3cells.py
 	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/l2l3/l2l3fit.py
 	$(M2TB_ENV) $(VPYTHON) -I tools/v9k/m2b/sprites/m2bspr_census.py $(M2B_RUNS)/sprites
