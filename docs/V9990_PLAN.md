@@ -8239,7 +8239,9 @@ wait); the gate's code tried is behind G2_GROW, off.
   FAR8's entries, vt_set, vt_xs2, vt_xs2c) are 0 on TLC, I and IS (x_bt_over 2 on TLC, as m2tg's); bank 34 is never
   at A000h there. The positive control, lab2: g2_gate 156,401, vv_front 10,319 (vt_set 0 there too, as in m2tg's lab2:
   the lab ends before the van; the van's wait runs on CLR, CLS and CLK). The poison build: bank 255 only at AF06h in
-  bank 42 and the guard's 254 at boot, as m2tg's.
+  bank 42 and the guard's 254 at boot, as m2tg's. The round change's samples (chg1, chg3, chg9) equal m2ts's (W/m2ts_runs/m1)
+  for 517 VBLs, through map 1, the change and round 2's start to 146.94 s and 151.34 s, where the gate begins (m2ts's branch
+  had none); STAGE CLEAR's (sclr1, sclr3, sclr9) equal m2tg's and m2pf3's. The dumps were deleted after these figures.
 - The final make (make rom TAG=44 and make test in one run): banklint 0 hits in 29 far units, ramlint --m6 --m7 0 new
   overlaps, renderlint PASS and its self-test's faults caught, stublint, 206 tests OK (16 skipped). The product ROM's
   SHA-256: 1dda720381f7f1f6425f391f6c8dd0f86beb3874aff2506cacefc3211c62685e.
