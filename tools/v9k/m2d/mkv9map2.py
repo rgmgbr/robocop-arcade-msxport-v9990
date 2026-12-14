@@ -104,6 +104,34 @@ def run_bytes(rs, count=None):
     return d
 
 
+def store_swaps(stk2, recs2, lab, path):
+    """(m2pf3) Swap each pair [hot, cold, hot's STKEY, cold's STKEY] of PATH in stk2 (in place) and rename the keys in
+    recs2's pieces (in place); a pair whose STKEY values or ranges no longer hold is skipped. Returns the pairs swapped."""
+    if not path.exists():
+        return 0
+    js = json.loads(path.read_text())
+    nst, kf = js["nstore"], js["vs_kf"]          # (tools/v9k/m2g/mkv9p2.py sets V9_NSTORE after this tool: checked there)
+    perm = {}
+    for hot, cold, sh, sc in js["pairs"]:
+        ok = cold < nst <= hot and kf <= cold and hot < len(stk2)
+        if not ok or stk2[hot] != sh or stk2[cold] != sc or (sh & 3) != (sc & 3) or hot in perm or cold in perm:
+            continue
+        perm[hot], perm[cold] = cold, hot
+    for a, b in list(perm.items()):
+        if a < b:
+            stk2[a], stk2[b] = stk2[b], stk2[a]
+    for i, r in enumerate(recs2):
+        rb = bytearray(r)
+        for k in range(rb[0]):
+            w = rb[1 + 4 * k] | rb[2 + 4 * k] << 8
+            key = w & 0xFFF
+            if key in perm:
+                w = (w & 0xF000) | perm[key]
+                rb[1 + 4 * k], rb[2 + 4 * k] = w & 255, w >> 8
+        recs2[i] = bytes(rb)
+    return len(perm) // 2
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
@@ -599,6 +627,9 @@ def main(argv):
     lab["ETYPE"] = len(head)
     head += et
     ent = b"".join(struct.pack("<H", v) for v in ent2)
+    # (m2pf3) the store's order: the keys past the store that the courses upload most take the places of store keys no
+    # course loads, flips with flips (tools/v9k/m2pf3/p3_keys.py's pairs; the records' pieces renamed to match)
+    swaps = store_swaps(stk2, recs2, lab, ROOT / "tools/v9k/m2pf3/p3_keys.json")
     idx_len, stk = 3 * len(recs2), b"".join(struct.pack("<H", v) for v in stk2)
     assert len(ent) <= BANK and idx_len <= BANK and len(stk) <= BANK
     banks = [bytearray(head), bytearray(ent), bytearray(idx_len), bytearray(stk)]
@@ -654,7 +685,8 @@ def main(argv):
           f"{info['own_cell_banks']} banks), head {len(v9h)} B ({info['head_banks']} banks), {len(recs2)} records, "
           f"ENTAB {len(ent2)}, RoboCop missing {missing}, same pieces as map 1's {same}, T10 skipped {skipped}; "
           f"(m2k) EBD/EBF {len(eb_recs)} entries, {len(eb_rec2)} records, {eb_new} new cells, banks {eb_fig}; "
-          f"T10 filled {filled}; RM1 {rm1}; runs {sw_at - sw0} B; (m2i3) the car: records {car_rec}, {car_new} new cells")
+          f"T10 filled {filled}; RM1 {rm1}; runs {sw_at - sw0} B; (m2i3) the car: records {car_rec}, {car_new} new cells; "
+          f"(m2pf3) the store's swaps {swaps}")
     return 0
 
 
