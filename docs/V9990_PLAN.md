@@ -7279,9 +7279,11 @@ ms of emulated time; m2pf_prof.py and m2pf_classes.txt, routines and classes by 
 m2pf_lab.py, labs 63 and 64 rebased in a scratch copy). Courses: m2clear (GT), m2clears (ST), m2quiet (GT), m2quiets
 (ST), map 1's KRGF, TLE, TLC; b07d2a9 = ROM 8ef8f9db.
 - **V [M2PF] the sampler costs nothing:** m2clear's k4i_pics.txt is byte-equal with and without it.
+- **V [M2PF] the product unchanged:** `make rom TAG=44` gives 8ef8f9db (b07d2a9's ROM) and `make test` passes in the
+  same run (206 tests, 16 skipped).
 - **V [M2PF] the slow windows (pictures a second, GT / ST):** round 2's first 5 s 11.4 / 11.4 (ticks 11.2-11.4; MAME
   22.06); the first stretches 10-20 s into the round 18.6, 15.6 / 18.6, 15.8 (quiet courses 10.8 / 11.2 at 10-15 s,
-  12.0-14.0 at 25-40 s); T to the van 10.7 / 10.7; the fight 11.2, 22.4, 26.0 / 11.2, 22.2, 25.9 by 5 s; the
+  12.0-14.0 at 25-40 s); T to the van 10.7 / 10.7; the fight 11.2, 22.4, 26.0 / 11.2, 22.4, 26.2 by 5 s; the
   passengers' second 5 s 14.0 / 14.4. Map 1 on b07d2a9: street 27.6-29.7, ED-209's fight 24.8-27.2 (KRGF, TLE).
 - **V [M2PF] the fight's first 5 s by class** (GT, 89.3 ms a picture, 29.2 ticks a second; ST within 0.1 ms): logic
   20.6 (sl_copy 4.7), isr 19.7, bands 11.3, solids 10.0, crowd 9.5, cells 4.5, HUD 3.7, render 3.4, ground 3.0, chip 1.8,
@@ -7310,8 +7312,9 @@ m2pf_lab.py, labs 63 and 64 rebased in a scratch copy). Courses: m2clear (GT), m
   switch), switch 1's cells ahead (3.79 to about 3.4 frames), the van's pair table (T to the van, 10.7 to 11.4), the
   leftovers (-1.5). All at their bounds the fight's first 5 s reaches about 27, at half about 17. Shared code (isr, the
   sound, the bands, sl_copy, page 0's writers) only through map 2's sites.
-- **I [M2PF] (e) after the candidates:** at 12-18 ms a picture its 57-64 ms a second cost 3.2-5.3 pictures a second; the
-  fight would need 28-29 without it to keep map 1's floor of 24 with it.
+- **I [M2PF] (e) after the candidates:** over the fight its 57-64 ms a second make 3.5-3.9 pictures at today's 16.4 ms a
+  picture and 4.8-8 at the 8-12 ms the candidates aim at; in the fight's first 5 s about 27 at their bounds becomes about
+  23 with it (map 1's floor 24).
 - **I [M2PF] map 2's gate (m2t):** map 1's costs 6.9-8.0 ms a picture; at that cost the fight's first 5 s goes from 11.2
   to about 8.8 today, from 27 to about 17 at the candidates' bounds.
 - **Decisions [M2PF] (the user's delegation of 2026-12-12, each with its precedent):**
@@ -7319,8 +7322,8 @@ m2pf_lab.py, labs 63 and 64 rebased in a scratch copy). Courses: m2clear (GT), m
   - map 1's reference from KRGF and TLE (TLC forces the cadence): the brief's 27-30 and 24-27;
   - the savings bounded by the profile, measured by m2pf2's own steps: K4l's profile first;
   - (e) measured with m2j2's block moved to FAR34, lab on against off in one build: m2j2's method;
-  - (e) stays out, the rubble in layer B as the known difference, measured again on m2pf2's result: m2j2's rule (K4h's 4.4
-    pictures a second) and map 1's boss-fight floor of 24;
+  - (e) stays out, the rubble in layer B as the known difference, measured again on m2pf2's result: m2j2's rule (K4h's
+    4.4 pictures a second) and map 1's boss-fight floor of 24;
   - the order for m2pf2: the fight first (24-27), then the stretches (27-30), by saving per byte (the ROM full).
 - **Open, in order:** m2pf2 (candidates 1-7, each measured on m2clear and m2clears, map 1 by zcost), then (e) once more;
   m2t (the gate's cost a picture, round 2's hold, the restart's 33 frames); the logic's step (12.9 ms a tick in the
