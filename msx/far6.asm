@@ -2305,11 +2305,17 @@ x_sd_tk2:                       ; (j_sd_tick6) BC, DE, HL kept for x_sd_tick
         pop de
         pop bc
         jp x_sd_tick
-x7_run:                         ; IX -> B crowd blocks: each looked at
+x7_run:                         ; IX -> B crowd blocks: each looked at (m2pf2: x7_one's first two tests here, a free
+        ld a,(ix+0)             ; block or one of another type passed over without its call)
+        or a
+        jr z,x7r_n
+        ld a,(ix+en_type-en_on)
+        cp 00Eh
+        jr nz,x7r_n
         push bc
         call x7_one
         pop bc
-        ld de,SL_LEN
+x7r_n:  ld de,SL_LEN
         add ix,de
         djnz x7_run
         ret
