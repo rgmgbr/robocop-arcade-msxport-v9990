@@ -8552,3 +8552,48 @@ intro). P2 (hardening, optional, FAR34 only, no change in the product's pictures
 changes, so that its HUDL FFh request never meets hud_same.
 Not covered: the true raster (m2k_caps --raster) at the crossing (only the VRAM render, v9990screen.py); a by-play
 crossing from blank in round 2.
+
+## M2V46 (2026-12-14): test ROM 46's map 2 as the player sees it; no test ROM
+
+Test ROM 46's exact file (build/msx, SHA-256 5b11b5cb...7aef) on fresh FS-A1GT and FS-A1ST with the gfx9000 and the
+MoonSound, random power-on RAM, by play (KRGF, KRGS, M2GO, M2GS) and from D4's start (TSD, TSDS; CLRD, CLRDS: the 2 key
+held at x_game_init's entry with m2c's clear pilot, no st_carry write, so fl_hook runs). Whole V9990 frames at map 2's
+flow events (tools/v9k/m2v46/m2v46_lane.tcl, m2v46_lane2.tcl; true raster by tools/v9k/m2v46/v46_sheet.py), looked at.
+Report and pictures: build/archive/m2v46/m2v46.md.
+
+**Verified (V):**
+- **V [M2V46] fault 1, one red frame by play:** at 141.798 s on M2GO (GT) and M2GS (ST), between map 1's bonus text and
+  round 2's intro, the whole screen is red with the text dim. In the 14 frames in a row from 141.698 s, only this one is
+  red: the text on black before it, black after it (R#8 02h, display off, from 141.815 s). Its 192 writes to port 61h (a
+  64-entry palette load) fall 40.6-50.0 lines after the VI, before line 0, so the whole visible frame shows map 2's
+  palette over the text screen. With the keys held (KRGF, KRGS) the texts are cut; D4's start has no bonus text.
+- **V [M2V46] fault 2, map 2's end text over scrambled tiles:** from D4's start (CLRD on the GT, CLRDS on the ST), after
+  STAGE CLEAR (fl_go and m2_eclose 180.58 s / 180.55 s), "ROBOCOP upholds the law. / Order is maintained. / BONUS 20000 /
+  Standby for next call." is typed on black rows. All the other rows show map 2's arena tiles, scrambled, from 182.1 s to
+  184.6 s. R#8 82h. R#21-R#24 36, 1, 0, 32 (layer B at Y 292) and R#13 0, against map 1's clean bonus text: 36, 0, 0, 8
+  and R#13 1.
+- **V [M2V46] passed:** round 2's intro, READY? and the opening by play and from D4's start; the HUD from the first play
+  picture; the score's 10,000s digit from D4's start (9900 -> 10100 at 84.12 s) and by play (15,900 at the start,
+  19,500 -> 20,100 at 163.1 s); new lives on map 2 (M2GO, M2GS, KRGF, KRGS, TSD): the closing's first eight frames in a row
+  whole, the opening; the street and the van's fight with every character whole (CLRD, CLRDS); after map 2's end the
+  entry (rank 6, 35,000), BEST PLAYERS, PRIME DIRECTIVES, the holster, the title, the boot text; map 2's game over
+  (GAME OVER, then the attract, a new game at round 1).
+- **V [M2V46] seen once at 0.5 s steps, not measured:**
+  - map 2's end at 181.10 s (GT) / 181.07 s (ST): the van gone, its bullet holes left in the air, before the closing;
+  - map 2's game over at 170.87 s (both): the scenery black, the characters still drawn in wrong colours (RoboCop red
+    and green, the chainsaw man's legs green), the HUD with POWER in blue.
+- **V [M2V46] by play the walk stalls:** KRGF and KRGS (map 1's walk) keep RoboCop at camxw 768 from 162 s, until the
+  TIME 0:00 deaths at 318 s and 496 s. The van and map 2's end are reached only with m2c's pilot.
+- **V [M2V46] tool:** m2c_pilot.tcl sources tools/openmsx_game.tcl again, which replaces m2j4_lab's v9b_in and
+  v9b_write wrappers (frames without .v9pw) and any rg_dump9_now wrapper. m2v46_rewrap.tcl puts them back. The kr
+  courses run in a session after m2c_pilot.tcl died on map 1 (RED, REDS in s2: no energy fill).
+
+**Inferred (I):**
+- **I [M2V46]** fault 1 is v9_mapset(2)'s palette load made one frame before the change's display-off: the same kind of
+  fault as m2r2's red display-off, which R#15 = 0 fixed for the backdrop. Here the text screen's own pens take map 2's
+  colours.
+- **I [M2V46]** fault 2 is map 2's end screen (m2_eclose's path, run only through fl_hook) leaving layer B on map 2's rows,
+  where map 1's text screen has a cleared area. The m2c lab courses (CLR) never ran this path (m2hs), so it was never
+  seen before. Not read in the source.
+- **I [M2V46]** the scrambled rows are drawn by tools/v9990screen.py from the dumped VRAM and registers, the renderer every
+  step uses; no openMSX screenshot was taken.
