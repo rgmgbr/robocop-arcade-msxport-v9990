@@ -417,6 +417,10 @@ ROM_M27 = $(if $(M27MAPS),$(M27_LEVELS) $(addprefix $(M27)/,$(M27_SET)))
 # renderer and map 1's V9990 data, `make v9game`, which needs MAME's capture: `make v9cap`); `make rom V9K_ROM=0` builds
 # release 1.0.0's game as robocop-arcade-msxport does (build/rom/game.rom), which stays reproducible there (tag v1.0.0)
 V9K_ROM ?= 1
+# (m2tb) map 2's files the V9990 build reads (tools/v9k/m2tb/m2chain.mk makes them): one missing is an error, never a
+# ROM without map 2 (the rom rule took them only if they existed until m2tb)
+V9K2_ROMFILES = $(addprefix $(BUILD)/v9k/game2/,v9c5.bin v9c6.bin v9c7.bin v9p.bin zxfar.bin zxtit.bin v9van.bin lo7.bin \
+	v9zx.inc m2k3.inc m2j2.inc m2i.inc m2i3w.inc)
 # (m2a) V9K_POISON=1: a lab build (never sent) whose stubs all name one free bank filled with a marker (tools/mkrom.py
 # --poison: build/rom/game_v9k*_poison.rom); tools/v9k/m2a/m2a_watch.tcl counts the maps of that bank on a course: the
 # proof that the V9990 path never reads a stub (0 maps). Without it the build is unchanged
@@ -429,6 +433,7 @@ rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1)
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)
 	$(foreach m,$(MAPS),$(call SPAWN_MAP,$(m)))
 	$(if $(filter 1,$(V9K_ROM)),$(PYTHON) -I tools/v9k/m2r5/mksclr.py arcade/robocop.zip $(BUILD)/v9k/game/sclr.inc)
+	$(if $(filter 1,$(V9K_ROM)),@for f in $(V9K2_ROMFILES); do [ -f "$$f" ] || { echo "rom: map 2's $$f is missing (make v9game2)" >&2; exit 1; }; done)
 	$(PYTHON) -I tools/mkrom.py $(BUILD)/conv/stage1 96 msx/game.asm \
 		$(BUILD)/rom/game$(if $(filter 1,$(V9K_ROM)),_v9k)$(if $(TAG),_test$(TAG))$(if $(filter 1,$(D4)),_d4)$(if $(filter 1,$(CHEAT)),_cheat)$(if $(filter 55,$(LAB)),_probe5)$(if $(filter 1,$(V9K_POISON)),_poison).rom $(if $(TAG),--tag $(TAG)) \
 		$(if $(filter 1,$(D4)),--d4) $(if $(filter 1,$(V9K_POISON)),--poison) $(if $(filter 1,$(CHEAT)),--cheat) $(if $(filter 1,$(INVULN)),--invuln) --damage $(DAMAGE) --energy $(ENERGY) --diff $(DIFF) --cad $(CAD) $(if $(LAB),--lab $(LAB)) --mag $(MAG) --pcmaps $(PCMAPS) $(if $(PCR8),--pcr8 $(PCR8) )\
@@ -449,7 +454,7 @@ rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1)
 		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
 		$(if $(M27MAPS),--blobhi BS5=$(M27)/boss5.bin) $(if $(M6MAP),--blobhi B6A=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6c.bin)) \
 		$(if $(M7MAP),--blobhi ED7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ed25.bin) --blobhi M26=$(BUILD)/conv/miss26.bin --blobhi KD27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/kid.bin)) \
-		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm $(if $(filter 55,$(LAB)),--farx msx/probe5/p5.asm ,--far msx/v9k/v9draw.asm --far msx/v9k/v9flow.asm )--blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin) $(foreach b,V9C5=v9c5 V9C6=v9c6 V9C7=v9c7 V9P2=v9p,$(if $(wildcard $(BUILD)/v9k/game2/$(word 2,$(subst =, ,$(b))).bin),--blobend $(word 1,$(subst =, ,$(b)))=$(BUILD)/v9k/game2/$(word 2,$(subst =, ,$(b))).bin)) $(if $(wildcard $(BUILD)/v9k/game2/zxfar.bin),--fartail V9ZF=FAR32:$(BUILD)/v9k/game2/zxfar.bin) $(if $(wildcard $(BUILD)/v9k/game2/zxtit.bin),--blobtail V9ZT=TITLE:$(BUILD)/v9k/game2/zxtit.bin) $(if $(wildcard $(BUILD)/v9k/game2/v9van.bin),--blobtail V9VN=V9C7:$(BUILD)/v9k/game2/v9van.bin))
+		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm $(if $(filter 55,$(LAB)),--farx msx/probe5/p5.asm ,--far msx/v9k/v9draw.asm --far msx/v9k/v9flow.asm )--blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin) $(foreach b,V9C5=v9c5 V9C6=v9c6 V9C7=v9c7 V9P2=v9p,--blobend $(word 1,$(subst =, ,$(b)))=$(BUILD)/v9k/game2/$(word 2,$(subst =, ,$(b))).bin) --fartail V9ZF=FAR32:$(BUILD)/v9k/game2/zxfar.bin --blobtail V9ZT=TITLE:$(BUILD)/v9k/game2/zxtit.bin --blobtail V9VN=V9C7:$(BUILD)/v9k/game2/v9van.bin)
 
 # The whole port's ROM budget (tools/rombudget.py, docs/ROM_BUDGET.md): every stage's tiles and every
 # object type's frames from the arcade's data, priced at stage 1's conversions
@@ -1077,9 +1082,7 @@ v9inc: v9game v9game2
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 	cp $(BUILD)/v9k/game/v9mt.inc $(BUILD)/v9k/game/v9mtd.inc $(BUILD)/v9k/game/v9mts.inc $(BUILD)/rom/
-	if [ -f $(BUILD)/v9k/game2/v9zx.inc ]; then cp $(BUILD)/v9k/game2/v9zx.inc $(BUILD)/rom/; fi
-	if [ -f $(BUILD)/v9k/game2/m2k3.inc ]; then cp $(BUILD)/v9k/game2/m2k3.inc $(BUILD)/rom/; fi
-	if [ -f $(BUILD)/v9k/game2/m2j2.inc ]; then cp $(BUILD)/v9k/game2/m2j2.inc $(BUILD)/rom/; fi
+	cp $(BUILD)/v9k/game2/v9zx.inc $(BUILD)/v9k/game2/m2k3.inc $(BUILD)/v9k/game2/m2j2.inc $(BUILD)/rom/
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 
@@ -1140,3 +1143,5 @@ probe4:
 
 # (m2d) map 2 on the V9990: its set (tools/v9k/m2d), the ED stub, and the map 2 steps' targets
 include tools/v9k/map2.mk
+# (m2tb) map 2's data chain as make targets: tools/v9k/m2tb/m2chain.mk (docs/V9990_PLAN.md, M2TB)
+include tools/v9k/m2tb/m2chain.mk
