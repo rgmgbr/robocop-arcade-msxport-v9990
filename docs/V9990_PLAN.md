@@ -8626,8 +8626,10 @@ the events dumped; figures by tools/v9k/m2fix/fxstat.py. Report: build/archive/m
   display period (VR, P#5 bit 6; each wait capped). Now the 192 writes fall in the frame of VI 141.8148 s, 4.9-5.5 ms
   after its VI (GT and ST, both sessions), with R#8 02h; the 14 frames from 141.698 s: the bonus text on black (7), black
   (7); no red pixel beyond the text's own red (0.2 %) in any. GT and ST alike in s1 and s2.
-- **V [M2FIX] timing:** round 2's intro, READY? and m2_open as before (m2_open 145.089 s GT and ST; test ROM 46 145.07 s):
-  fl_v9fr's wait is counted in the intro's 12 VBLs from RTX_T0.
+- **V [M2FIX] timing:** the black between the texts starts as before (141.8148 s); round 2's intro and all after it come one
+  frame later than test ROM 46's on the same course (fl_d4i 144.945 s against 144.928 s, m2_open 145.089 s against
+  145.072 s, GT and ST): fl_v9fr's wait (one or two frames) is counted in the intro's 12 VBLs from RTX_T0, but v9_mapset's
+  interrupts-off frames are not, so the sum lands one VBL later in this phase.
 - **V [M2FIX] suspect 3 (map 2's end):** on both machines the van vanishes 0.23 s after fl_go (GT 180.798 -> 180.815 s,
   ST 180.765 -> 180.781 s), when m2_dshow shows D (layer A's view composed from its names); its bullet holes (sprites) and
   its rear door stay, with RoboCop and STAGE CLEAR, until the closing's rows cover them (about 0.8 s, 45 frames). Not
