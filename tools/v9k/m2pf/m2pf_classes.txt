@@ -1,0 +1,25 @@
+# tools/v9k/m2pf/m2pf_classes.txt (m2pf, 2026-12-13): tools/v9k/m2pf/m2pf_prof.py's classes. A line: CLASS NAME ...,
+# each NAME a routine (its label below the sample's PC), a prefix (ending in * : "bw_*"), or a source file (@v9r.asm).
+# The first matching line wins; routines before files. The brief's classes: the crowd's drawing, d3_green's copies, the
+# solids, list 4, the cells' uploads, the bands' runs, the scroll, the logic, the interrupts, the waits.
+wait      wait_tick wt1 cad_set vp0 vpw* v9_wcmd cmd_wait m2op4 m2pw1 fw1
+bands     bandw bw_* swap sw1 set_il vq_h0 vq_h2 vq_h3 vq_h4 vq_m0 vq_m1 vq_m2 mp_blm mp_swl mp_swm mp_swt mp_swc mp_swo v9_irq lt_cnt
+cells     cell_send cell_up cu_* cew* slot_of cs_* cq* ce_*
+d3_green  d3_green d3g* dg_*
+list4     dsl* l4_* ds_l4*
+crowd     put_s put_s2 pr1 pr_1 pr_2 ps_x ps_* put_raw put_raw2 mp_pts mp_* pic_rec ovo* m2r* om_* omk* os_one os1 os_* sc3 sc4 sat_close sc_* vv_spr vv_part vv_* vs* vr0 vs7 vs9 ds_vvs obj_* hud_sprites hs_build
+solids    x_sd_hook dso* sd* sdt* sdi* sdh* m3_s* x7_* thb* @solids.asm @crates.asm @far6.asm
+ground    map_word pg_cell pgp* pgc_* gnd_probe gpb_*
+scroll    d3_scl* scroll_w scroll_w2 nxreg wadr2 wd2* m3_cell m4_* fs_scroll feed_step v58_columns cx_of cy_rows vrw* x_vrows vr_want vin_row pg_cell pgp* mac1 @scroll.asm @vscroll_far.asm
+ground    @pground_far.asm
+gate      @v9gate.asm
+hud       @v9hud.asm hud_build
+opening   vs_key@3D00
+vanjob    vt_tab vtt1 vt_run
+unpack    vz_v9 zw_* zx_*
+opening   vs_key@3D00 vo* vof* v9b_* v9_round @v9boot.asm @gameinit_far.asm @far2.asm
+chip      wadr_i wadr_x wadr* vq_nd vqt*
+isr       ISR_RAM PCM_ISR ISR8_AT SW_RAM map8 mapa pump pmp_* @isr.asm @isrfar.asm @sound.asm @player.asm @opl4.asm @opl4fm.asm @opl4wt.asm
+render    @v9r.asm @v9ovf.asm @v9draw.asm @v9van.asm @v9rjt.inc @v9ram.inc
+logic     @enemies.asm @obj01.asm @field.asm @bullets.asm @van.asm @crane.asm @shots.asm @robocop.asm @game.asm @weapons.asm @thrower.asm @frame.asm @input.asm @ram2.asm @ramx.asm @far8.asm @far16.asm @far19.asm @far29.asm @boss4.asm @bike.asm @bike2.asm @omirror.asm @fighters.inc @robosprites.asm @budget.asm @props.asm @hud.asm @knock.asm @boom.asm @gren.asm @far10.asm @en_far.asm @ed209.asm @m1far.asm @fojob.asm @bikevdp.asm @drumvdp.asm @fieldnb.asm @tiles.asm @far24.asm @far18.asm @far27.asm @cold_far.asm @pressvdp.asm @magnet.asm @liftvdp.asm @far5.asm @far.asm @far23.asm @far3.asm @far14.asm @far28.asm @far7.asm @drum6.asm @cagevdp.asm @gncopy.asm @vdp.asm @v9text.asm
+isr       @pwmon.asm @pwdet.asm @okiload.asm mtk*
