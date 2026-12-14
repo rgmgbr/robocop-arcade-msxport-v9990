@@ -2115,32 +2115,20 @@ mt_rm:  push de
         ld d,M5_T0/256
         ld hl,CELLBUF
         ld b,128
-mt_r1:  ld a,(hl)               ; the high pixel: its entry
-        rrca
-        rrca
-        rrca
-        rrca
-        and 0Fh
+mt_r1:  ld a,(hl)               ; a pixel pair: two clear pixels stay (M5_T0[0] and [2] are 0)
+        or a
+        jr z,mt_r2
+        xor a                   ; RRD's three turns with A's high nibble 0: (HL) = high:low
+        rrd                     ; A = the low pixel, (HL) = 0:high
         add a,c
         ld e,a
-        ld a,(de)
-        rlca
-        rlca
-        rlca
-        rlca
-        xor (hl)
-        and 0F0h
-        xor (hl)
-        ld (hl),a
-        and 0Fh                 ; the low pixel: its entry
+        ld a,(de)               ; its entry
+        rrd                     ; A = the high pixel, (HL) = entry:0
         add a,c
         ld e,a
-        ld a,(de)
-        xor (hl)
-        and 0Fh
-        xor (hl)
-        ld (hl),a
-        inc hl
+        ld a,(de)               ; its entry
+        rrd                     ; (HL) = both entries, A = 0
+mt_r2:  inc hl
         djnz mt_r1
         pop de
         ret
