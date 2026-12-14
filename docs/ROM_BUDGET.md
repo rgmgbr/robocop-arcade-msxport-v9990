@@ -464,3 +464,15 @@ were never changed.
 - msx/tiles.asm: a comment at tc_get's first instruction (the patch site); no byte changed.
 - No other bank changed (zcost.py against W/main_logs/zc_new18: only bank 32 differs, 0 bytes outside the classes);
   255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B.
+
+## Measured: V9990 edition, m2pf3, map 2's store order and the door's step after vn_init (2026-12-14)
+
+- **V9H2's head (banks 19-21, map 2's STKEY and records):** 654 keys swapped in place (tools/v9k/m2d/mkv9map2.py
+  store_swaps, tools/v9k/m2pf3/p3_keys.json): a key that cell_up sent by the CPU, the most sent first, takes the place of
+  a store key no course loaded, with the same flips; the records' pieces renamed. No size changes (2,606, 1,983 and
+  1,861 bytes differ in banks 19, 20, 21); V9_NSTORE stays 1,552.
+- **FAR33 (bank 59):** 8,155 B, 37 B free (+7: vs9's guard, the door's step only from ED_PH 2). Every label from vr0 on
+  moves by 7 B (vv_spr 0BDA2h -> 0BDA9h).
+- No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
+  main's 92ed5662 (W/main_logs/zc_new18): banks 19, 20, 21 and 59 differ, FAR33's 751 B all in class m2k3; 0 bytes
+  outside the classes.

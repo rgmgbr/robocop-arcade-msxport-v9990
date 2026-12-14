@@ -7718,3 +7718,64 @@ in the report (not sent).
 - D5, record 65's slot and the clear's VBL timing reported, not changed: present on main, not the tile cache's (fix only
   what was reported; m2pf2's precedent of reporting a second cause).
 - Open: m2h4's open item 0, the broken crate's wall lab (item 5): not run in this step's time.
+
+## M2PF3: map 2's picture rate, the renderer's half (2026-12-14); no test ROM
+
+The brief: build/archive/m2pf3/BRIEF_m2pf3.md; the report: build/archive/m2pf3/m2pf3.md. Map 2 only; map 1 at zero cost
+(banks 19-21, map 2's head, never mapped on map 1; FAR33's moved code never run there).
+
+**Verified (runs in W/m2pf3_runs, m2pf's sampler, by-tick logs, dumps at each picture's own frame):**
+- One saving, candidate 3 as **the store's order** (map 2's data only, tools/v9k/m2d/mkv9map2.py store_swaps): 654 keys
+  cell_up sent by the CPU (the most sent first, over CLR, CLS, QUI and QUS) take the store places of keys no course
+  loaded ([VS_KF 496, V9_NSTORE 1,552)), with the same flips; the records' pieces renamed. CPU uploads a picture on
+  CLR: the fight 4.31 -> 0.11, the passengers 4.59 -> 0.03, the round 1.43 -> 0.07; the fight's cells class
+  4.99 -> 2.78 ms a picture, chip 1.86 -> 0.81.
+- Rates, base 92ed5662 -> 7fbaa0f1 (FS-A1GT CLR / FS-A1ST CLS): T to the van 10.66 -> 14.03 / 10.66 -> 12.38; the
+  fight's first 5 s 11.60 -> 13.00 / 11.80 -> 13.60; the passengers' second 5 s 14.80 -> 17.40 / 15.20 -> 17.20; round
+  2 1,684 -> 1,751 / 1,685 -> 1,751 pictures; no 5 s window slower.
+- **The door's step read vn_sm before vn_init:** m2j3's vn_dstep (msx/van.asm) starts the door when vn_sm is not 0.
+  Until vn_init (T + 63) vn_sm holds the tile cache's FFh, written at tick 122 by tcg4. The base reached Way A's step 9
+  at T + 73; candidate 3 alone reached it at T + 59, and the door began at T + 60. Its cells went over the rubble's
+  composites under the van from T + 70 on: grey bars, not in MAME. Fixed in msx/v9k/v9van.asm vs9: the door's step
+  only from ED_PH 2 (+7 B in FAR33).
+- Pictures by the true raster, base against final: 255 of 264 common ticks equal on the FS-A1GT, 255 of 261 on the
+  FS-A1ST. The rest:
+  - RoboCop's hit flash in the other phase (the flash is every other picture by v9_npic);
+  - the shot's one-tick spark, pictured on one build only;
+  - Way A's switch 8 ticks sooner.
+  m2k_caps --raster --mamepx: char, hud and band 0 differing on all four sets. v9_miss 0, v9_ovmax 22 as the base's.
+- The logic: cr5_hits, cr5_ev, k4i_keys and k4j_ed equal the base's on CLR, CLS, QUI and QUS. m2c_log differs only in
+  the van's fields while von is 255 and one camera word. QUS did not move.
+- **The door's patterns overlap the rubble's composites, on the base too.** VD_P0 = 1972 assumes the rubble makes 20
+  composites (1952-1971); CLR's arena makes 26 (1952-1977). From the door's steps 5-6 (T + 398, ticks 1603-1604), the
+  six composites named under the van at screen x 192-239 hold the door's cells (the base's patterns 1972-1977 at 1821
+  differ from 1418's).
+- The dumps asked at sat_close's entry (m2k5_spk.tcl) can show the older picture: rg_dump9 takes the next VI's exit,
+  and a VI between sat_close's entry and the ready mark leaves the last picture up (the base's 307 equalled m2pf3's
+  306). tools/v9k/m2pf3/lane_pic.tcl asks at the ready mark; p3_same.py keeps a dump only if it was taken between its
+  picture's show and the next.
+- m2k5's items at the new rate (CLR):
+  - Tick 807 still unpictured: bar 2's spark picture is still not made.
+  - Crate 4's 686 is pictured; MAME's 915 and 917 are not, on either build.
+  - Switch 1's picture: 5.76 -> 4.92 frames a tick (the neighbours' most 3.36 -> 2.86); switch 4's excess
+    0.82 -> 0.24.
+- m2h4's: the taker's flash first pictured at 102 (base 103), MAME's 102; RoboCop's 114-120 on both builds.
+
+**Inferences:**
+- The 654 cold keys are cold on other courses too: only four courses were probed. A course that loads one pays the
+  CPU's upload, as the base paid for the hot ones; the pixels are the same.
+- The crowd gate (m2t) at map 1's 6.9-8.0 ms a picture would take the fight to 9.6-10.0 (GT) or 9.9-10.3 (ST)
+  pictures a second, and the slowest street window to 12.0-12.5. The model (fixed costs a second, renderer a picture)
+  fits m2pf3's windows within 2 %.
+
+**Decisions (precedent):**
+- The store's order rather than new VRAM: the store is map 1's own path (K3f, F16), and its unread places are the
+  cheapest resident room.
+- The door's guard: vr0's own ED_PH 2 tests before it reads the van's state, and the brief's rule that nothing seen
+  changes.
+- Not done here:
+  - The door's overlap: it is in msx/van.asm, outside this step's files, and on the base too; reported, as m2pf2
+    reported the column job.
+  - Candidates 1 and 4: both need shared code that map 1 runs (page 0's per-piece path, FAR30's hud_sprites).
+  - Candidate 6: worth at most 0.4 ms a picture.
+  - Form (e): K4h's rule's first condition (24 pictures a second) already fails at 13.0-13.6.
