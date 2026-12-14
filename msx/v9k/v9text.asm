@@ -176,10 +176,13 @@ fl_rs:                          ; restart: x_flow_go's and fx_restart_m's shutdo
         out (V9_INT),a
         ld a,2
         ld (V9_HOLD),a
+        ld a,(RTX_MODE)         ; (m2ts2) the next round's restart (4: map 1's clear into round 2) runs no snd_init here:
+        cp 4                    ; the chips are silent from the clear's $01 through the intro, and gameinit's snd_init (its
+        jr z,flr0               ; x_snd_init, 11 frames on, the interrupts still off) writes every chip from that state
         ld a,SND_BANK
         call map8
         call snd_init
-        ld a,SPR_BANK
+flr0:   ld a,SPR_BANK
         call map8
         ld a,(RG0SAV)
         out (VDP_CTRL),a
