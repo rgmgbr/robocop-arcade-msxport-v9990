@@ -8127,6 +8127,13 @@ b1 = 4ee0087b (item 1), b2 = 30b4e64d (items 1-2, the product), b2's D4 d6ed5ba8
   READY?'s first 5 s 12.6 -> 15.0. The pictures: 321 of 321 dumps equal to the opening's end; the play's first 51 dumps
   40 equal at +24, 9 within 8, 2 not found (328, 336: 159 and 9 pixels; looked at: the same scene, poses by time);
   ts2_slots 0 garbage in 15,831 (GT) and 15,822 (ST) shown sprites, dumps 320-1,500.
+- **V [M2TS2] the restart's 26 frames by routine** (b2 by play, m2pf's PC sampler, the GT with the MoonSound): fl_rs
+  141.4290 s, x_game_init 141.5188 s, x_rt_intro 141.8610 s (432 ms). fl_rs to gameinit 89.8 ms: the renderer's checksum
+  (FAR30's vb_sum, vbs1: every warm restart sums FAR31's renderer against the mark in RAM, RH2/F1) 61.8 ms; the RAM clear
+  after flr2 (the LDIRs over C000h-F37Fh but st_carry) 24.4 ms: these are the 24.4 ms m2pf put under flr2, its DJNZ
+  takes nothing; v9b_fv 2.2 ms. gameinit to x_rt_intro 342.2 ms: snd_init (player, okiload) 97.6 ms; the renderer's
+  start 130.4 ms (wadr_i 40.4, wadr_x 9.8, cw3 29.2, cq1 26.6); the set-up 62.4 ms (vb_bios 10.6 and vdp_cmd_go 8.6, the
+  V9958's start tiles; v9b_rclr 8.8, gi_b1 8.0, gi_r 5.4); the crowd 16.4, the solids 13.0, the scroll 9.4.
 - **V [M2TS2] the death's closing on map 2** (m2rlife on b2, the GT): sd_life and v9b_lclose at 57.0245 s (the last tick
   57.0239 s), the closing's $30 at 57.4765 s: 27 frames (0.452 s) after sd_life; map 1's 25 (M1E) are unchanged. With
   m2pf's sampler (the same death): the death (energy 0 at 56.4991 s to sd_life: 17 ticks, 16 pictures at 30.5 a second)
@@ -8167,9 +8174,9 @@ b1 = 4ee0087b (item 1), b2 = 30b4e64d (items 1-2, the product), b2's D4 d6ed5ba8
 - D4: fl_rs's snd_init skipped only on the next round's restart (RTX_MODE 4): the front's (0) and the record's (8) keep
   it (a tune may play there: far3.asm's "a tune's notes and noise held meanwhile"). Precedent: the brief's rule (drop a
   call only where the remaining call leaves the chips in the same state), checked by every register.
-- D5: the restart's other candidates left: the V9958's start tiles (3 frames) are gameinit's, map 1's start too; the
-  24.4 ms m2pf's sampler put under flr2 are not its S1_GAP loop (6 turns of DJNZ, msx/equ.inc), so they are not
-  located yet. Precedent: m2ts's D1 (map 1's shared code), the closed map's rule.
+- D5: the restart's other candidates left, measured by routine (V below): the renderer's checksum (62 ms, RH2's guard),
+  gameinit's work (map 1's start too), the RAM clear. Precedent: m2ts's D1 (map 1's shared code), the closed map's rule,
+  RH2's real-hardware guard.
 - D6: item 3 (the death's closing set-up) measured, not built: on map 2 D's 354 ms meet about 9 ms of idle time in the
   death (map 1's lightest scene had 345 ms against 368, M1E), so D composed during the death would take its pictures from
   30 to about 18 a second; m2t has D's commands issued a few a picture (the V9990 copying while the R800 plays) to
