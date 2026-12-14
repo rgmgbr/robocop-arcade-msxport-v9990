@@ -226,6 +226,9 @@ m4_y:      equ M4V+20
 M4V_N:     equ 21
 M2H_S:     equ M4V+M4V_N        ; (m2r4) 2: map 2's HUD (msx/v9k/v9text.asm m2_hud): the score's two highest BCD bytes at
                                 ;   its last picture (map 2's RAM in scn_tab's room, past M4V)
+; (m2ts2) round 2's opening's store keys (msx/v9k/v9text.asm m2s_arm, m2s_tick): map 2's RAM at the top of scn_tab's room
+M2S_K:     equ 0E29h+240-2      ; (m2ts2) 2: the next store key to send after the round's opening (0: none owed); cell_up's
+                                ;   CU_NST equals it while keys are owed (v9text.asm checks it lies past M2H_S, in scn_tab)
 M4_AHEAD:  equ 160              ; (m2k4) the course s before a stretch's start from which its blocks are built ahead
 scn_key:   equ 17BEh            ; (m2k) word: map 2's scene key (camxw + camyw)
 SCNBUF:    equ 17C0h            ; (m2k) map 2's scene table (SCN_MAX), REMAP1 right after it (one copy)

@@ -176,10 +176,13 @@ fl_rs:                          ; restart: x_flow_go's and fx_restart_m's shutdo
         out (V9_INT),a
         ld a,2
         ld (V9_HOLD),a
+        ld a,(RTX_MODE)         ; (m2ts2) the next round's restart (4: map 1's clear into round 2) runs no snd_init here:
+        cp 4                    ; the chips are silent from the clear's $01 through the intro, and gameinit's snd_init (its
+        jr z,flr0               ; x_snd_init, 11 frames on, the interrupts still off) writes every chip from that state
         ld a,SND_BANK
         call map8
         call snd_init
-        ld a,SPR_BANK
+flr0:   ld a,SPR_BANK
         call map8
         ld a,(RG0SAV)
         out (VDP_CTRL),a
@@ -643,6 +646,8 @@ fl_hook:                        ; map 2's shutters on (any caller; page 0 on its
         ld (r0_mul16+1),hl
         ld hl,RTX_R
         ld (r0_round+1),hl
+        ld hl,0                 ; (m2ts2) no store keys owed (m2s_tick) till a round's opening's end
+        ld (M2S_K),hl
         ld a,(V9P_HUDC+1)       ; (m2r4) v9_pic's HUD call to m2_hud (FAR34), when it is map 1's as assembled
         cp FAR30_BANK
         jr nz,flh9
@@ -1605,15 +1610,104 @@ m2s2:   ld hl,M2X_FRAME
         ld c,3
         ld hl,M2X_WAIT
         call m2f
+        ld a,(M2V_LIFE)         ; (m2ts2) the round's opening: the play from here, the store's rows under C and D sent
+        or a                    ; after it (m2s_tick)
+        jr z,m2s_arm
         ld hl,(MV_AT+MTO_NSTORE)  ; cell_up's store again, its rows under C and D sent again (vo9)
         ld (CU_NST),hl
         ld hl,M2X_STORE
         call m2f
-        ld a,(M2V_LIFE)
-        or a
-        ret z
         ld hl,M2X_LCBK          ; (a new life's: its first picture's counts back)
         jp m2f
+
+; --- (m2ts2) round 2's opening's store keys after it (M1D's way for a new life, m2ts's way (ii)). FAR30's vo_store sent
+; the store's rows under C (layer A's lines 256-467) and D (512-723), 448 keys, in 26 frames before the first tick. The
+; round's opening now ends at the shutter's end: cell_up's store operand (CU_NST) at C's first key, so that every key
+; from it is uploaded by the CPU (cu_cpu, from its blob: K3e's), and m2_hud (v9_pic's HUD call, every picture) sends
+; M2S_N keys a picture, C's rows then D's, CU_NST at the next key owed (the keys below it are the store's again: C's
+; sent, the rows between C and D never written), then the map's own (MTO_NSTORE). A new life's closing that moves CU_NST
+; (M1D: 0) ends them: its opening's vo_store sends all 448 (m2_sh0's other path). D4's start the same (m2_open).
+M2S_N:     equ 8                ; the keys a picture
+        if (M2S_K < M2H_S+2) | (M2S_K+2 > M2_LOW0+240) | (M2_C+224 > M2_D) | (M2_C & 15) | (M2_D & 15)
+        error "msx/v9k/v9text.asm: M2S_K off scn_tab's free top, or C and D not whole store rows apart"
+        endif
+m2s_arm:                        ; the round's opening's end: CU_NST and M2S_K at C's first key (M2_C - V9_ST_Y1)
+        ld hl,M2_C
+        ld de,(MV_AT+MTV_mp_sy1)
+        or a
+        sbc hl,de
+        ld (CU_NST),hl
+        ld (M2S_K),hl
+        ret
+m2s_tick:                       ; m2_hud's: M2S_N of the keys owed, while CU_NST is M2S_K
+        ld hl,(M2S_K)
+        ld a,h
+        or l
+        ret z
+        ld de,(CU_NST)
+        sbc hl,de               ; (NC: or)
+        jr nz,m2s_off
+        ld a,(sh_8)
+        push af
+        ld b,M2S_N
+m2st1:  push bc
+        ld hl,(M2S_K)           ; the key's row's line (rows of 16 from V9_ST_Y1, D's last below V9_ST_R1's)
+        ld de,(MV_AT+MTV_mp_sy1)
+        add hl,de
+        ld de,M2_C+224
+        or a
+        sbc hl,de
+        jr nz,m2st2
+        ld hl,M2_D              ; past C's rows: D's first key
+        ld de,(MV_AT+MTV_mp_sy1)
+        sbc hl,de               ; (NC: the sbc's Z)
+        ld (M2S_K),hl
+        jr m2st3
+m2st2:  ld de,M2_D-M2_C
+        sbc hl,de               ; (C set in C's rows, where it is never 0; exact in D's)
+        jr z,m2st9              ; past D's rows: every key sent
+m2st3:  ld hl,(M2S_K)
+        call m2s_send
+        ld hl,(M2S_K)
+        inc hl
+        ld (M2S_K),hl
+        pop bc
+        djnz m2st1
+        ld (CU_NST),hl          ; the keys below it the store's again
+        pop af
+        jp map8
+m2st9:  pop bc
+        pop af
+        call map8
+        ld hl,(MV_AT+MTO_NSTORE)  ; cell_up's store whole (vo9's)
+        ld (CU_NST),hl
+m2s_off:
+        ld hl,0
+        ld (M2S_K),hl
+        ret
+m2s_send:                       ; HL = a key: its cell into its store place (fl_key's flk1)
+        push hl
+        call r0_stkey           ; (tmpw) = its cell id x 4 + flips
+        pop hl
+        ld a,l
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        push af                 ; its x in bytes
+        call fl_line
+        xor a                   ; the address = line x 128: A18-16 = line / 512
+        srl h
+        rr l
+        rra
+        ld d,l
+        ld e,a
+        ld a,h
+        ld (dsth),a
+        pop af
+        or e
+        ld e,a
+        jp r0_csend
 
 m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's (his last picture held 2 s, the
         call fl_unhk            ; shutter's sound, black, GAME OVER on black for 4 s) on every pen of bank 0 black
@@ -1810,6 +1904,7 @@ V9P_HUDC:  equ 0516h            ; v9_pic: ld a,FAR30_BANK / ld hl,FAR_AT+15 / ca
 M2H_PA:    equ 1                ; block A's partner (columns 7-8 of rows 2-3)
 M2H_PB:    equ 2                ; block B's (columns 9-10)
 m2_hud:
+        call m2s_tick           ; (m2ts2) the round's opening's store keys owed, M2S_N a picture
         ld hl,score             ; the score's two highest bytes as at the last picture (M2H_S), else both partners built
         ld de,M2H_S             ; again
         ld a,(de)

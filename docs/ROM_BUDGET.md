@@ -516,3 +516,15 @@ were never changed.
 - FAR34 and msx/v9k/v9ram.inc untouched. No other bank changed; 255 of 256 banks still hold data; the largest far bank
   stays FAR30 at 8,185 B. zcost against main's 344b0961 (W/main_logs/zc_new23): bank 34 only; 0 bytes outside the
   classes.
+
+## Measured: V9990 edition, m2ts2, round 2's start: the opening's store keys after it, no snd_init in the next round's restart (2026-12-14)
+
+- **FAR34 (bank 60):** 4,917 B, 3,275 B free (+166 B from m2ts's 4,751 B; the 1,350 B the brief gave m2ts2 beside m2tg2:
+  166 used). msx/v9k/v9text.asm: m2s_arm, m2s_tick and m2s_send (the store's rows under C and D sent 8 keys a picture
+  through m2_hud after the round's opening, with cell_up's CU_NST at the next key owed), m2_sh0's round path (no vo_store),
+  fl_hook's M2S_K reset, fl_rs's skip of snd_init on the next round (RTX_MODE 4). Every FAR34 label from fl_rs's flr0 on
+  moves.
+- **RAM:** msx/v9k/v9ram.inc M2S_K (2 B, 0F17h): the top of scn_tab's room, map 2's RAM past M2H_S (a build check).
+- No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
+  main's 7e92fb18 (W/main_logs/zc_new22): bank 60 only; 0 bytes outside the classes (bank 60 is never at A000h on map 1
+  before ED-209's death: m2a_watch's maps on TLC, I, IS and tloff).

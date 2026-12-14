@@ -8279,3 +8279,112 @@ wait); the gate's code tried is behind G2_GROW, off.
 3. The street's head held for long while the window's characters stay alive (b5's CLS: records 41-58, more than 2,400
    ticks). Since item 5's change the van waits for them, so they are no longer dropped, but they and the van come late.
 4. The gate's cost: the picture's part of the pass once a picture for every queue (14.7-15.1 ms at T).
+## M2TS2: round 2's start, the second part: the opening's store keys after it, no snd_init in the next round's restart (2026-12-14); no test ROM
+Report: build/archive/m2ts2/m2ts2.md (the pictures beside it). Tools: tools/v9k/m2ts2/ (ts2_chg.py, the change by frame
+with the opening's end at vo_store or m2s_arm and the ticks a second from READY?; ts2_pics.py, two dump series picture
+for picture with a time window; ts2_slots.py, every shown sprite's cell against the map's key cells and the store's keys
+against the converter's; snd_pl.tcl and snd_cmp.py, every sound chip's registers and the wave RAM across the restart;
+ts2_strip.py; lane_m1.tcl, cmp1.sh and lwait.sh, m2ts's with m2ts2's routines). Builds: main's 7e92fb18 (b0, m2ts's b2),
+b1 = 4ee0087b (item 1), b2 = 30b4e64d (items 1-2, the product), b2's D4 d6ed5ba8 and poison e0b76630.
+
+**Verified (V):**
+- **V [M2TS2] the store's mapping and the door's patterns.** Map 2's store: V9_ST_Y1 16, V9_ST_R1 95, V9_NSTORE 1,552
+  (build/v9k/game2/v9k.inc): keys 0-1519 on layer A's lines 16-1535, 1520-1551 from line 1792; the slots at 1536-1791. C
+  (lines 256-467) lies on keys 240-463, D (512-723) on 496-719: 448 keys, 464-495 between them never written. The door's
+  patterns VD_P0 2048-2087 are layer B's (msx/van.asm vd_pa: 40000h + n / 32 x 1 KiB), not layer A's: D's lines 512-519
+  in layer A are M2_DPAT's (D's own names), so the door never meets the store or D.
+- **V [M2TS2] way (ii) built** (FAR34 only): m2_sh0 ends the round's opening at the shutter's end (m2s_arm: CU_NST and
+  M2S_K at C's first key, M2_C - V9_ST_Y1); m2_hud (v9_pic's HUD call) runs m2s_tick: 8 keys a picture (fl_key's send:
+  r0_stkey, fl_line, r0_csend), CU_NST at the next key owed, C's rows then D's, then MTO_NSTORE; a CU_NST moved by
+  another (a new life's closing) ends them. A new life's opening keeps vo_store (m2_sh0's other path); fl_hook zeroes
+  M2S_K when it hooks map 2.
+- **V [M2TS2] the change by play** (m2tsg on the FS-A1GT, m2tss on the FS-A1ST, the texts typed whole; GT = ST to the
+  frame; frames from the closing's $30; main -> b2): the restart with no VBL interrupt 375-405 (31) -> 375-400 (26); **the
+  black before READY? 373-418 (46) -> 373-413 (41)**; READY? 419 -> 414 (the arcade's 370); the $30 501 -> 496 (READY? +
+  82 both); the shutter's first lines 505 -> 500 (+86); the opening's end (vo_store, m2s_arm) 568 -> 563; **the first tick
+  594 (READY? + 175) -> 565 (READY? + 151)**, the arcade's about + 143; the store's rows whole at 685 (READY? + 271: the
+  first tick + 2.0 s, 60 ticks). Without the MoonSound (m2tst, the GT alone): the restart 23 -> 22 frames, the black 38 ->
+  36, READY? 411 -> 409, the first tick 586 -> 560 (+175 -> +151).
+- **V [M2TS2] the ticks a second in READY?'s first 5 s** (m2pf's window from READY?'s first frame): 12.6 -> 14.8 (by second
+  0, 0, 3, 30, 30 -> 0, 0, 15, 29, 30), on the GT, the ST and without the MoonSound: the 8 keys a picture cost no tick.
+- **V [M2TS2] the pictures** (ts2_pics, b2 against main by play): from fl_go to the restart 403 of 403 dumps equal (GT,
+  ST); from the restart to the shutter's end 164 of 164 equal, one dump later in b2; the play's first 51 dumps (no key
+  yet): 38 equal shifted by the first tick's 23 dumps, 10-11 found within 8 dumps, 1-2 not found (dump 606, 62 pixels:
+  RoboCop's step and the car one scroll step on, a tick main never pictured; on the ST also dump 598). ts2_slots on every
+  dump from the opening's end to 1,500 (GT, ST, GT without the MoonSound): **0 garbage sprites** (no shown sprite's cell
+  is one of the store's places under C and D at the opening's end, the places that are no key's cell); the store's keys
+  off fall by 8 a picture from 445 (keys 240-719, the 32 between C and D never written) to 0 at m2st9 and stay 0. main:
+  the same checks, 0 garbage. b1 (item 1 alone) gave the same figures (a1).
+- **V [M2TS2] the sound across the restart** (snd_pl.tcl: every chip's registers at fl_rs, each snd_init's entry and
+  return, the $30 and the first tick; main and b2 by play, the GT with and without the MoonSound):
+  - at fl_rs no chip has a key on (the OPL4's FM B0h-B8h and wave 68h-7Fh, MSX-MUSIC 20h-28h), the PSG's volumes are 0;
+    the SCC as after any snd_init with the MoonSound (its 5 channels on at volume 15, unchanged by both calls on main);
+  - main: fl_rs's snd_init 93.8 ms with the MoonSound (23.7 ms without), gameinit's 177 ms after it (95.2 ms);
+  - b2: gameinit's snd_init 177.3 ms after fl_rs's entry, as main's second; in between the chips keep the intro's end
+    (no key on, the PSG at 0): main's differ there only in registers that make no sound (the FM operators, the wave
+    slots' pitch, level and rates, keyed off; the PSG's R#15, the joystick port);
+  - **after gameinit's snd_init every register of every chip (PSG 16, SCC 80h-8Fh, MSX-MUSIC 64, FM 512, wave 256) and the
+    wave RAM's CRC are equal to main's**, with and without the MoonSound; at the $30 and the first tick too, but the wave
+    register 37h (slot 23's F-number low, keyed off), which differs between the GT and the ST of b2 as well (6e, 5c, 66).
+- **V [M2TS2] D4's start** (m2tsd, m2tsds; frames from fl_d4i; GT = ST): READY? 171 on both builds; the opening's end
+  319 (vo_store, m2s_arm); **the first tick 345 (READY? + 174) -> 321 (+150)**; the store whole at 437-439; the ticks in
+  READY?'s first 5 s 12.6 -> 15.0. The pictures: 321 of 321 dumps equal to the opening's end; the play's first 51 dumps
+  40 equal at +24, 9 within 8, 2 not found (328, 336: 159 and 9 pixels; looked at: the same scene, poses by time);
+  ts2_slots 0 garbage in 15,831 (GT) and 15,822 (ST) shown sprites, dumps 320-1,500.
+- **V [M2TS2] the restart's 26 frames by routine** (b2 by play, m2pf's PC sampler, the GT with the MoonSound): fl_rs
+  141.4290 s, x_game_init 141.5188 s, x_rt_intro 141.8610 s (432 ms). fl_rs to gameinit 89.8 ms: the renderer's checksum
+  (FAR30's vb_sum, vbs1: every warm restart sums FAR31's renderer against the mark in RAM, RH2/F1) 61.8 ms; the RAM clear
+  after flr2 (the LDIRs over C000h-F37Fh but st_carry) 24.4 ms: these are the 24.4 ms m2pf put under flr2, its DJNZ
+  takes nothing; v9b_fv 2.2 ms. gameinit to x_rt_intro 342.2 ms: snd_init (player, okiload) 97.6 ms; the renderer's
+  start 130.4 ms (wadr_i 40.4, wadr_x 9.8, cw3 29.2, cq1 26.6); the set-up 62.4 ms (vb_bios 10.6 and vdp_cmd_go 8.6, the
+  V9958's start tiles; v9b_rclr 8.8, gi_b1 8.0, gi_r 5.4); the crowd 16.4, the solids 13.0, the scroll 9.4.
+- **V [M2TS2] the death's closing on map 2** (m2rlife on b2, the GT): sd_life and v9b_lclose at 57.0245 s (the last tick
+  57.0239 s), the closing's $30 at 57.4765 s: 27 frames (0.452 s) after sd_life; map 1's 25 (M1E) are unchanged. With
+  m2pf's sampler (the same death): the death (energy 0 at 56.4991 s to sd_life: 17 ticks, 16 pictures at 30.5 a second)
+  32.8 ms a picture, its wait for the tick (wt1, wait_tick, vp0) 0.59 ms (1.8 %: about 9 ms in all); sd_life to the $30
+  452 ms: D's composition (FAR30's vo_comp) 354 ms (voce1's CE waits 154, vo_go's register writes 79, the tile loop vcm7*
+  86), the bands 57 ms, the ISR 38 ms. Not built (D6).
+- **V [M2TS2] map 2's labs** (b2 against main's run): CLR, CLS, QUI and QUS equal tick for tick (m2c_log, cr5_hits,
+  cr5_ev, k4i_keys, cr2_log); k4j_ed's last line only, the stop's code address (FAR34's code after fl_rs +7 B).
+- **V [M2TS2] map 1 at zero cost** (b2 30b4e64d, poison e0b76630; the report's section 3): zcost bank 60 only, 0 bytes
+  outside the classes; TLC 0 of 1,453 ticks, TLE 0 of 2,747 (one more frame at 2596 as main's), I and IS 0 logs differ,
+  KRGF equal to main's run through ED-209's death to the restart (141.44 s against 141.53 s); the 13 routines' run counts
+  0 on TLC, I, IS, tloff and lab2, first runs after ED-209's death (KRGF 139.28 s, TLE 143.68 s), m2s_send 448 on map 2;
+  bank 60 at A000h only after ED-209's death; the poison build's 255 only at AF06h in bank 42, the guard's 254 at boot;
+  TLC 188 of 188 and TLE 666 of 666 dump files equal to main's; v9quiet equal to main's to the check before ED-209's
+  death; banklint 0, ramlint 0 new (RBV 0, 1), renderlint PASS with its self-test, stublint 0; `make rom TAG=44 && make
+  test` 206 OK (16 skipped), SHA-256 30b4e64d78d6345be13848fce239d21d0abc1971e67bc84562e7b3187ffd2b3b.
+
+**Inferences (I):**
+- **I [M2TS2]** the chips' state between fl_rs and gameinit's snd_init needs no init on a real OPL4: no slot is keyed on
+  (68h-7Fh bit 7 clear: the release to silence, the YMF278B manual pp. 21-22, the envelope p. 22), and gameinit's
+  x_snd_init writes the same sequence from any state (it runs after the front's tune at every game start, the order and
+  waits of test ROM 39 unchanged). openMSX shows the same registers after it; the real chip was not run.
+- **I [M2TS2]** the dumps not found within 8 (606, 598) are pictures of ticks main never pictured (the first second's
+  pictures come at other ticks), not a fault: their sprites are key cells (ts2_slots) and the scenery is the scroll's.
+- **I [M2TS2]** a new life's opening on map 2 keeps vo_store's 26 frames (map 1's M1D way); m2s_tick would serve it too.
+- **I [M2TS2]** a death while keys are owed (the play's first 2.0 s) ends them: vcl0 (msx/v9k/v9boot.asm) sets CU_NST to 0
+  at a new life's closing, so m2s_tick stops (CU_NST no longer M2S_K) and the new life's vo_store sends all 448. Not run:
+  RoboCop starts the round at full energy.
+
+**Decisions (the user's delegation of 2026-12-12, each with its precedent):**
+- D1: way (ii), not (i): it takes 24 frames of the 32 (the first tick at READY? + 151 against the arcade's about + 143),
+  in FAR34 alone, at no tick's cost; (i) would take about 13 and needs C off the store (VRAM that layer A's lines do not
+  have free). Precedent: M1D's new life (CU_NST and the CPU's uploads till the opening's end, vo9).
+- D2: 8 keys a picture (56 pictures, 2.0 s), CU_NST at the next key owed. Precedent: m2r5's sc_hud (the clear's cells a
+  few a picture through the HUD's call), fl_key's FL_KEYS a frame.
+- D3: the round's opening only; a new life's opening keeps vo_store. Precedent: the brief's item (round 2's start), map
+  1's M1D (vo9 after a new life), closed map 1 untouched.
+- D4: fl_rs's snd_init skipped only on the next round's restart (RTX_MODE 4): the front's (0) and the record's (8) keep
+  it (a tune may play there: far3.asm's "a tune's notes and noise held meanwhile"). Precedent: the brief's rule (drop a
+  call only where the remaining call leaves the chips in the same state), checked by every register.
+- D5: the restart's other candidates left, measured by routine (V below): the renderer's checksum (62 ms, RH2's guard),
+  gameinit's work (map 1's start too), the RAM clear. Precedent: m2ts's D1 (map 1's shared code), the closed map's rule,
+  RH2's real-hardware guard.
+- D6: item 3 (the death's closing set-up) measured, not built: on map 2 D's 354 ms meet about 9 ms of idle time in the
+  death (map 1's lightest scene had 345 ms against 368, M1E), so D composed during the death would take its pictures from
+  30 to about 18 a second; m2t has D's commands issued a few a picture (the V9990 copying while the R800 plays) to
+  measure, or the notes' LATE line. Precedent: M1E's "why not built", the closed map's rule (map 1's frames before
+  ED-209's death unchanged).
+- D7: items 4 (the change against MAME's pictures, pixel for pixel) and 5 (way (b)) left open for m2t, in the report's
+  section 4's order. Precedent: the brief's deadline (the report by 05:30).
