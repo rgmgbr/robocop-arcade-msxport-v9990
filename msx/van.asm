@@ -219,18 +219,16 @@ vt_set:
         jr c,vt_wait
         if V9K & VAN_D1         ; (m2j, D1 (a): docs/V9990_MAP2_PLAN.md D1) the street's backlog comes in first and the van
         ld a,(ED_PH)            ; waits for it from T + 63, as ED-209 does on map 1 (msx/ed209.asm et_wait: v9g_blog, CY
-        cp 2                    ; while a record waits in the street's queue or apart), VQ_T counting on; VAN_BLW ticks
-        jp nc,van_life          ; at most (a safety cap: the gate keeps the boss's room from ED_PH 1, msx/v9k/v9gate.asm
-        ld de,VAN_BLW           ; g_edon). ED_PH 2 on: the van's life, as VQ_T past 63 before
-        or a
-        sbc hl,de
-        jr nc,vts_go
-        ld a,FAR24_BANK
+        cp 2                    ; while a record waits in the street's queue or apart), VQ_T counting on; (m2tg2) with
+        jp nc,van_life          ; no cap, as et_wait has none (VAN_BLW let the van in with records queued, and D1's end
+        ld a,FAR24_BANK         ; rule dropped them: b5's CLS). ED_PH 2 on: the van's life, as VQ_T past 63 before
         ld hl,g_blogf
         call fx_far
         ret c
-        call vt_xs2             ; (m2tg) and no street walker of map 2's crowd slots (XS_B2) on the window
-        ret c
+        call vt_xs2c            ; (m2tg2) and no street walker of map 2's crowd slots (XS_B2) on the window (m2tg's
+        ret c                   ; vt_xs2), VAN_BLW ticks at most: the deadlock guard only (msx/far8.asm)
+        jr vts_go
+        ds 6                    ; (m2tg2) vt_set keeps its length: FAR8's code after it stays at its place
 vts_go:
         else
         jp nz,van_life
