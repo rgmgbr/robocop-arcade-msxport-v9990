@@ -424,3 +424,13 @@ were never changed.
   Every label past ds_sol moves by 29 B (vv_spr 0BD6Bh -> 0BD88h); the labels before it do not.
 - **FAR8 (bank 34):** 5,441 B, unchanged in size: the van's coin seed reads g_tick, not vbl_count (the same `ld a,(nn)`).
 - No other bank changed in size; 255 of 256 banks still hold data.
+
+## Measured: V9990 edition, m2h4, map 2's weapon 1 boxes, the broken crate's wall, the punch's spark (2026-12-13)
+
+- **FAR6 (bank 32):** 7,645 B, 547 B free (+214 B from 7,431 B), all in m2h3's map 2 tail (from m3_sbx on; no byte
+  before it moves): w1_img (weapon 1's four box lists and their pointers by direction, 83 B with W1_GO's code), m4_tk,
+  m4_w1on, m4_sbx, m4_brk, m4_bfl and m4_pc.
+- **Page 1, the turbo R's RAM copy:** w1_img's copy at 5800h-5852h on map 2, inside robo_sprites' room (57E7h-586Eh),
+  which the V9990 edition never runs (msx/frame.asm's picture returns before its call; robo_sprites' run count 0 on every
+  course); shot_hit's sth_pb (667Bh, 3 B) is patched there and put back off map 2. No ROM byte of page 1 changes.
+- No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B.

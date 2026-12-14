@@ -94,3 +94,19 @@ if {[info procs m2j4_rec] eq ""} {
         }
     }
 }
+# --- (item 2) kind m4qF: m2quiet (GT, seed 41) whose keys are R for the six ticks from a break's next tick (m3_pc set at
+# tk_go n: a crate broken in tick n - 1, msx/far6.asm m3_brk): RoboCop walks into the broken crate's place at once.
+# "F n pc V x X" at each such tick n (into OUT/QUF/m2h4_obs.txt); his x after each tick: m2c's T lines.
+proc cr2_m4qF {pre o done} { set ::m2h2_kind ""; m2h2_koff; set ::m2h4_fon 1; set ::m2h4_fr -1; m2c_kind $pre $o $done QUF quiet $::CR1_G 41 220 }
+if {[info procs m2h4_pilot0] eq ""} { rename m2c_pilot m2h4_pilot0 }
+proc m2c_pilot {} {
+    set k [m2h4_pilot0]
+    if {![info exists ::m2h4_fon] || !$::m2h4_fon || ![info exists ::m2c_go] || !$::m2c_go || $::m2c_ended} { return $k }
+    set pc [peek [m2h2_lab m3_pc 0xC8E5]]
+    if {$pc} {
+        set ::m2h4_fr [expr {$::m2c_nt + 5}]
+        m2h4_put [format "F %d pc %d x %d" $::m2c_nt $pc [m2h4_w [m2h2_lab rx 0xE02D]]]
+    }
+    if {$::m2c_nt <= $::m2h4_fr} { return R }
+    return $k
+}
