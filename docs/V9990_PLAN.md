@@ -7375,3 +7375,59 @@ Step m2j4 (branch m2j4 from main's f300c79; report build/archive/m2j4/m2j4.md). 
     as open", and map 1's flash kept out of the top band's banks as the target).
   - m2k4_sw's held verdict at switch 2: the ticks' grouping, not a slower switch (b03cf070 first, as the brief says; the
     switch picture's frames a tick within 0.14 of b03cf070's).
+
+## M2PF (2026-12-13): map 2's picture rate by routine and 5 s window, on b07d2a9; no product change, no test ROM
+Report: build/archive/m2pf/m2pf.md (its tables beside it). Tools: tools/v9k/m2pf/ (m2pf_prof.tcl, a PC sample every 0.2
+ms of emulated time; m2pf_prof.py and m2pf_classes.txt, routines and classes by window; m2pf_w5.sh, the tables;
+m2pf_lab.py, labs 63 and 64 rebased in a scratch copy). Courses: m2clear (GT), m2clears (ST), m2quiet (GT), m2quiets
+(ST), map 1's KRGF, TLE, TLC; b07d2a9 = ROM 8ef8f9db.
+- **V [M2PF] the sampler costs nothing:** m2clear's k4i_pics.txt is byte-equal with and without it.
+- **V [M2PF] the product unchanged:** `make rom TAG=44` gives 8ef8f9db (b07d2a9's ROM) and `make test` passes in the
+  same run (206 tests, 16 skipped).
+- **V [M2PF] the slow windows (pictures a second, GT / ST):** round 2's first 5 s 11.4 / 11.4 (ticks 11.2-11.4; MAME
+  22.06); the first stretches 10-20 s into the round 18.6, 15.6 / 18.6, 15.8 (quiet courses 10.8 / 11.2 at 10-15 s,
+  12.0-14.0 at 25-40 s); T to the van 10.7 / 10.7; the fight 11.2, 22.4, 26.0 / 11.2, 22.4, 26.2 by 5 s; the
+  passengers' second 5 s 14.0 / 14.4. Map 1 on b07d2a9: street 27.6-29.7, ED-209's fight 24.8-27.2 (KRGF, TLE).
+- **V [M2PF] the fight's first 5 s by class** (GT, 89.3 ms a picture, 29.2 ticks a second; ST within 0.1 ms): logic
+  20.6 (sl_copy 4.7), isr 19.7, bands 11.3, solids 10.0, crowd 9.5, cells 4.5, HUD 3.7, render 3.4, ground 3.0, chip 1.8,
+  scroll 1.0, list 4 0.4; 110 of 25,000 samples unnamed. Map 1's ED-209 fight (KRGF): 36.8-39.4 ms a picture, logic
+  5.2, gate 6.9-7.5, isr 6.4-7.0, crowd 6.0-6.8, bands 4.5-4.8.
+- **V [M2PF] T to the van:** 23 pictures at 10.7 a second, 93.3 ms each; the van's job vt_run + vtt1 5.7 ms and the
+  unpacker 1.6 ms a picture, the rest the fight's classes. The passengers' second window: 71.4 ms a picture.
+- **V [M2PF] the drift:** m2j3's 675cd154 gives m2j3's van phases exactly; b07d2a9 gives up to 0.6 a second less or
+  more per window on the same course (FAR2 and FAR34 differ, FAR31/FAR33/FAR8/code byte-equal; the first logic
+  difference at tick 119).
+- **V [M2PF] round 2's start (KRGF):** the hold from the first picture (142.10 s) to the play's first tick (145.07 s):
+  READY?'s wait 1.1 s, the shutters about 0.9 s, the store's keys 0.42 s (vs_key at 3D00h, 144.65-145.07 s); then
+  27-30 a second, 8-15 at the camera's first move (150-153 s). The restart's set-up after the intro's end: 33 frames
+  (v9boot 4, gameinit 2, the V9958's tiles 3, the ISR's loads 6, the camera's columns 8, the first HUD 6.5).
+- **V [M2PF] switch 1:** on the quiet courses 3.79 frames against 3.08 / 3.09 (held: the stretch's first 8 cells about 6
+  ms and the sound's peak about 8 ms); on the clear courses 5.78 / 5.71, the next 6.4 / 6.3.
+- **V [M2PF] form (e) on b07d2a9:** m2j2's lab block no longer links (v9draw.asm calls the product's vv_hook, vv_spr,
+  vv_front, vv_part); moved unchanged to FAR34 (m2pf_lab.py), lab on against off over the fight (von 1): lab 63 costs
+  3.98 / 4.31 pictures a second (GT / ST), lab 64 4.43 / 4.47; the strip's R800 time about 56-64 ms a second (GT: the
+  cells' class, ce_wait).
+- **I [M2PF] the model:** the fight's first 5 s = fixed 347 ms a second (isr 221, bands 127) + the logic 377 (12.9 ms a
+  tick at 29.2 ticks) + the pictures 271 (24.2 ms each): 11.4 a second (11.2 measured). On map 2 the logic keeps 29-30
+  ticks a second, several a picture; on map 1 it runs one a picture.
+- **I [M2PF] the candidates** (bounds from the profile, none measured by a lab): the crowd's unchanged sprites (-4.8 ms a
+  picture), the solids' early reject (-56 ms a second, FAR6), resident cells (-3.5), the HUD on change (-2.5; 8.6 at a
+  switch), switch 1's cells ahead (3.79 to about 3.4 frames), the van's pair table (T to the van, 10.7 to 11.4), the
+  leftovers (-1.5). All at their bounds the fight's first 5 s reaches about 27, at half about 17. Shared code (isr, the
+  sound, the bands, sl_copy, page 0's writers) only through map 2's sites.
+- **I [M2PF] (e) after the candidates:** over the fight its 57-64 ms a second make 3.5-3.9 pictures at today's 16.4 ms a
+  picture and 4.8-8 at the 8-12 ms the candidates aim at; in the fight's first 5 s about 27 at their bounds becomes about
+  23 with it (map 1's floor 24).
+- **I [M2PF] map 2's gate (m2t):** map 1's costs 6.9-8.0 ms a picture; at that cost the fight's first 5 s goes from 11.2
+  to about 8.8 today, from 27 to about 17 at the candidates' bounds.
+- **Decisions [M2PF] (the user's delegation of 2026-12-12, each with its precedent):**
+  - the windows from the round's start and each van phase's first tick: m2i2's and m2j3's tables;
+  - map 1's reference from KRGF and TLE (TLC forces the cadence): the brief's 27-30 and 24-27;
+  - the savings bounded by the profile, measured by m2pf2's own steps: K4l's profile first;
+  - (e) measured with m2j2's block moved to FAR34, lab on against off in one build: m2j2's method;
+  - (e) stays out, the rubble in layer B as the known difference, measured again on m2pf2's result: m2j2's rule (K4h's
+    4.4 pictures a second) and map 1's boss-fight floor of 24;
+  - the order for m2pf2: the fight first (24-27), then the stretches (27-30), by saving per byte (the ROM full).
+- **Open, in order:** m2pf2 (candidates 1-7, each measured on m2clear and m2clears, map 1 by zcost), then (e) once more;
+  m2t (the gate's cost a picture, round 2's hold, the restart's 33 frames); the logic's step (12.9 ms a tick in the
+  fight: sl_copy 1.8, the solids and shots 3.8, the van 1.3, the ground 1.2).
