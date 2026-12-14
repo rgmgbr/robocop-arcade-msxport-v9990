@@ -7431,3 +7431,113 @@ m2pf_lab.py, labs 63 and 64 rebased in a scratch copy). Courses: m2clear (GT), m
 - **Open, in order:** m2pf2 (candidates 1-7, each measured on m2clear and m2clears, map 1 by zcost), then (e) once more;
   m2t (the gate's cost a picture, round 2's hold, the restart's 33 frames); the logic's step (12.9 ms a tick in the
   fight: sl_copy 1.8, the solids and shots 3.8, the van 1.3, the ground 1.2).
+
+## M2K5 (2026-12-13): map 2: the top HUD group off the flash's entries, the crate's shades, POWER's first line, the spark; no test ROM
+
+Step m2k5 (branch m2k5 from main's 741a36c; report build/archive/m2k5/m2k5.md). Product ROM `make rom TAG=44`
+72f8e5c12da43b35ebf80bb3c5322ca9b8b31145796a298c168af87e2661d4a3, not sent.
+
+- **V [M2K5] the fault (m2j4's open item 1):** on main (9ff85963) the blank (HI 227) wrote bank 2's entries 1-15 with
+  the top group's colours and MID (HI 32) put back 2-15 one a line, so the flash's greens (2:7, 2:8, 2:12: d3_green's
+  copies and palette 15's records) held HUD colours down to lines 38-43. m2clear's window gunman ($09) hit at 1537 on
+  lines 20-36: 330 flash pixels on window lines 0-42, 50 green and 280 grey, dark red and red ((11,11,11) 122, (11,0,0)
+  66, (28,2,7) 92: m2j4's 280) on the true raster (tools/v9k/m2k5/m2k5_fx.py on m2k5_top.tcl's fx dumps).
+- **V [M2K5] the way chosen, the top group's entries moved (way a):** part 0 (map 1's bank-0 cell, pens 4-15) stays in
+  bank 2 with its pens 7, 8 and 12 at entries 1, 2 and 3; part 1 (pens 14-15, the blues) goes to bank 1's 4 and 8, the
+  hostage's only entries (palette 9: window line 142 and down in MAME m2n and m2q; tools/v9k/m2k5/m2k5_pens.py: no other
+  record uses them); the greens are never written on map 2. msx/v9k/v9draw.asm m3_top remaps both parts' cells through
+  M5_T0 (18 B); MID puts back bank 2's 1-3, 5-6, 9-11, 13-15, then bank 1's 4 and 8 (13 writes for 14, 52 B for 45); the
+  blank's runs keep their places and their writes (the values change). Cost: FAR33 +26 B (8,148 B, 44 free), V9H2 +7 B;
+  no new raster write (one fewer at HI 32).
+- **V [M2K5] the remap's time:** m3_top's first remap (a nibble loop through M5_T0 for every byte) cost map 2 3.2 % of
+  its pictures (m2clear GT: 1,674 against main's 1,729 over the same 82.06 s; the score's cells come several at once).
+  The final loop turns each pixel pair by RRD and leaves a clear pair (0) alone (20 B a byte's turn for 32; every byte
+  value of both parts' pens gives the old loop's result, by simulation): 1,741 pictures (21.21 a second, main 21.07),
+  every 5 s window within -0.2 and +0.6 of main's; part 1's cells, remapped before by m2k's hc_rm, now cost less than
+  there.
+- **I [M2K5] way (b), the flash's entries moved (not chosen):** three entries of bank 1 or 3 written by the blank and
+  put back by MID (+3 writes at each), and the pieces above line 43 sent to that bank: a test by piece in d3_green's
+  copies and in palette 15's records' path, and a second flash map; more code and more raster writes than (a).
+- **V [M2K5] the proof, true raster, m2clear (GT) and m2clears (ST):** the $09 at 1537: 330 green pixels on lines 0-42,
+  0 other, on both machines (fx1_0, fx1_1); m2k_caps --top 32 --low build/v9k/game2/m2k3_low.json --raster --mamepx: 0
+  character pixels differ in 193 dumps a machine (main: 840, from fx1_0, fx1_1 and p01540); the HUD's only in the STAGE
+  CLEAR dumps (m2r5's model, as main's), band entries only in the cut frames and under STAGE CLEAR, the scenery's only
+  st3_0's 35 px (a cut's frame, as main's), the car 7,964 px with 0 differing; the MAME sweep (m2j4_meta's 58 dumps a
+  machine): 0 faults, one suspect (t01600's 26 px, the gunman's white below). m2k5_low.py 0 late writes; 0 held and none
+  never made (m2c_ana --records, 78 of 78); v9_miss 0; v9quiet the same V9958 writers as main's; by frames a tick
+  (m2j4_swtick.py) switches 1 and 2 over their neighbours as on main (5.78, 2.97; main 5.78, 2.99), switch 4 under (main
+  over).
+- **V [M2K5] the top group unchanged:** 118 pairs of the periodic dumps (main | m2k5, every 20 ticks, stretches A-F):
+  139,295 top-group pixels of the same pattern show the same colour; the 4 that differ are p00900's score digit (1700
+  against 1800 at that dump: a glyph, the course's score). Picture m2k5_top_stretches.png.
+- **V [M2K5] the bottom group's first line (found by the true raster):** POWER's top line (window line 196, map 1's pen
+  15) showed 14 px in another colour (yellow in stretch D, orange in E) in about one dump in ten on main's build (13 of
+  its 193: cut2_2, cut2_3, gf8_2, p00940, st4_1, st4_2; p00980, gf12_1, gf12_2, p01080, p01120, s1180, p01200): LOW's
+  13th write is in force from line 196 only when its three bytes go out in line 195's blank, and its blue byte fell past
+  it in those frames (any write's bytes straddle a line in some frames: tools/v9k/m2k5/m2k5_low.py counts them by
+  write). The group shows map 1's pens 3, 4 and 15 on its first line in every stretch (579 dumps of three courses), so
+  tools/v9k/m2k3/m2k3_low.py swaps a last write of those pens with the latest write before it that is not one: D ends
+  3:4, 3:6, 3:5 (60 B), E ends 2:3, 3:1, 2:4 (66 B, LOW_MAX); A, B, C and F unchanged; m2k3_nib's place unchanged.
+  m2k5_low.py: 0 late writes on the final build (main: D's 3:6, E's 3:1). Picture m2k5_bottom_line196_5x.png.
+- **V [M2K5] the crate's flash (item 2):** MAME draws it in four greens: (0,176,0) 70, (0,159,0) 60, (0,208,0) 55 and
+  (0,195,0) 36 px at 683 (under the first fireball), 72, 59, 55, 42 at 686; main one, (0,197,0) (GMAP3 voted by palettes
+  8 and 12 only, the entries they never take to 2:12). The entries 8 and 12 never take (1, 5, 6, 13) now take the votes
+  of bank 3's other palettes drawn through these copies (the crates' 6, the van crew's 10), the same rule: 6 and 13 to
+  2:7 (0,148,0). The crate's pen 9 (MAME's (0,159,0)): at 683 (0,197,0) 793 and (0,148,0) 160 px (main 953 and 0); at
+  686 (crate 4) 844 and 170 (main 1,014 and 0); at 365 700 and 245 (main 851 and 94), (0,230,0) 68 on both. Palettes 8
+  and 12's entries unchanged (their votes first). Pictures m2k5_crate_683_686_4x.png, m2k5_crate_365_4x.png.
+- **V [M2K5] the crate's other shades stay a known difference:** its pens share bank 3's entries 1, 5, 10 and 11 with
+  the thugs (palettes 8, 10, 12), whose votes keep them; 94 px of its pen 12 (types 6 and 7) show (0,148,0) where MAME
+  shows (0,208,0) (entry 3:3, the thugs' vote). A crate-only map needs a third 256-byte page (GT1 and GT3's form) and
+  code: no room (FAR33 44 B).
+- **V [M2K5] the window gunman's flash white stays a known difference:** palette 4's pen 11 maps to bank 1's entry 5
+  (m2f's fit), (181,189,189) where MAME's flash shows (230,230,230) (26 px at t01600, the sweep's one suspect). Bank 1
+  has no free entry: 4 and 8 the hostage's (and now part 1's on the top lines), the rest shared by palettes 3, 4, 9 and
+  11, so a white there changes another character's colour. The spark's white (below) is the same entry.
+- **V [M2K5] the spark (item 3; m2h4's report gives its 807 picture to the drawing):** on m2h4's 748bd13d, a dump at
+  each picture's close with nothing else queued (tools/v9k/m2k5/m2k5_lanepic.tcl; m2k5_pictime.py: every spk dump on
+  time). Bar 1: one picture a tick (336-345); the spark (pk_vis 80h-83h) in pictures 340-343, MAME's place and drawing.
+  Bar 2: the pictures close at ticks 803, 806, 808, 810, 812, 813, none at 807; pk_vis 0 in 806 (pk_f 80h), 81h in 808,
+  83h in 810, 0 in 812, so the spark shows 808-811 against MAME's 807-810: its place and drawing MAME's in 808,
+  obj_spark draws pk_vis 80h too (bar 1's 340). The drawing needs no change; tick 807's missing picture is the rate
+  (m2pf2). Its colours: MAME's red, orange, peach (230,176,123), cream (230,208,176) and white; the port's (197,25,8),
+  (230,107,0), (230,189,148) for both the peach and the cream, and (181,189,189) for the white (1:5, the gunman's).
+  Pictures m2k5_spark_bar1_338_342.png, m2k5_spark_bar2_805_809.png.
+- **V [M2K5] the dumps' timing:** rg_dump9 serves its queue one dump a frame, so a dump is its picture's only when
+  nothing was queued before it: m2h4's 807 dump (taken at tk_go) and this step's first 340 dumps (behind m2j3_lab's sf
+  dumps) showed the next picture (RoboCop crouching, the bar no longer green). m2k5_pictime.py flags them (LATE:
+  captured after the next picture's close).
+- **V [M2K5] seen for the logic steps (not changed here):** near bar 2 the port's pictures carry two ticks (803-813); at
+  805 the port's course differs (the taker flashing, a body on the floor); crate 1's flash picture is at 365 where
+  MAME's 365 already shows the explosion; at 683 MAME shows crate 5's flash and its first fireball in one picture, the
+  port the flash, then the explosion; a one-tick flash shows only when a picture closes on its tick (crate 4's at 686: a
+  picture on main's build and on the final build, none on this step's a2b781aa, whose pictures were 683, 685, 687).
+- **V [M2K5] map 1 at zero cost (72f8e5c1; KRGF, TLC, TLE and idle on the GT, idles, m2rqs and m2r2gs on the ST):**
+  zcost (main's 9ff85963, W/main_logs/zc_new15): banks 16 and 59 differ, FAR33's 2,077 B all in class m2k3, 0 bytes
+  outside. TLC (plays 1-2) and TLE's play 1 equal to m2h4's 748bd13d (main's map 1) by tick and frame (1,453 and 2,747
+  ticks; 3,041 and 5,999 frames); against m2j2's m1 the same as m2h4's (TLE's +1 frame at 2596 and its 14 ticks fewer:
+  m2r5's); KRGF's k4f_log equal for 3,340 lines (133.0 s, m2r5's point); I and IS 0 logs differ. Run counts: m3_top,
+  mt_p0, mt_rm, mt_r1, m3_cell, d3_m2k3, vv_spr, ds_sol and d3_green 0 on TLC, idle and idles, and from the round's
+  change (fl_go) on in KRGF, TLE, m2rqs and m2r2gs (m3_top 102-686: the positive control). Pictures: TLC's 29 dumps
+  byte-equal to m2j2's; TLE's 111 byte-equal to m2j2's but the 8 at 2525-2725 (m2r5's closing: 2600, 2650 and 2725
+  byte-equal to m2r5's own run). The poison build (V9K_POISON=1; lab2, idles, TLE): one map of bank 255 a course, PC
+  AF06h in bank 42 (the known one), the guard's 254 none. Lints: banklint 0, ramlint --m6 --m7 0 new overlaps,
+  renderlint PASS (its self-test catching both), stublint 0; no far bank over 8,192 B; `make rom TAG=44` and `make test`
+  in one run (206 tests OK, 16 skipped).
+- **Decisions [M2K5] (the user's delegation of 2026-12-12, each with its precedent):**
+  - way (a), the top group's entries moved off the flash's: map 1's rule (its top group off its flash's bank 3), by
+    its purpose: no entry the flash draws carries HUD colours; part 0 stays in bank 2 on entries the flash never uses;
+  - part 1 in bank 1's 4 and 8, the hostage's: m2f's lists (a top-band entry free in every stretch), checked against
+    MAME m2n and m2q (she is never above window line 142);
+  - the remap made cheap in the same step (RRD, clear pairs skipped): the rate is m2pf2's to raise, never this step's to
+    lower (map 1's K4l and m2pf's measures);
+  - LOW's last write off the first line's pens: m2k3's stretch rule (characters' slack kept at 2 or more) and zero
+    glitches (a pixel the arcade keeps must not change between pictures);
+  - the crate's pen 9 to 2:7 and its other shades left: characters first (the thugs' votes kept), no room for a third
+    table (the ROM full, docs/ROM_BUDGET.md);
+  - the gunman's white and the spark's left: no character loses a colour for another's (D2's banks, m2f's fit);
+  - the spark's drawing unchanged: fidelity checked by picture-exact dumps before any change (verify the verifier).
+- **Open, in order:** m2pf2: tick 807's picture (two ticks a picture at bar 2) and the one-tick flashes the grouping
+  drops (crate 4 at 686 on one build, MAME's crates at 915 and 917); m2t: the crate's break order (MAME's flash and
+  first fireball in one picture), the taker's and RoboCop's flash pictures (m2h4's items 3); the crate's four greens
+  and the gunman's white only with a free entry or table (known differences until then).
