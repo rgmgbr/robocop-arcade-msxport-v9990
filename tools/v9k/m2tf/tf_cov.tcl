@@ -4,7 +4,8 @@
 #   ::tf_cp {NAME ADDR BANK ...}: page 2 sites with the far bank BANK at A000h (sh_a, F241h)
 #   tf_cov_on OUT: OUT gets "course K MACHINE NAME N FIRST_TIME FIRST_MAP ... edd T" (FIRST_MAP: st_map E2DAh at the
 #   first run; edd: the emulated time ED-209's energy reached 0 on map 1, from msx/ed209.asm ex_hp = tc_slot + 15
-#   written 0 while ED_PH is 2 and st_map is 1), rewritten at each new machine and every 10 s
+#   (D10Fh) written 0 while ED_PH (D663h) is 2 and st_map is 1: game_v9k_test44's labels), rewritten at each new
+#   machine and every 10 s
 proc tf_cov_on {out} {
     set ::tf_cout $out
     set ::tf_cn 0
@@ -37,7 +38,7 @@ proc tf_hit {n} {
 proc tf_ed {} {
     if {$::tf_edd ne "-" || $::wp_last_value != 0} return
     if {[peek 0xE2DA] != 1} return
-    if {[peek $::rg_label(ED_PH)] != 2} return
+    if {[peek 0xD663] != 2} return
     set ::tf_edd [format %.4f [machine_info time]]
 }
 proc tf_conm {cmd code result op} {
@@ -53,6 +54,6 @@ proc tf_conm {cmd code result op} {
         set ::tf_cm($n) -
         debug set_bp $a "\[peek 0xF241\] == $b" [list tf_hit $n]
     }
-    catch { debug set_watchpoint write_mem [expr {$::rg_label(tc_slot) + 15}] {} tf_ed }
+    debug set_watchpoint write_mem 0xD10F {} tf_ed
     catch tf_cwrite
 }
