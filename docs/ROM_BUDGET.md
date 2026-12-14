@@ -454,3 +454,13 @@ were never changed.
   without x7_one's call (+13 B). FAR6 is never mapped on map 1 (m2a_watch's maps by page on the map-1-only courses), so
   the bytes it moves (from sdt_go on) cost map 1 nothing.
 - No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B.
+
+## Measured: V9990 edition, m2y, the V9958's column job off the van's RAM (2026-12-14)
+
+- **FAR6 (bank 32):** 7,799 B, 393 B free (+76 B from 7,723 B): m4_w1on's tc_get hook (49 B: tgi_img's copy, tc_tile's
+  FFFFh fill, the jp TG_GO with the interrupts' state kept) and tgi_img itself (27 B), copied at map 2's first solids
+  tick to TG_AT (5853h-586Dh, robo_sprites' room in the turbo R's RAM copy of page 1, after m2h4's w1_img: 1 B left
+  before rs_s8). FAR6 is never mapped on map 1 (m2a_watch's maps by page on TLC, I and IS: bank 32 at A000h 0 times).
+- msx/tiles.asm: a comment at tc_get's first instruction (the patch site); no byte changed.
+- No other bank changed (zcost.py against W/main_logs/zc_new18: only bank 32 differs, 0 bytes outside the classes);
+  255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B.
