@@ -7579,3 +7579,57 @@ Step m2k5 (branch m2k5 from main's 741a36c; report build/archive/m2k5/m2k5.md). 
   drops (crate 4 at 686 on one build, MAME's crates at 915 and 917); m2t: the crate's break order (MAME's flash and
   first fireball in one picture), the taker's and RoboCop's flash pictures (m2h4's items 3); the crate's four greens
   and the gunman's white only with a free entry or table (known differences until then).
+
+## M2PF2: map 2's logic made cheaper, the rate's logic half (2026-12-13); no test ROM
+
+The brief: build/archive/m2pf2/BRIEF_m2pf2.md; the report: build/archive/m2pf2/m2pf2.md. Map 2 only; map 1 at zero cost
+(only FAR6 changes, a bank map 1 never maps). The renderer's half is m2pf3's.
+
+**Verified (runs, m2pf's sampler, by-tick logs):**
+- The baseline, 2acb836 (748bd13d): the van fight's first 5 s (CLR, FS-A1GT) 10.20 pictures a second, 29.80 ticks, the
+  logic (classes logic + solids + ground) 378.8 ms a second = 12.71 ms a tick; FS-A1ST 11.40 pictures, 12.68 ms a tick.
+  m2pf's b07d2a9 had 12.9 ms a tick there: m2h4 moved the logic's cost by no measurable amount.
+- Three savings, FAR6 only (+78 B), each measured on its own (the whole round's samples, both machines alike):
+  S1, m3_sbx's map 2 shots tested against the solids' boxes only when within reach (a shot of codes 0-31 at least the
+  box's half width + 40 px from it can meet it in no box and no move of this tick: shot_vel3's |vx| <= 12, 13 with
+  add_88's carry; shot_boxes', shot_boxes2's and w1_img's |dx| + half w <= 24): its routines 2.49 -> 1.27 ms a second.
+  S2, sdt_go's objects 256 px or more from him passed at once (the loop's own test first): 12.0 -> 10.7 ms a second.
+  S3, x7_run's free blocks and blocks of another type than 0Eh passed without x7_one's call: 6.4 -> 4.4 ms a second.
+- The logic a second, 2acb836 -> m2pf2: the fight's first 5 s 378.8 -> 369.9 ms (FS-A1GT), 380.5 -> 368.6 (FS-A1ST);
+  the passengers' second 5 s 347.3 -> 332.6 and 345.9 -> 332.8; the pictures there 10.20 -> 11.60 and 11.40 -> 11.60,
+  14.20 -> 15.40 and 14.40 -> 15.40. Round 2 in all: 1,657 -> 1,685 pictures (FS-A1GT), 1,669 -> 1,688 (FS-A1ST).
+- The logs by tick (m2c_log, cr5_hits, cr5_ev, k4i_keys, k4j_ed, cr2_log) of CLR, CLS and QUI equal 2acb836's but for
+  times, the renderer's camxw and the van's fields before vn_init (von 255: VN's bytes then are the tile cache's).
+- **QUS (the FS-A1ST's quiet course) moves, and it moves on 2acb836 too:** a timing-only lab (2acb836 with a delay loop
+  in x_sd_tk2, no logic changed) moves it exactly as S2 and S3 do (two more rider shots, effects 52 at 1089 and 1092,
+  bullets in E550h and E570h); S1 alone does not move it. The cause, by a write watch on 2acb836's QUS: at tick 1087 the
+  V9958's column job, run in the spare time (wait_tick > feed_step > feed_one > fo_t > issue_tile > it_w > tc_get,
+  msx/tiles.asm tcg4: tc_slot[the victim's old tile] = FFh), writes FFh into rider 1's en_hitp (VR_BLK+27, D25Fh), and at
+  1088 into his en_f1e (D263h): he fires no more. The van's state lives in the tile cache's RAM (VN = tc_slot+64, VR_BLK
+  = VN+260, both to tc_slot+512: msx/van.asm), taken as free from the set-up's end; on the V9990 edition tc_load loads
+  nothing, but tc_get still keeps tc_slot, tc_tile and tc_ref for every tile the column job asks for. How much of that
+  work a picture's spare time holds decides which van bytes are hit and when: the van's logic follows the picture rate.
+
+- Map 1 at zero cost: only FAR6 differs from 2acb836 (zcost.py), and FAR6 is never mapped on map 1 (bank 32 at A000h 0
+  times on TLC, I, IS and the poison IS); TLC, TLE's play 1, KRGF to 133.0 s, I and IS equal by tick to m2j2's
+  baseline (m2h4's results); this step's routines run 0 times on those courses and on lab2 (map 2) m3_sbx 21,788,
+  sdt0 122,206, x7r_n 157,020; poison: bank 255 only at AF06h in bank 42, the guard's 254 at boot.
+- The forced course m4qF (m2h4's lane, with m2a_watch_on) reaches round 2 now: breaks at ticks 283, 494, 699, 739 and
+  763, equal on both builds; RoboCop punches from about 30 px and its six R ticks take him 10 px, so it never meets the
+  broken crate's place at the break's next tick: m2h4's open item 0 stays open.
+
+**Inferences:**
+- Any change of map 2's picture rate (m2pf3's renderer savings too) moves the column job's writes and with them the van's
+  riders, their shots and what follows. The arcade has nothing like it (its riders' +$1E comes from their record).
+- The same writes may hit other van fields (vn_x, vn_hp, VN_PS ...) on other courses; and tc_slot's other tenants on
+  other maps (clr_ev at tc_slot+43, B5Q_SET at tc_slot+404) if the column job runs while they live. Not checked.
+
+**Decisions (precedent):**
+- S1 rejects at + 40 against shot_hit's PACE1 reject at + 33: the reach of one tick's move added (PACE1's precedent:
+  a miss that leaves nothing behind; th_sboxes's own miss, Z and A 0).
+- S2 keeps sd_tix and the count for the near objects only: the far ones never read them (the loop's precedent).
+- The column job's writes into the van's RAM not fixed here: the fix is a logic change in shared code map 1 runs
+  (msx/tiles.asm or msx/scroll.asm's feed, outside this step's files), so it is reported, not hidden (the brief; m2j4's
+  coin moved to g_tick by its own step). The fix proposed: on the V9990 edition the column job's tile bookkeeping off
+  on maps 2-7 (a page-1 RAM patch of tc_get made after map 1, as m2h4's sth_pb), proved by tick against a build whose
+  QUS no longer moves with a timing-only lab.

@@ -446,3 +446,11 @@ were never changed.
   (578). Map 2's data only.
 - No other bank changed; 255 of 256 banks still hold data. zcost against main's 9ff85963 (W/main_logs/zc_new15):
   banks 16 and 59 differ, FAR33's 2,077 B all in class m2k3; 0 bytes outside the classes.
+
+## Measured: V9990 edition, m2pf2, map 2's logic made cheaper (2026-12-13)
+
+- **FAR6 (bank 32):** 7,723 B, 469 B free (+78 B from 7,645 B): S1, m3_sbx's early miss (m5h_far, m5_far, m5_miss:
+  +49 B); S2, sdt_go's far objects passed at once (+16 B); S3, x7_run's free blocks and blocks of another type passed
+  without x7_one's call (+13 B). FAR6 is never mapped on map 1 (m2a_watch's maps by page on the map-1-only courses), so
+  the bytes it moves (from sdt_go on) cost map 1 nothing.
+- No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B.
