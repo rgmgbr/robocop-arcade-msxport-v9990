@@ -19,8 +19,9 @@ re-cut, the lines over 16 after it, and the measured count of (i) and (ii).
   mkv9game.piece_word); the keys and records in map 1's format.
 - The lines over 16: every tick of both runs, each object's cells (m2b's census attribution) re-cut as one picture, every
   sprite on its 16 lines, with the props and the van in or out; the HUD's sprites a line (item 2) on its bands.
-- The count: map 2's re-cut cells, those byte for byte in map 1's store (build/v9k/game/v9c*.bin, any orientation), and
-  before the re-cut the (cell, palette) pairs map 1 also converts, shown the same or needing a pen map (rom.md (c)).
+- The count: map 2's re-cut cells, and before the re-cut the (cell, palette) pairs map 1 also converts, shown the same or
+  needing a pen map (rom.md (c)). (m2mk) Those byte for byte in map 1's store are no longer counted: the store
+  (build/v9k/game/v9c*.bin) is v9game's output, and v9game reads this step's sprites2.npz (make's order: m2f first).
 Writes M2F_RUNS/gen.json and M2F_OUT/sprites2.npz (cells, banks, keys, records, the record index).
 """
 import json
@@ -40,7 +41,6 @@ MK = M.mkv9game()
 import v9recut as RC  # noqa: E402
 import m2bspr_census as CN  # noqa: E402
 import d2s_sprites as S  # noqa: E402
-from mkv9test import pack4  # noqa: E402
 from robocop_frames import frames as robo_frames, sprite_cells  # noqa: E402
 from enemy_frames import frame_set, pieces as ef_pieces, gun as gun_rec, ARMED  # noqa: E402
 from levelprops import stacks as crate_stacks  # noqa: E402
@@ -288,20 +288,14 @@ def main(argv):
             b += struct.pack("<Hbb", MK.piece_word(key_id[kk], NC.banks[cid], fl), ox, oy)
         recs.append(bytes(b))
     words_bank1 = sum(1 for r in recs for k in range(r[0]) if struct.unpack_from("<H", r, 1 + 4 * k)[0] & 0x4000)
-    # --- the count: map 2's re-cut cells against map 1's store, and before the re-cut the pairs map 1 converts too
-    m1 = set()
-    for f in sorted((D.ROOT / "build" / "v9k" / "game").glob("v9c*.bin")):
-        raw = f.read_bytes()
-        m1 |= {raw[i:i + 128] for i in range(0, len(raw) - 127, 128)}
+    # --- the count: map 2's re-cut cells, and before the re-cut the pairs map 1 converts too. (m2mk) Not against map 1's
+    # store (build/v9k/game/v9c*.bin) any more: v9game writes it and reads this step's sprites2.npz, so reading it here
+    # made a cycle in make; nothing read those figures (m2f's own are in build/archive/m2f/m2f.md)
     robo_ids = {r for g, *_, r in index if g.startswith("RoboCop")}
     cell_users = defaultdict(set)
     for ri, pcs in enumerate(new):
         for cid, *_ in pcs:
             cell_users[cid].add("robo" if ri in robo_ids else "other")
-    def orients(img):
-        return [bytes(b for row in v for b in pack4([int(x) for x in row]))
-                for v in (img, img[:, ::-1], img[::-1], img[::-1, ::-1])]
-    in_m1 = [any(o in m1 for o in orients(NC.imgs[c])) for c in range(len(NC.imgs))]
     robo_only = [c for c in range(len(NC.imgs)) if cell_users[c] == {"robo"}]
     others = [c for c in range(len(NC.imgs)) if "other" in cell_users[c]]
     car = np.load(M.OUT / "car.npz")
@@ -320,13 +314,9 @@ def main(argv):
             need_map += 1
     bank_b = lambda k: -(-k * 128 // MK.BANK)                    # noqa: E731
     n_other = len(others)
-    n_other_new = sum(1 for c in others if not in_m1[c])
     count = {"cells_after_recut": len(NC.imgs), "robocop_only_cells": len(robo_only),
-             "robocop_cells_in_map1_store": sum(1 for c in robo_only if in_m1[c]),
-             "other_cells": n_other, "other_cells_in_map1_store": n_other - n_other_new, "car_cells": n_car,
+             "other_cells": n_other, "car_cells": n_car,
              "ii_own_set": {"cells": n_other + n_car, "bytes": 128 * (n_other + n_car), "banks": bank_b(n_other + n_car)},
-             "i_shared": {"cells": n_other_new + n_car, "bytes": 128 * (n_other_new + n_car),
-                          "banks": bank_b(n_other_new + n_car)},
              "pairs_before_recut": {"map2_non_robocop": len(m2_pairs), "also_map1": len(m2_pairs & m1_pairs),
                                     "shown_the_same": same, "need_a_pen_map": need_map,
                                     "map2_only": len(m2_pairs - m1_pairs)},
