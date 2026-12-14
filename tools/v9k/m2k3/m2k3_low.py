@@ -14,6 +14,7 @@ The rules:
   two banks (part 0: the text's bank, the bank of pen 3; part 1: the other), each pixel into the cell of its bank;
 - the writes go out one entry a line from line 183 (msx/v9k/v9r.asm bandw: entry k in force from line 184 + k), in
   m2f's order (by the line each entry is last shown on, m2f's release = swap line - slack), the latest last on 195;
+  (m2k5) but the last write is never one of the pens the group shows on its first line, 196 (FIRST_ROW);
 - stretch E leaves out pen 12 (ENEMY's text, (28,2,7)): ENEMY shows only from the van's boss point T, camera x 1280,
   which is stretch F (msx/van.asm sets b_on). Its 12 writes come after one write of bank 1's entry 1 with its own play
   colour (no change on the screen), so that each keeps m2f's line;
@@ -29,6 +30,8 @@ S_FROM = {"A": 0, "B": 192, "C": 512, "D": 768, "E": 1024, "F": 1280}
 LOW_LINE = 183                      # V9_BL_LOW: entry k in force from LOW_LINE + 1 + k
 TEXT_PEN = 3                        # black: POWER's and ENEMY's letters (map 1's glyphs 63-66, 76-79)
 ENEMY_PEN = 12                      # (28,2,7): ENEMY's letters only (glyphs 76-79)
+FIRST_ROW = (3, 4, 15)              # (m2k5) the map 1 pens the group shows on its first line, 196, in every stretch
+                                    # (tools/v9k/m2k5/m2k5_low.py on the courses' dumps; 197 on: 5, 6, 9, 8, 10-14, 7)
 
 
 def pens_of_low(low1):
@@ -60,6 +63,13 @@ def plan(hud_swaps, low1, fb1_1):
             del ent[ENEMY_PEN]
         assert len(set(ent.values())) == len(ent) and all(e >= 1 for _, e in ent.values()), s
         order = sorted(ent.items(), key=lambda kv: (rel[kv[1]], kv[1]))
+        # (m2k5) LOW's 13th write is in force from line 196, the group's first, only when all its bytes go out in line
+        # 195's blank: its blue byte fell past it in some frames on both machines (m2k5's true raster: 14 px of white
+        # at (28,28,0) on line 196 in D and E). So the last write is never a pen of FIRST_ROW: swapped with the latest
+        # one before it that is not (its slack for the characters grows; the swapped pen's stays >= 2, asserted below)
+        if order[-1][0] in FIRST_ROW:
+            k = max(i for i, (p, _) in enumerate(order) if p not in FIRST_ROW)
+            order[k], order[-1] = order[-1], order[k]
         writes = [(b, e, pen_col[p]) for p, (b, e) in order]
         pad = 13 - len(writes)
         writes = [(1, 1, tuple(int(v) for v in fb1_1))] * pad + writes

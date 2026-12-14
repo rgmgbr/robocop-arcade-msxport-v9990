@@ -434,3 +434,15 @@ were never changed.
   which the V9990 edition never runs (msx/frame.asm's picture returns before its call; robo_sprites' run count 0 on every
   course); shot_hit's sth_pb (667Bh, 3 B) is patched there and put back off map 2. No ROM byte of page 1 changes.
 - No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B.
+
+## Measured: V9990 edition, m2k5, map 2's top HUD group off the hit flash's entries (2026-12-13)
+
+- **FAR33 (bank 59):** 8,148 B, 44 B free (+26: M5_T0, the top group's pen table of both parts, 18 B, and m3_top's
+  remap of both parts' cells by RRD in place of m2k's hc_rm loop for part 1). Every label from m3_top on moves by 26 B
+  (vv_spr 0BD88h -> 0BDA2h); the labels before M5_T0 (0B832h) do not. m2k3's LOW runs grow inside their 64-byte
+  alignment (stretch D 60 B, E 66 B: +4, +2), so m2k3_nib keeps its place (0B180h); GMAP3's 16 B change in place.
+- **V9H2 (bank 16, map 2's head):** the swap runs' MID is 52 B (+7: 13 writes in 6 runs for 14 in 1); the blank's runs
+  keep their layout (SC_MID_OFF 159). SW_LOW 443, SW_CAR 509, SW_LT 538 (+7 each); the area still ends before V9_GLYPH
+  (578). Map 2's data only.
+- No other bank changed; 255 of 256 banks still hold data. zcost against main's 9ff85963 (W/main_logs/zc_new15):
+  banks 16 and 59 differ, FAR33's 2,077 B all in class m2k3; 0 bytes outside the classes.
