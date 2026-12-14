@@ -106,17 +106,27 @@ m3h_tk: call m3_tk              ; marker (m2h3: cr_tk + 1 there, map 2's phase a
         ret z
         ld c,0
         ld ix,PAL_RAM+SDR_OBJ
+sdt0:   ld de,(rx)              ; (m2pf2) his x, and B the objects left, read again after each object near him
+        ld a,(cr_jk+1)
+        sub c
+        ld b,a
 sdt1:                           ; (an object 256 px or more from him across does nothing this tick: the
-        ld (sd_tix),ix          ; arcade drops a solid that far from the view's centre; his punch, his body
-        ld l,(ix+SO_X)          ; and the bars' 64 px never reach it, and its state is on the pages)
-        ld h,(ix+SO_X+1)
-        ld de,(rx)
+        ld l,(ix+SO_X)          ; arcade drops a solid that far from the view's centre; his punch, his body
+        ld h,(ix+SO_X+1)        ; and the bars' 64 px never reach it, and its state is on the pages)
         or a
         sbc hl,de
         inc h
         ld a,h
         cp 2
-        jr nc,sdt2
+        jr c,sdt_n
+        ld hl,SO_LEN            ; (m2pf2) a far one: the next at once, sd_tix and the count not touched
+        ex de,hl
+        add ix,de
+        ex de,hl
+        inc c
+        djnz sdt1
+        ret
+sdt_n:  ld (sd_tix),ix
         ld a,(ix+SO_KIND)
         or a
         call z,sd_punch
@@ -133,7 +143,7 @@ sdt2:
         inc c
         ld a,(cr_jk+1)
         cp c
-        jr nz,sdt1
+        jr nz,sdt0
         ret
 
 ; --- (b4h) the flying drum, SO-05 (V, REA; build/archive/m2/f5/b4g.md 3): solid_draw ($19FAE) turns a broken drum
