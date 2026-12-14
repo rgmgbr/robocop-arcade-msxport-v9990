@@ -8183,3 +8183,76 @@ sampled ones):**
   groups among those that must come. D1's end rule: the user's order of 2026-12-12 (no enemy after a boss's death).
 - One decision a queue every picture rather than every other one: on CLR, CLS, QUI and QUS 5 pictures over 16 against
   8-13, at map 1's cost (the variants' KRGF ran in used sessions, not measured).
+
+## M2TG2: map 2's crowd gate, the second round (2026-12-14); no test ROM
+
+The brief: build/archive/m2tg2/BRIEF_m2tg2.md; the report: build/archive/m2tg2/m2tg2.md (runs in W/m2tg2_runs, W =
+~/msxports-work/v9k). The product ROM stays main's byte for byte (344b0961...): the code tried is behind G2_GROW, off.
+
+**Verified (main's ROM = the final; runs rf0, rf0k, rkf, rfp, pic):**
+- Over 16 by course (tools/v9k/m2tg/m2tg_over.py; the left-out entries by owner: tools/v9k/m2tg2/m2tg2_17.py), m2tg's
+  branch build (rz) -> main's ROM:
+  - CLR 0 -> 2 (17): ticks 3485 and 3584, line 145. The 17th entry is a van rider's (VR_BLK, D244h). On the line:
+    RoboCop and his shots 7, the street and field slots 5-6, the riders 2, bullets 1-2.
+  - CLS 3 -> 2 (17): 3584 line 145, a passenger's (XS_B2 C789h); 3651 line 156, a rider's.
+  - Each of these four comes in the van's fight, one or two ticks after a passenger's entry (records 70 at 3484, 73
+    at 3583, 75 at 3649).
+  - QUI and QUS 1 -> 0.
+  - KRGF in a fresh session 7 -> 8 (17-18): 3075-3083 (lines 172-187) and 3191 (line 156). All 42 left-out entries
+    are the solid C980h's. On line 172 the characters make 13 of the 18 entries (two $2B 4 each, $09 3, $1D 2).
+  - CLK (new: CLR with the walkers shot while the van waits, tools/v9k/m2tg2/m2tg2_kw.tcl) 2 (17): 1980, a rider's;
+    2045, a passenger's (XS_B2 C7B2h) on lines 145-151.
+- Never came: 0 on CLR, CLS and CLK (78 of 78). QUI and QUS: records 46, 50, 51, 55, 57, 58, 61 and 62 still in the
+  street's queue at the course's end, 68 and 69 with the van in D1; lost 0, dropped 0.
+- Events, port (MAME): CLR and CLS T 1202 (1194), D 3434 (1644), S 3444 (1724), C 3788 (2082); the van at D1's cap
+  (two street walkers alive). CLK: D 1753 (1644, +109), S 1807 (+83), C 2149 (+67).
+- Holds: 43 records held on CLR, CLS and CLK; the longest record 63 ($01), 417-424 ticks. The window's mean by
+  stretch on CLR, port / MAME: A 2.0 / 2.2, B 1.7 / 3.6, C 2.4 / 3.1, D 0.8 / 2.8, E 3.6 / 4.8, F 4.5 / 3.6.
+- The gate's cost and the rate (m2pf's sampler, rfp: FS-A1GT CLR / FS-A1ST CLS), equal to m2tg's within 0.6 ms and
+  0.6 pictures a second in every 5 s window: at 70.57 s 9.44 / 9.12 ms a picture, 16.6 / 17.0 pictures a second; at
+  T (80.57 s) 14.72 / 15.09 ms, 10.4 / 9.8 pictures a second; from 95.57 s 0.43-0.46 ms; ticks 29.6-30.2 a second.
+- Pictures by the true raster (tools/v9k/m2pf3/lane_pic.tcl, m2k_caps.py --raster --mamepx): FS-A1GT CLR 1113,
+  3484, 3485, 3584, and FS-A1ST CLS 1538, 3583, 3584, 3651: character, HUD and band pixels differing 0 (the check
+  matches MAME's frame by the camera: after a hold it checks each character's colours and pieces, not the moment).
+- Item 1's variant (G2_GROW 1: every entry of a character's slot id out of the last picture's count, its type's
+  pictures at its y in, g2_etab, and where it lands by map 1's gl_one rule): KRGF 0 over 16, QUI and QUS 0-1, CLR
+  0-1; but 14 records never came on CLR and CLS with margins 2/1 (b1), 11 with 0/0 (b2), 14 with 1/0 (b3); the
+  window's mean 1.0-1.7 (MAME 2.2-4.8).
+- Item 4's variant b5 (the passengers, records 70-77, wait for room as every enemy, out of D1's end rule): CLR 3 over
+  16 (3127, lines 61-66: the riders' bullets 11-12 a line, the second rider's entries left out), CLS 1 with 8 records
+  never made, CLK 4 (2028-2037, a passenger's and a rider's).
+- A code change in the gate moves the course: b5's CLS is main's to tick 82, where a picture closes 0.1 ms later;
+  record 2 comes a tick later, and the holds differ from there. In b5's CLS records 41-58 waited from ticks 677-1055
+  to the van's death: VAN_BLW let the van in with them queued (D 3403) and D1's end rule dropped them.
+- Item 6: tools/v9k/m2tg/lane_g2.tcl drops m2krgf from a session's later batch (rf0k: OUT/KRGF.refused); a fresh
+  session's first batch (rkf) reaches map 2 (9,574 pictures).
+- zcost against W/main_logs/zc_new23/game_v9k_test44: 0 bytes outside the classes; the two ROMs are equal.
+
+**Inferred:**
+- The over-16 pictures left on the clear courses are the van fight's: the passengers come at the arcade's 33-tick
+  timing (never held) while RoboCop's jump shots put 7-8 of his entries on their line. One entry of a rider or a
+  passenger is left out on one line (CLK 2045: on 7 lines) for one picture.
+- KRGF's are the solids': they come last in the table since m2tf, so no character loses a piece to them. Their fix is
+  the props rule (c) with its hysteresis in FAR33's ds_sol (msx/v9k/v9draw.asm), a file outside this step's.
+- Never came 0 on the clear courses holds on main's ROM, but not under every timing: the street's head can wait
+  until the van's death while the characters on the window stay alive (the pilot shoots as MAME's inputs did).
+
+**Decisions, each with its precedent:**
+- Item 1: m2tg's count of the present characters (their current pictures) kept. Precedent: the user's rule, every
+  character comes; map 1's "props 0 for the characters" (CR3): the props give way, the characters are not held for
+  them.
+- Item 5: the van keeps waiting for the street walkers, as ED-209 waits for the street's backlog (the user's "(1) O
+  ED-209 espera", map 1's et_wait). VAN_BLW 1800 stays, as the deadlock guard only: a player who kills the walkers
+  gets the van 109 ticks after MAME's (CLK).
+- Item 4: map 1 keeps the shots within 16 by the shooters' rooms (CR3, CR4: every bullet to the end of its path,
+  each shooter's bullets to come in its room) and never delays a bullet, so msx/bullets.asm is unchanged. Holding the
+  passengers (b5) was rejected.
+- Item 6: KRGF only in a session's first batch.
+
+**Open, in order:**
+1. The solids by the props rule (c), with hysteresis, in FAR33's ds_sol (35 B free: its code in FAR24 or FAR8
+   through fx_far).
+2. The van's fight: the passengers' and RoboCop's lines (the riders' room with their bullets in M2_VAN, or the
+   passengers' doorway times against the lines).
+3. The street's head held until the van's death when the window's characters stay alive (b5's CLS).
+4. The gate's cost: the picture's part of the pass once a picture for every queue (14.7-15.1 ms at T).
