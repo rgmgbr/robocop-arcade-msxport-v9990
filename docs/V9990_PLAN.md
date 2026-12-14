@@ -8209,9 +8209,12 @@ wait); the gate's code tried is behind G2_GROW, off.
   (two street walkers alive). CLK: D 1753 (1644, +109), S 1807 (+83), C 2149 (+67).
 - Holds: 43 records held on CLR, CLS and CLK; the longest record 63 ($01), 417-424 ticks. The window's mean by
   stretch on CLR, port / MAME: A 2.0 / 2.2, B 1.7 / 3.6, C 2.4 / 3.1, D 0.8 / 2.8, E 3.6 / 4.8, F 4.5 / 3.6.
-- The gate's cost and the rate (m2pf's sampler, rfp: FS-A1GT CLR / FS-A1ST CLS), equal to m2tg's within 0.6 ms and
-  0.6 pictures a second in every 5 s window: at 70.57 s 9.44 / 9.12 ms a picture, 16.6 / 17.0 pictures a second; at
-  T (80.57 s) 14.72 / 15.09 ms, 10.4 / 9.8 pictures a second; from 95.57 s 0.43-0.46 ms; ticks 29.6-30.2 a second.
+- The gate's cost and the rate (m2pf's sampler, rfp: FS-A1GT CLR / FS-A1ST CLS) against m2tg's (rgp): to the van
+  (45.57-150.57 s) the rate within 0.6 pictures a second in every 5 s window, the gate within 0.6 ms a picture but
+  in FS-A1ST's 75.57 s window (1.08 ms less): at 70.57 s 9.44 / 9.12 ms a picture, 16.6 / 17.0 pictures a second;
+  at T (80.57 s) 14.72 / 15.09 ms, 10.4 / 9.8 pictures a second; 95.57-140.57 s 0.43-0.46 ms; the van's window 0.07-0.08 ms. From 150.57 s the gate
+  costs 0.00-0.02 ms and the rate differs by up to 4.2 pictures a second (the van's fight, m2tf's and m2ts's
+  changes). Ticks 29.6-30.2 a second.
 - Pictures by the true raster (tools/v9k/m2pf3/lane_pic.tcl, m2k_caps.py --raster --mamepx): FS-A1GT CLR 1113,
   3484, 3485, 3584, and FS-A1ST CLS 1538, 3583, 3584, 3651: character, HUD and band pixels differing 0 (the check
   matches MAME's frame by the camera: after a hold it checks each character's colours and pieces, not the moment).
