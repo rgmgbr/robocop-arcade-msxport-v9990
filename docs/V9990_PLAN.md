@@ -7989,3 +7989,85 @@ m2k3). The product ROM d20900d7 (`make rom TAG=44` and `make test`, 206 tests OK
   tick is the picture's.
 - D6: item 4 left open with its plan: its ways need files outside this step's list, and the change's frames stay
   main's (V above). Precedent: the brief's "finish what holds, list the rest as open in this order".
+
+## M2TS: round 2's start: the change measured by frame, the store's keys under T in the intro's frames (2026-12-14); no test ROM
+Report: build/archive/m2ts/m2ts.md (the pictures beside it). Tools: tools/v9k/m2ts/ (ts_pl.tcl, the probes: the $30s,
+the ticks, the sites, ED-209's death, the change's dumps on D4 from fl_d4i; ts_chg.py, the frames by time and each dump's
+picture classed; ts_piccmp.py, two dump series picture for picture; lane_m1.tcl and cmp1.sh, map 1's checks; lwait.sh).
+Builds: main's d20900d7 (b0) and b2 = 7e92fb18 (the product), their D4 builds, the poison build 3c263448.
+
+**Verified (V):**
+- **V [M2TS] the dumps are not frames.** m2r_pl's change dumps come at each V9958 VBL interrupt; from fl_rs to x_rt_intro
+  the interrupts are off (the restart and round 2's set-up): 537 ms with no dump on the GT (31-32 frames). m2r5's "black
+  373-397, 25 frames" counted dumps. By time (VBL period 16.700 ms, frames from the closing's $30) the black before READY?
+  was 56 frames on main, on the FS-A1GT and the FS-A1ST alike.
+- **V [M2TS] the change by frame** (by play, the texts typed whole, m2r's m2rpq course as m2tsg/m2tss; GT = ST to the
+  frame; main -> b2; the arcade's with D3 from docs/ARCADE_ANALYSIS.md): ED-209's death (ED_PH 3) -553 (about -554); black
+  61-69 (from 63); the clear text 70-213 (69-213); black 214-230 (215-227); the intro 231-372 (228-369); **black 373-428
+  (56) -> 373-418 (46)** (none); **READY? 429 -> 419** (370: +59 -> +49), 73 frames (73); black 502-514 -> 492-504; the
+  $30 511 -> 501 (READY? + 82, the arcade's + 82); the shutter's first lines 515 -> 505 (+86, the arcade's +84); the
+  opening's store (vo_store) 578 -> 568; **the first tick after the opening 604 -> 594** (READY? + 175; the arcade's
+  about + 143: +91 -> +81).
+- **V [M2TS] D4's start** (frames from fl_d4i, the intro's black): black 2-13, the intro 14-155 (the arcade's 13-155),
+  **black 156-180 (25) -> 156-170 (15)** (none), READY? 181 -> 171 (156), the $30 263 -> 252, the first tick 355 -> 345;
+  GT = ST.
+- **V [M2TS] the black by routine** (main, GT by play, m2pf's sampler from 136 s; frames from the $30): 373-385 the store's
+  keys under T (flg2's 224: fl_key, cell_up's CPU upload cu_fx1 50 ms, cu_ln 60 ms); 385-416 with no VBL interrupt: fl_rs's
+  snd_init (385.5-391: the OPL4's init and samples, fm_*, oms1, okd1, okl_*), flr2 (24.4 ms), v9boot's vbs1 (61.8 ms),
+  gameinit (gi_r, x_cr_init, gi_b1), the V9958's start tiles (vb_bios, map_word, vdp_cmd_go: 3 frames), gameinit's
+  snd_init (401.5-407.3), v9b_rclr, the camera's columns (cq1, cw3, mp_nr3: 8 frames); 417-428 a set-up tick, the first
+  picture's HUD (hp1, cv1, mt_r1-2, m2r1: 7 frames), the first picture (425.5), m2_open's steps before READY? (m2pw1,
+  m2dn2, vtx5: 3 frames).
+- **V [M2TS] the intro's glyphs** lie on T's rows 5-8 (store rows 2-4, keys 32-79), by play and on D4 (the dumps at its
+  end); the clear text's on rows 7-13.
+- **V [M2TS] way (a) built** (msx/v9k/v9text.asm, FAR34 only): fl_tfree points T's name rows 0-3 and 10-26 at pattern
+  FL_IBLK (T's row 4, black, inside the rows that wait) before the display is on (fl_tseti); fl_key's chain sends, in the
+  intro's frames, keys FL_TKEY to the store's end, then 0-31, then 80-223; after the intro only 32-79 (48 keys, 2 frames
+  instead of 12-13). On D4 (fl_d4i) the same chain from key 0. Map 1's clear text keeps fl_tset.
+  - The pictures (ts_piccmp, b2 against main): from fl_go to the intro's last frame 400 of 400 equal by play (GT, ST),
+    155 of 155 on D4; READY?, its black and the shutter equal shifted by 10 dumps (212 of 215 by play to dump 640: the
+    3 that differ are play pictures after the first tick; D4 357 of 460, the play after its first tick: the courses'
+    keys come by time from round 2's set-up). The intro's first frame (230) has the display off in b2 where main showed
+    T's black: black on screen in both.
+  - b1 (fl_tfree after the display on) showed 41 non-black pixels on screen rows 176-183 at frame 230 (a name half
+    written: pattern 3C0h, the store's cells): fixed by fl_tseti in b2.
+  - With the intro cut by an attack press (KRGF, TLE), its few frames carry few keys and the rest go after it, as on
+    main: every dump of the change black, text or READY? (m1's chg1, chg3); KRGF's PH and Z lines at 141.53 s 1 ms
+    later (fl_tfree), after ED-209's death.
+- **V [M2TS] map 1 at zero cost** (b2): zcost against zc_new21 (d20900d7): bank 60 only, 0 bytes outside the classes;
+  bank 60 never at A000h on TLC, I, IS and tloff; TLC, TLE, KRGF, I and IS against m2j2's baselines as main's (cmp1.sh's
+  output equal to m2tf's but KRGF's two lines at 141.53 s); TLC and TLE dumps 174/174 and 666/666 byte-equal with
+  main's build; the run counts of fl_key, fl_tfree, fl_tseti, fl_tsn, fl_tset 0 on TLC, I, IS, tloff, first on KRGF at
+  139.28 s and on TLE at 143.68 s (ED-209's death 127.46 s and 130.53 s; fl_tfree and fl_tseti on map 2).
+- **V [M2TS] map 2's logic unchanged:** m2pf2_logcmp CLR, CLS, QUI, QUS against main's (m2tf's v1): every log equal
+  but k4j_ed's last line on CLR and CLS (the course's last sampled PC A1C2h -> A1BCh: FAR34's fl_wait 6 B lower). The
+  lab starts never run fl_tfree or fl_tseti; map 2's end runs fl_key 341 times and fl_tset once (RTX_KEY = RTX_END = 0).
+- **V [M2TS]** Poison build 3c263448: bank 255 only at PC AF06h in bank 42; the guard's 254 at boot. banklint, ramlint
+  (--m6 --m7), renderlint (with its self-test) and stublint clean. FAR34 4,751 B (+108); no far bank over 8,192 B.
+  `make rom TAG=44` and `make test` in one run: 206 tests OK (16 skipped), the product 7e92fb18 (not sent).
+
+**Inferences (I):**
+- **I [M2TS]** The 2 frames of keys left (store rows 2-4) lie under the intro's glyphs: they can only follow its last
+  frame.
+- **I [M2TS] item 3 (the 26 frames of vo_store's 448 keys):** both C (the shutter's source: vo_phase's vo_copy copies its
+  lines into D) and D (READY?'s and the shutter's screen) are on screen until the shutter's end. Ways: (i) m2tf's, C off
+  the store's rows (a map-2 vo_copy in FAR34; FAR30's stays map 1's), C's 224 keys in READY?'s wait (-13 frames); (ii)
+  the play from the shutter's end with cell_up's CU_NST at C's first key (every key from there CPU-uploaded, M1D's way
+  for a new life), the 448 keys a few a picture through V9P_HUDC's call (m2r5's sc_hud's way), CU_NST back after them
+  (-26 frames, the first second's pictures slower). To check first: the store's mapping (V9_ST_R1, V9_ST_Y1) and the
+  door's patterns from VD_P0 2048 (D's lines 512-519).
+- **I [M2TS] item 4 (the restart's 31 frames):** the port's own candidates are fl_rs's snd_init (5.6 frames with the
+  MoonSound; gameinit's snd_init runs again 11 frames later and the intro is silent after the clear's $01), flr2's
+  S1_GAP wait (1.5 frames) and the V9958's start tiles (3 frames, shared set-up). The sound's state across the restart
+  needs m2l's check with and without the MoonSound before a cut.
+
+**Decisions (the user's delegation of 2026-12-12, each with its precedent):**
+- D1: way (a), not (b): (a) takes 10 frames in FAR34 alone (the change and D4 only); (b)'s frames are the restart's and
+  gameinit's, shared with map 1's start, 31 of them with the interrupts off. Precedent: m2r5's D7, the closed map's rule.
+- D2: T's other rows on one black pattern of T's row FL_IT0 (inside the rows that wait), fixed for map 2's intro with a
+  build check of the key range against T's rows. Precedent: m2tf's D1 (a fixed range with a guard).
+- D3: fl_tset split so that the intro's names go in with the display off (b1's frame 230). Precedent: K0's rule (writes
+  only where no pixel shows them); zero glitches.
+- D4: the frames counted by time, the dumps' numbers only as their index. Precedent: m2pf's sampler by emulated time.
+- D5: items 3, 4 and 5 left open with their measures and plans. Precedent: the brief's order ("finish what holds, list
+  the rest as open"), m2tf's D6.
