@@ -8128,8 +8128,11 @@ b1 = 4ee0087b (item 1), b2 = 30b4e64d (items 1-2, the product), b2's D4 d6ed5ba8
   40 equal at +24, 9 within 8, 2 not found (328, 336: 159 and 9 pixels; looked at: the same scene, poses by time);
   ts2_slots 0 garbage in 15,831 (GT) and 15,822 (ST) shown sprites, dumps 320-1,500.
 - **V [M2TS2] the death's closing on map 2** (m2rlife on b2, the GT): sd_life and v9b_lclose at 57.0245 s (the last tick
-  57.0239 s), the closing's $30 at 57.4765 s: 27 frames (0.452 s) after sd_life; map 1's 25 (M1E) are unchanged. Not
-  built (D6).
+  57.0239 s), the closing's $30 at 57.4765 s: 27 frames (0.452 s) after sd_life; map 1's 25 (M1E) are unchanged. With
+  m2pf's sampler (the same death): the death (energy 0 at 56.4991 s to sd_life: 17 ticks, 16 pictures at 30.5 a second)
+  32.8 ms a picture, its wait for the tick (wt1, wait_tick, vp0) 0.59 ms (1.8 %: about 9 ms in all); sd_life to the $30
+  452 ms: D's composition (FAR30's vo_comp) 354 ms (voce1's CE waits 154, vo_go's register writes 79, the tile loop vcm7*
+  86), the bands 57 ms, the ISR 38 ms. Not built (D6).
 - **V [M2TS2] map 2's labs** (b2 against main's run): CLR, CLS, QUI and QUS equal tick for tick (m2c_log, cr5_hits,
   cr5_ev, k4i_keys, cr2_log); k4j_ed's last line only, the stop's code address (FAR34's code after fl_rs +7 B).
 - **V [M2TS2] map 1 at zero cost** (b2 30b4e64d, poison e0b76630; the report's section 3): zcost bank 60 only, 0 bytes
@@ -8167,8 +8170,10 @@ b1 = 4ee0087b (item 1), b2 = 30b4e64d (items 1-2, the product), b2's D4 d6ed5ba8
 - D5: the restart's other candidates left: the V9958's start tiles (3 frames) are gameinit's, map 1's start too; the
   24.4 ms m2pf's sampler put under flr2 are not its S1_GAP loop (6 turns of DJNZ, msx/equ.inc), so they are not
   located yet. Precedent: m2ts's D1 (map 1's shared code), the closed map's rule.
-- D6: item 3 (the death's closing set-up) measured, not built: M1E found D's 368 ms against the death's 345 ms of idle
-  time on map 1; map 2's own figures (vo_comp of D, the idle time in its heaviest scene) come first. Precedent: M1E's
-  "why not built", the closed map's rule (map 1's frames before ED-209's death unchanged).
+- D6: item 3 (the death's closing set-up) measured, not built: on map 2 D's 354 ms meet about 9 ms of idle time in the
+  death (map 1's lightest scene had 345 ms against 368, M1E), so D composed during the death would take its pictures from
+  30 to about 18 a second; m2t has D's commands issued a few a picture (the V9990 copying while the R800 plays) to
+  measure, or the notes' LATE line. Precedent: M1E's "why not built", the closed map's rule (map 1's frames before
+  ED-209's death unchanged).
 - D7: items 4 (the change against MAME's pictures, pixel for pixel) and 5 (way (b)) left open for m2t, in the report's
   section 4's order. Precedent: the brief's deadline (the report by 05:30).
