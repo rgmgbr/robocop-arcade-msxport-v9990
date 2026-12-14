@@ -8710,3 +8710,40 @@ the events dumped; figures by tools/v9k/m2fix/fxstat.py. Report: build/archive/m
   144.4682 s, flg1 144.4688 s), before the frame's start, so that frame was off; a later phase would show those rows'
   cells for one frame. The same fl_v9fr after that fl_doff would close it (READY? up to two frames later). Not changed:
   not seen.
+
+## M2T47 (2026-12-14): test ROM 47's play check; test ROM 47 (sent at 06:39)
+
+Test ROM 47's exact file (build/msx/ROBOCOP_ARCADE_V9990_test47.ROM, SHA-256 b5da5c74...2260: `make rom TAG=47 D4=1` from
+GitHub's main 21a0bb1 in a clone whose build/ make made from nothing) on fresh FS-A1GT and FS-A1ST, each with the gfx9000
+and the MoonSound, random power-on RAM, in three sessions of one lane (tools/v9k/m2t47/m2t47_lane.tcl: s1 CLRD, CLRDS = D4's
+2-key start + m2c's clear pilot; s2 M2GO, M2GS = by play; s3 I, IS, IV, IVS = the idle path), with m2fix's dense series
+(tools/v9k/m2fix/m2fix_lane.tcl) and figures (tools/v9k/m2fix/fxstat.py). Report and pictures: build/archive/m2t47/m2t47.md.
+**Passed: no new fault.**
+
+**Verified (V):**
+- **V [M2T47] map 2's end text on black:** CLRD (GT) and CLRDS (ST), 165 dumps each every 1/60 s from 181.90/181.87 s to
+  184.84/184.80 s: T's bytes outside the pens 1, 13, 14 are 0 in all 330, black 98-100 %; the text typed whole; +20,000 at
+  184.838 s (GT), 184.804 s (ST).
+- **V [M2T47] no red frame at the change into map 2:** M2GO (GT) and M2GS (ST) by play, the 14 frames from 141.698 s: 7 of the
+  bonus text on black (R#8 82h, red 0.002 = the text's own), 7 black (R#8 02h from 141.8148 s).
+- **V [M2T47] the test number 47** above the lives in map 2's play (53.35 s, both machines) and in the new lives' frames.
+- **V [M2T47] new lives and the game over on map 2 by play:** lives lost at 151.18 s and 159.61 s (ST 159.53 s), openings at
+  152.49 s and 160.97 s (ST 160.92 s), the game over at 168.857 s (ST 168.827 s), GAME OVER on black from 170.97 s, then the
+  attract and a new game at map 1 (the course's keys) by 199.86 s.
+- **V [M2T47] the idle path:** no key from the reset for 110 s (I, IS) and 112 s (IV, IVS, a picture every 5 s) on both
+  machines: no game tick, no freeze; the attract's screens (BEST PLAYERS, PRIME DIRECTIVES, the holster, the title with the
+  port's credit, the boot text, the noise screen, the title's flash). IV and IVS render the same pictures.
+- **V [M2T47] the same course as M2FIX's on test ROM 44's D4 twin:** every map 2 flow event on the same logic tick, the times
+  within 0.2 ms (the openings 0.1-0.2 ms earlier).
+- **V [M2T47] the known faults as M2FIX recorded them:** the van vanishes 0.23 s after STAGE CLEAR (GT 180.798 -> 180.815 s,
+  ST 180.765 -> 180.781 s), its holes and rear door left until the closing covers them (suspect 3, open); the game over's
+  two-frame dump at GT 170.8853 s, ST 170.8520 s (suspect 4).
+- **V [M2T47]** the turbo R's own V9958 on CLRD/CLRDS: 31,775/31,787 writes, 13 "faults", "message no", as M2FIX's CLRD.
+
+**Inferred (I):**
+- **I [M2T47]** suspect 4 is the renderer's and suspect 3 is D's compose without the van (M2FIX's readings, unchanged); the
+  V9958 writes are the test ROM's OPL4 monitor.
+
+**Not done:** the sound (not listened to or measured); the name entry, BEST PLAYERS and the title after map 2's end were not
+pictured here (the run went on to 258.6 s in the attract; m2v46 pictured them on test ROM 46); IT (GT without the
+MoonSound); MAME; real hardware.
