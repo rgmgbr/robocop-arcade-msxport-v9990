@@ -21,8 +21,9 @@ M2CHAINMK_IN := 1
 # tools among its prerequisites: an edit of mkv9van.py remakes it. The files only steps 4-5 read (m2b's run folders,
 # d2s's sprites and refit) are .SECONDARY: a build tree without them (the snapshot holds only d2s's bank0, carry and
 # arena) stays up to date while the files after them are newer than the data before them. Map 1's data that steps 3-5
-# read (build/v9k/map1 and map 1's MAME capture; m2f also build/v9k/game and build/conv/enemies_spr.inc) are order-only
-# prerequisites: made first when missing, their times never remake map 2's.
+# read (build/v9k/map1 and map 1's MAME capture; m2f also build/conv/enemies_spr.inc) are order-only prerequisites: made
+# first when missing, their times never remake map 2's. (m2mk) Map 1's v9game needs m2f's sprites2.npz, so m2f comes
+# before it (before m2mk m2f waited for v9game: a cycle that stopped a fresh clone's build in v9game).
 # absolute run folders: m2b_l4t.py links L4t's layers.npz and layers.json to l1l4's (os.symlink of M2B_RUNS's path; a
 # relative one gives broken links)
 M2TB_ENV = V9K_MAP=2 M2B_RUNS="$(abspath $(M2B_RUNS))" D2S_RUNS="$(abspath $(D2S_RUNS))"
@@ -71,11 +72,17 @@ $(D2S_RUNS)/arena.npz: $(D2S_RUNS)/refit.json
 
 # 5. m2f (one run of v9m2f makes its four files: a pattern rule's targets are made by one run of its recipe, as the
 # M27_SET rule in the Makefile)
-# m2f_gen.py also reads map 1's V9990 data (build/v9k/game/v9c1-4.bin: v9game) and build/conv/enemies_spr.inc
-# (enemies): both remade at every build, so order-only (map 1 is closed: they keep their bytes)
+# m2f also reads map 1's sprites (build/v9k/map1/sprites.npz: v9map1), build/conv/enemies_spr.inc (enemies), the arcade's
+# program (images) and both runs' traces: order-only (map 1 is closed: its files keep their bytes; their times never
+# remake map 2's). (m2mk) Not v9game: m2f_gen.py no longer reads map 1's store (build/v9k/game/v9c*.bin), and v9game
+# needs m2f's sprites2.npz (below), so the two were a cycle (a fresh clone's v9game ran first and stopped)
 $(addprefix %/map2_m2f/,fit.npz hud_swaps.json car.npz sprites2.npz): $(D2S_RUNS)/bank0.npz $(D2S_RUNS)/refit.json \
-		$(D2S_RUNS)/arena.npz $(M2TB_M2B) | v9game enemies
+		$(D2S_RUNS)/arena.npz $(M2TB_M2B) | images enemies $(V9M1)/v9map1.stamp $(M2TB_CAPS)
 	$(MAKE) --no-print-directory v9m2f
+
+# (m2tg, m2mk) map 1's v9game (tools/v9k/mkv9game.py write_cr4_reserves2: the crowd gate's reserves for map 2, the tail
+# of build/v9k/game/v9cls.inc) reads m2f's sprites2.npz: m2f is made first
+v9game: $(V9M2F)/sprites2.npz
 
 # 6. the van, remade when its tools change (m2pf3's data, for one)
 $(M2TB_VAN): tools/v9k/m2j2/mkv9van.py tools/v9k/m2j/v9vana.py tools/vanframes.py tools/zx0.py $(call STAGE_CAP,2) \

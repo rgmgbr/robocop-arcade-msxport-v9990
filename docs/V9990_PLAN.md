@@ -8597,3 +8597,60 @@ Report and pictures: build/archive/m2v46/m2v46.md.
   seen before. Not read in the source.
 - **I [M2V46]** the scrambled rows are drawn by tools/v9990screen.py from the dumped VRAM and registers, the renderer every
   step uses; no openMSX screenshot was taken.
+## M2MK: the build for a fresh clone, and the test number from TAG (2026-12-14); no test ROM
+
+Branch m2mk from main's 054413c (clone ~/msxports-work/v9k/m2mk); the proof's fresh clone ~/msxports-work/v9k/m2mk_runs/fresh
+of m2mk's head 07285ea (cloned from the step's clone, the untracked `arcade` link only, build/ empty); runs in
+~/msxports-work/v9k/m2mk_runs (progress.txt is the step's log). No emulator. Commits: c7c067b (the cycle), 07285ea (the
+number). Report: build/archive/m2mk/m2mk.md.
+
+**Verified (V):**
+- **V [M2MK] the cycle:** tools/v9k/mkv9game.py write_cr4_reserves2 (m2tg, 77f1378) reads build/v9k/map2_m2f/sprites2.npz,
+  and tools/v9k/m2tb/m2chain.mk's m2f rule took `| v9game enemies`, since m2f_gen.py read map 1's store
+  (build/v9k/game/v9c*.bin, v9game's output). It read it only for gen.json's count (in_m1: robocop_cells_in_map1_store,
+  other_cells_in_map1_store, i_shared), and no file of the repository reads gen.json (grep: m2f_gen.py alone names it).
+- **V [M2MK] the fix (c7c067b):** m2chain.mk gives v9game the prerequisite `$(V9M2F)/sprites2.npz`, beside the m2f rule
+  (the Makefile's own v9game rule is read before map2.mk defines V9M2F, and a rule's prerequisites are expanded as it is
+  read); the m2f rule's order-only prerequisites are `images enemies $(V9M1)/v9map1.stamp $(M2TB_CAPS)` (what its tools
+  read besides its normal prerequisites) in place of `v9game enemies`; m2f_gen.py's count leaves out map 1's store (those
+  three figures; the rest of gen.json and sprites2.npz unchanged).
+- **V [M2MK] the order** (`make -n rom TAG=44` in the fresh clone, build/ empty): map 1's capture and conversions, map 2's
+  MAME runs, v9map2, m2b, d2s, m2f (v9m2f), then mkv9game.py, mkv9map2.py, mkrom.py.
+- **V [M2MK] the proof:** in the fresh clone (build/ empty) `make rom TAG=44` alone rc 0 in 1,376 s (22 min 56 s, 19 MAME
+  runs; m2f 06:03:20-06:09:25, then mkv9game.py at 06:09:29), SHA-256
+  92b4324df3109cdecabf0ae5387e270ea718cf5e07c32393e5e48a262534e09c, the step's clone's `make rom TAG=44` byte for byte
+  (cmp); then `make test` rc 0 in 65 s, 206 tests OK (16 skipped). The fresh m2f's sprites2.npz equals the synced tree's
+  (made by m2f_gen.py before m2mk) array by array (1,437 cells, 2,810 keys, 1,204 records, the index, banks and pen map).
+- **V [M2MK] an incremental build:** after `touch tools/v9k/m2f/m2f_gen.py`, `make --debug=b -n rom TAG=44` remakes only
+  the phony targets every build runs (images, level, msxlevel ... v9game, v9game2, v9p2, v9inc, rom) and no file of map
+  2's chain, and `make -n` lists the same commands as before the touch; `make rom TAG=44` rc 0 in 104 s, 92b4324d. After
+  `touch tools/v9k/mkv9game.py` the same (v9game is phony: mkv9game.py runs at every build, and m2f no longer waits for
+  it); 100 s, 92b4324d. No tool is among map 2's steps 1-5's prerequisites (m2tb's rule, for the restored and touched
+  snapshot): after an edit of an m2b, d2s or m2f tool, `make v9m2chain`.
+- **V [M2MK] the number (07285ea):** msx/equ.inc `V9_TESTID: equ TAG`, rom.inc's TAG (tools/mkrom.py --tag, the
+  Makefile's TAG): msx/game.asm includes rom.inc before equ.inc, and every other assembly reads V9_TESTID from
+  main_labels.inc, so none refers to it forward. tools/mkrom.py: V9_TESTID in ZERO_OK (0 in an untagged build), and with
+  --v9k a tag outside 0-99 refused (the HUD and the turbo R's message show two digits; `--tag 100` rc 2).
+- **V [M2MK] `make rom TAG=44`** (the merges' reference) shows 44. Against main's 7e785d69 (zc_new25's) it differs in 4
+  bytes, all in bank 56 (FAR30, msx/v9k/v9boot.asm): 071292h (s_ntr+73h), 0712AAh (mnl0+11h, the OPL4 monitor's label)
+  and 07137Ch (s_v9k+15h, "ROBOCOP V9K TEST44"), 36h -> 34h each, and 07170Ah (hsg3+1Ch, the HUD's units glyph)
+  0Ah -> 08h. zcost against zc_new25: those 4 bytes as 'other', nothing else; `make test` 206 tests OK (16 skipped),
+  ramlint 0 new overlaps (RBV 0 and 1). The ROM: 92b4324df3109cdecabf0ae5387e270ea718cf5e07c32393e5e48a262534e09c.
+- **V [M2MK] `make rom TAG=46 D4=1`** gives 5b11b5cbf105669f4c7317263790e02423acbf30f2c2fc1e5782bc44659c7aef: test ROM 46's
+  file in the iCloud folder's build/msx (ROBOCOP_ARCADE_V9990_test46.ROM), byte for byte.
+- **V [M2MK] without TAG** V9_TESTID is 0, the release's: no number and no test-only code (`if V9_TESTID`: the OPL4
+  monitor, the black box). The Makefile's notes make an untagged `make rom` the release's ROM; msx/v9k/v9boot.asm has
+  "in a release (V9_TESTID 0)"; the plan's m2mk row "the release's 0 kept". Before m2mk an untagged build carried the
+  hand-set number (46) and that code.
+- **V [M2MK] the untagged build stops, before m2mk too:** `make rom` without TAG ends in msx/far6.asm's checks (lines 2610
+  and 2639: "w1_img out of robo_sprites' room (57E7h..rs_s8)", "tgi_img past robo_sprites' room (rs_s8)"), with m2mk's
+  equ.inc (V9_TESTID 0) and with main's 054413c equ.inc (V9_TESTID 46) alike. TAG 0 assembles other main code (msx/input.asm,
+  hud.asm, isr.asm and enemies.asm under `if TAG`), which moves rs_s8; V9_TESTID is read only in FAR16 (msx/far16.asm and
+  the opl4/okiload.asm, pwdet.asm and pwmon.asm it includes), FAR30 (msx/v9k/v9boot.asm, v9hud.asm) and the sound's bank
+  (msx/opl4/player.asm), none in the main code. The clone's last untagged ROM was made on 2026-12-12 at 21:02.
+
+**Inferences (I):**
+- **I [M2MK]** a release (untagged) build needs its own step for the main code's room (FAR6's pictures in robo_sprites'
+  room under TAG 0's main code); not in m2mk's scope.
+- **I [M2MK]** the notebook's fresh clone gives these bytes only with MAME 0.289 and the same Python and numpy (m2tb's
+  caveat); with the snapshot restored and touched, `make rom TAG=44` runs no MAME, as before.
