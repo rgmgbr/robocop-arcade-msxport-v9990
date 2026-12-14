@@ -1352,7 +1352,10 @@ vs8n:   ld hl,V9VN_AT+VV_G2
         ld a,9
         ld (VV_PH),a
         jr vr0
-vs9:    ld hl,FAR_AT+12         ; 9: (m2j3) the door's step (msx/van.asm vn_dstep, FAR8), then the picture's scrolls
+vs9:    ld a,(ED_PH)            ; 9: (m2j3) the door's step (msx/van.asm vn_dstep, FAR8), then the picture's scrolls.
+        cp 2                    ; (m2pf3) the door's step only from vn_init's tick on (ED_PH 2): before it, vn_sm holds
+        jr c,vr0                ; the tile cache's bytes (FFh: the door began at T + 60 when this step came first)
+        ld hl,FAR_AT+12
         ld a,FAR8_BANK
         call fx_far
 vr0:    ld hl,(M2_NYREG)        ; the picture's scrolls: layer B's Y + 256 (nyregb; m2j3: + 0 while VV_DH, the door's
