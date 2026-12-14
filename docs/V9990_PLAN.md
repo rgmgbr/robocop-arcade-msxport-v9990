@@ -8597,3 +8597,57 @@ Report and pictures: build/archive/m2v46/m2v46.md.
   seen before. Not read in the source.
 - **I [M2V46]** the scrambled rows are drawn by tools/v9990screen.py from the dumped VRAM and registers, the renderer every
   step uses; no openMSX screenshot was taken.
+
+## M2FIX (2026-12-14): test ROM 46's two faults on map 2's paths fixed; no test ROM
+
+Branch m2fix from main's 9c7805e; the fix dd83b1c (msx/v9k/v9text.asm, FAR34 only). Builds: `make rom TAG=44`
+738df8e6137cdff8f1a4b5c4efdc6f3d19eafaf4493e7786760e6a8247d3c8c7 (zcost against zc_new25/game_v9k_test44: bank 60 only,
+map 1's code 0 bytes; `make test` passes, ramlint 0 new overlaps) and its D4 twin (`D4=1`, 9446c80d...a382) for the
+courses. m2v46's paths on fresh FS-A1GT and FS-A1ST with the gfx9000 and the MoonSound, random power-on RAM
+(tools/v9k/m2fix/m2fix_lane.tcl: CLRD, CLRDS from D4's start with m2c's clear pilot; M2GO, M2GS by play), every frame of
+the events dumped; figures by tools/v9k/m2fix/fxstat.py. Report: build/archive/m2fix/m2fix.md.
+
+**Verified (V):**
+- **V [M2FIX] fault 2's cause:** in test ROM 46's end-text frames, layer A's names show T (row 0's first name 64) and T's
+  pattern lines 16-231 hold the store's cells on T's rows 0-3 and 10-26 (m2v46's kept dumps: 182.1 s rows 4-9 and 26 still
+  black, 183.1 s rows 24-26 written too), the order of fl_key's m2ts chain (keys 0-31, then 80-223; 32-79 kept). fl_go
+  sets RTX_KEY = RTX_END = 0; fl_key goes on into its chain when RTX_END equals V9_STEND, and V9_STEND (3C6Ah) is a
+  word of CELLBUF here, not a set-up's (msx/v9k/v9ram.inc), 0 at the van's end.
+- **V [M2FIX] fault 2 fixed:** map 2's end branch of fl_go sets RTX_KEY = RTX_END = V9_STEND + 1 (+ 2 when that is FL_IK0),
+  where the chain cannot start. CLRD (GT) and CLRDS (ST): the end text on black as map 1's in every dump, 165 a machine
+  from 181.87-181.90 s to 184.80-184.84 s (each 1/60 s; 12 single frames between dumps), T's bytes outside the pens 1,
+  13, 14: 0 in all (test ROM 46: 19,262 and 20,071), black 98-100 %. A store write into T would stay (T is filled once), so
+  0 in the last dump proves none in the gaps. The last dump of each ("B", its window to the next VI 0.48 s on) renders
+  BONUS 20000 green: m2_vpon's 96 palette writes come 0.20 s after the display-off (185.04 s GT, 185.00 s ST), so that
+  colour is the renderer's (the window's last palette), not a shown frame.
+- **V [M2FIX] fault 1's cause and fix:** fl_doff's R#8 02h is taken at the V9990's next frame start, and v9_mapset(2)'s
+  64-entry load came in the same frame's blank after that start (test ROM 46: 192 writes in the frame of VI 141.798 s,
+  R#8 on). fl_v9fr (after fl_doff, before v9_mapset) waits for the display period, the vertical blank and the next
+  display period (VR, P#5 bit 6; each wait capped). Now the 192 writes fall in the frame of VI 141.8148 s, 4.9-5.5 ms
+  after its VI (GT and ST, both sessions), with R#8 02h; the 14 frames from 141.698 s: the bonus text on black (7), black
+  (7); no red pixel beyond the text's own red (0.2 %) in any. GT and ST alike in s1 and s2.
+- **V [M2FIX] timing:** round 2's intro, READY? and m2_open as before (m2_open 145.089 s GT and ST; test ROM 46 145.07 s):
+  fl_v9fr's wait is counted in the intro's 12 VBLs from RTX_T0.
+- **V [M2FIX] suspect 3 (map 2's end):** on both machines the van vanishes 0.23 s after fl_go (GT 180.798 -> 180.815 s,
+  ST 180.765 -> 180.781 s), when m2_dshow shows D (layer A's view composed from its names); its bullet holes (sprites) and
+  its rear door stay, with RoboCop and STAGE CLEAR, until the closing's rows cover them (about 0.8 s, 45 frames). Not
+  compared with MAME (m2n's run ends at STAGE CLEAR). Not fixed.
+- **V [M2FIX] suspect 4 (map 2's game over):** the picture with black scenery and the characters in wrong colours is one
+  dump (GT 170.8853 s, ST 170.8520 s) whose window spans two V9990 frames (its next VI unrecorded: m2_over's DI and
+  m2_ioff). R#8 per VBL: 82h at 170.8858 s, 02h at 170.9203 s. Bank 0's black (m2_palw) is written at 170.9030 s, 16 lines
+  after the frame's VI, after R#8 02h and after the held picture's last line; the next frame is black, then GAME OVER.
+- **V [M2FIX] tools:** session s1 ran CLRD and CLRDS before M2GO and M2GS; m2c's pilot kept RoboCop's energy into the kr
+  courses (no death on map 2), so s2 ran M2GO and M2GS alone in a fresh openMSX (as m2v46's s3).
+
+**Inferred (I):**
+- **I [M2FIX]** suspect 4 is the renderer's, not a shown frame: the black pens come after the held frame's display, and the
+  display-off is taken at the next frame's start (R#8 02h written before it), so no frame shows them with the display on.
+  Within the held frame, m2_rad's R#17-R#20 change mid-display may show D's rows below that line for that one frame (R#17
+  is taken per line, m2dr); not measured.
+- **I [M2FIX]** suspect 3: the van is drawn on layer A by its own path, not in the names m2_comp reads, so D lacks it; its
+  holes are sprites on the masked cells. A fix (the van in D's compose) is not small. Not read further.
+- **I [M2FIX]** a latent risk of fault 1's kind at round 2's intro's end: fl_doff, then at once the store's keys
+  FL_IK0-FL_IK1 into T's rows 4-9 (the intro's glyphs). In both runs fl_doff came 0.6 ms after the V9990's VI (VI
+  144.4682 s, flg1 144.4688 s), before the frame's start, so that frame was off; a later phase would show those rows'
+  cells for one frame. The same fl_v9fr after that fl_doff would close it (READY? up to two frames later). Not changed:
+  not seen.

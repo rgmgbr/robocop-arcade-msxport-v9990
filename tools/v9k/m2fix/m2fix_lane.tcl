@@ -5,10 +5,12 @@
 #     from 1.2 s "endf" every 0.0164 s for 250 dumps (the end text: fault 2).
 #   fxgo, fxgs: by play (M2GO, M2GS: the keys muted from fl_go, the energy at 1 every 5 s on map 2): with ::v46_red 1,
 #     m2v46's 14 frames in a row from fl_go + 3.9 s ("red": fault 1); "ie": 12 frames in a row from flg1 (round 2's
-#     intro's end: the display off, the store's keys into T); "ovf": every 0.0164 s for 110 dumps from m2_over + 1.1 s
+#     intro's end: the display off, the store's keys into T); "ie2": 8 frames in a row from fl_go + 6.55 s (the frames
+#     before flg1); "ovf": every 0.0164 s for 110 dumps from m2_over + 1.1 s
 #     (suspect 4).
 # Before sourcing: ::v46_n (the D4 build's prefix), ::v46_o (the runs' folder, a trailing /), ::fx_list (the courses,
-# {kind pre o} as cr2_seq takes them). The done file: ${::v46_o}fx.done.
+# {kind pre o} as cr2_seq takes them). The done file: ${::v46_o}fx.done. Session s1 ran CLRD and CLRDS first: m2c's pilot
+# kept the energy into M2GO and M2GS (no death on map 2), so s2 ran M2GO and M2GS alone in a fresh openMSX.
 set C3 [file dirname [file dirname [file normalize [info script]]]]
 set ::v46_list {}
 source $C3/m2v46/m2v46_lane.tcl
@@ -30,6 +32,7 @@ if {[info procs fx_ev1] eq ""} {
             after time 1.2 {v46_ser endf 250 0.0164}
         }
         if {$n eq "flg1" && ![info exists ::v46_e(ie)]} { set ::v46_e(ie) 1; v46_mark ie; v46_fr ie 12 }
+        if {$n eq "fl_go" && [peek 0xE2DA] != 2 && ![info exists ::v46_e(ie2)]} { set ::v46_e(ie2) 1; after time 6.55 {v46_fr ie2 8} }
         if {$n eq "m2_over" && ![info exists ::v46_e(ovf)]} { set ::v46_e(ovf) 1; after time 1.1 {v46_ser ovf 110 0.0164} }
     }
 }
