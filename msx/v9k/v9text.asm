@@ -1351,7 +1351,9 @@ m2_dshow:                       ; the closing's first frame: D (this camera's la
         call m2f
         ld hl,M2X_MFULL
         call m2f
-        ld hl,M2X_FRAME
+        ld a,(V9_VBL)           ; (m2dr) vo_t this frame's, as m2_sh0's: the compose and the masked cells take frames, and
+        ld (M2V_T),a            ; vo_frame returned at once on the stale vo_t (the switch at 10.8-16.7 ms after VI:
+        ld hl,M2X_FRAME         ; mid-display, R#17 then and R#18 not latched; build/archive/m2dr/m2dr.md)
         call m2f
         di
         call m2_rad
