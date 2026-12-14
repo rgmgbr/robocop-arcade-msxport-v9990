@@ -7684,10 +7684,12 @@ in the report (not sent).
   equal on its 2,747 ticks with m2pf2's frames, KRGF's k4f_log equal for 3,340 lines to 133.0 s, I and IS equal (against
   W/m2j2_runs/m1); TG_GO, m4_w1on and m4w_tg 0 runs on TLC, I and IS (lab2, map 2: 563, 10,468, 10,468).
 - **V [M2Y] map 1's tenant** (tools/v9k/m2y/m2y_clr.tcl, tc_slot+0-63 with st_map and ED_PH): tc_get's and bk_slot's
-  writes there on map 1 only at ED_PH 0 (the street, before ED-209's arrival: 116-263 a course); from his arrival (ED_PH
-  1) through his death (3) and the clear (4) to the change into map 2: 0, on KRGF (FS-A1GT and FS-A1ST) and TLE
-  (FS-A1GT); the clear's own writes there 796-799 (ED_PH 3). TLE on the FS-A1ST (TLES) never reached ED-209 (its walk is
-  the FS-A1GT's): no measure. Map 1 unchanged.
+  writes there on map 1 only at ED_PH 0 (the street, before ED-209's arrival: 116 a course on KRGF, KRGS and TLE, 23 of
+  them into clr_ev-clr_vl; 250 on TLC and 348 on TLES, which never reach him); from his arrival (ED_PH 1) through his
+  death (3) and the clear (4) to the change into map 2: 0, on KRGF (FS-A1GT and FS-A1ST) and TLE (FS-A1GT); the clear's
+  own writes there 796-799 (ED_PH 3). TLE on the FS-A1ST (TLES) never reached ED-209 (its walk is the FS-A1GT's): no
+  measure. Map 1 unchanged. On map 2 (main's head) the job also wrote tc_slot+0-63 once from vn_init on (CLR, CLS, QUS;
+  14 times with the delay), the clear's bytes there; 0 with the fix.
 - **V [M2Y] the rate** (tools/v9k/m2y/m2y_rate.py: pictures by 5 s window): CLR 1,685 -> 1,690 pictures (the windows
   within 0.8 a second: the van's first ones 11.80 -> 12.20 and 19.60 -> 20.40), CLS 1,686 -> 1,680: no change beyond the
   windows' noise; the job's work stays (the fix skips only tc_get's bookkeeping).
