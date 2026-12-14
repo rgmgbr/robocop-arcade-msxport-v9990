@@ -852,8 +852,9 @@ sth1:                           ; working slot (sh_hit): NZ, A 4; weapon 3's (co
         ld a,(hl)
         add a,a
         ld e,a
-        ld hl,shot_boxes
-        ld a,(ix+0)
+sth_pb:                         ; (m2h4) map 2: a call of msx/far6.asm's W1_GO here, in the turbo R's RAM copy of page 1
+        ld hl,shot_boxes        ; (m4_w1on, from map 2's solids tick; W1_GO puts these 3 bytes back off map 2): weapon 1's
+        ld a,(ix+0)             ; own boxes ($CB0E -> $CB96); the label changes no byte
         and 0F8h
         cp 8
         jr nz,sth1b
