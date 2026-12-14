@@ -7803,6 +7803,8 @@ missing or older than the data before it):
    its prerequisites: mkv9van.py, m2j/v9vana.py, tools/vanframes.py and zx0.py.
 
 After that, map2.mk's v9game2 runs at every build, as before: mkv9map2.py, m2i3_hud.py, v9p2, then v9inc's v9mt.py.
+Since m2pf3, mkv9map2.py also reads tools/v9k/m2pf3/p3_keys.json, the store's order. Its store_swaps skips the swaps
+when the file is missing, so the file is a prerequisite of v9game2: a missing one is an error.
 
 **The rules' form:**
 - Steps 1-5 have data prerequisites only, like map 1's capture (K3f).
@@ -7838,11 +7840,44 @@ After that, map2.mk's v9game2 runs at every build, as before: mkv9map2.py, m2i3_
   - m2bspr_census.py also reads map 1's MAME capture (mame/m1);
   - m2f_gen.py also reads build/v9k/game/v9c1-4.bin and build/conv/enemies_spr.inc;
   - no step writes outside its own folders.
-- **V [M2TB]** In W/m2tb, which has W/main's build tree and file times, `make rom TAG=44` takes 101 s with the rules
-  and 100 s with main's Makefile. It gives the same ROM and no MAME run. The commands differ only in v9inc's cp.
-- **V [M2TB]** The notebook's restore (HANDOFF_NOTEBOOK section 3 step 13: W/main's build/ into a fresh clone of
-  m2tb, every file touched, the test ROM removed) gives the same ROM in 100 s, with no MAME run and no step of the
-  chain run again.
+- **V [M2TB]** In W/m2tb, which has W/main's build tree and file times:
+  - On 61d2e53, `make rom TAG=44` takes 101 s with the rules and 100 s with main's Makefile. Both give cb97e0e4, with
+    no MAME run, and the commands differ only in v9inc's cp.
+  - After main's e6d3e2e (m2pf3) was merged, one `make rom TAG=44` gives main's 8c21b197 in 100 s, with no MAME run.
+- **V [M2TB]** The first fresh clone (61d2e53 with the rules) stopped at m2b_l4t.py after 541 s and 19 MAME runs:
+  - The cause: L4t's links to l1l4's layers were broken under a relative M2B_RUNS. The rules now pass absolute paths.
+  - Continued with the fix, it took 954 s more, with no MAME run, and gave cb97e0e4.
+  - Against W/main's tree, every file of mame/m1, mame2, map1, map1_A, map2, map2_m2f and d2s_runs is byte-equal.
+    Exceptions are the MAME runs' run.log, timeline.txt and trace.txt, which hold the clone's path.
+  - map2_A is not made: the ROM never reads it (v9win2's window A, m2b's).
+  - game2's v9h.bin and lo7.bin differ, because main had moved on to m2pf3's store order.
+- **V [M2TB]** The notebook's restore follows HANDOFF_NOTEBOOK section 3 step 13: W/main's build/ copied into a fresh
+  clone of m2tb, every file touched, the test ROM removed. In both runs no MAME ran and no step of the chain ran again:
+  - on a9c7c9a it gave cb97e0e4 in 100 s;
+  - on 55a16ab, after the merge, it gave 8c21b197 in 103 s.
+
+- **V [M2TB]** A fresh clone of 55a16ab (main's e6d3e2e with m2tb) with an empty build/:
+  - `make rom TAG=44` gives 8c21b197f6dba79a86df9debdb56e49ccd4c0401a5c3acad8a3f87ec49dc9371, main's product ROM,
+    in 1,374 s (22.9 min) with 19 MAME runs. 17 of the runs are map 1's and the arcade's references, two are m2n and
+    m2q. The build/ is 546 MB.
+  - Against W/main's build/, every file both hold is byte-equal except MAME's run.log and the v9k captures'
+    timeline.txt and trace.txt (the clone's path).
+  - The files only W/main holds are other targets' and not the ROM's:
+    - the MSX2 edition's build (V9K_ROM=0: rom/game.*, rom/*_tab.inc copies);
+    - the lab builds (rom/game_v9k*, game_v9k_test44_poison.*) and conv/sccfx.* (SCCFX_ON);
+    - map2_A (v9win2, m2b's window A) and an old far24g label file.
+- **V [M2TB]** `make rom TAG=44` and `make test` in one run in W/m2tb: the ROM 8c21b197, 206 tests OK (16 skipped), no
+  MAME run.
+
+**For m2t (test ROM 45's fresh-clone build):**
+- A fresh clone of main after m2tb's merge needs only `make rom TAG=45`, about 23 minutes on this Mac. No hand-copied
+  file and no two-step `make v9game2` first are needed.
+- A new hand-run tool whose output the ROM reads needs a rule in m2chain.mk, made from data, and a new game2 file that
+  mkrom reads goes into V9K2_ROMFILES. m2t's own data in mkv9game.py (v9cls.inc, V9_ENVT) needs none: v9game runs at
+  every build.
+- After an edit of an m2b, d2s or m2f tool, `make v9m2chain`, then the snapshot re-packed (handoff pack.sh).
+- On the notebook the restored snapshot needs no MAME (V above). A fresh clone there needs MAME 0.289 and this numpy for
+  the same bytes (I below).
 
 **Inferences (I):**
 - **I [M2TB]** The m2b parts keep their bytes on any Mac that has this numpy and Python (3.14.8), because the npz files
