@@ -15,13 +15,23 @@
 ; - Map 2's set (msx/v9k/v9rset.asm v9_mapset, FAR30's v9b_m2s) in the black between the texts, its store's keys not
 ;   sent there (r0_stload's jump on a RET meanwhile): from key FL_TKEY on in the intro's frames (FL_KEYS a frame,
 ;   msx/v9k/v9r.asm st_load's loop), keys 0 to FL_TKEY - 1 (rows 0-13 of map 2's store, layer A's lines 16-239: under
-;   T) after it. The texts' pens back from map 2's palette, R#17-R#18 map 2's, then round 2 through restart with its
+;   T) after it. (m2ts) Of those, only the store's rows under the intro's glyphs (rows 2-4, keys FL_IK0 to FL_IK1 - 1:
+;   T's rows FL_IT0-FL_IT1) wait for its end: T's other rows show one black pattern of row FL_IT0 (fl_tfree) and their
+;   keys go in the intro's frames after the others (fl_key's chain). The texts' pens back from map 2's palette, R#17-R#18 map 2's, then round 2 through restart with its
 ;   clear's mode 2 here (msx/rsclr_far.asm x_rs_clr's, which the V9K build's `and 1` keeps for map 1's restarts): the
 ;   score with its points, the lives, round 2, the energy and its maximum carried (msx/far2.asm fg_next, st_carry).
 ; - Round 2's set-up (msx/gameinit_far.asm) then finds map 2's set (v9_map 2: v9s_round passes it, ovf_round runs).
 
 FL_KEYS:   equ 12               ; the store's keys a frame of the intro (map 2's 1,552 - FL_TKEY in its ~140 frames)
 FL_TKEY:   equ 224              ; the store's keys under T (rows 0-13: layer A's lines 16-239), sent after the intro
+FL_IK0:    equ 32               ; (m2ts) the keys under round 2's intro's glyphs: store rows 2-4 (layer A's lines 48-95,
+FL_IK1:    equ 80               ;   T's rows 4-9; its glyphs on rows 5-8, the dumps' at its end, by play and on D4)
+FL_IT0:    equ 4                ; (m2ts) T's rows kept on their own patterns in the intro (the others on FL_IBLK)
+FL_IT1:    equ 9
+FL_IBLK:   equ 64+32*FL_IT0     ; (m2ts) the black pattern T's other rows show: row FL_IT0's first (pixel 1, fl_tset's)
+        if (FL_IK0 != 16*((16+8*FL_IT0-16)/16)) | (FL_IK1 != 16*((16+8*FL_IT1+8-16)/16)) | (FL_IK1 > FL_TKEY)
+        error "msx/v9k/v9text.asm: FL_IK0-FL_IK1 are not the store's rows under T's rows FL_IT0-FL_IT1"
+        endif
 RTX_CB:    equ RTXRAM           ; 21: a command's registers (R#32-R#52)
 RTX_T0:    equ RTXRAM+21        ; a wait's first VBL (vbl_count)
 RTX_VT:    equ RTXRAM+22        ; the last VBL seen (fl_step)
@@ -122,20 +132,19 @@ flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, t
         ld (RTX_END),hl
         ld a,2                  ; round 2's intro (rt_text: st_map's)
         ld (st_map),a
-        call fl_tset            ; T black on map 2's palette, its pens, the display on
+        call fl_tseti           ; T black on map 2's palette, its pens, the display on (m2ts: T's rows without the intro's
+                                ; glyphs on one black pattern, fl_tfree: their keys in its frames)
         ld c,12                 ; its first character 13 VBLs after the black's first (MAME's 5603)
         call fl_wait
         ld c,1
         call fl_text
         call fl_step            ; (its last VBL shown: READY? next, MAME's 5681)
         call fl_doff
-        ld hl,(V9_STEND)        ; the keys left, then those under T
-        ld (RTX_END),hl
-flg1:   call fl_key
+flg1:   call fl_key             ; the keys left (fl_key's chain: to the store's end, then T's rows without glyphs)
         jr c,flg1
-        ld hl,0
+        ld hl,FL_IK0            ; (m2ts) then the store's rows under the intro's glyphs only
         ld (RTX_KEY),hl
-        ld hl,FL_TKEY
+        ld hl,FL_IK1
         ld (RTX_END),hl
 flg2:   call fl_key
         jr c,flg2
@@ -285,12 +294,29 @@ fls4:   ld (hl),a
         ret
 
 fl_key:                         ; C: the store's next key sent (msx/v9k/v9r.asm st_load's loop); NC: none left
-        ld hl,(RTX_KEY)
-        ld de,(RTX_END)
+        ld hl,(RTX_KEY)         ; (m2ts) the intro's chain: a range ending at the store's end goes on with keys 0 to
+        ld de,(RTX_END)         ; FL_IK0 - 1, one ending at FL_IK0 with FL_IK1 to FL_TKEY - 1 (T's rows without the
+        or a                    ; intro's glyphs, fl_tfree); any other range ends there
+        sbc hl,de
+        jr c,flk1
+        ld hl,(V9_STEND)
         or a
         sbc hl,de
-        ret nc
-        add hl,de
+        ld hl,0
+        ld bc,FL_IK0
+        jr z,flk0
+        ld hl,FL_IK0
+        or a
+        sbc hl,de
+        jr nz,flk9
+        ld hl,FL_IK1
+        ld bc,FL_TKEY
+flk0:   ld (RTX_KEY),hl
+        ld (RTX_END),bc
+        jr fl_key
+flk9:   or a
+        ret
+flk1:   add hl,de
         push hl
         call r0_stkey           ; (tmpw) = its cell id x 4 + flips
         pop hl
@@ -318,6 +344,33 @@ fl_key:                         ; C: the store's next key sent (msx/v9k/v9r.asm 
         inc hl
         ld (RTX_KEY),hl
         scf
+        ret
+
+fl_tfree:                       ; (m2ts; the display off, T black) T's name rows 0-26 but FL_IT0-FL_IT1 on pattern FL_IBLK
+        ld de,0C000h            ; (7C000h: layer A's names, 128 bytes a row, as fl_tset's): the same black picture,
+        ld bc,27*256            ; their store rows free for the keys (C the row)
+ftf1:   ld a,c
+        cp FL_IT0
+        jr c,ftf2
+        cp FL_IT1+1
+        jr c,ftf4
+ftf2:   push bc
+        ld a,7
+        di
+        call r0_wadri
+        ei
+        ld b,32
+ftf3:   ld a,FL_IBLK & 0FFh
+        out (V9_VRAM),a
+        ld a,FL_IBLK >> 8
+        out (V9_VRAM),a
+        djnz ftf3
+        pop bc
+ftf4:   ld hl,128
+        add hl,de
+        ex de,hl
+        inc c
+        djnz ftf1
         ret
 
 fl_line:                        ; HL = a key: HL = its store line (msx/v9k/v9r.asm st_line, MV's V9_ST_R1 and V9_ST_Y1)
@@ -360,7 +413,15 @@ fl_award:                       ; the clear's points (msx/far2.asm stage_award: 
         ret
 
 fl_tset:                        ; (the display off) T: black, its names, the texts' pens, layer A's scroll 0, the display on
-        call fl_doff
+        call fl_tsn
+fl_ton: call fl_ce
+        ld b,082h               ; the display on
+        jr flr8
+fl_tseti:                       ; (m2ts) fl_tset for round 2's intro: T's rows without its glyphs on FL_IBLK (fl_tfree)
+        call fl_tsn             ; before the display is on (a name half written would show another pattern for a frame)
+        call fl_tfree
+        jr fl_ton
+fl_tsn: call fl_doff            ; (fl_tset's but the display on)
         ld hl,fl_tblk           ; (LMMV pixel 1)
         call fl_cmd
         ld hl,64
@@ -404,9 +465,7 @@ flt2:   ld a,l
         out (V9_REG),a
         out (V9_REG),a
         ei
-        call fl_ce
-        ld b,082h               ; the display on
-        jr flr8
+        ret
 fl_doff:
         ld b,002h               ; R#8: the display off (the backdrop, R#15 17: black on both maps)
 flr8:   di
@@ -729,7 +788,8 @@ fl_d4s:                         ; (D4's start at round 2, msx/gameinit_far.asm) 
 
 fl_d4i:                         ; (D4 builds, msx/rtext.asm x_rt_intro: the round's set-up, page 0 on the BIOS) round 2's
         in a,(0A8h)             ; intro as by play (fl_go's) when D4's start owes it: T, the text, black, the store's
-        push af                 ; keys under T again, map 2's pens and R#17-R#18
+        push af                 ; keys under T again (m2ts: those under no glyph in the intro's frames), map 2's pens
+                                ; and R#17-R#18
         or 3
         out (0A8h),a
         ld a,(RTX_MODE)
@@ -740,19 +800,26 @@ fl_d4i:                         ; (D4 builds, msx/rtext.asm x_rt_intro: the roun
         ld a,(vbl_count)
         ld (RTX_T0),a
         ld (RTX_VT),a
-        ld hl,0                 ; (no store's key in the intro's frames: all sent at the set-up)
+        ld hl,0                 ; (no store's key before T's: all sent at the set-up)
         ld (RTX_KEY),hl
         ld (RTX_END),hl
-        call fl_tset            ; T black on map 2's palette, its pens, the display on
+        call fl_tseti           ; T black on map 2's palette, its pens, the display on (m2ts: T's rows without the intro's
+                                ; glyphs on one black pattern, fl_tfree)
+        ld hl,0                 ; (m2ts) their keys again in the intro's frames: 0 to FL_IK0 - 1, then (fl_key's chain)
+        ld (RTX_KEY),hl         ; FL_IK1 to FL_TKEY - 1
+        ld hl,FL_IK0
+        ld (RTX_END),hl
         ld c,12                 ; its first character 13 VBLs after the black's first (as by play)
         call fl_wait
         ld c,1
         call fl_text
         call fl_step
         call fl_doff
-        ld hl,0                 ; the keys under T again
+fld0:   call fl_key             ; (m2ts) the chain's keys left, then those under the intro's glyphs again
+        jr c,fld0
+        ld hl,FL_IK0
         ld (RTX_KEY),hl
-        ld hl,FL_TKEY
+        ld hl,FL_IK1
         ld (RTX_END),hl
 fld1:   call fl_key
         jr c,fld1
