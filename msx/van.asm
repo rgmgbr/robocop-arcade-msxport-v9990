@@ -29,7 +29,7 @@ VQ_C:      equ ED_PH+8
 VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next line
 VQ_PL:     equ ED_PH+10
 VAN_D1:    equ 1                ; (m2j) D1 (a): 1 the van waits for the street's backlog at T + 63 (0: it comes at once)
-VAN_BLW:   equ 600              ; (m2j) its cap in ticks (m2tg: 300 -> 600, the gate lets one entry in a picture; map 1's et_wait has none)
+VAN_BLW:   equ 1800             ; (m2j) its cap in ticks (m2tg: 300 -> 1800, a deadlock guard only: map 1's et_wait has none)
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
 ; (kept: ED_PH+2 bm_on, +6 ed_job, +11-16 the explosion's requests, +19 ex_job, +24 on the motorcycle's)
