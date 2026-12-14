@@ -7899,3 +7899,11 @@ when the file is missing, so the file is a prerequisite of v9game2: a missing on
   v9m2fprev).
 - D5: map2.mk unchanged. Its v9map2.stamp rule lists the converters, so the chain uses map2/layers.npz instead.
   Precedent: D1, and the brief's rule that tools/v9k/ takes only entry points.
+- D6: data that steps 3-5 read but every build remakes, or that is map 1's, is an order-only prerequisite: map 1's
+  stamp, v9game, enemies and images. It is made first when missing, and its time never remakes map 2's. Precedent: the
+  closed map 1 keeps its bytes; K3f's stamps.
+- D7: the fresh clone is of branch m2tb, that is main's head with m2tb's commits; main's head alone has no chain to
+  test. After main moved (m2pf3), main was merged in and the proof was made again against main's new ROM, 8c21b197,
+  as the main thread asked.
+- D8: `make v9m2chain` uses make's -W on m2n's stamp, so every file stays until it is remade. Precedent: never lose
+  work.
