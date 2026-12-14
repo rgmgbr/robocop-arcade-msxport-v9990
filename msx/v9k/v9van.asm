@@ -908,7 +908,10 @@ VV_R1:   equ 46                 ; wheel frame 1's first name row in layer A (the
 VV_R2:   equ 14                 ; frame 2's (the window: rows 0-27)
 VV_PB:   equ V9_CVY/8*32        ; the van's first pattern in layer A (the canvas's line V9_CVY)
 VV_NC0:  equ 1952               ; the composites' B patterns (past n + 1024 for the map's n < 928)
-VV_NCX:  equ 2048
+VV_NCX:  equ 2048               ; (m2tf) the composites' end: msx/van.asm's VD_P0, the door's first pattern (2048-2087)
+        if VV_NCX > 2048
+        error "msx/v9k/v9van.asm: the composites past the door's patterns (msx/van.asm VD_P0 2048)"
+        endif
 VV_OFFX: equ 300                ; the box's screen x while there is no van (off the window, no wrap)
 VAN_Y:   equ 735                ; msx/van.asm's (the van's y: its box's top VAN_Y + VV_DY)
 VV_BUF:  equ SATBUF             ; (free while v9_ready is 0: v9_pic builds it after scn_check)

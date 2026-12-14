@@ -2827,7 +2827,7 @@ vso_n:  djnz vso1
 VV_DH:     equ VN+67            ; msx/v9k/v9van.asm VV_REC+20: 1 while layer B shows the ring's first half
 VV_DS:     equ VN+68            ; VV_REC+21: the door's step
 VV_DR:     equ VN+54            ; VV_REC+7 (VV_R0): the window's first name row at T
-VD_P0:     equ 1972             ; the door's patterns (VV_DN1 + VV_DN2 of 40: 1972-2011, past the rubble's 1952-1971)
+VD_P0:     equ 2048             ; (m2tf) the door's patterns (VV_DN1 + VV_DN2 of 40: 2048-2087), past v9van.asm's VV_NCX
 VD_RR:     equ 14               ; VV_DR0's ring row from VV_R0's (the arena's window: world y 540 at its top line)
 VD_BUF:    equ SATBUF+256       ; a cell's 32 bytes (SATBUF free while v9_ready is 0)
         if (VV_DN1+VV_DN2 > 40) | (VV_DS >= tc_slot+64+47+35)
