@@ -506,3 +506,13 @@ were never changed.
 - No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
   test 44's 8c21b197 (W/main_logs/zc_new20): banks 34 and 50 differ; 0 bytes outside the classes in the renderer's
   banks and the fixed code.
+
+## Measured: V9990 edition, m2tg2, map 2's crowd gate, the second round (2026-12-14)
+
+- **FAR8 (bank 34):** 5,539 B, 2,653 B free (+14 B from 5,525 B): vt_xs2c at the bank's end (B595h, past van_tab.inc).
+  vt_set's D1 block keeps its 29 B (a jr over 6 free bytes), so no FAR8 label moves.
+- **FAR24 (bank 50):** 7,040 B, 1,152 B free, unchanged. Item 1's code (g2_cid, g2_live, g2l_one, g2_blks) assembles
+  only with G2_GROW 1 (+205 B: 7,245 B).
+- FAR34 and msx/v9k/v9ram.inc untouched. No other bank changed; 255 of 256 banks still hold data; the largest far bank
+  stays FAR30 at 8,185 B. zcost against main's 344b0961 (W/main_logs/zc_new23): bank 34 only; 0 bytes outside the
+  classes.

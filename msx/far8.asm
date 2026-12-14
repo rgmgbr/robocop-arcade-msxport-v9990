@@ -26,6 +26,16 @@ vux1:
         or a
         ret
         endif
+        if V9K & VAN_D1
+vt_xs2c:                        ; (m2tg2, D1: msx/van.asm vt_set) CY while map 2's street walkers keep the van waiting
+        ld hl,(VQ_T)            ; (vt_xs2), VAN_BLW ticks at most from T + 63 (the deadlock guard; the backlog before it
+        ld de,63+VAN_BLW        ; has no cap, as map 1's et_wait). Here, past van_tab.inc, so that FAR8's code and tables
+        or a                    ; stay at their places
+        sbc hl,de
+        jp c,vt_xs2
+        or a
+        ret
+        endif
         if $ > 0B800h
         error "msx/far8.asm: code at B800h on (the MSX Pico+ rule)"
         endif
