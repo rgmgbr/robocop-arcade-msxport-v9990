@@ -8388,3 +8388,65 @@ b1 = 4ee0087b (item 1), b2 = 30b4e64d (items 1-2, the product), b2's D4 d6ed5ba8
   ED-209's death unchanged).
 - D7: items 4 (the change against MAME's pictures, pixel for pixel) and 5 (way (b)) left open for m2t, in the report's
   section 4's order. Precedent: the brief's deadline (the report by 05:30).
+
+## M2DR: the datasheet review before test ROM 45 (2026-12-14); no test ROM
+Report: build/archive/m2dr/m2dr.md (the verdict table in RH1's form). Tools: tools/v9k/m2dr/ (ioscan.py, the I/O
+instructions added between two commits; m2dr_sw.tcl and swcheck.py, m2r2's switch frames timed against the V9990's VI,
+with R#8, the names of layer A's rows 28-54 and D's pixels at each switch). Builds: main's a53d58e7 (12f7514), n1 =
+87cf7259 (fix 1, 756aac8). Runs: ~/msxports-work/v9k/m2dr_runs b1 (main, GT and ST), b2 (main, GT, the rows' content),
+b3 (n1, GT and ST): the courses m2rgo and m2r2gs (round 2 by play, two new lives, the game over).
+
+**Verified (V):**
+- **V [M2DR] the review's scope:** 208 I/O instructions added since 85bbdd7 (test ROM 44's source) in 9 files, in 22
+  groups: fails 1 (fixed), may fail 4 (two of them RH1's #8 and #11, unchanged), fine 17. msx/opl4/ has no change since
+  85bbdd7.
+- **V [M2DR, OM] the V9990's frame in P1** (openMSX 22 V9990.cc, V9990DisplayTiming.hh; R#7 0 and R#16 0 read back): a
+  line 63.695 us, a frame 262 lines; VI at the frame's line 240; the frame's start 22 lines after VI (1.401 ms), where
+  R#18's and R#22's high scroll bits are latched (R#17 and R#21 take effect when written); display line 0 50 lines after
+  VI (3.185 ms).
+- **V [M2DR] fix 1:** map 2's closing (m2_dshow, every new life on map 2 and map 2's end) switched layer A to D
+  mid-display on main: m2_rad's R#17-R#20 at 10.8-16.7 ms after VI (display lines 119-212; GT 11.685 and 10.760 ms, ST
+  16.671 and 14.473 ms), its R#18 0 not latched for that frame (map 2's camyw 292: R#18 1). The cause: a single vo_frame
+  after frames of work returns at once on a stale vo_t. m2_dshow now sets vo_t from V9_VBL before it (m2_sh0's way): the
+  switch 0.059-0.067 ms after VI on both machines (n1). Bank 60 (FAR34) only, +6 bytes; make test passes (ramlint 0 new
+  overlaps); zcost against zc_new24: map 1's code 0 bytes.
+- **V [M2DR] fix 1 by picture:** the first new life's closing, display off and opening on n1 equal main's pictures frame
+  for frame, at the same index or one later (257 frames to the play; tools/v9k/m2dr/lifecmp.py on the new-life dumps of
+  lanes b4 and b5, GT); m2r2_chk finds the same lines on both (the switch frame's 8, a dump while D's names go in).
+- **V [M2DR] the closing's names after the switch** (n1): D's rows 0-17 (display lines 0-143) named 3.3-4.0 ms after
+  the beam passed them (M2X_MSAT takes 6.1 ms before m2_dnam); in the four closings measured those rows of D hold no
+  pixel (D's pixels in rows 22, 23 and 26 only, named in time) and the names they show meanwhile are 0.
+- **V [M2DR] the opening's switch** (m2_sh0): m2_rap 0.059-0.069 ms after VI, the table's 500 bytes before line 0. The
+  zeros of the shown rows (m2_dclv, from the view's top) come after the beam on 3 of 6 openings on main (up to 3.04 ms)
+  and 3 of 6 on n1 (up to 0.50 ms): m2_dclv starts 3.3-5.0 ms after the switch. One late row had pixels (main, GT: row 50,
+  0.173 ms: D's row 22, 18 nonzero bytes).
+- **V [M2DR, PM] VRAM reads:** "When VRAM read address has been modified ... it must be written in R#5"; reading P#0
+  "before data preparation" outputs WAIT ([PM] P#0). Every new read set-up writes R#3-R#5 in one run, R#5 last, with the
+  interrupts off; the reads then rely on *WAIT, as the writes do (RH1 #11).
+- **V [M2DR] the VI handler writes no VRAM while v9_ready is 0** (msx/v9k/v9r.asm v9_irq: V9_VBL counted, then `ret z`
+  on v9_ready before scroll_w and the uploads): the picture build's and the shutters' CPU transfers with the interrupts
+  on are safe from it; HI writes only R#10-R#14 and P#1.
+- **V [M2DR] the commands added** (ov_cmd, lb_send, vs6, fl_cmd, m2_go): CE polled first (capped), R#32-R#52 in one run
+  with the interrupts off, R#52 last.
+- **V [M2DR, HB] the V9958 work added:** fl_rs's R#0, R#15, S#1 and S#0 accesses and port 41h are x_flow_go's (map 1's);
+  m2y's column job adds no port access. The S1990 gives the V9958 its waits on the R800 ([HB] PDF 22).
+
+**Inferred (I):**
+- **I [M2DR]** what a real V9990 shows for an R#17 write mid-screen ([PM]'s notes: the layer "starts over", unconfirmed);
+  either way main's closing frame is torn below the switch's line.
+- **I [M2DR]** the closing's late rows (rows 0-17) and the opening's (shown rows) change the picture only where layer A
+  has content there at that frame (the van at a closing: its names at rows 46-50 are the view's rows 9-14), for one
+  frame; on a real turbo R the V9958's VBL comes at every phase against the V9990 (RH1 #8), so the opening's delay varies.
+- **I [M2DR]** the skipped snd_init (m2ts2) is the same on a real OPL4: its registers are static, no key is on across
+  the restart, and gameinit's snd_init is test ROM 39's sequence; only the release tails of the clear's key-offs run
+  11 frames longer.
+- **I [M2DR]** map 1's v9b_lclose (FAR30, closed: reported only) has the same single vo_frame after vo_comp and the
+  masked cells, so its vo_ra0 may land mid-display; there D's names are written before the switch and D is the view's
+  copy, so the torn frame shows the same picture if the chip applies R#17 from its line on (openMSX), not if it restarts
+  the layer.
+
+**Proposed, not built:** P1 (m2_dshow's names before the beam: the table built in RAM before the switch and sent with
+OTIR after it, then the names; or the names before M2X_MSAT, if no sprite needs the table moved first), P2 (m2_dclv's shown rows with the
+interrupts off right after the table, if the HUD's first band allows 2.3 ms), P3 (map 1's v9b_lclose: report only).
+Not covered: map 2's band lines against their swaps (RH1 #8's class), m2_eclose's switch (map 2's end, not reached by
+these courses; the same m2_dshow), a closing during the van's fight.
