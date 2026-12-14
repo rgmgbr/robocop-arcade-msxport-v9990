@@ -90,6 +90,15 @@ flg_e2: call sc_rest             ; (m2r5) STAGE CLEAR's colours back (the displa
         ld a,(st_map)
         dec a
         jr z,flg0
+        ld hl,(V9_STEND)        ; (m2fix) no store key in map 2's end texts: RTX_KEY = RTX_END = V9_STEND + 1 (+ 2 when
+        inc hl                  ; that is FL_IK0), where fl_key's chain cannot start (it goes on from a range that ends
+        ld a,l                  ; at V9_STEND or at FL_IK0). V9_STEND is CELLBUF's word here, not a set-up's: 0 at the
+        xor FL_IK0 & 0FFh       ; van's end, so the 0 set above sent the store's keys 0-31 and 80-223 into T's rows 0-3
+        or h                    ; and 10-26 over the texts' black (test ROM 46: map 2's tiles, scrambled, between the
+        jr nz,flg_e3            ; text rows)
+        inc hl
+flg_e3: ld (RTX_KEY),hl
+        ld (RTX_END),hl
         call fl_tset            ; map 2's end: its clear text (MAME's r4n; "ROBOCOP upholds the law.", BONUS 20000) and
         ld c,5                  ; its points, then the front (docs/V9990_MAP2_PLAN.md T4), through the name entry after a
                                 ; record (m2r5: m2_rec, RTX_MODE 8; none: 0, restart as before)
@@ -111,6 +120,7 @@ flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, t
         call fl_award
         ld a,(vbl_count)
         ld (RTX_T0),a
+        call fl_v9fr            ; (m2fix) a frame of the V9990's begun with the display off before map 2's palette goes in
         ld a,(sh_8)             ; map 2's set: v9_mapset (FAR30 v9b_m2s), its store's keys left to the intro's frames
         push af
         ld hl,(V9R_AT+25)
@@ -468,6 +478,22 @@ flt2:   ld a,l
         out (V9_REG),a
         out (V9_REG),a
         ei
+        ret
+fl_v9fr:                        ; (m2fix) after fl_doff: the V9990's display period (VR 0, P#5 bit 6), its vertical blank
+        ld bc,3*256             ; (VR 1, in which the frame starts and takes R#8's display bit: openMSX's
+flv1:   ld de,0                 ; V9990::frameStart), then the next frame's display period (VR 0), each wait capped at
+flv2:   in a,(V9_STAT)          ; 65,536 polls. Test ROM 46: map 1's black text screen was shown once in map 2's palette
+        and 40h                 ; (pixel 1 = entry 17, red), its 192 writes in the blank after the frame's start, the
+        cp c                    ; display off only from the next frame
+        jr z,flv3
+        dec de
+        ld a,d
+        or e
+        jr nz,flv2
+flv3:   ld a,c
+        xor 40h
+        ld c,a
+        djnz flv1
         ret
 fl_doff:
         ld b,002h               ; R#8: the display off (the backdrop, R#15 17: black on both maps)
