@@ -2078,16 +2078,28 @@ dhp1:   inc a
 ; wp_cur is 2 (map 1's glyphs lack the icon, round 1 never gives weapon 2), so its part-0 cell is the icon's
 ; (tools/v9k/m2i3/m2i3_hud.py: $306E $306C / $306F $306D in bank 2's pens) with its bit in hmask (HUDM: the cell's
 ; sprite). (m2k's hc_rm, moved here from page 0) a part-1 cell's pens 14-15 to 2-3: both cells show in bank 2 (put_raw2).
+; (m2k5, 2026-12-13) both parts' cells remapped through M5_T0 (a pen to its entry, by nibble): part 0's pens 7, 8 and 12
+; to bank 2's 1, 2 and 3, off the hit flash's greens (2:7, 2:8, 2:12: every character's flash, d3_green's copies and
+; RoboCop's), the others kept; part 1's 14 and 15 to bank 1's 4 and 8 (the MT's HUDPB 1: put_raw2, m4_hud), the hostage's
+; only entries (tools/v9k/m2k5/m2k5_pens.py). The blank writes those colours and MID puts the entries back from line 33
+; (tools/v9k/m2d/mkv9map2.py), as map 1's top group is kept off its flash's bank. The icon's cell (bank 2's pens of the
+; old map, m2i3w.inc) goes through part 0's map too. DE kept (wadr's slot).
         include "m2i3w.inc"     ; M3_WPBLK, M3_WPMSK, m3_wpi (128 B)
+M5_T0:  db 0,1,0,3,4,5,6,1,2,9,10,11,3,13,14,15  ; part 0: pen -> entry (pens 1-3 never in part 0: 2 is part 1's 0)
+        db 4,8                  ; M5_T0 + 2 is part 1's: pen 0 -> 0 (M5_T0[2]), 14 -> 4, 15 -> 8 (part 1: pens 0, 14, 15)
+        if (M5_T0 & 255) > 238
+        error "msx/v9k/v9draw.asm: M5_T0 across a page"
+        endif
 m3_top:
         bit 3,e
+        ld c,(M5_T0+2)&255      ; part 1's map
         jr nz,mt_rm
         ld a,(blk_k)
         cp M3_WPBLK
-        ret nz
+        jr nz,mt_p0
         ld a,(wp_cur)
         cp 2
-        ret nz
+        jr nz,mt_p0
 mt_wp:  push de
         ld hl,m3_wpi
         ld de,CELLBUF
@@ -2098,22 +2110,39 @@ mt_wp:  push de
         ld a,(hl)
         or M3_WPMSK
         ld (hl),a
-        ret
-mt_rm:  ld hl,CELLBUF
+mt_p0:  ld c,M5_T0&255          ; part 0's map
+mt_rm:  push de
+        ld d,M5_T0/256
+        ld hl,CELLBUF
         ld b,128
-mt_r1:  ld a,(hl)
-        cp 0E0h
-        jr c,mt_r2
-        sub 0C0h
-mt_r2:  ld c,a
+mt_r1:  ld a,(hl)               ; the high pixel: its entry
+        rrca
+        rrca
+        rrca
+        rrca
         and 0Fh
-        cp 0Eh
-        ld a,c
-        jr c,mt_r3
-        sub 0Ch
-mt_r3:  ld (hl),a
+        add a,c
+        ld e,a
+        ld a,(de)
+        rlca
+        rlca
+        rlca
+        rlca
+        xor (hl)
+        and 0F0h
+        xor (hl)
+        ld (hl),a
+        and 0Fh                 ; the low pixel: its entry
+        add a,c
+        ld e,a
+        ld a,(de)
+        xor (hl)
+        and 0Fh
+        xor (hl)
+        ld (hl),a
         inc hl
         djnz mt_r1
+        pop de
         ret
 
 ; (m2i3, 2026-12-13) the police car $19 on map 2 (obj_19 $9004, at (295, 479), facing right, while the window shows it:

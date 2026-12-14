@@ -51,6 +51,10 @@ showed RoboCop's feet in the bottom HUD's colours where LOW writes them one a li
 dumps) has its characters checked against MAME's pixels at that tick (tools/v9k/m2j4/m2j4_vsmame.py: a foreign colour,
 none of MAME's sprite colours near it, is a fault in red; a matched character's colour where MAME shows another is a
 suspect, for a look at the picture). Not our own palette's choice: the fit's colours stand in for MAME's only here.
+(m2k5) --layout m2k|m2k5 (default: m2k5 when V9K/game2/m2d_map2.json has "m2k5_top"): m2k5's top group keeps off the
+hit flash's greens (bank 2's 7, 8, 12): part 0's pens 4-15 in bank 2 but pens 7, 8, 12 at entries 1, 2, 3, part 1's
+pens 14-15 in bank 1's 4 and 8 (the hostage's), so the top band's HUD entries are those and a bottom HUD pixel in bank
+1's 4 or 8 is not taken for the top group's; m2k's (before m2k5) as above.
 (m2j4) The van's arena (item 3): from Way A's switch at T + 59 (layer B's Y + 256, R#22 bit 0, with s >= 1280) bank 0
 is d2s's B0_L5 (arena.npz: msx/v9k/v9van.asm's scene record), entries 9-15 B0_flash_L5's while the van flashes. The
 door's steps show layer B's first half (VV_DH: R#22 bit 0 clear) with B0_L5 still in force, so with DUMPDIR/m2j3.txt
@@ -215,6 +219,12 @@ def main(argv):
                   for c in car["cells"] for fx in (1, -1) for fy in (1, -1)}
         car_lt = {np.ascontiguousarray(car["cells"][i][::fy or 1, ::fx or 1]).astype(np.uint8).tobytes(): int(k[0])
                   for i, k in enumerate(car["keys"]) if k[1] != 5 for fx in (1, -1) for fy in (1, -1)}
+    layout = None                                       # (m2k5) the top group's entries: m2k's (bank 2's 2-15) or m2k5's
+    if "--layout" in argv:                              # (part 0 in bank 2 but the flash's 7, 8, 12; part 1 in bank 1's
+        i = argv.index("--layout"); layout = argv[i + 1]; argv = argv[:i] + argv[i + 2:]   # 4 and 8); default: the build's
+    if layout is None:                                  # (V9K/game2/m2d_map2.json's "m2k5_top")
+        mj = v9k / "game2" / "m2d_map2.json"
+        layout = "m2k5" if mj.exists() and "m2k5_top" in json.loads(mj.read_text()) else "m2k"
     raster = "--raster" in argv                         # (m2j4) the frame's true raster from PREFIX.v9pw
     mamepx = "--mamepx" in argv                         # (m2j4) the characters against MAME's pixels at the dump's tick
     argv = [a for a in argv if a not in ("--raster", "--mamepx")]
@@ -245,11 +255,15 @@ def main(argv):
              "top_band_bank0_4_15_is_map1_top_hud": bool((m1top[4:16] == np.array(known)).all()),
              "band0_bank0_4_15_is_map1_top_hud": bool((pal64(m1.bands[0][1])[4:16] == np.array(known)).all())}
     print("map 1:", json.dumps(m1chk))
-    hud_top = {32 + p: m1top[p] for p in range(4, 16)}
-    hud_top.update({34: m1top[16 + 14], 35: m1top[16 + 15]})
+    if layout == "m2k5":                                # (m2k5) part 0's pens 7, 8, 12 at bank 2's 1, 2, 3; part 1 in bank 1
+        m1idx = {32 + {7: 1, 8: 2, 12: 3}.get(p, p): p for p in range(4, 16)}
+        m1idx.update({16 + 4: 30, 16 + 8: 31})
+    else:
+        m1idx = {32 + p: p for p in range(4, 16)}              # map 2's top group (bank 2) as map 1's glyph pens
+        m1idx.update({34: 30, 35: 31})
+    hud_top = {i: m1top[p] for i, p in m1idx.items()}
+    print("top group's layout:", layout, {f"{i // 16}:{i % 16}": f"{p // 16}:{p % 16}" for i, p in sorted(m1idx.items())})
     m1lp = line_pals(m1b)
-    m1idx = {32 + p: p for p in range(4, 16)}                  # map 2's top group (bank 2) as map 1's glyph pens
-    m1idx.update({34: 30, 35: 31})
     lines = [ln.split() for ln in (ddir / "m2k_dumps.txt").read_text().splitlines()]
     sw_tick = None                                      # (m2j4) Way A's switch: VV_PH 8's first tick (m2j3_lab's P lines)
     if (ddir / "m2j3.txt").exists():
@@ -374,7 +388,7 @@ def main(argv):
             else:
                 nhud += 1
                 src = m1top if y < TOP and idx in m1idx else m1lp[y]   # (m2k2) the top group to MID's line: map 1's top band
-                want = src[m1idx.get(idx, idx)] if bank != 2 or idx in m1idx else None
+                want = src[m1idx.get(idx, idx) if y < TOP or idx >= 32 else idx] if bank != 2 or idx in m1idx else None
                 if low is not None and y >= MID:                        # (m2k3) the stretch's entry: map 1's glyph pen
                     orig = low[st]["inv"].get((bank, pen)) if st is not None else None
                     want = m1low[16 + orig] if orig is not None else None
