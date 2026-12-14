@@ -8071,3 +8071,6 @@ Builds: main's d20900d7 (b0) and b2 = 7e92fb18 (the product), their D4 builds, t
 - D4: the frames counted by time, the dumps' numbers only as their index. Precedent: m2pf's sampler by emulated time.
 - D5: items 3, 4 and 5 left open with their measures and plans. Precedent: the brief's order ("finish what holds, list
   the rest as open"), m2tf's D6.
+- D6: the change timed by play on m2r's course with the texts typed whole (m2tsg, m2tss) and on D4, not on KRGF: KRGF's
+  attack press cuts the texts, which MAME's record shows whole; KRGF and TLE checked for clean frames on b2. Precedent:
+  m2r's m2rpq, the change's course against MAME's record (docs/ARCADE_ANALYSIS.md, D3).
