@@ -476,3 +476,15 @@ were never changed.
 - No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
   main's 92ed5662 (W/main_logs/zc_new18): banks 19, 20, 21 and 59 differ, FAR33's 751 B all in class m2k3; 0 bytes
   outside the classes.
+
+## Measured: V9990 edition, m2tg, map 2's crowd gate (2026-12-14)
+
+- **FAR24 (bank 50):** 7,040 B, 1,152 B free (+2,412 B from 4,628 B), all past map 1's last byte (0B214h): map 2's
+  reserves, 1,606 B (tools/v9k/mkv9game.py write_cr4_reserves2, appended to build/v9k/game/v9cls.inc after map 1's
+  tables), then map 2's gate, 806 B (msx/v9k/v9gate.asm g2_gate on). Inside map 1's old length only v9g_gate+5's 6 bytes
+  differ (A15Bh-A160h: `jp g2_gate` and three nops in the no-gate path, which map 1 never runs).
+- **FAR8 (bank 34):** 5,525 B, 2,667 B free (+84 B from 5,441 B): vt_xs2 and its call in vt_set's D1 wait (map 2's van
+  only; every label after the call moves).
+- No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
+  test 44's 8c21b197 (W/main_logs/zc_new20): banks 34 and 50 differ; 0 bytes outside the classes in the renderer's
+  banks and the fixed code.
