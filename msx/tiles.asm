@@ -16,7 +16,7 @@
 ; (tc_init: msx/gameinit_far.asm, in the far bank FAR2 since F1, docs/FULL_PORT_PLAN.md)
 
 tc_get:                         ; DE = a tile: A = the slot holding it (loaded now if none did); DE kept
-        ld hl,tc_slot
+        ld hl,tc_slot           ; (m2y) map 2: a jp of msx/far6.asm's TG_GO here, in the turbo R's RAM copy of page 1
         add hl,de
         ld a,(hl)
         cp 0FFh
