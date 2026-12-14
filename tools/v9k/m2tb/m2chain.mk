@@ -12,7 +12,8 @@ M2CHAINMK_IN := 1
 #   4. d2s (build/v9k/d2s_runs): bank 0, the sprites, the refit, the carry-over, the arena;
 #   5. m2f (map2.mk's v9m2f): build/v9k/map2_m2f;
 #   6. the van (tools/v9k/m2j2/mkv9van.py): build/v9k/game2/v9van.bin and m2j2.inc; then map2.mk's v9game2 as before
-#      (tools/v9k/m2d/mkv9map2.py, m2i3_hud.py, v9p2), which runs at every build.
+#      (tools/v9k/m2d/mkv9map2.py, which also reads tools/v9k/m2pf3/p3_keys.json, m2i3_hud.py, v9p2), which runs at
+#      every build.
 # Steps 1-5 follow map 1's capture's rule (K3f): each is made when a file it makes is missing or older than the data
 # before it; no tool is among their prerequisites, so the main clone and a build snapshot restored and touched
 # (build/archive/handoff/HANDOFF_NOTEBOOK.md, section 3 step 13) never run them again. After an edit of one of their
@@ -83,8 +84,11 @@ $(M2TB_VAN): tools/v9k/m2j2/mkv9van.py tools/v9k/m2j/v9vana.py tools/vanframes.p
 	$(VPYTHON) -I tools/v9k/m2j2/mkv9van.py "$(SET)" $(IMG)/maincpu.bin $(call STAGE_CAP,2) \
 		$(BUILD)/mame/stagepal2/frame_palx.bin $(D2S_RUNS) $(dir $@)
 
-# map2.mk's v9game2 (run at every build, as before) after the files it reads
-v9game2: $(V9CAP2)/v9cap.stamp $(V9M2)/layers.npz $(M2TB_D2S) $(M2TB_M2F) $(M2TB_VAN)
+# map2.mk's v9game2 (run at every build, as before) after the files it reads; m2pf3's store order
+# (tools/v9k/m2pf3/p3_keys.json, which mkv9map2.py's store_swaps reads: without it the swaps were skipped) is a
+# committed input, so a missing one is an error here
+M2TB_KEYS = tools/v9k/m2pf3/p3_keys.json
+v9game2: $(V9CAP2)/v9cap.stamp $(V9M2)/layers.npz $(M2TB_D2S) $(M2TB_M2F) $(M2TB_VAN) $(M2TB_KEYS)
 
 # Steps 2-5 again from step 1's captures (after an edit of one of their tools), the files kept until each is remade
 v9m2chain:
