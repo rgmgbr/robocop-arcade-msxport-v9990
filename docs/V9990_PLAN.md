@@ -7946,7 +7946,8 @@ m2k3). The product ROM d20900d7 (`make rom TAG=44` and `make test`, 206 tests OK
 - **V [M2TF] TIME on map 2 follows map 1's rule.** tools/v9k/m2tf/tf_time.tcl against MAME m2n's ck: of 71 values,
   37 change on the same tick (3:00, 2:58 at 24 ... 2:23 at 1039); 2:59 at port tick 1, MAME's 2 (the opening's 34
   hud_clocks, msx/game.asm k3l_clk); from MAME's first lag frame (1053; 71 lag frames in all) MAME's clock, which counts
-  frames (timer_tick $14FA), runs ahead: 1067 against 1068 ... 1926 against 1996. At 805-809 the port had no picture at
+  frames (timer_tick $14FA), runs ahead: MAME's 1067 against the port's 1068 ... 1:50 at MAME's 1926 against the
+  port's 1996. At 805-809 the port had no picture at
   807 (806 shows 2:32, 808 shows 2:31), MAME's 807 shows 2:31: the digit a tick after is the picture rate. No change.
 - **V [M2TF] Map 1 unchanged.** TLC, TLE, KRGF, I and IS against m2j2's baselines (tools/v9k/m2tf/cmp1.sh): equal as
   main's. Against main's own build (TLC, TLE): 0 logic bytes differ, the frames equal, the dumps 174/174 and 666/666
@@ -7964,6 +7965,8 @@ m2k3). The product ROM d20900d7 (`make rom TAG=44` and `make test`, 206 tests OK
 **Inferences (I):**
 - **I [M2TF]** The change into map 2 through KRGF is as TLE's (its change dumps were not compared with main's; the
   changed routines' first runs there are on map 2, at 142.09 s).
+- **I [M2TF]** ov_scen stays unrun through the change from map 1 too: map 2's records come with c_k 0 (dc_go's count was
+  not taken on KRGF or TLE).
 - **I [M2TF]** Item 4 (the round's start) in the allowed files: the store's keys (msx/v9k/v9boot.asm vo_store, 448
   keys, 0.42 s) put back the store's rows under C (layer A lines 256-467) and D (512-723). D shows READY? (its sprites
   over D's black) and m2_comp composes C during READY?'s 73 frames (msx/v9k/v9text.asm m2_open, m2op4), so the keys
