@@ -8410,6 +8410,9 @@ b3 (n1, GT and ST): the courses m2rgo and m2r2gs (round 2 by play, two new lives
   after frames of work returns at once on a stale vo_t. m2_dshow now sets vo_t from V9_VBL before it (m2_sh0's way): the
   switch 0.059-0.067 ms after VI on both machines (n1). Bank 60 (FAR34) only, +6 bytes; make test passes (ramlint 0 new
   overlaps); zcost against zc_new24: map 1's code 0 bytes.
+- **V [M2DR] fix 1 by picture:** the first new life's closing, display off and opening on n1 equal main's pictures frame
+  for frame, at the same index or one later (257 frames to the play; tools/v9k/m2dr/lifecmp.py on the new-life dumps of
+  lanes b4 and b5, GT); m2r2_chk finds the same lines on both (the switch frame's 8, a dump while D's names go in).
 - **V [M2DR] the closing's names after the switch** (n1): D's rows 0-17 (display lines 0-143) named 3.3-4.0 ms after
   the beam passed them (M2X_MSAT takes 6.1 ms before m2_dnam); in the four closings measured those rows of D hold no
   pixel (D's pixels in rows 22, 23 and 26 only, named in time) and the names they show meanwhile are 0.
@@ -8442,8 +8445,8 @@ b3 (n1, GT and ST): the courses m2rgo and m2r2gs (round 2 by play, two new lives
   copy, so the torn frame shows the same picture if the chip applies R#17 from its line on (openMSX), not if it restarts
   the layer.
 
-**Proposed, not built:** P1 (m2_dnam before M2X_MSAT in m2_dshow: the names from 0.07 ms after VI land before the beam;
-the table then written in the display, the masked cells being whole copies), P2 (m2_dclv's shown rows with the
+**Proposed, not built:** P1 (m2_dshow's names before the beam: the table built in RAM before the switch and sent with
+OTIR after it, then the names; or the names before M2X_MSAT, if no sprite needs the table moved first), P2 (m2_dclv's shown rows with the
 interrupts off right after the table, if the HUD's first band allows 2.3 ms), P3 (map 1's v9b_lclose: report only).
 Not covered: map 2's band lines against their swaps (RH1 #8's class), m2_eclose's switch (map 2's end, not reached by
 these courses; the same m2_dshow), a closing during the van's fight.
