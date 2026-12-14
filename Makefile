@@ -280,7 +280,9 @@ m27: $(if $(M7MAP),m27kid m27enemies7)
 MAPS ?= 5 2 3 4 $(M6MAP) $(M7MAP)
 # The game (msx/game.asm) as a Konami SCC MegaROM: build/rom/game.rom, or with TAG=n a test build
 # showing "TEST n": build/rom/game_test<n>.rom. A test build sent to the user is copied by hand into
-# build/msx (iCloud), with its notes and SHA-256.
+# build/msx (iCloud), with its notes and SHA-256. (m2mk) In the V9990 edition TAG=n (0-99) is also the number shown over
+# the lives and on the turbo R's screen (msx/equ.inc V9_TESTID, rom.inc's TAG); without TAG the release: no number and
+# no test-only code (`if V9_TESTID`)
 TAG ?=
 # RoboCop's losses x DAMAGE (the arcade's own: 1); his energy a life (the arcade's default, Medium: 40)
 DAMAGE ?= 1

@@ -51,7 +51,9 @@ The Difficulty (--diff NAME, the Makefile's DIFF): every spawn list must have be
 the code DIFF, ED_HP (ED-209's energy) and EB_SPD (the enemies' projectiles' speed).
 
 A test build (--tag N) shows "TEST N" in hardware sprites (tag.inc: the text in the palette's
-lightest entry over a bar in its darkest), so that a photo of a real machine tells which build it runs. The image must not hold "OPLL": the MSX Pico+ firmware
+lightest entry over a bar in its darkest), so that a photo of a real machine tells which build it runs. (m2mk) In the
+V9990 edition (--v9k) N is also msx/equ.inc's V9_TESTID (rom.inc's TAG): the number over the lives and on the turbo R's
+screen, 0-99; without --tag 0, the release (no number, the test-only code left out). The image must not hold "OPLL": the MSX Pico+ firmware
 then takes a Konami SCC ROM for an FM-PAC game (robocop2, 2026-10-22).
 
 usage: mkrom.py <level prefix, e.g. build/conv/stage1> <cols> <asm> <out.rom> [--tag N] [--cheat [--invuln]] [--damage N] [--energy N] [--diff NAME] [--cad MAX,ADAPT,DOWN,ONE[,BOSS4]] [--blob NAME=file ...] [--ram2 asm] [--ramx asm] [--far asm ...] [--snd asm] [--sfx blob] [--blobhi NAME=file ...] [--en2 MAPS] [--m27 MAPS] [--map N=prefix ...] [--lab N]
@@ -127,6 +129,7 @@ ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py
            "VP_BODY", "VP_BODY1", "TAGSPR", "B4P_BODY_0", "V9K", "D4_ON", "CROWDS",         # the labels whose value 0 is meant (the check after the assembly)
            "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
            "OPL_BAL", "OP_LVL", "OPL_UP",             # (LV1, FX1: msx/equ.inc: the OPL4's music at the chip's level; OPL_UP 0 with OPL_BAL 1)
+           "V9_TESTID",                               # (m2mk: msx/equ.inc, TAG's: 0 in an untagged build, the release)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
     "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "CR2W", "CR2T", "CR2V", "CR5F", "CR6F", "CR6W", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
@@ -739,6 +742,9 @@ def main(argv: list[str]) -> int:
     if "--v9k" in argv:                         # (K3c) the turbo R + V9990 edition's test build: V9K in rom.inc
         argv.remove("--v9k")
         v9k = 1
+    if v9k and not 0 <= tag <= 99:              # (m2mk) msx/equ.inc V9_TESTID is TAG: the HUD and the turbo R's
+        print(f"--tag {tag}: the V9990 edition shows a test ROM's number in two digits (0-99)", file=sys.stderr)
+        return 2                                # message show two digits at most
     d4 = 0                                      # (m2r) D4: a test ROM's start at round 2, after its intro, with the 2
     if "--d4" in argv:                          # key held at START (D4_ON in rom.inc: 0 in the product, which is then
         argv.remove("--d4")                     # byte-equal: msx/v9k/v9boot.asm v9b_fend)
