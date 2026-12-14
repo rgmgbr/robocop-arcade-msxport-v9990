@@ -2111,21 +2111,22 @@ gac2:   pop bc
         include "v9cls.inc"     ; (CR4) the reserves (tools/v9k/mkv9game.py write_cr4_reserves, a build file)
 
 ; --- (m2tg, 2026-12-14) map 2's crowd gate: the user's rule (2026-12-02, option 1) on map 2, the arcade's round 2
-; (docs/V9990_MAP2_PLAN.md m2t's list; docs/V9990_PLAN.md, M2TG). Its code and tables lie past map 1's (v9cls.inc), so that
-; map 1's bytes and their places stay as they were; map 1 never runs any of it (v9g_gate's jp g2_gate follows g_map's CY).
-; - It reads the logic's state only, never the last picture: on map 2 the logic runs at the arcade's 30 ticks a second
-;   while the pictures run at 13-29, so a gate that reads the last picture would need a picture before every tick that
-;   may decide (map 1's tk_more), and map 2's logic would slow to the pictures' rate. Decided by the logic alone, it is
-;   the same on every machine for the same keys (the FS-A1GT and the FS-A1ST), whatever the pictures' times.
-; - CR4's exact reserves (map 1's first street part, test ROM 42), everywhere on map 2, margin 0: a head comes when every
-;   line of its reserve stays within 16 with the HUD's (M2_HUD: by window line), RoboCop's room (his pictures, a jump,
-;   two crates' tops), his shots (weapon 1's fan, the worst), every bullet and grenade in flight to the end of its path,
-;   every live character's reserve (sl_blk, fo_blk, XS_B2, XS_BB's second run, the hostages' slots H while they run:
-;   its room for the rest of its life, its hops, the $09's leap, falls to its ground, its bullets and grenades to come),
-;   the van's parts from T (M2_VAN: its riders, the window gunman, his flash, the smoke and the fire, by window line),
-;   and the motorcycle and the hostage's pair about to come (never held). The reserves: tools/v9k/mkv9game.py
-;   write_cr4_reserves2 (v9cls2.inc), from map 2's own pictures, each list from the object's y, the ground under it
-;   (M2_G1 the upper street at or above it, else M2_G2 the lower one) or the window's line 0.
+; (docs/V9990_MAP2_PLAN.md m2t's list; docs/V9990_PLAN.md, M2TG). Its code and its tables (v9cls.inc's tail, after map 1's)
+; lie past map 1's, so that map 1's bytes and their places stay as they were; map 1 never runs any of it (v9g_gate's
+; jp g2_gate follows g_map's CY).
+; - Map 1's picture path (K4m) on map 2's grounds: a queue's head comes when every window line of its reserve's band
+;   stays within 16 less a margin (G2_MW the street's queue, G2_MO the others') with:
+;   - the last picture's counts (msx/v9k/v9r.asm LINECNT, whole: the main loop builds no picture inside a tick);
+;   - less RoboCop and his shots in it (g2_shs), plus their room from his y: every picture of his and his jump (map 1's
+;     cr0) and his shots' (cs0, or cs1 while weapon 1's fan may fly: g_zone's choice);
+;   - the van's room in its life (ED_PH 2: M2_VAN by window line, its parts as drawn);
+;   - the motorcycle and the hostage's pair about to come (never held);
+;   - the head's reserve: its room for the rest of its life by type, variant, gun and y (CR4's lists, from map 2's own
+;     pictures, from the object's y, the ground under it, M2_G1 or M2_G2, or the window's line 0), or, once it has been
+;     refused G2_PAT times, its type's pictures at its y alone (the user's "until there is room: one dies or moves
+;     away": a whole life's room never comes while the crowd stays).
+; - One decision a queue a picture (the counts are the last picture's), one entry a picture (g2_yes): every queue then
+;   waits for the picture that shows it.
 ; - Never held: the van's children (records 68 on: its riders and the eight passengers, at their 33-tick timing), $05,
 ;   $03 and $04 (g_never). D1's end rule (the user, 2026-12-12: no enemy after a boss's death): from the van's energy 0
 ;   (ED_PH 2 with vn_hp 0, or ED_PH 3) no other head comes; it is dropped from its queue (it never came), so that the
@@ -2263,7 +2264,7 @@ g2g3:   ld a,b
         sbc hl,de
         ld a,(g_ty)
         jr c,g2hp
-        ld b,(ix+1)             ; its reserve (v9cls2.inc, g2_ccls: by type, variant, gun and y) at its record's y
+        ld b,(ix+1)             ; its reserve (v9cls.inc's tail, g2_ccls: by type, variant, gun and y) at its record's y
         ld c,(ix+12)
         ld e,(ix+8)
         ld d,(ix+9)
@@ -2619,5 +2620,3 @@ g2h2:   pop bc
         inc c
         djnz g2h1
         ret
-
-        include "v9cls2.inc"    ; (m2tg) map 2's reserves (tools/v9k/mkv9game.py write_cr4_reserves2, a build file)

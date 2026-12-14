@@ -351,7 +351,7 @@ def write_cr4_reserves2(out, info, robo, air, cls1):
     """(m2tg) The crowd gate's reserves for map 2 (msx/v9k/v9gate.asm g2_*; docs/V9990_PLAN.md, M2TG): CR4's whole-life
     reserves from map 2's own pictures (m2f's sprites2.npz beside out), every list from the object's y (anchor 0) or
     from the ground under it (anchor 1: M2_G1 at or above it, else M2_G2) or the window's line 0 (anchor 2), at most a
-    few pieces each (an upper bound: the gate's cost). Written as out/v9cls2.inc, after map 1's tables in FAR24."""
+    few pieces each (an upper bound: the gate's cost). Appended to out/v9cls.inc, after map 1's tables in FAR24."""
     p = out.parent / "map2_m2f" / "sprites2.npz"
     z = np.load(p, allow_pickle=True)
     recs2 = [bytes(r) for r in z["recs"]]
@@ -571,7 +571,8 @@ def write_cr4_reserves2(out, info, robo, air, cls1):
     lines.append("g2_ctab:")
     lines += [f"        db 0{t:02X}h,0{v:02X}h,0{g:02X}h,0{s:02X}h\n        dw 0{y:04X}h,g2c_{n}" for t, v, g, s, y, n in ctab]
     lines.append("        db 0")
-    (out / "v9cls2.inc").write_text("\n".join(lines) + "\n")
+    with (out / "v9cls.inc").open("a") as f:      # after map 1's tables (write_cr4_reserves): FAR24's map 1 bytes stay
+        f.write("\n".join(lines) + "\n")
 
     def most(pr, y=0):                          # the most a line of a list placed at world y (ground by gnd)
         c, m = 0, {}
