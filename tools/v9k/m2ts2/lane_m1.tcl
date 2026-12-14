@@ -16,7 +16,7 @@ source $T/m2tf/tf_cov.tcl
 source $T/m2ts/ts_pl.tcl
 set ::m2h_cp {}
 set ::tf_cp {}
-foreach n {m2s_arm m2s_tick m2s_send m2_hud m2_sh0 fl_hook fl_key fl_tfree fl_tseti fl_tsn fl_tset} {
+foreach n {m2s_arm m2s_tick m2s_send m2_hud m2_sh0 fl_hook fl_rs flr0 fl_key fl_tfree fl_tseti fl_tsn fl_tset} {
     set a [ts_lab $::p3_n.far34.labels $n]
     lappend ::m2h_cp $n $a 2 60
     lappend ::tf_cp $n $a 60
