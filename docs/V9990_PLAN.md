@@ -8074,3 +8074,112 @@ Builds: main's d20900d7 (b0) and b2 = 7e92fb18 (the product), their D4 builds, t
 - D6: the change timed by play on m2r's course with the texts typed whole (m2tsg, m2tss) and on D4, not on KRGF: KRGF's
   attack press cuts the texts, which MAME's record shows whole; KRGF and TLE checked for clean frames on b2. Precedent:
   m2r's m2rpq, the change's course against MAME's record (docs/ARCADE_ANALYSIS.md, D3).
+
+## M2TG: map 2's crowd gate (2026-12-14); no test ROM
+
+The brief: build/archive/m2tg/BRIEF_m2tg.md; the report: build/archive/m2tg/m2tg.md. Map 2 only; map 1 at zero cost
+(FAR24's new code and tables past map 1's last byte, v9g_gate+5's six bytes and FAR8's van code never run on map 1).
+
+**What was built:**
+- msx/v9k/v9gate.asm g2_gate (FAR24, bank 50), from v9g_gate's no-gate path (v9g_gate+5: `jp g2_gate`, which g_map's
+  CY skips on map 1). Map 1's picture path (K4m) on map 2's grounds: a queue's head comes when every window line of its
+  reserve's band stays within 16 less a margin (2 for the street's queue, 1 for the others) with:
+  - the last picture's counts (LINECNT; the main loop builds no picture inside a tick);
+  - less RoboCop and his shots in it (g2_shs), plus their room from his y: map 1's cr0 (every picture of his, his
+    jump's 42 px) and cs0, or cs1 while weapon 1's fan may fly (g2_wp, g_zone's choice);
+  - the van's room in its life (ED_PH 2: M2_VAN by window line);
+  - the motorcycle and the hostage's pair about to come (g2_ahc; never held);
+  - the head's reserve: CR4's room for the rest of its life by type, variant, gun and y (write_cr4_reserves2, from
+    map 2's own pictures: tools/v9k/mkv9game.py, appended to v9cls.inc), or, once refused G2_PAT (30) times, its
+    type's pictures at its y alone (g2_etab).
+- One decision a queue a picture, one entry a picture (g2_yes). Never held: the van's children (records 68 on: the
+  riders and the eight passengers), $05, $03 and $04. D1's end rule: from the van's energy 0 (ED_PH 2 with vn_hp 0, or
+  ED_PH 3) a queued head is dropped.
+- msx/van.asm vt_set (D1): the van also waits while a street walker of XS_B2 is on the window (vt_xs2: v9g_blog's
+  walkers, which read sl_blk, fo_blk, XS_B1 and XS_BB but not XS_B2); the wait's cap VAN_BLW 300 -> 1800 ticks.
+
+**Verified (runs in W/m2tg_runs on gz, the final build, ROM 16d85488: the same code as g10's e6887df3 with map 2's
+tables before its code; rz its courses in a fresh session, byte-equal to g10's rg on CLR, CLS, QUI and QUS; rgp the
+sampled ones):**
+- Pictures over 16 sprites on a line (tools/v9k/m2tg/m2tg_over.py, every picture's LINECNT):
+  - CLR (FS-A1GT) 0 of 3,246.
+  - KRGF (map 1 into map 2, a fresh session) 7 of 9,550, at most 18: ticks 3075-3083, line 172 (at 3077: $2B C7B2h
+    and C7DBh 4 sprites each, $09 C760h 3, $1D C789h 2, solids C960h 3 and C980h 2; RoboCop not on it). No entry in
+    that window (the gate refused from tick 3038 on): records 14-17 ($09, $1D, $2B, $2B) came in ticks 3002-3006, one
+    a picture, each against a picture that showed the ones before; 70 ticks on, the four share that line. The gate reserves the newcomer's whole life but only the present characters'
+    current pictures: their growth (pose to pose, walking into one band) is the margins' alone.
+  - KRGF in a session after other courses never reached map 2 (rg's 6,831 pictures): only fresh sessions count.
+  - CLS (FS-A1ST) 3 of 3,258, at most 17: ticks 3124 and 3128, window lines 57-66, the van's riders' bullets (9-10 on
+    one band) beside an up-high $02 and $1D on the window since tick 1538 or before; tick 3652, line 148, the
+    passengers' phase ($09 3, $1D 4, RoboCop and his shots 8).
+  - QUI and QUS 1 each, 17 at tick 717: RoboCop and the solids 10, the hostage's taker and his hostage 7; no character
+    the gate holds is on that line.
+- Records (tools/v9k/m2c/m2c_ana.py against MAME's m2n and m2q):
+  - CLR and CLS: every one of MAME's 78 made (62 by en_spawn, all in both); never came 0.
+  - QUI and QUS (RoboCop idle, 40.5 s): 11 still queued at the course's end, none dropped or lost: 41, 45, 46, 50, 51,
+    55, 57, 58 and 63 in the street's queue (3-7 ahead of each), 68-69 the riders (the van still in its D1 wait).
+  - Holds (made after due): CLR 43, the longest 63 ($01) 428 ticks, 41 385, 40 381, 39 374, 51 355, 55 ($2B) 313;
+    CLS 44, the longest 63 425.
+- Events, MAME / port (CLR): T 1194 / 1202, D 1644 / 3412, S 1724 / 3433, C 2082 / 3777. The van waits the 1800-tick
+  cap: two street walkers (C760h $09, C789h $1D) stay on the window, the pilot's shots being MAME's.
+- In view, mean by stretch, MAME / port: CLR A 2.2 / 2.0, B 3.6 / 1.7, C 3.1 / 2.4, D 2.8 / 0.8, E 4.8 / 3.6,
+  F 3.6 / 4.5; QUI A 2.1 / 1.7, B 6.7 / 2.3, C 5.8 / 3.0, D 5.2 / 1.6, E 6.3 / 2.9, F 6.2 / 4.2.
+- The gate's cost a picture (m2pf's sampler, class gate) where it decides (45-95 s): FS-A1GT mean 6.38 ms, at most
+  14.65 (80-85 s, the street's backlog at T); FS-A1ST 6.54 and 14.51. From 95 s (the D1 wait: v9g_blog only) 0.23-0.45
+  ms; from the van's arrival 0.00-0.07 ms.
+- v9_miss 0 on CLR, CLS, QUI and QUS; v9quiet's writers the same eight in bank 42 as m2pf3's.
+- Map 1 (tools/v9k/m2tg/lane_m1.tcl, cmp1.sh; W/m2tg_runs/m1 and z on gz and its poison build 23ab1067):
+  - zcost against test 44's 8c21b197: banks 34 and 50 differ; 0 bytes outside the classes. FAR24 differs inside map
+    1's old length only at A15Bh-A160h; FAR8 is map 2's van only.
+  - Run counts on map 1 before its clear: 0 for v9g_gate+5, g2_gate, g2_go, g2_drop, g2_dr, FAR8's j_vb_tick,
+    j_vb_feed, j_van_wo, x_vb_tick, x_vb_feed, x_vb_run, vt_set and vt_xs2 (TLC, I, IS; KRGF and TLE first run them
+    after fl_go, on map 2). Positive controls: lab2 5,283 runs of g2_gate from 45.5 s, tloff 156,401.
+  - Against main's own runs (W/m2pf3_runs/m1, test 44): TLC, I and IS equal in every file; KRGF's and TLE's logs
+    equal through map 1's clear (k4f_log to KRGF's 146.93 s and TLE's 146.5 s stack sample, both on map 2), k4m_yes
+    equal. Against m2j2's baseline: TLC equal; TLE play 1 equal on its 2,747 common ticks (14 sooner: m2h4's), play 2
+    from m2r5's STAGE CLEAR; KRGF's k4f_log equal for 3,340 lines (to 133.0 s); I and IS equal: m2pf3's results.
+  - Poison: bank 255 mapped only at PC AF06h in bank 42 (once on lab2, IS and TLE) and the guard's 254 at boot.
+  - Lints: banklint 0 hits in 29 far units; ramlint and --m6 --m7 0 new overlaps; renderlint PASS, its self-test
+    caught both; stublint rc 0; make test 206 tests OK (16 skipped). No far bank over 8,192 B (FAR30 8,185).
+- Pictures by the true raster (tools/v9k/m2pf3/lane_pic.tcl; m2k_caps.py --raster --mamepx by tools/v9k/m2tg/caps.sh):
+  9 dumps on the FS-A1GT (CLR ticks 300, 600, 1113, 1538, 2000, 3124, 3300, 3500, 3750) and 9 on the FS-A1ST (CLS
+  600, 1538, 3122-3128, 3300, 3652, 3654). Character, HUD, band and scenery pixels differing: 0 on all 18; the hit
+  flash's choices 0 bad. MAME's frame is picked by the camera, so after a hold this checks the colours and the
+  pieces, not the same moment.
+- The sprite the V9990 leaves out on the lines over 16 (the 17th in the table's order): a rider's entry on CLS 3124
+  and 3128 (lines 61-66; both riders whole in the zoomed pictures), a bullet's on CLS 3652, a solid's on QUI 717, a
+  solid's two entries (C980h) on KRGF 3077.
+- m2k_caps.py stops on a hit flash's dump with no slots (its dump line too short): the runs above went through a
+  folder without the gfN dumps (W/m2tg_runs/pic/gzgx, gzsx).
+
+**Tried and dropped (measured):**
+- CR4's whole-life reserves for every live character, the logic alone: 1 over 16 but 26 records never came.
+- The characters' rooms now in place of the picture's (G2_SAT): 0-3 over 16, 11-20 never came (the second layers
+  are class 0 objects, counted twice).
+- Several entries between two pictures: 27-46 over 16.
+- The van's room from T: the D1 backlog never drains (14 never came).
+- Without the patience rule (G2_PAT): the street's gunmen 38-41 never fit beside RoboCop's room and his shots.
+- The van's cap at 600 ticks: CLR 1 over 16 (the passengers' phase), CLS 3.
+- A refused queue decided every other picture (G2_PAT 15 or 30): the gate's cost 3.0-4.2 ms a picture on average,
+  6.2-8.2 at most, but 8-13 pictures over 16 on the four courses.
+
+**Inferences:**
+- CLS's three pictures over 16 come from the bullets, which the gate does not make: the riders fire 9-10 at once on
+  one band. A rule for the bullets (a shot waits for room on its band) would need msx/bullets.asm or the gunmen's fire,
+  outside this step's files.
+- The van's lateness (D 1768 ticks after MAME's) is the pilot's: a player who kills the two walkers brings the van as
+  soon as the backlog is in (the last regular entry came at tick 1538).
+- QUI's tick 717 is map 2's solids drawn as sprites beside the pair: m2t's props rule.
+
+**Decisions (precedent):**
+- Map 1's picture path (K4m) rather than the logic alone: the logic-only variants left 11-26 records out, and map 1's
+  street part after the cross street decides by its last picture.
+- RoboCop's and his shots' rooms in place of the picture's: map 1's CR4 lists (cr0, cs0, cs1), the margins 2 and 1
+  in place of map 1's 6 and 3, which carried RoboCop's growth.
+- The patience rule: the user's words ("waits until there is room: one dies or moves away") and CR6's newcomer rule.
+- The van's room only in its life: map 1's g_edon keeps ED-209's once its backlog wait is over.
+- VAN_BLW 1800: map 1's et_wait has no cap; 1800 ticks only against a deadlock.
+- The van's children never held: they leave the van at the arcade's 33-tick timing, and the brief counts the doorway
+  groups among those that must come. D1's end rule: the user's order of 2026-12-12 (no enemy after a boss's death).
+- One decision a queue every picture rather than every other one: on CLR, CLS, QUI and QUS 5 pictures over 16 against
+  8-13, at map 1's cost (the variants' KRGF ran in used sessions, not measured).

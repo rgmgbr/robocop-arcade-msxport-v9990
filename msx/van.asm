@@ -29,7 +29,7 @@ VQ_C:      equ ED_PH+8
 VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next line
 VQ_PL:     equ ED_PH+10
 VAN_D1:    equ 1                ; (m2j) D1 (a): 1 the van waits for the street's backlog at T + 63 (0: it comes at once)
-VAN_BLW:   equ 300              ; (m2j) its cap in ticks
+VAN_BLW:   equ 1800             ; (m2j) its cap in ticks (m2tg: 300 -> 1800, a deadlock guard only: map 1's et_wait has none)
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
 ; (kept: ED_PH+2 bm_on, +6 ed_job, +11-16 the explosion's requests, +19 ex_job, +24 on the motorcycle's)
@@ -48,6 +48,9 @@ vn_wh:     equ VN+13            ; +$38: the wheels' frame 1-2, +$3E their timer
 vn_wt:     equ VN+14
 vn_rock:   equ VN+15            ; word: its turning line, +$3C (x0 - 72)
 vn_hp:     equ VN+17            ; its energy
+        if vn_hp != tc_slot+81  ; (m2tg) msx/v9k/v9gate.asm G2_VNHP (map 2's gate: D1's end rule)
+        error "msx/van.asm: vn_hp is not msx/v9k/v9gate.asm's G2_VNHP"
+        endif
 vn_fl:     equ VN+18            ; the hit's flash: ticks left
 vn_cool:   equ VN+19            ; ticks before its touch costs him again
 vn_sm:     equ VN+20            ; the smoke's frame 1-4 (0: none), its timer
@@ -226,6 +229,8 @@ vt_set:
         ld hl,g_blogf
         call fx_far
         ret c
+        call vt_xs2             ; (m2tg) and no street walker of map 2's crowd slots (XS_B2) on the window
+        ret c
 vts_go:
         else
         jp nz,van_life
@@ -237,6 +242,47 @@ vts_go:
         ret
 vt_wait:
         ret
+        if V9K & VAN_D1
+vt_xs2:                         ; (m2tg, D1) CY while a street walker is in map 2's first run of crowd slots (XS_B2) on the
+        ld ix,XS_B2             ; window: v9g_blog's walkers ($2B, $01 but variant 4, $1D but variant 2, any x within the
+        ld b,XS_N2              ; camera's range) walk sl_blk, fo_blk, map 1's XS_B1 and XS_BB, not XS_B2
+vx2a:   ld a,(ix+0)
+        or a
+        jr z,vx2n
+        ld a,(ix+en_type-en_on)
+        cp 02Bh
+        jr z,vx2w
+        cp 009h                 ; (map 2's chainsaw thug walks the street too)
+        jr z,vx2w
+        ld c,4
+        cp 001h
+        jr z,vx2v
+        ld c,2
+        cp 01Dh
+        jr nz,vx2n
+vx2v:   ld a,(ix+en_var-en_on)
+        cp c
+        jr z,vx2n
+vx2w:   ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,WORLD_X0-16
+        or a
+        sbc hl,de
+        jr c,vx2n
+        jr z,vx2n
+        ld de,289
+        or a
+        sbc hl,de
+        ret c                   ; (on the window: CY)
+vx2n:   ld de,SL_LEN
+        add ix,de
+        djnz vx2a
+        or a
+        ret
+        endif
 
 vn_init:                        ; van_spawn: the van at (1616, 735), energy 12, its riders queued
         ld hl,VN
