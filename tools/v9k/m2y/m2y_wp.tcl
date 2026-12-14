@@ -7,7 +7,9 @@
 #   "W n addr value PC pc bank stack..." a foreign tc_slot write; "J n calls cam lo hi col" the column job's tc_get
 #   calls in tick n (it_w's), with cam_x, col_lo, col_hi, cj_col at its first; "V n name" vn_init or vn_vinit run;
 #   "K n" a tick with the tc_get hook's own code run (::m2y_hk {far6 TG_GO}: labels file and label, when set)
-# Optional: ::m2y_bpc {label ...} main labels whose runs are counted ("B label n"); ::m2y_wnz {label ...} RAM labels whose
+# Optional: ::m2y_fire 1: "F n slot s type t var v x x y y vnx x bx x by y dir d" each eb_fire (an enemy's bullet: the
+# working slot's shooter, the van's x (vn_x, D142h), the bullet's place and direction);
+# ::m2y_bpc {label ...} main labels whose runs are counted ("B label n"); ::m2y_wnz {label ...} RAM labels whose
 # writes are counted, zero and nonzero ("N label zero z nonzero n first tick PC value")
 # OUT/<course>/wp_cnt.txt (at the course's end): "C pc:bank:zone n first last addr"; "G caller:bank n"
 set T /Users/rodrigogarcia/msxports-work/v9k/m2y/tools/v9k
@@ -65,6 +67,13 @@ proc m2y_wv {nm} {
     if {$::wp_last_value == 0} { incr ::m2y_wz($nm); return }
     if {[incr ::m2y_wn($nm)] == 1} { set ::m2y_wf($nm) [format "first %d PC %04X value %02X" [m2j3_n] [reg PC] $::wp_last_value] }
 }
+proc m2y_fb {} {
+    set et [peek $::rg_label(en_type)]
+    set ev [peek $::rg_label(en_var)]
+    set vx [expr {[peek 0xD142] | ([peek 0xD143] << 8)}]
+    puts $::m2y_ff [format "F %d slot %d type %02X var %d x %d y %d vnx %d bx %d by %d dir %d" [m2j3_n] [peek $::rg_label(cur_slot)] \
+        $et $ev [m2c_w $::rg_label(en_x)] [m2c_w $::rg_label(en_y)] $vx [reg HL] [reg DE] [reg A]]
+}
 proc m2y_v {nm} { puts $::m2y_ff [format "V %d %s" [m2j3_n] $nm] }
 proc m2y_k {} {
     set n [m2j3_n]
@@ -104,6 +113,7 @@ proc k4f_arm {} {
             debug set_watchpoint write_mem $::rg_label($nm) {} [list m2y_wv $nm]
         }
     }
+    if {[info exists ::m2y_fire] && $::m2y_fire} { debug set_bp $::rg_label(eb_fire) {} m2y_fb }
     if {[info exists ::m2y_hk]} {
         foreach {f nm} $::m2y_hk { debug set_bp [m2a_lab $pre.$f.labels $nm] {} m2y_k }
     }
