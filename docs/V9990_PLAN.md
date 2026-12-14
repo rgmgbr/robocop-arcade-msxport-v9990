@@ -7852,8 +7852,8 @@ sampled ones):**
   flash's choices 0 bad. MAME's frame is picked by the camera, so after a hold this checks the colours and the
   pieces, not the same moment.
 - The sprite the V9990 leaves out on the lines over 16 (the 17th in the table's order): a rider's entry on CLS 3124
-  and 3128 (lines 61-66; both riders whole in the zoomed pictures), a bullet's on CLS 3652, a solid's on QUI 717, two
-  solids' on KRGF 3077.
+  and 3128 (lines 61-66; both riders whole in the zoomed pictures), a bullet's on CLS 3652, a solid's on QUI 717, a
+  solid's two entries (C980h) on KRGF 3077.
 - m2k_caps.py stops on a hit flash's dump with no slots (its dump line too short): the runs above went through a
   folder without the gfN dumps (W/m2tg_runs/pic/gzgx, gzsx).
 
