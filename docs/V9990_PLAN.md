@@ -7718,3 +7718,89 @@ in the report (not sent).
 - D5, record 65's slot and the clear's VBL timing reported, not changed: present on main, not the tile cache's (fix only
   what was reported; m2pf2's precedent of reporting a second cause).
 - Open: m2h4's open item 0, the broken crate's wall lab (item 5): not run in this step's time.
+
+## M2TB: map 2's data chain as make targets (2026-12-14); no product change, no test ROM
+
+A fresh clone's `make rom` now makes every file the V9990 build reads for map 2, from the arcade set and MAME's runs.
+Before this step map 2's data came only from the build tree: hand-run tools, copied run folders, and the rom rule's
+`$(wildcard)`, which gave a ROM without map 2 when the files were missing. The rules live in tools/v9k/m2tb/m2chain.mk,
+which the Makefile includes after tools/v9k/map2.mk (left unchanged). The report is build/archive/m2tb/m2tb.md.
+
+**The chain, in make's order** (`make rom` runs it through v9inc's v9game2; each step only when a file it makes is
+missing or older than the data before it):
+1. MAME runs m2n and m2q: map2.mk's `$(V9CAP2)/v9cap.stamp` and `$(V9CAP2Q)/v9cap.stamp` (v9cap2, v9cap2q: `make walk`
+   with MAMEENV, MAMEHEADLESS and -seconds_to_run 150 and 100) into build/v9k/mame2.
+2. Map 2's layers: `build/v9k/map2/layers.npz` from the captures, by `make v9map2` (v9layers.py with V9K_MAP=2, then
+   m2bcheck.py).
+3. m2b's parts that d2s and m2f read: `build/v9k/m2b_runs/m2b.stamp`. It runs l1l4common, l1l4_layers, l1l4_bands and
+   l1l4_rom, then m2b_l4t.py into synth/l4t, then l2l3cells and l2l3fit, then m2bspr_census.py. Last comes
+   m2bspr_fit.py with M2BSPR_ONLY set to the four fits d2s reads: T1_2b_k00_generic_map_f02, T1_3b_k00_generic_map_f02,
+   T1_2b_k00_generic_F and T1_3b_k00_generic_F.
+4. d2s in build/v9k/d2s_runs: d2s_bank0.py (bank0.npz, bank0.json), then d2s_sprites.py and d2s_refit.py
+   (refit.json), then d2s_carry.py (carry.json) and d2s_arena.py (arena.npz, arena.json).
+5. m2f: build/v9k/map2_m2f's fit.npz, hud_swaps.json, car.npz and sprites2.npz, by one run of map2.mk's `v9m2f`.
+6. The van: build/v9k/game2/v9van.bin and m2j2.inc from tools/v9k/m2j2/mkv9van.py. This step also has its tools among
+   its prerequisites: mkv9van.py, m2j/v9vana.py, tools/vanframes.py and zx0.py.
+
+After that, map2.mk's v9game2 runs at every build, as before: mkv9map2.py, m2i3_hud.py, v9p2, then v9inc's v9mt.py.
+
+**The rules' form:**
+- Steps 1-5 have data prerequisites only, like map 1's capture (K3f).
+- m2b's and d2s's tools get their run folders as absolute paths. m2b_l4t.py links L4t's layers.npz and layers.json
+  to l1l4's by M2B_RUNS's own path, so a relative one gives broken links: the first fresh clone stopped there.
+- m2b's run folders, d2s's refit.json and sprites.json are .SECONDARY. A tree without them stays up to date: the build
+  snapshot holds only d2s's bank0.npz, bank0.json, carry.json and arena.npz.
+- Map 1's data that the chain reads is an order-only prerequisite: build/v9k/map1/sprites.npz, map 1's MAME capture,
+  m2f_gen.py's build/v9k/game/v9c1-4.bin and build/conv/enemies_spr.inc.
+- To remake after an edit of a tool of steps 2-5: `make v9m2chain`. It runs make's -W on m2n's stamp: steps 2-6 again,
+  every file kept until it is remade, and no MAME run.
+- On the V9990 build a missing map 2 file is an error before mkrom, with its name. The files checked are V9K2_ROMFILES:
+  game2's v9c5-7, v9p, zxfar, zxtit, v9van and lo7 .bin, and v9zx, m2k3, m2j2, m2i and m2i3w .inc. v9inc's three
+  `if [ -f ]` copies are now one plain cp.
+
+**Verified (V):**
+- **V [M2TB]** Steps 3-5 run again here from the build's mame2 and map2, in 873 s: m2f_fit 355 s, d2s_refit 182 s,
+  d2s_arena 69 s, m2bspr_fit 53 s, d2s_bank0 52 s, m2bspr_census 48 s, l2l3fit 38 s.
+  - Byte-equal to the build's: every d2s file and every map2_m2f file.
+  - Byte-equal to m2b's archive (build/archive/m2b/runs): l1l4 (runs.pkl, layers, bands, rom), synth's L4t and the
+    census.
+  - The four fits are equal but for their run time ("seconds"). The archive's two _F fits also lack two keys that the
+    current m2bspr_fit.py writes (objective, start).
+  - l2l3's fits.json lacks the L2h and L2t variants, which d2s does not read: bank0 is byte-equal without them.
+- **V [M2TB]** v9game2's tools, v9mt.py and mkv9van.py, run again, give every build/v9k/game2 file byte-equal.
+- **V [M2TB]** A file trace (tools/v9k/m2tb/m2trace.py, Python's audit hook) of every tool of the chain gives its
+  inputs:
+  - mkv9map2.py reads map 1's build/v9k/game, map2/layers.npz, the four map2_m2f files and d2s's bank0.npz;
+  - m2i3_hud.py reads the arcade set and m2n's palette dumps at tick 400;
+  - mkv9p2.py reads d2s's bank0.npz and carry.json;
+  - mkv9van.py reads the set, maincpu.bin, stagepal2's frame_pal and frame_palx, and d2s's bank0.npz and arena.npz;
+  - d2s_sprites.py and d2s_refit.py also read map1/sprites.npz;
+  - m2bspr_census.py also reads map 1's MAME capture (mame/m1);
+  - m2f_gen.py also reads build/v9k/game/v9c1-4.bin and build/conv/enemies_spr.inc;
+  - no step writes outside its own folders.
+- **V [M2TB]** In W/m2tb, which has W/main's build tree and file times, `make rom TAG=44` takes 101 s with the rules
+  and 100 s with main's Makefile. It gives the same ROM and no MAME run. The commands differ only in v9inc's cp.
+- **V [M2TB]** The notebook's restore (HANDOFF_NOTEBOOK section 3 step 13: W/main's build/ into a fresh clone of
+  m2tb, every file touched, the test ROM removed) gives the same ROM in 100 s, with no MAME run and no step of the
+  chain run again.
+
+**Inferences (I):**
+- **I [M2TB]** The m2b parts keep their bytes on any Mac that has this numpy and Python (3.14.8), because the npz files
+  carry no time. A newer numpy may change the fits' floating-point search: d2s's and m2f's files would then differ, and
+  so would the ROM's map 2 banks.
+- **I [M2TB]** The build tree's mame2 came from MAME 0.289. A different MAME on the notebook could make other captures
+  in a fresh clone. The restored snapshot never runs MAME (V above).
+
+**Decisions (precedent):**
+- D1: no tool among steps 1-5's prerequisites. In W/main the tools' checkout times (12-12 23:51) are newer than the
+  hand-made data (12-12 18:01-22:46), so tool prerequisites would remake the whole chain on the first build there, MAME
+  excepted. Precedent: map 1's capture's rule (K3f: made once, `make v9cap` again).
+- D2: .SECONDARY for the folders the snapshot lacks. Precedent: REPRO1's rule, under which a fresh clone builds
+  everything and a full tree nothing more.
+- D3: the van's rule keeps its tools as prerequisites: it takes under 1 s, and m2pf3 may change mkv9van.py. Precedent:
+  map 1's conversion stamps ($(V9CONV)).
+- D4: only what d2s and m2f read. That leaves out 95 of the 99 fits, l2l3's L2h and L2t variants, l1l4_lines and the
+  previews. Precedent: the rom rule makes only the ROM's inputs; previews have their own targets (v9previews, v9prev2,
+  v9m2fprev).
+- D5: map2.mk unchanged. Its v9map2.stamp rule lists the converters, so the chain uses map2/layers.npz instead.
+  Precedent: D1, and the brief's rule that tools/v9k/ takes only entry points.
