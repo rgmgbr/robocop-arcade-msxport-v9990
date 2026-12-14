@@ -8450,3 +8450,55 @@ OTIR after it, then the names; or the names before M2X_MSAT, if no sprite needs 
 interrupts off right after the table, if the HUD's first band allows 2.3 ms), P3 (map 1's v9b_lclose: report only).
 Not covered: map 2's band lines against their swaps (RH1 #8's class), m2_eclose's switch (map 2's end, not reached by
 these courses; the same m2_dshow), a closing during the van's fight.
+
+## M2HS (2026-12-14): map 2's score without its 10,000s digit on course CLR
+
+**The answer.** The product never had the fault, and test ROMs 45 and 46 do not have it with their 2 key either. Map 2's
+HUD call (msx/v9k/v9text.asm m2_hud: blocks A and B, M2R4) is installed by fl_hook, and fl_hook runs on both ways into
+round 2: by play (fl_go, at map 1's clear) and D4's start (fl_d4s, the 2 key held at x_game_init). Course CLR, and every
+m2c course (CLR, CLS, QUI, SHO, LIF, OVR: m2c_kind's lab2), starts round 2 with m2a's lab start instead. That start writes
+st_carry+5 = 2 at x_game_init's entry. In a D4 build, x_game_init's D4 branch then finds the round already set
+(`ld a,(st_carry+5) / or a / jr nz,gi_d4`) and skips fl_d4s; a product build has no D4 code at all. So no fl_hook runs, and
+v9_pic's HUD call stays map 1's (FAR30's v9h_hud): no m2_hud, no block A or B, for the whole round. No product change was
+made: main's ROM (make rom TAG=44) stays 7e785d69168d8df23932c1e25e71059e8182e75c426d300f31cdd1f2bef99a4d.
+
+**Verified (V):**
+- **V [M2HS] the three starts** (tools/v9k/m2hs/m2hs_probe.tcl on the D4 build of 95b2e98, make rom TAG=44 D4=1, ROM
+  999f0662...; FS-A1GT + GFX9000, seed 41, the shooting walk; the score set at round 2's tick 250; W/m2hs_runs/d4, lab,
+  d4hi):
+  - d4 (the 2 key held at x_game_init): V9P_HUDC is 3C:A015 (FAR34's m2_hud) from the round's first picture. M2H_S was
+    written at the first picture (power-on bytes 01 16, then 00 00) and at the 10,000 crossing (tick 316, score
+    00 01 01 00: 00 00, then 00 01). The VRAM render shows "10300" at tick 357 and "11800" at tick 600 (block A's "1").
+  - lab (st_carry+5 = 2 at x_game_init, as CLR): V9P_HUDC stays 38:A00F (FAR30's v9h_hud) for all 1,093 pictures,
+    m2_hud is called 0 times, and M2H_S keeps its power-on bytes 01 16. HUDG row 3 holds the "1" (column 6: glyph 05),
+    but no sprite shows it: the render shows "0300" at tick 349 and "2000" (12,000) at tick 600, as m2t45's CLR
+    pictures do.
+  - d4hi (99,900 at tick 250, the 100,000 crossing at tick 316, HI following the score): block A shows "10" and block B
+    "1": the score "100300" and HI "100300" at tick 356, "101800" for both at tick 600.
+- **V [M2HS, REA] the arcade's continue resets the score:** player_restart ($3D78, a continue's new life at his place)
+  calls player_init ($29CC: score $FFB214 = 0, stage 1), then puts back only $FFB218 (the stage), $FFB21D and $FFB21E.
+  So in the arcade a continue in round 2 restarts the score at 0 in round 2.
+- **V [M2HS] the port has no continue:** a game over (msx/far2.asm fg_over; on map 2 fl_go's m2_over) shows GAME OVER,
+  the record if there is one, then the title. A new game starts at round 1, and round 2 is then reached by play
+  (fl_go's fl_hook).
+
+**Inferred (I):**
+- **I [M2HS]** the other ways into round 2 with the score under 10,000 (a low score at map 1's end, score_sub's
+  penalties) take the by-play path, so fl_hook is installed and the crossing works as in run d4. A by-play crossing from
+  a blank block A was not run; m2t45's KRGS showed by play the 1 to 2 change.
+- **I [M2HS]** m2c's lab courses run none of fl_hook's map-2 code: v9_pic's m2w (fl_pic: m2_open, m2_lopen, FL_M2OV),
+  m2m (m2_lcl), m2r (m2_rnd), m2_hud and m2s_tick (m2ts2's store keys). fl_hook sets all of them together, and its
+  V9P_HUDC patch was never seen in run lab. Checks of those parts on CLR, CLS, QUI or QUS saw map 1's code.
+- **I [M2HS]** why CLR's STAGE CLEAR pictures still lack the digit: sc_arm moves the HUD call to sc_hud, which calls
+  m2_hud on map 2. Its first call there finds M2H_S stale and marks both partners for a rebuild (HUDL's FFh). But that
+  picture's HUD inputs are unchanged (hud_ok 1), so hud_build takes its hud_same exit and hud_sprites never compares the
+  blocks. No partner flips, block A's cell is never written, and M2H_S is then up to date. In the product, m2_hud runs from
+  the round's first picture (hud_ok 0), so its check and hud_build's always see a score change in the same picture.
+  Not run to STAGE CLEAR here.
+
+**Proposed, not built:** P1 (the courses): m2c's lab start on D4 builds holds the 2 key at x_game_init instead of writing
+st_carry+5 (m2hs_probe.tcl's d4 mode), so that map 2's hooks run; the courses' tick baselines then start again (D4's
+intro). P2 (hardening, optional, FAR34 only, no change in the product's pictures): m2_hud clears hud_ok when M2H_S
+changes, so that its HUDL FFh request never meets hud_same.
+Not covered: the true raster (m2k_caps --raster) at the crossing (only the VRAM render, v9990screen.py); a by-play
+crossing from blank in round 2.
