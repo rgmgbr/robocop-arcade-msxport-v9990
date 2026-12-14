@@ -2138,6 +2138,9 @@ M2_G2:    equ 735               ; the lower street's
 G2_PAT:   equ 30                ; (m2tg) the decisions a head is refused on its reserve before its pictures alone count
 G2_MW:    equ 2                 ; (m2tg) the street's queue's margin (map 1's 6 with the picture's RoboCop; 1 let lines reach 19-20)
 G2_MO:    equ 1                 ; (m2tg) the other queues' (map 1's 3)
+G2_GROW:  equ 0                 ; (m2tg2) 1: every live character counted by its room now (g2_cid, g2_live): KRGF 7 -> 0 over
+                                ; 16, but 11-14 records never came on CLR, margins 2/1, 1/0 or 0/0 (docs/V9990_PLAN.md
+                                ; M2TG2). Off: KRGF's 17th sprites are a solid's (C980h), the characters' 13 a line fit
 g2_pic:   equ g_zf              ; (m2tg) the last picture a decision saw (v9_npic's low byte): map 1's g_zone flags' byte,
                                 ; unused on map 2
 M2_GT:    equ 511               ; the upper street's ground for every y to this one (tools/v9k/mkv9game.py M2_GT)
@@ -2309,6 +2312,9 @@ g2k4:   call g2_wp
 g2k4a:  ld de,(ry)
         call g2_add
 g2k5:
+        if G2_GROW
+        call g2_live            ; (m2tg2) + every live character's room now (its entries in the picture out: g2_shs)
+        endif
 g2k6:   ld a,(ED_PH)            ; + the van's room in its life (ED_PH 2: kept ahead of its entrance, as map 1's g_edon
         cp 2                    ; keeps ED-209's once its backlog wait is over; none while the van waits for the street's
         ld hl,g2c_cvan          ; backlog, D1: msx/van.asm vt_set)
@@ -2497,6 +2503,19 @@ g2s1:   ld a,(nobj)
         ld e,(hl)
         inc hl
         ld a,(hl)               ; its id's page and offset: one of the shots' slots
+        if G2_GROW
+        ld d,a
+        cp shots/256
+        jr nz,g2s_c
+        ld a,e
+        sub shots&255
+        jr c,g2s_c
+        cp NSHOTS*SHOT_LEN+1
+        jr c,g2s_y
+g2s_c:  call g2_cid             ; (m2tg2) or a character's slot: its entries give way to its room now (g2_live)
+        jr nc,g2s_n
+g2s_y:
+        else
         cp shots/256
         jr nz,g2s_n
         ld a,e
@@ -2504,6 +2523,7 @@ g2s1:   ld a,(nobj)
         jr c,g2s_n
         cp NSHOTS*SHOT_LEN+1
         jr nc,g2s_n
+        endif
         ld a,c                  ; its entries: to the next object's first, or nsat
         inc a
         ld hl,nobj
@@ -2620,3 +2640,137 @@ g2h2:   pop bc
         inc c
         djnz g2h1
         ret
+
+; --- (m2tg2, 2026-12-14) the present characters' growth (m2tg's KRGF 3075-3083: four street records let in one a picture
+; met two solids on line 172 70 ticks later, 17-18 a line). Map 1's K4m way (g_satsub, then g_live's V9_ENVT rooms) on
+; map 2's own objects: a character's second layers are class 0 objects with its slot's id, and XS_BB's run draws as
+; class 0, so every entry of a character's id gives way (g2_shs through g2_cid), and every live character counts its
+; type's pictures at its y (g2_etab: its frames and its death's, every palette and facing; the explosion's 8 lower) and,
+; by map 1's gl_one rule, where it lands: in the air, dying, or within 64 px above its ground (g2_base's anchor 1).
+        if G2_GROW
+g2_cid:                         ; DE = an object's id: CY when it is one of map 2's characters' slots (g2_blks) that is
+        push bc                 ; gone, or live with a room now (g2_etab); a type with none keeps its entries. BC, DE, HL kept
+        push hl
+        ld hl,g2_blks
+g2ci1:  ld c,(hl)
+        inc hl
+        ld b,(hl)               ; BC = a block's first slot (0: the table's end)
+        inc hl
+        ld a,b
+        or c
+        jr z,g2ci_n
+        push hl
+        ld h,d
+        ld l,e
+        or a
+        sbc hl,bc               ; HL = the id less the block's base
+        ex (sp),hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)               ; BC = past the block's last slot
+        inc hl
+        ex (sp),hl              ; (SP) -> the next block (the flags are sbc's)
+        jr c,g2ci2              ; below the block
+        push hl
+        ld h,d
+        ld l,e
+        sbc hl,bc               ; (CY clear) the id less the block's end
+        pop hl
+        jr nc,g2ci2             ; past it
+        ld bc,SL_LEN
+g2ci3:  ld a,h                  ; a slot's first byte?
+        or l
+        jr z,g2ci4
+        sbc hl,bc               ; (CY clear: or l)
+        jr nc,g2ci3
+g2ci2:  pop hl
+        jr g2ci1
+g2ci4:  pop hl
+        push ix
+        push de
+        pop ix
+        ld a,(ix+0)
+        or a
+        jr z,g2ci_y             ; gone since the picture: its entries out
+        ld a,(ix+en_type-en_on)
+        call g2_elist
+        jr z,g2ci_x             ; no room listed for its type: its entries stay
+g2ci_y: pop ix
+        pop hl
+        pop bc
+        scf
+        ret
+g2ci_x: pop ix
+g2ci_n: pop hl
+        pop bc
+        or a
+        ret
+g2_blks:                        ; map 2's characters' slots (msx/v9k/v9r.asm obj_slots' and FAR33 d3_scl2's runs): base, end
+        dw sl_blk,sl_blk+2*SL_LEN
+        dw fo_blk,fo_blk+FO_N*SL_LEN
+        dw XS_B2,XS_B2+XS_N2*SL_LEN
+        dw XS_BB,XS_BB+(XS_N1-XS_NA)*SL_LEN
+        dw 0
+
+g2_live:                        ; + every live character's room now, the slots of g2_blks (IX, BC, HL spent; DE kept)
+        push de
+        ld hl,g2_blks
+g2lv1:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr z,g2lv9
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push hl
+        push de
+        pop ix                  ; IX -> its first slot, BC past its last
+g2lv2:  push bc
+        call g2l_one
+        pop bc
+        ld de,SL_LEN
+        add ix,de
+        push ix
+        pop hl
+        or a
+        sbc hl,bc
+        jr c,g2lv2
+        pop hl
+        jr g2lv1
+g2lv9:  pop de
+        ret
+g2l_one:                        ; IX -> a slot: + its type's pictures at its y, and where it lands (gl_one's rule)
+        ld a,(ix+0)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on)
+        call g2_elist           ; HL -> its room now, Z none
+        ret z
+        push hl
+        ld e,(ix+en_y-en_on)
+        ld d,(ix+en_y-en_on+1)
+        call g2_add             ; (DE, IX kept)
+        push de
+        ld a,1
+        call g2_base            ; DE = its ground's world y (HL spent)
+        pop hl                  ; HL = its y
+        or a
+        sbc hl,de
+        pop bc                  ; BC -> its room
+        ret nc                  ; on its ground or under it
+        ld a,(ix+en_air-en_on)
+        or (ix+en_dead-en_on)
+        jr nz,g2l_l
+        push de
+        ld de,64
+        add hl,de
+        pop de
+        ret nc                  ; up high, alive and on its feet: there only
+g2l_l:  ld h,b
+        ld l,c
+        jp g2_add               ; + where it lands
+        endif
