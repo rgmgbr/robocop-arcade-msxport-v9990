@@ -7633,3 +7633,88 @@ The brief: build/archive/m2pf2/BRIEF_m2pf2.md; the report: build/archive/m2pf2/m
   coin moved to g_tick by its own step). The fix proposed: on the V9990 edition the column job's tile bookkeeping off
   on maps 2-7 (a page-1 RAM patch of tc_get made after map 1, as m2h4's sth_pb), proved by tick against a build whose
   QUS no longer moves with a timing-only lab.
+
+## M2Y: the V9958's column job off the van's RAM on map 2 (2026-12-14); no test ROM
+
+The brief: build/archive/m2y/BRIEF_m2y.md; the report: build/archive/m2y/m2y.md. Clone W/m2y, branch m2y from main's
+9e64d70 (m2k5 and m2pf2 merged); runs in W/m2y_runs. The fix's build cb97e0e4 (W/m2y_runs/f1); the head's product ROM
+in the report (not sent).
+
+**Verified:**
+- **V [M2Y] the writers** (tools/v9k/m2y/m2y_wp.tcl: a write watch on tc_slot D100h-D2FFh and tc_tile D300h-D4FDh, by PC
+  and bank and tick; main's 92ed5662 on CLR, CLS, QUI and QUS): tc_get's bookkeeping (tcg4+5: FFh into tc_slot[a victim's
+  old tile]; tcg5+5: the victim into tc_slot[the new tile]; tcg5+1/+3: tc_tile) for its two callers on map 2, the column
+  job (it_w+7: 1,263-1,526 calls a course) and the solids' cells (msx/solids.asm sdf_free+58: 44-83); FAR5's bk_slot
+  (+34: FFh into tc_slot[a held slot's tile]; +20/+24: tc_tile) for the mover's holds (ticks 70-1,061); the rest is the
+  van's own code, the clear's (ecl_m, ecl_n, vue_e1 at D12Bh-D133h from the van's death on), tc_init, the map change
+  (xr_clr, hcg1, flr2) and the van's set-up (PC 359Ah, page 0, before vn_init).
+- **V [M2Y] why the job runs while the van lives:** the camera stops at x 1024 (cx 64) and the V9958's ring lags it (it
+  is fed only in the spare time): at vn_init col_hi is 76 (CLR) or 64 (QUS), the map's last column 79, so the job draws
+  columns for 157 ticks after vn_init on CLR (1268-1425) and to QUS's end (1030-1116); with the timing-only lab (2,000
+  turns in x_sd_tk2, m2pf2's d1) col_hi is 28 at vn_init and the job runs through the whole van fight (CLR 1268-2271).
+  The camera does not move then; the job stops only when the ring holds [cx - 1, cx + 17] or the map's last column.
+- **V [M2Y] the hits on main's head:** tc_get's writes into tc_slot+64-511 from vn_init on: CLR 5 (tcg5, 1285-1383), QUS
+  4 (1062-1116); with the delay lab (7eb46e42) CLR 80 and CLS 81 (1268-2240). The positive control, 2acb836's QUS
+  (748bd13d): tcg4+5 FFh into D25Fh at 1087 and D263h at 1088 (rider 1's en_hitp, en_f1e), m2pf2's, 13 writes from vn_init
+  on. On main's head none of these courses' logged logic changed: the bytes hit there were none the logs follow.
+- **V [M2Y] the fix** (msx/far6.asm m4_w1on, from map 2's first solids tick; TG_GO at 5853h in the turbo R's RAM copy of
+  page 1): 0 writes by tc_get or bk_slot into tc_slot from vn_init on, on CLR, CLS, QUI and QUS, with and without the delay
+  (d1 1462156a); the only ones are the start-up's at tick 0 (before the hook; 61 into tc_slot+64-511, before the van's
+  set-up). bk_slot's tc_slot writes: 0 (tc_tile FFFFh from the hook on). TG_GO runs in 441-518 ticks a course.
+- **V [M2Y] what the job's work is for on map 2:** fo_col_done (66-80 runs a course) sets fo_dirty for the field objects
+  whose strips lie in the column done (fo_dirty's nonzero writes 1,884-2,117 a course), the V9958's field jobs; the fix
+  keeps the job's flow (cj_row, cj_col, col_lo, col_hi, fo_col_done, the V9958's commands), only tc_get's body is
+  skipped (its callers use A alone: it_w, sdf_free, mcell_far's mc_go). bk_slot reads tc_tile[the slot], never tc_slot.
+  The scroll's own state lives at E001h-E008h, outside the tile cache.
+- **V [M2Y] the logs by tick, main vs the fix** (m2c_log, cr5_hits, cr5_ev, k4i_keys, k4j_ed, cr2_log): equal on CLR, CLS,
+  QUI and QUS but for m2c_log's T fields 17-20 (von, vx, vhp, vnp) before vn_init, the tile cache's bytes there (now the
+  start-up's: vx 122 where main had 255), and camxw. The records: 62 made of 62 on CLR and CLS; 0 held, 0 lost.
+- **V [M2Y] the timing-only lab:** QUI and QUS equal with and without the delay, on the fix and on main, but for camxw
+  (P and PH lines). CLR and CLS differ by the delay on both builds alike: record 65 ($02 v1, a gunman up high) made at
+  tick 1165 in field slot 4 (cur_slot 6) without it, field slot 0 (cur_slot 2) with it; and the clear's VBL-timed events
+  (cr5_ev S at 2022 or 2023; the course's end 2297, 2298 or 2299).
+- **V [M2Y] the riders' fire** (tools/v9k/m2y/m2y_fire.py: each eb_fire with the working slot's $01 v5, rider 1 at the
+  van's x - 40, rider 2 at x - 16; MAME's fired lines matched by tick, source and direction), the same on main and the fix:
+  QUI and QUS rider 1 8 shots (1048-1057, 1083-1092), all 8 MAME m2q's to the tick and the pixel; rider 2 3 shots (1048,
+  1079, 1110), 1079 and 1110 MAME's, 1048 not in MAME. CLR and CLS (the van at 1268, MAME m2n's at 1257: + 11) rider 1 7
+  shots (1286-1295, 1321-1327), rider 2 8 (1286 ... 1446): MAME's two bursts at 1275-1284 and 1306-1313 come 11 ticks
+  earlier from 2-4 px off; rider 2's 1317 and 1348 match MAME's 1306 + 11 and 1337 + 11.
+- **V [M2Y] map 1:** zcost.py against W/main_logs/zc_new18: only bank 32 (FAR6) differs, 0 bytes outside the classes;
+  FAR6 at A000h 0 times on TLC, I, IS and the poison IS; TLC plays 1-2 equal (1,453 ticks, the frames equal), TLE play 1
+  equal on its 2,747 ticks with m2pf2's frames, KRGF's k4f_log equal for 3,340 lines to 133.0 s, I and IS equal (against
+  W/m2j2_runs/m1); TG_GO, m4_w1on and m4w_tg 0 runs on TLC, I and IS (lab2, map 2: 563, 10,468, 10,468).
+- **V [M2Y] map 1's tenant** (tools/v9k/m2y/m2y_clr.tcl, tc_slot+0-63 with st_map and ED_PH): tc_get's and bk_slot's
+  writes there on map 1 only at ED_PH 0 (the street, before ED-209's arrival: 116 a course on KRGF, KRGS and TLE, 23 of
+  them into clr_ev-clr_vl; 250 on TLC and 348 on TLES, which never reach him); from his arrival (ED_PH 1) through his
+  death (3) and the clear (4) to the change into map 2: 0, on KRGF (FS-A1GT and FS-A1ST) and TLE (FS-A1GT); the clear's
+  own writes there 796-799 (ED_PH 3). TLE on the FS-A1ST (TLES) never reached ED-209 (its walk is the FS-A1GT's): no
+  measure. Map 1 unchanged. On map 2 (main's head) the job also wrote tc_slot+0-63 once from vn_init on (CLR, CLS, QUS;
+  14 times with the delay), the clear's bytes there; 0 with the fix.
+- **V [M2Y] the rate** (tools/v9k/m2y/m2y_rate.py: pictures by 5 s window): CLR 1,685 -> 1,690 pictures (the windows
+  within 0.8 a second: the van's first ones 11.80 -> 12.20 and 19.60 -> 20.40), CLS 1,686 -> 1,680: no change beyond the
+  windows' noise; the job's work stays (the fix skips only tc_get's bookkeeping).
+
+**Inferences:**
+- **I [M2Y]** Record 65's field slot follows the picture rate through the V9958's field-object job, which runs in the spare
+  time here too (FIX27's erase before a killed gunman's handover: msx/field.asm fo_handover, msx/fojob.asm fo_h5): present
+  on main and on the fix alike, not the tile cache's writes. Its effect on these courses is the slot's index alone (the
+  same record, place and state).
+- **I [M2Y]** The clear's events move with the picture rate because the clear is timed by VBLs (clr_vt, clr_vl): by design
+  (m2r5's clear by frame).
+- **I [M2Y]** The other maps' tenants of tc_slot and tc_tile (B4, RF_*, B5Q_SET, B6O, CG_ST, K7SL, KID; map 3's crane VN)
+  meet the same bookkeeping if the column job or a hold runs while they live: those maps' steps. TG_GO puts tc_get back at
+  its first call off map 2, so maps 3-7 keep main's behaviour.
+
+**Decisions (precedent):**
+- D1, form A (tc_get returns at once on map 2, a RAM patch put back off map 2), not form B (the job stopped at feed_step):
+  only the bookkeeping goes; fo_col_done, the job's flow and the callers' registers stay. Precedent: m2h4's sth_pb and
+  W1_GO; m2pf2's proposal.
+- D2, tc_tile set to FFFFh when the hook goes on: bk_slot writes tc_slot only for a slot holding a tile. Precedent:
+  msx/ed25pic.asm's unlink of the slots before $25's spawn (F12b2's foreign write by tcg4).
+- D3, tc_get's 3 bytes changed with the interrupts off and their state kept (ld a,i / di / jp po): the restore runs in
+  tc_get's own call, which the pump's jobs may make on other maps (pmp_fd's note). Precedent: m4_w1on's operand-first
+  order, made atomic here.
+- D4, map 1 unchanged: the watch's 0 writes from ED-209's arrival on (the brief's rule).
+- D5, record 65's slot and the clear's VBL timing reported, not changed: present on main, not the tile cache's (fix only
+  what was reported; m2pf2's precedent of reporting a second cause).
+- Open: m2h4's open item 0, the broken crate's wall lab (item 5): not run in this step's time.

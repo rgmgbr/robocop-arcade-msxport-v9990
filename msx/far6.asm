@@ -2609,6 +2609,35 @@ W1_GO:     equ W1_AT+w1i_go-w1_img
         if (W1_AT < robo_sprites+25) | (W1_AT+w1_end-w1_img > rs_s8) | ((W1_PT&255)+16 > 256)
         error "msx/far6.asm: w1_img out of robo_sprites' room (57E7h..rs_s8) or W1_PT across a page"
         endif
+;
+; (m2y) The V9958's column job off the van's RAM (docs/V9990_PLAN.md M2Y). On this edition tc_load loads nothing, but
+; tc_get's bookkeeping (msx/tiles.asm tcg4: FFh into tc_slot[a victim's old tile]; tcg5: the victim into tc_slot[the new
+; tile]) ran for every tile the spare time's column job (wait_tick > feed_step > feed_one > issue_tile) and the solids'
+; cells (msx/solids.asm sdf_free) asked for, and bk_slot (msx/bikevdp.asm) wrote FFh into tc_slot[a held slot's tile]:
+; tc_slot+64-511 is the van's state from its set-up on (msx/van.asm VN, VR_BLK; the ring lags the camera there). m4_w1on
+; copies tgi_img to TG_AT (robo_sprites' room, after w1_img), sets tc_tile to FFFFh (no slot holds a tile, so bk_slot
+; writes no tc_slot entry) and puts a jp TG_GO over tc_get's ld hl,tc_slot. TG_GO returns at once on map 2 (A any: the
+; callers' slots feed only the V9958's copies, which show nothing here) and puts tc_get's 3 bytes back at its first call
+; off map 2 (the next map's start-up, a new game, the attract), the interrupts off while they change, as they were.
+TG_AT:     equ W1_AT+w1_end-w1_img
+tgi_img:                        ; (copied to TG_AT) tc_get's entry through its jp, map 2: no tile, no bookkeeping
+        ld a,(st_map)
+        cp 2
+        ret z
+        ld a,i                  ; (P/V: the interrupts' state)
+        di
+        ld hl,tc_slot           ; (tc_get's own first instruction)
+        ld (tc_get+1),hl
+        ld a,021h
+        ld (tc_get),a
+        jp po,tc_get
+        ei
+        jp tc_get
+tgi_end:
+TG_GO:     equ TG_AT
+        if TG_AT+tgi_end-tgi_img > rs_s8
+        error "msx/far6.asm: tgi_img past robo_sprites' room (rs_s8)"
+        endif
 m4_tk:                          ; (m3_tk's map 2 part: ld hl,m3_flt there) shot_hit's hook on, then as before
         push bc
         push de
@@ -2621,6 +2650,27 @@ m4_w1on:                        ; shot_hit's hook on, once a round: w1_img at W1
         ld a,(cpu_r8)           ; page 1 only: cpu_r8 1 follows code_to_ram)
         or a
         ret z
+        ld a,(tc_get)           ; (m2y) tc_get's hook on, once a round (above: tgi_img)
+        cp 0C3h
+        jr z,m4w_tg
+        ld hl,tgi_img
+        ld de,TG_AT
+        ld bc,tgi_end-tgi_img
+        ldir
+        ld hl,tc_tile
+        ld de,tc_tile+1
+        ld bc,2*TC_SLOTS-1
+        ld (hl),0FFh
+        ldir
+        ld a,i
+        di
+        ld hl,TG_GO
+        ld (tc_get+1),hl
+        ld a,0C3h               ; (jp nn)
+        ld (tc_get),a
+        jp po,m4w_tg
+        ei
+m4w_tg:
         ld a,(sth_pb)
         cp 0CDh
         ret z                   ; (on already)
