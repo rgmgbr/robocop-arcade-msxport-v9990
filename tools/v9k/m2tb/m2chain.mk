@@ -20,7 +20,8 @@ M2CHAINMK_IN := 1
 # tools among its prerequisites: an edit of mkv9van.py remakes it. The files only steps 4-5 read (m2b's run folders,
 # d2s's sprites and refit) are .SECONDARY: a build tree without them (the snapshot holds only d2s's bank0, carry and
 # arena) stays up to date while the files after them are newer than the data before them. Map 1's data that steps 3-5
-# read (build/v9k/map1) is an order-only prerequisite: made first when missing, its time never remakes map 2's.
+# read (build/v9k/map1 and map 1's MAME capture; m2f also build/v9k/game and build/conv/enemies_spr.inc) are order-only
+# prerequisites: made first when missing, their times never remake map 2's.
 M2TB_ENV = V9K_MAP=2 M2B_RUNS="$(M2B_RUNS)" D2S_RUNS="$(D2S_RUNS)"
 M2TB_FITS = T1_2b_k00_generic_map_f02,T1_3b_k00_generic_map_f02,T1_2b_k00_generic_F,T1_3b_k00_generic_F
 M2TB_M2B = $(M2B_RUNS)/m2b.stamp
@@ -66,8 +67,10 @@ $(D2S_RUNS)/arena.npz: $(D2S_RUNS)/refit.json
 
 # 5. m2f (one run of v9m2f makes its four files: a pattern rule's targets are made by one run of its recipe, as the
 # M27_SET rule in the Makefile)
+# m2f_gen.py also reads map 1's V9990 data (build/v9k/game/v9c1-4.bin: v9game) and build/conv/enemies_spr.inc
+# (enemies): both remade at every build, so order-only (map 1 is closed: they keep their bytes)
 $(addprefix %/map2_m2f/,fit.npz hud_swaps.json car.npz sprites2.npz): $(D2S_RUNS)/bank0.npz $(D2S_RUNS)/refit.json \
-		$(D2S_RUNS)/arena.npz $(M2TB_M2B)
+		$(D2S_RUNS)/arena.npz $(M2TB_M2B) | v9game enemies
 	$(MAKE) --no-print-directory v9m2f
 
 # 6. the van, remade when its tools change (m2pf3's data, for one)
