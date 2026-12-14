@@ -7808,10 +7808,10 @@ tables before its code; rz its courses in a fresh session, byte-equal to g10's r
 sampled ones):**
 - Pictures over 16 sprites on a line (tools/v9k/m2tg/m2tg_over.py, every picture's LINECNT):
   - CLR (FS-A1GT) 0 of 3,246.
-  - KRGF (map 1 into map 2, a fresh session) 7 of 9,550, at most 18: ticks 3075-3083, line 172, four $2B, a $09, a
-    $1D and RoboCop. No entry in that window (the gate refused from tick 3038 on): records 14-17 ($09, $1D, $2B, $2B)
-    came in ticks 3002-3006, one a picture, each against a picture that showed the ones before; 70 ticks on, the four
-    walk into one band with RoboCop. The gate reserves the newcomer's whole life but only the present characters'
+  - KRGF (map 1 into map 2, a fresh session) 7 of 9,550, at most 18: ticks 3075-3083, line 172 (at 3077: $2B C7B2h
+    and C7DBh 4 sprites each, $09 C760h 3, $1D C789h 2, solids C960h 3 and C980h 2; RoboCop not on it). No entry in
+    that window (the gate refused from tick 3038 on): records 14-17 ($09, $1D, $2B, $2B) came in ticks 3002-3006, one
+    a picture, each against a picture that showed the ones before; 70 ticks on, the four share that line. The gate reserves the newcomer's whole life but only the present characters'
     current pictures: their growth (pose to pose, walking into one band) is the margins' alone.
   - KRGF in a session after other courses never reached map 2 (rg's 6,831 pictures): only fresh sessions count.
   - CLS (FS-A1ST) 3 of 3,258, at most 17: ticks 3124 and 3128, window lines 57-66, the van's riders' bullets (9-10 on
