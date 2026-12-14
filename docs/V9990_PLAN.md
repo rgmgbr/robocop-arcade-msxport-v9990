@@ -8450,3 +8450,53 @@ OTIR after it, then the names; or the names before M2X_MSAT, if no sprite needs 
 interrupts off right after the table, if the HUD's first band allows 2.3 ms), P3 (map 1's v9b_lclose: report only).
 Not covered: map 2's band lines against their swaps (RH1 #8's class), m2_eclose's switch (map 2's end, not reached by
 these courses; the same m2_dshow), a closing during the van's fight.
+## M2T45: test ROMs 45 and 46, map 2 whole (2026-12-14); test ROMs 45 and 46
+Report: build/archive/m2t45/m2t45.md (the pictures beside it, the sent files in send45/ and send46/). Tools:
+tools/v9k/m2t45/ (mknotes45.py and mknotes46.py, the sent files from the previous test ROM's; romdiff.py, two ROMs'
+bytes by bank with far labels; mkp45.sh, a lane's build folder; lane45.tcl and lane46.tcl, the play checks in one
+cr2_seq session; pic45.tcl, lane_pic.tcl with this build's FAR33 sites; lwait.sh; check45.py, a session in brief).
+Builds: test ROM 45 = 7f83121f4db2968359a5cd9bf1bd238f2489e8c027eb0919e40540ef3c956456 (12f7514, `make rom TAG=45 D4=1`),
+without D4 77b60211; test ROM 46 = 5b11b5cbf105669f4c7317263790e02423acbf30f2c2fc1e5782bc44659c7aef (31dc60d: m2dr's fix
+756aac8 and V9_TESTID 46, `make rom TAG=46 D4=1`), each from a fresh clone of GitHub's main; `make test` 206 OK (18
+skipped) on both.
+
+**Verified (V):**
+- **V [M2T45] a fresh clone of main does not build with make alone** (12f7514, 31dc60d): `make rom TAG=45 D4=1` stops in
+  v9game after 503 s (mkv9game.py write_cr4_reserves2: no build/v9k/map2_m2f/sprites2.npz, read since m2tg 77f1378);
+  `make v9game2` first stops too (m2f's files take `| v9game enemies`): a cycle. map2.mk's `make v9m2f` first (368 s),
+  then `make rom` (104 s): the ROM equals this clone's, built on main's build/, byte for byte.
+- **V [M2T45] D4 needs `D4=1`:** the Makefile's `--d4` (line 439) sets rom.inc's D4_ON; the 2-key start is assembled only
+  under it (gameinit_far.asm, rtext.asm). TAG=45 without D4 against main's TAG=44: 1 byte, 034D01h (RAM2, the MSX2 HUD's
+  TAG digit 10h -> 11h); zcost against zc_new24: 0 bytes outside sites. The D4 build adds banks 28 (FAR2, x_game_init's
+  block and the code 1Fh on after it), 33 (FAR7) and 35 (FAR9).
+- **V [M2T45] the number:** V9_TESTID (msx/equ.inc) was 43 from CR5 (8a4682c) to 31dc60d, so test ROMs 44 and 45 showed 43
+  above the lives and "ROBOCOP V9K TEST43" on the turbo R's screen (7128Dh, 712A5h, 71377h); TAG sets only the RAM2
+  byte. 31dc60d sets 46: test ROM 46 has TEST46 there and "46" in round 2's HUD.
+- **V [M2T45] test ROM 45 by play and idle** (lane a, every course a fresh machine with rg_ram_random): into round 2 on the
+  GT and the ST with the MoonSound (TSG, TSS: 15,900 and 3 lives on arriving, 20,300 at 163.2 s) and without it (TST, TSN:
+  15,000); D4 on both (TSD, TSDS: fl_d4i 40.57 s, score 0); KRGF and KRGS 400 s (a death on map 2 at 318.2 s, the new
+  life 319.5 s, ticking at the end); idle 110 s on GT + MS, ST + MS and GT (I, IS, IT; IV and IVS with pictures every
+  5 s: the attract, no garbage); TLC on the D4 build and the build without it: tick for tick (2,906), 29 dumps byte-equal.
+  No crash line in any course. KRGF as a session's 12th course never reached round 2 (fl_go 0): first in its session it did.
+- **V [M2T45] round 2's true-raster pictures** (CLR on the GT, pic45.tcl, m2k_caps --raster --mamepx, 53 dumps): 0
+  character px, the car 0 of 5,481 px, crate-flash choices 0 bad; HUD and band differences only in the 4 STAGE CLEAR
+  pictures (395 HUD px and 16 band lines each: the green text, outside the tool's model). Looked at: the start, both
+  streets, the motorcycle, the van's fight, STAGE CLEAR over the stopped van.
+- **V [M2T45] the HUD's 10,000s digit with the 2-key start:** CLR's score shows 9200 (tick 1020), then "0000", "0800",
+  "0300", "0400" (ticks 1090-1289) and "5300" ... "9600" to round 2's end, in the VRAM (v9sheet) as in the raster: block
+  A (row 3's columns 5-6, M2R4) never comes. By play the score enters round 2 over 10,000 and shows whole (KRGS: "20300"
+  with 00020300 in RAM). Not fixed (a product change); in test ROM 46's known lists.
+- **V [M2T45] test ROM 46** (session c46): M46GO and M46GS (round 2 by play, the keys muted from the change, GT and ST
+  with the MoonSound): m2_lcl 2, m2_lopen 2 (first 151.2 s and 152.5 s), m2_over 1 (168.84 s), no crash; TSD and TSDS as
+  test ROM 45's; I, IS, IT 110 s. Against test ROM 45: banks 26, 56 (the ID's 4 bytes) and 60 (the fix) only.
+- **V [M2T45] m2k_caps.py stops** (IndexError, line 281) on a `dump` line whose slots are empty (lane_pic's crate-flash
+  dumps at tick 523, a scene's switch); the run's list without those lines gave the figures.
+
+**Inferences (I):**
+- **I [M2T45]** fault 3 comes from m2_hud's block A when round 2 starts under 10,000: M2R4's checks had the score over
+  10,000 from round 2's start (by play, or a forced 123,400). By play it shows only if a continue resets the score below
+  10,000 (not checked).
+- **I [M2T45]** test ROM 46's closing switch is m2dr's measured timing (0.059-0.067 ms after VI): its FAR34 is m2dr's
+  build's, which differs from 46 in FAR30's ID bytes only (the main thread's comparison).
+- **I [M2T45]** the fresh-clone cycle needs only m2f's order-only v9game broken: m2f_gen.py reads map 1's v9c*.bin for
+  gen.json's count alone, which the ROM does not read (the fresh build's equal SHA).
