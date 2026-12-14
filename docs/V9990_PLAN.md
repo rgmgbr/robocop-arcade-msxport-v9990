@@ -7907,3 +7907,85 @@ when the file is missing, so the file is a prerequisite of v9game2: a missing on
   as the main thread asked.
 - D8: `make v9m2chain` uses make's -W on m2n's stamp, so every file stays until it is remade. Precedent: never lose
   work.
+
+## M2TF: m2t's first fixes, the door's patterns and the break's order (2026-12-14); no test ROM
+
+The brief: build/archive/m2tf/BRIEF_m2tf.md; the report: build/archive/m2tf/m2tf.md. Map 2 only; map 1 at zero cost
+(zcost against main's 8c21b197: banks 34 and 59 differ, FAR8's 8 bytes never run on map 1, FAR33's 2,858 B in class
+m2k3). The product ROM d20900d7 (`make rom TAG=44` and `make test`, 206 tests OK), not sent.
+
+**Verified (runs in W/m2tf_runs; CLR and QUI on the FS-A1GT, CLS and QUS on the FS-A1ST):**
+- **V [M2TF] The door's patterns over the rubble's composites (m2pf3's finding), fixed.** msx/van.asm VD_P0 1972 ->
+  2048: the door's 40 patterns are 2048-2087, past msx/v9k/v9van.asm's VV_NCX (2048, the composites' cap), with an
+  assembly-time guard there. Map 2's B patterns take 1024-1951 (n + 1024, n < 928) and the composites 1952 up to
+  VV_NCX, so the door's range is past both by construction.
+  - tools/v9k/m2tf/tf_vram.py on every tick from ED_PH's first write to the round's end (patterns 1952-2111 and B's
+    names): CLR and CLS make 26 composites (1952-1977, VV_NC 1978), QUI and QUS 26 too; the composites byte-equal from
+    the arena's set-up (tick 1248 on CLR and CLS, 1015 on QUI and QUS) to the round's last tick (2297, 1118); the door's patterns
+    change only at its steps (VV_DS 6 at tick 1606: 15 patterns; VV_DS 7 at 1608: 22); no name past 1951 but the
+    composites' (at most 52) and the door's (at most 37). The quiet courses never open the door.
+  - The base (main) fails the same check: composites 1972-1977 rewritten with the door's steps 6 and 7 (CLR at 1605
+    and 1607 on the FS-A1GT, CLS at 1606 and 1608 on the FS-A1ST).
+  - Pictures by the true raster on CLR: the grey bars under the van (base: the box (192,180)-(239,187) from 1609 to
+    1961) are gone; m2tf shows the ground there, as MAME m2n at 1620, 1640, 1820 and 1960.
+- **V [M2TF] The break's order, fixed.** msx/v9k/v9draw.asm d3_scl2 draws the solids (ds_sol: the bars, the crates
+  with their ITEM marker, the flying drum) after list 4 (the explosion, the help), so a break's explosion lies over its
+  crate in the sprite table, as MAME's draw_04 lists; the solids' entries still lie past E, behind layer A. FAR33
+  8,157 B (+2: push de / pop de around the call).
+  - Picture-exact dumps (m2k_hooks/lane_pic.tcl), base against m2tf on CLR: 52 common ticks, 19 equal; the 33 others
+    are the breaks (360-361, 367-372, 683-686: the explosion over the crate) and the door's box (1609-1961). m2tf's
+    GT against its ST: 54 common ticks, all equal.
+  - At 683 m2tf shows MAME's order: the explosion's first frame over the green crate. At 686 MAME shows crate 4's own
+    explosion beside it; the port shows one explosion at a time (msx/boom.asm: crate 4's request waits to 695).
+  - The port breaks crate 1 at 365 and MAME at 357 ($25 at 355 and 357 in MAME, 355 and 365 in the port): the logic's,
+    not the picture's.
+- **V [M2TF] Map 2's ov_scen never runs today.** Map 2's scene table (SCNBUF 17C0h, four 80-byte records) and Way A's
+  record (VV_REC D16Fh) hold c_k (byte 2, the classes ovf_draw takes into the canvas) 0 on all 35 samples of CLR and
+  QUI; dc_go and ov_scen run 0 times on CLR, CLS, QUI and QUS. ovf_draw returns before dc_go when c_k is 0, so no
+  picture shows map 1's NT_A rows on map 2 and none can while c_k stays 0. No change.
+- **V [M2TF] TIME on map 2 follows map 1's rule.** tools/v9k/m2tf/tf_time.tcl against MAME m2n's ck: of 71 values,
+  37 change on the same tick (3:00, 2:58 at 24 ... 2:23 at 1039); 2:59 at port tick 1, MAME's 2 (the opening's 34
+  hud_clocks, msx/game.asm k3l_clk); from MAME's first lag frame (1053; 71 lag frames in all) MAME's clock, which counts
+  frames (timer_tick $14FA), runs ahead: MAME's 1067 against the port's 1068 ... 1:50 at MAME's 1926 against the
+  port's 1996. At 805-809 the port had no picture at
+  807 (806 shows 2:32, 808 shows 2:31), MAME's 807 shows 2:31: the digit a tick after is the picture rate. No change.
+- **V [M2TF] Map 1 unchanged.** TLC, TLE, KRGF, I and IS against m2j2's baselines (tools/v9k/m2tf/cmp1.sh): equal as
+  main's. Against main's own build (TLC, TLE): 0 logic bytes differ, the frames equal, the dumps 174/174 and 666/666
+  byte-equal. Run counts on map 1 before its clear: 0 for vn_dstep, vds_f, vds_s, d3_scl2, ds_sol, vv_front and
+  vv_part on KRGF, TLC, TLE, I and IS; their first runs on KRGF at 142.09 s and on TLE at 146.48 s, both on map 2
+  (ED-209's death at 127.46 s and 130.53 s). The positive controls: lab2 (map 2) 9,708 runs of d3_scl2 and ds_sol;
+  CLR and CLS vn_dstep 796, vds_f 2, vds_s 72. The change's dumps on TLE (every VBL from fl_go's first run, the
+  round's change) byte-equal to main's from c0000 to c0225, up to map 2's first picture (146.49 s).
+- **V [M2TF] Map 2's logic unchanged:** m2pf2_logcmp CLR, CLS, QUS equal on every log; QUI equal but for the
+  renderer's camera word (3911h, the picture's) in the P line at 968 and the PH line at 967 (1276 against 1274).
+  0 held, 0 dropped, 0 gone; v9_miss 0; v9quiet's writers as main's (42 CLR/CLS, 26 QUI/QUS).
+- **V [M2TF]** Poison build 4b3538ea: bank 255 mapped only at PC AF06h in bank 42, the guard's 254 once at boot.
+  banklint, ramlint (--m6 --m7), renderlint (with its self-test) and stublint clean. No far bank over 8,192 B.
+
+**Inferences (I):**
+- **I [M2TF]** The change into map 2 through KRGF is as TLE's (its change dumps were not compared with main's; the
+  changed routines' first runs there are on map 2, at 142.09 s).
+- **I [M2TF]** ov_scen stays unrun through the change from map 1 too: map 2's records come with c_k 0 (dc_go's count was
+  not taken on KRGF or TLE).
+- **I [M2TF]** Item 4 (the round's start) in the allowed files: the store's keys (msx/v9k/v9boot.asm vo_store, 448
+  keys, 0.42 s) put back the store's rows under C (layer A lines 256-467) and D (512-723). D shows READY? (its sprites
+  over D's black) and m2_comp composes C during READY?'s 73 frames (msx/v9k/v9text.asm m2_open, m2op4), so the keys
+  cannot go inside the wait while C and D stay there. A way: C composed elsewhere (layer B's free rows, the blitter)
+  so that C's 224 keys go during the wait (about 0.21 s). The black before READY? (+25 frames) needs msx/rtext.asm
+  (way a) or msx/gameinit_far.asm (way b), outside this step's files.
+
+**Decisions (precedent):**
+- D1: VD_P0 a fixed range past VV_NCX, not the next free composite. The door's cells then never depend on a course's
+  composites, and the guard makes the build fail if the cap passes it. Precedent: map 1's fixed pattern ranges
+  (V9_NSTORE's guards), the brief's own second way.
+- D2: the solids after list 4, so the explosion lies over its crate as MAME draws it; on a line over 16 the solids give
+  way before the characters. Precedent: the characters first (the user, 2026-11-15); MAME's draw_04 order.
+- D3: one explosion at a time kept (msx/boom.asm, not this step's): crate 4's second explosion at 686 and the late
+  break of crate 1 go to the logic's step. Precedent: the MSX2 edition's boom (one at a time), fix only what was
+  reported.
+- D4: item 3 no change: unreachable while c_k is 0. Precedent: m2i3's finding (map 1's rows), fix only what shows;
+  the fix belongs with the first map 2 scene that sets a class.
+- D5: item 5 no change: the rule is map 1's (TIME = 29 logic ticks a second, the user's 2026-11-28); the digit's
+  tick is the picture's.
+- D6: item 4 left open with its plan: its ways need files outside this step's list, and the change's frames stay
+  main's (V above). Precedent: the brief's "finish what holds, list the rest as open in this order".

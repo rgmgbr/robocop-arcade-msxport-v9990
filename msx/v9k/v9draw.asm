@@ -1558,8 +1558,7 @@ d3_scl2:
         ld a,(h_rec2)
         ld ix,H2_BLK
         call ds_h
-        call ds_tk              ; (m2i2) the taker behind his hostage, the bars, the solids with their ITEM marker and the
-        call ds_sol             ; flying drum (behind every character), weapon 2's shot (moved to the HUD's end)
+        call ds_tk              ; (m2i2) the taker behind his hostage, weapon 2's shot (moved to the HUD's end)
         call ds_w2
         call vv_spr             ; (m2j3) the van's riders and parts, list 3 (msx/v9k/v9van.asm)
 ds_vvs:                         ; (m2j3) (vv_spr's return: tools/v9k/m2j3/m2j3_lab.tcl's profile)
@@ -1591,6 +1590,9 @@ dsl2:   djnz dsl1
         ld d,a                  ; D, E: list 4's first entry and the one past its last
         ld a,(nsat)
         ld e,a
+        push de                 ; (m2tf) the bars, the solids with their ITEM marker and the flying drum: list 1, after
+        call ds_sol             ; list 4 (behind every character, and a break's explosion over its solid, as MAME's
+        pop de                  ; draw_04 lists), past E: behind layer A (dsl4)
         call vv_front           ; (m2j2) C = the first entry that may go behind layer A (msx/v9k/v9van.asm)
         ld a,(nsat)
         sub c

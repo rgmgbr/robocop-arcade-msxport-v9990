@@ -476,3 +476,12 @@ were never changed.
 - No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
   main's 92ed5662 (W/main_logs/zc_new18): banks 19, 20, 21 and 59 differ, FAR33's 751 B all in class m2k3; 0 bytes
   outside the classes.
+
+## Measured: V9990 edition, m2tf, the door's patterns and the break's order (2026-12-14)
+
+- **FAR8 (bank 34):** 5,441 B, unchanged in size; 8 bytes differ (vn_dstep's four `ld de,VD_P0` operands: msx/van.asm
+  VD_P0 1972 -> 2048).
+- **FAR33 (bank 59):** 8,157 B, 35 B free (+2: d3_scl2's push de / pop de around ds_sol, now after list 4). Every label
+  from ds_vvs on moves by 2 B (ds_sol 0B556h -> 0B558h, vv_spr 0BDA9h -> 0BDABh, vv_front 0BD93h -> 0BD95h).
+- No other bank changed; 255 of 256 banks still hold data. zcost against main's 8c21b197 (W/main_logs/zc_new20): banks
+  34 and 59 differ, FAR33's 2,858 B all in class m2k3; 0 bytes outside the classes.
