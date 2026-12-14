@@ -8187,9 +8187,10 @@ sampled ones):**
 ## M2TG2: map 2's crowd gate, the second round (2026-12-14); no test ROM
 
 The brief: build/archive/m2tg2/BRIEF_m2tg2.md; the report: build/archive/m2tg2/m2tg2.md (runs in W/m2tg2_runs, W =
-~/msxports-work/v9k). The product ROM stays main's byte for byte (344b0961...): the code tried is behind G2_GROW, off.
+~/msxports-work/v9k). The product ROM, 1dda7203..., differs from main's 344b0961 in bank 34 only (FAR8: item 5's van
+wait); the gate's code tried is behind G2_GROW, off.
 
-**Verified (main's ROM = the final; runs rf0, rf0k, rkf, rfp, pic):**
+**Verified (main's ROM: runs rf0, rf0k, rkf, rfp, pic; the final build equals it tick by tick: runs r6, r6m, below):**
 - Over 16 by course (tools/v9k/m2tg/m2tg_over.py; the left-out entries by owner: tools/v9k/m2tg2/m2tg2_17.py), m2tg's
   branch build (rz) -> main's ROM:
   - CLR 0 -> 2 (17): ticks 3485 and 3584, line 145. The 17th entry is a van rider's (VR_BLK, D244h). On the line:
@@ -8226,7 +8227,22 @@ The brief: build/archive/m2tg2/BRIEF_m2tg2.md; the report: build/archive/m2tg2/m
   to the van's death: VAN_BLW let the van in with them queued (D 3403) and D1's end rule dropped them.
 - Item 6: tools/v9k/m2tg/lane_g2.tcl drops m2krgf from a session's later batch (rf0k: OUT/KRGF.refused); a fresh
   session's first batch (rkf) reaches map 2 (9,574 pictures).
-- zcost against W/main_logs/zc_new23/game_v9k_test44: 0 bytes outside the classes; the two ROMs are equal.
+- zcost of main's source (G2_GROW 0, f0) against W/main_logs/zc_new23/game_v9k_test44: the two ROMs are equal.
+- Item 5's change (msx/van.asm vt_set: the backlog's wait, g_blogf, first and with no cap; then msx/far8.asm vt_xs2c:
+  the walkers' wait, m2tg's vt_xs2, VAN_BLW ticks at most from T + 63): only bank 34 differs from main's (A0BDh-A0D1h in
+  vt_set, which keeps its length, and vt_xs2c's 14 B at B595h; FAR8 5,539 B). CLR, CLS, QUI, QUS and CLK equal to
+  main's tick by tick but for the T lines' times (0.1 ms from tick 1269, the van's wait); KRGF in a fresh session
+  equal in every file (krgfcmp: 0 logs differ). zcost against zc_new23: bank 34 only, 0 bytes outside the classes.
+- Map 1 on the final build (tools/v9k/m2tg2/lane_m1.tcl, runs m1 and z): TLC, I and IS equal to m2tg's and m2pf3's
+  tick by tick; TLE and KRGF equal through map 1 (their first difference from m2tg's at 156.90 s and 161.67 s, on map
+  2, past their round change at 142.19 s and 137.79 s). The run counts of map 2's routines (FAR33's vs9, FAR24's g2_*,
+  FAR8's entries, vt_set, vt_xs2, vt_xs2c) are 0 on TLC, I and IS (x_bt_over 2 on TLC, as m2tg's); bank 34 is never
+  at A000h there. The positive control, lab2: g2_gate 156,401, vv_front 10,319 (vt_set 0 there too, as in m2tg's lab2:
+  the lab ends before the van; the van's wait runs on CLR, CLS and CLK). The poison build: bank 255 only at AF06h in
+  bank 42 and the guard's 254 at boot, as m2tg's.
+- The final make (make rom TAG=44 and make test in one run): banklint 0 hits in 29 far units, ramlint --m6 --m7 0 new
+  overlaps, renderlint PASS and its self-test's faults caught, stublint, 206 tests OK (16 skipped). The product ROM's
+  SHA-256: 1dda720381f7f1f6425f391f6c8dd0f86beb3874aff2506cacefc3211c62685e.
 
 **Inferred:**
 - The over-16 pictures left on the clear courses are the van fight's: the passengers come at the arcade's 33-tick
@@ -8241,9 +8257,10 @@ The brief: build/archive/m2tg2/BRIEF_m2tg2.md; the report: build/archive/m2tg2/m
 - Item 1: m2tg's count of the present characters (their current pictures) kept. Precedent: the user's rule, every
   character comes; map 1's "props 0 for the characters" (CR3): the props give way, the characters are not held for
   them.
-- Item 5: the van keeps waiting for the street walkers, as ED-209 waits for the street's backlog (the user's "(1) O
-  ED-209 espera", map 1's et_wait). VAN_BLW 1800 stays, as the deadlock guard only: a player who kills the walkers
-  gets the van 109 ticks after MAME's (CLK).
+- Item 5: the van waits for the street's backlog with no cap, as ED-209 does (the user's "(1) O ED-209 espera";
+  map 1's et_wait has no cap), so that no queued record is dropped at its death (D1's end rule; "no character is ever
+  left out"); and for map 2's street walkers with VAN_BLW 1800 as the deadlock guard only. A player who kills the
+  walkers gets the van 109 ticks after MAME's (CLK).
 - Item 4: map 1 keeps the shots within 16 by the shooters' rooms (CR3, CR4: every bullet to the end of its path,
   each shooter's bullets to come in its room) and never delays a bullet, so msx/bullets.asm is unchanged. Holding the
   passengers (b5) was rejected.
@@ -8254,5 +8271,6 @@ The brief: build/archive/m2tg2/BRIEF_m2tg2.md; the report: build/archive/m2tg2/m
    through fx_far).
 2. The van's fight: the passengers' and RoboCop's lines (the riders' room with their bullets in M2_VAN, or the
    passengers' doorway times against the lines).
-3. The street's head held until the van's death when the window's characters stay alive (b5's CLS).
+3. The street's head held for long while the window's characters stay alive (b5's CLS: records 41-58, more than 2,400
+   ticks). Since item 5's change the van waits for them, so they are no longer dropped, but they and the van come late.
 4. The gate's cost: the picture's part of the pass once a picture for every queue (14.7-15.1 ms at T).
