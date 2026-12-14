@@ -910,6 +910,18 @@ d9fa huc_body_boxes the HuC6280's $248A: his body box by pose index: 0-8 (0, -20
 1140e shot_emit a shot's frame record (6 words a piece: flags, dy, dx, X bits, code, word 4; FFFF ends) into the list at A2
 1583e shot_frames longs by weapon -> by direction -> by frame: his shots' frame records (weapon 2: cells $156-$15D, palette 4)
 cb0e shot_boxes longs by weapon -> by direction: his shots' hit boxes (weapon 2 across 0,0,24,4; up 0,0,6,32)
+cb1e w0_boxes (m2h4, data) weapon 0's shot boxes by direction 0-15, $CB0E's first long: $CB5E 0-1, 8-9; $CB68 2-3, 10-11; $CB7A 4-5, 12-13; $CB84 6-7, 14-15
+cb5e w0_box_up (m2h4, data) a box list (count - 1, then dx, dy, half w, half h): (0, 0, 2, 8)
+cb68 w0_box_ur (m2h4, data) (2, -2, 2, 2), (-2, 2, 2, 2)
+cb7a w0_box_across (m2h4, data) (0, 0, 6, 2)
+cb84 w0_box_dr (m2h4, data) (2, 2, 2, 2), (-2, -2, 2, 2)
+cb96 w1_boxes (m2h4, data) weapon 1's (the 3-way's) shot boxes by direction 0-15, $CB0E's second long: $CBD6 0, 8; $CBE0 1-3, 9-11; $CBF2 4, 12; $CBFC 5-7, 13-15 (the port: msx/far6.asm w1_img, map 2)
+cbd6 w1_box_up (m2h4, data) (0, 0, 4, 8)
+cbe0 w1_box_ur (m2h4, data) (2, -3, 4, 8), (-2, 4, 4, 8)
+cbf2 w1_box_across (m2h4, data) (2, 2, 8, 4)
+cbfc w1_box_dr (m2h4, data) (2, -3, 4, 4), (-2, 2, 4, 4): slanted as $CBE0's, though for the down-right and up-left quadrants (the data as it is)
+cc0e w2_boxes (m2h4, data) weapon 2's shot boxes by direction, $CB0E's third long
+4a8e os3_boxes (m2h4) obj_step3's pick of a shot's boxes: $CB0E's long by its weapon (+1), then that table's long by its direction (+$0A); its x into a cleared D0, so box_hit never mirrors a shot's dx; the port's shot_kind3 (RAM3) stands for it
 1b01a solid_lists longs by map - 1: the solids' records (x, y, type, becomes; $80+ none), FFFF ends
 1b336 solid_boxes longs by solid type: its box (punch for 6 on, touch for the pickups)
 1b3fa solid_scores bytes by solid type: the score code (0: 2B, 1: 2A, $B: 23 = 200, $C: 22 = 300)
