@@ -9043,3 +9043,74 @@ test (FAR30: 7 bytes less; the rest of vcl_fw moved up into its own padding befo
   KRGF and TLE log the same ticks as main: their end closings did not take the wait, or it falls past their compared lines.
 
 **Not done:** the sound; MAME; real hardware.
+
+## M2S16 (2026-12-17): map 2's lines over 16, the second try: the van's fight (not fixed), the solids by the props rule (c), the bike's full queue; no test ROM
+
+Branch m2s16 from main's 14203d0 (clone W/m2s16, runs W/m2s16_runs; W = ~/msxports-work/v9k). The brief:
+build/archive/m2s16/BRIEF_m2s16.md; the report: build/archive/m2s16/m2s16.md. The product ROM (`make rom TAG=44`)
+415a7e7025baf5aba0fbee11256a3a0cde9648e2e9942b4ca3eb6ea10ca9abe7, its D4 twin
+85a2e4d448d4854906a89709361e2617bc0ddd0b9e03dc766fbfdec116e6dc2d; main's 2e3f022d.
+
+**Verified (V):**
+- **V [M2S16] main's lines over 16** (run b0, main's ROM, a fresh session; tools/v9k/m2s16/lane_s16.tcl: KRGF first, then
+  CLR, CLS, CLK, QUI, QUS; tools/v9k/m2tg/m2tg_over.py, tools/v9k/m2tg2/m2tg2_17.py): CLR 2 (3485, 3584), CLS 2 (3584,
+  3651), CLK 2 (1980, 2045), QUI 0, QUS 0, KRGF 0 (10,048 pictures: m2tg2's eight solid pictures [M2TG2] do not come on
+  main's timing). Each 17th entry is a van rider's (VR_BLK) or a passenger's (XS_B2), lines 145-151 and 156.
+- **V [M2S16] the solids by the props rule (c)** (msx/v9k/v9gate.asm s16_sol, FAR24 BE00h, called by FAR33's ds_sol after
+  each solid and the flying drum, ds16; its state S16_T, map 2's page 0 RAM 0EC4h-0EEBh in scn_tab's room): a solid
+  whose entries would put a window line over 16 is taken out of the table whole (its entries, their LINECNT counts, its
+  object marks) and comes back once its lines have had room S16_HOLD (12, map 1's HY_HOLD) pictures in a row. On the
+  final build (run b4): no solid's entry left out on any course; one solid taken out, on QUI (FS-A1GT): the crate at
+  C9F0h (map 2's object 9), pictures 514-525 (ticks 717-745), back in picture 526 (tick 747), once out, once back
+  (tools/v9k/m2s16/s16_probe.tcl). QUS (FS-A1ST): none.
+- **V [M2S16] rule (b) does not apply to it:** the crate's three colours (bank 3, pens 1, 5, 13: RGB (18,17,11),
+  (11,11,4), (7,7,0) of 31) are in none of map 2's four scenes' layer-A banks (build/v9k/d2s_runs/bank0.npz banks_c;
+  tools/v9k/m2s16/s16_colours.py on the dump of tick 715).
+- **V [M2S16] the pictures** (tools/v9k/m2pf3/lane_pic.tcl, m2k_caps.py --raster --mamepx; FS-A1GT QUI): the final
+  build's ticks 713-750 (8 pictures) and main's 714-750 (8): character, HUD and band pixels differing 0. The crate is
+  missing from 717 to 745 (a walker passes where it stood) and back at 747; sheets in build/archive/m2s16/sheets.
+- **V [M2S16] the bike's full queue dropped every walker waiting:** the bike's record (type $05) read with the street's
+  queue full went to msx/bike.asm x_sq_head (msx/enemies.asm sq_bike, v9g_bike's NC), which leaves the bike alone in
+  the queue. A watchpoint on the queue's count (tools/v9k/m2s16/s16_wq.tcl; CLR on item 2's first build, run w1): 8 -> 1
+  at tick 1177, PC x_sq_head; records 41, 45, 46, 50, 51, 55, 57 and 58 never came on CLR, CLS and CLK there. Main's QUI
+  and QUS (run b0): the queue full from tick 911, the bike (record 67) at 951; the eight never made, 46, 50, 51, 55, 57,
+  58, 61 and 62, are the eight queued then: dropped, not still waiting at the course's end as [M2TG2] read them.
+- **V [M2S16] the bike's fix** (FAR24 g_bkf at BF00h, through msx/ram2.asm x_sqh2, RAM3's sq_head entry): on a gated map
+  with a place apart (sp_ap, K4k's), the queue's newest walker waits apart and the bike goes at the queue's head with the
+  others behind it (v9g_bike); otherwise x_sq_head's rule. The fix alone on main (run bK, ROM bbb5774b): CLR, CLS and CLK
+  equal main's tick by tick to their ends (4,065, 4,065 and 2,427 ticks), KRGF 0 over 16 in 10,048 pictures as main;
+  QUI and QUS differ from tick 953 on, records 46, 50, 51, 55 and 57 come, 58 and 61-63 wait to the course's end (no
+  drop), and 2 pictures go over 16 (969, 1006: a crowd walker's 17th entry, XS_B2 C7DB, with XS_B2 8-10 and the street
+  slots 4-5 on the line). On the final build (b4): at CLR's 1177 record 58 waits apart, the bike is made at 1178, 58
+  rejoins at 1179; none never made on CLR, CLS and CLK; QUI and QUS 0 over 16.
+- **V [M2S16] item 1's variant G2_PS 1** (the passengers, records 70-77, through the gate as every head, from their place
+  by g2_psy, never dropped; run b3): 0 over 16 on every course, but no passenger came on CLR, CLS and CLK, so the van's
+  end, which waits for the eighth, never came: the round was not cleared. The gate's parts (tools/v9k/m2tg/g2_probe.tcl,
+  run g3, from tick 3530): record 70's head (type $01, y 736) reserved lines 61-188 (type $01's class, up to 7 a line),
+  over the last picture's 9 at line 156, RoboCop's +1, his shots' +4 and the van's room +5: 26 at line 156 against 16.
+  Kept off (G2_PS 0, no bytes).
+- **V [M2S16] the final build against main** (b4 against b0): item 2's time moves every map 2 course from tick 84 (the
+  camera 2 px behind: a picture closes later); the holds and the records' times differ from there. Over 16: CLR 2 (3672,
+  3676, a rider's), CLS 0, CLK 4 (1904 a rider's; 1970 and 1972 the second rider's, D26Dh, and a passenger's; 2035 a
+  rider's), QUI 0, QUS 0, KRGF 0 (9,900 pictures); none never made on CLR, CLS and CLK; QUI and QUS 57, 58 and 61-63
+  queued at the course's end (no drop), 68 and 69 with the van in D1. Events: CLS T 1202, D 3434, S 3444, C 3788 (main's); CLR D 3412, S 3433, C 3777;
+  CLK D 1736, S 1830, C 2173.
+- **V [M2S16] checks:** `make rom TAG=44` 415a7e70 and its D4 twin 85a2e4d4; `make test` 206 tests (16 skipped) OK; ramlint
+  `--m6 --m7` 0 new overlaps; zcost against zc_new31: banks 26 (RAM2), 50 (FAR24) and 59 (FAR33) differ, FAR30 and FAR31
+  0 bytes, FAR33 2,650 bytes all of class m2k3, "map 1 code differs at 0 bytes". Map 1's by-tick checks
+  (tools/v9k/m2s16/lane_m1.tcl, the first batch of a fresh session; W/nb1_runs/cmp_nb1.sh): the output equals main's
+  (W/m1end_runs/cmp_nb1_main.txt) but in map 2's parts (TLE's play 2, KRGF's lines after 3340): TLC 1453 ticks and 3041
+  frames equal, TLE's play 1 equal on its 2747 ticks, KRGF's k4f_log equal for 3340 lines, I and IS 0 logs differ.
+  Coverage in those five courses: g_bkf 0; ds16 and s16_sol from map 2's first pictures only (KRGF 142.0101 s, TLE
+  146.4010 s; fl_pic's first 141.8721 and 146.2630 s), 0 in TLC, I and IS.
+
+**Inferred (I):**
+- **I [M2S16] the van's fight** (item 1, not fixed): on lines 145-151 and 156 RoboCop and his shots take 7-8 entries, the
+  riders 2, the passengers 2-5, the street and field slots 2-4, bullets 1-3; the riders and passengers come after them in
+  the table, so they lose the 17th. A passenger can be held only with the van's room counted once (the last picture's
+  count holds the riders already), the passenger's own lines instead of type $01's class, and a bounded wait, so that the
+  van's end cannot stall. Not built.
+- **I [M2S16]** the crate's absence is seen: 12 pictures, about 0.9 s.
+- **I [M2S16]** map 1's street queue is never full when its bike comes in normal play (g_bkf 0 in the five courses).
+
+**Not done:** item 1; the sound; MAME; real hardware.
