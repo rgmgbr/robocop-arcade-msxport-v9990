@@ -8966,6 +8966,12 @@ a4 (m2dth2_runs; a1-a3 the tries). Report and sheets: build/archive/m2dth2/m2dth
   0.054-0.067 ms after the VI (the base's). The chase did 11 rows on the streets (R0 36), 15 in the van's view (R0 32), 8
   and 12 where vo_inval ended past VR's fall (DGO 162.191 s: then 4.8 ms of interrupts after m2_dclv's 7 rows, rows 52-54
   with 3.1 ms to spare; DVN and DVNS 154.564 s: 4.0 and 3.2 ms).
+- **V [M2DTH2] (a), more phases (a5, the final build):** 8 more courses, the street's death after 300, 375, 525 and 600
+  ticks on the GT and 300 and 525 on the ST, and the van's fight's death 90 (GT) and 150 (ST) ticks in: their 8 death
+  openings (and 8 more D4-start openings, the DST/DSTS phase) with none ahead, none late, the switch 0.058-0.065 ms after
+  the VI. Three (525 and 600 on the GT, 525 on the ST, 69.27-69.29 s) show the street at R0 50 (nyreg 404): no chase
+  there (R0 past 46), m2_dclv's rows with the interrupts off are the view's D rows 50-54 first, 2.51 ms to spare. The
+  views seen on map 2's opening ends: nyreg 292 (R0 36), 263 (R0 32, the van) and 404 (R0 50), no other.
 - **V [M2DTH2] the tries:** a1, the chase in one more frame: none ahead or late, but the switch 0.75-3.14 ms after the VI
   and the events a frame later; a2, from the VI's stamp with its end 14.5 ms past it: none ahead or late, but where
   vo_inval started it 2.2-3.4 ms late it ran into the next VI (with the V9958's interrupt there) and the switch came
@@ -9000,9 +9006,11 @@ a4 (m2dth2_runs; a1-a3 the tries). Report and sheets: build/archive/m2dth2/m2dth
   show on the backdrop under a transparent cover (how the shutters treat the sprites now: not checked). A step of its own.
 - **I [M2DTH2] (a), what is left:** the switch stays exposed, as the base's, to a run of interrupts across the VI; the chase
   adds at most a row's rest to it (0.65 ms with the van's rows). Rows go late again only with a run of interrupts over
-  about 7 ms right after m2_dclv's rows (4.8 ms the longest seen). Views with R0 47-54: no chase (the base's way); map 2
-  shows R0 36 and 32. On a real V9990, VR falls at the picture's start (the datasheet: the borders are in VR); were it the
-  top border's start, 14 lines sooner, the 16 lines to spare would cover it.
+  about 7 ms right after m2_dclv's rows (4.8 ms the longest seen). A view with R0 44-46 (not seen) would chase only 1-3
+  rows and leave row 54 to the interrupts after m2_dclv's 7 rows: with a 4.8 ms run, at most a few lines late (the base
+  worse there); M2_CHK 21 (row 49, still before the end) would cover it, not built. On a real V9990, VR falls at the
+  picture's start (the datasheet: the borders are in VR); were it the top border's start, 14 lines sooner, the 16 lines to
+  spare would cover it.
 - **I [M2DTH2]** the van fight's play one frame sooner after its opening end: the base's first play frame there came one
   VI later, its work after m2_dclv (14.4 ms) passing the next VI (that work not timed).
 
