@@ -9114,3 +9114,13 @@ build/archive/m2s16/BRIEF_m2s16.md; the report: build/archive/m2s16/m2s16.md. Th
 - **I [M2S16]** map 1's street queue is never full when its bike comes in normal play (g_bkf 0 in the five courses).
 
 **Not done:** item 1; the sound; MAME; real hardware.
+
+**At the merge (the main thread, 2026-12-17):**
+- **V [M2S16-M]** g_bkf (msx/v9k/v9gate.asm) starts with `ld a,(st_map) / dec a / jr z,gbk_old`: on map 1 the bike's
+  record with the street's queue full keeps x_sq_head's rule (gbk_old, its copy), as test ROM 44 has it. Map 1 is closed
+  and changes only from ED-209's death on (the user, 2026-12-12), and m2s16's I above was not proven for every course.
+  The 7-byte room was not in RAM3 (msx/ram2.asm's x_sqh2: ds -6), so the test is in FAR24. ROM (`make rom TAG=44`)
+  fcd93b59 (m2s16's 415a7e70 + the test).
+- **V [M2S16-M]** m2s16's six map 2 courses on fcd93b59 (W/m2s16_runs/mf, tools/v9k/m2s16/lane_s16.tcl, one fresh session,
+  KRGF first): every log equal to b4's (415a7e70) but two lines, CLS's k4f_log sample at 83.00 s (SP CFC9 against CFCB)
+  and QUI's hold at 75.590 s (75.589).
