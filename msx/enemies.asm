@@ -351,11 +351,19 @@ en_step:
         ld a,(en_on)
         or a
         ret z
+TGB_EN:    equ 7                ; (m2rel) a release keeps the test build's block's room (msx/isr.asm TGB_IV)
         if TAG
+et_tg:
         xor a                   ; a test build: key 5 held keeps it where it is
         call kb_row
         bit 5,a
         ret z
+        if $-et_tg-TGB_EN
+        error "msx/enemies.asm: en_step's test build's block is not TGB_EN bytes (a release's room for it)"
+        endif
+        else
+        jr $+TGB_EN             ; (m2rel) a release: the block's room, skipped
+        ds TGB_EN-2
         endif
         ld a,(cur_slot)         ; (b6b) map 2's van: the street slot's passenger on its way out of the van
         or a                    ; (VN_WO ticks: msx/van.asm x_vb_run, obj_run_b $49B0) instead of its type's

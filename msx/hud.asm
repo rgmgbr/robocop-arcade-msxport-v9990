@@ -51,6 +51,8 @@ hcl1:
         sub 1
         daa
         ld (hl),a
+TGB_HC:    equ 12               ; (m2rel) a release keeps the test builds' blocks' room (msx/isr.asm TGB_IV): hcl2's
+TGB_HU:    equ 8                ;   and hud_update's
 hcl2:
         if TAG
         ld a,(b_demo)           ; a test build's ENEMY (key 4): its boss loses a point a second
@@ -60,6 +62,12 @@ hcl2:
         dec (hl)
         ret nz
         ld (hl),64
+        if $-hcl2-TGB_HC
+        error "msx/hud.asm: hcl2's test build's block is not TGB_HC bytes (a release's room for it)"
+        endif
+        else
+        ret                     ; (m2rel) a release: the block's room
+        ds TGB_HC-1
         endif
         ret
 
@@ -68,6 +76,12 @@ hud_update:                     ; this tick's strip: the values read; when one c
         ld a,FAR19_BANK         ; (M6d) a test build's key 4 (msx/far19.asm x_boss_key through fx_far: the fixed
         ld hl,bk_far19          ;   code's room, 32 bytes or more free in the fullest build with map 6 in)
         call fx_far
+        if $-hud_update-TGB_HU
+        error "msx/hud.asm: hud_update's test build's block is not TGB_HU bytes (a release's room for it)"
+        endif
+        else
+        jr $+TGB_HU             ; (m2rel) a release: the block's room, skipped
+        ds TGB_HU-2
         endif
         ld a,(r_energy)
         ld (hn_blk),a
