@@ -624,8 +624,29 @@ M2_C:      equ 256              ; FAR30's C and D (msx/v9k/v9boot.asm VO_C, VO_D
 M2_D:      equ 512
 M2_DPAT:   equ 2048
 M2_DROW:   equ 28               ; D's first name row (SCAY 224)
-M2_PEN:    equ 05555h           ; D's black: pixel 5
-M2_BLK:    equ 5                ; the backdrop between a new life's closing and opening (D's black)
+M2_DEND:   equ M2_DPAT+27*32    ; (m2dth) past D's names (27 rows of 32)
+M2_DNK:    equ 6                ; (m2dth) the closing's first frame: D's first rows named with the interrupts off (m2_dnmk)
+M2_DK:     equ 7                ; (m2dth) the opening's end: the view's first D rows zeroed with the interrupts off (m2_dclv)
+M2_BLK:    equ 0                ; the backdrop between a new life's closing and opening: (m2dth) entry 0, map 2's black
+; (m2dth) The shutters' black. Test ROM 47 covered the window with pixel 5, entry 5's own colour: (3, 2, 0) on the streets
+; and (9, 7, 4) in the van's arena, brown on screen (the user, 2026-12-17: "o fechamento e abertura da janela sempre deve
+; ter o fundo preto como no arcade"). Bank 0 has no other black on the streets (entry 0 is clear on both layers), so there
+; entry 5 is black while the shutters run: in the blank's scene run (SWRAM + 3: entries 3-15, which the blank writes at
+; every VBL; no band writes entry 5) from a closing's first rows, READY? and a new life's opening to the shutter's switch,
+; then the scene's again (scn_ptr's record). The arena's bank (Way A's record, from its switch) has entry 10 black in every
+; band: the cover is pixel 10 there (forced black too: the van's hit flash paints entries 9-15).
+M2_KSW:    equ SWRAM-6          ; entry n's 3 bytes in the blank's scene run at M2_KSW + 3 n (SWRAM + 3: entry 3)
+M2_SCPD:   equ M2_SCNP-1        ; (m2dth) scn_pend
+VN_M2REC:  equ tc_slot+M2_VREC  ; (m2dth) Way A's VV_REC (msx/v9k/v9van.asm)
+VN_M2PH:   equ VN_M2REC+M2_VPH  ; (m2dth) Way A's VV_PH, VV_K, VV_R0, VV_DH, and m2dth's kept bytes and marker
+VN_M2K:    equ VN_M2REC+M2_VK
+VN_M2R0:   equ VN_M2REC+M2_VR0
+VN_M2DH:   equ VN_M2REC+M2_VDH
+VN_M2SV:   equ VN_M2REC+M2_VSV
+VN_M2MK:   equ VN_M2REC+M2_VMK
+        if (M2_VVR1 < M2_DROW) | (M2_VVR1 >= M2_DROW+27) | (M2_VVR1+M2_VVH > 64) | (M2_VVPB < M2_DEND)
+        error "msx/v9k/v9text.asm: the van's wheel frame 1 off D's rows, or its patterns in D's names (m2dth)"
+        endif
 m2_fx:     equ M2V_CMP          ; the compose's fine x, first column, first row, fine y, tile column, tile row, the
 m2_c0:     equ M2V_CMP+1        ;   row's first line on the window, its lines (FAR30's vo_comp's bytes: not run on map 2)
 m2_r0:     equ M2V_CMP+2
@@ -802,6 +823,156 @@ m2_rnd:                         ; the round's start on map 2 (m2r, interrupts of
         xor a
         out (V9_REG),a
         ld (v9_r15),a
+        ld a,(ED_PH)            ; (m2dth) a new life in the van's fight with the van in layer A: Way A's state as m2_lcl
+        or a                    ; kept it (v9_round's ovf_round ran its first steps again, vh0 and vs0: the van out of
+        ret z                   ; layer A some 25 pictures, test ROM 47's garbage), and its record's colours (ovf_round's
+        ld a,(VN_M2MK)          ; scene check took the street's)
+        cp 5Ah
+        ret nz
+        push bc
+        push de
+        push hl
+        xor a
+        ld (VN_M2MK),a
+        ld hl,VN_M2SV
+        ld de,VN_M2PH           ; VV_PH, VV_K
+        ldi
+        ldi
+        ld de,VN_M2R0           ; VV_R0, VV_NC
+        ldi
+        ldi
+        ldi
+        ld de,VN_M2DH           ; VV_DH, VV_DS
+        ldi
+        ldi
+        ld hl,VN_M2REC
+        ld (M2_SCNP),hl
+        ld a,1
+        ld (M2_SCPD),a
+        pop hl
+        pop de
+        pop bc
+        ret
+m2_vkeep:                       ; (m2dth) a new life's closing in the van's fight: Way A's state kept (VN_M2MK 5Ah) when
+        ld a,(ED_PH)            ; the van is in layer A, else VN_M2MK 0 (before ED_PH its bytes are the tile cache's)
+        or a
+        ret z
+        call m2_van
+        ld a,0
+        jr nz,m2vk1
+        ld hl,VN_M2PH
+        ld de,VN_M2SV
+        ldi
+        ldi
+        ld hl,VN_M2R0
+        ldi
+        ldi
+        ldi
+        ld hl,VN_M2DH
+        ldi
+        ldi
+        ld a,5Ah
+m2vk1:  ld (VN_M2MK),a
+        ret
+m2_van:                         ; (m2dth) Z: the van in layer A (ED_PH non-zero, Way A past its switch: VV_PH 8 or 9); A
+        ld a,(ED_PH)
+        or a
+        jr z,m2vn1
+        ld a,(VN_M2PH)
+        cp 8
+        jr c,m2vn1
+        xor a
+        ret
+m2vn1:  or 1
+        ret
+
+m2_pen:                         ; (m2dth) the shutters' pen: A = its entry, DE = its LMMV colour (pixel 10 in the van's
+        push hl                 ; arena, Way A's record shown: entry 10 black in its every band; else pixel 5); HL kept
+        ld hl,(M2_SCNP)
+        ld de,VN_M2REC
+        or a
+        sbc hl,de
+        pop hl
+        ld a,5
+        ld de,05555h
+        ret nz
+        ld a,10
+        ld de,0AAAAh
+        ret
+m2_kblk:                        ; (m2dth) the pen's entry black: in the blank's scene run (which writes it at every VBL)
+        push hl                 ; and in the palette now (the caller's time: a blank, or the display off); interrupts
+        push de                 ; as they were
+        push bc
+        ld a,i
+        push af
+        di
+        call m2_kadr
+        xor a
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        ld hl,m2_zero
+m2kb1:  ld a,14
+        out (V9_SEL),a
+        ld a,c
+        out (V9_REG),a
+        ld bc,3*256+V9_PALP
+        otir
+        pop af
+        jp po,m2kb2
+        ei
+m2kb2:  pop bc
+        pop de
+        pop hl
+        ret
+m2_krst:                        ; (m2dth) (interrupts off, in the blank) the pen's entry the scene's again (scn_ptr's
+        push hl                 ; record: entries 1-15 from +35) in the run and in the palette
+        push de
+        push bc
+        ld a,i
+        push af
+        di
+        call m2_kadr
+        push hl
+        ex de,hl                ; DE = the run's 3 bytes
+        ld a,c
+        rrca
+        rrca                    ; A = the entry
+        ld l,a
+        add a,a
+        add a,l                 ; 3 x entry
+        ld hl,(M2_SCNP)
+        add a,35-3
+        add a,l
+        ld l,a
+        jr nc,m2kr1
+        inc h
+m2kr1:  push hl                 ; HL = the record's 3 bytes
+        ld bc,3
+        ldir
+        pop hl
+        pop de
+        call m2_pen
+        add a,a
+        add a,a
+        ld c,a
+        jr m2kb1
+m2_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's scene run, C = the entry x 4 (R#14)
+        call m2_pen
+        ld l,a
+        add a,a
+        add a,l                 ; 3 x entry
+        add a,M2_KSW & 255
+        ld l,a
+        ld h,M2_KSW >> 8
+        jr nc,m2ka1
+        inc h
+m2ka1:  call m2_pen
+        add a,a
+        add a,a
+        ld c,a
         ret
 
 fl_d4s:                         ; (D4's start at round 2, msx/gameinit_far.asm) map 2's shutters on, its intro owed
@@ -903,10 +1074,10 @@ m2_rad:                         ; (interrupts off) layer A on D: R#17-R#20 224, 
         out (V9_REG),a
         out (V9_REG),a
         ret
-m2_rap:                         ; (interrupts off) layer A's own view: R#17-R#18 camyw mod 512 (msx/v9k/v9ovf.asm
-        ld a,17                 ; cam_regs2's), R#19-R#20 nxreg's
-        out (V9_SEL),a
-        ld hl,(camyw)
+m2_rap:                         ; (interrupts off) layer A's own view: R#17-R#18 page 0's nyreg (msx/v9k/v9ovf.asm
+        ld a,17                 ; cam_regs2's camyw mod 512; m2dth: the van's in its fight, msx/v9k/v9van.asm vr0),
+        out (V9_SEL),a          ; R#19-R#20 nxreg's
+        ld hl,(M2_NYREG)
         ld a,l
         out (V9_REG),a
         ld a,h
@@ -925,6 +1096,17 @@ m2_wadr:                        ; the VRAM write address A:DE (A = bits 18-16), 
         xor a
         out (V9_SEL),a
         jr m2ad1
+m2_wadrd:                       ; (m2dth) m2_wadr with the interrupts left as they are (off: m2_dnmk's and m2_drzd's)
+        push af
+        xor a
+        out (V9_SEL),a
+        ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        pop af
+        out (V9_REG),a
+        ret
 m2_radr:                        ; the VRAM read address A:DE (R#3-R#5)
         push af
         di
@@ -987,19 +1169,17 @@ m2_c64: ld a,l                  ; A = (HL / 8) mod 64
         ret
 
 m2_comp:                        ; HL = C's or D's first line: layer A's view composed there, as the V9990 shows it (its
-        push hl                 ; names at 7C000h: column (camxw / 8 + t) mod 64 at x 8 t - camxw mod 8, row (camyw / 8
-        ld b,212                ; + k) mod 64 at y 8 k - camyw mod 8; window lines 0-211): first all 0, then each name
+        push hl                 ; names at 7C000h: column (X / 8 + t) mod 64 at x 8 t - X mod 8, row (Y / 8 + k) mod 64
+        ld b,212                ; at y 8 k - Y mod 8, X and Y its scroll; window lines 0-211): first all 0, then each name
         ld de,0                 ; not 0 by LMMM from its pattern ((n mod 32) x 8, (n / 32) x 8: map 2's are 0-63)
         call m2_fill
         pop hl
         ld (M2V_CD),hl
-        ld hl,(camxw)
-        ld a,l
-        and 7
-        ld (m2_fx),a
-        call m2_c64
+        ld a,(nxreg)            ; (m2dth) X and Y as shown: R#19-R#20 (nxreg) and R#17-R#18 (page 0's nyreg), the
+        ld (m2_fx),a            ; camera's on the streets (camxw, camyw mod 512), the van's in its fight (test ROM 47's D
+        ld a,(nxreg+1)          ; was the camera's there: no van in the closing)
         ld (m2_c0),a
-        ld hl,(camyw)
+        ld hl,(M2_NYREG)
         ld a,l
         and 7
         ld (m2_fy),a
@@ -1054,9 +1234,17 @@ m2ct1:  call fl_ce              ; (no command meanwhile)
         in a,(V9_VRAM)
         ld d,a
         cp M2_DPAT/256          ; (m2r3) D's names (2048 on, rows 28-54: m2_dblk writes them before both openings'
-        jr nc,m2ct2             ; compose, and this view can show those rows) are the play's zeros there; read as
+        jr nc,m2ct4             ; compose, and this view can show those rows) are the play's zeros there; read as
         or e                    ; tiles they put D's black into C (m2r2's life.png, frame 150: x 128-255, lines 0-140)
         call nz,m2_tile
+        jr m2ct2
+m2ct4:  cp M2_DEND/256          ; (m2dth) D's are 2048 to M2_DEND - 1 only: the van's (M2_VVPB on) are composed
+        jr c,m2ct2
+        jr nz,m2ct5
+        ld a,e
+        cp M2_DEND & 255
+        jr c,m2ct2
+m2ct5:  call m2_tile
 m2ct2:  ld hl,m2_t
         inc (hl)
         ld a,(hl)
@@ -1064,7 +1252,7 @@ m2ct2:  ld hl,m2_t
         jr c,m2ct
         ld hl,m2_k
         inc (hl)
-        jr m2cr
+        jp m2cr
 m2_nadr:                        ; row (m2_r0 + m2_k) mod 64's name at column C: the read address
         ld a,(m2_r0)
         ld hl,m2_k
@@ -1154,15 +1342,29 @@ m2ti5:  ld a,40h                ; LMMM
 
 m2_dnam:                        ; D's names on layer A's rows 28-54 (row 28 + r, column c: pattern 2048 + 32 r + c)
         ld hl,M2_DPAT
+        ld c,0
+        jr m2dn0
+m2_dnmk:                        ; (m2dth) the same, the first M2_DNK rows with the interrupts kept off (m2_dshow's DI, from
+        ld hl,M2_DPAT           ; the VI: 6 rows in about 2 ms, in the V9990's blank as m2_sh0's DI was), the others on
+        ld c,M2_DNK
         jr m2dn0
 m2_dclr:                        ; those rows 0 again (map 2's columns' zeros)
         ld hl,0
+        ld c,0
 m2dn0:  ld de,0C000h+M2_DROW*128
         ld b,27
 m2dn1:  push bc
+        ld a,c
+        or a
         ld a,7
-        call m2_wadr
-        ld bc,32*256+V9_VRAM
+        jr z,m2dn5
+        call m2_wadrd           ; (m2dth) the interrupts still off
+        pop bc
+        dec c
+        push bc
+        jr m2dn6
+m2dn5:  call m2_wadr
+m2dn6:  ld bc,32*256+V9_VRAM
 m2dn2:  out (c),l
         out (c),h
         ld a,h
@@ -1180,7 +1382,8 @@ m2dn4:  pop bc
         ret
 
 m2_dclv:                        ; D's names off with layer A on its own view (m2_rap's): its rows from the view's top,
-        ld hl,(camyw)           ; each before the picture's lines reach it (as m2_dshow's), then the others
+        ld hl,(M2_NYREG)        ; each before the picture's lines reach it (as m2_dshow's), then the others; called with
+                                ; the interrupts off (m2_sh0's DI), it turns them on (m2dth)
         add hl,hl
         add hl,hl
         add hl,hl
@@ -1188,19 +1391,55 @@ m2_dclv:                        ; D's names off with layer A on its own view (m2
         add hl,hl
         ld a,h
         and 63
-        ld c,a                  ; C = the view's top row ((camyw mod 512) / 8)
+        ld c,a                  ; C = the view's top row (nyreg / 8)
         ld b,64
-m2dv1:  ld a,c
-        sub M2_DROW
-        cp 27
-        call c,m2_drz
-        inc c
+        ld l,M2_DK              ; (m2dth) L = the rows still to zero with the interrupts off (m2_sh0's DI from the VI:
+m2dv1:  ld a,c                  ; 7 rows by 2.3 ms after it, in the V9990's blank as its table's upload was), so that no
+        sub M2_DROW             ; interrupt holds the view's first rows past the beam (test ROM 47's table first, then an
+        cp 27                   ; interrupt: a row of D at the view's top for a frame; m2dth's first build, its rows on
+        jr nc,m2dv3             ; at once: 3.5 ms of interrupts at the third opening's end of a course, its rows 37-43
+        push hl                 ; late)
+        ld a,l
+        or a
+        jr z,m2dv2
+        call m2_drzd
+        pop hl
+        dec l
+        jr m2dv3
+m2dv2:  call m2_drz             ; (the interrupts on: m2_wadr's)
+        pop hl
+m2dv3:  inc c
         res 6,c
         djnz m2dv1
+        ei
         ret
 
+m2_drzd:                        ; (m2dth) m2_drz with the interrupts kept off (m2_dclv's first rows)
+        push bc
+        call m2_dza
+        call m2_wadrd
+        jr m2dz0
 m2_drz:                         ; layer A's row C (28-54): its 32 names 0; BC kept
         push bc
+        call m2_dza
+        call m2_wadr
+m2dz0:  ld bc,64*256+V9_VRAM
+        xor a
+m2dz1:  out (c),a
+        djnz m2dz1
+        pop bc
+        push bc                 ; (m2dth) a row of the van's wheel frame 1 (M2_VVR1 on): its names again
+        ld a,c
+        sub M2_VVR1
+        cp M2_VVH
+        jr nc,m2dz9
+        ld b,a
+        call m2_van
+        ld a,b
+        call z,m2_vrow
+m2dz9:  pop bc
+        ret
+m2_dza:                         ; (m2dth) A:DE = layer A's row C's names (7C000h + 128 C)
         ld a,c
         rrca
         ld e,a
@@ -1209,21 +1448,70 @@ m2_drz:                         ; layer A's row C (28-54): its 32 names 0; BC ke
         ld d,a
         ld a,e
         and 80h
-        ld e,a                  ; DE = 0C000h + 128 C (7C000h + the row's)
+        ld e,a
+        ld a,7
+        ret
+m2_vgrs:                        ; (m2dth) the van's wheel frame 1 names, its rows M2_VVR1 on (msx/v9k/v9van.asm vs5's)
+        xor a
+m2vs1:  push af
+        call m2_vrow
+        pop af
+        inc a
+        cp M2_VVH
+        jr c,m2vs1
+        ret
+m2_vrow:                        ; (m2dth) A = a row of the van's frame 1 grid: its M2_VVW names at layer A's row
+        push af                 ; M2_VVR1 + A (vv_grid's: a grid byte n, pattern M2_VVPB - 1 + n; 0 none); A, F, BC,
+        add a,M2_VVR1           ; DE, HL spent
+        rrca
+        ld e,a
+        and 1Fh
+        or 0C0h
+        ld d,a
+        ld a,e
+        and 80h
+        ld e,a                  ; DE = 0C000h + 128 x row (7C000h + the row's)
         ld a,7
         call m2_wadr
-        ld bc,64*256+V9_VRAM
-        xor a
-m2dz1:  out (c),a
-        djnz m2dz1
-        pop bc
-        ret
+        pop af
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,hl
+        add hl,de               ; 20 a row
+        ld de,V9VN_AT+M2_VVG1
+        add hl,de
+        ld a,(sh_8)
+        push af
+        ld a,V9VN_BANK
+        call map8
+        ld bc,M2_VVW*256+V9_VRAM
+m2vr1:  ld a,(hl)
+        inc hl
+        or a
+        jr z,m2vr2
+        add a,(M2_VVPB-1) & 255
+        out (V9_VRAM),a
+        ld a,(M2_VVPB-1) >> 8
+        adc a,0
+        out (V9_VRAM),a
+        djnz m2vr1
+        jr m2vr3
+m2vr2:  out (V9_VRAM),a
+        out (V9_VRAM),a
+        djnz m2vr1
+m2vr3:  pop af
+        jp map8
 
-m2_dblk:                        ; (vo_bmap's) D black (pixel 5) and its names, every sprite hidden, the texts' sprites
-        call m2_dnam            ; from entry 0
+m2_dblk:                        ; (vo_bmap's) D black (the shutters' pen: m2_pen) and its names, every sprite hidden, the
+        call m2_dnam            ; texts' sprites from entry 0
         ld hl,M2_D
         ld b,212
-        ld de,M2_PEN
+        call m2_pen
         call m2_fill
         xor a
         ld (M2V_NS),a
@@ -1248,12 +1536,12 @@ m2_shr:                         ; A = an arcade row (0-239) closed: the window's
         call m2_shut
         pop bc
         ret
-m2_shut:                        ; A = a window line closed: D's line black (pixel 5), then that line of each listed
-        ld (M2V_Y),a            ; sprite's masked cell clear (vo_shut's)
+m2_shut:                        ; A = a window line closed: D's line black (the shutters' pen), then that line of each
+        ld (M2V_Y),a            ; listed sprite's masked cell clear (vo_shut's)
         ld l,a
         ld h,M2_D/256
         ld b,1
-        ld de,M2_PEN
+        call m2_pen
         call m2_fill
         ld hl,COLQ
         ld a,(hl)
@@ -1311,6 +1599,9 @@ m2_rows:                        ; A = 0 (the end: its $30 with the first rows) o
         ld (M2V_CLK),a          ; even from 238 (29), then 117 and 122
 m2ro5:  ld hl,M2X_FRAME
         call m2f
+        ld a,(M2V_CLK)          ; (m2dth) the pen black from the first rows' frame (in its blank)
+        or a
+        call z,m2_kblk
         ld a,(M2V_CLK)
         cp 30
         jr c,m2roa
@@ -1383,14 +1674,17 @@ m2_dshow:                       ; the closing's first frame: D (this camera's la
         call m2f
         di
         call m2_rad
-        ei
-        ld hl,M2X_MSAT
-        call m2f
-        jp m2_dnam              ; rows 28-54 = the window's lines from the top: each row (64 bytes, ~0.14 ms) before
-                                ; the picture's lines reach it (8 lines in 0.51 ms; the blank's 3.2 ms first)
+        call m2_dnmk            ; rows 28-54 = the window's lines from the top: each row (64 bytes, ~0.3 ms) before the
+        ei                      ; picture's lines reach it (8 lines in 0.51 ms; the blank's 3.2 ms first). (m2dth) Before
+        ld hl,M2X_MSAT          ; the table on the masked cells, not after it: test ROM 47 named D's first rows 6.4-7.1 ms
+        jp m2f                  ; after the VI (display lines 50-62), so the closing's first frame showed the play's
+                                ; rows 28-47 there (the street's props gone, the van's wheels in its fight); the masked
+                                ; cells are whole copies, so the table's switch in the display shows the same sprites.
+                                ; The first M2_DNK rows with the interrupts still off (m2_dnmk): none holds them
 
 m2_lcl:                         ; a new life's closing (m2m: v9b_lclose's lc_keep, camera and upload's wait done; the
-        call m2_dshow           ; stack: fx_far's 2 words, vo_cmpr's return and 2 AFs, vcl2's return, sd_life's fx_far)
+        call m2_vkeep           ; stack: fx_far's 2 words, vo_cmpr's return and 2 AFs, vcl2's return, sd_life's fx_far;
+        call m2_dshow           ; m2dth: the van's state kept)
         ld a,030h               ; its $30 now, the rows 3 frames after it
         call sfx
         ld hl,M2X_FRAME
@@ -1481,6 +1775,7 @@ m2op0:  ld (hl),a
         ld b,6
         ld a,62*4
         call m2_palw
+        call m2_kblk            ; (m2dth) the pen's entry black: D's black under READY?
         call m2_rad             ; layer A on D, the display still off
         ei
         ld c,1                  ; the cells free for the texts and the shutter
@@ -1520,7 +1815,7 @@ m2op4:  ld a,(vbl_count)
         ld c,9
         ld hl,M2X_WAIT
         call m2f
-        jr m2_sh0
+        jp m2_sh0
 
 m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD from m2_lcl; v9b_lopen's steps)
         ld hl,M2X_LCKP          ; the new life's first picture's counts kept
@@ -1538,7 +1833,14 @@ m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD
         ld c,2                  ; any cell not in the table
         ld hl,M2X_UMAP
         call m2f
+        call m2_van             ; (m2dth) the van's wheel frame 1 names back (m2_lcl's m2_dclr), then C before D's
+        call z,m2_vgrs          ; names (they cover the van's rows 46-54), the display still off
+        ld hl,M2_C              ; C for this camera
+        call m2_comp
+        xor a
+        ld (M2V_CRDY),a
         call m2_dblk            ; D black, every sprite hidden
+        call m2_kblk            ; (m2dth) the pen's entry black (the V9990's interrupts off: no band rewrites it)
         ld c,082h               ; the display on: D's black
         ld hl,M2X_R8
         call m2f
@@ -1549,10 +1851,6 @@ m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD
         out (V9_REG),a
         ld (v9_r15),a
         ei
-        ld hl,M2_C              ; C for this camera
-        call m2_comp
-        xor a
-        ld (M2V_CRDY),a
         ld hl,M2X_MPREP
         call m2f
         ld hl,M2X_MSAT          ; the table on the masked cells (blank)
@@ -1603,27 +1901,18 @@ m2s1:   ld c,2
         jr z,m2s2
         ld hl,M2X_INVAL         ; (a new life's: its masked cells out of the cache)
         call m2f
-m2s2:   ld hl,M2X_FRAME
+m2s2:   ld a,(V9_VBL)           ; (m2dth) the switch at the next VI: vo_t this frame's (the last phase and a new life's
+        ld (M2V_T),a            ; masked cells can take past a frame, and vo_frame returns at once on a stale vo_t)
+        ld hl,M2X_FRAME
         call m2f
         di
         call m2_rap
+        call m2_krst            ; (m2dth) the pen's entry the scene's again
         ld a,15                 ; the play's backdrop (entry 0: black) with its view (m2_lcl's 5 and m2_rnd's 0 before)
         out (V9_SEL),a
         xor a
         out (V9_REG),a
         ld (v9_r15),a
-        xor a                   ; the table (SATBUF: the picture's, 500 bytes) at 3FE00h
-        out (V9_SEL),a
-        out (V9_REG),a
-        ld a,0FEh
-        out (V9_REG),a
-        ld a,3
-        out (V9_REG),a
-        ld hl,SATBUF
-        ld bc,250*256+V9_VRAM
-        otir
-        ld b,250
-        otir
         ld a,9                  ; IEV and IEH (no flag cleared: v9b_open's)
         out (V9_SEL),a
         ld a,3
@@ -1633,8 +1922,15 @@ m2s2:   ld hl,M2X_FRAME
         ld (COLQ),a
         ld a,082h
         ld (v9_r8),a
-        ei
-        call m2_dclv            ; D's names off at once, the rows this view shows first (layer A on it since this blank)
+        call m2_dclv            ; D's names off at once, the rows this view shows first (layer A on it since this blank;
+        ld a,3                  ; m2dth: its first rows with the interrupts still off, then on)
+        ld de,0FE00h            ; (m2dth) then the table (SATBUF: the picture's, 500 bytes) at 3FE00h, the interrupts on
+        call m2_wadr            ; (vo_msat's way). Test ROM 47 sent it first (some 2.3 ms with the interrupts off): with
+        ld hl,SATBUF            ; an interrupt after it, the first rows were named past the beam (a row of D at the view's
+        ld bc,250*256+V9_VRAM   ; top for a frame); the masked cells' table shows the same sprites (whole copies, the
+        otir                    ; opening's last phase), so the table's switch in the display shows the same picture
+        ld b,250
+        otir
         ld c,3
         ld hl,M2X_WAIT
         call m2f

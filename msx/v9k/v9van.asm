@@ -923,6 +923,12 @@ VV_NBR:  equ 29                 ; layer B's rows of map 2's patterns (913 the la
         if (V9_CVY & 7) | (VV_PB+VV_NP > 8192) | (VV_NROW != 5) | ((VV_PB+32*VV_NROW-1)/32*8 >= 2032) | (SATBUF & 255)
         error "msx/v9k/v9van.asm: the van's patterns off layer A's canvas lines, or its streams not five"
         endif
+        if (VV_REC != tc_slot+M2_VREC) | (VV_R1 != M2_VVR1) | (VV_W != M2_VVW) | (VV_H != M2_VVH) | (VV_G1 != M2_VVG1) | (VV_PB != M2_VVPB) | (scn_ptr != M2_SCNP) | (scn_pend != M2_SCNP-1)
+        error "msx/v9k/v9van.asm: Way A's record, frame 1 grid or scn_ptr off msx/v9k/v9ram.inc's M2_VV* (FAR34's shutters, m2dth)"
+        endif
+        if (VV_PH != tc_slot+M2_VREC+M2_VPH) | (VV_K != tc_slot+M2_VREC+M2_VK) | (VV_R0 != tc_slot+M2_VREC+M2_VR0) | (VV_NC != tc_slot+M2_VREC+M2_VR0+1) | (VV_DH != tc_slot+M2_VREC+M2_VDH) | (VV_DS != tc_slot+M2_VREC+M2_VDH+1) | (VV_RGBR != tc_slot+M2_VREC+35) | (M2_VMK >= 35) | (VV_BN+1 >= tc_slot+M2_VREC+M2_VSV)
+        error "msx/v9k/v9van.asm: Way A's fields off msx/v9k/v9ram.inc's M2_VV*, or m2dth's kept bytes (+22 to +29) not free"
+        endif
 
 vv_hook:                        ; (m4_chk's first: C, DE kept)
         push bc
