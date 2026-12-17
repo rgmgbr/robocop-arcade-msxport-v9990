@@ -6,7 +6,7 @@
 # cr2_seq (dth_lane.tcl sources it when ::dth_probe is set).
 set ::dp_sites {}
 foreach {f b names} [list $::v46_n.far30.labels 56 {v9b_lclose vcl2 vcl_fw vo_bnam vo_ra0 vo_msat vcl4 vcl7 v9b_lopen vo_sh0 vo_shs vo9} \
-        $::v46_n.far34.labels 60 {m2_dshow m2_rad m2_dnam m2_dclr m2_lcl m2_rows m2_lopen m2_open m2_sh0 m2_rap m2_dclv m2_drz m2_eclose}] {
+        $::v46_n.far34.labels 60 {m2_dshow m2_rad m2_dnam m2_dclr m2_lcl m2_rows m2_lopen m2_open m2_sh0 m2_rap m2_dclv m2_drz m2_drzd m2_eclose m2_chase}] {
     set h [open $f]
     set t [read $h]
     close $h
@@ -27,6 +27,7 @@ proc dp_hit {n} {
     set x ""
     if {$n eq "m2_drz" || $n eq "m2_drzd"} { set x " [reg C] [reg iff]" }
     if {$n eq "m2dn1"} { set x " [reg B] [reg iff]" }
+    if {$n eq "m2_rap" || $n eq "m2_chase"} { set x " nyreg [expr {[peek 0x17A7] + 256 * [peek 0x17A8]}]" }
     if {$n eq "vcl_fw" && [info exists ::dp_vot]} { set x " vo_t [peek [lindex $::dp_vot 0]] vbl [peek [lindex $::dp_vot 1]]" }
     dp_put "S $n [format %.6f [machine_info time]]$x"
 }
