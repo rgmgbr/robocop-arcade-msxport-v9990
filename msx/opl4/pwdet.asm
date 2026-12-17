@@ -25,6 +25,7 @@
 ; - The black box (test builds, V9_TESTID nonzero): msx/ram.inc pw_bk, pw_sec; msx/v9k/v9hud.asm hud_pw shows it.
 ; - (MN1) The V9990 edition's test builds: the OPL4 monitor on the turbo R's own screen (msx/opl4/pwmon.asm): x_pw_tick
 ;   runs every opl_tick there (mn_tick first, the watch only when armed), x_pw_det's end writes its INIT line.
+;   (m2rel) The edition's release too calls x_pw_tick every opl_tick (the sound bank's room): it returns while pw_wt is 0.
 
 PD_N:    equ OPLR               ; x_pw_det's scratch in the player's state (snd_init zeroed it; oi_ram's later): the
 PD_MAX:  equ OPLR+1             ;   attempts, their bound,
@@ -256,10 +257,12 @@ pwp_r:  ld de,0460h
         ei
         ret
 
-x_pw_tick:                      ; (opl_tick, pw_wt nonzero; MN1: every opl_tick in the V9990 edition's test builds) the watch
+x_pw_tick:                      ; (opl_tick, pw_wt nonzero; MN1, m2rel: every opl_tick in the V9990 edition) the watch
         if V9K * V9_TESTID
         call mn_tick            ; (MN1) the monitor (msx/opl4/pwmon.asm), then the watch only when armed
-        ld a,(pw_wt)
+        endif
+        if V9K                  ; (m2rel) every opl_tick in the V9990 edition's release too (msx/opl4/player.asm: the
+        ld a,(pw_wt)            ;   sound bank's room): the watch only when armed
         or a
         ret z
         endif

@@ -90,7 +90,11 @@ iv38:
         out (VDP_CTRL),a
         ld a,080h+18
         out (VDP_CTRL),a
-        if TAG
+TGB_IV:    equ 25               ; (m2rel) the test build's block below; a release keeps its room, as msx/input.asm,
+        if TAG                  ;   enemies.asm and hud.asm keep their test blocks' (TGB_*): the fixed code's layout is the
+                                ;   test ROMs' in every build (the other assemblies read its labels: msx/far6.asm's w1_img
+                                ;   and tgi_img fill robo_sprites' room from 5800h to rs_s8, 1 byte left)
+iv_tg:
         ld a,(hud_diag)         ; (a test build's key 9: the strip's R#18 the play field's, no change at the
         or a                    ; split; key 0: 0 again)
         jr z,iv_d0
@@ -102,6 +106,12 @@ iv_d0:
         jr nz,iv_spr
         ld (split_list),a
         ld (split_list+2),a
+        if $-iv_tg-TGB_IV
+        error "msx/isr.asm: the test build's block is not TGB_IV bytes (a release's room for it)"
+        endif
+        else
+        jr iv_spr               ; (m2rel) a release: the block's room, skipped
+        ds TGB_IV-2
         endif
 iv_spr:
         ld a,028h

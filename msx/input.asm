@@ -2,6 +2,8 @@
 
 ; --- inputs: joystick 1 or the keyboard (cursor keys, SPACE attacks, M jumps); joystick button A
 ; attacks, B jumps. As read_inputs ($18A2): joy_new = newly pressed, attack held 48 ticks repeats.
+TGB_LK:    equ 16               ; (m2rel) lab_keys's bytes and read_input's call of it: a release keeps their room
+TGB_RI:    equ 3                ;   (msx/isr.asm TGB_IV: the fixed code's layout is the test ROMs' in every build)
         if TAG + CHEAT
 lab_keys:                       ; (FIX28b, the fixed code's room) a test build's keys 9, 0, 1-3 and 6-8 (TAG:
         ld a,(sh_a)             ; msx/far19.asm x_grade_keys, input.asm's grade_keys until FIX28b, moved
@@ -20,11 +22,21 @@ lab_keys:                       ; (FIX28b, the fixed code's room) a test build's
         endif
         pop af
         jp mapa
+        if $-lab_keys-TGB_LK
+        error "msx/input.asm: lab_keys is not TGB_LK bytes (a release's room for it)"
+        endif
+        else
+        ds TGB_LK               ; (m2rel) a release: lab_keys's room (never run: nothing calls it)
         endif
 
 read_input:
         if TAG + CHEAT
         call lab_keys
+        if $-read_input-TGB_RI
+        error "msx/input.asm: read_input's call of lab_keys is not TGB_RI bytes"
+        endif
+        else
+        ds TGB_RI               ; (m2rel) a release: the call's room, NOPs
         endif
         ld a,15                 ; joystick 1 straight from the PSG (the VBL's music writes the PSG: the
         di                      ; BIOS's GTSTCK and GTTRIG select a register with interrupts on); the
