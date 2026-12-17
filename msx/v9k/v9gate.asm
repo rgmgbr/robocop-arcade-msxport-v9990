@@ -2138,7 +2138,14 @@ M2_G2:    equ 735               ; the lower street's
 G2_PAT:   equ 30                ; (m2tg) the decisions a head is refused on its reserve before its pictures alone count
 G2_MW:    equ 2                 ; (m2tg) the street's queue's margin (map 1's 6 with the picture's RoboCop; 1 let lines reach 19-20)
 G2_MO:    equ 1                 ; (m2tg) the other queues' (map 1's 3)
-G2_PS:    equ 0                 ; (m2s16) 1: the van's passengers (records 70-77) wait for room as every head (g2_psy)
+G2_PS:    equ 2                 ; (m2s16) 1: the van's passengers (records 70-77) wait for room as every head (g2_psy)
+                                ; (m2van) 2: they wait for room on their own lines (g2_kid): their pictures in their
+                                ; way out, fall and landing (g2c_pdoor), RoboCop and his shots by their room (crob,
+                                ; cs0/cs1) as for every head, the rest as the last picture drew it (the van's riders,
+                                ; gunman and smoke counted once: its room M2_VAN not added); never dropped (msx/van.asm
+                                ; vn_unload waits for the eighth); G2_PSW refused decisions at most (the deadlock guard)
+G2_PSM:   equ 0                 ; (m2van) the passengers' margin (every line within 16 less it)
+G2_PSW:   equ 200               ; (m2van) the refused decisions (pictures) after which a passenger comes (the guard)
 G2_GROW:  equ 0                 ; (m2tg2) 1: every live character counted by its room now (g2_cid, g2_live): KRGF 7 -> 0 over
                                 ; 16, but 11-14 records never came on CLR, margins 2/1, 1/0 or 0/0 (docs/V9990_PLAN.md
                                 ; M2TG2). Off: KRGF's 17th sprites are a solid's (C980h), the characters' 13 a line fit
@@ -2233,12 +2240,16 @@ g2g1b:  rla
         ld a,(hl)               ; its head's record (bit 7: a replacement)
         pop hl
         and 07Fh
-        if G2_PS
+        if G2_PS == 1
         cp 70                   ; (m2s16) a passenger (records 70-77): its room counted as every head's, from its place
         jr nc,g2g_ps            ; (g2_psy), and never dropped (the van's end waits for the eighth: msx/van.asm vn_unload)
         endif
         cp 68                   ; (the van's children: never held; m2s16: its riders, records 68-69)
+        if G2_PS == 2
+        jp nc,g2_kid            ; (m2van) the passengers (70-77) wait for room on their own lines
+        else
         jp nc,gg_yes
+        endif
         ld b,a
         ld a,(ED_PH)            ; (D1's end rule) from the van's energy 0 on: dropped from its queue, it never comes
         cp 3
@@ -2248,7 +2259,7 @@ g2g1b:  rla
         ld a,(G2_VNHP)
         or a
         jp z,g2_drop
-        if G2_PS
+        if G2_PS == 1
         jr g2g2
 g2g_ps: ld b,a
         endif
@@ -2280,7 +2291,7 @@ g2g3:   ld a,b
         ld c,(ix+12)
         ld e,(ix+8)
         ld d,(ix+9)
-        if G2_PS
+        if G2_PS == 1
         call g2_psy
         endif
         ld h,0
@@ -2289,7 +2300,7 @@ g2g3:   ld a,b
 g2hp:   call g2_elist           ; its type's pictures (g2_etab)
         ld e,(ix+8)
         ld d,(ix+9)
-        if G2_PS
+        if G2_PS == 1
         call g2_psy
         endif
 g2hq:   jp z,gg_yes             ; (none listed)
@@ -2373,6 +2384,97 @@ g2_drop:                        ; HL -> the queue: its head taken out (msx/enemi
 g2_dr:  or a                    ; (the checks' label: C = the queue, NC)
         ret
 
+        if G2_PS == 2
+; (m2van) a passenger at the street queue's head (records 70-77; HL -> the queue, the queue's BC on the stack: g2_go's).
+; It waits until every line of its own lines stays within 16 less G2_PSM with RoboCop and his shots by their room and
+; everything else as the last picture drew it, one decision a picture (g_ref), G2_PSW refused decisions at most.
+g2_kid: cp 70
+        jp c,gg_yes             ; (the riders, records 68-69: never held)
+        ld b,a
+        pop de                  ; refused already in this picture: it waits (g2g2's rule)
+        push de
+        ld a,(g_ref)
+        and d
+        jr z,gk1
+        pop bc
+        xor a
+        ret
+gk1:    ld a,b
+        call sp_rec             ; IX -> its record
+        ld a,(ix+0)
+        ld (g_ty),a
+        ld a,(g_q)              ; the deadlock guard: G2_PSW refused decisions
+        call g_wptr
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,G2_PSW-1
+        or a
+        sbc hl,de
+        jp c,gg_yes
+        ld hl,g2c_pdoor         ; its own lines from its door's y (g2_psy: the van's ground + its record's y)
+        ld e,(ix+8)
+        ld d,(ix+9)
+        call g2_psy
+        ld (g_cl),hl
+        ld (g_cy),de
+        call g2_cspan
+        jp c,gg_yes             ; (none on the window's lines)
+gk_p1:  ld a,(g_top)            ; a pass: from g_top, 128 lines at most
+        ld b,a
+        ld a,(g_s1)
+        sub b
+        cp 129
+        jr c,gk_p2
+        ld a,128
+gk_p2:  ld (g_n),a
+        ld b,a
+        ld hl,GWORK
+        xor a
+gk_p3:  ld (hl),a
+        inc l
+        djnz gk_p3
+        ld hl,(g_cl)            ; its lines
+        ld de,(g_cy)
+        call g2_add
+        call g_lines            ; + the last picture's counts (the van's parts, the bullets, the street as drawn)
+        call g2_shs             ; - RoboCop and his shots in it, + their room from his y (as for every head)
+        ld de,(ry)
+        ld hl,g2c_crob
+        call g2_add
+        call g2_wp
+        ld hl,g2c_cs0
+        jr z,gk_p4
+        ld hl,g2c_cs1
+gk_p4:  ld de,(ry)
+        call g2_add
+        ld c,17-G2_PSM          ; every line within 16 less G2_PSM
+        call gov0
+        jp c,gg_no
+        ld a,(g_n)              ; the next pass
+        ld b,a
+        ld a,(g_top)
+        add a,b
+        ld (g_top),a
+        ld b,a
+        ld a,(g_s1)
+        cp b
+        jp z,g2_yes
+        jr nc,gk_p1
+        jp g2_yes
+g2c_pdoor:                      ; (m2van) a passenger's own sprites by line in its first 26 ticks (its way out at y 711,
+        db 5                    ; its fall, its landing at 735), from its door's y: the most of each line over the eight
+        dw -74                  ; passengers ($01, $09, $1D) of CLR, CLS and CLK on run r0 (W/m2van_runs/r0;
+        db 0,2                  ; tools/v9k/m2van/m2van_penv.py): 2 on y-74..y-47, 3 on y-46..y+8, 2 on y+9..y+24, 1 on y+25..y+34
+        dw -46
+        db 0,1
+        dw 9
+        db 0,0FFh
+        dw 25
+        db 0,0FFh
+        dw 35
+        db 0,0FFh
+        endif
         if G2_PS
 g2_psy:                         ; (m2s16) IX -> a record, DE = its y: a passenger's (records 70-77 at 8000h + 17 n:
         push af                 ; msx/enemies.asm sp_rec) the van's ground's (735) + its own, as msx/enemies.asm vb_spawn
