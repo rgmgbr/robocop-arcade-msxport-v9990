@@ -2138,6 +2138,7 @@ M2_G2:    equ 735               ; the lower street's
 G2_PAT:   equ 30                ; (m2tg) the decisions a head is refused on its reserve before its pictures alone count
 G2_MW:    equ 2                 ; (m2tg) the street's queue's margin (map 1's 6 with the picture's RoboCop; 1 let lines reach 19-20)
 G2_MO:    equ 1                 ; (m2tg) the other queues' (map 1's 3)
+G2_PS:    equ 0                 ; (m2s16) 1: the van's passengers (records 70-77) wait for room as every head (g2_psy)
 G2_GROW:  equ 0                 ; (m2tg2) 1: every live character counted by its room now (g2_cid, g2_live): KRGF 7 -> 0 over
                                 ; 16, but 11-14 records never came on CLR, margins 2/1, 1/0 or 0/0 (docs/V9990_PLAN.md
                                 ; M2TG2). Off: KRGF's 17th sprites are a solid's (C980h), the characters' 13 a line fit
@@ -2232,7 +2233,11 @@ g2g1b:  rla
         ld a,(hl)               ; its head's record (bit 7: a replacement)
         pop hl
         and 07Fh
-        cp 68                   ; (the van's children: never held)
+        if G2_PS
+        cp 70                   ; (m2s16) a passenger (records 70-77): its room counted as every head's, from its place
+        jr nc,g2g_ps            ; (g2_psy), and never dropped (the van's end waits for the eighth: msx/van.asm vn_unload)
+        endif
+        cp 68                   ; (the van's children: never held; m2s16: its riders, records 68-69)
         jp nc,gg_yes
         ld b,a
         ld a,(ED_PH)            ; (D1's end rule) from the van's energy 0 on: dropped from its queue, it never comes
@@ -2243,6 +2248,10 @@ g2g1b:  rla
         ld a,(G2_VNHP)
         or a
         jp z,g2_drop
+        if G2_PS
+        jr g2g2
+g2g_ps: ld b,a
+        endif
 g2g2:   pop de                  ; refused already in this picture (one decision a queue a picture; one entry a picture,
         push de                 ; g2_yes): it waits, no wait counted (the van's children above never refused)
         ld a,(g_ref)
@@ -2271,12 +2280,18 @@ g2g3:   ld a,b
         ld c,(ix+12)
         ld e,(ix+8)
         ld d,(ix+9)
+        if G2_PS
+        call g2_psy
+        endif
         ld h,0
         call g2_ccls
         jr g2hq
 g2hp:   call g2_elist           ; its type's pictures (g2_etab)
         ld e,(ix+8)
         ld d,(ix+9)
+        if G2_PS
+        call g2_psy
+        endif
 g2hq:   jp z,gg_yes             ; (none listed)
         ld (g_cl),hl
         ld (g_cy),de
@@ -2358,6 +2373,30 @@ g2_drop:                        ; HL -> the queue: its head taken out (msx/enemi
 g2_dr:  or a                    ; (the checks' label: C = the queue, NC)
         ret
 
+        if G2_PS
+g2_psy:                         ; (m2s16) IX -> a record, DE = its y: a passenger's (records 70-77 at 8000h + 17 n:
+        push af                 ; msx/enemies.asm sp_rec) the van's ground's (735) + its own, as msx/enemies.asm vb_spawn
+        push hl                 ; places it; AF, BC, HL kept
+        push de
+        push ix
+        pop hl
+        ld de,-(08000h+17*70)
+        add hl,de
+        pop de
+        jr nc,gps9
+        ld a,h
+        or a
+        jr nz,gps9
+        ld a,l
+        cp 17*8
+        jr nc,gps9
+        ld hl,735
+        add hl,de
+        ex de,hl
+gps9:   pop hl
+        pop af
+        ret
+        endif
 g2_ccls:                        ; g_ccls on map 2's table (g2_ctab): A = a type, B = its variant, C = its gun (+$1E), DE =
         push af                 ; its world y, H = its death flag: HL -> its reserve, NZ (Z: none). DE, BC kept
         ld a,h
@@ -2774,3 +2813,235 @@ g2l_l:  ld h,b
         ld l,c
         jp g2_add               ; + where it lands
         endif
+
+; --- (m2s16, 2026-12-17) map 2's solids by the props rule (c) (the user's "C e b", 2026-12-01: any prop but a still one
+; whose colours hold in the scene's shared layer-A bank is left out whole, with hysteresis so that nothing blinks; the
+; characters never give way to a prop: CR3's "props 0 for the characters"). Map 2's solids (msx/solids.asm: the crates,
+; drums, pickups and bars, their ITEM markers, the flying drum) are sprites drawn after every character (FAR33's ds_sol,
+; list 1, behind them: m2tf's order), so their entries are the table's last when FAR33 calls s16_sol after each one
+; (msx/v9k/v9draw.asm dso_all, ds_df). A solid whose entries put a window line over 16 is taken out of the table whole:
+; its entries off (nsat at its first), LINECNT less them, its marks off (nobj). One taken out stays out until its lines
+; have had room S16_HOLD pictures in a row (map 1's props' rule: msx/v9k/v9ovf.asm hy_back), then it comes back; a
+; picture without room on its lines starts its count again. A solid not drawn in the last picture (off the window, gone,
+; a pickup's blink) starts in, and every state is in until map 2's first solids tick (m3_tkf 0: x_rs_clr zeroes it
+; before every map 2, a new life's restart too). Map 1 never runs it: ds_sol is map 2's (d3_scl2, through page 0's
+; sat_close2, the site mp_scl's map 2 value). Its RAM: S16_T (msx/v9k/v9ram.inc), map 2's in scn_tab's room.
+        if $ > S16_SOL
+        error "msx/v9k/v9gate.asm: the gate's code reaches s16_sol's place (msx/v9k/v9ram.inc S16_SOL)"
+        endif
+        if (S16_END > M2S_K) | (S16_N != SD_CAP+1) | ((S16_T & 0FF00h) != ((S16_END-1) & 0FF00h)) | (LINECNT & 255) | (SATBUF & 255)
+        error "msx/v9k/v9gate.asm: S16_T's tables past M2S_K, across a page, or not a state a solid and the flying drum"
+        endif
+        ds S16_SOL-$, 0
+s16_sol:                        ; (FAR33, through fx_far) E = the solid's first entry (nsat before it was drawn), C = its
+        ld a,(m3_tkf)           ; index (0 .. S16_N - 1); IX kept
+        or a
+        jr nz,s16_1
+        ld hl,S16_T             ; (map 2's first solids tick not run yet: every state in)
+        ld b,2*S16_N
+s16_0:  ld (hl),a
+        inc hl
+        djnz s16_0
+s16_1:  ld a,(nsat)
+        sub e
+        ret z                   ; (none drawn: its state as it was)
+        ret c
+        ld b,a                  ; B = its entries
+        ld a,c
+        cp S16_N
+        ret nc
+        ld hl,S16_P             ; its last picture: not the last one, it starts in
+        call s16_hl
+        ld a,(v9_npic)
+        ld d,(hl)
+        ld (hl),a
+        dec a
+        sub d
+        ld d,a                  ; D = 0: drawn in the last picture
+        ld hl,S16_T
+        call s16_hl
+        ld a,d
+        or a
+        jr z,s16_2
+        ld (hl),0
+s16_2:  push hl
+        push bc
+        push de
+        call s16_ent            ; HL -> its first entry
+        ld d,0                  ; D = the most count on its lines
+s16_m1: push bc
+        push hl
+        ld a,(hl)
+        call s16_span
+        ld b,a
+s16_m2: ld a,(hl)
+        cp d
+        jr c,s16_m3
+        ld d,a
+s16_m3: inc l
+        djnz s16_m2
+        pop hl
+        ld bc,4
+        add hl,bc
+        pop bc
+        djnz s16_m1
+        ld a,d
+        pop de
+        pop bc
+        pop hl                  ; HL -> its state
+        cp 17
+        jr nc,s16_ov            ; a line of its over 16
+        bit 7,(hl)
+        ret z                   ; in, with room: drawn
+        inc (hl)                ; out: one more picture with room in a row
+        ld a,(hl)
+        and 7Fh
+        cp S16_HOLD
+        jr c,s16_out
+        ld (hl),0               ; back in the table, drawn from this picture
+s16_bk: ld hl,(s16_nbk)         ; (the checks' label: a return)
+        inc hl
+        ld (s16_nbk),hl
+        ret
+s16_ov: bit 7,(hl)              ; out, no picture with room yet
+        ld (hl),80h
+        jr nz,s16_out
+        ld hl,(s16_nlv)
+        inc hl
+        ld (s16_nlv),hl
+s16_lv:                         ; (the checks' label: a leave)
+s16_out:                        ; its entries off the table: LINECNT less them, nsat at its first, its marks off
+        ld a,e
+        ld (nsat),a
+        call s16_ent
+s16_o1: push bc
+        push hl
+        ld a,(hl)
+        call s16_span
+        ld b,a
+s16_o2: dec (hl)
+        inc l
+        djnz s16_o2
+        pop hl
+        ld bc,4
+        add hl,bc
+        pop bc
+        djnz s16_o1
+        ld a,(nobj)             ; the objects marked from its first entry on (msx/v9k/v9ovf.asm om_mark), unless too many
+        cp OB_MAX+1
+        ret nc
+s16_o3: or a
+        ret z
+        dec a
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld bc,OBJT
+        add hl,bc
+        ld b,a
+        ld a,(hl)
+        cp e
+        ret c
+        ld a,b
+        ld (nobj),a
+        jr s16_o3
+s16_hl: ld a,l                  ; HL += C
+        add a,c
+        ld l,a
+        ret nc
+        inc h
+        ret
+s16_ent:                        ; E = an entry: HL -> its bytes in SATBUF (BC, DE kept)
+        ld l,e
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,SATBUF/256
+        ld h,a
+        ret
+s16_span:                       ; A = an entry's byte 0 (its y - 1): HL -> its first line's count, A = its lines, as
+        inc a                   ; msx/v9k/v9r.asm put_raw counts them (y -15 to 211; lines 0-211)
+        cp 0F1h
+        jr c,s16s1
+        add a,16                ; (y -15 to -1: lines 0 to y + 15)
+        ld hl,LINECNT
+        ret
+s16s1:  ld l,a
+        ld h,LINECNT/256
+        cp 212-15
+        ld a,16
+        ret c
+        ld a,l                  ; (y 197 to 211: to line 211)
+        neg
+        add a,212
+        ret
+
+; --- (m2s16) sq_head on the V9990 edition (msx/ram2.asm x_sqh2, through fx_far; msx/enemies.asm sq_bike: the bike's
+; record, $05, on a gated map with the street's queue full, v9g_bike's NC; any bike on the others). msx/bike.asm
+; x_sq_head's rule put the bike alone in the queue and dropped every walker waiting there: main's quiet courses (QUI,
+; QUS) lost records 46-62 so at tick 951, eight walkers, and m2s16's first build its clear courses' records 41-58 at 1177.
+; Now, on a gated map with a place apart (sp_ap, K4k's), the queue's newest walker waits apart and the bike goes at the
+; queue's head with the others kept behind it (v9g_bike); the one apart joins as the queue has room, lowest index first
+; (g_join). Map 1, not a gated map, no place apart (8 queued and SP_APN apart), or a replacement's entry (bit 7):
+; x_sq_head's rule (map 1's queue was never full at its bike in the checks' courses: tools/v9k/m2s16/lane_m1.tcl).
+        if $ > g_bkff
+        error "msx/v9k/v9gate.asm: s16_sol reaches g_bkf's place (msx/equ.inc g_bkff)"
+        endif
+        ds g_bkff-$, 0
+g_bkf:  ld a,(st_map)           ; map 1 keeps x_sq_head's rule (gbk_old, its copy): closed as test ROM 44 has it, it
+        dec a                   ; changes only from ED-209's death on (the user, 2026-12-12; the main thread, at m2s16's
+        jr z,gbk_old            ; merge)
+        ld a,(g_on)
+        or a
+        jr z,gbk_old
+        ld hl,sp_q
+        ld a,(hl)
+        cp SP_WAIT
+        jr c,gbk_old            ; (room: v9g_bike took it; never here)
+        ld de,sp_ap
+        ld b,SP_APN
+gbk1:   ld a,(de)
+        or a
+        jr z,gbk2
+        inc de
+        djnz gbk1
+        jr gbk_old
+gbk2:   inc hl                  ; DE -> a place apart; HL -> the queue's head index
+        ld a,(hl)
+        dec a                   ; its newest: (head + SP_WAIT - 1) mod SP_WAIT, the queue full
+        and SP_WAIT-1
+        inc hl
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld a,(hl)
+        cp 80h
+        jr nc,gbk_old
+        inc a                   ; apart, as v9g_full keeps them (its index + 1)
+        ld (de),a
+        ld hl,sp_q
+        dec (hl)
+        jp v9g_bike             ; the bike at the head, the others behind it (CY)
+gbk_old:                        ; (msx/bike.asm x_sq_head's rule, as it was there)
+        ld hl,sp_q
+        ld (hl),1
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld e,a
+        ld d,0
+        add hl,de
+        ld a,(sp_idx)
+        dec a
+        ld (hl),a
+        ld a,e
+        ld c,0
+        call spc_of
+        ld de,(cam_x)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ret

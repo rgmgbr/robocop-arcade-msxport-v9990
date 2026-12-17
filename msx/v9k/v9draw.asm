@@ -1737,7 +1737,14 @@ ds_df:  ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         and 1
         add a,00Eh
         ld c,0FEh               ; (m2j4) not a solid's index: never in the flash (dso_ent)
-        jr dso_rec
+        ld hl,nsat              ; (m2s16) its first entry
+        ld b,(hl)
+        push bc
+        call dso_rec
+        pop bc
+        ld a,b
+        ld c,S16_DF
+        jr ds16
 
 dso_all:                        ; HL = dso_bar or dso_one: called for each object (IX -> it, C its index)
         ld a,(cr_jk+1)
@@ -1748,7 +1755,13 @@ dso_all:                        ; HL = dso_bar or dso_one: called for each objec
         ld ix,PAL_RAM+SDR_OBJ
 dso1:   push hl
         push bc
+        ld a,(nsat)             ; (m2s16) its first entry
+        push af
         call dso_jhl
+        pop af
+        pop bc
+        push bc
+        call ds16
         pop bc
         pop hl
         ld de,SO_LEN
@@ -1758,6 +1771,13 @@ dso1:   push hl
         ret
 dso_jhl:
         jp (hl)
+ds16:   ld e,a                  ; (m2s16) A = a solid's first entry, C = its index: the props rule (c) on it, whole, with
+        ld hl,S16_SOL           ; its hysteresis (msx/v9k/v9gate.asm s16_sol, FAR24; IX kept)
+        ld a,FAR24_BANK
+        jp fx_far
+        if S16_HOLD != HY_HOLD
+        error "msx/v9k/v9draw.asm: S16_HOLD (msx/v9k/v9ram.inc) is not map 1's props' HY_HOLD"
+        endif
 
 dso_bar:                        ; IX -> a bar, C its index: $11 in its frame (its state 1-6)
         ld a,(ix+SO_KIND)
