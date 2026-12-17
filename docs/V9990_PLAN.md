@@ -8916,3 +8916,94 @@ sheets: build/archive/m2dth/m2dth.md.
   frame later at map 1's end).
 
 **Not done:** MAME (the arcade's closing and opening on black is the user's report); the sound; real hardware.
+
+## M2DTH2 (2026-12-17): the shutters' black over the street's darkest brown, and the last late rows at an opening's end; no test ROM
+
+Branch m2dth2 from main's 52fdc13 (`make rom TAG=44` 17b2273474cbceed87b55f0ac75474f2d5ae700db2de7e975ceec50c0d7e37ed, its
+D4 twin 1af8bdf3438a41d8d14f8b1d9ad65f370547976be42804edc9a4061f70a4b041: the base). Two items M2DTH left: (b) the street's
+darkest brown (pen 5, (3, 2, 0)) shows black while the window moves (READY? at round 2's start, a street death's closing,
+display-off frames and opening), because the cover is pen 5 and its entry is black then; (a) fault 4's last case, rows of
+D still on the play's view at an opening's end. The user's words that still hold: "o fechamento e abertura da janela
+sempre deve ter o fundo preto como no arcade"; zero glitches. The code: msx/v9k/v9text.asm (FAR34, map 2 only). Courses:
+M2DTH's tools/v9k/m2dth/dth_lane.tcl (DGO and DGS by play; DST, DSTS a street death from D4's start; DVN, DVNS a death in
+the van's fight with the van on; DVAN, DVANS a death 250 ticks into the van's phase), fresh FS-A1GT and FS-A1ST with the
+gfx9000 and the MoonSound, random power-on RAM, every frame of each event dumped; the base's lane b0, the final build's
+a4 (m2dth2_runs; a1-a3 the tries). Report and sheets: build/archive/m2dth2/m2dth2.md.
+
+**Verified (V):**
+- **V [M2DTH2] (b), the price measured (b0):** DGO's second street death (159.82-163.26 s, dthdiff.py --brown): pen 5's
+  colour is 3.2 % of the picture before the closing and 3.3 % after the opening, 0.0 % from the closing's first frame to
+  the switch back. Counted from the views' names (tools/v9k/m2dth2/dthpens.py, one frame of each shutter: the 60th of
+  each death's series, the 100th of round 2's opening): at the display-off frames of DGO's second and third deaths the
+  scene has 1,859 and 1,147 pen-5 pixels (3.4 and 2.1 % of the picture), all layer B's (layer A empty there); round 2's
+  opening, mid-shutter, 549 of layer B's beside the cover's 7,680. In the van's arena (DVAN) the cover is pen 10 (black
+  in scene 4's bands): pen 5 (6.0 %) keeps its colour there.
+- **V [M2DTH2] (b), no room in the palette:** at those six frames the sprites shown use banks 1, 2 and 3, and bank 0 too
+  at four (3 sprites at DGO's first death, DST's death and round 2's opening; 15 in the arena), so no bank is free to
+  give layer A (R#13 bits 1-0) and the cover. Bank 0's pens that neither layer shows in the
+  play's band (lines 32-182): DGO's first death 8 only, its second and third none (all 15 are layer B's), DST's death 2, 3,
+  8, 10, 13, 15, round 2's opening 2, 8, 10, 13, the arena 3, 9, 11-15. Entries 2, 8 and 10 are swapped in the top band
+  (8 is its black). So no pen of bank 0 is free at every street shutter: a cover entry of its own would change scene
+  pixels at some death.
+- **V [M2DTH2] (b): not changed** (no code). After: the same frames' brown and black shares as the base's, frame for frame.
+- **V [M2DTH2] (a), the base (b0; tools/v9k/m2dth2/dthchase.py: every D row against the beam in both views, the fine
+  scroll counted, a row's writes done when the next row starts):** 16 opening ends, the switch 0.054-0.065 ms after the
+  VI; two with D's rows on the play's view: DGO 162.191 s (the GT, R0 36 fine 4: rows 43-46, 8, 8, 5 and 2 lines, after
+  m2_dclv's 7 rows with the interrupts off the pending interrupts ran for 4.45 ms) and DVNS 154.564 s (the ST, the van's
+  fight, R0 32 fine 7: row 54, 4 lines; the van's rows take 0.65 ms, and 3.8 ms of interrupts). The other 14 had 0.47-2.58
+  ms to spare. M2DTH's dthrows.py counted DVNS's as none: it takes row k of the run from line 8k, without the fine scroll
+  (the rows start 4-7 lines higher).
+- **V [M2DTH2] (a) fixed:** m2_chase runs in D's last frame (vo_phase's last vo_frame returns at its VI with no rows
+  copied in it: D whole on screen, the base's own wait for the switch) and zeroes the D rows the play's view shows first,
+  max(28, R0) to min(46, R0 + 27), each once D's view has shown its last line: from the picture's start (the turbo R's
+  timer E6h-E7h, 3.911 us a count, read right after P#5's VR is seen to fall), row 28 + k from 24 + 8k lines (16 lines to
+  spare), and no row started past 212 lines less 0.85 ms from the last timer read before a VR still 1, so none runs into
+  the next VI. m2_chv stamps the VI (the timer, then VR) before a new life's cells leave the cache (vo_inval, 2.2-3.4 ms
+  at the deaths): when that ends past VR's fall, the end comes from the stamp (3.2 ms sooner, fewer rows). VR 0 at the
+  stamp, or no fall within 3.9 ms: no chase (the base's way). m2_dclv skips the rows done and keeps its first 7 with the
+  interrupts off only when the chase did fewer than 10. After (a4, the same 16 opening ends): none ahead of the beam
+  (1.08 ms or more past each row's last line), none late (3.10 ms or more to spare), every row 28-54 zeroed once, the switch
+  0.054-0.067 ms after the VI (the base's). The chase did 11 rows on the streets (R0 36), 15 in the van's view (R0 32), 8
+  and 12 where vo_inval ended past VR's fall (DGO 162.191 s: then 4.8 ms of interrupts after m2_dclv's 7 rows, rows 52-54
+  with 3.1 ms to spare; DVN and DVNS 154.564 s: 4.0 and 3.2 ms).
+- **V [M2DTH2] the tries:** a1, the chase in one more frame: none ahead or late, but the switch 0.75-3.14 ms after the VI
+  and the events a frame later; a2, from the VI's stamp with its end 14.5 ms past it: none ahead or late, but where
+  vo_inval started it 2.2-3.4 ms late it ran into the next VI (with the V9958's interrupt there) and the switch came
+  0.73-2.95 ms after the VI (DVNS 154.567 s: 0.23 ms before the picture); a3, from VR's fall with its end 11.2 ms: the
+  switch at the base's time, DGO 162.191 s with 1.67 ms to spare; a4 (the end 12.65 ms): above.
+- **V [M2DTH2] the pictures, base (b0) against after (a4):** every dump of the 8 courses on its true raster, the switch
+  frames as the beam shows them (tools/v9k/m2dth2/dthcmp.py): 8,363 pairs, 7,886 equal (DGO, DGS, DST, DSTS, DVAN and
+  DVANS all, READY? and every death's closing, display-off frames and opening included). The 477 others are DVN's and
+  DVNS's after the van fight's opening end (from 0.45-0.47 s past the switch): the play there runs one frame sooner than
+  the base's (of the dth1 series' frames past the switch, DVN's 310: 168 equal, 109 equal to the base's next one, 33 at
+  another moment of the van and the shots; DVNS's 308: 162, 118 and 28); DVNS's STAGE CLEAR (m2_eclose) 32.8 ms sooner, DVN's at the
+  base's time. There m2_dclv's last row came 14.4 ms after the VI in the base, 10.9 ms after it in a4. dthdiff.py's SPIKE
+  flags only the switch frames' dumps in a4 (DVN 2458, DVNS 6222): taken at the VI before the switch, they show D's view
+  with the chased rows zeroed, which the display never shows (the switch comes 0.06 ms later, in the blank).
+- **V [M2DTH2] checks:** `make rom TAG=44` f5ec5cd6cde2707d1c1bfe9958a4f79c4a176a3e7eb1338067607e5f58e97b8b (its D4 twin
+  2122815e98e013ce132cdc294e4e68458caa527f4dd19c04499245851f824b86); `make test` passes (206 tests, 16 skipped);
+  `tools/ramlint.py --m6 --m7`: 0 new overlaps (204 and 206 known); zcost against zc_new29/game_v9k_test44 (main's
+  17b22734): bank 60 (FAR34) only, map 1's code 0 bytes. Map 1's by-tick checks (W/nb1_runs/lane_m1.tcl on this build's
+  prefix, run first in a fresh session; cmp_nb1.sh) give main's results: TLC 1453 ticks and 3041 frames equal, TLE's play
+  1 equal on its 2747 ticks, KRGF's k4f_log equal for 3340 lines, I and IS 0 logs differ.
+- **V [M2DTH2] tools:** tools/v9k/m2dth/dth_probe.tcl also logs m2_drzd and m2_chase (m2_rap and m2_chase with nyreg);
+  tools/v9k/m2dth2/dthchase.py (the rows against the beam), dthcmp.py (two runs frame against frame), dthshown.py (a
+  switch frame as the beam shows it, base and after), dthpens.py (each layer's pens, the sprites' banks), dwait.sh.
+
+**Inferred (I):**
+- **I [M2DTH2] (b), the way that keeps every pixel:** the backdrop. Under the cover both layers transparent, so R#15's
+  entry 0 (black on map 2) shows: D's cover in pen 0, and layer B frozen too into a copy of its own (E: its names in layer
+  B rows the play's view does not show, saved and put back; its scroll switched with A's), its cover in pen 0. Its costs:
+  E's patterns in VRAM (27 rows of 32 names, 27 KB; layer B's patterns use rows 0-28 and 32-60 of 240 on map 2: room
+  likely, not checked), the closing's copy of B and the opening's compose and row copies for B (a FAR34 twin of FAR30's
+  vo_phase: the shutters' VRAM work about doubled each frame), and the sprites: one set behind layer A (SAT bit 5) would
+  show on the backdrop under a transparent cover (how the shutters treat the sprites now: not checked). A step of its own.
+- **I [M2DTH2] (a), what is left:** the switch stays exposed, as the base's, to a run of interrupts across the VI; the chase
+  adds at most a row's rest to it (0.65 ms with the van's rows). Rows go late again only with a run of interrupts over
+  about 7 ms right after m2_dclv's rows (4.8 ms the longest seen). Views with R0 47-54: no chase (the base's way); map 2
+  shows R0 36 and 32. On a real V9990, VR falls at the picture's start (the datasheet: the borders are in VR); were it the
+  top border's start, 14 lines sooner, the 16 lines to spare would cover it.
+- **I [M2DTH2]** the van fight's play one frame sooner after its opening end: the base's first play frame there came one
+  VI later, its work after m2_dclv (14.4 ms) passing the next VI (that work not timed).
+
+**Not done:** (b)'s way; MAME (the arcade's closing and opening on black is the user's report); real hardware.
