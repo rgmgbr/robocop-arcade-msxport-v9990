@@ -627,6 +627,30 @@ M2_DROW:   equ 28               ; D's first name row (SCAY 224)
 M2_DEND:   equ M2_DPAT+27*32    ; (m2dth) past D's names (27 rows of 32)
 M2_DNK:    equ 6                ; (m2dth) the closing's first frame: D's first rows named with the interrupts off (m2_dnmk)
 M2_DK:     equ 7                ; (m2dth) the opening's end: the view's first D rows zeroed with the interrupts off (m2_dclv)
+; (m2dth2) m2_chase: a D row r (28 + k) is zeroed in D's last frame once the timer (E6h-E7h, 3.911 us a count) is
+; M2_CHT0 + M2_CHTK k past the picture's start, read just after P#5's VR (the vertical non-display period, the borders
+; included: the datasheet p. 76) is seen to fall: the row's 8 lines from line 8k and M2_CHM more, 1368 / 21477270 s a line
+; (16.286 counts; M2_CHTK a row over 8 of them, so the margin grows with k). No row is started past the end, M2_CHEA
+; past the last timer read before a VR still 1 (the next VI is 212 lines past the picture's start, so later than that
+; read by 212 lines or more): a van's row (0.65 ms) ends 0.2 ms or more before the VI, so the chase adds no more than a
+; row's rest to the switch's time whatever the interrupts do. When a new life's cells out of the cache (2-3.5 ms) end
+; past VR's fall, that read is m2_chv's stamp at the VI: the end 3.2 ms sooner, fewer rows (m2_dclv the rest). Its bytes
+; are the compose's (m2_comp's: not run from D's last frame to m2_dclv's end).
+M2_CHM:    equ 16               ; the margin past a row's last line, in lines
+M2_CHT0:   equ (8+M2_CHM)*16+(8+M2_CHM)*286/1000+1
+M2_CHTK:   equ 131
+m2_ch0:    equ M2V_CMP          ; word: the timer at D's last frame's VI (m2_chv's stamp), then the chase's end
+m2_cha:    equ M2V_CMP+2        ; VR at the stamp (m2_chv), then the first row m2_chase zeroes (m2_cha to m2_chn - 1
+m2_chn:    equ M2V_CMP+3        ;   done; m2_dclv skips them); the next one
+m2_chl:    equ M2V_CMP+4        ; the last one
+m2_cht:    equ M2V_CMP+5        ; word: the next one's time (the timer's count)
+M2_CHK:    equ 18               ; the last row m2_chase zeroes: 28 + M2_CHK (10.7 ms past the picture's start)
+M2_CHEA:   equ 212*16+212*286/1000-218          ; the end: 212 lines less 0.85 ms (a van's row and 0.2 ms) past the last VR 1
+M2_CHVW:   equ 1000             ; VR's fall waited for 3.9 ms past the stamp at most (the blank: 50 lines, 815 counts)
+M2_CHV:    equ 10               ; the chase's rows from the view's top past which m2_dclv keeps the interrupts on
+        if (M2_CHTK*125 < 16286) | (m2_cht+2 > M2V_CMP+8) | (M2_CHT0 < 391) | (M2_CHEA < M2_CHT0+M2_CHK*M2_CHTK)
+        error "msx/v9k/v9text.asm: m2_chase's count a row under 8 lines, its end before its last row, or its bytes past the compose's"
+        endif
 M2_BLK:    equ 0                ; the backdrop between a new life's closing and opening: (m2dth) entry 0, map 2's black
 ; (m2dth) The shutters' black. Test ROM 47 covered the window with pixel 5, entry 5's own colour: (3, 2, 0) on the streets
 ; and (9, 7, 4) in the van's arena, brown on screen (the user, 2026-12-17: "o fechamento e abertura da janela sempre deve
@@ -1392,13 +1416,28 @@ m2_dclv:                        ; D's names off with layer A on its own view (m2
         ld a,h
         and 63
         ld c,a                  ; C = the view's top row (nyreg / 8)
-        ld b,64
+        ld a,(m2_cha)           ; (m2dth2) none with the interrupts off when m2_chase did the view's first M2_CHV rows:
+        ld b,a                  ; the next is shown from line 8 M2_CHV - 7 or later (8 ms after the VI), and the chase
+        ld a,(m2_chn)           ; may have held the switch past the VI (a row at most), so that the blank's run (it
+        sub b                   ; waits for the EI) keeps its time
+        ld l,0
+        cp M2_CHV
+        jr nc,m2dv0
         ld l,M2_DK              ; (m2dth) L = the rows still to zero with the interrupts off (m2_sh0's DI from the VI:
+m2dv0:  ld b,64
 m2dv1:  ld a,c                  ; 7 rows by 2.3 ms after it, in the V9990's blank as its table's upload was), so that no
         sub M2_DROW             ; interrupt holds the view's first rows past the beam (test ROM 47's table first, then an
         cp 27                   ; interrupt: a row of D at the view's top for a frame; m2dth's first build, its rows on
         jr nc,m2dv3             ; at once: 3.5 ms of interrupts at the third opening's end of a course, its rows 37-43
-        push hl                 ; late)
+        ld a,(m2_cha)           ; late). (m2dth2) The rows m2_chase zeroed (m2_cha to m2_chn - 1) are skipped
+        dec a
+        cp c
+        jr nc,m2dv4
+        ld a,(m2_chn)
+        dec a
+        cp c
+        jr nc,m2dv3
+m2dv4:  push hl
         ld a,l
         or a
         jr z,m2dv2
@@ -1412,6 +1451,114 @@ m2dv3:  inc c
         res 6,c
         djnz m2dv1
         ei
+        ret
+
+m2_chv:                         ; (m2dth2) at D's last frame's VI (vo_phase's return): m2_ch0 the timer, then m2_cha
+        call m2_tim             ; VR (40h: the blank still, so the picture starts past m2_ch0 and the next VI 212 lines
+        ld (m2_ch0),hl          ; past that; 0: the picture on, or no VR: no chase)
+        in a,(V9_STAT)
+        and 40h
+        ld (m2_cha),a
+        ret
+m2_chase:                       ; (m2dth2) D's last frame (from its VI, vo_t its stamp; the interrupts on): the D rows the
+        ld a,(m2_cha)           ; play's view shows (max(28, R0) to min(46, R0 + 27), R0 = nyreg / 8 mod 64) zeroed in
+        ld b,a                  ; order, each once D's view has shown its last line (from VR's fall: never before the
+        ld hl,(M2_NYREG)        ; beam), so that none is left to race the beam after the switch. M2DTH left one opening
+        add hl,hl               ; end of 16 with rows 43-45 late: after its first 7 rows, 4.45 ms of interrupts (the
+        add hl,hl               ; V9958's refill, 3.5 ms against 0.4-0.9). Done till the end (m2_ch0) or the frame's
+        add hl,hl               ; (V9_VBL past vo_t); the rest after the switch (m2_dclv: from line 88 of the play on the
+        add hl,hl               ; streets when the chase ran from VR's fall)
+        add hl,hl
+        ld a,h
+        and 63
+        ld c,a                  ; C = R0
+        ld a,M2_DROW
+        cp c
+        jr nc,mch1
+        ld a,c
+mch1:   ld (m2_cha),a           ; the first: max(28, R0)
+        ld (m2_chn),a
+        ld a,b                  ; VR 0 at the stamp: none (m2_dclv's way)
+        or a
+        ret z
+        ld a,c                  ; the last: min(28 + M2_CHK, R0 + 27) (R0 0: 27, none; R0 past 28 + M2_CHK: none)
+        add a,27
+        cp M2_DROW+M2_CHK
+        jr c,mch2
+        ld a,M2_DROW+M2_CHK
+mch2:   ld (m2_chl),a
+        ld hl,(m2_ch0)          ; the end from the stamp, then from each timer read before a VR still 1
+        ld de,M2_CHEA
+        add hl,de
+        ld (m2_ch0),hl
+        push hl
+mch3:   call m2_tim
+        in a,(V9_STAT)
+        and 40h
+        jr z,mch4
+        ld de,M2_CHEA
+        add hl,de
+        ld (m2_ch0),hl
+        pop de                  ; no fall M2_CHVW past the stamp: none (m2_dclv's way)
+        push de
+        or a
+        sbc hl,de
+        ld de,M2_CHVW
+        or a
+        sbc hl,de
+        jr c,mch3
+        pop de
+        ret
+mch4:   pop de
+        call m2_tim             ; the picture's start before this read: m2_cht = it + M2_CHT0 + M2_CHTK k, k = the first - 28
+        ld de,M2_CHT0
+        add hl,de
+        ld a,(m2_cha)
+        sub M2_DROW
+        jr z,mch6
+        ld b,a
+        ld de,M2_CHTK
+mch5:   add hl,de
+        djnz mch5
+mch6:   ld (m2_cht),hl
+mch7:   ld a,(m2_chl)           ; past the last: done
+        ld hl,m2_chn
+        cp (hl)
+        ret c
+mch8:   ld a,(V9_VBL)           ; the frame's end: the rest after the switch
+        ld hl,M2V_T
+        cp (hl)
+        ret nz
+        call m2_tim
+        ex de,hl                ; DE = the timer
+        ld hl,(m2_ch0)          ; past the end (an interrupt held the chase): the rest after the switch
+        or a
+        sbc hl,de
+        ret m
+        ret z
+        ld hl,(m2_cht)          ; the row's time yet?
+        or a
+        sbc hl,de
+        jr z,mch9
+        jp p,mch8
+mch9:   ld a,(m2_chn)
+        ld c,a
+        call m2_drz             ; (the interrupts on; the van's frame 1 names again in its rows)
+        ld hl,m2_chn
+        inc (hl)
+        ld hl,(m2_cht)
+        ld de,M2_CHTK
+        add hl,de
+        ld (m2_cht),hl
+        jr mch7
+m2_tim:                         ; (m2dth2) HL = the turbo R's system timer: E7h, E6h, then E7h again till it holds (the
+        in a,(0E7h)             ; handbook: one byte at a time, the count moves between reads)
+        ld h,a
+        in a,(0E6h)
+        ld l,a
+        in a,(0E7h)
+        cp h
+        jr nz,m2_tim
         ret
 
 m2_drzd:                        ; (m2dth) m2_drz with the interrupts kept off (m2_dclv's first rows)
@@ -1896,6 +2043,7 @@ m2s1:   ld c,2
         ld c,90
         ld hl,M2X_PHASE
         call m2f
+        call m2_chv             ; (m2dth2) the VI's stamp, before a new life's cells out of the cache (2-3.5 ms)
         ld a,(M2V_LIFE)
         or a
         jr z,m2s2
@@ -1903,8 +2051,9 @@ m2s1:   ld c,2
         call m2f
 m2s2:   ld a,(V9_VBL)           ; (m2dth) the switch at the next VI: vo_t this frame's (the last phase and a new life's
         ld (M2V_T),a            ; masked cells can take past a frame, and vo_frame returns at once on a stale vo_t)
-        ld hl,M2X_FRAME
-        call m2f
+        call m2_chase           ; (m2dth2) this frame shows D whole (vo_phase returns at its last frame's VI, with no line
+        ld hl,M2X_FRAME         ; copied in it): its rows the play's view shows zeroed behind the beam, then the switch at
+        call m2f                ; the next VI
         di
         call m2_rap
         call m2_krst            ; (m2dth) the pen's entry the scene's again
