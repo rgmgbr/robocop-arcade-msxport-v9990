@@ -2774,3 +2774,166 @@ g2l_l:  ld h,b
         ld l,c
         jp g2_add               ; + where it lands
         endif
+
+; --- (m2s16, 2026-12-17) map 2's solids by the props rule (c) (the user's "C e b", 2026-12-01: any prop but a still one
+; whose colours hold in the scene's shared layer-A bank is left out whole, with hysteresis so that nothing blinks; the
+; characters never give way to a prop: CR3's "props 0 for the characters"). Map 2's solids (msx/solids.asm: the crates,
+; drums, pickups and bars, their ITEM markers, the flying drum) are sprites drawn after every character (FAR33's ds_sol,
+; list 1, behind them: m2tf's order), so their entries are the table's last when FAR33 calls s16_sol after each one
+; (msx/v9k/v9draw.asm dso_all, ds_df). A solid whose entries put a window line over 16 is taken out of the table whole:
+; its entries off (nsat at its first), LINECNT less them, its marks off (nobj). One taken out stays out until its lines
+; have had room S16_HOLD pictures in a row (map 1's props' rule: msx/v9k/v9ovf.asm hy_back), then it comes back; a
+; picture without room on its lines starts its count again. A solid not drawn in the last picture (off the window, gone,
+; a pickup's blink) starts in, and every state is in until map 2's first solids tick (m3_tkf 0: x_rs_clr zeroes it
+; before every map 2, a new life's restart too). Map 1 never runs it: ds_sol is map 2's (d3_scl2, through page 0's
+; sat_close2, the site mp_scl's map 2 value). Its RAM: S16_T (msx/v9k/v9ram.inc), map 2's in scn_tab's room.
+        if $ > S16_SOL
+        error "msx/v9k/v9gate.asm: the gate's code reaches s16_sol's place (msx/v9k/v9ram.inc S16_SOL)"
+        endif
+        if (S16_END > M2S_K) | (S16_N != SD_CAP+1) | ((S16_T & 0FF00h) != ((S16_END-1) & 0FF00h)) | (LINECNT & 255) | (SATBUF & 255)
+        error "msx/v9k/v9gate.asm: S16_T's tables past M2S_K, across a page, or not a state a solid and the flying drum"
+        endif
+        ds S16_SOL-$, 0
+s16_sol:                        ; (FAR33, through fx_far) E = the solid's first entry (nsat before it was drawn), C = its
+        ld a,(m3_tkf)           ; index (0 .. S16_N - 1); IX kept
+        or a
+        jr nz,s16_1
+        ld hl,S16_T             ; (map 2's first solids tick not run yet: every state in)
+        ld b,2*S16_N
+s16_0:  ld (hl),a
+        inc hl
+        djnz s16_0
+s16_1:  ld a,(nsat)
+        sub e
+        ret z                   ; (none drawn: its state as it was)
+        ret c
+        ld b,a                  ; B = its entries
+        ld a,c
+        cp S16_N
+        ret nc
+        ld hl,S16_P             ; its last picture: not the last one, it starts in
+        call s16_hl
+        ld a,(v9_npic)
+        ld d,(hl)
+        ld (hl),a
+        dec a
+        sub d
+        ld d,a                  ; D = 0: drawn in the last picture
+        ld hl,S16_T
+        call s16_hl
+        ld a,d
+        or a
+        jr z,s16_2
+        ld (hl),0
+s16_2:  push hl
+        push bc
+        push de
+        call s16_ent            ; HL -> its first entry
+        ld d,0                  ; D = the most count on its lines
+s16_m1: push bc
+        push hl
+        ld a,(hl)
+        call s16_span
+        ld b,a
+s16_m2: ld a,(hl)
+        cp d
+        jr c,s16_m3
+        ld d,a
+s16_m3: inc l
+        djnz s16_m2
+        pop hl
+        ld bc,4
+        add hl,bc
+        pop bc
+        djnz s16_m1
+        ld a,d
+        pop de
+        pop bc
+        pop hl                  ; HL -> its state
+        cp 17
+        jr nc,s16_ov            ; a line of its over 16
+        bit 7,(hl)
+        ret z                   ; in, with room: drawn
+        inc (hl)                ; out: one more picture with room in a row
+        ld a,(hl)
+        and 7Fh
+        cp S16_HOLD
+        jr c,s16_out
+        ld (hl),0               ; back in the table, drawn from this picture
+s16_bk: ld hl,(s16_nbk)         ; (the checks' label: a return)
+        inc hl
+        ld (s16_nbk),hl
+        ret
+s16_ov: bit 7,(hl)              ; out, no picture with room yet
+        ld (hl),80h
+        jr nz,s16_out
+        ld hl,(s16_nlv)
+        inc hl
+        ld (s16_nlv),hl
+s16_lv:                         ; (the checks' label: a leave)
+s16_out:                        ; its entries off the table: LINECNT less them, nsat at its first, its marks off
+        ld a,e
+        ld (nsat),a
+        call s16_ent
+s16_o1: push bc
+        push hl
+        ld a,(hl)
+        call s16_span
+        ld b,a
+s16_o2: dec (hl)
+        inc l
+        djnz s16_o2
+        pop hl
+        ld bc,4
+        add hl,bc
+        pop bc
+        djnz s16_o1
+        ld a,(nobj)             ; the objects marked from its first entry on (msx/v9k/v9ovf.asm om_mark), unless too many
+        cp OB_MAX+1
+        ret nc
+s16_o3: or a
+        ret z
+        dec a
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld bc,OBJT
+        add hl,bc
+        ld b,a
+        ld a,(hl)
+        cp e
+        ret c
+        ld a,b
+        ld (nobj),a
+        jr s16_o3
+s16_hl: ld a,l                  ; HL += C
+        add a,c
+        ld l,a
+        ret nc
+        inc h
+        ret
+s16_ent:                        ; E = an entry: HL -> its bytes in SATBUF (BC, DE kept)
+        ld l,e
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,SATBUF/256
+        ld h,a
+        ret
+s16_span:                       ; A = an entry's byte 0 (its y - 1): HL -> its first line's count, A = its lines, as
+        inc a                   ; msx/v9k/v9r.asm put_raw counts them (y -15 to 211; lines 0-211)
+        cp 0F1h
+        jr c,s16s1
+        add a,16                ; (y -15 to -1: lines 0 to y + 15)
+        ld hl,LINECNT
+        ret
+s16s1:  ld l,a
+        ld h,LINECNT/256
+        cp 212-15
+        ld a,16
+        ret c
+        ld a,l                  ; (y 197 to 211: to line 211)
+        neg
+        add a,212
+        ret
