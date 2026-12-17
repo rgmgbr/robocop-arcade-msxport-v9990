@@ -8916,3 +8916,31 @@ sheets: build/archive/m2dth/m2dth.md.
   frame later at map 1's end).
 
 **Not done:** MAME (the arcade's closing and opening on black is the user's report); the sound; real hardware.
+
+## M1END (2026-12-17): map 1's end closing switches in the V9990's blank (the user's order); no test ROM
+
+Branch m1end from main's 84eac96 (clone ~/msxports-work/v9k/m1end; the main thread; runs in ~/msxports-work/v9k/m1end_runs).
+The user, 2026-12-17 ("Sim corrija"), on m2dth's finding I [M2DTH]: map 1's end closing (after ED-209, vcl_m 0) switched
+layer A to D in the middle of the picture (m2dth's DGO 138.223 s, display line 159), the one-frame glitch m2dth fixed at
+the deaths; that part of map 1 (from ED-209's death on) may change. The code: msx/v9k/v9boot.asm vcl_fw without its vcl_m
+test (FAR30: 7 bytes less; the rest of vcl_fw moved up into its own padding before M2X_AT, which does not move).
+
+**Verified (V):**
+- **V [M1END] fixed:** DGO (FS-A1GT) and DGS (FS-A1ST), by play, with m2dth's probe (tools/v9k/m1end/m1end_dth.tcl, the D4
+  twin): vcl_fw is entered at 138.2232 s (display line 159) and 138.2223 s (display line 144), with the beam in the
+  display, and vo_ra0 (the switch) comes at the next VI, +0.056 ms and +0.057 ms (the blank), on both machines; the
+  closing's rows (vcl4) follow from 138.2325 s. m2dth's DGO on the same code with vcl_m's test: vo_ra0 at 138.223 s,
+  display line 159.
+- **V [M1END] checks:** `make rom TAG=44` f5acc67eea69f2676a529ebeb0091eefb460ab6b2ba12ed2cc7da7b6e5bcf1e4 (its D4 twin
+  1497de1b525447984feab19961f58c2918f69f56616476a4ca7ca65d74b9a30d); `make test` 206 tests (16 skipped); ramlint `--m6
+  --m7` 0 new overlaps; zcost against zc_new29: FAR30 only, vcl_fw's 26 bytes (BF64h-BF81h). Map 1's by-tick checks
+  (nb1's lane on this build, run first in a fresh session; W/m1end_runs/cmp_m1.sh): the comparison's whole output equals
+  main's (nb1's run, cmp_nb1.sh) line for line: TLC 1453 ticks and 3041 frames equal, TLE's play 1 equal on its 2747
+  ticks, KRGF's k4f_log equal for 3340 lines, I and IS 0 logs differ.
+
+**Inferred (I):**
+- **I [M1END]** where vcl_fw waits (the beam in the display and vo_t stale), map 1's end closing and all that follows (the
+  passage into round 2) come one V9990 frame (16.69 ms) later; with vo_t fresh or the V9990 in its blank, as before.
+  KRGF and TLE log the same ticks as main: their end closings did not take the wait, or it falls past their compared lines.
+
+**Not done:** the sound; MAME; real hardware.
