@@ -2138,6 +2138,7 @@ M2_G2:    equ 735               ; the lower street's
 G2_PAT:   equ 30                ; (m2tg) the decisions a head is refused on its reserve before its pictures alone count
 G2_MW:    equ 2                 ; (m2tg) the street's queue's margin (map 1's 6 with the picture's RoboCop; 1 let lines reach 19-20)
 G2_MO:    equ 1                 ; (m2tg) the other queues' (map 1's 3)
+G2_PS:    equ 0                 ; (m2s16) 1: the van's passengers (records 70-77) wait for room as every head (g2_psy)
 G2_GROW:  equ 0                 ; (m2tg2) 1: every live character counted by its room now (g2_cid, g2_live): KRGF 7 -> 0 over
                                 ; 16, but 11-14 records never came on CLR, margins 2/1, 1/0 or 0/0 (docs/V9990_PLAN.md
                                 ; M2TG2). Off: KRGF's 17th sprites are a solid's (C980h), the characters' 13 a line fit
@@ -2232,7 +2233,11 @@ g2g1b:  rla
         ld a,(hl)               ; its head's record (bit 7: a replacement)
         pop hl
         and 07Fh
-        cp 68                   ; (the van's children: never held)
+        if G2_PS
+        cp 70                   ; (m2s16) a passenger (records 70-77): its room counted as every head's, from its place
+        jr nc,g2g_ps            ; (g2_psy), and never dropped (the van's end waits for the eighth: msx/van.asm vn_unload)
+        endif
+        cp 68                   ; (the van's children: never held; m2s16: its riders, records 68-69)
         jp nc,gg_yes
         ld b,a
         ld a,(ED_PH)            ; (D1's end rule) from the van's energy 0 on: dropped from its queue, it never comes
@@ -2243,6 +2248,10 @@ g2g1b:  rla
         ld a,(G2_VNHP)
         or a
         jp z,g2_drop
+        if G2_PS
+        jr g2g2
+g2g_ps: ld b,a
+        endif
 g2g2:   pop de                  ; refused already in this picture (one decision a queue a picture; one entry a picture,
         push de                 ; g2_yes): it waits, no wait counted (the van's children above never refused)
         ld a,(g_ref)
@@ -2271,12 +2280,18 @@ g2g3:   ld a,b
         ld c,(ix+12)
         ld e,(ix+8)
         ld d,(ix+9)
+        if G2_PS
+        call g2_psy
+        endif
         ld h,0
         call g2_ccls
         jr g2hq
 g2hp:   call g2_elist           ; its type's pictures (g2_etab)
         ld e,(ix+8)
         ld d,(ix+9)
+        if G2_PS
+        call g2_psy
+        endif
 g2hq:   jp z,gg_yes             ; (none listed)
         ld (g_cl),hl
         ld (g_cy),de
@@ -2358,6 +2373,30 @@ g2_drop:                        ; HL -> the queue: its head taken out (msx/enemi
 g2_dr:  or a                    ; (the checks' label: C = the queue, NC)
         ret
 
+        if G2_PS
+g2_psy:                         ; (m2s16) IX -> a record, DE = its y: a passenger's (records 70-77 at 8000h + 17 n:
+        push af                 ; msx/enemies.asm sp_rec) the van's ground's (735) + its own, as msx/enemies.asm vb_spawn
+        push hl                 ; places it; AF, BC, HL kept
+        push de
+        push ix
+        pop hl
+        ld de,-(08000h+17*70)
+        add hl,de
+        pop de
+        jr nc,gps9
+        ld a,h
+        or a
+        jr nz,gps9
+        ld a,l
+        cp 17*8
+        jr nc,gps9
+        ld hl,735
+        add hl,de
+        ex de,hl
+gps9:   pop hl
+        pop af
+        ret
+        endif
 g2_ccls:                        ; g_ccls on map 2's table (g2_ctab): A = a type, B = its variant, C = its gun (+$1E), DE =
         push af                 ; its world y, H = its death flag: HL -> its reserve, NZ (Z: none). DE, BC kept
         ld a,h
