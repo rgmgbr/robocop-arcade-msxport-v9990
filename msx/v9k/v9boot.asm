@@ -2517,13 +2517,12 @@ vbi4:   ld c,a
         error "msx/v9k/v9boot.asm: m2r2's map-2 shutters (msx/v9k/v9text.asm) expect C at 256, D at 512, VO_SPL at COLQ"
         endif
         org rs_rom+rs_end-rs_ram  ; FAR30's own addresses again (msx/v9k/v9rset.asm's RAM part ends at its org OVL0's)
-vcl_fw:                         ; (m2dth) vcl2's frame: a new life's switch in a vertical blank. The compose and the
-        ld a,(vcl_m)            ; masked cells can take past a frame, and vo_frame returned at once on the stale vo_t:
-        or a                    ; layer A on D mid-display (R#18 latched, R#17-R#20 at once: a torn frame; m2dth's probe,
-        jp z,vo_frame           ; display line 85 at a death). Map 1's end (vcl_m 0) as before; a new life's as before
-        ld a,(V9_VBL)           ; when vo_t is this frame's (the next VI) or the V9990 is in its vertical blank now (VR:
-        ld hl,vo_t              ; at once), else at the next VI
-        cp (hl)
+vcl_fw:                         ; (m2dth) vcl2's frame: the switch in a vertical blank. The compose and the masked cells
+        ld a,(V9_VBL)           ; can take past a frame, and vo_frame returned at once on the stale vo_t: layer A on D
+        ld hl,vo_t              ; mid-display (R#18 latched, R#17-R#20 at once: a torn frame; m2dth's probe, display line
+        cp (hl)                 ; 85 at a death). (m1end, 2026-12-17, the user's order) map 1's end (vcl_m 0) too, which
+                                ; switched at display line 159 (m2dth's DGO). As before when vo_t is this frame's (the next
+                                ; VI) or the V9990 is in its vertical blank now (VR: at once), else at the next VI
         jp z,vo_frame
         in a,(V9_STAT)
         and 40h
