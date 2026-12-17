@@ -8818,3 +8818,101 @@ is the step's log); lane b (msx-ai-b) for the courses. Commit: 8c748a8 (the fix)
 
 **Not done:** the sound (not listened to or measured); the release past map 1's street (ED-209's fight, the round's
 change, maps 2-7, the name entry); real hardware.
+
+## M2DTH (2026-12-17): test ROM 47's four faults at round 2's opening and at RoboCop's deaths; no test ROM
+
+Branch m2dth from main's 98d59ef. The four faults the user found in test ROM 47 (b5da5c74): (1) round 2's opening on
+brown, (2) the same brown while the window closes and opens at every death on map 2 (the user's order: the closing and
+the opening always on black, as in the arcade; so map 2's end closing too), (3) garbage in the van's fight when RoboCop
+dies, (4) one frame of garbage at every death, on any map. The code: msx/v9k/v9text.asm (FAR34, map 2), msx/v9k/v9boot.asm
+(FAR30: vcl_fw, map 1), msx/v9k/v9ram.inc (constants) and msx/v9k/v9van.asm (checks). Courses: tools/v9k/m2dth/dth_lane.tcl
+on fresh FS-A1GT and FS-A1ST with the gfx9000 and the MoonSound (m2v46's harness, random power-on RAM): DGO, DGS by play;
+DVN, DVNS a death in the van's fight with the van on; DVAN, DVANS a death 250 ticks into the van's phase; DST, DSTS a street
+death from D4's start; DM1, DM1S and DM1T44-53 map 1's deaths at other phases; every frame of each event dumped (1/61 s
+apart) and compared by tools/v9k/m2dth/dthdiff.py, the switches timed against the V9990's VI by tools/v9k/m2dth/dth_probe.tcl
+(dthsw.py, dthrows.py, dthnames.py). The base: test ROM 44's D4 twin from 98d59ef on the same courses (b7, b9). Report and
+sheets: build/archive/m2dth/m2dth.md.
+
+**Verified (V):**
+- **V [M2DTH] faults 1 and 2's cause:** the shutters drew their cover in pen 5 (M2_PEN 05555h) and gave the display-off
+  frames the backdrop R#15 5 (M2_BLK); entry 5 is the street's dark brown (3, 2, 0) (rendered (25, 16, 0)) and the arena's
+  (9, 7, 4). The base: READY? at round 2's start on brown (0.996 of the frame, the text the rest), a street death's closing
+  and opening to brown, its display-off frames all brown (1.000).
+- **V [M2DTH] faults 1 and 2 fixed:** M2_BLK 0 (entry 0, black in all of map 2's scenes); the cover in pen 10 in the van's
+  arena (scn_ptr on Way A's record: its entry 10 is (0, 0, 0) in every band) and pen 5 elsewhere (m2_pen); that pen's
+  entry black in SWRAM's blank run and in the palette at READY? (m2_open), from the closing's first rows (m2_rows) and at a
+  new life's opening (m2_lopen), and put back from scn_ptr's record at the switch to the play (m2_sh0, m2_krst). After:
+  READY? on black (black 0.996, brown 0.000) on both machines, by play (DGO, DGS) and from D4's start (DVN, DVNS); every
+  death's closing and opening on black (the display-off frames black 1.000; brown at most 0.062, the street's own pixels
+  in the play); map 2's end closing after STAGE CLEAR on black (DGS, DST, DSTS, DVN, DVNS, DVAN). The play's frames before
+  and after are the base's.
+- **V [M2DTH] the price of 1 and 2:** while the window closes and opens, the street's own pen-5 pixels (its darkest brown,
+  about 3 % of the play's pixels) show black: the cover's entry is theirs. The arena's pen 10 is black in its bands
+  anyway.
+- **V [M2DTH] fault 3's causes (the base's VRAM, b0v):** (a) D's names on layer A's rows 28-54 overwrote the van's wheel
+  frame 1 (rows 46-56): 153 of its names gone after the closing; (b) D was composed from the camera's scroll (camxw,
+  camyw) and skipped every name from 2048, so the van (layer A's names from 7360, at nxreg/nyreg) was not in D: in the
+  closing's first frame only its wheels' row was left, then nothing; (c) the new life's ovf_round restarted Way A (vh0:
+  VV_PH, VV_DH, VV_DS when scn_cur is 0FFh) with scn_ptr on the street's record: after the opening the van was gone, came
+  in again from the right about 5.5 s after the opening's end, and its hit flash showed it all green (161.6-162.4 s).
+- **V [M2DTH] fault 3 fixed:** D composed from the van's view (nxreg, nyreg; m2_rap's and m2_dclv's rows from M2_NYREG),
+  only D's own names (2048 to 2911) skipped; the van's frame 1 rows written again from its grid (V9VN_AT, bank V9VN_BANK)
+  when m2_dclv zeroes them (m2_vrow) and before C's compose at a new life's opening (m2_vgrs); Way A's state (VV_PH, VV_K,
+  VV_R0, VV_NC, VV_DH, VV_DS) kept at the closing (m2_vkeep: Way A's record +22 to +28, marker +29) and put back after
+  ovf_round's restart (m2_rnd), scn_ptr on Way A's record (scn_pend). After (DVN on the GT, DVNS on the ST): the van stays
+  in its place through the closing (in D), the display-off frames, the opening and the play after it (40 pictures to
+  +12 s); no green van. Map 2's end closing shows the van with its holes until the cover takes it (M2FIX's suspect 3 gone).
+- **V [M2DTH] fault 4's causes:** map 2: the closing's first frame named D's rows after the masked cells' table, from
+  6.40-7.32 ms after the VI (display lines 50-65) in every closing measured (base: DGO 151.35 and 159.83 s, DVN 152.05 and
+  185.83 s), so the top 50-65 lines showed layer A's own rows for that frame; the opening's end zeroed D's rows after the
+  picture's table (2.3 ms, interrupts off) and the interrupts (base DGO 162.196 s: from 5.05 ms, rows 36-45 late, a band
+  of D at the view's top). Map 1: vcl2's vo_frame returned at once on a stale vo_t (stale at every closing measured), so
+  layer A's switch (R#17-R#20 at once, R#18 at the next frame's start) came where vcl2 arrived: base DM1T46, DM1T51,
+  DM1T53 at display lines 135, 62 and 12 (in the blank in DM1 and DM1S; DM1T44 and DM1T49 come to vcl_fw in the blank).
+- **V [M2DTH] fault 4 fixed:** map 2: m2_dshow switches (m2_rad) and names D (m2_dnmk) at the VI, its first 6 rows with
+  the interrupts still off (to about 2.1 ms, in the blank), then the masked cells' table with them on; m2_sh0 switches
+  (m2_rap) and zeroes D's rows in the view's order at once, the first 7 with the interrupts off (to 2.41 ms, as the
+  table's upload was), then the picture's table with the interrupts on (vo_msat's way; at the opening's end the masked
+  cells are whole copies: the same sprites). Map 1: vcl_fw before vcl2's switch: vo_t stale and the beam in the display:
+  vo_t taken, so vo_frame waits for the next VI; in the blank or vo_t fresh, as before. After: all 15 closings measured
+  (GT and ST, the street, the arena, map 2's end) switch 0.057-0.066 ms after the VI and name all 27 rows before the beam
+  reaches them; 15 of 16 opening ends zero every shown row before the beam; map 1's DM1T46, DM1T51, DM1T53 switch at the
+  next VI (+0.052-0.058 ms), DM1 and DM1S as before (in the blank, 19 us later: vcl_fw's instructions). Map 1's opening
+  ends switch back (vo_shs) at VI+0.05 ms in every death measured, base and after; v9b_lopen's vo_ra0 runs with the display
+  still off (DM1T53 after: display line 19, R#8 02h): not shown.
+- **V [M2DTH] what is left of fault 4:** DGO's third opening end (162.191 s, the GT, the moment of the base's worst): 4.45
+  ms of interrupts right after the 7 rows (the V9958's refill and the V9990's blank run, from 2.41 ms), so rows 43-45
+  (display lines 56-72) are partly late: 7, 4 and 1 lines show D's rows for that frame (the base there: 80 lines and more).
+- **V [M2DTH] map 1's frames:** where vcl_fw waits (DM1T46, DM1T51, DM1T53), the death's closing starts one frame later and
+  the rest follows one frame later (the new life's switch 49.764 against 49.748 s); the tick records (k4f_log's R lines)
+  are the base's, one frame later, until the course's keys (by time) fall on other ticks. DM1 and DM1S, each pair run
+  first in a fresh session (the base's b7 against b10): all 650 dumps of each (both deaths, 480 and 170) have the base's
+  VRAM, registers and palette; only the band records' times differ, by about 1 us, in 7 (GT) and 3 (ST) dumps at the
+  closings' start.
+- **V [M2DTH] checks:** `make rom TAG=44` 17b2273474cbceed87b55f0ac75474f2d5ae700db2de7e975ceec50c0d7e37ed (its D4 twin
+  1af8bdf3438a41d8d14f8b1d9ad65f370547976be42804edc9a4061f70a4b041); `make test` passes (206 tests, 16 skipped);
+  `tools/ramlint.py --m6 --m7`: 0 new overlaps (204 and 206 known); zcost against zc_new27/game_v9k_test44: banks 56
+  (FAR30) and 60 (FAR34), map 1's code 33 bytes, all fault 4's: vcl2+18h (the call's operand, AA86h -> BF63h: vo_frame ->
+  vcl_fw) and vcl_fw's 31 bytes at BF63h (FAR30's zero padding). Map 1's by-tick checks (W/nb1_runs/lane_m1.tcl on this
+  build's prefix, cmp_nb1.sh) give main's results: TLC 1453 ticks and 3041 frames equal, TLE's play 1 equal on its 2747
+  ticks, KRGF's k4f_log equal for 3340 lines, I and IS 0 logs differ.
+- **V [M2DTH] tools:** in a session that ran map 2's pilot courses first (m2c), map 1's next courses were not the base's
+  runs: b6's DM1 lost the palette writes' records (.v9pw "w" lines) in its first series, so dthdiff renders those frames in
+  the bands' wrong colours (b3 the same; its dumps are the base's), and b6's DM1S differs from the base in VRAM in all 480
+  dumps of its first series. Run first in a fresh session (b10), both are the base's (above). Compare map 1's runs only
+  from courses run first in their session.
+- **V [M2DTH]** the blink after each new life (RoboCop gone one frame in three for about 4 s: DVAN 99.8-103.6 s, DGO
+  164.8-165.9 s) is the game's: the base's at the same times and sizes (DGO dth2).
+
+**Inferred (I):**
+- **I [M2DTH]** what is left of fault 4 comes when the V9958's refill runs long (3.5 ms against 0.4-0.9 ms) in the switch's
+  frame; on real machines the V9958's phase against the V9990's differs, so any opening's end may meet it. A way out: the
+  last D frame zeroes the rows the play's view shows first once the beam has passed them in D's view (rows 36-44 are shown
+  from line 64 there), so none is left to race; it needs the beam's line (a V9990 line interrupt). Not done. More rows with
+  the interrupts off is no way out: the blank's run (V9_IL_BLK, frame line 15) waits for the EI and swaps only in VR, so
+  an EI after about 3 ms would leave the top band in the last band's colours for that frame.
+- **I [M2DTH]** map 1's end closing (vcl_m 0, after ED-209) also switches mid-display (DGO 138.223 s, 13.33 ms, display line
+  159; the base the same): not a death, left as it is (map 1 closed). vcl_fw without its vcl_m test would cover it (one
+  frame later at map 1's end).
+
+**Not done:** MAME (the arcade's closing and opening on black is the user's report); the sound; real hardware.

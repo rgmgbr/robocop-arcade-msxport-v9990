@@ -206,6 +206,19 @@ M2_SWPEND: equ M2K3V+1
 M2_SWNEW:  equ M2K3V+2
 M2RM:      equ M2JT+27          ; (m2k4) map 2's page-0 remap of a bottom cell's pens (msx/v9k/v9ovf.asm m2rm), for FAR33
 M2_NYREG:  equ 17A7h            ; (m2j2) page 0's nyreg and nyregb (msx/v9k/v9ovf.asm checks), for FAR33's Way A
+M2_SCNP:   equ VARS9+73         ; (m2dth) msx/v9k/v9ovf.inc's scn_ptr (word; msx/v9k/v9van.asm checks), for FAR34's shutters
+M2_VREC:   equ 64+47            ; (m2dth) Way A's VV_REC at tc_slot + M2_VREC, its frame 1 grid (msx/v9k/v9van.asm checks:
+M2_VVR1:   equ 46               ;   VV_R1, VV_W, VV_H, VV_G1, VV_PB), for FAR34's shutters (the van kept through a new life)
+M2_VVW:    equ 20
+M2_VVH:    equ 11
+M2_VVG1:   equ 66
+M2_VVPB:   equ 7360
+M2_VPH:    equ 3                ; (m2dth) offsets in VV_REC: VV_PH (8-9: the van in layer A), VV_K, VV_R0, VV_NC (word),
+M2_VK:     equ 4                ;   VV_DH, VV_DS; m2_lcl keeps them at +22 (7 bytes) and m2_rnd puts them back (marker
+M2_VR0:    equ 7                ;   +29 5Ah); +22 to +34 are free in Way A's record (msx/crane.asm's VN+69 on are map 3's)
+M2_VDH:    equ 20
+M2_VSV:    equ 22
+M2_VMK:    equ 29
 MP_SWO:    equ 043Bh            ; (m2k4) mp_swo (msx/v9k/v9r.asm): LOW's run's operand at +1 (msx/v9k/v9ovf.asm checks)
 M2_WADR:   equ 0148h            ; (m2k4) wadr, map 1's place (checked there): FAR33's cells written past wadr2's site
 M4V:       equ M2_LOW1+66       ; (m2k4) map 2's RAM in scn_tab's room past the LOW slots: the bottom blocks built ahead
