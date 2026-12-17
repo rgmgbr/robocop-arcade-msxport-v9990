@@ -8747,3 +8747,74 @@ and the MoonSound, random power-on RAM, in three sessions of one lane (tools/v9k
 **Not done:** the sound (not listened to or measured); the name entry, BEST PLAYERS and the title after map 2's end were not
 pictured here (the run went on to 258.6 s in the attract; m2v46 pictured them on test ROM 46); IT (GT without the
 MoonSound); MAME; real hardware.
+
+## M2REL: the release's untagged build assembles (2026-12-17); no test ROM
+
+Branch m2rel from main's 98d59ef (clone ~/msxports-work/v9k/m2rel); runs in ~/msxports-work/v9k/m2rel_runs (progress.txt
+is the step's log); lane b (msx-ai-b) for the courses. Commit: 8c748a8 (the fix). Report: build/archive/m2rel/m2rel.md.
+
+**Verified (V):**
+- **V [M2REL] what TAG 0 assembles differently:** rom.inc's TAG (tools/mkrom.py --tag; 0 without it) and msx/equ.inc
+  V9_TESTID (TAG's, since m2mk). `if TAG`: in the fixed code six blocks (msx/isr.asm before iv_spr 25 bytes,
+  msx/input.asm lab_keys 16 and read_input's call of it 3, msx/enemies.asm en_step 7, msx/hud.asm hcl2 12 and hud_update
+  8: 71 bytes), RAM3's TEST in the score's place (msx/weapons.asm), FAR19's test keys and key 4 (msx/far19.asm). `if
+  V9_TESTID`: FAR16 (the black box, the OPL4 monitor: msx/opl4/okiload.asm, pwdet.asm, pwmon.asm), FAR30
+  (msx/v9k/v9boot.asm: the monitor's labels, the number on the turbo R's screen; v9hud.asm: the number over 1UP, hud_pw)
+  and the sound bank (msx/opl4/player.asm opl_tick). tag.inc's patterns are 128 zero bytes without TAG (the same size);
+  TAGSPR is 0 in every build.
+- **V [M2REL] the first stop, FAR6:** the untagged main labels against TAG=44's, by address: the shift grows to 25, 41,
+  44, 51, 63 and 71 bytes at iv_spr, read_input, ri_sp, et0, hud_update and hu0, so robo_sprites came at 57BBh and rs_s8
+  at 5843h (57E7h and 586Fh in a test build). msx/far6.asm's w1_img (83 bytes, m2h4 946c503) and tgi_img (27, m2y
+  d029cba) from W1_AT 5800h end at 586Eh, one byte under a test build's rs_s8; an untagged build left 67 bytes there,
+  and both guards (msx/far6.asm lines 2610 and 2639) stopped it.
+- **V [M2REL] the second stop, the sound bank:** with FAR6 assembled, msx/sound.asm's guard "the sound bank reaches the
+  OPL pages' table (97C8h)": opl_tick's release path (pw_wt's test, then the far call: 14 bytes) is 6 bytes longer than
+  the test builds' far call every tick (MN1 b25b877: 8 bytes), and a test build's bank ends at 97C6h (SND_END).
+- **V [M2REL] the fix (8c748a8):** each of the fixed code's six blocks has an `else` for a release with its room, so the
+  fixed code has one layout in every build: jr over NOPs where the code runs through (isr 25: jr iv_spr and 23 NOPs, not
+  reached on the V9990 edition, whose VBL jumps to iv_clock before it; en_step 7: jr and 5; hud_update 8: jr and 6), ret
+  and NOPs (hcl2: ret and 11), NOPs (lab_keys 16: nothing calls it; read_input's call 3). Each size is a constant
+  (TGB_IV, TGB_LK, TGB_RI, TGB_EN, TGB_HC, TGB_HU) that the test builds check (`if $-start-TGB_x` then error). opl_tick
+  takes the far call every tick in every V9K build (`if V9K`, was `if V9K * V9_TESTID`) and x_pw_tick
+  (msx/opl4/pwdet.asm) reads pw_wt first in every V9K build (the test builds after mn_tick, as before).
+- **V [M2REL] the test builds' bytes:** `make rom TAG=44`
+  23789ccbdf8bc66c23b69c673f4f76c8fbabf7dc547638bdc9fd42cda532a283 (zcost against W/main_logs/zc_new27/game_v9k_test44:
+  0 bytes); `make rom TAG=47 D4=1` b5da5c74c3ce6e60d7b6743885823a34a6babe32b8b3870d046cb522447c2260, cmp equal to test
+  ROM 47's file (build/msx).
+- **V [M2REL] the release:** `make rom` rc 0, build/rom/game_v9k.rom
+  f07a8f82da1e21726b4e3537a56547a6c32d127a851717be18f52c0cfd304b46; rom.inc TAG 0, CHEAT 0, INVULN 0, D4_ON 0, LAB 0 (no
+  D4 start, no lab or cheat code); `make rom CHEAT=1` (the release's cheat ROM) rc 0 too. Against test ROM 44 bank by
+  bank: banks 0-1 (the fixed code) differ in 71 bytes, all inside the six blocks, and every label both builds have has
+  one address (TAG and V9_TESTID aside; iv_d0 and lab_keys only in the test build); the sound bank (3Fh) is test ROM
+  44's byte for byte. Differ besides: bank 26 (RAM2's, RAM3's code: 986 bytes), 42 (FAR16: 2,227), 45 (FAR19: 3,361) and
+  56 (FAR30: 7,246), whose own labels move. No other assembly reads them: tools/mkrom.py gives every bank only
+  main_labels.inc and checks each jump table against msx/equ.inc's entry points.
+- **V [M2REL] the courses** (tools/v9k/m2rel/m2rel_lane.tcl: tools/v9k/v9run.tcl's fresh machines, random power-on RAM
+  and V9990 VRAM; pictures by tools/v9k/v9sheet.py, tools/v9990screen.py): PG, FS-A1GT + gfx9000 + MoonSound (seed 41,
+  72 s, SPACE at 10 s, then the walk from 26 s): the attract at 12 s (the SPACE at 10 s before it: black at 9.5 s), the
+  game started by the walk's fire at 26.0 s (the story at 30 s), map 1's play 42-72 s (785 ticks); PS, FS-A1ST + gfx9000
+  without the MoonSound (seed 43): the game started by the SPACE at 10 s (the story 12-22 s), play 26-72 s (1,263
+  ticks); IG and IS (the same machines, no key from the reset, 62 s, a dump every 5 s): no logic tick, the attract (BEST
+  PLAYERS, PRIME DIRECTIVES, the holster, the logo, the title with the port's credit at 40 s on both, the boot text, the
+  noise screen), SP CFxxh at every dump from 8-10 s; LG and LS (the same machines, seeds 51 and 53, the walk to 242 s, a
+  dump every 10 s): lives lost, the game over (LS: GAME OVER at 90 s and 170 s), the attract and new games by the walk's
+  fire, map 1's play again (4,014 and 4,476 ticks).
+- **V [M2REL] no test number:** at 42.0 s PG's picture and CG's (test ROM 44's ROM, the same machine, seed and keys)
+  differ in 64 pixels, all at x 9-23, y 0-7: the "44" over the lives (tools/v9k/m2rel/hudcmp.py); at every course's end
+  the turbo R's own V9958 shows "ROBOCOP V9K", "THE PICTURE IS ON THE V9990 (GFX9000) OUTPUT." and "openMSX: set
+  videosource + TAB" in the release, "ROBOCOP V9K TEST44 OPL4 MONITOR" and the monitor's fields in test ROM 44.
+- **V [M2REL] the checks:** `make test` 206 tests OK (16 skipped); `tools/ramlint.py --m6 --m7` 0 new overlaps (RBV 0
+  and 1).
+
+**Inferences (I):**
+- **I [M2REL]** before m2mk an untagged build took opl_tick's test path (V9_TESTID was set by hand, 46), so the sound
+  bank's stop showed only once FAR6 assembled (the assembly ends at the first bank that fails). The release's cheat
+  build stopped at FAR6 too before this step (lab_keys in, isr's block out: robo_sprites 25 bytes lower); not built on
+  the old tree.
+- **I [M2REL]** the release's opl_tick is the test ROMs' (FAR16 mapped for x_pw_tick every tick, as in every test ROM
+  since 38, MN1, on the testers' real OPL4s too), not the pw_wt test before the far call that it would have had; the
+  release's other own paths are those the test-only code's absence leaves (s_v9k's text, x_pw_det's `ld a,c` and `ret`,
+  x_ok_load's end into okl_wr).
+
+**Not done:** the sound (not listened to or measured); the release past map 1's street (ED-209's fight, the round's
+change, maps 2-7, the name entry); real hardware.
