@@ -2464,8 +2464,8 @@ gk_p4:  ld de,(ry)
         jp g2_yes
 g2c_pdoor:                      ; (m2van) a passenger's own sprites by line in its first 26 ticks (its way out at y 711,
         db 5                    ; its fall, its landing at 735), from its door's y: the most of each line over the eight
-        dw -74                  ; passengers ($01, $09, $1D) of CLR, CLS and CLK on run r0 (W/m2van_runs/r0; tools of
-        db 0,2                  ; build/archive/m2van): 2 on y-74..y-47, 3 on y-46..y+8, 2 on y+9..y+24, 1 on y+25..y+34
+        dw -74                  ; passengers ($01, $09, $1D) of CLR, CLS and CLK on run r0 (W/m2van_runs/r0;
+        db 0,2                  ; tools/v9k/m2van/m2van_penv.py): 2 on y-74..y-47, 3 on y-46..y+8, 2 on y+9..y+24, 1 on y+25..y+34
         dw -46
         db 0,1
         dw 9

@@ -9124,3 +9124,87 @@ build/archive/m2s16/BRIEF_m2s16.md; the report: build/archive/m2s16/m2s16.md. Th
 - **V [M2S16-M]** m2s16's six map 2 courses on fcd93b59 (W/m2s16_runs/mf, tools/v9k/m2s16/lane_s16.tcl, one fresh session,
   KRGF first): every log equal to b4's (415a7e70) but two lines, CLS's k4f_log sample at 83.00 s (SP CFC9 against CFCB)
   and QUI's hold at 75.590 s (75.589).
+
+## M2VAN (2026-12-17): map 2's van fight within 16 a line: the passengers wait for room on their own lines; no test ROM
+
+Branch m2van from main's efeec41 (clone W/m2van, runs W/m2van_runs; W = ~/msxports-work/v9k). The brief:
+build/archive/m2van/BRIEF_m2van.md; the report: build/archive/m2van/m2van.md. The product ROM (`make rom TAG=44`)
+0a13fd4a8d2795ca16cf11a8f88ec17fe2427cf3e033c8e5aece72b6b4c6eb93, its D4 twin
+34db0a9af62bbc3f2a67b2dc4221e6b82f3abde39fe1a1c43478f943f703d6df; main's fcd93b59.
+
+**Verified (V):**
+- **V [M2VAN] main's fault in the true raster** (tools/v9k/m2pf3/lane_pic.tcl on main's ROM, each course a fresh session,
+  replaying W/m2s16_runs/mf's courses tick by tick: m2c_log's T lines equal; tools/v9k/m2van/m2van_lines16.py, the
+  table order of tools/v9990screen.py's renderSprites rule, and m2van_lostpix.py, the picture rendered again with no line
+  limit): CLR 3672, 17 entries on lines 145-151, entry 77 lost there; 3676, entry 79 lost on 145-151, 18 pixels missing
+  (x 224-228, y 145-150, beside the passenger at the door). CLK 1904 (17 on 145-151, entry 77), 1970 (18 on 141-151,
+  entries 61, 62, 64, 65), 1972 (19 on 145-151, entries 59, 61, 62, 65: 68 pixels missing, x 92-226, y 147-151: a strip
+  at the van's front and one of the passenger's), 2035 (18 on line 156, entries 76, 77). The other four of those
+  pictures lose entries whose pixels on those lines are clear or under earlier entries: 0 pixels missing.
+- **V [M2VAN] whose lines they are** (tools/v9k/m2van/m2van_door.py on main's CLR, CLS and CLK): on the door's fullest
+  line (window lines 141-156) RoboCop and his shots take 2-8 entries, the van's group (riders, gunman, smoke) 1-3, the
+  field pair ($02) 1-3, the bullets 0-3, the passengers (street and crowd slots) 1-8. Every line over 16 came when a
+  passenger came out as RoboCop's volley (+4) crossed those lines.
+- **V [M2VAN] the design** (msx/v9k/v9gate.asm G2_PS 2; FAR24 g2_kid B9F1h, gk_p1 BA37h, g2c_pdoor BA9Dh): g2_go sends
+  a head of records 70-77 to g2_kid in place of gg_yes (the riders, 68-69, still come at once). One decision a picture
+  (g_ref). Its own lines from its door's y (g2_psy: the van's ground + its record's y; g2c_pdoor: 2 sprites a line on
+  y-74..y-47, 3 on y-46..y+8, 2 on y+9..y+24, 1 on y+25..y+34, the most of each line over the eight passengers of CLR,
+  CLS and CLK on run r0: tools/v9k/m2van/m2van_penv.py), plus the last picture's counts (g_lines: the van's group, the
+  bullets and the street as drawn; the van's room M2_VAN is not added, so it counts once), with RoboCop and his shots
+  taken out as drawn and put back by their room from his y (g2_shs, g2c_crob, g2c_cs0/cs1 by g2_wp, as for every head).
+  It comes when every line stays within 16 (gov0, C = 17 - G2_PSM, G2_PSM 0), else it waits (gg_no). The guard: after
+  G2_PSW (200) refused decisions of the head (g_wt, reset when it comes) it comes. The common pass keeps main's bytes, so
+  every other head keeps main's times.
+- **V [M2VAN] the six courses** (run f, tools/v9k/m2s16/lane_s16.tcl, one fresh session, KRGF first; m2tg_over.py,
+  m2tg2_17.py): no picture over 16 on any: KRGF 9,900 pictures, CLR 3,211, CLS 3,195, CLK 1,819, QUI 736, QUS 737. CLR,
+  CLS, CLK: no record left out (MAME's 78 of 78 taken or made, the port's 62 made), STAGE CLEAR at ticks 3919, 3915,
+  2363 (main's 3777, 3788, 2173). QUI, QUS: 57, 58, 61, 62, 63, 68 and 69 never made, as on main's.
+- **V [M2VAN] the logic against main's** (tools/v9k/m2van/m2van_tcmp.py, m2c_log's T lines without the times; W/m2s16_runs/mf):
+  QUI and QUS equal on all 1,118 ticks; KRGF's, QUI's and QUS's logs (k4f_log, cr2_log, cr5_ev, m2c_log, k4m_pics)
+  byte-equal to main's. CLR equal to tick 3473, CLS to 3517, CLK to 1870: there the first passenger it holds and main
+  lets in (CLR's and CLK's record 70; CLS's 70 comes on time, its 71 is held). After that only the passengers' times
+  differ, and what follows from them. Records 70-77 after S (the van stopped; MAME's and main's S+40+33n):
+  CLR 42, 86, 134, 174, 253, 292, 353, 408; CLS 40, 94, 138, 177, 254, 294, 353, 394; CLK 43, 94, 146, 208, 296, 338,
+  396, 456 (tools/v9k/m2van/m2van_ps.py). STAGE CLEAR at S+486, S+471, S+533 (MAME S+358; main S+344, 344, 343).
+- **V [M2VAN] the guard is never reached:** the refused decisions of records 70-77: CLR 2, 8, 17, 18, 42, 20, 27, 34;
+  CLS 0, 12, 19, 22, 37, 22, 26, 20; CLK 3, 11, 24, 30, 42, 20, 22, 32 (at most 42 of 200).
+- **V [M2VAN] the solids keep m2s16's rule:** run f's s16_probe (s16p.txt) equals m2s16's b4.
+- **V [M2VAN] the pictures** (true raster: lane_pic.tcl and m2k_caps.py --raster --mamepx through tools/v9k/m2van/caps.sh;
+  CLK through tools/v9k/m2van/pic_clk.tcl; each course a fresh session; m2c_log's T lines equal to run f's and to
+  main's): m2van's CLR 18 pictures (each passenger's first two pictures, and its pictures at main's 3672 and 3676: 3673,
+  3676), CLS 16 (each passenger's first two) and CLK 22 (each passenger's first two, and at main's 1904, 1970, 1972 and
+  2035: 1904, 1906, 1971, 1973, 2035, 2037): no line over 16 (at most 14, 15 and 13 a line), 0 pixels missing. Main's
+  CLR 18, CLS 16 and CLK 18 (each passenger's first two, and the pictures over 16): the fault above, and on CLS up to
+  16 a line, none lost. m2k_caps: character, HUD and band pixels differing 0 on all 108. Sheets in
+  build/archive/m2van/sheets.
+- **V [M2VAN] the checks:** `make test` 206 tests OK (16 skipped); `python3 -I tools/ramlint.py --m6 --m7` 0 new
+  overlaps (RBV 0: 204 known, RBV 1: 206 known); zcost against W/main_logs/zc_new32/game_v9k_test44 (fcd93b59): only
+  bank 50 (FAR24) differs, "map 1 code differs at 0 bytes outside sites, map 2's page 0, the set-up's tables and vmap";
+  FAR24's 633 bytes differ from B8EAh to BC5Eh: no label below g2_gate (B85Ah) moved, s16_sol (BE00h) and g_bkf (BF00h)
+  in place.
+- **V [M2VAN] map 1** (tools/v9k/m2van/lane_m1.tcl, the first batch of a fresh session; W/nb1_runs/cmp_nb1.sh;
+  W/m2van_runs/cmp_nb1_m2van.txt): its output equals m2s16's (W/m2s16_runs/cmp_nb1_m2s16.txt), so it equals main's
+  (W/m1end_runs/cmp_nb1_main.txt) but in map 2's parts, as m2s16's did: TLC 1453 ticks and 3041 frames equal, TLE's play
+  1 equal on its 2747 ticks, KRGF's k4f_log equal for 3340 lines, I and IS 0 logs differ. Coverage in those five
+  courses: g2_kid, gk_p1, g2_psy and g_bkf 0; ds16 and s16_sol from map 2's first pictures only.
+- **V [M2VAN] two designs rejected on their runs:** R0 (RoboCop by room, margin 0, checks added to the common pass; ROM
+  17bd31c7, run r0): no line over 16 and the round cleared, but every passenger came by the 200-decision guard, about 250
+  ticks apart (CLR's STAGE CLEAR at 5515). D4 (RoboCop as drawn, margin 4; ROM 3d4867f9, run d4): CLS 1 picture over 16
+  (3768, a passenger's entry), and on CLR the van never came: the common pass's other timing left a $1D walker in sl_blk
+  on the window, and the van's D1 wait (msx/van.asm vt_set, v9g_blog: no cap) held for good.
+
+**Inferred (I):**
+- **I [M2VAN]** the passengers come up to 137 (CLR), 123 (CLS) and 185 (CLK) ticks later than the arcade's (about 5-6 s),
+  and STAGE CLEAR 113-175 ticks later: the cost of keeping every line within 16 with the room of RoboCop's volley kept.
+  Everyone else on the door's lines is on the window already (RoboCop and his shots, the van's group, the field pair,
+  the bullets, the earlier passengers), and no other head comes from the van's energy 0 (D1's end rule), so no one else
+  can wait in the passengers' place.
+- **I [M2VAN]** the guard (200 refused decisions, about 400 ticks) would let a passenger in without room; it is there only
+  so that the round always ends.
+- **I [M2VAN]** g2c_pdoor is the most of eight passengers on three courses; a pose another play brings beyond it would be
+  counted short. Not seen on the six courses.
+- **I [M2VAN]** the van's D1 wait without a cap (D4's CLR) is main's too: a play with another timing could meet it. Not
+  seen on main's or m2van's courses; outside this item.
+
+**Not done:** a test ROM; the sound; MAME at the same moments (from the van on the courses' times differ from MAME's,
+so m2k_caps' MAME panel shows another moment); real hardware.
