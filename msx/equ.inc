@@ -404,6 +404,7 @@ g_moref:   equ FAR_AT+18       ; (K4f) FAR24's (M1C: from FAR30): tk_more on the
 g_edinf:   equ FAR_AT+21       ; (K4k) FAR24's (M1C: from FAR30): ED-209's entrance, room on its lines (CY: it comes now)
 g_fullf:   equ FAR_AT+27       ; (K4k) FAR24's (M1C: from FAR30): a street record with its queue full (CY sq_push, NC Z apart, NC NZ again)
 g_bikef:   equ FAR_AT+24       ; (K4i) FAR24's (M1C: from FAR30): the bike's record at the street queue's head, the others kept (CY: done)
+g_bkff:    equ FAR_AT+1F00h    ; (m2s16, V9K) FAR24's: sq_head (msx/ram2.asm x_sqh2): the bike's record with the street's queue full
 g_blogf:   equ FAR_AT+30       ; (CR2, CR2W lab builds) FAR24's: CY while map 1's street backlog lasts (msx/v9k/v9gate.asm v9g_blog)
 g_scwf:    equ FAR_AT+33       ; (CR2, CR2W 3) FAR24's: CY the camera holds this tick (v9g_scw)
 flg10:     equ FAR_AT+48       ; (F7j4) msx/far10.asm's: over the table's 32, the effects give way first (robo_sprites rs_rm)

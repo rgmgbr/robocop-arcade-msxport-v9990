@@ -2937,3 +2937,69 @@ s16s1:  ld l,a
         neg
         add a,212
         ret
+
+; --- (m2s16) sq_head on the V9990 edition (msx/ram2.asm x_sqh2, through fx_far; msx/enemies.asm sq_bike: the bike's
+; record, $05, on a gated map with the street's queue full, v9g_bike's NC; any bike on the others). msx/bike.asm
+; x_sq_head's rule put the bike alone in the queue and dropped every walker waiting there: main's quiet courses (QUI,
+; QUS) lost records 46-62 so at tick 951, eight walkers, and m2s16's first build its clear courses' records 41-58 at 1177.
+; Now, on a gated map with a place apart (sp_ap, K4k's), the queue's newest walker waits apart and the bike goes at the
+; queue's head with the others kept behind it (v9g_bike); the one apart joins as the queue has room, lowest index first
+; (g_join). Not a gated map, no place apart (8 queued and SP_APN apart), or a replacement's entry (bit 7): x_sq_head's
+; rule. Map 1 never runs it in the checks' courses (its queue never full at its bike: tools/v9k/m2s16/lane_m1.tcl).
+        if $ > g_bkff
+        error "msx/v9k/v9gate.asm: s16_sol reaches g_bkf's place (msx/equ.inc g_bkff)"
+        endif
+        ds g_bkff-$, 0
+g_bkf:  ld a,(g_on)
+        or a
+        jr z,gbk_old
+        ld hl,sp_q
+        ld a,(hl)
+        cp SP_WAIT
+        jr c,gbk_old            ; (room: v9g_bike took it; never here)
+        ld de,sp_ap
+        ld b,SP_APN
+gbk1:   ld a,(de)
+        or a
+        jr z,gbk2
+        inc de
+        djnz gbk1
+        jr gbk_old
+gbk2:   inc hl                  ; DE -> a place apart; HL -> the queue's head index
+        ld a,(hl)
+        dec a                   ; its newest: (head + SP_WAIT - 1) mod SP_WAIT, the queue full
+        and SP_WAIT-1
+        inc hl
+        add a,l
+        ld l,a
+        adc a,h
+        sub l
+        ld h,a
+        ld a,(hl)
+        cp 80h
+        jr nc,gbk_old
+        inc a                   ; apart, as v9g_full keeps them (its index + 1)
+        ld (de),a
+        ld hl,sp_q
+        dec (hl)
+        jp v9g_bike             ; the bike at the head, the others behind it (CY)
+gbk_old:                        ; (msx/bike.asm x_sq_head's rule, as it was there)
+        ld hl,sp_q
+        ld (hl),1
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld e,a
+        ld d,0
+        add hl,de
+        ld a,(sp_idx)
+        dec a
+        ld (hl),a
+        ld a,e
+        ld c,0
+        call spc_of
+        ld de,(cam_x)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ret

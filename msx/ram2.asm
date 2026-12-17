@@ -176,7 +176,11 @@ j_bk_ai:     jp x_bk_ai
 j_ex_ai:     jp x_ex_ai
 j_bk_death:  jp x_bk_death
 j_bk_loss:   jp x_bk_loss
+        if V9K
+j_sq_head:   jp x_sqh2          ; (m2s16) through FAR24 (msx/v9k/v9gate.asm g_bkf)
+        else
 j_sq_head:   jp x_sq_head
+        endif
 j_wh_ai:     jp x_wh_ai
 j_w_room:    jp x_w_room
 j_w1_new:    jp x_w1_new
@@ -223,6 +227,14 @@ shr_x:
         include "bike.asm"
         include "weapons.asm"
         include "thrower.asm"
+
+        if V9K
+x_sqh2:                         ; (m2s16) sq_head on the V9990 edition: FAR24's g_bkf (msx/v9k/v9gate.asm), the bike's
+        ld a,FAR24_BANK         ; record with the street's queue full: on a gated map its walkers kept (one apart), else
+        ld hl,g_bkff            ; msx/bike.asm x_sq_head's rule there
+        call fx_far
+        jp spawner
+        endif
 
         ds RAM3_END-160-$       ; the tables at RAM3's end (msx/equ.inc)
 j_shot_kind3:                   ; a shot's sprite by its code: weapon 0 by aim (up 2, up-right 3, right 0,
