@@ -2983,13 +2983,16 @@ s16s1:  ld l,a
 ; QUS) lost records 46-62 so at tick 951, eight walkers, and m2s16's first build its clear courses' records 41-58 at 1177.
 ; Now, on a gated map with a place apart (sp_ap, K4k's), the queue's newest walker waits apart and the bike goes at the
 ; queue's head with the others kept behind it (v9g_bike); the one apart joins as the queue has room, lowest index first
-; (g_join). Not a gated map, no place apart (8 queued and SP_APN apart), or a replacement's entry (bit 7): x_sq_head's
-; rule. Map 1 never runs it in the checks' courses (its queue never full at its bike: tools/v9k/m2s16/lane_m1.tcl).
+; (g_join). Map 1, not a gated map, no place apart (8 queued and SP_APN apart), or a replacement's entry (bit 7):
+; x_sq_head's rule (map 1's queue was never full at its bike in the checks' courses: tools/v9k/m2s16/lane_m1.tcl).
         if $ > g_bkff
         error "msx/v9k/v9gate.asm: s16_sol reaches g_bkf's place (msx/equ.inc g_bkff)"
         endif
         ds g_bkff-$, 0
-g_bkf:  ld a,(g_on)
+g_bkf:  ld a,(st_map)           ; map 1 keeps x_sq_head's rule (gbk_old, its copy): closed as test ROM 44 has it, it
+        dec a                   ; changes only from ED-209's death on (the user, 2026-12-12; the main thread, at m2s16's
+        jr z,gbk_old            ; merge)
+        ld a,(g_on)
         or a
         jr z,gbk_old
         ld hl,sp_q
