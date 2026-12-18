@@ -9564,6 +9564,12 @@ The way (FAR34, map 2 only), as built:
   in b6g and 8.74 ms in b7g: b7's e_cel (fl_ce up to 8 times) moved it by 0.14 ms, so both waits ended when CE read
   clear, not at fl_ce's 65,536-poll limit. brwcmp.py's render (that VRAM with the palette's writes by line) shows lines
   140-211 brown (72 "leak" rows, 83 % brown). b4g (its e_rop slower) writes the entry at 145.517 s, D clear by then.
+- **V [M2BRW] that band is the render's model, not a frame's picture** (k9: b7's ROM on DGO again, a breakpoint at
+  m2_krst's entry: W/m2brw_runs/lane_k9.tcl and k9_hook.tcl, copies in build/archive/m2brw/measures/): its first hit,
+  e_rop's (E_ON still 0), comes at 145.46146 s with P#5 = 02h (CE 0, the engine idle) and D's 212 lines all 0 in the
+  VRAM read there ("Sunrise GFX9000 VRAM", the lanes' layout). The fill had ended before entry 5 turned brown: no line
+  of D in the pen was shown brown; the lines the beam passed before were black (entry 5 still black). brwcmp.py's
+  render takes the whole frame's VRAM at the VI, before the fill's last 72 lines.
 
 **Inferred (I):**
 - **I [M2BRW] why no arrangement fits:** a closing's lines enter a new view row about once a frame on each side from its
@@ -9575,10 +9581,8 @@ The way (FAR34, map 2 only), as built:
   so that the closing's frames only clear lines (+0.4 ms a frame as M2BRN measured) and E_src is the same copy; or a
   chip faster than openMSX's model in the display (the datasheet gives no command speeds). Round 2's opening alone fits
   now (b4g-b7g: on time, the brown as MAME's).
-- **I [M2BRW] READY?'s dump 0038 is the render's model, not a frame's picture:** CE clear means the fill had ended when
-  m2_krst wrote the entry (8.6 ms after the VI), so no line of D was left in the pen to show in the brown; the render
-  takes the whole frame's VRAM at the VI, before the fill's last 72 lines. Not proven: a read of D at
-  m2_krst (a breakpoint) or m2_krst moved after READY?'s 73 frames would settle it.
+- **I [M2BRW]** brwcmp.py (and dthdiff.py's renders) can show such a band wherever a long command runs across a VI;
+  a breakpoint read, as k9's, tells the frame's picture.
 - **I [M2BRW]** the R800's turbo R timing and openMSX's V9990 command speeds are no proof of the real machine: the
   loads above are openMSX's.
 
