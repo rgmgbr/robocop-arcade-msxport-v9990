@@ -9,6 +9,9 @@ check). Each pixel's palette number becomes the entry the generator's maps give 
 hold there. A pixel that differs is missing, out of place or of another object. The hit flash's greens are told apart: the copy's
 remap gives one of the three greens, not always the arcade's.
 
+The HUD's bands change entries while the picture is drawn: a pixel of the play that the HUD does not hide and that stands in an entry
+which holds the HUD's (or the car's) colour on its line is counted apart ("band"), with whose it is.
+
 Then the loss in colour: the mean CIELAB distance between the arcade's colour and ours by stretch and by object."""
 import collections
 import json
@@ -110,7 +113,7 @@ def main(argv):
     d = P.Data()
     import jy3_hud as HD
     rows, loss = [], collections.defaultdict(lambda: [0.0, 0])
-    tot = collections.Counter()
+    tot, bands = collections.Counter(), collections.defaultdict(lambda: [0, 0, []])
     for name in runs:
         m = ST.Moments(name)
         arc = Arcade(m, d)
@@ -120,7 +123,7 @@ def main(argv):
             if t not in m.run.ticks or t not in m.run.trace or t not in m.run.own:
                 continue
             st = m.state(t)
-            p = d.draw(st)
+            p = d.draw(st, hud=False)
             pn, want, who, green, owners = arc.picture(t)
             diff = p.ent != want
             gd = diff & green & np.isin(p.ent, (39, 40, 44))
@@ -139,6 +142,22 @@ def main(argv):
             tot["moments with a wrong object"] += other > 0
             tot["other entry"] += n - other
             tr = m.run.trace[t]
+            held = np.zeros(p.ent.shape, bool)
+            for x, y, q in p.hud:
+                held[y:y + 16, x:x + 16] |= q > 0
+            changed = (p.banks != p.play).any(-1)                                        # line x entry
+            band = changed[np.arange(P.H)[:, None], p.ent] & ~held & (p.ent > 0)
+            band &= ~((p.ent >> 4 == 1) & np.isin(p.who, [i + 1 for i, o in enumerate(st["objs"]) if o[0] in range(d.e["V9_CAR_BASE"], d.e["V9_CAR_BASE"] + 4)]))
+            if band.any():
+                tot["band"] += int(band.sum())
+                tot["moments with band"] += 1
+                for part, ys in (("top", slice(0, 60)), ("middle", slice(60, 184)), ("bottom", slice(184, 212))):
+                    for v, k in collections.Counter(p.who[ys][band[ys]].tolist()).items():
+                        o = st["owners"][v - 1] if v > 0 else {-1: "front", -2: "back"}[v]
+                        z = bands[(part, name_of(o, tr) if v > 0 else o)]
+                        z[0] += 1
+                        z[1] += k
+                        z[2].append((k, name, t))
             r = {"run": name, "tick": t, "bad": n, "other": other, "green": int(gd.sum()), "notes": [str(q)[:200] for q in st["notes"]]}
             if n:
                 ys, xs = np.nonzero(bad)
@@ -163,7 +182,10 @@ def main(argv):
     for r in worst[:25]:
         if r["bad"]:
             print(r)
-    res = {"totals": dict(tot), "rows": rows, "loss": {f"{s} {k}": [round(a / n, 2), n] for (s, k), (a, n) in sorted(loss.items())}}
+    print("pixels of the play in a band's colour: where, whose, moments, pixels, the most:")
+    for k, (n, px, ex) in sorted(bands.items(), key=lambda q: -q[1][1]):
+        print("  ", *k, n, px, sorted(ex, reverse=True)[:3])
+    res = {"totals": dict(tot), "rows": rows, "bands": {" ".join(k): [n, px, sorted(ex, reverse=True)[:8]] for k, (n, px, ex) in bands.items()}, "loss": {f"{s} {k}": [round(a / n, 2), n] for (s, k), (a, n) in sorted(loss.items())}}
     Path(out).write_text(json.dumps(res, indent=0))
     by = collections.defaultdict(dict)
     for (s, k), (a, n) in loss.items():

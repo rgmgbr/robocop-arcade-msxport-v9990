@@ -142,8 +142,8 @@ def pal_row(code, pal):
         return LIFT_PAL
     if pal == 2 and 0x4B2 <= c <= 0x4C1:
         return ROLL_PAL
-    if pal == 7 and 0x6A2 <= c <= 0x6A4:
-        return MAG_PAL
+    if pal == 7 and (0x6A2 <= c <= 0x6A4 or 0x16F <= c <= 0x175):      # the magnet; the sniper's rifle: with him in bank 1, whose
+        return MAG_PAL                                                # entries the top HUD group does not change (0.9 of dE)
     return pal
 
 

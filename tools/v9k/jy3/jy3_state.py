@@ -251,25 +251,25 @@ class Moments:
         return x - 300 < cam < x + 60                                 # (behind the camera it has only been put away)
 
     def cover(self, objs, who, nop):
-        """The gantries' covering cells, in front of the press's own platform and rods and of all the arcade draws before the
-        press: one a place that a piece of theirs touches."""
+        """The gantries' covering cells, in front of all the arcade draws before the press: one a place that a piece of theirs touches
+        (the press's own records hold only what its gantry leaves visible)."""
         _data = self.data()
         o = self.t.o
         out, ow = [], []
         for k, x in enumerate(C.PRESS_X):
-            at = [i for i, w in enumerate(who) if objs[i][0] == o["M4_PRESS"] and objs[i][1] == x]
+            at = [i for i, w in enumerate(who) if isinstance(objs[i][0], int) and 0 <= objs[i][0] - o["M4_PRESS"] < 86 and objs[i][1] == x]
             if k in nop or not at:
                 if k in nop:
                     continue
-                at = [0]                                              # (the press itself out of the list: all are behind)
+                at = [-1]                                             # (the press itself out of the list: all are behind)
             w = [int(v) for v in _data.words(f"m4_gcov{k}")[1:]]
             hit = set()
-            for n, ox, oy, fl in objs[at[0]:]:
+            for n, ox, oy, fl in objs[at[0] + 1:]:
                 for place, bank, flash, dx, dy in _data.rec(_data.number(n)):
                     for j in range(0, len(w), 3):
                         if abs(w[j] - (ox + dx)) < 16 and abs(w[j + 1] - (oy + dy)) < 16:
                             hit.add(j)
-            out.append((at[0], [[w[j + 2], w[j], w[j + 1], 0] for j in sorted(hit)]))
+            out.append((at[0] + 1, [[w[j + 2], w[j], w[j + 1], 0] for j in sorted(hit)]))
         for i, cs in sorted(out, key=lambda q: -q[0]):
             objs = objs[:i] + cs + objs[i:]
             who = who[:i] + ["cover"] * len(cs) + who[i:]
@@ -304,7 +304,7 @@ class Moments:
         elif typ == 0x19:
             add(T.e["V9_CAR_BASE"] + f - 1, x, y, False, ow)
         elif typ == 0x1A:
-            add(o["M4_PRESS"], x, y, False, ow)
+            add(o["M4_PRESS"] + y - 670, x, y, False, ow)
         elif typ == 0x1B:
             add(o["M4_ROLL"] + f - 1, x, y, False, ow)
         elif typ == 0x1E:

@@ -24,6 +24,7 @@ import jy3_bank0 as B0  # noqa: E402
 import jy3_car as CAR  # noqa: E402
 import jy3_hud as HD  # noqa: E402
 import jy3_layers as LY  # noqa: E402
+import jy3_press as PRS  # noqa: E402
 import jy3_sprites as S  # noqa: E402
 sys.path.insert(0, str(C.ROOT / "tools/v9k/m2d"))
 import mkv9map2 as M2  # noqa: E402
@@ -98,6 +99,7 @@ def main():
     bk = S.build(fit["pens"], car)
     ar = AR.build(fit, bk)
     named = bk.named
+    named["PRESS"] = PRS.build(bk, L)                                      # (by its height, cut to what the gantry leaves visible)
     # the covering cells: the gantries' by place, the still vehicles' by side and frame (one piece each, its place its own)
     gcov = [[], []]
     named["GCOV"] = []
@@ -141,12 +143,10 @@ def main():
     for r in rec_keys:
         for k in r:
             first.setdefault(k, len(first))
-    street = [k for k in users if users[k] <= STREET | {"SOLS"}]
-    rest = [k for k in users if k not in set(street)]
-    by_rank = lambda k: (min(rank[u] for u in users[k]), first[k])                     # noqa: E731
-    street.sort(key=by_rank)
-    rest.sort(key=by_rank)
     cap = [16 * (A_ROWS - A_STREET), 16 * A_STREET, 16 * B_STREET, 16 * (B_ROWS - B_STREET)]
+    by_rank = lambda k: (min(rank[u] for u in users[k]), first[k])                     # noqa: E731
+    street = sorted((k for k in users if users[k] <= STREET | {"SOLS"}), key=by_rank)[:cap[1] + cap[2]]    # (the others stand with the rest)
+    rest = sorted(set(users) - set(street), key=by_rank)
     assert len(street) <= cap[1] + cap[2] and len(rest) <= cap[0] + cap[3], (len(street), len(rest), cap)
     groups = [rest[:cap[0]], street[:cap[1]], street[cap[1]:], rest[cap[0]:]]
     stk, base = [], []
@@ -223,8 +223,19 @@ def main():
     d = M2.run_bytes(blank)
     assert len(d) == E2["V9_SW_MID"] - E2["V9_SW_BLANK"]
     head[E2["V9_SW_BLANK"]:E2["V9_SW_MID"]] = d
-    mid = [r for r in M2.runs_of(h2, E2["V9_SW_MID"], E2["V9_SW_LOW"]) if r[0] == 2] + [(0, 14, [list(map(int, c)) for c in banks0[0, 14:16]])]
-    d, n = M2.run_bytes(mid), E2["V9_SW_LOW"] - E2["V9_SW_MID"]
+    at, swp = 1, None                                                      # where the blank holds the entry weapon 3's icon borrows
+    for b, e, c in blank:
+        if b == HD.ICON_ENT[0] and e <= HD.ICON_ENT[1] < e + len(c):
+            swp = at + 2 + 3 * (HD.ICON_ENT[1] - e)
+        at += 2 + 3 * len(c)
+    tops = [c for b, e, c in M2.runs_of(h1, E1["V9_SW_BLANK"], E1["V9_SW_MID"]) if (b, e) == (0, 4)][0]
+    assert list(head[E2["V9_SW_BLANK"] + swp:][:3]) == tops[HD.ICON_PEN - 4], (swp, tops)
+    icon = HD.write_hud(G4, tops, swp)
+    n = E2["V9_SW_LOW"] - E2["V9_SW_MID"]
+    mid, mid_cost = HD.mid_runs(HD.top_counts(bk.penmap, bk.bank_of), fb[2], banks0[0, 14:16], n)
+    assert sorted((b, e + i) for b, e, c in mid for i in range(len(c))) == sorted([(2, e) for b, e0, c in M2.runs_of(
+        h2, E2["V9_SW_MID"], E2["V9_SW_LOW"]) if b == 2 for e in range(e0, e0 + len(c))] + [(0, 14), (0, 15)])
+    d = M2.run_bytes(mid)
     assert len(d) <= n, ("MID", len(d), n)
     head[E2["V9_SW_MID"]:E2["V9_SW_LOW"]] = d + bytes(n - len(d))
     import m2k3_low as M3
@@ -351,7 +362,8 @@ def main():
     write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol)
     js.update(keys={"all": nkey, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
               records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks], types=sets,
-              tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, low_slack={s: r["least_slack"] for s, r in lows.items()},
+              tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost, icon=icon, low_slack={s: r["least_slack"] for s, r in lows.items()},
+              low={s: {"banks": r["banks"], "writes": len(r["writes"]), "pixels_x_ticks": r["cost"]} for s, r in lows.items()},
               scenes={"cuts": CUTS, "entries_changed": fit["changes"], "loss": fit["report"],
                       "joined": str(fit["joined"])}, named={k: [at_of[k], len(named[k])] for k in at_of})
     (G4 / "v9game4.json").write_text(json.dumps(js, indent=1) + "\n")
@@ -377,7 +389,8 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
             "SPARK": "a hit's spark with the bullet's flips: + 1 mirrored in x (the enemies' directions 5-8) + 2 in y (his shots down)",
             "POSE": "the end's pose: his torso $21 over the legs: + 2 x (legs - 0Ah) + 1 when mirrored",
             "FBF": "the fireball's flash at the rifle's mouth: + the projectile's direction (0-8); from its first place", "SLAB": "the slab $12: 48 x 14",
-            "PRESS": "a press's platform with its rods, $1A (no gantry: it is in the front layer): 80 wide",
+            "PRESS": f"a press's platform with its rods, $1A, by its height: + (y - {PRS.Y0}), y {PRS.Y0}-{PRS.Y1}; only what the gantry (in the front layer) leaves "
+            "visible: no covering cell over them",
             "ROLL": "the rollers $1B by frame (0-7): both ends of the belt", "MAG": "the magnet $21 with its whole chain: from (x, y + M4_MAG_DY)",
             "LIFT": "the lift's platform: 32 x 16", "VEH": "a vehicle $22 whole, riders too, as sprites: + 2 x facing (0 right one, 1 left one) + "
             "track frame (0-1): from (x, y + M4_VEH_DY)", "RIDER": "a vehicle's riders alone, over its body in layer A or B: + facing: from (x, y + M4_VEH_DY)",
@@ -389,7 +402,8 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
     for k, at in at_of.items():
         o.append(f"M4_{k}:".ljust(16) + f"equ {at}".ljust(12) + f"; {len(n[k])}: {what[k]}")
     o += ["M4_FROW0:       equ 32".ljust(28) + "; the ring row (name row) of the front map's first row, world y 256; the back's, world y 512",
-          "M4_BROW0:       equ 0", f"M4_FTILES:      equ {len(L['tF'])}".ljust(28) + "; front4tile.bin's tiles (8 B each), front4map.bin: 2 B a place",
+          "M4_BROW0:       equ 0", f"M4_BL_MID:      equ {HD.MID_LINE}".ljust(28) + "; MID's line (map 2's V9_BL_MIDM): its entry k in force from line 33 + k",
+          f"M4_FTILES:      equ {len(L['tF'])}".ljust(28) + "; front4tile.bin's tiles (8 B each), front4map.bin: 2 B a place",
           f"M4_BTILES:      equ {len(L['tB'])}".ljust(28) + "; back4tile.bin's, back4map.bin: 1 B a place"]
     o += [f"M4_MAG_DY:      equ {S.MAG_DY}", f"M4_VEH_DY:      equ {S.VEH_DY}", f"M4_EXPL:        equ {sets['0E']['entab']}".ljust(28)
           + "; the explosion $0E's records (frame f, kind 0, facing 0: + (f - 1) x 6)"]
