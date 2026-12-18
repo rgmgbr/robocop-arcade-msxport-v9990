@@ -43,7 +43,7 @@ def frame(prefix):
 
 def pairs(a, b):
     """The same names in two folders: each of A's pictures against B's of that time, then against B's neighbours."""
-    names = sorted(p.stem for p in a.glob("*.v9bands") if (b / p.name).exists())
+    names = sorted(p.stem for p in a.glob("*.v9r13") if (b / p.name).exists())
     pa, pb = [frame(a / n)[0] for n in names], [frame(b / n)[0] for n in names]
     equal, near, bad = 0, [], []
     for i, n in enumerate(names):

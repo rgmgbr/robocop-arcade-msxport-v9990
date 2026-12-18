@@ -344,6 +344,8 @@ def model(argv):
                      (n, dif, [tuple(int(v) for v in mp[p]) for p in dif[:2]], [tuple(int(v) for v in pal[line][p]) for p in dif[:2]]))
             if (r13 >> 2 & 3) != bb[line]:
                 note(f"layer B's bank at line {line}", (n, r13))
+            if (r13 ^ D.eq["V9B_R13L"]) & 0xF3:
+                note(f"R#13 but for layer B's bank at line {line}", (n, r13))
         bad += sum(c for k, c in kinds.items() if k not in KNOWN) > k0
     print(f"{seen} pictures compared: {bad} differ" + (", but for:" if kinds and not bad else ""))
     for k, c in kinds.most_common():
