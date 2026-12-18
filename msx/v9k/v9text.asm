@@ -1676,6 +1676,91 @@ m2db1:  ld a,0E0h               ; (msx/v9k/v9r.asm sat_hide's)
         djnz m2db1
         ret
 
+; (m2gar) The sprite table at map 2's shutters: only the entries the last table used (sat_top). SATBUF holds the
+; picture's table in its first sat_top entries and hidden ones up to sat_n (msx/v9k/v9r.asm sat_close); the blank sends
+; those sat_n, so VRAM's entries past them stay hidden. SATBUF's bytes past them are not the table's: in the van's fight
+; its second half is the van's RAM part (msx/v9k/v9van.asm VZ_RAM, vv_ram's copy; entries 64-115), on the street the
+; entries a table left (DGO's second death: 62-79). FAR30's vo_msat and m2_sh0's 500 bytes sent all 125: the bytes
+; that read as shown sprites showed as garbage at the closings and openings, and after an opening in the play (test ROM
+; 52: the end closing after the van). Now the first sat_top entries as before, then the rest hidden (sat_close's E0h 0
+; 0 10h, VRAM's own there). SATBUF is not written. FAR30's vo_mprep still lists every entry vo_shown passes in the table's
+; order (the cache's eviction, vo_inval, walks the same list): the first records are the first sat_top entries'.
+m2_msat:                        ; vo_msat's twin: the texts away, the table with each shown entry on its masked cell
+        ld a,3                  ; (VO_SPL's records at COLQ, in the table's order: Y, cell, masked cell), the entries
+        ld de,0FE00h            ; from sat_top on hidden
+        call m2_wadr
+        ld hl,SATBUF
+        ld de,COLQ+3
+        ld a,(sat_top)
+        or a
+        jr z,m2_hide
+        ld b,a
+m2ms1:  call m2_shown
+        ld a,(hl)
+        out (V9_VRAM),a
+        inc hl
+        ld a,(hl)
+        jr c,m2ms2
+        ld a,(de)
+        inc de
+        inc de
+        inc de
+m2ms2:  out (V9_VRAM),a
+        inc hl
+        ld a,(hl)
+        out (V9_VRAM),a
+        inc hl
+        ld a,(hl)
+        out (V9_VRAM),a
+        inc hl
+        djnz m2ms1
+m2_hide:                        ; the entries from sat_top to 124 hidden (the VRAM's write address at sat_top's)
+        ld a,(sat_top)
+        sub 125
+        ret nc
+        neg
+        ld b,a
+        ld c,V9_VRAM
+        ld de,0E000h
+        ld a,10h
+m2hd1:  out (c),d
+        out (c),e
+        out (c),e
+        out (c),a
+        djnz m2hd1
+        ret
+m2_tsat:                        ; the picture's table at an opening's end (the VRAM's write address at 3FE00h set):
+        ld hl,SATBUF            ; SATBUF's first sat_top entries as they are, the rest hidden
+        ld c,V9_VRAM
+        ld a,(sat_top)
+        cp 64
+        jr c,m2tt1
+        ld b,0                  ; (64 entries: 256 bytes)
+        otir
+        sub 64
+m2tt1:  add a,a
+        add a,a
+        jr z,m2_hide
+        ld b,a
+        otir
+        jr m2_hide
+m2_shown:                       ; FAR30's vo_shown: HL = a table entry (kept): NC when the picture shows it (Y not
+        ld a,(hl)               ; 211-239, its bit 4 of byte 3 clear); A and F only
+        sub 211
+        cp 240-211
+        ret c
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        dec hl
+        dec hl
+        dec hl
+        and 10h
+        ret z
+        scf
+        ret
+
 ; (m2shl) A frame of map 2's shutters, made lighter (main's m2_shut walked the sprites' list once for each line, and
 ; zeroed the command's 21 bytes before each command; FAR30's vo_copy, which map 1 keeps, waits for each command's end).
 ; The frame's lines come in two groups (C = group A's first window line, D = group B's; each group a line and the line
@@ -2100,9 +2185,10 @@ m2_dshow:                       ; the closing's first frame: D (this camera's la
         call m2_rad
         call m2_dnmk            ; rows 28-54 = the window's lines from the top: each row (64 bytes, ~0.3 ms) before the
         ei                      ; picture's lines reach it (8 lines in 0.51 ms; the blank's 3.2 ms first). (m2dth) Before
-        ld hl,M2X_MSAT          ; the table on the masked cells, not after it: test ROM 47 named D's first rows 6.4-7.1 ms
-        jp m2f                  ; after the VI (display lines 50-62), so the closing's first frame showed the play's
-                                ; rows 28-47 there (the street's props gone, the van's wheels in its fight); the masked
+        jp m2_msat              ; the table on the masked cells (m2gar: vo_msat's twin), not after it: test ROM 47 named
+                                ; D's first rows 6.4-7.1 ms after the VI (display lines 50-62), so the closing's first
+                                ; frame showed the play's rows 28-47 there (the street's props gone, the van's wheels in
+                                ; its fight); the masked
                                 ; cells are whole copies, so the table's switch in the display shows the same sprites.
                                 ; The first M2_DNK rows with the interrupts still off (m2_dnmk): none holds them
 
@@ -2225,8 +2311,8 @@ m2op4:  ld a,(vbl_count)
         sub c
         cp 73
         jr c,m2op4
-        ld hl,M2X_MSAT          ; the texts away (the picture's table on the masked cells: blank yet), the entries back,
-        call m2f                ; the V9990's interrupts on (the bands)
+        call m2_msat            ; the texts away (the picture's table on the masked cells: blank yet; m2gar: vo_msat's
+                                ; twin), the entries back, the V9990's interrupts on (the bands)
         di
         ld hl,M2V_PAL
         ld b,6
@@ -2277,8 +2363,7 @@ m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD
         ei
         ld hl,M2X_MPREP
         call m2f
-        ld hl,M2X_MSAT          ; the table on the masked cells (blank)
-        call m2f
+        call m2_msat            ; the table on the masked cells (blank; m2gar: vo_msat's twin)
         di                      ; the hold off, IEV and IEH: the bands
         xor a
         ld (V9_HOLD),a
@@ -2350,11 +2435,10 @@ m2s2:   ld a,(V9_VBL)           ; (m2dth) the switch at the next VI: vo_t this f
         ld a,3                  ; m2dth: its first rows with the interrupts still off, then on)
         ld de,0FE00h            ; (m2dth) then the table (SATBUF: the picture's, 500 bytes) at 3FE00h, the interrupts on
         call m2_wadr            ; (vo_msat's way). Test ROM 47 sent it first (some 2.3 ms with the interrupts off): with
-        ld hl,SATBUF            ; an interrupt after it, the first rows were named past the beam (a row of D at the view's
-        ld bc,250*256+V9_VRAM   ; top for a frame); the masked cells' table shows the same sprites (whole copies, the
-        otir                    ; opening's last phase), so the table's switch in the display shows the same picture
-        ld b,250
-        otir
+        call m2_tsat            ; an interrupt after it, the first rows were named past the beam (a row of D at the view's
+                                ; top for a frame); the masked cells' table shows the same sprites (whole copies, the
+                                ; opening's last phase), so the table's switch in the display shows the same picture.
+                                ; (m2gar) SATBUF's first sat_top entries, the rest hidden (m2_tsat)
         ld c,3
         ld hl,M2X_WAIT
         call m2f
