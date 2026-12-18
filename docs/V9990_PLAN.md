@@ -10367,3 +10367,92 @@ report, the checksums and the picture sheets: build/archive/bnt54/.
   code moves the start of play by 0.1 ms: the first difference is the camera of one drawn picture, at tick 293.
 
 **Left:** the user's test. Nobody has listened to the round yet, and no real V9990 has run it.
+
+## JY2 (2026-12-18): 20 banks free for the next maps; round 4 runs from the bonus round's end to its own clear, undrawn yet; no test ROM
+
+Branch jy2 from main's af035183 (clone W/jy2, runs W/jy2_runs; W = ~/msxports-work/v9k). The brief, the survey engine.md (where a
+map plugs in, the V9990's memory, the turbo R's RAM, the load's time, how map 4's data should be kept) and the report:
+build/archive/jy2/. The room's figures: docs/ROM_BUDGET.md. What the arcade does there: step jy1's (build/archive/jy1/).
+
+- **The room** (3de8fde0): the V9958 pictures that this edition never shows went out, 21 banks. One of them now holds FAR35.
+- **msx/v9k/v9map4.asm** (FAR35, bank 14, a far bank among the blobs; 692 bytes): the way in from the bonus round (r4_in: the
+  V9990 set up as at the front's end, the text, the restart), the 4 key's text, the round's points and the game's end, map 4's own
+  sites in page 0, the two empty layers, a new life's closing, STAGE CLEAR in the arrest.
+- **The set:** map 4 takes map 2's patterns, cells and palette until its own are in the ROM. Both layers are black. What map 2's
+  set holds is drawn: RoboCop, his shots, the thugs, the explosions, the HUD, the shutters.
+- **The shared rules, in V9K builds only:** the V9958's jobs of the lift, the presses, the magnets and the dialogue box return at
+  once; the boss's clock does not wait for a V9938 set-up (msx/boss4.asm), so the vehicles come 63 ticks after the boss point, as
+  the arcade's; the enemies who still wait then come into the fight; the arm and the claws let his shots through, as the arcade's.
+- **The arrest** (msx/far12.asm): with an enemy alive in the street slot the arresting man waited for it for ever, RoboCop's keys
+  off. That enemy now goes to slot 1, or leaves when it is taken too. Nobody new comes in the arrest. The MSX2 edition has the
+  same code.
+- **The tile cache's books are off on map 4** (r4_tg, as map 2's M2Y): the boss set lives in their RAM, and a motorcycle that
+  comes into the fight would write over it.
+- **tools/v9k/jy2/:** r4pilot.tcl (round 4's courses by keys, every object's type, place and state a tick), r4ports.tcl (every
+  V9990 and V9938 port), ramown.tcl/.py (who writes, or reads, each byte of RAM), r4new.tcl/.py (a new game after round 4 against
+  a first one), r4arrest.tcl, r4bike.tcl (the two faults above made to happen), roomwatch.tcl (the mapper), segs.tcl (the RAM's
+  segments), sprhead.py, bankdiff.py. tests/test_jy2.py: 16 tests, each shown to fail.
+
+**Verified (V):**
+- **V [JY2] the way in:** the rating over, the bonus round goes to black, then "Gangsters in junk yard. Mop them up, ROBOCOP."
+  typed a character a frame, the opening, READY?. The first character comes 19 VBLs after the $01 that ends the tune (the
+  arcade's: 16 frames; about 38 ms late). The score, the lives, the energy and its maximum come in (20,000 points, 60 of 60 in the
+  run). The 4 key gives the same.
+- **V [JY2] the round's courses,** each from START to its end with no hang. Both machines: the same state of RoboCop and of every
+  object on every tick.
+
+| Course | Ticks | FS-A1GT | FS-A1ST |
+|---|---|---|---|
+| The way most players go, the right vehicle first, to the texts and the front | 2,566 | yes | yes |
+| The left vehicle first | 3,212 | yes | yes |
+| 157 ticks still, then the left vehicle first (another crowd) | 3,332 | yes | yes |
+| The high way: the presses, the lift, the girders, the magnets, the boss point | 2,482 | yes | yes |
+| A death on the street, high up, under a press, in the fight, each with the return | 786, 2,261, 555, 1,983 | yes | yes |
+| No key | 8,396 (287 s) | yes | 5,947 (202 s) |
+| No shot: punches only | 2,638 | yes | - |
+
+- **V [JY2] against the arcade:** the boss point comes at tick 1,509 of the first course (MAME's pilot, another course: 1,465).
+  The lift's rides are MAME's tick by tick.
+- **V [JY2] the end:** STAGE CLEAR and its jingle, the arrest's steps, the closing, "Super! Robocop!", 30,000 points, "Protect the
+  innocent.", then the record's name entry (RD 04) or the front, as test ROM 54 had them after the bonus round. A game over on
+  round 4: GAME OVER, the name entry, the front.
+- **V [JY2] the arrest with an enemy alive:** the build before the correction stood still for 30 s in the arrest's state 3. Now
+  the round ends at ticks 2,565-2,566 with one enemy there, with both slots taken, and with RoboCop killed in the arrest (a life
+  less, the arrest goes on).
+- **V [JY2] a motorcycle in the fight:** before, its held slots wrote 110 bytes into the tables on the street and none in the
+  fight; now none at all. The fault itself was not seen in this edition: the change is a precaution.
+- **V [JY2] a new game after round 4's real clear is a first game:** round 1, 1,783 ticks, and round 2, 1,500 ticks, RoboCop and
+  every enemy. Test ROM 54's own first games part into kinds by the moment of START (3 on round 1, 6 on round 2 in 74 games).
+  Round 1's game is one of them; of 13 games of round 2, 12 are, and one is another mix of the same three differences.
+- **V [JY2] after a whole game** (F5 through rounds 1, 2 and the bonus round) round 4 is the 4 key's, tick by tick.
+- **V [JY2] rounds 1, 2 and the bonus round are test ROM 54's:** the bonus round truly played, 5,404 frames, 0 differences (the
+  time, the V9990's memory, its registers, its palette). Round 1, 4,241 frames: 17 in the closing of his death come up to 68 us
+  apart. Round 2, 4,144: 2 come up to 41 us apart, while the set loads. The pictures of those frames are equal (40 of 40, 16 of
+  16). zcost: 0 bytes of map 1's code.
+- **V [JY2] the room:** a build whose empty banks are filled with a marker, and the mapper watched: 0 maps of them in round 1, in
+  round 2 whole, in the bonus round, in round 4's clear and high courses, in the name entry and the front; the same ticks as the
+  normal build.
+- **V [JY2] the V9990's rules in round 4** (both machines): P1 only (no write of R#6), no P#2, no register write with the
+  interrupts on or while a command runs, the scrolls in range. VRAM is read only by the shutters (3,564 bytes of names, as on map
+  2).
+- **V [JY2] the V9938 draws nothing in round 4:** of its registers only R#15 and R#19 are written (the sound's), and the test
+  builds' monitor's.
+- **V [JY2] the RAM:** every byte written on map 4 has one owner but six variables that both sides write by design.
+  tools/ramlint.py: 0 new overlaps. 13 segments of the mapper (1-3, 5-7, 9-15) are never touched on either machine, in round 4
+  either: filled with two patterns, 0 bytes changed from the title to the front after the clear, and the play was the same to 0.1
+  ms.
+
+**Inferred (I):**
+- **I [JY2]** the same on a real V9990: only openMSX was seen.
+- **I [JY2]** round 4's pace with its pictures: today the two layers send nothing.
+
+**Left for map 4's next steps** (the arcade's side: build/archive/jy1/arcade.md and rules.md):
+- Its own set: patterns, cells, the palette, the scenes, both layers. Its sites and its scene check already have their place
+  (r4_set, page 0's m4skc).
+- Not drawn: the lift's platform, the presses, the magnets, the rollers, the vehicles with their arms, claws and riders, the
+  arresting man, the dialogue box, and every type that map 2's set does not hold. Their rules run; r4pilot.tcl logs their places.
+- The crowd: one enemy on the street and one up high at a time (the arcade: 16 at most). With a gate of its own, $29 gets a place
+  of his own too.
+- The rules that jy1 found different: the arrest twice as fast, the voice $4D 32 ticks early, the sounds $26 and $0E, the
+  conveyor, his punch on slabs, presses and magnets, two explosions at most, ten corrections still behind map 2's tests.
+- About 97 store keys go in after the text, in black. Map 4's own set will have its own count.
