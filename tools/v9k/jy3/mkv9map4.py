@@ -153,7 +153,12 @@ def main():
             first.setdefault(k, len(first))
     cap = [16 * (A_ROWS - A_STREET), 16 * A_STREET, 16 * B_STREET, 16 * (B_ROWS - B_STREET)]
     by_rank = lambda k: (min(rank[u] for u in users[k]), first[k])                     # noqa: E731
-    street = sorted((k for k in users if users[k] <= STREET | {"SOLS"}), key=by_rank)[:cap[1] + cap[2]]    # (the others stand with the rest)
+    # the machines' first: no enemy's if they filled the rows, for one held back by the gate could still come in once the arena's patterns
+    # stand there. The sniper's fill the rest (the farthest from the arena), the troopers' if he were not enough
+    late = lambda k: 2 if 0x08 in users[k] else 1 if 0x0F in users[k] else 0                             # noqa: E731
+    street = sorted((k for k in users if users[k] <= STREET | {"SOLS"}), key=lambda k: (late(k), by_rank(k)))[:cap[1] + cap[2]]
+    in_street = {"machines": sum(late(k) == 0 for k in street), "sniper": sum(late(k) == 1 for k in street), "troopers": sum(late(k) == 2 for k in street)}
+    street.sort(key=by_rank)
     rest = sorted(set(users) - set(street), key=by_rank)
     assert len(street) <= cap[1] + cap[2] and len(rest) <= cap[0] + cap[3], (len(street), len(rest), cap)
     groups = [rest[:cap[0]], street[:cap[1]], street[cap[1]:], rest[cap[0]:]]
@@ -377,7 +382,7 @@ def main():
     inc += [f"{k}: equ {v}" for k, v in ov.items()]
     (G4 / "v9k.inc").write_text("\n".join(inc) + "\n")
     write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one, at_a)
-    js.update(keys={"all": nkey, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
+    js.update(keys={"all": nkey, "street": in_street, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
               records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks], types=sets,
               tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost, icon=icon, low_slack={s: r["least_slack"] for s, r in lows.items()},
               low={s: {"banks": r["banks"], "writes": len(r["writes"]), "pixels_x_ticks": r["cost"]} for s, r in lows.items()},

@@ -226,14 +226,14 @@ class Game4(unittest.TestCase):
         self.assertEqual(len(asm(self.inc, "m4_lift")), 11)
 
     def test_street_keys(self):
-        """The arena's patterns take the places 1104-1455: only the street's own objects ask for them."""
+        """The arena's patterns take the places 1104-1455: only the street's machines and the sniper ask for them, no enemy who could come late."""
         e = self.e
         self.assertEqual((e["V9_KA2"], e["V9_KB1"]), (1104, 1456))
         ask = lambda a, n: any(1104 <= q[0] & 0xFFF < 1456 for v in self.h.ent[a:a + n] if v != 0xFFFF for q in self.h.recs[v])     # noqa: E731
         sets = dict(self.sets(), **{k: (e[f"V9_{k}_BASE"], n) for k, n in (("EB", 9), ("SH", 5), ("GR", 4), ("EBD", 32), ("EBF", 16), ("W1", 16), ("CAR", 4))},
                     ROBOG=(e["V9_ROBOG"], 396), BODYG=(e["V9_BODYG"], 84))
         self.assertLessEqual({k for k, v in sets.items() if ask(*v)},
-                             {"SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", "SOL", "08", "0F"})
+                             {"SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", "SOL", "0F"})
         arena = [2 ** 16 if v == 0xFFFF else v for k in (0, 1, 3, 7, 8, 9, 0xB, 0xC, 0xD, 0xE, 0xF) for v in [self.h.ent[self.o["M4_SOL"] + k]]]
         self.assertFalse(any(1104 <= q[0] & 0xFFF < 1456 for v in arena for q in self.h.recs[v]))        # the solids that can stand in the arena
         for t in ("V9_ROBO", "V9_BODY"):
