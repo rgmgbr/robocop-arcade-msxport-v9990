@@ -11,12 +11,15 @@ which enemy waits, where, how long, and what is left over 16 sprites a line.
      --die N           N sprites a line kept on the ground's lowest 16 lines for the next to die there
      --solids 0|1      the solids (crates, pickups) counted (1) or giving way (0, map 2's rule (c)); default 0
      --live K          who is in counts by more than his picture: 0 no; 1 his type's pictures at his y, all of them; 2 those on the ground's
-                       lowest lines alone (he may die there: 4 a line, not 2)
-     --robo 1          RoboCop by his room (map 1's cr0) in place of his picture
+                       lowest lines alone (he may die there: 4 a line, not 2); 3 the same as the game counts it: 2 more there ($0F 1)
+     --robo 1          RoboCop by his room (map 1's cr0) in place of his picture; 2 as the game counts it: 1 more on his lines
      --bul N           N sprites a line kept for the bullets of each shooter in the view, on the lines of his pictures
-     --more 1          room kept too for: a magnet near the view (2 a line from the top to its lowest place), a slab in the air (3 a line
-                       from its place to the ground), the standing throwers of the next 64 px, a trooper's bullets (2 on his lines)
-     --pat2 N          after N refusals a head counts the picture alone (--live, --robo and --bul off), margin 1
+     --more M          room kept too for (a sum): 1 a magnet near the view (2 a line from the top to its lowest place), 2 a slab in the air
+                       (3 a line from its place to the ground), 4 the standing throwers of the next 64 px, 8 a trooper's bullets (2 on
+                       his lines)
+     --pat2 N          after N refusals a head counts the picture, those let in and not yet seen and the slabs alone, margin 1
+     --slab N          the slabs never held: their whole fall's room (3 a line) kept from N ticks before the tick they fall
+     --cap N           the slabs held, N ticks at most (with --slab: their room kept for them before and meanwhile)
      --off             no gate: the arcade's crowd
 Never held: the throwers that stand on a ledge ($1D v2: they can come from nowhere else), and the slabs at their record's tick; a slab
 waits above the view for room on its whole fall (3 a line) from the tick it is due to fall.
@@ -46,6 +49,8 @@ STR = (("A", 0), ("B", 608), ("C", 864), ("D", 1152), ("E", 1280), ("F", 1400), 
 
 SHOOT = {0x01, 0x02, 0x08, 0x0F}
 CR0 = ((-127, -112, 1), (-111, -49, 3), (-48, -33, 4), (-32, -22, 5), (-21, -14, 3), (-13, 9, 2))      # (map 1's, from his y)
+ROBG = (((-127, -112, 1), (-111, -49, 3), (-48, -33, 2), (-32, -22, 2), (-21, -14, 1)),
+        ((-111, -49, 2), (-48, -22, 2)), ((-96, -22, 2),), ((-111, -49, 3), (-48, -22, 1)), ((-111, -49, 3), (-48, -22, 2)), ((-111, -22, 2), (-21, -1, 1)))
 ORDER = ("hud", "boom", "press", "$12", "shot", "bullet", "robo", "lift", "roller", "veh", "rider", "bike", "crowd", "last", "pair", "magnet", "car", "solid")
 
 
@@ -190,7 +195,7 @@ def replay(name, a, room, life):
     ms, mu = a.margin
     queue = {0: [], 1: [], 2: []}
     came, wait, refused, why = {}, {}, collections.Counter(), {}
-    STILL = {(0x1D, 2)}
+    STILL = {(0x1D, 2)} | ({(0x12, 1), (0x12, 2), (0x12, 0)} if a.slab and not a.cap else set())
     start = {}                                                  # (a slab: the tick it begins to fall in the arcade)
     for r, v in recs.items():
         if v[0] == 0x12:
@@ -210,7 +215,7 @@ def replay(name, a, room, life):
             r = due[nxt][1]
             v = recs[r]
             if (v[0], v[1]) in STILL and not a.off:
-                came[r], wait[r] = t, 0
+                came[r], wait[r] = t - (start[r] - v[4] if r in start else 0), 0
             else:
                 queue[2 if v[0] == 0x12 else 1 if (v[0], v[1]) in UP else 0].append(r)
             nxt += 1
@@ -232,7 +237,7 @@ def replay(name, a, room, life):
                     w = life[r] if a.room == "life" and refused[r] < a.pat else {y + dy: n for dy, n in room[typ].items()}
                     if k == 2:
                         w = {l: 3 for l in range(512, 754)}
-                    if a.more and typ == 0x08:
+                    if a.more & 8 and typ == 0x08:
                         w = {l: n + (2 if l - y >= -36 else 0) for l, n in w.items()}
                     late = refused[r] >= a.pat2
                     lim = 16 - (1 if late else mu if k else ms)
@@ -246,6 +251,8 @@ def replay(name, a, room, life):
                                 ok, bad = False, (int(c), l)
                     if not ok and r not in why:
                         why[r] = (bad, {k2: int(v2[bad[1]]) for k2, v2 in lastwho.items() if v2[bad[1]]})
+                if not ok and k == 2 and a.cap and refused[r] >= a.cap:
+                    ok = True
                 if not ok:
                     refused[r] += 1
                     break
@@ -259,6 +266,7 @@ def replay(name, a, room, life):
         n = fixed.copy()
         nv = 0
         extra = np.zeros(H, np.int16)
+        must = np.zeros(H, np.int16)
         for r, tc in came.items():
             typ, var, x0, y0, t0, slot, gone = recs[r]
             tt = t - (tc - t0)
@@ -281,14 +289,16 @@ def replay(name, a, room, life):
                 if a.live and not dy:
                     for d2, c in room[typ].items():
                         l = py + d2 - cy - 36
-                        if 0 <= l < H and (a.live == 1 or d2 >= -15):
+                        if 0 <= l < H and a.live == 3 and -15 <= d2 <= 0:
+                            g[l] = {0x01: 2, 0x2B: 2, 0x09: 2, 0x1D: 2, 0x0F: 1}.get(typ, 0)
+                        elif 0 <= l < H and a.live < 3 and (a.live == 1 or d2 >= -15):
                             g[l] = max(0, c - w[l])
-                if a.more and typ == 0x08 and not dy:
+                if a.more & 8 and typ == 0x08 and not dy:
                     for d2 in range(-36, 1):
                         l = py + d2 - cy - 36
                         if 0 <= l < H:
                             g[l] += 2
-                if a.more and typ == 0x12:
+                if a.more & 2 and typ == 0x12:
                     b = max(0, py - cy - 36 - 15)
                     g[b:min(H, 754 - cy - 36)] = 3
                     g = np.maximum(g - w, 0)
@@ -301,15 +311,17 @@ def replay(name, a, room, life):
                     for d2, c in room[typ].items():
                         l = py + d2 - cy - 36
                         if 0 <= l < H:
-                            extra[l] += c
+                            must[l] += c
         if a.more:
-            for mx, my in ((487, 715), (711, 715), (1239, 715)):           # (the magnets: their lowest y)
+            for mx, my in () if not a.more & 1 else ((487, 715), (711, 715), (1239, 715)):           # (the magnets: their lowest y)
                 if -40 < mx - cx < 296 and my - cy - 36 > 0:
                     g = np.zeros(H, np.int16)
                     g[:min(H, my - cy - 36)] = 2
                     extra += np.maximum(g - fix.get("magnet", 0), 0)
             for r, v in recs.items():
-                if (v[0], v[1]) in STILL and r not in came and 0 <= v[2] - cx - 256 < 64 + 32:
+                if v[0] == 0x12 and a.slab and r not in came and start[r] - t < a.slab and -24 < v[2] - cx < 256 + 24:
+                    must[:max(0, min(H, 754 - cy - 36))] += 3
+                if a.more & 4 and v[0] != 0x12 and (v[0], v[1]) in STILL and r not in came and 0 <= v[2] - cx - 256 < 64 + 32:
                     for d2, c in room[v[0]].items():
                         l = v[3] + d2 - cy - 36
                         if 0 <= l < H:
@@ -319,9 +331,15 @@ def replay(name, a, room, life):
             g = np.zeros(H, np.int16)
             yl = int(np.nonzero(fix["robo"])[0].max()) if fix["robo"].any() else None
             if yl is not None:
-                for a0, b0, c in CR0:
-                    g[max(0, yl - 9 + a0):max(0, yl - 9 + b0 + 1)] = c
-                extra += np.maximum(g - fix["robo"], 0)
+                if a.robo >= 3:
+                    for a0, b0, c in ROBG[a.robo - 3]:
+                        extra[max(0, yl - 9 + a0):max(0, yl - 9 + b0 + 1)] += c
+                elif a.robo == 2:
+                    extra[max(0, yl - 9 - 48):yl + 1] += 1
+                else:
+                    for a0, b0, c in CR0:
+                        g[max(0, yl - 9 + a0):max(0, yl - 9 + b0 + 1)] = c
+                    extra += np.maximum(g - fix["robo"], 0)
         s = stretch(cx)
         k = int(n.max())
         ls = losers(who) if k > 16 else {}
@@ -332,7 +350,7 @@ def replay(name, a, room, life):
         if k > 16:
             l = int(n.argmax())
             rows.append((t, s, k, l, {q2: int(v2[l]) for q2, v2 in who.items() if v2[l]}, dict(ls)))
-        last, lastwho, pict = n + extra, who, n
+        last, lastwho, pict = n + must + extra, who, n + must
     return stat, rows, wait, {r: queue[k] for k in queue for r in queue[k]}, recs, why, crowd, end, came, lost
 
 
@@ -351,6 +369,8 @@ def main():
     ap.add_argument("--pat2", type=int, default=10 ** 6)
     ap.add_argument("--robo", type=int, default=0)
     ap.add_argument("--bul", type=int, default=0)
+    ap.add_argument("--slab", type=int, default=0)
+    ap.add_argument("--cap", type=int, default=0)
     ap.add_argument("--off", action="store_true")
     ap.add_argument("--show", type=int, default=0)
     ap.add_argument("--rows", type=int, default=0)
