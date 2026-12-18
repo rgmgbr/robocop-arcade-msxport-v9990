@@ -1327,6 +1327,27 @@ sm_two6:   equ FAR_AT+36       ;   FAR6's spare entry (msx/equ.inc FAR_AT+36: ms
         if (m3_pp+1 > 0C8E9h) | ((H2_BLK < PCQ+PC_SET+1) & (PCQ < H2_BLK+SL_LEN)) | (H2_BLK+SL_LEN > MAPRAM+0FCh) | (XS_N2B*SL_LEN > 246)
         error "msx/ram.inc: map 2's crowd RAM (m2h) out of its room"
         endif
+; (jy5, 2026-12-18) map 4's own bytes, C040h-C0DFh: free there alone (tools/ramlint.py --free 4:8; map 2 keeps H2_BLK in
+; them, maps 2 and 5 PCQ). Its crowd slots are map 2's, XS_B2 and XS_BB, and h_rec, H_BLK her slot; h_rec2 stays 0 (one
+; pair). The map's set-up zeroes all of it (msx/far7.asm x_si_h2). What the renderer reads of it is in the form of
+; build/archive/jy5/iface.md
+EX4:       equ MAPRAM+64       ; C040h-C07Fh: the explosions $0E in places of their own, the first free one taken, EX4_N x
+EX4_N:     equ 8               ;   EX4_L bytes:
+EX4_L:     equ 8
+EX4_F:     equ 0               ;   +0 the picture shown, 1-6; 0 the place is free; 80h to come (EX4_T ticks to its first),
+EX4_T:     equ 1               ;   +1 its ticks left,
+EX4_X:     equ 2               ;   +2 word, +4 word: the arcade's x and y (its anchor: drawn there, nothing added),
+EX4_Y:     equ 4
+EX4_V:     equ 6               ;   +6 two bytes left
+AR_BLK:    equ EX4+EX4_N*EX4_L ; C080h-C0A8h: SL_LEN, the arresting man $29's own block (en_on's layout, +0 = 0: not there)
+AR_BOX:    equ AR_BLK+SL_LEN   ; C0A9h: the end's talk as it stands: 1, its black box is up,
+AR_LN:     equ AR_BOX+1        ; C0AAh:   its line (0 none, 1, 2),
+AR_NC:     equ AR_BOX+2        ; C0ABh:   the characters of it written so far,
+AR_CU:     equ AR_BOX+3        ; C0ACh:   1, the cursor after them
+J4_END:    equ AR_BOX+4
+        if J4_END > MAPRAM+0E0h
+        error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
+        endif
         endif
 xs_ptr:    equ 0CE01h          ; word: the working crowd slot's block (sl_ptr's for a slot XS_S on); CE01h-CE0Fh are
 xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_ISR); xs_end: XS_S + the map's count
