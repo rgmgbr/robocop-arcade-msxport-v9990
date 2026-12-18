@@ -9778,3 +9778,124 @@ record's first camera stamp, and a look puts it back on the record's queue entry
 
 **Not done:** the 16-a-line rule on the van's fight's bullets and on the street's growth (above); the control on DST,
 DVN and DGO; the doorway thugs; a test ROM; real hardware.
+
+## M2DOR (2026-12-18): map 2's doorway thugs come out of their door when it is in the view, else walk in from the view's edge; none made and never seen; no test ROM
+
+Branch m2dor from main's 673f18ce (clone W/m2dor, runs W/m2dor_runs; W = ~/msxports-work/v9k). M2APT's item 3: a doorway
+thug ($01 whose record's +$18 is FFh: hidden in his door for his wait, then out of it, docs/F5_DESIGN.md) waits for room
+in his queue like any other and was placed at his door when his turn came, so he came out after his door had scrolled
+away. The brief: build/archive/m2dor/BRIEF_m2dor.md; the report: build/archive/m2dor/m2dor.md, the sheets beside it. Base:
+main's `make rom TAG=44` 4752f4b1d6490b6b10d43da53974df07aebf589d0a7f0491fa92e63297c5794f, D4 twin
+88f094eb042b2a2d980f6ec328b71a2613dc9d544965553c742ec75101af65a4. After: `make rom TAG=44`
+d4862788d22c759e09a28f4df89eae270ac80848dcba7abc5e1f7149f7d30d91, D4 twin
+dc0a1c970477dbed5abfc0fa069b5ee90e37ba3c753f6e095947c5578ff4ea54. Courses (lane a, each batch in a fresh openMSX 22.0, the
+FS-A1GT; CLS, QUS and IS the FS-A1ST), each with tools/v9k/m2dor/dor_probe.tcl and tools/v9k/m2apt/apt_probe.tcl: m2s16's
+six (tools/v9k/m2s16/lane_s16.tcl, KRGF first; runs b0 main, f1r a first build, f2r the fix), M2DTH's DGO on TAG=44 (b0g,
+f2g) and DST, DVN on the D4 twin (b0d, f2d); map 1's lane (tools/v9k/m2apt/lane_m1.tcl, m1f2); the pictures through
+tools/v9k/m2t45/pic45.tcl (pcm, pcm2, pcf, pcf2); MAME 0.289's m2n and m2q traces (build/v9k/mame2/*/trace.txt).
+
+The change (FAR6 only, msx/far6.asm; map 2 only, st_map 2): a doorway thug's door is in the view when its x is in the
+view's columns and its feet on window lines DOR_L (24) to 211.
+- tos1 (en_spawn's x_ty_o1s) ends in tos_m2: made with his door out of the view, he is marked (en_ph: 1 his door left of
+  the view's middle, 2 right of it; en_ph is 0 from obj_spawn's zeroed block and unused before his script starts) and his
+  door's wait is cut to 31 ticks at most (records 24 and 25, made together, keep their 31-tick stagger).
+- o1d_fe (his wait over) calls dor_fe first: on map 2 with his door out of the view now (the camera went on during his
+  wait), he is marked and stays hidden (FFh).
+- o1_door's FFh path jumps to dor_t while marked: hidden each tick; his street is the upper one (M2_G1 479) while the
+  camera is above DOR_CY (351: its rests are 256 on the upper street, 336 with RoboCop on the walkway, 512 on the lower
+  street), else the lower one (M2_G2 735); a thug whose y is above that street (a ledge's door, 335 or 351, or the upper
+  street's once the camera is down) waits on it; his x just off the view's edge on his side (cam_x + 241, dx -15, or
+  cam_x + 528, dx 272: the sprite out of the view, and on the window's x for v9g_blog and msx/van.asm vt_xs2, so the van
+  waits for him), the other edge where his street's ground is not there (msx/obj01.asm gnd_probe), where he is if
+  neither; a ledge's thug there becomes a street thug (variant 4 -> 1). When his wait is over, his street's feet line is
+  in the window (DOR_L-211), no entry has come in this picture (g2_pic and g_ref: the gate's one entry a picture) and
+  every line of the last picture's LINECNT from y - 63 to y + 13 (type $01's pictures, g2c_e01) holds DOR_LIM (10 = 16 -
+  G2_MW 2 - his 4) at most, he comes: the picture's entry taken (g2_pic, g_ref FFh as g2_yes), frame 16 so that o1d_out
+  ends his door's frames at once, FEh; the next tick his script starts (turned to RoboCop) and he walks in.
+- FAR6 7799 -> 8099 bytes (bank 32, 93 free): tos_m2 BE84h, dor_fe BE9Dh, dor_in BEAFh, dor_ln BED6h, dor_edge BEF0h,
+  dor_t BF08h; the hooks in tos1, o1_door and o1d_fe add 2, 7 and 4 bytes. No RAM of its own. Its equates of the
+  renderer's and the gate's bytes (dor_lc LINECNT, dor_np v9_npic, dor_zf g2_pic, dor_ref g_ref, dor_g1, dor_g2) are
+  checked against FAR31's and FAR24's labels by tests/test_m2dor.py, with DOR_LIM against G2_MW.
+- A first build (f1, 036f01d0) waited on the lower street only once the camera was past DOR_CY and kept the doors' whole
+  waits: KRGF's 28 and 29 (RoboCop on the walkway, the camera resting at 336) waited at their ledge to the course's end,
+  never seen, and QUI's 40 and 41 waited 63 and 95 ticks at the edge, past the course's end.
+
+**Verified (V):**
+- **V [M2DOR] the cause on main** (dor_probe's M, S, V and G lines; tools/v9k/m2dor/dor_ana.py): the twelve doorway
+  records (2; 10-12; 24, 25; 28, 29; 38-41; doors at (527,335), (687,479), (911,479), (847,351), (959,735)) are made 32
+  to 587 ticks after due (their queues: the street queue behind walkers, the queue up high behind record 26; the gate's
+  reserve phase, G2_PAT). 37 of the nine courses' doorway records were made and never seen: 24 and 25 (CLR, CLS, CLK,
+  QUI, QUS, DST, DVN: their door on the upper street 14-38 lines above the window, the camera going down; they stand
+  there until removed), 29 (all but DGO; KRGF's 28 too: the ledge above the window), 40 and 41 (made 135-321 pixels left
+  of the view: removed by en_move in their first tick). 39 came out of his door 67-71 pixels left of the view and walked
+  in 87-132 ticks after made. DGO's 2 and 10-12 were all seen; KRGF's 24 and 25 never came (the course ends).
+- **V [M2DOR] after:** every doorway record made on the nine courses is seen (tools/v9k/m2dor/dor_tab.py's tables, main
+  beside the fix beside MAME's, in the report). CLR: 24 from the right edge on the lower street at 681 (43 pictures), 25
+  at 708 (6, then killed), 29 from the left edge on the upper street at 584 (63), 39 from the left edge at 996 (main's
+  1051), 40 at 1090 (43), 41 at 1111 (41); CLS, CLK and DVN the same within 5 ticks, DST 6-17 ticks later (its camera 16
+  ticks behind CLR's); DVN's 28 (his door at the window's top: feet line 10 at main's making, above DOR_L) from the left
+  edge on the upper street at 538 (99 pictures; main's showed 1, at the window's top); QUI and QUS: 24, 25 and 29 on the
+  lower street at 511-542, 38-41 from the left edge at 810, 928, 1081 and 1099 (the course ends at 1118); KRGF: 28 and 29
+  on the upper street from the left edge at 612 and 684 (159 and 169 pictures). The others, their door in the view at
+  their making and at their wait's end (2 and 10-12 on every course but QUI's and QUS's 11 and 12; 28 on CLR, CLS, CLK,
+  QUI, QUS and DST; 38 on CLR, CLS, CLK, DST and DVN), come out of their door within 4 ticks of main's (DST's 28 at 528,
+  main's 532). QUI's and QUS's 11 and 12, whose door left the view in their wait (x 3 and 1 at making), walk in from the
+  left edge with no door frames, 20 ticks before main's came out of their door off the view. QUI's 38 (QUS's at the same
+  ticks), queued at 508 behind 5 records on both builds and at the street queue's head from 509, is taken at 806, main's
+  at 585 (apt_probe's K lines): nothing comes on the street between 509 and 805 on the fix, while 24, 25 and 29 are on
+  the lower street until 609-615.
+- **V [M2DOR] the pictures** (pic45.tcl on main's and the fix's ROM, CLR, each in a fresh session; tools/v9k/m2apt/
+  apt_sheet.py: build/archive/m2dor/sheets/clr_rec29.png, clr_rec24_25.png, clr_rec39_41.png): main's 29 at (847,351)
+  and 24, 25 at (911,479) drawn by no entry, the fix's walking in from the edges; m2k_caps (--raster --mamepx):
+  character, HUD and band pixels differing 0 on all 28 pictures (14 of each build).
+- **V [M2DOR] the round:** STAGE CLEAR on CLR, CLS and CLK at ticks 3866, 3907 and 2267 (main's 3919, 3890, 2243; MAME
+  2082), DVN 3963 (main's 3939); MAME's 78 records all taken or made there (the port's 62 made), none made after the
+  van's T + 63, no doorway thug alive then (their last ends at 1259). QUI and QUS end before 51, 55, 57, 58, 61, 62, 63,
+  68 and 69 come (main's 58, 61, 62, 63, 68 and 69): the doorway thugs now shown hold their crowd slots longer.
+- **V [M2DOR] DST's van never came** on the fix (the course's 240 s cap, VQ_T 4502): DST's clear pilot gives no key
+  from tick 1330 and leaves a bald thrower ($1D variant 1) standing at (1482,735) on the window. On main he stood in a
+  crowd slot of XS_B2, which msx/van.asm vt_xs2c counts with VAN_BLW's 1800-tick guard, so main's van came at T + 63 +
+  1800 (3081); on the fix's timing he stands in the street slot (sl_blk), which v9g_blog (CR2V 1) counts with no cap.
+  No doorway thug is alive then; the van's rule is M2VT's, unchanged.
+- **V [M2DOR] lines over 16** (tools/v9k/m2tg/m2tg_over.py), main / the fix: KRGF, CLR, CLK, DST, DGO 0 / 0; CLS 3 / 0;
+  QUI, QUS 1 / 0; DVN 3 / 3 (the fix's at ticks 3124-3128, 17-18 on lines 58-66: 9-10 enemy bullets, the $09 and the
+  $1D up high, RoboCop and his shots, at the van's fight's start, as main's at 3132-3138; no $01 on those lines). The
+  first build: CLR 4 (3132-3140, the same mix).
+- **V [M2DOR] the logic against main's** (tools/v9k/m2apt/apt_tcmp.py, m2c_log's T lines): CLR and CLK every field equal
+  to tick 605, at 606 a count of characters in the view (the rule moved 29 to the upper street's left edge, hidden, at
+  551: the T line has no enemy's place); CLS camxw (the last picture's camera) from 306, the rest to 605; QUI camxw from
+  332, the rest to 335 (QUI's 11 above at 336), QUS to 335. Before the rule acts the fix runs a few more cycles a tick
+  (the hooks, tos_m2 and dor_fe at each doorway thug), so pictures close at other times: camxw only. DGO (every doorway
+  thug's door in the view): its doorway records made at main's ticks, its logs equal to main's but for the time stamps,
+  three 0.5 s samples' fields (a tick and the stack's sample), an R line and a key's repeat flag a tick later; 3,106
+  pictures on both. KRGF (in the map 1 lane and m2s16's) equal to main's to 148.0095 s, past rec 2's making (147.97 s).
+- **V [M2DOR] map 1:** lane_m1.tcl's five courses on the fix against main's run W/m2apt_runs/m1v4 (main's ROM 4752f4b1):
+  TLC's, I's and IS's logs byte-equal; KRGF's and TLE's equal through map 1 and into map 2, to 148.0095 s and 154.5788 s
+  (map 2 from 141.87 and 146.26 s). Coverage: tos_m2, dor_fe and dor_t 0 on TLC, I and IS; on KRGF from 147.9716 s
+  (tos_m2), 147.9718 (dor_fe), 164.92 (dor_t), on TLE from 152.18 s. W/nb1_runs/cmp_nb1.sh: as main's
+  (W/m2apt_runs/cmp_nb1_m2apt_v4.txt) but in map 2's parts (TLE's play 2, KRGF's lines after its first 3340).
+- **V [M2DOR] the checks:** `make test` 208 OK (16 skipped; tests/test_m2dor.py's 2 new); `python3 -I tools/ramlint.py
+  --m6 --m7` 0 new overlaps (204 and 206 known); zcost against W/main_logs/zc_new36/game_v9k_test44: bank 32 (FAR6) only,
+  "map 1 code differs at 0 bytes outside sites, map 2's page 0, the set-up's tables and vmap".
+- **V [M2DOR] the arcade** (MAME m2n, m2q): each doorway thug comes out of his door while it is in the view, 31-32 ticks
+  after the one before him (24 at 413, 25 at 444, x 205 and 167 on the view, line 187; 28 and 29 at 427 and 458 on the
+  ledge, line 59, until the camera goes down at 677; 38-41 at 678-773, x 155-191).
+
+**Inferred (I):**
+- **I [M2DOR]** the stand-ins are the arcade's places as near as the port's waits allow: a door left behind by the camera
+  is beside the view, so its thug comes from that side, as the arcade's thug who came out on time and was left behind
+  would walk back into the view; the upper street and the ledge never come back once the camera is down, so their late
+  thugs come on the street in the window. Known differences for the notes: a late doorway thug walks in from the view's
+  edge with no door frames; 24, 25 and 29 may come on the lower street, and the ledge's 28 and 29 as street thugs.
+- **I [M2DOR]** DST's stall is the van's wait meeting a thrower the pilot never shoots: a player who shoots him lets the
+  van in; the 1800-tick guard covers XS_B2's walkers but not the street slot's (v9g_blog), on main too with another
+  timing.
+- **I [M2DOR]** QUI's 38 waits for the gate's room on the lower street, fuller with 24, 25 and 29 and then their bodies
+  (the dead stay sprites): the crowd rule's wait, as the later records (51, 55, 57) that QUI's and QUS's courses end
+  before.
+- **I [M2DOR]** the room test reads the last picture's counts with RoboCop and his shots as drawn (not the gate's whole
+  reserve for them), with a margin of 2 and a doorway thug's 4 a line on all his lines: on the nine courses no picture
+  passed 16 through it; a fan fired into his lines in the picture after his entry is the case it does not reserve.
+- **I [M2DOR]** the same on real hardware: the rule is the CPU's own logic, LINECNT the renderer's own count.
+
+**Not done:** a test ROM; the van's guard for the street slot's walkers (M2VT's rule, outside this step); real hardware.
