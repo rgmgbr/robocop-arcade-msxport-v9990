@@ -209,6 +209,9 @@ dbp0:
         ld a,1
         ld (BB_V),a
         ld (BB_V+1),a
+        if V9K                  ; (jy2) the V9990 edition leaves BMB out: nothing into the V9958
+        ret
+        else
         ld a,(sh_8)
         push af
         ld a,BMB_BANK
@@ -231,6 +234,7 @@ dbp2:
         pop bc
         djnz dbp2
         ret
+        endif
 
 dbm_sl:                         ; the bombs' own slots (msx/ram.inc)
         dw DBM_S0,DBM_S1,DBM_S2,DBM_S3
@@ -1190,6 +1194,7 @@ bu_load:                        ; (bu_want, the first) the strip into its slots:
         push de
         ld a,1
         ld (BU_LD),a
+        if V9K == 0             ; (jy2: BMB as in dbm_pat)
         ld a,(sh_8)
         push af
         ld a,BMB_BANK
@@ -1221,6 +1226,7 @@ bul1:
         djnz bul1
         pop af
         call map8
+        endif
         pop de
         pop bc
         ret
@@ -1352,6 +1358,9 @@ bf_load:                        ; the strip into the fight's place: its slots he
         ld c,BF_S0
         ld b,16
         call buh1
+        if V9K                  ; (jy2: BMB as in dbm_pat)
+        ret
+        else
         call vdp_wait
         ld a,(sh_8)
         push af
@@ -1376,6 +1385,7 @@ bfl1:
         djnz bfl1
         pop af
         jp map8
+        endif
 bf_box:                         ; A = a pose 2-7, C = a burst: its box at its anchor, cut to the page and the view: B, C
         push ix                 ; its first and last page x, D, E its first and last page line, H, L the cuts (left,
         sub 2                   ; top), A its x in the strip; C (the flag): none of it there (IX, IY kept)

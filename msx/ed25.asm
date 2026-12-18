@@ -1269,6 +1269,9 @@ m26c2:
         ld d,a
         jp (iy)
 m26_out:                        ; a pair's rows, patterns and colour rows into the set m26_es, within mk_n
+        if V9K                  ; (jy2) the V9990 edition leaves M26 out: no V9958 sprite
+        ret
+        else
         ld a,(mk_n)
         ld e,a
         ld a,(m26_rw)
@@ -1458,6 +1461,7 @@ m26q9:
         out (VDP_DATA),a
         djnz m26q9
         ret
+        endif
 m26_rv16:                       ; 16 bytes from HL, each one's bits reversed, to the VDP
         ld b,16
 m26r1:

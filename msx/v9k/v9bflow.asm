@@ -10,10 +10,8 @@
 ;   alone), so that the round's text starts at the arcade's frame whatever the restart took (msx/v9k/v9bonus.asm b9_tw).
 ; - fb_d4 (D4 test builds): the 3 key at START (msx/gameinit_far.asm: snd_init there, below B800h), a new game's lives,
 ;   energy and score; no black owed.
-; - fb_end: the round's end (its rating over, or a cheat build's F5), from FAR9: until round 4 exists the game ends here as
-;   it did after map 2 (test ROM 53): the front's lasting views back (m2_vpon), then the record's name entry or the front
-;   (m2_rec). The round used the whole V9990: no map's set is loaded any more (v9_map, v9_stmap 0: msx/v9k/v9rset.asm
-;   v9_mapset then sends the next game's whole store).
+; - fb_end: the round's end (its rating over, or a cheat build's F5), from FAR9: (jy2) round 4, map 4, by its text
+;   (msx/v9k/v9map4.asm r4_in, FAR35). The game's end that test ROM 54 had here is now map 4's (r4_end there).
 
 FB_T0:     equ RTX_KEY          ; word: the black's start (E6h, E7h: 3.911 us a count)
 
@@ -126,25 +124,32 @@ fb_d4:                          ; (st_carry's lives and round set by the caller,
         ld (r_emax),a
         jp fb_rs
 
-fb_end:                         ; (page 0 on the BIOS, the round's interrupt routine on)
-        di
-        in a,(0A8h)
-        or 3
-        out (0A8h),a
-        ld a,9                  ; the V9990's interrupts off, its flags cleared
-        out (V9_SEL),a
+fb_end: ld hl,r4_in35           ; (jy2) the round's end (page 0 on the BIOS, the round's interrupt routine on): round 4, its text
+f35:    ld a,FAR35_BANK         ; first (msx/v9k/v9map4.asm, never back). HL = an entry of FAR35's
+        jp fx_far
+
+m4_rnd:                         ; (m2_rnd: a round's start on the maps with map 2's shutters, interrupts off, page 0 on its
+        ld a,(st_map)           ; RAM) map 4's: FAR35's r4_rnd, then Z; else ED_PH's test
+        cp 4
+        jr nz,m4e1
+        push bc
+        push de
+        push hl
+        ld hl,r4_rnd35
+        call f35
+        pop hl
+        pop de
+        pop bc
         xor a
-        out (V9_REG),a
-        ld (v9_map),a
-        ld (v9_stmap),a
-        ld a,7
-        out (V9_INT),a
-        ld a,2
-        ld (V9_HOLD),a
-        ld (st_map),a           ; (the record's RD: map 2, as test ROM 53's)
-        ei                      ; (the sound meanwhile: IM 2, the routine in page 3)
-        call m2_vpon
-        jp m2_rec
+        ret
+m4_edph:                        ; A = ED_PH, 0 on map 4 (its boss's phases are none of the van's)
+        ld a,(st_map)
+        cp 4
+        ld a,0
+        ret z
+m4e1:   ld a,(ED_PH)
+        or a
+        ret
 
         ds fb_endx-$, 0         ; the entries' fixed places (msx/equ.inc)
         jp fb_end

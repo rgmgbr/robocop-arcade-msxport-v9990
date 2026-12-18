@@ -34,6 +34,19 @@ j_ex_ai7:    ret
         include "sprinit_far.asm"
 RT_B9:     equ 0                ; (bn2) rt_vbl: msx/v9k/v9flow.asm's fl_step
         include "rtext.asm"
+        if V9K
+x_si_h2:                        ; (jy2; sprites_init on maps 3-7) h_rec2 to m3_pp empty: msx/ramx.asm x_h_step reads the
+        ld hl,h_rec2            ; second pair's byte and tk_new on every map with a pair, the renderer m3_tkf, m3_fli and
+        ld b,m3_pp+1-h_rec2     ; m3_flt where it draws solids; only map 2's set-up zeroed the first two, and every
+        xor a                   ; restart leaves the front's layer there (msx/v9k/v9boot.asm v9b_fv, after the clear): on
+sih1:   ld (hl),a               ; map 4 its CAh at h_rec2 became a second hostage at a taker's second turn, and her
+        inc hl                  ; block's bytes hung the game
+        djnz sih1
+        jp si_xs9
+        if m3_pp-h_rec2-6
+        error "msx/far7.asm x_si_h2: h_rec2 to m3_pp not seven bytes in a row"
+        endif
+        endif
         if $ > 0B800h
         error "msx/far7.asm: code at B800h on (the MSX Pico+ rule)"
         endif

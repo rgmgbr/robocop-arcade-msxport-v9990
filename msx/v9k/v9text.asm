@@ -107,9 +107,9 @@ flg_e3: ld (RTX_KEY),hl
         call fl_text
         call fl_step
         call fl_doff
-        call fl_award
-        jp fb_go                ; (bn2) the shooting bonus round next (msx/v9k/v9bflow.asm), which ends with m2_vpon and
-        ds 3,0                  ; m2_rec; (its room: the call it took, so that nothing after it moves)
+        ld hl,r4_end35          ; (jy2) the clear's points, and map 4's end: FAR35's (msx/v9k/v9map4.asm: the front, never
+        call f35                ; back here); (12 bytes as before, so that nothing after them moves)
+        jp fb_go                ; (bn2) map 2's: the shooting bonus round next (msx/v9k/v9bflow.asm)
 flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, the display on
         ld c,5
         call fl_wait
@@ -847,10 +847,10 @@ m2_rnd:                         ; the round's start on map 2 (m2r, interrupts of
         xor a
         out (V9_REG),a
         ld (v9_r15),a
-        ld a,(ED_PH)            ; (m2dth) a new life in the van's fight with the van in layer A: Way A's state as m2_lcl
-        or a                    ; kept it (v9_round's ovf_round ran its first steps again, vh0 and vs0: the van out of
-        ret z                   ; layer A some 25 pictures, test ROM 47's garbage), and its record's colours (ovf_round's
-        ld a,(VN_M2MK)          ; scene check took the street's)
+        call m4_rnd             ; (m2dth) a new life in the van's fight with the van in layer A: Way A's state as m2_lcl
+        ret z                   ; kept it (v9_round's ovf_round ran its first steps again, vh0 and vs0: the van out of
+        nop                     ; layer A some 25 pictures, test ROM 47's garbage), and its record's colours (ovf_round's
+        ld a,(VN_M2MK)          ; scene check took the street's). (jy2) m4_rnd: ED_PH's test, and map 4's round start
         cp 5Ah
         ret nz
         push bc
@@ -878,7 +878,7 @@ m2_rnd:                         ; the round's start on map 2 (m2r, interrupts of
         pop bc
         ret
 m2_vkeep:                       ; (m2dth) a new life's closing in the van's fight: Way A's state kept (VN_M2MK 5Ah) when
-        ld a,(ED_PH)            ; the van is in layer A, else VN_M2MK 0 (before ED_PH its bytes are the tile cache's)
+        call m4_edph            ; the van is in layer A, else VN_M2MK 0 (before ED_PH its bytes are the tile cache's)
         or a
         ret z
         call m2_van
@@ -899,7 +899,7 @@ m2_vkeep:                       ; (m2dth) a new life's closing in the van's figh
 m2vk1:  ld (VN_M2MK),a
         ret
 m2_van:                         ; (m2dth) Z: the van in layer A (ED_PH non-zero, Way A past its switch: VV_PH 8 or 9); A
-        ld a,(ED_PH)
+        call m4_edph            ; (jy2: 0 on map 4, whose vehicles' state lies there)
         or a
         jr z,m2vn1
         ld a,(VN_M2PH)
@@ -3031,10 +3031,10 @@ sc_pens:   db 3, 7, 8, 15       ; map 1: sprite bank 3, pens 7, 8, 15 for green,
 sc_rgb:    db 4,24,11, 0,15,4, 0,0,0   ; the arcade's green (34, 195, 90), edge (0, 123, 34) and black, 5 bits (vo_rdy's)
 
 sc_arm:                         ; (msx/far2.asm ecl_v9: x_ed_clr's jingle $3B) v9_pic's HUD call to sc_hud, once
-        ld a,(st_map)           ; (maps 1 and 2)
+        ld a,(st_map)           ; (maps 1 and 2; jy2: and 4, whose set is map 2's yet: no map left out)
         dec a
         cp 2
-        ret nc
+        nop
         ld a,i                  ; (page 0 on its RAM meanwhile, the interrupts off: fl_hook's)
         push af
         di

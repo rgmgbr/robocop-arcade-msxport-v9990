@@ -1313,7 +1313,20 @@ wadr2:                          ; (m2k's hc_rm; m2i3: in FAR33) cell_vram's firs
         pop bc
 wd2x:   pop af
         jp wadr
-        ds 20,0                 ; (m2i3) hc_rm's old room in page 0 (free: wd2h and the code past it at their places)
+; (jy2) map 4's picture: its boss's phases (ED_PH 1-4) are hidden from v9_pic, whose ED_PH tests are map 1's ED-209
+; (obj_ed), map 2's van (FAR33's vv_*, whose state's bytes are map 4's vehicles') and the play field's explosion (shown
+; in phase 0 only). FAR35's r4_set (msx/v9k/v9map4.asm) points two of v9_pic's sites here when map 4's set is loaded:
+; mp_cam, its first call, and mp_scl, its last one that reads ED_PH; the next map's set writes both again (mp_patch). No
+; interrupt reads ED_PH
+m4cam:  ld a,(ED_PH)            ; (mp_cam) the phase kept, 0 for the picture, then map 2's camera
+        ld (m4ph+1),a
+        xor a
+        ld (ED_PH),a
+        jp cam_regs2
+        if $ > wd2x+4+20
+        error "msx/v9k/v9ovf.asm: m4cam passes hc_rm's old room"
+        endif
+        ds wd2x+4+20-$, 0       ; (m2i3) hc_rm's old room in page 0 (wd2h and the code past it at their places)
 wd2h:   push bc                 ; (m2k3) FAR33's m3_cell: the stretch's banks and pens; (m2k4) DE back as its slot's
         push hl                 ; place: a block flipped at a switch keeps the pair built ahead
         ld hl,d3_m2k3+3
@@ -1396,6 +1409,10 @@ nyregb: dw 0                    ; (m2j2) R#21-R#22 (cam_regs2: nyreg's; FAR33's 
         error "msx/v9k/v9ovf.asm: nyreg and nyregb off M2_NYREG (msx/v9k/v9ram.inc)"
         endif
 
+m4scl:  call sat_close2         ; (jy2; mp_scl on map 4) the picture's end, then the phase back (m4cam)
+m4ph:   ld a,0
+        ld (ED_PH),a
+        ret
         if $ > M2OS
         error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches M2OS (msx/v9k/v9ovf.inc)"
         endif
@@ -1432,7 +1449,29 @@ mp_sites:                       ; (m2d) MP_TAB: each map site's operand (tools/v
         if (mp_sites != MP_TAB) | (mp_desc != MPD_TAB) | ($ > v9_mreq) | (MP_N != MP_N9) | (MT_LEN != MT_LEN9)
         error "msx/v9k/v9ovf.asm: MP_TAB or mp_desc off msx/v9k/v9ram.inc, or they reach v9_mreq"
         endif
-        ds OVL0-$, 0            ; (m2k2) v9_mreq, MV (170de76a's place) and the old MP_TAB's 72 B: zeros in the copy
+        ds MV_AT+MT_LEN9-$, 0   ; (m2k2) v9_mreq, MV (170de76a's place): zeros in the copy
+; (jy2) in the old MP_TAB's 72 bytes (zeros till now): map 4's scene check, FAR35's r4_set's value of the sites mp_skc
+; (v9_pic's) and mp_skj (ovf_round's): map 2's scn_chk2 with one stretch and one scene, map 2's first ones, whatever the
+; camera (map 4's scenes come with its pictures), and without map 2's van (FAR33's vv_hook, whose state's bytes are map 4's
+; vehicles'): FAR33's m4_chk past its call of it, the operand at m4skh+1 (r4_set's: FAR33's label is not known here)
+M4_S0:   equ 548                ; (scn_chk2's: the course s 0)
+m4skc:  ld a,(scn_cur)          ; the round's start (scn_cur 0FFh): the stretch's state again
+        inc a
+        jr nz,m4sk1
+        dec a
+        ld (st_cur),a
+m4sk1:  ld hl,M4_S0
+        ld (scn_key),hl
+        ld de,0
+        ld c,e
+m4skh:  ld hl,0
+        ld a,FAR33_BANK
+        call fx_far
+        jp scn_check
+        if $ > OVL0
+        error "msx/v9k/v9ovf.asm: map 4's scene check reaches OVL0"
+        endif
+        ds OVL0-$, 0
         ds 1E00h-$, 0           ; (K3v) OVL0, OVL1 and HSAT here (msx/v9k/v9ram.inc), REMAP2 at 1E00h
         if $ != 1E00h
         error "msx/v9k/v9ovf.asm: REMAP2 off 1E00h (msx/v9k/v9draw.asm takes it there)"

@@ -790,6 +790,25 @@ def main(argv: list[str]) -> int:
         print(__doc__.strip().splitlines()[-2], file=sys.stderr)
         return 2
     prefix, cols, asm, out = Path(argv[1]), int(argv[2]), Path(argv[3]), Path(argv[4])
+    rooms = []                                  # (jy2) NAME=~N, low or high: N empty banks kept where a blob was, so that
+    far_in = {}                                 # the blobs after it keep their banks (the V9990 edition's room for the
+    for group in (blobs, blobs_hi):             # next maps: NAME_BANK its first; a poison build fills them with the
+        for k, (name, path) in enumerate(group):    # marker, so that a read of what was there is seen)
+            if str(path).startswith("~"):
+                rfile = out.parent / f"room_{name.lower()}.bin"
+                rfile.write_bytes(bytes(int(str(path)[1:]) * BANK))
+                group[k] = (name, rfile)
+                rooms.append(name)
+            elif str(path).startswith("!"):     # (jy2) FARn=!file.asm: a far bank (the next of the --far list, n) in this
+                fars.append(Path(str(path)[1:]))    # one-bank place among the blobs: no bank of another blob and no page of
+                if far_name(fars[-1], len(fars) - 1) != name or farx < len(fars) - 1:   # the OPL4's streams moves
+                    print(f"--blob {name}=!...: the next far bank is {far_name(fars[-1], len(fars) - 1)}", file=sys.stderr)
+                    return 2
+                farx = len(fars)
+                rfile = out.parent / f"room_{name.lower()}.bin"
+                rfile.write_bytes(bytes(BANK))
+                group[k] = (name, rfile)
+                far_in[len(fars) - 1] = name
     st_rows = {}
     sd_at, ff_src = {}, {}                                # map -> its solids' offset in its blob M<n> (msx/solids.asm)
     pc_at = {}                                  # map -> its scenery pieces' offset in M<n> (msx/pieces.asm)
@@ -1008,8 +1027,11 @@ def main(argv: list[str]) -> int:
     print(f"tile strips: {need} in free slots ({len(slots)} slots left)")
     far_banks, nb = [], fresh                   # (ROOM1) the far banks: in a row from far_bank below the
     for n in range(len(fars)):                  # sound's bank; the others after the last blob and the
-        if far_bank + n < SND_BANK and n < farx:    # strips' fresh banks (none of them moves), never in a bank
-            far_banks.append(far_bank + n)      # whose low 6 bits are 3Fh (bank 255 included)
+        if n in far_in:                         # strips' fresh banks (none of them moves), never in a bank
+            far_banks.append({name: b for name, _, b in blob_at}[far_in[n]])     # whose low 6 bits are 3Fh (bank 255
+            continue                            # included); (jy2) one in a blob's place there
+        if far_bank + n < SND_BANK and n < farx:
+            far_banks.append(far_bank + n)
             continue
         while nb & 0x3F == 0x3F:
             nb += 1
@@ -1323,13 +1345,14 @@ def main(argv: list[str]) -> int:
         f"SFX_BANK:   equ {SFX_BANK}",
         f"SPD_S3B:    equ {spd_s3b}            ; (F7h1) state 3's first head (0: none; msx/st3.asm)",
         f"SPD_W3B:    equ {spd_w3b}            ; (F7r) the rifle's head (0: none; msx/robosprites.asm)",
-    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at] + [f"{name}_BANK: equ {stub_bank}" for name, _ in stubs_hi]
+    ] + an_eq + [f"{name}_BANK: equ {b}" for name, _, b in blob_at if name not in far_in.values()] + [f"{name}_BANK: equ {stub_bank}" for name, _ in stubs_hi]
       + [ln for name, fname, path in far_tails for ln in (
           f"{name}_BANK: equ {far_banks[[far_name(f, n) for n, f in enumerate(fars)].index(fname)]}",
           f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}")]
       + [ln for name, bname, path in blob_tails for ln, in (
           [f"{name}_BANK: equ {blob_last_bank(bname)}"], [f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}"])]) + "\n" + "".join(
-        path.with_suffix(".inc").read_text() for name, path in stubs_hi if path.with_suffix(".inc").exists()) + "".join(
+        path.with_suffix(".inc").read_text() for name, path in stubs_hi    # (jy2: M26's left out as the blobs' below)
+        if path.with_suffix(".inc").exists() and not (name[:1] in "TMS" and name[1:].isdigit())) + "".join(
         path.with_suffix(".inc").read_text() for name, path, _ in blob_at
         if path.with_suffix(".inc").exists() and not (name[:1] in "TMS" and name[1:].isdigit())   # (--map's: none;
         and name != "SPD"))                     # the delta's SPD_REL is its converter's place: mapset.inc's)
@@ -1507,6 +1530,12 @@ def main(argv: list[str]) -> int:
         if bad:                                 # (its jump table against msx/equ.inc's entry points)
             print(f"{far}'s jump table: {' '.join(bad)} not at msx/equ.inc's address", file=sys.stderr)
             return 1
+        if far.parent.name == "v9k" or far.name == "far6.asm":  # (jy2) its own labels as Xnn_NAME, for the far banks
+            nn = far_name(far, n)[3:]           # after it (through fx_far: FAR35 calls routines of FAR30 and FAR34 that no
+            # jump table names; FAR6's: the place of the tile cache's hook in page 1's RAM copy, TG_AT)
+            (out.parent / f"far{nn}x.inc").write_text(
+                f"; generated by tools/mkrom.py: {far.name}'s own labels (bank FAR{nn})\n"
+                + "".join(f"X{nn}_{k}: equ {v:05X}h\n" for k, v in lf.items() if k not in labels and v < 0x10000))
         fbs.append(fb)
     for k, (c, ci, off, data) in sorted(p1_place.items(), key=lambda kv: str(kv[0])):   # (TRX1) into their tails
         fb = bytearray(fbs[ci].ljust(BANK, b"\0"))
@@ -1561,7 +1590,7 @@ def main(argv: list[str]) -> int:
     if rx:
         image = image.ljust(ram2_bank * BANK + labels["RAMX_SRC"] - 0x8000, b"\0") + rx
     for n, fb in enumerate(fbs):                # (the banks below the sound's; those after the blobs below)
-        if far_banks[n] < SND_BANK:
+        if far_banks[n] < SND_BANK and n not in far_in:
             image = image.ljust(far_banks[n] * BANK, b"\0") + fb
     if sb:
         image = image.ljust(labels["SND_BANK"] * BANK, b"\0") + sb
@@ -1573,7 +1602,7 @@ def main(argv: list[str]) -> int:
     for name, path, b in blob_at:
         if (name, path) in blobs_hi:
             image = image.ljust(b * BANK, b"\0") + replace.get(name, path.read_bytes())
-    hi_far = [(far_banks[n], fb) for n, fb in enumerate(fbs) if far_banks[n] >= SND_BANK]
+    hi_far = [(far_banks[n], fb) for n, fb in enumerate(fbs) if far_banks[n] >= SND_BANK or n in far_in]
     if p5x_data:
         hi_far.append((p5x, p5x_data))
     size = ROM_MIN
@@ -1619,6 +1648,10 @@ def main(argv: list[str]) -> int:
             print(f"--poison: bank {stub_bank} is not empty", file=sys.stderr)
             return 1
         image[at:at + BANK] = (POISON_TAG * (BANK // len(POISON_TAG) + 1))[:BANK]
+        for name, path, b in blob_at:           # (jy2) the rooms too: what was there must never be read
+            if name in rooms:
+                n = path.stat().st_size
+                image[b * BANK:b * BANK + n] = (POISON_TAG * (n // len(POISON_TAG)))[:n]
     if opl:                     # (S1ab) the OPL4's streams, linear (tools/opl4/opl4music.py), into the room
         data = opl.read_bytes() # left: empty banks, then the effects' strips' slots left, then the far banks'
         PGT = 0x17C8            # tails; each read at A000h-B7FFh (the MSX Pico+'s rule, as the music's). The
@@ -1677,6 +1710,10 @@ def main(argv: list[str]) -> int:
           f"(the 2 MiB limit: docs/ROM_BUDGET.md)")
     if stubs_hi:                                # (K5) what the V9990 edition leaves out (NAME_BANK 1, never read)
         print("stubs (no data): " + " ".join(name for name, _ in stubs_hi))
+    for name, path, b in blob_at:               # (jy2)
+        if name in rooms:
+            n = path.stat().st_size // BANK
+            print(f"room {name}: banks {b}-{b + n - 1} ({n})" + (", filled with the marker" if poison else ", empty"))
     if poison:
         print(f"poison bank {stub_bank} (every stub's NAME_BANK; {POISON_TAG.decode().strip()!r})")
     cheats = "".join(f", {n.lower()}" for n in ("CHEAT", "INVULN") if cheat[n])

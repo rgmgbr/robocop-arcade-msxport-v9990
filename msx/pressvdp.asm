@@ -32,7 +32,11 @@
 pm_tick:                        ; (bk_tick_d) map 4: the presses' next job, if any (IX, IY kept: the callers'
         ld a,(st_map)           ; loops hold their slots in them)
         cp 4
+        if V9K                  ; (jy2) no V9958 job: the V9990 draws the presses from their slots (PRS, msx/press.asm;
+        ret                     ; their end, sps_gone, waits for PMS's drawn columns only: none ever)
+        else
         ret nz
+        endif
         ld a,(PRS+PR_ON)
         or a
         ret z

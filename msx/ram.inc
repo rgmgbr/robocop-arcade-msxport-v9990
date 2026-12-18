@@ -1311,8 +1311,10 @@ PS_X:      equ XS_B2+XS_N2*SL_LEN ; C8D1h-C8DFh: XS_N2T bytes (maps 2-7's free C
 h_rec2:    equ PS_X+XS_N2T     ; C8E0h
 tk_new:    equ h_rec2+1        ; C8E1h: 1 in a taker's first ticks (msx/far6.asm tk_first), read by x_h_step
 XS_Z2:     equ XS_N2*SL_LEN+XS_N2T+2 ; the bytes sprites_init zeroes from XS_B2 on map 2
-m3_tkf:    equ tk_new+1        ; C8E2h (m2h3, map 2 only; zeroed by the restart's clear x_rs_clr before every map 2):
-                               ;   1 once map 2's first solids tick has left cr_tk as it was (msx/far6.asm m3_tk)
+m3_tkf:    equ tk_new+1        ; C8E2h (m2h3, map 2's; jy2: not the clear's 0: the front's layer lies over C8E0h-C8E6h
+                               ;   after it (msx/v9k/v9boot.asm v9b_fv), its byte here and the next are 0; maps 3-7:
+                               ;   msx/far7.asm x_si_h2): 1 once map 2's first solids tick has left cr_tk as it was
+                               ;   (msx/far6.asm m3_tk)
 m3_fli:    equ tk_new+2        ; C8E3h: the solid shown in its hit flash (its index + 1, 0 none), for the renderer
 m3_flt:    equ tk_new+3        ; C8E4h:   and the pictures left in it (the arcade's palette 15: a bar 2, a crate 1)
 m3_pc:     equ tk_new+4        ; C8E5h: a crate broken this tick (its index + 1): gone at the next tick's start (b14)

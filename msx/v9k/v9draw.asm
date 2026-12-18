@@ -735,6 +735,7 @@ dx_col3:                        ; (m2a) msx/v9k/v9ovf.asm col3's copy: A = HL / 
 ; switch as before; one built again in the switch's own picture keeps the pair it was flipped to (sw_fl).
 m4_chk:                         ; C = the picture's stretch, DE = its course s (scn_chk2: v9_pic's, ovf_round's)
         call vv_hook            ; (m2j2) Way A's job and the van's scrolls (msx/v9k/v9van.asm)
+m4_chkv:                        ; (jy2) map 4's way in (page 0's m4skc): its boss is no van
         xor a                   ; the last picture's flips are shown: m3_cell's keep (sw_fl) is for its own picture only
         ld (sw_fl),a
         ld a,(M2_STCUR)

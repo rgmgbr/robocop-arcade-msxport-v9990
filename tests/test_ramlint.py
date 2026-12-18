@@ -62,6 +62,20 @@ class RamLint(unittest.TestCase):
                            "RJ_CH:     equ VARS+02FDh      ; (RD3b, RBV, map 5) the")
         self.assertIn(frozenset(("RJ_CH", "ar_joy")), got)
 
+    def test_the_pairs_bytes_and_the_presses_are_taken_on_map_4(self):
+        # (jy2) --free offered C8E0h-C8E2h on map 4 (msx/ramx.asm x_h_step reads them there) and its presses' 22 bytes
+        for rbv in (0, 1):
+            lt = ramlint.Lint(ROOT / "msx", rbv, ROOT / "build", ROOT / "Makefile", ROOT / "tools" / "ramlint_known.txt")
+            lt.run()
+            free = {x for lo, hi in lt.free(4, 1) for x in range(lo, hi)}
+            self.assertEqual(set(), free & (set(range(0xC8E0, 0xC8E7)) | set(range(0xC11C, 0xC133))))
+            self.assertIn(0xC8DF, free)
+
+    def test_finds_a_map_4_name_on_its_presses(self):
+        got = self.planted("ram.inc", "bcnt:      equ VARS+1280", "ZZ_P:      equ 0C120h ; 2: planted, map 4\n"
+                                                                   "bcnt:      equ VARS+1280")
+        self.assertIn(frozenset(("ZZ_P", "PRS")), got)
+
     def test_every_map_rule_misses_a_guarded_read_only_when_listed(self):
         self.assertIn("sd_wv", ramlint.GUARDED)
         self.assertEqual(("ed209.asm", "x_ed_feed", "xfd_o"), ramlint.EVERY_SPANS[0])

@@ -16,7 +16,11 @@ from stublint import strip_comment, v9k_kind  # noqa: E402
 
 
 def v9k0(text: str) -> list:
-    out, stack = [], []          # stack: (kind, in_else); kind "on"/"off" (V9K conditions) or "other"
+    out, stack = [], []          # stack: (kind, in_else, its else's kind); "on"/"off" (V9K conditions), "other" or ""
+
+    def live(frames):            # (jy2: an `if` inside a branch that V9K = 0 drops is dropped with it, its own lines too)
+        return all(k == "other" or (k2 != "on" if e else k == "off") for k, e, k2 in frames)
+
     for raw in text.splitlines():
         line = strip_comment(raw).strip()
         if not line:
@@ -24,22 +28,21 @@ def v9k0(text: str) -> list:
         w = line.split(None, 1)
         op = w[0].lower()
         if op == "if":
-            k = v9k_kind(w[1] if len(w) > 1 else "")
-            stack.append([k if k in ("on", "off") else "other", False])
-            if stack[-1][0] == "other":
+            k = v9k_kind(w[1] if len(w) > 1 else "")    # (jy2) stublint's (the `if` branch's kind, its `else`'s)
+            stack.append([k[0] if k[0] in ("on", "off") else "other", False, k[1]])
+            if stack[-1][0] == "other" and live(stack[:-1]):
                 out.append(line)
             continue
         if op == "else" and stack:
             stack[-1][1] = True
-            if stack[-1][0] == "other":
+            if stack[-1][0] == "other" and live(stack[:-1]):
                 out.append(line)
             continue
         if op == "endif" and stack:
-            if stack.pop()[0] == "other":
+            if stack.pop()[0] == "other" and live(stack):
                 out.append(line)
             continue
-        live = all(k == "other" or (k == "off") != e for k, e in stack)
-        if live:
+        if live(stack):
             out.append(" ".join(line.split()))
     return out
 

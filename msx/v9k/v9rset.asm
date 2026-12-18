@@ -93,29 +93,18 @@ mpr1:   cp 11
         ld hl,mp_rtab-1
         add hl,de
         ld a,(hl)
-mp_set:                         ; A = a map: A = the map whose set it shows (1 or 2)
-        if V9K_MAP2
-        cp 2
-        ret z
-        endif
+mp_set:                         ; A = a map: A = the map whose set it shows (1, 2 or, jy2, 4)
+        jp mps4                 ; (the same 3 bytes as map 2's test before)
 mps1:   ld a,1
         ret
 
 v9_mapset:
         call mp_set
         ld c,a                  ; C = the map
-        dec a
-        ld l,a
-        ld h,0
-        ld e,l
-        ld d,h
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,de               ; x 9
-        ld de,mp_banks
-        add hl,de
-        push hl                 ; its banks
+        call mp_row             ; (jy2) HL -> its row (mp_banks, mp_bank4)
+        jr mpr0
+        ds 9, 0                 ; (its old room: what follows keeps its place)
+mpr0:   push hl                 ; its banks
         ld a,(v9_stmap)
         ld b,a                  ; B = the store's map
         push bc
@@ -204,7 +193,7 @@ mpz1:   call sat_hide
 mps2:   ld hl,(MV_AT+MTO_NSTORE)
         ld (V9_STEND),hl
 mps3:   ld a,c
-        ld (v9_stmap),a
+        call mp_stm             ; (jy2) v9_stmap, and v9_map (MV's MTO_MAP: map 4's set holds map 2's MT yet)
         call r0_stload
         ld hl,mp_regs           ; R#13 and the Y scrolls (R#17-R#18, R#21-R#22) from the MT
         ld b,5
@@ -311,8 +300,65 @@ mpp4:   ld (de),a
         pop bc
         djnz mpp1
         ret
-        ds 2*35, 0              ; (m2k2) mp_desc's room before (35 sites; now page 0's MPD_TAB, msx/v9k/v9ovf.asm): what
-                                ; follows keeps 170de76a's places
+mp_d0:                          ; (m2k2) mp_desc's room before (70 bytes: 35 sites; now page 0's MPD_TAB, msx/v9k/v9ovf.asm):
+                                ; what follows keeps 170de76a's places. (jy2) map 4, the third set:
+mps4:                           ; (mp_set) A = a map: itself when it has a set (2, 4), else 1
+        if V9K_MAP2
+        cp 2
+        ret z
+        cp 4
+        ret z
+        endif
+        jr mps1a
+mp_row: ld hl,mp_bank4          ; A = a set's map (mp_set's): HL -> its 9 banks
+        cp 4
+        ret z
+        dec a
+        ld l,a
+        ld h,0
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de               ; x 9
+        ld de,mp_banks
+        add hl,de
+        ret
+mps1a:  ld a,1
+        ret
+mp_stm: ld (v9_stmap),a
+        ld (v9_map),a
+        cp 4
+        ret nz
+        ld a,FAR35_BANK         ; map 4's own sites in page 0 (msx/v9k/v9map4.asm r4_set; the next set's mp_patch writes
+        ld hl,r4_set35          ; them all again)
+        jp fx_far
+        if V9K_MAP2             ; map 4: map 2's head, patterns and cells until its own are in the ROM (its pictures: the
+mp_bank4: db V9H2_BANK          ; steps after jy2); what shows of them now: RoboCop, the HUD, the objects map 2 has too
+        if V9K_M2P
+        db V9P2_BANK
+        else
+        db V9P_BANK
+        endif
+        db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK
+        if V9K_M2NC > 1
+        db V9C6_BANK
+        else
+        db 0
+        endif
+        if V9K_M2NC > 2
+        db V9C7_BANK
+        else
+        db 0
+        endif
+        else
+mp_bank4: ds 9, 0
+        endif
+        if $ > mp_d0+2*35
+        error "msx/v9k/v9rset.asm: map 4's set passes mp_desc's old room"
+        endif
+        ds mp_d0+2*35-$, 0
 
 v9s_stop:                        ; (restart, interrupts off) the V9990's interrupts off, no picture waiting
         ld a,9

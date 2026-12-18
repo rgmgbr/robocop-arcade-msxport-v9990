@@ -57,8 +57,12 @@ bln3:
         rlca
         rlca
         and 7
+        if V9K == 0
         add a,BS4_BANK
         call map8
+        else                    ; (jy2) BS4 is out of the V9990 edition, whose boss set loads nothing (msx/boss4.asm b4_load):
+        ds 5                    ;   never run there; the bytes' place kept, for the code after it that maps 1-2 run
+        endif
         pop hl
         ld a,h
         and 01Fh

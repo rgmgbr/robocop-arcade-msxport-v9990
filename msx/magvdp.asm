@@ -43,8 +43,15 @@ VM_DUE:    equ 6               ; (msx/bikevdp.asm's, FAR5: VBLs a picture stands
 
 ; --- the tick's want
 mv_want1:                       ; (F7t1h: x_mg_tick's end, no far call) MG_WANT 1 when a magnet has a picture drawn or
+        if V9K                  ; (jy2) no V9958 job: the V9990 draws the magnets from their slots (MGS, msx/magnet.asm)
+        xor a
+        ld (MG_WANT),a
+        ret
+        nop
+        else
         ld ix,MGS               ; lives within 64 px of the screen: mv_scan's whole test then runs once a tick, from
         ld b,3                  ; mg_late5 (msx/far5.asm: map 4, MG_WANT and ed_job 0 tested first)
+        endif
 mwn1:
         ld a,(ix+MG_DY)
         or a
