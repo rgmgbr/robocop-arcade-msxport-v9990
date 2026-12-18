@@ -31,22 +31,25 @@ M6_PNR:    equ 896              ; h6_nr's x for both presses: the cameras 449-96
 M6_MGS:    equ LF_RAM+56        ; the magnets (msx/magnet.asm MGS, MG_LEN: a state, then at +2 its y, at +4 its x;
 M6_MGL:    equ 8                ;   tests/test_jy6.py checks both)
 
-; page 0's RAM of this step: 1C00h on (M4_LE: free after the set-up), and OBJB and OBJT, which only the other maps use
-m6_at:     equ M4_LE            ; the table's first entry behind the presses
-m6_pn:     equ M4_LE+1          ; 1: a destroyed press's names wait for the blank (M6_NB)
-m6_dn:     equ M4_LE+2          ; the destroyed presses' bits (2 the first, 1 the second): their names are in, or waiting
-m6_ns:     equ M4_LE+3          ; the covering cells: the table's entries with them,
-m6_rw:     equ M4_LE+4          ;   the row (0-6),
-m6_x0:     equ M4_LE+5          ;   word: the gantry's x,
-m6_n0:     equ M4_LE+7          ;   word: its first number
-m6_wc:     equ M4_LE+9          ; m6_gone's world column
-m6_n:      equ M4_LE+10         ;   (the covering cells' count)
-m6_mk:     equ M4_LE+20h        ; the places touched: a byte a row (rows 1-7; 0 and 8 are none), bit 1 + the column; the
-                                ;   second gantry's 16 bytes on
-m6_fb:     equ OBJI             ; EB_N: a fireball's first tick, by its place in eb_tab, then EB_N: the picture that drew it last
+; page 0's RAM of this step. What lasts from one picture to the next lies in OBJB, OBJT and OBJI, the objects' marks of the
+; other maps (map 4 makes none: msx/v9k/v9r4.asm takes om_mark's call out of pic_rec); M4_LE's room is the shutters' at each
+; opening and closing (msx/v9k/v9shut4.asm S4_W1): only the marks of one picture stand there
 M6_NB:     equ OBJB             ; a destroyed press's 10 columns: the world column, its names (14 or 2), the names
 M6_NBN:    equ 10*2+2*(4*14+6*2)
-        if (m6_dn != m6_pn+1) | (m6_mk & 31) | (m6_mk+32 > M4_LE+60h) | (M6_NB+M6_NBN > OBJI) | (m6_fb+2*EB_N > OBJI+2*OB_MAX)
+m6_fb:     equ OBJI             ; EB_N: a fireball's first tick, by its place in eb_tab, then EB_N: the picture that drew it last
+m6_v:      equ m6_fb+2*EB_N
+m6_at:     equ m6_v             ; the table's first entry behind the presses
+m6_pn:     equ m6_v+1           ; 1: a destroyed press's names wait for the blank (M6_NB)
+m6_dn:     equ m6_v+2           ; the destroyed presses' bits (2 the first, 1 the second): their names are in, or waiting
+m6_ns:     equ m6_v+3           ; the covering cells: the table's entries with them,
+m6_rw:     equ m6_v+4           ;   the row (0-6),
+m6_x0:     equ m6_v+5           ;   word: the gantry's x,
+m6_n0:     equ m6_v+7           ;   word: its first number
+m6_wc:     equ m6_v+9           ; m6_gone's world column
+m6_n:      equ m6_v+10          ;   (the covering cells' count)
+m6_mk:     equ M4_LE+20h        ; the places touched: a byte a row (rows 1-7; 0 and 8 are none), bit 1 + the column; the
+                                ;   second gantry's 16 bytes on
+        if (m6_dn != m6_pn+1) | (m6_mk & 31) | (m6_mk+32 > M4_LE+60h) | (M6_NB+M6_NBN > OBJI) | (m6_v+11 > OBJI+2*OB_MAX)
         error "msx/v9k/v9mach4.asm: the machines' RAM overlaps"
         endif
         if (EB_LEN != 16) | (en_y != en_x+2) | (en_x != en_type+1)
@@ -476,7 +479,9 @@ m6k2:   ld h,a
         error "msx/v9k/v9mach4.asm: M4_FBF's nine numbers cross a page"
         endif
 
-; --- the rollers $1B: the belt's two ends, at x 567 and 679, y 719, by the animated solid's state (kind 3, 0-3)
+; --- the rollers $1B: the belt's two ends, at x 567 and 679, y 719, by the animated solid's state (kind 3, 0-3). The second
+; is a frame on: each of the arcade's counts from the tick that brought it in, 74 ticks apart at his walk, 5 a frame (MAME,
+; eight runs: a frame on in 1,313 ticks of 1,787, two in 344, none in 130)
 m6_roll:
         ld a,(cr_jk+1)
         or a
@@ -497,17 +502,21 @@ m6r2:   ld b,0
         add hl,bc
         ld a,(hl)
         and 3
+        push af
         ld c,a
         ld hl,M4_ROLL
         add hl,bc
-        push hl
         ld b,h
         ld c,l
         ld hl,567
         ld de,719
         call M4_OBJ
-        pop hl
-        ld bc,4
+        pop af
+        inc a
+        and 3
+        ld c,a
+        ld b,0
+        ld hl,M4_ROLL+4
         add hl,bc
         ld b,h
         ld c,l
