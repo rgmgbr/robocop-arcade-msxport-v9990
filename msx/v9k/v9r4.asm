@@ -179,18 +179,7 @@ m4cu3:  ld l,a
         ld a,d
         ld (CMDB+1),a
         call X31_ce_wait
-        ld hl,CMDB              ; the run whole; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
-        ld a,i                  ; interrupts' state kept (the closings' and set-ups' callers hold them off)
-        push af
-        di
-        ld a,32
-        out (V9_SEL),a
-        ld bc,21*256+V9_REG
-        otir
-        pop af
-        ret po
-        ei
-        ret
+        jp m4_cut
         if $ > X31_st_key
         error "msx/v9k/v9r4.asm: piece 2 reaches st_key"
         endif
@@ -944,7 +933,7 @@ m4co6:  ld (de),a
         jp X31_cq_have
 
 m4_csend:                       ; cell_send ((tmpw) = a cell's id x 4 + flips, (dsth):DE its place) for the CPU's uploads
-        ld hl,(tmpw)            ; of map 4's: an own cell (4096 on) comes from its segment, 32 bytes a turn
+        ld hl,(tmpw)            ; of map 4's: an own cell (4096 on) comes from its segment, 16 bytes a turn
         ld a,h
         sub 40h
         jp c,X31_cell_send
@@ -973,10 +962,10 @@ m4cs2:  add hl,de
         add hl,de
         ld a,(bc)
         ld de,CELLBUF
-        ld b,4
+        ld b,8
 m4cs3:  push bc
         push af
-        ld bc,32
+        ld bc,16
         di
         call M4W1
         ei
@@ -1012,6 +1001,27 @@ m4wx3:  ld a,b
         ret z
         ld hl,r4_wpx35
         jp m4_f35
+m4_cut: ld hl,CMDB              ; (m4_cu's end) the command; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
+        ld a,i                  ; interrupts' state kept (the closings' and set-ups' callers hold them off). In two halves: the
+        push af                 ; whole run kept a band's interrupt out for up to 0.6 line, and its colours came a line late (once
+        di                      ; in some 1,000 frames)
+        ld a,32
+        out (V9_SEL),a
+        ld bc,11*256+V9_REG
+        otir
+        pop af
+        push af
+        jp po,m4cut1
+        ei
+m4cut1: ld a,43
+        di
+        out (V9_SEL),a
+        ld b,10
+        otir
+        pop af
+        ret po
+        ei
+        ret
 m4_objg:
         ld a,1
         ld (G_ON),a
@@ -1071,6 +1081,7 @@ m4pu2:   pop af                  ; a hit's flash: the cell's green copy, in bank
         push bc
         push de
         ld c,a
+        ld e,b                  ; (fx_far spends B)
         ld hl,r4_grn35
         call m4_f35
         pop de
