@@ -13,7 +13,8 @@
 --   ($30C010) changes "P frame tick value".
 -- - with M4_REC (or the pilot's jy.rec(true/false)): rec.txt, a line a frame while the recorder is on: "frame tick mode
 --   state snap sounds": $FF8000, $FFB235 and $FFB234, the snapshot saved when the picture differs from the last one saved
---   (rec/fNNNNNN.png, = none), the sound commands sent since the last frame's line.
+--   (rec/fNNNNNN.png, = none), the sound commands sent since the last frame's line; and rec_text.txt, the text
+--   layer's cells that changed since the frame before: "frame row column word word ..." (hex), a line a run.
 local mem = manager.machine.devices[":maincpu"].spaces["program"]
 local cpu = manager.machine.devices[":maincpu"]
 local scr = manager.machine.screens[":screen"]
@@ -22,7 +23,8 @@ local LISTS = {}
 for k = 0, 9 do LISTS[k + 1] = mem:read_u32(0x187a + 4 * k) end
 local f_own = assert(io.open("jy_own.txt", "w"))
 local f_pal = assert(io.open("jy_pal.txt", "w"))
-local f_rec
+local f_rec, f_txt
+local text_last = {}
 local REGS = {"A0", "A1", "A2", "A3", "A4", "A5", "A6", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"}
 local POOLS = {{0xff8fc8, 30, 0x48, "o"}, {0xff983c, 30, 0x28, "p"}, {0xffb286, 10, 0x10, "h"}, {0xffb3d6, 10, 0x16, "c"}}
 local function owner(k)
@@ -93,6 +95,7 @@ function JYX.rec(on)
     f_rec = assert(io.open("rec.txt", "w"))
     f_rec:write("# frame tick mode b235 b234 state snap sounds: a line a frame while the recorder is on; tick = the last logic tick's line\n")
   end
+  if on and not f_txt then f_txt = assert(io.open("rec_text.txt", "w")) end
   if on ~= JYX.recording and f_rec then f_rec:write(on and "# on\n" or "# off\n") end
   JYX.recording = on
 end
@@ -117,6 +120,21 @@ JYX.sub = emu.add_machine_frame_notifier(function()
     f_rec:write(string.format("%d %d %02x %d %d %d %s %s\n", JYX.frame, JYX.tick, mem:read_u8(0xff8000), mem:read_u8(0xffb235),
       mem:read_u8(0xffb234), mem:read_u8(0xffb240), name, table.concat(JYX.snd, ",")))
     JYX.snd = {}
+    for row = 0, 31 do
+      local from, words
+      for col = 0, 32 do
+        local i = row * 32 + col
+        local v = col < 32 and mem:read_u16(0x244000 + 2 * i)
+        if v and v ~= text_last[i] then
+          text_last[i] = v
+          if not from then from, words = col, {} end
+          words[#words + 1] = string.format("%04x", v)
+        elseif from then
+          f_txt:write(string.format("%d %d %d %s\n", JYX.frame, row, from, table.concat(words, " ")))
+          from = nil
+        end
+      end
+    end
   end
 end)
 function JYX.after(s)
@@ -132,6 +150,6 @@ function JYX.after(s)
 end
 function JYX.flush()
   f_own:flush(); f_pal:flush()
-  if f_rec then f_rec:flush() end
+  if f_rec then f_rec:flush() f_txt:flush() end
 end
 return JYX

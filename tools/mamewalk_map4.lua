@@ -12,14 +12,20 @@
 --   clear    the way most players go, shooting; the boss's right vehicle first, then the left; to the map's end
 --   quiet    the same way with no shot: a punch only at what blocks him; at the boss he stands still for
 --            MAMEWALK_M4HOLD ticks (default 1500), then the walk ends
---   high     the presses ridden, the pickup on the second, the lift up, the girders to the left with their crates,
---            down to the street, the lift up, down and up again
+--   clear2   as clear, the boss's left vehicle first, then the right one
+--   idle     no key
+--   high     the presses ridden (the pickup on the second one's platform), the lift up, the girders to the left with
+--            their crates, down to the street, the lift up, down and up again; the enemies left alive
 --   sniper   the sniper's fireballs left to fly (he crouches under them), then the sniper shot, his rifle taken,
---            its 15 shots in the five aims and crouched, then at a drum, a crate, a magnet
---   claw     to the boss; held by the right vehicle's claw (no press, then the struggle), then by the left one's;
---            the left vehicle destroyed first, then the right one
---   die1..   see DEATHS
--- MAMEWALK_M4KEEP=1: his energy kept by the pilot (the walks that die run without mamewalk's energy poke).
+--            its shots in the five aims and crouched, then at a magnet, a drum and the boss's vehicles
+--   claw     to the boss; held by the right vehicle's claw (MAMEWALK_M4HOLD ticks with no press, default 150, then the
+--            struggle), then by the left one's; the left vehicle destroyed first, then the right one
+--   die_street, die_high, die_press, die_boss, die_time
+--            the pilot keeps his energy (MAMEWALK's energy poke off) to the place, then leaves him 1 point (die_time:
+--            the clock 0:01; die_press: under a press's way down) and stands still till he dies; a continue by
+--            MAMEWALK_CONT; END 150 ticks after the play is back. (The clock's poke must be off for die_time.)
+-- The walks that name a hold (quiet, claw) read MAMEWALK_M4HOLD. The frame recorder (jyext.lua's rec.txt) runs from
+-- the boss set's death to the end of the walk, and from a death's start to the play's return.
 -- M4_EXT: tools/v9k/jy1/jyext.lua (the sprites' owners, the palette's writes, the frame recorder).
 local mode = os.getenv("MAMEWALK_M4") or "clear"
 local hold = tonumber(os.getenv("MAMEWALK_M4HOLD") or "1500")
@@ -147,6 +153,17 @@ local function fight(s, t, order)
   return "-"
 end
 
+-- the solids ($FFB3D6, 10 x 22 bytes: flags, type, x, y)
+local function solid(mem, typ)
+  for k = 0, 9 do
+    local b = 0xffb3d6 + 22 * k
+    if mem:read_u8(b) ~= 0 and mem:read_u8(b + 1) == typ then return mem:read_u16(b + 2), mem:read_u16(b + 6) end
+  end
+end
+local function find(s, typ)
+  for _, o in ipairs(s.objs) do if o.type == typ then return o end end
+end
+
 local LEG = {}
 -- right to the boss point
 function LEG.to_boss(how) return function(s, t)
@@ -159,26 +176,162 @@ function LEG.to_boss(how) return function(s, t)
 end end
 function LEG.to(x, how) return function(s, t) return go_to(s, t, x, how) end end
 function LEG.fight(order) return function(s, t)
-  if s.t02 ~= 0 then return "-" end
+  if s.t02 ~= 0 then
+    if ext then JYX.rec(true) end
+    return "-"
+  end
   return fight(s, t, order)
 end end
 function LEG.stand(n, keys) return function(s, t) if s.tick - leg_t >= n then return nil end return keys or "-" end end
 function LEG.finish() return function(s, t) return "END" end end
+-- the lift, up (to 616) or down (to 744)
+function LEG.lift(key) return function(s, t)
+  if s.tick - leg_t > 900 then return nil end
+  if math.abs(s.x - 1480) > 6 and not riding(s) then return go_to(s, t, 1480) end
+  if s.state ~= 0 then return "-" end
+  if key == "U" and s.y <= 617 or key == "D" and s.y >= 735 then note("the lift's end, %s: (%d, %d) at tick %d", key, s.x, s.y, s.tick) return nil end
+  return key
+end end
+-- left (or right) to x, a jump at the edge
+function LEG.leap(x, edge, n) return function(s, t)
+  if s.tick - leg_t > (n or 200) then return nil end
+  local go = s.x < x and "R" or "L"
+  if math.abs(s.x - x) <= 4 and s.state == 0 then return nil end
+  if s.state == 0 and (go == "L" and s.x <= edge or go == "R" and s.x >= edge) and jump_up(s) then return go .. "J" end
+  return go
+end end
+-- crouched before the sniper ($0F) till n of his shots have flown (or a limit), then he is shot
+local seen_balls, last_ball = 0, 0
+function LEG.duck(n, limit) return function(s, t)
+  local o = find(s, 0x0f)
+  local balls = 0
+  for _, q in ipairs(s.projs) do if q.type == 3 then balls = balls + 1 end end
+  if balls > last_ball then seen_balls = seen_balls + balls - last_ball end
+  last_ball = balls
+  if seen_balls >= n and balls == 0 or s.tick - leg_t > limit or (not o and s.tick - leg_t > 40) then
+    note("the sniper's shots seen: %d at tick %d", seen_balls, s.tick)
+    return nil
+  end
+  if s.state ~= 0 then return "-" end
+  if o and o.y - s.y < -40 then return (s.x < o.x - 60) and "R" or (s.x > o.x + 60) and "L" or "-" end   -- he is still up
+  if o then                                                         -- far enough for the last frames: he backs off
+    local d = math.abs(o.x - s.x)
+    if d < 96 then return o.x > s.x and "L" or "R" end
+    if d > 220 then return o.x > s.x and "R" or "L" end
+    if (o.x > s.x) ~= (s.aim < 4) then return o.x > s.x and "R" or "L" end
+  end
+  return "D"
+end end
+function LEG.hunt(typ, limit) return function(s, t)
+  local o = find(s, typ)
+  if not o or o.dying ~= 0 or s.tick - leg_t > limit then return nil end
+  local k = aim_at(s, function(q) return q.type == typ end)
+  if k then return shoot(s, t, k) end
+  if s.state ~= 0 then return "-" end
+  if math.abs(o.y - s.y) < 40 and math.abs(o.x - s.x) < 200 then return shoot(s, t, o.x > s.x and "R" or "L") end
+  return go_to(s, t, o.x, "shoot")
+end end
+-- the solid of type 5 (the rifle): walked over
+function LEG.take(limit) return function(s, t, mem)
+  if s.weapon == 3 then note("weapon 3 at tick %d, %02x shots", s.tick, s.ammo) return nil end
+  if s.tick - leg_t > limit then return nil end
+  local x = solid(mem, 5)
+  if x then return go_to(s, t, x) or "-" end
+  return "-"
+end end
+-- a list of aims, one press each, every gap ticks; he turns first where an aim asks for it
+function LEG.aims(list, gap) local k, at = 1, nil return function(s, t)
+  local a = list[k]
+  if not a then
+    if s.tick - at > 40 then return nil end
+    return "-"
+  end
+  if s.state ~= 0 then return "-" end
+  at = at or s.tick
+  local n = s.tick - at
+  if n >= gap then k, at = k + 1, s.tick return "-" end
+  if a:find("R") and s.aim >= 4 or a:find("L") and s.aim < 4 then return a:gsub("U", "") end
+  if n < gap - 4 then return a ~= "R" and a ~= "L" and a or "-" end
+  return (a ~= "R" and a ~= "L") and a .. "A" or "A"
+end end
+-- a shot at the thing near x when it is there (a magnet in its travel): stands at from, faces it
+function LEG.magnet(from, n) return function(s, t)
+  local m
+  for _, o in ipairs(s.objs) do if o.type == 0x21 and math.abs(o.x - from) < 160 then m = o end end
+  if s.tick - leg_t > n or not m or m.dying ~= 0 then return nil end
+  if s.state ~= 0 then return "-" end
+  if math.abs(s.x - from) > 4 and math.abs(s.x - from) < 200 and s.tick - leg_t < 150 then return s.x < from and "R" or "L" end
+  local right = m.x > s.x
+  if (s.aim < 4) ~= right then return right and "R" or "L" end
+  return (t % 4 < 2) and "A" or "-"
+end end
+-- held by a claw: he stands at x till the state is 3, n ticks with no press, then the struggle
+function LEG.held(x, n, limit) local since return function(s, t)
+  if s.state == 3 then
+    since = since or s.tick
+    if s.tick - since < n then return "-" end
+    return (t % 2 == 0) and "A" or "-"
+  end
+  if since and s.state == 0 then note("free at tick %d, held since %d", s.tick, since) return nil end
+  if s.tick - leg_t > limit then return nil end
+  if s.state ~= 0 then return "-" end
+  if math.abs(s.x - x) > 1 then return s.x < x and "R" or "L" end
+  return "-"
+end end
+-- a death: the place reached, the energy left at 1 (or what = "time": the clock at 0:01), then he stands
+local keep = mode:find("^die") ~= nil
+local ENERGY, CLOCK = 0xffb242, 0xff8fb6
+function LEG.die(what) local died, back return function(s, t, mem)
+  keep = false
+  if ext and not JYX.recording and s.tick == leg_t then JYX.rec(true) end
+  if s.state ~= 6 and not died and s.tick == leg_t then
+    if what == "time" then mem:write_u16(CLOCK, 0x0001) else mem:write_u8(ENERGY, 1) end
+  end
+  if s.state == 6 and not died then died = s.tick note("dying at tick %d, frame %d (%d, %d)", s.tick, s.frame, s.x, s.y) end
+  if died and s.state ~= 6 then
+    back = back or s.tick
+    if s.tick == back then note("the play is back at tick %d, frame %d (%d, %d)", s.tick, s.frame, s.x, s.y) end
+    mem:write_u8(ENERGY, s.energy_max)
+    if s.tick - back >= 150 then return nil end
+  end
+  if not died and s.state == 0 and what == "chase" then return go_to(s, t, 3000) end
+  return "-"
+end end
 
+local FIVE = {"R", "UR", "U", "UL", "L", "D", "R", "DL"}
 local WALKS = {
   clear = function() return {LEG.to_boss("shoot"), LEG.fight({1, 2})} end,
   clear2 = function() return {LEG.to_boss("shoot"), LEG.fight({2, 1})} end,
+  idle = function() return {} end,
   quiet = function() return {LEG.to_boss("punch"), LEG.stand(hold), LEG.finish()} end,
+  high = function() return {
+    LEG.to(807, "punch"), LEG.stand(330), LEG.to(919, "punch"), LEG.stand(330),
+    LEG.to(1470, "punch"), LEG.lift("U"), LEG.stand(20), LEG.leap(1430, 1468),
+    LEG.to(1318, "punch"), LEG.stand(60), LEG.leap(1250, 1316, 160), LEG.stand(30),
+    LEG.to(1470, "punch"), LEG.lift("U"), LEG.lift("D"), LEG.stand(20), LEG.lift("U"),
+    LEG.to_boss("punch"), LEG.stand(120), LEG.finish()} end,
+  sniper = function() return {
+    LEG.to(1032, "shoot"), LEG.duck(8, 900), LEG.hunt(0x0f, 600), LEG.take(300), LEG.aims(FIVE, 14),
+    LEG.magnet(1190, 400), LEG.to(1290, "punch"), LEG.aims({"R", "R"}, 14), LEG.to_boss("shoot"), LEG.fight({1, 2})} end,
+  claw = function() return {
+    LEG.to_boss("shoot"), LEG.held(1930, tonumber(os.getenv("MAMEWALK_M4HOLD") or "150"), 1200), LEG.held(1870, 20, 1500),
+    LEG.fight({2, 1})} end,
+  die_street = function() return {LEG.to(1250, "punch"), LEG.die(), LEG.finish()} end,
+  die_high = function() return {LEG.to(1470, "punch"), LEG.lift("U"), LEG.stand(20), LEG.leap(1400, 1476), LEG.die(), LEG.finish()} end,
+  die_press = function() return {LEG.to(752, "shoot"), LEG.die("chase"), LEG.finish()} end,
+  die_boss = function() return {LEG.to_boss("shoot"), LEG.stand(160), LEG.die(), LEG.finish()} end,
+  die_time = function() return {LEG.to(1300, "shoot"), LEG.die("time"), LEG.finish()} end,
 }
 legs = assert(WALKS[mode], "MAMEWALK_M4 " .. mode)()
 
 return function(s, mem)
   if ext then ext.after(s) end
+  if keep then mem:write_u8(ENERGY, s.energy_max) end
   local t = s.tick + 1
   if last_x and s.x == last_x and s.state == 0 then stuck = stuck + 1 else stuck = 0 end
   last_x = s.x
   while legs[leg] do
-    local k = legs[leg](s, t)
+    local k = legs[leg](s, t, mem)
     if k then
       if k == "END" and ext then ext.flush() end
       return k

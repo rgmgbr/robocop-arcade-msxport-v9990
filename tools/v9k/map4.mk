@@ -12,6 +12,21 @@ MAP4MK_IN := 1
 # rec.txt: pictures of every changed frame) and a snapshot every 20 ticks. They go into $(V9M4OUT)/<run>:
 # - v9cap4:   j4n, the clear walk: shooting, the boss's right vehicle first, to the arrest and round 5's set-up.
 # - v9cap4q:  j4q, the quiet walk: no shot, every enemy alive as long as he can be; 1,500 ticks still at the boss.
+# - v9cap4x:  the others, one after the other (about four minutes in all):
+#     j4b       the clear walk with the boss's left vehicle destroyed first;
+#     j4h       the high way: both presses ridden, the lift up, the girders to the left, the street, the lift up,
+#               down and up;
+#     j4s       the sniper's eight fireballs, his rifle taken, weapon 3 in its five aims and crouched, a magnet, a drum
+#               and the vehicles shot with it;
+#     j4c       held by the right vehicle's claw (150 ticks with no press) and the left one's, freed twice, the vehicles
+#               destroyed without their claws;
+#     j4d1-j4d5 the deaths (the street, the girder, under a press, at the boss, TIME at 0) with a continue: the second
+#               coin 290 frames after the death's start, every frame recorded (rec.txt) to 150 ticks of the new life;
+#     j4go      the street's death with no continue: the count to 0 and the way out to the demo;
+#     j4o       the opening: every frame from the round's set-up to tick 120;
+#     j4r       the bonus round played before (MAMEWALK_PASS's keys), every frame from its results to tick 120;
+#     j4e       j4n's keys again by pass (tools/v9k/jy1/passkeys.py) and on into round 5: every frame from the boss
+#               set's death to round 5's tick 50.
 V9M4OUT ?= $(BUILD)/v9k/mame4
 V9CAP4 ?= $(V9M4OUT)/j4n
 V9CAP4Q ?= $(V9M4OUT)/j4q
@@ -21,7 +36,7 @@ v9m4walk = $(MAKE) --no-print-directory walk WALKOUT="$(V9M4OUT)" WALK=$(1) WALK
 	WALKSNAP=20 WALKPILOT=tools/v9k/mamev9k.lua WALKTICKS=$(3) WALKSECONDS=$(4) $(6) \
 	WALKENV="$(V9MAP4ENV) MAMEWALK_M4=$(2)"
 
-.PHONY: v9cap4 v9cap4q
+.PHONY: v9cap4 v9cap4q v9cap4x
 
 v9cap4: images
 	$(call v9m4walk,j4n,clear,5500,240,energy$(comma)clock)
@@ -29,4 +44,23 @@ v9cap4: images
 v9cap4q: images
 	$(call v9m4walk,j4q,quiet,4000,200,energy$(comma)clock)
 	@touch "$(V9M4OUT)/j4q/v9cap.stamp"
+# the second coin's frame: a death's first frame (the pilot's note in run.log, "dying at tick T, frame F") + 290
+V9M4DEATH = $(call v9m4walk,$(1),$(2) MAMEWALK_CONT=$(3),4000,130,$(4))
+v9cap4x: images
+	$(call v9m4walk,j4b,clear2,7000,300,energy$(comma)clock)
+	$(call v9m4walk,j4h,high,5000,260,energy$(comma)clock)
+	$(call v9m4walk,j4s,sniper,7000,300,energy$(comma)clock)
+	$(call v9m4walk,j4c,claw,9500,380,energy$(comma)clock)
+	$(call V9M4DEATH,j4d1,die_street,1762,clock)
+	$(call V9M4DEATH,j4d2,die_high,2332,clock)
+	$(call V9M4DEATH,j4d3,die_press,1432,clock)
+	$(call V9M4DEATH,j4d4,die_boss,4056,clock)
+	$(call V9M4DEATH,j4d5,die_time,2208,)
+	$(call v9m4walk,j4go,die_street,4000,130,clock)
+	$(call v9m4walk,j4o,idle M4_REC=100-640,130,60,energy$(comma)clock,WALKCHANGES=120)
+	$(call v9m4walk,j4r,idle M4_REC=3080-3880,130,200,energy$(comma)clock,WALKCHANGES=120 WALKFROM=3)
+	$(PYTHON) -I tools/v9k/jy1/passkeys.py "$(V9CAP4)" > "$(V9M4OUT)/j4n_passes.txt"
+	$(call v9m4walk,j4e,idle M4_REC=8400-10200 MAMEWALK_PASS=@$(V9M4OUT)/j4n_passes.txt,60,260,energy$(comma)clock,WALKCHANGES=50 \
+		WALKROUND=5 WALKFROM=4)
+	@touch "$(V9M4OUT)/v9cap4x.stamp"
 endif
