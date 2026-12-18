@@ -6,7 +6,8 @@
 A frame is right when it shows a whole picture: the V9990's memory and registers at its first line and at its last one give the same
 entry (bank x 16 + pen) at every pixel, and that is what the memory dumped for one of the run's pictures gives; the pictures come in
 their order, none shown twice with another between. tools/v9k/jy7/j7cmp.py holds the pictures against the model; together: every frame
-of the stretch is the model's. The palette at each line is held against the one the frames show most at that line.
+of the stretch is the model's. Frames before the first picture kept are counted apart. The colours: each line's palette as it was at
+the line's start against the one that the frames show most there; the pixels it changes are counted, and where.
 """
 import struct
 import sys
@@ -60,7 +61,7 @@ def main(argv):
     tot = wrong = 0
     for name in names:
         n = 0
-        at, seen, torn, lost = None, Counter(), [], []
+        at, seen, torn, lost, first, shown = None, Counter(), [], [], 0, []
         pal = [Counter() for _ in range(212)]
         lines = []
         for i, x in enumerate(frames(run / f"{name}.jyb")):
@@ -79,13 +80,17 @@ def main(argv):
                 while j < len(pics) and not (pics[j] == a).all():
                     j += 1
                 if j == len(pics):
-                    lost.append(i)
+                    if at is None:
+                        first += 1
+                    else:
+                        lost.append(i)
                 else:
                     if at is not None and j > at + 1 and any((pics[k] != pics[at]).any() for k in range(at + 1, j)):
                         lost.append(-num[j])
                     at = j
             if at is not None:
                 seen[num[at]] += 1
+            shown.append(at)
             c = 0
             row = []
             s = x["segs"]
@@ -98,11 +103,25 @@ def main(argv):
             lines.append(row)
             tot += 1
         std = [p.most_common(1)[0][0] for p in pal]
-        odd = [(i, [y for y in range(212) if row[y] != std[y]]) for i, row in enumerate(lines)]
-        odd = [(i, len(y), y[0]) for i, y in odd if y]
+        rgb = lambda q: np.frombuffer(q, np.uint8).reshape(64, 4)[:, :3] & 31                                        # noqa: E731
+        odd, px = [], []
+        for i, row in enumerate(lines):
+            ys = [y for y in range(212) if row[y] != std[y]]
+            n_px, at_y = 0, []
+            if shown[i] is not None:
+                for y in ys:
+                    e = np.minimum(pics[shown[i]][y], 63)
+                    d = int((rgb(row[y])[e] != rgb(std[y])[e]).any(1).sum())
+                    if d:
+                        n_px, at_y = n_px + d, at_y + [y]
+            if ys:
+                odd.append(i)
+            if n_px:
+                px.append((i, n_px, at_y[0], at_y[-1]))
         wrong += len(torn) + len(lost)
         print(f"{name}: {n} frames, {len(seen)} pictures (p{min(seen, default=0)}-p{max(seen, default=0)}); frames that change under the beam {torn[:8]}; "
-              f"frames that are no picture, or pictures left out (-) {lost[:8]}; frames with another palette on some line {len(odd)} {odd[:6]}")
+              f"frames that are no picture, or pictures left out (-) {lost[:8]}; before the first picture kept {first}; "
+              f"frames with another palette on some line {len(odd)}, with pixels in another colour {len(px)} {px[:6]}")
         if verb:
             print("   frames a picture:", dict(Counter(seen.values())))
     print(f"{tot} frames, {wrong} wrong")
