@@ -46,7 +46,8 @@ NEW = [
     "after the bonus round this test ROM ends the game: the name entry when the score makes the table, BEST PLAYERS and "
     "the title. The arcade's next round (the fourth) is not in it yet;",
     "to go straight to the bonus round (this test ROM only), hold the 3 key down from START until \"Shooting practice,\" "
-    "appears. The 2 key still starts at round 2;",
+    "appears. That takes about 13 seconds, because the story plays first and fire does not skip it. The 2 key still starts "
+    "at round 2;",
     "the test number above his lives and on the turbo R's screen is 54;",
     "rounds 1 and 2 should look and sound as in test ROM 53."]
 
@@ -120,6 +121,10 @@ def notes(src, sha, main_sha, sha_f5, sha_inv):
     kn2 = s[s.index("Known missing or wrong in round 2 (map 2):\n"):s.index("Built from the public repository's main")]
     kn1 = kn1.replace("Known missing or wrong:\n", "Known missing or wrong in round 1 and the front:\n")
     kn1, _ = cut_bullet(kn1, "- after the end of round 2 the game goes back to the title")
+    # its "see above" was test ROM 42's "New in" list, which these files no longer carry
+    kn1 = once(kn1, "- ED-209 comes later than in the arcade when thugs are still to come at the street's end (see above);\n",
+               wrap("ED-209 comes later than in the arcade when thugs are still to come at the street's end: it waits until "
+                    "they are gone;", "-", "  ") + "\n")
     kn1 = kn1.rstrip("\n").rstrip(";") + ".\n\n"
     out = head
     out += ("File: ROBOCOP_ARCADE_V9990_test54.ROM (2 MiB, Konami SCC)\nSHA-256: %s\n" % sha) + top_cheats(sha_f5, sha_inv)
@@ -133,7 +138,9 @@ def notes(src, sha, main_sha, sha_f5, sha_inv):
     out += "Starting at a later round (test ROMs only), with the keyboard's top row:\n"
     out += bullets(["round 2: hold the 2 key down from START until round 2's text (\"Disturbance in old town.\") appears;",
                     "round 3, the bonus round: hold the 3 key down from START until its text (\"Shooting practice,\") "
-                    "appears."], False) + "\n\n"
+                    "appears;",
+                    "the story plays first (about 13 seconds, and fire does not skip it): keep the key down all through "
+                    "it. Let go early, the game starts at round 1."], False) + "\n\n"
     out += "New in test ROM 54:\n" + bullets(NEW, False) + "\n\n"
     out += "The cheat ROMs (the same code with extra keys):\n" + bullets(CHEATS, False) + "\n\n"
     out += "Known missing or wrong in round 3 (the bonus round):\n" + bullets(KNOWN3, False) + "\n\n"
@@ -153,8 +160,9 @@ INTRO_T = ("Test ROM 54 (on the turbo R's screen: \"ROBOCOP V9K TEST54 OPL4 MONI
            "ROBOCOP_ARCADE_V9990_test54.ROM (2 MiB, Konami SCC). SHA-256: %s.")
 START5 = ("5. **To start at a later round** (this test ROM only), hold a key of the keyboard's top row down from START until "
           "the round's text appears, then let it go: 2 for round 2 (\"Disturbance in old town.\"), 3 for the bonus round "
-          "(\"Shooting practice,\"). Without a key the game starts at round 1. Both are also reached by play, after round 1's "
-          "and round 2's ends; please play it that way at least once.")
+          "(\"Shooting practice,\"). The story plays first (about 13 seconds, and fire does not skip it), so keep the key down "
+          "all through it. Without a key, or with one let go early, the game starts at round 1. Both are also reached by "
+          "play, after round 1's and round 2's ends; please play it that way at least once.")
 LOOK3 = ("- **The bonus round** (round 3): the range, the targets in every place (the floor, the ceiling, the three windows), "
          "the gun and its flash, the sight's two lines and the box that closes on a target: whole, in their colours, no "
          "flicker; the results and the closing words; what comes after it (the name entry, BEST PLAYERS, the title). With "
@@ -165,6 +173,10 @@ def page(src, sha):
     s = common(open(os.path.join(src, "ROBOCOP_ARCADE_V9990_test53_TESTERS.txt")).read(), sha)
     title = s[:s.index("Test ROM 53 (on the turbo R's screen")]
     fan = s[s.index("This is a fan port of Data East's"):s.index("## New in test ROM 53\n")]
+    i = fan.index("This is a fan port of Data East's")
+    words = " ".join(fan[i:].split())
+    fan = fan[:i] + para(once(words, "your reports led to most of the changes below. Thank you.",
+                              "your reports led to many of the changes made since. Thank you.")) + "\n\n"
     kn2 = s[s.index("## Known missing or wrong in round 2\n"):s.index("## Also in this ROM (new in test ROM 44)\n")]
     rest = s[s.index("## What you need\n"):]
     i = rest.index("5. **To start at round 2**")

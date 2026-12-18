@@ -10326,3 +10326,44 @@ ROM.
 - After the rating the game ends as after map 2 in test ROM 53: round 4 does not exist yet.
 
 **Left:** the test ROM (bnt54). For the MSX2 edition, if a 1.0.2 comes: the rating's order and the tune's speed.
+
+## BNT54 (2026-12-18): test ROM 54, the shooting bonus round, and its play check; test ROM 54 (sent at 12:10)
+
+Test ROM 54 and its two cheat twins (F5; F5 with invulnerability), built from main's 69fc7f8a in a fresh clone (W/m2t48). The
+report, the checksums and the picture sheets: build/archive/bnt54/.
+
+- **tools/v9k/m2t54/mknotes54.py:** the notes. From this test ROM on they say what the ROM is and what is new in it; they no
+  longer carry every earlier list.
+- **tools/v9k/bnt54/play54.tcl:** a bot that plays the round with the real cursor keys and SPACE.
+- **tools/v9k/bnt54/clear54.tcl:** round 2 from the 2 key to its real end (m2c's clear pilot: the van's fight, its eight men, no
+  F5), then the round with that bot, its results, the rating, the name entry and the front, in one run.
+
+**Verified (V):**
+- **V [BNT54] the build:** the fresh clone and main give the same plain ROM; `make test` 222 OK (7 skipped).
+- **V [BNT54] rounds 1 and 2 are test ROM 53's:** the two D4 ROMs differ in 12 banks. Six hold the round's data (bytes that were 0). The
+  others: FAR9 (the round), four rows of the effects' table, the 3 key in FAR2 (35 bytes; the rest of the bank moved by them), map 2's
+  way out in FAR34, and the test number (5 bytes in two banks).
+- **V [BNT54] round 2 finished by play leads into the round,** on the FS-A1GT and the FS-A1ST (both with an OPL4): STAGE CLEAR, the text,
+  its 20,000 points, the round's text 4.5 s after the clear, the round, the results, "Excellent!", the name entry with 59,500 and
+  59,800 points, BEST PLAYERS, the attract, the title. bn2's runs by play had ended the maps by F5 or its poke.
+- **V [BNT54] the other runs:**
+
+| Run | Machine | Result |
+|---|---|---|
+| The 3 key, the bot | FS-A1GT, OPL4 | 40 of 40: PERFECT SHOOTER!, 20,000 points, POWER's most 40 to 60 |
+| The 3 key, the bot for a third of the round | FS-A1GT, OPL4 | 5 of 35: 14 %, 2,800 points, "Too bad."; no record, the front |
+| The F5 ROM: F5 in round 1, round 2 and the round | FS-A1GT, OPL4 | 30,300 points and 31 of 40 energy come in; then the name entry |
+| The invulnerable F5 ROM, the bot | FS-A1ST, no OPL4 | 31 of 37: 83 %, 16,600 points, "Not too bad."; TIME runs to 00 |
+| No key for 150 s | FS-A1ST, no OPL4 | the attract goes round |
+| The reset in the middle of the round | FS-A1GT, OPL4 | the front, and a new game plays round 1 |
+
+- **V [BNT54] more hits than targets is the arcade's:** 38 of 37 gave 100 %. At TIME OVER a target still bursting goes off
+  "presented" ($13348) though its hit counts; $133B2 holds the percent at 100, as s21 does.
+- **V [BNT54] the story plays before the 3 key's round:** the key is read 12.8 s after START, and the attack does not skip the story. A
+  first run that let the key go at 5 s started round 1. The notes say so.
+
+**Inferred (I):**
+- **I [BNT54]** round 2's clear comes 7 ticks later than in the same course on test ROM 53 (4,187 against 4,180) because the 3 key's
+  code moves the start of play by 0.1 ms: the first difference is the camera of one drawn picture, at tick 293.
+
+**Left:** the user's test. Nobody has listened to the round yet, and no real V9990 has run it.

@@ -4,6 +4,9 @@ The user, 2026-12-18, on test ROM 53: "esta tudo perfeito na rom 53. por que nao
 closed as test ROM 53 has it (docs/V9990_MAP2_PLAN.md). The order for this stage (2026-12-17): "vamos continuar com o
 port, inserindo os proximos textos que precedem o bonus stage e a implementação do próprio".
 
+**State (2026-12-18):** every step of section 5 is done. Test ROM 54 holds the round; the user was sent it at 12:10 and tests it. The
+round is closed only when the user says so, and round 4 starts only after that.
+
 This plan covers round 3 and nothing past it. Round 4 is not planned here: after the bonus round this build ends the game
 as it does after map 2 today (the record's name entry, then the front).
 
@@ -88,9 +91,11 @@ banks end at 1800h). Bank 255 stays empty.
 
 | Step | What | After | Runs |
 |---|---|---|---|
-| **bn1** | The pictures: MAME's runs for what section 3 leaves open (the order, the colour cycles, the box's sizes, the changes between the screens frame by frame), the converter, the palettes, a model of our picture that gives MAME's frames back pixel by pixel, the sprites a line over the round's rules, the blob in the ROM, the preview | - | MAME |
-| **bn2** | The texts before and after, the flow from map 2's end, the round on the V9990 with msx/far9.asm's rules, the HUD, the sound, the cheats' F5, a D4 start at the bonus round (the 3 key at START) | bn1's data format | lanes a, b |
-| **bnt54** | Test ROM 54 with its two cheat twins, the play check, the notes | bn2 | lanes a, b |
+| **bn1** (done 12-18) | The pictures: MAME's runs for what section 3 leaves open (the order, the colour cycles, the box's sizes, the changes between the screens frame by frame), the converter, the palettes, a model of our picture that gives MAME's frames back pixel by pixel, the sprites a line over the round's rules, the blob in the ROM, the preview | - | MAME |
+| **bn2** (done 12-18) | The texts before and after, the flow from map 2's end, the round on the V9990 with msx/far9.asm's rules, the HUD, the sound, the cheats' F5, a D4 start at the bonus round (the 3 key at START) | bn1's data format | lanes a, b |
+| **bnt54** (done 12-18) | Test ROM 54 with its two cheat twins, the play check, the notes | bn2 | lanes a, b |
+
+What each step built and measured: docs/V9990_PLAN.md, BN1, BN2 and BNT54.
 
 ## 6. What proves it
 
