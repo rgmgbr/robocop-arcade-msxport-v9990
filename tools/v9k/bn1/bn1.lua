@@ -110,12 +110,13 @@ bn1_sub = emu.add_machine_frame_notifier(function()
       mem:read_range(0xffb4c0, 0xffb4ff, 8), mem:read_range(0xff8fc0, 0xff92bf, 8),
       mem:read_range(0xffb210, 0xffb22f, 8))
     log:write(string.format("r %d frame %d t %d s %d.%d T %d H %02X h %d p %d pc %X pt %d e %d m %d sc %08X x %d y %d L %X "
-      .. "rnd %d j %X B218 %d B21D %d B235 %d 8000 %02X 8DCA %04X\n",
+      .. "rnd %d j %X B218 %d B21D %d B235 %d 8000 %02X 8DCA %04X k %d B4BC %04X 8002 %04X\n",
       nrec, frames, b0 and frames - b0 or -1, mem:read_u16(0xffb4c0), mem:read_u16(0xffb4c2), mem:read_i16(0xffb4d0),
       mem:read_u8(0xffb4c9), mem:read_u16(0xffb4cc), mem:read_u16(0xffb4ce), mem:read_u16(0xffb4d2),
       mem:read_u16(0xffb4d4), mem:read_u8(0xffb242), mem:read_u8(0xffb243), mem:read_u32(0xffb222),
       mem:read_u16(0xffb4f0), mem:read_u16(0xffb4f4), mem:read_u8(0xffb4ee), mem:read_u8(0xff8008), bits,
-      mem:read_u8(0xffb218), mem:read_u8(0xffb21d), mem:read_u8(0xffb235), mem:read_u8(0xff8000), mem:read_u16(0xff8dca)))
+      mem:read_u8(0xffb218), mem:read_u8(0xffb21d), mem:read_u8(0xffb235), mem:read_u8(0xff8000), mem:read_u16(0xff8dca),
+      mem:read_u16(0xffb4be), mem:read_u16(0xffb4bc), mem:read_u16(0xff8002)))
     nrec = nrec + 1
   end
   if every > 0 and frames >= snap0 and frames <= snap1 and (frames - snap0) % every == 0 then
