@@ -51,6 +51,8 @@
 --   MAMEWALK_RAW     1: raw.txt, each tick's live objects, RoboCop's record and the solids in hex
 --   MAMEWALK_DIFF    easy (default: the port's column), normal (the factory setting), hard, hardest
 --   MAMEWALK_ENERGY  low, medium (default: 40, the factory setting and the port's), high, veryhigh
+--   MAMEWALK_CONT F  a second coin at frame F and a start at F + 60 (a continue after a death, which
+--                    shows the shutter's closing and opening; m2brn); default none
 --
 -- Output: trace.txt (its header names every field), sound.txt (every command sent to the sound
 -- latch $30C014 with the requester's PC), keys.txt (the keys of every tick, to run again through
@@ -60,6 +62,8 @@ local cpu = machine.devices[":maincpu"]
 local mem = cpu.spaces["program"]
 local scr = machine.screens[":screen"]
 local ports = machine.ioport.ports
+
+local cont_f = tonumber(os.getenv("MAMEWALK_CONT") or "") or 999999
 
 local function env(name, default)
   local v = os.getenv("MAMEWALK_" .. name)
@@ -552,8 +556,8 @@ end
 
 mamewalk_sub = emu.add_machine_frame_notifier(function()
   frames = frames + 1
-  coin:set_value((frames >= 60 and frames < 66) and 1 or 0)
-  start:set_value((frames >= 120 and frames < 126) and 1 or 0)
+  coin:set_value(((frames >= 60 and frames < 66) or (frames >= cont_f and frames < cont_f + 6)) and 1 or 0)
+  start:set_value(((frames >= 120 and frames < 126) or (frames >= cont_f + 60 and frames < cont_f + 66)) and 1 or 0)
   if finished then return end
   if snap_pending then
     scr:snapshot(string.format("t%05d.png", snap_pending))
