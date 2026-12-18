@@ -370,6 +370,15 @@ b4_life:
         ld a,(G1+GON)
         cp 3
         jp nz,b4_want
+        if V9K                  ; (jy5) six ticks later, once the last explosions are over (MAME j4n, j4x, j4b, j4s: the last
+        ld hl,G0+GDT            ; vehicle gone at 4023, $01 at 4029), the silence: a dead group's GDT, 0 by then, counts
+        inc (hl)                ; them; his energy as it stands then (msx/arrest9k.asm)
+        ld a,(hl)
+        cp 7
+        jp c,b4_want
+        ld a,(r_energy)
+        ld (AR_EN),a
+        endif
         ld hl,eb_tab            ; every enemy projectile and grenade goes (proj_clear $2940)
         ld de,EB_LEN
         ld b,EB_N
