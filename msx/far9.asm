@@ -116,6 +116,7 @@ D_BY:      equ 22
 bn_dr:     equ BV+56            ; 2 x PG
 bn_cmd:    equ BV+140           ; 15: a VDP command (BV+140 .. 154)
 NT:        equ 15               ; the targets' slots (0-14)
+        if V9K == 0             ; (the MSX2 edition's drawing's; the V9990's: msx/v9k/v9bonus.asm)
 bn_dl:     equ BN+0200h         ; 161: while a picture is built, the dirty list (a count, then x0, x1, y0, y1 a
                                 ; rectangle: 40 at most; 34 at most in use: the gun, the lines, the box, 2 x 15)
 bn_pn:     equ BN+02A4h         ; 15 x 5: the targets now (picture, x, x's high, line, changed)
@@ -132,6 +133,7 @@ bn_pw:     equ BN+0376h
 bn_ph:     equ BN+0377h
 bn_pdy:    equ BN+0378h
 bn_pz:     equ BN+0379h         ; 1: no target drawn in this page and none live (tg_draw returns at once)
+        endif
 TX_PLAYER: equ 1
 TX_READY:  equ 2
 TX_GO:     equ 4

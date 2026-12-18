@@ -60,11 +60,11 @@ B9O_AT:    equ BV+160           ; (C5E0h-C7FFh, the MSX2 edition's drawing's) th
                                 ; last bytes (mf_pp, BV+136)
 B9_RL:     equ MAPRAM+0800h     ; 82: the names' rows for the next blank: n, then each its row and its 64 bytes' address
 B9_PL:     equ MAPRAM+0860h     ; 256: the next picture's palette runs: n, then each R#14, its bytes, the bytes
-B9_RG:     equ MAPRAM+0A00h     ; 256: the unpacker's ring (a page)
-B9_LR:     equ B9_RG            ; 5 x 64, the data loaded: the names' rows with the crosshair's colour (b9_lin)
+B9_RG:     equ MAPRAM+0A00h     ; 320: the unpacker's ring (its first 256, a page); once the data is loaded, 5 x 64: the
+                                ; names' rows with the crosshair's colour (b9_lin)
 B9_LST:    equ MAPRAM+0D00h     ; the loader's stack's top (512 bytes)
 B9_NA:     equ ERAM             ; 27 x 64: layer A's names as shown, the line not in them
-B9_DR:     equ ERAM+06C0h       ; 27: not 0, the row differs from the V9990's (2-6: its names are B9_LR's)
+B9_DR:     equ ERAM+06C0h       ; 27: not 0, the row differs from the V9990's (2-6: its names are B9_RG's)
 B9_SH:     equ ERAM+06E0h       ; the values shown: HITS (2), TIME, the score (4), POWER, the percent (2),
 B9_SHL:    equ 13               ;   the points (2), 1UP
 B9_S0:     equ ERAM+0700h       ; 2 x 512, pages: the objects' tables, the last picture's and the one being built: 125
@@ -1882,7 +1882,7 @@ B9O_LEN:   equ $-b9o_rom
 
 ; --- the crosshair's colour in layer A: the horizontal line across its row, and the middle of the lock box's edges, 8 k lines
 ; above and below it, so on the same line of their cells (V9B_LE; on rows 2-24). Each such row is made in a buffer of its own,
-; B9_LR + 64 x its number in b9_lrw, when it or what is under it changed.
+; B9_RG + 64 x its number in b9_lrw, when it or what is under it changed.
 b9_lin:
         ld a,(b9_spt)
         inc a
@@ -1926,7 +1926,7 @@ ln2:    ld a,(hl)
         and TX_OVER
         jr z,ln2a
         ld hl,B9_NA+64*13+2*12
-        ld de,B9_LR+2*12
+        ld de,B9_RG+2*12
         ld a,(b9_lrw)
         cp 13
         jr nz,ln2a
@@ -2033,7 +2033,7 @@ ln_row:                         ; A = a row, B = its number: its names with the 
         push af
         ld a,b
         push de
-        ld bc,B9_LR
+        ld bc,B9_RG
         call b9_x64
         ex de,hl
         pop hl
@@ -2092,7 +2092,7 @@ lr4:    ld a,(de)               ; (A: the digit x 2 + the half)
         add a,0+V9B_BIGL-256
         add a,c
         jr lr3
-        if (V9B_BIG0 != 256) | (V9B_BIGL-256+8*19+7 > 255) | (B9_LR & 63)
+        if (V9B_BIG0 != 256) | (V9B_BIGL-256+8*19+7 > 255) | (B9_RG & 63)
         error "msx/v9k/v9bonus.asm: HITS' digits with the line"
         endif
 b9_x64: ld h,a                  ; HL = BC + 64 x A
@@ -2122,7 +2122,7 @@ ls1:    ld a,(hl)
         jr z,ls2
         ld a,c                  ; (2 + a buffer's number)
         dec a
-        ld bc,B9_LR
+        ld bc,B9_RG
         jr ls2a
 ls2:    ld bc,B9_NA
 ls2a:   call b9_x64

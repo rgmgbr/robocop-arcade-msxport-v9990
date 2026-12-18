@@ -25,7 +25,7 @@ x_game_init:                    ; (msx/game.asm, after the front; the display of
         call map8
         ld a,FAR34_BANK
         ld hl,fb_d4x
-        jp fx_far
+        call fx_far             ; (never back)
 gi_d42:
         and 4
         jr nz,gi_d4

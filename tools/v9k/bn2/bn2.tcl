@@ -28,6 +28,7 @@ proc bn_labels {n} {
 }
 # a breakpoint at far bank N's label (its bank number at A000h), running CMD
 proc bn_bp {n label cmd {off 0}} {
+    if {![info exists ::bl${n}($label)]} return         ;# (another build without it: main's, for bnsame.tcl)
     set bank $::rg_label(FAR${n}_BANK)
     if {$n == 1} { set bank $::rg_label(FAR_BANK) }
     debug set_bp [expr {[set ::bl${n}($label)] + $off}] "\[peek $::rg_label(sh_a)\] == $bank" $cmd
