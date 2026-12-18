@@ -1450,26 +1450,30 @@ mp_sites:                       ; (m2d) MP_TAB: each map site's operand (tools/v
         error "msx/v9k/v9ovf.asm: MP_TAB or mp_desc off msx/v9k/v9ram.inc, or they reach v9_mreq"
         endif
         ds MV_AT+MT_LEN9-$, 0   ; (m2k2) v9_mreq, MV (170de76a's place): zeros in the copy
-; (jy2) in the old MP_TAB's 72 bytes (zeros till now): map 4's scene check, FAR35's r4_set's value of the sites mp_skc
-; (v9_pic's) and mp_skj (ovf_round's): map 2's scn_chk2 with one stretch and one scene, map 2's first ones, whatever the
-; camera (map 4's scenes come with its pictures), and without map 2's van (FAR33's vv_hook, whose state's bytes are map 4's
-; vehicles'): FAR33's m4_chk past its call of it, the operand at m4skh+1 (r4_set's: FAR33's label is not known here)
-M4_S0:   equ 548                ; (scn_chk2's: the course s 0)
-m4skc:  ld a,(scn_cur)          ; the round's start (scn_cur 0FFh): the stretch's state again
-        inc a
-        jr nz,m4sk1
-        dec a
-        ld (st_cur),a
-m4sk1:  ld hl,M4_S0
-        ld (scn_key),hl
-        ld de,0
-        ld c,e
-m4skh:  ld hl,0
-        ld a,FAR33_BANK
-        call fx_far
-        jp scn_check
+; (jy4) in the old MP_TAB's 72 bytes: what map 4's own page 0 (msx/v9k/v9r4.asm, a copy of this one in the mapper's segment 9)
+; needs at the same place in both (msx/v9k/v9ram4.inc M4_RS, M4W1, M4O1): the way over to it (the site mp_skj,
+; ovf_round's scene check: FAR35's r4_rs), and the copies through page 1, which hides the fixed code meanwhile (interrupts
+; off): A = the segment shown there, 4 (the fixed code's own) back after. The other maps run none of it
+m4_rs:  ld hl,FAR_AT+24
+        ld a,FAR35_BANK
+        jp fx_far
+m4w1:   out (0FDh),a            ; LDIR
+        ldir
+        ld a,4
+        out (0FDh),a
+        ret
+m4o1:   out (0FDh),a            ; OTIR, E times
+m4o2:   otir
+        dec e
+        jr nz,m4o2
+        ld a,4
+        out (0FDh),a
+        ret
+        if (m4_rs != 1B68h) | (m4w1 != 1B70h) | (m4o1 != 1B79h)
+        error "msx/v9k/v9ovf.asm: map 4's entries off msx/v9k/v9ram4.inc"
+        endif
         if $ > OVL0
-        error "msx/v9k/v9ovf.asm: map 4's scene check reaches OVL0"
+        error "msx/v9k/v9ovf.asm: map 4's entries reach OVL0"
         endif
         ds OVL0-$, 0
         ds 1E00h-$, 0           ; (K3v) OVL0, OVL1 and HSAT here (msx/v9k/v9ram.inc), REMAP2 at 1E00h

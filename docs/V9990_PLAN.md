@@ -10586,3 +10586,46 @@ build/archive/jy2/. The room's figures: docs/ROM_BUDGET.md. What the arcade does
   broken crate and its pickup. The two writes fall at C298h and C26Ah, in the V9958's mirror table, which nothing reads (V: the
   readers of C200h-C2FFh listed over 84 s of round 2). The layer's bytes at m3_tkf and m3_fli (C8E2h, C8E3h) are 0
   today, as round 2's first tick needs them: a change in msx/v9k/v9front.asm before its offset 1E7h can move others there.
+
+## JY3 (2026-12-18): map 4's pictures as the V9990's data, with a model that draws from them; no ROM change, no test ROM
+
+Map 4's third step (docs/V9990_MAP4_PLAN.md): both layers, every sprite, the colours, the HUD's bands and the arena, in build/v9k/game4. The reports, outside
+the repository: build/archive/jy3/ (format.md: every byte; pictures.md: the figures; previews/: sixteen pairs "arcade | V9990").
+
+- **`make -f Makefile -f tools/v9k/map4.mk v9game4`** (32 s) makes everything from the arcade's set, jy1's captures and maps 1 and 2's data.
+- **tools/v9k/jy3/:** mkv9map4.py writes the files; jy3_layers, jy3_bank0 (the scenes' fit), jy3_sprites, jy3_press, jy3_car, jy3_hud and jy3_arena make their parts; jy3com reads
+  the sources.
+- **The model, v9pic4.py:** the V9990's picture of a moment (a run and a tick, or a json of the camera and the objects) from the files alone, read as the engine reads
+  them. jy3_proof.py compares it with the arcade, jy3_lines.py counts the sprites a line, jy3_pair.py draws the pairs.
+- **tests/test_jy3.py:** 15 tests of the form, without numpy (skipped without a build tree).
+
+**Verified (V):**
+- **V [JY3] the proof:** 1,940 moments of sixteen runs, 105 million pixels: none missing, none out of place, none of another object. 1,118 pixels are the same object's in
+  another entry (one a bullet, and one tick of his flash). In the arena 6,729 moments: one with 5 pixels wrong (a grenade across a vehicle's body and arm).
+- **V [JY3] the size:** 108,627 bytes packed, 13.3 banks: the head 48,540 (1,241 records), 623 own cells 26,049, the layers' patterns 16,079 (834 front, 154 back), the arena's
+  12,749, the tile maps 3,151 (10,456 raw), the arena's names 2,059.
+- **V [JY3] the colours:** mean dE of the scenery A 4.6, B 4.1, C 4.6, D 4.4, E 4.2, F 3.2, G 2.7 (jy1's forecasts 4.9, 4.3, 4.6, 4.3, 3.9, 2.9, 2.8); the machines 3.8 to 7.0, the presses
+  the most; RoboCop 2.3-3.1, the crowd 2.7-6.5.
+- **V [JY3] four scenes of bank 0,** by the camera's x alone: 256, 1000, 1520, 1792. No pixel of the window changes at a cut, in any run (map 2's cuts: 12, 3,300 and 9,100).
+- **V [JY3] banks 1 to 3 are map 2's but for three entries of bank 1:** two browns for palette 11 at 4 and 8, and white at 10 for weapon 3's fire. All 45 entries are in use.
+- **V [JY3] the top HUD group's part 1 is in bank 0 on map 4** (entries 14 and 15): no scenery needs them on the window's lines 0-33, and bank 1's two are worn by people up
+  on the girders.
+- **V [JY3] the lines,** % of the ticks with a line over 16 and no gate (the most on a line): A 12.3 (21), B 6.3 (21), C 7.1 (25), D 9.6 (21), E 13.6 (30), F 4.0 (20), G 5.5 (27). With whole
+  presses and covers B had 39; with the vehicles' arms as sprites G had 23.5.
+- **V [JY3] RoboCop jumps into the HUD's lines:** from a press at its top (y 662) his head reaches window line 21, where bank 2 holds the HUD's colours until line 45. His pieces of bank 2 that start above it
+  go through a map of 16 bytes to bank 1 (M4_TMAP): at most 2 in a picture, one new copy a tick. With it, over every tick of the sixteen runs, one thing is left in a band's colour: the sign below.
+- **V [JY3] a press by height:** four small records by formulas of y hold only what its gantry, in the front layer, leaves visible: at most 5 sprites a line, no cover of its own.
+- **V [JY3] the arena:** layer A holds the vehicle that moves with its arm and claws (868 of 896 patterns), layer B the scenery with the one at rest (253 of 512). The claws
+  move at nearly every tick and stand open only 10 % of the time: no set of names alone can show them, so they are put together in a box of 64 x 40 dots of patterns.
+- **V [JY3] the arena never asks for the street's keys** (20,189 ticks of seven runs), whose rows its patterns take: 14 in A and 8 in B, the plan's numbers the other way round.
+- **V [JY3] the hit flash by remap** gives another of the three greens to 2 pixels in 10,000; most in the motorcycle (68 % of its own) and the taker (25 %).
+
+**Inferred (I):**
+- **I [JY3] the box's price:** five copies, 4.8 to 6.2 ms of commands a picture, from the costs a dot of section 3.3 of the map's plan. Not measured.
+- **I [JY3] if the arena's crowd is too small with the gate:** the still vehicle's arm in layer B too takes the quiet walk from 24 % of its ticks over 16 to 4, for about 660
+  patterns in B (11 rows; it has 8) and some 3 ms more a picture.
+- **I [JY3]** the bigger losses cannot be seen as another hue at play's distance: judged by eye on sixteen pairs, at three times the size.
+
+**Known differences:** the farthest bluish houses on the horizon and the sky's dither take the sky's one colour; one crate's yellow frame is cream; the presses, the lift's tower and the
+concrete have fewer shades. A pickup's ITEM sign at the window's left edge while the lift rises takes the bottom HUD band's
+colours (7 ticks of j4s, 85 pixels).

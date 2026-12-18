@@ -11,8 +11,8 @@ store, the scroll, R#13, the scene table's place) and, from MTO_SITE on, the val
 page 0's code (msx/v9k/v9r.asm, v9ovf.asm, labels mp_*) that v9_mapset writes, so that a picture's code reads no table
 (map 1's pictures run the same bytes at the same addresses as before: no cycle moves).
 
-Usage: v9mt.py GAME [GAME2] -- GAME is map 1's folder (build/v9k/game), GAME2 map 2's (build/v9k/game2), each with
-v9k.inc, v9k_scenes.inc and v9h.bin. Writes the MT into each v9h.bin (idempotent: a head that holds an MT is cut back to
+Usage: v9mt.py GAME [GAME2 [GAME4]] -- GAME is map 1's folder (build/v9k/game), GAME2 map 2's (build/v9k/game2), GAME4 map
+4's (jy4: build/v9k/game4), each with v9k.inc, v9k_scenes.inc and v9h.bin. Writes the MT into each v9h.bin (idempotent: a head that holds an MT is cut back to
 its length before), and GAME/v9mt.inc: the MT's offsets, MP_N, mp_desc (FAR30's: each site's value offset and kind),
 mp_sites (page 0's: each site's operand address, at MP_TAB) and V9K_MAP2.
 """
@@ -46,6 +46,12 @@ P1 = {"put_s": 0x05E7, "put_raw": 0x0634, "wadr": 0x0148, "scn_check": 0x0F19, "
       "cols_queue": 0x01CB, "scroll_w": 0x0331, "cam_regs": 0x0174, "sat_close": 0x0590}
 M2JT, SCNBUF, SCN_KEY, REMAP1 = 0x15B0, 0x17C0, 0x17BE, 0x1900   # msx/v9k/v9ram.inc
 V9_SCN_REC = 80
+
+
+M4_RS = 0x1B68                  # (jy4) msx/v9k/v9ovf.asm m4_rs: map 4's round set-up (mp_skj: ovf_round's scene check)
+# (jy4) map 4's own values over jy3's v9k.inc: its patterns and store are sent by FAR35's loader (msx/v9k/v9map4.asm), so
+# v9_mapset sends no pattern and the store's first key alone; the top HUD group's part 1 in bank 0 (jy3, format.md 16:25)
+MAP4 = {"V9_HPB1": 0, "V9_PACK": 0, "V9_FA_N": 0, "V9_BA_N": 0, "_NSTORE": 1}
 
 
 def m2(E, v2, v1):
@@ -95,7 +101,7 @@ SITES = [
     ("mp_pts", 3, lambda E: m2(E, M2JT + 0, P1["put_s"])),          # pic_rec's put_s: put_s2 (bit 14: bank 1)
     ("mp_om8", 3, lambda E: m2(E, M2JT + 3, P1["map8"])),           # os_one's map8: m2_om8 (T10's pv 3)
     ("mp_skc", 3, lambda E: m2(E, M2JT + 6, P1["scn_check"])),      # v9_pic's scn_check: scn_chk2 (camxw + camyw)
-    ("mp_skj", 3, lambda E: m2(E, M2JT + 6, P1["scn_check"])),      # the jump table's (ovf_round's)
+    ("mp_skj", 3, lambda E: M4_RS if E["_MAP"] == 4 else m2(E, M2JT + 6, P1["scn_check"])),  # the jump table's (ovf_round's)
     ("mp_jpr", 3, lambda E: m2(E, M2JT + 9, P1["put_raw"])),        # the HUD's put_raw: put_raw2 (HUDPB)
     ("mp_jwa", 3, lambda E: m2(E, M2JT + 12, P1["wadr"])),          # cell_vram's wadr: wadr2 (hc_rm)
     ("mp_sk1", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"]) + V9_SCN_REC),  # scn_check: the scene table
@@ -167,6 +173,8 @@ def build_mt(game, mapn, game1=None):
     game = Path(game)
     E = equates(game / "v9k.inc", game / "v9k_scenes.inc")
     E["_MAP"] = mapn
+    if mapn == 4:
+        E.update(MAP4)
     E["V9_NBTOP"], E["V9_BL_MIDM"] = hud_top(game1 or game)
     head = bytearray((game / "v9h.bin").read_bytes())
     if head[MT_AT:MT_AT + 2] == b"MT":                  # made before: back to the head's own length
@@ -178,6 +186,8 @@ def build_mt(game, mapn, game1=None):
     assert len(scn) == 80 * E["V9_NSCN"] and len(scn) <= SCN_MAX, f"{game}: scn_tab {len(scn)} B for {E['V9_NSCN']} scenes"
     if mapn == 1:
         assert len(scn) == 240, "map 1's scene table is page 0's scn_tab (240 B at 0E29h)"
+    elif mapn == 4:                                 # (jy4) no object goes into layer A on map 4: no REMAP1
+        assert len(scn) == SCN_MAX, "map 4's scene table is SCNBUF's"
     else:                                           # (m2k2) SCNBUF, then REMAP1: RM1(v / 16) x 16 + RM1(v mod 16)
         rm1 = [E.get(f"V9_RM1_{i}", 0) & 15 for i in range(16)]
         scn = scn + bytes(SCN_MAX - len(scn)) + bytes(rm1[v >> 4] * 16 + rm1[v & 15] for v in range(256))
@@ -196,7 +206,7 @@ def build_mt(game, mapn, game1=None):
     put("HLEN", hlen)
     put("NCBLOB", E["V9_NCBLOB"])
     for k in ("FA_B", "BA_B", "FA_N", "BA_N", "PAL", "SW_BLANK", "NSTORE", "STK_B", "SCROLL_Y", "SCROLL_YB"):
-        put(k, E["V9_" + k])
+        put(k, E.get("_" + k, E["V9_" + k]))
     put("SW_LEN", E["V9_GLYPH"] - E["V9_SW_BLANK"])
     put("SCN_B", scn_at // BANK)
     put("SCN_OFF", 0x8000 + scn_at % BANK)
@@ -237,6 +247,10 @@ def main(argv):
         E2, desc2, used2, nscn2, sat2, hl2 = build_mt(argv[2], 2, argv[1])
         assert desc2 == desc
         print(f"v9mt: map 2's MT {used2} B, its scene table {nscn2} B at {sat2}, head {hl2} B")
+    if len(argv) > 3:                                   # (jy4) map 4: its head is a blob of its own (V9H4)
+        E4, desc4, used4, nscn4, sat4, hl4 = build_mt(argv[3], 4, argv[1])
+        assert desc4 == desc
+        print(f"v9mt: map 4's MT {used4} B, its scene table {nscn4} B at {sat4}, head {hl4} B")
     if len(argv) > 2:                                   # ED's old banks 16-22 (the Makefile's V9H2 after ED's one-bank
         lo = Path(argv[2]) / "lo7.bin"                  # stub): map 2's head, padded to 7 banks (zeros with no map 2)
         lo.parent.mkdir(parents=True, exist_ok=True)

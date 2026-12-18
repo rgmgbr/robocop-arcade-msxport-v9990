@@ -334,13 +334,8 @@ mp_stm: ld (v9_stmap),a
         ld a,FAR35_BANK         ; map 4's own sites in page 0 (msx/v9k/v9map4.asm r4_set; the next set's mp_patch writes
         ld hl,r4_set35          ; them all again)
         jp fx_far
-        if V9K_MAP2             ; map 4: map 2's head, patterns and cells until its own are in the ROM (its pictures: the
-mp_bank4: db V9H2_BANK          ; steps after jy2); what shows of them now: RoboCop, the HUD, the objects map 2 has too
-        if V9K_M2P
-        db V9P2_BANK
-        else
-        db V9P_BANK
-        endif
+        if V9K_MAP2             ; (jy4) map 4: its head; no plain patterns (FAR35's loader sends them: the second bank is
+mp_bank4: db V9H4_BANK, 0       ; never read); maps 1's and 2's cell blobs (its own cells lie in the mapper's segments)
         db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK
         if V9K_M2NC > 1
         db V9C6_BANK
