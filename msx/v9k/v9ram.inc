@@ -100,6 +100,9 @@ M2V:       equ 3C00h            ; (m2r2) FAR30's shutter variables map 2's share
 M2V_T:     equ M2V+44           ;   vo_t, vo_pal (6), vo_y, vo_t0, vo_fx to vo_r (8: map 2's compose's; FAR30's vo_comp
 M2V_PAL:   equ M2V+54           ;   never runs on map 2), vo_ns, vo_cd (word), vcl_m, vcl_k, vo_life
 M2V_Y:     equ M2V+62
+M2V_LINE:  equ M2V+42           ;   (m2shl) vo_line, vo_n, vo_left: map 2's twin of vo_phase (msx/v9k/v9text.asm m2_phase)
+M2V_N:     equ M2V+43
+M2V_LEFT:  equ M2V+60
 M2V_T0:    equ M2V+63
 M2V_CMP:   equ M2V+64
 M2V_NS:    equ M2V+72
@@ -252,6 +255,12 @@ S16_P:     equ S16_T+S16_N      ; S16_N: the picture each was drawn last (v9_npi
 s16_nlv:   equ S16_P+S16_N      ; word: the leaves (a solid taken out of the table, from in)
 s16_nbk:   equ s16_nlv+2        ; word: the returns
 S16_END:   equ s16_nbk+2
+M2SH_RAM:  equ S16_END          ; (m2shl) 41: map 2's shutters' list walk and command run (msx/v9k/v9text.asm m2_rws),
+M2SH_LEN:  equ 41               ;   copied there from FAR34 at each walk (the R800 reads the cartridge slowly): map 2's
+                                ;   RAM in scn_tab's room past S16_END, below M2S_K
+        if (M2SH_RAM < S16_END) | (M2SH_RAM+M2SH_LEN > M2S_K)
+        error "msx/v9k/v9ram.inc: M2SH_RAM off scn_tab's free room (S16_END to M2S_K)"
+        endif
 S16_HOLD:  equ 12               ; the pictures in a row with room before a solid out comes back (map 1's props' HY_HOLD,
                                 ;   msx/v9k/v9ovf.inc: msx/v9k/v9draw.asm checks they agree)
 S16_SOL:   equ FAR_AT+1E00h     ; s16_sol's place in FAR24 (past the gate's code: msx/v9k/v9gate.asm checks it)

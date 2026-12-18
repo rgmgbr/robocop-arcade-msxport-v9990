@@ -9362,3 +9362,120 @@ build/archive/m2vt/BRIEF_m2vt.md; the report: build/archive/m2vt/m2vt.md. No pro
 
 **Not done:** a fix (none needed: the player ends every wait); the courses CLR and CLS changed to shoot before the van
 (their reference results would move); a test ROM; real hardware.
+
+## M2SHL (2026-12-17): map 2's shutter frames made lighter: no frame late on any measured shutter, room for the brown's step; no test ROM
+
+Branch m2shl from main's e58d53a (clone W/m2shl, runs W/m2shl_runs; W = ~/msxports-work/v9k). The user's order
+(2026-12-17, "Faça"): M2BRN's option 2, its first step: each map 2 shutter frame's work lighter, its pieces timed first.
+The brief: build/archive/m2shl/BRIEF_m2shl.md; the report: build/archive/m2shl/m2shl.md, the sheets beside it. Base: main's
+`make rom TAG=44` 0a13fd4a8d2795ca16cf11a8f88ec17fe2427cf3e033c8e5aece72b6b4c6eb93, its D4 twin
+34db0a9af62bbc3f2a67b2dc4221e6b82f3abde39fe1a1c43478f943f703d6df. After: `make rom TAG=44`
+1f46d3de6223d480ee78eaa5f84bf73583f32f39cd99a405a610e6c5c8c4ffc2, D4 twin
+d7c8d4310c4aea9eb4c91080ee1392b16e5ddccd8a349f8f0c2e7c1911497d72. Courses (lane b, each in a fresh openMSX 22.0, the
+FS-A1GT): M2DTH's dth_lane.tcl through tools/v9k/m2shl/shl_lane.tcl (DGO by play: round 2's opening at 146.59 s, street
+deaths at 151.38 and 159.82 s; DST from D4: round 2's opening at 44.83 s, a street death at 62.85 s, the end closing at
+192.83 s; DVN from D4: a death in the van's fight with the van in layer A at 153.08 s, the end closing at 189.81 s),
+m2s16's six courses (lane_s16.tcl) and map 1's lane (lane_m1.tcl).
+
+The change (FAR34, map 2 only; FAR30's vo_phase and vo_copy, map 1's, as they were):
+- A closing frame (m2_rows, m2_shf): its four lines in two groups (A the top's two, B the bottom's), D's line fills
+  first in main's order, then one walk of COLQ's list for all four (main walked it once a line), the sprites' 16 x 1
+  commands on one RTX_CB set once a frame (main zeroed and rewrote its 21 bytes before each), a group's second line by
+  DY + 2, and in the second phase one 16 x 3 command for both lines of a group (the line between them, cleared in the
+  first phase, cleared again).
+- An opening (m2_sh0's two calls of m2_phase, FAR34's twin of vo_phase on FAR30's own vo_line, vo_n and vo_left, M2V+42,
+  +43, +60): the same lines in the same frames (4 iterations the first frame, 2 after), C's line copies (LMMM 256 x 1)
+  not waited for after their writes (each command waits for CE first; fl_ce at the return), then the same walk (LMMM
+  16 x 1, or 16 x 3 in the second phase, from each sprite's cell lines, SY + 2 for a group's second line).
+- The list's loop and each sprite command's run (CE polled, then R#32-R#52 with the interrupts off, R#52 last) run in
+  page 0's RAM: m2_rws, 41 bytes copied from FAR34 to M2SH_RAM (0EECh-0F14h: scn_tab's free room on map 2, past S16_END
+  and below M2S_K; the assembler checks both) at each walk.
+
+**Verified (V):**
+- **V [M2SHL] the pieces of main's frames** (tools/v9k/m2shl/shlpieces.py on the lane's probe: the VI, each outermost
+  interrupt's entry and return, the frame loop's sites; ms a frame, mean/max): DGO's second death's closing: load
+  9.48/16.58, interrupts (the game's, CPU) 4.06/12.34, D's line commands (CPU) 0.70/0.82, the CPU's waits for the V9990
+  in them 0.07/0.08, the list's walk with the sprites' commands (CPU) 8.17/14.15, the waits in the sprites' commands
+  (V9990) 0.45/1.34, 21.3/50 commands; its opening (FAR30's vo_phase): load 9.51/16.35, interrupts 4.32/11.65, the line
+  copies 0.52/1.17 CPU and 1.79/3.93 waits (vo_go waits for each LMMM 256 x 1's end), the walk 6.37/9.85 CPU and 1.95/4.77
+  waits. The walk's CPU: 15.2 us an entry and line (main walks the list once a line) plus 135 us a sprite command: the
+  cartridge's code bytes (the R800 reads them at about 1 us a byte in openMSX's turbo R). So the frames are CPU-bound.
+- **V [M2SHL] the frames after (tools/v9k/m2brn/brnload.py, the on-time frames' busy time from the VI, interrupts in):**
+
+  | shutter | main: frames late; mean / max ms | m2shl: late; mean / max ms |
+  |---|---|---|
+  | DGO first death's closing (151.38 s) | 0; 7.98 / 15.91 | 0; 4.01 / 8.74 |
+  | DGO second death's closing (159.82 s) | 6 late, 2 caught up, 4 VIs lost; 9.77 / 16.58 | 0; 5.32 / 11.65 |
+  | DST street death's closing (62.85 s) | 0; 8.40 / 16.39 | 0; 4.13 / 8.96 |
+  | DST end closing, m2_eclose (192.83 s) | 2 late, 2 caught up; 8.02 / 16.57 | 0; 4.22 / 7.78 |
+  | DVN van death's closing (153.08 s) | 2 late, 2 caught up; 9.39 / 13.74 | 0; 4.71 / 8.91 |
+  | DVN end closing (main 189.81 s) | 2 late, 2 caught up; 8.68 / 15.89 | 0 (189.79 s); 4.34 / 7.97 |
+  | DGO round 2's opening (146.59 s) | 0; 8.55 / 16.39 (first frame 12.7) | 0; 3.25 / 7.50 (3.4) |
+  | DGO first death's opening (152.66 s) | 0; 8.80 / 14.19 (13.9) | 0; 4.16 / 8.49 (7.1) |
+  | DGO second death's opening (main 161.19 s) | 9 late, 4 caught up, 5 VIs lost; 10.39 / 16.35 (first late) | 0 (161.12 s); 5.91 / 12.34 (7.2) |
+  | DST round 2's opening from D4 (44.83 s) | 0; 8.12 / 13.52 (12.6) | 0; 3.12 / 6.38 (3.3) |
+  | DST street death's opening (64.13 s) | 2 late, 2 caught up; 9.19 / 14.76 (13.6) | 0; 4.74 / 10.96 (4.4) |
+  | DVN van death's opening (154.43 s) | 5 late, 4 caught up, 1 VI lost; 10.97 / 16.01 (first late) | 0; 5.70 / 10.53 (7.5) |
+
+  (Late: a step 2 VIs after the one before; caught up: 2 steps in one VI; lost: the VIs past the shutter's own count. An opening's
+  joint between its phases is a VI without a step by design, and DVN's end closing starts with 2 steps in one VI, in
+  both runs; the max is the on-time frames'.) The pieces after, DGO's second death:
+  closing walk 2.01/4.79 ms CPU, sprite waits 0.11/0.46, D's lines 0.42/0.47 and 0.14/0.68; opening walk 2.14/5.24,
+  waits 0.32/1.40, line copies 0.44/0.96 and 0.29/1.83; the interrupts inside the frames' work 2.43/5.34 and 2.51/6.13
+  (main's 4.06/12.34 and 4.32/11.65: fewer of them fall inside a shorter frame; their code is unchanged). A sprite
+  command's CPU is 86-89 us (the 21 register writes 40 us of it; a least-squares fit on 60 frames each of three
+  closings); the list's loop runs in RAM in the walk's fixed part, 0.32-0.52 ms a frame with the copy.
+- **V [M2SHL] the pictures, step by step (tools/v9k/m2shl/shlstep.py: each after dump inside a shutter against main's
+  dumps of the same shutter showing the same step count, on the true raster):** DGO 256 equal, 46 where main was late
+  (no main dump at that step, or main's at a VI with its frame still running), 0 differing; DST 221 equal, 22 late, 0
+  differing; DVN 154, 60 and 28, the 28 all in the end closing: what lies under the shutter differs there from its first frame on (rows 1-24 and
+  204-210, 341 px at the first step, 178 by the 19th, then none), the play's last picture, after the logic's one-tick shift below; its steps are
+  main's. Sheets frame by frame (tools/v9k/m2shl/shlsheet.py, build/archive/m2shl/sheets): every frame where main was on
+  time is equal but those 28; where main was late the after shows the step on time.
+- **V [M2SHL] the logic:** the six courses (lane_s16.tcl on the after's TAG=44, KRGF first in a fresh session) against
+  main's run W/m2van_runs/f (0a13fd4a): CLR, CLS, QUI and QUS every log byte-equal (k4f_log, cr2_log, cr5_ev, m2c_log,
+  k4m_pics); KRGF all but two of k4f_log's 0.5 s samples' SP (320.0 and 320.5 s, inside a death's shutter, the CPU then
+  elsewhere in the lighter frame); CLK's m2c_log equal on all ticks; after its end closing the events at tick 2641
+  (cr2's PH, cr5's Z, k4j_ed's P and B) 29.1 ms sooner (PH 136.3778 s, main's 136.4069 s): main's end closing ran 29 ms
+  longer; so the V9938's writes counted to the run's end are 1-4 fewer (vq_io, vq_res 19,705 against 19,709, m2c_sum)
+  and three of k4f_log's SP samples differ (132.5, 133.0 and 136.5 s). The summary (tools/v9k/m2s16/s16_sum.sh)
+  equals main's: 0 pictures over 16 on all six, no record of MAME's never made on CLR, CLS and CLK, the round cleared (C 3919, 3915,
+  2363). DGO: equal to its second death, then 5 ticks ahead at the same time (cr5's S at 167.45 s, tick 3055, main's at
+  167.43 s, tick 3050; the game over's PH at 174.20 s, tick 3070, main's at 174.19 s, tick 3065): main lost 4 frames at
+  that closing and 5 at its opening.
+  The game over's map 1 that follows (192-200 s) runs as main's, time included, but for the ticks' running count. DST:
+  every event and tick equal, only SP samples inside the shutters differ. DVN: every tick's content equal but tick 3810's
+  (record 76, a van passenger, made a tick later than main's), the ticks one frame sooner from the van death's opening
+  on (main lost a VI there), and m2c_lines' sprites-a-line records at other ticks (M2VAN's passengers wait for room on
+  the pictures as built, so the render's timing moves them); at most 16 sprites on a line in both runs, in DST too.
+- **V [M2SHL] map 1** (lane_m1.tcl's KRGF, TLC, TLE, I and IS in a fresh session, W/nb1_runs/cmp_nb1.sh): the output is
+  identical, line for line, to main's own run of 0a13fd4a (W/m2van_runs/cmp_nb1_m2van.txt), so it differs from
+  W/m1end_runs/cmp_nb1_main.txt (an older main) only in map 2's parts, as m2van's did.
+- **V [M2SHL] M2SH_RAM's writers** (DVN with a write watch on 0EECh-0F16h, every write logged with its PC and bank):
+  FAR34's copy in m2_walk (PC AC12h, 9,922 writes, 44.84-190.80 s) on map 2; before it only FAR30's (bank 56): a clear
+  at 7.35 s (43 bytes) and v9_mapset's scene table copies at 7.43 and 38.36 s (43 bytes each, the same), all before
+  round 2's opening at 44.83 s; none from an interrupt or from other code on map 2.
+- **V [M2SHL] checks:** `make rom TAG=44` and `make rom TAG=44 D4=1` as above; `make test` 206 tests OK (16 skipped);
+  `python3 -I tools/ramlint.py --m6 --m7` 0 new overlaps (RBV 0: 204 known, RBV 1: 206 known); zcost against
+  W/main_logs/zc_new33/game_v9k_test44: only bank 60 (FAR34) differs, "map 1 code differs at 0 bytes"; FAR34 5660 ->
+  6114 bytes. No new VRAM; new RAM only M2SH_RAM's 41 bytes (page 0, map 2's room); FAR30's three opening variables
+  shared.
+
+**Inferred (I):**
+- **I [M2SHL] room for the brown's step (M2BRN's way, its least cost +0.9-1.0 ms a closing frame, +1.6 an opening
+  frame, +3.2 the opening's first):** the brief's bounds hold on every measured shutter: the closings' max 11.65 ms (<=
+  14.7), the openings' 12.34 (<= 14.1), the openings' first frames 7.5 (<= 12.5). Margins: 3.0, 1.8 and 5.0 ms.
+- **I [M2SHL] the layer B copy (~135 ms whole, 4.6 ms a tile row), M2BRN's plan:** at a closing each side's lines move
+  4 lines a frame in the first phase, so the two sides enter a new tile row a frame on average: E_shown's rows there,
+  one a frame, have room when a first-phase frame's load is at most 16.69 - 1.0 - 4.6 = 11.09 ms, true of every
+  first-phase frame measured but one (DGO's second death, 11.65 ms); with the rows a row or two ahead (the plan makes
+  the bottom rows in the 3 frames before the first rows; 197-330 ms pass from m2_lcl's or m2_eclose's entry to the
+  first rows) it fits. E_src's rows in the second phase, one a frame: its frames at most 9.0 ms, room. At round 2's
+  opening, E_src whole in READY?'s 73 frames; at a street death, if E_src must be made again, the 283-351 ms from the
+  closing's last frame to the opening's first (part of it the new life's first picture). Not measured: the 3 frames
+  before the first rows, READY?'s frames and the free time in those intervals.
+- **I [M2SHL]** the frames are measured in openMSX: its V9990 and its turbo R timing (the R800's slow cartridge reads)
+  are no proof of the real machine. The heaviest part left is the sprite commands' set-up in FAR34 (about 50 us each of
+  ROM code); more of it in RAM would cut it again.
+
+**Not done:** the brown's step (the next one); real hardware; a test ROM.
