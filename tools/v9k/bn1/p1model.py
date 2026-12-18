@@ -9,7 +9,8 @@ rules of tools/v9990screen.py (openMSX's PxConverter): the first 16 sprites of a
 behind layer A under its pixels; layer A over layer B over the backdrop.
 expected(snapshot): MAME's picture in our layout, 5 bits a channel (v9conv.to5).
 
-Usage: p1model.py BONUS_DIR RUN_DIR [first last step]: compares the frames that have a snapshot.
+Usage: p1model.py BONUS_DIR RUN_DIR [first last step [256] [any]]: compares the frames that have a snapshot (frames from the
+round's start; 256: the camera's, map 2's way in; any: the palettes' changes at another allowed line in every frame).
 """
 import json
 import sys
@@ -206,8 +207,19 @@ def draw(D, st):
     return A, B, spr
 
 
-def palettes(D, st, l1=138, l2=195):
-    """A 64 x 3 palette and layer B's bank for each of the 212 lines, the changes taken at lines l1 and l2."""
+LINES = (120, 138, 150, 195)                    # where the changes take effect: V9B_C1R, R#13, the gun's colours, V9B_C2
+
+
+def any_lines(n):
+    """Lines that the format allows (v9bonus.inc, THE PALETTES), by a number: each first and last one now and then."""
+    r = n * 2654435761 & 0xFFFFFFFF
+    l1 = 136 + (r >> 8) % 7
+    return 114 + (r >> 4) % (l1 - 113), l1, l1 + (r >> 16) % (159 - l1), 192 + (r >> 24) % 9
+
+
+def palettes(D, st, lines=LINES):
+    """A 64 x 3 palette and layer B's bank for each of the 212 lines, the changes taken at the given lines."""
+    lr, l1, lg, l2 = lines
     e = D.eq
     pal = D.arr("V9B_PP" if st["play"] and st["cross"] else "V9B_PT", 192).reshape(64, 3).copy()
     cyc = D.arr("V9B_CY", 6, 6 * CYC[st["cycle"]]).reshape(2, 3) if st["cycle"] is not None else None
@@ -216,8 +228,8 @@ def palettes(D, st, l1=138, l2=195):
         pal[e["V9B_CY_P"] // 4:e["V9B_CY_P"] // 4 + 2] = cyc
     out, bb = [], []
     for y in range(H):
-        if y == l1 and play:
-            for nm in ("V9B_C1R", "V9B_C1GF" if st["gun"][0] else "V9B_C1GI"):
+        for at, nm in ((lr, "V9B_C1R"), (lg, "V9B_C1GF" if play and st["gun"][0] else "V9B_C1GI")):
+            if y == at and play:
                 a, c = e[nm + "_P"] // 4, D.rgb(nm)
                 pal = pal.copy()
                 pal[a:a + len(c)] = c
@@ -232,7 +244,7 @@ def palettes(D, st, l1=138, l2=195):
     return out, bb
 
 
-def render(D, st, l1=138, l2=195):
+def render(D, st, lines=LINES):
     """(picture, most sprites on a line, sprites left out)"""
     A, B, spr = draw(D, st)
     if not hasattr(D, "cache"):
@@ -247,7 +259,7 @@ def render(D, st, l1=138, l2=195):
         return D.cache[k]
     ia = layer(A + np.where(A >= 0, BASE_A, 0), 0, "A")
     ib = layer(B + BASE_B, 0x40000, "B")
-    pals, bb = palettes(D, st, l1, l2)
+    pals, bb = palettes(D, st, lines)
     P = np.stack(pals)                          # 212 x 64 x 3
     yy = np.arange(H)[:, None]
     bb = np.array(bb)[:, None]
@@ -313,7 +325,7 @@ def layout(pic):
 def main(argv):
     from arc import Run, V
     D, run = Data(argv[1]), Run(argv[2])
-    run.cam256 = len(argv) > 6 and argv[6] == "256"
+    run.cam256 = "256" in argv[6:]
     a, b, step = (int(v) for v in argv[3:6]) if len(argv) > 5 else (99, 10 ** 9, 1)
     n = bad = 0
     worst = 0
@@ -327,8 +339,9 @@ def main(argv):
         if fr not in run.snaps or i < 1:
             continue
         st = state_of(run, i)
-        pic, mx, lost = render(D, st)
-        exp = V.to5(layout(run.snap(fr))).astype(np.int64)
+        pic, mx, lost = render(D, st, any_lines(f) if "any" in argv[6:] else LINES)
+        raw = V.to5(run.snap(fr)).astype(np.int64)
+        exp = layout(raw)
         ys, xs = np.nonzero((pic != exp).any(2))
         n += 1
         worst = max(worst, mx)
@@ -338,8 +351,10 @@ def main(argv):
             k = (tuple(exp[y, x].tolist()), tuple(pic[y, x].tolist()))
             if k in listed:
                 used[k] += 1
-            elif y >= 200 and k[1] == (0, 28, 0) and st["box"]:
-                used["the lock box under the range"] += 1      # (our rows 25-26 hold the arcade's 28 and 29)
+            elif not 8 <= y < 200 and k[1] == (0, 28, 0) == tuple(raw[y + 16, x].tolist()):
+                used["the lock box past the range, at its own place under our text rows"] += 1
+            elif not 8 <= y < 200 and st["box"] is not None and (0, 28, 0) in k:
+                used["the lock box past the range, where the arcade has the other text row (the layout)"] += 1
             else:
                 out.append((int(x), int(y), k))
         if out or lost:
