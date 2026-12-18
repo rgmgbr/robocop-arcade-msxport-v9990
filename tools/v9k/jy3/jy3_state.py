@@ -71,7 +71,7 @@ class Tables:
                             parts = [(frs[lg], 0, left), (frs[0x24 + t], lift(legs), False)]
                             if fl:
                                 parts.append((frs[0x2E if t == 4 else 0x2C if t & 1 else 0x2A], lift(legs), t in (2, 3)))
-                            put(robo(parts), ("ROBO3", i))
+                            put(robo(parts), ("ROBO3", (li * 5 + t) * 2 + left) + ((t, lift(legs)) if fl else ()))
         for li, legs in enumerate(MK.LEGS):
             for left in (0, 1):
                 put(robo([(frs[legs], 0, left), (frs[0x21], lift(legs), left)]), ("POSE", 2 * li + left))
@@ -170,10 +170,13 @@ class Moments:
                     notes.append(("RoboCop", sorted(k)))
                     continue
                 num, org = num
+                more = num[2:]
                 ax, ay = at[0] - org[0], at[1] - org[1]
                 self.off[(ax - tr["x"], ay - tr["y"])] += 1
                 num = o["M4_" + num[0]] + num[1] if num[0] in ("HELD", "ROBO3", "POSE") else f"{num[0]}+{num[1]}"
                 add(num, ax, ay, green, "r")
+                if more:                                                # weapon 3's blast, in front of him
+                    add(o["M4_BLAST"] + more[0], ax, ay - more[1], green, "r")
             elif ow == "l":
                 c = [c for c in cs if c[0] == 0x4CC]
                 add(o["M4_LIFT"], c[0][4] + 15, c[0][5] + 15, False, "lift")
@@ -251,25 +254,25 @@ class Moments:
         return x - 300 < cam < x + 60                                 # (behind the camera it has only been put away)
 
     def cover(self, objs, who, nop):
-        """The gantries' covering cells, in front of the press's own platform and rods and of all the arcade draws before the
-        press: one a place that a piece of theirs touches."""
+        """The gantries' covering cells, in front of all the arcade draws before the press: one a place that a piece of theirs touches
+        (the press's own records hold only what its gantry leaves visible)."""
         _data = self.data()
         o = self.t.o
         out, ow = [], []
         for k, x in enumerate(C.PRESS_X):
-            at = [i for i, w in enumerate(who) if objs[i][0] == o["M4_PRESS"] and objs[i][1] == x]
+            at = [i for i, w in enumerate(who) if isinstance(objs[i][0], int) and 0 <= objs[i][0] - o["M4_PMID"] < 2 and objs[i][1] == x]
             if k in nop or not at:
                 if k in nop:
                     continue
-                at = [0]                                              # (the press itself out of the list: all are behind)
+                at = [-1]                                             # (the press itself out of the list: all are behind)
             w = [int(v) for v in _data.words(f"m4_gcov{k}")[1:]]
             hit = set()
-            for n, ox, oy, fl in objs[at[0]:]:
+            for n, ox, oy, fl in objs[at[0] + 1:]:
                 for place, bank, flash, dx, dy in _data.rec(_data.number(n)):
                     for j in range(0, len(w), 3):
                         if abs(w[j] - (ox + dx)) < 16 and abs(w[j + 1] - (oy + dy)) < 16:
                             hit.add(j)
-            out.append((at[0], [[w[j + 2], w[j], w[j + 1], 0] for j in sorted(hit)]))
+            out.append((at[0] + 1, [[w[j + 2], w[j], w[j + 1], 0] for j in sorted(hit)]))
         for i, cs in sorted(out, key=lambda q: -q[0]):
             objs = objs[:i] + cs + objs[i:]
             who = who[:i] + ["cover"] * len(cs) + who[i:]
@@ -304,7 +307,9 @@ class Moments:
         elif typ == 0x19:
             add(T.e["V9_CAR_BASE"] + f - 1, x, y, False, ow)
         elif typ == 0x1A:
-            add(o["M4_PRESS"], x, y, False, ow)
+            for n, at in ((o["M4_PMID"] + (y == 670), y), (o["M4_PCAP"] + max(0, y - 735), y), (o["M4_PROD"] + max(0, (751 - y) >> 4), 670),
+                          (o["M4_PCOL"] + y - 670, 670)):
+                add(n, x, at, False, ow)
         elif typ == 0x1B:
             add(o["M4_ROLL"] + f - 1, x, y, False, ow)
         elif typ == 0x1E:

@@ -8,13 +8,16 @@
 STATE.json: {"cam": [x, y], the arcade's camera (camxw, camyw - 36);
   "objs": [[number, x, y, flags], ...] the front one first: an ENTAB number (v9k4.inc, ETYPE's rule), or "ROBO+n", "BODY+n" for
           the head's two tables; the object's place in the world; flags: 1 green (the hit flash), 2 behind layer A;
-  "blink": 0 or 1, whether the flashing pieces (bit 13) are shown; "text": [[row, column, word], ...] the arcade's characters;
+  "blink": 0 or 1, whether the flashing pieces (bit 13) are shown; "text": [[row, column, word], ...] the arcade's characters (the
+          HUD's rows 2-5, 29 and 30 are drawn, in front of all, with map 1's glyphs; without "text" no HUD);
   "nop": [press, ...] the presses destroyed}
 
 What it reads: v9h.bin by the index, the records, STKEY and the cells' ids (maps 1's and 2's cells from their own folders, map 4's
 from its ZX0 pages); the patterns from their streams; the layers from the tile maps; the palettes from v9h.bin, v9k_scenes.inc
-and jy3low.inc. Import it: Data() and Data.draw(state) -> Picture (ent: bank x 16 + entry of each pixel, rgb, who: the object's
-index + 1, the sprites' list)."""
+and jy3low.inc, line by line as the bands write them (the blank, MID from line 33, the car's from 120, LOW from 184: an entry a
+line). Import it: Data() and Data.draw(state) -> Picture (ent: bank x 16 + entry of each pixel, rgb, who: the object's index + 1,
+HUD for the HUD, -1 front, -2 back, 0 nothing; banks: the colours of each line; play: the same without the HUD's; count: the
+sprites on each line; sprites: their list)."""
 import json
 import re
 import struct
@@ -28,6 +31,8 @@ import jy3com as C  # noqa: E402
 
 V, BANK = C.V, C.BANK
 W, H = 256, 212
+HUD = 999                                                  # Picture.who's number for the HUD
+T0 = (0, 0, 0, 3, 4, 5, 6, 1, 2, 9, 10, 11, 3, 13, 14, 15)  # the top group's part 0: the glyph's pen -> bank 2's entry (M5_T0)
 
 
 def asm_words(text, label):
@@ -81,6 +86,21 @@ class Data:
         self.scenes = [(int(w[79 * i]), np.array([0, 0, 0] + [int(v) for v in w[79 * i + 34:79 * i + 79]]).reshape(16, 3)) for i in range(n)]
         self.pal = np.frombuffer(self.h[e["V9_PAL"]:e["V9_PAL"] + 192], np.uint8).reshape(4, 16, 3).astype(np.int64)
         self._cells = {}
+        # the HUD: map 1's glyphs and blocks, the bottom group by stretch, weapon 3's icon
+        self.e1, self.h1 = C.equates(C.G1 / "v9k.inc"), (C.G1 / "v9h.bin").read_bytes()
+        at = self.e1["V9_BLOCKS"]
+        self.blocks = [tuple(self.h1[at + 1 + 4 * k:at + 5 + 4 * k]) for k in range(self.h1[at])]
+        low = (g / "jy3low.inc").read_text()
+        self.low_from = [int(v) for v in asm_words(low, "jy3low_from")]
+        self.low_pb = [int(v) for v in asm_words(low, "jy3low_pb")]
+        self.low_runs = []
+        for lb in asm_words(low, "jy3low_run"):
+            self.low_runs.append(self.parse(bytes(int(v) for v in asm_words(low, lb)), 0)[0])
+        self.low_nib = np.array([int(v) for v in asm_words(low, "jy3low_nib")]).reshape(-1, 4, 16)
+        hud = (g / "jy3hud.inc").read_text()
+        self.hud_e = C.equates(g / "jy3hud.inc")
+        self.icon = np.array([int(v) for v in asm_words(hud, "m4_wpi3")], np.uint8).tobytes()
+        self.icon_col = [int(v) for v in asm_words(hud, "m4_wp3c")]
 
     def words(self, label):
         """The data after a label of v9k4.inc, its equates worked out."""
@@ -165,15 +185,66 @@ class Data:
                     out.append((sx, sy, place, bank, bool(fl & 1), i, bool(fl & 2)))
         return out
 
-    def draw(self, state, limit=None):
-        """limit: at most so many sprites a line (the V9990's 16), the later ones of the list lost."""
+    def glyph(self, name):
+        """A character of the HUD: its two parts' pens (2 x 8 x 8); None when map 1's glyphs do not have it."""
+        if name not in self.e1:
+            return None
+        at = self.e1["V9_GLYPH"] + 65 * (self.e1[name] - 1) + 1
+        a = np.frombuffer(self.h1[at:at + 64], np.uint8).reshape(2, 8, 4)
+        return np.stack([a >> 4, a & 15], -1).reshape(2, 8, 8).astype(np.int64)
+
+    def stretch(self, cx):
+        return [i for i, x in enumerate(self.low_from) if cx >= x][-1]
+
+    @staticmethod
+    def weapon3(state):
+        return any(r == 4 and w == 0x2074 for r, c, w in state.get("text", ()))
+
+    def hud(self, state):
+        """The HUD's sprites in their order: (x, y, 16 x 16 of bank x 16 + entry). His lives stand where the arcade's 1UP is."""
+        if "text" not in state:
+            return []
+        g = {}
+        for r, c, w in state["text"]:
+            if 2 <= r <= 5 or r in (29, 30):
+                g[(r - 2 if r < 6 else r - 25, c)] = f"GL_{'TOP' if r < 6 else 'BOT'}_{w:04X}"
+        g = {k: v for k, v in g.items() if v not in ("GL_TOP_0080", "GL_TOP_0082")}
+        g[(1, 1)], g[(1, 2)] = "GL_TOP_LIFE", "GL_TOP_0032"
+        nib = self.low_nib[self.stretch(state["cam"][0])]
+        pb = self.low_pb[2 * self.stretch(state["cam"][0]):][:2]
+        out = []
+        blocks = [(i, b) for i, b in enumerate(self.blocks)]
+        w3 = self.weapon3(state)
+        if w3:                                                 # weapon 3's icon is four characters wide: a block more
+            e = self.hud_e
+            blocks.insert(e["M4_WPBLK"] + 1, (-1, (2, 24, e["M4_WPX"], e["M4_WPY"])))
+        for i, (r, c, x, y) in blocks:
+            cell = np.zeros((2, 16, 16), np.int64)
+            for k in range(4):
+                q = self.glyph(g.get((r + (k >> 1), c + (k & 1)), ""))
+                if q is not None:
+                    cell[:, 8 * (k >> 1):8 * (k >> 1) + 8, 8 * (k & 1):8 * (k & 1) + 8] = q
+            if w3 and i in (-1, self.hud_e["M4_WPBLK"]):
+                cell[0] = C.unpack(self.icon[128 * (i < 0):128 * (i < 0) + 128])
+            if r < 4:
+                parts = [np.where(cell[0] > 0, 32 + np.array(T0)[cell[0]], 0), np.where(cell[1] > 0, cell[1], 0)]
+            else:
+                lo = [nib[1][cell[1]], nib[3][cell[1]]]
+                parts = [np.where(q > 0, 16 * b + q, 0) for q, b in zip(lo, pb)]
+            out += [(x, y, q) for q in parts if q.any()]
+        return out
+
+    def draw(self, state, limit=None, hud=True):
+        """limit: at most so many sprites a line (the V9990's 16), the later ones of the list lost; hud False: its sprites counted but
+        not drawn (its colours are there all the same)."""
         p = Picture()
-        cx = state["cam"][0]
         front, back = self.layers(state["cam"], state.get("nop", ()))
         ent = np.where(front > 0, front, back)
         who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
-        p.sprites = self.sprites(state)
+        p.sprites, p.hud = self.sprites(state), self.hud(state)
         count = np.zeros(H, np.int64)
+        for x, y, q in p.hud:
+            count[y:y + 16] += 1
         shown = []
         for s in p.sprites:
             a, b = max(0, s[1]), min(H, s[1] + 16)
@@ -193,36 +264,61 @@ class Data:
                 m &= front[a0:a1, b0:b1] == 0
             ent[a0:a1, b0:b1][m] = 16 * bank + q[m]
             who[a0:a1, b0:b1][m] = i + 1
+        for x, y, q in p.hud[::-1] if hud else ():
+            m = q > 0
+            ent[y:y + 16, x:x + 16][m] = q[m]
+            who[y:y + 16, x:x + 16][m] = HUD
         p.ent, p.who = ent, who
-        p.banks = self.colours(state)
+        p.banks, p.play = self.colours(state), self.colours(state, False)
         p.rgb = V.shown(p.banks[np.arange(H)[:, None], ent]).astype(np.uint8)
         return p
 
-    def colours(self, state):
-        """The 64 colours (5 bits) of each line: the palette with the scene's bank 0, and the car's band while it is shown."""
+    def colours(self, state, hud=True):
+        """The 64 colours (5 bits) of each line as the bands leave them; hud False: the play's alone (what its things are drawn for)."""
         cx = state["cam"][0]
         banks = self.pal.copy()
+        if hud:
+            for b, e, cols in self.run("V9_SW_BLANK", "V9_SW_MID"):
+                banks[b, e:e + len(cols)] = cols
         banks[0] = self.scene(cx)
+        if hud and self.weapon3(state):
+            e = self.hud_e["M4_WPENT"]
+            banks[e >> 4, e & 15] = self.icon_col[:3]
         banks[:, 0] = 0
         out = np.repeat(banks.reshape(1, 64, 3), H, 0)
+
+        def band(line, runs):
+            k = line + 1
+            for b, e, cols in runs:
+                for i, c in enumerate(cols):
+                    out[k if hud else 0:, 16 * b + e + i] = c
+                    k += 1
+        band(self.o["M4_BL_MID"], self.run("V9_SW_MID", "V9_SW_LOW"))
         car = range(self.e["V9_CAR_BASE"], self.e["V9_CAR_BASE"] + 4)
         if any(o[0] in car for o in state["objs"]):
             for b, e, cols in self.run("V9_SW_CAR", "V9_SW_LT"):
                 for i, c in enumerate(cols):
                     out[self.e["V9_BL_CAR"] + 1:, 16 * b + e + i] = c
+        if hud:
+            band(self.e["V9_BL_LOW"], self.low_runs[self.stretch(cx)])
         return out
 
-    def run(self, a, b):
-        """A swap's runs [(bank, first entry, [colours])] of the head between two equates."""
-        at, end = self.e[a], self.e[b]
-        n, out = self.h[at], []
+    @staticmethod
+    def parse(h, at):
+        """A swap's runs [(bank, first entry, [colours])] and where they end."""
+        n, out = h[at], []
         at += 1
         for _ in range(n):
-            r14, k = self.h[at], self.h[at + 1]
-            v = self.h[at + 2:at + 2 + k]
+            r14, k = h[at], h[at + 1]
+            v = h[at + 2:at + 2 + k]
             out.append((r14 >> 6, r14 >> 2 & 15, [list(v[i:i + 3]) for i in range(0, k, 3)]))
             at += 2 + k
-        assert at <= end
+        return out, at
+
+    def run(self, a, b):
+        """A swap's runs of the head between two equates."""
+        out, at = self.parse(self.h, self.e[a])
+        assert at <= self.e[b]
         return out
 
 
