@@ -659,8 +659,8 @@ m7bw1:  ld a,e
         out (V9_VRAM),a
         djnz m7bw1
         ret
-m7_txt4: ld hl,m7_tl            ; the text's row as the rules' bytes say, when they changed (the names' high byte is the same for all its
-        ld de,AR_LN             ; cells: no name is ever half written on the screen)
+m7_txt4: ld hl,m7_tl            ; the text's row as the rules' bytes say, when they changed: with this picture's blank
+        ld de,AR_LN
         ld b,3
         ld c,0
 m7tx1:  ld a,(de)
@@ -674,12 +674,16 @@ m7tx2:  inc hl
         ld a,c
         or a
         ret z
+        ld hl,m7_r13
+        set 6,(hl)
+        ret
+m7_txt5:                        ; (the interrupt, in the blank) the row's 28 names (1.3 ms; the beam is 4 ms off)
         if (AR_NC != AR_LN+1) | (AR_CU != AR_LN+2)
         error "msx/v9k/v9boss4.asm: the talk's bytes moved"
         endif
         ld a,6                  ; row 10 of the arcade's text: the box's seventh
         call m7_bxr
-        ld a,(AR_LN)            ; HL = the line's characters, C = its first column in the box
+        ld a,(m7_tl)            ; HL = the line's characters, C = its first column in the box
         ld hl,tk_line1
         ld c,TK_X1/8-2
         cp 2
@@ -690,7 +694,7 @@ m7tx3:  ld b,28
         or a
         jr nz,m7tx4
         ld c,28                 ; (no line yet)
-m7tx4:  ld a,(AR_NC)
+m7tx4:  ld a,(m7_tl+1)
         ld e,a                  ; E = the characters left
         ld d,1                  ; D: the cursor is still to come
 m7tx5:  ld a,c
@@ -710,7 +714,7 @@ m7tx7:  ld a,d
         ld d,0
         or a
         jr z,m7tx8
-        ld a,(AR_CU)
+        ld a,(m7_tl+2)
         and 1                   ; (glyph 1)
 m7tx8:  push bc
         ld c,a                  ; glyph A's name
@@ -1733,6 +1737,21 @@ m7_snd: call r0_cewait
 m7_txt: ld a,(ED_PH)
         cp 2
         ret c
+        ld a,(nsat)             ; the play's entries from here (the talk's box covers them: m7_end)
+        ld (m7_b0),a
+        ld hl,EX4               ; no place in use now, none in the last picture: nothing to do here, in m7_xbk and in m7_xpl
+        ld de,EX4_L
+        xor a
+        ld b,EX4_N
+m7x40:  or (hl)
+        add hl,de
+        djnz m7x40
+        ld hl,m7_xn
+        ld c,(hl)
+        ld (hl),a
+        or c
+        ld (m7_xw),a
+        ret z
         ld ix,EX4+(EX4_N-1)*EX4_L
         ld iy,M7_XS+4*(EX4_N-1)
         ld b,EX4_N
@@ -1790,7 +1809,10 @@ m7x49:  ld de,-EX4_L
         dec b
         jp nz,m7x41
         ret
-m7_xbk: ld hl,M7_XS+1           ; the places' pictures put back
+m7_xbk: ld a,(m7_xw)            ; the places' pictures put back
+        or a
+        ret z
+        ld hl,M7_XS+1
         ld de,EX4
         ld b,EX4_N
 m7xb1:  ld a,(hl)
@@ -1806,7 +1828,10 @@ m7xb2:  inc hl
         ld e,a
         djnz m7xb1
         ret
-m7_xpl: ld ix,EX4               ; the one at the back first
+m7_xpl: ld a,(m7_xw)            ; the one at the back first
+        or a
+        ret z
+        ld ix,EX4
         ld iy,M7_XS
         ld b,EX4_N
 m7xp1:  push bc
@@ -1910,7 +1935,13 @@ m7_rob: ld a,(ED_PH)
         ld a,(r_body)
         cp 01Ch
         jr nz,m7r1
-        call m7_hld
+        ld a,(r_invul)          ; (a new life's ticks: not drawn in every other picture, as m4_robo)
+        or a
+        jr z,m7r0
+        ld a,(v9_npic)
+        rrca
+        jr c,m7r2
+m7r0:   call m7_hld
         jr m7r2
 m7r1:   call X31_obj_robo       ; (msx/v9k/v9r4.asm m4_robo)
 m7r2:   ld ix,R_BLK+3*SL_LEN    ; the left one's riders
@@ -2453,7 +2484,13 @@ m7_end: ld a,(ED_PH)
         ld a,(m7_beh)
         ld c,a
         call m7_bhd
-m7n1:   jp m7_fls
+m7n1:   ld a,(AR_BOX)           ; the talk's box stands before the play (the arcade's text layer), behind the HUD
+        or a
+        jr z,m7n2
+        ld a,(m7_b0)
+        ld c,a
+        call m7_bhd
+m7n2:   jp m7_fls
 m7_cov: ld b,a                  ; B = the cells
         ld a,(m7_cvi)
         ld c,a                  ; C = their first entry
@@ -2468,10 +2505,15 @@ m7_cov: ld b,a                  ; B = the cells
         ld a,c
         add a,b
         ld c,a                  ; the entries behind: C on
+        xor a
+        ld (m7_cvf),a
         ld a,(nsat)
         sub c
         call nz,m7_cvp
         pop bc
+        ld a,(m7_cvf)
+        or a
+        ret z                   ; (none was near it)
         ld hl,(m7_cva)
         ld a,(nsat)
         push af
@@ -2554,6 +2596,7 @@ m7cp5:  cp 32+16
         jr nc,m7cp9
 m7cp4:  ld a,(m7_cvn)
         ld b,a
+        ld (m7_cvf),a
         ld a,e
         ld (m7_cvx+1),a
         ld hl,(m7_cve)
@@ -2565,31 +2608,46 @@ m7cp9:  pop hl
         djnz m7cp1
         ret
 
-m7_vbl: ld hl,m7_r13            ; (the interrupt, in the blank) R#13; 80h: the talk's two pens too
-        ld a,(hl)
+m7_vbl: ld hl,m7_r13            ; (the interrupt, in the blank, a nested one's swap may come: each run of registers is whole) R#13;
+        ld b,(hl)               ; bit 7: the talk's two pens too, bit 6: its text's row
         inc hl
-        ld (hl),a
-        ld b,a
-        ld a,13
-        out (V9_SEL),a
         ld a,b
         and 0Fh
+        ld (hl),a
+        ld c,a
+        ld a,13
+        di
+        out (V9_SEL),a
+        ld a,c
         out (V9_REG),a
+        ei
+        push bc
         bit 7,b
-        ret z
-        ld hl,m7_tkp
-        ld b,2
-m7vb1:  ld a,14                 ; R#14: the entry x 4
+        call nz,m7_pen
+        pop bc
+        bit 6,b
+        jp nz,m7_txt5
+        ret
+m7_pen: ld hl,m7_tkp            ; the two entries in the runs that every blank writes (SWRAM: the scene's entries, msx/v9k/v9ovf.asm
+        ld de,M7_SWW            ; scn_apply) and in the palette now (this blank's runs may be written already)
+        call m7_pe1
+        ld de,M7_SWK
+m7_pe1: ld a,14                 ; R#14: the entry x 4
+        di
         out (V9_SEL),a
         ld a,(hl)
         inc hl
         out (V9_REG),a
-        push bc
+        push hl
         ld bc,3*256+V9_PALP
         otir
-        pop bc
-        djnz m7vb1
+        pop hl
+        ld bc,3
+        ldir
+        ei
         ret
+M7_SWW:    equ SWRAM+3+3*(M7_TKW-3)    ; entry M7_TKW in the blank's run of the scene's entries 3-15 (tools/v9k's V9_SW_...: tests/test_jy7.py)
+M7_SWK:    equ SWRAM+44+3*(M7_TKK-1)   ; entry M7_TKK in its run of entries 1 and 2
 m7_tkp: db 4*M7_TKW, 28,28,28
         db 4*M7_TKK, 0,0,0
 
@@ -2631,11 +2689,13 @@ m7a_s:  jp m7p_l3               ; after jy6's H4_L3, H4_L1, H4_RND
         ret
         nop
         nop
-m7p_rnd:                        ; a round's or a new life's set-up (the interrupts off): the names are the street's again
+m7p_rnd:                        ; the round's set-up (the interrupts off; a new life has none: the arena stays)
         xor a
+        ld (m7_ld),a
         ld (m7_bd),a
         ld (m7_cs),a
         ld (m7_r13),a
+        ld (m7_r13s),a
         inc a
         ld (m7_cp),a
         sub 2
@@ -2647,19 +2707,6 @@ m7p_rnd:                        ; a round's or a new life's set-up (the interrup
         out (V9_SEL),a
         ld a,P4_R13
         out (V9_REG),a
-        ld (m7_r13s),a
-        ld a,(m7_ld)            ; the patterns stay; the scenery's names come again
-        cp M7_LDN
-        jr nz,m7pr1
-        dec a
-        ld (m7_ld),a
-m7pr1:  cp M7_NSL
-        ret c
-        ld a,(ED_PH)            ; in the fight: the arena from the first picture on
-        cp 2
-        ret c
-        ld a,1
-        ld (M4_AR),a
         ret
 m7p_cam: ld hl,m7_cam
         jr m7p_go
@@ -2685,11 +2732,11 @@ m7p_vbl: ld hl,m7_r13           ; the blank of a new picture: R#13 as it wants i
         ld hl,m7_vbl
         jr m7p_go
 
-m7_slc: ld b,32                 ; a kilobyte of segment D from HL to the V9990's port, 32 bytes a turn
+m7_slc: ld b,64                 ; a kilobyte of segment D from HL to the V9990's port, 16 bytes a turn
 m7pl1:  push bc
         ld a,d
         ld e,1
-        ld bc,32*256+V9_VRAM
+        ld bc,16*256+V9_VRAM
         di
         call M4O1
         ei
@@ -2751,10 +2798,14 @@ m7ps4:  call m7_nxt
         pop bc
         djnz m7ps1
         ret
-m7_cmd: ld a,32                 ; HL = a command's 21 bytes: the run whole (the last command over: the caller's wait)
+m7_cmd: ld a,32                 ; HL = a command's 21 bytes, in two halves (a band's interrupt is never held up half a line; the last
+        ld b,11                 ; command over: the caller's wait)
+        call m7cm1
+        ld a,43
+        ld b,10
+m7cm1:  ld c,V9_REG
         di
         out (V9_SEL),a
-        ld bc,21*256+V9_REG
         otir
         ei
         ret
@@ -2864,6 +2915,7 @@ m7_cva: dw 0
 m7_cpx: dw 0                    ; (m7_cmp) the dying one's picture: its left edge on the window
 m7_cpp: dw 0                    ; the next free pattern: its column, its row
 m7_fd:  db 0, 0                 ; the vehicles' flashes (m7_fld)
+m7_xn:  db 0FFh                 ; the explosions' places in use in the last picture (the first one clears their states)
 m7_tl:  db 0, 0, 0              ; the talk's text that stands in layer A (AR_LN, AR_NC, AR_CU)
 m7a_x:
         if $ > M4_R7E
@@ -2879,6 +2931,9 @@ m7_tmp: db 0
 m7_vx:  dw 0
 m7_bxn: dw 0
 m7_g0:  db 0
+m7_b0:  db 0
+m7_cvf: db 0
+m7_xw:  db 0
 m7_beh: db 0
 m7_cvn: db 0
 m7_cvi: db 0

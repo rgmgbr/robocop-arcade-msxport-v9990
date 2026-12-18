@@ -26,6 +26,8 @@ def main(argv):
     last, pics, names = None, [], []
     for i in range(a, min(b, len(fr) - 1) + 1):
         x = fr[i]
+        if not x["segs"][0][1][8] & 0x80 and x["v1"] is not x["v0"]:
+            x["v0"] = x["v1"]           # the display came on inside this frame: the lines it shows are those after, from the memory then
         p, cnt = F.draw(x["v0"], x["segs"])
         torn = 0
         if x["v1"] is not x["v0"]:

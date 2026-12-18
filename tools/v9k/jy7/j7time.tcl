@@ -1,7 +1,7 @@
 # tools/v9k/jy7/j7time.tcl (jy7, 2026-12-18): where a picture's time goes, from the boss point on. A part of a ::bn_hook, after the pilot's.
 # OUT/time.txt: a line a picture: its number, ED_PH, the rules' tick, then "label ms" for each stretch of the picture from its start
 # (m4_pic) on; "tick MS" the time the rules took since the last picture's end. ::j7t_pts: {BANK LABEL NAME ...}.
-if {![info exists ::bl39]} { bn_labels 39 }
+bn_labels 39                    ;# (each run anew: the ROMs of a session differ)
 bn_labels 35
 bn_labels 31
 if {![info exists ::j7t_pts]} {
@@ -31,5 +31,7 @@ proc j7t_at {n} {
     }
 }
 debug set_bp $::bl35(m4_pic) {} {j7t_at pic}
-foreach {b l n} $::j7t_pts { debug set_bp [set ::bl${b}($l)] {} [list j7t_at $n] }
+foreach {b l n} $::j7t_pts {
+    if {[set ::bl${b}($l)] >= 0x8000} { bn_bp $b $l [list j7t_at $n] } else { debug set_bp [set ::bl${b}($l)] {} [list j7t_at $n] }
+}
 debug set_bp $::bl31(ce_wait) {} {if {[info exists ::j7t_p] && $::j7t_p eq "hide"} { j7t_at over }}

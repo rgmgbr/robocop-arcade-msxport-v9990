@@ -10,7 +10,7 @@
 if {![info exists ::j7_every]} { set ::j7_every 8 }
 if {![info exists ::j7_burst]} { set ::j7_burst {} }
 if {![info exists ::j7_max]} { set ::j7_max 600 }
-if {![info exists ::bl39]} { bn_labels 39 }
+bn_labels 39                    ;# (each run anew: the ROMs of a session differ)
 bn_labels 35
 bn_labels 31
 set ::j7_n 0                    ;# the pictures built from the boss point on

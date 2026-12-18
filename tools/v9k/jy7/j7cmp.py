@@ -9,6 +9,7 @@ was built (the .j7 file): the objects as the arcade has them, the vehicles, arms
 by its own rule. Every pixel is compared. Prints the pictures that differ, where, and what stands there; then the totals, the
 lines over 16 (the real table's entries, hidden ones too) and who stands on them.
 """
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -177,6 +178,42 @@ def state(s, d):
     return st, veh, arm, claw
 
 
+def talk(root=Path(__file__).resolve().parents[3]):
+    """The arrest's talk (tools/msxtalk.py's talk.inc): the glyphs (8 x 8, 1 where the pen writes), the lines' glyph numbers, their x."""
+    t = next(root.glob("build/**/talk.inc")).read_text()
+
+    def block(name):
+        out = []
+        for ln in t[t.index(f"{name}:") + len(name) + 1:].splitlines():
+            q = ln.split(";")[0].strip()
+            if not q:
+                continue
+            if not q.startswith("db"):
+                break
+            out += [int(x.strip().rstrip("h"), 16) if x.strip().endswith("h") else int(x) for x in q[2:].split(",")]
+        return out
+    eq = {a: int(b) for a, b in re.findall(r"^(TK_\w+):?\s+equ\s+(\d+)", t, re.M)}
+    g = np.array(block("tk_glyph"), np.uint8).reshape(eq["TK_CELLS"], 8, 4)
+    g = np.stack([g >> 4, g & 15], -1).reshape(-1, 8, 8) == 15
+    return g, (block("tk_line1"), block("tk_line2")), (eq["TK_X1"], eq["TK_X2"])
+
+
+TALK = None
+
+
+def box(m, ar):
+    """The talk's box over the model's picture m: (AR_BOX, AR_LN, AR_NC, AR_CU); black entry 2, the text entry 11 on its 10th row."""
+    global TALK
+    TALK = TALK or talk()
+    g, lines, xs = TALK
+    m[0:108, 16:240] = 2
+    if ar[1]:
+        cells = lines[ar[1] - 1][:ar[2]] + ([1] if ar[3] & 1 else [])
+        for k, c in enumerate(cells):
+            x = xs[ar[1] - 1] + 8 * k
+            m[44:52, x:x + 8][g[c]] = 11
+
+
 def main(argv):
     run = Path(argv[1])
     only = {int(x) for x in argv[argv.index("--only") + 1:]} if "--only" in argv else None
@@ -201,7 +238,9 @@ def main(argv):
             print(k, "the model:", repr(e)[:200])
             bad.append(k)
             continue
-        m = np.array(p.ent).reshape(H, W)
+        m = np.array(p.ent).reshape(H, W).copy()
+        if s.st["ar_blk"][41]:
+            box(m, s.st["ar_blk"][41:45])
         diff = ent != m
         tot += 1
         seen[(s.st["ar"][0], s.st["m7_mv"][0], s.st["m7_md0"][0], s.st["m7_md1"][0])] += 1
