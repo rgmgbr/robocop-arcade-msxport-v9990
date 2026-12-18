@@ -216,7 +216,8 @@ class Check:
         L, o = self.L, self.o
         cx, cy = p.ew(0x3911), p.ew(0x3913)
         blink = (p.n - 1) & 1
-        lst = [(("REC+%d" % n) if kind else n, int(g > 0), ax, ay) for kind, g, n, ax, ay, ns in p.objs if kind or self.mine(n) != "cover"]
+        # (G_ON: the hit flash's green; its bit 7 is RoboCop's head in the top HUD band, M4_TMAP's: the model sees to it by itself)
+        lst = [(("REC+%d" % n) if kind else n, int(0 < g < 128), ax, ay) for kind, g, n, ax, ay, ns in p.objs if kind or self.mine(n) != "cover"]
         drawn = [(n, ax, ay) for n, g, ax, ay in lst if not isinstance(n, str) and self.mine(n)]
         # 1
         want = self.machines(p)
@@ -310,36 +311,36 @@ class Check:
                     for e in of[i]:
                         cnt[max(0, e[1]):min(212, e[1] + 16)] += 1
         gone = set()
+        here = lambda es, k: bool(es) and [e[:2] for e in es] == [r[:2] for r in real[k:k + len(es)]]                    # noqa: E731
         for g in groups:
+            # a marker and the solid after it: one solid's two pictures (in or out together) or two solids at one place
+            alone = [(i,) for i in g]
             es = [e for i in g for e in of[i]]
             if not es:
                 continue
-            mk = of[g[0]] if len(g) == 2 else []                # (a marker whose own solid is gone stands before another solid)
-            if mk and [e[:2] for e in es] != [r[:2] for r in real[at:at + len(es)]] and \
-                    [e[:2] for e in mk] == [r[:2] for r in real[at:at + len(mk)]]:
-                at += len(mk)
-                for e in mk:
-                    cnt[max(0, e[1]):min(212, e[1] + 16)] += 1
-                g, es = g[1:], of[g[1]]
-            if not es:
-                continue
-            key = (whole[g[-1]][0], whole[g[-1]][2] + cx)
             most = cnt.copy()
             for e in es:
                 most[max(0, e[1]):min(212, e[1] + 16)] += 1
-            if max(most[max(0, e[1]):min(212, e[1] + 16)].max() for e in es) > 16:
-                self.tight[key] = p.n
-            if [e[:2] for e in es] == [r[:2] for r in real[at:at + len(es)]]:
-                at += len(es)
-                cnt = most
-                continue
-            if p.end(0x3915)[0] == 125:                         # (the table full: whoever comes last is cut)
-                self.nfull += 1
-                return gone
-            gone |= set(g)
-            self.nout += 1
-            if p.n - self.tight.get(key, -99) > self.hold:
-                self.bad("a solid left out with room", p, str(key))
+            over = max(most[max(0, e[1]):min(212, e[1] + 16)].max() for e in es) > 16
+            for part in [g] if here(es, at) else alone:
+                es = [e for i in part for e in of[i]]
+                if not es:
+                    continue
+                key = (whole[part[-1]][0], whole[part[-1]][2] + cx)
+                if over:
+                    self.tight[key] = p.n
+                if here(es, at):
+                    at += len(es)
+                    for e in es:
+                        cnt[max(0, e[1]):min(212, e[1] + 16)] += 1
+                    continue
+                if p.end(0x3915)[0] == 125:                     # (the table full: whoever comes last is cut)
+                    self.nfull += 1
+                    return gone
+                gone |= set(part)
+                self.nout += 1
+                if p.n - self.tight.get(key, -99) > self.hold:
+                    self.bad("a solid left out with room", p, str(key))
         return gone
 
     def table(self, p, whole, ent):
@@ -361,7 +362,9 @@ class Check:
         if len(real) != len(exp):
             self.bad("the table's entries", p, f"{len(real)} for {len(exp)}")
         for g, w in zip(real, exp):
-            if g[:2] != w[:2] or (not w[4] and g[2:4] != w[2:4]) or (w[4] and g[3] != 2 and g[2:4] != w[2:4]):
+            copy = g[2] >> 8 == 15 and (g[2] & 255) == (w[2] + 1 & 255)         # (r4_grn: SLOTKEY FFh and its tag's low byte)
+            head = w[3] == 2 and not w[4] and w[1] < self.o["M4_TMAP_Y"] and g[3] == 1 and copy
+            if g[:2] != w[:2] or not (g[2:4] == w[2:4] or head or w[4] and g[3] == 2 and copy):
                 self.bad("an entry of the table", p, f"{g} for {w}")
                 break
         cnt = np.zeros(256, int)

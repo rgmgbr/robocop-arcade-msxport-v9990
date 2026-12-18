@@ -47,6 +47,7 @@ array set ::r4_walks {
         {r4l_stand 200} {r4l_leap 1250 1316 160} {r4l_stand 200} {r4l_to 1140 punch} {r4l_stand 200}}
     slabs {{r4l_to 1010 punch} {r4l_stand 60 UA} {r4l_to 1045 punch} {r4l_stand 60 UA} {r4l_to 1000 punch} {r4l_stand 200}}
 }
+catch {rename j6_tick0 {}}               ;# (read again for each run of a queue)
 rename r4_tick j6_tick0
 proc r4_tick {} {
     if {[llength $::j6_wp] && [r4_b st_map] == 4 && !$::r4_end} {
