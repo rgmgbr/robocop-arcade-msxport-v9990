@@ -45,7 +45,10 @@ Marks: **V** verified, **I** inferred.
 - **The crosshair's horizontal line is in layer A too,** as cells: 8 patterns (the line on row 0 to 7 of an empty cell),
   and for a cell that holds part of the frame, HITS' label or its digits the same cell with the line behind its pixels, so the
   order is the arcade's everywhere. A move rewrites the old row's and the new row's names (64 bytes each).
-- **The vertical line is 12 sprites** in a column, one on each line; the lock box is sprites around it.
+- **The vertical line is 12 sprites** in a column, one on each line.
+- **The lock box:** its corners and sides are sprites, at most 2 a line; the middle of its two horizontal edges goes into layer A
+  with the crosshair's own cells (every edge lies 8 k lines from the crosshair's line, so on the same line of its cells). As
+  sprites alone the edges passed 16 a line (19) among four near targets and the gun, in 1 frame of 100,000.
 - **The targets, the gun and the burst are sprites** behind layer A, in the arcade's order after the line and the box.
 - **Layer B is the range,** still.
 - **The colours** (bn1): two changes a picture by the line interrupt, on lines where both settings give the same picture. The

@@ -49,6 +49,12 @@ BNA_BIG0 = 256                  # the big digits' first pattern in layer A
 TXT = [(0, 0, 0), (4, 24, 11), (0, 15, 4), (4, 24, 7), GREEN5]
 
 
+# the lock box's frames: (its squares' half-sides in cells, the half-span of the edges' middle in cells, 0: all of it is
+# sprites, the sprites' dy, their dx)
+BOXES = [((1,), 0, (-9, 7), (-9, 7)), ((1,), 0, (-9, 7), (-9, 7)), ((2,), 0, (-17, 0), (-17, 0)),
+         ((4, 3), 2, (-33, -17, 0, 16), (-33, 16)), ((4,), 2, (-33, -17, 0, 16), (-33, 16)),
+         ((5,), 3, (-41, -25, -9, 7, 23, 39), (-41, 24)), ((6,), 4, (-49, -33, -17, 0, 16, 32), (-49, 32))]
+
 TAIL_MAX = {"V9BT": 7100, "V9B1": 6800, "V9B2": 6850, "V9B3": 6750}     # blobs S4, S2, S7, S6's last banks' free bytes
 
 HEADER = """
@@ -69,7 +75,7 @@ HEADER = """
 ; THE PICTURE: both scrolls 0. Layer A is the arcade's text layer, in front of everything; layer B the range. Our line = the
 ; arcade's picture line - 16 in the range (our 8-199); our row 0 holds its text rows 3 (columns 0-11) and 2 (from column 12);
 ; our row 25 its rows 29 (columns 0-21) and 28 (from column 22); rows 25 and 26 of layer B and row 0 are empty (black).
-; Nothing else is clipped: the arcade's sprites end at our line 199 by themselves; the lock box may reach rows 0 and 25.
+; Nothing else is clipped: the arcade's sprites end at our line 199 by themselves; the lock box may reach rows 0, 25 and 26.
 ;
 ; THE SPRITES, from the table's first entry on (the first is in front): the vertical line and the lock box, the gun, the
 ; targets and the bursts from the arcade's last slot down to slot 0. A piece is 4 bytes: dy, dx (signed), pattern, attribute
@@ -83,9 +89,17 @@ HEADER = """
 ; Its horizontal line: our line y = cy - 25 (15-183), in layer A: row r = y / 8, s = y mod 8; each cell of row r takes
 ; V9B_NL's byte + s in place of V9B_NA's (but for HITS' digits: rows 14 and 15, columns 3 and 4: V9B_BIGL). In row 1 only s = 7
 ; is right (y is never less). When it moves, the row it leaves gets V9B_NA's names back (and HITS' digits).
-; The lock box: V9B_LB + 2 x the frame holds the offset of its list from V9B_LB; pieces from (cx, cy), ended by a dy of 80h. The
-; frame is the 68000's $FFB4FA = $13AEE by the beeps' count $FFB4FC: 6 at the lock's first beep ($0C), then one less at every
-; beep (4 frames) down to 0. No box before the first beep after the lock, none once the lock is gone.
+; The lock box: V9B_LB + 2 x the frame holds the offset of its list from V9B_LB; pieces from (cx, cy), ended by a dy of 80h: its
+; corners and sides, never more than 2 sprites a line. The frame is the 68000's $FFB4FA = $13AEE by the beeps' count $FFB4FC: 6
+; at the lock's first beep ($0C), then one less at every beep (4 frames) down to 0. No box before the first beep after the
+; lock, none once the lock is gone.
+; The middle of its horizontal edges (frames 3-6; as sprites they would pass 16 a line among four near targets and the gun):
+; V9B_LE + 8 x the frame: k, a second k (0: none), span, 0, the offset of a list from V9B_LB (word), 0, 0. For each k that is
+; not 0 an edge lies 8 k lines above and one 8 k lines below the crosshair's horizontal line, so on the same line s of its cells:
+;   on row r - k or r + k from 2 to 24: in layer A, as the horizontal line: the cells of columns c - span to c + span (those in
+;       0-31), c = (cx - 1) / 8, take V9B_NL's byte + s (HITS' digits V9B_BIGL);
+;   on rows 0, 1, 25 and 26 (behind the texts): the list's pieces, from (cx, cy - 8 k) or (cx, cy + 8 k), as the box's own;
+;   on any other row: nothing.
 ;
 ; THE TARGETS: V9B_PO + 16 x (pid + 60 when locked): 1 to 4 pieces, the rest filled with 80h (dy = 80h: the end). pid = the
 ; MSX2 edition's: the family's base (floor targets 0, plates 32, window figures 44, the burst 52) + 2 x frame + facing.
@@ -381,28 +395,41 @@ def main(argv):
         pens, idx, left, top = sh
         glist.append([(top + dy, left + dx, S.add(cellpic(sh, dy, dx, lambda e: eg[k][spal[e]])), PLAIN | 1 << 6)
                       for dy, dx in best_cover(pens > 0)])
-    boxes = []                                  # the lock box by frame: the arcade's own bars
+    # the lock box by frame: squares of 8 k px round (cx - 1, cy - 1), as the crosshair's lines: every horizontal edge is on
+    # the line's row of its cells. The corners and the sides are sprites (2 a line); from frame 3 on the edges' middle is layer
+    # A's cells (on our rows 2-24) or bars; the pixels on row -1 and column -1 may be left to the crosshair's own lines
+    boxes, spans = [], []
     for fr in range(7):
         pens, idx, left, top = shape(MB.L(prog, MB.L(prog, LINES + 8) + 4 * fr))
-        res = []
-        for w0, dy, dx, w3, code in MB.pieces(prog, MB.L(prog, MB.L(prog, LINES + 8) + 4 * fr)):
-            assert code in (0x14E, 0x14F), hex(code)
-            p1, l1, t1 = (lambda q: (q[0], q[2], q[3]))(MB.render([(w0, dy, dx, w3, code)], gfx.cells))
-            ys, xs = np.nonzero(p1)
-            n = (t1 + int(ys[0]), l1 + int(xs[0]), BAR_PAT if code == 0x14E else LINE_PAT, PLAIN)
-            assert len(ys) == 16 and (len(set(ys)) == 1) == (code == 0x14E)
-            if n not in res:
-                res.append(n)
-        m = np.zeros((128, 128), bool)
-        for dy, dx, p, _ in res:
-            if p == BAR_PAT:
-                m[dy + 64, dx + 64:dx + 80] = True
-            else:
-                m[dy + 64:dy + 80, dx + 64] = True
-        ref = np.zeros((128, 128), bool)
-        ref[top + 64:top + 64 + pens.shape[0], left + 64:left + 64 + pens.shape[1]] = pens > 0
-        assert (m == ref).all()
+        ks, span, rows_, cols_ = BOXES[fr]
+        mid = [(0, -1 - 8 * span + 16 * j, BAR_PAT, PLAIN) for j in range(span)] + [(0, 8 * span - 16, BAR_PAT, PLAIN)]
+        ref = np.zeros((160, 160), np.uint8)
+        ref[top + 80:top + 80 + pens.shape[0], left + 80:left + 80 + pens.shape[1]] = np.where(pens > 0, 5, 0)
+        sq = np.zeros((160, 160), bool)
+        for k in ks:
+            lo, hi = 79 - 8 * k, 79 + 8 * k
+            sq[[lo, hi], lo:hi + 1] = sq[lo:hi + 1, [lo, hi]] = True
+            sq[lo, lo] = k == 1                 # (the arcade's bars leave the bigger squares' first corner out)
+        assert ((ref > 0) == sq).all(), fr
+        res, m = [], np.zeros((160, 160), bool)
+        for dy in rows_:
+            for dx in cols_:
+                pic = ref[dy + 80:dy + 96, dx + 80:dx + 96]
+                res.append((dy, dx, S.add(pic), PLAIN))
+                assert not m[dy + 80:dy + 96, dx + 80:dx + 96].any()
+                m[dy + 80:dy + 96, dx + 80:dx + 96] |= pic > 0
+        for k in ks if span else ():
+            for e in (79 - 8 * k, 79 + 8 * k):
+                for _, dx, _, _ in mid:
+                    m[e, 80 + dx:96 + dx] = True
+                for x7 in range(8):             # (the cells' way: cx - 1 = 8 c + x7, the cells c - span ... c + span)
+                    at = 79 - x7 - 8 * span
+                    assert sq[e, at:at + 16 * span + 8].all() and at <= 79 - 8 * span and at + 16 * span + 8 > 79 + 8 * span
+        for a_ in (m, sq):
+            a_[79, :] = a_[:, 79] = True
+        assert (m == sq).all(), fr
         boxes.append(res)
+        spans.append((ks, span, mid) if span else ((), 0, []))
     assert len(S.rows) <= 256, len(S.rows)
     assert all(len(v) <= 4 for v in plist.values()), max(len(v) for v in plist.values())
 
@@ -462,30 +489,29 @@ def main(argv):
         return 0 if r in (2, 3) else 25 if r in (28, 29) else r - 3
     namesA = np.zeros((ROWS, COLS), np.int64)
     namesL = np.full((ROWS, COLS), 2, np.int64)  # the first of the 8 versions with the line (2: an empty cell's)
-    namesL[0] = namesL[23:] = 0                 # (rows 0 and 23-26: the line never comes there)
+    namesL[0] = namesL[25:] = 0                 # (rows 0, 25 and 26: no line of the crosshair's there)
+    cells = {}                                  # (our row, column) -> its picture
     for r in range(32):
         for c in range(32):
-            if not T[r][c]:
-                continue
-            ro = ourrow(r)
-            pic = char(T[r][c] >> 12, T[r][c] & 0xFFF)
-            namesA[ro, c] = A.add(pic)
-    for r in range(1, 23):
-        for c in range(32):
-            if not namesA[r, c]:
-                continue
-            pic = A.rows[namesA[r, c]]
+            if T[r][c]:
+                cells[ourrow(r), c] = char(T[r][c] >> 12, T[r][c] & 0xFFF)
+    ver = {}                                    # picture -> its first version with the line, its number without it
+    for (r, c), pic in sorted(cells.items()):
+        if not 1 <= r <= 24:
+            namesA[r, c] = A.add(pic)
+            continue
+        if pic.tobytes() not in ver:
             subs = [7] if r == 1 else range(8)  # (the line's highest place is our line 15: row 1's last)
-            if (r, "v", namesA[r, c]) in A.at or namesA[r, c] in A.__dict__.setdefault("ver", {}):
-                namesL[r, c] = A.ver[namesA[r, c]]
-                continue
-            first = len(A.rows) - subs[0]
+            vs = []
             for k in subs:
                 q = pic.copy()
                 q[k][q[k] == 0] = 5
-                A.new(q)
-            A.ver[namesA[r, c]] = first
-            namesL[r, c] = first
+                vs.append(q)
+            first = len(A.rows)
+            for q in vs:
+                A.new(q)                        # (a version with the line hidden is the cell itself: A.add finds it)
+            ver[pic.tobytes()] = first - subs[0], A.add(pic)
+        namesL[r, c], namesA[r, c] = ver[pic.tobytes()]
     nstat = len(A.rows)
     glyph = {}                                  # (palette, code) -> pattern
     texts = {                                   # name: (row, column, palette, string) in the arcade's rows
@@ -581,7 +607,16 @@ def main(argv):
             continue
         ptr.append(14 + len(blists))
         blists += b"".join(rec(adj(p, -25)) for p in r) + b"\x80"
+    edges = bytearray()
+    for ks, span, mid in spans:
+        o = 0
+        if mid:
+            one = b"".join(rec(adj(p, -26)) for p in mid) + b"\x80"
+            o = 14 + (blists.index(one) if one in blists else len(blists))
+            blists += b"" if one in blists else one
+        edges += bytes((*ks, *[0] * (2 - len(ks)), span, 0, o & 255, o >> 8, 0, 0))
     put("V9B_LB", b"".join(bytes((p & 255, p >> 8)) for p in ptr) + blists, "the lock box: 7 words, the lists")
+    put("V9B_LE", edges, "the lock box's horizontal edges: 7 records of 8 bytes")
     put("V9B_BX", hitboxes(prog), "the hit boxes: 52 records of 6 bytes")
     put("V9B_PP", b"".join(bytes(c) for b in pl for c in b), "the play's palette: 64 x (R, G, B)")
     put("V9B_PT", b"".join(bytes(c) for b in ptx for c in b), "the text states' palette: 64 x (R, G, B)")

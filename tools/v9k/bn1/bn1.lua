@@ -3,7 +3,8 @@
 -- Environment:
 --   BN1_FROM   "direct" (the stage byte $FF at player_init: the bonus round at once) or "map2" (map 2's game, round 2,
 --              ended at frame BN1_END by $FFB235 = 7: its clear's text, then the bonus round as the game gives it)
---   BN1_BOT    0 no input, 1 tools/mamebonus.lua's bot, 2 the bot for the shooting's first BN1_HALF frames, 3 BN1_KEYS
+--   BN1_BOT    0 no input, 1 tools/mamebonus.lua's bot, 2 the bot for the shooting's first BN1_HALF frames, 3 BN1_KEYS,
+--              4 a random player (BN1_SEED): a direction for 1-32 frames, the trigger pressed and let go at random
 --   BN1_KEYS   "first-last:bits,..." in frames from the bonus mode's start (the joystick byte's bits 0-5: up, down, left,
 --              right, attack, jump)
 --   BN1_SNAP   a snapshot every N frames (0: none) from BN1_SNAP0 to BN1_SNAP1 (frames of the run)
@@ -22,6 +23,8 @@ local end_at, half = num("BN1_END", 900), num("BN1_HALF", 1500)
 local every, snap0, snap1 = num("BN1_SNAP", 0), num("BN1_SNAP0", 0), num("BN1_SNAP1", 99999)
 local rec0, last = num("BN1_REC0", 500), num("BN1_LAST", 0)
 local full, energy = num("BN1_FULL", 0), num("BN1_EN", 0)
+local seed, rnd_dir, rnd_left = num("BN1_SEED", 1), 0, 0
+local function rand(n) seed = (seed * 1103515245 + 12345) & 0x7fffffff; return (seed >> 12) % n end
 local keys = {}
 for a, z, b in (os.getenv("BN1_KEYS") or ""):gmatch("(%d+)-(%d+):(%d+)") do
   keys[#keys + 1] = {tonumber(a), tonumber(z), tonumber(b)}
@@ -57,6 +60,13 @@ bn1_snd = mem:install_write_tap(0x30c014, 0x30c015, "snd", function(offset, data
 end)
 bn1_pri = mem:install_write_tap(0x30c010, 0x30c011, "pri", function(offset, data, mask)
   if data ~= pri then pri = data; log:write(string.format("pri frame %d %X\n", frames, data)) end
+end)
+
+-- the random word as the spawners ($13C3A-$14140) read it in the frame's tick (-1: not read); the waits' turns count it
+local cpu, spawn_rnd = manager.machine.devices[":maincpu"], -1
+bn1_rnd = mem:install_read_tap(0xff8008, 0xff8009, "rnd", function(offset, data, mask)
+  local pc = cpu.state["CURPC"].value
+  if pc >= 0x13c3a and pc < 0x14140 then spawn_rnd = data end
 end)
 
 local function box(facing, fam, frame)
@@ -114,10 +124,11 @@ bn1_sub = emu.add_machine_frame_notifier(function()
       nrec, frames, b0 and frames - b0 or -1, mem:read_u16(0xffb4c0), mem:read_u16(0xffb4c2), mem:read_i16(0xffb4d0),
       mem:read_u8(0xffb4c9), mem:read_u16(0xffb4cc), mem:read_u16(0xffb4ce), mem:read_u16(0xffb4d2),
       mem:read_u16(0xffb4d4), mem:read_u8(0xffb242), mem:read_u8(0xffb243), mem:read_u32(0xffb222),
-      mem:read_u16(0xffb4f0), mem:read_u16(0xffb4f4), mem:read_u8(0xffb4ee), mem:read_u8(0xff8008), bits,
+      mem:read_u16(0xffb4f0), mem:read_u16(0xffb4f4), mem:read_u8(0xffb4ee), spawn_rnd, bits,
       mem:read_u8(0xffb218), mem:read_u8(0xffb21d), mem:read_u8(0xffb235), mem:read_u8(0xff8000), mem:read_u16(0xff8dca),
       mem:read_u16(0xffb4be), mem:read_u16(0xffb4bc), mem:read_u16(0xff8002)))
     nrec = nrec + 1
+    spawn_rnd = -1
   end
   if every > 0 and frames >= snap0 and frames <= snap1 and (frames - snap0) % every == 0 then
     manager.machine.video:snapshot()
@@ -133,6 +144,11 @@ bn1_sub = emu.add_machine_frame_notifier(function()
     end
     if mem:read_u16(0xffb4c0) == 1 and not st1 then st1 = frames end
     if bot == 1 or (bot == 2 and st1 and frames < st1 + half) then bits = bot_keys() end
+    if bot == 4 and st1 then
+      if rnd_left == 0 then rnd_dir, rnd_left = ({0, 1, 2, 4, 8, 5, 6, 9, 10})[1 + rand(9)], 1 + rand(32) end
+      rnd_left = rnd_left - 1
+      bits = rnd_dir | (rand(3) == 0 and 16 or 0)
+    end
     if bot == 3 then for _, k in ipairs(keys) do if t >= k[1] and t <= k[2] then bits = bits | k[3] end end end
     if not round_end and mem:read_u8(0xffb235) == 1 then round_end = frames end
   end
