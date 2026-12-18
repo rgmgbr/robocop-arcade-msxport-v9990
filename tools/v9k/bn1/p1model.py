@@ -131,6 +131,14 @@ def state_of(run, i, cam=None):
 CYC = {2: 1, 4: 2, 6: 3, 5: 4, 0: 0}            # a palette's step in V9B_CY (0 2 4 6 5 0 2 4)
 
 
+def lined(D, A, r, c, s):
+    """The cell of row r, column c with the crosshair's colour on its line s."""
+    n, big = int(A[r, c]), D.eq["V9B_BIG0"]
+    if big <= n < big + 20:
+        return D.eq["V9B_BIGL"] + 8 * (n - big) + s
+    return D.NL[r, c] + s if D.NL[r, c] else n
+
+
 def draw(D, st):
     """(names A, names B, sprites, palettes by part, play) of a state: what the round's code writes."""
     e = D.eq
@@ -157,17 +165,14 @@ def draw(D, st):
             for k, n in enumerate(names):
                 if n:
                     A[r, c + k] = n
-        if st["cross"]:                         # the horizontal line
-            y = st["cross"][1] - 25
-            r, s = y >> 3, y & 7
-            A[r] = np.where(D.NL[r] > 0, D.NL[r] + s, A[r])
         for k, v in enumerate(st["hits"]):
             for h in (0, 1):
-                if v is None:
-                    continue
-                line = st["cross"] and (st["cross"][1] - 25) >> 3 == 14 + h
-                A[14 + h, 3 + k] = (e["V9B_BIGL"] + 8 * (2 * v + h) + (st["cross"][1] - 25 & 7)) if line \
-                    else e["V9B_BIG0"] + 2 * v + h
+                if v is not None:
+                    A[14 + h, 3 + k] = e["V9B_BIG0"] + 2 * v + h
+        if st["cross"]:                         # the horizontal line
+            y = st["cross"][1] - 25
+            for c in range(32):
+                A[y >> 3, c] = lined(D, A, y >> 3, c, y & 7)
     spr = []
 
     def add(at, x, y):
@@ -179,6 +184,15 @@ def draw(D, st):
         if st["box"] is not None:
             o = e["V9B_LB"] + 2 * st["box"]
             add(e["V9B_LB"] + D.tab[o] + 256 * D.tab[o + 1], cx, cy)
+            o = e["V9B_LE"] + 8 * st["box"]     # the middle of its edges
+            k1, k2, span, _, lo, hi = D.tab[o:o + 6]
+            r, c, s = cy - 25 >> 3, cx - 1 >> 3, cy - 25 & 7
+            for k in (-k1, k1, -k2, k2):
+                if k and 2 <= r + k <= 24:
+                    for i in range(max(0, c - span), min(31, c + span) + 1):
+                        A[r + k, i] = lined(D, A, r + k, i, s)
+                elif k and r + k in (0, 1, 25, 26):
+                    add(e["V9B_LB"] + lo + 256 * hi, cx, cy + 8 * k)
         spr += [(7 + 16 * k, e["V9B_LV"], (cx - 1) & 1023, 0x20) for k in range(12)]
         add(e["V9B_GF"] if st["gun"][0] else e["V9B_GI"], st["gun"][1], st["gun"][2])
         for pid, lock, x, y in st["objs"]:
