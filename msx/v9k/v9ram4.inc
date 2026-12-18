@@ -9,6 +9,7 @@
 ; routines, map8 and fx_far among them, are away meanwhile). In play the interrupts stay off for at most 32 bytes' copy:
 ; the palette's bands need their line interrupts on time.
 R4_SEG:    equ 9                ; map 4's page 0
+R4_RSEG:   equ 8                ; the renderer's own (msx/v9k/v9boot.asm V9_SEG)
 R4_P1:     equ 4                ; page 1's own segment
 R4_CSEG0:  equ 1                ; the own cells' segments
 R4_CSEG1:  equ 2
@@ -50,12 +51,17 @@ m4_sv:     equ M4_VAR+9         ;   the shutters': D's first name row
 m4_wpo:    equ M4_VAR+10        ;   the HUD's: the weapon of the last picture's icon
 m4_wpk:    equ M4_VAR+11        ;   the pair (+ 1) of block 0 that holds the left half of weapon 3's icon (0 none)
 m4_wpc:    equ M4_VAR+12        ;   1: the top band's pen 8 is weapon 3's lilac
-m4_wpn:    equ M4_VAR+13        ;   1, 2: it changes in this picture's blank (to the others' grey, to the lilac)
+m4_wpn:    equ M4_VAR+13        ;   what changes in this picture's blank: 1 to the others' grey, 2 to the lilac, 4 STAGE
+                                ;   CLEAR's three entries back
+m4_scr:    equ M4_VAR+14        ;   4: STAGE CLEAR has gone off (r4_scof): m4_wpn's 4 with the next picture
+m4_gd:     equ M4_VAR+15        ;   the bank of r4_grn's copy
+m4_gt0:    equ M4_VAR+17        ;   what GT0 holds: 3 bank 0's greens, 4 M4_TMAP's (FFh neither yet)
 M4_L1:     equ 1BB0h            ; m4_walk's lists (the set-up's routines' room): a count, then the slots' blocks: list 1's (24
 M4_L2:     equ 1BE4h            ;   at most), list 2's (8)
 M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
 GT0:       equ 1E00h            ; the hit flash's pens by the piece's bank: a byte's two pens at once (REMAP2's, REMAP3's
-GT2:       equ 1F00h            ;   rooms; GT1 2D00h, GT3 2E00h: msx/v9k/v9ovf.inc)
+                                ;   rooms; GT0 shared with RoboCop's head in the top HUD band, by r4_grn alone: m4_gt0)
+GT2:       equ 1F00h            ; (GT1 2D00h, GT3 2E00h: msx/v9k/v9ovf.inc)
 M4_R7:     equ 1400h            ; 1400h-15AFh (432 B): page 0 room for step jy7
 M4_R7E:    equ 15B0h
 

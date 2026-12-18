@@ -61,6 +61,9 @@ r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         if (r4_jt2 != r4_rs35) | ($ != r4_wpv35+3)
         error "msx/v9k/v9map4.asm: its jump table off msx/v9k/v9ram4.inc"
         endif
+        if X30_V9_SEG != R4_RSEG
+        error "msx/v9k/v9ram4.inc: R4_RSEG is not msx/v9k/v9boot.asm's V9_SEG"
+        endif
 
 r4_f30: ld a,FAR30_BANK         ; HL = a routine of FAR30's, FAR34's (C, DE as given)
         jp fx_far
@@ -280,10 +283,7 @@ r4s1:   push bc
         ld hl,FAR_AT
         ld a,FAR39_BANK
         call fx_far
-        ld de,M4_GMAP0          ; the hit flash's tables
-        ld b,GT0/256+40h
-        call r4_gt
-        ld de,M4_GMAP1
+        ld de,M4_GMAP1          ; the hit flash's tables (GT0: r4_grn's, when it is first asked for)
         ld b,GT1/256+40h
         call r4_gt
         ld de,M4_GMAP2
@@ -363,6 +363,12 @@ r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off,
         ld de,OVL0+4000h
         ld bc,M4_LE+60h-OVL0
         call m4_cp9
+        ld hl,X34_fl_unhk       ; map 2's shutters' hooks off in the renderer's own page 0, where the next game starts (this
+        call r4_f34             ; set-up comes back through its copy: RTX_R's, whose v9_round ends with FAR34's m2_rnd, m4_rnd)
+        ld hl,r0_mul16
+        ld de,r0_mul16+4000h
+        ld bc,3
+        call m4_cp9
         ld a,R4_SEG
         out (0FCh),a
         ld hl,KEYMAP            ; no cell in a slot, no green copy
@@ -393,6 +399,7 @@ r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off,
         ld (CMDB+4),hl
         ld a,0FFh
         ld (M2_STCUR),a
+        ld (m4_gt0),a
         call H4_RND
         call m4_cam
         jp m4_scn
@@ -451,35 +458,8 @@ r4_ncmd:
         dw 0FFFFh, 0, 0                 ; WM, FC (0), BC
         db 20h                          ; LMMV
 
-r4_lcl:                         ; (msx/cold_far.asm sd_life, on map 4) a new life's closing: FAR30's v9b_lclose as far as
-        ld hl,X30_lc_keep       ; its compose, then map 2's (FAR34's m2_lcl). On map 2 that one comes from the first
-        call r4_f30             ; mul16 of the compose, which reads map 1's column stream: past the stream's last column
-        ld hl,(camxw)           ; (this map's boss's arena, world columns 224-255) it calls none, and map 1's rows went
-        ld (X30_V9_CAM),hl      ; over the window with the store's cells in them
-        ld hl,0
-        ld (X30_VS_CUNST),hl
-        xor a
-        ld (X30_V9_CRDY),a
-        ld (X30_vcl_h),a
-        ld a,(V9_VBL)
-        ld (X30_vo_t0),a
-        ld a,(vbl_count)        ; the last picture shown (its upload done), 60 frames at most
-        ld c,a
-        ld b,60
-r4l1:   ld a,(X30_VO_RDY)
-        or a
-        jr z,r4l2
-        ld a,(vbl_count)
-        cp c
-        jr z,r4l1
-        ld c,a
-        djnz r4l1
-r4l2:   push hl                 ; m2_lcl drops its own call's 2 words and 4 more (the compose's), and returns to sd_life
-        push hl
-        push hl
-        push hl
-        ld a,FAR34_BANK
-        ld hl,X34_m2_lcl
+r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 4) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
+        ld hl,FAR_AT+3
         jp fx_far
 
 r4_scon:                        ; (msx/far12.asm's state 2, with the jingle $3B) STAGE CLEAR on: FAR34's sc_hud asks clr_ev 4
@@ -487,7 +467,9 @@ r4_scon:                        ; (msx/far12.asm's state 2, with the jingle $3B)
         ld (clr_ev),a
         ld hl,X34_sc_arm
         jp r4_f34
-r4_scof:                        ; (its state 3's end) off: the HUD's call back
+r4_scof:                        ; (its state 3's end) off: the HUD's call back, its three entries the map's with the next picture
+        ld a,4                  ; (m4_wpx)
+        ld (m4_scr),a
         ld hl,X34_sc_off
         jp r4_f34
 
@@ -495,8 +477,7 @@ r4_scof:                        ; (its state 3's end) off: the HUD's call back
         include "v9load4.asm"   ; its loader
         include "v9pic4.asm"    ; the picture's parts in this bank
         include "v9hud4.asm"    ; the HUD by stretch
-        include "T4_M4_GMAP0.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT0-GT3)
-        include "T4_M4_GMAP1.inc"
+        include "T4_M4_GMAP1.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT1-GT3)
         include "T4_M4_GMAP2.inc"
         include "T4_M4_GMAP3.inc"
 r4_x:                           ; FAR35's end
