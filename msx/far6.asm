@@ -241,7 +241,11 @@ tos1:
         ld a,2
         ld (en_var),a
         endif
+        if V9K
+        jp tos_m2               ; (m2dor) map 2: made with his door out of the view, he waits at its edge (dor_t)
+        else
         ret
+        endif
 x_ty_o1:                        ; (o1_ai: +$18 FFh or FEh, or variant 5)
         ld a,(en_act)
         cp 0FEh
@@ -259,6 +263,11 @@ x_ty_o1:                        ; (o1_ai: +$18 FFh or FEh, or variant 5)
 o1_door:                        ; FFh: hidden, no target, no touch (msx/enemies.asm en_hits), +$1B counting
         inc a                   ; its wait down; when it is or becomes 0, FEh (still hidden this tick)
         jr nz,o1d_out
+        if V9K
+        ld hl,en_ph             ; (m2dor) map 2's, marked (en_ph his side): his wait at the view's edge
+        or (hl)
+        jp nz,dor_t
+        endif
         inc a
         ld (en_hid),a
         ld hl,en_ticks
@@ -268,6 +277,10 @@ o1_door:                        ; FFh: hidden, no target, no touch (msx/enemies.
         dec (hl)
         ret nz
 o1d_fe:
+        if V9K
+        call dor_fe             ; (m2dor) map 2: his door gone from the view in his wait: marked, he waits (NZ)
+        ret nz
+        endif
         ld a,0FEh
         ld (en_act),a
         xor a
@@ -2768,5 +2781,182 @@ m5f_nc: or a
         ret
 m5_miss:                        ; (m3_sbx) th_sboxes's miss: Z, A 0, CF 0
         xor a
+        ret
+        endif
+
+        if V9K
+; --- (m2dor) map 2's doorway thugs (docs/V9990_PLAN.md M2DOR): each comes out of his door when it is in the view. One
+; made with his door out of it, or whose door left it in his wait (the camera went on while he waited for room in his
+; queue: records 24, 25, 29, 39-41 on CLR, never seen before), waits hidden just off the view's edge on his door's side
+; (the other edge where his ground is not there), on the lower street once the camera is down past DOR_CY (the upper
+; streets never come back: records 24 and 25, and the ledge's 29 as a street thug, variant 1; a ledge's thug on the
+; upper street while the camera is above DOR_CY: KRGF's 28 and 29, RoboCop on the walkway), his door's wait counted,
+; until his street is in the window and his lines have room in the last picture, one entry a picture as the gate's
+; (msx/v9k/v9gate.asm g2_yes); then he walks in from there, his door's frames skipped. On the window's x (the backlog's
+; v9g_blog and msx/van.asm vt_xs2: x - cam_x 241-528) while he waits: the van waits for him.
+DOR_L:    equ 24                ; his door in the view: its feet from window line DOR_L to 211, x in the view's columns
+DOR_LIM:  equ 10                ; his lines' room: every line at most 16 less the street's margin (G2_MW 2) less his 4
+DOR_CY:   equ 351               ; the camera's y from which an upper door's thug waits on the lower street
+dor_lc:   equ 3D00h             ; msx/v9k/v9ram.inc LINECNT (tests/test_m2dor.py checks these against the units' labels)
+dor_np:   equ 3902h             ; v9_npic
+dor_zf:   equ 3FECh             ; g_zf: msx/v9k/v9gate.asm g2_pic, the last picture a decision saw
+dor_ref:  equ G_V9+3            ; g_ref: FFh after an entry in that picture
+dor_g1:   equ 479               ; msx/v9k/v9gate.asm M2_G1: the upper street's ground
+dor_g2:   equ 735               ; msx/v9k/v9gate.asm M2_G2: the lower street's
+
+tos_m2:                         ; (tos1) made with his door out of the view: marked, his door's wait 31 at most (the
+        ld a,(st_map)           ; stagger of two thugs of one door: records 24 and 25, made together)
+        cp 2
+        ret nz
+        call dor_in
+        ret nc
+        ld (en_ph),a
+        ld a,(en_ticks)
+        cp 32
+        ret c
+        ld a,31
+        ld (en_ticks),a
+        ret
+dor_fe:                         ; (o1d_fe) Z: out of his door now; NZ: map 2's, his door out of the view: marked
+        ld a,(st_map)
+        cp 2
+        jr nz,dfe_z
+        call dor_in
+        jr nc,dfe_z
+        ld (en_ph),a            ; (1 or 2: NZ)
+        ret
+dfe_z:  xor a
+        ret
+dor_in:                         ; CY: his place out of the view (A: 1 left of its middle, 2 right); NC: in it
+        ld hl,(en_x)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,-(256+128)
+        add hl,de               ; x - the view's middle
+        ld b,1
+        bit 7,h
+        jr nz,di1
+        inc b
+di1:    ld de,128
+        add hl,de               ; x - the view's left edge: 0-255
+        ld a,h
+        or a
+        jr nz,di_out
+        call dor_ln
+        jr c,di_out
+        or a
+        ret
+di_out: ld a,b
+        scf
+        ret
+dor_ln:                         ; NC: his feet on window line DOR_L-211 (A = it); CY: not
+        ld hl,(en_y)
+        ld de,(cam_y)
+        or a
+        sbc hl,de
+        ld de,-(36+DOR_L)
+        add hl,de
+        ld a,h
+        or a
+        scf
+        ret nz
+        ld a,l
+        cp 212-DOR_L
+        ccf
+        ret c
+        add a,DOR_L
+        ret
+dor_edge:                       ; A = a side (1 left, 2 right), DE = a y: HL = x just off the view's edge there (its
+        push de                 ; sprite out, on the window's x); NZ: the ground under that y there (msx/obj01.asm
+        ld hl,(cam_x)           ; gnd_probe, as msx/enemies.asm spt_ground); DE kept
+        ld bc,256-15
+        dec a
+        jr z,dge1
+        ld bc,256+272
+dge1:   add hl,bc
+        pop de
+        push hl
+        inc de
+        call gnd_probe
+        dec de
+        pop hl
+        or a
+        ret
+dor_t:                          ; (o1_door, FFh, marked) hidden at the view's edge
+        ld a,1
+        ld (en_hid),a
+        ld hl,(cam_y)           ; his street: the upper one while the camera is above DOR_CY (its rests: 256 on the
+        ld de,DOR_CY            ; upper street, 336 on the walkway, 512 on the lower street), else the lower one; a
+        or a                    ; door's above it (a ledge's, or the upper street's once the camera is down) waits on it
+        sbc hl,de
+        ld de,dor_g2
+        jr nc,dt0
+        ld de,dor_g1
+dt0:    ld hl,(en_y)
+        or a
+        sbc hl,de
+        jr c,dt1
+        ld de,(en_y)            ; (his own: on that street or under it)
+dt1:    ld a,(en_ph)            ; his side's edge, else the other's, where that street's ground is there; else he
+        call dor_edge           ; waits where he is
+        jr nz,dt2
+        ld a,(en_ph)
+        xor 3
+        call dor_edge
+        ret z
+dt2:    ld (en_x),hl
+        ld (en_y),de
+        ld a,(en_var)           ; (the ledge's thug, variant 4: a street thug there, variant 1)
+        cp 4
+        jr nz,dt2b
+        ld a,1
+        ld (en_var),a
+dt2b:   ld hl,en_ticks          ; his door's wait
+        ld a,(hl)
+        or a
+        jr z,dt3
+        dec (hl)
+        ret
+dt3:    call dor_ln             ; his street in the window
+        ret c
+        ld c,a
+        ld a,(dor_np)           ; one entry a picture: another came in this one, he waits
+        ld hl,dor_zf
+        cp (hl)
+        jr nz,dt4
+        ld a,(dor_ref)
+        inc a
+        ret z
+dt4:    ld a,c                  ; his lines' room: type $01's pictures from y - 63 to y + 13 (build/v9k/game/v9cls.inc
+        sub 63                  ; g2c_e01, 4 a line at most), every line of the last picture at most DOR_LIM
+        jr nc,dt5
+        xor a
+dt5:    ld e,a
+        ld a,c
+        add a,13
+        cp 212
+        jr c,dt6
+        ld a,211
+dt6:    sub e
+        inc a
+        ld b,a
+        ld d,dor_lc/256
+dt7:    ld a,(de)
+        cp DOR_LIM+1
+        ret nc
+        inc e
+        djnz dt7
+        ld a,(dor_np)           ; he comes, the picture's entry (g2_yes)
+        ld (dor_zf),a
+        ld a,0FFh
+        ld (dor_ref),a
+        xor a
+        ld (en_ph),a
+        ld (en_anim),a
+        ld a,16                 ; (o1d_out: past its last frame at once, his script from its start: turned to him)
+        ld (en_frame),a
+        ld a,0FEh
+        ld (en_act),a
         ret
         endif
