@@ -10,6 +10,7 @@ the cells, the keys, the tables and the head together, in map 2's forms (tools/v
 import collections
 import json
 import os
+import shutil
 import struct
 import sys
 from pathlib import Path
@@ -20,13 +21,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jy3com as C  # noqa: E402
 import jy3_arena as AR  # noqa: E402
 import jy3_bank0 as B0  # noqa: E402
+import jy3_car as CAR  # noqa: E402
 import jy3_hud as HD  # noqa: E402
 import jy3_layers as LY  # noqa: E402
 import jy3_sprites as S  # noqa: E402
 sys.path.insert(0, str(C.ROOT / "tools/v9k/m2d"))
 import mkv9map2 as M2  # noqa: E402
 
-V, G4, BANK = C.V, C.G4, C.BANK
+V, BANK = C.V, C.BANK
+G4 = C.G4.with_name(C.G4.name + ".new")          # everything is written here; the folder takes its name once it is whole
 MT_AT = 0x1F80
 CUTS, FREE = (1088, 1600), (3, 3, 4)
 PAGE_CELLS = 127                                # own cells a page: 16 KB less its first 64 bytes
@@ -34,10 +37,10 @@ PAGE_CELLS = 127                                # own cells a page: 16 KB less i
 # arena's patterns take, stand at A's end (rows 113-126) and B's start (18-25): 14 and 8, not plan 3.3's 8 and 14 (format.md)
 A_ROWS, B_ROWS = 83, 102
 A_STREET, B_STREET = 14, 8
-STREET = {"SLAB", "PRESS", "ROLL", "MAG", "LIFT", "FB", "GCOV", "CAR", 0x08, 0x0F}
+STREET = {"SLAB", "PRESS", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", 0x08, 0x0F}
 STREET_SOL = (2, 4, 5, 6, 0xA)                   # the solids that stand on the street only (arcade.md, section 4)
-ORDER = ["ROBO", "BODY", "SH", "W1", "EB", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "ARM", "CLAW", "VEH",
-         "RIDER", "VCOV", 0x05, 0x06, 0x03, 0x04, 0x29, "HELP", "W3", "MARK", 0x0F, 0x08, "PRESS", "GCOV", "ROLL", "MAG", "LIFT", "SLAB", "FB", "CAR"]
+ORDER = ["ROBO", "BODY", "ROBO3", "SH", "W1", "EB", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "POSE", "ARM", "CLAW", "VEH",
+         "RIDER", "VCOV", 0x05, 0x06, 0x03, 0x04, 0x29, "HELP", "W3", "MARK", 0x0F, 0x08, "PRESS", "GCOV", "ROLL", "MAG", "LIFT", "SLAB", "FB", "FBF", "CAR"]
 
 
 def gmaps(bk):
@@ -73,15 +76,26 @@ def gmaps(bk):
     return gm, rep
 
 
+def swap_in():
+    """The new folder in the old one's place: whoever reads it finds a whole set."""
+    old = C.G4.with_name(C.G4.name + ".old")
+    shutil.rmtree(old, ignore_errors=True)
+    if C.G4.exists():
+        C.G4.rename(old)
+    G4.rename(C.G4)
+    shutil.rmtree(old, ignore_errors=True)
+
+
 def main():
-    G4.mkdir(parents=True, exist_ok=True)
-    for f in G4.iterdir():
-        if f.is_file():
-            f.unlink()
+    shutil.rmtree(G4, ignore_errors=True)
+    G4.mkdir(parents=True)
     seeds = range(int(os.environ.get("JY3_SEEDS", "4")))
     fit = B0.fit(CUTS, FREE, seeds)
     L = LY.build(fit)
-    bk = S.build(fit["pens"])
+    fb = np.load(C.M2F / "fit.npz")["banks"].astype(np.int64)
+    bank_of, penmap = S.maps(fit["pens"])
+    car = CAR.build(fb, CAR.usage(penmap, bank_of, S.pal_row))
+    bk = S.build(fit["pens"], car)
     ar = AR.build(fit, bk)
     named = bk.named
     # the covering cells: the gantries' by place, the still vehicles' by side and frame (one piece each, its place its own)
@@ -180,19 +194,18 @@ def main():
         sets[f"{typ:02X}"] = {"entab": at, "frames": s["nf"], "sets": s["npv"], "flags": fl}
     free[0] = 0
     at_of = {}
-    for name in ("SOL", "HELP", "MARK", "HELD", "SLAB", "PRESS", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "GCOV", "VCOV"):
+    for name in ("ROBO3", "POSE", "SOL", "HELP", "MARK", "HELD", "SLAB", "PRESS", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "FBF", "GCOV", "VCOV"):
         at_of[name] = alloc(len(named[name]))
         ent[at_of[name]:at_of[name] + len(named[name])] = [num(v) for v in named[name]]
     assert len(ent) <= 4096 and len(recs) <= 2730, (len(ent), len(recs))
     # --- the palette, the swaps' runs, the scenes
     h2, banks0 = bk.m2.h, fit["banks"]
-    fb = np.load(C.M2F / "fit.npz")["banks"].astype(np.int64)
     head = bytearray(h2[:E2["V9_GLYPH"]])
     pal = [banks0[0]] + [fb[b] for b in (1, 2, 3)]
     head[E2["V9_PAL"]:E2["V9_PAL"] + 192] = bytes(int(v) for b in pal for c in b for v in c)
     h1 = (C.G1 / "v9h.bin").read_bytes()
     low1 = M2.runs_of(h1, E1["V9_SW_LOW"], E1["V9_SW_CAR"])
-    use = HD.usage(fit, bk.penmap, bk.bank_of)
+    use = HD.usage(fit, bk.penmap, bk.bank_of, {16 * car["bank"] + int(e) for v in car["cells"].values() for e in np.unique(v) if e})
     lows = HD.low(use, G4, low1, fb, banks0)
     blank = M2.runs_of(h2, E2["V9_SW_BLANK"], E2["V9_SW_MID"])
     for r in blank:                                                        # map 2's order of runs; bank 0 the scene's
@@ -204,6 +217,9 @@ def main():
     import m2k3_low as M3
     d = M3.run_bytes(lows["A"]["runs"])
     head[E2["V9_SW_LOW"]:E2["V9_SW_LOW"] + M3.LOW_MAX] = d + bytes(M3.LOW_MAX - len(d))
+    d, n = M2.run_bytes(car["runs"]), E2["V9_SW_LT"] - E2["V9_SW_CAR"]
+    assert len(d) <= n, ("the car's run", len(d), n)
+    head[E2["V9_SW_CAR"]:E2["V9_SW_CAR"] + n] = d + bytes(n - len(d))
     scl = ["; build/v9k/game4/v9k_scenes.inc: generated by tools/v9k/jy3/mkv9map4.py: map 4's scenes of palette bank 0, in map 2's form;",
            "; the key is the camera's x alone, camxw: " + ", ".join(map(str, (C.CX0,) + tuple(CUTS))) + "; the arena's scene goes in with its layers"]
     for ln in (C.G2 / "v9k_scenes.inc").read_text().splitlines():
@@ -326,7 +342,10 @@ def main():
               scenes={"cuts": CUTS, "free": FREE, "loss": {str(k): {a: list(b) if b else None for a, b in v.items()} for k, v in fit["report"].items()},
                       "joined": str(fit["joined"])}, named={k: [at_of[k], len(named[k])] for k in at_of})
     (G4 / "v9game4.json").write_text(json.dumps(js, indent=1) + "\n")
-    np.savez_compressed(G4 / "fit4.npz", banks=banks0, front=fit["front"], back=fit["back"], penmap=bk.penmap, bank_of=bk.bank_of)
+    np.savez_compressed(G4 / "fit4.npz", banks=banks0, front=fit["front"], back=fit["back"], penmap=bk.penmap, bank_of=bk.bank_of,
+                        car_keys=np.array(sorted(car["cells"])), car_cells=np.array([np.where(car["cells"][k] > 0, 16 * car["bank"] + car["cells"][k], 0)
+                                                                                    for k in sorted(car["cells"])]))
+    swap_in()
     print(f"mkv9map4: {len(recs)} records, ENTAB {len(ent)}, {len(own)} own cells in {len(pages)} pages ({sum(p['packed'] for p in pages)} B), "
           f"{nkey} places of the store ({', '.join(str(len(g)) for g in groups)} keys), head {len(v9h)} B; front {len(L['patF'])} patterns, "
           f"{len(L['tF'])} tiles, back {len(L['patB'])}, {len(L['tB'])}; arena B {ar['n_scen']} + {ar['n_still']}, A {nbody} + {len(green)}; "
@@ -340,7 +359,10 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
          "; A number is an ENTAB number (page 0's ent_rec: HL); a record's pieces hang from the object's place (x, y) of the logic",
          "; (the arcade's), or from the place the equate beside it says."]
     what = {"SOL": "the solids by type (0-15)", "HELP": "the HELP bubble: the hostage's x, y", "MARK": "the ITEM marker by step (0-4)",
-            "HELD": "RoboCop held by a claw: + 2 x stage (0-2) + 1 when the torso is a line higher", "SLAB": "the slab $12: 48 x 14",
+            "HELD": "RoboCop held by a claw: + 2 x stage (0-2) + 1 when the torso is a line lower",
+            "ROBO3": "RoboCop with weapon 3 in his hands: V9_ROBO's index and order, the rifle's torsos and blast where the gun's are",
+            "POSE": "the end's pose: his torso $21 over the legs: + 2 x (legs - 0Ah) + 1 when mirrored",
+            "FBF": "the fireball's flash at the rifle's mouth: + the projectile's direction (0-8); from its first place", "SLAB": "the slab $12: 48 x 14",
             "PRESS": "a press's platform with its rods, $1A (no gantry: it is in the front layer): 80 wide",
             "ROLL": "the rollers $1B by frame (0-7): both ends of the belt", "MAG": "the magnet $21 with its whole chain: from (x, y + M4_MAG_DY)",
             "LIFT": "the lift's platform: 32 x 16", "VEH": "a vehicle $22 whole, riders too, as sprites: + 2 x facing (0 right one, 1 left one) + "

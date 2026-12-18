@@ -21,7 +21,7 @@ import jy3_sprites as S  # noqa: E402
 J, V = C.J, C.V
 sys.path.insert(0, str(C.ROOT / "tools/v9k/m2k3"))
 STRETCHES = "ABCDFG"
-CAR_ENT, CAR_LINES = (1, 5, 6, 10, 13, 15), (120, 187)  # bank 3's entries the car's band writes, and where they are the car's
+CAR_PAL, CAR_LINES = 5, (120, 187)                         # where the car's entries are the car's (jy3_car.py)
 S_FROM = {"A": 256, "B": 608, "C": 864, "D": 1152, "F": 1400, "G": 1792}
 
 
@@ -29,7 +29,7 @@ def stretch(cx):
     return [s for s in STRETCHES if cx >= S_FROM[s]][-1]
 
 
-def usage(fit, penmap, bank_of, runs=C.RUNS):
+def usage(fit, penmap, bank_of, car=(), runs=C.RUNS):
     cells = J.cells()
     use = {s: np.zeros((J.WINH, 64), bool) for s in STRETCHES}
     rows = {}
@@ -46,7 +46,6 @@ def usage(fit, penmap, bank_of, runs=C.RUNS):
             r[:, 0] = False
             rows[k] = r
         return rows[k]
-    car = 5
     for name in runs:
         run = J.Run(name)
         done = set()
@@ -54,7 +53,7 @@ def usage(fit, penmap, bank_of, runs=C.RUNS):
             s = stretch(cx)
             for code, pal, fx, fy, x, y in V.cells_of(ent):
                 r = y - J.WIN0
-                if x <= -16 or x >= 256 or r <= -16 or r >= J.WINH or pal == car:
+                if x <= -16 or x >= 256 or r <= -16 or r >= J.WINH or pal == CAR_PAL:
                     continue
                 k = (s, code, pal, fy, r)
                 if k in done:
@@ -69,7 +68,7 @@ def usage(fit, penmap, bank_of, runs=C.RUNS):
             q = np.where(f > 0, f, b)
             for y in range(J.WINH):
                 use[s][y, np.unique(q[y])] = True
-    use["A"][CAR_LINES[0]:CAR_LINES[1] + 1, [48 + e for e in CAR_ENT]] = True      # the police car's band (map 2's SW_CAR run)
+    use["A"][CAR_LINES[0]:CAR_LINES[1] + 1, list(car)] = True                        # (car: every entry 0-63 its cells show)
     for s in use:
         use[s][:, [0, 16, 32, 48]] = False
     return use

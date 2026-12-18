@@ -128,7 +128,7 @@ def observed():
     return out
 
 
-def build(pens, log=print):
+def build(pens, car=None, log=print):
     prog, cells = J.prog(), J.cells()
     n = len(cells)
     store = C.stores()
@@ -167,28 +167,64 @@ def build(pens, log=print):
     for name, rs in (("ROBO", m2.table("V9_ROBO", nrobo)), ("BODY", m2.table("V9_BODY", nbody)),
                      ):
         named[name] = [None if r is None else bk.add(m2.rec(r)) for r in rs]
-    for name, size in (("EB", 9), ("SH", 5), ("GR", 4), ("EBD", 32), ("EBF", 16), ("W1", 16), ("CAR", 4)):
+    for name, size in (("EB", 9), ("SH", 5), ("GR", 4), ("EBD", 32), ("EBF", 16), ("W1", 16)):
         a = E2[f"V9_{name}_BASE"]
         named[name] = [None if r == 0xFFFF else bk.add(m2.rec(r)) for r in m2.ent[a:a + size]]
-    # --- RoboCop held by a claw: the legs $1C under the torsos $19-$1B (j4c: never mirrored), the torso at the legs' top or a
-    # line higher
+    if car is not None:                                  # the police car has cells of its own in bank 1 (jy3_car.py)
+        named["CAR"] = [bk.add(r) for r in car["recs"]]
+    # --- RoboCop's pictures that maps 1 and 2 never show: the rifle's torsos $24-$28 where the gun's are $00-$04, with their
+    # blast $2A, $2C, $2E (player_torso $18EEC, player_flash $18F98, the legs $12 aiming up: docs/FULL_PORT_PLAN.md F7r), the end's
+    # pose (torso $21 over the standing legs), a punch right after aiming up (the legs $12 under any torso) and the claw's grip
+    # (the legs $1C under the torsos $19-$1B, never mirrored; the torso at the legs' top or a line into them)
     frs = robo_frames(prog)
 
-    def robo_cells(parts, pal):
+    def robo_cells(parts):
         out = []
-        for part, (fr, lf) in enumerate(parts):
+        for part, (fr, lf, mirror) in enumerate(parts):
+            m = mirror and not fr["flags"] & 0x8000
             for code, dx, dy, tall in fr["pieces"]:
                 h = 2 if tall else 1
+                dxe = -16 - dx if m else dx
                 base = code & ~(h - 1) if tall else code
                 for r in range(h):
-                    out.append((base + r, pal, False, False, -16 - dx, -16 - dy - lf - 16 * (h - 1) + 16 * r, False, part))
+                    out.append((base + r, fr["w2"] >> 12, bool(m), False, -16 - dxe, -16 - dy - lf - 16 * (h - 1) + 16 * r, False, part))
         return out
-    held = slot("HELD", 6)
-    for fl, pal in ((0, 0),):
-        for st in range(3):
-            for up in (0, 1):
-                cs = robo_cells([(frs[0x1C], 0), (frs[0x19 + st], up)], pal)
-                later([c[:7] for c in cs], held(6 * fl + 2 * st + up), [c[7] for c in cs])
+
+    def robo(parts, put):
+        cs = robo_cells(parts)
+        later([c[:7] for c in cs], put, [c[7] for c in cs])
+
+    def rlift(legs):
+        return -11 if legs == 0x13 else 0 if legs == 0x14 else (-1 if (legs - 0x0A) & 2 else 0)
+    named["ROBO3"] = list(named["ROBO"])                  # the same index as ROBO: ((legs - 0Ah) x 9 + torso's slot) x 2 + flash) x 2 + left
+    blast = {0: (0x2A, False), 1: (0x2C, False), 2: (0x2A, True), 3: (0x2C, True), 4: (0x2E, False)}
+    for li, legs in enumerate(MK.LEGS):
+        for ti, t in enumerate(MK.TORSOS):
+            for fl in (0, 1):
+                for left in (0, 1):
+                    i = ((li * 9 + ti) * 2 + fl) * 2 + left
+                    lg = 0x12 if t == 0x04 and legs != 0x14 else legs
+                    if legs == 0x12:
+                        parts = [(frs[lg], 0, left), (frs[t], rlift(legs), left)]
+                        if fl and t in MK.GUN_TORSOS:
+                            parts.append((frs[t + 5], rlift(legs), False))
+
+                        def both(r, i=i, rifle=t not in MK.GUN_TORSOS):
+                            named["ROBO"][i] = r
+                            if rifle:
+                                named["ROBO3"][i] = r
+                        robo(parts, both)
+                    if t in MK.GUN_TORSOS:
+                        parts = [(frs[lg], 0, left), (frs[0x24 + t], rlift(legs), False)]
+                        if fl:
+                            parts.append((frs[blast[t][0]], rlift(legs), blast[t][1]))
+                        robo(parts, slot("ROBO3", 396)(i))
+    for li, legs in enumerate(MK.LEGS):
+        for left in (0, 1):
+            robo([(frs[legs], 0, left), (frs[0x21], rlift(legs), left)], slot("POSE", 22)(2 * li + left))
+    for st in range(3):
+        for low in (0, 1):
+            robo([(frs[0x1C], 0, False), (frs[0x19 + st], -low, False)], slot("HELD", 6)(2 * st + low))
     # --- the enemies by type
     seen = observed()
     guns = collections.defaultdict(set)
@@ -274,6 +310,9 @@ def build(pens, log=print):
             cs = MK.mxc06_cells(MK.enemy_ents(prog, r, False, 4), 0, 0)
             cs = [(c[0], c[1], c[2] ^ fx, c[3] ^ fy, -14 - c[4] if fx else c[4], -14 - c[5] if fy else c[5], c[6]) for c in cs]
             later(cs, fb(6 * d + age))
+        r = L32(prog, L32(prog, 0x389CE + 4 * 3) + 4 * cls)         # its flash at the rifle's mouth (task_14's second FUN_74BA)
+        cs = MK.mxc06_cells(MK.enemy_ents(prog, r, False, 4), 0, 0)
+        later([(c[0], c[1], c[2] ^ fx, c[3] ^ fy, -14 - c[4] if fx else c[4], -14 - c[5] if fy else c[5], c[6]) for c in cs], slot("FBF", 9)(d))
     new, NC, st = RC.recut_all(raw, piece_img, bank_of)
     for pcs, put in zip(new, where):
         out = []
