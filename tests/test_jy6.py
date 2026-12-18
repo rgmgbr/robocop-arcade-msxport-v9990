@@ -7,7 +7,9 @@ notices a wrong picture.
 - with a build tree (BUILD, else build/): the gantries' places are the grid that m6_cov counts on; the names that m6_gone
   writes for a destroyed press are the front's without it, at every place of the ring;
 - the checker: a picture made by the model passes; a machine left out, one a pixel off, one at the wrong depth, a covering cell
-  missing, a wrong cell and a line count off by one are each reported."""
+  missing, a wrong cell and a line count off by one are each reported.
+The last two need numpy (the shared venv's python: ~/.venvs/msxports/bin/python -I tests/test_jy6.py), else they are skipped."""
+import importlib.util
 import os
 import re
 import struct
@@ -77,10 +79,10 @@ class Sources(unittest.TestCase):
 
 
 def built():
-    return (G4 / "v9k4.inc").exists() and (G4 / "front4nop.bin").exists()
+    return importlib.util.find_spec("numpy") and (G4 / "v9k4.inc").exists() and (G4 / "front4nop.bin").exists()
 
 
-@unittest.skipUnless(built(), "no build tree with map 4's data")
+@unittest.skipUnless(built(), "no build tree with map 4's data, or no numpy")
 class Data(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -129,7 +131,7 @@ class Data(unittest.TestCase):
                 self.assertTrue((whole[rest, wc - 32] == less[rest, wc - 32]).all(), (k, wc))
 
 
-@unittest.skipUnless(built() and list((BUILD.parent / "rom").glob("game_v9k*.far14.labels")), "no ROM's labels in the build tree")
+@unittest.skipUnless(built() and list((BUILD.parent / "rom").glob("game_v9k*.far14.labels")), "no ROM's labels in the build tree, or no numpy")
 class Checker(unittest.TestCase):
     CAM = (700, 548)
 
