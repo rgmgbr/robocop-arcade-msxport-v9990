@@ -9832,12 +9832,18 @@ view's columns and its feet on window lines DOR_L (24) to 211.
 - **V [M2DOR] after:** every doorway record made on the nine courses is seen (tools/v9k/m2dor/dor_tab.py's tables, main
   beside the fix beside MAME's, in the report). CLR: 24 from the right edge on the lower street at 681 (43 pictures), 25
   at 708 (6, then killed), 29 from the left edge on the upper street at 584 (63), 39 from the left edge at 996 (main's
-  1051), 40 at 1090 (43), 41 at 1111 (41); CLS, CLK, DST and DVN the same within 1-16 ticks; QUI and QUS: 24, 25 and 29 on
-  the lower street at 511-542, 38-41 from the left edge, 40 and 41 at 1081 and 1099 (the course ends at 1118); KRGF: 28
-  and 29 on the upper street from the left edge at 612 and 684 (159 and 169 pictures). The records whose door was in the
-  view at their making and at their wait's end (2, 10-12, 28 on most courses, 38) come out of their door at main's
-  ticks. QUI's 11 and 12, whose door left the view in their wait (x 3 and 1 at making), walk in from the left edge with
-  no door frames, 20 ticks before main's came out of their door off the view.
+  1051), 40 at 1090 (43), 41 at 1111 (41); CLS, CLK and DVN the same within 5 ticks, DST 6-17 ticks later (its camera 16
+  ticks behind CLR's); DVN's 28 (his door at the window's top: feet line 10 at main's making, above DOR_L) from the left
+  edge on the upper street at 538 (99 pictures; main's showed 1, at the window's top); QUI and QUS: 24, 25 and 29 on the
+  lower street at 511-542, 38-41 from the left edge at 810, 928, 1081 and 1099 (the course ends at 1118); KRGF: 28 and 29
+  on the upper street from the left edge at 612 and 684 (159 and 169 pictures). The others, their door in the view at
+  their making and at their wait's end (2 and 10-12 on every course but QUI's and QUS's 11 and 12; 28 on CLR, CLS, CLK,
+  QUI, QUS and DST; 38 on CLR, CLS, CLK, DST and DVN), come out of their door within 4 ticks of main's (DST's 28 at 528,
+  main's 532). QUI's and QUS's 11 and 12, whose door left the view in their wait (x 3 and 1 at making), walk in from the
+  left edge with no door frames, 20 ticks before main's came out of their door off the view. QUI's 38 (QUS's at the same
+  ticks), queued at 508 behind 5 records on both builds and at the street queue's head from 509, is taken at 806, main's
+  at 585 (apt_probe's K lines): nothing comes on the street between 509 and 805 on the fix, while 24, 25 and 29 are on
+  the lower street until 609-615.
 - **V [M2DOR] the pictures** (pic45.tcl on main's and the fix's ROM, CLR, each in a fresh session; tools/v9k/m2apt/
   apt_sheet.py: build/archive/m2dor/sheets/clr_rec29.png, clr_rec24_25.png, clr_rec39_41.png): main's 29 at (847,351)
   and 24, 25 at (911,479) drawn by no entry, the fix's walking in from the edges; m2k_caps (--raster --mamepx):
@@ -9884,6 +9890,9 @@ view's columns and its feet on window lines DOR_L (24) to 211.
 - **I [M2DOR]** DST's stall is the van's wait meeting a thrower the pilot never shoots: a player who shoots him lets the
   van in; the 1800-tick guard covers XS_B2's walkers but not the street slot's (v9g_blog), on main too with another
   timing.
+- **I [M2DOR]** QUI's 38 waits for the gate's room on the lower street, fuller with 24, 25 and 29 and then their bodies
+  (the dead stay sprites): the crowd rule's wait, as the later records (51, 55, 57) that QUI's and QUS's courses end
+  before.
 - **I [M2DOR]** the room test reads the last picture's counts with RoboCop and his shots as drawn (not the gate's whole
   reserve for them), with a margin of 2 and a doorway thug's 4 a line on all his lines: on the nine courses no picture
   passed 16 through it; a fan fired into his lines in the picture after his entry is the case it does not reserve.
