@@ -2,15 +2,17 @@
 # Before sourcing: ::bn_n (the ROM's prefix: PRE.rom with PRE.labels and PRE.farN.labels beside it), ::bn_o (the output
 # folder), ::bn_end (emulated seconds), ::bn_keys (rg_keys' timeline); optionally ::bn_machine, ::bn_seed, ::bn_f5 (the
 # seconds F5 is pressed at, 0.3 s each: cheat builds), ::bn_dumps (seconds of V9990 dumps), ::bn_hook (a script run at the
-# machine's start). Writes OUT/bn_log.txt: "t T EVENT ..." at the events below, then OUT/bn.done at the end (paused).
+# machine's start), ::bn_shots (seconds of frames as shown: bnshot.tcl, shot.py). Writes OUT/bn_log.txt: "t T EVENT ..." at the events below, then OUT/bn.done at the end (paused).
 set ::BN_DIR [file dirname [file normalize [info script]]]
 set ::BN_K [file normalize [file join $::BN_DIR .. .. ..]]
 source $::BN_K/tools/openmsx_game.tcl
+source [file join $::BN_DIR bnshot.tcl]
 if {![info exists ::bn_machine]} { set ::bn_machine Panasonic_FS-A1GT+gfx9000+moonsound }
 if {![info exists ::bn_seed]} { set ::bn_seed 41 }
 if {![info exists ::bn_f5]} { set ::bn_f5 {} }
 if {![info exists ::bn_dumps]} { set ::bn_dumps {} }
 if {![info exists ::bn_hook]} { set ::bn_hook "" }
+if {![info exists ::bn_shots]} { set ::bn_shots {} }
 proc bn_log {line} {
     set f [open [file join $::bn_o bn_log.txt] a]
     puts $f [format "t %.5f %s" [machine_info time] $line]
@@ -87,6 +89,7 @@ proc bn_start {} {
     debug set_bp $::rg_label(restart) {} {bn_log "restart"}
     debug set_bp $::rg_label(rs_det) {} {bn_log "rs_det"}
     foreach t $::bn_dumps { after time $t [list rg_dump9_now [file join $::bn_o [format d%06.2f $t]] - -] }
+    foreach t $::bn_shots { after time $t [list bn_shot [file join $::bn_o [format s%07.3f $t]] bn_state] }
     after time 1 bn_tick
     after time $::bn_end bn_done
     if {$::bn_hook ne ""} { uplevel #0 $::bn_hook }

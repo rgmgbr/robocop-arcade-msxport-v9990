@@ -328,6 +328,9 @@ bov1:
         ex de,hl
         call bn_type
 bn_next:                        ; the next round: msx/far2.asm fg_next (round 4 or 7; a map not in the build: the next one)
+        if V9K
+        call b9_off             ; (bn2) the range's work for the V9990's frames over (a cheat build's F5: amid the round)
+        endif
         ld a,(bn_en)            ; (UX1b) the round's energy and maximum carried on (round_carry $3BF8: the gain
         ld (r_energy),a         ; of +20 at 100 % grows the POWER bar, msx/hud.asm hud_lay)
         ld a,(bn_max)
@@ -471,6 +474,10 @@ fill:                           ; BC bytes of A from DE (HL spent)
 
 ; ===================== the step (an arcade frame)
 bn_step:
+        if V9K                  ; (bn2) the steps' count: 1UP's blink and the cycles (msx/v9k/v9bonus.asm)
+        ld hl,b9_stp
+        inc (hl)
+        endif
         call read_input         ; joy, joy_new: the arcade's $FF8DD0, $FF8DD1
         ld hl,(bn_rnd)          ; the random byte ($FF8008): xorshift (7, 9, 8)
         ld a,h
@@ -825,7 +832,7 @@ bov2:
         add hl,de
         add hl,hl               ; x 6
         if V9K
-        ld de,b9_box            ; (msx/v9k/v9bonus.asm)
+        ld de,b9_bxa            ; (msx/v9k/v9bonus.asm: bn1's table, its bank at 8000h all along the round)
         else
         ld de,BOX_AT
         endif
@@ -1648,6 +1655,11 @@ s2b:
         push bc
         call spawn_rec
         pop bc
+        if V9K                  ; (bn2) the arcade's y (bt_rec2 holds it less 8 for the MSX2's lines: tools/msxbonus.py
+        ld a,(ix+S_Y)           ; WIN_DY)
+        add a,8
+        ld (ix+S_Y),a
+        endif
         ld a,(bn_rnd)
         and 3
         ld e,a
