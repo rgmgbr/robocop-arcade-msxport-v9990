@@ -4,7 +4,9 @@
 --   BN1_FROM   "direct" (the stage byte $FF at player_init: the bonus round at once) or "map2" (map 2's game, round 2,
 --              ended at frame BN1_END by $FFB235 = 7: its clear's text, then the bonus round as the game gives it)
 --   BN1_BOT    0 no input, 1 tools/mamebonus.lua's bot, 2 the bot for the shooting's first BN1_HALF frames, 3 BN1_KEYS,
---              4 a random player (BN1_SEED): a direction for 1-32 frames, the trigger pressed and let go at random
+--              4 a random player (BN1_SEED): a direction for 1-32 frames, the trigger pressed and let go at random,
+--              5 a player who aims at a target drawn by BN1_SEED, holds its lock for 30 frames without firing (every size
+--              of the lock box shows), fires now and then, and goes on to another
 --   BN1_KEYS   "first-last:bits,..." in frames from the bonus mode's start (the joystick byte's bits 0-5: up, down, left,
 --              right, attack, jump)
 --   BN1_SNAP   a snapshot every N frames (0: none) from BN1_SNAP0 to BN1_SNAP1 (frames of the run)
@@ -100,6 +102,33 @@ local function bot_keys()
   return b
 end
 
+local aim, held, waited = nil, 0, 0
+local function lock_keys()
+  if mem:read_u16(0xffb4c0) ~= 1 then return 0 end
+  local live = {}
+  for i = 0, 14 do
+    local a = 0xff8fc6 + 40 * i
+    if (mem:read_u8(a) & 0xb0) == 0x80 and mem:read_u16(a + 10) < 3 then live[#live + 1] = a end
+  end
+  if held >= 30 or waited > 110 or not aim or (mem:read_u8(aim) & 0x80) == 0 then
+    aim, held, waited = (#live > 0) and live[1 + rand(#live)] or nil, 0, 0
+  end
+  if not aim then return 0 end
+  waited = waited + 1
+  local dx, dy, _, first = box((mem:read_u8(aim) & 0x40) ~= 0 and 1 or 0, mem:read_u16(aim + 10), mem:read_u16(aim + 12))
+  if first == 0x5555 then dx, dy = 0, 0 end
+  local x, y = mem:read_i16(aim + 2) + dx, mem:read_i16(aim + 6) + dy
+  local cx, cy = mem:read_u16(0xffb4f0), mem:read_u16(0xffb4f4)
+  local b = 0
+  if (mem:read_u8(0xffb4ee) & 1) ~= 0 then
+    held = held + 1
+    if held > 26 and rand(12) == 0 then return 16 end
+  end
+  if x > cx + 1 then b = b | 8 elseif x < cx - 1 then b = b | 4 end
+  if y > cy + 1 then b = b | 2 elseif y < cy - 1 then b = b | 1 end
+  return b
+end
+
 bn1_sub = emu.add_machine_frame_notifier(function()
   frames = frames + 1
   coin:set_value((frames >= 60 and frames < 66) and 1 or 0)
@@ -144,6 +173,7 @@ bn1_sub = emu.add_machine_frame_notifier(function()
     end
     if mem:read_u16(0xffb4c0) == 1 and not st1 then st1 = frames end
     if bot == 1 or (bot == 2 and st1 and frames < st1 + half) then bits = bot_keys() end
+    if bot == 5 then bits = lock_keys() end
     if bot == 4 and st1 then
       if rnd_left == 0 then rnd_dir, rnd_left = ({0, 1, 2, 4, 8, 5, 6, 9, 10})[1 + rand(9)], 1 + rand(32) end
       rnd_left = rnd_left - 1
