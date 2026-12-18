@@ -10274,14 +10274,15 @@ ROM.
   on the arcade's own frames (MAME 10502 on). The text stays 96 frames, as the other rounds' (the user, 2026-11-18; the
   arcade's 32). Then 2 black frames, the score alone for 2, the range without its texts for 1, the first whole picture, as
   MAME. The energy, its maximum, the score and the lives are carried in.
-- **V [BN2] the rules and the pictures:** 16 whole rounds on the final code, 48,248 steps (an arcade frame each), against
+- **V [BN2] the rules and the pictures:** 20 whole rounds on the final code, 60,812 steps (an arcade frame each), against
   MAME's with the same stick and random bytes: no player, the bot, three random players, one who holds his locks, the tour,
-  all targets hit, the refill; on an FS-A1GT with an OPL4 and an FS-A1ST without one; two of them by play from the power-on
-  (map 1, map 2, the round). The rules' state 0 steps differ. What the V9990 holds behind every picture (its patterns, both
-  layers' names, the sprite table, the palette and R#13 on four lines) is bn1's model's: 0 of 48,248 pictures differ. 741
-  pictures as the screen shows them, pixel by pixel against MAME's snapshots: nothing but bn1's 12 listed colours.
+  all targets hit, the refill; on an FS-A1GT with an OPL4 and an FS-A1ST without one. Four of them by play from the power-on
+  (map 1, map 2, the round), two of these on the product build itself; two with the stick's moves as keys pressed. The
+  rules' state: 0 steps differ. What the V9990 holds behind every picture (its patterns, both layers' names, the sprite
+  table, the palette and R#13 on four lines) is bn1's model's: 0 of 60,812 pictures differ. 930 pictures as the screen shows
+  them, pixel by pixel against MAME's snapshots: nothing but bn1's 12 listed colours.
 - **V [BN2] 60 pictures a second:** a picture is made in 0.97-1.28 ms, 5.3 at most, and ready at line 244 of 262 at the
-  latest (the round's first; 232 after it, with an OPL4; 142 on the FS-A1ST): none late in 48,248. 4.2-4.3 % of the
+  latest (the round's first; 232 after it, with an OPL4; 142 on the FS-A1ST): none late in 60,812. 4.2-4.3 % of the
   V9990's frames show no new picture, as the arcade's 57.44 Hz on a 59.92 Hz screen must.
 - **V [BN2] the writes:** names, sprites and scrolls in the blank (the rows done 16 lines after the VI, 34 before the
   picture), no palette byte on a line of the picture but on entries not shown there, R#6 05h only, the scrolls 0, no write of
@@ -10301,7 +10302,8 @@ ROM.
 - **V [BN2] after the round:** the name entry with a record, else the front, as test ROM 53 after map 2: 340 instants over
   84 s compared with main's build; the play's time (it now has the round's seconds) and free counters' phases are all that
   differs. A new game then is a first game: 1,900 ticks of map 1, 4,124 frames, 38 pictures, 0 differences shown. No key at
-  all from map 2's end on: the round, the name entry, the front and its demo run for 177 s.
+  all from map 2's end on: the round, the name entry, the front and its demo run for 177 s. A cheat build's F5 ends the
+  round at once, in the shooting and in the results.
 - **V [BN2] maps 1 and 2:** map 2 from the power-on to its clear text's last frame equals main's build in 3,086 frames (the
   V9990's memory, registers and palette, the RAM, the time). zcost against test ROM 44 (W/main_logs/zc_new38): 0 bytes of
   their code; what differs is the six tails, FAR9, four rows of the effects' table and, in FAR34, 6 bytes of fl_go (the

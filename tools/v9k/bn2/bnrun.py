@@ -7,6 +7,7 @@ tools/v9k/bn2/bnrun.tcl (bn2, 2026-12-18).
     bnrun.py cmp RUN OUT                     every step's state (OUT/br_steps.bin) against the run's record of that frame
     bnrun.py pics OUT                        the pictures' timing, the sprites a line of every picture (br_pics.txt, br_sat.bin)
     bnrun.py shots RUN OUT                   the pictures captured (OUT/pNNNNN.*) against MAME's of the same frames, in 5 bits
+    bnrun.py sheet RUN OUT FILE.png N...     pictures captured beside MAME's of the same frames, two pairs a row (N: the steps)
     bnrun.py frames RUN OUT A-B F            the frames captured in a row from the seconds A to B (OUT/sSSS.sss.*) against b0 + F on
     bnrun.py snd RUN OUT                     the sound effects, by step, against the run's sound commands
     bnrun.py model RUN OUT [256]             every picture's names, sprites and colours at 4 lines (OUT/br_vram.bin) against
@@ -252,6 +253,26 @@ def shots(argv, files=None):
     return bad
 
 
+def sheet(argv):
+    from PIL import Image, ImageDraw
+    from p1model import layout
+    from arc import V
+    from shot import frame
+    run, d, out, ns = Run(argv[0]), Path(argv[1]), argv[2], [int(x) for x in argv[3:]]
+    w, h = 2 * 257 + 8, 212 + 15
+    im = Image.new("RGB", (2 * w, -(-len(ns) // 2) * h), (70, 0, 70))
+    dr = ImageDraw.Draw(im)
+    for i, n in enumerate(ns):
+        pic, (x, y) = frame(d / f"p{n:05d}")[0], (i % 2 * w + 3, i // 2 * h + 1)
+        mame = V.to5(layout(run.snap(run.b0 + FIRST + n))).astype(np.int64)
+        for k, (p, name) in enumerate(((mame, "the arcade (MAME)"), (pic, "the V9990"))):
+            im.paste(Image.fromarray((p * 255 // 31).astype(np.uint8)), (x + 257 * k, y))
+            dr.text((x + 257 * k, y + 212), f"{name}, step {n}", fill=(255, 255, 255))
+        print(f"step {n}: {int((pic != mame).any(2).sum())} pixels differ")
+    im.save(out)
+    return 0
+
+
 def frames(argv):
     d = Path(argv[1])
     t = [float(x) for x in argv[2].split("-")]
@@ -354,7 +375,7 @@ def model(argv):
 
 
 if __name__ == "__main__":
-    cmd = {"model": model, "gen": gen, "cmp": compare, "pics": pics, "shots": shots, "frames": frames, "snd": snd}.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    cmd = {"model": model, "gen": gen, "cmp": compare, "pics": pics, "shots": shots, "frames": frames, "snd": snd, "sheet": sheet}.get(sys.argv[1] if len(sys.argv) > 1 else "")
     if not cmd:
         raise SystemExit(__doc__)
     raise SystemExit(1 if cmd(sys.argv[2:]) else 0)

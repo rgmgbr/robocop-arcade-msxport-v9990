@@ -9,12 +9,15 @@
 # OUT/br_pics.txt: a line a V9990 frame: "v STEP RDY T" at b9_vi, "r T" its rows written, "e T" the picture on the screen,
 # "p T" and "q T" the next picture's making, its start and its end;
 # OUT/br_sat.bin: a record a picture: its step, its entries, 500 bytes. OUT/br_snd.txt: "STEP CODE" a sound effect asked.
+# ::br_kb 1: the stick through the keyboard instead (the cursor keys and SPACE pressed a step ahead, read by msx/input.asm);
+# ::bn_keys' last change must come before the shooting (a change there lets every key go).
 # ::br_vram 1: OUT/br_vram.bin, what the V9990 holds behind every picture (bnrun.py model): a record a picture: its step, R#13
 # and a 0, the patterns' CRC-32 (0-3FDFFh and 40000h-7BFFFh), the sprite table (512), layer A's names (27 x 128) and the
 # palette (256) after the blank's work, then at lines 130, 165 and 205 R#13 and the palette; OUT/br_nb.bin: layer B's names.
 if {![info exists ::br_shots]} { set ::br_shots {} }
 if {![info exists ::br_count]} { set ::br_count 0 }
 if {![info exists ::br_vram]} { set ::br_vram 0 }
+if {![info exists ::br_kb]} { set ::br_kb 0 }
 set ::br_vn -1
 set ::br_n 0
 set ::br_m 0
@@ -51,6 +54,14 @@ proc br_go {} {
         set j [lindex $::br_j [expr {$::br_m - 1}]]
         set r [lindex $::br_r [expr {$::br_m - 1}]]
         if {$r >= 0} { poke $::bl9(bn_rnd) [expr {$r & 255}] }
+    }
+    if {$::br_kb} {                     ;# (the next step's keys: row 8, SPACE 0, left 4, up 5, down 6, right 7)
+        set k 0
+        if {$::br_n >= 184 && $::br_m < [llength $::br_j]} { set k [lindex $::br_j $::br_m] }
+        keymatrixup 8 0xF1
+        set k [expr {($k >> 4 & 1) | ($k & 4) << 2 | ($k & 1) << 5 | ($k & 2) << 5 | ($k & 8) << 4}]
+        if {$k} { keymatrixdown 8 $k }
+        return
     }
     poke $::rg_label(joy) $j
     set new [expr {$j & ~$::br_pj & 255}]
