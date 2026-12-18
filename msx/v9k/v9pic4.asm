@@ -270,11 +270,13 @@ q4g1:   ld (G_B),a              ; (0-3: banks 2, 3, 1, 0; 4: M4_TMAP's)
         jr nz,q4g_n
         ld a,e
         call q4g_s
-        ld a,(hl)
+        ld a,(G_E)              ; (the copy's mark in SLOTKEY: FF00h + its entry's low byte)
+        cp (hl)
+        jr nz,q4g_n            ; another copy took the slot since (its entry is another), or a key did
         inc hl
-        and (hl)
+        ld a,(hl)
         inc a
-        jr nz,q4g_n            ; a key took the slot since
+        jr nz,q4g_n
         ld l,e
         ld h,SLOTPIC/256
         ld a,(v9_npic)
@@ -316,7 +318,7 @@ q4gn3:  ld a,e
 q4g_t:  ld a,e
         ld (hand),a
         ld (hl),c               ; SLOTPIC: this picture
-        call q4g_s              ; its old key out (KEYMAP 0), SLOTKEY FFFFh: no key finds the copy
+        call q4g_s              ; its old key out (KEYMAP 0), SLOTKEY FF00h + the entry's low byte: no key finds the copy
         push hl
         ld a,(hl)
         inc hl
@@ -329,7 +331,8 @@ q4g_t:  ld a,e
         add hl,bc
         ld (hl),0
 q4gg1:  pop hl
-        ld (hl),0FFh
+        ld a,(G_E)
+        ld (hl),a
         inc hl
         ld (hl),0FFh
         ld hl,(G_E)             ; the directory: the slot and the tag

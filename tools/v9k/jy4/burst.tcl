@@ -7,6 +7,7 @@
 # two; "R": R#0-R#63 and the palette's 256 bytes, at the first line and at each line they are no longer the ones before;
 # "M": C000h-FFFFh and page 0's 16 KB at the first line when ::jb_ram is 1.
 set ::jb_ram 0
+set ::jb_keep 0                ;# (tools/v9k/jy4/j4run.tcl: single frames into one file)
 set ::jb_on 0
 set ::JB_LN [expr {1368.0 / 21477270.0}]
 proc jb_go {name t n} { after time [expr {$t - [machine_info time]}] [list jb_now $name $n] }
@@ -62,6 +63,7 @@ proc jb_end {} {
     jb_vram 211
     incr ::jb_i
     if {$::jb_i < $::jb_n} { jb_at 0.02 jb_first; return }
+    if {$::jb_keep} { set ::jb_on 0; return }
     close $::jb_f
     set ::jb_on 0
 }
