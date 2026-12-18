@@ -1676,45 +1676,227 @@ m2db1:  ld a,0E0h               ; (msx/v9k/v9r.asm sat_hide's)
         djnz m2db1
         ret
 
-m2_shr:                         ; A = an arcade row (0-239) closed: the window's line A - 28 (none above it); BC kept
-        sub 28
-        ret c
+; (m2shl) A frame of map 2's shutters, made lighter (main's m2_shut walked the sprites' list once for each line, and
+; zeroed the command's 21 bytes before each command; FAR30's vo_copy, which map 1 keeps, waits for each command's end).
+; The frame's lines come in two groups (C = group A's first window line, D = group B's; each group a line and the line
+; 2 below it): E's bits 0 and 1 A's first and second, bits 2 and 3 B's, bit 7 the kind (1 the opening's copy from C, 0
+; the closing's clear). The lines' commands first, in main's order, then one walk of the list for all of them
+; (m2_walk): the same commands as main's, with the same registers, the frame's VRAM as main's at its end. Every command
+; waits for CE first (m2_go) and writes R#32-R#52 whole. The list's loop and the sprites' commands' run go in page 0's
+; RAM (m2_rws at M2SH_RAM, copied at each walk): the R800 reads the cartridge's code bytes slowly (~1 us a byte here).
+m2_shf:                         ; a closing frame (m2_rows): D's lines in the shutters' pen (m2_pen), then each listed
+        push de                 ; sprite's masked cell's line on them clear (main's m2_shut)
         push bc
-        call m2_shut
+        call m2_pen             ; DE: the pen's colour
+        call m2_fset
+        pop bc
+        pop de
+        ld a,c                  ; main's order: A's first, A's second, B's second, B's first
+        bit 0,e
+        call nz,m2_fln
+        ld a,c
+        add a,2
+        bit 1,e
+        call nz,m2_fln
+        ld a,d
+        add a,2
+        bit 3,e
+        call nz,m2_fln
+        ld a,d
+        bit 2,e
+        call nz,m2_fln
+        push de
+        push bc
+        call m2_wset
+        pop bc
+        pop de
+        jp m2_walk
+m2_fset:                        ; DE = the colour: RTX_CB for D's lines (main's m2_fill: LMMV 256 x 1, DY 512 + the line)
+        push de
+        call m2_cb0
+        pop de
+        ld (RTX_CB+16),de       ; FC
+        ld a,M2_D/256
+        ld (RTX_CB+7),a
+        ld a,1
+        ld (RTX_CB+9),a         ; NX 256
+        ld (RTX_CB+10),a        ; NY 1
+        ret
+m2_fln:                         ; A = a window line: D's line (RTX_CB from m2_fset); BC, DE kept
+        push bc
+        push de
+        ld (RTX_CB+6),a         ; DY
+        ld a,20h                ; LMMV
+        call m2_go
+        pop de
         pop bc
         ret
-m2_shut:                        ; A = a window line closed: D's line black (the shutters' pen), then that line of each
-        ld (M2V_Y),a            ; listed sprite's masked cell clear (vo_shut's)
-        ld l,a
-        ld h,M2_D/256
-        ld b,1
-        call m2_pen
-        call m2_fill
-        ld hl,COLQ
-        ld a,(hl)
-        or a
-        ret z
-        ld b,a
-        inc hl
-m2sh1:  push bc
-        push hl
-        ld a,(M2V_Y)            ; its line on this one: y - (Y + 1), 0-15
+m2_lset:                        ; RTX_CB for C's lines into D's (FAR30's vo_copy: LMMM 256 x 1, SY 256 + y, DY 512 + y)
+        call m2_cb0
+        ld a,M2_C/256
+        ld (RTX_CB+3),a
+        ld a,M2_D/256
+        ld (RTX_CB+7),a
+        ld a,1
+        ld (RTX_CB+9),a         ; NX 256
+        ld (RTX_CB+10),a        ; NY 1
+        ret
+m2_oln:                         ; A = a window line: C's line into D's (RTX_CB from m2_lset); BC, DE kept
+        push bc
+        push de
+        ld (RTX_CB+2),a         ; SY
+        ld (RTX_CB+6),a         ; DY
+        ld a,40h                ; LMMM
+        call m2_go
+        pop de
+        pop bc
+        ret
+m2_wset:                        ; RTX_CB for m2_walk's commands: 16 x 1 on a masked cell's line (DY 1536 on), E bit 7 the
+        call m2_cb0             ; opening's LMMM (SY 1536 on too), else the closing's LMMV (SX and SY 0); FC, ARG, BC 0;
+        ld a,16                 ; OP, LOP and WM as m2_go writes them (m2_wcn issues the commands)
+        ld (RTX_CB+8),a         ; NX 16
+        ld a,1
+        ld (RTX_CB+10),a        ; NY 1
+        ld a,0Ch
+        ld (RTX_CB+13),a        ; LOP: the source
+        ld hl,0FFFFh
+        ld (RTX_CB+14),hl       ; WM
+        ld a,1536/256
+        ld (RTX_CB+7),a
+        ld b,20h                ; LMMV
+        bit 7,e
+        jr z,m2ws1
+        ld (RTX_CB+3),a
+        ld b,40h                ; LMMM
+m2ws1:  ld a,b
+        ld (RTX_CB+20),a        ; OP
+        ret
+m2_rws:                         ; (copied to M2SH_RAM, run there: the R800 reads the cartridge's bytes slowly, page 0's
+        ld a,c                  ; RAM fast, as FAR30's vs_key in VS_RAM) M2RW: the list's loop, B = the entries left,
+        sub (hl)                ; C and D the groups' first lines + 1, E m2_shf's flags, HL -> an entry (its Y): a hit
+        cp 18                   ; goes to m2wa or m2wb in FAR34 (mapped while it runs), which come back to M2RW2 and
+        jp c,m2wa               ; M2RW3. Only relative jumps inside it
+m2rs2:  ld a,d                  ; M2RW2
         sub (hl)
-        dec a
-        cp 16
-        jr nc,m2sh2
+        cp 18
+        jp c,m2wb
+m2rs3:  inc hl                  ; M2RW3
+        inc hl
+        inc hl
+        djnz m2_rws
+        ret
+m2rsg:  in a,(V9_STAT)          ; M2RG: RTX_CB's command (m2_go's): CE polled first (once here, then m2_cew's, 65,536
+        rrca                    ; times at most in all, fl_ce's), R#32-R#52 in one run with the interrupts off, R#52
+        jp c,m2_cew             ; last; HL, BC spent
+m2rsg1: di                      ; M2RG1
+        ld a,32
+        out (V9_SEL),a
+        ld hl,RTX_CB
+        ld bc,21*256+V9_REG
+        otir
+        ei
+        ret
+m2rse:
+M2RW:   equ M2SH_RAM
+M2RW2:  equ M2SH_RAM+m2rs2-m2_rws
+M2RW3:  equ M2SH_RAM+m2rs3-m2_rws
+M2RG:   equ M2SH_RAM+m2rsg-m2_rws
+M2RG1:  equ M2SH_RAM+m2rsg1-m2_rws
+        if m2rse-m2_rws != M2SH_LEN
+        error "msx/v9k/v9text.asm: m2_rws is not M2SH_LEN bytes (msx/v9k/v9ram.inc)"
+        endif
+m2_cew: ld hl,0FFFFh            ; (M2RG's) CE still 1: polled 65,535 times more at most
+m2cw1:  in a,(V9_STAT)
+        rrca
+        jp nc,M2RG1
+        dec hl
+        ld a,h
+        or l
+        jr nz,m2cw1
+        jp M2RG1
+m2_walk:                        ; the listed sprites (COLQ: n, then each Y, cell, masked cell) on the frame's lines (C, D,
+        ld a,(COLQ)             ; E: m2_shf's); RTX_CB from m2_wset. A sprite is on line L when d = (L - Y - 1) mod 256
+        or a                    ; is below 16 (its line d there): on a group's lines when u = (L + 1 - Y) mod 256, L the
+        ret z                   ; group's first, is below 18 (the second's d = u, the first's u - 2). The loop and the
+        push bc                 ; commands' run in page 0's RAM (m2_rws), copied at each walk
+        push de
+        ld hl,m2_rws
+        ld de,M2SH_RAM
+        ld bc,M2SH_LEN
+        ldir
+        pop de
+        pop bc
+        ld hl,COLQ
+        ld b,(hl)
+        inc hl
+        inc c
+        inc d
+        jp M2RW
+m2wa:   push de                 ; group A: its lines in D's bits 0-1
+        push af
+        ld a,e
+        and 3
+        ld d,a
+        pop af
+        call m2_wm
+        pop de
+        jp M2RW2
+m2wb:   push de                 ; group B: its lines into D's bits 0-1
+        push af
+        ld a,e
+        rrca
+        rrca
+        and 3
+        ld d,a
+        pop af
+        call m2_wm
+        pop de
+        jp M2RW3
+m2_wm:                          ; A = u (below 18), D the group's lines (bits 0-1), E bit 7 the kind and bit 6 the merge,
+        push bc                 ; HL the entry: its commands on them (none when its masked cell is its own cell: shown
+        push hl                 ; whole); BC, DE, HL kept
         ld c,a
         inc hl
-        ld a,(hl)               ; its cell, its masked cell (its own: none found, shown whole)
+        ld a,(hl)               ; its cell
         inc hl
-        cp (hl)
-        jr z,m2sh2
-        ld a,(hl)               ; the masked cell's line: x (A mod 16) x 16, y 1536 + (A / 16) x 16 + C (vo_cxy's)
-        push af
-        call m2_cb0
-        pop af
+        cp (hl)                 ; its masked cell
+        jr z,m2wm9
+        ld a,d                  ; both lines on it (d = u - 2 and u): with the merge one command of 3 lines from the
+        cp 3                    ; first's d (the line between them, done in the other phase, written again as it is),
+        jr nz,m2wm2             ; else the first's command, then the same 2 lines below (D bit 7: m2_wcn's second run)
+        ld a,c
+        sub 2
+        jr c,m2wm2
+        cp 14
+        jr nc,m2wm2
+        ld b,3
+        bit 6,e
+        jr nz,m2wm8
+        ld b,1
+        set 7,d
+m2wm8:  call m2_wcn
+        jr m2wm9
+m2wm2:  ld a,c                  ; the second line: d = u
+        bit 1,d
+        jr z,m2wm1
+        cp 16
+        call c,m2_wc
+m2wm1:  ld a,c                  ; the first: d = u - 2
+        bit 0,d
+        jr z,m2wm9
+        sub 2
+        call nc,m2_wc
+m2wm9:  pop hl
+        pop bc
+        ret
+m2_wc:  ld b,1                  ; A = d, HL -> the masked cell (HL - 1 the cell), E bit 7 the kind: the command (B lines
+m2_wcn: push bc                 ; from line d) on the masked cell (vo_cxy's x (A mod 16) x 16, y 1536 + (A / 16) x 16 +
+        push hl                 ; d): the closing's LMMV FC 0 (main's m2_shut), the opening's LMMM from the cell's lines
+        ld c,a                  ; (FAR30's vo_copy); then CE polled 65,536 times at most (fl_ce's) and R#32-R#52 in one
+        ld a,b                  ; run with the interrupts off, R#52 last (m2_go's); D bit 7: again 2 lines below; BC, HL kept
+        ld (RTX_CB+10),a        ; NY
+        ld a,(hl)
         ld b,a
-        and 0Fh
         add a,a
         add a,a
         add a,a
@@ -1724,21 +1906,117 @@ m2sh1:  push bc
         and 0F0h
         add a,c
         ld (RTX_CB+6),a         ; DY
-        ld a,1536/256
-        ld (RTX_CB+7),a
-        ld a,16
-        ld (RTX_CB+8),a         ; NX 16
-        ld a,1
-        ld (RTX_CB+10),a        ; NY 1
-        ld a,20h                ; LMMV, FC 0
-        call m2_go
-m2sh2:  pop hl
-        inc hl
-        inc hl
-        inc hl
+        bit 7,e
+        jr z,m2wc1
+        dec hl
+        ld a,(hl)
+        ld b,a
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (RTX_CB+0),a         ; SX
+        ld a,b
+        and 0F0h
+        add a,c
+        ld (RTX_CB+2),a         ; SY
+m2wc1:  call M2RG                ; (page 0's RAM: m2_rws)
+        bit 7,d                 ; (m2_wm's two lines) the same command 2 lines below: DY, and SY at the opening
+        jr z,m2wc4
+        res 7,d
+        ld hl,RTX_CB+6
+        inc (hl)
+        inc (hl)
+        ld hl,RTX_CB+2
+        bit 7,e
+        jr z,m2wc1
+        inc (hl)
+        inc (hl)
+        jr m2wc1
+m2wc4:  pop hl
         pop bc
-        djnz m2sh1
         ret
+m2_phase:                       ; C = the set's line above the centre: map 2's twin of FAR30's vo_phase (map 1 keeps it),
+        ld a,c                  ; the same lines in the same frames: 60 iterations, 4 the first frame and 2 each after,
+        add a,32                ; each the line M2V_LINE - 32 (none above the window) and 183 - that one (215 - M2V_LINE,
+        ld (M2V_LINE),a         ; none past the window), M2V_LINE 2 less each; it returns after the frame wait past the
+        ld a,60                 ; last. Two iterations a pass: their lines (in vo_phase's order), then the sprites' on
+        ld (M2V_LEFT),a         ; them (m2_walk); no wait for a command's end (each waits for CE first), the engine idle
+        ld a,2                  ; at the return
+        ld (M2V_N),a            ; (the passes a frame)
+m2ph1:  ld hl,M2X_FRAME
+        call m2f
+        ld a,(M2V_N)
+        ld b,a
+m2ph2:  ld a,(M2V_LEFT)
+        or a
+        jp z,fl_ce
+        sub 2
+        ld (M2V_LEFT),a
+        push bc
+        ld a,(M2V_LINE)
+        ld c,a                  ; v
+        ld e,80h                ; the copy
+        bit 0,c
+        jr nz,m2ph6
+        ld e,0C0h               ; (the second phase, C = 90: the merge, the lines between opened in the first)
+m2ph6:  sub 32
+        jr c,m2ph3
+        set 1,e                 ; A's second: v - 32 (the pass's first top line)
+        sub 2
+        jr c,m2ph3
+        set 0,e                 ; A's first: v - 34
+m2ph3:  ld a,215
+        sub c
+        cp 212
+        jr nc,m2ph4
+        set 2,e                 ; B's first: 215 - v
+m2ph4:  ld a,217
+        sub c
+        cp 212
+        jr nc,m2ph5
+        set 3,e                 ; B's second: 217 - v
+m2ph5:  ld a,c
+        sub 4
+        ld (M2V_LINE),a
+        ld a,215
+        sub c
+        ld d,a
+        ld a,c
+        sub 34
+        ld c,a
+        call m2_opf
+        pop bc
+        djnz m2ph2
+        ld a,1
+        ld (M2V_N),a
+        jr m2ph1
+m2_opf:                         ; an opening's pass (m2_shf's C, D, E): C's lines into D's in vo_phase's order (A's
+        push de                 ; second, B's first, A's first, B's second), then the sprites'
+        push bc
+        call m2_lset
+        pop bc
+        pop de
+        ld a,c
+        add a,2
+        bit 1,e
+        call nz,m2_oln
+        ld a,d
+        bit 2,e
+        call nz,m2_oln
+        ld a,c
+        bit 0,e
+        call nz,m2_oln
+        ld a,d
+        add a,2
+        bit 3,e
+        call nz,m2_oln
+        push de
+        push bc
+        call m2_wset
+        pop bc
+        pop de
+        jp m2_walk
 
 m2_rows:                        ; A = 0 (the end: its $30 with the first rows) or 3 (a new life): the closing's 61
         ld (M2V_CLM),a          ; frames (v9b_lclose's vcl4-vcl6): the top's even rows from 0 and the bottom's odd from
@@ -1749,48 +2027,47 @@ m2ro5:  ld hl,M2X_FRAME
         ld a,(M2V_CLK)          ; (m2dth) the pen black from the first rows' frame (in its blank)
         or a
         call z,m2_kblk
-        ld a,(M2V_CLK)
+        ld a,(M2V_CLK)          ; (m2shl) the frame's lines in two groups (m2_shf): A the top's two, B the bottom's
         cp 30
         jr c,m2roa
         jr z,m2roc
         cp 60
         jr z,m2rol
-        sub 31
-        add a,a
+        sub 31                  ; rows c + 1, c + 3, 238 - c, 236 - c (c = 4 (k - 31)): A the window's lines c - 27 and
+        add a,a                 ; c - 25 (none above row 28), B 208 - c and 210 - c; bit 6, the merge: the lines between
+        add a,a                 ; each group's two closed in the first phase
+        ld c,a
+        sub 27
+        ld b,a
+        ld l,208
+        ld h,4Ch
+        jr m2rog
+m2roa:  add a,a                 ; rows c, c + 2, 239 - c, 237 - c (c = 4 k): A c - 28 and c - 26, B 209 - c and 211 - c
         add a,a
         ld c,a
-        inc a
-        call m2_shr
-        ld a,c
-        add a,3
-        call m2_shr
-        ld a,238
+        sub 28
+        ld b,a
+        ld l,209
+        ld h,0Ch
+m2rog:  ld a,c
+        cp 28
+        jr c,m2roh
+        ld a,h
+        or 3
+        ld h,a
+m2roh:  ld e,h
+        ld a,l
         sub c
-        call m2_shr
-        ld a,236
-        sub c
+        ld d,a
+        ld c,b
         jr m2roe
-m2roa:  add a,a
-        add a,a
-        ld c,a
-        call m2_shr
-        ld a,c
-        add a,2
-        call m2_shr
-        ld a,239
-        sub c
-        call m2_shr
-        ld a,237
-        sub c
-        jr m2roe
-m2roc:  ld a,119
-        call m2_shr
-        ld a,120
-        jr m2roe
-m2rol:  ld a,117
-        call m2_shr
-        ld a,122
-m2roe:  call m2_shr
+m2roc:  ld c,91                 ; rows 119 and 120
+        ld d,92
+        jr m2rom
+m2rol:  ld c,89                 ; rows 117 and 122
+        ld d,94
+m2rom:  ld e,05h
+m2roe:  call m2_shf
         ld a,(M2V_CLK)          ; the end: its $30 with the first rows
         ld c,a
         ld a,(M2V_CLM)
@@ -2035,14 +2312,12 @@ m2s1:   ld c,2
         call m2f
         ld a,(V9_VBL)
         ld (M2V_T),a
-        ld c,91
-        ld hl,M2X_PHASE
-        call m2f
+        ld c,91                 ; (m2shl) map 2's twin of vo_phase
+        call m2_phase
         ld hl,M2X_FRAME
         call m2f
         ld c,90
-        ld hl,M2X_PHASE
-        call m2f
+        call m2_phase
         call m2_chv             ; (m2dth2) the VI's stamp, before a new life's cells out of the cache (2-3.5 ms)
         ld a,(M2V_LIFE)
         or a

@@ -2510,7 +2510,7 @@ vbi4:   ld c,a
 ; --- (m2r2, 2026-12-13) map 2's shutters (msx/v9k/v9text.asm, FAR34): FAR30's entries they call through fx_far, at a
 ; fixed place (msx/v9k/v9ram.inc M2X_AT), each one's argument in C (fx_far takes A and spends B). Map 1's shutters above
 ; are as before, byte for byte (vcm_mr is a label); nothing here runs on map 1.
-        if (vo_t != M2V_T) | (vo_pal != M2V_PAL) | (vo_y != M2V_Y) | (vo_t0 != M2V_T0) | (vo_fx != M2V_CMP) | (vo_r != M2V_CMP+7) | (vo_ns != M2V_NS) | (vo_cd != M2V_CD) | (vcl_m != M2V_CLM) | (vcl_k != M2V_CLK) | (vo_life != M2V_LIFE) | (V9_CRDY != M2V_CRDY) | (VS_CUNST != CU_NST)
+        if (vo_t != M2V_T) | (vo_pal != M2V_PAL) | (vo_y != M2V_Y) | (vo_t0 != M2V_T0) | (vo_fx != M2V_CMP) | (vo_r != M2V_CMP+7) | (vo_ns != M2V_NS) | (vo_cd != M2V_CD) | (vcl_m != M2V_CLM) | (vcl_k != M2V_CLK) | (vo_life != M2V_LIFE) | (V9_CRDY != M2V_CRDY) | (VS_CUNST != CU_NST) | (vo_line != M2V_LINE) | (vo_n != M2V_N) | (vo_left != M2V_LEFT)
         error "msx/v9k/v9boot.asm: msx/v9k/v9ram.inc's M2V (m2r2) is not FAR30's shutter variables"
         endif
         if (VO_C != 256) | (VO_D != 512) | (VO_DPAT != 2048) | (VO_SPL != COLQ) | (VO_RDY != v9_ready) | (VO_G != 62)
