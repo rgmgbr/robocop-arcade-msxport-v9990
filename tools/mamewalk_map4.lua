@@ -22,6 +22,7 @@
 --            struggle), then by the left one's; the left vehicle destroyed first, then the right one
 --   crowd    as quiet to the boss and 300 ticks there; then both vehicles' energy poked to 1 and each destroyed by a
 --            jump's shots, nobody else aimed at: the map's end with whoever is still alive
+--   slab     the first junk slab ($12) woken and met on the deck: his punch whenever it is within his fist
 --   die_street, die_high, die_press, die_boss, die_time
 --            the pilot keeps his energy (MAMEWALK's energy poke off) to the place, then leaves him 1 point (die_time:
 --            the clock 0:01; die_press: under a press's way down) and stands still till he dies; a continue by
@@ -286,6 +287,29 @@ function LEG.held(x, n, limit) local since return function(s, t)
   if math.abs(s.x - x) > 1 then return s.x < x and "R" or "L" end
   return "-"
 end end
+-- the first slab ($12): woken (96 px), then he stands at x, faces it and punches whenever it is within his fist
+-- ($FFB3C6 bit 2); n ticks
+function LEG.slab(x, n) local awake, there, close_t = false, false, nil return function(s, t)
+  if s.tick - leg_t > n then return nil end
+  if s.state ~= 0 then return "-" end
+  local o
+  for _, q in ipairs(s.objs) do
+    if q.type == 0x12 and (q.hit & 0x0b) ~= 0 and (not o or math.abs(q.x - s.x) < math.abs(o.x - s.x)) then o = q end
+  end
+  if not o then return awake and "-" or "R" end
+  awake = true
+  if not there and math.abs(s.x - x) > 2 then return s.x < x and "R" or "L" end
+  there = true
+  if close_t and t - close_t < 3 then return "A" end
+  local right = o.x > s.x
+  if (s.aim < 4) ~= right then return right and "R" or "L" end
+  if (s.hits & 4) ~= 0 and (not close_t or t - close_t >= 8) then
+    close_t = t
+    note("a punch at tick %d, the slab (%d, %d), he (%d, %d)", s.tick, o.x, o.y, s.x, s.y)
+    return "A"
+  end
+  return "-"
+end end
 -- a death: the place reached, the energy left at 1 (or what = "time": the clock at 0:01), then he stands
 local keep = mode:find("^die") ~= nil
 local ENERGY, CLOCK = 0xffb242, 0xff8fb6
@@ -325,6 +349,7 @@ local WALKS = {
   claw = function() return {
     LEG.to_boss("shoot"), LEG.held(1930, tonumber(os.getenv("MAMEWALK_M4HOLD") or "150"), 1200), LEG.held(1870, 20, 1500),
     LEG.fight({2, 1})} end,
+  slab = function() return {LEG.to(538, "punch"), LEG.slab(526, 330), LEG.finish()} end,
   die_street = function() return {LEG.to(1250, "punch"), LEG.die(), LEG.finish()} end,
   die_high = function() return {LEG.to(1470, "punch"), LEG.lift("U"), LEG.stand(20), LEG.leap(1400, 1476), LEG.die(), LEG.finish()} end,
   die_press = function() return {LEG.to(752, "shoot"), LEG.die("chase"), LEG.finish()} end,

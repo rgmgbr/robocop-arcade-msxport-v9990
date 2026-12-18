@@ -908,6 +908,14 @@ record whenever the inputs, state or frames shown change).
   (`tools/ground.py`, build/conv/stage1_ground.png): the street, $81 from y 480 down, and one
   ledge, $82, at y 384-399 from x 1408 to 1535 (where the type $01 v4 records stand, y 383); no
   gunman stands over it, so all of them fall to the street, and the bullets pass the ledge.
+- **The belts: ground cells $8C and $8D** (JY1, 2026-12-18; REA, and MAME with tools/v9k/jy1/jybelt.py). $8C carries to
+  the right, $8D to the left:
+  - RoboCop: at the end of `player_move_by` ($18308) his ground byte $FFB255, if negative, picks a signed byte of $18374
+    by its low nibble: $8C +1, $8D -1 px to his x, a tick. Standing he moves 1 px, walking with the belt 3, against it 1. In
+    state 0 only (in the air his move is another routine; knocked back, $FFB255 is 9). Past the last cell the byte stays
+    until no probe finds ground: 13 px more, and he falls off the end (run j4p);
+  - an object with gravity that lands on the cell (`obj_after` $788C-$789E): x +2 or -2 px a tick, the grenades too;
+  - the cells: map 4's conveyor, y 704, x 512-735, and map 5's, y 416, x 1056-1439; $8D is in no map.
 - **Death scripts** (`obj_step6` $4DAA): a killed object (+$16 set) follows pairs (pose +$12,
   ticks) from its type's table at $4FB8; $FF removes it, a pose $Fx spawns an explosion
   ($53D2). On the last pose's last ticks +$30 is set (2, then 3) and obj_draw sets MXC06's
@@ -1235,9 +1243,9 @@ port use Easy). The port's side: docs/FULL_PORT_PLAN.md, section 8.
   256; $25, $27, $28, $2A, $2C, $2D 3,840 (never removed in practice).
 - **Armour** (`obj_step3` $4B36-$4B4C, REA, with the data at $4B74): types $11, $12, $13, $17, $18,
   $1A, $20 and $21 take damage from weapon 3 only among the shots; a weapon 0 or 1 shot is spent on
-  them. His punch damages them, 4 a punch (MAME: map 3's clamp 28 to 0, map 2's bar 8 to 4 to 0). The
-  damage by weapon (`weapon_damage` $4B70): 1, 1, 4, 12. The shots of weapons 2 and 3 are not spent:
-  each hits an object once (+$2A keeps the shot's index).
+  them. His punch damages them, 4 a punch (MAME: map 3's clamp 28 to 0, map 2's bar 8 to 4 to 0), all
+  but the slab $12 (JY1: its own entry below). The damage by weapon (`weapon_damage` $4B70): 1, 1, 4, 12.
+  The shots of weapons 2 and 3 are not spent: each hits an object once (+$2A keeps the shot's index).
 - **One facing in the arcade.** Every type's frames are stored once; +$14 mirrors a whole frame
   against each piece's own flip bit (obj_draw, obj_draw_at). Each left picture is the exact mirror of
   the right one about the object's x (pixel p to 1 - p): checked on all 35 types with frame sets, the
@@ -1622,7 +1630,10 @@ spawned just before her, under one trigger (obj_spawn, REA).
   - inactive until |x - his x| <= 96; then its direction toward him fixed, +$29 1, +$27 |= $0B; x 1.25
     px a tick and vy + 0.15625 px a tick each tick; falling, the ground probe at its next place: on a
     solid cell in a new, lower 8-px row it bounces (vy -2.25, sound $26); with +$31 bit 1 it hops (vy
-    -2.25) the way of bit 2;
+    -2.25, $26; $1D88E) the way of bit 2;
+  - +$31 bit 1 has two writers (JY1, REA): its own touch (`obj_step5` $5762) and **his punch** (`obj_step4`, its case for
+    type $12): the spark, $0B, bit 2 the side away from him ($55AA) and no damage, so a punch never breaks a slab and pays
+    nothing. MAME (run j4p, tick 235): falling at 4.78 px a tick, then rising at 2.09, the score the same. Only weapon 3 breaks it;
   - never mirrored; armoured; touch: RoboCop -10, knock-back 32; box (0, -8, 24, 8); killed, an
     explosion, 600 points; one 48 x 14 frame (553 px, cells $3F8-$3FA, palette 11);
   - MAME (map 4): three fall from the junk pile and bounce toward RoboCop, up to 3 in view.
@@ -1690,8 +1701,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
   and |camera y + 128 - y| < 200, from `lift_frames` ($196BE) by its flags' bit 0: map 4's platform
   ($4CC, $4CD; palette 1; 32 x 15) or maps 6-7's cage ($4C4/$4C5 and $4C8/$4C9, two cells tall, at the
   bottom, $4C2 and $4C3 at dy 64; palette 14; 32 x 80, its posts 2-px uniform columns), into the list
-  $FFB61E, copied before RoboCop's: in front of him. MAME: map 4 snapshot 0160, RoboCop riding the
-  platform.
+  $FFB61E, copied before RoboCop's: behind him, a later entry is on top (corrected 2026-12-18, JY1: RoboCop in front of map
+  4's platform in all 41 of MAME's snapshots where they overlap, tools/v9k/jy1/jydepth.py).
   Map 4's platform's record (`lift_platform` $196C6, REA, F7b; V): no tall cell, palette word 1000h, $4CC at dx 0
   and $4CD at dx -16, both dy 0, so the cells lie from x - 15 and x + 1, from y - 15 (y the lift's floor); row 0 of
   both cells is empty: 15 rows with pixels, a handrail (rows 1-2) on posts (rows 3-7, hollow between them) over the
@@ -2059,9 +2070,9 @@ exactly 0 ($03, $04) both knocks him back and bounces.
   away facing RoboCop; a hit changes nothing but his energy and a 2-tick flash.
 - $0C: its turning line is x0 - 72 = 1544 and it rocks between about 1445 and 1546 (a swing of 107
   ticks without a flip; four flip chances a gun cycle, the coin $FF8008 bit 0); a shell at its 97th
-  tick and every 81; the voice $4D at its ages 48, 112, 240 (vehicle_voice $3494, also types $16 and
-  $22); hit at the window only (a straight shot from the ground passes 3 px under it; a jump shot or
-  weapon 1's rising shot hits); its touch costs it 1 too; the whole van flashes; no death script: at
+  tick and every 81; the voice $4D at its ages 48, 112, 240 (vehicle_voice $3494, also type $16; type
+  $22's ages are 80, 144 and 272: JY1, REA $3594 and MAME); hit at the window only (a straight shot
+  from the ground passes 3 px under it; a jump shot or weapon 1's rising shot hits); its touch costs it 1 too; the whole van flashes; no death script: at
   0 it pays 1,000, and from the next tick is neither hit nor touched; it stops at x 1439 with $19
   and $1A in one tick, the door opens 8 ticks later, a passenger comes 40 ticks after the stop and
   every 33. A passenger (obj_run_b) walks right 16 ticks at 2 px a tick 24 px above the street (not
@@ -2105,8 +2116,10 @@ its maker's), palette 4, list 4 (the front), sound $25.
   - (Settled 2026-11-13, "Map 2's truth": the hostage is in front of her taker because task_05
     walks the table forwards and a later sprite entry is on top; the van's 1,000 points are paid by
     obj_damage at energy 0.)
-  - The junk slab's hop flag (+$31 bit 1) is written by a hit or a touch.
-  - $1B's frames 1-8 are the rollers at the ends of map 4's conveyor deck.
+  - (Settled 2026-12-18, JY1: the junk slab's hop flag, +$31 bit 1, is written by his punch and by its own touch, not by his
+    shots; $12 above.)
+  - $1B's frames 1-8 are the rollers at the ends of map 4's conveyor deck (JY1: they are; the deck carries whoever stands on
+    it, "The belts" above).
   - $1C's bomb rises about 75 px in 28 ticks, falls for about 22, and lands about 70 px away on flat
     ground (computed from its speeds).
   - $1F keeps aiming and firing out of view (it has no view test); proj_spawn drops a shell whose
@@ -2119,7 +2132,9 @@ its maker's), palette 4, list 4 (the front), sound $25.
     $A3EC-$A454 (not read); the ball swings past the horizontal (its y range in MAME).
   - $3D ($1DC04) is the name entry's tune; FUN_9D76's palettes serve a scene outside the maps' play.
   - $27 is Dick Jones, the kidnapper of the OMNI president ($28).
-  - A $22 group's destruction scores 3,500 (2,000 + 2 x 300 + 2 x 400 + 100).
+  - (Settled 2026-12-18, JY1: a $22 group's destruction scores 3,400: 2,000 at its energy 0 and, a tick later, 300 for each
+    rider still there and 800 for the two claws, unless he has had these at an escape; the arm pays nothing. MAME: j4x, ticks
+    1500-1501 and 1995-1996.)
   - ED-209's type-5 shells look like the turrets' red streaks ($38992), not growing fireballs (the
     ledger's ED-209 entry contradicted: to recheck on an ED-209 capture).
   - (Settled 2026-11-13: the Difficulty table, "Shared tables and rules" above.)
