@@ -1499,10 +1499,8 @@ gfu0:   ld a,(hl)
         dec (hl)
         or 1
         ret
-gfu2:   ld a,(sp_idx)           ; (its index + 1)
-        ld (hl),a
-        xor a
-        ret
+gfu2:   jp g_apf                ; (its index + 1; m2apt: on map 2 its camera stamp too, g_apf at FAR24's end)
+        ds 3,0                  ; (m2apt) gfu2's old bytes: g_join at its place
 g_join: ld a,(sp_q)             ; (room in the street's queue)
         cp SP_WAIT
         ret nc
@@ -1528,8 +1526,8 @@ gj2:    inc hl
         dec b
         ld c,a
         ld hl,sp_q
-        call sq_push            ; (msx/enemies.asm: at its end, with the camera of the moment)
-        jr g_join
+        call g_jpush            ; (msx/enemies.asm sq_push: at its end, with the camera of the moment; m2apt: on map 2
+        jr g_join               ; the camera its record came into view with, g_jpush at FAR24's end)
 
         if CR2W
 ; --- (CR2, 2026-12-12; lab builds only: tools/mkrom.py CR2W, CR2N; docs/V9990_PLAN.md, CR2) map 1's street backlog at
@@ -3113,6 +3111,7 @@ gbk2:   inc hl                  ; DE -> a place apart; HL -> the queue's head in
         ld a,(hl)
         dec a                   ; its newest: (head + SP_WAIT - 1) mod SP_WAIT, the queue full
         and SP_WAIT-1
+        ld c,a                  ; (m2apt) C = its entry
         inc hl
         add a,l
         ld l,a
@@ -3124,6 +3123,18 @@ gbk2:   inc hl                  ; DE -> a place apart; HL -> the queue's head in
         jr nc,gbk_old
         inc a                   ; apart, as v9g_full keeps them (its index + 1)
         ld (de),a
+        ex de,hl                ; (m2apt) and its entry's camera stamp kept with it (SP_APC), for g_join: v9g_bike's
+        call g_apc              ; bike takes its entry
+        ex de,hl
+        ld a,c
+        add a,a
+        add a,sp_qc&255         ; (spc_of's place for the street's queue: sp_qc + 2 x its entry)
+        ld l,a
+        adc a,sp_qc/256
+        sub l
+        ld h,a
+        ldi
+        ldi
         ld hl,sp_q
         dec (hl)
         jp v9g_bike             ; the bike at the head, the others behind it (CY)
@@ -3147,3 +3158,57 @@ gbk_old:                        ; (msx/bike.asm x_sq_head's rule, as it was ther
         inc hl
         ld (hl),d
         ret
+
+; --- (m2apt) map 2's street records apart keep the camera their records came into view with (their first stamp). A record
+; read with the street's queue full waits apart (v9g_full); the queue's newest walker waits apart while the bike takes its
+; entry (g_bkf). Each joined the queue again with the camera of that moment (g_join's sq_push), so it came that much nearer
+; the view's middle than the arcade's (msx/enemies.asm sp_turn: its place moved by the camera's move since its stamp).
+; m2vt's case: record 58, the bald thrower, read at port camera 832, came at 1024 with the stamp of 994, x - camera 109, in
+; the view's middle, his walk over at once (the arcade's: 271, off the right edge, walking in). Now on map 2 each place
+; apart keeps its record's stamp (SP_APC) and g_join puts it back on the queue entry: it comes from its edge at the
+; arcade's distance, whatever the camera's move. Map 1 (closed as test ROM 44 has it) keeps the camera of the moment.
+g_apf:  ld a,(sp_idx)           ; v9g_full's gfu2: HL -> a free place apart, its index + 1 there (NC Z: it waits apart)
+        ld (hl),a
+        ld a,(st_map)           ; map 2: the camera of its read, its first stamp (msx/enemies.asm spawner: its trigger has
+        cp 2                    ; come into view now)
+        jr nz,gapf1
+        push de
+        ld de,(cam_x)
+        call g_apc
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        pop de
+gapf1:  xor a
+        ret
+g_jpush:                        ; g_join's sq_push: B = its record, C = 0, HL -> sp_q, DE -> its place apart (emptied)
+        ld a,(st_map)
+        cp 2
+        jp nz,sq_push           ; (map 1: the camera of the moment, as before)
+        push de
+        call sq_push            ; HL -> its entry's camera word's high byte
+        ex (sp),hl
+        call g_apc              ; HL -> its place's stamp
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        pop hl
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        ret
+g_apc:  ld a,l                  ; HL -> a place apart (sp_ap + p): HL -> its stamp's word (SP_APC + 2p)
+        sub sp_ap&255
+        add a,a
+        add a,SP_APC&255
+        ld l,a
+        adc a,SP_APC/256
+        sub l
+        ld h,a
+        ret
+        if ((sp_ap&255)+SP_APN > 256) | (2*SP_APN > SP_APCN)
+        error "msx/v9k/v9gate.asm: sp_ap's places cross a page, or SP_APC's room is too small for them"
+        endif
+        if $ > 0C000h
+        error "msx/v9k/v9gate.asm: FAR24 passes C000h (m2apt's g_apf, g_jpush, g_apc)"
+        endif

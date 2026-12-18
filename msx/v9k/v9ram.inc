@@ -134,6 +134,13 @@ HSAT:      equ 1D60h            ; (K3e) 4 x 2 x V9_NBLK: the HUD's part of the t
 HLINE:     equ 3F00h            ; (K3e) 212: the HUD's line counts
 ; (K4f) the crowd gate (msx/v9k/v9gate.asm): its bytes from G_V9 (msx/equ.inc: g_tick, g_on first), after HLINE and below
 ; V9_MARK (3FF0h, msx/v9k/v9boot.asm), cleared at power-on; its work lines in the 128 bytes after HYS (msx/v9k/v9ovf.asm)
+; (m2apt) the street's records waiting apart (msx/equ.inc sp_ap, SP_APN places): on map 2 each place's camera stamp, the
+; camera when its record came into view (msx/v9k/v9gate.asm g_apf: read with the queue full; gbk2: its queue entry's
+; stamp, the bike's rule), put back on its queue entry when it joins (g_jpush), so that it comes from its edge as the
+; arcade's, not inside the view. In page 0's free room left by hc_rm (msx/v9k/v9ovf.asm checks its place), written before
+; it is read (a place's stamp with its index).
+SP_APC:    equ 1710h            ; SP_APN words (at most SP_APCN bytes)
+SP_APCN:   equ 20
 g_rtk:     equ G_V9+2           ; the tick of the refusals in g_ref
 g_ref:     equ G_V9+3           ; bit q: queue q's head refused in that tick
 g_wt:      equ G_V9+4           ; 3 words: the ticks each queue's head has waited so far
