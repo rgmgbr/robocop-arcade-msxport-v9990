@@ -245,6 +245,29 @@ ex_first:                       ; an explosion's first picture, for a tick (expl
         ld a,1
         ld (en_frame),a
         ld (en_anim),a
+        if V9K                  ; (jy5) only the first one starts here (the next: msx/bike2.asm x_ex7): its place, the base
+        ld hl,(en_fire)         ; less 16 (below); on map 4 it is the table's (msx/ram2.asm x_exs4, at the arcade's
+        ld de,-16               ; place, 8 lower) and the slot itself is drawn no more (en_hid, the motorcycle's own, as
+        add hl,de               ; its tick left it: 1)
+        ld (en_y),hl
+        ld hl,(en_svx)
+        ld e,16
+        ld d,0
+        add hl,de
+        ld (en_x),hl
+        xor a
+        ld (en_xf),a
+        ld (en_yf),a
+        ld a,(st_map)
+        cp 4
+        ret nz
+        ld de,(en_y)
+        ex de,hl
+        ld bc,8
+        add hl,bc
+        ex de,hl
+        jp ex_spawn
+        else
         ld a,(en_act)           ; its place: the base and its offsets
         add a,a
         add a,a
@@ -276,6 +299,7 @@ ex_at:                          ; (the arcade's places less 8: the 2/3 explosion
         dw -16, -20
         dw 8, -12
         dw 0, 0                 ; (a crate's: msx/weapons.asm x_ex_spawn)
+        endif
 
 x_ex_ai:                        ; an explosion's tick (obj_0e $546C: its pictures 2-6 two ticks each,
         if V9K                  ; durations at $54B2; the first only on its first tick)

@@ -350,8 +350,40 @@ x_ty_ai:                        ; (x_ai3's end) its tick
         error "msx/far6.asm x_ty_ai: ty_idx's 64 bytes cross a page, or TR_TICK moved"
         endif
 
+        if V9K
+td_boom:                        ; (jy5; x_ty_death, the script's first step: the kill's own tick) map 4's trooper $08 and slab
+        ld a,(st_map)           ; $12: the explosion their script starts with ($5098 F2; MAME j4h 1412, j4s 1796) in the
+        cp 4                    ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
+        ret nz                  ; 2 ticks after: td_08). en_svf bit 7: msx/far10.asm o8_dead asks no other. DE kept
+        ld a,(en_type)
+        ld hl,-12
+        cp 008h
+        jr z,tdb1
+        ld hl,8
+        cp 012h
+        ret nz
+tdb1:   push de
+        ld de,(en_y)
+        add hl,de
+        ex de,hl
+        ld hl,(en_x)
+        call ex_spawn
+        ld a,1
+        ld (en_hid),a
+        ld hl,en_svf
+        set 7,(hl)
+        ld a,025h
+        call sfx
+        pop de
+        ret
+        endif
 x_ty_death:                     ; (en_death, DE = its step x 2) HL -> its death script (here: en_death reads it
-        push de                 ; at once), DE kept
+        if V9K                  ; at once), DE kept
+        ld a,d
+        or e
+        call z,td_boom
+        endif
+        push de
         ld de,TR_DEATH
         call tr_word
         pop de
@@ -2098,7 +2130,11 @@ sp_12:                          ; (its spawn) action FFh: the street's queue pla
         ld (en_act),a           ; first tick puts 0 back
         ret
 td_08:                          ; (F7g) $08's and $12's: hidden by their tick while the explosion shows, then gone
+        if V9K                  ; (jy5) ($5098 F2,1: gone 2 ticks after the kill's, MAME j4h 1412-1414)
+        db 1,1, 0FFh,0FFh
+        else
         db 1,2, 0FFh,0FFh
+        endif
 
 ; --- type $01's walls and crates (b4e, T1-07; MAP2_TRUTH.md 2.3 and 4.3, REA obj_after $76AE, obj_ground_walk
 ; $65CC): in maps 2-7 a walker meeting a wall jumps it (a crate or a drum always; another wall when there is no

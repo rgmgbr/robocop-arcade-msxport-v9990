@@ -74,6 +74,11 @@ lfi1:
 ; --- the tick (task_1B, before RoboCop's: task_1A): each lift's call-down, checkpoints, ride and
 ; clamps, its call-down move
 x_lift_tick:
+        if V9K
+        ld a,(st_map)
+        cp 4
+        call z,ex4_step
+        endif
         ld a,(ar_joy)           ; (F7h4) map 4's arrest drives his joystick (msx/far12.asm; task_09 clears the
         or a                    ; inputs while the end runs, end4_arrest $C828 writes $FF8DD0): read_input's
         jr z,lt_go              ; values replaced before his tick, no new press
@@ -104,6 +109,33 @@ lft1:
         djnz lft1
         pop ix
         ret
+
+        if V9K
+ex4_step:                       ; (jy5) map 4's explosions (msx/ram.inc EX4, made by msx/ram2.asm x_exs4) a tick on, at the
+        ld hl,EX4               ; tick's start: before whoever makes one in it, so that picture 1 stands in its first tick
+        ld de,EX4_L-1           ; alone, then 2 to 6 two ticks each, gone at + 11 (obj_0e $546C, its ticks at $54B2; MAME)
+        ld b,EX4_N
+exq1:   ld a,(hl)
+        inc hl
+        or a
+        jr z,exq3
+        dec (hl)
+        jr nz,exq3
+        ld (hl),2
+        dec hl
+        inc (hl)
+        ld a,(hl)
+        cp 7
+        jr c,exq2
+        ld (hl),0
+exq2:   inc hl
+exq3:   add hl,de
+        djnz exq1
+        ret
+        if EX4_T-1
+        error "msx/lift_far.asm ex4_step: EX4_T is not 1"
+        endif
+        endif
 
 lf_dx:                          ; HL = |RoboCop's x - the lift's x|
         ld hl,(rx)
