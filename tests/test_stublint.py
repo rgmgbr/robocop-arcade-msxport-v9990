@@ -115,7 +115,8 @@ class StubLint(unittest.TestCase):
         (build / "conv").mkdir(parents=True, exist_ok=True)
         (build / "rom" / "mapset.inc").write_text(
             "ms_b27:     db SPR_BANK, BM27_BANK, GN27_BANK, FL27_BANK, FL28_BANK, BK27_BANK\n")
-        (build / "conv" / "sfx_tab.inc").write_text("        db SM7_BANK-SFX_BANK+0,0,0A0h,36,17,64,2,15\n")
+        for d, name in (("conv", "sfx_tab.inc"), ("rom", "sfx_tabv.inc")):     # (the probe's table, the game's)
+            (build / d / name).write_text("        db SM7_BANK-SFX_BANK+0,0,0A0h,36,17,64,2,15\n")
         self.assertEqual(lint(ROOT / "msx", build=build), ([], [], []))
         (build / "rom" / "mapset.inc").write_text(
             "ms_b27:     db SPR_BANK, BM27_BANK, GN27_BANK, FL27_BANK, FL28_BANK, BK27_BANK\n"

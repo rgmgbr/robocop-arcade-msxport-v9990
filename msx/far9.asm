@@ -782,7 +782,11 @@ gb_top:
         jr gb_mid
 gb1:
         set 0,(ix+S_F)
+        if V9K
+        ld a,02h                ; (bn2) $0F, at his guns' level (tools/v9k/bn2/mkbnsfx.py: $02's row)
+        else
         ld a,0Fh
+        endif
         call sfx
 gb_mid:
         ld hl,bn_btk
