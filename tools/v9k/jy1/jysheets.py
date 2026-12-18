@@ -133,9 +133,11 @@ def main(argv):
             x, y = q["x"] - q["cx"], q["y"] - q["cy"] - 8
             pics.append((f"{run} t {t}", snap(run, t).crop((x - 48, y - 88, x + 48, y + 8)).resize((192, 192), 0)))
     grid(pics, out / "2_robocop_held.png", 8)
-    # the shots: weapon 3's (j4s), a flight for each aim, and the sniper's fireball (j4s, j4n), tick by tick
+    # the shots: weapon 3's in its five aims (j4w: up twice, up-right, up-left, left; j4s: right and the others), and the
+    # sniper's fireball (j4s, j4n), tick by tick
     pics = []
-    for name, who, t0, t1 in (("j4s", "h", 1405, 1570), ("j4s", "p2", 1284, 1296), ("j4s", "p12", 1316, 1329), ("j4n", "p1", 614, 623)):
+    for name, who, t0, t1 in (("j4w", "h", 709, 860), ("j4s", "h", 1405, 1570), ("j4s", "p2", 1284, 1296), ("j4s", "p12", 1316, 1329),
+                              ("j4n", "p1", 614, 623)):
         r = J.Run(name)
         start = {}
         for t in range(t0, t1 + 1):

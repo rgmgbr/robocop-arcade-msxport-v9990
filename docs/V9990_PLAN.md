@@ -10367,3 +10367,86 @@ report, the checksums and the picture sheets: build/archive/bnt54/.
   code moves the start of play by 0.1 ms: the first difference is the camera of one drawn picture, at tick 293.
 
 **Left:** the user's test. Nobody has listened to the round yet, and no real V9990 has run it.
+
+## JY1 (2026-12-18): map 4, the junk yard, measured in the arcade, and what the port's rules cut there; no ROM change, no test ROM
+
+Map 4's first step (docs/V9990_MAP4_PLAN.md): the arcade's round 4 in MAME, for the steps that convert its pictures and draw it here, and the
+rules of msx/ compared with it. The reports, the sheets and every script's printed result: build/archive/jy1/ (arcade.md, rules.md,
+sheets/, out/). The captures: W/jy1_runs/mame, 274 MB. The port was not run: what it does is read in the code (main's ea284cb9).
+
+- **tools/mamewalk_map4.lua, tools/v9k/map4.mk:** the pilot and its runs, `make -f Makefile -f tools/v9k/map4.mk v9cap4 v9cap4q v9cap4x
+  V9M4OUT=<folder>`:
+  - j4n the clear walk with the arrest, j4q every enemy alive, j4h the high way, j4s the sniper and weapon 3, j4c held by the claws, j4b the
+    other boss order, j4x the end with the others alive, j4p a slab punched on the conveyor, j4w weapon 3's five aims;
+  - j4d1-j4d5 the deaths, j4go a game over, j4o the opening, j4r the bonus round into round 4, j4e round 4 into round 5.
+- **tools/v9k/jy1/:** the measures. jycom.py reads a run and jyproof.py proves it; one script a question: jymap, jydepth, jyobjs, jycells,
+  jycolours, jybanks, jylines, jyblines, jypress, jyboss, jybelt, jytimes, jysound, jyscreens, jysheets. jyext.lua records the screens'
+  changes frame by frame, passkeys.py replays a run's keys.
+- **tests/test_jy1.py:** the belts' cells and steps, and the sniper's fireball made of weapon 3's cells, from the program's data alone (with a
+  build tree); a byte changed is noticed. The Python tests: 226 OK, 23 skipped for want of a full build in this clone.
+
+**Verified (V):**
+- **V [JY1] the proof:** both layers, the sprite lists and the text drawn by our scripts give MAME's picture back in every pixel of 1,681 of
+  1,886 snapshots over fifteen runs. The others are the black first tick or a HUD character caught while it changed. All 62 spawn records are
+  taken.
+- **V [JY1] the layers:** a front and a back that moves a quarter of it, in x and y, and every sprite in front of both. No cell and no palette
+  entry changes in play. The one write is the arrest's talk box (224 x 112, the window's lines 0-107). 561 front and 217 back patterns of 8 x 8:
+  24,896 bytes raw. 88 colours; one bank of 15 for both layers loses a mean dE of 1.7-3.7 by stretch.
+- **V [JY1] the sprites' colours:** map 2's three banks hold them as on map 2, but for palettes 1 (the lift, the boss's vehicles), 2 (the rollers,
+  the tracks) and 14 (the presses). In the scenery's bank these three lose 3.1-6.5 and the scenery 2.8-4.9.
+- **V [JY1] the cells:** 349 new ones of 16 x 16, 44,672 bytes raw, with the hit flash made at run time as map 2's; 721, 92,288 bytes, with the
+  green ones stored. 856 of 1,176 (cell, palette) pairs are in maps 1 and 2's sets.
+- **V [JY1] the lines** (% of the ticks with a line over 16, counted in pixels; the most on a line):
+
+| Where | The clear walk | Every enemy alive | Who |
+|---|---|---|---|
+| The boss's arena | 48.8 (31) | 86.1 (31); 36 while a vehicle blows up | two vehicles of 112 x 144 with their arms and claws; without them 0 and 1.9 |
+| The pit | 11.3 (22) | 46.4 (22) | two presses in front of him; with their gantry in the front layer 0.3 and 4.9 % of the ticks with a press in view, from 7.7 and 33.0 |
+| The lift | 0 (10) | 29.4 (28) | thugs $01 and $2B, chainsaw men |
+| The rest | 0-2.1 (18) | 1.9-33.6 (23) | the crowd |
+
+- **V [JY1] the arena stands still:** the camera does not move there, and no tick of any run moves both vehicles (1 px, every second tick or every
+  tick, at most).
+- **V [JY1] the depth:** he is in front of the lift, the magnets, the vehicles, the arms and both claws, and behind the presses, the slabs, the
+  explosions and the bullets (MAME's own pixels).
+- **V [JY1] the time:** 28.5 ticks a second, 2 late passes in 4,446 ticks; with every enemy alive 21.3-25.7 for some 5 s. The boss point at tick
+  1465, the vehicles at 1528, the last one gone at 4023, STAGE CLEAR at 4077, the arresting man at 4236, the end at 4446 (156.0 s).
+- **V [JY1] a death keeps the world:** after the continue he stands where he fell, and every enemy, grenade and machine goes on from its place.
+- **V [JY1] two sounds do not exist here:** $26 (a slab's bounce) and $0E (the claws' grip). Their captures are in build/mame/sfx.
+- **V [JY1] two rules were never ported** (docs/ARCADE_ANALYSIS.md, "The belts" and $12):
+  - the conveyor (ground cell $8C) carries RoboCop 1 px a tick to the right and the enemies 2; here it is a floor. Map 5 has one too;
+  - his punch knocks a slab away from him, with no damage and no points; here it breaks it, for 600.
+- **V [JY1] the port's caps on map 4:** one enemy on the street and one up high at a time. The arcade has more than two at once in 57 % of the
+  clear walk's ticks and 78 % with everyone alive, 12 and 16 at most. At the boss point the port drops whoever waits or is out of the view. It
+  draws two explosions at most; the arcade has seven.
+- **V [JY1] faults in the rules as written,** in the MSX2 edition too (far12, boss4, press and pground_far are its files, byte for byte):
+  - the arrest's clock (msx/far12.asm AR_*) counts VBLs where the arcade counts ticks of two: STAGE CLEAR 2.65 s instead of 5.54, the jingle
+    cut, the talk at twice the speed;
+  - the vehicles' voice $4D at 48, 112 and 240 instead of 80, 144 and 272 ticks;
+  - the claws' 800 points missing at a vehicle's death (3,400 for a whole group);
+  - his shots of weapons 0 and 1 pass the presses, which stop them in the arcade.
+- **V [JY1] eleven corrections made for map 2 are behind `st_map` 2 tests** and map 4 does not have them (rules.md section 3).
+
+**Inferred (I):**
+- **I [JY1] the arena:** front and back in one layer (45 colours, dE 1.7) and the bodies in the other. With the upper street's crowd alive the
+  arms must go there too, or the waiting rule holds somebody: without the bodies 72.9 % of its ticks are still over 16.
+- **I [JY1] the round can stay on STAGE CLEAR:** the arresting man waits for the street slot (msx/far12.asm ar_s3). An enemy alive in it when
+  the last vehicle goes, with the keys off, holds the end for as long as he stays. Read, not run; the MSX2 edition has the same code.
+- **I [JY1] the boss set's RAM:** the tile cache's bookkeeping (tc_get) writes there on map 4, as it did into the van's (M2Y's V); its switch is
+  one of the eleven.
+- **I [JY1]** map 4's cells pack to some 16 KB at map 2's rate.
+
+**The old documents.** docs/ARCADE_ANALYSIS.md is corrected in eight places (marked JY1). docs/FULL_PORT_PLAN.md stays as history; it is wrong
+where it puts the claws in front of him (3467, 3502, 3620, 3641) and the lift's platform (356). For analysis/main_68k.sym, when it is next
+written:
+- 4b74: "his punch damages them too", but for $12.
+- 55aa punch_slab: type $12 under his fist: +$31 bit 1, and bit 2 the side away from him; no damage.
+- 18308 player_belt: player_move_by's tail: x += the signed byte of player_belt_steps by $FFB255's low nibble, if $FFB255 is negative.
+- 18374 player_belt_steps: 14 signed bytes: $C +1, $D -1, else 0.
+- 788c obj_belt: obj_after's landing on a cell $8C adds 2 to x, on $8D takes 2.
+
+**For the MSX2 edition, if a 1.0.2 comes:** the arrest's clock, the arresting man's wait, the conveyor, the slab's punch, the vehicles' voice and
+the claws' points.
+
+**Left:** not measured are the touch of a vehicle's body alone (REA has its boxes and cost), the difficulties other than Normal and player 2's
+turn. How many enemies the 16 sprites a line hold back, and for how long, is for the gate's step, by its replay on these runs' object traces.

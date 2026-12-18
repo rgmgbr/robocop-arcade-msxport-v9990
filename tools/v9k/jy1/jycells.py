@@ -154,6 +154,9 @@ def main(argv):
         key = (k[0], k[1])
         allpics.append((key, [(c % n, p, bool(fx), bool(fy), x, y, bool(fl), 0) for c, p, fx, fy, x, y, fl in pc if solid[c % n]]))
     extra = collections.defaultdict(list)
+    whole = collections.defaultdict(set)              # the frames jyobjs.py kept a whole picture of
+    for k, _ in pics:
+        whole[(k[0], k[1])].add(k[2])
     # RoboCop by his parts (the legs, the torso, the flash: his own frame table), as the generator groups them
     frs = MK.robo_frames(prog)
     fcodes = {i: {(c & ~1) + k if tall else c for c, dx, dy, tall in fr["pieces"] for k in ((0, 1) if tall else (0,))} for i, fr in enumerate(frs)}
@@ -177,7 +180,7 @@ def main(argv):
                     new = {(c[0] % n, c[1]) for c in cs if solid[c[0] % n]} - pairs
                     if new:
                         add |= new
-                    if f not in r["frames"]:
+                    if f not in whole[key]:
                         extra[key].append([(c[0] % n, c[1], c[2], c[3], c[4], c[5], c[6], 0) for c in cs if solid[c[0] % n]])
             except Exception as ex:
                 print("no table for", name, repr(ex)[:100])

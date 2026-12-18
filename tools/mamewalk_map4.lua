@@ -23,6 +23,7 @@
 --   crowd    as quiet to the boss and 300 ticks there; then both vehicles' energy poked to 1 and each destroyed by a
 --            jump's shots, nobody else aimed at: the map's end with whoever is still alive
 --   slab     the first junk slab ($12) woken and met on the deck: his punch whenever it is within his fist
+--   rifle    the sniper shot soon, his rifle taken, and a shot of weapon 3 left to its end in each of the five aims
 --   die_street, die_high, die_press, die_boss, die_time
 --            the pilot keeps his energy (MAMEWALK's energy poke off) to the place, then leaves him 1 point (die_time:
 --            the clock 0:01; die_press: under a press's way down) and stands still till he dies; a continue by
@@ -350,6 +351,9 @@ local WALKS = {
     LEG.to_boss("shoot"), LEG.held(1930, tonumber(os.getenv("MAMEWALK_M4HOLD") or "150"), 1200), LEG.held(1870, 20, 1500),
     LEG.fight({2, 1})} end,
   slab = function() return {LEG.to(538, "punch"), LEG.slab(526, 330), LEG.finish()} end,
+  rifle = function() return {
+    LEG.to(1032, "shoot"), LEG.duck(1, 500), LEG.hunt(0x0f, 600), LEG.take(300),
+    LEG.aims({"U", "R", "UR", "L", "UL", "DL"}, 28), LEG.finish()} end,
   die_street = function() return {LEG.to(1250, "punch"), LEG.die(), LEG.finish()} end,
   die_high = function() return {LEG.to(1470, "punch"), LEG.lift("U"), LEG.stand(20), LEG.leap(1400, 1476), LEG.die(), LEG.finish()} end,
   die_press = function() return {LEG.to(752, "shoot"), LEG.die("chase"), LEG.finish()} end,

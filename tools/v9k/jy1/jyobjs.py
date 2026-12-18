@@ -154,8 +154,9 @@ def main(argv):
                     if min(xs) >= 0 and max(xs) <= 240:
                         fc = b["face"] if o[0] == "o" else 0
                         w = b["pal"] if o[0] == "o" else 0
-                        # RoboCop's pictures are keyed by their pieces; an object's by its frame
-                        pk = key + ((frame, w, fc, gun, pc[0][1]) if o[0] == "o" else (tuple(sorted(pc)),) if o == "r" else (0,))
+                        # RoboCop's pictures are keyed by their pieces, an object's by its frame, a solid's by its cells
+                        pk = key + ((frame, w, fc, gun, pc[0][1]) if o[0] == "o" else (tuple(sorted(pc)),) if o == "r"
+                                    else (tuple(sorted(q[:2] for q in pc)),))
                         if pk not in pics or len(pics[pk]) < len(pc):
                             pics[pk] = pc
             for key, n in now.items():

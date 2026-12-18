@@ -21,6 +21,7 @@ MAP4MK_IN := 1
 #     j4c       held by the right vehicle's claw (150 ticks with no press) and the left one's, freed twice, the vehicles
 #               destroyed without their claws;
 #     j4p       the first junk slab met on the conveyor and punched;
+#     j4w       the sniper shot soon, his rifle taken, weapon 3 fired in its five aims, each shot to its end;
 #     j4x       the quiet walk to the boss, 300 ticks there, the vehicles' energy poked to 1 and both destroyed: the
 #               map's end with the others still alive;
 #     j4d1-j4d5 the deaths (the street, the girder, under a press, at the boss, TIME at 0) with a continue: the second
@@ -55,6 +56,7 @@ v9cap4x: images
 	$(call v9m4walk,j4s,sniper,7000,300,energy$(comma)clock)
 	$(call v9m4walk,j4c,claw,9500,380,energy$(comma)clock)
 	$(call v9m4walk,j4p,slab,900,60,energy$(comma)clock)
+	$(call v9m4walk,j4w,rifle,2500,120,energy$(comma)clock)
 	$(call v9m4walk,j4x,crowd,5000,260,energy$(comma)clock)
 	$(call V9M4DEATH,j4d1,die_street,1762,clock)
 	$(call V9M4DEATH,j4d2,die_high,2332,clock)
