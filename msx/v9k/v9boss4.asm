@@ -93,9 +93,10 @@ m7st3:  pop hl
 M7_TMP:    equ 0C8E7h           ; (free RAM: C8E7h-C8FFh)
 M7_Q:      equ 0CB44h           ; (CB44h-CBCFh) the box's commands: 6 x (SX, SY, DX, DY, NX, NY, 0 cleared or 1 a copy), y in the sheet
 M7_CVT:    equ M7_Q+42          ; the covering cells' places on the window: 21 x (x, y)
-M7_ROW:    equ M7_CVT+42        ; (m7_cmp) a body's row: 18 names
+M7_XS:     equ M7_CVT+42        ; the explosions' places: 8 x (0 none, not judged yet, 1 shown, 2 no room: hidden; the picture; its first
+                                ;   entry, their count)
 M7_CB:     equ 0C8E8h           ; a command's 21 bytes: m7_clb's, the box's (m7_box lays what its six share), m7_row's
-        if (M7_ROW+36 > 0CBD0h) | (M7_CB+21 > 0C900h)
+        if (M7_XS+4*EX4_N > 0CBD0h) | (M7_CB+21 > 0C900h)
         error "msx/v9k/v9boss4.asm: past the free RAM"
         endif
 M7_CSN:    equ 255              ; m7_cs: the dying vehicle stands in layer B's fourth quarter
@@ -124,6 +125,7 @@ m7_cam: ld a,(M4_AR)
 m7_ar:  call m7_load            ; (a new life: the scenery's names again)
         jr nz,m7_ar
 m7_ar1: call m7_dec
+        call m7_fld
         call m7_lya
         call m7_lyb
         jp m7_cmp
@@ -322,6 +324,108 @@ m7d_v:  ld a,(ix+GON)           ; IX = a group, DE = its rest: A = 0 not there, 
         inc a
         ret
 
+; --- a hit's flash (GFL, two ticks): m7_fd a vehicle: 0 none, 1 shown, 2 no room for it. Layer A's one gives its arm and its claws to the
+; sprites while it is green, the still one all of itself: only where the last picture's lines have the room, judged once a flash
+m7_fld: ld ix,G0
+        ld hl,m7_fd
+        ld a,(m7_md0)
+        call m7fl1
+        ld ix,G1
+        ld hl,m7_fd+1
+        ld a,(m7_md1)
+m7fl1:  ld c,a
+        or a
+        jr z,m7fl8
+        ld a,(ix+GFL)
+        or a
+        jr z,m7fl8
+        ld a,c
+        cp 3
+        ld a,1
+        jr nc,m7fl9             ; sprites already, or it dies
+        ld a,c
+        dec a
+        jr nz,m7fl2
+        ld a,(r_state)          ; (while he dies layer A's keeps its colours: the picture may stand for the whole GAME OVER, and the
+        cp 6                    ; shutters' black is its bank's)
+        ld a,2
+        jr z,m7fl9
+m7fl2:  ld a,(hl)
+        or a
+        ret nz
+        push hl
+        call m7_flr
+        pop hl
+        ld a,1
+        jr nc,m7fl9
+        inc a
+        jr m7fl9
+m7fl8:  xor a
+m7fl9:  ld (hl),a
+        ret
+m7_flg: push hl                 ; IX = a vehicle: Z: it shows its flash
+        push ix
+        pop hl
+        ld a,l
+        cp G1 & 0FFh
+        ld hl,m7_fd
+        jr nz,m7fg1
+        inc hl
+m7fg1:  ld a,(hl)
+        pop hl
+        cp 1
+        ret
+m7_flr: dec c                   ; CY: no room (C = its mode, 1 or 2)
+        jr nz,m7fr5
+        bit 0,(ix+AON)
+        ret z
+        ld a,(ix+AY)            ; its arm: a column for the rod's 80 lines, two for the next 16, where each claw has two, then one
+        sub (M7_CY+95) & 0FFh   ; (AY 519-571: a byte of it)
+        ld e,a
+        ld bc,20*256+16
+        call m7_rom
+        ret c
+        ld a,(ix+C0)
+        or (ix+C0+CL_LEN)
+        rrca
+        ld bc,4*256+15
+        jr nc,m7fr2
+        ld c,11
+m7fr2:  call m7_rom
+        ret c
+        ret nc
+m7fr5:  ld hl,m7_vc0            ; the whole of the still one: 18 rows of 8 lines from line 44
+        ld a,(ix+GX)
+        cp M7_RX0 & 0FFh
+        jr z,m7fr6
+        ld hl,m7_vc1
+m7fr6:  ld e,44
+m7fr7:  ld a,(hl)
+        inc hl
+        or a
+        ret z
+        ld c,a
+        ld b,4
+        call m7_rom
+        jr nc,m7fr7
+        ret
+m7_rom: ld d,LINECNT/256        ; B steps of 4 lines from E on: CY: one holds C sprites or more (the last picture's)
+m7rm1:  ld a,(de)
+        cp c
+        ccf
+        ret c
+        ld a,e
+        add a,4
+        ld e,a
+        djnz m7rm1
+        or a
+        ret
+m7_vc0: db 15,14,15,14,13,14,15,14,14,0         ; 17 less the columns there, 16 lines each
+m7_vc1: db 15,14,16,14,14,15,16,15,14,0
+        if (M7_CY != 420) | (LINECNT & 255)
+        error "msx/v9k/v9boss4.asm: m7_flr's line of the arm"
+        endif
+
 ; --- layer A: the picture of the vehicle m7_mv in the copy not shown, if neither copy holds it; its scroll
 m7_lya: xor a
         ld (m7_as),a
@@ -342,12 +446,8 @@ m7y1:   ld e,a                  ; E = the body's key: bit 0 the facing, 1 the tr
         add a,a
         or e
         ld e,a
-        ld a,(ix+GFL)
-        or a
-        jr z,m7y2
-        ld a,(r_state)          ; (while he dies it keeps its colours: the picture may stand for the whole GAME OVER, and the
-        cp 6                    ; shutters' black is layer A's bank's)
-        jr z,m7y2
+        call m7_flg
+        jr nz,m7y2
         set 2,e
         ld (hl),P4_R13+2        ; layer A in bank 2 with this picture
 m7y2:   ld a,e
@@ -384,9 +484,12 @@ m7y2:   ld a,e
         ld (m7_w+3),a
         ld a,d
         jr nc,m7y4
-m7y25:  ld hl,08080h
+m7y25:  ld hl,08080h            ; a claw past it (they hold him): the arm in the layer, the claws as sprites behind it
         ld (m7_w+2),hl
-        ld a,27
+        ld a,2
+        ld (m7_as),a
+        ld a,d
+        jr m7y4
 m7y3:   ld hl,m7_as             ; the arm, if any, and the claws as sprites
         ld (hl),1
 m7y4:   ld (m7_w+1),a
@@ -430,22 +533,201 @@ m7y10:  ld a,h                  ; HL = layer A's x (mod 512)
         inc h
 m7y11:  ld (M2_NYREG),hl
         ret
-m7y_0:  ld a,0FEh               ; nobody in layer A: a blank band
-        ld (m7_w),a
+m7y_0:  ld a,(AR_BOX)           ; nobody in layer A: a blank band (FEh), or the arrest's talk (FDh)
+        or a
+        ld a,0FEh
+        jr z,m7y00
+        dec a
+m7y00:  ld (m7_w),a
         ld a,(m7_cp)
         call m7_krb
-        ld hl,0
-        jr z,m7y10
+        jr z,m7y01
         ld a,(m7_cp)
         xor 1
         ld (m7_cp),a
         call m7_krb
-        ld hl,0
-        jr z,m7y10
+        jr z,m7y01
         ld a,(m7_cp)
         call m7_clb
+        ld a,(AR_BOX)
+        or a
+        call nz,m7_bxd
+m7y01:  ld a,(AR_BOX)
+        or a
+        call nz,m7_txt4
         ld hl,0
-        jr m7y10
+        jp m7y10
+
+; the arrest's talk (msx/arrest9k.asm's bytes AR_BOX, AR_LN, AR_NC, AR_CU): the black box, 224 x 112 from 4 lines over the window's
+; top, in layer A; the text's row in it, the arcade's tenth. The glyphs (tools/msxtalk.py, pens 15 on 1) go into the sheet where the
+; arms' boxes were, in layer A's pens M7_TKW on M7_TKK: entries of the bank that the scenery without vehicles never shows, made
+; white and black with the box (m7_vbl)
+        include "talk.inc"
+M7_TKW:    equ 11
+M7_TKK:    equ 2
+M7_TKN:    equ M4A_FIRST+32*(M4A_BOX0Y/8)+M4A_BOX0X/8   ; glyph 0's name: 8 a row
+        if (M7_TKN/256 != (M7_TKN+32*((TK_CELLS-1)/8)+7)/256) | (TK_W != 15) | (TK_K != 1) | (TK_CELLS > 40)
+        error "msx/v9k/v9boss4.asm: the talk's glyphs cross 256 names, or their pens moved"
+        endif
+m7_bxd: ld a,(m7_cp)            ; copy (m7_cp), blank: the box's 14 rows of 28 black names, one line up from the picture's first row
+        call m7_krp
+        ld (hl),0FDh
+        ld hl,tk_glyph          ; the glyphs
+        ld c,0
+m7bx1:  push bc
+        ld a,c                  ; line M7_SHA + M4A_BOX0Y + 8 (g / 8), byte 4 (M4A_BOX0X / 8 + g mod 8) of layer A's half
+        and 7
+        add a,a
+        add a,a
+        add a,M4A_BOX0X/2
+        ld e,a
+        ld a,c
+        rrca
+        rrca
+        rrca
+        and 31
+        add a,a
+        add a,a                 ; (8 lines: 1,024 bytes)
+        add a,((M7_SHA+M4A_BOX0Y)*128/256) & 0FFh
+        ld d,a
+        ld b,8
+m7bx2:  push bc
+        ld a,(M7_SHA+M4A_BOX0Y)/512
+        call r0_wadr
+        ld b,4
+m7bx3:  ld a,(hl)
+        inc hl
+        and 088h
+        ld c,a
+        rrca
+        rrca
+        rrca
+        or c
+        or 11h*M7_TKK
+        out (V9_VRAM),a
+        djnz m7bx3
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,m7bx4
+        inc d
+m7bx4:  pop bc
+        djnz m7bx2
+        pop bc
+        inc c
+        ld a,c
+        cp TK_CELLS
+        jr c,m7bx1
+        ld b,14                 ; its names
+        ld c,0
+m7bx5:  push bc
+        ld a,c
+        call m7_bxr
+        call m7_bxw
+        pop bc
+        inc c
+        djnz m7bx5
+        ld a,0FFh
+        ld (m7_tl),a
+        ld a,80h                ; the two pens with this picture
+        ld (m7_r13),a
+        ret
+m7_bxr: ld c,a                  ; the write address of the box's row A (copy (m7_cp)), column 2
+        ld a,(m7_cp)
+        or a
+        ld a,17
+        jr z,m7br1
+        ld a,49
+m7br1:  add a,c
+        and 63
+        ld d,0
+        srl a
+        rr d
+        or 0C0h
+        ld e,d
+        ld d,a
+        ld a,e
+        or 4
+        ld e,a
+        ld a,7
+        jp r0_wadr
+m7_bxw: ld b,28                 ; 28 black names
+        ld de,M7_TKN
+m7bw1:  ld a,e
+        out (V9_VRAM),a
+        ld a,d
+        out (V9_VRAM),a
+        djnz m7bw1
+        ret
+m7_txt4: ld hl,m7_tl            ; the text's row as the rules' bytes say, when they changed (the names' high byte is the same for all its
+        ld de,AR_LN             ; cells: no name is ever half written on the screen)
+        ld b,3
+        ld c,0
+m7tx1:  ld a,(de)
+        cp (hl)
+        jr z,m7tx2
+        ld (hl),a
+        inc c
+m7tx2:  inc hl
+        inc de
+        djnz m7tx1
+        ld a,c
+        or a
+        ret z
+        if (AR_NC != AR_LN+1) | (AR_CU != AR_LN+2)
+        error "msx/v9k/v9boss4.asm: the talk's bytes moved"
+        endif
+        ld a,6                  ; row 10 of the arcade's text: the box's seventh
+        call m7_bxr
+        ld a,(AR_LN)            ; HL = the line's characters, C = its first column in the box
+        ld hl,tk_line1
+        ld c,TK_X1/8-2
+        cp 2
+        jr nz,m7tx3
+        ld hl,tk_line2
+        ld c,TK_X2/8-2
+m7tx3:  ld b,28
+        or a
+        jr nz,m7tx4
+        ld c,28                 ; (no line yet)
+m7tx4:  ld a,(AR_NC)
+        ld e,a                  ; E = the characters left
+        ld d,1                  ; D: the cursor is still to come
+m7tx5:  ld a,c
+        or a
+        jr z,m7tx6
+        dec c                   ; (before the line)
+        xor a
+        jr m7tx8
+m7tx6:  ld a,e
+        or a
+        jr z,m7tx7
+        dec e
+        ld a,(hl)
+        inc hl
+        jr m7tx8
+m7tx7:  ld a,d
+        ld d,0
+        or a
+        jr z,m7tx8
+        ld a,(AR_CU)
+        and 1                   ; (glyph 1)
+m7tx8:  push bc
+        ld c,a                  ; glyph A's name
+        and 7
+        ld b,a
+        ld a,c
+        and 0F8h
+        add a,a
+        add a,a
+        or b
+        add a,M7_TKN & 0FFh
+        out (V9_VRAM),a
+        ld a,M7_TKN/256
+        out (V9_VRAM),a
+        pop bc
+        djnz m7tx5
+        ret
 
 m7_cld: push ix                 ; IY = a claw's offset in the group IX: A = its place from the arm's x (80h: no claw); CY past 16
         pop bc
@@ -1086,11 +1368,11 @@ m7_row: ld (m7_crr),a
         ld a,c
         ld de,20
         call m7_mla
-        ld de,M7_ROW+16
+        ld de,m7_rw+16
         ld a,(m7_cv)
         or a
         jr z,m7x6
-        ld de,M7_ROW
+        ld de,m7_rw
 m7x6:   ld bc,20
         ldir
         pop bc
@@ -1107,18 +1389,18 @@ m7x6:   ld bc,20
         add hl,hl
         add hl,hl
         ld de,V4_ARAN_A+M4A_ROWS0
-        ld bc,M7_ROW
+        ld bc,m7_rw
         ld a,(m7_cv)
         or a
         jr z,m7x7
         ld de,V4_ARAN_A+M4A_ROWS1
-        ld bc,M7_ROW+20
+        ld bc,m7_rw+20
 m7x7:   add hl,de
         ld d,b
         ld e,c
         ld bc,16
         ldir
-        ld hl,M7_ROW            ; its first and last columns that show something
+        ld hl,m7_rw            ; its first and last columns that show something
         ld c,0
 m7x8:   call m7_emp
         jr nz,m7x9
@@ -1131,7 +1413,7 @@ m7x8:   call m7_emp
         ret                     ; (an empty row)
 m7x9:   ld a,c
         ld (m7_cc0),a
-        ld hl,M7_ROW+34
+        ld hl,m7_rw+34
         ld c,17
 m7x10:  call m7_emp
         jr nz,m7x11
@@ -1281,7 +1563,7 @@ m7x21:  ld a,(m7_cc1)
         add a,a
         ld l,a
         ld h,0
-        ld de,M7_ROW
+        ld de,m7_rw
         add hl,de
         call m7_emp
         jr nz,m7x22
@@ -1446,11 +1728,178 @@ m7_snd: call r0_cewait
         ld hl,M7_CB
         jp m7_cmd
 
+; --- the explosions in the fight: drawn here, each one's entries noted (the picture's own m4_l4 then finds their places empty; m7_rob
+; puts the bytes back); m7_xpl, when the list is whole: one with no room for its life is not shown
+m7_txt: ld a,(ED_PH)
+        cp 2
+        ret c
+        ld ix,EX4+(EX4_N-1)*EX4_L
+        ld iy,M7_XS+4*(EX4_N-1)
+        ld b,EX4_N
+m7x41:  push bc
+        ld (iy+3),0
+        ld a,(ix+0)
+        ld c,a
+        dec a
+        cp 6
+        jr c,m7x42
+        xor a                   ; no explosion there
+        ld (iy+0),a
+        ld (iy+1),a
+        jr m7x49
+m7x42:  ld a,c
+        cp (iy+1)
+        ld (iy+1),a
+        jr nc,m7x43
+        ld (iy+0),0             ; (another one in the place)
+m7x43:  ld (ix+0),0
+        ld a,(iy+0)
+        cp 2
+        jr z,m7x49
+        ld a,(nsat)
+        ld (iy+2),a
+        ld a,c                  ; M4_EXPL + (f - 1) x 6
+        dec a
+        add a,a
+        ld c,a
+        add a,a
+        add a,c
+        ld l,a
+        ld h,0
+        ld bc,M4_EXPL
+        add hl,bc
+        ld b,h
+        ld c,l
+        ld l,(ix+EX4_X)
+        ld h,(ix+EX4_X+1)
+        ld e,(ix+EX4_Y)
+        ld d,(ix+EX4_Y+1)
+        push ix
+        push iy
+        call M4_OBJ
+        pop iy
+        pop ix
+        ld a,(nsat)
+        sub (iy+2)
+        ld (iy+3),a
+m7x49:  ld de,-EX4_L
+        add ix,de
+        ld de,-4
+        add iy,de
+        pop bc
+        dec b
+        jp nz,m7x41
+        ret
+m7_xbk: ld hl,M7_XS+1           ; the places' pictures put back
+        ld de,EX4
+        ld b,EX4_N
+m7xb1:  ld a,(hl)
+        or a
+        jr z,m7xb2
+        ld (de),a
+m7xb2:  inc hl
+        inc hl
+        inc hl
+        inc hl
+        ld a,e
+        add a,EX4_L
+        ld e,a
+        djnz m7xb1
+        ret
+m7_xpl: ld ix,EX4               ; the one at the back first
+        ld iy,M7_XS
+        ld b,EX4_N
+m7xp1:  push bc
+        ld a,(iy+3)
+        or a
+        jr z,m7xp9
+        ld l,(ix+EX4_Y)         ; the lines of its life: 47 over its place to 8 under it
+        ld h,(ix+EX4_Y+1)
+        ld de,-M7_CY-47
+        add hl,de
+        ld bc,17*256+17         ; seen before: 16 on a line are too many only when passed
+        ld a,(iy+0)
+        or a
+        jr nz,m7xp3
+        ld c,15                 ; new: in its first picture it may grow by two columns, later by those under its place
+        ld a,(iy+1)
+        dec a
+        jr z,m7xp2
+        ld c,17
+m7xp2:  ld b,15
+m7xp3:  ld e,56/4               ; B = the limit for its last two steps, C = for the others
+m7xp4:  ld a,h
+        or a
+        jr nz,m7xp6             ; (off the window)
+        ld a,l
+        cp 212
+        jr nc,m7xp6
+        push hl
+        ld h,LINECNT/256
+        ld a,(hl)
+        pop hl
+        cp c
+        jr nc,m7xp7
+m7xp6:  push de
+        ld de,4
+        add hl,de
+        pop de
+        ld a,e
+        cp 3
+        jr nz,m7xp5
+        ld c,b
+m7xp5:  dec e
+        jr nz,m7xp4
+        ld (iy+0),1
+        jr m7xp9
+m7xp7:  ld (iy+0),2             ; no room: its entries hidden, off the lines' counts
+        ld a,(iy+3)
+        ld b,a
+        ld l,(iy+2)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+m7xp8:  push bc
+        ld a,(hl)
+        inc a                   ; its first line
+        ld (hl),0E0h
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),010h
+        inc hl
+        ld e,a
+        ld d,LINECNT/256
+        ld b,16
+m7xp81: ld a,e
+        cp 212
+        jr nc,m7xp82
+        ld a,(de)
+        dec a
+        ld (de),a
+m7xp82: inc e
+        djnz m7xp81
+        pop bc
+        djnz m7xp8
+m7xp9:  ld de,EX4_L
+        add ix,de
+        ld de,4
+        add iy,de
+        pop bc
+        dec b
+        jp nz,m7xp1
+        ret
+
 ; --- RoboCop and what stands in front of the grenades: the riders, the crews, the boom's tip; CY: he is drawn
 m7_rob: ld a,(ED_PH)
         cp 2
         ccf
         ret nc                  ; (before the vehicles: the picture's own)
+        call m7_xbk
         ld a,(M4_AR)            ; (no arena yet, a sniper alive: the vehicles as sprites over the street)
         or a
         call z,m7_dcs
@@ -1525,9 +1974,8 @@ m7_vob: ld d,0                  ; the object HL + E at the vehicle IX's place, i
         ld l,(ix+GX)
         ld h,(ix+GX+1)
         ld de,M7_VY
-        ld a,(ix+GFL)
-        or a
-        jp z,M4_OBJ
+        call m7_flg
+        jp nz,M4_OBJ
         jp M4_OBJG
 
 ; RoboCop held: his hit's count runs as in every picture (m4_robo's orb_hurt)
@@ -1778,9 +2226,8 @@ m7_v3:  cp 4                    ; A = the mode, IX, E = 2 x the facing
         cp 2
         ret c
         jr nz,m7v2
-        ld a,(ix+GFL)
-        or a
-        jr nz,m7v1
+        call m7_flg
+        jr z,m7v1
         push de                 ; at its rest in layer B: its crew, then its covering cells
         srl e
         ld hl,M4_RIDER
@@ -1960,15 +2407,18 @@ m7cw2:  pop hl
         call M4_OBJ
 m7cw9:  pop de
         ret
-m7_spr: cp 2                    ; NZ: the arm and the claws of the vehicle of mode A are sprites
-        jr nc,m7sp1
-        or a
+m7_spr: or a                    ; NZ: the claws of the vehicle of mode A are sprites; A = 1: its arm too
         ret z
+        cp 2
+        ld a,1
+        jr nc,m7sp1
         ld a,(m7_as)
 m7sp1:  or a
         ret
 m7_arm: call m7_spr
         ret z
+        dec a
+        ret nz
         bit 0,(ix+AON)
         ret z
         ld hl,M4_ARM
@@ -1993,6 +2443,7 @@ m7am1:  ld l,(ix+GX)
 m7_end: ld a,(ED_PH)
         cp 2
         ret c
+        call m7_xpl
         ld a,(m7_cvn)
         or a
         call nz,m7_cov
@@ -2114,6 +2565,34 @@ m7cp9:  pop hl
         djnz m7cp1
         ret
 
+m7_vbl: ld hl,m7_r13            ; (the interrupt, in the blank) R#13; 80h: the talk's two pens too
+        ld a,(hl)
+        inc hl
+        ld (hl),a
+        ld b,a
+        ld a,13
+        out (V9_SEL),a
+        ld a,b
+        and 0Fh
+        out (V9_REG),a
+        bit 7,b
+        ret z
+        ld hl,m7_tkp
+        ld b,2
+m7vb1:  ld a,14                 ; R#14: the entry x 4
+        out (V9_SEL),a
+        ld a,(hl)
+        inc hl
+        out (V9_REG),a
+        push bc
+        ld bc,3*256+V9_PALP
+        otir
+        pop bc
+        djnz m7vb1
+        ret
+m7_tkp: db 4*M7_TKW, 28,28,28
+        db 4*M7_TKK, 0,0,0
+
 ; --- page 0's pieces (msx/v9k/v9lay4.inc)
 m7_lk3: dw H4_L3, 3
         db 0C3h
@@ -2131,6 +2610,9 @@ m7_ovl:
         dw H4_CAM, 3
         db 0C3h
         dw m7p_cam
+        dw H4_TXT, 3
+        db 0C3h
+        dw m7p_txt
         dw H4_ROB, 3
         db 0C3h
         dw m7p_rob
@@ -2183,6 +2665,8 @@ m7p_cam: ld hl,m7_cam
         jr m7p_go
 m7p_rob: ld hl,m7_rob
         jr m7p_go
+m7p_txt: ld hl,m7_txt
+        jr m7p_go
 m7p_l3: ld hl,m7_l3
         jr m7p_go
 m7p_l2: ld hl,m7_l2
@@ -2193,20 +2677,13 @@ m7p_go: ld a,(ED_PH)
         ret z                   ; (NC)
         ld a,FAR39_BANK
         jp fx_far
-m7p_vbl: ld hl,m7_r13           ; R#13 with the picture: wanted, shown
+m7p_vbl: ld hl,m7_r13           ; the blank of a new picture: R#13 as it wants it
         ld a,(hl)
         inc hl
         cp (hl)
         ret z
-        ld (hl),a
-        di
-        ld b,a
-        ld a,13
-        out (V9_SEL),a
-        ld a,b
-        out (V9_REG),a
-        ei
-        ret
+        ld hl,m7_vbl
+        jr m7p_go
 
 m7_slc: ld b,32                 ; a kilobyte of segment D from HL to the V9990's port, 32 bytes a turn
 m7pl1:  push bc
@@ -2371,7 +2848,7 @@ m7_cp:  db 1                    ; the copy shown (1 before the arena: its first 
 m7_mv:  db 0FFh                 ; the vehicle in layer A
 m7_md0: db 0                    ; the vehicles' modes
 m7_md1: db 0
-m7_as:  db 0                    ; layer A's vehicle's arm and claws are sprites
+m7_as:  db 0                    ; layer A's vehicle: 1 its arm and claws are sprites, 2 the claws alone
 m7_cs:  db 0                    ; the dying one's picture in layer B: its steps done
 m7_cv:  db 0                    ; which
 m7_qt:  db 0                    ; the quarter shown
@@ -2386,6 +2863,8 @@ m7_cvc: db 0
 m7_cva: dw 0
 m7_cpx: dw 0                    ; (m7_cmp) the dying one's picture: its left edge on the window
 m7_cpp: dw 0                    ; the next free pattern: its column, its row
+m7_fd:  db 0, 0                 ; the vehicles' flashes (m7_fld)
+m7_tl:  db 0, 0, 0              ; the talk's text that stands in layer A (AR_LN, AR_NC, AR_CU)
 m7a_x:
         if $ > M4_R7E
         error "msx/v9k/v9boss4.asm: page 0's piece past M4_R7's room"
@@ -2409,6 +2888,7 @@ m7_cc0: db 0
 m7_cc1: db 0
 m7_cl0: db 0
 m7_cln: db 0
+m7_rw:  ds 36                   ; a body's row: 18 names
 m7b_x:
         if $ > 1C60h
         error "msx/v9k/v9boss4.asm: page 0's second piece past 1C5Fh"

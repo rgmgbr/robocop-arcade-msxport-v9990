@@ -80,6 +80,9 @@ proc j7_end {} {                ;# the list is whole
     foreach k {0 1} { append s "g$k [rg_bytes memory [expr {$::j7_g0 + 48 * $k}] 48]\n" }
     foreach k {m7_ld m7_bd m7_cp m7_mv m7_md0 m7_md1 m7_as m7_cs m7_qt m7_r13 m7_cvn m7_beh} { append s "$k [peek $::bl39($k)]\n" }
     append s "m7_w [rg_bytes memory $::bl39(m7_w) 4]\n"
+    append s "m7_fd [rg_bytes memory $::bl39(m7_fd) 2]\n"
+    append s "xs [rg_bytes memory $::bl39(M7_XS) 32]\n"
+    append s "ex [rg_bytes memory $::rg_label(EX4) 64]\n"
     append s "m7_kr [rg_bytes memory $::bl39(m7_kr) 8]\n"
     append s "lines [rg_bytes memory $::bl31(LINECNT) 212]\n"
     append s "ar_blk [rg_bytes memory 0xC080 45]\n"
@@ -109,7 +112,7 @@ debug set_bp $::bl39(m7p_l3) {} {j7_mark L3}
 debug set_bp $::bl39(m7p_l2) {} {j7_mark L2}
 bn_bp 39 m7r22 {j7_mark R1}
 bn_bp 39 m7_tip {j7_mark TIP}
-debug set_bp $::bl39(m7_fls) {} {if {[lindex $::j7_l end] ne "END"} { j7_mark END; j7_end }}
+bn_bp 39 m7n1 {j7_mark END; j7_end}
 debug set_bp $::bl39(m7p_vbl) {} j7_vbl
 # ::j7_frames  {NAME EXPR N ...}: from the first picture at whose end EXPR holds, N frames of the screen in a row (bn_shot: each from
 #   its first line to its last, with the palette and R#13 of every line): OUT/NAME_fNNN.*, for tools/v9k/jy7/j7frames.py
@@ -132,3 +135,51 @@ proc j7_fst {} {                ;# a frame's state: the picture shown, the momen
     return $s
 }
 if {$::j7_frames ne ""} { debug set_bp $::bl35(m4_pic) {} j7_fr }
+# ::j7_bursts  {NAME EXPR N ...}: the same trigger, N frames in a row by tools/v9k/jy4/burst.tcl (smaller, lighter): OUT/NAME.jyb, for
+#   tools/v9k/jy4/fastp1.py and tools/v9k/jy7/j7burst.py. One at a time: the next one waits for the one that runs.
+if {![info exists ::j7_bursts]} { set ::j7_bursts {} }
+proc j7_bu {} {
+    if {$::jb_on} return
+    set i 0
+    foreach {nm e n} $::j7_bursts {
+        if {[expr $e]} {
+            set ::j7_bursts [lreplace $::j7_bursts $i [expr {$i + 2}]]
+            bn_log "j7 burst $nm at picture $::j7_n [j7_fst]"
+            jb_now $nm $n
+            return
+        }
+        incr i 3
+    }
+}
+if {$::j7_bursts ne ""} {
+    source [file join $::J tools/v9k/jy4/burst.tcl]
+    debug set_bp $::bl35(m4_pic) {} j7_bu
+}
+# ::j7_kills   {EXPR ...}: at the first picture's start where EXPR holds his energy goes (he dies at the rules' next tick); the pilot's
+#   keeping of his energy waits until he is back
+# ::j7_lcl N   at each new life's closing (FAR35's r4_lcl) a burst of N frames: OUT/dK.jyb
+if {![info exists ::j7_kills]} { set ::j7_kills {} }
+if {![info exists ::j7_lcl]} { set ::j7_lcl 0 }
+set ::j7_kn 0
+set ::j7_kw 0
+proc j7_kill {} {
+    if {$::j7_kw} {
+        if {[j7 st] != 6 && [peek $::rg_label(r_energy)] > 1} { set ::j7_kw 0; set ::r4_keep 1; bn_log "j7 back [j7_fst]" }
+        return
+    }
+    if {$::j7_kills eq ""} return
+    if {[expr [lindex $::j7_kills 0]]} {
+        set ::j7_kills [lrange $::j7_kills 1 end]
+        set ::r4_keep 0
+        poke $::rg_label(r_energy) 0
+        poke $::rg_label(r_invul) 0
+        set ::j7_kw 1
+        bn_log "j7 kill [j7_fst]"
+    }
+}
+if {$::j7_kills ne ""} { debug set_bp $::bl35(m4_pic) {} j7_kill }
+proc j7_lclb {} { if {!$::jb_on} { incr ::j7_kn; bn_log "j7 closing $::j7_kn [j7_fst]"; jb_now d$::j7_kn $::j7_lcl } }
+if {$::j7_lcl} {
+    source [file join $::J tools/v9k/jy4/burst.tcl]
+    bn_bp 35 r4_lcl j7_lclb
+}

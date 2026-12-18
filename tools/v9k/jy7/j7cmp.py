@@ -124,6 +124,11 @@ def state(s, d):
                 dx = q[b + 2] + 256 * q[b + 3]
                 dx -= 65536 if dx > 32767 else 0
                 claw[f].append([o["M4_CLAW"] + 2 * f + k, x + dx, ay + 16, 0])
+    fd = s.st.get("m7_fd")
+    if fd:                                                      # a flash with no room for its sprites is not shown (m7_fld)
+        for f in (0, 1):
+            if veh[f] and s.st[f"m7_md{f}"][0] in (1, 2):
+                veh[f][3] = 1 if veh[f][3] and fd[f] == 1 else 0
     mv = s.st["m7_mv"][0]
     ar = s.st["ar"][0]
     objs, owners = [], []
@@ -132,6 +137,8 @@ def state(s, d):
         objs.append(q)
         owners.append(w)
     lst = []
+    xs = s.st.get("xs")                                         # the explosions listed and then found without room (m7_xpl), front one first
+    drop = [xs[4 * k] == 2 for k in range(7, -1, -1) if xs[4 * k + 3]] if xs else []
     for e in s.obj:
         if e[0] in ("R1", "TIP", "L3", "L2", "END"):
             lst.append(e[0])
@@ -139,6 +146,8 @@ def state(s, d):
         num, x, y, gr = e
         num = int(num) if num.lstrip("-").isdigit() else num
         if isinstance(num, int) and num in mine:
+            continue
+        if isinstance(num, int) and 0 <= num - o["M4_EXPL"] < 36 and drop and drop.pop(0):
             continue
         lst.append([num, int(x) + cx, int(y) + cy, 1 if int(gr) else 0])
     for e in lst:
