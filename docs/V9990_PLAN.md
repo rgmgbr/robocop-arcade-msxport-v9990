@@ -10541,6 +10541,8 @@ build/archive/jy2/. The room's figures: docs/ROM_BUDGET.md. What the arcade does
   2,583 ticks, on the FS-A1ST 4,499 with the pair: 0 differ from the 4 key's. With no key for 240 s its front and demos are
   test ROM 54's: 13,751 frames, 0 differences in the time, the V9990's memory, its registers and its palette; in the RAM only a
   return address on the stack (code that moved) and the test builds' clock.
+- **V [JY2] without an OPL4** (both machines): the clear, the pair, the high way and a death in the fight, each on to the front: the
+  ticks are those with an OPL4. Only the arrest, whose clock counts VBLs, ends a tick earlier (2,582, 4,498).
 - **V [JY2] rounds 1, 2 and the bonus round are test ROM 54's:** the bonus round truly played, 5,404 frames, 0 differences (the
   time, the V9990's memory, its registers, its palette). Round 1, 4,241 frames: 17 in the closing of his death come up to 68 us
   apart. Round 2, 4,144: 2 come up to 41 us apart, while the set loads. The pictures of those frames are equal (40 of 40, 16 of
