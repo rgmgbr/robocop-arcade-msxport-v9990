@@ -562,12 +562,12 @@ were never changed.
 - The room alone (3de8fde0): 224 of the 256 banks byte-equal to test ROM 54's build. The others: the 22 empty then, RTX's, its number
   in FAR7 and FAR9 (3 bytes), five bytes never run in FAR10, the number of BMB in a routine never run in FAR18, and the code of
   maps 3 and 5-7 (FAR22, FAR23, FAR25, FAR26, FAR27).
-- With round 4's way as well, 215 of the 256 banks are byte-equal to test ROM 54's D4 build. The other 41: the 21 empty ones, the
+- With round 4's way as well, 214 of the 256 banks are byte-equal to test ROM 54's D4 build. The other 42: the 21 empty ones, the
   SPR head's (3), RTX's (154), FAR35's (14) and the code of FAR2 (the 4 key, D4 builds only), FAR5 (2 bytes: the lift's and the
-  presses' V9958 jobs return at once), FAR7, FAR9, FAR10, FAR11, FAR12, FAR14, FAR18, FAR19, FAR22, FAR23, FAR25, FAR26, FAR27,
-  FAR30 (77 bytes), FAR31 (48) and FAR34 (61). The page-0 code of map 4 lies in three old rooms of zeros (hc_rm's, MP_TAB's,
-  mp_desc's), so no label of maps 1 and 2 moved.
+  presses' V9958 jobs return at once), FAR6 (9 bytes: the hostage's taker, JY2 in docs/V9990_PLAN.md), FAR7, FAR9, FAR10, FAR11,
+  FAR12, FAR14, FAR18, FAR19, FAR22, FAR23, FAR25, FAR26, FAR27, FAR30 (77 bytes), FAR31 (48) and FAR34 (61). The page-0 code of
+  map 4 lies in three old rooms of zeros (hc_rm's, MP_TAB's, mp_desc's), so no label of maps 1 and 2 moved.
 - Free code room now (bytes up to C000h): FAR35 7,500; FAR27 5,285; FAR15 5,188; FAR12 4,527; FAR13 4,301; FAR19 3,759; FAR29 3,199;
-  FAR21 3,175; FAR25 2,898; FAR20 2,817; FAR8 2,653; FAR32 2,589; FAR14 2,544; FAR16 2,335; FAR22 2,321; FAR7 2,304; FAR10 2,235; the
+  FAR21 3,175; FAR25 2,898; FAR20 2,817; FAR8 2,653; FAR32 2,589; FAR14 2,544; FAR16 2,335; FAR22 2,321; FAR7 2,291; FAR10 2,235; the
   rest under 2,200. The V9990's own far banks are full: FAR30 7, FAR33 4, FAR34 10.
 - zcost against W/main_logs/zc_new40: 0 bytes of map 1's code outside the sites and the set-up.
