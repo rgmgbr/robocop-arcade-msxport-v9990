@@ -38,10 +38,11 @@ PAGE_CELLS = 127                                # own cells a page: 16 KB less i
 # arena's patterns take, stand at A's end (rows 113-126) and B's start (18-25): 14 and 8, not plan 3.3's 8 and 14 (format.md)
 A_ROWS, B_ROWS = 83, 102
 A_STREET, B_STREET = 14, 8
-STREET = {"SLAB", "PRESS", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", 0x08, 0x0F}
+STREET = {"SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", 0x08, 0x0F}
 STREET_SOL = (2, 4, 5, 6, 0xA)                   # the solids that stand on the street only (arcade.md, section 4)
-ORDER = ["ROBO", "BODY", "ROBO3", "SH", "W1", "EB", "SPARK", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "POSE", "ARM", "CLAW", "VEH",
-         "RIDER", "VCOV", 0x05, 0x06, 0x03, 0x04, 0x29, "HELP", "W3", "MARK", 0x0F, 0x08, "PRESS", "GCOV", "ROLL", "MAG", "LIFT", "SLAB", "FB", "FBF", "CAR"]
+ORDER = ["ROBO", "BODY", "ROBO3", "BLAST", "SH", "W1", "EB", "SPARK", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "POSE", "ARM", "CLAW", "VEH",
+         "RIDER", "VCOV", 0x05, 0x06, 0x03, 0x04, 0x29, "HELP", "W3", "MARK", 0x0F, 0x08, "PMID", "PROD", "PCAP",
+         "PCOL", "GCOV", "ROLL", "MAG", "LIFT", "SLAB", "FB", "FBF", "CAR"]
 
 
 def gmaps(bk):
@@ -99,7 +100,9 @@ def main():
     bk = S.build(fit["pens"], car)
     ar = AR.build(fit, bk)
     named = bk.named
-    named["PRESS"] = PRS.build(bk, L)                                      # (by its height, cut to what the gantry leaves visible)
+    parts = PRS.build(bk, L)                                               # the press cut to what its gantry leaves visible
+    del named["PRESS"]
+    named.update(parts)
     # the covering cells: the gantries' by place, the still vehicles' by side and frame (one piece each, its place its own)
     gcov = [[], []]
     named["GCOV"] = []
@@ -194,7 +197,7 @@ def main():
         sets[f"{typ:02X}"] = {"entab": at, "frames": s["nf"], "sets": s["npv"], "flags": fl}
     free[0] = 0
     at_of = {}
-    for name in ("ROBO3", "POSE", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "PRESS", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "FBF", "GCOV", "VCOV"):
+    for name in ("ROBO3", "BLAST", "POSE", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "FBF", "GCOV", "VCOV"):
         at_of[name] = alloc(len(named[name]))
         ent[at_of[name]:at_of[name] + len(named[name])] = [num(v) for v in named[name]]
     assert len(ent) <= 4096 and len(recs) <= 2730, (len(ent), len(recs))
@@ -385,12 +388,14 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
          "; (the arcade's), or from the place the equate beside it says."]
     what = {"SOL": "the solids by type (0-15)", "HELP": "the HELP bubble: the hostage's x, y", "MARK": "the ITEM marker by step (0-4)",
             "HELD": "RoboCop held by a claw: + 2 x stage (0-2) + 1 when the torso is a line lower",
-            "ROBO3": "RoboCop with weapon 3 in his hands: V9_ROBO's index and order, the rifle's torsos and blast where the gun's are",
+            "ROBO3": "RoboCop with weapon 3 under the gun torsos: + ((legs - 0Ah) x 5 + torso 0-4) x 2 + left; his other torsos are V9_ROBO's",
+            "BLAST": "the rifle's blast in front of him: + torso 0-4; from (x, y + m4_lift by his legs)",
             "SPARK": "a hit's spark with the bullet's flips: + 1 mirrored in x (the enemies' directions 5-8) + 2 in y (his shots down)",
             "POSE": "the end's pose: his torso $21 over the legs: + 2 x (legs - 0Ah) + 1 when mirrored",
             "FBF": "the fireball's flash at the rifle's mouth: + the projectile's direction (0-8); from its first place", "SLAB": "the slab $12: 48 x 14",
-            "PRESS": f"a press's platform with its rods, $1A, by its height: + (y - {PRS.Y0}), y {PRS.Y0}-{PRS.Y1}; only what the gantry (in the front layer) leaves "
-            "visible: no covering cell over them",
+            "PMID": "a press $1A, what its gantry (in the front layer) leaves visible, in four: its platform, from (x, y): + 1 at rest (y 670)",
+            "PCAP": "its rods' top ends, from (x, y): + (y - 735) past y 735, else + 0", "PROD": "its rods, from (x, 670): + (751 - y) / 16, 0 past y 751",
+            "PCOL": "what shows through its columns and at their feet, from (x, 670): + (y - 670), y 670-755; no covering cell over any of the four",
             "ROLL": "the rollers $1B by frame (0-7): both ends of the belt", "MAG": "the magnet $21 with its whole chain: from (x, y + M4_MAG_DY)",
             "LIFT": "the lift's platform: 32 x 16", "VEH": "a vehicle $22 whole, riders too, as sprites: + 2 x facing (0 right one, 1 left one) + "
             "track frame (0-1): from (x, y + M4_VEH_DY)", "RIDER": "a vehicle's riders alone, over its body in layer A or B: + facing: from (x, y + M4_VEH_DY)",
@@ -411,6 +416,7 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
           "; (pixels that get another of the three greens than the arcade's, %: " + ", ".join(f"{k} {v}" for k, v in gm_rep.items()) + ")"]
     for b in range(4):
         o.append(f"M4_GMAP{b}:  db " + ", ".join(str(int(v)) for v in gm[b]))
+    o += ["; how many lines lower than his place the torso stands, by legs (0Ah-14h): the blast's y", "m4_lift:        db " + ",".join(str(-v) for v in bk.rlift)]
     o += ["; the gantries: each press's world x, then its covering cells' count and their places (dw x, y, number)"]
     for k in (0, 1):
         o.append(f"m4_gcov{k}:  db {len(gcov[k])}")

@@ -178,7 +178,7 @@ def build(pens, car=None, log=print):
 
     def later(cells_, put, group=None):
         """cells_: mxc06_cells' list in the arcade's order (back first); put(record number) once the re-cut is done."""
-        pcs = [(c[0] % n, c[1], c[2], c[3], c[4], c[5], c[6], 0 if group is None else group[i]) for i, c in enumerate(cells_)
+        pcs = [(c[0] % n, pal_row(c[0] % n, c[1]), c[2], c[3], c[4], c[5], c[6], 0 if group is None else group[i]) for i, c in enumerate(cells_)
                if (cells[c[0] % n] != 0).any()][::-1]
         raw.append(pcs)
         where.append(put)
@@ -228,7 +228,8 @@ def build(pens, car=None, log=print):
 
     def rlift(legs):
         return -11 if legs == 0x13 else 0 if legs == 0x14 else (-1 if (legs - 0x0A) & 2 else 0)
-    named["ROBO3"] = list(named["ROBO"])                  # the same index as ROBO: ((legs - 0Ah) x 9 + torso's slot) x 2 + flash) x 2 + left
+    # weapon 3: the rifle's torsos alone, + ((legs - 0Ah) x 5 + the gun torso 0-4) x 2 + left (his other torsos are ROBO's), and the
+    # rifle's blast apart, by torso: from his place, as many lines up as the torso stands on those legs (RLIFT)
     blast = {0: (0x2A, False), 1: (0x2C, False), 2: (0x2A, True), 3: (0x2C, True), 4: (0x2E, False)}
     for li, legs in enumerate(MK.LEGS):
         for ti, t in enumerate(MK.TORSOS):
@@ -241,16 +242,14 @@ def build(pens, car=None, log=print):
                         if fl and t in MK.GUN_TORSOS:
                             parts.append((frs[t + 5], rlift(legs), False))
 
-                        def both(r, i=i, rifle=t not in MK.GUN_TORSOS):
+                        def both(r, i=i):
                             named["ROBO"][i] = r
-                            if rifle:
-                                named["ROBO3"][i] = r
                         robo(parts, both)
-                    if t in MK.GUN_TORSOS:
-                        parts = [(frs[lg], 0, left), (frs[0x24 + t], rlift(legs), False)]
-                        if fl:
-                            parts.append((frs[blast[t][0]], rlift(legs), blast[t][1]))
-                        robo(parts, slot("ROBO3", 396)(i))
+                    if t in MK.GUN_TORSOS and not fl:
+                        robo([(frs[lg], 0, left), (frs[0x24 + t], rlift(legs), False)], slot("ROBO3", 110)((li * 5 + t) * 2 + left))
+    for t, (f, mir) in blast.items():
+        robo([(frs[f], 0, mir)], slot("BLAST", 5)(t))
+    bk.rlift = [rlift(legs) for legs in MK.LEGS]
     for li, legs in enumerate(MK.LEGS):
         for left in (0, 1):
             robo([(frs[legs], 0, left), (frs[0x21], rlift(legs), left)], slot("POSE", 22)(2 * li + left))

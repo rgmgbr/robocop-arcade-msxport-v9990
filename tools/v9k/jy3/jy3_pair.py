@@ -3,7 +3,8 @@
 
     jy3_pair.py OUT.png SCALE RUN TICK [RUN TICK ...]      one pair a row
 The arcade's side is jycom's picture of the sprite list and the layers (jyproof.py: equal to MAME's snapshots), cut to the same 256 x
-212 window, its text RAM drawn over; the V9990's is v9pic4.py's."""
+212 window, its text RAM drawn over: the HUD's top group (rows 2-5) where our window has it, 20 lines lower than in the arcade (layout
+A), the rest at its place. The V9990's is v9pic4.py's."""
 import sys
 from pathlib import Path
 
@@ -27,8 +28,18 @@ def pair(run, t, data=None):
         _m[run] = (m, PR.Arcade(m, _d[0]))
     m, arc = _m[run]
     pn = arc.picture(t)[0]
+    w = m.run.text(t)
+    if w is None:
+        w = m.run.text(t // 20 * 20)                                   # (the text RAM is kept one tick in 20)
+    tx = C.J.text_rows(w)                                              # raster lines from VIS0
+    top = tx[16 - C.J.VIS0:48 - C.J.VIS0]
+    pn[:32] = np.where(top >= 0, top, pn[:32])
+    rest = tx[48 - C.J.VIS0:248 - C.J.VIS0]                            # raster 48 is the window's line 12
+    pn[12:12 + len(rest)] = np.where(rest >= 0, rest, pn[12:12 + len(rest)])[:200]
     a = m.run.pal[pn].astype(np.uint8)
-    b = _d[0].draw(m.state(t)).rgb
+    st = m.state(t)
+    st["text"] = [[i // 32, i % 32, int(v)] for i, v in enumerate(w[:1024]) if v & 0xFFF or v >> 12]
+    b = _d[0].draw(st).rgb
     return np.concatenate([a, np.full((a.shape[0], 4, 3), 255, np.uint8), b], 1)
 
 
