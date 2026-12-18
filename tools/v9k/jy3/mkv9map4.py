@@ -1,0 +1,388 @@
+#!/usr/bin/env python3
+"""mkv9map4.py (step jy3): map 4, the junk yard, as the V9990's data: build/v9k/game4 (make -f Makefile -f tools/v9k/map4.mk
+v9game4). Every file's bytes: build/archive/jy3/format.md.
+
+    mkv9map4.py            (~/.venvs/msxports python; $JY3_OUT: another folder; $JY3_SEEDS: the colour fit's starts)
+
+The pieces: jy3_bank0.py (palette bank 0 by scene, the layers' entries), jy3_layers.py (patterns, names, columns, tile maps,
+gantries), jy3_sprites.py (the records), jy3_arena.py (the boss's arena), jy3_hud.py (the bottom group by stretch). This file puts
+the cells, the keys, the tables and the head together, in map 2's forms (tools/v9k/m2d/mkv9map2.py)."""
+import collections
+import json
+import os
+import struct
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import jy3com as C  # noqa: E402
+import jy3_arena as AR  # noqa: E402
+import jy3_bank0 as B0  # noqa: E402
+import jy3_hud as HD  # noqa: E402
+import jy3_layers as LY  # noqa: E402
+import jy3_sprites as S  # noqa: E402
+sys.path.insert(0, str(C.ROOT / "tools/v9k/m2d"))
+import mkv9map2 as M2  # noqa: E402
+
+V, G4, BANK = C.V, C.G4, C.BANK
+MT_AT = 0x1F80
+CUTS, FREE = (1088, 1600), (3, 3, 4)
+PAGE_CELLS = 127                                # own cells a page: 16 KB less its first 64 bytes
+# the store: rows of 16 keys in layer A's half (28-95, then 112-126) and B's (18-119). The keys of the street only, whose rows the
+# arena's patterns take, stand at A's end (rows 113-126) and B's start (18-25): 14 and 8, not plan 3.3's 8 and 14 (format.md)
+A_ROWS, B_ROWS = 83, 102
+A_STREET, B_STREET = 14, 8
+STREET = {"SLAB", "PRESS", "ROLL", "MAG", "LIFT", "FB", "GCOV", "CAR", 0x08, 0x0F}
+STREET_SOL = (2, 4, 5, 6, 0xA)                   # the solids that stand on the street only (arcade.md, section 4)
+ORDER = ["ROBO", "BODY", "SH", "W1", "EB", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "ARM", "CLAW", "VEH",
+         "RIDER", "VCOV", 0x05, 0x06, 0x03, 0x04, 0x29, "HELP", "W3", "MARK", 0x0F, 0x08, "PRESS", "GCOV", "ROLL", "MAG", "LIFT", "SLAB", "FB", "CAR"]
+
+
+def gmaps(bk):
+    """The hit flash by remap: for each bank, each pen's green (palette 15's, bank 2's 7, 8, 12), voted by the pixels the
+    flashing types show; and per type how many of its pixels get another green than the arcade's."""
+    cells, seen = C.J.cells(), S.observed()
+    use = collections.defaultdict(lambda: np.zeros((19, 16)))
+    for (t, f, w, face, g, fl), pcs in seen.items():
+        if t in S.FLASH_REMAP + (0x22, 0x23, 0x24) and not fl:
+            for c, p, *_ in pcs:
+                use[t][S.pal_row(c, p)] += np.bincount(cells[c % len(cells)].ravel(), minlength=16)
+    frs = S.robo_frames(C.J.prog())
+    for fr in frs[:0x48]:
+        for code, dx, dy, tall in fr["pieces"]:
+            for c in ((code & ~1, code | 1) if tall else (code,)):
+                use["RoboCop"][0] += np.bincount(cells[c % len(cells)].ravel(), minlength=16)
+    g15 = bk.penmap[15]
+    votes = np.zeros((4, 16, 16))
+    for t, u in use.items():
+        u[:, 0] = 0
+        for p in range(19):
+            for pen in range(1, 16):
+                if u[p, pen]:
+                    votes[bk.bank_of[p], bk.penmap[p][pen], g15[pen]] += u[p, pen] / u.sum()
+    gm = np.zeros((4, 16), np.int64)
+    for b in range(4):
+        for e in range(1, 16):
+            gm[b, e] = int(votes[b, e].argmax()) if votes[b, e].any() else 7
+    rep = {}
+    for t, u in use.items():
+        bad = sum(u[p, pen] for p in range(19) for pen in range(1, 16) if u[p, pen] and gm[bk.bank_of[p], bk.penmap[p][pen]] != g15[pen])
+        rep[t if isinstance(t, str) else f"{t:02X}"] = round(100 * float(bad / u.sum()), 1)
+    return gm, rep
+
+
+def main():
+    G4.mkdir(parents=True, exist_ok=True)
+    for f in G4.iterdir():
+        if f.is_file():
+            f.unlink()
+    seeds = range(int(os.environ.get("JY3_SEEDS", "4")))
+    fit = B0.fit(CUTS, FREE, seeds)
+    L = LY.build(fit)
+    bk = S.build(fit["pens"])
+    ar = AR.build(fit, bk)
+    named = bk.named
+    # the covering cells: the gantries' by place, the still vehicles' by side and frame (one piece each, its place its own)
+    gcov = [[], []]
+    named["GCOV"] = []
+    for k, x, y, px in L["covers"]:
+        gcov[k].append((x, y, len(named["GCOV"])))
+        named["GCOV"].append(bk.add([(px, 0, False, 0, 0)]))
+    vcov, named["VCOV"] = {}, []
+    for (face, f), img in ar["cover"].items():
+        vcov[(face, f)] = []
+        for px, bank, fl, ox, oy in AR.cut16(img, 0, AR.REST[face] + AR.BODY_X[face], AR.VY + AR.BODY_Y):
+            r = bk.add([(px, bank, False, 0, 0)])
+            if r not in named["VCOV"]:
+                named["VCOV"].append(r)
+            vcov[(face, f)].append((ox, oy, named["VCOV"].index(r)))
+    # --- the cells: maps 1 and 2's where equal in any flip, else map 4's own
+    byp, own, own_at = C.by_pixels(bk.store), [], {}
+
+    def key_of(px):
+        h = byp.get(px.tobytes()) or own_at.get(px.tobytes())
+        if h is None:
+            own.append(C.pack(px))
+            for q in range(4):
+                own_at.setdefault(C.flip(px, q).tobytes(), (C.OWN4 + len(own) - 1, q))
+            h = (C.OWN4 + len(own) - 1, 0)
+        return 4 * h[0] + h[1]
+    rec_keys = [[key_of(p[0]) for p in r] for r in bk.recs]
+    # --- the keys' order: who uses each, the street's own in two groups of their own
+    users = collections.defaultdict(set)
+    for n, rs in named.items():
+        for i, r in enumerate(rs):
+            if r is not None:
+                for k in rec_keys[r]:
+                    users[k].add(n if not (n == "SOL" and i in STREET_SOL) else "SOLS")
+    for t, s in bk.sets.items():
+        for r in s["tab"]:
+            for k in rec_keys[r]:
+                users[k].add(t)
+    rank = {n: i for i, n in enumerate(ORDER)}
+    rank["SOLS"] = rank["SOL"]
+    first = {}
+    for r in rec_keys:
+        for k in r:
+            first.setdefault(k, len(first))
+    street = [k for k in users if users[k] <= STREET | {"SOLS"}]
+    rest = [k for k in users if k not in set(street)]
+    by_rank = lambda k: (min(rank[u] for u in users[k]), first[k])                     # noqa: E731
+    street.sort(key=by_rank)
+    rest.sort(key=by_rank)
+    cap = [16 * (A_ROWS - A_STREET), 16 * A_STREET, 16 * B_STREET, 16 * (B_ROWS - B_STREET)]
+    assert len(street) <= cap[1] + cap[2] and len(rest) <= cap[0] + cap[3], (len(street), len(rest), cap)
+    groups = [rest[:cap[0]], street[:cap[1]], street[cap[1]:], rest[cap[0]:]]
+    stk, base = [], []
+    for g, n in zip(groups, cap):
+        base.append(len(stk))
+        stk += g + [0xFFFF] * (n - len(g))
+    while stk[-1] == 0xFFFF:
+        stk.pop()
+    place = {k: i for i, k in enumerate(stk) if k != 0xFFFF}
+    nkey = len(stk)
+    assert nkey <= 0xBE0, nkey
+    # --- the records
+    recs = []
+    for r, ks in zip(bk.recs, rec_keys):
+        b = bytearray([len(r)])
+        for (px, bank, fl, ox, oy), k in zip(r, ks):
+            assert -128 <= ox < 128 and -128 <= oy < 128, (ox, oy)
+            b += struct.pack("<Hbb", place[k] | S.BANK_BITS[bank] | (0x2000 if fl else 0), ox, oy)
+        recs.append(bytes(b))
+    # --- ENTAB: map 1's shared numbers where page 0 has them as immediates, the types' sets and the named tables around them
+    E1, E2 = C.equates(C.G1 / "v9k.inc"), bk.m2.E
+    num = lambda v: 0xFFFF if v is None else v                                         # noqa: E731
+    lo, hi, expl = E1["V9_ED_BASE"], E1["V9_EDFL"], E1["V9_EXPL_BASE"]
+    ent = [0xFFFF] * hi
+    for name, at in (("EB", "V9_EB_BASE"), ("SH", "V9_SH_BASE"), ("GR", "V9_GR_BASE"), ("EBD", "V9_EBD_BASE"), ("EBF", "V9_EBF_BASE"),
+                     ("W1", "V9_W1_BASE"), ("CAR", "V9_CAR_BASE"), ("ROBO", "V9_ROBOG"), ("BODY", "V9_BODYG")):
+        ent[E1[at]:E1[at] + len(named[name])] = [num(v) for v in named[name]]
+    free = [0]
+
+    def alloc(n):
+        at = free[0]
+        while any(lo <= at + i < hi or expl <= at + i < expl + 36 or (at + i < len(ent) and ent[at + i] != 0xFFFF) for i in range(n)):
+            at += 1
+        ent.extend([0xFFFF] * max(0, at + n - len(ent)))
+        free[0] = at + n
+        return at
+    ety = bytearray(4 * 64)
+    sets = {}
+    for typ in sorted(bk.sets, key=lambda t: (t != 0x0E, t)):
+        s = bk.sets[typ]
+        at = alloc(len(s["tab"]))
+        ent[at:at + len(s["tab"])] = s["tab"]
+        fl = 0x80 | (1 if s["own"] else 0) | (0x40 | s["pv3"] << 1 if s["pv3"] is not None else 0) | (0x20 if s["remap"] else 0)
+        struct.pack_into("<HBB", ety, 4 * typ, at, s["nf"], fl)
+        sets[f"{typ:02X}"] = {"entab": at, "frames": s["nf"], "sets": s["npv"], "flags": fl}
+    free[0] = 0
+    at_of = {}
+    for name in ("SOL", "HELP", "MARK", "HELD", "SLAB", "PRESS", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "GCOV", "VCOV"):
+        at_of[name] = alloc(len(named[name]))
+        ent[at_of[name]:at_of[name] + len(named[name])] = [num(v) for v in named[name]]
+    assert len(ent) <= 4096 and len(recs) <= 2730, (len(ent), len(recs))
+    # --- the palette, the swaps' runs, the scenes
+    h2, banks0 = bk.m2.h, fit["banks"]
+    fb = np.load(C.M2F / "fit.npz")["banks"].astype(np.int64)
+    head = bytearray(h2[:E2["V9_GLYPH"]])
+    pal = [banks0[0]] + [fb[b] for b in (1, 2, 3)]
+    head[E2["V9_PAL"]:E2["V9_PAL"] + 192] = bytes(int(v) for b in pal for c in b for v in c)
+    h1 = (C.G1 / "v9h.bin").read_bytes()
+    low1 = M2.runs_of(h1, E1["V9_SW_LOW"], E1["V9_SW_CAR"])
+    use = HD.usage(fit, bk.penmap, bk.bank_of)
+    lows = HD.low(use, G4, low1, fb, banks0)
+    blank = M2.runs_of(h2, E2["V9_SW_BLANK"], E2["V9_SW_MID"])
+    for r in blank:                                                        # map 2's order of runs; bank 0 the scene's
+        if r[0] == 0:
+            r[2][:] = [list(map(int, banks0[0][r[1] + i])) for i in range(len(r[2]))]
+    d = M2.run_bytes(blank)
+    assert len(d) == E2["V9_SW_MID"] - E2["V9_SW_BLANK"]
+    head[E2["V9_SW_BLANK"]:E2["V9_SW_MID"]] = d
+    import m2k3_low as M3
+    d = M3.run_bytes(lows["A"]["runs"])
+    head[E2["V9_SW_LOW"]:E2["V9_SW_LOW"] + M3.LOW_MAX] = d + bytes(M3.LOW_MAX - len(d))
+    scl = ["; build/v9k/game4/v9k_scenes.inc: generated by tools/v9k/jy3/mkv9map4.py: map 4's scenes of palette bank 0, in map 2's form;",
+           "; the key is the camera's x alone, camxw: " + ", ".join(map(str, (C.CX0,) + tuple(CUTS))) + "; the arena's scene goes in with its layers"]
+    for ln in (C.G2 / "v9k_scenes.inc").read_text().splitlines():
+        if ": equ " in ln:
+            scl.append(f"V9_NSCN: equ {len(banks0)}" if ln.startswith("V9_NSCN:") else ln)
+    scl.append("scn_tab:")
+    remaps = []
+    for n, b0 in enumerate(banks0):
+        maps = {b: [0] + [int(v) + 1 for v in M2.near(fb[b][1:], b0[1:])] for b in (2, 3)}
+        rgb = [int(v) for c in b0[1:] for v in c]
+        remaps.append(maps)
+        scl += [f"        dw {(C.CX0,) + tuple(CUTS) + (C.CX1,) and ((C.CX0,) + tuple(CUTS) + (C.CX1,))[n]}", "        db 0",
+                "        db " + ",".join(map(str, maps[2])), "        db " + ",".join(map(str, maps[3])),
+                "        db " + ",".join(map(str, rgb[:24])), "        db " + ",".join(map(str, rgb[24:]))]
+    (G4 / "v9k_scenes.inc").write_text("\n".join(scl) + "\n")
+    shared = [e for e in range(1, 16) if (banks0[:, e] == banks0[0, e]).all()] or list(range(1, 16))
+    rm1 = [0] + [shared[i] for i in M2.near(fb[1][1:], banks0[0][shared])]
+    # --- the head
+    lab = {"ROBO": len(head)}
+    head += b"".join(struct.pack("<H", num(v)) for v in named["ROBO"])
+    lab["BODY"] = len(head)
+    head += b"".join(struct.pack("<H", num(v)) for v in named["BODY"])
+    lab["ETYPE"] = len(head)
+    head += ety
+    assert (lab["ROBO"], lab["BODY"], lab["ETYPE"]) == (E2["V9_ROBO"], E2["V9_BODY"], E2["V9_ETYPE"]), lab
+    entb, stkb = b"".join(struct.pack("<H", v) for v in ent), b"".join(struct.pack("<H", v) for v in stk)
+    banks = [bytearray(head), bytearray(entb), bytearray(3 * len(recs)), bytearray(stkb)]
+    limits = [MT_AT, BANK, BANK, BANK]
+    index = []
+    for rb in recs:
+        for b in range(len(banks) + 1):
+            if b == len(banks):
+                banks.append(bytearray())
+                limits.append(BANK)
+            if len(banks[b]) + len(rb) <= limits[b]:
+                index.append((b, 0x8000 + len(banks[b])))
+                banks[b] += rb
+                break
+    banks[2][:3 * len(recs)] = b"".join(struct.pack("<BH", b, a) for b, a in index)
+    v9h = b"".join(bytes(b) + bytes(BANK - len(b)) for b in banks[:-1]) + bytes(banks[-1])
+    (G4 / "v9h.bin").write_bytes(v9h)
+    # --- the cells' pages
+    (G4 / "cells4.bin").write_bytes(b"".join(own))
+    pages = []
+    for p in range(-(-len(own) // PAGE_CELLS)):
+        raw = b"".join(own[PAGE_CELLS * p:PAGE_CELLS * (p + 1)])
+        z = C.zx(raw)
+        (G4 / f"cells4_{p}.zx0").write_bytes(z)
+        pages.append({"file": f"cells4_{p}.zx0", "first": C.OWN4 + PAGE_CELLS * p, "cells": len(raw) // 128, "raw": len(raw), "packed": len(z)})
+    # --- the layers
+    js = {"cells": {"own": len(own), "first_id": C.OWN4, "page_cells": PAGE_CELLS, "pages": pages}, "patterns": {}, "arena": {}}
+
+    def put_patterns(name, pats, where=js["patterns"]):
+        raw = C.vram_rows(pats)
+        (G4 / f"{name}.bin").write_bytes(raw)
+        ss = []
+        for i, (z, n) in enumerate(C.streams(raw)):
+            (G4 / f"{name}_{i}.zx0").write_bytes(z)
+            ss.append({"file": f"{name}_{i}.zx0", "raw": n, "packed": len(z)})
+        where[name] = {"patterns": len(pats), "raw": len(raw), "streams": ss}
+    put_patterns("front4", L["patF"])
+    put_patterns("back4", L["patB"])
+    colF, colF0, colB = LY.column_bytes(L["nF"], 32, LY.FCOLS), LY.column_bytes(L["nF0"], 32, LY.FCOLS), LY.column_bytes(L["nB"], 64, LY.BCOLS)
+    (G4 / "front4col.bin").write_bytes(colF)
+    (G4 / "back4col.bin").write_bytes(colB)
+    for nm, tiles, m, two in (("front4", L["tF"], L["mF"], True), ("back4", L["tB"], L["mB"], False)):
+        assert two or len(tiles) <= 256, (nm, len(tiles))
+        (G4 / f"{nm}map.bin").write_bytes(m.astype("<u2" if two else np.uint8).tobytes())
+        (G4 / f"{nm}tile.bin").write_bytes(b"".join(struct.pack("<4H", *q) for q in sorted(tiles, key=tiles.get)))
+    # the columns a press changes, without it: each press's columns whole
+    pcol = []
+    for x0, y0, x1, y1 in L["rects"]:
+        c0, c1 = (x0 - LY.FX0) // 8, (x1 - LY.FX0) // 8
+        pcol.append((c0, c1 - c0 + 1))
+    (G4 / "front4nop.bin").write_bytes(b"".join(colF0[128 * c0:128 * (c0 + n)] for c0, n in pcol))
+    # --- the arena
+    def arena_names(a):
+        return np.asarray(a).astype("<u2").tobytes()
+    put_patterns("arena4b", [np.frombuffer(b, np.uint8).reshape(8, 8) for b in ar["patB"]], js["arena"])
+    patA = dict(ar["patA"])
+    nbody = len(patA)
+    green = [np.frombuffer(b, np.uint8).reshape(8, 8) for b in ar["patG"]]
+    put_patterns("arena4a", [np.frombuffer(b, np.uint8).reshape(8, 8) for b in patA] + green, js["arena"])
+    nm = bytearray(arena_names(ar["names"]))
+    off = {"scenery": 0}
+    for (face, f), (c0, r0, a) in ar["still"].items():
+        off[f"still {face} {f}"] = len(nm)
+        nm += arena_names(a)
+    (G4 / "arena4bn.bin").write_bytes(bytes(nm))
+    na = bytearray()
+    for face in (0, 1):
+        for f in (1, 2):
+            na += arena_names(ar["namesA"][(face, f)])
+    for face in (0, 1):
+        for f in (1, 2):
+            na += arena_names(np.where(ar["namesG"][(face, f)] > 0, ar["namesG"][(face, f)] + nbody, 0))
+    (G4 / "arena4an.bin").write_bytes(bytes(na))
+    js["arena"].update(names_b=off, scenery_patterns=ar["n_scen"], still_patterns=ar["n_still"], body_patterns=nbody, green_patterns=len(green),
+                       still={f"{k[0]} {k[1]}": [int(v[0]), int(v[1]), list(v[2].shape)] for k, v in ar["still"].items()})
+    # --- the includes
+    gm, gm_rep = gmaps(bk)
+    lab.update(PAL=E2["V9_PAL"], ENTAB_B=1, INDEX_B=2, STK_B=3, NREC=len(recs), NKEY=nkey, NSTORE=16 * (A_ROWS + B_ROWS), ST_Y1=448, ST_R1=68, NCELL=C.OWN4 + len(own), MAP=4, R13=0,
+               HPB2=lows["A"]["banks"][0], HPB3=lows["A"]["banks"][1], FA_N=js["patterns"]["front4"]["raw"], BA_N=js["patterns"]["back4"]["raw"], FC_C0=32, FC_N=LY.FCOLS,
+               BC_C0=32, BC_N=LY.BCOLS, BC_I0=LY.FCOLS, COLS_PB=64, CSTRIDE=128, COFF=0, NROWS=64, NT_A="0C000h", NT_B="0E000h",
+               SCROLL_Y=548, SCROLL_YB=548, KA1=base[0], KA2=base[1], KB2=base[2], KB1=base[3], KA1_N=len(groups[0]), KA2_N=len(groups[1]),
+               KB2_N=len(groups[2]), KB1_N=len(groups[3]), ST_AROW=28, ST_BROW=18)
+    lab.update({f"RM1_{i}": v for i, v in enumerate(rm1)})
+    ov = {f"V9_{k}": v for k, v in lab.items()}
+    inc = ["; build/v9k/game4/v9k.inc: generated by tools/v9k/jy3/mkv9map4.py: map 4's equates, map 2's with map 4's values"]
+    for ln in (C.G2 / "v9k.inc").read_text().splitlines():
+        m = M2.re.match(r"^(\w+):\s*equ\b", ln)
+        if m and m.group(1) not in ov:
+            inc.append(ln)
+    inc += [f"{k}: equ {v}" for k, v in ov.items()]
+    (G4 / "v9k.inc").write_text("\n".join(inc) + "\n")
+    write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol)
+    js.update(keys={"all": nkey, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
+              records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks], types=sets,
+              tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, low_slack={s: r["least_slack"] for s, r in lows.items()},
+              scenes={"cuts": CUTS, "free": FREE, "loss": {str(k): {a: list(b) if b else None for a, b in v.items()} for k, v in fit["report"].items()},
+                      "joined": str(fit["joined"])}, named={k: [at_of[k], len(named[k])] for k in at_of})
+    (G4 / "v9game4.json").write_text(json.dumps(js, indent=1) + "\n")
+    np.savez_compressed(G4 / "fit4.npz", banks=banks0, front=fit["front"], back=fit["back"], penmap=bk.penmap, bank_of=bk.bank_of)
+    print(f"mkv9map4: {len(recs)} records, ENTAB {len(ent)}, {len(own)} own cells in {len(pages)} pages ({sum(p['packed'] for p in pages)} B), "
+          f"{nkey} places of the store ({', '.join(str(len(g)) for g in groups)} keys), head {len(v9h)} B; front {len(L['patF'])} patterns, "
+          f"{len(L['tF'])} tiles, back {len(L['patB'])}, {len(L['tB'])}; arena B {ar['n_scen']} + {ar['n_still']}, A {nbody} + {len(green)}; "
+          f"LOW's slack {js['low_slack']}; the flash's pixels in another green {gm_rep}")
+
+
+def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
+    """v9k4.inc: the objects drawn by code, with their ENTAB numbers, sizes and anchors."""
+    n = bk.named
+    o = ["; build/v9k/game4/v9k4.inc: generated by tools/v9k/jy3/mkv9map4.py: map 4's objects drawn by code.",
+         "; A number is an ENTAB number (page 0's ent_rec: HL); a record's pieces hang from the object's place (x, y) of the logic",
+         "; (the arcade's), or from the place the equate beside it says."]
+    what = {"SOL": "the solids by type (0-15)", "HELP": "the HELP bubble: the hostage's x, y", "MARK": "the ITEM marker by step (0-4)",
+            "HELD": "RoboCop held by a claw: + 2 x stage (0-2) + 1 when the torso is a line higher", "SLAB": "the slab $12: 48 x 14",
+            "PRESS": "a press's platform with its rods, $1A (no gantry: it is in the front layer): 80 wide",
+            "ROLL": "the rollers $1B by frame (0-7): both ends of the belt", "MAG": "the magnet $21 with its whole chain: from (x, y + M4_MAG_DY)",
+            "LIFT": "the lift's platform: 32 x 16", "VEH": "a vehicle $22 whole, riders too, as sprites: + 2 x facing (0 right one, 1 left one) + "
+            "track frame (0-1): from (x, y + M4_VEH_DY)", "RIDER": "a vehicle's riders alone, over its body in layer A or B: + facing: from (x, y + M4_VEH_DY)",
+            "ARM": "the arm $23: + facing", "CLAW": "the claws $24: + 2 x facing + frame (0-1)",
+            "W3": "weapon 3's shot: + 6 x direction (0 up, 2, 4 right, 12 left, 14) + age (0-5); the shot's x, y (its centre)",
+            "FB": "the sniper's fireball (bullet type 3): + 6 x the projectile's direction (0-8) + age (0-5)",
+            "GCOV": "the gantries' covering cells, bank 0, one piece each from its place's top left (m4_gcov)",
+            "VCOV": "the still vehicles' covering cells, the same (m4_vcov)"}
+    for k, at in at_of.items():
+        o.append(f"M4_{k}:".ljust(16) + f"equ {at}".ljust(12) + f"; {len(n[k])}: {what[k]}")
+    o += ["M4_FROW0:       equ 32".ljust(28) + "; the ring row (name row) of the front map's first row, world y 256; the back's, world y 512",
+          "M4_BROW0:       equ 0", f"M4_FTILES:      equ {len(L['tF'])}".ljust(28) + "; front4tile.bin's tiles (8 B each), front4map.bin: 2 B a place",
+          f"M4_BTILES:      equ {len(L['tB'])}".ljust(28) + "; back4tile.bin's, back4map.bin: 1 B a place"]
+    o += [f"M4_MAG_DY:      equ {S.MAG_DY}", f"M4_VEH_DY:      equ {S.VEH_DY}", f"M4_EXPL:        equ {sets['0E']['entab']}".ljust(28)
+          + "; the explosion $0E's records (frame f, kind 0, facing 0: + (f - 1) x 6)"]
+    o += ["; the hit flash by remap: each bank's pen to palette 15's green (bank 2's 7, 8, 12); bank 0's for the vehicles, arms, claws",
+          "; (pixels that get another of the three greens than the arcade's, %: " + ", ".join(f"{k} {v}" for k, v in gm_rep.items()) + ")"]
+    for b in range(4):
+        o.append(f"M4_GMAP{b}:  db " + ", ".join(str(int(v)) for v in gm[b]))
+    o += ["; the gantries: each press's world x, then its covering cells' count and their places (dw x, y, number)"]
+    for k in (0, 1):
+        o.append(f"m4_gcov{k}:  db {len(gcov[k])}")
+        o += [f"        dw {x},{y},M4_GCOV+{i}" for x, y, i in gcov[k]]
+    o += ["; a press destroyed: the places of front4map.bin it changes: their count, then (dw offset in tiles, the tile there without it)"]
+    for k in (0, 1):
+        o.append(f"m4_nop{k}:   db {len(L['presses'][k])}")
+        o += [f"        dw {32 * c + r},{t}" for c, r, t in L["presses"][k]]
+    o += [f"; the same as whole columns: front4nop.bin holds {' then '.join(f'{m} columns from column {c} of front4col.bin' for c, m in pcol)}",
+          f"M4_NOPC0:       equ {pcol[0][0]}", f"M4_NOPC1:       equ {pcol[1][0]}", f"M4_NOPCN:       equ {pcol[0][1]}",
+          "; the still vehicles' covering cells by side (0 right, 1 left) and track frame: their count, then (dw world x, y, number)"]
+    for (face, f), cs in vcov.items():
+        o.append(f"m4_vcov{face}{f - 1}: db {len(cs)}")
+        o += [f"        dw {x},{y},M4_VCOV+{i}" for x, y, i in cs]
+    o += [f"; the arena's names (arena4bn.bin): 27 rows of 32 for the scenery, then the still vehicles' tiles by side and frame, rows of",
+          "; their width from (column, row) of the scenery; the bodies' (arena4an.bin): 18 rows of 14 by side and frame, then the same green"]
+    at = 2 * 27 * 32
+    for (face, f), (c0, r0, a) in ar["still"].items():
+        o += [f"M4_AST{face}{f - 1}:       equ {at}".ljust(28) + f"; {a.shape[0]} rows of {a.shape[1]} from column {c0}, row {r0}"]
+        at += 2 * a.size
+    (G4 / "v9k4.inc").write_text("\n".join(o) + "\n")
+
+
+if __name__ == "__main__":
+    main()
