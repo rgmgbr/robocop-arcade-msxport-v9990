@@ -10200,8 +10200,8 @@ docs/V9990_BONUS_PLAN.md, sections 2-4. The brief, the report, the table of the 
 - **V [BN1] the picture:** the model, drawn from the packed files, against MAME's snapshot of every frame that has one
   in twelve runs, 5 bits a channel: 25,599 frames (20,151 of the shooting, 3,871 with the lock box in its six shown
   sizes). 0 pixels differ but for: the 12 listed colours of the targets; the lock box beyond the range, where our text
-  rows stand closer than the arcade's; TIME OVER's first frame, below. In every frame the palettes' changes fell on
-  another line of their allowed ranges.
+  rows stand closer than the arcade's; a burst on TIME OVER's first frame, below. In every frame the palettes' changes
+  fell on another line of their allowed ranges.
 - **V [BN1] the colours:** the range, the gun, the flash, the burst, the crosshair, the lock's greens and every text are
   exact. The targets have 23 colours and black: 12 changes to the nearest (V.cost: CIELAB, the hue weighted), dE 11.9 at
   most (2 pixels of a window figure), 5.7 averaged over the poses' changed pixels, 2.9 for the one that covers the most
@@ -10230,8 +10230,8 @@ docs/V9990_BONUS_PLAN.md, sections 2-4. The brief, the report, the table of the 
   edges went into layer A: every edge lies 8 k lines from the crosshair's line, so the line's own cells serve.
 - **V [BN1] the lines of the changes** (the same rounds): the plates and the window figures end at our line 113, the
   carts begin at 126, the gun at 158, the bursts end at 191; so no entry is written while a pixel uses it.
-- **V [BN1] the ROM's room:** 20,945 bytes in four tails that held 0: V9BT 5,154 (1,985 left in bank 222), V9B1 6,062
-  (805 in 216), V9B2 6,786 (132 in 227), V9B3 2,943 (3,856 in 224). `make rom V9K_ROM=1 D4=1 TAG=53` with the data
+- **V [BN1] the ROM's room:** 20,940 bytes in four tails that held 0: V9BT 5,154 (1,984 left in bank 222), V9B1 6,062
+  (804 in 216), V9B2 6,781 (136 in 227), V9B3 2,943 (3,855 in 224). `make rom V9K_ROM=1 D4=1 TAG=53` with the data
   differs from test ROM 53's D4 build in those bytes only. VRAM: 5,120, 15,360 and 22,528 bytes of patterns.
 
 **Inferred (I):**
@@ -10239,8 +10239,9 @@ docs/V9990_BONUS_PLAN.md, sections 2-4. The brief, the report, the table of the 
   the datasheet's limits (16 sprites a line, 125 in all), not a real chip.
 
 **Known differences from the arcade:** the 12 shades; our text rows (HI and 1UP on one row, TARGET, POWER and TIME on
-one: the MSX2 edition's layout, approved); on TIME OVER's first frame the last shooting picture's sprites are still
-there in the arcade: its white letters and the bursts' colours do not fit in one bank, so one of the two waits a frame
-(17 ms).
+one: the MSX2 edition's layout, approved); TIME OVER's first frame, which still has the last shooting picture's
+sprites: the letters' two whites take entries 6 and 7 of bank 0 from the burst, so a burst alive on that very frame (run
+G; 18 of 240 simulated rounds) shows its two palest colours, cream and peach, as white for 17 ms. Everything else of
+that frame is exact.
 
 **Left:** the code (bn2), the test ROM (bnt54).

@@ -114,6 +114,8 @@ HEADER = """
 ;      figures still use them; done before R#13 changes), then R#13 = V9B_R13L (on lines 136-142: they look the same in both
 ;      banks), then the gun's, V9B_C1GI or V9B_C1GF (bank 1's 1-15), before line 158
 ;   2  on our lines 192-199: V9B_C2 (bank 0's 6-14: the bottom texts'; the burst's before)
+;      (TIME OVER's first picture still has the last sprites: there V9B_PT's 6 and 7, the text's whites, take the place of
+;      the burst's 6 and 7, its two lightest colours, from the blank on)
 ;   b  in the blank: R#13 = V9B_R13P, V9B_RB0 (bank 0's 6-14: the burst's), V9B_RB1 (bank 1's 1-15), V9B_RB2 (bank 2's 1-9)
 ; In the text states the same R#13 change is needed on lines 136-142, with V9B_PT's bank 2 loaded for good.
 ; Each is NAME (its colours in V9BT), NAME_P (R#14's value), NAME_N (its bytes).
@@ -253,7 +255,9 @@ def main(argv):
         return o
 
     # --- the banks' colours -------------------------------------------------------------------------------------
-    burst = sorted({c for p in range(52, 60) for c in colours(poses[p])} - {K})
+    # the burst's, the lightest first: on TIME OVER's first picture the text's two whites take entries 6 and 7
+    burst = sorted({c for p in range(52, 60) for c in colours(poses[p])} - {K},
+                   key=lambda c: (-float(lab(V.shown(np.array([c], float)))[0, 0]), c))
     assert len(burst) == 9
     gsets = [sorted(set(colours(g)) - {K}) for g in guns]
     assert len(gsets[0]) <= 14 and len(gsets[1]) <= 14
