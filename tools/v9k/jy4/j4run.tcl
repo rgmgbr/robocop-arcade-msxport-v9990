@@ -3,12 +3,17 @@
 # tools/v9k/jy4/burst.tcl.
 #   ::j4_every N   the V9990's frame that first shows every Nth picture (burst.tcl's records, all in OUT/j4.jyb; 0: none)
 #   ::j4_max N     at most so many frames (default 600)
+#   ::j4_rows {T N ...}   and from the time T on N frames of the V9990 in a row, whatever picture they show (no flicker: each
+#                  must be the whole picture that the last blank took; default none)
 # Writes OUT/j4.bin, a record a picture: "J4P1", v9_npic at its start (word), the length of what follows packed (int), the
 #   start's and the end's time (doubles), then, zlib: at its start (m4_pic) C000h-FFFFh, 0000h-00FFh, 1B80h-1BFFh, 3900h-39FFh;
 #   at its end (v9_ready 1) 3100h-32FFh (SLOTKEY), 3400h-35FFh (SATBUF), 3900h-39FFh, 3D00h-3DFFh (LINECNT).
 # A frame in j4.jyb is followed by a record "N", v9_npic as the picture it shows had it at its start (word).
 if {![info exists ::j4_every]} { set ::j4_every 0 }
 if {![info exists ::j4_max]} { set ::j4_max 600 }
+if {![info exists ::j4_rows]} { set ::j4_rows {} }
+set ::j4_rdy -1
+set ::j4_shown -1
 bn_labels 31
 set ::j4_on 0
 set ::j4_shots 0
@@ -57,9 +62,21 @@ proc j4_arm {} {
     set ::jb_last ""
     after time [j4_next] {set ::jb_t0 [machine_info time]; jb_first}
 }
+# frames in a row: the picture shown is the last one that a blank took (v9_ready 1, then 0)
+proc j4_row {n} {
+    if {$::jb_on || $::j4_sy eq "" || [peek $::rg_label(flow)]} { after time 0.05 [list j4_row $n]; return }
+    set ::jb_on 1
+    set ::jb_n $n
+    set ::jb_i 0
+    set ::jb_last ""
+    after time [j4_next] {set ::jb_t0 [machine_info time]; jb_first}
+}
+foreach {t n} $::j4_rows { after time [expr {$t - [machine_info time]}] [list j4_row $n] }
+debug set_watchpoint write_mem 0x3900 {} {if {$::wp_last_value == 1} { set ::j4_rdy $::j4_n } elseif {$::wp_last_value == 0} { set ::j4_shown $::j4_rdy }}
 catch {rename j4_jb_end {}}
 rename jb_end j4_jb_end
 proc jb_end {} {
+    if {$::jb_n > 1} { set ::j4_fr $::j4_shown }    ;# (the blank's routine clears v9_ready after the frame's first line)
     jb_put N 211 [binary format s $::j4_fr]
     j4_jb_end
 }
