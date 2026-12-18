@@ -1499,8 +1499,10 @@ gfu0:   ld a,(hl)
         dec (hl)
         or 1
         ret
-gfu2:   jp g_apf                ; (its index + 1; m2apt: on map 2 its camera stamp too, g_apf at FAR24's end)
-        ds 3,0                  ; (m2apt) gfu2's old bytes: g_join at its place
+gfu2:   ld a,(sp_idx)           ; (its index + 1)
+        ld (hl),a
+        xor a
+        ret
 g_join: ld a,(sp_q)             ; (room in the street's queue)
         cp SP_WAIT
         ret nc
@@ -1526,8 +1528,8 @@ gj2:    inc hl
         dec b
         ld c,a
         ld hl,sp_q
-        call g_jpush            ; (msx/enemies.asm sq_push: at its end, with the camera of the moment; m2apt: on map 2
-        jr g_join               ; the camera its record came into view with, g_jpush at FAR24's end)
+        call sq_push            ; (msx/enemies.asm: at its end, with the camera of the moment)
+        jr g_join
 
         if CR2W
 ; --- (CR2, 2026-12-12; lab builds only: tools/mkrom.py CR2W, CR2N; docs/V9990_PLAN.md, CR2) map 1's street backlog at
@@ -2194,9 +2196,8 @@ g2e2:   push ix
         ld a,d
         call map8
         pop af
-        pop iy
-        pop ix
-        ret
+        jp g2_cy                ; (m2apt) pop iy, pop ix, ret, then on CY (its head comes) g_apt's look; g2_go at its
+        ds 2,0                  ;   place (the 5 bytes of pop iy, pop ix, ret)
 
 g2_go:  ld a,c                  ; (the field slots 2-6 share queue 2)
         cp 3
@@ -3085,17 +3086,31 @@ s16s1:  ld l,a
 ; queue's head with the others kept behind it (v9g_bike); the one apart joins as the queue has room, lowest index first
 ; (g_join). Map 1, not a gated map, no place apart (8 queued and SP_APN apart), or a replacement's entry (bit 7):
 ; x_sq_head's rule (map 1's queue was never full at its bike in the checks' courses: tools/v9k/m2s16/lane_m1.tcl).
-        if $ > g_bkff
-        error "msx/v9k/v9gate.asm: s16_sol reaches g_bkf's place (msx/equ.inc g_bkff)"
+; (m2apt) g_apt's small entries (msx/v9k/v9gate.asm's end), here in the room before g_bkf's place
+g2_cy:  pop iy                  ; (g2_gate's end, map 2 only) as it was; when its head comes (CY), g_apt's look first: the
+        pop ix                  ; head's camera stamp read next (msx/enemies.asm spt_q) is its first one (registers as
+        ret nc                  ; g2_gate leaves them)
+        push af
+        call g_apt
+        pop af
+        ret
+gbk_m2a:                        ; (g_bkf, map 2 with the gate) g_apt's look first: a record joined since the last look has its
+        call g_apt              ; first stamp back before the bike's rule moves the queue's newest apart; HL -> sp_q
+        ld hl,sp_q
+        ret
+        if ($ > g_aptf) | (g_aptf+3 != g_bkff)
+        error "msx/v9k/v9gate.asm: s16_sol reaches g_apt's entry, or it is not just before g_bkf (msx/equ.inc g_aptf, g_bkff)"
         endif
-        ds g_bkff-$, 0
+        ds g_aptf-$, 0
+j_g_aptf:
+        jp g_apt                ; (m2apt) g_aptf (msx/far8.asm vb_apt, through fx_far): map 2's records apart, their stamps
 g_bkf:  ld a,(st_map)           ; map 1 keeps x_sq_head's rule (gbk_old, its copy): closed as test ROM 44 has it, it
         dec a                   ; changes only from ED-209's death on (the user, 2026-12-12; the main thread, at m2s16's
         jr z,gbk_old            ; merge)
         ld a,(g_on)
         or a
         jr z,gbk_old
-        ld hl,sp_q
+        call gbk_m2a            ; (m2apt) g_apt's look, then HL -> sp_q (ld hl,sp_q's 3 bytes: gbk_old at its place)
         ld a,(hl)
         cp SP_WAIT
         jr c,gbk_old            ; (room: v9g_bike took it; never here)
@@ -3111,7 +3126,6 @@ gbk2:   inc hl                  ; DE -> a place apart; HL -> the queue's head in
         ld a,(hl)
         dec a                   ; its newest: (head + SP_WAIT - 1) mod SP_WAIT, the queue full
         and SP_WAIT-1
-        ld c,a                  ; (m2apt) C = its entry
         inc hl
         add a,l
         ld l,a
@@ -3123,21 +3137,8 @@ gbk2:   inc hl                  ; DE -> a place apart; HL -> the queue's head in
         jr nc,gbk_old
         inc a                   ; apart, as v9g_full keeps them (its index + 1)
         ld (de),a
-        ex de,hl                ; (m2apt) and its entry's camera stamp kept with it (SP_APC), for g_join: v9g_bike's
-        call g_apc              ; bike takes its entry
-        ex de,hl
-        ld a,c
-        add a,a
-        add a,sp_qc&255         ; (spc_of's place for the street's queue: sp_qc + 2 x its entry)
-        ld l,a
-        adc a,sp_qc/256
-        sub l
-        ld h,a
-        ldi
-        ldi
-        ld hl,sp_q
-        dec (hl)
-        jp v9g_bike             ; the bike at the head, the others behind it (CY)
+        jp gbk_m2b              ; (m2apt) its first stamp kept with it (G_APK, G_APC), then the bike at the head, the others
+        ds 4,0                  ;   behind it (CY; the 7 bytes of ld hl,sp_q, dec (hl), jp v9g_bike: gbk_old at its place)
 gbk_old:                        ; (msx/bike.asm x_sq_head's rule, as it was there)
         ld hl,sp_q
         ld (hl),1
@@ -3159,56 +3160,137 @@ gbk_old:                        ; (msx/bike.asm x_sq_head's rule, as it was ther
         ld (hl),d
         ret
 
-; --- (m2apt) map 2's street records apart keep the camera their records came into view with (their first stamp). A record
-; read with the street's queue full waits apart (v9g_full); the queue's newest walker waits apart while the bike takes its
-; entry (g_bkf). Each joined the queue again with the camera of that moment (g_join's sq_push), so it came that much nearer
-; the view's middle than the arcade's (msx/enemies.asm sp_turn: its place moved by the camera's move since its stamp).
-; m2vt's case: record 58, the bald thrower, read at port camera 832, came at 1024 with the stamp of 994, x - camera 109, in
-; the view's middle, his walk over at once (the arcade's: 271, off the right edge, walking in). Now on map 2 each place
-; apart keeps its record's stamp (SP_APC) and g_join puts it back on the queue entry: it comes from its edge at the
-; arcade's distance, whatever the camera's move. Map 1 (closed as test ROM 44 has it) keeps the camera of the moment.
-g_apf:  ld a,(sp_idx)           ; v9g_full's gfu2: HL -> a free place apart, its index + 1 there (NC Z: it waits apart)
-        ld (hl),a
-        ld a,(st_map)           ; map 2: the camera of its read, its first stamp (msx/enemies.asm spawner: its trigger has
-        cp 2                    ; come into view now)
-        jr nz,gapf1
-        push de
-        ld de,(cam_x)
-        call g_apc
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        pop de
-gapf1:  xor a
-        ret
-g_jpush:                        ; g_join's sq_push: B = its record, C = 0, HL -> sp_q, DE -> its place apart (emptied)
-        ld a,(st_map)
-        cp 2
-        jp nz,sq_push           ; (map 1: the camera of the moment, as before)
-        push de
-        call sq_push            ; HL -> its entry's camera word's high byte
-        ex (sp),hl
-        call g_apc              ; HL -> its place's stamp
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        pop hl
-        ld (hl),d
-        dec hl
-        ld (hl),e
-        ret
-g_apc:  ld a,l                  ; HL -> a place apart (sp_ap + p): HL -> its stamp's word (SP_APC + 2p)
-        sub sp_ap&255
-        add a,a
-        add a,SP_APC&255
-        ld l,a
-        adc a,SP_APC/256
-        sub l
-        ld h,a
-        ret
-        if ((sp_ap&255)+SP_APN > 256) | (2*SP_APN > SP_APCN)
-        error "msx/v9k/v9gate.asm: sp_ap's places cross a page, or SP_APC's room is too small for them"
+; --- (m2apt) map 2's street records apart come from their edge, as the arcade's. A record read with the street's queue full
+; waits apart (v9g_full: sp_ap, K4k's); the bike takes the queue's newest walker's entry, the walker waiting apart (g_bkf).
+; Each joined the queue again with the camera of that moment (g_join's sq_push), and msx/enemies.asm sp_turn moves a
+; street walker's place by the camera's move since its stamp: it came that much nearer the view's middle (m2vt's record
+; 58, the bald thrower, read at port camera 832, came at x - camera 109 instead of the arcade's 271 and stood there).
+; Here each place apart keeps its record's first stamp: the camera of its read (the look in the tick it went apart: every
+; look of a tick sees the camera of the tick, msx/frame.asm camera_apply its first step) or its queue entry's (g_bkf). Once
+; its record has left the place (joined: g_join), the look puts that stamp back on its queue entry, so that the record
+; comes at the arcade's distance from its edge, whatever the camera's move (msx/enemies.asm spt_rec, its clamp at the
+; street's end as before). The looks: each head that comes on map 2 (g2_cy: g2_gate's CY at its decision's end, before
+; msx/enemies.asm spt_q reads the head's stamp; the round's opening's CY has none apart), g_bkf before it moves a walker
+; apart, and each tick after the spawner while the street's
+; queue is full (msx/far8.asm vb_apt, the van's bank's tick: a record goes apart only with the queue full, and the queue
+; has room again only through a head taken or g_bkf, each with its look first, so that every record apart is seen in the
+; tick it went apart, at its read's camera). A look at each call of the gate (113,620 on KRGF's map 2) moved map 2's
+; pictures from its 55th tick (W/m2apt_runs/m1), a wrapper's call and return at each call (v3) from tick 227 on CLR
+; (W/m2apt_runs/c3); these cost a jump at each decision and a test a tick until the queue fills. Map 1, closed as test
+; ROM 44 has it, runs none of this: v9g_full, g_join and v9g_more are as before, and map 1 never reaches g2_gate
+; (v9g_gate's g_map), g_bkf's map-2 part or FAR8's tick.
+GAP_QR:   equ sp_q+2            ; the street queue's records (its ring: count, head, then SP_WAIT records)
+        if ((G_APK&255)+SP_APN > 256) | ((G_APC&255)+2*SP_APN > 256) | ((GAP_QR&255)+SP_WAIT > 256) | ((sp_qc&255)+2*SP_WAIT > 256)
+        error "msx/v9k/v9gate.asm: G_APK, G_APC, sp_q's street records or their camera words cross a page (m2apt's g_apt)"
         endif
+g_apt:  push hl                 ; (registers kept) each place whose record changed since the last look
+        push de
+        push bc
+        ld hl,sp_ap
+        ld de,G_APK
+        ld b,SP_APN
+gap1:   ld a,(de)
+        cp (hl)
+        call nz,gap_p
+        inc hl
+        inc de
+        djnz gap1
+        pop bc
+        pop de
+        pop hl
+        ret
+gap_p:  push hl                 ; A = G_APK's byte (its record at the last look), HL -> sp_ap + p (its record now), DE ->
+        push de                 ; G_APK + p (HL, DE, BC kept)
+        push bc
+        or a
+        jr z,gap_c              ; (none there at the last look: a record new apart)
+        dec a                   ; the record there at the last look has left the place: joined the street's queue (g_join)
+        ld c,a
+        ld a,e
+        sub G_APK&255
+        add a,a
+        add a,G_APC&255
+        ld e,a
+        ld d,G_APC/256          ; DE -> its first stamp (G_APC + 2p)
+        ld hl,sp_q
+        ld b,(hl)               ; the records waiting
+        inc hl
+        ld a,(hl)               ; the head's entry
+        inc b
+        jr gap_f2
+gap_f:  push af
+        add a,GAP_QR&255
+        ld l,a
+        ld h,GAP_QR/256
+        ld a,(hl)
+        cp c
+        jr z,gap_fx
+        pop af
+        inc a
+        and SP_WAIT-1
+gap_f2: djnz gap_f
+        jr gap_0                ; (not waiting there: nothing to put back)
+gap_fx: pop af                  ; A = its entry: its camera word (sp_qc + 2 x its entry, the street's queue) takes the stamp
+        add a,a
+        add a,sp_qc&255
+        ld l,a
+        ld h,sp_qc/256
+        ex de,hl
+        ldi
+        ldi
+gap_0:  pop bc
+        pop de
+        pop hl
+        xor a                   ; the place's copy cleared
+        ld (de),a
+        ld a,(hl)               ; another record apart there now: new, its stamp the camera now
+        or a
+        ret z
+        push hl
+        push de
+        push bc
+gap_c:  ld a,(hl)               ; a record new apart: its first stamp, the camera now (the tick it went apart)
+        ld (de),a
+        ld a,e
+        sub G_APK&255
+        add a,a
+        add a,G_APC&255
+        ld l,a
+        ld h,G_APC/256
+        ld de,(cam_x)
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        pop bc
+        pop de
+        pop hl
+        ret
+gbk_m2b:                        ; (gbk2) DE -> the place apart, its record's index + 1 there; the queue's newest entry (the
+        ld a,e                  ; queue full) still holds that record and its stamp: both kept for g_apt (G_APK, G_APC)
+        sub sp_ap&255
+        ld c,a                  ; C = the place
+        add a,G_APK&255
+        ld l,a
+        ld h,G_APK/256
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        add a,a
+        add a,G_APC&255
+        ld e,a
+        ld d,G_APC/256          ; DE -> its stamp's word
+        ld a,(sp_q+1)
+        dec a
+        and SP_WAIT-1           ; the newest entry: (head + SP_WAIT - 1) mod SP_WAIT
+        add a,a
+        add a,sp_qc&255
+        ld l,a
+        ld h,sp_qc/256
+        ldi
+        ldi
+        ld hl,sp_q
+        dec (hl)
+        jp v9g_bike             ; the bike at the head, the others behind it (CY)
         if $ > 0C000h
-        error "msx/v9k/v9gate.asm: FAR24 passes C000h (m2apt's g_apf, g_jpush, g_apc)"
+        error "msx/v9k/v9gate.asm: FAR24 passes C000h (m2apt's g_apt)"
         endif
