@@ -9847,7 +9847,7 @@ view's columns and its feet on window lines DOR_L (24) to 211.
 - **V [M2DOR] the pictures** (pic45.tcl on main's and the fix's ROM, CLR, each in a fresh session; tools/v9k/m2apt/
   apt_sheet.py: build/archive/m2dor/sheets/clr_rec29.png, clr_rec24_25.png, clr_rec39_41.png): main's 29 at (847,351)
   and 24, 25 at (911,479) drawn by no entry, the fix's walking in from the edges; m2k_caps (--raster --mamepx):
-  character, HUD and band pixels differing 0 on all 28 pictures.
+  character, HUD and band pixels differing 0 on all 28 pictures (14 of each build).
 - **V [M2DOR] the round:** STAGE CLEAR on CLR, CLS and CLK at ticks 3866, 3907 and 2267 (main's 3919, 3890, 2243; MAME
   2082), DVN 3963 (main's 3939); MAME's 78 records all taken or made there (the port's 62 made), none made after the
   van's T + 63, no doorway thug alive then (their last ends at 1259). QUI and QUS end before 51, 55, 57, 58, 61, 62, 63,
