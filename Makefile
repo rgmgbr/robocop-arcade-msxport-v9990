@@ -454,10 +454,10 @@ rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1)
 		--blobhi BPP=$(BUILD)/conv/bpp_z.bin --blobhi BPD=$(BUILD)/conv/bp_data.bin \
 		--blobhi FILM1=$(BUILD)/conv/film1.bin --blobhi FILM2=$(BUILD)/conv/film2.bin \
 		--blobhi MUS=$(BUILD)/conv/music.bin $(if $(EN2MAPS),--blobhi EN2=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(EN2BLOB)) --en2 $(EN2MAPS)) $(if $(M7MAP),--en2last --blobhi SM7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/sfx_m7.bin)) \
-		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin $(if $(filter 1,$(V9K_ROM)),--blobhi ROOMB=~9 --blobhi FAR36=!msx/v9k/v9gate4.asm) --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
+		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin $(if $(filter 1,$(V9K_ROM)),--blobhi R4S2=$(BUILD)/v9k/r4sfx/r4s2.bin --blobhi ROOMB=~8 --blobhi FAR36=!msx/v9k/v9gate4.asm) --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
 		$(if $(M27MAPS),--blobhi BS5=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss5.bin)) $(if $(M6MAP),--blobhi B6A=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6c.bin)) \
 		$(if $(M7MAP),--blobhi ED7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ed25.bin) --blobhi M26=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/miss26.bin) --blobhi KD27=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/kid.bin)) \
-		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm $(if $(filter 55,$(LAB)),--farx msx/probe5/p5.asm ,--far msx/v9k/v9draw.asm --far msx/v9k/v9flow.asm )--blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin) $(foreach b,V9C5=v9c5 V9C6=v9c6 V9C7=v9c7 V9P2=v9p,--blobend $(word 1,$(subst =, ,$(b)))=$(BUILD)/v9k/game2/$(word 2,$(subst =, ,$(b))).bin) --fartail V9ZF=FAR32:$(BUILD)/v9k/game2/zxfar.bin --blobtail V9ZT=TITLE:$(BUILD)/v9k/game2/zxtit.bin --blobtail V9VN=V9C7:$(BUILD)/v9k/game2/v9van.bin $(foreach b,V9BT=S4:v9bt V9B1=S2:v9b1 V9B2=S7:v9b2 V9B3=S6:v9b3 V9F1=SPN:bnf1 V9F2=S5:bnf2,--blobtail $(word 1,$(subst :, ,$(b))):$(BUILD)/v9k/bonus/$(word 2,$(subst :, ,$(b))).bin))
+		$(foreach m,$(MAPS),--map $(m)=$(if $(filter $(m),$(subst $(comma), ,$(M27MAPS))),$(M27),$(BUILD)/conv)/stage$(m)) $(if $(filter 1,$(V9K_ROM)),--v9k --far msx/v9k/v9boot.asm --far msx/v9k/v9r.asm --far msx/v9k/v9front.asm $(if $(filter 55,$(LAB)),--farx msx/probe5/p5.asm ,--far msx/v9k/v9draw.asm --far msx/v9k/v9flow.asm )--blobhi V9H=$(BUILD)/v9k/game/v9h.bin --blobhi V9P=$(BUILD)/v9k/game/v9p.bin --blobhi V9C1=$(BUILD)/v9k/game/v9c1.bin --blobhi V9C2=$(BUILD)/v9k/game/v9c2.bin $(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),$(if $(wildcard $(BUILD)/v9k/game/v9c3.bin),--blobhi V9C3=$(BUILD)/v9k/game/v9c3.bin)) $(if $(wildcard $(BUILD)/v9k/game/v9c4.bin),--blobhi V9C4=$(BUILD)/v9k/game/v9c4.bin) $(foreach b,V9C5=v9c5 V9C6=v9c6 V9C7=v9c7 V9P2=v9p,--blobend $(word 1,$(subst =, ,$(b)))=$(BUILD)/v9k/game2/$(word 2,$(subst =, ,$(b))).bin) --fartail V9ZF=FAR32:$(BUILD)/v9k/game2/zxfar.bin --blobtail V9ZT=TITLE:$(BUILD)/v9k/game2/zxtit.bin --blobtail V9VN=V9C7:$(BUILD)/v9k/game2/v9van.bin $(foreach b,V9BT=S4:v9bt V9B1=S2:v9b1 V9B2=S7:v9b2 V9B3=S6:v9b3 V9F1=SPN:bnf1 V9F2=S5:bnf2,--blobtail $(word 1,$(subst :, ,$(b))):$(BUILD)/v9k/bonus/$(word 2,$(subst :, ,$(b))).bin) --blobtail R4S1=RTX:$(BUILD)/v9k/r4sfx/r4s1.bin --blobtail R4S3=S3:$(BUILD)/v9k/r4sfx/r4s3.bin)
 
 # The whole port's ROM budget (tools/rombudget.py, docs/ROM_BUDGET.md): every stage's tiles and every
 # object type's frames from the arcade's data, priced at stage 1's conversions
@@ -1088,6 +1088,7 @@ v9inc: v9game v9game2 v9bonus sfx
 	cp $(BUILD)/v9k/game2/v9zx.inc $(BUILD)/v9k/game2/m2k3.inc $(BUILD)/v9k/game2/m2j2.inc $(BUILD)/rom/
 	$(VPYTHON) -I tools/v9k/bn2/mkbnsfx.py $(BUILD)/mame/sfx $(BUILD)/conv $(V9BON)
 	cp $(V9BON)/v9bonus.inc $(V9BON)/v9bonus_z.inc $(V9BON)/sfx_tabv.inc $(BUILD)/rom/
+	$(VPYTHON) -I tools/v9k/jy5/mkr4sfx.py $(BUILD)/mame/sfx $(V9BON)/sfx_tabv.inc $(BUILD)/v9k/r4sfx $(BUILD)/rom
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 # bn1 (2026-12-18, docs/V9990_BONUS_PLAN.md): the shooting bonus round (round 3) as the V9990's data, from the set, the
@@ -1095,6 +1096,8 @@ v9rom:
 # tails of blobs S4, S2, S7 and S6 (rom's --blobtail V9BT, V9B1-V9B3)
 # (bn2) its sounds $0C, $23 and $2B, which the effects' set leaves out, and its gun's row: bnf1.bin and bnf2.bin, in the
 # tails of SPN and S5 (V9F1, V9F2), and sfx_tabv.inc, the effects' table with them (v9inc: tools/v9k/bn2/mkbnsfx.py)
+# (jy5) map 4's $26 and $0E: $(BUILD)/v9k/r4sfx, in the tail of RTX and the bank after it (R4S1, R4S2) and in S3's (R4S3), their
+# rows put into build/rom's sfx_tabv.inc (v9inc: tools/v9k/jy5/mkr4sfx.py)
 V9BON := $(BUILD)/v9k/bonus
 .PHONY: v9bonus
 v9bonus: $(V9BON)/v9bonus.inc
