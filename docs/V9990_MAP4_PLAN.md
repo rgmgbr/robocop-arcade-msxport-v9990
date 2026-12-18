@@ -9,8 +9,8 @@ front). The next round is planned only once the user closes this one.
 
 Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k.
 
-**State:** the plan's first version, with what is known before the surveys. Steps jy1 and jy2 measure the rest; section 3 (the
-design) and the building steps are completed from their reports.
+**State:** jy1 (the arcade measured) is done and merged; jy2 (the engine and the room) is ending. Section 3 is the design, made from
+their reports and from measures of the main thread's own (tools/v9k/jy_design: arena.py, over.py, split.py, on the captures of W/jy1_runs). Section 4 has the steps.
 
 ## 1. What is known
 
@@ -60,26 +60,121 @@ design) and the building steps are completed from their reports.
 7. **The test ROM:** built from a fresh clone, its checks as test ROM 53's and 54's (the idle path, random power-on RAM, the FS-A1ST,
    with and without an OPL4, maps 1, 2 and the bonus round unchanged), with its two cheat twins and the 4 key at START.
 
-## 3. The design
+## 3. The design (the main thread, 2026-12-18)
 
-To be written from jy1's and jy2's reports. Decided already:
+Decided before the surveys, and still so:
 
-- **Room first, from data nobody sees:** the V9958 pictures above go before anything else. No content is cut, and maps 1 and 2 and
+- **Room first, from data nobody sees:** the V9958 pictures go before anything else. No content is cut, and maps 1 and 2 and
   the bonus round keep their bytes.
-- **A map's V9990 data is packed in the ROM** and unpacked when the map starts, into the V9990's VRAM and the turbo R's free RAM. Map 4
-  is the first; the format must serve the later maps too, which would not fit raw.
+- **A map's V9990 data is packed in the ROM** and unpacked when the map starts. Map 4 is the first; the format must serve the later
+  maps too, which would not fit raw.
 - **Few and large steps.** Map 2 took more than fifty small ones. Here each building step ends with something that runs.
 - **The proof is the picture:** MAME's captures against ours at the same state, at places and moments nobody chose by hand.
 
+### 3.1 The layers
+
+- **Layer A is the front, layer B the back,** with the arcade's parallax in x and y (the back moves a quarter). Every sprite is in
+  front of both in play (V, jy1). Columns of 64 rows in a ring, as map 2's.
+- The arena (3.5) is the one place where the layers change their parts.
+
+### 3.2 The colours
+
+- **Bank 0 holds both layers and the machines' palettes 1, 2 and 14** (the lift and the vehicles, the rollers and the tracks, the
+  presses), fitted by scene. Banks 1 to 3 are map 2's sprite banks as they are, so its cells are shared byte for byte.
+- The cost, the mean dE by stretch (V, jy1): the scenery A 4.9, B 4.3, C 4.6, D 4.3, E 3.9, H 3.4, F 2.9, G 2.8; the machines 3.1 to
+  6.5. Map 2's, which the user took as perfect, are 1.9 to 3.0 and, for its props, 3.3 to 6.1.
+- **One bank for the whole height, not two** (V, split.py): a second colour change on the street at its best line brings the scenery
+  from 4.8 to 3.7 (A), 3.6 to 3.4 (B), 4.4 to 3.3 (C), 4.3 to 3.6 (D). But the machines cross the line, so they keep only the 4
+  entries common to both, and go from 4.3 to 11.3, 6.8 to 10.3, 6.7 to 10.1, 4.9 to 5.9. Not worth it.
+- The police car as on map 2 (sprites, bank 3's free entries). The HUD's top group in bank 2 and its LOW run by stretch, as map 2's.
+
+### 3.3 The V9990's memory (rows of 16 lines: 64 patterns, or 16 cells of 16 x 16)
+
+| Half | Rows | What |
+|---|---|---|
+| A | 0-13 | front patterns, up to 896, with the gantries' composed tiles (3.4) |
+| A | 14-27 | the shutters' canvases T and D |
+| A | 28-95, 112-126 | store |
+| A | 96-111 | the sprites' slots |
+| A | 127 | the sprite table |
+| B | 0-3 | back patterns |
+| B | 4-17 | canvas C |
+| B | 18-31 | keys of the street only, later the arena's data |
+| B | 32-119 | store |
+| B | 120-127 | the name tables |
+
+- The store is 185 rows, 2,960 keys: every key of map 4 in VRAM, so no cell comes from the ROM in play.
+- Keys seen on the street only (the sniper, the jet-packs, the car, the presses, the magnets, the rollers, the crates) sit in the rows
+  the arena takes over: 14 in B and 8 in A. The busiest keys sit in A, where a copy needs no other half.
+- **A copy from B's half to A's has the write mask 00FFh** (jy2; a fault that only a real machine shows).
+
+### 3.4 The objects
+
+- **The presses:** the gantry stands still, so it goes into the front layer. Its cells are drawn as covering sprites only over whoever
+  stands behind it: a general "cover" routine, which the arena uses too. Platform and rods are sprites. Once weapon 3 destroys a press,
+  its columns are drawn again without it.
+- **Everything else is sprites,** in the arcade's order (arcade.md, section 4): lists 1, 2 and 3, the lift, RoboCop, the bullets, the shots,
+  list 4 (presses, slabs, explosions, HELP), the text.
+- **The hit flash** is made at run time, as map 2's. The vehicles' flash in bank 0 likewise.
+
+### 3.5 The arena (stretch G: the camera stands at 1792, 384 until the end)
+
+The two vehicles are 112 x 144 px each; with them as sprites 56 to 88 % of the ticks pass 16 sprites a line (V). They never move in the
+same tick and never overlap in a pixel (V, over.py: 11 px apart at the least on the walk). At rest only 48 px of each are visible.
+
+- **The scenery, front over back, is composed into layer B** ahead of time and switched in one blank at the boss point.
+- **The moving vehicle's body is layer A,** moved by A's scroll: no blit a tick (map 2's van, "Way A"). Its arm and claws go into a small
+  strip of A's patterns, two copies, one shown while the other is written. Its green flash is other names.
+- **The still vehicle** is composed once a turn into B's hidden quadrant and shown by B's scroll. Its bobbing arm is sprites. In the
+  entrance (160 ticks) the second vehicle is sprites.
+- **The crowd goes behind layer A** by the sprites' priority bit, with the cover routine over the still vehicle.
+- What is left, in % of the ticks with a line over 16, and the most on a line (V, arena.py, whole cells, no explosions):
+
+| Drawn by the layers | j4n | j4q | j4c | j4x | j4s | j4b |
+|---|---|---|---|---|---|---|
+| both bodies | 20.6 | 84.3 | 2.4 | 24.9 | 17.6 | 3.7 |
+| both bodies, the moving one's arm and claws (the design) | 0.4 (19) | 8.3 (20) | 0.0 (17) | 3.0 (22) | 0.3 (19) | 0.0 (16) |
+| everything of both | 0.0 (13) | 5.1 (20) | 0.0 (15) | 2.2 (19) | 0.0 (13) | 0.0 (15) |
+
+- The explosions are sprites. One that has no room for its whole life is not shown: a known difference.
+- **The crowd at the boss point:** whoever is alive stays and fights on, as in the arcade. Those the gate still holds come in first.
+  Nobody comes in at or after the boss's death (the user's rule).
+
+### 3.6 The rules
+
+rules.md (iCloud build/archive/jy1) lists what our rules cut. What changes for map 4, and for map 4 only:
+
+- the crowd's own slots (9 + 6, as map 2's) and a gate of its own (map 2's `g2_gate` is the model): the user's rule of the crowd that
+  waits out of view;
+- the arrest at the arcade's pace, and a place of his own for its man, so that the round can never hang on STAGE CLEAR;
+- the jet-packs and the slabs no longer one at a time; the conveyor carries him 1 px a tick and the enemies 2;
+- his punch and his touch by type, the claws' 800 points, the presses that stop only weapons 0 and 1, the vehicles' voice at the arcade's
+  times, the sounds $26 and $0E;
+- map 2's eleven corrections, opened to map 4 where the arcade is the same.
+
+### 3.7 The data between the steps (build/v9k/game4, the `v9game4` target of tools/v9k/map4.mk)
+
+- v9h.bin (the head), v9k.inc and v9k_scenes.inc in map 2's formats.
+- Cell ids 0-2047 are map 1's, 2048-3583 map 2's, 4096 on map 4's own. Map 4's own cells are unflipped, 128 B each, in ZX0 pages of 16 KB
+  less the first 64 bytes (127 cells a page).
+- The patterns as ZX0 streams, each inside one bank. The columns raw, 64 rows each (224 front, 80 back).
+- An include with the numbers of the records drawn by code and not through ETYPE.
+- The ROM: 22 banks are free (jy2). Forecast for map 4: 17 to 21 (head 6, own cells 3, patterns 4, columns 5 or less, code 2 to 3).
+
 ## 4. The steps
 
-| Step | What | After | Runs |
+| Step | What | After | Emulator |
 |---|---|---|---|
-| **jy1** | The arcade's round 4 measured: MAME runs (a clear, every enemy alive, deaths), the layers, the order, the objects and their cells, the lines over 16, the key ticks, the pace, the sounds, the screens' changes frame by frame; the list of what our rules cut or simplify | - | MAME |
-| **jy2** | The engine and the ROM: where a map plugs in and what map 4 needs there; the room made and proven; the way from the bonus round into round 4; map 4's rules running to the clear, still undrawn; the 4 key | - | lanes a, b |
-| later | The pictures' conversion; the drawing; the crowd gate, the boss and the end; the checks; test ROM 55 | jy1, jy2 | |
+| **jy1** | The arcade's round 4 measured; what our rules cut | - | done |
+| **jy2** | The engine and the ROM: the room, the way into round 4, its rules run to the clear, undrawn, the 4 key | - | ending |
+| **jy3** | The pictures: the data of 3.7, first a draft that is complete in format, then the fits, the previews, the proof against MAME, the arena's data | jy1 | none |
+| **jy4** | The engine draws map 4: the loader with packed cells and the second store, the camera with the parallax, the columns, the scene's and the HUD's colours, the shutters, the crowd and RoboCop | jy2, jy3's draft | lane a |
+| **jy5** | The rules of 3.6: the slots, the gate, the corrections, the two sounds | jy2 | lane b |
+| **jy6** | The other objects: the lift, the presses with their gantry and the cover routine, the rollers, the magnets, the slabs, weapon 3 | jy4 | lane a |
+| **jy7** | The arena, the arrest and the end | jy4, jy5 | lane b |
+| **jy8** | The checks of section 2, every course; test ROM 55 with its cheat twins | all | both |
 
-Their briefs: build/archive/jy1/ and build/archive/jy2/ (iCloud).
+Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
 
 ## 5. What each step found
 
