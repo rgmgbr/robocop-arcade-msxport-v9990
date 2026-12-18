@@ -10282,7 +10282,7 @@ ROM.
   table, the palette and R#13 on four lines) is bn1's model's: 0 of 60,812 pictures differ. 930 pictures as the screen shows
   them, pixel by pixel against MAME's snapshots: nothing but bn1's 12 listed colours.
 - **V [BN2] 60 pictures a second:** a picture is made in 0.97-1.28 ms, 5.3 at most, and ready at line 244 of 262 at the
-  latest (the round's first; 232 after it, with an OPL4; 142 on the FS-A1ST): none late in 60,812. 4.2-4.3 % of the
+  latest (the round's first; 232 after it, with an OPL4; 141 on the FS-A1ST): none late in 60,812. 4.2-4.3 % of the
   V9990's frames show no new picture, as the arcade's 57.44 Hz on a 59.92 Hz screen must.
 - **V [BN2] the writes:** names, sprites and scrolls in the blank (the rows done 16 lines after the VI, 34 before the
   picture), no palette byte on a line of the picture but on entries not shown there, R#6 05h only, the scrolls 0, no write of
