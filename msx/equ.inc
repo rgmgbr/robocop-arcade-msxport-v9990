@@ -405,13 +405,6 @@ g_edinf:   equ FAR_AT+21       ; (K4k) FAR24's (M1C: from FAR30): ED-209's entra
 g_fullf:   equ FAR_AT+27       ; (K4k) FAR24's (M1C: from FAR30): a street record with its queue full (CY sq_push, NC Z apart, NC NZ again)
 g_bikef:   equ FAR_AT+24       ; (K4i) FAR24's (M1C: from FAR30): the bike's record at the street queue's head, the others kept (CY: done)
 g_bkff:    equ FAR_AT+1F00h    ; (m2s16, V9K) FAR24's: sq_head (msx/ram2.asm x_sqh2): the bike's record with the street's queue full
-g_aptf:    equ FAR_AT+1EFDh    ; (m2apt, V9K) FAR24's (msx/v9k/v9gate.asm g_apt, through fx_far from FAR8's msx/far8.asm vb_apt): map 2's
-                               ;   street records apart, each joined record's first camera stamp put back on its queue entry
-G_APK:     equ 1710h           ; (m2apt, V9K) SP_APN bytes: map 2's copy of sp_ap at g_apt's last look (each place's record, index + 1;
-                               ;   0 none). Page 0's free room left by hc_rm (msx/v9k/v9ovf.asm checks it): its image's zeros at the
-                               ;   start, written by g_apt and g_bkf only
-G_APC:     equ 3CB2h           ; (m2apt, V9K) SP_APN words: each place's first stamp, the camera its record came into view with (page
-                               ;   0's free bytes from edfo + 2 to RTXRAM: msx/v9k/v9ram.inc checks them), written before it is read
 g_blogf:   equ FAR_AT+30       ; (CR2, CR2W lab builds) FAR24's: CY while map 1's street backlog lasts (msx/v9k/v9gate.asm v9g_blog)
 g_scwf:    equ FAR_AT+33       ; (CR2, CR2W 3) FAR24's: CY the camera holds this tick (v9g_scw)
 flg10:     equ FAR_AT+48       ; (F7j4) msx/far10.asm's: over the table's 32, the effects give way first (robo_sprites rs_rm)

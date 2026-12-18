@@ -78,9 +78,6 @@ RTX_LEN:   equ 64
         if (CMDB+21 > car_on) | (edfo+2 > RTXRAM) | (RTXRAM+RTX_LEN > LINECNT)
         error "msx/v9k/v9ram.inc: CMDB, the car's and the light's bytes, edfo and RTXRAM overlap"
         endif
-        if (G_APC < edfo+2) | (G_APC+2*7 > RTXRAM)
-        error "msx/v9k/v9ram.inc: G_APC (msx/equ.inc, m2apt: map 2's first stamps of the records apart) off edfo + 2 to RTXRAM"
-        endif
 M2X_AT:    equ 0BFB0h           ; (m2r2) FAR30's entries for map 2's shutters (msx/v9k/v9boot.asm m2x_tab, at this fixed
 M2X_FRAME: equ M2X_AT+0         ; place; msx/v9k/v9text.asm calls them through fx_far, each one's argument in C): vo_frame,
 M2X_WAIT:  equ M2X_AT+3         ;   vo_wait (C frames), vo_r8 (R#8 = C), vo_umap (A = C), vo_mprep, vo_mfull, vo_msat,
