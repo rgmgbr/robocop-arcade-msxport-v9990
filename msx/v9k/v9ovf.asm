@@ -1313,7 +1313,11 @@ wadr2:                          ; (m2k's hc_rm; m2i3: in FAR33) cell_vram's firs
         pop bc
 wd2x:   pop af
         jp wadr
-        ds 20,0                 ; (m2i3) hc_rm's old room in page 0 (free: wd2h and the code past it at their places)
+        if $ != G_APK
+        error "msx/v9k/v9ovf.asm: hc_rm's old room is not G_APK's (msx/equ.inc: map 2's copy of the records apart, m2apt)"
+        endif
+        ds 20,0                 ; (m2i3) hc_rm's old room in page 0 (free: wd2h and the code past it at their places);
+                                ; (m2apt) never run: G_APK (msx/equ.inc), map 2's RAM, its first 7 bytes
 wd2h:   push bc                 ; (m2k3) FAR33's m3_cell: the stretch's banks and pens; (m2k4) DE back as its slot's
         push hl                 ; place: a block flipped at a switch keeps the pair built ahead
         ld hl,d3_m2k3+3

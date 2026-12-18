@@ -9672,3 +9672,109 @@ The way (FAR34, map 2 only), as built:
 
 **Not done:** nothing for the fix list (the frames late); the six courses, map 1's lane, DST and DVN on the way's builds
 (no candidate); the game over's closing (not m2_rows's); real hardware.
+
+## M2APT (2026-12-18): map 2's street walkers back from waiting apart come in from their edge, as the arcade's; no test ROM
+
+Branch m2apt from main's 62bd63a (clone W/m2apt, runs W/m2apt_runs; W = ~/msxports-work/v9k). The user's last item
+before map 2 closes (2026-12-17): a thug who waited in the queue and was pushed into it again comes in inside the view
+instead of walking in from the edge as in the arcade (M2VT's record 58). The brief: build/archive/m2apt/BRIEF_m2apt.md;
+the report: build/archive/m2apt/m2apt.md, its sheets beside it. Base: main's `make rom TAG=44`
+58cdc722c178130cb9ae254fd06ec08ae3f4425d724113768615a91322519473, its D4 twin
+49f892f7b66e9203dc03c6ccb95e5ac4e55c5ca8f39718a4c6be643374142da8. After (79ce00c): `make rom TAG=44`
+4752f4b1d6490b6b10d43da53974df07aebf589d0a7f0491fa92e63297c5794f, D4 twin
+88f094eb042b2a2d980f6ec328b71a2613dc9d544965553c742ec75101af65a4. A control build, not committed
+(W/m2apt_runs/control.diff: the same code with gap_fx's `ex de,hl` a `nop`, so the looks run and put no stamp back):
+7f715e09afe625516ac70d61e3fe4f527032e3816d13ce735d123909843f4cc5. Courses (lane a, each batch in a fresh openMSX 22.0,
+the FS-A1GT; CLS, QUS and IS the FS-A1ST), each with tools/v9k/m2apt/apt_probe.tcl: m2s16's six
+(tools/v9k/m2s16/lane_s16.tcl, KRGF first; runs b1 main, c4 the fix, c4c the control); M2DTH's DGO on TAG=44 (b2, c4g)
+and DST, DVN on the D4 twin (b3, c4d; tools/v9k/m2dth/dth_lane.tcl); map 1's lane (tools/v9k/m2apt/lane_m1.tcl, m1v4);
+the pictures through tools/v9k/m2t45/pic45.tcl (pcm, pcf, pqm, pqf); MAME 0.289's m2n
+(build/v9k/mame2/m2n/timeline.txt).
+
+The change (FAR24 and FAR8; v9g_full, g_join and v9g_more, shared with map 1, as they were): each place apart keeps its
+record's first camera stamp, and a look puts it back on the record's queue entry once the record has joined the queue.
+- RAM: G_APK (msx/equ.inc 1710h, 7 bytes: map 2's copy of sp_ap at the last look; the 20 bytes hc_rm left in map 2's
+  page 0 image, msx/v9k/v9ovf.asm checks the place) and G_APC (3CB2h-3CBFh, 7 words: each place's first stamp; page 0's
+  free bytes from edfo + 2 to RTXRAM, msx/v9k/v9ram.inc checks them). The page 0 image's load writes G_APK's zeros at
+  round 2's set-up, where rs_round clears sp_ap; G_APC is written before it is read.
+- FAR24's g_apt (BF5Ah; j_g_aptf at BEFDh, msx/equ.inc g_aptf): a place whose sp_ap byte differs from G_APK's: the
+  record G_APK held has joined, so its queue entry (found from the street queue's head over its count) takes G_APC's
+  word in sp_qc; a record new apart there takes cam_x, the camera of the tick it went apart (v9g_full puts it apart in
+  its read's tick).
+- The looks: g2_cy at g2_gate's end (its pop iy, pop ix, ret moved there; on CY, a head that comes, g_apt first, so the
+  head's stamp that msx/enemies.asm spt_q reads next is its first one); gbk_m2a at g_bkf's map 2 part (before the bike's
+  rule moves the queue's newest apart); gbk_m2b (that walker's place takes its record and its entry's stamp); FAR8's
+  vb_apt (j_vb_tick, map 2's every tick after the spawner): with the street's queue full and sp_ap not G_APK, g_apt
+  through fx_far. A record goes apart only with the queue full, and the queue has room again only through a head taken
+  or g_bkf, each with its look first.
+- FAR24 8026 -> 8180 bytes (bank 50), FAR8 5539 -> 5577 (bank 34; vb_apt at B5A3h). Two designs rejected on their runs:
+  a look at each call of the gate (113,620 calls on KRGF's map 2) moved map 2's pictures from its 55th tick; a wrapper's
+  call and return at each call from tick 227 on CLR. The first design (1d5d809) ran its look in g_join and v9g_full,
+  shared with map 1.
+
+**Verified (V):**
+- **V [M2APT] the cause.** v9g_full puts a street record read with the queue full apart (sp_ap); g_bkf moves the queue's
+  newest walker apart for the bike; g_join brings each back through msx/enemies.asm sq_push, which stamps the camera of
+  that moment (sp_qc); spt_rec places a street walker at its x + (camera now - stamp), clamped at the street's end (x
+  1535). Main's stamps for the records back (apt_probe's Q and K lines): 2-164 pixels past the camera of their read, so
+  a walker due beyond the right edge came inside the view and one due at the left edge came further out.
+- **V [M2APT] the records back from apart** (tools/v9k/m2apt/apt_ana.py: x on the view at the record's first tick, 0 the
+  view's left edge; main / the fix / MAME):
+  - CLR, CLS, CLK, DST, DVN: 27 ($09) -51 (DST, DVN -41) / -17 / -17; 55 ($2B) -19 / -17 / -17; 58 ($1D) 107 (CLS 105) /
+    255 / 271; 61 ($09) 159 / 255 / 271; 62 ($01) 175 / 255 / 287; 63 ($01) 191 / 255 / 303. Each walks in: 58 at 251,
+    241, 227 the next ticks. 31 and 32 ($2B: -33, -49) were stamped at their read on main too; 24 and 25 (doorway thugs,
+    act FFh: 143 / 143 / 207) are placed at their door, with no stamp.
+  - QUI, QUS: 17 ($2B) -63 / -17 / -17; 19, 20 ($01) -75, -79 / -17 / -17; 23 ($01) -83 / -17 / -17; 27 ($09) -65 / -17
+    / -17; 30 -17 / -17 / -17; 55 -19 / -17 / -17; 41 (doorway) -321 / -189 / 191; 57, 58, 61, 62 and 63 never made on
+    main (the course ends), 58, 62 and 63 on the fix. KRGF: 17 ($2B) -62 / -16 / -17. DGO: none apart.
+  - Every record back has its read's camera as its stamp on the fix (CLR 27 464, 55 768, 58 832, 61-63 912).
+- **V [M2APT] the writes** (apt_probe's W lines, watchpoints on G_APK and G_APC): only the page 0 image's load (bank 56,
+  PC A184h, zeros at 1710h-1716h at each course's set-up) and FAR24's g_apt and gbk_m2b (bank 50).
+- **V [M2APT] the pictures** (pic45.tcl on main's and the fix's ROM, CLR and QUI each in a fresh session; m2c_log's T
+  lines equal to runs b1 and c4; tools/v9k/m2apt/caps.sh and apt_sheet.py): CLR's record 58 on main at tick 1391 stands
+  in the view's middle before RoboCop; on the fix at 1403 it walks in from the right edge (ticks 1401-1411), as 61, 62
+  and 63 do (sheets clr_rec58, clr_rec61, clr_rec62, clr_rec63). m2k_caps: character, HUD and band pixels differing 0 on
+  all 63 pictures. QUI's 17-23 and CLR's 27 come at y 479, above the window then (camyw 485-541): no picture shows their
+  first ticks.
+- **V [M2APT] the logic against main's** (tools/v9k/m2apt/apt_tcmp.py, m2c_log's T lines). Main against the control (the
+  looks' cost only): camxw from CLR's and CLK's tick 274, CLS's 92, QUI's and QUS's 161; the rest from 427 (CLR, CLS,
+  CLK) and 338 (QUI, QUS), where a record is made a tick later. The control against the fix (the stamps only): every
+  field equal to CLR's tick 1379, CLS's and CLK's 1355, QUI's and QUS's 503, the ticks where the first records back with
+  their kept stamps come and act. DGO (no record apart): every log equal to main's but three lines (a picture and an R
+  line a tick later, a sample's count); 3,106 pictures on both.
+- **V [M2APT] the round:** STAGE CLEAR on CLR, CLS and CLK at ticks 3919, 3890 and 2243 (main's 3919, 3915, 2363; MAME
+  2082); no record of MAME's never made there (78 of 78 taken or made, the port's 62 made). QUI and QUS never made 58,
+  61, 62, 63, 68 and 69 by the course's end (main's 57, 58, 61, 62, 63, 68 and 69).
+- **V [M2APT] lines over 16** (tools/v9k/m2tg/m2tg_over.py): main 0 on the nine courses. The fix: CLR, CLK, KRGF, DST
+  and DGO 0; CLS 3 pictures (ticks 3134-3139, worst 19 on lines 58-66: 9 enemy bullets, RoboCop jumping and his shots,
+  the two gunmen up high, $09 and $1D, in the van's fight; the limit takes 70, 31 and 31 pixels of the window gunman's
+  legs, x 29-47, y 59-66: run pls, tools/v9k/m2van/m2van_lostpix.py), DVN 3 (3132-3138, 17 on lines 57-66: the same
+  mix), QUI and QUS 1 (tick 1006, 17 on lines 172-184: three $2B walkers, the bike's 5 entries, a $01, 2 more). The
+  control: CLS 1 (tick 3133, 17: 9 bullets, his shots, RoboCop, the two gunmen), its other five courses 0 (DST, DVN and
+  DGO not run on it). Main at the same moment of the van's fight is at the limit: 16 a line in 7 pictures of DVN (ticks
+  3147-3156) and 10 of DST (3162-3175).
+- **V [M2APT] map 1:** lane_m1.tcl's five courses on the fix against main's run W/m2gar_runs/f_m1 (main's ROM): TLC's,
+  I's and IS's logs byte-equal; KRGF's and TLE's equal through map 1 and into map 2, to 145.574 s and 149.144 s (map 2
+  from 141.872 and 146.263 s). Coverage: vb_apt from map 2's first tick (141.8832 and 146.2741 s), g2_cy from 146.28 and
+  150.97 s, g_apt from 146.67 and 151.28 s; g_bkf, gbk_m2a and gbk_m2b 0; all 0 on TLC, I and IS. W/nb1_runs/cmp_nb1.sh:
+  as main's (W/m2gar_runs/cmp_nb1_f1.txt) but in map 2's parts (TLE's play 2, KRGF's lines after its first 3340).
+- **V [M2APT] the checks:** `make test` 206 OK (16 skipped); `python3 -I tools/ramlint.py --m6 --m7` 0 new overlaps (204
+  and 206 known); zcost against main and W/main_logs/zc_new35/game_v9k_test44: banks 34 (FAR8) and 50 (FAR24) only, "map
+  1 code differs at 0 bytes outside sites, map 2's page 0, the set-up's tables and vmap".
+- **V [M2APT] the arcade** (m2n timeline): MAME spawns a street record at its read (58 at x 1359 with the camera at
+  1088, 271 past it). The port's walker waits in its queue and comes at the same distance from the camera as at its read
+  (sp_turn's shift from the stamp); past the street's end the clamp keeps it at x 1535, so 58 and 61-63 come 16-48
+  pixels nearer than the arcade's, walking in from the edge.
+
+**Inferred (I):**
+- **I [M2APT]** the lines over 16 on CLS, DVN, QUI and QUS are not the stamps' own: the van's fight counts the bullets
+  as drawn when it lets a passenger in (M2VAN) and no gate holds a bullet, so a jump through 9 bullets passes 16; main
+  stood at 16 there and the control's timing alone passes it on CLS. QUI's is M2S16's open item, the present characters'
+  growth on the street, with the walkers back at the edge at the arcade's time.
+- **I [M2APT]** the doorway thugs 39-41 are never seen on main's CLR and QUI (their door out of the view at their turn,
+  MAME shows them at x 941-962): placed at their door with no stamp, outside this item. A rule that brings them from the
+  edge on their door's side is drafted in W/m2apt_runs/far6_doorway.asm, not built.
+- **I [M2APT]** the same on real hardware: the stamps are the CPU's own bytes, with no openMSX timing in them.
+
+**Not done:** the 16-a-line rule on the van's fight's bullets and on the street's growth (above); the control on DST,
+DVN and DGO; the doorway thugs; a test ROM; real hardware.
