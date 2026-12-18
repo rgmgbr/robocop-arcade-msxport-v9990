@@ -9,6 +9,7 @@
 #   number, ax16, ay16 (words), nsat (byte), 3 free; then the rules' bytes at the picture's start: 0000h-00FFh (page 0),
 #   C000h-CAFFh, E000h-E9FFh, D600h-D6FFh; and the renderer's at its end: 3100h-32FFh (SLOTKEY), 3400h-35FFh (SATBUF), 3900h-39FFh, 3D00h-3DFFh
 #   (LINECNT).
+# A new game counts its pictures from 0 again: in the names and the notes (and in jy6chk.py) each game's numbers have 20000 more.
 # A frame sNNNNN has its picture's number in its name; OUT/j6_hooks.txt: "npic hook us" a hook's call.
 if {![info exists ::j6_every]} { set ::j6_every 0 }
 if {![info exists ::j6_max]} { set ::j6_max 400 }
@@ -18,6 +19,8 @@ bn_labels 35
 set ::j6_on 0
 set ::j6_burst 0
 set ::j6_shots 0
+set ::j6_base 0
+set ::j6_lastn 0
 set ::j6_ent 0
 set ::j6_f [open [file join $::bn_o j6.bin] w]
 fconfigure $::j6_f -translation binary -encoding binary
@@ -49,19 +52,22 @@ proc j6_rec {} { if {$::j6_ent} { set ::j6_ent 0 } else { j6_put 1 [reg hl] } }
 proc j6_end {} {
     set ::j6_on 0
     set n [j6_w 0x3902]
+    if {$n < $::j6_lastn} { incr ::j6_base 20000 }
+    set ::j6_lastn $n
     puts -nonewline $::j6_f "J6P1[binary format ssdd $n $::j6_n $::j6_t0 [machine_info time]]$::j6_l$::j6_ram[debug read_block memory 0x3100 512][debug read_block memory 0x3400 512][debug read_block memory 0x3900 256][debug read_block memory 0x3D00 256]"
     set now [expr {$::j6_burst > 0}]
     if {$now} { incr ::j6_burst -1 }
     if {($now || $::j6_every && $::j6_mine && $n % $::j6_every == 0) && $::j6_shots < $::j6_max && $::bs_st eq "idle"} {
         incr ::j6_shots
-        bn_shot [file join $::bn_o [format s%05d $n]] "j6_shown $n"
+        set k [expr {$n + $::j6_base}]
+        bn_shot [file join $::bn_o [format s%05d $k]] "j6_shown $k"
     }
 }
 # the picture a frame shows: v9_npic where the blank has written its scroll (msx/v9k/v9r.asm vq_nd: the next picture is not begun
 # before the blank's end)
 set ::j6_sh -1
 proc j6_shown {n} { return "want $n shown $::j6_sh" }
-debug set_bp $::bl31(vq_nd) "\[peek $::rg_label(st_map)\] == 4" {set ::j6_sh [j6_w 0x3902]}
+debug set_bp $::bl31(vq_nd) "\[peek $::rg_label(st_map)\] == 4" {set ::j6_sh [expr {[j6_w 0x3902] + $::j6_base}]}
 set ::j6_c "\[peek $::rg_label(st_map)\] == 4"
 debug set_bp $::bl31(v9_pic) $::j6_c j6_begin
 debug set_bp $::bl31(ent_rec) {$::j6_on} j6_obj
