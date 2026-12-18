@@ -6,14 +6,20 @@
 #   w3life   both presses destroyed, his death, the new life's way past them, shooting
 #   sniper   the sniper ($0F) left alive, RoboCop at seven places around him, the lift's top and the girders among them
 #   slabs    still under the three slabs, his fist up
+#   rides    every V9990 frame of six stretches: both presses ridden (the second magnet drops beside the first), the lift up
+#            and down, the street between them
+#   balls    the fireball in its nine directions (the rifle has five: level, 45 degrees down, down), at two places: every ::j6_bt
+#            ticks one put into eb_tab as the sniper's shot leaves it (msx/far10.asm of_shot), the rules move it from there on
 # ::j6_wp {WEAPON AMMO} keeps that weapon in his hand; from the tick a press is hit on, every picture of ::J6_NEAR is framed, and
-# every V9990 frame (tools/v9k/jy4/burst.tcl, when it is there: ::j6_jyb frames, 0 for none).
+# every V9990 frame (tools/v9k/jy4/burst.tcl: ::j6_jyb frames, 0 for none).
 if {![info exists ::j6_jyb]} { set ::j6_jyb 0 }
-if {$::j6_jyb} { source [file join $::BN_K tools v9k jy4 burst.tcl]; set ::jb_ram 1 }
+source [file join $::BN_K tools v9k jy4 burst.tcl]
+set ::jb_ram 1
 set ::J6_NEAR 16
 set ::j6_wp {}
 array set ::j6_ps {0 -1 1 -1}
 proc r4l_w {t w {n 0x15}} { set ::j6_wp [list $w $n]; return "" }
+proc r4l_burst {t name n} { jb_now $name $n; return "" }
 proc r4l_press {t k {st 0}} {
     upvar #0 ::r4_st s
     set v [r4_b PRS [expr {$k * $::rg_label(PR_LEN)}]]
@@ -45,7 +51,30 @@ array set ::r4_walks {
     sniper {{r4l_spare {15}} {r4l_to 1040 punch} {r4l_stand 260} {r4l_to 1110 punch} {r4l_stand 200} {r4l_to 1170 punch} {r4l_stand 200}
         {r4l_to 1230 punch} {r4l_stand 260} {r4l_to 1470 punch} {r4l_lift U} {r4l_stand 60} {r4l_leap 1430 1468} {r4l_to 1318 punch}
         {r4l_stand 200} {r4l_leap 1250 1316 160} {r4l_stand 200} {r4l_to 1140 punch} {r4l_stand 200}}
+    rides {{r4l_to 807 punch} {r4l_stand 30} {r4l_burst ride1 150} {r4l_stand 130} {r4l_to 919 punch} {r4l_burst ride2 150} {r4l_stand 130}
+        {r4l_burst street 100} {r4l_to 1470 punch} {r4l_burst lift1 150} {r4l_lift U} {r4l_stand 30} {r4l_burst lift2 150} {r4l_lift D}
+        {r4l_stand 30}}
+    balls {{r4l_to 470 punch} {r4l_bt 18} {r4l_stand 330} {r4l_bt 0} {r4l_to 1040 punch} {r4l_bt 18} {r4l_stand 330} {r4l_bt 0} {r4l_stand 30}}
     slabs {{r4l_to 1010 punch} {r4l_stand 60 UA} {r4l_to 1045 punch} {r4l_stand 60 UA} {r4l_to 1000 punch} {r4l_stand 200}}
+}
+set ::j6_bt 0
+set ::j6_bk 0
+set ::J6_UNITS {{48 0} {45 24} {34 45} {24 59} {0 64} {-19 59} {-34 45} {-45 24} {-48 0}}
+proc r4l_bt {t n} { set ::j6_bt $n; return "" }
+proc j6_ball {k} {
+    upvar #0 ::r4_st s
+    for {set i 0} {$i < $::rg_label(EB_N)} {incr i} {
+        set a [expr {$::rg_label(eb_tab) + 16 * $i}]
+        if {[peek $a]} continue
+        lassign [lindex $::J6_UNITS $k] ux uy
+        set vx [expr {64 * $ux}]; set vy [expr {64 * $uy}]
+        set x [expr {256 * ($s(cx) + ($k < 4 ? 24 : $k > 4 ? 232 : 60)) + $vx}]
+        set y [expr {256 * ($s(cy) + ($k % 8 ? 24 : 90)) + $vy}]
+        set o 0
+        foreach b [list 3 $k [expr {$x & 255}] [expr {$x >> 8 & 255}] [expr {$x >> 16}] [expr {$y & 255}] [expr {$y >> 8 & 255}] [expr {$y >> 16}] \
+                [expr {$vx & 255}] [expr {$vx >> 8 & 255}] [expr {$vy & 255}] [expr {$vy >> 8 & 255}] 0 0 0 0] { poke [expr {$a + $o}] $b; incr o }
+        return
+    }
 }
 catch {rename j6_tick0 {}}               ;# (read again for each run of a queue)
 rename r4_tick j6_tick0
@@ -54,6 +83,7 @@ proc r4_tick {} {
         poke $::rg_label(wp_cur) [lindex $::j6_wp 0]
         poke $::rg_label(wp_ammo) [lindex $::j6_wp 1]
     }
+    if {$::j6_bt && $::r4_n % $::j6_bt == 0 && !$::r4_end} { j6_ball $::j6_bk; set ::j6_bk [expr {($::j6_bk + 1) % 9}] }
     foreach k {0 1} {
         set v [r4_b PRS [expr {$k * $::rg_label(PR_LEN)}]]
         if {$v >= 4 && $v != $::j6_ps($k) && $::j6_ps($k) >= 0} {

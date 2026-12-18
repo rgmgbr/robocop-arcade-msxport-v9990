@@ -27,6 +27,7 @@ import numpy as np
 K = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(K / "tools/v9k/jy3"))
 sys.path.insert(0, str(K / "tools/v9k/bn2"))
+sys.path.insert(0, str(K / "tools/v9k/jy4"))
 import v9pic4  # noqa: E402
 
 N_RAM = 256 + 0xB00 + 0xA00 + 256
@@ -311,6 +312,9 @@ class Check:
                     for e in of[i]:
                         cnt[max(0, e[1]):min(212, e[1] + 16)] += 1
         gone = set()
+        def key(i):                                             # (a marker's number steps: its place tells it; the flying drum moves)
+            n, g, ax, ay = whole[i]
+            return "drum" if n - o["M4_SOL"] in (14, 15) else ("mark" if n >= o["M4_MARK"] else n, ax + cx)
         here = lambda es, k: bool(es) and [e[:2] for e in es] == [r[:2] for r in real[k:k + len(es)]]                    # noqa: E731
         for g in groups:
             # a marker and the solid after it: one solid's two pictures (in or out together) or two solids at one place
@@ -326,9 +330,9 @@ class Check:
                 es = [e for i in part for e in of[i]]
                 if not es:
                     continue
-                key = (whole[part[-1]][0], whole[part[-1]][2] + cx)
+                keys = [key(i) for i in (part if here([e for i in g for e in of[i] if i not in part], at) else g)]
                 if over:
-                    self.tight[key] = p.n
+                    self.tight.update((k, p.n) for k in keys)
                 if here(es, at):
                     at += len(es)
                     for e in es:
@@ -339,8 +343,8 @@ class Check:
                     return gone
                 gone |= set(part)
                 self.nout += 1
-                if p.n - self.tight.get(key, -99) > self.hold:
-                    self.bad("a solid left out with room", p, str(key))
+                if p.n - max(self.tight.get(k, -99) for k in keys) > self.hold:
+                    self.bad("a solid left out with room", p, str(keys))
         return gone
 
     def table(self, p, whole, ent):
@@ -362,7 +366,7 @@ class Check:
         if len(real) != len(exp):
             self.bad("the table's entries", p, f"{len(real)} for {len(exp)}")
         for g, w in zip(real, exp):
-            copy = g[2] >> 8 == 15 and (g[2] & 255) == (w[2] + 1 & 255)         # (r4_grn: SLOTKEY FFh and its tag's low byte)
+            copy = g[2] >> 8 == 15 and (g[2] & 255) == (4 * (w[2] + 1) & 255)   # (r4_grn: SLOTKEY FFh and its entry's low byte)
             head = w[3] == 2 and not w[4] and w[1] < self.o["M4_TMAP_Y"] and g[3] == 1 and copy
             if g[:2] != w[:2] or not (g[2:4] == w[2:4] or head or w[4] and g[3] == 2 and copy):
                 self.bad("an entry of the table", p, f"{g} for {w}")
@@ -440,36 +444,66 @@ class Check:
             out.append((c, len(at[c]), m, n, y, by, most))
         return out
 
+    def model(self, n):
+        """(the model's picture n, 5 bits; its Picture; the HUD's squares, jy4's, left out of a comparison; its state)."""
+        p, whole, (cx, cy), blink, first = self.done[n]
+        s = {"cam": [cx, cy - 36], "objs": [[q, ax + cx, ay + cy, g] for q, g, ax, ay in whole], "blink": blink,
+             "nop": [k for k in (0, 1) if p.b(self.L["PRS"] + 11 * k) == 5]}
+        if p.b(self.L["wp_cur"]) == 3:
+            s["text"] = [[4, 0, 0x2074]]
+        sat = p.end(0x3400, 500)
+        hud, at = np.zeros((212, 256), bool), []
+        for i in range(first):
+            y, sl, x, a = sat[4 * i:4 * i + 4]
+            if not a & 0x10:
+                hud[max(0, line(y)):max(0, line(y) + 16), x:x + 16] = True
+                at.append((x, line(y)))
+        self.d.entries = at
+        m = self.d.draw(s, limit=16)
+        return (m.rgb.astype(int) + 4) * 31 // 255, m, hud, s
+
     def frames(self, limit=0):
+        """The frames taken at some pictures (bnshot.tcl), every pixel. A frame's memory is read at its first line; the blank's last
+        names may go in during its first lines (notes: vram N FIRST LAST): rows past those lines that differ are told apart, "late"."""
         import shot
         names = sorted(self.dir.glob("s*.v9state"))[:limit or None]
         res = []
         for f in names:
-            st = f.read_text().split()
-            n = int(st[3])
-            if n not in self.done:
-                continue
-            p, whole, (cx, cy), blink, first = self.done[n]
+            n = int(f.read_text().split()[3])
             pre = str(f)[:-8]
+            if n not in self.done or not Path(pre + ".v9r13").exists():        # (cut off by the run's end)
+                continue
             pic, notes = shot.frame(pre)
-            s = {"cam": [cx, cy - 36], "objs": [[q, ax + cx, ay + cy, g] for q, g, ax, ay in whole], "blink": blink,
-                 "nop": [k for k in (0, 1) if p.b(self.L["PRS"] + 11 * k) == 5]}
-            if p.b(self.L["wp_cur"]) == 3:
-                s["text"] = [[4, 0, 0x2074]]
-            sat = p.end(0x3400, 500)
-            hud, at = np.zeros((212, 256), bool), []
-            for i in range(first):
-                y, sl, x, a = sat[4 * i:4 * i + 4]
-                if not a & 0x10:
-                    hud[line(y):line(y) + 16, x:x + 16] = True
-                    at.append((x, line(y)))
-            self.d.entries = at
-            m = self.d.draw(s, limit=16)
-            want = (m.rgb.astype(int) + 4) * 31 // 255
-            diff = (pic != want).any(2)
-            d = diff & ~hud
-            res.append((n, int(d.sum()), d, pic, want, m, pre, notes, hud, s))
+            want, m, hud, s = self.model(n)
+            d = (pic != want).any(2) & ~hud
+            last = notes["vram"][2]
+            late = last >= 0 and d.any() and not d[:last + 2].any()
+            res.append((n, int(d.sum()), d, pic, want, m, pre, notes, hud, s, late))
         return res
+
+    def burst(self, path):
+        """Every V9990 frame of a stretch (tools/v9k/jy4/burst.tcl): [(frame, its picture, pixels wrong, pixels that come right
+        only with the memory of the frame's last line, their first row)]. The picture is the one of those about its count that fits best."""
+        import fastp1
+        out, models = [], {}
+        for i, f in enumerate(fastp1.burst(path)):
+            k = int.from_bytes(f["m"][0x3902:0x3904], "little")
+            p0, p1 = (fastp1.draw(f[v], f["segs"])[0] for v in ("v0", "v1"))
+            best = None
+            for n in (k - 1, k, k + 1):
+                if n not in self.done:
+                    continue
+                if n not in models:
+                    models[n] = self.model(n)
+                want, m, hud, s = models[n]
+                d0, d1 = ((q != want).any(2) & ~hud for q in (p0, p1))
+                bad, late = d0 & d1, d0 & ~d1
+                r = (int(bad.sum()), int(late.sum()), int(late.any(1).argmax()) if late.any() else -1, n)
+                if best is None or r[:2] < best[:2]:
+                    best = r
+            if best:
+                out.append((i, best[3], best[0], best[1], best[2]))
+        return out
 
 
 def main(argv):
@@ -492,8 +526,17 @@ def main(argv):
     for k, v in c.err.items():
         print(f"  WRONG: {k}: {v}; first {c.first[k][:3]}"[:1500])
     r = c.frames()
-    bad = [(n, k) for n, k, *_ in r if k]
-    print(f"{len(r)} frames, {len(r) - len(bad)} equal in every pixel; {len(bad)} differ: {bad[:40]}")
+    late = [(q[0], q[1], "written to line %d, rows from %d" % (q[7]["vram"][2], int(q[2].any(1).argmax()))) for q in r if q[1] and q[10]]
+    bad = [(q[0], q[1]) for q in r if q[1] and not q[10]]
+    print(f"{len(r)} frames, {len(r) - len(bad) - len(late)} equal in every pixel; {len(late)} read before the blank's last names were in: "
+          f"{late[:8]}; {len(bad)} differ: {bad[:40]}")
+    for f in sorted(c.dir.glob("*.jyb")):
+        b = c.burst(f)
+        wrong = [q for q in b if q[2]]
+        back = [(x[0], x[1], y[1]) for x, y in zip(b, b[1:]) if y[1] < x[1]]
+        print(f"{f.name}: {len(b)} V9990 frames in a row, pictures {b[0][1]}-{b[-1][1]}; {len(wrong)} with a wrong pixel {wrong[:6]}; "
+              f"names still coming below the beam in {[(q[0], q[3], q[4]) for q in b if q[3]][:6]}; back to an older picture: {back}")
+        bad += wrong
     return 1 if c.err or bad else 0
 
 
