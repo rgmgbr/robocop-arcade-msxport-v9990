@@ -10,7 +10,16 @@ which enemy waits, where, how long, and what is left over 16 sprites a line.
      --near N          an enemy already in but not yet in the view counts by its room while within N px of it (0: not)
      --die N           N sprites a line kept on the ground's lowest 16 lines for the next to die there
      --solids 0|1      the solids (crates, pickups) counted (1) or giving way (0, map 2's rule (c)); default 0
+     --live K          who is in counts by more than his picture: 0 no; 1 his type's pictures at his y, all of them; 2 those on the ground's
+                       lowest lines alone (he may die there: 4 a line, not 2)
+     --robo 1          RoboCop by his room (map 1's cr0) in place of his picture
+     --bul N           N sprites a line kept for the bullets of each shooter in the view, on the lines of his pictures
+     --more 1          room kept too for: a magnet near the view (2 a line from the top to its lowest place), a slab in the air (3 a line
+                       from its place to the ground), the standing throwers of the next 64 px, a trooper's bullets (2 on his lines)
+     --pat2 N          after N refusals a head counts the picture alone (--live, --robo and --bul off), margin 1
      --off             no gate: the arcade's crowd
+Never held: the throwers that stand on a ledge ($1D v2: they can come from nowhere else), and the slabs at their record's tick; a slab
+waits above the view for room on its whole fall (3 a line) from the tick it is due to fall.
      --show N          the longest waits printed
 The model: an enemy let in D ticks late plays his recorded life D ticks late (a street walker's places moved by the camera's move
 meanwhile, as the port puts him at the edge; one up high at his recorded place). What he does to RoboCop and what RoboCop does to him
@@ -33,6 +42,27 @@ H = 212
 GATED = {0x01, 0x02, 0x2B, 0x09, 0x0F, 0x1D, 0x08, 0x12}        # (never held: $05, $03, $04; the machines are not enemies)
 UP = {(1, 4), (0x1D, 2), (8, 1), (8, 2)}                        # the queue up high (msx/enemies.asm sp_slot): type, variant
 STR = (("A", 0), ("B", 608), ("C", 864), ("D", 1152), ("E", 1280), ("F", 1400), ("G", 1792))
+
+
+SHOOT = {0x01, 0x02, 0x08, 0x0F}
+CR0 = ((-127, -112, 1), (-111, -49, 3), (-48, -33, 4), (-32, -22, 5), (-21, -14, 3), (-13, 9, 2))      # (map 1's, from his y)
+ORDER = ("hud", "boom", "press", "$12", "shot", "bullet", "robo", "lift", "roller", "veh", "rider", "bike", "crowd", "last", "pair", "magnet", "car", "solid")
+
+
+def losers(who):
+    """{who loses lines: how many (line, sprite) pairs}: what stands past the 16th, in the list's order (front to back)"""
+    n, out = np.zeros(H, np.int16), collections.Counter()
+
+    def rank(k):
+        c = "$12" if k.startswith("$12") else "crowd" if k[0] == "$" and "r" in k else k
+        return ORDER.index(c) if c in ORDER else 12
+    for k in sorted(who, key=rank):
+        a = np.maximum(n, 16)
+        n = n + who[k]
+        z = int(np.maximum(n - a, 0)[n > 16].sum())
+        if z:
+            out[k] += z
+    return out
 
 
 def stretch(cx):
@@ -158,13 +188,20 @@ def replay(name, a, room, life):
     ts = sorted(ticks)
     cam = {t: ticks[t][0] for t in ts}
     ms, mu = a.margin
-    queue = {0: [], 1: []}
+    queue = {0: [], 1: [], 2: []}
     came, wait, refused, why = {}, {}, collections.Counter(), {}
-    due = sorted((v[4], r) for r, v in recs.items() if v[0] in GATED)
+    STILL = {(0x1D, 2)}
+    start = {}                                                  # (a slab: the tick it begins to fall in the arcade)
+    for r, v in recs.items():
+        if v[0] == 0x12:
+            f = [t for t in ts if r in ticks[t][3] and ticks[t][4][r][1] > 512]
+            start[r] = f[0] if f else 10 ** 9
+    due = sorted((start.get(r, v[4]), r) for r, v in recs.items() if v[0] in GATED)
     nxt = 0
     stat, over, rows = collections.defaultdict(collections.Counter), collections.Counter(), []
     crowd = collections.Counter()
-    last = np.zeros(H, np.int16)
+    lost = collections.defaultdict(collections.Counter)
+    last = pict = np.zeros(H, np.int16)
     lastwho = {}
     end = min((t for t in ts if cam[t] >= 1792), default=10 ** 9)
     for t in ts:
@@ -172,15 +209,17 @@ def replay(name, a, room, life):
         while nxt < len(due) and due[nxt][0] <= t:
             r = due[nxt][1]
             v = recs[r]
-            queue[1 if (v[0], v[1]) in UP else 0].append(r)
+            if (v[0], v[1]) in STILL and not a.off:
+                came[r], wait[r] = t, 0
+            else:
+                queue[2 if v[0] == 0x12 else 1 if (v[0], v[1]) in UP else 0].append(r)
             nxt += 1
         fixed = np.zeros(H, np.int16)
+        fix = {k: v for k, v in fix.items() if k != "solid" or a.solids}
         for k, v in fix.items():
-            if k == "solid" and not a.solids:
-                continue
             fixed += v
         entered = False
-        for k in (0, 1):
+        for k in (2, 0, 1):
             while queue[k]:
                 r = queue[k][0]
                 typ, var, x, y, t0, slot, gone = recs[r]
@@ -191,12 +230,18 @@ def replay(name, a, room, life):
                 else:
                     # its lines: the last picture's counts + its room
                     w = life[r] if a.room == "life" and refused[r] < a.pat else {y + dy: n for dy, n in room[typ].items()}
-                    lim = 16 - (mu if k else ms)
+                    if k == 2:
+                        w = {l: 3 for l in range(512, 754)}
+                    if a.more and typ == 0x08:
+                        w = {l: n + (2 if l - y >= -36 else 0) for l, n in w.items()}
+                    late = refused[r] >= a.pat2
+                    lim = 16 - (1 if late else mu if k else ms)
+                    cnt = pict if late else last
                     ok, bad = True, None
                     for wl, n in w.items():
                         l = wl - cy - 36
                         if 0 <= l < H:
-                            c = last[l] + n + (a.die if 170 <= l < 190 else 0)
+                            c = cnt[l] + n + (a.die if 170 <= l < 190 else 0)
                             if c > lim and (bad is None or c > bad[0]):
                                 ok, bad = False, (int(c), l)
                     if not ok and r not in why:
@@ -205,9 +250,9 @@ def replay(name, a, room, life):
                     refused[r] += 1
                     break
                 queue[k].pop(0)
-                came[r] = t
-                wait[r] = t - t0
-                if t > t0:
+                came[r] = t - (start[r] - t0 if r in start else 0)
+                wait[r] = came[r] - t0
+                if wait[r]:
                     entered = True
         # the picture of this tick
         who = dict(fix)
@@ -219,7 +264,7 @@ def replay(name, a, room, life):
             tt = t - (tc - t0)
             if tt > gone or tt not in ticks or r not in ticks[tt][3]:
                 continue
-            dx = 0 if (typ, var) in UP else cam[tc] - cam.get(t0, cam[tc])
+            dx = 0 if typ == 0x12 or (typ, var) in STILL else cam[tc] - cam.get(t0, cam[tc])
             w = np.zeros(H, np.int16)
             vis = False
             for x, y in ticks[tt][3][r]:
@@ -231,6 +276,25 @@ def replay(name, a, room, life):
                 nv += 1
                 n += w
                 who[f"${typ:02X}r{r}"] = w
+                px, py, dy = ticks[tt][4][r]
+                g = np.zeros(H, np.int16)
+                if a.live and not dy:
+                    for d2, c in room[typ].items():
+                        l = py + d2 - cy - 36
+                        if 0 <= l < H and (a.live == 1 or d2 >= -15):
+                            g[l] = max(0, c - w[l])
+                if a.more and typ == 0x08 and not dy:
+                    for d2 in range(-36, 1):
+                        l = py + d2 - cy - 36
+                        if 0 <= l < H:
+                            g[l] += 2
+                if a.more and typ == 0x12:
+                    b = max(0, py - cy - 36 - 15)
+                    g[b:min(H, 754 - cy - 36)] = 3
+                    g = np.maximum(g - w, 0)
+                if a.bul and typ in SHOOT and not dy:
+                    g[w > 0] += a.bul
+                extra += g
             elif a.near:
                 px, py, dy = ticks[tt][4][r]
                 if -a.near <= px + dx - cx < 256 + a.near and not dy:
@@ -238,15 +302,38 @@ def replay(name, a, room, life):
                         l = py + d2 - cy - 36
                         if 0 <= l < H:
                             extra[l] += c
+        if a.more:
+            for mx, my in ((487, 715), (711, 715), (1239, 715)):           # (the magnets: their lowest y)
+                if -40 < mx - cx < 296 and my - cy - 36 > 0:
+                    g = np.zeros(H, np.int16)
+                    g[:min(H, my - cy - 36)] = 2
+                    extra += np.maximum(g - fix.get("magnet", 0), 0)
+            for r, v in recs.items():
+                if (v[0], v[1]) in STILL and r not in came and 0 <= v[2] - cx - 256 < 64 + 32:
+                    for d2, c in room[v[0]].items():
+                        l = v[3] + d2 - cy - 36
+                        if 0 <= l < H:
+                            extra[l] += c
+        if a.robo and "robo" in fix:
+            x9, y9 = q["robo"][t] if "robo" in q else (0, None)
+            g = np.zeros(H, np.int16)
+            yl = int(np.nonzero(fix["robo"])[0].max()) if fix["robo"].any() else None
+            if yl is not None:
+                for a0, b0, c in CR0:
+                    g[max(0, yl - 9 + a0):max(0, yl - 9 + b0 + 1)] = c
+                extra += np.maximum(g - fix["robo"], 0)
         s = stretch(cx)
         k = int(n.max())
+        ls = losers(who) if k > 16 else {}
+        for q2, v2 in ls.items():
+            lost["crowd" if q2[0] == "$" and not q2.startswith("$12") else q2[:3] if q2[0] == "$" else q2][s] += 1
         stat[s][min(k, 40)] += 1
         crowd[nv] += 1
         if k > 16:
             l = int(n.argmax())
-            rows.append((t, s, k, l, {q2: int(v2[l]) for q2, v2 in who.items() if v2[l]}))
-        last, lastwho = n + extra, who
-    return stat, rows, wait, {r: queue[k] for k in queue for r in queue[k]}, recs, why, crowd, end, came
+            rows.append((t, s, k, l, {q2: int(v2[l]) for q2, v2 in who.items() if v2[l]}, dict(ls)))
+        last, lastwho, pict = n + extra, who, n
+    return stat, rows, wait, {r: queue[k] for k in queue for r in queue[k]}, recs, why, crowd, end, came, lost
 
 
 def main():
@@ -259,9 +346,15 @@ def main():
     ap.add_argument("--near", type=int, default=0)
     ap.add_argument("--die", type=int, default=0)
     ap.add_argument("--solids", type=int, default=0)
+    ap.add_argument("--more", type=int, default=0)
+    ap.add_argument("--live", type=int, default=0)
+    ap.add_argument("--pat2", type=int, default=10 ** 6)
+    ap.add_argument("--robo", type=int, default=0)
+    ap.add_argument("--bul", type=int, default=0)
     ap.add_argument("--off", action="store_true")
     ap.add_argument("--show", type=int, default=0)
     ap.add_argument("--rows", type=int, default=0)
+    ap.add_argument("--who", default="")
     a = ap.parse_args()
     if a.what == "cache":
         return cache(a.runs)
@@ -269,7 +362,7 @@ def main():
     room = pickle.load(open(CACHE / "room.pkl", "rb"))
     life = life_rooms(a.runs) if a.room == "life" else None
     for name in a.runs:
-        stat, rows, wait, left, recs, why, crowd, end, came = replay(name, a, room, life)
+        stat, rows, wait, left, recs, why, crowd, end, came, lost = replay(name, a, room, life)
         tot = sum(sum(c.values()) for c in stat.values())
         ov = {s: sum(v for k, v in c.items() if k > 16) for s, c in stat.items()}
         most = max(max(c) for c in stat.values())
@@ -278,12 +371,14 @@ def main():
         print(f"{name}: over 16 in {sum(ov.values())} of {tot} ticks (the most {most}; " + " ".join(f"{s} {ov[s]}" for s in sorted(ov)) + f"); "
               f"{len(held)} held, {sum(held.values())} ticks in all, the longest {max(held.values(), default=0)}; never in {len(left)}"
               + (f" {sorted(left)}" if left else "") + (f"; in after the boss point {len(late)}" if late else ""))
+        print("    ticks in which somebody loses a line: " + ("; ".join(f"{k} " + " ".join(f"{s} {v[s]}" for s in sorted(v)) for k, v in sorted(lost.items(), key=lambda q: -sum(q[1].values()))) or "none"))
         for r, w in sorted(held.items(), key=lambda q: -q[1])[:a.show]:
             v = recs[r]
             print(f"    record {r} ${v[0]:02X} v{v[1]} ({v[2]}, {v[3]}) due {v[4]}: {w} ticks, "
                   + (f"{why[r][0][0]} on line {why[r][0][1]}: " + ", ".join(f"{k} {n}" for k, n in sorted(why[r][1].items(), key=lambda q: -q[1])) if r in why else "behind another"))
-        for t, s, k, l, w in rows[:a.rows]:
-            print(f"    over: tick {t} {s} line {l}: {k}: " + ", ".join(f"{q} {n}" for q, n in sorted(w.items(), key=lambda q: -q[1])))
+        for t, s, k, l, w, ls in [r for r in rows if not a.who or any(q.startswith(a.who) for q in r[5])][:a.rows]:
+            print(f"    over: tick {t} {s} line {l}: {k}: " + ", ".join(f"{q} {n}" for q, n in sorted(w.items(), key=lambda q: -q[1]))
+                  + " | lose: " + ", ".join(f"{q} {n}" for q, n in ls.items()))
 
 
 if __name__ == "__main__":
