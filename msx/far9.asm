@@ -340,6 +340,8 @@ bov1:
 bn_next:                        ; the next round: msx/far2.asm fg_next (round 4 or 7; a map not in the build: the next one)
         if V9K
         call b9_off             ; (bn2) the range's work for the V9990's frames over (a cheat build's F5: amid the round)
+        ld a,MQ_STOP            ; (the arcade's $01 at the rating's end: silence)
+        ld (mus_q),a
         endif
         ld a,(bn_en)            ; (UX1b) the round's energy and maximum carried on (round_carry $3BF8: the gain
         ld (r_energy),a         ; of +20 at 100 % grows the POWER bar, msx/hud.asm hud_lay)

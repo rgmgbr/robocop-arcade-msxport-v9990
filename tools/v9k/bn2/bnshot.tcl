@@ -4,7 +4,9 @@
 #   PREFIX.v9bands: "band LINE <256 numbers>" the palette each line starts with, where it differs from the line before's;
 #   PREFIX.v9r13: "LINE value" R#13 the same way; then "bad N": the palette's bytes written while a line of the picture was
 #   being drawn (P#5's HR 0, VR 0), "vram N FIRST LAST": the VRAM bytes written in the picture's lines.
-# CMD runs at the first line, its result goes into PREFIX.v9state. Requests queue.
+# CMD runs at the first line, its result goes into PREFIX.v9state. Requests queue. ::bs_dl N: the VRAM as it is at line N (0;
+# for a picture whose names still go in, below the beam, while its first lines are drawn).
+set ::bs_dl 0
 set ::bs_q {}
 set ::bs_st idle
 proc bn_shot {prefix {cmd ""}} {
@@ -51,7 +53,7 @@ proc bs_step {} {
     if {$::bs_st eq "wait"} {
         if {$::bs_vr && !$vr} {
             lassign [lindex $::bs_q 0] prefix cmd
-            rg_dump9_now $prefix - -
+            if {$::bs_dl == 0} { rg_dump9_now $prefix - - }
             if {$cmd ne ""} {
                 set f [open $prefix.v9state w]
                 puts $f [uplevel #0 $cmd]
@@ -69,6 +71,7 @@ proc bs_step {} {
     } else {
         if {$::bs_hr && !$hr && !$vr} {
             incr ::bs_line
+            if {$::bs_dl && $::bs_line == $::bs_dl} { rg_dump9_now [lindex $::bs_q 0 0] - - }
             bs_band
         }
         if {$vr} { bs_end }

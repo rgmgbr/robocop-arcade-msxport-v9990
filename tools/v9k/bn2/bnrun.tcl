@@ -14,6 +14,7 @@ if {![info exists ::br_count]} { set ::br_count 0 }
 set ::br_n 0
 set ::br_m 0
 set ::br_pj 0
+set ::br_fh 0
 set ::br_bad 0
 set ::br_vbad 0
 set ::br_np 0
@@ -47,7 +48,11 @@ proc br_go {} {
         if {$r >= 0} { poke $::bl9(bn_rnd) [expr {$r & 255}] }
     }
     poke $::rg_label(joy) $j
-    poke $::rg_label(joy_new) [expr {$j & ~$::br_pj & 255}]
+    set new [expr {$j & ~$::br_pj & 255}]
+    if {$j & $::br_pj & 16} {                               ;# (msx/input.asm read_input's rule, the arcade's $18A2:
+        if {[incr ::br_fh] >= 48} { set ::br_fh 0; set new [expr {$new | 16}] } ;# an attack held 48 frames is a new press)
+    } else { set ::br_fh 0 }
+    poke $::rg_label(joy_new) $new
     set ::br_pj $j
     if {$::br_en > 0 && $::br_n == 203} {   ;# (the lua's write at b0 + 300, with no redraw, as there)
         poke $::bl9(bn_en) $::br_en

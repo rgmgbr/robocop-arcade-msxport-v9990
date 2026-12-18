@@ -37,7 +37,6 @@ b9_lbk:    equ B9V+18           ; the loader's bank at 8000h
 b9_da:     equ B9V+19           ; 3: the stream's next place: a word, then A18-A16 (80h: RAM)
 b9_zo:     equ B9V+22           ; the stream's last offset (256: 0)
 b9_shn:    equ B9V+23           ; word: the pictures shown
-b9_ly:     equ B9V+25           ; the crosshair's horizontal line as the names show it (our line; 0FFh none)
 b9_bk:     equ B9V+26           ; vbl_count at the first black frame before the range
 b9_stp:    equ B9V+27           ; the steps (the arcade's frames) since the range came (1UP's blink, the cycles)
 b9_owe:    equ B9V+28           ; the arcade's frames not shown yet (msx/far9.asm bn_loop)
@@ -48,26 +47,33 @@ b9_sb:     equ B9V+32           ; the objects' table built last (its page)
 b9_spt:    equ B9V+33           ; the one to show (its page)
 b9_cnt:    equ B9V+34           ; the entries of the table before
 b9_ox:     equ B9V+35           ; word: an object's x while its pieces go in the table
+b9_ep:     equ B9V+37           ; word: the lock box's edges' pieces
+b9_bx:     equ B9V+39           ; the lock box's frame in the table being built (0: none)
 b9_c3:     equ B9V+40           ; the bottom texts' record in use (its low byte)
 b9_cur:    equ B9V+42           ; 4 words: the frame's records of colours by lines: its top, its changes 1, 2 and 3
 b9_nxt:    equ B9V+50           ; 4 words: the next picture's
-B9V_LEN:   equ 58
+b9_lky:    equ B9V+58           ; 3: the crosshair's lines in the names shown: the table's ST_LY, ST_LB and ST_LC
+b9_lrw:    equ B9V+61           ; 5: their rows: the horizontal line's, the lock box's edges' (0FFh: none)
+b9_lc0:    equ B9V+66           ; the edges' first column, their cells
+B9V_LEN:   equ 68
 B9O_AT:    equ BV+160           ; (C5E0h-C7FFh, the MSX2 edition's drawing's) the sprite table's code, past the rules' own
                                 ; last bytes (mf_pp, BV+136)
 B9_RL:     equ MAPRAM+0800h     ; 82: the names' rows for the next blank: n, then each its row and its 64 bytes' address
 B9_PL:     equ MAPRAM+0860h     ; 256: the next picture's palette runs: n, then each R#14, its bytes, the bytes
-B9_LR:     equ MAPRAM+0960h     ; 64: the names' row with the line in it
 B9_RG:     equ MAPRAM+0A00h     ; 256: the unpacker's ring (a page)
+B9_LR:     equ B9_RG            ; 5 x 64, the data loaded: the names' rows with the crosshair's colour (b9_lin)
 B9_LST:    equ MAPRAM+0D00h     ; the loader's stack's top (512 bytes)
 B9_NA:     equ ERAM             ; 27 x 64: layer A's names as shown, the line not in them
-B9_DR:     equ ERAM+06C0h       ; 27: 1, the row differs from the V9990's
+B9_DR:     equ ERAM+06C0h       ; 27: not 0, the row differs from the V9990's (2-6: its names are B9_LR's)
 B9_SH:     equ ERAM+06E0h       ; the values shown: HITS (2), TIME, the score (4), POWER, the percent (2),
 B9_SHL:    equ 13               ;   the points (2), 1UP
 B9_S0:     equ ERAM+0700h       ; 2 x 512, pages: the objects' tables, the last picture's and the one being built: 125
 B9_S1:     equ B9_S0+0200h      ;   entries of 4, then:
 ST_N:      equ 500              ;   the entries to send,
 ST_LY:     equ 501              ;   the crosshair's horizontal line (our line; 0FFh none),
-ST_GF:     equ 502              ;   the gun's frame
+ST_LB:     equ 502              ;   the lock box's frame (0: none),
+ST_LC:     equ 503              ;   the crosshair's column,
+ST_GF:     equ 504              ;   the gun's frame
 B9_R6:     equ ERAM+0B00h       ; the records of colours by lines (b9_rtb): the next change's line (0FFh none), R#13,
 B9_R7:     equ B9_R6+3+2+V9B_C2_N       ;   palette runs as B9_PL's: the bottom texts', twice (the cycle's next step goes
 B9_R0:     equ B9_R7+3+2+V9B_C2_N       ;   into the one not shown); the text states' top and change,
@@ -147,7 +153,11 @@ b9_in:                          ; the range comes as the arcade's (MAME 1176-118
         ld hl,B9_RL
         call b9_rwr+B9D
         call b9_ce
-        di                      ; the text states' colours in bank 0, the others black: the range not seen yet
+        di                      ; the text states' colours in bank 0, the others black: the range not seen yet (layer B on
+        ld a,13                 ; one of them)
+        out (V9B_SEL),a
+        ld a,0+V9B_R13P
+        out (V9B_REG),a
         ld a,14
         out (V9B_SEL),a
         xor a
@@ -162,6 +172,9 @@ b9in1:  xor a
         ei
         ld b,2
         call b9_wt
+        ld a,(vbl_count)        ; (a text ended early, by the attack: the data may have come later; the screens' frames
+        sub 2                   ; from this one on all the same)
+        ld (b9_bk),a
         call b9_don             ; (the score alone)
         ld b,3
         call b9_wt
@@ -1130,18 +1143,24 @@ bns2:   ld (hl),0FFh
         ld (b9_owe),a
         ld (b9_cnt),a
         dec a
-        ld (b9_ly),a
+        ld hl,b9_lky            ; (no line shown)
+        ld b,8
+bns3:   ld (hl),a
+        inc hl
+        djnz bns3
         ld a,0+B9_S0/256
         ld (b9_sb),a
+        inc a
         ld h,a
         ld l,0+ST_N-256         ; (nothing built yet)
-        inc h
         xor a
         ld (hl),a
         inc hl
         ld (hl),0FFh
-        inc hl
+        ld b,3
+bns4:   inc hl
         ld (hl),a
+        djnz bns4
         ret
 
 b9_rw:                          ; A = a row -> DE = its names in RAM, marked to send (AF, DE spent)
@@ -1567,6 +1586,8 @@ B9O:       equ B9O_AT-b9o_rom
         ld (b9_sb),a
         ld d,a
         ld e,0
+        xor a
+        ld (b9_bx),a
         ld hl,(bn_k)            ; (none of the shooting's set-up either: the arcade's first ones are its first step's)
         ld a,h
         or l
@@ -1600,20 +1621,40 @@ ob2:    ld a,h
         rrca
         jr nc,ob3
         ld a,(bn_lsz)
+        ld (b9_bx),a
         add a,a
         jr z,ob3
         ld c,a
         ld b,0
         ld hl,B9T+V9B_LB
         add hl,bc
-        ld c,(hl)
-        inc hl
-        ld b,(hl)
-        ld hl,B9T+V9B_LB
-        add hl,bc
+        push bc
+        call ob_l+B9O           ; its corners and sides
         ld a,(bn_cy+1)
         ld b,a
         call ob_c+B9O
+        pop bc
+        ld hl,B9T+V9B_LE        ; the middle of its edges: pieces on the rows behind the texts (layer A on the others: b9_lin)
+        add hl,bc
+        add hl,bc
+        add hl,bc
+        add hl,bc
+        ld c,(hl)               ; C, B = k, the second k: they lie 8 k lines from the crosshair's line
+        inc hl
+        ld b,(hl)
+        inc hl
+        inc hl
+        inc hl
+        push bc
+        call ob_l+B9O
+        ld (b9_ep),hl
+        pop bc
+        push bc
+        ld a,c
+        call ob_e+B9O
+        pop bc
+        ld a,b
+        call ob_e+B9O
 ob3:    ld hl,B9T+V9B_GI        ; the gun under the crosshair's x
         ld a,(GUN+S_FR)
         or a
@@ -1705,6 +1746,19 @@ ob11:   ld a,(b9_sb)            ; what goes with the table
         ld a,c
         ld (de),a
         inc e
+        ld a,(b9_bx)
+        ld (de),a
+        inc e
+        or a                    ; (the column only with a box: the line's row does not depend on it)
+        jr z,ob12
+        ld a,(bn_cx+1)
+        dec a
+        rrca
+        rrca
+        rrca
+        and 1Fh
+ob12:   ld (de),a
+        inc e
         ld a,(GUN+S_FR)
         ld (de),a
         ld a,(b9_spt)           ; the shown one's entries to send
@@ -1715,6 +1769,31 @@ ob11:   ld a,(b9_sb)            ; what goes with the table
         ld (b9_nsat),a
         ret
 
+ob_l:   ld c,(hl)               ; HL -> an offset from V9B_LB -> HL = its place
+        inc hl
+        ld b,(hl)
+        ld hl,B9T+V9B_LB
+        add hl,bc
+        ret
+ob_e:   or a                    ; A = a k: the edges 8 k lines above and below
+        ret z
+        push af
+        call ob_e1+B9O
+        pop af
+        neg
+ob_e1:  add a,a
+        add a,a
+        add a,a
+        ld hl,bn_cy+1
+        add a,(hl)
+        ld b,a
+        sub 25                  ; its line: 0-15 and 200-215 only (from -33 to 231)
+        cp 16
+        jr c,ob_e2
+        sub 200
+        cp 16
+        ret nc
+ob_e2:  ld hl,(b9_ep)
 ob_c:   ld a,(bn_cx+1)          ; HL -> the gun's or the lock box's pieces (dx -49 to 47), B = its y
         ld c,a
         sub 49
@@ -1801,116 +1880,231 @@ B9O_LEN:   equ $-b9o_rom
         error "msx/v9k/v9bonus.asm: the sprite table's code past B9_RL"
         endif
 
-; --- the crosshair's horizontal line: the names of its row with the line (V9B_NL + the line's row in the cells), in B9_LR
+; --- the crosshair's colour in layer A: the horizontal line across its row, and the middle of the lock box's edges, 8 k lines
+; above and below it, so on the same line of their cells (V9B_LE; on rows 2-24). Each such row is made in a buffer of its own,
+; B9_LR + 64 x its number in b9_lrw, when it or what is under it changed.
 b9_lin:
         ld a,(b9_spt)
         inc a
         ld h,a
         ld l,0+ST_LY-256
-        ld c,(hl)               ; C = the line to show (0FFh none)
-        ld hl,b9_ly
-        ld a,(hl)
-        cp c
+        ld de,b9_lky
+        ld bc,0300h             ; C: 1, it moved
+ln0:    ld a,(de)
+        cp (hl)
         jr z,ln1
-        ld (hl),c               ; it moved: the row it leaves, the row it comes to
+        ld c,1
+        ld a,(hl)
+        ld (de),a
+ln1:    inc hl
+        inc de
+        djnz ln0
+        dec c
+        call z,ln_new
+        ld hl,b9_lrw            ; the rows to make
+        ld b,0
+ln2:    ld a,(hl)
         inc a
-        jr z,ln0
+        jr z,ln3
         dec a
-        call ln_row
-        call b9_rw
-ln0:    ld a,c
-        inc a
-        ret z
-        dec a
-        call ln_row
-        call b9_rw
-ln1:    ld a,c
-        inc a
-        ret z
-        dec a
-        and 7
-        ld b,a                  ; B = its row in the cells
-        ld a,c
-        call ln_row
-        ld c,a                  ; C = the names' row
         ld e,a
         ld d,0
+        push hl
         ld hl,B9_DR             ; (nothing changed there: the V9990 holds it)
         add hl,de
         ld a,(hl)
         or a
-        ret z
-        ld h,d
-        ld l,e
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld de,B9T+V9B_NL
-        add hl,de
-        ld de,B9_LR
-        push bc
+        jr z,ln2a
         ld a,b
-        ld b,32
-        ld c,a
-ln2:    ld a,(hl)
-        inc hl
-        add a,c
-        ld (de),a
-        inc e
-        ld a,0+B9_AH
-        ld (de),a
-        inc e
-        djnz ln2
-        pop bc
-        ld a,c                  ; HITS' digits with the line behind (rows 14 and 15)
-        sub 14
-        cp 2
-        ret nc
-        ld e,a                  ; E = the half
-        ld hl,B9_LR+2*3
-        ld a,(B9_SH)
-        call ln_dig
-        ld a,(B9_SH+1)
-ln_dig: cp 0FEh                 ; A = a digit: V9B_BIGL + 8 x (2 x digit + half) + the line's row
-        jr nz,ln3
-        inc hl                  ; (none: the empty cell's, there already)
-        inc hl
-        ret
-ln3:    push de
-        add a,a
-        add a,e
-        ld e,a
-        ld d,0
-        ex de,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        ld a,l
-        add a,b
-        ld l,a
+        add a,2
+        ld (hl),a
+        ld a,e
         push bc
-        ld bc,B9_AH*256+V9B_BIGL
-        add hl,bc
+        call ln_row
         pop bc
-        ex de,hl
-        ld (hl),e
-        inc hl
-        ld (hl),d
-        inc hl
-        pop de
+        ld a,(b9_txs)           ; (TIME OVER's first picture: the text in front of the line)
+        and TX_OVER
+        jr z,ln2a
+        ld hl,B9_NA+64*13+2*12
+        ld de,B9_LR+2*12
+        ld a,(b9_lrw)
+        cp 13
+        jr nz,ln2a
+        push bc
+        ld bc,2*9
+        ldir
+        pop bc
+ln2a:   pop hl
+ln3:    inc hl
+        inc b
+        ld a,b
+        cp 5
+        jr c,ln2
         ret
-ln_row: rrca
+
+ln_new: ld hl,b9_lrw            ; the rows it leaves go out again as they are
+        ld b,5
+nw1:    ld a,(hl)
+        ld (hl),0FFh
+        inc hl
+        inc a
+        jr z,nw2
+        dec a
+        call b9_rw
+nw2:    djnz nw1
+        ld a,(b9_lky)
+        inc a
+        ret z
+        dec a
+        rrca
         rrca
         rrca
         and 1Fh
+        ld c,a                  ; C = the line's row
+        ld de,b9_lrw
+        call nw_r
+        ld a,(b9_lky+1)         ; the box's frame
+        add a,a
+        ret z
+        add a,a
+        add a,a
+        ld hl,B9T+V9B_LE
+        add a,l
+        ld l,a
+        jr nc,nw3
+        inc h
+nw3:    push hl
+        call nw_k               ; k
+        pop hl
+        inc hl
+        push hl
+        call nw_k               ; the second k
+        pop hl
+        inc hl
+        ld b,(hl)               ; B = the span: the columns c - B to c + B, of 0-31
+        ld a,(b9_lky+2)
+        ld c,a
+        sub b
+        jr nc,nw4
+        xor a
+nw4:    ld (b9_lc0),a
+        ld d,a
+        ld a,c
+        add a,b
+        cp 32
+        jr c,nw5
+        ld a,31
+nw5:    sub d
+        inc a
+        ld (b9_lc0+1),a
+        ret
+nw_k:   ld a,(hl)               ; HL -> a k (0: none): the rows C + k and C - k, if they are 2-24
+        or a
+        ret z
+        push af
+        add a,c
+        call nw_c
+        pop af
+        neg
+        add a,c
+nw_c:   ld b,a
+        sub 2
+        cp 23
+        ret nc
+        ld a,b
+        jr nw_s
+nw_r:   ld a,c
+nw_s:   ld (de),a               ; DE -> the list's next place: the row A in it, to send
+        inc de
+        push de
+        call b9_rw
+        pop de
         ret
 
-b9_lst:                         ; the rows that differ, into the blank's list: each its names in RAM, or B9_LR the line's
-        ld a,(b9_ly)
-        call ln_row
-        ld c,a                  ; (none: 31)
+ln_row:                         ; A = a row, B = its number: its names with the colour in the cells of the line's (number 0:
+        push bc                 ; all, else the edges')
+        push af
+        ld bc,B9_NA
+        call b9_x64
+        ex de,hl
+        pop af
+        pop bc
+        push bc
+        push af
+        ld a,b
+        push de
+        ld bc,B9_LR
+        call b9_x64
+        ex de,hl
+        pop hl
+        push de
+        ld bc,64
+        ldir                    ; the row as it is
+        pop de
+        pop af
+        ld l,a                  ; HL -> its cells' versions with the line
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld bc,B9T+V9B_NL
+        add hl,bc
+        pop bc
+        inc b
+        dec b
+        ld b,32
+        jr z,lr1
+        ld bc,(b9_lc0)          ; (C the first column, B the cells)
+        ld a,c
+        add a,a
+        add a,e
+        ld e,a
+        ld a,c
+        ld c,b
+        ld b,0
+        add a,l
+        ld l,a
+        jr nc,lr0
+        inc h
+lr0:    ld b,c
+lr1:    ld a,(b9_lky)
+        and 7
+        ld c,a                  ; C = the line of the cells
+lr2:    inc e
+        ld a,(de)
+        dec e
+        cp 0+B9_AH+1
+        jr z,lr4                ; HITS' digits: V9B_BIGL + 8 x (2 x digit + half) + the line
+        ld a,(hl)
+        add a,c
+lr3:    ld (de),a
+        inc hl
+        inc e
+        inc de
+        djnz lr2
+        ret
+lr4:    ld a,(de)               ; (A: the digit x 2 + the half)
+        add a,a
+        add a,a
+        add a,a
+        add a,0+V9B_BIGL-256
+        add a,c
+        jr lr3
+        if (V9B_BIG0 != 256) | (V9B_BIGL-256+8*19+7 > 255) | (B9_LR & 63)
+        error "msx/v9k/v9bonus.asm: HITS' digits with the line"
+        endif
+b9_x64: ld h,a                  ; HL = BC + 64 x A
+        ld l,0
+        srl h
+        rr l
+        srl h
+        rr l
+        add hl,bc
+        ret
+
+b9_lst:                         ; the rows that differ, into the blank's list: each its names in RAM
         ld hl,B9_DR
         ld de,B9_RL+1
         ld b,0
@@ -1918,29 +2112,27 @@ ls1:    ld a,(hl)
         or a
         jr z,ls3
         ld (hl),0
+        push hl
+        push bc
+        ld c,a
         ld a,b
         ld (de),a
         inc de
-        push hl
-        cp c
-        ld hl,B9_LR
+        dec c
         jr z,ls2
-        ld h,a
-        ld l,0
-        srl h
-        rr l
-        srl h
-        rr l
-        push bc
-        ld bc,B9_NA
-        add hl,bc
-        pop bc
-ls2:    ld a,l
+        ld a,c                  ; (2 + a buffer's number)
+        dec a
+        ld bc,B9_LR
+        jr ls2a
+ls2:    ld bc,B9_NA
+ls2a:   call b9_x64
+        ld a,l
         ld (de),a
         inc de
         ld a,h
         ld (de),a
         inc de
+        pop bc
         pop hl
 ls3:    inc hl
         inc b

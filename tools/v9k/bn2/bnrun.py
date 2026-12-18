@@ -7,6 +7,7 @@ tools/v9k/bn2/bnrun.tcl (bn2, 2026-12-18).
     bnrun.py cmp RUN OUT                     every step's state (OUT/br_steps.bin) against the run's record of that frame
     bnrun.py pics OUT                        the pictures' timing, the sprites a line of every picture (br_pics.txt, br_sat.bin)
     bnrun.py shots RUN OUT                   the pictures captured (OUT/pNNNNN.*) against MAME's of the same frames, in 5 bits
+    bnrun.py frames RUN OUT A-B F            the frames captured in a row from the seconds A to B (OUT/sSSS.sss.*) against b0 + F on
     bnrun.py snd RUN OUT                     the sound effects, by step, against the run's sound commands
 
 The step n of the round (msx/far9.asm bn_step, 1 on) is the arcade's frame b0 + 98 + n (b0: the round's mode on).
@@ -94,9 +95,7 @@ def compare(argv):
             if mine != theirs:
                 dif.append((name, mine, theirs))
         eq("state", a["st"], ln["s"])
-        if ln["s"][0] == "1":
-            eq("k", a["k"], run.var(i, 0xFFB4BE) if "k" not in ln else int(ln["k"]))
-        elif "k" in ln and ln["s"][0] == "2":
+        if "k" in ln and ln["s"][0] in "12":    # (the runs before bn1's log had it: without)
             eq("k", a["k"], int(ln["k"]))
         if ln["s"] not in ("0.0", "0.1", "0.2") or q > 3:
             eq("TIME", a["t"], max(0, int(ln["T"])))      # (the arcade's goes on to -1 at TIME OVER, shown as 00)
@@ -208,7 +207,7 @@ def pics(argv):
               f"pictures by their fullest line: {dict(sorted(hist.items()))}")
 
 
-def shots(argv):
+def shots(argv, files=None):
     import json
     from collections import defaultdict
     from p1model import layout
@@ -218,8 +217,7 @@ def shots(argv):
     data = json.loads((Path(__file__).resolve().parents[3] / "build/v9k/bonus/v9bonus.json").read_text())
     listed = {(tuple(m["from"]), tuple(m["to"])) for m in data["merges"]}
     tot, bad, exact, used, sheet = 0, 0, 0, Counter(), []
-    for f in sorted(d.glob("p*.v9bands")):
-        n = int(f.stem[1:])
+    for f, n in files or [(f, int(f.stem[1:])) for f in sorted(d.glob("p*.v9bands"))]:
         fr = run.b0 + FIRST + n
         if fr not in run.snaps:
             print(f"step {n}: no snapshot of frame {fr}")
@@ -232,6 +230,8 @@ def shots(argv):
             k = (tuple(exp[y, x].tolist()), tuple(pic[y, x].tolist()))
             if k in listed:
                 used[k] += 1
+            elif (y >= 200 or y < 8) and (0, 28, 0) in k:       # (the box goes behind other text rows here: the layout)
+                used["the lock box among the text rows", ""] += 1
             else:
                 other[k].append((int(x), int(y)))
         tot += 1
@@ -242,12 +242,19 @@ def shots(argv):
         if rest or flag or "v" in argv[2:]:
             pts = [p for v in other.values() for p in v]
             box = (f" x {min(p[0] for p in pts)}-{max(p[0] for p in pts)} y {min(p[1] for p in pts)}-{max(p[1] for p in pts)}" if pts else "")
-            print(f"step {n} (+{FIRST + n}) {run.line(run.idx(fr))['s']}: {len(ys)} pixels differ, {rest} not listed{box}"
+            print(f"{f.stem} step {n} (+{FIRST + n}) {run.line(run.idx(fr))['s']}: {len(ys)} pixels differ, {rest} not listed{box}"
                   f" {[(k, len(v)) for k, v in sorted(other.items(), key=lambda q: -len(q[1]))[:3]]} {flag or ''}")
     print(f"{tot} pictures: {exact} exactly MAME's, {tot - exact - bad} but for the listed colours, {bad} otherwise")
     for m, k in used.most_common():
         print(f"  {m[0]} -> {m[1]}: {k} pixels")
     return bad
+
+
+def frames(argv):
+    d = Path(argv[1])
+    t = [float(x) for x in argv[2].split("-")]
+    files = [f for f in sorted(d.glob("s*.v9bands")) if t[0] <= float(f.stem[1:]) <= t[1]]
+    return shots(argv[:2] + ["v"], [(f, int(argv[3]) - FIRST + k) for k, f in enumerate(files)])
 
 
 def snd(argv):
@@ -264,7 +271,7 @@ def snd(argv):
 
 
 if __name__ == "__main__":
-    cmd = {"gen": gen, "cmp": compare, "pics": pics, "shots": shots, "snd": snd}.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    cmd = {"gen": gen, "cmp": compare, "pics": pics, "shots": shots, "frames": frames, "snd": snd}.get(sys.argv[1] if len(sys.argv) > 1 else "")
     if not cmd:
         raise SystemExit(__doc__)
     raise SystemExit(1 if cmd(sys.argv[2:]) else 0)

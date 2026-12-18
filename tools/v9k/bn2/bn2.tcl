@@ -80,6 +80,7 @@ proc bn_start {} {
     bn_bp 9 b9_tw {bn_log "b9_tw"}
     bn_bp 9 b9_type {set ::bn_ch 0; bn_log "b9_type"}
     bn_bp 9 rt_cell {bn_char}
+    bn_bp 9 b9lr4 {bn_log "loaded"}
     bn_bp 9 b9_doff {bn_log "display off"}
     bn_bp 9 b9_don {bn_log "display on"}
     bn_bp 9 bn_init {bn_log "bn_init"}
