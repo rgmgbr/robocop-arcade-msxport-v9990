@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""g4_replay.py (jy5, 2026-12-18): map 4's crowd gate replayed on the arcade's own runs (jy1's captures), with jy3's records:
+which enemy waits, where, how long, and what is left over 16 sprites a line.
+
+  g4_replay.py cache RUN [RUN ...]            each run's sprites by tick into $JY5_CACHE (build/v9k/jy5/g4c): about a minute a run
+  g4_replay.py run [options] RUN [RUN ...]    the gate on them
+     --margin S,U      the sprites a line kept free for what grows (the street's queue, the one up high); default 2,1
+     --room now|life   the head's room: its type's pictures at its record's y, or every line its record was seen on in all runs
+     --pat N           the refusals after which --room life falls back to now (default 30)
+     --near N          an enemy already in but not yet in the view counts by its room while within N px of it (0: not)
+     --die N           N sprites a line kept on the ground's lowest 16 lines for the next to die there
+     --solids 0|1      the solids (crates, pickups) counted (1) or giving way (0, map 2's rule (c)); default 0
+     --off             no gate: the arcade's crowd
+     --show N          the longest waits printed
+The model: an enemy let in D ticks late plays his recorded life D ticks late (a street walker's places moved by the camera's move
+meanwhile, as the port puts him at the edge; one up high at his recorded place). What he does to RoboCop and what RoboCop does to him
+is not replayed, so a thug killed at tick t in the arcade dies D ticks late here: the crowd is thicker than the game's.
+Needs jy3's tools and data: $JY3 (default ~/msxports-work/v9k/jy3)."""
+import argparse
+import collections
+import os
+import pickle
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[3]
+JY3 = Path(os.environ.get("JY3", Path.home() / "msxports-work/v9k/jy3"))
+CACHE = Path(os.environ.get("JY5_CACHE", ROOT / "build/v9k/jy5/g4c"))
+H = 212
+GATED = {0x01, 0x02, 0x2B, 0x09, 0x0F, 0x1D, 0x08, 0x12}        # (never held: $05, $03, $04; the machines are not enemies)
+UP = {(1, 4), (0x1D, 2), (8, 1), (8, 2)}                        # the queue up high (msx/enemies.asm sp_slot): type, variant
+STR = (("A", 0), ("B", 608), ("C", 864), ("D", 1152), ("E", 1280), ("F", 1400), ("G", 1792))
+
+
+def stretch(cx):
+    return [s for s, a in STR if cx >= a][-1]
+
+
+def records(run_dir):
+    """{record: (type, variant, x, y, tick made, slot, tick gone)} of a run's timeline"""
+    recs, slot = {}, {}
+    for ln in open(run_dir / "timeline.txt"):
+        if ln[0] == "#" or ln.count("\t") < 4:
+            continue
+        t, fr, sec, kind, what = ln.rstrip("\n").split("\t")
+        m = re.match(r"record (\d+) \(\$\w+\) \$(\w+) v(\d+) at \((-?\d+), (-?\d+)\) trigger \((-?\d+), (-?\d+)\) slot (\d+)", what)
+        if kind == "spawn" and m:
+            r = int(m[1])
+            recs[r] = [int(m[2], 16), int(m[3]), int(m[4]), int(m[5]), int(t), int(m[8]), 10 ** 6]
+            slot[int(m[8])] = r
+        m = re.match(r"\$(\w+) v\d+ slot (\d+)", what)
+        if kind == "gone" and m and int(m[2]) in slot:
+            recs[slot.pop(int(m[2]))][6] = int(t)
+    return recs
+
+
+def cache(names):
+    sys.path.insert(0, str(JY3 / "tools/v9k/jy3"))
+    import jy3_state as ST
+    import v9pic4 as P
+    d = P.Data()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    room = {}                                                   # type -> {dy: the most cells of one of its pictures there}
+    for typ in sorted(GATED - {0x12}):
+        base, nf, fl = ST._tables.ety[typ] if ST._tables else ST.Tables().ety[typ]
+        best = collections.Counter()
+        for i in range(nf * (4 if fl & 0x40 else 3 if fl & 1 else 1) * 6):
+            if base + i >= len(d.ent) or d.ent[base + i] == 0xFFFF:
+                continue
+            c = collections.Counter()
+            for place, bank, flash, ox, oy in d.rec(d.ent[base + i]):
+                for q in range(16):
+                    c[oy + q] += 1
+            for k, v in c.items():
+                best[k] = max(best[k], v)
+        room[typ] = dict(best)
+    c = collections.Counter()
+    for place, bank, flash, ox, oy in d.rec(d.number(d.o["M4_SLAB"])):
+        for q in range(16):
+            c[oy + q] += 1
+    room[0x12] = dict(c)
+    pickle.dump(room, open(CACHE / "room.pkl", "wb"))
+    for name in names:
+        m = ST.Moments(name)
+        recs = records(m.run.dir)
+        by = collections.defaultdict(list)
+        for r, v in recs.items():
+            by[v[5]].append((v[4], v[6], r))
+        text, out = None, {}
+        for t in sorted(m.run.ticks):
+            if t not in m.run.trace or t not in m.run.own:
+                continue
+            w = m.run.text(t)
+            text = w if w is not None else text
+            st = m.state(t)
+            if text is not None:
+                st["text"] = [[i // 32, i % 32, int(v)] for i, v in enumerate(text[:1024]) if v & 0xFFF or v >> 12]
+            tr = m.run.trace[t]
+
+            def rec_of(ow):
+                if not ow or ow[0] != "o":
+                    return None
+                s = int(ow[1:])
+                for a, b, r in by.get(s, ()):
+                    if a <= t <= b and recs[r][0] in GATED and s in tr["objs"] and tr["objs"][s]["type"] in GATED:
+                        return r
+                return None
+            en = collections.defaultdict(list)
+            for (n, x, y, fl), ow in zip(st["objs"], st["owners"]):
+                r = rec_of(ow)
+                if r is not None:
+                    en[r] += [(x + ox, y + oy) for place, bank, flash, ox, oy in d.rec(d.number(n))]
+            s2 = d.arena(st)[0] if "moving" in st else st
+            fix = collections.defaultdict(lambda: np.zeros(H, np.int16))
+            for x, y, q in d.hud(st):
+                fix["hud"][y:y + 16] += 1
+            for sx, sy, place, bank, green, i, behind in d.sprites(s2):
+                ow = s2["owners"][i]
+                if rec_of(ow) is not None:
+                    continue
+                typ = tr["objs"].get(int(ow[1:]), {}).get("type") if ow and ow[0] == "o" else None
+                k = {"r": "robo", "l": "lift", "c": "solid" if ow != "cover" else "press", "h": "shot", "p": "bullet"}.get(ow[0], "?") if ow else "?"
+                if typ is not None:
+                    k = {0x0E: "boom", 0x1E: "bullet", 0x1A: "press", 0x1B: "roller", 0x21: "magnet", 0x19: "car", 0x22: "veh", 0x23: "veh", 0x24: "veh",
+                         0x1D: "rider", 3: "pair", 4: "pair", 5: "bike", 6: "bike", 0x29: "last"}.get(typ, f"${typ:02X}")
+                a, b = max(0, sy), min(H, sy + 16)
+                fix[k][a:b] += 1
+            out[t] = (*st["cam"], {k: v for k, v in fix.items()}, dict(en), {r: tuple(tr["objs"][recs[r][5]][k] for k in ("x", "y", "dying")) for r in en})
+        pickle.dump({"recs": recs, "ticks": out}, open(CACHE / f"{name}.pkl", "wb"))
+        print(name, len(out), "ticks,", len(recs), "records", flush=True)
+
+
+def life_rooms(names):
+    """{record: {world line: the most cells of it there in any run}}"""
+    out = collections.defaultdict(collections.Counter)
+    for f in CACHE.glob("*.pkl"):
+        if f.stem == "room":
+            continue
+        q = pickle.load(open(f, "rb"))
+        for t, (cx, cy, fix, en, pos) in q["ticks"].items():
+            for r, cells in en.items():
+                c = collections.Counter()
+                for x, y in cells:
+                    for k in range(16):
+                        c[y + k] += 1
+                for k, v in c.items():
+                    if v > out[r][k]:
+                        out[r][k] = v
+    return out
+
+
+def replay(name, a, room, life):
+    q = pickle.load(open(CACHE / f"{name}.pkl", "rb"))
+    recs, ticks = q["recs"], q["ticks"]
+    ts = sorted(ticks)
+    cam = {t: ticks[t][0] for t in ts}
+    ms, mu = a.margin
+    queue = {0: [], 1: []}
+    came, wait, refused, why = {}, {}, collections.Counter(), {}
+    due = sorted((v[4], r) for r, v in recs.items() if v[0] in GATED)
+    nxt = 0
+    stat, over, rows = collections.defaultdict(collections.Counter), collections.Counter(), []
+    crowd = collections.Counter()
+    last = np.zeros(H, np.int16)
+    lastwho = {}
+    end = min((t for t in ts if cam[t] >= 1792), default=10 ** 9)
+    for t in ts:
+        cx, cy, fix, en0, pos0 = ticks[t]
+        while nxt < len(due) and due[nxt][0] <= t:
+            r = due[nxt][1]
+            v = recs[r]
+            queue[1 if (v[0], v[1]) in UP else 0].append(r)
+            nxt += 1
+        fixed = np.zeros(H, np.int16)
+        for k, v in fix.items():
+            if k == "solid" and not a.solids:
+                continue
+            fixed += v
+        entered = False
+        for k in (0, 1):
+            while queue[k]:
+                r = queue[k][0]
+                typ, var, x, y, t0, slot, gone = recs[r]
+                if a.off:
+                    ok = True
+                elif entered:
+                    ok = False
+                else:
+                    # its lines: the last picture's counts + its room
+                    w = life[r] if a.room == "life" and refused[r] < a.pat else {y + dy: n for dy, n in room[typ].items()}
+                    lim = 16 - (mu if k else ms)
+                    ok, bad = True, None
+                    for wl, n in w.items():
+                        l = wl - cy - 36
+                        if 0 <= l < H:
+                            c = last[l] + n + (a.die if 170 <= l < 190 else 0)
+                            if c > lim and (bad is None or c > bad[0]):
+                                ok, bad = False, (int(c), l)
+                    if not ok and r not in why:
+                        why[r] = (bad, {k2: int(v2[bad[1]]) for k2, v2 in lastwho.items() if v2[bad[1]]})
+                if not ok:
+                    refused[r] += 1
+                    break
+                queue[k].pop(0)
+                came[r] = t
+                wait[r] = t - t0
+                if t > t0:
+                    entered = True
+        # the picture of this tick
+        who = dict(fix)
+        n = fixed.copy()
+        nv = 0
+        extra = np.zeros(H, np.int16)
+        for r, tc in came.items():
+            typ, var, x0, y0, t0, slot, gone = recs[r]
+            tt = t - (tc - t0)
+            if tt > gone or tt not in ticks or r not in ticks[tt][3]:
+                continue
+            dx = 0 if (typ, var) in UP else cam[tc] - cam.get(t0, cam[tc])
+            w = np.zeros(H, np.int16)
+            vis = False
+            for x, y in ticks[tt][3][r]:
+                sx, sy = x + dx - cx, y - cy - 36
+                if -16 < sx < 256 and -16 < sy < H:
+                    w[max(0, sy):sy + 16] += 1
+                    vis = True
+            if vis:
+                nv += 1
+                n += w
+                who[f"${typ:02X}r{r}"] = w
+            elif a.near:
+                px, py, dy = ticks[tt][4][r]
+                if -a.near <= px + dx - cx < 256 + a.near and not dy:
+                    for d2, c in room[typ].items():
+                        l = py + d2 - cy - 36
+                        if 0 <= l < H:
+                            extra[l] += c
+        s = stretch(cx)
+        k = int(n.max())
+        stat[s][min(k, 40)] += 1
+        crowd[nv] += 1
+        if k > 16:
+            l = int(n.argmax())
+            rows.append((t, s, k, l, {q2: int(v2[l]) for q2, v2 in who.items() if v2[l]}))
+        last, lastwho = n + extra, who
+    return stat, rows, wait, {r: queue[k] for k in queue for r in queue[k]}, recs, why, crowd, end, came
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("what", choices=["cache", "run"])
+    ap.add_argument("runs", nargs="+")
+    ap.add_argument("--margin", default="2,1")
+    ap.add_argument("--room", default="now")
+    ap.add_argument("--pat", type=int, default=30)
+    ap.add_argument("--near", type=int, default=0)
+    ap.add_argument("--die", type=int, default=0)
+    ap.add_argument("--solids", type=int, default=0)
+    ap.add_argument("--off", action="store_true")
+    ap.add_argument("--show", type=int, default=0)
+    ap.add_argument("--rows", type=int, default=0)
+    a = ap.parse_args()
+    if a.what == "cache":
+        return cache(a.runs)
+    a.margin = tuple(int(v) for v in a.margin.split(","))
+    room = pickle.load(open(CACHE / "room.pkl", "rb"))
+    life = life_rooms(a.runs) if a.room == "life" else None
+    for name in a.runs:
+        stat, rows, wait, left, recs, why, crowd, end, came = replay(name, a, room, life)
+        tot = sum(sum(c.values()) for c in stat.values())
+        ov = {s: sum(v for k, v in c.items() if k > 16) for s, c in stat.items()}
+        most = max(max(c) for c in stat.values())
+        held = {r: w for r, w in wait.items() if w > 0}
+        late = [r for r, t in came.items() if t >= end]
+        print(f"{name}: over 16 in {sum(ov.values())} of {tot} ticks (the most {most}; " + " ".join(f"{s} {ov[s]}" for s in sorted(ov)) + f"); "
+              f"{len(held)} held, {sum(held.values())} ticks in all, the longest {max(held.values(), default=0)}; never in {len(left)}"
+              + (f" {sorted(left)}" if left else "") + (f"; in after the boss point {len(late)}" if late else ""))
+        for r, w in sorted(held.items(), key=lambda q: -q[1])[:a.show]:
+            v = recs[r]
+            print(f"    record {r} ${v[0]:02X} v{v[1]} ({v[2]}, {v[3]}) due {v[4]}: {w} ticks, "
+                  + (f"{why[r][0][0]} on line {why[r][0][1]}: " + ", ".join(f"{k} {n}" for k, n in sorted(why[r][1].items(), key=lambda q: -q[1])) if r in why else "behind another"))
+        for t, s, k, l, w in rows[:a.rows]:
+            print(f"    over: tick {t} {s} line {l}: {k}: " + ", ".join(f"{q} {n}" for q, n in sorted(w.items(), key=lambda q: -q[1])))
+
+
+if __name__ == "__main__":
+    main()
