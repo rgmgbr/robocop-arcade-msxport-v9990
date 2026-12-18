@@ -56,6 +56,8 @@ ROWS = {2: 32, 3: 48, 4: 32, 5: 16, 6: 64, 7: 96}         # (2, 5 and 6 measured
 # Lengths the comments do not give (expressions in the source's names)
 SIZE = {
     "tc_slot": "TC_TILES", "tc_tile": "2*TC_SLOTS", "tc_ref": "TC_SLOTS",
+    "PRS": "2*PR_LEN",                              # (jy2) map 4's presses: their fields are offsets, not names
+    "tk_new": "1",                                  # (jy2) a byte, and the base of the m3_ bytes after it
     "eb_tab": "EB_N*EB_LEN", "LF_RAM": "9*LF_LEN", "PCR": "1", "PCQ": "PC_SET+1", "FF_ST": "FF_MAX", "BITREV": "256", "VF_DL": "4*VF_DN",
     "DBM_S0": "DBM_LEN", "DBM_S1": "DBM_LEN", "DBM_S2": "DBM_LEN", "DBM_S3": "DBM_LEN",
     "DBM_SP": "DBM_N", "DBM_SY": "DBM_N", "PMJ": "PRS-PMJ", "H_BLK": "SDO_DF+10", "LVD": "5",
@@ -100,8 +102,14 @@ OWN_NAME = [
     (r"XS_B1", (1,), "play"),                      # (K2b) map 1's crowd slots (K2a: BITREV's page, maps 2-7's)
     (r"XS_B2", (2,), "play"),                      # (K2b) map 2's crowd slots (K2a: C760h on, maps 2-7's free bytes;
                                                    #   [play] meets the van scene's names too)
-    (r"H2_BLK|PS_X|h_rec2|tk_new", (2,), "play"),  # (m2h) map 2's second slot H, its passengers' marks, h_rec2, tk_new
-                                                   #   (msx/ram.inc: MAPRAM's and XS_B2's free bytes on map 2)
+    (r"H2_BLK|PS_X", (2,), "play"),                # (m2h) map 2's second slot H, its passengers' marks (msx/ram.inc:
+                                                   #   MAPRAM's and XS_B2's free bytes on map 2)
+    (r"h_rec2|tk_new", (2, 3, 4, 5, 6, 7), "play"),  # (jy2) the second pair's byte and her taker's first ticks: only map 2
+                                                   #   sets them, but msx/ramx.asm x_h_step reads both on every map with a
+                                                   #   pair: any other value there starts a second hostage (msx/far7.asm
+                                                   #   x_si_h2 zeroes them on maps 3-7)
+    (r"m3_(tkf|fli|flt|pc|pp)", (2, 3, 4, 5, 6, 7), "play"),  # (jy2) map 2's hit flash and broken crate, the bytes after them:
+                                                   #   the renderer reads m3_flt and m3_fli wherever it draws solids
     (r"xs_loop2|xs_turn2|tk_now|sm2x", (2, 3, 4, 5, 6, 7), "play"),  # (m2h) entries of the maps 2-7 overlay (msx/ramx.asm)
     # (m2h2) sm2x: msx/shots.asm sm_m27 jumps to it on maps 2-7 only (after jr nz,sm_one, st_one 0)
     (r"clr_.*", MAPS, "clear"),

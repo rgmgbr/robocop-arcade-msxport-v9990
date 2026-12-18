@@ -3,12 +3,13 @@
 # vehicle has gone, ::ra_dx px from RoboCop. Without a place of his own the arresting man waits for that slot, and his
 # keys are off: the round must go on all the same. A hook of tools/v9k/bn2/bn2.tcl, beside tools/v9k/jy2/r4pilot.tcl (its
 # clear course; source this one first).
+#   ::ra_type    the enemy's type (default 1, a walker; 3: the hostage's taker, with her block and h_rec 255: the pair course)
 #   ::ra_dx      the enemy's place from RoboCop's (default 60)
 #   ::ra_hold    1 (default): he stays where he is put, alive, as long as the arresting man has not come
 #   ::ra_both    1: the sprite slot 1 gets the same enemy, 40 px further (default 0)
 #   ::ra_energy  RoboCop's energy then ("" as it is; 1: the enemy's first hit kills him)
 #   ::ra_wait    the seconds after it when the run ends at the latest (default 40: "ARREST STUCK" in r4_log.txt)
-foreach {v d} {ra_dx 60 ra_hold 1 ra_both 0 ra_energy "" ra_wait 40} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {ra_type 1 ra_dx 60 ra_hold 1 ra_both 0 ra_energy "" ra_wait 40} { if {![info exists ::$v]} { set ::$v $d } }
 set ::ra_blk ""
 set ::ra_st 0
 set ::ra_n 0
@@ -17,10 +18,11 @@ proc ra_tick {} {
     set a $::rg_label(sl_blk)
     set n $::rg_label(SL_LEN)
     set tp [expr {$a + $::rg_label(en_type) - $::rg_label(en_on)}]
-    if {$::ra_blk eq "" && [peek $a] && [peek $tp] == 1 && ![peek [expr {$a + $::rg_label(en_dead) - $::rg_label(en_on)}]]} {
+    if {$::ra_blk eq "" && [peek $a] && [peek $tp] == $::ra_type && ![peek [expr {$a + $::rg_label(en_dead) - $::rg_label(en_on)}]]} {
         if {[incr ::ra_n] == 20} {
             set ::ra_blk [debug read_block memory $a $n]
-            r4_put "Q $::r4_n ra: a walker's block kept (type [peek $tp])"
+            set ::ra_h [debug read_block memory $::rg_label(H_BLK) $n]
+            r4_put "Q $::r4_n ra: the enemy's block kept (type [peek $tp], h_rec [peek $::rg_label(h_rec)])"
         }
     }
     set s [peek $::rg_label(AR_ST)]
@@ -37,6 +39,7 @@ proc ra_tick {} {
                 poke [expr {$p + 1}] [expr {$v >> 8}]
             }
         }
+        if {$::ra_type == 3} { debug write_block memory $::rg_label(H_BLK) $::ra_h; poke $::rg_label(h_rec) 255 }
         set ::ra_rx $rx
         if {$::ra_energy ne ""} { set ::r4_keep 0; poke $::rg_label(r_energy) $::ra_energy }
         r4_put "Q $::r4_n ra: the enemy back beside him, the arrest's state $s t [format %.3f [machine_info time]]"
@@ -45,7 +48,7 @@ proc ra_tick {} {
     if {$s && $s < 4 && $::ra_hold && $::ra_blk ne "" && $::ra_st} {
         for {set k 0} {$k <= 1} {incr k} {       ;# (whichever of the two slots holds him)
             set b [expr {$a + $k * $n}]
-            if {[peek $b] && [peek [expr {$tp + $k * $n}]] == 1} {
+            if {[peek $b] && [peek [expr {$tp + $k * $n}]] == $::ra_type} {
                 set x [expr {$::ra_rx + $::ra_dx + 40 * $k}]
                 set p [expr {$b + $::rg_label(en_x) - $::rg_label(en_on)}]
                 poke $p [expr {$x & 255}]

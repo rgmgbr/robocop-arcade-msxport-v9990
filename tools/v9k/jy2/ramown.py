@@ -22,7 +22,21 @@ SHARED = {
     "clr_ev": "the clear's event: STAGE CLEAR on map 4 asked by FAR35 (r4_scon) for the arrest",
     "ED_PH": "page 0's m4cam and m4scl put 0 there for the picture's own code and the phase back (no tick between)",
     "t_run": "the clock stopped by the round's clear and by its text",
+    "tk_fl": "the taker's hit flash: his picture's latch takes it (msx/v9k/v9draw.asm dtk_one)",
 }
+# the fields of the two street slots that the taker's picture changes for its own time and puts back (dtk_one)
+FIELDS = ("en_hid", "en_flash")
+
+
+def by_design(lb):
+    """the addresses of the wider runs: the taker's FIELDS; the tile cache's books, emptied at round 4's start before the
+    boss set takes the bytes (FAR35's r4_tg)"""
+    out = set()
+    if all(k in lb for k in ("sl_blk", "SL_LEN", "en_on") + FIELDS):
+        out |= {lb["sl_blk"] + k * lb["SL_LEN"] + lb[f] - lb["en_on"] for k in (0, 1) for f in FIELDS}
+    if "tc_tile" in lb and "TC_SLOTS" in lb:
+        out |= set(range(lb["tc_tile"], lb["tc_tile"] + 2 * lb["TC_SLOTS"]))
+    return out
 
 
 def labels(p):
@@ -58,11 +72,11 @@ def main(argv):
             runs[-1][1] = a
         else:
             runs.append([a, a, key, w])
-    bad = 0
+    bad, wide = 0, by_design(lb)
     for a, b, key, w in runs:
         k = bisect.bisect_right(at, a) - 1
         n = "/".join(ram[at[k]][:3]) + (f"+{a - at[k]}" if a > at[k] else "")
-        if not (b - at[k] < 2 and any(x in SHARED for x in ram[at[k]])):
+        if not (b - at[k] < 2 and any(x in SHARED for x in ram[at[k]])) and not wide.issuperset(range(a, b + 1)):
             bad += 1
             n = "* " + n
         print(f"{a:04X}-{b:04X} {n:40s} V9990 {' '.join(f'{c}:{w[c]}' for c in key[0])} | rules {' '.join(f'{c}:{w[c]}' for c in key[1])}")

@@ -10,6 +10,12 @@
 #              late        157 ticks still, then clear2: other random words, another crowd
 #              high        the presses ridden, the lift up, the girders to the left, down, the lift up, down and up, the
 #                          boss point, 120 ticks there
+#              pair        as clear, but he waits at four places, shooting, until nobody waits for the street any more: so the
+#                          hostage pair comes (a record past the queue's places is dropped at the boss point)
+#              pairboss    as pair, the taker left alive until he goes: he walks past them to the boss point and fights there
+#              pairfight   no shot from the lift's top to the boss point: the pair's record still waits there and they come into
+#                          the fight
+#              die_pair    as pair, his death with the pair alive; then on to the clear
 #              quiet       no shot: a punch only at what blocks him; 1500 ticks at the boss
 #              idle        no key
 #              die_street, die_high, die_boss, die_press    to the place, his energy 1, still till he dies; 150 ticks of
@@ -62,7 +68,8 @@ set ::r4_keep $::r4_fill
 set ::r4_end 0
 array unset ::r4_sd
 array unset ::r4_skip
-array set ::r4_v {tslot "" tt 0 punch 0 jump "" died "" back "" walk 0}
+array set ::r4_v {tslot "" tt 0 punch 0 jump "" died "" back "" walk 0 calm 0 hr 0}
+set ::r4_spare {}              ;# the types he does not aim at
 
 # the state of this tick
 proc r4_state {} {
@@ -76,6 +83,7 @@ proc r4_state {} {
     set s(objs) {}
     foreach {k a} $::r4_blk {
         if {[peek $a] == 0} continue
+        if {$k eq "H" && [r4_b h_rec] != 255 && [r4_b h_on] == 0} continue     ;# (her block's bytes are the map's then)
         lappend s(objs) [list $k [peek [expr {$a + $::r4_o(type)}]] [peek [expr {$a + $::r4_o(var)}]] [r4_w [expr {$a + $::r4_o(x)}]] \
             [r4_w [expr {$a + $::r4_o(y)}]] [peek [expr {$a + $::r4_o(frame)}]] [peek [expr {$a + $::r4_o(face)}]] \
             [peek [expr {$a + $::r4_o(act)}]] [peek [expr {$a + $::r4_o(hp)}]] [peek [expr {$a + $::r4_o(dead)}]]]
@@ -103,6 +111,7 @@ proc r4_aim {{near 0}} {
     foreach o $s(objs) {
         lassign $o slot type var ox0 oy0 fr fc ac hp dead
         if {[lsearch -exact $::R4_TGT $type] < 0 || $dead || $hp == 0} continue
+        if {[lsearch -exact $::r4_spare $type] >= 0} continue
         if {[info exists ::r4_skip($slot)] && $::r4_n <= $::r4_skip($slot)} continue
         if {$ox0 <= $s(cx) - 8 || $ox0 >= $s(cx) + 264 || $oy0 <= $s(cy)} continue
         if {$near && abs($ox0 - $s(x)) >= $near} continue
@@ -209,6 +218,18 @@ proc r4l_to_boss {t how} {
 }
 proc r4l_to {t x how} { r4_goto $t $x $how }
 proc r4l_stand {t n {keys -}} { expr {$::r4_n - $::r4_legt >= $n ? "" : $keys} }
+proc r4l_sweep {t n} {
+    upvar #0 ::r4_st s
+    upvar #0 ::r4_v v
+    if {$::r4_n - $::r4_legt > $n} { return "" }
+    if {[r4_b sp_q] || [r4_b q_ndef] || [r4_b sl_blk]} { set v(calm) 0 } elseif {[incr v(calm)] > 40} { set v(calm) 0; return "" }
+    if {$s(st) != 0} { return - }
+    set k [r4_fire $t]
+    if {$k ne ""} { return $k }
+    expr {$s(close) && $t % 4 < 2 ? "A" : "-"}
+}
+proc r4l_pair {t n} { if {[r4_b h_rec] == 255} { return "" }; r4l_sweep $t $n }
+proc r4l_spare {t types} { set ::r4_spare $types; return "" }
 proc r4l_fight {t order} {
     if {$::r4_st(ar)} { return - }
     r4_fight $t $order
@@ -251,6 +272,14 @@ array set ::r4_walks {
     clear {{r4l_to_boss shoot} {r4l_fight {1 2}}}
     clear2 {{r4l_to_boss shoot} {r4l_fight {2 1}}}
     late {{r4l_stand 157} {r4l_to_boss shoot} {r4l_fight {2 1}}}
+    pair {{r4l_to 1250 shoot} {r4l_sweep 600} {r4l_to 1400 shoot} {r4l_sweep 900} {r4l_lift U} {r4l_to 1560 shoot} {r4l_sweep 600}
+          {r4l_to 1600 shoot} {r4l_sweep 900} {r4l_to_boss shoot} {r4l_fight {1 2}}}
+    pairboss {{r4l_to 1250 shoot} {r4l_sweep 600} {r4l_to 1400 shoot} {r4l_sweep 900} {r4l_lift U} {r4l_to 1560 shoot} {r4l_sweep 600}
+          {r4l_to 1600 shoot} {r4l_pair 900} {r4l_spare 3} {r4l_to 1740 walk} {r4l_to_boss punch} {r4l_fight {1 2}}}
+    pairfight {{r4l_to 1250 shoot} {r4l_sweep 600} {r4l_to 1400 shoot} {r4l_sweep 900} {r4l_lift U} {r4l_to 1560 shoot}
+          {r4l_to_boss punch} {r4l_fight {1 2}}}
+    die_pair {{r4l_to 1250 shoot} {r4l_sweep 600} {r4l_to 1400 shoot} {r4l_sweep 900} {r4l_lift U} {r4l_to 1560 shoot} {r4l_sweep 600}
+          {r4l_to 1600 shoot} {r4l_pair 900} {r4l_die} {r4l_to_boss shoot} {r4l_fight {1 2}}}
     quiet {{r4l_to_boss punch} {r4l_stand 1500}}
     idle {{r4l_stand 100000}}
     high {{r4l_to 807 punch} {r4l_stand 330} {r4l_to 919 punch} {r4l_stand 330} {r4l_to 1470 punch} {r4l_lift U}
@@ -278,6 +307,8 @@ proc r4_tick {} {
         if {$e < $m} { poke $::rg_label(r_energy) $m }
     }
     r4_state
+    set hr [r4_b h_rec]
+    if {$hr != $::r4_v(hr)} { set ::r4_v(hr) $hr; r4_put "Q $n h_rec $hr" }
     upvar #0 ::r4_st s
     if {$s(x) == $::r4_last && $s(st) == 0} { incr ::r4_stuck } else { set ::r4_stuck 0 }
     set ::r4_last $s(x)

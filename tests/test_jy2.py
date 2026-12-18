@@ -113,7 +113,8 @@ class RamOwn(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="jy2_") as tmp:
             pre = Path(tmp) / "rom"
             names = {"V9_HOLD": 0xC700, "b4_x": 0xC701, "FAR30_BANK": 56, "FAR31_BANK": 57, "FAR33_BANK": 59, "FAR34_BANK": 60,
-                     "FAR35_BANK": 14}
+                     "FAR35_BANK": 14, "sl_blk": 0xC710, "SL_LEN": 41, "en_on": 0xC800, "en_hid": 0xC817, "en_flash": 0xC81E,
+                     "tc_tile": 0xC900, "TC_SLOTS": 4}
             Path(f"{pre}.labels").write_text("".join(f"{k}:\tequ ${v:04x}\n" for k, v in names.items()))
             (Path(tmp) / "log.txt").write_text(log)
             r = subprocess.run([sys.executable, str(ROOT / "tools/v9k/jy2/ramown.py"), str(pre), str(Path(tmp) / "log.txt")],
@@ -130,6 +131,13 @@ class RamOwn(unittest.TestCase):
             rc, out = self.run_on(f"C701 {c} 1 A100\nC701 46 9 A200\n")
             self.assertEqual(rc, 1, out)
             self.assertIn("b4_x", out)
+
+    def test_the_wider_runs_by_design_end_where_they_end(self):
+        both = "".join(f"%04X 59 1 B500\n%04X 32 1 A500\n" % (a, a) for a in (0xC727, 0xC72E, 0xC750, 0xC900, 0xC901, 0xC907))
+        self.assertEqual(self.run_on(both)[0], 0)
+        for a in (0xC728, 0xC908):              # (the field after en_hid; the byte past both tables)
+            rc, out = self.run_on(both + f"{a:04X} 59 1 B500\n{a:04X} 32 1 A500\n")
+            self.assertEqual(rc, 1, out)
 
     def test_one_side_alone_passes(self):
         self.assertEqual(self.run_on("C701 46 9 A200\nC701 fix 1 4100\n")[0], 0)
@@ -178,6 +186,49 @@ class TileCacheOff(unittest.TestCase):
         self.assertEqual((a.count("cp 2"), b.count("cp 4")), (1, 1))
         worse = (ROOT / "msx/v9k/v9map4.asm").read_text().replace("jp po,tc_get", "jp pe,tc_get")
         self.assertNotEqual([x for x in a if x != "cp 2"], [x for x in self.block("", "r4_tgi", "r4_tge", worse) if x != "cp 4"])
+
+
+class TakersRecord(unittest.TestCase):
+    """msx/far6.asm tyq_m2 (the V9990 edition's way of a hostage's taker into the street slot): tr_of looks a type's record
+    up, so A must be the type wherever it is entered (with the map's number there map 4's pair never came); and the bytes
+    that the pairs' step reads are zeroed on every map (msx/sprinit_far.asm, msx/far7.asm x_si_h2)"""
+
+    TYPE = ("ld a,(ix+0)", "ld a,(sl_blk+en_type-en_on)")
+
+    @classmethod
+    def wrong(cls, text):
+        """the lines of tyq_m2 that enter tr_of with something else than a type in A"""
+        out, a, on = [], False, False
+        for ln in text.splitlines():
+            c = " ".join(ln.split(";")[0].split())
+            if c.startswith("tqm_f:"):
+                break
+            on = on or c.startswith("tyq_m2:")
+            c = c.split(": ", 1)[-1] if ": " in c else c
+            if not on or not c or c.endswith(":"):
+                continue
+            if c.startswith(("jp", "jr", "call")) and c.endswith("tr_of") and not a:
+                out.append(c)
+            if c.startswith(("ld a,", "xor a", "call ", "inc a", "dec a", "pop af")):
+                a = c in cls.TYPE
+        return out
+
+    def test_a_is_the_type(self):
+        src = (ROOT / "msx/far6.asm").read_text()
+        self.assertEqual(self.wrong(src), [])
+        self.assertIn("tyq_tk:", src)
+        body = src[src.index("tyq_tk:"):].split("endif")[0]
+        self.assertEqual([" ".join(x.split(";")[0].split()) for x in body.splitlines()[1:3]], ["ld a,(ix+0)", "jp tr_of"])
+        self.assertEqual(len(self.wrong(src.replace("jp nz,tyq_tk", "jp nz,tr_of"))), 2)     # (as it was: both named)
+
+    def test_the_pairs_bytes_are_zeroed_on_every_map(self):
+        def code(path, first, n):
+            src = (ROOT / path).read_text()
+            lines = (" ".join(x.split(";")[0].split()) for x in src[src.index(first):].splitlines())
+            return [x for x in lines if x][:n]
+        self.assertEqual(code("msx/sprinit_far.asm", "ld bc,XS_Z2", 4), ["ld bc,XS_Z2", "dec a", "jr z,si_xs", "jp x_si_h2"])
+        self.assertEqual(code("msx/far7.asm", "x_si_h2:", 8), ["x_si_h2:", "ld hl,h_rec2", "ld b,m3_pp+1-h_rec2", "xor a",
+                                                             "sih1: ld (hl),a", "inc hl", "djnz sih1", "jp si_xs9"])
 
 
 class FarAmongBlobs(unittest.TestCase):

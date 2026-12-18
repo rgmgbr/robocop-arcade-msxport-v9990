@@ -2230,7 +2230,7 @@ tyq_m2:                         ; (x_ty_queue's tyq1) map 2's taker: made at onc
         jp nz,tr_of
         ld a,(st_map)
         cp 2
-        jp nz,tr_of
+        jp nz,tyq_tk            ; (jy2: A is the map here, tr_of's is the type)
         ld a,(sl_blk)           ; the street slot's actor moved into a free crowd slot (as map 4's sniper parks it, F7j);
         or a                    ; another taker there, or no crowd slot free: his queue (tr_of's), for the street slot
         jr z,tqm_go
@@ -2244,7 +2244,7 @@ tyq_m2:                         ; (x_ty_queue's tyq1) map 2's taker: made at onc
         ld hl,XS_BB
         ld b,XS_N2B
         call tqm_f
-        jp nz,tr_of
+        jp nz,tyq_tk            ; (jy2: A is a block's en_on here)
 tqm_mv:
         ex de,hl
         ld hl,sl_blk
@@ -2769,4 +2769,7 @@ m5f_nc: or a
 m5_miss:                        ; (m3_sbx) th_sboxes's miss: Z, A 0, CF 0
         xor a
         ret
+tyq_tk:                         ; (jy2; tyq_m2 on a map other than 2, or no crowd slot free) the taker's own record: until
+        ld a,(ix+0)             ; here the map's number, or a block's en_on, was looked up in its place: on map 4 type
+        jp tr_of                ; $04's record, queue 3, map 3's slabs (msx/far17.asm): records 54 and 55's pair never came
         endif

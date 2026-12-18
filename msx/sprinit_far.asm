@@ -72,13 +72,13 @@ sprites_init:
         ld bc,XS_Z2             ; XS_BB through si_xs's xs_clrb (msx/ram.inc XS_N2B); the same bytes, maps 2-7's only
         dec a
         jr z,si_xs
-        nop
+        jp x_si_h2              ; (jy2) maps 3-7: h_rec2 to m3_pp zeroed (msx/far7.asm's end)
         else
         ld bc,XS_N2*SL_LEN
         dec a
         call z,si_zero
-        endif
         jr si_xs9
+        endif
 si_xs:
         call si_zero
         if XS_NA < XS_N1        ; (K3r) map 1's second run, in page 0's RAM (msx/enemies.asm xs_clrb)
