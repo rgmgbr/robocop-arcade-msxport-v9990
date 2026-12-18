@@ -40,7 +40,7 @@ A_ROWS, B_ROWS = 83, 102
 A_STREET, B_STREET = 14, 8
 STREET = {"SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", 0x08, 0x0F}
 STREET_SOL = (2, 4, 5, 6, 0xA)                   # the solids that stand on the street only (arcade.md, section 4)
-ORDER = ["ROBO", "BODY", "ROBO3", "BLAST", "SH", "W1", "EB", "SPARK", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "POSE", "ARM", "CLAW", "VEH",
+ORDER = ["ROBO", "BODY", "ROBO3", "BLAST", "SH", "W1", "EB", "SPARK", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "POSE", "ARM", "CLAWF", "CLAW", "TIP", "VEH",
          "RIDER", "VCOV", 0x05, 0x06, 0x03, 0x04, 0x29, "HELP", "W3", "MARK", 0x0F, 0x08, "PMID", "PROD", "PCAP",
          "PCOL", "GCOV", "ROLL", "MAG", "LIFT", "SLAB", "FB", "FBF", "CAR"]
 
@@ -99,6 +99,10 @@ def main():
     car = CAR.build(fb, CAR.usage(penmap, bank_of, S.pal_row))
     bk = S.build(fit["pens"], car)
     ar = AR.build(fit, bk)
+    pa, one = AR.plane_a(ar, bk), AR.one_column(bk)
+    bk.named["CLAWF"] = [bk.add(one[(face, f)][0]) for face in (0, 1) for f in (1, 2)]
+    bk.named["TIP"] = [bk.add(AR.cut16(ar["bodies"][(face, 1)][:32, :32] if face == 0 else ar["bodies"][(face, 1)][:32, 80:], 0,
+                                       AR.BODY_X[face] + 80 * face, AR.BODY_Y - S.VEH_DY)) for face in (0, 1)]
     named = bk.named
     parts = PRS.build(bk, L)                                               # the press cut to what its gantry leaves visible
     del named["PRESS"]
@@ -197,7 +201,7 @@ def main():
         sets[f"{typ:02X}"] = {"entab": at, "frames": s["nf"], "sets": s["npv"], "flags": fl}
     free[0] = 0
     at_of = {}
-    for name in ("ROBO3", "BLAST", "POSE", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "FBF", "GCOV", "VCOV"):
+    for name in ("ROBO3", "BLAST", "POSE", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "CLAWF", "TIP", "W3", "FB", "FBF", "GCOV", "VCOV"):
         at_of[name] = alloc(len(named[name]))
         ent[at_of[name]:at_of[name] + len(named[name])] = [num(v) for v in named[name]]
     assert len(ent) <= 4096 and len(recs) <= 2730, (len(ent), len(recs))
@@ -323,29 +327,38 @@ def main():
         pcol.append((c0, c1 - c0 + 1))
     (G4 / "front4nop.bin").write_bytes(b"".join(colF0[128 * c0:128 * (c0 + n)] for c0, n in pcol))
     # --- the arena
-    def arena_names(a):
-        return np.asarray(a).astype("<u2").tobytes()
+    def arena_names(a, first):
+        return (np.asarray(a) + first).astype("<u2").tobytes()
     put_patterns("arena4b", [np.frombuffer(b, np.uint8).reshape(8, 8) for b in ar["patB"]], js["arena"])
-    patA = dict(ar["patA"])
-    nbody = len(patA)
-    green = [np.frombuffer(b, np.uint8).reshape(8, 8) for b in ar["patG"]]
-    put_patterns("arena4a", [np.frombuffer(b, np.uint8).reshape(8, 8) for b in patA] + green, js["arena"])
-    nm = bytearray(arena_names(ar["names"]))
+    put_patterns("arena4a", list(pa["pats"]), js["arena"])
+    nm = bytearray(arena_names(ar["names"], AR.B_FIRST))
     off = {"scenery": 0}
     for (face, f), (c0, r0, a) in ar["still"].items():
         off[f"still {face} {f}"] = len(nm)
-        nm += arena_names(a)
+        nm += arena_names(a, AR.B_FIRST)
     (G4 / "arena4bn.bin").write_bytes(bytes(nm))
-    na = bytearray()
+    na, at_a = bytearray(), {}
+    for green in (0, 1):
+        for face in (0, 1):
+            for f in (1, 2):
+                na += arena_names(pa["rest"][(green, face, f)], AR.A_FIRST)
+    for face in (0, 1):
+        at_a[f"ROWS{face}"] = len(na)
+        na += arena_names(pa["rows"][face], AR.A_FIRST)
+    at_a["STRIP"] = len(na)
     for face in (0, 1):
         for f in (1, 2):
-            na += arena_names(ar["namesA"][(face, f)])
-    for face in (0, 1):
-        for f in (1, 2):
-            na += arena_names(np.where(ar["namesG"][(face, f)] > 0, ar["namesG"][(face, f)] + nbody, 0))
+            na += pa["strips"][(face, f)].astype(np.uint8).tobytes()
     (G4 / "arena4an.bin").write_bytes(bytes(na))
-    js["arena"].update(names_b=off, scenery_patterns=ar["n_scen"], still_patterns=ar["n_still"], body_patterns=nbody, green_patterns=len(green),
+    js["arena"].update(names_b=off, names_a=at_a, scenery_patterns=ar["n_scen"], still_patterns=ar["n_still"], free_patterns_a=pa["free"],
+                       pictures_a={k: list(v) for k, v in pa["at"].items()},
                        still={f"{k[0]} {k[1]}": [int(v[0]), int(v[1]), list(v[2].shape)] for k, v in ar["still"].items()})
+    js["zx0"] = {}
+    for nm in ("front4map", "front4tile", "back4map", "back4tile", "arena4an", "arena4bn"):      # the same files packed, if the ROM wants them
+        raw = (G4 / f"{nm}.bin").read_bytes()
+        z = C.zx(raw)
+        (G4 / f"{nm}.zx0").write_bytes(z)
+        js["zx0"][nm] = {"raw": len(raw), "packed": len(z)}
     # --- the includes
     gm, gm_rep = gmaps(bk)
     lab.update(PAL=E2["V9_PAL"], ENTAB_B=1, INDEX_B=2, STK_B=3, NREC=len(recs), NKEY=nkey, NSTORE=16 * (A_ROWS + B_ROWS), ST_Y1=448, ST_R1=68, NCELL=C.OWN4 + len(own), MAP=4, R13=0,
@@ -362,7 +375,7 @@ def main():
             inc.append(ln)
     inc += [f"{k}: equ {v}" for k, v in ov.items()]
     (G4 / "v9k.inc").write_text("\n".join(inc) + "\n")
-    write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol)
+    write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one, at_a)
     js.update(keys={"all": nkey, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
               records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks], types=sets,
               tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost, icon=icon, low_slack={s: r["least_slack"] for s, r in lows.items()},
@@ -376,11 +389,11 @@ def main():
     swap_in()
     print(f"mkv9map4: {len(recs)} records, ENTAB {len(ent)}, {len(own)} own cells in {len(pages)} pages ({sum(p['packed'] for p in pages)} B), "
           f"{nkey} places of the store ({', '.join(str(len(g)) for g in groups)} keys), head {len(v9h)} B; front {len(L['patF'])} patterns, "
-          f"{len(L['tF'])} tiles, back {len(L['patB'])}, {len(L['tB'])}; arena B {ar['n_scen']} + {ar['n_still']}, A {nbody} + {len(green)}; "
+          f"{len(L['tF'])} tiles, back {len(L['patB'])}, {len(L['tB'])}; arena B {ar['n_scen']} + {ar['n_still']}, A {AR.A_PATS - pa['free']} of {AR.A_PATS}; "
           f"LOW's slack {js['low_slack']}; the flash's pixels in another green {gm_rep}")
 
 
-def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
+def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one, at_a):
     """v9k4.inc: the objects drawn by code, with their ENTAB numbers, sizes and anchors."""
     n = bk.named
     o = ["; build/v9k/game4/v9k4.inc: generated by tools/v9k/jy3/mkv9map4.py: map 4's objects drawn by code.",
@@ -400,6 +413,8 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
             "LIFT": "the lift's platform: 32 x 16", "VEH": "a vehicle $22 whole, riders too, as sprites: + 2 x facing (0 right one, 1 left one) + "
             "track frame (0-1): from (x, y + M4_VEH_DY)", "RIDER": "a vehicle's riders alone, over its body in layer A or B: + facing: from (x, y + M4_VEH_DY)",
             "ARM": "the arm $23: + facing", "CLAW": "the claws $24: + 2 x facing + frame (0-1)",
+            "TIP": "the boom's tip of layer A's vehicle, for the grenades that pass between it and the rod: + facing: from (x, y + M4_VEH_DY)",
+            "CLAWF": "a claw in one column of sprites, right only behind its arm and at the places of m4_clawf: + 2 x facing + frame",
             "W3": "weapon 3's shot: + 6 x direction (0 up, 2, 4 right, 12 left, 14) + age (0-5); the shot's x, y (its centre)",
             "FB": "the sniper's fireball (bullet type 3): + 6 x the projectile's direction (0-8) + age (0-5)",
             "GCOV": "the gantries' covering cells, bank 0, one piece each from its place's top left (m4_gcov)",
@@ -431,12 +446,34 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
     for (face, f), cs in vcov.items():
         o.append(f"m4_vcov{face}{f - 1}: db {len(cs)}")
         o += [f"        dw {x},{y},M4_VCOV+{i}" for x, y, i in cs]
-    o += [f"; the arena's names (arena4bn.bin): 27 rows of 32 for the scenery, then the still vehicles' tiles by side and frame, rows of",
-          "; their width from (column, row) of the scenery; the bodies' (arena4an.bin): 18 rows of 14 by side and frame, then the same green"]
+    o += ["; the claws in one column: the least and the most place (the claw's x - the arm's) by facing and frame",
+          "m4_clawf:       db " + ",".join(f"{one[(face, f)][2]},{one[(face, f)][3]}" for face in (0, 1) for f in (1, 2))]
+    edge = []
+    for r in range(18):                                             # the body's first pixel from its front side, the nearest of both vehicles
+        w = [np.flatnonzero((ar["bodies"][(face, f)][8 * r:8 * r + 8] > 0).any(0)) for face in (0, 1) for f in (1, 2)]
+        edge.append(min([int(v.min()) if i < 2 else 111 - int(v.max()) for i, v in enumerate(w) if len(v)], default=112))
+    o += ["; a grenade $1E and layer A's vehicle: the arcade draws it behind the body and before the arm. Let s = its x - (x - 47) for the right",
+          "; vehicle, (x + 48) - its x for the left one. At y 466-508, the boom's tip: s < 19, before the layer, with M4_TIP before it; else behind.",
+          "; At any other y: before the layer when s + 6 is less than the least of m4_vfront (the body's front edge by 8 lines from y 464) over",
+          "; the lines y - 13 to y - 2; above y 464 always",
+          "m4_vfront:      db " + ",".join(map(str, edge))]
+    o += ["; the arena's names for layer B (arena4bn.bin, whole: the arena's first pattern, M4B_FIRST, counted in): 27 rows of 32 for the",
+          "; scenery, then the still vehicles' tiles by side and frame, rows of their width from (column, row) of the scenery",
+          f"M4B_FIRST:      equ {AR.B_FIRST}"]
     at = 2 * 27 * 32
     for (face, f), (c0, r0, a) in ar["still"].items():
         o += [f"M4_AST{face}{f - 1}:       equ {at}".ljust(28) + f"; {a.shape[0]} rows of {a.shape[1]} from column {c0}, row {r0}"]
         at += 2 * a.size
+    o += ["; layer A in the arena (arena4an.bin, names whole: M4A_FIRST counted in; M4A_FIRST itself is the empty pattern)",
+          f"M4A_FIRST:      equ {AR.A_FIRST}",
+          "M4A_REST:       equ 0".ljust(28) + "; the body's columns beside the arm's: 18 rows of 10, + 360 x (4 x green + 2 x facing + frame)"]
+    for k, v in at_a.items():
+        o.append(f"M4A_{k}:".ljust(16) + f"equ {v}".ljust(12) + ("; " + (f"{len(pa['rows'][int(k[-1])])} rows of 8 names for facing {k[-1]}" if k != "STRIP" else
+                 "the arm's columns: 29 strips of 23 row numbers (255: the box's next row), + 667 x (2 x facing + frame): 27 heights, no arm, no arm in green")))
+    o += ["; pictures in the arena's patterns, x and y in dots from its first one (256 a line): the two boxes 64 x 40; by facing: the claws 2 x 32 x 32",
+          "; (frames 0 and 1), the arm's lower end 32 x 24, the body's part over the box 32 x 88 (from the strip's row 10), the same for frame 1, 32 x 16 (from row 19)"]
+    for k, (x, y) in pa["at"].items():
+        o += [f"M4A_{k}X:".ljust(16) + f"equ {x}", f"M4A_{k}Y:".ljust(16) + f"equ {y}"]
     (G4 / "v9k4.inc").write_text("\n".join(o) + "\n")
 
 

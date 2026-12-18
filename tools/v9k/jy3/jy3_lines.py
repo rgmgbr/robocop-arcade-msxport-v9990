@@ -2,10 +2,11 @@
 """jy3_lines.py: the sprites on each line with map 4's records, the crowd gate off, on every tick of the seven runs; and the
 pixels of the play that stand in a band's colour (step jy3).
 
-    jy3_lines.py OUT.json [--every N] [--runs a,b,...] [--layers bodies|o5|o7]
+    jy3_lines.py OUT.json [--every N] [--runs a,b,...] [--layers engine|bodies|o7]
 
 A piece is a sprite on its 16 lines whether they show something or not, the HUD's sprites too (its text: the last dump before the
-tick). --layers: what the arena's layers take: the vehicles' bodies (default), o5 the moving arm and claws too, o7 every part."""
+tick). --layers: the arena as the engine shows it (default: v9pic4.py's arena(), with every covering cell), or what its layers would
+take: the vehicles' bodies alone, or o7, every part of both."""
 import collections
 import json
 import sys
@@ -21,7 +22,7 @@ import jy3_state as ST  # noqa: E402
 import v9pic4 as P  # noqa: E402
 
 
-def arena_objs(st, o, tr, layers, moved):
+def arena_objs(st, o, layers):
     """The state's objects as sprites once the arena's layers have taken theirs: a body's riders stay sprites."""
     out, own = [], []
     for q, w in zip(st["objs"], st["owners"]):
@@ -30,19 +31,20 @@ def arena_objs(st, o, tr, layers, moved):
             if o["M4_VEH"] <= n < o["M4_VEH"] + 4:
                 q = [o["M4_RIDER"] + (n - o["M4_VEH"]) // 2, *q[1:]]
             elif o["M4_ARM"] <= n < o["M4_ARM"] + 2 or o["M4_CLAW"] <= n < o["M4_CLAW"] + 4:
-                side = n - o["M4_ARM"] if n < o["M4_ARM"] + 2 else (n - o["M4_CLAW"]) // 2
-                if layers == "o7" or layers == "o5" and side == moved:
+                if layers == "o7":
                     continue
         out.append(q)
         own.append(w)
-    return dict(st, objs=out, owners=own)
+    q = dict(st, objs=out, owners=own)
+    q.pop("moving", None)
+    return q
 
 
 def main(argv):
     out = argv[1]
     every = int(argv[argv.index("--every") + 1]) if "--every" in argv else 1
     runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.RUNS
-    layers = argv[argv.index("--layers") + 1] if "--layers" in argv else "bodies"
+    layers = argv[argv.index("--layers") + 1] if "--layers" in argv else "engine"
     d = P.Data()
     o = d.o
     stat = collections.defaultdict(collections.Counter)                    # stretch: the most on a line -> ticks
@@ -51,7 +53,7 @@ def main(argv):
     rows = {}
     for name in runs:
         m = ST.Moments(name)
-        text, moved, last = None, None, {}
+        text = None
         for t in sorted(m.run.ticks):
             if t not in m.run.trace or t not in m.run.own:
                 continue
@@ -64,14 +66,9 @@ def main(argv):
                 st["text"] = [[i // 32, i % 32, int(v)] for i, v in enumerate(text[:1024]) if v & 0xFFF or v >> 12]
             tr = m.run.trace[t]
             s = HD.stretch(st["cam"][0])
-            if s == "G":
-                for q in tr["objs"].values():
-                    if q["type"] == 0x22:
-                        f = 1 if q["face"] else 0
-                        if last.get(f, q["x"]) != q["x"]:
-                            moved = f
-                        last[f] = q["x"]
-                st = arena_objs(st, o, tr, layers, moved)
+            if "moving" in st:
+                st = d.arena(st)[0] if layers == "engine" else arena_objs(st, o, layers)
+                st.pop("moving", None)
             p = d.sprites(st)
             n, who = np.zeros((P.H,), np.int64), collections.defaultdict(lambda: np.zeros(P.H, np.int64))
             for x, y, q in d.hud(st):
@@ -95,7 +92,7 @@ def main(argv):
                 hist[s][tuple(sorted(names.items()))] += 1
                 worst.append([k, name, t, s, st["cam"], y, dict(names)])
             if near:
-                q = d.draw(st)
+                q = d.draw(st)                                                # (in the arena without its layers: their colours hold on every line)
                 changed = (q.banks != q.play).any(-1)
                 cars = [i + 1 for i, v in enumerate(st["objs"]) if v[0] in range(d.e["V9_CAR_BASE"], d.e["V9_CAR_BASE"] + 4)]
                 band = changed[np.arange(P.H)[:, None], q.ent] & (q.ent > 0) & (q.who != P.HUD) & ~((q.ent >> 4 == 1) & np.isin(q.who, cars))

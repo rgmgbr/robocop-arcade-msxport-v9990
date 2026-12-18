@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """jy3_proof.py: v9pic4.py's pictures against the arcade's at the same moments (step jy3's proof).
 
-    jy3_proof.py OUT.json [--every N] [--runs a,b,...]
+    jy3_proof.py OUT.json [--every N] [--runs a,b,...] [--ticks N [--stretch S]]
 
-The moments: every tick of a run with a snapshot (one in 20: jy1's captures), none chosen. The arcade's picture is jycom's, proved
+The moments: every tick of a run with a snapshot (one in 20: jy1's captures), none chosen; with --ticks every Nth tick of all. The arcade's picture is jycom's, proved
 equal to MAME's snapshots (jyproof.py): the layers at the list's camera, every sprite cell in its order; no text (the HUD has its own
 check). Each pixel's palette number becomes the entry the generator's maps give it (bank, pen): that is what the V9990's picture must
 hold there. A pixel that differs is missing, out of place or of another object. The hit flash's greens are told apart: the copy's
@@ -119,11 +119,16 @@ def main(argv):
         arc = Arcade(m, d)
         labs = V.lab(m.run.pal.astype(np.float64))
         ts = sorted(int(p.stem[1:]) for p in (m.run.dir / "snap").glob("t*.png"))[::every]
+        if "--ticks" in argv:
+            ts = sorted(m.run.ticks)[::int(argv[argv.index("--ticks") + 1])]
+            if "--stretch" in argv:
+                ts = [t for t in ts if HD.stretch(m.run.ticks[t][0]) == argv[argv.index("--stretch") + 1]]
         for t in ts:
             if t not in m.run.ticks or t not in m.run.trace or t not in m.run.own:
                 continue
             st = m.state(t)
             p = d.draw(st, hud=False)
+            st = p.state                                                                  # (in the arena: what the layers leave)
             pn, want, who, green, owners = arc.picture(t)
             diff = p.ent != want
             gd = diff & green & np.isin(p.ent, (39, 40, 44))
