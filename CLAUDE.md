@@ -26,8 +26,10 @@ edition, including the two workspace rules the user set aside for it.
 - **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
   - A later map is never surveyed, planned or built before the current one is finished.
   - Speed comes from more work on the current map only.
-  - The bonus round (the arcade's round 3) is the current one. Its plan: `docs/V9990_BONUS_PLAN.md`. It is built; test ROM 54
-    (2026-12-18) holds it and waits for the user's validation. Round 4 starts only after that.
+  - Map 4, the junk yard (the arcade's round 4), is the current one. Its plan: `docs/V9990_MAP4_PLAN.md`.
+- **The bonus round is finished as test ROM 54 has it** (the user, 2026-12-18: "está perfeito a rom 54. vamos prosseguir o port
+  para finalizar o proximo estágio, o ferro-velho"). Its plan and steps: `docs/V9990_BONUS_PLAN.md`; its known differences: test
+  ROM 54's notes.
 - **Map 2 is finished as test ROM 53 has it** (the user, 2026-12-18: "esta tudo perfeito na rom 53. por que nao
   começamos o bonus stage logo?"). Its plan and steps: `docs/V9990_MAP2_PLAN.md`.
   - Test ROM 53's notes list its known differences: rare pictures past 16 sprites a line in the van's fight, a waiting

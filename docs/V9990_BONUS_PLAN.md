@@ -4,8 +4,8 @@ The user, 2026-12-18, on test ROM 53: "esta tudo perfeito na rom 53. por que nao
 closed as test ROM 53 has it (docs/V9990_MAP2_PLAN.md). The order for this stage (2026-12-17): "vamos continuar com o
 port, inserindo os proximos textos que precedem o bonus stage e a implementação do próprio".
 
-**State (2026-12-18):** every step of section 5 is done. Test ROM 54 holds the round; the user was sent it at 12:10 and tests it. The
-round is closed only when the user says so, and round 4 starts only after that.
+**Closed on 2026-12-18 as test ROM 54 has it** (2b375372; the user: "está perfeito a rom 54. vamos prosseguir o port para
+finalizar o proximo estágio, o ferro-velho"). The next round's plan: docs/V9990_MAP4_PLAN.md.
 
 This plan covers round 3 and nothing past it. Round 4 is not planned here: after the bonus round this build ends the game
 as it does after map 2 today (the record's name entry, then the front).
