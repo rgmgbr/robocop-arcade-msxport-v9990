@@ -9,6 +9,8 @@ tools/v9k/bn2/bnrun.tcl (bn2, 2026-12-18).
     bnrun.py shots RUN OUT                   the pictures captured (OUT/pNNNNN.*) against MAME's of the same frames, in 5 bits
     bnrun.py frames RUN OUT A-B F            the frames captured in a row from the seconds A to B (OUT/sSSS.sss.*) against b0 + F on
     bnrun.py snd RUN OUT                     the sound effects, by step, against the run's sound commands
+    bnrun.py model RUN OUT [256]             every picture's names, sprites and colours at 4 lines (OUT/br_vram.bin) against
+                                             bn1's model of the arcade's frame (p1model.py, equal to MAME's pictures)
 
 The step n of the round (msx/far9.asm bn_step, 1 on) is the arcade's frame b0 + 98 + n (b0: the round's mode on).
 """
@@ -270,8 +272,85 @@ def snd(argv):
         print(f"  {code:02X}: MAME {len(a)}, ours {len(b)}; ours - MAME by step: {dict(Counter(y - x for x, y in zip(a[:k], b[:k])))}")
 
 
+KNOWN = ("1UP before its first blink (bnrun.tcl sets its phase: not the ROM's)",
+         "TIME OVER's first picture: its text's white in the burst's two darkest reds")
+
+
+def model(argv):
+    import p1model as P
+    run, d = Run(argv[0]), Path(argv[1])
+    cam = 256 if "256" in argv[2:] else 0
+    D = P.Data(Path(__file__).resolve().parents[3] / "build/v9k/bonus")
+    size = 8 + 512 + 3456 + 256 + 3 * 257
+    raw = np.fromfile(d / "br_vram.bin", np.uint8)
+    raw = raw[:len(raw) // size * size].reshape(-1, size)
+    nb = np.frombuffer((d / "br_nb.bin").read_bytes(), "<u2").reshape(27, 64)[:, :32]
+    print(f"layer B's names: {int((nb != D.namesB + P.BASE_B).sum())} differ")
+    crc = Counter(bytes(r[4:8]) for r in raw)
+    print(f"{len(raw)} pictures; the patterns' memory: {len(crc)} state{'s' * (len(crc) > 1)}")
+    kinds, first, bad, seen = Counter(), {}, 0, 0
+
+    def note(kind, what):
+        kinds[kind] += 1
+        first.setdefault(kind, what)
+    visible = lambda q: any((q[0] + 1 + g) & 255 < 212 for g in range(16)) and (q[2] < 256 or q[2] > 1008)
+    for r in raw:
+        n = int(r[0]) | int(r[1]) << 8
+        i = run.idx(run.b0 + FIRST + n)
+        if i < 1 or i >= run.n:
+            continue
+        st = P.state_of(run, i, cam)
+        A, _, spr = P.draw(D, st)
+        seen += 1
+        k0 = sum(c for k, c in kinds.items() if k not in KNOWN)
+        names = np.frombuffer(r[520:3976].tobytes(), "<u2").reshape(27, 64)[:, :32].astype(np.int64)
+        want = A + np.where(A >= 0, P.BASE_A, 0)
+        if (names != want).any():
+            q = np.argwhere(names != want)
+            if n < 16 and all(y in (0, 1) and x < 12 for y, x in q):
+                note(KNOWN[0], n)
+            else:
+                note("names", (n, len(q), q[0].tolist(), int(names[tuple(q[0])]), int(want[tuple(q[0])])))
+        sat = r[8:508].reshape(-1, 4).astype(int)
+        mine = [(int(y), int(p), int(x) | (int(a) & 3) << 8, int(a) & 0xFC) for y, p, x, a in sat if not a & 0x10]
+        theirs = [(int(y), int(p), int(x), int(a)) for y, p, x, a in spr]
+        mine, theirs = [q for q in mine if visible(q)], [q for q in theirs if visible(q)]
+        if sorted(mine) != sorted(theirs):
+            note("sprites", (n, st["cross"], [q for q in mine if q not in theirs][:3], [q for q in theirs if q not in mine][:3]))
+        elif mine != theirs:                    # (another order shows only where two sprites meet, not both in one pen)
+            at, seq = {}, []
+            for k, q in enumerate(theirs):
+                at.setdefault(q, []).append(k)
+            seq = [at[q].pop(0) for q in mine]
+            pens = lambda q: {(q[3] >> 6) * 16 + int(v) for v in np.unique(D.spr(q[1])) if v}
+            near = lambda p, q: (abs((p[0] + 1 & 255) - (q[0] + 1 & 255)) < 16 and abs(p[2] - q[2]) < 16
+                                 and len(pens(p) | pens(q)) > 1)
+            if any(seq[a] > seq[b] and near(mine[a], mine[b]) for a in range(len(seq)) for b in range(a + 1, len(seq))):
+                note("sprites' order where they meet", n)
+        pal, bb = P.palettes(D, st)
+        at = 3976
+        for line in (0, 130, 165, 205):
+            if line:
+                at += 1
+            mp = r[at:at + 256].reshape(64, 4)[:, :3].astype(int) & 31
+            r13 = int(r[2]) if not line else int(r[at - 1])
+            at += 256
+            dif = [p for p in range(64) if p % 16 and tuple(mp[p]) != tuple(int(v) for v in pal[line][p])]
+            if dif:
+                over = run.line(i)["s"] == "2.0" and run.line(i - 1)["s"] == "1.0" and dif == [6, 7]
+                note(KNOWN[1] if over else f"colours at line {line}",
+                     (n, dif, [tuple(int(v) for v in mp[p]) for p in dif[:2]], [tuple(int(v) for v in pal[line][p]) for p in dif[:2]]))
+            if (r13 >> 2 & 3) != bb[line]:
+                note(f"layer B's bank at line {line}", (n, r13))
+        bad += sum(c for k, c in kinds.items() if k not in KNOWN) > k0
+    print(f"{seen} pictures compared: {bad} differ" + (", but for:" if kinds and not bad else ""))
+    for k, c in kinds.most_common():
+        print(f"  {k}: {c}, first {first[k]}")
+    return bad
+
+
 if __name__ == "__main__":
-    cmd = {"gen": gen, "cmp": compare, "pics": pics, "shots": shots, "frames": frames, "snd": snd}.get(sys.argv[1] if len(sys.argv) > 1 else "")
+    cmd = {"model": model, "gen": gen, "cmp": compare, "pics": pics, "shots": shots, "frames": frames, "snd": snd}.get(sys.argv[1] if len(sys.argv) > 1 else "")
     if not cmd:
         raise SystemExit(__doc__)
     raise SystemExit(1 if cmd(sys.argv[2:]) else 0)

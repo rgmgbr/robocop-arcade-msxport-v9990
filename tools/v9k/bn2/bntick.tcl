@@ -21,6 +21,7 @@ foreach line [split [read $h] "\n"] {
 close $h
 proc bt_round {} {
     if {$::bt_play || [machine_info time] < $::bt_from} return
+    bn_log "bt: the texts' first character at $::bt_c0, the last at $::bt_c1 ($::bt_cn of them)"
     set ::bt_play 1
     bt_put [format "R %.4f 1" [machine_info time]]
     bn_log "bt: the play"
@@ -57,6 +58,18 @@ proc bt_cad {} {
     bt_put [format "C %.4f 1 %d %d" [machine_info time] $::bt_tick [reg a]]
     reg a 2
 }
+# (the map's texts, msx/rtext.asm in FAR7: the round's intro before the play)
+set ::bt_c0 0
+set ::bt_c1 0
+set ::bt_cn 0
+proc bt_char {} {
+    if {$::bt_play || [machine_info time] < $::bt_from} return
+    set ::bt_c1 [machine_info time]
+    if {$::bt_cn == 0} { set ::bt_c0 $::bt_c1 }
+    incr ::bt_cn
+}
+bn_labels 7
+bn_bp 7 rt_cell bt_char
 debug set_bp $::bt_at(v9_round) {[pc_in_slot 3 0] && [bt_seg8]} bt_round
 debug set_bp $::rg_label(ri3) {} bt_ri3
 debug set_bp $::bt_at(v9_pic) {[pc_in_slot 3 0] && [bt_seg8]} bt_pic

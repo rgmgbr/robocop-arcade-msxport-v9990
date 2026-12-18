@@ -9,8 +9,13 @@
 # OUT/br_pics.txt: a line a V9990 frame: "v STEP RDY T" at b9_vi, "r T" its rows written, "e T" the picture on the screen,
 # "p T" and "q T" the next picture's making, its start and its end;
 # OUT/br_sat.bin: a record a picture: its step, its entries, 500 bytes. OUT/br_snd.txt: "STEP CODE" a sound effect asked.
+# ::br_vram 1: OUT/br_vram.bin, what the V9990 holds behind every picture (bnrun.py model): a record a picture: its step, R#13
+# and a 0, the patterns' CRC-32 (0-3FDFFh and 40000h-7BFFFh), the sprite table (512), layer A's names (27 x 128) and the
+# palette (256) after the blank's work, then at lines 130, 165 and 205 R#13 and the palette; OUT/br_nb.bin: layer B's names.
 if {![info exists ::br_shots]} { set ::br_shots {} }
 if {![info exists ::br_count]} { set ::br_count 0 }
+if {![info exists ::br_vram]} { set ::br_vram 0 }
+set ::br_vn -1
 set ::br_n 0
 set ::br_m 0
 set ::br_pj 0
@@ -19,7 +24,7 @@ set ::br_bad 0
 set ::br_vbad 0
 set ::br_np 0
 set ::br_on 0
-foreach {v f b} {br_fs br_steps.bin 1 br_fp br_pics.txt 0 br_ft br_sat.bin 1 br_fe br_snd.txt 0} {
+foreach {v f b} {br_fs br_steps.bin 1 br_fp br_pics.txt 0 br_ft br_sat.bin 1 br_fe br_snd.txt 0 br_fv br_vram.bin 1} {
     if {[info exists ::$v]} { catch {close [set ::$v]} }
     set ::$v [open [file join $::bn_o $f] w]
     if {$b} { fconfigure [set ::$v] -translation binary -buffering full -buffersize 65536 }
@@ -68,6 +73,8 @@ proc br_vi {} {
     puts $::br_fp [format "v %d %d %.7f" $::br_n $rdy [machine_info time]]
     if {$rdy} {
         incr ::br_np
+        set ::br_vn $::br_n
+        set ::br_vt [machine_info time]
         if {[lsearch -exact $::br_shots $::br_n] >= 0} { bn_shot [file join $::bn_o [format p%05d $::br_n]] bn_state }
         if {$::br_count} {
             set s [expr {[peek $::bl9(b9_spt)] * 256}]
@@ -76,13 +83,28 @@ proc br_vi {} {
         }
     }
 }
-proc br_wp {} {
-    if {![info exists ::br_t0] || $::br_t0 == 0} { set ::br_t0 [machine_info time] }
-    set ::br_t1 [machine_info time]
+proc br_end9 {} {
+    puts $::br_fp [format "e %.7f" [machine_info time]]
+    if {!$::br_vram || $::br_vn < 0} return
+    set v [debug read_block {Sunrise GFX9000 VRAM} 0 0x80000]
+    puts -nonewline $::br_fv [binary format ccccI [expr {$::br_vn & 255}] [expr {$::br_vn >> 8}] \
+        [debug read {Sunrise GFX9000 regs} 13] 0 [zlib crc32 "[string range $v 0 0x3FDFF][string range $v 0x40000 0x7BFFF]"]]
+    puts -nonewline $::br_fv [string range $v 0x3FE00 0x3FFFF]
+    puts -nonewline $::br_fv [string range $v 0x7C000 0x7CD7F]
+    puts -nonewline $::br_fv [debug read_block {Sunrise GFX9000 palette} 0 256]
+    if {$::br_vn == 200} { rg_write [file join $::bn_o br_nb.bin] [string range $v 0x7E000 0x7ED7F] }
+    set ::br_vn -1
+    foreach l {130 165 205} {
+        after time [expr {$::br_vt + (50 + $l + 0.5) * 1368 / 21477270.0 - [machine_info time]}] br_band
+    }
+}
+proc br_band {} {
+    puts -nonewline $::br_fv [binary format c [debug read {Sunrise GFX9000 regs} 13]]
+    puts -nonewline $::br_fv [debug read_block {Sunrise GFX9000 palette} 0 256]
 }
 proc br_end {} {
     puts $::br_fp "bad $::br_bad vbad $::br_vbad steps $::br_n pictures $::br_np"
-    foreach v {br_fs br_fp br_ft br_fe} { close [set ::$v] }
+    foreach v {br_fs br_fp br_ft br_fe br_fv} { close [set ::$v] }
 }
 bn_bp 9 bs_go br_go
 bn_bp 9 bn_over {set ::br_on 0}
@@ -91,7 +113,7 @@ bn_bp 9 bn_pic {puts $::br_fp [format "p %.7f" [machine_info time]]}
 bn_bp 9 bnp9 {puts $::br_fp [format "q %.7f" [machine_info time]]}
 debug set_bp [br_ram b9_vi] {} br_vi
 debug set_bp [br_ram b9v5] {} {puts $::br_fp [format "r %.7f" [machine_info time]]}
-debug set_bp [br_ram b9v7] {} {puts $::br_fp [format "e %.7f" [machine_info time]]}
+debug set_bp [br_ram b9v7] {} br_end9
 debug set_bp $::rg_label(sfx) {} {puts $::br_fe "$::br_n [format %02X [reg A]]"}
 if {$::br_count} {
     debug set_watchpoint write_io 0x61 {$::br_on && ([debug read ioports 0x65] & 0x60) == 0} {incr ::br_bad}
