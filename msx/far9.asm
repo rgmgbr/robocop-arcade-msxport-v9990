@@ -499,6 +499,7 @@ bn_step:
         if V9K                  ; (bn2) the steps' count: 1UP's blink and the cycles (msx/v9k/v9bonus.asm)
         ld hl,b9_stp
         inc (hl)
+        call b9_tmp             ; the tune's speed
         endif
         call read_input         ; joy, joy_new: the arcade's $FF8DD0, $FF8DD1
         ld hl,(bn_rnd)          ; the random byte ($FF8008): xorshift (7, 9, 8)

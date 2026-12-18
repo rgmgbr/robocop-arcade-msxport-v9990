@@ -24,9 +24,10 @@ def main(argv):
     fs = w.getframerate()
     x = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2" if w.getsampwidth() == 2 else "u1").astype(float)
     x = x.reshape(-1, w.getnchannels())[:, 0]
-    ev = [(float(a), b) for a, b in (ln.split() for ln in open(out / "bq_snd.txt"))]
+    ev = [(float(v[0]), v[1], v[2:]) for v in (ln.split() for ln in open(out / "bq_snd.txt"))]
     t0 = ev[0][0]
-    ev = [(t - t0, int(c, 16)) for t, c in ev if c not in ("start", "end")]
+    tunes = [(t - t0, int(c[1:], 16), int(s[0])) for t, c, s in ev if c[0] == "m"]
+    ev = [(t - t0, int(c, 16)) for t, c, _ in ev if c not in ("start", "end") and c[0] != "m"]
     res = defaultdict(list)
     for i, (t, c) in enumerate(ev):
         r = rom[63 * 8192 + tab - 0x8000 + 8 * c:][:8]
@@ -61,6 +62,16 @@ def main(argv):
         print(f"  ${c:02X}: {len(q)} asked; correlation with its samples: median {np.median(q):.3f}, least {q.min():.3f}, "
               f"over 0.8 {int((q > 0.8).sum())}; starts {np.median(lag):.1f} ms after the request ({lag.min():.1f}-{lag.max():.1f}); "
               f"peak {np.median(pk):.0f}")
+    if (out / "bq_mix.wav").exists():           # the tunes: the mix's level a second, with the effects' channel's out
+        w = wave.open(str(out / "bq_mix.wav"))
+        fm, ch = w.getframerate(), w.getnchannels()
+        y = np.frombuffer(w.readframes(w.getnframes()), dtype="<i2").astype(float).reshape(-1, ch).mean(1)
+        for t, c, s in tunes:
+            print(f"  tune {c:02X}h asked at {t:.3f} s (step {s})")
+        lev = [np.sqrt(np.mean((y[int(k * fm):int((k + 1) * fm)] - y[int(k * fm):int((k + 1) * fm)].mean()) ** 2))
+               for k in range(int(len(y) / fm))]
+        fx = [np.abs(x[int(k * fs):int((k + 1) * fs)]).max() if int((k + 1) * fs) <= len(x) else 0 for k in range(len(lev))]
+        print("  the mix, RMS a second (* no effect in it): " + " ".join(f"{v:.0f}" + ("*" if f < 300 else "") for v, f in zip(lev, fx)))
 
 
 if __name__ == "__main__":

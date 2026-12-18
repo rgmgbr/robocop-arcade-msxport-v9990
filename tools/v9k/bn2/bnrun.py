@@ -20,8 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bn1"))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+HERE = Path(__file__).resolve()
+sys.path[:0] = [str(HERE.parent), str(HERE.parents[2]), str(HERE.parents[1] / "bn1")]
 from arc import Run  # noqa: E402
 
 FIRST = 98
@@ -260,12 +260,14 @@ def frames(argv):
 
 
 def snd(argv):
+    """The requests by step. His gun's row here is $02 (its own level: mkbnsfx.py), in the arcade $0F."""
     run, d = Run(argv[0]), Path(argv[1])
     i0 = run.b0 + FIRST
     theirs = [(f - i0, c) for f, c in run.snd if f >= run.b0 + 90]
     mine = [(int(ln.split()[0]), int(ln.split()[1], 16)) for ln in open(d / "br_snd.txt")]
-    print("MAME", len(theirs), theirs[:30])
-    print("ours", len(mine), mine[:30])
+    mine = [(n, 0x0F if c == 0x02 else c) for n, c in mine if n]        # step 0: before the round
+    print("MAME", len(theirs), theirs[:12])
+    print("ours", len(mine), mine[:12])
     for code in sorted({c for _, c in theirs} | {c for _, c in mine}):
         a, b = [f for f, c in theirs if c == code], [f for f, c in mine if c == code]
         k = min(len(a), len(b))
@@ -273,7 +275,7 @@ def snd(argv):
 
 
 KNOWN = ("1UP before its first blink (bnrun.tcl sets its phase: not the ROM's)",
-         "TIME OVER's first picture: its text's white in the burst's two darkest reds")
+         "TIME OVER's first picture: its text's whites in the place of the burst's two lightest colours")
 
 
 def model(argv):

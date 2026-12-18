@@ -7,6 +7,7 @@ set ::BN_DIR [file dirname [file normalize [info script]]]
 set ::BN_K [file normalize [file join $::BN_DIR .. .. ..]]
 source $::BN_K/tools/openmsx_game.tcl
 source [file join $::BN_DIR bnshot.tcl]
+source [file join $::BN_DIR bnqueue.tcl]
 if {![info exists ::bn_machine]} { set ::bn_machine Panasonic_FS-A1GT+gfx9000+moonsound }
 if {![info exists ::bn_seed]} { set ::bn_seed 41 }
 if {![info exists ::bn_f5]} { set ::bn_f5 {} }
@@ -101,6 +102,7 @@ proc bn_done {} {
     bn_log "end"
     set f [open [file join $::bn_o bn.done] w]
     close $f
+    if {[info exists ::bn_queue] && [llength $::bn_queue]} { after realtime 1 bn_qnext }
 }
 foreach {n i} [debug breakpoint list] { debug breakpoint remove $n }
 foreach {n i} [debug watchpoint list] { debug watchpoint remove $n }

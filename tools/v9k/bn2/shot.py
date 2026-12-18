@@ -2,6 +2,7 @@
 """A frame captured by tools/v9k/bn2/bnshot.tcl as the V9990 shows it (bn2, 2026-12-18): tools/v9990screen.py's P1 with the
 palette and R#13 each line starts with.
 
+    shot.py --pairs A B                   the pictures of one name in two folders compared pixel by pixel (bnfront.tcl)
     shot.py OUT.png COLS PREFIX...        a sheet of pictures (a row of COLS), their names under them; prints each one's notes
 frame(PREFIX): the picture (212 x 256 x 3, 5 bits a channel) and its notes (the 16-a-line rule's drops, palette bytes
 written while a line was drawn, VRAM bytes written in the picture's lines).
@@ -40,8 +41,28 @@ def frame(prefix):
     return pic, notes
 
 
+def pairs(a, b):
+    """The same names in two folders: each of A's pictures against B's of that time, then against B's neighbours."""
+    names = sorted(p.stem for p in a.glob("*.v9bands") if (b / p.name).exists())
+    pa, pb = [frame(a / n)[0] for n in names], [frame(b / n)[0] for n in names]
+    equal, near, bad = 0, [], []
+    for i, n in enumerate(names):
+        d = [int((pa[i] != pb[j]).any(2).sum()) for j in (i, i - 1, i + 1) if 0 <= j < len(names)]
+        if d[0] == 0:
+            equal += 1
+        elif min(d) == 0:
+            near.append(n)
+        else:
+            bad.append((n, min(d)))
+    print(f"{len(names)} pairs, {len({p.tobytes() for p in pa})} different pictures: {equal} equal, {len(near)} equal to a neighbour "
+          f"{near[:20]}, {len(bad)} differ {bad[:20]}")
+    return 1 if bad else 0
+
+
 def main(argv):
     from PIL import Image, ImageDraw
+    if len(argv) == 4 and argv[1] == "--pairs":
+        return pairs(Path(argv[2]), Path(argv[3]))
     if len(argv) < 4:
         print(__doc__, file=sys.stderr)
         return 2

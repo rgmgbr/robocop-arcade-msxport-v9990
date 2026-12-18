@@ -2340,4 +2340,40 @@ b9_rtb: db 0FFh, V9B_R13L, 1
         db V9B_C1GF_P, V9B_C1GF_N
         dw B9T+V9B_C1GF
 
+; The tune's speed (every step). The arcade's speeds up as the time runs out: a tick of its sequencer takes 16.56 ms for
+; 19 s, then less from bar to bar, 9.1 ms at the end (MAME's captures), so that it ends with TIME 0. Both engines play a
+; tune at one speed: a tick a frame on the SCC and the PSG (it ended 5 s after TIME OVER), its mean on an OPL4 (15 % quick
+; at first). So their own steps, the 50 Hz one (mus_pal: a 256th of a tick more a frame) and the OPL4's (op_step: 1000h a
+; tick a frame), are set here by TIME: the tune stays within 2.2 ticks (22 ms) of the arcade's. (At 50 Hz: as it was.)
+b9_tmp:
+        ld a,(RG9SAV)
+        and 2
+        ret nz
+        ld a,(bn_t)
+        cp B9_TPN
+        jr c,b9tp1
+        ld a,B9_TPN-1
+b9tp1:  ld hl,b9_tps
+        add a,l
+        ld l,a
+        jr nc,b9tp2
+        inc h
+b9tp2:  ld l,(hl)               ; the ticks over one a frame, x 256
+        ld a,(opl_on)
+        or a
+        jr nz,b9tp3
+        ld a,l
+        ld (mus_pal),a
+        ret
+b9tp3:  ld h,1                  ; (the tunes' voices' RAM is the OPL4 player's then: msx/ram.inc OPLR)
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld (B9_OPS),hl
+        ret
+B9_OPS:    equ OPLR+121         ; msx/opl4/player.asm op_step
+B9_TPN:    equ 18
+b9_tps: db 186,193,196,171,139,116,94,79,64,52,38,26,17,16,16,16,5,2         ; TIME 0-16, 17 on
+
 b9_bxa:    equ B9T+V9B_BX       ; the targets' boxes (msx/far9.asm box_of), with V9BT_BANK at 8000h
