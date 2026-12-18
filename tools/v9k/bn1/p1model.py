@@ -224,6 +224,8 @@ def palettes(D, st, lines=LINES):
     pal = D.arr("V9B_PP" if st["play"] and st["cross"] else "V9B_PT", 192).reshape(64, 3).copy()
     cyc = D.arr("V9B_CY", 6, 6 * CYC[st["cycle"]]).reshape(2, 3) if st["cycle"] is not None else None
     play = bool(st["cross"])
+    if play and "OVER" in st["texts"]:          # TIME OVER's first picture, with the last sprites: the text's whites
+        pal[6:8] = D.arr("V9B_PT", 192).reshape(64, 3)[6:8]
     if not play and cyc is not None:
         pal[e["V9B_CY_P"] // 4:e["V9B_CY_P"] // 4 + 2] = cyc
     out, bb = [], []
@@ -331,6 +333,8 @@ def main(argv):
     worst = 0
     listed = {(tuple(m["from"]), tuple(m["to"])) for m in D.info["merges"]}
     used, exact = Counter(), 0
+    play, text = (D.arr(nm, 192).reshape(64, 3).tolist() for nm in ("V9B_PP", "V9B_PT"))
+    whites = {(tuple(play[i]), tuple(text[i])) for i in (6, 7)}
     for f in range(a, b, step):
         fr = run.b0 + f
         i = run.idx(fr)
@@ -351,6 +355,8 @@ def main(argv):
             k = (tuple(exp[y, x].tolist()), tuple(pic[y, x].tolist()))
             if k in listed:
                 used[k] += 1
+            elif st["cross"] and "OVER" in st["texts"] and k in whites:
+                used["TIME OVER's first picture: a burst's two lightest colours, white"] += 1
             elif not 8 <= y < 200 and k[1] == (0, 28, 0) == tuple(raw[y + 16, x].tolist()):
                 used["the lock box past the range, at its own place under our text rows"] += 1
             elif not 8 <= y < 200 and st["box"] is not None and (0, 28, 0) in k:
