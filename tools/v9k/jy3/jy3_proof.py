@@ -130,7 +130,9 @@ def main(argv):
             p = d.draw(st, hud=False)
             st = p.state                                                                  # (in the arena: what the layers leave)
             pn, want, who, green, owners = arc.picture(t)
+            want = np.where(p.mapped, 16 + d.tmap[want & 15], want)                      # (his head in the top HUD band: M4_TMAP)
             diff = p.ent != want
+            tot["his through M4_TMAP"] += int(p.mapped.sum())
             gd = diff & green & np.isin(p.ent, (39, 40, 44))
             bad = diff & ~gd
             n = int(bad.sum())

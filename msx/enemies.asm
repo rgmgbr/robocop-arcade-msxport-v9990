@@ -437,7 +437,7 @@ en_ai:                          ; its type's action: the thugs $2B and $01 and t
         jp ai3                  ; (lab 93, never shipped: $2B too, through the type bank's ty_ai and the
         else                    ; record that lab gives it, which comes back to ai_2b)
         cp 02Bh
-        jp nz,ai3
+ai_2bj: jp nz,ai3               ; (jy5: a jp in map 4's rounds, msx/v9k/v9gate4.asm r4_on: its record there, tr_2b4)
         endif
 ai_2b:                          ; (the street thug, obj_2b)
         ld a,(en_dead)          ; (killed: its hop, msx/thrower.asm x_dh)
@@ -526,7 +526,7 @@ em1:
         cp 005h
 em_w:
         call z,o1_wall
-        ld (en_x),hl
+em_x:   ld (en_x),hl            ; (jy5: on map 4 a call of J4_MX)
         ld de,(cam_x)
         or a
         sbc hl,de               ; x - the camera + 256
@@ -556,7 +556,7 @@ em_o1:
 em_ph:
         call o1_phys
 en_ywin:                        ; (sp_turn too) y - cam_y + 127 from 0 to 511, else gone: in maps 1 and 5
-        ld hl,(en_y)            ; (cam_y 256) y 129-640, where every enemy stays
+        ld hl,(en_y)            ; (cam_y 256) y 129-640, where every enemy stays (jy5: map 4's conveyor: a call of J4_YW)
         ld de,(cam_y)
         or a
         sbc hl,de
@@ -1865,7 +1865,7 @@ gm_ai:
         ld a,(en_dead)
         or a
         jr z,gm_alive
-        ld a,(en_var)           ; (a $01's body with its hop on map 2's rules, msx/obj01.asm o1_dies: its x
+gm_v:   ld a,(en_var)           ; (a $01's body with its hop on map 2's rules, msx/obj01.asm o1_dies: its x
         rla                     ; speed each tick, as x_dh's; en_death clears it)
         jr nc,gmd0
         ld hl,(en_svx)

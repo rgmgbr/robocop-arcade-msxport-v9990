@@ -78,6 +78,12 @@ def gmaps(bk):
     return gm, rep
 
 
+def top_map(fb):
+    """RoboCop's head in the top HUD band (his jump from a press at its top): bank 2 holds the HUD's colours there, bank 1 the play's. For each
+    of bank 2's entries the nearest of bank 1 to what it shows: he must not seem to change when a piece of his crosses the line."""
+    return [0] + [int(v) + 1 for v in C.V.nearest(C.V.shown(np.asarray(fb[2])[1:]), np.asarray(fb[1])[1:])]
+
+
 def swap_in():
     """The new folder in the old one's place: whoever reads it finds a whole set."""
     old = C.G4.with_name(C.G4.name + ".old")
@@ -93,6 +99,7 @@ def main():
     G4.mkdir(parents=True)
     seeds = range(int(os.environ.get("JY3_SEEDS", "4")))
     fit = B0.fit(CUTS, seeds, kicks=int(os.environ.get("JY3_KICKS", "80")))
+    specks = B0.despeck(fit)
     L = LY.build(fit)
     fb = S.sprite_banks()
     bank_of, penmap = S.maps(fit["pens"])
@@ -152,7 +159,12 @@ def main():
             first.setdefault(k, len(first))
     cap = [16 * (A_ROWS - A_STREET), 16 * A_STREET, 16 * B_STREET, 16 * (B_ROWS - B_STREET)]
     by_rank = lambda k: (min(rank[u] for u in users[k]), first[k])                     # noqa: E731
-    street = sorted((k for k in users if users[k] <= STREET | {"SOLS"}), key=by_rank)[:cap[1] + cap[2]]    # (the others stand with the rest)
+    # the machines' first: no enemy's if they filled the rows, for one held back by the gate could still come in once the arena's patterns
+    # stand there. The sniper's fill the rest (the farthest from the arena), the troopers' if he were not enough
+    late = lambda k: 2 if 0x08 in users[k] else 1 if 0x0F in users[k] else 0                             # noqa: E731
+    street = sorted((k for k in users if users[k] <= STREET | {"SOLS"}), key=lambda k: (late(k), by_rank(k)))[:cap[1] + cap[2]]
+    in_street = {"machines": sum(late(k) == 0 for k in street), "sniper": sum(late(k) == 1 for k in street), "troopers": sum(late(k) == 2 for k in street)}
+    street.sort(key=by_rank)
     rest = sorted(set(users) - set(street), key=by_rank)
     assert len(street) <= cap[1] + cap[2] and len(rest) <= cap[0] + cap[3], (len(street), len(rest), cap)
     groups = [rest[:cap[0]], street[:cap[1]], street[cap[1]:], rest[cap[0]:]]
@@ -212,7 +224,7 @@ def main():
     head[E2["V9_PAL"]:E2["V9_PAL"] + 192] = bytes(int(v) for b in pal for c in b for v in c)
     h1 = (C.G1 / "v9h.bin").read_bytes()
     low1 = M2.runs_of(h1, E1["V9_SW_LOW"], E1["V9_SW_CAR"])
-    use = HD.usage(fit, bk.penmap, bk.bank_of, {16 * car["bank"] + int(e) for v in car["cells"].values() for e in np.unique(v) if e})
+    use = HD.usage(fit, bk.penmap, bk.bank_of, {16 * car["bank"] + int(e) for v in car["cells"].values() for e in np.unique(v) if e}, C.RUNS + C.MORE)
     lows = HD.low(use, G4, low1, fb, banks0)
     # the blank: map 2's order of runs; bank 0 the scene's, with the top HUD group's part 1 at 14 and 15 (map 1's own pens: map 2 has
     # them in bank 1 at 4 and 8), bank 1 the play's whole; MID puts bank 0's two back instead of bank 1's
@@ -239,7 +251,7 @@ def main():
     assert list(head[E2["V9_SW_BLANK"] + swp:][:3]) == tops[HD.ICON_PEN - 4], (swp, tops)
     icon = HD.write_hud(G4, tops, swp)
     n = E2["V9_SW_LOW"] - E2["V9_SW_MID"]
-    mid, mid_cost = HD.mid_runs(HD.top_counts(bk.penmap, bk.bank_of), fb[2], banks0[0, 14:16], n)
+    mid, mid_cost = HD.mid_runs(HD.top_counts(bk.penmap, bk.bank_of, C.RUNS + C.MORE), fb[2], banks0[0, 14:16], n)
     assert sorted((b, e + i) for b, e, c in mid for i in range(len(c))) == sorted([(2, e) for b, e0, c in M2.runs_of(
         h2, E2["V9_SW_MID"], E2["V9_SW_LOW"]) if b == 2 for e in range(e0, e0 + len(c))] + [(0, 14), (0, 15)])
     d = M2.run_bytes(mid)
@@ -361,6 +373,7 @@ def main():
         js["zx0"][nm] = {"raw": len(raw), "packed": len(z)}
     # --- the includes
     gm, gm_rep = gmaps(bk)
+    tm = top_map(fb)
     lab.update(PAL=E2["V9_PAL"], ENTAB_B=1, INDEX_B=2, STK_B=3, NREC=len(recs), NKEY=nkey, NSTORE=16 * (A_ROWS + B_ROWS), ST_Y1=448, ST_R1=68, NCELL=C.OWN4 + len(own), MAP=4, R13=0,
                HPB2=lows["A"]["banks"][0], HPB3=lows["A"]["banks"][1], FA_N=js["patterns"]["front4"]["raw"], BA_N=js["patterns"]["back4"]["raw"], FC_C0=32, FC_N=LY.FCOLS,
                BC_C0=32, BC_N=LY.BCOLS, BC_I0=LY.FCOLS, COLS_PB=64, CSTRIDE=128, COFF=0, NROWS=64, NT_A="0C000h", NT_B="0E000h",
@@ -375,12 +388,12 @@ def main():
             inc.append(ln)
     inc += [f"{k}: equ {v}" for k, v in ov.items()]
     (G4 / "v9k.inc").write_text("\n".join(inc) + "\n")
-    write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one, at_a)
-    js.update(keys={"all": nkey, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
+    write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one, at_a, tm, HD.MID_LINE + sum(len(c) for b, e, c in mid))
+    js.update(keys={"all": nkey, "street": in_street, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
               records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks], types=sets,
               tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost, icon=icon, low_slack={s: r["least_slack"] for s, r in lows.items()},
               low={s: {"banks": r["banks"], "writes": len(r["writes"]), "pixels_x_ticks": r["cost"]} for s, r in lows.items()},
-              scenes={"cuts": CUTS, "entries_changed": fit["changes"], "loss": fit["report"],
+              specks=[[int(q[0]), int(q[1]), n, d] for q, n, d in specks], scenes={"cuts": CUTS, "entries_changed": fit["changes"], "loss": fit["report"],
                       "joined": str(fit["joined"])}, named={k: [at_of[k], len(named[k])] for k in at_of})
     (G4 / "v9game4.json").write_text(json.dumps(js, indent=1) + "\n")
     np.savez_compressed(G4 / "fit4.npz", banks=banks0, front=fit["front"], back=fit["back"], penmap=bk.penmap, bank_of=bk.bank_of,
@@ -393,7 +406,7 @@ def main():
           f"LOW's slack {js['low_slack']}; the flash's pixels in another green {gm_rep}")
 
 
-def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one, at_a):
+def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one, at_a, tm, tmap_y):
     """v9k4.inc: the objects drawn by code, with their ENTAB numbers, sizes and anchors."""
     n = bk.named
     o = ["; build/v9k/game4/v9k4.inc: generated by tools/v9k/jy3/mkv9map4.py: map 4's objects drawn by code.",
@@ -431,6 +444,10 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one,
           "; (pixels that get another of the three greens than the arcade's, %: " + ", ".join(f"{k} {v}" for k, v in gm_rep.items()) + ")"]
     for b in range(4):
         o.append(f"M4_GMAP{b}:  db " + ", ".join(str(int(v)) for v in gm[b]))
+    o += ["; RoboCop's head in the top HUD band (his jump from a press at its top): bank 2 is the HUD's there until MID has put all of it back. A piece of",
+          "; his (V9_ROBO, V9_BODY, M4_ROBO3) in bank 2 whose first line on the window is under M4_TMAP_Y, and that is not in the flash's green: its",
+          "; cell through this map, as the flash's copy is made, shown with bank 1",
+          f"M4_TMAP_Y:      equ {tmap_y}", "M4_TMAP:   db " + ", ".join(map(str, tm))]
     o += ["; how many lines lower than his place the torso stands, by legs (0Ah-14h): the blast's y", "m4_lift:        db " + ",".join(str(-v) for v in bk.rlift)]
     o += ["; the gantries: each press's world x, then its covering cells' count and their places (dw x, y, number)"]
     for k in (0, 1):

@@ -7,11 +7,43 @@
 #   "N n rec slot type x y camx" a record made (msx/enemies.asm en_spawn's end, sp_came); "V n rec slot type x y camx" one that went at once
 #              (spt_gone: never seen)
 #   "W n q rec" a head the gate held in this tick (the first time)
+#   "I n e m"   his energy at a tick's start, under its maximum, before the pilot fills it: the loss of the tick before
+#   "Y n score" the score when it changes
 source [file join [file dirname [file normalize [info script]]] .. jy2 r4pilot.tcl]
 for {set i 0} {$i < 9} {incr i} { lappend ::r4_blk C[expr {8 + $i}] [expr {$::rg_label(XS_B2) + $i * $::r4_sl}] }
 for {set i 0} {$i < 6} {incr i} { lappend ::r4_blk C[expr {17 + $i}] [expr {$::rg_label(XS_BB) + $i * $::r4_sl}] }
+# more courses: alive    no shot to the boss point; there both vehicles' energies 1 (jy1's j4x did the same), the others spared: the
+#                          arrest with whoever is alive; his energy no longer filled from the silence on
+#               die_end   clear, his energy 0 as the second vehicle dies: he dies at the round's very end
+#               die_talk  clear, his energy 0 as the arresting man comes
+proc r4l_weak {t} {
+    upvar #0 ::r4_st s
+    if {[llength $s(v)] < 4} { return - }
+    foreach k {0 1} { poke [expr {$::r4_g0 + 48 * $k + 20}] 1 }
+    return ""
+}
+proc r4l_fight2 {t order} {
+    if {$::r4_st(ar)} { set ::r4_keep 0; return - }
+    r4_fight $t $order
+}
+proc r4l_fight3 {t order when} {
+    upvar #0 ::r4_v v
+    if {$v(died) eq "" && ($when eq "end" && $::r4_st(ed) >= 2 && [peek $::r4_g0] >= 2 && [peek [expr {$::r4_g0 + 48}]] >= 2 ||
+                           $when eq "talk" && $::r4_st(ar) == 4)} {
+        set v(died) $::r4_n
+        set ::r4_keep 0
+        poke $::rg_label(r_energy) 0
+        r4_put "Q $::r4_n energy 0 ar $::r4_st(ar) lives [r4_b lives]"
+    }
+    if {$::r4_st(ar)} { return - }
+    r4_fight $t $order
+}
+set ::r4_walks(alive) {{r4l_to_boss punch} {r4l_spare {1 2 43 29 8 15 9 5 3}} {r4l_weak} {r4l_fight2 {1 2}}}
+set ::r4_walks(die_end) {{r4l_to_boss shoot} {r4l_fight3 {1 2} end}}
+set ::r4_walks(die_talk) {{r4l_to_boss shoot} {r4l_fight3 {1 2} talk}}
 set ::r5_talk ""
 set ::r5_q ""
+set ::r5_score ""
 set ::r5_rec -1
 array unset ::r5_w
 proc r5_ap {} { set n 0; for {set i 0} {$i < 7} {incr i} { if {[peek [expr {$::rg_label(sp_ap) + $i}]]} { incr n } }; return $n }
@@ -43,9 +75,19 @@ proc r4_line {n k} {
     set a $::rg_label(AR_BOX)
     set z "[peek $a] [peek [expr {$a + 1}]] [peek [expr {$a + 2}]] [peek [expr {$a + 3}]]"
     if {$z ne $::r5_talk} { set ::r5_talk $z; r4_put "K $n $z" }
+    set z [format %02x%02x%02x%02x [r4_b score] [r4_b score 1] [r4_b score 2] [r4_b score 3]]
+    if {$z ne $::r5_score} { set ::r5_score $z; r4_put "Y $n $z" }
     set l $::rg_label(SPQ_LEN)
     set z "[r4_b sp_q] [r4_b sp_q $l] [r4_b sp_q [expr {2 * $l}]] [r5_ap] [r4_b g_on]"
     if {$z ne $::r5_q} { set ::r5_q $z; r4_put "U $n $z" }
+}
+catch {rename r4_tick0 {}}
+rename r4_tick r4_tick0
+proc r4_tick {} {
+    if {!$::r4_end && [r4_b st_map] == 4 && [r4_b st_round] == 4 && [r4_b r_energy] < [r4_b r_emax]} {
+        r4_put "I [expr {$::r4_n + 1}] [r4_b r_energy] [r4_b r_emax]"
+    }
+    r4_tick0
 }
 proc r5_obj {} {
     set a $::rg_label(en_on)

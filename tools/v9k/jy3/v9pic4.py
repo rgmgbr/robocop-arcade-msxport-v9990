@@ -10,14 +10,16 @@ STATE.json: {"cam": [x, y], the arcade's camera (camxw, camyw - 36);
           the head's two tables; the object's place in the world; flags: 1 green (the hit flash), 2 behind layer A;
   "blink": 0 or 1, whether the flashing pieces (bit 13) are shown; "text": [[row, column, word], ...] the arcade's characters (the
           HUD's rows 2-5, 29 and 30 are drawn, in front of all, with map 1's glyphs; without "text" no HUD);
-  "nop": [press, ...] the presses destroyed}
+  "nop": [press, ...] the presses destroyed;
+  "moving": 0 or 1, the arena only: the facing of the vehicle in layer A. The list then holds the vehicles, the arms and the claws
+          as whole objects, and arena() takes them apart as the engine does; Picture.state is the list after that}
 
 What it reads: v9h.bin by the index, the records, STKEY and the cells' ids (maps 1's and 2's cells from their own folders, map 4's
 from its ZX0 pages); the patterns from their streams; the layers from the tile maps; the palettes from v9h.bin, v9k_scenes.inc
 and jy3low.inc, line by line as the bands write them (the blank, MID from line 33, the car's from 120, LOW from 184: an entry a
 line). Import it: Data() and Data.draw(state) -> Picture (ent: bank x 16 + entry of each pixel, rgb, who: the object's index + 1,
 HUD for the HUD, -1 front, -2 back, 0 nothing; banks: the colours of each line; play: the same without the HUD's; count: the
-sprites on each line; sprites: their list)."""
+sprites on each line; sprites: their list; mapped: the pixels of RoboCop's that went through M4_TMAP)."""
 import json
 import re
 import struct
@@ -81,6 +83,7 @@ class Data:
             w = [int(v) for v in asm_words(inc, f"m4_nop{k}")[1:]]
             self.nop.append(list(zip(w[::2], w[1::2])))
         self.gmap = np.array([[int(v) for v in asm_words(inc, f"M4_GMAP{b}")] for b in range(4)])
+        self.tmap = np.array([int(v) for v in asm_words(inc, "M4_TMAP")])
         w = asm_words((g / "v9k_scenes.inc").read_text(), "scn_tab")
         n = len(w) // 79                                       # dw key, db 0, 16, 16, 45: 79 numbers
         self.scenes = [(int(w[79 * i]), np.array([0, 0, 0] + [int(v) for v in w[79 * i + 34:79 * i + 79]]).reshape(16, 3)) for i in range(n)]
@@ -407,6 +410,10 @@ class Data:
             out += [(x, y, q) for q in parts if q.any()]
         return out
 
+    def his(self, n):
+        """Whether an object's number is RoboCop's (the head's two tables, weapon 3's)."""
+        return isinstance(n, str) or self.o["M4_ROBO3"] <= n < self.o["M4_ROBO3"] + 110
+
     def draw(self, state, limit=None, hud=True):
         """limit: at most so many sprites a line (the V9990's 16), the later ones of the list lost; hud False: its sprites counted but
         not drawn (its colours are there all the same)."""
@@ -421,7 +428,7 @@ class Data:
             who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
         p.state = state
         p.sprites, p.hud = self.sprites(state), self.hud(state)
-        count = np.zeros(H, np.int64)
+        count, mapped = np.zeros(H, np.int64), np.zeros((H, W), bool)
         for x, y, q in p.hud:
             count[y:y + 16] += 1
         shown = []
@@ -434,8 +441,11 @@ class Data:
         p.count = count
         for (x, y, place, bank, green, i, behind), ln in list(zip(p.sprites, shown))[::-1]:
             q = self.cell(place).astype(np.int64)
+            up = bank == 2 and not green and y < self.o["M4_TMAP_Y"] and self.his(state["objs"][i][0])
             if green:
                 q, bank = self.gmap[bank][q], 2
+            elif up:                                                   # his head in the top HUD band: bank 1, which no band there writes
+                q, bank = self.tmap[q], 1
             a0, a1, b0, b1 = max(0, y), min(H, y + 16), max(0, x), min(W, x + 16)
             q = np.where(ln[:, None], q, 0)[a0 - y:a1 - y, b0 - x:b1 - x]
             m = q > 0
@@ -443,11 +453,12 @@ class Data:
                 m &= front[a0:a1, b0:b1] == 0
             ent[a0:a1, b0:b1][m] = 16 * bank + q[m]
             who[a0:a1, b0:b1][m] = i + 1
+            mapped[a0:a1, b0:b1][m] = up
         for x, y, q in p.hud[::-1] if hud else ():
             m = q > 0
             ent[y:y + 16, x:x + 16][m] = q[m]
             who[y:y + 16, x:x + 16][m] = HUD
-        p.ent, p.who = ent, who
+        p.ent, p.who, p.mapped = ent, who, mapped
         p.banks, p.play = self.colours(state), self.colours(state, False)
         p.rgb = V.shown(p.banks[np.arange(H)[:, None], ent]).astype(np.uint8)
         return p

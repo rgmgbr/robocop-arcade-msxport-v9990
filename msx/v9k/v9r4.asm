@@ -4,7 +4,7 @@
 ; maps 1 and 2 and the bonus round run the bytes they always ran. Each piece: where it goes, its length, its bytes (r4_ovl;
 ; msx/v9k/v9map4.asm r4_set copies them). Labels with X31_ are msx/v9k/v9r.asm's, at their places.
 ;
-; The picture (m4_pic) front to back: the HUD; list 4 (the presses, the slabs, the explosions, HELP); his shots; the bullets;
+; The picture (m4_pic) front to back: the HUD; list 4 (the explosions, HELP, the presses, the slabs); his shots; the bullets;
 ; RoboCop; the lift; list 3 (the grenades, the rollers, the vehicles and their riders); list 2 (the motorcycles, the arms);
 ; list 1 (the enemies, the magnets, the claws, the car); the solids. The entries that other steps fill are the hooks' table
 ; H4_TAB (msx/v9k/v9ram.inc): each a RET until its owner writes a JP over it.
@@ -45,8 +45,8 @@ m4_hudc:
         call m4_wpx             ; weapon 3's icon
         call m4_walk            ; the crowd's slots by their list
         call H4_TXT
-        call H4_L4              ; list 4
-        call m4_l4
+        call m4_l4              ; list 4: the explosions and HELP in front of the presses and the slabs (MAME: step jy6's
+        call H4_L4              ; measure)
         call X31_obj_shots      ; his shots
         call H4_SH
         ld a,(nsat)             ; the bullets' entries, marked for the crowd gate
@@ -255,11 +255,18 @@ m4_robo:
         ld a,(v9_npic)
         rrca
         jp c,X31_orb_hurt
-m4r0:   call X31_orb_hurt       ; A = his hit's count at the last picture
-        ld (G_ON),a
-        ld hl,(rx)
+m4r0:   ld hl,(rx)
         ld de,(ry)
         call X31_anchor
+        call X31_orb_hurt       ; A = his hit's count at the last picture
+        or a
+        jr nz,m4r8
+        ld hl,(ay16)            ; high up (his jump from a press at its top): his pieces on the top HUD band's lines go
+        ld de,-M4_TMAP_Y-64     ; through M4_TMAP into bank 1 (r4_grn sees to each piece's line and bank)
+        add hl,de
+        ld a,h
+        and 80h
+m4r8:   ld (G_ON),a
         ld a,(r_left)
         and 1
         ld c,a
@@ -978,21 +985,30 @@ m4cs3:  push bc
         djnz m4cs3
         ld hl,CELLBUF
         jp X31_cu_y0-18         ; (cell_send past its blob's bank: DE from the stack)
-m4_wpx: ld a,(wp_cur)           ; weapon 3's icon (after the HUD): its left half; its lilac in the top band's pen 8 from the
-        sub 3                   ; blank that shows this picture on (m4_vbl), the others' grey again with another weapon's
+m4_wpx: ld hl,m4_scr            ; (after the HUD) STAGE CLEAR gone from this picture: its entries back in its blank
+        ld c,(hl)
+        ld (hl),0
+        ld a,(wp_cur)           ; weapon 3's icon: its left half; its lilac in the top band's pen 8 from the blank that shows
+        sub 3                   ; this picture on (m4_vbl), the others' grey again with another weapon's
         ld hl,m4_wpk
         jr z,m4wx1
         ld (hl),0               ; (block 0's part-1 cell is not the icon's any more)
         ld a,1
 m4wx1:  xor 1
+        ld b,a
         ld hl,m4_wpc
         cp (hl)
         jr z,m4wx2
         ld (hl),a
         inc a
+        or c
+        ld c,a
+m4wx2:  ld a,c
+        or a
+        jr z,m4wx3
         ld (m4_wpn),a
-        dec a
-m4wx2:  or a
+m4wx3:  ld a,b
+        or a
         ret z
         ld hl,r4_wpx35
         jp m4_f35
@@ -1062,7 +1078,8 @@ m4pu2:   pop af                  ; a hit's flash: the cell's green copy, in bank
         push af
         jr c,m4pu1
         pop af
-        ld d,2
+        ld hl,(m4_gd)           ; (its bank: 2, or 1 for M4_TMAP's)
+        ld d,l
         jp X31_put_s
         if $ > X31_m2_om8
         error "msx/v9k/v9r4.asm: piece 11 reaches m2_om8"

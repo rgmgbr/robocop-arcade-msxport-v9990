@@ -930,7 +930,45 @@ o8_units:                       ; dir16_units $11322: x, y by direction (0 up, 4
 ; en_svx its y speed (+$3C, 8.8); en_burst its hit classes (TF_CLASS: 0 until it rolls, then +$27's 0Bh). Waiting
 ; ($1D77E) hidden until he is within 96 px; then its way toward him, kept; rolling ($1D7CE) 1.25 px a tick, its y speed
 ; + 0.15625 a tick; falling ($1D800, $1D88E) onto a solid in a lower 8-px row it bounces: y speed -2.25, sound $26.
+        if V9K
+x_o12:                          ; (jy5) its tick, then the hop ($1D88E, after the bounce): asked by its touch on him (obj_step5
+        call x_o12m             ; $560E: +$31 bit 1, bit 2 as the last punch left it) or by his punch (msx/far6.asm thp4: en_ph
+        ld a,(en_dead)          ; bit 3, and bit 4 its way: to the right). -2.25 from the next tick's move on, sound $26. Once a
+        or a                    ; touch: en_cool stays 24 while he falls or dies (bit 5)
+        ret nz
+        ld hl,en_ph
+        bit 1,(hl)
+        ret z                   ; (not rolling yet)
+        ld a,(en_cool)
+        cp 24
+        jr z,o12h1
+        res 5,(hl)
+        jr o12h2
+o12h1:
+        bit 5,(hl)
+        jr nz,o12h2
+        ld a,(hl)
+        or 28h
+        ld (hl),a
+o12h2:
+        bit 3,(hl)
+        ret z
+        res 3,(hl)
+        res 2,(hl)
+        bit 4,(hl)
+        jr z,o12h3
+        set 2,(hl)
+o12h3:
+        xor a                   ; (+$40 0: it may bounce on any row again)
+        ld (en_anim),a
+        ld hl,0FDC0h
+        ld (en_svx),hl
+        ld a,026h
+        jp sfx
+x_o12m:
+        else
 x_o12:
+        endif
         ld a,(en_dead)
         or a
         jp nz,o8_dead
@@ -976,6 +1014,7 @@ o12b:
         xor a
         ld (en_hid),a
 o12c:
+        if V9K == 0
         ld a,(en_cool)          ; its touch on him (x_ty_hits: en_cool 24 at the touch): obj_step5 ($560E) sets +$31 bit
         cp 24                   ; 1, the hop flag, and leaves bit 2; $1D88E then hops it (y speed -2.25, sound $26) its
         jr nz,o12c1             ; way taken from +$31 bit 2: 0 after a touch, to the left. (The hit's hop, his shots
@@ -985,6 +1024,7 @@ o12c:
         res 2,(hl)
         ld a,026h
         call sfx
+        endif
 o12c1:
         ld hl,0FEC0h            ; -1.25
         ld a,(en_ph)
@@ -998,6 +1038,56 @@ o12d:
         add hl,de
         ld (en_svx),hl
         ld (en_vy),hl
+        if V9K                  ; (jy5) $1D800 to the letter: falling, the ground at x and y + its speeds' whole parts (x - 2 or
+        bit 7,h                 ; + 1): where the last tick found none (+$42: en_ph bit 6) and its row, (y - 1) >> 3, is under the
+        jr nz,o12n              ; last bounce's (+$40: en_anim; 0 after a hop) it bounces: -2.25 from the next tick's move on,
+        ld e,h                  ; this one still falls (+$3C after $1D7CE's copy), sound $26. MAME j4h: 589, 595, 593; j4p: no
+        ld d,0                  ; second bounce at x 575, past the gantry's end
+        ld hl,(en_y)
+        add hl,de
+        push hl
+        ld a,(en_vx+1)
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld hl,(en_x)
+        add hl,de
+        pop de
+        call gnd_probe
+        or a
+        jr z,o12n
+        ld hl,(en_y)
+        dec hl
+        ld a,l
+        srl h
+        rra
+        srl h
+        rra
+        srl h
+        rra
+        ld c,a
+        ld a,(en_anim)
+        cp c
+        jr nc,o12s
+        ld a,c
+        ld (en_anim),a
+        ld hl,en_ph
+        bit 6,(hl)
+        set 6,(hl)
+        jp nz,o8_my
+        ld hl,0FDC0h
+        ld (en_svx),hl
+        ld a,026h
+        call sfx
+        jp o8_my
+o12s:   ld hl,en_ph
+        set 6,(hl)
+        jp o8_my
+o12n:   ld hl,en_ph
+        res 6,(hl)
+        jp o8_my
+        else
         bit 7,h
         jp nz,o8_my
         ex de,hl                ; falling: its next y's 8-px row against its row now
@@ -1029,6 +1119,7 @@ o12e:
         ld (en_vy),hl
         ld a,026h
         jp sfx
+        endif
 
 ; --- (F7c) the rifle sniper's drop (obj_0f_drop $11EA0, once: +$47; x_o0f10): a solid of type 5, weapon
 ; 3 with 15 rounds (sd_pick), at (x, y - 32) ($11F02, $11F04), the solids list's next record ($11F00: $84, in use);

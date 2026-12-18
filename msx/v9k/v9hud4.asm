@@ -689,22 +689,85 @@ h4wp1:  ld a,(nsat)
         ld bc,M4_WPX
         ld de,M4_WPY
         jp r0_putraw
-r4_wpv: ld a,(m4_wpn)           ; (the blank that shows the picture, after its palette) the top band's pen 8 in the blank's runs
-        dec a                   ; (SWRAM: every blank's writes from the next one on) and in the palette now
+r4_wpv: ld hl,m4_wpn            ; (the blank that shows the picture, after its palette) the top band's pen 8 in the blank's runs
+        ld a,(hl)               ; (SWRAM: every blank's writes from the next one on) and in the palette now
+        ld (hl),0
+        push af
+        and 3
+        jr z,h4wv2
+        dec a
         ld hl,m4_wp0c
         jr z,h4wv1
         ld hl,m4_wp3c
-h4wv1:  xor a
-        ld (m4_wpn),a
-        ld de,SWRAM+M4_WPSWP
+h4wv1:  ld de,SWRAM+M4_WPSWP
         push hl
         ld bc,3
         ldir
         pop hl
+        ld a,M4_WPENT
+        call h4_pal
+h4wv2:  pop af
+        and 4
+        ret z
+        ld a,(sh_8)             ; STAGE CLEAR's three entries (bank 1's 5, 13, 14: msx/v9k/v9text.asm sc_pens) as the map has
+        push af                 ; them: in the blank's runs that hold them (SWRAM is the head's V9_SW_BLANK but for what the
+        ld a,(v9_hbank)         ; scene and the weapon write), in the palette now
+        call map8
+        ld hl,SWRAM
+        ld b,(hl)
+        inc hl
+h4sb1:  push bc
+        ld a,(hl)               ; a run: its first entry x 4, its bytes
+        inc hl
+        rrca
+        rrca
+        ld c,a
+        ld b,(hl)
+        inc hl
+h4sb2:  ld a,c
+        cp 21
+        jr z,h4sb3
+        cp 29
+        jr z,h4sb3
+        cp 30
+        jr nz,h4sb4
+h4sb3:  push bc
+        push hl
+        ld d,h
+        ld e,l
+        ld bc,08000h+V9_SW_BLANK-SWRAM
+        add hl,bc
+        ld bc,3
+        ldir
+        pop hl
+        pop bc
+h4sb4:  inc hl
+        inc hl
+        inc hl
+        inc c
+        ld a,b
+        sub 3
+        ld b,a
+        jr nz,h4sb2
+        pop bc
+        djnz h4sb1
+        ld hl,08000h+V9_PAL+3*21
+        ld a,21
+        call h4_pal
+        ld hl,08000h+V9_PAL+3*29
+        ld a,29
+        call h4_pal
+        ld a,30
+        call h4_pal
+        pop af
+        jp map8
+h4_pal: add a,a                 ; entry A's 3 bytes from HL into the palette; HL past them
+        add a,a
         di
+        push af
         ld a,14
         out (V9_SEL),a
-        ld a,M4_WPENT*4
+        pop af
         out (V9_REG),a
         ld bc,3*256+V9_PALP
         otir

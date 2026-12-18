@@ -200,12 +200,41 @@ q4m3:   push de
 
 ; --- the hit flash
 r4_grn:                         ; C = the slot slot_of gave a piece's own cell, D = its bank's code (2, 3, 6: bank 1, 7: bank 0):
-        ld a,d                  ; A = the green copy's slot (CY: none free, A = C)
+                                ; A = the green copy's slot (CY: none free, A = C), m4_gd its bank. With G_ON's bit 7 (m4_robo:
+        ld a,(G_ON)             ; RoboCop high up), B = the piece's y from his anchor: M4_TMAP's copy, for bank 1, of a piece
+        rlca                    ; of bank 2 whose first line is above M4_TMAP_Y (bank 2 has the top HUD band's colours
+        jr nc,q4g0              ; there); CY for any other (the piece as it is)
+        ld a,d
+        sub 2
+        jr nz,q4g_x
+        ld l,b
+        ld a,b
+        rlca
+        sbc a,a
+        ld h,a
+        push de
+        ld de,(ay16)
+        add hl,de
+        ld de,-M4_TMAP_Y
+        add hl,de
+        pop de
+        bit 7,h
+        jr z,q4g_x
+        ld a,1
+        ld (m4_gd),a
+        ld a,4
+        jr q4g1
+q4g_x:  ld a,c
+        scf
+        ret
+q4g0:   ld a,2
+        ld (m4_gd),a
+        ld a,d
         sub 2
         bit 2,a
         jr z,q4g1
         sub 2
-q4g1:   ld (G_B),a              ; (0-3: banks 2, 3, 1, 0)
+q4g1:   ld (G_B),a              ; (0-3: banks 2, 3, 1, 0; 4: M4_TMAP's)
         ld a,c
         ld (m4_kb),a
         ld a,c                  ; its key (SLOTKEY + 2 x slot) + 1: the tag
@@ -324,6 +353,9 @@ q4gg1:  pop hl
         add hl,bc
         ld a,(hl)
         ld (rmph),a
+        ld a,c                  ; (GT0: bank 0's greens or M4_TMAP's)
+        sub 3
+        call nc,q4g_0
         ld a,e                  ; DE = the slot's place (cell_up's cu_cpu): 30000h + (slot mod 16) x 8 + (slot / 16) x 2048
         push af
         and 0F0h
@@ -350,6 +382,23 @@ q4g_s:  add a,a                 ; A = a slot: HL = SLOTKEY + 2 x slot (slot_of's
         adc a,SLOTKEY/256
         ld h,a
         ret
-q4g_gt: db GT2/256, GT3/256, GT1/256, GT0/256
+q4g_gt: db GT2/256, GT3/256, GT1/256, GT0/256, GT0/256
+q4g_0:  ld hl,m4_gt0            ; C = 3 or 4: its table into GT0, unless it lies there
+        ld a,c
+        cp (hl)
+        ret z
+        ld (hl),c
+        push de
+        ld hl,r4_gt0
+        cp 3
+        jr z,q4g01
+        ld hl,r4_gtt
+q4g01:  ld de,GT0
+        ld bc,256
+        ldir
+        pop de
+        ret
+        include "T4_r4_gt0.inc" ; 256 B each: M4_GMAP0 and M4_TMAP for a byte's two pens
+        include "T4_r4_gtt.inc"
 
 ; --- the HUD
