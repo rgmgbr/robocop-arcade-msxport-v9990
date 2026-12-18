@@ -9281,3 +9281,84 @@ build/archive/m2brn/m2brn.md.
 
 **Not done:** the fix (no ROM change); the base's late shutter frames (DGO's second death, DST's end closing); real
 hardware.
+
+## M2VT (2026-12-17): the van's entrance wait never strands round 2: the player ends it; no ROM change, no test ROM
+
+Branch m2vt from main's 07e1309 (clone W/m2vt, runs W/m2vt_runs; W = ~/msxports-work/v9k). The brief:
+build/archive/m2vt/BRIEF_m2vt.md; the report: build/archive/m2vt/m2vt.md. No product source changed: `make rom TAG=44`
+0a13fd4a8d2795ca16cf11a8f88ec17fe2427cf3e033c8e5aece72b6b4c6eb93 and its D4 twin (`make rom TAG=44 D4=1`)
+34db0a9af62bbc3f2a67b2dc4221e6b82f3abde39fe1a1c43478f943f703d6df, main's own. m2van's rejected variant D4 (ROM
+3d4867f9, its prefix W/m2van_runs/pD4, copied to W/m2vt_runs/pD4) is another thing than the D4 twin.
+
+**Verified (V):**
+- **V [M2VT] the stall reproduces:** course CLR on m2van's variant D4 (tools/v9k/m2vt/lane_vt.tcl, run v1, FS-A1GT, seed
+  41) equals m2van's run d4 on all 6,376 ticks (tools/v9k/m2van/m2van_tcmp.py): the van never comes, round 2 never ends;
+  TIME 0:00 at tick 5186 (cr5_ev Z) and a life lost at 5203 change nothing.
+- **V [M2VT] what holds it** (tools/v9k/m2vt/vt_probe.tcl, breakpoints in the build's own code: FAR24 v9g_blog's entry and
+  gbl_y, FAR8 vt_xs2's carry exit at vx2w + 29 and vts_go; runs p1, p2, tick by tick equal to v1 and to m2van's f):
+  - D4 CLR: from T + 63 (1265) the street's queue holds 8 records and 3 wait apart; the queue is empty at 1610; from then
+    to the end v9g_blog's only holder is gbl_y with IX = E225h, the street slot (sl_blk), record 58. vt_xs2c is never
+    reached (vt_set returns while v9g_blog gives CY).
+  - main's CLR: the queue is empty at 1613; v9g_blog gives no CY from then; vt_xs2c's holders are C760h (1613-1715) and
+    C7B2h (1716-3064), record 58 in map 2's first run of crowd slots (XS_B2); vts_go at 3065 = T + 63 + VAN_BLW: on
+    main's CLR and CLS (run f: the van's ED_PH 2 at 3066 on both) the van comes only by vt_xs2c's 1800-tick guard, 1,808
+    ticks after MAME's (1257).
+- **V [M2VT] the walker:** record 58, the bald thrower $1D v1 (R line at 1049; Q 1059 with 7 ahead; pushed into the street's
+  queue again at 1178 on D4, 1179 on main, after the bike's record 67 came with the queue full: m2s16's g_bkf; made at
+  1403 on D4, 1391 on main, 201 and 189 ticks after T). He stands at (1385, 735) on D4 (main: (1383, 735)) to the end: x - camera 105, on the
+  street's ground, 51 px in front of RoboCop (1334, 736), facing him. msx/thrower.asm as the arcade's obj_1d: th_scr1
+  (1, 224) (2, 48) (4, 1), action 4 back to (2, 48): a grenade every 50 ticks for good, no walk off; energy 1 (2 on Hard).
+  CLR's pilot (tools/v9k/m2c/m2c_pilot.tcl m2c_fight) never fires before the van has come: it stands at x 1320-1346 facing
+  right and keeps RoboCop's energy at its most (541 energy losses after 1403 on D4's CLR, cr5_hits).
+- **V [M2VT] the player ends it** (course CLW: CLR's keys to tick 1999, then while ED_PH is 1 the pilot turns to the
+  nearest live enemy on the street and fires, as CLK does from the boss point):
+  - D4: T lines equal to CLR's to 1999; the pilot fires from 2000; the thrower's death cry ($48) at 2002, his grenades stop;
+    his body holds v9g_blog to 2057; then vt_xs2c's C789h, the chainsaw $09 (punched, $3F at 2060 and 2076, dead at
+    2076, its body to 2129); the van at 2130 (vts_go, the boss tune, records 68-69); D 2443, S 2497, the passengers
+    2542-2817, C 2889, FL_CLEAR 3166; MAME's 78 records of 78 taken or made, none never made (tools/v9k/m2c/m2c_ana.py).
+    One picture with 17 on a line (2828, the passengers' fight: variant D4's own fault, for which m2van rejected it).
+  - main: T lines equal to main's CLR (m2van's f) to 1999; the thrower's death cry at 2002; his body holds vt_xs2c to
+    2057; the van at 2058 (main's CLR: 3065); D 2287, S 2329, C 2802, FL_CLEAR 3079 (main's CLR: 4196); 0 pictures over
+    16 (of 2,207); 78 of 78, none never made.
+  - Course CLK (the walkers shot from the boss point) on variant D4 (m2van's d4): the van at 1549, FL_CLEAR 2519.
+- **V [M2VT] the arcade** (MAME m2n, tools/mamewalk.lua with tools/mamewalk_map2.lua's pilot; timeline.txt): the boss
+  point at 1194; the boss sequence $FFB3CD 0 to 1 at 1225, 1 to 2 at 1256, 2 to 4 at 1257 with van_spawn (the van and its
+  two riders): no wait for anyone. Alive then: record 61, the chainsaw $09, on the street in view (killed at 1275); record
+  57, a street thrower $1D v1 (spawned at 1027 at (1055, 735); grenades from x 1160 at 1113, 1163, 1213, then the same
+  50-tick rhythm to the end; never killed nor gone to the round's end; x 1160 is 120 px left of the camera's 1280: out of view); record 60, the ledge's thrower $1D
+  v2; the gunmen up high (records 49, 56, 65). The arcade's record 58 was killed in his first tick (1041) by the lua's
+  walk fire.
+- **V [M2VT] the window's slots on map 2:** v9g_blog's XS_B1 pass reads CC00h, BITREV's page on maps 2-7 (x_game_init
+  fills each byte with its bits reversed): its six blocks' type bytes are 80h, 54h, CAh, 3Eh, A5h, 73h, none of $2B, $01,
+  $1D, so that pass never holds the van; XS_BB's pass reads map 2's second run of crowd slots. The probe's gbl_y exits on
+  map 2 gave only real slots (E225h).
+- **V [M2VT] the gate keeps no van room while the van waits:** msx/v9k/v9gate.asm g2k6 adds M2_VAN only at ED_PH 2.
+- **V [M2VT] a record back from apart is stamped with the camera of its return** (msx/enemies.asm sq_push, "with the
+  camera of the moment"; msx/v9k/v9gate.asm g_join): record 58's stamp is 1178's camera (port 992), not 1049's (832),
+  so he came about 160 px inside the view's right edge (x - camera about 111) and his walk ended on his first tick. From the edge he
+  would have walked to x - camera 208 and stood there throwing, on the window just the same.
+- **V [M2VT] the checks** (the ROM byte-equal to main's): `make test` 206 tests OK (16 skipped); `python3 -I
+  tools/ramlint.py --m6 --m7` 0 new overlaps (RBV 0: 204 known, RBV 1: 206 known); zcost against
+  W/main_logs/zc_new33/game_v9k_test44: no bank differs, "map 1 code differs at 0 bytes". The six courses and map 1's
+  by-tick checks are main's (run f, W/m1end_runs) by the ROM's identity; main's CLR run again here (p1) equals f's on
+  all 4,196 ticks.
+
+**Inferred (I):**
+- **I [M2VT] the round cannot be stranded by a real play.** What can hold v9g_blog's wait (no cap): a record in the
+  street's queue or apart (they come as slots and room free up: no van room is kept then, and a head refused 30 times
+  counts only its own pictures), or a walker of types $2B, $01 (not v4), $1D (not v2) with its x in (camera - 16, camera
+  + 272], dying ones until their bodies go. $2B and $01 walk away by themselves (the arcade's scripts end in walks at 4
+  px a tick; obj_after takes them 128 px past the view's edges) or die of their touch; the thrower $1D v1 never leaves
+  (in the arcade either) but stops in the view's middle (49 <= x - camera < 209, msx/thrower.asm th_walk; the crates of
+  cr_in are map 1's two stacks, none on map 2's lower street), on the street, and one shot kills him. On map 2 at T no
+  walker of another floor was in that x range on any course (the upper street's records are at x 639-1023; the ledge's
+  are $1D v2 and $01 v4 and the gunmen up high $02, none of which holds the wait). So every holder walks off, or is in view and can be shot.
+- **I [M2VT]** a thrower who stopped in the band before T could drift to x - camera -16..0 as the camera scrolls on, and
+  hold the wait from the view's left edge, half shown; RoboCop's shots go past the edges (the arcade's weapon 0 frees them
+  32 px past the right edge), so he can still be hit. Not seen on any course.
+- **I [M2VT]** which slot a held record lands in decides the bound: the street slot or XS_BB, no cap (D4's CLR); XS_B2,
+  VAN_BLW's 1800 ticks (main's CLR and CLS). For a player who shoots, both end at once; the guard is reached only by a
+  course that never shoots before the van.
+
+**Not done:** a fix (none needed: the player ends every wait); the courses CLR and CLS changed to shoot before the van
+(their reference results would move); a test ROM; real hardware.
