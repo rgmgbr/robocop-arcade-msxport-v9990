@@ -479,6 +479,48 @@ def fit(cuts=CUTS, seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, lim
             "changes": [int((P[:, s] != P[:, s + 1]).sum()) for s in range(ns - 1)], "items": items, "a": a, "P": P}
 
 
+def despeck(f, most=8, sky=6, contrast=25.0):
+    """The far houses' few odd pixels: where a house takes the sky's entry, a dot of its windows may not, and stands alone in the sky,
+    darker than the arcade's. A group of up to `most` pixels of one entry with more of the sky's entry round it than of any other, whose
+    arcade colours differ from those neighbours' by less than `contrast`, takes it too. Changes f["back"]; returns the groups' places."""
+    w = J.world("back")[0]
+    lab = V.lab(J.Run("j4n").pal.astype(np.float64))
+    b, out = f["back"], []
+    h, n = b.shape
+    for _ in range(4):                                  # a group gone may leave another bare
+        seen, found = (b == sky) | (b == 0), []
+        for y, x in zip(*np.nonzero(~seen)):
+            if seen[y, x]:
+                continue
+            group, todo, near, other = [], [(int(y), int(x))], set(), set()
+            seen[y, x] = True
+            while todo:
+                q = todo.pop()
+                group.append(q)
+                for r in ((q[0] - 1, q[1]), (q[0] + 1, q[1]), (q[0], q[1] - 1), (q[0], q[1] + 1)):
+                    if not (0 <= r[0] < h and 0 <= r[1] < n):
+                        other.add(r)
+                    elif b[r] == sky:
+                        near.add(r)
+                    elif b[r] != b[q]:
+                        other.add(r)
+                    elif not seen[r]:
+                        seen[r] = True
+                        todo.append(r)
+            if len(group) > most or len(near) <= len(other):
+                continue
+            d = max(float(np.linalg.norm(lab[w[q]] - lab[w[r]])) for q in group for r in near if abs(q[0] - r[0]) + abs(q[1] - r[1]) == 1)
+            if d < contrast:
+                found.append((group, d))
+        for group, d in found:
+            for q in group:
+                b[q] = sky
+            out.append((group[0], len(group), round(d, 1)))
+        if not found:
+            break
+    return out
+
+
 if __name__ == "__main__":
     import time
     t0 = time.time()

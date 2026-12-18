@@ -93,6 +93,7 @@ def main():
     G4.mkdir(parents=True)
     seeds = range(int(os.environ.get("JY3_SEEDS", "4")))
     fit = B0.fit(CUTS, seeds, kicks=int(os.environ.get("JY3_KICKS", "80")))
+    specks = B0.despeck(fit)
     L = LY.build(fit)
     fb = S.sprite_banks()
     bank_of, penmap = S.maps(fit["pens"])
@@ -380,7 +381,7 @@ def main():
               records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks], types=sets,
               tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost, icon=icon, low_slack={s: r["least_slack"] for s, r in lows.items()},
               low={s: {"banks": r["banks"], "writes": len(r["writes"]), "pixels_x_ticks": r["cost"]} for s, r in lows.items()},
-              scenes={"cuts": CUTS, "entries_changed": fit["changes"], "loss": fit["report"],
+              specks=[[int(q[0]), int(q[1]), n, d] for q, n, d in specks], scenes={"cuts": CUTS, "entries_changed": fit["changes"], "loss": fit["report"],
                       "joined": str(fit["joined"])}, named={k: [at_of[k], len(named[k])] for k in at_of})
     (G4 / "v9game4.json").write_text(json.dumps(js, indent=1) + "\n")
     np.savez_compressed(G4 / "fit4.npz", banks=banks0, front=fit["front"], back=fit["back"], penmap=bk.penmap, bank_of=bk.bank_of,
