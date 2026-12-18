@@ -1530,7 +1530,7 @@ def main(argv: list[str]) -> int:
         if bad:                                 # (its jump table against msx/equ.inc's entry points)
             print(f"{far}'s jump table: {' '.join(bad)} not at msx/equ.inc's address", file=sys.stderr)
             return 1
-        if far.parent.name == "v9k" or far.name == "far6.asm":  # (jy2) its own labels as Xnn_NAME, for the far banks
+        if far.parent.name == "v9k" or far.name in ("far6.asm", "far24.asm"):  # (jy2) its own labels as Xnn_NAME, for the banks
             nn = far_name(far, n)[3:]           # after it (through fx_far: FAR35 calls routines of FAR30 and FAR34 that no
             # jump table names; FAR6's: the place of the tile cache's hook in page 1's RAM copy, TG_AT)
             (out.parent / f"far{nn}x.inc").write_text(

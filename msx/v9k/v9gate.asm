@@ -2158,6 +2158,10 @@ g2_gate:                        ; (v9g_gate, C = a slot's queue) map 2: CY its h
         ld a,(st_map)
         cp 2
         jr z,g2_on
+        ld hl,g4_gatef          ; (jy5) map 4: its own, msx/v9k/v9gate4.asm (FAR36: A, C and the flags as map 2's)
+        cp 4
+        ld a,FAR36_BANK
+        jp z,fx_far
         xor a
         ld (g_on),a
         scf

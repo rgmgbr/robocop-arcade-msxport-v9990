@@ -136,6 +136,7 @@ B4_BR1:    equ 21
 B4_BC0:    equ 96
 B4_TEMPL:  equ 0                ; a $1D v2 record of map 4's list: the riders' en_spawn (then placed as boss4_spawn's)
 B4_RSLOT:  equ 6                ; (their cur_slot: the field slots, none in map 4)
+SP_AP4:    equ 7                ; (jy5) sp_ap's places (msx/v9k/v9gate.asm SP_APN)
 
 ; --- the tick (bb_call from msx/ed209.asm x_ed_tick)
 x_b4_tick:
@@ -208,6 +209,7 @@ bt_lock:
         ld hl,(B4Q_T)
         inc hl
         ld (B4Q_T),hl
+        if V9K == 0
         ld a,(B4Q_SET)
         cp 4
         jr z,bt_set
@@ -220,6 +222,7 @@ bt_lock:
         ld hl,62
         ld (B4Q_T),hl
         ret
+        endif
 bt_set:
         ld hl,(B4Q_T)
         ld de,63
@@ -227,6 +230,26 @@ bt_set:
         sbc hl,de
         ret c
         jp nz,b4_life
+        if V9K                  ; (jy5) whoever the crowd's gate still holds comes in first, as map 2's backlog before the
+        ld hl,sp_q              ; van (the arcade's 62 records are all in by then): the set waits at T + 62 while one of
+        ld a,(hl)               ; the three queues or a place apart (msx/v9k/v9gate.asm sp_ap) holds a record. Those alive
+        ld de,SPQ_LEN           ; fight on beside the vehicles, through the arrest too
+        add hl,de
+        or (hl)
+        add hl,de
+        or (hl)
+        ld hl,sp_ap
+        ld b,SP_AP4
+btw1:   or (hl)
+        inc hl
+        djnz btw1
+        or a
+        jr z,btw2
+        ld hl,62
+        ld (B4Q_T),hl
+        ret
+btw2:
+        endif
         ld a,2                  ; T + 63: the boss tune and boss4_spawn
         ld (ED_PH),a
         ld (mus_q),a
@@ -1577,6 +1600,11 @@ bld2:
         ld a,025h
         jp sfx
 
+        if V9K                  ; (jy5) the V9990 edition draws none of it on the V9938's pages: their job, its steps
+b4_want:                        ; and the set-up (b4_load: jy2's B4Q_SET 4 skips it) left out, 4 KB of FAR11 for map 4's
+x_b4_feed:                      ; rules
+        ret
+        else
 ; --- the picture wanted now, a group at a time: the one that differs from the page shown (the job draws it there)
 b4_want:                        ; (also from the flip's step, feed_step's, which may run inside a group's tick: the
         ld a,(b4_g)             ; group being run kept)
@@ -3359,6 +3387,8 @@ bt1:
 bt2:
         ld hl,cmd_p
         jp vdp_cmd_go
+
+        endif
 
 ; the job's scratch (the tile cache's RAM: B4+242 on, tc_slot+306)
 b4_g:      equ B4+242           ; the group being run (0 v1, 1 v2)

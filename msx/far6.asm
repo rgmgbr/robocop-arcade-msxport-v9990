@@ -2228,8 +2228,7 @@ tyq_m2:                         ; (x_ty_queue's tyq1) map 2's taker: made at onc
         ld a,(ix+0)             ; x_tk_now: its carry, or C 0 and his queue, goes back to the spawner); else tr_of
         cp 003h
         jp nz,tr_of
-        ld a,(st_map)
-        cp 2
+        call m24                ; (jy5: map 4's pair, records 54 and 55, as map 2's)
         jp nz,tyq_tk            ; (jy2: A is the map here, tr_of's is the type)
         ld a,(sl_blk)           ; the street slot's actor moved into a free crowd slot (as map 4's sniper parks it, F7j);
         or a                    ; another taker there, or no crowd slot free: his queue (tr_of's), for the street slot
@@ -2255,6 +2254,12 @@ tqm_mv:
 tqm_go:
         pop hl                  ; (x_ty_queue's return dropped: x_tk_now returns to its caller, the spawner)
         jp tk_now
+m24:                            ; (jy5) Z on maps 2 and 4: the maps that share map 2's corrections (A spent)
+        ld a,(st_map)
+        cp 2
+        ret z
+        cp 4
+        ret
 tqm_f:                          ; HL -> B crowd blocks: Z and HL -> the first free one; NZ none
         ld de,SL_LEN
 tqf1:

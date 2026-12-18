@@ -1384,6 +1384,23 @@ w2n_on:
         ld (w2_on),a
         call w2_bit
         ld (hl),0
+        if V9K                  ; (jy5) map 4: the crowd slots' marks of this shot too (msx/ram.inc J4_HIT)
+        ld a,(st_map)
+        cp 4
+        jr nz,w2n_c
+        ld de,J4_HIT-sh_hit
+        add hl,de
+        xor a
+        ld (hl),a
+        inc hl
+        inc hl
+        inc hl
+        ld (hl),a
+        if NSHOTS-3
+        error "msx/solids.asm: J4_HIT's second run is not three bytes on"
+        endif
+w2n_c:
+        endif
         ld a,(wp_ammo)
         sub 1
         daa
