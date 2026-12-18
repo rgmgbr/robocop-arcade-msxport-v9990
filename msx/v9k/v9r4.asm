@@ -4,7 +4,7 @@
 ; maps 1 and 2 and the bonus round run the bytes they always ran. Each piece: where it goes, its length, its bytes (r4_ovl;
 ; msx/v9k/v9map4.asm r4_set copies them). Labels with X31_ are msx/v9k/v9r.asm's, at their places.
 ;
-; The picture (m4_pic) front to back: the HUD; list 4 (the presses, the slabs, the explosions, HELP); his shots; the bullets;
+; The picture (m4_pic) front to back: the HUD; list 4 (the explosions, HELP, the presses, the slabs); his shots; the bullets;
 ; RoboCop; the lift; list 3 (the grenades, the rollers, the vehicles and their riders); list 2 (the motorcycles, the arms);
 ; list 1 (the enemies, the magnets, the claws, the car); the solids. The entries that other steps fill are the hooks' table
 ; H4_TAB (msx/v9k/v9ram.inc): each a RET until its owner writes a JP over it.
@@ -45,8 +45,8 @@ m4_hudc:
         call m4_wpx             ; weapon 3's icon
         call m4_walk            ; the crowd's slots by their list
         call H4_TXT
-        call H4_L4              ; list 4
-        call m4_l4
+        call m4_l4              ; list 4: the explosions and HELP in front of the presses and the slabs (MAME: step jy6's
+        call H4_L4              ; measure)
         call X31_obj_shots      ; his shots
         call H4_SH
         ld a,(nsat)             ; the bullets' entries, marked for the crowd gate
