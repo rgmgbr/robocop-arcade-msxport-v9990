@@ -576,7 +576,7 @@ oph1:
         jr z,oph_bk             ; only, $7836; F4b-2)
         ld a,9
         call oph_at
-        xor a
+op_p2:  xor a                   ; (jy5: on map 4 no second probe and the third at x + 2: msx/v9k/v9gate4.asm j4_hook)
         call oph_at
         ld a,256-9
 oph_l:

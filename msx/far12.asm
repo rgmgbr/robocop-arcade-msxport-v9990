@@ -46,6 +46,12 @@ j_mfh12:     jp mf_hold         ; (MAG9-S) map 4's magnets' strips and moves (ms
 j_mfu12:     jp mf_sum
 j_mfc12:     jp mf_comp
 j_mfd12:     jp mf_draw
+        else
+        ds 12                   ; (their places: msx/equ.inc)
+        endif
+j_msh12:     jp x_msh           ; (jy5; msx/press.asm, and msx/magnet.asm through fx_far) his shots on a machine's box
+        if j_msh12-msh12
+        error "msx/far12.asm: j_msh12 is not msx/equ.inc's msh12"
         endif
 
         include "talk.inc"

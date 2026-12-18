@@ -198,6 +198,24 @@ pa2:
         ld hl,r_f236
         res 0,(hl)              ; a turn cancels the shot
 pa_mv:
+        if V9K                  ; (jy5) the conveyor under him: player_move's end ($18308: x += $18374[cell & 15], the cell $8C
+        call pa_mv0             ; + 1, $8D - 1), whether he walks or stands; map 4 alone has the cells
+        ld a,(st_map)
+        cp 4
+        ret nz
+        ld a,(r_gnd)
+        ld hl,(rx)
+        inc hl
+        cp 08Ch
+        jr z,pa_cv
+        dec hl
+        dec hl
+        cp 08Dh
+        ret nz
+pa_cv:  ld (rx),hl
+        ret
+pa_mv0:
+        endif
         ld a,(r_dir)            ; (dx, dy) in px, signed bytes, x 256 for 8.8
         add a,a
         ld e,a

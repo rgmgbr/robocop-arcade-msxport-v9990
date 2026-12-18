@@ -54,8 +54,9 @@ tk_go:                          ; a logic tick, Z (P7: one a picture, or 2-3 whe
         call lift_w             ; the lifts (task_1B, before his tick: msx/lift_far.asm)
         call robocop
         if V9K
-        call pk_tick            ; (K3k) his punch's spark (player_spark, the end of his task)
-        endif
+tk_pk:  call pk_tick            ; (K3k) his punch's spark (player_spark, the end of his task)
+        endif                   ; (jy5: on map 4 a call of J4_PK here, his shots' move with it, as task_0d's place before
+                                ; the objects' task_19; tk_sm's call off then: msx/v9k/v9gate4.asm r4_on; no byte changed)
         if V9K == 0             ; (K3e: the V9990 build feeds the V9958 only in wait_tick's idle time)
         call feed_step          ; (the VDP fed between the tick's stages too: the V9938's page builds,
         endif                   ; the play-field objects' jobs, a command at a time)
@@ -89,7 +90,7 @@ tk_nm:
         if TAGSPR
         call tag_energy
         endif
-        call shots_move
+tk_sm:  call shots_move
         if V9K == 0
         call feed_step
         endif

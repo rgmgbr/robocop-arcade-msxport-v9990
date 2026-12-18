@@ -70,7 +70,13 @@ sdh1:
         ret
 
 x_sd_tick:                      ; (frame.asm's cr_tick, maps 2-7) each tick, after the enemies (close_any):
+        if V9K                  ; (jy5) map 4: weapon 3's shot has moved before the objects (msx/v9k/v9gate4.asm J4_PK)
+        ld a,(st_map)
+        cp 4
+        call nz,w3_tick
+        else
         call w3_tick            ; (F7c: weapon 3's shot)
+        endif
         call df_fly             ; (b4h: a flying drum moves first, as task_18's solid_fly in the ticks after
         call sdt_go             ; its punch's; its box to draw from where the tick leaves it)
         ld a,(st_map)           ; (C1) maps 6-7 have no animated scenery (tools/levelprops.py ANIM_STAGES: maps 4 and
@@ -1448,9 +1454,9 @@ w3_tick:
 w3t1:
         ld a,(ix+0)
         cp 0FFh
-        jr z,w3t9
+        jp z,w3t9
         cp 48
-        jr c,w3t9
+        jp c,w3t9
         push bc
         inc (ix+7)
         and 31
@@ -1478,6 +1484,30 @@ w3t1:
         ld bc,4
         add hl,bc
         call add_88             ; y
+        if V9K                  ; (jy5) map 4: shot_w3's own range ($11530, shot_offscreen $11376 with 288): (the camera, the
+        ld a,(st_map)           ; camera + 288] on both axes
+        cp 4
+        jr nz,w3t_o
+        ld l,(ix+2)
+        ld h,(ix+3)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,-(WORLD_X0+1)
+        call w3_rng
+        jr nc,w3_kill
+        ld l,(ix+5)
+        ld h,(ix+6)
+        ld de,(cam_y)
+        or a
+        sbc hl,de
+        ld de,-1
+        call w3_rng
+        jr nc,w3_kill
+        call w3_box
+        jr w3t8
+w3t_o:
+        endif
         ld l,(ix+2)
         ld h,(ix+3)
         ld de,(cam_x)
@@ -1501,6 +1531,14 @@ w3t1:
         jr nc,w3_kill
         call w3_box
         jr w3t8
+        if V9K
+w3_rng:                         ; C when HL + DE is 0 to 287 (unsigned)
+        add hl,de
+        ld de,288
+        or a
+        sbc hl,de
+        ret
+        endif
 w3_kill:
         ld (ix+0),0FFh
         ld hl,r_nshots
@@ -1510,7 +1548,8 @@ w3t8:
 w3t9:
         ld de,SHOT_LEN
         add ix,de
-        djnz w3t1
+        dec b
+        jp nz,w3t1
         ret
 w3_box:                         ; IX -> weapon 3's shot: the first intact crate or drum its box meets, broken
         ld a,(cr_jk+1)

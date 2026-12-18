@@ -1347,7 +1347,9 @@ AR_CU:     equ AR_BOX+3        ; C0ACh:   1, the cursor after them
 J4_HIT:    equ AR_BOX+4        ; C0ADh: 2 x NSHOTS: the marks of weapons 2 and 3 (sh_hit) for the crowd slots 8-15 and 16-22,
                                 ;   in sh_hit while those slots run (msx/ramx.asm x_hit_sw): no two objects share one
 AR_EN:     equ J4_HIT+2*NSHOTS ; his energy at the end's silence (msx/arrest9k.asm: no loss from then on)
-J4_END:    equ AR_EN+1
+J4_GX:     equ AR_EN+1         ; 3: a flying grenade's x before its move, fraction first (msx/v9k/v9gate4.asm j4i_gr), for the
+                                ;   tick it lands (msx/m1far.asm gr_deck)
+J4_END:    equ J4_GX+3
         if J4_END > MAPRAM+0E0h
         error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
         endif

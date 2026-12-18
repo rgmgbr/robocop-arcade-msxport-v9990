@@ -46,7 +46,7 @@ GTT:       equ 13               ; +$1C
 GHOLD:     equ 14               ; +$3B: a grab under way
 GSVX:      equ 15               ; word: +$3C, the speed the grab stopped
 GRH:       equ 17               ; +$45: its riders hold
-GOFF:      equ 18               ; +$47: its grabs off for good (after his escape)
+GOFF:      equ 18               ; +$47: its grabs off for good (after his escape): bit 0; bit 1 (jy5, V9K) its arm's touch on
 GCL:       equ 19               ; +$19: the claws' action it asks
 GHP:       equ 20
 GFL:       equ 21               ; its hit's flash (ticks)
@@ -293,6 +293,17 @@ bi3:
         ld (sp_q),a             ; come; none may start a mover, whose slabs' lines in page 3 hold pieces now)
         ld (sp_q+SPQ_LEN),a
         endif
+        if V9K
+        ld a,(snd_spn)          ; (jy5) the riders count for no voice (obj_spawn's $45 at every tenth thug: the vehicles make
+        push af                 ; theirs themselves; MAME j4n, j4x: none at 1528, 1070)
+        xor a
+        ld (snd_spn),a
+        call bi_rid4
+        pop af
+        ld (snd_spn),a
+        ret
+bi_rid4:
+        endif
         ld iy,R_BLK             ; the four riders, made at once (no sprite slot: the job draws them)
         ld hl,2127
         ld de,567
@@ -421,6 +432,21 @@ bl_grp:                         ; IX -> a group, C = its index (0 v1, 1 v2)
         inc hl
         ld (ix+GAGE),l
         ld (ix+GAGE+1),h
+        if V9K                  ; (jy5) type $22's own ages, 80, 144 and 272 ($3594; MAME 81, 145, 273), not the van's
+        ld a,c
+        or a
+        jr nz,blg1
+        ld de,80
+        sbc hl,de
+        jr z,blg0
+        ld de,144-80
+        sbc hl,de
+        jr z,blg0
+        ld de,272-144
+        or a
+        sbc hl,de
+        jr nz,blg1
+        else
         ld a,c
         or h
         jr nz,blg1
@@ -431,6 +457,7 @@ bl_grp:                         ; IX -> a group, C = its index (0 v1, 1 v2)
         jr z,blg0
         cp 240
         jr nz,blg1
+        endif
 blg0:
         ld a,04Dh
         call sfx
@@ -837,6 +864,9 @@ aa2:
         ld (ix+C0+CL_LEN+CACT),3
         jr a_move
 aa2off:
+        if V9K                  ; (jy5) from here on its arm touches him (obj_23 $AD50: +$27 3 as it first comes down with the
+        set 1,(ix+GOFF)         ; grabs off, not while it goes up from his escape: MAME j4n, ticks 2398-2426, none)
+        endif
         ld de,-40               ; (grabs off) down while its y <= the vehicle's y - 40
         call arm_lim
         jr c,a_move
@@ -1233,7 +1263,8 @@ bro_dead:                        ; killed: the slot up high takes it at once, it
         ld hl,en_move
         call fx_keep
 bro_h:
-        ld de,sl_blk+SL_LEN
+        if V9K == 0             ; (jy5: the V9990 edition draws every block: he falls and lies in his own, as the arcade's
+        ld de,sl_blk+SL_LEN     ; rider keeps his object)
         ld a,(de)
         or a
         jr nz,bro_out
@@ -1243,6 +1274,7 @@ bro_h:
         call fx_keep
         xor a
         ld (en_on),a
+        endif
 bro_out:
         pop de
         ld hl,en_on
@@ -1319,6 +1351,9 @@ bhz1:
         jr nz,bhz_touch
         inc a
         ld (B4Q_PH),a
+        if V9K
+        call pk_set             ; (jy5) its spark (obj_step4 $5570: punch_spark_at)
+        endif
         ld a,00Bh
         call sfx
         ld a,4
@@ -1361,7 +1396,11 @@ bhz_t1:
         call g_boxm
         call box_hit
         jr nz,bhz_t2
+        if V9K
+        bit 1,(ix+GOFF)         ; (jy5: aa2off)
+        else
         bit 0,(ix+GOFF)         ; (F7f2) its arm, its grabs off (+$27 3): its boxes touch him too ($CCD0's are its
+        endif
         ret z                   ; hit boxes; touch_loss and knock_dist $23: 4, 32)
         bit 0,(ix+AON)
         ret z
@@ -1391,6 +1430,10 @@ bhz_ta:
         ld (r_knock),a
         ret
 bhz_t2:
+        if V9K                  ; (jy5) its own loss by a touch of its body, 1 ($4D24[$22]; the arm's and the claws' 0): MAME
+        ld a,1                  ; j4n 2427, j4b 1981, j4s 3220, 20 to 19
+        call g_damage
+        endif
         ld (ix+GCOOL),24
         ld a,4*DAMAGE_X
         call robo_loss
