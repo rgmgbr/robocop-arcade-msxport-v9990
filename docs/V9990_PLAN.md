@@ -9208,3 +9208,76 @@ build/archive/m2van/BRIEF_m2van.md; the report: build/archive/m2van/m2van.md. Th
 
 **Not done:** a test ROM; the sound; MAME at the same moments (from the van on the courses' times differ from MAME's,
 so m2k_caps' MAME panel shows another moment); real hardware.
+
+## M2BRN (2026-12-17): the street's darkest brown under the shutters, as in the arcade: measured, not built; no test ROM
+
+Branch m2brn from main's c3c4dcb (`make rom TAG=44` fcd93b59e372a5adcfee7ee4d7ae0938fc54f8467f0d977c436efb3854ce8983, its
+D4 twin e66de19bdf007b67205862962b3e0191075a887189bf1fc0187a035126df3f50: the base). The user's order (2026-12-17, "sim,
+comece agora junto com a van", after "O mais fiel é manter o marrom"): M2DTH2's item (b), the street's darkest brown
+(pen 5, (3, 2, 0)) black while the window closes and opens on map 2's streets, to be as in the arcade, with the shutters'
+frames at main's times and the extra V9990 work inside each frame on the real chip. Courses: M2DTH's dth_lane.tcl on lane
+b (W/m2brn_runs), the base only: DST (b0: round 2's opening from D4's start at 44.83 s, map 2's end closing at 181.92 s)
+and DGO in a fresh openMSX (b0g: by play, round 2's opening at 146.59 s after map 1's clear, street deaths with their
+closings at 151.38 and 159.82 s and openings at 152.66 and 161.19 s), with three more probe sites (::dp_extra): m2ro5
+(FAR34's m2_rows loop head, before each closing frame's wait), vop1 (FAR30's vo_phase loop head, before vo_frame) and
+m2lo3 (m2_lopen's wait for its $30). MAME 0.289 (robocop, one snapshot a changed frame): round 2's opening (make walk,
+MAMEWALK_ROUND 2, MAMEWALK_CHANGES 120) and a street death with a continue (MAMEWALK_PILOT tools/v9k/m2brn/mdeath.lua: right
+to tick 120, then his energy 0 until he dies; tools/mamewalk.lua's new MAMEWALK_CONT 900: a coin at frame 900 and the start
+60 frames later). Tools: tools/v9k/m2brn/ (brnload.py, brnsheet.py, mshut.py, mdeath.lua). Report and sheets:
+build/archive/m2brn/m2brn.md.
+
+**Verified (V):**
+- **V [M2BRN] the arcade (MAME, tools/v9k/m2brn/mshut.py):** round 2's opening, frames 304-364: the closed rows exactly
+  black (0, 0, 0) in every frame; the darkest brown (34, 17, 1) in the open rows of all 59 frames with open rows, 1.25-2.76
+  % of their pixels (2.41 % at f304, 12 rows open); the play after it 1.25 %. The street death's closing (the
+  continue's), frames 1028-1088 (61), black 1087-1103, opening 1104-1164: closed rows black, the brown in every frame with
+  open rows, 3.79-5.53 % of their pixels at the closing (8.20 % in its last, 2 rows open) and 3.88-5.18 % at the opening
+  (the play before 3.77 %). So the arcade's open rows keep the brown and only the closed rows are black. (One life a credit in MAME's set: a death gives CONTINUE?, and the continue shows the closing and the opening.)
+- **V [M2BRN] the base's price (dthdiff.py --brown):** pen 5's colour, (25, 16, 0) as rendered, is 0.000 of the picture
+  in every shutter frame of DGO's round 2 opening (146.59-147.62 s) and of both deaths' closings and openings
+  (151.38-153.70 and 159.82-162.31 s); 1.2-1.3 % of the picture around round 2's start and 2.6-3.1 % around the deaths.
+- **V [M2BRN] the shutters' frames are full (tools/v9k/m2brn/brnload.py; each hit's time after the VI before it = that
+  frame's work, interrupts included; the frame 16.688 ms, the VIs' median):**
+  - closings: DGO's first death 61 frames on time, mean 7.98 ms, max 15.91 ms; its second death 6 frames late (the work
+    past the next VI) and 2 caught up (two frames' rows in one VI), its 61 frames over 64 VIs, the on-time frames' max
+    16.58 ms; DST's end closing (m2_eclose) 2 late and 3 caught up (one at its entry), max 15.90 ms.
+  - openings (FAR30's vo_phase; its two phases' joint is one step of 2 by design): DGO's round 2 opening mean 8.55 ms,
+    max 16.39 ms; its first death's mean 8.80, max 14.19 ms; its second death's 9 frames late and 4 caught up (60 frames
+    over 65 VIs), on-time max 16.35 ms; DST's round 2 opening (from D4) mean 8.12, max 13.52 ms. The first frame (8 lines)
+    12.6-13.9 ms.
+  - So in openMSX the base's shutters already reach the frame's end, and in DGO's second death they pass it: 4 frames late
+    at the closing's end and 5 at the opening's (not the order; not changed).
+- **V [M2BRN] no palette way (four dumps of DGO, 149.79-159.57 s):** the sprites shown use banks 1-3 at every dump and
+  bank 0 too at two (at 150.73 s 37 shown: banks 0: 3, 1: 11, 2: 14, 3: 9); layer B's names use all 15 pens of bank 0 at
+  every dump, as M2DTH2 found.
+- **V [M2BRN] layer B's free VRAM on map 2 (DST's dumps from D4's start):** layer B's pattern lines 0-231 and 256-495 in
+  use, 512-1919 power-on bytes (1,408 lines, 5,632 patterns), 1920-2047 the name tables.
+- **V [M2BRN] checks:** no product source changed: `make rom TAG=44` fcd93b59 and `make rom TAG=44 D4=1` e66de19b, main's
+  own (zcost and map 1's by-tick checks equal by construction).
+
+**Inferred (I):**
+- **I [M2BRN] the way that keeps the brown** (M2DTH2's (b), made lazy): D's cover in pen 0 over the black backdrop, and
+  layer B's view frozen into tiles of its own in layer B's free lines (29 rows of 33 tiles, the 33rd column's apart), its
+  view names re-pointed to them and put back after; each closed line cleared in D and in that copy, each opened line copied
+  into both (a FAR34 twin of FAR30's vo_phase and vo_copy); no m2_kblk.
+  - Its least cost, with the copy made beforehand, at openMSX's P1 rates (LMMV 25, LMMM 52 clocks of 42.95 MHz a pixel;
+    21 register writes at 1.92 us): about 0.24 ms more a closed line (an LMMV 256 x 1 and 8 x 1), 0.9-1.0 ms a closing
+    frame; about 0.4 ms more an opened line (LMMM 256 x 1 and 8 x 1), 1.6 ms an opening frame, 3.2 ms in its first.
+  - The copy itself: an LMMM 8 x 8 a tile (~0.14 ms), about 4.6 ms a row; as the rows close, one row a frame in the
+    closing's first 30 frames; at once, about 135 ms (8 frames), time the closing's start does not have (it would move
+    the shutter).
+  - Against the base's loads: DGO's first closing's 15.91 ms frame and its round 2 opening's 16.39 ms frame pass the
+    16.69 ms frame even at the least cost; the second death's late frames would grow. The way slows the shutters, so it
+    is not built (the brief's rule).
+- **I [M2BRN]** our datasheet's OCR gives no command speeds; openMSX's rates are per mode (likely measured). A chip
+  slower than openMSX would make it worse, so the margin must come from lighter shutter frames first.
+- **I [M2BRN] the sprites under a transparent cover:** each closed line clears that line of each listed sprite's masked
+  cell (m2_shut), but a sprite with no masked cell found keeps its own cell, shown whole: under pen 0 it would show on
+  the black rows (today the opaque cover hides it when it is behind layer A). The way would need a masked cell for every
+  shown sprite, or such a sprite hidden on its closed lines.
+- **I [M2BRN]** the pieces of a shutter frame's work are not timed apart (per closed line D's LMMV, each listed sprite's
+  16 x 1 LMMV and COLQ's walk; the interrupts' sound and the HUD's swaps). To make room for the way: time them, then
+  lighten them (a step of its own), then the way (another).
+
+**Not done:** the fix (no ROM change); the base's late shutter frames (DGO's second death, DST's end closing); real
+hardware.
