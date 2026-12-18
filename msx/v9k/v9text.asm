@@ -108,8 +108,8 @@ flg_e3: ld (RTX_KEY),hl
         call fl_step
         call fl_doff
         call fl_award
-        call m2_vpon            ; (m2r3) the front's lasting views back
-        jp m2_rec               ; (m2r5) a record taken as after map 2's game over (m2_over's): the entry, then the front
+        jp fb_go                ; (bn2) the shooting bonus round next (msx/v9k/v9bflow.asm), which ends with m2_vpon and
+        ds 3,0                  ; m2_rec; (its room: the call it took, so that nothing after it moves)
 flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, the display on
         ld c,5
         call fl_wait

@@ -213,9 +213,13 @@ rt_text:                        ; A = the map, HL = RTX_STAGE or RTX_INTRO -> HL
 
 rt_vbl:                         ; the next VBL (the interrupt routine counts them)
         if V9K                  ; (m2r) msx/v9k/v9flow.asm fl_step: the store's next keys, then the next VBL
+        if RT_B9                ; (bn2) FAR9's copy, the bonus round's texts: msx/v9k/v9bonus.asm's loader, then the next VBL
+        jp b9_tv
+        else
         ld a,FAR34_BANK
         ld hl,FAR_AT+6
         jp fx_far
+        endif
         else
         ld a,(vbl_count)
         ld b,a

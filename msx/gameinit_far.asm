@@ -12,6 +12,21 @@ x_game_init:                    ; (msx/game.asm, after the front; the display of
         or a                    ; lives, where m2a's lab start puts it (tools/v9k/m2a/m2a_watch.tcl, lab2): map 2's
         jr nz,gi_d4             ; set then comes through v9s_round and ovf_round as from play (v9b_fend's v9_mreq
         call kb_row             ; stays map 1's: map 2 asked there stalled the start, m2r's b5)
+        bit 3,a                 ; (bn2) the 3 key: the shooting bonus round (round 3), its text first, with a new game's
+        jr nz,gi_d42            ; lives, energy and score (msx/v9k/v9bflow.asm fb_d4: restart's mode 3; never back)
+        ld a,LIVES
+        ld (st_carry+4),a
+        ld a,3
+        ld (st_carry+5),a
+        ld a,SND_BANK
+        call map8
+        call snd_init
+        ld a,SPR_BANK
+        call map8
+        ld a,FAR34_BANK
+        ld hl,fb_d4x
+        jp fx_far
+gi_d42:
         and 4
         jr nz,gi_d4
         ld a,LIVES

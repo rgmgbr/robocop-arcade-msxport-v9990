@@ -1,0 +1,151 @@
+; msx/v9k/v9bflow.asm (FAR34, the last part of msx/v9k/v9flow.asm; bn2, 2026-12-18): the way into the shooting bonus
+; round (round 3, msx/far9.asm with msx/v9k/v9bonus.asm) and out of it.
+;
+; - fb_go: map 2's end (fl_go), its clear text over, the display black and its points given. The round is the restart's
+;   front mode 3, as in the MSX2 edition (msx/game.asm rs_det: bn_entry). The arcade's text comes 10 frames (167 ms) after
+;   the last one; fl_rs's restart took 290 ms with an OPL4, snd_init twice (93 ms each). So the sound goes on through this
+;   one (fb_rs): no snd_init, its RAM kept (the driver is silent since the clear's end, and runs the same in the round);
+;   the rest of the game's RAM is cleared as fl_rs does, but st_carry (the score, the lives, round 3), the energy and its
+;   maximum. The black's start goes with it by the turbo R's system timer (FB_T0 in page 0's RAM, which a restart leaves
+;   alone), so that the round's text starts at the arcade's frame whatever the restart took (msx/v9k/v9bonus.asm b9_tw).
+; - fb_d4 (D4 test builds): the 3 key at START (msx/gameinit_far.asm: snd_init there, below B800h), a new game's lives,
+;   energy and score; no black owed.
+; - fb_end: the round's end (its rating over, or a cheat build's F5), from FAR9: until round 4 exists the game ends here as
+;   it did after map 2 (test ROM 53): the front's lasting views back (m2_vpon), then the record's name entry or the front
+;   (m2_rec). The round used the whole V9990: no map's set is loaded any more (v9_map, v9_stmap 0: msx/v9k/v9rset.asm
+;   v9_mapset then sends the next game's whole store).
+
+FB_T0:     equ RTX_KEY          ; word: the black's start (E6h, E7h: 3.911 us a count)
+
+fb_go:
+        in a,(0E6h)
+        ld l,a
+        in a,(0E7h)
+        ld h,a
+        ld (FB_T0),hl
+        ld hl,score             ; st_carry: the score, the lives, the next round (msx/far2.asm fg_next)
+        ld de,st_carry
+        ld bc,4
+        ldir
+        ld a,(lives)
+        ld (de),a
+        inc de
+        ld a,(st_round)
+        inc a
+        ld (de),a
+fb_rs:                          ; the restart: fl_rs's shutdown without its snd_init, its clear without the sound's RAM
+        di
+        ld a,9                  ; the V9990's interrupts off, its flags cleared
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld a,7
+        out (V9_INT),a
+        ld a,SPR_BANK
+        call map8
+        ld a,(RG0SAV)           ; the V9958's: no line interrupt, its flags read (S#1, S#0)
+        out (VDP_CTRL),a
+        ld a,080h+0
+        out (VDP_CTRL),a
+        ld a,1
+        out (VDP_CTRL),a
+        ld a,08Fh
+        out (VDP_CTRL),a
+        in a,(VDP_CTRL)
+        ld b,S1_GAP
+fbr1:   djnz fbr1
+        xor a
+        out (VDP_CTRL),a
+        ld a,08Fh
+        out (VDP_CTRL),a
+        in a,(VDP_CTRL)
+        im 1
+        ld a,(cpu_r8)
+        ex af,af'
+        ld sp,STK_TOP           ; restart's start (msx/game.asm)
+        in a,(0A8h)
+        and 0FCh
+        out (0A8h),a
+        ld a,(r_energy)
+        ld c,a
+        ld a,(r_emax)
+        ld b,a
+        exx
+        ld hl,fb_ctab           ; the clear
+fbr2:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,b
+        or c
+        jr z,fbr3
+        push hl
+        ld h,d
+        ld l,e
+        inc de
+        ld (hl),0
+        ldir
+        pop hl
+        jr fbr2
+fbr3:   exx
+        ld a,c
+        ld (r_energy),a
+        ld a,b
+        ld (r_emax),a
+        ex af,af'
+        ld (cpu_r8),a
+        ld a,3
+        ld (front_mode),a
+        jp rs_det
+fb_ctab:                        ; (first byte, its length less one) C000h-F37Fh but the stack's top (two words), the
+        dw 0C000h, PCM_ISR-0C000h-1     ; effects' line routine and the music's guard (SND_RUN), st_carry, the sound's RAM
+        dw OM_RAM, STK_TOP-8-OM_RAM-1
+        dw STK_TOP, st_carry-STK_TOP-1
+        dw st_carry+ST_CARRY, SNDR-st_carry-ST_CARRY-1
+        dw SFXR_END, 0F37Fh-SFXR_END
+        dw 0, 0
+        if (SND_RUN+1 > OM_RAM) | (PCM_ISR+64 > SND_RUN) | (SFXR != SNDR_END)
+        error "msx/v9k/v9bflow.asm: fb_ctab's gaps are not the sound's RAM"
+        endif
+
+fb_d4:                          ; (st_carry's lives and round set by the caller, its score 0; interrupts off or on, IM 1)
+        di
+        in a,(0A8h)             ; page 0 on its RAM (the renderer's segment is there since v9b_boot)
+        or 3
+        out (0A8h),a
+        in a,(0E7h)             ; (the black's 141.8 ms, b9_tw's, long past: 0.16 s ago)
+        sub 160
+        ld (FB_T0+1),a
+        xor a
+        ld (FB_T0),a
+        ld (r_energy),a         ; (0: msx/far9.asm bn_init's new game, both ENERGY)
+        ld (r_emax),a
+        jp fb_rs
+
+fb_end:                         ; (page 0 on the BIOS, the round's interrupt routine on)
+        di
+        in a,(0A8h)
+        or 3
+        out (0A8h),a
+        ld a,9                  ; the V9990's interrupts off, its flags cleared
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld (v9_map),a
+        ld (v9_stmap),a
+        ld a,7
+        out (V9_INT),a
+        ld a,2
+        ld (V9_HOLD),a
+        ld (st_map),a           ; (the record's RD: map 2, as test ROM 53's)
+        ei                      ; (the sound meanwhile: IM 2, the routine in page 3)
+        call m2_vpon
+        jp m2_rec
+
+        ds fb_endx-$, 0         ; the entries' fixed places (msx/equ.inc)
+        jp fb_end
+        jp fb_d4

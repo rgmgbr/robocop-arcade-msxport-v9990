@@ -32,6 +32,7 @@ j_ex_ai7:    ret
         include "bike2.asm"
         include "scrinit_far.asm"   ; (b6v: start-up only)
         include "sprinit_far.asm"
+RT_B9:     equ 0                ; (bn2) rt_vbl: msx/v9k/v9flow.asm's fl_step
         include "rtext.asm"
         if $ > 0B800h
         error "msx/far7.asm: code at B800h on (the MSX Pico+ rule)"
