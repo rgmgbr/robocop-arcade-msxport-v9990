@@ -1344,7 +1344,9 @@ AR_BOX:    equ AR_BLK+SL_LEN   ; C0A9h: the end's talk as it stands: 1, its blac
 AR_LN:     equ AR_BOX+1        ; C0AAh:   its line (0 none, 1, 2),
 AR_NC:     equ AR_BOX+2        ; C0ABh:   the characters of it written so far,
 AR_CU:     equ AR_BOX+3        ; C0ACh:   1, the cursor after them
-J4_END:    equ AR_BOX+4
+J4_HIT:    equ AR_BOX+4        ; C0ADh: 2 x NSHOTS: the marks of weapons 2 and 3 (sh_hit) for the crowd slots 8-15 and 16-22,
+                                ;   in sh_hit while those slots run (msx/ramx.asm x_hit_sw): no two objects share one
+J4_END:    equ J4_HIT+2*NSHOTS
         if J4_END > MAPRAM+0E0h
         error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
         endif

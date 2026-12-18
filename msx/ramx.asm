@@ -33,6 +33,9 @@ x_xs_loop2:                     ; (msx/enemies.asm eu_xs, map 2) the crowd slots
         ld a,XS_S
         ld (cur_slot),a
 xl2a:
+        ld a,(cur_slot)         ; (jy5) slots 8 and 16: their marks of weapons 2 and 3 into sh_hit on map 4
+        and 7
+        call z,x_hit_sw
         call pump               ; (an entry point the logic calls, as map 1's loop does: tools/renderlint.py FIX)
         call sl_in
         ld a,(en_on)
@@ -74,6 +77,7 @@ xl2c:
         ld a,XS_S+XS_N2T
         cp (hl)
         jr nz,xl2a
+        call x_hit_sw           ; (jy5) sh_hit the first slots' again
         jp rp_tick
 x_sm2x:                         ; (m2h2, b16: msx/shots.asm sm_m27, IX -> a shot, maps 2-7) FAR6's x_sm_two: C off the
         ld a,FAR6_BANK          ; screen (freed), NZ on it (on to the ground's test); Z NC maps 3-7: their bounds as before
@@ -136,6 +140,34 @@ x_tk_now:                       ; (msx/drum6.asm tyq_m2, map 2: a taker's record
         call slc_end-2*SL_LEN   ; (after his first tick, x_h_step: the same tick, as the arcade's pair)
         scf
         ret
+x_hit_sw:                       ; (jy5; x_xs_loop2, A = cur_slot's low bits on entry, spent) map 4: the marks of weapons 2
+        ld a,(st_map)           ; and 3 by slot: sh_hit's bytes hold 8 slots, w2_bit's bit is the slot mod 8. Before slot
+        cp 4                    ; 8 its bytes change places with J4_HIT's first three, before slot 16 with the second;
+        ret nz                  ; after slot 22 back, in the other order
+        ld a,(cur_slot)
+        ld hl,J4_HIT
+        cp XS_S+8
+        jr c,xhs0               ; (slot 8)
+        ld l,(J4_HIT+NSHOTS)&255
+        jr z,xhs0               ; (slot 16)
+        call xhs0               ; (the end)
+        ld l,J4_HIT&255
+xhs0:
+        ld de,sh_hit
+        ld b,NSHOTS
+xhs1:
+        ld c,(hl)
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        djnz xhs1
+        ret
+        if ((J4_HIT&255)+2*NSHOTS > 256) | (XS_S-8)
+        error "msx/ramx.asm: J4_HIT across a page, or XS_S not 8 (x_hit_sw)"
+        endif
         else
 
 ; --- a mirrored pattern (F5a a4, docs/F5_DESIGN.md 2.2): DE -> a pool entry's 32 pattern bytes at
@@ -518,8 +550,20 @@ hx_out:
 
 ; (h_step's entry at the overlay's last 3 bytes, RAMX_END - 3: an entry added to the table above would
 ; move every label after it, and the same-logic check names map 1's words in MAPRAM by them)
+        if V9K                  ; (jy5) q_dat's 60 bytes are code's here: none of F7j's rules runs (below)
+        ds qx_push-$, 0
+        else
         ds q_dat-$, 0
         ds qx_push-q_dat, 0     ; (F7j) map 4's queues' state (msx/ram.inc q_dat: zero at each map's start)
+        endif
+        if V9K
+x_qx_push:                      ; (jy5) none of F7j's rules in this edition: map 4's records queue and come as map 2's (the
+        ret                     ; crowd slots, the gate's places apart: msx/v9k/v9gate.asm v9g_full), in the arcade's order;
+        ds qx_turn-$, 0         ; nobody parked, no one street slot and one up high
+x_qx_turn:
+        ret
+        ds f10c-$, 0
+        else
 x_qx_push:                      ; (F7j; msx/enemies.asm's spawner, map 4) its push in FAR10 (msx/far10.asm x_q_push10),
         pop af                  ; then the next record
         ld a,q_push10&255
@@ -535,6 +579,7 @@ x_qx_turn:                      ; (F7j; msx/enemies.asm sp_turn, map 4's street 
 qxt1:
         pop af
         jp spt_rec
+        endif
         if (x_qx_push-qx_push) | (x_qx_turn-qx_turn)
         error "msx/ramx.asm: qx_push or qx_turn not at msx/equ.inc's"
         endif

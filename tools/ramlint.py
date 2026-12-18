@@ -66,7 +66,7 @@ SIZE = {
     "ch_pic": "1", "VQ_SET": "1",                   # (FIX25) a flag and a state (msx/crane.asm, msx/van.asm), not up to
                                                     #   the next name
     "XS_B1": "XS_NA*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
-    "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN",   # (jy5) map 4's explosions and $29's block
+    "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN", "J4_HIT": "2*NSHOTS",   # (jy5) map 4's explosions and $29's block
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
@@ -105,7 +105,7 @@ OWN_NAME = [
                                                    #   [play] meets the van scene's names too) and (m2h) their marks; (jy5)
                                                    #   map 4's too
     (r"H2_BLK", (2,), "play"),                     # (m2h) map 2's second slot H (msx/ram.inc: MAPRAM's free bytes there)
-    (r"EX4|AR_(BLK|BOX|LN|NC|CU)", (4,), "play"),  # (jy5) map 4's own bytes (msx/ram.inc EX4 on)
+    (r"EX4|AR_(BLK|BOX|LN|NC|CU)|J4_HIT", (4,), "play"),  # (jy5) map 4's own bytes (msx/ram.inc EX4 on)
     (r"h_rec2|tk_new", (2, 3, 4, 5, 6, 7), "play"),  # (jy2) the second pair's byte and her taker's first ticks: only map 2
                                                    #   sets them, but msx/ramx.asm x_h_step reads both on every map with a
                                                    #   pair: any other value there starts a second hostage (msx/far7.asm

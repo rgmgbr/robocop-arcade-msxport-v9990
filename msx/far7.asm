@@ -42,7 +42,15 @@ x_si_h2:                        ; (jy2; sprites_init on maps 3-7) h_rec2 to m3_p
 sih1:   ld (hl),a               ; map 4 its CAh at h_rec2 became a second hostage at a taker's second turn, and her
         inc hl                  ; block's bytes hung the game
         djnz sih1
-        jp si_xs9
+        ld a,(st_map)           ; (jy5) map 4: its crowd slots, map 2's (msx/ram.inc XS_N2T: the first run and PS_X; the
+        cp 4                    ; front's code lies there at a round's start), and its own bytes, EX4 to J4_END, zeroed;
+        jp nz,si_xs9            ; then the second run (si_xs's xs_clrb)
+        ld hl,EX4
+        ld bc,J4_END-EX4
+        call si_zero
+        ld hl,XS_B2
+        ld bc,XS_Z2
+        jp si_xs
         if m3_pp-h_rec2-6
         error "msx/far7.asm x_si_h2: h_rec2 to m3_pp not seven bytes in a row"
         endif
