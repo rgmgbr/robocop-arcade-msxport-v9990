@@ -327,7 +327,11 @@ bn_over:                        ; ($FFB235: main_loop's rating, stage_text 7, 8 
         call bn_idle
         endif
         ld hl,(bn_pce)
+        if V9K                  ; (bn2) the arcade's ($1A806): 100h or more its text 7 (Excellent!), 50h or more 8 (Not too
+        ld de,RTX_BONUS+2       ; bad), else 9 (Too bad); the MSX2 edition takes 9 and 7 the other way round (its build is
+        else                    ; left as released)
         ld de,RTX_BONUS+6
+        endif
         ld a,h
         or a
         jr nz,bov1
@@ -335,7 +339,11 @@ bn_over:                        ; ($FFB235: main_loop's rating, stage_text 7, 8 
         ld a,l
         cp 050h
         jr nc,bov1
+        if V9K
+        ld de,RTX_BONUS+6
+        else
         ld de,RTX_BONUS+2
+        endif
 bov1:
         ex de,hl
         call bn_type
