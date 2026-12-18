@@ -31,7 +31,7 @@ import mkv9map2 as M2  # noqa: E402
 V, BANK = C.V, C.BANK
 G4 = C.G4.with_name(C.G4.name + ".new")          # everything is written here; the folder takes its name once it is whole
 MT_AT = 0x1F80
-CUTS, FREE = (1088, 1600), (3, 3, 4)
+CUTS = B0.CUTS
 PAGE_CELLS = 127                                # own cells a page: 16 KB less its first 64 bytes
 # the store: rows of 16 keys in layer A's half (28-95, then 112-126) and B's (18-119). The keys of the street only, whose rows the
 # arena's patterns take, stand at A's end (rows 113-126) and B's start (18-25): 14 and 8, not plan 3.3's 8 and 14 (format.md)
@@ -90,9 +90,9 @@ def main():
     shutil.rmtree(G4, ignore_errors=True)
     G4.mkdir(parents=True)
     seeds = range(int(os.environ.get("JY3_SEEDS", "4")))
-    fit = B0.fit(CUTS, FREE, seeds)
+    fit = B0.fit(CUTS, seeds, kicks=int(os.environ.get("JY3_KICKS", "80")))
     L = LY.build(fit)
-    fb = np.load(C.M2F / "fit.npz")["banks"].astype(np.int64)
+    fb = S.sprite_banks()
     bank_of, penmap = S.maps(fit["pens"])
     car = CAR.build(fb, CAR.usage(penmap, bank_of, S.pal_row))
     bk = S.build(fit["pens"], car)
@@ -207,13 +207,26 @@ def main():
     low1 = M2.runs_of(h1, E1["V9_SW_LOW"], E1["V9_SW_CAR"])
     use = HD.usage(fit, bk.penmap, bk.bank_of, {16 * car["bank"] + int(e) for v in car["cells"].values() for e in np.unique(v) if e})
     lows = HD.low(use, G4, low1, fb, banks0)
+    # the blank: map 2's order of runs; bank 0 the scene's, with the top HUD group's part 1 at 14 and 15 (map 1's own pens: map 2 has
+    # them in bank 1 at 4 and 8), bank 1 the play's whole; MID puts bank 0's two back instead of bank 1's
     blank = M2.runs_of(h2, E2["V9_SW_BLANK"], E2["V9_SW_MID"])
-    for r in blank:                                                        # map 2's order of runs; bank 0 the scene's
-        if r[0] == 0:
-            r[2][:] = [list(map(int, banks0[0][r[1] + i])) for i in range(len(r[2]))]
+    top1 = M2.runs_of(h1, E1["V9_SW_BLANK"], E1["V9_SW_MID"])
+    top1 = [c for b, e, c in top1 if (b, e) == (1, 14)][0]
+    assert fit["tops"] == [14, 15] and (banks0[:, 14:16] == banks0[0, 14:16]).all() and len(top1) == 2, (fit["tops"], top1)
+    banksh = banks0.copy()                                                 # the scenes as the blank writes them
+    banksh[:, 14:16] = top1
+    for b, e, c in blank:
+        if b == 0:
+            c[:] = [list(map(int, banksh[0][e + i])) for i in range(len(c))]
+        if b == 1:
+            c[:] = [list(map(int, fb[1][e + i])) for i in range(len(c))]
     d = M2.run_bytes(blank)
     assert len(d) == E2["V9_SW_MID"] - E2["V9_SW_BLANK"]
     head[E2["V9_SW_BLANK"]:E2["V9_SW_MID"]] = d
+    mid = [r for r in M2.runs_of(h2, E2["V9_SW_MID"], E2["V9_SW_LOW"]) if r[0] == 2] + [(0, 14, [list(map(int, c)) for c in banks0[0, 14:16]])]
+    d, n = M2.run_bytes(mid), E2["V9_SW_LOW"] - E2["V9_SW_MID"]
+    assert len(d) <= n, ("MID", len(d), n)
+    head[E2["V9_SW_MID"]:E2["V9_SW_LOW"]] = d + bytes(n - len(d))
     import m2k3_low as M3
     d = M3.run_bytes(lows["A"]["runs"])
     head[E2["V9_SW_LOW"]:E2["V9_SW_LOW"] + M3.LOW_MAX] = d + bytes(M3.LOW_MAX - len(d))
@@ -229,7 +242,7 @@ def main():
     remaps = []
     for n, b0 in enumerate(banks0):
         maps = {b: [0] + [int(v) + 1 for v in M2.near(fb[b][1:], b0[1:])] for b in (2, 3)}
-        rgb = [int(v) for c in b0[1:] for v in c]
+        rgb = [int(v) for c in banksh[n][1:] for v in c]
         remaps.append(maps)
         scl += [f"        dw {(C.CX0,) + tuple(CUTS) + (C.CX1,) and ((C.CX0,) + tuple(CUTS) + (C.CX1,))[n]}", "        db 0",
                 "        db " + ",".join(map(str, maps[2])), "        db " + ",".join(map(str, maps[3])),
@@ -339,7 +352,7 @@ def main():
     js.update(keys={"all": nkey, "groups": dict(zip(("A", "A street", "B street", "B"), [[b, len(g), n] for b, g, n in zip(base, groups, cap)]))},
               records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks], types=sets,
               tiles={"front": len(L["tF"]), "back": len(L["tB"])}, flash_wrong_pct=gm_rep, low_slack={s: r["least_slack"] for s, r in lows.items()},
-              scenes={"cuts": CUTS, "free": FREE, "loss": {str(k): {a: list(b) if b else None for a, b in v.items()} for k, v in fit["report"].items()},
+              scenes={"cuts": CUTS, "entries_changed": fit["changes"], "loss": fit["report"],
                       "joined": str(fit["joined"])}, named={k: [at_of[k], len(named[k])] for k in at_of})
     (G4 / "v9game4.json").write_text(json.dumps(js, indent=1) + "\n")
     np.savez_compressed(G4 / "fit4.npz", banks=banks0, front=fit["front"], back=fit["back"], penmap=bk.penmap, bank_of=bk.bank_of,

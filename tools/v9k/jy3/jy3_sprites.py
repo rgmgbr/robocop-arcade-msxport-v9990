@@ -89,19 +89,49 @@ class Book:
         return self.ids[k]
 
 
+OWN1 = (4, 8)                                        # bank 1's entries that nothing of maps 1 and 2 shown here uses: map 2 has its
+#                                                     hostage's two there, and the top HUD group's (here in bank 0: jy3_bank0.py)
+OWN1_FOR = {(0x09, 11): 3, (0x0F, 11): 1.5, (0x29, 11): 1, (0x22, 11): 1, (0x12, 11): 0.5}      # (type, palette): its weight
+_fb = None
+
+
+def sprite_banks():
+    """The four banks as map 4 has them (0 left as map 2's: the scenes'): map 2's, with two colours of its own in bank 1 for the
+    men in palette 11 (the chainsaw man, the sniper, the arresting man, the vehicles' riders) and the slab."""
+    global _fb
+    if _fb is None:
+        b = np.load(C.M2F / "fit.npz")["banks"].astype(np.int64).copy()
+        cells, seen = J.cells(), observed()
+        w = np.zeros(16)
+        for (t, p), f in OWN1_FOR.items():
+            h = np.zeros(16)
+            for k, pcs in seen.items():
+                if k[0] == t and not k[5]:
+                    for c in pcs:
+                        if c[1] == p:
+                            h += np.bincount(cells[c[0] % len(cells)].ravel(), minlength=16)
+            h[0] = 0
+            w += f * h / h.sum()
+        i = np.nonzero(w)[0]
+        fixed = [e for e in range(1, 16) if e not in OWN1]
+        b[1][list(OWN1)] = V.fit_bank(J.Run("j4n").pal.astype(np.float64)[256 + 16 * 11 + i], w[i], 2, fixed5=b[1][fixed], restarts=20)[0]
+        _fb = b
+    return _fb
+
+
 def maps(pens):
-    """(the bank, the pens) of each sprite palette on map 4: map 2's (fit.npz), bank 0's for 1, 2 and 14, the rows 16-18."""
+    """(the bank, the pens) of each sprite palette on map 4: map 2's (fit.npz), bank 0's for 1, 2 and 14, the rows 16-18, palette 11's
+    with bank 1's two new colours."""
     s2 = np.load(C.M2F / "sprites2.npz", allow_pickle=True)
     bank_of = np.concatenate([s2["bank_of"].astype(np.int64), [0, 0, 1]])
     penmap = np.concatenate([s2["penmap"].astype(np.int64), np.zeros((3, 16), np.int64)])
     bank_of[[1, 2, 14]] = 0
     for p, m in ((1, ("vehicle", 1)), (2, ("vehicle", 2)), (14, ("press", 14)), (LIFT_PAL, ("lift", 1)), (ROLL_PAL, ("rollers", 2))):
         penmap[p] = pens[m]
-    fb = np.load(C.M2F / "fit.npz")["banks"].astype(np.int64)
+    fb = sprite_banks()
     pal = J.Run("j4n").pal.astype(np.int64)
     penmap[MAG_PAL, 1:] = V.nearest(pal[256 + 16 * 7 + 1:256 + 16 * 8], fb[1][1:]) + 1
-    used = sorted({int(penmap[MAG_PAL][p]) for c in (0x6A2, 0x6A3, 0x6A4) for p in np.unique(J.cells()[c]) if p})
-    assert not {4, 8} & set(used), ("the magnet on the HUD's entries of bank 1", used)
+    penmap[11, 1:] = V.nearest(pal[256 + 16 * 11 + 1:256 + 16 * 12], fb[1][1:]) + 1
     return bank_of, penmap
 
 
