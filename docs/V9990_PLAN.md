@@ -9479,3 +9479,108 @@ The change (FAR34, map 2 only; FAR30's vo_phase and vo_copy, map 1's, as they we
   ROM code); more of it in RAM would cut it again.
 
 **Not done:** the brown's step (the next one); real hardware; a test ROM.
+
+## M2BRW (2026-12-17): the street's darkest brown kept under map 2's shutters: built and measured, not fit (frames late); no test ROM
+
+Branch m2brw from main's 3db468c (clone W/m2brw, runs W/m2brw_runs; W = ~/msxports-work/v9k). The user's order
+(2026-12-17, "Faça"): M2BRN's option 2, its second step: M2BRN's way built on map 2's street path only (m2_pen's street
+case, layer B's scroll layer A's), the brown (pen 5, (3, 2, 0); MAME's (34, 17, 1)) kept in the open rows of every
+shutter frame, the closed rows pure black, the van's arena on its pen-10 cover as before, every frame on time with 1 ms
+to spare. The brief: build/archive/m2brw/BRIEF_m2brw.md; the report: build/archive/m2brw/m2brw.md, its sheets and
+measures beside it. Base: main's ROM as M2SHL left it (`make rom TAG=44`
+1f46d3de6223d480ee78eaa5f84bf73583f32f39cd99a405a610e6c5c8c4ffc2, D4 twin
+d7c8d4310c4aea9eb4c91080ee1392b16e5ddccd8a349f8f0c2e7c1911497d72). Course: M2DTH's DGO through
+tools/v9k/m2shl/shl_lane.tcl on lane b, each build in a fresh openMSX 22.0 (the FS-A1GT): round 2's opening at 146.59 s
+after map 1's clear, street deaths with closings at 151.38 and 159.82 s and openings at 152.66 and 161.12 s (b0g: the
+base, M2SHL's ROM). MAME's figures are M2BRN's. Tools: tools/v9k/m2brw/brwcmp.py (a build's shutter frames against the
+base's, dump for dump: closed rows, leaks, the brown's share of the open rows) and tools/v9k/m2brw/regscan.py (below).
+The way's code is kept on branch m2brw-try (b7), not for the fix list.
+
+The way (FAR34, map 2 only), as built:
+- Layer A: D's closed lines in pixel 0 (the backdrop's black, R#15 entry 0) instead of the pen; m2_kblk and m2_krst not
+  used, so entry 5 keeps the scene's brown.
+- Layer B: each view row's tiles copied into its own pattern row of E_shown (layer B's lines 768-991) and the row's names
+  pointed there (saved first at lines 736-763), so that a closed line is one LMMV 256 x 1 on E_shown and one on D, and an
+  opened line one LMMM 256 x 1 from E_src (lines 512-735, the same layout) and C's line into D as main's.
+- b4: M2BRN's layout (33 columns a row, tile 0 split by the fine x), rows made from both ends while the frame's time is
+  below 13 ms after its VI (e_ahead), else when a line needs them (e_must); E_src composed at a new life's m2_lopen and at
+  round 2's opening (under READY?'s black).
+- b5: each row's distinct tiles only (at most 32 slots a row; the names point at their slots), counted for every row in
+  the two frames before the rows (a row over 32: main's way); E_src made in the closing's second phase from the saved
+  names, the rest at its end (display off); a new life with the same view (scroll and the names' key) needs no copy: D
+  and E_shown are already clear (m2_dblk's fill skipped), the names point at E_shown again. b6: b5 without the count
+  (a measure only: a row over 32 would break it). b7: b5 with a bounded CE wait (e_cel) around round 2's opening's long
+  fills; its frames and times are b5's to the dump.
+- RAM: CELLBUF's last 10 bytes (3C76h-3C7Fh; VC_V+117 is main's last), LINECNT's 130 bytes (EBUF, DBUF, kept by
+  lc_keep/lc_back around a new life's shutters as main's and rebuilt by every picture), page 0's padding past nyregb
+  (17ABh-17B3h; v9ovf.asm checks it), M2SH_RAM as m2_walk shares it (98 bytes of RAM code at E_LAT = DBUF + 64).
+
+**Verified (V):**
+- **V [M2BRW] z80asm reads an 8-bit operand that begins with a register's letter and "_" as that register, and drops
+  the rest without a word** (a test file through Homebrew's z80asm, the Makefile's): `ld a,E_SH/256` is 7Bh (ld a,e),
+  `add a,E_SH/256` 83h, `cp E_SH/256` BBh, `ld b,E_SH/256` 43h, `ld a,H_X` 7Ch, `ld (hl),e_x & 255` 73h; right are
+  `ld a,EW_SH/256` (3Eh 03h), `ld a,+E_SH/256`, `ld a,(E_SH)`, `ld hl,E_SH`, `ld de,E_SH+1`, `jp nz,e_x`, `call e_x`,
+  `jr`, `djnz`. tools/v9k/m2brw/regscan.py finds such operands: over every msx/*.asm and msx/*.inc it found 17, all in
+  this step's code (renamed EW_*), none in main's. They had put b1-b3's tiles and clears at wrong lines (b3's READY?
+  showed layer B's own tiles, its names on patterns 0-863 and E_shown's power-on bytes): b1-b3's pictures do not count,
+  their loads do (the same commands at other places).
+- **V [M2BRW] the pictures (brwcmp.py against b0g):** every shutter frame's closed rows are black, with no pixel of the
+  play or of a sprite: every "leak" row is a row the base had closed a frame or more sooner (the later starts below;
+  b4g 3 and 16 rows, b7g 184 and 722 over its two street deaths), and the "early" rows are the openings' delay. The
+  brown's share of the open rows (b4g): round 2's opening 1.30-2.76 % (mean 1.67; MAME's 1.25-2.76 %), the first
+  death's closing 2.91-3.85 % (3.15) and opening 2.91-3.64 % (3.09), the second's 3.00-5.00 % (3.52) and 2.57-4.25 %
+  (3.46) (MAME's death, at another place of the street: 3.79-5.53 % and 3.88-5.18 %); the base's 0.000. b7g's groups:
+  the first death 2.57-6.45 % (3.55), the second 2.87-8.98 % (3.47). Two exceptions in the counts: READY?'s dump 0038
+  in b6g and b7g (below), and in b7g one dump of the game over's closing (170.001 s: 12 rows behind the base's, 9
+  ahead), whose closing is not m2_rows's (no probe hit there; 0.00 % brown in the base and the build alike).
+- **V [M2BRW] the loads (tools/v9k/m2brn/brnload.py; frame 16.688 ms; late = the frame's work passed the next VI,
+  caught up = two frames' rows in one):**
+
+  | Build | DGO 1st death closing | 2nd death closing | round 2 opening | 1st death opening | 2nd death opening |
+  |---|---|---|---|---|---|
+  | b0g (base) | 0 late; 4.01/8.74 ms | 0 late; 5.32/11.65 | 3.25/7.50 | 4.16/8.49 | 5.91/12.34 |
+  | b4g | 1 late, 1 caught up; 8.40/16.06, 2 over 15 ms | 3 late, 3 caught up; 6.47/13.59 | 4.07/8.90 | 5.51/12.48 | 1 late; 6.67/12.59 |
+  | b5g, b7g | 0 late, 1 caught up; 10.55/16.02, 3 over 15 | 2 late, 2 caught up; 10.09/15.81, 2 over 15 | 4.07/8.90 | 5.56/11.91 | 6.97/14.08 |
+  | b6g | 1 late, 2 caught up; 10.17/15.68, 1 over 15 | 3 late, 3 caught up; 11.89/14.80 | 4.07/8.90 | 5.55/12.75 | 6.75/14.17 |
+
+  (mean/max of the frames on time). The shutters' times (the probe's sites, s): the base's closings start (m2_rows) at
+  151.377 and 159.821 and the openings' $30 (m2_sh0) come at 152.630 and 161.098; b4: 151.393, 159.840, 152.703,
+  161.170 (E_src composed at m2_lopen: +72 ms); b5 and b7: 151.420, 159.914 (the rows' count in the two frames before
+  them: +43 and +93 ms), 152.666, 161.201; b6: 151.396, 159.818, 152.649, 161.118. Round 2's opening runs at the base's
+  time in every build (m2ph1 146.588 s, m2_sh0 146.555): READY?'s 73 frames hold its copy.
+- **V [M2BRW] where the time goes (b4g and b5g, per frame: the commands before and after the sprites' walk):** at the
+  second death's closing the walk issues 34-53 commands a frame from frame 6, the copy runs at its 13 ms cap from frame
+  1, and from frame 12 a row the frame's lines need is not made: e_must makes it first (33-69 commands before the walk)
+  every other frame, and those frames end 16.8-36.8 ms after their VI.
+- **V [M2BRW] openMSX's costs (this step's probes):** LMMM 8 x 8 in the display 0.215 ms (in FAR34 or in RAM alike: the
+  V9990's model, not the R800, sets it), LMMM 256 x 1 0.73 ms in the display and 0.15 ms in a blank, LMMV 256 x 1 0.38
+  and 0.10 ms. A row's names read (66 port reads) and its distinct tiles counted cost 1.3-1.6 ms of R800 time (b5's
+  count of 27 rows took 43 ms over its two frames).
+- **V [M2BRW] the view's tiles (DGO's dumps, tools on W/m2brw_runs/src):** the window's 27 rows of 33 columns show
+  323-484 distinct tiles a view (at most 30 in a row), 547-813 runs of equal names.
+- **V [M2BRW] READY?'s dump 0038 (145.453 s) in b6g and b7g:** its VRAM (taken at the VI) holds D's lines 0-139 clear,
+  line 140 half, lines 150-211 still in the pen (e_rop's 212-line LMMV of D under way; dump 0037 had it at line 50,
+  dump 0039 has D clear), and its palette log writes entry 5 back to the brown (m2_krst, e_rop's) 8.60 ms after the VI
+  in b6g and 8.74 ms in b7g: b7's e_cel (fl_ce up to 8 times) moved it by 0.14 ms, so both waits ended when CE read
+  clear, not at fl_ce's 65,536-poll limit. brwcmp.py's render (that VRAM with the palette's writes by line) shows lines
+  140-211 brown (72 "leak" rows, 83 % brown). b4g (its e_rop slower) writes the entry at 145.517 s, D clear by then.
+
+**Inferred (I):**
+- **I [M2BRW] why no arrangement fits:** a closing's lines enter a new view row about once a frame on each side from its
+  8th frame, so the copy needs about a row a frame then; at a 13 ms cap a heavy closing (DGO's second death, its sprites'
+  walk) leaves less than that, rows are forced and frames go late, whatever the copy's layout: the distinct tiles halve
+  the copies, but the CPU's per-row work (names read and counted) takes back most of it. A cap below 13 ms (the 1 ms
+  margin) leaves still less.
+- **I [M2BRW] what would fit:** layer B's copy made before the closing starts, while RoboCop falls (the camera still),
+  so that the closing's frames only clear lines (+0.4 ms a frame as M2BRN measured) and E_src is the same copy; or a
+  chip faster than openMSX's model in the display (the datasheet gives no command speeds). Round 2's opening alone fits
+  now (b4g-b7g: on time, the brown as MAME's).
+- **I [M2BRW] READY?'s dump 0038 is the render's model, not a frame's picture:** CE clear means the fill had ended when
+  m2_krst wrote the entry (8.6 ms after the VI), so no line of D was left in the pen to show in the brown; the render
+  takes the whole frame's VRAM at the VI, before the fill's last 72 lines. Not proven: a read of D at
+  m2_krst (a breakpoint) or m2_krst moved after READY?'s 73 frames would settle it.
+- **I [M2BRW]** the R800's turbo R timing and openMSX's V9990 command speeds are no proof of the real machine: the
+  loads above are openMSX's.
+
+**Not done:** nothing for the fix list (the frames late); the six courses, map 1's lane, DST and DVN on the way's builds
+(no candidate); the game over's closing (not m2_rows's); real hardware.
