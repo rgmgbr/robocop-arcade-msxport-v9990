@@ -26,9 +26,11 @@ Marks: **V** verified, **I** inferred.
 
 - **The picture** (arcade lines): HI on 8-15, 1UP on 16-23, the range with its green scope frame on 24-215, TIME on 216-223,
   TARGET and POWER on 224-231.
-- **The order, front to back:** the text layer (the scope frame, the HITS box, every text), the crosshair's two lines and
-  the lock box, the gun and the targets, the range. The vertical line runs inside the range only and shows over the gun.
-  The gun and the targets stop at the frame's lower line.
+- **The order, front to back** (bn1, MAME's buffer and every frame of five rounds): the text layer (the scope frame, HITS and
+  its digits, every text), the crosshair's two lines and the lock box (one colour), the gun, the targets and the bursts from the
+  last slot down to slot 0, the range. The HITS box itself is in the range (the tile layer), behind everything: only its label
+  and digits are text. The vertical line runs inside the range only. The gun and the targets end at the frame's lower line by
+  their own cells and places: nothing clips them. The lock box's large sizes go past the range, over the black lines.
 - **The range's colours** (5 bits a channel, the text layer's with them): 24; lines 24-152 hold 16, lines 153-215 hold 12.
 - **The objects:** every pose is at most 2 sprites of 16 px wide; the gun is 2, and 4 while it fires; 76 cells, 118 with both
   facings. Colours: 49 (the carts 23, the plates 13, the window figures 10, the gun 12, firing 14, the burst 10), and
@@ -37,18 +39,20 @@ Marks: **V** verified, **I** inferred.
 ## 3. The design
 
 - **P1 as everywhere**, both scrolls 0, 60 pictures a second, every change in the vertical blank.
-- **Layer A is the arcade's text layer**, in front of everything: the scope frame, the HITS box and its digits, the labels,
-  the score, TIME, TARGET, POWER, every text. Rows 0, 25 and 26 are opaque black under their texts, so nothing shows there
-  from behind (the arcade's clip of the gun and of the carts that leave at the bottom).
+- **Layer A is the arcade's text layer**, in front of everything: the scope frame, HITS and its digits, the labels, the score,
+  TIME, TARGET, POWER, every text. Its other cells are empty, rows 0, 25 and 26 too (bn1: the arcade has no clip there; the
+  range is empty on those rows, so they are black).
 - **The crosshair's horizontal line is in layer A too,** as cells: 8 patterns (the line on row 0 to 7 of an empty cell),
-  and for a cell that holds part of the frame or of the HITS box the same cell with the line behind its pixels, so the
+  and for a cell that holds part of the frame, HITS' label or its digits the same cell with the line behind its pixels, so the
   order is the arcade's everywhere. A move rewrites the old row's and the new row's names (64 bytes each).
 - **The vertical line is 12 sprites** in a column, one on each line; the lock box is sprites around it.
 - **The targets, the gun and the burst are sprites** behind layer A, in the arcade's order after the line and the box.
 - **Layer B is the range,** still.
-- **The colours:** layer B takes its bank by lines, one change of R#13 (or of entries not shown) by the line interrupt on
-  lines where both banks give the same picture, so its exact moment does not matter. The targets and the gun come first:
-  exact where they fit; where a bank is short, the nearest colour, the differences measured (CIELAB) and reported.
+- **The colours** (bn1): two changes a picture by the line interrupt, on lines where both settings give the same picture. The
+  first, from our line 136: the range's bank (R#13, lines 136-142), the range's lower colours and the gun's; the second, on lines
+  192-199: the bottom texts' colours over the burst's. The gun, the burst, the crosshair, the lock's greens, the range and every
+  text are exact. The targets have 23 colours and black: bank 3 holds black and 14 of them, bank 2 nine more entries for the
+  plates and the window figures above line 114; the others go to the nearest one (listed in build/archive/bn1/bn1.md).
 - **At most 16 sprites on every line,** measured over the round's rules, not one course: nothing left out, no flicker.
 - **The layout is the MSX2 edition's** (approved, frozen): arcade lines 24-215 on our 8-199; HI and 1UP on our lines 0-7;
   TARGET, POWER and TIME on our 200-207; 208-211 black. Inside it every object at the arcade's place (the MSX2 edition's
@@ -62,17 +66,15 @@ Marks: **V** verified, **I** inferred.
 tools/v9k/bn1/mkv9bonus.py writes build/v9k/bonus/: the raw parts, the packed blob and v9bonus.inc (its equates and
 tables). Every number in the parts is local (0 up); the loader adds the bases it chooses.
 
-| Part | Content |
-|---|---|
-| BNB | layer B's patterns, 32 B each, in rows of 32 (1,024 B a row, in VRAM order), number 0 empty |
-| BNBN | layer B's names, 27 rows of 32 words |
-| BNA | layer A's patterns the same way: 0 empty, 1 opaque black, 2-9 the line on row 0-7, the static screen's cells, their versions with the line behind, the glyphs and the big digits |
-| BNAN | layer A's static names for the shooting, 27 rows of 32 words |
-| BNAL | for each static cell: the first of its 8 versions with the line, or FFFFh (opaque: it stays) |
-| BNS | the sprites' patterns, 128 B each, in rows of 16 (2,048 B a row, in VRAM order) |
-| tables | the poses: for each pid (the box table's: family base + 2 x frame + facing) and for each again locked, a count and its pieces (dy, dx, pattern, bank); the lock box by size; the gun's two frames; the vertical line |
-| palettes | the 64 entries for each state, the line and the value of the change in the picture, the entries that cycle |
-| texts | each text as row, column and glyphs; where each live digit goes |
+As built (bn1, 2026-12-18; build/v9k/bonus/v9bonus.inc documents every byte):
+
+| Part | Content | Place |
+|---|---|---|
+| B | layer B's patterns, 32 B each, in rows of 32 (1,024 B a row, in VRAM order), number 0 empty: 151 | V9B1 (S2's tail), ZX0 |
+| A | layer A's patterns the same way: 0 empty, 1 black, 2-9 the line on row 0-7, the static screen's cells, their versions with the line, the characters, from 256 on the big digits (HITS', the percent's, HITS' with the line): 456 | V9B1, ZX0 |
+| S | the sprites' patterns, 128 B each, in rows of 16 (2,048 B a row, in VRAM order): 161, the poses cut again to their own pixels | V9B2 and V9B3 (S7's and S6's tails), ZX0 |
+| names B | layer B's names, 27 rows of 32 words | V9B3, raw |
+| tables | layer A's static names and their first versions with the line (27 x 32 bytes each); the poses by pid and again locked (16 B each: 1-4 pieces of dy, dx, pattern, attribute); the gun's two frames; the lock box by frame; the hit boxes; the two palettes; the changes' colours; the cycle's; the texts | V9BT (S4's tail), raw, 5,207 B |
 
 The ROM has room in the tails of the banks (docs/ROM_BUDGET.md: the spawn banks S2-S7 hold about 1.4 KB each, the effects'
 banks end at 1800h). Bank 255 stays empty.
