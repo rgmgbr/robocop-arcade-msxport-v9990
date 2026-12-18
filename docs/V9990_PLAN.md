@@ -9637,11 +9637,13 @@ record's first camera stamp, and a look puts it back on the record's queue entry
   2082); no record of MAME's never made there (78 of 78 taken or made, the port's 62 made). QUI and QUS never made 58,
   61, 62, 63, 68 and 69 by the course's end (main's 57, 58, 61, 62, 63, 68 and 69).
 - **V [M2APT] lines over 16** (tools/v9k/m2tg/m2tg_over.py): main 0 on the nine courses. The fix: CLR, CLK, KRGF, DST
-  and DGO 0; CLS 3 pictures (ticks 3134-3139, worst 19 on lines 58-66: 9 enemy bullets, RoboCop jumping and his shots, a
-  $09 and a $1D of the van's fight), DVN 3 (3132-3138, 17 on lines 57-66: the same mix), QUI and QUS 1 (tick 1006, 17 on
-  lines 172-184: three $2B walkers, the bike's 5 entries, a $01, 2 more). The control: CLS 1 (tick 3133, 17: 9 bullets, his
-  shots, RoboCop, the $09 and the $1D), its other five courses 0 (DST, DVN and DGO not run on it). Main at the same
-  moment of the van's fight is at the limit: 16 a line in 7 pictures of DVN (ticks 3147-3156) and 10 of DST (3162-3175).
+  and DGO 0; CLS 3 pictures (ticks 3134-3139, worst 19 on lines 58-66: 9 enemy bullets, RoboCop jumping and his shots,
+  the two gunmen up high, $09 and $1D, in the van's fight; the limit takes 70, 31 and 31 pixels of the window gunman's
+  legs, x 29-47, y 59-66: run pls, tools/v9k/m2van/m2van_lostpix.py), DVN 3 (3132-3138, 17 on lines 57-66: the same
+  mix), QUI and QUS 1 (tick 1006, 17 on lines 172-184: three $2B walkers, the bike's 5 entries, a $01, 2 more). The
+  control: CLS 1 (tick 3133, 17: 9 bullets, his shots, RoboCop, the two gunmen), its other five courses 0 (DST, DVN and
+  DGO not run on it). Main at the same moment of the van's fight is at the limit: 16 a line in 7 pictures of DVN (ticks
+  3147-3156) and 10 of DST (3162-3175).
 - **V [M2APT] map 1:** lane_m1.tcl's five courses on the fix against main's run W/m2gar_runs/f_m1 (main's ROM): TLC's,
   I's and IS's logs byte-equal; KRGF's and TLE's equal through map 1 and into map 2, to 145.574 s and 149.144 s (map 2
   from 141.872 and 146.263 s). Coverage: vb_apt from map 2's first tick (141.8832 and 146.2741 s), g2_cy from 146.28 and
