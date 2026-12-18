@@ -57,6 +57,7 @@ Marks: **V** verified, **I** inferred.
   text are exact. The targets have 23 colours and black: bank 3 holds black and 14 of them, bank 2 nine more entries for the
   plates and the window figures above line 114; the others go to the nearest one (listed in build/archive/bn1/bn1.md).
 - **At most 16 sprites on every line,** measured over the round's rules, not one course: nothing left out, no flicker.
+  As built: 15 at most whatever a player does (docs/V9990_PLAN.md, BN1).
 - **The layout is the MSX2 edition's** (approved, frozen): arcade lines 24-215 on our 8-199; HI and 1UP on our lines 0-7;
   TARGET, POWER and TIME on our 200-207; 208-211 black. Inside it every object at the arcade's place (the MSX2 edition's
   carts, plates and crosshair sit 8 lines low; here they do not).
@@ -75,9 +76,9 @@ As built (bn1, 2026-12-18; build/v9k/bonus/v9bonus.inc documents every byte):
 |---|---|---|
 | B | layer B's patterns, 32 B each, in rows of 32 (1,024 B a row, in VRAM order), number 0 empty: 151 | V9B1 (S2's tail), ZX0 |
 | A | layer A's patterns the same way: 0 empty, 1 black, 2-9 the line on row 0-7, the static screen's cells, their versions with the line, the characters, from 256 on the big digits (HITS', the percent's, HITS' with the line): 456 | V9B1, ZX0 |
-| S | the sprites' patterns, 128 B each, in rows of 16 (2,048 B a row, in VRAM order): 161, the poses cut again to their own pixels | V9B2 and V9B3 (S7's and S6's tails), ZX0 |
+| S | the sprites' patterns, 128 B each, in rows of 16 (2,048 B a row, in VRAM order): 174, the poses cut again to their own pixels | V9B2 and V9B3 (S7's and S6's tails), ZX0 |
 | names B | layer B's names, 27 rows of 32 words | V9B3, raw |
-| tables | layer A's static names and their first versions with the line (27 x 32 bytes each); the poses by pid and again locked (16 B each: 1-4 pieces of dy, dx, pattern, attribute); the gun's two frames; the lock box by frame; the hit boxes; the two palettes; the changes' colours; the cycle's; the texts | V9BT (S4's tail), raw, 5,207 B |
+| tables | layer A's static names and their first versions with the line (27 x 32 bytes each); the poses by pid and again locked (16 B each: 1-4 pieces of dy, dx, pattern, attribute); the gun's two frames; the lock box by frame (its sprites, its edges in layer A); the hit boxes; the two palettes; the changes' colours; the cycle's; the texts | V9BT (S4's tail), raw, 5,154 B |
 
 The ROM has room in the tails of the banks (docs/ROM_BUDGET.md: the spawn banks S2-S7 hold about 1.4 KB each, the effects'
 banks end at 1800h). Bank 255 stays empty.
