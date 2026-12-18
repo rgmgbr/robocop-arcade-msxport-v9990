@@ -1231,8 +1231,9 @@ port use Easy). The port's side: docs/FULL_PORT_PLAN.md, section 8.
   its y at least the camera's), bit 1 makes it touch him (obj_step5), bit 2 gives it gravity and the
   ground probes (obj_after). +$29 is "drawn": obj_draw and obj_draw_at draw nothing while it is 0 (a
   $01 waiting on its first action $FF has it clear).
-- The tables by type (data read): `touch_loss` $599C (his loss at its touch), $4D24 (1: it dies of
-  its own touch), `touch_bounce` $585A (< 0 it bounces off at $58B6, else he is knocked back),
+- The tables by type (data read): `touch_loss` $599C (his loss at its touch), $4D24 (1: its own touch
+  costs it 1; $09 is skipped by the code), `punch_ok` $4CF6 (1: his fist reaches it),
+  `touch_bounce` $585A (< 0 it bounces off at $58B6, > 0 he is knocked back, 0 both),
   `knock_dist` $596E, `sound_class` $4C90 (1 the death cry $48, 2 his shots on it sound $1D),
   `thug_class` $55D6 (1 the spawn voice, the punch's $3F), $4CC8 (0 for $14, $23, $24, $28 and $29:
   they stop his shots and never take damage), `armour_table` $4B74 (below), `death_scripts` $4FB8 (by
@@ -1243,8 +1244,11 @@ port use Easy). The port's side: docs/FULL_PORT_PLAN.md, section 8.
   256; $25, $27, $28, $2A, $2C, $2D 3,840 (never removed in practice).
 - **Armour** (`obj_step3` $4B36-$4B4C, REA, with the data at $4B74): types $11, $12, $13, $17, $18,
   $1A, $20 and $21 take damage from weapon 3 only among the shots; a weapon 0 or 1 shot is spent on
-  them. His punch damages them, 4 a punch (MAME: map 3's clamp 28 to 0, map 2's bar 8 to 4 to 0), all
-  but the slab $12 (JY1: its own entry below). The damage by weapon (`weapon_damage` $4B70): 1, 1, 4, 12.
+  them. Of these his punch reaches $11, $12 and $13 alone (`punch_ok` $4CF6, read by obj_step4 only;
+  corrected 2026-12-18, JY1): the bar and the clamp lose 4 a punch (MAME: map 3's clamp 28 to 0, map 2's
+  bar 8 to 4 to 0), the slab hops away (its own entry below). $17, $18, $1A, $20 and $21 never feel his
+  fist, and his attack shoots beside them (MAME j4f: 3 punches with the magnet's box in his fist's and 5
+  with the press's, never their +$31 bit 0, energy 1). The damage by weapon (`weapon_damage` $4B70): 1, 1, 4, 12.
   The shots of weapons 2 and 3 are not spent: each hits an object once (+$2A keeps the shot's index).
 - **One facing in the arcade.** Every type's frames are stored once; +$14 mirrors a whole frame
   against each piece's own flip bit (obj_draw, obj_draw_at). Each left picture is the exact mirror of
@@ -1589,8 +1593,9 @@ spawned just before her, under one trigger (obj_spawn, REA).
   - its shots (obj_muzzle by frame: (0, -8) down, (18, -15) diagonal, (20, -29) across; speed 22):
     projectile type 2, sound $10;
   - energy 2, 500 points; killed, the script $5098 (one explosion, then gone; no hop) and the cry $48;
-    its touch: RoboCop -1, it dies of it, no knock-back; the thugs' boxes ($D3E8, $CD84). Its y
-    changes only in v2's swoop and climb;
+    its touch: RoboCop -1, itself -1 of its 2, so it dies of its second (corrected 2026-12-18, JY1:
+    MAME j4h 1363 and 1455, j4d2 736 and 761); his punch kills it (j4h 1412); no knock-back; the thugs'
+    boxes ($D3E8, $CD84). Its y changes only in v2's swoop and climb;
   - pictures (`obj_draw_armed`, its gun record kind 2): 3 frames, 30-36 x 48 (887, 923, 804 px),
     palettes 10 and 12, 9-11 colours on a 16-px line;
   - MAME (map 4): the three fly in at the view's top (y 575, display lines 15-63), keep a formation,
@@ -1672,8 +1677,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
     cycle: down at 2.5 px a tick to y + 80 (32 ticks), up at 1 px a tick (80 ticks), then a wait by
     variant ($913A: v1 15, 30, 30, 75 in turn; v2 15, 30, 15, 75); +$27 2; no sound;
   - a ground: ground_probe's object boxes give $381 on its top ((0, -4, 40, 4)): RoboCop stands and
-    rides on it. Its underside's touch box ((0, -2, 24, 2)) costs him 128, his death. Armoured; 2,000
-    points; killed, four explosions;
+    rides on it. Its underside's touch box ((0, -2, 24, 2)) costs him 128, his death. Armoured, out of
+    his punch's reach ("Armour" above): weapon 3 alone kills it, for 2,000 points, with four explosions;
   - draw_1a: its frame (80 x 119: two rods of one repeated 8-px cell row with caps, the platform 80 x
     16 at the bottom; palette 14), then the fixed gantry (`press_gantry` $3A0FC[0]: two posts and a
     top beam, 80 x 112) at (+$38, +$3A) through obj_draw_at;
@@ -1690,7 +1695,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
     within camera - 32 to camera + 288, $930A), then up at 8 px a tick (+$27 1) to its top, and again:
     about 41 ticks a cycle (MAME: 523 to 707 and back). `obj_20` ($91F4) is the same with a 3 px a
     tick climb and no sound (not in maps 3-4);
-  - armoured, energy 1; touch box (0, -4, 8, 4) at its bottom's middle: RoboCop -20, knock-back 32;
+  - armoured, energy 1, out of his punch's reach ("Armour" above): weapon 3 alone kills it; touch box
+    (0, -4, 8, 4) at its bottom's middle: RoboCop -20, knock-back 32;
     killed, one explosion (death script $50FE: F2,1 FF) and **1,000 points** (F7t1e, REA: score code $21 + $30,
     $1DBA + 4 x $51 = $1EFE: 00001000h; 500 was wrong); its hit box is the same ($D334 -> $D11C -> $D120), weapon 0
     and 1 shots spent on it with $1D (sound class $4C90 + $21 = 2);
@@ -1804,7 +1810,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
     3-5 with its grabs on, RoboCop within 2 px of x -+ 48 stops it and the claws grab (+$19 2).
     `v22_group` ($B1EC): the riders, claws and arm follow it. Its death ($B2F6): its riders killed,
     its claws destroyed ($4BC8), its arm idled, the turn passed; $B5D8 removes the arm. Box: the
-    driver's window only ((-8, -76, 8, 20)); touch boxes (16, -16, 48, 16) and (24, -48, 40, 16).
+    driver's window only ((-8, -76, 8, 20)); touch boxes (16, -16, 48, 16) and (24, -48, 40, 16): he
+    loses 4 and is thrown back 32, the vehicle loses 1 ($4D24; JY1, MAME j4n 2427, j4b 1981, j4s 3220).
     2,000 points;
   - `obj_23` ($AD50): down at 4.0 to the vehicle's y - 40 (grabs off) or to RoboCop's y - 48 (he is
     caught within 4 px of its x), then up at 2.0 to the vehicle's y - 88; $AEA4 gives its claws its

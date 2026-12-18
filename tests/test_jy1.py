@@ -2,7 +2,8 @@
 needs MAME's runs: tools/v9k/jy1/). With a build tree (BUILD, else build/): arcade/maincpu.bin; skipped without it.
 
 - the conveyor: its ground cells $8C, and the steps RoboCop takes on the belts' cells ($18374 by a cell's low nibble);
-- the sniper's fireball has no cell that weapon 3's shot has not, so one set of cells serves both.
+- the sniper's fireball has no cell that weapon 3's shot has not, so one set of cells serves both;
+- by type: what his punch reaches ($4CF6: not a press, not a magnet) and what its own touch costs an enemy ($4D24).
 Each check is also given a program with one byte changed, and must notice."""
 import os
 import struct
@@ -19,6 +20,8 @@ RIGHT, LEFT = 0x8C, 0x8D
 STEPS = 0x18374
 FIREBALL = 0x3897A                              # longs: across twice, the slopes, down; each six frames
 WEAPON3 = 0x1590E                               # longs by direction 0-15; each six frames
+PUNCH_OK, OWN_LOSS = 0x4CF6, 0x4D24             # bytes by type
+TROOPER, SLAB, PRESS, MAGNET, VEHICLE = 0x08, 0x12, 0x1A, 0x21, 0x22
 
 
 def belts(prog, stage):
@@ -87,6 +90,14 @@ class ArcadeFacts(unittest.TestCase):
         at = long(self.prog, long(self.prog, FIREBALL))
         struct.pack_into(">H", self.prog, at + 4, 0x0001)
         self.assertEqual(fireball_cells(self.prog) - weapon3_cells(self.prog), {1})
+
+    def test_his_punch_and_their_touch(self):
+        reach = lambda: {t for t in (TROOPER, SLAB, PRESS, MAGNET) if self.prog[PUNCH_OK + t]}  # noqa: E731
+        self.assertEqual(reach(), {TROOPER, SLAB})
+        self.assertEqual({t: self.prog[OWN_LOSS + t] for t in (TROOPER, SLAB, PRESS, MAGNET, VEHICLE)},
+                         {TROOPER: 1, SLAB: 0, PRESS: 0, MAGNET: 0, VEHICLE: 1})
+        self.prog[PUNCH_OK + PRESS] = 1
+        self.assertEqual(reach(), {TROOPER, SLAB, PRESS})
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@
 --   crowd    as quiet to the boss and 300 ticks there; then both vehicles' energy poked to 1 and each destroyed by a
 --            jump's shots, nobody else aimed at: the map's end with whoever is still alive
 --   slab     the first junk slab ($12) woken and met on the deck: his punch whenever it is within his fist
+--   fist     his punch at the first magnet ($21) and at the first press ($1A), their hit boxes within his fist's
 --   rifle    the sniper shot soon, his rifle taken, and a shot of weapon 3 left to its end in each of the five aims
 --   die_street, die_high, die_press, die_boss, die_time
 --            the pilot keeps his energy (MAMEWALK's energy poke off) to the place, then leaves him 1 point (die_time:
@@ -311,6 +312,44 @@ function LEG.slab(x, n) local awake, there, close_t = false, false, nil return f
   end
   return "-"
 end end
+-- his punch at the thing of type typ: he stands at x, faces it, and punches whenever its hit box ((0, oy), half w x h)
+-- is within his fist's ((19, -45), half 11 x 12: $C91A). The game sets $FFB3C6 bit 2 while an enemy its punch can reach
+-- is within his fist, and only then his attack punches: counted, then set here for the press. n ticks, then what came
+function LEG.fist(typ, x, n, oy, w, h) local there, near, set, over, punches, hit = false, 0, 0, 0, 0, 0 return function(s, t, mem)
+  local o
+  for _, q in ipairs(s.objs) do if q.type == typ and (not o or math.abs(q.x - s.x) < math.abs(o.x - s.x)) then o = q end end
+  if s.tick - leg_t > n then
+    note("type %02x: within his fist %d ticks with no punch on, $FFB3C6 bit 2 set by the game in %d; %d punches, %d ticks of "
+      .. "a punch on it, +$31 bit 0 set in %d; its energy %s", typ, near, set, punches, over, hit,
+      o and o.energy .. ", dying " .. o.dying or "gone")
+    return nil
+  end
+  if s.state ~= 0 then return "-" end
+  if not o then return go_to(s, t, x) or "-" end
+  if not there and math.abs(s.x - x) > 6 then return s.x < x and "R" or "L" end
+  there = true
+  if (s.aim < 4) ~= (o.x > s.x) then return o.x > s.x and "R" or "L" end
+  local fx, fy = s.x + (s.aim < 4 and 19 or -19), s.y - 45
+  local within = math.abs(o.x - fx) < w + 11 and math.abs(o.y + oy - fy) < h + 12
+  if (s.flags & 2) ~= 0 then
+    if within then
+      over = over + 1
+      if (mem:read_u8(o.base + 0x31) & 1) ~= 0 then hit = hit + 1 end
+    end
+    return "-"
+  end
+  if within then
+    near = near + 1
+    if (s.hits & 4) ~= 0 then set = set + 1 end
+    if (s.joy & 0x10) == 0 and near > 1 then
+      punches = punches + 1
+      note("a punch at tick %d, type %02x (%d, %d), his fist (%d, %d), he (%d, %d)", s.tick, typ, o.x, o.y, fx, fy, s.x, s.y)
+      mem:write_u8(0xffb3c6, s.hits | 4)
+      return "A"
+    end
+  end
+  return "-"
+end end
 -- a death: the place reached, the energy left at 1 (or what = "time": the clock at 0:01), then he stands
 local keep = mode:find("^die") ~= nil
 local ENERGY, CLOCK = 0xffb242, 0xff8fb6
@@ -351,6 +390,9 @@ local WALKS = {
     LEG.to_boss("shoot"), LEG.held(1930, tonumber(os.getenv("MAMEWALK_M4HOLD") or "150"), 1200), LEG.held(1870, 20, 1500),
     LEG.fight({2, 1})} end,
   slab = function() return {LEG.to(538, "punch"), LEG.slab(526, 330), LEG.finish()} end,
+  fist = function() return {
+    LEG.to(463, "punch"), LEG.fist(0x21, 463, 140, -4, 8, 4), LEG.to(764, "shoot"), LEG.fist(0x1a, 764, 260, -8, 24, 8),
+    LEG.finish()} end,
   rifle = function() return {
     LEG.to(1032, "shoot"), LEG.duck(1, 500), LEG.hunt(0x0f, 600), LEG.take(300),
     LEG.aims({"U", "R", "UR", "L", "UL", "DL"}, 28), LEG.finish()} end,

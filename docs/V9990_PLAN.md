@@ -10372,22 +10372,24 @@ report, the checksums and the picture sheets: build/archive/bnt54/.
 
 Map 4's first step (docs/V9990_MAP4_PLAN.md): the arcade's round 4 in MAME, for the steps that convert its pictures and draw it here, and the
 rules of msx/ compared with it. The reports, the sheets and every script's printed result: build/archive/jy1/ (arcade.md, rules.md,
-sheets/, out/). The captures: W/jy1_runs/mame, 274 MB. The port was not run: what it does is read in the code (main's ea284cb9).
+sheets/, out/). The captures: W/jy1_runs/mame, 277 MB. The port was not run: what it does is read in the code (main's ea284cb9).
 
 - **tools/mamewalk_map4.lua, tools/v9k/map4.mk:** the pilot and its runs, `make -f Makefile -f tools/v9k/map4.mk v9cap4 v9cap4q v9cap4x
   V9M4OUT=<folder>`:
   - j4n the clear walk with the arrest, j4q every enemy alive, j4h the high way, j4s the sniper and weapon 3, j4c held by the claws, j4b the
-    other boss order, j4x the end with the others alive, j4p a slab punched on the conveyor, j4w weapon 3's five aims;
+    other boss order, j4x the end with the others alive, j4p a slab punched on the conveyor, j4w weapon 3's five aims, j4f his punch at a
+    magnet and at a press;
   - j4d1-j4d5 the deaths, j4go a game over, j4o the opening, j4r the bonus round into round 4, j4e round 4 into round 5.
 - **tools/v9k/jy1/:** the measures. jycom.py reads a run and jyproof.py proves it; one script a question: jymap, jydepth, jyobjs, jycells,
-  jycolours, jybanks, jylines, jyblines, jypress, jyboss, jybelt, jytimes, jysound, jyscreens, jysheets. jyext.lua records the screens'
+  jycolours, jybanks, jylines, jyblines, jypress, jyboss, jybelt, jyhits, jytimes, jysound, jyscreens, jysheets. jyext.lua records the screens'
   changes frame by frame, passkeys.py replays a run's keys.
-- **tests/test_jy1.py:** the belts' cells and steps, and the sniper's fireball made of weapon 3's cells, from the program's data alone (with a
-  build tree); a byte changed is noticed. The Python tests: 226 OK, 23 skipped for want of a full build in this clone.
+- **tests/test_jy1.py:** the belts' cells and steps, the sniper's fireball made of weapon 3's cells, and what his punch reaches and a touch
+  costs by type, from the program's data alone (with a build tree); a byte changed is noticed. The Python tests: 227 OK (23 skipped for want
+  of a full build in this clone).
 
 **Verified (V):**
-- **V [JY1] the proof:** both layers, the sprite lists and the text drawn by our scripts give MAME's picture back in every pixel of 1,681 of
-  1,886 snapshots over fifteen runs. The others are the black first tick or a HUD character caught while it changed. All 62 spawn records are
+- **V [JY1] the proof:** both layers, the sprite lists and the text drawn by our scripts give MAME's picture back in every pixel of 1,712 of
+  1,920 snapshots over sixteen runs. The others are the black first tick or a HUD character caught while it changed. All 62 spawn records are
   taken.
 - **V [JY1] the layers:** a front and a back that moves a quarter of it, in x and y, and every sprite in front of both. No cell and no palette
   entry changes in play. The one write is the arrest's talk box (224 x 112, the window's lines 0-107). 561 front and 217 back patterns of 8 x 8:
@@ -10416,6 +10418,12 @@ sheets/, out/). The captures: W/jy1_runs/mame, 274 MB. The port was not run: wha
 - **V [JY1] two rules were never ported** (docs/ARCADE_ANALYSIS.md, "The belts" and $12):
   - the conveyor (ground cell $8C) carries RoboCop 1 px a tick to the right and the enemies 2; here it is a floor. Map 5 has one too;
   - his punch knocks a slab away from him, with no damage and no points; here it breaks it, for 600.
+- **V [JY1] his fist and the touches are wrong in three more places** (REA's tables by type, MAME; the ledger's "Armour", $08, $22):
+  - it never reaches a press or a magnet in the arcade (punch_ok $4CF6); here it breaks them, for 2,000 and 1,000 points;
+  - it kills a jet-pack trooper in the arcade, whose own touch takes 1 of his 2; here his record has TF_NOPUNCH and a loss of 99;
+  - a vehicle loses 1 at each touch of its body; here nothing.
+  Every other number of msx/far6.asm's records for map 4 (losses, knock-backs, bounces, points, margins, boxes) is the arcade's
+  (tools/v9k/jy1/jyhits.py).
 - **V [JY1] the port's caps on map 4:** one enemy on the street and one up high at a time. The arcade has more than two at once in 57 % of the
   clear walk's ticks and 78 % with everyone alive, 12 and 16 at most. At the boss point the port drops whoever waits or is out of the view. It
   draws two explosions at most; the arcade has seven.
@@ -10436,17 +10444,18 @@ sheets/, out/). The captures: W/jy1_runs/mame, 274 MB. The port was not run: wha
   one of the eleven.
 - **I [JY1]** map 4's cells pack to some 16 KB at map 2's rate.
 
-**The old documents.** docs/ARCADE_ANALYSIS.md is corrected in eight places (marked JY1). docs/FULL_PORT_PLAN.md stays as history; it is wrong
-where it puts the claws in front of him (3467, 3502, 3620, 3641) and the lift's platform (356). For analysis/main_68k.sym, when it is next
-written:
-- 4b74: "his punch damages them too", but for $12.
+**The old documents.** docs/ARCADE_ANALYSIS.md is corrected in fourteen places (marked JY1). Two others stay as history:
+- docs/FULL_PORT_PLAN.md is wrong where it puts the claws in front of him (3467, 3502, 3620, 3641) and the lift's platform (356);
+- docs/dossiers/F7t2_map4_rest.md 4.1 is wrong that one punch breaks a press.
+
+For analysis/main_68k.sym, when it is next written:
+- 4b74: "his punch damages them too" is so for $11 and $13 only: $12 hops away; $17, $18, $1A, $20 and $21 are out of its reach ($4CF6).
 - 55aa punch_slab: type $12 under his fist: +$31 bit 1, and bit 2 the side away from him; no damage.
 - 18308 player_belt: player_move_by's tail: x += the signed byte of player_belt_steps by $FFB255's low nibble, if $FFB255 is negative.
 - 18374 player_belt_steps: 14 signed bytes: $C +1, $D -1, else 0.
 - 788c obj_belt: obj_after's landing on a cell $8C adds 2 to x, on $8D takes 2.
 
-**For the MSX2 edition, if a 1.0.2 comes:** the arrest's clock, the arresting man's wait, the conveyor, the slab's punch, the vehicles' voice and
-the claws' points.
+**For the MSX2 edition, if a 1.0.2 comes:** the arrest's clock, the arresting man's wait, the conveyor, his punch (the slab, the presses, the
+magnets, the troopers), the troopers' and the vehicles' own loss at a touch, the vehicles' voice and the claws' points.
 
-**Left:** not measured are the touch of a vehicle's body alone (REA has its boxes and cost), the difficulties other than Normal and player 2's
-turn. How many enemies the 16 sprites a line hold back, and for how long, is for the gate's step, by its replay on these runs' object traces.
+**Left:** not measured are the difficulties other than Normal and player 2's turn. How many enemies the 16 sprites a line hold back, and for how long, is for the gate's step, by its replay on these runs' object traces.
