@@ -267,25 +267,18 @@ r4_set:                         ; (FAR30's mp_stm, page 0 on the renderer's RAM,
         ld b,8
 r4s1:   push bc
         ld bc,0800h
-        call r4_cp9
+        call m4_cp9
         pop bc
         djnz r4s1
-        ld hl,r4_ovl            ; its pieces over it (msx/v9k/v9r4.asm: place, length, bytes)
-r4s2:   ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        ld a,d
-        or e
-        jr z,r4s3
-        set 6,d
-        ld c,(hl)
-        inc hl
-        ld b,(hl)
-        inc hl
-        call r4_cp9
-        jr r4s2
-r4s3:   ld de,M4_GMAP0          ; the hit flash's tables
+        ld hl,r4_ovl            ; its pieces over it (msx/v9k/v9r4.asm)
+        call m4_lay
+        ld hl,FAR_AT            ; the machines' (step jy6) and the arena's (step jy7)
+        ld a,FAR38_BANK
+        call fx_far
+        ld hl,FAR_AT
+        ld a,FAR39_BANK
+        call fx_far
+        ld de,M4_GMAP0          ; the hit flash's tables
         ld b,GT0/256+40h
         call r4_gt
         ld de,M4_GMAP1
@@ -341,15 +334,8 @@ r4g1:   ld a,l
         pop de
         ld e,l                  ; (0)
         ld bc,256
-r4_cp9: ld a,i                  ; BC bytes from HL to DE in segment R4_SEG through page 1, the interrupts' state kept
-        push af
-        di
-        ld a,R4_SEG
-        call M4W1
-        pop af
-        ret po
-        ei
-        ret
+        jp m4_cp9
+        include "v9lay4.inc"
 r4_gp:  push hl                 ; A = DE's entry A mod 16
         and 0Fh
         ld l,a
@@ -366,15 +352,15 @@ r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off,
         ld hl,2F00h             ; map 4's page 0: the renderer's state as v9b_rclr and v9s_round have made it,
         ld de,6F00h
         ld bc,1100h
-        call r4_cp9
+        call m4_cp9
         ld hl,v9_mreq           ; the map's (MV),
         ld de,v9_mreq+4000h
         ld bc,MV_AT+MT_LEN9-v9_mreq
-        call r4_cp9
+        call m4_cp9
         ld hl,OVL0              ; the set-up's routines (rs_copy)
         ld de,OVL0+4000h
         ld bc,M4_LE+60h-OVL0
-        call r4_cp9
+        call m4_cp9
         ld a,R4_SEG
         out (0FCh),a
         ld hl,KEYMAP            ; no cell in a slot, no green copy

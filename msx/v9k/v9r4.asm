@@ -113,6 +113,9 @@ m4z3:   call X31_ce_wait        ; the last cell copied
 m4_f35: ld a,FAR35_BANK         ; HL = a routine of FAR35's
         jp fx_far
 m4_pcq: call H4_CAM
+        ld a,(M4_AR)            ; (the arena's layers are its own: no columns)
+        or a
+        ret nz
         jp X31_cols_queue
         if $ > X31_put_s
         error "msx/v9k/v9r4.asm: piece 1 reaches put_s"
@@ -647,7 +650,8 @@ m4i_e:  org m4i_o+(m4i_e-m4i_s)
 ; --- 10. the overlay code's room (0FD7h-13FFh)
         dw X31_ov_cls, m4j_e-m4j_s
 m4j_o:  org X31_ov_cls
-m4j_s:
+m4j_s:  jp m4_obj               ; M4_JT (msx/v9k/v9ram4.inc): M4_OBJ, M4_OBJG, for the hooks
+        jp m4_objg
 m4r_p:  ld a,(r_legs)           ; RoboCop in two parts; C = his facing
         sub 00Ah
         ret c
@@ -969,6 +973,15 @@ m4cs3:  push bc
         djnz m4cs3
         ld hl,CELLBUF
         jp X31_cu_y0-18         ; (cell_send past its blob's bank: DE from the stack)
+m4_objg:
+        ld a,1
+        ld (G_ON),a
+        call m4_obj
+        xor a
+        ld (G_ON),a
+        ret
+m4_obj: push bc
+        jp m4_aj
 m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the round's first one, a new life's, the flow's)
         ld a,(V9_HOLD)          ; the screens' changes (msx/v9k/v9shut4.asm sh_pic)
         ld hl,flow
@@ -981,6 +994,9 @@ m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
 m4j_x:
         if $ > M4_R7
         error "msx/v9k/v9r4.asm: piece 10 reaches jy7's room"
+        endif
+        if X31_ov_cls != M4_JT
+        error "msx/v9k/v9r4.asm: M4_JT off msx/v9k/v9ram4.inc"
         endif
 m4j_e:  org m4j_o+(m4j_e-m4j_s)
 
@@ -1062,6 +1078,19 @@ m4o_s:
         nop
         ds 3*(H4_N-1), 0C9h
 m4o_e:  org m4o_o+(m4o_e-m4o_s)
+
+        dw M4_R7, m4p_e-m4p_s   ; jy7's links behind jy6's hooks (H4_L3, H4_L1, H4_RND) until its list is laid
+m4p_o:  org M4_R7
+m4p_s:  ret
+        nop
+        nop
+        ret
+        nop
+        nop
+        ret
+        nop
+        nop
+m4p_e:  org m4p_o+(m4p_e-m4p_s)
 
 ; --- 13. the calls into them
         dw X31_jt_pic+1, 2, m4_w

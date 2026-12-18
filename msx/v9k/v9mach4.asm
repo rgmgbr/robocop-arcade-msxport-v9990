@@ -11,4 +11,8 @@
         include "v9k4e.inc"     ; its objects drawn by code
 
         org FAR_AT
-        ret
+        jp m6_set              ; FAR_AT+0 (FAR35's r4_set, at the set's load): its code and its hooks into map 4's page 0
+m6_set: ld hl,m6_ovl
+        jp m4_lay
+        include "v9lay4.inc"
+m6_ovl: dw 0                    ; the pieces: msx/v9k/v9lay4.inc

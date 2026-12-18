@@ -56,25 +56,8 @@ ld_main:                        ; --- the thread: the streams into their segment
         ld (ldz_ei),a
         ld (ldc_ei),a
         ld hl,ld_zt
-        ld b,8
-ldm1:   push bc
-        ld a,(hl)
-        inc hl
-        ld (ldz_s+1),a
-        ld a,(hl)
-        inc hl
-        call map8
-        ld e,(hl)
-        inc hl
-        ld d,(hl)
-        inc hl
-        push hl
-        ex de,hl
-        ld de,R4_WIN
-        call ldz
-        pop hl
-        pop bc
-        djnz ldm1
+        ld b,LD_ZN
+        call ldm1
         ld hl,0                 ; --- the store's rows
 lds1:   push hl
         ld a,V9H4_BANK+P4_STK_B ; the row's keys' cells
@@ -151,12 +134,34 @@ lds8:   otir
         sbc hl,de
         add hl,de
         jp c,lds1
+        ld hl,ld_zt+4*LD_ZN     ; --- the arena's streams (its patterns wait in their segments: step jy7)
+        ld b,LD_ZA
+        call ldm1
         ld a,1                  ; the end: every later turn comes back at once
         ld (ld_done),a
 ldm9:   call ldm9a
         jr ldm9
 ldm9a:  push af
         jp ldy1
+ldm1:   push bc                 ; B streams from ld_zt's entry HL on
+        ld a,(hl)
+        inc hl
+        ld (ldz_s+1),a
+        ld a,(hl)
+        inc hl
+        call map8
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ex de,hl
+        ld de,R4_WIN
+        call ldz
+        pop hl
+        pop bc
+        djnz ldm1
+        ret
 
 ldz:                            ; a ZX0 stream (tools/zx0.py: version 2, forward) from HL to DE (the window)
         ld bc,0FFFFh
@@ -378,6 +383,14 @@ ld_zt:  db R4_CSEG0, V4_CEL0_B  ; the streams: segment, bank, address
         dw V4_FRO1_A
         db R4_BSEG, V4_BAC0_B
         dw V4_BAC0_A
+LD_ZN:  equ 8
+        db R4_ASEG0, V4_ARA0_B
+        dw V4_ARA0_A
+        db R4_ASEG1, V4_ARA1_B
+        dw V4_ARA1_A
+        db R4_ASEG2, V4_ARB0_B
+        dw V4_ARB0_A
+LD_ZA:  equ 3
 ld_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
 ld_done: db 0
 ld_ei:  db 0                    ; EI's code when the thread runs with the interrupts on, else NOP's

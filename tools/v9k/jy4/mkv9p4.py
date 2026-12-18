@@ -15,6 +15,7 @@ what map 4's code reads (msx/v9k/v9map4.asm, v9load4.asm, v9r4.asm), each item w
 
 Usage: mkv9p4.py GAME4 [--high BANKS]
 """
+import hashlib
 import json
 import re
 import sys
@@ -23,9 +24,12 @@ from pathlib import Path
 BANK = 8192
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1] / "m2d"))
+sys.path.insert(0, str(HERE.parents[2]))
 import v9mt  # noqa: E402
+import zx0  # noqa: E402
 
 LOW = 10                    # ROOMA's banks (4-13): the head, then V4A
+ARA_N = 14336               # the arena's layer A patterns: 28 rows of 32 at 32 B, a half
 # the ends of blobs' last banks that nothing else uses: (our name, the blob, the bytes free there in the merged ROM of
 # 2026-12-18; tools/mkrom.py checks each again)
 TAILS = [("V4TA", "M4", 6724), ("V4TB", "S3", 6187), ("V4TC", "M3", 5327), ("V4TD", "M7", 5191), ("V4TE", "FILM2", 5149),
@@ -33,23 +37,49 @@ TAILS = [("V4TA", "M4", 6724), ("V4TB", "S3", 6187), ("V4TC", "M3", 5327), ("V4T
 
 
 def place(items, nlow):
-    """the largest first, into the fullest tail that still holds it, else into the first bank that does: {name: (place,
-    offset)} (place "V4TA" ... or a bank's index), the tails' bytes, the banks'"""
-    tails, banks, at = {n: bytearray() for n, _, _ in TAILS}, [], {}
-    for name, data in sorted(items, key=lambda t: -len(t[1])):
+    """each item into one bin, the ends of the blobs (TAILS) and as few whole banks as hold them all: {name: (place, offset)}
+    (place "V4TA" ... or a bank's index), the tails' bytes, the banks'"""
+    it = sorted(items, key=lambda t: (-len(t[1]), t[0]))
+    for name, data in it:
         assert len(data) <= BANK, f"{name}: {len(data)} B, over a bank"
-        room = sorted((cap - len(tails[n]) - len(data), n) for n, _, cap in TAILS if cap - len(tails[n]) >= len(data))
-        if room:
-            n = room[0][1]
-            at[name] = (n, len(tails[n]))
-            tails[n] += data
-            continue
-        k = next((k for k, b in enumerate(banks) if len(b) + len(data) <= BANK), len(banks))
-        if k == len(banks):
-            banks.append(bytearray())
-        at[name] = (k, len(banks[k]))
-        banks[k] += data
+
+    def fit(k, free, of):                   # the largest first, the fullest bin that holds it first; back on a dead end
+        if k == len(it):
+            return True
+        seen = set()
+        for b in sorted(range(len(free)), key=lambda b: (free[b], b)):
+            if free[b] >= len(it[k][1]) and free[b] not in seen:
+                seen.add(free[b])
+                free[b] -= len(it[k][1])
+                of.append(b)
+                if sum(free) >= sum(len(d) for _, d in it[k + 1:]) and fit(k + 1, free, of):
+                    return True
+                of.pop()
+                free[b] += len(it[k][1])
+        return False
+    for n in range(nlow, 99):
+        of = []
+        if fit(0, [cap for _, _, cap in TAILS] + [BANK] * n, of):
+            break
+    tails, banks, at = {t: bytearray() for t, _, _ in TAILS}, [bytearray() for _ in range(n)], {}
+    for (name, data), b in zip(it, of):
+        t = TAILS[b][0] if b < len(TAILS) else b - len(TAILS)
+        to = tails[t] if b < len(TAILS) else banks[t]
+        at[name] = (t, len(to))
+        to += data
     return at, tails, banks
+
+
+def packed(g4, name, data):
+    """data as a ZX0 stream (the window 16 KB), kept in g4/zc for the next run"""
+    c = g4 / "zc" / f"{name}_{hashlib.sha1(data).hexdigest()[:16]}.zx0"
+    if not c.exists():
+        c.parent.mkdir(exist_ok=True)
+        for o in c.parent.glob(f"{name}_*.zx0"):
+            o.unlink()
+        c.write_bytes(zx0.pack(data))
+        assert zx0.unpack(c.read_bytes()) == data, name
+    return c.read_bytes()
 
 
 def main(argv):
@@ -89,9 +119,9 @@ def main(argv):
     fr, ba = js["patterns"]["front4"], js["patterns"]["back4"]
     items += [("FMAP", f("front4map.bin")), ("FTIL", f("front4tile.bin")),
               ("BACK", f("back4tile.bin").ljust(1024, b"\0") + f("back4map.bin"))]
-    for nm, key in (("arena4a", "ARA"), ("arena4b", "ARB")):        # (jy7's: kept in the banks, read by no one yet)
-        for k, s in enumerate(js["arena"][nm]["streams"]):
-            items.append((f"{key}{k}", f(s["file"])))
+    ara, arb = f("arena4a.bin"), f("arena4b.bin")       # the arena's patterns (step jy7's): a stream a segment, so layer A's
+    assert len(ara) == 2 * ARA_N and len(arb) == 8192, "the arena's patterns"       # in two halves
+    items += [("ARA0", packed(g4, "ara0", ara[:ARA_N])), ("ARA1", packed(g4, "ara1", ara[ARA_N:])), ("ARB0", f("arena4b_0.zx0"))]
     items += [("ARAN", f("arena4an.bin")), ("ARBN", f("arena4bn.bin"))]
     nlow = LOW - nhead
     at, tails, banks = place(items, nlow)
@@ -117,6 +147,7 @@ def main(argv):
             f"V4_BMAP_A: equ V4_BACK_A+1024",
             f"V4_FRO0_N: equ {fr['streams'][0]['raw']}", f"V4_FRO1_N: equ {fr['streams'][1]['raw']}",
             f"V4_BAC0_N: equ {ba['streams'][0]['raw']}",
+            f"V4_ARA_N: equ {ARA_N}", f"V4_ARB_N: equ {len(arb)}",
             f"V4_SCN1: equ {keys[1]}            ; the scenes' keys (camxw); the arena's is the engine's switch",
             f"V4_SCN2: equ {keys[2]}", f"V4_SCN3: equ {keys[3]}"]
     low = (g4 / "jy3low.inc").read_text().splitlines()      # the HUD's stretches' first cameras, for page 0

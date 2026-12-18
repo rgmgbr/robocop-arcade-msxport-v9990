@@ -4,7 +4,7 @@
 ; The turbo R's mapper in map 4's round (512 KB or 256 KB, the DRAM mode's: segments 0-15 at least; 0, 4 and 8 the
 ; game's): page 0 shows segment 9, map 4's own copy of the renderer (msx/v9k/v9r4.asm), from the round's set-up to
 ; its last picture; the sprites' own cells lie in 1, 2, 3, 5, 6 (127 a segment, from 0080h, 128 bytes each), the layers'
-; patterns in 7, 10 (the front's) and 11 (the back's), from 0080h; 12-15 are free (the arena's). Another segment is reached
+; patterns in 7, 10 (the front's) and 11 (the back's), from 0080h, the arena's in 12-14; 15 is free. Another segment is reached
 ; through page 1: interrupts off, OUT (0FDh), the segment, the copy, OUT (0FDh), 4 (R4_P1, the fixed code's RAM copy: its
 ; routines, map8 and fx_far among them, are away meanwhile). In play the interrupts stay off for at most 32 bytes' copy:
 ; the palette's bands need their line interrupts on time.
@@ -18,7 +18,10 @@ R4_CSEG4:  equ 6
 R4_FSEG0:  equ 7                ; the front's patterns (V4_FRO0_N bytes, then V4_FRO1_N)
 R4_FSEG1:  equ 10
 R4_BSEG:   equ 11               ; the back's (V4_BAC0_N)
-R4_ASEG0:  equ 12               ; 12-15: free, the arena's (step jy7)
+R4_ASEG0:  equ 12               ; the arena's, unpacked by the loader after the rest: layer A's patterns in two halves
+R4_ASEG1:  equ 13               ;   (V4_ARA_N bytes each),
+R4_ASEG2:  equ 14               ;   layer B's (V4_ARB_N)
+R4_FREE:   equ 15               ; free (step jy7), as each segment's bytes past its data
 R4_WIN:    equ 4080h            ; a segment's 0080h through page 1
 R4_WM:     equ 00FFh            ; the write mask of every copy whose destination is layer A's half of the V9990's memory
                                 ; (the sprites' slots, 30000h: lines 1536 on, lie there), whatever half its source is in;
@@ -43,6 +46,7 @@ m4_tkt:    equ M4_VAR+6         ;   the taker's hit flash: the tick it ends at, 
 m4_tkf:    equ M4_VAR+7
 m4_kb:     equ M4_VAR+8         ;   m4_green's: the piece's bank code
 M4_VAR_N:  equ 43
+m4_sv:     equ M4_VAR+9         ;   the shutters': D's first name row
 M4_L1:     equ 1BB0h            ; m4_walk's lists (the set-up's routines' room): a count, then the slots' blocks: list 1's (24
 M4_L2:     equ 1BE4h            ;   at most), list 2's (8)
 M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
@@ -50,6 +54,13 @@ GT0:       equ 1E00h            ; the hit flash's pens by the piece's bank: a by
 GT2:       equ 1F00h            ;   rooms; GT1 2D00h, GT3 2E00h: msx/v9k/v9ovf.inc)
 M4_R7:     equ 1400h            ; 1400h-15AFh (432 B): page 0 room for step jy7
 M4_R7E:    equ 15B0h
+
+; --- page 0's routines for the hooks: a jump table at a fixed place (piece 10 of msx/v9k/v9r4.asm)
+M4_JT:     equ 0FD7h
+M4_OBJ:    equ M4_JT+0          ; BC = an object's number (v9k4e.inc M4_...), HL, DE = its place in the world (x, y): its
+                                ;   record's pieces into the table's next entries (behind all that was drawn before); AF, BC,
+                                ;   DE, HL spent, IX, IY kept, the bank at 8000h changed
+M4_OBJG:   equ M4_JT+3          ; the same in the hit flash's green
 
 ; --- the hooks' table: a RET each (and two free bytes) until their owner's set-up writes a JP over it. Called from m4_pic
 ; (msx/v9k/v9r4.asm) at their depth, front to back, with the interrupts on, page 0 on segment 9, IX and IY free, any bank
