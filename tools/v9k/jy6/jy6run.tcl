@@ -2,6 +2,7 @@
 # ::bn_hook of tools/v9k/bn2/bn2.tcl, beside the pilot (tools/v9k/jy2/r4pilot.tcl) or alone.
 #   ::j6_every N   a frame as the V9990 shows it (bnshot.tcl) at every Nth picture with a machine in its list (0: none)
 #   ::j6_max N     at most so many frames (default 400)
+#   ::j6_burst N   (a course's, at any time) a frame at each of the next N pictures
 #   ::j6_time 1    the hooks' times too
 # Writes OUT/j6.bin, a record a picture: "J6P1", v9_npic (word), the objects' count (word), the start's and the end's time (doubles);
 #   the objects as page 0's ent_rec and pic_rec meet them, 12 bytes each: kind (0 an ENTAB number, 1 a record's), G_ON, the
@@ -15,6 +16,7 @@ if {![info exists ::j6_time]} { set ::j6_time 0 }
 bn_labels 31
 bn_labels 35
 set ::j6_on 0
+set ::j6_burst 0
 set ::j6_shots 0
 set ::j6_ent 0
 set ::j6_f [open [file join $::bn_o j6.bin] w]
@@ -48,7 +50,9 @@ proc j6_end {} {
     set ::j6_on 0
     set n [j6_w 0x3902]
     puts -nonewline $::j6_f "J6P1[binary format ssdd $n $::j6_n $::j6_t0 [machine_info time]]$::j6_l$::j6_ram[debug read_block memory 0x3100 512][debug read_block memory 0x3400 512][debug read_block memory 0x3900 256][debug read_block memory 0x3D00 256]"
-    if {$::j6_every && $::j6_mine && $::j6_shots < $::j6_max && $n % $::j6_every == 0 && $::bs_st eq "idle"} {
+    set now [expr {$::j6_burst > 0}]
+    if {$now} { incr ::j6_burst -1 }
+    if {($now || $::j6_every && $::j6_mine && $n % $::j6_every == 0) && $::j6_shots < $::j6_max && $::bs_st eq "idle"} {
         incr ::j6_shots
         bn_shot [file join $::bn_o [format s%05d $n]] "j6_shown $n"
     }

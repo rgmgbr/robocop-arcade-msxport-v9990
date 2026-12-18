@@ -16,6 +16,7 @@ For every picture of the run:
 For the frames (V9990 pictures as shown): every pixel against tools/v9k/jy3/v9pic4.py's picture of the same list, the HUD's
 sprites' squares left out (jy4's)."""
 import collections
+import json
 import re
 import struct
 import sys
@@ -35,7 +36,7 @@ N_END = 512 + 512 + 256 + 256
 def labels(prefix, *far):
     out = {}
     for f in [f"{prefix}.labels"] + [f"{prefix}.far{n}.labels" for n in far]:
-        for ln in open(f):
+        for ln in Path(f).read_text().splitlines():
             m = re.match(r"(\w+):\s+equ\s+\$([0-9a-fA-F]+)", ln)
             if m:
                 out.setdefault(m[1], int(m[2], 16))
@@ -112,15 +113,15 @@ class Data(v9pic4.Data):
 
 class Check:
     def __init__(self, run, rom):
-        self.dir = Path(run)
+        self.dir = run and Path(run)                           # (None: no run, tests/test_jy6.py's own pictures)
         self.L = labels(rom, 14)
         self.d = Data()
         self.o = self.d.o
-        self.pics = pictures(self.dir / "j6.bin")
+        self.pics = pictures(self.dir / "j6.bin") if run else []
         self.born = {}                                         # a fireball's first tick by its place
         self.tight, self.nout, self.nfull, self.hold = {}, 0, 0, self.s16_hold()  # the last picture whose lines passed 16 with a solid in
-        self.err = collections.Counter()
-        self.first = {}
+        g = json.loads((K / "build/v9k/game4/v9game4.json").read_text())
+        self.types = sorted((v["entab"], "$" + k) for k, v in g["types"].items())      # the enemies' first numbers
         o = self.o
         self.gcov = [[int(v) for v in v9pic4.asm_words(re.sub(r"M4_GCOV\+(\d+)", lambda m: str(o["M4_GCOV"] + int(m[1])), self.d.inc),
                                                        f"m4_gcov{k}")[1:]] for k in (0, 1)]
@@ -181,7 +182,7 @@ class Check:
             a = L["PAL_RAM"] + 96 + 16 * i
             if p.b(a + 1) == 3:
                 f = p.b(L["H_BLK"] + 41 + i)
-                out += [("roller", o["M4_ROLL"] + f, 567, 719), ("roller", o["M4_ROLL"] + 4 + f, 679, 719)]
+                out += [("roller", o["M4_ROLL"] + f, 567, 719), ("roller", o["M4_ROLL"] + 4 + (f + 1 & 3), 679, 719)]
                 break
         for i in range(3):
             a = L["LF_RAM"] + 56 + 8 * i
@@ -227,6 +228,10 @@ class Check:
             self.bad("a machine missing, late or too many", p, f"asked {dict(a - b)} drawn {dict(b - a)}")
         for c in {self.mine(q[0]) for q in b}:
             self.seen[c] += 1
+        for q in b:
+            c = self.mine(q[0])
+            self.nums[c].add(q[0])
+            self.at[c].add((q[1] + cx, q[2] + cy))
         # 2
         rank = []
         for i, (n, g, ax, ay) in enumerate(lst):
@@ -369,9 +374,14 @@ class Check:
             self.bad("LINECNT", p)
         return first, ns, cnt[:212]
 
-    def run(self, frames=0):
+    def start(self):
+        self.err, self.first = collections.Counter(), {}
         self.seen, self.cov = collections.Counter(), collections.Counter()
+        self.nums, self.at = collections.defaultdict(set), collections.defaultdict(set)
         self.lines, self.most = [], collections.Counter()
+
+    def run(self):
+        self.start()
         out = {}
         for p in self.pics:
             whole, ent, cam, blink = self.picture(p)
@@ -381,6 +391,50 @@ class Check:
             self.lines.append((p.n, cam, int(cnt.max()), whole, first, cnt))
             out[p.n] = (p, whole, cam, blink, first)
         self.done = out
+        return out
+
+    def totals(self):
+        o = self.o
+        return {"press": o["M4_ROLL"] - o["M4_PMID"], "slab": 1, "roller": 8, "magnet": 1, "lift": 1, "w3": 5 * 6, "bullet": 9 * 6 + 9 + 2}
+
+    def who(self, n):
+        """(the fullest line of picture n, its sprites, {who: how many of them})."""
+        p, whole, (cx, cy), blink, first = self.done[n]
+        cnt = next(l[5] for l in self.lines if l[0] == n)
+        y = int(cnt.argmax())
+        by = collections.Counter()
+        sat = p.end(0x3400, 500)
+        by["HUD"] = sum(1 for i in range(first) if not sat[4 * i + 3] & 0x10 and 0 <= y - line(sat[4 * i]) < 16)
+        for q, g, ax, ay in whole:
+            k = sum(1 for e in self.pieces(p, q, ax, ay, blink) if 0 <= y - e[1] < 16)
+            if k:
+                by[self.name(q)] += k
+        return y, int(cnt.max()), by
+
+    def name(self, n):
+        """An object's name: a machine's class, one of the engine's others, or the enemy's type by his ENTAB numbers."""
+        if self.mine(n):
+            return self.mine(n)
+        k = self.other(n)
+        if k is not None:
+            return {0: "explosion, HELP", 3: "his shots", 5: "bullets", 6: "RoboCop", 8: "grenades", 14: "solids"}[k]
+        return next((t for a, t in reversed(self.types) if a <= n), "crowd")
+
+    def over(self, limit=16, step=64):
+        """The pictures with a line past the limit by the camera's place: [(camera, pictures, the most, who stands there then)]."""
+        at = collections.defaultdict(list)
+        for n, cam, m, w, f, cnt in self.lines:
+            if m > limit:
+                at[cam[0] // step * step].append((m, n))
+        out = []
+        for c in sorted(at):
+            m, n = max(at[c])
+            y, k, by = self.who(n)
+            most = collections.Counter()
+            for _, q in at[c]:
+                for nm, v in self.who(q)[2].items():
+                    most[nm] = max(most[nm], v)
+            out.append((c, len(at[c]), m, n, y, by, most))
         return out
 
     def frames(self, limit=0):
@@ -426,6 +480,12 @@ def main(argv):
           "; pictures with the table full:", c.nfull)
     over = [(n, cam, m) for n, cam, m, w, f, cnt in c.lines if m > 16]
     print(f"pictures with a line over 16: {len(over)}", over[:8])
+    tot = c.totals()
+    print("numbers drawn:", ", ".join(f"{k} {len(c.nums[k])} of {tot[k]}" for k in tot), "; magnets at x", sorted({x for x, y in c.at["magnet"]}),
+          "; lift y", [f(y for x, y in c.at["lift"]) for f in (min, max)] if c.at["lift"] else "-")
+    if "--over" in argv:
+        for cam, k, m, n, y, by, most in c.over():
+            print(f"  camera {cam}-{cam + 63}: {k} pictures over 16, the most {m} (picture {n}, line {y}): {dict(by)}; the most of each {dict(most)}")
     for k, v in c.err.items():
         print(f"  WRONG: {k}: {v}; first {c.first[k][:3]}"[:1500])
     r = c.frames()
