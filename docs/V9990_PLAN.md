@@ -9899,3 +9899,278 @@ view's columns and its feet on window lines DOR_L (24) to 211.
 - **I [M2DOR]** the same on real hardware: the rule is the CPU's own logic, LINECNT the renderer's own count.
 
 **Not done:** a test ROM; the van's guard for the street slot's walkers (M2VT's rule, outside this step); real hardware.
+
+## M2LIM (2026-12-18): map 2's enemy bullets wait for room on their whole path; the bike counted in every slot: 0 over 16 on every course but one variant, too slow to ship; no test ROM
+
+(Kept here as the record of branch m2lim, 4e06d36c, which is not merged: its rule was too slow to ship. Its tools are in
+tools/v9k/m2lim/. The main thread's next step, M2SAF, takes another way for the bullets.)
+
+Branch m2lim from main's 8d94ee9b: f3 d4e3a685, f6 84925ad6, cf8db021 (a RAM name), tools and this section after them
+(clone W/m2lim, runs W/m2lim_runs; W = ~/msxports-work/v9k). The brief: build/archive/m2lim/BRIEF_m2lim.md (no line over
+16 sprites on map 2 with M2APT's fix, whatever the timing); the report: build/archive/m2lim/m2lim.md. Base: main's
+`make rom TAG=44` 4752f4b1d6490b6b10d43da53974df07aebf589d0a7f0491fa92e63297c5794f, D4 twin
+88f094eb042b2a2d980f6ec328b71a2613dc9d544965553c742ec75101af65a4. The fix f6: TAG=44
+fde80820386cca76d3904bdc2bc25e0d5aa436fd9864fa847ea0425930978f15 (the same after cf8db021), D4 twin
+98756f8af24f6642107af4620bb92f35f7771130504ae7921fe3c3fe38cc234c. The control c6 (f6 with M2APT's control change,
+gap_fx's `ex de,hl` a `nop`; not committed): f8e6cfcfc827ea3336cd4dea80ed4b20b9a91e1c48c071231e0c0df944bd4cf5, D4
+1fbb73d3ed1998bcd27360be7527f6dec48bebc969279d372910b5c81b3a54d6. Earlier: f3 (d4e3a685) 717d87d9.../6ca34f3c...; f4 and
+f5 not committed (their sources: W/m2lim_runs/*_f4.asm, *.asm_f5). Courses on lane b, each batch in a fresh openMSX 22.0
+with tools/v9k/m2lim/lim_probe.tcl: m2s16's six (KRGF first, CLR, CLS, CLK, QUI, QUS), M2DTH's DGO (TAG=44), DST and DVN
+(D4 twin), DVN's timing variants DVNS (the FS-A1ST, seed 43) and DVN61 (the death a tick later), CLS's timing variants
+(m2c's replay RPS1, the FS-A1ST, seed 43, keys a tick later): f6v (f3's CLS keys), f6v2 (f6's own CLS keys); map 1's lane
+(tools/v9k/m2apt/lane_m1.tcl); the pictures (tools/v9k/m2t45/pic45.tcl); the rule's time (tools/v9k/m2lim/lim_time.tcl).
+
+The change (map 2 only; map 1 never runs it):
+- FAR8 (bank 34, 5577 -> 6068 bytes, to B7B4h: 76 left under the Pico+ rule's B800h): j_vb_tick (map 2's every tick,
+  after the enemies) enters ml_vb: it marks eb_tab's taken records (ML_SNP), runs vb_apt and the van's tick through
+  fx_far, then ml_tick: each bullet of types 1-2 made this tick stays only with room on every line it will take (ml_rm),
+  else its record's 12 bytes wait in ML_H (5, oldest first) and its record is freed. A waiting bullet is tried once a
+  picture (ML_SEEN: v9_npic) in the first free record, as eb_fire would make it then, ML_CAP 30 ticks at most, then
+  dropped (as the arcade drops a shot with its 20 records full); one made in the van's tick (a rider's) moves with the
+  van while it waits. None waits at the round's opening, while RoboCop dies or at the van's clear: the list is emptied.
+  ml_rm: no room while an entry the gate let in is not drawn yet (g_ref FFh in the picture of its decision), else four
+  far calls: FAR24's ml_room (the span: the cell's 6 lines above to 21 below; for a bullet moving up or down, on to the
+  window's edge it moves to, 128 lines at most; its cell and muzzle flash), FAR12's ml_pth1 (every line of its own path
+  on the span; N, the bullets in flight moving up or down; ml_snc: the bullets made since the last picture, not among
+  its objects, with their cells and flashes), FAR24's ml_room2 (the last picture's counts, RoboCop and his shots out as
+  drawn and in by their room from his y, the motorcycle's room: g2_bkr), FAR12's ml_pr2 (room when every line stays
+  within 16 less N, 1 at least; else ml_pair for each bullet in flight moving up or down: the lines it takes while it
+  is within 16 lines of the tested one in the next 64 ticks (ML_KM), 8 more each side; then room when every line stays
+  within 16).
+- FAR12 (bank 38, 3675 -> 4579 bytes): the entries j_ml_pth1f and j_ml_pr2f at AF00h and AF03h (msx/equ.inc ml_pth1f,
+  ml_pr2f), the code to B1E2h; 1565 bytes left under B800h.
+- FAR24 (bank 50): ml_room, ml_room2 and their entries j_ml_room2f (BDFAh) and j_ml_roomf (BDFDh), 165 bytes left before
+  them; g2_bkr (the gate's g2_ahc): the motorcycle ($05) while it lives, in the street slot or one of map 2's crowd
+  slots (XS_B2's 9, XS_BB's 6), counts its room (g2c_c05) at its y, besides its entries in the last picture.
+- RAM (map 2's: `tools/ramlint.py --free 2`): ML_NH C0A2h, ML_SK, ML_SNP (3), ML_H C0A7h-C0F6h, ML_T C0F7h-C0FBh,
+  ML_SEEN C0FEh, ML_MSK C0FFh-C101h (the names there, LF_RAM, SBR, FR_R2, STY_PAGE, are maps 3-7's, the front's and the
+  story's); tools/ramlint.py gives ML_* to map 2.
+
+**Verified (V):**
+- **V [M2LIM] the causes on main** (run v0, main's build on CLS and QUI: its logs and pictures byte-equal to M2APT's c4;
+  tools/v9k/m2lim/lim_who.py). CLS ticks 3134, 3136, 3139 (18, 19, 18 on window lines 61, 64, 64): the window gunman $09
+  (street slot E225h, 2), the gunman up high $1D (E24Eh, 2), 10-11 enemy bullets, the van's rider (VR_BLK D244h's class
+  0 objects, 3-4; D26Dh 1). The rider (cur_slot 6, then 3) fires bursts straight across (type 2, direction 8, every 3
+  ticks from y 607), which keep table y 50 (lines 51-66) for about 56 ticks. DVN 3132, 3135, 3138 (17): the same mix.
+  QUI 1006, line 172 (17): $01 (C760h, 2), the motorcycle (E225h, 5), a lying $2B (C789h, 4), two $2B (2 each), RoboCop
+  2: the motorcycle (record 67, made at 952 in the street slot) is no longer ahead and not yet drawn when records 46 and
+  50 come. The control c1's DST (1214-1261, 17-19 on lines 153-184): the motorcycle in crowd slot C7B2h.
+- **V [M2LIM] the builds before f6.** f3 (the bullet's first tick only; the motorcycle in every slot): 0 over 16 but DST
+  (3884, 18: two bullets falling, direction 4, from the gunman at (1311, 626), into RoboCop's band). f4 (every bullet's
+  whole path, counted by the bullets and by the gate): 18-24 % of the shots dropped, DST still 17 at 3669 (a character
+  moving into a full band). f5 (its own path and where the bullets in flight meet it): CLR at 28.05 ticks/s against
+  f3's 29.21.
+- **V [M2LIM] lines over 16 on f6** (tools/v9k/m2tg/m2tg_over.py): 0 on KRGF, CLR, CLS, CLK, QUI, QUS, DGO, DST, DVN,
+  DVNS, DVN61 (main: CLS 3, worst 19; DVN 3; QUI 1; QUS 1). DVN again alone in a fresh session: its pictures, logs and
+  probe byte-equal to the first run's. The control c6: CLR, CLS, CLK, DST, DVN 0. CLS's variant f6v: 0.
+- **V [M2LIM] the variant f6v2: 6 pictures over 16, not from the bullets.** Ticks 5045, 5065, 5637, 5654, 5687, 5701
+  (17-18 on lines 152-156): $01 (C7B2h, 2-3), two $02 (E929h, E9A4h, 1-2), two $09 (C760h 1-3, E225h 3-4), two $1D
+  (C789h, E24Eh, 1-3), RoboCop 2-3, the van's rider 1; bullets only at 5045 (2: 15 without them). The van's passengers 7
+  and 8 (records 76, 77) came at 4944 and 5604, 201 and 200 pictures after the one before: M2VAN's deadlock guard (G2_PSW
+  200 refused decisions, then a passenger comes; msx/v9k/v9gate.asm gk1). RoboCop stands at x 1340 from about tick 1500
+  (the replayed keys no longer fit), his energy kept by the pilot; the van lives to the course's end (6261 ticks).
+- **V [M2LIM] the pictures** (tools/v9k/m2van/m2van_lostpix.py; build/archive/m2lim/m2lim_cls_main.png, _cls_fix,
+  _qui_main, _qui_fix): CLS 3130-3139, main's 3134, 3136, 3139 lose 70, 31 and 31 pixels (the window gunman's legs, x
+  29-47, y 59-66), f6's 3131, 3134, 3137 none; QUI, main's 1006 loses 70 (x 21-30, y 172-184, a walker's leg beside the
+  motorcycle), f6's 1003, 1005, 1007 none.
+- **V [M2LIM] the round on f6:** 78 of 78 records taken or made on CLR, CLS, CLK, DST, DVN, DVNS and DVN61; STAGE CLEAR
+  at CLR 3967, CLS 3875, CLK 2279, DST 4023, DVN 3967, DVNS 3907, DVN61 4031 (MAME 2082; main CLR 3919, CLS 3890, CLK
+  2243). QUI and QUS (they end before the van): 45 made (main 48, f3 46), never 51, 55, 57, 58, 61-63, 68, 69 (main never
+  58, 61-63, 68, 69). The control c6: 78 of 78 on CLR, CLS, CLK and DVN, clear at 3956, 3862, 2315 and 3951; on c6's
+  DST the van never came (records 68-77 never made; the van's wait stranded the pilot, as f3's CLS). f6v: the van came
+  but was never hurt (records 70-77 never made).
+- **V [M2LIM] the cost in shots** (tools/v9k/m2lim/lim_cost.py; MAME makes every bullet at its shot): made, held at
+  their tick, dropped: CLR 440, 40.7 %, 5.7 % (let in after 9.1 ticks on average, 30 at most); CLS 416, 36.1 %, 7.2 %;
+  CLK 206, 47.1 %, 8.7 %; QUI 38, 47.4 %, 18.4 %; QUS 38, 50.0 %, 18.4 %; DGO 5, 1 held 29 ticks, none dropped; DST 432,
+  32.6 %, 8.3 %; DVN 428, 35.3 %, 9.1 %; DVNS 421, 33.3 %, 10.7 %; DVN61 440, 33.4 %, 11.6 %; c6 CLR, CLS, CLK, DST, DVN
+  7.3, 8.9, 7.7, 3.4, 9.2 % dropped; f6v 29.5 %, f6v2 40.6 % (RoboCop standing at the van). Mostly two shooters: the
+  gunman up high at the street's end (direction 6 from (1437, 569); CLR 176 made, 64 held, 10 dropped) and the falling
+  shots (direction 4 from (1311, 626); CLR 149, 64, 2). f3 dropped 2-6 %.
+- **V [M2LIM] the cost in time** (tools/v9k/m2lim/lim_time.tcl and lim_time.py on f6's CLS, its pictures byte-equal to
+  f6's run): the rule takes 1.7 ms a tick on average in ticks 1-1100, 3.3 ms in 1100-2600 and 5.0 ms in the van's fight
+  (3000-3500), of a 34.4 ms tick (the interrupts taken meanwhile included); 156 ticks over 17 ms, 21 over 34 ms, the
+  longest 84.5 ms (tick 1095, 5 room tests). Ticks 1083-1103 last 57-120 ms against main's 30-51 ms: a stutter.
+  Pictures a tick on CLS: 0.604 against main's 0.645 (1-1100), 0.707 against 0.808 (1100-2600), 0.516 against 0.732
+  (3000-3500), 0.582 against 0.692 (3500-4000); c6 the same (0.528 in 3000-3500); QUI 0.607 against 0.643. Ticks a
+  second: CLR 29.09 (f3 29.21), CLS 29.10 (f3 29.04), CLK 28.57 (f3 28.83), QUI 27.50 (main 27.54).
+- **V [M2LIM] where the time goes** (tools/v9k/m2lim/lim_parts.tcl, a mark at each part's entry, in
+  W/m2lim_runs/lane_f6p.tcl on f6's CLS, its pictures byte-equal to f6's run): 1119 room tests and 2016 pairs in 4152
+  ticks; a test takes 8.7 ms on average: FAR24's ml_room 0.73 ms (GWORK cleared, the cell and flash), FAR12's ml_pth1
+  0.70 (its path, N) and ml_snc 1.14 (the picture's objects looked at, the bullets made since), g_lines 1.21 (the last
+  picture's counts), g2_shs to g2_bkr 1.69 (RoboCop and his shots, their room), g2_bkr 0.34, the quick count 0.46, the
+  pairs 1.68 (0.93 ms a pair), the last count 0.71. The worst tick (1095: 5 tests, 24 pairs) spent 49.2 ms in the pairs
+  and 30 ms in the rest.
+- **V [M2LIM] f3's time** (lim_time.tcl on f3's CLS, its pictures byte-equal to f3's run; it strands at the van's wait):
+  the rule takes 0.9 ms a tick on average in ticks 1-1100, 1.5 ms in 1100-2600 and 1.3-1.5 ms after; 2 ticks over
+  17 ms, none over 34 ms, the longest 19.1 ms (tick 1488, 4 tests); ticks over 60 ms 32, 13, 0 and 1 in the four
+  stretches against main's 36, 16, 0 and 13.
+- **V [M2LIM] the logs against main** (tools/v9k/m2apt/apt_tcmp.py): CLS's first difference at tick 75 (camxw), then 110
+  (the gate's walker counts nw/ne: main 4/4, f6 3/3); QUI's at 79 (camxw), then 95. The rule's first hold: tick 343 on
+  CLS, 603 on QUI.
+- **V [M2LIM] map 1** (lane_m1.tcl's five courses on f6 against main's run W/m2gar_runs/f_m1): TLC's, I's and IS's files
+  byte-equal (main's run no longer has TLC's 29 VRAM dumps), and none of m2lim's code runs on them; KRGF's and TLE's
+  equal to 142.0170 s and 146.4079 s (map 2's first pictures at 142.0173 and 146.4082 s; ml_vb from 141.8832 and
+  146.2741 s, in the round's change, with main's x_vb_tick), the other files of TLE's 111 dumps equal (main's run
+  no longer has their VRAM files). W/nb1_runs/cmp_nb1.sh: as main's
+  (W/m2gar_runs/cmp_nb1_f1.txt, W/m2apt_runs/cmp_nb1_m2apt_v4.txt) but in map 2's parts.
+- **V [M2LIM] the checks** (f6 with cf8db021): `make rom TAG=44` fde80820..., `make test` 206 OK (16 skipped; renderlint
+  PASS once ML_PIC became ML_SEEN: its picture pattern took far8's ml_t0 for a renderer routine), tools/banklint.py 0
+  hits in 29 far units, `python3 -I tools/ramlint.py --m6 --m7` 0 new overlaps (204 and 206 known), zcost against
+  W/main_logs/zc_new36/game_v9k_test44: banks 34, 38 and 50 only, "map 1 code differs at 0 bytes outside sites".
+
+**Inferred (I):**
+- **I [M2LIM]** the stutters and the fewer pictures are the rule's time (c6's equal rates rule out the timing's luck):
+  about 7 ms a test that is the same for every test in a picture (the last picture's counts, RoboCop's room, the
+  motorcycle's, the picture's objects: about 4.4 ms of it), and 0.93 ms a pair, stepped tick by tick (up to 64 ticks).
+  Three cuts would bring the worst tick from 84 ms to about 10: the picture's part counted once a picture and kept
+  (only the bullets let in since added), the pairs in a closed form (their first and last tick within 16 lines from
+  their distance and relative speed, one division each, then the lines between), and two tests a tick at most (the
+  others tried the next tick).
+- **I [M2LIM]** the logs' first difference (camxw at 75) is the pictures' timing: before any hold, the rule's per-tick
+  work moves the pictures, and the gate decides once a picture.
+- **I [M2LIM]** f6v2's case is M2VAN's guard meeting a crowd that never thins (RoboCop standing, his energy kept, nobody
+  killed for 200 pictures); a player who stands and survives at the van can see it. It needs a rule of its own (the
+  passengers wait while the crowd stays, or the crowd's other queues wait while a passenger comes by the guard).
+
+**Not done:** the three cuts above and their proof on every course and variant; the passengers'
+guard; fewer drops (QUI and QUS 18 %); a test ROM; real hardware.
+
+## M2FIN (2026-12-18): the van waits for the street's walkers in any slot, 1800 ticks at most; a waiting passenger's lines are his; the rule's time and shots not cut; no test ROM
+
+(Kept here as the record of branch m2fin, ee362e75, which is not merged: it stands on m2lim's rule. Its tools are in
+tools/v9k/m2fin/. Its items 1 and 2 are taken again on main by M2SAF.)
+
+Branch m2fin from 5b312290 (m2lim's 4e06d36c with main's d4537b74, m2dor, merged; clone W/m2fin, runs W/m2fin_runs; W =
+~/msxports-work/v9k). The brief: build/archive/m2fin/BRIEF_m2fin.md; the report: build/archive/m2fin/m2fin.md, the
+picture sheets beside it (sheets/). Base b0 (5b312290 itself, built in W/m2fin_b0): `make rom TAG=44` and its D4 twin
+built and run as the final build. Final build g6 (commits db083fd4 and 4819cf03): `make rom TAG=44`
+5530c661e316b965f697f77a642f121086dc52a067e90fba5e2b3ef836e238bc, D4 twin
+d005954b5c7cec9b53afdc67725b91e756bded98a7ad61082504d190035ccbf4; its control cg6 (gap_fx's `ex de,hl` a `nop`, m2apt's
+control) fca71c1a79bb9499423f7c57ab34aae6a1ebc38ff8c4dd88d70483d6e5f89cfd, D4 twin
+c8df1023faed501d14ea9e1115b544f1dce544d50806aaa8c0a8afef48206982. Courses, each batch in a fresh openMSX 22.0 (lanes a
+and b, the FS-A1GT; CLS, QUS, DSTS, DVNS and the RPS1 replays the FS-A1ST): m2s16's six (tools/v9k/m2s16/lane_s16.tcl,
+KRGF first, with tools/v9k/m2lim/lim_probe.tcl and lim_time.tcl: g6r); M2DTH's DGO on TAG=44 and DST, DSTS, DVN, DVNS,
+DVN61 on the D4 twin (tools/v9k/m2dth/dth_lane.tcl, with tools/v9k/m2fin/pw_probe.tcl: g6all); CLS's timing variants
+RPS1 with f6v's keys (W/m2lim_runs/cls3_keys_p1.txt: g6v; b0v the base) and f6v2's (cls6_keys_p1.txt: g6v2); the
+control's CLR, CLS, CLK (cg6r) and DST, DVN (cg6dr); map 1's lane (tools/v9k/m2apt/lane_m1.tcl: m1g6); the pictures
+(tools/v9k/m2t45/pic45.tcl: pic_g6_*, main's pic_main_*); tools/v9k/m2lim/lim_parts.tcl on CLS (g6p). Figures:
+tools/v9k/m2tg/m2tg_over.py, tools/v9k/m2c/m2c_ana.py --records (MAME's m2n, m2q), tools/v9k/m2lim/lim_cost.py and
+lim_time.py, tools/v9k/m2van/m2van_lostpix.py, and this step's tools/v9k/m2fin/*.py (over_ids, perm_part, van_own,
+vanfight, pics_rate, parts).
+
+The change:
+- **The van's wait (item 1; msx/van.asm vt_set, FAR8's vt_wt, FAR24's vt_blq):** from T + 63 the van waits while a
+  record of the street waits in its queue or apart, with no cap (vt_blq: those apart join the queue, g_join, then
+  v9g_blog's test; map 1's et_wait keeps v9g_blog as it was), then while a street walker is on the window in any of map
+  2's slots (vx2a over sl_blk, fo_blk, XS_B2, XS_BB), VAN_BLW (1800) ticks at most from T + 63. Before, vt_xs2c capped
+  XS_B2's walkers only and v9g_blog counted the street slot (sl_blk) with no cap (M2DOR's DST: no van in 240 s).
+- **The passengers' lines (item 2; FAR24's g2_kid, g2_pwo; FAR12's ml_pwt, ml_pwc; RAM ML_PW-ML_PWD C102h-C105h):** a
+  van's passenger (records 70-77) refused room holds his own lines (his way out, his fall and his landing as g2_kid
+  counts them, ML_PWT-ML_PWB on the window): from his first refusal no other head comes on them (g2_pwo in g2_go) and no
+  grenade is thrown (ml_pwt frees a grenade made in this tick, type GR_FLY with +12 and +13 0, before it is drawn); from
+  G2_PSB (30) refusals no enemy bullet whose lines take one comes either (ml_pwc in ml_pr2, ML_PWD). ML_PW is 3 at each
+  refusal and one less a picture (FAR12's ml_pwt, called from FAR8's ml_t0 each map 2 tick): it lapses 2 pictures after
+  the last refusal. The guard G2_PSW (refusals before he comes anyway) 200 -> 1000. db083fd4's step G2_PSR (RoboCop and
+  his shots as drawn from 50 refusals) is gone: it let 4 passengers in over 16 on f6v2's keys (19 a line).
+- **Room:** FAR8 6068 -> 6123 bytes (21 of 6144 free: vt_wt, the fx_far call in ml_t0); FAR12 4579 -> 4666 (1478 free:
+  ml_pwt, ml_pwc's ML_PWD test, the entry j_ml_pwtf AF06h); FAR24 165 -> 59 bytes free before its entries (vt_blq,
+  g2_pwo, g2_kid's lines, the entry j_vt_blqf BDF7h); FAR6 (93 free), FAR33 and the fixed code (16382 of 16384)
+  unchanged.
+- **Tried and dropped:** f7/f8 (the rule moved whole into FAR12: one bank call a tick, two room tests a tick, the pairs'
+  meetings in closed form, the line loops from RAM; side branch m2fin-r12, 4f2e3468, off the fix list): pictures over
+  16 on CLR 3, CLK 2, QUI/QUS 5, DST/DSTS 1, DVN/DVNS/DVN61 4, more shots held and dropped than f6 (CLR 56 % / 19 %),
+  28.7 ms in its worst tick. g3 (bullets held from the first refusal): the van's fights dropped 31-39 % of their shots
+  (b0 7-8 %); g4 (the hold narrowed to his lines over 16): 17.6-24.6 % and a 17 on CLK at 2048; g5 (grenades from the
+  30th refusal too): 17 a line for two pictures on f6v2's keys (a grenade's lob over the passenger's lines).
+
+**Verified (V):**
+- **V [M2FIN] lines over 16** (m2tg_over.py; g6 / b0 / main d4537b74 (M2DOR's f2) / f6): KRGF, CLR, CLS, CLK, DGO, DST,
+  DSTS, DVNS 0 on g6; QUI 5 and QUS 4 (17-19 a line at ticks 592-608) on g6 and 4/4 on b0, 0 on main and f6; DVN and
+  DVN61 1 on g6 (17 at tick 1061 in the street), 0 on b0 and f6, 3 on main (3124-3128); b0 also CLR 3 and CLK 3
+  (1103-1227) and DVNS 1 (1224). CLS with f6v's keys 0 on g6, with f6v2's keys 0 on g6 (f6 6, db083fd4's g1 8, worst
+  19). The control cg6: CLR, CLS, CLK, DST 0, DVN 1 (the same tick 1061).
+- **V [M2FIN] QUI's 592-608** (tools/v9k/m2fin/over_ids.py; line 172 at tick 600: 19): RoboCop 2, four $01 crowd walkers
+  (XS_B2 C7B2h 4 and C8A8h 4, XS_BB 002Dh 4 and 0056h 2), the hostage's taker ($03, sl_blk) 2 and the hostage ($04,
+  H_BLK) 1. At 584 (the pair made, on time: g_never) the line held 9, the walkers at 2 each; XS_BB 002Dh came at 588;
+  the walkers' frames grew to 4 a line by 600. The street's queue let 14 records in at ticks 501-509 (k4f_log's E lines:
+  13-17, 19, 20, 22-25, 27, 30, 31), the camera at x 768. The pictures (m2van_lostpix.py, sheets/pic_g6_qu2.png): 57,
+  82, 252, 145 and 329 pixels lost at 592, 596, 600, 604, 608 on the walkers' and the pair's legs (lines 172-187);
+  main's (pic_main_qu2.png) 0 lost at 594-608.
+- **V [M2FIN] the van comes** (cr2_log's PH lines; ED_PH 1 the trigger T, 2 the van, 3 the clear): g6 CLR
+  1202/3065/3922, CLS 1212/3075/3912, CLK 1202/1541/2342, DST 1228/3091/4031, DSTS 1228/3091/3964, DVN and DVN61
+  1212/3075/3910, DVNS 1212/3075/3930, DGO and KRGF 1224/1288/2382, f6v2's keys 1217/3238 (the course's end at 6289
+  first: the last passenger still waiting). DST's van at T + 63 + VAN_BLW (3091): at 3000 a $09 in the street slot
+  (1349,735), a bald thrower in XS_B2 (1482,735) and one up high (1407,591), three doorway gunmen ($02) standing; main's
+  DST had no van in 240 s. STAGE CLEAR (PH 3) beside main's and f6's: CLR 3922 (3866, 3967), CLS 3912 (3907, 3875), CLK
+  2342 (2267, 2279), DST 4031 (none, 4023), DVN 3910 (3963, 3967); MAME 2082. The control: CLR 3943, CLS 3946, CLK 2376,
+  DST 3990, DVN 3910.
+- **V [M2FIN] f6v's keys strand the van, on the base too:** g6 and b0 (b0v) to the course's end (6343, 6352): ED_PH 1,
+  three records in the street's queue (sp_q 3) refused room; on the window three bald throwers ($1D at (1407,591) up
+  high, (1334,735), (1482,735)) and three doorway gunmen ($02 at (1455,559), (1231,607), (1311,607)), RoboCop standing
+  at (1360,736) with no key. f6's van came at 3066 on those keys.
+- **V [M2FIN] records** (m2c_ana --records): MAME's 78 all made on CLR, CLS, CLK, DST, DSTS, DVN and DVN61 (the port's
+  62 through en_spawn); DVNS: record 66 ($01, the queue up high) never made on g6 (and g3; made on b0): queued at 1172
+  behind 60 (in at 1214), then refused to the van's death (D1's end rule drops it), the slot up high (E24Eh) held from
+  1300 to the round's end by a bald thrower ($1D variant 2 at (1407,591)) the pilot never shoots. QUI and QUS end (1118)
+  before 41, 45, 46, 50, 51, 55, 57, 58, 61, 62, 63, 68 and 69 come (main's and f6's from 51: 51, 55, 57, 58, 61-63, 68,
+  69).
+- **V [M2FIN] the passengers** (pw_probe's K and G lines): on DST, DSTS, DVN, DVNS, DVN61 and the control's five courses
+  all eight passengers came after a wait, none by the guard; refusals 60-133 a course, at most 14-26 in a row; f6v2's
+  keys: 6 came after a wait, the 7th still waiting at the end (630 refusals in a row), none by the guard. Grenades not
+  made while a passenger waited: 4-8 a course (DST 6, DSTS 7, DVN 6, DVNS 8, the control's CLR 8, CLS 8, CLK 4), 103 on
+  f6v2's keys; each at a thrower's hand ((1407,536), (1483,680), (1334,680)) or where a thrower killed before his throw
+  drops it (y 696). The part the player cannot clear on a passenger's way (perm_part.py: RoboCop's room and his shots'
+  room, the van's own pictures as drawn, one passenger's way): 14-15 at most a line on g6's van fights (CLR, CLS, CLK,
+  DST, DSTS, DVN, DVNS, f6v2's keys); 17 for a few pictures on g1 with f6v2's keys (tick 3629, line 155: the van's D244
+  at 5).
+- **V [M2FIN] the shots** (lim_cost.py; held share, mean wait in ticks, dropped share; f6's in brackets): CLR 39.2 %
+  10.3 8.7 % (40.7 9.1 5.7), CLS 39.2 9.3 10.1 (36.1 8.9 7.2), CLK 50.0 11.6 18.4 (47.1 11.7 8.7), QUI 51.2 14.0 14.6
+  (47.4 18.3 18.4), QUS 51.2 16.8 14.6 (50.0 18.0 18.4), DST 33.6 10.0 10.1 (32.6 10.1 8.3), DSTS 39.7 8.5 8.9, DVN 41.6
+  9.1 10.2 (35.3 8.0 9.1), DVNS 42.8 8.1 10.3 (33.3 10.5 10.7), DVN61 41.6 9.1 10.2 (33.4 9.7 11.6); b0 CLR 43.3 9.5
+  9.6, CLS 43.6 9.5 10.7, CLK 56.6 10.7 15.7, QUI and QUS 53.7 15.9 12.2. QUI's shooter at (1089,633) still loses 4 of
+  his 8. In the van's fights (vanfight.py): CLR 4.0 %, CLS 13.8 %, CLK 11.5 % dropped (b0 7.2, 7.8, 7.3; f6 8.5, 9.2,
+  10.3).
+- **V [M2FIN] the time** (lim_time.py, pics_rate.py; CLS's stretches 1-1100, 1100-2600, 3000-3500, 3500-4000; main's
+  f2r and f6's f6t/f6r beside): the rule's mean 1.72, 3.48, 5.29, 4.74 ms (f6 1.66, 3.27, 4.99, 3.70), its worst tick
+  66.8 ms (1047; f6 84.5 at 1095); ticks over 60 ms 53, 50, 23, 26 (main 38, 25, 18, 15; f6 43, 28, 28, 18); the
+  longest tick 116, 120, 93 ms in the last three (main 146, 147, 79); pictures a tick 0.582, 0.685, 0.500, 0.504 (main
+  0.644, 0.811, 0.746, 0.678; f6 0.604, 0.707, 0.516, 0.582); ticks a second 29.62 (main 29.93, f6 29.74). QUI: the
+  rule's mean 1.69 ms, worst 43.6; over 60 ms 59 (main 41, f6 36); pictures a tick 0.591 (main 0.628, f6 0.606); 29.59
+  ticks a second (main 29.89). lim_parts (CLS, g6p): 1226 tests at 11.07 ms each (f6 1119 at 10.72): glines 1.26, shs
+  1.77, snc 1.17, pairs 1.85 (0.93 ms each), room 0.74, pth1 0.71, final 0.75, quick 0.47, bkr 0.31.
+- **V [M2FIN] the pictures** (m2van_lostpix.py, lost pixels in red): CLS 3131, 3135, 3139 0 lost (main's 3131, 3133,
+  3135, 3137 0); QUI 1004, 1006 0 (main's 1003, 1006 0); QUI 592-608 as above.
+- **V [M2FIN] map 1** (m1g6 against main's W/m2dor_runs/m1f2): TLC's 159 files, I's 7 and IS's 7 byte-equal; none of
+  this step's code or the rule's runs on them (cov.txt: vt_wt, vt_blq, g2_pwo, g2_kid, ml_pwt, ml_pwc 0); KRGF's logs
+  equal to 146.45 s, TLE's to 150.50 s (map 2 from 141.87 and 146.26 s); W/nb1_runs/cmp_nb1.sh's output as main's
+  (W/m2dor_runs/cmp_nb1_m2dor.txt) but in map 2's parts (TLE's play 2, KRGF's lines after its first 3340). zcost against
+  W/main_logs/zc_new37/game_v9k_test44: banks 34 (FAR8), 38 (FAR12), 50 (FAR24) differ, "map 1 code differs at 0 bytes
+  outside sites, map 2's page 0, the set-up's tables and vmap".
+- **V [M2FIN] the checks:** `make rom TAG=44` and its D4 twin build; `make test` 208 OK (16 skipped); banklint 0 hits in
+  29 far units; `python3 -I tools/ramlint.py --m6 --m7` 0 new overlaps (204 and 206 known); renderlint PASS.
+
+**Inferred (I):**
+- **I [M2FIN]** QUI's case is the gate's, not the passengers' or the bullets': walkers let in below the window count
+  nothing on it (g2_cspan) and walkers on it count as drawn, so 14 records let in off the window at 501-509 and the
+  camera's way down bring four walkers onto the lower street's lines, where their frames grow by 2 a line each and the
+  hostage's pair comes on time (never held, its room ahead counted by g2_ahc only for heads the gate decides). On f6
+  (m2lim without m2dor) the same records came at the same ticks with none over 16: m2dor's doorway thugs (24, 25 and 29
+  on the lower street since M2DOR) and m2lim's holds together change who stands there. A fix belongs to the gate: count
+  a walker on the window by its pictures' most at its y (its reserve), and a walker let in below the window against the
+  lines it will take when the camera arrives.
+- **I [M2FIN]** DVN's 1061 is a bullet fired with room (1042) whose path walkers let in later cross (the gate counts the
+  bullets as drawn): the base's mix on another timing (b0's CLR/CLK 1103-1227, DVNS 1224), changed here only by the
+  cycles m2fin's code adds to each tick.
+- **I [M2FIN]** no deadlock remains but the one the guard covers: everything on a passenger's way but RoboCop's room and
+  his shots', the van's own pictures and his own way is cleared by the player or leaves (the bullets fly off, the
+  walkers walk on, the passengers already out are shot); those three came to 17 once (g1), so the guard stays at 1000
+  refusals (about two minutes of pictures), never reached on the courses (at most 630 in a row).
+- **I [M2FIN]** f6v's strand is D1's rule (the street's backlog with no cap) meeting a pilot who stops shooting: a
+  player who shoots the throwers and gunmen lets the queue in and the van comes. A cap on the backlog for the van would
+  end it without the player; that is the main thread's decision (D1).
+- **I [M2FIN]** the same on real hardware: the waits and the grenades' rule are the CPU's own logic.
+
+**Not done:** item 3 (the rule's time: worst tick 66.8 ms against the 10 ms target; more ticks over 60 ms than main's +
+2 in every stretch; pictures a tick 67-90 % of main's on CLS, 94 % on QUI); item 4 (shots: CLK and two of the van's three
+fights drop more than f6, QUI 14.6 % against the 9 % target); QUI's and QUS's 592-608 and DVN's 1061 (the base's);
+DVNS's record 66; a test ROM; real hardware.
