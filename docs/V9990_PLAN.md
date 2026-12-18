@@ -9639,7 +9639,7 @@ record's first camera stamp, and a look puts it back on the record's queue entry
 - **V [M2APT] lines over 16** (tools/v9k/m2tg/m2tg_over.py): main 0 on the nine courses. The fix: CLR, CLK, KRGF, DST
   and DGO 0; CLS 3 pictures (ticks 3134-3139, worst 19 on lines 58-66: 9 enemy bullets, RoboCop jumping and his shots, a
   $09 and a $1D of the van's fight), DVN 3 (3132-3138, 17 on lines 57-66: the same mix), QUI and QUS 1 (tick 1006, 17 on
-  line 172: four $2B walkers, the bike's 5 entries, a $01, 2 more). The control: CLS 1 (tick 3133, 17: 9 bullets, his
+  lines 172-184: three $2B walkers, the bike's 5 entries, a $01, 2 more). The control: CLS 1 (tick 3133, 17: 9 bullets, his
   shots, RoboCop, the $09 and the $1D), its other five courses 0 (DST, DVN and DGO not run on it). Main at the same
   moment of the van's fight is at the limit: 16 a line in 7 pictures of DVN (ticks 3147-3156) and 10 of DST (3162-3175).
 - **V [M2APT] map 1:** lane_m1.tcl's five courses on the fix against main's run W/m2gar_runs/f_m1 (main's ROM): TLC's,
