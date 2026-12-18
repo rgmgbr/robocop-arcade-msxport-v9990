@@ -9675,6 +9675,8 @@ The way (FAR34, map 2 only), as built:
 
 ## M2APT (2026-12-18): map 2's street walkers back from waiting apart come in from their edge, as the arcade's; no test ROM
 
+(Out of main since a85f3d70, 2026-12-18: map 2 is closed as test ROM 53 has it. The code: `git diff a85f3d70 5cdd170f -- msx tests`.)
+
 Branch m2apt from main's 62bd63a (clone W/m2apt, runs W/m2apt_runs; W = ~/msxports-work/v9k). The user's last item
 before map 2 closes (2026-12-17): a thug who waited in the queue and was pushed into it again comes in inside the view
 instead of walking in from the edge as in the arcade (M2VT's record 58). The brief: build/archive/m2apt/BRIEF_m2apt.md;
@@ -9780,6 +9782,8 @@ record's first camera stamp, and a look puts it back on the record's queue entry
 DVN and DGO; the doorway thugs; a test ROM; real hardware.
 
 ## M2DOR (2026-12-18): map 2's doorway thugs come out of their door when it is in the view, else walk in from the view's edge; none made and never seen; no test ROM
+
+(Out of main since a85f3d70, 2026-12-18: map 2 is closed as test ROM 53 has it. The code: `git diff a85f3d70 5cdd170f -- msx tests`.)
 
 Branch m2dor from main's 673f18ce (clone W/m2dor, runs W/m2dor_runs; W = ~/msxports-work/v9k). M2APT's item 3: a doorway
 thug ($01 whose record's +$18 is FFh: hidden in his door for his wait, then out of it, docs/F5_DESIGN.md) waits for room
