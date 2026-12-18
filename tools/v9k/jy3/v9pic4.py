@@ -10,7 +10,9 @@ STATE.json: {"cam": [x, y], the arcade's camera (camxw, camyw - 36);
           the head's two tables; the object's place in the world; flags: 1 green (the hit flash), 2 behind layer A;
   "blink": 0 or 1, whether the flashing pieces (bit 13) are shown; "text": [[row, column, word], ...] the arcade's characters (the
           HUD's rows 2-5, 29 and 30 are drawn, in front of all, with map 1's glyphs; without "text" no HUD);
-  "nop": [press, ...] the presses destroyed}
+  "nop": [press, ...] the presses destroyed;
+  "moving": 0 or 1, the arena only: the facing of the vehicle in layer A. The list then holds the vehicles, the arms and the claws
+          as whole objects, and arena() takes them apart as the engine does; Picture.state is the list after that}
 
 What it reads: v9h.bin by the index, the records, STKEY and the cells' ids (maps 1's and 2's cells from their own folders, map 4's
 from its ZX0 pages); the patterns from their streams; the layers from the tile maps; the palettes from v9h.bin, v9k_scenes.inc

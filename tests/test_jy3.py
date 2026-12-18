@@ -6,7 +6,11 @@ drawing steps read: build/archive/jy3/format.md. With a build tree (BUILD, else 
 - the store: four groups of whole rows, the street's keys in the two groups whose rows the arena takes;
 - every ZX0 stream unpacks to its part of the raw file and is at most 8 KB; a page of cells holds at most 127;
 - the layers: the 16 x 16 tile maps and the raw columns give the same names, a press destroyed too; no name past the patterns;
-- the scenes: 80 bytes each, their keys rising.
+- the scenes: 80 bytes each, their keys rising, the top HUD group's two entries the same in all;
+- the objects drawn by code: every number has its record, the press's four by its y, the covering cells one piece of bank 0 each,
+  and only the street's objects ask for the keys that the arena takes away;
+- the bands: what MID, LOW and the car's run write, the blank puts back;
+- the arena: no name past its patterns or on the two boxes, five rows of the box in each height's strip, no picture over another.
 The last tests give the checks a file with one byte changed, and they must notice."""
 import json
 import os
@@ -65,6 +69,32 @@ def tile_columns(m, tiles, cols, rows, two, nop=()):
                 col += [q[t[rows * c + r]][2 * half], q[t[rows * c + r]][2 * half + 1]]
             out.append(col)
     return out
+
+
+def asm(text, label):
+    """The numbers of a label's db and dw lines."""
+    out, on = [], False
+    for ln in text.splitlines():
+        ln = ln.split(";")[0].rstrip()
+        if re.match(r"\w+:", ln):
+            if on and out:
+                break
+            on = ln.startswith(label + ":")
+            ln = ln.split(":", 1)[1]
+        m = re.match(r"\s*d[bw]\s+(-?\d.*)", ln)
+        if on and m:
+            out += [int(v) for v in m.group(1).split(",")]
+    return out
+
+
+def swaps(h, at):
+    """A swap's writes [((bank, entry), (r, g, b))] in their order, and its length."""
+    n, p, out = h[at], at + 1, []
+    for _ in range(n):
+        r14, k = h[p], h[p + 1]
+        out += [((r14 >> 6, (r14 >> 2 & 15) + i // 3), tuple(h[p + 2 + i:p + 5 + i])) for i in range(0, k, 3)]
+        p += 2 + k
+    return out, p - at
 
 
 def nops(inc, k):
@@ -172,6 +202,133 @@ class Game4(unittest.TestCase):
         keys = [int(v) for k, v in rows if k == "dw"]
         self.assertEqual(keys, sorted(keys))
         self.assertEqual((len(keys), keys[0], keys[-1]), (n, 256, 1792))
+
+        rows = [asm(t, "scn_tab")[79 * i:79 * i + 79] for i in range(n)]
+        self.assertEqual(len({tuple(r[34 + 39:]) for r in rows}), 1)                # entries 14 and 15: the top HUD group's
+
+    def sets(self):
+        """{name: (first number, how many)} of v9k4.inc's objects and of the enemies' types."""
+        out = {m[1]: (int(m[2]), int(m[3])) for m in re.finditer(r"^M4_(\w+):\s+equ (\d+)\s+; (\d+): ", self.inc, re.M)}
+        out.update({t: (v["entab"], v["frames"] * 6 * v["sets"]) for t, v in self.js["types"].items()})
+        return out
+
+    def test_objects(self):
+        sets = self.sets()
+        self.assertGreaterEqual(len(sets), 39)
+        spans = sorted(v for v in sets.values())
+        self.assertTrue(all(a + n <= b for (a, n), (b, _) in zip(spans, spans[1:])))
+        self.assertLessEqual(spans[-1][0] + spans[-1][1], self.js["entab"])
+        for k in ("SOL", "HELP", "MARK", "HELD", "SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "CLAWF", "TIP",
+                  "BLAST", "SPARK", "FBF", "GCOV", "VCOV", "0E"):
+            a, n = sets[k]
+            step = 6 if k == "0E" else 1
+            self.assertNotIn(0xFFFF, self.h.ent[a:a + n:step], k)
+        self.assertEqual(len(asm(self.inc, "m4_lift")), 11)
+
+    def test_street_keys(self):
+        """The arena's patterns take the places 1104-1455: only the street's own objects ask for them."""
+        e = self.e
+        self.assertEqual((e["V9_KA2"], e["V9_KB1"]), (1104, 1456))
+        ask = lambda a, n: any(1104 <= q[0] & 0xFFF < 1456 for v in self.h.ent[a:a + n] if v != 0xFFFF for q in self.h.recs[v])     # noqa: E731
+        sets = dict(self.sets(), **{k: (e[f"V9_{k}_BASE"], n) for k, n in (("EB", 9), ("SH", 5), ("GR", 4), ("EBD", 32), ("EBF", 16), ("W1", 16), ("CAR", 4))},
+                    ROBOG=(e["V9_ROBOG"], 396), BODYG=(e["V9_BODYG"], 84))
+        self.assertLessEqual({k for k, v in sets.items() if ask(*v)},
+                             {"SLAB", "PMID", "PCAP", "PROD", "PCOL", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", "SOL", "08", "0F"})
+        arena = [2 ** 16 if v == 0xFFFF else v for k in (0, 1, 3, 7, 8, 9, 0xB, 0xC, 0xD, 0xE, 0xF) for v in [self.h.ent[self.o["M4_SOL"] + k]]]
+        self.assertFalse(any(1104 <= q[0] & 0xFFF < 1456 for v in arena for q in self.h.recs[v]))        # the solids that can stand in the arena
+        for t in ("V9_ROBO", "V9_BODY"):
+            n = {"V9_ROBO": 396, "V9_BODY": 84}[t]
+            self.assertFalse(any(1104 <= q[0] & 0xFFF < 1456 for v in words(self.raw[e[t]:e[t] + 2 * n]) if v != 0xFFFF for q in self.h.recs[v]))
+
+    def test_press(self):
+        o, sets = self.o, self.sets()
+        for y in range(670, 756):
+            parts = (("PMID", int(y == 670), y), ("PCAP", max(0, y - 735), y), ("PROD", max(0, (751 - y) >> 4), 670), ("PCOL", y - 670, 670))
+            line = {}
+            for k, i, at in parts:
+                self.assertTrue(0 <= i < sets[k][1], (k, y))
+                for w, ox, oy in self.h.recs[self.h.ent[o["M4_" + k] + i]]:
+                    for q in range(at + oy, at + oy + 16):
+                        line[q] = line.get(q, 0) + 1
+            self.assertLessEqual(max(line.values()), 5, y)
+
+    def test_covers(self):
+        for label in ("m4_gcov0", "m4_gcov1", "m4_vcov00", "m4_vcov01", "m4_vcov10", "m4_vcov11"):
+            t = re.sub(r"M4_([GV]COV)\+(\d+)", lambda m: str(self.o["M4_" + m[1]] + int(m[2])), self.inc)
+            w = asm(t, label)
+            self.assertEqual(len(w), 1 + 3 * w[0], label)
+            for n in w[3::3]:
+                r = self.h.recs[self.h.ent[n]]
+                self.assertEqual((len(r), r[0][0] & 0x5000, r[0][1:]), (1, 0x5000, (0, 0)), (label, n))
+
+    def test_bands(self):
+        e = self.e
+        blank, size = swaps(self.raw, e["V9_SW_BLANK"])
+        self.assertEqual(e["V9_SW_BLANK"] + size, e["V9_SW_MID"])
+        back = {k: c for k, c in blank}
+        self.assertTrue({(0, i) for i in range(1, 16)} <= set(back))
+        own = lambda b, i: tuple(self.raw[e["V9_PAL"] + 48 * b + 3 * i:][:3])                                    # noqa: E731
+        mid, size = swaps(self.raw, e["V9_SW_MID"])
+        self.assertEqual(e["V9_SW_MID"] + size, e["V9_SW_LOW"])
+        self.assertEqual((len(mid), {b for (b, i), c in mid}), (13, {0, 2}))
+        car, size = swaps(self.raw, e["V9_SW_CAR"])
+        self.assertLessEqual(e["V9_SW_CAR"] + size, e["V9_SW_LT"])
+        self.assertEqual({b for (b, i), c in car}, {1})
+        low = (G4 / "jy3low.inc").read_text()
+        n = equates(G4 / "jy3low.inc")["JY3LOW_N"]
+        at = asm(low, "jy3low_from")
+        self.assertEqual((len(at), at, len(asm(low, "jy3low_pb"))), (n, sorted(at), 2 * n))
+        runs = [swaps(bytes(asm(low, "jy3low_l" + s)), 0) for s in "ABCDEFG"[:n]]
+        self.assertTrue(all(len(w) == 13 and size <= 66 for w, size in runs))
+        first, size = swaps(self.raw, e["V9_SW_LOW"])
+        self.assertEqual(first, runs[0][0])
+        for w in [mid, car] + [r for r, _ in runs]:
+            for k, c in w:
+                self.assertTrue(k in back or c == own(*k), k)                     # put back, or never changed
+        hud = (G4 / "jy3hud.inc").read_text()
+        o = equates(G4 / "jy3hud.inc")
+        self.assertEqual(len(asm(hud, "m4_wpi3")), 256)
+        at = e["V9_SW_BLANK"] + o["M4_WPSWP"]
+        self.assertEqual(list(self.raw[at:at + 3]), asm(hud, "m4_wp0c"))
+
+    def test_arena(self):
+        o, js = self.o, self.js["arena"]
+        an, bn = (G4 / "arena4an.bin").read_bytes(), words((G4 / "arena4bn.bin").read_bytes())
+        self.assertTrue(all(o["M4B_FIRST"] <= v < o["M4B_FIRST"] + js["arena4b"]["patterns"] for v in bn))
+        self.assertEqual((o["M4B_FIRST"], o["M4B_FIRST"] + js["arena4b"]["patterns"] <= 1152 + 512), (18 * 64, True))
+        self.assertEqual((o["M4A_FIRST"], js["arena4a"]["patterns"] <= 14 * 64), (113 * 64, True))
+        names = [v - o["M4A_FIRST"] for v in words(an[:o["M4A_STRIP"]])]
+        self.assertTrue(all(0 <= v < 896 for v in names))
+        rows = [(o["M4A_ROWS1"] - o["M4A_ROWS0"]) // 16, (o["M4A_STRIP"] - o["M4A_ROWS1"]) // 16]
+        strips = an[o["M4A_STRIP"]:]
+        self.assertEqual(len(strips), 4 * 29 * 23)
+        for i in range(4 * 29):
+            s = list(strips[23 * i:23 * i + 23])
+            self.assertTrue(all(v == 255 or v < rows[i // 58] for v in s), i)
+            at = [r for r, v in enumerate(s) if v == 255]
+            self.assertEqual(at, list(range(at[0], at[0] + 5)) if i % 29 < 27 else [], i)
+        # the pictures: within the 14 rows, none over another; no name shows a box but through the strips' 255
+        size = {"BOX": (64, 40), "CLAW": (64, 32), "BAR": (32, 24), "PART": (32, 88)}
+        taken = {}
+        for k, v in o.items():
+            m = re.match(r"M4A_((BOX|CLAW|BAR|PART)\d+)X$", k)
+            if m:
+                x, y = v, o[f"M4A_{m[1]}Y"]
+                w, h = (32, 16) if re.match(r"PART\d1", m[1]) else size[m[2]]
+                self.assertTrue(x % 8 == y % 8 == 0 and x + w <= 256 and y + h <= 224, k)
+                for r in range(y // 8, (y + h) // 8):
+                    for c in range(x // 8, (x + w) // 8):
+                        self.assertNotIn(32 * r + c, taken, k)
+                        taken[32 * r + c] = m[1]
+        self.assertEqual(sum(k.startswith("BOX") for k in taken.values()), 80)
+        self.assertEqual({v for v in names if taken.get(v, "").startswith("BOX")}, set())
+        self.assertEqual((len(asm(self.inc, "m4_clawf")), len(asm(self.inc, "m4_vfront"))), (8, 18))
+
+    def test_packed_twins(self):
+        self.assertEqual(set(self.js["zx0"]), {"front4map", "front4tile", "back4map", "back4tile", "arena4an", "arena4bn"})
+        for k, v in self.js["zx0"].items():
+            z = (G4 / f"{k}.zx0").read_bytes()
+            self.assertEqual((len(z), zx0.unpack(z)), (v["packed"], (G4 / f"{k}.bin").read_bytes()), k)
 
     def test_the_checks_notice(self):
         col = words((G4 / "front4col.bin").read_bytes())
