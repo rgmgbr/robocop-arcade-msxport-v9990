@@ -40,20 +40,20 @@ b9_shn:    equ B9V+23           ; word: the pictures shown
 b9_ly:     equ B9V+25           ; the crosshair's horizontal line as the names show it (our line; 0FFh none)
 b9_bk:     equ B9V+26           ; vbl_count at the first black frame before the range
 b9_stp:    equ B9V+27           ; the steps (the arcade's frames) since the range came (1UP's blink, the cycles)
-b9_cy0:    equ B9V+28           ; the step TARGET came in
+b9_owe:    equ B9V+28           ; the arcade's frames not shown yet (msx/far9.asm bn_loop)
 b9_cyn:    equ B9V+29           ; the cycle's step shown (0FFh: none yet)
 b9_txs:    equ B9V+30           ; the texts shown (TX_*)
 b9_pst:    equ B9V+31           ; the colours shown: 0 the text states', 1 the play's (0FFh none yet)
 b9_sb:     equ B9V+32           ; the objects' table built last (its page)
 b9_spt:    equ B9V+33           ; the one to show (its page)
 b9_cnt:    equ B9V+34           ; the entries of the table before
-b9_ox:     equ B9V+35           ; words: an object's x and y while its pieces go in the table
-b9_oy:     equ B9V+37
-b9_pn:     equ B9V+39           ; its pieces left
+b9_ox:     equ B9V+35           ; word: an object's x while its pieces go in the table
 b9_c3:     equ B9V+40           ; the bottom texts' record in use (its low byte)
 b9_cur:    equ B9V+42           ; 4 words: the frame's records of colours by lines: its top, its changes 1, 2 and 3
 b9_nxt:    equ B9V+50           ; 4 words: the next picture's
 B9V_LEN:   equ 58
+B9O_AT:    equ BV+160           ; (C5E0h-C7FFh, the MSX2 edition's drawing's) the sprite table's code, past the rules' own
+                                ; last bytes (mf_pp, BV+136)
 B9_RL:     equ MAPRAM+0800h     ; 82: the names' rows for the next blank: n, then each its row and its 64 bytes' address
 B9_PL:     equ MAPRAM+0860h     ; 256: the next picture's palette runs: n, then each R#14, its bytes, the bytes
 B9_LR:     equ MAPRAM+0960h     ; 64: the names' row with the line in it
@@ -61,8 +61,8 @@ B9_RG:     equ MAPRAM+0A00h     ; 256: the unpacker's ring (a page)
 B9_LST:    equ MAPRAM+0D00h     ; the loader's stack's top (512 bytes)
 B9_NA:     equ ERAM             ; 27 x 64: layer A's names as shown, the line not in them
 B9_DR:     equ ERAM+06C0h       ; 27: 1, the row differs from the V9990's
-B9_SH:     equ ERAM+06E0h       ; the values shown: HITS (2), TIME, the score (4), POWER and its maximum, the percent (2),
-B9_SHL:    equ 14               ;   the points (2), 1UP
+B9_SH:     equ ERAM+06E0h       ; the values shown: HITS (2), TIME, the score (4), POWER, the percent (2),
+B9_SHL:    equ 13               ;   the points (2), 1UP
 B9_S0:     equ ERAM+0700h       ; 2 x 512, pages: the objects' tables, the last picture's and the one being built: 125
 B9_S1:     equ B9_S0+0200h      ;   entries of 4, then:
 ST_N:      equ 500              ;   the entries to send,
@@ -489,6 +489,10 @@ b9_ion:                         ; IM 2, the routine in RAM (B9R_AT, entered from
         ld de,B9R_AT
         ld bc,B9R_LEN
         ldir
+        ld hl,b9o_rom
+        ld de,B9O_AT
+        ld bc,B9O_LEN
+        ldir
         ld hl,IM2_TAB
         ld de,IM2_TAB+1
         ld bc,256
@@ -704,7 +708,7 @@ b9v5:   call b9_pwt+B9D         ; the palette, in the true blank
         ld a,(b9_rdy)
         or a
         ret z
-        xor a
+b9v7:   xor a                   ; (the new picture on the screen from here: tools/v9k/bn2/bnrun.tcl counts them)
         ld (b9_rdy),a
         ld hl,(b9_shn)
         inc hl
@@ -1070,7 +1074,7 @@ bn_pic:
         call map8
         call b9_tex
         call b9_val
-        call b9_obj
+        call B9O_AT
         call b9_lin
         call b9_lst
         call b9_col
@@ -1079,7 +1083,7 @@ bn_pic:
         pop ix
         ld a,1
         ld (b9_rdy),a
-        ret
+bnp9:   ret
 
 b9_naf:                         ; layer A's names: every cell pattern A, every row to send
         ld hl,B9_NA
@@ -1123,6 +1127,7 @@ bns2:   ld (hl),0FFh
         xor a
         ld (b9_txs),a
         ld (b9_stp),a
+        ld (b9_owe),a
         ld (b9_cnt),a
         dec a
         ld (b9_ly),a
@@ -1162,20 +1167,23 @@ b9_rw:                          ; A = a row -> DE = its names in RAM, marked to 
 b9_tex:
         ld a,(bn_txt)
         ld c,a
+        rla                     ; (TARGET: from the shooting's fourth step on)
+        jr nc,tx0
+        ld hl,(bn_k)
+        ld a,h
+        or a
+        jr nz,tx0
+        ld a,l
+        cp 4
+        jr nc,tx0
+        res 7,c
+tx0:    ld a,c
         ld hl,b9_txs
         xor (hl)
         ld (hl),c
         ret z
         ld d,a                  ; D = the changed ones, C = the ones to show
-        bit 7,d                 ; (TARGET's cycle starts with it)
-        jr z,tx0
-        ld a,(b9_stp)
-        ld (b9_cy0),a
-tx0:    bit 6,d
-        jr z,tx0a
-        ld a,(b9_stp)
-        ld (b9_cy0),a
-tx0a:   ld hl,b9_ttb
+        ld hl,b9_ttb
         ld b,9                  ; (the ninth: TARGET's line's end, with the fifth)
         bit 4,d
         ld e,0
@@ -1310,22 +1318,13 @@ za7:    ld hl,score
         ld de,b9_hi
 za8:    ld hl,B9_NA+2*13
         call b9_bcd
-za9:    ld hl,B9_SH+7           ; POWER: (the maximum + 7) / 8 cells from column 13 (row 25), 0-8 points each
-        ld a,(bn_en)
+za9:    ld hl,B9_SH+7           ; POWER: the maximum / 8 cells from column 13 (row 25), 0-8 points each; drawn when the
+        ld a,(bn_en)            ; energy changes, not with the maximum (the arcade's: 7 cells at 60, MAME 3684)
+        cp (hl)
+        jr z,zj4
+        ld (hl),a
         ld c,a
         ld a,(bn_max)
-        cp (hl)
-        jr nz,zj1
-        inc hl
-        ld a,c
-        cp (hl)
-        dec hl
-        jr z,zj4
-        ld a,(bn_max)
-zj1:    ld (hl),a
-        inc hl
-        ld (hl),c
-        add a,7
         rrca
         rrca
         rrca
@@ -1354,12 +1353,12 @@ zj4:    ld hl,(bn_pce)          ; the percent (rows 8-9, columns 15-17) with TAR
         bit 4,c
         jr nz,zj5
         ld hl,0FFFFh
-zj5:    ld de,(B9_SH+9)
+zj5:    ld de,(B9_SH+8)
         or a
         sbc hl,de
         jr z,zj8
         add hl,de
-        ld (B9_SH+9),hl
+        ld (B9_SH+8),hl
         push bc
         ld a,9
         call b9_rw
@@ -1404,16 +1403,21 @@ zj7b:   push bc
         and 0Fh
 zj7c:   call b9_big
         pop bc
-zj8:    ld hl,(bn_pts)          ; the points (row 15, columns 20-24) with BONUS POINTS =
+zj8:    ld hl,(bn_pts)          ; the points (row 15, columns 20-24) with BONUS POINTS =, from the sub-state 2.4 on
         bit 5,c
+        jr z,zj8a
+        ld a,(bn_sub)
+        cp 4
+        jr c,zj8a
+        cp 6
         jr nz,zj9
-        ld hl,0FFFFh
-zj9:    ld de,(B9_SH+11)
+zj8a:   ld hl,0FFFFh
+zj9:    ld de,(B9_SH+10)
         or a
         sbc hl,de
         jr z,zc9
         add hl,de
-        ld (B9_SH+11),hl
+        ld (B9_SH+10),hl
         ld a,15
         call b9_rw
         ld a,h
@@ -1467,7 +1471,7 @@ zc5:    ld (de),a
         djnz zc2
 zc9:    ld a,(b9_stp)           ; 1UP: 32 steps on, 32 off ($FF800A's bit 5 in the arcade)
         and 20h
-        ld hl,B9_SH+13
+        ld hl,B9_SH+12
         cp (hl)
         ret z
         ld (hl),a
@@ -1552,21 +1556,26 @@ zk6:    ld (hl),a
         ret
 
 ; --- the sprite table: the crosshair's vertical line, the lock box, the gun, the targets from the last slot down; built
-; now for the next picture, the last one built to show (the first in the table is in front)
-b9_obj:
+; now for the next picture, the last one built to show (the first in the table is in front). A picture's longest work: it
+; runs from RAM at B9O_AT (b9_ion copies it there): a label L of it is L+B9O.
+; Every piece's line is right in the table's 8 bits: the objects' y and their pieces' dy give -34 to 230 (tests/test_bn2.py).
+b9o_rom:
+B9O:       equ B9O_AT-b9o_rom
         ld a,(b9_sb)
         ld (b9_spt),a
         xor 2
         ld (b9_sb),a
         ld d,a
         ld e,0
+        ld hl,(bn_k)            ; (none of the shooting's set-up either: the arcade's first ones are its first step's)
+        ld a,h
+        or l
+        jr z,ob0
         ld a,(bn_hide)
         or a
         jr z,ob1
-        ld a,d                  ; none from this picture on (the states without objects)
-        ld (b9_spt),a
-        ld c,0FFh
-        jp ob9
+ob0:    ld c,0FFh               ; none (the states without objects: the last ones one picture more, as the arcade's)
+        jp ob9+B9O
 ob1:    ld a,(bn_cx+1)          ; the vertical line: 12 sprites
         dec a
         ld c,a
@@ -1587,34 +1596,31 @@ ob2:    ld a,h
         inc e
         dec l
         jr nz,ob2
-        ld hl,(bn_cx+1)
-        ld (b9_ox),hl
-        ld a,(bn_lk)            ; the lock box, by its frame (bn_lsz 6 to 1, 0 the last)
+        ld a,(bn_lk)            ; the lock box, by its size (bn_lsz 6 to 1; 0: the step that locked, none yet)
         rrca
         jr nc,ob3
-        ld hl,(bn_cy+1)
-        ld (b9_oy),hl
         ld a,(bn_lsz)
         add a,a
+        jr z,ob3
         ld c,a
         ld b,0
         ld hl,B9T+V9B_LB
         add hl,bc
-        ld a,(hl)
+        ld c,(hl)
         inc hl
-        ld h,(hl)
-        ld l,a
-        ld bc,B9T+V9B_LB
+        ld b,(hl)
+        ld hl,B9T+V9B_LB
         add hl,bc
-        call b9_pcs
-ob3:    ld hl,208               ; the gun under the crosshair's x
-        ld (b9_oy),hl
-        ld hl,B9T+V9B_GI
+        ld a,(bn_cy+1)
+        ld b,a
+        call ob_c+B9O
+ob3:    ld hl,B9T+V9B_GI        ; the gun under the crosshair's x
         ld a,(GUN+S_FR)
         or a
         jr z,ob4
         ld hl,B9T+V9B_GF
-ob4:    call b9_pcs
+ob4:    ld b,208
+        call ob_c+B9O
         ld ix,bn_slot+14*SL     ; the targets
         ld b,0+NT
 ob5:    push bc
@@ -1622,12 +1628,6 @@ ob5:    push bc
         and 0A0h
         cp 080h
         jr nz,ob7
-        ld l,(ix+S_X)
-        ld h,(ix+S_X+1)
-        ld (b9_ox),hl
-        ld l,(ix+S_Y)
-        ld h,(ix+S_Y+1)
-        ld (b9_oy),hl
         ld c,(ix+S_FAM)
         ld b,0
         ld hl,fam_base
@@ -1649,7 +1649,19 @@ ob6:    ld l,a
         add hl,hl
         ld bc,B9T+V9B_PO
         add hl,bc
-        call b9_pc4
+        ld b,(ix+S_Y)
+        ld c,(ix+S_X)
+        ld a,(ix+S_X+1)
+        or a
+        jr nz,ob6b
+        ld a,c                  ; (their pieces: dx -10 to 7)
+        sub 10
+        cp 239
+        jr nc,ob6a
+        call pf+B9O
+        jr ob7
+ob6a:   xor a
+ob6b:   call ps+B9O
 ob7:    ld bc,-SL
         add ix,bc
         pop bc
@@ -1666,8 +1678,7 @@ ob9:    ld a,d                  ; DE -> the entry past the last: A = the entries
         ld hl,b9_cnt
         ld b,(hl)
         ld (hl),a
-        ld l,a                  ; L = this table's, B = the one's before: that many more hidden
-        ld h,a
+        ld h,a                  ; H = this table's, B = the one's before: that many more hidden
 ob10:   ld a,h
         cp b
         jr nc,ob11
@@ -1704,38 +1715,47 @@ ob11:   ld a,(b9_sb)            ; what goes with the table
         ld (b9_nsat),a
         ret
 
-b9_pc4: ld a,4                  ; (a target's: 4 pieces at most, a full record has no end mark)
-        jr pc0
-b9_pcs: ld a,64                 ; HL -> pieces (dy, dx, pattern, attribute; ended by a dy of 80h), the object at (b9_ox),
-pc0:    ld (b9_pn),a            ; (b9_oy), DE -> the table's next entry
-pc1:    ld a,(hl)
+ob_c:   ld a,(bn_cx+1)          ; HL -> the gun's or the lock box's pieces (dx -49 to 47), B = its y
+        ld c,a
+        sub 49
+        cp 160
+        ld a,0
+        jr nc,ps
+pf:     ld a,(hl)               ; HL -> pieces (dy, dx, pattern, attribute; ended by a dy of 80h), the object at x = C,
+        cp 80h                  ; y = B, all of them within the sides; DE -> the table's next entry
+        ret z
+        inc hl
+        add a,b
+        ld (de),a
+        inc e
+        inc e
+        ld a,(hl)
+        inc hl
+        add a,c
+        ld (de),a
+        dec e
+        ld a,(hl)
+        inc hl
+        ld (de),a
+        inc e
+        inc e
+        ld a,(hl)
+        inc hl
+        ld (de),a
+        inc de
+        jr pf
+ps:     ld (b9_ox+1),a          ; the same at the picture's sides, A = x's high byte: x in the table's 10 bits, the pieces
+        ld a,c                  ; past them left out
+        ld (b9_ox),a
+ps1:    ld a,(hl)
         cp 80h
         ret z
         inc hl
+        push bc
         push hl
-        ld c,a
-        rla
-        sbc a,a
-        ld b,a
-        ld hl,(b9_oy)
-        add hl,bc
-        ld a,h
-        or a
-        jr z,pc2
-        inc a
-        jr nz,pc6
-        ld a,l                  ; (above line 0: from -15)
-        cp 0F1h
-        jr c,pc6
-        jr pc3
-pc2:    ld a,l
-        cp 211
-        jr nc,pc6
-pc3:    ld (de),a
-        pop hl
+        add a,b
+        ld (de),a
         ld a,(hl)
-        inc hl
-        push hl
         ld c,a
         rla
         sbc a,a
@@ -1744,15 +1764,16 @@ pc3:    ld (de),a
         add hl,bc
         ld a,h
         or a
-        jr z,pc4
+        jr z,ps2
         inc a
-        jr nz,pc7
+        jr nz,ps3
         ld a,l
         cp 0F1h
-        jr c,pc7
-pc4:    ld b,h
+        jr c,ps3
+ps2:    ld b,h
         ld c,l
         pop hl
+        inc hl
         inc e
         ld a,(hl)
         inc hl
@@ -1767,20 +1788,18 @@ pc4:    ld b,h
         inc hl
         ld (de),a
         inc de
-pc5:    ld a,(b9_pn)
-        dec a
-        ld (b9_pn),a
-        jr nz,pc1
-        ret
-pc6:    pop hl                  ; (out of the picture: no entry)
+        pop bc
+        jr ps1
+ps3:    pop hl
         inc hl
         inc hl
         inc hl
-        jr pc5
-pc7:    pop hl
-        inc hl
-        inc hl
-        jr pc5
+        pop bc
+        jr ps1
+B9O_LEN:   equ $-b9o_rom
+        if (B9O_AT+B9O_LEN > B9_RL) | (mf_pp+2 > B9O_AT)
+        error "msx/v9k/v9bonus.asm: the sprite table's code past B9_RL"
+        endif
 
 ; --- the crosshair's horizontal line: the names of its row with the line (V9B_NL + the line's row in the cells), in B9_LR
 b9_lin:
@@ -1939,16 +1958,19 @@ ls4:    inc b
         ld (B9_RL),a
         ret
 
-; --- the colours: the state's 64 when it changes (the play's while the shooting runs, else the text states'), the cycles,
-; the records of colours by lines
+; --- the colours: the state's 64 when it changes (the play's while the table shown holds objects, else the text states'),
+; the cycles, the records of colours by lines
 b9_col:
         xor a
         ld (B9_PL),a
-        ld a,(bn_st)
-        dec a
-        ld a,1
+        ld a,(b9_spt)
+        inc a
+        ld h,a
+        ld l,0+ST_LY-256
+        ld a,(hl)
+        inc a                   ; (0FFh: none)
         jr z,co1
-        xor a
+        ld a,1
 co1:    ld hl,b9_pst
         cp (hl)
         jr z,co3
@@ -1971,18 +1993,37 @@ co2:    ld de,B9_PL
         ldir
         ld a,0FFh
         ld (b9_cyn),a
-co3:    ld a,(bn_txt)           ; a cycling text shown?
+co3:    ld a,(bn_st)            ; TIME OVER's first picture, with the last objects: its white in two of the burst's
+        cp 2                    ; entries
+        jr nz,co3c
+        ld a,(b9_pst)
+        or a
+        ld hl,B9T+V9B_PT+6*3
+        ld a,6*4
+        jr nz,co5
+co3c:   ld a,(b9_txs)           ; a cycling text shown?
         ld c,a
         and TX_TGTH+TX_PERF
         jr z,b9_ptr
-        ld a,(b9_cy0)
-        ld b,a
-        ld a,(b9_stp)
-        sub b
+        ld hl,(bn_k)            ; TARGET: V9B_CY's step (k / 4) mod 8
+        ld a,l
+        ld de,B9T+V9B_CY
         bit 6,c
         jr z,co4
-        rrca                    ; (PERFECT SHOOTER! every 8 steps, TARGET every 4)
-        and 7Fh
+        ld de,B9T+V9B_CP        ; PERFECT SHOOTER!: white (step 7) till k is 8, then V9B_CP's step (k / 8) mod 8, a frame
+        ld a,h                  ; later while the points are paid out
+        or a
+        jr nz,co3a
+        ld a,l
+        cp 8
+        ld a,7*8
+        jr c,co3b
+co3a:   ld a,(bn_sub)
+        cp 5
+        ld a,l
+        jr nz,co3b
+        dec a
+co3b:   rrca
 co4:    rrca
         rrca
         and 7
@@ -1990,17 +2031,16 @@ co4:    rrca
         cp (hl)
         jr z,b9_ptr
         ld (hl),a
-        ld b,a
+        ld l,a
         add a,a
-        add a,b
+        add a,l
         add a,a
-        ld c,a
-        ld b,0
-        ld hl,B9T+V9B_CY
-        add hl,bc
+        ld l,a
+        ld h,0
+        add hl,de
         ld a,(b9_pst)
         or a
-        jr z,co5
+        jr z,co4a
         ld a,(b9_c3)            ; the play: the last two colours of the bottom texts' record not in use, then that one
         xor 0+B9_RX
         ld (b9_c3),a
@@ -2010,11 +2050,13 @@ co4:    rrca
         ld bc,6
         ldir
         jr b9_ptr
-co5:    ld de,B9_PL             ; the text states: entries 13 and 14 of bank 0
+co4a:   ld a,0+V9B_CY_P         ; the text states: entries 13 and 14 of bank 0
+co5:    ld de,B9_PL             ; (HL -> two entries' colours, A = R#14)
+        ex af,af'
         ld a,1
         ld (de),a
         inc de
-        ld a,0+V9B_CY_P
+        ex af,af'
         ld (de),a
         inc de
         ld a,6

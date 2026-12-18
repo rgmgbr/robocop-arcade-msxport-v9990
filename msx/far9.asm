@@ -279,9 +279,19 @@ bl2:
 bl3:
         ld (bn_acc),hl
         djnz bl1
+        if V9K                  ; (bn2) a step a picture, so that each of the arcade's frames is shown: one that a late
+        ld hl,b9_owe            ; picture leaves over comes with the next of our frames that has none
+        ld a,(hl)
+        add a,c
+        ld (hl),a
+        jr z,bn_loop
+        dec (hl)
+        ld c,1
+        else
         ld a,c
         or a
         jr z,bn_loop
+        endif
 bl4:
         push bc
         call bn_step
@@ -495,6 +505,7 @@ bn_step:
         xor h
         ld h,a
         ld (bn_rnd),hl
+bs_go:                          ; (tools/v9k/bn2/bnrun.tcl puts a MAME run's stick and random byte here)
         ld a,(bn_st)
         or a
         jp z,bs_0
