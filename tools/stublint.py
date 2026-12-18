@@ -14,6 +14,8 @@ The rule checked, on the sources the V9K build assembles (msx/game.asm, the Make
 - and every reference to the pictures' bank variables (bm_b, gn_b, fld_b, fld8_b, bk_b, spr_hb: msx/far4.asm
   x_map_set's row; a store `ld (NAME),a` is not a read), or to an equate that is one of them (`X: equ bk_b`; an
   expression such as `bk_b+1` is another variable and is not followed)
+- (jy2) and every `add a,SPR_BANK`: a record or a pool entry of RoboCop's V9958 blob, whose banks past its head the
+  V9K build leaves out (tools/v9k/jy2/sprhead.py; a plain `ld a,SPR_BANK` maps the head or puts the sound chip away)
 lies inside `if V9K == 0` (or the `else` of `if V9K`), where the V9K build does not assemble it. The exceptions are
 explicit lists below, each entry with its reason:
 - DEAD: routines proven dead in the V9K build (never run: their callers are gated, or the V9K flow never reaches
@@ -51,6 +53,13 @@ VARS = ("bm_b", "gn_b", "fld_b", "fld8_b", "bk_b", "spr_hb")
 # (m2a) the blobs the V9K build must leave out (rom.md (e)); the older stubs (K3c, K5) are read from the Makefile too
 # (map 1's BIKE and ED stay: their loads time ED-209's arrival, msx/ed209.asm et_w0 and el_line)
 M2A_STUBS = ("VAN27", "DF27", "BK27", "FL27", "FL28", "BM27", "GN27", "SPD", "FLD", "BM", "GN")
+# (jy2) the later maps' V9958 pictures: map 4's boss, map 3's, map 5's robots, their bombs, map 5's boss, map 7's missile
+JY2_STUBS = ("BS4", "CRN3", "RB5", "BMB", "BS5", "M26")
+# (jy2) RoboCop's blob SPR is cut to its head in the V9K build (tools/v9k/jy2/sprhead.py): its records and pool are
+# reached by a bank counted from SPR_BANK, always as this instruction; each site must be a routine of DEAD
+SPR_CUT_RE = re.compile(r"--blob\s+SPR=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),\S*spr_head\.bin --blob ROOMA=~11,")
+SPR_POOL_RE = re.compile(r"\s*add\s+a\s*,\s*SPR_BANK\s*", re.I)
+SPR_POOL = "SPR_BANK+"
 STUB_RE = re.compile(r"--blob(?:hi)?\s+(\w+)=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),@\)")
 SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)")
 LABEL_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
@@ -63,6 +72,12 @@ GEN_DIRS = ("rom", "conv", "conv/m27", "conv/bonus", "conv/ending", "v9k/game") 
 DEAD = {
     ("robosprites.asm", "rec_of"): "his V9958 record (spr_hb); its callers are robo_sprites' (msx/frame.asm picture returns "
                                    "before robo_sprites with V9K)",
+    ("bullets.asm", "pool_src"): "(jy2) a pool entry of SPR (the banks the V9990 edition cuts): rs_upload and his colour "
+                                 "rows (robo_sprites only), msx/isr.asm pc_get and pc_fuse (the scenery pieces' masks: "
+                                 "PCMAPS 0 and PCR8 empty with V9K)",
+    ("bud_far.asm", "ppa2"): "(jy2) his one-layer row's pool entry (SPR's cut banks): the V9958 budget, robo_sprites only",
+    ("far10.asm", "xtc1"): "(jy2) x_tipc10's colour rows (SPR's cut banks): msx/swfar.asm sat_rows, robo_sprites only",
+    ("bud_far.asm", "bv4"): "(jy2) the bombs' ball's patterns (BMB): bb_v7, x_pjc's start, robo_sprites only",
     ("bud_far.asm", "pj_pix"): "the projectiles' V9958 rows (x_bud, from robo_sprites' budget: skipped with V9K)",
     ("bud_far.asm", "pjc0"): "pj_pix's tail (the same)",
     ("far10.asm", "x_tip10"): "robo_sprites' (rs_rm): skipped with V9K",
@@ -207,6 +222,7 @@ class Lint:
         self.build = (ROOT / "build") if build is None else build
         self.mk = makefile.read_text()
         self.stubs = sorted(set(STUB_RE.findall(self.mk)))
+        self.sprcut = bool(SPR_CUT_RE.search(self.mk))
         self.tokens = {f"{n}_BANK" for n in self.stubs}
         if "SPD" in self.stubs:
             self.tokens |= {"SPD_S3B", "SPD_W3B"}
@@ -323,6 +339,8 @@ class Lint:
             if EQU_RE.match(code) or low.startswith("error"):
                 continue
             body = code[m.end():] if m else code
+            if self.sprcut and SPR_POOL_RE.fullmatch(body):
+                self.hits.append((name, n, routine, SPR_POOL))
             toks = set(TOKEN_RE.findall(body))
             for t in sorted(toks & stub_names):
                 self.hits.append((name, n, routine, t))
@@ -371,7 +389,7 @@ class Lint:
                 [("G", k) for k in sorted(GENERATED) if ("G", k) not in used]
         if self.built:
             stale += [("T",) + k for k in TABLES if ("T",) + k not in used]
-        missing = [s for s in M2A_STUBS if s not in self.stubs]
+        missing = [s for s in M2A_STUBS + JY2_STUBS if s not in self.stubs] + ([] if self.sprcut else ["SPR's cut"])
         return bad, stale, missing
 
 

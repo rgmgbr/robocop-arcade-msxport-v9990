@@ -2388,6 +2388,12 @@ vq_ln:
 
 
 vq_line:                        ; the next piece's next line, its bytes (w / 2) taken from HL's budget by
+        if V9K                  ; (jy2) the V9990 edition leaves CRN3 out: all loaded at once, nothing into the V9958
+        ld a,3
+        ld (VQ_SET),a
+        scf
+        ret
+        else
         ld a,(VQ_PC)            ; the caller (8 a call, about); C: none left
         cp CRN_N
         jr c,vqn1
@@ -2478,6 +2484,7 @@ vqn3:
 vqn5:
         or a
         ret
+        endif
 
 
 

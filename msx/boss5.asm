@@ -1355,6 +1355,7 @@ bls0:
         dec a
         jr nz,bls0
 bls1:
+        if V9K == 0             ; (jy2) the V9990 edition leaves BS5 out: its lines counted, nothing into the V9958
         ld a,h
         rlca
         rlca
@@ -1395,6 +1396,7 @@ bls3:
 bls4:
         pop af
         call map8
+        endif
         ld hl,b5_ll             ; its next line
         inc (hl)
         ld a,(hl)

@@ -790,6 +790,14 @@ def main(argv: list[str]) -> int:
         print(__doc__.strip().splitlines()[-2], file=sys.stderr)
         return 2
     prefix, cols, asm, out = Path(argv[1]), int(argv[2]), Path(argv[3]), Path(argv[4])
+    rooms = []                                  # (jy2) NAME=~N, low or high: N empty banks kept where a blob was, so that
+    for group in (blobs, blobs_hi):             # the blobs after it keep their banks (the V9990 edition's room for the
+        for k, (name, path) in enumerate(group):    # next maps: NAME_BANK its first; a poison build fills them with the
+            if str(path).startswith("~"):       # marker, so that a read of what was there is seen)
+                rfile = out.parent / f"room_{name.lower()}.bin"
+                rfile.write_bytes(bytes(int(str(path)[1:]) * BANK))
+                group[k] = (name, rfile)
+                rooms.append(name)
     st_rows = {}
     sd_at, ff_src = {}, {}                                # map -> its solids' offset in its blob M<n> (msx/solids.asm)
     pc_at = {}                                  # map -> its scenery pieces' offset in M<n> (msx/pieces.asm)
@@ -1329,7 +1337,8 @@ def main(argv: list[str]) -> int:
           f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}")]
       + [ln for name, bname, path in blob_tails for ln, in (
           [f"{name}_BANK: equ {blob_last_bank(bname)}"], [f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}"])]) + "\n" + "".join(
-        path.with_suffix(".inc").read_text() for name, path in stubs_hi if path.with_suffix(".inc").exists()) + "".join(
+        path.with_suffix(".inc").read_text() for name, path in stubs_hi    # (jy2: M26's left out as the blobs' below)
+        if path.with_suffix(".inc").exists() and not (name[:1] in "TMS" and name[1:].isdigit())) + "".join(
         path.with_suffix(".inc").read_text() for name, path, _ in blob_at
         if path.with_suffix(".inc").exists() and not (name[:1] in "TMS" and name[1:].isdigit())   # (--map's: none;
         and name != "SPD"))                     # the delta's SPD_REL is its converter's place: mapset.inc's)
@@ -1619,6 +1628,10 @@ def main(argv: list[str]) -> int:
             print(f"--poison: bank {stub_bank} is not empty", file=sys.stderr)
             return 1
         image[at:at + BANK] = (POISON_TAG * (BANK // len(POISON_TAG) + 1))[:BANK]
+        for name, path, b in blob_at:           # (jy2) the rooms too: what was there must never be read
+            if name in rooms:
+                n = path.stat().st_size
+                image[b * BANK:b * BANK + n] = (POISON_TAG * (n // len(POISON_TAG)))[:n]
     if opl:                     # (S1ab) the OPL4's streams, linear (tools/opl4/opl4music.py), into the room
         data = opl.read_bytes() # left: empty banks, then the effects' strips' slots left, then the far banks'
         PGT = 0x17C8            # tails; each read at A000h-B7FFh (the MSX Pico+'s rule, as the music's). The
@@ -1677,6 +1690,10 @@ def main(argv: list[str]) -> int:
           f"(the 2 MiB limit: docs/ROM_BUDGET.md)")
     if stubs_hi:                                # (K5) what the V9990 edition leaves out (NAME_BANK 1, never read)
         print("stubs (no data): " + " ".join(name for name, _ in stubs_hi))
+    for name, path, b in blob_at:               # (jy2)
+        if name in rooms:
+            n = path.stat().st_size // BANK
+            print(f"room {name}: banks {b}-{b + n - 1} ({n})" + (", filled with the marker" if poison else ", empty"))
     if poison:
         print(f"poison bank {stub_bank} (every stub's NAME_BANK; {POISON_TAG.decode().strip()!r})")
     cheats = "".join(f", {n.lower()}" for n in ("CHEAT", "INVULN") if cheat[n])

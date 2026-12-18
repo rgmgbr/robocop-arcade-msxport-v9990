@@ -157,6 +157,9 @@ x_rb_load:
         cp 5
         ret nz
         endif
+        if V9K                  ; (jy2) the V9990 edition leaves RB5 out: nothing into the V9958
+        ret
+        else
         ld a,(sh_8)
         push af
         ld a,RB5_BANK
@@ -222,6 +225,7 @@ rbl2:
         djnz rbl1
         pop af
         jp map8
+        endif
 
 ; --- (rb_init, map 5's start) none drawn, no job's state, the counters 0
 ; --- (rb_init, map 5's start) none drawn, no list, no window, the counters 0
@@ -2492,6 +2496,9 @@ rbl6e:
 ; home (page 3's x 168 of line 864 on: msx/boss6.asm B6H_GX) overwrites the slabs at x 176 (the dome robots' poses
 ; 5-7) while no dome robot is drawn: the Expert's ride misses (M6c3d 2). DL + 8 to DL + 19: rbl6's scratch
 x_rb_rl6:
+        if V9K                  ; (jy2: as x_rb_load)
+        ret
+        else
         ld hl,rb_sl6
         ld (DL+18),hl
         ld a,(sh_8)
@@ -2564,6 +2571,7 @@ rrl5:
         djnz rrl1
         pop af
         jp map8
+        endif
         endif
 sbr6:                           ; (sb_region) map 6: the union SBU as the region at RG6 (sbr3's way)
         ld a,FAR27_BANK         ; (M6S2h) the bombs' bursts drawn too (and wanted while the list runs): the other VDP

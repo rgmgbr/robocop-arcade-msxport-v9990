@@ -544,3 +544,18 @@ were never changed.
 - **RAM:** nothing new of the maps'. The round uses C000h-CCFFh and D100h-DFFFh, where no map and no front lives in the
   front's mode 3 (msx/v9k/v9bonus.asm's head), and page 0's FB_T0 (2 B on RTX_KEY's, free then).
 - 255 of 256 banks hold data, as before; the OPL4's streams did not move.
+
+## Measured: V9990 edition, jy2, the room for map 4 and the maps after it (2026-12-18)
+
+- **22 of 256 banks are empty** (255 held data before): **4-14** (11 side by side), **155-164** (10 side by side) and 255
+  (the last bank: a card that holds 255 banks does not have it, so no product's data goes there).
+- **The later maps' V9958 pictures out** ("@" stubs of the Makefile's V9K recipe, their readers gated): BS4 (map 4's boss, 3
+  banks), CRN3 (map 3's), RB5 and BMB (map 5's robots and bombs), BS5 (map 5's boss, 3), M26 (map 7's missile): 10 banks.
+- **RoboCop's V9958 blob SPR cut to its head** (tools/v9k/jy2/sprhead.py): 2,470 bytes at their old place in bank 3 (the index,
+  the lookups the rules read, the shots), its other 11 banks free. Bank 3 has 5,722 bytes free after it.
+- **Nothing moved:** the Makefile's `ROOMA=~11` and `ROOMB=~10` (tools/mkrom.py: a room, N empty banks kept where a blob was)
+  keep every blob after them at its bank, and the OPL4's streams at theirs. Only RTX (the rounds' texts, 1 bank) moved, from
+  160 to 154, so that 155-164 are in a row. A later map's blob takes a room's place: `--blob NAME=file --blob ROOMA=~(11 - n)`.
+- 224 of the 256 banks are byte-equal to test ROM 54's build. The others: the 22 above, RTX's, its number in FAR7 and FAR9 (3
+  bytes), five bytes never run in FAR10, the number of BMB in a routine never run in FAR18, and the code of maps 3 and 5-7
+  (FAR22, FAR23, FAR25, FAR26, FAR27). zcost against W/main_logs/zc_new40: 0 bytes of map 1's code.
