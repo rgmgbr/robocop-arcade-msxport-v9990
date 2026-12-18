@@ -9,7 +9,7 @@ drawing steps read: build/archive/jy3/format.md. With a build tree (BUILD, else 
 - the scenes: 80 bytes each, their keys rising, the top HUD group's two entries the same in all;
 - the objects drawn by code: every number has its record, the press's four by its y, the covering cells one piece of bank 0 each,
   and only the street's objects ask for the keys that the arena takes away;
-- the bands: what MID, LOW and the car's run write, the blank puts back;
+- the bands: what MID, LOW and the car's run write, the blank puts back; RoboCop's map for the top one leads to a bank that no band writes there;
 - the arena: no name past its patterns or on the two boxes, five rows of the box in each height's strip, no picture over another.
 The last tests give the checks a file with one byte changed, and they must notice."""
 import json
@@ -290,6 +290,20 @@ class Game4(unittest.TestCase):
         self.assertEqual(len(asm(hud, "m4_wpi3")), 256)
         at = e["V9_SW_BLANK"] + o["M4_WPSWP"]
         self.assertEqual(list(self.raw[at:at + 3]), asm(hud, "m4_wp0c"))
+
+    def test_top_map(self):
+        """RoboCop's pieces of bank 2 on the top HUD band's lines go through M4_TMAP to bank 1: no band writes that bank up there."""
+        e, o = self.e, self.o
+        t = asm(self.inc, "M4_TMAP")
+        self.assertEqual((len(t), t[0], min(t[1:]) > 0, max(t) < 16), (16, 0, True, True))
+        mid, _ = swaps(self.raw, e["V9_SW_MID"])
+        self.assertEqual(o["M4_TMAP_Y"], o["M4_BL_MID"] + len(mid))                # MID's last entry is in force from this line on
+        own = lambda b, i: tuple(self.raw[e["V9_PAL"] + 48 * b + 3 * i:][:3])                                    # noqa: E731
+        hud = {k for k, c in swaps(self.raw, e["V9_SW_BLANK"])[0] if k[0] and c != own(*k)}
+        self.assertEqual(({b for b, i in hud}, hud <= {k for k, c in mid}), ({2}, True))
+        # none becomes another hue: at most 6 of 31 away in any channel (7, 8 and 12, the hit flash's greens, are never his own)
+        far = [max(abs(x - y) for x, y in zip(own(2, i), own(1, v))) for i, v in enumerate(t) if i not in (0, 7, 8, 12)]
+        self.assertLessEqual(max(far), 6)
 
     def test_arena(self):
         o, js = self.o, self.js["arena"]

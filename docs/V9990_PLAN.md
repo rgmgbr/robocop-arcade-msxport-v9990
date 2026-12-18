@@ -10470,7 +10470,7 @@ the repository: build/archive/jy3/ (format.md: every byte; pictures.md: the figu
   the sources.
 - **The model, v9pic4.py:** the V9990's picture of a moment (a run and a tick, or a json of the camera and the objects) from the files alone, read as the engine reads
   them. jy3_proof.py compares it with the arcade, jy3_lines.py counts the sprites a line, jy3_pair.py draws the pairs.
-- **tests/test_jy3.py:** 14 tests of the form, without numpy (skipped without a build tree).
+- **tests/test_jy3.py:** 15 tests of the form, without numpy (skipped without a build tree).
 
 **Verified (V):**
 - **V [JY3] the proof:** 1,940 moments of sixteen runs, 105 million pixels: none missing, none out of place, none of another object. 1,118 pixels are the same object's in
@@ -10485,6 +10485,8 @@ the repository: build/archive/jy3/ (format.md: every byte; pictures.md: the figu
   on the girders.
 - **V [JY3] the lines,** % of the ticks with a line over 16 and no gate (the most on a line): A 12.3 (21), B 6.3 (21), C 7.1 (25), D 9.6 (21), E 13.6 (30), F 4.0 (20), G 5.5 (27). With whole
   presses and covers B had 39; with the vehicles' arms as sprites G had 23.5.
+- **V [JY3] RoboCop jumps into the HUD's lines:** from a press at its top (y 662) his head reaches window line 21, where bank 2 holds the HUD's colours until line 45. His pieces of bank 2 that start above it
+  go through a map of 16 bytes to bank 1 (M4_TMAP): at most 2 in a picture, one new copy a tick. With it, over every tick of the sixteen runs, one thing is left in a band's colour: the sign below.
 - **V [JY3] a press by height:** four small records by formulas of y hold only what its gantry, in the front layer, leaves visible: at most 5 sprites a line, no cover of its own.
 - **V [JY3] the arena:** layer A holds the vehicle that moves with its arm and claws (868 of 896 patterns), layer B the scenery with the one at rest (253 of 512). The claws
   move at nearly every tick and stand open only 10 % of the time: no set of names alone can show them, so they are put together in a box of 64 x 40 dots of patterns.
@@ -10498,5 +10500,5 @@ the repository: build/archive/jy3/ (format.md: every byte; pictures.md: the figu
 - **I [JY3]** the bigger losses cannot be seen as another hue at play's distance: judged by eye on sixteen pairs, at three times the size.
 
 **Known differences:** the farthest bluish houses on the horizon and the sky's dither take the sky's one colour; one crate's yellow frame is cream; the presses, the lift's tower and the
-concrete have fewer shades. In two rare moments some pixels of the play take a HUD band's colour: his jump off the second press (15 ticks of j4h, 338 pixels) and the ITEM sign on
-the lift's ride (7 ticks of j4s, 85 pixels).
+concrete have fewer shades. A pickup's ITEM sign at the window's left edge while the lift rises takes the bottom HUD band's
+colours (7 ticks of j4s, 85 pixels).
