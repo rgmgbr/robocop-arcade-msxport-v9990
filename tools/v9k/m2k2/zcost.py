@@ -6,7 +6,8 @@ Lists every 8 KB bank that differs, and in the renderer's code banks (FAR30, FAR
 every run of differing bytes with the nearest label before it (the new build's) and its class:
   site      an operand of a map site (mp_*): v9_mapset writes it; map 1's MT value is checked by tools/v9k/m2d/m2d_sites.py
   map2      page 0 from M2JT up (map 2's code and the tables past map 1's code end)
-  setup     FAR30's mp_patch/v9_mapset table operands and mp_desc's old room
+  setup     FAR30's mp_patch/v9_mapset table operands and mp_desc's old room; (jy2) mp_set's first 3 bytes, the choice of a
+            map's set (a round's start, the restart and the set's load call it, never a picture): map 4's is the third
   m2k3      (m2k3) FAR33 from d3_m2k3 (msx/v9k/v9ram.inc): map 2's bottom HUD group, called only from map 2's page 0
   vmap      (m2e) the V9990 edition's code of the vertical maps only, in the fixed code (bank 0: msx/isr.asm ivv1, iv_fh)
             and FAR2 (msx/isrfar.asm xic_r8's vertical path, msx/vscroll_far.asm cya3's jump): behind st_flags bit 0,
@@ -80,6 +81,7 @@ def main(argv):
                 c = "site " + sites[max(x for x in sites if x <= a0)]
             elif far == "far30" and (lb.get("mp_patch", -1) <= a0 < lb.get("mp_patch", -1) + 12 or
                                      lb.get("v9_mapset", -1) <= a0 < lb.get("mp_unz", 0x10000) or
+                                     lb.get("mp_set", -9) <= a0 and a1 <= lb.get("mp_set", -9) + 3 or
                                      lb.get("mpp4", -1) < a0 < lb.get("v9s_stop", -1)):
                 c = "setup"
             else:

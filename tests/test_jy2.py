@@ -1,6 +1,7 @@
-"""Step jy2 (2026-12-18): the room made in the ROM of the V9990 edition. RoboCop's V9958 blob cut to its head
-(tools/v9k/jy2/sprhead.py) on blobs made here; tools/stublint.py's rule for the cut banks and the later maps' pictures,
-each made to fail once on purpose."""
+"""Step jy2 (2026-12-18): the room made in the ROM of the V9990 edition, and round 4 reached. RoboCop's V9958 blob cut to
+its head (tools/v9k/jy2/sprhead.py) on blobs made here; tools/stublint.py's rule for the cut banks and the later maps'
+pictures; the readers of round 4's runs (ramown.py, r4new.py); the builder's far bank among the blobs: each made to fail
+once on purpose."""
 import shutil
 import subprocess
 import sys
@@ -87,7 +88,9 @@ class RoomLint(unittest.TestCase):
             self.assertIn(name, self.verdict()[2])
 
     def test_the_sprite_blob_must_be_cut(self):
-        self.mk.write_text(self.mk.read_text().replace("spr_head.bin --blob ROOMA=~11", "robocop_spr.bin"))
+        text = self.mk.read_text()
+        self.assertEqual(text.count("spr_head.bin --blob ROOMA="), 1)
+        self.mk.write_text(text.replace("spr_head.bin --blob ROOMA=", "robocop_spr.bin --blob ROOMA="))
         self.assertIn("SPR's cut", self.verdict()[2])
 
     def test_a_live_read_past_the_head_fails(self):
@@ -101,6 +104,93 @@ class RoomLint(unittest.TestCase):
         self.assertEqual(s.count("        if V9K                  ; (jy2)"), 1)
         p.write_text(s.replace("        if V9K                  ; (jy2)", "        if 0                    ; (jy2)"))
         self.assertIn("CRN3_BANK", [t for *_, t in self.verdict()[0]])
+
+
+class RamOwn(unittest.TestCase):
+    """ramown.py: a byte that the renderer's side and the rules both write is an error unless SHARED names it"""
+
+    def run_on(self, log):
+        with tempfile.TemporaryDirectory(prefix="jy2_") as tmp:
+            pre = Path(tmp) / "rom"
+            names = {"V9_HOLD": 0xC700, "b4_x": 0xC701, "FAR30_BANK": 56, "FAR31_BANK": 57, "FAR33_BANK": 59, "FAR34_BANK": 60,
+                     "FAR35_BANK": 14}
+            Path(f"{pre}.labels").write_text("".join(f"{k}:\tequ ${v:04x}\n" for k, v in names.items()))
+            (Path(tmp) / "log.txt").write_text(log)
+            r = subprocess.run([sys.executable, str(ROOT / "tools/v9k/jy2/ramown.py"), str(pre), str(Path(tmp) / "log.txt")],
+                               capture_output=True, text=True)
+            return r.returncode, r.stdout
+
+    def test_what_both_write_by_design_passes(self):
+        rc, out = self.run_on("C700 56 3 A100\nC700 fix 2 4100\nC701 46 9 A200\nR C701 fix 1 4200\n")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("R C701", out)
+
+    def test_anything_else_fails(self):
+        for c in ("14", "p0", "60"):            # FAR35, page 0's renderer, FAR34
+            rc, out = self.run_on(f"C701 {c} 1 A100\nC701 46 9 A200\n")
+            self.assertEqual(rc, 1, out)
+            self.assertIn("b4_x", out)
+
+    def test_one_side_alone_passes(self):
+        self.assertEqual(self.run_on("C701 46 9 A200\nC701 fix 1 4100\n")[0], 0)
+
+
+class NewGame(unittest.TestCase):
+    """r4new.py: a new game after round 4's end against a first one"""
+
+    def run_on(self, a, b):
+        with tempfile.TemporaryDirectory(prefix="jy2_") as tmp:
+            for d, t in (("a", a), ("b", b)):
+                (Path(tmp) / d).mkdir()
+                (Path(tmp) / d / "rn_log.txt").write_text(t)
+            return subprocess.run([sys.executable, str(ROOT / "tools/v9k/jy2/r4new.py"), f"{tmp}/a", f"{tmp}/b"],
+                                  capture_output=True).returncode
+
+    def test_the_same_game_passes_and_a_tick_that_differs_fails(self):
+        log = "".join(f"{i} {i * 2} 688 0\n" for i in range(1, 9))
+        self.assertEqual(self.run_on(log, log), 0)
+        self.assertEqual(self.run_on(log, log.replace("5 10 688", "5 11 688")), 1)
+        self.assertEqual(self.run_on(log, log.rsplit("8 16", 1)[0]), 1)       # a shorter game
+        self.assertEqual(self.run_on("", ""), 1)                               # nothing compared is no proof
+
+
+class TileCacheOff(unittest.TestCase):
+    """map 4's copy of the tile cache's hook (msx/v9k/v9map4.asm r4_tgi) is map 2's (msx/far6.asm tgi_img) but for the map"""
+
+    @staticmethod
+    def block(path, first, last, text=None):
+        out, on = [], False
+        for ln in (text or (ROOT / path).read_text()).splitlines():
+            if ln.startswith(last + ":"):
+                break
+            on = on or ln.startswith(first + ":")
+            if on:
+                c = " ".join(ln.split(";")[0].replace(first + ":", "").split())
+                if c:
+                    out.append(c)
+        return out
+
+    def test_the_same_code(self):
+        a = self.block("msx/far6.asm", "tgi_img", "tgi_end")
+        b = self.block("msx/v9k/v9map4.asm", "r4_tgi", "r4_tge")
+        self.assertGreater(len(a), 8)
+        self.assertEqual([x for x in a if x != "cp 2"], [x for x in b if x != "cp 4"])
+        self.assertEqual((a.count("cp 2"), b.count("cp 4")), (1, 1))
+        worse = (ROOT / "msx/v9k/v9map4.asm").read_text().replace("jp po,tc_get", "jp pe,tc_get")
+        self.assertNotEqual([x for x in a if x != "cp 2"], [x for x in self.block("", "r4_tgi", "r4_tge", worse) if x != "cp 4"])
+
+
+class FarAmongBlobs(unittest.TestCase):
+    """tools/mkrom.py --blob FARn=!file.asm: only the next far bank's name is taken"""
+
+    def run_on(self, name):
+        cmd = [sys.executable, str(ROOT / "tools/mkrom.py"), "nothing", "1", "nothing.asm", "nothing.rom", "--far",
+               "msx/far_a.asm", "--blob", f"{name}=!msx/v9k/b.asm"]
+        return subprocess.run(cmd, capture_output=True, text=True, cwd=tempfile.gettempdir())
+
+    def test_another_name_is_refused(self):
+        r = self.run_on("FAR9")
+        self.assertEqual((r.returncode, "the next far bank is" in r.stderr), (2, True), r.stderr[-300:])
 
 
 if __name__ == "__main__":

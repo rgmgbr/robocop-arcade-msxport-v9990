@@ -156,10 +156,18 @@ x_b4_tick:
         ld (ED_PH),a
         ld a,MQ_FADE
         ld (mus_q),a
+        if V9K                  ; (jy2) no V9938 set-up for the V9990 edition, as map 2's van (msx/van.asm): B4Q_SET 4 at T
+        ld hl,0FFFFh            ; (b4_load never runs) and B4Q_T from -1, so that the tune and the vehicles come at T + 63
+        ld (B4Q_T),hl           ; (MAME: the boss point's tick 1465, the vehicles' 1528: tools/mamewalk_map4.lua's clear)
+        ld a,4
+        ld (B4Q_SET),a
+        xor a
+        else
         ld hl,0
         ld (B4Q_T),hl
         xor a
         ld (B4Q_SET),a
+        endif
         ld (B4Q_PH),a
         ld (B4Q_ST),a
         ld (B4Q_TURN),a
@@ -257,9 +265,11 @@ bi3:
         ld (hl),0
         inc hl
         djnz bi3
+        if V9K == 0             ; (jy2: on the V9990 edition they come, as the arcade's: no mover's lines hold pieces)
         xor a                   ; (the van's crew rule: the arena's enemies still waiting for a sprite slot never
         ld (sp_q),a             ; come; none may start a mover, whose slabs' lines in page 3 hold pieces now)
         ld (sp_q+SPQ_LEN),a
+        endif
         ld iy,R_BLK             ; the four riders, made at once (no sprite slot: the job draws them)
         ld hl,2127
         ld de,567
@@ -1214,7 +1224,10 @@ bhz_w:
         cp 1
         ret nz
 bhz_punch:
+        if V9K                  ; (jy2) the arm and the claws let his shots through: 83 of them crossed their boxes in
+        else                    ; MAME's runs j4n and j4s, none ended there (39 on the cab, 21 out of the view, 23 lower)
         call b4_shield          ; (F7f2) the arm and the claws stop his shots ($4CC8 0)
+        endif
         ld a,(r_f236)           ; his punch (obj_step4): $0B, a loss of 4, once a punch
         bit 1,a
         jr z,bhz_pno

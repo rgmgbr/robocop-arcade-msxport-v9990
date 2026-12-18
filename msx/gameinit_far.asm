@@ -27,13 +27,18 @@ x_game_init:                    ; (msx/game.asm, after the front; the display of
         ld hl,fb_d4x
         call fx_far             ; (never back)
 gi_d42:
-        and 4
+        bit 2,a
+        ld b,2
+        jr z,gi_d43
+        bit 4,a                 ; (jy2) the 4 key: round 4 (the junk yard), its text first, as the 2 key's round 2
         jr nz,gi_d4
+        ld b,4
+gi_d43:
         ld a,LIVES
         ld (st_carry+4),a
-        ld a,2
+        ld a,b
         ld (st_carry+5),a
-        ld a,FAR34_BANK         ; (m2r2) map 2's shutters on, round 2's intro owed (msx/v9k/v9text.asm fl_d4s)
+        ld a,FAR34_BANK         ; (m2r2) map 2's shutters on, the round's intro owed (msx/v9k/v9text.asm fl_d4s)
         ld hl,FAR_AT+15
         call fx_far
 gi_d4:

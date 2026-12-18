@@ -57,11 +57,12 @@ M2A_STUBS = ("VAN27", "DF27", "BK27", "FL27", "FL28", "BM27", "GN27", "SPD", "FL
 JY2_STUBS = ("BS4", "CRN3", "RB5", "BMB", "BS5", "M26")
 # (jy2) RoboCop's blob SPR is cut to its head in the V9K build (tools/v9k/jy2/sprhead.py): its records and pool are
 # reached by a bank counted from SPR_BANK, always as this instruction; each site must be a routine of DEAD
-SPR_CUT_RE = re.compile(r"--blob\s+SPR=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),\S*spr_head\.bin --blob ROOMA=~11,")
+SPR_CUT_RE = re.compile(r"--blob\s+SPR=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),\S*spr_head\.bin --blob ROOMA=\$\(if \$\(filter 55,\$\(LAB\)\),~11,"
+                        r"~10 --blob FAR35=!msx/v9k/v9map4\.asm\),")
 SPR_POOL_RE = re.compile(r"\s*add\s+a\s*,\s*SPR_BANK\s*", re.I)
 SPR_POOL = "SPR_BANK+"
 STUB_RE = re.compile(r"--blob(?:hi)?\s+(\w+)=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),@\)")
-SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)")
+SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)|--blob\s+FAR\d+=!(msx/[\w/]+\.asm)")
 LABEL_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
 EQU_RE = re.compile(r"^\s*([A-Za-z_]\w*):\s*equ\b(.*)$", re.I)
 TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -115,7 +116,7 @@ REFS = {
 # the includes that are build products (none is in msx/): tables and equates, never scanned as code
 GENERATED = frozenset("""
 anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
-ending_tab ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
+ending_tab far30x far31x far33x far34x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
 music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab sfx_tabv slabpic solids
 stages stages2 strips tag talk talk7 tkpics v9bonus v9bonus_z v9cls v9k v9k_scenes v9mt v9mtd v9mts v9zx van_tab w2_pv w2_tab w3_pv
 w3_tab
@@ -226,7 +227,7 @@ class Lint:
         self.tokens = {f"{n}_BANK" for n in self.stubs}
         if "SPD" in self.stubs:
             self.tokens |= {"SPD_S3B", "SPD_W3B"}
-        self.roots = ["game.asm"] + [p[len("msx/"):] for p in SRC_RE.findall(self.mk)]
+        self.roots = ["game.asm"] + [(p or q)[len("msx/"):] for p, q in SRC_RE.findall(self.mk)]
         self.hits = []                          # (file, line, routine, token)
         self.seen = set()
         self.files = {}                         # path -> its text, every file scanned

@@ -25,7 +25,11 @@ LVL:       equ LF_RAM          ; (the first lift's slot: +1 its look, +2 x, +4 y
 lv_tick:                        ; (bk_tick_d, before the drum's) maps whose first lift is map 4's platform
         ld a,(lf_n)
         or a
+        if V9K                  ; (jy2) no V9958 job: the V9990 draws the lifts from their slots (LF_RAM, msx/lift_far.asm:
+        ret                     ; their rules never read LVD, what this job drew); the same bytes for the maps without one
+        else
         ret z
+        endif
         ld a,(LVL+1)
         or a
         if M6_ON                ; (M6a5b: only with map 6 in the ROM; without it main's code byte for byte)

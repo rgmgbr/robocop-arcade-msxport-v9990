@@ -2,12 +2,12 @@
 # the rooms that jy2 opened (a poison build fills them with the marker, tools/mkrom.py NAME=~N) and bank 3 (RoboCop's V9958
 # blob, cut to its head: each place that maps it is listed, for tools/stublint.py's DEAD list to be checked against).
 #   source tools/v9k/jy2/roomwatch.tcl          (it sources m2a_watch.tcl unless that is there already)
-#   set ::rw_rooms {{4 14} {155 164}}           the rooms' first and last banks (the builder prints them)
+#   set ::rw_rooms {{4 13} {155 164}}           the rooms' first and last banks (the builder prints them)
 #   m2a_watch_on OUTFILE 255                    then any run; OUTFILE as m2a_watch.tcl's, with "room maps N" a course
 if {[info procs m2a_watch_on] eq ""} {
     source [file join [file dirname [file normalize [info script]]] .. m2a m2a_watch.tcl]
 }
-if {![info exists ::rw_rooms]} { set ::rw_rooms {{4 14} {155 164}} }
+if {![info exists ::rw_rooms]} { set ::rw_rooms {{4 13} {155 164}} }
 proc rw_in {v} {
     foreach r $::rw_rooms { if {$v >= [lindex $r 0] && $v <= [lindex $r 1]} { return 1 } }
     return 0

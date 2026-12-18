@@ -114,6 +114,9 @@ x_boss_key:                       ; a test build: key 4 shows ENEMY (a boss of 6
         ld a,c
         or a
         ret z                   ; (held)
+        if V9K & D4_ON          ; (jy2) the 4 key is D4's start at round 4 (msx/gameinit_far.asm), held into the play
+        ret
+        endif
         di
         ld a,(b_demo)
         xor 1
