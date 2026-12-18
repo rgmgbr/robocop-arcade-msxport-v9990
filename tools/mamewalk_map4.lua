@@ -20,6 +20,8 @@
 --            its shots in the five aims and crouched, then at a magnet, a drum and the boss's vehicles
 --   claw     to the boss; held by the right vehicle's claw (MAMEWALK_M4HOLD ticks with no press, default 150, then the
 --            struggle), then by the left one's; the left vehicle destroyed first, then the right one
+--   crowd    as quiet to the boss and 300 ticks there; then both vehicles' energy poked to 1 and each destroyed by a
+--            jump's shots, nobody else aimed at: the map's end with whoever is still alive
 --   die_street, die_high, die_press, die_boss, die_time
 --            the pilot keeps his energy (MAMEWALK's energy poke off) to the place, then leaves him 1 point (die_time:
 --            the clock 0:01; die_press: under a press's way down) and stands still till he dies; a continue by
@@ -125,7 +127,7 @@ local function vehicles(s)
   for _, o in ipairs(s.objs) do if o.type == 0x22 and o.dying == 0 and o.energy > 0 then v[o.variant] = o end end
   return v
 end
-local function fight(s, t, order)
+local function fight(s, t, order, alone)
   local v = vehicles(s)
   local o = v[order[1]] or v[order[2]]
   if s.state == 1 and jump_t then                                  -- a jump's shots: one every 4 ticks
@@ -137,7 +139,8 @@ local function fight(s, t, order)
   if jump_t and t - jump_t <= 3 then return "-" end                 -- the jump starts a tick after the press
   jump_t = nil
   -- whoever walks at him first (not the riders)
-  local k, e = aim_at(s, function(q) return (q.b23 & 1) == 0 and q.type ~= 0x1e end)
+  local k, e
+  if not alone then k, e = aim_at(s, function(q) return (q.b23 & 1) == 0 and q.type ~= 0x1e end) end
   if k and math.abs(e.x - s.x) < 130 then return shoot(s, t, k) end
   if not o then return "-" end
   local right = o.variant == 1
@@ -175,12 +178,17 @@ function LEG.to_boss(how) return function(s, t)
   return go_to(s, t, 3000, how)
 end end
 function LEG.to(x, how) return function(s, t) return go_to(s, t, x, how) end end
-function LEG.fight(order) return function(s, t)
+function LEG.fight(order, alone) return function(s, t)
   if s.t02 ~= 0 then
     if ext then JYX.rec(true) end
     return "-"
   end
-  return fight(s, t, order)
+  return fight(s, t, order, alone)
+end end
+function LEG.weaken() return function(s, t, mem)              -- the boss set's two energies (+$17) to 1
+  for _, o in ipairs(s.objs) do if o.type == 0x22 then mem:write_u8(o.base + 0x17, 1) end end
+  note("the vehicles' energy poked to 1 at tick %d", s.tick)
+  return nil
 end end
 function LEG.stand(n, keys) return function(s, t) if s.tick - leg_t >= n then return nil end return keys or "-" end end
 function LEG.finish() return function(s, t) return "END" end end
@@ -303,6 +311,7 @@ local WALKS = {
   clear = function() return {LEG.to_boss("shoot"), LEG.fight({1, 2})} end,
   clear2 = function() return {LEG.to_boss("shoot"), LEG.fight({2, 1})} end,
   idle = function() return {} end,
+  crowd = function() return {LEG.to_boss("punch"), LEG.stand(300), LEG.weaken(), LEG.fight({1, 2}, true)} end,
   quiet = function() return {LEG.to_boss("punch"), LEG.stand(hold), LEG.finish()} end,
   high = function() return {
     LEG.to(807, "punch"), LEG.stand(330), LEG.to(919, "punch"), LEG.stand(330),
