@@ -12,7 +12,10 @@ with the frames the runs did not show (enemy_frames.frame_set, the guns seen).
    pairs of map2_m2f/sprites2.npz's index built again), new.
 2. The palettes: which of the sixteen sprite palettes have the same colours on maps 1, 2 and 4 (stage palettes).
 3. The re-cut cells by type, and how many of them are in the two stores (build/v9k/game, game2: v9c*.bin) byte for byte
-   when map 4's pictures take map 2's banks and pens (the fit of map2_m2f), or map 1's."""
+   when map 4's pictures take map 2's banks and pens (the fit of map2_m2f), or map 1's.
+4. One total for a map 4 that keeps map 2's three sprite banks: its own palettes 1, 2 and 14, which have no place there,
+   in a bank of their own (the scenery's: jybanks.py), the other cells not in the stores, the hit flash's cells (every
+   picture of a type that flashes, in palette 15) and RoboCop's four held frames."""
 import collections
 import json
 import os
@@ -197,6 +200,11 @@ def main(argv):
     sp1 = np.load(B / "v9k/map1_A/sprites.npz")
     fits = {"own": (np.array([{0: 2, 4: 3}.get(p, 1 + p % 3) for p in range(16)]), np.tile(np.arange(16), (16, 1))),
             "map 2's": (s2["bank_of"], s2["penmap"]), "map 1's": (sp1["bank_of"], sp1["penmap"])}
+    b4, p4 = np.array(s2["bank_of"]).copy(), np.array(s2["penmap"]).copy()
+    for p in (1, 2, 14):
+        b4[p], p4[p] = 4, np.arange(16)
+    fits["map 4's"] = (b4, p4)
+    fits["the flash"] = (b4, p4)
     bykey = collections.defaultdict(list)
     for name, r in objs.items():                      # the rows with no anchor (bullets, shots, the lift): a picture a cell
         k0, k1 = name.split("/")
@@ -204,7 +212,11 @@ def main(argv):
             for c, p in r["pairs_list"]:
                 if p != 15:
                     bykey[(k0, int(k1))].append([(c % n, p, False, False, 0, 0, False, 0)])
+    flashed = collections.defaultdict(list)
     for key, pc in allpics + [(k, pc) for k, l in extra.items() for pc in l]:
+        green = [(q[0], 15) + tuple(q[2:]) for q in pc][::-1]
+        if green and objs[f"{key[0]}/{key[1]}"]["flash"] and key[0] == "o":
+            flashed[key].append(green)
         pc = [q for q in pc if q[1] != 15][::-1]
         if pc:
             bykey[key].append(pc)
@@ -220,7 +232,7 @@ def main(argv):
             v = v[:, ::-1] if fx else v
             return np.ascontiguousarray(v[::-1] if fy else v)
         total, fresh = set(), {}
-        for key, pcs in bykey.items():
+        for key, pcs in (flashed if fit == "the flash" else bykey).items():
             if fit != "own" and key == ("r", 0):
                 continue                                  # (his records are grouped by part: the line RoboCop above)
             if fit == "own":
@@ -255,6 +267,11 @@ def main(argv):
     print(f"all: {len(allp)} pairs seen; {len(allp & (m1 | m2))} of them in maps 1 or 2's sets, {len(allp - m1 - m2)} new; map 1's set "
           f"{len(m1)} pairs, map 2's enemies {len(m2)}; the stores {len(store)} cells ({len(S)} distinct with their flips)")
     print("all re-cut:", res[("all", 0)])
+    a4, fl = res[("all", 0)]["map 4's: not in the stores"], res[("all", 0)]["the flash: not in the stores"]
+    held = len(robo["new"])
+    tot = a4[0] + fl[0] + 2 * held
+    print(f"map 4 with map 2's banks, its own palettes 1, 2 and 14 in a bank of their own: {a4[0]} new cells {a4[1]}; the hit flash of the types that "
+          f"flash {fl[0]} {fl[1]}; RoboCop's held frames {held}, and as many in the flash: {tot} cells, {tot * 128} bytes before any packing")
     json.dump({"palettes": same, "rows": {f"{k[0]}/{k[1]}": v for k, v in rows.items()}, "all": res[("all", 0)], "map1": len(m1), "map2": len(m2)},
               open(argv[3], "w"), indent=0)
 
