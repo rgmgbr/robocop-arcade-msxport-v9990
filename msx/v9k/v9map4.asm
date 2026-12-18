@@ -455,7 +455,7 @@ r4_ce:  ld hl,X34_fl_ce
 r4_ncmd:
         dw 0,0, 512,1920, 256,128       ; SX, SY, DX, DY, NX, NY
         db 0, 0Ch                       ; ARG, LOP (the source)
-        dw 0FFFFh, 0, 0                 ; WM, FC (0), BC
+        dw 0FF00h, 0, 0                 ; WM (layer B's half), FC (0), BC
         db 20h                          ; LMMV
 
 r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 4) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)

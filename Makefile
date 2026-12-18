@@ -1172,3 +1172,6 @@ include tools/v9k/map2.mk
 include tools/v9k/m2tb/m2chain.mk
 # (jy1, jy3) map 4's captures and data
 include tools/v9k/map4.mk
+# (jy4) map 4's data starts from maps 1's and 2's heads: their makers, for a make -n with nothing built
+$(BUILD)/v9k/game/v9h.bin: | v9game ;
+$(BUILD)/v9k/game2/v9h.bin: | v9game2 ;
