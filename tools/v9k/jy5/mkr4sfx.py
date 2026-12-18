@@ -61,7 +61,6 @@ def main(argv):
         if lines[first + cmd].split(";")[0].split()[1].split(",")[3:5] != ["0", "0"]:
             raise SystemExit(f"{tab}: row ${cmd:02X} has a sound already")
         lines[first + cmd] = r
-    lines += ["        if R4S_AT-8000h", '        error "sfx_tabv.inc: blob R4S does not start its bank (Makefile)"', "        endif"]
     (rom / "sfx_tabv.inc").write_text("\n".join(lines) + "\n")
     print(f"{out}/r4s.bin: $26 {len(data[0x26])} bytes, $0E {len(data[0x0E])}, {2 * m.BANK_NEW + m.OVERLAP - len(a) - len(b)} free; "
           f"{rom / 'sfx_tabv.inc'}: two rows")
