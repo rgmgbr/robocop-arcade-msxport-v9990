@@ -39,6 +39,7 @@ GANTRY = set(range(0x4DD, 0x4E3))               # the press's fixed part (arcade
 PRESS_X = (807, 919)                            # the two presses' anchors
 CX0, CX1, CY0, CY1 = 256, 1792, 368, 512        # the camera's range
 RUNS = ("j4n", "j4q", "j4h", "j4s", "j4c", "j4x", "j4w")
+MORE = ("j4b", "j4p", "j4f", "j4d1", "j4d2", "j4d3", "j4d4", "j4d5", "j4go")       # the boss's other order, the slab, the fist, five deaths, the game over
 
 
 def flip(px, f):
