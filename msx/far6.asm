@@ -2572,7 +2572,8 @@ m3_bfl:                         ; (sd_bar's m3h_bfl) his punch on a bar, C its i
 ;   in robo_sprites' room (msx/frame.asm picture returns before it in this edition: never run), and puts a call of W1_GO
 ;   at sth_pb. W1_GO puts sth_pb's ld hl,shot_boxes back at its first call off map 2 (a new game, the attract), and a
 ;   reset copies page 1 again. Map 1 before its clear never runs any of it (the hook is never on there).
-W1_AT:     equ 05800h           ; (robo_sprites 57E7h .. rs_s8 586Fh; past 57FFh: never the mapper's registers' range)
+W1_AT:     equ robo_sprites+25  ; (robo_sprites 57E7h .. rs_s8 586Fh: 5800h; a cheat build with INVULN: 2 bytes later, msx/
+                                ; robocop.asm robo_loss's jr; past 57FFh: never the mapper's registers' range)
 w1_img:                         ; (copied to W1_AT) weapon 1's boxes by direction ($CB96's 16 longs: count, then dx, dy,
 w1i_v:     db 1, 0,0,4,8        ;   half w, h): 0 and 8 $CBD6 (0, 0, 4, 8);
 w1i_d1:    db 2, 2,-3,4,8, -2,4,4,8     ; 1-3 and 9-11 $CBE0 (2, -3, 4, 8) and (-2, 4, 4, 8);
@@ -2606,8 +2607,8 @@ w1i_off:                        ; (off map 2: the hook off at once, sth_pb's ld 
         ret
 w1_end:
 W1_GO:     equ W1_AT+w1i_go-w1_img
-        if (W1_AT < robo_sprites+25) | (W1_AT+w1_end-w1_img > rs_s8) | ((W1_PT&255)+16 > 256)
-        error "msx/far6.asm: w1_img out of robo_sprites' room (57E7h..rs_s8) or W1_PT across a page"
+        if (W1_AT < robo_sprites+25) | (W1_AT < 05800h) | (W1_AT+w1_end-w1_img > rs_s8) | ((W1_PT&255)+16 > 256)
+        error "msx/far6.asm: w1_img out of robo_sprites' room (57E7h..rs_s8), in the mapper's range or W1_PT across a page"
         endif
 ;
 ; (m2y) The V9958's column job off the van's RAM (docs/V9990_PLAN.md M2Y). On this edition tc_load loads nothing, but

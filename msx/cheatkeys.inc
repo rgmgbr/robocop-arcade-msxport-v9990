@@ -13,6 +13,17 @@ x_cheat_keys:
         ld a,(st_map)
         or a
         ret z
+        if INVULN               ; (--invuln, m2t53) the time out kills no more: at 0:01 t_sub is set back each tick, so
+        ld a,(t_min)            ; msx/hud.asm hud_clock never reaches 0:00 and msx/shots.asm r_jumpcheck never sees it
+        or a                    ; (the clock stops at 0:01; here since the fixed code's 16 KiB had no room for
+        jr nz,xck0              ; r_jumpcheck's own jr)
+        ld a,(t_sec)
+        dec a
+        jr nz,xck0
+        call t_second
+        ld (t_sub),a
+xck0:
+        endif
         ld a,7
         call kb_row             ; (0: pressed) bit 0 F4, bit 1 F5
         bit 0,a

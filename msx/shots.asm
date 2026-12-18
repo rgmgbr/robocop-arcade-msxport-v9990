@@ -203,11 +203,8 @@ add_88:                         ; (HL: fraction, word) += DE (signed 8.8)
 r_jumpcheck:                    ; $181F2: no energy or no time -> state 6; jump pressed, not crouched ->
         ld a,(r_f236)           ; state 1
         bit 6,a
-        ret nz
-        if INVULN
-        jr rj1                  ; (a cheat build, tools/mkrom.py --invuln: no death; the clock stays at 0:00)
-        endif
-        ld a,(r_energy)
+        ret nz                  ; (a cheat build with --invuln: no hit takes energy, and msx/cheatkeys.inc stops the
+        ld a,(r_energy)         ; clock at 0:01, so neither comes; the fixed code had no room for a jr here)
         or a
         jr z,rj0
         ld a,(t_min)

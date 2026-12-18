@@ -54,10 +54,11 @@ class CheatTests(unittest.TestCase):
         self.assertEqual(defs, ["equ.inc", "ram.inc"])
 
     def test_invuln_touches_only_his_loss_death_and_time_out(self):
-        where = {p.name for p in (ROOT / "msx").glob("*.asm")
-                 for line, conds in conditions(p) if "INVULN" in conds}
-        # (his death's state moved to msx/cold_far.asm, the set-up bank FAR4, with room r2: a code move)
-        self.assertEqual(where, {"robocop.asm", "shots.asm", "cold_far.asm"})
+        paths = [*(ROOT / "msx").glob("*.asm"), ROOT / "msx" / "cheatkeys.inc"]
+        where = {p.name for p in paths for line, conds in conditions(p) if "INVULN" in conds}
+        # (his death's state moved to msx/cold_far.asm, the set-up bank FAR4, with room r2: a code move; m2t53: the
+        # time out's guard from msx/shots.asm r_jumpcheck to msx/cheatkeys.inc, the fixed code being full)
+        self.assertEqual(where, {"robocop.asm", "cold_far.asm", "cheatkeys.inc"})
 
     def test_the_makefile_passes_the_options(self):
         r = subprocess.run(["make", "-n", "rom", "TAG=5", "CHEAT=1", "INVULN=1", "BUILD=/nonexistent/build"],

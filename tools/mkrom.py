@@ -37,7 +37,8 @@ without it the release's cheat ROM, msx/input.asm lab_keys's TAG == 0 path): --c
 reads F5 and F4 once a tick (msx/far3.asm x_cheat_keys: F5 ends the map at once, the shutter and the
 next round as at its clear; F4 fills RoboCop's energy), and --invuln (with --cheat) takes no energy
 off at a hit and no life at a death, and the time out kills no more (msx/robocop.asm robo_loss,
-st_dying; msx/shots.asm r_jumpcheck). Their code is assembled only in such builds (CHEAT, INVULN).
+msx/cold_far.asm st_dying; msx/cheatkeys.inc stops the clock at 0:01). Their code is assembled only in such
+builds (CHEAT, INVULN).
 
 P7 (msx/far2.asm x_cad_set, robocop2's D2): --cad MAX,ADAPT,DOWN,ONE sets the logic ticks a picture may
 run when the pictures are slow: at most MAX (1-4); 2 from 4 VBLs a picture (after a picture of 2-3
