@@ -1041,8 +1041,8 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         jp fx_far
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
 m4j_x:
-        if $ > M4_R7
-        error "msx/v9k/v9r4.asm: piece 10 reaches jy7's room"
+        if $ > M4_R6B
+        error "msx/v9k/v9r4.asm: piece 10 reaches jy6's room"
         endif
         if X31_ov_cls != M4_JT
         error "msx/v9k/v9r4.asm: M4_JT off msx/v9k/v9ram4.inc"

@@ -95,6 +95,7 @@ H4_RND:    equ H4_TAB+39        ; the round's or a new life's set-up, the interr
 H4_N:      equ 14
 M4_R6:     equ H4_TAB+3*H4_N    ; 192Ah-1AE6h (445 B): page 0 room for step jy6
 M4_R6E:    equ v9_mreq
+M4_R6B:    equ 12E0h            ; 12E0h-13FFh (288 B): jy6's too, the records' loop (the end of msx/v9k/v9r4.asm's piece 10's room)
 
 ; --- FAR35's entries past msx/equ.inc's
 r4_rs35:   equ FAR_AT+24        ; M4_RS's
