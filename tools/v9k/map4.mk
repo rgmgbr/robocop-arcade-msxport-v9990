@@ -72,4 +72,14 @@ v9cap4x: images
 	$(call v9m4walk,j4e,idle M4_REC=8400-10200 MAMEWALK_PASS=@$(V9M4OUT)/j4n_passes.txt,60,260,energy$(comma)clock,WALKCHANGES=50 \
 		WALKROUND=5 WALKFROM=4)
 	@touch "$(V9M4OUT)/v9cap4x.stamp"
+
+# Map 4's data for the V9990 (step jy3): build/v9k/game4, described in build/archive/jy3/format.md. It reads the arcade's set and
+# program, jy1's captures (JY_RUNS, else ~/msxports-work/v9k/jy1_runs/mame), maps 1's and 2's data (v9game, v9game2) and
+# step m2f's fits of the sprite banks. JY3_SEEDS: the starts of palette bank 0's fit (more: slower, nearer)
+V9GAME4 ?= $(BUILD)/v9k/game4
+JY3_PY := $(wildcard tools/v9k/jy3/*.py)
+.PHONY: v9game4
+v9game4: $(V9GAME4)/v9game4.json
+$(V9GAME4)/v9game4.json: $(JY3_PY) $(BUILD)/v9k/game2/v9h.bin $(BUILD)/v9k/game/v9h.bin
+	JY3_OUT="$(V9GAME4)" $(VPYTHON) tools/v9k/jy3/mkv9map4.py
 endif
