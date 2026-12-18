@@ -63,7 +63,8 @@ Marks: **V** verified, **I** inferred.
   carts, plates and crosshair sit 8 lines low; here they do not).
 - **What the MSX2 edition left out comes in:** the lock box's shrink (7 sizes, 4 frames each), TARGET's and PERFECT
   SHOOTER!'s colour cycles.
-- **The sound:** tune $3A (the MSX's 8) from GO!, and $0F, $0C, $23, $2B, $03, with and without an OPL4.
+- **The sound:** tune $3A (the MSX's 8) from GO!, and $0F, $0C, $23, $2B, $03, with and without an OPL4. The arcade speeds the tune
+  up as TIME runs out: so do both engines here (msx/v9k/v9bonus.asm b9_tmp).
 
 ## 4. The data (bn1 makes it, bn2 uses it)
 

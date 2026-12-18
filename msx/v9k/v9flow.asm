@@ -27,3 +27,4 @@ fl_none:
         ret
 
         include "v9text.asm"    ; (m2r) the round's change and its texts on the V9990
+        include "v9bflow.asm"   ; (bn2) into the shooting bonus round (round 3) and out of it

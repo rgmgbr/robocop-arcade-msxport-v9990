@@ -69,11 +69,10 @@ DEAD = {
     ("far10.asm", "x_flg10"): "robo_sprites' rs_rm: skipped with V9K",
     ("budget.asm", "en_rec"): "the V9958 budget (ENE): msx/budget.asm runs from robo_sprites only (skipped with V9K, K5)",
     ("budget.asm", "er_l92"): "the same budget's enemies' records (ENE): robo_sprites only",
-    ("far9.asm", "bn_type"): "the bonus round (BON): never entered with V9K (msx/rsclr_far.asm's V9K block starts round 1 "
-                             "again at every round's end)",
-    ("far9.asm", "bi2"): "the bonus round's pictures (BON): never entered with V9K (the same)",
-    ("far15.asm", "zjs_end"): "the ending's zero-run streams (END, msx/far13.asm x_ending): no ending with V9K (the same)",
-    ("far15.asm", "zjs_bon"): "the bonus round's zero-run streams (BON, msx/far9.asm x_bonus): never entered with V9K",
+    ("far15.asm", "zjs_end"): "the ending's zero-run streams (END, msx/far13.asm x_ending): no ending with V9K "
+                              "(msx/rsclr_far.asm's V9K block goes back to the front after the bonus round)",
+    ("far15.asm", "zjs_bon"): "the bonus round's V9958 zero-run streams (BON): with V9K msx/far9.asm x_bonus draws through "
+                              "msx/v9k/v9bonus.asm from its own blobs (V9BT, V9B1-V9B3), its V9958 half not assembled",
     ("boss6.asm", "b6_piece"): "map 6's boss pictures (B6A): map 6 is never reached with V9K (x_rs_clr's round 1)",
     ("boss6.asm", "b6p_c"): "map 6's boss pictures (B6C): the same",
     ("ed25pic.asm", "e7_bk"): "map 7's ED-209 pictures (ED7): map 7 is never reached with V9K (x_rs_clr's round 1)",
@@ -102,8 +101,8 @@ REFS = {
 GENERATED = frozenset("""
 anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
 ending_tab ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
-music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab slabpic solids
-stages stages2 strips tag talk talk7 tkpics v9cls v9k v9k_scenes v9mt v9mtd v9mts v9zx van_tab w2_pv w2_tab w3_pv
+music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab sfx_tabv slabpic solids
+stages stages2 strips tag talk talk7 tkpics v9bonus v9bonus_z v9cls v9k v9k_scenes v9mt v9mtd v9mts v9zx van_tab w2_pv w2_tab w3_pv
 w3_tab
 """.split())
 GENERATED = frozenset(f"{n}.inc" for n in GENERATED)
@@ -119,6 +118,8 @@ TABLES = {
     ("sfx_tab.inc", "SM7_BANK"): "effect 4Bh's row (map 7's, the high blob SM7, a stub since K5): msx/opl4/okiload.asm "
                                  "okl4 loads every effect into the OPL4 at power-on, so with a MoonSound it maps the "
                                  "stub's bank once (pre-existing, harmless before map 7; the poison watch's one map)",
+    ("sfx_tabv.inc", "SM7_BANK"): "the same row in the game's table (bn2: tools/v9k/bn2/mkbnsfx.py; sfx_tab.inc itself is "
+                                  "the probe ROM's, msx/probe5/p5_opl.asm)",
 }
 
 

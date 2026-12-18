@@ -116,6 +116,7 @@ D_BY:      equ 22
 bn_dr:     equ BV+56            ; 2 x PG
 bn_cmd:    equ BV+140           ; 15: a VDP command (BV+140 .. 154)
 NT:        equ 15               ; the targets' slots (0-14)
+        if V9K == 0             ; (the MSX2 edition's drawing's; the V9990's: msx/v9k/v9bonus.asm)
 bn_dl:     equ BN+0200h         ; 161: while a picture is built, the dirty list (a count, then x0, x1, y0, y1 a
                                 ; rectangle: 40 at most; 34 at most in use: the gun, the lines, the box, 2 x 15)
 bn_pn:     equ BN+02A4h         ; 15 x 5: the targets now (picture, x, x's high, line, changed)
@@ -132,6 +133,7 @@ bn_pw:     equ BN+0376h
 bn_ph:     equ BN+0377h
 bn_pdy:    equ BN+0378h
 bn_pz:     equ BN+0379h         ; 1: no target drawn in this page and none live (tg_draw returns at once)
+        endif
 TX_PLAYER: equ 1
 TX_READY:  equ 2
 TX_GO:     equ 4
@@ -158,6 +160,9 @@ x_bonus:                        ; (restart, the front's mode 3: interrupts off, 
         ld hl,nd_entry
         jp far_go
 xb0:
+        if V9K                  ; (bn2) the V9990 edition's set-up, texts and pictures: msx/v9k/v9bonus.asm; it goes on at
+        jp b9_go                ; bn_loop
+        else
         ld a,2                  ; (no command running before R#18 and R#23 are written: the Hotbit's rule)
         out (VDP_CTRL),a
         ld a,08Fh
@@ -251,6 +256,7 @@ xb4:                            ; (the intro from BN_SETUP VBLs after the routin
         call bn_idle
         call bn_init
         call pal_bonus
+        endif
 bn_loop:
         call bn_vbl
         ld a,(vbl_count)        ; the steps due: the VBLs since the last pass, each worth bn_rate/256
@@ -275,9 +281,19 @@ bl2:
 bl3:
         ld (bn_acc),hl
         djnz bl1
+        if V9K                  ; (bn2) a step a picture, so that each of the arcade's frames is shown: one that a late
+        ld hl,b9_owe            ; picture leaves over comes with the next of our frames that has none
+        ld a,(hl)
+        add a,c
+        ld (hl),a
+        jr z,bn_loop
+        dec (hl)
+        ld c,1
+        else
         ld a,c
         or a
         jr z,bn_loop
+        endif
 bl4:
         push bc
         call bn_step
@@ -294,6 +310,9 @@ bl4:
         jr bn_loop
 
 bn_over:                        ; ($FFB235: main_loop's rating, stage_text 7, 8 or 9 on black, then the next round)
+        if V9K
+        call b9_black           ; (bn2) the range gone, T black again (msx/v9k/v9bonus.asm)
+        else
         call bn_vbl
         call pal_black
         ld a,0DFh               ; (no sprite: both sets' first entry ends the list)
@@ -306,8 +325,13 @@ bn_over:                        ; ($FFB235: main_loop's rating, stage_text 7, 8 
         xor a
         call vc_clr
         call bn_idle
+        endif
         ld hl,(bn_pce)
+        if V9K                  ; (bn2) the arcade's ($1A806): 100h or more its text 7 (Excellent!), 50h or more 8 (Not too
+        ld de,RTX_BONUS+2       ; bad), else 9 (Too bad); the MSX2 edition takes 9 and 7 the other way round (its build is
+        else                    ; left as released)
         ld de,RTX_BONUS+6
+        endif
         ld a,h
         or a
         jr nz,bov1
@@ -315,19 +339,34 @@ bn_over:                        ; ($FFB235: main_loop's rating, stage_text 7, 8 
         ld a,l
         cp 050h
         jr nc,bov1
+        if V9K
+        ld de,RTX_BONUS+6
+        else
         ld de,RTX_BONUS+2
+        endif
 bov1:
         ex de,hl
         call bn_type
 bn_next:                        ; the next round: msx/far2.asm fg_next (round 4 or 7; a map not in the build: the next one)
+        if V9K
+        call b9_off             ; (bn2) the range's work for the V9990's frames over (a cheat build's F5: amid the round)
+        ld a,MQ_STOP            ; (the arcade's $01 at the rating's end: silence)
+        ld (mus_q),a
+        endif
         ld a,(bn_en)            ; (UX1b) the round's energy and maximum carried on (round_carry $3BF8: the gain
         ld (r_energy),a         ; of +20 at 100 % grows the POWER bar, msx/hud.asm hud_lay)
         ld a,(bn_max)
         ld (r_emax),a
+        if V9K                  ; (bn2) this edition's game ends here yet: the record's name entry, then the front
+        ld a,FAR34_BANK         ; (msx/v9k/v9bflow.asm fb_end)
+        ld hl,fb_endx
+        else
         ld a,FAR2_BANK
         ld hl,bn_fgnext         ; (msx/far2.asm's j_bn_fgnext)
+        endif
         jp far_go
 
+        if V9K == 0             ; (the V9990's: msx/v9k/v9bonus.asm)
 bn_type:                        ; HL -> RTX_BONUS's word: its text typed on page 0 (msx/rtext.asm rt_type), its palette
         push hl
         call pal_text
@@ -355,6 +394,7 @@ bn_type:                        ; HL -> RTX_BONUS's word: its text typed on page
         call bn_idle
         ld a,BON_BANK+TABB
         jp map8
+        endif
 
 bn_init:                        ; the round's start (bonus_run's set-up: msx/far9.asm's state 0.0 does the rest)
         ld hl,BV                ; (the slots and the state: the RAM cleared by restart; again for a clean start)
@@ -388,6 +428,9 @@ bni_e:
         ld l,a
         ld h,0ACh
         ld (bn_rnd),hl
+        if V9K                  ; (the V9990 is always at 60 Hz)
+        ld a,245
+        else
         ld hl,bn_dr             ; nothing drawn: every value differs
         ld b,2*PG
 bi1:
@@ -420,12 +463,16 @@ bi3:
         jr z,bi2
         ld a,38                 ; (294 - 256: a step a VBL more, bn_loop)
 bi2:
+        endif
         ld (bn_rate),a
         ld a,1
         ld (bn_hide),a
         ld (bn_hon),a
         ld a,(vbl_count)
         ld (bn_lv),a
+        if V9K
+        ret
+        else
         ld a,BON_BANK+TABB
         jp map8
 bi_pg:
@@ -434,6 +481,7 @@ bi_pg:
         ld (ix+D_VON),a
         ld (ix+D_GW),a
         ret
+        endif
 
 fill:                           ; BC bytes of A from DE (HL spent)
         ld (de),a
@@ -448,6 +496,11 @@ fill:                           ; BC bytes of A from DE (HL spent)
 
 ; ===================== the step (an arcade frame)
 bn_step:
+        if V9K                  ; (bn2) the steps' count: 1UP's blink and the cycles (msx/v9k/v9bonus.asm)
+        ld hl,b9_stp
+        inc (hl)
+        call b9_tmp             ; the tune's speed
+        endif
         call read_input         ; joy, joy_new: the arcade's $FF8DD0, $FF8DD1
         ld hl,(bn_rnd)          ; the random byte ($FF8008): xorshift (7, 9, 8)
         ld a,h
@@ -465,6 +518,7 @@ bn_step:
         xor h
         ld h,a
         ld (bn_rnd),hl
+bs_go:                          ; (tools/v9k/bn2/bnrun.tcl puts a MAME run's stick and random byte here)
         ld a,(bn_st)
         or a
         jp z,bs_0
@@ -729,7 +783,11 @@ gb_top:
         jr gb_mid
 gb1:
         set 0,(ix+S_F)
+        if V9K
+        ld a,02h                ; (bn2) $0F, at his guns' level (tools/v9k/bn2/mkbnsfx.py: $02's row)
+        else
         ld a,0Fh
+        endif
         call sfx
 gb_mid:
         ld hl,bn_btk
@@ -801,7 +859,11 @@ bov2:
         add hl,hl
         add hl,de
         add hl,hl               ; x 6
+        if V9K
+        ld de,b9_bxa            ; (msx/v9k/v9bonus.asm: bn1's table, its bank at 8000h all along the round)
+        else
         ld de,BOX_AT
+        endif
         add hl,de
         inc hl
         inc hl
@@ -1621,6 +1683,11 @@ s2b:
         push bc
         call spawn_rec
         pop bc
+        if V9K                  ; (bn2) the arcade's y (bt_rec2 holds it less 8 for the MSX2's lines: tools/msxbonus.py
+        ld a,(ix+S_Y)           ; WIN_DY)
+        add a,8
+        ld (ix+S_Y),a
+        endif
         ld a,(bn_rnd)
         and 3
         ld e,a
@@ -1935,6 +2002,9 @@ bdv3:
         ld l,c
         ret
 
+        if V9K
+        include "v9k/v9bonus.asm"       ; (bn2) the round on the V9990: the texts, the pictures, the interrupts
+        else
 ; ===================== the picture: into the page not shown, shown from the next VBL
 bn_pgb:    equ BV+114           ; the page being built
 bn_nx:     equ BV+115           ; a command's width (0: 256)
@@ -3438,6 +3508,8 @@ bn_regs:                        ; R#n value pairs (the port's order: value, 80h 
         db 000h,09Ah
         db 000h,09Bh
         db 0FFh
+        endif
 
         include "bonus_tab.inc"
+RT_B9:     equ V9K              ; (bn2) rt_vbl: msx/v9k/v9bonus.asm's b9_tv
         include "rtext.asm"

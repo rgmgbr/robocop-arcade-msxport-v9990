@@ -271,6 +271,8 @@ rs_clr:    equ FAR_AT+42       ;   (restart, msx/game.asm) its clear of the game
 RS_BANK:   equ FAR2_BANK
         endif
 bn_entry:  equ FAR_AT          ; msx/far9.asm's (FAR9_BANK, F6): the shooting bonus round (restart's mode 3)
+fb_endx:   equ FAR_AT+1FF0h    ; (bn2, V9K) FAR34's (msx/v9k/v9bflow.asm): the bonus round's end (msx/far9.asm bn_next), and
+fb_d4x:    equ FAR_AT+1FF3h    ;   D4's start there (msx/gameinit_far.asm, the 3 key)
 bt_over:   equ FAR_AT          ; msx/far15.asm's (FAR15_BANK, F13b): BEST PLAYERS live, each through kb_map: GAME
 bt_end:    equ FAR_AT+3        ;   OVER's end (msx/far2.asm fg_over) and the ending's (msx/far13.asm nd_after): the
 bt_start:  equ FAR_AT+6        ;   record, then restart; a game's start (msx/far3.asm fr_go): the play time from 0;

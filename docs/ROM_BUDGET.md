@@ -528,3 +528,19 @@ were never changed.
 - No other bank changed; 255 of 256 banks still hold data; the largest far bank stays FAR30 at 8,185 B. zcost against
   main's 7e92fb18 (W/main_logs/zc_new22): bank 60 only; 0 bytes outside the classes (bank 60 is never at A000h on map 1
   before ED-209's death: m2a_watch's maps on TLC, I, IS and tloff).
+
+## Measured: V9990 edition, bn2, the shooting bonus round (2026-12-18)
+
+- **Fixed code (bank 0):** 16,382 of 16,384 B, unchanged.
+- **FAR9 (bank 35):** 8,102 B, 90 B free. The MSX2 edition's drawing of the round is out of the V9K build;
+  msx/v9k/v9bonus.asm is in: the texts, the loader, the round's interrupt routine and the sprite table's code (both copied to
+  RAM), the pictures, the tune's speed (66 B).
+- **FAR34 (bank 60):** 8,182 B, 10 B free: msx/v9k/v9bflow.asm, the way in from map 2's end and out of the round.
+- **FAR2 (bank 42):** unchanged in the product; +35 B in D4 builds (the 3 key at START).
+- **The sound bank (bank 63):** 6,086 of 6,088 B, the same size: four rows of sfx_tab ($02, $0C, $23, $2B).
+- **Tails that held 0** (mkrom --blobtail): V9F1 in bank 25 (SPN): $23, 5,056 B at A400h-B7BFh; V9F2 in bank 214 (S5): $0C
+  and $2B, 4,210 B up to B7BFh; bn1's V9BT, V9B1, V9B2 and V9B3 in banks 222, 216, 227 and 224, as in its entry of
+  docs/V9990_PLAN.md (20,940 B).
+- **RAM:** nothing new of the maps'. The round uses C000h-CCFFh and D100h-DFFFh, where no map and no front lives in the
+  front's mode 3 (msx/v9k/v9bonus.asm's head), and page 0's FB_T0 (2 B on RTX_KEY's, free then).
+- 255 of 256 banks hold data, as before; the OPL4's streams did not move.
