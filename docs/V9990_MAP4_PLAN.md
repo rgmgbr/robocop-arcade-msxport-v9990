@@ -9,7 +9,8 @@ front). The next round is planned only once the user closes this one.
 
 Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k.
 
-**State:** jy1 (the arcade measured) is done and merged; jy2 (the engine and the room) is ending. Section 3 is the design, made from
+**State** (2026-12-18, 16:20): jy1 (the arcade measured) and jy2 (the room, round 4 from its text to its end, undrawn) are done and merged;
+jy3 (the pictures), jy4 (the drawing) and jy5 (the rules) are running. Section 3 is the design, made from
 their reports and from measures of the main thread's own (tools/v9k/jy_design: arena.py, over.py, split.py, on the captures of W/jy1_runs). Section 4 has the steps.
 
 ## 1. What is known
@@ -94,18 +95,20 @@ Decided before the surveys, and still so:
 |---|---|---|
 | A | 0-13 | front patterns, up to 896, with the gantries' composed tiles (3.4) |
 | A | 14-27 | the shutters' canvases T and D |
-| A | 28-95, 112-126 | store |
+| A | 28-95, 112 | store: the busiest keys |
+| A | 113-126 | keys of the street only, later the vehicles' patterns |
 | A | 96-111 | the sprites' slots |
 | A | 127 | the sprite table |
 | B | 0-3 | back patterns |
 | B | 4-17 | canvas C |
-| B | 18-31 | keys of the street only, later the arena's data |
-| B | 32-119 | store |
+| B | 18-25 | keys of the street only, later the arena's data |
+| B | 26-119 | store |
 | B | 120-127 | the name tables |
 
 - The store is 185 rows, 2,960 keys: every key of map 4 in VRAM, so no cell comes from the ROM in play.
 - Keys seen on the street only (the sniper, the jet-packs, the car, the presses, the magnets, the rollers, the crates) sit in the rows
-  the arena takes over: 14 in B and 8 in A. The busiest keys sit in A, where a copy needs no other half.
+  the arena takes over: 14 in A and 8 in B (jy3 turned the first split round: the bodies with their flash need 550 patterns of A, the arm's
+  two strips 320, layer B's picture 390). The busiest keys sit in A, where a copy needs no other half.
 - **A copy from B's half to A's has the write mask 00FFh** (jy2; a fault that only a real machine shows).
 
 ### 3.4 The objects
@@ -159,14 +162,15 @@ rules.md (iCloud build/archive/jy1) lists what our rules cut. What changes for m
   less the first 64 bytes (127 cells a page).
 - The patterns as ZX0 streams, each inside one bank. The columns raw, 64 rows each (224 front, 80 back).
 - An include with the numbers of the records drawn by code and not through ETYPE.
-- The ROM: 22 banks are free (jy2). Forecast for map 4: 17 to 21 (head 6, own cells 3, patterns 4, columns 5 or less, code 2 to 3).
+- The ROM: 20 banks are free for data (4-13, 155-164), FAR35 (bank 14) holds map 4's code, bank 255 is no place (jy2). What map 4 takes: 19 to 22 with the
+  head at 58 KB (jy3), so the small streams go into the far banks' tails (some 40 KB in pieces).
 
 ## 4. The steps
 
 | Step | What | After | Emulator |
 |---|---|---|---|
 | **jy1** | The arcade's round 4 measured; what our rules cut | - | done |
-| **jy2** | The engine and the ROM: the room, the way into round 4, its rules run to the clear, undrawn, the 4 key | - | ending |
+| **jy2** | The engine and the ROM: the room, the way into round 4, its rules run to the clear, undrawn, the 4 key | - | done |
 | **jy3** | The pictures: the data of 3.7, first a draft that is complete in format, then the fits, the previews, the proof against MAME, the arena's data | jy1 | none |
 | **jy4** | The engine draws map 4: the loader with packed cells and the second store, the camera with the parallax, the columns, the scene's and the HUD's colours, the shutters, the crowd and RoboCop | jy2, jy3's draft | lane a |
 | **jy5** | The rules of 3.6: the slots, the gate, the corrections, the two sounds | jy2 | lane b |
