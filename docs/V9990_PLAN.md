@@ -10399,7 +10399,8 @@ build/archive/jy2/. The room's figures: docs/ROM_BUDGET.md. What the arcade does
 - **tools/v9k/jy2/:** r4pilot.tcl (round 4's courses by keys, every object's type, place and state a tick), r4ports.tcl (every
   V9990 and V9938 port), ramown.tcl/.py (who writes, or reads, each byte of RAM), r4new.tcl/.py (a new game after round 4 against
   a first one), r4arrest.tcl, r4bike.tcl (the two faults above made to happen), fvread.tcl (the bytes under the front's layer that
-  a round reads before it writes them), roomwatch.tcl (the mapper), segs.tcl (the RAM's segments), sprhead.py, bankdiff.py.
+  a round reads before it writes them), mapend.tcl (F5 for a build without it: the product's), roomwatch.tcl (the mapper),
+  segs.tcl (the RAM's segments), sprhead.py, bankdiff.py.
   tests/test_jy2.py: 19 tests, each shown to fail.
 
 **Verified (V):**
@@ -10443,6 +10444,11 @@ build/archive/jy2/. The room's figures: docs/ROM_BUDGET.md. What the arcade does
   Round 1's game is one of them; of 13 games of round 2, 12 are, and one is another mix of the same three differences.
 - **V [JY2] after a whole game** (F5 through rounds 1, 2 and the bonus round) round 4 is the 4 key's, tick by tick, the
   pair's course too.
+- **V [JY2] the product's own ROM** (`make rom TAG=44`, no D4, no cheats): a whole game from the power-on, rounds 1 and 2 ended by
+  mapend.tcl, the bonus round run to its end with no key, round 4 played to its clear, its texts and the front. On the FS-A1GT
+  2,583 ticks, on the FS-A1ST 4,499 with the pair: 0 differ from the 4 key's. With no key for 240 s its front and demos are
+  test ROM 54's: 13,751 frames, 0 differences in the time, the V9990's memory, its registers and its palette; in the RAM only a
+  return address on the stack (code that moved) and the test builds' clock.
 - **V [JY2] rounds 1, 2 and the bonus round are test ROM 54's:** the bonus round truly played, 5,404 frames, 0 differences (the
   time, the V9990's memory, its registers, its palette). Round 1, 4,241 frames: 17 in the closing of his death come up to 68 us
   apart. Round 2, 4,144: 2 come up to 41 us apart, while the set loads. The pictures of those frames are equal (40 of 40, 16 of
@@ -10452,7 +10458,7 @@ build/archive/jy2/. The room's figures: docs/ROM_BUDGET.md. What the arcade does
   normal build.
 - **V [JY2] the V9990's rules in round 4** (both machines): P1 only (no write of R#6), no P#2, no register write with the
   interrupts on or while a command runs, the scrolls in range. VRAM is read only by the shutters (3,564 bytes of names, as on map
-  2).
+  2). The clear's course and the pair's.
 - **V [JY2] the V9938 draws nothing in round 4:** of its registers only R#15 and R#19 are written (the sound's), and the test
   builds' monitor's.
 - **V [JY2] the RAM:** every byte written on map 4 has one owner but those that both sides write by design (ramown.py names them:
