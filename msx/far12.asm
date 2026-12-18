@@ -6,6 +6,7 @@
 ; here maps A000h, nor 8000h (sfx and the fixed routines put back what they map): the MSX Pico+ rule (B800h-BFFFh)
 ; holds for code anywhere in this bank.
 ;
+; (jy5) The V9990 edition's arrest is msx/arrest9k.asm's, at the arcade's own times; below, the MSX2 edition's.
 ; On the arcade's time, as msx/far2.asm x_ed_clr (clr_vt: the VBLs since the silence, a VBL an arcade tick): state 1
 ; (the death: msx/boss4.asm b4_life, AR_ST 1, the clock stopped, the music silenced) goes on at once, the inputs
 ; cleared (task_09 while the end runs: ar_joy, msx/lift_far.asm x_lift_tick); 2 the voice $4C, 45 ticks; 3 STAGE CLEAR
@@ -45,6 +46,12 @@ j_mfh12:     jp mf_hold         ; (MAG9-S) map 4's magnets' strips and moves (ms
 j_mfu12:     jp mf_sum
 j_mfc12:     jp mf_comp
 j_mfd12:     jp mf_draw
+        else
+        ds 12                   ; (their places: msx/equ.inc)
+        endif
+j_msh12:     jp x_msh           ; (jy5; msx/press.asm, and msx/magnet.asm through fx_far) his shots on a machine's box
+        if j_msh12-msh12
+        error "msx/far12.asm: j_msh12 is not msx/equ.inc's msh12"
         endif
 
         include "talk.inc"
@@ -56,9 +63,11 @@ j_mfd12:     jp mf_draw
 
 AR_Y:      equ 607              ; $29's y (end4_spawn29: the ground, msx/boss4.asm B4_Y)
 AR_R23:    equ 162              ; R#23 in the boss phase (msx/boss4.asm B4_R23): a page line = the display line + 162
+        if V9K == 0
 AR_E4C:    equ 1                ; the VBLs after the silence: $4C (end state 2),
 AR_ECL:    equ AR_E4C+45        ;   STAGE CLEAR and $3B (state 3, 45 ticks on),
 AR_E29:    equ AR_ECL+159       ;   $29 (state 4, at the timer's 1 of 160)
+        endif
 AR_TUNE:   equ 5                ; the MSX's tune 5: the attract's $31 (tools/msxmusic.py MUSIC)
 TK_PY:     equ (TK_DY+AR_R23)&255   ; the lines' page line
 AR_HOLD:   equ 32               ; (F7h6) the hold between the dialogue's lines (ticks, the cursor blinking): the arcade's
@@ -74,6 +83,9 @@ SL0:       equ sl_blk-en_on     ; (the street slot's record: SL0 + en_x is its x
         error "msx/far12.asm: the letters' entry not one the VBL writes (8-15), or the dialogue past 255 VBLs"
         endif
 
+        if V9K                  ; (jy5) the V9990 edition's: the arcade's own times, $29 in a block of his own
+        include "arrest9k.asm"
+        else
 x_ar_tick:
         ld a,(vbl_count)        ; clr_vt: the VBLs since the silence (msx/boss4.asm b4_life set clr_vl)
         ld hl,clr_vl
@@ -101,12 +113,6 @@ x_ar_tick:
 ar_s1:                          ; (state 1) the inputs cleared; $4C
         ld a,080h
         ld (ar_joy),a
-        if V9K                  ; (jy2) nobody new comes, as in the arcade, whose records are spent by then: on this
-        xor a                   ; edition the enemies still waiting for a slot come into the fight (msx/boss4.asm bi3)
-        ld (sp_q),a
-        ld (sp_q+SPQ_LEN),a
-        ld (sp_q+2*SPQ_LEN),a
-        endif
         ld de,AR_E4C
         call ar_due
         ret c
@@ -119,10 +125,6 @@ ar_s2:                          ; (state 2) 45 ticks, then STAGE CLEAR and the j
         ret c
         ld a,3
         call ar_clr
-        if V9K                  ; (jy2) STAGE CLEAR by the V9990 (msx/v9k/v9map4.asm r4_scon, FAR35)
-        ld hl,r4_scon35
-        call ar_f35
-        endif
         ld a,03Bh
         call sfx
         jr ar_next
@@ -132,17 +134,9 @@ ar_s3:                          ; (state 3) 160 ticks, then STAGE CLEAR off and 
         ret c
         ld a,(sl_blk)
         or a
-        if V9K                  ; (jy2) whoever is alive goes on and $29 comes all the same, as in the arcade (MAME j4x):
-        call nz,ar_s0to1        ; with RoboCop's keys off nothing else would free his slot
-        else
         ret nz
-        endif
         ld a,2
         call ar_clr
-        if V9K                  ; (jy2) and off
-        ld hl,r4_scof35
-        call ar_f35
-        endif
         call ar_spawn
         ld a,AR_TUNE
         ld (mus_q),a
@@ -157,28 +151,13 @@ ar_due:                         ; DE = a VBL after the silence: carry while clr_
         ret
 ar_clr:                         ; A = ED_PH: 3 STAGE CLEAR in the HUD's row (msx/weapons.asm), 2 the row as in the
         ld (ED_PH),a            ; fight; the row made again. b_on 0 with STAGE CLEAR, as ED-209's clear on map 1
-        if V9K == 0             ; (jy2: ENEMY stays, its bar empty, as at map 2's end: STAGE CLEAR is sprites over the play)
         sub 3                   ; (msx/ed209.asm): x_w_hud writes STAGE CLEAR only while ENEMY is off (F7h7: the row
         neg                     ; kept ENEMY, no STAGE CLEAR); 1 again with the fight's row (ENEMY, its bar empty)
         ld (b_on),a
-        endif
         ld a,0FFh
         ld (h_e),a
         ret
 
-        if V9K
-ar_f35: ld a,FAR35_BANK         ; (jy2) HL = an entry of msx/v9k/v9map4.asm's
-        jp fx_far
-ar_s0to1:                       ; (jy2) the street slot's enemy into sprite slot 1, the one of those up high and of the
-        ld a,(sl_blk+SL_LEN)    ; falls; that one taken too: he leaves, until this map's enemies have more slots
-        or a
-        ret nz
-        ld hl,sl_blk
-        ld de,sl_blk+SL_LEN
-        ld bc,SL_LEN
-        ldir
-        ret
-        endif
 ar_spawn:                       ; end4_spawn29 ($9D3C): $29 v1 at the camera's x + 128 + 176 (the arcade's camera: cam_x
         ld hl,sl_blk            ; + 256), or - 176 when he is right of the middle (the side away from him), y 607,
         ld b,SL_LEN             ; frame 1, facing him (obj_29's action 0: left when he is left of it)
@@ -321,9 +300,6 @@ alw1:                           ; 8-15 every frame from it: msx/isr.asm). $29's 
         call tk_hmmv2           ; pages: display lines 0-109 (the arcade's view lines 34-143; its first two lie
         ld hl,tk_box2           ; above the MSX's view), page lines 162-255 and 0-15
 tk_hmmv2:                       ; HL -> two HMMVs (page 0's, page 1's), then the VDP idle (before the CPU's glyphs)
-        if V9K                  ; (jy2) the V9958 draws nothing in this edition: the dialogue's box and letters are the
-        ret                     ; V9990's, to come (the steps run on the arcade's time: AR_TD, the last one drawn)
-        else
         push hl
         call vdp_cmd
         pop hl
@@ -331,7 +307,6 @@ tk_hmmv2:                       ; HL -> two HMMVs (page 0's, page 1's), then the
         add hl,de
         call vdp_cmd
         jp vdp_wait
-        endif
 
 ar_talk:                        ; (state 6) end_talk ($1AB20): talk_type's ticks due on the arcade's time (a VBL a tick)
         ld hl,(clr_vt)
@@ -417,9 +392,6 @@ ts_ch:                          ; A = its index, HL -> the line's glyphs, C = it
         add a,8
         ld b,1
 tk_cell:                        ; A = x, B = a glyph: its 8 rows of 4 bytes at (x, TK_PY) on pages 0 and 1 (msx/hud.asm
-        if V9K                  ; (jy2: tk_hmmv2's)
-        ret
-        else
         srl a                   ; hc_page: each line's address set with the interrupts off)
         ld l,a
         ld h,0
@@ -443,7 +415,6 @@ tk_cell:                        ; A = x, B = a glyph: its 8 rows of 4 bytes at (
         pop hl
         ld a,((TK_PY*128)>>14)+2
         jp hc_page
-        endif
 
 ; the HMMVs (R#32-R#46: SX, SY, DX, DY, NX, NY, CLR, ARG, CMD), page 0's then page 1's (DY + 256)
 tk_box1:
@@ -455,6 +426,7 @@ tk_box2:
 tk_row:
         db 0,0,0,0, 16,0, TK_PY,0, 224,0, 8,0, TK_K*011h,0,0C0h
         db 0,0,0,0, 16,0, TK_PY,1, 224,0, 8,0, TK_K*011h,0,0C0h
+        endif
         if MG_SLIDE
         include "magfast12.asm"
         if (j_mfh12-mfh12) | (j_mfu12-mfu12) | (j_mfc12-mfc12) | (j_mfd12-mfd12)

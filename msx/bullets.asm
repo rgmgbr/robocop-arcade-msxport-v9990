@@ -169,6 +169,7 @@ ebu2:                           ; (SPD6: the move through HL and DE, 282 T-state
         inc (ix+13)
 ebu2v:
         endif
+ebu_mv:                         ; (jy5: map 4's grenades go 64 px out of the view: j4i_gr, msx/v9k/v9gate4.asm, in the turbo R's RAM)
         call eb_move            ; (K3n: also in the tick it is fired, eb_fire)
         ld l,(ix+3)             ; gone at or left of the camera - 8, or right of it + 264
         ld h,(ix+4)

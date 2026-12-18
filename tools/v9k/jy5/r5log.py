@@ -21,6 +21,7 @@ class Log:
         self.path = p
         self.T, self.O, self.X, self.N, self.V, self.C, self.U, self.K, self.S, self.Q, self.G, self.L, self.P, self.M, self.H, self.E = \
             {}, {}, {}, [], [], [], [], [], [], [], {}, {}, {}, {}, {}, {}
+        self.I, self.Y = {}, []
         self.B = None
         self.err = []
         for ln in p.read_text().splitlines():
@@ -45,6 +46,10 @@ class Log:
                 getattr(self, k).append(tuple(int(a) for a in f[1:]))
             elif k in "UK" and len(k) == 1:
                 getattr(self, k).append(tuple(int(a) for a in f[1:]))
+            elif k == "I":
+                self.I[int(f[1])] = int(f[3]) - int(f[2])
+            elif k == "Y":
+                self.Y.append((int(f[1]), int(f[2], 16) and int(f[2])))
             elif k == "S":
                 self.S.append((int(f[1]), int(f[2], 16)))
             elif k == "Q":

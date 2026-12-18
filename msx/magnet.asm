@@ -10,7 +10,7 @@
 ; - Sound $12 at each drop's start when x is within (camera - 32, camera + 288] ($930A; cam_x + 256 the arcade's).
 ; - Its hit box ($D334 for $21 -> $D120: (0, -4, 8, 4)), the bottom's middle, a target in both states (+$27 bit 0):
 ;   armoured ($4B74): his weapon 0 and 1 shots are spent on it with $1D (sound class 2, $4C90), weapon 2 goes through,
-;   weapon 3 (12) and his punch (4) kill it (energy 1); its touch only while it drops (+$27 bit 1), the same box: his
+;   weapon 3 (12) and his punch (4: the MSX2 edition's, not the arcade's) kill it (energy 1); its touch only while it drops (+$27 bit 1), the same box: his
 ;   loss 20 (x DAMAGE_X), knocked back 32 (the thugs' touch rule: msx/enemies.asm eh_touch).
 ; - Killed: 1,000 points ($1DBA + 4 x $51, the score code type + $30: 00001000h), its death script $50FE (F2,1 FF: one
 ;   explosion, the pair 2 ticks, then gone): the crates' explosion at (x, y + 8) (msx/boom.asm through bm_req) with $25.
@@ -33,6 +33,10 @@ x_mg_tick:                      ; (msx/frame.asm after en_update, the R800 only:
         ld a,(st_map)
         cp 4
         ret nz
+        if V9K
+        call en_wait            ; (jy5) the objects wait while he draws his gun at the round's start, the magnets too
+        ret nz                  ; (task_19; MAME j4x: the first one still at y 523 to tick 35; it ran 34 ticks ahead here)
+        endif
         ld ix,MGS
         ld hl,mg_tab
         ld b,3
@@ -120,10 +124,22 @@ mo_move:
         ld (ix+MG_Y+1),h
         call mg_near            ; (F7t1h) off the screen no shot, punch or touch reaches it
         ret nc
+        if V9K                  ; (jy5) his shots (msx/press.asm x_msh, in FAR12): 0 and 1 spent with $1D, 3 kills it; never his
+        call mg_box             ; punch (REA punch_ok $4CF6[$21] 0; MAME j4f: its box in his fist's for 15 ticks, its energy
+        push ix                 ; still 1), and beside it his attack shoots
+        ld c,01Dh
+        ld a,FAR12_BANK
+        ld hl,msh12
+        call fx_far
+        pop ix
+        cp 3
+        jp z,mg_kill
+        else
         call mg_shots
         ret c
         call mg_punch
         ret c
+        endif
         ld a,(ix+MG_ST)
         dec a
         ret nz                  ; (its touch only while it drops: +$27 3)
@@ -199,6 +215,7 @@ mg_touch:                       ; its touch while it drops: his loss 20, knocked
         ld (r_knock),a
         ret
 
+        if V9K == 0
 mg_punch:                       ; his fist over its box (msx/solids.asm sd_fist's rule): punching, 4 kills it; else
         ld a,(r_state)          ; his attack punches. Carry: killed
         cp 2
@@ -268,6 +285,7 @@ ms9:
         ret
 ms_kill:
         pop bc
+        endif
 mg_kill:                        ; killed: 1,000 points, the explosion at (x, y + 8) with $25, 2 ticks, gone
         ld (ix+MG_ST),3
         ld (ix+MG_C),2
@@ -317,6 +335,7 @@ mgb1:
         ld (hl),e
         ret
 
+        if V9K == 0
 mg_wpn:                         ; A = a shot's code: A = its weapon (msx/far6.asm th_wpn: 0-7 weapon 0, 8-15 weapon 2,
         cp 8                    ; 16 on the code's bits 4-5)
         jr c,mw0
@@ -400,3 +419,4 @@ msb1:
         djnz msb1
         xor a
         ret
+        endif
