@@ -36,12 +36,13 @@ m4p1:   push ix
         xor a
         ld (nsat),a
 m4_hudc:
-        ld a,FAR30_BANK         ; the HUD (msx/v9k/v9hud.asm), at v9_pic's own place (V9P_HUDC: FAR34 changes it for STAGE CLEAR)
-        ld hl,FAR_AT+15
+        ld a,FAR34_BANK         ; the HUD, map 2's with the score's and HI's highest digits (msx/v9k/v9text.asm m2_hud), at
+        ld hl,FAR_AT+21         ; v9_pic's own place (V9P_HUDC: FAR34's sc_arm changes it for STAGE CLEAR)
         call fx_far
         if m4_hudc != X31_mp_skc+10
         error "msx/v9k/v9r4.asm: the HUD's call off v9_pic's place"
         endif
+        call m4_wpx             ; weapon 3's icon
         call m4_walk            ; the crowd's slots by their list
         call H4_TXT
         call H4_L4              ; list 4
@@ -348,8 +349,12 @@ m4_ae:  call X31_anchor         ; (called) the same, the number under the return
         pop hl
         ex (sp),hl
         jp X31_ent_rec
-m4_vbl: ld a,(m4_cnx)           ; (the blank of a new picture) the car's band as the picture's
+m4_vbl: ld a,(m4_cnx)           ; (the blank of a new picture) the car's band as the picture's; weapon 3's colour
         ld (car_on),a
+        ld a,(m4_wpn)
+        or a
+        ld hl,r4_wpv35
+        call nz,m4_f35
 m4_ret: ret
         if $ > X31_obj_bullets
         error "msx/v9k/v9r4.asm: piece 5 reaches obj_bullets"
@@ -622,11 +627,11 @@ m4s2:   ld a,(X31_scn_cur)
         ld (X31_scn_pend),a
 m4s3:   ld a,(M4_AR)            ; the HUD's stretch: the last one the arena's
         or a
-        ld c,JY3LOW_N-1
+        ld c,V4_NLOW-1
         jr nz,m4s6
         ld c,a
         ld hl,m4_lowf
-        ld b,JY3LOW_N-2
+        ld b,V4_NLOW-2
 m4s4:   ld a,e
         sub (hl)
         inc hl
@@ -639,7 +644,7 @@ m4s4:   ld a,e
 m4s6:   ld hl,r4_hud35
         jp m4_f35
 m4_lowf: dw JY3LOW_F1, JY3LOW_F2, JY3LOW_F3, JY3LOW_F4, JY3LOW_F5
-        if JY3LOW_N != 7
+        if V4_NLOW != 7
         error "msx/v9k/v9r4.asm: m4_lowf holds the first cameras of stretches 1-5 of 7 (tools/v9k/jy3: jy3low.inc)"
         endif
         if $ > X31_scn_apply
@@ -973,6 +978,24 @@ m4cs3:  push bc
         djnz m4cs3
         ld hl,CELLBUF
         jp X31_cu_y0-18         ; (cell_send past its blob's bank: DE from the stack)
+m4_wpx: ld a,(wp_cur)           ; weapon 3's icon (after the HUD): its left half; its lilac in the top band's pen 8 from the
+        sub 3                   ; blank that shows this picture on (m4_vbl), the others' grey again with another weapon's
+        ld hl,m4_wpk
+        jr z,m4wx1
+        ld (hl),0               ; (block 0's part-1 cell is not the icon's any more)
+        ld a,1
+m4wx1:  xor 1
+        ld hl,m4_wpc
+        cp (hl)
+        jr z,m4wx2
+        ld (hl),a
+        inc a
+        ld (m4_wpn),a
+        dec a
+m4wx2:  or a
+        ret z
+        ld hl,r4_wpx35
+        jp m4_f35
 m4_objg:
         ld a,1
         ld (G_ON),a

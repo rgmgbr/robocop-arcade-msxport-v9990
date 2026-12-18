@@ -47,6 +47,10 @@ m4_tkf:    equ M4_VAR+7
 m4_kb:     equ M4_VAR+8         ;   m4_green's: the piece's bank code
 M4_VAR_N:  equ 43
 m4_sv:     equ M4_VAR+9         ;   the shutters': D's first name row
+m4_wpo:    equ M4_VAR+10        ;   the HUD's: the weapon of the last picture's icon
+m4_wpk:    equ M4_VAR+11        ;   the pair (+ 1) of block 0 that holds the left half of weapon 3's icon (0 none)
+m4_wpc:    equ M4_VAR+12        ;   1: the top band's pen 8 is weapon 3's lilac
+m4_wpn:    equ M4_VAR+13        ;   1, 2: it changes in this picture's blank (to the others' grey, to the lilac)
 M4_L1:     equ 1BB0h            ; m4_walk's lists (the set-up's routines' room): a count, then the slots' blocks: list 1's (24
 M4_L2:     equ 1BE4h            ;   at most), list 2's (8)
 M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
@@ -93,3 +97,5 @@ r4_hud35:  equ FAR_AT+30        ; C = the HUD's stretch, DE = camxw: a new one, 
 r4_cell35: equ FAR_AT+33        ; a HUD cell's bank and pens
 r4_grn35:  equ FAR_AT+36        ; a piece's green copy
 r4_pat35:  equ FAR_AT+39        ; the layers' patterns from their segments (after a text in layer A)
+r4_wpx35:  equ FAR_AT+42        ; weapon 3's icon's left half
+r4_wpv35:  equ FAR_AT+45        ; (a picture's blank) its colour

@@ -153,7 +153,7 @@ def main(argv):
     low = (g4 / "jy3low.inc").read_text().splitlines()      # the HUD's stretches' first cameras, for page 0
     frm = low[low.index("jy3low_from:") + 1].split("dw")[1].split(",")
     inc += [f"JY3LOW_F{k}: equ {int(v)}" for k, v in enumerate(frm)]
-    inc += [ln.split(";")[0].rstrip() for ln in low if ln.startswith("JY3LOW_N:")]
+    inc += [f"V4_NLOW: equ {next(int(ln.split()[2]) for ln in low if ln.startswith('JY3LOW_N:'))}"]
     inc += [f"P4_{k[3:]}: equ {v}" for k, v in E.items() if k.startswith("V9_") and v >= 0
             and not re.match(r"V9_(RM1|LT|BL_|IL_|BAND|GLYPH|SM|ED|ENV|CZ)", k)]
     (g4 / "v9p4.inc").write_text("\n".join(inc) + "\n")

@@ -56,7 +56,9 @@ r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         jp r4_cell
         jp r4_grn
         jp r4_pats
-        if (r4_jt2 != r4_rs35) | ($ != r4_pat35+3)
+        jp r4_wpx
+        jp r4_wpv
+        if (r4_jt2 != r4_rs35) | ($ != r4_wpv35+3)
         error "msx/v9k/v9map4.asm: its jump table off msx/v9k/v9ram4.inc"
         endif
 
@@ -378,6 +380,11 @@ r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off,
         ld bc,M4_VAR_N-1
         ld (hl),0
         ldir
+        ld hl,M2_LOW0           ; map 2's HUD's variables (the stretches', m2_hud's)
+        ld de,M2_LOW0+1
+        ld bc,X31_scn_check-M2_LOW0-1
+        ld (hl),0
+        ldir
         ld hl,R4_WM             ; the slots' copies: DY's high byte, the write mask
         ld (CMDB+14),hl
         ld hl,1536
@@ -487,6 +494,7 @@ r4_scof:                        ; (its state 3's end) off: the HUD's call back
         include "v9r4.asm"      ; map 4's page 0
         include "v9load4.asm"   ; its loader
         include "v9pic4.asm"    ; the picture's parts in this bank
+        include "v9hud4.asm"    ; the HUD by stretch
         include "T4_M4_GMAP0.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT0-GT3)
         include "T4_M4_GMAP1.inc"
         include "T4_M4_GMAP2.inc"

@@ -4,7 +4,6 @@
 ;   msx/v9k/v9draw.asm ds_sol, with map 4's records (M4_SOL, M4_MARK; the map has no bars); each by the props rule (c)
 ;   (msx/v9k/v9gate.asm s16_sol: a solid whose entries put a line over 16 is left out whole, with its hysteresis);
 ; - r4_grn: a hit flash's green copy of a cell (v9draw.asm d3_green), for every bank: M4_GMAP0-3 (GT0-GT3);
-; - r4_hud, r4_cell: the HUD's bottom group by stretch, its top group's pens.
 
 r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list)
         or a
@@ -354,5 +353,3 @@ q4g_s:  add a,a                 ; A = a slot: HL = SLOTKEY + 2 x slot (slot_of's
 q4g_gt: db GT2/256, GT3/256, GT1/256, GT0/256
 
 ; --- the HUD
-r4_hud: ret
-r4_cell: ret
