@@ -128,6 +128,17 @@ def burst(path):
     return [x for x in out if x["v1"] is not None]
 
 
+def frame(x):
+    """A burst's frame: the memory at its first line; from the line where the display comes on in it, the memory at its last line
+    (what was written while it was off)."""
+    p, cnt = draw(x["v0"], x["segs"])
+    on = [line for (line, r, _), (_, q, _) in zip(x["segs"][1:], x["segs"]) if r[8] & 0x80 and not q[8] & 0x80]
+    if on and x["v1"] is not x["v0"]:
+        q, c = draw(x["v1"], x["segs"])
+        p[on[-1]:], cnt[on[-1]:] = q[on[-1]:], c[on[-1]:]
+    return p, cnt
+
+
 def sheet(pics, names, cols, out):
     from PIL import Image, ImageDraw
     rows = -(-len(pics) // cols)
@@ -167,12 +178,12 @@ def main(argv):
     if argv[1] == "sheet":
         fr = burst(argv[4])
         ids = span(argv[5] if len(argv) > 5 else "", len(fr))
-        sheet([draw(fr[i]["v0"], fr[i]["segs"])[0] for i in ids], [f"{i} {fr[i]['t']:.3f}" for i in ids], int(argv[3]), argv[2])
+        sheet([frame(fr[i])[0] for i in ids], [f"{i} {fr[i]['t']:.3f}" for i in ids], int(argv[3]), argv[2])
         return 0
     if argv[1] == "list":
         last = None
         for i, x in enumerate(burst(argv[2])):
-            p, cnt = draw(x["v0"], x["segs"])
+            p, cnt = frame(x)
             d = -1 if last is None else int((p != last).any(2).sum())
             last = p
             r = x["segs"][0][1]
@@ -181,10 +192,10 @@ def main(argv):
         return 0
     if argv[1] == "window":
         fr = burst(argv[2])
-        ref = [(int(a), draw(fr[int(a)]["v0"], fr[int(a)]["segs"])[0]) for a in argv[4:]]
+        ref = [(int(a), frame(fr[int(a)])[0]) for a in argv[4:]]
         prev = None
         for i in span(argv[3], len(fr)):
-            p = draw(fr[i]["v0"], fr[i]["segs"])[0]
+            p = frame(fr[i])[0]
             lit = p.any(2)
             odd = [int((lit & (np.abs(p - q) > 1).any(2)).sum()) for _, q in ref]
             off = int((prev & ~lit).sum()) if prev is not None else 0

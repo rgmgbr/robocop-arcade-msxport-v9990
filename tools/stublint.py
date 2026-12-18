@@ -57,8 +57,8 @@ M2A_STUBS = ("VAN27", "DF27", "BK27", "FL27", "FL28", "BM27", "GN27", "SPD", "FL
 JY2_STUBS = ("BS4", "CRN3", "RB5", "BMB", "BS5", "M26")
 # (jy2) RoboCop's blob SPR is cut to its head in the V9K build (tools/v9k/jy2/sprhead.py): its records and pool are
 # reached by a bank counted from SPR_BANK, always as this instruction; each site must be a routine of DEAD
-SPR_CUT_RE = re.compile(r"--blob\s+SPR=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),\S*spr_head\.bin --blob ROOMA=\$\(if \$\(filter 55,\$\(LAB\)\),~11,"
-                        r"~10 --blob FAR35=!msx/v9k/v9map4\.asm\),")
+SPR_CUT_RE = re.compile(r"--blob\s+SPR=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),\S*spr_head\.bin --blob \$\(if \$\(filter 55,\$\(LAB\)\),ROOMA=~11,"
+                        r"V9H4=\S+ --blob V4A=\S+ --blob FAR35=!msx/v9k/v9map4\.asm\),")     # (jy4: map 4's data in the cut's banks)
 SPR_POOL_RE = re.compile(r"\s*add\s+a\s*,\s*SPR_BANK\s*", re.I)
 SPR_POOL = "SPR_BANK+"
 STUB_RE = re.compile(r"--blob(?:hi)?\s+(\w+)=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),@\)")
@@ -115,6 +115,7 @@ REFS = {
 
 # the includes that are build products (none is in msx/): tables and equates, never scanned as code
 GENERATED = frozenset("""
+T4_M4_GMAP1 T4_M4_GMAP2 T4_M4_GMAP3 T4_m4_lift T4_r4_gt0 T4_r4_gtt jy3hud jy3low v9k4e v9p4
 anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
 ending_tab far24x far30x far31x far33x far34x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
 music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab sfx_tabv slabpic solids
