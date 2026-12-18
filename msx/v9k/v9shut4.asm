@@ -39,6 +39,8 @@ S4_W1:     equ M4_L1            ; the sprites' walk's code (m4_walk's lists are 
 S4_W2:     equ HYS              ; (map 1's overlay's, free here)
 S4_KSW:    equ SWRAM-6          ; entry n's 3 bytes in the blank's scene run at S4_KSW + 3 n (its entries 3-15)
 S4_SAT:    equ 0FE00h           ; the sprite table's address (with 3 above it)
+S4_USE:    equ LINECNT          ; FAR30's VO_USE (msx/v9k/v9boot.asm): a byte a cell, 1 in use
+S4_FC:     equ 3C4Bh            ; and its vo_fc: the next masked cell to try
 
         org FAR_AT
         jp sh_pic               ; (page 0's m4_w) after each picture out of the play
@@ -190,8 +192,7 @@ sho1:   ld (hl),a
         call s4_rad             ; layer A on D, black
         ei
         ld c,1                  ; the cells free for the texts and the shutter
-        ld hl,M2X_UMAP
-        call s4_f
+        call s4_umap
         call s4_hsat
         ld hl,M2X_RDY           ; PLAYER 1, READY?
         call s4_f
@@ -276,8 +277,7 @@ sh_lopen:
         ei
         call s4_c
         ld c,2                  ; any cell not in the table
-        ld hl,M2X_UMAP
-        call s4_f
+        call s4_umap
         ld hl,M2X_MPREP
         call s4_f
         call s4_msat
@@ -352,14 +352,41 @@ s4s2:   ld a,(V9_VBL)
         ld hl,M2X_LCBK
         jp s4_f
 
+; --- the cells free for the masked ones (and the texts): FAR30's vo_umap, C its kind, and the pairs of the HUD's blocks that are
+; not shown: 125 entries at most need 250 cells at most of 255 (the play's 176 alone leave none for the last entries of a crowd:
+; they showed whole, over the black)
+s4_umap:
+        ld hl,M2X_UMAP
+        call s4_f
+        ld hl,S4_USE+V9_HUD_SLOT0
+        ld b,256-V9_HUD_SLOT0
+        xor a
+        ld (pb_v),a             ; (nothing built ahead in a hidden pair any more)
+s4um1:  ld (hl),a
+        inc l
+        djnz s4um1
+        ld de,SATBUF+1          ; the table's
+        ld h,S4_USE/256
+        ld b,125
+s4um2:  ld a,(de)
+        ld l,a
+        ld (hl),1
+        inc de
+        inc de
+        inc de
+        inc de
+        djnz s4um2
+        ld a,254                ; (vo_cell's first one to try: it takes 255 for none left)
+        ld (S4_FC),a
+        ret
+
 ; --- the closings' first frame: D (the view) and its names while the view still shows the play, every shown sprite on a masked
 ; cell, a whole copy; then the switch in a blank: the same picture
 s4_show:
         call s4_dnam
         call s4_d
         ld c,2
-        ld hl,M2X_UMAP
-        call s4_f
+        call s4_umap
         ld hl,M2X_MPREP
         call s4_f
         ld hl,M2X_MFULL
@@ -753,7 +780,13 @@ s4wc3:  di
         ld a,32
         out (V9_SEL),a
         ld hl,S4_CB
-        ld bc,21*256+V9_REG
+        ld bc,11*256+V9_REG
+        otir
+        ei
+        ld a,43                 ; (the bottom band's interrupt may come in here: its first colour on its line)
+        di
+        out (V9_SEL),a
+        ld b,10
         otir
         ei
         bit 7,d                 ; the same 2 lines below
@@ -990,7 +1023,13 @@ s4t8:   ld (S4_CB+9),a
         ld a,32
         out (V9_SEL),a
         ld hl,S4_CB
-        ld bc,21*256+V9_REG
+        ld bc,11*256+V9_REG
+        otir
+        ei
+        ld a,43                 ; (the bottom band's interrupt may come in here: its first colour on its line)
+        di
+        out (V9_SEL),a
+        ld b,10
         otir
         ei
         pop bc
@@ -1165,7 +1204,13 @@ s4g1:   ld (S4_CB+14),hl
         ld a,32
         out (V9_SEL),a
         ld hl,S4_CB
-        ld bc,21*256+V9_REG
+        ld bc,11*256+V9_REG
+        otir
+        ei
+        ld a,43                 ; (the bottom band's interrupt may come in here: its first colour on its line)
+        di
+        out (V9_SEL),a
+        ld b,10
         otir
         ei
         ret

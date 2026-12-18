@@ -2516,6 +2516,9 @@ vbi4:   ld c,a
         if (VO_C != 256) | (VO_D != 512) | (VO_DPAT != 2048) | (VO_SPL != COLQ) | (VO_RDY != v9_ready) | (VO_G != 62)
         error "msx/v9k/v9boot.asm: m2r2's map-2 shutters (msx/v9k/v9text.asm) expect C at 256, D at 512, VO_SPL at COLQ"
         endif
+        if (VO_USE != LINECNT) | (vo_fc != 3C4Bh)
+        error "msx/v9k/v9boot.asm: msx/v9k/v9shut4.asm (map 4's shutters) expects VO_USE at LINECNT, vo_fc at 3C4Bh (S4_USE, S4_FC)"
+        endif
         org rs_rom+rs_end-rs_ram  ; FAR30's own addresses again (msx/v9k/v9rset.asm's RAM part ends at its org OVL0's)
 vcl_fw:                         ; (m2dth) vcl2's frame: the switch in a vertical blank. The compose and the masked cells
         ld a,(V9_VBL)           ; can take past a frame, and vo_frame returned at once on the stale vo_t: layer A on D

@@ -201,14 +201,14 @@ q4m3:   push de
 ; --- the hit flash
 r4_grn:                         ; C = the slot slot_of gave a piece's own cell, D = its bank's code (2, 3, 6: bank 1, 7: bank 0):
                                 ; A = the green copy's slot (CY: none free, A = C), m4_gd its bank. With G_ON's bit 7 (m4_robo:
-        ld a,(G_ON)             ; RoboCop high up), B = the piece's y from his anchor: M4_TMAP's copy, for bank 1, of a piece
+        ld a,(G_ON)             ; RoboCop high up), E = the piece's y from his anchor: M4_TMAP's copy, for bank 1, of a piece
         rlca                    ; of bank 2 whose first line is above M4_TMAP_Y (bank 2 has the top HUD band's colours
         jr nc,q4g0              ; there); CY for any other (the piece as it is)
         ld a,d
         sub 2
         jr nz,q4g_x
-        ld l,b
-        ld a,b
+        ld l,e
+        ld a,e
         rlca
         sbc a,a
         ld h,a
