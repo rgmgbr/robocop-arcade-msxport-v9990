@@ -69,7 +69,7 @@ proc j6_ball {k} {
         lassign [lindex $::J6_UNITS $k] ux uy
         set vx [expr {64 * $ux}]; set vy [expr {64 * $uy}]
         set x [expr {256 * ($s(cx) + ($k < 4 ? 24 : $k > 4 ? 232 : 60)) + $vx}]
-        set y [expr {256 * ($s(cy) + ($k % 8 ? 24 : 90)) + $vy}]
+        set y [expr {256 * ($s(cy) + ($k % 8 ? 76 : 126)) + $vy}]
         set o 0
         foreach b [list 3 $k [expr {$x & 255}] [expr {$x >> 8 & 255}] [expr {$x >> 16}] [expr {$y & 255}] [expr {$y >> 8 & 255}] [expr {$y >> 16}] \
                 [expr {$vx & 255}] [expr {$vx >> 8 & 255}] [expr {$vy & 255}] [expr {$vy >> 8 & 255}] 0 0 0 0] { poke [expr {$a + $o}] $b; incr o }

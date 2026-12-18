@@ -228,6 +228,11 @@ class Check:
         a, b = collections.Counter(q for q in w if q[0] not in spark and seen(q)), collections.Counter(q for q in drawn if seen(q))
         if a != b:
             self.bad("a machine missing, late or too many", p, f"asked {dict(a - b)} drawn {dict(b - a)}")
+        stars = collections.Counter(q for q in w if q[0] in spark and seen(q))      # (the engine's other bullets end in the same ones)
+        here = collections.Counter((n, ax, ay) for n, g, ax, ay in lst)
+        if stars - here:
+            self.bad("a fireball's star missing", p, str(dict(stars - here)))
+        self.nstar += sum(stars.values())
         for c in {self.mine(q[0]) for q in b}:
             self.seen[c] += 1
         for q in b:
@@ -385,7 +390,7 @@ class Check:
         self.err, self.first = collections.Counter(), {}
         self.seen, self.cov = collections.Counter(), collections.Counter()
         self.nums, self.at = collections.defaultdict(set), collections.defaultdict(set)
-        self.lines, self.most = [], collections.Counter()
+        self.lines, self.most, self.nstar = [], collections.Counter(), 0
 
     def run(self):
         self.start()
@@ -519,7 +524,7 @@ def main(argv):
     print(f"pictures with a line over 16: {len(over)}", over[:8])
     tot = c.totals()
     print("numbers drawn:", ", ".join(f"{k} {len(c.nums[k])} of {tot[k]}" for k in tot), "; magnets at x", sorted({x for x, y in c.at["magnet"]}),
-          "; lift y", [f(y for x, y in c.at["lift"]) for f in (min, max)] if c.at["lift"] else "-")
+          "; stars", c.nstar, "; lift y", [f(y for x, y in c.at["lift"]) for f in (min, max)] if c.at["lift"] else "-")
     if "--over" in argv:
         for cam, k, m, n, y, by, most in c.over():
             print(f"  camera {cam}-{cam + 63}: {k} pictures over 16, the most {m} (picture {n}, line {y}): {dict(by)}; the most of each {dict(most)}")
