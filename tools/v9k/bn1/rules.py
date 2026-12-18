@@ -10,7 +10,7 @@ Sprites(data): the V9990's sprites a line of a state, from the round's own table
 random bytes and several players: the most sprites on a line and in all, the lines every bank's sprites cover.
 
 Usage: rules.py maincpu.bin RUN_DIR[:256] ...           the rules against MAME's runs (256: the camera's, map 2's way in)
-       rules.py maincpu.bin --rounds N BONUS_DIR [JOBS]  N random rounds
+       rules.py maincpu.bin --rounds N BONUS_DIR [JOBS]  N random rounds, and the bound for any round
 """
 import random
 import sys
@@ -84,11 +84,14 @@ class Round:
         self.k, self.c4, self.time = 0, 72, 30
         self.cx, self.cy = 128 << 8, 128 << 8
         self.bst = self.btk = self.lk = self.lfc = self.lsz = self.c0 = self.c1 = 0
-        self.lt, self.hits, self.np, self.joy = None, 0, 0, 0
+        self.lt, self.hits, self.np, self.joy, self.held = None, 0, 0, 0, 0
         self.snd = []
 
     def step(self, joy, rnd):
         new, self.joy, self.rnd, self.snd = joy & ~self.joy, joy, rnd, []
+        self.held = self.held + 1 if joy & 16 and not new & 16 else 0
+        if self.held == 48:                     # (read_inputs, $18A2: attack held for 48 frames is a new press)
+            new, self.held = new | 16, 0
         self.k += 1
         self.c4 -= 1
         if self.c4 == 0:
@@ -117,6 +120,7 @@ class Round:
             dx, dy = dx >> 2, dy >> 2
         self.cx = self.lim(self.cx + 3 * dx, 16, 240)
         self.cy = self.lim(self.cy + 3 * dy, 40, 208)
+        self.gun.x = self.cx                    # (the gun stays under the crosshair)
 
     @staticmethod
     def lim(v, lo, hi):
@@ -345,6 +349,42 @@ class Round:
                 s.s10 = self.t.tim2[self.rnd & 3][s.s16]
 
 
+def bound(tab, S):
+    """The most sprites on each of our lines for any player and any random byte: the crosshair's line, 2 of the lock box, the
+    gun's fuller frame, every window figure and plate in its fullest pose, and at every tick every spawn's worst choice of
+    floor targets, all alive; each target counts as itself or as a burst, whichever has more on the line."""
+    import numpy as np
+    H, END = 212, 72 * 31
+
+    def lines(a, y):
+        return np.frombuffer((a << 8 * (y - 24)).to_bytes(400, "little"), np.uint8, H, Sprites.TOP).astype(np.int64)
+    memo = {}
+
+    def most(pid, y):
+        if (pid, y) not in memo:
+            memo[pid, y] = np.max([lines(S.pose[q, 0][0], y) for q in (pid, *range(52, 60))], 0)
+        return memo[pid, y]
+    still = sum(np.max([most(p, r[2]) for p in range(32 + 4 * r[6], 36 + 4 * r[6])], 0) for r in tab.rec1)
+    still = still + sum(np.max([most(p, r[2]) for p in range(44, 52)], 0) for r in tab.rec2)
+    still = still + np.max([lines(g[0], 208) for g in S.gun], 0) + 2
+    still[8:200] += 1
+    carts = np.zeros((END + 1, H), np.int64)
+    for at in [t for k, t in enumerate(tab.cnt0) if t < END and t == max(tab.cnt0[:k + 1]) and t not in tab.cnt0[:k]]:
+        lives = []
+        for rec in tab.rec0:
+            a, r = np.zeros((END + 1, H), np.int64), Round(tab)
+            s, r.k = r.s[9], at
+            r.put(s, rec)
+            s.e = 0
+            while s.f & 0x80 and r.k < END:
+                r.k += 1                        # (a slot keeps its last target's fraction of y: both ends of it)
+                a[r.k] = np.maximum(most(S.pid(s), s.py), most(S.pid(s), s.y + 255 >> 8))
+                r.floor(s)
+            lives.append(a)
+        carts += np.max([sum(lives[:4]), sum(lives[4:6]), *lives], 0)
+    return still + carts.max(0)
+
+
 def check(tab, run, cam=0, rlag=0, jlag=0, show=5):
     """Every slot (live, hit, locked, facing, family, frame, x, y), the crosshair, the gun, the lock box and the hits
     against the run's RAM. Returns (frames, frames that differ)."""
@@ -365,8 +405,9 @@ def check(tab, run, cam=0, rlag=0, jlag=0, show=5):
         a = run.var(i, 0xFFB4F0) - cam, run.var(i, 0xFFB4F4) - cam
         if a != (r.cx >> 8, r.cy >> 8):
             dif.append(("cross", a, (r.cx >> 8, r.cy >> 8)))
-        if run.obj(i, 0xFF921E + 12) != r.gun.fr:
-            dif.append(("gun", run.obj(i, 0xFF921E + 12), r.gun.fr))
+        a = run.obj(i, 0xFF921E + 2) - cam, run.obj(i, 0xFF921E + 6) - cam, run.obj(i, 0xFF921E + 12)
+        if a != (r.gun.px, r.gun.py, r.gun.fr):
+            dif.append(("gun", a, (r.gun.px, r.gun.py, r.gun.fr)))
         a = run.var(i, 0xFFB4FA), run.var(i, 0xFFB4FC)
         if a != (r.lsz, r.lfc):
             dif.append(("box", a, (r.lsz, r.lfc)))
@@ -451,6 +492,16 @@ class Sprites:
         return t.to_bytes(340, "little")[self.TOP:self.TOP + 212], n
 
 
+def state(r):
+    """p1model's state of a round's: the next picture."""
+    objs = [(Sprites.pid(s), s.f1 >> 6 & 1, s.px, s.py) for s in reversed(r.s) if s.f & 0xA0 == 0x80]
+    return {"play": True, "shown": True, "up1": True, "score": [None] * 6 + [0, 0], "hi": [None] * 3 + [5, 0, 0, 0, 0],
+            "hits": [r.hits // 10 % 10, r.hits % 10], "time": [max(r.time, 0) // 10, max(r.time, 0) % 10],
+            "bar": [8] * 5 + [None] * 4, "texts": ["TGTH"], "cycle": (0, 2, 4, 6, 5, 0, 2, 4)[r.k // 4 % 8],
+            "pct": [None] * 3, "points": [None] * 5, "objs": objs, "gun": (r.gun.fr, r.gun.px, r.gun.py),
+            "cross": (r.cx >> 8, r.cy >> 8), "box": r.lsz if r.lk and (r.lsz or r.lfc) else None}
+
+
 def player(kind, rng, tab):
     """A player's stick by frame. idle; random (a direction for a while, the trigger at random); aim (tools/mamebonus.lua's
     bot, with a delay); spare (aims, locks and never fires); late (idle, then aims: the targets gather first); lazy (aims a part
@@ -527,10 +578,33 @@ def rounds(args):
                     if v > out["lines"][y]:
                         out["lines"][y] = v
             out["seen"].add(("gun", r.gun.fr, r.gun.py))
+            if r.lk and (r.lsz or r.lfc):
+                out["seen"].add(("box", r.lsz, r.cy >> 8))
             for s in r.s:
                 if s.f & 0xA0 == 0x80:
                     out["seen"].add((S.pid(s), s.f1 >> 6 & 1, s.py))
         out["hits"] += r.hits
+    return out
+
+
+def bank_lines(S, seen):
+    """{(what, the bank, locked): (our first line, the last)}: the lines that a kind's pixels covered, from seen."""
+    import numpy as np
+    out = {}
+    for q in seen:
+        if q[0] == "box":
+            what, pcs, y, lock = f"box {q[1]}", S.box[q[1]][2], q[2], 0
+        elif q[0] == "gun":
+            what, pcs, y, lock = "gun", S.gun[q[1]][2], q[2], 0
+        else:
+            pid, lock, y = q
+            what, pcs = ("cart", "plate", "window", "burst")[(pid >= 32) + (pid >= 44) + (pid >= 52)], S.pose[pid, lock][2]
+        for dy, _, p, a in pcs:
+            r = np.nonzero(S.D.spr(p).any(1))[0]
+            k, l = (what, a >> 6, lock), [y + dy + 1 + int(v) for v in (r[0], r[-1])] if len(r) else []
+            if l:
+                o = out.get(k, l)
+                out[k] = [min(l[0], o[0]), max(l[1], o[1])]
     return out
 
 
@@ -564,6 +638,12 @@ def main(argv):
         print("  the first at (round, player, k, line, cross x, y, box, gun, targets (pid, locked, x, y)):", t["where"])
         print("  frames by their fullest line:", {k: v for k, v in enumerate(t["hist"]) if v})
         print("  the most by line (from 12 on):", {y: v for y, v in enumerate(t["lines"]) if v >= 12})
+        from p1model import Data
+        b = bound(tab, Sprites(Data(argv[4]))).tolist()
+        print(f"  whatever a player does: {max(b)} at most, on lines", [y for y, v in enumerate(b) if v == max(b)])
+        print("  our lines by what, bank and lock:")
+        for k, (a, b) in sorted(bank_lines(Sprites(Data(argv[4])), t["seen"]).items()):
+            print(f"    {k[0]}, bank {k[1]}{', locked' if k[2] else ''}: {a}-{b}")
         return 0
     for d in argv[2:]:
         d, _, cam = d.partition(":")
