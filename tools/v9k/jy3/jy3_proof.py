@@ -130,8 +130,16 @@ def main(argv):
             tot["pixels"] += bad.size
             tot["equal"] += n == 0
             tot["green"] += int(gd.sum())
+            # of those: the same object there with another entry (its own record's pens), or another object, a hole, a pixel too many
+            ka = np.array(["l" if o == "l" else str(o) for o in owners] + ["back", "front"])[np.where(who > 0, who - 1, who)]
+            ow = [{"lift": "l", "cover": "front"}.get(o, str(o)) for o in st["owners"]]
+            kb = np.array(ow + ["none", "back", "front"])[np.where(p.who > 0, p.who - 1, len(ow) + np.where(p.who == -1, 2, np.where(p.who == -2, 1, 0)))]
+            other = int((bad & (ka != kb)).sum())
+            tot["wrong object"] += other
+            tot["moments with a wrong object"] += other > 0
+            tot["other entry"] += n - other
             tr = m.run.trace[t]
-            r = {"run": name, "tick": t, "bad": n, "green": int(gd.sum()), "notes": [str(q)[:200] for q in st["notes"]]}
+            r = {"run": name, "tick": t, "bad": n, "other": other, "green": int(gd.sum()), "notes": [str(q)[:200] for q in st["notes"]]}
             if n:
                 ys, xs = np.nonzero(bad)
                 r["box"] = [int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())]

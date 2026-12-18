@@ -170,6 +170,8 @@ def build(pens, car=None, log=print):
     for name, size in (("EB", 9), ("SH", 5), ("GR", 4), ("EBD", 32), ("EBF", 16), ("W1", 16)):
         a = E2[f"V9_{name}_BASE"]
         named[name] = [None if r == 0xFFFF else bk.add(m2.rec(r)) for r in m2.ent[a:a + size]]
+    eb = bk.recs[named["EB"][8]]                         # the spark of a hit with the bullet's flips (maps 1 and 2 show it one way)
+    named["SPARK"] = [bk.add([(np.ascontiguousarray(p[0][::-1 if q & 2 else 1, ::-1 if q & 1 else 1]),) + p[1:] for p in eb]) for q in range(4)]
     if car is not None:                                  # the police car has cells of its own in bank 1 (jy3_car.py)
         named["CAR"] = [bk.add(r) for r in car["recs"]]
     # --- RoboCop's pictures that maps 1 and 2 never show: the rifle's torsos $24-$28 where the gun's are $00-$04, with their

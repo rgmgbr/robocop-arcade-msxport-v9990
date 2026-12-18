@@ -95,7 +95,7 @@ class Tables:
             self.bullet[("bullet", int.from_bytes(prog[at + 4:at + 6], "big"), d)] = e["V9_EBD_BASE"] + d
             at = L32(prog, L32(prog, 0x389CE + 4) + 4 * frame)
             self.bullet[("flash", int.from_bytes(prog[at + 4:at + 6], "big"), d)] = e["V9_EBF_BASE"] + d
-        self.spark = e["V9_EB_BASE"] + 8
+        self.spark = o["M4_SPARK"]                                   # + the flips (bit 0 x, bit 1 y)
 
 
 _tables = None
@@ -162,7 +162,7 @@ class Moments:
             green = any(c[1] == 15 for c in cs)
             if ow == "r":
                 for c in [c for c in cs if c[0] == 0x167]:              # a spark at his gun's mouth
-                    add(T.spark, c[4] + 8, c[5] + 8, False, "r")
+                    add(T.spark + c[2] + 2 * c[3], c[4] + 8, c[5] + 8, False, "r")
                 cs = [c for c in cs if c[0] != 0x167]
                 k, at = key([(c[0], c[2], c[3], c[4], c[5]) for c in cs])
                 num = T.robo.get(k)
@@ -182,9 +182,9 @@ class Moments:
                 if q is None:
                     notes.append((ow, "no object in the trace"))
                     continue
-                self.obj(add, q, guns.get(int(ow[1:]), 0), cs, ow, green, notes)
+                self.obj(add, q, guns.get(int(ow[1:]), 0), cs, ow, green, notes, cx)
             elif ow and ow[0] == "c":
-                q = self.solids[t].get(int(ow[1:]))
+                q = self.solids[t].get(int(ow[1:])) or self.solids.get(t - 1, {}).get(int(ow[1:]))   # (drawn, then gone in the same tick)
                 if q is None:
                     notes.append((ow, "no solid in the trace"))
                     continue
@@ -192,7 +192,7 @@ class Moments:
             elif ow and ow[0] == "h":
                 q = shots.get(int(ow[1:]))
                 for c in cs[:1]:
-                    n = T.spark if c[0] == 0x167 else T.shot.get((c[0], c[2], c[3]))
+                    n = T.spark + c[2] + 2 * c[3] if c[0] == 0x167 else T.shot.get((c[0], c[2], c[3]))
                     if n is not None and len(cs) == 1:
                         add(n, c[4] + 8, c[5] + 8, False, ow)
                     else:
@@ -209,7 +209,7 @@ class Moments:
                 for c in cs:
                     d = int(q[5]) if q else None
                     if c[0] == 0x167:
-                        add(T.spark, c[4] + 8, c[5] + 8, False, ow)
+                        add(T.spark + c[2] + 2 * c[3], c[4] + 8, c[5] + 8, False, ow)
                         continue
                     n = [v for k, v in T.bullet.items() if k[1] == c[0] and (k[2] == d or d is None)]
                     if not n:
@@ -276,7 +276,7 @@ class Moments:
         return objs, who
 
     # --- the objects by type
-    def obj(self, add, q, gun, cs, ow, green, notes):
+    def obj(self, add, q, gun, cs, ow, green, notes, cx):
         T, o = self.t, self.t.o
         typ, f, face, x, y = q["type"], q["frame"], q["face"], q["x"], q["y"]
         if typ in T.ety:
@@ -294,7 +294,7 @@ class Moments:
                 notes.append((ow, f"type {typ:02X} frame {f} past {nf}"))
                 return
             if typ == 5:
-                f = self.bike(cs, x, y, bool(face))
+                f = self.bike(cs, x, y, cx)
                 if f is None:
                     notes.append((ow, "no composite of $05", sorted((c[0], c[4] - x, c[5] - y) for c in cs)))
                     return
@@ -361,8 +361,8 @@ class Moments:
                     self._fb.setdefault(frozenset(cs), []).append(6 * d + age)
         return self._fb
 
-    def bike(self, cs, x, y, face):
-        """The composite (1-5) of the motorcycle $05 whose cells these are."""
+    def bike(self, cs, x, y, cx):
+        """The composite (1-5) of the motorcycle $05 whose cells these are; at the screen's edge the list lacks the cells outside."""
         if not hasattr(self, "_bike"):
             prog, self._bike = J.prog(), {}
             for f, idx in enumerate(((1, 1, 1), (2, 1, 2), (3, 2, 3), (4, 2, 4), (5, 3, 5)), 1):
@@ -372,7 +372,8 @@ class Moments:
                         e += MK.enemy_ents(prog, S.L32(prog, table + 4 * (i - 1)), fc, 0)
                     cells = J.cells()
                     self._bike.setdefault(frozenset((c[0] % self.t.n, c[2], c[3], c[4], c[5]) for c in MK.mxc06_cells(e, 0, 0)), f)
-        return self._bike.get(frozenset((c[0], c[2], c[3], c[4] - x, c[5] - y) for c in cs))
+        k = frozenset((c[0], c[2], c[3], c[4] - x, c[5] - y) for c in cs)
+        return self._bike.get(k) or next((f for q, f in self._bike.items() if k < q and all(not -16 < x + c[3] - cx < 256 for c in q - k)), None)
 
     def fb_flash(self):
         if not hasattr(self, "_fbf"):

@@ -39,7 +39,7 @@ A_ROWS, B_ROWS = 83, 102
 A_STREET, B_STREET = 14, 8
 STREET = {"SLAB", "PRESS", "ROLL", "MAG", "LIFT", "FB", "FBF", "GCOV", "CAR", 0x08, 0x0F}
 STREET_SOL = (2, 4, 5, 6, 0xA)                   # the solids that stand on the street only (arcade.md, section 4)
-ORDER = ["ROBO", "BODY", "ROBO3", "SH", "W1", "EB", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "POSE", "ARM", "CLAW", "VEH",
+ORDER = ["ROBO", "BODY", "ROBO3", "SH", "W1", "EB", "SPARK", "EBD", "EBF", 0x2B, 0x01, 0x1D, "GR", 0x09, 0x0E, 0x02, "SOL", "HELD", "POSE", "ARM", "CLAW", "VEH",
          "RIDER", "VCOV", 0x05, 0x06, 0x03, 0x04, 0x29, "HELP", "W3", "MARK", 0x0F, 0x08, "PRESS", "GCOV", "ROLL", "MAG", "LIFT", "SLAB", "FB", "FBF", "CAR"]
 
 
@@ -194,7 +194,7 @@ def main():
         sets[f"{typ:02X}"] = {"entab": at, "frames": s["nf"], "sets": s["npv"], "flags": fl}
     free[0] = 0
     at_of = {}
-    for name in ("ROBO3", "POSE", "SOL", "HELP", "MARK", "HELD", "SLAB", "PRESS", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "FBF", "GCOV", "VCOV"):
+    for name in ("ROBO3", "POSE", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "PRESS", "ROLL", "MAG", "LIFT", "VEH", "RIDER", "ARM", "CLAW", "W3", "FB", "FBF", "GCOV", "VCOV"):
         at_of[name] = alloc(len(named[name]))
         ent[at_of[name]:at_of[name] + len(named[name])] = [num(v) for v in named[name]]
     assert len(ent) <= 4096 and len(recs) <= 2730, (len(ent), len(recs))
@@ -361,6 +361,7 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol):
     what = {"SOL": "the solids by type (0-15)", "HELP": "the HELP bubble: the hostage's x, y", "MARK": "the ITEM marker by step (0-4)",
             "HELD": "RoboCop held by a claw: + 2 x stage (0-2) + 1 when the torso is a line lower",
             "ROBO3": "RoboCop with weapon 3 in his hands: V9_ROBO's index and order, the rifle's torsos and blast where the gun's are",
+            "SPARK": "a hit's spark with the bullet's flips: + 1 mirrored in x (the enemies' directions 5-8) + 2 in y (his shots down)",
             "POSE": "the end's pose: his torso $21 over the legs: + 2 x (legs - 0Ah) + 1 when mirrored",
             "FBF": "the fireball's flash at the rifle's mouth: + the projectile's direction (0-8); from its first place", "SLAB": "the slab $12: 48 x 14",
             "PRESS": "a press's platform with its rods, $1A (no gantry: it is in the front layer): 80 wide",
