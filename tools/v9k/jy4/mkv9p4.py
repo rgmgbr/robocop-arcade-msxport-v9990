@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """tools/v9k/jy4/mkv9p4.py (jy4, 2026-12-18): map 4's data in the ROM's banks.
 
-Reads build/v9k/game4 (tools/v9k/jy3/mkv9map4.py's files, its head with the MT of tools/v9k/m2d/v9mt.py in it) and packs
-what the loader of msx/v9k/v9map4.asm reads into whole banks, each item within one bank:
-- v4a.bin: the low banks after map 4's head (blob V4A; the head and V4A fill banks 4-13, ROOMA's old room, so FAR35 stays in
-  bank 14);
+Reads build/v9k/game4 (tools/v9k/jy3/mkv9map4.py's files, its head with the MT of tools/v9k/m2d/v9mt.py in it) and places
+what map 4's code reads (msx/v9k/v9map4.asm, v9load4.asm, v9r4.asm), each item within one bank:
+- V4TA.bin-V4TF.bin: what fits at the ends of six blobs' last banks (TAILS: tools/mkrom.py --blobtail, V4TA-V4TF), so
+  that the free banks last for the steps after this one;
+- v4a.bin: the low banks after map 4's head (blob V4A: the head and V4A fill banks 4-13, ROOMA's old room, so FAR35 stays
+  in bank 14);
 - v4b.bin: the rest, in the high room (blob V4B, banks 155 on);
 - v9p4.inc: each item's bank (V4_<item>_B) and address at 8000h (V4_<item>_A), map 4's own values of the equates that the
   engine knows by map 1's (P4_<name>: v9k.inc of map 1 is the one the banks are assembled with), the store's groups,
   the scenes' keys;
-- v9k4e.inc: v9k4.inc's equates alone, v9k4t.inc its tables as macros' bodies by name (T4_<name>.inc), so that a bank
-  takes only the tables it uses.
+- v9k4e.inc: v9k4.inc's equates alone, and its tables one by one (T4_<name>.inc), so that a bank takes only those it uses.
 
-Usage: mkv9p4.py GAME4 [--low BANKS] [--high BANKS]
+Usage: mkv9p4.py GAME4 [--high BANKS]
 """
 import json
 import re
@@ -25,25 +26,30 @@ sys.path.insert(0, str(HERE.parents[1] / "m2d"))
 import v9mt  # noqa: E402
 
 LOW = 10                    # ROOMA's banks (4-13): the head, then V4A
+# the ends of blobs' last banks that nothing else uses: (our name, the blob, the bytes free there in the merged ROM of
+# 2026-12-18; tools/mkrom.py checks each again)
+TAILS = [("V4TA", "M4", 6724), ("V4TB", "S3", 6187), ("V4TC", "M3", 5327), ("V4TD", "M7", 5191), ("V4TE", "FILM2", 5149),
+         ("V4TF", "RTX", 4993)]
 
 
 def place(items, nlow):
-    """first fit, the largest first: [(name, bytes, align)] -> {name: (bank index, offset)}, the banks' bytes; an item
-    with align 8192 stands at a bank's start"""
-    banks, at = [], {}
-    order = sorted(items, key=lambda t: (-(t[2] == BANK), -len(t[1])))
-    for name, data, al in order:
+    """the largest first, into the fullest tail that still holds it, else into the first bank that does: {name: (place,
+    offset)} (place "V4TA" ... or a bank's index), the tails' bytes, the banks'"""
+    tails, banks, at = {n: bytearray() for n, _, _ in TAILS}, [], {}
+    for name, data in sorted(items, key=lambda t: -len(t[1])):
         assert len(data) <= BANK, f"{name}: {len(data)} B, over a bank"
-        for k, b in enumerate(banks):
-            o = (len(b) + al - 1) // al * al
-            if o + len(data) <= BANK:
-                break
-        else:
+        room = sorted((cap - len(tails[n]) - len(data), n) for n, _, cap in TAILS if cap - len(tails[n]) >= len(data))
+        if room:
+            n = room[0][1]
+            at[name] = (n, len(tails[n]))
+            tails[n] += data
+            continue
+        k = next((k for k, b in enumerate(banks) if len(b) + len(data) <= BANK), len(banks))
+        if k == len(banks):
             banks.append(bytearray())
-            k, o, b = len(banks) - 1, 0, banks[-1]
-        b += bytes(o - len(b)) + data
-        at[name] = (k, o)
-    return at, banks
+        at[name] = (k, len(banks[k]))
+        banks[k] += data
+    return at, tails, banks
 
 
 def main(argv):
@@ -72,43 +78,51 @@ def main(argv):
         return (g4 / name).read_bytes()
     items, pages = [], []
     for k, p in enumerate(js["cells"]["pages"]):
-        items.append((f"CEL{k}", f(p["file"]), 1))
+        items.append((f"CEL{k}", f(p["file"])))
         pages.append(p)
     assert js["cells"]["first_id"] == 4096 and js["cells"]["page_cells"] == 127 and len(pages) == 5, "the own cells' pages"
     for nm, key in (("front4", "FRO"), ("back4", "BAC")):
         ss = js["patterns"][nm]["streams"]
         assert len(ss) == {"FRO": 2, "BAC": 1}[key], f"{nm}: {len(ss)} streams"
         for k, s in enumerate(ss):
-            items.append((f"{key}{k}", f(s["file"]), 1))
+            items.append((f"{key}{k}", f(s["file"])))
     fr, ba = js["patterns"]["front4"], js["patterns"]["back4"]
-    items += [("FMAP", f("front4map.bin"), 32), ("FTIL", f("front4tile.bin"), BANK),
-              ("BACK", f("back4tile.bin").ljust(1024, b"\0") + f("back4map.bin"), 1024)]
+    items += [("FMAP", f("front4map.bin")), ("FTIL", f("front4tile.bin")),
+              ("BACK", f("back4tile.bin").ljust(1024, b"\0") + f("back4map.bin"))]
     for nm, key in (("arena4a", "ARA"), ("arena4b", "ARB")):        # (jy7's: kept in the banks, read by no one yet)
         for k, s in enumerate(js["arena"][nm]["streams"]):
-            items.append((f"{key}{k}", f(s["file"]), 1))
-    items += [("ARAN", f("arena4an.bin"), 1), ("ARBN", f("arena4bn.bin"), 1)]
-    at, banks = place(items, LOW - nhead)
+            items.append((f"{key}{k}", f(s["file"])))
+    items += [("ARAN", f("arena4an.bin")), ("ARBN", f("arena4bn.bin"))]
     nlow = LOW - nhead
-    nhigh = max(0, len(banks) - nlow)
+    at, tails, banks = place(items, nlow)
+    nhigh = max(1, len(banks) - nlow)
     assert nhigh <= high, f"map 4's data takes {nhigh} high banks, {high} free"
     blob = [bytes(b) + bytes(BANK - len(b)) for b in banks]
     (g4 / "v4a.bin").write_bytes(b"".join(blob[:nlow]).ljust(nlow * BANK, b"\0"))
     (g4 / "v4b.bin").write_bytes(b"".join(blob[nlow:]) or bytes(BANK))
-    used = sum(len(d) for _, d, _ in items)
+    for n, _, _ in TAILS:
+        (g4 / f"{n}.bin").write_bytes(bytes(tails[n]) or b"\0")
+    used = sum(len(d) for _, d in items)
 
     inc = ["; build/v9k/game4/v9p4.inc: generated by tools/v9k/jy4/mkv9p4.py: map 4's data in the ROM (V4_<item>_B its bank, _A its",
            "; address at 8000h), map 4's values of map 1's names (P4_)"]
-    for name, _, _ in sorted(items):
+    for name, _ in sorted(items):
         k, o = at[name]
+        if isinstance(k, str):                              # (in a blob's last bank: tools/mkrom.py gives NAME_BANK, NAME_AT)
+            inc += [f"V4_{name}_B: equ {k}_BANK", f"V4_{name}_A: equ {k}_AT+{o}"]
+            continue
         blobn, kk = ("V4A", k) if k < nlow else ("V4B", k - nlow)
-        inc.append(f"V4_{name}_B: equ {blobn}_BANK+{kk}")
-        inc.append(f"V4_{name}_A: equ {0x8000 + o}")
+        inc += [f"V4_{name}_B: equ {blobn}_BANK+{kk}", f"V4_{name}_A: equ {0x8000 + o}"]
     inc += [f"V4_BTIL_A: equ V4_BACK_A          ; back4tile.bin, then back4map.bin 1 KB on",
             f"V4_BMAP_A: equ V4_BACK_A+1024",
             f"V4_FRO0_N: equ {fr['streams'][0]['raw']}", f"V4_FRO1_N: equ {fr['streams'][1]['raw']}",
             f"V4_BAC0_N: equ {ba['streams'][0]['raw']}",
             f"V4_SCN1: equ {keys[1]}            ; the scenes' keys (camxw); the arena's is the engine's switch",
             f"V4_SCN2: equ {keys[2]}", f"V4_SCN3: equ {keys[3]}"]
+    low = (g4 / "jy3low.inc").read_text().splitlines()      # the HUD's stretches' first cameras, for page 0
+    frm = low[low.index("jy3low_from:") + 1].split("dw")[1].split(",")
+    inc += [f"JY3LOW_F{k}: equ {int(v)}" for k, v in enumerate(frm)]
+    inc += [ln.split(";")[0].rstrip() for ln in low if ln.startswith("JY3LOW_N:")]
     inc += [f"P4_{k[3:]}: equ {v}" for k, v in E.items() if k.startswith("V9_") and v >= 0
             and not re.match(r"V9_(RM1|LT|BL_|IL_|BAND|GLYPH|SM|ED|ENV|CZ)", k)]
     (g4 / "v9p4.inc").write_text("\n".join(inc) + "\n")
@@ -132,9 +146,11 @@ def main(argv):
                                   + "\n".join(eq) + "\n")
     for k, v in tab.items():
         (g4 / f"T4_{k}.inc").write_text(f"; build/v9k/game4/T4_{k}.inc: generated by tools/v9k/jy4/mkv9p4.py, from v9k4.inc\n" + "\n".join(v) + "\n")
-    print(f"mkv9p4: map 4's head {len(head)} B in {nhead} banks, {used} B of data in {len(banks)} banks ({nlow} low, {nhigh} high, "
-          f"{len(banks) * BANK - used} B free in them); tables {' '.join(sorted(tab))}")
-    (g4 / "v9p4.json").write_text(json.dumps({"head_banks": nhead, "low": nlow, "high": nhigh, "items": {n: [at[n][0], at[n][1], len(d)] for n, d, _ in items}}, indent=1))
+    tl = ", ".join(f"{n} {len(tails[n])} of {cap} ({bl})" for n, bl, cap in TAILS)
+    print(f"mkv9p4: map 4's head {len(head)} B in {nhead} banks, {used} B of data: {len(banks)} banks ({nlow} low, {nhigh} high, "
+          f"{len(banks) * BANK - sum(map(len, banks))} B free in them) and the tails {tl}; tables {' '.join(sorted(tab))}")
+    (g4 / "v9p4.json").write_text(json.dumps({"head_banks": nhead, "low": nlow, "high": nhigh, "tails": {n: len(b) for n, b in tails.items()},
+                                              "items": {n: [at[n][0], at[n][1], len(d)] for n, d in items}}, indent=1))
     return 0
 
 

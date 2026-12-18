@@ -3,24 +3,25 @@
 ; maps 1 and 2 moves; it is assembled last and calls the other V9990 banks' routines by their labels (farNNx.inc,
 ; tools/mkrom.py: X30_, X31_, X33_, X34_) through fx_far.
 ;
-; What is here: the way into the round, its end, and what its rules need of the renderer while its pictures are still to
-; come (the round runs on map 2's set with both layers empty: RoboCop, his shots, the HUD and what map 2's set holds of
-; the objects show; the rest is black).
+; What is here (steps jy2 and jy4): the way into the round, its set and its page 0, its end, the parts of its picture that
+; run from a ROM bank.
 ; - r4_in: the bonus round's end (its rating over, the arcade's $01 sent: msx/far9.asm bn_next through FAR34's fb_end).
-;   The bonus round used the whole V9990, so it is set up as at the front's end (FAR30's vb_init: R#6-R#28, map 4's set:
-;   the palette, the patterns), the store's keys (the sprites' cells) left to the text's frames, then the round's text,
-;   "Gangsters in junk yard. Mop them up, ROBOCOP.", and the restart into round 4 (st_carry: the score, the lives, the
-;   round; the energy and its maximum). MAME (j4r): $01 at 3383, the text's first character at 3399, cleared at 3474 with
-;   READY? in that frame.
+;   The bonus round used the whole V9990, so it is set up as at the front's end (FAR30's vb_init: R#6-R#28, map 4's set),
+;   the loader's work (msx/v9k/v9load4.asm) left to the text's frames, then the round's text, "Gangsters in junk yard. Mop
+;   them up, ROBOCOP.", and the restart into round 4 (st_carry: the score, the lives, the round; the energy and its
+;   maximum). MAME (j4r): $01 at 3383, the text's first character at 3399, cleared at 3474 with READY? in that frame.
 ; - r4_d4i: the same text in a D4 build's start by the 4 key, after the round's set-up (msx/rtext.asm x_rt_intro).
 ; - r4_end: a round's end, its clear's text typed (FAR34's fl_go): map 2's points, back there (the bonus round next); map
 ;   4's points (30,000), then the game's end of this build: the front's lasting views back, the record's name entry or the
 ;   front, as test ROM 54 had it after the bonus round.
-; - r4_set: map 4's own sites in page 0, after its set's load (FAR30's mp_stm).
-; - r4_rnd: a round's or a new life's start: both layers' names empty, and at the round's the tile cache's bookkeeping off
-;   (r4_tg), as map 2's M2Y: the boss set lives in its RAM.
+; - r4_set: map 4's set at its load (FAR30's mp_stm): the renderer's page 0 copied into segment R4_SEG with map 4's pieces
+;   over it (msx/v9k/v9r4.asm), the loader run or left to the texts' frames.
+; - r4_rs: a round's or a new life's set-up goes over to that page 0 (ovf_round's scene check); r4_rnd: its end, the tile
+;   cache's bookkeeping off (r4_tg), as map 2's M2Y: the boss set lives in its RAM.
 ; - r4_lcl: a new life's closing (msx/cold_far.asm sd_life).
 ; - r4_scon, r4_scof: STAGE CLEAR in the arrest (msx/far12.asm).
+; - r4_sol, r4_grn, r4_hud, r4_cell: the picture's parts called from page 0: the solids, the hit flash's green copies, the
+;   HUD's bottom group by stretch.
 
         include "main_labels.inc"
         include "v9k.inc"
@@ -32,13 +33,13 @@
         include "far33x.inc"
         include "far34x.inc"
         include "far6x.inc"     ; (FAR6's: TG_AT, TG_GO)
+        include "v9ovf.inc"     ; the hit flash's RAM (G_ON)
+        include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
+        include "v9p4.inc"      ; map 4's data in the ROM, its values (tools/v9k/jy4/mkv9p4.py)
+        include "v9k4e.inc"     ; its objects drawn by code (tools/v9k/jy3/mkv9map4.py)
 
 R4_TW:     equ 15               ; the VBLs from the black's start to the text's, less one (MAME: 16 frames)
 R4_NOKEY:  equ 0FFFFh           ; RTX_KEY = RTX_END = this: no store key left (it ends no chain of fl_key's)
-R4_IT0:    equ 4                ; T's name rows under round 4's text: lines 58, 74 and 90 of the display, T's rows 5-10
-R4_IT1:    equ 10
-R4_IBLK:   equ 64+32*R4_IT0     ; the black pattern of T's other rows (row R4_IT0's first, as FAR34's FL_IBLK)
-R4_IK1:    equ 16*((16+8*R4_IT1+8-16)/16+1)     ; the first key of the store's rows past them (96)
 
         org FAR_AT
 j_r4_in35:   jp r4_in
@@ -49,6 +50,15 @@ j_r4_scof35: jp r4_scof
 j_r4_set35:  jp r4_set
 j_r4_d4i35:  jp r4_d4i
 j_r4_lcl35:  jp r4_lcl
+r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
+        jp r4_sol
+        jp r4_hud
+        jp r4_cell
+        jp r4_grn
+        jp r4_pats
+        if (r4_jt2 != r4_rs35) | ($ != r4_pat35+3)
+        error "msx/v9k/v9map4.asm: its jump table off msx/v9k/v9ram4.inc"
+        endif
 
 r4_f30: ld a,FAR30_BANK         ; HL = a routine of FAR30's, FAR34's (C, DE as given)
         jp fx_far
@@ -90,8 +100,18 @@ r4_in:                          ; (page 0 on the BIOS, IM 2 and the bonus round'
         call map8
         ld a,4
         ld (st_map),a           ; (the text's, rt_text)
-        ld c,R4_TW
+        ld hl,ld_key            ; the loader's turns in the text's frames: r0_stkey, which FAR34's fl_key calls for a key
+        ld (r0_stkey+1),hl      ; (RTX_KEY below RTX_END: one always left)
+        ld hl,0
+        ld (X34_RTX_KEY),hl
+        inc hl
+        ld (X34_RTX_END),hl
         call r4_text
+        ld hl,X31_st_key
+        ld (r0_stkey+1),hl
+r4i1:   call ld_go              ; what is left of it (an attack's press ends the text early)
+        jr z,r4i1
+        call r4_pats            ; the layers' patterns, where T was
         ld hl,X34_fl_hook       ; map 2's shutters on
         call r4_f34
         ld hl,score             ; st_carry: the score, the lives, the next round (msx/far2.asm fg_next)
@@ -119,19 +139,12 @@ r4_off:                         ; the V9990's interrupts off, its flags cleared
         out (V9_INT),a
         ret
 
-r4_text:                        ; C = the VBLs to wait after RTX_T0: round 4's text typed on T (layer A's bitmap,
-        push bc                 ; msx/v9k/v9text.asm), the store's keys in its frames (FL_KEYS each) and after it, the
-        ld hl,X34_fl_tsn        ; display off and map 4's pens back. T covers the store's rows 0-13: T's rows without
-        call r4_f34             ; glyphs on one black pattern free the keys from R4_IK1 on (round 2's way, fl_tfree; its
-        call r4_tfree           ; third line is past round 2's rows, and fl_key's chain knows those: one range here, its
-        ld hl,X34_fl_ton        ; end one key short of the store's, where a chain would start)
+r4_text:                        ; round 4's text typed on T (layer A's bitmap, lines 16-231: msx/v9k/v9text.asm), from the
+        ld hl,X34_fl_tsn        ; VBL RTX_T0 + R4_TW + 1 on; the display off and map 4's pens back after it. T covers the
+        call r4_f34             ; front's patterns, none of the store's rows
+        ld hl,X34_fl_ton
         call r4_f34
-        ld hl,R4_IK1
-        ld (X34_RTX_KEY),hl
-        ld hl,(V9_STEND)
-        dec hl
-        ld (X34_RTX_END),hl
-        pop bc
+        ld c,R4_TW
         ld hl,X34_fl_wait
         call r4_f34
         ld c,1
@@ -141,62 +154,51 @@ r4_text:                        ; C = the VBLs to wait after RTX_T0: round 4's t
         call r4_f34
         ld hl,X34_fl_doff
         call r4_f34
-        call r4_keys            ; the keys left when an attack's press ended the text early
-        ld hl,0                 ; those under the text
-        ld (X34_RTX_KEY),hl
-        ld hl,R4_IK1
-        ld (X34_RTX_END),hl
-        call r4_keys
-        ld hl,(V9_STEND)        ; the store's last
-        ld (X34_RTX_END),hl
-        dec hl
-        ld (X34_RTX_KEY),hl
-        call r4_key
         ld hl,R4_NOKEY
         ld (X34_RTX_KEY),hl
         ld (X34_RTX_END),hl
         ld hl,X34_fl_treg
         jp r4_f34
-r4_keys:
-        call r4_key
-        jr c,r4_keys
-        ret
-r4_key: ld a,(sh_8)             ; one key (FAR34's fl_key: C, NC none left), the caller's bank at 8000h kept
-        push af
-        ld hl,X34_fl_key
-        call r4_f34
-        ex af,af'
-        pop af
-        call map8
-        ex af,af'
-        ret
 
-r4_tfree:                       ; T's name rows 0-26 but R4_IT0-R4_IT1 on the black pattern R4_IBLK (FAR34's fl_tfree)
-        ld de,0C000h            ; (7C000h: layer A's names, 128 bytes a row)
-        ld bc,27*256            ; (C the row)
-r4tf1:  ld a,c
-        cp R4_IT0
-        jr c,r4tf2
-        cp R4_IT1+1
-        jr c,r4tf4
-r4tf2:  push bc
-        ld a,7
+r4_pats:                        ; both layers' patterns from their segments: A 00000h, B 40000h
+        xor a
+        call r4_wad
+        ld a,R4_FSEG0
+        ld b,V4_FRO0_N/1024
+        call r4po
+        ld a,R4_FSEG1
+        ld b,V4_FRO1_N/1024
+        call r4po
+        ld a,4
+        call r4_wad
+        ld a,R4_BSEG
+        ld b,V4_BAC0_N/1024
+r4po:   ld hl,R4_WIN            ; A = a segment, B = the KB: through page 1, a KB a turn, the interrupts' state kept
+r4po1:  push bc
+        ld d,a
+        ld a,i
+        push af
+        ld a,d
         di
-        call r0_wadri
+        ld bc,V9_VRAM
+        ld e,4
+        call M4O1
+        pop af
+        jp po,r4po2
         ei
-        ld b,32
-r4tf3:  ld a,R4_IBLK & 0FFh
-        out (V9_VRAM),a
-        ld a,R4_IBLK/256
-        out (V9_VRAM),a
-        djnz r4tf3
+r4po2:  ld a,d
         pop bc
-r4tf4:  ld hl,128
-        add hl,de
-        ex de,hl
-        inc c
-        djnz r4tf1
+        djnz r4po1
         ret
+        if (V4_FRO0_N & 1023) | (V4_FRO1_N & 1023) | (V4_BAC0_N & 1023)
+        error "msx/v9k/v9map4.asm: r4_pats sends whole KB"
+        endif
+r4_wad: ld d,a                  ; the VRAM's write address A:0000h, the run whole, the interrupts' state kept
+        ld a,i
+        ld a,d
+        ld de,0
+        jp pe,r0_wadr           ; (on: with its DI and EI)
+        jp r0_wadri
 
 r4_d4i:                         ; (D4: the round's set-up done, page 0 on the BIOS) the text when D4's start owes it
         in a,(0A8h)             ; (RTX_MODE 8: FAR34's fl_d4s); by play it was typed before the restart
@@ -211,12 +213,24 @@ r4_d4i:                         ; (D4: the round's set-up done, page 0 on the BI
         ld a,(vbl_count)
         ld (X34_RTX_T0),a
         ld (X34_RTX_VT),a
-        ld c,R4_TW
+        ld hl,R4_NOKEY
+        ld (X34_RTX_KEY),hl
+        ld (X34_RTX_END),hl
         call r4_text
+        call r4_pats            ; what T took: the front's patterns, the names, the rings' columns at the camera again
         di
-        call r4_names           ; T's names off
-        ei
+        call r4_names
         call r4_ce
+        ld hl,RING_F            ; (RING_B after it)
+        ld b,128
+r4d1:   ld (hl),0FFh
+        inc hl
+        djnz r4d1
+        ld a,1
+        ld (cq_more),a
+        call r0_colsq
+        call r0_colsw
+        ei
 r4d9:   pop af
         out (0A8h),a
         ret
@@ -247,26 +261,150 @@ r4e4:   ld a,3                  ; map 4's: 30,000 (msx/far2.asm award_tab; fl_aw
         ld a,FAR34_BANK
         jp far_go
 
-r4_set:                         ; (FAR30's mp_stm, page 0 on its RAM) map 4's values of the sites that map 2's MT filled:
-        ld hl,X31_m4cam         ; the boss's phases hidden from the picture (msx/v9k/v9ovf.asm m4cam, m4scl),
-        ld (X31_mp_cam+1),hl
-        ld hl,X31_m4scl
-        ld (X31_mp_scl+1),hl
-        ld hl,X31_m4skc         ; one scene (m4skc), past map 2's van (FAR33's m4_chkv),
-        ld (X31_mp_skc+1),hl
-        ld (X31_mp_skj+1),hl
-        ld hl,X33_m4_chkv
-        ld (X31_m4skh+1),hl
-        xor a                   ; and no column of map 2's layers (the counts in C: msx/v9k/v9r.asm cq_all)
-        ld (X31_mp_fcn+1),a
-        ld (X31_mp_bcn+1),a
+r4_set:                         ; (FAR30's mp_stm, page 0 on the renderer's RAM, map 4's sites written) map 4's page 0: the
+        ld hl,0                 ; renderer's copied into segment R4_SEG, 2 KB a turn
+        ld de,4000h
+        ld b,8
+r4s1:   push bc
+        ld bc,0800h
+        call r4_cp9
+        pop bc
+        djnz r4s1
+        ld hl,r4_ovl            ; its pieces over it (msx/v9k/v9r4.asm: place, length, bytes)
+r4s2:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,d
+        or e
+        jr z,r4s3
+        set 6,d
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        call r4_cp9
+        jr r4s2
+r4s3:   ld de,M4_GMAP0          ; the hit flash's tables
+        ld b,GT0/256+40h
+        call r4_gt
+        ld de,M4_GMAP1
+        ld b,GT1/256+40h
+        call r4_gt
+        ld de,M4_GMAP2
+        ld b,GT2/256+40h
+        call r4_gt
+        ld de,M4_GMAP3
+        ld b,GT3/256+40h
+        call r4_gt
+        ld hl,r4_ldi            ; the loader (msx/v9k/v9load4.asm)
+        ld de,R4_LD
+        ld bc,r4_lde-r4_ldi
+        ldir
+        ld hl,ld_main
+        ld (R4_LDS-2),hl
+        ld hl,(r0_stload+1)     ; its work left to a text's frames (r4_in, as it leaves the store's keys)?
+        ld de,X34_RTX_RET
+        or a
+        sbc hl,de
+        ld a,0FBh               ; (EI)
+        jr z,r4s4
+        ld a,i                  ; no: all of it now
+        ld a,0
+        jp po,r4s5
+        ld a,0FBh
+r4s5:   ld (ld_ei),a
+r4s6:   call ld_go
+        jr z,r4s6
+        jp r4_pats
+r4s4:   ld (ld_ei),a
         ret
+r4_gt:  push bc                 ; DE = 16 pens: the table of a byte's two pens at page B of segment R4_SEG (through page 1)
+        ld hl,R4_LDR
+r4g1:   ld a,l
+        rrca
+        rrca
+        rrca
+        rrca
+        call r4_gp
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,l
+        call r4_gp
+        or c
+        ld (hl),a
+        inc l
+        jr nz,r4g1
+        pop de
+        ld e,l                  ; (0)
+        ld bc,256
+r4_cp9: ld a,i                  ; BC bytes from HL to DE in segment R4_SEG through page 1, the interrupts' state kept
+        push af
+        di
+        ld a,R4_SEG
+        call M4W1
+        pop af
+        ret po
+        ei
+        ret
+r4_gp:  push hl                 ; A = DE's entry A mod 16
+        and 0Fh
+        ld l,a
+        ld h,0
+        add hl,de
+        ld a,(hl)
+        pop hl
+        ret
+        if R4_LDR & 255
+        error "msx/v9k/v9map4.asm: r4_gt builds its table on a page"
+        endif
 
-r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupts off) both layers empty
-        xor a
-        ld (COLQ),a
-        call r4_names
-        call r4_ce
+r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off, page 0 on V9_SEG) the round's set-up goes on in
+        ld hl,2F00h             ; map 4's page 0: the renderer's state as v9b_rclr and v9s_round have made it,
+        ld de,6F00h
+        ld bc,1100h
+        call r4_cp9
+        ld hl,v9_mreq           ; the map's (MV),
+        ld de,v9_mreq+4000h
+        ld bc,MV_AT+MT_LEN9-v9_mreq
+        call r4_cp9
+        ld hl,OVL0              ; the set-up's routines (rs_copy)
+        ld de,OVL0+4000h
+        ld bc,M4_LE+60h-OVL0
+        call r4_cp9
+        ld a,R4_SEG
+        out (0FCh),a
+        ld hl,KEYMAP            ; no cell in a slot, no green copy
+        ld de,KEYMAP+1
+        ld bc,GT1-KEYMAP-1
+        ld (hl),0
+        ldir
+        ld hl,XS_BB
+        ld de,XS_BB+1
+        ld bc,V9R_AT-XS_BB-1
+        ld (hl),0
+        ldir
+        ld hl,M4_VAR
+        ld de,M4_VAR+1
+        ld bc,M4_VAR_N-1
+        ld (hl),0
+        ldir
+        ld hl,R4_WM             ; the slots' copies: DY's high byte, the write mask
+        ld (CMDB+14),hl
+        ld hl,1536
+        ld (CMDB+6),hl
+        ld hl,0
+        ld (CMDB+4),hl
+        ld a,0FFh
+        ld (M2_STCUR),a
+        call H4_RND
+        call m4_cam
+        jp m4_scn
+
+r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupts off)
 r4_tg:                          ; The V9958's tile cache keeps no books on this map (msx/far6.asm's M2Y for map 2, whose place
         ld a,(ED_PH)            ; in page 1's RAM copy this takes): tc_get and the held slots of a motorcycle or a drum
         or a                    ; (msx/bikevdp.asm bk_slot) write FFh into tc_slot by the tiles that tc_tile names, and the
@@ -359,4 +497,12 @@ r4_scon:                        ; (msx/far12.asm's state 2, with the jingle $3B)
 r4_scof:                        ; (its state 3's end) off: the HUD's call back
         ld hl,X34_sc_off
         jp r4_f34
-r4_x:                           ; FAR35's end: the bank's rest is free for map 4's drawing
+
+        include "v9r4.asm"      ; map 4's page 0
+        include "v9load4.asm"   ; its loader
+        include "v9pic4.asm"    ; the picture's parts in this bank
+        include "T4_M4_GMAP0.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT0-GT3)
+        include "T4_M4_GMAP1.inc"
+        include "T4_M4_GMAP2.inc"
+        include "T4_M4_GMAP3.inc"
+r4_x:                           ; FAR35's end

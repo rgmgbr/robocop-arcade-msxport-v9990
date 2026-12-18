@@ -1,0 +1,1083 @@
+; msx/v9k/v9r4.asm (jy4, 2026-12-18; included by msx/v9k/v9map4.asm, FAR35): map 4's page 0. On map 4 the picture runs
+; from a 16 KB segment of its own (R4_SEG): a copy of the renderer's (V9_SEG: msx/v9k/v9r.asm, v9ovf.asm, map 4's sites and
+; tables) with these pieces laid over the parts that only the other maps use. The renderer's own copy is never changed:
+; maps 1 and 2 and the bonus round run the bytes they always ran. Each piece: where it goes, its length, its bytes (r4_ovl;
+; msx/v9k/v9map4.asm r4_set copies them). Labels with X31_ are msx/v9k/v9r.asm's, at their places.
+;
+; The picture (m4_pic) front to back: the HUD; list 4 (the presses, the slabs, the explosions, HELP); his shots; the bullets;
+; RoboCop; the lift; list 3 (the grenades, the rollers, the vehicles and their riders); list 2 (the motorcycles, the arms);
+; list 1 (the enemies, the magnets, the claws, the car); the solids. The entries that other steps fill are the hooks' table
+; H4_TAB (msx/v9k/v9ram.inc): each a RET until its owner writes a JP over it.
+
+r4_ovl:
+; --- 1. v9_pic's and sat_close's room (04E6h-05E6h): the picture
+        dw X31_v9_pic, m4a_e-m4a_s
+m4a_o:  org X31_v9_pic
+m4a_s:
+m4_pic: ld hl,0                 ; the last picture shown first (a capped wait, as v9_pic's)
+        ld (v9_wait),hl
+m4p0:   ld a,(v9_ready)
+        or a
+        jr z,m4p1
+        ld hl,(v9_wait)
+        inc hl
+        ld (v9_wait),hl
+        ld a,h
+        cp 0F0h
+        jr c,m4p0
+        ret
+m4p1:   push ix
+        push iy
+        ld a,(sh_8)
+        ld (cur8),a
+        call m4_cam             ; the camera, the scene
+        call m4_scn
+        call m4_pcq             ; H4_CAM, the columns
+        xor a
+        ld (nsat),a
+m4_hudc:
+        ld a,FAR30_BANK         ; the HUD (msx/v9k/v9hud.asm), at v9_pic's own place (V9P_HUDC: FAR34 changes it for STAGE CLEAR)
+        ld hl,FAR_AT+15
+        call fx_far
+        if m4_hudc != X31_mp_skc+10
+        error "msx/v9k/v9r4.asm: the HUD's call off v9_pic's place"
+        endif
+        call m4_walk            ; the crowd's slots by their list
+        call H4_TXT
+        call H4_L4              ; list 4
+        call m4_l4
+        call X31_obj_shots      ; his shots
+        call H4_SH
+        ld a,(nsat)             ; the bullets' entries, marked for the crowd gate
+        ld (g_ebs),a
+        call m4_bul
+        ld a,(nsat)
+        ld (g_ebe),a
+        call X31_obj_spark      ; his punch's spark
+        or a
+        call H4_ROB             ; CY: drawn by the hook (held by a claw)
+        call nc,m4_robo
+        call H4_LIFT
+        call m4_gren            ; list 3: the grenades, then the rollers, the vehicles
+        call H4_L3
+        call m4_two             ; list 2: the motorcycles, the arms
+        call H4_L2
+        call m4_one             ; list 1: the enemies and the hostage, the magnets, the claws, the car
+        call H4_L1
+        call m4_car
+        ld hl,r4_sol35          ; the solids (msx/v9k/v9map4.asm)
+        call m4_f35
+        call H4_END
+        ld a,(nsat)             ; the last table's entries past this one hidden (sat_close; its count of the lines over 16
+        ld c,a                  ; is the checks': tools/v9k/jy4 reads the table itself)
+        ld a,(sat_top)
+        cp c
+        jr nc,m4z1
+        ld a,c
+m4z1:   ld (sat_n),a
+        ld b,a
+        ld a,c
+        ld (sat_top),a
+        ld a,b
+        sub c
+        jr z,m4z3
+        ld b,a
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+m4z2:   ld (hl),0E0h
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),010h
+        inc hl
+        djnz m4z2
+m4z3:   call X31_ce_wait        ; the last cell copied
+        ld hl,(v9_npic)
+        inc hl
+        ld (v9_npic),hl
+        ld hl,(v9_ticks)
+        inc hl
+        ld (v9_ticks),hl
+        ld a,1
+        ld (v9_ready),a
+        pop iy
+        pop ix
+        ld a,(cur8)
+        jp map8
+m4_f35: ld a,FAR35_BANK         ; HL = a routine of FAR35's
+        jp fx_far
+m4_pcq: call H4_CAM
+        jp X31_cols_queue
+        if $ > X31_put_s
+        error "msx/v9k/v9r4.asm: piece 1 reaches put_s"
+        endif
+m4a_e:  org m4a_o+(m4a_e-m4a_s)
+
+; --- 2. cell_up's room (071Ch-0784h): a cell of the store into its slot. The store of map 4 (2,922 places): rows of 16, keys
+; 0-1103 from layer A's line 448, the rest of A's from line 1792, then layer B's half from its line 288 (x + 512)
+        dw X31_cell_up, m4b_e-m4b_s
+m4b_o:  org X31_cell_up
+m4b_s:
+m4_cu:  ld c,a                  ; A = the slot, (tmpw) = the key
+        and 0Fh
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (CMDB+4),a           ; DX, DY = 1536 + (slot / 16) x 16 (30000h; DY's high byte is the set-up's)
+        ld a,c
+        and 0F0h
+        ld (CMDB+6),a
+        ld hl,(tmpw)
+        ld a,l
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld (CMDB),a             ; SX's low byte
+        ld a,h                  ; A = the key / 16
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld h,a
+        ld a,l
+        rrca
+        rrca
+        rrca
+        rrca
+        and 0Fh
+        or h
+        ld d,0                  ; D = SX's high byte (2: layer B's half)
+        cp 68
+        jr nc,m4cu1
+        add a,28
+        jr m4cu3
+m4cu1:  cp 83
+        jr nc,m4cu2
+        add a,44
+        jr m4cu3
+m4cu2:  sub 65
+        ld d,2
+m4cu3:  ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld (CMDB+2),hl          ; SY
+        ld a,d
+        ld (CMDB+1),a
+        call X31_ce_wait
+        ld hl,CMDB              ; the run whole; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
+        ld a,i                  ; interrupts' state kept (the closings' and set-ups' callers hold them off)
+        push af
+        di
+        ld a,32
+        out (V9_SEL),a
+        ld bc,21*256+V9_REG
+        otir
+        pop af
+        ret po
+        ei
+        ret
+        if $ > X31_st_key
+        error "msx/v9k/v9r4.asm: piece 2 reaches st_key"
+        endif
+m4b_e:  org m4b_o+(m4b_e-m4b_s)
+
+; --- 3. st_line's and st_load's room (07ACh-0807h): the camera (the arcade's parallax). The front's scroll is the camera
+; itself, the back's 192 + camxw / 4 and 420 + cam_y / 4 (world; its first name row is the world's line 512)
+        dw X31_st_line, m4c_e-m4c_s
+m4c_o:  org X31_st_line
+m4c_s:
+m4_cam: ld hl,(cam_x)
+        ld de,256
+        add hl,de
+        ld (camxw),hl
+        call m4c3
+        ld (nxreg),de
+        ld hl,(camxw)
+        srl h
+        rr l
+        srl h
+        rr l
+        ld de,192
+        add hl,de
+        ld (tmpw),hl            ; (cols_queue's)
+        call m4c3
+        ld (nxreg+2),de
+        ld hl,(cam_y)
+        ld d,h
+        ld e,l
+        srl d
+        rr e
+        srl d
+        rr e
+        ld bc,36
+        add hl,bc
+        ld (camyw),hl
+        ld a,h
+        and 1
+        ld h,a
+        ld (M2_NYREG),hl
+        ld hl,420
+        add hl,de
+        ld a,h
+        and 1
+        ld h,a
+        ld (M2_NYREG+2),hl
+        ret
+        if $ > X31_cell_send
+        error "msx/v9k/v9r4.asm: piece 3 reaches cell_send"
+        endif
+m4c_e:  org m4c_o+(m4c_e-m4c_s)
+
+; --- 4. obj_robo's room (0967h-09F0h): RoboCop. His hit's flash is the greens' copies (G_ON), weapon 3's torsos and its
+; blast records of their own, the end's pose his torso $21
+        dw X31_obj_robo, m4d_e-m4d_s
+m4d_o:  org X31_obj_robo
+m4d_s:
+m4_robo:
+        ld a,(r_invul)          ; a new life's ticks: not drawn in every other picture (obj_robo)
+        or a
+        jr z,m4r0
+        ld a,(v9_npic)
+        rrca
+        jp c,X31_orb_hurt
+m4r0:   call X31_orb_hurt       ; A = his hit's count at the last picture
+        ld (G_ON),a
+        ld hl,(rx)
+        ld de,(ry)
+        call X31_anchor
+        ld a,(r_left)
+        and 1
+        ld c,a
+        call m4r_d
+        xor a
+        ld (G_ON),a
+        ret
+m4r_d:  ld a,(r_body)
+        cp 0FFh
+        jp z,m4r_p              ; (piece 10)
+        sub 01Eh
+        ret c
+        cp 02Ah
+        ret nc
+        add a,a
+        add a,c
+        ld de,08000h+P4_BODY
+m4r_t:  ld l,a                  ; A = a place in the head's table DE
+        ld h,0
+m4r_u:
+        add hl,hl
+        add hl,de
+        ld a,V9H4_BANK
+        call map8
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        jp X31_pic_rec
+        if $ > X31_torsos
+        error "msx/v9k/v9r4.asm: piece 4 reaches torsos"
+        endif
+m4d_e:  org m4d_o+(m4d_e-m4d_s)
+
+; --- 5. obj_boom's, obj_crates' and obj_ed's room (0B0Dh-0B9Ch): list 4's explosions and HELP, the blank's part
+        dw X31_obj_boom, m4e_e-m4e_s
+m4e_o:  org X31_obj_boom
+m4e_s:
+m4_l4:  ld ix,EX4+(EX4_N-1)*EX4_L       ; the explosions $0E (msx/bike.asm: EX4, the arcade's places; the last place in front)
+        ld b,EX4_N
+m4x1:   push bc
+        ld a,(ix+0)
+        dec a
+        cp 6
+        jr nc,m4x2
+        ld l,a                  ; M4_EXPL + (f - 1) x 6
+        add a,a
+        add a,l
+        add a,a
+        ld l,a
+        ld h,0
+        ld de,M4_EXPL
+        add hl,de
+        push hl
+        ld l,(ix+EX4_X)
+        ld h,(ix+EX4_X+1)
+        ld e,(ix+EX4_Y)
+        ld d,(ix+EX4_Y+1)
+        call m4_ae
+m4x2:   ld de,-EX4_L
+        add ix,de
+        pop bc
+        djnz m4x1
+        ld a,(h_rec)            ; HELP, while the hostage's block runs and asks for it (msx/v9k/v9draw.asm ds_help)
+        inc a
+        ret nz
+        ld ix,H_BLK
+        ld a,(ix+0)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on)
+        cp 004h
+        ret nz
+        ld a,(ix+en_land-en_on)
+        or a
+        ret z
+        ld hl,M4_HELP
+        push hl
+        ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld e,(ix+en_y-en_on)
+        ld d,(ix+en_y-en_on+1)
+m4_aj:  call X31_anchor         ; (jumped to) HL, DE = a place; the number on the stack
+        pop hl
+        jp X31_ent_rec
+m4_ae:  call X31_anchor         ; (called) the same, the number under the return
+        pop hl
+        ex (sp),hl
+        jp X31_ent_rec
+m4_vbl: ld a,(m4_cnx)           ; (the blank of a new picture) the car's band as the picture's
+        ld (car_on),a
+m4_ret: ret
+        if $ > X31_obj_bullets
+        error "msx/v9k/v9r4.asm: piece 5 reaches obj_bullets"
+        endif
+m4e_e:  org m4e_o+(m4e_e-m4e_s)
+
+; --- 6. obj_bullets' room (0B9Dh-0C0Ah): the enemies' bullets (its rules); the grenades wait for list 3 (m4_gren); the
+; sniper's fireballs are the hook's
+        dw X31_obj_bullets, m4f_e-m4f_s
+m4f_o:  org X31_obj_bullets
+m4f_s:
+m4_bul: ld ix,eb_tab
+        ld b,EB_N
+m4b1:   push bc
+        ld a,(ix+0)
+        or a
+        jr z,m4b9
+        cp 3
+        jr z,m4b8
+        cp 7
+        jr nc,m4b8
+        ld c,a
+        ld a,(ix+12)            ; the spark, mirrored with its bullet (directions 5-8)
+        or a
+        jr z,m4b2
+        ld a,c
+        cp 6
+        jr z,m4b2
+        ld hl,M4_SPARK
+        ld a,(ix+1)
+        sub 5
+        cp 4
+        jr nc,m4b4
+        inc hl
+        jr m4b4
+m4b2:   ld a,(ix+1)
+        cp 16
+        jr nc,m4b9
+        ld l,a
+        ld h,0
+        ld de,P4_EBD_BASE
+        add hl,de
+        ld a,c
+        cp 5
+        jr nz,m4b4
+        ld de,16
+        add hl,de
+m4b4:   push hl
+        ld l,(ix+3)
+        ld h,(ix+4)
+        ld e,(ix+6)
+        ld d,(ix+7)
+        call m4_ae
+        call X31_obu_flash
+m4b9:   ld de,EB_LEN
+        add ix,de
+        pop bc
+        djnz m4b1
+        ret
+m4b8:   call H4_EB
+        jr m4b9
+        if $ > X31_obu_flash
+        error "msx/v9k/v9r4.asm: piece 6 reaches obu_flash"
+        endif
+m4f_e:  org m4f_o+(m4f_e-m4f_s)
+
+; --- 7. obj_lmp's, obj_car's, car_vbl's and obj_lt's room (0C35h-0D39h): the crowd by the arcade's lists
+        dw X31_obj_lmp, m4g_e-m4g_s
+m4g_o:  org X31_obj_lmp
+m4g_s:
+m4_walk:                        ; the slots in use and shown: list 2's (the motorcycle $05, its wheels $06) into M4_L2, the
+        ld hl,M4_L1+1           ; others into M4_L1, in the slots' order (the first in front), the hostage, the man that
+        ld (m4_p1),hl           ; arrests, and last the taker $03 (behind his hostage)
+        ld hl,M4_L2+1
+        ld (m4_p2),hl
+        xor a
+        ld (M4_L1),a
+        ld (M4_L2),a
+        ld ix,sl_blk
+        ld b,2
+        call m4wk1
+        ld ix,fo_blk
+        ld b,5
+        call m4wk1
+        ld ix,XS_B2
+        ld b,XS_N2
+        call m4wk1
+        ld ix,XS_BB
+        ld b,XS_N2B
+        call m4wk1
+        ld a,(h_rec)
+        inc a
+        ld ix,H_BLK
+        ld b,1
+        call z,m4wk1
+        ld ix,AR_BLK
+        ld b,1
+m4wk1:   ld a,(ix+0)
+        or a
+        jr z,m4wk9
+        ld c,(ix+en_type-en_on)
+        ld a,(ix+en_hid-en_on)
+        or a
+        ld a,c
+        jr z,m4wk2
+        cp 005h                 ; (hidden: the motorcycle hides itself from the V9958's sprites)
+        jr nz,m4wk9
+m4wk2:   cp 003h
+        jr z,m4wk9
+        cp 005h
+        jr z,m4wk3
+        cp 006h
+        jr z,m4wk3
+        ld hl,M4_L1
+        inc (hl)
+        ld hl,(m4_p1)
+        call m4wk4
+        ld (m4_p1),hl
+        jr m4wk9
+m4wk3:   ld hl,M4_L2
+        ld a,(hl)
+        cp 8
+        jr nc,m4wk9
+        inc (hl)
+        ld hl,(m4_p2)
+        call m4wk4
+        ld (m4_p2),hl
+m4wk9:   ld de,SL_LEN
+        add ix,de
+        djnz m4wk1
+        ret
+m4wk4:   push ix
+        pop de
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        inc hl
+        ret
+
+m4_two: ld c,006h               ; list 2: the wheels, then the motorcycles
+        call m4t1
+        ld c,005h
+m4t1:   ld hl,M4_L2
+        ld b,(hl)
+        inc b
+        jr m4t4
+m4t2:   inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push de
+        pop ix
+        ld a,(ix+en_type-en_on)
+        cp c
+        jr nz,m4t4
+        push hl
+        push bc
+        call X31_os_vis
+        pop bc
+        pop hl
+m4t4:   djnz m4t2
+        ret
+        if $ > X31_lt_cnt
+        error "msx/v9k/v9r4.asm: piece 7 reaches lt_cnt"
+        endif
+m4g_e:  org m4g_o+(m4g_e-m4g_s)
+
+; --- 8. lt_vbl's room (0D52h-0DBFh): the police car $19, the grenades
+        dw X31_lt_vbl, m4h_e-m4h_s
+m4h_o:  org X31_lt_vbl
+m4h_s:
+m4_car: ld hl,(camxw)           ; the car at (295, 735) as sprites, its roof light's phase by its frame (an_update's ticks);
+        ld de,295+41            ; its band's colours from line V9_BL_CAR on while the window reaches it
+        or a
+        sbc hl,de
+        sbc a,a
+        and 1
+        ld (m4_cnx),a
+        ret z
+        ld a,(an_phase)
+        and 3
+        ld l,a
+        ld h,0
+        ld de,P4_CAR_BASE
+        add hl,de
+        push hl
+        ld hl,295
+        ld de,735
+        jp m4_aj
+m4_gren:                        ; list 3: the grenades (a bullet's +1 16-19, at its y + 7: obj_bullets)
+        ld ix,eb_tab
+        ld b,EB_N
+m4n1:   push bc
+        ld a,(ix+0)
+        or a
+        jr z,m4n9
+        ld c,a
+        ld a,(ix+1)
+        sub 16
+        cp 4
+        jr nc,m4n9
+        ld l,a
+        ld a,(ix+12)            ; (a spark: m4_bul's)
+        or a
+        jr z,m4n2
+        ld a,c
+        cp 6
+        jr nz,m4n9
+m4n2:   ld h,0
+        ld de,P4_GR_BASE
+        add hl,de
+        push hl
+        ld l,(ix+6)
+        ld h,(ix+7)
+        ld de,7
+        add hl,de
+        ex de,hl
+        ld l,(ix+3)
+        ld h,(ix+4)
+        call m4_ae
+m4n9:   ld de,EB_LEN
+        add ix,de
+        pop bc
+        djnz m4n1
+        ret
+        if $ > X31_obj_shots
+        error "msx/v9k/v9r4.asm: piece 8 reaches obj_shots"
+        endif
+m4h_e:  org m4h_o+(m4h_e-m4h_s)
+
+; --- 9. scn_check's and ov_tab16's room (0F19h-0F9Bh): the scene by the camera, the HUD's stretch
+        dw X31_scn_check, m4i_e-m4i_s
+m4i_o:  org X31_scn_check
+m4i_s:
+m4_scn: ld de,(camxw)
+        ld a,(M4_AR)            ; the scene: the last one by the arena's switch, the others by the camera
+        or a
+        ld c,3
+        jr nz,m4s2
+        ld c,a
+        ld hl,V4_SCN1-1
+        sbc hl,de
+        jr nc,m4s2
+        inc c
+        ld hl,V4_SCN2-1
+        or a
+        sbc hl,de
+        jr nc,m4s2
+        inc c
+m4s2:   ld a,(X31_scn_cur)
+        cp c
+        jr z,m4s3
+        ld a,c
+        ld (X31_scn_cur),a
+        add a,a                 ; its record: 80 bytes a scene
+        add a,a
+        add a,a
+        add a,a
+        ld l,a
+        add a,a
+        add a,a
+        add a,l
+        add a,SCNBUF & 0FFh
+        ld l,a
+        adc a,SCNBUF/256
+        sub l
+        ld h,a
+        ld (X31_scn_ptr),hl
+        ld a,1
+        ld (X31_scn_pend),a
+m4s3:   ld a,(M4_AR)            ; the HUD's stretch: the last one the arena's
+        or a
+        ld c,JY3LOW_N-1
+        jr nz,m4s6
+        ld c,a
+        ld hl,m4_lowf
+        ld b,JY3LOW_N-2
+m4s4:   ld a,e
+        sub (hl)
+        inc hl
+        ld a,d
+        sbc a,(hl)
+        inc hl
+        jr c,m4s6
+        inc c
+        djnz m4s4
+m4s6:   ld hl,r4_hud35
+        jp m4_f35
+m4_lowf: dw JY3LOW_F1, JY3LOW_F2, JY3LOW_F3, JY3LOW_F4, JY3LOW_F5
+        if JY3LOW_N != 7
+        error "msx/v9k/v9r4.asm: m4_lowf holds the first cameras of stretches 1-5 of 7 (tools/v9k/jy3: jy3low.inc)"
+        endif
+        if $ > X31_scn_apply
+        error "msx/v9k/v9r4.asm: piece 9 reaches scn_apply"
+        endif
+m4i_e:  org m4i_o+(m4i_e-m4i_s)
+
+; --- 10. the overlay code's room (0FD7h-13FFh)
+        dw X31_ov_cls, m4j_e-m4j_s
+m4j_o:  org X31_ov_cls
+m4j_s:
+m4r_p:  ld a,(r_legs)           ; RoboCop in two parts; C = his facing
+        sub 00Ah
+        ret c
+        cp 00Bh
+        ret nc
+        ld b,a                  ; B = his legs
+        ld a,(ED_PH)            ; the arrest's end: his torso $21
+        or a
+        jr z,m4r1
+        ld a,(AR_ST)
+        cp 6
+        jr nz,m4r1
+        ld a,b
+        add a,a
+        add a,c
+        ld de,M4_POSE
+        jr m4r7
+m4r1:   ld a,(r_torso)
+        ld hl,X31_torsos
+        ld de,9*256
+m4r2:   cp (hl)
+        jr z,m4r3
+        inc hl
+        inc e
+        dec d
+        jr nz,m4r2
+        ret
+m4r3:   ld a,(wp_cur)           ; weapon 3, its gun torsos (0-4, the table's 1-5): the records with the rifle, the blast in
+        cp 3                    ; front of them while his gun's flash shows
+        jr nz,m4r5
+        ld a,e
+        dec a
+        cp 5
+        jr nc,m4r5
+        ld e,a
+        ld a,(r_flh)
+        rrca
+        jr nc,m4r4
+        push bc
+        push de
+        ld hl,m4_lift
+        ld c,b
+        ld b,0
+        add hl,bc
+        ld c,(hl)
+        ld hl,(ay16)
+        push hl
+        add hl,bc
+        ld (ay16),hl
+        ld d,0
+        ld hl,M4_BLAST
+        add hl,de
+        call X31_ent_rec
+        pop hl
+        ld (ay16),hl
+        pop de
+        pop bc
+m4r4:   ld a,b                  ; ((legs x 5 + torso) x 2 + left
+        add a,a
+        add a,a
+        add a,b
+        add a,e
+        add a,a
+        add a,c
+        ld de,M4_ROBO3
+m4r7:   ld l,a
+        ld h,0
+        add hl,de
+        jp X31_ent_rec
+m4r5:   ld a,b                  ; ((legs x 9 + torso) x 2 + flash) x 2 + left
+        add a,a
+        add a,a
+        add a,a
+        add a,b
+        add a,e
+        add a,a
+        ld l,a
+        ld a,(r_flh)
+        and 1
+        or l
+        ld l,a
+        ld h,0
+        add hl,hl
+        ld a,l
+        or c
+        ld l,a
+        ld de,08000h+P4_ROBO
+        jp m4r_u
+        include "T4_m4_lift.inc"
+
+m4_one:                         ; list 1: the enemies, the hostage, the man that arrests, the taker
+        ld hl,M4_L1
+        ld b,(hl)
+        inc b
+        jr m4o3
+m4o2:   inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push hl
+        push bc
+        push de
+        pop ix
+        call X31_os_vis
+        pop bc
+        pop hl
+m4o3:   djnz m4o2
+        ld ix,sl_blk            ; the taker: the logic hides him (msx/far6.asm tk_first); his hit's flash two ticks from the
+        ld a,(ix+0)             ; latch tk_fl (msx/v9k/v9draw.asm ds_tk)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on)
+        cp 003h
+        ret nz
+        ld hl,tk_fl
+        ld a,(hl)
+        or a
+        jr z,m4k1
+        ld (hl),0
+        ld a,(cr_tk)
+        add a,2
+        ld (m4_tkt),a
+        ld a,1
+        ld (m4_tkf),a
+m4k1:   ld a,(m4_tkf)
+        or a
+        jr z,m4k3
+        ld a,(cr_tk)
+        ld b,a
+        ld a,(m4_tkt)
+        sub b
+        dec a
+        cp 2
+        ld a,1
+        jr c,m4k3
+        xor a
+        ld (m4_tkf),a
+m4k3:   ld c,(ix+en_flash-en_on)
+        push bc
+        ld (ix+en_flash-en_on),a
+        call X31_os_vis
+        pop bc
+        ld (ix+en_flash-en_on),c
+        ret
+
+m4c3:   ld a,l                  ; HL = a scroll: E = its low 3 bits, D = its next 6
+        and 7
+        ld e,a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld a,l
+        and 3Fh
+        ld d,a
+        ret
+
+; a column's names, from the tile maps (tools/v9k/jy3: 16 x 16 tiles of four names): cq_all's place past the queue's entry
+; byte, the entry's data on the stack. The front: 224 columns, 32 tiles each, the first the world's line 256 (the ring's row
+; 32); the back: 80 columns, 16 tiles from the ring's row 0 (the world's line 512), the other 32 rows blank
+m4_col: ld a,(cqd)
+        ld c,a
+        ld a,(cqf)
+        or a
+        ld a,c
+        jr nz,m4co3
+        srl a                   ; the column's 32 tiles into CELLBUF: the ring's order
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,V4_FMAP_A
+        add hl,de
+        ld a,V4_FMAP_B
+        call map8
+        push bc
+        push hl
+        ld de,32
+        add hl,de
+        ld de,CELLBUF
+        ld bc,32
+        ldir
+        pop hl
+        ld bc,32
+        ldir
+        pop bc
+        push bc
+        call H4_COL
+        pop bc
+        ld a,V4_FTIL_B
+        call map8
+        ld a,c                  ; the tile's left names (0, 1) or right ones (2, 3)
+        and 1
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        ld hl,V4_FTIL_A
+        add hl,bc
+        ld (m4co2+1),hl
+        pop de
+        ld hl,CELLBUF
+        ld b,32
+m4co1:  push bc
+        ld c,(hl)
+        inc l
+        ld b,(hl)
+        inc l
+        push hl
+        ld h,b
+        ld l,c
+        add hl,hl
+        add hl,hl
+        add hl,hl
+m4co2:  ld bc,0
+        add hl,bc
+        ldi
+        ldi
+        ldi
+        ldi
+        pop hl
+        pop bc
+        djnz m4co1
+        jp X31_cq_have
+m4co3:  srl a                   ; the back's 16 tiles, a byte each
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,V4_BMAP_A
+        add hl,de
+        ld a,V4_BACK_B
+        call map8
+        ld a,c
+        and 1
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        push hl
+        ld hl,V4_BTIL_A
+        add hl,bc
+        ld (m4co5+1),hl
+        pop hl
+        pop de
+        ld b,16
+m4co4:  push bc
+        ld c,(hl)
+        inc hl
+        push hl
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+m4co5:  ld bc,0
+        add hl,bc
+        ldi
+        ldi
+        ldi
+        ldi
+        pop hl
+        pop bc
+        djnz m4co4
+        ld b,64
+        xor a
+m4co6:  ld (de),a
+        inc de
+        djnz m4co6
+        jp X31_cq_have
+
+m4_csend:                       ; cell_send ((tmpw) = a cell's id x 4 + flips, (dsth):DE its place) for the CPU's uploads
+        ld hl,(tmpw)            ; of map 4's: an own cell (4096 on) comes from its segment, 32 bytes a turn
+        ld a,h
+        sub 40h
+        jp c,X31_cell_send
+        push de
+        ld h,a
+        ld a,l
+        and 3
+        ld (flipk),a
+        srl h
+        rr l
+        srl h
+        rr l                    ; HL = its number: segment by 127s
+        ld de,127
+        ld bc,m4_segs
+m4cs1:  or a
+        sbc hl,de
+        jr c,m4cs2
+        inc bc
+        jr m4cs1
+m4cs2:  add hl,de
+        ld h,l
+        ld l,0
+        srl h
+        rr l
+        ld de,R4_WIN
+        add hl,de
+        ld a,(bc)
+        ld de,CELLBUF
+        ld b,4
+m4cs3:  push bc
+        push af
+        ld bc,32
+        di
+        call M4W1
+        ei
+        pop af
+        pop bc
+        djnz m4cs3
+        ld hl,CELLBUF
+        jp X31_cu_y0-18         ; (cell_send past its blob's bank: DE from the stack)
+m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the round's first one, a new life's, the flow's)
+        ld a,(V9_HOLD)          ; the screens' changes (msx/v9k/v9shut4.asm sh_pic)
+        ld hl,flow
+        or (hl)
+        ret z
+        ld hl,FAR_AT
+        ld a,FAR37_BANK
+        jp fx_far
+m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
+m4j_x:
+        if $ > M4_R7
+        error "msx/v9k/v9r4.asm: piece 10 reaches jy7's room"
+        endif
+m4j_e:  org m4j_o+(m4j_e-m4j_s)
+
+; --- 11. M2JT: the places the sites of map 4's set name (tools/v9k/m2d/v9mt.py), and put_s2's room (15F7h-1624h)
+        dw M2JT, m4k_e-m4k_s
+m4k_o:  org M2JT
+m4k_s:  jp m4_put
+        jp X31_m2_om8
+        jp m4_scn
+        jp X31_put_raw2
+        jp m4_wadr
+        jp X31_cq_set2
+        jp X31_scroll_w2
+        jp m4_cam
+        jp X31_sat_close
+m4k_e:  org m4k_o+(m4k_e-m4k_s)
+        dw X31_put_s2, m4l_e-m4l_s
+m4l_o:  org X31_put_s2
+m4l_s:
+m4_put: push af                 ; A = the slot, D = 2, 3 (bit 12), 6 (bit 14: bank 1) or 7 (both: bank 0)
+        ld a,(G_ON)
+        or a
+        jr nz,m4pu2
+m4pu1:   ld a,d
+        cp 6
+        jr c,m4pu0
+        ld a,7
+        sub d
+        ld d,a
+m4pu0:  pop af
+        jp X31_put_s
+m4pu2:   pop af                  ; a hit's flash: the cell's green copy, in bank 2 (CY: none, the piece as it is)
+        push bc
+        push de
+        ld c,a
+        ld hl,r4_grn35
+        call m4_f35
+        pop de
+        pop bc
+        push af
+        jr c,m4pu1
+        pop af
+        ld d,2
+        jp X31_put_s
+        if $ > X31_m2_om8
+        error "msx/v9k/v9r4.asm: piece 11 reaches m2_om8"
+        endif
+m4l_e:  org m4l_o+(m4l_e-m4l_s)
+        dw X31_wadr2, m4m_e-m4m_s
+m4m_o:  org X31_wadr2
+m4m_s:
+m4_wadr:                        ; cell_vram's wadr: at a HUD cell's first row (HL = CELLBUF) its bank and pens (FAR35)
+        push af
+        ld a,l
+        or a
+        jr nz,m4wd1
+        ld a,h
+        cp CELLBUF/256
+        jr nz,m4wd1
+        push bc
+        push hl
+        ld hl,r4_cell35
+        call m4_f35
+        pop hl
+        pop bc
+m4wd1:  pop af
+        jp X31_wadr
+        if $ > X31_scroll_w2
+        error "msx/v9k/v9r4.asm: m4_wadr reaches scroll_w2"
+        endif
+m4m_e:  org m4m_o+(m4m_e-m4m_s)
+
+; --- 12. the hooks' table
+        dw H4_TAB, m4o_e-m4o_s
+m4o_o:  org H4_TAB
+m4o_s:
+        ret
+        nop
+        nop
+        ds 3*(H4_N-1), 0C9h
+m4o_e:  org m4o_o+(m4o_e-m4o_s)
+
+; --- 13. the calls into them
+        dw X31_jt_pic+1, 2, m4_w
+        dw X31_jt_cam+1, 2, m4_cam
+        dw X31_jt_cs+1, 2, m4_csend
+        dw X31_cq4+13, m4q_e-m4q_s
+m4q_o:  org X31_cq4+13
+m4q_s:  jp m4_col
+m4q_e:  org m4q_o+(m4q_e-m4q_s)
+        dw X31_vqt2+3+1, 2, m4_vbl      ; (car_vbl's call)
+        dw X31_vqt2+6+1, 2, H4_VBL      ; (lt_vbl's)
+        dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)
+        dw X31_cq_set2+1, 2, m4_cam
+        dw X31_pic_rec+4, 3             ; (no object's marks: om_mark's call)
+        db 0, 0, 0
+        dw 0
+        if X31_cq4+13 != 02AEh
+        error "msx/v9k/v9r4.asm: cols_queue's code moved (m4_col's place)"
+        endif
