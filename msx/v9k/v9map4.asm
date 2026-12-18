@@ -401,10 +401,27 @@ r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off,
         ld (M2_STCUR),a
         ld (m4_gt0),a
         call H4_RND
+        ld hl,v9zero            ; entry 17 black until r4_rnd: v9_round's end shows it, the display off, for a line (R#15
+        call r4_p17             ; 17: map 1's black, a dark red here)
         call m4_cam
         jp m4_scn
 
-r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupts off)
+r4_p17: ld a,14                 ; (the interrupts off) the palette's entry 17 from HL
+        out (V9_SEL),a
+        ld a,17*4
+        out (V9_REG),a
+        ld bc,3*256+V9_PALP
+        otir
+        ret
+r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupts off; the backdrop is entry 0 again)
+        ld a,(sh_8)
+        push af
+        ld a,(v9_hbank)
+        call map8
+        ld hl,08000h+V9_PAL+3*17
+        call r4_p17
+        pop af
+        call map8
 r4_tg:                          ; The V9958's tile cache keeps no books on this map (msx/far6.asm's M2Y for map 2, whose place
         ld a,(ED_PH)            ; in page 1's RAM copy this takes): tc_get and the held slots of a motorcycle or a drum
         or a                    ; (msx/bikevdp.asm bk_slot) write FFh into tc_slot by the tiles that tc_tile names, and the
