@@ -9479,3 +9479,87 @@ The change (FAR34, map 2 only; FAR30's vo_phase and vo_copy, map 1's, as they we
   ROM code); more of it in RAM would cut it again.
 
 **Not done:** the brown's step (the next one); real hardware; a test ROM.
+
+## M2GAR (2026-12-17): map 2's shutters show no sprite the last picture did not send (test ROM 52's garbage); no test ROM
+
+Branch m2gar from main's 0225818 (clone W/m2gar, runs W/m2gar_runs; W = ~/msxports-work/v9k). The user's report on test
+ROM 52 (2026-12-17): garbage when the window closes at map 2's end after the van; not known whether a death in the van's
+fight shows it too. The brief: build/archive/m2gar/BRIEF_m2gar.md; the report: build/archive/m2gar/m2gar.md, its sheets
+beside it. Base: main's `make rom TAG=44` 1f46d3de6223d480ee78eaa5f84bf73583f32f39cd99a405a610e6c5c8c4ffc2, its D4 twin
+d7c8d4310c4aea9eb4c91080ee1392b16e5ddccd8a349f8f0c2e7c1911497d72. After (ad55692): `make rom TAG=44`
+58cdc722c178130cb9ae254fd06ec08ae3f4425d724113768615a91322519473, D4 twin
+49f892f7b66e9203dc03c6ccb95e5ac4e55c5ca8f39718a4c6be643374142da8. Courses (lane a, each in a fresh openMSX 22.0, the
+FS-A1GT; CLRDS the FS-A1ST): M2DTH's DVN, DST (D4 twin) and DGO (TAG=44) through tools/v9k/m2gar/gar_lane.tcl (M2SHL's
+lane with SATBUF's 500 bytes, sat_top, sat_n and nsat logged at m2_dshow, m2_open and m2_lopen), M2FIX's CLRD and CLRDS
+(tools/v9k/m2fix/m2fix_lane.tcl), m2s16's six courses and map 1's lane; MAME 0.289's walks r4f (W/refs) and gar_vdth.
+
+The change (FAR34 only; FAR30's vo_mprep, vo_mfull and vo_msat, map 1's, as they were): m2_msat, vo_msat's twin, sends
+SATBUF's first sat_top entries, each shown one on its masked cell from COLQ's list, then the entries from sat_top to 124
+hidden (m2_hide: E0h, 0, 0, 10h, sat_close's); m2_tsat, at m2_sh0's end in place of the 500-byte otir, sends the first
+sat_top entries as they are and the rest hidden. m2_dshow, m2_open and m2_lopen call m2_msat in place of M2X_MSAT.
+m2_shown is vo_shown's copy. SATBUF is never written. FAR34 6114 -> 6216 bytes (bank 60).
+
+**Verified (V):**
+- **V [M2GAR] the cause.** SATBUF holds the picture's table in its first sat_top entries and hidden ones up to sat_n
+  (msx/v9k/v9r.asm sat_close); the blank sends sat_n entries, so VRAM's entries past them stay hidden. FAR30's vo_msat
+  (M2X_MSAT) and m2_sh0's end sent all 125 entries; those past sat_top that vo_shown passes (Y not 211-239, byte 3's bit 4
+  clear) got masked cells from vo_mprep and showed as sprites no picture had sent. SATBUF at each shutter (gar_sat.txt):
+  - DVN's van death closing (m2_dshow 152.749 s, sat_top 51), its opening (m2_lopen 154.208 s, 53) and the end closing
+    (189.494 s, 56): entries 85-114 are byte for byte the van's RAM part (msx/v9k/v9van.asm VZ_RAM = SATBUF + 256, vv_ram's
+    copy of vz_rom, 204 bytes: 3500h-35CBh), 21 of them shown by vo_shown's rule; those from sat_top to 84 and 115-124
+    hidden.
+  - DST's end closing (192.531 s, 56): entries 90-114 not hidden (the same bytes as DVN's), 18 shown; 56-89 hidden.
+  - DGO's second street death, its closing (159.573 s, 62) and opening (160.943 s, 60): entries 62-79 not hidden, all 18
+    shown: x 200-231, y 139-187, cells 126-131, palette bank 1: a drum. The play's last picture before the closing (0812,
+    159.788 s) shows no drum there; main's closing does from its first masked frame (0813, 159.804 s).
+  - Round 2's opening (43.341 s on DVN and DST, 145.106 s on DGO), DGO's first death (151.180 s, 152.484 s) and DST's
+    street death (62.634 s, 63.980 s): every entry past sat_top hidden.
+- **V [M2GAR] main's pictures** (tools/v9k/m2gar/garsat.py: VRAM's table at 3FE00h, an entry at or past max(sat_top,
+  sat_n) shown):
+  - DVN 669 of 1027 dumps: every dump from the van death's closing's first masked frame (153.079 s) to the run's end
+    (193.839 s) but 5 in the black between the closing and the opening (154.331-154.398 s), so the closing, the opening,
+    the van fight's play after it and the end closing. 21 such entries, 6 of them on the screen (x, line): 12, 1 over the
+    lives; 135, 1 at the top centre; 204, 1 and 204, 9 over the HUD's "Full" box; 3, 54 beside the left window's gunman;
+    -11, 204 at the bottom left (465 pixels at 0864_p, 177.344 s).
+  - DST 142 of 1026: its end closing and after (192.830-196.519 s).
+  - DGO 596 of 1653: from the second death's closing's first masked frame (0813, 159.804 s) through its opening and the
+    play after it to the game over (170.035 s), but 5 in the black between the closing and the opening (161.023-161.090
+    s). Entries 62-79 from the closing; a table of 65 entries wrote 62-64 at 167.267 s, 65-79 stayed to 170.035 s.
+  - CLRD 236 of 339 and CLRDS 236 of 339: from the end closing's first masked frame (185.771 and 185.738 s) to the run's
+    end; the 170 dumps after the closing (M2FIX's endf series) hold them in VRAM with the fix's pictures.
+  - The main thread's run e1 (test ROM 52, CLRD): the same 21 entries from 0105_ecl (0104_ecl without).
+- **V [M2GAR] the fix's pictures:** 0 such dumps in the five courses (4,384 dumps). Main against the fix, pair by pair on
+  the true raster (garsat.py --cmp, tools/v9k/m2dth2/dthcmp.py's pairs): 4,384 pairs, 3,100 equal, 1,284 differing only
+  inside main's sprites past its table (16 x 16 at their places), 0 differing elsewhere (DGO 1,094 / 559 / 0, DVN
+  470 / 557 / 0, DST 970 / 56 / 0, CLRD 283 / 56 / 0, CLRDS 283 / 56 / 0). SATBUF's logs equal at every shutter, at the
+  same times.
+- **V [M2GAR] the shutters' pace** (tools/v9k/m2brn/brnload.py, m2ro5 and m2ph1): every closing and opening of DVN, DST
+  and DGO as main's within 0.02 ms (mean and max), 0 frames late in both. The end closings' steps start 2-3 ms sooner
+  (DVN 189.790 s against main's 189.793 s, DST 192.828 s against 192.830 s); main's DVN end closing had two steps in one
+  VI (59 VIs), the fix's none (60), with the same pictures.
+- **V [M2GAR] the logic:** the six courses' 98 log files byte-equal to main's (W/m2shl_runs/f4, on 1f46d3de); s16_sum.sh's
+  summary the same: 0 pictures over 16, no record of MAME's never made on CLR, CLS and CLK, the round cleared there (C at
+  ticks 3919, 3915, 2363). Map 1: lane_m1.tcl's cmp_nb1.sh output identical to main's (W/m2shl_runs/cmp_nb1_m14.txt):
+  TLC plays 1-2 equal (1,453 ticks), TLE play 1 equal (2,747), KRGF's k4f_log equal for 3,340 lines, I and IS 0 logs
+  differ; against W/m1end_runs/cmp_nb1_main.txt 20 lines differ, all past map 1's end, as M2SHL's.
+- **V [M2GAR] map 1's code:** zcost against W/main_logs/zc_new34/game_v9k_test44: only bank 60 (FAR34), "map 1 code differs
+  at 0 bytes". `make test` 206 OK (16 skipped); ramlint --m6 --m7 0 new overlaps (204 and 206 known).
+- **V [M2GAR] the arcade** (MAME 0.289): r4f's end closing after the van (frames 5217-5276): the play's sprites only
+  (RoboCop, the gunmen, the van and its fires, STAGE CLEAR, the HUD), masked line by line. A death in the van's fight
+  (gar_vdth: r4f's keys, tools/v9k/m2gar/mvdeath.lua's energy 0 from tick 1401, a continue at frame 3650): the closing at
+  frames 3778-3837, black to 3853, the opening from 3854, the play's sprites only. A street death (M2BRN's brn_cont,
+  frames 1028-1088 and 1104-1164): the same. No sprite at the places of main's.
+
+**Inferred (I):**
+- **I [M2GAR]** SATBUF's entries 64-84 were hidden at the van's shutters because a table of 85 or more entries after the
+  van's set-up wrote them (not checked). The van's RAM part is copied anew before each use (vs2 and vs6 call vv_ram) and
+  msx/van.asm's VD_BUF (SATBUF + 256) is a per-call buffer, so the bytes past the table hold no lasting state; the fix
+  does not write them anyway.
+- **I [M2GAR]** DGO's drum is a solid the 16-a-line gate took out (msx/v9k/v9gate.asm s16_out: nsat back to its first
+  entry, its bytes left in SATBUF), so main showed on its lines more than the gate let through.
+- **I [M2GAR]** the end closings' sooner steps: m2_msat walks sat_top entries and hides the rest, vo_msat walks 125.
+- **I [M2GAR]** the same on real hardware: the bytes come from the CPU's table and its sends, with no openMSX timing in it.
+- **I [M2GAR]** FAR30's vo_mprep still lists the entries past sat_top and gives them masked cells (main's work, invisible
+  now; vo_inval evicts them as before). Map 1's own shutters (FAR30) walk 125 entries too; not checked (map 1 closed).
+
+**Not done:** real hardware; a test ROM.
