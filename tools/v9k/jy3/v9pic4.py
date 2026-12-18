@@ -218,6 +218,7 @@ class Data:
         if w3:                                                 # weapon 3's icon is four characters wide: a block more
             e = self.hud_e
             blocks.insert(e["M4_WPBLK"] + 1, (-1, (2, 24, e["M4_WPX"], e["M4_WPY"])))
+        blocks += [(-2, (0, 5, 40, 0)), (-3, (0, 14, 112, 0))]     # msx/v9k/v9text.asm's M2H_A and M2H_B: the score's and HI's
         for i, (r, c, x, y) in blocks:
             cell = np.zeros((2, 16, 16), np.int64)
             for k in range(4):
