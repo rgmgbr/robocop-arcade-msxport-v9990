@@ -29,9 +29,10 @@ from enemy_frames import ARMED, frame_set, gun as gun_rec  # noqa: E402
 from robocop_frames import frames as robo_frames  # noqa: E402
 
 J, V, MK, RC = C.J, C.V, C.MK, C.RC
-LIFT_PAL, ROLL_PAL, MAG_PAL = 16, 17, 18            # bank 0's pens differ by object: the lift's palette 1, the rollers' 2; the
+LIFT_PAL, ROLL_PAL, MAG_PAL, W3_PAL = 16, 17, 18, 19      # bank 0's pens differ by object: the lift's palette 1, the rollers' 2; the
 #                                                     magnet's palette 7 in bank 1 (its chain crosses the HUD's top band, where the
-#                                                     HUD's colours are in bank 2; as near the arcade's there: dE 6.4 against 6.1)
+#                                                     HUD's colours are in bank 2; as near the arcade's there: dE 6.4 against 6.1);
+#                                                     weapon 3's shot and the sniper's fireball: palette 4 with a white of their own
 VEH_DY, MAG_DY = -72, -104                          # the vehicle's and the magnet's records hang from (x, y + this)
 BANK_BITS = {0: 0x5000, 1: 0x4000, 2: 0, 3: 0x1000}
 # the types page 0 draws through ETYPE: (the +$13 sets: set 0, 12's, the fourth), flashing by remap, or with map 2's green
@@ -91,6 +92,7 @@ class Book:
 
 OWN1 = (4, 8)                                        # bank 1's entries that nothing of maps 1 and 2 shown here uses: map 2 has its
 #                                                     hostage's two there, and the top HUD group's (here in bank 0: jy3_bank0.py)
+WHITE1 = 10                                          # and one that nothing on map 4 shows: the white at the heart of W3_PAL's fire
 OWN1_FOR = {(0x09, 11): 3, (0x0F, 11): 1.5, (0x29, 11): 1, (0x22, 11): 1, (0x12, 11): 0.5}      # (type, palette): its weight
 _fb = None
 
@@ -113,8 +115,10 @@ def sprite_banks():
             h[0] = 0
             w += f * h / h.sum()
         i = np.nonzero(w)[0]
-        fixed = [e for e in range(1, 16) if e not in OWN1]
-        b[1][list(OWN1)] = V.fit_bank(J.Run("j4n").pal.astype(np.float64)[256 + 16 * 11 + i], w[i], 2, fixed5=b[1][fixed], restarts=20)[0]
+        fixed = [e for e in range(1, 16) if e not in OWN1 + (WHITE1,)]
+        pal = J.Run("j4n").pal.astype(np.float64)
+        b[1][WHITE1] = V.to5(pal[256 + 16 * 4 + 11])
+        b[1][list(OWN1)] = V.fit_bank(pal[256 + 16 * 11 + i], w[i], 2, fixed5=b[1][fixed], restarts=20)[0]
         _fb = b
     return _fb
 
@@ -123,15 +127,15 @@ def maps(pens):
     """(the bank, the pens) of each sprite palette on map 4: map 2's (fit.npz), bank 0's for 1, 2 and 14, the rows 16-18, palette 11's
     with bank 1's two new colours."""
     s2 = np.load(C.M2F / "sprites2.npz", allow_pickle=True)
-    bank_of = np.concatenate([s2["bank_of"].astype(np.int64), [0, 0, 1]])
-    penmap = np.concatenate([s2["penmap"].astype(np.int64), np.zeros((3, 16), np.int64)])
+    bank_of = np.concatenate([s2["bank_of"].astype(np.int64), [0, 0, 1, 1]])
+    penmap = np.concatenate([s2["penmap"].astype(np.int64), np.zeros((4, 16), np.int64)])
     bank_of[[1, 2, 14]] = 0
     for p, m in ((1, ("vehicle", 1)), (2, ("vehicle", 2)), (14, ("press", 14)), (LIFT_PAL, ("lift", 1)), (ROLL_PAL, ("rollers", 2))):
         penmap[p] = pens[m]
     fb = sprite_banks()
     pal = J.Run("j4n").pal.astype(np.int64)
-    penmap[MAG_PAL, 1:] = V.nearest(pal[256 + 16 * 7 + 1:256 + 16 * 8], fb[1][1:]) + 1
-    penmap[11, 1:] = V.nearest(pal[256 + 16 * 11 + 1:256 + 16 * 12], fb[1][1:]) + 1
+    for row, p in ((MAG_PAL, 7), (11, 11), (W3_PAL, 4)):
+        penmap[row, 1:] = V.nearest(pal[256 + 16 * p + 1:256 + 16 * p + 16], fb[1][1:]) + 1
     return bank_of, penmap
 
 
@@ -144,6 +148,8 @@ def pal_row(code, pal):
         return ROLL_PAL
     if pal == 7 and (0x6A2 <= c <= 0x6A4 or 0x16F <= c <= 0x175):      # the magnet; the sniper's rifle: with him in bank 1, whose
         return MAG_PAL                                                # entries the top HUD group does not change (0.9 of dE)
+    if pal == 4 and 0x568 <= c <= 0x698:
+        return W3_PAL
     return pal
 
 

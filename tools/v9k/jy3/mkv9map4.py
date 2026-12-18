@@ -49,7 +49,7 @@ def gmaps(bk):
     """The hit flash by remap: for each bank, each pen's green (palette 15's, bank 2's 7, 8, 12), voted by the pixels the
     flashing types show; and per type how many of its pixels get another green than the arcade's."""
     cells, seen = C.J.cells(), S.observed()
-    use = collections.defaultdict(lambda: np.zeros((19, 16)))
+    use = collections.defaultdict(lambda: np.zeros((len(bk.bank_of), 16)))
     for (t, f, w, face, g, fl), pcs in seen.items():
         if t in S.FLASH_REMAP + (0x22, 0x23, 0x24) and not fl:
             for c, p, *_ in pcs:
@@ -63,7 +63,7 @@ def gmaps(bk):
     votes = np.zeros((4, 16, 16))
     for t, u in use.items():
         u[:, 0] = 0
-        for p in range(19):
+        for p in range(len(bk.bank_of)):
             for pen in range(1, 16):
                 if u[p, pen]:
                     votes[bk.bank_of[p], bk.penmap[p][pen], g15[pen]] += u[p, pen] / u.sum()
@@ -73,7 +73,7 @@ def gmaps(bk):
             gm[b, e] = int(votes[b, e].argmax()) if votes[b, e].any() else 7
     rep = {}
     for t, u in use.items():
-        bad = sum(u[p, pen] for p in range(19) for pen in range(1, 16) if u[p, pen] and gm[bk.bank_of[p], bk.penmap[p][pen]] != g15[pen])
+        bad = sum(u[p, pen] for p in range(len(bk.bank_of)) for pen in range(1, 16) if u[p, pen] and gm[bk.bank_of[p], bk.penmap[p][pen]] != g15[pen])
         rep[t if isinstance(t, str) else f"{t:02X}"] = round(100 * float(bad / u.sum()), 1)
     return gm, rep
 
