@@ -567,6 +567,8 @@ were never changed.
   presses' V9958 jobs return at once), FAR6 (9 bytes: the hostage's taker, JY2 in docs/V9990_PLAN.md), FAR7, FAR9, FAR10, FAR11,
   FAR12, FAR14, FAR18, FAR19, FAR22, FAR23, FAR25, FAR26, FAR27, FAR30 (77 bytes), FAR31 (48) and FAR34 (61). The page-0 code of
   map 4 lies in three old rooms of zeros (hc_rm's, MP_TAB's, mp_desc's), so no label of maps 1 and 2 moved.
+- **Step jy5's three banks (2026-12-18).** FAR36: map 4's rules and its gate (msx/v9k/v9gate4.asm). R4S, two banks of ROOMB's: map 4's sounds $26 and $0E
+  (tools/v9k/jy5/mkr4sfx.py; only A000h-B7FFh of a sound's bank can be played, so the two take 12,224 B of it and $26 loses its last 60 ms, under -30 dB).
 - Free code room now (bytes up to C000h): FAR35 7,500; FAR27 5,285; FAR15 5,188; FAR12 4,527; FAR13 4,301; FAR19 3,759; FAR29 3,199;
   FAR21 3,175; FAR25 2,898; FAR20 2,817; FAR8 2,653; FAR32 2,589; FAR14 2,544; FAR16 2,335; FAR22 2,321; FAR7 2,291; FAR10 2,235; the
   rest under 2,200. The V9990's own far banks are full: FAR30 7, FAR33 4, FAR34 10.
