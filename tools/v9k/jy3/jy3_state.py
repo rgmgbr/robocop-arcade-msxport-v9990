@@ -225,12 +225,31 @@ class Moments:
         st = {"cam": [int(cx), int(cy)], "objs": objs, "blink": 1, "owners": who, "notes": notes}
         if nop:
             st["nop"] = nop
+        mv = self.moving(t)
+        if mv is not None:
+            st["moving"] = mv
         w = run.text(t)
         if w is not None:
             st["text"] = [[i // 32, i % 32, int(v)] for i, v in enumerate(w[:1024]) if v & 0xFFF or v >> 12]
         if strict:
             assert not notes, notes
         return st
+
+    def moving(self, t):
+        """The facing of the vehicle that layer A shows: the only one; the one not at its rest; of two at rest the one that moved last; at
+        the entrance, where both move, the right one (0). None: no vehicle."""
+        if not hasattr(self, "_moving"):
+            self._moving, last, moved = {}, {}, 0
+            for q, tr in sorted(self.run.trace.items()):
+                ve = {1 if v["face"] else 0: v["x"] for v in tr["objs"].values() if v["type"] == 0x22}
+                for f, x in ve.items():
+                    if last.get(f, x) != x:
+                        moved = f
+                    last[f] = x
+                away = [f for f, x in ve.items() if x != (1791 if f else 2046)]
+                if ve and self.run.ticks.get(q, (0,))[0] == 1792:
+                    self._moving[q] = next(iter(ve)) if len(ve) == 1 else away[0] if len(away) == 1 else 0 if len(away) == 2 else moved
+        return self._moving.get(t)
 
     @staticmethod
     def data():

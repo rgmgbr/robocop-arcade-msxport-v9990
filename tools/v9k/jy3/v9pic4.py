@@ -102,6 +102,178 @@ class Data:
         self.icon = np.array([int(v) for v in asm_words(hud, "m4_wpi3")], np.uint8).tobytes()
         self.icon_col = [int(v) for v in asm_words(hud, "m4_wp3c")]
 
+    # --- the arena (plan 3.5): layer A the vehicle that has its turn, layer B the scenery with the other one at its rest
+    def arena_data(self):
+        if not hasattr(self, "_ar"):
+            g, o, js = self.dir, self.o, self.js["arena"]
+            pa, pb = (self.patterns(b"".join(C.zx0.unpack((g / s["file"]).read_bytes()) for s in js[nm]["streams"])) for nm in ("arena4a", "arena4b"))
+            na, nb = (g / "arena4an.bin").read_bytes(), np.frombuffer((g / "arena4bn.bin").read_bytes(), "<u2").astype(np.int64) - o["M4B_FIRST"]
+            word = lambda at, n: np.frombuffer(na[at:at + 2 * n], "<u2").astype(np.int64) - o["M4A_FIRST"]                # noqa: E731
+            rest = word(o["M4A_REST"], 8 * 180).reshape(2, 2, 2, 18, 10)
+            rows = [word(o["M4A_ROWS0"], (o["M4A_ROWS1"] - o["M4A_ROWS0"]) // 2).reshape(-1, 8),
+                    word(o["M4A_ROWS1"], (o["M4A_STRIP"] - o["M4A_ROWS1"]) // 2).reshape(-1, 8)]
+            strips = np.frombuffer(na[o["M4A_STRIP"]:], np.uint8).reshape(2, 2, 29, 23)
+            still = {(int(k[0]), int(k[2]) - 1): (v[0], v[1], nb[o[f"M4_AST{k[0]}{int(k[2]) - 1}"] // 2:][:v[2][0] * v[2][1]].reshape(v[2])) for k, v in js["still"].items()}
+            self._ar = {"pa": pa, "pb": pb, "scen": nb[:27 * 32].reshape(27, 32), "rest": rest, "rows": rows, "strips": strips, "still": still}
+            w = self.words("m4_clawf")
+            self._ar["one"] = [(w[2 * i], w[2 * i + 1]) for i in range(4)]
+        return self._ar
+
+    def box(self, face, frame, k, claws):
+        """The engine's work on one box: the claws ([(frame, place from the arm's x)], the back one first), the arm's lower end, the body's
+        part over them. Returns the 40 x 64 pixels and whose they are (0 nobody, 1 + f a claw, 3 the arm, 4 the body)."""
+        a, o = self.arena_data(), self.o
+        sheet = a["pa"].reshape(28, 32, 8, 8).transpose(0, 2, 1, 3).reshape(224, 256).astype(np.int64)
+        px, lb = np.zeros((40, 64), np.int64), np.zeros((40, 64), np.int64)
+
+        def copy(name, dx, dy, w, h, what, sx=0, sy=0):                                   # LMMM with TP
+            x, y = o[f"M4A_{name}X"] + sx, o[f"M4A_{name}Y"] + sy
+            q = sheet[y:y + h, x:x + w]
+            m = q > 0
+            px[dy:dy + h, dx:dx + w][m] = q[m]
+            lb[dy:dy + h, dx:dx + w][m] = what
+        p, m = k & 3, k >> 2
+        for f, d in claws:
+            copy(f"CLAW{face}", 16 + d, 2 * p, 32, 32, 1 + f, sx=32 * f)
+        copy(f"BAR{face}", 16, 0, 32, 16 + 2 * p, 3, sy=8 - 2 * p)
+        n = min(5, 9 - m) if frame else 5                                                  # frame 1's own rows: the strip's 19 and 20
+        copy(f"PART{face}0", 32 - 32 * face, 0, 32, 8 * n, 4, sy=8 * m)
+        if n < 5:
+            copy(f"PART{face}1", 32 - 32 * face, 8 * n, 32, 40 - 8 * n, 4, sy=8 * (m + n - 9))
+        return px, lb
+
+    def before_body(self, q, veh, face):
+        """Whether a grenade goes before layer A: 0 no, 1 clear of the vehicle's body, 2 between its boom's tip and the rod (M4_TIP before it)."""
+        g = self.e["V9_GR_BASE"]
+        if isinstance(q[0], str) or not g <= q[0] < g + 4:
+            return 0
+        x = q[1] - (veh[1] - 47) if face == 0 else veh[1] + 48 - q[1]
+        if 466 <= q[2] <= 508:
+            return 2 if x < 19 else 0
+        rows = range(max(0, (q[2] - 13 - 464) >> 3), min(17, (q[2] - 2 - 464) >> 3) + 1)
+        edge = self.words("m4_vfront")
+        return int(x + 6 < min((edge[r] for r in rows), default=112))
+
+    def arena(self, state):
+        """The state as the engine shows it in the arena: the objects left as sprites, layer A's picture and layer B's (212 x 256: entries,
+        whose). state["moving"]: the facing of the vehicle in layer A. The owners' list goes on past the objects: the layers' own."""
+        a, o = self.arena_data(), self.o
+        cx, cy = state["cam"]
+        objs, owners, mv = state["objs"], state["owners"], state["moving"]
+        at = {}
+        for i, q in enumerate(objs):
+            for what, n in (("VEH", 4), ("ARM", 2), ("CLAW", 4)):
+                if isinstance(q[0], int) and o[f"M4_{what}"] <= q[0] < o[f"M4_{what}"] + n:
+                    k = q[0] - o[f"M4_{what}"]
+                    at[(what, k) if what == "ARM" else (what, k >> 1) if what == "VEH" else (what, k >> 1, k & 1)] = i
+        more = []                                                                          # the owners of what the layers show
+        A, Aw = np.zeros((H, W), np.int64), np.zeros((H, W), np.int64)
+        names = a["scen"].copy()
+        Bw = np.zeros((H, W), np.int64)
+        gone, sprites = set(), {}                                                          # objects the layers took; those that change
+        n_out = []
+
+        def label(i):
+            more.append(owners[i])
+            return -10 - len(more)                                                         # (made an index of the new owners' list at the end)
+        for face in (0, 1):
+            i = at.get(("VEH", face))
+            if i is None:
+                continue
+            n, x, y, fl = objs[i]
+            f, green = (n - o["M4_VEH"]) & 1, fl & 1
+            arm, cl = at.get(("ARM", face)), {g: at[("CLAW", face, g)] for g in (0, 1) if ("CLAW", face, g) in at}
+            rider = [o["M4_RIDER"] + face, x, y, fl]
+            one = {}
+            for g, j in cl.items():                                                        # a claw behind its arm in one column of sprites
+                d = objs[j][1] - objs[arm][1] if arm is not None else 99
+                if a["one"][2 * face + g][0] <= d <= a["one"][2 * face + g][1]:
+                    one[j] = [o["M4_CLAWF"] + 2 * face + g, *objs[j][1:]]
+            if face == mv:
+                strip, boxed = 28 if green else 27, None
+                if arm is not None and not green:
+                    k, ax = objs[arm][2] - 519, objs[arm][1] - x
+                    ds = [(g, objs[j][1] - objs[arm][1]) for g, j in sorted(cl.items(), key=lambda q: -q[1])]
+                    if (ax == (48 if face else -48) and 0 <= k <= 52 and k % 2 == 0 and not objs[arm][3] & 1 and all(-16 <= d <= 16 for g, d in ds)
+                            and all(objs[j][2] == objs[arm][2] + 16 and not objs[j][3] & 1 for j in cl.values())):
+                        strip, boxed = k // 2, ds
+                        gone |= {arm, *cl.values()}
+                pic, lab = np.zeros((184, 144), np.int64), np.zeros((184, 144), np.int64)
+                s0, r0 = (0, 64) if face == 0 else (80, 0)                                 # the strip's and the rest's first column
+                pa = a["pa"].astype(np.int64)
+                own = lambda nm: pa[nm].transpose(0, 2, 1, 3).reshape(8 * nm.shape[0], 8 * nm.shape[1])          # noqa: E731
+                pic[40:, r0:r0 + 80] = own(a["rest"][green, face, f])
+                lab[:] = 4 * (pic > 0)
+                nums = a["strips"][face, f, strip]
+                body = own(a["rows"][face][a["strips"][face, f, 28 if green else 27]])
+                if boxed is not None:
+                    px, lb = self.box(face, f, strip, boxed)
+                b = 0
+                for r in range(23):
+                    if nums[r] == 255:
+                        pic[8 * r:8 * r + 8, s0:s0 + 64], lab[8 * r:8 * r + 8, s0:s0 + 64] = px[8 * b:8 * b + 8], lb[8 * b:8 * b + 8]
+                        b += 1
+                    else:
+                        q = own(a["rows"][face][nums[r]][None])
+                        pic[8 * r:8 * r + 8, s0:s0 + 64] = q
+                        lab[8 * r:8 * r + 8, s0:s0 + 64] = np.where(q == 0, 0, np.where(body[8 * r:8 * r + 8] > 0, 4, 3))
+                wh = np.zeros(5, np.int64)
+                wh[4] = label(i)
+                if boxed is not None:
+                    wh[3] = label(arm)
+                    for g, j in cl.items():
+                        wh[1 + g] = label(j)
+                sx, sy = x - (79 if face == 0 else 63) - cx, 424 - cy - 36
+                a0, a1, b0, b1 = max(0, sy), min(H, sy + 184), max(0, sx), min(W, sx + 144)
+                A[a0:a1, b0:b1] = np.where(pic > 0, pic + 32 * green, 0)[a0 - sy:a1 - sy, b0 - sx:b1 - sx]
+                Aw[a0:a1, b0:b1] = wh[lab][a0 - sy:a1 - sy, b0 - sx:b1 - sx]
+                sprites[i] = [rider]
+                if arm is not None and arm not in gone:
+                    sprites.update({j: [q] for j, q in one.items()})
+            elif x == (1791 if face else 2046):
+                c, r, nm = a["still"][(face, f)]
+                names[r:r + nm.shape[0], c:c + nm.shape[1]] = nm
+                w = label(i)
+                cov = self.words(f"m4_vcov{face}{f}")[1:]
+                for j in range(0, len(cov), 3):
+                    q = self.cell(self.rec(self.number(cov[j + 2]))[0][0]) > 0
+                    ox, oy = cov[j] - cx, cov[j + 1] - cy - 36
+                    a0, a1, b0, b1 = max(0, oy), min(H, oy + 16), max(0, ox), min(W, ox + 16)
+                    Bw[a0:a1, b0:b1][q[a0 - oy:a1 - oy, b0 - ox:b1 - ox]] = w
+                sprites[i] = ("cover", cov, rider) if not green else [list(objs[i])]
+                sprites.update({j: [q] for j, q in one.items()})
+        # the list: what the arcade draws behind layer A's vehicle goes behind the layer; the still one's covering cells before it
+        new, own2, behind, tip = [], [], 0, False
+        seq = [(i, q) for i, q in enumerate(objs) if i not in gone]
+        for pos, (i, q) in enumerate(seq):
+            s = sprites.get(i, [q])
+            if isinstance(s, tuple):
+                hit = []
+                cov = s[1]
+                later = [z for j, z0 in seq[pos + 1:] for z in (sprites.get(j, [z0]) if not isinstance(sprites.get(j), tuple) else [])]
+                boxes = [(z[1] + dx, z[2] + dy) for z in later for pl, bk, flash, dx, dy in self.rec(self.number(z[0]))]
+                for j in range(0, len(cov), 3):
+                    if any(abs(cov[j] - bx) < 16 and abs(cov[j + 1] - by) < 16 for bx, by in boxes):
+                        hit.append([cov[j + 2], cov[j], cov[j + 1], 0])
+                s = [s[2]] + hit
+            for z in s:
+                k = self.before_body(z, objs[at[("VEH", mv)]], mv) if behind else 0
+                if k == 2 and not tip:
+                    v = objs[at[("VEH", mv)]]
+                    new.append([o["M4_TIP"] + mv, v[1], v[2], v[3] & 1])
+                    own2.append(owners[at[("VEH", mv)]])
+                    tip = True
+                new.append([z[0], z[1], z[2], z[3] | (0 if k else behind)])
+                own2.append(owners[i])
+            if i == at.get(("VEH", mv)):
+                behind = 2
+        n = len(new)
+        for w in (Aw, Bw):
+            m = w < -10
+            w[m] = n - 10 - w[m]                                                           # the label -10 - k -> the list's number n + k
+        B = a["pb"][names].transpose(0, 2, 1, 3).reshape(216, 256).astype(np.int64)[4:]
+        return dict(state, objs=new, owners=own2 + more), (A, Aw), (B, Bw)
+
     def words(self, label):
         """The data after a label of v9k4.inc, its equates worked out."""
         out = []
@@ -239,9 +411,15 @@ class Data:
         """limit: at most so many sprites a line (the V9990's 16), the later ones of the list lost; hud False: its sprites counted but
         not drawn (its colours are there all the same)."""
         p = Picture()
-        front, back = self.layers(state["cam"], state.get("nop", ()))
-        ent = np.where(front > 0, front, back)
-        who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
+        if "moving" in state:
+            state, (front, fw), (back, bw) = self.arena(state)
+            ent = np.where(front > 0, front, back)
+            who = np.where(front > 0, fw, np.where(bw > 0, bw, -2))
+        else:
+            front, back = self.layers(state["cam"], state.get("nop", ()))
+            ent = np.where(front > 0, front, back)
+            who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
+        p.state = state
         p.sprites, p.hud = self.sprites(state), self.hud(state)
         count = np.zeros(H, np.int64)
         for x, y, q in p.hud:
