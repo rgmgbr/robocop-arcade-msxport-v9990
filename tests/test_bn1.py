@@ -59,8 +59,8 @@ class BonusDataTests(unittest.TestCase):
         cls.spal, cls.bpal = pal[256:512], pal[512:768]
         cls.merges = {(tuple(m["from"]), tuple(m["to"])): set(m["pids"]) for m in cls.D.info["merges"]}
 
-    def render(self, st, lines=P.LINES):
-        pic, most, lost = P.render(self.D, st, lines)
+    def render(self, st, lines=None):
+        pic, most, lost = P.render(self.D, st, lines or P.LINES)
         self.assertEqual(lost, 0)
         return pic
 

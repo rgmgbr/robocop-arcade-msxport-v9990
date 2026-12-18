@@ -91,8 +91,8 @@ HEADER = """
 ; is right (y is never less). When it moves, the row it leaves gets V9B_NA's names back (and HITS' digits).
 ; The lock box: V9B_LB + 2 x the frame holds the offset of its list from V9B_LB; pieces from (cx, cy), ended by a dy of 80h: its
 ; corners and sides, never more than 2 sprites a line. The frame is the 68000's $FFB4FA = $13AEE by the beeps' count $FFB4FC: 6
-; at the lock's first beep ($0C), then one less at every beep (4 frames) down to 0. No box before the first beep after the
-; lock, none once the lock is gone.
+; at the lock's first beep ($0C), then one less at every beep (4 frames) down to 1, which stays (frame 0, never reached, has
+; the same shape). No box before the first beep after the lock, none once the lock is gone.
 ; The middle of its horizontal edges (frames 3-6; as sprites they would pass 16 a line among four near targets and the gun):
 ; V9B_LE + 8 x the frame: k, a second k (0: none), span, 0, the offset of a list from V9B_LB (word), 0, 0. For each k that is
 ; not 0 an edge lies 8 k lines above and one 8 k lines below the crosshair's horizontal line, so on the same line s of its cells:

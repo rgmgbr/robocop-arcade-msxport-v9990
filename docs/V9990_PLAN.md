@@ -10178,3 +10178,69 @@ The change:
 2 in every stretch; pictures a tick 67-90 % of main's on CLS, 94 % on QUI); item 4 (shots: CLK and two of the van's three
 fights drop more than f6, QUI 14.6 % against the 9 % target); QUI's and QUS's 592-608 and DVN's 1061 (the base's);
 DVNS's record 66; a test ROM; real hardware.
+
+## BN1 (2026-12-18): the bonus round's pictures for the V9990, exact to the arcade but for 12 shades of the targets; the data and their proof; no test ROM
+
+Branch bn1 from main's 13e62ac2 (clone W/bn1, runs W/bn1_runs; W = ~/msxports-work/v9k). The design and the parts:
+docs/V9990_BONUS_PLAN.md, sections 2-4. The brief, the report, the table of the changes between the screens
+(transitions.md) and the preview sheet: build/archive/bn1/. Step bn2 writes the code that shows them.
+
+- tools/v9k/bn1/mkv9bonus.py (`make v9bonus`, run by the V9990 `rom` target): the set, the 68000's program and MAME's
+  palette -> build/v9k/bonus/: the patterns (ZX0), the tables and v9bonus.inc, whose header documents every byte and
+  every line where the palettes may change. tools/mkrom.py --blobtail lays them in the tails of banks 222, 216, 227 and
+  224.
+- tools/v9k/bn1/bn1.lua: MAME's round frame by frame (RAM, palettes, sprite buffer, snapshots, the random word as the
+  spawners read it), from map 2's end or at once, with no player, a bot, a random one, one who holds his locks, or given
+  keys.
+- tools/v9k/bn1/p1model.py: the V9990's P1 picture drawn from the ROM's packed files, against MAME's. rules.py: the
+  round's rules, against MAME's RAM, and the sprites a line. sheet.py: the preview. tests/test_bn1.py: 7 tests (11 s),
+  each shown to fail on a wrong byte of the data it covers.
+
+**Verified (V):**
+- **V [BN1] the picture:** the model, drawn from the packed files, against MAME's snapshot of every frame that has one
+  in twelve runs, 5 bits a channel: 25,599 frames (20,151 of the shooting, 3,871 with the lock box in its six shown
+  sizes). 0 pixels differ but for: the 12 listed colours of the targets; the lock box beyond the range, where our text
+  rows stand closer than the arcade's; TIME OVER's first frame, below. In every frame the palettes' changes fell on
+  another line of their allowed ranges.
+- **V [BN1] the colours:** the range, the gun, the flash, the burst, the crosshair, the lock's greens and every text are
+  exact. The targets have 23 colours and black: 12 changes to the nearest (V.cost: CIELAB, the hue weighted), dE 11.9 at
+  most (2 pixels of a window figure), 5.7 averaged over the poses' changed pixels, 2.9 for the one that covers the most
+  (25,28,28 -> 24,27,27). Every one stays a blue-grey beside its own.
+- **V [BN1] the order, front to back:** the text layer (the scope's frame, HITS and its digits), the crosshair's lines
+  and the lock box in one colour, the gun, the targets and the bursts from the last slot to slot 0, the range. The HITS
+  box is in the range. Seen with the lines over the digits (run F, +350 to +1394), the label (+327 to +1402) and the
+  frame's ticks.
+- **V [BN1] nothing is clipped:** the gun and the carts end at the arcade's line 215 by their own cells; the lock box's
+  large sizes go on over the black rows, behind the texts.
+- **V [BN1] the lock box:** squares of 8, 8, 16, 32 with 24, 32, 40 and 48 px each way round (cx - 1, cy - 1) for the
+  frames 0-6 ($173C6's third tree); size 6 at the lock's first beep, one less every 4 frames, down to 1: frame 0 is
+  never reached. The squares from 16 up lack their first corner's pixel.
+- **V [BN1] the cycles:** TARGET takes $13724's palettes (0, 2, 4, 6, 5, 0, 2, 4) at every 4th frame, red first at +287.
+  PERFECT SHOOTER! has its own (2, 4, 0, 2, 4, 6, 5, 0), every 8th frame, white first. With the maximum at 60 POWER
+  shows 7 cells and ends 1 pixel short. No screen change fades.
+- **V [BN1] the rules in Python** equal MAME's RAM on every frame of 13 runs (27,226 frames: the 15 slots' state,
+  family, frame, place, lock and hit, the crosshair, the gun, the box, the hits): the bot, six random players, three who
+  hold their locks, the tour, no player. Attack held for 48 frames fires again (read_inputs, $18A2), as msx/input.asm
+  has it.
+- **V [BN1] the sprites a line:** 15 at most, whatever the player does and the random bytes give: the line 1, the lock
+  box 2, the gun firing 4, four near carts 8 (rules.py bound(): every spawn's worst choice at every tick, every target
+  alive, each counted as itself or as its burst, whichever has more). 20,000 random rounds of six kinds of players (44.6
+  million frames): 15 on 4 frames, 13 or fewer on the others; 61 sprites in all at most. The first pieces passed it: 19
+  on lines 180-198, four near carts, the gun and the box's edges (64 frames of 6.7 million). The middle of the box's
+  edges went into layer A: every edge lies 8 k lines from the crosshair's line, so the line's own cells serve.
+- **V [BN1] the lines of the changes** (the same rounds): the plates and the window figures end at our line 113, the
+  carts begin at 126, the gun at 158, the bursts end at 191; so no entry is written while a pixel uses it.
+- **V [BN1] the ROM's room:** 20,945 bytes in four tails that held 0: V9BT 5,154 (1,985 left in bank 222), V9B1 6,062
+  (805 in 216), V9B2 6,786 (132 in 227), V9B3 2,943 (3,856 in 224). `make rom V9K_ROM=1 D4=1 TAG=53` with the data
+  differs from test ROM 53's D4 build in those bytes only. VRAM: 5,120, 15,360 and 22,528 bytes of patterns.
+
+**Inferred (I):**
+- **I [BN1]** the same picture on the real V9990: the model follows openMSX's rules for P1 (tools/v9990screen.py) and
+  the datasheet's limits (16 sprites a line, 125 in all), not a real chip.
+
+**Known differences from the arcade:** the 12 shades; our text rows (HI and 1UP on one row, TARGET, POWER and TIME on
+one: the MSX2 edition's layout, approved); on TIME OVER's first frame the last shooting picture's sprites are still
+there in the arcade: its white letters and the bursts' colours do not fit in one bank, so one of the two waits a frame
+(17 ms).
+
+**Left:** the code (bn2), the test ROM (bnt54).
