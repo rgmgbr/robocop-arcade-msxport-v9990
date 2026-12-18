@@ -1334,7 +1334,7 @@ sm_two6:   equ FAR_AT+36       ;   FAR6's spare entry (msx/equ.inc FAR_AT+36: ms
 EX4:       equ MAPRAM+64       ; C040h-C07Fh: the explosions $0E in places of their own, the first free one taken, EX4_N x
 EX4_N:     equ 8               ;   EX4_L bytes:
 EX4_L:     equ 8
-EX4_F:     equ 0               ;   +0 the picture shown, 1-6; 0 the place is free; 80h to come (EX4_T ticks to its first),
+                                ;   +0 the picture shown, 1-6; 0 the place is free; 80h to come (EX4_T ticks to its first),
 EX4_T:     equ 1               ;   +1 its ticks left,
 EX4_X:     equ 2               ;   +2 word, +4 word: the arcade's x and y (its anchor: drawn there, nothing added),
 EX4_Y:     equ 4
