@@ -1079,12 +1079,45 @@ chd_esc:
         ld (ix+GVX+1),a
         ld (ix+GHOLD),0
         ld (ix+AACT),3
-        ld (ix+C0+CON),0
-        ld (ix+C0+CL_LEN+CON),0
         xor a
         ld (ST3_E),a
+        if V9K                  ; (jy5) the claws' own deaths: 400 points and an explosion each (below)
+cl_burst:                       ; both claws of the group destroyed, those still there ($5100 for $24: F2, its explosion at
+        ld iy,C0                ; (0, -12), $5136; sound $25; not drawn from this tick on: MAME j4n 2397 (his escape),
+        call clb1               ; j4x 1501 (the tick after the vehicle's death)); A, BC, DE, HL, IY spent
+        ld iy,C0+CL_LEN
+clb1:
+        push iy
+        pop de
+        push ix
+        pop hl
+        add hl,de
+        push hl
+        pop iy                  ; IY -> the claw
+        bit 0,(iy+CON)
+        ret z
+        ld (iy+CON),0
+        ld l,(ix+AY)            ; (its y: the arm's + 16)
+        ld h,(ix+AY+1)
+        ld de,16-12
+        add hl,de
+        ex de,hl
+        ld l,(ix+GX)
+        ld h,(ix+GX+1)
+        ld c,(iy+CDX)
+        ld b,(iy+CDX+1)
+        add hl,bc
+        call ex_spawn
+        ld a,025h
+        call sfx
+        ld de,0400h
+        jp score_de
+        else
+        ld (ix+C0+CON),0
+        ld (ix+C0+CL_LEN+CON),0
         ld de,0800h             ; (400 points, two claws)
         jp score_de
+        endif
 hold_tab:  db 10, 15, 22, 13, -12, -17, -25, -17, -12, -16, -24, -15, 9, 14, 21, 17
 
 ; --- the riders ($1D v2, obj_1d $A772 and thrower_act2 $A912): each block run as en_update runs a slot (as msx/van.asm
@@ -1509,8 +1542,10 @@ gd2:
 
 v22_dead:                       ; ($B2F6) its riders killed, its claws destroyed, the turn the other's
         xor a
+        if V9K == 0
         ld (ix+C0+CON),a
         ld (ix+C0+CL_LEN+CON),a
+        endif
         ld (ix+GHOLD),a
         ld (ix+GVX),a
         ld (ix+GVX+1),a
@@ -1518,6 +1553,11 @@ v22_dead:                       ; ($B2F6) its riders killed, its claws destroyed
         xor 1
         inc a
         ld (B4Q_TURN),a
+        if V9K                  ; (jy5) the claws' and the riders' own deaths come the tick after ($B2F6 only zeroes their
+        ret                     ; energies: each dies in its next step; MAME j4x: the vehicle 1500, they 1501), from
+vd_d1:                          ; bl_dying: 800 points and 300 a rider
+        call cl_burst
+        endif
         call rid_blk            ; the riders: killed (obj_damage), their deaths as a shot's
         ld b,2
 vdd1:
@@ -1555,6 +1595,12 @@ vdd2:
         ret
 
 bl_dying:                       ; its death script: the pairs' ticks ($50BC); after the fourth its arm goes
+        if V9K
+        ld a,(ix+GDT)           ; (jy5: the first pair, its 3 ticks whole: the tick after its death)
+        sub 3
+        or (ix+GDS)
+        call z,vd_d1
+        endif
         dec (ix+GDT)            ; (v22_drop_arm $B5D8); after the last it is gone
         ret nz
 bl_step:                        ; (F7h2) the next pair (GDS: 5 x the pair, FAR10's B4DIE_AT row): its ticks and

@@ -173,6 +173,7 @@ K3R_V9K = ("SW_IA", "SW_IB", "PL", "FC_HD", "PL_CAND", "PL_BS", "PL_BM", "PL_MX"
 K3R_REASON = "(K3r) the V9990 edition's 20 bullets and the bombs after them over the V9958's sprite tables, never run there"
 
 GUARDED = {
+    "EX4": "(jy5) msx/ram2.asm x_exs4 writes it behind st_map 4 (cp 4, jp nz,x_ex_spawn)",
     "front_mode": "read by game.asm restart (the next round: no attract), before the map's set-up fills MAPRAM",
     "outm32": _MAPS27 + "msx/budget.asm enu_pat calls it on DR_MIR, which only maps 2-7 set",
     "en2_rec": _MAPS27 + "msx/budget.asm en_rec jumps to it on st_ebank, a map with EN2 (maps 2-7)",

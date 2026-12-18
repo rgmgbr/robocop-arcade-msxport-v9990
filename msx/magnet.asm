@@ -287,8 +287,11 @@ mg_kill:                        ; killed: 1,000 points, the explosion at (x, y +
         ret
 
 mg_boom:                        ; HL = x, DE = y: msx/ram2.asm bm_req's way (RAM2 is not in main_labels; msx/far10.asm's
-        ld a,(ED_PH)            ; $08): the first of BM_Q0 and BM_Q1 free, none while ED-209's bytes are taken or both
-        or a                    ; are
+        if V9K                  ; $08): the first of BM_Q0 and BM_Q1 free, none while ED-209's bytes are taken or both
+        jp ex_spawn             ; are. (jy5) The V9990 edition: the explosions' table (msx/ram2.asm x_exs4; the magnets are
+        endif                   ; map 4's alone)
+        ld a,(ED_PH)
+        or a
         ret nz
         push hl
         ld hl,BM_Q0

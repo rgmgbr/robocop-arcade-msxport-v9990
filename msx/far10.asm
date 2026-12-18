@@ -47,76 +47,78 @@ j_prs10:     jp x_prs10         ; (F7t2a; msx/solids.asm x_sd_tick through f10c)
         if j_prs10-prs10
         error "msx/far10.asm: j_prs10 is not msx/equ.inc's prs10"
         endif
+B4DY:      equ 8*V9K
 b4die10:                        ; (F7h2) map 4's boss set's death script, read at 8000h by msx/boss4.asm bl_step (FAR11):
                                 ; a pair a row: its ticks, t + 1 ($50BC: F2,t, the explosion kind 2; obj_step6 reads the
                                 ; next pair a tick after its count reaches 0: t + 1 ticks a pair, measured in MAME by F7h3),
                                 ; the explosion's x offset (death_boom_offsets $5136 by type: $5206 for $22) and its y (the
                                 ; vehicles' B4_Y 607 + its offset - 8: the 2/3 explosion's middle 16 above its place, the
-                                ; arcade's 24, msx/bike.asm ex_at); the arcade's offsets in brackets
+                                ; arcade's 24, msx/bike.asm ex_at); the arcade's offsets in brackets; (jy5) B4DY: the V9990
+                                ; edition's explosions (EX4) stand at the arcade's own place, 8 lower
         db 3
-        dw 0, 615              ; (0, 16)
+        dw 0, 615+B4DY              ; (0, 16)
         db 3
-        dw 24, 607              ; (24, 8)
+        dw 24, 607+B4DY              ; (24, 8)
         db 3
-        dw -24, 607              ; (-24, 8)
+        dw -24, 607+B4DY              ; (-24, 8)
         db 3
-        dw 44, 611              ; (44, 12)
+        dw 44, 611+B4DY              ; (44, 12)
         db 5
-        dw -44, 611              ; (-44, 12)
+        dw -44, 611+B4DY              ; (-44, 12)
         db 3
-        dw 8, 595              ; (8, -4)
+        dw 8, 595+B4DY              ; (8, -4)
         db 5
-        dw -8, 595              ; (-8, -4)
+        dw -8, 595+B4DY              ; (-8, -4)
         db 3
-        dw 16, 575              ; (16, -24)
+        dw 16, 575+B4DY              ; (16, -24)
         db 5
-        dw -16, 575              ; (-16, -24)
+        dw -16, 575+B4DY              ; (-16, -24)
         db 3
-        dw 0, 615              ; (0, 16)
+        dw 0, 615+B4DY              ; (0, 16)
         db 3
-        dw 24, 607              ; (24, 8)
+        dw 24, 607+B4DY              ; (24, 8)
         db 3
-        dw -24, 607              ; (-24, 8)
+        dw -24, 607+B4DY              ; (-24, 8)
         db 3
-        dw 44, 611              ; (44, 12)
+        dw 44, 611+B4DY              ; (44, 12)
         db 5
-        dw -44, 611              ; (-44, 12)
+        dw -44, 611+B4DY              ; (-44, 12)
         db 3
-        dw 0, 567              ; (0, -32)
+        dw 0, 567+B4DY              ; (0, -32)
         db 3
-        dw 16, 559              ; (16, -40)
+        dw 16, 559+B4DY              ; (16, -40)
         db 5
-        dw -16, 559              ; (-16, -40)
+        dw -16, 559+B4DY              ; (-16, -40)
         db 3
-        dw 8, 595              ; (8, -4)
+        dw 8, 595+B4DY              ; (8, -4)
         db 5
-        dw -8, 595              ; (-8, -4)
+        dw -8, 595+B4DY              ; (-8, -4)
         db 3
-        dw 0, 551              ; (0, -48)
+        dw 0, 551+B4DY              ; (0, -48)
         db 3
-        dw 20, 543              ; (20, -56)
+        dw 20, 543+B4DY              ; (20, -56)
         db 5
-        dw -20, 543              ; (-20, -56)
+        dw -20, 543+B4DY              ; (-20, -56)
         db 3
-        dw 16, 575              ; (16, -24)
+        dw 16, 575+B4DY              ; (16, -24)
         db 5
-        dw -16, 575              ; (-16, -24)
+        dw -16, 575+B4DY              ; (-16, -24)
         db 3
-        dw 0, 535              ; (0, -64)
+        dw 0, 535+B4DY              ; (0, -64)
         db 3
-        dw 12, 531              ; (12, -68)
+        dw 12, 531+B4DY              ; (12, -68)
         db 3
-        dw -12, 531              ; (-12, -68)
+        dw -12, 531+B4DY              ; (-12, -68)
         db 3
-        dw 28, 527              ; (28, -72)
+        dw 28, 527+B4DY              ; (28, -72)
         db 7
-        dw -28, 527              ; (-28, -72)
+        dw -28, 527+B4DY              ; (-28, -72)
         db 3
-        dw 0, 567              ; (0, -32)
+        dw 0, 567+B4DY              ; (0, -32)
         db 3
-        dw 16, 559              ; (16, -40)
+        dw 16, 559+B4DY              ; (16, -40)
         db 5
-        dw -16, 559              ; (-16, -40)
+        dw -16, 559+B4DY              ; (-16, -40)
         if b4die10-B4DIE_AT
         error "msx/far10.asm: the death script not at msx/equ.inc's B4DIE_AT"
         endif

@@ -439,7 +439,12 @@ sdp_pts:
         jr sdp_out
 
 sd_bmreq:                       ; HL = x, DE = y: the crates' explosion asked of msx/boom.asm (msx/ram2.asm
-        push hl                 ; bm_req's: the first of BM_Q0 and BM_Q1 free; none free, none)
+        if V9K                  ; bm_req's: the first of BM_Q0 and BM_Q1 free; none free, none)
+        ld a,(st_map)           ; (jy5) map 4: its table (msx/ram2.asm x_exs4)
+        cp 4
+        jp z,ex_spawn
+        endif
+        push hl
         ld hl,(BM_Q0)
         ld a,h
         or l

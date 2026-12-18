@@ -295,6 +295,9 @@ spr_dying:                      ; 4: its death script, an explosion every 2 tick
         call spr_add
         ex de,hl
         pop hl
+        if V9K                  ; (jy5) the explosions' table (msx/ram2.asm x_exs4; the presses are map 4's alone)
+        jp ex_spawn
+        endif
         push hl                 ; (msx/solids.asm sd_bmreq: the first of BM_Q0 and BM_Q1 free, else none)
         ld hl,(BM_Q0)
         ld a,h

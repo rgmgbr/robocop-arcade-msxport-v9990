@@ -22,7 +22,11 @@ shg_a:  add a,0                 ; place + the pass's 64 (table B's indices, SW_I
         ld (SW_V),a
         pop af
         ret
+        if V9K
+j_ex_spawn:  jp x_exs4          ; (jy5) map 4's table EX4, the other maps' x_ex_spawn
+        else
 j_ex_spawn:  jp x_ex_spawn      ; (F7h2: map 4's boss set's death, msx/boss4.asm in FAR11) the sprite explosion
+        endif
 
         include "crates.asm"
         include "fieldnb.asm"
@@ -34,6 +38,43 @@ j_ex_spawn:  jp x_ex_spawn      ; (F7h2: map 4's boss set's death, msx/boss4.asm
 ; gone at once (slot 1's first, then slot 0's), rather than the live one losing its last rows (a thug's
 ; legs), RoboCop losing his (his sprites follow the enemies' in the table) or a body drawn in part. The
 ; bike's explosions and wheels give way too: effects only.
+        if V9K
+x_en_room:                      ; (jy5) the V9990 edition has no robo_sprites: never called, its room the explosions'
+        ret
+x_exs4:                         ; (jy5) HL = x, DE = y, the arcade's own place of an explosion $0E (explosion_spawn: its
+        ld a,(st_map)           ; maker's and the offset of its type, $5136): on map 4 the first free of EX4's eight places
+        cp 4                    ; (msx/ram.inc), picture 1 this tick (msx/lift_far.asm ex4_step starts the next one, before
+        jp nz,x_ex_spawn        ; any maker); C made, NC none free. A, BC, HL spent. The other maps' msx/weapons.asm's
+        push hl
+        ld hl,EX4
+        ld b,EX4_N
+xe41:   ld a,(hl)
+        or a
+        jr z,xe42
+        ld a,l
+        add a,EX4_L
+        ld l,a
+        djnz xe41
+        pop hl
+        ret
+xe42:   ld (hl),1               ; (its picture; its tick EX4_T)
+        inc hl
+        ld (hl),1
+        inc hl
+        pop bc
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        scf
+        ret
+        if (EX4&255)+EX4_N*EX4_L > 256
+        error "msx/ram2.asm x_exs4: EX4 crosses a page"
+        endif
+        else
 x_en_room:                      ; (robo_sprites, b_room set)
         ld ix,e_nb
         call rows_sum           ; A = the enemies' rows after the budget's cuts
@@ -92,9 +133,22 @@ xer_no0:
 xer_no:
         or 1
         ret
+        endif
 
 bm_reqc:                        ; (the grenade's explosion, msx/thrower.asm) as bm_req while ED-209 has not
-        ld a,(ED_PH)            ; come (they share its bytes; C: made, no spark); after: the sprite one
+        if V9K                  ; come (they share its bytes; C: made, no spark); after: the sprite one
+        ld a,(st_map)           ; (jy5) map 4: its table, at the arcade's place: the grenade's y + 8 (DE: the grenade's)
+        cp 4
+        jr nz,bmrc0
+        push hl
+        ld hl,8
+        add hl,de
+        ex de,hl
+        pop hl
+        jr x_exs4
+bmrc0:
+        endif
+        ld a,(ED_PH)
         or a
         jp nz,x_ex_spawn
         call bm_req
