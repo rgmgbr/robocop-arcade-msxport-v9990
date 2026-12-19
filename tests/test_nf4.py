@@ -36,9 +36,11 @@ except ImportError:
 
 
 def built():
-    """the newest V9990 build's prefix that has map 3's machines, or None"""
+    """the newest V9990 build's prefix, D4 or not, or None: no build, or one that is older than round 5's code"""
     f = [p for p in ROM.glob("game_v9k*.far37.labels") if p.with_name(p.name[:-len(".far37.labels")] + ".rom").exists()] if ROM.is_dir() else []
-    return ROM / max(f, key=lambda p: p.stat().st_mtime).name[:-len(".far37.labels")] if f else None
+    pre = max(f, key=lambda p: p.stat().st_mtime).name[:-len(".far37.labels")] if f else ""
+    own = ROM / f"{pre}.far43.labels"
+    return ROM / pre if pre and own.exists() and "\nt5_ec:" in own.read_text() else None
 
 
 def load(name, path):
@@ -792,12 +794,14 @@ class RulesPage(unittest.TestCase):
         self.assertRegex(src, r"(?m)^r5t_lcl: call T5_09\b.*\n\s+call r4_lcl\n\s+jp T5_15$")
 
 
-@unittest.skipUnless(built() and list(ROM.glob("game_v9k_test*_d4.rom")), "no build tree")
 class PageList(unittest.TestCase):
     """tools/v9k/nf4/p0list.py: what a tick of round 5 can reach that touches page 0"""
     def unknown(self, src):
         m = load("p0list", ROOT / "tools/v9k/nf4/p0list.py")
-        g, seen, hits = m.run(src, ROOT / "Makefile", BUILD)
+        try:
+            g, seen, hits = m.run(src, ROOT / "Makefile", BUILD)
+        except m.NoBuild as e:
+            self.skipTest(str(e))
         return len(seen), {f"{k[0]} {k[1]}" for k, v in hits.items() if m.why(k, v) is None}, [k[1] for k in g.wrapped]
 
     def faulty(self, name, old, new):
@@ -816,6 +820,29 @@ class PageList(unittest.TestCase):
         self.assertGreater(n, 3000)
         self.assertEqual(unknown, set())
         self.assertEqual(sorted(wrapped), ["r5t_lcl", "t5_ec"])
+
+    def test_one_build_is_read_the_newest(self):
+        m = load("p0list", ROOT / "tools/v9k/nf4/p0list.py")
+        with tempfile.TemporaryDirectory() as d:
+            rom = Path(d) / "rom"
+            rom.mkdir()
+            run = lambda: m.Graph(ROOT / "msx", ROOT / "Makefile", Path(d))
+            self.assertRaisesRegex(m.NoBuild, "no ROM with its labels", run)            # (a fresh clone)
+
+            def build(stem, at, **banks):
+                for name, text in {"rom": "", "labels": "tk_go:\tequ $8000\n", **{f"{b}.labels": s for b, s in banks.items()}}.items():
+                    f = rom / f"{stem}.{name}"
+                    f.write_text(text)
+                    os.utime(f, (at, at))
+            build("game_v9k_test56_d4", 1e9, far43="t4_09:\tequ $A100\n", far22="old_one:\tequ $A200\n")
+            self.assertRaisesRegex(m.NoBuild, "game_v9k_test56_d4.rom, the newest build, is older than these sources", run)     # (old builds alone)
+            build("game_v9k_test44", 1.1e9, far22="old_one:\tequ $A200\n")                # (a bank that a later build of that name has no more)
+            build("game_v9k_test44", 1.2e9, far43="".join(f"{n}:\tequ $A000\n" for n in sorted(m.WAYS)))
+            os.utime(rom / "game_v9k_test44.far22.labels", (1.1e9, 1.1e9))
+            (rom / "game_v9k_test44_d4_cheat.rom").write_text("")                       # (no labels: not a build to read)
+            self.assertEqual(m.newest(Path(d)).name, "game_v9k_test44.rom")
+            v = m.values(m.newest(Path(d)))
+            self.assertEqual({b: set(x) for b, x in v.items()}, {"": {"tk_go"}, "FAR43": m.WAYS})
 
     def test_stage_clears_letters_without_the_pictures_page_are_told(self):
         _, unknown, _ = self.unknown(self.faulty("v9k/v9gate5.asm", "t5_ec:  call t4_09 ", "t5_ec:  nop "))
