@@ -144,6 +144,14 @@ class ArcadeRound5(unittest.TestCase):
             n.add((c.r, len(c.links())))
             self.assertEqual(c.links()[0], (c.px, c.py))
         self.assertEqual(n, {(r, r // 8 - 1) for r in range(88, 137, 8)})
+        self.prog[0xA496 + 2 * 45 + 1] ^= 4                             # a word of the pendulum's table: other places
+        d, moved = Crane(self.prog), False
+        e = Crane(PROG.read_bytes())
+        for _ in range(600):
+            d.tick()
+            e.tick()
+            moved = moved or d.links() != e.links()
+        self.assertTrue(moved)
 
 
 if __name__ == "__main__":
