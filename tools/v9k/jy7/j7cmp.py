@@ -100,6 +100,25 @@ class Shot:
         return ent, cnt, own
 
 
+def shots_off(s, d):
+    """His shots that gave way on a line past 16 (m7_shy): their places in the list of objects. Hidden entries among his shots' ones, no
+    entry where the shot's piece would be; as many of these as of those, or none is taken for hidden (the pixels then tell)."""
+    n = set(range(985, 990)) | set(range(1050, 1066)) | set(range(d.o["M4_W3"], d.o["M4_W3"] + 96))
+    mine = [i for i, e in enumerate(s.obj) if len(e) == 4 and e[0].isdigit() and int(e[0]) in n]
+    if not mine or "xs" not in s.st or not hasattr(s, "v"):      # (no dump read: tools/v9k/jy7/j7side.py)
+        return set()
+    t = s.table()[s.st["hud"][0] + sum(s.st["xs"][3::4]):]
+    gone = []
+    for i in mine:
+        num, x, y, _ = s.obj[i]
+        want = [(int(x) + w[3], int(y) + w[4]) for w in d.rec(d.number(int(num)))]
+        want = [(x, y) for x, y in want if -16 < x < 256 and -16 < y < 212]
+        if want and not any((e[3], e[1] - (256 if e[1] > 239 else 0)) in want for e in t[:8] if not e[4] & 0x10):
+            gone.append(i)
+    off = sum(1 for e in t[:len(mine)] if e[4] & 0x10 and e[1] == 0xE1)
+    return set(gone) if len(gone) == off else set()
+
+
 def state(s, d):
     """The moment as v9pic4.py takes it: the objects drawn, the vehicles and their parts whole from the rules' bytes."""
     o = d.o
@@ -139,16 +158,21 @@ def state(s, d):
         owners.append(w)
     lst = []
     xs = s.st.get("xs")                                         # the explosions listed and then found without room (m7_xpl), front one first
-    drop = [xs[4 * k] == 2 for k in range(7, -1, -1) if xs[4 * k + 3]] if xs else []
-    for e in s.obj:
+    q = s.st["ex"]
+    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] == 2 and xs[4 * k + 3]] if xs else []
+    shy = shots_off(s, d)
+    for i, e in enumerate(s.obj):
         if e[0] in ("R1", "TIP", "L3", "L2", "END"):
             lst.append(e[0])
+            continue
+        if i in shy:
             continue
         num, x, y, gr = e
         num = int(num) if num.lstrip("-").isdigit() else num
         if isinstance(num, int) and num in mine:
             continue
-        if isinstance(num, int) and 0 <= num - o["M4_EXPL"] < 36 and drop and drop.pop(0):
+        if isinstance(num, int) and 0 <= num - o["M4_EXPL"] < 36 and (int(x) + cx, int(y) + cy) in drop:
+            drop.remove((int(x) + cx, int(y) + cy))
             continue
         lst.append([num, int(x) + cx, int(y) + cy, 1 if int(gr) else 0])
     for e in lst:
