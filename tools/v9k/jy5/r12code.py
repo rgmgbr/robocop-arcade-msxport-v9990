@@ -54,6 +54,12 @@ MEANT = [
     ("far30", "mps4", 0, "mp_bank4", 0, "msx/v9k/v9rset.asm: whose set a map shows, its banks, its own sites: once a set's load, map 3 added"),
 ]
 
+# (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,
+# so that it may change (in a plain build more of a bank's end lies under the recorded length than in a D4 one)
+NEVER = [
+    ("far7", "sih5", 5, 19, "msx/far7.asm: map 3's slots, bytes and places at its set-up, behind the jump by which every other map leaves (nf2, nf5)"),
+]
+
 
 def kind(pre):
     """"d4" or "plain", or None for a build that this check does not know (a cheat's, the poison's)"""
@@ -142,9 +148,15 @@ def put(old, new, plain):
         no = {i for lo, hi in runs(a, b) for i in range(lo, hi)} | {at - BASE.get(n, 0xA000) for at in NUM.get(n, ())}
         if masked(new, n, rec) != bytes(0 if i in no else a[i] for i in range(len(a))):
             raise SystemExit(n)
-        data["d4"][n] = {**rec, "parts": parts(masked(new, n, rec))}
-        d = masked(plain, n, {**rec, "len": min(len(a), len(seg(plain, n)))})
-        data["plain"][n] = {**rec, "len": len(d), "parts": parts(d)}
+        for k, pre in (("d4", new), ("plain", plain)):
+            r = {**rec, "len": min(len(a), len(seg(pre, n))), "not": list(rec["not"])}
+            at = {name: x for x, name in labels(pre, n)}
+            for _, name, off, size, why in [v for v in NEVER if v[0] == n]:
+                size = min(size, r["len"] - at[name] - off)
+                if size > 0:
+                    r["not"].append([name, off, size])
+                    print(f"{n}, {k}: {name} + {off}, {size} bytes not compared: {why}")
+            data[k][n] = {**r, "parts": parts(masked(pre, n, r))}
         print(f"{n}: {len(a)} bytes, {sum(s for _, _, s in rec['not'])} not compared: " + ", ".join(f"{x} +{o} ({s})" for x, o, s in rec["not"]))
     DATA.write_text(json.dumps(data, sort_keys=True) + "\n")
 
