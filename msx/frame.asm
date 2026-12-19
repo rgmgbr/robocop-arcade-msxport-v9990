@@ -51,7 +51,8 @@ tk_go:                          ; a logic tick, Z (P7: one a picture, or 2-3 whe
         call hud_clock          ; the picture shows the last: msx/game.asm main) (TM1: the TIME, a second each 29 ticks)
         call camera_apply
         call read_input
-        call lift_w             ; the lifts (task_1B, before his tick: msx/lift_far.asm)
+tk_lf:  call lift_w             ; the lifts (task_1B, before his tick: msx/lift_far.asm; jy5: on map 4 J4_LF's, the explosions'
+                                ; step first)
         call robocop
         if V9K
 tk_pk:  call pk_tick            ; (K3k) his punch's spark (player_spark, the end of his task)

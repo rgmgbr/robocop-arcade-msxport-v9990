@@ -421,7 +421,7 @@ class Check:
 
     def frames(self):
         path = self.dir / "j4.jyb"
-        res, last = [], None
+        res, last, kept = [], None, (None, None)
         for fr in frames(path):
             n = fr["n"]
             if n not in self.done:
@@ -431,7 +431,9 @@ class Check:
             b = a if fr["v1"] is fr["v0"] else fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": [q for i, q in enumerate(objs) if i not in left], "blink": blink, "text": self.text(p)}
             self.lives = p.b(self.L["lives"])
-            m = self.d.draw(st, limit=16)
+            if kept[0] != n:                                    # (j4run.tcl's ::j4_rows: frames in a row of the same picture)
+                kept = (n, self.d.draw(st, limit=16))
+            m = kept[1]
             want = (m.rgb.astype(int) + 4) * 31 // 255
             d, t = (a != want).any(2), (a != b).any(2)
             for x, y, *_ in self.letters[n]:

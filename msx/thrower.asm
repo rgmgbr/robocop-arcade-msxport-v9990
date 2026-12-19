@@ -432,7 +432,12 @@ grt_roll:
 grt_touch:
         ld a,FAR18_BANK          ; his shots, his punch, its touch (msx/m1far.asm gr_hit): NZ, it ends
         call mapa
-        call gr_hit18
+grt_h:  call gr_hit18           ; (jy5: on map 4 gr_hit4: msx/v9k/v9gate4.asm r4_ram, in this RAM copy)
+        if V9K
+        if grt_h-X4_S5
+        error "msx/thrower.asm: grt_h is not msx/ram.inc's X4_S5"
+        endif
+        endif
         jr z,grt9
 grt_boom:
         ld a,025h               ; (its death's explosion, explosion_spawn: sound $25)

@@ -134,11 +134,12 @@ eu_xs:                          ; (K2a) the crowd slots (maps 1-2): street thugs
         ld b,XS_S+XS_N1
         dec a
         jr z,eux1
-        if V9K                  ; (m2h) map 2, and (jy5) map 4: their own loop with its second run (msx/ramx.asm
-        dec a                   ; x_xs_loop2, msx/ram.inc XS_N2T); maps 3, 5-7 none (the map less 2 is 1, 3, 4, 5).
-        and 0FDh                ; The same 9 bytes: map 1 runs none of them (jr z,eux1)
-        jp nz,rp_tick
+        if V9K                  ; (m2h) map 2: its own loop with its second run (msx/ramx.asm x_xs_loop2, msx/ram.inc
+        dec a                   ; XS_N2T); maps 3-7 none. The same 9 bytes: map 1 runs none of them (jr z,eux1)
+eux4j:  jp nz,rp_tick           ; (jy5: on map 4 a jp nz,xs_loop2: msx/v9k/v9gate4.asm r4_on)
         jp xs_loop2
+        nop
+        nop
         else
         ld hl,XS_B2
         ld b,XS_S+XS_N2

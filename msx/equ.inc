@@ -419,6 +419,10 @@ g_fullf:   equ FAR_AT+27       ; (K4k) FAR24's (M1C: from FAR30): a street recor
 g_bikef:   equ FAR_AT+24       ; (K4i) FAR24's (M1C: from FAR30): the bike's record at the street queue's head, the others kept (CY: done)
 g_bkff:    equ FAR_AT+1F00h    ; (m2s16, V9K) FAR24's: sq_head (msx/ram2.asm x_sqh2): the bike's record with the street's queue full
 g4_gatef:  equ FAR_AT          ; (jy5, V9K) FAR36's: map 4's crowd gate (msx/v9k/v9gate4.asm, from msx/v9k/v9gate.asm g2_gate)
+r4_ramf:   equ FAR_AT+6        ; (jy5, V9K) FAR36's: map 4's places in the RAM code (msx/v9k/v9gate4.asm r4_ram, from msx/far7.asm sih4)
+x7_m4f:    equ FAR_AT+9        ;   and its explosions' slot's tick (x7_m4, from msx/ram2.asm x4_ex7)
+gr_hit4:   equ FAR_AT+01FFDh   ; (jy5, V9K) FAR18's: map 4's grenades (msx/gren4.asm, from msx/thrower.asm grt_h)
+w3_4:      equ FAR_AT+01FFDh   ; (jy5, V9K) FAR40's: weapon 3's shot's tick (msx/solids.asm w3_tick, from msx/v9k/v9gate4.asm j4i_pk)
 r4_onf:    equ FAR_AT+3        ; (jy5, V9K) FAR36's: map 4's own code in the RAM copy of page 1, on or off (msx/scrinit_far.asm)
 g_blogf:   equ FAR_AT+30       ; (CR2, CR2W lab builds) FAR24's: CY while map 1's street backlog lasts (msx/v9k/v9gate.asm v9g_blog)
 g_scwf:    equ FAR_AT+33       ; (CR2, CR2W 3) FAR24's: CY the camera holds this tick (v9g_scw)

@@ -1,38 +1,742 @@
 ; msx/v9k/v9gate4.asm (FAR36, jy5, 2026-12-18): round 4's (map 4, the junk yard) crowd gate: the user's rule (2026-12-02,
 ; option 1): when the crowd would pass 16 sprites on a line, the next enemy waits out of the window until there is room;
 ; every character is shown, in its own colours, without flicker. Map 1's and map 2's gates are FAR24's (msx/v9k/v9gate.asm,
-; full); its g2_gate calls here for map 4 (fx_far). The bank lies among the high blobs (Makefile: --blobhi FAR36=!...), at
-; ROOMB's end, so that no other bank moves; a later far bank must follow it in the command (tools/mkrom.py numbers them).
+; full). The bank lies among the high blobs (Makefile: --blobhi FAR36=!...), at ROOMB's end, so that no other bank moves; a
+; later far bank must follow it in the command (tools/mkrom.py numbers them).
+;
+; Chosen on the arcade's own runs (tools/v9k/jy5/g4_replay.py on jy1's 16, with jy3's records; docs/V9990_PLAN.md, JY5):
+; - A queue's head comes when every line of its room (its type's pictures at its record's y, g4_types) stays at 15 or less with
+;   - the last picture's counts (msx/v9k/v9r.asm LINECNT: the HUD, the machines and their covers, RoboCop, the shots, the
+;     crowd, the solids, all that the V9990 was given);
+;   - those let in and not on the window yet, by their rooms (so several may come in one tick, as the arcade's groups);
+;   - a slab that falls or is about to: 3 a line down to the ground;
+;   - what grows: RoboCop's jump over him, a body where a walker stands (two more on its 16 lowest lines), a trooper's bullets.
+; - Refused G4_PAT times (two seconds), the last one is left out ("until there is room": the crowd that stays never leaves its whole room).
+; - Never held: the throwers that stand on their ledges ($1D v2: they can come from nowhere else), the slabs (their fall is
+;   the arcade's), the motorcycle. They pass those that wait (g4_first).
+; - Who waited comes in from out of the view: at his record's place while that lies there, else at the edge he was to come from,
+;   on his record's level; where that level has ended, at the other edge; else from his own edge down to the street (the
+;   sniper never: he waits for his girder). g4_place; the fixed code's spt_n takes it (J4_LT).
+; - Nobody is dropped: G4_MAX refusals (8 s) and he comes whatever the count.
+; - Its time: a head that waits is asked every second tick, the two queues in turn (J4_GH); what runs for every enemy lies in
+;   RAM (J4_LV, J4_RW): the R800 reads the cartridge at about a microsecond a byte.
 
         include "main_labels.inc"
         include "v9k.inc"
         include "v9ram.inc"     ; the renderer's RAM (LINECNT, the gate's bytes)
         include "far24x.inc"    ; FAR24's own labels (X24_...)
-        include "far6x.inc"     ; FAR6's (X6_...)
 
         org FAR_AT
 j_g4_gatef:   jp g4_gate
 j_r4_onf:     jp r4_on
-        if j_g4_gatef-g4_gatef
-        error "msx/v9k/v9gate4.asm: j_g4_gatef is not msx/equ.inc's g4_gatef"
+j_r4_ramf:    jp r4_ram
+j_x7_m4f:     jp x7_m4
+        if (j_g4_gatef-g4_gatef) | (j_r4_ramf-r4_ramf) | (j_x7_m4f-x7_m4f)
+        error "msx/v9k/v9gate4.asm: the jump table is not msx/equ.inc's"
         endif
 
-g4_gate:                        ; (g2_gate, st_map 4) C = a slot's queue, its head waiting for a free slot: CY it comes now,
-        ld a,1                  ; NC it waits (BC spent; IX, IY, 8000h's bank kept)
+G4_PAT:    equ 30               ; the decisions (one every second tick) a head is refused on the whole count
+G4_MAX:    equ 125              ; and at most
+G4_ROOM:   equ 16               ; a line that reaches it has no room
+g4_y:      equ g_mx             ; word: the y the head's room is counted at
+g4_w0:     equ g_gy             ; word: the world line of GWORK's first
+g4_rw:     equ g_wt+4           ; word: the head's rows (the third queue's wait: none on map 4)
+g4_late:   equ g_cert           ; 1: what grows left out
+
+g4_gate:                        ; (g2_gate, or J4_GH at once) C = a slot's queue, its head waiting for a free slot: CY it comes
+        ld a,1                  ; now, NC it waits (BC spent; IX, IY, 8000h's bank kept)
         ld (g_on),a             ; (no record dropped: v9g_full, v9g_bike, msx/ram2.asm x_q_exp)
-        ld a,(g_tick)           ; a new tick: the street's records apart join its queue as it has room
+        push ix
+        push iy
+        ld a,(sh_8)
+        push af
+        call g4_go
+g4_end: pop de                  ; (D = the caller's bank at 8000h)
+        push af
+        ld a,d
+        call map8
+        pop af
+        pop iy
+        pop ix
+        ret
+
+g4_go:  ld hl,0FFFFh            ; (as recorded)
+        ld (G4_X),hl
+        ld a,c
+        ld (g_q),a
+        ld a,(g_tick)           ; a new tick: no refusal yet; the street's records apart join its queue as it has room
         ld hl,g_rtk
         cp (hl)
         jr z,g4g1
         ld (hl),a
-        push bc
+        inc hl
+        ld (hl),0               ; (g_ref)
+        ld hl,sp_ap
+        ld b,7
+        xor a
+g4g0:   or (hl)
+        inc hl
+        djnz g4g0
         ld a,FAR24_BANK
         ld hl,X24_g_join
-        call fx_far
+        call nz,fx_far
+g4g1:   call g4_first           ; those that never wait before those that do
+        call g4_head            ; A = the head's record
+        call g4_never
+        jp z,g4y0
+        call sp_rec             ; IX -> it (its map's list at 8000h)
+        ld a,(ix+0)
+        call g4_type
+        jp z,g4y0               ; (a type with no room here: the pair)
+        ld (g4_rw),hl
+        call g4_place           ; where it comes in: (G4_X), (g4_y); CY nowhere now: it waits
+        jr c,g4_no
+        ld a,(V9_HOLD)          ; the round's opening (1-7Fh), no picture to count yet: who stands in its first view is there as
+        dec a                   ; in the arcade, the others wait for it
+        cp 7Fh
+        jr nc,g4g3
+        ld hl,(G4_X)            ; (g4_place found its place on the window: an edge was its answer)
+        inc hl
+        ld a,h
+        or l
+        jr z,g4_no0
+        ld hl,0FFFFh
+        ld (G4_X),hl
+        jp g4_yes
+g4g3:
+        call g4_wait            ; DE = its refusals
+        ld a,d
+        or a
+        jp nz,g4_yes
+        ld a,e
+        cp G4_MAX
+        jp nc,g4_yes
+        cp G4_PAT
+        sbc a,a
+        inc a
+        ld (g4_late),a
+        call g4_span            ; its lines on the window, with the last picture's counts in GWORK
+        jp c,g4_yes             ; (none)
+        ld hl,(g4_rw)           ; + its room
+        ld de,(g4_y)
+        call g4_rows
+        ld a,(ix+0)             ; (a trooper's bullets)
+        cp 008h
+        jr nz,g4g2
+        ld hl,(g4_rw)
+        ld de,(g4_y)
+        call g4_grow
+g4g2:   call g4_live            ; + the crowd
+        ld a,(g4_late)
+        or a
+        call z,g4_robo          ; + RoboCop's jump
+        ld hl,GWORK
+        ld a,(g_n)
+        ld b,a
+        ld c,G4_ROOM
+        call J4_CK
+        jr nc,g4_yes
+g4_no:                          ; it waits: its queue refused for this tick (J4_GH), one more refusal
+        ld a,(g_q)
+        inc a
+        ld hl,G4_WAS
+        or (hl)
+        ld (hl),a
+        call g4_no0
+        call g4_wait
+        inc de
+        ld (hl),d
+        dec hl
+        ld (hl),e
+        or a
+        ret
+g4_no0: ld a,(g_q)
+        inc a
+        ld hl,g_ref
+        or (hl)
+        ld (hl),a
+        or a
+        ret
+g4_yes:                         ; it comes: its wait counted
+        ld a,(g_q)
+        cpl
+        dec a                   ; (FEh, FDh: its bit's complement)
+        ld hl,G4_WAS
+        and (hl)
+        ld (hl),a
+        call g4_wait
+        ld a,d
+        or e
+        jr z,g4y9
+        ld (hl),0
+        dec hl
+        ld (hl),0
+        ld hl,(g_nh)
+        inc hl
+        ld (g_nh),hl
+        ld hl,(g_sw)
+        add hl,de
+        ld (g_sw),hl
+        ld hl,(g_mw)
+        or a
+        sbc hl,de
+        jr nc,g4y9
+        ld (g_mw),de
+        jr g4y9
+g4y0:   ld de,0                 ; (no wait of its own: the head behind it keeps its count)
+g4y9:   scf                     ; (the checks' label: (g_q) the queue, DE the refusals, (G4_X) the place)
+        ret
+
+g4_wait:                        ; DE = the queue's head's refusals, HL -> their high byte
+        ld a,(g_q)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,g_wt
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ret
+
+g4_head:                        ; A = the head's record (C = the queue; DE, HL spent)
+        ld a,(g_q)
+        ld c,a
+        call spq_of
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,0
+        add hl,de
+        ld a,(hl)
+        and 07Fh
+        ret
+
+g4_never:                       ; A = a record: Z one that never waits (BC, HL spent)
+        ld hl,g4_nv
+        ld bc,g4_nve-g4_nv
+        cpir
+        ret
+g4_nv:  db 0, 9, 18, 19         ; $1D v2 (tests/test_jy5.py compares the list with the map's)
+        db 13, 21, 22, 23       ; the slabs $12
+        db 58                   ; the motorcycle $05
+g4_nve:
+
+g4_first:                       ; one of them behind the queue's head: up by its places to the head (records and cameras), in
+        ld a,(g_q)              ; one pass from the tail, once after each record that joined the queue
+        ld c,a
+        call spq_of             ; HL -> the queue
+        ld a,(hl)
+        cp 2
+        ret c
+        ld b,a
+        dec b                   ; B = a place from the head
+        inc hl
+        ld (g4_rw),hl           ; -> the head's index, the records after it
+        add a,(hl)
+        and SP_WAIT-1
+        inc a                   ; its tail's place + 1 (0: never looked at)
+        ld hl,G4_TL
+        bit 0,c
+        jr z,g4f0
+        inc hl
+g4f0:   cp (hl)
+        ret z
+        ld (hl),a
+g4f1:   push bc
+        ld hl,(g4_rw)
+        ld a,(hl)
+        add a,b
+        and SP_WAIT-1
+        ld b,a                  ; B = its entry, C = the one before
+        dec a
+        and SP_WAIT-1
+        ld c,a
+        inc hl
+        ld e,c
+        ld d,0
+        push hl
+        add hl,de
+        ex de,hl                ; DE -> the one before's record
+        pop hl
+        ld a,l
+        add a,b
+        ld l,a
+        jr nc,g4f2
+        inc h
+g4f2:   ld a,(hl)               ; HL -> its record
+        push bc
+        push hl
+        and 07Fh
+        call g4_never
+        pop hl
         pop bc
-g4g1:
+        jr nz,g4f9
+        ld a,(de)
+        push bc
+        push hl
+        and 07Fh
+        call g4_never
+        pop hl
+        pop bc
+        jr z,g4f9               ; (both: in their order)
+        call g4f_sw             ; the records
+        ld a,(g_q)              ; the cameras
+        or a
+        ld hl,sp_qc
+        jr z,g4f3
+        ld hl,sp_qc+2*SP_WAIT
+g4f3:   push hl
+        ld a,c
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        ex de,hl                ; DE -> the one before's word
+        pop hl
+        ld a,b
+        add a,a
+        ld c,a
+        ld b,0
+        add hl,bc
+        call g4f_sw
+        inc hl
+        inc de
+        call g4f_sw
+g4f9:   pop bc
+        djnz g4f1
+        ret
+g4f_sw: ld a,(de)               ; (HL) and (DE) change places (BC, DE, HL kept)
+        push bc
+        ld c,(hl)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        pop bc
+        ret
+
+; --- where the head comes in (IX -> its record): (G4_X) FFFFh its record's place, else its x; (g4_y) the y its room is
+; counted at. CY: nowhere now
+G4_RX:     equ 272              ; out of the right edge, as the arcade's records (270-304 px from the view's left)
+G4_LX:     equ -16              ; out of the left one (-16 to -48)
+G4_ST:     equ 735              ; the street
+g4_place:
+        ld l,(ix+8)
+        ld h,(ix+9)
+        ld (g4_y),hl
+        ld l,(ix+6)
+        ld h,(ix+7)
+        ld de,(cam_x)           ; (the view's left edge less 256)
+        or a
+        sbc hl,de
+        ld de,-256-264
+        add hl,de
+        ld a,h                  ; its record's place still out of the right edge, 264 to 311 px,
+        or a
+        jr nz,g4p1
+        ld a,l
+        cp 48
+        ccf
+        ret nc
+g4p1:   ld de,264+56
+        add hl,de
+        ld a,h                  ; or out of the left one, -56 to -9: as recorded
+        or a
+        jr nz,g4p2
+        ld a,l
+        cp 48
+        ccf
+        ret nc
+g4p2:   ld a,(g_q)              ; the edge it was to come from: by the camera as its record came into view
+        ld c,a
+        call spq_of
+        inc hl
+        ld a,(hl)
+        call spc_of
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld l,(ix+6)
+        ld h,(ix+7)
+        or a
+        sbc hl,de
+        ld de,-256-128
+        add hl,de               ; CY: the right one
+        ld b,0
+        jr nc,g4p3
+        inc b
+g4p3:   call g4_edge
+        ld a,(ix+0)             ; (a trooper flies)
+        cp 008h
+        jr z,g4p8
+        call g4_gnd             ; ground on its level there?
+        jr nz,g4p8
+        ld a,b
+        xor 1
+        ld b,a
+        call g4_edge            ; at the other edge?
+        call g4_gnd
+        jr nz,g4p8
+        ld a,(ix+0)
+        cp 00Fh                 ; the sniper waits for his girder
+        scf
+        ret z
+        ld a,b
+        xor 1
+        ld b,a
+        call g4_edge            ; from its own, down to the street
+        ld de,G4_ST
+        ld (g4_y),de
+g4p8:   ld (G4_X),hl
+        or a
+        ret
+g4_edge:                        ; B = 1 the right edge, 0 the left: HL = the x there
+        ld hl,(cam_x)
+        ld de,256+G4_LX
+        bit 0,b
+        jr z,g4e1
+        ld de,256+G4_RX
+g4e1:   add hl,de
+        ret
+g4_gnd:                         ; HL = an x: NZ ground at most 48 px under the record's y (a record may begin in the air: 575 over
+        push bc                 ; the girder at 591); HL, BC kept
+        ld de,(g4_y)
+        inc de
+        ld b,3
+g4n1:   push hl
+        call gnd_probe          ; (BC, DE kept)
+        pop hl
+        or a
+        jr nz,g4n2
+        push hl
+        ld hl,16
+        add hl,de
+        ex de,hl
+        pop hl
+        djnz g4n1
+g4n2:   pop bc
+        or a
+        ret
+
+; --- the counts. GWORK: the head's lines on the window, g_n from the window's line g_top, the world line (g4_w0) on
+g4_span:                        ; (g4_rw), (g4_y): CY none of its lines on the window; else the last picture's counts there
+        ld hl,(cam_y)
+        ld de,36
+        add hl,de
+        push hl                 ; the window's first world line
+        ex de,hl
+        ld hl,(g4_rw)
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld b,(hl)               ; B = its lines
+        ld l,a                  ; its first from its y
+        rla
+        sbc a,a
+        ld h,a
+        or a
+        sbc hl,de
+        ld de,(g4_y)
+        add hl,de               ; HL = its first line on the window
+        bit 7,h
+        jr z,g4s1
+        ld e,b                  ; over the window's top: what is left under it
+        ld d,0
+        add hl,de
+        bit 7,h
+        jr nz,g4s9
+        ld b,l
+        ld hl,0
+        inc b
+        dec b
+        jr z,g4s9
+g4s1:   ld a,h
+        or a
+        jr nz,g4s9
+        ld a,212
+        sub l
+        jr c,g4s9
+        jr z,g4s9
+        cp b
+        jr nc,g4s2
+        ld b,a
+g4s2:   ld a,b
+        ld (g_n),a
+        ld a,l
+        ld (g_top),a
+        pop de
+        push hl
+        add hl,de
+        ld (g4_w0),hl
+        pop hl
+        ld h,LINECNT/256
+        ld de,GWORK
+        ld c,b
+        ld b,0
+        ldir
+        or a
+        ret
+g4s9:   pop hl
         scf
         ret
+
+g4_rows:                        ; HL -> a type's rows, DE = its y: its room added to GWORK
+        ld b,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        push hl
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        add hl,de
+        ex de,hl                ; DE = its first line
+        pop hl
+        inc hl                  ; (past its lines and its growth)
+        inc hl
+        inc hl
+        inc hl
+g4w1:   push bc
+        ld b,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        push hl
+        push de
+        push bc
+        ex de,hl
+        call J4_RW
+        pop bc
+        pop de
+        ld l,b
+        ld h,0
+        add hl,de
+        ex de,hl
+        pop hl
+        pop bc
+        djnz g4w1
+        ret
+
+g4_grow:                        ; HL -> a type's rows, DE = its y: what it may add to its picture
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld c,(hl)
+        ld l,a
+        rla
+        sbc a,a
+        ld h,a
+        add hl,de
+        jp J4_RW
+
+g4_robo:                        ; RoboCop's jump: 3 a line over his head, 2 on his upper half
+        ld hl,(ry)
+        push hl
+        ld de,-111
+        add hl,de
+        ld bc,63*256+3
+        call J4_RW
+        pop hl
+        ld de,-48
+        add hl,de
+        ld bc,27*256+2
+        jp J4_RW
+
+g4_live:                        ; every enemy alive, in any slot (J4_LV)
+        ld hl,-(256-12)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld (J4_LX+1),hl
+        ld iy,sl_blk
+        ld b,2
+        call J4_LV
+        ld iy,XS_B2
+        ld b,XS_N2
+        call J4_LV
+        ld iy,XS_BB
+        ld b,XS_N2B
+        jp J4_LV
+g4_near:                        ; (J4_LV, IY -> an enemy off the window) within 64 px of it: let in, not on it yet: its room
+        ld a,(iy+en_type-en_on)
+        cp 012h
+        jr z,g4_slab
+        call g4_type
+        ret z
+        push hl
+        ld l,(iy+en_x-en_on)
+        ld h,(iy+en_x-en_on+1)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,64-256
+        add hl,de               ; its x from the view's left edge + 64
+        ld de,-(64+312)
+        add hl,de
+        pop hl
+        ret c
+        ld e,(iy+en_y-en_on)
+        ld d,(iy+en_y-en_on+1)
+        jp g4_rows
+g4_slab:                        ; a slab: 3 a line from where it is down to the ground, once it falls (en_ph bit 1) or while
+        ld e,(iy+en_y-en_on)    ; RoboCop is within 40 px more than the 96 it falls at (msx/far10.asm x_o12)
+        ld d,(iy+en_y-en_on+1)
+        bit 1,(iy+en_ph-en_on)
+        jr nz,g4b1
+        push de
+        ld l,(iy+en_x-en_on)
+        ld h,(iy+en_x-en_on+1)
+        ld de,(rx)
+        or a
+        sbc hl,de
+        call abs_hl
+        ld de,137
+        or a
+        sbc hl,de
+        pop de
+        ret nc
+g4b1:   ld hl,754
+        or a
+        sbc hl,de
+        ret c
+        ld a,h
+        or a
+        jr z,g4b2
+        ld l,255
+g4b2:   ld b,l
+        inc b
+        dec b
+        ret z
+        ld c,3
+        ex de,hl
+        jp J4_RW
+
+g4_type:                        ; A = a type: HL -> its rows; Z none (A, BC, DE spent)
+        ld hl,g4_tab
+        ld de,2
+        ld b,g4_tabn
+g4t1:   cp (hl)
+        inc hl
+        jr z,g4t2
+        add hl,de
+        djnz g4t1
+        xor a
+        ret
+g4t2:   ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        or 1
+        ret
+; a type's room: the most sprites any of its pictures has on a line (tools/v9k/jy5/g4_replay.py cache: jy3's records); its
+; rows, its first line from its y, its lines, what it may add (its first line from its y, its lines, the sprites), then each
+; row's lines and sprites
+g4_tab: db 001h
+        dw g4_01
+        db 02Bh
+        dw g4_2b
+        db 008h
+        dw g4_08
+        db 009h
+        dw g4_09
+        db 00Fh
+        dw g4_0f
+        db 01Dh
+        dw g4_1d
+        db 002h
+        dw g4_02
+g4_tabn:   equ 7
+g4_01:  db 6, -63, 77, -15, 16, 2
+        db 11, 1, 15, 2, 4, 3, 18, 2, 16, 4, 13, 2
+g4_02:  db 2, -63, 96, 0, 1, 0
+        db 74, 2, 22, 1
+g4_08:  db 3, -47, 48, -36, 37, 2
+        db 12, 2, 16, 3, 20, 2
+g4_09:  db 6, -95, 109, -15, 16, 2
+        db 12, 1, 32, 2, 4, 1, 16, 3, 32, 4, 13, 1
+g4_0f:  db 6, -63, 76, -15, 16, 1
+        db 8, 1, 10, 3, 12, 4, 34, 3, 9, 2, 3, 1
+g4_1d:  db 6, -63, 74, -15, 16, 2
+        db 16, 1, 16, 2, 16, 3, 16, 4, 5, 2, 5, 1
+g4_2b:  db 5, -68, 78, -15, 16, 2
+        db 21, 1, 32, 2, 16, 4, 2, 2, 7, 1
+
+; --- map 4's explosions: the table EX4 (msx/ram.inc), filled by msx/ram2.asm x4_exs. ex4_step: a tick on, at the tick's start
+; (J4_LF): before whoever makes one in it, so that picture 1 stands in its first tick alone, then 2 to 6 two ticks each, gone at
+; + 11 (obj_0e $546C, its ticks at $54B2; MAME)
+ex4_step:
+        ld hl,EX4
+        ld de,EX4_L-1
+        ld b,EX4_N
+exq1:   ld a,(hl)
+        inc hl
+        or a
+        jr z,exq3
+        dec (hl)
+        jr nz,exq3
+        ld (hl),2
+        dec hl
+        inc (hl)
+        ld a,(hl)
+        cp 7
+        jr c,exq2
+        ld (hl),0
+exq2:   inc hl
+exq3:   add hl,de
+        djnz exq1
+        ret
+        if EX4_T-1
+        error "msx/v9k/v9gate4.asm ex4_step: EX4_T is not 1"
+        endif
+x7_m4:                          ; the motorcycle's slot once it is dead (type $0E; msx/ram2.asm x4_ex7): it only counts the
+        ld a,1                  ; death script ($5088: F2,1 F2,8 F2,0): D (msx/bike.asm ex_first), D + 2, D + 11 (MAME j4n:
+        ld (en_hid),a           ; 1310, 1312, 1321), not drawn; with the third it becomes the wheels itself (the arcade's
+        ld hl,en_anim           ; two $06: their first place x - 16, y - 16, MAME (1759, 549) at 1321), so that no enemy up
+        inc (hl)                ; high keeps them away from slot 1
+        ld a,(hl)
+        cp 3
+        ld hl,-16
+        ld de,-12
+        jr z,x7_ask
+        cp 12
+        ret nz
+        ld hl,8
+        ld de,-4
+        call x7_ask
+        ld a,006h
+        ld (en_type),a
+        ld hl,(en_svx)
+        ld de,WHEEL_DX-16
+        add hl,de
+        ld (en_x),hl
+        ld hl,(en_fire)
+        ld de,-16
+        add hl,de
+        ld (en_y),hl
+        xor a
+        ld (en_hid),a
+        ld (en_ticks),a
+        ld (en_act),a
+        inc a
+        ld (en_frame),a
+        ld (en_anim),a
+        ret
+x7_ask:                         ; HL, DE = an explosion's offsets from the base (en_svx, en_fire): asked, sound $25
+        push hl
+        ld hl,(en_fire)
+        add hl,de
+        ex de,hl
+        pop hl
+        ld bc,(en_svx)
+        add hl,bc
+        call ex_spawn
+        ld a,025h
+        jp sfx
 
 ; --- map 4's own code in page 1's RAM copy (the turbo R's: msx/turbor.asm code_to_ram), in robo_sprites' room past what msx/
 ; far6.asm (W1_AT, TG_AT) and msx/v9k/v9map4.asm (r4_tgi) put there: rs_s8 .. en_emit, never run in this edition (msx/frame.asm
@@ -68,9 +772,27 @@ j4w9:   ld hl,(en_y)
 j4i_pk:                         ; his shots move before the objects' ticks, as task_0d before task_19, and not after them: every
         call pk_tick            ; hit on the arcade's tick (msx/frame.asm tk_pk, tk_sm)
         call shots_move
-        ld a,FAR6_BANK          ; weapon 3's (msx/solids.asm x_sd_tick leaves it on map 4)
-        ld hl,X6_w3_tick
+        ld a,FAR40_BANK         ; weapon 3's (msx/solids.asm x_sd_tick leaves it there)
+        ld hl,w3_4
         jp fx_far
+j4i_lf:                         ; (tk_lf) the explosions a tick on, before the tick's makers; then the lifts
+        ld a,FAR36_BANK
+        ld hl,ex4_step
+        call fx_far
+        jp lift_w
+j4i_pa:                         ; (pga_j) the conveyor under him: player_move's end ($18308: x += $18374[cell & 15], the cell $8C
+        call pg_aim             ; + 1, $8D - 1), whether he walks or stands
+        ld a,(r_gnd)
+        ld hl,(rx)
+        inc hl
+        cp 08Ch
+        jr z,j4p1
+        dec hl
+        dec hl
+        cp 08Dh
+        ret nz
+j4p1:   ld (rx),hl
+        ret
 j4i_mx:                         ; the bald thrower $1D goes 144 px out of the view, not 128 ($78EA: his entry's $90; MAME j4h, ticks
         ld (en_x),hl            ; 142-148, 593-597). HL = x (en_move's ld (en_x),hl), for its tests
         ld a,(en_type)
@@ -143,17 +865,155 @@ j4g_ing:                        ; HL - DE + BC under 384: CY
         sbc hl,de
         ret
 j4g_in:    equ J4_AT+j4g_ing-j4_img
+j4i_gh:                         ; (spt_q's call of g_hook) the crowd gate: C = the queue (0, 1), HL -> it: CY its head comes now
+        push hl                 ; (BC, HL kept). With no far call (a free slot each asks, 15 on map 4): a head refused in this
+        push bc                 ; tick waits; one refused before is asked every second tick, the two queues in turn
+        ld a,(g_tick)
+        ld b,a
+        xor c
+        rrca                    ; CY: the other queue's tick
+        ld a,c
+        inc a
+        ld c,a                  ; C = its bit
+        jr nc,j4h0
+        ld a,(G4_WAS)
+        and c
+        jr nz,j4h2              ; (NC)
+j4h0:   ld hl,(g_rtk)           ; L = the tick of the refusals, H their bits
+        ld a,b
+        cp l
+        jr nz,j4h1
+        ld a,h
+        and c
+        jr nz,j4h2              ; (NC)
+j4h1:   pop bc
+        push bc
+        ld a,FAR36_BANK
+        ld hl,g4_gatef
+        call fx_far
+j4h2:   pop bc
+        pop hl
+        ret
+j4i_lt:                         ; (spt_n) the enemy let in: at his record's place, or where the gate puts who waited
+        ld hl,(G4_X)
+        ld a,h
+        inc a
+        jp z,sp_came
+        ld (en_x),hl
+        ld hl,0FFFFh
+        ld (G4_X),hl
+        jp sp_came
+j4i_rw: ld de,(g4_w0)           ; HL = a world line: B lines from it on, C sprites on each: added where they lie in GWORK (AF, B,
+        or a                    ; DE, HL spent)
+        sbc hl,de
+        jr nc,j4r3
+        inc h                   ; (it begins over them)
+        ret nz
+        ld a,l
+        add a,b
+        ret nc
+        ret z
+        ld b,a
+        ld l,0
+        jr j4r4
+j4r3:   ld a,h
+        or a
+        ret nz
+j4r4:   ld a,(g_n)
+        sub l
+        ret c
+        ret z
+        cp b
+        jr nc,j4r5
+        ld b,a
+j4r5:   ld a,l
+        add a,GWORK&255
+        ld l,a
+        ld h,GWORK/256
+j4r6:   ld a,(hl)
+        add a,c
+        ld (hl),a
+        inc l
+        djnz j4r6
+        ret
 j4_end:
+J4_GH:     equ J4_AT+j4i_gh-j4_img
+J4_LT:     equ J4_AT+j4i_lt-j4_img
+J4_RW:     equ J4_AT+j4i_rw-j4_img
 J4_GR:     equ J4_AT+j4i_gr-j4_img
 J4_WR:     equ J4_AT+j4i_wr-j4_img
 J4_GV:     equ J4_AT+j4i_gv-j4_img
 J4_PK:     equ J4_AT+j4i_pk-j4_img
 J4_MX:     equ J4_AT+j4i_mx-j4_img
+J4_LF:     equ J4_AT+j4i_lf-j4_img
+J4_PA:     equ J4_AT+j4i_pa-j4_img
         if J4_AT+j4_end-j4_img > en_emit
         error "msx/v9k/v9gate4.asm: j4_img past robo_sprites' room"
         endif
 
-J4_HOOKS:  equ 10               ; (j4_hook's records)
+; --- and in G4_RAM (msx/ram.inc: map 4's alone), the crowd gate's loops
+g4_img:
+g4i_lv: push bc                 ; B slots from IY on: what each enemy alive adds to GWORK
+        ld a,(iy+0)
+        or a
+        jr z,g4l9
+        ld a,(iy+en_dead-en_on) ; (the dying as the picture has them)
+        or a
+        jr nz,g4l9
+        ld l,(iy+en_x-en_on)
+        ld h,(iy+en_x-en_on+1)
+g4i_lx: ld de,0                 ; (g4_live: less the view's left edge, + 12)
+        add hl,de
+        ld de,-262
+        add hl,de
+        jr c,g4l8               ; not on the window yet, or off it
+        ld a,(iy+en_type-en_on)
+        cp 012h
+        jr z,g4l7
+        ld b,a
+        ld a,(g4_late)
+        or a
+        jr nz,g4l9
+        ld a,b                  ; what it may add to its picture: a body, 2 more on its 16 lowest lines (the sniper 1), a
+        ld bc,16*256+2          ; trooper his bullets (g4_tab's growths)
+        ld de,-15
+        cp 00Fh
+        jr nz,g4l2
+        dec c
+g4l2:   cp 008h
+        jr nz,g4l3
+        ld b,37
+        ld de,-36
+g4l3:   ld l,(iy+en_y-en_on)
+        ld h,(iy+en_y-en_on+1)
+        add hl,de
+        call J4_RW
+g4l9:   ld de,SL_LEN
+        add iy,de
+g4i_ho: nop                     ; (at CG_HLD, CB93h: msx/lift_far.asm x_lift_go reads it on every map: not 0, no lift goes)
+        pop bc
+        djnz g4i_lv
+        ret
+g4l8:   call g4_near            ; (FAR36 is there)
+        jr g4l9
+g4l7:   call g4_slab
+        jr g4l9
+g4i_ck: ld a,(hl)               ; (g4_go) CY: one of the B lines from HL on reaches C
+        cp c
+        ccf
+        ret c
+        inc l
+        djnz g4i_ck
+        ret
+g4_ime:
+J4_LV:     equ G4_RAM
+J4_LX:     equ G4_RAM+g4i_lx-g4_img
+J4_CK:     equ G4_RAM+g4i_ck-g4_img
+        if (g4_ime-g4_img > G4_RAML) | (G4_RAM+g4i_ho-g4_img-CG_HLD)
+        error "msx/v9k/v9gate4.asm: g4_img past G4_RAM, or its nop not at CG_HLD"
+        endif
+
+J4_HOOKS:  equ 15               ; (j4_hook's records)
 r4_on:                          ; A, BC, DE, HL spent
         ld a,(cpu_r8)           ; (no RAM copy: nothing)
         or a
@@ -161,8 +1021,16 @@ r4_on:                          ; A, BC, DE, HL spent
         ld a,(st_map)
         cp 4
         ld hl,j4_hook
-        jr nz,r4on1
-        ld hl,j4_img
+        jr z,r4on0
+        ld de,(tk_pk+1)         ; (off already: nothing)
+        ld bc,pk_tick
+        ex de,hl
+        or a
+        sbc hl,bc
+        ret z
+        ex de,hl
+        jr r4on1
+r4on0:  ld hl,j4_img
         ld de,J4_AT
         ld bc,j4_end-j4_img
         ldir
@@ -190,12 +1058,74 @@ r4on2:
         pop bc
         djnz r4on2
         ret
+r4_ram:                         ; (msx/far7.asm sih4, on map 4, at every round's set-up: RAM2, RAM3 and the overlay just copied
+        ld hl,0FFFFh            ; from the ROM, msx/pieces.asm's marks put) map 4's places in them, and the crowd gate's loops
+        ld (G4_X),hl            ; (as recorded)
+        ld hl,g4_img
+        ld de,G4_RAM
+        ld bc,g4_ime-g4_img
+        ldir
+        ld hl,r4_tab
+        ld b,(r4_tabe-r4_tab)/5
+r4rm1:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push bc
+        ld bc,3
+        ldir
+        pop bc
+        djnz r4rm1
+        ret
+r4_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table)
+        db 0C3h
+        dw X4_EXS
+        dw X4_END               ; bm_reqc, the grenade's
+        db 0C3h
+        dw X4_BMC
+        dw X4_S3                ; the motorcycle's first
+        db 0C3h
+        dw X4_EXF
+        dw X4_S4                ; its slot's tick
+        db 0C3h
+        dw X4_EX7
+        dw X4_S5                ; the grenade's hits
+        db 0CDh
+        dw gr_hit4
+        dw X4_X1                ; weapons 2's and 3's marks by slot
+        db 0CDh
+        dw X4_HS
+        dw X4_X2
+        db 0C3h
+        dw X4_HE
+        dw X4_B1                ; the type bank (ld a,n and the next byte): sm_two6's
+        db 03Eh, FAR40_BANK, 021h
+        dw X4_B2                ;   the solids' entries
+        db 03Eh, FAR40_BANK, 0CDh
+        dw X4_B3
+        db 03Eh, FAR40_BANK, 0CDh
+r4_tabe:
         dw ai_2bj               ; en_ai's jp nz,ai3: map 4's $2B by its record (msx/far6.asm tr_2b4)
 j4_hook:
         db 0C2h
         dw ai3
         db 0C3h
         dw ai3
+        dw eux4j                ; the crowd slots 8-22, map 2's loop
+        db 0C2h
+        dw rp_tick
+        db 0C2h
+        dw xs_loop2
+        dw tk_lf                ; the explosions' step
+        db 0CDh
+        dw lift_w
+        db 0CDh
+        dw J4_LF
+        dw pga_j                ; the conveyor under him
+        db 0C3h
+        dw pg_aim
+        db 0C3h
+        dw J4_PA
         dw tk_pk                ; his shots' move
         db 0CDh
         dw pk_tick
@@ -236,6 +1166,15 @@ j4_hook:
         dw op_p2+3              ; MAME j4n, j4x: a body and a grenade on the deck's end, x 735, stand no more, at 733 they
         db oph_at/256, 03Eh, 256-9      ; do: x + 2 here
         db 0, 03Eh, 2
+        dw spt_q+6              ; the crowd gate
+        db 0CDh
+        dw g_hook
+        db 0CDh
+        dw J4_GH
+        dw spt_n                ; where the one let in stands
+        db 079h, 0B7h, 020h
+        db 0C3h
+        dw J4_LT
 j4_hke:
         if j4_hke-j4_hook+2-8*J4_HOOKS
         error "msx/v9k/v9gate4.asm: J4_HOOKS is not j4_hook's records"

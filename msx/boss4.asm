@@ -1686,6 +1686,11 @@ bld2:
         ld e,(hl)
         inc hl
         ld d,(hl)               ; DE = its y
+        if V9K                  ; (jy5) the V9990 edition's explosions (EX4) stand at the arcade's own place, 8 lower than the
+        ld hl,8                 ; script's (the 2/3 picture's)
+        add hl,de
+        ex de,hl
+        endif
         pop af
         call map8
         ld l,(ix+GX)
