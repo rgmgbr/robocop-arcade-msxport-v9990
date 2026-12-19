@@ -326,12 +326,9 @@ xbl1:
 ; free crowd slot of map 1 at the first's third tick, this slot going on as the third at the first's end, the wheels
 ; with it (MAME 276). No free crowd slot: one at a time, as before. A crate's (en_act 3) ends after its own pictures.
 x_ex7:
-        ld a,(st_map)
-        cp 4
-        jr z,x7_m4
         ld hl,en_anim
         dec (hl)
-        jp nz,x7_two
+        jr nz,x7_two
         ld (hl),2
         ld hl,en_frame
         inc (hl)
@@ -389,50 +386,6 @@ x7_tab:                         ; (the arcade's places less 8, as ex_at's: msx/v
         dw 16, -16
         dw -16, -20
         dw 8, -12
-x7_m4:                          ; (jy5) map 4: every explosion is in EX4 (msx/ram2.asm x_exs4). The slot only counts the
-        ld a,1                  ; death script ($5088: F2,1 F2,8 F2,0): D (msx/bike.asm ex_first), D + 2, D + 11 (MAME j4n:
-        ld (en_hid),a           ; 1310, 1312, 1321), not drawn; with the third it becomes the wheels itself (the arcade's
-        ld hl,en_anim           ; two $06: their first place x - 16, y - 16, MAME (1759, 549) at 1321), so that no enemy up
-        inc (hl)                ; high keeps them away from slot 1
-        ld a,(hl)
-        cp 3
-        ld hl,-16
-        ld de,-12
-        jr z,x7_ask
-        cp 12
-        ret nz
-        ld hl,8
-        ld de,-4
-        call x7_ask
-        ld a,006h
-        ld (en_type),a
-        ld hl,(en_svx)
-        ld de,WHEEL_DX-16
-        add hl,de
-        ld (en_x),hl
-        ld hl,(en_fire)
-        ld de,-16
-        add hl,de
-        ld (en_y),hl
-        xor a
-        ld (en_hid),a
-        ld (en_ticks),a
-        ld (en_act),a
-        inc a
-        ld (en_frame),a
-        ld (en_anim),a
-        ret
-x7_ask:                         ; HL, DE = an explosion's offsets from the base (en_svx, en_fire): asked, sound $25
-        push hl
-        ld hl,(en_fire)
-        add hl,de
-        ex de,hl
-        pop hl
-        ld bc,(en_svx)
-        add hl,bc
-        call ex_spawn
-        ld a,025h
-        jp sfx
 x7_two:                         ; the first's third tick (MAME 267): the second, its own object
         ld a,(en_act)
         or a

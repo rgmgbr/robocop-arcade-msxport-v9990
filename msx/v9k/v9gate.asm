@@ -2158,14 +2158,8 @@ g2_gate:                        ; (v9g_gate, C = a slot's queue) map 2: CY its h
         ld a,(st_map)
         cp 2
         jr z,g2_on
-        ld hl,g4_gatef          ; (jy5) map 4: its own, msx/v9k/v9gate4.asm (FAR36: A, C and the flags as map 2's)
-        cp 4
-        ld a,FAR36_BANK
-        jp z,fx_far
-        xor a
-        ld (g_on),a
-        scf
-        ret
+        jp g2_oth               ; (jy5) the other maps, at the bank's end; the six bytes here kept, so that map 2's gate stays
+        ds 3, 0                 ; test ROM 54's byte for byte, at its place (tests/test_jy5.py)
 g2_on:  ld a,1
         ld (g_on),a
         ld a,(V9_HOLD)          ; (K4i, M1I) the round's opening: no character on the window yet, it comes
@@ -3150,4 +3144,14 @@ gbk_old:                        ; (msx/bike.asm x_sq_head's rule, as it was ther
         ld (hl),e
         inc hl
         ld (hl),d
+        ret
+
+g2_oth:                         ; (g2_gate) A = the map, not 2:
+        ld hl,g4_gatef          ; (jy5) map 4: its own gate, msx/v9k/v9gate4.asm (FAR36: A, C and the flags as map 2's)
+        cp 4
+        ld a,FAR36_BANK
+        jp z,fx_far
+        xor a                   ; maps 3, 5-7: none yet
+        ld (g_on),a
+        scf
         ret

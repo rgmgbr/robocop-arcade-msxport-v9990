@@ -1100,8 +1100,8 @@ m4j_x:
         if (HSIG & 255) > 255-V9HSIG_N
         error "msx/v9k/v9r4.asm: m4_hfx reads HSIG in one page"
         endif
-        if $ > M4_R7
-        error "msx/v9k/v9r4.asm: piece 10 reaches jy7's room"
+        if $ > M4_R6B
+        error "msx/v9k/v9r4.asm: piece 10 reaches jy6's room"
         endif
         if X31_ov_cls != M4_JT
         error "msx/v9k/v9r4.asm: M4_JT off msx/v9k/v9ram4.inc"

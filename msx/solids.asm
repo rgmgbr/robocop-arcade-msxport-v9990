@@ -70,11 +70,7 @@ sdh1:
         ret
 
 x_sd_tick:                      ; (frame.asm's cr_tick, maps 2-7) each tick, after the enemies (close_any):
-        if V9K                  ; (jy5) map 4: weapon 3's shot has moved before the objects (msx/v9k/v9gate4.asm J4_PK)
-        ld a,(st_map)
-        cp 4
-        call nz,w3_tick
-        else
+        if J4B == 0             ; (jy5: in FAR40 it has moved before the objects, msx/v9k/v9gate4.asm J4_PK)
         call w3_tick            ; (F7c: weapon 3's shot)
         endif
         call df_fly             ; (b4h: a flying drum moves first, as task_18's solid_fly in the ticks after
@@ -445,10 +441,8 @@ sdp_pts:
         jr sdp_out
 
 sd_bmreq:                       ; HL = x, DE = y: the crates' explosion asked of msx/boom.asm (msx/ram2.asm
-        if V9K                  ; bm_req's: the first of BM_Q0 and BM_Q1 free; none free, none)
-        ld a,(st_map)           ; (jy5) map 4: its table (msx/ram2.asm x_exs4)
-        cp 4
-        jp z,ex_spawn
+        if J4B                  ; bm_req's: the first of BM_Q0 and BM_Q1 free; none free, none)
+        jp ex_spawn             ; (jy5) map 4: its table (msx/ram2.asm x4_exs)
         endif
         push hl
         ld hl,(BM_Q0)
@@ -1395,10 +1389,7 @@ w2n_on:
         ld (w2_on),a
         call w2_bit
         ld (hl),0
-        if V9K                  ; (jy5) map 4: the crowd slots' marks of this shot too (msx/ram.inc J4_HIT)
-        ld a,(st_map)
-        cp 4
-        jr nz,w2n_c
+        if J4B                  ; (jy5) map 4: the crowd slots' marks of this shot too (msx/ram.inc J4_HIT)
         ld de,J4_HIT-sh_hit
         add hl,de
         xor a
@@ -1410,7 +1401,6 @@ w2n_on:
         if NSHOTS-3
         error "msx/solids.asm: J4_HIT's second run is not three bytes on"
         endif
-w2n_c:
         endif
         ld a,(wp_ammo)
         sub 1
@@ -1454,9 +1444,15 @@ w3_tick:
 w3t1:
         ld a,(ix+0)
         cp 0FFh
+        if J4B
         jp z,w3t9
         cp 48
         jp c,w3t9
+        else
+        jr z,w3t9
+        cp 48
+        jr c,w3t9
+        endif
         push bc
         inc (ix+7)
         and 31
@@ -1484,11 +1480,8 @@ w3t1:
         ld bc,4
         add hl,bc
         call add_88             ; y
-        if V9K                  ; (jy5) map 4: shot_w3's own range ($11530, shot_offscreen $11376 with 288): (the camera, the
-        ld a,(st_map)           ; camera + 288] on both axes
-        cp 4
-        jr nz,w3t_o
-        ld l,(ix+2)
+        if J4B                  ; (jy5) map 4: shot_w3's own range ($11530, shot_offscreen $11376 with 288): (the camera, the
+        ld l,(ix+2)             ; camera + 288] on both axes
         ld h,(ix+3)
         ld de,(cam_x)
         or a
@@ -1506,8 +1499,7 @@ w3t1:
         jr nc,w3_kill
         call w3_box
         jr w3t8
-w3t_o:
-        endif
+        else
         ld l,(ix+2)
         ld h,(ix+3)
         ld de,(cam_x)
@@ -1531,7 +1523,8 @@ w3t_o:
         jr nc,w3_kill
         call w3_box
         jr w3t8
-        if V9K
+        endif
+        if J4B
 w3_rng:                         ; C when HL + DE is 0 to 287 (unsigned)
         add hl,de
         ld de,288
@@ -1548,8 +1541,12 @@ w3t8:
 w3t9:
         ld de,SHOT_LEN
         add ix,de
+        if J4B
         dec b
         jp nz,w3t1
+        else
+        djnz w3t1
+        endif
         ret
 w3_box:                         ; IX -> weapon 3's shot: the first intact crate or drum its box meets, broken
         ld a,(cr_jk+1)
