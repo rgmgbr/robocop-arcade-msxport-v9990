@@ -1509,9 +1509,6 @@ bl_box:                         ; bx_b: the ball's (its frame's 26 x 30 about it
         endif
         jr cnb1
 
-        if V9K
-        include "v9k/v9rul5.inc" ; (cr_end's end: T5_09, T5_15)
-        endif
 cr_end:                         ; the clear (stage_clear_go $99E6; msx/van.asm vu_end's): the clock stopped, the music,
         ld a,(ED_PH)            ; the jingle's sequence (msx/far2.asm x_ed_clr)
         cp 3
@@ -1546,13 +1543,6 @@ cre1:
         ld (clr_vl),a
         ld a,0FFh
         ld (h_e),a
-        if V9K                  ; (nf6) STAGE CLEAR armed here: the jingle's event (msx/far2.asm ecl_v9) comes inside a tick as this does, with page 0
-        call T5_09              ; on the rules' page (msx/v9k/v9rul5.inc), and sc_arm writes into the picture's. The letters wait for the jingle
-        ld a,FAR34_BANK         ; (msx/v9k/v9text.asm sc_hud: clr_ev 4)
-        ld hl,FAR_AT+24
-        call fx_far
-        call T5_15
-        endif
         ret
 
 
