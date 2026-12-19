@@ -32,6 +32,7 @@ V9R5:      equ 1                ; (msx/v9k/v9map4.asm: 0)
         include "far31x.inc"
         include "far33x.inc"
         include "far34x.inc"
+        include "far37x.inc"    ; (FAR37's: m5_set)
         include "far6x.inc"     ; (FAR6's: TG_AT, TG_GO)
         include "v9ovf.inc"     ; the hit flash's RAM (G_ON)
         include "v9rul4.inc"    ; (jy10) the rules' page
@@ -279,6 +280,9 @@ r4s1:   push bc
         djnz r4s1
         ld hl,r4_ovl            ; its pieces over it (msx/v9k/v9r5.asm)
         call m4_lay
+        ld hl,X37_m5_set        ; the floors' objects' (msx/v9k/v9mach5.asm)
+        ld a,FAR37_BANK
+        call fx_far
         ld hl,FAR_AT            ; the crane's (msx/v9k/v9boss5r.asm)
         ld a,FAR42_BANK
         call fx_far
@@ -373,9 +377,17 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         call m4_cp9
         ld a,R4_SEG
         out (0FCh),a
-        ld hl,KEYMAP            ; no cell in a slot
+        ld hl,KEYMAP            ; no cell in a slot (what lies past the last key is the crane's code)
         ld de,KEYMAP+1
-        ld bc,M4_HR-KEYMAP-1
+        ld bc,M5_R6B-KEYMAP-1
+        ld (hl),0
+        ldir
+        if KEYMAP+P4_NKEY > M5_R6B
+        error "msx/v9k/v9map5.asm: map 3's keys reach M5_R6B (msx/v9k/v9ram5.inc)"
+        endif
+        ld hl,M5_W4
+        ld de,M5_W4+1
+        ld bc,255
         ld (hl),0
         ldir
         ld hl,G_RAM             ; no hit flash, no green copy
