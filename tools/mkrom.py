@@ -686,7 +686,7 @@ def main(argv: list[str]) -> int:
         i = argv.index("--cad")
         cad = tuple(int(v) for v in argv[i + 1].split(","))
         argv = argv[:i] + argv[i + 2:]
-    if len(cad) == 4:                           # (F7s1) BOSS4, map 4's boss fight's most: MAX unless given
+    if len(cad) == 4:                           # (F7s1) BOSS4, map 4's boss fight's most (the V9990 edition: its whole round's): MAX unless given
         cad += (cad[0],)
     if len(cad) != 5 or not (1 <= cad[0] <= 4 and cad[1] >= 5 and 4 <= cad[2] <= cad[1]
                              and min(2, cad[0]) <= cad[3] <= cad[0] and min(2, cad[0]) <= cad[4] <= cad[0]):

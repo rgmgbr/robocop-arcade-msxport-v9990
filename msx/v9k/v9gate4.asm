@@ -1211,13 +1211,13 @@ t4p1:   ld a,R4_RUL
         ld d,h
         ld e,l
         set 6,h
-        ld b,2
+        ld b,3                  ; (in four: the interrupts off some 17 us at a time)
 t4p2:   push bc
-        ld bc,SL_LEN/3
+        ld bc,SL_LEN/4
         call t4_w
         pop bc
         djnz t4p2
-        ld bc,SL_LEN-SL_LEN/3-SL_LEN/3
+        ld bc,SL_LEN-SL_LEN/4-SL_LEN/4-SL_LEN/4
         call t4_w
         pop bc
         ld de,-4000h

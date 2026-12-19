@@ -301,10 +301,12 @@ INVULN ?=
 # P7, several logic ticks a picture when the pictures are slow (tools/mkrom.py --cad MAX,ADAPT,DOWN,ONE[,BOSS4];
 # msx/far2.asm x_cad_set): by default up to 4 ticks a picture, map 1 up to 3, map 4's boss fight up to 2 (CAD12, the
 # user's CAD1 and CAD2 of 2026-11-28; test137 had 3,8,4,2,2); CAD=1,8,5,1 a tick a picture (the control build)
-# (jy7) the V9990 edition's map 4 has a boss picture of 4-7 VBLs, not the MSX2's 10-20: with 2 ticks a picture every one over
-# 5 VBLs would lose ticks (27.7 a second over the fight's course, 23.6 in its slowest two seconds; with 4, 29.9 and 28.7, at
-# the same 15.8 pictures a second; the arcade: 28.7)
-CAD ?= 4,8,4,3,$(if $(filter 1,$(V9K_ROM)),4,2)
+# (jy10, 2026-12-18) the V9990 edition's round 4, street and fight, at most 2 too. Its rules run from RAM since then: a tick and a
+# picture take half the time that they did when jy7 gave the fight 4 (27.7 ticks a second with 2 then). With 4 no picture of any
+# course has more than 3 ticks now; with 2 the slowest 5 s keep 29.0 ticks a second or more (the arcade: 28.7 at its best, 22.6
+# with everybody alive) and show up to one picture a second more, and the fight keeps 29.9. On a machine a fifth slower than
+# openMSX's model 2 gives the arcade's own pace there with 9 to 12 pictures a second, 4 a faster one with 6 to 9
+CAD ?= 4,8,4,3,2
 # (UX1a, the user's choices of 2026-11-24) MAG: map 4's magnets, 0 off, 1 on with the chain's links standing still, 2 on
 # with the chain sliding as the arcade's; with 1 or 2 they run on the R800 only, the picture waiting for theirs (TM1:
 # build/archive/m2/pace/tm1.md; 139 of 237 pictures exact, -49 % ticks a second on the FS-A1GT) (UX1a's draft: its whole picture each moving tick lags 2-3 ticks, so the
