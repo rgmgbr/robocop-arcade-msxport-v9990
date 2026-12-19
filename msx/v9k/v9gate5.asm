@@ -599,8 +599,16 @@ j5_end:
 J6_AT:     equ sw_plan_go
 j6_img:                         ; (behind j5_img: r5_on's second ldir)
 j5i_gp: add hl,bc               ; (gpb_x) the map's ground west of its first column (x 256) is that column's ($1C32's block 0 of the rows
-        ret c                   ; 512-1023: whoever walks in from the left, or lies there, stands)
-        ld hl,0
+        ld a,h                  ; 512-1023: whoever walks in from the left, or lies there, stands); and (nf6) east of its last (x 1792) the
+        jr c,j5gp               ; roof's block again ($1C32's block 12, the same as block 9): the crane's operator lies there (MAME n5n: at
+        ld hl,0                 ; 1811, 479), his bullets end there
+        ret
+j5gp:   cp 6
+        ret c
+        ld h,5
+        ret
+j5i_sg: ld (r_walk2),a          ; (nf6; sg_w2) his state 0's set-up ($17EC0) clears the shot's count too ($FFB24A): after a knock with a shot
+        ld (r_24a),a            ; under way his next press counts at once (MAME n5kr 3888: his fist on the crane's cab). A = 0
         ret
 j5i_p2: ld a,c                  ; (op_p2) after the first landing probe, x + 9 (C its ground, DE = y + 1): enough? Any ground; for a
         or a                    ; gunman, and for a $01 that falls through the floors, the street (bit 1)
@@ -858,6 +866,7 @@ j5t2:   ld a,b
 j6_end:
 J5_GP:     equ J6_AT+j5i_gp-j6_img
 J5_P2:     equ J6_AT+j5i_p2-j6_img
+J5_SG:     equ J6_AT+j5i_sg-j6_img
 J5_OW:     equ J6_AT+j5i_ow-j6_img
 J5_CP:     equ J6_AT+j5i_cp-j6_img
 J5_TW:     equ J6_AT+j5i_tw-j6_img
@@ -992,6 +1001,11 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         db 009h, 030h, gpb_no-gpb_x-3
         db 0CDh
         dw J5_GP
+        dw sg_w2                ; (nf6) his state 0's set-up: the shot's count
+        db 032h
+        dw r_walk2
+        db 0CDh
+        dw J5_SG
         dw cva_j                ; the camera's step and its decision
         db 0C3h
         dw camv_app

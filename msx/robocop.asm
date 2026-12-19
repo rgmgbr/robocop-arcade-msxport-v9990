@@ -120,7 +120,7 @@ st_ground:
         and 0D9h
         ld (r_f236),a
         xor a
-        ld (r_walk2),a
+sg_w2:  ld (r_walk2),a          ; (nf6: on map 3 a call of J5_SG, which clears the shot's count $FFB24A too, as $17EC0 does)
 sg1:
         ld a,(r_seq)
         or a
