@@ -4,7 +4,7 @@
 Usage: r5log5.py LOG...      a line a run: its ticks, the records made and never made, the enemies at once (the most, its tick; the
                              ticks with more than 2, 6 and 12), the waits (the list's longest, the ticks with one waiting), the
                              explosions at once, the last word of the pilot
-Round 5's 118 records: 108 are made by the spawner; the others are the police car (0), the flights (1, 2, 9, 29, 59, 68, 79), the bar (92),
+Round 5's 118 records: 107 are made by the spawner; the others are the police car (0), the six flights (1, 9, 29, 59, 68, 79), the bar (92),
 the rail (110), which stand already, the hostage (105, made with her taker) and the crane's operator (117, the crane's).
 """
 import sys
