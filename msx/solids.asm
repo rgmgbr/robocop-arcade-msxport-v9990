@@ -847,7 +847,13 @@ ssh3:
 
 sd_mark:                        ; C = an object, IX -> it: the ITEM marker (msx/m1far.asm mk_one's rule) over a
         ld a,(ix+SO_KIND)       ; crate that holds an item and then its pickup; one at a time (IX spent)
+        if J5B                  ; (nf7) map 3: over the weapon that lies in the open from the start too (becomes $FE: solid_near
+        dec a                   ; and solid_item_mark, $1A1EC and $1A2BC, ask for a type up to 10: MAME n5u 1146-1651), as over
+        jp z,smk_p              ; a crate, by a byte of its own
+        inc a
+        else
         or a
+        endif
         ret nz
         ld a,(ix+SO_NEXT)
         cp 0FFh
@@ -988,6 +994,17 @@ smk_out:
 smk_no:
         pop hl
         jr smk_out
+        if J5B
+smk_p:  ld a,(ix+SO_NEXT)
+        cp 0FEh
+        ret nz                  ; (a crate's: its label is its crate's)
+        push de
+        ld b,0
+        call sd_st
+        or a
+        jp nz,smk1
+        jr smk_out              ; taken, or its time over
+        endif
 
 x_sd_feed:                      ; (feed_step's cr_feed, the VDP idle) the redraw job's next command: the cells
         ld a,(rj_on)            ; under object cr_jk - 1 whose tile changes, each onto the page being built,

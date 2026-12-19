@@ -257,13 +257,20 @@ class Check(j4chk.Check):
         return [[f"ROBO+{((li * 9 + ti) * 2 + fl) * 2 + left}", x, y, green]]
 
     def solids(self, p):
-        """Round 4's, and the bars at their places in the list."""
+        """Round 4's, and at their places in the list the bars and (nf7) the label of the weapon that lies in the open (becomes $FE)."""
         L, o = self.L, self.o
         out = super().solids(p)
-        who = self.who
+        who, tick = self.who, p.b(L["cr_tk"])
         for i in range(p.b(L["cr_jk"] + 1)):
             a = L["PAL_RAM"] + L["SDR_OBJ"] + 16 * i
             st = p.b(L["H_BLK"] + L["SDO_ST"] + i)
+            mk = p.b(L["H_BLK"] + L["SDO_MK"] + i)
+            if p.b(a + 1) == 1 and p.b(a + 2) == 0xFE and st and mk & 0x80 and not tick & 8 \
+                    and not (p.b(L["H_BLK"] + L["SDO_PT"] + 2 * i + 1) & 0x80 and tick & 4):
+                self.seen["label of the weapon in the open"] += 1
+                at = sum(1 for k in who if k < i)
+                out.insert(at, [o["M4_MARK"] + (mk & 7), p.w(a + L["SO_X"]), p.w(a + L["SO_Y"]), 0])
+                who.insert(at, i)
             if p.b(a + 1) == 2 and 1 <= st <= 5 and not p.b(a + L["SO_HID"]):
                 g = 1 if p.b(L["m3_flt"]) and p.b(L["m3_fli"]) == i + 1 else 0
                 self.seen[f"bar {st}{' green' if g else ''}"] += 1
