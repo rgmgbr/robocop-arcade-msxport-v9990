@@ -156,11 +156,18 @@ proc r4_punch {t go} {
     if {$ph >= 5 && $ph <= 9} { return D }
     return $go
 }
+# (jy4: a thrower up high can hold him on one spot for ever: a grenade, a step back, the same walk into the next one. After 240 ticks
+# with no new ground he stops shooting and jumps on)
+set ::r4_far {0 0 0}
 proc r4_goto {t x how} {
     upvar #0 ::r4_st s
     set go [expr {$s(x) < $x ? "R" : "L"}]
     if {abs($s(x) - $x) <= 2} { return "" }
+    set d [expr {$go eq "R" ? $s(x) : -$s(x)}]
+    lassign $::r4_far leg far when
+    if {$leg != $::r4_legt || $d > $far + 8} { set ::r4_far [list $::r4_legt $d $::r4_n]; set when $::r4_n }
     if {$s(st) != 0} { return $go }
+    if {$::r4_n - $when > 240} { return [expr {$s(joy) & 0x20 ? $go : "${go}J"}] }
     if {$s(ride) && $s(y) > 612 && $s(y) < 740 && $::r4_stuck >= 4} { return U }
     if {$::r4_stuck >= 14 && !($s(joy) & 0x20)} { return ${go}J }
     if {$how eq "shoot"} {
