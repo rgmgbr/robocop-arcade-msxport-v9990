@@ -34,6 +34,7 @@ LIMITS = ((638, 255), (200, 255))           # the patterns and the 16 x 16 tiles
 FLIGHTS = 1.5                               # the flights' weight: what the player climbs
 WEIGH = {(17, 11, 9): 4, (9, 9, 4): 2, (11, 11, 7): 2}              # small areas that the eye goes to: the barrels' bright band, the crates
 TUNE = 100                                  # the tuning's kicks (nf3_tune.py)
+FAR = 5                                     # plain()
 START = (                                   # the search's result: entries 1 to 15 of each scene, our own choice for this chip's 15 at a time
     ((8, 8, 3), (14, 8, 4), (8, 2, 0), (16, 14, 12), (7, 4, 0), (4, 7, 4), (0, 2, 0), (2, 4, 2), (14, 16, 14), (21, 23, 19), (7, 9, 8), (9, 11, 9), (12, 11, 7), (17, 11, 9), (9, 7, 2)),
     ((12, 19, 19), (14, 8, 4), (12, 14, 10), (16, 14, 12), (7, 4, 0), (4, 7, 4), (0, 2, 0), (2, 4, 2), (14, 16, 14), (21, 23, 19), (7, 9, 8), (9, 11, 9), (12, 11, 7), (16, 19, 19), (9, 7, 2)),
@@ -205,6 +206,24 @@ def nearest(S, colours, tops, hud):
     return out
 
 
+def plain(S, banks, a, tops, hud):
+    """The rule's cost weighs the hue, and for a nearly grey colour that can choose a vivid entry of the same hue: the letters of EXIT, 23 pixels
+    of the whole map, were as teal as the sky. An item of the walls whose entry is farther than the nearest one by more than FAR (CIELAB)
+    takes the nearest. Returns the entries and the items that moved."""
+    lab, out, odd = np.stack([V.lab(V.shown(b)) for b in banks]), a.copy(), []
+    for i, (x, y) in enumerate(S.zone):
+        if S.items[i]["layer"] != "back":
+            continue
+        ok = (banks[x:y + 1] == banks[x:x + 1]).all((0, 2))
+        if tops[i] and hud:
+            ok[16 - hud:] = False
+        d = np.sqrt(((lab[x] - V.lab(np.array(S.items[i]["rgb"], np.float64)[None])[0]) ** 2).sum(1))
+        if d[a[i]] > np.where(ok, d, np.inf).min() + FAR:
+            out[i] = np.where(ok, d, np.inf).argmin()
+            odd.append(i)
+    return out, odd
+
+
 def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limits=LIMITS, tune=TUNE, lam=TU.LAM, flights=FLIGHTS, start=None, free=FREE):
     """seeds, kicks: the search's starts and kicks (jy3_bank0.py); tune: the kicks of each one's tuning (nf3_tune.py); start: the entries'
     colours (scenes x 15 x 3) in the search's place, without kicks; flights: their pixels' weight; free: FREE."""
@@ -253,6 +272,7 @@ def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limit
     banks = np.zeros((NS, 16, 3), np.int64)
     for s in range(NS):
         banks[s, 1:] = ALL5[P[:, s]]
+    a, odd = plain(S, banks, a, tops, hud)
     A = np.append(a, 0)
     idxB = np.where(bn >= 0, A[np.where(bn >= 0, bn, -1)], 0).astype(np.uint8)
     idxA = np.where(nf >= 0, A[nf], 0).astype(np.uint8)
@@ -263,7 +283,7 @@ def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limit
     for q in ("back", "front", ("cab", 1), ("cab", 11), ("ball", 2), ("link", 2)):
         rep[str(q)] = B4.de(S, P, a, lambda i, q=q: i["layer"] == q)
     return {"tops": list(range(S.cap - hud + 1, S.cap + 1)), "banks": banks, "B": idxB, "A": idxA, "pens": pens, "joined": counts, "report": rep, "cost": total / unit,
-            "changes": [int((P[:, s] != P[:, s + 1]).sum()) for s in range(NS - 1)], "items": items, "a": a, "P": P}
+            "changes": [int((P[:, s] != P[:, s + 1]).sum()) for s in range(NS - 1)], "items": items, "a": a, "P": P, "odd": odd}
 
 
 if __name__ == "__main__":
