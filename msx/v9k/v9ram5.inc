@@ -43,9 +43,14 @@ M5_R6:     equ M4_R7            ; 1400h-15AFh (432 B): the crane's (nf6; msx/v9k
 M5_R6E:    equ M4_R7E
 M5_R6B:    equ 2AC0h            ; 2AC0h-2B6Ch (173 B): nf6's too, past this map's last key (round 4 has 256 keys more)
 M5_R6BE:   equ M4_HR
+M5_RK:     equ M5_R6B           ; (nf9 took it) the roof's crate in layer A (msx/v9k/v9crate5.asm rk_cam): a picture's start, then H4_CAM
+M5_RKE:    equ M5_R6BE
                                 ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that last
                                 ;   from one picture to the next, 0 at a round's start:
 M5_T4:     equ 3000h            ; 3000h-307Fh: nf4's, but lost at each new life (msx/v9k/v9boot.asm LC_SAVE: the lines' counts while
                                 ;   the windows move): the copies' queue, 16 of 8 bytes, empty between two pictures
 M5_W4:     equ 3080h            ; 3080h-30BFh: nf4's, kept at a new life
-M5_W6:     equ 30C0h            ; 30C0h-30FFh: nf6's, the same
+M5_W6:     equ 30C0h            ; 30C0h-30FFh: nf6's, the same (both 0 at a new life too: msx/v9k/v9map5.asm r4_rs)
+M5_R13:    equ M5_W6+1          ;   R#13 for the picture being made (msx/v9k/v9boss5r.asm c5_r13, c5p_vbl)
+rk_in:     equ M5_W6+3          ;   (nf9) the roof's crate: its number + 1 (msx/v9k/v9pic4.asm q4_one) while the picture has it in layer A, else 0
+rk_nm:     equ M5_W6+4          ;   1: its names stand in the ring

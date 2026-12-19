@@ -19,7 +19,7 @@ and what the sources include, under the names that FAR41's shared ones read (msx
   (M4_ as round 4's; N3_: nf3's);
 - T5_ld_zt.inc: the loader's streams; T5_low.inc: the HUD's stretches under round 4's names; T5_lownib.inc: their nibble tables, for FAR37's quick
   HUD; T5_M4_GMAP1-3, T5_r4_gt0, T5_r4_gtt: the hit flash's; T5_m4_lift: round 4's; T5_pens: the windows' black pen; T5_cab3: the cab's names;
-  T5_n3: nf3's numbers alone, for the bank that has round 4's includes too (FAR37: msx/v9k/v9mach5.asm)."""
+  T5_n3: nf3's numbers alone, for the bank that has round 4's includes too (FAR37: msx/v9k/v9mach5.asm), and the roof's crate's (N3_RK_: nf9)."""
 import hashlib
 import re
 import shutil
@@ -34,6 +34,7 @@ import zx0  # noqa: E402
 
 BANK = 8192
 SEG = 15 * 1024             # what a segment holds in whole KB: from its 0080h on (msx/v9k/v9ram4.inc R4_WIN)
+ROOF = (11, 1568, 463)      # (nf9) the crate on the roof: its type among the solids, its x, y (msx/v9k/v9crate5.asm; tests/test_nf9.py: the map's list)
 SHARED = ("ROBO3", "BLAST", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "W3", "FB", "FBF", "EXPL", "BL_MID")
 
 
@@ -70,6 +71,29 @@ def pens(lines):
     v = [int(x) for x in re.findall(r"\d+", " ".join(x.split(";")[0] for x in lines).split("db", 1)[1])]
     assert len(v) == 16, lines
     return v
+
+
+def roof_crate(g3, first):
+    """The roof's crate for layer A (msx/v9k/v9crate5.asm): its record's cells, all of them in the sprites' bank 3, cut by the names' grid into 8 x 8 patterns, row by row,
+    the first one number `first`: (the patterns as whole rows of 32, the equates)."""
+    sys.path.insert(0, str(HERE.parents[1] / "nf3"))
+    import numpy as np
+    import nf3com
+    import v9pic5
+    d = v9pic5.Data(g3)
+    typ, x, y = ROOF
+    rec = d.rec(d.number(d.o["N3_SOL"] + typ))
+    assert rec and all(bank == 3 and not flash for _, bank, flash, _, _ in rec), "the roof's crate is not in the sprites' bank 3 alone"
+    x0, y0 = ((v + min(q[k] for q in rec)) // 8 * 8 for v, k in ((x, 3), (y, 4)))
+    x1, y1 = ((v + max(q[k] for q in rec) + 16 + 7) // 8 * 8 for v, k in ((x, 3), (y, 4)))
+    img = np.zeros((y1 - y0, x1 - x0), np.uint8)
+    for place, _, _, ox, oy in rec[::-1]:
+        at = img[y + oy - y0:y + oy - y0 + 16, x + ox - x0:x + ox - x0 + 16]
+        q = d.cell(place)
+        at[q > 0] = q[q > 0]
+    h, w = img.shape[0] // 8, img.shape[1] // 8
+    pats = [img[8 * r:8 * r + 8, 8 * c:8 * c + 8] for r in range(h) for c in range(w)]
+    return nf3com.C4.vram_rows(pats), [f"N3_RK_{k}: equ {v}" for k, v in (("PAT", first), ("W", w), ("H", h), ("X", x), ("Y", y), ("X0", x0), ("Y0", y0))]
 
 
 def main(argv):
@@ -130,6 +154,9 @@ def main(argv):
 
     # --- the streams, one a segment
     fr = f["front3"].ljust(-(-len(f["front3"]) // 1024) * 1024, b"\0")
+    crate, rk = roof_crate(g3, len(fr) // 32)           # (nf9) behind the flights' and the cab's, from a row of its own on
+    fr += crate
+    assert len(fr) <= 896 * 32, "layer A's patterns reach the windows' lines"
     ba = f["back3"].ljust(-(-len(f["back3"]) // 1024) * 1024, b"\0")
     ncell = len(f["cells3"]) // 128
     assert len(fr) <= SEG and SEG < len(ba) <= 2 * SEG and 127 < ncell <= 254, (len(fr), len(ba), ncell)
@@ -199,7 +226,7 @@ def main(argv):
           and not re.match(r"V9_(RM1|LT|BL_|IL_|BAND|GLYPH|SM|ED|ENV|CZ|NBTOP)", k)]
     o += ["; the objects' numbers (round 4's under M4_; round 5's own and the layers' places under N3_)", '        include "v9k4e.inc"'] + eq3
     inc("v9p5.inc", o)
-    inc("T5_n3.inc", [ln for ln in eq3 if ln.startswith("N3_")])
+    inc("T5_n3.inc", [ln for ln in eq3 if ln.startswith("N3_")] + ["; --- the roof's crate in layer A: its first pattern, its names across and down, the solid's place, its names' top left"] + rk)
     print(f"mkv9p5: round 5's head {hl} B in 5 banks, its tile maps {len(m5)} B of one (layer A's {col} columns), streams "
           + ", ".join(f"{n} {(out / (n + '.zx0')).stat().st_size}" for n in ("cel5", "cel6", "fro0", "bac0", "bac1")) + " B")
     return 0
