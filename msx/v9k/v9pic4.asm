@@ -191,11 +191,28 @@ q4_one:                        ; IX -> a crate, a drum or a pickup, C its index:
         endif
         ret nc
         or a
+        if V9R5                 ; (nf7) the weapon that lies in the open from the start (becomes $FE) has its label as a crate has, but
+        jr z,q4o1               ; not on its blink's off turns
+        ld a,(ix+SO_NEXT)
+        cp 0FEh
         jr nz,q4o2
+        call q4_blk
+        ret nz
+q4o1:
+        else
+        jr nz,q4o2
+        endif
         push bc
         call q4_mk
         pop bc
-q4o2:   call q4_st
+q4o2:
+        if V9R5
+        ld a,(rk_in)            ; (nf9) the roof's crate while layer A has it (msx/v9k/v9crate5.asm)
+        dec a
+        cp c
+        ret z
+        endif
+        call q4_st
         ret z
         ld a,(ix+SO_HID)
         or a

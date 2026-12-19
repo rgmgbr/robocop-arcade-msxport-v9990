@@ -8,7 +8,8 @@
 
 STATE.json: {"cam": [x, y] the arcade's camera; "objs": [[number, x, y, flags], ...] the front one first, flags bit 0 the hit flash; "behind":
   [true, ...] which of them are sprites behind layer A; "cab": null or [x, y, flash], the crane's cab in layer A; "late": whether the
-  broken flight is there yet (not given: by the camera's height); "blink", "text": as v9pic4.py's}
+  broken flight is there yet (not given: by the camera's height); "crate": whether the roof's crate is in layer A (step nf9; then it is not
+  among the objs); "blink", "text": as v9pic4.py's}
 
 What it reads: the head (the index, the records, STKEY), the cells by their ids (rounds 1 and 2 from their folders, round 4's from its
 streams, round 5's from cells3_*.zx0), the patterns, the tile maps and cab3 from their streams, the palettes from the head, v9k_scenes.inc
@@ -26,6 +27,7 @@ import v9pic4 as P4  # noqa: E402
 
 V, BANK = C.V, C.BANK
 W, H, HUD, Picture, asm_words = P4.W, P4.H, P4.HUD, P4.Picture, P4.asm_words
+ROOF = (11, 1568, 463)                                          # the wooden crate on the roof: its type, its place (the map's list of solids)
 
 
 def m4_names(e):
@@ -95,8 +97,8 @@ class Data(P4.Data):
         out[0::2, 0::2], out[1::2, 0::2], out[0::2, 1::2], out[1::2, 1::2] = (q[:, :, k].T for k in range(4))
         return out
 
-    def layers(self, cam, nop=(), cab=None, late=None):
-        """The two layers' entries on the picture (A: bank x 16 + entry, 0 transparent; B bank 0), the cab in A when it is there."""
+    def layers(self, cam, nop=(), cab=None, late=None, crate=False):
+        """The two layers' entries on the picture (A: bank x 16 + entry, 0 transparent; B bank 0), the cab or the roof's crate in A when it is there."""
         late = cam[1] <= self.o["N3_LATE_Y"] if late is None else late
         cx, cy = cam
         y, x = (np.arange(H) + cy + 36) % 512, np.arange(W) + cx - C.WX0
@@ -115,6 +117,13 @@ class Data(P4.Data):
             if a0 < a1 and b0 < b1:
                 a[a0:a1, b0:b1] = p[a0 - sy:a1 - sy, b0 - sx:b1 - sx]
             out[0] = a
+        if crate:                                              # (its sprites' own pixels, bank 3)
+            assert not out[0].any() and not cab, "a flight or the cab in the window with the crate"
+            for place, bank, flash, ox, oy in self.rec(self.number(self.o["N3_SOL"] + ROOF[0])):
+                sx, sy, q = ROOF[1] + ox - cx, ROOF[2] + oy - cy - 36, self.cell(place).astype(np.int64)
+                a0, a1, b0, b1 = max(0, sy), min(H, sy + 16), max(0, sx), min(W, sx + 16)
+                if a0 < a1 and b0 < b1:
+                    out[0][a0:a1, b0:b1] = np.where(q > 0, 16 * bank + q, 0)[a0 - sy:a1 - sy, b0 - sx:b1 - sx]
         return out
 
     def scene(self, cam):
@@ -156,7 +165,7 @@ class Data(P4.Data):
     def draw(self, state, limit=None, hud=True):
         """limit: at most so many sprites a line, the later ones of the list lost; hud False: its sprites counted, not drawn."""
         p = Picture()
-        front, back = self.layers(state["cam"], cab=state.get("cab"), late=state.get("late"))
+        front, back = self.layers(state["cam"], cab=state.get("cab"), late=state.get("late"), crate=state.get("crate"))
         ent = np.where(front > 0, front, back)
         who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
         p.state, p.front = state, front > 0

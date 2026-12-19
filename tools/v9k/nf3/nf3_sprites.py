@@ -27,6 +27,9 @@ import jy3_sprites as S4  # noqa: E402
 J, V, MK, RC = C.J, C.V, C.MK, C.RC
 Book = S4.Book
 TYPES = (0x01, 0x02, 0x03, 0x04, 0x09, 0x0E, 0x0F, 0x1D, 0x2B)     # drawn through ETYPE; $02 comes by a $2B that changes
+ARMED = 0x01                                                       # the one type that the arcade draws with its gun. (nf7) The others' numbers for the guns
+#                                                                  1 and 2 are the gunless ones of the same colours: a man thrown ($02) keeps his gun's
+#                                                                  number here, and round 4's table has set 0's records there (the blue men went khaki)
 HOSTAGE, HOSTAGE_W = 0x04, 12                                      # her +$13 on this map
 KEEP = (("EB", "V9_EB_BASE", 9), ("SH", "V9_SH_BASE", 5), ("GR", "V9_GR_BASE", 4), ("EBD", "V9_EBD_BASE", 32), ("EBF", "V9_EBF_BASE", 16),
         ("W1", "V9_W1_BASE", 16), ("ROBO", "V9_ROBOG", 396), ("BODY", "V9_BODYG", 84), ("ROBO3", "M4_ROBO3", 110), ("BLAST", "M4_BLAST", 5),
@@ -36,6 +39,9 @@ CAR = ("CAR", "V9_CAR_BASE", 4)
 NEW = (("CLAMP", 4), ("BAR", 5), ("BALL", 1), ("LINK", 1), ("W2", 16), ("FBF2", 9))     # (name, records): at the first numbers free from NEW_AT on
 NEW_AT = 2934
 HIS = ("ROBO", "BODY", "ROBO3", "HELD")
+BULLETS = ("EBD", "EBF", "SPARK")                                  # the gunmen's bullets, muzzle flashes and sparks: their cell starts 7 px, not 8,
+#                                                                    left of and above their place (MAME n5n 3816: a bullet at (1753, 359) covers
+#                                                                    1746-1761); nf3_state.py puts the arcade's cells back by it
 BOOTS_OY = -27                                                     # his pieces from this place on reach the window's line 192 on every floor (his
 #                                                                  boots, at -16): they do not wear BAR_ENT, POWER's bar's entries there
 BAR_ENT = (6, 10, 13, 14, 15)                                      # bank 2's entries that POWER's bar takes from line 192 on (nf3_hud.py)
@@ -118,6 +124,8 @@ def build(fit, car=None, log=print):
     def own(name, i, rec):
         """Round 4's record as round 5 has it."""
         rec = [(np.where(p[0] == NAVY, SKIN, p[0]).astype(np.uint8),) + p[1:] if p[1] == 1 and (p[0] == NAVY).any() else p for p in rec]
+        if name in BULLETS:                                         # (nf8) round 4's records have them a pixel off
+            return [p[:3] + (p[3] + 1, p[4] + 1) + p[5:] for p in rec]
         if name in HIS:
             return [(foot[p[0]].astype(np.uint8),) + p[1:] if p[1] == 2 and p[4] >= BOOTS_OY else p for p in rec]
         if name == "SOL" and i in ON_FLOOR:
@@ -150,7 +158,10 @@ def build(fit, car=None, log=print):
     for t in TYPES:
         at, nf, fl = m4.ety[t]
         npv = 4 if fl & 0x40 else 3 if fl & 1 else 1
-        bk.sets[t] = {"at": at, "nf": nf, "npv": npv, "flags": fl, "tab": copy(at, npv * nf * 6)}
+        tab = copy(at, npv * nf * 6)
+        if t != ARMED:
+            ent[at:at + len(tab)] = tab = [tab[i // 6 * 6 + i % 2] for i in range(len(tab))]
+        bk.sets[t] = {"at": at, "nf": nf, "npv": npv, "flags": fl, "tab": tab}
         ety[t] = (at, nf, fl)
     # --- round 5's own pictures, cut anew (v9recut.py) into the fewest pieces
     z4 = np.load(C.G4 / "fit4.npz")                                # round 4's pen maps: 0-15 the arcade's palettes, 16-19 its own rows; then

@@ -110,7 +110,8 @@ class Check(n4chk.Check):
             a, cnt = j4chk.fastp1.draw(fr["v0"], fr["segs"])
             b = a if fr["v1"] is fr["v0"] else j4chk.fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": self.text(p),
-                  "late": bool((self.next.get(n) or p).b(n4chk.LATE)), "cab": self.cab(p) if roof else None}
+                  "late": bool((self.next.get(n) or p).b(n4chk.LATE)), "cab": self.cab(p) if roof else None, "crate": self.crate.get(n)}
+            self.crate_names(fr, n, cam[0])
             hud = self.d.hud(st)
             self.nhudf += 1
             q = int((self.layer(fr, len(hud)) != self.glyphs(hud)).sum()) if not self.letters[n] else 0
@@ -135,6 +136,9 @@ class Check(n4chk.Check):
         c, r = (1855 + self.o["N3_CAB_DX"] - 1536) // 8, ((CY + self.o["N3_CAB_DY"]) & 511) // 8
         for k in (0, 1):
             w[(r + 32 * k) % 64:(r + 32 * k) % 64 + self.o["N3_CAB_H"], c:c + self.o["N3_CAB_W"]] = self.d.cab[k]
+        if self.crate.get(n - 1):                               # (step nf9: the roof's crate left the layer with this picture: its names go with the next one)
+            r, c = (self.rk["N3_RK_Y0"] // 8 + 32) & 63, self.rk["N3_RK_X0"] // 8 & 63
+            w[r:r + 4, c:c + 5] = v[r:r + 4, c:c + 5]
         q = int((v != w).sum())
         self.nam["equal" if not q else "wrong"] += 1
         if q:
@@ -161,14 +165,14 @@ def main(argv):
     bad, tear = [(q[0], q[1]) for q in r if q[1]], [(q[0], q[2]) for q in r if q[2]]
     print(f"{len(r)} frames from the boss point on, {len(r) - len(bad)} equal in every pixel; differ ({len(bad)}): {bad[:30]}; torn: {tear[:20]}; "
           f"the HUD's sprites in {c.nhudf if r else 0} frames, {len(c.hudbad) if r else 0} wrong: {c.hudbad[:20] if r else []}; "
-          f"layer A's names {dict(c.nam) if r else ''}")
+          f"layer A's names {dict(c.nam) if r else ''}; the roof's crate's {dict(c.rknames)}")
     if opt("--bad") and bad:
         ims, names = [], []
         for n, k, t, d, a, want, m, fr, cam in [q for q in r if q[1]][:12]:
             ims += [a, want, np.where(d[..., None], np.array([31, 0, 31]), a // 3)]
             names += [f"{n} cam {cam} {k} px", "the model", "where"]
         j4chk.fastp1.sheet(ims, names, 3, opt("--bad"))
-    return 1 if c.err or bad or tear or (r and (c.hudbad or c.nam["wrong"])) else 0
+    return 1 if c.err or bad or tear or (r and (c.hudbad or c.nam["wrong"] or c.rknames["wrong"])) else 0
 
 
 if __name__ == "__main__":

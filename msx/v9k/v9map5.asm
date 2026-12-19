@@ -442,6 +442,8 @@ r4_p17: ld a,14                 ; (the interrupts off) the palette's entry 17 fr
         otir
         ret
 r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupts off; the backdrop is entry 0 again)
+        ld hl,1*256+38          ; (nf7) the police car's light: its second picture (an_phase 1) for the first 38 ticks (an_tick; FAR43's
+        ld (an_tick),hl         ; r5_spw), after an_init's own (msx/gameinit_far.asm)
         ld a,(sh_8)
         push af
         ld a,(v9_hbank)

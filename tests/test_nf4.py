@@ -157,8 +157,8 @@ class Case(unittest.TestCase):
 class Pieces(Case):
     def test_where_they_lie(self):
         g = self.g
-        rooms = [("M5_R4", g["M5_R4"], g["M5_R4E"]), ("M5_R4B", g["M5_R4B"], g["M5_R4BE"])]
-        hooks = {g[k]: 3 for k in ("H4_TXT", "H4_L4", "H4_SH", "H4_EB", "H4_ROB", "X31_pr_1")} | {g["X31_osh1"] + 1: 7}
+        rooms = [("M5_R4", g["M5_R4"], g["M5_R4E"]), ("M5_R4B", g["M5_R4B"], g["M5_R4BE"]), ("M5_RK", g["M5_RK"], g["M5_RKE"])]     # (the last: step nf9's)
+        hooks = {g[k]: 3 for k in ("H4_TXT", "H4_L4", "H4_SH", "H4_EB", "H4_ROB", "X31_pr_1", "H4_END")} | {g["X31_osh1"] + 1: 7}
 
         def wrong(pieces):
             return [(hex(p), len(d)) for p, d in pieces if not any(a <= p and p + len(d) <= b for _, a, b in rooms) and hooks.get(p) != len(d)]
@@ -511,7 +511,7 @@ class Fire(Case):
                     w.wr(a + 12, b["sp"])
                     w.wr(a + 13, min(b["n"] - 1, 2))
             c = self.cpu(w)
-            for i in range(20):
+            for i in reversed(range(20)):                                   # (nf8: msx/v9k/v9r5.asm m4_bul, from the last slot)
                 if w.b(L["eb_tab"] + 16 * i):
                     c.ix = L["eb_tab"] + 16 * i
                     c.call(g["H4_EB"])

@@ -78,6 +78,13 @@ class Moments(ST4.Moments):
         else:
             super().by_cells(add, name, table, cs, at, ow, notes)
 
+    def bullets(self):
+        """(first number, how many) of the records of nf3_sprites.BULLETS."""
+        if not hasattr(self, "_bul"):
+            m4 = C.Map4()
+            self._bul = [((m4.E if eq.startswith("V9_") else m4.O)[eq], n) for name, eq, n in S.KEEP if name in S.BULLETS]
+        return self._bul
+
     def groups(self, t):
         """Round 4's, with the capture's marks put right: a solid that the trace has and no cell carries (it is drawn under the mark of what strikes it in
         that tick, or under another entry's for a while) is the group that stands at its place."""
@@ -131,6 +138,9 @@ class Moments(ST4.Moments):
     def state(self, t, strict=False):
         self.now = t
         st = super().state(t, strict)
+        for q in st["objs"]:                                      # (nf8: these records have the arcade's own place in them, 1 px right and down)
+            if isinstance(q[0], int) and any(a <= q[0] < a + n for a, n in self.bullets()):
+                q[1], q[2] = q[1] - 1, q[2] - 1
         tr = self.run.trace[t]
         gs = self.groups(t)
         self.flash2(st, gs)

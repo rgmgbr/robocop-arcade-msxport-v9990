@@ -30,7 +30,26 @@ m5_set: ld hl,m5_ovl            ; (FAR41's r4_set, at the set's load: page 0 on 
 
 ; --- his shots of weapon 2 (codes 8-15: 8 + his aim; one picture for the whole shot) and of weapon 3 (48 + the direction; the picture by
 ; the age, two ticks each, the sixth to the end: msx/v9k/v9mach4.asm m6_w3)
-m5_sh:  ld ix,shots
+m5_sh:  ld a,(pk_f)             ; (nf8) one spent in this very tick (msx/enemies.asm sk_put): the arcade has drawn it at its last place by then
+        cp 0C0h                 ; (MAME n5n 3817, n5kr); its spark follows two ticks later
+        jr c,m5s0
+        ld a,(sk_c)
+        ld e,a
+        ld d,0
+        sub 16                  ; weapon 1's codes are 16-31, weapon 0's 0-7 (msx/v9k/v9r.asm obj_shots)
+        ld hl,V9_W1_BASE-16
+        jr nc,m5s6
+        ld hl,shot_kind3
+        add hl,de
+        ld e,(hl)
+        ld hl,V9_SH_BASE
+m5s6:   add hl,de
+        ld b,h
+        ld c,l
+        ld hl,(pk_x)
+        ld de,(pk_y)
+        call M4_OBJ
+m5s0:   ld ix,shots
         ld b,NSHOTS
 m5s1:   push bc
         ld a,(ix+0)
@@ -687,6 +706,10 @@ h5pm:   push bc                 ; a cell in no slot: copied from the store
         jr c,h5po
         ld e,a
         jr h5p8
+h5_shs: ld a,(pk_f)             ; (nf8; H4_SH) a shot spent in this tick (m5_sh), or one of weapons 2 and 3
+        cp 0C0h
+        jp nc,h5s2
+        jp h5_sh
         if $ > M5_R4BE
         error "msx/v9k/v9mach5.asm: h5_pr passes its room in page 0"
         endif
@@ -703,7 +726,7 @@ m5c_e:  org m5c_o+(m5c_e-m5c_s)
         dw H4_L4, 3
         jp h5_l4
         dw H4_SH, 3
-        jp h5_sh
+        jp h5_shs
         dw H4_EB, 3
         jp h5_eb
         dw H4_ROB, 3
@@ -713,4 +736,5 @@ m5c_e:  org m5c_o+(m5c_e-m5c_s)
         db 038h, X31_osh2-(X31_osh1+6)          ; (jr c,osh2)
         nop
         nop
+        include "v9crate5.asm"  ; (nf9) the roof's crate in layer A
         dw 0

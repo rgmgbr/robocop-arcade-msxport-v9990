@@ -11485,10 +11485,10 @@ The reports, outside the repository: build/archive/nf4/ (report.md, LINES.txt, s
 - A real V9990 takes the copies of the queue as the datasheet says (an LMMM of 16 x 16 pixels some 0.25 ms); openMSX takes less time for some of them. The queue waits for CE before each, so a slower chip only makes a full queue's picture later, never wrong.
 - The V9990's waits were kept by the datasheet's rules (a command in one layer's half with its own write mask, no VRAM read in play, one command after another); no real machine has shown round 5 yet.
 
-**Known differences, for the notes of the test ROM:** the two crates above; the 16 to 18 pictures a second where the crowd is fullest (the rules keep their 30 ticks); the arcade slows down in its fullest places and this port does not, so the arcade's TIME is up to 9 s ahead there (the slowing is an inference from MAME's frames a tick). The flights' and the machines' colours: NF3's section.
+**Known differences, for the notes of the test ROM:** the two crates above (since NF9 the one on floor 752 alone); the 16 to 18 pictures a second where the crowd is fullest (the rules keep their 30 ticks); the arcade slows down in its fullest places and this port does not, so the arcade's TIME is up to 9 s ahead there (the slowing is an inference from MAME's frames a tick). The flights' and the machines' colours: NF3's section.
 
 **Left to the next steps:**
-- **The roof's crate can leave the sprites** (not built). It comes into view at camera x 1,298; the last flight has left it at 1,216, so layer A is empty there until the crane comes. The crate's four pieces are all in the sprites' bank 3, and R#13 can give layer A that bank, as the crane's green gives it bank 2: 16 patterns and 16 names, its own colours,
+- **The roof's crate can leave the sprites** (not built here; since then it is: NF9). It comes into view at camera x 1,298; the last flight has left it at 1,216, so layer A is empty there until the crane comes. The crate's four pieces are all in the sprites' bank 3, and R#13 can give layer A that bank, as the crane's green gives it bank 2: 16 patterns and 16 names, its own colours,
   two sprites a line less for everybody near it; a sprite again from the crane's start, or when it is hit. Where the figures come from: the model's records, NF6's cab.
 - Floor 752's crate cannot go that way: a flight is in view with it, and in the flights' sixteen colours the five crates are 15 to 17 of CIELAB off on average (a brown frame with grey-green boards). It would need two or three entries of that bank.
 - The place where the crowd is fullest: a tick takes 22 to 24 ms of the 33 there, its interrupts included, and a picture 16 to 18, as round 4's. Pictures at 30 a second there would need 5 to 9 ms less of the two together.
@@ -11610,3 +11610,59 @@ Round 5 of the player, the narcotics factory, is the code's map 3. The reports, 
 **For the MSX2 edition,** where this code is shared (none of it goes there unless the user asks): the energy 30 and the touch 4 as its own decision; the clock that stands from the cab's death on with no loss, shot or grenade after it; no voice from a dying cab; every shot of the killing tick spent.
 
 **Left:** a test ROM of the round and the user's look at it.
+
+## NF9 (2026-12-19): round 5: the crate on the factory's roof goes into layer A and keeps its lines in a crowd; no test ROM
+
+Round 5 of the player, the narcotics factory, is the code's map 3. The report, outside the repository: build/archive/nf9/ (report.md; sheets/: the three courses before and now, the frames in a row round each switch, the deaths, the last life).
+
+**What it is now:**
+- **The crate at (1568,463)** was the last in the sprites' table: where a crowd stood at it a line had more than 16 sprites, and the crate a hole (NF4's lines: 14 to 32 lines for 7 to 10 pictures). Now it stands in layer A from its coming into the window until it is hit or the crane comes, everybody in front of it, as in the arcade. The other crates and the
+  drums are sprites as before.
+- **How** (msx/v9k/v9crate5.asm, FAR37: 163 bytes in map 3's page 0; it is called where a picture asks for its camera, msx/v9k/v9r5.asm m4_pcq, and behind the picture's list, H4_END; msx/v9k/v9pic4.asm q4_one leaves the crate's sprites out). tools/v9k/nf2/mkv9p5.py cuts the sprites' own cells into 20 patterns behind the flights' and the cab's (288 on). Their
+  5 x 4 names stand in layer A's ring 256 lines off the crate's height, where no picture looks: they are written before the first picture that has it there, and blanked a picture after the last one, so never while the screen shows them. A picture with the crate in the layer has three things of its own, all three written in its blank: layer A's y scroll 256
+  lines further, the sprites' bank 3 for layer A (R#13), and a table without the crate.
+- **When** (`rk_ask`, asked for every picture): the camera at x 1280 or more (the last flight ends at 1216) and the crate's five columns whole in the ring: from the left that is camera x 1314, with the crate 17 px in the window; he lives; no window, no round's end; no crane yet (`ED_PH` below 2); the crate whole, and not in the green tick of its hit. In every
+  other picture it is sprites, so whoever takes layer A next finds it empty and in bank 0's colours. Every set-up (round, new life, new game) clears the switch's bytes (`r4_rs`).
+- **The tools** (tools/v9k/nf9/): c9lab.tcl the courses at the crate (nf6's jump to the roof), c9rows.py the frames round each switch, c9lost.py the lines lost in two runs of one course, c9split.py a run with two games as two runs.
+
+**Verified (V), all in openMSX, on ROM 8ee316e4 (D4) and its cheat twin caf666ad; "before" is ROM 5a3246b7:**
+- **V [NF9] no pixel changes at a switch.** The V9990's frames in a row, from 10 before to 10 after it (tools/v9k/nf9/c9rows.py): every frame whole and nf3's model in every pixel; and from a frame to the next one, with no model, the crate, the sky and the rail round it (x 1541 to 1596, y 432 to 491) in the same colours wherever nobody covers them:
+  - into the layer, camera x 1314: 33,600 pixels looked at, none changed; behind a new life's opening: 67,200, none (the three frames farthest before it still have the opening's edge and are judged with the deaths; after the sixth behind it two were not recorded);
+  - out at his punch, camera x 1402: 39,396, none (the crate itself is green in that tick, then gone: there the sky and the rail); out at weapon 3's shot, camera x 1332: 29,594, none. Weapons 0, 1 and 2 do not break it: 90 ticks of each at it, 313 frames in a row a weapon, all right, the crate in the layer throughout;
+  - out at the crane's coming, camera x 1536: 67,200 with nobody near, 67,200 in a fight, 52,431 in a fight with the whole crowd alive, none;
+  - out in the first tick of his death: 67,200, none.
+  The check refuses the crate a pixel off, in another bank's colours, or a frame late.
+- **V [NF9] the three courses of LINES.txt that had the hole,** every picture's table and names and every kept frame right (11,042 pictures; 197 + 130, 288 + 10 and 304 + 6 frames). Lines lost, before > now, in pictures of the same tick (tools/v9k/nf9/c9lost.py):
+
+  | course | the crate | people, whole course | people, the roof |
+  |---|---|---|---|
+  | n5q | 115 in 7 pictures > 0 | 171 in 38 > 171 in 38 | 15 in 3 > 15 in 3 |
+  | n5u | 254 in 22 > 32 in 1 | 1,158 in 134 > 1,158 in 134 | 203 in 10 > 203 in 10 |
+  | n5p | 115 in 7 > 0 | 434 in 48 > 434 in 48 | 4 in 2 > 4 in 2 |
+
+  Nobody loses a line more in any picture of the same tick; what the fire and the other still things lose at the same ticks is the same in sum. Over all the pictures n5q's people lose 171 for 172; n5u's 1,200 for 1,178, because 37 of its 3,512 pictures fall on other ticks than before.
+- **V [NF9] the one picture left:** n5u's 3322, the tick in which he hits it with four people there: the crate is green and sprites again, and 32 of its lines are missing for that one picture, as before this step.
+- **V [NF9] the deaths beside it,** whole (one, a second at once, one in a jump) and broken (one, a second at once), and at TIME 0:00: 1,011 frames of the windows; the last life with GAME OVER: 960: every frame right (n4win.py, c5win.py).
+- **V [NF9] the fights with the crate in view:** n5n's 228 kept frames from the boss point on; n5x's switch, the cab's death and STAGE CLEAR to the names (60, 262 and 830 frames in a row); n5y with the crowd alive (2,907 pictures' tables, 60 frames): no fault. The cheat build's F5 with the crate in the layer and in the crane's first picture: 420 frames each, no fault.
+- **V [NF9] another game:** after a last life lost beside the crate, GAME OVER and START, the next game's round 5 from its first tick on the street to the roof again, where the crate goes into the layer and his punch breaks it: 118 and 276 pictures, every table and every name right.
+- **V [NF9] on the FS-A1ST without an OPL4** the course n5q: 3,924 pictures, the crate in the layer in 57, none of its lines lost; 202 and 130 kept frames, every one right.
+- **V [NF9] page 0,** watched (tools/v9k/jy10/p0chk.tcl): n5u whole, the crane's coming, five deaths, the crane's fight with its death, STAGE CLEAR and the round's end, the new game after a GAME OVER: ok. tools/v9k/nf4/p0list.py: 0 not known.
+- **V [NF9] the V9990's rules:** the names go in by the CPU's port (the address and the select first: `r0_wadr`, as every other name of this renderer), 5 at a time, while the picture before stands and no command runs (a picture ends with its queue waited for, `M5_QW`; the status port's CE was 0 at the four looked at: with nobody near on the FS-A1ST, with the crowd on the FS-A1GT); this step starts no command, so it needs no write mask: the 20 patterns come with the set's own load, into layer A's
+  half. Layer A's scroll, the sprite table and R#13 are written in the blank that shows the picture, where they were already written.
+- **V [NF9] the closed rounds:** tests/test_jy5.py (rounds 1 and 2's bytes) and round 4's guard: 2,722 + 2,518 ticks and 63 pictures test ROM 56's.
+- **V [NF9] the pace:** as many pictures as before in the three courses (3,872 for 3,872, 3,512 for 3,512, 3,658 for 3,659).
+- **V [NF9] the build and the tests:** the whole `make rom` gives the quick build's bytes; banklint, ramlint, renderlint, stublint clean; tests/test_nf9.py has 11 tests (the crate is the map's own; its patterns are its sprites' pixels in the ROM; the switch in the small Z80, each of its conditions alone; the checker's rule); the suite: 494 tests in 47 files, 0 failed (5 skipped: their runs are not on this machine).
+
+**The round's rules found here (V: the code, and the runs):**
+- A solid of round 5 comes when the view's centre is within 159 px of it, and goes for good 256 px away (msx/v9k/v9gate5.asm `s5_sol`).
+- The crate breaks by his punch and by weapon 3's shot (`sd_punch`, `w3_box`); those of weapons 0, 1 and 2 do not break it.
+- The roof's view goes to the right only (the arcade's lock grid, $2E44): there is no way back from the crate to flight 6. The course n5u climbs flight 6, goes down and up again before it.
+
+**Inferred (I):** no real V9990 has shown this switch. Each of its writes is one that the renderer already did in the same blank or at the same moment for the crane's cab (NF6).
+
+**For whoever works on it next:**
+- `M5_RK` to `M5_RKE` (msx/v9k/v9ram5.inc, the old M5_R6B) holds code now: tools/v9k/nf2/r5rooms.tcl, which fills the empty rooms, is not for a ROM with it. 10 bytes are free there.
+- tools/v9k/nf6/c5lab.tcl's `::c5_nodrum` sends this very crate away: not to be set where the crate is judged.
+- tools/v9k/nf3/v9pic5.py, nf4/n4chk.py, nf4/n4win.py, nf6/c5chk.py and nf6/c5win.py know the crate in the layer; n4chk.py looks for STAGE CLEAR's letters in its own phase alone (a green piece of his on their line was taken for one).
+
+**Left (not built, the main thread's to ask for):** the green tick of the hit in layer A too: 20 more patterns in the green pens of bank 2, as the cab has, and some 40 bytes more of page 0: for one picture in which four people stand at the crate as he hits it.
