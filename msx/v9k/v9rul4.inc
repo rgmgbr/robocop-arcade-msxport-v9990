@@ -22,7 +22,7 @@ RS14:      equ 6200h            ; the magnets
 ;@ FAR12 RS12 x_prs12 bm_first
 ;@ FAR14 RS14 x_mg_tick mg_boom
 
-R4_RUL:    equ 15               ; (msx/v9k/v9ram4.inc R4_FREE)
+R4_RUL:    equ 15               ; the segment (the others: msx/v9k/v9ram4.inc)
 ; page 1's own (msx/v9k/v9gate4.asm t4_img, in the RAM copy on map 4 alone)
 T4_AT:     equ 5B00h            ; past the gate's loops (g4_img), in the MSX2 edition's sprite budget's room
 T4_15:     equ T4_AT            ; page 0 on the rules' segment, the V9990's interrupt by way of T4_IQ (HL, A spent)

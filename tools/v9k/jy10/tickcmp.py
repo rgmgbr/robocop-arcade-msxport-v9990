@@ -41,6 +41,17 @@ NOT_RULES = [   # (first label or address, last label or address (or a length), 
     ("last_cmd", "last_cmd+14", "the V9958's last command"),
     ("H_BLK+58", "H_BLK+74", "SDO_SH: the state each object's cells show on the V9958"),
     ("PAL_RAM+569", "PAL_RAM+579", "the drum's box wanted on the V9958 (DFL_NX on)"),
+    # the flying drum's picture on the V9958 (msx/drumvdp.asm): its job starts once the V9958's ring has nothing to do, so with one tick a
+    # picture; round 4 has no such jobs any more. Nobody in round 4 waits for them: bm_tick (msx/boom.asm) steps alone in this edition, and
+    # b4_load (msx/boss4.asm), which asked for DF_ANY, never runs (B4Q_SET 4)
+    ("PAL_RAM+566", "PAL_RAM+567", "DFL_PIC, DFL_HOLD: the drum's picture and slots in the V9958's memory"),
+    ("H_BLK+126", "H_BLK+135", "DFD: the drum's box drawn on the V9958, its job's union"),
+    ("ED_PH+6", "ED_PH+6", "ed_job: the V9958's one job"),
+    ("DF_ANY", "DF_ANY", "the drum's picture on the V9958's pages"),
+    ("GN_ANY+2", "GN_ANY+11", "gc_x to gc_pg: a copy's box on the V9958 (msx/gren_ram.inc)"),
+    ("cmd_p", "cmd_p+14", "the V9958's page command"),
+    ("pmp_fd", "pmp_fd", "the pump ran a V9958 job's step"),
+    ("vm_tj", "vm_tj", "the V-blank of the last V9958 job's end"),
     ("an_tick", "an_hi", "the police car's light on the V9958"),
     ("X4_X1+4", "X4_X1+5", "the operand of the crowd loop's call that round 4 hooks (msx/v9k/v9gate4.asm t4_fr)"),
     ("sdi0b", "sdi0b+2", "x_sd_in's place that round 4 hooks (msx/v9k/v9gate4.asm t4_sd)"),
