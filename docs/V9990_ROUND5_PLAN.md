@@ -9,7 +9,7 @@ does after round 4 today (the record's name entry, then the front). What comes n
 
 Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k. The steps are named nf0, nf1, ... (section 4).
 
-**State** (2026-12-19, 11:30): the plan's first version. nf0 to nf3 start from it, side by side.
+**State** (2026-12-19, 12:15): nf0 to nf3 run side by side since 11:11. Section 3 is corrected by what they measured (marked nf0 to nf3).
 
 ## 1. What is known
 
@@ -27,7 +27,8 @@ Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/
 | 768-1023 | 256-767 |
 
 - **The six stair flights** ($0A, 160 x 144, 176 x 160 and 96 x 112 px) are sprites that the arcade draws over everybody: who climbs is seen through the
-  flight's mesh. The rail $15 (192 x 48) on the roof stands behind everybody.
+  flight's mesh. Only slabs, clamps and explosions can stand before a flight, by their slot (nf1). The rail $15 (192 x 48) on the roof stands behind everybody
+  (but a chainsaw man in an earlier slot: nf1).
 - **The round:** TIME 4:00, tune $33, the text "Narcotics factory is discovered. Uphold the law.", 117 spawn records. Its end: STAGE CLEAR, its texts,
   BONUS 40000.
 - **Seen on rounds 1, 2 and 4 already** (this edition draws them): the thugs $01 and $2B, the throwers $1D, the chainsaw thugs $09, the hostage pair
@@ -95,8 +96,11 @@ camera's y modulo 512.
 ### 3.3 The colours
 
 - Bank 0 for the walls, by scene: the floors, and the roof with its sky. Banks 1 to 3 are the crowd's as round 4 has them, so that its cells are shared byte for byte.
-- The flights, the slabs and the clamps are the arcade's palette 14; the cab is 1 and 11. Where they go (bank 0, or entries of banks 1 to 3) is nf3's fit.
-- The sky is in view from the moment the camera climbs to the top floor (world y under 368, x from 1,024 on). A change of scene must not be seen.
+- Only the flights wear the arcade's palette 14; the slab wears 11, the clamps and the bar 12, the ball and the chain 2, the rail 1, the cab 1 and 11 (nf3, nf1). So the slabs, the clamps and the bar are
+  plain sprites in round 4's banks, and the flights, the cab, the ball and the chain take bank 0. Three scenes: the floors, the top floor with its sky, the roof.
+- The cab's hit flash is a second set of its names shown through palette bank 2 (nf3).
+- The sky is in view from the moment the camera climbs to the top floor (its teal at camera y 363, always at camera x 1,024: nf1). A change of scene must not be seen.
+- On every floor the ground is the window's line 204, so his boots and the men's legs stand on POWER's own lines (196-203): the bar has five entries of bank 2 that nobody wears down there (nf3).
 
 ### 3.4 The memory
 
@@ -118,16 +122,17 @@ camera's y modulo 512.
 - A copy from B's half to A's has the write mask 00FFh, into B's FF00h (a fault that only a real machine shows).
 - The turbo R: round 4's segments, loaded with round 5's data at its set-up. The rules run from RAM from the start (jy10's way).
 
-### 3.5 The ROM (measured on test ROM 56)
+### 3.5 The ROM (as step nf0 found and made it)
 
-About 10 whole banks (the head 6, code 3 or 4) and some 40 KB of packed data. **They come from places that no closed round reads in play:**
+The blobs S2 to S7 are the rounds' spawn lists, not V9958 tiles: they stay. The room comes from what nobody plays in this edition yet and from places that were empty:
 
-- the six blobs of V9958 tile strips (S2 to S7, 6 banks), which this edition never shows (I: to be proven);
-- the maps 5, 6 and 7 (M5, M6, M7: 4 banks, 27 KB, 10 KB packed): packed, they go into the places below until their round comes;
-- **the last 2 KB of each of the 59 banks of effects** (64-122): only A000h-B7FFh of such a bank can be played, so 120,832 bytes stand empty. Packed streams can lie there in
-  pieces of 2 KB: the loader gathers them in RAM and unpacks from there.
+- **Ten whole banks:** 46, 48, 52, 213 and 223 to 227, and 159, whose first 64 bytes must stay 0 (the end of round 4's sound $0E is read there). Bank 254 is free too, but for the guard's tag at its end. They held the
+  MSX2 edition's code, grids and lists of maps 5 to 7, which are out of this build (`mkrom --later 5,6,7`) and come back from the tree with their rounds. Bank 47 stays: round 2 calls it.
+- **The last 2 KB of each of the 59 banks of effects** (64-122): packed streams lie there, and msx/v9k/v9tail.asm unpacks them straight from the ends (round 4's eleven streams: 1,042 ms, against 983 from whole banks).
+- The Makefile's lists V9R5BANKS, V9R5BANK0 and V9R5TAILS put round 5's files in.
+- Round 5 takes: four code banks (FAR41 to FAR44), the head 5, the tile maps 1, some 20 KB of streams in the tails. Round 4's streams of cells are shared.
 
-Rounds 1, 2, 3 and 4 keep their data, their code and their timing.
+Rounds 1, 2, 3 and 4 keep their data, their code and their timing (a build with a marker in those banks, rounds 1 to 4 played: none is mapped).
 
 ### 3.6 The code
 
