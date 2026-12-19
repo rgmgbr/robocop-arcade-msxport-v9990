@@ -172,7 +172,7 @@ def state(s, d):
     lst = []
     xs = s.st.get("xs")                                         # the explosions listed and then found without room (m7_xpl), front one first
     q = s.st.get("ex")
-    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] == 2 and xs[4 * k + 3]] if xs and q else []
+    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] > 1 and xs[4 * k + 3]] if xs and q else []
     shy = shots_off(s, d)
     for i, e in enumerate(s.obj):
         if e[0] in ("R1", "TIP", "L3", "L2", "END"):

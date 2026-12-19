@@ -108,8 +108,8 @@ m7_s9:  ld a,i                  ; LDIR with map 4's page 0 (segment 9) at 4000h
 M7_TMP:    equ 0C8E7h           ; (free RAM: C8E7h-C8FFh)
 M7_Q:      equ 0CB44h           ; (CB44h-CBCFh) the box's commands: 6 x (SX, SY, DX, DY, NX, NY, 0 cleared or 1 a copy), y in the sheet
 M7_CVT:    equ M7_Q+42          ; the covering cells' places on the window: 21 x (x, y)
-M7_XS:     equ M7_CVT+42        ; the explosions' places: 8 x (0 none, not judged yet, 1 shown, 2 no room: hidden; the picture; its first
-                                ;   entry, their count)
+M7_XS:     equ M7_CVT+42        ; the explosions' places: 8 x (0 none, not judged yet, 1 shown, 2 no room so far, 3 taken off; the picture;
+                                ;   its first entry, their count)
 M7_CB:     equ 0C8E8h           ; a command's 21 bytes: m7_clb's, the box's (m7_box lays what its six share), m7_row's
         if (M7_XS+4*EX4_N > 0CBD0h) | (M7_CB+21 > 0C900h)
         error "msx/v9k/v9boss4.asm: past the free RAM"
@@ -119,6 +119,8 @@ m7_uk:     equ M7_UM            ; the copy of layer A on the screen
 m7_ur:     equ M7_UM+1          ; layer A's vehicle: its crew's first entry
 m7_ua:     equ M7_UM+2          ; its arm's first one, their end
 m7_uc:     equ M7_UM+4          ; its claws'
+m7_xf:     equ M7_UM+6          ; (jy9, m7_xpl) the explosions in their first frame
+m7_xq:     equ M7_UM+7          ; which of them it goes through: 0 not shown before, 1 shown
 M7_CSN:    equ 255              ; m7_cs: the dying vehicle stands in layer B's fourth quarter
 M7_CPN:    equ 1408             ; its patterns: layer B's free ones from this one on (line 352), 32 a row
 m7_lnk: dw H4_L3, m7_lk3, H4_L1, m7_lk1, H4_RND, m7_lkr
@@ -1843,9 +1845,15 @@ m7x42:  ld a,c
         ld (iy+0),0             ; (another one in the place)
 m7x43:  ld (ix+0),0
         ld a,(iy+0)
-        cp 2
+        cp 3
         jr z,m7x49
-        ld a,(nsat)
+        cp 2                    ; (jy9) no room so far: asked again in its frames 3 to 5, which are a column narrower: it comes on late
+        jr nz,m7x44
+        ld a,c
+        sub 3
+        cp 3
+        jr nc,m7x49
+m7x44:  ld a,(nsat)
         ld (iy+2),a
         ld a,c                  ; M4_EXPL + (f - 1) x 6
         dec a
@@ -1898,32 +1906,73 @@ m7xb2:  inc hl
         ld e,a
         djnz m7xb1
         ret
-m7_xpl: ld a,(m7_xw)            ; the one at the back first
-        or a
+m7_xpl: ld a,(m7_xw)            ; (jy9) first those that the last picture did not show, then those that it did: these give way only to
+        or a                    ; what is no explosion; the one at the back first
         ret z
+        ld hl,M7_XS+1           ; C = how many stand there in their first frame
+        ld de,4
+        ld bc,EX4_N*256
+m7xp01: ld a,(hl)
+        dec a
+        jr nz,m7xp02
+        inc hl
+        inc hl
+        or (hl)
+        dec hl
+        dec hl
+        jr z,m7xp02
+        inc c
+m7xp02: add hl,de
+        djnz m7xp01
+        ld a,c
+        ld (m7_xf),a
+        xor a
+        call m7xp00
+        ld a,1
+m7xp00: ld (m7_xq),a
         ld ix,EX4
         ld iy,M7_XS
         ld b,EX4_N
 m7xp1:  push bc
         ld a,(iy+3)
         or a
-        jr z,m7xp9
+        jp z,m7xp9
+        ld hl,m7_xq
+        ld a,(iy+0)
+        dec a
+        ld a,1
+        jr z,m7xp11
+        dec a
+m7xp11: cp (hl)
+        jr nz,m7xp9
         ld l,(ix+EX4_Y)         ; the lines of its life: 47 over its place to 8 under it
         ld h,(ix+EX4_Y+1)
         ld de,-M7_CY-47
         add hl,de
-        ld bc,17*256+17         ; seen before: 16 on a line are too many only when passed
-        ld a,(iy+0)
-        or a
-        jr nz,m7xp3
-        ld c,15                 ; new: in its first picture it may grow by two columns, later by those under its place
+        ld de,m7_xl3            ; DE -> the most that may stand on every fourth one now: 16, less what it, and those that begin, will
+        or a                    ; grow by
+        jr nz,m7xp4             ; (shown before: too many only when past 16)
+        ld a,(iy+1)             ; its frame; A = how many others begin
+        cp 3
+        ld a,(m7_xf)
+        jr nc,m7xp13
+        ld de,m7_xl2
+        ld c,a
         ld a,(iy+1)
         dec a
-        jr z,m7xp2
-        ld c,17
-m7xp2:  ld b,15
-m7xp3:  ld e,56/4               ; B = the limit for its last two steps, C = for the others
-m7xp4:  ld a,h
+        ld a,c
+        jr nz,m7xp13
+        ld de,m7_xl1
+        dec a
+m7xp13: or a
+        jr z,m7xp4
+        ld de,m7_xl0
+m7xp4:  ld a,(de)
+        or a
+        jr z,m7xp5              ; (it fits)
+        inc de
+        ld c,a
+        ld a,h
         or a
         jr nz,m7xp6             ; (off the window)
         ld a,l
@@ -1931,24 +1980,27 @@ m7xp4:  ld a,h
         jr nc,m7xp6
         push hl
         ld h,LINECNT/256
-        ld a,(hl)
+        ld a,c
+        cp (hl)
         pop hl
-        cp c
-        jr nc,m7xp7
-m7xp6:  push de
-        ld de,4
-        add hl,de
-        pop de
-        ld a,e
-        cp 3
-        jr nz,m7xp5
-        ld c,b
-m7xp5:  dec e
-        jr nz,m7xp4
-        ld (iy+0),1
+        jr c,m7xp7
+m7xp6:  ld bc,4
+        add hl,bc
+        jr m7xp4
+m7xp5:  ld (iy+0),1
         jr m7xp9
-m7xp7:  ld (iy+0),2             ; no room: its entries hidden, off the lines' counts
-        ld b,(iy+3)
+m7xp7:  ld a,(iy+0)             ; no room: its entries hidden, off the lines' counts; 2: not seen yet, it may come on late; 3: it was
+        dec a                   ; shown: it stays away
+        ld a,2
+        jr nz,m7xp71
+        inc a
+m7xp71: ld (iy+0),a
+        ld a,(iy+1)
+        dec a
+        jr nz,m7xp72
+        ld hl,m7_xf
+        dec (hl)
+m7xp72: ld b,(iy+3)
         ld l,(iy+2)
         call m7_hid
 m7xp9:  ld de,EX4_L
@@ -1989,6 +2041,14 @@ m7xp82: inc e
         pop bc
         djnz m7xp8
         ret
+
+; an explosion's columns over its frames: 3 from 47 lines over its place to its own in frame 2, 2 and 1 in the others. What may stand at
+; most on every fourth line of its life, as it is first shown: 0 others begin with it and grow too; 1 it begins alone; 2 in its second
+; frame; 3 later, or shown before
+m7_xl0: db 10,10,14,14,14,14,14,14,14,14,12,12,14,16,0
+m7_xl1: db 13,13,15,15,15,15,15,15,15,15,14,14,15,16,0
+m7_xl2: db 16,16,16,16,16,16,16,16,16,16,16,16,14,15,0
+m7_xl3: db 16,16,16,16,16,16,16,16,16,16,16,16,16,16,0
 
 ; a line past 16 where the crews, the arms and the claws are: his shots on it give way (a shot goes on a cell or more a picture: one
 ; picture without it is not seen; the still vehicle's arm or claw, the table's last, would blink)
@@ -2892,7 +2952,7 @@ m7dt1:  inc hl
 m7dt_e:
 M7_LP:     equ M4_LE+17h        ; the loop there (m7_rw's 36 bytes and the 37 free ones after it: checked there),
 M7_LS:     equ M7_LP+23         ; then the pieces touched, a byte each
-        if (m7dt_e-m7dt != 23) | (M7_LS+39 > M7_UM) | (M7_UM+6 > 1C60h)
+        if (m7dt_e-m7dt != 23) | (M7_LS+39 > M7_UM) | (M7_UM+8 > 1C60h)
         error "msx/v9k/v9boss4.asm: the dying vehicle's pieces past 1C5Fh"
         endif
 m7_cvd: ld ix,G0
