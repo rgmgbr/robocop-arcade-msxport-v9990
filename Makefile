@@ -451,13 +451,15 @@ V9G3 := $(BUILD)/v9k/game3
 #   V9R5BANKS = FAR41=!msx/v9k/v9r5.asm V9H3=$(V9G3)/v9h.bin,0,5 V9H3K=$(V9G3)/v9h.bin,5,1
 #   (nf2) FAR41 the round's page 0, its loader and its flow, FAR42 the crane (nf6), FAR43 the crowd's gate, the hooks and the places in
 #   RAM (nf5), FAR44 the type bank
-V9R5BANKS ?= $(if $(filter 55,$(LAB)),,FAR41=!msx/v9k/v9map5.asm FAR42=!msx/v9k/v9boss5r.asm FAR43=!msx/v9k/v9gate5.asm FAR44=!msx/far44.asm)
+V9R5BANKS ?= $(if $(filter 55,$(LAB)),,FAR41=!msx/v9k/v9map5.asm FAR42=!msx/v9k/v9boss5r.asm FAR43=!msx/v9k/v9gate5.asm FAR44=!msx/far44.asm V9H3=$(V9G5)/v9h.bin)
 # - the same for what begins with 64 zero bytes (code: org FAR_AT, then ds 64, then its jump table): the only kind that the bank
 #   after round 4's sounds takes (their last one ends there, msx/sound.asm ps_refill)
-V9R5BANK0 ?=
+#   (nf2) round 5's tile maps
+V9R5BANK0 ?= $(if $(filter 55,$(LAB)),,V5M=$(V9G5)/v5m.bin)
 # - ZX0 streams for the set-up (tools/zx0.py pack), over the ends of the effects' banks: NAME=file, NAME_BANK and NAME_AT its first byte's
 #   place, unpacked by msx/v9k/v9tail.asm
-V9R5TAILS ?=
+#   (nf2) round 5's own cells, layer A's patterns, layer B's in two
+V9R5TAILS ?= $(if $(filter 55,$(LAB)),,V5CEL=$(V9G5)/cel5.zx0 V5FRO=$(V9G5)/fro0.zx0 V5BA0=$(V9G5)/bac0.zx0 V5BA1=$(V9G5)/bac1.zx0)
 V9R5ARGS = $(foreach b,$(V9R5BANKS),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS),--tail $(b))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
@@ -1115,16 +1117,16 @@ v9game: $(V9CAPSTAMP) $(if $(filter $(BUILD)/v9k/map1_%,$(V9MAP)),$(V9MAP)/v9win
 # tools/v9k/map4.mk), placed by tools/v9k/jy4/mkv9p4.py: the head (blob V9H4), V4A, V4B, the ends of six blobs' last
 # banks (V4TA-V4TF); its equates and tables for msx/v9k/v9map4.asm and the banks with it
 V9G4 := $(BUILD)/v9k/game4
-# (nf2) map 3, the narcotics factory (round 5): nf3's data (build/v9k/game3: tools/v9k/map3pic.mk) placed by tools/v9k/nf2/mkv9p5.py;
-# its code's banks are in V9R5BANKS (the rom rule's head)
+# (nf2) map 3, the narcotics factory (round 5): nf3's data ($(V9G3): tools/v9k/map3pic.mk) placed by tools/v9k/nf2/mkv9p5.py in $(V9G5);
+# its banks and streams are in V9R5BANKS, V9R5BANK0 and V9R5TAILS (the rom rule's head)
 V9G5 := $(BUILD)/v9k/game5
 v9inc: v9game v9game2 v9game4 v9bonus sfx
 	@mkdir -p $(BUILD)/rom
 	$(VPYTHON) -I tools/v9k/m2d/v9mt.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(V9G4)
 	$(VPYTHON) -I tools/v9k/jy4/mkv9p4.py $(V9G4)
 	cp $(V9G4)/v9p4.inc $(V9G4)/v9k4e.inc $(V9G4)/T4_*.inc $(V9G4)/jy3low.inc $(V9G4)/jy3hud.inc $(BUILD)/rom/
-	$(VPYTHON) -I tools/v9k/nf2/mkv9p5.py $(V9G4) $(BUILD)/v9k/game3 $(V9G5)
-	cp $(V9G5)/*.inc $(BUILD)/rom/
+	$(VPYTHON) -I tools/v9k/nf2/mkv9p5.py $(BUILD)/v9k/game $(V9G4) $(V9G3) $(V9G5)
+	cp $(V9G5)/v9p5.inc $(V9G5)/T5_*.inc $(BUILD)/rom/
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 	cp $(BUILD)/v9k/game/v9mt.inc $(BUILD)/v9k/game/v9mtd.inc $(BUILD)/v9k/game/v9mts.inc $(BUILD)/rom/

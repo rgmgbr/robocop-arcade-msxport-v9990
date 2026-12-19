@@ -216,6 +216,29 @@ m4_cam: ld hl,(cam_x)
         ld h,a
         ld (M2_NYREG),hl
         ld (M2_NYREG+2),hl
+        if V5_FLATE             ; the flight that the arcade makes two floors up, once the window comes near: from now on its columns
+        ld a,(m5_late)          ; have it (m4_col), and the ring takes them again
+        or a
+        ret nz
+        ld hl,(camyw)
+        ld de,-(N3_LATE_Y+36+1)
+        add hl,de
+        ret c
+        ld hl,(camxw)
+        ld de,-N3_LATE_X
+        add hl,de
+        ret nc
+        ld a,V5_FLATE-N3_LATE_C
+        ld (m5_late),a
+        ld hl,RING_F+((V9_FC_C0+2*N3_LATE_C)&63)
+        ld b,2*N3_LATE_CN
+m4c4:   ld (hl),0FFh
+        inc hl
+        djnz m4c4
+        if ((V9_FC_C0+2*N3_LATE_C)&63)+2*N3_LATE_CN > 64
+        error "msx/v9k/v9r5.asm: the late flight's columns cross the ring's end"
+        endif
+        endif
         ret
         if $ > X31_cell_send
         error "msx/v9k/v9r5.asm: piece 3 reaches cell_send"
@@ -282,7 +305,7 @@ m4r_t:  ld l,a                  ; A = a place in the head's table DE
 m4r_u:
         add hl,hl
         add hl,de
-        ld a,V9H4_BANK
+        ld a,V5_HEAD
         call map8
         ld a,(hl)
         inc hl
@@ -884,27 +907,46 @@ m4c3:   ld a,l                  ; HL = a scroll: E = its low 3 bits, D = its nex
 ; a column's names, from the tile maps (tools/v9k/nf3: 16 x 16 tiles of four names): cq_all's place past the queue's entry byte,
 ; the entry's data on the stack. Both layers: 96 columns of 32 tiles, a byte each, in the ring's own order (tile row r = name rows
 ; 2 r and 2 r + 1 = the world's y / 16 modulo 32); a tile's names: the left two, then the right two
-m4_col: if V5_DATA
-        ld a,(cqd)
+m4_col: ld a,(cqd)
         ld c,a                  ; C = the column, from its layer's first
         srl a
         ld l,a
-        ld h,0
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
-        add hl,hl
         ld a,(cqf)
         or a
         jr nz,m4co1
-        ld de,V5_FMAP_A
-        add hl,de
+        if V5_FLATE
+        ld a,(m5_late)          ; layer A's: the late flight's columns once it is there (m4_cam)
+        or a
+        jr z,m4co7
+        ld h,a
+        ld a,l
+        sub N3_LATE_C
+        cp N3_LATE_CN
+        jr nc,m4co7
+        ld a,l
+        add a,h
+        ld l,a
+        jr m4co5
+        endif
+m4co7:  ld a,l                  ; past its last flight the columns are empty, as the last one kept
+        cp V5_FCOL
+        jr c,m4co5
+        ld l,V5_FCOL-1
+m4co5:  ld de,V5_FMAP_A
+        call m4co6
         ld de,V5_FTIL_A
         ld a,V5_FMAP_B
         jr m4co4
-m4co1:  ld de,V5_BMAP_A
+m4co6:  ld h,0                  ; HL = DE + 32 x L
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
         add hl,de
+        ret
+m4co1:  ld de,V5_BMAP_A
+        call m4co6
         ld de,V5_BTIL_A
         ld a,V5_BMAP_B
 m4co4:  call map8               ; (cols_queue's IX kept)
@@ -948,15 +990,6 @@ m4co3:  ld bc,0
         pop bc
         djnz m4co2
         jp X31_cq_have
-        else                    ; (no pictures of the round yet: black)
-        pop de
-        ld b,128
-        xor a
-m4co1:  ld (de),a
-        inc de
-        djnz m4co1
-        jp X31_cq_have
-        endif
 
 m4_csend:                       ; cell_send ((tmpw) = a cell's id x 4 + flips, (dsth):DE its place) for the CPU's uploads
         ld hl,(tmpw)            ; of map 4's: an own cell (4096 on) comes from its segment, 16 bytes a turn

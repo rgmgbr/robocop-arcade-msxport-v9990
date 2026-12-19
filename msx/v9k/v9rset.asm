@@ -103,8 +103,8 @@ v9_mapset:
         ld c,a                  ; C = the map
         call mp_row             ; (jy2) HL -> its row (mp_banks, mp_bank4)
         jr mpr0
-mp_bank3: db V9H4_BANK, 0       ; (nf2, in its old room of 9 bytes: what follows keeps its place) map 3's banks, as mp_bank4: its head (map 4's
-        db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK, V9C6_BANK, V9C7_BANK  ; until its own pictures are in)
+mp_bank3: db V9H3_BANK, 0       ; (nf2, in its old room of 9 bytes: what follows keeps its place) map 3's banks, as mp_bank4: its head
+        db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK, V9C6_BANK, V9C7_BANK
 mpr0:   push hl                 ; its banks
         ld a,(v9_stmap)
         ld b,a                  ; B = the store's map

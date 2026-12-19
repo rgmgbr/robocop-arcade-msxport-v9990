@@ -10,8 +10,8 @@
 #              clamps     quiet: the first clamps met, two windows of their hold lost, then the struggle; the second pair the same way, a window won
 #                         and one lost
 #              idle       no key
-#              die_street, die_flight, die_clamps, die_crane    to the place (the third floor's clamps hold him), his energy 1, still till he dies;
-#                         150 ticks of the new life
+#              die_street, die_flight, die_clamps, die_crane    to the place (the third floor's clamps hold him), his energy 1, still till he dies
+#                         (nobody in 300 ticks: TIME runs out), then 150 ticks of the new life
 #   ::r5_fill  1 (default): his energy kept at its most on the way
 #   ::r5_after the seconds after the course's end (default 2)
 #   ::r5_dt    seconds after he starts to die that a frame is taken at (OUT/sNNN.NNN.*, for tools/v9k/bn2/shot.py; default none)
@@ -209,7 +209,7 @@ proc r5l_fight {t} {                            ;# the crane: the cab's window (
     set tx [expr {$cx - 16}]
     lassign [r5_line $tx [expr {$cy - 56}] 14 22 10] d keys
     if {$keys ne ""} { return [r5_shoot $t $keys] }
-    set want [expr {max($tx - 62, $s(cx) + 20)}]
+    set want [expr {$tx - 62 > $s(cx) + 20 ? $tx - 62 : $s(cx) + 20}]
     if {abs($s(x) - $want) > 6} { return [expr {$s(x) < $want ? "R" : "L"}] }
     expr {$s(aim) >= 4 ? "R" : "-"}
 }
@@ -245,6 +245,11 @@ proc r5l_die {t} {
     upvar #0 ::r5_v v
     set ::r5_keep 0
     if {$::r5_n == $::r5_legt && $s(st) != 6} { poke $::rg_label(r_energy) 1 }
+    if {$::r5_n == $::r5_legt + 300 && $s(st) != 6 && $v(died) eq ""} {    ;# nobody has hit him by now: TIME's death
+        poke $::rg_label(t_min) 0
+        poke $::rg_label(t_sec) 1
+        r5_put "Q $::r5_n TIME to 0:01"
+    }
     if {$s(st) == 6 && $v(died) eq ""} {
         set v(died) $::r5_n
         r5_put "Q $::r5_n dying $s(x) $s(y) lives [r5_b lives] t [format %.3f [machine_info time]]"

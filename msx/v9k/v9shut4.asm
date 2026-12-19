@@ -13,6 +13,8 @@
 ;   switch. The front fills its 64 rows, so the rows' first 32 names are kept meanwhile in layer B's half (lines 40-63).
 ; - D's black is pen 7 (pen 3 in the last scene, whose entry 7 is a tan): bank 0 has no entry that is black in every scene.
 ;   Both are within a step of black; the entry is black while the window moves (s4_kblk, s4_krst).
+; - (nf2) Round 5 (map 3, the narcotics factory) uses this bank too: D's places are the same there, C's and the kept names' are further down
+;   (its walls take the patterns up to line 159: m4_wc, m4_ws, msx/v9k/v9ram5.inc), its black pen is by the scene (n5_pens).
 ; - The compose reads each row's names at once and sends a command for each run of names that stand side by side in the patterns
 ;   too, from page 0's RAM (the R800 reads the cartridge slowly): the front is full here.
 
@@ -27,6 +29,7 @@
         include "v9ovf.inc"
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9rul4.inc"    ; (jy10) the rules' page
+        include "v9ram5.inc"    ; (nf2) map 3's places
         include "v9p4.inc"      ; map 4's data in the ROM, its values
 
 S4_D:      equ 224              ; D's first line (layer A's half)
@@ -593,12 +596,14 @@ s4_oln: push bc                 ; A = a window line: C's line into D's
         push de
         ld l,a
         ld h,0
-        ld de,S4_C
-        add hl,de
-        ld (S4_CB+2),hl
-        ld de,S4_D-S4_C
+        ld de,S4_D
         add hl,de
         ld (S4_CB+6),hl
+        ld de,(m4_wc)           ; (nf2: C by the map)
+        add hl,de
+        ld de,S4_C-S4_D
+        add hl,de
+        ld (S4_CB+2),hl
         ld a,40h                ; LMMM
         call s4_go
         pop de
@@ -822,7 +827,9 @@ s4w2_x: org s4w2_r+(s4w2_x-s4w2_s)
         endif
 
 ; --- layer A's view, composed
-s4_c:   ld hl,S4_C              ; into C, for the openings
+s4_c:   ld hl,(m4_wc)           ; into C, for the openings
+        ld de,S4_C
+        add hl,de
         ld a,2
         jr s4_comp
 s4_d:   ld hl,S4_D              ; into D, for the closings
@@ -1149,6 +1156,8 @@ s4cp1:  push bc
         sub 24
         ld b,128
 s4cp2:  add a,S4_SV
+        ld de,(m4_ws)           ; (nf2: the kept names by the map)
+        add a,e
         ld e,a
         ld d,0
         pop af
@@ -1368,7 +1377,27 @@ s4rp1:  ld a,17
         ld a,d
         out (V9_REG),a
         ret
-s4_pen: ld a,(X31_scn_cur)      ; the black pen: A = its entry, DE = its pixels
+s4_pen: ld a,(st_map)           ; the black pen: A = its entry, DE = its pixels
+        cp 3
+        jr nz,s4pn1
+        ld a,(X31_scn_cur)      ; (nf2) map 3's by its scene
+        add a,n5_pens&255
+        ld e,a
+        adc a,n5_pens/256
+        sub e
+        ld d,a
+        ld a,(de)
+        ld e,a
+        rlca
+        rlca
+        rlca
+        rlca
+        or e
+        ld d,a
+        ld a,e
+        ld e,d
+        ret
+s4pn1:  ld a,(X31_scn_cur)
         cp 3
         ld de,03333h
         ret z
@@ -1538,8 +1567,12 @@ s4pw4:  pop bc
         ret po
         ei
         ret
+        include "T5_pens.inc"   ; (nf2) n5_pens: map 3's black pen by the scene (tools/v9k/nf2/mkv9p5.py)
 s4_rdyc: db 4,24,11, 0,15,4     ; the texts' green and edge (msx/v9k/v9boot.asm vo_rdy)
 s4_zero: ds 48,0
+        if (S5_C < S5_SV+24) | (S5_C+212 > 416) | (S5_SV < S5_BPAT/4) | (S5_SV+24 > 255)
+        error "msx/v9k/v9shut4.asm: map 3's C or kept names off the free lines (docs/V9990_ROUND5_PLAN.md 3.4)"
+        endif
         if (S4_D < 224) | (S4_D+212 > 448) | (S4_C < S4_SV+24) | (S4_C+212 > 288) | (S4_SV < 40)
         error "msx/v9k/v9shut4.asm: C, D or the kept names off the free lines (docs: the store's map)"
         endif

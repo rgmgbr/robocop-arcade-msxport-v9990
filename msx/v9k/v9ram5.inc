@@ -17,3 +17,5 @@ S5_SV:     equ 160              ; here: layer B's half, lines 160-191
 S5_C:      equ 192              ; lines 192-415
 S5_BPAT:   equ 640              ; the most patterns of layer B (its half's first 160 lines)
 S5_APAT:   equ 896              ; of layer A
+; --- map 3's own variables in page 0 (msx/v9k/v9ram4.inc M4_VAR: 0 at a round's start, kept at a new life)
+m5_late:   equ M4_VAR+26        ; 0 until the flight that the arcade makes two floors up is there, then what m4_col adds to its columns

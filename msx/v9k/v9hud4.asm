@@ -15,6 +15,16 @@ r4_hud:                         ; (page 0's m4_scn, every picture) C = the pictu
         xor a
         ld (hud_ok),a
 h4w1:
+        if V9R5                 ; (nf2) the floors' stretch with the red bar while POWER is under 8: the same cells, another LOW run
+        ld a,c
+        or a
+        jr nz,h4w2
+        ld a,(r_energy)
+        cp 8
+        jr nc,h4w2
+        ld c,V5_HRED
+h4w2:
+        endif
         xor a                   ; the last picture's flips are shown: r4_cell's keep (sw_fl) is for its own picture only
         ld (sw_fl),a
         ld a,(M2_STCUR)
@@ -33,6 +43,12 @@ h4c1:   ld (M2_SWNEW),de
         push bc
         call h4_new
         pop bc
+        if V9R5                 ; (the red bar's stretch and back: the run alone)
+        ld a,b
+        or c
+        cp V5_HRED
+        jp z,h4ca
+        endif
         ld a,b                  ; the blocks built ahead count when built for this stretch in a stretch's pictures (not
         inc a                   ; at the round's start: pb_* then hold another round's or the power-on's bytes)
         jr z,h4c2

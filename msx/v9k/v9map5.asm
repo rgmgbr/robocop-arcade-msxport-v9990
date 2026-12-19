@@ -404,6 +404,14 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         ld (CMDB+6),hl
         ld hl,0
         ld (CMDB+4),hl
+        ld a,V5_NLOW4           ; the quick HUD's tables: this map's behind map 4's, no part 1
+        ld (m4_nb),a
+        ld a,V5_LOWP2
+        ld (m4_np2),a
+        ld hl,S5_C-64           ; the windows' places (msx/v9k/v9shut4.asm S4_C, S4_SV)
+        ld (m4_wc),hl
+        ld hl,S5_SV-40
+        ld (m4_ws),hl
         ld a,0FFh
         ld (M2_STCUR),a
         ld (m4_gt0),a

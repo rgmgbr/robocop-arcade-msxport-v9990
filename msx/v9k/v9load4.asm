@@ -54,14 +54,23 @@ ld_key:                         ; r0_stkey's, in a text's frames: FAR34's fl_key
 
 ld_main:                        ; --- the thread: the streams into their segments
         ld a,(ld_ei)            ; (the interrupts' state at the start: EI or NOP)
-        ld (ldz_ei),a
         ld (ldc_ei),a
         ld hl,ld_zt
         ld b,LD_ZN
+        if V9R5                 ; (nf2) round 5's lie over the ends of the effects' banks too (msx/v9k/v9tail.asm)
+        ld (ldt_ei),a
+        call ldt_tab
+        else
+        ld (ldz_ei),a
         call ldm1
+        endif
         ld hl,0                 ; --- the store's rows
 lds1:   push hl
+        if V9R5
+        ld a,V5_HEAD+P4_STK_B
+        else
         ld a,V9H4_BANK+P4_STK_B ; the row's keys' cells
+        endif
         call map8
         add hl,hl
         set 7,h
@@ -130,6 +139,19 @@ lds8:   otir
         pop hl
         ld de,16
         add hl,de
+        if V9R5                 ; (nf2) past the eight rows of layer B's rows 18-25 (the windows'; round 5's scenes lie in their keys' place)
+        ld a,l
+        cp P4_KB2&255
+        jr nz,lds9
+        ld a,h
+        cp P4_KB2/256
+        jr nz,lds9
+        ld hl,P4_KB1
+lds9:
+        if P4_KB2_N | (P4_KB2 & 15) | (P4_KB1 & 15)
+        error "msx/v9k/v9load4.asm: the store's empty rows"
+        endif
+        endif
         ld de,P4_NKEY
         or a
         sbc hl,de
@@ -147,6 +169,11 @@ ldm9:   call ldm9a
         jr ldm9
 ldm9a:  push af
         jp ldy1
+        if V9R5
+LDT_P1: equ R4_P1
+LDT_WIN: equ R4_WIN
+        include "v9tail.asm"
+        else
 ldm1:   push bc                 ; B streams from ld_zt's entry HL on
         ld a,(hl)
         inc hl
@@ -221,6 +248,7 @@ ldz_s:  ld a,0
 ldz_ei: nop
         pop af
         jp ldy
+        endif
 
 ldc:                            ; DE = a key's cell (id x 4 + flips: bit 1 x, bit 0 y), C = its place in the row: its 16
         ld a,d                  ; lines into the row's
@@ -372,7 +400,7 @@ ldc_sx: ld bc,0
         ret
 
         if V9R5
-        include "T5_ld_zt.inc"  ; (nf2) round 5's: ld_zt, LD_ZN, LD_ZA 0, ld_segs (tools/v9k/nf2/mkv9p5.py)
+        include "T5_ld_zt.inc"  ; (nf2) round 5's: ld_zt, LD_ZN, ld_segs (tools/v9k/nf2/mkv9p5.py)
         else
 ld_zt:  db R4_CSEG0, V4_CEL0_B  ; the streams: segment, bank, address
         dw V4_CEL0_A
