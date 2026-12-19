@@ -1,7 +1,7 @@
 """Step jy8 (2026-12-18): the junk yard's street checked whole. What its mends and its checkers stand on.
 
-- a new life on map 4: the window opens on him standing (msx/v9k/v9map4.asm r4_lcl gives him the pose of his first tick: what
-  msx/robocop.asm's standing tick leaves) and always there (msx/v9k/v9r4.asm m4_robo leaves the blink out of the window's picture);
+- a new life on map 4: the window opens on him standing (the pose of his first tick: msx/far19.asm sdl_st, for every map since step
+  JYSTAND) and always there (msx/v9k/v9r4.asm m4_robo leaves the blink out of the window's picture);
 - an end asked while the death's closing runs (F5) is map 4's own, not map 1's (msx/v9k/v9shut4.asm sh_pic);
 - the crowd gate lets nobody in where his feet's own line is solid (msx/v9k/v9gate4.asm g4_way: the wall behind the lift);
 - the bottom HUD band's colours: each in force before the first line that shows it, though the band's interrupt came a line late
@@ -39,21 +39,10 @@ def code(path, label, end):
 
 class NewLife(unittest.TestCase):
     def test_he_stands_when_the_window_opens(self):
-        c = code("msx/v9k/v9map4.asm", "r4_lcl", r"jp fr_ground")
-        shut = c.index("call fx_far")                                   # the closing first: its picture is the death's last one
-        had, a = {}, None
-        for ins in c[shut + 1:]:
-            if ins == "xor a":
-                a = 0
-            elif m := re.fullmatch(r"ld a,(\d+)", ins):
-                a = int(m[1])
-            elif m := re.fullmatch(r"ld \((\w+)\),a", ins):
-                had[m[1]] = a
-        self.assertEqual(had, {"r_walk": 0, "r_walk2": 0, "r_f236": 0, "r_aim": 2, "r_dir": 8})
-        # sd_life gives him the same aim and direction after it, and a standing tick (no key) ends by the same routine
-        s = code("msx/cold_far.asm", "sd_life", r"^\s+ret$")
-        self.assertEqual(s[s.index("ld (r_aim),a") - 1:s.index("ld (r_dir),a") + 1], ["ld a,2", "ld (r_aim),a", "ld a,8", "ld (r_dir),a"])
-        self.assertIn("call fr_ground", code("msx/robocop.asm", "sg_c", r"^\s+jp r_jumpcheck"))
+        # his pose: msx/far19.asm sdl_st, for every map (tests/test_jystand.py), at sd_life's end; map 4's closing comes before it
+        self.assertEqual(code("msx/v9k/v9map4.asm", "r4_lcl", r"jp fx_far"), ["ld a,FAR37_BANK", "ld hl,FAR_AT+3", "jp fx_far"])
+        s = code("msx/cold_far.asm", "sd_life", r"jp sdl_st")
+        self.assertLess(s.index("call fx_far"), s.index("jp sdl_st"))
 
     def test_he_is_in_the_window_s_picture(self):
         c = code("msx/v9k/v9r4.asm", "m4_robo", r"^m4r0:")

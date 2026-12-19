@@ -500,16 +500,7 @@ r4t_g:  push de
         jp T4_15
 r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 4) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
-        call fx_far
-        xor a                   ; (jy8) then he stands: the arcade's new life has run its first tick when its window opens (MAME
-        ld (r_walk),a           ; j4d1), and ours opened on him still kneeling as he died. The pose his first tick gives him,
-        ld (r_walk2),a          ; the walk's step 0 (player_vars $3A74); his gun stays in his hand, with no draw again (the
-        ld (r_f236),a           ; user's answer 5 of 2026-11-13, docs/FULL_PORT_PLAN.md 5)
-        ld a,2
-        ld (r_aim),a
-        ld a,8
-        ld (r_dir),a
-        jp fr_ground
+        jp fx_far
 
 r4_scon:                        ; (msx/far12.asm's state 2, with the jingle $3B) STAGE CLEAR on: FAR34's sc_hud asks clr_ev 4
         ld a,4                  ; (map 1's and 2's events sent before it: the arrest keeps its own time)
