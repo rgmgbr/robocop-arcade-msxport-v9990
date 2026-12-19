@@ -5,7 +5,7 @@ tick by tick: his place and state, the camera, every enemy's type, place, frame 
 Usage: r5cmp5.py LOG RUN [--from A] [--to B] [--show N] [--ep] [--loss] [--types 1,2,..] [--expl] [--score] [--sounds]
 (none)   by type: the object-ticks in MAME, how many the port has at the same place, frame and energy, the differences
 --ep     by enemy: the runs of ticks in which it is missing, extra, or its place, frame, energy or facing differs
---loss   the hits on him by tick (MAME's: his flash's count $FFB25C set to 8, raw.txt; nf1's pilots refill his energy, so its trace does not show them)
+--loss   the hits on him by tick (MAME's: his flash's count $FFB25C set, 8 or 2 for a lost window of the clamps, raw.txt; nf1's pilots refill his energy, so its trace does not show them)
 --expl   the explosions: the tick and the place of each in both
 --score  the points' gains by tick, their number and their sum in both
 --sounds the sound commands (MAME's sound.txt, the port's "S" lines), each with how many are within two ticks in both
@@ -79,13 +79,15 @@ def episodes(lg, tr, ks, show, types):
 
 
 def losses(lg, run, a, b, show):
-    M = set()
+    M, was = set(), 0
     for ln in (Path(os.environ["JY_RUNS"]) / run / "raw.txt").read_text().splitlines():
         f = ln.split("|")
         if len(f) > 1 and a <= int(f[0].split()[1]) <= b:
             r = bytes.fromhex(f[1].replace("R", "").strip())                     # ($FFB234 on)
-            if len(r) > 0x28 and r[0x28] == 8:
-                M.add(int(f[0].split()[1]))
+            if len(r) > 0x28:
+                if r[0x28] == 8 or r[0x28] > was:
+                    M.add(int(f[0].split()[1]))
+                was = r[0x28]
     P = {n for n in lg.I if a <= n <= b}
     left, lost, near = sorted(P - M), [], 0
     for n in sorted(M - P):
