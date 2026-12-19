@@ -16,6 +16,9 @@ C = ("n edph cqt age on x vx st hp fl bon ang spd r bx by opon optype opx opy op
      "cool bcool a2a b2a nex nproj score").split()
 
 
+SAME = {"52": "10", "60": "07"}                                  # (the port's own numbers of his shot and of the operator's: msx/sound.asm)
+
+
 def port(log):
     ls, snd = {}, collections.defaultdict(list)
     for ln in open(log):
@@ -26,7 +29,7 @@ def port(log):
             d = {k: (v if k == "score" else int(v)) for k, v in zip(C, p[1:])}
             ls[d["n"]] = d
         elif p[0] == "S" and len(p) >= 3:       # (a sound of tick n: the state after it is line n + 1's)
-            snd[int(p[1]) + 1].append(p[2])
+            snd[int(p[1]) + 1].append(SAME.get(p[2], p[2]))
     return ls, snd
 
 

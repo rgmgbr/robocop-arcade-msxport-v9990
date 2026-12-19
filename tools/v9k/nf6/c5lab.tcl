@@ -8,6 +8,7 @@
 #   roof LEGS  the same jump, then the pilot's legs in ::c5_legs (r5l_fight: he shoots the cab; r5l_stand N; r5l_die ...)
 #   sync       the whole round by MAME's keys (nf5's mode, as tools/v9k/nf5/r5p5.tcl has it), his place put to MAME's up to the crane
 # ::c5_off     MAME's tick for the port's tick n is n + T0 + ::c5_off, n counted from the crane's making (default 0)
+# ::c5_keep    1: his energy filled up behind each "C" line, so that the line shows a tick's loss (::r5_fill 0 with it; default 0)
 # ::c5_rec     the records the jump leaves to the spawner from this one on (default 117: nobody comes)
 # ::c5_jx      where the jump puts him (default 1640: past the drums of x 1554-1590)
 # ::c5_x       his x at the crane's making (default 1675, every run's of nf1)
@@ -16,7 +17,7 @@
 #    2a 2b nex nproj score"
 #   "S n code"  the sounds (the pilot's)
 foreach {v d} {c5_off 0 c5_rec 117 c5_jx 1640 c5_x 1675 c5_legs {r5l_fight} c5_pre {}} { if {![info exists ::$v]} { set ::$v $d } }
-foreach {v d} {r5_objs 0} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {r5_objs 0 c5_keep 0} { if {![info exists ::$v]} { set ::$v $d } }
 source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
 set ::c5_n0 -1
 proc r5l_jump {t} {                             ;# on the roof at once, by a death of no life lost
@@ -101,6 +102,7 @@ proc r5_lineout {n k} {
         [peek $a] [peek [expr {$a + $::r5_o(type)}]] [r5_w [expr {$a + $::r5_o(x)}]] [r5_w [expr {$a + $::r5_o(y)}]] [peek [expr {$a + $::r5_o(act)}]] [peek [expr {$a + $::r5_o(frame)}]] \
         [peek [expr {$a + $::r5_o(dead)}]] $s(x) $s(y) $s(st) $s(aim) [r5_b r_energy] [r5_b b_hp] [r5_b b_on] [r5_w [expr {$v + 17}]] [r5_b r_knock] [r5_wl r_kfrom] \
         [peek [expr {$v + 15}]] [peek [expr {$v + 16}]] [peek [expr {$v + 36}]] [peek [expr {$v + 37}]] $nex $np [r5_b score] [r5_b score 1] [r5_b score 2] [r5_b score 3]]
+    if {$::c5_keep} { poke $::rg_label(r_energy) [r5_b r_emax] }     ;# (as MAME's pilot filled it: after a tick's loss was seen)
 }
 proc c5_sth {} {                                ;# (::c5_dbg 1) every test of a shot at the crane: the box, the shot, its result by the next line's state
     if {![info exists ::r5_f] || [r5_b ED_PH] < 2} return
@@ -108,4 +110,18 @@ proc c5_sth {} {                                ;# (::c5_dbg 1) every test of a 
     set b $::rg_label(bx_b)
     r5_put "V $::r5_n [peek $ix] [r5_w [expr {$ix + 2}]] [r5_w [expr {$ix + 5}]] box [r5_w $b] [r5_w [expr {$b + 2}]] [peek [expr {$b + 4}]] [peek [expr {$b + 5}]]"
 }
-if {[info exists ::c5_dbg] && $::c5_dbg} { debug set_bp $::rg_label(sth1) {} c5_sth }
+proc c5_fist {} {                               ;# (::c5_dbg 1) the fist at the cab: his flags, his state, the two boxes, their touch (B)
+    if {![info exists ::r5_f] || [r5_b ED_PH] < 2} return
+    set a $::rg_label(bx_a)
+    set b $::rg_label(bx_b)
+    r5_put [format "F %d f236 %02x st %d close %d new %02x b %d his %d %d %d %d cab %d %d %d %d" $::r5_n [r5_b r_f236] [r5_b r_state] [r5_b close_any] [r5_b joy_new] [reg b] \
+        [r5_w $a] [r5_w [expr {$a + 2}]] [peek [expr {$a + 4}]] [peek [expr {$a + 5}]] [r5_w $b] [r5_w [expr {$b + 2}]] [peek [expr {$b + 4}]] [peek [expr {$b + 5}]]]
+}
+if {[info exists ::c5_dbg] && $::c5_dbg} {
+    debug set_bp $::rg_label(sth1) {} c5_sth
+    set c5_lf [open $::bn_n.far25.labels]       ;# (the crane's own bank: 62017 = F241h holds the bank at A000h)
+    foreach {- n a} [regexp -all -inline -line {^(cnh[34]):\s+equ \$([0-9a-f]+)} [read $c5_lf]] {
+        debug set_bp 0x$a "\[peek 62017\] == $::rg_label(FAR25_BANK)" c5_fist
+    }
+    close $c5_lf
+}
