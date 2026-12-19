@@ -103,9 +103,10 @@ class Gate(unittest.TestCase):
 
     @unittest.skipUnless(built(), "no build tree")
     def test_map_4s_places_in_the_ram_copies(self):
-        """r4_ram's places in RAM2, RAM3 and the overlay: an instruction of three bytes in the ROM, and another that map 4 puts"""
+        """r4_ram's places in RAM2, RAM3 and the overlay: an instruction of three bytes in the ROM, and another that map 4 puts
+        (or a ld (nn),rr of four, where map 4 puts a jp: nothing comes back to the byte behind it; jy10's T4_SD)"""
         n = built()
-        l36 = names(ROM / f"{n}.far36.labels")
+        lab, l36 = names(ROM / f"{n}.labels"), names(ROM / f"{n}.far36.labels")
         far, two, ov = ((ROM / f"{n}.{x}.bin").read_bytes() for x in ("far36", "ram2", "ramx"))
         at, end = l36["r4_tab"] - 0xA000, l36["r4_tabe"] - 0xA000
         self.assertEqual((end - at) % 5, 0)
@@ -113,7 +114,10 @@ class Gate(unittest.TestCase):
             place, new = struct.unpack_from("<H3s", far, i)
             own = two[place - 0xD680:][:3] if 0xD680 <= place < 0xE000 else two[0x980 + place - 0xEA00:][:3] if 0xEA00 <= place < 0xF200 \
                 else ov[place - 0xC300:][:3]
-            self.assertIn(own[0], THREE, hex(place))
+            if own[0] == 0xED and own[1] in (0x43, 0x53, 0x63, 0x73):
+                self.assertEqual((new[0], place), (0xC3, lab["X4_SDI"]), hex(place))
+            else:
+                self.assertIn(own[0], THREE, hex(place))
             self.assertIn(new[0], THREE, hex(place))
             if own[0] == 0x3E:                                  # (ld a,n: the third byte is the next instruction's)
                 self.assertEqual((own[0], own[2]), (new[0], new[2]), hex(place))

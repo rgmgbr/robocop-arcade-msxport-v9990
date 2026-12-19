@@ -49,7 +49,9 @@ class Sources(unittest.TestCase):
             self.assertRegex(ram, rf"(?m)^{n}:\s+equ AR_BOX\+{k}\b")
 
     def test_the_cadence_of_the_fight(self):
-        self.assertIn("CAD ?= 4,8,4,3,$(if $(filter 1,$(V9K_ROM)),4,2)\n", (ROOT / "Makefile").read_text())
+        """up to 2 ticks a picture (jy7 had 4: with that day's costs 2 made the fight slower than the arcade's; since jy10's cuts the
+        fight runs 29.9 ticks a second with 2, and shows more pictures), map 4's street the same (msx/far2.asm x_cad_set)"""
+        self.assertIn("CAD ?= 4,8,4,3,2\n", (ROOT / "Makefile").read_text())
 
     def test_the_registers_in_whole_runs(self):
         """Every select of a V9990 register in the interrupt's code, and in what may be interrupted by a band's, is inside a DI."""
