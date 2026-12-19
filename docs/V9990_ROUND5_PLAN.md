@@ -95,8 +95,9 @@ camera's y modulo 512.
 ### 3.3 The colours
 
 - Bank 0 for the walls, by scene: the floors, and the roof with its sky. Banks 1 to 3 are the crowd's as round 4 has them, so that its cells are shared byte for byte.
-- The flights, the slabs and the clamps are the arcade's palette 14; the cab is 1 and 11. Where they go (bank 0, or entries of banks 1 to 3) is nf3's fit.
-- The sky is in view from the moment the camera climbs to the top floor (world y under 368, x from 1,024 on). A change of scene must not be seen.
+- The flights are the arcade's palette 14, the slabs 11, the clamps and the bar 12, the ball and its chain 2, the rail 1, the cab 1 and 11 (V, NF3: the captures' sprite lists; the plan first had the slabs and the clamps in 14).
+  The walls, the flights, the cab and the ball are in bank 0, by three scenes (section NF3 of docs/V9990_PLAN.md); the rest wears banks 1 to 3.
+- The sky is in view from the moment the camera climbs to the top floor (world y under 368, x from 1,024 on): from the arcade's camera y 363 up, on flight 6. A change of scene must not be seen; the cut is at 420.
 
 ### 3.4 The memory
 
