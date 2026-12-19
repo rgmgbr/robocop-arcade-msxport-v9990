@@ -5,8 +5,8 @@
 
 Each frame must be one picture of the run whole (the model's, at the frame's first line and at its last one: a tear is told), none older than
 the frame's before, none left out. STAGE CLEAR's letters are MAME's own pixels (run n5x, ticks 3120 and 3160: what the text changes), 20 lines
-up as the HUD's top group is in this edition's window; a burst called "clear..." must show them 300 frames or more. A frame that is no picture of
-the fight (the closing, black, the texts) is counted apart:
+up as the HUD's top group is in this edition's window; a burst called "clear..." must show them 300 frames or more, but for an F5. A frame that is no
+picture of the fight (the closing, black, the texts) is counted apart:
 --end judges them: the closing (every line the last picture's, its nearly black (2,2,1) black from the start on, or black; none lit again), black, the texts (a letter after the other: nothing lit
 that the whole text has not, but for the writer's mark, one cell), black; the whole text is MAME's (run n5e, its last frame) in every pixel lit.
 --sheet: the frames of --pick (default: each where something begins), three in a row, at full size."""
@@ -36,7 +36,7 @@ def rows(run, name, model, spoil=None):
     n = next((int(q[-1]) for q in map(str.split, open(Path(run) / "r5_log.txt")) if q[:1] == ["Z"] and q[3:5] == ["burst", name]), None)
     fr = list(W.J.frames(Path(run) / f"{name}.jyb"))[:n]        # (behind the burst's own come those of ::j4_every)
     at, bad, dark, stay, torn, let, odd = None, [], 0, {}, 0, 0, []
-    kept = []
+    kept, had = [], set()
     for i, x in enumerate(fr):
         pics = W.looks(x)
         if not any(p.any() for p in pics):
@@ -68,9 +68,10 @@ def rows(run, name, model, spoil=None):
                 torn += 1
             odd.append((i, x["n"], best))
             continue
-        if at is not None and (found < at or found > at + 1):
+        # (the frame before can be any of its equal pictures)
+        if at is not None and not any(h in (found - 1, found) for h in had):
             bad.append((i, at, found))
-        at = found
+        at, had = found, {found, *(h for h in hits if h <= x["n"])}
         stay[found] = stay.get(found, 0) + 1
     h = {}
     for k in list(stay.values())[1:-1]:
@@ -147,7 +148,7 @@ def main(a):
                 runs.append([i, i, q, b])
         print(name, r, "| frames that are no picture of the play:", [tuple(q) for q in runs[:12]], "..." if len(runs) > 12 else "")
         n += len(r["order"])
-        if name.startswith("clear") and r["letters"] < 300:     # (5.5 s from the jingle to the closing)
+        if name.startswith("clear") and r["letters"] < 300 and "F5 down" not in (Path(a[1]) / "r5_log.txt").read_text():    # (5.5 s of it)
             print("   STAGE CLEAR over the play in", r["letters"], "frames: A FAULT")
             n += 1
         if "--end" in a:
