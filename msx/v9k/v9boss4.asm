@@ -25,6 +25,7 @@
 ; --- the rules' bytes (msx/boss4.asm)
 B4Q_TURN:  equ ED_PH+18         ; the turn: 1 the right one, 2 the left one
 GON:       equ 0                ; a group: 1 alive, 2 dying, 3 gone
+GXF:       equ 1
 GX:        equ 2
 GTRK:      equ 12
 GFL:       equ 21
@@ -32,6 +33,7 @@ AON:       equ 27
 AY:        equ 29
 C0:        equ 34
 CL_LEN:    equ 7
+CXF:       equ 1
 CDX:       equ 2
 G0:        equ tc_slot+64
 G1:        equ G0+48
@@ -808,8 +810,7 @@ m7_cld: push ix                 ; IY = a claw's offset in the group IX: A = its 
         bit 0,(iy+0)
         ld a,080h
         ret z                   ; (NC)
-        ld l,(iy+CDX)
-        ld h,(iy+CDX+1)
+        call m7_cdx
         ld bc,48                ; the arm's x: x - 48 (the right one), x + 48
         bit 0,e
         jr z,m7cd1
@@ -2563,8 +2564,7 @@ m7_clw: push de
         bit 0,(iy+0)
         jr z,m7cw9
         call m7_clf
-        ld l,(iy+CDX)
-        ld h,(iy+CDX+1)
+        call m7_cdx
         ld e,(ix+GX)
         ld d,(ix+GX+1)
         add hl,de
@@ -2584,9 +2584,15 @@ m7_grc: call m7_flg             ; (jy9) its arm's or a claw's object: in green t
         dec a
         jp nz,M4_OBJ
         jp M4_OBJG
-m7_clf: ld l,(iy+CDX)           ; claw IY (E the facing, D which): BC = its object: M4_CLAWF where m4_clawf holds its place from the
-        ld h,(iy+CDX+1)         ; arm's x (one column of sprites), else M4_CLAW; plus 2 x the facing + which
-        ld bc,48
+m7_cdx: ld l,(iy+CDX)           ; (jy9) HL = claw IY's place from its vehicle's x (IX), with what the two fractions carry: the arcade's
+        ld h,(iy+CDX+1)         ; claws have an x of their own in 16.16 (2035.5 - 33.5: 2002, not 2035 - 34); A spent
+        ld a,(ix+GXF)
+        add a,(iy+CXF)
+        ret nc
+        inc hl
+        ret
+m7_clf: call m7_cdx             ; claw IY (E the facing, D which): BC = its object: M4_CLAWF where m4_clawf holds its place from the
+        ld bc,48                ; arm's x (one column of sprites), else M4_CLAW; plus 2 x the facing + which
         bit 0,e
         jr z,m7cw1
         ld bc,-48

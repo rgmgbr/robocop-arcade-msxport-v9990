@@ -347,7 +347,7 @@ bi_grp:                         ; IX -> a group, HL = its x, D, E = its claws' x
         ld (ix+GX+1),h
         ld (ix+GRH),1
         ld (ix+GHP),B4_HP
-        ld (ix+GTRK),1
+        ld (ix+GTRK),2          ; (jy9: 1 before) the arcade's +$12 starts at 0: its first turn, the next tick, makes it 1
         ld (ix+AON),1
         ld (ix+AY),(B4_Y-64)&255
         ld (ix+AY+1),(B4_Y-64)/256
@@ -1145,7 +1145,9 @@ clb1:
         ld h,(ix+GX+1)
         ld c,(iy+CDX)
         ld b,(iy+CDX+1)
-        add hl,bc
+        ld a,(ix+GXF)           ; (jy9) with the half pixels' carry (msx/v9k/v9boss4.asm m7_cdx)
+        add a,(iy+CXF)
+        adc hl,bc
         call ex_spawn
         ld a,025h
         call sfx
@@ -1504,7 +1506,13 @@ sh_claw:                        ; IY -> a claw's offset in the group, HL = its b
         ld h,(ix+GX+1)
         ld e,(iy+CDX)
         ld d,(iy+CDX+1)
+        if V9K                  ; (jy9) with the half pixels' carry, as the arcade's claws' own x (msx/v9k/v9boss4.asm m7_cdx)
+        ld a,(ix+GXF)
+        add a,(iy+CXF)
+        adc hl,de
+        else
         add hl,de
+        endif
         ld (b4_ax),hl
         ld l,(ix+AY)
         ld h,(ix+AY+1)

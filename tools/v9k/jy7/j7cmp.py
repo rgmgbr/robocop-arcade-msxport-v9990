@@ -151,6 +151,7 @@ def state(s, d):
             if q[b] & 1:
                 dx = q[b + 2] + 256 * q[b + 3]
                 dx -= 65536 if dx > 32767 else 0
+                dx += 1 if q[1] + q[b + 1] > 255 else 0          # the two fractions' carry (jy9: the arcade's claws have an x of their own)
                 claw[f].append([o["M4_CLAW"] + 2 * f + k, x + dx, ay + 16, 0])
     fd = s.st.get("m7_fd")
     if fd:                                                      # a flash with no room for its sprites is not shown (m7_fld)
