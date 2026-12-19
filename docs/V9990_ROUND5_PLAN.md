@@ -82,7 +82,9 @@ Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/
 - **Everybody the arcade draws before the flights is a sprite behind layer A** (bit 5 of its attributes, as in round 4's arena); the HUD and whatever the arcade draws after the
   flights stand in front. So a flight costs no sprite, and no line over 16 comes from it.
 - **On the roof layer A is free** (the last flight ends at about x 1,215, I; the camera stands at 1,536): **the cab of the crane is layer A there,** moved by A's scroll, as map 2's van. Its
-  hit flash is another palette bank or other names. The ball, the chain and the operator are sprites.
+  hit flash is another palette bank or other names. The ball, the chain and the operator are sprites, each before or behind layer A as the arcade draws it.
+- **The windows are round 4's** (msx/v9k/v9shut4.asm): layer A shows D, its own view as a bitmap, whose lines go black or come back over layer B. Here that view is the flights or nothing, so the
+  black lines cover the walls and everybody behind layer A by themselves. Only what stands in front of A (the HUD, the texts, what the arcade draws after the flights) needs the masked cells.
 
 ### 3.2 The vertical ring
 
@@ -98,7 +100,22 @@ camera's y modulo 512.
 
 ### 3.4 The memory
 
-- The V9990: the walls need few patterns, so layer B's half holds more of the store than in round 4. Every key in VRAM, as there.
+- The V9990, in rows of 16 lines (64 patterns, or 16 cells). The store has 2,832 places, every key in VRAM as in round 4. If nf3's counts ask for other borders, it says so.
+
+| Half | Rows | What |
+|---|---|---|
+| A | 0-13 | the flights' patterns and the cab's, up to 896 |
+| A | 14-27 | the windows' D |
+| A | 28-95, 112-126 | store, 1,328 places: the busiest keys |
+| A | 96-111 | the sprites' 256 slots |
+| A | 127 | the sprite table |
+| B | 0-9 | the walls' and the rail's patterns, up to 640 |
+| B | 10-11 | the names that the windows keep |
+| B | 12-25 | the windows' C |
+| B | 26-119 | store, 1,504 places |
+| B | 120-127 | the name tables |
+
+- A copy from B's half to A's has the write mask 00FFh, into B's FF00h (a fault that only a real machine shows).
 - The turbo R: round 4's segments, loaded with round 5's data at its set-up. The rules run from RAM from the start (jy10's way).
 
 ### 3.5 The ROM (measured on test ROM 56)
