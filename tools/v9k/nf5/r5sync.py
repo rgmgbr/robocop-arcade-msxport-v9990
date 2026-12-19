@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """r5sync.py (nf5, 2026-12-19): a MAME run of round 5 (step nf1's, $JY_RUNS) as a table for tools/v9k/nf5/r5p5.tcl's mode "sync": its
-keys by tick, RoboCop's place and state, the camera, his energy, his weapon. The form is tools/v9k/jy5/r4sync.py's; map 3's types draw
+keys by tick, RoboCop's place and state, the camera, his energy, his weapon and its shots. The form is tools/v9k/jy5/r4sync.py's; map 3's types draw
 no random number either (msx/ asks the arcade's $FF8008 for map 5's $27 alone), so that the same keys from the round's first tick give
 the same round.
 
@@ -20,7 +20,7 @@ def main(a):
     n = max(tr)
     f = open(a[2], "w")
     for name, key, dflt in (("k", "k", "-"), ("x", "x", 0), ("y", "y", 0), ("st", "st", 0), ("cx", "cx", 0), ("cy", "cy", 0),
-                            ("en", "en", 40), ("wp", "wp", 0)):
+                            ("en", "en", 40), ("wp", "wp", 0), ("am", "ammo", 80)):
         last, v = dflt, []
         for t in range(n + 1):
             last = tr[t][key] if t in tr else last
