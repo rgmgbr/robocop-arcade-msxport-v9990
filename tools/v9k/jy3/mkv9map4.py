@@ -413,7 +413,7 @@ def write_objects(bk, at_of, sets, gcov, vcov, L, ar, gm, gm_rep, pcol, pa, one,
          "; A number is an ENTAB number (page 0's ent_rec: HL); a record's pieces hang from the object's place (x, y) of the logic",
          "; (the arcade's), or from the place the equate beside it says."]
     what = {"SOL": "the solids by type (0-15)", "HELP": "the HELP bubble: the hostage's x, y", "MARK": "the ITEM marker by step (0-4)",
-            "HELD": "RoboCop held by a claw: + 2 x stage (0-2) + 1 when the torso is a line lower",
+            "HELD": "RoboCop held by a claw: + 2 x stage (0-2) + 1 when the torso is a line lower; + 6 + stage: caught crouching",
             "ROBO3": "RoboCop with weapon 3 under the gun torsos: + ((legs - 0Ah) x 5 + torso 0-4) x 2 + left; his other torsos are V9_ROBO's",
             "BLAST": "the rifle's blast in front of him: + torso 0-4; from (x, y + m4_lift by his legs)",
             "SPARK": "a hit's spark with the bullet's flips: + 1 mirrored in x (the enemies' directions 5-8) + 2 in y (his shots down)",

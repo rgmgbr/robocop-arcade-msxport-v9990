@@ -61,6 +61,12 @@ def tune_ticks(ev, cmds):
         opl = [e for e in seg if e[4] == "opl"]
         first = opl[0][2]
         n = opl[-1][2] - first          # (the last tick dropped: the next command may cut it)
+        key = {}                        # (jy9) but not where it lets a key go and no command is near: $3C, the game over's, whose
+        for e in opl:                   # last note (880 Hz, channel 1) rang on an OPL4 until the stop, 2.5 s after the arcade's
+            if 0xB0 <= e[5] <= 0xB8:
+                key.setdefault(e[2] - first < n, {})[e[5]] = e[6] & 0x20
+        if any(key.get(True, {}).get(r) and not v for r, v in key.get(False, {}).items()) and not any(opl[-1][0] < c[0] < opl[-1][0] + 0.5 for c in cmds):
+            n += 1
         ticks = [[] for _ in range(n)]
         for e in opl:
             if e[2] - first < n:

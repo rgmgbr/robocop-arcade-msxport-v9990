@@ -347,7 +347,7 @@ bi_grp:                         ; IX -> a group, HL = its x, D, E = its claws' x
         ld (ix+GX+1),h
         ld (ix+GRH),1
         ld (ix+GHP),B4_HP
-        ld (ix+GTRK),1
+        ld (ix+GTRK),2          ; (jy9: 1 before) the arcade's +$12 starts at 0: its first turn, the next tick, makes it 1
         ld (ix+AON),1
         ld (ix+AY),(B4_Y-64)&255
         ld (ix+AY+1),(B4_Y-64)/256
@@ -1145,7 +1145,9 @@ clb1:
         ld h,(ix+GX+1)
         ld c,(iy+CDX)
         ld b,(iy+CDX+1)
-        add hl,bc
+        ld a,(ix+GXF)           ; (jy9) with the half pixels' carry (msx/v9k/v9boss4.asm m7_cdx)
+        add a,(iy+CXF)
+        adc hl,bc
         call ex_spawn
         ld a,025h
         call sfx
@@ -1295,6 +1297,7 @@ bhz0:
         ld de,-76
         ld bc,8*256+20
         call g_box
+bhz_shot:
         ld a,(cur_slot)         ; (weapon 2's once-through mark: slot 7's)
         push af
         ld a,7
@@ -1320,6 +1323,9 @@ bhz_w:
         ld a,(ix+GON)
         cp 1
         ret nz
+        if V9K
+        jr bhz_shot             ; (jy9) every shot of the tick that meets it counts, as in obj_step3: two arrows, 19 to 17 (MAME's j4b, tick 2513);
+        endif                   ; the second one went on and killed the rider behind it
 bhz_punch:
         if V9K                  ; (jy2) the arm and the claws let his shots through: 83 of them crossed their boxes in
         else                    ; MAME's runs j4n and j4s, none ended there (39 on the cab, 21 out of the view, 23 lower)
@@ -1504,7 +1510,13 @@ sh_claw:                        ; IY -> a claw's offset in the group, HL = its b
         ld h,(ix+GX+1)
         ld e,(iy+CDX)
         ld d,(iy+CDX+1)
+        if V9K                  ; (jy9) with the half pixels' carry, as the arcade's claws' own x (msx/v9k/v9boss4.asm m7_cdx)
+        ld a,(ix+GXF)
+        add a,(iy+CXF)
+        adc hl,de
+        else
         add hl,de
+        endif
         ld (b4_ax),hl
         ld l,(ix+AY)
         ld h,(ix+AY+1)

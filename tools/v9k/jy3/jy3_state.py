@@ -81,6 +81,7 @@ class Tables:
         for st in range(3):
             for up in (0, 1):
                 put(robo([(frs[0x1C], 0, 0), (frs[0x19 + st], -up, 0)]), ("HELD", 2 * st + up))
+            put(robo([(frs[0x1D], 0, 0), (frs[0x19 + st], -11, 0)]), ("HELD", 6 + st))
         # one cell each: his shots (weapon 0's by its kind, weapon 1's by its direction), the bullets, their muzzle flashes
         self.shot, self.bullet = {}, {}
         for i, (code, fx) in enumerate(MK.SHOTS):

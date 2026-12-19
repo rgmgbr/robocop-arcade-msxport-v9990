@@ -25,6 +25,7 @@
 ; --- the rules' bytes (msx/boss4.asm)
 B4Q_TURN:  equ ED_PH+18         ; the turn: 1 the right one, 2 the left one
 GON:       equ 0                ; a group: 1 alive, 2 dying, 3 gone
+GXF:       equ 1
 GX:        equ 2
 GTRK:      equ 12
 GFL:       equ 21
@@ -32,6 +33,7 @@ AON:       equ 27
 AY:        equ 29
 C0:        equ 34
 CL_LEN:    equ 7
+CXF:       equ 1
 CDX:       equ 2
 G0:        equ tc_slot+64
 G1:        equ G0+48
@@ -106,10 +108,11 @@ m7_s9:  ld a,i                  ; LDIR with map 4's page 0 (segment 9) at 4000h
 M7_TMP:    equ 0C8E7h           ; (free RAM: C8E7h-C8FFh)
 M7_Q:      equ 0CB44h           ; (CB44h-CBCFh) the box's commands: 6 x (SX, SY, DX, DY, NX, NY, 0 cleared or 1 a copy), y in the sheet
 M7_CVT:    equ M7_Q+42          ; the covering cells' places on the window: 21 x (x, y)
-M7_XS:     equ M7_CVT+42        ; the explosions' places: 8 x (0 none, not judged yet, 1 shown, 2 no room: hidden; the picture; its first
-                                ;   entry, their count)
+M7_XS:     equ M7_CVT+42        ; the explosions' places: 8 x (0 none, not judged yet, 1 shown, 81h two columns wide, 2 no room so far, 3
+                                ;   taken off; the picture; its first entry, their count)
+m7_xr:     equ M7_XS+4*EX4_N    ; (jy9) the entries that new ones may take in the table
 M7_CB:     equ 0C8E8h           ; a command's 21 bytes: m7_clb's, the box's (m7_box lays what its six share), m7_row's
-        if (M7_XS+4*EX4_N > 0CBD0h) | (M7_CB+21 > 0C900h)
+        if (m7_xr+1 > 0CBD0h) | (M7_CB+21 > 0C900h)
         error "msx/v9k/v9boss4.asm: past the free RAM"
         endif
 M7_UM:     equ M4_LE+55h        ; a flash's marks (m7_unf), this picture's: past the dying vehicle's pieces (M7_LS)
@@ -117,6 +120,8 @@ m7_uk:     equ M7_UM            ; the copy of layer A on the screen
 m7_ur:     equ M7_UM+1          ; layer A's vehicle: its crew's first entry
 m7_ua:     equ M7_UM+2          ; its arm's first one, their end
 m7_uc:     equ M7_UM+4          ; its claws'
+m7_xf:     equ M7_UM+6          ; (jy9, m7_xpl) the explosions in their first frame
+m7_xq:     equ M7_UM+7          ; which of them it goes through: 0 not shown before, 1 shown
 M7_CSN:    equ 255              ; m7_cs: the dying vehicle stands in layer B's fourth quarter
 M7_CPN:    equ 1408             ; its patterns: layer B's free ones from this one on (line 352), 32 a row
 m7_lnk: dw H4_L3, m7_lk3, H4_L1, m7_lk1, H4_RND, m7_lkr
@@ -808,8 +813,7 @@ m7_cld: push ix                 ; IY = a claw's offset in the group IX: A = its 
         bit 0,(iy+0)
         ld a,080h
         ret z                   ; (NC)
-        ld l,(iy+CDX)
-        ld h,(iy+CDX+1)
+        call m7_cdx
         ld bc,48                ; the arm's x: x - 48 (the right one), x + 48
         bit 0,e
         jr z,m7cd1
@@ -1821,6 +1825,38 @@ m7x40:  or (hl)
         or c
         ld (m7_xw),a
         ret z
+        ld hl,M7_XS             ; the table holds 125: less what those on the screen will need, as many entries are left for new ones (jy9:
+        ld a,(m7_xr)            ; what falls out of a full table is the farthest man's feet, a claw)
+        ld c,a
+        ld b,EX4_N
+m7x4a:  ld a,(hl)
+        add a,a
+        dec a
+        dec a                   ; (1: 0; 81h: 0, CY)
+        ld de,0500h
+        jr nz,m7x4b
+        inc hl
+        ld e,(hl)               ; its picture in the last one; D = the most from there on: 9, 9, 7, 5, 4, 4
+        dec hl
+        bit 7,(hl)
+        jr nz,m7x4c
+        ld a,e
+        cp 4
+        jr nc,m7x4c
+        ld d,7
+        cp 3
+        jr z,m7x4c
+        ld d,9
+m7x4c:  ld a,c
+        sub d
+        ld c,a
+        jr nc,m7x4b
+        ld c,0
+m7x4b:  ld de,4
+        add hl,de
+        djnz m7x4a
+        ld a,c
+        ld (m7_xr),a
         ld ix,EX4+(EX4_N-1)*EX4_L
         ld iy,M7_XS+4*(EX4_N-1)
         ld b,EX4_N
@@ -1842,9 +1878,33 @@ m7x42:  ld a,c
         ld (iy+0),0             ; (another one in the place)
 m7x43:  ld (ix+0),0
         ld a,(iy+0)
-        cp 2
+        cp 3
         jr z,m7x49
-        ld a,(nsat)
+        rrca
+        jr c,m7x44              ; (on the screen)
+        ld hl,m7_xr             ; (jy9) a new one will need nine entries
+        ld a,(hl)
+        bit 1,(iy+0)
+        jr nz,m7x4d
+        sub 9
+        jr nc,m7x4e
+        ld (iy+0),2
+m7x4d:  ld a,c                  ; no room so far: asked again in its frames 2 to 5, two columns wide, five entries: it comes on late
+        sub 2
+        cp 4
+        jr nc,m7x49
+        ld a,(hl)
+        sub 5
+        jr c,m7x49
+m7x4e:  ld (hl),a
+m7x44:  ld a,(iy+0)
+        and 082h                ; (two columns wide, never three: its fourth frame stands for the second and the third)
+        jr z,m7x46
+        ld a,c
+        cp 4
+        jr nc,m7x46
+        ld c,4
+m7x46:  ld a,(nsat)
         ld (iy+2),a
         ld a,c                  ; M4_EXPL + (f - 1) x 6
         dec a
@@ -1897,32 +1957,89 @@ m7xb2:  inc hl
         ld e,a
         djnz m7xb1
         ret
-m7_xpl: ld a,(m7_xw)            ; the one at the back first
-        or a
+m7_xpl: ld hl,M7_XS+3           ; (jy9) what the table will have for explosions in the next picture, by this one's other entries: two to spare
+        ld de,4
+        ld b,EX4_N
+        ld a,(nsat)
+m7xp03: sub (hl)
+        add hl,de
+        djnz m7xp03
+        cpl
+        add a,124
+        jr c,m7xp04
+        xor a
+m7xp04: ld (m7_xr),a
+        ld a,(m7_xw)            ; first those that the last picture did not show, then those that it did: these give way only to
+        or a                    ; what is no explosion; the one at the back first
         ret z
+        ld hl,M7_XS+1           ; C = how many stand there in their first frame
+        ld de,4
+        ld bc,EX4_N*256
+m7xp01: ld a,(hl)
+        dec a
+        jr nz,m7xp02
+        inc hl
+        inc hl
+        or (hl)
+        dec hl
+        dec hl
+        jr z,m7xp02
+        inc c
+m7xp02: add hl,de
+        djnz m7xp01
+        ld a,c
+        ld (m7_xf),a
+        xor a
+        call m7xp00
+        ld a,1
+m7xp00: ld (m7_xq),a
         ld ix,EX4
         ld iy,M7_XS
         ld b,EX4_N
 m7xp1:  push bc
         ld a,(iy+3)
         or a
-        jr z,m7xp9
+        jp z,m7xp9
+m7xp10: ld hl,m7_xq
+        ld a,(iy+0)
+        and 07Fh
+        dec a
+        ld a,1
+        jr z,m7xp11
+        dec a
+m7xp11: cp (hl)
+        jp nz,m7xp9
         ld l,(ix+EX4_Y)         ; the lines of its life: 47 over its place to 8 under it
         ld h,(ix+EX4_Y+1)
         ld de,-M7_CY-47
         add hl,de
-        ld bc,17*256+17         ; seen before: 16 on a line are too many only when passed
-        ld a,(iy+0)
-        or a
-        jr nz,m7xp3
-        ld c,15                 ; new: in its first picture it may grow by two columns, later by those under its place
+        ld de,m7_xl3            ; DE -> the most that may stand on every fourth one now: 16, less what it, and those that begin, will
+        or a                    ; grow by
+        jr nz,m7xp4             ; (shown before: too many only when past 16)
+        ld a,(m7_xf)            ; A = how many others begin
+        bit 1,(iy+0)
+        jr nz,m7xp13            ; (late: two columns from now on)
+        ld a,(iy+1)
+        cp 3
+        ld a,(m7_xf)
+        jr nc,m7xp13
+        ld de,m7_xl2
+        ld c,a
         ld a,(iy+1)
         dec a
-        jr z,m7xp2
-        ld c,17
-m7xp2:  ld b,15
-m7xp3:  ld e,56/4               ; B = the limit for its last two steps, C = for the others
-m7xp4:  ld a,h
+        ld a,c
+        jr nz,m7xp13
+        ld de,m7_xl1
+        dec a
+m7xp13: or a
+        jr z,m7xp4
+        ld de,m7_xl0
+m7xp4:  ld a,(de)
+        or a
+        jr z,m7xp5              ; (it fits)
+        inc de
+        ld c,a
+        ld a,h
         or a
         jr nz,m7xp6             ; (off the window)
         ld a,l
@@ -1930,24 +2047,65 @@ m7xp4:  ld a,h
         jr nc,m7xp6
         push hl
         ld h,LINECNT/256
-        ld a,(hl)
+        ld a,c
+        cp (hl)
         pop hl
-        cp c
-        jr nc,m7xp7
-m7xp6:  push de
-        ld de,4
-        add hl,de
-        pop de
-        ld a,e
-        cp 3
-        jr nz,m7xp5
-        ld c,b
-m7xp5:  dec e
-        jr nz,m7xp4
-        ld (iy+0),1
+        jr c,m7xp7
+m7xp6:  ld bc,4
+        add hl,bc
+        jr m7xp4
+m7xp5:  ld a,(iy+0)             ; shown: 1, or 81h from 2
+        or a
+        jr z,m7xp51
+        cp 2
+        jr nz,m7xp9
+        ld a,080h
+m7xp51: inc a
+        ld (iy+0),a
         jr m7xp9
-m7xp7:  ld (iy+0),2             ; no room: its entries hidden, off the lines' counts
+m7xp7:  ld a,(iy+0)             ; no room. Not seen yet: hidden, off the lines' counts: 2, it may come on late
+        and 07Dh
+        ld a,2
+        jr z,m7xp71
+        inc a                   ; shown: 3, it stays away, if it was two columns wide
+        bit 7,(iy+0)
+        jr nz,m7xp71
+        ld a,(iy+1)
+        cp 4
+        ld a,3
+        jr nc,m7xp71
+        ld a,(iy+3)             ; three wide: two from now on, its fourth frame's five entries in the place of its own
+        cp 5
+        ld a,3
+        jr c,m7xp71
+        ld (iy+0),081h
         ld b,(iy+3)
+        ld l,(iy+2)
+        call m7_hid
+        ld a,(nsat)
+        push af
+        ld a,(iy+2)
+        ld (nsat),a
+        ld bc,M4_EXPL+18
+        ld l,(ix+EX4_X)
+        ld h,(ix+EX4_X+1)
+        ld e,(ix+EX4_Y)
+        ld d,(ix+EX4_Y+1)
+        push ix
+        push iy
+        call M4_OBJ
+        pop iy
+        pop ix
+        pop af
+        ld (nsat),a
+        jp m7xp10               ; (asked again)
+m7xp71: ld (iy+0),a
+        ld a,(iy+1)
+        dec a
+        jr nz,m7xp72
+        ld hl,m7_xf
+        dec (hl)
+m7xp72: ld b,(iy+3)
         ld l,(iy+2)
         call m7_hid
 m7xp9:  ld de,EX4_L
@@ -1989,8 +2147,16 @@ m7xp82: inc e
         djnz m7xp8
         ret
 
-; a line past 16 where the crews, the arms and the claws are: his shots on it give way (a shot goes on a cell or more a picture: one
-; picture without it is not seen; the still vehicle's arm or claw, the table's last, would blink)
+; an explosion's columns over its frames: 3 from 47 lines over its place to its own in frame 2, 2 and 1 in the others. What may stand at
+; most on every fourth line of its life, as it is first shown: 0 others begin with it and grow too; 1 it begins alone; 2 in its second
+; frame; 3 later, or shown before
+m7_xl0: db 10,10,14,14,14,14,14,14,14,14,12,12,14,16,0
+m7_xl1: db 13,13,15,15,15,15,15,15,15,15,14,14,15,16,0
+m7_xl2: db 16,16,16,16,16,16,16,16,16,16,16,16,14,15,0
+m7_xl3: db 16,16,16,16,16,16,16,16,16,16,16,16,16,16,0
+
+; a line past 16 where the crews, the arms and the claws are: his shots on it give way, then the enemies' bullets (a shot goes on a cell
+; or more a picture: one picture without it is not seen; the still vehicle's arm or claw, or a man, the table's last, would blink)
 m7_shy: ld hl,LINECNT+96
         ld b,48
 m7sy1:  ld a,(hl)
@@ -2012,7 +2178,7 @@ m7sy3:  ld a,(hl)
         djnz m7sy3
         call m7_hlp
         pop hl                  ; L = the line
-m7sy4:  ld a,(g_ebs)            ; (the enemies' bullets' first)
+m7sy4:  ld a,(g_ebe)            ; (past the enemies' bullets, which come after his shots: jy9, before a man does, as on the street)
         dec a
         sub c
         ret c                   ; (none is left)
@@ -2161,18 +2327,28 @@ m7_vob: ld d,0                  ; the object HL + E at the vehicle IX's place, i
 
 ; RoboCop held: his hit's count runs as in every picture (m4_robo's orb_hurt)
 m7_hld: call X31_orb_hurt
+        cp 5                    ; (his legs and his torso: msx/v9k/v9r4.asm m4r_g)
+        sbc a,a
+        inc a
         ld (G_ON),a
         ld a,(ST3_W)            ; the windows won, 0-2 (FFh: his death asked); the torso a line lower on walk phases with bit 1
         cp 3
         jr c,m7h1
         xor a
-m7h1:   add a,a
+m7h1:   ld c,a                  ; (jy9) caught crouching (player_frames_st3: $FFB244 4): his legs $1D, the torso 11 lines lower
+        ld a,(r_dir)
+        cp 4
+        ld a,c
+        jr nz,m7h2
+        add a,6
+        jr m7h3
+m7h2:   add a,a
         ld c,a
         ld a,(r_walk)
         and 2
         rrca
         or c
-        ld c,a
+m7h3:   ld c,a
         ld b,0
         ld hl,M4_HELD
         add hl,bc
@@ -2556,8 +2732,7 @@ m7_clw: push de
         bit 0,(iy+0)
         jr z,m7cw9
         call m7_clf
-        ld l,(iy+CDX)
-        ld h,(iy+CDX+1)
+        call m7_cdx
         ld e,(ix+GX)
         ld d,(ix+GX+1)
         add hl,de
@@ -2568,12 +2743,24 @@ m7_clw: push de
         add hl,de
         ex de,hl
         pop hl
-        call M4_OBJ
+        call m7_grc
 m7cw9:  pop de
         ret
-m7_clf: ld l,(iy+CDX)           ; claw IY (E the facing, D which): BC = its object: M4_CLAWF where m4_clawf holds its place from the
-        ld h,(iy+CDX+1)         ; arm's x (one column of sprites), else M4_CLAW; plus 2 x the facing + which
-        ld bc,48
+m7_grc: call m7_flg             ; (jy9) its arm's or a claw's object: in green too in a hit's second tick (GFL 1), as the arcade's $23 and
+        jp nz,M4_OBJ            ; $24, which take their vehicle's flash a tick after it
+        ld a,(ix+GFL)
+        dec a
+        jp nz,M4_OBJ
+        jp M4_OBJG
+m7_cdx: ld l,(iy+CDX)           ; (jy9) HL = claw IY's place from its vehicle's x (IX), with what the two fractions carry: the arcade's
+        ld h,(iy+CDX+1)         ; claws have an x of their own in 16.16 (2035.5 - 33.5: 2002, not 2035 - 34); A spent
+        ld a,(ix+GXF)
+        add a,(iy+CXF)
+        ret nc
+        inc hl
+        ret
+m7_clf: call m7_cdx             ; claw IY (E the facing, D which): BC = its object: M4_CLAWF where m4_clawf holds its place from the
+        ld bc,48                ; arm's x (one column of sprites), else M4_CLAW; plus 2 x the facing + which
         bit 0,e
         jr z,m7cw1
         ld bc,-48
@@ -2638,7 +2825,7 @@ m7am1:  ld l,(ix+GX)
         add hl,de
         ld e,(ix+AY)
         ld d,(ix+AY+1)
-        jp M4_OBJ
+        jp m7_grc
 
 ; --- the list is whole: the covering cells that something behind the still vehicle touches; behind layer A what stands there; the
 ; commands left
@@ -2873,7 +3060,7 @@ m7dt1:  inc hl
 m7dt_e:
 M7_LP:     equ M4_LE+17h        ; the loop there (m7_rw's 36 bytes and the 37 free ones after it: checked there),
 M7_LS:     equ M7_LP+23         ; then the pieces touched, a byte each
-        if (m7dt_e-m7dt != 23) | (M7_LS+39 > M7_UM) | (M7_UM+6 > 1C60h)
+        if (m7dt_e-m7dt != 23) | (M7_LS+39 > M7_UM) | (M7_UM+8 > 1C60h)
         error "msx/v9k/v9boss4.asm: the dying vehicle's pieces past 1C5Fh"
         endif
 m7_cvd: ld ix,G0

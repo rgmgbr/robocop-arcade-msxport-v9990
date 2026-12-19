@@ -10950,7 +10950,7 @@ the repository: build/archive/jy7/ (report.md; sheets/).
   interrupts).
 
 **Known differences:** the flashes, the explosions and the shots without room, and the lines above; RoboCop grabbed while he crouches is drawn as when free (jy3's data has the struggle
-of the standing one); after a death the window opens on him still kneeling, as on maps 1 and 2 (the shared msx/cold_far.asm `sd_life` leaves the death's body until the first tick),
+of the standing one; mended by step JY9); after a death the window opens on him still kneeling, as on maps 1 and 2 (the shared msx/cold_far.asm `sd_life` leaves the death's body until the first tick),
 where the arcade shows him standing without his gun, which he then draws; the grenades go behind the talk's box, the HUD's top group before it (layout A's places); STAGE CLEAR stands 8
 lines lower than the arcade's (the shared text code, as on maps 1 and 2).
 
@@ -11055,3 +11055,81 @@ todo isso quando puder". So this one mend goes into rounds 1 and 2 too, which ar
 - **V [JYSTAND]** the same keys give the same places and states in the same ticks on round 1, in both builds, through all seven deaths.
 
 **Known difference:** the arcade's new life has no gun at first and draws it, and the round's tune starts over. Ours does not (the user's answer 5).
+
+
+## JY9 (2026-12-18): round 4's boss fight, its end and its sound, seen and heard as a player's; twelve faults mended; no test ROM
+
+Map 4's ninth step: the fight, its end and its sound checked by eyes that did not build them, on what a player sees and hears, beside the arcade's own runs (step jy1's recordings of
+MAME), and the round's new code read against the real machine's rules. The report and the sheets, outside the repository: build/archive/jy9/ (report.md, sheets/).
+
+**The tools** (tools/v9k/jy9/): jysnd.tcl, jysnd.py (every sound command of a run, its tick beside the arcade's); jymodes.tcl (courses: held by the claws, crouched, the weapons, both
+orders, his loss); jylook.py (the frames as shown: strips, what is there for one picture only, what is torn); jywin.py (every frame of a window's closing and opening); jyarc.tcl,
+jyarc.py (the port's shown frame beside the arcade's picture of the same tick, no model between); jyexp.tcl, jyexp.py (how each explosion was shown); jypace.py, jymix.py (the pace, the
+mix, from a run's own recordings); jyflow.tcl (the end's moments). tests/test_jy9.py: what the mends take for granted.
+
+**Faults found and mended** (each seen again, or heard, in the product's own frames and sound):
+1. **A hit on a vehicle** lasts two ticks; in the second the arcade has its arm and claws green with it, the port left them grey (msx/v9k/v9boss4.asm `m7_grc`).
+2. **RoboCop caught crouching** stood up in the claws; the arcade holds him crouched, 11 lines lower (`M4_HELD` 6-8, `m7_hld`; tools/v9k/jy3/jy3_sprites.py).
+3. **The arrest's tune** played on for 0.85 s over the black after the texts; the arcade stops it there (msx/v9k/v9map4.asm `r4e4`).
+4. **While STAGE CLEAR stood** (5.3 s) every living gunner, HELP and the shots' bursts went green: its three colours were entries that round 2 has free and round 4's people use. They are now
+   a hit flash's two darker greens and the bank's black (msx/v9k/v9text.asm `sc_pens`, v9hud4.asm `h4sb2` puts them back). This asks that entries 36, 39 and 44 have one colour in every band.
+5. **GAME OVER with an OPL4,** on every round: the tune's last note rang on for 2.5 s. The converter dropped a tune's last tick, in which $3C lets that key go (tools/opl4/opl4music.py
+   `tune_ticks`); the other ten tunes' streams are the same bytes.
+6. **The claws** stood a pixel to the left on every second tick of a drive, and at the right vehicle's rest: the half pixels of the vehicle's place and of the claw's were cut apart, where
+   the arcade's claws have an x of their own. They trembled as they opened and closed. Their sum's carry now counts (`m7_cdx`, and msx/boss4.asm `sh_claw`, `clb1`).
+7. **The tracks** showed the arcade's other frame on every tick: the first one is 2, not 1 (msx/boss4.asm `bi_grp`).
+8. **The explosions without room** (step jy7's rule: one with no room for its whole life is not shown): at each escape from the claws one or both of the two on them were missing, and with
+   the whole crowd alive 16 of 105, 3 more showing for one picture. `m7_xpl` now counts the width of each frame line by line (`m7_xl0`-`m7_xl3`) and judges those that begin before those that
+   are on the screen. One without room comes on from its second frame, two columns wide (its fourth frame stands for the second and the third); one that grows too wide goes on so too.
+9. **His green after a hit** lasted 8 ticks. The arcade takes one from $FFB25C for each part it draws of him, and his legs and his torso are two: 4 ticks, 8 only when he is thrown
+   back, and 1 at a struggle's lost window (msx/v9k/v9r4.asm `m4r_g`, `m7_hld`, msx/st3.asm). Round 4 alone: the closed rounds keep theirs.
+10. **With the whole crowd alive** the sprite table of 125 got full in 5 pictures of 306: a man's feet, once a claw, were not there for that picture. New explosions now begin only as it has
+   room for them (`m7_xr`): 0 of 1,062 since. And on a line past 16 the enemies' bullets give way after his shots, before a man does (`m7_shy`), as step jy8 made it on the street.
+11. **Two of his shots on a vehicle in one tick** counted as one, and the second went on and killed the rider behind the cab. The arcade's obj_step3 counts every one (19 to 17 in MAME's j4b, tick
+   2513): msx/boss4.asm `bhz_shot`.
+12. **His arrows past the right end of the map** (weapon 1) flew three ticks longer than the arcade's, where the street goes on and ends them, and his next three wait for that: msx/far6.asm
+   `x_sm_two`, map 4's copy alone.
+
+**Verified (V):**
+- **V [JY9] beside the arcade, no model between** (jyarc.py on MAME's own keys, j4n, j4b, j4c, j4x; the screen's frames against the arcade's picture of the same tick): on every tick of both
+  vehicles' first 1,100 to 1,400 ticks in the fight the vehicles, arms, claws and tracks stand where the arcade's do, in its frames. What is left is the grenades' spin, a tick ahead (the shared
+  bullets' code), the riders' places, which the arcade lets drift by a pixel, three after two minutes, the chainsaw man a tick or two apart after their first touch, and what the random word
+  moves: the moments of the grenades.
+- **V [JY9] the pictures against the model** (j7cmp.py): 6,091 of some twenty courses, each mend's own again, 1,062 of them with mends 1 to 10 in, 328 of these with all twelve: apart from fault 10's six, five differ, each
+  for one picture: 36 pixels of one flash green for another on the boom's tip, four times, and half his muzzle flame on a line that would have had 17.
+- **V [JY9] the frames as shown:** some 9,000 of seven courses, none torn in the fight; what is there for one picture only is a hit's flash, HELP's and the new life's blinking, his hurt flash.
+- **V [JY9] his deaths in the fight:** before the vehicles, in their entrance, in the claws, as a vehicle blows up, after the last one, at TIME 0:00, two in a row, the last life: 22
+  windows, every frame the standing picture's or black (the black 17 frames, the arcade's). `m7_rob`'s blink needs no exception for an opening window: the new life's first tick always has state 0.
+- **V [JY9] the end:** silence, the last man, STAGE CLEAR, the talk, the closing, the texts, the bonus, the name entry, the table, at the arcade's ticks (arcade.md 10.3), with nobody else
+  alive and with two enemies and the hostage alive.
+- **V [JY9] the sound:** the whole round by MAME's keys, every kind of command at the arcade's tick: 585 for its 561 with an OPL4, 578 for 579 without one, the explosions the same list to tick 2,800, where
+  the courses part; no command ever asked with the ring full; $26 (a vehicle's hit) and $0E (a window of the struggle) heard in the recordings (correlation 0.98 with the samples); nothing
+  rings on after a life lost in the claws, a GAME OVER or the round's end.
+- **V [JY9] the cheat twins:** F5 before the vehicles, with both, with one, at STAGE CLEAR and at the last man leads to the same end as the round's, nothing left on the screen or in the sound; INVULN:
+  held 900 ticks by the claws without a loss, the clock stops at 0:01.
+- **V [JY9] the rules' page (step jy10) where a tick does not end as usual:** p0chk.tcl over his deaths, TIME 0:00, F5, the round's end: nothing out of its place; the machine's reset amid a tick of
+  round 4, page 0 on segment 15 (FS-A1GT; FS-A1ST with 256 KB, no OPL4): the attract, the title and a new game's round 1 whole. The round has no pause.
+- **V [JY9] the pace of the fight** (ticks and pictures a second), with mends 1 to 10: FS-A1GT 29.7 / 26.0, its slowest second 27 / 17 (before the mends 29.9 / 26.3, 27 / 18); everybody alive
+  (GT, no OPL4) 29.9 / 24.8, 27 / 17 (before 30.0 / 26.3, 28 / 19); FS-A1ST 28.9 / 24.6, 23 / 12 (before 29.0 / 24.7, 24 / 12). The arcade: 28.7, with everybody alive 28.0, its slowest second 15.
+- **V [JY9] the vehicles' strength, tick by tick, on MAME's keys** (the left one first, j4b; the right one first, j4n): after mends 11 and 12 all 15 losses of j4n's stretch and the first 12 of j4b's come at
+  the arcade's ticks; then a grenade, the random word's, parts the runs. His green lasts the same ticks.
+- **V [JY9] with step jy8's candidate eff41694** merged on a trial branch, no conflict: its full build, the suite, his deaths, the last life, the end, F5 and the crowd's courses with mends
+  1 to 10; five courses with all twelve.
+
+**Inferred (I):**
+- **I [JY9] the real machine's rules,** by reading all of round 4's new code against the datasheet: the commands, their ends waited for, the write masks, the palette's and the scroll's writes in the blank, the
+  OPL4's waits, segments 12 to 15 with 256 KB, the interrupts off for 20.5 us at most: no fault found. No real V9990 has run it.
+
+**Known differences,** as a player would see them:
+- Not every hit flashes a vehicle green: nearly all where the left one comes first, two in three where the right one does. They count all the same. Where too much stands on the same lines,
+  an explosion may begin a tenth or two of a second late (0.3 at worst), narrower, or go out early (19 late and 6 early of 298 without the crowd), and one of his bullets or of the enemies' may be missing for an instant. The V9990 shows 16 sprites on a line,
+  and these give way before a man does.
+- If he shoots nobody on his way and meets both vehicles with the whole crowd alive, a thin strip of somebody is missing for an instant in about three pictures of ten (43 of 142; 17 on
+  a line in most, 19 at worst), and a third of the explosions begin late.
+- With the whole crowd alive the arcade slows down; the port does not.
+- The grenades go behind the talk's box and the HUD's top group before it (layout A's places); STAGE CLEAR stands 8 lines lower, as on every round.
+- Both vehicles destroyed within 4 seconds: 3 of their some sixty explosions are not there, 3 go out early.
+- The end's moments come 4.4 % sooner in seconds: the same ticks at 60 Hz for the arcade's 57.4.
+- Without an OPL4 the effects and the voices share one channel, as on every round.
+- On rounds 1 and 2 and the bonus round he stays green after a hit twice as long as in the arcade (fault 9): those rounds are closed.
+- A life lost: no drawing of his gun and no new start of the tune, as on every round (the user's answer of 2026-11-13 on the MSX2 edition).

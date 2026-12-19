@@ -261,7 +261,8 @@ def build(pens, car=None, log=print):
             robo([(frs[legs], 0, left), (frs[0x21], rlift(legs), left)], slot("POSE", 22)(2 * li + left))
     for st in range(3):
         for low in (0, 1):
-            robo([(frs[0x1C], 0, False), (frs[0x19 + st], -low, False)], slot("HELD", 6)(2 * st + low))
+            robo([(frs[0x1C], 0, False), (frs[0x19 + st], -low, False)], slot("HELD", 9)(2 * st + low))
+        robo([(frs[0x1D], 0, False), (frs[0x19 + st], -11, False)], slot("HELD", 9)(6 + st))        # caught crouching ($1911A)
     # --- the enemies by type
     seen = observed()
     guns = collections.defaultdict(set)
