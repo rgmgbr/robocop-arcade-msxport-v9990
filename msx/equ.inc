@@ -425,6 +425,7 @@ r4_ramf:   equ FAR_AT+6        ; (jy5, V9K) FAR36's: map 4's places in the RAM c
 r4_rulf:   equ FAR_AT+12       ; (jy10, V9K) FAR36's: the rules' page made (msx/v9k/v9gate4.asm r4_rul, from msx/v9k/v9map4.asm r4_set)
 x7_m4f:    equ FAR_AT+9        ;   and its explosions' slot's tick (x7_m4, from msx/ram2.asm x4_ex7)
 gr_hit4:   equ FAR_AT+01FFDh   ; (jy5, V9K) FAR18's: map 4's grenades (msx/gren4.asm, from msx/thrower.asm grt_h)
+gr_hit5:   equ FAR_AT+01FFAh   ; (nf5, V9K) FAR18's: map 3's (msx/v9k/v9gate5.asm r5_tab puts it there)
 w3_4:      equ FAR_AT+01FFDh   ; (jy5, V9K) FAR40's: weapon 3's shot's tick (msx/solids.asm w3_tick, from msx/v9k/v9gate4.asm j4i_pk)
 r5_offf:   equ FAR_AT          ; (nf2, V9K) FAR43's (msx/v9k/v9gate5.asm, map 3, round 5): map 3's places in page 1's RAM copy out (none in: nothing),
 r5_onf:    equ FAR_AT+3        ;   in (both from msx/v9k/v9gate4.asm r45_on, at every round's set-up),

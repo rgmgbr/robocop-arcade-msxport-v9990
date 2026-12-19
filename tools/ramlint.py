@@ -67,7 +67,7 @@ SIZE = {
                                                     #   the next name
     "XS_B1": "XS_NA*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
     "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN", "J4_HIT": "2*NSHOTS", "J4_GX": "3",   # (jy5) map 4's explosions and $29's block
-    "EX5": "EX4_N*EX4_L", "J5_HIT": "2*NSHOTS", "J5_GX": "3", "G5_TL": "2",         # (nf2) map 3's the same
+    "EX5": "EX4_N*EX4_L", "J5_HIT": "3*NSHOTS", "J5_GX": "3", "G5_TL": "2",         # (nf2) map 3's the same
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van

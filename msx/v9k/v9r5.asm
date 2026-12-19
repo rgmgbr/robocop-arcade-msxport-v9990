@@ -468,6 +468,9 @@ m4_walk:                        ; the slots in use and shown: list 2's (the moto
         ld ix,XS_BB
         ld b,XS_N2B
         call m4wk1
+        ld ix,XS_B5             ; (nf5) its third run (msx/ram.inc)
+        ld b,XS_N5
+        call m4wk1
         ld a,(h_rec)
         inc a
         ld ix,H_BLK

@@ -4,7 +4,7 @@
 ; the bytes they ran before, at their places
 x_gr_hit4:                      ; IX -> a grenade's bullet, in flight or rolling: NZ, it ends (its explosion)
         call gr_deck
-        ld l,(ix+3)             ; (msx/m1far.asm gr_hit, the same: his shots, his punch, its touch)
+gr4_h:  ld l,(ix+3)             ; (msx/m1far.asm gr_hit, the same: his shots, his punch, its touch)
         ld h,(ix+4)
         ld (bx_b),hl
         ld l,(ix+6)
@@ -104,3 +104,20 @@ grd_l:  ld hl,735-7
         ld (ix+7),h
         ld (ix+11),0
         ret
+x_gr_hit5:                      ; (nf5) map 3's: no belt there (no cell 8Ch); the tick it lands, its roll of 17 ticks from the x before its
+        ld a,(ix+0)             ; move (grd_go, by the copy that map 3 keeps: J5_GX), his punch's spark and sound as above
+        cp GR_ROLL+18
+        jp nz,gr4_h
+        dec (ix+0)
+        ld a,(J5_GX)
+        ld (ix+2),a
+        ld a,(ix+9)             ; (2 or -2)
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld hl,(J5_GX+1)
+        add hl,de
+        ld (ix+3),l
+        ld (ix+4),h
+        jp gr4_h
