@@ -74,6 +74,20 @@ def boots(banks):
     return m
 
 
+def floor_row(banks, p):
+    """Bank 1's entries for the arcade's palette p on what lies on the floors: by the arcade's own colours (in round 4's records two browns of the
+    pickups are one entry); never his navy."""
+    keep = [e for e in range(1, 16) if e != NAVY]
+    return np.array([0] + [keep[i] for i in V.nearest(C.pal()[256 + 16 * p + 1:256 + 16 * p + 16], np.asarray(banks[1])[keep])])
+
+
+def solid_cells(typ):
+    """The arcade's cells of a solid by their places: {(ox, oy): (pens 16 x 16, palette)}."""
+    sys.path.insert(0, str(C.ROOT / "tools/v9k/m2i2"))
+    import m2i2_extra as X2
+    return {(x, y): (V.cell_pens(J.cells(), c % len(J.cells()), fx, fy), p) for c, p, fx, fy, x, y, b in MK.mxc06_cells(X2._solid_ents(J.prog(), typ), 0, 0)}
+
+
 def w2_cells(d):
     """Weapon 2's shot in direction d (twice his aim; shot_frames[2]: every age the same), as cells from the shot's place, the back one first."""
     prog = J.prog()
@@ -100,8 +114,6 @@ def build(fit, car=None, log=print):
     m4 = C.Map4()
     banks = banks_of(m4)
     foot = boots(banks)
-    to1 = np.zeros(16, np.int64)
-    to1[1:] = V.nearest(V.shown(banks[2][1:]), banks[1][1:]) + 1
 
     def own(name, i, rec):
         """Round 4's record as round 5 has it."""
@@ -109,10 +121,14 @@ def build(fit, car=None, log=print):
         if name in HIS:
             return [(foot[p[0]].astype(np.uint8),) + p[1:] if p[1] == 2 and p[4] >= BOOTS_OY else p for p in rec]
         if name == "SOL" and i in ON_FLOOR:
-            out = []
+            out, arc = [], solid_cells(i)
             for px, b, *q in rec:
                 hit = np.isin(px, BAR_ENT) & (b == 2)
-                out += [(np.where(hit, to1[px], 0).astype(np.uint8), 1, *q), (np.where(hit, 0, px).astype(np.uint8), b, *q)] if hit.any() else [(px, b, *q)]
+                if hit.any():
+                    pens, p = arc[tuple(q[1:])]
+                    out.append((np.where(hit, floor_row(banks, p)[pens], 0).astype(np.uint8), 1, *q))
+                    px = np.where(hit, 0, px).astype(np.uint8)
+                out.append((px, b, *q))
             return out
         return rec
     cells, pal = J.cells(), C.pal()
