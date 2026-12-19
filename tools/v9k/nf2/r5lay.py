@@ -6,8 +6,9 @@
 
 For each frame: the window's 256 x 212 pixels of layer A (the flights, the crane's cab) and of layer B (the walls) are read out of the VRAM through the
 scroll registers, and compared with what tools/v9k/nf3/v9pic5.py makes of build/v9k/game3 at the camera's place: the pen of every pixel, not its colour.
-Then the scroll registers against the camera, and bank 0's 13 colours against the scene that the camera's place asks for (the lines from 20 on; the
-windows and the hit flash write there too: such a frame says so in its state, "win" or "fl"). Frames with the display off or of another round are left out.
+Then the scroll registers against the camera, and the scene: its number and bank 0's 13 colours on line 100 against the one that the camera's place
+asks for. A frame in a window (its state says "win") has its scroll and its scene's number looked at alone. Frames with the display off or of another
+round are left out.
 "--spoil" puts one wrong name into each frame before: the check must then fail.
 """
 import re
@@ -70,8 +71,15 @@ def look(data, prefix, spoil=False):
             r, c = np.nonzero(e)
             bad.append(f"layer {nm}: {int(e.sum())} pixels, lines {r.min()}-{r.max()}, x {c.min()}-{c.max()}")
     k = [i for i, (kx, ky, _) in enumerate(data.scenes) if cx >= kx and (cy + 36 - 292) // 4 < ky][-1]
+    if cab:                                     # (the roof's switch: the last scene)
+        k = len(data.scenes) - 1
     if int(s["scn"][0]) != k:
         bad.append(f"scene {s['scn'][0]}, not {k}")
+    if not int(s["win"][0]):
+        pal = V.line_palettes(d)[100]
+        e = [i for i in range(1, 14) if tuple(pal[i]) != tuple(int(v) for v in data.scenes[k][2][i])]
+        if e:
+            bad.append(f"bank 0's colours {e} are not scene {k}'s")
     return bad
 
 
