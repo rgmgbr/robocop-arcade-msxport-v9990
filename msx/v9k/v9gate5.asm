@@ -1755,12 +1755,29 @@ j5t2:   ld a,b
         ret z
         pop hl
         jp X5_TE
+; (nf5) task_17 runs after the objects' task: a bullet that one of them has just made has its whole tick in the same one, its move, the ground and his
+; body, not its move alone. From an arm's length it hits him at once (MAME n5q 299, 535 to 544: it came a tick late here, or he had stepped out of it)
+j5i_fm: call eb_move            ; (ebf_m) IX -> it, kept
+        ld a,(ix+0)
+        cp GR_FLY
+        ret nc                  ; (a grenade is an object, with a turn of its own)
+        push ix
+        call J5_F3
+        pop ix
+        ret
+j5i_f3: ld bc,0100h             ; (eb_update's way for the last of the table: ebu9 takes BC back, its count over)
+        push bc
+        ld l,(ix+6)
+        ld h,(ix+7)
+        jp ebu_v
 j6_end:
 J5_GP:     equ J6_AT+j5i_gp-j6_img
 J5_P2:     equ J6_AT+j5i_p2-j6_img
 J5_SG:     equ J6_AT+j5i_sg-j6_img
 J5_FG:     equ J6_AT+j5i_fg-j6_img
 J5_LO:     equ J6_AT+j5i_lo-j6_img
+J5_FM:     equ J6_AT+j5i_fm-j6_img
+J5_F3:     equ J6_AT+j5i_f3-j6_img
 J5_GS:     equ J6_AT+j5i_gs-j6_img
 J5_KH:     equ J6_AT+j5i_kh-j6_img
 J5_WS:     equ J6_AT+j5i_ws-j6_img
@@ -1911,6 +1928,11 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw ED_PH
         db 0CDh
         dw J5_FG
+        dw ebf_m                ; (nf5) a new bullet's first tick, whole
+        db 0CDh
+        dw eb_move
+        db 0CDh
+        dw J5_FM
         dw eht_6                ; (nf5) whoever touches him as he dies dies too (msx/enemies.asm eh_touch: no test of his state 6)
         db 0FEh, 006h, 0C8h
         db 0FEh, 006h, 000h
