@@ -148,12 +148,13 @@ proc r5_tick {} {
     n4_tick0
 }
 set ::N4_JUMP {expr {$s(joy) & 0x20 ? "-" : "J"}}
+# (from flight 2's foot no list walks back to the right: the arcade's locks hold the view at floor 880's left end, its grid's 1 at x 384-511)
 array set ::r5_walks [list \
     d_street [list {r5l_kill first 1} {r5l_to 320 punch} {r5l_kill street 1} {r5l_kill again 1 {} 3} {r5l_kill again2 1 {} 30} \
         [list r5l_kill jump {$s(st) == 1} $::N4_JUMP] {r5l_w 3} {r5l_to 460 punch} {r5l_kill fire {[n4_air 48 64]} {r5_shoot $t R}} {r5l_w 2} \
         {r5l_to 480 punch} {r5l_kill big {[n4_air 8 16]} {r5_shoot $t R}} {r5l_w 0} {r5l_time0 time0}] \
     d_one {{r5l_flight 1 1 punch 940} {r5l_kill flight1 1} {r5l_hit slab1 {r5l_flight $t 1 1 punch 930}} {r5l_flight 1 1 punch} {r5l_kill top1 1} \
-        {r5l_flight 2 1 punch 820} {r5l_kill flight2 1} {r5l_to 600 punch} {r5l_flight 2 1 punch} {r5l_kill top2 1} \
+        {r5l_flight 2 1 punch 820} {r5l_kill flight2 1} {r5l_flight 2 1 punch} {r5l_kill top2 1} \
         {r5l_flight 2 0 punch 800} {r5l_kill down2 1}} \
     d_two [concat [r5_way punch 0 1] {{r5l_flight 3 1 punch 690} {r5l_kill flight3 1} {r5l_flight 3 1 punch} {r5l_to 541 punch} {r5l_held 531 12} {r5l_kill clamps 1} \
         {r5l_to 600 punch} {r5l_kill past 1}}] \
