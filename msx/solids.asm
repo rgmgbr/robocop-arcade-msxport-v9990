@@ -491,7 +491,11 @@ sd_pts:                         ; IX -> an object: its points (none: none; C kep
 sd_pick:                        ; IX -> a pickup (C its index): his body on it, else its time; A kept (1)
         call sd_st
         or a
+        if J5B                  ; (the rifle's points below put spk_out past a jr)
+        jp z,spk_out
+        else
         jr z,spk_out
+        endif
         push hl
         push bc
         call robo_body
@@ -556,6 +560,9 @@ spk_e1:
         ld (hl),a
         jr spk_p
 spk_w3:
+        if J5B                  ; (nf5) 1,000 points ($1B3FA's code for type 5: $1DBA + 4 x $2C; MAME n5kl 1834, n5s3 2058): the drop's record
+        ld (ix+SO_PTS+1),010h   ; (msx/far10.asm x_drop10) has none, as round 4 keeps it
+        endif
         ld a,3
         ld b,015h
         jr spk_w1
@@ -701,6 +708,9 @@ sbr_d2:
         ld a,(ix+SO_T)
         cp 11
         jr c,sbr_out
+        if J5B
+        call sbr_box
+        else
         ld a,(hl)               ; his punch: its box in frame k, (x, y - 56 + 8k), half 8 x 8k
         add a,a
         add a,a
@@ -716,6 +726,7 @@ sbr_d2:
         ld b,8
         call sd_box
         pop hl
+        endif
         call sd_fist
         jr z,sbr_nohit
         ld a,(r_f236)
@@ -741,8 +752,12 @@ m3h_bfl: call m3_bfl            ; (m2h3: sound $0B there; map 2's bar flash: msx
         jr nc,sbr_out
 sbr_kill:                       ; killed: 400 points, its explosion at (x, y + 24), hidden at once
         ld (ix+SO_HID),2
-        call sd_pts
+sbr_k2: call sd_pts
         push bc
+        if J5B                  ; (nf5: its explosion's $25: MAME n5q 2119)
+        ld a,025h
+        call sfx
+        endif
         ld l,(ix+SO_X)
         ld h,(ix+SO_X+1)
         ld e,(ix+SO_Y)
@@ -755,6 +770,23 @@ sbr_kill:                       ; killed: 400 points, its explosion at (x, y + 2
         pop bc
         jp sbr_out
 
+        if J5B
+sbr_box:                        ; HL -> the bar's frame k: bx_b = its box, (x, y - 56 + 8k), half 8 x 8k (HL kept)
+        push hl
+        ld a,(hl)
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,-56
+        add hl,de
+        ex de,hl
+        ld b,8
+        call sd_box
+        pop hl
+        ret
+        endif
 sd_show:                        ; C = an object, IX -> it: the state to draw (a pickup on its blink's off
         ld a,(cr_jk)            ; turns, a killed bar: 0) against the one on the pages: a redraw when they
         or a                    ; differ and no other is under way
@@ -1663,7 +1695,11 @@ w3_box:                         ; IX -> weapon 3's shot: the first intact crate 
 w3b1:
         ld a,(ix+SO_KIND)
         or a
+        if J5B
+        jr nz,w3bar
+        else
         jr nz,w3b8
+        endif
         call sd_st
         or a
         jr z,w3b8
@@ -1685,6 +1721,25 @@ w3b8:
 w3b9:
         pop ix
         ret
+        if J5B
+w3bar:  dec a                   ; (nf5) the bar that has dropped: one of its shots takes all its 8 of energy and flies on (MAME n5b3 2259:
+        jr z,w3b8               ; the explosion at (1255, 496), $25, 400 points, gone 2 ticks later)
+        call sd_st
+        or a
+        jr z,w3b8
+        ld a,(ix+SO_HID)
+        or a
+        jr nz,w3b8
+        ld a,(ix+SO_T)
+        cp 11
+        jr c,w3b8
+        call sbr_box
+        call box_hit
+        jr z,w3b8
+        ld (ix+SO_HID),3        ; (sd_bar counts it in this tick yet)
+        call sbr_k2
+        jr w3b9
+        endif
 
 ; --- weapon 2's shot as two sprites (F5's b4c, W2-06; tools/msxw2.py: w2_tab). rs_shots made a row a shot,
 ; weapon 0's sprite for its code; for the shot of weapon 2 (codes 8-15, one at most) this puts its first
