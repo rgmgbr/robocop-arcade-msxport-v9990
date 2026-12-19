@@ -687,7 +687,7 @@ record whenever the inputs, state or frames shown change).
     `FUN_18be4`) puts him back at his last x when a probe is solid: he cannot walk through a
     crate (MAME: player_move at $18302 moved him to x 1204 every frame, $18932 put him back at
     1202), and he can stand on one.
-  - Broken by his punch only (`FUN_1a59c`, types 6 and up but $E/$F): his fist's box ($FFB586,
+  - Broken by his punch (or by weapon 3: `shot_w3_solids`) (`FUN_1a59c`, types 6 and up but $E/$F): his fist's box ($FFB586,
     the one obj_step4 tests) against the crate's box. When it overlaps and he is not punching,
     $FFB3C6 bit 2 is set (his attack button punches, as near a thug); when he punches: sound
     $0B, a 4-tick flash (+$11), hits + 1 (+$C); at the type's count ($1B408 + type - 6: 1 for
@@ -1294,9 +1294,15 @@ port use Easy). The port's side: docs/FULL_PORT_PLAN.md, section 8.
     frames (shot_frames_w3 $1590E by direction) are 48 x 48 grids of nine cells in palette 4: frame 0 a comet of
     14-31 x 16-31 px, then a white-hot ball growing to 46 x 48 (frames 3-5 shared by every direction of a half).
   - Its box is (0, 0, 24, 24) for every direction and frame ($CB0E[3] = $CC86 -> $CCC6).
-  - It breaks crates and drums: `shot_w3_solids` $3318, once a tick while it flies, marks the first solid in use, not
-    yet hit, of a type $33B4 lists (6-12) whose box meets its own (+$14 bit 0, the solid's hit). (I: the break then
-    runs as a punch's; the solid's own box in that test not read.)
+  - It breaks crates and drums: `shot_w3_solids` $3318, once a tick while it flies, marks the first solid in
+    use, not yet hit, of a type $33B4 lists (6-12) whose box meets its own (+$14 bit 0, the solid's hit).
+    `solid_punch` ($1A59C) then breaks it without a count, a flash or $0B: +0 bit 5 and the score. (NF1, REA;
+    the solid's own box in that test not read.)
+  - **A slip that pays points** (NF1, REA and MAME's run n5b3): `solid_punch` does so in every tick while +$14
+    bit 0 stands, and only `solid_draw` ($19FAE) ends it, which returns early for a solid outside x camera - 16
+    to + 272 (and y the same). The shot reaches farther (288, its box 24), so a crate struck past the view's
+    edge pays its points every tick until the view comes to it: two crates $B at x 1344, 281 px from the view's
+    left edge, 400 a tick for 85 ticks.
   - shot_offscreen ($11376): kept while camera < x < camera + D6 and the same for y (D6 304 for shot_fly, 288 here);
     the screen's x is x - camera - 16, so weapon 0's shots go 32 px past the right edge, weapon 3's 16.
 
@@ -1523,6 +1529,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
   - energy 8 (class 0), armoured, 400 points; a shot resting just short of it sounds $1D (one inside
     its ground box ends silently), the punch $0B; the death script
     $50B4: one explosion ($0E at (x, y + 24)); no touch damage; margins 128;
+  - his weapons at it (MAME, NF1, run n5b3): 0 and 1 stop at it, 2 flies through it and does it no harm, 3 takes
+    the 8 at once and flies on;
   - a ground: ground_probe's object pass ($20FC to $21BC) gives $281 in its frame's box, a wall and a
     floor for RoboCop;
   - pictures: 16 px wide, 16-112 tall (cell $3FE repeated, $3FF its foot; palette 12), its top at y -
@@ -1794,17 +1802,22 @@ spawned just before her, under one trigger (obj_spawn, REA).
     sound $1C at each change of side. Never damaged: it stops shots ($1D); touch -4, knock-back 32.
     `draw_14` ($A13E): its frame (32 x 32, palette 2), then a chain link ($424, 8 x 9) every 8 px from
     the pivot to under the radius - 8, straight into the sprite list: radius / 8 - 1 links, 10 at 88, 16 at 136, each
-    where the ball would be at that radius (corrected 2026-12-19, NF1: 11 and 17 before; 2,585 ticks of three fights).
+    where the ball would be at that radius (corrected 2026-12-19, NF1: 11 and 17 before; 3,931 ticks of six fights).
     Its box, for his shots ($D64C) and for its touch ($D00A): (0, 0, 16, 16);
   - MAME (map 3): the set came at frames 600-660; the cab over x 1630-1852, the ball over x 1570-1811
     and y 271-417; the operator fell in about 2 s; the cab destroyed at 1020, the end states from
     1320;
-  - MAME (2026-12-19, NF1: tools/v9k/nf1/nfcrane.py, six fights, 5,178 ticks): the cab turns at ticks 91, 147 and every
-    70 after, at x 1632 and 1768; the pump starts with the second turn; the ball's place x 1519-1804, y 396-448; the chain is
-    let out in three swings to the left out of four; $1B as the radius leaves 96, $1C each time the ball passes its
-    lowest point; the operator fires at ticks 18, 21, 24, 27 and every 35 after; $4D at 49, 113 and 241; every knock (76)
-    is the cab's two touch boxes' or the ball's, 24 ticks apart for a part. From the cab's energy 0: the operator falls in
-    the next tick, the ball goes at 12, the cab at 118, the sounds stop at 123, $4C at 188, STAGE CLEAR at 234.
+  - MAME (2026-12-19, NF1: tools/v9k/nf1/nfcrane.py, nine fights, 6,488 ticks): the cab turns at ticks 91, 147
+    and every 70 after, at x 1632 and 1768; the pump starts with the second turn; the ball's place x 1519-1804,
+    y 396-448; the chain is let out in three swings to the left out of four, a step on every even count of the
+    passes and in on the odd ones ($A376 tests $FF800A bit 0; a late pass counts, so one right after the crane's
+    coming puts every throw a tick earlier); $1B as the radius leaves 96, $1C each time the ball passes its
+    lowest point; the operator fires at ticks 18, 21, 24, 27 and every 35 after; $4D at 49, 113 and 241; every
+    knock (85) is the cab's two touch boxes' or the ball's, 24 ticks apart for a part; crouched he is under the
+    plain swing, and a throw reaches him. Nobody is taken away when the crane comes, and the clear waits for
+    nobody: the hostage, her taker and a thrower can stay to the round's end (run n5y). From the cab's energy 0:
+    the operator falls in the next tick, the ball goes at 12, the cab at 118, the sounds stop at 123, $4C at
+    188, STAGE CLEAR at 234.
 - **Map 4: two $22 with their $23, $24 and $1D v2** (`boss4_spawn` $B3CA spawns both groups at once,
   then $FFB3CC 1):
   - group 1, right of the view: $22 v1 (2127, 607; energy 20 / 10, +$27 7) at $FFB784, its arm $23
