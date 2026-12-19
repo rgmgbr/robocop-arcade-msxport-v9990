@@ -15,6 +15,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import nf3com as C  # noqa: E402
 import jy3_bank0 as B4  # noqa: E402
+import nf3_tune as TU  # noqa: E402
 
 J, V = C.J, C.V
 ALL5 = B4.ALL5
@@ -26,7 +27,10 @@ TOP, NTOP = B4.TOP, 2                       # the HUD's top group takes two entr
 CAB, LINK = 1.0, 0x424                      # the cab's and the ball's weight, of things that stand still on the roof's screen; the chain's cell
 R0, R1 = J.WIN0, J.WIN0 + J.WINH
 BOX = (C.WX0, C.WY0, C.WX0 + 8 * C.COLS, 1024)
-LIMITS = ((620, 255), (200, 255))           # the patterns and the 16 x 16 tiles that the walls and the flights may take
+LIMITS = ((638, 255), (200, 255))           # the patterns and the 16 x 16 tiles that the walls and the flights may take
+FLIGHTS = 1.5                               # the flights' weight: what the player climbs
+TUNE = 100                                  # the tuning's kicks (nf3_tune.py)
+CAB_Y = -111                                # the cab's picture's top from its place (nf3_layers.py)
 
 
 def scene_of(cx, cy):
@@ -70,6 +74,8 @@ class View:
         self.cams = cams or cameras()
         self.pal = C.pal()
         self.layers = [C.walls(), C.flights()]                          # 0 layer B, 1 layer A
+        early = C.flights(False) >= 0                                   # (on the floors below the broken flight's own it is not there: the
+        #                                                                 wall behind its lower end is seen)
         h, w = self.layers[0].shape
         self.W = [np.zeros((h, w), np.float32) for _ in range(2)]
         self.lo = [np.full((h, w), 99, np.int32) for _ in range(2)]
@@ -79,7 +85,7 @@ class View:
         for (cx, cy), n in sorted(self.cams.items()):
             n = float(n) ** 0.5                                         # a long wait in one place counts less than a walk through it
             at = np.s_[cy + R0:cy + R1, cx:cx + 256]
-            f = self.layers[1][at] >= 0
+            f = (self.layers[1][at] >= 0) if cy <= C.LATE_CAM[1] else early[at]
             near = {scene_of(cx + dx, cy + dy) for dx in (-MARGIN, 0, MARGIN) for dy in (-MARGIN, 0, MARGIN)}
             near = {s for s in near if abs(s - scene_of(cx, cy)) <= 1}
             for k, m in ((0, ~f & (self.layers[0][at] >= 0)), (1, f)):
@@ -118,22 +124,49 @@ def items_of(view, k):
     return rows, num[inv]
 
 
+def crane():
+    """The crane's pictures as (what, arcade palette) -> cells (code, flip x, flip y, dx, dy): the cab, the ball, a link of its chain."""
+    out = {}
+    for c, p, fx, fy, dx, dy, b in C.frame_cells(0x16, 1):
+        out.setdefault(("cab", p), []).append((c, fx, fy, dx, dy))
+    for c, p, fx, fy, dx, dy, b in C.frame_cells(0x14, 1):
+        out.setdefault(("ball", p), []).append((c, fx, fy, dx, dy))
+    out[("link", 2)] = [(LINK, False, False, 0, 0)]
+    return out
+
+
 def cab_items(view, weight=CAB):
-    """The cab's colours by arcade palette (1, 11) and the ball's with its chain's (2), in the roof's scene."""
-    out = []
-    n = {}
-    for c, p, *_ in C.frame_cells(0x16, 1):
-        n[("cab", p)] = n.get(("cab", p), 0) + np.bincount(J.cells()[c].ravel(), minlength=16)
-    for c, p, *_ in C.frame_cells(0x14, 1) + [(LINK, 2)] * 12:
-        n[("ball", p)] = n.get(("ball", p), 0) + np.bincount(J.cells()[c].ravel(), minlength=16)
-    tot = view.by[2] / (256 * J.WINH)                                  # the roof's pictures
-    for (who, p), h in sorted(n.items()):
+    """The crane's colours in the roof's scene: the cab's by arcade palette (1, 11), the ball's and its chain's (2). Those that show on the
+    window's lines 0 to TOP - 1 are "top": the chain's (from line 26 on) and what the cab has in its first eight rows (lines 28-35).
+    Returns (the items; the pictures as item numbers: (picture, how many are on the screen))."""
+    out, num, pics = [], {}, []
+    parts = crane()
+    tot = view.by[NS - 1] / (256 * J.WINH) * weight                      # the roof's pictures
+    top = {}
+    for (who, p), cs in parts.items():
+        for c, fx, fy, dx, dy in cs:
+            q = V.cell_pens(J.cells(), c, fx, fy)
+            for y in range(16):
+                if who == "link" or who == "cab" and dy + y - CAB_Y < 8:
+                    top.setdefault((who, p), set()).update(np.unique(q[y]).tolist())
+    for (who, p), cs in sorted(parts.items()):
+        h = sum(np.bincount(J.cells()[c].ravel(), minlength=16) for c, *_ in cs) * (12 if who == "link" else 1)
         h[0] = 0
         for pen in np.nonzero(h)[0]:
             rgb = view.pal[256 + 16 * p + int(pen)]
-            out.append({"top": False, "layer": (who, p), "pen": int(pen), "c5": tuple(int(v) for v in V.to5(rgb)), "rgb": tuple(int(v) for v in rgb),
-                        "w": float(h[pen] * weight * tot), "zone": (2, 2)})
-    return out
+            num[(who, p, int(pen))] = len(out)
+            out.append({"top": int(pen) in top.get((who, p), ()), "layer": (who, p), "pen": int(pen), "c5": tuple(int(v) for v in V.to5(rgb)),
+                        "rgb": tuple(int(v) for v in rgb), "w": float(h[pen] * tot), "zone": (NS - 1, NS - 1)})
+    for what, n in (("cab", 1), ("ball", 1), ("link", 12)):
+        img = np.full((160, 160), -1)
+        for (who, p), cs in parts.items():
+            if who == what:
+                for c, fx, fy, dx, dy in cs:
+                    q = V.cell_pens(J.cells(), c, fx, fy)
+                    t = img[dy + 120:dy + 136, dx + 64:dx + 80]
+                    t[q > 0] = [num[(who, p, int(v))] for v in q[q > 0]]
+        pics.append((img, n * tot))
+    return out, pics
 
 
 def loss(view, banks, idx):
@@ -150,37 +183,62 @@ def loss(view, banks, idx):
     return {s: [round(a / max(1, n), 2) for a, n in tot[s]] for s in range(len(banks))}
 
 
-def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limits=LIMITS):
+def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limits=LIMITS, tune=TUNE, lam=TU.LAM, flights=FLIGHTS, start=None):
+    """seeds, kicks: the search's starts and kicks (jy3_bank0.py); tune: the kicks of each one's tuning (nf3_tune.py); start: (the entries'
+    colour numbers 15 x scenes), in the search's place; flights: their pixels' weight."""
     view = view or View()
     bi, bn = items_of(view, 0)
     fi, fn = items_of(view, 1)
-    ci = cab_items(view, cab) if cab else []
+    for i in fi:
+        i["w"] *= flights
+    ci, pics = cab_items(view, cab)
     items = bi + fi + ci
+    n, off = len(items), len(bi)
+    nf = np.where(fn >= 0, fn + off, -1)
+    S = B4.Search(items, NS, 0)
+    N = TU.pairs(view, scene_of, np.where(nf >= 0, nf, bn), n, NS, R0, R1)
+    for k in range(off, off + len(fi)):                                 # (the flights' own steps weigh as their pixels)
+        N[:, k, off:off + len(fi)] *= flights
+    for img, w in pics:
+        q = np.where(img >= 0, img + off + len(fi), -1)
+        for A, B in ((q[:, :-1], q[:, 1:]), (q[:-1], q[1:])):
+            m = (A >= 0) & (B >= 0) & (A != B)
+            t = np.bincount(A[m] * n + B[m], minlength=n * n).reshape(n, n) * w
+            N[NS - 1] += t + t.T
+    rb = C.ring(bn)
+    tiles = [B4.tiles_of(rb, 0, (0, 0, rb.shape[1], rb.shape[0]), size) for size in (8, 16)]
     best = None
-    for seed in seeds:
-        S = B4.Search(items, NS, seed)
-        lines, v = S.run(kicks, False, hud)
+    for seed in seeds if start is None else (0,):
+        S.rng = np.random.default_rng(seed)
+        if start is None:
+            lines, v = S.run(kicks, False, hud)
+            P, a = B4.numbers(S, lines, ((bn, 0), (fn, off)), None)
+        else:
+            S.hud = hud
+            P, a = np.asarray(start), np.ones(n, np.int64)
+        T = TU.Tune(S, N, tiles, limits[0], hud, lam, seed)
+        P, a, v = T.run(P, a, tune, log)
         if log:
-            print(f"  seed {seed}: {v / S.w.sum():.2f}", flush=True)
-        if best is None or v < best[1]:
-            best = (lines, v, S)
-    lines, total, S = best
-    P, a = B4.numbers(S, lines, ((bn, 0), (fn, len(bi))), None)
-    joined = {q: B4.unify(S, P, a, q, num, off, BOX, lim) for q, num, off, lim in (("back", bn, 0, limits[0]), ("front", fn, len(bi), limits[1]))}
+            one, two = T.parts()
+            print(f"  seed {seed}: {v / T.unit:.3f} = {one / T.unit:.2f} + {lam} x {two / T.unit:.2f}; patterns, tiles {T.counts()}", flush=True)
+        if best is None or v < best[0]:
+            best = (v, P.copy(), a.copy(), T.counts(), T.unit)
+    total, P, a, counts, unit = best
+    if counts[0] > limits[0][0] or counts[1] > limits[0][1]:
+        print("nf3_bank0: layer B passes its limits:", counts, limits[0], flush=True)
     banks = np.zeros((NS, 16, 3), np.int64)
     for s in range(NS):
         banks[s, 1:] = ALL5[P[:, s]]
     A = np.append(a, 0)
     idxB = np.where(bn >= 0, A[np.where(bn >= 0, bn, -1)], 0).astype(np.uint8)
-    nf = np.where(fn >= 0, fn + len(bi), -1)
     idxA = np.where(nf >= 0, A[nf], 0).astype(np.uint8)
     pens = {}
     for k, it in enumerate(ci):
-        pens.setdefault(it["layer"], [0] * 16)[it["pen"]] = int(a[len(bi) + len(fi) + k])
+        pens.setdefault(it["layer"], [0] * 16)[it["pen"]] = int(a[off + len(fi) + k])
     rep = {"scenes": loss(view, banks, (idxB, idxA))}
-    for q in ("back", "front", ("cab", 1), ("cab", 11), ("ball", 2)):
+    for q in ("back", "front", ("cab", 1), ("cab", 11), ("ball", 2), ("link", 2)):
         rep[str(q)] = B4.de(S, P, a, lambda i, q=q: i["layer"] == q)
-    return {"tops": list(range(S.cap - hud + 1, S.cap + 1)), "banks": banks, "B": idxB, "A": idxA, "pens": pens, "joined": joined, "report": rep, "cost": total / S.w.sum(),
+    return {"tops": list(range(S.cap - hud + 1, S.cap + 1)), "banks": banks, "B": idxB, "A": idxA, "pens": pens, "joined": counts, "report": rep, "cost": total / unit,
             "changes": [int((P[:, s] != P[:, s + 1]).sum()) for s in range(NS - 1)], "items": items, "a": a, "P": P}
 
 

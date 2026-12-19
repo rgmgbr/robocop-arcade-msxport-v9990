@@ -285,7 +285,7 @@ def main():
               types={f"{t:02X}": {"entab": a, "frames": nf, "sets": bk.sets[t]["npv"], "flags": fl} for t, (a, nf, fl) in bk.ety.items()},
               tiles={"front": len(L["tA"]), "back": len(L["tB"])}, flights_patterns=L["n_flights"], flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost,
               low={s: {"banks": r["banks"], "writes": [[b, e] for b, e, _ in r["writes"]], "pixels_x_ticks": r["cost"], "least_slack": r["least_slack"]} for s, r in lows.items()},
-              car={"swapped": car["swapped"], "loss": car["loss"]}, scenes={"keys": keys, "entries_changed": fit["changes"], "loss": fit["report"], "joined": str(fit["joined"])},
+              car={"swapped": car["swapped"], "loss": car["loss"]}, holes=[list(h) for h in HOLES], scenes_n=len(keys), scenes={"keys": keys, "entries_changed": fit["changes"], "loss": fit["report"], "joined": str(fit["joined"])},
               named={k: [at, len(bk.named[k])] for k, at in sorted(bk.at_of.items(), key=lambda q: q[1])})
     packed = {"head": len(v9h), "cells": sum(p["packed"] for p in pages), "patterns": sum(s["packed"] for p in js["patterns"].values() for s in p["streams"]),
               "maps": sum(z["packed"] for z in js["zx0"].values())}
