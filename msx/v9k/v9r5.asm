@@ -106,7 +106,7 @@ m4z2:   ld (hl),0E0h
         ld (hl),010h
         inc hl
         djnz m4z2
-m4z3:   call X31_ce_wait        ; the last cell copied
+m4z3:   call M5_QW              ; the last cell copied
         ld hl,(v9_npic)
         inc hl
         ld (v9_npic),hl
@@ -193,8 +193,7 @@ m4cu3:  ld l,a
         ld (CMDB+2),hl          ; SY
         ld a,d
         ld (CMDB+1),a
-        call X31_ce_wait
-        jp m4_cut
+        jp M5_CQ                ; (nf4) to the V9990, or into the queue while it copies another (msx/v9k/v9mach5.asm)
         if $ > X31_st_key
         error "msx/v9k/v9r5.asm: piece 2 reaches st_key"
         endif
@@ -1074,6 +1073,9 @@ m4wx3:  ld a,b
         ret z
         ld hl,r4_wpx35
         jp m4_f35
+        if $ != M5_CUT
+        error "msx/v9k/v9r5.asm: m4_cut off msx/v9k/v9ram5.inc's M5_CUT"
+        endif
 m4_cut: ld hl,CMDB              ; (m4_cu's end) the command; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
         ld a,32                 ; interrupts' state kept (the closings' and set-ups' callers hold them off). Seven registers at a
 m4cut1: ld d,a                  ; time: a band's colours come a line late when its interrupt waits over 0.36 line (all 21: 0.6, 11:
