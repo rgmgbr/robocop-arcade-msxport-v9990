@@ -110,14 +110,15 @@ def walls(rail=True):
     return _world[("w", rail)]
 
 
-def flights():
-    """The six flights' world, the same form (-1: nothing)."""
-    if "f" not in _world:
+def flights(late=True):
+    """The six flights' world, the same form (-1: nothing); late False: without the broken one."""
+    if ("f", late) not in _world:
         w = np.full((1024, 2304), -1, np.int64)
         for r in FLIGHTS:
-            put(w, scenery_cells(r))
-        _world["f"] = w
-    return _world["f"]
+            if late or r != LATE:
+                put(w, scenery_cells(r))
+        _world[("f", late)] = w
+    return _world[("f", late)]
 
 
 def ring(img):
