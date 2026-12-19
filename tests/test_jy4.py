@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 V9 = ROOT / "msx" / "v9k"
-FILES = ("v9map4.asm", "v9r4.asm", "v9pic4.asm", "v9hud4.asm", "v9shut4.asm", "v9load4.asm", "v9mach4.asm", "v9boss4.asm")
+FILES = ("v9map4.asm", "v9r4.asm", "v9pic4.asm", "v9hud4.asm", "v9hud4q.asm", "v9shut4.asm", "v9load4.asm", "v9mach4.asm", "v9boss4.asm")
 # (file, label): where the command's mask comes from. m4_cut: CMDB's, the round's set-up writes it once (R4_WM); r4_names: its own
 # block; the three of v9shut4.asm: S4_CB's, written by s4_spr (the slots) and by s4_go (by the destination's half) before them;
 # m7_cmd: jy7's blocks, each with its own

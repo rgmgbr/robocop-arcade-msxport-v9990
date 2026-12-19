@@ -128,6 +128,7 @@ h4_tab:                         ; HSAT, HLINE and hud_n as hs_build, hud_put, pu
         ld a,HEAD
         call map8
         xor a
+        ld (m4_hok),a           ; (without m2_hud's two digit blocks: msx/v9k/v9hud4q.asm)
         ld (m4_n),a
         ld (m4_k),a
 h4u1:   ld a,(m4_k)
