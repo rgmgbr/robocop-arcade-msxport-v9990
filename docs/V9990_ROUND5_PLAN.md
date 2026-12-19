@@ -1,0 +1,139 @@
+# Round 5, the narcotics factory, on the V9990: the plan (2026-12-19)
+
+The user, 2026-12-19, on test ROM 56: "a rom 56 ficou perfeita. continue o port para o proximo nivel". The junk yard is closed as
+test ROM 56 has it (docs/V9990_MAP4_PLAN.md).
+
+**The names:** the arcade's round 5 is the user's "mapa 5" and **the code's map 3** (`st_map` 3). This plan says "round 5" for the round
+and "map 3" for the code. It goes from round 4's last text to round 5's end, and nothing past it: after round 5 this build ends the game as it
+does after round 4 today (the record's name entry, then the front). What comes next is planned only once the user closes this one.
+
+Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k. The steps are named nf0, nf1, ... (section 4).
+
+**State** (2026-12-19, 11:30): the plan's first version. nf0 to nf3 start from it, side by side.
+
+## 1. What is known
+
+### 1.1 The arcade's round 5 (docs/dossiers/F8_map3.md, docs/ARCADE_ANALYSIS.md; V unless marked)
+
+- **The place:** 1,536 x 768 px, five floors in a zigzag: the street (y 992), then y 880, 752, 624 and the top floor (y about 480), which leads
+  out to the roof and the crane under a teal sky. RoboCop starts at (384, 992), the camera at (256, 752); the boss point is camera (1536, 256).
+- **One tile layer, and no back layer** (V, tools/levelmap.py: the back's block map is empty): 126 distinct tiles of 16 x 16 in nine blocks of 256 x
+  256. So no parallax. Two floors stand on the screen at once, each with its own crowd.
+
+| World y | Blocks used (world x) |
+|---|---|
+| 256-511 | 1024-1791 |
+| 512-767 | 256-1279 |
+| 768-1023 | 256-767 |
+
+- **The six stair flights** ($0A, 160 x 144, 176 x 160 and 96 x 112 px) are sprites that the arcade draws over everybody: who climbs is seen through the
+  flight's mesh. The rail $15 (192 x 48) on the roof stands behind everybody.
+- **The round:** TIME 4:00, tune $33, the text "Narcotics factory is discovered. Uphold the law.", 117 spawn records. Its end: STAGE CLEAR, its texts,
+  BONUS 40000.
+- **Seen on rounds 1, 2 and 4 already** (this edition draws them): the thugs $01 and $2B, the throwers $1D, the chainsaw thugs $09, the hostage pair
+  $03 and $04, the sniper $0F, the slabs $12, the dropping bar $11, the police car $19, the crates, the drums, the pickups, weapon 3's fire.
+- **New here:** the slabs in groups of two and three; the clamps $13, two pairs, which catch him (his state 3, as the claws of round 4) and push him; the flights;
+  the crane: the cab $16 (96 x 112), its ball $14 on a chain (32 x 32, the chain 10 to 16 links) and the operator $01 v5 in the cab.
+
+### 1.2 Where this edition stands (V)
+
+- **The rules are in the tree:** the MSX2 edition's map 3, released in 1.0.0 and 1.0.1 (msx/crane.asm, msx/far17.asm x_o13 and others), with its caps and
+  its 25 Hz pictures. The V9990 build has never run them.
+- **Nothing of it is drawn on the V9990,** and no V9990 data of it exists.
+- **After round 4** the game goes to the name entry.
+- **The engine that round 4 brought** takes a map as data: packed cells unpacked into the turbo R's RAM, a store in both halves of the V9990's memory, page 0 of its
+  own with a table of hooks, the crowd's gate, the windows, the rules run from RAM at 28 to 30 ticks a second (iCloud build/archive/jy4/iface.md, jy5/iface.md, jy3/format.md,
+  jy10/report.md).
+- **The ROM is full:** one whole bank is free (159).
+
+## 2. When it is done (map 1's standard, for this round)
+
+1. **The pictures:** the scenery pixel-exact, the flights over the crowd as in the arcade; the colours nearest the arcade's, never a grotesque swap.
+2. **The HUD** at its places, with the ENEMY bar for the crane and weapon 3's icon.
+3. **Every enemy and every object the arcade shows,** whole, in its own colours, never over 16 sprites a line, no flicker. When a line has no room, the next
+   enemy waits out of view (the user's rule).
+4. **The rules and the timing:** the key moments at MAME's within the gate's holds; the pace never slower than the arcade's at the same place. Every cap of the
+   MSX2 edition that this machine does not need goes.
+5. **The sound:** every tune, voice and effect at the arcade's ticks, with an OPL4 and without one.
+6. **The screens' order:** round 4's last text, round 5's text, the opening, READY?; a death and the return, on every floor, on a flight, in the clamps and at the crane; a
+   game over; the end: STAGE CLEAR, the closing, the texts and the bonus.
+7. **The test ROM:** from a fresh clone, with its two cheat twins and the 5 key at START, checked as test ROMs 55 and 56.
+
+**What the checks of round 4 found, to be right here from the start** (iCloud build/archive/jy8 and jy9, report.md). Every one was seen by a player's eye or would have been:
+
+- the window after a death opens on him standing, with his gun in his hand, in every case (his blink as a new life must not hide him in it);
+- a window opens and closes over black only, with nothing left on the screen;
+- STAGE CLEAR and the HUD's bands borrow palette entries: nobody on the screen may use them then;
+- a band's colours in force on its own line: no `di` over 20 us while the display is on;
+- a still thing (crate, drum, bar) never goes away whole for want of room: it loses a line at most;
+- on a full line the bullets give way before a man does, and a man before RoboCop;
+- nobody let in inside a wall, or on ground that is not his record's;
+- his green after a hit 4 ticks (8 only when he is thrown back), the vehicle's green on all its parts, every shot of a tick counted;
+- caught crouching, he stays crouched; the explosions of a broken hold are shown;
+- a tune that ends leaves no note (OPL4), and the round's tune stops at the arcade's frame;
+- with no key at all nothing freezes, and the reset button at any moment gives a fresh round 1.
+
+## 3. The design (the main thread, 2026-12-19, before the measures)
+
+### 3.1 The layers
+
+- **Layer B holds the walls** (the arcade's tile layer, with the rail $15 drawn into it). **Layer A holds the six flights** and nothing else on the floors: pen 0 everywhere
+  between them. Both scroll with the camera, 1:1.
+- **Everybody the arcade draws before the flights is a sprite behind layer A** (bit 5 of its attributes, as in round 4's arena); the HUD and whatever the arcade draws after the
+  flights stand in front. So a flight costs no sprite, and no line over 16 comes from it.
+- **On the roof layer A is free** (the last flight ends at about x 1,215, I; the camera stands at 1,536): **the cab of the crane is layer A there,** moved by A's scroll, as map 2's van. Its
+  hit flash is another palette bank or other names. The ball, the chain and the operator are sprites.
+
+### 3.2 The vertical ring
+
+The world is 768 lines high and the V9990's name table holds 512. It is enough as it is, with no row ever sent in play (V, the blocks' table in 1.1): for every x under 1,024 only y 512 to 1023
+is used, and from 1,024 on only y 256 to 767. A column is therefore sent whole, its 64 rows in ring order (name row = y / 8 modulo 64), with the 512 lines that its x has. The scroll is the
+camera's y modulo 512.
+
+### 3.3 The colours
+
+- Bank 0 for the walls, by scene: the floors, and the roof with its sky. Banks 1 to 3 are the crowd's as round 4 has them, so that its cells are shared byte for byte.
+- The flights, the slabs and the clamps are the arcade's palette 14; the cab is 1 and 11. Where they go (bank 0, or entries of banks 1 to 3) is nf3's fit.
+- The sky is in view from the moment the camera climbs to the top floor (world y under 368, x from 1,024 on). A change of scene must not be seen.
+
+### 3.4 The memory
+
+- The V9990: the walls need few patterns, so layer B's half holds more of the store than in round 4. Every key in VRAM, as there.
+- The turbo R: round 4's segments, loaded with round 5's data at its set-up. The rules run from RAM from the start (jy10's way).
+
+### 3.5 The ROM (measured on test ROM 56)
+
+About 10 whole banks (the head 6, code 3 or 4) and some 40 KB of packed data. **They come from places that no closed round reads in play:**
+
+- the six blobs of V9958 tile strips (S2 to S7, 6 banks), which this edition never shows (I: to be proven);
+- the maps 5, 6 and 7 (M5, M6, M7: 4 banks, 27 KB, 10 KB packed): packed, they go into the places below until their round comes;
+- **the last 2 KB of each of the 59 banks of effects** (64-122): only A000h-B7FFh of such a bank can be played, so 120,832 bytes stand empty. Packed streams can lie there in
+  pieces of 2 KB: the loader gathers them in RAM and unpacks from there.
+
+Rounds 1, 2, 3 and 4 keep their data, their code and their timing.
+
+### 3.6 The code
+
+Round 4's banks (FAR35 to FAR40) are the base of round 5: its data in the same form, its own hooks, its own gate tables. Where round 4's code can serve both rounds by a table or by the map's number, it is shared;
+**round 4 must then play as in test ROM 56, tick for tick and pixel for pixel** (nf2 makes the guard that proves it). Rounds 1, 2 and the bonus round keep every byte that they run (tools/v9k/jy5/r12code.py, in `make test`).
+
+## 4. The steps
+
+| Step | What | After | Emulator |
+|---|---|---|---|
+| **nf0** | The room of 3.5, with the packer and the loader's gathering | - | openMSX b |
+| **nf1** | The arcade's round 5 measured in MAME; what our rules cut | - | MAME |
+| **nf2** | Round 5 reached from round 4 and by the 5 key, its rules run to the clear; the frame for the drawing (banks, page 0, hooks); the guard of round 4 | - | openMSX a |
+| **nf3** | The pictures: first a draft complete in form, then the fits, the previews, the proof against MAME | nf1's captures for the fits | none |
+| **nf4** | The drawing: the loader, the two layers, the zigzag camera, the scenes, the HUD, the windows, RoboCop and the crowd behind the flights, the slabs, the clamps, the bar | nf2, nf3's draft, nf0 | openMSX |
+| **nf5** | The rules: the crowd's slots and gate on two floors, the caps that go, the clamps and the slabs as the arcade's, the sounds, the rules from RAM | nf1, nf2 | openMSX |
+| **nf6** | The crane and the end: the cab in layer A, the ball, the chain, the operator, STAGE CLEAR, the texts | nf2, nf3's draft | openMSX |
+| **nf7** | The checks by eyes that did not build it: the floors, the flights, the clamps, the deaths, the screens | nf4, nf5 | openMSX |
+| **nf8** | The same for the crane, the end and the sound | nf5, nf6 | openMSX |
+| **nft57** | Test ROM 57 with its cheat twins | all | openMSX |
+
+Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
+
+## 5. What each step found
+
+Each step adds its section at the end of docs/V9990_PLAN.md; the plan here keeps only what changes the design.

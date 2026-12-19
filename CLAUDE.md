@@ -26,7 +26,11 @@ edition, including the two workspace rules the user set aside for it.
 - **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
   - A later map is never surveyed, planned or built before the current one is finished.
   - Speed comes from more work on the current map only.
-  - Map 4, the junk yard (the arcade's round 4), is the current one. Its plan: `docs/V9990_MAP4_PLAN.md`.
+  - Round 5, the narcotics factory (the code's map 3, the user's "mapa 5"), is the current one. Its plan:
+    `docs/V9990_ROUND5_PLAN.md`.
+- **Map 4, the junk yard (round 4), is finished as test ROM 56 has it** (the user, 2026-12-19: "a rom 56 ficou perfeita.
+  continue o port para o proximo nivel"). Its plan and steps: `docs/V9990_MAP4_PLAN.md`; its known differences: test ROM 56's
+  notes.
 - **The bonus round is finished as test ROM 54 has it** (the user, 2026-12-18: "está perfeito a rom 54. vamos prosseguir o port
   para finalizar o proximo estágio, o ferro-velho"). Its plan and steps: `docs/V9990_BONUS_PLAN.md`; its known differences: test
   ROM 54's notes.

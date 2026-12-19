@@ -9,6 +9,9 @@ front). The next round is planned only once the user closes this one.
 
 Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k.
 
+**Closed** (the user, 2026-12-19, on test ROM 56: "a rom 56 ficou perfeita. continue o port para o proximo nivel"). What follows is
+its history; a small difference found later goes into the notes' known differences, not into a new step.
+
 **State** (2026-12-19, 00:10): the whole round is drawn and plays by the arcade's rules, from the bonus round's last text to the
 arrest, its texts and the front. The steps jy1 to jy10 and JYSTAND (RoboCop on his feet as the window opens after a death, on every
 map: the user's order) are merged. The checks by eyes that did not build it are done: jy8 the street, the machines, the deaths and
@@ -185,7 +188,7 @@ rules.md (iCloud build/archive/jy1) lists what our rules cut. What changes for m
 | **jystand** | After a death the window opens on him standing, on rounds 1 and 2 too (the user, 2026-12-18) | - | done |
 | **jyt55** | Test ROM 55 with its cheat twins: the fresh clone, the whole game by keys, the idle path, the notes | all | done: the user's test |
 | **jytime** | TIME red under 0:30, on rounds 1, 2 and 4 (the user, 2026-12-19) | - | done |
-| **jyt56** | Test ROM 56: test ROM 55 with step jytime, and its cheat twins | jytime | done (2026-12-19), sent: the user's test |
+| **jyt56** | Test ROM 56: test ROM 55 with step jytime, and its cheat twins | jytime | done (2026-12-19); the user closed the map on it |
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
 
