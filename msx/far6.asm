@@ -588,6 +588,15 @@ tmw1:
         ld a,(en_xf)            ; (the old x whole, its fraction too: F5's b3b, the chainsaw thug's landing
         sub e                   ; x as MAME's)
         ld (en_xf),a
+        if J5B                  ; (nf5: rising, the arcade writes the new x's whole part all the same)
+        ld a,(en_air)
+        or a
+        jr z,tmw2
+        ld a,(en_vy+1)
+        rla
+        ret c
+tmw2:
+        endif
         ld hl,(en_x)
         ret
 tm_win:                         ; HL = the distance - 1 past the window's near edge (without the margin),
@@ -1691,9 +1700,19 @@ swl2:
         ld hl,0
         ld (en_vx),hl
 swl3:
+        if J5B                  ; (nf5: the arcade turns it after the next tick's move: from the second tick after the touch)
+        ld hl,en_ph
+        ld a,(hl)
+        rrca
+        jr nc,swl4
+        set 1,(hl)
+        rrca
+        jr nc,swl4
+        else
         ld a,(en_ph)
         rrca
         jr nc,swl4
+        endif
         ld hl,(en_vx)
         call neg_hl
         ld (en_vx),hl
@@ -1702,10 +1721,18 @@ swl4:
         ld de,(en_y)
         or a
         sbc hl,de
+        if J5B                  ; (nf5: 80 px below it as above, $1232E: from there he falls through the floors)
+        call m,neg_hl
+        ld de,80
+        or a
+        sbc hl,de
+        ld a,0
+        else
         ld a,0
         jp m,swl5               ; (below the take-off: obj_after's)
         ld de,80
         sbc hl,de
+        endif
         jr c,swl5
         ld hl,(en_vy)
         inc h
@@ -1865,7 +1892,11 @@ sw_atab:                        ; $12222: the thrust, three swings overhead, the
         db 11, 12, 9, 10, 9, 10, 9, 10, 11, 12, 14, 13, 14, 13, 14, 13
 
 tr_09:                          ; the chainsaw thug: the street, always a target, the walls, his own leap
+        if J5B                  ; (nf5: the factory's floors end: he walks off and falls, as obj_after's $09)
+        db 0, TF_WALL|TF_OWNY|TF_GRAV
+        else
         db 0, TF_WALL|TF_OWNY
+        endif
         dw sw_tick, 0
         dw tb_09, 0             ; his boxes by frame, touching with them
         db 19                   ; frames
@@ -1891,7 +1922,11 @@ tbx9c:
 tbx9d:
         db 2, 0,-24,8,24, 23,-7,8,4
 td_09:                          ; $4FB8: the hop (held through it, then 5 ticks), falling 6, down 6, dead 16 (MAME: gone 55 ticks after the kill)
+        if J5B
+        db 15,5, 16,5, 17,5, 18,16, 0FFh,0FFh
+        else
         db 15,4, 16,5, 17,5, 18,15, 0FFh,0FFh
+        endif
 
 tr_03:                          ; the taker: the street, his class by his tick, the walls
         db 0, TF_CLASS|TF_WALL

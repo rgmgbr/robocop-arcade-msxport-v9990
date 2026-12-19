@@ -42,6 +42,20 @@ if {[info exists ::r5_tab]} { source $::r5_tab }
 set ::r5_walks(quiet2) {}
 foreach l [r5_way punch] { lappend ::r5_walks(quiet2) $l {r5l_stand 60} }
 lappend ::r5_walks(quiet2) {r5l_to_boss punch} {r5l_stand 1500}
+# (nf2's leg took the top of a crate for the flight's steps and walked off it again, for ever: past both ends it walks on to the foot)
+catch {rename r5l_flight0 ""}
+rename r5l_flight r5l_flight0
+proc r5l_flight {t n up how {stop 0}} {
+    upvar #0 ::r5_st s
+    lassign [lindex $::R5_FLIGHT $n] k fx fy tx ty
+    set x0 [expr {$up ? $fx : $tx}]; set y0 [expr {$up ? $fy : $ty}]
+    if {$s(st) == 0 && $s(y) != $y0 && (($s(x) > $fx + 4 && $s(x) > $tx + 4) || ($s(x) < $fx - 4 && $s(x) < $tx - 4))} {
+        set g [r5_goto $t $x0 $how]
+        if {$g ne ""} { return $g }
+    }
+    r5l_flight0 $t $n $up $how $stop
+}
+catch {rename r5_tick0 ""}
 rename r5_tick r5_tick0
 proc r5_tick {} {
     if {!$::r5_end && [r5_b st_map] == 3 && [r5_b st_round] == 5} {

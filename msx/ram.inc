@@ -1361,7 +1361,9 @@ J5_HIT:    equ EX5+EX4_N*EX4_L ; C0C9h: 3 x NSHOTS, J4_HIT's and a third group (
 J5_GX:     equ J5_HIT+3*NSHOTS ; C0D2h: 3, J4_GX's
 W5_N:      equ J5_GX+3         ; C0D5h: (nf5) the records that have come and wait to be made (msx/v9k/v9gate5.asm): how many,
 W5_B:      equ W5_N+1          ; C0D6h:   the ticks in which one has waited (0-255, the checks')
-J5_END:    equ W5_B+1          ; C0D7h (9 bytes more to ST3)
+W5_SD:     equ W5_B+1          ; C0D7h:   the solids' next in the arcade's list (msx/v9k/v9gate5.asm s5_sol),
+W5_SG:     equ W5_SD+1         ; C0D8h:   the solid looked at in this tick: far out of the view it is gone
+J5_END:    equ W5_SG+1         ; C0D9h (7 bytes more to ST3)
         if (EX5 < MAPRAM+060h+SL_LEN) | (J5_END > MAPRAM+0E0h)
         error "msx/ram.inc: map 3's own bytes meet the slabs' copy or ST3"
         endif

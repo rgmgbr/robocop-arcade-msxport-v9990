@@ -498,6 +498,14 @@ sd_pick:                        ; IX -> a pickup (C its index): his body on it, 
         ld de,0
         ld a,8
         ld b,a
+        if J5B                  ; (nf5) the rifle's box is 24 x 8 ($1B336's sixth: MAME n5n takes it at 1834, 27 px off)
+        ld a,(ix+SO_TYPE)
+        cp 5
+        ld a,b
+        jr nz,spk_bx
+        ld b,24
+spk_bx:
+        endif
         call sd_box
         call box_hit
         pop bc
@@ -1368,12 +1376,47 @@ swj1:
         add hl,de
         ex de,hl
         pop hl
+        if J5B                  ; (nf5) any cell of the map that is not 0 too, a flight's as well ($18BB2 asks for the byte alone)
+        push hl
+        push de
+        dec h                   ; BC = its column x 2, A its row
+        ld a,l
+        and 0F0h
+        ld l,a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld b,h
+        ld c,l
+        dec d
+        ld a,e
+        srl d
+        rra
+        srl d
+        rra
+        srl d
+        rra
+        srl d
+        rra
+        call map_word           ; (its bits 9-15 the cell's 0-5 and 7, bit 8 the tile's)
+        ld a,d
+        and 0FEh
+        pop de
+        pop hl
+        jr nz,swj2
+        endif
         call sd_in
         ret nz
+swj2:
         ld hl,(cr_prx)
         ld (rx),hl
-        xor a
+        xor a                   ; (Z)
+        if J5B == 0             ; (nf5: $18BD0 writes the whole part alone: the next knock starts from the fraction)
         ld (rx_f),a
+        endif
         ret
 
 x_sd_w2new:                     ; (shot_new, weapon 2: wp_cur 2) its shot (MAP2_TRUTH.md 4.9, 2.11): weapon 0's
@@ -1452,10 +1495,39 @@ w3_new:                         ; (F7c; shot_new, wp_cur 3: player_attack's $185
         cp b
         ret z
         ld a,(ix+0)
+        if J5B                  ; (nf5) weapon 3's own muzzle: $186B2 takes the second half of $186F4 (MAME n5n, n5w: 24 px ahead
+        ld l,a                  ; of weapon 0's, so that the ball is out of reach two ticks sooner and the next press fires)
+        ld h,0
+        add hl,hl
+        ld de,w3_mz
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push de
+        ld a,e
+        ld l,(ix+2)
+        ld h,(ix+3)
+        call add_signed
+        ld (ix+2),l
+        ld (ix+3),h
+        pop af                  ; (its y's)
+        ld l,(ix+5)
+        ld h,(ix+6)
+        call add_signed
+        ld (ix+5),l
+        ld (ix+6),h
+        ld a,(ix+0)
+        endif
         add a,a
         add a,48
         ld (ix+0),a
+        if J5B
+        jp w2n_on
+w3_mz:  db 0,-24, 8,-8, 24,1, 0,0, 0,0, 0,0, -24,1, -12,-10     ; by aim: past weapon 0's (msx/shots.asm muzzle)
+        else
         jr w2n_on
+        endif
 
 ; --- (F7c) weapon 3's shot each tick (shot_w3 $114E2, state 0; x_sd_tick's start: after the enemies' hits, as
 ; shots_move comes after them): its age + 1 (+$C), x and y + its speed (shot_move: weapon 1's, by its direction),
