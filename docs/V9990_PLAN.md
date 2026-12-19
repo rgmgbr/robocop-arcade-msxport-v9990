@@ -11443,6 +11443,57 @@ a lighter red, as on rounds 1, 2 and 4.
 
 **Left to the next steps:** to draw it all (nf4 the floors' objects, nf6 the crane), the crowd's gate with lines.txt (nf5), the user's look at the previews.
 
+## NF4 (2026-12-19): round 5 drawn whole: the machines, him held, every weapon and fire, the depth; every screen and death; its ticks from RAM; no test ROM
+
+Round 5 of the player is the code's map 3. NF2 had its walls, its flights, RoboCop and the crowd's pictures on the screen; this step drew what was missing, held every picture against NF3's model, every death and every screen, and brought the pace to round 4's.
+The reports, outside the repository: build/archive/nf4/ (report.md, LINES.txt, sheets/).
+
+**What it is now:**
+- **The floors' objects** (msx/v9k/v9mach5.asm, FAR37, laid over map 3's page 0 at the set's load): the slabs and clamps with their hit's green, RoboCop held by the clamps (standing, crouched, by the windows he has won), weapon 2's and 3's shots and their burst, the sniper's fireball with its two flashes, the dropping bar by its length
+  (five entries of bank 2) and its flash, the crates' flash. All from the rules' bytes of the tick that is drawn.
+- **The depth.** The arcade draws the flights in its list 4, by their slots. Here a sprite behind layer A has one bit of its last byte set: everybody and everything on a flight stands behind its mesh; slabs, clamps and explosions before or behind it by flight, from MAME's slots (the table at the head of v9mach5.asm). On the roof nobody is behind the cab.
+  Round 5's explosions all go to a list of their own (EX5), because one left in the crowd's slots was drawn in map 2's list.
+- **Two colours by scene:** bank 0's entries 14 and 15 under the HUD's top group are each scene's own (M5_MID), written where the camera's x and height change the scene.
+- **The pictures are faster** (a fullest picture 13.3 ms without the interrupts, 16.5 before; round 4's 12.6 to 12.8): the new cells wait in a queue of 16 for the V9990, not the picture for each copy (a copy takes it some 0.25 ms); a record's pieces are placed by two sums of bytes where his anchor is on the screen; his green cells serve while their slots hold them.
+- **The rules' page** (msx/v9k/v9rul5.inc, round 4's way): inside a tick page 0 is the mapper's segment 15 with nine pieces of FAR44, FAR17, FAR18, FAR10, FAR43 and FAR2; a third of a tick had run from the cartridge. tools/v9k/rul4.py makes both rounds' pages. Four places stay the ticks' own data: 0000h-00FFh (the crowd's second run of slots), 2F80h-2FFFh,
+  3902h-3903h and 3FC0h on. T5_15 puts the page in, T5_09 the picture's.
+- **The fault that the page brought, and what finds its class.** Shared code that a tick calls and that reads or patches the RENDERER's page 0 finds the rules' there: STAGE CLEAR's letters were not armed on round 5 (FAR2's ecl_v9a calls FAR34's sc_arm). clear_far2's call now goes through t5_ec, with the picture's page in. Two tools look for the next one:
+  - `tools/v9k/jy10/p0chk.tcl` watches a run: every read, write and call of page 0 while the rules' page is in. Its own rule of round 4 missed this fault, because the stray read fell on a piece; now a data read of a piece by code outside page 0 is a fault (`bad_d`): with t5_ec's call blanked in a run it tells FAR34's sc_arm at the jingle's tick. With `set ::J CLONE; set ::pk_map 3` in the run's hook behind the pilot; OUT/p0chk.txt begins with "ok" or with the faults;
+  - `python3 -I tools/v9k/nf4/p0list.py` lists by the sources every routine that a tick can reach and that touches page 0, each with why it is right, and ends with 1 at one that it does not know. Three ways lead from a tick into the renderer's banks: a new life's closing (r5t_lcl), the stage's clear (t5_ec) and the picture; each has the picture's page in.
+- **The tools** (tools/v9k/nf4/): n4chk.py holds every picture's sprite table against the rules' bytes, entry by entry, and whole frames against NF3's model (`--lines` writes who stands on a line over 16); n4deaths.tcl and n4win.py every frame of the windows at his deaths; n4rows.tcl rows of frames; n4load.tcl and n4load.py what the screen shows while a round loads;
+  n4pace.py the pace by floor; n4prof.py where the time goes; n4sheet.py pairs beside the arcade at equal ticks.
+
+**Verified (V), all in openMSX:**
+- **V [NF4] the pictures:** the last ROM (5a3246b7, built whole from the three steps' merged branches) on the FS-A1GT, eight courses, the quiet hand and the rescue among them: 29,862 pictures, every sprite's entry as the rules' bytes of its tick ask (from the crane's start on by the crane's own checker, tools/v9k/nf6/c5chk.py, on whole frames);
+  2,516 whole frames equal to NF3's model in every pixel, none torn, the HUD's sprites and layer A's names right; at most 117 of the table's 125 entries. On the FS-A1ST the ROM before the last two merges (3618b34f): 29,865 pictures and 2,517 frames, the same.
+- **V [NF4] frame by frame:** 2,000 frames in a row on the six flights, up and down, alone and with the whole crowd: each equal in every pixel, none goes back to an older picture, none leaves one out.
+- **V [NF4] the deaths:** 27 on the last ROM on the FS-A1GT (the street at the start, walking, twice in a row, in a jump, with weapon 2's and 3's shots in the air, at TIME 0:00; every flight, its foot or its top; in the clamps' grip standing, crouched and by the game's own hit; the roof; the crane): 4,704 frames of the windows, each the play's own picture, its closing, black or its opening, with nothing left on the screen
+  (n4win.py; with the crane drawn, tools/v9k/nf6/c5win.py). Before the last merges 24 on the GT and 26 on the FS-A1ST, 8,667 frames, the same. GAME OVER: black 4 frames, the letters 253, black 41, the front, as on round 4.
+- **V [NF4] the load:** the screen is black 3.5 s between the text's last letter and READY? (round 4: 4.0 s), the first tick comes 18.2 s after the key (18.6 s). A new life loads nothing. After round 5's end and after a GAME OVER on it, a new game's round 1 plays its record's 1,779 and 1,900 ticks and round 4 its 813, none different, with their own pictures.
+- **V [NF4] beside the arcade:** 1,722 pairs at equal ticks of six of MAME's runs: in 1,716 his place and the camera are MAME's to the pixel; build/archive/nf4/sheets/ has the floors, each flight with him and the crowd behind its mesh, the machines, the weapons, the screens.
+- **V [NF4] the pace:** 30 ticks a second on every floor (the slowest five seconds of any course: 29.6). Pictures: 27 to 30 a second, but with the whole crowd on flight 2 (19 to 20), on floor 752's left side (17) and on flights 3 and 4 (22 to 26). The slowest five seconds of the eight courses: 16.0, 17.0, 17.6 three times, 22.8, 29.4 and 29.8 (round 4: 17 to 23).
+  The dearest single pictures take 47 to 63 ms. Before the rules' page the two fullest courses fell to 8.4 and 8.2.
+- **V [NF4] the lines** (LINES.txt): seven courses, 25,990 pictures: 938 have a line that would pass 16 sprites (27 at most); people are short of 2,974 lines in 354 pictures, still things of 3,270 in 321, shots and fire of 6,362 in 417. No character goes away. What can be seen: the roof's crate at (1568,463) with a hole of 14 to 32 lines for 7 to 10 pictures while a crowd stands before it, there once the freed hostage's legs for 4;
+  floor 752's crate at (832,735) without its lowest 8 lines for 9 to 24 pictures. The gate (NF5's) counts people only. One that counts the crates too was built and measured: people would lose half as much again (4,590 lines in 449 pictures) for a third less off the still things (2,093 in 221), so it was not taken.
+- **V [NF4] page 0:** watched with no fault: whole courses to STAGE CLEAR, with the crowd alive (and 26 s on) and with nobody; F5 before the crane, in its fight and at its third death; every death of the list above with its new life, among them in a jump, twice in a row, at TIME 0:00, in the clamps' grip, with weapon 2's and 3's shots in the air; the grip let go, and held 290 ticks;
+  the sniper's rifle picked up and used; hit flashes; the last life with GAME OVER and the front (this port has no continue). By the sources: 39 of the 3,122 routines that a tick of round 5 can reach touch page 0, each with its reason.
+- **V [NF4] one way on floor 880:** the arcade's lock grid (task_03 $2CB2; build/conv/maps.json) locks the view to the right while he stands at x 384 to 639 there. So who comes down flight 2 again is stopped at the view's right edge (x 496), and only the flight goes on. The port does what the table says; no run of MAME's went that way.
+- **V [NF4] round 4 is as it was:** on the same file NF5's and NF6's runs of round 4's record: 2,722 and 2,518 ticks equal and 63 pictures the record's; rounds 1 and 2 their 6,426, 4,220 and 1,117 ticks and the bonus round its 5,492 frames.
+- **V [NF4]** tests/test_nf4.py: 27 tests, every check given a fault; ramlint, banklint, renderlint, stublint 0.
+
+**Inferred (I):**
+- A real V9990 takes the copies of the queue as the datasheet says (an LMMM of 16 x 16 pixels some 0.25 ms); openMSX takes less time for some of them. The queue waits for CE before each, so a slower chip only makes a full queue's picture later, never wrong.
+- The V9990's waits were kept by the datasheet's rules (a command in one layer's half with its own write mask, no VRAM read in play, one command after another); no real machine has shown round 5 yet.
+
+**Known differences, for the notes of the test ROM:** the two crates above; the 16 to 18 pictures a second where the crowd is fullest (the rules keep their 30 ticks); the arcade slows down in its fullest places and this port does not, so the arcade's TIME is up to 9 s ahead there (the slowing is an inference from MAME's frames a tick). The flights' and the machines' colours: NF3's section.
+
+**Left to the next steps:**
+- **The roof's crate can leave the sprites** (not built). It comes into view at camera x 1,298; the last flight has left it at 1,216, so layer A is empty there until the crane comes. The crate's four pieces are all in the sprites' bank 3, and R#13 can give layer A that bank, as the crane's green gives it bank 2: 16 patterns and 16 names, its own colours,
+  two sprites a line less for everybody near it; a sprite again from the crane's start, or when it is hit. Where the figures come from: the model's records, NF6's cab.
+- Floor 752's crate cannot go that way: a flight is in view with it, and in the flights' sixteen colours the five crates are 15 to 17 of CIELAB off on average (a brown frame with grey-green boards). It would need two or three entries of that bank.
+- The place where the crowd is fullest: a tick takes 22 to 24 ms of the 33 there, its interrupts included, and a picture 16 to 18, as round 4's. Pictures at 30 a second there would need 5 to 9 ms less of the two together.
+- NF7: the two tools of page 0 on its own courses.
+
 ## NF5 (2026-12-19): round 5's rules as the arcade's: the whole crowd with its gate, the machines, the explosions, the points, two sounds; no test ROM
 
 Round 5 of the player, the narcotics factory, is the code's map 3. This step holds its rules to MAME's runs tick by tick: the same keys, his place, the camera, every object, shot, explosion, point and sound command. The report, outside the repository: build/archive/nf5/report.md. The

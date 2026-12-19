@@ -5,7 +5,7 @@ In a tick page 0 is the rules' page (msx/v9k/v9rul5.inc), in a picture the rende
 patches or calls the renderer's page 0 finds the rules' there: STAGE CLEAR's letters were lost that way. tools/v9k/jy10/p0chk.tcl tells
 what a run does; this tells what no run has done yet.
 
-    p0list.py [--from LABEL ...] [--lines]        (a D4 build in build/rom for the addresses; --lines: the source lines too)
+    p0list.py [--from LABEL ...] [--lines]        (the newest build in build/rom, D4 or not, for the addresses; --lines: the source lines too)
 
 Exit 1 when a routine is in the list that WHY does not know: read it, then mend it or write there why it is right.
 
@@ -27,6 +27,7 @@ import stublint as S                                            # noqa: E402
 
 TYPE5 = "FAR43"                                                  # round 5's own code for page 1 (msx/v9k/v9gate5.asm)
 TYPE, BOSS = "FAR44", "FAR25"                                    # round 5's type bank and its crane's: every entry of theirs is a way in too
+WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
 OTHER = {"FAR6", "FAR40", "FAR24", "FAR36"}                      # the other rounds' type banks and gates: never at A000h in round 5's ticks
 STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump": "a ret in round 5 (j5_hook)", "robo_sprites": "never run in this edition", "x_mg_tick": "map 4's magnets",
         "picture": "the picture itself: page 0 is put back before it (t4_to)",
@@ -55,11 +56,24 @@ PORT = re.compile(r"\(\s*0?(A8|FC)h\s*\)", re.I)
 ENDS = re.compile(r"^\s*(?:(ret|jp\s+[^,]+|jr\s+[^,]+|reti|retn)\s*$|d[bws]\b)", re.I)         # (a table's end is no way on)
 
 
-def values(build):
-    out = collections.defaultdict(dict)                         # bank's name ("" the fixed code) -> label -> value
-    for p in sorted((build / "rom").glob("game_v9k_test*_d4*.labels")):
-        m = re.fullmatch(r"game_v9k_test\d+_d4(?:\.(\w+))?\.labels", p.name)
-        if m:
+class NoBuild(Exception):
+    """no build in build/rom whose addresses are these sources'"""
+
+
+def newest(build):
+    """One build's ROM, the newest (D4 or not): a clone keeps the builds of many steps, and labels of two of them together are wrong."""
+    roms = [p for p in ((build / "rom").glob("game_v9k_test*.rom") if (build / "rom").is_dir() else [])
+            if re.fullmatch(r"game_v9k_test\d+(_d4)?\.rom", p.name) and p.with_suffix(".labels").exists()]
+    if not roms:
+        raise NoBuild(f"no ROM with its labels in {build / 'rom'}: make rom")
+    return max(roms, key=lambda p: p.stat().st_mtime)
+
+
+def values(rom):
+    out, at = collections.defaultdict(dict), rom.stat().st_mtime        # bank's name ("" the fixed code) -> label -> value
+    for p in sorted(rom.parent.glob(rom.stem + ".*labels")):
+        m = re.fullmatch(re.escape(rom.stem) + r"(?:\.(\w+))?\.labels", p.name)
+        if m and at - p.stat().st_mtime < 1800:                 # (an older one: a bank that an earlier build of that name had)
             for ln in p.read_text().splitlines():
                 q = re.match(r"(\w+):\s+equ \$([0-9a-fA-F]+)", ln)
                 if q:
@@ -78,7 +92,10 @@ def page0_names(src, val):
 
 class Graph:
     def __init__(self, src, makefile, build):
-        self.src, self.val = src, values(build)
+        rom = newest(build)
+        self.src, self.val = src, values(rom)
+        if not WAYS <= set(self.val[TYPE5]):
+            raise NoBuild(f"{rom.name}, the newest build, is older than these sources ({', '.join(sorted(WAYS - set(self.val[TYPE5])))}): make rom")
         self.lint = S.Lint(src, makefile, build)
         self.lint.run()
         self.zero = page0_names(src, self.val)
@@ -92,7 +109,7 @@ class Graph:
                 self.scan(p, p, b, False)
                 self.order.append(None)
         self.entry = collections.defaultdict(list)              # (a bank, an address of its jump table) -> its labels, or its jump's target's
-        rom = max((build / "rom").glob("game_v9k_test*_d4.rom"), key=lambda p: p.stat().st_mtime).read_bytes()
+        rom = rom.read_bytes()
         for b, v in self.val.items():
             at = collections.defaultdict(list)
             for n, x in v.items():
