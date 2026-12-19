@@ -987,6 +987,17 @@ def main(argv):
             glyphs.append(bytes([mask]) + bytes(b for r in img[0] for b in pack4([int(x) for x in r])) +
                           bytes(b for r in img[1] for b in pack4([int(x) for x in r])))
             print("mkv9game: the life icon's colours (5 bits):", {ch: five[i] for ch, i in near.items()})
+            # (jytime) TIME's one pen: the arcade draws its label and digits in palette 6, and in palette 2 under 0:30 (hud_time
+            # $2292). Pen 1 of the two (87 % of the letters' coloured pixels; pen 5, the rest, is its darker shade, which the
+            # merge above gave the same entry): msx/v9k/v9hud.asm hud_build writes the other palette's G and B over the pen's
+            # in the blank's runs. So no glyph of the group but TIME's may have it
+            tcol_e = entry[num[6 * 16 + 1]]
+            tcol = [[int(x) for x in V.to5(pal8[q * 16 + 1].astype(np.int64))] for q in (6, 2)]
+            assert tcol[0] == list(five[num[6 * 16 + 1]]) and tcol[0][0] == tcol[1][0], ("TIME's yellow and red", tcol)
+            for w2, i2 in [(w2, i2) for (_, w2), i2 in gl_index.items()] + [(0, life_glyph)]:
+                cell = glyphs[i2 - 1][1 + 32 * tcol_e[0]:][:32]
+                has = any(tcol_e[1] in (b >> 4, b & 15) for b in cell)
+                assert has == (w2 >> 12 == 6), ("TIME's pen in another glyph, or a glyph of TIME's without it", hex(w2))
         # the blocks: the union of the run's occupied columns, covered left to right (v9hud.py cover)
         y0 = V.HUD_TOP if g == "top" else V.HUD_BOT
         for pr in range(0, len(rows), 2):
@@ -1134,6 +1145,13 @@ def main(argv):
                 lab["SW_LMPR"] = len(head) + len(d) + 2     # (K3t) the lamp's run's R byte
             d += bytes([((b * 16 + e0) * 4) & 0xFF, 3 * len(c)]) + bytes(int(v) for rgb in c for v in rgb)
         lab["SW_" + name.upper()] = put(name, bytes(d))
+    at = 1                                        # (jytime) where the blank's runs (from SWRAM on) hold the G of TIME's pen
+    for b, e0, c in swaps["blank"]:
+        if b == tcol_e[0] and e0 <= tcol_e[1] < e0 + len(c):
+            assert c[tcol_e[1] - e0] == tcol[0] and "TCOL" not in lab, ("TIME's pen in the blank's runs", b, e0, c)
+            lab["TCOL"] = at + 2 + 3 * (tcol_e[1] - e0) + 1
+        at += 2 + 3 * len(c)
+    lab["TYEL"], lab["TRED"] = (c[1] + 256 * c[2] for c in tcol)
     lab["GLYPH"] = put("glyphs", b"".join(glyphs))
     lt0 = lab["SW_LT"] - lab["SW_BLANK"]          # (TM2A) LT's layer-A runs' bytes: the blank's first run's (scn_apply)
     # (TM2E) scn_apply copies entry 10 (V9_LT_N1 bytes) to LT's first run, then entries 13-14 (6 bytes: the source 6

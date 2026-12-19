@@ -184,6 +184,8 @@ rules.md (iCloud build/archive/jy1) lists what our rules cut. What changes for m
 | **jy8** | The checks of section 2 in the street, the machines, the deaths there and the screens | jy10 | done |
 | **jystand** | After a death the window opens on him standing, on rounds 1 and 2 too (the user, 2026-12-18) | - | done |
 | **jyt55** | Test ROM 55 with its cheat twins: the fresh clone, the whole game by keys, the idle path, the notes | all | done: the user's test |
+| **jytime** | TIME red under 0:30, on rounds 1, 2 and 4 (the user, 2026-12-19) | - | done |
+| **jyt56** | Test ROM 56: test ROM 55 with step jytime, and its cheat twins | jytime | being built |
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
 

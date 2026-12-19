@@ -2,7 +2,8 @@
 """Rounds 1 and 2 of two builds, tick by tick (jy5, 2026-12-18): the logs of tools/v9k/jy5/r12same.tcl.
 
     r12same.py A B            two runs (folders with rs_log.txt); exit 1 if any tick's state differs
-    r12same.py --put NAME A   A's digest into tests/data/jy5_r12.json (test ROM 54's runs alone)
+    r12same.py --put NAME A   A's digest into tests/data/jy5_r12.json (a build whose rounds 1 and 2 are right: test ROM 54's at first;
+                              test ROM 56's since step jytime, whose runs are test ROM 55's, tick for tick, to both rounds' clears)
     r12same.py --get NAME B   B against that digest; exit 1 if a block of 50 ticks differs
 
 What must be equal: the keys, RoboCop's place and state, his energy, the lives, the camera, the score, every enemy slot's bytes,
@@ -72,11 +73,11 @@ def main(argv):
         return 0
     want = data[argv[2]]
     if want == got:
-        print(f"{argv[2]}: test ROM 54's {want['ticks']} ticks, to the {want['end']}")
+        print(f"{argv[2]}: the record's {want['ticks']} ticks, to the {want['end']}")
         return 0
     bad = [i for i, (x, y) in enumerate(zip(want["blocks"], got["blocks"])) if x != y]
     at = f"first within ticks {bad[0] * BLOCK + 1}-{bad[0] * BLOCK + BLOCK}" if bad else "only in its end"
-    print(f"{argv[2]}: NOT test ROM 54's, {at} ({got['ticks']} ticks, {got['end']}; its {want['ticks']}, {want['end']})")
+    print(f"{argv[2]}: NOT the record's, {at} ({got['ticks']} ticks, {got['end']}; its {want['ticks']}, {want['end']})")
     return 1
 
 

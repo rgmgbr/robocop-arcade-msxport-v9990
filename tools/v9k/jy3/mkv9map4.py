@@ -242,6 +242,7 @@ def main():
     d = M2.run_bytes(blank)
     assert len(d) == E2["V9_SW_MID"] - E2["V9_SW_BLANK"]
     head[E2["V9_SW_BLANK"]:E2["V9_SW_MID"]] = d
+    M2.time_pen(d, E1)                                                     # (jytime: TIME's pen where map 1's runs hold it)
     at, swp = 1, None                                                      # where the blank holds the entry weapon 3's icon borrows
     for b, e, c in blank:
         if b == HD.ICON_ENT[0] and e <= HD.ICON_ENT[1] < e + len(c):

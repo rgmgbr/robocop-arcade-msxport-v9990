@@ -104,6 +104,12 @@ def run_bytes(rs, count=None):
     return d
 
 
+def time_pen(d, E1):
+    """(jytime) the blank's runs' bytes d (from SWRAM on) hold TIME's yellow where map 1's do (E1's V9_TCOL: its G)"""
+    g = d[E1["V9_TCOL"]] + 256 * d[E1["V9_TCOL"] + 1]
+    assert g == E1["V9_TYEL"], ("TIME's pen is not at V9_TCOL in the blank's runs", g, E1["V9_TCOL"])
+
+
 def store_swaps(stk2, recs2, lab, path):
     """(m2pf3) Swap each pair [hot, cold, hot's STKEY, cold's STKEY] of PATH in stk2 (in place) and rename the keys in
     recs2's pieces (in place); a pair whose STKEY values or ranges no longer hold is skipped. Returns the pairs swapped."""
@@ -574,9 +580,12 @@ def main(argv):
     b1 = fb[1][3:16].tolist()
     for pen, e in p1.items():
         b1[e - 3] = top1[0][pen - 14]
-    blank = [(0, 3, banks_c[0][3:16].tolist()), (0, 1, banks_c[0][1:3].tolist()), (1, 3, b1),
-             (2, 1, b2[0:3]), (2, 4, b2[3:15]), (3, 1, fb[3][1:6].tolist()),
+    # (jytime) the top group's run third, so that TIME's pen stands where map 1's runs hold it (V9_TCOL: hud_build writes
+    # its red and its yellow there on every map)
+    blank = [(0, 3, banks_c[0][3:16].tolist()), (0, 1, banks_c[0][1:3].tolist()), (2, 4, b2[3:15]), (1, 3, b1),
+             (2, 1, b2[0:3]), (3, 1, fb[3][1:6].tolist()),
              (0, 14, banks_c[0][14:16].tolist()), (3, 6, fb[3][6:16].tolist())]
+    time_pen(run_bytes(blank), E1)
     mid = [(2, 1, fb[2][1:4].tolist()), (2, 5, fb[2][5:7].tolist()), (2, 9, fb[2][9:12].tolist()),
            (2, 13, fb[2][13:16].tolist()), (1, 4, [fb[1][4].tolist()]), (1, 8, [fb[1][8].tolist()])]
     m2k5_top = {"part0": {str(k): v for k, v in p0.items()}, "part1_bank1": {str(k): v for k, v in p1.items()},
