@@ -2,7 +2,8 @@
 ; ROM bank, called by page 0's code (msx/v9k/v9r4.asm m4_f35):
 ; - r4_sol: the solids (msx/solids.asm's crates, drums and pickups with their ITEM markers, the flying drum), after
 ;   msx/v9k/v9draw.asm ds_sol, with map 4's records (M4_SOL, M4_MARK; the map has no bars); each by the props rule (c)
-;   (msx/v9k/v9gate.asm s16_sol: a solid whose entries put a line over 16 is left out whole, with its hysteresis);
+;   (msx/v9k/v9gate.asm s16_sol: a solid whose entries put a line over 16 is left out whole, with its hysteresis), from a loss
+;   of a whole column of it on (msx/v9k/v9gate4.asm g4_sol);
 ; - r4_grn: a hit flash's green copy of a cell (v9draw.asm d3_green), for every bank: M4_GMAP0-3 (GT0-GT3);
 
 ; (jy8) The V9990 leaves out what a line has past its 16th sprite, the table's last entries: where the enemies' bullets and their flashes
@@ -134,6 +135,7 @@ q4df:   ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         pop bc
         ld a,b
         ld c,S16_DF
+        jr q4so2
 q4_16:  ld e,a                  ; A = a solid's first entry, C = its index (IX kept)
         ld hl,S16_SOL
         ld a,FAR24_BANK
@@ -146,7 +148,7 @@ q4_sol:                        ; (T4_SO) IX -> a solid, C its index
         call q4_one
         pop af
         pop bc
-        ld hl,nsat
+q4so2:  ld hl,nsat
         cp (hl)
         ret z                   ; (nothing drawn: S16_SOL leaves its state as it was)
         jp T4_16

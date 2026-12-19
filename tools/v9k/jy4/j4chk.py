@@ -311,7 +311,8 @@ class Check:
 
     def solids(self, p):
         L, o = self.L, self.o
-        out = []
+        out, who = [], []
+        self.who = who                                                           # (each one's index, the flying drum's 17: jy8/j8sol.py)
         st = lambda i: p.b(L["H_BLK"] + L["SDO_ST"] + i)                                                     # noqa: E731
         pt = lambda i: p.b(L["H_BLK"] + L["SDO_PT"] + 2 * i + 1)                                             # noqa: E731
         tick = p.b(L["cr_tk"])
@@ -333,13 +334,16 @@ class Check:
                         at = place(k)
                     if at:
                         out.append([o["M4_MARK"] + (mk & 7), *at, 0])
+                        who.append(i)
             if not st(i) or p.b(a + L["SO_HID"]) or (kind == 1 and blink(i)):
                 continue
             green = 1 if p.b(L["m3_flt"]) and p.b(L["m3_fli"]) == i + 1 else 0
             out.append([o["M4_SOL"] + (p.b(a) & 15), *place(i), green])
+            who.append(i)
         a = L["PAL_RAM"] + L["SDR_DF"]
         if p.b(a):
             out.append([o["M4_SOL"] + 14 + (p.b(a + 5) & 1), p.w(a + 1), p.w(a + 3), 0])
+            who.append(17)
         return out
 
     # --- the HUD's characters as the arcade has them (msx/v9k/v9hud.asm: their rules), the test ROM's number over 1UP

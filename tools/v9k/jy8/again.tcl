@@ -24,6 +24,7 @@ proc j8a_do {} {
     set ::j8a_keys $keys
     set ::j8a_wait 1
     if {$what eq "over"} {
+        set ::r4_keep 0                                 ;# (the pilot of tools/v9k/jy2 fills his energy at every tick: not now)
         poke $::rg_label(lives) 1
         poke $::rg_label(r_energy) 0
     } elseif {$what eq "reset"} { reset } else {

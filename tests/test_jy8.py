@@ -9,6 +9,8 @@
   of the slabs that fall through the pit's floor (PIT_SLAB);
 - on a line over 16 sprites the enemies' bullets are the ones that go, not the men behind them (msx/v9k/v9pic4.asm r4_solb); two dead
   men in the same picture at the same place take the line's sprites once (msx/v9k/v9r4.asm m4_vis);
+- a crate, a drum or a pickup stays while its lines lose less than one column of it (msx/v9k/v9gate4.asm g4_sol, the same rule in
+  tools/v9k/jy8/j8sol.py), and the ammunition crate's symbol takes one sprite a line (tools/v9k/jy3/jy3_sprites.py overlay);
 - tools/v9k/jy8/j8win.py's check of a window's frames tells a strange pixel, one that comes back, one that goes again and a black that is
   not black.
 What reads pictures needs numpy (the shared venv's python), else it is skipped."""
@@ -86,6 +88,83 @@ class Bullets(unittest.TestCase):
         self.assertEqual(c[k - 2:k + 2], ["ld a,(nsat)", "add a,b", "cp 126", "ret nc"])
         k = len(c) - 1 - c[::-1].index("ldir")                          # their marks (the gate and the covers read them) go with them
         self.assertEqual(c[k + 1:k + 7], ["pop bc", "ld a,(nsat)", "ld (g_ebe),a", "sub b", "ld (g_ebs),a", "ret"])
+
+
+class StillThings(unittest.TestCase):
+    def setUp(self):
+        s = importlib.util.spec_from_file_location("j8sol", ROOT / "tools/v9k/jy8/j8sol.py")
+        self.m = importlib.util.module_from_spec(s)
+        s.loader.exec_module(self.m)
+
+    def test_the_code(self):
+        t = code("msx/v9k/v9gate4.asm", "t4_16", r"^t4_e:")
+        self.assertEqual(t[t.index("or a"):t.index("or a") + 2], ["or a", "jr nz,t4sx"])                # (out: map 2's rule has it)
+        self.assertEqual(t[t.index("ld hl,g4_sol") - 1:], ["pop bc", "ld hl,g4_sol", "ld a,FAR36_BANK", "jr t4s9", "ld hl,S16_SOL",
+                                                           "ld a,FAR24_BANK", "pop de", "ld e,d", "jp fx_far"])
+        self.assertEqual([x for x in t if x.startswith("jr ")], ["jr nz,t4sx", "jr nc,t4sz", "jr c,t4sy", "jr t4s9"])
+        c = code("msx/v9k/v9gate4.asm", "g4_sol", r"^g4_sob:")
+        n = [k for k, x in enumerate(c) if x == "call g4_sob"]          # the bullets' lines off the count, and on it again, on every way out
+        self.assertEqual([c[k - 1] for k in n], ["ld d,0FFh", "ld d,1"])
+        self.assertFalse([x for x in c[n[0]:n[1]] if x.startswith(("ret", "jp"))])
+        k = c.index("dec c")                                            # its lines less one: what they may have past 16; each takes its own off it
+        self.assertEqual(c[k - 2:k + 1], ["ld b,a", "ld c,a", "dec c"])
+        k = c.index("sub (hl)")
+        self.assertEqual(c[k - 1:k + 8], ["ld a,16", "sub (hl)", "jr nc,g4so5", "add a,c", "jr nc,g4so6", "ld c,a", "inc l", "djnz g4so4", "scf"])
+        self.assertEqual(c[-3:], ["ld hl,S16_SOL", "ld a,FAR24_BANK", "jp fx_far"])
+        q = code("msx/v9k/v9pic4.asm", "q4_sol", r"jp T4_16")           # (nothing of it drawn: its state as it was)
+        self.assertEqual(q[-4:], ["ld hl,nsat", "cp (hl)", "ret z", "jp T4_16"])
+
+    def test_the_rule(self):
+        r, crate = self.m.Rule(), ("crate", [100, 116, 100, 116])       # 32 lines, two sprites each
+
+        def shown(n, others, bullets=()):
+            count, bul = [0] * 212, [0] * 212
+            for ln, k in others.items():
+                count[ln] = k
+            for ln in bullets:
+                count[ln], bul[ln] = count[ln] + 1, 1
+            return not r.picture(n, count, bul, [crate])
+        self.assertTrue(shown(0, {ln: 14 for ln in range(212)}))                                      # 16 on every line
+        self.assertTrue(shown(1, {ln: 15 for ln in range(100, 131)}))                                 # 31 lines of 17
+        self.assertEqual(r.kept, [(1, 31)])
+        self.assertTrue(shown(2, {ln: 14 for ln in range(212)}, range(100, 132)))                     # (a bullet gives way itself)
+        self.assertFalse(shown(3, {ln: 15 for ln in range(100, 132)}))                                # a whole column missing: it goes
+        self.assertEqual([shown(4 + i, {}) for i in range(12)], [False] * 11 + [True])
+        self.assertFalse(shown(16, {ln: 17 for ln in range(100, 116)}))
+        self.assertFalse(shown(17, {100: 15}))                                                        # (out: any line past 16 holds it out)
+        self.assertEqual([shown(18 + i, {}) for i in range(12)], [False] * 11 + [True])
+        self.assertFalse(shown(30, {ln: 17 for ln in range(100, 116)}))
+        self.assertTrue(shown(41, {}))                                                                # off the window meanwhile
+        self.assertTrue(self.m.Rule().picture(0, [0] * 100 + [16] * 16 + [0] * 96, [0] * 212, [("pickup", [100])]))      # its only column
+        m2 = self.m.Rule(map2=True)
+        self.assertTrue(m2.picture(0, [0] * 100 + [15] + [0] * 111, [0] * 212, [crate]))
+
+    @pictures
+    def test_the_symbol_takes_one_sprite_a_line(self):
+        import collections
+        import numpy as np
+        t = (ROOT / "tools/v9k/jy3/jy3_sprites.py").read_text()
+        d = {"np": np, "collections": collections}
+        exec(t[t.index("\ndef shown("):t.index("\ndef build(")], d)                                   # noqa: S102
+        box, ring = np.full((16, 16), 3, np.uint8), np.zeros((32, 32), np.uint8)
+        ring[7:25, 8:24] = 7
+        ring[8:24, 9:23] = 0
+
+        def crate(ring):
+            rec = []
+            for ox, oy in ((1, -15), (1, 1), (-15, -15), (-15, 1)):
+                q = ring[oy + 15:oy + 31, ox + 15:ox + 31]
+                rec += [(q, 2, False, ox, oy), (box, 3, False, ox, oy)]
+            return rec
+        rec = crate(ring)
+        new = d["overlay"](rec)
+        self.assertEqual([p[1:] for p in new], [(2, False, -7, -15), (2, False, -7, 1), (3, False, 1, -15), (3, False, 1, 1), (3, False, -15, -15),
+                                                (3, False, -15, 1)])
+        self.assertEqual(d["shown"](new), d["shown"](rec))
+        wide = crate(np.full((32, 32), 7, np.uint8))                    # an overlay wider than a sprite, or none: as they were
+        self.assertIs(d["overlay"](wide), wide)
+        plain = rec[1::2]
+        self.assertIs(d["overlay"](plain), plain)
 
 
 class Twins(unittest.TestCase):

@@ -164,6 +164,45 @@ def observed():
     return out
 
 
+def shown(rec):
+    """A record's picture: {(x, y): (bank, flash, pen)}, its first piece in front."""
+    d = {}
+    for px, bank, fl, ox, oy in rec:
+        for y, x in zip(*np.nonzero(px)):
+            d.setdefault((ox + int(x), oy + int(y)), (bank, fl, int(px[y, x])))
+    return d
+
+
+def overlay(rec):
+    """(jy8) rec with its overlay in fewer pieces. The ammunition crate's symbol has an outline in a colour that the crate's bank
+    has not: map 2 gives each quarter of the crate a second piece for it, four sprites on each line of the crate. The symbol is 16
+    dots wide, in the crate's middle: one piece a row of the crate holds it, three sprites a line, the same picture. (The crate
+    beside RoboCop at round 4's start shares its lines with him, the car and the magnet.) A record without such pieces, or whose
+    overlay is wider, comes back as it is."""
+    at = collections.Counter(p[3:5] for p in rec)
+    over = [p for i, p in enumerate(rec) if at[p[3:5]] == 2 and any(q[3:5] == p[3:5] for q in rec[i + 1:])]
+    if len(over) < 2 or len({p[1:3] for p in over}) != 1:
+        return rec
+    d = {}
+    for px, _, _, ox, oy in over:
+        for y, x in zip(*np.nonzero(px)):
+            assert d.setdefault((ox + int(x), oy + int(y)), int(px[y, x])) == px[y, x]
+    x0, rows = min(x for x, _ in d), sorted({p[4] for p in over})
+    if max(x for x, _ in d) - x0 > 15 or len(rows) >= len(over):
+        return rec
+    new = []
+    for oy in rows:
+        px = np.zeros((16, 16), over[0][0].dtype)
+        for (x, y), v in d.items():
+            if 0 <= y - oy < 16:
+                px[y - oy, x - x0] = v
+        if px.any():
+            new.append((px,) + over[0][1:3] + (x0, oy))
+    new += [p for p in rec if not any(p is q for q in over)]
+    assert shown(new) == shown(rec)
+    return new
+
+
 def build(pens, car=None, log=print):
     prog, cells = J.prog(), J.cells()
     n = len(cells)
@@ -373,7 +412,7 @@ def build(pens, car=None, log=print):
     named["SOL"] = [None] * 16
     for t in range(16):
         if f"SOL{t:X}" in x:
-            named["SOL"][t] = bk.add(x[f"SOL{t:X}"][0])
+            named["SOL"][t] = bk.add(overlay(x[f"SOL{t:X}"][0]))
             continue
         try:
             ents = X2._solid_ents(prog, t)

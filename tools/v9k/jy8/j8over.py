@@ -6,6 +6,7 @@
 RUN: a run with every picture's bytes (j4.bin) and frames (j4.jyb; tools/v9k/jy4/j4run.tcl). Each frame with a line of more than 16 is
 drawn twice, as the V9990 does (the 17th sprite and on of a line are left out) and with all of them; what differs is missing on the
 screen. For each object: the frames, the pixels, the lines, the stretch of the round. Then each stretch of pictures in a row."""
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -16,6 +17,9 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path[:0] = [str(ROOT / d) for d in ("tools/v9k/jy4", "tools/v9k/jy3", "tools/v9k/jy6")]
 import fastp1 as F  # noqa: E402
 import j4chk as J  # noqa: E402
+
+
+THINGS = ["M4_" + k for k in "SPARK SOL HELP MARK HELD SLAB PMID PCAP PROD PCOL ROLL MAG LIFT VEH RIDER ARM CLAW CLAWF TIP W3 FB FBF GCOV VCOV".split()]
 
 
 def owners(v, r, limit):
@@ -56,8 +60,8 @@ def main(argv):
     for run in argv[2:]:
         c = J.Check(run, argv[1], hooks=True)
         c.run()
-        eq = sorted((v, k) for k, v in c.o.items() if k.startswith("M4_") and isinstance(v, int) and 0 <= v < 4096 and not k.startswith(("M4_TMAP", "M4_HUD")))
-        ety = sorted((b, f"type ${t:02X}") for t, (b, n, fl) in c.ety.items() if fl & 0x80)
+        eq = sorted([(v, k) for k, v in c.o.items() if k in THINGS] + [(v, k) for k, v in c.e.items() if re.fullmatch(r"V9_(SH|GR|SM|EB|EBD|EBF|W1|CAR|EXPL|W2)_BASE", k)])
+        ety = sorted((b, f"a man of type ${t:02X}") for t, (b, n, fl) in c.ety.items() if fl & 0x80)
 
         def name(n):
             if isinstance(n, str):
