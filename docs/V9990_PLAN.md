@@ -11258,3 +11258,27 @@ otherwise, as JYSTAND's did.
   digests (tests/data/jy5_r12code.json, jy5_r12.json) are this build's from now on.
 
 **Known difference:** the letters turn red one or two frames (1/60 second each) before the digit goes from 30 to 29: the palette goes in at the next blank, the picture when it is done.
+
+## JYT56 (2026-12-19): test ROM 56: test ROM 55 with TIME's red
+
+Test ROM 56 and its two cheat twins (F5; F5 with invulnerability), built from main's a1af8721 in a fresh clone (W/m2t48) by tools/v9k/jyt56/btest2.sh: btest.sh's work, the
+cheat ROMs in a twin of the clone at the same time, the tests a process a file. The notes: tools/v9k/jyt56/mknotes56.py. The report, the checksums and the sheets:
+build/archive/jyt56/.
+
+**Verified (V):**
+- **V [JYT56] the build:** the fresh clone and main give the same plain ROM (with D4's keys 917c775e); 366 tests OK in the fresh clone (7 skipped), the lints clean.
+- **V [JYT56] the runs,** on the bytes as sent, each on a fresh machine with random power-on RAM, every sheet looked at:
+
+| Run | Machine | Result |
+|---|---|---|
+| Round 1 played to ED-209's end, the clock kept under 0:30 | FS-A1GT, OPL4 | the clear at tick 6,426, as in test ROM 55; STAGE CLEAR and the closing with TIME red; round 2 opens with it yellow |
+| Round 2 from the 2 key, the clock kept under 0:30 from tick 4,100 on | FS-A1GT, OPL4 | the clear at tick 4,220, as in test ROM 55; STAGE CLEAR and the closing with TIME red; the texts, and the bonus round with its own TIME in its own colours |
+| Rounds 2, 3 and 4 from the 2 key, no F5, the clock left alone | FS-A1GT, OPL4 | test ROM 55's numbers: round 2 cleared at tick 4,187, 38 hits, round 4 in 2,733 ticks, 113,200 points (RD 04, 05:22), the name entry, the front |
+| The F5 ROM: F5 at 45, 95, 125 and 160 s | FS-A1GT, OPL4 | rounds 1, 2, 3 and 4, the name entry, the front |
+| The invulnerable F5 ROM, the 4 key, the left vehicle first | FS-A1ST, no OPL4 | STAGE CLEAR, the arrest, the texts, 53,800 points (RD 04, 02:11), the name entry, the front |
+| No key for 160 s | FS-A1ST, no OPL4 | the attract goes round, four times: BEST PLAYERS, the directives, the holster, the title, the system lines |
+
+With the clock kept under 0:30 from round 2's first tick on, the crowd took its other course, in which the pilot never shoots the thrower who holds the van back (steps m2vt and
+m2dor: one shot ends it), and the round did not clear in 9,000 ticks. So hold.tcl's `::jt_from` starts it late.
+
+**Left:** the user's test of round 4. No real V9990 has run it.
