@@ -377,24 +377,67 @@ m7fg1:  ld a,(hl)
         ret
 m7_flr: dec c                   ; CY: no room (C = its mode, 1 or 2)
         jr nz,m7fr5
-        bit 0,(ix+AON)
-        ret z
-        ld a,(ix+AY)            ; its arm: a column for the rod's 80 lines, two for the next 16, where each claw has two, then one
-        sub (M7_CY+95) & 0FFh   ; (AY 519-571: a byte of it)
+        ld a,(m7_as)            ; layer A's: its arm and its claws were sprites in the last picture already
+        dec a
+        ret z                   ; (CY clear)
+        ld hl,15*256+15         ; the room its arm's two columns and the claws leave: H on its last 16 lines' first four, L on the other
+        ld c,17                 ; 12, C on the 20 under it
+        inc a                   ; (the claws alone were)
+        jr nz,m7fr4
+        push ix
+        pop iy
+        ld de,C0
+        add iy,de
+        ld a,(m7_mv)            ; E = the facing, D = which claw
         ld e,a
-        ld bc,20*256+16
+        ld d,0
+m7fr1:  bit 0,(iy+0)
+        jr z,m7fr3
+        push bc
+        push hl
+        push de
+        call m7_clf
+        ld hl,-M4_CLAWF
+        add hl,bc               ; CY: in one column, from the arm's fifth line from below on
+        pop de
+        pop hl
+        pop bc
+        dec c
+        dec l
+        jr c,m7fr3
+        dec l
+        dec h
+        dec h
+m7fr3:  push de
+        ld de,CL_LEN
+        add iy,de
+        pop de
+        inc d
+        bit 0,d
+        jr nz,m7fr1
+m7fr4:  ld a,(ix+AY)            ; (AY 519-571: a byte of it)
+        sub (M7_CY+95) & 0FFh
+        ld e,a
+        bit 0,(ix+AON)
+        ld a,80+16              ; (no arm: none of its lines)
+        jr z,m7fr2
+        push bc
+        ld bc,80*256+16         ; the rod's 80 lines: one column
         call m7_rom
+        ld bc,4*256
+        ld c,h
+        call nc,m7_rom
+        ld b,12
+        ld c,l
+        call nc,m7_rom
+        pop bc
         ret c
-        ld a,(ix+C0)
-        or (ix+C0+CL_LEN)
-        rrca
-        ld bc,4*256+15
-        jr nc,m7fr2
-        ld c,11
-m7fr2:  call m7_rom
-        ret c
-        ret nc
-m7fr5:  ld hl,m7_vc0            ; the whole of the still one: 18 rows of 8 lines from line 44
+        xor a
+m7fr2:  add a,e
+        ld e,a
+        ld b,20
+        jr m7_rom
+m7fr5:  ld hl,m7_vc0            ; the whole of the still one: nine rows of 16 lines from line 44
         ld a,(ix+GX)
         cp M7_RX0 & 0FFh
         jr z,m7fr6
@@ -405,18 +448,16 @@ m7fr7:  ld a,(hl)
         or a
         ret z
         ld c,a
-        ld b,4
+        ld b,16
         call m7_rom
         jr nc,m7fr7
         ret
-m7_rom: ld d,LINECNT/256        ; B steps of 4 lines from E on: CY: one holds C sprites or more (the last picture's)
+m7_rom: ld d,LINECNT/256        ; B lines from E on: CY: one holds C sprites or more (the last picture's)
 m7rm1:  ld a,(de)
         cp c
         ccf
         ret c
-        ld a,e
-        add a,4
-        ld e,a
+        inc e
         djnz m7rm1
         or a
         ret
@@ -2265,9 +2306,14 @@ m7_v3:  cp 4                    ; A = the mode, IX, E = 2 x the facing
         call m7_vob
         pop de
         jr m7_cvr
-m7v2:   srl e                   ; (dying in layer B: its crew)
+m7v2:   srl e                   ; dying in layer B: its crew; what comes after this in the list stands behind it (m7_cvd)
         ld hl,M4_RIDER
-        jp m7_vob
+        call m7_vob
+        ld a,(nsat)
+        ld (m7_cvi),a
+        ld a,0FFh
+        ld (m7_cvn),a
+        ret
 m7v1:   ld a,(ix+GTRK)          ; whole, as sprites: in the entrance, or its flash over layer B's
         dec a
         and 1
@@ -2386,18 +2432,33 @@ m7_clw: push de
         add iy,bc
         bit 0,(iy+0)
         jr z,m7cw9
+        call m7_clf
         ld l,(iy+CDX)
         ld h,(iy+CDX+1)
+        ld e,(ix+GX)
+        ld d,(ix+GX+1)
+        add hl,de
         push hl
+        ld l,(ix+AY)
+        ld h,(ix+AY+1)
+        ld de,16
+        add hl,de
+        ex de,hl
+        pop hl
+        call M4_OBJ
+m7cw9:  pop de
+        ret
+m7_clf: ld l,(iy+CDX)           ; claw IY (E the facing, D which): BC = its object: M4_CLAWF where m4_clawf holds its place from the
+        ld h,(iy+CDX+1)         ; arm's x (one column of sprites), else M4_CLAW; plus 2 x the facing + which
         ld bc,48
         bit 0,e
         jr z,m7cw1
         ld bc,-48
-m7cw1:  add hl,bc               ; its place from the arm's x: at m4_clawf's one column of sprites
+m7cw1:  add hl,bc
         ld a,e
         add a,a
         add a,d
-        ld e,a                  ; E = 2 x the facing + which
+        ld e,a
         ld d,0
         ex de,hl
         push hl
@@ -2424,19 +2485,6 @@ m7cw2:  pop hl
         add hl,bc
         ld b,h
         ld c,l
-        pop hl
-        ld e,(ix+GX)
-        ld d,(ix+GX+1)
-        add hl,de
-        push hl
-        ld l,(ix+AY)
-        ld h,(ix+AY+1)
-        ld de,16
-        add hl,de
-        ex de,hl
-        pop hl
-        call M4_OBJ
-m7cw9:  pop de
         ret
 m7_spr: or a                    ; NZ: the claws of the vehicle of mode A are sprites; A = 1: its arm too
         ret z
@@ -2477,7 +2525,7 @@ m7_end: ld a,(ED_PH)
         call m7_xpl
         ld a,(m7_cvn)
         or a
-        call nz,m7_cov
+        call nz,m7_cv0
         ld a,(m7_mv)
         cp 2
         jr nc,m7n1
@@ -2491,6 +2539,9 @@ m7n1:   ld a,(AR_BOX)           ; the talk's box stands before the play (the arc
         ld c,a
         call m7_bhd
 m7n2:   jp m7_fls
+m7_cv0: inc a
+        jp z,m7_cvd
+        dec a
 m7_cov: ld b,a                  ; B = the cells
         ld a,(m7_cvi)
         ld c,a                  ; C = their first entry
@@ -2606,6 +2657,264 @@ m7cp4:  ld a,(m7_cvn)
 m7cp9:  pop hl
         pop bc
         djnz m7cp1
+        ret
+
+; --- the vehicle that dies in layer B: what the arcade draws behind it (an enemy) would stand before it. The pieces of its whole
+; picture (M4_VEH) that an entry after its crew's (m7_cvi on) touches go into the table before those entries. Nothing after this
+; looks for an entry by its place but m7_beh's marks, which want them all
+m7dt:   ld a,(hl)               ; (in page 0: M7_LP) B entries at HL: CY: one of them touches the cell at x E, line D + 1
+        sub d
+        add a,15
+        cp 31
+        inc hl
+        inc hl
+        jr nc,m7dt1
+        ld a,(hl)
+        sub e
+        add a,15
+        cp 31
+        ret c
+m7dt1:  inc hl
+        inc hl
+        djnz m7dt
+        or a
+        ret
+m7dt_e:
+M7_LP:     equ M4_LE+17h        ; the loop there (m7_rw's 36 bytes and the 37 free ones after it: checked there),
+M7_LS:     equ M7_LP+23         ; then the pieces touched, a byte each
+        if (m7dt_e-m7dt != 23) | (M7_LS+39 > 1C60h)
+        error "msx/v9k/v9boss4.asm: the dying vehicle's pieces past 1C5Fh"
+        endif
+m7_cvd: ld ix,G0
+        ld a,(m7_cv)
+        or a
+        jr z,m7d10
+        ld ix,G1
+m7d10:  ld a,(M4_L1)            ; (m4_walk's list) an enemy within 136 of its x, or nothing is there
+        or a
+        ret z
+        ld b,a
+        ld iy,M4_L1+1
+m7d11:  ld l,(iy+0)
+        ld h,(iy+1)
+        inc iy
+        inc iy
+        ld de,en_x-en_on
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld e,(ix+GX)
+        ld d,(ix+GX+1)
+        or a
+        sbc hl,de
+        ld de,136
+        add hl,de
+        ld de,273
+        or a
+        sbc hl,de
+        jr c,m7d12
+        djnz m7d11
+        ret
+m7d12:  ld a,(m7_cvi)           ; the entries behind it: m7_cve their place, m7_tmp their number
+        ld c,a
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ld (m7_cve),hl
+        ld a,(nsat)
+        sub c
+        ret z
+        ld (m7_tmp),a
+        ld hl,m7dt
+        ld de,M7_LP
+        ld bc,m7dt_e-m7dt
+        ldir
+        ld a,(ix+GTRK)          ; its record: B pieces from HL on
+        dec a
+        and 1
+        ld e,a
+        ld a,(m7_cv)
+        add a,a
+        or e
+        ld e,a
+        ld d,0
+        ld hl,M4_VEH
+        add hl,de
+        call m7_rcd
+        ld b,(hl)
+        inc hl
+        ld (m7_vx),hl
+        ld c,0
+        ld iy,M7_LS
+m7d13:  push bc                 ; piece C: E = its x on the window, D = its line - 1, as the table has them
+        inc hl
+        inc hl
+        ld a,(hl)
+        inc hl
+        push hl
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld l,(ix+GX)
+        ld h,(ix+GX+1)
+        add hl,de
+        ld de,15-M7_CX
+        add hl,de
+        ld a,h
+        or a
+        jr z,m7d14
+        dec a
+        jr nz,m7d15             ; (off the window)
+        ld a,l
+        cp 15
+        jr nc,m7d15
+m7d14:  ld a,l
+        sub 15
+        ld e,a
+        pop hl
+        push hl
+        ld a,(hl)
+        add a,(M7_VY-M7_CY-1) & 0FFh
+        ld d,a
+        ld hl,(m7_cve)
+        ld a,(m7_tmp)
+        ld b,a
+        call M7_LP
+        jr nc,m7d15
+        pop hl
+        pop bc
+        ld (iy+0),c
+        inc iy
+        jr m7d16
+m7d15:  pop hl
+        pop bc
+m7d16:  inc hl
+        inc c
+        djnz m7d13
+        push iy
+        pop hl
+        ld de,M7_LS
+        or a
+        sbc hl,de
+        ret z                   ; (none)
+        ld b,l                  ; B = how many, the table's 125 at most
+        ld a,(nsat)
+        ld c,a
+        ld a,125
+        sub c
+        ret z
+        cp b
+        jr nc,m7d17
+        ld b,a
+m7d17:  ld a,c
+        add a,b
+        ld (m7_g0),a            ; (the table's new length)
+        push bc                 ; the entries behind it B places on
+        ld l,c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF-1
+        add hl,de
+        ld a,b
+        add a,a
+        add a,a
+        ld e,a                  ; (4 x 39: a byte)
+        ld d,0
+        push hl
+        add hl,de
+        ex de,hl
+        ld hl,(m7_tmp)
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld b,h
+        ld c,l
+        pop hl
+        lddr
+        ld l,(ix+GX)
+        ld h,(ix+GX+1)
+        ld de,M7_VY
+        call X31_anchor
+        pop bc
+        ld iy,M7_LS
+        ld a,(m7_cvi)
+m7d18:  push bc                 ; the pieces, each in its entry (hidden, if the cells' slots are all taken)
+        push af
+        ld (nsat),a
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ld (hl),0E0h
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),0
+        inc hl
+        ld (hl),010h
+        ld l,(iy+0)
+        inc iy
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld de,(m7_vx)
+        add hl,de
+        ld b,1
+        call X31_pr_1
+        pop af
+        inc a
+        pop bc
+        djnz m7d18
+        ld a,(m7_g0)
+        ld (nsat),a
+        ret
+m7_rcd: call m7rc1              ; HL = an object's number: HL = its record, as page 0's ent_rec and pic_rec find it (their operands:
+        ld a,(X31_mp_ent+1)     ; map 4's banks), its bank at 8000h and in recb
+        call m7rc2
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld e,l
+        ld d,h
+        add hl,hl
+        add hl,de
+        call m7rc3
+        ld a,(X31_mp_idx+1)
+        call m7rc2
+        ld c,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,(X31_mp_rcb+1)
+        add a,c
+        ld (X31_recb),a
+        ex de,hl
+        jp map8
+m7rc1:  add hl,hl
+m7rc3:  ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        ld c,a
+        ret
+m7rc2:  add a,c
+        call map8
+        ld a,h
+        and 01Fh
+        or 080h
+        ld h,a
         ret
 
 m7_vbl: ld hl,m7_r13            ; (the interrupt, in the blank, a nested one's swap may come: each run of registers is whole) R#13;
@@ -2945,8 +3254,8 @@ m7_cl0: db 0
 m7_cln: db 0
 m7_rw:  ds 36                   ; a body's row: 18 names
 m7b_x:
-        if $ > 1C60h
-        error "msx/v9k/v9boss4.asm: page 0's second piece past 1C5Fh"
+        if ($ > 1C60h) | (m7_rw != M7_LP)
+        error "msx/v9k/v9boss4.asm: page 0's second piece past 1C5Fh, or m7_rw moved (M7_LP)"
         endif
 m7b_e:  org m7b_o+(m7b_e-m7b_s)
         dw 0
