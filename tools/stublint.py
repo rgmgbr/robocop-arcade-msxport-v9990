@@ -128,7 +128,7 @@ REFS = {
 GENERATED = frozenset("""
 T4_M4_GMAP1 T4_M4_GMAP2 T4_M4_GMAP3 T4_m4_clawf T4_m4_hudq T4_m4_lift T4_m4_nop0 T4_m4_nop1 T4_m4_vcov00 T4_m4_vcov01 T4_m4_vcov10 T4_m4_vcov11
 T4_m4_vfront T4_r4_gt0 T4_r4_gtt jy3hud jy3low v9k4e v9p4
-T5_M4_GMAP1 T5_M4_GMAP2 T5_M4_GMAP3 T5_ld_zt T5_low T5_lownib T5_m4_lift T5_pens T5_r4_gt0 T5_r4_gtt v9p5
+T5_M4_GMAP1 T5_M4_GMAP2 T5_M4_GMAP3 T5_ld_zt T5_low T5_lownib T5_m4_lift T5_n3 T5_pens T5_r4_gt0 T5_r4_gtt v9p5
 anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
 ending_tab far10x far12x far14x far24x far2x far30x far31x far33x far34x far37x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
 music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab sfx_tabv slabpic solids
