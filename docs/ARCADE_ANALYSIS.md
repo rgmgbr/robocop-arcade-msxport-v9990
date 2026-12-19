@@ -1512,8 +1512,10 @@ spawned just before her, under one trigger (obj_spawn, REA).
     (160 x 144, 176 x 160, 96 x 112: map 3; v133 is v5 mirrored); 7 a grey metal stair (112 x 96: map
     5, v7 and v135);
   - $0B: 8 rubble frames, 16 px tall, 16-64 px wide, palette 13 (map 2);
-  - $15 (draw_big): one 192 x 48 frame, a green girder rail on legs (palette 1), at x 1600-1791, y
-    432-479 on map 3's top street; its record's +$28 is 1: in front of RoboCop.
+  - $15 (draw_big): one 192 x 48 frame, a brown girder rail on legs (palette 1), at x 1600-1791, y
+    432-479 on map 3's roof; its record's +$28 is 1: list 1, behind RoboCop and, with most enemies in later slots,
+    behind them too (corrected 2026-12-19, NF1: "green" and "in front of RoboCop" before; MAME: 342 pictures with him
+    over it, none under).
 - **$11, the dropping bar** (`obj_11` $8D02; maps 2, 3, 6, 7):
   - first tick: action 1, frame 1. Action 1: when |x - his x| < 64 and |y + 40 - his y| < 48, sound
     $2A (an FM key-off) and action 2: the frame + 1 every 2 ticks to 6 (v1, 96 px) or 5, then action 3
@@ -1668,7 +1670,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
     ($D334 = $CCD0 for $13, words, the count less one first): frame 1 (12, -8, 8, 8), (-28, -16, 8, 16), (-44, -32,
     8, 16), (-52, -48, 8, 16); frame 2 (0, -40, 4, 40).
   - (F8b6, MAME's continue, V) at his next life the grip comes back for 35 ticks (state 3, the pair at his x -+ 16)
-    while the continue's gun draw runs; the pair dies when the objects run again. **Port (F8b7): a documented
+    while the continue's gun draw runs (NF1, run n5d4: 69 frames within one tick of the game, while the window opens; his
+    gun is not drawn and $4A not sent); the pair dies when the objects run again. **Port (F8b7): a documented
     difference.** The port has no gun draw at a new life (the user's decision), so the pair dies at once and the
     re-grip is never shown.
 - **$1A, the car-lift press** (`obj_1a` $903C, `draw_1a` $9156; map 4 (807, 671) v1 and (919, 671)
@@ -1790,10 +1793,18 @@ spawned just before her, under one trigger (obj_spawn, REA).
     the speed; its place = the pivot + the radius x the sine (`sin_cos` $A456, quarter wave $A496);
     sound $1C at each change of side. Never damaged: it stops shots ($1D); touch -4, knock-back 32.
     `draw_14` ($A13E): its frame (32 x 32, palette 2), then a chain link ($424, 8 x 9) every 8 px from
-    the pivot to the radius - 8, straight into the sprite list (11 links at 88, 17 at 136);
+    the pivot to under the radius - 8, straight into the sprite list: radius / 8 - 1 links, 10 at 88, 16 at 136, each
+    where the ball would be at that radius (corrected 2026-12-19, NF1: 11 and 17 before; 2,585 ticks of three fights).
+    Its box, for his shots ($D64C) and for its touch ($D00A): (0, 0, 16, 16);
   - MAME (map 3): the set came at frames 600-660; the cab over x 1630-1852, the ball over x 1570-1811
     and y 271-417; the operator fell in about 2 s; the cab destroyed at 1020, the end states from
-    1320.
+    1320;
+  - MAME (2026-12-19, NF1: tools/v9k/nf1/nfcrane.py, six fights, 5,178 ticks): the cab turns at ticks 91, 147 and every
+    70 after, at x 1632 and 1768; the pump starts with the second turn; the ball's place x 1519-1804, y 396-448; the chain is
+    let out in three swings to the left out of four; $1B as the radius leaves 96, $1C each time the ball passes its
+    lowest point; the operator fires at ticks 18, 21, 24, 27 and every 35 after; $4D at 49, 113 and 241; every knock (76)
+    is the cab's two touch boxes' or the ball's, 24 ticks apart for a part. From the cab's energy 0: the operator falls in
+    the next tick, the ball goes at 12, the cab at 118, the sounds stop at 123, $4C at 188, STAGE CLEAR at 234.
 - **Map 4: two $22 with their $23, $24 and $1D v2** (`boss4_spawn` $B3CA spawns both groups at once,
   then $FFB3CC 1):
   - group 1, right of the view: $22 v1 (2127, 607; energy 20 / 10, +$27 7) at $FFB784, its arm $23
