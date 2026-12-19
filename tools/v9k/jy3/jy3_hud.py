@@ -30,7 +30,12 @@ CAR_PAL, CAR_LINES = 5, (120, 187)                         # where the car's ent
 S_FROM = {"A": 256, "B": 608, "C": 904, "D": 1152, "E": 1280, "F": 1400, "G": 1792}
 # (jy8) C from 904, not 864: RoboCop stands lower than the street in the presses' pit (y 752, x 736-991) and, knocked back as he jumps
 # out of it, 10 lines inside its edge (x up to 1023): his feet are on the band's lines, and the camera is 120 px behind him at least. B's
-# entries are of banks 1 and 0, no sprite's; C's are his own greys. No run of the arcade's has him there, so the usage does not tell.
+# entries are of banks 0 and 1; C's are his own greys. No run of the arcade's has him there, so the usage does not tell.
+PIT_SLAB = [18, 20, 23, 28, 29]                            # (jy8) nor the falling slabs' browns (bank 1: M4_SLAB) on the band's lines in B:
+#                                                            they roll off the street's edge through the pit's floor, out of the map
+SLAB_DOT = 26                                              # their sixth entry is one white pixel: free, but the last written of all
+PORT_B = {3: 188, 8: 187, 10: 188, 14: 187, 19: 187, 22: 186}                    # (jy8) the last line each shows on in B in the port's own
+#                                                            runs, where the arcade's do not (men's soles: the crowd stands elsewhere)
 MID_LINE = 32                                              # MID's interrupt on maps 2 and on: entry k in force from line 33 + k
 ICON = ((0x2076, 0x2074, 0x2077, 0x2075), (0x207A, 0x2078, 0x207B, 0x2079))      # weapon 3's icon: columns 26-27, 24-25 (TL, TR, BL, BR)
 ICON_PEN, ICON_ENT = 8, (2, 2)                             # the part-0 pen (and its bank, entry) that only the other weapons' icons use:
@@ -80,6 +85,10 @@ def usage(fit, penmap, bank_of, car=(), runs=C.RUNS):
             for y in range(J.WINH):
                 use[s][y, np.unique(q[y])] += 1000
     use["A"][CAR_LINES[0]:CAR_LINES[1] + 1, list(car)] += 1000                       # (car: every entry 0-63 its cells show)
+    use["B"][186:, PIT_SLAB] += 1000
+    use["B"][186:195, SLAB_DOT] += 1000
+    for e, y in PORT_B.items():
+        use["B"][y, e] += 1000
     for s in use:
         use[s][:, [0, 16, 32, 48]] = 0
     return use

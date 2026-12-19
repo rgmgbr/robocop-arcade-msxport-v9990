@@ -5,7 +5,10 @@
 - an end asked while the death's closing runs (F5) is map 4's own, not map 1's (msx/v9k/v9shut4.asm sh_pic);
 - the crowd gate lets nobody in where his feet's own line is solid (msx/v9k/v9gate4.asm g4_way: the wall behind the lift);
 - the bottom HUD band's colours: each in force before the first line that shows it, though the band's interrupt came a line late
-  (tools/v9k/jy3/jy3_hud.py FIRST), and RoboCop's own greys not among them while he may stand lower than the street;
+  (tools/v9k/jy3/jy3_hud.py FIRST), and neither RoboCop's own greys among them while he may stand lower than the street nor the browns
+  of the slabs that fall through the pit's floor (PIT_SLAB);
+- on a line over 16 sprites the enemies' bullets are the ones that go, not the men behind them (msx/v9k/v9pic4.asm r4_solb); two dead
+  men in the same picture at the same place take the line's sprites once (msx/v9k/v9r4.asm m4_vis);
 - tools/v9k/jy8/j8win.py's check of a window's frames tells a strange pixel, one that comes back, one that goes again and a black that is
   not black.
 What reads pictures needs numpy (the shared venv's python), else it is skipped."""
@@ -72,6 +75,35 @@ class Gate(unittest.TestCase):
         self.assertEqual(c, ["ld de,(g4_y)", "push hl", "call gnd_probe", "pop hl", "sub 1", "sbc a,a", "ret z", "call g4_gnd"])
 
 
+class Bullets(unittest.TestCase):
+    def test_they_go_to_the_table_s_end_on_a_full_line(self):
+        self.assertRegex((ROOT / "msx/v9k/v9map4.asm").read_text(), r"\nr4_jt2: jp r4_rs[^\n]*\n\s+jp r4_solb\n")
+        c = code("msx/v9k/v9pic4.asm", "r4_solb", r"^r4_ent:")
+        self.assertEqual(c[:8], ["call r4_sol", "ld a,(M4_AR)", "or a", "ret nz", "ld hl,(g_ebs)", "ld a,h", "sub l", "ret z"])
+        k = c.index("cp 17")                                            # a line with more than 16, four looked at in each of them, 5 apart
+        self.assertEqual(c[k - 2:k + 6], ["ld c,4", "ld a,(de)", "cp 17", "jr nc,r4b3", "ld a,e", "add a,5", "ld e,a", "dec c"])
+        k = c.index("cp 126")                                           # the table's 125 entries hold the copy made past the last
+        self.assertEqual(c[k - 2:k + 2], ["ld a,(nsat)", "add a,b", "cp 126", "ret nc"])
+        k = len(c) - 1 - c[::-1].index("ldir")                          # their marks (the gate and the covers read them) go with them
+        self.assertEqual(c[k + 1:k + 7], ["pop bc", "ld a,(nsat)", "ld (g_ebe),a", "sub b", "ld (g_ebs),a", "ret"])
+
+
+class Twins(unittest.TestCase):
+    def test_two_dead_in_one_place_are_drawn_once(self):
+        c = code("msx/v9k/v9r4.asm", "m4_vis", r"^m4v3:")
+        self.assertEqual(c[:3], ["ld a,(ix+en_dead-en_on)", "or a", "jp z,X31_os_vis"])                   # the living are always drawn
+        self.assertEqual([x for x in c if x.startswith("ld d,")], ["ld d,en_face-en_type+1", "ld d,en_f1e-en_pal+1"])
+        self.assertEqual(c[-4:], ["pop de", "pop hl", "jr nz,m4v1", "ret"])
+        # what a man's picture is made from lies in those two rows of his slot, nothing else does (msx/v9k/v9r.asm os_vis)
+        s = code("msx/v9k/v9r.asm", "os_vis", r"^os3:")
+        used = set(re.findall(r"\(ix\+(en_\w+)-en_on", " ".join(s)))
+        ram = (ROOT / "msx/ram.inc").read_text()
+        order = re.findall(r"^(en_\w+):\s+equ", ram[ram.index("\nen_on:"):], re.M)
+        near = set(order[order.index("en_type"):order.index("en_face") + 1] + order[order.index("en_pal"):order.index("en_f1e") + 1])
+        self.assertEqual(used - near, set())
+        self.assertIn("call m4_vis", code("msx/v9k/v9r4.asm", "m4o2", r"^m4o3:"))
+
+
 class Band(unittest.TestCase):
     """The bottom group's colours (tools/v9k/jy3/jy3_hud.py): a palette entry a line, in the horizontal blanks from line 184 on."""
     LATE = 186                          # entry k in force from line 186 + k when the band's interrupt came a line late (jy8's measure)
@@ -103,10 +135,31 @@ class Band(unittest.TestCase):
             self.skipTest("no build")
         for s, r in json.loads(f.read_text()).items():
             for pen, (b, e) in r["ent"].items():
-                k = [tuple(w[:2]) for w in r["writes"]].index((b, e))
                 if r.get("black") and int(pen) == 3:
                     continue
+                k = [tuple(w[:2]) for w in r["writes"]].index((b, e))
                 self.assertLessEqual(self.LATE + k, self.first[int(pen)], (s, pen))
+
+    @pictures
+    def test_the_slabs_through_the_pit_s_floor(self):
+        sys.path[:0] = [str(ROOT / d) for d in ("tools/v9k/jy3", "tools/v9k/jy4", "tools/v9k")]
+        import json
+
+        import v9pic4
+        f = ROOT / "build/v9k/game4/jy3low.json"
+        if not f.exists():
+            self.skipTest("no build")
+        d, own = v9pic4.Data(), {}
+        for place, bank, flash, ox, oy in d.rec(d.number(d.o["M4_SLAB"])):
+            for p in d.cell(place).ravel().tolist():
+                own[16 * (bank & 3) + p] = own.get(16 * (bank & 3) + p, 0) + (p > 0)
+        own = {e: n for e, n in own.items() if n}
+        dot = int(re.search(r"^SLAB_DOT = (\d+)", self.t, re.M)[1])
+        self.assertEqual(own.pop(dot), 1)                               # one white pixel: its entry may go, the last of all
+        self.assertEqual(sorted(own), eval(re.search(r"^PIT_SLAB = (\[.*?\])", self.t, re.M)[1], {}))   # noqa: S307
+        w = [16 * b + e for b, e, _ in json.loads(f.read_text())["B"]["writes"]]
+        self.assertFalse(set(own) & set(w))
+        self.assertNotIn(dot, w[:-1])
 
     def test_his_greys_where_he_stands_low(self):
         at = eval(re.search(r"^S_FROM = (\{.*?\})", self.t, re.M)[1], {})                         # noqa: S307
