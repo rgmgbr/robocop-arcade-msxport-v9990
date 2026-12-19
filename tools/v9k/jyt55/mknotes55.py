@@ -45,8 +45,10 @@ NEW = [
     "to go straight to round 4 (this test ROM only), hold the 4 key down from START until \"Gangsters\" appears. That takes "
     "about 13 seconds, because the story plays first and fire does not skip it. The 2 key still starts at round 2 and the 3 "
     "key at the bonus round;",
+    "in every round, after RoboCop loses a life the window now opens on him standing, as in the arcade. Until now it opened on him "
+    "still kneeling, or, every other time, without him until the play started;",
     "the test number above his lives and on the turbo R's screen is 55;",
-    "rounds 1, 2 and 3 should look and sound as in test ROM 54."]
+    "but for that, rounds 1, 2 and 3 should look and sound as in test ROM 54."]
 
 CHEATS = [
     "F5 ends the round at once, as if it were cleared, and goes on to the next one (in rounds 1, 2 and 4 the screen closes "
@@ -72,6 +74,8 @@ KNOWN4 = [
     "RoboCop caught by a thug while he crouches is drawn as when he is free;",
     "at the round's end the grenades pass behind the last man's words, and STAGE CLEAR stands 8 lines lower than in the "
     "arcade (as in rounds 1 and 2);",
+    "after a lost life RoboCop has his gun in his hand at once, as in rounds 1 and 2; in the arcade he draws it again (after a "
+    "coin) and the round's tune starts over;",
     "TODO what jy8 and jy9 add, and the pictures a second"]
 
 WATCH4 = ("**Round 4, the junk yard:** whether the scenery is whole and steady while the screen scrolls, up the lift too, with "
