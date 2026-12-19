@@ -3063,11 +3063,11 @@ m7_ov:  ret
         nop
         nop
 
-m7_slc: ld b,64                 ; a kilobyte of segment D from HL to the V9990's port, 16 bytes a turn
-m7pl1:  push bc
+m7_slc: ld b,128                ; a kilobyte of segment D from HL to the V9990's port, 8 bytes a turn (as m7_cmd's parts: the interrupts
+m7pl1:  push bc                 ; never off for long)
         ld a,d
         ld e,1
-        ld bc,16*256+V9_VRAM
+        ld bc,8*256+V9_VRAM
         di
         call M4O1
         ei
@@ -3129,12 +3129,12 @@ m7ps4:  call m7_nxt
         pop bc
         djnz m7ps1
         ret
-m7_cmd: ld a,32                 ; HL = a command's 21 bytes, in two halves (a band's interrupt is never held up half a line; the last
-        ld b,11                 ; command over: the caller's wait)
+m7_cmd: ld a,32                 ; HL = a command's 21 bytes, in three parts (a band's interrupt is never held up a third of a line:
+        call m7cm1              ; past 0.36 its colours come a line late; the last command over: the caller's wait)
+        ld a,39
         call m7cm1
-        ld a,43
-        ld b,10
-m7cm1:  ld c,V9_REG
+        ld a,46
+m7cm1:  ld bc,7*256+V9_REG
         di
         out (V9_SEL),a
         otir
