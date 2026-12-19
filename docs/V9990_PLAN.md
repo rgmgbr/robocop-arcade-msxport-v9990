@@ -10770,10 +10770,11 @@ build/archive/jy6/ (report.md; sheets/).
   model; the checker itself: a right picture passes, seven wrong ones are each reported.
 
 **Verified (V):**
-- **V [JY6] the proof** on the merged ROM of the four steps (a3dd72a7: jy4's drawer with the quick HUD, jy5's last gate, jy7's arena): eleven courses on the turbo R (FS-A1GT; three on
-  the FS-A1ST): 20,594 pictures, no machine missing, late, too many or at a wrong depth, every entry, cell, bank and line count right. 1,829 frames at every Nth picture equal jy3's
-  model in every pixel; of 980 V9990 frames in a row (the presses ridden, the lift, the street, presses destroyed) 970 do, and none goes back to an older picture. The other ten show one
-  picture whose table was full (below). The HUD's own squares (step jy4's) and the boss's arena (step jy7's) are left out. The same courses passed before, without the gate (23,535
+- **V [JY6] the proof** on the merged ROM of the four steps (a3dd72a7: jy4's drawer with the quick HUD, jy5's last gate, jy7's arena): eleven courses on the turbo R
+  (FS-A1GT; three on the FS-A1ST): 20,594 pictures, no machine missing, late, too many or at a wrong depth, every entry, cell, bank and line count right. Of 1,829 frames
+  at every Nth picture 1,824 equal jy3's model in every pixel, and five were read before the blank's last names of a destroyed press were in (below: no tear); of 980
+  V9990 frames in a row (the presses ridden, the lift, the street, presses destroyed) 970 do, and none goes back to an older picture. The other ten show one picture whose
+  table was full (below). The HUD's own squares (step jy4's) and the boss's arena (step jy7's) are left out. The same courses passed before, without the gate (23,535
   pictures, 1,751 frames), with its first form (19,696 and 1,741) and with the old loop (21,973 and 1,618).
 - **V [JY6] the table's 125 entries** were all taken in one picture of those 20,594 (the lift going down, nobody shot, camera 1332): the last in it, half a crate, was not shown for ten
   frames. In the courses that shoot (high, clear) the table holds 103 at most.
