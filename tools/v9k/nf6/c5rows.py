@@ -5,7 +5,8 @@
 
 Each frame must be one picture of the run whole (the model's, at the frame's first line and at its last one: a tear is told), none older than
 the frame's before, none left out. STAGE CLEAR's letters are MAME's own pixels (run n5x, ticks 3120 and 3160: what the text changes), 20 lines
-up as the HUD's top group is in this edition's window. A frame that is no picture of the fight (the closing, black, the texts) is counted apart:
+up as the HUD's top group is in this edition's window; a burst called "clear..." must show them 300 frames or more. A frame that is no picture of
+the fight (the closing, black, the texts) is counted apart:
 --end judges them: the closing (every line the last picture's, its nearly black (2,2,1) black from the start on, or black; none lit again), black, the texts (a letter after the other: nothing lit
 that the whole text has not, but for the writer's mark, one cell), black; the whole text is MAME's (run n5e, its last frame) in every pixel lit.
 --sheet: the frames of --pick (default: each where something begins), three in a row, at full size."""
@@ -146,6 +147,9 @@ def main(a):
                 runs.append([i, i, q, b])
         print(name, r, "| frames that are no picture of the play:", [tuple(q) for q in runs[:12]], "..." if len(runs) > 12 else "")
         n += len(r["order"])
+        if name.startswith("clear") and r["letters"] < 300:     # (5.5 s from the jingle to the closing)
+            print("   STAGE CLEAR over the play in", r["letters"], "frames: A FAULT")
+            n += 1
         if "--end" in a:
             parts, bad = end(fr, kept, opt("--spoil"))
             print("  ", "; ".join(f"{w} {q}-{z} ({z - q + 1})" for w, q, z in parts), "| faults:", bad[:8], len(bad))
