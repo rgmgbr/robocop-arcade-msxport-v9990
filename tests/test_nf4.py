@@ -511,7 +511,7 @@ class Fire(Case):
                     w.wr(a + 12, b["sp"])
                     w.wr(a + 13, min(b["n"] - 1, 2))
             c = self.cpu(w)
-            for i in range(20):
+            for i in reversed(range(20)):                                   # (nf8: msx/v9k/v9r5.asm m4_bul, from the last slot)
                 if w.b(L["eb_tab"] + 16 * i):
                     c.ix = L["eb_tab"] + 16 * i
                     c.call(g["H4_EB"])

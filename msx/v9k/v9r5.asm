@@ -284,16 +284,29 @@ m4r8:   ld (G_ON),a
         xor a
         ld (G_ON),a
         ret
-m4r_g:  or a                    ; (jy9) NZ: green. The arcade takes one from the count for every part it draws of him: his legs and his torso
-        ret z                   ; are two, so a hit that does not throw him back is green for 4 ticks, not 8
-        ld c,a
-        ld a,(r_body)
+m4r_g:  or a                    ; NZ, A 1 (G_ON): green. (nf8) The arcade takes one from the count for every part it draws of him: a whole body is
+        ret z                   ; one, which the rules' count goes down by as well (r_hurt); his legs and his torso are two, and his gun's flash a
+        ld c,a                  ; third: what they take more goes off here, so that a blow that throws him back is green for 8 ticks, one that does
+        ld a,(r_body)           ; not for 4, and one that lands him on his feet within the 8 for what is left, two a tick (MAME n5kr)
         inc a
-        ld a,c
-        ret nz
-        cp 5
-        sbc a,a
+        jr nz,m4rg1
+        ld a,(r_flh)
+        and 1
         inc a
+        ld b,a                  ; B = the parts past the first
+        ld hl,r_hurt
+        ld a,(hl)
+        inc a
+        cp c
+        jr nz,m4rg1             ; (a hit in this very tick: the count is new)
+        dec a
+        sub b
+        jr nc,m4rg0
+        xor a
+m4rg0:  ld (hl),a
+        ld (hurt9),a
+m4rg1:  ld a,1
+        or a
         ret
 m4r_d:  ld a,(r_body)
         cp 0FFh
@@ -398,7 +411,7 @@ m4e_e:  org m4e_o+(m4e_e-m4e_s)
         dw X31_obj_bullets, m4f_e-m4f_s
 m4f_o:  org X31_obj_bullets
 m4f_s:
-m4_bul: ld ix,eb_tab
+m4_bul: ld ix,eb_tab+(EB_N-1)*EB_LEN ; (nf8) from the last slot: a later bullet stands in front, as the arcade's (MAME n5q)
         ld b,EB_N
 m4b1:   push bc
         ld a,(ix+0)
@@ -435,13 +448,13 @@ m4b2:   ld a,(ix+1)
         ld de,16
         add hl,de
 m4b4:   push hl
+        call X31_obu_flash      ; (nf8) its muzzle flash in front of it, as the arcade's (MAME n5n 3816)
         ld l,(ix+3)
         ld h,(ix+4)
         ld e,(ix+6)
         ld d,(ix+7)
         call m4_ae
-        call X31_obu_flash
-m4b9:   ld de,EB_LEN
+m4b9:   ld de,-EB_LEN
         add ix,de
         pop bc
         djnz m4b1
