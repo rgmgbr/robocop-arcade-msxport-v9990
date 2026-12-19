@@ -1154,9 +1154,11 @@ g5_bod: db 2, 208-8,4, 208+1,0FCh
 g5_dy:  db 2, 208-8,2, 208+1,0FEh
 
 r5_grh:                         ; (msx/thrower.asm grt_h, by r5_tab; in the rules' page, FAR18 at A000h) IX -> a grenade's bullet, in flight or
-        ld a,(ix+0)             ; rolling: NZ, it ends. No belt on map 3 (no cell 8Ch); the tick it lands, its roll of 17 ticks from the x before
-        cp GR_ROLL+18           ; its move (msx/gren4.asm grd_go, by the copy that map 3 keeps: J5_GX); his punch's spark and sound as on map 4
-        jp nz,X18_gr4_h-RS5_18
+        ld a,(ix+0)             ; rolling: NZ, it ends. No belt on map 3 (no cell 8Ch); his punch's spark and sound as on map 4. The tick it
+        cp GR_ROLL+1            ; lands, its roll of 17 ticks from the x before its move (msx/gren4.asm grd_go, by the copy that map 3 keeps:
+        jp c,X18_gr4_h-RS5_18   ; J5_GX); from then on it is an object with gravity (obj_after $76AE):
+        cp GR_ROLL+18
+        jr nz,r5gr1
         dec (ix+0)
         ld a,(J5_GX)
         ld (ix+2),a
@@ -1169,7 +1171,69 @@ r5_grh:                         ; (msx/thrower.asm grt_h, by r5_tab; in the rule
         add hl,de
         ld (ix+3),l
         ld (ix+4),h
-        jp X18_gr4_h-RS5_18
+r5gr1:  ld a,(ix+8)             ; a wall 5 px ahead, a line over its y (its list: $7AB2): its x kept, and it stands from now on
+        or (ix+9)               ; (the bullet's y is the arcade's less 7)
+        jr z,r5gr3
+        ld de,5
+        bit 7,(ix+9)
+        jr z,r5gr2
+        ld de,-5
+r5gr2:  ld c,6
+        call r5gp
+        jr z,r5gr3
+        ld a,(J5_GX)
+        ld (ix+2),a
+        ld hl,(J5_GX+1)
+        ld (ix+3),l
+        ld (ix+4),h
+        xor a
+        ld (ix+8),a
+        ld (ix+9),a
+r5gr3:  ld de,4                 ; the ground under it: at x + 4, then at x + 2 ($1C32 spoils A1, its list's pointer)
+        ld c,8
+        call r5gp
+        ld de,2
+        call z,r5gp
+        ld a,(ix+11)
+        jr nz,r5gr5
+        or a                    ; none: it falls, a quarter of its speed as it leaves the ground, 1 px a tick more, 7 at most
+        jr nz,r5gr4
+        sra (ix+9)
+        rr (ix+8)
+        sra (ix+9)
+        rr (ix+8)
+r5gr4:  cp 7
+        jr nc,r5gr6
+        inc (ix+11)
+        jr r5gr6
+r5gr5:  or a                    ; it lands again: on the cells' line (its y + 1, less what is over 8)
+        jr z,r5gr6
+        ld a,(ix+6)
+        and 0F8h
+        ld (ix+6),a
+        ld (ix+11),0
+r5gr6:  ld a,(ix+0)             ; its last tick: the next one is its end, where it is now (obj_1e $A672)
+        cp GR_ROLL+1
+        jr nz,r5gr7
+        xor a
+        ld (ix+8),a
+        ld (ix+9),a
+        ld (ix+10),a
+        ld (ix+11),a
+r5gr7:  jp X18_gr4_h-RS5_18
+r5gp:   ld l,(ix+6)             ; NZ: ground or a wall at its x + DE, its y + C
+        ld h,(ix+7)
+        ld b,0
+        add hl,bc
+        ex de,hl
+        push bc
+        ld c,(ix+3)
+        ld b,(ix+4)
+        add hl,bc
+        pop bc
+        call gnd_probe
+        or a
+        ret
 
 r5_rul: call r5_rup             ; (nf4; FAR41's r4_set, at the set's load, the interrupts on or off) the page, then in its copy alone, so that
         ld hl,r5_ptc            ; the closed rounds keep the bytes that they run (tests/test_jy5.py):

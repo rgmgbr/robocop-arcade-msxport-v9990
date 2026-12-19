@@ -7,7 +7,9 @@ the rules themselves are held to MAME's runs by tick (tools/v9k/nf5/r5cmp5.py). 
 - the crane's two sounds $1B and $1C (tools/v9k/nf5/mkr5sfx.py): their rows in the effects' table lead to their samples, whole, in what the effects'
   window plays, with the silence that ends a sound;
 - tools/mkrom.py place_fills: a piece of known length goes into the bank that is too short for code, when it fits;
-- the rifle's points and the solids' against the arcade's tables."""
+- the rifle's points and the solids' against the arcade's tables;
+- the rolling grenade (r5_grh) in a small Z80 (tools/v9k/nf0/z80mini.py) on a drum's top, beside another drum and on the floor: the places, tick by
+  tick, of MAME's runs."""
 import os
 import re
 import struct
@@ -17,8 +19,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build")
-sys.path[:0] = [str(ROOT / "tools")]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/v9k/nf0")]
 import mkrom  # noqa: E402
+import z80mini  # noqa: E402
 
 PROG = BUILD / "arcade" / "maincpu.bin"
 
@@ -181,6 +184,94 @@ class Points(unittest.TestCase):
         rows = [[int(v) for v in ln.split()[1:]] for ln in f.read_text().splitlines() if ln.startswith("obj ")]
         self.assertEqual(len(rows), 15)
         self.assertEqual([r[:4] for r in rows if r[0] != 0x11 and r[3] != arcade_points(prog, r[0])], [])
+
+
+class Ram:
+    """64 KiB with the ROM's page 1 and FAR43 at A000h"""
+
+    def __init__(self, rom, far):
+        self.b = bytearray(0x10000)
+        self.b[0x4000:0x8000] = rom[:0x4000]
+        self.b[0xA000:0xC000] = far
+
+    def rd(self, a):
+        return self.b[a & 0xFFFF]
+
+    def wr(self, a, v):
+        self.b[a & 0xFFFF] = v
+
+    def word(self, a):
+        return self.b[a] | self.b[a + 1] << 8
+
+
+ROLL = 80                                                                    # msx/equ.inc GR_ROLL
+DRUM = (692, 716, 703)                                                       # the drum at (704,727): its ground box's sides, its top
+
+
+@unittest.skipUnless(PRE, "no built V9990 ROM with map 3's rules")
+class Grenade(unittest.TestCase):
+    """obj_1e ($A626) and obj_after ($76AE) from the tick a grenade lands"""
+    IX = 0x8000
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rom, cls.lab = Path(f"{PRE}.rom").read_bytes(), labels(f"{PRE}.far43.labels")
+        cls.fix = labels(f"{PRE}.labels")
+        cls.far = cls.rom[cls.lab["FAR43_BANK"] * 0x2000:][:0x2000]
+
+    def roll(self, x, y, left, solids=(DRUM,), floor=751, patch=None):
+        """[(x, y)] of the arcade from the landing tick to its end: the port's moves (eb_move), then r5_grh"""
+        m = Ram(self.rom, self.far)
+        for a, v in (patch or {}).items():
+            m.b[a] = v
+        z, ix = z80mini.Z80(m), self.IX
+        gx = self.lab["J5_GX"]
+
+        def probe(c):                                                        # gnd_probe: HL = x, DE = y
+            px, py = c.pair("HL"), c.pair("DE")
+            c.r["A"] = int(py > floor or any(a <= px < b and py > t for a, b, t in solids))
+        z.traps[self.fix["gnd_probe"]] = probe
+        z.traps[(self.lab["X18_gr4_h"] - self.lab["RS5_18"]) & 0xFFFF] = lambda c: None
+        m.b[ix:ix + 16] = bytes([ROLL + 18, 16, 0, x & 255, x >> 8, 0, (y - 7) & 255, (y - 7) >> 8, 0, 254 if left else 2, 0, 0, 0, 0, 0, 0])
+        out = []
+        while len(out) < 40:
+            xa, ya = (m.b[ix + 2] | m.word(ix + 3) << 8), (m.b[ix + 5] | m.word(ix + 6) << 8)
+            m.b[gx:gx + 3] = bytes([m.b[ix + 2], m.b[ix + 3], m.b[ix + 4]])
+            if out:                                                          # (the landing tick has had its move: the x before it is given)
+                sg = lambda v: v - 0x10000 if v & 0x8000 else v
+                xa, ya = xa + sg(m.word(ix + 8)), ya + sg(m.word(ix + 10))
+                m.b[ix + 2], m.b[ix + 3], m.b[ix + 4] = xa & 255, xa >> 8 & 255, xa >> 16
+                m.b[ix + 5], m.b[ix + 6], m.b[ix + 7] = ya & 255, ya >> 8 & 255, ya >> 16
+                m.b[ix] -= 1
+                if m.b[ix] == ROLL:
+                    return out + [(m.word(ix + 3), m.word(ix + 6) + 7)]
+            z.ix = ix
+            z.call(self.lab["r5_grh"])
+            out.append((m.word(ix + 3), m.word(ix + 6) + 7))
+        return out
+
+    # MAME's run n5q: ticks 1085-1102 (it lands at x 702 on the drum's top), 1135-1148
+    FALL = [(x, 703) for x in range(700, 685, -2)] + [(685, 704), (685, 706), (684, 709), (684, 713), (683, 718), (683, 724), (682, 731), (682, 738), (681, 745), (681, 745)]
+
+    def test_it_falls_off_a_drum(self):
+        self.assertEqual(self.roll(702, 703, True), self.FALL)
+
+    def test_it_stops_at_a_drums_side(self):
+        got = self.roll(730, 751, True)                                      # (its probe is 5 px ahead: 721 - 5 is the first x in the box, its x kept)
+        self.assertEqual(got, [(728, 751), (726, 751), (724, 751), (722, 751)] + [(722, 751)] * 14)
+
+    def test_it_rolls_its_time_on_the_floor(self):
+        got = self.roll(800, 751, False, ())
+        self.assertEqual(got, [(800 + 2 * min(i, 17), 751) for i in range(1, 19)])
+
+    def test_it_lands_again(self):
+        got = self.roll(702, 703, True, floor=719)                           # (as the arcade's list reads, no run of MAME's shows it: 6 px down in
+        self.assertEqual(got[12:], [(683, 718)] + [(683, 719)] * 5)          # that tick, its side probe is in the floor: it stands from then on)
+
+    def test_a_wrong_one_is_told(self):
+        at = self.lab["r5gr4"]                                               # (its fall's cp 7)
+        self.assertEqual(self.far[at - 0xA000:at - 0x9FFE], bytes([0xFE, 7]))
+        self.assertNotEqual(self.roll(702, 703, True, patch={at + 1: 3}), self.FALL)
 
 
 if __name__ == "__main__":

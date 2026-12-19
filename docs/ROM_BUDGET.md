@@ -589,6 +589,8 @@ were never changed.
   - `V9R5BANKS`: code (`FARn=!file.asm`, the next number) and data read in play (`NAME=file`, its banks side by side; `NAME=file,FIRST,N` for a part of it). Bank 254 goes last, to an item of up to 8,176 bytes;
   - `V9R5BANK0`: the same for what begins with 64 zero bytes, the only kind that bank 159 takes;
   - `V9R5TAILS`: ZX0 streams (`NAME=file.zx0`: NAME_BANK, NAME_AT, NAME_LEN).
+- **The crane's two sounds (nf5, 2026-12-19):** $1C (the ball at its lowest point, 6,080 bytes) in bank 254, $1B (the chain let out, 4,700 bytes) in FAR42's bank, 48, at A564h-B7BFh, the end of what the effects' window plays: FAR42's code (1,204 bytes now) must end before A564h
+  (`--fartail`: tools/mkrom.py stops the build). Since then a piece of data of known length takes the short bank 254 first when it fits, so that the whole banks stay for code. Both are whole but for $1C's last 50 ms, under -33 dB (tools/v9k/nf5/mkr5sfx.py).
 - Round 5 as nf2 and nf3 have it on 2026-12-19 takes four banks of code, five for the head (40,803 of 40,960 bytes), one for the tile maps and about 20 KB of the ends.
 - **How a map comes back when its round is built:** take its number out of `V9LATER` in the Makefile (`V9LATER ?= 6,7` brings map 5 back). Its grid, its spawn list and its boss bank then stand at their old banks again, and what `--fill` had put there goes elsewhere by itself,
   if the room is still enough. The six lists pack to 7,471 bytes (tools/zx0.py: M5 1,353, M6 2,362, M7 2,229, S5 549, S6 513, S7 465), if a later round would rather have them from the ends of the effects' banks.

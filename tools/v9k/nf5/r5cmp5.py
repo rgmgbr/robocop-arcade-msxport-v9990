@@ -2,19 +2,19 @@
 """r5cmp5.py (nf5, 2026-12-19): a run of the port by a MAME run's keys (tools/v9k/nf5/r5p5.tcl, mode "sync", r5_off 1) against that run,
 tick by tick: his place and state, the camera, every enemy's type, place, frame and energy. tools/v9k/jy5/r5cmp.py's way.
 
-Usage: r5cmp5.py LOG RUN [--from A] [--to B] [--show N] [--ep] [--loss] [--types 1,2,..] [--made] [--expl] [--score] [--sounds]
+Usage: r5cmp5.py LOG RUN [--from A] [--to B] [--show N] [--ep] [--loss] [--types 1,2,..] [--expl] [--score] [--sounds]
 (none)   by type: the object-ticks in MAME, how many the port has at the same place, frame and energy, the differences
 --ep     by enemy: the runs of ticks in which it is missing, extra, or its place, frame, energy or facing differs
 --loss   his energy's losses by tick in both
---made   the records: the tick that each was made in both (MAME's by the first tick an object of the record's type stands at its place)
 --expl   the explosions: the tick and the place of each in both
---score  the points by tick
---sounds the sounds asked (the port's), MAME's commands (rec.txt)
+--score  the points' gains by tick, their number and their sum in both
+--sounds the sound commands (MAME's sound.txt, the port's "S" lines), each with how many are within two ticks in both
 The port's line of tick n is its state before tick n: MAME's after tick n.
 """
 import argparse
 import collections
 import os
+import re
 import sys
 from pathlib import Path
 os.environ.setdefault("JY_RUNS", str(Path.home() / "msxports-work/v9k/nf1_runs/mame"))
@@ -24,6 +24,7 @@ from r5log5 import Log  # noqa: E402
 
 jycom.STAGE = 3
 TYPES = {1, 2, 3, 4, 9, 0xF, 0x12, 0x13, 0x1D, 0x2B}
+OWN = {0x51: 0x0F, 0x52: 0x10, 0x53: 0x0A, 0x63: 0x0A, 0x60: 0x07}                # the port's own numbers for the arcade's commands
 
 
 def objs_m(m, types):
@@ -77,6 +78,45 @@ def episodes(lg, tr, ks, show, types):
         print(f"  {a}-{b} ({b - a + 1}) ${t:02X} {s} {w}: {mt} | {pt}")
 
 
+def score(lg, run, a, b, show):
+    """the points' gains: MAME's after tick n, the port's "Y" lines at the offset that most of them agree on"""
+    def gains(v):
+        return [(n, q - p) for (_, p), (n, q) in zip(v, v[1:]) if q != p]
+    m = []
+    for ln in (Path(os.environ["JY_RUNS"]) / run / "trace.txt").read_text().splitlines():
+        if ln.startswith("T "):
+            m.append((int(ln.split()[1]), int(re.search(r" pt (\w+)", ln).group(1))))
+    M, P = [g for g in gains(m) if a <= g[0] <= b], [g for g in gains(lg.Y) if a <= g[0] <= b]
+    off, same = max(((o, collections.Counter((n + o, v) for n, v in P) & collections.Counter(M)) for o in (-1, 0, 1, 2)), key=lambda e: sum(e[1].values()))
+    print(f"  points: MAME {len(M)} gains, {sum(v for _, v in M)}; the port {len(P)}, {sum(v for _, v in P)}; on the same tick {sum(same.values())} (offset {off})")
+    P = collections.Counter((n + off, v) for n, v in P)
+    for k, d in (("MAME only", collections.Counter(M) - same), ("port only", P - same)):
+        if d:
+            print(f"   {k}", *sorted(d)[:show])
+
+
+def sounds(lg, run, a, b, show):
+    M, P = collections.defaultdict(list), collections.defaultdict(list)
+    for ln in (Path(os.environ["JY_RUNS"]) / run / "sound.txt").read_text().splitlines():
+        f = ln.split()
+        if not ln.startswith("#") and a <= int(f[2]) <= b and int(f[3], 16) < 0xC0:      # ($C0 up: the steps of the music's fade)
+            M[int(f[3], 16)].append(int(f[2]))
+    for t, c in lg.S:
+        if a <= t <= b:
+            P[OWN.get(c, c)].append(t)
+    for c in sorted(set(M) | set(P)):
+        left, off, lost = P[c][:], collections.Counter(), []
+        for t in M[c]:
+            q = min((q for q in left if abs(q - t) <= 2), key=lambda q: abs(q - t + 1), default=None)
+            if q is None:
+                lost.append(t)
+            else:
+                left.remove(q)
+                off[q - t] += 1
+        print(f"  ${c:02X}: MAME {len(M[c])}, the port {len(P[c])}, within two ticks {sum(off.values())} {dict(off)}"
+              f"{f'; MAME only {lost[:show]}' if lost else ''}{f'; port only {left[:show]}' if left else ''}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("log")
@@ -85,7 +125,7 @@ def main():
     ap.add_argument("--to", dest="b", type=int, default=10 ** 6)
     ap.add_argument("--show", type=int, default=20)
     ap.add_argument("--types", default="")
-    for o in ("ep", "loss", "expl", "score"):
+    for o in ("ep", "loss", "expl", "score", "sounds"):
         ap.add_argument("--" + o, action="store_true")
     z = ap.parse_args()
     types = {int(t, 16) for t in z.types.split(",") if t} or TYPES
@@ -106,9 +146,11 @@ def main():
         for n in sorted(set(M) | set(P))[:z.show]:
             print(f"  {n}: MAME {M.get(n, 0)}, the port {P.get(n, 0)}{'' if M.get(n, 0) == P.get(n, 0) else '  <--'}")
         return None
+    if z.score or z.sounds:
+        return (score if z.score else sounds)(lg, z.run, max(1, ks[0]), min(z.b, ks[-1] - 1), z.show)
     if z.expl:
-        def starts(d):
-            return {(n, x, y) for n, v in d.items() for (p, x, y) in v if p == 1}
+        def starts(d):                                          # (the arcade's shows its second picture first when its place in the table comes after its maker's)
+            return {(n, x, y) for n, v in d.items() for (p, x, y) in v if not any((x, y) == w[1:] for w in d.get(n - 1, []))}
         M = {n: [(o["frame"], o["x"], o["y"]) for o in tr[n]["objs"].values() if o["type"] == 0x0E] for n in ks}
         P = {n: [(v[1], v[3], v[4]) for v in lg.X.get(n, [])] for n in ks}
         m, p = starts(M), starts(P)

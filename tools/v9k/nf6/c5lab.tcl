@@ -29,11 +29,18 @@ foreach {v d} {r5_objs 0 c5_keep 0 c5_hp {} c5_nodrum 0 c5_alive 0 c5_weak {} c5
 source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
 for {set i 0} {$i < $::rg_label(XS_N5)} {incr i} { set a [expr {$::rg_label(XS_B5) + $i * $::r5_sl}]; lappend ::r5_blk C[expr {23 + $i}] $a $a }
 set ::c5_n0 -1
+proc c5_po {a v} {                              ;# (as r5_pk reads: the second run of slots lies in the page that page 0 shows inside a tick alone)
+    if {$a < 0x100 && [info exists ::r5_ti]} {
+        set g [expr {$::rg_label(tk_go) + 1}]
+        if {[peek $g] + 256 * [peek [expr {$g + 1}]] == $::r5_ti} { debug write {Main RAM} [expr {15 * 16384 + $a}] $v; return }
+    }
+    poke $a $v
+}
 proc c5_crowd {types v} {                       ;# the energy of the living of TYPES (not the crane's operator, who has his own block)
     foreach {k on a} $::r5_blk {
-        if {![peek $on]} continue
-        set t [peek [expr {$a + $::r5_o(type)}]]
-        if {$t in $types && ![peek [expr {$a + $::r5_o(dead)}]]} { poke [expr {$a + $::r5_o(hp)}] $v }
+        if {![r5_pk $on]} continue
+        set t [r5_pk [expr {$a + $::r5_o(type)}]]
+        if {$t in $types && ![r5_pk [expr {$a + $::r5_o(dead)}]]} { c5_po [expr {$a + $::r5_o(hp)}] $v }
     }
 }
 proc r5l_jump {t} {                             ;# on the roof at once, by a death of no life lost

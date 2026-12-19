@@ -484,6 +484,8 @@ crl_eb:
         ld (hl),0
         add hl,de
         djnz crl_eb
+        ld a,b                  ; from here on the clock stands ($FF8FB9 bit 0; MAME's in five fights), and with it no shot and no loss
+        ld (t_run),a            ; (msx/v9k/v9gate5.asm j5i_fg)
         ret
 
 cf_cab:
@@ -527,9 +529,10 @@ cfc3:
 cfc4:
         call cn_pivot
         call cr_pump
-        ld hl,(cn_age)          ; vehicle_voice ($3494): $4D in its ticks 49, 113 and 241
-        ld a,h
-        or a
+        ld hl,(cn_age)          ; vehicle_voice ($3494): $4D in its ticks 49, 113 and 241, none once it dies
+        ld a,(cn_on)
+        dec a
+        or h
         jr nz,cfc6
         ld a,l
         cp 49
@@ -1175,7 +1178,6 @@ cdm1:
         ld (cn_vx),hl
         ld (cn_dt),hl
         ld (cn_de),a
-        ld (t_run),a            ; (the clock stops here, not at the clear: MAME's in five fights)
         ld a,2
         ld (cn_on),a
         ld de,02500h
@@ -1507,6 +1509,9 @@ bl_box:                         ; bx_b: the ball's (its frame's 26 x 30 about it
         endif
         jr cnb1
 
+        if V9K
+        include "v9k/v9rul5.inc" ; (cr_end's end: T5_09, T5_15)
+        endif
 cr_end:                         ; the clear (stage_clear_go $99E6; msx/van.asm vu_end's): the clock stopped, the music,
         ld a,(ED_PH)            ; the jingle's sequence (msx/far2.asm x_ed_clr)
         cp 3
@@ -1541,7 +1546,15 @@ cre1:
         ld (clr_vl),a
         ld a,0FFh
         ld (h_e),a
+        if V9K                  ; (nf6) STAGE CLEAR armed here: the jingle's event (msx/far2.asm ecl_v9) comes inside a tick as this does, with page 0
+        call T5_09              ; on the rules' page (msx/v9k/v9rul5.inc), and sc_arm writes into the picture's. The letters wait for the jingle
+        ld a,FAR34_BANK         ; (msx/v9k/v9text.asm sc_hud: clr_ev 4)
+        ld hl,FAR_AT+24
+        call fx_far
+        jp T5_15
+        else
         ret
+        endif
 
 
 ; --- its picture: the one wanted now (the cab's x, its flash, the ball's x and line, the operator's pose) against the
