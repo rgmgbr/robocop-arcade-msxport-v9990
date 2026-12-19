@@ -9,9 +9,9 @@ bytes that differ. Each is told by the listing's line: a word (its low byte befo
 moved when its whole page does. An address outside the pieces stays: the bank is still at A000h while its copy runs.
 
 The pieces: the lines ";@ FARnn RSname first-label past-the-end-label" of msx/v9k/v9rul4.inc. What comes out (put at FAR36's end, its start
-in the bank's last two bytes): for each piece its bank (0: no more), its place at 8000h (word), its length (word), its place in page 0
-(word), what to take from the high bytes, their count (word), then each one's distance from the one before (from the piece's first byte
-less 1; 0: 255 on and none there)."""
+in the bank's last two bytes): for each piece its bank (0: no more), its place at 8000h (word), its length in sixteens (word: up to 15
+bytes past its end are copied with it), its place in page 0 (word), what to take from the high bytes, their count (word), then each
+one's distance from the one before (from the piece's first byte less 1; 0: 255 on and none there)."""
 import re
 import subprocess
 from pathlib import Path
@@ -66,7 +66,7 @@ def shifted(far, shift, inc, incs, tmp, name):
         m = re.match(r"([0-9a-f]{4}) ((?:[0-9a-f]{2} )*[0-9a-f]{2})\s*\t(.*)", ln)
         if m:
             p = int(m[1], 16) - at
-            for k in range(len(m[2].split())):
+            for k in range(len(m[2].split()) if 0 <= p < BANK else 0):     # (the images org'ed elsewhere lie past the pieces)
                 where[p + k] = (k, m[3])
     return (d / "b.bin").read_bytes(), where
 
@@ -89,14 +89,22 @@ def build(fars, inc_of, incs, tmp, say=print):
         for a, b in pcs:
             if not 0xA000 <= a < b <= 0xC000:
                 raise SystemExit(f"tools/v9k/rul4.py: {name}: {a:04X}-{b:04X}")
-            at = a - sh
+            at, n16 = a - sh, (b - a + 15) // 16
+            if b - a and a + 16 * n16 > 0xC000:
+                raise SystemExit(f"tools/v9k/rul4.py: {name} {a:04X}h: its last turn is past the bank")
             for x, y, what in KEEP + used:
-                if at < y and x < at + b - a:
-                    raise SystemExit(f"tools/v9k/rul4.py: {name} at {at:04X}h-{at + b - a:04X}h meets {what} ({x:04X}h-{y:04X}h)")
-            if at + b - a > 0x4000:
+                if at < y and x < at + 16 * n16:
+                    raise SystemExit(f"tools/v9k/rul4.py: {name} at {at:04X}h-{at + 16 * n16:04X}h meets {what} ({x:04X}h-{y:04X}h)")
+            if at < 0 or at + 16 * n16 > 0x4000:
                 raise SystemExit(f"tools/v9k/rul4.py: {name} past page 0")
-            used.append((at, at + b - a, name))
+            used.append((at, at + 16 * n16, name))
             rel, rom = [], {}
+            for p in range(a - 0xA000, b - 0xA000):     # (a relative jump out of the piece would miss: the bytes after the copy)
+                k, text = where.get(p, (1, ""))
+                if k == 0 and re.search(r"(^|[\s:])(jr|djnz)\s", text.split(";")[0]):
+                    to = 0xA000 + p + 2 + (img[p + 1] ^ 128) - 128
+                    if not a <= to < b:
+                        raise SystemExit(f"tools/v9k/rul4.py: {name} {0xA000 + p:04X}h: a relative jump out of its piece: {text}")
             for p in range(a - 0xA000, b - 0xA000):
                 if img[p] == low[p]:
                     continue
@@ -109,6 +117,8 @@ def build(fars, inc_of, incs, tmp, say=print):
                         rel.append(p)
                     elif inside(img[p] << 8, 1) or inside((img[p] << 8) + 255, 1):
                         raise SystemExit(f"tools/v9k/rul4.py: {name} {0xA000 + p:04X}h: a page half in a piece: {text}")
+                    else:
+                        rom[img[p] << 8] = rom.get(img[p] << 8, 0) + 1
                     continue
                 if k == 0:
                     raise SystemExit(f"tools/v9k/rul4.py: {name} {0xA000 + p:04X}h: a high byte alone: {text}")
@@ -117,6 +127,9 @@ def build(fars, inc_of, incs, tmp, say=print):
                     rel.append(p)
                 else:
                     rom[x] = rom.get(x, 0) + 1
+            last = max(p for p in range(a - 0xA000, b - 0xA000) if where.get(p, (1,))[0] == 0)     # (nothing runs on past the copy)
+            if not re.search(r"(^|[\s:])(ret|jp\s+[^,]+|jr\s+[^,]+|db\s.*|dw\s.*|ds\s.*)\s*$", where[last][1].split(";")[0]):
+                raise SystemExit(f"tools/v9k/rul4.py: {name} {0xA000 + last:04X}h: the piece's end runs on: {where[last][1]}")
             gaps, q = bytearray(), a - 0xA000 - 1
             for p in rel:
                 while p - q > 255:
@@ -124,7 +137,7 @@ def build(fars, inc_of, incs, tmp, say=print):
                     q += 255
                 gaps.append(p - q)
                 q = p
-            out += bytes([bank]) + (a - 0x2000).to_bytes(2, "little") + (b - a).to_bytes(2, "little") + at.to_bytes(2, "little") \
+            out += bytes([bank]) + (a - 0x2000).to_bytes(2, "little") + n16.to_bytes(2, "little") + at.to_bytes(2, "little") \
                 + bytes([sh >> 8]) + len(rel).to_bytes(2, "little") + gaps
             inv = {}
             for n_, v in lab.items():
@@ -142,7 +155,7 @@ def image(blob, rom):
         bank, src, ln, at = blob[i], *(int.from_bytes(blob[i + k:i + k + 2], "little") for k in (1, 3, 5))
         sub, n = blob[i + 7], int.from_bytes(blob[i + 8:i + 10], "little")
         i += 10
-        b = bytearray(rom[bank * BANK + src - 0x8000:bank * BANK + src - 0x8000 + ln])
+        b = bytearray(rom[bank * BANK + src - 0x8000:bank * BANK + src - 0x8000 + 16 * ln])
         q = -1
         while n:
             g = blob[i]

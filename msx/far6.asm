@@ -13,34 +13,42 @@
 ; with F5. Lab 93 (LAB=93, never shipped) plays the street thug $2B here in every map, its record the
 ; fixed code's own numbers, so that its run equals the product's tick by tick.
         include "main_labels.inc"
+        if J4B                  ; (jy10) the junk yard's copy runs in the rules' page (msx/v9k/v9rul4.inc): an entry that only a
+        include "v9k/v9rul4.inc" ; tick calls goes there; the others (the set-up's, wait_tick's drawing) stay in the cartridge
+        include "far10x.inc"    ; (FAR10's and FAR12's own labels: msx/solids.asm x_sd_tick)
+        include "far12x.inc"
+R4S:       equ RS40
+        else
+R4S:       equ 0
+        endif
         org FAR_AT
 j_ty_init:   jp x_ty_init       ; (x_game_init, the map's set-up) ty_idx
-j_ty_queue:  jp x_ty_queue      ; (sp_slot) its queue
-j_ty_spawn:  jp x_ty_spawn      ; (en_spawn) its first action, its own set-up
-j_ty_ai:     jp x_ty_ai         ; (x_ai3's end) its tick
-j_ty_move:   jp x_ty_move       ; (en_move) its move and removal
-j_ty_hits:   jp x_ty_hits       ; (en_hits) his shots, his punch, its touch
-j_ty_death:  jp x_ty_death      ; (en_death) its death script
-j_ty_hop:    jp x_ty_hop        ; (x_hop's end) its hop at its death
-j_ty_pts:    jp x_ty_pts        ; (score_add's end) its points
-j_ty_o1:     jp x_ty_o1         ; (o1_ai, map 2's rules) type $01's doorway and the van's riders
-j_ty_o1s:    jp x_ty_o1s        ; (en_spawn, type $01) its first action
-j_ty_o1k:    jp x_ty_o1k        ; (o1_ai's action 7) the kneel
+j_ty_queue:  jp x_ty_queue-R4S  ; (sp_slot) its queue
+j_ty_spawn:  jp x_ty_spawn-R4S  ; (en_spawn) its first action, its own set-up
+j_ty_ai:     jp x_ty_ai-R4S     ; (x_ai3's end) its tick
+j_ty_move:   jp x_ty_move-R4S   ; (en_move) its move and removal
+j_ty_hits:   jp x_ty_hits-R4S   ; (en_hits) his shots, his punch, its touch
+j_ty_death:  jp x_ty_death-R4S  ; (en_death) its death script
+j_ty_hop:    jp x_ty_hop-R4S    ; (x_hop's end) its hop at its death
+j_ty_pts:    jp x_ty_pts-R4S    ; (score_add's end) its points
+j_ty_o1:     jp x_ty_o1-R4S     ; (o1_ai, map 2's rules) type $01's doorway and the van's riders
+j_ty_o1s:    jp x_ty_o1s-R4S    ; (en_spawn, type $01) its first action
+j_ty_o1k:    jp x_ty_o1k-R4S    ; (o1_ai's action 7) the kneel
         if V9K
-j_sm_two6:   jp x_sm_two        ; (m2h2, b16: msx/ramx.asm x_sm2x) map 2's shots' bounds; F5x3's spare entry before
+j_sm_two6:   jp x_sm_two-R4S      ; (m2h2, b16: msx/ramx.asm x_sm2x) map 2's shots' bounds; F5x3's spare entry before
         if j_sm_two6-sm_two6
         error "msx/far6.asm: j_sm_two6 not at msx/ram.inc's sm_two6"
         endif
-j_sd_tick6:  jp x_sd_tk2        ; (msx/ramx.asm's stubs: RAM2's cr_tick, cr_feed, cr_wallj in maps 2-7; m2h2: map 2's
+j_sd_tick6:  jp x_sd_tk2-R4S      ; (msx/ramx.asm's stubs: RAM2's cr_tick, cr_feed, cr_wallj in maps 2-7; m2h2: map 2's
         else                    ; bike's second explosion first, msx/far6.asm x_sd_tk2)
 sd_spare6:   ds 3,0C9h          ; (F5x3) spare: the solids' set-up went to FAR19 (msx/sdinit_far.asm, sd_init19)
 j_sd_tick6:  jp x_sd_tick       ; (msx/ramx.asm's stubs: RAM2's cr_tick, cr_feed, cr_wallj in maps 2-7)
         endif
 j_sd_feed6:  jp x_sd_feed
-j_sd_wallj6: jp x_sd_wallj
-j_sd_w2new6: jp x_sd_w2new      ; (shot_new, weapon 2, through msx/ramx.asm's stub) its shot and its cost
+j_sd_wallj6: jp x_sd_wallj-R4S
+j_sd_w2new6: jp x_sd_w2new-R4S      ; (shot_new, weapon 2, through msx/ramx.asm's stub) its shot and its cost
 j_sd_w2d6:   jp x_sd_w2d        ; (rs_shots' end, w2_on, through msx/ramx.asm's stub) its two sprites (F5's b4c)
-j_ty_o1g:    jp x_ty_o1g        ; (o_gwalk, type $01) a wall met: a jump or a turn; a crate's top: walk off
+j_ty_o1g:    jp x_ty_o1g-R4S        ; (o_gwalk, type $01) a wall met: a jump or a turn; a crate's top: walk off
 j_df_tick6:  jp x_df_tick6      ; (b4h, msx/drumvdp.asm df_tick through f6_call) the flying drum's job's box (msx/drum6.asm)
 
 ; a record's fields

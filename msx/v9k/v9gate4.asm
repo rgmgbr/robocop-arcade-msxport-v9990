@@ -27,13 +27,20 @@
         include "v9k.inc"
         include "v9ram.inc"     ; the renderer's RAM (LINECNT, the gate's bytes)
         include "far24x.inc"    ; FAR24's own labels (X24_...)
+        include "v9ram4.inc"    ; map 4's segments, M4W1
+        include "v9rul4.inc"    ; (jy10) the rules' page
+        include "far2x.inc"     ; FAR2's, FAR10's, FAR12's, FAR14's own labels: the pieces' entries
+        include "far10x.inc"
+        include "far12x.inc"
+        include "far14x.inc"
 
         org FAR_AT
 j_g4_gatef:   jp g4_gate
 j_r4_onf:     jp r4_on
 j_r4_ramf:    jp r4_ram
 j_x7_m4f:     jp x7_m4
-        if (j_g4_gatef-g4_gatef) | (j_r4_ramf-r4_ramf) | (j_x7_m4f-x7_m4f)
+j_r4_rulf:    jp r4_rul
+        if (j_g4_gatef-g4_gatef) | (j_r4_ramf-r4_ramf) | (j_x7_m4f-x7_m4f) | (j_r4_rulf-r4_rulf)
         error "msx/v9k/v9gate4.asm: the jump table is not msx/equ.inc's"
         endif
 
@@ -472,13 +479,25 @@ g4s2:   ld a,b
         add hl,de
         ld (g4_w0),hl
         pop hl
-        ld h,LINECNT/256
+        ld h,LINECNT/256+40h    ; (jy10) they lie in the picture's page 0: through page 1, 16 lines a turn
         ld de,GWORK
-        ld c,b
-        ld b,0
+        ld a,b
+g4s3:   ld bc,16
+        cp c
+        jr nc,g4s4
+        ld c,a
+g4s4:   sub c
+        push af
+        ld a,R4_SEG
+        di
+        out (0FDh),a
         ldir
-        or a
-        ret
+        ld a,R4_P1
+        out (0FDh),a
+        ei
+        pop af
+        jr nz,g4s3
+        ret                     ; (NC)
 g4s9:   pop hl
         scf
         ret
@@ -789,11 +808,11 @@ j4i_pk:                         ; his shots move before the objects' ticks, as t
         jp fx_far
 j4i_lf:                         ; (tk_lf) the explosions a tick on, before the tick's makers; then the lifts
         ld a,FAR36_BANK
-        ld hl,ex4_step
+        ld hl,ex4_step-RS36     ; (jy10)
         call fx_far
         jp lift_w
 j4i_pa:                         ; (pga_j) the conveyor under him: player_move's end ($18308: x += $18374[cell & 15], the cell $8C
-        call pg_aim             ; + 1, $8D - 1), whether he walks or stands
+        call X10_pg_aim_x-RS10  ; + 1, $8D - 1), whether he walks or stands (jy10: in the rules' page)
         ld a,(r_gnd)
         ld hl,(rx)
         inc hl
@@ -901,7 +920,7 @@ j4h0:   ld hl,(g_rtk)           ; L = the tick of the refusals, H their bits
 j4h1:   pop bc
         push bc
         ld a,FAR36_BANK
-        ld hl,g4_gatef
+        ld hl,g4_gate-RS36      ; (jy10: in the rules' page)
         call fx_far
 j4h2:   pop bc
         pop hl
@@ -1023,9 +1042,9 @@ g4l9:   ld de,SL_LEN
         pop bc
         djnz g4i_lv
         ret
-g4l8:   call g4_near            ; (FAR36 is there)
+g4l8:   call g4_near-RS36       ; (jy10: the rules' page)
         jr g4l9
-g4l7:   call g4_slab
+g4l7:   call g4_slab-RS36
         jr g4l9
 g4i_ck: ld a,(hl)               ; (g4_go) CY: one of the B lines from HL on reaches C
         cp c
@@ -1042,7 +1061,205 @@ J4_CK:     equ G4_AT+g4i_ck-g4_img
         error "msx/v9k/v9gate4.asm: g4_img past the budget's room"
         endif
 
-J4_HOOKS:  equ 16               ; (j4_hook's records)
+; --- (jy10) the rules' page (msx/v9k/v9rul4.inc): page 0 on segment R4_RUL in round 4's ticks. The V9990's interrupt (its dispatcher in
+; page 3, whose call of v9_irq T4_OP is the operand of) needs the picture's: it goes by t4_iq meanwhile, and one that comes inside it
+; straight, page 0 being the picture's then. The segment and the operand change together, the interrupts off.
+t4_img:
+t4_o:   org T4_AT
+t4_s:
+t4_15:  di
+        ld a,R4_RUL
+        out (0FCh),a
+        ld hl,t4_iq
+        ld (T4_OP),hl
+        ei
+        ret
+t4_09:  di
+        ld a,R4_SEG
+        out (0FCh),a
+        ld hl,V9R_AT+6
+        ld (T4_OP),hl
+        ei
+        ret
+t4_iq:  ld a,R4_SEG             ; (AF, BC, DE, HL kept by the dispatcher; the interrupts off)
+        out (0FCh),a
+        ld hl,V9R_AT+6
+        ld (T4_OP),hl
+        call V9R_AT+6           ; (v9_irq: it lets others in once its flags are cleared)
+        di
+        ld hl,t4_iq
+        ld (T4_OP),hl
+        ld a,R4_RUL
+        out (0FCh),a
+        ret
+t4_t0:                          ; (tk_go's first call, by j4_hook) the round's first tick: the crowd's second run and the gate's
+        ld hl,0                 ; bytes as the set-up has left them in the picture's page 0
+        ld b,16
+        call t4_cp
+        ld hl,3FC0h
+        ld b,4
+        call t4_cp
+        ld hl,t4_ti
+        ld (tk_go+1),hl
+t4_ti:  pop hl                  ; a tick: its return by t4_to
+        ld de,t4_to
+        push de
+        push hl
+        call t4_15
+        jp hud_clock
+t4_to:  call t4_09
+        xor a                   ; (tk_go's answer)
+        ret
+t4_cp:  push bc                 ; HL -> bytes of the picture's page 0: B times 16 of them into the rules' (through page 1)
+        ld d,h
+        ld e,l
+        set 6,d
+        ld bc,16
+        call t4_w
+        pop bc
+        djnz t4_cp
+        ret
+t4_w:   ld a,R4_RUL             ; (page 0 on the picture's) an LDIR with the rules' segment in page 1
+        di
+        call M4W1
+        ei
+        ret
+t4_pi:                          ; (picture's first call) the crowd's second run for the picture: those there whole, of a free slot its
+        ld hl,XS_BB             ; first byte
+        ld b,XS_N2B
+t4p1:   ld a,R4_RUL
+        di
+        out (0FCh),a
+        ld c,(hl)
+        ld a,R4_SEG
+        out (0FCh),a
+        ei
+        ld (hl),c
+        ld de,SL_LEN
+        inc c
+        dec c
+        jr z,t4p3
+        push bc
+        ld d,h
+        ld e,l
+        set 6,h
+        ld b,2
+t4p2:   push bc
+        ld bc,SL_LEN/3
+        call t4_w
+        pop bc
+        djnz t4p2
+        ld bc,SL_LEN-SL_LEN/3-SL_LEN/3
+        call t4_w
+        pop bc
+        ld de,-4000h
+t4p3:   add hl,de
+        djnz t4p1
+        jp robo_frames_comp
+t4_e:
+        org t4_o+(t4_e-t4_s)
+t4_ime:
+        if (t4_15 != T4_15) | (t4_09 != T4_09)
+        error "msx/v9k/v9rul4.inc: T4_15 or T4_09 is not t4_img's"
+        endif
+        if (G4_AT+g4_ime-g4_img > T4_AT) | (t4_e > en_prep)
+        error "msx/v9k/v9gate4.asm: t4_img meets g4_img or en_prep"
+        endif
+        if (G_V9 < 3FC0h) | (XS_BB+XS_N2B*SL_LEN > 100h)
+        error "msx/v9k/v9gate4.asm: t4_t0 misses the gate's bytes or the crowd's second run"
+        endif
+
+; (msx/v9k/v9map4.asm r4_set: with map 4's set, page 0 on the renderer's own segment or on map 4's) the rules' page made: each
+; piece copied from its bank by the table that tools/v9k/rul4.py leaves at this bank's end (the piece's bank, 0 no more; its
+; place at 8000h, its length in sixteens, its place in page 0; what its addresses' high bytes lose, their count, each one's
+; distance from the one before, 0: 255 on), then its addresses moved. Through page 1, 16 bytes a turn; the interrupts as they were
+r4_rul: push iy
+        ld a,i
+        ld a,0
+        jp po,rul0
+        inc a
+rul0:   push af                 ; (IY+3) 1: the interrupts on
+        push af                 ; (IY+1) the piece's high bytes' loss
+        ld iy,0
+        add iy,sp
+        ld a,(sh_8)
+        push af
+        ld hl,(FAR_AT+1FFEh)
+rul1:   ld a,(hl)
+        inc hl
+        or a
+        jr z,rul9
+        call map8
+        call rul_w
+        push de                 ; its place at 8000h
+        call rul_w
+        ld b,d
+        ld c,e                  ; BC = its sixteens
+        call rul_w
+        set 6,d                 ; DE = its place through page 1
+        ld a,(hl)
+        inc hl
+        ld (iy+1),a
+        ex (sp),hl
+        push de
+rul2:   push bc
+        ld bc,16
+        ld a,R4_RUL
+        di
+        call M4W1
+        call rul_ei
+        pop bc
+        dec bc
+        ld a,b
+        or c
+        jr nz,rul2
+        pop bc                  ; (its place through page 1, less 1: the distances' start)
+        dec bc
+        pop hl
+        call rul_w              ; DE = the addresses left
+rul3:   ld a,d
+        or e
+        jr z,rul1
+        ld a,(hl)
+        inc hl
+        or a
+        jr nz,rul4
+        dec bc
+        inc b                   ; (+ 255)
+        jr rul3
+rul4:   add a,c
+        ld c,a
+        jr nc,rul5
+        inc b
+rul5:   di
+        ld a,R4_RUL
+        out (0FDh),a
+        ld a,(bc)
+        sub (iy+1)
+        ld (bc),a
+        ld a,R4_P1
+        out (0FDh),a
+        call rul_ei
+        dec de
+        jr rul3
+rul9:   pop af
+        call map8
+        pop af
+        pop af
+        pop iy
+        ret
+rul_ei: ld a,(iy+3)
+        or a
+        ret z
+        ei
+        ret
+rul_w:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ret
+
+J4_HOOKS:  equ 24               ; (j4_hook's records)
 r4_on:                          ; A, BC, DE, HL spent
         ld a,(cpu_r8)           ; (no RAM copy: nothing)
         or a
@@ -1066,6 +1283,10 @@ r4on0:  ld hl,j4_img
         ld hl,g4_img
         ld de,G4_AT
         ld bc,g4_ime-g4_img
+        ldir
+        ld hl,t4_img            ; (jy10)
+        ld de,T4_AT
+        ld bc,t4_ime-t4_img
         ldir
         ld hl,j4_hook+3
 r4on1:                          ; HL -> the first place's three bytes to put, its own or, 3 on, map 4's
@@ -1199,6 +1420,46 @@ j4_hook:
         db 03Ah                 ; wants its ground (gnd_probe, pg_cell: bits 9-15); the search changes bits 0-8 only, and bit 8
         dw cr_jk+1              ; of no cell that a probe's answer shows (tests/test_jy10.py)
         db 0C9h, 0, 0
+        dw tk_go                ; (jy10) a tick in the rules' page: its first call, and the picture's first
+        db 0CDh
+        dw hud_clock
+        db 0CDh
+        dw t4_t0
+        dw picture
+        db 0CDh
+        dw robo_frames_comp
+        db 0CDh
+        dw t4_pi
+        dw pgg_j                ; (jy10) the pieces' entries there: RoboCop on the ground, in the air, hit
+        db 0C3h
+        dw pg_ground
+        db 0C3h
+        dw X10_pg_ground_x-RS10
+        dw pgx_j
+        db 0C3h
+        dw pg_air
+        db 0C3h
+        dw X10_pg_air_x-RS10
+        dw robo_hit
+        db 021h
+        dw kb_hit
+        db 021h
+        dw X10_x_kb_hit-RS10
+        dw cva_j                ;   the camera
+        db 0C3h
+        dw camv_app
+        db 0C3h
+        dw X2_x_camv_apply-RS2
+        dw cvd_j
+        db 0C3h
+        dw camv_dec
+        db 0C3h
+        dw X2_x_camv_decide-RS2
+        dw tk_mg+2              ;   the magnets
+        db 021h
+        dw mg_tick
+        db 021h
+        dw X14_x_mg_tick-RS14
         dw spt_q+6              ; the crowd gate
         db 0CDh
         dw g_hook

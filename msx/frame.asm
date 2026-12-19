@@ -70,7 +70,7 @@ tk_pk:  call pk_tick            ; (K3k) his punch's spark (player_spark, the end
         ld a,(cpu_r8)           ; (TM1) the R800 only: on the Z80 machines map 4 has no magnets and plays as before (the
         or a                    ; user, 2026-11-28: "somente no Turbo-R eles irao existir")
         jr z,tk_nm
-        ld a,FAR14_BANK         ; (F7t1e, lab 85) map 4's magnets, after the spawner (msx/far14.asm x_mg_tick; fx_far keeps
+tk_mg:  ld a,FAR14_BANK         ; (F7t1e, lab 85) map 4's magnets, after the spawner (msx/far14.asm x_mg_tick; fx_far keeps
         ld hl,mg_tick           ; the bank at A000h, as msx/isr.asm's mg_w did)
         call fx_far
 tk_nm:

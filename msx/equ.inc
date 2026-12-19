@@ -420,6 +420,7 @@ g_bikef:   equ FAR_AT+24       ; (K4i) FAR24's (M1C: from FAR30): the bike's rec
 g_bkff:    equ FAR_AT+1F00h    ; (m2s16, V9K) FAR24's: sq_head (msx/ram2.asm x_sqh2): the bike's record with the street's queue full
 g4_gatef:  equ FAR_AT          ; (jy5, V9K) FAR36's: map 4's crowd gate (msx/v9k/v9gate4.asm, from msx/v9k/v9gate.asm g2_gate)
 r4_ramf:   equ FAR_AT+6        ; (jy5, V9K) FAR36's: map 4's places in the RAM code (msx/v9k/v9gate4.asm r4_ram, from msx/far7.asm sih4)
+r4_rulf:   equ FAR_AT+12       ; (jy10, V9K) FAR36's: the rules' page made (msx/v9k/v9gate4.asm r4_rul, from msx/v9k/v9map4.asm r4_set)
 x7_m4f:    equ FAR_AT+9        ;   and its explosions' slot's tick (x7_m4, from msx/ram2.asm x4_ex7)
 gr_hit4:   equ FAR_AT+01FFDh   ; (jy5, V9K) FAR18's: map 4's grenades (msx/gren4.asm, from msx/thrower.asm grt_h)
 w3_4:      equ FAR_AT+01FFDh   ; (jy5, V9K) FAR40's: weapon 3's shot's tick (msx/solids.asm w3_tick, from msx/v9k/v9gate4.asm j4i_pk)
