@@ -10882,3 +10882,67 @@ build/archive/jy6/ (report.md; sheets/).
 fall past them behind the HUD's lines (5-7 pictures, about a quarter of a second: 18 on a line, none of them the crowd's).
 
 **For a later step, if wanted:** the gate could also hold a head back while the last picture's table has over some 120 entries: then it would never be full.
+
+## JY7 (2026-12-18): map 4's boss's arena and the arrest's talk drawn; no test ROM
+
+Map 4's seventh step (docs/V9990_MAP4_PLAN.md), plugged into step jy4's hooks and its arena switch; the arena's pictures are step jy3's, the rules step jy5's. The report, outside
+the repository: build/archive/jy7/ (report.md; sheets/).
+
+- **msx/v9k/v9boss4.asm (FAR39, 7,400 of its 8,192 bytes):** `m7_set` lays its page 0 part (M4_R7, 1400h-15A9h) over map 4's page 0 at the set's load, with the hooks `H4_CAM`,
+  `TXT`, `L3`, `L2`, `L1`, `RND`, `END` and `VBL` (the last two keep what step jy6 laid there and call it first).
+- **The load** (`m7_load`): from the boss's point on, a kilobyte of patterns a picture (8 bytes a turn with the interrupts off) into rows that no picture of the street shows any
+  more, not while a sniper $0F lives; then the arena's scenery, as names, into one of layer B's four quarters, 34 rows in slices. What is missing when the fight starts goes at once.
+- **The switch** (`M4_AR` 1): the first picture that has the vehicles. Both layers' scrolls and the arena's scene go with it, in the blank.
+- **A vehicle's way,** each picture: the one that moves is layer A (its body, crew, arm and claws one picture of 18 x 23 names, moved by the layer's scroll); the one at its rest
+  stands in layer B's scenery (each order of the two its own quarter), its arm and claws sprites; the one that blows up is put together in B's free patterns by the V9990's
+  commands at the place where it dies, and layer A goes to the other one; a fourth way, all of it sprites, for the left one in the entrance and wherever none of the three holds.
+- **Layer A's names** are there twice, 32 rows apart: one copy is shown while the other is written. Only what changed is written: the tracks' rows, the arm's strip, the claws' box
+  (64 x 40 dots put together by at most six copies of the V9990).
+- **RoboCop held** is the claws' own picture (`M4_HELD`), and his release theirs again. More than 16 pixels from their arm the claws are sprites.
+- **An enemy behind a vehicle that blows up:** the pieces of the vehicle that he touches (39 records of one piece, `M4_VCOV`'s way) go into the table before him (`m7_cvd`).
+- **The room of 16 a line:**
+  - A hit's flash over the vehicle in layer A shows the layer's green names; its arm and claws must then be sprites. It is drawn first, unless the last picture's lines were three
+    columns or more past its room (`m7_flr`). When the list is whole and its lines 96-191 pass 16 by more than five columns in all, it is taken back in the same picture (`m7_unf`:
+    the crew in its colours, the layer with the arm and the claws, their sprites hidden), and asked again in the next one while the hit lasts.
+  - An explosion is shown only if its whole life has room (`M7_XS`): judged once, then it stays shown or hidden.
+  - On lines 96-143 still past 16 his own shots give way, one by one (`m7_shy`). The enemies' never do.
+- **The arrest:** STAGE CLEAR and the arresting man are step jy4's and the crowd's; the talk's box is layer A's, black with its frame, its text typed into its names in the blank,
+  its two pens (the text's white, the box's black) two free entries written into the scene's colours only while it stands. The play goes behind the box as in the arcade.
+- **Outside this file:** msx/boss4.asm `va5`: the left vehicle came home one pixel short (1792 for 1791) after each of its turns; the arcade's $AC60 goes on while home <= next.
+  The rules' pace: the V9990 ROM may take up to 4 ticks a picture in this fight (`CAD_B4`; 2 on the MSX2, whose pictures are longer).
+- **tools/v9k/jy7/:** j7.tcl records every picture of the fight and every V9990 frame of chosen stretches; j7cmp.py compares the pictures with jy3's model, j7frm.py the frames
+  with the pictures (whole, in order, none torn, the colours line by line), j7shut.py the windows over the arena (no pixel but the standing picture's or black); j7side.py puts the
+  arcade's snapshot beside the nearest picture; j7over.py tells who stands on the lines past 16; j7late.py the bottom band's lateness.
+- **tests/test_jy7.py:** 13 tests (7 need numpy): the facts of other files that the code counts on, the dying vehicle's patterns at every place it can die, the flash's columns
+  against every picture of the claws, the talk inside its box, and the checkers: a right picture passes, four wrong ones are each reported.
+
+**Verified (V):** on ROM 52c9f33a (13 courses) and on the final one, 4d4d1912 (7: step jy4's mended gate merged, one bank's difference), FS-A1GT but three courses on the FS-A1ST:
+- **V [JY7] the pictures:** 27,357, every one that the 20 courses made from the boss's point on: both orders of the fight, fourteen changes of turn on end, a grab and an escape, his
+  death before the entrance, in it, in the fight, held, while a vehicle blows up and by the time, two deaths, a game over, two men put behind the vehicle that blows up, the arrest.
+  Against jy3's model 27,335 are equal in every pixel. 22 differ by the boom's tip in a flash: 36 pixels, one shade of green for another (the model draws a sprite there that nothing
+  needs).
+- **V [JY7] the frames:** 33,604 V9990 frames in a row of ten of those courses, up to the window's closing: each a whole picture, in order, none torn, every line in its own colours.
+- **V [JY7] the windows:** twelve closings and openings at his deaths and six closings at the arrest, frame by frame: no pixel but the standing picture's or black. A game over there:
+  the display goes off at once.
+- **V [JY7] beside the arcade's recordings** (jy1's j4n, j4b, j4c): hundreds of its snapshots have a picture of ours with every vehicle, arm and claw 0-12 pixels apart; the 24 pairs
+  looked at at full size show the same shapes and colours.
+- **V [JY7] the lines over 16:** 78 of 26,405 pictures (0.3 %; the two men put there by the lab apart), 17 on a line, 18 in four, 19 in one. Lost there, for a picture (once for four):
+  one to five lines of a claw's column (once eleven), one to three of a crew's, one to six of a man's piece.
+- **V [JY7] the flash of a hit on a vehicle** shows on 287 of 306 hits where the left vehicle goes first, on 178 of 262 where the right one does, on the 30 of the course of turns; the
+  others would put 18-26 sprites on 11-42 lines. **The explosions:** 81 of 945 are not shown, for want of room somewhere in their life. **His shots** give way in 41 pictures of 15,329.
+- **V [JY7] the time:** a picture costs 17.6 ms on the FS-A1GT (mean; median 16.0, worst 58), 19.7 with two men in the fight (17.7, 79), and 19.8 on the FS-A1ST (18.4, 71): 22.3,
+  19.2 and 19.8 pictures a second. The rules run at 30.0 ticks a second in all three, 29.2 in the slowest two seconds (the arcade's 28.5-28.7).
+- **V [JY7] the bottom band's colours:** of 5,164 bands in the fight 18 begin 0.25-0.37 of a line late, none later; none of the frames above shows a pixel in another band's colour.
+- **V [JY7] maps 1, 2 and the bonus round:** the ROM with and without this step's parts differs in FAR39, which only map 4's set enters, in 10 bytes of FAR11 (`va5`) and in one byte
+  of FAR2 (the pace, read only with map 4's boss there). Step jy5's check: rounds 1 and 2 are test ROM 54's tick for tick.
+
+**Inferred (I):**
+- **I [JY7] real machines,** by reading: the registers go in pairs with the interrupts off; a command only when the last one is over, its op code last; R#13, R#14 and the talk's text
+  only in the blank; the interrupts are off for 8 bytes at most; each copy between the halves has its write mask (tests/test_jy4.py's list of senders). No real V9990 has run it.
+- **I [JY7] to show the flashes that have no room** would take green arm and claw patterns for layer A (data and VRAM), or the layer's bank changed on the claws' lines (two more line
+  interrupts).
+
+**Known differences:** the flashes, the explosions and the shots without room, and the lines above; RoboCop grabbed while he crouches is drawn as when free (jy3's data has the struggle
+of the standing one); after a death the window opens on him still kneeling, as on maps 1 and 2 (the shared msx/cold_far.asm `sd_life` leaves the death's body until the first tick),
+where the arcade shows him standing without his gun, which he then draws; the grenades go behind the talk's box, the HUD's top group before it (layout A's places); STAGE CLEAR stands 8
+lines lower than the arcade's (the shared text code, as on maps 1 and 2).
