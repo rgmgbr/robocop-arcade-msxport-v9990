@@ -11321,3 +11321,42 @@ numbers, the Makefile's lists and how a later map comes back.
 **Inferred (I):**
 - The unpacker keeps the rules of round 4's for the mapper and the interrupts. No real machine has run either.
 - FAR21 and FAR28 hold mostly code that a V9990 build never runs: gated, each would have some 7.9 KB of room. Not needed now.
+
+## NF1 (2026-12-19): the arcade's round 5, the narcotics factory, measured, and this port's rules against it
+
+Round 5 of the player is the code's map 3. MAME 0.289 and the 68000 program only: the port was not run. The whole report is in build/archive/nf1 (iCloud): arcade.md (the map, the depth, the objects, the colours, the
+lines, the cells, the timing, the sounds, the screens, the crane tick by tick), rules.md (what msx/ cuts or simplifies on this map, what each row takes), out/ (every table), sheets/ (what round 5 shows, by object and by
+place). The runs: 28 courses, tools/mamewalk_map3.lua and tools/v9k/map3.mk (`make -f`), from the round's first tick; n5n is the clear walk, n5q the quiet one. The scripts: tools/v9k/nf1/, on jy1's.
+
+**Verified (V):**
+- **V [NF1] the pictures:** every picture is made again from the sprites, the tiles and the text of its tick: 2,604 of 2,845 snapshots of 20 runs equal in every pixel and 559 of 620 of the four made last, the others in the HUD's digits or the round's first black
+  tick (jyproof.py; with another map's tiles none of 244 is equal).
+- **V [NF1] the plan's rule for the view** (docs/V9990_ROUND5_PLAN.md 3.2): in 153,225 frames (24 runs) the view never shows world x under 1,024 above y 512, nor x from 1,024 on below y 767. The camera goes 2 px a tick on the flights and 6 px a
+  tick for 21 or 22 ticks at x 1,024, on the way up flight 6.
+- **V [NF1] the depth:** list 4 alone is in front of the flights (slabs, clamps, explosions, among themselves the later slot in front: 3,789 of 3,789 pairs). RoboCop, every enemy, bullets and pickups are behind them. The rail and the bar
+  are behind RoboCop; the crane's cab is behind everything. Nothing in the tile layer moves, and no palette word changes in play.
+- **V [NF1] the flights come as objects,** two of them inside the window: flight 3 with 9 to 10 px of it in view (camera x 439), flight 5 with 7 to 8 (camera x 535).
+- **V [NF1] the crowd:** 17 alive at once, 19 with the dying, 12 in the window; people on two floors at once in 54 % of the street's ticks and 57 % of the next stretch's. With the flights, the cab and the rail in the layers 5.3 % of all ticks have a line
+  over 16 sprites, 30 at most; the whole picture never passes 111 cells. 24 of the 47 thugs $01 stand undrawn in doorways for 1 to 96 ticks before they come out.
+- **V [NF1] the art:** 155 new cells of 16 x 16 (19,840 bytes raw) with map 4's banks and 54 for the flights, the cab and the rail; 457 tile patterns of 8 x 8; 38 to 64 colours in the walls of a window, 11 behind the crane.
+- **V [NF1] the crane:** the cab's turns, the ball's place and both sounds are the same in msx/crane.asm's rules and in MAME in 6,488 ticks of nine fights, its 32 explosions in eight deaths, the chain's links (radius / 8 - 1) in 3,931 ticks. All 85 knocks it
+  gives RoboCop are its three touch boxes', none is missing. The chain goes by the arcade's pass counter ($FF800A), by the crane's age here: the same thing until a pass is late (n5y, n5z, n5f), then one tick apart in each throw. What differs in the port: its energy 15 for 30, the cab's touch 1 for 4, the ball's box 26 x 30 px for 32 x 32, the sounds $1B and $1C with no sample.
+- **V [NF1] the others in the crane's fight:** the arcade takes nobody away when the crane comes and waits for nobody. With everybody of the roof alive (n5y: 13 alive at once, 12 in the window, 25 cells on a line with the rail in its layer) the runners go out of the view
+  by themselves within 61 ticks; the hostage, her taker and a thrower stay through the fight and the clear. The taker can be shot in the fight's first ticks (n5f). Crouched, RoboCop is under the ball's plain swing (nine passes, no touch) and not under a throw
+  (four of four).
+- **V [NF1] his weapons at the bar $11** (n5b3): 0 and 1 stop with a spark, 2 flies through it, 3 breaks it in one shot and flies on. msx/ has the first three; weapon 3 flies through without breaking it.
+- **V [NF1] a slip of the arcade's that pays points** (n5b3; $1A59C, $19FAE): a crate or drum that weapon 3 strikes outside the 289 px about the view is not broken until the view reaches it, and pays its points in every tick until then: 400 a tick for two
+  crates, 34,000 in 85 ticks, from the bar's place. Here it is broken at once and pays once.
+- **V [NF1] the arcade is slow here:** with 20 objects or more a tick takes 4 frames. In n5q the foot of flight 2 and the floor at y 752 run at 14.4 ticks a second for ten seconds (round 4's worst five seconds: 22.6).
+- **V [NF1] the rules of the port,** read against the code and the runs (rules.md): one enemy on the street and one up high; eight rules that throw a waiting enemy away; the thugs $01 on map 1's rules (`o1_maps`); the runners $2B without walls or jumps; his fist
+  breaks the slabs; one explosion drawn and two waiting; 21 corrections of maps 2 and 4 behind a test of `st_map`. The 117 records, the clamps, the slabs' fall, the bullets, the stairs, the bar and the clear are the arcade's.
+
+**Inferred (I):**
+- the crane's cab can stand in layer A: nothing passes behind it;
+- a thug who waits for room can wait in his doorway without being missed, and one left on another floor can be let in there as soon as his place is out of the window.
+
+**Corrected in docs/ARCADE_ANALYSIS.md:** the rail $15 (brown, behind RoboCop), the chain's links (10 to 16, not 11 to 17), the ball's box, the crane's key ticks, the clamps' grip at a new life.
+
+**A slip of an earlier report:** jy1's jytimes.py takes the trace's lag as a running total, but it is by tick: round 4's figures of lag by stretch (build/archive/jy1/arcade.md) are too low. Its ticks a second are right.
+
+**Left:** other difficulties; the second player's turn; how often the rule "nobody is left out" will hold somebody back here (the gate's replay on these runs, step nf5).
