@@ -232,6 +232,8 @@ ALLOW.update({
     frozenset(("VN_XW", "tc_slot")): "map 1 has no boss bank (st_bbank 0): msx/enemies.asm en_step and vb_spawn read no van name",
     frozenset(("VN_WO", "tc_slot")): "map 1 has no boss bank (st_bbank 0): msx/enemies.asm en_step and vb_spawn read no van name",
 })
+# (nf5) map 3's third run of crowd slots: the V9990 edition's alone, and its ROM holds no copy of the pieces for map 3 (PC_R8MAPS 0)
+ALLOW[frozenset(("XS_B5", "PCQX"))] = "(nf5) msx/pieces_r8.asm's keys: that copy of the pieces is not in the V9990 edition (PC_R8MAPS 0)"
 # (jy5) map 4's places in the RAM code (msx/equ.inc X4_): code, not data
 ALLOW.update({frozenset((n, "ram2_code")): "(jy5) a place in msx/ram2.asm's code itself: x_en_room's room, dead in the V9990 edition"
               for n in ("X4_BMC", "X4_EXS", "X4_EXF", "X4_EX7")})
