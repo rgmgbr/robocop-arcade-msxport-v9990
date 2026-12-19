@@ -1,5 +1,5 @@
 """A small Z80 (nf0, 2026-12-19) for tests of short routines (tests/test_nf0.py runs msx/v9k/v9tail.asm in it): the documented instructions
-without the exchange set, I/O but OUT (n),A, and no interrupts; an unknown one stops with an error. Flags: S, Z, carry, and the half
+without the exchange set, I/O but OUT (n),A and IN A,(n) (inp), and no interrupts; an unknown one stops with an error. Flags: S, Z, carry, and the half
 carry and parity left alone (nothing here reads them). mem is an object with rd(a) and wr(a, v). (nf4) IX and IY, CPL, NEG, SCF, CCF, the
 words between the memory and BC, DE, SP; traps: {address: routine(cpu)}, run in place of what stands there, then RET."""
 
@@ -16,6 +16,7 @@ class Z80:
         self.n = 0
         self.ix = self.iy = 0
         self.traps = {}
+        self.inp = lambda p: 0xFF                                           # IN A,(p): what the port gives
 
     # --- registers
     def pair(self, k):
@@ -231,6 +232,8 @@ class Z80:
             self.setp("HL", v)
         elif op == 0xD3:
             self.out(self.imm(), self.r["A"])
+        elif op == 0xDB:
+            self.r["A"] = self.inp(self.imm()) & 255
         elif op == 0xCB:
             self.cb(self.imm())
         elif op == 0xED:

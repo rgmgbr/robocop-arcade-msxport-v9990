@@ -83,6 +83,7 @@ proc r5l_time0 {t name {after 40}} {
         set v(n4) 0
         set v(n4l) [r5_b lives]
         if {$v(n4l) < 2} { poke $::rg_label(lives) 3 }
+        set ::r5_keep 0                 ;# (held by the clamps the clock kills nobody, as in the arcade's state 3: each lost window's hit does)
         poke $::rg_label(t_min) 0
         poke $::rg_label(t_sec) 1
         r5_put "Q $::r5_n time0 $name"

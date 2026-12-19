@@ -152,7 +152,7 @@ class Pieces(Case):
     def test_where_they_lie(self):
         g = self.g
         rooms = [("M5_R4", g["M5_R4"], g["M5_R4E"]), ("M5_R4B", g["M5_R4B"], g["M5_R4BE"])]
-        hooks = {g[k]: 3 for k in ("H4_L4", "H4_SH", "H4_EB", "H4_ROB", "X31_pr_1")} | {g["X31_osh1"] + 1: 7}
+        hooks = {g[k]: 3 for k in ("H4_TXT", "H4_L4", "H4_SH", "H4_EB", "H4_ROB", "X31_pr_1")} | {g["X31_osh1"] + 1: 7}
 
         def wrong(pieces):
             return [(hex(p), len(d)) for p, d in pieces if not any(a <= p and p + len(d) <= b for _, a, b in rooms) and hooks.get(p) != len(d)]
@@ -248,6 +248,211 @@ class Shots(Case):
             c.call(self.g["h5_osh"])
             self.assertEqual(not c.cf, code < 8 or 16 <= code < 48, code)
             self.assertEqual(c.r["A"], code)
+
+
+class Place(Case):
+    """a record's pieces on the screen (msx/v9k/v9mach5.asm h5_pr: two sums of bytes, or the long way) against the rule itself"""
+
+    def draw(self, r, x, y, pieces, odd, long=False, spoil=None, n0=0):
+        """the table's entries and the lines counted, of an object at (x, y) whose PIECES are (word, dx, dy)"""
+        w, g = self.world(), self.g
+        w.wr(g["v9_npic"], 2 + odd)
+        w.wr(g["nsat"], n0)
+        w.ww(g["ax16"], x & 0xFFFF)
+        w.ww(g["ay16"], y & 0xFFFF)
+        at = 0xC800
+        for i, (word, dx, dy) in enumerate(pieces):
+            for k, v in enumerate((word & 255, word >> 8, dx & 255, dy & 255)):
+                w.wr(at + 4 * i + k, v)
+            w.wr(g["KEYMAP"] + (word & 0xFFF), 1 + ((word & 0xFFF) * 7 + 3) % 176)
+        if spoil:
+            w.wr(spoil[0], spoil[1])
+        c, lines = self.cpu(w), []
+
+        def top(cpu):
+            self.assertEqual((cpu.r["A"], w.rd(g["nsat"])), (0, n0 + len(lines) + 1))
+            lines.append(cpu.r["B"] - 16)
+
+        def full(cpu):
+            self.assertEqual(cpu.r["A"], cpu.r["B"])
+            lines.append(cpu.r["B"])
+        c.traps[g["X31_pr1"]], c.traps[g["X31_pr2"]] = full, top
+        c.setp("HL", at)
+        c.r["B"] = len(pieces)
+        if long:
+            w.ww(g["h5pj"] + 1, g["h5p1"])
+        c.call(g["h5p1"] if long else g["X31_pr_1"])
+        out = [tuple(w.rd(g["SATBUF"] + 4 * k + q) for q in range(4)) for k in range(n0, w.rd(g["nsat"]))]
+        return out, lines, c.n
+
+    def want(self, x, y, pieces, odd):
+        out, lines = [], []
+        for word, dx, dy in pieces:
+            px, py = x + dx, y + dy
+            if word >> 13 & 1 and not odd or not -16 < px < 256 or not -16 < py < 212:
+                continue
+            bank = {0: 2, 1: 3, 2: 1, 3: 0}[word >> 12 & 1 | word >> 13 & 2]
+            out.append((py - 1 & 255, ((word & 0xFFF) * 7 + 3) % 176, px & 255, bank << 6 | (3 if px < 0 else 0)))
+            lines.append(py)
+        return out, lines
+
+    def some(self, r):
+        """an object near an edge more often than not"""
+        x = r.choice((r.randrange(-130, 390), r.randrange(-20, 20), r.randrange(236, 276)))
+        y = r.choice((r.randrange(-130, 340), r.randrange(-20, 20), r.randrange(192, 232)))
+        return x, y, [(r.randrange(0xA00) | r.choice((0, 0x1000, 0x4000, 0x5000)) | (r.random() < 0.1) << 13, r.randrange(-128, 128), r.randrange(-128, 128))
+                      for _ in range(r.randrange(1, 13))], r.randrange(2)
+
+    def test_both_ways_against_the_rule(self):
+        r, n = random.Random(5), 0
+        for _ in range(4000):
+            q = self.some(r)
+            for long in (False, True):
+                out, lines, _ = self.draw(r, *q, long=long)
+                self.assertEqual((out, lines), self.want(*q), (q, long))
+            n += len(out)
+        self.assertGreater(n, 5000)
+        man = [(k, dx, dy) for k, (dx, dy) in enumerate((x, y) for y in (-64, -48, -32, -16) for x in (-16, 0))]
+        steps = [self.draw(r, 120, 150, man, 0, long=long)[2] for long in (False, True)]
+        self.assertLess(steps[0], steps[1])
+
+    def test_a_table_nearly_full_goes_the_old_way(self):
+        g, w = self.g, self.world()
+        for n0, b, old in ((100, 25, False), (100, 26, True), (125, 1, True), (0, 12, False)):
+            w.wr(g["nsat"], n0)
+            c, seen = self.cpu(w), []
+            c.traps[g["X31_pr_1"] + 3] = lambda cpu: (seen.append(cpu.r["B"]), cpu.pop())
+            c.traps[g["h5p1"]] = c.traps[g["h5f0"]] = lambda cpu: None
+            c.setp("HL", 0xC800)
+            c.r["B"] = b
+            c.call(g["X31_pr_1"])
+            self.assertEqual(seen, [b] if old else [], (n0, b))
+
+    def test_a_sum_read_wrong_is_told(self):
+        r, g, bad = random.Random(6), self.g, 0
+        for _ in range(400):
+            q = self.some(r)
+            out = self.draw(r, *q, spoil=(g["h5f1"] + 5, 0xA8))                # (xor b for xor c: left or right of him forgotten)
+            bad += out[:2] != self.want(*q)
+        self.assertGreater(bad, 40)
+
+
+class Queue(Case):
+    """the new cells' copies (msx/v9k/v9mach5.asm h5_cq, h5_qs, h5_qw) with a V9990 that takes its time"""
+
+    def copies(self, seed, spoil=None, busy=(0, 12), polls=True):
+        """some hundred pictures' copies: ([asked for], [sent], the most that waited, how often the CPU had to wait)"""
+        r, g, w = random.Random(seed), self.g, self.world()
+        c, v9 = self.cpu(w), {"busy": 0, "waits": 0}
+        asked, sent = [], []
+        if spoil:
+            w.wr(*spoil)
+
+        def stat(port):
+            self.assertEqual(port, g["V9_STAT"])
+            v9["busy"] = max(0, v9["busy"] - 1)
+            return 0xFE | (v9["busy"] > 0)
+
+        def idle(_):
+            v9["waits"] += v9["busy"] > 0
+            v9["busy"] = 0
+
+        def cut(_):
+            self.assertEqual(v9["busy"], 0, "a command over one that runs")
+            sent.append(w.m(g["CMDB"], 8))
+            v9["busy"] = r.randrange(*busy)
+        c.inp = stat
+        c.traps[g["X31_ce_wait"]], c.traps[g["M5_CUT"]] = idle, cut
+        most = 0
+
+        def ask():
+            q = bytes(r.randrange(256) for _ in range(8))
+            w.raw[g["CMDB"]:g["CMDB"] + 8] = q
+            asked.append(q)
+            c.call(g["M5_CQ"])
+        for _ in range(60):
+            for _ in range(r.randrange(3)):                                 # outside a picture's objects: at once
+                ask()
+                self.assertEqual((len(sent), w.rd(g["m5_qn"])), (len(asked), 0))
+            c.call(g["H4_TXT"])
+            for _ in range(r.randrange(40)):
+                if r.random() < 0.6:
+                    ask()
+                elif polls and w.rd(g["m5_qn"]) >= 2:                       # (a piece placed: h5po)
+                    c.call(g["h5_qs"])
+                n = w.rd(g["m5_qn"])
+                most = max(most, n - 1)
+                self.assertEqual(n - 1, len(asked) - len(sent))
+            c.call(g["M5_QW"])
+            self.assertEqual((w.rd(g["m5_qn"]), w.rd(g["m5_qh"]), v9["busy"]), (0, w.rd(g["m5_qt"]), 0))
+            self.assertEqual(len(sent), len(asked))
+        return asked, sent, most, v9["waits"]
+
+    def test_in_order_and_none_lost(self):
+        most = waits = 0
+        for seed in range(12):
+            asked, sent, m, v = self.copies(seed, busy=((0, 12), (0, 2), (20, 60))[seed % 3])
+            self.assertEqual(sent, asked, seed)
+            self.assertGreater(len(asked), 400)
+            most, waits = max(most, m), max(waits, v)
+        self.assertEqual(most, 15)                                          # (the sixteenth that waits sends the first: a ring of 16)
+        self.assertGreater(waits, 60)
+
+    def test_a_ring_that_passes_its_end_is_told(self):
+        at = next(a for a in range(self.g["h5_cq"], self.g["h5_qs"]) if self.bytes(a, 2) == b"\xE6\x7F")
+        with self.assertRaises(AssertionError):
+            asked, sent, *_ = self.copies(2, (at + 1, 0xFF), (20, 60))
+            self.assertEqual(sent, asked)
+
+    def bytes(self, a, n):
+        return next(d[a - p:a - p + n] for p, d in self.p37 if p <= a < p + len(d))
+
+
+class Greens(Case):
+    """the green copies that serve again (msx/v9k/v9pic4.asm q4g1 with V9R5): as long as the slot bears the copy's mark"""
+
+    def setUp(self):
+        self.w, g = self.world(), self.g
+        rom = Path(f"{built()}.rom").read_bytes()
+        self.w.raw[0xA000:0xC000] = rom[self.L["FAR41_BANK"] * 8192:][:8192]
+        for s in range(176):                                                # every slot holds a key of its own, long shown
+            self.w.ww(g["SLOTKEY"] + 2 * s, 0x300 + s)
+            self.w.wr(g["SLOTPIC"] + s, 0)
+        self.made = 0
+
+    def green(self, pic, slot, code=2):
+        """a hit's copy of SLOT's cell in the picture PIC: (its slot, made anew?)"""
+        w, g, c = self.w, self.g, self.cpu(self.w)
+        w.wr(g["v9_npic"], pic)
+        w.wr(g["SLOTPIC"] + slot, pic)
+        w.wr(g["G_ON"], 1)
+        made = []
+        c.traps[g["r0_csend"]] = lambda cpu: made.append(1)
+        c.traps[g["r0_stkey"]] = lambda cpu: None
+        c.r["C"], c.r["D"] = slot, code
+        c.call(g["r4_grn"])
+        self.assertEqual(c.cf, 0)
+        self.assertEqual(w.rd(g["SLOTPIC"] + c.r["A"]), pic)
+        self.assertEqual(w.rd(g["SLOTKEY"] + 2 * c.r["A"] + 1), 0xFF)
+        return c.r["A"], bool(made)
+
+    def test_it_serves_until_its_slot_is_taken(self):
+        g, w = self.g, self.w
+        at, new = self.green(10, 5)
+        self.assertTrue(new)
+        for pic in (11, 12, 15, 40, 41, 200):                               # many pictures later too
+            self.assertEqual(self.green(pic, 5), (at, False), pic)
+        other, new = self.green(201, 6)                                     # another cell has its own
+        self.assertTrue(new and other != at)
+        self.assertEqual(self.green(202, 5), (at, False))
+        at, new = self.green(203, 5, 3)                                     # the same cell in another bank: a copy of its own, in the same entry
+        self.assertTrue(new)
+        self.assertEqual(self.green(204, 5, 3), (at, False))
+        w.ww(g["SLOTKEY"] + 2 * at, 0x7F0)                                  # a key took the slot (slot_of's so_new): made again
+        w.wr(g["SLOTPIC"] + at, 204)
+        again, new = self.green(205, 5, 3)
+        self.assertTrue(new and again != at)
+        self.assertEqual(self.green(230, 5, 3), (again, False))
 
 
 class Fire(Case):
