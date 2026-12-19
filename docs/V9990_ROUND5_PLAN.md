@@ -118,14 +118,16 @@ camera's y modulo 512.
 - A copy from B's half to A's has the write mask 00FFh, into B's FF00h (a fault that only a real machine shows).
 - The turbo R: round 4's segments, loaded with round 5's data at its set-up. The rules run from RAM from the start (jy10's way).
 
-### 3.5 The ROM (measured on test ROM 56)
+### 3.5 The ROM (as step nf0 left it: docs/ROM_BUDGET.md, its last section)
 
-About 10 whole banks (the head 6, code 3 or 4) and some 40 KB of packed data. **They come from places that no closed round reads in play:**
+Round 5 needs about 10 whole banks and some 40 KB of packed data. **They come from places that no closed round reads in play** (V: section NF0 of docs/V9990_PLAN.md):
 
-- the six blobs of V9958 tile strips (S2 to S7, 6 banks), which this edition never shows (I: to be proven);
-- the maps 5, 6 and 7 (M5, M6, M7: 4 banks, 27 KB, 10 KB packed): packed, they go into the places below until their round comes;
-- **the last 2 KB of each of the 59 banks of effects** (64-122): only A000h-B7FFh of such a bank can be played, so 120,832 bytes stand empty. Packed streams can lie there in
-  pieces of 2 KB: the loader gathers them in RAM and unpacks from there.
+- the grids, the spawn lists and the boss banks of maps 5, 6 and 7: out of the ROM until their round comes (the Makefile's V9LATER). Banks 46, 48, 52, 213 and 223-227;
+- bank 159 but for its first 64 bytes and bank 254 but for its last 16;
+- **the last 2 KB of each of the 59 banks of effects** (64-122): only A000h-B7FFh of such a bank can be played, so 120,832 bytes stand empty. Packed streams lie there one after another, and the loader
+  unpacks them where they are (msx/v9k/v9tail.asm): nothing is gathered in RAM.
+
+The blobs S2 to S7, which this plan first took for the V9958's tile strips, are the maps' spawn lists: S2, S3 and S4 are rounds 2, 5 and 4's and stay. The strips left this ROM at step K5.
 
 Rounds 1, 2, 3 and 4 keep their data, their code and their timing.
 

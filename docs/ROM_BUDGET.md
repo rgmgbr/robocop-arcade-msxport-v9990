@@ -573,3 +573,24 @@ were never changed.
   FAR21 3,175; FAR25 2,898; FAR20 2,817; FAR8 2,653; FAR32 2,589; FAR14 2,544; FAR16 2,335; FAR22 2,321; FAR7 2,291; FAR10 2,235; the
   rest under 2,200. The V9990's own far banks are full: FAR30 7, FAR33 4, FAR34 10.
 - zcost against W/main_logs/zc_new40: 0 bytes of map 1's code outside the sites and the set-up.
+
+## Measured: V9990 edition, nf0, the room for round 5 (2026-12-19)
+
+- **Free whole banks: 46, 48, 52, 213 and 223-227 (five side by side), and two with a rule:** 159 from its byte 64 on, 254 but for its last 16 bytes. 90,032 bytes in eleven banks; before this step 159 was the only one known.
+  - 52, 46 and 48 were FAR26, FAR20 and FAR22, the boss banks of the code's maps 5, 6 and 7, which nobody can play in this edition yet.
+  - 213 and 223-227 held the grids and spawn lists of those maps (blobs M5 to M7, S6, S7; S5's bank, 214, keeps the bonus round's V9F2).
+  - Bank 159 begins with the last 64 zero bytes of round 4's sound $0E (msx/sound.asm ps_refill reads them in the bank after blob R4S): they must stay 0.
+  - Bank 254 holds msx/guard.asm's tag at 1FF0h, read once at power-on, and nothing else.
+- **No bank of a blob moved.** Three packed files did, each to another bank's end, where its loader finds it by name: the bonus round's V9B2 (from 227 to bank 3, behind SPR's head) and V9B3 (from 224 to 37, behind FAR11's code), round 4's V4TD (from 226 to 162,
+  behind FAR38's code). The bonus round's sprites are cut into V9B1 and V9B2 at another row for that (tools/v9k/bn1/mkv9bonus.py TAIL_MAX).
+- **The ends of the effects' banks: 120,832 bytes,** the last 2 KiB of banks 64 to 122, which cannot be played. Streams lie there one after another with no gap and are unpacked in place by msx/v9k/v9tail.asm: no RAM, 58 bytes of code more than round 4's unpacker,
+  6 % more time on the FS-A1ST.
+- **How a step takes room** (the Makefile, above the rom rule; mkrom finds the place, names it in rom.inc and stops when there is none):
+  - `V9R5BANKS`: code (`FARn=!file.asm`, the next number) and data read in play (`NAME=file`, its banks side by side; `NAME=file,FIRST,N` for a part of it). Bank 254 goes last, to an item of up to 8,176 bytes;
+  - `V9R5BANK0`: the same for what begins with 64 zero bytes, the only kind that bank 159 takes;
+  - `V9R5TAILS`: ZX0 streams (`NAME=file.zx0`: NAME_BANK, NAME_AT, NAME_LEN).
+- Round 5 as nf2 and nf3 have it on 2026-12-19 takes four banks of code, five for the head (40,803 of 40,960 bytes), one for the tile maps and about 20 KB of the ends.
+- **How a map comes back when its round is built:** take its number out of `V9LATER` in the Makefile (`V9LATER ?= 6,7` brings map 5 back). Its grid, its spawn list and its boss bank then stand at their old banks again, and what `--fill` had put there goes elsewhere by itself,
+  if the room is still enough. The six lists pack to 7,471 bytes (tools/zx0.py: M5 1,353, M6 2,362, M7 2,229, S5 549, S6 513, S7 465), if a later round would rather have them from the ends of the effects' banks.
+- Looked at and left: BIKE, SPN and ED (round 1 reads all three in play); FAR21 (bank 47: round 2 runs its cg_trim, msx/vscroll_far.asm lv_trim); FAR28 (bank 54: rounds 2 and 4 call it in play). In a V9990 build both hold mostly code that never runs:
+  gated, each would have some 7.9 KB of room for code (an estimate: not built).
