@@ -7,8 +7,10 @@
   - the cab's names in layer A's ring: its 12 x 14 at two places, a row a picture, nothing else of the memory touched; the switch with the
     crane's first picture and not before; the layer's scroll at every place of the cab; the green of a hit and when there is none;
 - its rules as built: the voice $4D three times while it lives and none once it dies; a blow's loss, the kill; the clock that stands from the
-  end of that tick on;
-- the crane's end: its 32 explosions at the ticks and the places of MAME's trace (step nf1's run n5n: skipped without it)."""
+  end of that tick on; STAGE CLEAR armed once, with page 0 on the picture's segment (the rules' page hid it: r12, 0 frames of 337);
+- the crane's end: its 32 explosions at the ticks and the places of MAME's trace (step nf1's run n5n: skipped without it or without numpy, which
+  the shared venv's python has: ~/.venvs/msxports/bin/python)."""
+import importlib.util
 import os
 import re
 import struct
@@ -402,9 +404,31 @@ class Rules(unittest.TestCase):
         m.mem[i] = 0x7C                                         # (ld a,h: not 0)
         self.assertNotEqual(self.tick(1, True, m)[1], 0)
 
+    def clear(self, m=None, ph=2):
+        """the end's start: [the far call and page 0's segment in it], the segment left"""
+        m = m or self.m
+        L, F, seen, page = m.L, m.F, [], ["rules"]
+        m.stubs = {L["sfx"]: lambda c: None, F["T5_09"]: lambda c: page.__setitem__(0, "picture"), F["T5_15"]: lambda c: page.__setitem__(0, "rules"),
+                   L["fx_far"]: lambda c: seen.append((c.r["A"], c.pair("HL"), page[0], m.mem[L["clr_ev"]]))}
+        m.mem[L["ED_PH"]], m.mem[L["clr_ev"]], m.mem[L["b_on"]] = ph, 7, 1
+        m.call(F["cr_end"])
+        return seen, page[0]
+
+    def test_stage_clear(self):
+        F, L = self.m.F, self.m.L
+        arm = F["FAR34_BANK"], F["FAR_AT"] + 24, "picture", 0
+        self.assertEqual(self.clear(), ([arm], "rules"))
+        self.assertEqual((self.m.mem[L["ED_PH"]], self.m.mem[L["b_on"]]), (3, 1))           # (ENEMY stays)
+        self.assertEqual(self.clear(ph=3), ([], "rules"))                                   # (once)
+        self.assertRegex((ROOT / "msx/v9k/v9flow.asm").read_text(), r"jp sc_arm\s+; FAR_AT\+24")
+        m = Machine(built(), 25)
+        i = m.mem.index(bytes((0xCD, *struct.pack("<H", F["T5_09"]))), F["cr_end"])
+        m.mem[i:i + 3] = bytes(3)
+        self.assertNotEqual(self.clear(m)[0], [arm])
+
 
 class End(unittest.TestCase):
-    @unittest.skipUnless((RUNS / "n5n" / "trace.txt").exists() or (RUNS / "n5n").is_dir(), "no captures of step nf1")
+    @unittest.skipUnless((RUNS / "n5n").is_dir() and importlib.util.find_spec("numpy"), "no captures of step nf1, or no numpy")
     def test_the_explosions(self):
         import jycom
         jycom.STAGE = 3
