@@ -1285,17 +1285,104 @@ t4q1:   ld a,(g_rtk)
         ret
 t4q2:   xor a
         ret
+t4_sd:                          ; (msx/ramx.asm x_sd_in at sdi0b, by r4_ram) the row of the point has solids, HL -> its word's high byte, DE = y:
+        ld (X4_SDB),bc          ; only those whose box reaches the 32 dots of the map that x lies in are walked, by T4_COL; none: back at once
+        ld c,(hl)
+        dec hl
+        ld b,c
+        ld c,(hl)
+        ld (X4_SDD),de
+        ld hl,(X4_SDH)          ; x
+        ld a,h
+        cp 112*16/256
+        jp nc,X4_SDC            ; (off the map: the walk as it was)
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h                  ; x / 32
+        add a,a
+        ld l,a
+        ld h,T4_COL/256
+        ld a,(hl)
+        and c
+        ld c,a
+        inc l
+        ld a,(hl)
+        and b
+        ld b,a
+        or c
+        jp nz,X4_SDC
+        ld bc,(X4_SDB)
+        ld hl,(X4_SDH)
+        inc a                   ; (NZ)
+        ret
+t4_16:                          ; (msx/v9k/v9pic4.asm q4_sol; page 0 the picture's) A = a solid's first entry, C = its index: what s16_sol
+        push af                 ; (msx/v9k/v9gate.asm, FAR24) would do where it leaves the solid as it is: in, none of its lines over 16, no
+        ld e,a                  ; entry cut by the window's top or bottom. Anything else: s16_sol itself
+        ld a,(nsat)
+        sub e
+        ld b,a                  ; its entries
+        ld a,c
+        add a,S16_T&255
+        ld l,a
+        ld h,S16_T/256
+        ld a,(hl)
+        or a
+        jr nz,t4sx              ; (out)
+        ld l,e
+        ld h,a
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ex de,hl
+t4s6:   ld a,(de)               ; an entry's first line less 1
+        inc a
+        cp 212-15
+        jr nc,t4sx
+        ld l,a
+        ld h,LINECNT/256
+        push bc
+        ld b,16
+        ld a,b
+t4s7:   cp (hl)
+        jr c,t4sy               ; (a line over 16)
+        inc l
+        djnz t4s7
+        pop bc
+        inc de
+        inc de
+        inc de
+        inc de
+        djnz t4s6
+        pop af
+        ld a,c                  ; drawn in this picture
+        add a,S16_P&255
+        ld l,a
+        ld h,S16_P/256
+        ld a,(v9_npic)
+        ld (hl),a
+        ret
+t4sy:   pop bc
+t4sx:   pop af
+        ld e,a
+        ld hl,S16_SOL
+        ld a,FAR24_BANK
+        jp fx_far
 t4_e:
         org t4_o+(t4_e-t4_s)
 t4_ime:
-        if (t4_15 != T4_15) | (t4_09 != T4_09) | (t4_so != T4_SO)
-        error "msx/v9k/v9rul4.inc: T4_15, T4_09 or T4_SO is not t4_img's"
+        if (t4_15 != T4_15) | (t4_09 != T4_09) | (t4_so != T4_SO) | (t4_16 != T4_16)
+        error "msx/v9k/v9rul4.inc: T4_15, T4_09, T4_SO or T4_16 is not t4_img's"
         endif
         if (en_hid < en_on) | (en_close < en_hid) | (en_flash < en_close) | (en_flash-en_on > 255)
         error "msx/v9k/v9gate4.asm: t4_fr's fields are not in this order"
         endif
-        if (G4_AT+g4_ime-g4_img > T4_AT) | (t4_e > en_prep)
-        error "msx/v9k/v9gate4.asm: t4_img meets g4_img or en_prep"
+        if (G4_AT+g4_ime-g4_img > T4_AT) | (t4_e > T4_COL) | (T4_COL & 255) | (T4_COL+256 > en_prep)
+        error "msx/v9k/v9gate4.asm: t4_img meets g4_img, T4_COL or en_prep"
+        endif
+        if ((S16_T & 0FF00h) != ((S16_P+S16_N-1) & 0FF00h)) | (LINECNT & 255)
+        error "msx/v9k/v9gate4.asm: t4_16's tables"
         endif
         if (G_V9 < 3FC0h) | (XS_BB+XS_N2B*SL_LEN > 100h)
         error "msx/v9k/v9gate4.asm: t4_t0 misses the gate's bytes or the crowd's second run"
@@ -1458,6 +1545,46 @@ r4rm1:  ld e,(hl)
         ldir
         pop bc
         djnz r4rm1
+t4_ct:  push ix                 ; (jy10) T4_COL (page 1's RAM copy; the map's solids are set up, msx/sdinit_far.asm): in the word of each 32
+        ld hl,T4_COL            ; dots of the map across bit k, where object k's ground box reaches (x_sd_in's x - w <= x' < x + w). No solid
+t4c0:   ld (hl),0               ; of map 4 moves across, and none changes its width
+        inc l
+        jr nz,t4c0
+        ld ix,PAL_RAM+SDR_OBJ
+        ld bc,1                 ; object 0's bit
+t4c1:   ld l,(ix+SO_X)
+        ld h,(ix+SO_X+1)
+        ld e,(ix+SO_GW)
+        ld d,0
+        or a
+        sbc hl,de               ; HL = the box's first x, E = its width
+        sla e
+        jr z,t4c3
+t4c2:   push hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h                  ; x' / 32
+        add a,a
+        ld l,a
+        ld h,T4_COL/256
+        ld a,(hl)
+        or c
+        ld (hl),a
+        inc l
+        ld a,(hl)
+        or b
+        ld (hl),a
+        pop hl
+        inc hl
+        dec e
+        jr nz,t4c2
+t4c3:   ld e,SO_LEN
+        add ix,de
+        sla c
+        rl b
+        jr nc,t4c1              ; (16 objects: the rows' words)
+        pop ix
         ret
 r4_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table)
         db 0C3h
@@ -1480,6 +1607,9 @@ r4_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table)
         dw X4_X1+3              ; (jy10) a free slot's turn
         db 0CDh
         dw t4_fr
+        dw X4_SDI               ;   the solids in a point's row: by its x too
+        db 0C3h
+        dw t4_sd
         dw X4_X2
         db 0C3h
         dw X4_HE

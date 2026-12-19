@@ -43,6 +43,10 @@ NOT_RULES = [   # (first label or address, last label or address (or a length), 
     ("PAL_RAM+569", "PAL_RAM+579", "the drum's box wanted on the V9958 (DFL_NX on)"),
     ("an_tick", "an_hi", "the police car's light on the V9958"),
     ("X4_X1+4", "X4_X1+5", "the operand of the crowd loop's call that round 4 hooks (msx/v9k/v9gate4.asm t4_fr)"),
+    ("sdi0b", "sdi0b+2", "x_sd_in's place that round 4 hooks (msx/v9k/v9gate4.asm t4_sd)"),
+    ("sdi_k+1", "sdi_k+1", "x_sd_in's last object looked at, written before it is read in every call"),
+    ("sdi_f+1", "sdi_f+1", "its state, as sdi_k"),
+    ("sdi_h+1", "sdi_h+1", "its half height, as sdi_k"),
     ("sh_a", "sh_a", "the bank left at A000h: each stage maps its own (shown by bankflip.tcl: the other bank left there at every tick)"),
 ]
 OBJ, OBJ_LEN, OBJ_N, SO_MP = "PAL_RAM+96", 16, 17, 11      # each solid's SO_MP: the state its cells take on the V9958

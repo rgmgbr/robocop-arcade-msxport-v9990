@@ -67,7 +67,7 @@ q4_sol:                        ; (T4_SO) IX -> a solid, C its index
         ld hl,nsat
         cp (hl)
         ret z                   ; (nothing drawn: S16_SOL leaves its state as it was)
-        jr q4_16
+        jp T4_16
 
 q4_one:                        ; IX -> a crate, a drum or a pickup, C its index: its marker, then itself
         ld a,(ix+SO_KIND)

@@ -28,4 +28,6 @@ T4_AT:     equ 5B00h            ; past the gate's loops (g4_img), in the MSX2 ed
 T4_15:     equ T4_AT            ; page 0 on the rules' segment, the V9990's interrupt by way of T4_IQ (HL, A spent)
 T4_09:     equ T4_AT+13         ; page 0 on the picture's, the interrupt as it was: for a routine of the renderer's that a tick calls
 T4_SO:     equ T4_AT+26         ; the picture's walk of the solids (msx/v9k/v9pic4.asm r4_sol): HL = FAR35's routine for one, A = their number
+T4_16:     equ T4_AT+385        ; a solid's lines counted (msx/v9k/v9pic4.asm q4_sol): A = its first entry, C = its index
+T4_COL:    equ 5D00h            ; 256: the solids by 32 dots of the map across, two bytes each (msx/v9k/v9gate4.asm t4_ct, t4_sd)
 T4_OP:     equ V9_DISP+11       ; the dispatcher's call of v9_irq (msx/v9k/v9boot.asm v9_vecst): its operand
