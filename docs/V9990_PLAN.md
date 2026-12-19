@@ -11017,6 +11017,10 @@ everybody alive). **Where the time went** (tools/v9k/jy10/sprof.tcl, the CPU's p
 - **V [JY10] the interrupts** are off for 17 us on average and 20.5 at most at a time (`t4_w`), 4 (7.7) at a page's change (ditime.tcl).
 - **V [JY10] maps 1, 2 and the bonus round:** tools/v9k/jy5/r12code.py on the test build and on the product's: the bytes of test ROM 54. Against main only the banks of FAR35, FAR36,
   FAR37 and FAR40 differ, and FAR2 in x_cad_set's eight bytes, which tests/test_jy10.py holds to map 4's own.
+- **V [JY10] a new game after round 4** (r4new.tcl): after a game over there and after its clear round 1 is a first game's on all 1,700 ticks; round 2 after a game over is the one that
+  main's ROM plays, tick for tick (1,700). Of page 1's copy only the rooms that no other round runs keep bytes of round 4's.
+- **V [JY10] the cheat twins** build and play: the invulnerable one through quiet (its page watched, 2,286 pictures right) and pairfight, the other through clear, at the same pace. The product's ROM runs
+  150 s with no key.
 
 **Inferred (I):**
 - **I [JY10] a real turbo R:** segment 15 is there with 256 KB too (the DRAM mode, which would take it, is not used: CHGCPU 81h), as steps jy4 and jy7 already use 12 to 14. No real
