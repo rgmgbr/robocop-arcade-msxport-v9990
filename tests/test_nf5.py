@@ -8,6 +8,7 @@ the rules themselves are held to MAME's runs by tick (tools/v9k/nf5/r5cmp5.py). 
   window plays, with the silence that ends a sound;
 - tools/mkrom.py place_fills: a piece of known length goes into the bank that is too short for code, when it fits;
 - the rifle's points and the solids' against the arcade's tables;
+- the checks' switch W5_OFF (everybody comes in at once, no gate) is 0 in play: the round's set-up clears it and no code sets it;
 - the rolling grenade (r5_grh) in a small Z80 (tools/v9k/nf0/z80mini.py) on a drum's top, beside another drum and on the floor: the places, tick by
   tick, of MAME's runs."""
 import os
@@ -184,6 +185,59 @@ class Points(unittest.TestCase):
         rows = [[int(v) for v in ln.split()[1:]] for ln in f.read_text().splitlines() if ln.startswith("obj ")]
         self.assertEqual(len(rows), 15)
         self.assertEqual([r[:4] for r in rows if r[0] != 0x11 and r[3] != arcade_points(prog, r[0])], [])
+
+
+def who_writes(name, text):
+    """the lines of a source that give `name` a value or take its address; what reads it (ld a,(name)) is not one of them"""
+    out, last = [], ""
+    for ln in text.splitlines():
+        code = ln.split(";")[0].strip()
+        if re.search(rf"\b{name}\b", code) and not re.match(rf"({name}:\s+equ\b|\w+:\s+equ\s+{name}\+1$|(\w+:\s*)?ld\s+a,\({name}\)$)", code):
+            out.append((last, code))
+        last = code or last
+    return out
+
+
+@unittest.skipUnless(PRE, "no built V9990 ROM with map 3's rules")
+class Switch(unittest.TestCase):
+    """W5_OFF: the checks against MAME let everybody in at once (tools/v9k/nf5/r5p5.tcl ::r5_nogate). In play it is 0, whatever the RAM held"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rom, cls.lab = Path(f"{PRE}.rom").read_bytes(), labels(f"{PRE}.far43.labels")
+        cls.far = cls.rom[cls.lab["FAR43_BANK"] * 0x2000:][:0x2000]
+
+    def test_no_source_sets_it(self):
+        got = [(p.name, w) for p in sorted((ROOT / "msx").rglob("*")) if p.suffix in (".asm", ".inc") for w in who_writes("W5_OFF", p.read_text(errors="replace"))]
+        self.assertEqual(got, [("v9gate5.asm", ("xor a", "ld (W5_OFF),a"))])
+        self.assertTrue(who_writes("W5_OFF", "        ld a,1\n        ld (W5_OFF),a\n"))
+        self.assertTrue(who_writes("W5_OFF", "        ld hl,W5_OFF\n        inc (hl)\n"))
+        self.assertEqual(who_writes("W5_OFF", "W5_OFF: equ W5_SG+1 ; x\nJ5_END: equ W5_OFF+1\n        ld a,(W5_OFF) ; y\n"), [])
+
+    def test_no_built_code_sets_it(self):
+        at = struct.pack("<H", self.lab["W5_OFF"])
+        got = {}
+        for p in sorted(Path(PRE).parent.glob(Path(PRE).name + ".*.bin")):
+            d, n = p.read_bytes(), p.name[len(Path(PRE).name) + 1:-4]
+            for op in (b"\x32", b"\x22", b"\x21", b"\x11", b"\x01", b"\xED\x43", b"\xED\x53", b"\xED\x73"):
+                if d.count(op + at):
+                    got[n, op.hex()] = d.count(op + at)
+        self.assertEqual(got, {("far43", "32"): 1})
+
+    def test_the_set_up_clears_it(self):
+        def after(patch=None):
+            m = Ram(self.rom, self.far)
+            for a in range(0xC000, 0xF380):
+                m.b[a] = 0xFF
+            for a, v in (patch or {}).items():
+                m.b[a] = v
+            z80mini.Z80(m).call(self.lab["r5_ram"])
+            w = self.lab["W5_L"]
+            return m.b[self.lab["W5_OFF"]], sum(m.b[w:w + 2 * self.lab["W5_M"]])
+        self.assertEqual(after(), (0, 0))
+        at = self.far.index(b"\x32" + struct.pack("<H", self.lab["W5_OFF"])) + 0x9FFF
+        self.assertEqual(self.far[at - 0xA000], 0xAF)
+        self.assertNotEqual(after({at: 0x2F})[0], 0)                          # (cpl for its xor a)
 
 
 class Ram:
