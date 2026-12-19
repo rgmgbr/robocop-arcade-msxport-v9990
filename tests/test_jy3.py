@@ -115,7 +115,7 @@ class Game4(unittest.TestCase):
         cls.inc = (G4 / "v9k4.inc").read_text()
 
     def test_head(self):
-        self.assertEqual(self.raw[0x1F80:0x2000], bytes(128))
+        self.assertIn(self.raw[0x1F80:0x1F82], (bytes(2), b"MT"))        # (jy4: tools/v9k/m2d/v9mt.py writes its MT there)
         self.assertEqual(self.h.cross, 0)
         self.assertLessEqual(self.e["V9_NREC"], 2730)
         self.assertLessEqual(self.e["V9_NKEY"], 0xBE0)

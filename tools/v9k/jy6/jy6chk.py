@@ -30,6 +30,7 @@ sys.path.insert(0, str(K / "tools/v9k/bn2"))
 sys.path.insert(0, str(K / "tools/v9k/jy4"))
 import v9pic4  # noqa: E402
 
+GAME = 20000
 N_RAM = 256 + 0xB00 + 0xA00 + 256
 N_END = 512 + 512 + 256 + 256
 
@@ -85,11 +86,16 @@ class Pic:
 
 
 def pictures(path):
+    """The run's pictures; each new game's numbers have GAME more (jy6run.tcl)."""
     raw = Path(path).read_bytes()
-    at, out = 0, []
+    at, out, base, last = 0, [], 0, 0
     while at < len(raw):
         assert raw[at:at + 4] == b"J6P1", at
         n, k, t0, t1 = struct.unpack_from("<HHdd", raw, at + 4)
+        if n < last:
+            base += GAME
+        last = n
+        n += base
         at += 24
         objs = []
         for i in range(k):
@@ -102,8 +108,13 @@ def pictures(path):
 
 
 class Data(v9pic4.Data):
-    """The model, with the HUD's entries of the engine's own table: counted on their lines, not drawn."""
+    """The model, with the HUD's entries of the engine's own table: counted on their lines, not drawn. Its last HUD stretch is the
+    arena's: the engine has it, as the last scene, from the arena's switch on (M4_AR, step jy7), not from the camera's end alone."""
     entries = ()
+    arena = 0
+
+    def stretch(self, cx):
+        return min(super().stretch(cx), len(self.low_from) - (1 if self.arena else 2))
 
     def number(self, n):
         return int(n[4:]) if isinstance(n, str) and n.startswith("REC+") else super().number(n)
@@ -495,7 +506,7 @@ class Check:
             k = int.from_bytes(f["m"][0x3902:0x3904], "little")
             p0, p1 = (fastp1.draw(f[v], f["segs"])[0] for v in ("v0", "v1"))
             best = None
-            for n in (k - 1, k, k + 1):
+            for n in (g * GAME + k + j for g in range(self.pics[-1].n // GAME + 1) for j in (-1, 0, 1)):
                 if n not in self.done:
                     continue
                 if n not in models:

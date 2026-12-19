@@ -4,6 +4,7 @@
 #            the five aims again in the street behind them and past the lift
 #   w3rest   press 1 shot first, at rest, then press 0 from between them, on its way down
 #   w3life   both presses destroyed, his death, the new life's way past them, shooting
+#   w3new    both presses destroyed, his last life lost, a new game: round 4 again (its 4 key), the presses whole, ridden
 #   sniper   the sniper ($0F) left alive, RoboCop at seven places around him, the lift's top and the girders among them
 #   slabs    still under the three slabs, his fist up
 #   rides    every V9990 frame of six stretches: both presses ridden (the second magnet drops beside the first), the lift up
@@ -48,6 +49,8 @@ array set ::r4_walks {
     w3rest {{r4l_w 3} {r4l_to 862 punch} {r4l_press 1 3} {r4l_press 0 1} {r4l_to 807 punch} {r4l_stand 40} {r4l_to 919 punch}
         {r4l_stand 40} {r4l_to 700 punch} {r4l_to 1100 shoot}}
     w3life {{r4l_w 3} {r4l_to 750 punch} {r4l_press 0 3} {r4l_to 862 punch} {r4l_press 1 2} {r4l_die} {r4l_to 1000 shoot} {r4l_die} {r4l_to 1000 punch}}
+    w3new {{r4l_w 3} {r4l_to 750 punch} {r4l_press 0 3} {r4l_to 862 punch} {r4l_press 1 2} {r4l_new} {r4l_to 750 punch} {r4l_stand 40}
+        {r4l_to 862 punch} {r4l_stand 40} {r4l_press 1 1} {r4l_stand 60}}
     sniper {{r4l_spare {15}} {r4l_to 1040 punch} {r4l_stand 260} {r4l_to 1110 punch} {r4l_stand 200} {r4l_to 1170 punch} {r4l_stand 200}
         {r4l_to 1230 punch} {r4l_stand 260} {r4l_to 1470 punch} {r4l_lift U} {r4l_stand 60} {r4l_leap 1430 1468} {r4l_to 1318 punch}
         {r4l_stand 200} {r4l_leap 1250 1316 160} {r4l_stand 200} {r4l_to 1140 punch} {r4l_stand 200}}
@@ -56,6 +59,29 @@ array set ::r4_walks {
         {r4l_stand 30}}
     balls {{r4l_to 470 punch} {r4l_bt 18} {r4l_stand 330} {r4l_bt 0} {r4l_to 1040 punch} {r4l_bt 18} {r4l_stand 330} {r4l_bt 0} {r4l_stand 30}}
     slabs {{r4l_to 1010 punch} {r4l_stand 60 UA} {r4l_to 1045 punch} {r4l_stand 60 UA} {r4l_to 1000 punch} {r4l_stand 200}}
+}
+# his last life lost, then a new game: the front's button every two seconds, the 4 key held
+set ::j6_over 0
+proc r4l_new {t} {
+    if {$::j6_over == 3} { set ::j6_over 0; set ::r4_keep 1; return "" }
+    if {!$::j6_over} { set ::j6_over 1; set ::r4_keep 0; poke $::rg_label(lives) 1; poke $::rg_label(r_energy) 1 }
+    return -
+}
+proc j6_again {a} {
+    if {$::j6_over != 2} return
+    rg_press [expr {$a ? "4A" : "4"}]
+    after time [expr {$a ? 0.2 : 1.8}] [list j6_again [expr {!$a}]]
+}
+catch {rename j6_flow0 {}}
+rename r4_flow j6_flow0
+proc r4_flow {} {
+    if {$::j6_over == 1 && $::wp_last_value == $::rg_label(FL_OVER)} {
+        r4_put "Q $::r4_n game over t [format %.3f [machine_info time]]"
+        set ::j6_over 2
+        j6_again 0
+        return
+    }
+    if {$::j6_over != 2} { j6_flow0 }
 }
 set ::j6_bt 0
 set ::j6_bk 0
@@ -79,6 +105,10 @@ proc j6_ball {k} {
 catch {rename j6_tick0 {}}               ;# (read again for each run of a queue)
 rename r4_tick j6_tick0
 proc r4_tick {} {
+    if {$::j6_over == 2 && [r4_b st_map] == 4 && [r4_wl cam_x] < 64} {
+        set ::j6_over 3
+        r4_put "Q $::r4_n a new game t [format %.3f [machine_info time]]"
+    }
     if {[llength $::j6_wp] && [r4_b st_map] == 4 && !$::r4_end} {
         poke $::rg_label(wp_cur) [lindex $::j6_wp 0]
         poke $::rg_label(wp_ammo) [lindex $::j6_wp 1]
