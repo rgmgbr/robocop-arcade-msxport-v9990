@@ -951,7 +951,9 @@ J4_PA:     equ J4_AT+j4i_pa-j4_img
         error "msx/v9k/v9gate4.asm: j4_img past robo_sprites' room"
         endif
 
-; --- and in G4_RAM (msx/ram.inc: map 4's alone), the crowd gate's loops
+; --- and the crowd gate's loops, in the room of the MSX2 edition's sprite budget (msx/robosprites.asm sw_plan_go to msx/budget.asm
+; en_prep: robo_sprites' own calls, never run here)
+G4_AT:     equ sw_plan_go
 g4_img:
 g4i_lv: push bc                 ; B slots from IY on: what each enemy alive adds to GWORK
         ld a,(iy+0)
@@ -990,7 +992,6 @@ g4l3:   ld l,(iy+en_y-en_on)
         call J4_RW
 g4l9:   ld de,SL_LEN
         add iy,de
-g4i_ho: nop                     ; (at CG_HLD, CB93h: msx/lift_far.asm x_lift_go reads it on every map: not 0, no lift goes)
         pop bc
         djnz g4i_lv
         ret
@@ -1006,11 +1007,11 @@ g4i_ck: ld a,(hl)               ; (g4_go) CY: one of the B lines from HL on reac
         djnz g4i_ck
         ret
 g4_ime:
-J4_LV:     equ G4_RAM
-J4_LX:     equ G4_RAM+g4i_lx-g4_img
-J4_CK:     equ G4_RAM+g4i_ck-g4_img
-        if (g4_ime-g4_img > G4_RAML) | (G4_RAM+g4i_ho-g4_img-CG_HLD)
-        error "msx/v9k/v9gate4.asm: g4_img past G4_RAM, or its nop not at CG_HLD"
+J4_LV:     equ G4_AT
+J4_LX:     equ G4_AT+g4i_lx-g4_img
+J4_CK:     equ G4_AT+g4i_ck-g4_img
+        if G4_AT+g4_ime-g4_img > en_prep
+        error "msx/v9k/v9gate4.asm: g4_img past the budget's room"
         endif
 
 J4_HOOKS:  equ 15               ; (j4_hook's records)
@@ -1033,6 +1034,10 @@ r4_on:                          ; A, BC, DE, HL spent
 r4on0:  ld hl,j4_img
         ld de,J4_AT
         ld bc,j4_end-j4_img
+        ldir
+        ld hl,g4_img
+        ld de,G4_AT
+        ld bc,g4_ime-g4_img
         ldir
         ld hl,j4_hook+3
 r4on1:                          ; HL -> the first place's three bytes to put, its own or, 3 on, map 4's
@@ -1059,12 +1064,8 @@ r4on2:
         djnz r4on2
         ret
 r4_ram:                         ; (msx/far7.asm sih4, on map 4, at every round's set-up: RAM2, RAM3 and the overlay just copied
-        ld hl,0FFFFh            ; from the ROM, msx/pieces.asm's marks put) map 4's places in them, and the crowd gate's loops
+        ld hl,0FFFFh            ; from the ROM) map 4's places in them
         ld (G4_X),hl            ; (as recorded)
-        ld hl,g4_img
-        ld de,G4_RAM
-        ld bc,g4_ime-g4_img
-        ldir
         ld hl,r4_tab
         ld b,(r4_tabe-r4_tab)/5
 r4rm1:  ld e,(hl)

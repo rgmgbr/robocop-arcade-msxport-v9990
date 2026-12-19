@@ -1353,26 +1353,6 @@ G4_X:      equ J4_GX+3          ; word: where the crowd gate puts an enemy that 
 G4_WAS:    equ G4_X+2           ; bit q: queue q's head waits (refused at its last decision)
 G4_TL:     equ G4_X+3           ; 2: each queue's tail's place + 1 when those that never wait were last looked for in it
 J4_END:    equ G4_TL+2
-G4_RAM:    equ 0CB44h           ; CB44h-CBA9h: the crowd gate's loops on map 4 (msx/v9k/v9gate4.asm g4_img; maps 3, 6 and 7 have
-G4_RAML:   equ 102              ;   their own things there: PCR, RG6, RB_PQ, CG2-CG4), copied there by r4_ram, the last of the set-up.
-                                ;   Their byte at CG_HLD is 0: msx/lift_far.asm x_lift_go reads it on every map
-; What map 4 changes in the code copied into RAM at every round's set-up (RAM2, RAM3, the overlay: msx/v9k/v9gate4.asm r4_ram,
-; after the copies and on map 4 alone): maps 1 and 2 run test ROM 54's bytes at test ROM 54's places. Each file checks its own
-X4_BMC:    equ 0DF38h           ; msx/ram2.asm, in x_en_room's dead room: bm_reqc's on map 4,
-X4_EXS:    equ 0DF3Fh           ;   ex_spawn's (the explosions' table EX4),
-X4_EXF:    equ 0DF61h           ;   ex_first's end,
-X4_EX7:    equ 0DF71h           ;   x_ex_ai's;
-X4_END:    equ 0DF93h           ;   the room's end: bm_reqc, its first three bytes a place too
-X4_S3:     equ 0EC25h           ; msx/bike.asm exf_e
-X4_S4:     equ 0EC39h           ; msx/bike.asm x_ex_ai
-X4_S5:     equ 0F0F7h           ; msx/thrower.asm grt_h
-X4_X1:     equ 0C31Eh           ; msx/ramx.asm xl2_p
-X4_X2:     equ 0C373h           ;   xl2_e
-X4_HS:     equ 0C491h           ;   x_hit_s, x_hit_e (in q_dat's room: no rule of F7j's runs here)
-X4_HE:     equ 0C49Ch
-X4_B1:     equ 0C376h           ;   the type bank's operands: x_sm2x, sdc_a, sdfw_a
-X4_B2:     equ 0C524h
-X4_B3:     equ 0C53Fh
         if J4_END > MAPRAM+0E0h
         error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
         endif

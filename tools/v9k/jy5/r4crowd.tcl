@@ -16,6 +16,18 @@ for {set i 0} {$i < 6} {incr i} { lappend ::r4_blk C[expr {17 + $i}] [expr {$::r
 #                          arrest with whoever is alive; his energy no longer filled from the silence on
 #               die_end   clear, his energy 0 as the second vehicle dies: he dies at the round's very end
 #               die_talk  clear, his energy 0 as the arresting man comes
+# (jy2's, but for the lift: he boards it as far from its middle as it takes him, and goes back to it when he has passed it on the
+# street, where jy2's jumped at the wall behind it for ever)
+proc r4l_to_boss {t how} {
+    upvar #0 ::r4_st s
+    if {$s(ed) != 0} { return "" }
+    if {$s(x) >= 1462 && $s(x) <= 1498 && $s(y) > 612} {
+        if {$s(st) != 0} { return - }
+        if {$s(ride)} { return U }
+    }
+    if {$s(x) > 1492 && $s(x) < 1560 && $s(y) > 700 && !$s(ride)} { return [r4_goto $t 1480 $how] }
+    r4_goto $t 3000 $how
+}
 proc r4l_weak {t} {
     upvar #0 ::r4_st s
     if {[llength $s(v)] < 4} { return - }
