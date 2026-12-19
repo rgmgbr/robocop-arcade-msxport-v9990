@@ -11611,50 +11611,6 @@ Round 5 of the player, the narcotics factory, is the code's map 3. The reports, 
 
 **Left:** a test ROM of the round and the user's look at it.
 
-## NF8 (2026-12-19): round 5's crane, its end, its sound and the real machine's rules checked by eyes that did not build them; six small faults mended; no test ROM
-
-Round 5 of the player, the narcotics factory, is the code's map 3. The report, outside the repository: build/archive/nf8/ (report.md; sheets/: the fight beside the arcade's, the mended pictures before and after, two of his deaths, the round's end).
-
-**Wrong, and mended** (each seen beside MAME's picture of the same tick; round 5's code and records alone. Round 4, from which round 5 took them, has the same four small things: it is closed, its bytes stay):
-- **A shot of his that hits the cab** vanished a tick before the arcade's, and its star stood a step further on. A shot that is spent is drawn once more at its last place (msx/v9k/v9mach5.asm m5_sh), and its star stands there (msx/v9k/v9gate5.asm j5i_pk): on rounds 4 and 5 his shots move before the objects look
-  at them, as the arcade's do, and `sk_put`'s step back is for the rounds where they look first.
-- **His green** after a blow lasted 4 or 8 ticks by his pose at the end; the arcade's count goes down by one for each part drawn of him: 1 a tick for a whole body, 2 for legs and torso, 3 with his gun's flash (msx/v9k/v9r5.asm m4r_g).
-- **The muzzle flash** stood behind its bullet, and an earlier bullet in front of a later one; in the arcade it is the other way round (msx/v9k/v9r5.asm m4_bul).
-- **The gunmen's bullets, flashes and sparks** were a pixel up and left of the arcade's: their cells start 7 px before their place, not 8 (tools/v9k/nf3/nf3_sprites.py BULLETS, round 5's records alone).
-
-**Verified (V), on ROM a8df976f (D4; main c61b1ce6 with this step's mends):**
-- **V [NF8] the fight beside the arcade's, every tick's whole picture** (tools/v9k/nf8/e8arc.py: the port's state and MAME's of the same tick through one model): twelve whole rounds by the keys of MAME's runs, three of them new (weapons 1, 2 and 3), 11,507 ticks from the crane's first on, 9,852 equal in every pixel. Run n5q, with the operator's
-  fire and his gun against the cab: 1,437 of 1,437. What differs in the others: explosions over the dying cab (the arcade's late passes, step NF6's note, and who of two stands in front); his holster at STAGE CLEAR; n5f and n5z from tick 263 on (step NF6's: a pass that the arcade lost); with people alive a thug's step and who of two stands in front; with weapon 1 one shot and one star for three that hit in one tick; in 10 ticks 1 to 18 pixels where two stars meet.
-  A side that is one tick off is refused: 1 of 1,436 equal.
-- **V [NF8] the rules:** the cab's place, energy and death, the ball, the energies by hit and by weapon 0 to 3: the same in every tick of the runs without a lost pass.
-- **V [NF8] the frames as shown:** 4,662 of the fight, 2,871 of them every picture of two whole fights: 4,380 equal in every pixel, 282 but for 1 to 5 pixels of a spark on the lines 193 to 196, where POWER's colours come in. None torn. In a row, in two fights: the switch of the layer and the entrance (170), the cab's death (262), the end to the names (830): no fault.
-- **V [NF8] his deaths:** fourteen courses, eight on the ROM before the last two mends and six on this one, every frame of the windows: before the crane, as it comes, at once again, under the ball, by the fire, by the cab, in the tick of the cab's death and after it, at TIME 0, three in a row. The closing 62 or 63 frames, black 16 or 17, the opening 64 or 65. The last life there as on every round: his picture stands, black at once, GAME OVER 253 frames, black 41. On the joined ROM 2bbe1850 (step NF7's, with step NF9's crate) three more in a row with the arcade's whole crowd alive round him, on both machines. All right but for one pixel: in 4 of the 16 windows on these last two ROMs a pixel of a spark on line 193 takes POWER's colours.
-- **V [NF8] the end** with nobody and with people alive: silence, STAGE CLEAR (337 to 339 frames, nobody turns green), the closing 60, black 8 or 9, the texts 153, black 41 to 51; 40,000 points, nothing for TIME; the names, the table (RD 03), the story, a new game's round 1; with an OPL4 and without.
-- **V [NF8] the sound of the whole round:** in twelve rounds no command asked with the queue full, every kind at the arcade's tick; $08 is a tick or two, $3B, $4A and $4C a tick late; the arcade's $03 and $2A (stops) have no need here. The two new ones, $1B (chain) and $1C (swing), are their samples' (match 1.00), 8 to 16 ms after the request, on both machines.
-  Nothing rings on after a life lost, GAME OVER at the crane or the end. Levels over the boss's tune: the arcade $1B +7.4 dB, $1C +2.6; with an OPL4 -5.0 and -7.5 to -9 (the levels the user chose on 12-12, the same step for every effect); without one $1C about +11.
-- **V [NF8] the cheat builds** (of this step's code before its last two mends): F5 before the crane, as it comes, at a hit's green, at the cab's death, in the silence, at STAGE CLEAR, while he dies; INVUL through the whole round to the names and a new game: no wrong frame.
-- **V [NF8] the V9990's and the OPL4's rules,** by reading every access of the round's files and by trace: the 6,694 commands of a whole round have the write mask of the half they write to; waited for, no register changed under one, no VRAM read in the play; the OPL4's code is round 4's, the round adds two rows of data.
-  How long an interrupt waits (tools/v9k/nf8/e8irq.tcl): in the play a band's line at most 32 us; in the openings and closings 47 us (msx/v9k/v9boot.asm and v9shut4.asm s4_go, older rounds' code), and 61 us in the test builds alone (the OPL4 monitor's, msx/opl4/pwmon.asm, with an OPL4); a phrase's start on the OPL4: below.
-- **V [NF8] the pace:** the round as it is played, with the gate: 30.0 ticks and 30.0 pictures a second, the slowest second 29. The fight 29.8 to 30.0 pictures a second on the FS-A1GT and the FS-A1ST, its slowest second 28. With the gate opened for the check and all of MAME's crowd before the crane one second at 18 to 20.
-- **V [NF8] nothing else moved:** round 4 plays as on test ROM 56 (tools/v9k/nf2/r4same.py: 2,722 + 2,518 ticks, 63 pictures); rounds 1 and 2 keep their bytes (tests/test_jy5.py); step NF3's proof with the moved records: 852 of 853 moments equal, the other one known there. The suite: 486 tests in 47 files, 0 failed (5 skipped: their runs are not on this
-  machine); the four lints clean. tests/test_nf8.py has 8 checks, each also given a wrong input.
-
-**The arcade's rules found here (V: its code, and MAME's pictures):**
-- In a tick it draws his shots before it tests them: a shot that hits is seen at its last place, its star two ticks later at the same place.
-- Of two enemies' bullets that meet the one of the later place in the table is in front.
-
-**Inferred (I), for a real machine with an OPL4, in every round:** a phrase's start ($3E to $4F: msx/opl4/oki.asm ok_cmd, since step OR2) keeps the interrupts off for 456 us (measured: 119 times in round 5), about 7 lines; the bands have 3 lines to spare. In openMSX it always falls in the V9990's blank (measured: the V9958's blank stands 690 us before the V9990's line 227 in every frame), but the
-two chips of a real machine drift (a tester's: a third of a frame a second). One of the HUD's two bands would then come 4 to 7 lines late, up to 4 of them past its slack, for one frame at about one phrase in thirty: some four frames in a round. Not touched: it is the closed rounds' code as well, and the sound's bank has 2 bytes free. The mend, if wanted: the slot's countdown zeroed first, the interrupts off for one register at a time, the countdown's sum after them.
-
-**Known differences, for the notes of the test ROM:**
-- Over the dying crane an explosion can be a sixtieth of a second ahead of the arcade's, or lie over another one instead of under it.
-- At STAGE CLEAR he has his gun away a tenth of a second late, as on every round.
-- With the three-way gun one star shows where three shots hit at once, as on every round.
-- While his gun fires, the chain's and the ball's sounds are often cut short: the effects have one channel, as on every round.
-- With an OPL4 the tune is louder against the effects than in the arcade (the user's choice of 12-12).
-
-**The three runs that tell the most** (tools/v9k/nf8/e8last.tcl, a minute and a half of a lane, and e8last.py, a minute): the fight of run n5q beside the arcade's with the whole round's sounds; every frame of the crane's coming, the cab's death and the end in run n5n; three deaths in a row.
-
 ## NF9 (2026-12-19): round 5: the crate on the factory's roof goes into layer A and keeps its lines in a crowd; no test ROM
 
 Round 5 of the player, the narcotics factory, is the code's map 3. The report, outside the repository: build/archive/nf9/ (report.md; sheets/: the three courses before and now, the frames in a row round each switch, the deaths, the last life).
@@ -11711,6 +11667,49 @@ Round 5 of the player, the narcotics factory, is the code's map 3. The report, o
 
 **Left (not built, the main thread's to ask for):** the green tick of the hit in layer A too: 20 more patterns in the green pens of bank 2, as the cab has, and some 40 bytes more of page 0: for one picture in which four people stand at the crate as he hits it.
 
+## NF8 (2026-12-19): round 5's crane, its end, its sound and the real machine's rules checked by eyes that did not build them; six small faults mended; no test ROM
+
+Round 5 of the player, the narcotics factory, is the code's map 3. The report, outside the repository: build/archive/nf8/ (report.md; sheets/: the fight beside the arcade's, the mended pictures before and after, two of his deaths, the round's end).
+
+**Wrong, and mended** (each seen beside MAME's picture of the same tick; round 5's code and records alone. Round 4, from which round 5 took them, has the same four small things: it is closed, its bytes stay):
+- **A shot of his that hits the cab** vanished a tick before the arcade's, and its star stood a step further on. A shot that is spent is drawn once more at its last place (msx/v9k/v9mach5.asm m5_sh), and its star stands there (msx/v9k/v9gate5.asm j5i_pk): on rounds 4 and 5 his shots move before the objects look
+  at them, as the arcade's do, and `sk_put`'s step back is for the rounds where they look first.
+- **His green** after a blow lasted 4 or 8 ticks by his pose at the end; the arcade's count goes down by one for each part drawn of him: 1 a tick for a whole body, 2 for legs and torso, 3 with his gun's flash (msx/v9k/v9r5.asm m4r_g).
+- **The muzzle flash** stood behind its bullet, and an earlier bullet in front of a later one; in the arcade it is the other way round (msx/v9k/v9r5.asm m4_bul).
+- **The gunmen's bullets, flashes and sparks** were a pixel up and left of the arcade's: their cells start 7 px before their place, not 8 (tools/v9k/nf3/nf3_sprites.py BULLETS, round 5's records alone).
+
+**Verified (V), on ROM a8df976f (D4; main c61b1ce6 with this step's mends):**
+- **V [NF8] the fight beside the arcade's, every tick's whole picture** (tools/v9k/nf8/e8arc.py: the port's state and MAME's of the same tick through one model): twelve whole rounds by the keys of MAME's runs, three of them new (weapons 1, 2 and 3), 11,507 ticks from the crane's first on, 9,852 equal in every pixel. Run n5q, with the operator's
+  fire and his gun against the cab: 1,437 of 1,437. What differs in the others: explosions over the dying cab (the arcade's late passes, step NF6's note, and who of two stands in front); his holster at STAGE CLEAR; n5f and n5z from tick 263 on (step NF6's: a pass that the arcade lost); with people alive a thug's step and who of two stands in front; with weapon 1 one shot and one star for three that hit in one tick; in 10 ticks 1 to 18 pixels where two stars meet.
+  A side that is one tick off is refused: 1 of 1,436 equal.
+- **V [NF8] the rules:** the cab's place, energy and death, the ball, the energies by hit and by weapon 0 to 3: the same in every tick of the runs without a lost pass.
+- **V [NF8] the frames as shown:** 4,662 of the fight, 2,871 of them every picture of two whole fights: 4,380 equal in every pixel, 282 but for 1 to 5 pixels of a spark on the lines 193 to 196, where POWER's colours come in. None torn. In a row, in two fights: the switch of the layer and the entrance (170), the cab's death (262), the end to the names (830): no fault.
+- **V [NF8] his deaths:** fourteen courses, eight on the ROM before the last two mends and six on this one, every frame of the windows: before the crane, as it comes, at once again, under the ball, by the fire, by the cab, in the tick of the cab's death and after it, at TIME 0, three in a row. The closing 62 or 63 frames, black 16 or 17, the opening 64 or 65. The last life there as on every round: his picture stands, black at once, GAME OVER 253 frames, black 41. On the joined ROM 2bbe1850 (step NF7's, with step NF9's crate) three more in a row with the arcade's whole crowd alive round him, on both machines. All right but for one pixel: in 4 of the 16 windows on these last two ROMs a pixel of a spark on line 193 takes POWER's colours.
+- **V [NF8] the end** with nobody and with people alive: silence, STAGE CLEAR (337 to 339 frames, nobody turns green), the closing 60, black 8 or 9, the texts 153, black 41 to 51; 40,000 points, nothing for TIME; the names, the table (RD 03), the story, a new game's round 1; with an OPL4 and without.
+- **V [NF8] the sound of the whole round:** in twelve rounds no command asked with the queue full, every kind at the arcade's tick; $08 is a tick or two, $3B, $4A and $4C a tick late; the arcade's $03 and $2A (stops) have no need here. The two new ones, $1B (chain) and $1C (swing), are their samples' (match 1.00), 8 to 16 ms after the request, on both machines.
+  Nothing rings on after a life lost, GAME OVER at the crane or the end. Levels over the boss's tune: the arcade $1B +7.4 dB, $1C +2.6; with an OPL4 -5.0 and -7.5 to -9 (the levels the user chose on 12-12, the same step for every effect); without one $1C about +11.
+- **V [NF8] the cheat builds** (of this step's code before its last two mends): F5 before the crane, as it comes, at a hit's green, at the cab's death, in the silence, at STAGE CLEAR, while he dies; INVUL through the whole round to the names and a new game: no wrong frame.
+- **V [NF8] the V9990's and the OPL4's rules,** by reading every access of the round's files and by trace: the 6,694 commands of a whole round have the write mask of the half they write to; waited for, no register changed under one, no VRAM read in the play; the OPL4's code is round 4's, the round adds two rows of data.
+  How long an interrupt waits (tools/v9k/nf8/e8irq.tcl): in the play a band's line at most 32 us; in the openings and closings 47 us (msx/v9k/v9boot.asm and v9shut4.asm s4_go, older rounds' code), and 61 us in the test builds alone (the OPL4 monitor's, msx/opl4/pwmon.asm, with an OPL4); a phrase's start on the OPL4: below.
+- **V [NF8] the pace:** the round as it is played, with the gate: 30.0 ticks and 30.0 pictures a second, the slowest second 29. The fight 29.8 to 30.0 pictures a second on the FS-A1GT and the FS-A1ST, its slowest second 28. With the gate opened for the check and all of MAME's crowd before the crane one second at 18 to 20.
+- **V [NF8] nothing else moved:** round 4 plays as on test ROM 56 (tools/v9k/nf2/r4same.py: 2,722 + 2,518 ticks, 63 pictures); rounds 1 and 2 keep their bytes (tests/test_jy5.py); step NF3's proof with the moved records: 852 of 853 moments equal, the other one known there. The suite: 486 tests in 47 files, 0 failed (5 skipped: their runs are not on this
+  machine); the four lints clean. tests/test_nf8.py has 8 checks, each also given a wrong input.
+
+**The arcade's rules found here (V: its code, and MAME's pictures):**
+- In a tick it draws his shots before it tests them: a shot that hits is seen at its last place, its star two ticks later at the same place.
+- Of two enemies' bullets that meet the one of the later place in the table is in front.
+
+**Inferred (I), for a real machine with an OPL4, in every round:** a phrase's start ($3E to $4F: msx/opl4/oki.asm ok_cmd, since step OR2) keeps the interrupts off for 456 us (measured: 119 times in round 5), about 7 lines; the bands have 3 lines to spare. In openMSX it always falls in the V9990's blank (measured: the V9958's blank stands 690 us before the V9990's line 227 in every frame), but the
+two chips of a real machine drift (a tester's: a third of a frame a second). One of the HUD's two bands would then come 4 to 7 lines late, up to 4 of them past its slack, for one frame at about one phrase in thirty: some four frames in a round. Not touched: it is the closed rounds' code as well, and the sound's bank has 2 bytes free. The mend, if wanted: the slot's countdown zeroed first, the interrupts off for one register at a time, the countdown's sum after them.
+
+**Known differences, for the notes of the test ROM:**
+- Over the dying crane an explosion can be a sixtieth of a second ahead of the arcade's, or lie over another one instead of under it.
+- At STAGE CLEAR he has his gun away a tenth of a second late, as on every round.
+- With the three-way gun one star shows where three shots hit at once, as on every round.
+- While his gun fires, the chain's and the ball's sounds are often cut short: the effects have one channel, as on every round.
+- With an OPL4 the tune is louder against the effects than in the arcade (the user's choice of 12-12).
+
+**The three runs that tell the most** (tools/v9k/nf8/e8last.tcl, a minute and a half of a lane, and e8last.py, a minute): the fight of run n5q beside the arcade's with the whole round's sounds; every frame of the crane's coming, the cab's death and the end in run n5n; three deaths in a row.
 
 ## NF7 (2026-12-19): round 5 checked whole by eyes that did not build it: three faults mended, the known differences in a player's words; the joined tree of the three checks (NF7, NF8, NF9)
 
