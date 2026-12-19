@@ -11441,3 +11441,59 @@ Round 5 of the player, the narcotics factory, is the code's map 3. `make -f Make
 a lighter red, as on rounds 1, 2 and 4.
 
 **Left to the next steps:** to draw it all (nf4 the floors' objects, nf6 the crane), the crowd's gate with lines.txt (nf5), the user's look at the previews.
+
+## NF5 (2026-12-19): round 5's rules as the arcade's: the whole crowd with its gate, the machines, the explosions, the points, two sounds; no test ROM
+
+Round 5 of the player, the narcotics factory, is the code's map 3. This step holds its rules to MAME's runs tick by tick: the same keys, his place, the camera, every object, shot, explosion, point and sound command. The report, outside the repository: build/archive/nf5/report.md. The
+list that it worked through: build/archive/nf1/rules.md (1.1 to 1.13, section 3). The crane's own rows are step nf6's.
+
+**What it is now:**
+- **The crowd is whole.** Map 3 has a spawner of its own (msx/v9k/v9gate5.asm `r5_spw`, FAR43): every record comes at the arcade's trigger, in the arcade's order, into the first free of 19 places (the street's second, then `XS_B2`, `XS_BB` and `XS_B5`; the street's first is the taker's alone). The old spawner's three queues and
+  its eight rules that forgot somebody never run here. Nobody is dropped: the ones left behind live on out of the view until the arcade's own removal (124 to 128 px outside it, a thrower 144).
+- **The types** are round 4's copy of msx/far6.asm, a third time (msx/far44.asm, `J5B` 1), with its corrections open, and what map 3 alone has: the thug who flies back over the rail, the kneel, the runners' jumps over drums, crates and the roof's step, the chainsaw man in the air, the thrower's walk.
+  What the closed rounds run keeps its bytes and its time: map 3's places in the code that runs from RAM are put in at its set-up and taken out after it (`j5_hook`, `r5_tab`).
+- **The gate** (`g5_gate`): the user's rule, nobody comes in where a line would pass 16 sprites. Every record that has come is asked in the arcade's order, in its tick and, once refused, every second tick. The count is by rows: the HUD, RoboCop, the slabs, the clamps and everybody alive or dying in the window or 64 px from it; the
+  solids, the bullets and the sparks give way in the drawing. At most four alive on a floor; a runner at least 64 px behind the last one of his floor. A doorway's thug waits undrawn at his own door, the others out of the window, behind whoever waits on the same floor. The slabs, the clamps, the pair and the sniper never wait. Who still
+  waits when RoboCop leaves his floor comes in as soon as his place is out of the view, and the arcade's removal does the rest. The crane waits while anybody waits (`W5_N`).
+- **The machines:** the slabs hop away from his fist, with their sound, and only weapon 3 breaks them; the clamps and the slabs have their turn before the crowd, as the arcade's objects; the clamps' hold, his struggle, the lost windows, the death in their grip and the new life in it are the arcade's by tick. His knock in the
+  air and his release in the air fall again (a byte of his ground's class was the stair's he had jumped from: he hung at y 742 for good).
+- **The bar:** two punches, or one shot of weapon 3 (400 points, $25), which flies on. **The solids** come when the view reaches them and are gone 256 px away, in the arcade's order; their contents, flashes, points. **The sniper's rifle:** its 1,000 points.
+- **A bullet that one of them has just made** has its whole first tick at once: it moves and meets the ground and him (`j5i_fm`, put into eb_fire at map 3's set-up).
+- **The explosions** have 8 places (`EX5`), each at the arcade's tick and place. **The grenades** move as obj_1e: gravity first, the landing, the roll of 17 ticks; a rolling one now has walls and ground too ($7AB2): it falls off a drum's top, stops at a drum's side and ends where it stands.
+- **The camera** is task_06's ($4170) own: its locks and its step in every tick, also in those without a step.
+- **The sounds** $1B (the chain let out) and $1C (the ball's lowest point) exist now, with an OPL4 and without: tools/v9k/nf5/mkr5sfx.py cuts them from MAME's capture as round 4's two. They take 6,080 bytes of bank 254, the one too short for code, and 4,700 bytes at the end of bank 48 (docs/ROM_BUDGET.md).
+- **The tools:** r5p5.tcl (nf2's pilot with MAME's keys tick by tick, its energy, its weapons, TIME 0 at a given tick, the gate open), r5sync.py (the keys' table), r5cmp5.py (objects, losses, explosions, points, sounds by tick), r5log5.py, g5_lost.py (who loses lines), r5snd.py (the recorded channel).
+
+**Verified (V):**
+(The runs: FS-A1GT + gfx9000 + MoonSound unless another machine is named, power-on RAM at random. The ROM is 4a8228ca's, 5a3246b7. The comparisons with MAME and the count of the lines were made on 628c064b's, 19f06738: the two differ in the crane's end alone, and eleven courses play line for line the same on both. The sounds were recorded on an earlier ROM, whose banks of the sounds and of their player are the same.)
+- **V [NF5] round 5 beside the arcade.** Twelve of nf1's MAME walks played by their own keys, 38,385 ticks, the gate open (MAME has none), his energy filled as nf1's pilots fill it: the camera, RoboCop's place and his state are the arcade's in every tick of play. The pilot may put his place right; it never had to. Of 209,976
+  object-ticks 98.1 % have the arcade's place, picture and energy: the hostage's pair and the sniper 100 %, the chainsaw man 99.9, the throwers 99.9, the clamps 99.3 (every place; the rest are the two ticks in which the arcade hides a dying one), the thugs 97.4 to 98.2, the slabs 96.5. 139 are missing, 82 too many. The lowest walk is n5p, 93.8 %: one thug a
+  tick ahead from tick 805 on.
+- **V [NF5] his hits:** MAME 1,398 ticks, the port 1,392; 1,356 on the same tick, 34 more within two. Until 628c064b a bullet made at an arm's length came a tick late or missed him (24 of n5q's 178): the arcade's bullets have their turn after the objects' (task_17), so a new one has its whole first tick at once. It has here now, on this map alone.
+- **V [NF5] the explosions:** as many as the arcade's in every walk (n5n 52, n5s3 21, n5u 19), at its tick and place but for the grenades that are a tick behind. **The points:** every walk's sum is the arcade's, but n5n's and n5kl's (100 less of 27,800) and n5b3's (the arcade's slip with weapon 3, below). **The sound commands** within two ticks of the arcade's: 1,088 of
+  1,095 (n5n), 708 of 714 (n5q), 633 of 634 (n5s), 601 of 602 (n5s3).
+- **V [NF5] seven deaths** (the street, flight 2, the top floor, the clamps, under a slab, the crane, TIME 0:00), MAME's energy put in tick by tick: his last tick and the new life are MAME's. From there on the arcade's gun draw (34 ticks) parts the two crowds.
+- **V [NF5] the round to its end, the gate on.** FS-A1GT with an OPL4: the clear course 5,292 ticks, without a shot 3,924, every flight twice 3,568, through the clamps 1,993, no key 12,287 (TIME's death and its return in it); deaths on the street, on a flight, in the clamps, at the crane. FS-A1ST without an OPL4: the first five again, and the two machines' logs (every place, energy, record, wait, explosion, point and sound) are
+  equal line for line. The invulnerable F5 build: clear and without a shot. Nobody is stuck. The 107 records of the spawner are all made in the clear course and in the one without a shot; nobody waits when the crane starts.
+- **V [NF5] who waits:** 27 people in the clear course, half of them under 25 ticks, 124 at most; without a shot 60, half under 57, 326 at most; through the clamps 372 at most.
+- **V [NF5] who loses lines** past a line's 16th sprite, every picture of eight courses judged: people in 0.2 % of the pictures (clear, n5n), 1.0 (quiet, n5q), 1.3 (n5p), 1.4 (n5c), 2.8 (n5s) and 3.9 (n5u, up and down every flight), most of them bodies that lie together, 2 to 27 pictures in a row. With the gate open, on an earlier ROM, n5q had 226 such pictures for 39, n5u 333 for 136, n5p
+  227 for 48, n5s 178 for 80, n5c 141 for 28, n5n 29 for 10. Crates, drums and the bar lose lines in 1.2 % of the pictures (nf4's count, 321 of 25,990 in seven courses). A gate that counts them too was built and tried by nf4: they lose lines in fewer pictures (221), people in more (449 for 354), so it stays out.
+- **V [NF5] the reset in the middle of a tick,** at a moment when page 0 is the rules' page (tools/v9k/nf5/r5reset.tcl: eight resets, on the street, on a flight and on the roof, two of them on the FS-A1ST): the front comes and a new game plays round 1. The other ways out of a tick: NF4's section.
+- **V [NF5] the sounds:** with a free voice $1B and $1C begin 7 to 14 ms after the request, on the FS-A1GT with an OPL4 and on the FS-A1ST without, and are the cut samples (match 1.00); one changed sample is told.
+- **V [NF5] the closed rounds:** round 4's guard 2,722 + 2,518 ticks and 63 pictures equal; rounds 1 and 2 the record's 6,426 + 4,220 + 1,117 ticks, and every byte that they run is the record's (tests/test_jy5.py); the bonus round's 5,492 frames equal to test ROM 56's in the V9990's memory, registers and palette, its steps and sounds too.
+- **V [NF5]** tests/test_nf5.py: 22 tests, each also given a wrong input that it must refuse. The suite: 477 tests, 0 failed, 5 skipped; banklint 0, ramlint 0 new overlaps, renderlint and stublint clean.
+
+**Inferred (I):**
+- No real machine has run it. The rules are the closed rounds' kind of code; the two sounds go out by the same path as every other effect.
+- The gate's judgement counts a sprite's lines whether it has pixels on them or not, as the V9990 does by its datasheet; openMSX shows the same.
+- The difficulties but Normal were not compared, nor a second player's turn: the arcade's tables are read in the code, as on rounds 1, 2 and 4.
+
+**Known differences, for the notes of the test ROM:**
+- Where four people and a crate meet on one line, the crate is cut for some pictures: at worst the one on the roof at (1568, 463), a hole of 14 to 32 lines in 7 to 10 pictures; once the freed hostage was without her legs in four. The cure is to draw the still things out of the sprites (NF4's section).
+- When the crowd would pass 16 sprites on a line, the next one comes a little later (the user's rule). Where the arcade drops to half speed under its own crowd (flight 2's foot, for about ten seconds), the port keeps its pace.
+- A grenade's whole way is one tick behind in about half the throws: the arcade's new object has its first tick at once when its place in the table comes after its maker's. The same accident puts a slab one tick late and one thug a tick ahead in some runs.
+- A new life stands ready at once, with no gun draw (the user's decision), so it is up to 34 ticks ahead of the arcade's after a death. The score stays (lives instead of the continue).
+- Weapon 3's shots at a crate out of the view pay once (200), not in every tick until he walks on (the arcade's slip: 400 a tick).
+- A knock asked in the tick he dies is not carried into the new life (msx/knock.asm, shared with the closed rounds). The bar's drop does not cut the sound of a shot (the arcade's $2A, an FM key-off).
+
+**Left to the next steps:** the still things out of the sprites; the crane's rows (NF6's section); the test ROM with its play check. `make rom V9K_ROM=0` does not assemble, as before this round (NF2's report), so the MSX2 edition's bytes were not compared.
