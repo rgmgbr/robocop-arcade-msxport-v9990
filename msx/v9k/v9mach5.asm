@@ -297,6 +297,16 @@ h5b1:   set 5,(hl)
         djnz h5b1
         ret
 
+; --- a new scene (M5_MID; msx/v9k/v9r5.asm m4_scn): HL = its record. Bank 0's entries 14 and 15 under the HUD's top group are each scene's
+; own here: into the first run of MID, which every picture's MID band writes (tools/v9k/nf3/format.md). At a cut nothing on the screen wears
+; an entry that changes, so any time in the tick will do
+h5_mid: ld de,N3_SC_MID
+        add hl,de
+        ld de,SWRAM+N3_SC_MIDAT
+        ld bc,6
+        ldir
+        ret
+
 ; --- list 4: the clamps $13, the slabs $12, the arcade's later slot in front; green in their hit's flash
 h5_l4:  ld ix,fo_blk+(M5_BLKN-1)*SL_LEN
         ld hl,LF_RAM+M5_BLKN-1
@@ -389,8 +399,8 @@ h5_rob: ld a,(r_state)          ; --- RoboCop: held by the clamps
         if $ > M5_R4E
         error "msx/v9k/v9mach5.asm: the floors' code passes its room in page 0"
         endif
-        if (h5_xb != M5_XB) | (h5_bhd != M5_BHD)
-        error "msx/v9k/v9ram5.inc: M5_XB or M5_BHD is not msx/v9k/v9mach5.asm's"
+        if (h5_xb != M5_XB) | (h5_bhd != M5_BHD) | (h5_mid != M5_MID)
+        error "msx/v9k/v9ram5.inc: M5_XB, M5_BHD or M5_MID is not msx/v9k/v9mach5.asm's"
         endif
         if (N3_CLAMP-1)/256 != (N3_CLAMP+3)/256
         error "msx/v9k/v9mach5.asm: the clamps' numbers cross a page"

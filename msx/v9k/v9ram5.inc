@@ -31,6 +31,7 @@ M5_R4B:    equ M4_R6B           ; 12E0h-13FFh (288 B): nf4's too
 M5_R4BE:   equ M4_R7
 M5_XB:     equ M5_R4            ; (nf4; both are msx/v9k/v9mach5.asm's) an explosion's entries from A on, IX its place in EX5: their depth
 M5_BHD:    equ M5_R4+19         ; A = an entry: it and all after it stand behind layer A
+M5_MID:    equ M5_R4+44         ; (nf4) HL = a scene's record: its own entries 14 and 15 under the HUD's top group into MID's run
 M5_SO:     equ M5_R4B           ; the walk over the solids near the window (A of them, HL = the routine for each)
 M5_R6:     equ M4_R7            ; 1400h-15AFh (432 B): the crane's (nf6; msx/v9k/v9boss5r.asm c5_set)
 M5_R6E:    equ M4_R7E

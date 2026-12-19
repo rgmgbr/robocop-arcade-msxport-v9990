@@ -34,7 +34,7 @@ class Run:
         p, cam, objs, blink, _ = c.done[n]
         c.arena(p)
         return {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": c.text(p),
-                "late": bool((c.next.get(n) or p).b(n4chk.LATE))}
+                "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "red": c.red(p)}
 
     def picture(self, n):
         """(rgb 0-255, "=" a frame of the machine or "~" the model)"""

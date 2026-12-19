@@ -733,6 +733,7 @@ m4s2:   ld a,(X31_scn_cur)
         ld (X31_scn_ptr),hl
         ld a,1
         ld (X31_scn_pend),a
+        call M5_MID             ; (msx/v9k/v9mach5.asm h5_mid) its colours of bank 0's entries 14 and 15 under the HUD's top group
 m4s3:   ld de,(camxw)           ; the HUD's stretch by the camera's x: A the floors, B the roof (its ground is line 188's)
         ld c,0
         ld hl,V5_HROOF-1
