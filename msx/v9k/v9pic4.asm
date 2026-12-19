@@ -195,7 +195,14 @@ q4_one:                        ; IX -> a crate, a drum or a pickup, C its index:
         push bc
         call q4_mk
         pop bc
-q4o2:   call q4_st
+q4o2:
+        if V9R5
+        ld a,(rk_in)            ; (nf9) the roof's crate while layer A has it (msx/v9k/v9crate5.asm)
+        dec a
+        cp c
+        ret z
+        endif
+        call q4_st
         ret z
         ld a,(ix+SO_HID)
         or a

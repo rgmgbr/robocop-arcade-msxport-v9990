@@ -121,7 +121,7 @@ m4z3:   call M5_QW              ; the last cell copied
         jp map8
 m4_f35: ld a,FAR41_BANK         ; HL = a routine of FAR41's (FAR35's entries, round 5's: msx/v9k/v9ram4.inc)
         jp fx_far
-m4_pcq: call H4_CAM
+m4_pcq: call M5_RK              ; (nf9: the roof's crate in layer A, msx/v9k/v9crate5.asm; then H4_CAM)
         ld a,(M4_AR)            ; (layer A is the crane's cab's on the roof: no columns)
         or a
         ret nz

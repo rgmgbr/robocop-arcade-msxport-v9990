@@ -45,7 +45,7 @@ C5_ROW:    equ ((431+N3_CAB_DY)&511)/8          ; its first row; the green one's
         endif
 ; --- its own bytes in page 0
 c5_ld:     equ M5_W6            ; the names' rows written so far (N3_CAB_H: all)
-c5_r13:    equ M5_W6+1          ; R#13 with the picture being made: 0, or 2 in a hit's flash
+c5_r13:    equ M5_R13           ; (M5_W6+1) R#13 with the picture being made: 0, or 2 in a hit's flash (3: the roof's crate, msx/v9k/v9crate5.asm)
 c5_r13s:   equ M5_W6+2          ; what it holds
 
         org FAR_AT

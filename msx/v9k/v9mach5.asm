@@ -713,4 +713,5 @@ m5c_e:  org m5c_o+(m5c_e-m5c_s)
         db 038h, X31_osh2-(X31_osh1+6)          ; (jr c,osh2)
         nop
         nop
+        include "v9crate5.asm"  ; (nf9) the roof's crate in layer A
         dw 0
