@@ -113,11 +113,13 @@ def main(argv):
         c0, cn, r0, rn = (N[f"N3_LATE_{k}"] for k in ("C", "CN", "R", "RN"))
         rows = [[int(v) for v in ln.split("db")[1].split(";")[0].split(",")] for ln in tab3["n3_late"] if "db" in ln]
         assert len(rows) == cn and all(len(r) == rn for r in rows) and r0 + rn <= 32 and c0 + cn < col
+        whole = bytearray(f["front3map"])               # (nf3's map has the flight: it stays only in the late columns)
         for k, r in enumerate(rows):
-            m = bytearray(f["front3map"][32 * (c0 + k):32 * (c0 + k) + 32])
-            for i, v in enumerate(r):
-                m[r0 + i] = v or m[r0 + i]
-            late += bytes(m)
+            at0 = 32 * (c0 + k)
+            assert bytes(r) == bytes(whole[at0 + r0:at0 + r0 + rn]), "n3_late is not the map's"
+            late += bytes(whole[at0:at0 + 32])
+            whole[at0 + r0:at0 + r0 + rn] = bytes(rn)
+        f["front3map"] = bytes(whole)
     m5, at = bytearray(64), {}
     for n, d in (("BMAP", f["back3map"]), ("BTIL", f["back3tile"]), ("FTIL", f["front3tile"]), ("FMAP", f["front3map"][:32 * col] + late)):
         at[n] = 0x8000 + len(m5)

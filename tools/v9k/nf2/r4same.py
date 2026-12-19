@@ -11,6 +11,7 @@ What must be equal, tick by tick: the keys, RoboCop (place, state, aim, energy, 
 At each recorded moment: the V9990's registers (R#0-R#28), both name tables, the sprite table, the palette with the bands' changes, the
 cells behind the table's entries, and the 212 x 256 pixels as shown. Told besides, not asked: the machine's time, and the two frames
 of the closing window (its lines are palette writes under the beam: two runs of one ROM, some microseconds apart, show them a line apart).
+Left out: the test ROM's own number at the top left (lines 0-7, x 8-23), in the pixels and in its cell.
 """
 import json
 import sys
@@ -24,6 +25,7 @@ RUNS = ("clear", "quiet")
 BLOCK = 50
 PARTS = ("regs", "names", "table", "cells", "palette", "pixels")
 MOVING = ("e00.4", "e01.0")         # the closing window
+NUM = (8, 8, 24)                    # the test ROM's number: lines below 8, x 8 to 23
 
 
 def ticks(d):
@@ -58,15 +60,22 @@ def picture(prefix):
     table = vram[0x3FE00:0x3FE00 + 500]
     cells = b""
     for k in range(0, 500, 4):
-        y, n, _, at = table[k:k + 4]
-        if (y + 1) & 0xFF < 212 and not at & 0x10:
+        y, n, x, at = table[k:k + 4]
+        y, x = (y + 1) & 0xFF, x + 256 * (at & 3)
+        if y < 212 and not at & 0x10:
             base = ((regs[25] & 0x0E) << 14) + 128 * (n & 0xF0) + 8 * (n & 0x0F)
-            cells += b"".join(vram[base + 128 * r:base + 128 * r + 8] for r in range(16))
+            cell = bytearray(b"".join(vram[base + 128 * r:base + 128 * r + 8] for r in range(16)))
+            for r in range(max(0, NUM[0] - y)):
+                for i in range(16):
+                    if NUM[1] <= x + i < NUM[2]:
+                        cell[8 * r + i // 2] &= 0xF0 if i & 1 else 0x0F
+            cells += cell
     pal = Path(f"{prefix}.v9pal").read_bytes() + Path(f"{prefix}.v9bands").read_bytes()
     r13 = "\n".join(x for x in Path(f"{prefix}.v9r13").read_text().splitlines() if not x.startswith(("vram", "lines")))
-    pic, _ = shot.frame(prefix)
+    pic = np.array(shot.frame(prefix)[0], np.uint8)
+    pic[:NUM[0], NUM[1]:NUM[2]] = 0
     return {"regs": crc(bytes(regs[:29])), "names": crc(vram[0x7C000:0x80000]), "table": crc(table), "cells": crc(cells),
-            "palette": crc(pal + r13.encode()), "pixels": crc(np.asarray(pic, np.uint8).tobytes())}
+            "palette": crc(pal + r13.encode()), "pixels": crc(pic.tobytes())}
 
 
 def digest(d):

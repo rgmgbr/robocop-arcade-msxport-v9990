@@ -73,17 +73,13 @@ x_rt_intro:                     ; (msx/gameinit_far.asm, the next round: after i
         if V9K                  ; (m2r) none here: round 2's intro is typed by msx/v9k/v9flow.asm before the restart
         if D4_ON                ; into it (the labs' none): the V9958 quiet. (m2r2) D4's start at round 2: its intro
         ld a,(st_map)           ; as by play there (msx/v9k/v9text.asm fl_d4i); (jy2) round 4's (msx/v9k/v9map4.asm), (nf2)
-        ld hl,r4_d4i35          ; round 5's (map 3, msx/v9k/v9map5.asm)
-        sub 3
-        ld b,FAR41_BANK
-        jr z,rtiv
-        dec a
-        ld b,FAR35_BANK
-        jr z,rtiv
-        ld b,FAR34_BANK
+        cp 3                    ; and through it round 5's (map 3, msx/v9k/v9map5.asm)
+        ld a,FAR34_BANK
         ld hl,FAR_AT+18
-rtiv:   ld a,b
-        jp fx_far
+        jr c,rtiv
+        ld a,FAR35_BANK
+        ld hl,r4_d4i35
+rtiv:   jp fx_far
         else
         ret
         endif

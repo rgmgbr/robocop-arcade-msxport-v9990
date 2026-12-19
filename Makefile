@@ -1120,7 +1120,7 @@ V9G4 := $(BUILD)/v9k/game4
 # (nf2) map 3, the narcotics factory (round 5): nf3's data ($(V9G3): tools/v9k/map3pic.mk) placed by tools/v9k/nf2/mkv9p5.py in $(V9G5);
 # its banks and streams are in V9R5BANKS, V9R5BANK0 and V9R5TAILS (the rom rule's head)
 V9G5 := $(BUILD)/v9k/game5
-v9inc: v9game v9game2 v9game4 v9bonus sfx
+v9inc: v9game v9game2 v9game4 v9game3 v9bonus sfx
 	@mkdir -p $(BUILD)/rom
 	$(VPYTHON) -I tools/v9k/m2d/v9mt.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(V9G4)
 	$(VPYTHON) -I tools/v9k/jy4/mkv9p4.py $(V9G4)
@@ -1211,6 +1211,8 @@ include tools/v9k/map2.mk
 include tools/v9k/m2tb/m2chain.mk
 # (jy1, jy3) map 4's captures and data
 include tools/v9k/map4.mk
+# (nf1, nf3) map 3's: the factory's, which starts from map 4's
+include tools/v9k/map3pic.mk
 # (jy4) map 4's data starts from maps 1's and 2's heads: their makers, for a make -n with nothing built
 $(BUILD)/v9k/game/v9h.bin: | v9game ;
 $(BUILD)/v9k/game2/v9h.bin: | v9game2 ;

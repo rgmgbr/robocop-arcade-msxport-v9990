@@ -52,7 +52,7 @@ scr_on4:                        ; (msx/scrinit_far.asm screen_init)
         jp fx_far
 sih4:   ld a,(st_map)           ; (jy5) map 4: its crowd slots, map 2's (msx/ram.inc XS_N2T: the first run and PS_X; the
         cp 4                    ; front's code lies there at a round's start), and its own bytes, EX4 to J4_END, zeroed;
-        jr nz,sih5              ; then the second run (si_xs's xs_clrb)
+        jp nz,sih5              ; then the second run (si_xs's xs_clrb)
         ld hl,EX4
         ld bc,J4_END-EX4
         call si_zero

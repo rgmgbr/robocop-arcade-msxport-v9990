@@ -209,7 +209,12 @@ r4_wad: ld d,a                  ; the VRAM's write address A:0000h, the run whol
         jp pe,r0_wadr           ; (on: with its DI and EI)
         jp r0_wadri
 
-r4_d4i:                         ; (D4: the round's set-up done, page 0 on the BIOS) the text when D4's start owes it
+r4_d4i: ld a,(st_map)           ; (nf2: map 3's, msx/v9k/v9map5.asm)
+        cp 3
+        ld hl,r4_d4i35
+        ld a,FAR41_BANK
+        jp z,fx_far
+                                ; (D4: the round's set-up done, page 0 on the BIOS) the text when D4's start owes it
         in a,(0A8h)             ; (RTX_MODE 8: FAR34's fl_d4s); by play it was typed before the restart
         push af
         or 3
@@ -262,7 +267,12 @@ r4e4:   ld a,MQ_STOP            ; (jy9) map 4's: the arcade's $01 as the texts' 
         ld a,FAR41_BANK         ; 56 went to the record's name entry or the front from here: round 5's end does now (its r4_end)
         jp far_go
 
-r4_set:                         ; (FAR30's mp_stm, page 0 on the renderer's RAM, map 4's sites written) map 4's page 0: the
+r4_set: ld a,(v9_map)           ; (nf2: map 3's, msx/v9k/v9map5.asm)
+        cp 3
+        ld hl,r4_set35
+        ld a,FAR41_BANK
+        jp z,fx_far
+                                ; (FAR30's mp_stm, page 0 on the renderer's RAM, map 4's sites written) map 4's page 0: the
         ld hl,0                 ; renderer's copied into segment R4_SEG, 2 KB a turn
         ld de,4000h
         ld b,8

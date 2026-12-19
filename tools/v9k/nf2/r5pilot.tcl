@@ -16,7 +16,7 @@
 #   ::r5_after the seconds after the course's end (default 2)
 #   ::r5_dt    seconds after he starts to die that a frame is taken at (OUT/sNNN.NNN.*, for tools/v9k/bn2/shot.py; default none)
 #   ::r5_lives his lives at the round's first tick (default {}: as they come; 1: the death is the game's end)
-#   ::r5_pics  ticks that a frame is taken at (default none)
+#   ::r5_pics  ticks that a frame is taken at (OUT/tNNNNN.*, with what tools/v9k/nf2/r5lay.py asks for; default none); "every N": every Nth
 #   ::r5_then  1: after the course's end the pilot lets the game go on and stops at the next round's first tick, or ::r5_after seconds on
 # Writes OUT/r5_log.txt (OUT: ::bn_o):
 #   "B ..."    the round's first tick: the time, the lives, the energy, the score, the weapon
@@ -52,6 +52,17 @@ set ::r5_keep $::r5_fill
 array unset ::r5_sd
 array unset ::r5_skip
 array set ::r5_v {tslot "" tt 0 punch 0 died "" back "" on 0 since 0 try 0 held "" hr -1}
+
+# what a frame's .v9state says for tools/v9k/nf2/r5lay.py: the camera, and from page 0's segment (9) the late flight's switch, the scene, the roof's
+proc r5_p0 {a} { debug read {Main RAM} [expr {9 * 16384 + $a}] }
+proc r5_shown {} {
+    format "n %d cam %d %d map %d win %d late %d scn %d cab %s | %s" $::r5_n [r5_wl cam_x] [r5_wl cam_y] [r5_b st_map] \
+        [expr {!$::r5_on || [r5_b flow] != 0 || [peek $::bl9(V9_HOLD)] != 0 || [r5_b r_state] == 6}] [expr {[r5_p0 $::R5_LATE] != 0}] [r5_p0 $::R5_SCN] \
+        [expr {[r5_p0 $::R5_AR] ? "1" : "-"}] [bn_state]
+}
+set ::R5_LATE 0x1B9F        ;# (msx/v9k/v9ram5.inc m5_late)
+set ::R5_AR 0x1B8A          ;# (msx/v9k/v9ram4.inc M4_AR)
+set ::R5_SCN 0x3947         ;# (FAR31's scn_cur)
 
 proc r5_state {} {
     upvar #0 ::r5_st s
@@ -253,7 +264,7 @@ proc r5l_die {t} {
     if {$s(st) == 6 && $v(died) eq ""} {
         set v(died) $::r5_n
         r5_put "Q $::r5_n dying $s(x) $s(y) lives [r5_b lives] t [format %.3f [machine_info time]]"
-        foreach d $::r5_dt { after time $d [list bn_shot [file join $::bn_o [format s%07.3f [expr {[machine_info time] + $d}]]] bn_state] }
+        foreach d $::r5_dt { after time $d [list bn_shot [file join $::bn_o [format s%07.3f [expr {[machine_info time] + $d}]]] r5_shown] }
     }
     if {$v(died) ne "" && $s(st) != 6} {
         if {$v(back) eq ""} { set v(back) $::r5_n; r5_put "Q $::r5_n back $s(x) $s(y) lives [r5_b lives] t [format %.3f [machine_info time]]" }
@@ -314,7 +325,7 @@ proc r5_tick {} {
     if {$k eq ""} { rg_press -; r5_put "Q $n the course's end"; set ::r5_end 1; r5_fin; return }
     rg_press $k
     set ::r5_moving [regexp {[LR]} $k]
-    if {$n in $::r5_pics} { bn_shot [file join $::bn_o [format s%07.3f [machine_info time]]] bn_state }
+    if {$n in $::r5_pics || ([lindex $::r5_pics 0] eq "every" && $n % [lindex $::r5_pics 1] == 0)} { bn_shot [file join $::bn_o [format t%05d $n]] r5_shown }
     r5_lineout $n $k
 }
 proc r5_lineout {n k} {
