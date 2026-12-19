@@ -141,6 +141,7 @@ cxd_go:
         ld hl,cam_blk
         or (hl)
         ld (cam_lk),a
+cxd_lk:                         ; (nf5: map 3's entry, its locks in cam_lk: msx/v9k/v9gate5.asm j5i_cd)
         ld a,(cam_rem)
         or a
         jr nz,cxd_step

@@ -35,11 +35,17 @@
         org FAR_AT
 j_sb_load17: jp x_sb_load       ; (x_w2pv19, every map's start) map 3: the slabs' pictures into page 3, none drawn
 j_sb_new17:  jp x_sb_new        ; (msx/far6.asm x_ty_queue: queue 3) a slab's record into a free block
+        if V9K                  ; (nf5) (bk_tick_d, map 3) nothing: j_sb_rul17's, in the arcade's turn
+j_sb_tick17: ret
+        ds 2, 0
+        else
 j_sb_tick17: jp x_sb_tick       ; (bk_tick_d, map 3) the slabs' ticks, then their job, if any
+        endif
 j_sb_step17: jp x_sb_step       ; (lv_step, ed_job SB_JOB) the job's next command
 j_o13_17:   jp x_o13           ; (F8b5; msx/far6.asm o13_tick) a clamp's tick, in its block
 j_sb_job17:  jp sb_job          ; (FIX32: msx/pvdp.asm pcl_sb, the V9938's new column built) a job's choice
 j_sb_st17:   jp sb_stale        ; (FIX42: msx/vscroll_far.asm cy_slab) IX -> a drawn entry, C = it: NZ when stale
+j_sb_rul17:  jp x_sb_tick       ; (nf5; msx/v9k/v9gate5.asm j5i_sp) the slabs' and the clamps' ticks
 
         include "slabpic.inc"
         include "clamppic.inc"  ; (F8b5) the clamps' pictures as pieces (tools/msxclamp.py)
@@ -342,6 +348,7 @@ sbn_out:
 ; --- each tick (bk_tick_d, map 3): each slab's tick in the working block (msx/ramx.asm h_step's way), its wanted
 ; picture, then a job when one moved and the VDP's job is free
 x_sb_tick:
+        if V9K == 0             ; (nf5: in this edition msx/v9k/v9gate5.asm j5i_cp, before the objects)
         ld a,(CL_P)             ; (F8b6) the clamps' push of the last tick ($FFB3C8, one byte) replaces this tick's x step
         or a                    ; (player_move_by; MAME's push run: x = his last x + the push, his walk's step lost) on
         jr z,sbt_p              ; the ground or in the air; used once
@@ -360,6 +367,7 @@ x_sb_tick:
         add hl,de
         ld (rx),hl
 sbt_p:
+        endif
         push ix
         push iy
         ld hl,SB_ON
@@ -414,8 +422,8 @@ sbt2:
         ld hl,en_step
         call fx_keep
 sbt2a:
-        ld a,(en_close)         ; (his punch's reach: the next tick's close_any)
-        ld hl,gr_close
+        ld a,(en_close)         ; (his punch's reach: en_update's start, after this, makes it this tick's: the next
+        ld hl,gr_close          ; tick's fist)
         or (hl)
         ld (hl),a
         pop af

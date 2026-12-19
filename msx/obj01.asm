@@ -393,7 +393,7 @@ o1_wall:                        ; (en_move, type $01; b4e, T1-07) HL = the new x
         ld a,(en_air)
         or a
         jr z,ow1
-        ld a,(en_vy+1)
+ow_v:   ld a,(en_vy+1)          ; (nf5: on map 3 a call of J5_OW)
         rla
         ret c
 ow1:
@@ -685,7 +685,7 @@ gnd_probe:                      ; HL = world x, DE = world y: A = 0 none, 1 soli
         push bc                 ; $181 and $281, F5's b4b)
         push de
         ld bc,-256
-        add hl,bc
+gpb_x:  add hl,bc               ; (nf5: on map 3 a call of J5_GP)
         jr nc,gpb_no            ; x < 256
         ld a,(st_cols)          ; (x within the map: its columns / 16 blocks of 256 px)
         rrca

@@ -299,6 +299,7 @@ ZJ_N:      equ RAMX_AT-3       ;   msx/far3.asm bp_screen's picture unpacked alr
 nd_entry:  equ FAR_AT          ; msx/far13.asm's (FAR13_BANK, F13a): the ending (round 10, mode 3 via msx/far9.asm)
 sb_load17: equ FAR_AT          ; msx/far17.asm's (FAR17_BANK, F8b: map 3): the slabs' pictures at the map's start, a
 sb_new17:  equ FAR_AT+3        ;   slab's record (msx/far6.asm x_ty_queue), their tick (msx/drumvdp.asm bk_tick_d), their
+sb_rul17:  equ FAR_AT+21       ; (nf5) the slabs' and the clamps' ticks in the arcade's turn (msx/v9k/v9gate5.asm j5i_sp)
 sb_tick17: equ FAR_AT+6        ;   job's step (msx/liftvdp.asm lv_step)
 sb_step17: equ FAR_AT+9
 o13_17:    equ FAR_AT+12       ;   (F8b5) the clamp pair's tick (msx/far6.asm tr_13's o13_tick)
@@ -425,6 +426,7 @@ r4_ramf:   equ FAR_AT+6        ; (jy5, V9K) FAR36's: map 4's places in the RAM c
 r4_rulf:   equ FAR_AT+12       ; (jy10, V9K) FAR36's: the rules' page made (msx/v9k/v9gate4.asm r4_rul, from msx/v9k/v9map4.asm r4_set)
 x7_m4f:    equ FAR_AT+9        ;   and its explosions' slot's tick (x7_m4, from msx/ram2.asm x4_ex7)
 gr_hit4:   equ FAR_AT+01FFDh   ; (jy5, V9K) FAR18's: map 4's grenades (msx/gren4.asm, from msx/thrower.asm grt_h)
+gr_hit5:   equ FAR_AT+01FFAh   ; (nf5, V9K) FAR18's: map 3's (msx/v9k/v9gate5.asm r5_tab puts it there)
 w3_4:      equ FAR_AT+01FFDh   ; (jy5, V9K) FAR40's: weapon 3's shot's tick (msx/solids.asm w3_tick, from msx/v9k/v9gate4.asm j4i_pk)
 r5_offf:   equ FAR_AT          ; (nf2, V9K) FAR43's (msx/v9k/v9gate5.asm, map 3, round 5): map 3's places in page 1's RAM copy out (none in: nothing),
 r5_onf:    equ FAR_AT+3        ;   in (both from msx/v9k/v9gate4.asm r45_on, at every round's set-up),
@@ -442,6 +444,8 @@ X4_END:    equ RAM2_AT+913h     ;   the room's end: bm_reqc, its first three byt
 X4_S3:     equ RAM3_AT+225h     ; msx/bike.asm exf_e
 X4_S4:     equ RAM3_AT+239h     ; msx/bike.asm x_ex_ai
 X4_S5:     equ RAM3_AT+6F7h     ; msx/thrower.asm grt_h
+X5_TW:     equ RAM3_AT+530h     ; (nf5: map 3's) msx/thrower.asm thw2
+X5_TE:     equ RAM3_AT+56Ch     ; msx/thrower.asm th_end
 X4_X1:     equ RAMX_AT+1Eh      ; msx/ramx.asm xl2_p
 X4_X2:     equ RAMX_AT+73h      ;   xl2_e
 X4_X3:     equ RAMX_AT+56h      ;   xl2e (jy10: past a free slot's turn)

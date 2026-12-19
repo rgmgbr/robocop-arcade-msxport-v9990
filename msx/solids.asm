@@ -70,7 +70,7 @@ sdh1:
         ret
 
 x_sd_tick:                      ; (frame.asm's cr_tick, maps 2-7) each tick, after the enemies (close_any):
-        if J4B == 0             ; (jy5: in FAR40 it has moved before the objects, msx/v9k/v9gate4.asm J4_PK)
+        if (J4B | J5B) == 0     ; (jy5: in FAR40 it has moved before the objects, msx/v9k/v9gate4.asm J4_PK; nf5: FAR44)
         call w3_tick            ; (F7c: weapon 3's shot)
         endif
         call df_fly             ; (b4h: a flying drum moves first, as task_18's solid_fly in the ticks after
@@ -83,6 +83,7 @@ x_sd_tick:                      ; (frame.asm's cr_tick, maps 2-7) each tick, aft
         ld a,FAR12_BANK
         call fx_far
         else
+        if J5B == 0             ; (nf5: map 3 has neither)
         ld a,(st_map)           ; (C1) maps 6-7 have no animated scenery (tools/levelprops.py ANIM_STAGES: maps 4 and
         cp 6                    ;   5 only, no solid of kind 3): x_an10's scan of their solids is skipped there (0.3 ms
         jr nc,sdt_na            ;   a tick on mapa 8's course, SPD1's; the same RAM, the same pictures)
@@ -94,6 +95,7 @@ sdt_na:
         jr nz,sdt_np
         ld a,prs10&255          ; (F7t2a: map 4's presses, msx/press.asm in FAR12 through FAR10's x_prs10; in the game
         call f10c               ; since F7t3k, drawn within the lift's 18 px lag on the five machines' frames)
+        endif
         endif
 sdt_np:
         ld a,dmk10&255          ; (F7c: a dropped pickup's marker, msx/far10.asm x_dmk10)
@@ -450,7 +452,7 @@ sdp_pts:
         jr sdp_out
 
 sd_bmreq:                       ; HL = x, DE = y: the crates' explosion asked of msx/boom.asm (msx/ram2.asm
-        if J4B                  ; bm_req's: the first of BM_Q0 and BM_Q1 free; none free, none)
+        if J4B | J5B            ; bm_req's: the first of BM_Q0 and BM_Q1 free; none free, none)
         jp ex_spawn             ; (jy5) map 4: its table (msx/ram2.asm x4_exs)
         endif
         push hl
@@ -496,6 +498,14 @@ sd_pick:                        ; IX -> a pickup (C its index): his body on it, 
         ld de,0
         ld a,8
         ld b,a
+        if J5B                  ; (nf5) the rifle's box is 24 x 8 ($1B336's sixth: MAME n5n takes it at 1834, 27 px off)
+        ld a,(ix+SO_TYPE)
+        cp 5
+        ld a,b
+        jr nz,spk_bx
+        ld b,24
+spk_bx:
+        endif
         call sd_box
         call box_hit
         pop bc
@@ -1366,12 +1376,47 @@ swj1:
         add hl,de
         ex de,hl
         pop hl
+        if J5B                  ; (nf5) any cell of the map that is not 0 too, a flight's as well ($18BB2 asks for the byte alone)
+        push hl
+        push de
+        dec h                   ; BC = its column x 2, A its row
+        ld a,l
+        and 0F0h
+        ld l,a
+        srl h
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        ld b,h
+        ld c,l
+        dec d
+        ld a,e
+        srl d
+        rra
+        srl d
+        rra
+        srl d
+        rra
+        srl d
+        rra
+        call map_word           ; (its bits 9-15 the cell's 0-5 and 7, bit 8 the tile's)
+        ld a,d
+        and 0FEh
+        pop de
+        pop hl
+        jr nz,swj2
+        endif
         call sd_in
         ret nz
+swj2:
         ld hl,(cr_prx)
         ld (rx),hl
-        xor a
+        xor a                   ; (Z)
+        if J5B == 0             ; (nf5: $18BD0 writes the whole part alone: the next knock starts from the fraction)
         ld (rx_f),a
+        endif
         ret
 
 x_sd_w2new:                     ; (shot_new, weapon 2: wp_cur 2) its shot (MAP2_TRUTH.md 4.9, 2.11): weapon 0's
@@ -1398,6 +1443,20 @@ w2n_on:
         ld (w2_on),a
         call w2_bit
         ld (hl),0
+        if J5B                  ; (nf5) map 3's, three groups (J5_HIT)
+        ld de,J5_HIT-sh_hit
+        add hl,de
+        xor a
+        ld (hl),a
+        inc hl
+        inc hl
+        inc hl
+        ld (hl),a
+        inc hl
+        inc hl
+        inc hl
+        ld (hl),a
+        endif
         if J4B                  ; (jy5) map 4: the crowd slots' marks of this shot too (msx/ram.inc J4_HIT)
         ld de,J4_HIT-sh_hit
         add hl,de
@@ -1436,10 +1495,39 @@ w3_new:                         ; (F7c; shot_new, wp_cur 3: player_attack's $185
         cp b
         ret z
         ld a,(ix+0)
+        if J5B                  ; (nf5) weapon 3's own muzzle: $186B2 takes the second half of $186F4 (MAME n5n, n5w: 24 px ahead
+        ld l,a                  ; of weapon 0's, so that the ball is out of reach two ticks sooner and the next press fires)
+        ld h,0
+        add hl,hl
+        ld de,w3_mz
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push de
+        ld a,e
+        ld l,(ix+2)
+        ld h,(ix+3)
+        call add_signed
+        ld (ix+2),l
+        ld (ix+3),h
+        pop af                  ; (its y's)
+        ld l,(ix+5)
+        ld h,(ix+6)
+        call add_signed
+        ld (ix+5),l
+        ld (ix+6),h
+        ld a,(ix+0)
+        endif
         add a,a
         add a,48
         ld (ix+0),a
+        if J5B
+        jp w2n_on
+w3_mz:  db 0,-24, 8,-8, 24,1, 0,0, 0,0, 0,0, -24,1, -12,-10     ; by aim: past weapon 0's (msx/shots.asm muzzle)
+        else
         jr w2n_on
+        endif
 
 ; --- (F7c) weapon 3's shot each tick (shot_w3 $114E2, state 0; x_sd_tick's start: after the enemies' hits, as
 ; shots_move comes after them): its age + 1 (+$C), x and y + its speed (shot_move: weapon 1's, by its direction),
@@ -1453,7 +1541,7 @@ w3_tick:
 w3t1:
         ld a,(ix+0)
         cp 0FFh
-        if J4B
+        if J4B | J5B
         jp z,w3t9
         cp 48
         jp c,w3t9
@@ -1489,7 +1577,7 @@ w3t1:
         ld bc,4
         add hl,bc
         call add_88             ; y
-        if J4B                  ; (jy5) map 4: shot_w3's own range ($11530, shot_offscreen $11376 with 288): (the camera, the
+        if J4B | J5B            ; (jy5) map 4: shot_w3's own range ($11530, shot_offscreen $11376 with 288): (the camera, the
         ld l,(ix+2)             ; camera + 288] on both axes
         ld h,(ix+3)
         ld de,(cam_x)
@@ -1533,7 +1621,7 @@ w3t1:
         call w3_box
         jr w3t8
         endif
-        if J4B
+        if J4B | J5B
 w3_rng:                         ; C when HL + DE is 0 to 287 (unsigned)
         add hl,de
         ld de,288
@@ -1550,7 +1638,7 @@ w3t8:
 w3t9:
         ld de,SHOT_LEN
         add ix,de
-        if J4B
+        if J4B | J5B
         dec b
         jp nz,w3t1
         else

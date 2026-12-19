@@ -7,3 +7,5 @@
         error "msx/far44.asm: J5B is not 1 (tools/mkrom.py)"
         endif
 j5_e44:                         ; its end (a copy of it into a rules' page, as msx/v9k/v9rul4.inc, may take up to here)
+        ds FAR_AT+01FFDh-$, 0
+j_w3_4:      jp w3_tick         ; (nf5; msx/v9k/v9gate5.asm j5i_pk) weapon 3's shot, before the objects' ticks: at FAR40's place

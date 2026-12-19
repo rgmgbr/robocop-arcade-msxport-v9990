@@ -1357,14 +1357,26 @@ J4_END:    equ G4_TL+2
 ; (msx/far17.asm SB_SAV), so map 4's places from C040h on are not free there. Its crowd slots are map 2's and map 4's: XS_B2 and PS_X
 ; (C760h-C8DFh), XS_BB; CB44h-CBCFh (140 bytes) is free on maps 3 and 4. Zeroed at every set-up (msx/far7.asm sih5)
 EX5:       equ MAPRAM+089h     ; C089h-C0C8h: the explosions $0E, EX4's form (EX4_N x EX4_L)
-J5_HIT:    equ EX5+EX4_N*EX4_L ; C0C9h: 2 x NSHOTS, J4_HIT's
-J5_GX:     equ J5_HIT+2*NSHOTS ; C0CFh: 3, J4_GX's
-G5_X:      equ J5_GX+3         ; C0D2h: word, the gate's, as G4_X,
-G5_WAS:    equ G5_X+2          ;   G4_WAS
-G5_TL:     equ G5_X+3          ;   and G4_TL (2)
-J5_END:    equ G5_TL+2         ; C0D7h (9 bytes more to ST3)
+J5_HIT:    equ EX5+EX4_N*EX4_L ; C0C9h: 3 x NSHOTS, J4_HIT's and a third group (slots 24 and 25)
+J5_GX:     equ J5_HIT+3*NSHOTS ; C0D2h: 3, J4_GX's
+W5_N:      equ J5_GX+3         ; C0D5h: (nf5) the records that have come and wait to be made (msx/v9k/v9gate5.asm): how many,
+W5_B:      equ W5_N+1          ; C0D6h:   the ticks in which one has waited (0-255, the checks')
+W5_SD:     equ W5_B+1          ; C0D7h:   the solids' next in the arcade's list (msx/v9k/v9gate5.asm s5_sol),
+W5_SG:     equ W5_SD+1         ; C0D8h:   the solid looked at in this tick: far out of the view it is gone
+J5_END:    equ W5_SG+1         ; C0D9h (7 bytes more to ST3)
         if (EX5 < MAPRAM+060h+SL_LEN) | (J5_END > MAPRAM+0E0h)
         error "msx/ram.inc: map 3's own bytes meet the slabs' copy or ST3"
+        endif
+; (nf5) Map 3 plays the arcade's whole crowd: its records are made by its own spawner in the first free place (the slot 1, then the
+; crowd slots 8-25; the slot 0 is the taker's alone), in the arcade's order; those that find none wait in W5_L. No queue of the
+; fixed code's is used there (sp_q stays 0). Most alive at once in the arcade 17, 19 with the dying: 19 places
+XS_N5:     equ 3               ; its third run of crowd slots (after XS_B2's 9 and XS_BB's 6): slots 23-25,
+XS_B5:     equ 0CB44h          ;   CB44h-CBBEh (free on maps 3 and 4: tools/ramlint.py --free)
+XS_N5T:    equ XS_N2T+XS_N5    ; 18
+W5_L:      equ sp_qc           ; the records that wait, W5_M at most, in the arcade's order (the queues' cameras, unused there)
+W5_M:      equ 24
+        if (XS_B5+XS_N5*SL_LEN > 0CBD0h) | (W5_L+W5_M > n_eb)
+        error "msx/ram.inc: map 3's third run of crowd slots or its list out of its room"
         endif
         if J4_END > MAPRAM+0E0h
         error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
