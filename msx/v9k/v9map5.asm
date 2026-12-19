@@ -8,7 +8,7 @@
 ; - r4_in: round 4's end (msx/v9k/v9map4.asm r4_end: its clear's text and its 30,000 points given). The V9990 set up as at
 ;   the front's end (FAR30's vb_init), map 3's set, the loader's work left to the text's frames, then the round's text,
 ;   "Narcotics factory is discovered. Uphold the law.", and the restart into round 5 (st_carry: the score, the lives, the
-;   round; the energy and its maximum, the weapon and its shots as the arcade keeps them: none but the energy's).
+;   round, the energy and its maximum go over; the weapon starts as 0 with 80 shots, the arcade's $3A74).
 ;   MAME (build/archive/jy1/arcade.md 10.3): $01 at 9402, the black from 9403, the text's first character at 9416, READY? at
 ;   9495, black at 9568, the music at 9578, the window's first rows at 9580.
 ; - r4_d4i: the same text in a D4 build's start by the 5 key, after the round's set-up (msx/rtext.asm x_rt_intro).
