@@ -1219,10 +1219,8 @@ m4hc2:  dec c
         ret nz
         djnz m4_hcm
         ret
-m4_hqi: ldi                     ; HL = 8 rows of 4 bytes, DE = a quarter of CELLBUF (its place) (BC spent)
-        ldi
-        ldi
-        ldi
+m4_hqi: ld bc,4                 ; HL = 8 rows of 4 bytes, DE = a quarter of CELLBUF (its place) (BC spent)
+        ldir                    ; (jy9: 3 bytes less than four ldi: the keys grew by RoboCop's crouched legs in a claw)
         ld a,e
         add a,4
         ld e,a

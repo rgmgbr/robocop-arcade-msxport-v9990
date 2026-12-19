@@ -2166,13 +2166,20 @@ m7_hld: call X31_orb_hurt
         cp 3
         jr c,m7h1
         xor a
-m7h1:   add a,a
+m7h1:   ld c,a                  ; (jy9) caught crouching (player_frames_st3: $FFB244 4): his legs $1D, the torso 11 lines lower
+        ld a,(r_dir)
+        cp 4
+        ld a,c
+        jr nz,m7h2
+        add a,6
+        jr m7h3
+m7h2:   add a,a
         ld c,a
         ld a,(r_walk)
         and 2
         rrca
         or c
-        ld c,a
+m7h3:   ld c,a
         ld b,0
         ld hl,M4_HELD
         add hl,bc
@@ -2568,9 +2575,15 @@ m7_clw: push de
         add hl,de
         ex de,hl
         pop hl
-        call M4_OBJ
+        call m7_grc
 m7cw9:  pop de
         ret
+m7_grc: call m7_flg             ; (jy9) its arm's or a claw's object: in green too in a hit's second tick (GFL 1), as the arcade's $23 and
+        jp nz,M4_OBJ            ; $24, which take their vehicle's flash a tick after it
+        ld a,(ix+GFL)
+        dec a
+        jp nz,M4_OBJ
+        jp M4_OBJG
 m7_clf: ld l,(iy+CDX)           ; claw IY (E the facing, D which): BC = its object: M4_CLAWF where m4_clawf holds its place from the
         ld h,(iy+CDX+1)         ; arm's x (one column of sprites), else M4_CLAW; plus 2 x the facing + which
         ld bc,48
@@ -2638,7 +2651,7 @@ m7am1:  ld l,(ix+GX)
         add hl,de
         ld e,(ix+AY)
         ld d,(ix+AY+1)
-        jp M4_OBJ
+        jp m7_grc
 
 ; --- the list is whole: the covering cells that something behind the still vehicle touches; behind layer A what stands there; the
 ; commands left

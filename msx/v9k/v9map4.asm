@@ -247,7 +247,9 @@ r4_end:                         ; (FAR34's fl_go: the clear's text over, the dis
         jr z,r4e4
         ld hl,X34_fl_award      ; map 2's points; back: the bonus round
         jp r4_f34
-r4e4:   ld a,3                  ; map 4's: 30,000 (msx/far2.asm award_tab; fl_award gives st_map x 10,000)
+r4e4:   ld a,MQ_STOP            ; (jy9) map 4's: the arcade's $01 as the texts' black begins (as msx/far9.asm bn_next)
+        ld (mus_q),a
+        ld a,3                  ; 30,000 (msx/far2.asm award_tab; fl_award gives st_map x 10,000)
         ld (st_map),a
         ld hl,X34_fl_award
         call r4_f34
