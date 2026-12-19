@@ -1551,10 +1551,9 @@ cre1:
         ld a,FAR34_BANK         ; (msx/v9k/v9text.asm sc_hud: clr_ev 4)
         ld hl,FAR_AT+24
         call fx_far
-        jp T5_15
-        else
-        ret
+        call T5_15
         endif
+        ret
 
 
 ; --- its picture: the one wanted now (the cab's x, its flash, the ball's x and line, the operator's pose) against the
