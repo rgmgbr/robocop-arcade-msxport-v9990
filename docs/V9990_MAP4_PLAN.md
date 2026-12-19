@@ -9,12 +9,12 @@ front). The next round is planned only once the user closes this one.
 
 Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k.
 
-**State** (2026-12-18, 23:55): the whole round is drawn and plays by the arcade's rules, from the bonus round's last text to the
+**State** (2026-12-19, 00:10): the whole round is drawn and plays by the arcade's rules, from the bonus round's last text to the
 arrest, its texts and the front. The steps jy1 to jy10 and JYSTAND (RoboCop on his feet as the window opens after a death, on every
 map: the user's order) are merged. The checks by eyes that did not build it are done: jy8 the street, the machines, the deaths and
-the screens (nine faults mended), jy9 the fight, the end and the sound (twelve). Test ROM 55 is being built and played. Section 3 is the
-design, made from jy1's and jy2's reports and from measures of the main thread's own (tools/v9k/jy_design: arena.py, over.py,
-split.py, on the captures of W/jy1_runs). Section 4 has the steps.
+the screens (nine faults mended), jy9 the fight, the end and the sound (twelve). Test ROM 55 is built, played (JYT55) and sent to the
+user: the map waits for their test. Section 3 is the design, made from jy1's and jy2's reports and from measures of the main thread's
+own (tools/v9k/jy_design: arena.py, over.py, split.py, on the captures of W/jy1_runs). Section 4 has the steps.
 
 ## 1. What is known
 
@@ -183,7 +183,7 @@ rules.md (iCloud build/archive/jy1) lists what our rules cut. What changes for m
 | **jy9** | The checks of section 2 in the fight, the end and the sound; the real machine's rules, by reading | jy7 | done |
 | **jy8** | The checks of section 2 in the street, the machines, the deaths there and the screens | jy10 | done |
 | **jystand** | After a death the window opens on him standing, on rounds 1 and 2 too (the user, 2026-12-18) | - | done |
-| **jyt55** | Test ROM 55 with its cheat twins: the fresh clone, the whole game by keys, the idle path, the notes | all | the main thread |
+| **jyt55** | Test ROM 55 with its cheat twins: the fresh clone, the whole game by keys, the idle path, the notes | all | done: the user's test |
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
 

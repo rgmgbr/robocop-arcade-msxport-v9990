@@ -43,8 +43,8 @@ NEW = [
     "after round 4 this test ROM ends the game: the name entry when the score makes the table, BEST PLAYERS and the title. "
     "The arcade's next round (the fifth) is not in it yet;",
     "to go straight to round 4 (this test ROM only), hold the 4 key down from START until \"Gangsters\" appears. That takes "
-    "about 13 seconds, because the story plays first and fire does not skip it. The 2 key still starts at round 2 and the 3 "
-    "key at the bonus round;",
+    "about 17 seconds: the story and round 1's text come first, and fire does not skip them. The 2 key still starts at round 2 "
+    "and the 3 key at the bonus round;",
     "in every round, after RoboCop loses a life the window now opens on him standing, as in the arcade. Until now it opened on him "
     "still kneeling, or, every other time, without him until the play started;",
     "with an OPL4, the last note of GAME OVER's tune no longer rings on for 2.5 seconds;",
@@ -88,7 +88,8 @@ KNOWN4 = [
     "TIME stays yellow in its last 30 seconds, as in this port's other rounds; in the arcade it turns red;",
     "after a hit RoboCop is green as long as in the arcade here; in rounds 1 and 2 he still is for twice as long (0.27 "
     "second for the arcade's 0.13);",
-    "without an OPL4 the effects and the voices share one channel, so one may cut another short, as in every round."]
+    "without an OPL4 the effects and the voices share one channel, so one may cut another short, as in every round;",
+    "not a fault: standing still at the round's start costs RoboCop a life in about 9 seconds, in the arcade too."]
 
 WATCH4 = ("**Round 4, the junk yard:** whether the scenery is whole and steady while the screen scrolls, up the lift too, with "
           "no block that looks wrong or repeated; whether the presses, the lift, the magnets and the two vehicles are whole, with "
@@ -112,12 +113,13 @@ START_NOTES = [
     "round 2: hold the 2 key down from START until round 2's text (\"Disturbance in old town.\") appears;",
     "round 3, the bonus round: hold the 3 key down from START until its text (\"Shooting practice,\") appears;",
     "round 4, the junk yard: hold the 4 key down from START until its text (\"Gangsters\") appears;",
-    "the story plays first (about 13 seconds, and fire does not skip it): keep the key down all through it. Let go early, "
-    "the game starts at round 1."]
+    "the story and round 1's text (\"Riot on the downtown main street!\") come first, and fire does not skip them: keep the "
+    "key down all through them, 13 to 17 seconds. Let go early, the game starts at round 1."]
 START5 = ("**To start at a later round** (this test ROM only), hold a key of the keyboard's top row down from START until the "
           "round's text appears, then let it go: 2 for round 2 (\"Disturbance in old town.\"), 3 for the bonus round "
-          "(\"Shooting practice,\"), 4 for round 4 (\"Gangsters\"). The story plays first (about 13 seconds, and fire does not "
-          "skip it), so keep the key down all through it. Without a key, or with one let go early, the game starts at round 1. "
+          "(\"Shooting practice,\"), 4 for round 4 (\"Gangsters\"). The story and round 1's text (\"Riot on the downtown main "
+          "street!\") come first, and fire does not skip them, so keep the key down all through them, 13 to 17 seconds. Without a "
+          "key, or with one let go early, the game starts at round 1. "
           "All three are also reached by play; please play it that way at least once.")
 INTRO_T = ("Test ROM 55 (on the turbo R's screen: \"ROBOCOP V9K TEST55 OPL4 MONITOR\"): rounds 1 and 2, the shooting bonus round "
            "(round 3) and round 4, the junk yard, complete, the front (the title, the attract, the start, GAME OVER and the "

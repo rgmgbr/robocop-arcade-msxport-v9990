@@ -11197,3 +11197,35 @@ j8over.py (what a full line leaves out, where, how long), j8sol.py (the still th
 - where nobody is shot, five to nine men who wait for room are left behind when RoboCop takes the lift; the crowd is at times a little thinner than the arcade's (the user's rule);
 - 17 to 24 pictures a second on the lift and in the arena with the whole crowd alive, the rules at their own pace;
 - TIME is not red under 0:30, as on this edition's other maps.
+
+## JYT55 (2026-12-19): test ROM 55, round 4, the junk yard, and its play check; test ROM 55
+
+Test ROM 55 and its two cheat twins (F5; F5 with invulnerability), built from main's b946dd51 in a fresh clone (W/m2t48): the steps JY1 to JY10 and JYSTAND. The report,
+the checksums and the picture sheets: build/archive/jyt55/.
+
+- **tools/v9k/jyt55/mknotes55.py:** the notes: what is new, the cheat ROMs, round 4's known differences (from the steps' reports), what testers with real machines should
+  watch; the closed rounds' lists word for word from test ROM 54's.
+- **tools/v9k/jyt55/chain55.tcl:** rounds 2, 3 and 4 in one run by real keys: bnt54's clear54.tcl (round 2 to its real end, no F5), its bot in the bonus round, then step JY5's
+  pilot (r4crowd.tcl, course clear) through round 4, its fight, the arrest, the texts, the name entry and the front.
+
+**Verified (V):**
+- **V [JYT55] the build:** the fresh clone and main give the same plain ROM; `make test` in the fresh clone 362 OK (8 skipped); the lints clean; rounds 1 and 2 run test ROM
+  54's code but for his pose after a death (tests/data/jy5_r12code.json); GAME OVER's tune ends its last note (step JY9's data).
+- **V [JYT55] the runs,** on the bytes as sent, each on a fresh machine with random power-on RAM, every picture sheet looked at:
+
+| Run | Machine | Result |
+|---|---|---|
+| Rounds 2, 3 and 4 from the 2 key, no F5 | FS-A1GT, OPL4 | each round to its real end; 38 targets, 100 %; round 4 in 2,733 ticks; 113,200 points, the name entry (RD 04, 05:22), the attract, the title |
+| The same | FS-A1ST, OPL4 | round 4 in 2,822 ticks; 112,300 points (RD 04, 05:26), the front |
+| The 3 key, the bot, then round 4 | FS-A1GT, OPL4 | 40 of 40; round 4 whole; 72,200 points, the front |
+| The F5 ROM: F5 at 45, 95, 125 and 160 s | FS-A1GT, OPL4 | rounds 1, 2, 3 and 4, the name entry, the front |
+| The invulnerable F5 ROM, the 4 key, the left vehicle first | FS-A1ST, no OPL4 | round 4 to its end, 40 of 40 energy and three lives all the way |
+| No key for 160 s; no key in round 4 | FS-A1ST, no OPL4 | the attract goes round; three lives lost, GAME OVER, the front, to 240 s |
+| The reset button amid round 4 | FS-A1GT, OPL4 | the attract, and a new game plays round 1 |
+| His deaths on round 4: eight on the street, one held by a claw, two in the fight | FS-A1ST with and without an OPL4, FS-A1GT | eleven windows (j8win.py, jywin.py): every frame the play's, black or the new life's; he stands |
+| His deaths on rounds 1 and 2: seven and eight | FS-A1GT, OPL4 | fifteen windows (stand12.py): every frame right; he stands |
+
+- **V [JYT55] with no key at round 4's start he dies as soon as in the arcade:** MAME's losses (`make walk`, pilot map 4, walk idle, only the clock poked) come at ticks 96, 124, 146, 149, 152, 155,
+  175, 190 and 223, the port's at 96, 124, 146, 149, 152, 155, 174, 190 and 224, each as large.
+
+**Left:** the user's test. No real V9990 has run round 4.
