@@ -2,9 +2,10 @@
 in other files is still so there, and tools/v9k/jy6/jy6chk.py (a run's pictures against the rules' bytes and jy3's model)
 notices a wrong picture.
 
-- the sources: the magnets' slots (msx/magnet.asm), the bytes it patches in map 1's drawer of his shots (msx/v9k/v9r.asm osh1),
-  its lasting RAM out of the shutters' rooms, in the objects' marks that map 4 does not make;
-- with a build tree (BUILD, else build/): the gantries' places are the grid that m6_cov counts on; the names that m6_gone
+- the sources: the magnets' slots (msx/magnet.asm), the bytes it patches in map 1's drawer of his shots (msx/v9k/v9r.asm osh1)
+  and in the records' loop (pr_1), its lasting RAM out of the shutters' rooms, in the objects' marks that map 4 does not make;
+- with a build tree (BUILD, else build/): the gantries' places are the grid that m6_cov counts on, each of their cells a
+  record of one piece at its place; no piece of map 4 uses the bit of its word that h6_pr takes; the names that m6_gone
   writes for a destroyed press are the front's without it, at every place of the ring;
 - the checker: a picture made by the model passes; a machine left out, one a pixel off, one at the wrong depth, a covering cell
   missing, a wrong cell and a line count off by one are each reported.
@@ -58,12 +59,23 @@ class Sources(unittest.TestCase):
         self.assertEqual(code, ["osh1: push bc", "ld a,(ix+0)", "cp 0FFh", "jr z,osh2"])    # 1, 3, 2 and 2 bytes: osh1+5 is the 0FFh
         self.assertRegex(MACH, r"dw X31_osh1\+5, 2 .*\n\s+db 48, 030h")                      # cp 48; jr nc
 
+    def test_the_bytes_patched_in_the_records_loop(self):
+        src = (ROOT / "msx/v9k/v9r.asm").read_text()
+        code = [re.sub(r"\s+", " ", ln.split(";")[0]).strip() for ln in src[src.index("\npr_1:") + 1:].split("\n")[:4]]
+        self.assertEqual(code, ["pr_1: push bc", "ld e,(hl)", "inc hl", "ld d,(hl)"])        # a byte each: the jump's three
+        self.assertRegex(MACH, r"dw X31_pr_1, 3\n\s+jp h6_pr")
+        self.assertRegex(MACH, r"h6p9:\s+push bc .*\n\s+ld e,\(hl\)\n\s+inc hl\n\s+jp X31_pr_1\+3")
+        for p in (ROOT / "msx/v9k").glob("*.asm"):                                           # nobody else jumps into it
+            if p.name not in ("v9r.asm", "v9mach4.asm"):
+                self.assertNotRegex(p.read_text(), r"X31_pr_1\b", p.name)
+
     def test_the_lasting_ram(self):
         e = equates("msx/v9k/v9ram.inc", "msx/v9k/v9ovf.inc", "msx/v9k/v9ram4.inc")
         e.setdefault("EB_N", 20)
         for m in re.finditer(r"^(M6_NBN?|m6_\w+):\s+equ\s+([^;\n]+)", MACH, re.M):
             e[m[1]] = value(m[2].strip(), e)
-        last = {"M6_NB": e["M6_NBN"], "m6_fb": 2 * e["EB_N"], "m6_v": 11}
+        last = {"M6_NB": e["M6_NBN"], "m6_fb": 2 * e["EB_N"], "m6_v": 8}
+        self.assertEqual(max(v for k, v in e.items() if k.startswith("m6_") and k != "m6_mk"), e["m6_v"] + 7)
         for n, size in last.items():
             a, b = e[n], e[n] + size
             self.assertTrue(e["OBJB"] <= a and b <= e["OBJI"] + 2 * e["OB_MAX"], n)
@@ -102,6 +114,17 @@ class Data(unittest.TestCase):
             want += [(x0 + 64 * j, c["M6_GY"] + 16 * r, c["M6_GN"] * k + 5 + 2 * (r - 1) + j) for r in range(1, 7) for j in (0, 1)]
             self.assertEqual((int(t[1]), got), (c["M6_GN"], want))
         self.assertEqual(o["M4_VCOV"] - o["M4_GCOV"], 2 * c["M6_GN"])
+
+    def test_the_words_of_the_records(self):
+        d = self.d
+        for r in range(d.e["V9_NREC"]):
+            b, a = struct.unpack_from("<BH", d.h, d.e["V9_INDEX_B"] * 8192 + 3 * r)
+            at = b * 8192 + a - 0x8000
+            for i in range(d.h[at]):
+                self.assertLess(struct.unpack_from("<H", d.h, at + 1 + 4 * i)[0], 0x8000, (r, i))
+        for i in range(2 * self.c["M6_GN"]):
+            rec = d.rec(d.number(d.o["M4_GCOV"] + i))
+            self.assertEqual([p[1:] for p in rec], [(0, False, 0, 0)], i)
 
     def gone(self, k):
         """m6_gone's way: {world column: its names for the rows 16 on} from m4_nop's tiles and the front's tiles."""
