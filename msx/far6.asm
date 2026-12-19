@@ -719,8 +719,10 @@ tht0:
         ld a,(r_state)
         cp 4
         ret z
+        if J5B == 0             ; (nf5: obj_step5 $562C asks for his state 4 alone: whoever touches him as he dies dies too, MAME n5d1 136)
         cp 6
         ret z
+        endif
         ld hl,(en_bounce)
         ld a,h
         or l
@@ -2239,7 +2241,7 @@ tr_12s:                         ; (F8b) map 3's slabs: tr_12's numbers, queue 3 
 ; explosion and gone, 600 points; its boxes by frame ($D334 and $CCD0 for $13, the same: frame 1 four along the arm,
 ; frame 2 (0, -40, 4, 40)). Its tick in FAR17 (msx/far17.asm x_o13: the grip, his state 3, the push).
 tr_13:
-        db 3, TF_ARMOUR
+        db 3, TF_ARMOUR|TF_CLASS*J5B    ; (nf5: its class by its frame, msx/far17.asm x_o13)
         dw o13_tick, 0
         dw tb_13, 0
         db 2                    ; frames

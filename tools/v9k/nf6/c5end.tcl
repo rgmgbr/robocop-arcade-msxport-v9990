@@ -5,7 +5,8 @@
 #                                   once the one before has ended. In COND: $ph the boss's phase, $pt its ticks, $on the cab (1 alive, 2 dying, 3
 #                                   gone), $age, $dt its ticks alive and dying, $flow, $st his state
 # Adds to OUT/r5_log.txt: "Z TIME VBL what ...": sfx CODE (every request), mus VALUE (the tunes'), flow, disp (the V9990's display on or off),
-# keys N (the notes that sound then: the OPL4's FM and wave keys, the PSG's and the SCC's volumes), burst NAME
+# keys N (the notes that sound then: the OPL4's FM and wave keys, the PSG's volumes), burst NAME; from the cab's death on "still" when the
+# last of those notes ends and "sound" when one begins after that
 if {![info exists ::c5_bursts]} { set ::c5_bursts {} }
 set ::c5e_on 1
 set ::c5e_was {}
@@ -34,6 +35,10 @@ proc c5e_poll {} {
             lassign $::c5_bursts name cond n
             if $cond { c5e_put "burst $name $n"; jb_now $name $n; set ::c5_bursts [lrange $::c5_bursts 3 end] }
         }
+        if {$on >= 2 || $flow} {
+            set q [expr {[c5e_total] > 0}]
+            if {$q != $::c5e_snd} { set ::c5e_snd $q; c5e_put "[expr {$q ? {sound} : {still}}] [c5e_keys]" }
+        }
         if {$ph >= 2} {
             set now [list flow $flow disp [expr {[debug read {Sunrise GFX9000 regs} 8] >> 7}]]
             if {$now ne $::c5e_was} { set ::c5e_was $now; c5e_put "$now keys [c5e_keys]" }
@@ -41,7 +46,12 @@ proc c5e_poll {} {
     }
     after time 0.00833 c5e_poll
 }
-set ::c5_ring {}
+set ::c5e_snd 1
+proc c5e_total {} {                             ;# the notes and the volumes that sound now (0: silence)
+    set n 0
+    foreach {k v} [c5e_keys] { foreach x [split $v /] { incr n $x } }
+    return $n
+}
 proc c5e_sfx {} { if {[r5_b ED_PH] >= 2 || [r5_b flow]} { c5e_put "sfx [format %02X [reg a]]" } }
 debug set_bp $::rg_label(sfx) {} c5e_sfx
 debug set_watchpoint write_mem $::rg_label(mus_q) {} { if {[r5_b ED_PH] >= 2 || [r5_b flow]} { c5e_put "mus [format %02X $::wp_last_value] keys [c5e_keys]" } }

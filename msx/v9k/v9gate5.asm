@@ -1411,6 +1411,15 @@ j5i_lo: ld a,(t_run)            ; (rl_i) A not 0, no loss: the clock stands, or 
         ret nz
         ld a,(r_invul)
         ret
+j5i_kh: ld a,(r_state)          ; (robo_hit, every tick) from his state 2 on the byte of his ground ($FFB255) is the state's own: 9, the
+        cp 2                    ; knock's speed ($17F06), the struggle's ticks, 0 a new life's. Kept, a stair's cell he jumped from ($89:
+        jr c,j5kh1              ; no fall there, $188BA) held him in the air after a knock, for good (nf4's clear course, tick 1021)
+        ld a,9
+        ld (r_gnd),a
+j5kh1:  ld a,(CL_G)             ; held by the clamps he is not knocked: the knock waits for his release ($18184: the grip first)
+        or a
+        ret nz
+        jp kb_hit
 j5i_gs: push af                 ; (gr_spawn) the thrower goes on as if it had left his hand (C), without a sound
         ld a,(t_run)
         or a
@@ -1686,6 +1695,7 @@ J5_SG:     equ J6_AT+j5i_sg-j6_img
 J5_FG:     equ J6_AT+j5i_fg-j6_img
 J5_LO:     equ J6_AT+j5i_lo-j6_img
 J5_GS:     equ J6_AT+j5i_gs-j6_img
+J5_KH:     equ J6_AT+j5i_kh-j6_img
 J5_WS:     equ J6_AT+j5i_ws-j6_img
 J5_OW:     equ J6_AT+j5i_ow-j6_img
 J5_CP:     equ J6_AT+j5i_cp-j6_img
@@ -1834,6 +1844,14 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw ED_PH
         db 0CDh
         dw J5_FG
+        dw eht_6                ; (nf5) whoever touches him as he dies dies too (msx/enemies.asm eh_touch: no test of his state 6)
+        db 0FEh, 006h, 0C8h
+        db 0FEh, 006h, 000h
+        dw robo_hit             ;   the grip comes before a knock ($18184)
+        db 021h
+        dw kb_hit
+        db 021h
+        dw J5_KH
         dw rl_i                 ;   no loss of his,
         db 03Ah
         dw r_invul

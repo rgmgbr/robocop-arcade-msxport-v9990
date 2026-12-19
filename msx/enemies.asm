@@ -684,7 +684,7 @@ eh_touch:                       ; 3. its touch (obj_step5): not during the gun's
         ld a,(r_state)
         cp 4
         ret z
-        cp 6
+eht_6:  cp 6                    ; (nf5: on map 3 no test of it: msx/v9k/v9gate5.asm j5_hook)
         ret z
         ld hl,(en_bounce)
         ld a,h
