@@ -4,7 +4,8 @@
 ; The turbo R's mapper in map 4's round (512 KB or 256 KB, the DRAM mode's: segments 0-15 at least; 0, 4 and 8 the
 ; game's): page 0 shows segment 9, map 4's own copy of the renderer (msx/v9k/v9r4.asm), from the round's set-up to
 ; its last picture; the sprites' own cells lie in 1, 2, 3, 5, 6 (127 a segment, from 0080h, 128 bytes each), the layers'
-; patterns in 7, 10 (the front's) and 11 (the back's), from 0080h, the arena's in 12-14; 15 is free. Another segment is reached
+; patterns in 7, 10 (the front's) and 11 (the back's), from 0080h, the arena's in 12-14; 15 is page 0 while a tick runs, the rules'
+; page (msx/v9k/v9rul4.inc). What a segment has past its data is free. Another segment is reached
 ; through page 1: interrupts off, OUT (0FDh), the segment, the copy, OUT (0FDh), 4 (R4_P1, the fixed code's RAM copy: its
 ; routines, map8 and fx_far among them, are away meanwhile). In play the interrupts stay off for at most 32 bytes' copy:
 ; the palette's bands need their line interrupts on time.
@@ -22,7 +23,7 @@ R4_BSEG:   equ 11               ; the back's (V4_BAC0_N)
 R4_ASEG0:  equ 12               ; the arena's, unpacked by the loader after the rest: layer A's patterns in two halves
 R4_ASEG1:  equ 13               ;   (V4_ARA_N bytes each),
 R4_ASEG2:  equ 14               ;   layer B's (V4_ARB_N)
-R4_FREE:   equ 15               ; free (step jy7), as each segment's bytes past its data
+                                ; (15: R4_RUL, msx/v9k/v9rul4.inc)
 R4_WIN:    equ 4080h            ; a segment's 0080h through page 1
 R4_WM:     equ 00FFh            ; the write mask of every copy whose destination is layer A's half of the V9990's memory
                                 ; (the sprites' slots, 30000h: lines 1536 on, lie there), whatever half its source is in;

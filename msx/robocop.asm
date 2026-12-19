@@ -159,11 +159,11 @@ pga_j:  jp pg_aim               ; (jy5: on map 4 a jp J4_PA: the conveyor under 
 pg_ground_w:
         ld a,FAR10_BANK
         call mapa
-        jp pg_ground
+pgg_j:  jp pg_ground            ; (jy10: on map 4 these two and robo_hit's go to the rules' page: msx/v9k/v9rul4.inc)
 pg_air_w:
         ld a,FAR10_BANK
         call mapa
-        jp pg_air
+pgx_j:  jp pg_air
 
 do_aim:                         ; player_aim ($18036)
         ld a,(joy)

@@ -30,13 +30,20 @@
         include "v9k.inc"
         include "v9ram.inc"     ; the renderer's RAM (LINECNT, the gate's bytes)
         include "far24x.inc"    ; FAR24's own labels (X24_...)
+        include "v9ram4.inc"    ; map 4's segments, M4W1
+        include "v9rul4.inc"    ; (jy10) the rules' page
+        include "far2x.inc"     ; FAR2's, FAR10's, FAR12's, FAR14's own labels: the pieces' entries
+        include "far10x.inc"
+        include "far12x.inc"
+        include "far14x.inc"
 
         org FAR_AT
 j_g4_gatef:   jp g4_gate
 j_r4_onf:     jp r4_on
 j_r4_ramf:    jp r4_ram
 j_x7_m4f:     jp x7_m4
-        if (j_g4_gatef-g4_gatef) | (j_r4_ramf-r4_ramf) | (j_x7_m4f-x7_m4f)
+j_r4_rulf:    jp r4_rul
+        if (j_g4_gatef-g4_gatef) | (j_r4_ramf-r4_ramf) | (j_x7_m4f-x7_m4f) | (j_r4_rulf-r4_rulf)
         error "msx/v9k/v9gate4.asm: the jump table is not msx/equ.inc's"
         endif
 
@@ -510,13 +517,25 @@ g4s2:   ld a,b
         add hl,de
         ld (g4_w0),hl
         pop hl
-        ld h,LINECNT/256
+        ld h,LINECNT/256+40h    ; (jy10) they lie in the picture's page 0: through page 1, 16 lines a turn
         ld de,GWORK
-        ld c,b
-        ld b,0
+        ld a,b
+g4s3:   ld bc,16
+        cp c
+        jr nc,g4s4
+        ld c,a
+g4s4:   sub c
+        push af
+        ld a,R4_SEG
+        di
+        out (0FDh),a
         ldir
-        or a
-        ret
+        ld a,R4_P1
+        out (0FDh),a
+        ei
+        pop af
+        jr nz,g4s3
+        ret                     ; (NC)
 g4s9:   pop hl
         scf
         ret
@@ -827,11 +846,11 @@ j4i_pk:                         ; his shots move before the objects' ticks, as t
         jp fx_far
 j4i_lf:                         ; (tk_lf) the explosions a tick on, before the tick's makers; then the lifts
         ld a,FAR36_BANK
-        ld hl,ex4_step
+        ld hl,ex4_step-RS36     ; (jy10)
         call fx_far
         jp lift_w
 j4i_pa:                         ; (pga_j) the conveyor under him: player_move's end ($18308: x += $18374[cell & 15], the cell $8C
-        call pg_aim             ; + 1, $8D - 1), whether he walks or stands
+        call X10_pg_aim_x-RS10  ; + 1, $8D - 1), whether he walks or stands (jy10: in the rules' page)
         ld a,(r_gnd)
         ld hl,(rx)
         inc hl
@@ -939,7 +958,7 @@ j4h0:   ld hl,(g_rtk)           ; L = the tick of the refusals, H their bits
 j4h1:   pop bc
         push bc
         ld a,FAR36_BANK
-        ld hl,g4_gatef
+        ld hl,g4_gate-RS36      ; (jy10: in the rules' page)
         call fx_far
 j4h2:   pop bc
         pop hl
@@ -1061,9 +1080,9 @@ g4l9:   ld de,SL_LEN
         pop bc
         djnz g4i_lv
         ret
-g4l8:   call g4_near            ; (FAR36 is there)
+g4l8:   call g4_near-RS36       ; (jy10: the rules' page)
         jr g4l9
-g4l7:   call g4_slab
+g4l7:   call g4_slab-RS36
         jr g4l9
 g4i_ck: ld a,(hl)               ; (g4_go) CY: one of the B lines from HL on reaches C
         cp c
@@ -1080,7 +1099,386 @@ J4_CK:     equ G4_AT+g4i_ck-g4_img
         error "msx/v9k/v9gate4.asm: g4_img past the budget's room"
         endif
 
-J4_HOOKS:  equ 15               ; (j4_hook's records)
+; --- (jy10) the rules' page (msx/v9k/v9rul4.inc): page 0 on segment R4_RUL in round 4's ticks. The V9990's interrupt (its dispatcher in
+; page 3, whose call of v9_irq T4_OP is the operand of) needs the picture's: it goes by t4_iq meanwhile, and one that comes inside it
+; straight, page 0 being the picture's then. The segment and the operand change together, the interrupts off.
+t4_img:
+t4_o:   org T4_AT
+t4_s:
+t4_15:  di
+        ld a,R4_RUL
+        out (0FCh),a
+        ld hl,t4_iq
+        ld (T4_OP),hl
+        ei
+        ret
+t4_09:  di
+        ld a,R4_SEG
+        out (0FCh),a
+        ld hl,V9R_AT+6
+        ld (T4_OP),hl
+        ei
+        ret
+t4_so:                          ; (FAR35 at A000h) the solids whose pictures can reach the window across, x - camxw in [-64, 320): each by
+        ld (t4s2+1),hl          ; HL's routine (IX -> it, C its index); the others cost no call. A crate's marker goes over its pickup
+        ld b,a                  ; once it is broken: the two have one x (tests/test_jy10.py)
+        ld hl,(camxw)
+        ld de,-64
+        add hl,de
+        ld (t4s1+1),hl
+        ld c,0
+        ld ix,PAL_RAM+SDR_OBJ
+t4s0:   ld l,(ix+SO_X)
+        ld h,(ix+SO_X+1)
+t4s1:   ld de,0
+        or a
+        sbc hl,de
+        ld a,h
+        dec a
+        jr z,t4s3               ; (256-511)
+        inc a
+        jr nz,t4s4
+t4s5:   push bc
+t4s2:   call 0
+        pop bc
+t4s4:   ld de,SO_LEN
+        add ix,de
+        inc c
+        djnz t4s0
+        ret
+t4s3:   bit 7,l
+        jr z,t4s5               ; (up to 383)
+        jr t4s4
+t4_iq:  ld a,R4_SEG             ; (AF, BC, DE, HL kept by the dispatcher; the interrupts off)
+        out (0FCh),a
+        ld hl,V9R_AT+6
+        ld (T4_OP),hl
+        call V9R_AT+6           ; (v9_irq: it lets others in once its flags are cleared)
+        di
+        ld hl,t4_iq
+        ld (T4_OP),hl
+        ld a,R4_RUL
+        out (0FCh),a
+        ret
+t4_t0:                          ; (tk_go's first call, by j4_hook) the round's first tick: the crowd's second run and the gate's
+        ld hl,0                 ; bytes as the set-up has left them in the picture's page 0
+        ld b,16
+        call t4_cp
+        ld hl,3FC0h
+        ld b,4
+        call t4_cp
+        ld hl,t4_ti
+        ld (tk_go+1),hl
+t4_ti:  pop hl                  ; a tick: its return by t4_to
+        ld de,t4_to
+        push de
+        push hl
+        call t4_15
+        jp hud_clock
+t4_to:  call t4_09
+        xor a                   ; (tk_go's answer)
+        ret
+t4_cp:  push bc                 ; HL -> bytes of the picture's page 0: B times 16 of them into the rules' (through page 1)
+        ld d,h
+        ld e,l
+        set 6,d
+        ld bc,16
+        call t4_w
+        pop bc
+        djnz t4_cp
+        ret
+t4_w:   ld a,R4_RUL             ; (page 0 on the picture's) an LDIR with the rules' segment in page 1
+        di
+        call M4W1
+        ei
+        ret
+t4_pi:                          ; (picture's first call) the crowd's second run for the picture: those there whole, of a free slot its
+        ld hl,XS_BB             ; first byte
+        ld b,XS_N2B
+t4p1:   ld a,R4_RUL
+        di
+        out (0FCh),a
+        ld c,(hl)
+        ld a,R4_SEG
+        out (0FCh),a
+        ei
+        ld (hl),c
+        ld de,SL_LEN
+        inc c
+        dec c
+        jr z,t4p3
+        push bc
+        ld d,h
+        ld e,l
+        set 6,h
+        ld b,3                  ; (in four: the interrupts off some 17 us at a time)
+t4p2:   push bc
+        ld bc,SL_LEN/4
+        call t4_w
+        pop bc
+        djnz t4p2
+        ld bc,SL_LEN-SL_LEN/4-SL_LEN/4-SL_LEN/4
+        call t4_w
+        pop bc
+        ld de,-4000h
+t4p3:   add hl,de
+        djnz t4p1
+        jp robo_frames_comp
+t4_fr:                          ; (msx/ramx.asm x_xs_loop2's call of sl_in, by r4_ram) a crowd slot: a free one that nobody takes in
+        ld hl,(xs_ptr)          ; this tick is not copied in and out; it ends as the loop would leave it
+        ld a,(hl)
+        or a
+        jp nz,sl_in             ; (somebody's)
+        ld a,(cur_slot)
+        cp XS_S+XS_N2T-1
+        jp z,sl_in              ; (the last one goes the whole way: the working block stays as it leaves it)
+        ld a,(r_state)
+        cp 5
+        jr z,t4f1               ; (x_xs_turn2: nobody comes at the stage's end)
+        ld c,0
+        ld hl,sp_q
+        call t4_q
+        jp nz,sl_in
+        inc c
+        ld hl,sp_q+SPQ_LEN
+        call t4_q
+        jp nz,sl_in
+t4f1:   pop hl                  ; (not back to the loop's middle) en_hid, en_close 0, en_flash a tick on, its passenger's mark 0
+        ld hl,(xs_ptr)
+        ld bc,en_hid-en_on
+        add hl,bc
+        ld (hl),b
+        ld c,en_close-en_hid
+        add hl,bc
+        ld (hl),b
+        ld c,en_flash-en_close
+        add hl,bc
+        ld a,(hl)
+        or a
+        jr z,t4f2
+        dec (hl)
+t4f2:   call xs_psp
+        ld (hl),b
+        jp X4_X3
+t4_q:                           ; C = a queue (0, 1), HL -> its count: Z when nobody comes from it now: it is empty, or its head is refused
+        ld a,(hl)               ; in this tick with no question (j4i_gh's first two tests)
+        or a
+        ret z
+        ld a,(g_tick)
+        ld b,a
+        xor c
+        rrca                    ; CY: the other queue's tick
+        ld a,c
+        inc a
+        ld e,a                  ; E = its bit
+        jr nc,t4q1
+        ld a,(G4_WAS)
+        and e
+        jr nz,t4q2
+t4q1:   ld a,(g_rtk)
+        cp b
+        ret nz                  ; (to be asked)
+        ld a,(g_ref)
+        and e
+        jr nz,t4q2
+        inc a                   ; (NZ)
+        ret
+t4q2:   xor a
+        ret
+t4_sd:                          ; (msx/ramx.asm x_sd_in at sdi0b, by r4_ram) the row of the point has solids, HL -> its word's high byte, DE = y:
+        ld (X4_SDB),bc          ; only those whose box reaches the 32 dots of the map that x lies in are walked, by T4_COL; none: back at once
+        ld c,(hl)
+        dec hl
+        ld b,c
+        ld c,(hl)
+        ld (X4_SDD),de
+        ld hl,(X4_SDH)          ; x
+        ld a,h
+        cp 112*16/256
+        jp nc,X4_SDC            ; (off the map: the walk as it was)
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h                  ; x / 32
+        add a,a
+        ld l,a
+        ld h,T4_COL/256
+        ld a,(hl)
+        and c
+        ld c,a
+        inc l
+        ld a,(hl)
+        and b
+        ld b,a
+        or c
+        jp nz,X4_SDC
+        ld bc,(X4_SDB)
+        ld hl,(X4_SDH)
+        inc a                   ; (NZ)
+        ret
+t4_16:                          ; (msx/v9k/v9pic4.asm q4_sol; page 0 the picture's) A = a solid's first entry, C = its index: what s16_sol
+        push af                 ; (msx/v9k/v9gate.asm, FAR24) would do where it leaves the solid as it is: in, none of its lines over 16, no
+        ld e,a                  ; entry cut by the window's top or bottom. Anything else: s16_sol itself
+        ld a,(nsat)
+        sub e
+        ld b,a                  ; its entries
+        ld a,c
+        add a,S16_T&255
+        ld l,a
+        ld h,S16_T/256
+        ld a,(hl)
+        or a
+        jr nz,t4sx              ; (out)
+        ld l,e
+        ld h,a
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ex de,hl
+t4s6:   ld a,(de)               ; an entry's first line less 1
+        inc a
+        cp 212-15
+        jr nc,t4sx
+        ld l,a
+        ld h,LINECNT/256
+        push bc
+        ld b,16
+        ld a,b
+t4s7:   cp (hl)
+        jr c,t4sy               ; (a line over 16)
+        inc l
+        djnz t4s7
+        pop bc
+        inc de
+        inc de
+        inc de
+        inc de
+        djnz t4s6
+        pop af
+        ld a,c                  ; drawn in this picture
+        add a,S16_P&255
+        ld l,a
+        ld h,S16_P/256
+        ld a,(v9_npic)
+        ld (hl),a
+        ret
+t4sy:   pop bc
+t4sx:   pop af
+        ld e,a
+        ld hl,S16_SOL
+        ld a,FAR24_BANK
+        jp fx_far
+t4_e:
+        org t4_o+(t4_e-t4_s)
+t4_ime:
+        if (t4_15 != T4_15) | (t4_09 != T4_09) | (t4_so != T4_SO) | (t4_16 != T4_16)
+        error "msx/v9k/v9rul4.inc: T4_15, T4_09, T4_SO or T4_16 is not t4_img's"
+        endif
+        if (en_hid < en_on) | (en_close < en_hid) | (en_flash < en_close) | (en_flash-en_on > 255)
+        error "msx/v9k/v9gate4.asm: t4_fr's fields are not in this order"
+        endif
+        if (G4_AT+g4_ime-g4_img > T4_AT) | (t4_e > T4_COL) | (T4_COL & 255) | (T4_COL+256 > en_prep)
+        error "msx/v9k/v9gate4.asm: t4_img meets g4_img, T4_COL or en_prep"
+        endif
+        if ((S16_T & 0FF00h) != ((S16_P+S16_N-1) & 0FF00h)) | (LINECNT & 255)
+        error "msx/v9k/v9gate4.asm: t4_16's tables"
+        endif
+        if (G_V9 < 3FC0h) | (XS_BB+XS_N2B*SL_LEN > 100h)
+        error "msx/v9k/v9gate4.asm: t4_t0 misses the gate's bytes or the crowd's second run"
+        endif
+
+; (msx/v9k/v9map4.asm r4_set: with map 4's set, page 0 on the renderer's own segment or on map 4's) the rules' page made: each
+; piece copied from its bank by the table that tools/v9k/rul4.py leaves at this bank's end (the piece's bank, 0 no more; its
+; place at 8000h, its length in sixteens, its place in page 0; what its addresses' high bytes lose, their count, each one's
+; distance from the one before, 0: 255 on), then its addresses moved. Through page 1, 16 bytes a turn; the interrupts as they were
+r4_rul: push iy
+        ld a,i
+        ld a,0
+        jp po,rul0
+        inc a
+rul0:   push af                 ; (IY+3) 1: the interrupts on
+        push af                 ; (IY+1) the piece's high bytes' loss
+        ld iy,0
+        add iy,sp
+        ld a,(sh_8)
+        push af
+        ld hl,(FAR_AT+1FFEh)
+rul1:   ld a,(hl)
+        inc hl
+        or a
+        jr z,rul9
+        call map8
+        call rul_w
+        push de                 ; its place at 8000h
+        call rul_w
+        ld b,d
+        ld c,e                  ; BC = its sixteens
+        call rul_w
+        set 6,d                 ; DE = its place through page 1
+        ld a,(hl)
+        inc hl
+        ld (iy+1),a
+        ex (sp),hl
+        push de
+rul2:   push bc
+        ld bc,16
+        ld a,R4_RUL
+        di
+        call M4W1
+        call rul_ei
+        pop bc
+        dec bc
+        ld a,b
+        or c
+        jr nz,rul2
+        pop bc                  ; (its place through page 1, less 1: the distances' start)
+        dec bc
+        pop hl
+        call rul_w              ; DE = the addresses left
+rul3:   ld a,d
+        or e
+        jr z,rul1
+        ld a,(hl)
+        inc hl
+        or a
+        jr nz,rul4
+        dec bc
+        inc b                   ; (+ 255)
+        jr rul3
+rul4:   add a,c
+        ld c,a
+        jr nc,rul5
+        inc b
+rul5:   di
+        ld a,R4_RUL
+        out (0FDh),a
+        ld a,(bc)
+        sub (iy+1)
+        ld (bc),a
+        ld a,R4_P1
+        out (0FDh),a
+        call rul_ei
+        dec de
+        jr rul3
+rul9:   pop af
+        call map8
+        pop af
+        pop af
+        pop iy
+        ret
+rul_ei: ld a,(iy+3)
+        or a
+        ret z
+        ei
+        ret
+rul_w:  ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ret
+
+J4_HOOKS:  equ 27               ; (j4_hook's records)
 r4_on:                          ; A, BC, DE, HL spent
         ld a,(cpu_r8)           ; (no RAM copy: nothing)
         or a
@@ -1104,6 +1502,10 @@ r4on0:  ld hl,j4_img
         ld hl,g4_img
         ld de,G4_AT
         ld bc,g4_ime-g4_img
+        ldir
+        ld hl,t4_img            ; (jy10)
+        ld de,T4_AT
+        ld bc,t4_ime-t4_img
         ldir
         ld hl,j4_hook+3
 r4on1:                          ; HL -> the first place's three bytes to put, its own or, 3 on, map 4's
@@ -1143,6 +1545,46 @@ r4rm1:  ld e,(hl)
         ldir
         pop bc
         djnz r4rm1
+t4_ct:  push ix                 ; (jy10) T4_COL (page 1's RAM copy; the map's solids are set up, msx/sdinit_far.asm): in the word of each 32
+        ld hl,T4_COL            ; dots of the map across bit k, where object k's ground box reaches (x_sd_in's x - w <= x' < x + w). No solid
+t4c0:   ld (hl),0               ; of map 4 moves across, and none changes its width
+        inc l
+        jr nz,t4c0
+        ld ix,PAL_RAM+SDR_OBJ
+        ld bc,1                 ; object 0's bit
+t4c1:   ld l,(ix+SO_X)
+        ld h,(ix+SO_X+1)
+        ld e,(ix+SO_GW)
+        ld d,0
+        or a
+        sbc hl,de               ; HL = the box's first x, E = its width
+        sla e
+        jr z,t4c3
+t4c2:   push hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld a,h                  ; x' / 32
+        add a,a
+        ld l,a
+        ld h,T4_COL/256
+        ld a,(hl)
+        or c
+        ld (hl),a
+        inc l
+        ld a,(hl)
+        or b
+        ld (hl),a
+        pop hl
+        inc hl
+        dec e
+        jr nz,t4c2
+t4c3:   ld e,SO_LEN
+        add ix,de
+        sla c
+        rl b
+        jr nc,t4c1              ; (16 objects: the rows' words)
+        pop ix
         ret
 r4_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table)
         db 0C3h
@@ -1162,6 +1604,12 @@ r4_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table)
         dw X4_X1                ; weapons 2's and 3's marks by slot
         db 0CDh
         dw X4_HS
+        dw X4_X1+3              ; (jy10) a free slot's turn
+        db 0CDh
+        dw t4_fr
+        dw X4_SDI               ;   the solids in a point's row: by its x too
+        db 0C3h
+        dw t4_sd
         dw X4_X2
         db 0C3h
         dw X4_HE
@@ -1233,6 +1681,62 @@ j4_hook:
         dw op_p2+3              ; MAME j4n, j4x: a body and a grenade on the deck's end, x 735, stand no more, at 733 they
         db oph_at/256, 03Eh, 256-9      ; do: x + 2 here
         db 0, 03Eh, 2
+        dw mw_sd                ; (jy10) map_word's end: no search for a solid's tile. Who asks for a cell on map 4 in play
+        db 03Ah                 ; wants its ground (gnd_probe, pg_cell: bits 9-15); the search changes bits 0-8 only, and bit 8
+        dw cr_jk+1              ; of no cell that a probe's answer shows (tests/test_jy10.py)
+        db 0C9h, 0, 0
+        dw tk_go                ; (jy10) a tick in the rules' page: its first call, and the picture's first
+        db 0CDh
+        dw hud_clock
+        db 0CDh
+        dw t4_t0
+        dw picture
+        db 0CDh
+        dw robo_frames_comp
+        db 0CDh
+        dw t4_pi
+        dw pgg_j                ; (jy10) the pieces' entries there: RoboCop on the ground, in the air, hit
+        db 0C3h
+        dw pg_ground
+        db 0C3h
+        dw X10_pg_ground_x-RS10
+        dw pgx_j
+        db 0C3h
+        dw pg_air
+        db 0C3h
+        dw X10_pg_air_x-RS10
+        dw robo_hit
+        db 021h
+        dw kb_hit
+        db 021h
+        dw X10_x_kb_hit-RS10
+        dw cva_j                ;   the camera
+        db 0C3h
+        dw camv_app
+        db 0C3h
+        dw X2_x_camv_apply-RS2
+        dw cvd_j
+        db 0C3h
+        dw camv_dec
+        db 0C3h
+        dw X2_x_camv_decide-RS2
+        dw tk_mg+2              ;   the magnets
+        db 021h
+        dw mg_tick
+        db 021h
+        dw X14_x_mg_tick-RS14
+        dw pump                 ; (jy10) the V9958's jobs: none ever starts on map 4 in this edition (ex_job, ED_PH+6, cmd_left, cmd_redo
+        db 0F5h, 0C5h, 0EDh     ; stay 0: tools/v9k/jy10), and no screen shows what its feed draws
+        db 0C9h, 0C5h, 0EDh
+        dw wait_tick
+        db 0CDh
+        dw feed_step
+        db 0, 0, 0
+        dw an_update            ; (the police car's light: the V9958's alone)
+        db 03Ah
+        dw an_row
+        db 0C9h
+        dw an_row
         dw spt_q+6              ; the crowd gate
         db 0CDh
         dw g_hook

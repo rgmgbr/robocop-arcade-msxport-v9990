@@ -101,7 +101,15 @@ proc r4_tick {} {
     if {!$::r4_end && [r4_b st_map] == 4 && [r4_b st_round] == 4 && [r4_b r_energy] < [r4_b r_emax]} {
         r4_put "I [expr {$::r4_n + 1}] [r4_b r_energy] [r4_b r_emax]"
     }
-    r4_tick0
+    # (jy10) since map 4's rules run in a page 0 of their own (segment 15: msx/v9k/v9rul4.inc) the crowd's second run of slots, the
+    # records apart and the gate's bytes live there; at tk_go page 0 still shows the picture's (9). From the second tick on (the first
+    # one fills it) the pilot and its log read the rules' page
+    set pg [expr {[info exists ::rg_label(X4_SDI)] && $::r4_n && [r4_b st_map] == 4 && ([debug read ioports 0xFC] & 31) == 9}]
+    if {$pg} { debug write ioports 0xFC 15 }
+    set bad [catch r4_tick0 e]
+    set at $::errorInfo
+    if {$pg} { debug write ioports 0xFC 9 }
+    if {$bad} { error $e $at }
 }
 proc r5_obj {} {
     set a $::rg_label(en_on)

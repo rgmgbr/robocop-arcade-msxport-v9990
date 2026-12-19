@@ -7,5 +7,6 @@
         if J4B-1
         error "msx/far40.asm: J4B is not 1 (tools/mkrom.py)"
         endif
+j4_e40:                         ; (jy10) its copy's end (msx/v9k/v9rul4.inc)
         ds FAR_AT+01FFDh-$, 0
-j_w3_4:      jp w3_tick         ; (msx/v9k/v9gate4.asm j4i_pk) weapon 3's shot, before the objects' ticks
+j_w3_4:      jp w3_tick-RS40    ; (msx/v9k/v9gate4.asm j4i_pk) weapon 3's shot, before the objects' ticks

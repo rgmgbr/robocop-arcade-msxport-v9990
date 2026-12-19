@@ -34,6 +34,7 @@
         include "far34x.inc"
         include "far6x.inc"     ; (FAR6's: TG_AT, TG_GO)
         include "v9ovf.inc"     ; the hit flash's RAM (G_ON)
+        include "v9rul4.inc"    ; (jy10) the rules' page
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9p4.inc"      ; map 4's data in the ROM, its values (tools/v9k/jy4/mkv9p4.py)
         include "v9k4e.inc"     ; its objects drawn by code (tools/v9k/jy3/mkv9map4.py)
@@ -45,11 +46,11 @@ R4_NOKEY:  equ 0FFFFh           ; RTX_KEY = RTX_END = this: no store key left (i
 j_r4_in35:   jp r4_in
 j_r4_end35:  jp r4_end
 j_r4_rnd35:  jp r4_rnd
-j_r4_scon35: jp r4_scon
-j_r4_scof35: jp r4_scof
+j_r4_scon35: jp r4t_con         ; (jy10: these two and r4_lcl are a tick's: with the picture's page 0 for them)
+j_r4_scof35: jp r4t_cof
 j_r4_set35:  jp r4_set
 j_r4_d4i35:  jp r4_d4i
-j_r4_lcl35:  jp r4_lcl
+j_r4_lcl35:  jp r4t_lcl
 r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         jp r4_sol
         jp r4_hud
@@ -286,6 +287,9 @@ r4s1:   push bc
         ld hl,FAR_AT
         ld a,FAR39_BANK
         call fx_far
+        ld hl,r4_rulf           ; (jy10) the rules' page (msx/v9k/v9rul4.inc)
+        ld a,FAR36_BANK
+        call fx_far
         ld de,M4_GMAP1          ; the hit flash's tables (GT0: r4_grn's, when it is first asked for)
         ld b,GT1/256+40h
         call r4_gt
@@ -483,6 +487,19 @@ r4_ncmd:
         dw 0FF00h, 0, 0                 ; WM (layer B's half), FC (0), BC
         db 20h                          ; LMMV
 
+r4t_con:                        ; (jy10) a tick's calls: page 0 on the picture's segment, then on the rules' again (msx/v9k/v9rul4.inc)
+        ld de,r4_scon
+        jr r4t_g
+r4t_cof:
+        ld de,r4_scof
+        jr r4t_g
+r4t_lcl:
+        ld de,r4_lcl
+r4t_g:  push de
+        call T4_09
+        pop hl
+        call jp_hl
+        jp T4_15
 r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 4) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
         jp fx_far

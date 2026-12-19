@@ -24,7 +24,7 @@ proc r4_line {n k} {
     if {!$::r4_objs} return
     set w "[j4w_recs 0] [j4w_recs 1] [j4w_apart]"
     if {$w eq "- - -"} return
-    binary scan [debug read_block memory 0x3D00 212] cu212 l
+    binary scan [debug read_block {Main RAM} [expr {9 * 0x4000 + 0x3D00}] 212] cu212 l     ;# (the picture's page 0, segment 9)
     set g [expr {$::rg_label(g_tick) + 4}]
     r4_put "JQ $n [lindex [lsort -integer $l] end] [r4_w $g] [r4_w [expr {$g + 2}]] $w"
 }

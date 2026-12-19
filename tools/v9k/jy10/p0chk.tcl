@@ -1,0 +1,60 @@
+# tools/v9k/jy10/p0chk.tcl (jy10, 2026-12-18): the rules' page (msx/v9k/v9rul4.inc) watched through a run: nothing runs or reads where it
+# should not. Part of a ::bn_hook of tools/v9k/bn2/bn2.tcl. Page 0's segment is read from the mapper's port (0FCh).
+#   1. with the rules' segment there: no write but into the crowd's slots (0000h-00FFh), GWORK (2F80h-2FFFh) and the gate's bytes (3FD4h on);
+#      no read and no instruction from a place that no piece covers; no call of the renderer's jump table (V9R_AT on)
+#   2. with another one there: no entry of a piece is reached, and the gate's bytes and the crowd's second run are used by the picture
+#      alone (listed by place: "o" lines, to be looked at)
+#   3. the longest time that the interrupts stay off from a DI of T4_15, T4_09, T4_IQ, M4W1's callers: "di" (us), the worst of each place
+# OUT/p0chk.txt at the run's end: "bad KIND PC BANK ADDRESS count" lines first (none: "ok"), then the "o" lines, the ticks seen.
+array unset ::pk_c
+array set ::pk_c {}
+set ::pk_n 0
+set ::pk_rs {}
+set ::pk_pc {}
+set f [open $::J/msx/v9k/v9rul4.inc]
+while {[gets $f ln] >= 0} {
+    if {[regexp {^(RS\d+):\s+equ\s+0?([0-9A-F]+)h} $ln - n v]} { set ::pk_s($n) [scan $v %x] }
+    if {[regexp {^;@ FAR(\d*) (RS\d+) (\w+) (\w+)} $ln - n s a b]} {
+        if {![array exists ::bl$n]} { bn_labels $n }
+        lappend ::pk_pc [expr {[set ::bl${n}($a)] - $::pk_s($s)}] [expr {([set ::bl${n}($b)] - [set ::bl${n}($a)] + 15) / 16 * 16 + [set ::bl${n}($a)] - $::pk_s($s)}]
+    }
+}
+close $f
+proc pk_seg {} { return [expr {[debug read ioports 0xFC] & 31}] }
+proc pk_hit {kind} {
+    set pc [reg PC]
+    set ba [expr {$pc >= 0xA000 && $pc < 0xC000 ? [peek $::rg_label(sh_a)] : 0}]
+    set a [expr {[string match b* $kind] ? 0 : $::wp_last_address}]
+    set k "$kind [format %04X $pc] $ba [format %04X $a]"
+    if {[info exists ::pk_c($k)]} { incr ::pk_c($k) } else { set ::pk_c($k) 1; bn_log "pk $k tick $::pk_n" }
+}
+# the places that no piece and no data of the ticks covers
+set ::pk_gap {}
+set at 0x100
+foreach {a b} [concat {*}[lsort -integer -index 0 [concat [lmap {a b} $::pk_pc {list $a $b}] [list {0x2F80 0x3000} {0x3FD4 0x4000}]]]] {
+    if {$a > $at} { lappend ::pk_gap [list $at [expr {$a - 1}]] }
+    set at $b
+}
+bn_log "pk gaps [lmap g $::pk_gap {format %04X-%04X {*}$g}]"
+foreach g $::pk_gap {
+    debug set_watchpoint read_mem $g {[pk_seg] == 15} {pk_hit bad_r}
+}
+debug set_watchpoint write_mem {0x0100 0x2F7F} {[pk_seg] == 15} {pk_hit bad_w}
+debug set_watchpoint write_mem {0x3000 0x3FD3} {[pk_seg] == 15} {pk_hit bad_w}
+debug set_watchpoint read_mem {0x3FD4 0x3FFF} {[pk_seg] != 15 && [peek $::rg_label(st_map)] == 4} {pk_hit o_r}
+debug set_watchpoint write_mem {0x3FD4 0x3FFF} {[pk_seg] != 15 && [peek $::rg_label(st_map)] == 4} {pk_hit o_w}
+debug set_watchpoint write_mem {0x0000 0x00FF} {[pk_seg] != 15 && [peek $::rg_label(st_map)] == 4} {pk_hit o_w}
+debug set_bp $::rg_label(gun_ask) {[peek $::rg_label(st_map)] == 4} {incr ::pk_n; if {[pk_seg] != 15} {set ::wp_last_address 0; pk_hit bad_tick}}
+debug set_bp $::rg_label(picture) {[peek $::rg_label(st_map)] == 4 && [pk_seg] == 15} {set ::wp_last_address 0; pk_hit bad_pic}
+debug set_bp $::bl36(t4_t0) {[peek $::rg_label(st_map)] == 4} {bn_log "pk t4_t0: the rules' page takes the set-up's bytes, tick $::pk_n"}
+proc pk_out {} {
+    set f [open [file join $::bn_o p0chk.txt] w]
+    set bad 0
+    foreach k [lsort [array names ::pk_c bad*]] { puts $f "$k $::pk_c($k)"; incr bad }
+    if {!$bad} { puts $f "ok" }
+    foreach k [lsort [array names ::pk_c o*]] { puts $f "$k $::pk_c($k)" }
+    puts $f "ticks $::pk_n pieces [lmap {a b} $::pk_pc {format %04X-%04X $a $b}]"
+    close $f
+}
+if {![info exists ::pk_end]} { set ::pk_end [expr {$::bn_end - 0.5}] }
+after time [expr {$::pk_end - [machine_info time]}] pk_out
