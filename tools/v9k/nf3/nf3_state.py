@@ -20,6 +20,7 @@ import jy3_state as ST4  # noqa: E402
 J = C.J
 CLAMP, BAR, BALL, LINK, W2, FBF2 = 2934, 2938, 2943, 2944, 2945, 2961              # (nf3_sprites.py's numbers)
 LINK_CELL = 0x424
+MARKER = (0x165, 0x166)                                            # the marker over a solid
 LAYER_A = (0x0A, 0x0B, 0x16)                                       # the types that layer A shows
 
 
@@ -77,6 +78,46 @@ class Moments(ST4.Moments):
         else:
             super().by_cells(add, name, table, cs, at, ow, notes)
 
+    def groups(self, t):
+        """Round 4's, with the capture's marks put right: a solid that the trace has and no cell carries (it is drawn under the mark of what strikes it in
+        that tick, or under another entry's for a while) is the group that stands at its place."""
+        gs = super().groups(t)
+        there = {ow for ow, _ in gs}
+        for n, q in self.solids.get(t, {}).items():
+            if f"c{n}" in there:
+                continue
+            if self.split(gs, f"c{n}", t):
+                continue
+            for i, (ow, cs) in enumerate(gs):
+                own = [c for c in cs if c[0] not in MARKER]
+                if not own or ow == "r" or (ow and ow[0] == "c" and int(ow[1:]) in self.solids[t]):
+                    continue
+                x0, y0, x1, y1 = box(own)
+                if x1 - x0 <= 32 and abs((x0 + x1) // 2 - q[2] - 1) <= 1 and abs((y0 + y1) // 2 - q[3] - 1) <= 1:
+                    gs[i] = (f"c{n}", cs)
+                    break
+        return gs
+
+    def split(self, gs, ow, t):
+        """Two solids or more under one mark: the one that stood there a tick before takes its cells back."""
+        was = [c[0] for o, cs in super().groups(t - 1) if o == ow for c in cs]
+        for i, (o, cs) in enumerate(gs):
+            codes = [c[0] for c in cs]
+            k = next((k for k in range(len(codes) - len(was) + 1) if codes[k:k + len(was)] == was), None) if was and len(was) < len(codes) else None
+            if k is not None and o != "r" and box(cs[k:k + len(was)])[2] - box(cs[k:k + len(was)])[0] <= 32:
+                gs[i:i + 1] = [g for g in ((o, cs[:k]), (ow, cs[k:k + len(was)]), (o, cs[k + len(was):])) if g[1]]
+                return True
+        return False
+
+    def solid(self, add, q, cs, ow, notes):
+        """In the tick of a hit the arcade still draws what stood there, in its flash; the trace, read after the tick, has the broken one's type."""
+        old = self.solids.get(self.now - 1, {}).get(int(ow[1:]))
+        if old and old[1] != q[1]:
+            before = next((c for o, c in self.groups(self.now - 1) if o == ow), [])
+            if sorted(c[0] for c in before if c[0] not in MARKER) == sorted(c[0] for c in cs if c[0] not in MARKER):
+                q = (q[0], old[1]) + tuple(q[2:])
+        super().solid(add, q, cs, ow, notes)
+
     def flash2(self, st, gs):
         """The flash at the sniper's rifle: its second picture where the arcade shows that one."""
         if not hasattr(self, "_f2"):
@@ -88,6 +129,7 @@ class Moments(ST4.Moments):
                 o[0] += FBF2 - at
 
     def state(self, t, strict=False):
+        self.now = t
         st = super().state(t, strict)
         tr = self.run.trace[t]
         gs = self.groups(t)

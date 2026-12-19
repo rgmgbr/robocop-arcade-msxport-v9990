@@ -43,7 +43,8 @@ WX0, WY0, COLS, TCOLS = 256, 256, 192, 96       # the world's box: x 256-1791 (n
 X_HIGH = 1024                                   # from this x on a column holds the world's y 256-767, before it 512-1023
 CLEAR = ("n5n", "n5q")                          # nf1's first two runs: the clear walk, the quiet walk
 ALL = CLEAR + ("n5x", "n5s", "n5s3", "n5u", "n5w", "n5c", "n5c3", "n5p", "n5kl", "n5kr", "n5ku", "n5d1", "n5d2", "n5d3", "n5d4", "n5d5", "n5d6", "n5d7",
-               "n5go", "n5o", "n5r")            # the runs the fits and the proof stand on: all of nf1's that have a trace (tools/v9k/map3.mk tells what each shows)
+               "n5go", "n5o", "n5r")            # the runs that the records, the colours and the store's order stand on (tools/v9k/map3.mk tells what each shows)
+LATER = ("n5b3", "n5f", "n5y", "n5z")          # nf1's last four, made after the records: only the proof and the lines' count take them
 
 
 def runs(names=None):
@@ -110,14 +111,15 @@ def walls(rail=True):
     return _world[("w", rail)]
 
 
-def flights():
-    """The six flights' world, the same form (-1: nothing)."""
-    if "f" not in _world:
+def flights(late=True):
+    """The six flights' world, the same form (-1: nothing); late False: without the broken one."""
+    if ("f", late) not in _world:
         w = np.full((1024, 2304), -1, np.int64)
         for r in FLIGHTS:
-            put(w, scenery_cells(r))
-        _world["f"] = w
-    return _world["f"]
+            if late or r != LATE:
+                put(w, scenery_cells(r))
+        _world[("f", late)] = w
+    return _world[("f", late)]
 
 
 def ring(img):

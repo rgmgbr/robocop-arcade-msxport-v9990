@@ -10,7 +10,8 @@ that differs is missing, out of place or of another object ("bad"); told apart a
 not always the arcade's), what our records wear on purpose on POWER's lines (his boots, the things on the floor), RoboCop's pieces on the
 HUD's top lines (N3_TMAP), what a hit flash has not reached yet in the arcade's list of that very tick ("half a flash": one of its cells is
 green already, and our whole object is), the dot of a bullet that map 2's record has in a lighter red (DOT: rounds 1, 2 and 4 show it so), and a flight's
-edge that the arcade shows a tick or four later than its place asks for (its trigger: "early").
+edge that the arcade shows a tick or four later than its place asks for (its trigger: "early"). A "hole" is the backdrop's black of ours where
+the arcade's picture is not near black: what both the maps and the fit left out.
 
 Then what stands in an entry that the HUD's bands hold on its line ("band"), and the loss in colour: the mean CIELAB distance between the
 arcade's colour and ours by place and by object."""
@@ -32,6 +33,7 @@ J, V = C.J, C.V
 J.TYPES.update({0x0A: "flight $0A", 0x11: "bar $11", 0x13: "clamps $13", 0x14: "ball $14", 0x15: "rail $15", 0x16: "cab $16"})
 
 
+HOLE = 16                                                       # CIELAB's L from which a pixel of the arcade's is not near black
 DOT = (256 + 16 * 4 + 3, 16 + 9)                                # a bullet's pen 3 of palette 4, and the entry that map 2's records give it
 
 
@@ -52,20 +54,19 @@ class Arcade:
         X2.records(C.ROOT, s2["penmap"].astype(np.int64), s2["bank_of"], fb5)
         self.over = {t: {k: 16 * v[0] + v[1] for k, v in o.items()} for t, o in X2.OVERLAYS.items()}     # a solid's overlaid pens
         self.foot = S.boots(d.pal)
-        self.to1 = np.zeros(16, np.int64)
-        self.to1[1:] = V.nearest(V.shown(d.pal[2][1:]), d.pal[1][1:]) + 1
+        self.floor = {p: S.floor_row(d.pal, p) for p in range(16)}
 
     def entries(self, ow, typ, code, pal, t):
         r = S.pal_row(code, pal, typ)
         e = 16 * self.bank_of[r] + self.rows[r]
         if ow and ow[0] == "c":
-            q = self.m.solids[t].get(int(ow[1:]))
+            q = self.m.solids[t].get(int(ow[1:])) or self.m.solids.get(t - 1, {}).get(int(ow[1:]))   # (taken in this tick: drawn, then gone)
             for (p, pen), v in self.over.get(q[1] if q else None, {}).items():
                 if p == pal:
                     e = e.copy()
                     e[pen] = v
             if q and q[1] in S.ON_FLOOR:
-                e = np.where((e >> 4 == 2) & np.isin(e & 15, S.BAR_ENT), 16 + self.to1[e & 15], e)
+                e = np.where((e >> 4 == 2) & np.isin(e & 15, S.BAR_ENT), 16 + self.floor[pal], e)
         return e
 
     def picture(self, t):
@@ -133,7 +134,7 @@ def moments(m, argv):
 
 def main(argv):
     out = argv[1]
-    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs()
+    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs(C.ALL + C.LATER)
     d = P.Data()
     rows, loss = [], collections.defaultdict(lambda: [0.0, 0])
     tot, bands = collections.Counter(), collections.defaultdict(lambda: [0, 0, []])
@@ -170,6 +171,9 @@ def main(argv):
             tot["a flight early"] += int(early.sum())
             tot["moments with a flight early"] += bool(early.any())
             tot["his through N3_TMAP"] += int(p.mapped.sum())
+            hole = (p.ent == 0) & (labs[pn][..., 0] > HOLE)                              # (nothing of ours where the arcade has a colour)
+            tot["holes"] += int(hole.sum())
+            tot["moments with a hole"] += bool(hole.any())
             ka = np.array([str(o) for o in owners] + ["back", "front"])[np.where(who > 0, who - 1, who)]
             kb = np.array([str(o) for o in st["owners"]] + ["none", "back", "front"])[np.where(p.who > 0, p.who - 1, len(st["owners"]) + np.where(p.who == -1, 2, np.where(p.who == -2, 1, 0)))]
             other = int((bad & (ka != kb)).sum())

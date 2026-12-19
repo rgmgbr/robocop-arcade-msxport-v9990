@@ -39,7 +39,10 @@ KA, KB2, KB1, KEND = 0, 1328, 1456, 2960
 KA2 = 1104                                      # (round 4's second group of A: here one with the first)
 OWN5 = C.OWN4 + 5 * C.PAGE_CELLS                # round 5's first own cell: round 4's are 4096-4722, in pages 0 to 4
 FLASH = (0x03, 0x09, 0x0F, 0x11, 0x13, 0x1D, 0x2B)                      # what flashes on this map, the cab apart
-VOTE = tuple(t for t in FLASH if t not in (0x11, 0x13))                  # whose greens decide an entry's: the men's, not the bar's and the clamps'
+VOTE = tuple(t for t in FLASH if t not in (0x11, 0x13))                  # whose greens decide an entry's: the men's. But the entries that are most of
+#                                                                        the clamps or of the bar (GREY of them) get the green that is least far
+#                                                                        in lightness from everybody's (bank 1's 6: the middle one)
+GREY, LIGHT = 0.2, {7: 18, 12: 24, 8: 28}
 # ENTAB's numbers that only round 4 asks for (its arena's; its types $05, $06, $08, $29): records stand there, for the head has five banks
 HOLES = ((2970, 3077), (1610, 1934), (2708, 2780))
 HEAD_MOST = 40700                               # v9mt.py puts the scenes' table behind it (240 B for three) in those same five banks
@@ -75,24 +78,43 @@ def flash_maps(bk, runs):
                 if pal != 15 and (typ in FLASH or typ == "RoboCop"):
                     use[typ][S.pal_row(code % n, pal, q["type"] if q else None)] += np.bincount(cells[code % n].ravel(), minlength=16)
     g15 = bk.rows[15]
-    votes = np.zeros((4, 16, 16))
+    votes, every, things = np.zeros((4, 16, 16)), np.zeros((4, 16, 16)), np.zeros((4, 16))
     for t, u in use.items():
         u[:, 0] = 0
         for p in range(len(bk.bank_of)):
             for pen in range(1, 16):
-                if u[p, pen] and bk.bank_of[p] >= 0 and (t in VOTE or t == "RoboCop"):
-                    votes[bk.bank_of[p], bk.rows[p][pen], g15[pen]] += u[p, pen] / u.sum()
+                if u[p, pen] and bk.bank_of[p] >= 0:
+                    part = u[p, pen] / u.sum()
+                    every[bk.bank_of[p], bk.rows[p][pen], g15[pen]] += part
+                    if t in VOTE or t == "RoboCop":
+                        votes[bk.bank_of[p], bk.rows[p][pen], g15[pen]] += part
+                    else:
+                        things[bk.bank_of[p], bk.rows[p][pen]] += part
     gm = np.zeros((4, 16), np.int64)
-    lum = {7: 18, 8: 28, 12: 24}                                         # (what nobody showed: the green as bright as the colour)
-    banks = bk.m4.banks()
+    banks = S.banks_of(bk.m4)
     for b in range(4):
         for e in range(1, 16):
-            gm[b, e] = int(votes[b, e].argmax()) if votes[b, e].any() else min(lum, key=lambda g: abs(lum[g] - int(banks[b][e].max())))
+            gm[b, e] = int(votes[b, e].argmax()) if votes[b, e].any() else min(LIGHT, key=lambda g: abs(LIGHT[g] - int(banks[b][e].max())))      # (nobody showed it)
+            if things[b, e] > GREY:
+                gm[b, e] = min(LIGHT, key=lambda g: sum(every[b, e, h] * (LIGHT[g] - LIGHT[h]) ** 2 for h in LIGHT))
     rep = {}
     for t, u in use.items():
         bad = sum(u[p, pen] for p in range(len(bk.bank_of)) for pen in range(1, 16) if u[p, pen] and gm[bk.bank_of[p], bk.rows[p][pen]] != g15[pen])
         rep[t if isinstance(t, str) else f"{t:02X}"] = round(100 * float(bad / u.sum()), 1)
     return gm, rep
+
+
+def top_map(bk, fb):
+    """N3_TMAP: for each of bank 2's entries the one of bank 1 that shows RoboCop on the HUD's top lines: the nearest (CIELAB) to the arcade's
+    colours that he wears there as that entry; round 4's rule for what he does not wear."""
+    his, labs = C.pal()[256:272].astype(np.float64), C.V.lab(C.V.shown(np.asarray(fb[1])).astype(np.float64))
+    tm = M4.top_map(fb)
+    for e in range(1, 16):
+        pens = [p for p in range(1, 16) if bk.rows[0][p] == e]
+        if pens:
+            d = sum(np.sqrt(((labs - C.V.lab(his[p:p + 1])[0]) ** 2).sum(-1)) for p in pens)
+            tm[e] = int(d[1:].argmin()) + 1
+    return tm
 
 
 def swap_in():
@@ -108,16 +130,18 @@ def swap_in():
 def main():
     shutil.rmtree(NEW, ignore_errors=True)
     NEW.mkdir(parents=True)
-    seeds, kicks = range(int(os.environ.get("NF3_SEEDS", "4"))), int(os.environ.get("NF3_KICKS", "80"))
     view = B0.View()
-    fit = B0.fit(seeds, view, kicks)
+    if "NF3_SEEDS" in os.environ:                                      # bank 0's colours searched again (slow), in START's place
+        fit = B0.fit(range(int(os.environ["NF3_SEEDS"])), view, int(os.environ.get("NF3_KICKS", "80")))
+    else:
+        fit = B0.fit(view=view, start=B0.START)
     banks0 = fit["banks"]
     green = np.load(C.G4 / "fit4.npz")["penmap"][15]
     L = LY.build(fit, green)
     bk = S.build(fit)
-    fb = bk.m4.banks()                                                  # 1 to 3: round 4's
+    fb = S.banks_of(bk.m4)                                              # 1 to 3: round 4's, with his navy in bank 1
     play = HD.Play(bk, fit)
-    car = CAR.build(fb, play.start)
+    car = CAR.build(bk.m4, play.start)
     S.add_car(bk, car)
     # --- the cells: maps 1's and 2's and round 4's own where equal in any flip, else round 5's own
     byp, own, own_at = C.C4.by_pixels(bk.store), [], {}
@@ -163,18 +187,19 @@ def main():
     lows = HD.low(play, NEW, low1, fb, banks0)
     blank = M2.runs_of(h4, E4["V9_SW_BLANK"], E4["V9_SW_MID"])
     top1 = [c for b, e, c in blank if (b, e) == (0, 14)][0]              # the top group's two colours in bank 0's 14 and 15
-    assert fit["tops"] == [14, 15] and (banks0[:, 14:16] == banks0[0, 14:16]).all() and len(top1) == 2, (fit["tops"], top1)
+    assert fit["tops"] == [14, 15] and len(top1) == 2, (fit["tops"], top1)
     banksh = banks0.copy()                                              # the scenes as the blank writes them
     banksh[:, 14:16] = top1
     for b, e, c in blank:
-        if b == 0:
-            c[:] = [list(map(int, banksh[0][e + i])) for i in range(len(c))]
+        if b in (0, 1):                                                  # (bank 0's scene; bank 1 as round 5 has it)
+            c[:] = [list(map(int, (banksh[0] if b == 0 else fb[1])[e + i])) for i in range(len(c))]
     d = M2.run_bytes(blank)
     assert len(d) == E4["V9_SW_MID"] - E4["V9_SW_BLANK"]
     head[E4["V9_SW_BLANK"]:E4["V9_SW_MID"]] = d
     n = E4["V9_SW_LOW"] - E4["V9_SW_MID"]
-    mid, mid_cost = HD.H4.mid_runs(play.top, fb[2], banks0[0, 14:16], n)
+    mid, mid_cost, mid_worn = HD.mid(play, fb[2], banks0[0, 14:16], n)        # (its first run: scene 0's 14 and 15; each scene's are in its record)
     d = M2.run_bytes(mid)
+    assert mid[0][:2] == (0, 14)
     assert len(d) <= n, ("MID", len(d), n)
     head[E4["V9_SW_MID"]:E4["V9_SW_LOW"]] = d + bytes(n - len(d))
     M3 = HD.M3
@@ -187,15 +212,17 @@ def main():
     assert len(keys) == len(banks0)
     scl = ["; build/v9k/game3/v9k_scenes.inc: generated by tools/v9k/nf3/mkv9map3.py: round 5's scenes of palette bank 0, in round 4's form but for",
            "; the key, which has the camera's height too: dw x, db y: the scene is the LAST one with camxw >= x and (camyw - 292) / 4 < y (255: at any",
-           "; height). Scene 0 the floors, 1 the top floor with its sky, 2 the roof. No entry that changes at a cut is on the screen there"]
+           "; height). Scene 0 the floors, 1 the top floor with its sky, 2 the roof. No entry that changes at a cut is on the screen there. A record's",
+           "; bytes 3-8: the scene's own colours of entries 14 and 15 under the HUD's top group, for MID's first run (N3_SC_MID, N3_SC_MIDAT); its",
+           "; entries 14 and 15 are the top group's two, for the blank's. Bytes 9-34 (rounds 1's and 2's maps) are never read: 0"]
     for ln in (C.G4 / "v9k_scenes.inc").read_text().splitlines():
         if ": equ " in ln:
             scl.append(f"V9_NSCN: equ {len(banks0)}" if ln.startswith("V9_NSCN:") else ln)
     scl.append("scn_tab:")
     for (kx, ky), b0, bh in zip(keys, banks0, banksh):
-        maps = {b: [0] + [int(v) + 1 for v in M2.near(fb[b][1:], b0[1:])] for b in (2, 3)}
+        under = [int(v) for c in b0[14:16] for v in c]
         rgb = [int(v) for c in bh[1:] for v in c]
-        scl += [f"        dw {kx}", f"        db {ky}", "        db " + ",".join(map(str, maps[2])), "        db " + ",".join(map(str, maps[3])),
+        scl += [f"        dw {kx}", f"        db {ky}", "        db " + ",".join(map(str, under + [0] * 10)), "        db " + ",".join(["0"] * 16),
                 "        db " + ",".join(map(str, rgb[:24])), "        db " + ",".join(map(str, rgb[24:]))]
     (NEW / "v9k_scenes.inc").write_text("\n".join(scl) + "\n")
     shared = [e for e in range(1, 16) if (banks0[:, e] == banks0[0, e]).all()] or list(range(1, 16))
@@ -265,7 +292,7 @@ def main():
     # --- the includes
     HD.icon_inc(NEW)
     gm, gm_rep = flash_maps(bk, None)
-    tm = M4.top_map(fb)
+    tm = top_map(bk, fb)
     lab.update(NREC=len(recs), NKEY=len(stk), NSTORE=KEND, NCELL=OWN5 + len(own), MAP=3, HPB2=lows["F"]["banks"][0], HPB3=lows["F"]["banks"][1],
                FA_N=js["patterns"]["front3"]["raw"], BA_N=js["patterns"]["back3"]["raw"], FC_C0=C.WX0 // 8, FC_N=C.COLS, BC_C0=C.WX0 // 8, BC_N=C.COLS, BC_I0=C.COLS,
                SCROLL_Y=C.CY1 - 16 + 36, SCROLL_YB=C.CY1 - 16 + 36, KA1=KA, KA2=KA2, KB2=KB2, KB1=KB1, KA1_N=min(len(order), KA2), KA2_N=min(len(order), nA) - KA2,
@@ -279,13 +306,13 @@ def main():
             inc.append(ln)
     inc += [f"{k}: equ {v}" for k, v in ov.items()]
     (NEW / "v9k.inc").write_text("\n".join(inc) + "\n")
-    write_objects(bk, L, gm, gm_rep, tm, HD.H4.MID_LINE + sum(len(c) for b, e, c in mid))
+    write_objects(bk, L, gm, gm_rep, tm, HD.TMAP_Y, E4["V9_SW_MID"] - E4["V9_SW_BLANK"] + 3)
     js.update(keys={"all": len(order), "A": min(len(order), nA), "B": max(0, len(order) - nA), "copies_in_A_pct": round(100 * in_a, 1), "unseen": sum(1 for k in order if not need[k])},
               records=len(recs), entab=len(ent), head=len(v9h), head_banks=-(-len(v9h) // BANK), bank_fill=[len(b) for b in banks],
               types={f"{t:02X}": {"entab": a, "frames": nf, "sets": bk.sets[t]["npv"], "flags": fl} for t, (a, nf, fl) in bk.ety.items()},
-              tiles={"front": len(L["tA"]), "back": len(L["tB"])}, flights_patterns=L["n_flights"], flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost,
+              tiles={"front": len(L["tA"]), "back": len(L["tB"])}, flights_patterns=L["n_flights"], flash_wrong_pct=gm_rep, mid=[[b, e, len(c)] for b, e, c in mid], mid_cost=mid_cost, mid_last_worn=mid_worn,
               low={s: {"banks": r["banks"], "writes": [[b, e] for b, e, _ in r["writes"]], "pixels_x_ticks": r["cost"], "least_slack": r["least_slack"]} for s, r in lows.items()},
-              car={"swapped": car["swapped"], "loss": car["loss"]}, scenes={"keys": keys, "entries_changed": fit["changes"], "loss": fit["report"], "joined": str(fit["joined"])},
+              car={"swapped": car["swapped"], "loss": car["loss"]}, holes=[list(h) for h in HOLES], scenes_n=len(keys), scenes={"keys": keys, "entries_changed": fit["changes"], "loss": fit["report"], "joined": str(fit["joined"])},
               named={k: [at, len(bk.named[k])] for k, at in sorted(bk.at_of.items(), key=lambda q: q[1])})
     packed = {"head": len(v9h), "cells": sum(p["packed"] for p in pages), "patterns": sum(s["packed"] for p in js["patterns"].values() for s in p["streams"]),
               "maps": sum(z["packed"] for z in js["zx0"].values())}
@@ -310,7 +337,7 @@ WHAT = {"SOL": "the solids by type (0-15)", "HELP": "the HELP bubble: the hostag
         "LINK": "one link of its chain, from the link's own place (the arcade's 16 x 16 cell's top left): in front of the ball, the last one drawn in front"}
 
 
-def write_objects(bk, L, gm, gm_rep, tm, tmap_y):
+def write_objects(bk, L, gm, gm_rep, tm, tmap_y, mid_at):
     """v9k3.inc: the objects drawn by code, with their ENTAB numbers and places."""
     o = ["; build/v9k/game3/v9k3.inc: generated by tools/v9k/nf3/mkv9map3.py: round 5's objects drawn by code, in round 4's v9k4.inc's way.",
          "; The numbers that round 4 has too are round 4's own (N3_SOL = M4_SOL ...): one code can draw both rounds' solids, shots, hostages"]
@@ -344,7 +371,10 @@ def write_objects(bk, L, gm, gm_rep, tm, tmap_y):
     o += ["; RoboCop on the HUD's top lines (each flight takes him up there before the camera follows): round 4's M4_TMAP rule: a piece of his in bank 2",
           "; whose first line on the window is under N3_TMAP_Y, not in the green: its cell through this map, shown with bank 1",
           f"N3_TMAP_Y:      equ {tmap_y}", "N3_TMAP:   db " + ", ".join(map(str, tm)),
-          f"N3_BL_MID:      equ {HD.H4.MID_LINE}".ljust(28) + "; MID's line (round 4's): its entry k in force from line 33 + k"]
+          f"N3_BL_MID:      equ {HD.H4.MID_LINE}".ljust(28) + "; MID's line (round 4's): its entry k in force from line 33 + k",
+          "; --- bank 0's entries 14 and 15 under the HUD's top group are the scene's own: at a scene's change its record's six bytes from N3_SC_MID on",
+          "; go to SWRAM + N3_SC_MIDAT (the colours of MID's first run). At any time in that tick: nothing on the screen wears them at a cut",
+          "N3_SC_MID:      equ 3", f"N3_SC_MIDAT:    equ {mid_at}"]
     o += ["; --- POWER's bar under 8 points is red: the LOW run N3LOW_RED in place of the stretch F's (n3low.inc)"]
     (NEW / "v9k3.inc").write_text("\n".join(o) + "\n")
 

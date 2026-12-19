@@ -96,11 +96,12 @@ camera's y modulo 512.
 ### 3.3 The colours
 
 - Bank 0 for the walls, by scene: the floors, and the roof with its sky. Banks 1 to 3 are the crowd's as round 4 has them, so that its cells are shared byte for byte.
-- Only the flights wear the arcade's palette 14; the slab wears 11, the clamps and the bar 12, the ball and the chain 2, the rail 1, the cab 1 and 11 (nf3, nf1). So the slabs, the clamps and the bar are
-  plain sprites in round 4's banks, and the flights, the cab, the ball and the chain take bank 0. Three scenes: the floors, the top floor with its sky, the roof.
-- The cab's hit flash is a second set of its names shown through palette bank 2 (nf3).
-- The sky is in view from the moment the camera climbs to the top floor (its teal at camera y 363, always at camera x 1,024: nf1). A change of scene must not be seen.
-- On every floor the ground is the window's line 204, so his boots and the men's legs stand on POWER's own lines (196-203): the bar has five entries of bank 2 that nobody wears down there (nf3).
+- The flights are the arcade's palette 14, the slabs 11, the clamps and the bar 12, the ball and its chain 2, the rail 1, the cab 1 and 11 (V, NF1 and NF3: the captures' sprite lists; the plan first had the slabs and the clamps in 14).
+  So the slabs, the clamps and the bar are plain sprites in round 4's banks 1 to 3; the walls, the flights, the cab and the ball with its chain are in bank 0, by three scenes: the floors, the top floor with its sky, the roof
+  (section NF3 of docs/V9990_PLAN.md).
+- The cab's hit flash is a second set of its names shown through palette bank 2 (NF3).
+- The sky is in view from the moment the camera climbs to the top floor (world y under 368, x from 1,024 on): from the arcade's camera y 363 up, on flight 6. A change of scene must not be seen; the cut is at 420.
+- On every floor the ground is the window's line 204, so his boots and the men's legs stand on POWER's own lines (196-203): the bar has five entries of bank 2 that nobody wears down there (NF3).
 
 ### 3.4 The memory
 

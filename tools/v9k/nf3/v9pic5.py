@@ -58,6 +58,8 @@ class Data(P4.Data):
         self.tmap = np.array([int(v) for v in asm_words(inc, "N3_TMAP")])
         w = asm_words((g / "v9k_scenes.inc").read_text(), "scn_tab")
         self.scenes = [(int(w[79 * i]), int(w[79 * i + 1]), np.array([0, 0, 0] + [int(v) for v in w[79 * i + 34:79 * i + 79]]).reshape(16, 3)) for i in range(len(w) // 79)]
+        at = self.o["N3_SC_MID"] - 1                              # (of the record's items: its first is a word)
+        self.under = [np.array([int(v) for v in w[79 * i + at:79 * i + at + 6]]).reshape(2, 3) for i in range(len(w) // 79)]      # 14, 15 under the top group
         self.pal = np.frombuffer(self.h[e["V9_PAL"]:e["V9_PAL"] + 192], np.uint8).reshape(4, 16, 3).astype(np.int64)
         self._cells = {}
         self.e1, self.h1 = C.equates(C.G1 / "v9k.inc"), (C.G1 / "v9h.bin").read_bytes()
@@ -116,8 +118,9 @@ class Data(P4.Data):
         return out
 
     def scene(self, cam):
+        """The scene's number by the camera's place."""
         cx, cy = cam
-        return [b for kx, ky, b in self.scenes if cx >= kx and (cy + 36 - 292) // 4 < ky][-1]
+        return [i for i, (kx, ky, b) in enumerate(self.scenes) if cx >= kx and (cy + 36 - 292) // 4 < ky][-1]
 
     def low_index(self, state):
         s = self.stretch(state["cam"][0])
@@ -199,10 +202,13 @@ class Data(P4.Data):
         if hud:
             for b, e, cols in self.run("V9_SW_BLANK", "V9_SW_MID"):
                 banks[b, e:e + len(cols)] = cols
-        s = self.scene(state["cam"]).copy()
+        n = self.scene(state["cam"])
+        banks[0] = self.scenes[n][2]
         if not hud:
-            s[14:16] = self.run("V9_SW_MID", "V9_SW_LOW")[0][2]       # (the scenes as the blank writes them hold the top group's two)
-        banks[0] = s
+            banks[0, 14:16] = self.under[n]                            # (the scenes as the blank writes them hold the top group's two)
+        mid = self.run("V9_SW_MID", "V9_SW_LOW")
+        assert mid[0][:2] == (0, 14) and self.o["N3_SC_MIDAT"] == self.e["V9_SW_MID"] - self.e["V9_SW_BLANK"] + 3
+        mid[0] = (0, 14, self.under[n])                                # (the engine's copy at the scene's change)
         if hud and self.weapon3(state):
             e = self.hud_e["N3_WPENT"]
             banks[e >> 4, e & 15] = self.icon_col[:3]
@@ -215,7 +221,7 @@ class Data(P4.Data):
                 for i, c in enumerate(cols):
                     out[k if hud else 0:, 16 * b + e + i] = c
                     k += 1
-        band(self.o["N3_BL_MID"], self.run("V9_SW_MID", "V9_SW_LOW"))
+        band(self.o["N3_BL_MID"], mid)
         car = range(self.e["V9_CAR_BASE"], self.e["V9_CAR_BASE"] + 4)
         if any(o[0] in car for o in state["objs"]):
             for b, e, cols in self.run("V9_SW_CAR", "V9_SW_LT"):
