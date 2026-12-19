@@ -58,8 +58,9 @@ screen, 0-99; without --tag 0, the release (no number, the test-only code left o
 then takes a Konami SCC ROM for an FM-PAC game (robocop2, 2026-10-22).
 
 The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs moves for any of it):
-- --later 5,6,7: maps that nobody plays yet. Their grids and spawn lists (M<n>, S<n>) stay out: their rows in the tables name a stub's bank, and
-  their banks, the rooms (NAME=~N) and the far banks left out (--far -) are the free banks, printed at the end;
+- --later 5,6,7: maps that nobody plays yet. Their grids and spawn lists (M<n>, S<n>) stay out: their rows in the tables stay as they were (a
+  poison build's name the marker's bank), and their banks, the rooms (NAME=~N), the far banks left out (--far -) and the guard's bank are the
+  free banks, printed at the end;
 - --fill NAME=file: a blob in free banks side by side, chosen here (NAME_BANK in rom.inc, the text of NAME's .inc as another blob's; its folder
   is not on the include path: what code includes from there is copied into build/rom under a name of its own);
   --fill NAME=file,FIRST,N: N banks of the file from its bank FIRST on (a head longer than the free banks side by side);
@@ -1228,8 +1229,9 @@ def main(argv: list[str]) -> int:
         print(f"the far banks reach bank {max(far_banks)}: past 2 MB less the last bank", file=sys.stderr)
         return 1
     bank_of = {name: b for name, _, b in blob_at + fill_at}
-    for num in later:                           # (nf0) a later map's rows name a stub's bank (no reader: nobody plays it)
-        bank_of[f"M{num}"] = bank_of[f"S{num}"] = stub_bank
+    if poison:                                  # (nf0) a later map's rows in the tables keep the numbers of before, so that no
+        for num in later:                       # byte of those banks changes (no reader: nobody plays it); here the marker's
+            bank_of[f"M{num}"] = bank_of[f"S{num}"] = stub_bank
 
     def blob_last_bank(bname):                  # (m2g) --blobtail's bank: the blob's last
         bpath, b = {n: (p, k) for n, p, k in blob_at}[bname]
@@ -1304,6 +1306,7 @@ def main(argv: list[str]) -> int:
     far_names = {far_name(f, n) for n, f in enumerate(fars)}
     boss_bank = {2: "FAR8", 4: "FAR11", 3: "FAR25", 5: "FAR26", 6: "FAR20", 7: "FAR22"}  # each map's boss bank (F8c: map 3's crane, FAR25; F10d2: map 5's, FAR26; M6c: map 6's robots, FAR20; F12b1: map 7's $25, FAR22)
     boss_real = {far_name(f, n) for n, f in enumerate(fars) if f}    # (a reserved bank, "-", holds no boss)
+    boss_real |= {boss_bank[m] for m in later if m in boss_bank and not poison}     # (nf0: a later map's row as it was)
     for num in range(2, 8):
         if num in st_rows:
             mcols, nrec, has_s, mrows = st_rows[num]
