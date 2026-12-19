@@ -298,10 +298,7 @@ class Makefile(unittest.TestCase):
     """V9LATER: what comes back when a map's round is built"""
 
     def rom_line(self, *more):
-        with tempfile.TemporaryDirectory() as d:                            # (round 5's pictures have a step of their own: an empty rule)
-            mk = Path(d) / "v9game3.mk"
-            mk.write_text(".PHONY: v9game3\nv9game3: ;\n")
-            r = subprocess.run(["make", "-f", "Makefile", "-f", str(mk), "-n", "--no-print-directory", "rom", "TAG=44", *more], capture_output=True, text=True, cwd=ROOT)
+        r = subprocess.run(["make", "-n", "--no-print-directory", "rom", "TAG=44", *more], capture_output=True, text=True, cwd=ROOT)
         t = re.search(r"tools/mkrom\.py (?:[^\n]*\\\n)*[^\n]*", r.stdout)
         self.assertTrue(t, r.stderr[-400:])
         return " ".join(t[0].replace("\\\n", " ").split())
@@ -318,16 +315,6 @@ class Makefile(unittest.TestCase):
         t = self.rom_line("V9R5BANKS=FAR41=!msx/v9k/a.asm V9H3=b.bin,0,5", "V9R5BANK0=FAR42=!msx/v9k/c.asm", "V9R5TAILS=V3C0=d.zx0 V3C1=e.zx0")
         for want in ("--fill FAR41=!msx/v9k/a.asm", "--fill V9H3=b.bin,0,5", "--fill64 FAR42=!msx/v9k/c.asm", "--tail V3C0=d.zx0", "--tail V3C1=e.zx0"):
             self.assertIn(want, t)
-        self.assertNotIn("game3", t)
-
-    def test_round_5s_pictures(self):
-        t = self.rom_line("V9R5PIC=1", "V9R5CELS=0 1", "V9R5TAILS=MORE=d.zx0")
-        self.assertIn("--fill V9H3=build/v9k/game3/v9h.bin ", t)
-        tails = re.findall(r"--tail (\w+)=(\S+)", t)
-        self.assertEqual(tails, [("MORE", "d.zx0")] + [(f"V3{n}", f"build/v9k/game3/{f}.zx0") for n, f in (
-            ("CEL0", "cells3_0"), ("CEL1", "cells3_1"), ("FRO0", "front3_0"), ("BAC0", "back3_0"), ("FMAP", "front3map"), ("FTIL", "front3tile"),
-            ("BMAP", "back3map"), ("BTIL", "back3tile"), ("CAB", "cab3"))])
-        self.assertNotIn("build/v9k/game3 ", t)
 
 
 if __name__ == "__main__":

@@ -456,15 +456,7 @@ V9R5BANK0 ?=
 # - ZX0 streams for the set-up (tools/zx0.py pack), over the ends of the effects' banks: NAME=file, NAME_BANK and NAME_AT its first byte's
 #   place, unpacked by msx/v9k/v9tail.asm
 V9R5TAILS ?=
-# - round 5's pictures: nf3's files (tools/v9k/map3pic.mk makes them: v9game3). V9R5PIC=1 makes them and puts them in: the head V9H3, five banks
-#   side by side (V9H3_BANK its first), and the streams over the ends of the effects' banks (V3CEL0_BANK and V3CEL0_AT, its own cells, ...).
-#   A second stream of cells (cells3_1.zx0) is one more number in V9R5CELS. Round 4's cells, which round 5 shares, stay where they are
-V9R5PIC ?= 0
-V9R5CELS ?= 0
-V9R5PICB = $(if $(filter 1,$(V9R5PIC)),V9H3=$(V9G3)/v9h.bin)
-V9R5PICT = $(if $(filter 1,$(V9R5PIC)),$(foreach n,$(V9R5CELS),V3CEL$(n)=$(V9G3)/cells3_$(n).zx0) \
-	$(foreach f,FRO0=front3_0 BAC0=back3_0 FMAP=front3map FTIL=front3tile BMAP=back3map BTIL=back3tile CAB=cab3,V3$(subst =,=$(V9G3)/,$(f)).zx0))
-V9R5ARGS = $(foreach b,$(V9R5BANKS) $(V9R5PICB),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS) $(V9R5PICT),--tail $(b))
+V9R5ARGS = $(foreach b,$(V9R5BANKS),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS),--tail $(b))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
@@ -1210,9 +1202,6 @@ include tools/v9k/map2.mk
 include tools/v9k/m2tb/m2chain.mk
 # (jy1, jy3) map 4's captures and data
 include tools/v9k/map4.mk
-# (nf0) map 3's data (round 5: V9R5PIC above), when the step that makes them (nf3) is in the tree
--include tools/v9k/map3pic.mk
-$(if $(filter 1,$(V9R5PIC)),$(eval v9inc: v9game3))
 # (jy4) map 4's data starts from maps 1's and 2's heads: their makers, for a make -n with nothing built
 $(BUILD)/v9k/game/v9h.bin: | v9game ;
 $(BUILD)/v9k/game2/v9h.bin: | v9game2 ;
