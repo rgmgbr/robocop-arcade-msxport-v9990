@@ -990,6 +990,7 @@ g4l3:   ld l,(iy+en_y-en_on)
         call J4_RW
 g4l9:   ld de,SL_LEN
         add iy,de
+g4i_ho: nop                     ; (at CG_HLD, CB93h: msx/lift_far.asm x_lift_go reads it on every map: not 0, no lift goes)
         pop bc
         djnz g4i_lv
         ret
@@ -1008,8 +1009,8 @@ g4_ime:
 J4_LV:     equ G4_RAM
 J4_LX:     equ G4_RAM+g4i_lx-g4_img
 J4_CK:     equ G4_RAM+g4i_ck-g4_img
-        if g4_ime-g4_img > G4_RAML
-        error "msx/v9k/v9gate4.asm: g4_img past G4_RAM"
+        if (g4_ime-g4_img > G4_RAML) | (G4_RAM+g4i_ho-g4_img-CG_HLD)
+        error "msx/v9k/v9gate4.asm: g4_img past G4_RAM, or its nop not at CG_HLD"
         endif
 
 J4_HOOKS:  equ 15               ; (j4_hook's records)
