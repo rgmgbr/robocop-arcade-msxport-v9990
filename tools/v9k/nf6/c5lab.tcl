@@ -17,13 +17,15 @@
 #              n5y: nobody there dies of touching him, and the hostage, her taker and a thrower live through the whole fight; 2: till the crane
 #              is made (n5z, n5f)
 # ::c5_weak    {N TYPE V}: the energy of everybody of TYPE put to V behind the Nth line from the crane's making, ::c5_alive ended (n5f, n5z: the taker)
+# ::c5_nogate  1: the crowd's gate lets everybody in at once, as the arcade (msx/v9k/v9gate5.asm W5_OFF): for the runs beside MAME's
+# ::c5_every   the V9990's frames of every Nth picture from the boss point on alone (::j4_every of tools/v9k/jy4/j4run.tcl: 0 until then)
 # ::c5_nodrum  1: the drums at x 1540-1600 never come (n5q's player had shot them on his way)
 # Adds to OUT/r5_log.txt from the boss point on, a tick a line, the state after the tick before (n: as the pilot's "T" lines):
 #   "C n edph cqt age on x vx st hp fl  bon ang spd r bx by  opon optype opx opy opact opframe opdead  rx ry st aim energy bhp bon_  dt knock kfrom cool bcool
 #    2a 2b nex nproj score"
 #   "S n code"  the sounds (the pilot's)
 foreach {v d} {c5_off 0 c5_rec 117 c5_jx 1640 c5_x 1675 c5_legs {r5l_fight} c5_pre {}} { if {![info exists ::$v]} { set ::$v $d } }
-foreach {v d} {r5_objs 0 c5_keep 0 c5_hp {} c5_nodrum 0 c5_alive 0 c5_weak {}} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {r5_objs 0 c5_keep 0 c5_hp {} c5_nodrum 0 c5_alive 0 c5_weak {} c5_every 0 c5_nogate 0} { if {![info exists ::$v]} { set ::$v $d } }
 source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
 for {set i 0} {$i < $::rg_label(XS_N5)} {incr i} { set a [expr {$::rg_label(XS_B5) + $i * $::r5_sl}]; lappend ::r5_blk C[expr {23 + $i}] $a $a }
 set ::c5_n0 -1
@@ -110,9 +112,11 @@ rename r5_lineout r5_lineout0
 proc r5_lineout {n k} {
     r5_lineout0 $n $k
     upvar #0 ::r5_st s
+    if {$::c5_nogate} { poke $::rg_label(W5_OFF) 1 }
     if {$::c5_weak ne {} && $::c5_n0 > 0 && $n - $::c5_n0 == [lindex $::c5_weak 0]} { set ::c5_alive 0; c5_crowd [lindex $::c5_weak 1] [lindex $::c5_weak 2]; r5_put "Q $n weakened $::c5_weak" }
     if {$::c5_alive && $s(cx) >= 1200 && ($::c5_alive == 1 || $s(ed) < 2)} { c5_crowd {1 2 43 29 15 9 3} 9 }
     if {$s(ed) < 1} return
+    if {$::c5_every} { set ::j4_every $::c5_every }
     set v $::r5_vn
     set a [expr {$v + 260}]
     set nex 0
