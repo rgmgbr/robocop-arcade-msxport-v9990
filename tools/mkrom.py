@@ -58,9 +58,11 @@ screen, 0-99; without --tag 0, the release (no number, the test-only code left o
 then takes a Konami SCC ROM for an FM-PAC game (robocop2, 2026-10-22).
 
 The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs moves for any of it):
-- --later 5,6,7: maps that nobody plays yet. Their grids and spawn lists (M<n>, S<n>) stay out: their rows in the tables name a stub's bank, and
-  their banks, the rooms (NAME=~N) and the far banks left out (--far -) are the free banks, printed at the end;
-- --fill NAME=file: a blob in free banks side by side, chosen here (NAME_BANK in rom.inc, NAME's .inc included as another blob's);
+- --later 5,6,7: maps that nobody plays yet. Their grids and spawn lists (M<n>, S<n>) stay out: their rows in the tables stay as they were (a
+  poison build's name the marker's bank), and their banks, the rooms (NAME=~N), the far banks left out (--far -) and the guard's bank are the
+  free banks, printed at the end;
+- --fill NAME=file: a blob in free banks side by side, chosen here (NAME_BANK in rom.inc, the text of NAME's .inc as another blob's; its folder
+  is not on the include path: what code includes from there is copied into build/rom under a name of its own);
   --fill NAME=file,FIRST,N: N banks of the file from its bank FIRST on (a head longer than the free banks side by side);
   --fill FARn=!msx/file.asm: the next far bank in one of them. --fill64: the same for what begins with 64 zero bytes: the only kind
   that the bank after blob R4S takes, since the last sound of R4S ends there (msx/sound.asm ps_refill reads them);
@@ -593,16 +595,20 @@ def runs_text(banks) -> str:
 SFX_PAD = 64                    # (nf0) the zero bytes a sound ends with: msx/sound.asm ps_refill may read them in the next bank
 
 
-def place_fills(items, free, holed=frozenset()):
-    """(nf0) --fill, --fill64: {name: its first bank} for items (name, banks side by side, whether it begins with SFX_PAD zeros),
-    the largest first, each at the start of the shortest run of free banks that holds it; and the banks left. A bank of holed (its first
-    SFX_PAD bytes must stay 0) takes only an item that begins with zeros, which goes there first. ValueError when one has no run."""
+def place_fills(items, free, holed=frozenset(), short={}):
+    """(nf0) --fill, --fill64: {name: its first bank} for items (name, bytes, whether it begins with SFX_PAD zeros), the
+    largest first, each at the start of the shortest run of free banks that holds it; and the banks left. A bank of holed (its first
+    SFX_PAD bytes must stay 0) takes only an item that begins with zeros, which goes there first. A bank of short ({bank: the bytes it holds})
+    is the last choice, for an item of one bank that is no longer (code: 1 byte here, its own length is checked once assembled).
+    ValueError when one has no run."""
     left, at = set(free), {}
-    for name, n, zeros in sorted(items, key=lambda t: (-t[1], not t[2])):
-        runs = [(0, 1, b) for b in sorted(left & holed) if zeros and n == 1] + [(1, k, b) for b, k in bank_runs(left - holed)]
-        fit = [(w, k, b) for w, k, b in runs if k >= n]
+    for name, size, zeros in sorted(items, key=lambda t: (-t[1], not t[2])):
+        n = max(1, (size + BANK - 1) // BANK)
+        whole = left - holed - set(short)
+        fit = [(0, 1, b) for b in left & holed if zeros and n == 1] + [(1, k, b) for b, k in bank_runs(whole) if k >= n]
+        fit += [(2, 1, b) for b in left & set(short) if size <= short[b]]
         if not fit:
-            raise ValueError(f"--fill {name}: {n} banks side by side, the free ones are {runs_text(left - holed)}")
+            raise ValueError(f"--fill {name}: {size} bytes, {n} banks side by side; the free ones are {runs_text(whole)}")
         at[name] = min(fit)[2]
         left -= set(range(at[name], at[name] + n))
     return at, left
@@ -1173,10 +1179,12 @@ def main(argv: list[str]) -> int:
         elif name[:1] in "MS" and name[1:].isdigit() and int(name[1:]) in later:
             pool |= set(range(b, b + n - any(bname == name for _, bname, _ in blob_tails)))
     holed = {b + (path.stat().st_size + BANK - 1) // BANK for name, path, b in blob_at if name == "R4S"}    # (round 4's last sound ends there)
+    if pool and GUARD_BANK >= fresh and all(n in far_in or far_bank + n < SND_BANK and n < farx for n in range(len(fars))):
+        pool.add(GUARD_BANK)                    # (the guard's bank, when no far bank goes after the blobs: free but for its
+                                                # tag, which msx/guard.asm alone reads, at power-on)
     try:
-        fill_to, pool_left = place_fills([(name, int(path[1:]) if path[0] == "~" else 1 if path[0] == "!" else
-                                           max(1, (Path(path).stat().st_size + BANK - 1) // BANK), name in zero64)
-                                          for name, path in fills], pool, holed)
+        fill_to, pool_left = place_fills([(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else
+                                           Path(path).stat().st_size, name in zero64) for name, path in fills], pool, holed, {GUARD_BANK: GUARD_AT})
         tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
                                          (sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
     except ValueError as e:
@@ -1221,8 +1229,9 @@ def main(argv: list[str]) -> int:
         print(f"the far banks reach bank {max(far_banks)}: past 2 MB less the last bank", file=sys.stderr)
         return 1
     bank_of = {name: b for name, _, b in blob_at + fill_at}
-    for num in later:                           # (nf0) a later map's rows name a stub's bank (no reader: nobody plays it)
-        bank_of[f"M{num}"] = bank_of[f"S{num}"] = stub_bank
+    if poison:                                  # (nf0) a later map's rows in the tables keep the numbers of before, so that no
+        for num in later:                       # byte of those banks changes (no reader: nobody plays it); here the marker's
+            bank_of[f"M{num}"] = bank_of[f"S{num}"] = stub_bank
 
     def blob_last_bank(bname):                  # (m2g) --blobtail's bank: the blob's last
         bpath, b = {n: (p, k) for n, p, k in blob_at}[bname]
@@ -1298,6 +1307,7 @@ def main(argv: list[str]) -> int:
     boss_bank = {2: "FAR8", 4: "FAR11", 3: "FAR25", 5: "FAR26", 6: "FAR20", 7: "FAR22"}  # each map's boss bank (F8c: map 3's crane, FAR25; F10d2: map 5's, FAR26; M6c: map 6's robots, FAR20; F12b1: map 7's $25, FAR22)
     boss_real = {far_name(f, n) for n, f in enumerate(fars) if f}    # (a reserved bank, "-", holds no boss)
     type_bank = {m: f for m, f in ((4, "FAR40"), (3, "FAR44")) if f in far_names}     # (jy5, nf2) maps with a type bank of their own
+    boss_real |= {boss_bank[m] for m in later if m in boss_bank and not poison}     # (nf0: a later map's row as it was)
     for num in range(2, 8):
         if num in st_rows:
             mcols, nrec, has_s, mrows = st_rows[num]
@@ -1560,8 +1570,8 @@ def main(argv: list[str]) -> int:
                   + "\n" for g in range(len(GRADES))))
     code = out.with_suffix(".code.bin")
     incs = []                                   # (and the blobs' folders: their data includes)
-    for path in [p for _, p, _ in blob_at + fill_at if p] + [p for _, p in stubs_hi]:     # (K3c: a stub's folder too)
-        if str(path.parent) not in incs:
+    for path in [p for _, p, _ in blob_at] + [p for _, p in stubs_hi]:     # (K3c: a stub's folder too; nf0: a --fill's never:
+        if str(path.parent) not in incs:        # z80asm looks into the last folder first, and round 5's v9k.inc is not round 1's)
             incs += [str(path.parent)]
     r = subprocess.run(["z80asm", "-I", str(inc.parent), "-I", str(Path(asm).parent)] + [a for d in incs for a in ("-I", d)]
                        + ["-o", str(code), "--label=" + str(out.with_suffix(".labels")), str(asm)],
@@ -1843,8 +1853,8 @@ def main(argv: list[str]) -> int:
             return 1
         image[at:at + BANK] = (POISON_TAG * (BANK // len(POISON_TAG) + 1))[:BANK]
         for b in pool_left:                     # (jy2, nf0) the free banks too: what was there must never be read
-            at = b * BANK + (SFX_PAD if b in holed else 0)
-            image[at:(b + 1) * BANK] = (POISON_TAG * (BANK // len(POISON_TAG)))[:(b + 1) * BANK - at]
+            at, n = b * BANK + (SFX_PAD if b in holed else 0), GUARD_AT if b == GUARD_BANK else BANK - (SFX_PAD if b in holed else 0)
+            image[at:at + n] = (POISON_TAG * (BANK // len(POISON_TAG)))[:n]
     try:
         zero_heads(image, holed)                # (nf0) whatever is there now
     except ValueError as e:
@@ -1915,7 +1925,8 @@ def main(argv: list[str]) -> int:
                                                                  ", filled with the marker" if poison else ", empty"))
     if pool:                                    # (nf0)
         print(f"free banks: {runs_text(pool_left)} ({len(pool_left)} of {len(pool)})" + (", filled with the marker" if poison else ", empty") +
-              "".join(f"; {b} from its byte {SFX_PAD} on (--fill64)" for b in sorted(pool_left & holed)))
+              "".join(f"; {b} from its byte {SFX_PAD} on (--fill64)" for b in sorted(pool_left & holed)) +
+              (f"; {GUARD_BANK} but for its last {BANK - GUARD_AT} bytes (rom_guard's tag)" if GUARD_BANK in pool_left else ""))
     if sfx and v9k:
         print(f"the effects' banks' ends: {sum(n for _, _, n in tail_to.values())} bytes in {len(tail_to)} streams, {tail_left} left")
     if poison:

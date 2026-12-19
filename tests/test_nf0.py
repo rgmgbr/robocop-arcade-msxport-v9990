@@ -23,30 +23,37 @@ import z80mini  # noqa: E402
 import zx0  # noqa: E402
 
 BANK = 0x2000
-FREE = {46, 48, 52, 159, 213, 223, 224, 225, 226, 227}           # the free banks of this step's build; 159's head is a sound's
+FREE = {46, 48, 52, 159, 213, 223, 224, 225, 226, 227, 254}      # the free banks of this step's build; 159's head is a sound's
 HOLED = frozenset({159})
+SHORT = {254: 0x1FF0}                                            # msx/guard.asm's tag is at its end
+CODE = 1                                                         # (code: its length is not known yet)
 
 
 class Fills(unittest.TestCase):
     """--fill, --fill64: the place of each"""
 
+    def place(self, *items):
+        return mkrom.place_fills(items, FREE, HOLED, SHORT)
+
     def test_round_5s_lists(self):
-        at, left = mkrom.place_fills([("FAR41", 1, False), ("V9H3", 5, False), ("FAR42", 1, True)], FREE, HOLED)
-        self.assertEqual(at, {"V9H3": 223, "FAR42": 159, "FAR41": 46})      # the long one side by side, the zeros first to 159
-        self.assertEqual(left, {48, 52, 213})
+        at, left = self.place(("FAR41", CODE, False), ("FAR42", CODE, False), ("V9H3", 40803, False), ("FAR43", CODE, True), ("FAR44", CODE, False))
+        self.assertEqual(at, {"V9H3": 223, "FAR43": 159, "FAR41": 46, "FAR42": 48, "FAR44": 52})      # the long one side by side, the zeros first to 159
+        self.assertEqual(left, {213, 254})
 
     def test_none_over_another(self):
-        items = [(f"B{i}", 1, False) for i in range(9)]
-        at, left = mkrom.place_fills(items, FREE, HOLED)
-        self.assertEqual((sorted(at.values()), left), (sorted(FREE - HOLED), HOLED))
+        at, left = self.place(*[(f"B{i}", BANK, False) for i in range(9)])
+        self.assertEqual((sorted(at.values()), left), (sorted(FREE - {159, 254}), {159, 254}))
+        at, left = self.place(*[(f"B{i}", BANK, False) for i in range(9)], ("C", CODE, False), ("Z", BANK, True))
+        self.assertEqual((at["C"], at["Z"], left), (254, 159, set()))
 
     def test_a_piece_too_many(self):
-        for items in ([(f"B{i}", 1, False) for i in range(10)],              # ten for the nine whole ones
-                      [("LONG", 6, False)],                                  # six side by side: there are five
-                      [("A", 5, False), ("B", 2, False)],                    # no two others are side by side
-                      [("Z", 1, True), ("Y", 1, True)] + [(f"B{i}", 1, False) for i in range(9)]):
-            with self.assertRaisesRegex(ValueError, "banks side by side, the free ones are"):
-                mkrom.place_fills(items, FREE, HOLED)
+        for items in ([(f"B{i}", BANK, False) for i in range(10)],           # ten for the nine whole ones
+                      [(f"B{i}", BANK, False) for i in range(9)] + [("C", 0x1FF1, False)],     # a byte over the guard's bank
+                      [("LONG", 5 * BANK + 1, False)],                       # six side by side: there are five
+                      [("A", 5 * BANK, False), ("B", BANK + 1, False)],      # no two others are side by side
+                      [("Z", CODE, True), ("Y", CODE, True)] + [(f"B{i}", CODE, False) for i in range(10)]):
+            with self.assertRaisesRegex(ValueError, "banks side by side; the free ones are"):
+                self.place(*items)
 
     def test_a_bank_not_empty(self):
         image = bytearray(4 * BANK)
