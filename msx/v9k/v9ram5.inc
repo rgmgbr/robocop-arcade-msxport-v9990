@@ -33,5 +33,9 @@ M5_R6:     equ M4_R7            ; 1400h-15AFh (432 B): the crane's (nf6; msx/v9k
 M5_R6E:    equ M4_R7E
 M5_R6B:    equ 2AC0h            ; 2AC0h-2B6Ch (173 B): nf6's too, past this map's last key (round 4 has 256 keys more)
 M5_R6BE:   equ M4_HR
-M5_W4:     equ 3000h            ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that
-M5_W6:     equ 3080h            ;   last from one picture to the next, 0 at a round's start: 128 for nf4, 128 for nf6
+                                ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that last
+                                ;   from one picture to the next, 0 at a round's start:
+M5_T4:     equ 3000h            ; 3000h-307Fh: nf4's, but lost at each new life (msx/v9k/v9boot.asm LC_SAVE: the lines' counts while
+                                ;   the windows move)
+M5_W4:     equ 3080h            ; 3080h-30BFh: nf4's, kept at a new life
+M5_W6:     equ 30C0h            ; 30C0h-30FFh: nf6's, the same
