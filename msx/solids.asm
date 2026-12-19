@@ -75,6 +75,14 @@ x_sd_tick:                      ; (frame.asm's cr_tick, maps 2-7) each tick, aft
         endif
         call df_fly             ; (b4h: a flying drum moves first, as task_18's solid_fly in the ticks after
         call sdt_go             ; its punch's; its box to draw from where the tick leaves it)
+        if J4B                  ; (jy10) on map 4 both in the rules' page (msx/v9k/v9rul4.inc), by their own banks' way
+        ld hl,X10_x_an10-RS10
+        ld a,FAR10_BANK
+        call fx_far
+        ld hl,X12_x_prs12-RS12
+        ld a,FAR12_BANK
+        call fx_far
+        else
         ld a,(st_map)           ; (C1) maps 6-7 have no animated scenery (tools/levelprops.py ANIM_STAGES: maps 4 and
         cp 6                    ;   5 only, no solid of kind 3): x_an10's scan of their solids is skipped there (0.3 ms
         jr nc,sdt_na            ;   a tick on mapa 8's course, SPD1's; the same RAM, the same pictures)
@@ -86,6 +94,7 @@ sdt_na:
         jr nz,sdt_np
         ld a,prs10&255          ; (F7t2a: map 4's presses, msx/press.asm in FAR12 through FAR10's x_prs10; in the game
         call f10c               ; since F7t3k, drawn within the lift's 18 px lag on the five machines' frames)
+        endif
 sdt_np:
         ld a,dmk10&255          ; (F7c: a dropped pickup's marker, msx/far10.asm x_dmk10)
         call f10c

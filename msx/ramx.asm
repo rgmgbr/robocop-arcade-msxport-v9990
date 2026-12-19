@@ -657,7 +657,7 @@ sdfw_a: ld a,FAR6_BANK
         ret
 
         if V9K
-        if (xl2_p-X4_X1) | (xl2_e-X4_X2) | (x_hit_s-X4_HS) | (x_hit_e-X4_HE) | (x_sm2x-X4_B1) | (sdc_a-X4_B2) | (sdfw_a-X4_B3)
+        if (xl2_p-X4_X1) | (xl2_e-X4_X2) | (xl2e-X4_X3) | (x_hit_s-X4_HS) | (x_hit_e-X4_HE) | (x_sm2x-X4_B1) | (sdc_a-X4_B2) | (sdfw_a-X4_B3)
         error "msx/ramx.asm: map 4's places or entries not at msx/ram.inc's X4_"
         endif
         endif
@@ -825,7 +825,7 @@ sdi0b:
         ld c,(hl)               ; BC: the objects whose box meets the row
         ld hl,(sdi_rhl+1)
         ld (sdi_rde+1),de       ; (the point: sdi_rhl's and sdi_rde's operands)
-        ld (sdi_rix+2),ix
+sdi0c:  ld (sdi_rix+2),ix
         ld ix,PAL_RAM+SDR_OBJ-SO_LEN
         ld a,0FFh
         ld (sdi_k+1),a
@@ -923,6 +923,11 @@ sdi_rhl: ld hl,0
 sdi_rix: ld ix,0
         ret
 sdi_k:  ld a,0                  ; (the object's index, its operand)
+        if V9K
+        if (sdi0b-X4_SDI) | (sdi0c-X4_SDC) | (sdi_rbc+1-X4_SDB) | (sdi_rde+1-X4_SDD) | (sdi_rhl+1-X4_SDH)
+        error "msx/ramx.asm: x_sd_in's places not at msx/equ.inc's X4_SD"
+        endif
+        endif
 
         ds RAMX2_END-21-$, 0    ; (F7t1: 5 bytes; F7t1c: 4; F5x: 0; F10b: 0) (msx/equ.inc: sd_mrq, sd_jt, sd_mst, sd_mo, sd_rb,
         ds 21, 0                ; sd_wv, sd_tix, sd_thl, sd_tbc, sd_k1s, sd_s8, mw_row, sd_bank, sd_cell, sd_nc, gp_y)
