@@ -10,7 +10,8 @@
 #   k_die      one death beside it (with the rows on from before it: the crate leaves the layer in his first tick of it, and comes back behind the opening)
 #   k_over     his last life beside it: GAME OVER, the way out
 #   k_time     TIME 0:00 beside it
-#   k_again    his last life beside it, GAME OVER, then the next game on round 5 (5 held, START), the roof again, and his punches break it
+#   k_again    his last life beside it, GAME OVER, then the next game on round 5 (5 held, START), the roof again, and his punches break it.
+#              (two games in one file: tools/v9k/nf9/c9split.py first)
 # There is no way back from it to flight 6: on the roof the arcade's grid ($2E44, its second row's 4s) lets the view go to the right alone.
 proc k9_st {} { peek [expr {$::rg_label(H_BLK) + $::rg_label(SDO_ST) + 13}] }
 proc r5l_aim9 {t n keys} {                      ;# n ticks of KEYS with the trigger down every other two

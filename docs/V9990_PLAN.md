@@ -11623,6 +11623,7 @@ Round 5 of the player, the narcotics factory, is the code's map 3. The report, o
   lines further, the sprites' bank 3 for layer A (R#13), and a table without the crate.
 - **When** (`rk_ask`, asked for every picture): the camera at x 1280 or more (the last flight ends at 1216) and the crate's five columns whole in the ring: from the left that is camera x 1314, with the crate 17 px in the window; he lives; no window, no round's end; no crane yet (`ED_PH` below 2); the crate whole, and not in the green tick of its hit. In every
   other picture it is sprites, so whoever takes layer A next finds it empty and in bank 0's colours. Every set-up (round, new life, new game) clears the switch's bytes (`r4_rs`).
+- **The tools** (tools/v9k/nf9/): c9lab.tcl the courses at the crate (nf6's jump to the roof), c9rows.py the frames round each switch, c9lost.py the lines lost in two runs of one course, c9split.py a run with two games as two runs.
 
 **Verified (V), all in openMSX, on ROM 8ee316e4 (D4) and its cheat twin caf666ad; "before" is ROM 5a3246b7:**
 - **V [NF9] no pixel changes at a switch.** The V9990's frames in a row, from 10 before to 10 after it (tools/v9k/nf9/c9rows.py): every frame whole and nf3's model in every pixel; and from a frame to the next one, with no model, the crate, the sky and the rail round it (x 1541 to 1596, y 432 to 491) in the same colours wherever nobody covers them:
