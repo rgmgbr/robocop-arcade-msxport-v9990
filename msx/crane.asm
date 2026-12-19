@@ -1175,6 +1175,7 @@ cdm1:
         ld (cn_vx),hl
         ld (cn_dt),hl
         ld (cn_de),a
+        ld (t_run),a            ; (the clock stops here, not at the clear: MAME's in five fights)
         ld a,2
         ld (cn_on),a
         ld de,02500h
@@ -1528,7 +1529,9 @@ cre1:
         ld a,1
         call sfx
         xor a
+        if V9K == 0             ; (nf6: ENEMY and its empty bar stay to the round's end, as in the arcade and on round 4)
         ld (b_on),a
+        endif
         ld (t_run),a
         ld (clr_ev),a
         ld h,a

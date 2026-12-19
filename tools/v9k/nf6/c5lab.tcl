@@ -13,15 +13,27 @@
 # ::c5_jx      where the jump puts him (default 1640: past the drums of x 1554-1590)
 # ::c5_x       his x at the crane's making (default 1675, every run's of nf1)
 # ::c5_hp      {N V}: the cab's energy put to V behind the Nth line from the crane's making, as nf1's Lua did in n5x ({437 1})
+# ::c5_alive   1: the energy of whoever walks on the roof put to 9 behind each line (from the camera's x 1200 on), as nf1's walk crowd2 did in
+#              n5y: nobody there dies of touching him, and the hostage, her taker and a thrower live through the whole fight; 2: till the crane
+#              is made (n5z, n5f)
+# ::c5_weak    {N TYPE V}: the energy of everybody of TYPE put to V behind the Nth line from the crane's making, ::c5_alive ended (n5f, n5z: the taker)
 # ::c5_nodrum  1: the drums at x 1540-1600 never come (n5q's player had shot them on his way)
 # Adds to OUT/r5_log.txt from the boss point on, a tick a line, the state after the tick before (n: as the pilot's "T" lines):
 #   "C n edph cqt age on x vx st hp fl  bon ang spd r bx by  opon optype opx opy opact opframe opdead  rx ry st aim energy bhp bon_  dt knock kfrom cool bcool
 #    2a 2b nex nproj score"
 #   "S n code"  the sounds (the pilot's)
 foreach {v d} {c5_off 0 c5_rec 117 c5_jx 1640 c5_x 1675 c5_legs {r5l_fight} c5_pre {}} { if {![info exists ::$v]} { set ::$v $d } }
-foreach {v d} {r5_objs 0 c5_keep 0 c5_hp {} c5_nodrum 0} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {r5_objs 0 c5_keep 0 c5_hp {} c5_nodrum 0 c5_alive 0 c5_weak {}} { if {![info exists ::$v]} { set ::$v $d } }
 source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
+for {set i 0} {$i < $::rg_label(XS_N5)} {incr i} { set a [expr {$::rg_label(XS_B5) + $i * $::r5_sl}]; lappend ::r5_blk C[expr {23 + $i}] $a $a }
 set ::c5_n0 -1
+proc c5_crowd {types v} {                       ;# the energy of the living of TYPES (not the crane's operator, who has his own block)
+    foreach {k on a} $::r5_blk {
+        if {![peek $on]} continue
+        set t [peek [expr {$a + $::r5_o(type)}]]
+        if {$t in $types && ![peek [expr {$a + $::r5_o(dead)}]]} { poke [expr {$a + $::r5_o(hp)}] $v }
+    }
+}
 proc r5l_jump {t} {                             ;# on the roof at once, by a death of no life lost
     upvar #0 ::r5_st s
     upvar #0 ::r5_v v
@@ -98,6 +110,8 @@ rename r5_lineout r5_lineout0
 proc r5_lineout {n k} {
     r5_lineout0 $n $k
     upvar #0 ::r5_st s
+    if {$::c5_weak ne {} && $::c5_n0 > 0 && $n - $::c5_n0 == [lindex $::c5_weak 0]} { set ::c5_alive 0; c5_crowd [lindex $::c5_weak 1] [lindex $::c5_weak 2]; r5_put "Q $n weakened $::c5_weak" }
+    if {$::c5_alive && $s(cx) >= 1200 && ($::c5_alive == 1 || $s(ed) < 2)} { c5_crowd {1 2 43 29 15 9 3} 9 }
     if {$s(ed) < 1} return
     set v $::r5_vn
     set a [expr {$v + 260}]

@@ -70,6 +70,7 @@ class Check(n4chk.Check):
 
     def objects(self, p):
         self.put = False
+        self.arena(p)
         sp, self.spoil = self.spoil, None if self.spoil in ("place", "order", "depth") else self.spoil
         out = super().objects(p)
         if not self.put:
@@ -77,10 +78,13 @@ class Check(n4chk.Check):
             c = self.crane(p)
             out[at:at] = c
         self.spoil = sp
-        if sp == "depth" and out:
-            out[-1][3] ^= 2
-        if sp == "order" and len(out) > 1:
-            out[-1], out[-2] = out[-2], out[-1]
+        hit = [i for i, q in enumerate(out) if q[0] in (self.o["N3_LINK"], self.o["N3_BALL"])]
+        if sp == "depth" and hit:
+            out[hit[-1]][3] ^= 2
+        if sp == "order" and len(hit) > 1:
+            out[hit[-1]], out[hit[-2]] = out[hit[-2]], out[hit[-1]]
+        if sp == "place" and hit:
+            out[hit[-1]][1] += 1
         return out
 
     def cab(self, p):
