@@ -9,9 +9,11 @@ front). The next round is planned only once the user closes this one.
 
 Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k.
 
-**State** (2026-12-18, 16:20): jy1 (the arcade measured) and jy2 (the room, round 4 from its text to its end, undrawn) are done and merged;
-jy3 (the pictures), jy4 (the drawing) and jy5 (the rules) are running. Section 3 is the design, made from
-their reports and from measures of the main thread's own (tools/v9k/jy_design: arena.py, over.py, split.py, on the captures of W/jy1_runs). Section 4 has the steps.
+**State** (2026-12-18, 20:10): the whole round is drawn and plays by the arcade's rules from the bonus round's last text to the
+arrest's talk (jy1 to jy7, merged). Open before test ROM 55: the opening's men on the girders (jy4's last mend), the vehicles' flash
+(jy7's), the pictures a second in the fullest places (jy10), the checks by eyes that did not build it (jy8 the street, jy9 the fight
+and the sound). Section 3 is the design, made from jy1's and jy2's reports and from measures of the main thread's own
+(tools/v9k/jy_design: arena.py, over.py, split.py, on the captures of W/jy1_runs). Section 4 has the steps.
 
 ## 1. What is known
 
@@ -171,12 +173,15 @@ rules.md (iCloud build/archive/jy1) lists what our rules cut. What changes for m
 |---|---|---|---|
 | **jy1** | The arcade's round 4 measured; what our rules cut | - | done |
 | **jy2** | The engine and the ROM: the room, the way into round 4, its rules run to the clear, undrawn, the 4 key | - | done |
-| **jy3** | The pictures: the data of 3.7, first a draft that is complete in format, then the fits, the previews, the proof against MAME, the arena's data | jy1 | none |
-| **jy4** | The engine draws map 4: the loader with packed cells and the second store, the camera with the parallax, the columns, the scene's and the HUD's colours, the shutters, the crowd and RoboCop | jy2, jy3's draft | lane a |
-| **jy5** | The rules of 3.6: the slots, the gate, the corrections, the two sounds | jy2 | lane b |
-| **jy6** | The other objects: the lift, the presses with their gantry and the cover routine, the rollers, the magnets, the slabs, weapon 3 | jy4 | lane a |
-| **jy7** | The arena, the arrest and the end | jy4, jy5 | lane b |
-| **jy8** | The checks of section 2, every course; test ROM 55 with its cheat twins | all | both |
+| **jy3** | The pictures: the data of 3.7, first a draft that is complete in format, then the fits, the previews, the proof against MAME, the arena's data | jy1 | done |
+| **jy4** | The engine draws map 4: the loader with packed cells and the second store, the camera with the parallax, the columns, the scene's and the HUD's colours, the shutters, the crowd and RoboCop | jy2, jy3's draft | done; the opening's men in hand |
+| **jy5** | The rules of 3.6: the slots, the gate, the corrections, the two sounds | jy2 | done |
+| **jy6** | The other objects: the lift, the presses with their gantry and the cover routine, the rollers, the magnets, the slabs, weapon 3 | jy4 | done |
+| **jy7** | The arena, the arrest and the end | jy4, jy5 | done; the vehicles' flash in hand |
+| **jy10** | The crowd faster: what a tick and a picture cost in the fullest places, then round 4's cap of ticks to a picture | jy4, jy5 | running |
+| **jy9** | The checks of section 2 in the fight, the end and the sound; the real machine's rules, by reading | jy7 | next |
+| **jy8** | The checks of section 2 in the street, the machines, the deaths there and the screens | jy10 | after jy10 |
+| **jyt55** | Test ROM 55 with its cheat twins: the fresh clone, the whole game by keys, the idle path, the notes | all | the main thread |
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
 
