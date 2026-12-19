@@ -241,6 +241,9 @@ m4_robo:
         ld a,(r_invul)          ; a new life's ticks: not drawn in every other picture (obj_robo)
         or a
         jr z,m4r0
+        ld a,(V9_HOLD)          ; (jy8) but in its first one, which its window opens over for a second: always there, as the
+        or a                    ; arcade's, whose blinking begins with the play
+        jr nz,m4r0
         ld a,(v9_npic)
         rrca
         jp c,X31_orb_hurt

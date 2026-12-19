@@ -283,7 +283,7 @@ class Check:
 
     def robocop(self, p):
         L, o = self.L, self.o
-        if p.b(L["r_invul"]) and p.n & 1:
+        if p.b(L["r_invul"]) and p.n & 1 and not p.b(L["V9_HOLD"]):  # (jy8: always there in the new life's first picture, the window's)
             return []
         green = 1 if p.m(0x3900, 256)[self.hurt9] else 0
         x, y, left = p.w(L["rx"]), p.w(L["ry"]), p.b(L["r_left"]) & 1
