@@ -16,13 +16,16 @@ import os
 import re
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build")
-sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/v9k/nf0")]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/v9k/nf0"), str(ROOT / "tools/v9k/nf5")]
 import mkrom  # noqa: E402
+import r5log5  # noqa: E402
+import r5seen  # noqa: E402
 import z80mini  # noqa: E402
 
 PROG = BUILD / "arcade" / "maincpu.bin"
@@ -377,6 +380,40 @@ class Grenade(unittest.TestCase):
         at = self.lab["r5gr4"]                                               # (its fall's cp 7)
         self.assertEqual(self.far[at - 0xA000:at - 0x9FFE], bytes([0xFE, 7]))
         self.assertNotEqual(self.roll(702, 703, True, patch={at + 1: 3}), self.FALL)
+
+
+class Seen(unittest.TestCase):
+    """tools/v9k/nf5/r5seen.py: nobody alive vanishes inside the picture, nobody comes out of nothing in it"""
+
+    def log(self, people, n=60):
+        """a run's log: PEOPLE's (slot, type, first tick, last tick, x at the first, its step a tick, action), the window at 256 to 511"""
+        with tempfile.TemporaryDirectory() as d:
+            out = []
+            for t in range(1, n + 1):
+                out.append(f"T {t} 1.0 0 R 384 992 0 2 0 0 752 0 0 40 3 0 80 64 4 00 0")
+                for slot, typ, a, b, x, step, act in people:
+                    if a <= t <= b:
+                        out.append(f"O {t} {slot} {typ} 1 {x + step * (t - a)} 991 0 0 {act} 1 0")
+            Path(d, "r5_log.txt").write_text("\n".join(out) + "\n")
+            return r5seen.seen(r5log5.Log(d))
+
+    def test_a_walk_through_the_window(self):
+        gone, came, near = self.log([("S1", 0x2B, 5, 60, 523, -3, 1), ("C8", 0x2B, 9, 50, 240, -4, 1)])
+        self.assertEqual((gone, came), ([], []))
+        self.assertEqual(near, [(11, 5, "$2B"), (16, 9, "$2B")])
+
+    def test_a_killed_one_flies_off(self):
+        gone, came, _ = self.log([("S1", 1, 5, 20, 523, -3, 1), ("S1", 2, 21, 60, 478, 2, 5)])
+        self.assertEqual((gone, came), ([], []))
+
+    def test_a_doorway(self):
+        gone, came, _ = self.log([("S1", 1, 5, 20, 431, 0, 255), ("S1", 1, 21, 60, 431, 1, 1)])
+        self.assertEqual((gone, came), ([], []))
+
+    def test_who_vanishes_or_pops_in_is_told(self):
+        self.assertEqual(self.log([("S1", 0x2B, 5, 40, 523, -3, 1)])[0], [(40, "S1", "$2B", 418, 991)])
+        self.assertEqual(self.log([("C9", 0x1D, 30, 60, 400, 1, 1)])[1], [(30, "C9", "$1D", 400, 991)])
+        self.assertEqual(self.log([("S1", 1, 5, 20, 523, -3, 1), ("S1", 1, 21, 60, 400, 1, 1)])[0], [(20, "S1", "$01", 478, 991)])   # (another man in his place)
 
 
 if __name__ == "__main__":
