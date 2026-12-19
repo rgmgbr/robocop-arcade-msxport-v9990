@@ -4,8 +4,11 @@
 #      no read and no instruction from a place that no piece covers; no call of the renderer's jump table (V9R_AT on)
 #   2. with another one there: no entry of a piece is reached, and the gate's bytes and the crowd's second run are used by the picture
 #      alone (listed by place: "o" lines, to be looked at)
+#   4. (nf4, 2026-12-19) with the rules' segment there: no DATA read of a piece by code that is not in page 0 itself ("bad_d"). A piece reads its
+#      own tables from its copy; whoever reads a piece from page 1, 2 or a bank takes it for the picture's page 0, which is not there
+#      (STAGE CLEAR's letters: msx/v9k/v9text.asm sc_arm found no HUD call to change; the read fell on a piece, and rule 1 let it pass)
 #   3. the longest time that the interrupts stay off from a DI of T4_15, T4_09, T4_IQ, M4W1's callers: "di" (us), the worst of each place
-# OUT/p0chk.txt at the run's end: "bad KIND PC BANK ADDRESS count" lines first (none: "ok"), then the "o" lines, the ticks seen.
+# OUT/p0chk.txt at the run's end: "bad KIND PC BANK count FIRST-LAST" lines first (none: "ok"), then the "o" lines, the ticks seen.
 # (nf4, 2026-12-19) ::pk_map 3: round 5's (msx/v9k/v9rul5.inc, msx/v9k/v9gate5.asm); there 3902h and 3903h too are the ticks' (the pieces' file says why)
 if {![info exists ::pk_map]} { set ::pk_map 4 }
 set ::pk_inc [expr {$::pk_map == 3 ? "v9rul5.inc" : "v9rul4.inc"}]
@@ -25,13 +28,19 @@ while {[gets $f ln] >= 0} {
     }
 }
 close $f
-proc pk_seg {} { return [expr {[debug read ioports 0xFC] & 31}] }
-proc pk_hit {kind} {
+proc pk_seg {} { return [expr {([debug read ioports 0xA8] & 3) == 3 ? [debug read ioports 0xFC] & 31 : -1}] }     ;# (-1: the BIOS there)
+proc pk_hit {kind} {                            ;# counted by the place of the code; the addresses' first and last beside it
     set pc [reg PC]
     set ba [expr {$pc >= 0xA000 && $pc < 0xC000 ? [peek $::rg_label(sh_a)] : 0}]
-    set a [expr {[string match b* $kind] ? 0 : $::wp_last_address}]
-    set k "$kind [format %04X $pc] $ba [format %04X $a]"
-    if {[info exists ::pk_c($k)]} { incr ::pk_c($k) } else { set ::pk_c($k) 1; bn_log "pk $k tick $::pk_n" }
+    set a [expr {$kind in {bad_tick bad_pic} ? 0 : $::wp_last_address}]
+    set k "$kind [format %04X $pc] $ba"
+    if {[info exists ::pk_c($k)]} {
+        lassign $::pk_c($k) n lo hi
+        set ::pk_c($k) [list [incr n] [expr {min($lo, $a)}] [expr {max($hi, $a)}]]
+    } else {
+        set ::pk_c($k) [list 1 $a $a]
+        bn_log "pk $k at [format %04X $a] tick $::pk_n state [peek $::rg_label(r_state)] flow [peek $::rg_label(flow)]"
+    }
 }
 # the places that no piece and no data of the ticks covers
 set ::pk_gap {}
@@ -43,6 +52,9 @@ foreach {a b} [concat {*}[lsort -integer -index 0 [concat [lmap {a b} $::pk_pc {
 bn_log "pk gaps [lmap g $::pk_gap {format %04X-%04X {*}$g}]"
 foreach g $::pk_gap {
     debug set_watchpoint read_mem $g {[pk_seg] == 15} {pk_hit bad_r}
+}
+foreach {a b} $::pk_pc {
+    debug set_watchpoint read_mem [list $a [expr {$b - 1}]] {[reg PC] >= 0x4000 && [pk_seg] == 15} {pk_hit bad_d}
 }
 debug set_watchpoint write_mem {0x0100 0x2F7F} {[pk_seg] == 15} {pk_hit bad_w}
 if {$::pk_map == 3} {
@@ -60,9 +72,9 @@ debug set_bp [set ::bl${::pk_far}(t4_t0)] {[peek $::rg_label(st_map)] == $::pk_m
 proc pk_out {} {
     set f [open [file join $::bn_o p0chk.txt] w]
     set bad 0
-    foreach k [lsort [array names ::pk_c bad*]] { puts $f "$k $::pk_c($k)"; incr bad }
+    foreach k [lsort [array names ::pk_c bad*]] { puts $f "$k [format {%d times %04X-%04X} {*}$::pk_c($k)]"; incr bad }
     if {!$bad} { puts $f "ok" }
-    foreach k [lsort [array names ::pk_c o*]] { puts $f "$k $::pk_c($k)" }
+    foreach k [lsort [array names ::pk_c o*]] { puts $f "$k [format {%d times %04X-%04X} {*}$::pk_c($k)]" }
     puts $f "ticks $::pk_n pieces [lmap {a b} $::pk_pc {format %04X-%04X $a $b}]"
     close $f
 }
