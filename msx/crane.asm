@@ -469,7 +469,22 @@ cr_life:
         jp z,cl_gone
         call cf_cab
         call cf_ball
-        jp cf_op
+        call cf_op
+        ld a,(cn_on)            ; the tick of its death: every bullet and grenade gone (proj_clear $2940), the operator's last one, fired
+        cp 2                    ; behind it in the same tick, too (MAME n5ku, tick 4798)
+        ret nz
+        ld hl,(cn_dt)
+        ld a,h
+        or l
+        ret nz
+        ld hl,eb_tab
+        ld de,EB_LEN
+        ld b,EB_N
+crl_eb:
+        ld (hl),0
+        add hl,de
+        djnz crl_eb
+        ret
 
 cf_cab:
         ld hl,cn_fl             ; a hit's flash: two ticks in green, the hit's own and the next (+$2B)
@@ -1074,16 +1089,18 @@ cnh1:
         push bc
         ld hl,cn_2a
         call cs_one
-        call nz,cn_damage
-        pop bc
+        jr z,cnh7
+        ld c,a                  ; (every shot of the tick is spent on it, one behind the shot that has killed it too: MAME n5ku, tick 4798)
         ld a,(cn_on)
         dec a
-        jr nz,cnh2
+        ld a,c
+        call z,cn_damage
+cnh7:
+        pop bc
         inc c
         ld a,c
         cp NSHOTS+1
         jr c,cnh1
-cnh2:
         ld a,(r_aim)            ; (aiming up: no fist)
         or a
         jr z,cnh5
@@ -1141,7 +1158,7 @@ cnh6:
         call cn_knock
         ld a,1
 cn_damage:                      ; A = the loss (obj_damage $4BC8): its energy less it, its flash 2 ticks; at 0, and at every loss of that
-        ld c,a                  ; tick after it: 2,500 points, dying, every bullet and grenade gone (proj_clear $2940)
+        ld c,a                  ; tick after it: 2,500 points, dying (every bullet and grenade goes: cr_life's end)
         ld a,2
         ld (cn_fl),a
         ld a,(cn_hp)
@@ -1160,13 +1177,6 @@ cdm1:
         ld (cn_de),a
         ld a,2
         ld (cn_on),a
-        ld hl,eb_tab
-        ld de,EB_LEN
-        ld b,EB_N
-cdm2:
-        ld (hl),0
-        add hl,de
-        djnz cdm2
         ld de,02500h
         jp score_de
 

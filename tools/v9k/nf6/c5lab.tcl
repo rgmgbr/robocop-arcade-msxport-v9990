@@ -12,12 +12,14 @@
 # ::c5_rec     the records the jump leaves to the spawner from this one on (default 117: nobody comes)
 # ::c5_jx      where the jump puts him (default 1640: past the drums of x 1554-1590)
 # ::c5_x       his x at the crane's making (default 1675, every run's of nf1)
+# ::c5_hp      {N V}: the cab's energy put to V behind the Nth line from the crane's making, as nf1's Lua did in n5x ({437 1})
+# ::c5_nodrum  1: the drums at x 1540-1600 never come (n5q's player had shot them on his way)
 # Adds to OUT/r5_log.txt from the boss point on, a tick a line, the state after the tick before (n: as the pilot's "T" lines):
 #   "C n edph cqt age on x vx st hp fl  bon ang spd r bx by  opon optype opx opy opact opframe opdead  rx ry st aim energy bhp bon_  dt knock kfrom cool bcool
 #    2a 2b nex nproj score"
 #   "S n code"  the sounds (the pilot's)
 foreach {v d} {c5_off 0 c5_rec 117 c5_jx 1640 c5_x 1675 c5_legs {r5l_fight} c5_pre {}} { if {![info exists ::$v]} { set ::$v $d } }
-foreach {v d} {r5_objs 0 c5_keep 0} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {r5_objs 0 c5_keep 0 c5_hp {} c5_nodrum 0} { if {![info exists ::$v]} { set ::$v $d } }
 source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
 set ::c5_n0 -1
 proc r5l_jump {t} {                             ;# on the roof at once, by a death of no life lost
@@ -29,6 +31,13 @@ proc r5l_jump {t} {                             ;# on the roof at once, by a dea
             poke [expr {$::rg_label($a) + 1}] [expr {$w >> 8}]
         }
         foreach a {cam_rem cam_step cam_yrem cam_ystep} { poke $::rg_label($a) 0 }
+        if {$::c5_nodrum} {                     ;# (msx/ram.inc SDR_OBJ: 16 bytes an object, its x at + 5)
+            for {set i 0} {$i < 24} {incr i} {
+                set a [expr {0xC960 + 16 * $i + 5}]
+                set x [r5_w $a]
+                if {$x >= 1540 && $x <= 1600} { poke $a 0x2C; poke [expr {$a + 1}] 1; r5_put "Q $::r5_n drum $i at $x sent away" }
+            }
+        }
         poke $::rg_label(sp_idx) $::c5_rec
         poke $::rg_label(lives) [expr {[r5_b lives] + 1}]
         poke $::rg_label(r_energy) 0
@@ -41,6 +50,7 @@ proc r5l_jump {t} {                             ;# on the roof at once, by a dea
     if {$s(st) != 0} { return - }
     set v(died) ""
     set ::r5_keep $::r5_fill
+    if {!$::c5_nodrum} { poke $::rg_label(W5_SD) 11 }   ;# (the drum at 1568, the twelfth of the arcade's list, which the jump passed by: it comes now)
     debug write_block {Sunrise GFX9000 VRAM} 0x7C000 [string repeat \0 8192]     ;# (layer A's names: the flights of the street, which the jump left; on the way they go as the camera passes)
     r5_put "Q $::r5_n on the roof $s(x) $s(y) cam $s(cx) $s(cy) t [format %.3f [machine_info time]]"
     return ""
@@ -102,6 +112,7 @@ proc r5_lineout {n k} {
         [peek $a] [peek [expr {$a + $::r5_o(type)}]] [r5_w [expr {$a + $::r5_o(x)}]] [r5_w [expr {$a + $::r5_o(y)}]] [peek [expr {$a + $::r5_o(act)}]] [peek [expr {$a + $::r5_o(frame)}]] \
         [peek [expr {$a + $::r5_o(dead)}]] $s(x) $s(y) $s(st) $s(aim) [r5_b r_energy] [r5_b b_hp] [r5_b b_on] [r5_w [expr {$v + 17}]] [r5_b r_knock] [r5_wl r_kfrom] \
         [peek [expr {$v + 15}]] [peek [expr {$v + 16}]] [peek [expr {$v + 36}]] [peek [expr {$v + 37}]] $nex $np [r5_b score] [r5_b score 1] [r5_b score 2] [r5_b score 3]]
+    if {$::c5_hp ne {} && $::c5_n0 > 0 && $n - $::c5_n0 == [lindex $::c5_hp 0]} { poke [expr {$v + 13}] [lindex $::c5_hp 1]; r5_put "Q $n the cab's energy put to [lindex $::c5_hp 1]" }
     if {$::c5_keep} { poke $::rg_label(r_energy) [r5_b r_emax] }     ;# (as MAME's pilot filled it: after a tick's loss was seen)
 }
 proc c5_sth {} {                                ;# (::c5_dbg 1) every test of a shot at the crane: the box, the shot, its result by the next line's state

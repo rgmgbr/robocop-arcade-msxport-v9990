@@ -58,6 +58,11 @@ class Check(n4chk.Check):
             out += self.crane(p)
         super().man(p, a, out, flash)
 
+    def arena(self, p):
+        """The roof's picture from the first one of the crane's phase on (the engine's own byte, M4_AR, is not asked)."""
+        self.d.arena = p.b(self.L["ED_PH"]) >= 2
+        return self.d.arena
+
     def solids(self, p):
         q = super().solids(p)
         self.nsol = len(q)
