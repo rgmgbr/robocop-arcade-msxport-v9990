@@ -130,6 +130,7 @@ g4g2:   call g4_live            ; + the crowd
         ld a,(g4_late)
         or a
         call z,g4_robo          ; + RoboCop's jump
+        call g4_down            ; + his room on the street while he is over it
         ld hl,GWORK
         ld a,(g_n)
         ld b,a
@@ -547,6 +548,15 @@ g4_robo:                        ; RoboCop's jump: 3 a line over his head, 2 on h
         ld bc,27*256+2
         jp J4_RW
 
+g4_down:                        ; RoboCop up high, on the lift or in the air (over world y 688): he comes down among those on the
+        ld hl,(ry)              ; street: 4 a line on his height there
+        ld de,-688
+        add hl,de
+        ret c
+        ld hl,G4_ST-63
+        ld bc,64*256+4
+        jp J4_RW
+
 g4_live:                        ; every enemy alive, in any slot (J4_LV)
         ld hl,-(256-12)
         ld de,(cam_x)
@@ -961,7 +971,7 @@ g4i_lv: push bc                 ; B slots from IY on: what each enemy alive adds
         jr z,g4l9
         ld a,(iy+en_dead-en_on) ; (the dying as the picture has them)
         or a
-        jr nz,g4l9
+        jr nz,g4l5
         ld l,(iy+en_x-en_on)
         ld h,(iy+en_x-en_on+1)
 g4i_lx: ld de,0                 ; (g4_live: less the view's left edge, + 12)
@@ -989,6 +999,22 @@ g4l2:   cp 008h
 g4l3:   ld l,(iy+en_y-en_on)
         ld h,(iy+en_y-en_on+1)
         add hl,de
+        call J4_RW
+        ld a,(iy+en_type-en_on)
+        cp 008h                 ; (a trooper flies)
+        jr z,g4l9
+g4l5:   ld a,(iy+en_y-en_on+1)  ; between the girders and the street (world y 640 to 718, the belt's 687 apart): in the air;
+        cp 2                    ; 3 sprites where it comes down, on a body's lines on the street
+        jr nz,g4l9
+        ld a,(iy+en_y-en_on)
+        cp 640-512
+        jr c,g4l9
+        cp 719-512
+        jr nc,g4l9
+        cp 687-512
+        jr z,g4l9
+        ld hl,G4_ST-15
+        ld bc,16*256+3
         call J4_RW
 g4l9:   ld de,SL_LEN
         add iy,de

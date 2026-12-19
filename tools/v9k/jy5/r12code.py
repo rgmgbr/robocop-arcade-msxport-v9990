@@ -22,6 +22,8 @@ DATA = Path(__file__).resolve().parents[3] / "tests" / "data" / "jy5_r12code.jso
 SEGS = ["code", "ram2", "ramx", "far", *(f"far{n}" for n in (4, 5, 6, 7, 8, 10, 18, 19, 24, 29, 30, 31, 32, 33))]
 BASE = {"code": 0x4000, "ram2": 0xD680, "ramx": 0xC300}
 PART = 64
+# the test ROM's number's digits (not compared): msx/weapons.asm's row and the renderer's message and HUD (V9_TESTID)
+NUM = {"ram2": (0xE37E, 0xE381), "far30": (0xB291, 0xB292, 0xB2A9, 0xB2AA, 0xB37B, 0xB37C, 0xB705, 0xB70A)}
 WHY = {                                     # label before the place: what is there that maps 1 and 2 never run
     "x_en_room": "the dead room of msx/ram2.asm x_en_room (no caller in this edition): map 4's explosions",
     "q_dat": "msx/ramx.asm q_dat: map 4's queues of the MSX2 edition, not used here: map 4's hits by slot",
@@ -75,6 +77,9 @@ def masked(pre, n, rec):
         if name not in lab:
             return None
         d[lab[name] + off:lab[name] + off + size] = bytes(size)
+    for at in NUM.get(n, ()):
+        if at - BASE.get(n, 0xA000) < rec["len"]:
+            d[at - BASE.get(n, 0xA000)] = 0
     return bytes(d)
 
 
@@ -109,7 +114,8 @@ def put(old, new, plain):
             if name not in WHY:
                 raise SystemExit(f"{n}: {BASE.get(n, 0xA000) + lo:04X}h differs, behind {name}: not a place of map 4's told in WHY")
             rec["not"].append([name, lo - at, hi - lo])
-        if masked(new, n, rec) != bytes(a[i] if not any(lo <= i < hi for lo, hi in runs(a, b)) else 0 for i in range(len(a))):
+        no = {i for lo, hi in runs(a, b) for i in range(lo, hi)} | {at - BASE.get(n, 0xA000) for at in NUM.get(n, ())}
+        if masked(new, n, rec) != bytes(0 if i in no else a[i] for i in range(len(a))):
             raise SystemExit(n)
         data["d4"][n] = {**rec, "parts": parts(masked(new, n, rec))}
         d = masked(plain, n, {**rec, "len": min(len(a), len(seg(plain, n)))})
