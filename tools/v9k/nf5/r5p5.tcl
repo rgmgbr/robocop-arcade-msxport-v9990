@@ -10,8 +10,10 @@
 #   sync       a MAME run's keys, tick by tick (tools/v9k/nf5/r5sync.py's table ::r5_tab): ::r5_off MAME's tick for the port's tick n is
 #              n + ::r5_off (default 1); ::r5_force 1: his place too, put to MAME's when it is off at the tick's start while he stands or walks
 #              in both (logged: "J n dx dy"); ::r5_until the last tick; ::r5_energy 1: his energy MAME's of the tick before (default 0: filled)
+#              ::r5_weapon 1 (the default): a weapon that MAME's player is given (nf1's pilots poke it), the same tick, with its shots
+#              ::r5_nogate 1: the crowd's gate lets everybody in at once (W5_OFF), as MAME's crowd
 #   quiet2     quiet, his way stopped 60 ticks at every floor's end (who waits comes in)
-foreach {v d} {r5_off 1 r5_force 0 r5_until 0 r5_energy 0} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {r5_off 1 r5_force 0 r5_until 0 r5_energy 0 r5_weapon 1 r5_nogate 0} { if {![info exists ::$v]} { set ::$v $d } }
 source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
 for {set i 0} {$i < $::rg_label(XS_N5)} {incr i} { set a [expr {$::rg_label(XS_B5) + $i * $::r5_sl}]; lappend ::r5_blk C[expr {23 + $i}] $a $a }
 set ::r5_w5 ""
@@ -34,6 +36,15 @@ proc r5l_sync {t} {
             }
         }
         if {$::r5_energy} { poke $::rg_label(r_energy) [lindex $::r5_sen [expr {$i - 1}]] }
+        if {$::r5_nogate} { poke $::rg_label(W5_OFF) 1 }
+        if {$::r5_weapon && $i > 1 && [info exists ::r5_sam]} {
+            set w [lindex $::r5_swp [expr {$i - 1}]]
+            if {$w > 0 && $w != [lindex $::r5_swp [expr {$i - 2}]] && $w != [peek $::rg_label(wp_cur)]} {
+                poke $::rg_label(wp_cur) $w
+                poke $::rg_label(wp_ammo) 0x[lindex $::r5_sam [expr {$i - 1}]]
+                r5_put "Q $::r5_n weapon $w given"
+            }
+        }
     }
     return [lindex $::r5_sk $i]
 }
