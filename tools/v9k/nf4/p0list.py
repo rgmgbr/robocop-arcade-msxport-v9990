@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Every routine that a tick of round 5 can reach and that touches page 0 (nf4, 2026-12-19): a static list, with why each is right (WHY).
+
+In a tick page 0 is the rules' page (msx/v9k/v9rul5.inc), in a picture the renderer's. Shared code that a tick calls and that reads,
+patches or calls the renderer's page 0 finds the rules' there: STAGE CLEAR's letters were lost that way. tools/v9k/jy10/p0chk.tcl tells
+what a run does; this tells what no run has done yet.
+
+    p0list.py [--from LABEL ...] [--lines]        (a D4 build in build/rom for the addresses; --lines: the source lines too)
+
+Exit 1 when a routine is in the list that WHY does not know: read it, then mend it or write there why it is right.
+
+How: the sources of the V9K build as tools/stublint.py follows them, label by label; an edge to every label that a routine names (a call,
+a jump, an address loaded, a table's row) and to the label that follows it, so that nothing reachable is missed; what is reached beside (the
+other maps' rooms, the renderer called by the picture) is in the list too and is for the reader to leave out. The way in: tk_go (the tick) and what
+round 5 puts into page 1's copy (msx/v9k/v9gate5.asm j5_img, t5_img, j5_hook). The way stops at `picture` and at the labels of STOP.
+Listed: a name or a number of 0100h-3FFFh used as an address, a call or a jump there, the slot and the mapper's ports (0A8h, 0FCh)."""
+import argparse
+import collections
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/v9k")]
+import rul4                                                     # noqa: E402
+import stublint as S                                            # noqa: E402
+
+TYPE5 = "FAR43"                                                  # round 5's own code for page 1 (msx/v9k/v9gate5.asm)
+TYPE, BOSS = "FAR44", "FAR25"                                    # round 5's type bank and its crane's: every entry of theirs is a way in too
+OTHER = {"FAR6", "FAR40", "FAR24", "FAR36"}                      # the other rounds' type banks and gates: never at A000h in round 5's ticks
+STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump": "a ret in round 5 (j5_hook)", "robo_sprites": "never run in this edition", "x_mg_tick": "map 4's magnets",
+        "picture": "the picture itself: page 0 is put back before it (t4_to)",
+        "r4_lcl": "round 4's closing (r4t_g)",
+        "main": "the loop around the ticks", "restart": "a round's or a life's set-up, by the loop", "x_rt_intro": "a round's text",
+        "spawner": "maps 1, 2 and 4: round 5 has J5_SP (j5_hook)", "g4_gate": "round 4's gate", "g2_gate": "map 2's", "v9g_gate": "maps 1 and 2's",
+        "r4_on": "round 4's set-up", "j4_hook": "round 4's", "r4t_g": "round 4's", "m4_rs": "round 4's", "x_ar_tick": "round 4's end",
+        "ovb_tab": "the set-ups by map", "vn_want": "maps 1 and 2's van", "m2_rnd": "map 2's", "m2_van": "map 2's"}
+KEPT = [k[:2] for k in rul4.keeps(rul4.SPEC5)]                   # (the rules' page's own places: no piece lies there)
+WHY = [                                                          # (the bank, the routine's name, why it may touch page 0 in a tick; "kept": and only these places)
+    ("", r"eux3", "kept: the crowd's second run of slots (XS_BB); t4_t0 and t4_pi carry it over"),
+    ("FAR44", r"tyq_m2|x_sd_tk2|x7_one", "kept: the crowd's second run of slots"),
+    (TYPE5, r"s5_one|g5u1|g5b1", "kept: the crowd's second run of slots"),
+    (TYPE5, r"s5\w+|g5\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
+    ("FAR19", r"sdl_st", "kept: maps 1 and 2's count of pictures for a new life's blink, that nothing of round 5 reads"),
+    ("", r"picture", "the picture: t4_to has put its page back"),
+    (TYPE5, r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),
+    ("FAR25", r"cw3", "no address: the camera's place less the crane's, a number"),
+    ("FAR44", r"xsm1|w3t1", "no address: the world's first column, a number"),
+    ("", r"sm_one", "no address: the world's first column and line, numbers"),
+]
+TOK = re.compile(r"\b[A-Za-z_]\w*\b")
+NUM = re.compile(r"\(\s*0?([0-3][0-9A-F]{3})h\s*[),+]", re.I)
+JNUM = re.compile(r"\b(?:call|jp)\s+(?:\w+\s*,\s*)?0?([0-3][0-9A-F]{3})h", re.I)
+PORT = re.compile(r"\(\s*0?(A8|FC)h\s*\)", re.I)
+ENDS = re.compile(r"^\s*(?:(ret|jp\s+[^,]+|jr\s+[^,]+|reti|retn)\s*$|d[bws]\b)", re.I)         # (a table's end is no way on)
+
+
+def values(build):
+    out = collections.defaultdict(dict)                         # bank's name ("" the fixed code) -> label -> value
+    for p in sorted((build / "rom").glob("game_v9k_test*_d4*.labels")):
+        m = re.fullmatch(r"game_v9k_test\d+_d4(?:\.(\w+))?\.labels", p.name)
+        if m:
+            for ln in p.read_text().splitlines():
+                q = re.match(r"(\w+):\s+equ \$([0-9a-fA-F]+)", ln)
+                if q:
+                    out[(m.group(1) or "").upper()][q.group(1)] = int(q.group(2), 16)
+    return out
+
+
+def page0_names(src, val):
+    """Names that are addresses in page 0: the maps' equates and the labels of code assembled there."""
+    names = {"V9R_AT", "V9P_HUDC", "XS_BB", "GWORK", "G_V9", "sp_ap", "V9_HOLD", "V9_MARK"}
+    for f in src.glob("v9k/*.inc"):
+        if re.match(r"v9(ram|rul)", f.name):
+            names |= {m.group(1) for m in map(S.EQU_RE.match, map(S.strip_comment, f.read_text().splitlines())) if m}
+    return {n for n in names if any(0x100 <= v.get(n, 0) < 0x4000 for v in val.values())} | {"XS_BB"}
+
+
+class Graph:
+    def __init__(self, src, makefile, build):
+        self.src, self.val = src, values(build)
+        self.lint = S.Lint(src, makefile, build)
+        self.lint.run()
+        self.zero = page0_names(src, self.val)
+        self.lines, self.where, self.order = collections.defaultdict(list), {}, []
+        self.by_name = collections.defaultdict(list)
+        for r in dict.fromkeys(self.lint.roots):
+            p = src / r
+            if p.exists():
+                b = self.bank(r, p)
+                self.cur = (b, "-")
+                self.scan(p, p, b, False)
+                self.order.append(None)
+        self.entry = collections.defaultdict(list)              # (a bank, an address of its jump table) -> its labels, or its jump's target's
+        rom = max((build / "rom").glob("game_v9k_test*_d4.rom"), key=lambda p: p.stat().st_mtime).read_bytes()
+        for b, v in self.val.items():
+            at = collections.defaultdict(list)
+            for n, x in v.items():
+                at[x].append(n)
+            k = self.val[""].get(f"{b}_BANK")
+            for x in range(0xA000, 0xA100):
+                self.entry[b, x] += at[x]
+                if k and rom[k * 8192 + x - 0xA000] == 0xC3:
+                    self.entry[b, x] += at[rom[k * 8192 + x - 0xA000 + 1] + 256 * rom[k * 8192 + x - 0xA000 + 2]]
+
+    def bank(self, root, path):
+        """The bank that a source is assembled in: the one whose labels are its own."""
+        m = re.fullmatch(r"far(\d*)\.asm", root)
+        if m:
+            return f"FAR{m.group(1)}"
+        if root == "v9k/v9r.asm":
+            return "PAGE0"                                      # (the renderer itself, assembled at 0100h)
+        own = [x.group(1) for x in map(S.LABEL_RE.match, map(S.strip_comment, path.read_text(errors="replace").splitlines())) if x]
+        if not root.startswith("v9k/"):
+            return ""
+        n = {b: sum(x in v and v[x] >= 0xA000 for x in own) for b, v in self.val.items() if b.startswith("FAR")}
+        return max(n, key=n.get)
+
+    def hooks(self):
+        """round 5's records for page 1's copy (j5_hook: a place, the three bytes there, the new ones): the calls that they take away."""
+        rows = [b for _, _, b in self.lines[TYPE5, "j5_hook"]]
+        for i, b in enumerate(rows[:-4]):
+            m, old = re.fullmatch(r"dw (\w+)(?:[+-]\d+)?", b), re.fullmatch(r"dw (\w+)", rows[i + 2])
+            if m and old and rows[i + 1] in ("db 0CDh", "db 0C3h", "db 0C2h") and rows[i + 3].startswith("db"):
+                yield m.group(1), old.group(1)
+
+    def scan(self, path, root, bank, off):
+        stack = []
+        for n, raw in enumerate(path.read_text(errors="replace").splitlines(), 1):
+            code = S.strip_comment(raw)
+            m = S.LABEL_RE.match(code)
+            equ = re.match(r"^\w+:?\s*equ\b", code, re.I)
+            s = code.strip()
+            lw = s.lower()
+            if re.match(r"if\b", lw):
+                stack.append(list(S.v9k_kind(s[2:].strip())))
+                continue
+            if lw == "else" and stack:
+                stack[-1][0] = stack[-1][1]
+                continue
+            if lw == "endif" and stack:
+                stack.pop()
+                continue
+            gone = off or any(x[0] == "off" for x in stack)
+            if m and not equ and not gone:
+                self.cur = (bank, m.group(1))
+                self.where.setdefault(self.cur, f"{path.relative_to(self.src).as_posix()}:{n}")
+                self.by_name[m.group(1)].append(self.cur)
+                self.order.append(self.cur)
+            mi = S.INCLUDE_RE.match(raw)
+            if mi:
+                q = self.lint.find(mi.group(1), path, root)
+                if q is not None and not (q.suffix == ".inc" and q.name.startswith("v9rul")):
+                    self.scan(q, root, bank, gone)
+                continue
+            if gone or not s or equ or lw.startswith("error"):
+                continue
+            body = code[m.end():] if m and not equ else code
+            if body.strip():
+                self.lines[self.cur].append((path.relative_to(self.src).as_posix(), n, body.strip()))
+
+    def target(self, name, bank):
+        c = self.by_name.get(name)
+        if not c:
+            x = re.fullmatch(r"X(\d+)_(\w+)", name)
+            c = [k for k in self.by_name.get(x.group(2), []) if k[0] == f"FAR{x.group(1)}"] if x else []
+        own = [k for k in c if k[0] == bank]
+        fixed = [k for k in c if k[0] == ""]
+        return own or fixed or c
+
+    def entries(self, body):
+        """The far calls of a routine: `ld hl,FAR_AT+k` (or an equate of the jump tables': msx/equ.inc) with the nearest `ld a,FARn_BANK`."""
+        banks = [(i, f"FAR{m.group(1)}") for i, (_, _, b) in enumerate(body) for m in [re.search(r"\bld\s+a\s*,\s*FAR(\d*)_BANK", b)] if m]
+        for _, _, b in body:                                    # (msx/enemies.asm tyx: the map's type bank)
+            for n in re.findall(r"\b(\w+)-FAR_AT", b):
+                for q in self.entry.get((TYPE, self.val[""].get(n, 0)), []):
+                    yield from (k for k in self.by_name.get(q, []) if k[0] == TYPE)
+        for i, (_, _, b) in enumerate(body):
+            m = re.search(r"\bld\s+(?:hl|de|bc)\s*,\s*(\w+)(?:\+(\d+))?", b) or re.search(r"\b(?:call|jp)\s+(?:\w+\s*,\s*)?(\w+)()\s*$", b)
+            if not m or (m.group(1) in self.by_name):
+                continue
+            x = 0xA000 if m.group(1) == "FAR_AT" else self.val[""].get(m.group(1), 0)
+            if not 0xA000 <= x < 0xA100:
+                continue
+            x += int(m.group(2) or 0)
+            near = sorted((abs(i - k), b) for k, b in banks)
+            for b in ([near[0][1]] if near else [b for b in self.val if b not in OTHER]):        # (a helper may name the bank: then every bank that has the equate's name)
+                for n in self.entry.get((b, x), []):
+                    if near or n.endswith(m.group(1)):
+                        yield from (k for k in self.by_name.get(n, []) if k[0] == b)
+
+    def reach(self, roots):
+        follow = {a: b for a, b in zip(self.order, self.order[1:]) if a and b and a[0] == b[0]}
+        gone = set(self.hooks())
+        self.wrapped = []
+        seen, todo = {}, [(r, None) for r in roots]
+        while todo:
+            k, frm = todo.pop()
+            if k in seen:
+                continue
+            seen[k] = frm
+            if k[1] in STOP:
+                continue
+            body, page = [], True
+            for r in self.lines.get(k, []):                     # (what runs between T5_09 and T5_15 has the picture's page 0: told, not followed)
+                if re.search(r"\bcall\s+t[45]_09\b", r[2], re.I):
+                    page = False
+                elif re.search(r"\b(?:call|jp)\s+t[45]_15\b", r[2], re.I):
+                    page = True
+                elif page:
+                    body.append(r)
+                    continue
+                if k not in self.wrapped:
+                    self.wrapped.append(k)
+            for _, _, b in body:
+                for t in set(TOK.findall(b)) - {o for p, o in gone if p == k[1]}:
+                    todo += [(x, k) for x in self.target(t, k[0]) if x not in seen]
+            cut = {o for p, o in gone if p == k[1]}
+            todo += [(x, k) for x in self.entries([r for r in body if not cut & set(TOK.findall(r[2]))]) if x not in seen]
+            if k in follow and not (body and ENDS.match(body[-1][2])):
+                todo.append((follow[k], k))
+        return seen
+
+    def touches(self, k):
+        out = []
+        for f, n, b in self.lines.get(k, []):
+            own = {t for t in TOK.findall(b) if t in self.zero and not any(x[0] == k[0] and 0x4000 <= self.val[k[0]].get(t, 0) for x in self.by_name.get(t, []))}
+            own |= {t for t in re.findall(r"\(\s*([A-Za-z_]\w*)(?:[+-][^()]*)?\)", b) if 0x100 <= self.val[k[0]].get(t, self.val[""].get(t, 0)) < 0x4000}
+            nums = [x for x in NUM.findall(b) + JNUM.findall(b) if int(x, 16) >= 0x100]
+            if own or nums or PORT.search(b):
+                at = {self.val[k[0]].get(t, self.val[""].get(t, max(v.get(t, -1) for v in self.val.values()))) for t in own} | {int(x, 16) for x in nums}
+                out.append((f, n, b, at))
+        return out
+
+
+def why(k, lines):
+    w = next((w for b, n, w in WHY if b == k[0] and re.fullmatch(n, k[1])), None)
+    if w and w.startswith("kept:") and not all(any(x <= a < y for x, y in KEPT) for r in lines for a in r[3]):
+        return None
+    return w
+
+
+def run(src, makefile, build, names=("tk_go", "j5_img", "t5_img", "j5_hook", "isr_vbl")):
+    """The graph, what a tick reaches (a routine -> the one that names it) and what of it touches page 0."""
+    g = Graph(src, makefile, build)
+    roots = [k for r in names for k in g.by_name.get(r, [])]
+    roots += [k for b in (TYPE, BOSS) for x in range(0xA000, 0xA100) for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
+    seen = g.reach(roots)
+    return g, seen, {k: v for k, v in ((k, g.touches(k)) for k in seen) if v}
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lines", action="store_true")
+    ap.add_argument("--from", dest="roots", nargs="*", default=["tk_go", "j5_img", "t5_img", "j5_hook", "isr_vbl"])
+    a = ap.parse_args(argv[1:])
+    g, seen, hits = run(ROOT / "msx", ROOT / "Makefile", ROOT / "build", a.roots)
+    print("stopped at: " + "; ".join(f"{n} ({STOP[n]})" for n in sorted({k[1] for k in seen} & set(STOP))))
+    print("with the picture's page 0 put back (T5_09, T5_15) around their calls: " + ", ".join(f"{b or 'fixed'} {n}" for b, n in sorted(g.wrapped)))
+    print(f"{len(seen)} routines reached of {len(g.where)}; {len(hits)} touch page 0, its ports or its mapper")
+    unknown = 0
+    for k in sorted(hits, key=lambda k: g.where[k]):
+        way, x, w = [], k, why(k, hits[k])
+        while x is not None and len(way) < 6:
+            way.append(x[1])
+            x = seen[x]
+        unknown += w is None
+        print(f"{k[0] or 'fixed'} {k[1]}: {w or 'NOT KNOWN: read it'}  (<- {' <- '.join(way[1:])})")
+        for f, n, b, _ in hits[k]:
+            if a.lines or w is None:
+                print(f"    {f}:{n}: {b}")
+    print(f"{unknown} not known")
+    return 1 if unknown else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
