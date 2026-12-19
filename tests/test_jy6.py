@@ -65,9 +65,9 @@ class Sources(unittest.TestCase):
         self.assertEqual(code, ["pr_1: push bc", "ld e,(hl)", "inc hl", "ld d,(hl)"])        # a byte each: the jump's three
         self.assertRegex(MACH, r"dw X31_pr_1, 3\n\s+jp h6_pr")
         self.assertRegex(MACH, r"h6p9:\s+push bc .*\n\s+ld e,\(hl\)\n\s+inc hl\n\s+jp X31_pr_1\+3")
-        for p in (ROOT / "msx/v9k").glob("*.asm"):                                           # nobody else jumps into it
-            if p.name not in ("v9r.asm", "v9mach4.asm"):
-                self.assertNotRegex(p.read_text(), r"X31_pr_1\b", p.name)
+        for p in (ROOT / "msx/v9k").glob("*.asm"):                                           # nobody else jumps into it (its own
+            if p.name not in ("v9r.asm", "v9mach4.asm"):                                     # entry may be called: the jump is there)
+                self.assertNotRegex(p.read_text(), r"X31_pr_1\s*[+-]", p.name)
 
     def test_the_lasting_ram(self):
         e = equates("msx/v9k/v9ram.inc", "msx/v9k/v9ovf.inc", "msx/v9k/v9ram4.inc")

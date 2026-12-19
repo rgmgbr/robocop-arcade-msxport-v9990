@@ -6,7 +6,9 @@ takes for granted in other files is still so there, and its checkers notice a wr
   inside layer B's free rows at every place it can die, in both frames of its tracks; its free patterns past the arena's own; the talk's glyphs inside the
   arms' boxes' rows and the text inside the box;
 - the checkers: tools/v9k/jy7/j7cmp.py reports a pixel, j7frm.py a torn frame, a frame that is no picture and a picture left out;
-  the talk's box stands where the arcade's does."""
+  the talk's box stands where the arcade's does.
+What reads pictures needs numpy (the shared venv's python: ~/.venvs/msxports/bin/python -I tests/test_jy7.py), else it is skipped."""
+import importlib.util
 import io
 import os
 import re
@@ -23,6 +25,7 @@ BUILD = Path(os.environ.get("BUILD") or ROOT / "build") / "v9k"
 G4 = BUILD / "game4"
 BOSS = (ROOT / "msx/v9k/v9boss4.asm").read_text()
 sys.path.insert(0, str(ROOT / "tools/v9k/jy7"))
+pictures = unittest.skipUnless(importlib.util.find_spec("numpy"), "no numpy")
 
 
 def equ(text, name):
@@ -108,6 +111,7 @@ class Data(unittest.TestCase):
         self.assertEqual(equ(BOSS, "M7_CPN"), 352 // 8 * 32)
         self.assertEqual(equ((G4 / "v9p4.inc").read_text(), "V4_ARB_N"), (352 - 288) * 128)
 
+    @pictures
     def test_the_flash_s_room(self):
         """The sprites m7_flr counts on each line for the arm, a claw and a claw in one column are the table's."""
         sys.path.insert(0, str(ROOT / "tools/v9k/jy3"))
@@ -140,6 +144,7 @@ class Data(unittest.TestCase):
                     if y < 17 and y in room:
                         self.assertEqual(have.get(y, 0), 17 - room[y], (face, one, y))
 
+    @pictures
     def test_the_talk_fits(self):
         import j7cmp
         g, lines, xs = j7cmp.talk()
@@ -189,6 +194,7 @@ def write_burst(path, frames):
                 last = v
 
 
+@pictures
 class Frames(unittest.TestCase):
     def run_frm(self, frames, pics):
         import j7frm
@@ -229,6 +235,7 @@ class Frames(unittest.TestCase):
         self.assertIn("[-2]", out)
 
 
+@pictures
 class Compare(unittest.TestCase):
     STATE = """pic 1
 time 1.0
