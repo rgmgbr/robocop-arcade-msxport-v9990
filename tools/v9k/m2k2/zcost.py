@@ -92,8 +92,9 @@ def main(argv):
                   f"{A[s:e][:8].hex()} -> {B[s:e][:8].hex()}")
         print(f" {far}: bytes that differ by class {cls_n}")
     # (m2e) the fixed code (bank 0, at 4000h) and FAR2 (at A000h): only m2e's vertical-map places may differ
-    # (jy5) st_tab + 41h: map 4's type bank in the maps' table (msx/far40.asm), read on map 4 alone
-    VMAP = {"ivv1": (0, 3), "iv_fh": (0, 2), "xic_r8": (0x0C, 0x12), "cya3": (4, 6), "st_tab": (0x41, 0x42)}
+    # (jy5) st_tab + 41h: map 4's type bank in the maps' table (msx/far40.asm), read on map 4 alone; cs_n1 + 0Eh: CAD_B4, its
+    # boss fight's most ticks a picture (msx/far2.asm x_cad_set), behind the test for map 4
+    VMAP = {"ivv1": (0, 3), "iv_fh": (0, 2), "xic_r8": (0x0C, 0x12), "cya3": (4, 6), "st_tab": (0x41, 0x42), "cs_n1": (0x0E, 0x0F)}
     for far, bk, base, lab in (("code", 0, 0x4000, ".labels"), ("far2", inc["FAR2_BANK"], 0xA000, ".far2.labels")):
         lb = labels(str(new) + lab)
         A, B = ra[bk * BANK:(bk + 1) * BANK], rb[bk * BANK:(bk + 1) * BANK]
