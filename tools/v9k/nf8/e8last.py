@@ -48,7 +48,7 @@ def main(a):
             ("n5q", "the fight beside the arcade's", ("nf8/e8arc.py", d / "n5q", rom, "n5q", "--star", "--top", 5)),
             ("sounds", "the whole round's sounds", ("jy9/jysnd.py", d / "n5q", "n5q")),
             ("n5n", "the crane's coming, the cab's death, the end", ("nf6/c5rows.py", d / "n5n", rom, "switch", "death", "clear", "--end")),
-            ("e_crowd", "three deaths with everybody alive", ("nf6/c5win.py", d / "e_crowd", rom))):
+            ("e_crowd", "three deaths in a row", ("nf6/c5win.py", d / "e_crowd", rom))):
         ok, say = judge(name, run(*cmd))
         bad += not ok
         print(f"{'right' if ok else 'WRONG'}  {what}: {say}", flush=True)

@@ -7,7 +7,8 @@
 #          against the cab (FS-A1GT with an OPL4)
 # n5n      the whole round by the keys of MAME's run n5n to its clear, with every frame of the crane's coming, of the cab's death and of the end; the
 #          names, the table, a new game (FS-A1ST, no OPL4)
-# e_crowd  three deaths in the fight with everybody alive, every frame of the windows (FS-A1ST, no OPL4)
+# e_crowd  three deaths in a row in the fight, every frame of the windows (FS-A1ST, no OPL4; with the whole crowd alive round him: e8deaths.tcl's
+#          e_people, which wants the whole round)
 # ::e8_tab: the tables of keys of tools/v9k/nf6/c5tab.py (~/msxports-work/v9k/nf6_runs/tab).
 set ::E8L [file normalize [file join [file dirname [file normalize [info script]]] ..]]
 if {![info exists ::e8_tab]} { set ::e8_tab $::env(HOME)/msxports-work/v9k/nf6_runs/tab }
