@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+"""nf3_sprites.py: every sprite picture of round 5 as records of 16 x 16 pieces in the V9990's banks.
+
+    build(fit, car) -> Book: the records and the places (ENTAB numbers, the named tables) that hold them
+
+Round 4's records are round 5's wherever the arcade's pictures are the same, so that one code draws both: every ENTAB number that round 5
+uses of round 4's keeps its value (KEEP, TYPES); what only round 4 has is out (FFFFh). Their pieces are read back from round 4's head, in
+banks 1 to 3, whose colours round 5 keeps. What is round 5's alone stands in numbers that round 4 gives to objects of its own:
+
+- the hostage with +$13 12 (round 4's has 8): her pictures at round 4's numbers;
+- the clamps $13 (two frames, both sides), the bar $11 by length, the crane's ball $14 and a link of its chain;
+- RoboCop's boots and what lies on the floors, without the entries that POWER's bar has on those lines (nf3_hud.py).
+
+A record is a list of pieces (pixels 16 x 16 in the bank's pens, bank 0-3, MXC06's flash, ox, oy), the front piece first."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import nf3com as C  # noqa: E402
+import jy3_sprites as S4  # noqa: E402
+
+J, V, MK, RC = C.J, C.V, C.MK, C.RC
+Book = S4.Book
+TYPES = (0x01, 0x02, 0x03, 0x04, 0x09, 0x0E, 0x0F, 0x1D, 0x2B)     # drawn through ETYPE; $02 comes by a $2B that changes
+HOSTAGE, HOSTAGE_W = 0x04, 12                                      # her +$13 on this map
+KEEP = (("EB", "V9_EB_BASE", 9), ("SH", "V9_SH_BASE", 5), ("GR", "V9_GR_BASE", 4), ("EBD", "V9_EBD_BASE", 32), ("EBF", "V9_EBF_BASE", 16),
+        ("W1", "V9_W1_BASE", 16), ("ROBO", "V9_ROBOG", 396), ("BODY", "V9_BODYG", 84), ("ROBO3", "M4_ROBO3", 110), ("BLAST", "M4_BLAST", 5),
+        ("SPARK", "M4_SPARK", 4), ("SOL", "M4_SOL", 16), ("HELP", "M4_HELP", 1), ("MARK", "M4_MARK", 5), ("HELD", "M4_HELD", 9), ("SLAB", "M4_SLAB", 1),
+        ("W3", "M4_W3", 96), ("FB", "M4_FB", 96), ("FBF", "M4_FBF", 9))
+CAR = ("CAR", "V9_CAR_BASE", 4)
+NEW = (("CLAMP", 4), ("BAR", 5), ("BALL", 1), ("LINK", 1))         # (name, records): at the first numbers free from NEW_AT on
+NEW_AT = 2934
+HIS = ("ROBO", "BODY", "ROBO3", "HELD")
+BOOTS_OY = -27                                                     # his pieces from this place on reach the window's line 192 on every floor (his
+#                                                                  boots, at -16): they do not wear BAR_ENT, POWER's bar's entries there
+BAR_ENT = (6, 10, 13, 14, 15)                                      # bank 2's entries that POWER's bar takes from line 192 on (nf3_hud.py)
+ON_FLOOR = (0, 2, 5)                                               # the solids in bank 2: what lies on the floors' lines. Their two colours in
+#                                                                  BAR_ENT go to a second piece, in bank 1
+CLAMP_BANK, BAR_BANK = 1, 1                                        # not bank 2: the HUD's top group has its colours on the lines where they
+#                                                                  show from the floor below; bank 1's greys are nearer than bank 3's
+BALL_PAL = 2
+
+
+def pens_of(cols, bank, use=None):
+    """The bank's entry (1-15) nearest to each colour."""
+    return V.nearest(np.asarray(cols), np.asarray(bank)[1:]) + 1
+
+
+def boots(banks):
+    """Bank 2's entries for his boots: each of BAR_ENT to the nearest of the rest, but the hit flash's greens and what he does not wear."""
+    m = np.arange(16)
+    rest = [e for e in range(1, 16) if e not in BAR_ENT + (7, 8, 12)]
+    m[list(BAR_ENT)] = [rest[i] for i in V.nearest(V.shown(banks[2][list(BAR_ENT)]), banks[2][rest])]
+    return m
+
+
+def build(fit, car=None, log=print):
+    m4 = C.Map4()
+    banks = m4.banks()
+    foot = boots(banks)
+    to1 = np.zeros(16, np.int64)
+    to1[1:] = V.nearest(V.shown(banks[2][1:]), banks[1][1:]) + 1
+
+    def own(name, i, rec):
+        """Round 4's record as round 5 has it."""
+        if name in HIS:
+            return [(foot[p[0]].astype(np.uint8),) + p[1:] if p[1] == 2 and p[4] >= BOOTS_OY else p for p in rec]
+        if name == "SOL" and i in ON_FLOOR:
+            out = []
+            for px, b, *q in rec:
+                hit = np.isin(px, BAR_ENT) & (b == 2)
+                out += [(np.where(hit, to1[px], 0).astype(np.uint8), 1, *q), (np.where(hit, 0, px).astype(np.uint8), b, *q)] if hit.any() else [(px, b, *q)]
+            return out
+        return rec
+    cells, pal = J.cells(), C.pal()
+    bk = Book()
+    ent = [None] * C.BANK
+    at_of = {}
+
+    def copy(at, n, name=""):
+        out = []
+        for i in range(n):
+            r = m4.ent[at + i]
+            ent[at + i] = None if r == 0xFFFF else bk.add(own(name, i, m4.rec(r)))
+            out.append(ent[at + i])
+        return out
+    for name, eq, n in KEEP:
+        at_of[name] = (m4.E if eq.startswith("V9_") else m4.O)[eq]
+        bk.named[name] = copy(at_of[name], n, name)
+    ety = {}
+    for t in TYPES:
+        at, nf, fl = m4.ety[t]
+        npv = 4 if fl & 0x40 else 3 if fl & 1 else 1
+        bk.sets[t] = {"at": at, "nf": nf, "npv": npv, "flags": fl, "tab": copy(at, npv * nf * 6)}
+        ety[t] = (at, nf, fl)
+    # --- round 5's own pictures, cut anew (v9recut.py) into the fewest pieces
+    s2 = np.load(C.C4.M2F / "sprites2.npz", allow_pickle=True)
+    rows = [np.zeros(16, np.int64) for _ in range(24)]             # the pen maps' rows: 0-15 the arcade's palettes, 16 on this file's
+    bank_of = np.concatenate([s2["bank_of"].astype(np.int64), np.full(8, -1)])
+    for p in range(16):
+        rows[p] = s2["penmap"][p].astype(np.int64)
+
+    def row(n, p, bank, colours):
+        rows[n] = np.zeros(16, np.int64)
+        rows[n][1:] = pens_of(pal[256 + 16 * p + 1:256 + 16 * p + 16], colours)
+        bank_of[n] = bank
+        return n
+    clamp, bar = row(16, 12, CLAMP_BANK, banks[CLAMP_BANK]), row(17, 12, BAR_BANK, banks[BAR_BANK])
+    ball = 18
+    rows[ball], bank_of[ball] = np.array(fit["pens"][("ball", BALL_PAL)]), 0
+    raw, where = [], []
+
+    def later(cs, put, as_row=None):
+        """cs: cells in the arcade's order (back first)."""
+        raw.append([(c[0] % len(cells), c[1] if as_row is None else as_row, c[2], c[3], c[4], c[5], c[6], 0) for c in cs if (cells[c[0] % len(cells)] != 0).any()][::-1])
+        where.append(put)
+
+    def piece_img(code, r, fx, fy):
+        q = cells[code % len(cells)]
+        v = np.where(q > 0, rows[r][q], 0).astype(np.uint8)
+        assert (v[q > 0] > 0).all(), (hex(code), r, "a pen with no entry")
+        v = v[:, ::-1] if fx else v
+        return np.ascontiguousarray(v[::-1] if fy else v)
+    for name, n in NEW:
+        bk.named[name] = [None] * n
+
+    def slot(name, i):
+        def put(r):
+            bk.named[name][i] = r
+        return put
+    for face in (0, 1):
+        for f in (1, 2):
+            later(C.frame_cells(0x13, f, face), slot("CLAMP", 2 * face + f - 1), clamp)
+    for f in range(1, 6):
+        later(C.frame_cells(0x11, f), slot("BAR", f - 1), bar)
+    later(C.frame_cells(0x14, 1), slot("BALL", 0), ball)
+    later([(0x424, BALL_PAL, False, False, 0, 0, False)], slot("LINK", 0), ball)
+    t = bk.sets[HOSTAGE]
+    for f in range(1, t["nf"] + 1):
+        for face in (0, 1):
+            def put(r, f=f, face=face):
+                for kind in range(3):
+                    t["tab"][((f - 1) * 3 + kind) * 2 + face] = r
+            later(C.frame_cells(HOSTAGE, f, face, HOSTAGE_W), put)
+    new, NC, st = RC.recut_all(raw, piece_img, bank_of)
+    for pcs, put in zip(new, where):
+        out = []
+        for cid, fx, fy, fl, ox, oy in pcs:
+            px = NC.imgs[cid]
+            px = px[:, ::-1] if fx else px
+            out.append((px[::-1] if fy else px, NC.banks[cid], fl, ox, oy))
+        put(bk.add(out))
+    ent[t["at"]:t["at"] + len(t["tab"])] = t["tab"]
+    at = NEW_AT
+    for name, n in NEW:
+        while any(v is not None for v in ent[at:at + n]):
+            at += 1
+        at_of[name] = at
+        ent[at:at + n] = bk.named[name]
+        at += n
+    last = max(i for i, v in enumerate(ent) if v is not None)
+    bk.ent, bk.ety, bk.at_of, bk.m4 = ent[:last + 1], ety, at_of, m4
+    bk.rows, bk.bank_of, bk.store = np.array(rows), bank_of, m4.store          # (rows: a palette row's 16 entries)
+    if car is not None:
+        add_car(bk, car)
+    return bk
+
+
+def add_car(bk, car):
+    """The police car's four records (nf3_car.py), at round 4's numbers."""
+    at = bk.at_of["CAR"] = bk.m4.E[CAR[1]]
+    bk.named["CAR"] = [bk.add(r) for r in car["recs"]]
+    bk.ent[at:at + CAR[2]] = bk.named["CAR"]
+
+
+def pal_row(code, pal, typ=None):
+    """The pen maps' row of an arcade cell in an arcade palette, round 4's but for this round's own objects."""
+    if typ == 0x13:
+        return 16
+    if typ == 0x11:
+        return 17
+    if typ == 0x14:
+        return 18
+    return S4.pal_row(code, pal)
+
+
+if __name__ == "__main__":
+    import nf3_bank0 as B0
+    f = B0.fit(range(1), kicks=20)
+    b = build(f)
+    byp, own, keys = C.C4.by_pixels(b.store), {}, set()
+    for r in b.recs:
+        for px, bank, fl, ox, oy in r:
+            h = byp.get(px.tobytes())
+            if h is None:
+                for q in range(4):
+                    if C.flip(px, q).tobytes() in own:
+                        h = (9999 + own[C.flip(px, q).tobytes()], q)
+                        break
+                else:
+                    own[px.tobytes()] = len(own)
+                    h = (9999 + own[px.tobytes()], 0)
+            keys.add(h)
+    print("records", len(b.recs), "ENTAB", len(b.ent), "own cells", len(own), "keys", len(keys))
+    print({k: (b.at_of[k], len(v), sum(q is None for q in v)) for k, v in b.named.items()})
+    print({f"{t:02X}": (s["at"], s["nf"], s["npv"]) for t, s in b.sets.items()})
+    for n in ("CLAMP", "BAR", "BALL", "LINK"):
+        print(n, [len(b.recs[r]) for r in b.named[n]])
