@@ -1,0 +1,109 @@
+# tools/v9k/nf6/c5lab.tcl (nf6, 2026-12-19): the crane's fight (round 5, the code's map 3) alone, without the 2 minutes of the way to it: nf2's pilot of
+# the round (tools/v9k/nf2/r5pilot.tcl: the hook, the log, the courses) with more modes and one more line a tick. A ::bn_hook of tools/v9k/bn2/bn2.tcl.
+#
+# ::r5_mode as there, or
+#   fight      he is put on the roof at once (his place, the camera, the spawner past its last record; then a death by energy 0, so that the new
+#              life's set-up draws everything there), walks to x 1675, stands still till the crane is made, then plays the keys of a MAME run
+#              (::r5_tab: tools/v9k/nf6/c5tab.py's table) from its crane's tick on, his energy filled up as MAME's pilot did
+#   roof LEGS  the same jump, then the pilot's legs in ::c5_legs (r5l_fight: he shoots the cab; r5l_stand N; r5l_die ...)
+#   sync       the whole round by MAME's keys (nf5's mode, as tools/v9k/nf5/r5p5.tcl has it), his place put to MAME's up to the crane
+# ::c5_off     MAME's tick for the port's tick n is n + T0 + ::c5_off, n counted from the crane's making (default 0)
+# ::c5_rec     the records the jump leaves to the spawner from this one on (default 117: nobody comes)
+# ::c5_jx      where the jump puts him (default 1640: past the drums of x 1554-1590)
+# ::c5_x       his x at the crane's making (default 1675, every run's of nf1)
+# Adds to OUT/r5_log.txt from the boss point on, a tick a line, the state after the tick before (n: as the pilot's "T" lines):
+#   "C n edph cqt age on x vx st hp fl  bon ang spd r bx by  opon optype opx opy opact opframe opdead  rx ry st aim energy bhp bon_  dt knock kfrom cool bcool
+#    2a 2b nex nproj score"
+#   "S n code"  the sounds (the pilot's)
+foreach {v d} {c5_off 0 c5_rec 117 c5_jx 1640 c5_x 1675 c5_legs {r5l_fight} c5_pre {}} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {r5_objs 0} { if {![info exists ::$v]} { set ::$v $d } }
+source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
+set ::c5_n0 -1
+proc r5l_jump {t} {                             ;# on the roof at once, by a death of no life lost
+    upvar #0 ::r5_st s
+    upvar #0 ::r5_v v
+    if {$::r5_n == $::r5_legt} {
+        foreach {a w} [list rx $::c5_jx ry 480 cam_x [expr {$::c5_jx - 128 - 256}] cam_y 256] {
+            poke $::rg_label($a) [expr {$w & 255}]
+            poke [expr {$::rg_label($a) + 1}] [expr {$w >> 8}]
+        }
+        foreach a {cam_rem cam_step cam_yrem cam_ystep} { poke $::rg_label($a) 0 }
+        poke $::rg_label(sp_idx) $::c5_rec
+        poke $::rg_label(lives) [expr {[r5_b lives] + 1}]
+        poke $::rg_label(r_energy) 0
+        set ::r5_keep 0
+        r5_put "Q $::r5_n jump"
+        return -
+    }
+    if {$s(st) == 6} { set v(died) $::r5_n; return - }
+    if {$v(died) eq ""} { poke $::rg_label(r_energy) 0; return - }
+    if {$s(st) != 0} { return - }
+    set v(died) ""
+    set ::r5_keep $::r5_fill
+    r5_put "Q $::r5_n on the roof $s(x) $s(y) cam $s(cx) $s(cy) t [format %.3f [machine_info time]]"
+    return ""
+}
+proc r5l_mame {t} {                             ;# MAME's keys from the crane's tick on
+    upvar #0 ::r5_st s
+    if {$s(ed) < 2} { return - }
+    if {$::c5_n0 < 0} { set ::c5_n0 $::r5_n; r5_put "Q $::r5_n crane at MAME's $::r5_t0" }
+    set i [expr {$::r5_n - $::c5_n0 + $::r5_t0 + $::c5_off + 1}]
+    if {$i >= [llength $::r5_sk]} { return "" }
+    return [lindex $::r5_sk $i]
+}
+proc r5l_mkx {t x} {                            ;# to x from the left, then still till the crane is made
+    upvar #0 ::r5_st s
+    if {$s(ed) >= 2} { return "" }
+    if {$s(st) != 0} { return - }
+    if {$s(x) < $x - 1} { return R }
+    if {$s(x) > $x + 1} { return L }
+    if {$s(aim) >= 4} { return R }
+    if {$s(x) != $x} { poke $::rg_label(rx) [expr {$x & 255}]; poke [expr {$::rg_label(rx) + 1}] [expr {$x >> 8}] }
+    poke $::rg_label(r_invul) 0                 ;# (the jump's new life: its ticks without losses end here)
+    return -
+}
+proc r5l_sync {t} {                             ;# (step nf5's, tools/v9k/nf5/r5p5.tcl) a MAME run's keys from the round's first tick; his place MAME's up to the crane
+    upvar #0 ::r5_st s
+    if {$s(ed) >= 2} { return "" }
+    set i [expr {$::r5_n + 1}]
+    if {$i >= [llength $::r5_sk]} { return "" }
+    set st [lindex $::r5_sst [expr {$i - 1}]]
+    if {$s(st) == 0 && $st == 0} {
+        foreach {a v} [list rx [lindex $::r5_sx [expr {$i - 1}]] ry [lindex $::r5_sy [expr {$i - 1}]]] {
+            if {[r5_wl $a] != $v} { poke $::rg_label($a) [expr {$v & 255}]; poke [expr {$::rg_label($a) + 1}] [expr {($v >> 8) & 255}] }
+        }
+    }
+    return [lindex $::r5_sk $i]
+}
+set ::r5_walks(fight) [list {r5l_jump} [list r5l_mkx $::c5_x] {r5l_mame}]
+set ::r5_walks(sync) {{r5l_sync} {r5l_mame}}
+set ::r5_walks(roof) [concat {{r5l_jump}} $::c5_legs]
+if {[info exists ::r5_tab]} { source $::r5_tab }
+proc c5_s {v} { expr {$v > 32767 ? $v - 65536 : $v} }
+catch { rename r5_lineout0 {} }
+rename r5_lineout r5_lineout0
+proc r5_lineout {n k} {
+    r5_lineout0 $n $k
+    upvar #0 ::r5_st s
+    if {$s(ed) < 1} return
+    set v $::r5_vn
+    set a [expr {$v + 260}]
+    set nex 0
+    for {set i 0} {$i < 8} {incr i} { if {[peek [expr {$::rg_label(EX5) + 8 * $i}]]} { incr nex } }
+    for {set i 0} {$i < 2} {incr i} { set b [expr {$::rg_label(sl_blk) + $i * $::r5_sl}]; if {[peek $b] && [peek [expr {$b + $::r5_o(type)}]] == 14} { incr nex } }
+    set np 0
+    for {set i 0} {$i < $::rg_label(EB_N)} {incr i} { if {[peek [expr {$::rg_label(eb_tab) + $::rg_label(EB_LEN) * $i}]]} { incr np } }
+    r5_put [format "C %d %d %d %d %d %d %d %d %d %d  %d %d %d %d %d %d  %d %d %d %d %d %d %d  %d %d %d %d %d %d %d  %d %d %d %d %d %d %d %d %d %02x%02x%02x%02x" $n $s(ed) [r5_wl ED_PH 3] \
+        [r5_w [expr {$v + 11}]] [peek $v] [r5_w [expr {$v + 2}]] [c5_s [r5_w [expr {$v + 4}]]] [peek [expr {$v + 6}]] [peek [expr {$v + 13}]] [peek [expr {$v + 14}]] \
+        [peek [expr {$v + 20}]] [r5_w [expr {$v + 21}]] [c5_s [r5_w [expr {$v + 23}]]] [peek [expr {$v + 25}]] [r5_w [expr {$v + 30}]] [r5_w [expr {$v + 32}]] \
+        [peek $a] [peek [expr {$a + $::r5_o(type)}]] [r5_w [expr {$a + $::r5_o(x)}]] [r5_w [expr {$a + $::r5_o(y)}]] [peek [expr {$a + $::r5_o(act)}]] [peek [expr {$a + $::r5_o(frame)}]] \
+        [peek [expr {$a + $::r5_o(dead)}]] $s(x) $s(y) $s(st) $s(aim) [r5_b r_energy] [r5_b b_hp] [r5_b b_on] [r5_w [expr {$v + 17}]] [r5_b r_knock] [r5_wl r_kfrom] \
+        [peek [expr {$v + 15}]] [peek [expr {$v + 16}]] [peek [expr {$v + 36}]] [peek [expr {$v + 37}]] $nex $np [r5_b score] [r5_b score 1] [r5_b score 2] [r5_b score 3]]
+}
+proc c5_sth {} {                                ;# (::c5_dbg 1) every test of a shot at the crane: the box, the shot, its result by the next line's state
+    if {![info exists ::r5_f] || [r5_b ED_PH] < 2} return
+    set ix [reg ix]
+    set b $::rg_label(bx_b)
+    r5_put "V $::r5_n [peek $ix] [r5_w [expr {$ix + 2}]] [r5_w [expr {$ix + 5}]] box [r5_w $b] [r5_w [expr {$b + 2}]] [peek [expr {$b + 4}]] [peek [expr {$b + 5}]]"
+}
+if {[info exists ::c5_dbg] && $::c5_dbg} { debug set_bp $::rg_label(sth1) {} c5_sth }
