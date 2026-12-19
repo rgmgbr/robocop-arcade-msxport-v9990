@@ -14,10 +14,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "jy10"))
 import sprof  # noqa: E402
+from rul4 import SPEC5  # noqa: E402
 
 
 class Rom(sprof.Rom):
     def __init__(self, prefix):
+        sprof.SPEC = sprof.spec(SPEC5)[0]       # (segment 15: round 5's rules' page)
         super().__init__(prefix)
 
         def own(n):

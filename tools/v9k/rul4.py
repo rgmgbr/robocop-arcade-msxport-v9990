@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Map 4's rules in RAM (jy10, 2026-12-18): the far banks' code that round 4's ticks run most, copied into the mapper's segment 15 and
-run there through page 0 (msx/v9k/v9rul4.inc, msx/v9k/v9gate4.asm r4_rul). The R800 reads the cartridge at some 4.5 cycles a byte and its
-RAM at 1: the same instructions, a third of the time. tools/mkrom.py calls build() once every far bank is assembled.
+"""Map 4's rules in RAM (jy10, 2026-12-18), and map 3's (nf4, 2026-12-19): the far banks' code that the round's ticks run most, copied into
+the mapper's segment 15 and run there through page 0 (msx/v9k/v9rul4.inc, msx/v9k/v9gate4.asm r4_rul; msx/v9k/v9rul5.inc, v9gate5.asm
+r5_rul). The R800 reads the cartridge at some 4.5 cycles a byte and its RAM at 1: the same instructions, a third of the time.
+tools/mkrom.py calls build() for each once every far bank is assembled.
 
 A bank's pieces keep their low bytes: they lie a multiple of 256 (the bank's RS..) below A000h's place, so only high bytes change. Which
 bytes hold the high byte of an address inside a piece is read off a second assembly of the same file with its org that much lower: the
 bytes that differ. Each is told by the listing's line: a word (its low byte before it), moved when the address lies in a piece; `/256`,
-moved when its whole page does. An address outside the pieces stays: the bank is still at A000h while its copy runs.
+moved when its whole page does. An address outside the pieces stays: the bank is still at A000h while its copy runs. (So does one in a
+piece of the same bank with another shift: a piece's addresses all lose the same.)
 
-The pieces: the lines ";@ FARnn RSname first-label past-the-end-label" of msx/v9k/v9rul4.inc. What comes out (put at FAR36's end, its start
-in the bank's last two bytes): for each piece its bank (0: no more), its place at 8000h (word), its length in sixteens (word: up to 15
+The pieces: the lines ";@ FARnn RSname first-label past-the-end-label" of msx/v9k/v9rul4.inc, and what else the ticks have in page 0, its
+lines ";= from to what". What comes out (put at FAR36's end, map 3's at FAR43's, its start in the bank's last two bytes): for each piece
+its bank (0: no more), its place at 8000h (word), its length in sixteens (word: up to 15
 bytes past its end are copied with it), its place in page 0 (word), what to take from the high bytes, their count (word), then each
 one's distance from the one before (from the piece's first byte less 1; 0: 255 on and none there)."""
 import re
@@ -19,8 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "msx" / "v9k" / "v9rul4.inc"
 BANK = 8192
-KEEP = [(0x0000, 0x0100, "the crowd's slots"), (0x2F80, 0x3000, "the gate's lines"), (0x3D00, 0x3E00, "the picture's counts"),
-        (0x3FC0, 0x4000, "the gate's bytes")]
+SPEC5 = SPEC.with_name("v9rul5.inc")
 
 
 def num(s):
@@ -32,6 +34,14 @@ def spec(path=SPEC):
     t = path.read_text()
     eq = {m[1]: num(m[2]) for m in re.finditer(r"^(RS\w+):\s+equ\s+([0-9A-Fa-f]+h)", t, re.M)}
     return [(m[1], eq[m[2]], m[3], m[4]) for m in re.finditer(r"^;@\s+(FAR\d*)\s+(\w+)\s+(\w+)\s+(\w+)", t, re.M)], eq
+
+
+def keeps(path=SPEC):
+    """what the ticks have in page 0 beside the pieces: [(from, up to, what)]"""
+    return [(num(m[1]), num(m[2]), m[3]) for m in re.finditer(r"^;=\s+([0-9A-F]+h)\s+([0-9A-F]+h)\s+(.*)", path.read_text(), re.M)]
+
+
+KEEP = keeps()
 
 
 def labels(path):
@@ -72,18 +82,17 @@ def shifted(far, shift, inc, incs, tmp, name):
     return (d / "b.bin").read_bytes(), where
 
 
-def build(fars, inc_of, incs, tmp, say=print):
-    """fars: {bank's name: (source, bank, its bytes, its labels)}; inc_of(name): its main_labels.inc. -> the bytes for FAR36's end"""
-    sp, _ = spec()
+def build(fars, inc_of, incs, tmp, say=print, path=SPEC, what="map 4"):
+    """fars: {bank's name: (source, bank, its bytes, its labels)}; inc_of(name): its main_labels.inc. -> the bytes for the round's bank's end"""
+    sp, _ = spec(path)
+    keep = keeps(path)
     out, used, done = bytearray(), [], {}
-    for name in dict.fromkeys(s[0] for s in sp):
+    for name, sh in dict.fromkeys(s[:2] for s in sp):
         src, bank, img, lab = fars[name]
-        sh = {s[1] for s in sp if s[0] == name}
-        if len(sh) != 1 or min(sh) & 255:
-            raise SystemExit(f"tools/v9k/rul4.py: {name}: one shift a bank, a multiple of 256")
-        sh = sh.pop()
-        pcs = sorted((lab[a], lab[b]) for n, _, a, b in sp if n == name)
-        low, where = shifted(Path(src).resolve(), sh, inc_of(name), incs, tmp, name)
+        if sh & 255:
+            raise SystemExit(f"tools/v9k/rul4.py: {name}: a shift is a multiple of 256")
+        pcs = sorted((lab[a], lab[b]) for n, s, a, b in sp if (n, s) == (name, sh))
+        low, where = shifted(Path(src).resolve(), sh, inc_of(name), incs, tmp, f"{name}_{sh:04X}")
 
         def inside(x, n=1):
             return any(a <= x and x + n <= b for a, b in pcs)
@@ -93,9 +102,9 @@ def build(fars, inc_of, incs, tmp, say=print):
             at, n16 = a - sh, (b - a + 15) // 16
             if b - a and a + 16 * n16 > 0xC000:
                 raise SystemExit(f"tools/v9k/rul4.py: {name} {a:04X}h: its last turn is past the bank")
-            for x, y, what in KEEP + used:
+            for x, y, it in keep + used:
                 if at < y and x < at + 16 * n16:
-                    raise SystemExit(f"tools/v9k/rul4.py: {name} at {at:04X}h-{at + 16 * n16:04X}h meets {what} ({x:04X}h-{y:04X}h)")
+                    raise SystemExit(f"tools/v9k/rul4.py: {name} at {at:04X}h-{at + 16 * n16:04X}h meets {it} ({x:04X}h-{y:04X}h)")
             if at < 0 or at + 16 * n16 > 0x4000:
                 raise SystemExit(f"tools/v9k/rul4.py: {name} past page 0")
             used.append((at, at + 16 * n16, name))
@@ -144,7 +153,7 @@ def build(fars, inc_of, incs, tmp, say=print):
             for n_, v in lab.items():
                 inv.setdefault(v, n_)
             done[name, a] = (at, b - a, len(rel), {inv.get(x, f"{x:04X}"): c for x, c in rom.items()})
-            say(f"map 4's rules in RAM: {name} {a:04X}h-{b:04X}h at {at:04X}h-{at + b - a:04X}h, {len(rel)} addresses moved"
+            say(f"{what}'s rules in RAM: {name} {a:04X}h-{b:04X}h at {at:04X}h-{at + b - a:04X}h, {len(rel)} addresses moved"
                 + (f"; left in the cartridge: {' '.join(sorted(done[name, a][3]))}" if rom else ""))
     return bytes(out + b"\0")
 

@@ -48,7 +48,6 @@ ed_job:    equ ED_PH+6         ; (msx/ed209.asm's EDR+6: the one VDP job, msx/fa
                                 ; last, so that the bank's other code keeps its addresses
         if V9K
         include "gren4.asm"     ; (jy5) map 4's grenades, after all of it
-        ds FAR_AT+01FFAh-$, 0
-j_gr_hit5:   jp x_gr_hit5       ; (nf5) map 3's
+        ds FAR_AT+01FFDh-$, 0
 j_gr_hit4:   jp x_gr_hit4       ; (msx/thrower.asm x_gr_tick on map 4: msx/ram.inc X4_S5)
         endif

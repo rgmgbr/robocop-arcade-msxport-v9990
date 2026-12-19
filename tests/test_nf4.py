@@ -7,6 +7,7 @@ against (tools/v9k/nf4/n4chk.py). Every check here is also given a fault, and mu
   his shots of weapons 2 and 3; the sniper's fire with its flashes, picture after picture; him held by the clamps in every way;
 - which of his shots map 1's drawer still draws; which solids are asked for at a camera; a scene's two colours under the HUD's top group;
 - the checker on a run made from the model: a right one passes, and each fault that a picture's table or list can have is told;
+- the rules' page of round 5 (msx/v9k/v9rul5.inc): its pieces, its moved addresses, every way in;
 - tools/v9k/nf4/n4pace.py's slowest seconds and places."""
 import importlib.util
 import os
@@ -22,7 +23,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build")
 ROM, G3 = BUILD / "rom", BUILD / "v9k" / "game3"
-sys.path[:0] = [str(ROOT / "tools/v9k/nf0"), str(ROOT / "tools/v9k/nf4")]
+sys.path[:0] = [str(ROOT / "tools/v9k/nf0"), str(ROOT / "tools/v9k/nf4"), str(ROOT / "tools/v9k")]
+import rul4  # noqa: E402
 import z80mini  # noqa: E402
 
 try:
@@ -700,6 +702,92 @@ class Checker(Case):
         end = bytearray(self.record(w))
         end[1280 + 100] += 1
         self.assertIn("LINECNT is not the table's", self.judge(w, bytes(end)))
+
+
+@unittest.skipUnless(built(), "no build tree")
+class RulesPage(unittest.TestCase):
+    """round 5's ticks in the mapper's segment 15 (msx/v9k/v9rul5.inc; tools/v9k/rul4.py; round 4's: tests/test_jy10.py)"""
+    @classmethod
+    def setUpClass(cls):
+        pre = built()
+        cls.rom = Path(f"{pre}.rom").read_bytes()
+        cls.lab = {n: rul4.labels(f"{pre}.far{n}.labels") for n in (2, 10, 17, 18, 43, 44)}
+        cls.bank = {n: v[f"FAR{n}_BANK"] for n, v in cls.lab.items()}
+        end = cls.rom[cls.bank[43] * 8192:][:8192]
+        cls.blob = end[int.from_bytes(end[-2:], "little") - 0xA000:-2]
+        cls.recs, i, b = [], 0, cls.blob
+        while b[i]:
+            bk, src, ln, at, sub, n = b[i], *struct.unpack_from("<HHH", b, i + 1), b[i + 7], struct.unpack_from("<H", b, i + 8)[0]
+            i, q, gaps = i + 10, -1, []
+            while len(gaps) < n:
+                q += b[i] or 255
+                if b[i]:
+                    gaps.append(q)
+                i += 1
+            cls.recs.append((bk, src + 0x2000, 16 * ln, at, sub, gaps))         # (its place in the bank at A000h)
+        cls.spec, cls.eq = rul4.spec(rul4.SPEC5)
+        cls.pcs = {}                                                            # {(bank, shift): [(from, up to)]}, by the labels
+        for name, sh, x, y in cls.spec:
+            n = int(name[3:])
+            cls.pcs.setdefault((n, sh), []).append((cls.lab[n][x], cls.lab[n][y]))
+
+    def test_the_pieces_lie_apart(self):
+        self.assertEqual(len(self.recs), len(self.spec))
+        taken = list(rul4.keeps(rul4.SPEC5))
+        self.assertEqual([t[:2] for t in taken], [(0, 0x100), (0x2F80, 0x3000), (0x3902, 0x3904), (0x3FC0, 0x4000)])
+        for bk, src, ln, at, sub, gaps in self.recs:
+            self.assertEqual(src - at, sub << 8)
+            self.assertLessEqual(src + ln, 0xC000)
+            for a, b, what in taken:
+                self.assertFalse(at < b and a < at + ln, f"{at:04X}h meets {what}")
+            taken.append((at, at + ln, f"the piece at {at:04X}h"))
+            self.assertLessEqual(at + ln, 0x4000)
+
+    def test_every_byte_is_the_banks_or_a_moved_address(self):
+        page = rul4.image(self.blob, self.rom)
+        for bk, src, ln, at, sub, gaps in self.recs:
+            own, got, here = self.rom[bk * 8192 + src - 0xA000:][:ln], page[at], set(gaps)
+            same = [(s, s + n) for b, s, n, _, q, _ in self.recs if (b, q) == (bk, sub)]     # (a piece with another shift is another place)
+            self.assertEqual(len(here), len(gaps))
+            for k in range(ln):
+                if k not in here:
+                    self.assertEqual(got[k], own[k])
+                    continue
+                self.assertEqual(got[k], own[k] - sub)
+                whole = any(a <= own[k] << 8 and (own[k] << 8) + 256 <= b for a, b in same)
+                self.assertTrue(whole or any(a <= own[k - 1] | own[k] << 8 < b for a, b in same), f"{src + k:04X}h")
+
+    def ways_in(self, change=lambda t: t):
+        """every "label-RS.." of the sources that map 3 runs: those that miss their piece"""
+        bad, seen = [], 0
+        for f, own in (("v9k/v9gate5.asm", 43), ("far6.asm", 44), ("far44.asm", 44)):
+            for ln in change((ROOT / "msx" / f).read_text()).splitlines():
+                code = ln.split(";")[0]
+                for m in re.finditer(r"\b(?:X(\d+)_)?(\w+)-(RS5_\w+|R4S|R4W)\b", code):
+                    n = int(m[1] or own)
+                    if m[3] == "R4W":
+                        self.assertFalse(any(a <= self.lab[n][m[2]] < b for (k, _), v in self.pcs.items() if k == n for a, b in v), ln)
+                        continue
+                    sh, seen = self.eq["RS5_44" if m[3] == "R4S" else m[3]], seen + 1
+                    if not any(a <= self.lab[n][m[2]] < b for a, b in self.pcs.get((n, sh), [])):
+                        bad.append(ln.strip())
+        return bad, seen
+
+    def test_every_way_in_ends_in_its_piece(self):
+        bad, seen = self.ways_in()
+        self.assertEqual(bad, [])
+        self.assertGreater(seen, 30)
+        self.assertTrue(self.ways_in(lambda t: t.replace("X17_x_sb_tick-RS5_17", "X17_x_sb_tick-RS5_17B"))[0])
+        self.assertTrue(self.ways_in(lambda t: t.replace("r5_spw-RS5_43", "r5_off-RS5_43"))[0])
+
+    def test_page_1s_own_place(self):
+        """t5_img stands behind the crowd's and the crane's code, before the fixed code's next routine, and FAR41 goes in and out by it"""
+        L = self.lab[43]
+        self.assertLessEqual(L["J6_AT"] + L["j6_end"] - L["j6_img"], L["T5_AT"])
+        self.assertLessEqual(L["t5_e"], L["en_prep"])
+        self.assertEqual((L["t4_15"], L["t4_09"]), (L["T5_15"], L["T5_09"]))
+        src = (ROOT / "msx/v9k/v9map5.asm").read_text()
+        self.assertRegex(src, r"(?m)^r5t_lcl: call T5_09\b.*\n\s+call r4_lcl\n\s+jp T5_15$")
 
 
 class Pace(unittest.TestCase):
