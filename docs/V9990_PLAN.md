@@ -10653,9 +10653,20 @@ arena (JY7) plug in. The reports, outside the repository: build/archive/jy4/ (re
 - **The windows** (v9shut4.asm): the round's opening, a new life's closing and opening and the round's end move the lines of the play's own picture as the
   arcade's do, layers and sprites alike, in the frames of maps 1 and 2. Their work lies in places that no key of the store uses, so nothing is sent again after
   them.
+- **The crowd's gate mended** (msx/v9k/v9gate4.asm, step JY5's, which has ended): three faults found by following every man from his making to his end. Only its bank
+  changes (FAR36, bank 160).
+  - The opening: the men of the round's first tick stand at their records' places, as in the arcade. One of them is 23 px out of the view; told to wait for a
+    picture, he held the others back, and two of them were put at the left edge, where the map has not begun, and fell out of the world.
+  - The street's records apart (read while its queue of eight is full) join the queue before every head that goes, not once a tick. As he rides the lift up, the
+    eight come in one tick, below the view. The queue was empty then, so nobody asked for the four apart: they waited 36 s and came behind him, two of them never
+    seen.
+  - His level counts as his only where it goes on 32 px towards the view (`g4_way`). Put on the last 2 px of his girder, record 7 turned round and left, never seen.
+    Where the street lies at neither edge (the arena) he stays behind at his record's place: the boss waits for everybody.
 - **The tools** (tools/v9k/jy4/): j4run.tcl records a run's every picture, j4chk.py rebuilds it from the rules' bytes with jy3's model (and jy6's machines) and
   compares the sprite table and the V9990's frames; burst.tcl and fastp1.py frames in a row; phase.tcl the time of each part of a picture; prof.tcl and prof.py
-  where the CPU is; wmtrace.tcl the write masks; mkv9p4.py puts jy3's files into the ROM's banks.
+  where the CPU is; wmtrace.tcl the write masks; mkv9p4.py puts jy3's files into the ROM's banks. **j4seen.py** tells of every man of a round whether he was seen, left behind by
+  RoboCop or shot just out of the view, and fails on one who fell out of the map, walked off unseen or was never made, on one who waited more than 8 s with a
+  free place and room on every line, and on an opening that is not the arcade's; its log is r4crowd.tcl's with j4wait.tcl's lines.
 
 **Verified (V):**
 - **V [JY4] the pictures,** on the ROM with every step of the map in it, five courses (quiet, high and pairfight on the FS-A1GT, quiet and high on the FS-A1ST):
@@ -10679,7 +10690,26 @@ arena (JY7) plug in. The reports, outside the repository: build/archive/jy4/ (re
   end (cameras 460 to 590), most of the way from under the tall girders to the lift's top (900 to 1370), and with nobody shot the upper street's start and the
   arena. The slowest 5 s show 6.0 to 7.6 a second. The rules take some 24 ms of a tick's 33 there, the interrupts included, and a picture waits up to four
   ticks, as on map 2.
-- **V [JY4] the lines over 16,** with JY5's gate: 168 of the 8,920 pictures (1.9 %), the most 21; 68 of them in the arena.
+- **V [JY4] the lines over 16,** with JY5's gate as it came: 168 of the 8,920 pictures (1.9 %), the most 21; 68 of them in the arena.
+- **V [JY4] every man is seen,** on the mended gate: ten courses, 54 of the 54 men made in each, none fallen out of the map, gone off unseen or forgotten (j4seen.py).
+  The two whole rounds go on to STAGE CLEAR and the arrest.
+
+  | course | seen (FS-A1GT, FS-A1ST) | left behind by RoboCop | shot just out of the view | the longest wait in ticks with a free place; with room on every line too |
+  |---|---|---|---|---|
+  | quiet (nobody shot) | 47, 48 | 7, 6 | 0 | 180, 157; 84, 77 |
+  | high | 45, 45 | 9, 9 | 0 | 240, 186; 106, 95 |
+  | clear | 49, 49 | 0 | 5, 5 | 106, 106; 41, 41 |
+  | pairfight | 48, 48 | 0 | 6, 6 | 120, 120; 64, 63 |
+  | alive, to the arrest (FS-A1GT) | 49 | 5 | 0 | 191; 83 |
+  | late, to the arrest (FS-A1GT) | 52 | 0 | 2 | 136; 91 |
+
+  The check fails on the ROM before the mend, as it should (the ST's high course: records 50 to 53, 752 ticks with room; record 7 gone off). Shot just out of the
+  view is the arcade's too: record 18 at the same place and tick.
+- **V [JY4] the opening** has the arcade's men (MAME j4n, j4q): four on the first open picture, the fifth 23 px out of it, all at MAME's places on every tick from 2
+  to 62. Every frame of the way in from the bonus round was looked at again: no wrong pixel.
+- **V [JY4] the pictures on the mended gate:** 14,874 of eight courses, every sprite table the model's; 1,050 of 1,059 frames equal in every pixel (eight first ones,
+  black; one late band); the HUD in 1,443 frames, none wrong. A line over 16 in 252 (1.7 %), the most 22; 69 of them at the opening (below). The pace is as before:
+  29.2 ticks a second quiet and 29.5 high on the FS-A1ST.
 - **V [JY4] a band's colours come on their line** when its interrupt waits less than 0.36 line. `m4_cut` sends a command's registers in three parts and a cell
   in 16 turns of 8 bytes for that.
 - **V [JY4] power-on memory:** three seeds of random main RAM, V9990 memory and palette on both machines give the same pictures. The front idle for 100 s: 5,360
@@ -10704,6 +10734,10 @@ arena (JY7) plug in. The reports, outside the repository: build/archive/jy4/ (re
 
 **Known differences:**
 - Where a line still passes 16 sprites, the last ones of that line are missing for a picture: a strip of some lines.
+- The opening's men and the first magnet under the HUD are 17 to 19 a line in seven to eleven of the first 110 pictures: the magnet lacks a strip of up to 16
+  lines in most of them, a thug one of 1 to 5 in three. The arcade's men at the arcade's places, against a gate that would hold two of them back.
+- A player who shoots nobody leaves five to nine men behind (records 34 to 51): they wait for room in the street's crowd, and come in below the view as he rides the
+  lift up. The arcade, with no limit of 16, shows them before.
 - At a window's moving edge the characters on its four lines come or go one frame apart from the scenery behind them.
 - As a window starts to move, layer A's darkest shade (1 of 31) becomes black.
 - In the crowd the picture moves in bigger steps than the arcade's (6 to 12 pictures a second); the game keeps its pace.
@@ -10719,7 +10753,7 @@ the drawing and the report: build/archive/jy5/ (outside the repository).
   everything the V9990 was given), those let in but not on the window yet, the slabs that fall, RoboCop's jump and his place on the street while he is over it, and the bodies in the
   air where they come down. Never held: the throwers on their ledges, the slabs, the motorcycle. After 30 refusals the growth is left out; after 125 he comes whatever the count.
 - **Where he comes in:** at his record's place while it lies 264-311 px from the view's left edge or 9-56 px left of it; else at the edge he was to come from, where there is ground
-  on his record's level; else at the other one; else down on the street. The sniper waits for his girder.
+  on his record's level; else at the other one; else down on the street. The sniper waits for his girder. (JY4 mended this rule, the opening and those apart: above.)
 - **Map 4's own type bank, FAR40** (msx/far40.asm): msx/far6.asm, msx/solids.asm and the rest built a second time with `J4B` 1. `FAR6` stays test ROM 54's.
 - **The places in the RAM copies:** `r4_on` puts 15 places into page 1's copy on map 4 and takes them back on the others; `r4_ram` puts ten into RAM2, RAM3 and the overlay after every
   copy. No shared code asks for the map's number.

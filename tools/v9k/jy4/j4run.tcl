@@ -89,5 +89,6 @@ proc bn_done {} {
     set ::j4_on 0
     foreach f {j4_f jb_f} { if {[info exists ::$f]} { close [set ::$f]; unset ::$f } }
     set ::jb_keep 0
+    catch {flush $::r4_f}               ;# (the pilot's log: a course cut by its time leaves its last lines in the channel)
     bn_done_j4
 }
