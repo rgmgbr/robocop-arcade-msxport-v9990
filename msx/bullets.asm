@@ -10,7 +10,7 @@ eb_fire:                        ; A = the direction (0-15), C = the type, HL = x
         ld a,(st_bbank)         ; (b6b) nor after a boss bank's clear (map 2's ED_PH 3: t02_map2 $9648 clears
         or a                    ; $FF8FB9 bit 0 at C, EN-02)
         jr z,ebf_c
-        ld a,(ED_PH)
+ebf_p:  ld a,(ED_PH)            ; (nf6: on map 3 a call of J5_FG, 3 from the crane's death on)
         cp 3
         jr z,ebf_no0
 ebf_c:

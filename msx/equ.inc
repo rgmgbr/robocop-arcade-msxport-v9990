@@ -446,6 +446,7 @@ X4_S4:     equ RAM3_AT+239h     ; msx/bike.asm x_ex_ai
 X4_S5:     equ RAM3_AT+6F7h     ; msx/thrower.asm grt_h
 X5_TW:     equ RAM3_AT+530h     ; (nf5: map 3's) msx/thrower.asm thw2
 X5_TE:     equ RAM3_AT+56Ch     ; msx/thrower.asm th_end
+X5_GS:     equ RAM3_AT+634h     ; (nf6: map 3's) msx/thrower.asm gr_spawn
 X4_X1:     equ RAMX_AT+1Eh      ; msx/ramx.asm xl2_p
 X4_X2:     equ RAMX_AT+73h      ;   xl2_e
 X4_X3:     equ RAMX_AT+56h      ;   xl2e (jy10: past a free slot's turn)

@@ -93,7 +93,7 @@ robo_loss:                      ; A = his loss (FUN_735E): none while a new life
         ld a,(r_state)          ; flash ticks
         cp 5
         ret nc                  ; (5 the stage's end, 6 dying)
-        ld a,(r_invul)
+rl_i:   ld a,(r_invul)          ; (nf6: on map 3 a call of J5_LO: none from the crane's death on either)
         or a
         ret nz
         ld a,(r_energy)

@@ -437,6 +437,9 @@ grt_h:  call gr_hit18           ; (jy5: on map 4 gr_hit4: msx/v9k/v9gate4.asm r4
         if (thw2-X5_TW) | (th_end-X5_TE)
         error "msx/thrower.asm: thw2 or th_end is not msx/equ.inc's X5_TW, X5_TE"
         endif
+        if gr_spawn-X5_GS
+        error "msx/thrower.asm: gr_spawn is not msx/equ.inc's X5_GS"
+        endif
         if grt_h-X4_S5
         error "msx/thrower.asm: grt_h is not msx/ram.inc's X4_S5"
         endif

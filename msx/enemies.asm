@@ -257,7 +257,7 @@ en_wait:                        ; Z when task_19 runs the objects this tick: not
         ld a,(st_step)          ; his gun ($FFB3CA bits 0-1), but in a round's first tick (st_step 3: the
         cp 3                    ; arcade's task_19 runs while stage_tune's step is 1, $473C: the objects run
         ret z                   ; once, then wait for the draw's end; msx/gameinit_far.asm robo_init)
-        ld a,(r_seq)
+ew_s:   ld a,(r_seq)            ; (nf6: on map 3 a call of J5_WS: they go on through the stage's end)
         and 3
         ret
 
