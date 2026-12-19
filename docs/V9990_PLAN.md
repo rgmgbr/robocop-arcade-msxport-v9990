@@ -10653,7 +10653,7 @@ the drawing and the report: build/archive/jy5/ (outside the repository).
 - **tests/test_jy5.py:** 12 tests.
 
 **Verified (V):**
-- **V [JY5] the crowd:** all 54 enemy records of the round made in every course that reaches the boss point (50 runs on the gate's last form, on both machines), none gone at once, none left waiting. Up
+- **V [JY5] the crowd:** all 54 enemy records of the round made in every course that reaches the boss point (58 runs on the gate's last form, on both machines), none gone at once, none left waiting. Up
   to 17 alive at once (MAME: 16). Ticks with more than 2, 6 and 12 at once, the port / MAME by the same keys: j4n 2,738, 228, 0 / 2,540, 502, 0; j4x 1,848, 602, 95 / 1,968, 604, 185; j4h 1,724, 737,
   170 / 1,286, 609, 188.
 - **V [JY5] the gate, the whole map on the product's options** (17 runs): 14 to 28 of the 54 wait, 0.9 to 1.4 s on average, 6.4 s at the longest (a man standing still among troopers on the girders made
@@ -10675,9 +10675,9 @@ the drawing and the report: build/archive/jy5/ (outside the repository).
 - **V [JY5] the arrest:** the voice 4 VBLs after the silence, STAGE CLEAR from 96 to 414, the man at 416, his stop at 48 px, the lift 21 ticks later, the box a tick after it and the talk's 68 changes:
   MAME's ticks in every course. The same with the sniper, the taker and the hostage alive, where a slower picture brings 4 of the talk's letters two at a time. He can still die in it: a life less,
   and the man waits.
-- **V [JY5] the round never hangs:** 22 courses on the FS-A1GT, 7 on the FS-A1ST and 2 without an OPL4, then 6 and 2 on the merged tree, 12 and 5 on the product's options; deaths on the street,
-  high up, under a press, in the fight, beside the pair, as the last vehicle dies and as the man comes in. All 34 runs that fight the boss go on to STAGE CLEAR, the arrest and the story. The invulnerable
-  F5 build and the poisoned one run the same course tick for tick.
+- **V [JY5] the round never hangs:** 65 courses on the gate's last form, 45 on the FS-A1GT, 17 on the FS-A1ST and 3 without an OPL4; 26 of them on the product's options. Deaths on the street, high up, under
+  a press, in the fight, beside the pair, as the last vehicle dies and as the man comes in: a life less, and the play goes on. All 40 that fight the boss to the end go on to STAGE CLEAR, the arrest and
+  the story. The invulnerable F5 build and the poisoned one run the same course tick for tick.
 - **V [JY5] the sounds:** $26 and $0E heard in the effects' channel, correlation with their samples 0.994 and 0.997, 6 to 14 ms after the request.
 - **V [JY5] rounds 1 and 2 against test ROM 54** (every slot's bytes, the shots, the queues, his state, the camera, the score on every tick): round 2 to its clear, 4,220 ticks, and 1,117 without a
   shot; round 1, 6,426 ticks to its clear and 9,000 ticks three ways: none differs, the machine's time equal within 2 us. On the FS-A1ST round 2 from six moments of START: each equal to test ROM
@@ -10693,7 +10693,7 @@ the drawing and the report: build/archive/jy5/ (outside the repository).
   test for the slots' number. Code that a closed map runs must keep its bytes: a later map's rules go into a bank of its own or into the RAM copies on that map alone.
 - **`CG_HLD` (CB93h) is read on every map:** with bit 0 or 1 set the lift stands still (msx/lift_far.asm `x_lift_go`). A loop of the gate lay over it, and jy7's box lies there.
 - **A run's first machine in an openMSX session starts some 5 us later** than the next ones: a comparison to the microsecond needs a short run before it.
-- **A lab build's options go stale.** jy5's own builder kept the Makefile's old `--cad` (2 ticks a picture at most in map 4's fight, 4 in the product) up to its last 17 runs: one byte of the ROM, found by
+- **A lab build's options go stale.** jy5's own builder kept the Makefile's old `--cad` (2 ticks a picture at most in map 4's fight, 4 in the product) up to its last 26 runs: one byte of the ROM, found by
   comparing the lab's plain build with `make v9rom`'s. Compare them after every merge.
 
 **Known differences:**
