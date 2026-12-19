@@ -2,9 +2,9 @@
 ; gantries' covering cells, the slabs $12, weapon 3's shots, the sniper's fireball, the lift's platform, the rollers $1B, the
 ; magnets $21. m6_set lays the pieces (m6_ovl) over map 4's page 0 at the set's load: the hooks (msx/v9k/v9ram4.inc H4_...)
 ; and the loops of every picture; the objects' formulas stay in this bank and are called through fx_far, only when there is
-; something to draw near the window (the R800 reads the cartridge slowly; a piece off the window still takes a slot). Each
-; object is an ENTAB number at a place of the world (tools/v9k/jy3: v9k4e.inc M4_...), by the rules' bytes of the tick
-; that is drawn.
+; something to draw near the window (the R800 reads the cartridge slowly). Each object is an ENTAB number at a place of the
+; world (tools/v9k/jy3: v9k4e.inc M4_...), by the rules' bytes of the tick that is drawn.
+; Also here: h6_pr, the loop over a record's pieces, for every object of map 4.
 ;
 ; The depth (docs/V9990_PLAN.md, JY6), front to back: the explosions and HELP (msx/v9k/v9r4.asm m4_l4), the slabs, the presses,
 ; the covering cells of the gantries over all that comes behind; his shots; the bullets; RoboCop; the lift; the grenades, the
@@ -42,18 +42,20 @@ m6_at:     equ m6_v             ; the table's first entry behind the presses
 m6_pn:     equ m6_v+1           ; 1: a destroyed press's names wait for the blank (M6_NB)
 m6_dn:     equ m6_v+2           ; the destroyed presses' bits (2 the first, 1 the second): their names are in, or waiting
 m6_ns:     equ m6_v+3           ; the covering cells: the table's entries with them,
-m6_rw:     equ m6_v+4           ;   the row (0-6),
-m6_x0:     equ m6_v+5           ;   word: the gantry's x,
-m6_n0:     equ m6_v+7           ;   word: its first number
-m6_wc:     equ m6_v+9           ; m6_gone's world column
-m6_n:      equ m6_v+10          ;   (the covering cells' count)
+m6_n:      equ m6_v+4           ;   how many,
+m6_n1:     equ m6_v+5           ;   how many of them the first gantry's,
+m6_oy:     equ m6_v+6           ;   a place's y in its gantry
+m6_wc:     equ m6_v+7           ; m6_gone's world column
 m6_mk:     equ M4_LE+20h        ; the places touched: a byte a row (rows 1-7; 0 and 8 are none), bit 1 + the column; the
                                 ;   second gantry's 16 bytes on
-        if (m6_dn != m6_pn+1) | (m6_mk & 31) | (m6_mk+32 > M4_LE+60h) | (M6_NB+M6_NBN > OBJI) | (m6_v+11 > OBJI+2*OB_MAX)
+        if (m6_dn != m6_pn+1) | (m6_mk & 31) | (m6_mk+32 > M4_LE+60h) | (M6_NB+M6_NBN > OBJI) | (m6_v+8 > OBJI+2*OB_MAX)
         error "msx/v9k/v9mach4.asm: the machines' RAM overlaps"
         endif
         if (EB_LEN != 16) | (en_y != en_x+2) | (en_x != en_type+1)
         error "msx/v9k/v9mach4.asm: a block's fields moved"
+        endif
+        if (KEYMAP & 0FFFh) | (SATBUF & 3) | (SLOTPIC & 255)
+        error "msx/v9k/v9mach4.asm: h6_pr's tables moved"
         endif
 
         org FAR_AT
@@ -65,6 +67,7 @@ f6_w3:  jp m6_w3                ; weapon 3's shots
 f6_fb:  jp m6_ball              ; IX = a fireball
 f6_rol: jp m6_roll              ; the rollers
 f6_mag: jp m6_mags              ; the magnets
+f6_rnd: jp m6_rnd               ; a round's set-up: the covering cells' words
 
 m6_set: ld hl,m6_ovl
         jp m4_lay
@@ -157,6 +160,8 @@ m6_cov: ld e,0                  ; E = how many: the marks that are places, of th
         ld hl,m6_mk+1
         ld a,(PRS)
         call m6_vm
+        ld a,e
+        ld (m6_n1),a
         ld l,255 & (m6_mk+17)
         ld a,(PRS+PR_LEN)
         call m6_vm
@@ -204,14 +209,19 @@ m6c2:   ld a,(m6_n)             ; the bullets' entries have moved too (the gate'
         ld (hl),a
         ld a,(m6_at)            ; the cells into the gap
         ld (nsat),a
+        ld a,(m6_n1)
+        or a
         ld ix,m6_mk+1
         ld hl,M6_GX0
-        ld bc,M4_GCOV
-        call m6_g
+        ld de,h6_gw
+        call nz,m6_g
+        ld a,(m6_n1)
+        ld hl,m6_n
+        cp (hl)
         ld ix,m6_mk+17
         ld hl,M6_GX1
-        ld bc,M4_GCOV+M6_GN
-        call m6_g
+        ld de,h6_gw+2*M6_GN
+        call nz,m6_g
 m6c3:   ld a,(m6_at)            ; (a cell not placed, off the window: a hidden entry)
         ld hl,m6_n
         add a,(hl)
@@ -259,64 +269,112 @@ m6v4:   inc l
         ld d,a
         djnz m6v2
         ret
-m6_g:   ld (m6_x0),hl           ; IX -> a gantry's rows, HL = its x, BC = its first number: its cells
-        ld (m6_n0),bc
+m6_g:   push de                 ; IX -> a gantry's rows, HL = its x, DE -> its cells' words (h6_gw): its cells
+        ld de,M6_GY
+        call X31_anchor
+        pop de
         xor a
-m6g1:   ld (m6_rw),a
-        ld a,(ix+0)
-        or a
-        jr z,m6g4
-        ld bc,5*256             ; (C = the column)
+        ld (m6_oy),a
+        ld a,(ix+0)             ; the top row's five places (bit 1 the first)
         rrca
-m6g2:   rrca                    ; (bit 1 + the column)
-        jr nc,m6g3
+        ld bc,5*256             ; (C = the place's x in the gantry)
+m6g1:   rrca
+        call c,m6_gc
+        inc de
+        inc de
         push af
+        ld a,c
+        add a,16
+        ld c,a
+        pop af
+        djnz m6g1
+        ld b,6                  ; the two posts' rows
+m6g2:   inc ix
+        ld a,(m6_oy)
+        add a,16
+        ld (m6_oy),a
+        ld a,(ix+0)
+        ld c,0
+        bit 1,a
+        call nz,m6_gc
+        inc de
+        inc de
+        ld c,64
+        bit 5,a
+        call nz,m6_gc
+        inc de
+        inc de
+        djnz m6g2
+        ret
+m6_gc:  push af                 ; DE -> a place's word, C, (m6_oy) = its place: its cell (AF, BC, DE kept)
         push bc
-        call m6_gc
+        push de
+        ld a,(m6_oy)
+        ld b,a
+        ex de,hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        call h6_pc
+        pop de
         pop bc
         pop af
-m6g3:   inc c
-        djnz m6g2
-m6g4:   inc ix
-        ld a,(m6_rw)
-        inc a
-        cp 7
-        jr nz,m6g1
         ret
-m6_gc:  ld a,(m6_rw)            ; its number: the column in the top row; in row r, 5 + 2 (r - 1) and the right post's one more
-        or a
-        ld l,c
-        jr z,m6g5
-        add a,a
-        add a,3
-        ld l,a
-        ld a,c
-        or a
-        jr z,m6g5
-        inc l
-m6g5:   ld h,0
-        ld de,(m6_n0)
-        add hl,de
+
+; --- a round's or a new life's set-up (interrupts off, the bank at 8000h kept): the covering cells' words into page 0, each
+; its record's only piece (msx/v9k/v9r.asm ent_rec, pic_rec: the number's record, its place, a count, the word)
+m6_rnd: ld a,(sh_8)
+        push af
+        ld hl,M4_GCOV
+        ld de,h6_gw
+        ld b,2*M6_GN
+m6y1:   push bc
         push hl
-        ld a,(m6_rw)            ; its place
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        add a,M6_GY & 255
-        ld e,a
-        ld d,M6_GY/256
-        ld a,c
-        add a,a
-        add a,a
-        add a,a
-        add a,a
-        ld c,a
-        ld b,0
-        ld hl,(m6_x0)
-        add hl,bc
+        push de
+        add hl,hl
+        ld a,(X31_mp_ent+1)     ; (the sites' operands: map 4's tables)
+        call m6_bh
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld h,d
+        ld l,e
+        add hl,hl
+        add hl,de
+        ld a,(X31_mp_idx+1)
+        call m6_bh
+        ld b,(hl)
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld a,(X31_mp_rcb+1)
+        add a,b
+        call map8
+        ex de,hl
+        inc hl
+        pop de
+        ldi
+        ldi
+        pop hl
+        inc hl
         pop bc
-        jp M4_OBJ
+        djnz m6y1
+        pop af
+        jp map8
+m6_bh:  ld c,a                  ; A = a table's bank, HL = a place in it: mapped, HL -> it
+        ld a,h
+        rlca
+        rlca
+        rlca
+        and 7
+        add a,c
+        call map8
+        ld a,h
+        and 1Fh
+        or 80h
+        ld h,a
+        ret
 
 ; --- weapon 3's shots: a code from 48 on is 48 + the direction; the picture by the age, two ticks each, the sixth to the end
 ; (MAME: the age 1 in its first picture)
@@ -786,7 +844,7 @@ h6_l1:  ld a,(camxw+1)          ; --- list 1: the magnets (x 487, 711, 1239)
         jp M4_R7+3
 h6_rnd: ld hl,0                 ; --- a round's or a new life's set-up
         ld (m6_pn),hl           ; (and m6_dn)
-        jp M4_R7+6
+        jp h6_rn2
 
 ; --- the list is whole: the gantries' places that the entries behind the presses touch (|dx|, |dy| < 16), marked in m6_mk
 h6_end: ld hl,(camxw)           ; (a gantry on the window: x 768-847, 880-959)
@@ -958,6 +1016,152 @@ m6a_e:  org m6a_o+(m6a_e-m6a_s)
         if (RING_F & 255) | (M6_NB & 255)
         error "msx/v9k/v9mach4.asm: the ring or the names off their page"
         endif
+
+        dw M4_R6B, m6b_e-m6b_s
+m6b_o:  org M4_R6B
+m6b_s:
+; --- a record's pieces, every object's of map 4: msx/v9k/v9r.asm's loop (pr_1) is led here. HL -> the first piece, B = how
+; many, ax16 and ay16 its object's place. About 40 us a piece for 100-120 there; one off the window costs little and takes no
+; slot. What has the green of a hit's flash or stands in the top HUD band's lines (G_ON), and a table nearly full, stay there
+h6p9:   push bc                 ; (that loop's first bytes, which the jump to h6_pr took)
+        ld e,(hl)
+        inc hl
+        jp X31_pr_1+3
+h6_pr:  ld a,(G_ON)
+        or a
+        jr nz,h6p9
+        ld a,(nsat)
+        add a,b
+        cp 126
+        jr nc,h6p9
+h6p1:   push bc
+        ld e,(hl)               ; the word: the cell's key, bits 12 and 14 its bank, 13 MXC06's flash
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)               ; its place in the object
+        inc hl
+        ld b,(hl)
+        inc hl
+        push hl
+        bit 5,d
+        jr z,h6p2
+        ld a,(v9_npic)          ; (every other picture)
+        rrca
+        jr nc,h6po
+h6p2:   ld hl,(ax16)            ; C = x's low byte, -15 to 255 (below 0: D's bit 7)
+        bit 7,c
+        jr z,h6p3
+        dec h
+h6p3:   ld a,l
+        add a,c
+        ld c,a
+        ld a,h
+        adc a,0
+        jr z,h6p4
+        inc a
+        jr nz,h6po
+        ld a,c
+        cp 0F1h
+        jr c,h6po
+        set 7,d
+h6p4:   ld hl,(ay16)            ; B = y's, -15 to 211
+        bit 7,b
+        jr z,h6p5
+        dec h
+h6p5:   ld a,l
+        add a,b
+        ld b,a
+        ld a,h
+        adc a,0
+        jr z,h6p6
+        inc a
+        jr nz,h6po
+        ld a,b
+        cp 0F1h
+        jr c,h6po
+        jr h6p7
+h6p6:   ld a,b
+        cp 212
+        jr nc,h6po
+h6p7:   ld a,d                  ; E = the cell's slot, marked as this picture's
+        and 0Fh
+        or KEYMAP/256
+        ld h,a
+        ld l,e
+        ld a,(hl)
+        or a
+        jr z,h6pm
+        dec a
+        ld e,a
+        ld l,a
+        ld h,SLOTPIC/256
+        ld a,(v9_npic)
+        ld (hl),a
+h6p8:   ld hl,nsat              ; the table's next entry
+        ld a,(hl)
+        inc (hl)
+        ld l,a
+        ld h,SATBUF/1024
+        add hl,hl
+        add hl,hl
+        ld a,b
+        dec a
+        ld (hl),a
+        inc l
+        ld (hl),e
+        inc l
+        ld (hl),c
+        inc l
+        ld a,d                  ; the word's bits 14, 12: 00 bank 2, 01 3, 10 1, 11 0; bits 7-6 of the entry's last byte
+        and 10h
+        add a,a
+        add a,a
+        add a,80h
+        bit 6,d
+        jr z,h6pa
+        xor 0C0h
+h6pa:   bit 7,d
+        jr z,h6pb
+        or 3
+h6pb:   ld (hl),a
+        ld a,b                  ; its 16 lines' counts
+        cp 212
+        jr nc,h6pn
+        call X31_pr1
+h6po:   pop hl
+        pop bc
+        dec b
+        jp nz,h6p1
+        ret
+h6pn:   add a,16                ; (above the window: from line 0)
+        ld b,a
+        xor a
+        call X31_pr2
+        jr h6po
+h6pm:   push bc                 ; a cell in no slot: copied from the store
+        push de
+        call X31_slot_of
+        pop de
+        pop bc
+        jr c,h6po
+        ld e,a
+        jr h6p8
+h6_pc:  ld hl,0100h             ; DE = a word, C, B = its place from ax16, ay16: one piece
+        push hl
+        push hl
+        jp h6p2
+h6_rn2: ld hl,f6_rnd
+        call h6_far
+        jp M4_R7+6
+h6_gw:  ds 2*2*M6_GN            ; the covering cells' words (m6_rnd)
+m6b_x:
+        if $ > M4_R7
+        error "msx/v9k/v9mach4.asm: h6_pr passes its room in page 0"
+        endif
+m6b_e:  org m6b_o+(m6b_e-m6b_s)
+        dw X31_pr_1, 3
+        jp h6_pr
 
 ; --- the hooks
         dw H4_L4, 3
