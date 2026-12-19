@@ -57,7 +57,7 @@ class Course:
         p, cam, objs, blink, _ = c.done[n]
         roof = c.arena(p)
         st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": c.text(p),
-              "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "red": c.red(p)}
+              "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "red": c.red(p), "crate": c.crate.get(n)}
         if roof:
             st["cab"] = cab_of(c, p)
         return st
