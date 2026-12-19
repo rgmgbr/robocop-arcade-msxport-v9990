@@ -5,6 +5,7 @@
 #   ::j4_max N     at most so many frames (default 600)
 #   ::j4_rows {T N ...}   and from the time T on N frames of the V9990 in a row, whatever picture they show (no flicker: each
 #                  must be the whole picture that the last blank took; default none)
+#   ::j4_map {M R} the map and the round it is for (default {4 4}; round 5, step nf4: {3 5}, after its pilot, tools/v9k/nf2/r5pilot.tcl)
 # Writes OUT/j4.bin, a record a picture: "J4P1", v9_npic at its start (word), the length of what follows packed (int), the
 #   start's and the end's time (doubles), then, zlib: at its start (m4_pic) C000h-FFFFh, 0000h-00FFh, 1B80h-1BFFh, 3900h-39FFh;
 #   at its end (v9_ready 1) 3100h-32FFh (SLOTKEY), 3400h-35FFh (SATBUF), 3900h-39FFh, 3D00h-3DFFh (LINECNT).
@@ -12,6 +13,7 @@
 if {![info exists ::j4_every]} { set ::j4_every 0 }
 if {![info exists ::j4_max]} { set ::j4_max 600 }
 if {![info exists ::j4_rows]} { set ::j4_rows {} }
+if {![info exists ::j4_map]} { set ::j4_map {4 4} }
 set ::j4_rdy -1
 set ::j4_shown -1
 bn_labels 31
@@ -80,7 +82,7 @@ proc jb_end {} {
     jb_put N 211 [binary format s $::j4_fr]
     j4_jb_end
 }
-set ::j4_c "\[peek $::rg_label(st_map)\] == 4 && \[peek $::rg_label(st_round)\] == 4"
+set ::j4_c "\[peek $::rg_label(st_map)\] == [lindex $::j4_map 0] && \[peek $::rg_label(st_round)\] == [lindex $::j4_map 1]"
 debug set_bp $::bl31(v9_pic) $::j4_c j4_begin
 debug set_watchpoint write_mem 0x3900 {$::j4_on && $::wp_last_value == 1} j4_end
 catch {rename bn_done_j4 {}}            ;# (bn2.tcl is read again for each run of a queue)
@@ -89,6 +91,6 @@ proc bn_done {} {
     set ::j4_on 0
     foreach f {j4_f jb_f} { if {[info exists ::$f]} { close [set ::$f]; unset ::$f } }
     set ::jb_keep 0
-    catch {flush $::r4_f}               ;# (the pilot's log: a course cut by its time leaves its last lines in the channel)
+    foreach f {r4_f r5_f} { catch {flush [set ::$f]} }  ;# (the pilot's log: a course cut by its time leaves its last lines in the channel)
     bn_done_j4
 }

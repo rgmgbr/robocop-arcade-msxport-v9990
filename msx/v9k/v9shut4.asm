@@ -1580,4 +1580,5 @@ s4_zero: ds 48,0
         error "msx/v9k/v9shut4.asm: the row's names cross a page"
         endif
         include "v9hud4q.asm"   ; the HUD's quick way
+        include "v9mach5.asm"   ; (nf2; step nf4's) round 5's own objects: the bank's room, round 4's code where it was
 s4_x:                           ; FAR37's end

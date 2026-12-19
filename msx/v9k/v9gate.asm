@@ -3151,7 +3151,12 @@ g2_oth:                         ; (g2_gate) A = the map, not 2:
         cp 4
         ld a,FAR36_BANK
         jp z,fx_far
-        xor a                   ; maps 3, 5-7: none yet
+        ld a,(st_map)           ; (nf2) map 3: msx/v9k/v9gate5.asm (FAR43), the same way
+        cp 3
+        ld hl,g5_gatef
+        ld a,FAR43_BANK
+        jp z,fx_far
+        xor a                   ; maps 5-7: none yet
         ld (g_on),a
         scf
         ret

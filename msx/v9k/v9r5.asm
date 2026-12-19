@@ -11,9 +11,11 @@
 ; The hooks' table H4_TAB (msx/v9k/v9ram4.inc) is round 4's, each a RET until its owner writes a JP over it; what is called at
 ; its depth on this map: build/archive/nf2/iface.md.
 ;
-; The picture (m4_pic) front to back, the arcade's lists: the HUD; list 4 (the explosions, HELP; H4_L4: the clamps); his shots;
-; the bullets; RoboCop; H4_LIFT; list 3 (the grenades; H4_L3: the slabs); list 2 (H4_L2); list 1 (the enemies, the taker; H4_L1:
-; the bar, the ball and its chain; the car); the solids. The flights stand in layer A, in front of the sprites whose bit says so.
+; The picture (m4_pic) front to back, the arcade's lists (build/archive/nf1/arcade.md 3): the HUD; H4_TXT; list 4 (the explosions,
+; HELP; H4_L4: the slabs, the clamps); then, behind layer A's flights (m4_endh), his shots (H4_SH: weapon 3's); the bullets (H4_EB: the
+; sniper's fire); RoboCop (H4_ROB: held by the clamps); list 3 (the grenades; H4_L3: the ball and its chain); list 2 (H4_L2: the
+; crane's operator); list 1 (the enemies, the taker; H4_L1: the bar; the car); the solids. On the roof layer A is the crane's cab,
+; behind everybody (M4_AR 1).
 
 r4_ovl:
 ; --- 1. v9_pic's and sat_close's room (04E6h-05E6h): the picture
@@ -52,7 +54,7 @@ m4_hudc:
         call m4_walk            ; the crowd's slots by their list
         call H4_TXT
         call m4_l4              ; list 4: the explosions and HELP in front of the presses and the slabs (MAME: step jy6's
-        call H4_L4              ; measure)
+        call m4_l4h             ; measure)
         call X31_obj_shots      ; his shots
         call H4_SH
         ld a,(nsat)             ; the bullets' entries, marked for the crowd gate
@@ -74,7 +76,7 @@ m4_hudc:
         call m4_car
         ld hl,r4_sol35          ; the solids (msx/v9k/v9map4.asm)
         call m4_f35
-        call H4_END
+        call m4_endh            ; (H4_END; bit 5: everybody after list 4 behind layer A)
         ld a,(nsat)             ; the last table's entries past this one hidden (sat_close; its count of the lines over 16
         ld c,a                  ; is the checks': tools/v9k/jy4 reads the table itself)
         ld a,(sat_top)
@@ -124,6 +126,10 @@ m4_pcq: call H4_CAM
         or a
         ret nz
         jp X31_cols_queue
+m4_l4h: call H4_L4              ; list 4's last entry: what comes after it stands behind the flights (m4_endh)
+        ld a,(nsat)
+        ld (m5_bh),a
+        ret
         if $ > X31_put_s
         error "msx/v9k/v9r5.asm: piece 1 reaches put_s"
         endif
@@ -336,12 +342,16 @@ m4x1:   push bc
         ld h,0
         ld de,M4_EXPL
         add hl,de
+        ld a,(nsat)             ; (its first entry: before the flights or behind them, msx/v9k/v9mach5.asm h5_xb)
+        push af
         push hl
         ld l,(ix+EX4_X)
         ld h,(ix+EX4_X+1)
         ld e,(ix+EX4_Y)
         ld d,(ix+EX4_Y+1)
         call m4_ae
+        pop af
+        call M5_XB
 m4x2:   ld de,-EX4_L
         add ix,de
         pop bc
@@ -726,6 +736,7 @@ m4s2:   ld a,(X31_scn_cur)
         ld (X31_scn_ptr),hl
         ld a,1
         ld (X31_scn_pend),a
+        call M5_MID             ; (msx/v9k/v9mach5.asm h5_mid) its colours of bank 0's entries 14 and 15 under the HUD's top group
 m4s3:   ld de,(camxw)           ; the HUD's stretch by the camera's x: A the floors, B the roof (its ground is line 188's)
         ld c,0
         ld hl,V5_HROOF-1
@@ -1099,6 +1110,13 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         ld a,FAR37_BANK
         jp fx_far
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4, R5_CSEG5, R5_CSEG6
+m4_endh:                        ; the list is whole. The flights are layer A's: the arcade draws them in its list 4, over everybody but the
+        call H4_END             ; slabs, the clamps and some explosions (build/archive/nf1/arcade.md 3). The entries from m5_bh on stand
+        ld a,(M4_AR)            ; behind layer A (bit 5 of an entry's last byte); none on the roof, where A is the cab's
+        or a
+        ret nz
+        ld a,(m5_bh)
+        jp M5_BHD               ; (msx/v9k/v9mach5.asm h5_bhd)
 m4_hfx:                         ; (m4_hudc) A = FAR34's bank, HL = its HUD's entry. The plain HUD (not STAGE CLEAR's) goes a shorter way
         push hl                 ; (msx/v9k/v9hud4q.asm): no input changed since the last picture: its part of the table and the
         ld a,l                  ; lines' counts copied; a change: r4_hudq first
@@ -1337,19 +1355,6 @@ m4o_s:
         nop
         ds 3*(H4_N-1), 0C9h
 m4o_e:  org m4o_o+(m4o_e-m4o_s)
-
-        dw M4_R7, m4p_e-m4p_s   ; jy7's links behind jy6's hooks (H4_L3, H4_L1, H4_RND) until its list is laid
-m4p_o:  org M4_R7
-m4p_s:  ret
-        nop
-        nop
-        ret
-        nop
-        nop
-        ret
-        nop
-        nop
-m4p_e:  org m4p_o+(m4p_e-m4p_s)
 
 ; --- 13. the calls into them
         dw X31_jt_pic+1, 2, m4_w

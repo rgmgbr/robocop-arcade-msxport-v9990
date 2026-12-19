@@ -1,7 +1,7 @@
 ; msx/v9k/v9boss5r.asm (FAR42, nf2's frame, 2026-12-19; its code is step nf6's): the crane on map 3's roof (round 5, the narcotics
 ; factory) on the V9990: its cab in layer A (msx/v9k/v9r5.asm: M4_AR 1 stops the columns and shows the last scene), the ball, the
 ; chain and the operator as sprites. The rules are msx/crane.asm's (FAR25); msx/v9k/v9boss4.asm (FAR39) is the model: the code and the
-; hooks go into map 3's page 0 when its set is loaded, into round 4's rooms M4_R6, M4_R6B and M4_R7 (msx/v9k/v9ram4.inc).
+; hooks go into map 3's page 0 when its set is loaded, into the rooms M5_R6 and M5_R6B (msx/v9k/v9ram5.inc).
 ;
 ; The bank lies among the free banks (Makefile, --fill FAR42=!...: tools/mkrom.py). Its place in page 0 and its hooks:
 ; build/archive/nf2/iface.md.

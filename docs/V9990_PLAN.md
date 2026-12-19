@@ -11321,3 +11321,46 @@ numbers, the Makefile's lists and how a later map comes back.
 **Inferred (I):**
 - The unpacker keeps the rules of round 4's for the mapper and the interrupts. No real machine has run either.
 - FAR21 and FAR28 hold mostly code that a V9990 build never runs: gated, each would have some 7.9 KB of room. Not needed now.
+
+## NF2 (2026-12-19): round 5 goes on from round 4, its walls and flights drawn; the frame for what is still to draw; a guard for round 4; no test ROM
+
+Round 5 of the player, the narcotics factory, is the code's map 3. This step makes the game go into it from round 4, play it to its clear and go on to the front, with step nf3's layers, and gives the next steps (nf4 the floors' objects, nf5 the crowd and
+the rules, nf6 the crane) their banks, their memory and their hooks. The reports, outside the repository: build/archive/nf2/ (iface.md: what plugs in where; report.md).
+
+**What it is now:**
+- **The guard comes first** (tools/v9k/nf2/r4run.tcl, r4same.py; tests/data/nf2_r4.json): round 4 by two courses, recorded from test ROM 56, which the user closed. Every object, shot, sound and number of 5,240 ticks, and 63 pictures (registers, names, sprite table,
+  cells, palette, pixels), must come out the same on every later build.
+- **The way in:** after round 4's points the round's two texts, "Narcotics factory is discovered. Uphold the law.", the load behind them, READY? and the opening. The score, the lives, the energy and its maximum go over; the weapon starts as 0, as in the arcade. A
+  D4 build has the 5 key. **The way out:** the crane's clear, STAGE CLEAR, the closing, the two texts, 40,000 points, then the record's name entry or the front, as test ROM 56 did after round 4.
+- **Round 5 runs on round 4's engine,** in banks and a page 0 of its own: FAR41 (msx/v9k/v9map5.asm, v9r5.asm, and v9load4.asm, v9pic4.asm, v9hud4.asm assembled a second time with `V9R5` 1) has round 4's jump table at the same places, so FAR34, FAR37 and page 0 reach
+  the one or the other by the map alone. The V9990's memory is docs/V9990_ROUND5_PLAN.md 3.4's, no border moved.
+- **The layers** (v9r5.asm): the camera one to one for both, one ring of 64 x 64 names each, whole columns as the camera moves, never a row in play. The flight that the arcade makes while the window is two floors up stays out of layer A until then (`m5_late`).
+  The scene goes by x and height, the HUD's stretch by x (the roof has its own), the windows by tables that FAR37 reads for both rounds.
+- **The depth:** everybody but the slabs, the clamps, the explosions and HELP stands behind the flights: bit 5 of an entry's last byte, set once the list is whole (`m4_endh`). On the roof layer A will be the crane's cab, and nobody is behind it.
+- **The frame:** msx/v9k/v9mach5.asm (FAR37) is nf4's, msx/v9k/v9gate5.asm (FAR43) and msx/far44.asm (FAR44, the type bank msx/far6.asm a third time, `J5B` 1) nf5's, msx/v9k/v9boss5r.asm (FAR42) nf6's; each is called at its place today and returns. Their rooms in page
+  0 and main RAM: msx/v9k/v9ram5.inc, msx/ram.inc.
+- **Out of round 5's rules:** the V9958's jobs (the slabs' and the clamps' pictures, the bar's, the drum's, the crane's set-up and pages). The crane's tune and its first tick come at T + 63 and T + 64 as in the MSX2 edition. The crowd is still that edition's: one enemy on the
+  street, one up high, one explosion; step nf5 opens it.
+- **The tools:** tools/v9k/nf2/r5pilot.tcl plays nine courses with a log of every object, r45.tcl round 4 and round 5 in a row, r5lay.py compares the layers with nf3's data, r5rooms.tcl proves a room free.
+
+**Verified (V):**
+- **V [NF2] no hang in any course,** on the last ROM (D4, SHA-256 6e38732c...). FS-A1GT with an OPL4: clear (4,697 ticks), quiet (3,893), flights (3,545), clamps (1,970), his deaths on the street, on a flight, in the clamps and at the crane, each with its return, and 300 s without a key (7,497 ticks,
+  TIME's death and the return in it). FS-A1ST without one: clear (tick for tick the FS-A1GT's play), quiet after round 4, the deaths on a flight and at the crane, 370 s without a key; clamps and flights on the step's earlier ROM of 12:14.
+- **V [NF2] the way in by play** on both machines: 18,300 points at round 4's clear, 48,300 at round 5's first tick, 3 lives, the energy full, weapon 0 with its shots; black 12 frames between the texts (the arcade: 13). **The way out:** 21,300 + 40,000 = 61,300 in the record.
+- **V [NF2] the layers:** 973 frames of four courses on both machines, 126 of them at ticks in a row where the camera goes diagonally and where it goes 6 and 4 px a tick: every pen of both layers is nf3's data at the camera's place, every scroll, scene and colour right. One wrong name in a frame is told.
+- **V [NF2] the write masks** (tools/v9k/jy4/wmtrace.tcl): every command of the clear course and of a death on a flight, the windows' and the way out's among them, has the mask of the half it writes to.
+- **V [NF2] no call into a bank that went out:** on the marker build (V9K_POISON=1), in the clear course and the crane's death, the marked bank is mapped once, by the guard at power-on.
+- **V [NF2] a new game after round 5:** round 1 after the clear, the texts and the front plays a fresh machine's 1,900 ticks, every enemy's, solid's and shot's byte; round 4 after a game over on round 5 its 808. Round 1 after that game over differs in one enemy's x from tick 1506 on (by 6 px), and
+  so do two first games whose START comes half a second apart: the crowd's gate of round 1 decides by the picture that is up (JY2's report, engine.md g 9).
+- **V [NF2] round 4 is test ROM 56's:** 2,722 + 2,518 ticks and 63 pictures equal. **Rounds 1 and 2:** 6,426, 4,220 and 1,117 ticks, the record's, tick for tick. FAR24's bytes have one more test of the map behind map 4's way (`g2_oth`: map 3's gate is asked in FAR43); tools/v9k/jy5/r12code.py knows it by its reason, every other byte that rounds 1 and 2 run is the recorded one. **The bonus
+  round:** played by its recorded run (399 sounds), test ROM 56's and this ROM's 5,492 frames from power-on to its end: the V9990's memory, registers and palette equal in each, every step's state and every sprite table too. After it round 4's set loads up to 47 us apart.
+- **V [NF2] the rooms given away are nobody's:** filled at the round's third tick, read back at the course's end, in the clear course, the clamps and the four deaths: 0 bytes written by anybody, and the same play as with them empty. The first form had 3000h-307Fh among them: the crane's death showed that a new
+  life keeps the lines' counts there (`LC_SAVE`).
+- **V [NF2] the pace** with today's crowd, FS-A1GT: 29.3 to 29.5 ticks a second over a course, 29.8 in the slowest five seconds of play.
+- **V [NF2]** tests/test_nf2.py: 14 checks, each also given a wrong input that it must refuse. ramlint: 0 new overlaps; banklint, stublint, renderlint clean; the suite: 398 tests, 0 failed (5 skipped: their runs are not on this machine).
+
+**Inferred (I):**
+- No real machine has run round 5. It keeps the V9990's and the mapper's rules by round 4's code.
+- The MSX2 edition reads none of the changes: in the sources of msx/ that both share they stand under `V9K` or `J5B`, or in D4's start. Its build from this tree has not assembled since step m2h3 (NF0), so this is read, not run.
+
+**Left to the next steps:** the slabs, the clamps, him held, the bar, weapon 2's and 3's shots, the sniper's fire (nf4); the arcade's crowd, its explosions, its gate, the rules' page (nf5); the cab, the ball, the chain, the operator (nf6).
