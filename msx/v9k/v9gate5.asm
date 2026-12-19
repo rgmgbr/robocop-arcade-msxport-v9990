@@ -93,6 +93,8 @@ r5rm1:  ld e,(hl)
         ld bc,XS_N5*SL_LEN
         call r5_z
         call s5_so0             ; no solid has come yet (msx/sdinit_far.asm has set them all: before this)
+        xor a
+        ld (W5_OFF),a
         ld hl,W5_L              ; nobody waits
         ld bc,2*W5_M
 r5_z:   ld (hl),0
@@ -523,6 +525,9 @@ g5_gate:                        ; HL -> an entry of W5_L: CY he comes now, at (G
         ret
 g5_ask: ld hl,0FFFFh
         ld (G5_PX),hl
+        ld a,(W5_OFF)           ; (the checks against MAME: no gate)
+        or a
+        jp nz,g5yes
         ld a,(ix+0)
         ld hl,g5_nv
         ld bc,g5_nve-g5_nv
