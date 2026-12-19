@@ -11097,7 +11097,7 @@ mix, from a run's own recordings); jyflow.tcl (the end's moments). tests/test_jy
 
 **Known differences,** as a player would see them:
 - Not every hit flashes a vehicle green: nearly all where the left one comes first, two in three where the right one does. They count all the same. Where too much stands on the same lines,
-  an explosion may begin a tenth of a second late, narrower, or go out early, and one of his bullets or of the enemies' may be missing for an instant. The V9990 shows 16 sprites on a line,
+  an explosion may begin a tenth or two of a second late (0.3 at worst), narrower, or go out early (19 late and 6 early of 298 without the crowd), and one of his bullets or of the enemies' may be missing for an instant. The V9990 shows 16 sprites on a line,
   and these give way before a man does.
 - If he shoots nobody on his way and meets both vehicles with the whole crowd alive, a thin strip of somebody is missing for an instant in about three pictures of ten (43 of 142; 17 on
   a line in most, 19 at worst), and a third of the explosions begin late.
