@@ -158,7 +158,8 @@ def state(s, d):
         owners.append(w)
     lst = []
     xs = s.st.get("xs")                                         # the explosions listed and then found without room (m7_xpl), front one first
-    drop = [xs[4 * k] == 2 for k in range(7, -1, -1) if xs[4 * k + 3]] if xs else []
+    q = s.st["ex"]
+    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] == 2 and xs[4 * k + 3]] if xs else []
     shy = shots_off(s, d)
     for i, e in enumerate(s.obj):
         if e[0] in ("R1", "TIP", "L3", "L2", "END"):
@@ -170,7 +171,8 @@ def state(s, d):
         num = int(num) if num.lstrip("-").isdigit() else num
         if isinstance(num, int) and num in mine:
             continue
-        if isinstance(num, int) and 0 <= num - o["M4_EXPL"] < 36 and drop and drop.pop(0):
+        if isinstance(num, int) and 0 <= num - o["M4_EXPL"] < 36 and (int(x) + cx, int(y) + cy) in drop:
+            drop.remove((int(x) + cx, int(y) + cy))
             continue
         lst.append([num, int(x) + cx, int(y) + cy, 1 if int(gr) else 0])
     for e in lst:
