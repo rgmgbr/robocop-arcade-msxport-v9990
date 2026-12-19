@@ -2,8 +2,9 @@
 # window (tools/v9k/jy4/burst.tcl), for tools/v9k/jystand/stand12.py: two builds get the same keys and die in the same ticks.
 # A ::bn_hook of tools/v9k/bn2/bn2.tcl. Before it: ::rs_map 1 or 2 (round 2: a D4 build's 2 key in ::bn_keys). The pilot is
 # tools/v9k/jy5/r12same.tcl's shooting walk, then the boss's fight; his energy is kept but for the kills here.
-# ::st_kills: {NAME COND} in order; COND sees n (the round's tick), x, y, st (his state), dir, aim, boss (ED_PH), and since (the ticks
-# since the last new life). At each his energy is 0 in that tick, as if a hit had taken the rest.
+# ::st_kills: {NAME COND ?KEYS WHEN?} in order; COND and WHEN see n (the round's tick), x, y, st (his state), dir, aim, boss (ED_PH) and
+# since (the ticks since the last new life). Where COND holds his energy is 0 in that tick, as if a hit had taken the rest; before that
+# KEYS are held in place of the pilot's while WHEN holds.
 # Writes OUT/NAME.jyb, from the 11th tick of his state 6 to 8 frames after the opening's end, with the RAM of each frame, and in
 # OUT/bn_log.txt "stand NAME EVENT tick N ...".
 set ::ST_D [file dirname [file dirname [file normalize [info script]]]]
@@ -13,7 +14,7 @@ set ::jb_ram 1
 if {![info exists ::st_kills]} {
     set ::st_kills [expr {$::rs_map == 1 ? {
         {nogun {$n == 8}} {walk {$since > 60 && $st == 0 && $dir != 4}} {crouch {$since > 60 && $st == 0 && $dir == 4}}
-        {again {$since >= 1}} {jump {$since > 90 && $st == 1}} {left {$since > 90 && $st == 0 && $aim >= 4}}
+        {again {$since >= 1}} {jump {$since > 99 && $st == 1 && $y < 460} RJ {$since > 90}} {left {$since > 60 && $st == 0 && $aim >= 4} L {$since > 50}}
         {boss {$boss != 0 && $since > 90}}
     } : {
         {first {$n == 8}} {upper {$since > 150 && $st == 0 && $dir != 4}} {again {$since >= 1}} {fall {$st == 1 && $y > 560}}
@@ -32,11 +33,11 @@ proc st_tick {} {
     if {$::rs_k < 1} return
     set st [rs_b r_state]
     if {$::st_ph == 0 && [llength $::st_kills]} {
-        lassign [lindex $::st_kills 0] name cond
+        lassign [lindex $::st_kills 0] name cond keys when
         foreach {v e} {x {[rs_w rx]} y {[rs_w ry]} dir {[rs_b r_dir]} aim {[rs_b r_aim]} boss {[rs_b ED_PH]}} { set $v [expr $e] }
         set n $::rs_k
         set since [expr {$n - $::st_born}]
-        if {![expr $cond]} return
+        if {![expr $cond]} { if {$keys ne "" && [expr $when]} { rg_press $keys }; return }
         set ::st_nm $name
         st_log kill
         poke $::rg_label(r_energy) 0
