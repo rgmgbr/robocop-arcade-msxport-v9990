@@ -1272,6 +1272,9 @@ t4_09:  di
         ei
         ret
         include "v9rult.inc"    ; t4_iq, t4_t0, t4_ti, t4_to, t4_cp, t4_w, t4_pi
+t5_ec:  call t4_09              ; (clear_far2's call, by j5_hook: a tick's) the stage's clear with the picture's page 0: the jingle's event puts
+        call ed_clr             ; STAGE CLEAR into the picture's HUD call there (msx/far2.asm ecl_v9, msx/v9k/v9text.asm sc_arm)
+        jp t4_15
 t5_e:
         org t5_o+(t5_e-t5_s)
 t5_ime:
@@ -1951,6 +1954,11 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw robo_frames_comp
         db 0CDh
         dw t4_pi
+        dw clear_far2+5         ;   the stage's clear
+        db 0CDh
+        dw ed_clr
+        db 0CDh
+        dw t5_ec
         dw pga_j                ;   RoboCop's ground there, in the air, hit
         db 0C3h
         dw pg_aim

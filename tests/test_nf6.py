@@ -6,7 +6,8 @@
   - the chain: every link where the ball would be at its radius, the last one first in the table, the ball behind them;
   - the cab's names in layer A's ring: its 12 x 14 at two places, a row a picture, nothing else of the memory touched; the switch with the
     crane's first picture and not before; the layer's scroll at every place of the cab; the green of a hit and when there is none;
-- its rules as built: the voice $4D three times while it lives and none once it dies; a blow's loss, the kill that stops the clock;
+- its rules as built: the voice $4D three times while it lives and none once it dies; a blow's loss, the kill; the clock that stands from the
+  end of that tick on;
 - the crane's end: its 32 explosions at the ticks and the places of MAME's trace (step nf1's run n5n: skipped without it)."""
 import os
 import re
@@ -353,26 +354,53 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.voices(2, ages, m), [(49, 0x4D), (113, 0x4D), (241, 0x4D)])
 
     def blow(self, hp, loss, m=None):
-        """a loss: the cab's energy and the bar's after it, its state, the clock, its flash, the points asked"""
+        """a loss: the cab's energy and the bar's after it, its state, its flash, the points asked"""
         m = m or self.m
         pts = []
         m.stubs = {m.L["score_de"]: lambda c: pts.append(c.pair("DE"))}
-        for k, v in ((m.F["cn_on"], 1), (m.F["cn_hp"], hp), (m.L["t_run"], 1), (m.F["cn_fl"], 0)):
-            m.mem[k] = v
+        for k, v in (("cn_on", 1), ("cn_hp", hp), ("cn_fl", 0)):
+            m.mem[m.F[k]] = v
         m.cpu.r["A"] = loss
         m.call(m.F["cn_damage"])
-        return m.mem[m.F["cn_hp"]], m.mem[m.L["b_hp"]], m.mem[m.F["cn_on"]], m.mem[m.L["t_run"]], m.mem[m.F["cn_fl"]], pts
+        return m.mem[m.F["cn_hp"]], m.mem[m.L["b_hp"]], m.mem[m.F["cn_on"]], m.mem[m.F["cn_fl"]], pts
 
     def test_the_losses(self):
-        self.assertEqual(self.blow(30, 1), (29, 29, 1, 1, 2, []))
-        self.assertEqual(self.blow(5, 4), (1, 1, 1, 1, 2, []))
-        for hp, loss in ((1, 1), (4, 4), (3, 12)):              # the kill: dying, the clock stopped, 2,500 points
-            self.assertEqual(self.blow(hp, loss), (0, 0, 2, 0, 2, [0x2500]))
+        self.assertEqual(self.blow(30, 1), (29, 29, 1, 2, []))
+        self.assertEqual(self.blow(5, 4), (1, 1, 1, 2, []))
+        for hp, loss in ((1, 1), (4, 4), (3, 12)):              # the kill: dying, 2,500 points
+            self.assertEqual(self.blow(hp, loss), (0, 0, 2, 2, [0x2500]))
         m = Machine(built(), 25)
-        i = m.mem.index(bytes((0x32, *struct.pack("<H", m.L["t_run"]))), m.F["cn_damage"])
-        self.assertLess(i, m.F["cn_damage"] + 40)
-        m.mem[i:i + 3] = bytes(3)                               # (the clock left running)
-        self.assertEqual(self.blow(1, 1, m)[3], 1)
+        i = m.mem.index(bytes((0x11, 0x00, 0x25)), m.F["cn_damage"])
+        m.mem[i + 2] = 0x20
+        self.assertEqual(self.blow(1, 1, m)[4], [0x2000])
+
+    def tick(self, on, dies, m=None):
+        """a tick of the fight, the cab killed in it or not: the clock as the operator finds it and after the tick, the enemies' shots left"""
+        m = m or self.m
+        F, seen = m.F, []
+
+        def cab(c):
+            if dies:
+                m.mem[F["cn_on"]] = 2
+                m.w(F["cn_dt"], 0)
+        m.stubs = {m.L["en_wait"]: lambda c: setattr(c, "zf", 1), F["cf_cab"]: cab, F["cf_ball"]: lambda c: None,
+                   F["cf_op"]: lambda c: seen.append(m.mem[m.L["t_run"]])}
+        m.mem[F["cn_on"]], m.mem[m.L["t_run"]] = on, 1
+        m.w(F["cn_dt"], 7)
+        for i in range(m.L["EB_N"]):
+            m.mem[m.L["eb_tab"] + m.L["EB_LEN"] * i] = 1
+        m.call(F["cr_life"])
+        return seen[0], m.mem[m.L["t_run"]], sum(m.mem[m.L["eb_tab"] + m.L["EB_LEN"] * i] for i in range(m.L["EB_N"]))
+
+    def test_the_clock(self):
+        n = self.m.L["EB_N"]
+        self.assertEqual(self.tick(1, False), (1, 1, n))
+        self.assertEqual(self.tick(1, True), (1, 0, 0))         # (the operator's last shot is still heard: MAME n5ku, tick 4798)
+        m = Machine(built(), 25)
+        i = m.mem.index(bytes((0x78, 0x32, *struct.pack("<H", m.L["t_run"]))), m.F["cr_life"])
+        self.assertLess(i, m.F["cf_cab"])
+        m.mem[i] = 0x7C                                         # (ld a,h: not 0)
+        self.assertNotEqual(self.tick(1, True, m)[1], 0)
 
 
 class End(unittest.TestCase):
