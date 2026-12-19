@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Every routine that a tick of round 5 can reach and that touches page 0 (nf4, 2026-12-19): a static list, to be read by hand.
+"""Every routine that a tick of round 5 can reach and that touches page 0 (nf4, 2026-12-19): a static list, with why each is right (WHY).
 
 In a tick page 0 is the rules' page (msx/v9k/v9rul5.inc), in a picture the renderer's. Shared code that a tick calls and that reads,
 patches or calls the renderer's page 0 finds the rules' there: STAGE CLEAR's letters were lost that way. tools/v9k/jy10/p0chk.tcl tells
 what a run does; this tells what no run has done yet.
 
-    p0list.py [--from LABEL ...]        (a D4 build in build/rom for the addresses)
+    p0list.py [--from LABEL ...] [--lines]        (a D4 build in build/rom for the addresses; --lines: the source lines too)
+
+Exit 1 when a routine is in the list that WHY does not know: read it, then mend it or write there why it is right.
 
 How: the sources of the V9K build as tools/stublint.py follows them, label by label; an edge to every label that a routine names (a call,
 a jump, an address loaded, a table's row) and to the label that follows it, so that nothing reachable is missed; what is reached beside (the
@@ -19,7 +21,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "tools"))
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/v9k")]
+import rul4                                                     # noqa: E402
 import stublint as S                                            # noqa: E402
 
 TYPE5 = "FAR43"                                                  # round 5's own code for page 1 (msx/v9k/v9gate5.asm)
@@ -32,6 +35,19 @@ STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump
         "spawner": "maps 1, 2 and 4: round 5 has J5_SP (j5_hook)", "g4_gate": "round 4's gate", "g2_gate": "map 2's", "v9g_gate": "maps 1 and 2's",
         "r4_on": "round 4's set-up", "j4_hook": "round 4's", "r4t_g": "round 4's", "m4_rs": "round 4's", "x_ar_tick": "round 4's end",
         "ovb_tab": "the set-ups by map", "vn_want": "maps 1 and 2's van", "m2_rnd": "map 2's", "m2_van": "map 2's"}
+KEPT = [k[:2] for k in rul4.keeps(rul4.SPEC5)]                   # (the rules' page's own places: no piece lies there)
+WHY = [                                                          # (the bank, the routine's name, why it may touch page 0 in a tick; "kept": and only these places)
+    ("", r"eux3", "kept: the crowd's second run of slots (XS_BB); t4_t0 and t4_pi carry it over"),
+    ("FAR44", r"tyq_m2|x_sd_tk2|x7_one", "kept: the crowd's second run of slots"),
+    (TYPE5, r"s5_one|g5u1|g5b1", "kept: the crowd's second run of slots"),
+    (TYPE5, r"s5\w+|g5\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
+    ("FAR19", r"sdl_st", "kept: maps 1 and 2's count of pictures for a new life's blink, that nothing of round 5 reads"),
+    ("", r"picture", "the picture: t4_to has put its page back"),
+    (TYPE5, r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),
+    ("FAR25", r"cw3", "no address: the camera's place less the crane's, a number"),
+    ("FAR44", r"xsm1|w3t1", "no address: the world's first column, a number"),
+    ("", r"sm_one", "no address: the world's first column and line, numbers"),
+]
 TOK = re.compile(r"\b[A-Za-z_]\w*\b")
 NUM = re.compile(r"\(\s*0?([0-3][0-9A-F]{3})h\s*[),+]", re.I)
 JNUM = re.compile(r"\b(?:call|jp)\s+(?:\w+\s*,\s*)?0?([0-3][0-9A-F]{3})h", re.I)
@@ -212,32 +228,49 @@ class Graph:
             own |= {t for t in re.findall(r"\(\s*([A-Za-z_]\w*)(?:[+-][^()]*)?\)", b) if 0x100 <= self.val[k[0]].get(t, self.val[""].get(t, 0)) < 0x4000}
             nums = [x for x in NUM.findall(b) + JNUM.findall(b) if int(x, 16) >= 0x100]
             if own or nums or PORT.search(b):
-                out.append((f, n, b))
+                at = {self.val[k[0]].get(t, self.val[""].get(t, max(v.get(t, -1) for v in self.val.values()))) for t in own} | {int(x, 16) for x in nums}
+                out.append((f, n, b, at))
         return out
+
+
+def why(k, lines):
+    w = next((w for b, n, w in WHY if b == k[0] and re.fullmatch(n, k[1])), None)
+    if w and w.startswith("kept:") and not all(any(x <= a < y for x, y in KEPT) for r in lines for a in r[3]):
+        return None
+    return w
+
+
+def run(src, makefile, build, names=("tk_go", "j5_img", "t5_img", "j5_hook", "isr_vbl")):
+    """The graph, what a tick reaches (a routine -> the one that names it) and what of it touches page 0."""
+    g = Graph(src, makefile, build)
+    roots = [k for r in names for k in g.by_name.get(r, [])]
+    roots += [k for b in (TYPE, BOSS) for x in range(0xA000, 0xA100) for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
+    seen = g.reach(roots)
+    return g, seen, {k: v for k, v in ((k, g.touches(k)) for k in seen) if v}
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lines", action="store_true")
     ap.add_argument("--from", dest="roots", nargs="*", default=["tk_go", "j5_img", "t5_img", "j5_hook", "isr_vbl"])
     a = ap.parse_args(argv[1:])
-    g = Graph(ROOT / "msx", ROOT / "Makefile", ROOT / "build")
-    roots = [k for r in a.roots for k in g.by_name.get(r, [])]
-    roots += [k for b in (TYPE, BOSS) for x in range(0xA000, 0xA100) for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
-    seen = g.reach(roots)
-    hits = {k: g.touches(k) for k in seen}
-    hits = {k: v for k, v in hits.items() if v}
+    g, seen, hits = run(ROOT / "msx", ROOT / "Makefile", ROOT / "build", a.roots)
     print("stopped at: " + "; ".join(f"{n} ({STOP[n]})" for n in sorted({k[1] for k in seen} & set(STOP))))
     print("with the picture's page 0 put back (T5_09, T5_15) around their calls: " + ", ".join(f"{b or 'fixed'} {n}" for b, n in sorted(g.wrapped)))
     print(f"{len(seen)} routines reached of {len(g.where)}; {len(hits)} touch page 0, its ports or its mapper")
+    unknown = 0
     for k in sorted(hits, key=lambda k: g.where[k]):
-        way, x = [], k
+        way, x, w = [], k, why(k, hits[k])
         while x is not None and len(way) < 6:
             way.append(x[1])
             x = seen[x]
-        print(f"{k[0] or 'fixed'} {k[1]}  <- {' <- '.join(way[1:])}")
-        for f, n, b in hits[k]:
-            print(f"    {f}:{n}: {b}")
-    return 0
+        unknown += w is None
+        print(f"{k[0] or 'fixed'} {k[1]}: {w or 'NOT KNOWN: read it'}  (<- {' <- '.join(way[1:])})")
+        for f, n, b, _ in hits[k]:
+            if a.lines or w is None:
+                print(f"    {f}:{n}: {b}")
+    print(f"{unknown} not known")
+    return 1 if unknown else 0
 
 
 if __name__ == "__main__":
