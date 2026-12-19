@@ -11499,3 +11499,62 @@ list that it worked through: build/archive/nf1/rules.md (1.1 to 1.13, section 3)
 - A knock asked in the tick he dies is not carried into the new life (msx/knock.asm, shared with the closed rounds). The bar's drop does not cut the sound of a shot (the arcade's $2A, an FM key-off).
 
 **Left to the next steps:** the still things out of the sprites; the crane's rows (NF6's section); the test ROM with its play check. `make rom V9K_ROM=0` does not assemble, as before this round (NF2's report), so the MSX2 edition's bytes were not compared.
+
+## NF6 (2026-12-19): round 5's boss, the crane on the factory's roof: its rules the arcade's tick by tick, its picture, his deaths in the fight, the round's end; no test ROM
+
+Round 5 of the player, the narcotics factory, is the code's map 3. The reports, outside the repository: build/archive/nf6/ (report.md; sheets/: the fight beside the arcade's pictures, the crowd, the cab's death, two of his deaths, the round's end).
+
+**What it is now:**
+- **The rules** (msx/crane.asm, FAR25; this form in the V9990 build alone). The crane comes 63 ticks after the boss point, with no set-up waited for, once nobody waits any more at the crowd's gate (`W5_N`); whoever is alive goes on living beside it. In its tick the arcade's order: the cab, the ball, the operator. It has 30 of energy (15
+  before), its touch costs him 4 (1 before), the ball hits him in 32 x 32 (26 x 30 before). A shot hits the cab before the operator, every shot of a tick counts, his fist leaves its spark, the operator falls whatever else is alive. At its end the cab says nothing more, the operator's shot of that tick is still heard, then the clock
+  stands, and with it no shot of anybody, no grenade and no loss of his (`t_run` 0, put by cr_life at the end of that tick: msx/v9k/v9gate5.asm j5i_fg); 32 explosions go through the explosions' table (EX5), up to five at once. The crowd that is left walks on until the window closes, as in the arcade.
+- **The picture** (msx/v9k/v9boss5r.asm, FAR42; its hooks stand in map 3's page 0). The cab is layer A: 12 x 14 names, written a row a picture while the crane is waited for, past the window's right edge, and a second time 32 rows lower for the green of a hit. From the crane's first picture on the layer is moved by its own scroll (0 to
+  225 px), written with the blank that shows the picture; nothing on the window changes at the switch, because no flight is in view any more. A hit's green is the same scroll 256 lines further and palette bank 2. The chain (10 to 16 links), the ball and the operator are sprites, in the arcade's order: the last link in front, the ball behind
+  the chain, the operator between it and the cab.
+- **The round's end:** silence, the sounds $01, $4A, $4C, the jingle $3B with STAGE CLEAR over the roof, the closing with $30, black, the two texts with 40,000 points, black, the names. ENEMY and its empty bar stay to the closing, as in the arcade. STAGE CLEAR's letters borrow the two darker greens and the black of the hit's flash in sprite
+  bank 2, as on round 4: nothing can be hit any more by then. nf4's `t5_ec` arms them (msx/v9k/v9gate5.asm).
+- **In other steps' files, by this one:** state 0's set-up clears the shot's count on this map (`J5_SG`), a wall in the air puts back the whole part of his x and leaves its fraction (`r5_ptc`), the ground goes on east of the roof's edge, for the operator's fall; no shot, grenade or loss after the cab's death.
+- **The tools** (tools/v9k/nf6/): c5tab.py makes a table of keys from a MAME run, c5lab.tcl plays it from the roof or from the round's start with a log of the crane, the crowd and the sounds; c5cmp.py compares it with MAME's, tick by tick; c5chk.py every picture's sprite table, layer A and the frames with nf3's model; c5rows.py the V9990's frames
+  in a row and the round's end; c5win.py the windows at his deaths; c5mame.py pairs beside the arcade's pictures. tools/v9k/nf2/r4run.tcl starts round 4's guard at the record's phase in a fresh openMSX too (two short runs first).
+
+**Verified (V), on ROM 5a3246b7 (D4; nf4's 58b4807a and nf5's 628c064b in it):**
+- **V [NF6] the rules are the arcade's:** six fights of step nf1's MAME runs by their keys, 7,157 ticks from the crane's first to 50 past the jingle: his place, state, energy and aim, the cab's place, energy and death, the ball, the operator's bursts, fall and landing, the sounds the same in every tick, but for the log's own lines: the music numbers $38
+  and $C0 are not in it, $4A and $4C come a tick later, the operator's first tick shows frame 1 for 0, his states have other numbers here, and MAME's lines go on with whoever takes his freed place.
+- **V [NF6] with the crowd alive,** as MAME had it, the gate opened for the check: three fights more. In n5y the crane, his part and the sounds are the arcade's in all 577 ticks; in n5f and n5z to tick 262, then the ball is one step (8 px at most) apart in 47 of 480 and in 60 of 672 ticks, because the arcade lost a pass there (see below), and
+  with it his knock's tick or side. The hostage, her taker and the thrower: the same in 654, 942 and 1,133 ticks, through the cab's death and STAGE CLEAR.
+- **V [NF6] the pictures:** 8,029 pictures of the six fights: every sprite table as nf3's model wants it, the chain's places from the arcade's own table of sines, never more than 71 entries nor 14 sprites on a line; 1,523 frames of the V9990, every fifth picture's: 1,481 equal in every pixel, 42 but for one (below). Whole rounds with the whole crowd: 12,458
+  pictures right in four runs; on the roof from the crane's coming on at most 15 sprites on a line (3,083 pictures), in the 62 before it 17 or 18 in 9: those people the game's gate holds back.
+- **V [NF6] every frame of the changes:** the switch and the entrance (170 in a row), the cab's death (262), the clear to the names (830: STAGE CLEAR 337 to 339 of them, the closing 60, black 9, the texts 153, black 41 to 51), in three fights on the FS-A1GT and one on the FS-A1ST without an OPL4: each frame one whole picture, none older than the one
+  before, none left out; the two texts are MAME's in every lit pixel.
+- **V [NF6] his deaths:** before the crane, as it comes, again at once, under the ball, by the fire, by the cab, in the green tick of a hit and one tick later, beside the cab blowing up, after its end, at TIME 0: the closing 62 or 63 frames, black 16 or 17, the opening 64, every frame right, he stands in the opening. The last life: GAME OVER and the front,
+  840 frames.
+- **V [NF6] F5 in the cheat build,** in eight runs (the wait, the entrance, a hit's green tick, his death, the cab blowing up, the silence, STAGE CLEAR with an OPL4 and without): the closing, black, the texts, the names; no wrong frame.
+- **V [NF6] no note rings on:** the last key of the OPL4, the last PSG or SCC volume goes off 0.85 s after the closing's $30, with an OPL4 and without.
+- **V [NF6] the pace** on the FS-A1GT: 30.0 ticks and 29.9 to 30.0 pictures a second through the six fights; a picture takes 5.0 to 6.7 ms as a mean, one in twenty over 9 to 16 ms, the dearest of play 36 ms, STAGE CLEAR's first 62 ms. With everybody alive 29.1 to 29.5 pictures a second over the whole stay on the roof, on the FS-A1GT and on the
+  FS-A1ST. The HUD costs what it costs on round 4: a picture in which the score changes takes about 10 ms more (12 to 19 there), one in which it passes a ten-thousand 41 to 50 ms more (38 there; msx/v9k/v9hud4q.asm, FAR34's way). The killing hit of n5n takes 24 ms, 47 with the score put on that edge; n5f's 77, where the lab empties the whole
+  ENEMY bar in the same picture.
+- **V [NF6] the V9990's rules:** R#13 and layer A's scroll are written only in the blank that shows the picture, the select and its data with the interrupts off; the names go in by the CPU's port, 24 bytes at a time, as the rest of the renderer's; this code starts no command, and every command of a whole fight has the write mask of the half it
+  writes to (2,607, tools/v9k/jy4/wmtrace.tcl).
+- **V [NF6] round 4 is test ROM 56's:** its guard's 2,722 + 2,518 ticks and 63 pictures equal. With `V9K` 0 msx/crane.asm reads as before this step (tools/v9k/m2a/v9k0same.py); in four other shared files the step adds labels, in msx/equ.inc a number, no instruction.
+- **V [NF6] the tests:** tests/test_nf6.py has 14 checks, each also given a wrong input that it must refuse; step nf1's test finds nothing of the crane that differs from the arcade's any more (its list KNOWN is empty). The suite: 477 tests in 46 files, 0 failed (5 skipped: their runs are not on this machine); banklint, ramlint, renderlint, stublint clean. The whole `make rom` of the final tree gives the same bytes.
+
+**The arcade's rules found here (V: its code, and MAME's runs):**
+- `$FF8FB9` bit 0 goes off at the end of the tick that kills the cab: the operator still fires in it. From then on the clock stands, player_loss ($735E) and proj_spawn ($6FB2) do nothing, no grenade is thrown ($A5CE); the crowd's objects go on. No object comes after it.
+- vehicle_voice ($3494) is silent once the cab dies. Every shot that touches the cab in the killing tick is spent.
+- The clear gives BONUS 40000 and nothing for TIME. RD in the names' table is `$FFB218`: "03" for round 5.
+- player_restart ($3D78) keeps `$FFB3C6` to `$FFB3CA`: a knock asked as he dies is carried into the new life (run n5d6, tick 3888).
+- The chain's length goes by the arcade's count of passes (`$FF800A`), here by the crane's age: the same until a pass of the arcade's is late (runs n5z, n5f: from tick 263 on).
+- The man who is still seen in the cab's window after the operator has fallen is in the cab's own cells.
+
+**Inferred (I):** no real V9990 has shown this fight. The colours' loss is step nf3's measure; the user has not seen the pictures.
+
+**Known differences, for the notes of the test ROM:**
+- The crane waits for the enemies whom the gate still holds (the user's rule, nobody left out): up to 298 ticks in a fight with every runner alive; in a fight as most are played, none.
+- As the crane is made a picture stays for 4 frames, as STAGE CLEAR comes for 4 to 6. The sounds $4A and $4C of the clear come a tick (two frames) later, as on the other rounds.
+- The HUD's top group and STAGE CLEAR stand 20 lines higher than in the arcade over a play that is cut 28 lines higher; the closing turns the darkest of the greys (2,2,1) black from its first frame on; one pixel of a spark at line 193 has the HUD's colour.
+- A knock asked in the tick in which he dies is dropped, as on every round of this port.
+- The cheat build's F5 at STAGE CLEAR without an OPL4 lets the jingle play on for 4 s under the texts, as on the other rounds.
+
+**For the MSX2 edition,** where this code is shared (none of it goes there unless the user asks): the energy 30 and the touch 4 as its own decision; the clock that stands from the cab's death on with no loss, shot or grenade after it; no voice from a dying cab; every shot of the killing tick spent.
+
+**Left:** a test ROM of the round and the user's look at it.

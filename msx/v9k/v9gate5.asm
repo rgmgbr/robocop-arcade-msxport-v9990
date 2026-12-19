@@ -1465,7 +1465,7 @@ j5gp:   cp 6
 j5i_sg: ld (r_walk2),a          ; (nf6; sg_w2) his state 0's set-up ($17EC0) clears the shot's count too ($FFB24A): after a knock with a shot
         ld (r_24a),a            ; under way his next press counts at once (MAME n5kr 3888: his fist on the crane's cab). A = 0
         ret
-; (nf6) From the crane's death on the arcade's $FF8FB9 bit 0 is clear, here t_run (msx/crane.asm cn_damage): the clock stands, and with it no
+; (nf6) From the crane's death on the arcade's $FF8FB9 bit 0 is clear, here t_run (msx/crane.asm cr_life): the clock stands, and with it no
 ; enemy's shot is made (proj_spawn $6FB2), no grenade (FUN_A5CE), and nothing costs him energy or makes him flash (player_loss $735E)
 j5i_fg: ld a,(t_run)            ; (ebf_p) A = 3, no shot; else the boss's phase
         or a
