@@ -11,7 +11,7 @@ what the ROM holds (the Makefile's V9R5BANKS, V9R5BANK0, V9R5TAILS):
 - v9h.bin: the head with its map table and its scene table (tools/v9k/m2d/v9mt.py build_mt), five banks side by side: V9H3;
 - v5m.bin: both layers' tile maps and tiles, raw (msx/v9k/v9r5.asm m4_col reads them in play), in one bank after 64 zero bytes: V5M. Layer A's
   map only as far as its last flight (past V5_FCOL the columns are empty), then the columns of the flight that comes later, from V5_FLATE on;
-- cel5.zx0, fro0.zx0, bac0.zx0, bac1.zx0: round 5's own cells, layer A's patterns, layer B's in two (15 KB a segment), over the
+- cel5.zx0 (and cel6.zx0 past 127 cells), fro0.zx0, bac0.zx0, bac1.zx0: round 5's own cells, layer A's patterns, layer B's in two (15 KB a segment), over the
   ends of the effects' banks: V5CEL, V5FRO, V5BA0, V5BA1;
 
 and what the sources include, under the names that FAR41's shared ones read (msx/v9k/v9load4.asm, v9pic4.asm, v9hud4.asm with V9R5 1):
@@ -34,7 +34,7 @@ import zx0  # noqa: E402
 
 BANK = 8192
 SEG = 15 * 1024             # what a segment holds in whole KB: from its 0080h on (msx/v9k/v9ram4.inc R4_WIN)
-SHARED = ("ROBO3", "BLAST", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "W3", "FB", "FBF", "EXPL", "TMAP_Y", "BL_MID")
+SHARED = ("ROBO3", "BLAST", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "W3", "FB", "FBF", "EXPL", "BL_MID")
 
 
 def packed(out, name, data):
@@ -132,13 +132,14 @@ def main(argv):
     fr = f["front3"].ljust(-(-len(f["front3"]) // 1024) * 1024, b"\0")
     ba = f["back3"].ljust(-(-len(f["back3"]) // 1024) * 1024, b"\0")
     ncell = len(f["cells3"]) // 128
-    assert len(fr) <= SEG and SEG < len(ba) <= 2 * SEG and ncell <= 127, (len(fr), len(ba), ncell)
-    (out / "cel5.zx0").write_bytes(packed(out, "cel5", f["cells3"]))
+    assert len(fr) <= SEG and SEG < len(ba) <= 2 * SEG and 127 < ncell <= 254, (len(fr), len(ba), ncell)
+    (out / "cel5.zx0").write_bytes(packed(out, "cel5", f["cells3"][:127 * 128]))        # a page of own cells: 127, as round 4's
+    (out / "cel6.zx0").write_bytes(packed(out, "cel6", f["cells3"][127 * 128:]))
     (out / "fro0.zx0").write_bytes(packed(out, "fro0", fr))
     (out / "bac0.zx0").write_bytes(packed(out, "bac0", ba[:SEG]))
     (out / "bac1.zx0").write_bytes(packed(out, "bac1", ba[SEG:]))
     zt = [("R4_CSEG0", "V4_CEL0_B", "V4_CEL0_A"), ("R4_CSEG1", "V4_CEL1_B", "V4_CEL1_A"), ("R4_CSEG2", "V4_CEL2_B", "V4_CEL2_A"),
-          ("R4_CSEG3", "V4_CEL3_B", "V4_CEL3_A"), ("R5_CSEG5", "V5CEL_BANK", "V5CEL_AT"), ("R4_FSEG0", "V5FRO_BANK", "V5FRO_AT"),
+          ("R4_CSEG3", "V4_CEL3_B", "V4_CEL3_A"), ("R5_CSEG5", "V5CEL_BANK", "V5CEL_AT"), ("R5_CSEG6", "V5CE6_BANK", "V5CE6_AT"), ("R4_FSEG0", "V5FRO_BANK", "V5FRO_AT"),
           ("R4_BSEG", "V5BA0_BANK", "V5BA0_AT"), ("R5_BSEG1", "V5BA1_BANK", "V5BA1_AT")]
     z, lab = [], "ld_zt:  "
     for s, b, a in zt:
@@ -200,7 +201,7 @@ def main(argv):
     inc("v9p5.inc", o)
     inc("T5_n3.inc", [ln for ln in eq3 if ln.startswith("N3_")])
     print(f"mkv9p5: round 5's head {hl} B in 5 banks, its tile maps {len(m5)} B of one (layer A's {col} columns), streams "
-          + ", ".join(f"{n} {(out / (n + '.zx0')).stat().st_size}" for n in ("cel5", "fro0", "bac0", "bac1")) + " B")
+          + ", ".join(f"{n} {(out / (n + '.zx0')).stat().st_size}" for n in ("cel5", "cel6", "fro0", "bac0", "bac1")) + " B")
     return 0
 
 

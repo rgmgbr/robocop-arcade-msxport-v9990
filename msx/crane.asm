@@ -56,6 +56,12 @@ bl_x:      equ VN+30            ; words: its place
 bl_y:      equ VN+32
 bl_side:   equ VN+34            ; +$47: bit 0 past 64, bit 1 before it
 bl_age:    equ VN+35            ; its ticks (0: none yet)
+        if V9K
+cn_2a:     equ VN+36            ; (nf6) the cab's +$2A: which of his shots of weapons 2 and 3 met it last (1 to NSHOTS; 0: none)
+bl_2a:     equ VN+37            ;   the ball's
+bl_tx:     equ VN+38            ; word: cr_sin's value at the ball's angle for its x, and for its y: the chain's drawing
+bl_ty:     equ VN+184           ; word (msx/v9k/v9boss5r.asm; VN+40-183: the V9938 pictures' job)
+        endif
 cd_0:      equ VN+40            ; the pictures drawn: page 0's, page 1's, the job's: the cab's x (word, 0 none), its
 cd_1:      equ VN+47            ;   flash, the ball's x (word, 0 none), its page line, the operator's pose (0 none)
 cj_p:      equ VN+54            ;   (tools/checkframe.py reads them)
@@ -104,7 +110,11 @@ VB_LINES:  equ 32               ; the pieces' lines loaded a tick
 CN_X0:     equ 1855             ; boss3_spawn's places
 CN_Y:      equ 431
 CN_PY:     equ CN_Y-256         ; (page line = world y - 256: the camera at (1536, 256), R#23 34)
+        if V9K
+CN_HP:     equ 30               ; its energy: the arcade's at Normal ($A518: +$17 $1E; MAME, every run)
+        else
 CN_HP:     equ 15               ; its energy (Easy's 15: the port's Normal, the user's choice; F8c's brief)
+        endif
 BL_X0:     equ 1816
 BL_Y0:     equ 320
 OP_Y:      equ 407
@@ -115,6 +125,7 @@ CR_C0:     equ (CAM_PX-256)/16
 
 ; --- the tick (bb_call from msx/ed209.asm x_ed_tick)
 x_vb_tick:
+        if V9K == 0             ; (nf6: the V9990 edition's chain is its own sprites, msx/v9k/v9boss5r.asm)
         ld a,(ED_PH)            ; (F8c5) from T + 63 the ITEM marker's sprites are the chain's: mk_n 0FFh, its
         cp 2                    ; rows made by msx/m1far.asm mk_xy through x_ch (msx/crane.asm's end)
         jr c,vt_mk
@@ -123,6 +134,7 @@ x_vb_tick:
         xor a                   ; (F8c6) a logic tick: the last picture's mk_xy is past (vf3 may run, ch_pic). Only
         ld (ch_pic),a           ; from T + 63: before the set-up VN is the tile cache's (a write there each tick of
 vt_mk:                          ; the open play broke a 16 x 16 tile on the street, F8c6's course)
+        endif
         ld a,(ED_PH)
         or a
         jr nz,vt_on
@@ -205,6 +217,15 @@ vt_set:
         sbc hl,de
         ret c
         jp nz,cr_life
+        if V9K                  ; (nf6) whoever the crowd's gate still holds comes in first (msx/v9k/v9gate5.asm): nobody is ever left out, and
+        ld a,(W5_N)             ; the crane waits at T + 62 while a record does. Those alive fight on beside it, as in the arcade
+        or a
+        jr z,vts1
+        ld hl,62
+        ld (VQ_T),hl
+        ret
+vts1:
+        endif
         ld a,2                  ; T + 63: the boss tune and the crane
         ld (ED_PH),a
         ld (mus_q),a
@@ -256,10 +277,20 @@ ci2:
         ld (sp_q),a             ; (the van's crew rule: no arena enemy waits for a sprite slot)
         ld (sp_q+SPQ_LEN),a
         endif
+        if V9K                  ; (nf6) he counts for no voice (obj_new $5C00, not obj_spawn: $45 at every tenth thug)
+        ld a,(snd_spn)
+        push af
+        xor a
+        ld (snd_spn),a
+        endif
         ld hl,VR_BLK
         ld c,CR_REC
         ld a,VR_SLOT
         call vr_make
+        if V9K
+        pop af
+        ld (snd_spn),a
+        endif
         xor a                   ; (GUN3) en_spawn's vb_spawn takes his record (y -24) for map 2's van passenger and
         ld (VN_WO),a            ; sets VN_WO 25, which nothing counts down here: en_step then gave the street slot's
                                 ; actor a ret for its tick all fight long (test128's $2B frozen in the arena, never
@@ -290,6 +321,7 @@ vr_make:                        ; HL -> a rider's block, C = its record, A = its
         ldir
         ret
 
+        if V9K == 0
 ; --- the operator's tick (msx/van.asm vr_tick, one rider): placed with the cab (obj_16: his speeds the cab's)
 vr_tick:
         ld ix,VR_BLK
@@ -397,6 +429,7 @@ vsl_n:
         ld a,7
         pop hl
         ret
+        endif
 
 vr_pose:                        ; IX -> a rider's block: A = its pose as the job draws it (0: none, or dying: its
         xor a                   ; fall is a sprite slot's; frames 6-8 only, $01's aim, which its script never leaves
@@ -420,6 +453,215 @@ vrp0:
 
 
 
+        if V9K
+; --- (nf6) its life in the V9990 edition, in the arcade's order: task_19 ($473C) runs each object whole, one after the other, and boss3_spawn
+; ($A518) makes them in this order: the cab (obj_16 $A25E: its turn, the ball's pivot, crane_pump, its voice; then its move, his shots on it,
+; his punch, its touch, obj_step3 to 5, and, dying, its script's step, obj_step6); the ball (obj_14 $A048 and the same steps); the operator
+; (obj_01). None of them runs while he draws his gun. A shot that could meet the cab and the operator is the cab's
+cr_life:
+        ld a,(cn_on)
+        or a
+        ret z
+        call en_wait
+        ret nz
+        ld a,(cn_on)
+        cp 3
+        jp z,cl_gone
+        call cf_cab
+        call cf_ball
+        call cf_op
+        ld a,(cn_on)            ; the tick of its death: every bullet and grenade gone (proj_clear $2940), the operator's last one, fired
+        cp 2                    ; behind it in the same tick, too (MAME n5ku, tick 4798)
+        ret nz
+        ld hl,(cn_dt)
+        ld a,h
+        or l
+        ret nz
+        ld hl,eb_tab
+        ld de,EB_LEN
+        ld b,EB_N
+crl_eb:
+        ld (hl),0
+        add hl,de
+        djnz crl_eb
+        ret
+
+cf_cab:
+        ld hl,cn_fl             ; a hit's flash: two ticks in green, the hit's own and the next (+$2B)
+        ld a,(hl)
+        or a
+        jr z,cfc1
+        dec (hl)
+cfc1:
+        ld hl,(cn_age)
+        inc hl
+        ld (cn_age),hl
+        ld a,(cn_on)
+        dec a
+        jr nz,cvc_d
+        or h
+        jr nz,cfc2
+        ld a,l
+        dec a
+        jr nz,cfc2
+        inc a                   ; its first tick: the ENEMY bar (hud_enemy_init $3418), a cell for CN_HP / 8 of energy
+        ld (b_on),a
+        ld a,CN_HP/8
+        ld (b_step),a
+        ld a,CN_HP
+        ld (b_hp),a
+cfc2:
+        call cn_turn
+        jr cfc4
+cvc_d:                          ; dying, from the tick after its end: the operator killed (crane_kill_op $A580), the ball gone in the 12th
+        ld hl,(cn_dt)           ; tick (crane_drop_ball $A5A6)
+        inc hl
+        ld (cn_dt),hl
+        ld a,l
+        cp 12
+        jr nz,cfc3
+        xor a
+        ld (bl_on),a
+cfc3:
+        call op_kill
+cfc4:
+        call cn_pivot
+        call cr_pump
+        ld hl,(cn_age)          ; vehicle_voice ($3494): $4D in its ticks 49, 113 and 241
+        ld a,h
+        or a
+        jr nz,cfc6
+        ld a,l
+        cp 49
+        jr z,cfc5
+        cp 113
+        jr z,cfc5
+        cp 241
+        jr nz,cfc6
+cfc5:
+        ld a,04Dh
+        call sfx
+cfc6:
+        ld a,(cn_on)
+        dec a
+        jr nz,cfc7
+        ld hl,(cn_vx)           ; its move
+        ld a,h
+        rla
+        sbc a,a
+        ld b,a                  ; (B = its speed's sign)
+        ld a,(cn_xf)
+        add a,l
+        ld (cn_xf),a
+        ld a,h
+        ld hl,(cn_x)
+        adc a,l
+        ld l,a
+        ld a,b
+        adc a,h
+        ld h,a
+        ld (cn_x),hl
+        call cn_hits
+        ld a,(cn_on)
+        dec a
+        ret z
+        jp cr_boom              ; (its end: the death's first step in the same tick)
+cfc7:
+        call cr_boom            ; its explosions (cr_die: their ticks and places from the cab), the cab gone in the 118th tick
+        ld a,(cn_dt)
+        cp 118
+        ret c
+        ld a,3
+        ld (cn_on),a
+        ret
+
+cf_ball:
+        ld a,(bl_on)
+        or a
+        ret z
+        call bl_tick
+        ld hl,(cn_dt)           ; (from the tick after the cab's end it neither stops his shots nor touches him: obj_16 puts its +$27 to 0)
+        ld a,h
+        or l
+        ret nz
+        call bl_box             ; his shots on it: spent ($1D), no harm (damage_ok $4CC8[$14] 0); his fist goes through (punch_ok 0)
+        ld c,1
+cfb1:
+        push bc
+        ld hl,bl_2a
+        call cs_one
+        pop bc
+        inc c
+        ld a,c
+        cp NSHOTS+1
+        jr c,cfb1
+        ld hl,cn_bcool          ; its touch: 4 of his energy, 32 px away
+        call cn_free
+        ret nz
+        call robo_body
+        call bl_box
+        call box_hit
+        ret z
+        ld hl,(bl_x)
+        ld de,cn_bcool
+        jp cn_knock
+
+cf_op:                          ; the operator in his own block all his life, nobody's place taken
+        ld hl,VR_BLK
+        ld a,(hl)
+        or a
+        ret z
+        ld a,(cur_slot)
+        push af
+        ld de,en_on
+        ld bc,SL_LEN
+        ldir
+        ld hl,en_flash
+        ld a,(hl)
+        or a
+        jr z,cfo1
+        dec (hl)
+cfo1:
+        xor a
+        ld (en_close),a
+        ld (en_hid),a
+        ld a,(en_dead)
+        or a
+        jr nz,cfo2
+        ld a,VR_SLOT            ; alive: obj_01's aim and fire at his place before the move, then the cab's speed (obj_16 gives him its
+        ld (cur_slot),a         ; own): 8 px left of it; then his shots on him, his fist, his touch
+        ld hl,en_ai
+        call fx_keep
+        ld hl,(cn_x)
+        ld de,-8
+        add hl,de
+        ld (en_x),hl
+        ld hl,en_hits
+        call fx_keep
+        ld a,(en_dead)
+        or a
+        jr z,cfo4
+        ld hl,en_death          ; (killed now: his death's first step in this tick)
+        jr cfo3
+cfo2:
+        ld a,1                  ; dying: the whole tick, his fall with it (en_step leaves the dying of a field slot, 2 to 7, where they are)
+        ld (cur_slot),a
+        ld hl,en_step
+cfo3:
+        call fx_keep
+cfo4:
+        ld a,(en_close)
+        ld hl,close_any
+        or (hl)
+        ld (hl),a
+        ld hl,en_on
+        ld de,VR_BLK
+        ld bc,SL_LEN
+        ldir
+        pop af
+        ld (cur_slot),a
+        ret
+        else
 ; --- its life, a tick: the operator, the cab (obj_16), the pump (crane_pump), the ball (obj_14), the hits, the
 ; death, the end; then its picture's job when it differs from the one drawn
 cr_life:
@@ -515,6 +757,7 @@ cld2:
         xor a
         ld (bl_on),a
         jp cr_want
+        endif
 cr_boom:                        ; the explosions of the death's tick cn_dt (cr_die's rows: tick, dx, dy from the cab)
         ld a,(cn_de)
         cp CR_DIE_N
@@ -551,6 +794,15 @@ cr_boom:                        ; the explosions of the death's tick cn_dt (cr_d
         ld hl,(cn_x)
         add hl,bc               ; HL = its x
         call ex_spawn           ; (msx/weapons.asm x_ex_spawn: a sprite one in a free slot; none free: none)
+        if V9K                  ; (nf6: msx/ram2.asm x4_exs, EX5) the arcade's run in the pass that makes them: their second picture from this
+        jr nc,crb1              ; tick on, gone after 10 (26 of 32 in MAME's n5n, all in n5x; the others come in a late pass)
+        ld de,-5
+        add hl,de               ; (HL was at its last byte)
+        ld (hl),2
+        inc hl
+        ld (hl),2
+crb1:
+        endif
         ld a,025h
         call sfx
         jr cr_boom
@@ -565,7 +817,11 @@ cl_gone:                        ; the end 7 ticks after (stage_clear_go: no $16,
         ld hl,(cn_dt)           ; 14 frames after it is gone, longboss f2378)
         inc hl
         ld (cn_dt),hl
+        if V9K
+        ld de,118+5             ; (nf6: the silence 123 ticks after its end in MAME's n5n, n5x, n5kr)
+        else
         ld de,118+7
+        endif
         or a
         sbc hl,de
         call z,cr_end
@@ -770,6 +1026,9 @@ bt4:
         ld a,64
         sub c
         call bt_mul             ; HL = r x T[64 - D6]
+        if V9K
+        ld (bl_tx),de
+        endif
         ld a,(bl_ang+1)
         cp 64
         jr c,bt5
@@ -788,6 +1047,9 @@ bt6:
         ld (bl_x),hl
         ld a,c
         call bt_mul             ; HL = r x T[D6]
+        if V9K
+        ld (bl_ty),de
+        endif
         ld l,h
         ld h,0
         ld de,(bl_py)
@@ -815,6 +1077,208 @@ btm2:
         djnz btm1
         ret
 
+        if V9K
+; --- (nf6) his shots on the cab (obj_step3 $4A40), its window (-16, -56, 16, 24): every one of a tick counts, until its end; his punch there
+; (obj_step4 $54F2): once a punch, its spark, $0B, 4 of energy; not punching, the cab within his fist makes his next attack a punch; its touch
+; (obj_step5 $560E), the boxes (-8, -72, 24, 24) and (24, -24, 40, 24): 4 of his energy, 32 px away, and 1 of its own. Its end in the shots'
+; step leaves the other two to run
+cn_hits:
+        call cn_win
+        ld c,1
+cnh1:
+        push bc
+        ld hl,cn_2a
+        call cs_one
+        jr z,cnh7
+        ld c,a                  ; (every shot of the tick is spent on it, one behind the shot that has killed it too: MAME n5ku, tick 4798)
+        ld a,(cn_on)
+        dec a
+        ld a,c
+        call z,cn_damage
+cnh7:
+        pop bc
+        inc c
+        ld a,c
+        cp NSHOTS+1
+        jr c,cnh1
+        ld a,(r_aim)            ; (aiming up: no fist)
+        or a
+        jr z,cnh5
+        call fist_box
+        call cn_win
+        call box_hit
+        ld b,a
+        ld a,(r_f236)
+        bit 1,a
+        jr z,cnh3
+        ld a,(r_state)
+        cp 2
+        jr c,cnh4
+cnh3:
+        xor a                   ; not punching
+        ld (VQ_PH),a
+        ld a,b
+        ld hl,close_any
+        or (hl)
+        ld (hl),a
+        jr cnh5
+cnh4:
+        ld a,b
+        or a
+        jr z,cnh5
+        ld hl,VQ_PH
+        bit 0,(hl)
+        jr nz,cnh5
+        ld (hl),1
+        call pk_set
+        ld a,00Bh
+        call sfx
+        ld a,4
+        call cn_damage
+cnh5:
+        ld hl,cn_cool
+        call cn_free
+        ret nz
+        call robo_body
+        ld hl,-8
+        ld de,-72
+        ld bc,24*256+24
+        call cn_box
+        call box_hit
+        jr nz,cnh6
+        ld hl,24
+        ld de,-24
+        ld bc,40*256+24
+        call cn_box
+        call box_hit
+        ret z
+cnh6:
+        ld hl,(cn_x)
+        ld de,cn_cool
+        call cn_knock
+        ld a,1
+cn_damage:                      ; A = the loss (obj_damage $4BC8): its energy less it, its flash 2 ticks; at 0, and at every loss of that
+        ld c,a                  ; tick after it: 2,500 points, dying (every bullet and grenade goes: cr_life's end)
+        ld a,2
+        ld (cn_fl),a
+        ld a,(cn_hp)
+        sub c
+        jr nc,cdm1
+        xor a
+cdm1:
+        ld (cn_hp),a
+        ld (b_hp),a
+        or a
+        ret nz
+        ld h,a
+        ld l,a
+        ld (cn_vx),hl
+        ld (cn_dt),hl
+        ld (cn_de),a
+        ld (t_run),a            ; (the clock stops here, not at the clear: MAME's in five fights)
+        ld a,2
+        ld (cn_on),a
+        ld de,02500h
+        jp score_de
+
+cn_win:                         ; bx_b: the cab's window
+        ld hl,-16
+        ld de,-56
+        ld bc,16*256+24
+        jp cn_box
+
+cn_free:                        ; HL -> a part's 24 ticks: Z when it can touch him in this tick (not in his gun's draw, not while he is thrown:
+        ld a,(r_seq)            ; those ticks do not count)
+        and 3
+        ret nz
+        ld a,(r_state)
+        sub 4
+        jr nz,cnf1
+        inc a
+        ret
+cnf1:
+        ld a,(hl)
+        or a
+        ret z
+        dec (hl)
+        inc a                   ; (NZ: A was 1 to 24)
+        ret
+
+cn_knock:                       ; HL = the toucher's x, DE -> its 24 ticks: 4 of his energy ($599C: the cab's and the ball's), 32 px away from it
+        ld a,24                 ; ($596E), unless a touch of this tick has asked already ($FFB3C7)
+        ld (de),a
+        ld a,4*DAMAGE_X
+        call robo_loss
+        ld a,(r_knock)
+        or a
+        ret nz
+        ld (r_kfrom),hl
+        ld a,32
+        ld (r_knock),a
+        ret
+
+cs_one:                         ; C = one of his shots (1 to NSHOTS), HL -> the object's +$2A, bx_b its box: A, NZ = the loss by it, else Z.
+        push hl                 ; Weapons 0 and 1 (1): the shot spent, $1D. Weapons 2 and 3 (4 and 12) go on and cost nothing in the next ticks
+        push bc                 ; while no other shot passes it by: +$2A holds the last one's number, and every shot in the air that misses clears
+        ld a,(cur_slot)         ; it (obj_step3)
+        push af
+        ld a,6
+        ld (cur_slot),a
+        ld a,c
+        dec a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        ld ix,shots
+        add ix,bc
+        ld a,(ix+0)
+        inc a
+        jr z,cso0               ; (none in the air: +$2A stays)
+        call w2_bit             ; (the port's own mark of a shot, by slots, stays off here)
+        cpl
+        and (hl)
+        ld (hl),a
+        ld b,1
+        call sth1               ; (msx/enemies.asm shot_hit, for this shot alone)
+        ld e,a
+        pop af
+        ld (cur_slot),a
+        pop bc
+        pop hl
+        ld a,e
+        or a
+        jr nz,cso1
+        ld (hl),a
+        ret
+cso0:
+        pop af
+        ld (cur_slot),a
+        pop bc
+        pop hl
+        xor a
+        ret
+cso1:
+        cp 1
+        jr nz,cso2
+        ld a,01Dh
+        call sfx
+        ld a,1
+        or a
+        ret
+cso2:
+        ld a,c
+        cp (hl)
+        jr nz,cso3
+        xor a
+        ret
+cso3:
+        ld (hl),a
+        ld a,e
+        or a
+        ret
+        else
 ; --- its hits (obj_step3-5), alive only: his shots at its window (-16, -56, 16, 24) (the ball stops shots, no damage),
 ; his punch there, its touch (-8, -72, 24, 24) and (24, -24, 40, 24) (his loss 1, the cab's 1), the ball's touch (his
 ; loss 4, knock-back 32); its flash, the ENEMY bar, 2,500 points at 0
@@ -974,6 +1438,7 @@ cdm2:
         call cr_boom
         ld de,02500h
         jp score_de
+        endif
 
 op_kill:                        ; crane_kill_op $A580: obj_damage on the operator (his death as a shot's)
         ld a,(VR_BLK)
@@ -1001,6 +1466,7 @@ op_kill:                        ; crane_kill_op $A580: obj_damage on the operato
         ldir
         ret
 
+        if V9K == 0
 cn_shot:                        ; bx_b: his shots on it (weapon 2's once-through mark: slot "7"); A, flags as shot_hit
         ld a,(cur_slot)
         push af
@@ -1013,6 +1479,7 @@ cn_shot:                        ; bx_b: his shots on it (weapon 2's once-through
         ld (cur_slot),a
         pop af
         ret
+        endif
 cn_box:                         ; HL = dx, DE = dy, B = half w, C = half h: bx_b at the cab's x, y
         push bc
         ld bc,(cn_x)
@@ -1033,15 +1500,21 @@ bl_box:                         ; bx_b: the ball's (its frame's 26 x 30 about it
         ld (bx_b),hl
         ld hl,(bl_y)
         ld (bx_b+2),hl
+        if V9K
+        ld bc,16*256+16         ; (nf6: $D64C and $D00A, (0, 0, 16, 16); MAME: every blow of the ball in nine fights)
+        else
         ld bc,13*256+15
+        endif
         jr cnb1
 
 cr_end:                         ; the clear (stage_clear_go $99E6; msx/van.asm vu_end's): the clock stopped, the music,
         ld a,(ED_PH)            ; the jingle's sequence (msx/far2.asm x_ed_clr)
         cp 3
         ret z
+        if V9K == 0
         ld hl,cr_e10+2*CR_NG    ; (F8c3) entry 10 the map's own again
         call cr_pal
+        endif
         ld hl,eb_tab
         ld de,EB_LEN
         ld b,EB_N
@@ -1056,7 +1529,9 @@ cre1:
         ld a,1
         call sfx
         xor a
+        if V9K == 0             ; (nf6: ENEMY and its empty bar stay to the round's end, as in the arcade and on round 4)
         ld (b_on),a
+        endif
         ld (t_run),a
         ld (clr_ev),a
         ld h,a

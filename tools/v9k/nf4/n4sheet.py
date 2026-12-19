@@ -68,7 +68,7 @@ def nearest(c, n):
     L, E = c.L, c.en
     sl = L["SL_LEN"]
     mine = [(p.b(a + E["type"]), p.w(a + E["x"]), p.w(a + E["y"])) for a in [L["sl_blk"] + sl * i for i in range(2)] + [L["XS_B2"] + sl * i for i in range(9)]
-            + [4 + sl * i for i in range(6)] + [L["XS_B5"] + sl * i for i in range(3)] if p.b(a) and not p.b(a + E["hid"])]
+            + [4 + sl * i for i in range(6)] + [L["XS_B5"] + sl * i for i in range(L.get("XS_N5", 0))] if p.b(a) and not p.b(a + E["hid"])]
     mine += [(0x12 if k < 3 else 0x13, p.w(L["fo_blk"] + sl * k + E["x"]), p.w(L["fo_blk"] + sl * k + E["y"])) for k in range(5)
              if p.b(L["LF_RAM"] + k) and not p.b(L["fo_blk"] + sl * k + E["hid"])]
     x, y, st = p.w(L["rx"]), p.w(L["ry"]), p.b(L["r_state"])

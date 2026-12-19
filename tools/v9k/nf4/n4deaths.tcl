@@ -83,6 +83,7 @@ proc r5l_time0 {t name {after 40}} {
         set v(n4) 0
         set v(n4l) [r5_b lives]
         if {$v(n4l) < 2} { poke $::rg_label(lives) 3 }
+        set ::r5_keep 0                 ;# (held by the clamps the clock kills nobody, as in the arcade's state 3: each lost window's hit does)
         poke $::rg_label(t_min) 0
         poke $::rg_label(t_sec) 1
         r5_put "Q $::r5_n time0 $name"
@@ -155,10 +156,13 @@ array set ::r5_walks [list \
         {r5l_flight 2 1 punch 820} {r5l_kill flight2 1} {r5l_to 600 punch} {r5l_flight 2 1 punch} {r5l_kill top2 1} \
         {r5l_flight 2 0 punch 800} {r5l_kill down2 1}} \
     d_two [concat [r5_way punch 0 1] {{r5l_flight 3 1 punch 690} {r5l_kill flight3 1} {r5l_flight 3 1 punch} {r5l_to 541 punch} {r5l_held 531 12} {r5l_kill clamps 1} \
-        {r5l_to 541 punch} {r5l_held 531 12 D} {r5l_kill clampsd 1 {expr {"D"}}} {r5l_to 541 punch} {r5l_held 531 20} {r5l_time0 clampst} \
-        {r5l_to 541 punch} {r5l_hit clampsh {r5l_held $t 531 9999}} {r5l_to 600 punch} {r5l_kill past 1}}] \
+        {r5l_to 600 punch} {r5l_kill past 1}}] \
     d_up [concat [r5_way punch 0 2] {{r5l_flight 4 0 punch 690} {r5l_kill flight4 1} {r5l_flight 4 0 punch} {r5l_kill foot5 1} {r5l_flight 5 1 punch 700} {r5l_kill flight5 1} \
         {r5l_flight 5 1 punch} {r5l_to 1021 punch} {r5l_held 1011 40} {r5l_kill clamps2 1} {r5l_flight 6 1 punch 560} {r5l_kill flight6 1} \
         {r5l_flight 6 1 punch} {r5l_kill top6 1} {r5l_to 1300 punch} {r5l_kill roof 1} {r5l_to_boss shoot} {r5l_stand 100} {r5l_kill crane 1}}] \
+    d_c1 [concat [r5_way punch 0 2] {{r5l_to 541 punch} {r5l_held 531 12 D} {r5l_kill clampsd 1 {expr {"D"}}} {r5l_flight 4 0 punch} {r5l_flight 5 1 punch} {r5l_to 1021 punch} \
+        {r5l_hit clampsh {r5l_held $t 1011 9999}}}] \
+    d_c2 [concat [r5_way punch 0 2] {{r5l_to 541 punch} {r5l_held 531 12} {r5l_time0 clampst} {r5l_flight 4 0 punch} {r5l_flight 5 1 punch} {r5l_to 1021 punch} \
+        {r5l_held 1011 10} {r5l_kill clamps1 1}}] \
     over_street {{r5l_to 320 punch} {r5l_over over}} \
     over_flight [concat [r5_way punch 0 0] {{r5l_flight 2 1 punch 820} {r5l_over over}}]]

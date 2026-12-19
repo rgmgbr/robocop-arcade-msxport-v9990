@@ -307,6 +307,62 @@ h5_mid: ld de,N3_SC_MID
         ldir
         ret
 
+; --- the new cells' copies (store to slot, LMMM) wait for the V9990 in a queue, not the picture for each: a copy takes the V9990 some
+; 0.25 ms, and a man in a new pose asks for eight. From H4_TXT to the picture's end only (m5_qn 0: at once, as before). h5_cq (M5_CQ): CMDB
+; has SX, SY, DX, DY; what the slots of one picture hold never depends on the order
+h5_cq:  ld a,(m5_qn)
+        cp 2
+        jr nc,h5q1              ; (others wait before it)
+        or a
+        jr z,h5q3
+        in a,(V9_STAT)          ; CE
+        rrca
+        jp nc,M5_CUT
+h5q1:   ld a,(m5_qt)
+        ld e,a
+        ld d,M5_T4/256
+        ld hl,CMDB
+        ld bc,8
+        ldir
+        ld a,e
+        and 07Fh
+        ld (m5_qt),a
+        ld hl,m5_qn
+        inc (hl)
+        ld a,(hl)
+        cp 17                   ; (no place free: one goes out first)
+        jr c,h5_qs
+        call X31_ce_wait
+        jr h5q2
+h5q3:   call X31_ce_wait
+        jp M5_CUT
+h5_qs:  in a,(V9_STAT)          ; one waits: out, if the V9990 is idle (A, BC, DE, HL spent)
+        rrca
+        ret c
+h5q2:   ld hl,m5_qn
+        dec (hl)
+        ld a,(m5_qh)
+        ld l,a
+        ld h,M5_T4/256
+        ld de,CMDB
+        ld bc,8
+        ldir
+        ld a,l
+        and 07Fh
+        ld (m5_qh),a
+        jp M5_CUT
+h5_qw:  call X31_ce_wait        ; (M5_QW)
+        ld a,(m5_qn)
+        cp 2
+        jr c,h5q4
+        call h5q2
+        jr h5_qw
+h5q4:   xor a
+h5q5:   ld (m5_qn),a
+        ret
+h5_txt: ld a,1                  ; (H4_TXT, before the first object)
+        jr h5q5
+
 ; --- list 4: the clamps $13, the slabs $12, the arcade's later slot in front; green in their hit's flash
 h5_l4:  ld ix,fo_blk+(M5_BLKN-1)*SL_LEN
         ld hl,LF_RAM+M5_BLKN-1
@@ -396,11 +452,72 @@ h5_rob: ld a,(r_state)          ; --- RoboCop: held by the clamps
         jr z,h5_far
         or a
         ret
+; --- a record's pieces, every object's of map 3: msx/v9k/v9r.asm's loop (pr_1) is led here: B of them from HL on. With his anchor on the
+; screen (0-255 across and down: nearly always) a piece's place is two sums of bytes: right of him or below him they may not carry, left
+; of him or above him they must. The others, and those that the screen's edge cuts, go the long way (h5p1, h5p2)
+h5p9:   push bc                 ; (the green ones, and a table nearly full: that loop; its first bytes, which the jump here took)
+        ld e,(hl)
+        inc hl
+        jp X31_pr_1+3
+h5_pr:  ld a,(G_ON)
+        or a
+        jr nz,h5p9
+        ld a,(nsat)
+        add a,b
+        cp 126
+        jr nc,h5p9
+        ld de,(ax16)
+        ld a,e
+        ld (h5f1+1),a
+        ld a,(ay16)
+        ld (h5f2+1),a
+        ld a,(ay16+1)
+        or d
+        ld de,h5p1
+        jr nz,h5f9
+        ld de,h5f0
+h5f9:   ld (h5pj+1),de
+        jr nz,h5f8
+h5f0:   push bc
+        ld e,(hl)               ; the word: the cell's key, bits 12 and 14 its bank, 13 MXC06's flash
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)               ; its place in the object
+        inc hl
+        ld b,(hl)
+        inc hl
+        push hl
+        bit 5,d
+        jr nz,h5f3
+h5f1:   ld a,0                  ; x
+        add a,c
+        ld l,a
+        rra
+        xor c
+        jp m,h5p2
+h5f2:   ld a,0                  ; y
+        add a,b
+        ld h,a
+        rra
+        xor b
+        jp m,h5p2
+        ld a,h
+        cp 212
+        jp nc,h5p2              ; (below the screen: h5p6 leaves it out)
+        ld b,h
+        ld c,l
+        jp h5p7
+h5f3:   jp h5p0
+h5f8:   jp h5p1
         if $ > M5_R4E
         error "msx/v9k/v9mach5.asm: the floors' code passes its room in page 0"
         endif
-        if (h5_xb != M5_XB) | (h5_bhd != M5_BHD) | (h5_mid != M5_MID)
-        error "msx/v9k/v9ram5.inc: M5_XB, M5_BHD or M5_MID is not msx/v9k/v9mach5.asm's"
+        if (h5_xb != M5_XB) | (h5_bhd != M5_BHD) | (h5_mid != M5_MID) | (h5_cq != M5_CQ) | (h5_qw != M5_QW)
+        error "msx/v9k/v9ram5.inc: M5_XB, M5_BHD, M5_MID, M5_CQ or M5_QW is not msx/v9k/v9mach5.asm's"
+        endif
+        if M5_T4 & 255
+        error "msx/v9k/v9mach5.asm: the copies' queue does not start a page"
         endif
         if (N3_CLAMP-1)/256 != (N3_CLAMP+3)/256
         error "msx/v9k/v9mach5.asm: the clamps' numbers cross a page"
@@ -453,18 +570,7 @@ h5r5:   ld de,SO_LEN
         djnz h5r0
         ret
 
-; --- a record's pieces, every object's of map 3: msx/v9k/v9r.asm's loop (pr_1) is led here: msx/v9k/v9mach4.asm h6_pr
-h5p9:   push bc                 ; (that loop's first bytes, which the jump to h5_pr took)
-        ld e,(hl)
-        inc hl
-        jp X31_pr_1+3
-h5_pr:  ld a,(G_ON)
-        or a
-        jr nz,h5p9
-        ld a,(nsat)
-        add a,b
-        cp 126
-        jr nc,h5p9
+; --- a record's pieces, the long way (h5_pr above; msx/v9k/v9mach4.asm h6_pr)
 h5p1:   push bc
         ld e,(hl)               ; the word: the cell's key, bits 12 and 14 its bank, 13 MXC06's flash
         inc hl
@@ -477,7 +583,7 @@ h5p1:   push bc
         push hl
         bit 5,d
         jr z,h5p2
-        ld a,(v9_npic)          ; (every other picture)
+h5p0:   ld a,(v9_npic)          ; (every other picture)
         rrca
         jr nc,h5po
 h5p2:   ld hl,(ax16)            ; C = x's low byte, -15 to 255 (below 0: D's bit 7)
@@ -560,10 +666,13 @@ h5pb:   ld (hl),a
         cp 212
         jr nc,h5pn
         call X31_pr1
-h5po:   pop hl
+h5po:   ld a,(m5_qn)            ; a copy waits: out, if the V9990 is idle
+        cp 2
+        call nc,h5_qs
+        pop hl
         pop bc
         dec b
-        jp nz,h5p1
+h5pj:   jp nz,h5p1              ; (or h5f0)
         ret
 h5pn:   add a,16                ; (above the window: from line 0)
         ld b,a
@@ -589,6 +698,8 @@ m5c_e:  org m5c_o+(m5c_e-m5c_s)
         jp h5_pr
 
 ; --- the hooks
+        dw H4_TXT, 3
+        jp h5_txt
         dw H4_L4, 3
         jp h5_l4
         dw H4_SH, 3

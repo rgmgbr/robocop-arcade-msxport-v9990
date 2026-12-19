@@ -474,6 +474,11 @@ pg_air_x:
         jr nc,pga1
         ld hl,(r_lastx)         ; a side probe on a solid: x back
         ld (rx),hl
+        if V9K                  ; (nf6) round 5: the whole part alone, as the arcade's: his fraction goes on (MAME n5kr: half a pixel after
+        ld a,(st_map)           ; the fall beside the last flight, his next knock-back from it). The closed rounds as they were
+        cp 3
+        jr z,pga1
+        endif
         xor a
         ld (rx_f),a
 pga1:

@@ -1312,8 +1312,44 @@ j5_end:
 J6_AT:     equ sw_plan_go
 j6_img:                         ; (behind j5_img: r5_on's second ldir)
 j5i_gp: add hl,bc               ; (gpb_x) the map's ground west of its first column (x 256) is that column's ($1C32's block 0 of the rows
-        ret c                   ; 512-1023: whoever walks in from the left, or lies there, stands)
-        ld hl,0
+        ld a,h                  ; 512-1023: whoever walks in from the left, or lies there, stands); and (nf6) east of its last (x 1792) the
+        jr c,j5gp               ; roof's block again ($1C32's block 12, the same as block 9): the crane's operator lies there (MAME n5n: at
+        ld hl,0                 ; 1811, 479), his bullets end there
+        ret
+j5gp:   cp 6
+        ret c
+        ld h,5
+        ret
+j5i_sg: ld (r_walk2),a          ; (nf6; sg_w2) his state 0's set-up ($17EC0) clears the shot's count too ($FFB24A): after a knock with a shot
+        ld (r_24a),a            ; under way his next press counts at once (MAME n5kr 3888: his fist on the crane's cab). A = 0
+        ret
+; (nf6) From the crane's death on the arcade's $FF8FB9 bit 0 is clear, here t_run (msx/crane.asm cn_damage): the clock stands, and with it no
+; enemy's shot is made (proj_spawn $6FB2), no grenade (FUN_A5CE), and nothing costs him energy or makes him flash (player_loss $735E)
+j5i_fg: ld a,(t_run)            ; (ebf_p) A = 3, no shot; else the boss's phase
+        or a
+        ld a,(ED_PH)
+        ret nz
+        ld a,3
+        ret
+j5i_lo: ld a,(t_run)            ; (rl_i) A not 0, no loss: the clock stands, or a new life's ticks
+        dec a
+        ret nz
+        ld a,(r_invul)
+        ret
+j5i_gs: push af                 ; (gr_spawn) the thrower goes on as if it had left his hand (C), without a sound
+        ld a,(t_run)
+        or a
+        jr z,j5gs1
+        push hl
+        ld ix,eb_tab
+        jp X5_GS+6
+j5gs1:  pop af
+        scf
+        ret
+j5i_ws: ld a,(r_state)          ; (ew_s) A = 0, they run: through the stage's end too (MAME n5y, n5z, n5f: the hostage and her taker walk, the
+        sub 5                   ; thrower throws nothing, to the round's last tick); else his gun's draw holds them as ever
+        ret z
+        ld a,(r_seq)
         ret
 j5i_p2: ld a,c                  ; (op_p2) after the first landing probe, x + 9 (C its ground, DE = y + 1): enough? Any ground; for a
         or a                    ; gunman, and for a $01 that falls through the floors, the street (bit 1)
@@ -1571,6 +1607,11 @@ j5t2:   ld a,b
 j6_end:
 J5_GP:     equ J6_AT+j5i_gp-j6_img
 J5_P2:     equ J6_AT+j5i_p2-j6_img
+J5_SG:     equ J6_AT+j5i_sg-j6_img
+J5_FG:     equ J6_AT+j5i_fg-j6_img
+J5_LO:     equ J6_AT+j5i_lo-j6_img
+J5_GS:     equ J6_AT+j5i_gs-j6_img
+J5_WS:     equ J6_AT+j5i_ws-j6_img
 J5_OW:     equ J6_AT+j5i_ow-j6_img
 J5_CP:     equ J6_AT+j5i_cp-j6_img
 J5_TW:     equ J6_AT+j5i_tw-j6_img
@@ -1616,6 +1657,9 @@ r5_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table): map
         dw X5_TW                ; the thrower's walk
         db 0CDh
         dw J5_TW
+        dw X5_GS                ; (nf6) no grenade after the crane's death
+        db 0C3h
+        dw J5_GS
         dw X4_B1                ; the type bank (ld a,n and the next byte): sm_two6's
         db 03Eh, FAR44_BANK, 021h
         dw X4_B2                ;   the solids' entries
@@ -1705,6 +1749,26 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         db 009h, 030h, gpb_no-gpb_x-3
         db 0CDh
         dw J5_GP
+        dw sg_w2                ; (nf6) his state 0's set-up: the shot's count
+        db 032h
+        dw r_walk2
+        db 0CDh
+        dw J5_SG
+        dw ebf_p                ; (nf6) the crane's death: no enemy's shot,
+        db 03Ah
+        dw ED_PH
+        db 0CDh
+        dw J5_FG
+        dw rl_i                 ;   no loss of his,
+        db 03Ah
+        dw r_invul
+        db 0CDh
+        dw J5_LO
+        dw ew_s                 ;   and the crowd goes on through the stage's end
+        db 03Ah
+        dw r_seq
+        db 0CDh
+        dw J5_WS
         dw cva_j                ; the camera's step and its decision
         db 0C3h
         dw camv_app

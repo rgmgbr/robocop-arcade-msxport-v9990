@@ -11,6 +11,7 @@ if {![info exists ::n4_tail2]} { set ::n4_tail2 12 }
 set ::n4_in 0
 set ::n4_left $::n4_frames
 set ::n4_was 0
+proc n4_min {a b} { expr {$a < $b ? $a : $b} }        ;# (openMSX's Tcl has no min())
 proc n4_row_tick {} {
     if {$::r5_end || [r5_b st_map] != 3 || [r5_b st_round] != 5} return
     upvar #0 ::r5_st s
@@ -19,9 +20,9 @@ proc n4_row_tick {} {
     if {$on && !$::n4_in && !$::jb_on && $::n4_left > 0} {
         set ::n4_in 1
         bn_log "rows from tick $::r5_n x $s(x) y $s(y) cam $s(cx) $s(cy)"
-        j4_row [expr {min(600, $::n4_left)}]
+        j4_row [n4_min 600 $::n4_left]
     } elseif {!$on && $::n4_was && $::n4_in && $::jb_on} {
-        set ::jb_n [expr {min($::jb_n, $::jb_i + $::n4_tail2)}]
+        set ::jb_n [n4_min $::jb_n [expr {$::jb_i + $::n4_tail2}]]
         bn_log "rows end at tick $::r5_n x $s(x) y $s(y) cam $s(cx) $s(cy)"
     }
     set ::n4_was $on
