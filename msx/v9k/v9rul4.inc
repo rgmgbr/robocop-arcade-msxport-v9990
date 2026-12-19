@@ -27,4 +27,5 @@ R4_RUL:    equ 15               ; (msx/v9k/v9ram4.inc R4_FREE)
 T4_AT:     equ 5B00h            ; past the gate's loops (g4_img), in the MSX2 edition's sprite budget's room
 T4_15:     equ T4_AT            ; page 0 on the rules' segment, the V9990's interrupt by way of T4_IQ (HL, A spent)
 T4_09:     equ T4_AT+13         ; page 0 on the picture's, the interrupt as it was: for a routine of the renderer's that a tick calls
+T4_SO:     equ T4_AT+26         ; the picture's walk of the solids (msx/v9k/v9pic4.asm r4_sol): HL = FAR35's routine for one, A = their number
 T4_OP:     equ V9_DISP+11       ; the dispatcher's call of v9_irq (msx/v9k/v9boot.asm v9_vecst): its operand

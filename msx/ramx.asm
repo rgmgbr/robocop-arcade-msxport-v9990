@@ -657,7 +657,7 @@ sdfw_a: ld a,FAR6_BANK
         ret
 
         if V9K
-        if (xl2_p-X4_X1) | (xl2_e-X4_X2) | (x_hit_s-X4_HS) | (x_hit_e-X4_HE) | (x_sm2x-X4_B1) | (sdc_a-X4_B2) | (sdfw_a-X4_B3)
+        if (xl2_p-X4_X1) | (xl2_e-X4_X2) | (xl2e-X4_X3) | (x_hit_s-X4_HS) | (x_hit_e-X4_HE) | (x_sm2x-X4_B1) | (sdc_a-X4_B2) | (sdfw_a-X4_B3)
         error "msx/ramx.asm: map 4's places or entries not at msx/ram.inc's X4_"
         endif
         endif

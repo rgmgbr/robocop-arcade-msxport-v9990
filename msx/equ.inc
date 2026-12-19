@@ -437,6 +437,7 @@ X4_S4:     equ RAM3_AT+239h     ; msx/bike.asm x_ex_ai
 X4_S5:     equ RAM3_AT+6F7h     ; msx/thrower.asm grt_h
 X4_X1:     equ RAMX_AT+1Eh      ; msx/ramx.asm xl2_p
 X4_X2:     equ RAMX_AT+73h      ;   xl2_e
+X4_X3:     equ RAMX_AT+56h      ;   xl2e (jy10: past a free slot's turn)
 X4_HS:     equ RAMX_AT+191h     ;   x_hit_s, x_hit_e (in q_dat's room: no rule of F7j's runs here)
 X4_HE:     equ RAMX_AT+19Ch
 X4_B1:     equ RAMX_AT+76h      ;   the type bank's operands: x_sm2x, sdc_a, sdfw_a

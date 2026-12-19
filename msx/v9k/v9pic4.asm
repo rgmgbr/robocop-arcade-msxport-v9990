@@ -11,6 +11,13 @@ r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list
         ld b,a
         ld c,0
         ld ix,PAL_RAM+SDR_OBJ
+        ld a,(m3_tkf)           ; (jy10) from the first solids' tick on, those off the window across cost no call (S16_SOL zeroes its
+        or a                    ; states until then, at every solid): the walk in RAM
+        jr z,q4s1
+        ld a,b
+        ld hl,q4_sol
+        call T4_SO
+        jr q4df
 q4s1:   push bc
         ld a,(nsat)             ; its first entry
         push af
@@ -49,6 +56,18 @@ q4_16:  ld e,a                  ; A = a solid's first entry, C = its index (IX k
         ld hl,S16_SOL
         ld a,FAR24_BANK
         jp fx_far
+
+q4_sol:                        ; (T4_SO) IX -> a solid, C its index
+        push bc
+        ld a,(nsat)
+        push af
+        call q4_one
+        pop af
+        pop bc
+        ld hl,nsat
+        cp (hl)
+        ret z                   ; (nothing drawn: S16_SOL leaves its state as it was)
+        jr q4_16
 
 q4_one:                        ; IX -> a crate, a drum or a pickup, C its index: its marker, then itself
         ld a,(ix+SO_KIND)

@@ -41,6 +41,9 @@ NOT_RULES = [   # (first label or address, last label or address (or a length), 
     ("last_cmd", "last_cmd+14", "the V9958's last command"),
     ("H_BLK+58", "H_BLK+74", "SDO_SH: the state each object's cells show on the V9958"),
     ("PAL_RAM+569", "PAL_RAM+579", "the drum's box wanted on the V9958 (DFL_NX on)"),
+    ("an_tick", "an_hi", "the police car's light on the V9958"),
+    ("X4_X1+4", "X4_X1+5", "the operand of the crowd loop's call that round 4 hooks (msx/v9k/v9gate4.asm t4_fr)"),
+    ("sh_a", "sh_a", "the bank left at A000h: each stage maps its own (shown by bankflip.tcl: the other bank left there at every tick)"),
 ]
 OBJ, OBJ_LEN, OBJ_N, SO_MP = "PAL_RAM+96", 16, 17, 11      # each solid's SO_MP: the state its cells take on the V9958
 TC = ("tc_slot", "tc_hand", "the V9958's tile cache")       # the boss set takes its place (ED_PH 1 on): from then on a byte of it counts

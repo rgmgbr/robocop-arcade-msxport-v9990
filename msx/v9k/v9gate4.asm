@@ -1119,6 +1119,36 @@ t4_09:  di
         ld (T4_OP),hl
         ei
         ret
+t4_so:                          ; (FAR35 at A000h) the solids whose pictures can reach the window across, x - camxw in [-64, 320): each by
+        ld (t4s2+1),hl          ; HL's routine (IX -> it, C its index); the others cost no call. A crate's marker goes over its pickup
+        ld b,a                  ; once it is broken: the two have one x (tests/test_jy10.py)
+        ld hl,(camxw)
+        ld de,-64
+        add hl,de
+        ld (t4s1+1),hl
+        ld c,0
+        ld ix,PAL_RAM+SDR_OBJ
+t4s0:   ld l,(ix+SO_X)
+        ld h,(ix+SO_X+1)
+t4s1:   ld de,0
+        or a
+        sbc hl,de
+        ld a,h
+        dec a
+        jr z,t4s3               ; (256-511)
+        inc a
+        jr nz,t4s4
+t4s5:   push bc
+t4s2:   call 0
+        pop bc
+t4s4:   ld de,SO_LEN
+        add ix,de
+        inc c
+        djnz t4s0
+        ret
+t4s3:   bit 7,l
+        jr z,t4s5               ; (up to 383)
+        jr t4s4
 t4_iq:  ld a,R4_SEG             ; (AF, BC, DE, HL kept by the dispatcher; the interrupts off)
         out (0FCh),a
         ld hl,V9R_AT+6
@@ -1194,11 +1224,75 @@ t4p2:   push bc
 t4p3:   add hl,de
         djnz t4p1
         jp robo_frames_comp
+t4_fr:                          ; (msx/ramx.asm x_xs_loop2's call of sl_in, by r4_ram) a crowd slot: a free one that nobody takes in
+        ld hl,(xs_ptr)          ; this tick is not copied in and out; it ends as the loop would leave it
+        ld a,(hl)
+        or a
+        jp nz,sl_in             ; (somebody's)
+        ld a,(cur_slot)
+        cp XS_S+XS_N2T-1
+        jp z,sl_in              ; (the last one goes the whole way: the working block stays as it leaves it)
+        ld a,(r_state)
+        cp 5
+        jr z,t4f1               ; (x_xs_turn2: nobody comes at the stage's end)
+        ld c,0
+        ld hl,sp_q
+        call t4_q
+        jp nz,sl_in
+        inc c
+        ld hl,sp_q+SPQ_LEN
+        call t4_q
+        jp nz,sl_in
+t4f1:   pop hl                  ; (not back to the loop's middle) en_hid, en_close 0, en_flash a tick on, its passenger's mark 0
+        ld hl,(xs_ptr)
+        ld bc,en_hid-en_on
+        add hl,bc
+        ld (hl),b
+        ld c,en_close-en_hid
+        add hl,bc
+        ld (hl),b
+        ld c,en_flash-en_close
+        add hl,bc
+        ld a,(hl)
+        or a
+        jr z,t4f2
+        dec (hl)
+t4f2:   call xs_psp
+        ld (hl),b
+        jp X4_X3
+t4_q:                           ; C = a queue (0, 1), HL -> its count: Z when nobody comes from it now: it is empty, or its head is refused
+        ld a,(hl)               ; in this tick with no question (j4i_gh's first two tests)
+        or a
+        ret z
+        ld a,(g_tick)
+        ld b,a
+        xor c
+        rrca                    ; CY: the other queue's tick
+        ld a,c
+        inc a
+        ld e,a                  ; E = its bit
+        jr nc,t4q1
+        ld a,(G4_WAS)
+        and e
+        jr nz,t4q2
+t4q1:   ld a,(g_rtk)
+        cp b
+        ret nz                  ; (to be asked)
+        ld a,(g_ref)
+        and e
+        jr nz,t4q2
+        inc a                   ; (NZ)
+        ret
+t4q2:   xor a
+        ret
 t4_e:
         org t4_o+(t4_e-t4_s)
 t4_ime:
-        if (t4_15 != T4_15) | (t4_09 != T4_09)
-        error "msx/v9k/v9rul4.inc: T4_15 or T4_09 is not t4_img's"
+        if (t4_15 != T4_15) | (t4_09 != T4_09) | (t4_so != T4_SO)
+        error "msx/v9k/v9rul4.inc: T4_15, T4_09 or T4_SO is not t4_img's"
+        endif
+        if (en_hid < en_on) | (en_close < en_hid) | (en_flash < en_close) | (en_flash-en_on > 255)
+        error "msx/v9k/v9gate4.asm: t4_fr's fields are not in this order"
         endif
         if (G4_AT+g4_ime-g4_img > T4_AT) | (t4_e > en_prep)
         error "msx/v9k/v9gate4.asm: t4_img meets g4_img or en_prep"
@@ -1297,7 +1391,7 @@ rul_w:  ld e,(hl)
         inc hl
         ret
 
-J4_HOOKS:  equ 24               ; (j4_hook's records)
+J4_HOOKS:  equ 27               ; (j4_hook's records)
 r4_on:                          ; A, BC, DE, HL spent
         ld a,(cpu_r8)           ; (no RAM copy: nothing)
         or a
@@ -1383,6 +1477,9 @@ r4_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table)
         dw X4_X1                ; weapons 2's and 3's marks by slot
         db 0CDh
         dw X4_HS
+        dw X4_X1+3              ; (jy10) a free slot's turn
+        db 0CDh
+        dw t4_fr
         dw X4_X2
         db 0C3h
         dw X4_HE
@@ -1498,6 +1595,18 @@ j4_hook:
         dw mg_tick
         db 021h
         dw X14_x_mg_tick-RS14
+        dw pump                 ; (jy10) the V9958's jobs: none ever starts on map 4 in this edition (ex_job, ED_PH+6, cmd_left, cmd_redo
+        db 0F5h, 0C5h, 0EDh     ; stay 0: tools/v9k/jy10), and no screen shows what its feed draws
+        db 0C9h, 0C5h, 0EDh
+        dw wait_tick
+        db 0CDh
+        dw feed_step
+        db 0, 0, 0
+        dw an_update            ; (the police car's light: the V9958's alone)
+        db 03Ah
+        dw an_row
+        db 0C9h
+        dw an_row
         dw spt_q+6              ; the crowd gate
         db 0CDh
         dw g_hook
