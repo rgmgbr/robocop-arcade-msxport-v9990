@@ -115,7 +115,7 @@ REFS = {
 
 # the includes that are build products (none is in msx/): tables and equates, never scanned as code
 GENERATED = frozenset("""
-T4_M4_GMAP1 T4_M4_GMAP2 T4_M4_GMAP3 T4_m4_clawf T4_m4_lift T4_m4_nop0 T4_m4_nop1 T4_m4_vcov00 T4_m4_vcov01 T4_m4_vcov10 T4_m4_vcov11
+T4_M4_GMAP1 T4_M4_GMAP2 T4_M4_GMAP3 T4_m4_clawf T4_m4_hudq T4_m4_lift T4_m4_nop0 T4_m4_nop1 T4_m4_vcov00 T4_m4_vcov01 T4_m4_vcov10 T4_m4_vcov11
 T4_m4_vfront T4_r4_gt0 T4_r4_gtt jy3hud jy3low v9k4e v9p4
 anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
 ending_tab far24x far30x far31x far33x far34x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat

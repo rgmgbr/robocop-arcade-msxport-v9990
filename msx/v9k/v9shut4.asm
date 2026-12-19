@@ -21,6 +21,7 @@
         include "v9ram.inc"     ; the renderer's RAM and the V9990's ports
         include "v9rjt.inc"     ; page 0's jump table
         include "v9mt.inc"
+        include "far30x.inc"
         include "far31x.inc"
         include "far34x.inc"
         include "v9ovf.inc"
@@ -45,6 +46,10 @@ S4_FC:     equ 3C4Bh            ; and its vo_fc: the next masked cell to try
         org FAR_AT
         jp sh_pic               ; (page 0's m4_w) after each picture out of the play
         jp sh_lcl               ; (FAR35's r4_lcl: msx/cold_far.asm sd_life) a new life's closing
+        jp r4_hudq              ; (page 0's m4_hfx) a changed HUD
+        if $ != r4_hudq37+3
+        error "msx/v9k/v9shut4.asm: r4_hudq off msx/v9k/v9ram4.inc"
+        endif
 
 sh_pic: ld hl,8                 ; the picture's caller in msx/game.asm: [SP+8] (fx_far's return and bank, msx/frame.asm's
         add hl,sp               ; picture's return and slot under it)
@@ -1534,4 +1539,5 @@ s4_zero: ds 48,0
         if (S4_NB & 255) > 255-66
         error "msx/v9k/v9shut4.asm: the row's names cross a page"
         endif
+        include "v9hud4q.asm"   ; the HUD's quick way
 s4_x:                           ; FAR37's end

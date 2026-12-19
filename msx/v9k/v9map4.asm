@@ -58,7 +58,8 @@ r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         jp r4_pats
         jp r4_wpx
         jp r4_wpv
-        if (r4_jt2 != r4_rs35) | ($ != r4_wpv35+3)
+        jp h4_tab
+        if (r4_jt2 != r4_rs35) | ($ != r4_tab35+3)
         error "msx/v9k/v9map4.asm: its jump table off msx/v9k/v9ram4.inc"
         endif
         if X30_V9_SEG != R4_RSEG
@@ -371,9 +372,14 @@ r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off,
         call m4_cp9
         ld a,R4_SEG
         out (0FCh),a
-        ld hl,KEYMAP            ; no cell in a slot, no green copy
+        ld hl,KEYMAP            ; no cell in a slot
         ld de,KEYMAP+1
-        ld bc,GT1-KEYMAP-1
+        ld bc,M4_HR-KEYMAP-1
+        ld (hl),0
+        ldir
+        ld hl,G_RAM             ; no hit flash, no green copy
+        ld de,G_RAM+1
+        ld bc,GT1-G_RAM-1
         ld (hl),0
         ldir
         ld hl,XS_BB

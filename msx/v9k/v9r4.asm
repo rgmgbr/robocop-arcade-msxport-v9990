@@ -38,7 +38,7 @@ m4p1:   push ix
 m4_hudc:
         ld a,FAR34_BANK         ; the HUD, map 2's with the score's and HI's highest digits (msx/v9k/v9text.asm m2_hud), at
         ld hl,FAR_AT+21         ; v9_pic's own place (V9P_HUDC: FAR34's sc_arm changes it for STAGE CLEAR)
-        call fx_far
+        call m4_hfx
         if m4_hudc != X31_mp_skc+10
         error "msx/v9k/v9r4.asm: the HUD's call off v9_pic's place"
         endif
@@ -962,10 +962,10 @@ m4cs2:  add hl,de
         add hl,de
         ld a,(bc)
         ld de,CELLBUF
-        ld b,8
+        ld b,16                 ; (8 bytes at a time: as m4_cut)
 m4cs3:  push bc
         push af
-        ld bc,16
+        ld bc,8
         di
         call M4W1
         ei
@@ -1002,25 +1002,22 @@ m4wx3:  ld a,b
         ld hl,r4_wpx35
         jp m4_f35
 m4_cut: ld hl,CMDB              ; (m4_cu's end) the command; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
-        ld a,i                  ; interrupts' state kept (the closings' and set-ups' callers hold them off). In two halves: the
-        push af                 ; whole run kept a band's interrupt out for up to 0.6 line, and its colours came a line late (once
-        di                      ; in some 1,000 frames)
-        ld a,32
-        out (V9_SEL),a
-        ld bc,11*256+V9_REG
-        otir
-        pop af
+        ld a,32                 ; interrupts' state kept (the closings' and set-ups' callers hold them off). Seven registers at a
+m4cut1: ld d,a                  ; time: a band's colours come a line late when its interrupt waits over 0.36 line (all 21: 0.6, 11:
+        ld a,i                  ; 0.47, once in some 1,000 frames; step jy7's probe, tools/v9k/jy7/j7late.tcl)
         push af
-        jp po,m4cut1
-        ei
-m4cut1: ld a,43
         di
+        ld a,d
         out (V9_SEL),a
-        ld b,10
+        ld bc,7*256+V9_REG
         otir
         pop af
-        ret po
+        jp po,m4cut2
         ei
+m4cut2: ld a,d
+        add a,7
+        cp 32+21
+        jr nz,m4cut1
         ret
 m4_objg:
         ld a,1
@@ -1040,7 +1037,66 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         ld a,FAR37_BANK
         jp fx_far
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
+m4_hfx:                         ; (m4_hudc) A = FAR34's bank, HL = its HUD's entry. The plain HUD (not STAGE CLEAR's) goes a shorter way
+        push hl                 ; (msx/v9k/v9hud4q.asm): no input changed since the last picture: its part of the table and the
+        ld a,l                  ; lines' counts copied; a change: r4_hudq first
+        cp 0+(FAR_AT+21)&255
+        jr nz,m4hf3
+        ld a,(hud_ok)
+        or a
+        jr z,m4hf3
+        ld a,(m4_hok)
+        or a
+        jr z,m4hf2
+        ld hl,v9hsig            ; hud_build's inputs against its last build's
+        ld de,HSIG
+        ld b,V9HSIG_N
+m4hf1:  ld c,(hl)
+        inc hl
+        ld a,(hl)
+        inc hl
+        push hl
+        ld h,a
+        ld l,c
+        ld a,(de)
+        cp (hl)
+        pop hl
+        jr nz,m4hf2
+        inc e
+        djnz m4hf1
+m4hf4:  pop hl
+        ld a,(hud_n)
+        ld (nsat),a
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        ld hl,HSAT
+        ld de,SATBUF
+        ldir                    ; (POWER is always there: never 0)
+        ld hl,HLINE
+        ld de,LINECNT
+        ld bc,212
+        ldir
+        ret
+m4hf2:  ld hl,r4_hudq37
+        ld a,FAR37_BANK
+        call fx_far
+        jr nc,m4hf4
+m4hf3:  ld hl,m4_hok            ; FAR34's way: HSAT is no base for it with the digit blocks in it (built again)
+        ld a,(hl)
+        ld (hl),0
+        or a
+        jr z,m4hf5
+        xor a
+        ld (hud_ok),a
+m4hf5:  pop hl
+        ld a,FAR34_BANK
+        jp fx_far
 m4j_x:
+        if (HSIG & 255) > 255-V9HSIG_N
+        error "msx/v9k/v9r4.asm: m4_hfx reads HSIG in one page"
+        endif
         if $ > M4_R6B
         error "msx/v9k/v9r4.asm: piece 10 reaches jy6's room"
         endif
@@ -1120,7 +1176,99 @@ m4wd1:  pop af
         endif
 m4m_e:  org m4m_o+(m4m_e-m4m_s)
 
-; --- 12. the hooks' table
+; --- 12. the quick HUD's loops (msx/v9k/v9hud4q.asm), past the last key
+        dw M4_HR, m4hq_e-m4hq_s
+m4hq_o:  org M4_HR
+m4hq_s:
+m4_hcm: ld a,(ix+0)             ; B = the blocks left, C = this block's number, DE -> its HUDL entry, IX -> its place in HUDG: the next
+        add a,HUDG&255          ; block whose characters have changed, HUDL written: NZ, C = its number + 1 (B, DE, IX: go on
+        ld l,a                  ; with B - 1). Z: none left
+        ld a,HUDG/256
+        adc a,0
+        ld h,a
+        push bc
+        ld bc,2                 ; B = the differences, C = the rows
+m4hc1:  ld a,(de)
+        xor (hl)
+        or b
+        ld b,a
+        ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        ld a,(de)
+        xor (hl)
+        or b
+        ld b,a
+        ld a,(hl)
+        ld (de),a
+        inc hl
+        inc de
+        ld a,l
+        add a,30
+        ld l,a
+        jr nc,m4hc2
+        inc h
+m4hc2:  dec c
+        jr nz,m4hc1
+        ld a,b
+        pop bc
+        inc ix
+        inc c
+        or a
+        ret nz
+        djnz m4_hcm
+        ret
+m4_hqi: ldi                     ; HL = 8 rows of 4 bytes, DE = a quarter of CELLBUF (its place) (BC spent)
+        ldi
+        ldi
+        ldi
+        ld a,e
+        add a,4
+        ld e,a
+        and 038h
+        jr nz,m4_hqi
+        ret
+m4_hup: ld hl,CELLBUF           ; 16 rows of 8 bytes at 3:DE, 128 apart (FAR30's cell_vram)
+        ld b,16
+m4hu1:  push bc
+        ld a,3
+        call X31_wadr
+        ld bc,8*256+V9_VRAM
+        otir
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,m4hu2
+        inc d
+m4hu2:  pop bc
+        djnz m4hu1
+        ret
+m4_hpt: ld hl,HSAT+1            ; C = the first slot of a block's shown pair: its entries there (bit 0 the part)
+        ld b,2*V9_NBLK          ; (HSAT's room)
+m4hp1:  ld a,(hl)
+        xor c
+        cp 4
+        jr nc,m4hp2
+        and 1
+        or c
+        ld (hl),a
+m4hp2:  inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz m4hp1
+        ret
+m4hq_x:
+        if (m4_hcm != M4_HCM) | (m4_hqi != M4_HQI) | (m4_hup != M4_HUP) | (m4_hpt != M4_HPT) | (m4hq_x != M4_HRE)
+        error "msx/v9k/v9r4.asm: the quick HUD's loops off msx/v9k/v9ram4.inc"
+        endif
+        if (M4_HRE > G_RAM) | (KEYMAP+P4_NKEY > M4_HR) | (V9_HUD_SLOT0 & 3)
+        error "msx/v9k/v9r4.asm: the quick HUD's loops meet the keys or the hit flash's bytes, or the HUD's slots are not in fours"
+        endif
+m4hq_e:  org m4hq_o+(m4hq_e-m4hq_s)
+
+; --- 13. the hooks' table
         dw H4_TAB, m4o_e-m4o_s
 m4o_o:  org H4_TAB
 m4o_s:

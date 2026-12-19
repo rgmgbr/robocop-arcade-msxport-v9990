@@ -3,14 +3,15 @@
 
     j4chk.py RUN ROM [--hooks] [--bad OUT.png] [--pics A-B]
         RUN: the run's folder (j4.bin, j4.jyb); ROM: the ROM's prefix (its labels); --hooks: the ROM draws the machines too
-        (step jy6's); --bad: a sheet of the frames that differ (the machine, the model, the difference)
+        (step jy6's: their places and order by tools/v9k/jy6/jy6chk.py's rules); --bad: a sheet of the frames that differ (the
+        machine, the model, the difference)
 
 For every picture: the list of objects that the rules' bytes ask for (build/archive/jy5/iface.md's blocks by jy3's numbers,
 format.md), front to back, written here anew, not taken from what the engine drew; its pieces, as the model makes them, against
 the sprite table: each entry's place, cell and bank, in order, none missing, none too many. LINECNT is the table's count.
 For the frames: every pixel of the V9990's picture (tools/v9k/jy4/fastp1.py) against the model's (tools/v9k/jy3/v9pic4.py) of that
 list, its camera and the HUD's characters made from the rules' bytes; the same with the memory at the frame's last line (a
-tear)."""
+tear). And the HUD's own sprites in every frame, the arena's too (its picture is step jy7's: tools/v9k/jy7/j7cmp.py)."""
 import collections
 import re
 import struct
@@ -51,6 +52,8 @@ class Pic:
             if base <= a < base + size:
                 return self.d[at + a - base:at + a - base + n]
         raise KeyError(hex(a))
+
+    ram = m                                                     # (jy6chk.py's name)
 
     def e(self, a, n=1):
         for base, size, at in ((0x3100, 512, 0x4280), (0x3400, 512, 0x4480), (0x3900, 256, 0x4680), (0x3D00, 256, 0x4780)):
@@ -120,6 +123,12 @@ class Check:
         self.en = {k: self.L[f"en_{k}"] - self.L["en_on"] for k in ("type", "x", "y", "frame", "face", "hid", "pal", "flash", "f1e", "land")}
         self.tk = (0, 0)                                        # the taker's flash: the tick it ends at, on
         self.err, self.first = collections.Counter(), {}
+        self.c6 = None
+        if hooks:
+            sys.path.insert(0, str(K / "tools/v9k/jy6"))
+            import jy6chk
+            self.c6 = jy6chk.Check(None, rom)
+            self.c6.start()
 
     def bad(self, what, p, more=""):
         self.err[what] += 1
@@ -160,6 +169,7 @@ class Check:
         here = p.b(L["h_rec"]) == 0xFF
         if here and p.b(hos) and p.b(hos + E["type"]) == 4 and p.b(hos + E["land"]):
             out.append([o["M4_HELP"], p.w(hos + E["x"]), p.w(hos + E["y"]), 0])
+        n0 = len(out)
         # his shots
         kinds = p.m(L["shot_kind3"], 32)
         for i in range(L["NSHOTS"]):
@@ -168,6 +178,7 @@ class Check:
             if c == 0xFF or kinds[c & 31] >= 5 or 48 <= c < 64:
                 continue
             out.append([e["V9_W1_BASE"] + c - 16 if 16 <= c < 32 else e["V9_SH_BASE"] + kinds[c & 31], p.w(a + 2), p.w(a + 5), 0])
+        n1 = len(out)
         # the enemies' bullets: the bullet or its spark, then its muzzle flash
         gren = []
         for i in range(20):
@@ -201,7 +212,9 @@ class Check:
                 q = p.m(L["shot_vel3"] + 4 * p.b(L["sk_c"]), 4)
                 x, y = x + s8(q[1]), y + s8(q[3])
             out.append([e["V9_EB_BASE"] + 8, x, y, 0])
+        rank = [0] * n0 + [3] * (n1 - n0) + [5] * (len(out) - n1)
         out += self.robocop(p)
+        rank += [6] * (len(out) - len(rank)) + [8] * len(gren)
         out += gren
         # the crowd
         sl = L["SL_LEN"]
@@ -212,7 +225,7 @@ class Check:
             out += [self.enemy(p, a) for a in live if p.b(a + E["type"]) == t]
         for a in live:
             t = p.b(a + E["type"])
-            if t not in (3, 5, 6) and (self.hooks or t != 0x12):
+            if t not in (3, 5, 6, 0x12):
                 out.append(self.enemy(p, a))
         a = L["sl_blk"]
         if p.b(a) and p.b(a + E["type"]) == 3:
@@ -224,11 +237,38 @@ class Check:
                 self.tk = (0, 0)
             out.append(self.enemy(p, a, on))
         # the police car
+        rank += [10] * (len(out) - len(rank))
         cx = p.w(L["cam_x"]) + 256
         if cx < 336:
             out.append([e["V9_CAR_BASE"] + (p.b(L["an_phase"]) & 3), 295, 735, 0])
+        rank += [13] * (len(out) - len(rank))
         out += self.solids(p)
-        return [q for q in out if q]
+        rank += [14] * (len(out) - len(rank))
+        lst = [(r, q) for r, q in zip(rank, out) if q]
+        return self.machines(p, lst) if self.c6 else [q for _, q in lst]
+
+    def machines(self, p, lst):
+        """The list (rank, object) with the machines at their places in it, and the gantries' covering cells behind the presses (jy6chk.py)."""
+        c = self.c6
+        rank = {"slab": 1, "press": 2, "w3": 4, "bullet": 5, "lift": 7, "roller": 9, "magnet": 12}
+        lst = sorted(lst + [(rank[k], [n, x, y, 0]) for k, n, x, y in c.machines(p)], key=lambda q: q[0])
+        cx, cy, at = p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]) + 36, sum(r <= 2 for r, _ in lst)
+        cov = []
+        for k in (0, 1):
+            if p.b(self.L["PRS"] + 11 * k) == 5:
+                continue
+            t, hit = c.gcov[k], set()
+            for _, (n, x, y, _) in lst[at:]:
+                for px, py, _, _ in self.pieces(n, x - cx, y - cy, p.n & 1):
+                    hit |= {j for j in range(0, len(t), 3) if abs(t[j] - cx - px) < 16 and abs(t[j + 1] - cy - py) < 16}
+            cov += [[t[j + 2], t[j], t[j + 1], 0] for j in sorted(hit)]
+        return [q for _, q in lst[:at]] + cov + [q for _, q in lst[at:]]
+
+    def arena(self, p):
+        """Whether the picture is the arena's (M4_AR, msx/v9k/v9ram4.inc, as it leaves it: the next one's at its start): the model's
+        last HUD stretch then too."""
+        self.d.arena = bool((self.next.get(p.n) or p).b(0x1B8A))
+        return self.d.arena
 
     def robocop(self, p):
         L, o = self.L, self.o
@@ -372,6 +412,7 @@ class Check:
     def run(self, span=None):
         self.L9 = {k: v for k, v in labels_inc(K / "build/rom/far31x.inc").items()}
         pics = pictures(self.dir / "j4.bin")
+        self.next = {a.n: b for a, b in zip(pics, pics[1:])}
         self.prepare(pics)
         self.tkp = -1
         self.done, self.lines, self.letters = {}, [], {}
@@ -382,10 +423,11 @@ class Check:
             objs = self.objects(p)
             self.tkp = p.n
             blink = p.n & 1
+            self.arena(p)
             sat = p.e(0x3400, 500)
             self.nhud = self.hud_n(p, cam)
             real, exp, cnt, first = self.table(p, objs, cam, blink)
-            left = self.match(p, objs, real, exp[:125 - first])
+            left = set() if self.c6 and self.arena(p) else self.match(p, objs, real, exp[:125 - first])
             self.done[p.n] = (p, cam, objs, blink, left)
             self.lines.append((p.n, cam, int(cnt.max()), cnt, len(real) + first))
             del sat
@@ -413,24 +455,56 @@ class Check:
                 while j < len(exp) and exp[j][6] == k:
                     j += 1
                 continue
+            if self.c6 and sorted(g[:2] for g in real) == sorted(w[:2] for w in exp):      # (a fireball between two bullets: they stand by
+                break                                           # eb_tab's order, the list here has the fireballs last)
             self.bad("the table", p, f"entry {i} {real[i] if i < len(real) else None} for {exp[j]} of {objs[k]}")
             return out
-        if i < len(real):
+        if j == len(exp) and i < len(real):
             self.bad("the table has more", p, f"{len(real) - i}: {real[i:i + 4]}")
         return out
 
+    @staticmethod
+    def layer(fr, k):
+        """The first k sprites of a frame's table alone: bank x 16 + pen, the front one first, 0 none."""
+        out, v = np.zeros((256 + 16, 256 + 16), np.int64), fr["v0"]
+        for y, n, x, a in v[0x3FE00:0x3FE00 + 4 * k].reshape(k, 4).astype(int)[::-1]:
+            b = v[0x30000 + 128 * (n & 0xF0) + 8 * (n & 15) + np.arange(16)[:, None] * 128 + np.arange(8)[None]]
+            q = np.stack([b >> 4, b & 15], -1).reshape(16, 16).astype(np.int64)
+            at = out[y + 1 & 255:(y + 1 & 255) + 16, x:x + 16]
+            at[:] = np.where((q > 0) & (a & 0x13 == 0), q + (a >> 2 & 0x30), at)
+        return out[:212, :256]
+
+    @staticmethod
+    def glyphs(hud):
+        out = np.zeros((256 + 16, 256 + 16), np.int64)
+        for x, y, q in hud[::-1]:
+            at = out[y:y + 16, x:x + 16]
+            at[:] = np.where(q > 0, q, at)
+        return out[:212, :256]
+
     def frames(self):
         path = self.dir / "j4.jyb"
+        self.nhudf, self.hudbad = 0, []
         res, last, kept = [], None, (None, None)
         for fr in frames(path):
             n = fr["n"]
             if n not in self.done:
                 continue
             p, cam, objs, blink, left = self.done[n]
+            self.arena(p)
             a, cnt = fastp1.draw(fr["v0"], fr["segs"])
             b = a if fr["v1"] is fr["v0"] else fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": [q for i, q in enumerate(objs) if i not in left], "blink": blink, "text": self.text(p)}
+            if self.c6:
+                st["nop"] = [k for k in (0, 1) if p.b(self.L["PRS"] + 11 * k) == 5]
             self.lives = p.b(self.L["lives"])
+            hud = self.d.hud(st)
+            self.nhudf += 1
+            q = int((self.layer(fr, len(hud)) != self.glyphs(hud)).sum())
+            if q and fr["segs"][0][1][8] & 0x80:
+                self.hudbad.append((n, q))
+            if self.c6 and self.arena(p):
+                continue
             if kept[0] != n:                                    # (j4run.tcl's ::j4_rows: frames in a row of the same picture)
                 kept = (n, self.d.draw(st, limit=16))
             m = kept[1]
@@ -487,20 +561,22 @@ def main(argv):
         span = int(a), int(b)
     c.run(span)
     over = [(n, cam, m) for n, cam, m, cnt, k in c.lines if m > 16]
-    print(f"{len(c.done)} pictures; entries at most {max(k for *_, k in c.lines)}; a line over 16 in {len(over)}: the most {max(m for _, _, m, _, _ in c.lines)}, {over[:5]}")
+    print(f"{len(c.done)} pictures; entries at most {max(k for *_, k in c.lines)}; a line over 16 in {len(over)}: the most "
+          f"{max(m for _, _, m, _, _ in c.lines)}, {over[:5]}")
     for k, v in c.err.items():
         print(f"  WRONG: {k}: {v}; first {c.first[k][:4]}"[:1200])
     r = c.frames()
     bad = [(q[0], q[1]) for q in r if q[1]]
     tear = [(q[0], q[2]) for q in r if q[2]]
-    print(f"{len(r)} frames, {len(r) - len(bad)} equal in every pixel; differ: {bad[:30]}; torn: {tear[:20]}")
+    print(f"{len(r)} frames, {len(r) - len(bad)} equal in every pixel; differ: {bad[:30]}; torn: {tear[:20]}; "
+          f"the HUD's sprites in {c.nhudf} frames, {len(c.hudbad)} wrong: {c.hudbad[:20]}")
     if "--bad" in argv and bad:
         ims, names = [], []
         for n, k, t, d, a, want, m, fr, cam in [q for q in r if q[1]][:12]:
             ims += [a, want, np.where(d[..., None], np.array([31, 0, 31]), a // 3)]
             names += [f"{n} cam {cam} {k} px", "the model", "where"]
         fastp1.sheet(ims, names, 3, argv[argv.index("--bad") + 1])
-    return 1 if c.err or bad or tear else 0
+    return 1 if c.err or bad or tear or c.hudbad else 0
 
 
 if __name__ == "__main__":
