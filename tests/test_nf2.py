@@ -99,8 +99,8 @@ def entries(text):
 
 
 class Entries(unittest.TestCase):
-    KNOWN = {("r4t_con", "r4_none"), ("r4t_cof", "r4_none"), ("r4t_lcl", "r4_lcl")}      # the arrest's, round 4's alone; the rules' page out
-    #                                                                                      and back, which map 3 has none of yet
+    KNOWN = {("r4t_con", "r4_none"), ("r4t_cof", "r4_none"), ("r4t_lcl", "r5t_lcl")}     # the arrest's, round 4's alone; the rules' page out
+    #                                                                                      and back, each round's own
 
     def wrong(self, a, b):
         return [(x, y) for x, y in zip(a, b) if x != y and (x, y) not in self.KNOWN] + ([("length", len(a), len(b))] if len(a) != len(b) else [])

@@ -12,14 +12,19 @@
 ; - j5i_xs: the crowd slots' loop, 8 to 25 in three runs (msx/ram.inc XS_B2, XS_BB, XS_B5).
 ; - ex5_step: the explosions' table's tick.
 ; - g5_gate: the crowd's gate.
-; - r5_rul: the rules' page, as msx/v9k/v9gate4.asm r4_rul makes round 4's. None yet: the ticks run from the ROM.
+; - r5_rul: the rules' page (msx/v9k/v9rul5.inc), as msx/v9k/v9gate4.asm r4_rul makes round 4's; t5_img, a tick's way there and back.
 
         include "main_labels.inc"
         include "v9k.inc"
         include "v9ram.inc"     ; the renderer's RAM (LINECNT, the gate's bytes)
         include "v9ram4.inc"    ; maps 4's and 3's memory
         include "v9ram5.inc"
+        include "v9rul4.inc"    ; (nf4) R4_RUL, T4_OP
+        include "v9rul5.inc"    ; the rules' page: what a tick calls by a label less RS5_nn runs there
         include "far2x.inc"     ; FAR2's own labels: the camera's
+        include "far10x.inc"    ; (nf4) FAR10's: RoboCop on the ground, in the air, hit; FAR17's: the slabs, the clamps; FAR18's: a grenade's hits
+        include "far17x.inc"
+        include "far18x.inc"
 
 SB_N:      equ 5                ; msx/far17.asm's: the slabs' blocks 0-2, the clamps' 3 and 4
 SB_NS:     equ 3
@@ -50,6 +55,10 @@ r5_on:  ld a,(cpu_r8)           ; map 3's places in, the code they call first
         ldir
         ld de,J6_AT
         ld bc,j6_end-j6_img
+        ldir
+        ld hl,t5_img            ; (nf4)
+        ld de,T5_AT
+        ld bc,t5_ime-t5_img
         ldir
         ld hl,j5_hook+5
 r5o1:                           ; HL -> the first place's three bytes to put: its own or, 3 on, map 3's
@@ -1144,17 +1153,83 @@ g5_hub: db 2, 208+0,5, 208+8,0FBh
 g5_bod: db 2, 208-8,4, 208+1,0FCh
 g5_dy:  db 2, 208-8,2, 208+1,0FEh
 
-r5_rul: ret                     ; (FAR41's r4_set)
+r5_grh:                         ; (msx/thrower.asm grt_h, by r5_tab; in the rules' page, FAR18 at A000h) IX -> a grenade's bullet, in flight or
+        ld a,(ix+0)             ; rolling: NZ, it ends. No belt on map 3 (no cell 8Ch); the tick it lands, its roll of 17 ticks from the x before
+        cp GR_ROLL+18           ; its move (msx/gren4.asm grd_go, by the copy that map 3 keeps: J5_GX); his punch's spark and sound as on map 4
+        jp nz,X18_gr4_h-RS5_18
+        dec (ix+0)
+        ld a,(J5_GX)
+        ld (ix+2),a
+        ld a,(ix+9)             ; (2 or -2)
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld hl,(J5_GX+1)
+        add hl,de
+        ld (ix+3),l
+        ld (ix+4),h
+        jp X18_gr4_h-RS5_18
+
+r5_rul: call r5_rup             ; (nf4; FAR41's r4_set, at the set's load, the interrupts on or off) the page, then in its copy alone, so that
+        ld hl,r5_ptc            ; the closed rounds keep the bytes that they run (tests/test_jy5.py):
+        ld de,X10_pga_fx-RS5_10+4000h
+        ld bc,3
+        ld a,i
+        push af
+        di
+        ld a,R4_RUL
+        call M4W1
+        pop af
+        ret po
+        ei
+        ret
+r5_ptc: db 0, 0, 0              ; (nf6) a side probe on a solid in the air puts his x back, its whole part alone, as the arcade's: his fraction
+                                ; goes on (MAME n5kr: half a pixel after the fall beside the last flight, his next knock-back from it)
+r5_rup: include "v9rulp.inc"
+
+; --- (nf4) the rules' page (msx/v9k/v9rul5.inc): page 0 on segment R4_RUL in round 5's ticks, as msx/v9k/v9gate4.asm t4_img has it in
+; round 4's. The V9990's interrupt needs the picture's page 0: it goes by t4_iq meanwhile
+t5_img:
+t5_o:   org T5_AT
+t5_s:
+t4_15:  di
+        ld a,R4_RUL
+        out (0FCh),a
+        ld hl,t4_iq
+        ld (T4_OP),hl
+        ei
+        ret
+t4_09:  di
+        ld a,R4_SEG
+        out (0FCh),a
+        ld hl,V9R_AT+6
+        ld (T4_OP),hl
+        ei
+        ret
+        include "v9rult.inc"    ; t4_iq, t4_t0, t4_ti, t4_to, t4_cp, t4_w, t4_pi
+t5_e:
+        org t5_o+(t5_e-t5_s)
+t5_ime:
+        if (t4_15 != T5_15) | (t4_09 != T5_09)
+        error "msx/v9k/v9rul5.inc: T5_15 or T5_09 is not t5_img's"
+        endif
+        if t5_e > en_prep
+        error "msx/v9k/v9gate5.asm: t5_img past the sprite budget's room"
+        endif
+        if (G_V9 < 3FC0h) | (XS_BB+XS_N2B*SL_LEN > 100h)
+        error "msx/v9k/v9gate5.asm: t4_t0 misses the gate's bytes or the crowd's second run"
+        endif
 
 ; --- map 3's code in page 1's RAM copy (the turbo R's: msx/turbor.asm code_to_ram), in robo_sprites' room, where map 4's j4_img
 ; stands in round 4 (the two are never in together): rs_s8 .. en_emit, never run in this edition
 J5_AT:     equ rs_s8
 j5_img:                         ; (position-independent but for its calls of fixed code)
 j5i_sp: ld a,FAR43_BANK         ; (g_spw's jump) the spawner; then the slabs' and the clamps' ticks, before the crowd's: the arcade's
-        ld hl,r5_spw            ; are made where few are alive, so that their objects are among the first (MAME n5n 2498: the
+        ld hl,r5_spw-RS5_43     ; are made where few are alive, so that their objects are among the first (MAME n5n 2498: the
         call fx_far             ; clamp takes the shot, not the runner in front of it)
         ld a,FAR17_BANK
-        ld hl,sb_rul17
+        ld hl,X17_x_sb_tick-RS5_17
         jp fx_far
 j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push, then his shots: both before the objects' ticks, as his task before task_19
         or a
@@ -1165,7 +1240,7 @@ j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push, then his shots: both
         ld hl,w3_4
         jp fx_far
 j5i_lf: ld a,FAR43_BANK         ; (tk_lf) the explosions a tick on, before the tick's makers; then the lifts
-        ld hl,ex5_step
+        ld hl,ex5_step-RS5_43
         call fx_far
         jp lift_w
 j5i_xs: ld hl,XS_B2             ; (eux4j) the crowd slots 8-25, each in its turn: the arcade's objects after the first two. A free one
@@ -1280,7 +1355,7 @@ j5i_gr: ld a,(ix+0)             ; (ebu_mv) a grenade $1E: its gravity before its
         dec a
         jr nz,j5g1
         ld (ix+10),48
-j5g1:   ld a,(ix+2)             ; (its x before the move, for the tick it lands: msx/gren4.asm x_gr_hit5)
+j5g1:   ld a,(ix+2)             ; (its x before the move, for the tick it lands: r5_grh)
         ld l,(ix+3)
         ld h,(ix+4)
         ld (J5_GX),a
@@ -1336,6 +1411,15 @@ j5i_lo: ld a,(t_run)            ; (rl_i) A not 0, no loss: the clock stands, or 
         ret nz
         ld a,(r_invul)
         ret
+j5i_kh: ld a,(r_state)          ; (robo_hit, every tick) from his state 2 on the byte of his ground ($FFB255) is the state's own: 9, the
+        cp 2                    ; knock's speed ($17F06), the struggle's ticks, 0 a new life's. Kept, a stair's cell he jumped from ($89:
+        jr c,j5kh1              ; no fall there, $188BA) held him in the air after a knock, for good (nf4's clear course, tick 1021)
+        ld a,9
+        ld (r_gnd),a
+j5kh1:  ld a,(CL_G)             ; held by the clamps he is not knocked: the knock waits for his release ($18184: the grip first)
+        or a
+        ret nz
+        jp kb_hit
 j5i_gs: push af                 ; (gr_spawn) the thrower goes on as if it had left his hand (C), without a sound
         ld a,(t_run)
         or a
@@ -1451,7 +1535,7 @@ j5i_cp: ld e,a                  ; (j5i_pk) A = the clamps' push of the last tick
 ; FAR2's way (msx/vscroll_far.asm cl_grid in the decision, cx_block and cy_block at a step alone) is a tick early at the grid's
 ; edges (the view rests 2 px short: MAME n5u 2061) and begins a climb two ticks early where the block above is empty (n5u 2834)
 j5i_ca: push ix                 ; (cva_j: FAR2 at A000h)
-        call X2_cl_ent          ; IX -> the map's blocks
+        call X2_cl_ent-RS5_2    ; IX -> the map's blocks (nf4: the rules' page)
         xor a
         ld (cam_lk),a
         ld a,(cam_step)
@@ -1459,7 +1543,7 @@ j5i_ca: push ix                 ; (cva_j: FAR2 at A000h)
         jp m,J5_C2              ; (to the left: that alone)
         call J5_CX
         inc c
-        call X2_cb_rows
+        call X2_cb_rows-RS5_2
         jr nz,j5c2
         ld a,(cam_x)
         neg
@@ -1474,7 +1558,7 @@ j5c2:   ld a,(cam_step)
         inc a
 j5c3:   dec a                   ; (none: as 1 px)
         call J5_CX
-        call X2_cb_rows
+        call X2_cb_rows-RS5_2
         jr nz,j5c4
         ld a,(cam_x)
         and 15
@@ -1510,8 +1594,8 @@ j5c7:   dec a
         ld (cam_ystep),a
         ld hl,cam_lk
         set 3,(hl)
-j5c8:   call camv_app           ; the step
-        call X2_cl_grid
+j5c8:   call X2_x_camv_apply-RS5_2      ; the step
+        call X2_cl_grid-RS5_2
         ld hl,cam_lk
         or (hl)
         ld hl,cam_blk
@@ -1536,17 +1620,17 @@ j5i_c1: ld e,a                  ; HL + A
 j5i_cc: ld hl,(cam_x)           ; B = a block row: Z where the view's columns have an empty block
         ld c,h
         push hl
-        call X2_cb_used
+        call X2_cb_used-RS5_2
         pop hl
         ret z
         ld de,255
         add hl,de
         ld c,h
-        jp X2_cb_used
+        jp X2_cb_used-RS5_2
 j5i_cd: push ix                 ; (cvd_j) the decision, with those locks (and whoever else sets one: msx/crane.asm)
         ld a,(cam_blk)
         ld (cam_lk),a
-        call X2_cxd_lk
+        call X2_cxd_lk-RS5_2
         pop ix
         ret
 j5i_ow: ld a,(en_vy+1)          ; (ow_v) HL = the new x, DE its step: rising beside a wall the arcade writes the whole part alone ($76AE):
@@ -1611,6 +1695,7 @@ J5_SG:     equ J6_AT+j5i_sg-j6_img
 J5_FG:     equ J6_AT+j5i_fg-j6_img
 J5_LO:     equ J6_AT+j5i_lo-j6_img
 J5_GS:     equ J6_AT+j5i_gs-j6_img
+J5_KH:     equ J6_AT+j5i_kh-j6_img
 J5_WS:     equ J6_AT+j5i_ws-j6_img
 J5_OW:     equ J6_AT+j5i_ow-j6_img
 J5_CP:     equ J6_AT+j5i_cp-j6_img
@@ -1638,8 +1723,8 @@ J5_HS:     equ J5_AT+j5i_hs-j5_img
         if J5_AT+j5_end-j5_img > en_emit
         error "msx/v9k/v9gate5.asm: j5_img past robo_sprites' room"
         endif
-        if J6_AT+j6_end-j6_img > en_prep
-        error "msx/v9k/v9gate5.asm: j6_img past the sprite budget's room"
+        if J6_AT+j6_end-j6_img > T5_AT
+        error "msx/v9k/v9gate5.asm: j6_img meets t5_img"
         endif
 
 r5_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table): map 4's (msx/ram2.asm x4_exs), its table's place
@@ -1653,7 +1738,7 @@ r5_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table): map
         dw EX5
         dw X4_S5                ; the grenade's hits
         db 0CDh
-        dw gr_hit5
+        dw r5_grh-RS5_43
         dw X5_TW                ; the thrower's walk
         db 0CDh
         dw J5_TW
@@ -1759,6 +1844,14 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw ED_PH
         db 0CDh
         dw J5_FG
+        dw eht_6                ; (nf5) whoever touches him as he dies dies too (msx/enemies.asm eh_touch: no test of his state 6)
+        db 0FEh, 006h, 0C8h
+        db 0FEh, 006h, 000h
+        dw robo_hit             ;   the grip comes before a knock ($18184)
+        db 021h
+        dw kb_hit
+        db 021h
+        dw J5_KH
         dw rl_i                 ;   no loss of his,
         db 03Ah
         dw r_invul
@@ -1784,6 +1877,36 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw en_vy+1
         db 0CDh
         dw J5_OW
+        dw tk_go                ; (nf4) a tick in the rules' page: its first call, and the picture's first
+        db 0CDh
+        dw hud_clock
+        db 0CDh
+        dw t4_t0
+        dw picture
+        db 0CDh
+        dw robo_frames_comp
+        db 0CDh
+        dw t4_pi
+        dw pga_j                ;   RoboCop's ground there, in the air, hit
+        db 0C3h
+        dw pg_aim
+        db 0C3h
+        dw X10_pg_aim_x-RS5_10
+        dw pgg_j
+        db 0C3h
+        dw pg_ground
+        db 0C3h
+        dw X10_pg_ground_x-RS5_10
+        dw pgx_j
+        db 0C3h
+        dw pg_air
+        db 0C3h
+        dw X10_pg_air_x-RS5_10
+        dw robo_hit
+        db 021h
+        dw kb_hit
+        db 021h
+        dw X10_x_kb_hit-RS5_10
 j5_hke:
         if (j5_hke-j5_hook) & 7
         error "msx/v9k/v9gate5.asm: j5_hook's records are 8 bytes"

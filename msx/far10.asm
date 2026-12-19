@@ -2397,4 +2397,5 @@ o4s:   ld hl,en_ph
 o4n:   ld hl,en_ph
         res 6,(hl)
         jp o8_my
+x4_e12:                         ; (nf4) the slab's end (msx/v9k/v9rul5.inc)
         endif

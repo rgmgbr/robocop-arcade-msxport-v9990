@@ -1886,6 +1886,29 @@ x_o13:
         ld a,(en_dead)
         or a
         jp nz,o13_dead
+        if V9K                  ; (nf5) his death in their grip ($9412, player_hit_check $18184: the grip's bit is on still): the new life
+        ld a,(CL_G)             ; begins between them again, his state 3 at once, the pair 16 px on either side of him, $0E twice, and the
+        or a                    ; window opens on that; in its first tick they break (o13nl below), 600 points each, and he goes on from his
+        jr z,o13n               ; state 0 (MAME n5d4 917-921)
+        ld a,(ST3_E)
+        ld hl,r_state
+        or (hl)
+        ld hl,r_f236
+        bit 6,(hl)
+        jr nz,o13n
+        or a
+        jr nz,o13n
+        ld (ST3_W),a
+        ld a,3
+        ld (r_state),a
+        dec a
+        ld (CL_G),a
+        ld a,252                ; (s3_frame's, no window won: the picture's)
+        ld (r_comp),a
+        ld a,01Ch
+        ld (r_body),a
+o13n:
+        endif
         ld hl,en_ph
         bit 0,(hl)
         jr nz,o13a
@@ -1893,6 +1916,9 @@ x_o13:
         xor a
         ld (en_svf),a
         ld (en_burst),a
+        if V9K
+        ld (en_anim),a          ; (nf5: the sound's count; en_burst its class, +$27: 0 while they stand open, MAME n5kl 1235-1258: his
+        endif                   ; shots fly through them, n5kl 1235-1245, his fist too, and they never touch him)
         inc a
         ld (en_frame),a
         ld a,24
@@ -1947,6 +1973,10 @@ o13b:
         jr nz,o13c
         ld a,2
         ld (en_frame),a
+        if V9K
+        ld a,8                  ; (nf5; $1D9C8) from here on his shots and his fist meet them
+        ld (en_burst),a
+        endif
         ld hl,en_ph
         set 1,(hl)
 o13c:
@@ -1963,7 +1993,11 @@ o13c:
         ld hl,-00094h
 o13v:
         ld (en_vx),hl
+        if V9K
+        ld hl,en_anim
+        else
         ld hl,en_burst
+        endif
         ld a,(hl)
         dec (hl)
         or a
@@ -2072,6 +2106,7 @@ o13g:
         ld a,00Eh
         call sfx
 o13f:
+        if V9K == 0             ; (nf5: o13n and o13nl are the arcade's way)
         ld a,(CL_G)             ; (I: $9412's new life sets bit 5 too: his state 0 again with the grip on and no
         or a                    ; grip asked)
         jr z,o13f1
@@ -2083,13 +2118,18 @@ o13f:
         jr nz,o13f1
         ld a,1
         ld (ST3_E),a
+        endif
 o13f1:
         ld a,(ST3_E)            ; obj_13 $48C0: bit 5 (his escape): both take 64 and die, v2 clears it; no partner:
         or a                    ; the grip off
         jr nz,o13_free
         ld a,(en_var)           ; v1 closed with v2 closed: the grip (bit 1), his state 3 (as map 4's cl_catch; I: on
         cp 1                    ; the ground or in the air)
+        if V9K
+        jr nz,o13nl
+        else
         ret nz
+        endif
         ld a,(en_ph)
         bit 2,a
         ret z
@@ -2115,6 +2155,18 @@ o13f1:
         ld hl,r_f236
         set 6,(hl)
         ret
+        if V9K
+o13nl:  ld a,(CL_G)             ; (nf5) v2, the second of the two: both stand at his sides in the new life's grip: bit 5, his state 0 asked
+        cp 2                    ; ($9412, the grace's ticks), for the next tick
+        ret nz
+        dec a
+        ld (ST3_E),a
+        dec a
+        ld (r_next),a
+        ld hl,r_f236
+        set 6,(hl)
+        ret
+        endif
 o13_free:                       ; (CR1) through fx_keep: at its death en_damage's score_add and hop map the type bank
         ld a,64                 ; (FAR6) at A000h and leave it there (msx/enemies.asm tyx); a plain call returned into
         ld hl,en_damage         ; FAR6's bytes at this address (its weapon 3 loop: RAM written at random, the crash
@@ -2124,6 +2176,9 @@ o13_free:                       ; (CR1) through fx_keep: at its death en_damage'
         jr z,o13r1
         xor a
         ld (ST3_E),a
+        if V9K                  ; (nf5) the grip is off in this tick (MAME n5c 1949: $FFB3C6 06h, then 0): kept to the next one, the dead
+        ld (CL_G),a             ; clamps asked his state 0 again (o13_dead) over the fall of a catch in the air (a tick late, 2 px on)
+        endif
 o13r1:
         call o13_mate
         ret c
@@ -2142,6 +2197,9 @@ o13_dead:                       ; ($48C0 with +$16) dead with the grip on: the g
 o13d1:
         ld a,1
         ld (en_hid),a
+        if V9K                  ; (nf5: its explosion and $25 come in the kill's tick: msx/far6.asm td_boom)
+        ret
+        else
         ld hl,en_svf
         bit 7,(hl)
         ret nz
@@ -2172,6 +2230,7 @@ o13d2:
         ld a,(en_y)
         ld (hl),a
         ret
+        endif
 o13_dy:                         ; HL = |ry - its y|
         ld hl,(ry)
         ld de,(en_y)

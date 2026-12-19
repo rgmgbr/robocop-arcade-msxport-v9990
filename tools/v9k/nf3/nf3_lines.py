@@ -38,14 +38,23 @@ def stretch(tr):
 
 
 def ten(rows):
-    """Ten moments, not ten ticks of one: none within 60 ticks of another of its run, nor the same one of another run (some begin alike)."""
+    """Ten situations, not ten ticks of one: none within 60 ticks of another of its run, nor with the same types at the same place (24 pixels) as one of
+    another run (the runs meet the same records at the same triggers)."""
     out = []
     for r in sorted(rows, key=lambda r: (-r["n"], r["run"], r["tick"])):
-        if all(abs(r["tick"] - q["tick"]) > 60 or (r["run"] != q["run"] and r["camera"] != q["camera"]) for q in out):
+        same = lambda q: (r["run"] == q["run"] and abs(r["tick"] - q["tick"]) <= 60                                     # noqa: E731
+                          or all(abs(u - v) <= 24 for u, v in zip(r["camera"], q["camera"])) and {k for k in r["who"] if k[:3] != "HUD"} == {k for k in q["who"] if k[:3] != "HUD"})
+        if not any(same(q) for q in out):
             out.append(r)
         if len(out) == 10:
             break
     return out
+
+
+def told(r):
+    """A moment in a line: how many, the run and its tick, the camera, the line, who."""
+    who = ", ".join(f"{k} {v}" for k, v in sorted(r["who"].items(), key=lambda q: -q[1]))
+    return f"{r['n']:3d}  {r['run'] + ' ' + str(r['tick']):10s} camera {r['camera'][0]},{r['camera'][1]}" + (f"  line {r['line']} ({r['lines']} over 16)" if "line" in r else "") + f": {who}"
 
 
 def main(argv):
@@ -103,13 +112,13 @@ def main(argv):
                 if l is over:
                     hist[s][tuple(sorted(names.items()))] += 1
                 l.append({"n": on, "run": name, "tick": t, "stretch": s, "camera": st["cam"], "line": y, "lines": int((q > LINE).sum()), "who": names})
-            if total > 80:
+            if total > 60:
                 names = collections.Counter("HUD" for _ in hud)
                 for q in pcs:
                     names[PR.name_of(st["owners"][q[5]], tr)] += 1
                 many.append({"n": total, "run": name, "tick": t, "stretch": s, "camera": st["cam"], "who": dict(names)})
         print(name, flush=True)
-    worst, fullest, wplay = ten(over), ten(many), ten(oplay)
+    worst, fullest, wplay = ({s: ten([r for r in l if r["stretch"] == s]) for s in sorted(line)} for l in (over, many, oplay))
     print("ticks by the most sprites on a line (over 16), and of the picture (over 125):")
     tab = {}
     for s in sorted(line):
@@ -128,9 +137,10 @@ def main(argv):
     total = lambda k: sum(t[k] for t in tab.values())                                                            # noqa: E731
     print(f"  all {al} ticks; over 16: {total('over_16')} ({100 * total('over_16') / al:.2f} %); play only: {total('play_over_16')} ({100 * total('play_over_16') / al:.2f} %); over 125: {total('over_125')}")
     for nm, l in (("the worst ten moments of a line", worst), ("the worst ten of a line, play only", wplay), ("the ten fullest pictures", fullest)):
-        print(nm)
-        for r in l:
-            print("  ", r)
+        for s in sorted(line):
+            print(f"{nm}, stretch {s}:")
+            for r in l[s]:
+                print("  ", told(r))
     Path(out).write_text(json.dumps({"stretches": tab, "line": {s: dict(c) for s, c in line.items()}, "play": {s: dict(c) for s, c in play.items()},
                                      "picture": {s: dict(c) for s, c in pic.items()}, "worst": worst, "worst_play": wplay, "fullest": fullest,
                                      "rows": rows, "who": {s: [[list(k), v] for k, v in c.most_common(40)] for s, c in hist.items()}}, indent=0))

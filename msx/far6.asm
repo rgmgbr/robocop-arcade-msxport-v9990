@@ -18,8 +18,17 @@
         include "far10x.inc"    ; (FAR10's and FAR12's own labels: msx/solids.asm x_sd_tick)
         include "far12x.inc"
 R4S:       equ RS40
+R4W:       equ RS40
+        else
+        if J5B                  ; (nf4) the narcotics factory's likewise (msx/v9k/v9rul5.inc): but for its middle, R4W's entries
+        include "v9k/v9rul5.inc"
+        include "far10x.inc"    ; (FAR10's and FAR17's: o0f_tick, o13_tick)
+        include "far17x.inc"
+R4S:       equ RS5_44
         else
 R4S:       equ 0
+        endif
+R4W:       equ 0
         endif
         org FAR_AT
 j_ty_init:   jp x_ty_init       ; (x_game_init, the map's set-up) ty_idx
@@ -45,8 +54,8 @@ sd_spare6:   ds 3,0C9h          ; (F5x3) spare: the solids' set-up went to FAR19
 j_sd_tick6:  jp x_sd_tick       ; (msx/ramx.asm's stubs: RAM2's cr_tick, cr_feed, cr_wallj in maps 2-7)
         endif
 j_sd_feed6:  jp x_sd_feed
-j_sd_wallj6: jp x_sd_wallj-R4S
-j_sd_w2new6: jp x_sd_w2new-R4S      ; (shot_new, weapon 2, through msx/ramx.asm's stub) its shot and its cost
+j_sd_wallj6: jp x_sd_wallj-R4W
+j_sd_w2new6: jp x_sd_w2new-R4W      ; (shot_new, weapon 2, through msx/ramx.asm's stub) its shot and its cost
 j_sd_w2d6:   jp x_sd_w2d        ; (rs_shots' end, w2_on, through msx/ramx.asm's stub) its two sprites (F5's b4c)
 j_ty_o1g:    jp x_ty_o1g-R4S        ; (o_gwalk, type $01) a wall met: a jump or a turn; a crate's top: walk off
 j_df_tick6:  jp x_df_tick6      ; (b4h, msx/drumvdp.asm df_tick through f6_call) the flying drum's job's box (msx/drum6.asm)
@@ -710,8 +719,10 @@ tht0:
         ld a,(r_state)
         cp 4
         ret z
+        if J5B == 0             ; (nf5: obj_step5 $562C asks for his state 4 alone: whoever touches him as he dies dies too, MAME n5d1 136)
         cp 6
         ret z
+        endif
         ld hl,(en_bounce)
         ld a,h
         or l
@@ -2156,8 +2167,14 @@ tbf_a:
 td_0f:                          ; $50A8
         db 8,5, 9,5, 10,5, 11,5, 12,16, 0FFh,0FFh
 o0f_tick:                       ; its tick in FAR10 (msx/far10.asm x_o0f10, through msx/ramx.asm f10c)
+        if J5B                  ; (nf4) in the rules' page
+        ld a,FAR10_BANK
+        ld hl,X10_x_o0f10-RS5_10
+        jp fx_far
+        else
         ld a,o0f10&255
         jp f10c
+        endif
 
 ; --- (F7g) type $08, the jet-pack trooper (obj_08 $11564, REA; map 4's records 45-47 at y 575, v2 and v1): the up-high
 ; slot's queue (its pictures 3 sprites a line at most: tools/msxenemies.py), always a target for his shots, never for
@@ -2224,7 +2241,7 @@ tr_12s:                         ; (F8b) map 3's slabs: tr_12's numbers, queue 3 
 ; explosion and gone, 600 points; its boxes by frame ($D334 and $CCD0 for $13, the same: frame 1 four along the arm,
 ; frame 2 (0, -40, 4, 40)). Its tick in FAR17 (msx/far17.asm x_o13: the grip, his state 3, the push).
 tr_13:
-        db 3, TF_ARMOUR
+        db 3, TF_ARMOUR|TF_CLASS*J5B    ; (nf5: its class by its frame, msx/far17.asm x_o13)
         dw o13_tick, 0
         dw tb_13, 0
         db 2                    ; frames
@@ -2245,7 +2262,11 @@ tbx13b:
         db 1, 0,-40,4,40
 o13_tick:                       ; its tick in FAR17 (msx/far17.asm x_o13, through the far-to-far call)
         ld a,FAR17_BANK
+        if J5B                  ; (nf4) in the rules' page
+        ld hl,X17_x_o13-RS5_17B
+        else
         ld hl,o13_17
+        endif
         jp fx_far
         if RBV
 ; --- (F10f2) type $1C, the dome robot (obj_1c $12400, REA; maps 5-7; build/archive/m2/f10/f10f.md 1): queue 4

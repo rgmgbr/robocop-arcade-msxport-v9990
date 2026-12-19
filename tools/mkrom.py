@@ -1711,8 +1711,9 @@ def main(argv: list[str]) -> int:
         if bad:                                 # (its jump table against msx/equ.inc's entry points)
             print(f"{far}'s jump table: {' '.join(bad)} not at msx/equ.inc's address", file=sys.stderr)
             return 1
-        if far.parent.name == "v9k" or far.name in ("far6.asm", "far24.asm", "far2.asm", "far10.asm", "far12.asm", "far14.asm"):
-            # (jy2; jy10: the last four for msx/v9k/v9gate4.asm) its own labels as Xnn_NAME, for the banks
+        if far.parent.name == "v9k" or far.name in ("far6.asm", "far24.asm", "far2.asm", "far10.asm", "far12.asm", "far14.asm", "far17.asm",
+                                                    "far18.asm"):
+            # (jy2; jy10: four for msx/v9k/v9gate4.asm; nf4: the last two for msx/v9k/v9gate5.asm) its own labels as Xnn_NAME, for the banks
             nn = far_name(far, n)[3:]           # after it (through fx_far: FAR35 calls routines of FAR30 and FAR34 that no
             # jump table names; FAR6's: the place of the tile cache's hook in page 1's RAM copy, TG_AT)
             (out.parent / f"far{nn}x.inc").write_text(
@@ -1721,13 +1722,16 @@ def main(argv: list[str]) -> int:
         fbs.append(fb)
         far_labs.append(lf)
     names = [far_name(f, k) for k, f in enumerate(fars)]
-    if "FAR40" in names and "FAR36" in names:   # (jy10) round 4's rules in RAM: the pieces' table at FAR36's end
+    for end, typ, path, what in (("FAR36", "FAR40", rul4.SPEC, "map 4"), ("FAR43", "FAR44", rul4.SPEC5, "map 3")):
+        if end not in names or typ not in names:
+            continue
+        # (jy10; nf4: map 3's) the round's rules in RAM: the pieces' table at its gate's bank's end
         blob = rul4.build({nm: (fars[k], far_banks[k], fbs[k], {**labels, **far_labs[k]}) for k, nm in enumerate(names) if fars[k] is not None},
-                          lambda nm: out.with_suffix(".labels").read_text() + f"J4B:\tequ {int(nm == 'FAR40')}\nJ5B:\tequ 0\n",
-                          [out.parent] + [Path(d) for d in incs], out.parent / "rul4")
-        k = names.index("FAR36")
+                          lambda nm: out.with_suffix(".labels").read_text() + f"J4B:\tequ {int(nm == 'FAR40')}\nJ5B:\tequ {int(nm == 'FAR44')}\n",
+                          [out.parent] + [Path(d) for d in incs], out.parent / path.stem[2:], path=path, what=what)
+        k = names.index(end)
         if len(fbs[k]) + len(blob) + 2 > BANK:
-            print(f"FAR36: no room for the rules' page's table ({len(blob)} bytes)", file=sys.stderr)
+            print(f"{end}: no room for the rules' page's table ({len(blob)} bytes)", file=sys.stderr)
             return 1
         at = BANK - 2 - len(blob)
         fbs[k] = fbs[k].ljust(at, b"\0") + blob + (0xA000 + at).to_bytes(2, "little")
