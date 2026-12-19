@@ -36,6 +36,7 @@ V9R5:      equ 1                ; (msx/v9k/v9map4.asm: 0)
         include "far6x.inc"     ; (FAR6's: TG_AT, TG_GO)
         include "v9ovf.inc"     ; the hit flash's RAM (G_ON)
         include "v9rul4.inc"    ; (jy10) the rules' page
+        include "v9rul5.inc"    ; (nf4) map 3's
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9ram5.inc"    ; what map 3 has of its own there
         include "v9p5.inc"      ; map 3's data in the ROM, its values, its objects drawn by code
@@ -51,7 +52,7 @@ j_r4_scon35: jp r4_none         ; (the arrest's two: round 4's alone)
 j_r4_scof35: jp r4_none
 j_r4_set35:  jp r4_set
 j_r4_d4i35:  jp r4_d4i
-j_r4_lcl35:  jp r4_lcl          ; (a tick's: with a rules' page of map 3 its page 0 goes out here and back, as round 4's r4t_g)
+j_r4_lcl35:  jp r5t_lcl
 r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         jp r4_solb
         jp r4_hud
@@ -502,6 +503,9 @@ r4_ncmd:
         dw 0FF00h, 0, 0                 ; WM (layer B's half), FC (0), BC
         db 20h                          ; LMMV
 
+r5t_lcl: call T5_09             ; (nf4) a tick's call: page 0 on the picture's segment, then on the rules' again (msx/v9k/v9rul5.inc)
+        call r4_lcl
+        jp T5_15
 r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 3: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
         jp fx_far
