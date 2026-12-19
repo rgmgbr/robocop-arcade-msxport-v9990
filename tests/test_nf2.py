@@ -205,6 +205,17 @@ class Page0(unittest.TestCase):
         got = {(int(m[1], 16), int(m[2], 16) + 1) for m in re.finditer(r"\{nf[46]_\w+ 9 (0x\w+) (0x\w+)\}", t)}
         self.assertEqual(got, {(a, b) for n, a, b in self.rooms if n != "M5_T4"})
 
+    def test_the_rooms_in_main_ram_keep_off_the_clear(self):
+        """the crane's end sets the clear's event and time (msx/crane.asm), which lie between the tile cache's free bytes: the first form gave them away"""
+        t = (ROOT / "tools/v9k/nf2/r5rooms.tcl").read_text()
+        ram = [(m[1], int(m[2], 16), int(m[3], 16) + 1) for m in re.finditer(r"\{(\w+) - (0x\w+) (0x\w+)\}", t)]
+        self.assertEqual(len(ram), 6)
+        g = self.lab
+        own = [(n, g[n], g[n] + k) for n, k in (("clr_ev", 1), ("clr_vt", 2), ("clr_vl", 1))]
+        self.assertEqual(meets(ram, own), [])
+        self.assertEqual(meets(ram, ram), [])
+        self.assertEqual({n for _, n in meets([("D100h-D13Fh", 0xD100, 0xD140)], own)}, {"clr_ev", "clr_vt", "clr_vl"})
+
     def test_everybody_after_list_4_stands_behind_the_flights(self):
         g = self.lab
         for roof, first, n in ((0, 30, 90), (0, 0, 125), (0, 41, 41), (0, 50, 49), (1, 30, 90)):
