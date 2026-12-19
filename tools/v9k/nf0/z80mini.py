@@ -1,0 +1,212 @@
+"""A small Z80 (nf0, 2026-12-19) for tests of short routines (tests/test_nf0.py runs msx/v9k/v9tail.asm in it): the documented instructions
+without IX, IY, the exchange set, I/O but OUT (n),A, and no interrupts; an unknown one stops with an error. Flags: S, Z, carry, and the half
+carry and parity left alone (nothing here reads them). mem is an object with rd(a) and wr(a, v)."""
+
+
+class Z80:
+    R = "BCDEHLMA"
+
+    def __init__(self, mem, out=None):
+        self.m, self.out = mem, out or (lambda p, v: None)
+        self.r = dict.fromkeys("ABCDEHL", 0)
+        self.cf = self.zf = self.sf = 0
+        self.pc = self.sp = 0
+        self.iff = 1
+        self.n = 0
+
+    # --- registers
+    def pair(self, k):
+        return self.sp if k == "SP" else self.r[k[0]] << 8 | self.r[k[1]]
+
+    def setp(self, k, v):
+        v &= 0xFFFF
+        if k == "SP":
+            self.sp = v
+        else:
+            self.r[k[0]], self.r[k[1]] = v >> 8, v & 255
+
+    def get(self, i):
+        return self.m.rd(self.pair("HL")) if i == 6 else self.r[self.R[i]]
+
+    def put(self, i, v):
+        if i == 6:
+            self.m.wr(self.pair("HL"), v & 255)
+        else:
+            self.r[self.R[i]] = v & 255
+
+    def f(self):
+        return self.sf << 7 | self.zf << 6 | self.cf
+
+    def imm(self):
+        v = self.m.rd(self.pc)
+        self.pc = (self.pc + 1) & 0xFFFF
+        return v
+
+    def imm2(self):
+        return self.imm() | self.imm() << 8
+
+    def push(self, v):
+        self.sp = (self.sp - 2) & 0xFFFF
+        self.m.wr(self.sp, v & 255)
+        self.m.wr(self.sp + 1, v >> 8)
+
+    def pop(self):
+        v = self.m.rd(self.sp) | self.m.rd(self.sp + 1) << 8
+        self.sp = (self.sp + 2) & 0xFFFF
+        return v
+
+    def cond(self, k):
+        return [not self.zf, self.zf, not self.cf, self.cf, None, None, not self.sf, self.sf][k]
+
+    def alu(self, k, v):
+        a = self.r["A"]
+        if k in (0, 1):
+            t = a + v + (self.cf if k == 1 else 0)
+        elif k in (2, 3, 7):
+            t = a - v - (self.cf if k == 3 else 0)
+        else:
+            t = {4: a & v, 5: a ^ v, 6: a | v}[k]
+        self.cf = int(k < 4 and not 0 <= t <= 255 or k == 7 and t < 0)
+        self.zf, self.sf = int(t & 255 == 0), t >> 7 & 1
+        if k != 7:
+            self.r["A"] = t & 255
+
+    def step(self):
+        self.n += 1
+        op = self.imm()
+        x, y, z = op >> 6, op >> 3 & 7, op & 7
+        rr = ("BC", "DE", "HL", "SP")[y >> 1]
+        if op in (0x00, 0xF3, 0xFB):
+            if op:
+                self.iff = int(op == 0xFB)
+        elif x == 1 and op != 0x76:
+            self.put(y, self.get(z))
+        elif x == 2:
+            self.alu(y, self.get(z))
+        elif x == 0 and z == 1:
+            if y & 1:
+                t = self.pair("HL") + self.pair(rr)
+                self.cf = t >> 16
+                self.setp("HL", t)
+            else:
+                self.setp(rr, self.imm2())
+        elif x == 0 and z == 3:
+            self.setp(rr, self.pair(rr) + (-1 if y & 1 else 1))
+        elif x == 0 and z in (4, 5):
+            v = (self.get(y) + (1 if z == 4 else -1)) & 255
+            self.put(y, v)
+            self.zf, self.sf = int(v == 0), v >> 7
+        elif x == 0 and z == 6:
+            self.put(y, self.imm())
+        elif op in (0x07, 0x0F, 0x17, 0x1F):
+            a = self.r["A"]
+            c = a >> 7 if y in (0, 2) else a & 1
+            lo = {0: c, 2: self.cf}.get(y, 0)
+            hi = {1: c, 3: self.cf}.get(y, 0)
+            self.r["A"] = (a << 1 & 255 | lo) if y in (0, 2) else (a >> 1 | hi << 7)
+            self.cf = c
+        elif op in (0x10, 0x18, 0x20, 0x28, 0x30, 0x38):
+            d = (self.imm() ^ 128) - 128
+            if op == 0x10:
+                self.r["B"] = (self.r["B"] - 1) & 255
+            if op == 0x18 or op == 0x10 and self.r["B"] or op >= 0x20 and self.cond(y - 4):
+                self.pc = (self.pc + d) & 0xFFFF
+        elif op in (0x32, 0x3A):
+            a = self.imm2()
+            if op == 0x32:
+                self.m.wr(a, self.r["A"])
+            else:
+                self.r["A"] = self.m.rd(a)
+        elif op in (0x22, 0x2A):
+            a = self.imm2()
+            if op == 0x22:
+                self.m.wr(a, self.r["L"])
+                self.m.wr(a + 1, self.r["H"])
+            else:
+                self.setp("HL", self.m.rd(a) | self.m.rd(a + 1) << 8)
+        elif op in (0x0A, 0x1A):
+            self.r["A"] = self.m.rd(self.pair(rr))
+        elif op in (0x02, 0x12):
+            self.m.wr(self.pair(rr), self.r["A"])
+        elif x == 3 and z == 0:
+            if self.cond(y):
+                self.pc = self.pop()
+        elif x == 3 and z in (1, 5) and not y & 1:
+            if rr == "SP":                              # AF
+                if z == 5:
+                    self.push(self.r["A"] << 8 | self.f())
+                else:
+                    v = self.pop()
+                    self.r["A"], self.sf, self.zf, self.cf = v >> 8, v >> 7 & 1, v >> 6 & 1, v & 1
+            elif z == 5:
+                self.push(self.pair(rr))
+            else:
+                self.setp(rr, self.pop())
+        elif x == 3 and z in (2, 4) or op in (0xC3, 0xCD):
+            a = self.imm2()
+            if op in (0xC3, 0xCD) or self.cond(y):
+                if z == 4 or op == 0xCD:
+                    self.push(self.pc)
+                self.pc = a
+        elif x == 3 and z == 6:
+            self.alu(y, self.imm())
+        elif op == 0xC9:
+            self.pc = self.pop()
+        elif op == 0xE9:
+            self.pc = self.pair("HL")
+        elif op == 0xEB:
+            for p, q in ("DH", "EL"):
+                self.r[p], self.r[q] = self.r[q], self.r[p]
+        elif op == 0xE3:
+            v = self.pop()
+            self.push(self.pair("HL"))
+            self.setp("HL", v)
+        elif op == 0xD3:
+            self.out(self.imm(), self.r["A"])
+        elif op == 0xCB:
+            self.cb(self.imm())
+        elif op == 0xED:
+            self.ed(self.imm())
+        else:
+            raise ValueError(f"z80mini: {op:02X}h at {self.pc - 1:04X}h")
+
+    def cb(self, op):
+        x, y, z = op >> 6, op >> 3 & 7, op & 7
+        v = self.get(z)
+        if x == 1:
+            self.zf = int(not v >> y & 1)
+        elif x == 2:
+            self.put(z, v & ~(1 << y))
+        elif x == 3:
+            self.put(z, v | 1 << y)
+        else:
+            left = y in (0, 2, 4)
+            c = v >> 7 if left else v & 1
+            new = {0: c, 1: c, 2: self.cf, 3: self.cf, 4: 0, 5: v >> 7, 7: 0}[y]
+            v = (v << 1 & 255 | new) if left else (v >> 1 | new << 7)
+            self.put(z, v)
+            self.cf, self.zf, self.sf = c, int(v == 0), v >> 7
+
+    def ed(self, op):
+        if op in (0x42, 0x52, 0x62, 0x72):
+            t = self.pair("HL") - self.pair(("BC", "DE", "HL", "SP")[op >> 4 & 3]) - self.cf
+            self.cf, self.zf, self.sf = int(t < 0), int(t & 0xFFFF == 0), t >> 15 & 1
+            self.setp("HL", t)
+        elif op in (0xA0, 0xB0):
+            while True:
+                self.m.wr(self.pair("DE"), self.m.rd(self.pair("HL")))
+                for k, d in (("DE", 1), ("HL", 1), ("BC", -1)):
+                    self.setp(k, self.pair(k) + d)
+                if op == 0xA0 or not self.pair("BC"):
+                    break
+        else:
+            raise ValueError(f"z80mini: ED {op:02X}h at {self.pc - 2:04X}h")
+
+    def call(self, at, stop=0xFFFF, limit=50_000_000):
+        """CALL at: until it returns"""
+        self.push(stop)
+        self.pc = at
+        while self.pc != stop:
+            self.step()
+            if self.n > limit:
+                raise ValueError("z80mini: no end")

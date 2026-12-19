@@ -1,0 +1,156 @@
+diff --git a/msx/v9k/v9load4.asm b/msx/v9k/v9load4.asm
+index 2e0514cf..cd040ac4 100644
+--- a/msx/v9k/v9load4.asm
++++ b/msx/v9k/v9load4.asm
+@@ -55,6 +55,9 @@ ld_main:                        ; --- the thread: the streams into their segment
+         ld a,(ld_ei)            ; (the interrupts' state at the start: EI or NOP)
+         ld (ldz_ei),a
+         ld (ldc_ei),a
++        ld hl,ld_xt             ; (nf0's lab: test streams first, and every stream from the ends of the effects' banks)
++        ld b,LDX_N
++        call ldm1
+         ld hl,ld_zt
+         ld b,LD_ZN
+         call ldm1
+@@ -143,80 +146,11 @@ ldm9:   call ldm9a
+         jr ldm9
+ ldm9a:  push af
+         jp ldy1
+-ldm1:   push bc                 ; B streams from ld_zt's entry HL on
+-        ld a,(hl)
+-        inc hl
+-        ld (ldz_s+1),a
+-        ld a,(hl)
+-        inc hl
+-        call map8
+-        ld e,(hl)
+-        inc hl
+-        ld d,(hl)
+-        inc hl
+-        push hl
+-        ex de,hl
+-        ld de,R4_WIN
+-        call ldz
+-        pop hl
+-        pop bc
+-        djnz ldm1
+-        ret
+-
+-ldz:                            ; a ZX0 stream (tools/zx0.py: version 2, forward) from HL to DE (the window)
+-        ld bc,0FFFFh
+-        push bc
+-        inc bc
+-        ld a,80h
+-ldz1:   call ldz_e              ; literals
+-        call ldz_c
+-        add a,a
+-        jr c,ldz3
+-        call ldz_e              ; from the last offset
+-ldz2:   ex (sp),hl
+-        push hl
+-        add hl,de
+-        call ldz_c
+-        pop hl
+-        ex (sp),hl
+-        add a,a
+-        jr nc,ldz1
+-ldz3:   pop bc                  ; from a new one
+-        ld c,0FEh
+-        call ldz_l
+-        inc c
+-        ret z
+-        ld b,c
+-        ld c,(hl)
+-        inc hl
+-        rr b
+-        rr c
+-        push bc
+-        ld bc,1
+-        call nc,ldz_b
+-        inc bc
+-        jr ldz2
+-ldz_e:  inc c                   ; Elias gamma, interlaced
+-ldz_l:  add a,a
+-        jr nz,ldz_k
+-        ld a,(hl)
+-        inc hl
+-        rla
+-ldz_k:  ret c
+-ldz_b:  add a,a
+-        rl c
+-        rl b
+-        jr ldz_l
+-ldz_c:  push af                 ; LDIR with the stream's segment in page 1
+-        di
+-ldz_s:  ld a,0
+-        out (0FDh),a
+-        ldir
+-        ld a,R4_P1
+-        out (0FDh),a
+-ldz_ei: nop
+-        pop af
+-        jp ldy
++LDT_P1: equ R4_P1
++LDT_WIN: equ R4_WIN
++        include "v9tail.asm"
++ldm1:   equ ldt_tab
++ldz_ei: equ ldt_ei
+ 
+ ldc:                            ; DE = a key's cell (id x 4 + flips: bit 1 x, bit 0 y), C = its place in the row: its 16
+         ld a,d                  ; lines into the row's
+@@ -367,30 +301,7 @@ ldc_sx: ld bc,0
+         jr nz,ldc9
+         ret
+ 
+-ld_zt:  db R4_CSEG0, V4_CEL0_B  ; the streams: segment, bank, address
+-        dw V4_CEL0_A
+-        db R4_CSEG1, V4_CEL1_B
+-        dw V4_CEL1_A
+-        db R4_CSEG2, V4_CEL2_B
+-        dw V4_CEL2_A
+-        db R4_CSEG3, V4_CEL3_B
+-        dw V4_CEL3_A
+-        db R4_CSEG4, V4_CEL4_B
+-        dw V4_CEL4_A
+-        db R4_FSEG0, V4_FRO0_B
+-        dw V4_FRO0_A
+-        db R4_FSEG1, V4_FRO1_B
+-        dw V4_FRO1_A
+-        db R4_BSEG, V4_BAC0_B
+-        dw V4_BAC0_A
+-LD_ZN:  equ 8
+-        db R4_ASEG0, V4_ARA0_B
+-        dw V4_ARA0_A
+-        db R4_ASEG1, V4_ARA1_B
+-        dw V4_ARA1_A
+-        db R4_ASEG2, V4_ARB0_B
+-        dw V4_ARB0_A
+-LD_ZA:  equ 3
++        include "nf0labz.inc"
+ ld_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
+ ld_done: db 0
+ ld_ei:  db 0                    ; EI's code when the thread runs with the interrupts on, else NOP's
+@@ -400,6 +311,7 @@ ld_bk:  db 0
+ ldc_f:  db 0
+ ldc_n:  db 0
+ ld_cend:
++        include "nf0labx.inc"   ; (in the buffers below, free until the streams are done)
+ ld_kw:  equ ld_cend             ; 32: the row's keys' cells
+ ld_cell: equ ld_cend+32         ; 128: an own cell
+ ld_free: equ ld_cend+160
+diff --git a/msx/v9k/v9map4.asm b/msx/v9k/v9map4.asm
+index 1c6c585f..9c896c7e 100644
+--- a/msx/v9k/v9map4.asm
++++ b/msx/v9k/v9map4.asm
+@@ -517,9 +517,9 @@ r4_scof:                        ; (its state 3's end) off: the HUD's call back,
+ 
+         include "v9r4.asm"      ; map 4's page 0
+         include "v9load4.asm"   ; its loader
+-        include "v9pic4.asm"    ; the picture's parts in this bank
+-        include "v9hud4.asm"    ; the HUD by stretch
+         include "T4_M4_GMAP1.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT1-GT3)
+         include "T4_M4_GMAP2.inc"
+         include "T4_M4_GMAP3.inc"
++        include "v9pic4.asm"    ; the picture's parts in this bank
++        include "v9hud4.asm"    ; the HUD by stretch
+ r4_x:                           ; FAR35's end
