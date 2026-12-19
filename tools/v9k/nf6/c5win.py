@@ -30,7 +30,7 @@ class Model:
             p, cam, objs, blink, left = c.done[n]
             roof = c.arena(p)
             st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": c.text(p),
-                  "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "cab": c.cab(p) if roof else None}
+                  "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "cab": c.cab(p) if roof else None, "crate": c.crate.get(n)}
             if hasattr(c, "red"):
                 st["red"] = c.red(p)
             self.kept = {n: (c.d.draw(st, limit=16).rgb.astype(int) + 4) * 31 // 255}

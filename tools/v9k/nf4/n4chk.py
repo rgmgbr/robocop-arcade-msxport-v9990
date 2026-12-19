@@ -4,15 +4,20 @@
     n4chk.py RUN ROM [--bad OUT.png] [--pics A-B] [--lines OUT.txt] [--spoil WHAT]
         RUN: the run's folder (j4.bin, j4.jyb); ROM: the ROM's prefix (its labels); --bad: a sheet of the frames that differ (the machine, the
         model, the difference); --lines: the table of the lines over 16 and of who stands there; --spoil: a fault put into the list before
-        the comparison (depth, place, order, held, slab: the check must then fail)
+        the comparison (depth, place, order, held, slab, crate, crateline, cratename: the check must then fail)
 
 It is tools/v9k/jy4/j4chk.py with round 5's objects. For every picture: the list that the rules' bytes ask for (build/archive/nf2/iface.md 6, by
 nf3's numbers), front to back with what stands behind layer A, written here anew, not taken from what the engine drew; its pieces, as the
 model makes them, against the sprite table: each entry's place, cell, bank and its bit 5 (behind layer A), in order, none missing, none too
 many: nobody and nothing is ever left out here. LINECNT is the table's count. For the frames: every pixel of the V9990's picture
 (tools/v9k/jy4/fastp1.py) against the model's (tools/v9k/nf3/v9pic5.py) of that list, its camera and the HUD's characters made from the
-rules' bytes; the same with the memory at the frame's last line (a tear). And the HUD's own sprites in every frame."""
+rules' bytes; the same with the memory at the frame's last line (a tear). And the HUD's own sprites in every frame.
+
+(nf9, 2026-12-19) The wooden crate on the roof is in layer A (msx/v9k/v9crate5.asm; a ROM without it: never) when the rules' bytes and the
+camera's way say so (crates()): the table must then lack it and have nobody behind that layer, the frames must show it whole, and its names
+must stand in the layer's memory 256 lines off its height, and nowhere a picture after the last one that shows them."""
 import collections
+import re
 import struct
 import sys
 from pathlib import Path
@@ -26,6 +31,7 @@ import j4chk  # noqa: E402
 import v9pic5  # noqa: E402
 
 LATE, AR = 0x1B9F, 0x1B8A                                       # (msx/v9k/v9ram5.inc m5_late, v9ram4.inc M4_AR)
+CRATE = 13                                                      # the roof's crate in the map's list of solids
 
 
 class Data(v9pic5.Data):
@@ -73,6 +79,48 @@ class Check(j4chk.Check):
         self.err, self.first = collections.Counter(), {}
         self.born, self.beh = {}, {}
         self.seen = collections.Counter()                        # what kinds were looked at (a run that never shows one proves nothing of it)
+        far = Path(f"{rom}.far37.labels")
+        self.rk = {k: int(v, 16) for k, v in re.findall(r"^(M5_RK|N3_RK_\w+):\s+equ\s+\$([0-9a-f]+)", far.read_text(), re.M)} if far.exists() else {}
+        self.crate, self.rknames = {}, collections.Counter()
+
+    # --- the roof's crate in layer A (step nf9)
+    def prepare(self, pics):
+        super().prepare(pics)
+        self.crate = self.crates(pics) if self.rk else {}
+
+    def crates(self, pics):
+        """{picture: whether the crate is in layer A with it}: from the camera's x 1280 on; its columns in the ring of names, which holds
+        x/8 - 1 to x/8 + 34 of every picture before this one (a new life's set-up: of its own place); not while he dies, nor with a
+        window, the crane, nor in the tick that hits it (green), nor when it is broken."""
+        L, ring, out = self.L, None, {}
+        cols = [self.rk["N3_RK_X0"] // 8 + i for i in range(self.rk["N3_RK_W"])]
+        for p in pics:
+            x = p.w(L["cam_x"]) + 256
+            own = {w & 63: w for w in range(x // 8 - 1, x // 8 + 35)}
+            if p.b(L["r_state"]) == 6:
+                out[p.n], ring = False, None
+                continue
+            ring = own if ring is None else ring
+            green = p.b(L["m3_flt"]) and p.b(L["m3_fli"]) == CRATE + 1
+            out[p.n] = bool(x >= 1280 and all(ring.get(w & 63) == w for w in cols) and p.b(L["ED_PH"]) < 2 and not p.b(L["flow"])
+                            and not p.b(L["V9_HOLD"]) and p.b(L["H_BLK"] + L["SDO_ST"] + CRATE) and not green)
+            ring = {**ring, **own}
+        return out
+
+    def crate_names(self, fr, n, x):
+        """The crate's 5 x 4 names in layer A's memory, at a frame's first and last line: there with every picture that shows it, blank with the
+        others, but for the one before and the one behind those: they are written while it stands, which does not show them."""
+        if not self.rk or x < 1280:
+            return
+        r, c = (self.rk["N3_RK_Y0"] // 8 + 32) & 63, self.rk["N3_RK_X0"] // 8 & 63
+        want = np.arange(20).reshape(4, 5) + self.rk["N3_RK_PAT"] + (self.spoil == "cratename")
+        for v in (fr["v0"], fr["v1"]):
+            q = np.frombuffer(bytes(v[0x7C000:0x7E000]), "<u2").reshape(64, 64)[r:r + 4, c:c + 5]
+            near = self.crate.get(n - 1) or self.crate.get(n + 1)                                            # (put in, or taken out, while this one stands)
+            ok = (q == want).all() if self.crate.get(n) else ((q == want) | (q == 0)).all() if near else not q.any()
+            self.rknames["equal" if ok else "wrong"] += 1
+            if not ok and len(self.rknames) < 4:
+                self.rknames[f"first wrong {n}"] += 1
 
     # --- the list of a picture, front first: [number, x, y, flags]: flags 1 green, 2 behind layer A
     def objects(self, p):
@@ -187,7 +235,9 @@ class Check(j4chk.Check):
             put("car", e["V9_CAR_BASE"] + (p.b(L["an_phase"]) & 3), 295, 991)
         for q in self.solids(p):
             put("solid", *q)
-        if not ar:
+        lay = self.crate.get(p.n)
+        self.seen["crate in layer A"] += bool(lay)
+        if not ar and not lay:
             for q in out[n0:]:
                 q[3] |= 2
         else:
@@ -270,6 +320,9 @@ class Check(j4chk.Check):
                 at = sum(1 for k in who if k <= i)
                 out.insert(at, [o["N3_BAR"] + st - 1, p.w(a + L["SO_X"]), p.w(a + L["SO_Y"]), g])
                 who.insert(at, i)
+        if self.crate.get(p.n) and self.spoil != "crate":
+            at = who.index(CRATE)
+            del out[at], who[at]
         return out
 
     def text(self, p):
@@ -372,7 +425,8 @@ class Check(j4chk.Check):
             a, cnt = j4chk.fastp1.draw(fr["v0"], fr["segs"])
             b = a if fr["v1"] is fr["v0"] else j4chk.fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": self.text(p),
-                  "late": bool((self.next.get(n) or p).b(LATE)), "red": self.red(p)}
+                  "late": bool((self.next.get(n) or p).b(LATE)), "red": self.red(p), "crate": self.crate.get(n) and self.spoil != "crateline"}
+            self.crate_names(fr, n, cam[0])
             hud = self.d.hud(st)
             self.nhudf += 1
             q = int((self.layer(fr, len(hud)) != self.glyphs(hud)).sum()) if not self.letters[n] else 0      # (the letters lie among the HUD's entries)
@@ -455,7 +509,8 @@ def main(argv):
     bad = [(q[0], q[1]) for q in r if q[1]]
     tear = [(q[0], q[2]) for q in r if q[2]]
     print(f"{len(r)} frames, {len(r) - len(bad)} equal in every pixel; differ: {bad[:30]}; torn: {tear[:20]}; "
-          f"the HUD's sprites in {c.nhudf if r else 0} frames, {len(c.hudbad) if r else 0} wrong: {c.hudbad[:20] if r else []}")
+          f"the HUD's sprites in {c.nhudf if r else 0} frames, {len(c.hudbad) if r else 0} wrong: {c.hudbad[:20] if r else []}; "
+          f"the roof's crate in layer A in {sum(bool(v) for v in c.crate.values())} pictures, its names {dict(c.rknames)}")
     two, back, gone = order(c.seq) if r else (0, 0, 0)
     if two > 30:
         print(f"{two} pairs of frames in a row: {back} go back to an older picture, {gone} leave one out")
@@ -465,7 +520,7 @@ def main(argv):
             ims += [a, want, np.where(d[..., None], np.array([31, 0, 31]), a // 3)]
             names += [f"{n} cam {cam} {k} px", "the model", "where"]
         j4chk.fastp1.sheet(ims, names, 3, opt("--bad"))
-    return 1 if c.err or bad or tear or (r and c.hudbad) or two > 30 and back + gone else 0
+    return 1 if c.err or bad or tear or (r and (c.hudbad or c.rknames["wrong"])) or two > 30 and back + gone else 0
 
 
 if __name__ == "__main__":
