@@ -241,6 +241,9 @@ m4_robo:
         ld a,(r_invul)          ; a new life's ticks: not drawn in every other picture (obj_robo)
         or a
         jr z,m4r0
+        ld a,(V9_HOLD)          ; (jy8) but in its first one, which its window opens over for a second: always there, as the
+        or a                    ; arcade's, whose blinking begins with the play
+        jr nz,m4r0
         ld a,(v9_npic)
         rrca
         jp c,X31_orb_hurt
@@ -524,6 +527,57 @@ m4t2:   inc hl
         pop hl
 m4t4:   djnz m4t2
         ret
+
+; (jy8) m4_one's: IX a man of list 1, HL his pointer's second byte there. Drawn, unless he is dead and one before him in the list is
+; the same picture at the same place (two that one blow killed): nothing of him would show, and he would take 4 of the line's 16 sprites
+m4_vis: ld a,(ix+en_dead-en_on)
+        or a
+m4v0:   jp z,X31_os_vis
+        dec l                   ; (the list lies in one page)
+        ld de,M4_L1+1
+m4v1:   ld a,e
+        cp l
+        jr z,m4v0               ; he himself: none before him
+        ld a,(de)
+        ld c,a
+        inc e
+        ld a,(de)
+        ld b,a                  ; BC = one before him
+        inc e
+        push hl
+        push de
+        push ix
+        pop hl
+        inc hl
+        inc bc
+        ld d,en_face-en_type+1  ; the type, the place, the frame, the facing
+        call m4v3
+        jr nz,m4v2
+        ld de,en_pal-en_face-1
+        add hl,de
+        ld a,c
+        add a,e
+        ld c,a
+        adc a,b
+        sub c
+        ld b,a
+        ld d,en_f1e-en_pal+1    ; the palette, the flash, the kind
+        call m4v3
+m4v2:   pop de
+        pop hl
+        jr nz,m4v1
+        ret
+m4v3:   ld a,(bc)
+        cp (hl)
+        ret nz
+        inc bc
+        inc hl
+        dec d
+        jr nz,m4v3
+        ret
+        if ((M4_L1 & 0FF00h) != ((M4_L1+48) & 0FF00h)) | (en_type != en_on+1)
+        error "msx/v9k/v9r4.asm: m4_vis reads M4_L1 in one page, and a slot's type right after its first byte"
+        endif
         if $ > X31_lt_cnt
         error "msx/v9k/v9r4.asm: piece 7 reaches lt_cnt"
         endif
@@ -767,7 +821,7 @@ m4o2:   inc hl
         push bc
         push de
         pop ix
-        call X31_os_vis
+        call m4_vis
         pop bc
         pop hl
 m4o3:   djnz m4o2

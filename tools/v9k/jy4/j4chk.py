@@ -120,7 +120,7 @@ class Check:
         at = self.e["V9_ETYPE"]
         self.ety = {t: (h[at + 4 * t] | h[at + 4 * t + 1] << 8, h[at + 4 * t + 2], h[at + 4 * t + 3]) for t in range(64)}
         self.lift = [s8(int(v) & 255) for v in v9pic4.asm_words(self.d.inc, "m4_lift")]
-        self.en = {k: self.L[f"en_{k}"] - self.L["en_on"] for k in ("type", "x", "y", "frame", "face", "hid", "pal", "flash", "f1e", "land")}
+        self.en = {k: self.L[f"en_{k}"] - self.L["en_on"] for k in ("type", "x", "y", "frame", "face", "hid", "pal", "flash", "f1e", "land", "dead")}
         self.tk = (0, 0)                                        # the taker's flash: the tick it ends at, on
         self.err, self.first = collections.Counter(), {}
         self.c6 = None
@@ -225,9 +225,14 @@ class Check:
         live = [a for a in slots if p.b(a) and (not p.b(a + E["hid"]) or p.b(a + E["type"]) == 5)]
         for t in (6, 5):
             out += [self.enemy(p, a) for a in live if p.b(a + E["type"]) == t]
+        seen = []                                               # (jy8, msx/v9k/v9r4.asm m4_vis: a dead man in another's very picture and place)
         for a in live:
             t = p.b(a + E["type"])
             if t not in (3, 5, 6, 0x12):
+                q = p.m(a + E["type"], E["face"] - E["type"] + 1) + p.m(a + E["pal"], E["f1e"] - E["pal"] + 1)
+                if p.b(a + E["dead"]) and q in seen:
+                    continue
+                seen.append(q)
                 out.append(self.enemy(p, a))
         a = L["sl_blk"]
         if p.b(a) and p.b(a + E["type"]) == 3:
@@ -283,7 +288,7 @@ class Check:
 
     def robocop(self, p):
         L, o = self.L, self.o
-        if p.b(L["r_invul"]) and p.n & 1:
+        if p.b(L["r_invul"]) and p.n & 1 and not p.b(L["V9_HOLD"]):  # (jy8: always there in the new life's first picture, the window's)
             return []
         green = 1 if p.m(0x3900, 256)[self.hurt9] else 0
         x, y, left = p.w(L["rx"]), p.w(L["ry"]), p.b(L["r_left"]) & 1
@@ -306,7 +311,8 @@ class Check:
 
     def solids(self, p):
         L, o = self.L, self.o
-        out = []
+        out, who = [], []
+        self.who = who                                                           # (each one's index, the flying drum's 17: jy8/j8sol.py)
         st = lambda i: p.b(L["H_BLK"] + L["SDO_ST"] + i)                                                     # noqa: E731
         pt = lambda i: p.b(L["H_BLK"] + L["SDO_PT"] + 2 * i + 1)                                             # noqa: E731
         tick = p.b(L["cr_tk"])
@@ -328,13 +334,16 @@ class Check:
                         at = place(k)
                     if at:
                         out.append([o["M4_MARK"] + (mk & 7), *at, 0])
+                        who.append(i)
             if not st(i) or p.b(a + L["SO_HID"]) or (kind == 1 and blink(i)):
                 continue
             green = 1 if p.b(L["m3_flt"]) and p.b(L["m3_fli"]) == i + 1 else 0
             out.append([o["M4_SOL"] + (p.b(a) & 15), *place(i), green])
+            who.append(i)
         a = L["PAL_RAM"] + L["SDR_DF"]
         if p.b(a):
             out.append([o["M4_SOL"] + 14 + (p.b(a + 5) & 1), p.w(a + 1), p.w(a + 3), 0])
+            who.append(17)
         return out
 
     # --- the HUD's characters as the arcade has them (msx/v9k/v9hud.asm: their rules), the test ROM's number over 1UP
@@ -418,7 +427,34 @@ class Check:
                 cnt[max(0, y):min(212, y + 16)] += 1
         if (np.frombuffer(p.e(0x3D00, 212), np.uint8) != cnt[:212]).any():
             self.bad("LINECNT is not the table's", p)
-        return real, exp, cnt[:212], first
+        return real, self.late(p, exp, objs, cnt), cnt[:212], first
+
+    def late(self, p, exp, objs, cnt):
+        """(jy8, msx/v9k/v9pic4.asm r4_solb) The street's bullets and their flashes last in the table when one of the lines looked at in
+        their pieces (four, 5 apart) has more than 16 sprites, the gantries' covers not yet among them."""
+        o, his = self.o, self.bullet
+        self.last = False
+        bul = [q for q in exp if his(objs[q[6]][0])]
+        if not bul or self.d.arena:
+            return exp
+        cov = np.zeros(256, int)
+        for q in exp:
+            if isinstance(objs[q[6]][0], int) and o["M4_GCOV"] <= objs[q[6]][0] < o["M4_VCOV"]:
+                cov[max(0, q[1]):min(212, q[1] + 16)] += 1
+        at = [y & 255 for q in bul for y in range(q[1], q[1] + 16, 5)]
+        ns, last = p.e(0x3915)[0], p.e(0x39FF)[0] == p.e(0x3915)[0]
+        if last and not any(cnt[y] > 16 for y in at if y < 212):
+            self.bad("the bullets last, no line of theirs over 16", p)
+        if not last and any(cnt[y] - cov[y] > 16 for y in at if y < 212) and ns + len(bul) < 126:
+            self.bad("the bullets not last, a line of theirs over 16", p)
+        self.last = last
+        return [q for q in exp if not his(objs[q[6]][0])] + bul if last else exp
+
+    def bullet(self, n):
+        """an enemy's bullet, its muzzle flash, its spark, the sniper's fireball and its flash: what lies from g_ebs to g_ebe"""
+        o, e = self.o, self.e
+        return isinstance(n, int) and (0 <= n - e["V9_EBD_BASE"] < 32 or 0 <= n - e["V9_EBF_BASE"] < 16 or 0 <= n - o["M4_SPARK"] < 2
+                                       or o["M4_FB"] <= n < o["M4_FBF"] + 9)
 
     def run(self, span=None):
         self.L9 = {k: v for k, v in labels_inc(K / "build/rom/far31x.inc").items()}
@@ -439,6 +475,9 @@ class Check:
             self.nhud = self.hud_n(p, cam)
             real, exp, cnt, first = self.table(p, objs, cam, blink)
             left = set() if self.c6 and self.arena(p) else self.match(p, objs, real, exp[:125 - first])
+            if self.last:                                       # (the list as the table has it: the model's picture is drawn from it)
+                order = sorted(range(len(objs)), key=lambda i: self.bullet(objs[i][0]))
+                objs, left = [objs[i] for i in order], {k for k, i in enumerate(order) if i in left}
             self.done[p.n] = (p, cam, objs, blink, left)
             self.lines.append((p.n, cam, int(cnt.max()), cnt, len(real) + first))
             del sat

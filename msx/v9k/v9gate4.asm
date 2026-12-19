@@ -422,8 +422,15 @@ g4_oth: ld a,b                  ; the other edge from now on: HL = its x, NZ gro
         ld b,a
         call g4_edge
 g4_way:                         ; HL = an edge's x, B = the edge: NZ ground there and 32 px on towards the view (HL, BC kept): put on
-        call g4_gnd             ; his girder's last pixels, or on a crate's top, a walker turned round and left, never seen (record
-        ret z                   ; 7). The sniper stands: his place is enough
+        ld de,(g4_y)            ; his girder's last pixels, or on a crate's top, a walker turned round and left, never seen (record
+        push hl                 ; 7). The sniper stands: his place is enough. (jy8) And nothing solid on his feet's own line there:
+        call gnd_probe          ; in the wall behind the lift (x 1520-1535: the right edge with the camera at 1248-1263) record 42
+        pop hl                  ; fell out of the map and 43 stood sunk in the street; x 448-735 is the heap under the belt
+        sub 1
+        sbc a,a
+        ret z
+        call g4_gnd
+        ret z
         ld a,(ix+0)
         cp 00Fh
         jr z,g4wy1
@@ -1318,7 +1325,7 @@ t4_sd:                          ; (msx/ramx.asm x_sd_in at sdi0b, by r4_ram) the
         ret
 t4_16:                          ; (msx/v9k/v9pic4.asm q4_sol; page 0 the picture's) A = a solid's first entry, C = its index: what s16_sol
         push af                 ; (msx/v9k/v9gate.asm, FAR24) would do where it leaves the solid as it is: in, none of its lines over 16, no
-        ld e,a                  ; entry cut by the window's top or bottom. Anything else: s16_sol itself
+        ld e,a                  ; entry cut by the window's top or bottom. One that is in, with such a line or entry: g4_sol; out: s16_sol itself
         ld a,(nsat)
         sub e
         ld b,a                  ; its entries
@@ -1339,7 +1346,7 @@ t4_16:                          ; (msx/v9k/v9pic4.asm q4_sol; page 0 the picture
 t4s6:   ld a,(de)               ; an entry's first line less 1
         inc a
         cp 212-15
-        jr nc,t4sx
+        jr nc,t4sz
         ld l,a
         ld h,LINECNT/256
         push bc
@@ -1364,10 +1371,13 @@ t4s7:   cp (hl)
         ld (hl),a
         ret
 t4sy:   pop bc
-t4sx:   pop af
-        ld e,a
-        ld hl,S16_SOL
+t4sz:   ld hl,g4_sol
+        ld a,FAR36_BANK
+        jr t4s9
+t4sx:   ld hl,S16_SOL
         ld a,FAR24_BANK
+t4s9:   pop de                  ; (D = its first entry)
+        ld e,d
         jp fx_far
 t4_e:
         org t4_o+(t4_e-t4_s)
@@ -1386,6 +1396,110 @@ t4_ime:
         endif
         if (G_V9 < 3FC0h) | (XS_BB+XS_N2B*SL_LEN > 100h)
         error "msx/v9k/v9gate4.asm: t4_t0 misses the gate's bytes or the crowd's second run"
+        endif
+
+; (jy8) t4_16's solid that is in, with a line of its over 16 or a piece cut by the window's top or bottom (E = its first entry, C = its
+; index, IX kept; page 0 the picture's). Map 2's rule leaves it out whole for 12 pictures or more, for one line of 17 too: the crate
+; beside him at the round's start went for half a second whenever the magnet came down on the car there. Here it stays while all that its
+; lines have past 16 comes to less than one column of it, the enemies' bullets not counted (they give way by themselves:
+; msx/v9k/v9pic4.asm r4_solb): a line or two of one piece, for a picture, nearly always. From there on map 2's rule.
+g4_sol: ld b,e
+        push bc                 ; B = its first entry, C its index
+        ld d,0FFh
+        call g4_sob             ; the bullets' lines off the count
+        pop bc
+        push bc
+        ld a,(nsat)
+        sub b
+        ld l,b
+        ld b,a                  ; B = its entries
+        call g4_soe
+        ld de,0FF00h            ; D = its first line, E = its lowest piece's, both 16 more (a piece may begin above the window)
+g4so1:  ld a,(hl)
+        add a,17
+        cp d
+        jr nc,g4so2
+        ld d,a
+g4so2:  cp e
+        jr c,g4so3
+        ld e,a
+g4so3:  inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz g4so1
+        ld a,e
+        sub d
+        add a,16
+        ld b,a                  ; B = its lines
+        ld c,a
+        dec c                   ; C = what they may still have past 16
+        ld a,d
+        sub 16
+        ld l,a
+        ld h,LINECNT/256
+g4so4:  ld a,l
+        cp 212
+        jr nc,g4so5             ; (not the window's)
+        ld a,16
+        sub (hl)
+        jr nc,g4so5
+        add a,c
+        jr nc,g4so6             ; more than that (NC)
+        ld c,a
+g4so5:  inc l
+        djnz g4so4
+        scf                     ; CY: it stays
+g4so6:  push af
+        ld d,1
+        call g4_sob             ; the bullets' lines on it again
+        pop af
+        pop bc
+        ld e,b
+        jr nc,g4so7
+        ld hl,S16_P             ; in, drawn in this picture
+        ld b,0
+        add hl,bc
+        ld a,(v9_npic)
+        ld (hl),a
+        ret
+g4so7:  ld hl,S16_SOL
+        ld a,FAR24_BANK
+        jp fx_far
+g4_sob: ld hl,(g_ebs)           ; D added to the count of every line that the enemies' bullets and their flashes stand on (L = their first
+        ld a,h                  ; entry, H = the one after their last; lines past the window's too, each time alike)
+        sub l
+        ret z
+        ld b,a
+        call g4_soe
+g4so8:  push bc
+        push hl
+        ld l,(hl)
+        inc l
+        ld h,LINECNT/256
+        ld b,16
+g4so9:  ld a,(hl)
+        add a,d
+        ld (hl),a
+        inc l
+        djnz g4so9
+        pop hl
+        pop bc
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz g4so8
+        ret
+g4_soe: ld h,0                  ; L = an entry: HL -> it (DE kept)
+        add hl,hl
+        add hl,hl
+        ld a,h
+        add a,SATBUF/256
+        ld h,a
+        ret
+        if (SATBUF & 255) | (LINECNT & 255)
+        error "msx/v9k/v9gate4.asm: g4_sol's tables"
         endif
 
 ; (msx/v9k/v9map4.asm r4_set: with map 4's set, page 0 on the renderer's own segment or on map 4's) the rules' page made: each

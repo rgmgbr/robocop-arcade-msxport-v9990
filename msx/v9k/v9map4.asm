@@ -52,7 +52,7 @@ j_r4_set35:  jp r4_set
 j_r4_d4i35:  jp r4_d4i
 j_r4_lcl35:  jp r4t_lcl
 r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
-        jp r4_sol
+        jp r4_solb
         jp r4_hud
         jp r4_cell
         jp r4_grn

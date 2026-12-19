@@ -2,8 +2,91 @@
 ; ROM bank, called by page 0's code (msx/v9k/v9r4.asm m4_f35):
 ; - r4_sol: the solids (msx/solids.asm's crates, drums and pickups with their ITEM markers, the flying drum), after
 ;   msx/v9k/v9draw.asm ds_sol, with map 4's records (M4_SOL, M4_MARK; the map has no bars); each by the props rule (c)
-;   (msx/v9k/v9gate.asm s16_sol: a solid whose entries put a line over 16 is left out whole, with its hysteresis);
+;   (msx/v9k/v9gate.asm s16_sol: a solid whose entries put a line over 16 is left out whole, with its hysteresis), from a loss
+;   of a whole column of it on (msx/v9k/v9gate4.asm g4_sol);
 ; - r4_grn: a hit flash's green copy of a cell (v9draw.asm d3_green), for every bank: M4_GMAP0-3 (GT0-GT3);
+
+; (jy8) The V9990 leaves out what a line has past its 16th sprite, the table's last entries: where the enemies' bullets and their flashes
+; (g_ebs on, up to g_ebe) lie on such a line of the street's, they go to the table's end for this picture: a bullet goes there, not the
+; head of a gunman behind it (five stand up high under the score at the round's start, two sprites a line each, and 6 of the HUD's).
+r4_solb:
+        call r4_sol
+        ld a,(M4_AR)            ; (the arena's lists are step jy7's)
+        or a
+        ret nz
+        ld hl,(g_ebs)           ; (g_ebe the byte after it)
+        ld a,h
+        sub l
+        ret z
+        ld b,a                  ; B = how many, C = the first one
+        ld c,l
+        call r4_ent
+        push hl
+        push bc
+        ld d,LINECNT/256
+r4b1:   ld e,(hl)               ; its lines, from its y - 1 on: four of them looked at, 5 apart
+        inc e
+        ld c,4
+r4b2:   ld a,(de)
+        cp 17
+        jr nc,r4b3
+        ld a,e
+        add a,5
+        ld e,a
+        dec c
+        jr nz,r4b2
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz r4b1
+        pop bc
+        pop hl
+        ret
+r4b3:   pop bc
+        pop hl                  ; HL -> the first one
+        ld a,(nsat)
+        add a,b
+        cp 126
+        ret nc                  ; (no room behind the last for a moment's copy)
+        push hl
+        push bc
+        ld a,(nsat)
+        ld l,a
+        call r4_ent
+        ex de,hl                ; the copy, past the last
+        pop bc
+        pop hl
+        push hl
+        push bc
+        ld c,b
+        ld b,0
+        sla c
+        sla c                   ; (at most 40: 20 bullets, a flash each)
+        ldir
+        pop bc
+        pop de
+        push bc
+        ld a,(nsat)             ; then everything behind them, the copy too, down to their place
+        sub c
+        ld c,a
+        ld b,0
+        sla c
+        sla c
+        rl b
+        ldir
+        pop bc
+        ld a,(nsat)
+        ld (g_ebe),a
+        sub b
+        ld (g_ebs),a
+        ret
+r4_ent: ld h,0                  ; L = an entry: HL -> it
+        add hl,hl
+        add hl,hl
+        ld de,SATBUF
+        add hl,de
+        ret
 
 r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list)
         or a
@@ -52,6 +135,7 @@ q4df:   ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         pop bc
         ld a,b
         ld c,S16_DF
+        jr q4so2
 q4_16:  ld e,a                  ; A = a solid's first entry, C = its index (IX kept)
         ld hl,S16_SOL
         ld a,FAR24_BANK
@@ -64,7 +148,7 @@ q4_sol:                        ; (T4_SO) IX -> a solid, C its index
         call q4_one
         pop af
         pop bc
-        ld hl,nsat
+q4so2:  ld hl,nsat
         cp (hl)
         ret z                   ; (nothing drawn: S16_SOL leaves its state as it was)
         jp T4_16

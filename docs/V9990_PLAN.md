@@ -11133,3 +11133,67 @@ mix, from a run's own recordings); jyflow.tcl (the end's moments). tests/test_jy
 - Without an OPL4 the effects and the voices share one channel, as on every round.
 - On rounds 1 and 2 and the bonus round he stays green after a hit twice as long as in the arcade (fault 9): those rounds are closed.
 - A life lost: no drawing of his gun and no new start of the tune, as on every round (the user's answer of 2026-11-13 on the MSX2 edition).
+
+## JY8 (2026-12-18): map 4's street checked whole on JY10's tree, nine faults mended; no test ROM
+
+The street, the lift, the machines, his deaths, the windows, the crowd and the ways in and out, looked at by a step that had not built them, on fresh machines with random bytes in
+their memory. Step JY9 beside it has the fight, the round's end, the sound and the real machine's rules.
+
+**Mended,** round 4 alone (code that no other round runs, map 4's own data; tests/test_jy8.py):
+- **After a death the window opened on him still kneeling,** and on nobody at all after every other death. `m4_robo` leaves his blink out of the picture that a window shows (`V9_HOLD`);
+  the pose is now step JYSTAND's, for every map.
+- **F5 in the tick of a new life** ran map 1's closing on map 4 (`sh_pic`: the opening goes on to this map's own end).
+- **The POWER bar's first line in the play's grey** for a frame when the bottom band's interrupt comes a line late: each colour is in force before its first line even then (jy3_hud.py `FIRST`).
+- **Specks on his soles** where a press's blow throws him back over the pit's edge, lower than the street: the bottom band's first entries are no longer greys of his, nor browns of the slabs that
+  fall through the pit's floor there (`PIT_SLAB`).
+- **Two men let in inside the wall behind the lift** (records 42 and 43): the gate asks for the ground on his feet's own line first (`g4_way`).
+- **A bullet took the place of a gunman's head** up high, on a full line: the enemies' bullets go to the sprite table's end for that picture (`r4_solb`).
+- **A walker's boots missing for 0.6 s** beside the lift: two men dead by one blow lay in one place with one picture, 8 of the line's 16 sprites. Twins are drawn once (`m4_vis`).
+- **The green crate beside him at the round's start went away for 0.4 to 0.8 s, again and again,** whenever the magnet came down on the police car there (with no key: 418 of 733 pictures without
+  it); crates of the upper street came in up to 0.6 s late. One line of the crate came to 17 sprites, and the props' rule (c) as map 2 has it (`s16_sol`) then leaves a still thing out
+  whole for 12 pictures or more. No step's check had said so: it takes a still thing left out as the rule and asks nothing. Now
+  - the outline of the crate's symbol is two pieces, not four (jy3_sprites.py `overlay`): the same picture, three sprites a line;
+  - a still thing stays while all that its lines have past 16, the enemies' bullets not counted, comes to less than one column of it (v9gate4.asm `g4_sol`, called by `t4_16` in this case
+    alone). Past that it goes whole and waits its 12 pictures, as before, so that nothing blinks.
+
+**Tools** (tools/v9k/jy8/): deaths.tcl and places.tcl (legs for the pilot: his deaths, the low places), rowat.tcl (frames in a row where the round is fullest), f5ways.tcl, again.tcl,
+fresh.tcl, pause.tcl (F5 at set moments, one game after another, resets, the whole memory at a round's first tick, the PAUSE key); j8win.py (every frame of a window), j8seq.py (frames in a
+row as a player sees them; two runs compared), j8fresh.py, j8pace.py (a row's faults: a picture older or left out, a tear, a step back), j8rate.py (pictures and ticks a second by place),
+j8over.py (what a full line leaves out, where, how long), j8sol.py (the still things' rule run over a course beside what the ROM left out), j8made.py (each man where he is made), j8side.py
+(ours beside the arcade's). A run is read with the build data of its own ROM.
+
+**Verified (V),** in openMSX, FS-A1GT and FS-A1ST, with and without an OPL4:
+- **V [JY8] the round by keys,** on the last mend's ROM: clear, clear2, quiet, high, pair, late, idle, the lift, the pit, five minutes and a half with no key: 31,076 pictures with every entry of the
+  sprite table the model's; 7,871 frames against the model: 7,836 equal in every pixel, the others each run's first, black one, 17 with 3 or 4 dark pixels on the last line of the HUD's top band, 7 with one pixel at the lift's foot. The sheets looked at beside the arcade's.
+  In by play too, from the bonus round (2,705 pictures, on the ROM before the last mend, as the next four lines).
+- **V [JY8] no still thing is left out** in any of those courses (before: in 24 to 129 pictures of a course played, with no key in 418 of 733 and in 6,085 of 8,783). What stays has at most 25 sprite
+  lines missing in a picture; 429 of the 31,076 pictures have any.
+- **V [JY8] the lines over 16 that are left** (frames looked at that have one): clear 11 of 1,548, high 31 of 1,567, pair 7 of 699, late 15 of 699, quiet 158 of 1,471 (most of them in the arena with
+  everybody alive). What is missing then is 1 to 130 pixels.
+- **V [JY8] his deaths:** 22 on the street, at the presses, up high and two in a row, 3,952 frames: each the play's last picture, black, or the new life's with him standing in it. On the tree with
+  step JYSTAND merged: 8 more on the street, 1,449 frames, the same.
+- **V [JY8] the last life** on the street and at the lift's top: his body 118 to 120 frames, black, GAME OVER 248 to 252, black, the record, the front; then a new game's round 1 is a fresh machine's
+  in every frame looked at (312), and so is round 4 begun again (260, then one tick apart: the random word).
+- **V [JY8] F5** (the cheat build) on the street, on the lift, up the street, in a death's last tick and in a new life's first, and in from the bonus round: every frame a screen's own or black.
+- **V [JY8] the reset button** on the street, on the lift, up the street and at a tick's first instructions (the rules' page in page 0): round 1 finds a fresh machine's memory; only the BIOS's
+  clocks, one dead byte of the stack and bytes nobody writes differ. The turbo R's PAUSE key does nothing in the game (port A7h bit 1 is never set).
+- **V [JY8] the crowd:** 54 men made in each course, nobody lost, none made in the ground; 44 to 51 of them seen: the others were killed out of the view (3 or 4, where the pilot shoots), or were still on their way
+  when RoboCop left by the lift (5 to 9, where he shoots nobody or little); one, record 7, walks off behind the view's left edge when RoboCop hurries on.
+- **V [JY8] the pace** (pictures / ticks a second):
+
+  | course | the start | the presses | to the lift | the lift | up the street | the arena | the fewest in 5 s |
+  |---|---|---|---|---|---|---|---|
+  | clear | 29.9 / 30.0 | 29.3 / 30.0 | 29.4 / 30.0 | 29.4 / 29.9 | 29.7 / 30.0 | 28.2 / 29.9 | 23.0 / 29.4 |
+  | quiet | 28.5 / 29.9 | 28.7 / 30.0 | 25.2 / 29.8 | 22.2 / 29.6 | 29.2 / 30.0 | 24.0 / 29.9 | 17.4 / 29.8 |
+  | high | 29.7 / 29.9 | 29.9 / 30.0 | 29.2 / 30.0 | 27.0 / 29.8 | 29.7 / 30.0 | 29.4 / 29.9 | 19.6 / 29.4 |
+  | pair | 29.9 / 30.0 | 29.3 / 30.0 | 29.7 / 29.9 | 30.0 / 30.0 | 29.5 / 30.0 | 28.5 / 29.9 | 23.4 / 29.6 |
+  | late | 29.8 / 29.9 | 29.9 / 30.0 | 28.6 / 30.0 | 29.7 / 30.0 | 29.8 / 30.0 | 28.9 / 29.9 | 23.8 / 29.6 |
+
+- **V [JY8] rounds 1, 2 and the bonus round** run test ROM 54's bytes but for sd_life's end (step JYSTAND): tools/v9k/jy5/r12code.py on the test and the product build.
+
+**Known differences** of the street:
+- a full line still leaves out, for a picture or two at a time: a few lines of the magnet under the score, some lines of one piece of a crate, a few lines of a man at the window's bottom; for a
+  quarter of a second the tops of a press's pillars, on the score's lines, when the three slabs fall beside it (step JY6's);
+- where nobody is shot, five to nine men who wait for room are left behind when RoboCop takes the lift; the crowd is at times a little thinner than the arcade's (the user's rule);
+- 17 to 24 pictures a second on the lift and in the arena with the whole crowd alive, the rules at their own pace;
+- TIME is not red under 0:30, as on this edition's other maps.
