@@ -343,7 +343,8 @@ class Check(j4chk.Check):
         sat = p.e(0x3400, 500)
         key = struct.unpack("<256H", p.e(0x3100, 512))
         real, cnt = [], np.zeros(256, int)
-        text = [i for i in range(17, ns) if key[sat[4 * i + 1]] >= 0xFF00 and not sat[4 * i + 3] & 0x30 and sat[4 * i] + 1 in (92, 108)]    # STAGE CLEAR
+        text = [i for i in range(17, ns) if key[sat[4 * i + 1]] >= 0xFF00 and not sat[4 * i + 3] & 0x30 and sat[4 * i] + 1 in (92, 108)] \
+            if p.b(self.L["ED_PH"]) >= 3 else []                 # STAGE CLEAR (nf9: not his green cells that stand on those lines before it)
         self.letters[p.n] = [(sat[4 * i + 2], sat[4 * i] + 1) for i in text]
         first += len(text)
         for i in range(ns):
