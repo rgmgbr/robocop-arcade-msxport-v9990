@@ -125,9 +125,11 @@ class Z80:
             a = at()
             op = self.imm()
             b, t = op >> 3 & 7, self.m.rd(a)
-            if op & 7 != 6 or not op >> 6:
+            if op & 7 != 6:
                 raise ValueError(f"z80mini: DD CB d {op:02X}h at {self.pc - 4:04X}h")
-            if op >> 6 == 1:
+            if not op >> 6:
+                self.m.wr(a, self.shift(b, t))
+            elif op >> 6 == 1:
                 self.zf = int(not t >> b & 1)
             else:
                 self.m.wr(a, t & ~(1 << b) if op >> 6 == 2 else t | 1 << b)
@@ -259,12 +261,16 @@ class Z80:
         elif x == 3:
             self.put(z, v | 1 << y)
         else:
-            left = y in (0, 2, 4)
-            c = v >> 7 if left else v & 1
-            new = {0: c, 1: c, 2: self.cf, 3: self.cf, 4: 0, 5: v >> 7, 7: 0}[y]
-            v = (v << 1 & 255 | new) if left else (v >> 1 | new << 7)
-            self.put(z, v)
-            self.cf, self.zf, self.sf = c, int(v == 0), v >> 7
+            self.put(z, self.shift(y, v))
+
+    def shift(self, y, v):
+        """RLC, RRC, RL, RR, SLA, SRA, SRL of v: its new value, the flags set"""
+        left = y in (0, 2, 4)
+        c = v >> 7 if left else v & 1
+        new = {0: c, 1: c, 2: self.cf, 3: self.cf, 4: 0, 5: v >> 7, 7: 0}[y]
+        v = (v << 1 & 255 | new) if left else (v >> 1 | new << 7)
+        self.cf, self.zf, self.sf = c, int(v == 0), v >> 7
+        return v
 
     def ed(self, op):
         if op in (0x42, 0x52, 0x62, 0x72):

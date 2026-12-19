@@ -6,6 +6,9 @@
                                                              (n4chk.py finds the two equal); the number's mark: "=" a frame, "~" the model
     n4sheet.py pair OUT.png SCALE COLS RUN ROM N[:MRUN:TICK],...    pairs "arcade | ours": the MAME moment of nf1's 22 runs whose camera, whose
                                                              RoboCop and whose objects are nearest to picture N's, or the one named
+    n4sheet.py sync OUT.png SCALE COLS RUN ROM MRUN T[:TEXT],...    pairs at equal ticks: RUN was played by the keys of nf1's run MRUN (tools/v9k/nf5/r5p5.tcl,
+                                                             mode sync); the machine's own frame nearest to MAME's tick T, beside MAME's picture of
+                                                             the tick that this frame shows. Says what of the two differs: camera, his place
     n4sheet.py find RUN ROM WHAT                             the first and some later pictures that show WHAT (n4chk.py's names: "slab", "held 1", "$1D"...)"""
 import sys
 from pathlib import Path
@@ -42,6 +45,18 @@ class Run:
             v, segs = self.fr[n]
             return (j4chk.fastp1.draw(v, segs)[0] * 255 // 31).astype(np.uint8), "="
         return self.c.d.draw(self.state(n), limit=16).rgb, "~"
+
+
+def shown(run):
+    """{v9_npic: the last tick that had begun before that picture did} of a run with the pilot's log"""
+    import bisect
+    t, n = [], []
+    for ln in (Path(run) / "r5_log.txt").read_text(errors="replace").splitlines():
+        f = ln.split()
+        if f and f[0] == "T":
+            n.append(int(f[1]))
+            t.append(float(f[2]))
+    return lambda at: n[bisect.bisect_right(t, at) - 1] if t and at > t[0] else 0
 
 
 _arc = []
@@ -125,6 +140,23 @@ def main(argv):
     out, k, cols = argv[2], int(argv[3]), int(argv[4])
     r = Run(argv[5], argv[6])
     ims, names = [], []
+    if argv[1] == "sync":
+        import nf3_pair
+        tick = shown(argv[5])
+        of = {n: tick(r.c.done[n][0].t0) + 1 for n in r.fr}             # (MAME's tick: the port's n is its n + 1)
+        for w in argv[8].split(","):
+            w = w.split(":")
+            n = min(of, key=lambda k: abs(of[k] - int(w[0])))
+            p, cam = r.c.done[n][:2]
+            a = nf3_pair.two(argv[7], of[n], data=r.c.d if not nf3_pair._d else None)[0]
+            q = nf3_pair._m[argv[7]][0].run.trace[of[n]]
+            me = (cam[0], cam[1], p.w(r.c.L["rx"]), p.w(r.c.L["ry"]))
+            off = "" if me == (q["cx"], q["cy"], q["x"], q["y"]) else f" ours {me} for {(q['cx'], q['cy'], q['x'], q['y'])}"
+            ims.append(np.concatenate([a, np.full((a.shape[0], 4, 3), 255, np.uint8), r.picture(n)[0]], 1))
+            names.append(f"arcade | ours   {argv[7]} tick {of[n]}  {w[1] if len(w) > 1 else ''}{off}")
+            print(names[-1], f"(picture {n})")
+        sheet(ims, names, cols, k, out)
+        return 0
     for w in argv[7].split(","):
         w = w.split(":")
         n = int(w[0])
