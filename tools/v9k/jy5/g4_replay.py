@@ -92,13 +92,15 @@ def records(run_dir):
     return recs
 
 
-def cache(names):
-    sys.path.insert(0, str(JY3 / "tools/v9k/jy3"))
+def type_rooms(d=None):
+    """{type: {a line from its y: the most cells any of its pictures has there}} of jy3's records"""
+    for p in (JY3 / "tools/v9k/jy3", ROOT / "tools/v9k/jy3"):
+        if p.is_dir() and str(p) not in sys.path:
+            sys.path.insert(0, str(p))
     import jy3_state as ST
     import v9pic4 as P
-    d = P.Data()
-    CACHE.mkdir(parents=True, exist_ok=True)
-    room = {}                                                   # type -> {dy: the most cells of one of its pictures there}
+    d = d or P.Data()
+    room = {}
     for typ in sorted(GATED - {0x12}):
         base, nf, fl = ST._tables.ety[typ] if ST._tables else ST.Tables().ety[typ]
         best = collections.Counter()
@@ -117,6 +119,16 @@ def cache(names):
         for q in range(16):
             c[oy + q] += 1
     room[0x12] = dict(c)
+    return room
+
+
+def cache(names):
+    sys.path.insert(0, str(JY3 / "tools/v9k/jy3"))
+    import jy3_state as ST
+    import v9pic4 as P
+    d = P.Data()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    room = type_rooms(d)
     pickle.dump(room, open(CACHE / "room.pkl", "wb"))
     for name in names:
         m = ST.Moments(name)

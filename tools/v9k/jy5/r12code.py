@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""The code that rounds 1 and 2 run, byte by byte (jy5, 2026-12-18): test ROM 54's, but for map 4's own places.
+
+    r12code.py NEW            a build (the prefix of its .code.bin ...) against tests/data/jy5_r12code.json; exit 1 on a difference
+    r12code.py --put OLD NEW PLAIN   that file made again: OLD, a D4 build whose rounds 1 and 2 are right; NEW, the D4 build shown
+                              equal to it in play; PLAIN, the product's build of the same sources (its bytes by NEW's places)
+
+Why bytes: map 2's crowd gate decides once a picture, so a few instructions more a tick change who comes (jy5's slots did, from
+tick 254 on, with no rule of map 2 changed). So maps 1 and 2 keep their bytes at their places; what a later map needs goes into
+a bank of its own, or into the RAM copies on that map alone (msx/v9k/v9gate4.asm r4_on, r4_ram).
+--put writes the places where NEW differs from OLD; what they are must be told in WHY below, by their label, or it refuses.
+A change of these banks that is meant: run tools/v9k/jy5/r12same.tcl on both builds (rounds 1 and 2 whole, tick by tick), then --put.
+"""
+import json
+import re
+import sys
+import zlib
+from pathlib import Path
+
+DATA = Path(__file__).resolve().parents[3] / "tests" / "data" / "jy5_r12code.json"
+# the fixed code, RAM2 with RAM3, the overlay; the far banks a round's tick or picture runs
+SEGS = ["code", "ram2", "ramx", "far", *(f"far{n}" for n in (4, 5, 6, 7, 8, 10, 18, 19, 24, 29, 30, 31, 32, 33))]
+BASE = {"code": 0x4000, "ram2": 0xD680, "ramx": 0xC300}
+PART = 64
+WHY = {                                     # label before the place: what is there that maps 1 and 2 never run
+    "x_en_room": "the dead room of msx/ram2.asm x_en_room (no caller in this edition): map 4's explosions",
+    "q_dat": "msx/ramx.asm q_dat: map 4's queues of the MSX2 edition, not used here: map 4's hits by slot",
+    "x_hit_s": "as q_dat", "x_hit_e": "as q_dat", "x_hit_sw": "as q_dat", "xhs0": "as q_dat", "xhs1": "as q_dat",
+    "x_qx_push": "msx/ramx.asm qx_push, qx_turn: map 4's alone", "x_qx_turn": "as x_qx_push",
+    "screen_init": "msx/scrinit_far.asm: once a round's set-up, its end by way of r4_on (map 4's places in page 1 put or taken back)",
+    "sih1": "msx/far7.asm x_si_h2's end (maps 3-7's set-up)", "x_si_h2": "as sih1",
+    "x_o0f10": "msx/far10.asm: the slab $12's row of the types' table (map 4's)",
+    "g2_gate": "msx/v9k/v9gate.asm: the jump of the maps without a crowd (not 1, not 2)",
+    "mp_bank4": "msx/v9k/v9map.asm: map 4's banks", "BANK_A000": "the renderer's code for map 4",
+}
+
+
+def kind(pre):
+    """"d4" or "plain", or None for a build that this check does not know (a cheat's, the poison's)"""
+    tail = Path(pre).name.split("_v9k", 1)[-1]
+    return None if re.search("cheat|invuln|poison|mute", tail) else "d4" if tail.endswith("_d4") else "plain"
+
+
+def seg(pre, n):
+    p = Path(f"{pre}.{n}.bin")
+    return p.read_bytes() if p.exists() else None
+
+
+def labels(pre, n):
+    at, p = BASE.get(n, 0xA000), Path(f"{pre}.labels" if n == "code" else f"{pre}.{n}.labels")
+    if not p.exists():
+        return []
+    return sorted((int(m[2], 16) - at, m[1]) for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", p.read_text(), re.M)
+                  if int(m[2], 16) >= at)
+
+
+def runs(a, b):
+    out = []
+    for i, (x, y) in enumerate(zip(a, b)):
+        if x != y:
+            if out and i - out[-1][1] <= 8:
+                out[-1][1] = i + 1
+            else:
+                out.append([i, i + 1])
+    return out
+
+
+def masked(pre, n, rec):
+    """the segment's bytes with map 4's places 0"""
+    d = seg(pre, n)
+    if d is None or len(d) < rec["len"]:
+        return None
+    d, lab = bytearray(d[:rec["len"]]), {name: at for at, name in labels(pre, n)}
+    for name, off, size in rec["not"]:
+        if name not in lab:
+            return None
+        d[lab[name] + off:lab[name] + off + size] = bytes(size)
+    return bytes(d)
+
+
+def parts(d):
+    return [f"{zlib.crc32(d[i:i + PART]):08x}" for i in range(0, len(d), PART)]
+
+
+def check(pre, data=None):
+    """the segments that are not test ROM 54's, each with a word"""
+    data = (data or json.loads(DATA.read_text()))[kind(pre)]
+    bad = []
+    for n, rec in data.items():
+        d = masked(pre, n, rec)
+        if d is None:
+            bad.append(f"{n}: missing, shorter than {rec['len']} bytes, or a label gone")
+            continue
+        at = [i * PART for i, (x, y) in enumerate(zip(parts(d), rec["parts"])) if x != y]
+        if at:
+            bad.append(f"{n}: differs from {BASE.get(n, 0xA000) + at[0]:04X}h on ({len(at)} of {len(rec['parts'])} parts of {PART} bytes)")
+    return bad
+
+
+def put(old, new, plain):
+    data = {"d4": {}, "plain": {}}
+    for n in SEGS:
+        a, b = seg(old, n), seg(new, n)
+        if a is None or b is None or len(b) < len(a):
+            raise SystemExit(f"{n}: missing, or shorter than the old one")
+        lab, rec = labels(new, n), {"len": len(a), "not": []}
+        for lo, hi in runs(a, b):
+            at, name = [x for x in lab if x[0] <= lo][-1]
+            if name not in WHY:
+                raise SystemExit(f"{n}: {BASE.get(n, 0xA000) + lo:04X}h differs, behind {name}: not a place of map 4's told in WHY")
+            rec["not"].append([name, lo - at, hi - lo])
+        if masked(new, n, rec) != bytes(a[i] if not any(lo <= i < hi for lo, hi in runs(a, b)) else 0 for i in range(len(a))):
+            raise SystemExit(n)
+        data["d4"][n] = {**rec, "parts": parts(masked(new, n, rec))}
+        d = masked(plain, n, {**rec, "len": min(len(a), len(seg(plain, n)))})
+        data["plain"][n] = {**rec, "len": len(d), "parts": parts(d)}
+        print(f"{n}: {len(a)} bytes, {sum(s for _, _, s in rec['not'])} not compared: " + ", ".join(f"{x} +{o} ({s})" for x, o, s in rec["not"]))
+    DATA.write_text(json.dumps(data, sort_keys=True) + "\n")
+
+
+def main(argv):
+    if len(argv) == 5 and argv[1] == "--put":
+        put(*argv[2:])
+        return 0
+    if len(argv) != 2 or kind(argv[1]) is None:
+        print(__doc__, file=sys.stderr)
+        return 2
+    bad = check(argv[1])
+    print("\n".join(bad) or "rounds 1 and 2 run test ROM 54's bytes")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

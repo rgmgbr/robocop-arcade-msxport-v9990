@@ -47,78 +47,76 @@ j_prs10:     jp x_prs10         ; (F7t2a; msx/solids.asm x_sd_tick through f10c)
         if j_prs10-prs10
         error "msx/far10.asm: j_prs10 is not msx/equ.inc's prs10"
         endif
-B4DY:      equ 8*V9K
 b4die10:                        ; (F7h2) map 4's boss set's death script, read at 8000h by msx/boss4.asm bl_step (FAR11):
                                 ; a pair a row: its ticks, t + 1 ($50BC: F2,t, the explosion kind 2; obj_step6 reads the
                                 ; next pair a tick after its count reaches 0: t + 1 ticks a pair, measured in MAME by F7h3),
                                 ; the explosion's x offset (death_boom_offsets $5136 by type: $5206 for $22) and its y (the
                                 ; vehicles' B4_Y 607 + its offset - 8: the 2/3 explosion's middle 16 above its place, the
-                                ; arcade's 24, msx/bike.asm ex_at); the arcade's offsets in brackets; (jy5) B4DY: the V9990
-                                ; edition's explosions (EX4) stand at the arcade's own place, 8 lower
+                                ; arcade's 24, msx/bike.asm ex_at); the arcade's offsets in brackets
         db 3
-        dw 0, 615+B4DY              ; (0, 16)
+        dw 0, 615              ; (0, 16)
         db 3
-        dw 24, 607+B4DY              ; (24, 8)
+        dw 24, 607              ; (24, 8)
         db 3
-        dw -24, 607+B4DY              ; (-24, 8)
+        dw -24, 607              ; (-24, 8)
         db 3
-        dw 44, 611+B4DY              ; (44, 12)
+        dw 44, 611              ; (44, 12)
         db 5
-        dw -44, 611+B4DY              ; (-44, 12)
+        dw -44, 611              ; (-44, 12)
         db 3
-        dw 8, 595+B4DY              ; (8, -4)
+        dw 8, 595              ; (8, -4)
         db 5
-        dw -8, 595+B4DY              ; (-8, -4)
+        dw -8, 595              ; (-8, -4)
         db 3
-        dw 16, 575+B4DY              ; (16, -24)
+        dw 16, 575              ; (16, -24)
         db 5
-        dw -16, 575+B4DY              ; (-16, -24)
+        dw -16, 575              ; (-16, -24)
         db 3
-        dw 0, 615+B4DY              ; (0, 16)
+        dw 0, 615              ; (0, 16)
         db 3
-        dw 24, 607+B4DY              ; (24, 8)
+        dw 24, 607              ; (24, 8)
         db 3
-        dw -24, 607+B4DY              ; (-24, 8)
+        dw -24, 607              ; (-24, 8)
         db 3
-        dw 44, 611+B4DY              ; (44, 12)
+        dw 44, 611              ; (44, 12)
         db 5
-        dw -44, 611+B4DY              ; (-44, 12)
+        dw -44, 611              ; (-44, 12)
         db 3
-        dw 0, 567+B4DY              ; (0, -32)
+        dw 0, 567              ; (0, -32)
         db 3
-        dw 16, 559+B4DY              ; (16, -40)
+        dw 16, 559              ; (16, -40)
         db 5
-        dw -16, 559+B4DY              ; (-16, -40)
+        dw -16, 559              ; (-16, -40)
         db 3
-        dw 8, 595+B4DY              ; (8, -4)
+        dw 8, 595              ; (8, -4)
         db 5
-        dw -8, 595+B4DY              ; (-8, -4)
+        dw -8, 595              ; (-8, -4)
         db 3
-        dw 0, 551+B4DY              ; (0, -48)
+        dw 0, 551              ; (0, -48)
         db 3
-        dw 20, 543+B4DY              ; (20, -56)
+        dw 20, 543              ; (20, -56)
         db 5
-        dw -20, 543+B4DY              ; (-20, -56)
+        dw -20, 543              ; (-20, -56)
         db 3
-        dw 16, 575+B4DY              ; (16, -24)
+        dw 16, 575              ; (16, -24)
         db 5
-        dw -16, 575+B4DY              ; (-16, -24)
+        dw -16, 575              ; (-16, -24)
         db 3
-        dw 0, 535+B4DY              ; (0, -64)
+        dw 0, 535              ; (0, -64)
         db 3
-        dw 12, 531+B4DY              ; (12, -68)
+        dw 12, 531              ; (12, -68)
         db 3
-        dw -12, 531+B4DY              ; (-12, -68)
+        dw -12, 531              ; (-12, -68)
         db 3
-        dw 28, 527+B4DY              ; (28, -72)
+        dw 28, 527              ; (28, -72)
         db 7
-        dw -28, 527+B4DY              ; (-28, -72)
+        dw -28, 527              ; (-28, -72)
         db 3
-        dw 0, 567+B4DY              ; (0, -32)
+        dw 0, 567              ; (0, -32)
         db 3
-        dw 16, 559+B4DY              ; (16, -40)
+        dw 16, 559              ; (16, -40)
         db 5
-        dw -16, 559+B4DY              ; (-16, -40)
+        dw -16, 559              ; (-16, -40)
         if b4die10-B4DIE_AT
         error "msx/far10.asm: the death script not at msx/equ.inc's B4DIE_AT"
         endif
@@ -181,7 +179,11 @@ x_o0f10:
         cp 008h
         jp z,x_o08
         cp 012h
+        if V9K                  ; (jy5) its own, at the bank's end: the rest of the bank's code keeps its bytes and places
+        jp z,x4_o12             ; (maps 1 and 2 run as test ROM 54: tests/test_jy5.py)
+        else
         jp z,x_o12
+        endif
         ld a,(en_dead)          ; killed: its drop once (x_drop10), then the hop and the death script as the chainsaw
         or a                    ; thug's (msx/far6.asm sw_tick)
         jr z,ofa
@@ -930,45 +932,7 @@ o8_units:                       ; dir16_units $11322: x, y by direction (0 up, 4
 ; en_svx its y speed (+$3C, 8.8); en_burst its hit classes (TF_CLASS: 0 until it rolls, then +$27's 0Bh). Waiting
 ; ($1D77E) hidden until he is within 96 px; then its way toward him, kept; rolling ($1D7CE) 1.25 px a tick, its y speed
 ; + 0.15625 a tick; falling ($1D800, $1D88E) onto a solid in a lower 8-px row it bounces: y speed -2.25, sound $26.
-        if V9K
-x_o12:                          ; (jy5) its tick, then the hop ($1D88E, after the bounce): asked by its touch on him (obj_step5
-        call x_o12m             ; $560E: +$31 bit 1, bit 2 as the last punch left it) or by his punch (msx/far6.asm thp4: en_ph
-        ld a,(en_dead)          ; bit 3, and bit 4 its way: to the right). -2.25 from the next tick's move on, sound $26. Once a
-        or a                    ; touch: en_cool stays 24 while he falls or dies (bit 5)
-        ret nz
-        ld hl,en_ph
-        bit 1,(hl)
-        ret z                   ; (not rolling yet)
-        ld a,(en_cool)
-        cp 24
-        jr z,o12h1
-        res 5,(hl)
-        jr o12h2
-o12h1:
-        bit 5,(hl)
-        jr nz,o12h2
-        ld a,(hl)
-        or 28h
-        ld (hl),a
-o12h2:
-        bit 3,(hl)
-        ret z
-        res 3,(hl)
-        res 2,(hl)
-        bit 4,(hl)
-        jr z,o12h3
-        set 2,(hl)
-o12h3:
-        xor a                   ; (+$40 0: it may bounce on any row again)
-        ld (en_anim),a
-        ld hl,0FDC0h
-        ld (en_svx),hl
-        ld a,026h
-        jp sfx
-x_o12m:
-        else
 x_o12:
-        endif
         ld a,(en_dead)
         or a
         jp nz,o8_dead
@@ -1014,7 +978,6 @@ o12b:
         xor a
         ld (en_hid),a
 o12c:
-        if V9K == 0
         ld a,(en_cool)          ; its touch on him (x_ty_hits: en_cool 24 at the touch): obj_step5 ($560E) sets +$31 bit
         cp 24                   ; 1, the hop flag, and leaves bit 2; $1D88E then hops it (y speed -2.25, sound $26) its
         jr nz,o12c1             ; way taken from +$31 bit 2: 0 after a touch, to the left. (The hit's hop, his shots
@@ -1024,7 +987,6 @@ o12c:
         res 2,(hl)
         ld a,026h
         call sfx
-        endif
 o12c1:
         ld hl,0FEC0h            ; -1.25
         ld a,(en_ph)
@@ -1038,56 +1000,6 @@ o12d:
         add hl,de
         ld (en_svx),hl
         ld (en_vy),hl
-        if V9K                  ; (jy5) $1D800 to the letter: falling, the ground at x and y + its speeds' whole parts (x - 2 or
-        bit 7,h                 ; + 1): where the last tick found none (+$42: en_ph bit 6) and its row, (y - 1) >> 3, is under the
-        jr nz,o12n              ; last bounce's (+$40: en_anim; 0 after a hop) it bounces: -2.25 from the next tick's move on,
-        ld e,h                  ; this one still falls (+$3C after $1D7CE's copy), sound $26. MAME j4h: 589, 595, 593; j4p: no
-        ld d,0                  ; second bounce at x 575, past the gantry's end
-        ld hl,(en_y)
-        add hl,de
-        push hl
-        ld a,(en_vx+1)
-        ld e,a
-        rla
-        sbc a,a
-        ld d,a
-        ld hl,(en_x)
-        add hl,de
-        pop de
-        call gnd_probe
-        or a
-        jr z,o12n
-        ld hl,(en_y)
-        dec hl
-        ld a,l
-        srl h
-        rra
-        srl h
-        rra
-        srl h
-        rra
-        ld c,a
-        ld a,(en_anim)
-        cp c
-        jr nc,o12s
-        ld a,c
-        ld (en_anim),a
-        ld hl,en_ph
-        bit 6,(hl)
-        set 6,(hl)
-        jp nz,o8_my
-        ld hl,0FDC0h
-        ld (en_svx),hl
-        ld a,026h
-        call sfx
-        jp o8_my
-o12s:   ld hl,en_ph
-        set 6,(hl)
-        jp o8_my
-o12n:   ld hl,en_ph
-        res 6,(hl)
-        jp o8_my
-        else
         bit 7,h
         jp nz,o8_my
         ex de,hl                ; falling: its next y's 8-px row against its row now
@@ -1119,7 +1031,6 @@ o12e:
         ld (en_vy),hl
         ld a,026h
         jp sfx
-        endif
 
 ; --- (F7c) the rifle sniper's drop (obj_0f_drop $11EA0, once: +$47; x_o0f10): a solid of type 5, weapon
 ; 3 with 15 rounds (sd_pick), at (x, y - 32) ($11F02, $11F04), the solids list's next record ($11F00: $84, in use);
@@ -2342,3 +2253,148 @@ smt_ln:                         ; (SPD7) L = the cell's line, cr_row x 16 modulo
         add a,a
         ld l,a
         ret
+
+        if V9K
+; --- (jy5) type $12, the junk slab, as the arcade's: x_o12 above is the MSX2 edition's
+x4_o12:                          ; (jy5) its tick, then the hop ($1D88E, after the bounce): asked by its touch on him (obj_step5
+        call x4_o12m             ; $560E: +$31 bit 1, bit 2 as the last punch left it) or by his punch (msx/far6.asm thp4: en_ph
+        ld a,(en_dead)          ; bit 3, and bit 4 its way: to the right). -2.25 from the next tick's move on, sound $26. Once a
+        or a                    ; touch: en_cool stays 24 while he falls or dies (bit 5)
+        ret nz
+        ld hl,en_ph
+        bit 1,(hl)
+        ret z                   ; (not rolling yet)
+        ld a,(en_cool)
+        cp 24
+        jr z,o4h1
+        res 5,(hl)
+        jr o4h2
+o4h1:
+        bit 5,(hl)
+        jr nz,o4h2
+        ld a,(hl)
+        or 28h
+        ld (hl),a
+o4h2:
+        bit 3,(hl)
+        ret z
+        res 3,(hl)
+        res 2,(hl)
+        bit 4,(hl)
+        jr z,o4h3
+        set 2,(hl)
+o4h3:
+        xor a                   ; (+$40 0: it may bounce on any row again)
+        ld (en_anim),a
+        ld hl,0FDC0h
+        ld (en_svx),hl
+        ld a,026h
+        jp sfx
+x4_o12m:
+        ld a,(en_dead)
+        or a
+        jp nz,o8_dead
+        ld hl,en_ph
+        bit 0,(hl)
+        jr nz,o4a
+        set 0,(hl)
+        ld hl,0
+        ld (en_svx),hl
+        xor a
+        ld (en_burst),a
+        ld (en_svf),a
+        ld (en_act),a
+o4a:
+        ld hl,en_ph
+        bit 1,(hl)
+        jr nz,o4c
+        ld a,1
+        ld (en_hid),a
+        ld hl,(en_x)
+        ld de,(rx)
+        or a
+        sbc hl,de
+        ld a,h
+        push af
+        call abs_hl
+        ld de,97
+        or a
+        sbc hl,de
+        pop bc
+        ret nc
+        ld a,b
+        rla
+        ld a,2
+        jr nc,o4b
+        ld a,6
+o4b:
+        ld hl,en_ph
+        or (hl)
+        ld (hl),a
+        ld a,00Bh
+        ld (en_burst),a
+        xor a
+        ld (en_hid),a
+o4c:
+o4c1:
+        ld hl,0FEC0h            ; -1.25
+        ld a,(en_ph)
+        and 4
+        jr z,o4d
+        ld hl,00140h
+o4d:
+        ld (en_vx),hl
+        ld hl,(en_svx)
+        ld de,40                ; + 0.15625
+        add hl,de
+        ld (en_svx),hl
+        ld (en_vy),hl
+        bit 7,h                 ; $1D800 to the letter: falling, the ground at x and y + its speeds' whole parts (x - 2 or + 1): where the last tick found none (+$42: en_ph bit 6) and its row, (y - 1) >> 3, is under the
+        jr nz,o4n              ; last bounce's (+$40: en_anim; 0 after a hop) it bounces: -2.25 from the next tick's move on,
+        ld e,h                  ; this one still falls (+$3C after $1D7CE's copy), sound $26. MAME j4h: 589, 595, 593; j4p: no
+        ld d,0                  ; second bounce at x 575, past the gantry's end
+        ld hl,(en_y)
+        add hl,de
+        push hl
+        ld a,(en_vx+1)
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld hl,(en_x)
+        add hl,de
+        pop de
+        call gnd_probe
+        or a
+        jr z,o4n
+        ld hl,(en_y)
+        dec hl
+        ld a,l
+        srl h
+        rra
+        srl h
+        rra
+        srl h
+        rra
+        ld c,a
+        ld a,(en_anim)
+        cp c
+        jr nc,o4s
+        ld a,c
+        ld (en_anim),a
+        ld hl,en_ph
+        bit 6,(hl)
+        set 6,(hl)
+        jp nz,o8_my
+        ld hl,0FDC0h
+        ld (en_svx),hl
+        ld a,026h
+        call sfx
+        jp o8_my
+o4s:   ld hl,en_ph
+        set 6,(hl)
+        jp o8_my
+o4n:   ld hl,en_ph
+        res 6,(hl)
+        jp o8_my
+        endif

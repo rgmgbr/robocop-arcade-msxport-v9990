@@ -155,7 +155,7 @@ st_after_w:                     ; (FAR2: msx/far2.asm x_st_after)
 pg_aim_w:                       ; (FAR10 since F7b: msx/pground_far.asm, FAR5's until then, FAR2's until room r1)
         ld a,FAR10_BANK
         call mapa
-        jp pg_aim
+pga_j:  jp pg_aim               ; (jy5: on map 4 a jp J4_PA: the conveyor under him: msx/v9k/v9gate4.asm)
 pg_ground_w:
         ld a,FAR10_BANK
         call mapa
