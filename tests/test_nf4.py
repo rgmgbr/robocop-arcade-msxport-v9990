@@ -826,6 +826,17 @@ class PageList(unittest.TestCase):
         self.assertEqual(unknown, {"FAR43 g5u1"})
 
 
+@unittest.skipUnless(np is not None, "no numpy")
+class Rows(unittest.TestCase):
+    def test_frames_in_a_row_keep_their_pictures_order(self):
+        sys.path.insert(0, str(ROOT / "tools/v9k/nf4"))
+        import n4chk
+        seq = [(k / 60, 100 + k // 2) for k in range(80)] + [(5 + k / 60, 300 + k // 2) for k in range(40)]      # (two rows, a gap between)
+        self.assertEqual(n4chk.order(seq), (118, 0, 0))
+        self.assertEqual(n4chk.order(seq[:20] + [(seq[20][0], 105)] + seq[21:]), (118, 1, 1))
+        self.assertEqual(n4chk.order([(t, n + (n > 120)) for t, n in seq]), (118, 0, 1))
+
+
 class Pace(unittest.TestCase):
     def test_the_slowest_seconds_and_the_places(self):
         m = load("n4pace", ROOT / "tools/v9k/nf4/n4pace.py")

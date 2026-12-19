@@ -358,10 +358,11 @@ class Check(j4chk.Check):
 
     def frames(self, limit=16):
         path = self.dir / "j4.jyb"
-        self.nhudf, self.hudbad = 0, []
+        self.nhudf, self.hudbad, self.seq = 0, [], []
         res, kept = [], (None, None)
         for fr in j4chk.frames(path):
             n = fr["n"]
+            self.seq.append((fr["t"], n))
             if n not in self.done:
                 continue
             p, cam, objs, blink, left = self.done[n]
@@ -428,6 +429,12 @@ class Check(j4chk.Check):
         return name
 
 
+def order(seq):
+    """Frames in a row (tools/v9k/nf4/n4rows.tcl), [(time, picture)]: how many pairs, how many go back to an older picture, how many leave one out."""
+    two = [(a[1], b[1]) for a, b in zip(seq, seq[1:]) if 0 < b[0] - a[0] < 0.02]
+    return len(two), sum(b < a for a, b in two), sum(b > a + 1 for a, b in two)
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__)
@@ -449,13 +456,16 @@ def main(argv):
     tear = [(q[0], q[2]) for q in r if q[2]]
     print(f"{len(r)} frames, {len(r) - len(bad)} equal in every pixel; differ: {bad[:30]}; torn: {tear[:20]}; "
           f"the HUD's sprites in {c.nhudf if r else 0} frames, {len(c.hudbad) if r else 0} wrong: {c.hudbad[:20] if r else []}")
+    two, back, gone = order(c.seq) if r else (0, 0, 0)
+    if two > 30:
+        print(f"{two} pairs of frames in a row: {back} go back to an older picture, {gone} leave one out")
     if opt("--bad") and bad:
         ims, names = [], []
         for n, k, t, d, a, want, m, fr, cam in [q for q in r if q[1]][:12]:
             ims += [a, want, np.where(d[..., None], np.array([31, 0, 31]), a // 3)]
             names += [f"{n} cam {cam} {k} px", "the model", "where"]
         j4chk.fastp1.sheet(ims, names, 3, opt("--bad"))
-    return 1 if c.err or bad or tear or (r and c.hudbad) else 0
+    return 1 if c.err or bad or tear or (r and c.hudbad) or two > 30 and back + gone else 0
 
 
 if __name__ == "__main__":
