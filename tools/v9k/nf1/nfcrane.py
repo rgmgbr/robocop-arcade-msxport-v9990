@@ -3,11 +3,13 @@
 
     nfcrane.py RUN [RUN ...]            the checks and the events of each run
     nfcrane.py --table RUN [FROM TO]    its ticks one by one (from the crane's coming: tick 0 is the tick that makes it)
+    nfcrane.py --links RUN [RUN ...]    the chain in the sprites: how many links by radius, and their places against the rule
+    nfcrane.py --touch RUN [RUN ...]    what knocks him back: the cab's two boxes, the ball's, and the port's smaller ball
 
-The port's rules are msx/crane.asm's (cn_turn, cn_pivot, cr_pump, bl_tick), written out here number by number; the table of the
-pendulum is the program's ($A496). Compared each tick with MAME's trace: the cab's x, the ball's place. The angle, the radius and the
-speed are the model's: the trace does not hold them, but the ball's place is theirs. The links are the drawing's: their count and places
-come from the sprites (links())."""
+The port's rules are msx/crane.asm's (cn_turn, cn_pivot, cr_pump, bl_tick), written out number by number in cranerules.py; the table of
+the pendulum is the program's ($A496). Compared each tick with MAME's trace: the cab's x, the ball's place. The angle, the radius and the
+speed are the model's: the trace does not hold them, but the ball's place is theirs. The links are the drawing's ($A13E): their count and
+places come from the sprites of every tick; the rule they are held against is links()."""
 import collections
 import re
 import sys
@@ -15,87 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from nfcom import J  # noqa: E402
-
-CY, OPDX, OPY = 431, -8, 407
-
-
-class Crane:
-    """msx/crane.asm's crane: kr_init, then one tick() a logic tick. 8.8 numbers as the Z80 keeps them."""
-
-    def __init__(self):
-        p = J.prog()
-        self.sin = [int.from_bytes(p[0xA496 + 2 * i:0xA498 + 2 * i], "big") for i in range(65)]
-        self.x, self.vx, self.st, self.pump = 1855 << 8, -0x280, 1, 0
-        self.f39, self.f3b, self.f3c, self.age = 0, 1, 0, 0
-        self.ang, self.spd, self.r, self.px, self.py = 64 << 8, 0x280, 88, 1816, 320 - 136
-        self.bx, self.by, self.side, self.bage, self.snd = 1816, 320, 0, 0, []
-
-    def turn(self):
-        if self.age == 1:
-            return
-        x = self.x >> 8
-        if self.st == 1:
-            if x < 1631:
-                self.st, self.vx = 2, -self.vx
-        elif x >= 1769:
-            self.st, self.pump, self.vx = 1, 1, -0x200
-
-    def swing(self):
-        if not self.pump:
-            return
-        a = (self.ang >> 8) & 255
-        if not self.f39:
-            if self.spd >= 0 and a >= 64:
-                if self.f3c:
-                    self.f3b = self.f3b + 1 if self.f3b < 4 else 1
-                if self.spd >= 0x280:
-                    self.spd, self.f3c = 0x200, 1
-                self.spd += 0xC0
-                self.f39 = 1
-        elif self.spd < 0 and a < 64:
-            self.f39 = 0
-            return
-        if a < 64 or self.f3b == 1:
-            return
-        if self.spd >= 0:
-            if self.r < 136 and not self.age & 1:
-                if self.r == 96:
-                    self.snd.append("$1B")
-                self.r += 8
-        elif self.r != 88 and self.age & 1:
-            self.r -= 8
-
-    def ball(self):
-        self.bage += 1
-        a = (self.ang >> 8) & 255
-        if a >= 64:
-            self.spd -= 0x28
-            if not self.side & 1:
-                self.side = 1
-                self.snd.append("$1C")
-        else:
-            self.spd += 0x28
-            if not self.side & 2:
-                self.side = 2
-                self.snd.append("$1C")
-        self.ang = (self.ang + self.spd) & 0xFFFF
-        a = self.ang >> 8
-        d6 = a if a < 64 else 128 - a
-        h = self.r * self.sin[64 - d6]
-        self.bx = self.px + (h >> 8 if a < 64 else -((h + 255) >> 8))
-        self.by = self.py + (self.r * self.sin[d6] >> 8)
-
-    def tick(self, alive=True):
-        self.snd = []
-        self.age += 1
-        if alive:
-            self.turn()
-        if self.bage:
-            self.px, self.py = (self.x >> 8) + (self.vx >> 8) - 36, CY - 102
-        self.swing()
-        self.ball()
-        if alive:
-            self.x += self.vx
+from cranerules import CY, Crane  # noqa: E402
 
 
 def seen(q):
@@ -122,7 +44,7 @@ def walk(name):
     t0 = next((t for t in sorted(tr) if seen(tr[t])[0]), None)
     if t0 is None:
         return None, []
-    m, out = Crane(), []
+    m, out = Crane(J.prog()), []
     t = t0
     import copy
     while t in tr:
@@ -139,9 +61,87 @@ def dying(tr, t):
     return bool(c and c["dying"])
 
 
+LINK, LINK_AT = 0x424, -11          # the link's cell, and the cell's corner from the link's place
+
+
+def check_links(name):
+    run = J.Run(name)
+    t0, w = walk(name)
+    n, good, bad, cnt = 0, 0, [], collections.defaultdict(collections.Counter)
+    energy, hits, green = None, 0, 0
+    for k, q, m in w:
+        cab, ball, _ = seen(q)
+        if cab:
+            hits += energy is not None and cab["energy"] < energy
+            energy = cab["energy"]
+            if t0 + k in run.ticks and t0 + k in run.own:
+                own = "o" + str(next(s for s, o in q["objs"].items() if o["type"] == 0x16))
+                green += any(c[1] == 15 and c[7] == own for c in J.spr_cells(run.ticks[t0 + k][2], run.own[t0 + k][1]))
+        if not ball or t0 + k not in run.ticks or t0 + k not in run.own:
+            continue
+        got = sorted((x + q["cx"], y + q["cy"]) for code, pal, fx, fy, x, y, *_ in J.spr_cells(run.ticks[t0 + k][2], run.own[t0 + k][1])
+                     if code & 0xFFF == LINK)
+        want = sorted((x + LINK_AT, y + LINK_AT) for x, y in m.links() if -16 < x + LINK_AT - q["cx"] <= 256)
+        n += 1
+        cnt[m.r][len(got)] += 1
+        if got == want:
+            good += 1
+        else:
+            bad.append((k, m.r, got[:2], want[:2], len(got), len(want)))
+    print(f"{name}: {n} ticks with the ball; the links' cells at the rule's places in {good}" + (f"; other in {len(bad)}, first {bad[:3]}" if bad else ""))
+    print("   links by radius: " + "; ".join(f"{r}: " + ", ".join(f"{c} in {v} ticks" for c, v in sorted(cnt[r].items())) for r in sorted(cnt)))
+    print(f"   the cab is hit in {hits} ticks and drawn in palette 15 in {green}")
+
+
+CAB_TOUCH = ((-8, -72, 24, 24), (24, -24, 40, 24))      # $CCD0 by type, $D018
+BALL, PORT_BALL = (16, 16), (13, 15)                    # $D00A; msx/crane.asm bl_box
+
+
+def body(q):
+    """His body's box ($C92E): in the air, crouched, else."""
+    dy, h = (-32, 24) if q["st"] == 1 else (-20, 20) if q["d"] == 4 else (-26, 26)
+    return q["x"], q["y"] + dy, 4, h
+
+
+def over(a, b):
+    return abs(a[0] - b[0]) < a[2] + b[2] and abs(a[1] - b[1]) < a[3] + b[3]
+
+
+def check_touch(name):
+    """Every knock of the fight (his state 4 from the next tick) with the boxes as they lie in its tick; and the ticks in which the
+    ball's box lies on him, its 24 ticks since its last touch are over and no knock comes."""
+    t0, w = walk(name)
+    knocks, missed, wait = [], [], 0
+    for (k, q, _), (_, r, _) in zip(w, w[1:]):
+        cab, ball, _ = seen(q)
+        if not cab or not ball or cab["dying"] or q["st"] > 1:
+            continue
+        b = body(q)
+        by_cab = any(over(b, (cab["x"] + x, CY + y, a, h)) for x, y, a, h in CAB_TOUCH)
+        hit, port = (over(b, (ball["x"], ball["y"], a, h)) for a, h in (BALL, PORT_BALL))
+        if r["st"] == 4:
+            knocks.append((k, by_cab, hit, port))
+            wait = 25 if hit else wait      # (the 24 ticks begin after the touch's own)
+        elif hit and not wait:
+            missed.append(k)
+        wait = max(0, wait - 1)
+    ball = [n for n in knocks if n[2]]
+    print(f"{name}: {len(knocks)} knocks; by the cab's boxes alone {sum(c and not h for _, c, h, _ in knocks)}, by the ball's 16 x 16 {len(ball)} (of them "
+          f"{sum(not p for *_, p in ball)} in a tick in which the port's 13 x 15 does not reach him), by neither {[k for k, c, h, _ in knocks if not (c or h)]}; "
+          f"the ball on him and no knock: {len(missed)} ticks {missed[:6]}")
+
+
 def main(argv):
     if len(argv) < 2:
         sys.exit(__doc__)
+    if argv[1] == "--touch":
+        for name in argv[2:]:
+            check_touch(name)
+        return
+    if argv[1] == "--links":
+        for name in argv[2:]:
+            check_links(name)
+        return
     if argv[1] == "--table":
         name = argv[2]
         a, b = (int(argv[3]), int(argv[4])) if len(argv) > 4 else (0, 10 ** 6)
