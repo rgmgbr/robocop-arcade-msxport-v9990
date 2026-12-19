@@ -6,6 +6,7 @@ the destination's own byte, so a copy from layer B's store into the sprites' slo
 right there and draws nothing on the real chip. Here: every place of map 4's files that sends a command is known, with the mask
 it writes; a new one fails until it is looked at and written down. tools/v9k/jy4/wmtrace.tcl checks the commands of a run."""
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -77,6 +78,70 @@ class WriteMask(unittest.TestCase):
         blk = src[src.index("r4_ncmd:"):].splitlines()[1:5]
         self.assertTrue(blk[0].split(";")[0].split() == ["dw", "0,0,", "512,1920,", "256,128"], blk[0])     # layer B's half
         self.assertIn("dw 0FF00h", blk[2])
+
+
+class Seen(unittest.TestCase):
+    """j4seen.py on a round of its own: ten ticks, the camera at the round's start, the records' men standing in the view"""
+    TICKS = 10
+
+    def run_log(self, odd=None, waits=None, log=True):
+        """the checker's answer: every man of the crowd stands at window x 100, `odd` {record: his (x, y, hp) tick by tick} apart;
+        waits: {tick: (the fullest line, the records apart)}"""
+        import contextlib
+        import io
+        import tempfile
+        sys.path.insert(0, str(ROOT / "tools/v9k/jy4"))
+        import j4seen
+        odd, rows = odd or {}, []
+        for n in range(1, self.TICKS * len(j4seen.CROWD_RECORDS) + 1):
+            i, t = divmod(n - 1, self.TICKS)                        # (each record has the crowd's first slot for ten ticks)
+            r = j4seen.CROWD_RECORDS[i]
+            x, y, hp = odd[r][t] if r in odd else (356, 735, 1)
+            rows.append(f"T {n} 50.0 10 - 400 735 0 0 0 0 512 0 0 0 0 40 3 1 30 80 5 00 0")
+            if t:
+                rows.append(f"O {n} C8 1 4 {x} {y} 1 0 0 {hp} 0")
+            else:
+                rows.append(f"N {n} {r} 8 0")
+            if waits and n in waits or log and n == 1:
+                rows.append("JQ {} {} 0 0 - - {}".format(n, *(waits or {}).get(n, (16, 7))))
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "r4_log.txt").write_text("\n".join(rows) + "\n")
+            o = io.StringIO()
+            with contextlib.redirect_stdout(o):
+                ok = j4seen.report(d, d)                            # (no arcade runs there: the opening is not looked at)
+        return ok, o.getvalue()
+
+    def test_a_round_as_it_should_be(self):
+        ok, text = self.run_log()
+        self.assertTrue(ok, text)
+        self.assertIn("54 men made, 54 seen", text)
+
+    def test_the_man_who_fell_out_of_the_world(self):
+        ok, text = self.run_log({5: [(240, 607 + 30 * t, 1) for t in range(self.TICKS)]})
+        self.assertFalse(ok)
+        self.assertIn("LOST record 5", text)
+
+    def test_the_man_who_turned_round_at_the_edge(self):
+        ok, text = self.run_log({7: [(240 - 3 * t, 591, 1) for t in range(self.TICKS)]})
+        self.assertFalse(ok)
+        self.assertIn("FLED record 7", text)
+
+    def test_one_killed_out_of_the_view_is_no_fault(self):
+        ok, text = self.run_log({18: [(520, 751, int(t < 5)) for t in range(self.TICKS)]})
+        self.assertTrue(ok, text)
+        self.assertIn("killed out of the view [18]", text)
+
+    def test_the_man_nobody_asked_for(self):
+        ok, text = self.run_log(waits={n: (10, 50) for n in range(100, 341)})
+        self.assertFalse(ok)
+        self.assertIn("FORGOTTEN record 50: it waited 241 ticks", text)
+        self.assertTrue(self.run_log(waits={n: (10, 50) for n in range(100, 340)})[0])      # (8 s: the gate's own most)
+        self.assertTrue(self.run_log(waits={n: (11, 50) for n in range(100, 341)})[0])      # (a line too full for the widest man)
+
+    def test_a_log_without_the_waits_is_no_proof(self):
+        ok, text = self.run_log(log=False)
+        self.assertFalse(ok)
+        self.assertIn("NO WAITS in this log", text)
 
 
 if __name__ == "__main__":

@@ -17,8 +17,11 @@
 ; - Never held: the throwers that stand on their ledges ($1D v2: they can come from nowhere else), the slabs (their fall is
 ;   the arcade's), the motorcycle. They pass those that wait (g4_first).
 ; - Who waited comes in from out of the view: at his record's place while that lies there, else at the edge he was to come from,
-;   on his record's level; where that level has ended, at the other edge; else from his own edge down to the street (the
-;   sniper never: he waits for his girder). g4_place; the fixed code's spt_n takes it (J4_LT).
+;   on his record's level; where that level has ended (g4_way), at the other edge; else down to the street, from his own edge, or from
+;   the other where no street lies under his (the sniper never: he waits for his girder). Nobody is put where the map has
+;   ended; with no street at either edge (or no more girders) he stays behind at his record's place, out of the view: the boss
+;   waits for everybody. g4_place; the fixed code's spt_n takes it (J4_LT).
+; - The round's first tick: each at his record's place, as in the arcade (the window is still shut).
 ; - Nobody is dropped: G4_MAX refusals (8 s) and he comes whatever the count.
 ; - Its time: a head that waits is asked every second tick, the two queues in turn (J4_GH); what runs for every enemy lies in
 ;   RAM (J4_LV, J4_RW): the R800 reads the cartridge at about a microsecond a byte.
@@ -66,23 +69,23 @@ g4_go:  ld hl,0FFFFh            ; (as recorded)
         ld (G4_X),hl
         ld a,c
         ld (g_q),a
-        ld a,(g_tick)           ; a new tick: no refusal yet; the street's records apart join its queue as it has room
+        ld a,(g_tick)           ; a new tick: no refusal yet
         ld hl,g_rtk
         cp (hl)
         jr z,g4g1
         ld (hl),a
         inc hl
         ld (hl),0               ; (g_ref)
-        ld hl,sp_ap
-        ld b,7
-        xor a
+g4g1:   ld hl,sp_ap             ; the street's records apart join its queue as it has room, before every head that goes: with eight
+        ld b,7                  ; gone in one tick (he rides the lift up) the queue was empty, nobody asked here again and four
+        xor a                   ; men stood apart for 36 s
 g4g0:   or (hl)
         inc hl
         djnz g4g0
         ld a,FAR24_BANK
         ld hl,X24_g_join
         call nz,fx_far
-g4g1:   call g4_first           ; those that never wait before those that do
+        call g4_first           ; those that never wait before those that do
         call g4_head            ; A = the head's record
         call g4_never
         jp z,g4y0
@@ -91,21 +94,12 @@ g4g1:   call g4_first           ; those that never wait before those that do
         call g4_type
         jp z,g4y0               ; (a type with no room here: the pair)
         ld (g4_rw),hl
+        ld a,(V9_HOLD)          ; the round's opening (1-7Fh; a new life's is 80h on): the men of its first tick stand at their
+        dec a                   ; records' places, as in the arcade, on the window (0, 4, 5, 6) and beside it: record 3, 23 px out
+        cp 7Fh                  ; of it, heads their queue, and told to wait for a picture he held the others back until they came
+        jp c,g4_yes             ; from an edge (the lines' counts: tools/v9k/jy4/j4chk.py)
         call g4_place           ; where it comes in: (G4_X), (g4_y); CY nowhere now: it waits
         jr c,g4_no
-        ld a,(V9_HOLD)          ; the round's opening (1-7Fh), no picture to count yet: who stands in its first view is there as
-        dec a                   ; in the arcade, the others wait for it
-        cp 7Fh
-        jr nc,g4g3
-        ld hl,(G4_X)            ; (g4_place found its place on the window: an edge was its answer)
-        inc hl
-        ld a,h
-        or l
-        jr z,g4_no0
-        ld hl,0FFFFh
-        ld (G4_X),hl
-        jp g4_yes
-g4g3:
         call g4_wait            ; DE = its refusals
         ld a,d
         or a
@@ -372,26 +366,70 @@ g4p3:   call g4_edge
         ld a,(ix+0)             ; (a trooper flies)
         cp 008h
         jr z,g4p8
-        call g4_gnd             ; ground on its level there?
+        call g4_way             ; ground on its level there?
         jr nz,g4p8
-        ld a,b
-        xor 1
-        ld b,a
-        call g4_edge            ; at the other edge?
-        call g4_gnd
+        call g4_oth             ; at the other edge?
         jr nz,g4p8
         ld a,(ix+0)
-        cp 00Fh                 ; the sniper waits for his girder
-        scf
-        ret z
-        ld a,b
-        xor 1
-        ld b,a
-        call g4_edge            ; from its own, down to the street
-        ld de,G4_ST
-        ld (g4_y),de
+        cp 00Fh                 ; the sniper waits for his girder, till the arena: no more of them there
+        jr nz,g4p5
+        ld a,(cam_x+1)
+        cp (1792-256)/256
+        ret c
+        jr g4p7
+g4p5:   ld de,G4_ST             ; down to the street, from its own edge if there is one under it, else from the other: none
+        ld (g4_y),de            ; where the map has ended (the left edge at the round's start: two men fell out of the world there)
+        call g4_oth
+        jr nz,g4p8
+        call g4_oth
+        jr nz,g4p8
+        ld l,(ix+8)             ; on neither: RoboCop has left his street for good (the arena: he would wait for ever, and the boss
+        ld h,(ix+9)             ; for him). His record's place, if that is out of the view: he stays behind
+        ld (g4_y),hl
+        ld de,(cam_y)
+        or a
+        sbc hl,de
+        ld de,-36               ; his feet under the window's top, his head over its bottom line?
+        add hl,de
+        ld de,212+63
+        or a
+        sbc hl,de
+        jr nc,g4p7
+        ld l,(ix+6)             ; and -32 to 287 px from its left edge?
+        ld h,(ix+7)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,-256+32
+        add hl,de
+        ld de,256+64
+        or a
+        sbc hl,de
+        ret c                   ; in the view: nowhere now
+g4p7:   ld hl,0FFFFh            ; (as recorded)
 g4p8:   ld (G4_X),hl
         or a
+        ret
+g4_oth: ld a,b                  ; the other edge from now on: HL = its x, NZ ground there
+        xor 1
+        ld b,a
+        call g4_edge
+g4_way:                         ; HL = an edge's x, B = the edge: NZ ground there and 32 px on towards the view (HL, BC kept): put on
+        call g4_gnd             ; his girder's last pixels, or on a crate's top, a walker turned round and left, never seen (record
+        ret z                   ; 7). The sniper stands: his place is enough
+        ld a,(ix+0)
+        cp 00Fh
+        jr z,g4wy1
+        push hl
+        ld de,32
+        bit 0,b
+        jr z,g4wy0
+        ld de,-32
+g4wy0:  add hl,de
+        call g4_gnd
+        pop hl
+        ret
+g4wy1:  or a
         ret
 g4_edge:                        ; B = 1 the right edge, 0 the left: HL = the x there
         ld hl,(cam_x)
