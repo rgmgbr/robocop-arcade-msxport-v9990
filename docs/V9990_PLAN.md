@@ -11292,7 +11292,7 @@ place). The runs: 28 courses, tools/mamewalk_map3.lua and tools/v9k/map3.mk (`ma
 **Verified (V):**
 - **V [NF1] the pictures:** every picture is made again from the sprites, the tiles and the text of its tick: 2,604 of 2,845 snapshots of 20 runs equal in every pixel and 559 of 620 of the four made last, the others in the HUD's digits or the round's first black
   tick (jyproof.py; with another map's tiles none of 244 is equal).
-- **V [NF1] the plan's rule for the view** (docs/V9990_ROUND5_PLAN.md 3.2): in 125,593 frames the view never shows world x under 1,024 above y 512, nor x from 1,024 on below y 767. The camera goes 2 px a tick on the flights and 6 px a
+- **V [NF1] the plan's rule for the view** (docs/V9990_ROUND5_PLAN.md 3.2): in 153,225 frames (24 runs) the view never shows world x under 1,024 above y 512, nor x from 1,024 on below y 767. The camera goes 2 px a tick on the flights and 6 px a
   tick for 21 or 22 ticks at x 1,024, on the way up flight 6.
 - **V [NF1] the depth:** list 4 alone is in front of the flights (slabs, clamps, explosions, among themselves the later slot in front: 3,789 of 3,789 pairs). RoboCop, every enemy, bullets and pickups are behind them. The rail and the bar
   are behind RoboCop; the crane's cab is behind everything. Nothing in the tile layer moves, and no palette word changes in play.
