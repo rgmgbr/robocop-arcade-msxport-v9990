@@ -106,7 +106,7 @@ m4z2:   ld (hl),0E0h
         ld (hl),010h
         inc hl
         djnz m4z2
-m4z3:   call X31_ce_wait        ; the last cell copied
+m4z3:   call M5_QW              ; the last cell copied
         ld hl,(v9_npic)
         inc hl
         ld (v9_npic),hl
@@ -193,8 +193,7 @@ m4cu3:  ld l,a
         ld (CMDB+2),hl          ; SY
         ld a,d
         ld (CMDB+1),a
-        call X31_ce_wait
-        jp m4_cut
+        jp M5_CQ                ; (nf4) to the V9990, or into the queue while it copies another (msx/v9k/v9mach5.asm)
         if $ > X31_st_key
         error "msx/v9k/v9r5.asm: piece 2 reaches st_key"
         endif
@@ -273,7 +272,7 @@ m4r0:   ld hl,(rx)
         call m4r_g
         jr nz,m4r8
         ld hl,(ay16)            ; high up (his jump from a press at its top): his pieces on the top HUD band's lines go
-        ld de,-M4_TMAP_Y-64     ; through M4_TMAP into bank 1 (r4_grn sees to each piece's line and bank)
+        ld de,-N3_TMAP_Y-64     ; through N3_TMAP into bank 1 (r4_grn sees to each piece's line and bank)
         add hl,de
         ld a,h
         and 80h
@@ -342,12 +341,16 @@ m4x1:   push bc
         ld h,0
         ld de,M4_EXPL
         add hl,de
+        ld a,(nsat)             ; (its first entry: before the flights or behind them, msx/v9k/v9mach5.asm h5_xb)
+        push af
         push hl
         ld l,(ix+EX4_X)
         ld h,(ix+EX4_X+1)
         ld e,(ix+EX4_Y)
         ld d,(ix+EX4_Y+1)
         call m4_ae
+        pop af
+        call M5_XB
 m4x2:   ld de,-EX4_L
         add ix,de
         pop bc
@@ -473,6 +476,9 @@ m4_walk:                        ; the slots in use and shown: list 2's (the moto
         call m4wk1
         ld ix,XS_BB
         ld b,XS_N2B
+        call m4wk1
+        ld ix,XS_B5             ; (nf5) its third run (msx/ram.inc)
+        ld b,XS_N5
         call m4wk1
         ld a,(h_rec)
         inc a
@@ -729,6 +735,7 @@ m4s2:   ld a,(X31_scn_cur)
         ld (X31_scn_ptr),hl
         ld a,1
         ld (X31_scn_pend),a
+        call M5_MID             ; (msx/v9k/v9mach5.asm h5_mid) its colours of bank 0's entries 14 and 15 under the HUD's top group
 m4s3:   ld de,(camxw)           ; the HUD's stretch by the camera's x: A the floors, B the roof (its ground is line 188's)
         ld c,0
         ld hl,V5_HROOF-1
@@ -1066,6 +1073,9 @@ m4wx3:  ld a,b
         ret z
         ld hl,r4_wpx35
         jp m4_f35
+        if $ != M5_CUT
+        error "msx/v9k/v9r5.asm: m4_cut off msx/v9k/v9ram5.inc's M5_CUT"
+        endif
 m4_cut: ld hl,CMDB              ; (m4_cu's end) the command; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
         ld a,32                 ; interrupts' state kept (the closings' and set-ups' callers hold them off). Seven registers at a
 m4cut1: ld d,a                  ; time: a band's colours come a line late when its interrupt waits over 0.36 line (all 21: 0.6, 11:
@@ -1103,27 +1113,12 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         jp fx_far
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4, R5_CSEG5, R5_CSEG6
 m4_endh:                        ; the list is whole. The flights are layer A's: the arcade draws them in its list 4, over everybody but the
-        call H4_END             ; slabs, the clamps and the explosions (build/archive/nf1/arcade.md 3). The entries from m5_bh on stand
+        call H4_END             ; slabs, the clamps and some explosions (build/archive/nf1/arcade.md 3). The entries from m5_bh on stand
         ld a,(M4_AR)            ; behind layer A (bit 5 of an entry's last byte); none on the roof, where A is the cab's
         or a
         ret nz
-        ld hl,m5_bh
-        ld a,(nsat)
-        sub (hl)
-        ret z
-        ret c
-        ld b,a
-        ld l,(hl)
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld de,SATBUF+3
-        add hl,de
-        ld de,4
-m4eh1:  set 5,(hl)
-        add hl,de
-        djnz m4eh1
-        ret
+        ld a,(m5_bh)
+        jp M5_BHD               ; (msx/v9k/v9mach5.asm h5_bhd)
 m4_hfx:                         ; (m4_hudc) A = FAR34's bank, HL = its HUD's entry. The plain HUD (not STAGE CLEAR's) goes a shorter way
         push hl                 ; (msx/v9k/v9hud4q.asm): no input changed since the last picture: its part of the table and the
         ld a,l                  ; lines' counts copied; a change: r4_hudq first

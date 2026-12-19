@@ -33,7 +33,18 @@ foreach {v d} {r5_mode clear r5_fill 1 r5_after 2 r5_dt {} r5_lives {} r5_pics {
 set ::r5_f [open [file join $::bn_o r5_log.txt] w]
 proc r5_put {line} { puts $::r5_f $line }
 proc r5_b {n {off 0}} { peek [expr {$::rg_label($n) + $off}] }
-proc r5_w {a} { expr {[peek $a] + 256 * [peek [expr {$a + 1}]]} }
+# the crowd's second run of slots (XS_BB) lies in page 0: with the rules' page (msx/v9k/v9rul5.inc) the ticks have theirs in the mapper's segment 15,
+# which page 0 shows inside a tick alone, and the picture a copy of its last turn. From the round's first tick on (tk_go's call is t4_ti's) it is read there
+catch {unset ::r5_ti}
+catch { if {![array exists ::bl43]} { bn_labels 43 }; set ::r5_ti $::bl43(t4_ti) }
+proc r5_pk {a} {
+    if {$a < 0x100 && [info exists ::r5_ti]} {
+        set g [expr {$::rg_label(tk_go) + 1}]
+        if {[peek $g] + 256 * [peek [expr {$g + 1}]] == $::r5_ti} { return [debug read {Main RAM} [expr {15 * 16384 + $a}]] }
+    }
+    peek $a
+}
+proc r5_w {a} { expr {[r5_pk $a] + 256 * [r5_pk [expr {$a + 1}]]} }
 proc r5_wl {n {off 0}} { r5_w [expr {$::rg_label($n) + $off}] }
 foreach {n o} {type en_type x en_x y en_y frame en_frame face en_face var en_var act en_act hp en_hp dead en_dead} {
     set ::r5_o($n) [expr {$::rg_label($o) - $::rg_label(en_on)}]
@@ -73,11 +84,11 @@ proc r5_state {} {
     set s(joy) [r5_b joy]
     set s(objs) {}
     foreach {k on a} $::r5_blk {
-        if {[peek $on] == 0} continue
+        if {[r5_pk $on] == 0} continue
         if {$k eq "H" && [r5_b h_rec] != 255} continue
-        lappend s(objs) [list $k [peek [expr {$a + $::r5_o(type)}]] [peek [expr {$a + $::r5_o(var)}]] [r5_w [expr {$a + $::r5_o(x)}]] \
-            [r5_w [expr {$a + $::r5_o(y)}]] [peek [expr {$a + $::r5_o(frame)}]] [peek [expr {$a + $::r5_o(face)}]] \
-            [peek [expr {$a + $::r5_o(act)}]] [peek [expr {$a + $::r5_o(hp)}]] [peek [expr {$a + $::r5_o(dead)}]]]
+        lappend s(objs) [list $k [r5_pk [expr {$a + $::r5_o(type)}]] [r5_pk [expr {$a + $::r5_o(var)}]] [r5_w [expr {$a + $::r5_o(x)}]] \
+            [r5_w [expr {$a + $::r5_o(y)}]] [r5_pk [expr {$a + $::r5_o(frame)}]] [r5_pk [expr {$a + $::r5_o(face)}]] \
+            [r5_pk [expr {$a + $::r5_o(act)}]] [r5_pk [expr {$a + $::r5_o(hp)}]] [r5_pk [expr {$a + $::r5_o(dead)}]]]
     }
     set s(cab) {}
     if {$s(ed) >= 2 && [peek $::r5_vn] == 1} { set s(cab) [list [r5_w [expr {$::r5_vn + 2}]] 431] }

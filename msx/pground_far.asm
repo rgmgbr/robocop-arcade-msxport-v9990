@@ -475,7 +475,7 @@ pg_air_x:
         ld hl,(r_lastx)         ; a side probe on a solid: x back
         ld (rx),hl
         xor a
-        ld (rx_f),a
+pga_fx: ld (rx_f),a             ; (nf6: none of it in round 5: msx/v9k/v9gate5.asm r5_ptc)
 pga1:
         ld a,(r_f237)
         bit 1,a

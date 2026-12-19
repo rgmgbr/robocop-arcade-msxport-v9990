@@ -1,6 +1,7 @@
 """A small Z80 (nf0, 2026-12-19) for tests of short routines (tests/test_nf0.py runs msx/v9k/v9tail.asm in it): the documented instructions
-without IX, IY, the exchange set, I/O but OUT (n),A, and no interrupts; an unknown one stops with an error. Flags: S, Z, carry, and the half
-carry and parity left alone (nothing here reads them). mem is an object with rd(a) and wr(a, v)."""
+without the exchange set, I/O but OUT (n),A and IN A,(n) (inp), and no interrupts; an unknown one stops with an error. Flags: S, Z, carry, and the half
+carry and parity left alone (nothing here reads them). mem is an object with rd(a) and wr(a, v). (nf4) IX and IY, CPL, NEG, SCF, CCF, the
+words between the memory and BC, DE, SP; traps: {address: routine(cpu)}, run in place of what stands there, then RET."""
 
 
 class Z80:
@@ -13,6 +14,9 @@ class Z80:
         self.pc = self.sp = 0
         self.iff = 1
         self.n = 0
+        self.ix = self.iy = 0
+        self.traps = {}
+        self.inp = lambda p: 0xFF                                           # IN A,(p): what the port gives
 
     # --- registers
     def pair(self, k):
@@ -71,7 +75,74 @@ class Z80:
         if k != 7:
             self.r["A"] = t & 255
 
+    def index(self, k):
+        """an instruction past DDh (k "ix") or FDh ("iy")"""
+        op = self.imm()
+        x, y, z, v = op >> 6, op >> 3 & 7, op & 7, getattr(self, k)
+        at = lambda: (v + (self.imm() ^ 128) - 128) & 0xFFFF                                                 # noqa: E731
+        if op == 0x21:
+            v = self.imm2()
+        elif op in (0x22, 0x2A):
+            a = self.imm2()
+            if op == 0x22:
+                self.m.wr(a, v & 255)
+                self.m.wr(a + 1, v >> 8)
+                return
+            v = self.m.rd(a) | self.m.rd(a + 1) << 8
+        elif op in (0x23, 0x2B):
+            v += 1 if op == 0x23 else -1
+        elif op in (0x09, 0x19, 0x29, 0x39):
+            v += v if op == 0x29 else self.pair(("BC", "DE", "HL", "SP")[op >> 4])
+            self.cf = v >> 16
+        elif op in (0x34, 0x35):
+            a = at()
+            t = (self.m.rd(a) + (1 if op == 0x34 else -1)) & 255
+            self.m.wr(a, t)
+            self.zf, self.sf = int(t == 0), t >> 7
+            return
+        elif op == 0x36:
+            a = at()
+            self.m.wr(a, self.imm())
+            return
+        elif x == 1 and z == 6 and y != 6:
+            self.put(y, self.m.rd(at()))
+            return
+        elif x == 1 and y == 6 and z != 6:
+            self.m.wr(at(), self.get(z))
+            return
+        elif x == 2 and z == 6:
+            self.alu(y, self.m.rd(at()))
+            return
+        elif op == 0xE1:
+            v = self.pop()
+        elif op == 0xE5:
+            self.push(v)
+            return
+        elif op == 0xE9:
+            self.pc = v
+            return
+        elif op == 0xCB:
+            a = at()
+            op = self.imm()
+            b, t = op >> 3 & 7, self.m.rd(a)
+            if op & 7 != 6:
+                raise ValueError(f"z80mini: DD CB d {op:02X}h at {self.pc - 4:04X}h")
+            if not op >> 6:
+                self.m.wr(a, self.shift(b, t))
+            elif op >> 6 == 1:
+                self.zf = int(not t >> b & 1)
+            else:
+                self.m.wr(a, t & ~(1 << b) if op >> 6 == 2 else t | 1 << b)
+            return
+        else:
+            raise ValueError(f"z80mini: DD/FD {op:02X}h at {self.pc - 2:04X}h")
+        setattr(self, k, v & 0xFFFF)
+
     def step(self):
+        if self.pc in self.traps:
+            self.traps[self.pc](self)
+            self.pc = self.pop()
+            return
         self.n += 1
         op = self.imm()
         x, y, z = op >> 6, op >> 3 & 7, op & 7
@@ -163,10 +234,20 @@ class Z80:
             self.setp("HL", v)
         elif op == 0xD3:
             self.out(self.imm(), self.r["A"])
+        elif op == 0xDB:
+            self.r["A"] = self.inp(self.imm()) & 255
         elif op == 0xCB:
             self.cb(self.imm())
         elif op == 0xED:
             self.ed(self.imm())
+        elif op in (0xDD, 0xFD):
+            self.index("ix" if op == 0xDD else "iy")
+        elif op == 0x2F:
+            self.r["A"] ^= 255
+        elif op == 0x37:
+            self.cf = 1
+        elif op == 0x3F:
+            self.cf ^= 1
         else:
             raise ValueError(f"z80mini: {op:02X}h at {self.pc - 1:04X}h")
 
@@ -180,12 +261,16 @@ class Z80:
         elif x == 3:
             self.put(z, v | 1 << y)
         else:
-            left = y in (0, 2, 4)
-            c = v >> 7 if left else v & 1
-            new = {0: c, 1: c, 2: self.cf, 3: self.cf, 4: 0, 5: v >> 7, 7: 0}[y]
-            v = (v << 1 & 255 | new) if left else (v >> 1 | new << 7)
-            self.put(z, v)
-            self.cf, self.zf, self.sf = c, int(v == 0), v >> 7
+            self.put(z, self.shift(y, v))
+
+    def shift(self, y, v):
+        """RLC, RRC, RL, RR, SLA, SRA, SRL of v: its new value, the flags set"""
+        left = y in (0, 2, 4)
+        c = v >> 7 if left else v & 1
+        new = {0: c, 1: c, 2: self.cf, 3: self.cf, 4: 0, 5: v >> 7, 7: 0}[y]
+        v = (v << 1 & 255 | new) if left else (v >> 1 | new << 7)
+        self.cf, self.zf, self.sf = c, int(v == 0), v >> 7
+        return v
 
     def ed(self, op):
         if op in (0x42, 0x52, 0x62, 0x72):
@@ -199,6 +284,16 @@ class Z80:
                     self.setp(k, self.pair(k) + d)
                 if op == 0xA0 or not self.pair("BC"):
                     break
+        elif op == 0x44:
+            a, self.r["A"] = self.r["A"], 0
+            self.alu(2, a)
+        elif op & 0xC7 == 0x43:
+            a, k = self.imm2(), ("BC", "DE", "HL", "SP")[op >> 4 & 3]
+            if op & 8:
+                self.setp(k, self.m.rd(a) | self.m.rd(a + 1) << 8)
+            else:
+                self.m.wr(a, self.pair(k) & 255)
+                self.m.wr(a + 1, self.pair(k) >> 8)
         else:
             raise ValueError(f"z80mini: ED {op:02X}h at {self.pc - 2:04X}h")
 

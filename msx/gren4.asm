@@ -4,7 +4,7 @@
 ; the bytes they ran before, at their places
 x_gr_hit4:                      ; IX -> a grenade's bullet, in flight or rolling: NZ, it ends (its explosion)
         call gr_deck
-        ld l,(ix+3)             ; (msx/m1far.asm gr_hit, the same: his shots, his punch, its touch)
+gr4_h:  ld l,(ix+3)             ; (msx/m1far.asm gr_hit, the same: his shots, his punch, its touch)
         ld h,(ix+4)
         ld (bx_b),hl
         ld l,(ix+6)

@@ -10,6 +10,9 @@ set ::jb_ram 0
 set ::jb_keep 0                ;# (tools/v9k/jy4/j4run.tcl: single frames into one file)
 set ::jb_on 0
 set ::JB_LN [expr {1368.0 / 21477270.0}]
+# ::jb_in N: (nf4) so many seconds into each line it is read: a line begins with its blank (9.3 us in openMSX, 10.8 on the chip), in which the
+# bands write their colours; the default 0 reads them amid those writes. 0.0000085: at the blank's end, what the line then shows
+if {![info exists ::jb_in]} { set ::jb_in 0 }
 proc jb_go {name t n} { after time [expr {$t - [machine_info time]}] [list jb_now $name $n] }
 proc jb_now {name n} {
     if {$::jb_on} return
@@ -48,7 +51,7 @@ proc jb_regs {line} {
     if {$r ne $::jb_last} { jb_put R $line $r; set ::jb_last $r }
 }
 proc jb_at {line cmd} {
-    set t [expr {$::jb_t0 + ($::jb_i * 262 + $line) * $::JB_LN - [machine_info time]}]
+    set t [expr {$::jb_t0 + ($::jb_i * 262 + $line) * $::JB_LN + $::jb_in - [machine_info time]}]
     after time [expr {$t > 0 ? $t : 0}] $cmd
 }
 proc jb_first {} {

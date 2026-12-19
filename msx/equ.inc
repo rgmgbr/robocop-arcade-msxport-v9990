@@ -299,6 +299,7 @@ ZJ_N:      equ RAMX_AT-3       ;   msx/far3.asm bp_screen's picture unpacked alr
 nd_entry:  equ FAR_AT          ; msx/far13.asm's (FAR13_BANK, F13a): the ending (round 10, mode 3 via msx/far9.asm)
 sb_load17: equ FAR_AT          ; msx/far17.asm's (FAR17_BANK, F8b: map 3): the slabs' pictures at the map's start, a
 sb_new17:  equ FAR_AT+3        ;   slab's record (msx/far6.asm x_ty_queue), their tick (msx/drumvdp.asm bk_tick_d), their
+sb_rul17:  equ FAR_AT+21       ; (nf5) the slabs' and the clamps' ticks in the arcade's turn (msx/v9k/v9gate5.asm j5i_sp)
 sb_tick17: equ FAR_AT+6        ;   job's step (msx/liftvdp.asm lv_step)
 sb_step17: equ FAR_AT+9
 o13_17:    equ FAR_AT+12       ;   (F8b5) the clamp pair's tick (msx/far6.asm tr_13's o13_tick)
@@ -442,6 +443,9 @@ X4_END:    equ RAM2_AT+913h     ;   the room's end: bm_reqc, its first three byt
 X4_S3:     equ RAM3_AT+225h     ; msx/bike.asm exf_e
 X4_S4:     equ RAM3_AT+239h     ; msx/bike.asm x_ex_ai
 X4_S5:     equ RAM3_AT+6F7h     ; msx/thrower.asm grt_h
+X5_TW:     equ RAM3_AT+530h     ; (nf5: map 3's) msx/thrower.asm thw2
+X5_TE:     equ RAM3_AT+56Ch     ; msx/thrower.asm th_end
+X5_GS:     equ RAM3_AT+634h     ; (nf6: map 3's) msx/thrower.asm gr_spawn
 X4_X1:     equ RAMX_AT+1Eh      ; msx/ramx.asm xl2_p
 X4_X2:     equ RAMX_AT+73h      ;   xl2_e
 X4_X3:     equ RAMX_AT+56h      ;   xl2e (jy10: past a free slot's turn)

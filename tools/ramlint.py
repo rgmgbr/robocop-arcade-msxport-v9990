@@ -67,7 +67,7 @@ SIZE = {
                                                     #   the next name
     "XS_B1": "XS_NA*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
     "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN", "J4_HIT": "2*NSHOTS", "J4_GX": "3",   # (jy5) map 4's explosions and $29's block
-    "EX5": "EX4_N*EX4_L", "J5_HIT": "2*NSHOTS", "J5_GX": "3", "G5_TL": "2",         # (nf2) map 3's the same
+    "EX5": "EX4_N*EX4_L", "J5_HIT": "3*NSHOTS", "J5_GX": "3", "G5_TL": "2",         # (nf2) map 3's the same
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
@@ -107,7 +107,7 @@ OWN_NAME = [
                                                    #   map 4's too, (nf2) map 3's
     (r"H2_BLK", (2,), "play"),                     # (m2h) map 2's second slot H (msx/ram.inc: MAPRAM's free bytes there)
     (r"EX4|AR_(BLK|BOX|LN|NC|CU)|J4_HIT|J4_GX|G4_(X|WAS|TL)", (4,), "play"),  # (jy5) map 4's own bytes (msx/ram.inc EX4 on)
-    (r"EX5|J5_(HIT|GX)|G5_(X|WAS|TL)", (3,), "play"),  # (nf2) map 3's own bytes (msx/ram.inc EX5 on)
+    (r"EX5|J5_(HIT|GX)|G5_(X|WAS|TL)|W5_\w+", (3,), "play"),  # (nf2, nf5) map 3's own bytes (msx/ram.inc EX5 on)
     (r"h_rec2|tk_new", (2, 3, 4, 5, 6, 7), "play"),  # (jy2) the second pair's byte and her taker's first ticks: only map 2
                                                    #   sets them, but msx/ramx.asm x_h_step reads both on every map with a
                                                    #   pair: any other value there starts a second hostage (msx/far7.asm
@@ -232,6 +232,8 @@ ALLOW.update({
     frozenset(("VN_XW", "tc_slot")): "map 1 has no boss bank (st_bbank 0): msx/enemies.asm en_step and vb_spawn read no van name",
     frozenset(("VN_WO", "tc_slot")): "map 1 has no boss bank (st_bbank 0): msx/enemies.asm en_step and vb_spawn read no van name",
 })
+# (nf5) map 3's third run of crowd slots: the V9990 edition's alone, and its ROM holds no copy of the pieces for map 3 (PC_R8MAPS 0)
+ALLOW[frozenset(("XS_B5", "PCQX"))] = "(nf5) msx/pieces_r8.asm's keys: that copy of the pieces is not in the V9990 edition (PC_R8MAPS 0)"
 # (jy5) map 4's places in the RAM code (msx/equ.inc X4_): code, not data
 ALLOW.update({frozenset((n, "ram2_code")): "(jy5) a place in msx/ram2.asm's code itself: x_en_room's room, dead in the V9990 edition"
               for n in ("X4_BMC", "X4_EXS", "X4_EXF", "X4_EX7")})

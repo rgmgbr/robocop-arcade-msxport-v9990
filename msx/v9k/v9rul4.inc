@@ -8,6 +8,11 @@
 ; Segment 15, as the ticks see it: 0004h-00F9h the crowd's second run of slots (msx/ram.inc XS_BB), which lives here (T4_PI gives the
 ; picture its copy); 2F80h-2FFFh the crowd gate's lines (GWORK), 3FC0h-3FFFh its bytes (G_V9, sp_ap); the pieces between them:
 ;   a bank's routines at their own place less RSnn, each piece from a label up to another (tools/v9k/rul4.py reads these lines)
+;   (what the ticks have there beside them:)
+;= 0000h 0100h the crowd's slots
+;= 2F80h 3000h the gate's lines
+;= 3D00h 3E00h the picture's counts
+;= 3FC0h 4000h the gate's bytes
 RS40:      equ 9F00h            ; the type bank, whole but for its jump table
 RS36:      equ 7F00h            ; the crowd gate
 RS10:      equ 7B00h            ; RoboCop's ground and knock-back, the troopers and the sniper, the scenery's frames

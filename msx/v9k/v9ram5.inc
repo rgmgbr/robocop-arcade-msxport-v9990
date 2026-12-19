@@ -22,13 +22,23 @@ S5_APAT:   equ 896              ; of layer A
 ; --- map 3's own variables in page 0 (msx/v9k/v9ram4.inc M4_VAR: 0 at a round's start, kept at a new life)
 m5_late:   equ M4_VAR+26        ; 0 until the flight that the arcade makes two floors up is there, then what m4_col adds to its columns
 m5_bh:     equ M4_VAR+31        ; the picture's first entry behind layer A (msx/v9k/v9r5.asm m4_endh)
-m5_v4:     equ M4_VAR+32        ; 6 bytes for the drawing of the floors (step nf4)
+m5_v4:     equ M4_VAR+32        ; 6 bytes for the drawing of the floors (step nf4):
+m5_qn:     equ m5_v4            ;   the copies' queue (msx/v9k/v9mach5.asm h5_cq): 0 off (outside the picture's objects), else the copies that wait + 1,
+m5_qh:     equ m5_v4+1          ;   its first one's and
+m5_qt:     equ m5_v4+2          ;   its next free place, from M5_T4
 m5_v6:     equ M4_VAR+38        ; 5 for the crane's (step nf6)
 ; --- map 3's rooms in page 0 for the code and the bytes of the steps that draw (build/archive/nf2/iface.md 3)
 M5_R4:     equ M4_R6            ; 192Ah-1AE6h (445 B): the floors' objects (nf4; a list laid by msx/v9k/v9mach5.asm m5_set),
 M5_R4E:    equ M4_R6E
 M5_R4B:    equ M4_R6B           ; 12E0h-13FFh (288 B): nf4's too
 M5_R4BE:   equ M4_R7
+M5_XB:     equ M5_R4            ; (nf4; both are msx/v9k/v9mach5.asm's) an explosion's entries from A on, IX its place in EX5: their depth
+M5_BHD:    equ M5_R4+19         ; A = an entry: it and all after it stand behind layer A
+M5_MID:    equ M5_R4+44         ; (nf4) HL = a scene's record: its own entries 14 and 15 under the HUD's top group into MID's run
+M5_CQ:     equ M5_R4+57         ; (nf4) a new cell's copy, in CMDB (msx/v9k/v9r5.asm m4_cu): to the V9990, or into the queue while it copies
+M5_QW:     equ M5_R4+144        ;   all that wait copied, the V9990 idle (the picture's end)
+M5_CUT:    equ 11FEh            ; m4_cut, msx/v9k/v9r5.asm's own (checked there): CMDB's command to the V9990
+M5_SO:     equ M5_R4B           ; the walk over the solids near the window (A of them, HL = the routine for each)
 M5_R6:     equ M4_R7            ; 1400h-15AFh (432 B): the crane's (nf6; msx/v9k/v9boss5r.asm c5_set)
 M5_R6E:    equ M4_R7E
 M5_R6B:    equ 2AC0h            ; 2AC0h-2B6Ch (173 B): nf6's too, past this map's last key (round 4 has 256 keys more)
@@ -36,6 +46,6 @@ M5_R6BE:   equ M4_HR
                                 ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that last
                                 ;   from one picture to the next, 0 at a round's start:
 M5_T4:     equ 3000h            ; 3000h-307Fh: nf4's, but lost at each new life (msx/v9k/v9boot.asm LC_SAVE: the lines' counts while
-                                ;   the windows move)
+                                ;   the windows move): the copies' queue, 16 of 8 bytes, empty between two pictures
 M5_W4:     equ 3080h            ; 3080h-30BFh: nf4's, kept at a new life
 M5_W6:     equ 30C0h            ; 30C0h-30FFh: nf6's, the same

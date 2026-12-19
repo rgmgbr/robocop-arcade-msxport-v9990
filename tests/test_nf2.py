@@ -99,8 +99,8 @@ def entries(text):
 
 
 class Entries(unittest.TestCase):
-    KNOWN = {("r4t_con", "r4_none"), ("r4t_cof", "r4_none"), ("r4t_lcl", "r4_lcl")}      # the arrest's, round 4's alone; the rules' page out
-    #                                                                                      and back, which map 3 has none of yet
+    KNOWN = {("r4t_con", "r4_none"), ("r4t_cof", "r4_none"), ("r4t_lcl", "r5t_lcl")}     # the arrest's, round 4's alone; the rules' page out
+    #                                                                                      and back, each round's own
 
     def wrong(self, a, b):
         return [(x, y) for x, y in zip(a, b) if x != y and (x, y) not in self.KNOWN] + ([("length", len(a), len(b))] if len(a) != len(b) else [])
@@ -173,6 +173,8 @@ class Page0(unittest.TestCase):
         cls.lab = labels(f"{pre}.far41.labels")
         bank = rom[cls.lab["FAR41_BANK"] * 8192:][:8192]
         cls.pieces = lists(bank, cls.lab["r4_ovl"])
+        f37 = labels(f"{pre}.far37.labels")                                     # (step nf4's, which m4_endh goes on into)
+        cls.floors = lists(rom[cls.lab["FAR37_BANK"] * 8192:][:8192], f37["m5_ovl"])
         cls.v5m = rom[cls.lab["V5M_BANK"] * 8192:][:8192]
         cls.at = [(f"{p:04X}h", p, p + len(d)) for p, d in cls.pieces]
         g = cls.lab
@@ -182,7 +184,7 @@ class Page0(unittest.TestCase):
 
     def mem(self):
         m = Mem()
-        for p, d in self.pieces:
+        for p, d in self.pieces + self.floors:
             m.b[p:p + len(d)] = d
         return m
 
