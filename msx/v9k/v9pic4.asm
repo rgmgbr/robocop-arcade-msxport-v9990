@@ -351,7 +351,11 @@ r4_grn:                         ; C = the slot slot_of gave a piece's own cell, 
         push de
         ld de,(ay16)
         add hl,de
+        if V9R5
+        ld de,-N3_TMAP_Y        ; (a line higher than round 4's: his hips on a middle floor stay in his own bank)
+        else
         ld de,-M4_TMAP_Y
+        endif
         add hl,de
         pop de
         bit 7,h

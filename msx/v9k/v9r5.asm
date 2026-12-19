@@ -272,7 +272,7 @@ m4r0:   ld hl,(rx)
         call m4r_g
         jr nz,m4r8
         ld hl,(ay16)            ; high up (his jump from a press at its top): his pieces on the top HUD band's lines go
-        ld de,-M4_TMAP_Y-64     ; through M4_TMAP into bank 1 (r4_grn sees to each piece's line and bank)
+        ld de,-N3_TMAP_Y-64     ; through N3_TMAP into bank 1 (r4_grn sees to each piece's line and bank)
         add hl,de
         ld a,h
         and 80h

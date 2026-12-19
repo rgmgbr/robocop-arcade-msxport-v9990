@@ -459,7 +459,7 @@ V9R5BANK0 ?= $(if $(filter 55,$(LAB)),,V5M=$(V9G5)/v5m.bin)
 # - ZX0 streams for the set-up (tools/zx0.py pack), over the ends of the effects' banks: NAME=file, NAME_BANK and NAME_AT its first byte's
 #   place, unpacked by msx/v9k/v9tail.asm
 #   (nf2) round 5's own cells, layer A's patterns, layer B's in two
-V9R5TAILS ?= $(if $(filter 55,$(LAB)),,V5CEL=$(V9G5)/cel5.zx0 V5FRO=$(V9G5)/fro0.zx0 V5BA0=$(V9G5)/bac0.zx0 V5BA1=$(V9G5)/bac1.zx0)
+V9R5TAILS ?= $(if $(filter 55,$(LAB)),,V5CEL=$(V9G5)/cel5.zx0 V5CE6=$(V9G5)/cel6.zx0 V5FRO=$(V9G5)/fro0.zx0 V5BA0=$(V9G5)/bac0.zx0 V5BA1=$(V9G5)/bac1.zx0)
 V9R5ARGS = $(foreach b,$(V9R5BANKS),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS),--tail $(b))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
