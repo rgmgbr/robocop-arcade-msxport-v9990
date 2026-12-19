@@ -74,7 +74,9 @@ r5rm1:  ld e,(hl)
         djnz r5rm1
         ret
 
-g5_gate:                        ; C = a slot's queue, its head waiting for a free slot: CY it comes now (BC spent)
+g5_gate:                        ; (FAR24's g2_oth, by g2_gate) C = a slot's queue, its head waiting for a free slot: CY it comes now, NC it
+        xor a                   ; waits (BC spent; IX, IY, 8000h's bank kept). g_on 1: no record is dropped (msx/v9k/v9gate4.asm g4_gate)
+        ld (g_on),a
         scf
         ret
 
