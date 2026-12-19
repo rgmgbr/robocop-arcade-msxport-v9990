@@ -50,6 +50,8 @@ proc r4l_fight3 {t order when} {
     if {$::r4_st(ar)} { return - }
     r4_fight $t $order
 }
+# (pairboss: jy2's walked against the drum at x 1632 for ever when the sweeps before it had not broken it)
+set ::r4_walks(pairboss) [lreplace $::r4_walks(pairboss) end-2 end-2 {r4l_to 1690 punch} {r4l_to 1740 walk}]
 set ::r4_walks(alive) {{r4l_to_boss punch} {r4l_spare {1 2 43 29 8 15 9 5 3}} {r4l_weak} {r4l_fight2 {1 2}}}
 set ::r4_walks(die_end) {{r4l_to_boss shoot} {r4l_fight3 {1 2} end}}
 set ::r4_walks(die_talk) {{r4l_to_boss shoot} {r4l_fight3 {1 2} talk}}

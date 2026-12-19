@@ -10,7 +10,9 @@
 ;     crowd, the solids, all that the V9990 was given);
 ;   - those let in and not on the window yet, by their rooms (so several may come in one tick, as the arcade's groups);
 ;   - a slab that falls or is about to: 3 a line down to the ground;
-;   - what grows: RoboCop's jump over him, a body where a walker stands (two more on its 16 lowest lines), a trooper's bullets.
+;   - what grows: RoboCop's jump over him, a body where a walker stands (two more on its 16 lowest lines), a trooper's bullets;
+;   - who is in the air between the girders and the street: 3 a line where he comes down; RoboCop over the street (on the lift, up
+;     high, jumping): 4 a line on his height there (g4_down).
 ; - Refused G4_PAT times (two seconds), the last one is left out ("until there is room": the crowd that stays never leaves its whole room).
 ; - Never held: the throwers that stand on their ledges ($1D v2: they can come from nowhere else), the slabs (their fall is
 ;   the arcade's), the motorcycle. They pass those that wait (g4_first).
