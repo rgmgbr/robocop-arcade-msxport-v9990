@@ -614,13 +614,13 @@ va5:                            ; 5 ($AC44): back home; there the riders hold, t
         adc hl,de
         ld e,(ix+GHOME)
         ld d,(ix+GHOME+1)
+        or a
+        sbc hl,de               ; CY: next < home
         bit 7,(ix+GVX+1)
         jr z,va5p
-        ex de,hl                ; (left: on while home <= next)
+        ccf                     ; (left, $AC60: on while home <= next, so it stands at home itself, not a pixel short)
 va5p:
-        or a                    ; (right: on while next < home)
-        sbc hl,de
-        jr nc,va5_home
+        jr nc,va5_home          ; (right, $AC68: on while next < home)
         call v22_tracks
         jp v22_grab
 va5_home:
@@ -1686,6 +1686,11 @@ bld2:
         ld e,(hl)
         inc hl
         ld d,(hl)               ; DE = its y
+        if V9K                  ; (jy5) the V9990 edition's explosions (EX4) stand at the arcade's own place, 8 lower than the
+        ld hl,8                 ; script's (the 2/3 picture's)
+        add hl,de
+        ex de,hl
+        endif
         pop af
         call map8
         ld l,(ix+GX)

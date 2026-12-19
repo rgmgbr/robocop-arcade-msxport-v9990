@@ -419,7 +419,28 @@ g_fullf:   equ FAR_AT+27       ; (K4k) FAR24's (M1C: from FAR30): a street recor
 g_bikef:   equ FAR_AT+24       ; (K4i) FAR24's (M1C: from FAR30): the bike's record at the street queue's head, the others kept (CY: done)
 g_bkff:    equ FAR_AT+1F00h    ; (m2s16, V9K) FAR24's: sq_head (msx/ram2.asm x_sqh2): the bike's record with the street's queue full
 g4_gatef:  equ FAR_AT          ; (jy5, V9K) FAR36's: map 4's crowd gate (msx/v9k/v9gate4.asm, from msx/v9k/v9gate.asm g2_gate)
+r4_ramf:   equ FAR_AT+6        ; (jy5, V9K) FAR36's: map 4's places in the RAM code (msx/v9k/v9gate4.asm r4_ram, from msx/far7.asm sih4)
+x7_m4f:    equ FAR_AT+9        ;   and its explosions' slot's tick (x7_m4, from msx/ram2.asm x4_ex7)
+gr_hit4:   equ FAR_AT+01FFDh   ; (jy5, V9K) FAR18's: map 4's grenades (msx/gren4.asm, from msx/thrower.asm grt_h)
+w3_4:      equ FAR_AT+01FFDh   ; (jy5, V9K) FAR40's: weapon 3's shot's tick (msx/solids.asm w3_tick, from msx/v9k/v9gate4.asm j4i_pk)
 r4_onf:    equ FAR_AT+3        ; (jy5, V9K) FAR36's: map 4's own code in the RAM copy of page 1, on or off (msx/scrinit_far.asm)
+; (jy5, V9K) What map 4 changes in the code copied into RAM at every round's set-up (RAM2, RAM3, the overlay: msx/v9k/v9gate4.asm r4_ram,
+; after the copies and on map 4 alone): maps 1 and 2 run test ROM 54's bytes at test ROM 54's places. Each file checks its own
+X4_BMC:    equ RAM2_AT+8B8h     ; msx/ram2.asm, in x_en_room's dead room: bm_reqc's on map 4,
+X4_EXS:    equ RAM2_AT+8BFh     ;   ex_spawn's (the explosions' table EX4),
+X4_EXF:    equ RAM2_AT+8E1h     ;   ex_first's end,
+X4_EX7:    equ RAM2_AT+8F1h     ;   x_ex_ai's;
+X4_END:    equ RAM2_AT+913h     ;   the room's end: bm_reqc, its first three bytes a place too
+X4_S3:     equ RAM3_AT+225h     ; msx/bike.asm exf_e
+X4_S4:     equ RAM3_AT+239h     ; msx/bike.asm x_ex_ai
+X4_S5:     equ RAM3_AT+6F7h     ; msx/thrower.asm grt_h
+X4_X1:     equ RAMX_AT+1Eh      ; msx/ramx.asm xl2_p
+X4_X2:     equ RAMX_AT+73h      ;   xl2_e
+X4_HS:     equ RAMX_AT+191h     ;   x_hit_s, x_hit_e (in q_dat's room: no rule of F7j's runs here)
+X4_HE:     equ RAMX_AT+19Ch
+X4_B1:     equ RAMX_AT+76h      ;   the type bank's operands: x_sm2x, sdc_a, sdfw_a
+X4_B2:     equ RAMX_AT+224h
+X4_B3:     equ RAMX_AT+23Fh
 g_blogf:   equ FAR_AT+30       ; (CR2, CR2W lab builds) FAR24's: CY while map 1's street backlog lasts (msx/v9k/v9gate.asm v9g_blog)
 g_scwf:    equ FAR_AT+33       ; (CR2, CR2W 3) FAR24's: CY the camera holds this tick (v9g_scw)
 flg10:     equ FAR_AT+48       ; (F7j4) msx/far10.asm's: over the table's 32, the effects give way first (robo_sprites rs_rm)

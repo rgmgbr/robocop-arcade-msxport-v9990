@@ -352,7 +352,7 @@ x_ty_ai:                        ; (x_ai3's end) its tick
         error "msx/far6.asm x_ty_ai: ty_idx's 64 bytes cross a page, or TR_TICK moved"
         endif
 
-        if V9K
+        if J4B
 td_boom:                        ; (jy5; x_ty_death, the script's first step: the kill's own tick) map 4's trooper $08 and slab
         ld a,(st_map)           ; $12: the explosion their script starts with ($5098 F2; MAME j4h 1412, j4s 1796) in the
         cp 4                    ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
@@ -380,7 +380,7 @@ tdb1:   push de
         ret
         endif
 x_ty_death:                     ; (en_death, DE = its step x 2) HL -> its death script (here: en_death reads it
-        if V9K                  ; at once), DE kept
+        if J4B                  ; at once), DE kept
         ld a,d
         or e
         call z,td_boom
@@ -487,8 +487,8 @@ tm1:
 tm_ga:
         call nz,tm_air
 tm_y:
-        if V9K
-        call tm_dk
+        if J4B
+        call J4_YW
         else
         ld hl,(en_y)
         endif
@@ -504,15 +504,9 @@ tm_gone:
         xor a
         ld (en_on),a
         ret
-        if V9K
-tm_dk:                          ; (jy5) HL = en_y; on map 4 whatever stands on the conveyor first goes with it (J4_YW: msx/v9k/
-        ld a,(st_map)           ; v9gate4.asm j4_img, its first routine, at robo_sprites' rs_s8)
-        cp 4
-        jp z,J4_YW
-        ld hl,(en_y)
-        ret
-J4_YW:     equ rs_s8
-        endif
+        if J4B
+J4_YW:     equ rs_s8            ; (jy5) HL = en_y; on map 4 whatever stands on the conveyor first goes with it (msx/v9k/v9gate4.asm
+        endif                   ; j4_img, its first routine, at robo_sprites' rs_s8)
 tm_air:                         ; in the air on the vertical maps: type $01's gravity and probes (o1_phys),
         call tm_own             ; but in the chainsaw thug's high leap y by vy alone (his tick's gravity)
         jp z,o1_phys
@@ -548,11 +542,11 @@ tm_own:                         ; NZ: the working slot's tick has taken it off o
         ld a,(en_scr)
         and 1
         ret
-tm_wall:
-        if V9K
+tm_wall:                        ; (TF_WALL) HL = the new x, B its step's sign: the wall probe (obj_after
+        if J4B
         bit TFB_WALL1,(iy+TR_FLAGS)
         jp nz,o1_wall
-        endif                   ; (TF_WALL) HL = the new x, B its step's sign: the wall probe (obj_after
+        endif
         xor a                   ; $76AE) at (new x +- 10, y - 1) on the side it moves to; solid and not
         ld (en_nshot),a         ; dying: the old x kept (HL), en_nshot 1 (+$2D); A, C, DE spent
         ld a,d
@@ -660,14 +654,12 @@ thp4:
         jr nz,th_t              ; (this punch has hit it already)
         inc a
         ld (en_hitp),a
-        if V9K                  ; (jy5) map 4: his punch's spark (obj_step4 $5570: punch_spark_at, on every type); the slab $12 is
-        ld a,(st_map)           ; not hurt ($55AA: +$31 bit 1, its hop, and bit 2, its way: to the right when he is left of it),
-        cp 4                    ; it hops away (msx/far10.asm x_o12)
-        call z,pk_set
-        endif
+        if J4B                  ; (jy5) map 4: his punch's spark (obj_step4 $5570: punch_spark_at, on every type); the slab $12 is
+        call pk_set             ; not hurt ($55AA: +$31 bit 1, its hop, and bit 2, its way: to the right when he is left of it),
+        endif                   ; it hops away (msx/far10.asm x_o12)
         ld a,3
         call en_sfx
-        if V9K
+        if J4B
         ld a,(en_type)
         cp 012h
         jr nz,thp5
@@ -957,11 +949,9 @@ th_hit:                         ; IX -> his shot on it: its weapon (th_wpn)
         push af
         cp 2
         jr nc,tsh_go
-        if V9K                  ; (jy5) map 4: the spent shot's spark (shot_spark $1146A), as the fixed code's types have it
-        ld a,(st_map)           ; (msx/enemies.asm shot_hit)
-        cp 4
-        ld a,0CBh
-        call z,sk_put
+        if J4B                  ; (jy5) map 4: the spent shot's spark (shot_spark $1146A), as the fixed code's types have it
+        ld a,0CBh               ; (msx/enemies.asm shot_hit)
+        call sk_put
         endif
         ld (ix+0),0FFh          ; weapons 0 and 1: the shot spent, one shot less on the screen, the sound
         ld hl,r_nshots          ; (x_en_snd's event 4: $1D for the armoured class)
@@ -2002,11 +1992,11 @@ ty_m5:
 ty_m2:
         db 003h, 1, 004h, 2, 009h, 3, 0
 ty_m4:                          ; (F7c) map 4: map 2's types and the rifle sniper; (F7g) the jet-pack troopers, the
-        db 003h, 1, 004h, 2, 009h, 3, 00Fh, 4, 008h, 5, 012h, 6         ; junk slab
-        if V9K                  ; (jy5) the running thug $2B
-        db 02Bh, TI_2B4
+        if J4B                  ; junk slab; (jy5) the running thug $2B
+        db 003h, 1, 004h, 2, 009h, 3, 00Fh, 4, 008h, 5, 012h, 6, 02Bh, TI_2B4, 0
+        else
+        db 003h, 1, 004h, 2, 009h, 3, 00Fh, 4, 008h, 5, 012h, 6, 0      ; junk slab
         endif
-        db 0
         if M6_ON                ; (M6a5b: only with map 6 in the ROM; without it main's code byte for byte)
 ty_m6:                          ; (M6a) map 6: the rifle sniper (its record 17 at (607, 1247), F7c's type); its own types
         db 00Fh, 4              ; come with M6b ($1F, $1C, $17, $18, $11: not queued until then, sp_slot)
@@ -2030,11 +2020,11 @@ ty_rp:                          ; the records by index (TR_*)
         dw tr_1c
         endif
 ty_rpe:
-        if V9K
+        if J4B
         dw tr_2b4
         endif
         endif
-        if V9K
+        if J4B
         if ty_rpe-ty_rp-2*TI_2B4+2
         error "msx/far6.asm: TI_2B4 is not tr_2b4's place in ty_rp"
         endif
@@ -2128,7 +2118,7 @@ o0f_tick:                       ; its tick in FAR10 (msx/far10.asm x_o0f10, thro
 ; one explosion (the boom, msx/boom.asm) and gone ($5098: no hop). The thugs' boxes ($D3E8 for its frames 1-3: the
 ; sniper's table's first three). Its states run in FAR10 (msx/far10.asm x_o08), through o0f_tick's entry.
 tr_08:
-        if V9K                  ; (jy5) his fist reaches it ($4CF6[8] 1, +$27 3 against obj_step4's $0B) and a touch takes 1 of its
+        if J4B                  ; (jy5) his fist reaches it ($4CF6[8] 1, +$27 3 against obj_step4's $0B) and a touch takes 1 of its
         db 1, 0                 ; 2 ($4D24): MAME j4h, one dead by a punch at tick 1412, one touched at 1363 dead at its second
         else                    ; touch, 1455
         db 1, TF_NOPUNCH
@@ -2136,7 +2126,7 @@ tr_08:
         dw o0f_tick, 0
         dw tb_0f, 0
         db 3                    ; frames
-        if V9K
+        if J4B
         db 1*DAMAGE_X, 1, 0     ; his loss 1, its own 1, no knock-back
         else
         db 1*DAMAGE_X, 99, 0    ; his loss 1, its own all of its energy, no knock-back
@@ -2244,7 +2234,7 @@ sp_12:                          ; (its spawn) action FFh: the street's queue pla
         ld (en_act),a           ; first tick puts 0 back
         ret
 td_08:                          ; (F7g) $08's and $12's: hidden by their tick while the explosion shows, then gone
-        if V9K                  ; (jy5) ($5098 F2,1: gone 2 ticks after the kill's, MAME j4h 1412-1414)
+        if J4B                  ; (jy5) ($5098 F2,1: gone 2 ticks after the kill's, MAME j4h 1412-1414)
         db 1,1, 0FFh,0FFh
         else
         db 1,2, 0FFh,0FFh
@@ -2378,8 +2368,11 @@ tyq_m2:                         ; (x_ty_queue's tyq1) map 2's taker: made at onc
         ld a,(ix+0)             ; x_tk_now: its carry, or C 0 and his queue, goes back to the spawner); else tr_of
         cp 003h
         jp nz,tr_of
-        call m24                ; (jy5: map 4's pair, records 54 and 55, as map 2's)
+        if J4B == 0             ; (jy5: map 4's pair, records 54 and 55, as map 2's: no test in FAR40, the junk yard's own)
+        ld a,(st_map)
+        cp 2
         jp nz,tyq_tk            ; (jy2: A is the map here, tr_of's is the type)
+        endif
         ld a,(sl_blk)           ; the street slot's actor moved into a free crowd slot (as map 4's sniper parks it, F7j);
         or a                    ; another taker there, or no crowd slot free: his queue (tr_of's), for the street slot
         jr z,tqm_go
@@ -2404,12 +2397,6 @@ tqm_mv:
 tqm_go:
         pop hl                  ; (x_ty_queue's return dropped: x_tk_now returns to its caller, the spawner)
         jp tk_now
-m24:                            ; (jy5) Z on maps 2 and 4: the maps that share map 2's corrections (A spent)
-        ld a,(st_map)
-        cp 2
-        ret z
-        cp 4
-        ret
 tqm_f:                          ; HL -> B crowd blocks: Z and HL -> the first free one; NZ none
         ld de,SL_LEN
 tqf1:
@@ -2534,8 +2521,13 @@ x7o2:
 ; shot_offscreen ($11376), (camera, camera + 304] on both axes, the camera (cam_x + 256, cam_y): weapon 2's shot is
 ; freed at + 304, not + 263. IX -> a shot (msx/ramx.asm x_sm2x): C off (freed); NC NZ on; NC Z not map 2 (maps 3-7
 ; keep their bounds: their own steps).
-x_sm_two:
-        call m24                ; (jy5: map 4 too: shot_offscreen $11376 is every round's)
+x_sm_two:                       ; (jy5: map 4 too, in FAR40: shot_offscreen $11376 is every round's)
+        if J4B                  ; (jy5) FAR40, the junk yard's own: as map 2
+        cp a
+        else
+        ld a,(st_map)
+        cp 2
+        endif
         jr z,xsm1
         xor a
         ret
@@ -2571,9 +2563,10 @@ xsm1:
 ; --- (m2h3) map 2's logic, third round (docs/V9990_PLAN.md M2H3). Each entry is reached from a same-size hook on a
 ; path map 1 never runs (FAR6's solids and types tick on maps 2-7 only) and keeps maps 3-7 as they were.
 m3_sbx:                         ; (th_scan's m3h_sbx) IX -> one of his shots: th_sboxes; on map 2 where this tick's move
+        if J4B                  ; (jy5) map 4: they have moved (msx/v9k/v9gate4.asm J4_PK): weapon 1's own boxes alone
+        jp m4_sbx
+        endif
         ld a,(st_map)           ; takes it (shots_move's add_88 by shot_vel3), then back: the arcade's task_0d moves his
-        cp 4                    ; (jy5) map 4: they have moved (msx/v9k/v9gate4.asm J4_PK): weapon 1's own boxes alone
-        jp z,m4_sbx
         cp 2                    ; shots before task_19's tests (REA obj_step3 $4A40 reads +2, +6 as they are; MAME m2n:
         jp nz,th_sboxes         ; the taker's hit at 102 by the shot at x 530, its place after that tick's move); the
         ld a,(ix+0)             ; port's en_update runs before shots_move (msx/frame.asm), on every map
@@ -2625,12 +2618,14 @@ m5h_far: call m5_far            ; (m2pf2) out of reach this tick: th_sboxes's mi
         ld (ix+1),l
         ld (ix+2),h
         ret
-; (jy5) The junk yard shares them (m24: REA solid_punch $1A59C, solid_draw $19FAE, shot_offscreen $11376 and obj_step3 know no
-; round): the crates and bars' flash and break, his punch's spark on them, the shots' bounds, weapon 1's boxes.
+; (jy5) The junk yard shares them (J4B, in FAR40: REA solid_punch $1A59C, solid_draw $19FAE, shot_offscreen $11376 and obj_step3
+; know no round): the crates and bars' flash and break, his punch's spark on them, the shots' bounds, weapon 1's boxes.
 m3_tk:                          ; (sdt_go's m3h_tk, each tick before the objects, maps 2-7) cr_tk + 1; on map 2 first
-        call m24                ; the hit flash's pictures, then a crate broken in the last tick gone and its pickup
-                                ; shown (b14), and on its first solids tick cr_tk left as it is: the ITEM marker's steps
+        if J4B == 0
+        ld a,(st_map)           ; the hit flash's pictures, then a crate broken in the last tick gone and its pickup
+        cp 2                    ; shown (b14), and on its first solids tick cr_tk left as it is: the ITEM marker's steps
         jr nz,m3t_inc           ; and blink, the pickups' blink on cr_tk's bits as the arcade's on $FF800A, one tick
+        endif
         call m4_tk              ; behind the port's (MAME m2n: the marker's steps at 901, 905, 909, 913; the port's at
         ld a,(hl)               ; 900, 904, 908, 912 with cr_tk = the round's tick)
         or a
@@ -2651,9 +2646,11 @@ m3t_inc:
         inc (hl)
         ret
 m3_brk:                         ; (sd_punch's m3h_brk) C = the crate or drum his punch breaks now, IX -> it: its state 0;
-        call m24                ; on map 2 a crate stays one more tick, shown in its hit flash (REA solid_punch $1A59C:
-                                ; +$11 = 4 and bit 5 at the punch; solid_draw $19FAE draws it with palette 15 while
+        if J4B == 0
+        ld a,(st_map)           ; on map 2 a crate stays one more tick, shown in its hit flash (REA solid_punch $1A59C:
+        cp 2                    ; +$11 = 4 and bit 5 at the punch; solid_draw $19FAE draws it with palette 15 while
         jr nz,m3b_now           ; +$11, then turns it into its pickup in the same call: one picture; MAME m2n: the
+        endif
         call m4_brk             ; crate at (1152, 719) broken at 917, its pickup from 918) (m2h4: ld a,(ix+SO_TYPE) there)
         cp 00Ch
         jr z,m3b_now            ; (the drum flies off at once: b4h's df_start, MAME's place every tick)
@@ -2672,8 +2669,11 @@ m3b_now:
         ld (hl),0
         ret
 m3_pk1:                         ; (sd_punch's m3h_pk) C = the pickup of the crate broken now: shown; on map 2 from the
-        call m24                ; next tick, with its crate's end (m3_tk, m3_fin)
+        if J4B == 0
+        ld a,(st_map)           ; next tick, with its crate's end (m3_tk, m3_fin)
+        cp 2
         jr nz,m3p_now
+        endif
         ld a,(m3_pc)
         or a
         jr z,m3p_now
@@ -2707,8 +2707,11 @@ m3f1:
 m3_bfl:                         ; (sd_bar's m3h_bfl) his punch on a bar, C its index: sound $0B; on map 2 its hit flash
         ld a,00Bh               ; for two pictures (MAME m2n: palette 15 at 339-340, the punch at 339)
         call sfx
-        call m24
+        if J4B == 0
+        ld a,(st_map)
+        cp 2
         ret nz
+        endif
         ld a,c
         inc a
         call m4_bfl             ; (m2h4: ld (m3_fli),a there, and his punch's spark)
@@ -2745,7 +2748,7 @@ W1_PT:     equ W1_AT+w1i_pt-w1_img
 w1i_go:                         ; (shot_hit's sth_pb, through its call) IX -> his shot, DE = 2 x its kind (kept): HL such
         ld hl,shot_boxes        ; that sth1b's add hl,de gives its box list's pointer: weapon 1's own on map 2
         ld a,(st_map)
-        and 0F9h                ; (jy5: maps 2 and 4, and 6)
+        cp 2+2*J4B              ; (jy5: the junk yard's copy, FAR40's, on map 4)
         jr nz,w1i_off
         ld a,(ix+0)
         sub 16

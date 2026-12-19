@@ -1349,7 +1349,10 @@ J4_HIT:    equ AR_BOX+4        ; C0ADh: 2 x NSHOTS: the marks of weapons 2 and 3
 AR_EN:     equ J4_HIT+2*NSHOTS ; his energy at the end's silence (msx/arrest9k.asm: no loss from then on)
 J4_GX:     equ AR_EN+1         ; 3: a flying grenade's x before its move, fraction first (msx/v9k/v9gate4.asm j4i_gr), for the
                                 ;   tick it lands (msx/m1far.asm gr_deck)
-J4_END:    equ J4_GX+3
+G4_X:      equ J4_GX+3          ; word: where the crowd gate puts an enemy that waited (msx/v9k/v9gate4.asm), FFFFh as recorded
+G4_WAS:    equ G4_X+2           ; bit q: queue q's head waits (refused at its last decision)
+G4_TL:     equ G4_X+3           ; 2: each queue's tail's place + 1 when those that never wait were last looked for in it
+J4_END:    equ G4_TL+2
         if J4_END > MAPRAM+0E0h
         error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
         endif
