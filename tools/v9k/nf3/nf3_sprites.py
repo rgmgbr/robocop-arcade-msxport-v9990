@@ -43,8 +43,8 @@ ON_FLOOR = (0, 1, 2, 5)                                            # the solids 
 #                                                                  the camera climbs. Their colours in BAR_ENT go to a second piece, in bank 1
 CLAMP_BANK, BAR_BANK = 1, 1                                        # not bank 2: the HUD's top group has its colours on the lines where they
 #                                                                  show from the floor below; bank 1's greys are nearer than bank 3's
-BALL_PAL = 2
-ROW_CLAMP, ROW_BAR, ROW_BALL = 20, 21, 22                          # their rows in the pen maps, after round 4's twenty
+BALL_PAL, LINK_CELL = 2, 0x424                                    # the ball's and its chain's palette; the chain's cell
+ROW_CLAMP, ROW_BAR, ROW_BALL, ROW_LINK = 20, 21, 22, 23            # their rows in the pen maps, after round 4's twenty
 
 
 def pens_of(cols, bank, use=None):
@@ -123,8 +123,8 @@ def build(fit, car=None, log=print):
         ety[t] = (at, nf, fl)
     # --- round 5's own pictures, cut anew (v9recut.py) into the fewest pieces
     z4 = np.load(C.G4 / "fit4.npz")                                # round 4's pen maps: 0-15 the arcade's palettes, 16-19 its own rows; then
-    rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64)] * 3                                        # this file's
-    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [0, 0, 0]])
+    rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64)] * 4                                        # this file's
+    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [0] * 4])
 
     def row(n, p, bank, colours):
         rows[n] = np.zeros(16, np.int64)
@@ -132,7 +132,7 @@ def build(fit, car=None, log=print):
         bank_of[n] = bank
         return n
     clamp, bar, ball = row(ROW_CLAMP, 12, CLAMP_BANK, banks[CLAMP_BANK]), row(ROW_BAR, 12, BAR_BANK, banks[BAR_BANK]), ROW_BALL
-    rows[ball], bank_of[ball] = np.array(fit["pens"][("ball", BALL_PAL)]), 0
+    rows[ball], rows[ROW_LINK] = (np.array(fit["pens"][(k, BALL_PAL)]) for k in ("ball", "link"))
     raw, where = [], []
 
     def later(cs, put, as_row=None):
@@ -159,7 +159,7 @@ def build(fit, car=None, log=print):
     for f in range(1, 6):
         later(C.frame_cells(0x11, f), slot("BAR", f - 1), bar)
     later(C.frame_cells(0x14, 1), slot("BALL", 0), ball)
-    later([(0x424, BALL_PAL, False, False, 0, 0, False)], slot("LINK", 0), ball)
+    later([(LINK_CELL, BALL_PAL, False, False, 0, 0, False)], slot("LINK", 0), ROW_LINK)
     for d in range(16):
         later(w2_cells(d), slot("W2", d))
     for d in range(9):
@@ -206,6 +206,8 @@ def pal_row(code, pal, typ=None):
     """The pen maps' row of an arcade cell in an arcade palette, round 4's but for this round's own objects."""
     if pal == 15:
         return 15
+    if typ == 0x14 and code == LINK_CELL:
+        return ROW_LINK
     return {0x13: ROW_CLAMP, 0x11: ROW_BAR, 0x14: ROW_BALL}.get(typ) or S4.pal_row(code, pal)
 
 

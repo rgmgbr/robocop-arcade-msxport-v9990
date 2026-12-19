@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """nf3_bank0.py: palette bank 0 of round 5 by scene: the walls (layer B, the rail in them), the flights and the crane's cab (layer A).
 
-    fit(...) -> a dict: banks (scenes x 16 x 3, 5 bits), the index images of the two layers, the cab's pens, the loss
+    fit(...) -> a dict: banks (scenes x 16 x 3, 5 bits), the index images of the two layers, the crane's pens, the loss
 
 The scenes follow the camera's place, x and y (scene_of): 0 the floors, 1 the top floor with its sky (the camera higher than Y1), 2 the
-roof (the camera past X2). jy3_bank0.py's rules and its search stand, with the scene's number in the place of its camera's x: a pixel keeps
+roof (the camera past X2). START is the search's result, so that a build only settles from it; fit(start=None) searches again. jy3_bank0.py's
+rules and its search stand, with the scene's number in the place of its camera's x: a pixel keeps
 one entry over the whole map, and an item (a colour of one layer in the scenes that see it) takes only an entry that holds one colour over
 all of them, so that nothing on the screen changes at a cut. Layer B's black is pen 0, the backdrop."""
 import sys
@@ -19,17 +20,25 @@ import nf3_tune as TU  # noqa: E402
 
 J, V = C.J, C.V
 ALL5 = B4.ALL5
-Y1, X2 = 352, 1312                          # the top floor's scene: the camera higher than Y1 (its sky shows from camera y 331 up);
+Y1, X2 = 420, 1312                          # the top floor's scene: the camera higher than Y1 (its sky shows from camera y 363 up; of the cuts
+#                                             from 352 to 470 the one that costs least);
 #                                             the roof's: its x from X2 on (the hall is out of the picture from 1280 on)
 NS = 3
 MARGIN = 8                                  # a pixel seen so near a cut is seen across it
-TOP, NTOP = B4.TOP, 2                       # the HUD's top group takes two entries on the window's lines 0 to TOP - 1
-CAB, LINK = 1.0, 0x424                      # the cab's and the ball's weight, of things that stand still on the roof's screen; the chain's cell
+TOP, NTOP = B4.TOP, 2                       # the HUD's top group takes two entries on the window's lines 0 to TOP - 1; FREE: under them each
+FREE = True                                 # scene has its own two colours there (the engine puts them into MID's run at a scene's change)
+CAB, LINK = 1.5, 0x424                      # the cab's and the ball's weight, of things that stand still on the roof's screen; the chain's cell
 R0, R1 = J.WIN0, J.WIN0 + J.WINH
 BOX = (C.WX0, C.WY0, C.WX0 + 8 * C.COLS, 1024)
 LIMITS = ((638, 255), (200, 255))           # the patterns and the 16 x 16 tiles that the walls and the flights may take
 FLIGHTS = 1.5                               # the flights' weight: what the player climbs
+WEIGH = {(17, 11, 9): 4, (9, 9, 4): 2, (11, 11, 7): 2}              # small areas that the eye goes to: the barrels' bright band, the crates
 TUNE = 100                                  # the tuning's kicks (nf3_tune.py)
+START = (                                   # the search's result: entries 1 to 15 of each scene, our own choice for this chip's 15 at a time
+    ((8, 8, 3), (14, 8, 4), (8, 2, 0), (16, 14, 12), (7, 4, 0), (4, 7, 4), (0, 2, 0), (2, 4, 2), (14, 16, 14), (21, 23, 19), (7, 9, 8), (9, 11, 9), (12, 11, 7), (17, 11, 9), (9, 7, 2)),
+    ((12, 19, 19), (14, 8, 4), (12, 14, 10), (16, 14, 12), (7, 4, 0), (4, 7, 4), (0, 2, 0), (2, 4, 2), (14, 16, 14), (21, 23, 19), (7, 9, 8), (9, 11, 9), (12, 11, 7), (16, 19, 19), (9, 7, 2)),
+    ((12, 19, 19), (18, 9, 1), (12, 14, 10), (2, 2, 1), (12, 8, 2), (4, 7, 4), (10, 2, 1), (2, 4, 2), (23, 14, 2), (21, 23, 19), (4, 2, 0), (9, 11, 9), (9, 7, 2), (16, 19, 19), (7, 7, 5)),
+)
 CAB_Y = -111                                # the cab's picture's top from its place (nf3_layers.py)
 
 
@@ -120,7 +129,7 @@ def items_of(view, k):
         num[i] = len(rows)
         c = int(q) // 512
         rows.append({"top": bool(int(q) & 256), "layer": ("back", "front")[k], "c5": (c >> 10, c >> 5 & 31, c & 31),
-                     "rgb": tuple(int(v) for v in view.pal[layer.ravel()[at[i]]]), "w": float(w[i]), "zone": (int(q) >> 4 & 15, int(q) & 15)})
+                     "rgb": tuple(int(v) for v in view.pal[layer.ravel()[at[i]]]), "w": float(w[i]) * WEIGH.get((c >> 10, c >> 5 & 31, c & 31), 1), "zone": (int(q) >> 4 & 15, int(q) & 15)})
     return rows, num[inv]
 
 
@@ -183,9 +192,22 @@ def loss(view, banks, idx):
     return {s: [round(a / max(1, n), 2) for a, n in tot[s]] for s in range(len(banks))}
 
 
-def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limits=LIMITS, tune=TUNE, lam=TU.LAM, flights=FLIGHTS, start=None):
-    """seeds, kicks: the search's starts and kicks (jy3_bank0.py); tune: the kicks of each one's tuning (nf3_tune.py); start: (the entries'
-    colour numbers 15 x scenes), in the search's place; flights: their pixels' weight."""
+def nearest(S, colours, tops, hud):
+    """Each item's entry by its own colour's cost alone, of those that it may take."""
+    P = np.concatenate([np.zeros((1, NS), np.int64), (colours[..., 0] * 1024 + colours[..., 1] * 32 + colours[..., 2]).T])
+    out = np.zeros(len(S.items), np.int64)
+    for i, (x, y) in enumerate(S.zone):
+        ok = (P[:, x:y + 1] == P[:, x:x + 1]).all(1)
+        ok[0] = S.items[i]["layer"] == "back"
+        if tops[i] and hud:
+            ok[16 - hud:] = False
+        out[i] = np.where(ok, S.D[S.ci[i], P[:, x]], np.inf).argmin()
+    return out
+
+
+def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limits=LIMITS, tune=TUNE, lam=TU.LAM, flights=FLIGHTS, start=None, free=FREE):
+    """seeds, kicks: the search's starts and kicks (jy3_bank0.py); tune: the kicks of each one's tuning (nf3_tune.py); start: the entries'
+    colours (scenes x 15 x 3) in the search's place, without kicks; flights: their pixels' weight; free: FREE."""
     view = view or View()
     bi, bn = items_of(view, 0)
     fi, fn = items_of(view, 1)
@@ -196,6 +218,7 @@ def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limit
     n, off = len(items), len(bi)
     nf = np.where(fn >= 0, fn + off, -1)
     S = B4.Search(items, NS, 0)
+    tops = np.array([i["top"] for i in items])
     N = TU.pairs(view, scene_of, np.where(nf >= 0, nf, bn), n, NS, R0, R1)
     for k in range(off, off + len(fi)):                                 # (the flights' own steps weigh as their pixels)
         N[:, k, off:off + len(fi)] *= flights
@@ -215,9 +238,10 @@ def fit(seeds=range(2), view=None, kicks=60, hud=NTOP, log=False, cab=CAB, limit
             P, a = B4.numbers(S, lines, ((bn, 0), (fn, off)), None)
         else:
             S.hud = hud
-            P, a = np.asarray(start), np.ones(n, np.int64)
-        T = TU.Tune(S, N, tiles, limits[0], hud, lam, seed)
-        P, a, v = T.run(P, a, tune, log)
+            c = np.asarray(start)
+            P, a = (c[..., 0] * 1024 + c[..., 1] * 32 + c[..., 2]).T, nearest(S, c, tops, hud)
+        T = TU.Tune(S, N, tiles, limits[0], hud, lam, seed, free)
+        P, a, v = T.run(P, a, tune if start is None else 0, log)
         if log:
             one, two = T.parts()
             print(f"  seed {seed}: {v / T.unit:.3f} = {one / T.unit:.2f} + {lam} x {two / T.unit:.2f}; patterns, tiles {T.counts()}", flush=True)

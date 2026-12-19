@@ -10,7 +10,8 @@ that differs is missing, out of place or of another object ("bad"); told apart a
 not always the arcade's), what our records wear on purpose on POWER's lines (his boots, the things on the floor), RoboCop's pieces on the
 HUD's top lines (N3_TMAP), what a hit flash has not reached yet in the arcade's list of that very tick ("half a flash": one of its cells is
 green already, and our whole object is), the dot of a bullet that map 2's record has in a lighter red (DOT: rounds 1, 2 and 4 show it so), and a flight's
-edge that the arcade shows a tick or four later than its place asks for (its trigger: "early").
+edge that the arcade shows a tick or four later than its place asks for (its trigger: "early"). A "hole" is the backdrop's black of ours where
+the arcade's picture is not near black: what both the maps and the fit left out.
 
 Then what stands in an entry that the HUD's bands hold on its line ("band"), and the loss in colour: the mean CIELAB distance between the
 arcade's colour and ours by place and by object."""
@@ -32,6 +33,7 @@ J, V = C.J, C.V
 J.TYPES.update({0x0A: "flight $0A", 0x11: "bar $11", 0x13: "clamps $13", 0x14: "ball $14", 0x15: "rail $15", 0x16: "cab $16"})
 
 
+HOLE = 16                                                       # CIELAB's L from which a pixel of the arcade's is not near black
 DOT = (256 + 16 * 4 + 3, 16 + 9)                                # a bullet's pen 3 of palette 4, and the entry that map 2's records give it
 
 
@@ -170,6 +172,9 @@ def main(argv):
             tot["a flight early"] += int(early.sum())
             tot["moments with a flight early"] += bool(early.any())
             tot["his through N3_TMAP"] += int(p.mapped.sum())
+            hole = (p.ent == 0) & (labs[pn][..., 0] > HOLE)                              # (nothing of ours where the arcade has a colour)
+            tot["holes"] += int(hole.sum())
+            tot["moments with a hole"] += bool(hole.any())
             ka = np.array([str(o) for o in owners] + ["back", "front"])[np.where(who > 0, who - 1, who)]
             kb = np.array([str(o) for o in st["owners"]] + ["none", "back", "front"])[np.where(p.who > 0, p.who - 1, len(st["owners"]) + np.where(p.who == -1, 2, np.where(p.who == -2, 1, 0)))]
             other = int((bad & (ka != kb)).sum())
