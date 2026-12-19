@@ -710,9 +710,9 @@ h4wv1:  ld de,SWRAM+M4_WPSWP
 h4wv2:  pop af
         and 4
         ret z
-        ld a,(sh_8)             ; STAGE CLEAR's three entries (bank 1's 5, 13, 14: msx/v9k/v9text.asm sc_pens) as the map has
-        push af                 ; them: in the blank's runs that hold them (SWRAM is the head's V9_SW_BLANK but for what the
-        ld a,(v9_hbank)         ; scene and the weapon write), in the palette now
+        ld a,(sh_8)             ; STAGE CLEAR's entries (jy9: bank 2's 7 and 12, its 4 is black already: msx/v9k/v9text.asm sc_pens)
+        push af                 ; as the map has them: in the blank's runs that hold them (SWRAM is the head's V9_SW_BLANK but for
+        ld a,(v9_hbank)         ; what the scene and the weapon write), in the palette now
         call map8
         ld hl,SWRAM
         ld b,(hl)
@@ -726,11 +726,9 @@ h4sb1:  push bc
         ld b,(hl)
         inc hl
 h4sb2:  ld a,c
-        cp 21
+        cp 39
         jr z,h4sb3
-        cp 29
-        jr z,h4sb3
-        cp 30
+        cp 44
         jr nz,h4sb4
 h4sb3:  push bc
         push hl
@@ -752,13 +750,11 @@ h4sb4:  inc hl
         jr nz,h4sb2
         pop bc
         djnz h4sb1
-        ld hl,08000h+V9_PAL+3*21
-        ld a,21
+        ld hl,08000h+V9_PAL+3*39
+        ld a,39
         call h4_pal
-        ld hl,08000h+V9_PAL+3*29
-        ld a,29
-        call h4_pal
-        ld a,30
+        ld hl,08000h+V9_PAL+3*44
+        ld a,44
         call h4_pal
         pop af
         jp map8

@@ -3028,6 +3028,9 @@ SC_Y:      equ SC_TEXT_Y        ; the sprites' first line (the cells' rows 0-7: 
 sc_pens:   db 3, 7, 8, 15       ; map 1: sprite bank 3, pens 7, 8, 15 for green, edge, shadow (entries 55, 56, 63)
            db 1, 5, 13, 14      ; map 2: sprite bank 1 (the effects, the hostage, the bikes, the chainsaw thug), pens 5,
                                 ; 13, 14 (entries 21, 29, 30): from the van's death on only the fire's 11 and 15 show
+           db 2, 12, 7, 4       ; (jy9) map 4: sprite bank 2, pens 12, 7 (a hit flash's two darker greens, entries 44, 39: they
+                                ; take STAGE CLEAR's meanwhile) and 4 (black): map 2's are the living enemies', HELP's and the
+                                ; shots' there, which the arcade leaves alive to the end: they went green
 sc_rgb:    db 4,24,11, 0,15,4, 0,0,0   ; the arcade's green (34, 195, 90), edge (0, 123, 34) and black, 5 bits (vo_rdy's)
 
 sc_arm:                         ; (msx/far2.asm ecl_v9: x_ed_clr's jingle $3B) v9_pic's HUD call to sc_hud, once
@@ -3175,6 +3178,9 @@ sc_map:                         ; IX -> the map's pens (sc_pens)
         dec a
         ret z
         ld ix,sc_pens+4
+        dec a
+        ret z
+        ld ix,sc_pens+8
         ret
 sc_ent:                         ; A = 1, 2, 3 (green, edge, shadow): A = its entry (16 x the bank + the pen); IX kept
         push ix

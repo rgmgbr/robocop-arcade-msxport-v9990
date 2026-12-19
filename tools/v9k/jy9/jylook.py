@@ -49,6 +49,8 @@ def stream(path):
                 cur["segs"].append((line, d[:64], d[64:]))
             elif k == b"V":
                 if n:
+                    if len(d) < n:                      # (a run that ended amid a burst)
+                        return
                     v = np.frombuffer(zlib.decompress(d), np.uint8)
                 cur["v0" if line == 0 else "v1"] = v
                 if line:

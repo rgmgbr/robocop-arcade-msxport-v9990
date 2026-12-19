@@ -157,6 +157,10 @@ def state(s, d):
         for f in (0, 1):
             if veh[f] and s.st[f"m7_md{f}"][0] in (1, 2):
                 veh[f][3] = 1 if veh[f][3] and fd[f] == 1 else 0
+    for f in (0, 1):                                            # a hit's second tick: its arm and its claws in green too (m7_grc, jy9)
+        if veh[f] and veh[f][3] and g[f][21] == 1:
+            for q in ([arm[f]] if arm[f] else []) + claw[f]:
+                q[3] = 1
     mv = s.st["m7_mv"][0]
     ar = s.st["ar"][0]
     objs, owners = [], []
