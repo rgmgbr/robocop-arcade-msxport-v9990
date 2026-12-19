@@ -44,7 +44,7 @@ class WriteMask(unittest.TestCase):
         for f in FILES:
             rows = code(f)
             for i, (n, lab, c) in enumerate(rows):
-                if c == "ld a,32" and any(x[2].startswith(("out (V9_SEL),a", "call m7cm1")) for x in rows[i + 1:i + 4]):
+                if c == "ld a,32" and any(x[2].startswith(("out (V9_SEL),a", "call m7cm1")) for x in rows[i + 1:i + 8]):
                     got.add((f, lab))
         self.assertEqual(got - SENDERS, set(), "a new V9990 command in map 4's files: its write mask is R4_WM (00FFh) for a "
                          "destination in layer A's half (the sprites' slots too), FF00h in layer B's; then add it to SENDERS")

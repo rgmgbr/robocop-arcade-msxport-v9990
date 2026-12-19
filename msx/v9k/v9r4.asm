@@ -962,10 +962,10 @@ m4cs2:  add hl,de
         add hl,de
         ld a,(bc)
         ld de,CELLBUF
-        ld b,8
+        ld b,16                 ; (8 bytes at a time: as m4_cut)
 m4cs3:  push bc
         push af
-        ld bc,16
+        ld bc,8
         di
         call M4W1
         ei
@@ -1002,25 +1002,22 @@ m4wx3:  ld a,b
         ld hl,r4_wpx35
         jp m4_f35
 m4_cut: ld hl,CMDB              ; (m4_cu's end) the command; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
-        ld a,i                  ; interrupts' state kept (the closings' and set-ups' callers hold them off). In two halves: the
-        push af                 ; whole run kept a band's interrupt out for up to 0.6 line, and its colours came a line late (once
-        di                      ; in some 1,000 frames)
-        ld a,32
-        out (V9_SEL),a
-        ld bc,11*256+V9_REG
-        otir
-        pop af
+        ld a,32                 ; interrupts' state kept (the closings' and set-ups' callers hold them off). Seven registers at a
+m4cut1: ld d,a                  ; time: a band's colours come a line late when its interrupt waits over 0.36 line (all 21: 0.6, 11:
+        ld a,i                  ; 0.47, once in some 1,000 frames; step jy7's probe, tools/v9k/jy7/j7late.tcl)
         push af
-        jp po,m4cut1
-        ei
-m4cut1: ld a,43
         di
+        ld a,d
         out (V9_SEL),a
-        ld b,10
+        ld bc,7*256+V9_REG
         otir
         pop af
-        ret po
+        jp po,m4cut2
         ei
+m4cut2: ld a,d
+        add a,7
+        cp 32+21
+        jr nz,m4cut1
         ret
 m4_objg:
         ld a,1
