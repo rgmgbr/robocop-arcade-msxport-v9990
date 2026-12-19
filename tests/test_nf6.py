@@ -6,6 +6,7 @@
   - the chain: every link where the ball would be at its radius, the last one first in the table, the ball behind them;
   - the cab's names in layer A's ring: its 12 x 14 at two places, a row a picture, nothing else of the memory touched; the switch with the
     crane's first picture and not before; the layer's scroll at every place of the cab; the green of a hit and when there is none;
+- its rules as built: the voice $4D three times while it lives and none once it dies; a blow's loss, the kill that stops the clock;
 - the crane's end: its 32 explosions at the ticks and the places of MAME's trace (step nf1's run n5n: skipped without it)."""
 import os
 import re
@@ -320,6 +321,58 @@ def deaths(text):
     v = [((int(a) + 128) & 255) - 128 if i % 3 else int(a) for i, a in
          enumerate(re.sub(r"(-?\d+)&255", r"\1", re.sub(r";.*", "", t).split("cr_die:")[1].replace("db", ",").replace("\n", "")).replace(" ", "").strip(",").split(","))]
     return [tuple(v[i:i + 3]) for i in range(0, len(v), 3)]
+
+
+@unittest.skipUnless(built(), "no build tree")
+class Rules(unittest.TestCase):
+    """the cab's tick and its losses in the bank as built, what they call outside answered at once"""
+    def setUp(self):
+        self.m = Machine(built(), 25)
+
+    def voices(self, on, ages, m=None):
+        m = m or self.m
+        out = []
+        m.stubs = {m.F[k]: lambda c: None for k in ("cn_turn", "cn_pivot", "cr_pump", "cn_hits", "cr_boom", "op_kill")}
+        for a in ages:
+            m.stubs[m.L["sfx"]] = lambda c: out.append((a, c.r["A"]))
+            for k, v in (("cn_on", on), ("cn_fl", 0), ("bl_on", 1)):
+                m.mem[m.F[k]] = v
+            for k, v in (("cn_vx", 0), ("cn_age", a - 1), ("cn_dt", 20)):
+                m.w(m.F[k], v)
+            m.call(m.F["cf_cab"])
+            self.assertEqual(m.w(m.F["cn_age"]), a)
+        return out
+
+    def test_the_voice(self):
+        ages = [*range(40, 256), 49 + 256, 113 + 256, 241 + 256]
+        self.assertEqual(self.voices(1, ages), [(49, 0x4D), (113, 0x4D), (241, 0x4D)])
+        self.assertEqual(self.voices(2, ages), [])              # (dying: MAME n5y, killed in its 177th tick, says nothing in the 241st)
+        m = Machine(built(), 25)
+        i = m.mem.index(bytes((0x3A, *struct.pack("<H", m.F["cn_on"]), 0x3D, 0xB4)), m.F["cfc4"])      # ld a,(cn_on) / dec a / or h
+        m.mem[i + 3] = 0xAF                                     # (xor a: whatever it does)
+        self.assertEqual(self.voices(2, ages, m), [(49, 0x4D), (113, 0x4D), (241, 0x4D)])
+
+    def blow(self, hp, loss, m=None):
+        """a loss: the cab's energy and the bar's after it, its state, the clock, its flash, the points asked"""
+        m = m or self.m
+        pts = []
+        m.stubs = {m.L["score_de"]: lambda c: pts.append(c.pair("DE"))}
+        for k, v in ((m.F["cn_on"], 1), (m.F["cn_hp"], hp), (m.L["t_run"], 1), (m.F["cn_fl"], 0)):
+            m.mem[k] = v
+        m.cpu.r["A"] = loss
+        m.call(m.F["cn_damage"])
+        return m.mem[m.F["cn_hp"]], m.mem[m.L["b_hp"]], m.mem[m.F["cn_on"]], m.mem[m.L["t_run"]], m.mem[m.F["cn_fl"]], pts
+
+    def test_the_losses(self):
+        self.assertEqual(self.blow(30, 1), (29, 29, 1, 1, 2, []))
+        self.assertEqual(self.blow(5, 4), (1, 1, 1, 1, 2, []))
+        for hp, loss in ((1, 1), (4, 4), (3, 12)):              # the kill: dying, the clock stopped, 2,500 points
+            self.assertEqual(self.blow(hp, loss), (0, 0, 2, 0, 2, [0x2500]))
+        m = Machine(built(), 25)
+        i = m.mem.index(bytes((0x32, *struct.pack("<H", m.L["t_run"]))), m.F["cn_damage"])
+        self.assertLess(i, m.F["cn_damage"] + 40)
+        m.mem[i:i + 3] = bytes(3)                               # (the clock left running)
+        self.assertEqual(self.blow(1, 1, m)[3], 1)
 
 
 class End(unittest.TestCase):
