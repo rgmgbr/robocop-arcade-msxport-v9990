@@ -5,7 +5,8 @@ nf3; for the gate's step).
     nf3_lines.py OUT.json [--every N] [--runs a,b,...]
 
 A piece is a sprite on its 16 lines whether they show something or not, the HUD's sprites too (its text: the last dump before the tick). The
-flights and the cab are layer A's, the rail layer B's. The stretches are nf1's (arcade.md): A the street, B flights 1 and 2 and the floor at
+flights and the cab are layer A's, the rail layer B's. "Play only": the same without the HUD's bottom group (POWER, ENEMY), which stands on the
+lines of everybody's feet. The stretches are nf1's (arcade.md): A the street, B flights 1 and 2 and the floor at
 y 880, C the left side's floors, D the right side's, E flight 6 and the top floor, F the roof, G the crane (camera x 1536)."""
 import collections
 import json
@@ -21,6 +22,7 @@ import nf3_state as ST  # noqa: E402
 import v9pic5 as P  # noqa: E402
 
 LINE, PICTURE = 16, 125
+BOTTOM = 190                                           # the HUD's bottom group: the sprites of the HUD from this window line on
 
 
 def stretch(tr):
@@ -36,10 +38,10 @@ def stretch(tr):
 
 
 def ten(rows):
-    """Ten moments, not ten ticks of one: none within 60 ticks of another of its run."""
+    """Ten moments, not ten ticks of one: none within 60 ticks of another of its run, nor the same one of another run (some begin alike)."""
     out = []
     for r in sorted(rows, key=lambda r: (-r["n"], r["run"], r["tick"])):
-        if all(r["run"] != q["run"] or abs(r["tick"] - q["tick"]) > 60 for q in out):
+        if all(abs(r["tick"] - q["tick"]) > 60 or (r["run"] != q["run"] and r["camera"] != q["camera"]) for q in out):
             out.append(r)
         if len(out) == 10:
             break
@@ -49,11 +51,11 @@ def ten(rows):
 def main(argv):
     out = argv[1]
     every = int(argv[argv.index("--every") + 1]) if "--every" in argv else 1
-    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs()
+    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs(C.ALL + C.LATER)
     d = P.Data()
-    line, pic = (collections.defaultdict(collections.Counter) for _ in range(2))          # stretch: the most on a line (in the picture) -> ticks
+    line, play, pic = (collections.defaultdict(collections.Counter) for _ in range(3))    # stretch: the most on a line (play only; in the picture) -> ticks
     hist = collections.defaultdict(collections.Counter)                                  # stretch: who stands on the fullest line over 16
-    over, many, rows = [], [], {}
+    over, many, oplay, rows = [], [], [], {}
     lines_over = collections.defaultdict(lambda: np.zeros(P.H, np.int64))
     for name in runs:
         m = ST.Moments(name)
@@ -71,54 +73,66 @@ def main(argv):
             tr = m.run.trace[t]
             s = stretch(tr)
             n, who = np.zeros(P.H, np.int64), collections.defaultdict(lambda: np.zeros(P.H, np.int64))
+            bottom = np.zeros(P.H, np.int64)
             hud, pcs = d.hud(st), d.sprites(st)
             for x, y, q in hud:
                 n[y:y + 16] += 1
                 who["HUD"][y:y + 16] += 1
+                if y >= BOTTOM:
+                    bottom[y:y + 16] += 1
             for sx, sy, place, bank, green, i, behind in pcs:
                 a, b = max(0, sy), min(P.H, sy + 16)
                 n[a:b] += 1
                 who[(i, st["owners"][i])][a:b] += 1
             k, total = int(n.max()), len(hud) + len(pcs)
+            kp = int((n - bottom).max())
             line[s][k] += 1
+            play[s][kp] += 1
             pic[s][total] += 1
-            rows.setdefault(name, []).append([t, k, int((n > LINE).sum()), total])
+            rows.setdefault(name, []).append([t, k, int((n > LINE).sum()), total, kp])
             lines_over[s] += n > LINE
             name_of = lambda q: "HUD" if q == "HUD" else PR.name_of(q[1], tr)                                 # noqa: E731
-            if k > LINE:
-                y = int(n.argmax())
+            for on, q, l in ((k, n, over), (kp, n - bottom, oplay)):
+                if on <= LINE:
+                    continue
+                y = int(q.argmax())
                 names = collections.Counter()
-                for q, v in who.items():
-                    names[name_of(q)] += int(v[y])
+                for o, v in who.items():
+                    names[name_of(o)] += int(v[y]) - (int(bottom[y]) if o == "HUD" and l is oplay else 0)
                 names = {a: b for a, b in names.items() if b}
-                hist[s][tuple(sorted(names.items()))] += 1
-                over.append({"n": k, "run": name, "tick": t, "stretch": s, "camera": st["cam"], "line": y, "lines": int((n > LINE).sum()), "who": names})
+                if l is over:
+                    hist[s][tuple(sorted(names.items()))] += 1
+                l.append({"n": on, "run": name, "tick": t, "stretch": s, "camera": st["cam"], "line": y, "lines": int((q > LINE).sum()), "who": names})
             if total > 80:
                 names = collections.Counter("HUD" for _ in hud)
                 for q in pcs:
                     names[PR.name_of(st["owners"][q[5]], tr)] += 1
                 many.append({"n": total, "run": name, "tick": t, "stretch": s, "camera": st["cam"], "who": dict(names)})
         print(name, flush=True)
-    worst, fullest = ten(over), ten(many)
+    worst, fullest, wplay = ten(over), ten(many), ten(oplay)
     print("ticks by the most sprites on a line (over 16), and of the picture (over 125):")
     tab = {}
     for s in sorted(line):
-        c, q = line[s], pic[s]
+        c, q, f = line[s], pic[s], play[s]
         tot = sum(c.values())
         o, p = sum(v for k, v in c.items() if k > LINE), sum(v for k, v in q.items() if k > PICTURE)
+        of = sum(v for k, v in f.items() if k > LINE)
         ys = np.nonzero(lines_over[s])[0]
         tab[s] = {"ticks": tot, "over_16": o, "over_16_pct": round(100 * o / tot, 2), "most_on_a_line": max(c), "over_125": p, "most_in_the_picture": max(q),
-                  "lines": [int(ys.min()), int(ys.max())] if len(ys) else None}
-        print(f"  {s} {tot:6d} ticks; over 16: {o:5d} ({100 * o / tot:5.2f} %), the most {max(c):2d}, lines {tab[s]['lines']}; over 125: {p}, the most {max(q)}")
+                  "play_over_16": of, "play_over_16_pct": round(100 * of / tot, 2), "play_most": max(f), "lines": [int(ys.min()), int(ys.max())] if len(ys) else None}
+        print(f"  {s} {tot:6d} ticks; over 16: {o:5d} ({100 * o / tot:5.2f} %), the most {max(c):2d}, lines {tab[s]['lines']}; play only: {of:5d} ({100 * of / tot:5.2f} %), the most {max(f):2d}; "
+              f"over 125: {p}, the most {max(q)}")
         for q, v in hist[s].most_common(4):
             print("      ", v, ", ".join(f"{k} {n}" for k, n in q))
     al = sum(t["ticks"] for t in tab.values())
-    print(f"  all {al} ticks; over 16: {sum(t['over_16'] for t in tab.values())} ({100 * sum(t['over_16'] for t in tab.values()) / al:.2f} %); over 125: {sum(t['over_125'] for t in tab.values())}")
-    for nm, l in (("the worst ten moments of a line", worst), ("the ten fullest pictures", fullest)):
+    total = lambda k: sum(t[k] for t in tab.values())                                                            # noqa: E731
+    print(f"  all {al} ticks; over 16: {total('over_16')} ({100 * total('over_16') / al:.2f} %); play only: {total('play_over_16')} ({100 * total('play_over_16') / al:.2f} %); over 125: {total('over_125')}")
+    for nm, l in (("the worst ten moments of a line", worst), ("the worst ten of a line, play only", wplay), ("the ten fullest pictures", fullest)):
         print(nm)
         for r in l:
             print("  ", r)
-    Path(out).write_text(json.dumps({"stretches": tab, "line": {s: dict(c) for s, c in line.items()}, "picture": {s: dict(c) for s, c in pic.items()}, "worst": worst, "fullest": fullest,
+    Path(out).write_text(json.dumps({"stretches": tab, "line": {s: dict(c) for s, c in line.items()}, "play": {s: dict(c) for s, c in play.items()},
+                                     "picture": {s: dict(c) for s, c in pic.items()}, "worst": worst, "worst_play": wplay, "fullest": fullest,
                                      "rows": rows, "who": {s: [[list(k), v] for k, v in c.most_common(40)] for s, c in hist.items()}}, indent=0))
 
 

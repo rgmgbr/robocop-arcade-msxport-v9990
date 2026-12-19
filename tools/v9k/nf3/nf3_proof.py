@@ -61,7 +61,7 @@ class Arcade:
         r = S.pal_row(code, pal, typ)
         e = 16 * self.bank_of[r] + self.rows[r]
         if ow and ow[0] == "c":
-            q = self.m.solids[t].get(int(ow[1:]))
+            q = self.m.solids[t].get(int(ow[1:])) or self.m.solids.get(t - 1, {}).get(int(ow[1:]))   # (taken in this tick: drawn, then gone)
             for (p, pen), v in self.over.get(q[1] if q else None, {}).items():
                 if p == pal:
                     e = e.copy()
@@ -135,7 +135,7 @@ def moments(m, argv):
 
 def main(argv):
     out = argv[1]
-    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs()
+    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs(C.ALL + C.LATER)
     d = P.Data()
     rows, loss = [], collections.defaultdict(lambda: [0.0, 0])
     tot, bands = collections.Counter(), collections.defaultdict(lambda: [0, 0, []])
