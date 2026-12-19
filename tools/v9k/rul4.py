@@ -56,7 +56,8 @@ def shifted(far, shift, inc, incs, tmp, name):
                 (d / f.name).write_text(t)
     d = tmp / name
     (d / "main_labels.inc").write_text(inc)
-    cmd = ["z80asm", "-I", str(d), "-I", str(d / "msx"), "-I", str(d / "msx" / "v9k")] + [a for p in incs for a in ("-I", str(p))]
+    # (nf0: z80asm takes the last -I first. With this folder's main_labels.inc after incs' one, J4B was the last far bank's, which had to be FAR40)
+    cmd = ["z80asm"] + [a for p in list(incs) + [d / "msx" / "v9k", d / "msx", d] for a in ("-I", str(p))]
     src = d / "msx" / Path(far).relative_to(ROOT / "msx")
     r = subprocess.run(cmd + ["-o", str(d / "b.bin"), "--list=" + str(d / "b.lst"), str(src)], capture_output=True, text=True, cwd=ROOT)
     if r.returncode:

@@ -61,6 +61,7 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
 - --later 5,6,7: maps that nobody plays yet. Their grids and spawn lists (M<n>, S<n>) stay out: their rows in the tables name a stub's bank, and
   their banks, the rooms (NAME=~N) and the far banks left out (--far -) are the free banks, printed at the end;
 - --fill NAME=file: a blob in free banks side by side, chosen here (NAME_BANK in rom.inc, NAME's .inc included as another blob's);
+  --fill NAME=file,FIRST,N: N banks of the file from its bank FIRST on (a head longer than the free banks side by side);
   --fill FARn=!msx/file.asm: the next far bank in one of them. --fill64: the same for what begins with 64 zero bytes: the only kind
   that the bank after blob R4S takes, since the last sound of R4S ends there (msx/sound.asm ps_refill reads them);
 - --tail NAME=file: a ZX0 stream over the last 2 KiB of the effects' banks, the streams one after another with no gap (NAME_BANK, NAME_AT: its
@@ -904,7 +905,18 @@ def main(argv: list[str]) -> int:
                 rfile.write_bytes(bytes(BANK))
                 group[k] = (name, rfile)
                 far_in[len(fars) - 1] = name
-    for name, path in fills:                    # (nf0) the same for code among the fills
+    for k, (name, path) in enumerate(fills):    # (nf0) file,FIRST,N: N banks of a file from its bank FIRST on (a head cut in two)
+        cut = re.fullmatch(r"(.+),(\d+),(\d+)", path)
+        if cut:
+            src, a, n = Path(cut[1]), int(cut[2]) * BANK, int(cut[3]) * BANK
+            part = out.parent / f"fill_{name.lower()}.bin"
+            data = src.read_bytes()[a:a + n]
+            if not data:
+                print(f"--fill {name}: {src} has no bank {cut[2]}", file=sys.stderr)
+                return 2
+            part.write_bytes(data)
+            fills[k] = (name, str(part))
+    for name, path in sorted(fills, key=lambda t: (len(t[0]), t[0])):   # (nf0) the same for code among the fills, by its number
         if path.startswith("!"):
             fars.append(Path(path[1:]))
             if far_name(fars[-1], len(fars) - 1) != name or farx < len(fars) - 1:
