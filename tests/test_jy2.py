@@ -229,7 +229,7 @@ class TakersRecord(unittest.TestCase):
             return [x for x in lines if x][:n]
         self.assertEqual(code("msx/sprinit_far.asm", "ld bc,XS_Z2", 4), ["ld bc,XS_Z2", "dec a", "jr z,si_xs", "jp x_si_h2"])
         self.assertEqual(code("msx/far7.asm", "x_si_h2:", 8), ["x_si_h2:", "ld hl,h_rec2", "ld b,m3_pp+1-h_rec2", "xor a",
-                                                             "sih1: ld (hl),a", "inc hl", "djnz sih1", "ld a,(st_map)"])
+                                                             "sih1: ld (hl),a", "inc hl", "djnz sih1", "jp sih4"])
 
 
 class FarAmongBlobs(unittest.TestCase):
