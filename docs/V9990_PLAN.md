@@ -10677,7 +10677,8 @@ the drawing and the report: build/archive/jy5/ (outside the repository).
   and the man waits.
 - **V [JY5] the round never hangs:** 65 courses on the gate's last form, 45 on the FS-A1GT, 17 on the FS-A1ST and 3 without an OPL4; 26 of them on the product's options. Deaths on the street, high up, under
   a press, in the fight, beside the pair, as the last vehicle dies and as the man comes in: a life less, and the play goes on. All 40 that fight the boss to the end go on to STAGE CLEAR, the arrest and
-  the story. The invulnerable F5 build and the poisoned one run the same course tick for tick.
+  the story. One of the 65 stopped at its time limit: the pilot walked against a drum without shooting it, not the game's fault; with the pilot mended it ends. The invulnerable F5 build and the poisoned
+  one run the same course tick for tick.
 - **V [JY5] the sounds:** $26 and $0E heard in the effects' channel, correlation with their samples 0.994 and 0.997, 6 to 14 ms after the request.
 - **V [JY5] rounds 1 and 2 against test ROM 54** (every slot's bytes, the shots, the queues, his state, the camera, the score on every tick): round 2 to its clear, 4,220 ticks, and 1,117 without a
   shot; round 1, 6,426 ticks to its clear and 9,000 ticks three ways: none differs, the machine's time equal within 2 us. On the FS-A1ST round 2 from six moments of START: each equal to test ROM
