@@ -217,6 +217,15 @@ vt_set:
         sbc hl,de
         ret c
         jp nz,cr_life
+        if V9K                  ; (nf6) whoever the crowd's gate still holds comes in first (msx/v9k/v9gate5.asm): nobody is ever left out, and
+        ld a,(W5_N)             ; the crane waits at T + 62 while a record does. Those alive fight on beside it, as in the arcade
+        or a
+        jr z,vts1
+        ld hl,62
+        ld (VQ_T),hl
+        ret
+vts1:
+        endif
         ld a,2                  ; T + 63: the boss tune and the crane
         ld (ED_PH),a
         ld (mus_q),a
@@ -770,6 +779,15 @@ cr_boom:                        ; the explosions of the death's tick cn_dt (cr_d
         ld hl,(cn_x)
         add hl,bc               ; HL = its x
         call ex_spawn           ; (msx/weapons.asm x_ex_spawn: a sprite one in a free slot; none free: none)
+        if V9K                  ; (nf6: msx/ram2.asm x4_exs, EX5) the arcade's run in the pass that makes them: their second picture from this
+        jr nc,crb1              ; tick on, gone after 10 (26 of 32 in MAME's n5n, all in n5x; the others come in a late pass)
+        ld de,-5
+        add hl,de               ; (HL was at its last byte)
+        ld (hl),2
+        inc hl
+        ld (hl),2
+crb1:
+        endif
         ld a,025h
         call sfx
         jr cr_boom

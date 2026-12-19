@@ -40,6 +40,7 @@ proc r5l_jump {t} {                             ;# on the roof at once, by a dea
     if {$s(st) != 0} { return - }
     set v(died) ""
     set ::r5_keep $::r5_fill
+    debug write_block {Sunrise GFX9000 VRAM} 0x7C000 [string repeat \0 8192]     ;# (layer A's names: the flights of the street, which the jump left; on the way they go as the camera passes)
     r5_put "Q $::r5_n on the roof $s(x) $s(y) cam $s(cx) $s(cy) t [format %.3f [machine_info time]]"
     return ""
 }
@@ -60,6 +61,7 @@ proc r5l_mkx {t x} {                            ;# to x from the left, then stil
     if {$s(aim) >= 4} { return R }
     if {$s(x) != $x} { poke $::rg_label(rx) [expr {$x & 255}]; poke [expr {$::rg_label(rx) + 1}] [expr {$x >> 8}] }
     poke $::rg_label(r_invul) 0                 ;# (the jump's new life: its ticks without losses end here)
+    poke $::rg_label(rx_f) [expr {[info exists ::r5_xf] ? $::r5_xf : 0}]
     return -
 }
 proc r5l_sync {t} {                             ;# (step nf5's, tools/v9k/nf5/r5p5.tcl) a MAME run's keys from the round's first tick; his place MAME's up to the crane
