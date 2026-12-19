@@ -1932,10 +1932,18 @@ m7xp5:  dec e
         ld (iy+0),1
         jr m7xp9
 m7xp7:  ld (iy+0),2             ; no room: its entries hidden, off the lines' counts
-        ld a,(iy+3)
-        ld b,a
+        ld b,(iy+3)
         ld l,(iy+2)
-        ld h,0
+        call m7_hid
+m7xp9:  ld de,EX4_L
+        add ix,de
+        ld de,4
+        add iy,de
+        pop bc
+        dec b
+        jp nz,m7xp1
+        ret
+m7_hid: ld h,0                  ; B entries from the one numbered L on hidden, off the lines' counts
         add hl,hl
         add hl,hl
         ld de,SATBUF
@@ -1964,14 +1972,66 @@ m7xp82: inc e
         djnz m7xp81
         pop bc
         djnz m7xp8
-m7xp9:  ld de,EX4_L
-        add ix,de
-        ld de,4
-        add iy,de
-        pop bc
-        dec b
-        jp nz,m7xp1
         ret
+
+; a line past 16 where the crews, the arms and the claws are: his shots on it give way (a shot goes on a cell or more a picture: one
+; picture without it is not seen; the still vehicle's arm or claw, the table's last, would blink)
+m7_shy: ld hl,LINECNT+96
+        ld b,48
+m7sy1:  ld a,(hl)
+        cp 17
+        jr nc,m7sy2
+        inc l
+        djnz m7sy1
+        ret
+m7sy2:  push hl                 ; C = his first shot's entry: list 4 before them is the explosions'
+        ld a,(m7_b0)
+        ld c,a
+        ld hl,M7_XS+3
+        ld de,4
+        ld b,EX4_N
+m7sy3:  ld a,(hl)
+        add a,c
+        ld c,a
+        add hl,de
+        djnz m7sy3
+        pop hl                  ; L = the line
+m7sy4:  ld a,(g_ebs)            ; (the enemies' bullets' first)
+        dec a
+        sub c
+        ret c                   ; (none is left)
+        ex de,hl
+        ld l,c
+        inc c
+        ld h,0
+        add hl,hl
+        add hl,hl
+        ld a,SATBUF&255
+        add a,l
+        ld l,a
+        ld a,SATBUF/256
+        adc a,h
+        ld h,a
+        ld a,(hl)
+        inc a                   ; its first line
+        ex de,hl
+        ld d,a
+        ld a,l
+        sub d
+        cp 16
+        jr nc,m7sy4
+        push hl
+        ld l,c
+        dec l
+        ld b,1
+        push bc
+        call m7_hid
+        pop bc
+        pop hl
+        ld a,(hl)
+        cp 17
+        jr nc,m7sy4
+        jr m7_shy               ; (the lines after it)
 
 ; --- RoboCop and what stands in front of the grenades: the riders, the crews, the boom's tip; CY: he is drawn
 m7_rob: ld a,(ED_PH)
@@ -2539,6 +2599,7 @@ m7_end: ld a,(ED_PH)
         ld a,(m7_cvn)
         or a
         call nz,m7_cv0
+        call m7_shy
         ld a,(m7_mv)
         cp 2
         jr nc,m7n1

@@ -10673,11 +10673,12 @@ arena (JY7) plug in. The reports, outside the repository: build/archive/jy4/ (re
   52.5 and 29.5 ms, 1152-1279 53.0 and 36.8, 1280 on 46.1 and 21.6, the upper street 35.0 and 26.4, the street's start 19.6 and 15.8. The HUD alone in the
   crowd: 9 to 11 ms and 2 to 3.6. Half of all pictures take 12 to 17 ms, one in a hundred 39 to 50 or more, the worst in play 78; the round's first one 139,
   behind the black.
-- **V [JY4] the pace,** ticks a second (the arcade: 28.5 on its clear walk; its slowest 5 s 22.6 with everybody alive, 21.3 on the high way): quiet 29.3 (GT)
-  and 29.6 (ST), high 29.4 and 29.6, pairfight 29.9, clear 29.7; the slowest 5 s of each 24.0, 26.6, 25.2, 25.6, 28.0, 26.2.
-- **V [JY4] pictures a second:** 16 to 23 over a course, 25 to 30 where few enemies stand, but 6 to 12 for 15 to 23 s of each: the opening's nine thugs, cameras
-  1024 to 1371, the lift. The slowest 5 s show 6.0 to 7.6 a second. The rules take some 24 ms of a tick's 33 there, and a picture waits up to four ticks, as on
-  map 2.
+- **V [JY4] the pace,** ticks a second (the arcade, measured on JY1's recordings: 28.7 on its clear walk; 27.7 with everybody alive, its slowest 5 s 22.6; 21 on
+  the high way): quiet 29.3 (GT) and 29.6 (ST), high 29.4 and 29.6, pairfight 29.9, clear 29.7; the slowest 5 s of each 24.0, 26.6, 25.2, 25.6, 28.0, 26.2.
+- **V [JY4] pictures a second:** 16 to 23 over a course, 25 to 30 where few enemies stand, but 6 to 12 for 12 to 21 s of each: a second or two at the street's
+  end (cameras 460 to 590), most of the way from under the tall girders to the lift's top (900 to 1370), and with nobody shot the upper street's start and the
+  arena. The slowest 5 s show 6.0 to 7.6 a second. The rules take some 24 ms of a tick's 33 there, the interrupts included, and a picture waits up to four
+  ticks, as on map 2.
 - **V [JY4] the lines over 16,** with JY5's gate: 168 of the 8,920 pictures (1.9 %), the most 21; 68 of them in the arena.
 - **V [JY4] a band's colours come on their line** when its interrupt waits less than 0.36 line. `m4_cut` sends a command's registers in three parts and a cell
   in 16 turns of 8 bytes for that.
@@ -10690,14 +10691,16 @@ arena (JY7) plug in. The reports, outside the repository: build/archive/jy4/ (re
 
 **Open, a choice (V, two patched ROMs on the FS-A1GT; nothing built in):** the most ticks that one picture may stand for on map 4.
 
-| | nobody shot: slowest 5 s, ticks | the same, pictures | clear walk: slowest 5 s, ticks | the same, pictures |
-|---|---|---|---|---|
-| 4 (as built, as map 2) | 24.0 | 6.0 | 26.2 | 6.6 |
-| 3 | 23.2 | 7.8 | 25.8 | 8.6 |
-| 2 | 22.2 | 11.2 | 23.0 | 11.6 |
-| the arcade | 22.6 | | 28.7 | |
+| | nobody shot: slowest 5 s, ticks | the same, pictures | seconds under 12 pictures a second | clear walk: slowest 5 s, ticks | the same, pictures | seconds under 12 |
+|---|---|---|---|---|---|---|
+| 4 (as built, as map 2) | 24.0 | 6.0 | 18.5 of 52 | 26.2 | 6.6 | 12.5 of 82 |
+| 3 | 23.2 | 7.8 | 16.5 | 25.8 | 8.6 | 14.3 |
+| 2 | 22.2 | 11.2 | 3.5 | 23.0 | 11.6 | 3.5 |
+| the arcade | 22.6 | | | 28.7 | | |
 
-It is map 4's cap in msx/far2.asm `x_cad_set`, for the whole round in place of the fight alone; maps 1 and 2 do not reach it.
+- 4 is the user's choice of 2026-11-28 for every map but the first (CAD2, docs/FULL_PORT_PLAN.md): the game's pace before the pictures. With 2 the lift and the
+  upper street run 7 to 8 % under the arcade's pace, and the street to the lift, for a player who shoots, 19 %.
+- It is map 4's cap in msx/far2.asm `x_cad_set`, for the whole round in place of the fight alone; maps 1 and 2 do not reach it.
 
 **Known differences:**
 - Where a line still passes 16 sprites, the last ones of that line are missing for a picture: a strip of some lines.
