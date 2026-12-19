@@ -1042,7 +1042,7 @@ J4_CK:     equ G4_AT+g4i_ck-g4_img
         error "msx/v9k/v9gate4.asm: g4_img past the budget's room"
         endif
 
-J4_HOOKS:  equ 15               ; (j4_hook's records)
+J4_HOOKS:  equ 16               ; (j4_hook's records)
 r4_on:                          ; A, BC, DE, HL spent
         ld a,(cpu_r8)           ; (no RAM copy: nothing)
         or a
@@ -1195,6 +1195,10 @@ j4_hook:
         dw op_p2+3              ; MAME j4n, j4x: a body and a grenade on the deck's end, x 735, stand no more, at 733 they
         db oph_at/256, 03Eh, 256-9      ; do: x + 2 here
         db 0, 03Eh, 2
+        dw mw_sd                ; (jy10) map_word's end: no search for a solid's tile. Who asks for a cell on map 4 in play
+        db 03Ah                 ; wants its ground (gnd_probe, pg_cell: bits 9-15); the search changes bits 0-8 only, and bit 8
+        dw cr_jk+1              ; of no cell that a probe's answer shows (tests/test_jy10.py)
+        db 0C9h, 0, 0
         dw spt_q+6              ; the crowd gate
         db 0CDh
         dw g_hook

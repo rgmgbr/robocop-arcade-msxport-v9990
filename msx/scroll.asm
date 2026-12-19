@@ -80,7 +80,7 @@ map_word:                       ; (maps 2-7) A = a row, BC = a column x 2: DE = 
         pop af
         call map8
         pop hl
-        ld a,(cr_jk+1)
+mw_sd:  ld a,(cr_jk+1)          ; (jy10: on map 4 a ret here, its rules ask for the ground alone: msx/v9k/v9gate4.asm j4_hook)
         or a
         ret z
         jp sd_hook
