@@ -1373,9 +1373,9 @@ J5_END:    equ W5_SG+1         ; C0D9h (7 bytes more to ST3)
 XS_N5:     equ 3               ; its third run of crowd slots (after XS_B2's 9 and XS_BB's 6): slots 23-25,
 XS_B5:     equ 0CB44h          ;   CB44h-CBBEh (free on maps 3 and 4: tools/ramlint.py --free)
 XS_N5T:    equ XS_N2T+XS_N5    ; 18
-W5_L:      equ sp_qc           ; the records that wait, W5_M at most, in the arcade's order (the queues' cameras, unused there)
-W5_M:      equ 24
-        if (XS_B5+XS_N5*SL_LEN > 0CBD0h) | (W5_L+W5_M > n_eb)
+W5_L:      equ sp_qc           ; the records that wait, W5_M at most, in the arcade's order (the queues' cameras, unused there): bit 7
+W5_M:      equ 24              ;   from the right of the view's middle; behind them, W5_M bytes: how often the gate has refused each
+        if (XS_B5+XS_N5*SL_LEN > 0CBD0h) | (W5_L+2*W5_M > n_eb)
         error "msx/ram.inc: map 3's third run of crowd slots or its list out of its room"
         endif
         if J4_END > MAPRAM+0E0h

@@ -161,7 +161,7 @@ class Check(j4chk.Check):
         self.seen["RoboCop"] += bool(me)
         for q in gren:
             put("grenade", *q)
-        slots = [L["sl_blk"] + sl * i for i in range(2)] + [L["XS_B2"] + sl * i for i in range(9)] + [4 + sl * i for i in range(6)] + ([hos] if here else [])
+        slots = [L["sl_blk"] + sl * i for i in range(2)] + [L["XS_B2"] + sl * i for i in range(9)] + [4 + sl * i for i in range(6)] + [L["XS_B5"] + sl * i for i in range(3)] + ([hos] if here else [])
         live = [a for a in slots if p.b(a) and not p.b(a + E["hid"])]
         seen = []
         for a in live:

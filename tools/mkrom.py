@@ -599,14 +599,15 @@ def place_fills(items, free, holed=frozenset(), short={}):
     """(nf0) --fill, --fill64: {name: its first bank} for items (name, bytes, whether it begins with SFX_PAD zeros), the
     largest first, each at the start of the shortest run of free banks that holds it; and the banks left. A bank of holed (its first
     SFX_PAD bytes must stay 0) takes only an item that begins with zeros, which goes there first. A bank of short ({bank: the bytes it holds})
-    is the last choice, for an item of one bank that is no longer (code: 1 byte here, its own length is checked once assembled).
+    takes an item of one bank that is no longer: data before any whole bank, code (1 byte here, its own length is checked once assembled)
+    as the last choice.
     ValueError when one has no run."""
     left, at = set(free), {}
     for name, size, zeros in sorted(items, key=lambda t: (-t[1], not t[2])):
         n = max(1, (size + BANK - 1) // BANK)
         whole = left - holed - set(short)
         fit = [(0, 1, b) for b in left & holed if zeros and n == 1] + [(1, k, b) for b, k in bank_runs(whole) if k >= n]
-        fit += [(2, 1, b) for b in left & set(short) if size <= short[b]]
+        fit += [(0 if size > 1 else 2, 1, b) for b in left & set(short) if size <= short[b]]
         if not fit:
             raise ValueError(f"--fill {name}: {size} bytes, {n} banks side by side; the free ones are {runs_text(whole)}")
         at[name] = min(fit)[2]
