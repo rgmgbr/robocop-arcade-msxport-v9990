@@ -527,9 +527,10 @@ cfc3:
 cfc4:
         call cn_pivot
         call cr_pump
-        ld hl,(cn_age)          ; vehicle_voice ($3494): $4D in its ticks 49, 113 and 241
-        ld a,h
-        or a
+        ld hl,(cn_age)          ; vehicle_voice ($3494): $4D in its ticks 49, 113 and 241, none once it dies
+        ld a,(cn_on)
+        dec a
+        or h
         jr nz,cfc6
         ld a,l
         cp 49
