@@ -958,8 +958,8 @@ cs_half:
         ld c,CAD_ONE
 cs_n1:
         endif
-        if CAD_B4 < CAD_MAX
-        ld a,(st_map)           ; (F7s1) map 4's boss fight (ED_PH on): at most CAD_B4 (2), so that no
+        if (CAD_B4 < CAD_MAX) | V9K     ; (jy7: there whatever CAD_B4 is in the V9990 edition: maps 1 and 2 run test ROM 54's bytes)
+        ld a,(st_map)           ; (F7s1) map 4's boss fight (ED_PH on): at most CAD_B4 (2; the V9990's 4), so that no
         cp 4                    ; picture waits for three of its long ticks
         jr nz,cs_nb4
         ld a,(ED_PH)

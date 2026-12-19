@@ -1021,8 +1021,9 @@ m6a_e:  org m6a_o+(m6a_e-m6a_s)
 m6b_o:  org M4_R6B
 m6b_s:
 ; --- a record's pieces, every object's of map 4: msx/v9k/v9r.asm's loop (pr_1) is led here. HL -> the first piece, B = how
-; many, ax16 and ay16 its object's place. About 40 us a piece for 100-120 there; one off the window costs little and takes no
-; slot. What has the green of a hit's flash or stands in the top HUD band's lines (G_ON), and a table nearly full, stay there
+; many, ax16 and ay16 its object's place. 54 us a piece for 96 there (turbo R, its cell in a slot); one off the window 14 for
+; 55, and it takes no slot. What has the green of a hit's flash or stands in the top HUD band's lines (G_ON), and a table
+; nearly full, stay there
 h6p9:   push bc                 ; (that loop's first bytes, which the jump to h6_pr took)
         ld e,(hl)
         inc hl

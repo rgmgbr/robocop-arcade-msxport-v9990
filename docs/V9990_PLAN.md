@@ -10667,3 +10667,59 @@ the drawing and the report: build/archive/jy5/ (outside the repository).
 
 **Known differences:**
 @@D@@
+
+## JY6 (2026-12-18): map 4's machines drawn: the presses, the lift, the rollers, the magnets, the slabs, weapon 3's shots, the sniper's fireball; a faster loop for every object of the map; no test ROM
+
+Map 4's sixth step (docs/V9990_MAP4_PLAN.md), plugged into step jy4's hooks; the pictures are step jy3's, the rules step jy5's. The report, outside the repository:
+build/archive/jy6/ (report.md; sheets/).
+
+- **msx/v9k/v9mach4.asm (FAR38):** `m6_set` lays its page 0 parts (M4_R6, 192Ah-1AE2h; M4_R6B, 12E0h-13F3h) over map 4's page 0 at the set's load: the hooks `H4_L4`, `SH`, `EB`,
+  `LIFT`, `L3`, `L1`, `END`, `COL`, `VBL`, `RND` and the loops of every picture. The objects' formulas stay in the bank and are called (`fx_far`) only when there is something
+  near the window.
+- **A press** (`PRS`, states 1-4): `M4_PMID`, `M4_PCAP`, `M4_PROD`, `M4_PCOL` by jy3's formulas of its y. **Its gantry's covering cells:** at `H4_END` every entry of the table
+  behind the presses marks the places of the gantry (17 each) that its 16 x 16 dots touch; each marked place gets its cell, right behind the presses in the table, the rest moved on.
+- **A press destroyed** (state 5): its ten columns of names without the gantry (`m4_nop0`, `m4_nop1`: 136 bytes) go into layer A's ring in the blank of the first picture without
+  it; a column that scrolls in later is made without it (`H4_COL`).
+- **The slabs $12** leave the crowd's list 1 and are drawn in list 4. **Weapon 3's shots** (codes 48 on, by direction and age): two bytes of map 1's drawer of his shots
+  leave them to `f6_w3`. **The fireball** (bullet type 3): its age from the tick it was made in (a byte a bullet), its flash four ticks where it was made.
+- **The records' loop, `h6_pr`,** for every object of map 4 (RoboCop, the crowd, the shots, the solids, the machines): map 4's copy of `pr_1` (msx/v9k/v9r.asm) jumps to it. It clips
+  first, then looks the slot up and writes the entry itself. What has the green of a hit's flash or RoboCop's head in the top HUD band (`G_ON`), and a table nearly full, still
+  take the old loop. Maps 1, 2 and the bonus round have their own copy of page 0: nothing changes there.
+- **The depth,** front to back: the explosions and HELP; the slabs; the presses; the covering cells; his shots; the bullets and the fireball; RoboCop; the lift; the grenades and
+  the rollers; the motorcycles; the crowd and the magnets; the solids.
+- **RAM:** what lasts between pictures lies in the objects' marks of the other maps (`OBJB`, `OBJT`, `OBJI`: 3000h-309Bh, 30C0h-30EFh), which map 4 does not make. A step that
+  wants those marks on map 4 must move it. 1C20h-1C3Fh only within a picture.
+- **tools/v9k/jy6/:** jy6run.tcl records every picture of a run (the objects as drawn, the rules' bytes, the table, the slots, the lines' counts) with frames at every Nth one;
+  jy6walks.tcl has the machines' courses; jy6chk.py checks the machines against the rules' bytes, their order, the table, the covering cells and the counts, and compares the
+  frames with jy3's model (`--over`: who stands on the lines past 16).
+- **tests/test_jy6.py:** 15 tests (10 need numpy): the facts of other files that the code counts on; the gantries' grid, the records' words and a destroyed press's names against the
+  model; the checker itself: a right picture passes, seven wrong ones are each reported.
+
+**Verified (V):**
+- **V [JY6] the proof:** eleven courses on the turbo R (FS-A1GT; three on the FS-A1ST): 23,535 pictures, no machine missing, late, too many or at a wrong depth, every entry, cell,
+  bank and line count right. 1,751 frames at every Nth picture equal jy3's model in every pixel, 980 V9990 frames in a row (the presses ridden, the lift, the street, seven
+  presses destroyed) too, and none goes back to an older picture. The HUD's own squares are left out (step jy4's). The same eleven courses had passed with the old loop (21,973 pictures,
+  1,618 frames).
+- **V [JY6] what the courses show:** every number of the presses (114; the 115th is empty), the rollers and weapon 3 (30); the magnets at x 487, 711 and 1239; the lift from y 616 to
+  744; the fireball's nine directions, six ages where the window lets it live so long; the presses destroyed at rest, rising and coming down, then a death, then a new game: whole
+  again.
+- **V [JY6] no tear where a press goes:** its names are in while the beam is at least 69 lines above their rows.
+- **V [JY6] the covering cells:** 14 in a picture at most, 7 on a line (the two gantries' top rows).
+- **V [JY6] the machines' sprites a line,** most: the two presses 10 (one 5), the slabs 9 (three at once, 3 each), the rollers 4, the fireball with its flash 4, a magnet 3, weapon 3's
+  ball 3, the lift 2. Alone with the HUD (5-8) they pass 16 only in 13 pictures, where three slabs fly up beside a press (17-20).
+- **V [JY6] the lines over 16 without step jy5's gate:** 849 of the 23,535 pictures (3.6 %), the most 28 at the lift: the crowd with the HUD or a machine.
+- **V [JY6] the time** (turbo R, the interrupts taken out): a piece whose cell is in its slot costs 54 us in `h6_pr`, 96 in the old loop; one off the window 14 for 55; one with a new
+  cell 510 (the wait for the copy before it is most of it); a record's look-up 30; a covering cell 81 for 250. The machines' hooks take 0.7 ms of a picture (median),
+  7.8 ms (95 %), 13.8 at most. Where the presses are ridden a picture comes every 39 ms, with the old loop 57, without any machine 35; in the shot course there 49, 73 and 38.
+- **V [JY6] the round's ticks a second** rise with the loop wherever the crowd is whole: the shot course at cameras 896, 1024 and 1152: 29.3, 28.6, 27.5 for 27.8, 27.8, 26.4; unshot: 27.4,
+  25.4, 23.6 for 26.2, 24.2, 22.0.
+- **V [JY6] maps 1, 2 and the bonus round:** the ROM with and without this file differs in one bank (FAR38's), which only map 4's set enters.
+- **V [JY6] the arcade's order** (jy1's recordings): an explosion stands in front of a press on 238 ticks and behind it on 115, over the slabs always; the slabs stand in front of
+  the press at x 919 on 650 ticks, behind it on 343; an enemy stands in front of a magnet on 1,572 ticks, behind it on 106. The port always takes the first.
+- **V [JY6] the arcade's rollers** are two counters: the second one is a frame on in 1,313 ticks of 1,787, two in 344, none in 130. The port's is always one frame on.
+
+**Inferred (I):**
+- **I [JY6] the second roller's distance** is the time between the two spawns, 74 ticks in most runs (75, 77 and 195 seen), 5 a frame: a slower player would see another.
+- **I [JY6] real machines:** the order and the number of the writes follow jy4's path; nothing here waits for the V9990 in a way of its own.
+
+**Known differences:** the rollers' distance and the explosions', slabs' and magnets' order above.
