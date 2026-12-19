@@ -14,7 +14,9 @@
 #              ::r5_time0: the tick whose start finds TIME at 0:00 (default 0: none)
 #              ::r5_nogate 1: the crowd's gate lets everybody in at once (W5_OFF), as MAME's crowd
 #   quiet2     quiet, his way stopped 60 ticks at every floor's end (who waits comes in)
-foreach {v d} {r5_off 1 r5_force 0 r5_until 0 r5_energy 0 r5_weapon 1 r5_nogate 0 r5_time0 0} { if {![info exists ::$v]} { set ::$v $d } }
+#   noise      another course (::r5_base: clear, quiet, flights, clamps) with a hand that errs: now and then (::r5_odds in a thousand ticks) it
+#              presses anything for 5 to 45 ticks, and the pilot finds its way back; ::r5_dice the random numbers' seed
+foreach {v d} {r5_base clear r5_odds 15 r5_dice 1 r5_off 1 r5_force 0 r5_until 0 r5_energy 0 r5_weapon 1 r5_nogate 0 r5_time0 0} { if {![info exists ::$v]} { set ::$v $d } }
 source [file join [file dirname [file normalize [info script]]] .. nf2 r5pilot.tcl]
 for {set i 0} {$i < $::rg_label(XS_N5)} {incr i} { set a [expr {$::rg_label(XS_B5) + $i * $::r5_sl}]; lappend ::r5_blk C[expr {23 + $i}] $a $a }
 set ::r5_w5 ""
@@ -74,6 +76,23 @@ proc r5l_flight {t n up how {stop 0}} {
         if {$g ne ""} { return $g }
     }
     r5l_flight0 $t $n $up $how $stop
+}
+set ::r5_walks(noise) {}
+foreach l $::r5_walks($::r5_base) { lappend ::r5_walks(noise) [concat r5l_noise $l] }
+set ::r5_burst {0 -}
+expr {srand($::r5_dice)}
+proc r5l_noise {t leg args} {
+    set k [$leg $t {*}$args]
+    if {$k eq ""} { return "" }
+    lassign $::r5_burst left keys
+    if {$left > 0} { set ::r5_burst [list [expr {$left - 1}] $keys]; return $keys }
+    if {rand() * 1000 < $::r5_odds} {
+        set any {L R U D A J LA RA LJ RJ DA UA LU RU LD RD RJA LJA -}
+        set keys [lindex $any [expr {int(rand() * [llength $any])}]]
+        set ::r5_burst [list [expr {5 + int(rand() * 41)}] $keys]
+        r5_put "Q $::r5_n the hand errs: $keys for [lindex $::r5_burst 0]"
+    }
+    return $k
 }
 catch {rename r5_tick0 ""}
 rename r5_tick r5_tick0
