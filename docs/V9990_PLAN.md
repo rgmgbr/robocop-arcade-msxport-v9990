@@ -11030,3 +11030,28 @@ everybody alive). **Where the time went** (tools/v9k/jy10/sprof.tcl, the CPU's p
 
 **What is left,** for a later step if it is ever wanted: the sound's player, 13 to 14 % of the CPU, all of it run from the cartridge (a copy in RAM for this round alone would win up to
 9 %); the waits for the HUD's lines, 8 to 10 %; the crowd's slots copied in and out, 4 %; the wait for the V9990's commands, 3 %.
+
+## JYSTAND: after a death the window opens on him standing, on every map (2026-12-18)
+
+The user, 2026-12-18, of the kneeling man that step jy7 had found: "no arcade a janela se abre com o RoboCop em pé, e na nossa ele aparece ajoelhado. Nao percebi. Corrija no jogo
+todo isso quando puder". So this one mend goes into rounds 1 and 2 too, which are closed otherwise.
+
+**What was wrong,** on every map (test ROM 54 and before, V: 13 windows of the old build's):
+- the window opened on the last picture of his death, on his knee, and he stood up as the play began;
+- at every other death he was not in that picture at all: a new life blinks, every other picture without him, and the window's opening stands on one picture for its whole second.
+
+**What it is now:** msx/cold_far.asm sd_life, the end of a lost life, between the window's closing and its opening, goes on to sdl_st (msx/far19.asm's end):
+- the pose that his first tick gives him: standing, facing right, the walk's step 0; with his gun where it was, and without it before he has drawn it on round 1. No draw again: the user's
+  answer 5 of 2026-11-13 (docs/FULL_PORT_PLAN.md 5) stays;
+- the renderer's picture count goes one on when it is odd, so that the next picture is one that shows him. The display is off then and nothing waits for the count. Round 4 shows its
+  rules' page in page 0 in a tick, so there the renderer asks V9_HOLD instead (msx/v9k/v9r4.asm m4_robo, step jy8).
+
+**Verified (V):**
+- **V [JYSTAND] rounds 1 and 2 keep test ROM 54's bytes** but for the six of sd_life's end (tools/v9k/jy5/r12code.py knows the place: "sdl1"); only FAR19's bank differs from main's ROM.
+- **V [JYSTAND] fifteen deaths** (tools/v9k/jystand/stand12.tcl, stand12.py, FS-A1GT): on round 1 before the gun is drawn, walking, crouched, in the first tick of a new life, in a jump,
+  turned left, in ED-209's fight; on round 2 in the first tick, on the upper street, twice in a row, falling from the ledge, on the lower street, crouched, in the van's fight, in a jump
+  there. In each he stands in every frame of the opening, in the pose of his first tick. Every frame of every closing (some 1,000) is the play's last picture or black, and every frame of
+  every opening (1,350) the open window's or black, but for one to three lines at the window's edge for a frame, as in test ROM 54.
+- **V [JYSTAND]** the same keys give the same places and states in the same ticks on round 1, in both builds, through all seven deaths.
+
+**Known difference:** the arcade's new life has no gun at first and draws it, and the round's tune starts over. Ours does not (the user's answer 5).

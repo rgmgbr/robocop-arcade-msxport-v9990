@@ -133,3 +133,27 @@ x_boss_key:                       ; a test build: key 4 shows ENEMY (a boss of 6
         if CHEAT
         include "cheatkeys.inc" ; (K4i) the cheat builds' F5 and F4 (msx/far3.asm's until TM2D filled FAR3; M1G: untagged too)
         endif
+
+        if V9K
+; (JYSTAND, 2026-12-18; the user: "Corrija no jogo todo") a new life's end (msx/cold_far.asm sd_life, every map). The arcade's window
+; opens on him standing (MAME, jy1's j4d1); ours opened on the last picture of his death, r_body 23h, on his knee. The pose his first
+; tick gives him, then: the walk's step 0 (player_vars $3A74), his gun where it was, with no draw again (the user's answer 5 of
+; 2026-11-13, docs/FULL_PORT_PLAN.md 5). And he is in that picture: a new life blinks, every other picture without him
+; (msx/v9k/v9r.asm obj_robo), which left the window empty for its whole second at every other death. So the next picture is an even one:
+; the count goes one on if it is odd. The display is off and held, and nothing waits for the count. Map 4 shows its rules' page in
+; page 0 in a tick (msx/v9k/v9rul4.inc): its renderer asks V9_HOLD instead (msx/v9k/v9r4.asm m4_robo).
+SDL_NPIC:  equ 3902h            ; msx/v9k/v9ram.inc v9_npic (tests/test_jystand.py holds the two together)
+sdl_st: ld a,8
+        ld (r_dir),a
+        xor a
+        ld (r_walk),a
+        ld (r_walk2),a
+        ld a,(st_map)
+        cp 4
+        jr z,sdl_s1
+        ld hl,(SDL_NPIC)
+        inc hl
+        res 0,l
+        ld (SDL_NPIC),hl
+sdl_s1: jp fr_ground
+        endif

@@ -34,6 +34,8 @@ WHY = {                                     # label before the place: what is th
     "x_o0f10": "msx/far10.asm: the slab $12's row of the types' table (map 4's)",
     "g2_gate": "msx/v9k/v9gate.asm: the jump of the maps without a crowd (not 1, not 2)",
     "mp_bank4": "msx/v9k/v9map.asm: map 4's banks", "BANK_A000": "the renderer's code for map 4",
+    "sdl1": "msx/cold_far.asm sd_life's end (jystand, the user's order of 2026-12-18): once a lost life, between its closing and its "
+            "opening, the jump to sdl_st, which makes him stand",
 }
 
 
