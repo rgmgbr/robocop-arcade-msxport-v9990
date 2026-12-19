@@ -10888,7 +10888,7 @@ fall past them behind the HUD's lines (5-7 pictures, about a quarter of a second
 Map 4's seventh step (docs/V9990_MAP4_PLAN.md), plugged into step jy4's hooks and its arena switch; the arena's pictures are step jy3's, the rules step jy5's. The report, outside
 the repository: build/archive/jy7/ (report.md; sheets/).
 
-- **msx/v9k/v9boss4.asm (FAR39, 7,400 of its 8,192 bytes):** `m7_set` lays its page 0 part (M4_R7, 1400h-15A9h) over map 4's page 0 at the set's load, with the hooks `H4_CAM`,
+- **msx/v9k/v9boss4.asm (FAR39, 7,433 of its 8,192 bytes):** `m7_set` lays its page 0 part (M4_R7, 1400h-15A8h) over map 4's page 0 at the set's load, with the hooks `H4_CAM`,
   `TXT`, `L3`, `L2`, `L1`, `RND`, `END` and `VBL` (the last two keep what step jy6 laid there and call it first).
 - **The load** (`m7_load`): from the boss's point on, a kilobyte of patterns a picture (8 bytes a turn with the interrupts off) into rows that no picture of the street shows any
   more, not while a sniper $0F lives; then the arena's scenery, as names, into one of layer B's four quarters, 34 rows in slices. What is missing when the fight starts goes at once.
@@ -10905,7 +10905,7 @@ the repository: build/archive/jy7/ (report.md; sheets/).
     columns or more past its room (`m7_flr`). When the list is whole and its lines 96-191 pass 16 by more than five columns in all, it is taken back in the same picture (`m7_unf`:
     the crew in its colours, the layer with the arm and the claws, their sprites hidden), and asked again in the next one while the hit lasts.
   - An explosion is shown only if its whole life has room (`M7_XS`): judged once, then it stays shown or hidden.
-  - On lines 96-143 still past 16 his own shots give way, one by one (`m7_shy`). The enemies' never do.
+  - On lines 96-143 still past 16 his own shots give way, one by one (`m7_shy`). The enemies' never do, nor the hostage's balloon, which stands before them in the table (`m7_hlp`).
 - **The arrest:** STAGE CLEAR and the arresting man are step jy4's and the crowd's; the talk's box is layer A's, black with its frame, its text typed into its names in the blank,
   its two pens (the text's white, the box's black) two free entries written into the scene's colours only while it stands. The play goes behind the box as in the arcade.
 - **Outside this file:** msx/boss4.asm `va5`: the left vehicle came home one pixel short (1792 for 1791) after each of its turns; the arcade's $AC60 goes on while home <= next.
@@ -10913,25 +10913,31 @@ the repository: build/archive/jy7/ (report.md; sheets/).
 - **tools/v9k/jy7/:** j7.tcl records every picture of the fight and every V9990 frame of chosen stretches; j7cmp.py compares the pictures with jy3's model, j7frm.py the frames
   with the pictures (whole, in order, none torn, the colours line by line), j7shut.py the windows over the arena (no pixel but the standing picture's or black); j7side.py puts the
   arcade's snapshot beside the nearest picture; j7over.py tells who stands on the lines past 16; j7late.py the bottom band's lateness.
-- **tests/test_jy7.py:** 13 tests (7 need numpy): the facts of other files that the code counts on, the dying vehicle's patterns at every place it can die, the flash's columns
+- **tests/test_jy7.py:** 15 tests (8 need numpy): the facts of other files that the code counts on, the dying vehicle's patterns at every place it can die, the flash's columns
   against every picture of the claws, the talk inside its box, and the checkers: a right picture passes, four wrong ones are each reported.
 
-**Verified (V):** on ROM 52c9f33a (13 courses) and on the final one, 4d4d1912 (7: step jy4's mended gate merged, one bank's difference), FS-A1GT but three courses on the FS-A1ST:
-- **V [JY7] the pictures:** 27,357, every one that the 20 courses made from the boss's point on: both orders of the fight, fourteen changes of turn on end, a grab and an escape, his
-  death before the entrance, in it, in the fight, held, while a vehicle blows up and by the time, two deaths, a game over, two men put behind the vehicle that blows up, the arrest.
-  Against jy3's model 27,335 are equal in every pixel. 22 differ by the boom's tip in a flash: 36 pixels, one shade of green for another (the model draws a sprite there that nothing
-  needs).
-- **V [JY7] the frames:** 33,604 V9990 frames in a row of ten of those courses, up to the window's closing: each a whole picture, in order, none torn, every line in its own colours.
-- **V [JY7] the windows:** twelve closings and openings at his deaths and six closings at the arrest, frame by frame: no pixel but the standing picture's or black. A game over there:
+**Verified (V):** on ROM 52c9f33a (13 courses), on 4d4d1912 (9: step jy4's mended gate merged) and on the final one, 0aeed1ae (2: `m7_hlp`), FS-A1GT but four courses on the FS-A1ST:
+- **V [JY7] the pictures:** 31,875, every one that the 24 courses made from the boss's point on: both orders of the fight, with the street's crowd shot and with it alive, fourteen
+  changes of turn on end, a grab and an escape, his death before the entrance, in it, in the fight, held, while a vehicle blows up and by the time, two deaths, a game over, two men put
+  behind the vehicle that blows up, the arrest. Against jy3's model 31,848 are equal in every pixel. 27 differ by the boom's tip in a flash: 36 pixels, one shade of green for another
+  (the model draws a sprite there that nothing needs).
+- **V [JY7] the frames:** 44,915 V9990 frames in a row of fourteen of those courses, up to the window's closing: each a whole picture, in order, none torn, every line in its own
+  colours.
+- **V [JY7] the windows:** twelve closings and openings at his deaths and ten closings at the arrest, frame by frame: no pixel but the standing picture's or black. A game over there:
   the display goes off at once.
+- **V [JY7] the balloon:** with the hostage put back by the lab, calling through the fight, 42 pictures of 952 lacked cells of his balloon before `m7_hlp`, none of 958 with it. In the
+  24 courses it stands in the arena in seven pictures, whole.
 - **V [JY7] beside the arcade's recordings** (jy1's j4n, j4b, j4c): hundreds of its snapshots have a picture of ours with every vehicle, arm and claw 0-12 pixels apart; the 24 pairs
   looked at at full size show the same shapes and colours.
-- **V [JY7] the lines over 16:** 78 of 26,405 pictures (0.3 %; the two men put there by the lab apart), 17 on a line, 18 in four, 19 in one. Lost there, for a picture (once for four):
-  one to five lines of a claw's column (once eleven), one to three of a crew's, one to six of a man's piece.
-- **V [JY7] the flash of a hit on a vehicle** shows on 287 of 306 hits where the left vehicle goes first, on 178 of 262 where the right one does, on the 30 of the course of turns; the
-  others would put 18-26 sprites on 11-42 lines. **The explosions:** 81 of 945 are not shown, for want of room somewhere in their life. **His shots** give way in 41 pictures of 15,329.
-- **V [JY7] the time:** a picture costs 17.6 ms on the FS-A1GT (mean; median 16.0, worst 58), 19.7 with two men in the fight (17.7, 79), and 19.8 on the FS-A1ST (18.4, 71): 22.3,
-  19.2 and 19.8 pictures a second. The rules run at 30.0 ticks a second in all three, 29.2 in the slowest two seconds (the arcade's 28.5-28.7).
+- **V [JY7] the lines over 16:** 95 of 30,923 pictures (0.3 %; the two men put there by the lab apart), 17 on a line, 18 in five, 19 in two. Lost there, for a picture (once for four):
+  one to five lines of a claw's column (once eleven), one to three of a crew's, one to eight of a man's piece (once eleven lines of two men together, the crowd alive).
+- **V [JY7] the flash of a hit on a vehicle** shows on 318 of 337 hits where the left vehicle goes first, on 234 of 355 where the right one does, on the 30 of the course of turns; the
+  others would put 18-26 sprites on 11-42 lines. **The explosions:** 118 of 1,341 are not shown, for want of room somewhere in their life. **His shots** give way in 79 pictures of
+  19,847.
+- **V [JY7] the time:** a picture costs 17.6 ms on the FS-A1GT (mean; median 16.0, worst 58; the switch's own 71), 19.7 with two men in the fight (17.7, 79), and 19.8 on the FS-A1ST
+  (18.4, 71): 22.3, 19.2 and 19.8 pictures a second over the fight, 15.4, 10.4 and 10.0 in its most crowded two seconds; 19.8 and 9.3 with the street's crowd alive. The rules run at
+  30.0 ticks a second in every course, 28.8 in the slowest two seconds of all (the arcade's 28.5-28.7). In those stretches the rules with the interrupts take some 22 ms of a tick's 33,
+  as step jy4 found on the street.
 - **V [JY7] the bottom band's colours:** of 5,164 bands in the fight 18 begin 0.25-0.37 of a line late, none later; none of the frames above shows a pixel in another band's colour.
 - **V [JY7] maps 1, 2 and the bonus round:** the ROM with and without this step's parts differs in FAR39, which only map 4's set enters, in 10 bytes of FAR11 (`va5`) and in one byte
   of FAR2 (the pace, read only with map 4's boss there). Step jy5's check: rounds 1 and 2 are test ROM 54's tick for tick.

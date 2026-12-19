@@ -1999,7 +1999,7 @@ m7sy1:  ld a,(hl)
         inc l
         djnz m7sy1
         ret
-m7sy2:  push hl                 ; C = his first shot's entry: list 4 before them is the explosions'
+m7sy2:  push hl                 ; C = his first shot's entry: list 4 before them is the explosions' and HELP's
         ld a,(m7_b0)
         ld c,a
         ld hl,M7_XS+3
@@ -2010,6 +2010,7 @@ m7sy3:  ld a,(hl)
         ld c,a
         add hl,de
         djnz m7sy3
+        call m7_hlp
         pop hl                  ; L = the line
 m7sy4:  ld a,(g_ebs)            ; (the enemies' bullets' first)
         dec a
@@ -2047,6 +2048,23 @@ m7sy4:  ld a,(g_ebs)            ; (the enemies' bullets' first)
         cp 17
         jr nc,m7sy4
         jr m7_shy               ; (the lines after it)
+m7_hlp: ld a,(h_rec)            ; C past HELP's six, if it is drawn (msx/v9k/v9r4.asm m4_l4's tests; the arena shows it whole: the
+        inc a                   ; hostage stands at 2016)
+        ret nz
+        ld ix,H_BLK
+        ld a,(ix+0)
+        or a
+        ret z
+        ld a,(ix+en_type-en_on)
+        cp 004h
+        ret nz
+        ld a,(ix+en_land-en_on)
+        or a
+        ret z
+        ld a,c
+        add a,6
+        ld c,a
+        ret
 
 ; --- RoboCop and what stands in front of the grenades: the riders, the crews, the boom's tip; CY: he is drawn
 m7_rob: ld a,(ED_PH)

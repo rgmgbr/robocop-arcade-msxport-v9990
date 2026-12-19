@@ -62,6 +62,19 @@ class Sources(unittest.TestCase):
                     continue                                    # (m7p_rnd: the round's set-up, the interrupts off)
                 self.assertTrue(any(b == "di" or b.endswith(" di") for b in back), (i, back))
 
+    def test_his_shots_first_entry(self):
+        """m7_shy counts it from the explosions' and HELP's: the picture's order, and HELP drawn by the tests that m7_hlp makes."""
+        def code(text):
+            return [c for c in (re.sub(r"\s+", " ", ln.split(";")[0]).strip() for ln in text.split("\n")) if c]
+        pic = code((ROOT / "msx/v9k/v9r4.asm").read_text())
+        i = pic.index("call m4_l4")
+        self.assertEqual(pic[i:i + 6], ["call m4_l4", "call H4_L4", "call X31_obj_shots", "call H4_SH", "ld a,(nsat)", "ld (g_ebs),a"])
+        mine = code(BOSS[BOSS.index("m7_hlp:") + 7:])
+        n = mine.index("ld a,c")
+        i = pic.index("ld a,(h_rec)")
+        self.assertEqual(pic[i:i + n + 1], mine[:n] + ["ld hl,M4_HELP"])
+        self.assertEqual(mine[n + 1], "add a,6")
+
 
 @unittest.skipUnless((G4 / "v9k_scenes.inc").exists() and (G4 / "arena4an.bin").exists(), "no build tree with map 4's data")
 class Data(unittest.TestCase):
@@ -143,6 +156,16 @@ class Data(unittest.TestCase):
                     self.assertLessEqual(have.get(y, 0), 17 - room.get(y, 17), (face, one, y))
                     if y < 17 and y in room:
                         self.assertEqual(have.get(y, 0), 17 - room[y], (face, one, y))
+
+    @pictures
+    def test_the_balloon_s_cells(self):
+        """HELP is six sprites, all on the window where the hostage stands (2016 of the world, the arena's camera at 1792)."""
+        sys.path.insert(0, str(ROOT / "tools/v9k/jy3"))
+        import v9pic4
+        d = v9pic4.Data(G4)
+        cells = [(2016 - 1792 + w[3], 607 - 420 + w[4]) for w in d.rec(d.number(d.o["M4_HELP"]))]
+        self.assertEqual(len(cells), 6)
+        self.assertTrue(all(0 <= x <= 240 and 0 <= y <= 196 for x, y in cells), cells)
 
     @pictures
     def test_the_talk_fits(self):

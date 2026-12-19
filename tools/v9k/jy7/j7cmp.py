@@ -110,7 +110,12 @@ def shots_off(s, d):
     mine = [i for i, e in enumerate(s.obj) if len(e) == 4 and e[0].isdigit() and int(e[0]) in n]
     if not mine:
         return set()
-    t = s.table()[s.st["hud"][0] + sum(s.st["xs"][3::4]):]
+    boom = range(d.o["M4_EXPL"], d.o["M4_EXPL"] + 36)
+    pre = 0                                                     # what stands between the explosions and his shots: HELP's cells
+    for e in s.obj[:mine[0]]:
+        if len(e) == 4 and e[0].isdigit() and int(e[0]) not in boom:
+            pre += sum(-16 < int(e[1]) + w[3] < 256 and -16 < int(e[2]) + w[4] < 212 for w in d.rec(d.number(int(e[0]))))
+    t = s.table()[s.st["hud"][0] + sum(s.st["xs"][3::4]) + pre:]
     gone = []
     for i in mine:
         num, x, y, _ = s.obj[i]
