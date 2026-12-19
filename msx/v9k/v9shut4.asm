@@ -79,7 +79,7 @@ shp1:   push hl
         ld (hl),mn_lq/256       ; a new life's first picture (the closing held the display): its opening, then past FAR30's
         dec hl
         ld (hl),mn_lq&255
-        jp sh_lopen
+        call sh_lopen           ; (jy8: and on: an end asked in the closing's tick, F5 held, is this map's too, not map 1's)
 shp2:   ld a,(flow)             ; the last picture: the game over, the round's end (neither comes back)
         cp FL_OVER
         jp z,sh_over

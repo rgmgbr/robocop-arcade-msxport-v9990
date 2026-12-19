@@ -27,7 +27,10 @@ J, V = C.J, C.V
 sys.path.insert(0, str(C.ROOT / "tools/v9k/m2k3"))
 STRETCHES = "ABCDEFG"
 CAR_PAL, CAR_LINES = 5, (120, 187)                         # where the car's entries are the car's (jy3_car.py)
-S_FROM = {"A": 256, "B": 608, "C": 864, "D": 1152, "E": 1280, "F": 1400, "G": 1792}
+S_FROM = {"A": 256, "B": 608, "C": 904, "D": 1152, "E": 1280, "F": 1400, "G": 1792}
+# (jy8) C from 904, not 864: RoboCop stands lower than the street in the presses' pit (y 752, x 736-991) and, knocked back as he jumps
+# out of it, 10 lines inside its edge (x up to 1023): his feet are on the band's lines, and the camera is 120 px behind him at least. B's
+# entries are of banks 1 and 0, no sprite's; C's are his own greys. No run of the arcade's has him there, so the usage does not tell.
 MID_LINE = 32                                              # MID's interrupt on maps 2 and on: entry k in force from line 33 + k
 ICON = ((0x2076, 0x2074, 0x2077, 0x2075), (0x207A, 0x2078, 0x207B, 0x2079))      # weapon 3's icon: columns 26-27, 24-25 (TL, TR, BL, BR)
 ICON_PEN, ICON_ENT = 8, (2, 2)                             # the part-0 pen (and its bank, entry) that only the other weapons' icons use:
@@ -35,6 +38,10 @@ ICON_BLK, ICON_X, ICON_Y = 9, 192, 16                      # with weapon 3 it ho
 ENEMY_PEN = 12                                             # (28,2,7): ENEMY's letters alone
 LETTERS, BLUE, RED = [3, 15], [4, 5, 6, 8, 9], [7, 10, 11, 13, 14]     # the bottom group's pens by what shows them: POWER's letters, its
 #                                                            bar, its bar under 8 points and ENEMY's bar
+# (jy8) the group's pens by the first line that shows them, in any of its characters (row 29's from line 196, ENEMY's letters from 204;
+# tests/test_jy8.py reads them in the glyphs). The band's writes are in force from line 185 + k (the planner counts 184 + k, the earliest);
+# an interrupt held for more than 0.28 line loses a blank, 186 + k: 5 of 47,000 frames showed the bar's first line in the play's grey
+FIRST = {3: 196, 4: 196, 15: 196, 10: 196, 5: 197, 7: 197, 8: 197, 11: 197, 6: 198, 13: 198, 9: 199, 14: 199, 12: 205}
 ICON_RUN = "j4s"                                           # a run that shows it (from tick 1420)
 
 
@@ -208,16 +215,15 @@ def low(use, g4, low1, fb, banks0):
                 if best is None or key > best[0]:
                     best = (key, pick, b0, b1, black, cost, pad, g0)
         (_, pick, b0, b1, black, cost, pad, g0) = best
-        # which pen takes which entry: the pens of the group's first line (map 1's order) not last
-        order = [p for p in (12, 7, 10, 11, 13, 14, 8, 9, 5, 6, 3, 4, 15)]
+        # which pen takes which entry: by the first line that shows it (FIRST), so that a band that comes a line late shows nothing
+        order = sorted(FIRST, key=lambda p: (FIRST[p], p))
         ent = {3: (b0, black[0])} if black else {}
         for b, ps in ((b0, g0 + RED),) if b1 == b0 else ((b0, g0), (b1, RED)):
             for (l, b_, e), p in zip([q for q in pick if q[1] == b], sorted(ps, key=order.index)):
                 ent[p] = (b, e)
         seq = sorted(((p, be) for p, be in ent.items() if not (black and p == 3)), key=lambda kv: (last[16 * kv[1][0] + kv[1][1]], kv[1]))
-        if seq[-1][0] in M3.FIRST_ROW:
-            k = max(i for i, (p, _) in enumerate(seq) if p not in M3.FIRST_ROW)
-            seq[k], seq[-1] = seq[-1], seq[k]
+        late = {p: M3.LOW_LINE + 3 + pad + k for k, (p, _) in enumerate(seq)}                 # in force from there when a line late
+        assert all(y <= FIRST[p] for p, y in late.items()), (s, late)
         writes = [pad_w] * pad + [(b, e, list(pens[p])) for p, (b, e) in seq]
         lines = {f"{b}:{e}": M3.LOW_LINE + 1 + k for k, (b, e, _) in enumerate(writes) if k >= pad}
         sl = {k: lines[k] - 1 - last[16 * int(k.split(":")[0]) + int(k.split(":")[1])] for k in lines}

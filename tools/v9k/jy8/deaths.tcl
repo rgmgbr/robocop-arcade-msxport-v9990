@@ -7,6 +7,7 @@
 #                      tick, as if a hit had taken the rest; every frame from the 11th tick of his state 6 to 8 frames after the opening's
 #                      end into OUT/NAME.jyb; AFTER ticks of the new life (default 40), his lives as they were
 #   r4l_time0 NAME     the same, with the clock put at 0:01 in place of his energy
+#   r4l_hit NAME KEYS ?AFTER?   the same by a hit of the game's own: his energy 1 until one comes, so that he dies in its flash
 #   r4l_w WEAPON       that weapon in his hand from then on (0: his own again), as if picked up
 # Lines in OUT/bn_log.txt: "win NAME EVENT ...": dying, $30 (each), close (its call), black, first (the first picture is there), open, end.
 if {![info exists ::j8_lives]} { set ::j8_lives 0 }
@@ -47,6 +48,23 @@ proc r4l_kill {t name cond {keys {}} {after 40}} {
         poke $::rg_label(r_energy) 0
         if {[r4_b lives] < 2} { poke $::rg_label(lives) 3 }
         r4_put "Q $::r4_n kill $name $s(x) $s(y) st $s(st) ride $s(ride) lives [r4_b lives]"
+    }
+    if {[j8_dead $name] == 2 && $::r4_n - $v(j8n) >= $after} {
+        poke $::rg_label(lives) $v(j8l)
+        unset v(j8)
+        return ""
+    }
+    return -
+}
+proc r4l_hit {t name {keys {}} {after 40}} {
+    upvar #0 ::r4_st s
+    upvar #0 ::r4_v v
+    if {$::r4_n == $::r4_legt || ![info exists v(j8)]} { set v(j8) 0; set v(j8l) [r4_b lives]; set ::r4_keep 0; r4_put "Q $::r4_n hit $name" }
+    if {$v(j8) == 0 && $s(st) != 6} {
+        if {[r4_b r_energy] > 1} { poke $::rg_label(r_energy) 1 }       ;# (never from 0: the rules see a hit's 0 a tick later)
+        if {[r4_b lives] < 2} { poke $::rg_label(lives) 3 }
+        set k [expr {$keys eq "" ? "-" : [eval $keys]}]
+        if {[j8_dead $name] == 0} { return [expr {$k eq "" ? "-" : $k}] }
     }
     if {[j8_dead $name] == 2 && $::r4_n - $v(j8n) >= $after} {
         poke $::rg_label(lives) $v(j8l)
@@ -109,5 +127,7 @@ array set ::r4_walks [list \
     d_high {{r4l_to 1470 punch} {r4l_kill lift {$s(ride) && $s(y) < 700 && $s(y) > 640} {expr {$s(st) ? "-" : $s(ride) ? "U" : [r4_goto $t 1480 ""]}}} \
         {r4l_lift U} {r4l_stand 20} {r4l_leap 1430 1474} {r4l_kill left 1} {r4l_to 1318 punch} {r4l_kill girder 1} \
         {r4l_to 1470 punch} {r4l_lift U} {r4l_to 1590 punch} {r4l_kill upper 1}} \
+    d_hit {{r4l_stand 30} {r4l_hit hit0} {r4l_to 900 punch} {r4l_hit hit1} {r4l_to 1180 punch} {r4l_hit hit2 {r4_goto $t 1250 punch}} \
+        {r4l_to 1470 punch} {r4l_lift U} {r4l_to 1590 punch} {r4l_hit hit3} {r4l_hit hit4}} \
     d_pair {{r4l_to 1250 shoot} {r4l_sweep 600} {r4l_to 1400 shoot} {r4l_sweep 900} {r4l_lift U} {r4l_to 1560 shoot} {r4l_sweep 600} \
         {r4l_to 1600 shoot} {r4l_pair 900} {r4l_kill pair 1} {r4l_to_boss shoot}}]

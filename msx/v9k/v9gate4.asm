@@ -422,8 +422,15 @@ g4_oth: ld a,b                  ; the other edge from now on: HL = its x, NZ gro
         ld b,a
         call g4_edge
 g4_way:                         ; HL = an edge's x, B = the edge: NZ ground there and 32 px on towards the view (HL, BC kept): put on
-        call g4_gnd             ; his girder's last pixels, or on a crate's top, a walker turned round and left, never seen (record
-        ret z                   ; 7). The sniper stands: his place is enough
+        ld de,(g4_y)            ; his girder's last pixels, or on a crate's top, a walker turned round and left, never seen (record
+        push hl                 ; 7). The sniper stands: his place is enough. (jy8) And nothing solid on his feet's own line there:
+        call gnd_probe          ; in the wall behind the lift (x 1520-1535: the right edge with the camera at 1248-1263) record 42
+        pop hl                  ; fell out of the map and 43 stood sunk in the street; x 448-735 is the heap under the belt
+        sub 1
+        sbc a,a
+        ret z
+        call g4_gnd
+        ret z
         ld a,(ix+0)
         cp 00Fh
         jr z,g4wy1

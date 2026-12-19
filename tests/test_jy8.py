@@ -2,6 +2,10 @@
 
 - a new life on map 4: the window opens on him standing (msx/v9k/v9map4.asm r4_lcl gives him the pose of his first tick: what
   msx/robocop.asm's standing tick leaves) and always there (msx/v9k/v9r4.asm m4_robo leaves the blink out of the window's picture);
+- an end asked while the death's closing runs (F5) is map 4's own, not map 1's (msx/v9k/v9shut4.asm sh_pic);
+- the crowd gate lets nobody in where his feet's own line is solid (msx/v9k/v9gate4.asm g4_way: the wall behind the lift);
+- the bottom HUD band's colours: each in force before the first line that shows it, though the band's interrupt came a line late
+  (tools/v9k/jy3/jy3_hud.py FIRST), and RoboCop's own greys not among them while he may stand lower than the street;
 - tools/v9k/jy8/j8win.py's check of a window's frames tells a strange pixel, one that comes back, one that goes again and a black that is
   not black.
 What reads pictures needs numpy (the shared venv's python), else it is skipped."""
@@ -52,6 +56,61 @@ class NewLife(unittest.TestCase):
         self.assertEqual(c[6:9], ["ld a,(v9_npic)", "rrca", "jp c,X31_orb_hurt"])
         g = (ROOT / "msx/game.asm").read_text()                          # (V9_HOLD stands till that picture is made, and its opening ends it)
         self.assertRegex(g[g.index("\nmn_pic:"):], r"(?s)^\nmn_pic:\s+call picture\s.*?ld a,\(V9_HOLD\).*?\nmn_lq:")
+
+    def test_an_end_asked_in_the_closing_is_this_map_s(self):
+        # F5 held through a death's closing: the new life's first picture has both the hold and the flow. msx/game.asm's flow_go is map 1's
+        # and 2's closing, so the window's opening goes on to this map's own (it sends the stack's return past it)
+        c = code("msx/v9k/v9shut4.asm", "shp1", r"^sh_end:")
+        k = c.index("call sh_lopen")
+        self.assertEqual(c[k + 1:k + 6], ["ld a,(flow)", "cp FL_OVER", "jp z,sh_over", "or a", "ret z"])
+        self.assertNotIn("jp sh_lopen", c)
+
+
+class Gate(unittest.TestCase):
+    def test_nobody_is_let_in_inside_a_wall(self):
+        c = code("msx/v9k/v9gate4.asm", "g4_way", r"call g4_gnd")
+        self.assertEqual(c, ["ld de,(g4_y)", "push hl", "call gnd_probe", "pop hl", "sub 1", "sbc a,a", "ret z", "call g4_gnd"])
+
+
+class Band(unittest.TestCase):
+    """The bottom group's colours (tools/v9k/jy3/jy3_hud.py): a palette entry a line, in the horizontal blanks from line 184 on."""
+    LATE = 186                          # entry k in force from line 186 + k when the band's interrupt came a line late (jy8's measure)
+
+    def setUp(self):
+        self.t = (ROOT / "tools/v9k/jy3/jy3_hud.py").read_text()
+        self.first = eval(re.search(r"^FIRST = (\{.*\})$", self.t, re.M)[1], {})                 # noqa: S307
+
+    @pictures
+    def test_the_first_lines_are_the_glyphs(self):
+        sys.path[:0] = [str(ROOT / d) for d in ("tools/v9k/jy3", "tools/v9k/jy4", "tools/v9k")]
+        import v9pic4
+        if not (ROOT / "build/v9k/game4/jy3low.json").exists():
+            self.skipTest("no build")
+        d, seen = v9pic4.Data(), {}
+        for name in (n for n in d.e1 if n.startswith("GL_BOT_")):
+            g = d.glyph(name)
+            row = 8 if int(name[7:], 16) & 0xFFF in (0x045, 0x04D, 0x04E, 0x059) else 0             # (E, M, N, Y: ENEMY, text row 30)
+            for y in range(8):
+                for p in set(g[:, y].ravel().tolist()) - {0}:
+                    seen[p] = min(seen.get(p, 999), 196 + row + y)
+        self.assertEqual(set(seen), set(self.first))
+        self.assertEqual({p: y for p, y in self.first.items() if y > seen[p]}, {})
+
+    def test_a_late_band_shows_nothing(self):
+        import json
+        f = ROOT / "build/v9k/game4/jy3low.json"
+        if not f.exists():
+            self.skipTest("no build")
+        for s, r in json.loads(f.read_text()).items():
+            for pen, (b, e) in r["ent"].items():
+                k = [tuple(w[:2]) for w in r["writes"]].index((b, e))
+                if r.get("black") and int(pen) == 3:
+                    continue
+                self.assertLessEqual(self.LATE + k, self.first[int(pen)], (s, pen))
+
+    def test_his_greys_where_he_stands_low(self):
+        at = eval(re.search(r"^S_FROM = (\{.*?\})", self.t, re.M)[1], {})                         # noqa: S307
+        self.assertGreaterEqual(at["C"], 1023 - 120)                    # the pit's right edge, knocked back; the camera 120 px behind him
 
 
 @pictures
