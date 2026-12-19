@@ -59,9 +59,9 @@ def names(path):
     return {m[1]: int(m[2], 16) for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", path.read_text(), re.M)}
 
 
-def built():
-    """the newest plain V9990 build's files, or None"""
-    f = [p for p in ROM.glob("game_v9k*.far36.labels")] if ROM.is_dir() else []
+def built(known=False):
+    """the newest V9990 build's files, or None; known: the newest that r12code has a record for (a cheat's build after it must not hide it)"""
+    f = [p for p in ROM.glob("game_v9k*.far36.labels") if not known or r12code.kind(p.name[:-len(".far36.labels")])] if ROM.is_dir() else []
     return max(f, key=lambda p: p.stat().st_mtime).name[:-len(".far36.labels")] if f else None
 
 
@@ -123,9 +123,9 @@ class Gate(unittest.TestCase):
                 self.assertEqual((own[0], own[2]), (new[0], new[2]), hex(place))
             self.assertNotEqual(own, new, hex(place))
 
-    @unittest.skipUnless(built() and r12code.kind(built() or "cheat"), "no build tree, or a cheat's")
+    @unittest.skipUnless(built(True), "no build tree, or cheats' builds alone")
     def test_rounds_1_and_2_run_test_rom_54s_bytes(self):
-        self.assertEqual(r12code.check(ROM / built()), [], "a byte that rounds 1 and 2 run has changed: if it was meant, tools/v9k/jy5/r12same.tcl "
+        self.assertEqual(r12code.check(ROM / built(True)), [], "a byte that rounds 1 and 2 run has changed: if it was meant, tools/v9k/jy5/r12same.tcl "
                          "(both rounds whole against test ROM 54) and then tools/v9k/jy5/r12code.py --put")
 
     @unittest.skipUnless((BUILD / "v9k/game4").is_dir() and (ROM / "spawn4.bin").exists(), "no build tree")

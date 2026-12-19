@@ -8,11 +8,13 @@ against (tools/v9k/nf4/n4chk.py). Every check here is also given a fault, and mu
 - which of his shots map 1's drawer still draws; which solids are asked for at a camera; a scene's two colours under the HUD's top group;
 - the checker on a run made from the model: a right one passes, and each fault that a picture's table or list can have is told;
 - the rules' page of round 5 (msx/v9k/v9rul5.inc): its pieces, its moved addresses, every way in;
+- what a tick can reach that touches page 0 (tools/v9k/nf4/p0list.py): every one known, and a wrong one told;
 - tools/v9k/nf4/n4pace.py's slowest seconds and places."""
 import importlib.util
 import os
 import random
 import re
+import shutil
 import struct
 import sys
 import tempfile
@@ -788,6 +790,51 @@ class RulesPage(unittest.TestCase):
         self.assertEqual((L["t4_15"], L["t4_09"]), (L["T5_15"], L["T5_09"]))
         src = (ROOT / "msx/v9k/v9map5.asm").read_text()
         self.assertRegex(src, r"(?m)^r5t_lcl: call T5_09\b.*\n\s+call r4_lcl\n\s+jp T5_15$")
+
+
+@unittest.skipUnless(built() and list(ROM.glob("game_v9k_test*_d4.rom")), "no build tree")
+class PageList(unittest.TestCase):
+    """tools/v9k/nf4/p0list.py: what a tick of round 5 can reach that touches page 0"""
+    def unknown(self, src):
+        m = load("p0list", ROOT / "tools/v9k/nf4/p0list.py")
+        g, seen, hits = m.run(src, ROOT / "Makefile", BUILD)
+        return len(seen), {f"{k[0]} {k[1]}" for k, v in hits.items() if m.why(k, v) is None}, [k[1] for k in g.wrapped]
+
+    def faulty(self, name, old, new):
+        """the sources with one place of a file changed"""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        out = Path(d.name) / "msx"
+        shutil.copytree(ROOT / "msx", out)
+        s = (out / name).read_text()
+        self.assertEqual(s.count(old), 1, old)
+        (out / name).write_text(s.replace(old, new))
+        return out
+
+    def test_every_one_is_known(self):
+        n, unknown, wrapped = self.unknown(ROOT / "msx")
+        self.assertGreater(n, 3000)
+        self.assertEqual(unknown, set())
+        self.assertEqual(sorted(wrapped), ["r5t_lcl", "t5_ec"])
+
+    def test_stage_clears_letters_without_the_pictures_page_are_told(self):
+        _, unknown, _ = self.unknown(self.faulty("v9k/v9gate5.asm", "t5_ec:  call t4_09 ", "t5_ec:  nop "))
+        self.assertIn("FAR34 sc_arm", unknown)
+
+    def test_a_byte_of_the_pictures_page_in_the_gate_is_told(self):
+        _, unknown, _ = self.unknown(self.faulty("v9k/v9gate5.asm", "        ld (G5_RX0),hl", "        ld (V9P_HUDC),hl"))
+        self.assertEqual(unknown, {"FAR43 g5u1"})
+
+
+@unittest.skipUnless(np is not None, "no numpy")
+class Rows(unittest.TestCase):
+    def test_frames_in_a_row_keep_their_pictures_order(self):
+        sys.path.insert(0, str(ROOT / "tools/v9k/nf4"))
+        import n4chk
+        seq = [(k / 60, 100 + k // 2) for k in range(80)] + [(5 + k / 60, 300 + k // 2) for k in range(40)]      # (two rows, a gap between)
+        self.assertEqual(n4chk.order(seq), (118, 0, 0))
+        self.assertEqual(n4chk.order(seq[:20] + [(seq[20][0], 105)] + seq[21:]), (118, 1, 1))
+        self.assertEqual(n4chk.order([(t, n + (n > 120)) for t, n in seq]), (118, 0, 1))
 
 
 class Pace(unittest.TestCase):

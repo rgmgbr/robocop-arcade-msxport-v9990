@@ -84,7 +84,7 @@ ebf2:
         cp 6                    ; task that spawned it (MAME: the bullet one step past its muzzle flash in its first
         jr z,ebf3               ; picture); not the flames (type 6, their own steps)
         push bc
-        call eb_move
+ebf_m:  call eb_move            ; (nf5: on map 3 a call of J5_FM)
         pop bc
 ebf3:   ld a,c                  ; its sound by type (proj_spawn's $70C8: msx/sound.asm turns 50h + the
         cp 16                   ; type into it)

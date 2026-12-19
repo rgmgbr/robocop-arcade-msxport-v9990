@@ -484,6 +484,8 @@ crl_eb:
         ld (hl),0
         add hl,de
         djnz crl_eb
+        ld a,b                  ; from here on the clock stands ($FF8FB9 bit 0; MAME's in five fights), and with it no shot and no loss
+        ld (t_run),a            ; (msx/v9k/v9gate5.asm j5i_fg)
         ret
 
 cf_cab:
@@ -1176,7 +1178,6 @@ cdm1:
         ld (cn_vx),hl
         ld (cn_dt),hl
         ld (cn_de),a
-        ld (t_run),a            ; (the clock stops here, not at the clear: MAME's in five fights)
         ld a,2
         ld (cn_on),a
         ld de,02500h

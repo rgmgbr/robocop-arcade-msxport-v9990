@@ -1,5 +1,5 @@
 # tools/v9k/nf4/n4rows.tcl (nf4, 2026-12-19): every V9990 frame in a row while something holds on round 5, for tools/v9k/nf4/n4chk.py (the
-# frames' pixels) and tools/v9k/nf4/n4rows.py (their order). Part of a ::bn_hook of tools/v9k/bn2/bn2.tcl, after tools/v9k/nf2/r5pilot.tcl,
+# frames' pixels and their order). Part of a ::bn_hook of tools/v9k/bn2/bn2.tcl, after tools/v9k/nf2/r5pilot.tcl,
 # tools/v9k/jy4/burst.tcl and tools/v9k/jy4/j4run.tcl (::j4_every 0).
 #   ::n4_when COND   an expression on s() (r5pilot.tcl's state: x y st cx cy ...), asked at every tick: from the first tick it holds in to
 #                    ::n4_tail2 frames (default 12) after the last one; default: his feet on no floor (a flight, a jump, a fall)

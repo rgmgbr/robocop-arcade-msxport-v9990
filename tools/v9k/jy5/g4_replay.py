@@ -27,7 +27,7 @@ waits above the view for room on its whole fall (3 a line) from the tick it is d
 The model: an enemy let in D ticks late plays his recorded life D ticks late (a street walker's places moved by the camera's move
 meanwhile, as the port puts him at the edge; one up high at his recorded place). What he does to RoboCop and what RoboCop does to him
 is not replayed, so a thug killed at tick t in the arcade dies D ticks late here: the crowd is thicker than the game's.
-Needs jy3's tools and data: $JY3 (default ~/msxports-work/v9k/jy3)."""
+Needs jy3's tools and data: $JY3 (default: this clone, whose build has them)."""
 import argparse
 import collections
 import os
@@ -39,7 +39,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-JY3 = Path(os.environ.get("JY3", Path.home() / "msxports-work/v9k/jy3"))
+JY3 = Path(os.environ.get("JY3", ROOT))
 CACHE = Path(os.environ.get("JY5_CACHE", ROOT / "build/v9k/jy5/g4c"))
 H = 212
 GATED = {0x01, 0x02, 0x2B, 0x09, 0x0F, 0x1D, 0x08, 0x12}        # (never held: $05, $03, $04; the machines are not enemies)

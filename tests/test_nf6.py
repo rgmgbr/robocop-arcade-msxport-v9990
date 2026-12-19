@@ -6,8 +6,12 @@
   - the chain: every link where the ball would be at its radius, the last one first in the table, the ball behind them;
   - the cab's names in layer A's ring: its 12 x 14 at two places, a row a picture, nothing else of the memory touched; the switch with the
     crane's first picture and not before; the layer's scroll at every place of the cab; the green of a hit and when there is none;
-- its rules as built: the voice $4D three times while it lives and none once it dies; a blow's loss, the kill that stops the clock;
-- the crane's end: its 32 explosions at the ticks and the places of MAME's trace (step nf1's run n5n: skipped without it)."""
+- its rules as built: the voice $4D three times while it lives and none once it dies; a blow's loss, the kill; the clock that stands from the
+  end of that tick on; the clear's start; the stage's clear of a tick with page 0 on the picture's segment (on the rules' page STAGE CLEAR did
+  not come: 0 frames of 337);
+- the crane's end: its 32 explosions at the ticks and the places of MAME's trace (step nf1's run n5n: skipped without it or without numpy, which
+  the shared venv's python has: ~/.venvs/msxports/bin/python)."""
+import importlib.util
 import os
 import re
 import struct
@@ -353,30 +357,88 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.voices(2, ages, m), [(49, 0x4D), (113, 0x4D), (241, 0x4D)])
 
     def blow(self, hp, loss, m=None):
-        """a loss: the cab's energy and the bar's after it, its state, the clock, its flash, the points asked"""
+        """a loss: the cab's energy and the bar's after it, its state, its flash, the points asked"""
         m = m or self.m
         pts = []
         m.stubs = {m.L["score_de"]: lambda c: pts.append(c.pair("DE"))}
-        for k, v in ((m.F["cn_on"], 1), (m.F["cn_hp"], hp), (m.L["t_run"], 1), (m.F["cn_fl"], 0)):
-            m.mem[k] = v
+        for k, v in (("cn_on", 1), ("cn_hp", hp), ("cn_fl", 0)):
+            m.mem[m.F[k]] = v
         m.cpu.r["A"] = loss
         m.call(m.F["cn_damage"])
-        return m.mem[m.F["cn_hp"]], m.mem[m.L["b_hp"]], m.mem[m.F["cn_on"]], m.mem[m.L["t_run"]], m.mem[m.F["cn_fl"]], pts
+        return m.mem[m.F["cn_hp"]], m.mem[m.L["b_hp"]], m.mem[m.F["cn_on"]], m.mem[m.F["cn_fl"]], pts
 
     def test_the_losses(self):
-        self.assertEqual(self.blow(30, 1), (29, 29, 1, 1, 2, []))
-        self.assertEqual(self.blow(5, 4), (1, 1, 1, 1, 2, []))
-        for hp, loss in ((1, 1), (4, 4), (3, 12)):              # the kill: dying, the clock stopped, 2,500 points
-            self.assertEqual(self.blow(hp, loss), (0, 0, 2, 0, 2, [0x2500]))
+        self.assertEqual(self.blow(30, 1), (29, 29, 1, 2, []))
+        self.assertEqual(self.blow(5, 4), (1, 1, 1, 2, []))
+        for hp, loss in ((1, 1), (4, 4), (3, 12)):              # the kill: dying, 2,500 points
+            self.assertEqual(self.blow(hp, loss), (0, 0, 2, 2, [0x2500]))
         m = Machine(built(), 25)
-        i = m.mem.index(bytes((0x32, *struct.pack("<H", m.L["t_run"]))), m.F["cn_damage"])
-        self.assertLess(i, m.F["cn_damage"] + 40)
-        m.mem[i:i + 3] = bytes(3)                               # (the clock left running)
-        self.assertEqual(self.blow(1, 1, m)[3], 1)
+        i = m.mem.index(bytes((0x11, 0x00, 0x25)), m.F["cn_damage"])
+        m.mem[i + 2] = 0x20
+        self.assertEqual(self.blow(1, 1, m)[4], [0x2000])
+
+    def tick(self, on, dies, m=None):
+        """a tick of the fight, the cab killed in it or not: the clock as the operator finds it and after the tick, the enemies' shots left"""
+        m = m or self.m
+        F, seen = m.F, []
+
+        def cab(c):
+            if dies:
+                m.mem[F["cn_on"]] = 2
+                m.w(F["cn_dt"], 0)
+        m.stubs = {m.L["en_wait"]: lambda c: setattr(c, "zf", 1), F["cf_cab"]: cab, F["cf_ball"]: lambda c: None,
+                   F["cf_op"]: lambda c: seen.append(m.mem[m.L["t_run"]])}
+        m.mem[F["cn_on"]], m.mem[m.L["t_run"]] = on, 1
+        m.w(F["cn_dt"], 7)
+        for i in range(m.L["EB_N"]):
+            m.mem[m.L["eb_tab"] + m.L["EB_LEN"] * i] = 1
+        m.call(F["cr_life"])
+        return seen[0], m.mem[m.L["t_run"]], sum(m.mem[m.L["eb_tab"] + m.L["EB_LEN"] * i] for i in range(m.L["EB_N"]))
+
+    def test_the_clock(self):
+        n = self.m.L["EB_N"]
+        self.assertEqual(self.tick(1, False), (1, 1, n))
+        self.assertEqual(self.tick(1, True), (1, 0, 0))         # (the operator's last shot is still heard: MAME n5ku, tick 4798)
+        m = Machine(built(), 25)
+        i = m.mem.index(bytes((0x78, 0x32, *struct.pack("<H", m.L["t_run"]))), m.F["cr_life"])
+        self.assertLess(i, m.F["cf_cab"])
+        m.mem[i] = 0x7C                                         # (ld a,h: not 0)
+        self.assertNotEqual(self.tick(1, True, m)[1], 0)
+
+    def clear(self, m, ph):
+        """the end's start: its phase, ENEMY's bar, the events sent, the sounds and the tune asked"""
+        L, out = m.L, []
+        m.stubs = {L["sfx"]: lambda c: out.append(c.r["A"])}
+        m.mem[L["ED_PH"]], m.mem[L["clr_ev"]], m.mem[L["b_on"]], m.mem[L["mus_q"]] = ph, 7, 1, 0x55
+        m.call(m.F["cr_end"])
+        return m.mem[L["ED_PH"]], m.mem[L["b_on"]], m.mem[L["clr_ev"]], out, m.mem[L["mus_q"]]
+
+    def test_the_clears_start(self):
+        stop = self.m.L["MQ_STOP"]
+        self.assertEqual(self.clear(self.m, 2), (3, 1, 0, [1], stop))               # (ENEMY stays to the closing)
+        self.assertEqual(self.clear(self.m, 3), (3, 1, 7, [], 0x55))                # (once)
+        m = Machine(built(), 25)
+        i = m.mem.index(bytes((0x32, *struct.pack("<H", m.L["ED_PH"]))), m.F["cr_end"])
+        m.mem[i:i + 3] = bytes(3)
+        self.assertNotEqual(self.clear(m, 2)[0], 3)
+
+    def test_stage_clears_page(self):
+        """The stage's clear of a tick runs with page 0 on the picture's segment: STAGE CLEAR's call is written there (msx/v9k/v9gate5.asm t5_ec)."""
+        def way(m):
+            F, L = m.F, m.L
+            w = lambda op, a: bytes((op, *struct.pack("<H", a)))                                          # noqa: E731
+            at, hook = F["t5_img"] + F["t5_ec"] - F["T5_AT"], bytes(m.mem[F["j5_hook"]:F["j5_hke"]])
+            rows = {struct.unpack("<H", hook[i:i + 2])[0]: (hook[i + 2:i + 5], hook[i + 5:i + 8]) for i in range(0, len(hook), 8)}
+            return (bytes(m.mem[at:at + 9]) == w(0xCD, F["T5_09"]) + w(0xCD, L["ed_clr"]) + w(0xC3, F["T5_15"])
+                    and rows.get(L["clear_far2"] + 5) == (w(0xCD, L["ed_clr"]), w(0xCD, F["t5_ec"])))
+        m = Machine(built(), 43)
+        self.assertTrue(way(m))
+        m.mem[m.F["t5_img"] + m.F["t5_ec"] - m.F["T5_AT"] + 1] ^= 1
+        self.assertFalse(way(m))
 
 
 class End(unittest.TestCase):
-    @unittest.skipUnless((RUNS / "n5n" / "trace.txt").exists() or (RUNS / "n5n").is_dir(), "no captures of step nf1")
+    @unittest.skipUnless((RUNS / "n5n").is_dir() and importlib.util.find_spec("numpy"), "no captures of step nf1, or no numpy")
     def test_the_explosions(self):
         import jycom
         jycom.STAGE = 3

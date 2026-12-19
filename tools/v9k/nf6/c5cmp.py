@@ -16,7 +16,7 @@ C = ("n edph cqt age on x vx st hp fl bon ang spd r bx by opon optype opx opy op
      "cool bcool a2a b2a nex nproj score").split()
 
 
-SAME = {"52": "10", "60": "07"}                                  # (the port's own numbers of his shot and of the operator's: msx/sound.asm)
+SAME = {"51": "0F", "52": "10", "53": "0A", "63": "0A", "60": "07"}         # (the port's own numbers of the enemies' shots and of his: msx/sound.asm)
 
 
 def port(log):
