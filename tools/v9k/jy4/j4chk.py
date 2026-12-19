@@ -180,9 +180,10 @@ class Check:
             out.append([e["V9_W1_BASE"] + c - 16 if 16 <= c < 32 else e["V9_SH_BASE"] + kinds[c & 31], p.w(a + 2), p.w(a + 5), 0])
         n1 = len(out)
         # the enemies' bullets: the bullet or its spark, then its muzzle flash
-        gren = []
+        gren, at = [], []                                       # (at: each bullet's rank, 5 and its place in eb_tab)
         for i in range(20):
             a = L["eb_tab"] + 16 * i
+            at += [5 + (i - 1) / 100] * (len(out) - n1 - len(at))
             t, d = p.b(a), p.b(a + 1)
             if not t:
                 continue
@@ -204,6 +205,7 @@ class Check:
                 fx = int.from_bytes(p.m(a + 2, 3), "little") - (m + 1) * vx >> 8
                 fy = int.from_bytes(p.m(a + 5, 3), "little") - (m + 1) * vy >> 8
                 out.append([e["V9_EBF_BASE"] + d, fx, fy, 0])
+        at += [5.19] * (len(out) - n1 - len(at))
         # his punch's spark
         v = p.b(L["pk_vis"])
         if v:
@@ -212,7 +214,7 @@ class Check:
                 q = p.m(L["shot_vel3"] + 4 * p.b(L["sk_c"]), 4)
                 x, y = x + s8(q[1]), y + s8(q[3])
             out.append([e["V9_EB_BASE"] + 8, x, y, 0])
-        rank = [0] * n0 + [3] * (n1 - n0) + [5] * (len(out) - n1)
+        rank = [0] * n0 + [3] * (n1 - n0) + at + [5.5] * (len(out) - n1 - len(at))
         out += self.robocop(p)
         rank += [6] * (len(out) - len(rank)) + [8] * len(gren)
         out += gren
@@ -251,7 +253,16 @@ class Check:
         """The list (rank, object) with the machines at their places in it, and the gantries' covering cells behind the presses (jy6chk.py)."""
         c = self.c6
         rank = {"slab": 1, "press": 2, "w3": 4, "bullet": 5, "lift": 7, "roller": 9, "magnet": 12}
-        lst = sorted(lst + [(rank[k], [n, x, y, 0]) for k, n, x, y in c.machines(p)], key=lambda q: q[0])
+        ms = [(rank[k], [n, x, y, 0]) for k, n, x, y in c.machines(p)]
+        balls = iter([i for i, q in enumerate(ms) if q[0] == 5])                      # a fireball (its flash before it) by its place in eb_tab
+        for i in range(20):
+            if p.b(self.L["eb_tab"] + 16 * i) == 3:
+                j = next(balls)
+                if 0 <= ms[j][1][0] - self.o["M4_FBF"] < 9:
+                    ms[j] = (5 + i / 100, ms[j][1])
+                    j = next(balls)
+                ms[j] = (5 + i / 100, ms[j][1])
+        lst = sorted(lst + ms, key=lambda q: q[0])
         cx, cy, at = p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]) + 36, sum(r <= 2 for r, _ in lst)
         cov = []
         for k in (0, 1):
@@ -455,8 +466,6 @@ class Check:
                 while j < len(exp) and exp[j][6] == k:
                     j += 1
                 continue
-            if self.c6 and sorted(g[:2] for g in real) == sorted(w[:2] for w in exp):      # (a fireball between two bullets: they stand by
-                break                                           # eb_tab's order, the list here has the fireballs last)
             self.bad("the table", p, f"entry {i} {real[i] if i < len(real) else None} for {exp[j]} of {objs[k]}")
             return out
         if j == len(exp) and i < len(real):

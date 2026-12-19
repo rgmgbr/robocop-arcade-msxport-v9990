@@ -61,20 +61,20 @@ class CheatTests(unittest.TestCase):
         self.assertEqual(where, {"robocop.asm", "cold_far.asm", "cheatkeys.inc"})
 
     def test_the_makefile_passes_the_options(self):
-        r = subprocess.run(["make", "-n", "rom", "TAG=5", "CHEAT=1", "INVULN=1", "BUILD=/nonexistent/build"],
+        r = subprocess.run(["make", "-n", "rom", "TAG=5", "D4=", "CHEAT=1", "INVULN=1", "BUILD=/nonexistent/build"],
                            cwd=ROOT, capture_output=True, text=True)
         cmd = " ".join(l for l in r.stdout.replace("\\\n", " ").splitlines() if "tools/mkrom.py" in l)
         self.assertIn("game_v9k_test5_cheat.rom", cmd)   # (K3d) make rom builds the V9990 edition (V9K_ROM ?= 1)
         self.assertIn("--cheat", cmd)
         self.assertIn("--invuln", cmd)
-        r = subprocess.run(["make", "-n", "rom", "TAG=5", "BUILD=/nonexistent/build"], cwd=ROOT,
+        r = subprocess.run(["make", "-n", "rom", "TAG=5", "D4=", "BUILD=/nonexistent/build"], cwd=ROOT,
                            capture_output=True, text=True)
         cmd = " ".join(l for l in r.stdout.replace("\\\n", " ").splitlines() if "tools/mkrom.py" in l)
         self.assertIn("game_v9k_test5.rom", cmd)   # (K3e) the V9990 edition's test ROM, no cheat
         self.assertIn("--v9k", cmd)
         self.assertNotIn("--cheat", cmd)
         self.assertNotIn("--invuln", cmd)
-        r = subprocess.run(["make", "-n", "rom", "TAG=5", "V9K_ROM=0", "BUILD=/nonexistent/build"], cwd=ROOT,
+        r = subprocess.run(["make", "-n", "rom", "TAG=5", "D4=", "V9K_ROM=0", "BUILD=/nonexistent/build"], cwd=ROOT,
                            capture_output=True, text=True)
         cmd = " ".join(l for l in r.stdout.replace("\\\n", " ").splitlines() if "tools/mkrom.py" in l)
         self.assertIn("game_test5.rom", cmd)       # (K3e) V9K_ROM=0: release 1.0.0's game, its own name

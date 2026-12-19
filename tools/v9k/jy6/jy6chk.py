@@ -401,12 +401,15 @@ class Check:
         self.err, self.first = collections.Counter(), {}
         self.seen, self.cov = collections.Counter(), collections.Counter()
         self.nums, self.at = collections.defaultdict(set), collections.defaultdict(set)
-        self.lines, self.most, self.nstar = [], collections.Counter(), 0
+        self.lines, self.most, self.nstar, self.narena = [], collections.Counter(), 0, 0
 
     def run(self):
         self.start()
         out = {}
         for p in self.pics:
+            if p.b(self.L["ED_PH"]):                            # (the boss's arena: step jy7's, tools/v9k/jy7)
+                self.narena += 1
+                continue
             whole, ent, cam, blink = self.picture(p)
             first, ns, cnt = self.table(p, whole, ent)
             whole = [q for i, q in enumerate(whole) if i not in self.out]
@@ -528,7 +531,8 @@ def main(argv):
         return 2
     c = Check(argv[1], argv[2])
     c.run()
-    print(f"{len(c.pics)} pictures; with a machine of each kind: {dict(c.seen)}; covering cells a picture: {sorted(c.cov.items())}")
+    print(f"{len(c.pics) - c.narena} pictures (and {c.narena} in the arena, step jy7's); with a machine of each kind: {dict(c.seen)}; "
+          f"covering cells a picture: {sorted(c.cov.items())}")
     print("the entries at most:", sorted(c.most.items())[-3:], "; solids left out by the props rule:", c.nout,
           "; pictures with the table full:", c.nfull)
     over = [(n, cam, m) for n, cam, m, w, f, cnt in c.lines if m > 16]
