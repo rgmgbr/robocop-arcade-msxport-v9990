@@ -10630,6 +10630,80 @@ the repository: build/archive/jy3/ (format.md: every byte; pictures.md: the figu
 concrete have fewer shades. A pickup's ITEM sign at the window's left edge while the lift rises takes the bottom HUD band's
 colours (7 ticks of j4s, 85 pixels).
 
+## JY4 (2026-12-18): map 4 drawn: its two layers, its colours, RoboCop and the crowd, the HUD and the windows; no test ROM
+
+Map 4's fourth step (docs/V9990_MAP4_PLAN.md): the code that draws step jy3's data with step jy5's rules, and the places where the machines (JY6) and the boss's
+arena (JY7) plug in. The reports, outside the repository: build/archive/jy4/ (report.md; iface.md: the memory, the hooks, page 0's routines; sheets/).
+
+- **Page 0 of its own:** on map 4 the renderer runs from mapper segment 9, a copy of segment 8's with map 4's pieces laid over it (msx/v9k/v9r4.asm: each by
+  `org`, its room checked at build). Maps 1 and 2 and the bonus round run the bytes they always ran.
+- **The banks:** FAR35 (v9map4.asm, v9load4.asm, v9pic4.asm, v9hud4.asm): the set-up, the loader, the solids, the green copies, the HUD by stretch. FAR37
+  (v9shut4.asm, v9hud4q.asm): the windows, a changed HUD.
+- **The load** (v9load4.asm) is a thread of its own in the frames of the round's text: the sprites' own cells and both layers' patterns out of ZX0 into the
+  mapper's free segments, 2,922 cells into the V9990 behind the text, the arena's patterns into segments 12 to 14. Where there is no text (the 4 key, a
+  continue) it runs to its end at once.
+- **The second store:** keys from 1328 on lie in layer B's half of the V9990's memory (lines 288-2047). A command writes with the mask of the half it writes to:
+  00FFh for every copy into a sprite's slot, whichever half it comes from. openMSX does not show a wrong mask: tests/test_jy4.py knows every place that sends a
+  command, tools/v9k/jy4/wmtrace.tcl checks the commands of a run.
+- **The picture,** front to back: the HUD, STAGE CLEAR, the explosions and HELP, his shots, the bullets, RoboCop, the grenades, the motorcycles, the crowd with
+  the hostage, the arresting man and the taker, the police car, the solids. Fourteen hooks in between (msx/v9k/v9ram4.inc, `H4_`) are JY6's and JY7's.
+- **The HUD's quick way** (v9hud4q.asm): a picture whose score, TIME, shots and bars are the last one's copies the HUD's part of the sprite table; a change
+  builds only the characters' blocks that differ, from page 0's RAM.
+- **The windows** (v9shut4.asm): the round's opening, a new life's closing and opening and the round's end move the lines of the play's own picture as the
+  arcade's do, layers and sprites alike, in the frames of maps 1 and 2. Their work lies in places that no key of the store uses, so nothing is sent again after
+  them.
+- **The tools** (tools/v9k/jy4/): j4run.tcl records a run's every picture, j4chk.py rebuilds it from the rules' bytes with jy3's model (and jy6's machines) and
+  compares the sprite table and the V9990's frames; burst.tcl and fastp1.py frames in a row; phase.tcl the time of each part of a picture; prof.tcl and prof.py
+  where the CPU is; wmtrace.tcl the write masks; mkv9p4.py puts jy3's files into the ROM's banks.
+
+**Verified (V):**
+- **V [JY4] the pictures,** on the ROM with every step of the map in it, five courses (quiet, high and pairfight on the FS-A1GT, quiet and high on the FS-A1ST):
+  8,920 pictures, every sprite table the model's; 1,541 frames at every 8th or 12th picture and in three rows: equal in every pixel but each run's first one
+  (black, the opening) and two where the bottom HUD band came a line late (40 pixels, one frame). The HUD's own sprites in 1,811 frames, the arena's too: none
+  wrong. Seven courses had passed the same way before the quick HUD (pair, die_high, die_press and die_boss too: 1,239 frames), and clear since.
+- **V [JY4] no tear, no flicker:** 1,000 V9990 frames in a row of the high course (both scrolls, the crowd, a jump, the lift, the scenes' changes): 998 are the
+  picture in turn in every pixel, 2 have the late band; none torn, none older than the one before.
+- **V [JY4] the windows,** every frame: the way in from the bonus round (24 black, READY? 72, 13 black, the opening 56), a new life's closing and opening at
+  four deaths (some 62 frames each, 16 to 20 black between; on the street, high up, under a press, in the fight), the round's end: no pixel lit that is not the
+  play's, none that comes back, black in between. GAME OVER, then a new game: round 1 as test ROM 54's on all 1,783 ticks. STAGE CLEAR comes and goes in one
+  frame.
+- **V [JY4] the write masks of a course:** some 5,100 copies into the slots (825 to 2,105 of them from layer B's half), none with a wrong mask.
+- **V [JY4] the time of a picture** (FS-A1GT, nobody shot, the interrupts in it), before and after the quick HUD, JY6's loop and JY5's gate: cameras 1024-1151
+  52.5 and 29.5 ms, 1152-1279 53.0 and 36.8, 1280 on 46.1 and 21.6, the upper street 35.0 and 26.4, the street's start 19.6 and 15.8. The HUD alone in the
+  crowd: 9 to 11 ms and 2 to 3.6. Half of all pictures take 12 to 17 ms, one in a hundred 39 to 50 or more, the worst in play 78; the round's first one 139,
+  behind the black.
+- **V [JY4] the pace,** ticks a second (the arcade: 28.5 on its clear walk; its slowest 5 s 22.6 with everybody alive, 21.3 on the high way): quiet 29.3 (GT)
+  and 29.6 (ST), high 29.4 and 29.6, pairfight 29.9, clear 29.7; the slowest 5 s of each 24.0, 26.6, 25.2, 25.6, 28.0, 26.2.
+- **V [JY4] pictures a second:** 16 to 23 over a course, 25 to 30 where few enemies stand, but 6 to 12 for 15 to 23 s of each: the opening's nine thugs, cameras
+  1024 to 1371, the lift. The slowest 5 s show 6.0 to 7.6 a second. The rules take some 24 ms of a tick's 33 there, and a picture waits up to four ticks, as on
+  map 2.
+- **V [JY4] the lines over 16,** with JY5's gate: 168 of the 8,920 pictures (1.9 %), the most 21; 68 of them in the arena.
+- **V [JY4] a band's colours come on their line** when its interrupt waits less than 0.36 line. `m4_cut` sends a command's registers in three parts and a cell
+  in 16 turns of 8 bytes for that.
+- **V [JY4] power-on memory:** three seeds of random main RAM, V9990 memory and palette on both machines give the same pictures. The front idle for 100 s: 5,360
+  frames without a difference.
+
+**Inferred (I):**
+- **I [JY4] real machines:** the order of the writes, the waits and the palette's writes in the lines' blanks follow maps 1 and 2; the write masks and the
+  second store are by the datasheet. None of it has run on a real V9990.
+
+**Open, a choice (V, two patched ROMs on the FS-A1GT; nothing built in):** the most ticks that one picture may stand for on map 4.
+
+| | nobody shot: slowest 5 s, ticks | the same, pictures | clear walk: slowest 5 s, ticks | the same, pictures |
+|---|---|---|---|---|
+| 4 (as built, as map 2) | 24.0 | 6.0 | 26.2 | 6.6 |
+| 3 | 23.2 | 7.8 | 25.8 | 8.6 |
+| 2 | 22.2 | 11.2 | 23.0 | 11.6 |
+| the arcade | 22.6 | | 28.7 | |
+
+It is map 4's cap in msx/far2.asm `x_cad_set`, for the whole round in place of the fight alone; maps 1 and 2 do not reach it.
+
+**Known differences:**
+- Where a line still passes 16 sprites, the last ones of that line are missing for a picture: a strip of some lines.
+- At a window's moving edge the characters on its four lines come or go one frame apart from the scenery behind them.
+- As a window starts to move, layer A's darkest shade (1 of 31) becomes black.
+- In the crowd the picture moves in bigger steps than the arcade's (6 to 12 pictures a second); the game keeps its pace.
+
 ## JY5 (2026-12-18): map 4's rules as the arcade's: the whole crowd with its gate, the explosions, the conveyor, the punch, the arrest, the points, two sounds; no test ROM
 
 Map 4's fifth step (docs/V9990_MAP4_PLAN.md). What the old rules cut, and what became of each row: build/archive/jy1/rules.md, its last section. The brief, the interface for
