@@ -115,7 +115,13 @@ r5_z:   ld (hl),0
         ret
 
 ; --- the spawner (j5i_sp, en_update's start). The working block is free here (between the slots), the records at 8000h
-r5_spw: ld a,(r_state)          ; (nobody comes from the stage's end on: RoboCop's state 5)
+r5_spw: ld hl,an_tick           ; (nf7) the police car's roof light (msx/v9k/v9r5.asm m4_car draws it), which an_update counted until its
+        dec (hl)                ; work for the V9958 went (j5_hook): a picture every 4 ticks, the second for 38 at the round's start
+        jr nz,r5sp0             ; (msx/v9k/v9map5.asm r4_rnd), as the arcade's $19 (MAME n5u, n5s, n5n)
+        ld (hl),AN_TICKS
+        inc hl
+        inc (hl)
+r5sp0:  ld a,(r_state)          ; (nobody comes from the stage's end on: RoboCop's state 5)
         cp 5
         ret z
         call s5_sol
@@ -1850,7 +1856,7 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         db 0CDh
         dw feed_step
         db 0, 0, 0
-        dw an_update            ; (the police car's light: the V9958's alone)
+        dw an_update            ; (the police car's light on the V9958; nf7: its count for the V9990 is r5_spw's)
         db 03Ah
         dw an_row
         db 0C9h

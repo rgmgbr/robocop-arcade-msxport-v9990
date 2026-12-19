@@ -1,10 +1,12 @@
-"""Step nf7 (2026-12-19): the label of the weapon that lies in the open on round 5's floor 752, and the step's own eyes (tools/v9k/nf7/n7seen.py).
-Every check here is also given a fault, and must find it. The first two classes with a build tree only.
+"""Step nf7 (2026-12-19): the label of the weapon that lies in the open on round 5's floor 752, the police car's roof light, and the step's own eyes
+(tools/v9k/nf7/n7seen.py). Every check here is also given a fault, and must find it. The first three classes with a build tree only.
 
 - msx/solids.asm sd_mark as each round's type bank has it, run in a small Z80 (tools/v9k/nf0/z80mini.py) against the arcade's rule (solid_near $1A1EC):
   from the tick in which he is within 63 px across and 111 down the label is there, closes in from 4 to 0, a step every fourth turn, and stays;
   on map 3 for a pickup that lies in the open (becomes $FE) as for a crate, on the closed rounds' maps for the crates alone, as they were released;
 - msx/v9k/v9pic4.asm q4_one, round 5's and round 4's: what is drawn of a solid and its label, turn by turn of $FF800A (solid_item_mark $1A2BC);
+- msx/v9k/v9gate5.asm r5_spw and msx/v9k/v9map5.asm r4_rnd: the light's picture tick by tick from the round's start (MAME n5u, n5s, n5n: the second for
+  38 ticks, then one every 4);
 - n7seen.py's clumps of pixels."""
 import importlib.util
 import itertools
@@ -32,10 +34,11 @@ def labels(path):
 
 
 def built():
-    """the newest V9990 build with round 5's label: its prefix, or None"""
+    """the newest V9990 build with round 5's label and light: its prefix, or None"""
     f = [p for p in ROM.glob("game_v9k*.far44.labels") if p.with_name(p.name[:-len(".far44.labels")] + ".rom").exists()] if ROM.is_dir() else []
     pre = max(f, key=lambda p: p.stat().st_mtime) if f else None
-    return str(pre)[:-len(".far44.labels")] if pre and "\nsmk_p:" in pre.read_text() else None
+    pre = str(pre)[:-len(".far44.labels")] if pre and "\nsmk_p:" in pre.read_text() else None
+    return pre if pre and "\nr5sp0:" in Path(pre + ".far43.labels").read_text() else None
 
 
 class Mem:
@@ -62,7 +65,7 @@ class Case(unittest.TestCase):
     def setUpClass(cls):
         cls.pre = built()
         rom = Path(cls.pre + ".rom").read_bytes()
-        cls.lab = {n: labels(Path(f"{cls.pre}.far{n}.labels")) for n in (6, 35, 40, 41, 44)}
+        cls.lab = {n: labels(Path(f"{cls.pre}.far{n}.labels")) for n in (6, 35, 40, 41, 43, 44)}
         cls.bank = {n: rom[cls.lab[n][f"FAR{n}_BANK"] * 8192:][:8192] for n in cls.lab}
 
     def world(self, n, kind, nxt, state=1, mark=0, time=0, tick=0, at=(487, 752), pick=0):
@@ -184,6 +187,41 @@ class Picture(Case):
         i = self.bank[41].index(b"\xe6\x08", self.lab[41]["q4_mk"] - 0xA000)      # AND 8: solid_item_mark's turns
         w.raw[0xA000 + i + 1] = 0
         self.assertNotEqual(self.drawn(41, w), self.arcade(0x88, 0, 8))
+
+
+class Light(Case):
+    """the police car's roof light: its picture (0-3) after each tick from the round's start"""
+    ARCADE = [1] * 37 + [2] * 4 + [3] * 4 + [0] * 4 + [1] * 4 + [2] * 4 + [3] * 4       # (MAME's tick T is the port's n + 1: the third from its 39th)
+
+    def turns(self, start, n, bank=None):
+        L, w, out = self.lab[43], Mem(), []
+        w.raw[0xA000:0xC000] = bank or self.bank[43]
+        w.raw[L["an_tick"]:L["an_tick"] + 2] = start
+        for _ in range(n):
+            c = z80mini.Z80(w)
+            c.sp, c.traps = 0xF000, {L["r5sp0"]: lambda cpu: None}
+            c.call(L["r5_spw"])
+            self.assertEqual(c.sp, 0xF000)
+            out.append(w.rd(L["an_phase"]) & 3)
+        return out
+
+    def start(self):
+        L, at = self.lab[41], self.lab[41]["r4_rnd"] - 0xA000
+        code = self.bank[41][at:at + 6]
+        self.assertEqual((code[0], code[3:]), (0x21, bytes([0x22, L["an_tick"] & 255, L["an_tick"] >> 8])))         # LD HL,start / LD (an_tick),HL
+        self.assertEqual(L["an_phase"], L["an_tick"] + 1)
+        return code[1:3]
+
+    def test_the_light_turns_as_the_arcades(self):
+        self.assertEqual(self.turns(self.start(), len(self.ARCADE)), self.ARCADE)
+        self.assertEqual(set(self.turns(self.start(), 3000)[1000:]), {0, 1, 2, 3})
+
+    def test_a_light_that_stands_still_or_starts_wrong_is_told(self):
+        at = self.lab[43]["r5_spw"] - 0xA000
+        self.assertEqual(self.bank[43][at + 3], 0x35)                       # DEC (HL)
+        still = self.bank[43][:at + 3] + bytes([0xB7]) + self.bank[43][at + 4:]
+        self.assertNotEqual(self.turns(self.start(), len(self.ARCADE), still), self.ARCADE)
+        self.assertNotEqual(self.turns(bytes([4, 0]), len(self.ARCADE)), self.ARCADE)                               # (an_init's own start)
 
 
 @unittest.skipUnless(np is not None and built(), "no numpy, or no build tree")
