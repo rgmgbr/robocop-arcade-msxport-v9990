@@ -29,6 +29,15 @@ while {[gets $f ln] >= 0} {
 }
 close $f
 proc pk_seg {} { return [expr {([debug read ioports 0xA8] & 3) == 3 ? [debug read ioports 0xFC] & 31 : -1}] }     ;# (-1: the BIOS there)
+# the fixed code that reads a table through a pointer which a piece has just given it, the piece's own copy of it: "t" lines, no fault
+#   ed0        a type's death script (msx/enemies.asm en_death: HL from the type bank's ty_death)
+#   en_muzzle  a shot's dx, dy, direction (HL from the type bank's shooters)
+set ::pk_tab {ed0 ed_gone en_muzzle gs1}
+proc pk_kind {} {
+    set pc [reg PC]
+    foreach {a b} $::pk_tab { if {$pc >= $::rg_label($a) && $pc < $::rg_label($b)} { return t_r } }
+    return bad_d
+}
 proc pk_hit {kind} {                            ;# counted by the place of the code; the addresses' first and last beside it
     set pc [reg PC]
     set ba [expr {$pc >= 0xA000 && $pc < 0xC000 ? [peek $::rg_label(sh_a)] : 0}]
@@ -36,7 +45,7 @@ proc pk_hit {kind} {                            ;# counted by the place of the c
     set k "$kind [format %04X $pc] $ba"
     if {[info exists ::pk_c($k)]} {
         lassign $::pk_c($k) n lo hi
-        set ::pk_c($k) [list [incr n] [expr {min($lo, $a)}] [expr {max($hi, $a)}]]
+        set ::pk_c($k) [list [incr n] [expr {$a < $lo ? $a : $lo}] [expr {$a > $hi ? $a : $hi}]]
     } else {
         set ::pk_c($k) [list 1 $a $a]
         bn_log "pk $k at [format %04X $a] tick $::pk_n state [peek $::rg_label(r_state)] flow [peek $::rg_label(flow)]"
@@ -54,7 +63,7 @@ foreach g $::pk_gap {
     debug set_watchpoint read_mem $g {[pk_seg] == 15} {pk_hit bad_r}
 }
 foreach {a b} $::pk_pc {
-    debug set_watchpoint read_mem [list $a [expr {$b - 1}]] {[reg PC] >= 0x4000 && [pk_seg] == 15} {pk_hit bad_d}
+    debug set_watchpoint read_mem [list $a [expr {$b - 1}]] {[reg PC] >= 0x4000 && [pk_seg] == 15} {pk_hit [pk_kind]}
 }
 debug set_watchpoint write_mem {0x0100 0x2F7F} {[pk_seg] == 15} {pk_hit bad_w}
 if {$::pk_map == 3} {
@@ -74,9 +83,9 @@ proc pk_out {} {
     set bad 0
     foreach k [lsort [array names ::pk_c bad*]] { puts $f "$k [format {%d times %04X-%04X} {*}$::pk_c($k)]"; incr bad }
     if {!$bad} { puts $f "ok" }
-    foreach k [lsort [array names ::pk_c o*]] { puts $f "$k [format {%d times %04X-%04X} {*}$::pk_c($k)]" }
+    foreach k [lsort [array names ::pk_c {[ot]*}]] { puts $f "$k [format {%d times %04X-%04X} {*}$::pk_c($k)]" }
     puts $f "ticks $::pk_n pieces [lmap {a b} $::pk_pc {format %04X-%04X $a $b}]"
     close $f
 }
-if {![info exists ::pk_end]} { set ::pk_end [expr {$::bn_end - 0.5}] }
-after time [expr {$::pk_end - [machine_info time]}] pk_out
+proc pk_rep {} { pk_out; after time 1 pk_rep }          ;# (a pilot may end the run before its time)
+pk_rep
