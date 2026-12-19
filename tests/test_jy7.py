@@ -50,7 +50,7 @@ class Sources(unittest.TestCase):
 
     def test_the_cadence_of_the_fight(self):
         """up to 2 ticks a picture (jy7 had 4: with that day's costs 2 made the fight slower than the arcade's; since jy10's cuts the
-        fight runs 29.9 ticks a second with 2, and shows more pictures), map 4's street the same (msx/far2.asm x_cad_set)"""
+        fight runs 29.8 ticks a second with 2, and shows more pictures), map 4's street the same (msx/far2.asm x_cad_set)"""
         self.assertIn("CAD ?= 4,8,4,3,2\n", (ROOT / "Makefile").read_text())
 
     def test_the_registers_in_whole_runs(self):
