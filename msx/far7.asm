@@ -57,7 +57,7 @@ sih4:   ld a,(st_map)           ; (jy5) map 4: its crowd slots, map 2's (msx/ram
         ld bc,J4_END-EX4
         call si_zero
         ld hl,r4_ramf           ; its places in the RAM code (RAM2, RAM3, the overlay: copied just before, at every round's
-        ld a,FAR36_BANK         ; set-up) and the crowd gate's loops: msx/v9k/v9gate4.asm
+        ld a,FAR36_BANK         ; set-up): msx/v9k/v9gate4.asm
         call fx_far
         ld hl,XS_B2
         ld bc,XS_Z2
