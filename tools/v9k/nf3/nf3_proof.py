@@ -7,8 +7,10 @@ The moments: every tick of a run with a snapshot (one in 20), none chosen; with 
 jycom's way (the tile layer at the list's camera, every sprite cell in its order: nf1's check finds it equal to MAME's snapshots), without
 the text. Each of its pixels becomes the entry that the generator's maps give it: that is what the V9990's picture must hold there. A pixel
 that differs is missing, out of place or of another object ("bad"); told apart are the hit flash's greens (the remap gives one of the three,
-not always the arcade's), what our records wear on purpose on POWER's lines (his boots, the things on the floor) and RoboCop's pieces on the
-HUD's top lines (N3_TMAP).
+not always the arcade's), what our records wear on purpose on POWER's lines (his boots, the things on the floor), RoboCop's pieces on the
+HUD's top lines (N3_TMAP), what a hit flash has not reached yet in the arcade's list of that very tick ("half a flash": one of its cells is
+green already, and our whole object is), the dot of a bullet that map 2's record has in a lighter red (DOT: rounds 1, 2 and 4 show it so), and a flight's
+edge that the arcade shows a tick or four later than its place asks for (its trigger: "early").
 
 Then what stands in an entry that the HUD's bands hold on its line ("band"), and the loss in colour: the mean CIELAB distance between the
 arcade's colour and ours by place and by object."""
@@ -28,6 +30,9 @@ import jy3_proof as PR4  # noqa: E402
 
 J, V = C.J, C.V
 J.TYPES.update({0x0A: "flight $0A", 0x11: "bar $11", 0x13: "clamps $13", 0x14: "ball $14", 0x15: "rail $15", 0x16: "cab $16"})
+
+
+DOT = (256 + 16 * 4 + 3, 16 + 9)                                # a bullet's pen 3 of palette 4, and the entry that map 2's records give it
 
 
 class Arcade:
@@ -141,18 +146,29 @@ def main(argv):
             st = m.state(t)
             p = d.draw(st, hud=False)
             pn, want, who, green, owners = arc.picture(t)
-            want = np.where(p.mapped, 16 + d.tmap[want & 15], want)                      # (his pieces on the HUD's top lines: N3_TMAP)
             his = np.isin(who, [i + 1 for i, o in enumerate(owners) if o == "r"])
-            foot = his & (want >> 4 == 2) & (p.ent != want) & (p.ent == 32 + arc.foot[want & 15])
+            low = np.where(p.mapped, 16 + d.tmap[arc.foot[want & 15]], 32 + arc.foot[want & 15])     # (his boots' other grey, in either bank)
+            foot = his & (want >> 4 == 2)
+            want = np.where(p.mapped, 16 + d.tmap[want & 15], want)                      # (his pieces on the HUD's top lines: N3_TMAP)
             diff = p.ent != want
+            foot &= diff & (p.ent == low)
             gd = diff & green & np.isin(p.ent, (39, 40, 44))
-            bad = diff & ~gd & ~foot
+            dot = diff & (pn == DOT[0]) & (p.ent == DOT[1])
+            early = diff & (who == -2) & p.front
+            lit = {o for o, q in zip(st["owners"], st["objs"]) if q[3] & 1}
+            half = diff & ~green & np.isin(p.ent, (39, 40, 44)) & np.isin(who, [i + 1 for i, o in enumerate(owners) if o in lit])
+            assert int(early.sum()) <= 7 * 160, (name, t, int(early.sum()))
+            bad = diff & ~gd & ~foot & ~dot & ~early & ~half
             n = int(bad.sum())
             tot["moments"] += 1
             tot["pixels"] += bad.size
             tot["equal"] += n == 0
             tot["green"] += int(gd.sum())
             tot["his boots' other grey"] += int(foot.sum())
+            tot["the bullets' dot"] += int(dot.sum())
+            tot["half a flash"] += int(half.sum())
+            tot["a flight early"] += int(early.sum())
+            tot["moments with a flight early"] += bool(early.any())
             tot["his through N3_TMAP"] += int(p.mapped.sum())
             ka = np.array([str(o) for o in owners] + ["back", "front"])[np.where(who > 0, who - 1, who)]
             kb = np.array([str(o) for o in st["owners"]] + ["none", "back", "front"])[np.where(p.who > 0, p.who - 1, len(st["owners"]) + np.where(p.who == -1, 2, np.where(p.who == -2, 1, 0)))]

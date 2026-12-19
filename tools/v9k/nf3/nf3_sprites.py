@@ -9,9 +9,12 @@ banks 1 to 3, whose colours round 5 keeps. What is round 5's alone stands in num
 
 - the hostage with +$13 12 (round 4's has 8): her pictures at round 4's numbers;
 - the clamps $13 (two frames, both sides), the bar $11 by length, the crane's ball $14 and a link of its chain;
+- weapon 2's shot by direction (a crate of the second floor holds the weapon), all of its cells, and the second picture of the flash at the
+  sniper's rifle;
 - RoboCop's boots and what lies on the floors, without the entries that POWER's bar has on those lines (nf3_hud.py).
 
 A record is a list of pieces (pixels 16 x 16 in the bank's pens, bank 0-3, MXC06's flash, ox, oy), the front piece first."""
+import struct
 import sys
 from pathlib import Path
 
@@ -30,14 +33,14 @@ KEEP = (("EB", "V9_EB_BASE", 9), ("SH", "V9_SH_BASE", 5), ("GR", "V9_GR_BASE", 4
         ("SPARK", "M4_SPARK", 4), ("SOL", "M4_SOL", 16), ("HELP", "M4_HELP", 1), ("MARK", "M4_MARK", 5), ("HELD", "M4_HELD", 9), ("SLAB", "M4_SLAB", 1),
         ("W3", "M4_W3", 96), ("FB", "M4_FB", 96), ("FBF", "M4_FBF", 9))
 CAR = ("CAR", "V9_CAR_BASE", 4)
-NEW = (("CLAMP", 4), ("BAR", 5), ("BALL", 1), ("LINK", 1))         # (name, records): at the first numbers free from NEW_AT on
+NEW = (("CLAMP", 4), ("BAR", 5), ("BALL", 1), ("LINK", 1), ("W2", 16), ("FBF2", 9))     # (name, records): at the first numbers free from NEW_AT on
 NEW_AT = 2934
 HIS = ("ROBO", "BODY", "ROBO3", "HELD")
 BOOTS_OY = -27                                                     # his pieces from this place on reach the window's line 192 on every floor (his
 #                                                                  boots, at -16): they do not wear BAR_ENT, POWER's bar's entries there
 BAR_ENT = (6, 10, 13, 14, 15)                                      # bank 2's entries that POWER's bar takes from line 192 on (nf3_hud.py)
-ON_FLOOR = (0, 2, 5)                                               # the solids in bank 2: what lies on the floors' lines. Their two colours in
-#                                                                  BAR_ENT go to a second piece, in bank 1
+ON_FLOOR = (0, 1, 2, 5)                                            # the solids in bank 2: what lies on the floors' lines, or slides over them as
+#                                                                  the camera climbs. Their colours in BAR_ENT go to a second piece, in bank 1
 CLAMP_BANK, BAR_BANK = 1, 1                                        # not bank 2: the HUD's top group has its colours on the lines where they
 #                                                                  show from the floor below; bank 1's greys are nearer than bank 3's
 BALL_PAL = 2
@@ -55,6 +58,28 @@ def boots(banks):
     rest = [e for e in range(1, 16) if e not in BAR_ENT + (7, 8, 12)]
     m[list(BAR_ENT)] = [rest[i] for i in V.nearest(V.shown(banks[2][list(BAR_ENT)]), banks[2][rest])]
     return m
+
+
+def w2_cells(d):
+    """Weapon 2's shot in direction d (twice his aim; shot_frames[2]: every age the same), as cells from the shot's place, the back one first."""
+    prog = J.prog()
+    r = S4.L32(prog, S4.L32(prog, S4.L32(prog, 0x1583E + 4 * 2) + 4 * d))
+    ents = []
+    while int.from_bytes(prog[r:r + 2], "big") != 0xFFFF:
+        w, dy, dx, pw, code = struct.unpack_from(">HhhHH", prog, r)
+        ents.append((w | (0x2000 if d >= 9 else 0) | (0x4000 if 5 <= d <= 11 else 0), dy, dx, code, pw >> 12, 0))
+        r += 12
+    return [(c[0], c[1], c[2], c[3], c[4] - 1, c[5] - 1, c[6]) for c in MK.mxc06_cells(ents, 0, 0)]
+
+
+def flash2_cells(d):
+    """The flash at the sniper's rifle in its third and fourth tick (task_14's list, three classes on), from the projectile's first place."""
+    prog = J.prog()
+    q = prog[S4.PROJ_DIRS + 12 * d:S4.PROJ_DIRS + 12 * d + 12]
+    cls, fx, fy = q[8], bool(q[10]), bool(q[11])
+    r = S4.L32(prog, S4.L32(prog, 0x389CE + 4 * 3) + 4 * (cls + 3 if cls <= 3 else cls))
+    cs = MK.mxc06_cells(MK.enemy_ents(prog, r, False, 4), 0, 0)
+    return [(c[0], c[1], c[2] ^ fx, c[3] ^ fy, -14 - c[4] if fx else c[4], -14 - c[5] if fy else c[5], c[6]) for c in cs]
 
 
 def build(fit, car=None, log=print):
@@ -112,7 +137,7 @@ def build(fit, car=None, log=print):
 
     def later(cs, put, as_row=None):
         """cs: cells in the arcade's order (back first)."""
-        raw.append([(c[0] % len(cells), c[1] if as_row is None else as_row, c[2], c[3], c[4], c[5], c[6], 0) for c in cs if (cells[c[0] % len(cells)] != 0).any()][::-1])
+        raw.append([(c[0] % len(cells), S4.pal_row(c[0] % len(cells), c[1]) if as_row is None else as_row, c[2], c[3], c[4], c[5], c[6], 0) for c in cs if (cells[c[0] % len(cells)] != 0).any()][::-1])
         where.append(put)
 
     def piece_img(code, r, fx, fy):
@@ -135,6 +160,10 @@ def build(fit, car=None, log=print):
         later(C.frame_cells(0x11, f), slot("BAR", f - 1), bar)
     later(C.frame_cells(0x14, 1), slot("BALL", 0), ball)
     later([(0x424, BALL_PAL, False, False, 0, 0, False)], slot("LINK", 0), ball)
+    for d in range(16):
+        later(w2_cells(d), slot("W2", d))
+    for d in range(9):
+        later(flash2_cells(d), slot("FBF2", d))
     t = bk.sets[HOSTAGE]
     for f in range(1, t["nf"] + 1):
         for face in (0, 1):

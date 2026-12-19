@@ -35,11 +35,15 @@ PAL_DUMP = Path(os.environ.get("NF_PAL", WORK / "nf3_runs/pal"))        # map 3'
 # the arcade's spawn records that only draw (tools/spawnlist.py --stage 3): (type, variant, x, y)
 FLIGHTS = ((0x0A, 133, 359, 799), (0x0A, 4, 671, 919), (0x0A, 133, 359, 671), (0x0A, 6, 703, 647), (0x0A, 133, 871, 671), (0x0A, 133, 1127, 543))
 RAIL = (0x15, 1, 1687, 479)
+LATE = FLIGHTS[3]                               # the broken one: the arcade spawns it when the window's right edge passes x 639 two floors up
+#                                                 (its trigger), and it does not show on the floor y 880, whose window reaches it
+LATE_CAM = (384, 512)                           # so: there once the camera has been at x 384 or more with y 512 or less
 CX0, CX1, CY0, CY1 = 256, 1536, 256, 768        # the camera's range
 WX0, WY0, COLS, TCOLS = 256, 256, 192, 96       # the world's box: x 256-1791 (names, tiles of 16), y 256-1023
 X_HIGH = 1024                                   # from this x on a column holds the world's y 256-767, before it 512-1023
 CLEAR = ("n5n", "n5q")                          # nf1's first two runs: the clear walk, the quiet walk
-ALL = CLEAR                                     # the runs the fits and the proof stand on (nf1's CAPTURES lines: a run still being written is not here)
+ALL = CLEAR + ("n5x", "n5s", "n5s3", "n5u", "n5w", "n5c", "n5c3", "n5p", "n5kl", "n5kr", "n5ku", "n5d1", "n5d2", "n5d3", "n5d4", "n5d5", "n5d6", "n5d7",
+               "n5go", "n5o", "n5r")            # the runs the fits and the proof stand on: all of nf1's that have a trace (tools/v9k/map3.mk tells what each shows)
 
 
 def runs(names=None):
@@ -78,6 +82,12 @@ def scenery_cells(rec):
     typ, v, x, y = rec
     f, m = (v & 0x7F, v >> 7) if typ in (0x0A, 0x0B) else (1, 0)
     return [(c, p, fx, fy, x + dx, y + dy, b) for c, p, fx, fy, dx, dy, b in frame_cells(typ, f, m)]
+
+
+def box_of(rec):
+    """The box of a drawing record's cells in the world: x0, y0, x1, y1."""
+    cs = scenery_cells(rec)
+    return min(c[4] for c in cs), min(c[5] for c in cs), max(c[4] for c in cs) + 16, max(c[5] for c in cs) + 16
 
 
 def put(img, cs):

@@ -40,7 +40,9 @@ KA2 = 1104                                      # (round 4's second group of A: 
 OWN5 = C.OWN4 + 5 * C.PAGE_CELLS                # round 5's first own cell: round 4's are 4096-4722, in pages 0 to 4
 FLASH = (0x03, 0x09, 0x0F, 0x11, 0x13, 0x1D, 0x2B)                      # what flashes on this map, the cab apart
 VOTE = tuple(t for t in FLASH if t not in (0x11, 0x13))                  # whose greens decide an entry's: the men's, not the bar's and the clamps'
-HOLE = (2945, 3077)                             # ENTAB's numbers of round 4's arena, which nothing asks for here: records stand there
+# ENTAB's numbers that only round 4 asks for (its arena's; its types $05, $06, $08, $29): records stand there, for the head has five banks
+HOLES = ((2970, 3077), (1610, 1934), (2708, 2780))
+HEAD_MOST = 40700                               # v9mt.py puts the scenes' table behind it (240 B for three) in those same five banks
 
 
 def own_words(rec_keys, place, bk):
@@ -208,10 +210,11 @@ def main():
         head += raw
     banks = [bytearray(head), bytearray(b"".join(struct.pack("<H", v) for v in ent)), bytearray(3 * len(recs)), bytearray(b"".join(struct.pack("<H", v) for v in stk))]
     limits = [MT_AT, BANK, BANK, BANK]
-    index, hole = [], [2 * HOLE[0], 2 * HOLE[1]]
-    assert all(v == 0xFFFF for v in ent[HOLE[0]:HOLE[1]]), "a number of round 5's in the hole"
+    index, holes = [], [[2 * a, 2 * b] for a, b in HOLES]
+    assert all(v == 0xFFFF for a, b in HOLES for v in ent[a:b]), "a number of round 5's in a hole"
     for rb in recs:
-        if hole[0] + len(rb) <= hole[1]:                                # first the numbers of ENTAB that only round 4 asks for
+        hole = next((h for h in holes if h[0] + len(rb) <= h[1]), None)  # first the numbers of ENTAB that only round 4 asks for
+        if hole:
             index.append((1, 0x8000 + hole[0]))
             banks[1][hole[0]:hole[0] + len(rb)] = rb
             hole[0] += len(rb)
@@ -226,6 +229,7 @@ def main():
                 break
     banks[2][:3 * len(recs)] = b"".join(struct.pack("<BH", b, a) for b, a in index)
     v9h = b"".join(bytes(b) + bytes(BANK - len(b)) for b in banks[:-1]) + bytes(banks[-1])
+    assert len(v9h) <= HEAD_MOST, ("the head", len(v9h))
     (NEW / "v9h.bin").write_bytes(v9h)
     # --- the cells' pages: round 4's streams 0 to 3 (or 4) as they are, then round 5's own
     js = {"cells": {}, "patterns": {}, "zx0": {}}
@@ -296,9 +300,11 @@ def main():
 
 
 WHAT = {"SOL": "the solids by type (0-15)", "HELP": "the HELP bubble: the hostage's x, y", "MARK": "the ITEM marker by step (0-4)",
-        "HELD": "RoboCop held: round 4's (nothing on this map uses them)", "ROBO3": "RoboCop with weapon 3 under the gun torsos: round 4's rule",
+        "HELD": "RoboCop held by the clamps: round 4's: + 2 x torso (0-2) + step, crouching + 6 + torso", "ROBO3": "RoboCop with weapon 3 under the gun torsos: round 4's rule",
         "BLAST": "the rifle's blast: + torso 0-4, round 4's rule", "SPARK": "a hit's spark: + 1 mirrored in x, + 2 in y", "SLAB": "the slab $12: 48 x 14, the object's x, y",
         "W3": "weapon 3's shot: + 6 x direction + age", "FB": "the sniper's fireball: + 6 x the projectile's direction + age", "FBF": "its flash at the rifle's mouth: + direction",
+        "W2": "weapon 2's shot: + its direction (2 x his aim): from the shot's x, y (the weapon is in a crate of the second floor)",
+        "FBF2": "the sniper's flash in its third and fourth tick (N3_FBF in the first two): + direction",
         "CLAMP": "the clamps $13: + 2 x facing + frame - 1 (frame 1 open, 2 shut): from the object's x, y; list 4, in front of everybody and of the flights",
         "BAR": "the bar $11: + frame - 1 (its frame is its length, 1-5): from the object's x, y", "BALL": "the crane's ball $14, 32 x 32: from the object's x, y",
         "LINK": "one link of its chain, from the link's own place (the arcade's 16 x 16 cell's top left): in front of the ball, the last one drawn in front"}
@@ -317,6 +323,15 @@ def write_objects(bk, L, gm, gm_rep, tm, tmap_y):
           "; rows 2r and 2r + 1. A column holds the world's y 512-1023 for x < 1024 and y 256-767 from there on (name row = y / 8 modulo 64)",
           "N3_FROW0:       equ 0", "N3_BROW0:       equ 0", f"N3_FTILES:      equ {len(L['tA'])}".ljust(28) + "; front3tile.bin's tiles (8 B each)", f"N3_BTILES:      equ {len(L['tB'])}",
           f"N3_XHIGH:       equ {C.X_HIGH}".ljust(28) + "; the first x of the upper half"]
+    c, nc, r, nr = L["late_at"]
+    o += ["; --- the broken flight: the arcade spawns it two floors up (its trigger: the window's right edge on x 639), and on the floor y 880, whose",
+          "; window reaches its lower end (lines 0-27, for some 4 seconds), it is not there. front3map.bin has it like the others: shown from the start if",
+          "; nothing is done. To follow the arcade: these tiles of the map at 0 from the round's start, and back (n3_late) the first time that the camera's",
+          "; x is N3_LATE_X or more with its y N3_LATE_Y or less (their columns in the ring are then written again)",
+          f"N3_LATE_X:      equ {C.LATE_CAM[0]}", f"N3_LATE_Y:      equ {C.LATE_CAM[1]}".ljust(28) + "; (the arcade's camera y: 512 on the floors y 752 and 624)",
+          f"N3_LATE_C:      equ {c}".ljust(28) + "; the first column of tiles of the map", f"N3_LATE_CN:     equ {nc}".ljust(28) + "; columns",
+          f"N3_LATE_R:      equ {r}".ljust(28) + "; the first tile row, in the map's own order", f"N3_LATE_RN:     equ {nr}".ljust(28) + "; rows",
+          "n3_late:                        ; its tiles, a column a line"] + ["        db " + ", ".join(str(int(v)) for v in q) for q in L["late"]]
     o += ["; --- the crane's cab $16 in layer A (cab3.bin: 14 rows of 12 names in its colours, bank 0's; then the same in the hit flash's greens, shown",
           "; through BANK 2: R#13). Its top left is the object's place + (N3_CAB_DX, N3_CAB_DY)",
           f"N3_CAB_W:       equ {LY.CAB_W // 8}".ljust(28) + "; names a row", f"N3_CAB_H:       equ {LY.CAB_H // 8}".ljust(28) + "; rows",

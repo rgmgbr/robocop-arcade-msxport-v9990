@@ -7,8 +7,8 @@
     v9pic5.py --state RUN TICK            prints the moment as such a json
 
 STATE.json: {"cam": [x, y] the arcade's camera; "objs": [[number, x, y, flags], ...] the front one first, flags bit 0 the hit flash; "behind":
-  [true, ...] which of them are sprites behind layer A; "cab": null or [x, y, flash], the crane's cab in layer A; "blink", "text": as
-  v9pic4.py's}
+  [true, ...] which of them are sprites behind layer A; "cab": null or [x, y, flash], the crane's cab in layer A; "late": whether the
+  broken flight is there yet (not given: by the camera's height); "blink", "text": as v9pic4.py's}
 
 What it reads: the head (the index, the records, STKEY), the cells by their ids (rounds 1 and 2 from their folders, round 4's from its
 streams, round 5's from cells3_*.zx0), the patterns, the tile maps and cab3 from their streams, the palettes from the head, v9k_scenes.inc
@@ -48,11 +48,12 @@ class Data(P4.Data):
         for p in js["cells"]["pages"]:
             self.page(g / p["file"], p["first"])
         self.pats, self.names = {}, {}
+        inc = self.inc = (g / "v9k3.inc").read_text()
         for nm in ("front3", "back3"):
             self.pats[nm] = self.patterns(b"".join(C.zx0.unpack((g / s["file"]).read_bytes()) for s in js["patterns"][nm]["streams"]))
             self.names[nm] = self.ring(nm)
+        self.names["early"] = self.ring("front3", False)
         self.cab = np.frombuffer(C.zx0.unpack((g / "cab3.zx0").read_bytes()), "<u2").reshape(2, self.o["N3_CAB_H"], self.o["N3_CAB_W"]).astype(np.int64)
-        inc = self.inc = (g / "v9k3.inc").read_text()
         self.gmap = np.array([[int(v) for v in asm_words(inc, f"N3_GMAP{b}")] for b in range(4)])
         self.tmap = np.array([int(v) for v in asm_words(inc, "N3_TMAP")])
         w = asm_words((g / "v9k_scenes.inc").read_text(), "scn_tab")
@@ -72,28 +73,34 @@ class Data(P4.Data):
         self.hud_e = m4_names(C.equates(g / "n3hud.inc"))
         self.icon = np.array([int(v) for v in asm_words(hud, "n3_wpi3")], np.uint8).tobytes()
         self.icon_col = [int(v) for v in asm_words(hud, "n3_wp3c")]
-        self._red = False
+        self.icon2 = np.array([int(v[:-1], 16) for v in asm_words((C.G2 / "m2i3w.inc").read_text(), "m3_wpi")], np.uint8).tobytes()     # map 2's, as round 4's code has it
 
     def page(self, path, first):
         raw = C.zx0.unpack(Path(path).read_bytes())
         for k in range(len(raw) // 128):
             self.store[first + k] = raw[128 * k:128 * k + 128]
 
-    def ring(self, nm):
-        """The names by name row (0-63) and column of the map (0-191), from the tile map's stream."""
+    def ring(self, nm, late=True):
+        """The names by name row (0-63) and column of the map (0-191), from the tile map's stream; late False: without the broken flight."""
         m = np.frombuffer(C.zx0.unpack((self.dir / f"{nm}map.zx0").read_bytes()), np.uint8).astype(np.int64).reshape(C.TCOLS, 32)
+        if not late:
+            m = m.copy()
+            c, nc, r, nr = (self.o["N3_LATE_" + k] for k in ("C", "CN", "R", "RN"))
+            assert (m[c:c + nc, r:r + nr] == np.array([int(v) for v in asm_words(self.inc, "n3_late")]).reshape(nc, nr)).all(), "n3_late is not the map's"
+            m[c:c + nc, r:r + nr] = 0
         t = np.frombuffer(C.zx0.unpack((self.dir / f"{nm}tile.zx0").read_bytes()), "<u2").reshape(-1, 4).astype(np.int64)
         q, out = t[m], np.zeros((64, C.COLS), np.int64)
         out[0::2, 0::2], out[1::2, 0::2], out[0::2, 1::2], out[1::2, 1::2] = (q[:, :, k].T for k in range(4))
         return out
 
-    def layers(self, cam, nop=(), cab=None):
+    def layers(self, cam, nop=(), cab=None, late=None):
         """The two layers' entries on the picture (A: bank x 16 + entry, 0 transparent; B bank 0), the cab in A when it is there."""
+        late = cam[1] <= self.o["N3_LATE_Y"] if late is None else late
         cx, cy = cam
         y, x = (np.arange(H) + cy + 36) % 512, np.arange(W) + cx - C.WX0
         out = []
         for nm in ("front3", "back3"):
-            n = self.names[nm][np.ix_(y >> 3, x >> 3)]
+            n = self.names["early" if not late and nm == "front3" else nm][np.ix_(y >> 3, x >> 3)]
             out.append(self.pats[nm][n, (y & 7)[:, None], (x & 7)[None, :]].astype(np.int64))
         if cab:
             assert not out[0].any(), "a flight in the window with the cab"
@@ -130,13 +137,23 @@ class Data(P4.Data):
                     out.append((sx, sy, place, bank, bool(fl & 1), i, bool(behind[i])))
         return out
 
+    def hud(self, state):
+        """Round 4's, and weapon 2's icon, which a crate of round 5 gives ($306E $306C over $306F $306D)."""
+        out = super().hud(state)
+        if any(r == 4 and w == 0x306E for r, c, w in state.get("text", ())):
+            x, y = self.blocks[self.hud_e["N3_WPBLK"]][2:]
+            q = C.unpack(self.icon2).astype(np.int64)
+            out.append((x, y, np.where(q > 0, 32 + np.array(P4.T0)[q], 0)))
+        return out
+
     def his(self, n):
-        return isinstance(n, str) or self.o["N3_ROBO3"] <= n < self.o["N3_ROBO3"] + 110
+        """Whether a record is RoboCop himself (held by the clamps too): what N3_TMAP is for."""
+        return isinstance(n, str) or self.o["N3_ROBO3"] <= n < self.o["N3_ROBO3"] + 110 or self.o["N3_HELD"] <= n < self.o["N3_HELD"] + 9
 
     def draw(self, state, limit=None, hud=True):
         """limit: at most so many sprites a line, the later ones of the list lost; hud False: its sprites counted, not drawn."""
         p = Picture()
-        front, back = self.layers(state["cam"], cab=state.get("cab"))
+        front, back = self.layers(state["cam"], cab=state.get("cab"), late=state.get("late"))
         ent = np.where(front > 0, front, back)
         who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
         p.state, p.front = state, front > 0

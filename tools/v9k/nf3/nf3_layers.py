@@ -8,7 +8,10 @@
 - The ring (docs/V9990_ROUND5_PLAN.md, 3.2): a column holds 64 names, name row = the world's y / 8 modulo 64: y 512-1023 for x under 1,024,
   y 256-767 from there on. The tile maps hold the columns in that very order: tile row r = name rows 2 r and 2 r + 1.
 - Pattern 0 is empty in both layers. Layer A's first patterns are the flights', then the cab's: its picture in the roof's bank 0, then the
-  same in palette 15's greens for the hit flash, shown through bank 2."""
+  same in palette 15's greens for the hit flash, shown through bank 2.
+- The broken flight (C.LATE) is not there before the arcade spawns it: its lower end hangs from the window's top on the floor below for some
+  four seconds where the arcade shows none. The map has it; its box and its tiles are a list of their own too (N3_LATE, v9k3.inc), so that the
+  engine can leave it out until then."""
 import sys
 from pathlib import Path
 
@@ -46,6 +49,12 @@ def tile_map(names):
     return tiles, m
 
 
+def late_box():
+    """The broken flight's tiles: (first column, columns, first row of the ring, rows)."""
+    x0, y0, x1, y1 = C.box_of(C.LATE)
+    return (x0 - C.WX0) // 16, (x1 - x0 + 15) // 16, y0 % 512 // 16, (y1 - y0 + 15) // 16
+
+
 def cab(pens, green):
     """The cab's picture (112 x 96 entries): in its own colours (bank 0's pens by arcade palette) and in the flash's greens (bank 2's)."""
     own, flash = np.zeros((CAB_H, CAB_W), np.uint8), np.zeros((CAB_H, CAB_W), np.uint8)
@@ -78,6 +87,9 @@ def build(fit, green):
     out["tA"], out["mA"] = tile_map(nA)
     assert len(out["tA"]) <= 256 and len(out["tB"]) <= 256, (len(out["tA"]), len(out["tB"]))
     check(out)
+    c, nc, r, nr = out["late_at"] = late_box()
+    out["late"] = out["mA"][c:c + nc, r:r + nr].copy()
+    assert (C.flights()[:, C.LATE[2] - 8:C.LATE[2] + 8] >= 0).any() and out["late"].any()
     return out
 
 
