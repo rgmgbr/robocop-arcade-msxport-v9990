@@ -51,8 +51,19 @@ M7_LDN:    equ M7_NSL+1         ; m7_ld: the patterns and the scenery's names st
         jp m7_set               ; FAR_AT+0 (FAR35's r4_set, at the set's load): its code and its hooks into map 4's page 0
         jp m7_rows
 
-m7_set: ld hl,m7_ovl
+m7_set: ld hl,4000h+H4_END      ; step jy6's hooks at the list's end and in the blank, laid before: kept, mine call them first
+        ld de,M7_CB
+        ld bc,3
+        call m7_s9
+        ld hl,4000h+H4_VBL
+        ld c,3
+        call m7_s9
+        ld hl,m7_ovl
         call m4_lay
+        ld hl,M7_CB
+        ld de,4000h+m7_oe
+        ld bc,6
+        call m7_s9
         ld hl,m7_lnk            ; the hooks shared with step jy6: its own lead to M4_R7's links; without it, they are laid here
         ld b,3
 m7st1:  push bc
@@ -66,15 +77,8 @@ m7st1:  push bc
         set 6,h
         ld de,M7_TMP
         ld bc,1
-        ld a,i
-        push af
-        di
-        ld a,R4_SEG
-        call M4W1
-        pop af
-        jp po,m7st2
-        ei
-m7st2:  pop hl
+        call m7_s9
+        pop hl
         ld a,(M7_TMP)
         cp 0C9h
         push hl
@@ -89,6 +93,15 @@ m7st3:  pop hl
         inc hl
         pop bc
         djnz m7st1
+        ret
+m7_s9:  ld a,i                  ; LDIR with map 4's page 0 (segment 9) at 4000h
+        push af
+        di
+        ld a,R4_SEG
+        call M4W1
+        pop af
+        ret po
+        ei
         ret
 M7_TMP:    equ 0C8E7h           ; (free RAM: C8E7h-C8FFh)
 M7_Q:      equ 0CB44h           ; (CB44h-CBCFh) the box's commands: 6 x (SX, SY, DX, DY, NX, NY, 0 cleared or 1 a copy), y in the sheet
@@ -3027,19 +3040,28 @@ m7p_l3: ld hl,m7_l3
         jr m7p_go
 m7p_l2: ld hl,m7_l2
         jr m7p_go
-m7p_end: ld hl,m7_end
+m7p_end: call m7_oe
+        ld hl,m7_end
 m7p_go: ld a,(ED_PH)
         or a
         ret z                   ; (NC)
         ld a,FAR39_BANK
         jp fx_far
-m7p_vbl: ld hl,m7_r13           ; the blank of a new picture: R#13 as it wants it
+m7p_vbl: call m7_ov
+        ld hl,m7_r13            ; the blank of a new picture: R#13 as it wants it
         ld a,(hl)
         inc hl
         cp (hl)
         ret z
         ld hl,m7_vbl
         jr m7p_go
+
+m7_oe:  ret                     ; (m7_set) what H4_END and H4_VBL held
+        nop
+        nop
+m7_ov:  ret
+        nop
+        nop
 
 m7_slc: ld b,64                 ; a kilobyte of segment D from HL to the V9990's port, 16 bytes a turn
 m7pl1:  push bc
