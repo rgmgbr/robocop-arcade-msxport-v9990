@@ -59,6 +59,14 @@ s3w:
 s3loss:                         ; (his loss as a touch's, robo_loss: none in a cheat build with INVULN; his flash)
         ld a,4*DAMAGE_X
         call robo_loss
+        if V9K                  ; (jy9) the arcade's flash is one tick long here ($FFB25C 2, his two parts): the count's last green one
+        ld a,(r_hurt)           ; (msx/v9k/v9r4.asm m4r_g)
+        cp 8
+        jr nz,s3ls1
+        ld a,5
+        ld (r_hurt),a
+s3ls1:
+        endif
         ld a,(r_energy)
         or a
         ret nz

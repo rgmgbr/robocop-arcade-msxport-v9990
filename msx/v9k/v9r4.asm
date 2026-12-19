@@ -248,7 +248,7 @@ m4r0:   ld hl,(rx)
         ld de,(ry)
         call X31_anchor
         call X31_orb_hurt       ; A = his hit's count at the last picture
-        or a
+        call m4r_g
         jr nz,m4r8
         ld hl,(ay16)            ; high up (his jump from a press at its top): his pieces on the top HUD band's lines go
         ld de,-M4_TMAP_Y-64     ; through M4_TMAP into bank 1 (r4_grn sees to each piece's line and bank)
@@ -262,6 +262,17 @@ m4r8:   ld (G_ON),a
         call m4r_d
         xor a
         ld (G_ON),a
+        ret
+m4r_g:  or a                    ; (jy9) NZ: green. The arcade takes one from the count for every part it draws of him: his legs and his torso
+        ret z                   ; are two, so a hit that does not throw him back is green for 4 ticks, not 8
+        ld c,a
+        ld a,(r_body)
+        inc a
+        ld a,c
+        ret nz
+        cp 5
+        sbc a,a
+        inc a
         ret
 m4r_d:  ld a,(r_body)
         cp 0FFh

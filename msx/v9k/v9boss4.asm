@@ -2222,6 +2222,9 @@ m7_vob: ld d,0                  ; the object HL + E at the vehicle IX's place, i
 
 ; RoboCop held: his hit's count runs as in every picture (m4_robo's orb_hurt)
 m7_hld: call X31_orb_hurt
+        cp 5                    ; (his legs and his torso: msx/v9k/v9r4.asm m4r_g)
+        sbc a,a
+        inc a
         ld (G_ON),a
         ld a,(ST3_W)            ; the windows won, 0-2 (FFh: his death asked); the torso a line lower on walk phases with bit 1
         cp 3

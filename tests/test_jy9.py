@@ -3,6 +3,8 @@ granted.
 
 - the claws' half pixels: every reader of a claw's place (the V9990's three and the rules' two) adds what the two fractions carry, as the
   arcade's claws have an x of their own; the tracks start at the arcade's frame;
+- his green after a hit lasts as the arcade's: half the count when his legs and his torso are drawn apart;
+- an explosion's room: the limits of msx/v9k/v9boss4.asm m7_xpl are 16 less what its own frames add;
 - STAGE CLEAR on round 4 borrows two greens of a hit's flash and the black, and the weapon's colours put back the same two; with a build
   tree: those entries have one colour in every band, so what puts them back puts back the right ones wherever the window stands;
 - the tunes for an OPL4: a tune's last tick is kept when it lets a key go and no command is near to cut it ($3C, the game over's), and
@@ -52,6 +54,42 @@ class Claws(unittest.TestCase):
     def test_the_tracks_first_frame(self):
         c = code(RULES[RULES.index("\nbi_grp:"):])
         self.assertEqual([ln for ln in c[:40] if "GTRK" in ln], ["ld (ix+GTRK),2"])
+
+
+class Flash(unittest.TestCase):
+    """His green after a hit on round 4: the arcade counts $FFB25C down once for each part it draws of him, two with his legs and his torso"""
+    def test_two_parts_are_green_for_half_the_count(self):
+        c = code((ROOT / "msx/v9k/v9r4.asm").read_text())
+        i = c.index("m4r_g: or a")
+        self.assertEqual(c[i:i + 11], ["m4r_g: or a", "ret z", "ld c,a", "ld a,(r_body)", "inc a", "ld a,c", "ret nz", "cp 5", "sbc a,a", "inc a", "ret"])
+        c = code(BOSS)
+        i = c.index("m7_hld: call X31_orb_hurt")
+        self.assertEqual(c[i + 1:i + 5], ["cp 5", "sbc a,a", "inc a", "ld (G_ON),a"])
+
+    def test_a_lost_window_is_one_tick(self):
+        c = code((ROOT / "msx/st3.asm").read_text())
+        i = c.index("s3loss:")
+        self.assertEqual(c[i + 1:i + 9], ["ld a,4*DAMAGE_X", "call robo_loss", "if V9K", "ld a,(r_hurt)", "cp 8", "jr nz,s3ls1", "ld a,5", "ld (r_hurt),a"])
+
+
+class Explosions(unittest.TestCase):
+    """m7_xpl's limits: 16 on a line less what the frames from the one it is judged in on add to it"""
+    ROWS = {1: [(-41, 2), (-25, 2), (-9, 1)], 2: [(-47, 3), (-31, 3), (-15, 3)], 3: [(-44, 1), (-42, 1), (-32, 1), (-28, 1), (-26, 1), (-12, 1), (-10, 1)],
+            4: [(-39, 2), (-23, 2), (-7, 1)], 5: [(-36, 1), (-35, 1), (-20, 1), (-19, 1)], 6: [(-36, 1), (-33, 1), (-20, 1), (-17, 1)]}
+
+    def columns(self, f, q):
+        return sum(n for y, n in self.ROWS[f] if y <= q < y + 16)
+
+    def test_the_limits(self):
+        t = [list(map(int, re.search(rf"(?m)^m7_xl{k}: db ([0-9,]+)", BOSS)[1].split(","))) for k in range(4)]
+        at = range(-47, 9, 4)
+        self.assertEqual([r.pop() for r in t], [0] * 4)
+        for k, q in enumerate(at):
+            grow = {f: max(self.columns(g, q) for g in range(f, 7)) - self.columns(f, q) for f in self.ROWS}
+            self.assertLessEqual(t[1][k], 16 - grow[1], q)
+            self.assertLessEqual(t[2][k], 16 - grow[2], q)
+            self.assertLessEqual(t[0][k], 16 - 2 * grow[1], q)
+            self.assertEqual(t[3][k], 16)
 
 
 class StageClear(unittest.TestCase):
