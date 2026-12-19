@@ -11282,3 +11282,42 @@ With the clock kept under 0:30 from round 2's first tick on, the crowd took its 
 m2dor: one shot ends it), and the round did not clear in 9,000 ticks. So hold.tcl's `::jt_from` starts it late.
 
 **Left:** the user's test of round 4. No real V9990 has run it.
+
+## NF0 (2026-12-19): the ROM's room for round 5, from nothing that a closed round reads in play; no test ROM
+
+Before this step the 2 MiB ROM had one free bank of 256, and round 5 (the narcotics factory, the code's map 3) needs about ten and some 40 KB of packed data. Now eleven are free, and 120,832 bytes besides. docs/ROM_BUDGET.md has the
+numbers, the Makefile's lists and how a later map comes back.
+
+**What it is now:**
+- **The later maps stay out of the V9990 ROM** (Makefile `V9LATER`: the code's maps 5, 6 and 7, the rounds after round 5, which nobody can play in this edition yet): their grids and spawn lists (blobs M5 to M7, S5 to S7; tools/mkrom.py `--later`) and their boss banks
+  (FAR26, FAR20, FAR22). Every build still makes them from the set, and a map's number out of the list puts them back at their old banks.
+- **Three packed files have another place:** the bonus round's V9B2 and V9B3 behind SPR's head and FAR11's code, round 4's V4TD behind FAR38's code. They had stood beside the lists that went out. The bonus round's sprites are the same bytes, cut into two streams at another
+  row (tools/v9k/bn1/mkv9bonus.py TAIL_MAX).
+- **The ends of the effects' banks** (the last 2 KiB of banks 64 to 122, which no sound may use) take packed streams, one after another with no gap (tools/mkrom.py `--tail`). msx/v9k/v9tail.asm is round 4's unpacker with the bank's end watched: it reads a stream where it
+  lies, so nothing is gathered in RAM first. One table serves streams there, in whole banks and at other banks' ends.
+- **Round 5's lists in the Makefile:** V9R5BANKS, V9R5BANK0, V9R5TAILS. mkrom finds the place, names it in rom.inc, refuses a byte that is not empty, a wrong far bank's number and a list that does not fit, and prints what is left.
+- tools/stublint.py takes the later maps' names from the Makefile: whoever reads one of them must be gated, or told to it.
+- Blobs S2 to S7, which the round 5 plan took for the V9958's tile strips, are the maps' spawn lists, which the rounds read. The strips left this ROM at step K5.
+
+**Verified (V):**
+- **V [NF0] 241 of the 256 banks are test ROM 56's, byte for byte** (tools/v9k/nf0/bankdiff.py; the plain build against W/main_logs/zc_new49, the D4 build against the ROM as sent). Of the other 15: nine went out (46, 48, 52, 213, 223-227) and bank 214 lost S5's 1,428 bytes;
+  banks 3, 37 and 162 hold the three files at their ends, which were empty; FAR35 has one other byte (V4TD's bank) and FAR9 ten in its table of the bonus round's streams (their banks, places and the cut). tools/v9k/m2k2/zcost.py: 0 bytes of map 1's code; tools/v9k/jy5/r12code.py: rounds 1 and
+  2 run the recorded bytes.
+- **V [NF0] no closed round reads what went out.** A build with a marker in every freed bank (V9K_POISON=1), each bank's maps at 8000h and A000h counted (tools/v9k/nf0/bankwatch.tcl): the nine whole banks never, 159 for its first 64 bytes alone, 254 once at power-on by the guard, in 15 runs on the FS-A1GT with an OPL4 or the FS-A1ST without one (rounds 1 and 4 on both, rounds 2 and 3 on the FS-A1GT): round 1 to ED-209's end and
+  with no shot, round 2 whole and with no shot, round 4 by its courses clear, quiet, high and pair, his deaths at the boss and under a press, rounds 2, 3 (the bot) and 4 in a row with the texts, the name entry and the front, the F5 chain, and nobody at the keys for 160 s. Rounds 1 and 2
+  play test ROM 56's course there, tick for tick (6,426 and 4,220 ticks).
+- **V [NF0] what the watch found:** round 2 runs a routine of FAR21, the boss bank of maps 6 and 7 (cg_trim, from msx/vscroll_far.asm lv_trim): without it 3,415 of its 4,220 ticks changed. So FAR21 stays in the ROM. And round 4's sound $0E reads 64 zero bytes past its blob
+  (msx/sound.asm ps_refill): the head of bank 159 must stay 0, which mkrom checks in every build.
+- **V [NF0] the closed rounds as shown:** round 4 by nf2's guard (tools/v9k/nf2/r4run.tcl), 2,722 + 2,518 ticks and 63 pictures equal; the front for 165 s without a key, 9,254 frames: the V9990's memory, registers and palette and the frame's time equal in each
+  (tools/v9k/bn2/bnsame.tcl); the bonus round whole, 6,010 frames: equal but for two frames of its load, where 27 and 10 bytes go in a moment apart and the picture is the same. Compare only runs whose first frames have the same time: two of test ROM 56's six runs of the front
+  started 2 us later than its others, and against those bnsame.py shows 373 frames with a load caught at another byte, test ROM 56 against itself as well. The RAM's column differs between two runs of one ROM too.
+- **V [NF0] the ends of the effects' banks:** a lab build with all 120,832 bytes in use, round 4's eleven streams and six test ones (tools/v9k/nf0/taillab.py, tailrun.tcl): every stream unpacked to the last byte on both machines, with the music playing and an effect asked for every
+  0.1 s. **Every effect of the table played once** (fxrun.tcl, fxsame.py) sends the player the samples of test ROM 56: 52 sounds, 438,440 samples on the FS-A1ST; 29 and 229,353 on the FS-A1GT, whose OPL4 gets the same 655,360 bytes. No read of the player goes past B7FFh.
+- **V [NF0] its cost:** on the FS-A1ST round 4's eleven streams (54,930 bytes) take 983 ms from their own banks and 1,042 ms from the ends, 6 % more; 58 bytes of code more in the loader's block, no RAM.
+- **V [NF0] the MSX2 edition's build (V9K_ROM=0):** none of the msx/ files that it reads changed, and the packer gives it the same ROM: 6dda5357 (2026-12-13), the last commit here whose V9K_ROM=0 build assembles (with SCCFX_ON=0), gives the same bytes with its own packer, with the one
+  before this step and with this one. Since 25109750 (step m2h3) that build stops in msx/solids.asm at m3_pk1 and four more labels that stand in `if V9K`, before this step as after it; the edition is built in its own repository.
+- **V [NF0]** tests/test_nf0.py: each refusal of the packer on a wrong input; the unpacker in a small Z80 (tools/v9k/nf0/z80mini.py) with a bank's end at every byte of a stream, and five wrong unpackers noticed.
+
+**Inferred (I):**
+- The unpacker keeps the rules of round 4's for the mapper and the interrupts. No real machine has run either.
+- FAR21 and FAR28 hold mostly code that a V9990 build never runs: gated, each would have some 7.9 KB of room. Not needed now.

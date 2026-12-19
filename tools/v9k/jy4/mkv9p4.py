@@ -32,7 +32,9 @@ LOW = 10                    # ROOMA's banks (4-13): the head, then V4A
 ARA_N = 14336               # the arena's layer A patterns: 28 rows of 32 at 32 B, a half
 # the ends of blobs' last banks that nothing else uses: (our name, the blob, the bytes free there in the merged ROM of
 # 2026-12-18; tools/mkrom.py checks each again)
-TAILS = [("V4TA", "M4", 6724), ("V4TB", "S3", 6187), ("V4TC", "M3", 5327), ("V4TD", "M7", 5191), ("V4TE", "FILM2", 5149),
+# (nf0) V4TD lies at the end of far bank FAR38 now (--fartail; 6,080 bytes free there): M7's bank went to round 5. It is given no
+# more than M7's 5,191 here, so that every item of the closed round stays at its place
+TAILS = [("V4TA", "M4", 6724), ("V4TB", "S3", 6187), ("V4TC", "M3", 5327), ("V4TD", "FAR38", 5191), ("V4TE", "FILM2", 5149),
          ("V4TF", "RTX", 4993)]
 
 

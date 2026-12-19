@@ -16,6 +16,9 @@ The rule checked, on the sources the V9K build assembles (msx/game.asm, the Make
   expression such as `bk_b+1` is another variable and is not followed)
 - (jy2) and every `add a,SPR_BANK`: a record or a pool entry of RoboCop's V9958 blob, whose banks past its head the
   V9K build leaves out (tools/v9k/jy2/sprhead.py; a plain `ld a,SPR_BANK` maps the head or puts the sound chip away)
+- (nf0) and every use of a bank that the V9K build leaves out with the maps nobody plays yet (the Makefile's V9LATER: their
+  grids' and lists' M<n>_BANK and S<n>_BANK, and the boss banks of its `$(if $(call V9OUT,<n>),--far -,--far msx/far<k>.asm)`),
+  which round 5's data may hold now
 lies inside `if V9K == 0` (or the `else` of `if V9K`), where the V9K build does not assemble it. The exceptions are
 explicit lists below, each entry with its reason:
 - DEAD: routines proven dead in the V9K build (never run: their callers are gated, or the V9K flow never reaches
@@ -62,7 +65,9 @@ SPR_CUT_RE = re.compile(r"--blob\s+SPR=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),\S*sp
 SPR_POOL_RE = re.compile(r"\s*add\s+a\s*,\s*SPR_BANK\s*", re.I)
 SPR_POOL = "SPR_BANK+"
 STUB_RE = re.compile(r"--blob(?:hi)?\s+(\w+)=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),@\)")
-SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)|--blob(?:hi)?\s+FAR\d+=!(msx/[\w/]+\.asm)")
+SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)|\bFAR\d+=!(msx/[\w/]+\.asm)")      # (a blob's place, or a name of V9R5BANKS)
+LATER_RE = re.compile(r"^V9LATER\s*\?=\s*([\d,]*)", re.M)      # (nf0) the maps left out, and their boss banks
+LATER_FAR_RE = re.compile(r"\$\(if \$\(call V9OUT,(\d)\),--far -,--far msx/far(\d+)\.asm\)")
 LABEL_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
 EQU_RE = re.compile(r"^\s*([A-Za-z_]\w*):\s*equ\b(.*)$", re.I)
 TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -110,6 +115,12 @@ REFS = {
                                         "whose callers return first with V9K on maps 2-7 (bk_load and bk_srng on ms_set "
                                         "bit 0, tk_load always; bj51 after bk_srng's empty range); on map 1 it is BIKE's "
                                         "bank, a kept blob",
+    ("isr.asm", "b6_spg", "FAR20_BANK"): "(nf0) map 6's split hook: pointed at by map 6's spawn alone (msx/boss6.asm b6_isrp), never "
+                                        "reached without map 6",
+    ("scroll.asm", "camv_rdy_w", "FAR20_BANK"): "(nf0) the number compared with st_bbank (the stage's boss bank), and mapped only when it is "
+                                                "that: map 6's",
+    ("m1far.asm", "mk_col", "FAR22_BANK"): "(nf0) the number compared with st_bbank: map 7's",
+    ("boss6.asm", "x_b6_sk", "FAR20_BANK"): "(nf0) FAR20's own code (the bank that is out): compared with st_bbank",
     ("bikevdp.asm", "kd_bank", "KD27_BANK"): "a class's bank byte, read by vm_home only (as vm_ctab's)",
 }
 
@@ -229,6 +240,10 @@ class Lint:
         self.tokens = {f"{n}_BANK" for n in self.stubs}
         if "SPD" in self.stubs:
             self.tokens |= {"SPD_S3B", "SPD_W3B"}
+        later = [m for m in (LATER_RE.findall(self.mk) or [""])[0].split(",") if m]         # (nf0)
+        self.later = {f"{k}{m}_BANK" for m in later for k in "MS"}
+        self.later |= {f"FAR{f}_BANK" for m, f in LATER_FAR_RE.findall(self.mk) if m in later}
+        self.tokens |= self.later
         self.roots = ["game.asm"] + [(p or q)[len("msx/"):] for p, q in SRC_RE.findall(self.mk)]
         self.hits = []                          # (file, line, routine, token)
         self.seen = set()
@@ -422,6 +437,7 @@ def main(argv: list) -> int:
         print(f"the Makefile does not stub {s} in V9K builds (m2a)")
     if "-v" in argv:
         nbad = len([b for b in bad if not b[2].startswith("(")])
+        print(f"the later maps' banks: {' '.join(sorted(lt.later)) or 'none'}")
         print(f"stubs: {' '.join(lt.stubs)}; tokens {len(lt.tokens)}; equates naming them {len(lt.alias)}; files "
               f"{len(lt.files)}; hits {len(lt.hits)} ({len(lt.hits) - nbad} on the lists); generated includes "
               f"{len(lt.unresolved)}; generated tables "

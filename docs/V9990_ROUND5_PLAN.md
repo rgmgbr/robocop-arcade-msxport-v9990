@@ -122,15 +122,18 @@ camera's y modulo 512.
 - A copy from B's half to A's has the write mask 00FFh, into B's FF00h (a fault that only a real machine shows).
 - The turbo R: round 4's segments, loaded with round 5's data at its set-up. The rules run from RAM from the start (jy10's way).
 
-### 3.5 The ROM (as step nf0 found and made it)
+### 3.5 The ROM (as step nf0 left it: docs/ROM_BUDGET.md, its last section)
 
-The blobs S2 to S7 are the rounds' spawn lists, not V9958 tiles: they stay. The room comes from what nobody plays in this edition yet and from places that were empty:
+Round 5 needs about 10 whole banks and some 40 KB of packed data. **They come from places that no closed round reads in play** (V: section NF0 of docs/V9990_PLAN.md):
 
-- **Ten whole banks:** 46, 48, 52, 213 and 223 to 227, and 159, whose first 64 bytes must stay 0 (the end of round 4's sound $0E is read there). Bank 254 is free too, but for the guard's tag at its end. They held the
-  MSX2 edition's code, grids and lists of maps 5 to 7, which are out of this build (`mkrom --later 5,6,7`) and come back from the tree with their rounds. Bank 47 stays: round 2 calls it.
-- **The last 2 KB of each of the 59 banks of effects** (64-122): packed streams lie there, and msx/v9k/v9tail.asm unpacks them straight from the ends (round 4's eleven streams: 1,042 ms, against 983 from whole banks).
-- The Makefile's lists V9R5BANKS, V9R5BANK0 and V9R5TAILS put round 5's files in.
-- Round 5 takes: four code banks (FAR41 to FAR44), the head 5, the tile maps 1, some 20 KB of streams in the tails. Round 4's streams of cells are shared.
+- the grids, the spawn lists and the boss banks of maps 5, 6 and 7: out of the ROM until their round comes (the Makefile's V9LATER). Banks 46, 48, 52, 213 and 223-227;
+- bank 159 but for its first 64 bytes and bank 254 but for its last 16;
+- **the last 2 KB of each of the 59 banks of effects** (64-122): only A000h-B7FFh of such a bank can be played, so 120,832 bytes stand empty. Packed streams lie there one after another, and the loader
+  unpacks them where they are (msx/v9k/v9tail.asm): nothing is gathered in RAM.
+
+The blobs S2 to S7, which this plan first took for the V9958's tile strips, are the maps' spawn lists: S2, S3 and S4 are rounds 2, 5 and 4's and stay. The strips left this ROM at step K5.
+
+Round 5 takes four code banks (FAR41 to FAR44), five for the head, one for the tile maps and some 20 KB of streams in the tails; round 4's streams of cells are shared. Bank 47 stays: round 2 calls it.
 
 Rounds 1, 2, 3 and 4 keep their data, their code and their timing (a build with a marker in those banks, rounds 1 to 4 played: none is mapped).
 
