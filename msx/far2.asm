@@ -930,7 +930,7 @@ line_addr:                      ; DE = a page line (0-1023), C = x / 2 -> A = A1
 ; (tk_n) while the bursts run their plans out: pictures of 3 VBLs alternate 1 and 2 ticks (the old rule, 1 under
 ; 4 VBLs and 2 from 4, held them at one: two thirds of the pace, F7s3). A burst cut by tk_more (the camera's
 ; step or the V9938's page build), held by tick or ended by the flow drops it. The caps: CAD_MAX (4), CAD_ONE (3)
-; in map 1 (CAD12, the user's CAD1 and CAD2: 3 and 2 before), CAD_B4 (2) in map 4's boss fight; tk_more checks each tick
+; in map 1 (CAD12, the user's CAD1 and CAD2: 3 and 2 before), CAD_B4 (2) in map 4's boss fight (the V9990 edition: in its whole round); tk_more checks each tick
 ; after a burst's first, so the V9958 ring's margin and the V9938's page hold a tick at a time whatever the cap; ticks over a cap are lost, as the arcade's
 ; late frames. tools/mkrom.py --cad MAX,ADAPT,DOWN,ONE[,B4] (ADAPT and DOWN unused since F7u). wait_tick waits 2
 ; VBLs at least: A >= 2, a tick at least. The burst's latches cleared: the muzzle flash held for its picture
@@ -959,13 +959,19 @@ cs_half:
 cs_n1:
         endif
         if (CAD_B4 < CAD_MAX) | V9K     ; (jy7: there whatever CAD_B4 is in the V9990 edition: maps 1 and 2 run test ROM 54's bytes)
-        ld a,(st_map)           ; (F7s1) map 4's boss fight (ED_PH on): at most CAD_B4 (2; the V9990's 4), so that no
-        cp 4                    ; picture waits for three of its long ticks
+        ld a,(st_map)           ; (F7s1) map 4's boss fight (ED_PH on): at most CAD_B4 (2), so that no picture waits for
+        cp 4                    ; three of its long ticks
         jr nz,cs_nb4
+        if V9K                  ; (jy10) the V9990 edition: the whole of map 4's round, the street too (Makefile CAD says why);
+        ld c,CAD_B4             ; in the room of the fight's test, so that maps 1 and 2 keep their bytes at their places
+        jr cs_nb4
+        ds 4,0
+        else
         ld a,(ED_PH)
         or a
         jr z,cs_nb4
         ld c,CAD_B4
+        endif
 cs_nb4:
         endif
         ld a,b

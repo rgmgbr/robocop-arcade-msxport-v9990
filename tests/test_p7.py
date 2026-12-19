@@ -21,7 +21,7 @@ class CadenceTests(unittest.TestCase):
             r = subprocess.run(["make", "-n", "rom", "TAG=5", "BUILD=/nonexistent/build", *extra], cwd=ROOT,
                                capture_output=True, text=True)
             return " ".join(l for l in r.stdout.replace("\\\n", " ").splitlines() if "tools/mkrom.py" in l)
-        self.assertIn("--cad 4,8,4,3,4", cmd())     # (the last: map 4's boss fight; 2 in the MSX2 edition, 4 here: the Makefile's CAD)
+        self.assertIn("--cad 4,8,4,3,2", cmd())     # (the last: map 4's boss fight, and here its street too: the Makefile's CAD)
         self.assertIn("--cad 1,8,5,1", cmd("CAD=1,8,5,1"))
 
 

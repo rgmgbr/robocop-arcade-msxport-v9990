@@ -80,7 +80,7 @@ map_word:                       ; (maps 2-7) A = a row, BC = a column x 2: DE = 
         pop af
         call map8
         pop hl
-        ld a,(cr_jk+1)
+mw_sd:  ld a,(cr_jk+1)          ; (jy10: on map 4 a ret here, its rules ask for the ground alone: msx/v9k/v9gate4.asm j4_hook)
         or a
         ret z
         jp sd_hook
@@ -333,11 +333,11 @@ vrows_w:                        ; (far calls into msx/vscroll_far.asm)
 camv_app_w:
         ld a,FAR2_BANK
         call mapa
-        jp camv_app
+cva_j:  jp camv_app             ; (jy10: on map 4 both in the rules' page: msx/v9k/v9rul4.inc)
 camv_dec_w:
         ld a,FAR2_BANK
         call mapa
-        jp camv_dec
+cvd_j:  jp camv_dec
 camv_rdy_w:
         if M6_ON                ; (M6c3) round 8's fight on the V9938: a page built held from the flip while a robot's
         ld a,(st_bbank)         ;   picture meets its new column (msx/boss6.asm x_b6_rv)

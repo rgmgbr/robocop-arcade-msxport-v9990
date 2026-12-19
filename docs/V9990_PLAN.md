@@ -10953,3 +10953,80 @@ the repository: build/archive/jy7/ (report.md; sheets/).
 of the standing one); after a death the window opens on him still kneeling, as on maps 1 and 2 (the shared msx/cold_far.asm `sd_life` leaves the death's body until the first tick),
 where the arcade shows him standing without his gun, which he then draws; the grenades go behind the talk's box, the HUD's top group before it (layout A's places); STAGE CLEAR stands 8
 lines lower than the arcade's (the shared text code, as on maps 1 and 2).
+
+## JY10 (2026-12-18): map 4 at 24 to 30 pictures a second, 17 to 23 in its fullest 5 seconds (6 to 14 before), the same rules and pictures; no test ROM
+
+Map 4's tenth step: no rule and no pixel changes, the CPU does the same work in less time. The report, outside the repository:
+build/archive/jy10/ (report.md).
+
+**The task:** in the crowd's fullest places the round showed 6 to 7 pictures a second at 24 to 26 ticks a second (the arcade: 28.7 at its best, 22.6 with
+everybody alive). **Where the time went** (tools/v9k/jy10/sprof.tcl, the CPU's place and its stack every 0.1 ms): 32 % in the interrupts, 50 to
+57 % in the rules, 11 to 17 % in the pictures. The R800 reads the cartridge at some 4.5 cycles a byte and its RAM at 1, and 41 % of a tick was code run from the cartridge.
+
+**What was built** (msx/v9k/v9rul4.inc, v9gate4.asm, tools/v9k/rul4.py; in the order of their gain):
+- **The rules' page:** the mapper's free segment 15 holds 14 KB of round 4's rules: the type bank, the crowd's gate, the ground and the knock-back,
+  the camera, the presses, the magnets. Page 0 shows it from a tick's first instruction to its last (`t4_ti`, `t4_to`); a picture and every interrupt
+  have page 0 on their own segment, 9, as before (`t4_iq`, by the operand of the dispatcher's call). The round's set-up (`r4_rul`) copies the pieces
+  from their banks and moves their addresses by a list that tools/v9k/rul4.py makes: it assembles each bank twice, at two places, and an address is
+  what differs. The crowd's second run of slots and the gate's bytes live in the same segment; `t4_pi` gives the picture its copy.
+- **The V9958's work off** in this round: nobody sees its screen, but its tile feed, its ring and the police car's light went on (`pump`, `wait_tick`,
+  `an_update`: j4_hook's records).
+- **map_word without the solids' tile search** (`mw_sd`): the crowd asks for the ground many times a tick, and no solid of map 4 shows a tile
+  that such a question could find (tests/test_jy10.py, on the map's data).
+- **A free slot of the crowd** whose queue has nobody for it in this tick is not copied in and out (`t4_fr`).
+- **The solids near a point:** `T4_COL` has the solids by 32 dots of the map across; a point's question walks only those (`t4_sd`).
+- **The picture's solids** off the window across cost no call (`t4_so`), and a whole one's lines are counted in RAM (`t4_16`).
+- **The cap: 2 ticks to a picture in the whole round** (`x_cad_set`, Makefile CAD; 4 before). With 4 or 3 no picture of any course has more than 3 ticks
+  now, so the cap works in the fullest places alone: 2 shows up to one picture a second more there and the rules keep 28.6 to 29.2 ticks. On an R800
+  a fifth slower than openMSX's (no real machine has run it) 2 gives 22 to 24 ticks with 9 to 12 pictures, the arcade's own pace with everybody alive; 4
+  gives 26 to 28 with 6 to 9. Step jy7 had set the fight to 4, because with that day's costs 2 made it slower than the arcade's; it runs 29.8 now, its pictures 27.0 a second (22.4 before).
+
+**Where it lies:** no bank taken (254 of 256). The pieces in page 1's RAM copy, where the MSX2 edition's sprite budget has its room (5B00h-5CCBh, `T4_COL`
+5D00h-5DFFh); FAR36, FAR35, FAR37, FAR40; eight bytes of FAR2 (`x_cad_set`) that only map 4 runs. Rounds 1, 2 and the bonus round run the same bytes.
+
+**Verified (V):**
+- **V [JY10] the pace** (ticks and pictures a second; main f3ac2360, then this step; FS-A1GT; clear with step jy5's pilot, the others jy2's):
+
+  | course | | whole | A | B | C | D | E, H | F | G | the fullest 5 s |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | quiet | main | 29.4 / 15.2 | 29.6 / 17.9 | 30.4 / 18.8 | 29.5 / 10.8 | 29.1 / 7.8 | 27.3 / 8.4 | 28.1 / 15.9 | 30.0 / 16.4 | 24.4 / 6.0 |
+  | | now | 29.9 / 25.4 | 29.7 / 27.5 | 30.1 / 29.1 | 29.7 / 26.6 | 30.2 / 25.9 | 29.4 / 24.3 | 29.9 / 26.2 | 29.9 / 24.5 | 29.2 / 18.2 |
+  | clear | main | 29.9 / 24.6 | 29.9 / 27.0 | 29.9 / 25.3 | 29.8 / 19.2 | 29.7 / 18.3 | 30.3 / 18.1 | 30.1 / 25.0 | 29.9 / 26.0 | 29.2 / 14.2 |
+  | | now | 29.9 / 29.1 | 29.9 / 29.8 | 29.9 / 29.8 | 30.0 / 29.3 | 30.1 / 29.3 | 30.0 / 30.0 | 29.9 / 29.4 | 29.9 / 28.4 | 29.2 / 23.2 |
+  | high | main | 29.5 / 22.3 | 29.6 / 17.9 | 30.0 / 27.9 | 29.1 / 14.6 | 29.9 / 21.4 | 28.6 / 17.6 | 30.0 / 28.0 | 29.8 / 23.3 | 24.8 / 6.2 |
+  | | now | 29.8 / 28.2 | 29.7 / 27.5 | 30.0 / 29.9 | 29.5 / 25.9 | 30.0 / 27.9 | 29.7 / 26.5 | 30.0 / 29.6 | 29.6 / 29.4 | 28.6 / 17.4 |
+
+  The FS-A1ST: the same (clear 23.2 pictures in its fullest 5 s, quiet 18.2). pairfight (GT): 27.6 / 8.0 in its fullest 5 s before, 29.0 / 17.0 now. 30 is the most that a round of
+  30 ticks a second can show.
+- **V [JY10] the costs,** without the interrupts, the same seconds of the same course: a tick 17.9 ms before and 10.6 now (quiet), 17.7 and 10.4 (clear), 21.4
+  and 13.9 (high, its fullest); a picture 19.2 and 12.6, 15.3 and 11.9, 12.5 and 12.8.
+- **V [JY10] the rules, tick by tick:** tools/v9k/jy10/tickst.tcl writes C000h-FFFFh, the crowd's second run and the gate's bytes at every tick, tickcmp.py
+  compares them, both ROMs held at the same ticks to a picture. What is left out is named with its reason (the sound, the V9958's drawing, the V-blanks). 0 bytes of the rules differ in any of these courses:
+  - at 2 ticks a picture: high 2,637 ticks, quiet 1,823, pairfight 4,231, die_street 713; clear 3,307 and clear2 3,303, and clear on the FS-A1ST 3,307 (in these three the
+    lab's pilot stands at the lift's wall from tick 745 on, on main's ROM as well);
+  - at 1 tick a picture, what the round mostly runs at now: clear 2,395 ticks, the whole round to its clear, clear2 2,285, quiet 1,696, high 2,623, pairfight 3,976, his deaths at
+    a press (536) and at the boss (1,576), clear on the FS-A1ST 2,393.
+- **V [JY10] the pictures:** step jy4's check (j4chk.py): 7,372 pictures of clear, quiet and high with every entry of the sprite table the model's, 1,271 frames equal in every
+  pixel but each run's first (the round not yet shown, as in jy4's runs); step jy7's (j7cmp.py): 353 pictures of two fights, 0 differ. Lines over 16: 1.2 % of the
+  time in clear (1.3 before), 2.9 % in high (2.4); in quiet, nobody shot, 2.3 s on the street (2.4 before) and 5.0 of the arena's first 25 s with the whole crowd alive (4.1).
+- **V [JY10] the crowd:** step jy4's j4seen.py on clear, quiet and high: 54 men made in each, nobody lost; the longest wait with room 50, 94 and 107 ticks; the opening's four men
+  at the arcade's places.
+- **V [JY10] the rules' page:** p0chk.tcl watches every read, write and instruction there in four courses: nothing outside the pieces and their data, and no piece reached
+  with another segment in page 0. bankflip.tcl leaves another bank at A000h at every tick: the same rules over 4,417 ticks. With random bytes in the whole segment before the round quiet and
+  pairfight are the same, tick by tick (5,672 ticks).
+- **V [JY10] the interrupts** are off for 17 us on average and 20.5 at most at a time (`t4_w`), 4 (7.7) at a page's change (ditime.tcl).
+- **V [JY10] maps 1, 2 and the bonus round:** tools/v9k/jy5/r12code.py on the test build and on the product's: the bytes of test ROM 54. Against main only the banks of FAR35, FAR36,
+  FAR37 and FAR40 differ, and FAR2 in x_cad_set's eight bytes, which tests/test_jy10.py holds to map 4's own.
+- **V [JY10] a new game after round 4** (r4new.tcl): after a game over there and after its clear round 1 is a first game's on all 1,700 ticks; round 2 after a game over is the one that
+  main's ROM plays, tick for tick (1,700). Of page 1's copy only the rooms that no other round runs keep bytes of round 4's.
+- **V [JY10] the cheat twins** build and play: the invulnerable one through quiet (its page watched, 2,286 pictures right) and pairfight, the other through clear, at the same pace. The product's ROM runs
+  150 s with no key.
+
+**Inferred (I):**
+- **I [JY10] a real turbo R:** segment 15 is there with 256 KB too (the DRAM mode, which would take it, is not used: CHGCPU 81h), as steps jy4 and jy7 already use 12 to 14. No real
+  machine has run it. If its R800 or its cartridge is slower than openMSX's, the cap gives up ticks before pictures, as above.
+
+**Known difference:** with everybody alive the arcade itself slows down, to 22.6 ticks a second in its fullest 5 s; this round no longer does (29.2; 24.4 before).
+
+**What is left,** for a later step if it is ever wanted: the sound's player, 13 to 14 % of the CPU, all of it run from the cartridge (a copy in RAM for this round alone would win up to
+9 %); the waits for the HUD's lines, 8 to 10 %; the crowd's slots copied in and out, 4 %; the wait for the V9990's commands, 3 %.
