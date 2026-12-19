@@ -37,12 +37,13 @@ MODULES = {
     'M': 'field crates fighters.inc far23 cgmeet.inc rjcmeet.inc far9 far13 far15 far17 far10 far16 far24 far2 far3 '
          'rtext m1far boss4 boss5 boss6 crane van ed209 hud far27',
     'L': 'robocop knock st3 pground_far shots weapons enemies obj01 bullets thrower bike bike2 ed25 kid27 kid27e '
-         'kid27.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12 far40 gren4 arrest9k'}
+         'kid27.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12 far40 far44 gren4 arrest9k'}
 CLASS = {(n if n.endswith('.inc') else n + '.asm'): c for c, ns in MODULES.items() for n in ns.split()}
 KEPT, ROUTINED = set('LSTP'), set('MP')
 FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',
        'x_si_h2': 'R',     # (jy2) sprites_init's end on maps 3-7 (msx/sprinit_far.asm), in msx/far7.asm
        'sih4': 'R',        # (jy5) as x_si_h2, its map 4 part
+       'sih5': 'R',        # (nf2) and its map 3 part
        'x_hit_s': 'K',     # (jy5) map 4's pump in x_xs_loop2, with the shots' marks by slot before it
        'x_xs_loop2': 'K'}  # routine -> 'K' or 'R': overrides of the heuristic; (m2h2) map 2's crowd loop (msx/ramx.asm) is the logic's: it names pump, an entry point, as map 1's loop does
 # (TM3H: the V9990 front's fs_dark, fsd_k and cursor routines draw through fx_go and the V9938 layer's calls)
