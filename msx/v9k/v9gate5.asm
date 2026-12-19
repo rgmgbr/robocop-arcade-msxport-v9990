@@ -1301,6 +1301,8 @@ j5i_sp: ld a,FAR43_BANK         ; (g_spw's jump) the spawner; then the slabs' an
 j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push, then his shots: both before the objects' ticks, as his task before task_19
         or a
         call nz,J5_CP
+        ld hl,pk_f              ; (nf8) a spent shot's spark stands at the shot's place, not a step on (msx/enemies.asm sk_put's CBh is for
+        res 3,(hl)              ; the rounds whose hits are tested before the shots move)
         call pk_tick            ; his shots move before the objects' ticks, as task_0d before task_19, and not after them
         call shots_move         ; (msx/v9k/v9gate4.asm j4i_pk)
         ld a,FAR44_BANK         ; weapon 3's (msx/solids.asm x_sd_tick leaves it there)

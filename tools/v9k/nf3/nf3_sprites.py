@@ -36,6 +36,9 @@ CAR = ("CAR", "V9_CAR_BASE", 4)
 NEW = (("CLAMP", 4), ("BAR", 5), ("BALL", 1), ("LINK", 1), ("W2", 16), ("FBF2", 9))     # (name, records): at the first numbers free from NEW_AT on
 NEW_AT = 2934
 HIS = ("ROBO", "BODY", "ROBO3", "HELD")
+BULLETS = ("EBD", "EBF", "SPARK")                                  # the gunmen's bullets, muzzle flashes and sparks: their cell starts 7 px, not 8,
+#                                                                    left of and above their place (MAME n5n 3816: a bullet at (1753, 359) covers
+#                                                                    1746-1761); nf3_state.py puts the arcade's cells back by it
 BOOTS_OY = -27                                                     # his pieces from this place on reach the window's line 192 on every floor (his
 #                                                                  boots, at -16): they do not wear BAR_ENT, POWER's bar's entries there
 BAR_ENT = (6, 10, 13, 14, 15)                                      # bank 2's entries that POWER's bar takes from line 192 on (nf3_hud.py)
@@ -118,6 +121,8 @@ def build(fit, car=None, log=print):
     def own(name, i, rec):
         """Round 4's record as round 5 has it."""
         rec = [(np.where(p[0] == NAVY, SKIN, p[0]).astype(np.uint8),) + p[1:] if p[1] == 1 and (p[0] == NAVY).any() else p for p in rec]
+        if name in BULLETS:                                         # (nf8) round 4's records have them a pixel off
+            return [p[:3] + (p[3] + 1, p[4] + 1) + p[5:] for p in rec]
         if name in HIS:
             return [(foot[p[0]].astype(np.uint8),) + p[1:] if p[1] == 2 and p[4] >= BOOTS_OY else p for p in rec]
         if name == "SOL" and i in ON_FLOOR:

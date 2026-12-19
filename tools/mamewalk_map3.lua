@@ -34,6 +34,7 @@
 --   crowd3   as crowd2 till the crane comes; then six shots to the left (the taker is out of their reach by then), 420 ticks crouched
 --            under the ball, the cab destroyed
 --   freed    as crowd3, the taker shot at once, in the fight's first ticks: the hostage freed under the crane
+--   weapon1, weapon2, weapon3   quiet to the boss point; from the crane's first ticks on that weapon (poked) against the cab, to its end
 --   bar3     quiet to the bar on the top floor, then a shot of weapons 1, 2 and 3 (poked) at it
 --   idle     no key
 --   die_street, die_flight, die_top, die_clamps, die_slab, die_crane, die_time
@@ -534,6 +535,9 @@ local WALKS = {
     LEG.aims({"L", "L", "L", "L", "L", "L"}, 24), LEG.stand(420, "D"), LEG.weaken(0x16), LEG.cab(false, 0, 9999, 1650)}) end,
   freed = function() return join(way("punch"), {LEG.to(1390, "punch"), LEG.hop(1610), LEG.to_boss(), LEG.stand(64), LEG.weaken(0x03),
     LEG.free(0x03, 1522, 60), LEG.to(1606), LEG.stand(420, "D"), LEG.weaken(0x16), LEG.cab(false, 0, 9999, 1650)}) end,
+  weapon1 = function() return join(way("punch"), {LEG.to_boss("punch"), LEG.stand(70), LEG.arm(1, 0x80), LEG.fight()}) end,
+  weapon2 = function() return join(way("punch"), {LEG.to_boss("punch"), LEG.stand(70), LEG.arm(2, 0x40), LEG.fight()}) end,
+  weapon3 = function() return join(way("punch"), {LEG.to_boss("punch"), LEG.stand(70), LEG.arm(3, 0x15), LEG.fight()}) end,
   bar3 = function() return join(way("punch"), {LEG.to(1200), LEG.stand(40), LEG.arm(1, 0x20), LEG.aims({"R"}, 24), LEG.arm(2, 0x20), LEG.aims({"R"}, 24),
     LEG.arm(3, 0x15), LEG.aims({"R", "R"}, 40), LEG.to(1290), LEG.stand(20), LEG.finish()}) end,
   die_street = function() return {LEG.to(540, "punch"), LEG.die(), LEG.finish()} end,

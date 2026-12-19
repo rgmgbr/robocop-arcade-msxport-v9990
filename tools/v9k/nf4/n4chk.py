@@ -120,10 +120,13 @@ class Check(j4chk.Check):
                 special.append(("weapon 3", N("W3") + 6 * (c - 48) + min(p.b(a + 7) >> 1, 5), x, y))
             elif kinds[c & 31] < 5:
                 put("weapon 1" if c >= 16 else "weapon 0", e["V9_W1_BASE"] + c - 16 if 16 <= c < 32 else e["V9_SH_BASE"] + kinds[c & 31], x, y)
+        if p.b(L["pk_f"]) >= 0xC0:                              # (nf8) a shot spent in this tick, at its last place
+            c = p.b(L["sk_c"])
+            put("weapon 1 spent" if c >= 16 else "weapon 0 spent", e["V9_W1_BASE"] + c - 16 if c >= 16 else e["V9_SH_BASE"] + kinds[c], p.w(L["pk_x"]), p.w(L["pk_y"]))
         for q in special:
             put(*q)
         tk, gren = p.b(L["cr_tk"]), []
-        for i in range(20):                                     # the enemies' bullets: the bullet or its spark, then its muzzle flash
+        for i in reversed(range(20)):                           # the enemies' bullets: its muzzle flash, then the bullet, or its spark (nf8: the last slot first)
             a = L["eb_tab"] + 16 * i
             t, d, x, y, sp = p.b(a), p.b(a + 1), p.w(a + 3), p.w(a + 6), p.b(a + 12)
             if t != 3 or sp:
@@ -131,7 +134,7 @@ class Check(j4chk.Check):
             if not t:
                 continue
             if 16 <= d < 20 and (not sp or t == 6):
-                gren.append([e["V9_GR_BASE"] + d - 16, x, y + 7, 0])
+                gren.insert(0, [e["V9_GR_BASE"] + d - 16, x, y + 7, 0])    # (m4_gren: the first slot first)
             if t >= 7:
                 continue
             if sp and t != 6:
@@ -142,13 +145,13 @@ class Check(j4chk.Check):
                 continue
             if d >= 16:
                 continue
-            put("bullet", e["V9_EBD_BASE"] + d + (16 if t == 5 else 0), x, y)
             m = p.b(a + 13)
-            if t <= 2 and m < 2:
+            if t <= 2 and m < 2:                                # (nf8: in front of its bullet)
                 vx, vy = j4chk.s16(p.w(a + 8)), j4chk.s16(p.w(a + 10))
                 fx = int.from_bytes(p.m(a + 2, 3), "little") - (m + 1) * vx >> 8
                 fy = int.from_bytes(p.m(a + 5, 3), "little") - (m + 1) * vy >> 8
                 put("flash", e["V9_EBF_BASE"] + d, fx, fy)
+            put("bullet", e["V9_EBD_BASE"] + d + (16 if t == 5 else 0), x, y)
         v = p.b(L["pk_vis"])                                    # his punch's spark
         if v:
             x, y = p.w(L["pk_x"]), p.w(L["pk_y"])
@@ -237,7 +240,7 @@ class Check(j4chk.Check):
             return []
         hurt = p.m(0x3900, 256)[self.hurt9]
         b = p.b(L["r_body"])
-        green = 1 if hurt and (b != 0xFF or hurt >= 5) else 0   # (msx/v9k/v9r5.asm m4r_g: the arcade counts one for each part it draws: legs, torso)
+        green = 1 if hurt else 0                                # (nf8: msx/v9k/v9r5.asm m4r_g takes the count down by the parts it draws)
         x, y, left = p.w(L["rx"]), p.w(L["ry"]), p.b(L["r_left"]) & 1
         if p.b(L["r_state"]) == 3 and b == 0x1C:                # held by the clamps
             w = p.b(L["ST3_W"])
