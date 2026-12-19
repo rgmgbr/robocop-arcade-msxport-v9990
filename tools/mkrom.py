@@ -60,7 +60,8 @@ then takes a Konami SCC ROM for an FM-PAC game (robocop2, 2026-10-22).
 The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs moves for any of it):
 - --later 5,6,7: maps that nobody plays yet. Their grids and spawn lists (M<n>, S<n>) stay out: their rows in the tables name a stub's bank, and
   their banks, the rooms (NAME=~N) and the far banks left out (--far -) are the free banks, printed at the end;
-- --fill NAME=file: a blob in free banks side by side, chosen here (NAME_BANK in rom.inc, NAME's .inc included as another blob's);
+- --fill NAME=file: a blob in free banks side by side, chosen here (NAME_BANK in rom.inc, the text of NAME's .inc as another blob's; its folder
+  is not on the include path: what code includes from there is copied into build/rom under a name of its own);
   --fill NAME=file,FIRST,N: N banks of the file from its bank FIRST on (a head longer than the free banks side by side);
   --fill FARn=!msx/file.asm: the next far bank in one of them. --fill64: the same for what begins with 64 zero bytes: the only kind
   that the bank after blob R4S takes, since the last sound of R4S ends there (msx/sound.asm ps_refill reads them);
@@ -1559,8 +1560,8 @@ def main(argv: list[str]) -> int:
                   + "\n" for g in range(len(GRADES))))
     code = out.with_suffix(".code.bin")
     incs = []                                   # (and the blobs' folders: their data includes)
-    for path in [p for _, p, _ in blob_at + fill_at if p] + [p for _, p in stubs_hi]:     # (K3c: a stub's folder too)
-        if str(path.parent) not in incs:
+    for path in [p for _, p, _ in blob_at] + [p for _, p in stubs_hi]:     # (K3c: a stub's folder too; nf0: a --fill's never:
+        if str(path.parent) not in incs:        # z80asm looks into the last folder first, and round 5's v9k.inc is not round 1's)
             incs += [str(path.parent)]
     r = subprocess.run(["z80asm", "-I", str(inc.parent), "-I", str(Path(asm).parent)] + [a for d in incs for a in ("-I", d)]
                        + ["-o", str(code), "--label=" + str(out.with_suffix(".labels")), str(asm)],
