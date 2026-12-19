@@ -65,7 +65,7 @@ SPR_CUT_RE = re.compile(r"--blob\s+SPR=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),\S*sp
 SPR_POOL_RE = re.compile(r"\s*add\s+a\s*,\s*SPR_BANK\s*", re.I)
 SPR_POOL = "SPR_BANK+"
 STUB_RE = re.compile(r"--blob(?:hi)?\s+(\w+)=\$\(if \$\(filter 1,\$\(V9K_ROM\)\),@\)")
-SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)|--blob(?:hi)?\s+FAR\d+=!(msx/[\w/]+\.asm)")
+SRC_RE = re.compile(r"--(?:far|farx|ram2|ramx|snd)\s+(msx/[\w/]+\.asm)|\bFAR\d+=!(msx/[\w/]+\.asm)")      # (a blob's place, or a name of V9R5BANKS)
 LATER_RE = re.compile(r"^V9LATER\s*\?=\s*([\d,]*)", re.M)      # (nf0) the maps left out, and their boss banks
 LATER_FAR_RE = re.compile(r"\$\(if \$\(call V9OUT,(\d)\),--far -,--far msx/far(\d+)\.asm\)")
 LABEL_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*):")
