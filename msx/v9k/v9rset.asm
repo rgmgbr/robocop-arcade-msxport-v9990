@@ -103,7 +103,8 @@ v9_mapset:
         ld c,a                  ; C = the map
         call mp_row             ; (jy2) HL -> its row (mp_banks, mp_bank4)
         jr mpr0
-        ds 9, 0                 ; (its old room: what follows keeps its place)
+mp_bank3: db V9H4_BANK, 0       ; (nf2, in its old room of 9 bytes: what follows keeps its place) map 3's banks, as mp_bank4: its head (map 4's
+        db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK, V9C6_BANK, V9C7_BANK  ; until its own pictures are in)
 mpr0:   push hl                 ; its banks
         ld a,(v9_stmap)
         ld b,a                  ; B = the store's map
@@ -302,16 +303,20 @@ mpp4:   ld (de),a
         ret
 mp_d0:                          ; (m2k2) mp_desc's room before (70 bytes: 35 sites; now page 0's MPD_TAB, msx/v9k/v9ovf.asm):
                                 ; what follows keeps 170de76a's places. (jy2) map 4, the third set:
-mps4:                           ; (mp_set) A = a map: itself when it has a set (2, 4), else 1
+mps4:                           ; (mp_set) A = a map: itself when it has a set (2, 3, 4), else 1
         if V9K_MAP2
+        cp 5
+        jr nc,mps1a
         cp 2
-        ret z
-        cp 4
-        ret z
+        ret nc
         endif
-        jr mps1a
+mps1a:  ld a,1
+        ret
 mp_row: ld hl,mp_bank4          ; A = a set's map (mp_set's): HL -> its 9 banks
         cp 4
+        ret z
+        ld hl,mp_bank3
+        cp 3
         ret z
         dec a
         ld l,a
@@ -325,15 +330,15 @@ mp_row: ld hl,mp_bank4          ; A = a set's map (mp_set's): HL -> its 9 banks
         ld de,mp_banks
         add hl,de
         ret
-mps1a:  ld a,1
-        ret
 mp_stm: ld (v9_stmap),a
         ld (v9_map),a
-        cp 4
-        ret nz
-        ld a,FAR35_BANK         ; map 4's own sites in page 0 (msx/v9k/v9map4.asm r4_set; the next set's mp_patch writes
-        ld hl,r4_set35          ; them all again)
-        jp fx_far
+        cp 3
+        ret c
+        ld hl,r4_set35          ; map 4's own sites in page 0 (msx/v9k/v9map4.asm r4_set; the next set's mp_patch writes them all again);
+        ld a,FAR41_BANK         ; (nf2) map 3's, the same entry of msx/v9k/v9map5.asm
+        jr z,mpst1
+        ld a,FAR35_BANK
+mpst1:  jp fx_far
         if V9K_MAP2             ; (jy4) map 4: its head; no plain patterns (FAR35's loader sends them: the second bank is
 mp_bank4: db V9H4_BANK, 0       ; never read); maps 1's and 2's cell blobs (its own cells lie in the mapper's segments)
         db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK

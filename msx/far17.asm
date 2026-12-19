@@ -121,6 +121,9 @@ sbl0:
         ld (hl),0
         inc hl
         djnz sbl0
+        if V9K                  ; (nf2) the V9990 edition draws them from their blocks: no picture into the V9958, no cell held
+        ret
+        endif
         call sb_dnone
         ld hl,sb_pic0           ; (sb_pic1 follows: 2 x 14 rows of 25 bytes, 128 bytes apart in VRAM)
         ld de,SB_PY*128-SB_PY*128/16384*16384
@@ -439,6 +442,11 @@ sbt3:
         ld bc,SL_LEN
         ldir
 sbt_w:                          ; each slab's wanted picture: live, not dying, not hidden
+        if V9K                  ; (nf2) none in the V9990 edition: no job of the V9958's (SB_JOB would never end there, its feed off)
+        pop iy
+        pop ix
+        ret
+        endif
         xor a
 sbw1:
         push af

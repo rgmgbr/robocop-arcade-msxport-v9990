@@ -99,11 +99,12 @@ proc rg_press {keys} {
             2 { set r0 [expr {$r0 | 0x04}] }
             3 { set r0 [expr {$r0 | 0x08}] }
             4 { set r0 [expr {$r0 | 0x10}] }
+            5 { set r0 [expr {$r0 | 0x20}] }
         }
     }
     keymatrixup 8 0xFF
     keymatrixup 4 0x04
-    keymatrixup 0 0x1E
+    keymatrixup 0 0x3E
     if {$r8} { keymatrixdown 8 $r8 }
     if {$r4} { keymatrixdown 4 $r4 }
     if {$r0} { keymatrixdown 0 $r0 }

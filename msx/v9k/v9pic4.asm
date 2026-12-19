@@ -94,6 +94,7 @@ r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list
         ld b,a
         ld c,0
         ld ix,PAL_RAM+SDR_OBJ
+        if V9R5 == 0            ; (nf2: T4_SO and T4_16 are in page 1 on map 4 alone)
         ld a,(m3_tkf)           ; (jy10) from the first solids' tick on, those off the window across cost no call (S16_SOL zeroes its
         or a                    ; states until then, at every solid): the walk in RAM
         jr z,q4s1
@@ -101,6 +102,7 @@ r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list
         ld hl,q4_sol
         call T4_SO
         jr q4df
+        endif
 q4s1:   push bc
         ld a,(nsat)             ; its first entry
         push af
@@ -151,7 +153,11 @@ q4_sol:                        ; (T4_SO) IX -> a solid, C its index
 q4so2:  ld hl,nsat
         cp (hl)
         ret z                   ; (nothing drawn: S16_SOL leaves its state as it was)
+        if V9R5
+        jr q4_16
+        else
         jp T4_16
+        endif
 
 q4_one:                        ; IX -> a crate, a drum or a pickup, C its index: its marker, then itself
         ld a,(ix+SO_KIND)
@@ -504,7 +510,12 @@ q4g01:  ld de,GT0
         ldir
         pop de
         ret
-        include "T4_r4_gt0.inc" ; 256 B each: M4_GMAP0 and M4_TMAP for a byte's two pens
+        if V9R5                 ; 256 B each: M4_GMAP0 and M4_TMAP for a byte's two pens
+        include "T5_r4_gt0.inc"
+        include "T5_r4_gtt.inc"
+        else
+        include "T4_r4_gt0.inc"
         include "T4_r4_gtt.inc"
+        endif
 
 ; --- the HUD

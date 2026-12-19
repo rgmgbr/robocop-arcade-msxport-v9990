@@ -31,8 +31,11 @@ gi_d42:
         ld b,2
         jr z,gi_d43
         bit 4,a                 ; (jy2) the 4 key: round 4 (the junk yard), its text first, as the 2 key's round 2
-        jr nz,gi_d4
         ld b,4
+        jr z,gi_d43
+        bit 5,a                 ; (nf2) the 5 key: round 5 (the narcotics factory, map 3), its text first
+        jr nz,gi_d4
+        ld b,5
 gi_d43:
         ld a,LIVES
         ld (st_carry+4),a

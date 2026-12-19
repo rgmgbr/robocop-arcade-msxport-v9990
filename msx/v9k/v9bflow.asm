@@ -125,13 +125,18 @@ fb_d4:                          ; (st_carry's lives and round set by the caller,
         jp fb_rs
 
 fb_end: ld hl,r4_in35           ; (jy2) the round's end (page 0 on the BIOS, the round's interrupt routine on): round 4, its text
-f35:    ld a,FAR35_BANK         ; first (msx/v9k/v9map4.asm, never back). HL = an entry of FAR35's
-        jp fx_far
+        jr f35a                 ; first (msx/v9k/v9map4.asm, never back)
+f35:    ld a,(st_map)           ; HL = an entry of FAR35's; (nf2) on map 3 the same entry of FAR41's (msx/v9k/v9map5.asm)
+        cp 3
+        ld a,FAR41_BANK
+        jr z,f35b
+f35a:   ld a,FAR35_BANK
+f35b:   jp fx_far
 
 m4_rnd:                         ; (m2_rnd: a round's start on the maps with map 2's shutters, interrupts off, page 0 on its
-        ld a,(st_map)           ; RAM) map 4's: FAR35's r4_rnd, then Z; else ED_PH's test
-        cp 4
-        jr nz,m4e1
+        ld a,(st_map)           ; RAM) map 4's, (nf2) map 3's: FAR35's, FAR41's r4_rnd, then Z; else ED_PH's test
+        cp 3
+        jr c,m4e1
         push bc
         push de
         push hl
@@ -142,11 +147,11 @@ m4_rnd:                         ; (m2_rnd: a round's start on the maps with map 
         pop bc
         xor a
         ret
-m4_edph:                        ; A = ED_PH, 0 on map 4 (its boss's phases are none of the van's)
+m4_edph:                        ; A = ED_PH, 0 on maps 3 and 4 (their bosses' phases are none of the van's)
         ld a,(st_map)
-        cp 4
+        cp 3
         ld a,0
-        ret z
+        ret nc
 m4e1:   ld a,(ED_PH)
         or a
         ret

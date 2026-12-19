@@ -775,7 +775,11 @@ h4_wps: ld a,(HUDP)             ; A = the slot
         add a,V9_HUD_SLOT0+1
         ret
 
+        if V9R5
+        include "T5_low.inc"    ; (nf2: round 5's stretches)
+        else
         include "jy3low.inc"    ; each stretch's LOW run, cell banks and nibble tables (64-aligned)
+        endif
 h4_t0:  db 0, 0, 0, 3, 4, 5, 6, 1, 2, 9, 10, 11, 3, 13, 14, 15     ; the top group's part 0: a glyph's pen -> bank 2's (map 2's M5_T0)
         include "jy3hud.inc"    ; weapon 3's icon, its colour
         include "m2i3w.inc"     ; weapon 2's icon (map 2's)

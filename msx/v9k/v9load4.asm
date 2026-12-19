@@ -1,4 +1,5 @@
-; msx/v9k/v9load4.asm (jy4, 2026-12-18; included by msx/v9k/v9map4.asm, FAR35): map 4's loader. Its set's own data into
+; msx/v9k/v9load4.asm (jy4, 2026-12-18; included by msx/v9k/v9map4.asm, FAR35, and by msx/v9k/v9map5.asm, FAR41, with V9R5 1: round
+; 5's streams): map 4's loader. Its set's own data into
 ; RAM (the sprites' own cells and both layers' patterns, ZX0 streams, into the mapper's free segments: msx/v9k/v9ram4.inc)
 ; and the sprites' cells into their places in the V9990's two halves behind the texts (the store: 2,922 cells, 16 a row).
 ; About a second and a half of work, done in the frames of the text between the rounds (msx/rtext.asm, FAR34's fl_step): it is
@@ -134,9 +135,12 @@ lds8:   otir
         sbc hl,de
         add hl,de
         jp c,lds1
+        if V9R5
+        else
         ld hl,ld_zt+4*LD_ZN     ; --- the arena's streams (its patterns wait in their segments: step jy7)
         ld b,LD_ZA
         call ldm1
+        endif
         ld a,1                  ; the end: every later turn comes back at once
         ld (ld_done),a
 ldm9:   call ldm9a
@@ -367,6 +371,9 @@ ldc_sx: ld bc,0
         jr nz,ldc9
         ret
 
+        if V9R5
+        include "T5_ld_zt.inc"  ; (nf2) round 5's: ld_zt, LD_ZN, LD_ZA 0, ld_segs (tools/v9k/nf2/mkv9p5.py)
+        else
 ld_zt:  db R4_CSEG0, V4_CEL0_B  ; the streams: segment, bank, address
         dw V4_CEL0_A
         db R4_CSEG1, V4_CEL1_B
@@ -392,6 +399,7 @@ LD_ZN:  equ 8
         dw V4_ARB0_A
 LD_ZA:  equ 3
 ld_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
+        endif
 ld_done: db 0
 ld_ei:  db 0                    ; EI's code when the thread runs with the interrupts on, else NOP's
 ld_sp0: dw 0

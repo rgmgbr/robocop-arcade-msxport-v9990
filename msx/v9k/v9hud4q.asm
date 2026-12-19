@@ -43,7 +43,7 @@ h4q2:   ld a,(h4q_t)            ; a sprite has come or gone: the table built aga
         or a
         ld hl,r4_tab35
         ld a,FAR35_BANK
-        call nz,fx_far
+        call nz,M4_F35          ; (nf2: page 0's way there, FAR41's on map 3)
         ld a,(m4_hok)
         or a
         call z,h4q_p
