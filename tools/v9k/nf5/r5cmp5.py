@@ -5,7 +5,7 @@ tick by tick: his place and state, the camera, every enemy's type, place, frame 
 Usage: r5cmp5.py LOG RUN [--from A] [--to B] [--show N] [--ep] [--loss] [--types 1,2,..] [--expl] [--score] [--sounds]
 (none)   by type: the object-ticks in MAME, how many the port has at the same place, frame and energy, the differences
 --ep     by enemy: the runs of ticks in which it is missing, extra, or its place, frame, energy or facing differs
---loss   his energy's losses by tick in both
+--loss   the hits on him by tick (MAME's: his flash's count $FFB25C set to 8, raw.txt; nf1's pilots refill his energy, so its trace does not show them)
 --expl   the explosions: the tick and the place of each in both
 --score  the points' gains by tick, their number and their sum in both
 --sounds the sound commands (MAME's sound.txt, the port's "S" lines), each with how many are within two ticks in both
@@ -78,6 +78,28 @@ def episodes(lg, tr, ks, show, types):
         print(f"  {a}-{b} ({b - a + 1}) ${t:02X} {s} {w}: {mt} | {pt}")
 
 
+def losses(lg, run, a, b, show):
+    M = set()
+    for ln in (Path(os.environ["JY_RUNS"]) / run / "raw.txt").read_text().splitlines():
+        f = ln.split("|")
+        if len(f) > 1 and a <= int(f[0].split()[1]) <= b:
+            r = bytes.fromhex(f[1].replace("R", "").strip())                     # ($FFB234 on)
+            if len(r) > 0x28 and r[0x28] == 8:
+                M.add(int(f[0].split()[1]))
+    P = {n for n in lg.I if a <= n <= b}
+    left, lost, near = sorted(P - M), [], 0
+    for n in sorted(M - P):
+        k = min((x for x in left if abs(x - n) <= 2), key=lambda x: abs(x - n), default=None)
+        if k is None:
+            lost.append(n)
+        else:
+            left.remove(k)
+            near += 1
+    print(f"  hits on him: MAME {len(M)} ticks, the port {len(P)}; on the same tick {len(M & P)}, within two ticks {near} more")
+    if lost or left:
+        print(f"   MAME only {lost[:show]}; port only {left[:show]}")
+
+
 def score(lg, run, a, b, show):
     """the points' gains: MAME's after tick n, the port's "Y" lines at the offset that most of them agree on"""
     def gains(v):
@@ -136,16 +158,7 @@ def main():
     cam = [n for n in ks if (lg.T[n]["cx"] + 256, lg.T[n]["cy"]) != (tr[n]["cx"], tr[n]["cy"])]
     print(f"{z.run}: ticks {ks[0]}-{ks[-1]}; his place or state differs at {len(him)}, first {him[:8]}; the camera at {len(cam)}, first {cam[:8]}")
     if z.loss:
-        M, best = {}, 0
-        for n in sorted(tr):
-            best = max(best, tr[n]["en"]) if tr[n]["en"] > best or n < 3 else best
-            if tr[n]["en"] < best and n in ks:
-                M[n] = best - tr[n]["en"]
-        P = {n: e for n, e in lg.I.items() if n in ks}
-        print(f"  his losses: MAME {len(M)} ticks, {sum(M.values())} points; the port {len(P)}, {sum(P.values())}")
-        for n in sorted(set(M) | set(P))[:z.show]:
-            print(f"  {n}: MAME {M.get(n, 0)}, the port {P.get(n, 0)}{'' if M.get(n, 0) == P.get(n, 0) else '  <--'}")
-        return None
+        return losses(lg, z.run, ks[0], ks[-1], z.show)
     if z.score or z.sounds:
         return (score if z.score else sounds)(lg, z.run, max(1, ks[0]), min(z.b, ks[-1] - 1), z.show)
     if z.expl:
