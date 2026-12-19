@@ -11403,3 +11403,41 @@ the rules, nf6 the crane) their banks, their memory and their hooks. The reports
 - The MSX2 edition reads none of the changes: in the sources of msx/ that both share they stand under `V9K` or `J5B`, or in D4's start. Its build from this tree has not assembled since step m2h3 (NF0), so this is read, not run.
 
 **Left to the next steps:** the slabs, the clamps, him held, the bar, weapon 2's and 3's shots, the sniper's fire (nf4); the arcade's crowd, its explosions, its gate, the rules' page (nf5); the cab, the ball, the chain, the operator (nf6).
+
+## NF3 (2026-12-19): round 5's pictures: the walls, the six flights, the colours, every object's cells and records, the crane; a model and a proof of them; no test ROM
+
+Round 5 of the player, the narcotics factory, is the code's map 3. `make -f Makefile -f tools/v9k/map3pic.mk v9game3` turns the arcade's data into build/v9k/game3 (65,006 bytes packed), in round 4's forms; nf2's build puts it into the ROM. The reports, outside the repository: build/archive/nf3/
+(format.md: every file as what differs from round 4's; pictures.md; lines.txt; report.md; fourteen previews).
+
+**What it is now:**
+- **The layers** (tools/v9k/nf3/nf3_layers.py): B is the arcade's tile layer with the crane's rail drawn in (569 patterns, 236 tiles of 16 x 16), A the six flights (121 patterns, 51 tiles) and, on the roof, the crane's cab: its names in its own colours, and a second set in the hit flash's greens, shown through palette bank 2.
+  A column holds 64 names, the world's y modulo 512, in the name table's own order: whole columns as the camera moves, never a row.
+- **Bank 0 has three scenes** (nf3_bank0.py, nf3_tune.py), whose key is the camera's x and its height: the floors, the top floor with its sky, the roof. One scene for all of it lost 4.9 to 10 dE by stretch, three lose 2.4 to 4.7. Each scene has two more colours of its own in entries 14 and 15, which the HUD's top group
+  takes on lines 0 to 33 (six bytes to SWRAM + 200 at the change). The fit is a stored result (START): every build gives the same bytes.
+- **Banks 1 to 3 are round 4's,** so 298 of its cells serve as they are, from the streams it already has in the ROM; 145 cells are round 5's own, in two pages. One entry differs: bank 1's 8 is RoboCop's navy, because bank 1 shows him under the HUD's top group, where he stands in 24 % of all ticks here.
+- **The records** (nf3_sprites.py): 1,011, and every ENTAB number that round 5 shares with round 4 has round 4's value, so that one code can draw both. New are the clamps, the bar by length, the ball, a link of its chain, weapon 2's shot, the second picture of the flash at the sniper's rifle, and the hostage's pictures.
+- **The HUD's bottom group** (nf3_hud.py): on every floor the ground is the window's line 204, so POWER stands on the lines of everybody's feet (196-203). Its bar takes five entries of bank 2 that no record of round 5 wears from line 192 down (his boots and what lies on the floors have cells without them), and blue or red
+  is the LOW run's matter, not the blocks'.
+- **The model** (v9pic5.py) draws the 256 x 212 window from the files as the engine reads them, line by line as the bands write the palette; nf3_state.py makes its state of any moment of NF1's captures; nf3_proof.py compares the two pictures, nf3_pair.py puts them side by side, nf3_lines.py counts the sprites of each line, nf3_eye.py looks for what a good mean hides: a hue turned, a colour gone grey, a scene's change that shows.
+
+**Verified (V):**
+- **V [NF3] the pictures:** every snapshot of NF1's 27 walks, 3,456 moments, 187.6 million pixels: 3,453 equal, no hole, nothing out of place. On every tick of the walks, 69,410: 69,337 equal. The other 73: 51 of one jump of the chainsaw man behind the rail's legs (the rail is in the walls, so he passes in front), 14 of a thug
+  at the window's edge where a flight stands 3 to 4 ticks before the arcade makes it, 7 single ticks of a bullet one step off in the capture's list, one odd tick at a new life.
+- **V [NF3] a scene's change is not seen:** at all 27 changes of the walks (15 to the top floor, 12 to the roof), drawn in both scenes' colours just before and just after, 0 pixels differ (nf3_eye.py cuts); with a wrong scene the same check tells 17,000 at the first cut and 45,000 at the second.
+- **V [NF3] the loss** (mean CIELAB distance, the hue weighted): walls 2.6 to 2.9 by place, the flights and the cab 3.9 to 5.0, RoboCop 2.9 to 4.2, thugs 2.7 to 4.3, the chainsaw man 5.6 to 6.1, the thrower 6.3 to 6.5, the taker 5.3, the hostage 6.6 to 7.1, the clamps 5.0, the bar 5.4 to 5.7, the ball 6.2. No object has a colour whose hue is
+  turned over 40 degrees, whose lightness is moved by 18 or which has gone grey, but RoboCop's blue-grey pen (0.8 % of his pixels: under the HUD and at his boots), the cab's brightest orange (1.1 % of it) and one grey-green pen of the solids (0.3 %).
+- **V [NF3] the sprites with no gate,** on every tick: 10.0 % of the ticks have a line over 16 (6.1 % without POWER's five sprites), 35 at most; the whole picture never passes 109 of 125. The worst stretch is the left side's floors (13.6 %), the worst lines are the clamps' while two floors are full.
+- **V [NF3] what stands under the HUD:** in the bands' colours 179 pixels of 187.6 million, all on the roof's last lines (bullets, the chainsaw man, an explosion); on the floors none.
+- **V [NF3]** tests/test_nf3.py: 12 tests; 19 faults put into the data on purpose were all noticed. TIME's pen stands where JYTIME's code turns it red (V9_TCOL). make, a run by hand and a run from heads that already hold the MT give the same bytes. The suite: 0 failed.
+
+**Where the plan (docs/V9990_ROUND5_PLAN.md, section 3) was wrong (V, the captures' sprite lists):** only the flights are in the arcade's palette 14; the slab is in 11, the clamps and the bar in 12, the ball and its chain in 2, the rail in 1, the cab in 1 and 11. The sky comes into view at the arcade's camera y 363, on flight 6. The hostage's +$13 is
+12 on this round, 8 on round 4: other pictures. What the arcade draws before its list 4 is behind the flights, always; a slab and an explosion by their slot against the flight's; on the roof nobody is behind the cab.
+
+**Inferred (I):**
+- The loss's figures are a formula's; that the pairs look right is this step's own eye, on the fourteen previews and on crops at four to twelve times the size. The user has not seen them yet.
+- The palette's writes by line are round 4's practice. No real V9990 has shown round 5.
+
+**Known differences, for the notes of the test ROM:** the chainsaw man in front of the rail's legs; flights 3 and 5 show their edge 3 to 4 ticks early; drums, tanks and the roof's slab with fewer shades; RoboCop's blue-greys plain grey under the HUD's top group; the light on the sniper's and the chainsaw man's skin a little more orange; the bullets' dot
+a lighter red, as on rounds 1, 2 and 4.
+
+**Left to the next steps:** to draw it all (nf4 the floors' objects, nf6 the crane), the crowd's gate with lines.txt (nf5), the user's look at the previews.
