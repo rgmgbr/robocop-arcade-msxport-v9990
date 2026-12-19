@@ -44,7 +44,9 @@ ON_FLOOR = (0, 1, 2, 5)                                            # the solids 
 CLAMP_BANK, BAR_BANK = 1, 1                                        # not bank 2: the HUD's top group has its colours on the lines where they
 #                                                                  show from the floor below; bank 1's greys are nearer than bank 3's
 BALL_PAL, LINK_CELL = 2, 0x424                                    # the ball's and its chain's palette; the chain's cell
-ROW_CLAMP, ROW_BAR, ROW_BALL, ROW_LINK = 20, 21, 22, 23            # their rows in the pen maps, after round 4's twenty
+ROW_CLAMP, ROW_BAR, ROW_BALL, ROW_LINK, ROW_LENS = 20, 21, 22, 23, 24                      # their rows in the pen maps, after round 4's twenty
+LENS, LENS_BANK = (5, 6, 7, 8), 3                                  # the clamps' blue lens (pens of palette 12): its cells are whole in bank 3, the only
+#                                                                    one with blues, whose greys are nearly bank 1's; so it costs no piece more
 
 
 def pens_of(cols, bank, use=None):
@@ -123,8 +125,8 @@ def build(fit, car=None, log=print):
         ety[t] = (at, nf, fl)
     # --- round 5's own pictures, cut anew (v9recut.py) into the fewest pieces
     z4 = np.load(C.G4 / "fit4.npz")                                # round 4's pen maps: 0-15 the arcade's palettes, 16-19 its own rows; then
-    rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64)] * 4                                        # this file's
-    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [0] * 4])
+    rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64)] * 5                                        # this file's
+    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [0] * 5])
 
     def row(n, p, bank, colours):
         rows[n] = np.zeros(16, np.int64)
@@ -133,11 +135,13 @@ def build(fit, car=None, log=print):
         return n
     clamp, bar, ball = row(ROW_CLAMP, 12, CLAMP_BANK, banks[CLAMP_BANK]), row(ROW_BAR, 12, BAR_BANK, banks[BAR_BANK]), ROW_BALL
     rows[ball], rows[ROW_LINK] = (np.array(fit["pens"][(k, BALL_PAL)]) for k in ("ball", "link"))
+    row(ROW_LENS, 12, LENS_BANK, banks[LENS_BANK])
     raw, where = [], []
 
     def later(cs, put, as_row=None):
         """cs: cells in the arcade's order (back first)."""
-        raw.append([(c[0] % len(cells), S4.pal_row(c[0] % len(cells), c[1]) if as_row is None else as_row, c[2], c[3], c[4], c[5], c[6], 0) for c in cs if (cells[c[0] % len(cells)] != 0).any()][::-1])
+        row_of = lambda c: S4.pal_row(c[0] % len(cells), c[1]) if as_row is None else clamp_row(c[0]) if as_row == clamp else as_row          # noqa: E731
+        raw.append([(c[0] % len(cells), row_of(c), c[2], c[3], c[4], c[5], c[6], 0) for c in cs if (cells[c[0] % len(cells)] != 0).any()][::-1])
         where.append(put)
 
     def piece_img(code, r, fx, fy):
@@ -202,13 +206,21 @@ def add_car(bk, car):
     bk.ent[at:at + CAR[2]] = bk.named["CAR"]
 
 
+def clamp_row(code):
+    """The row of one of the clamps' cells: the lens's are bank 3's."""
+    q = J.cells()
+    return ROW_LENS if np.isin(q[code % len(q)], LENS).any() else ROW_CLAMP
+
+
 def pal_row(code, pal, typ=None):
     """The pen maps' row of an arcade cell in an arcade palette, round 4's but for this round's own objects."""
     if pal == 15:
         return 15
+    if typ == 0x13:
+        return clamp_row(code)
     if typ == 0x14 and code == LINK_CELL:
         return ROW_LINK
-    return {0x13: ROW_CLAMP, 0x11: ROW_BAR, 0x14: ROW_BALL}.get(typ) or S4.pal_row(code, pal)
+    return {0x11: ROW_BAR, 0x14: ROW_BALL}.get(typ) or S4.pal_row(code, pal)
 
 
 if __name__ == "__main__":
