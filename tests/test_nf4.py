@@ -157,8 +157,8 @@ class Case(unittest.TestCase):
 class Pieces(Case):
     def test_where_they_lie(self):
         g = self.g
-        rooms = [("M5_R4", g["M5_R4"], g["M5_R4E"]), ("M5_R4B", g["M5_R4B"], g["M5_R4BE"])]
-        hooks = {g[k]: 3 for k in ("H4_TXT", "H4_L4", "H4_SH", "H4_EB", "H4_ROB", "X31_pr_1")} | {g["X31_osh1"] + 1: 7}
+        rooms = [("M5_R4", g["M5_R4"], g["M5_R4E"]), ("M5_R4B", g["M5_R4B"], g["M5_R4BE"]), ("M5_RK", g["M5_RK"], g["M5_RKE"])]     # (the last: step nf9's)
+        hooks = {g[k]: 3 for k in ("H4_TXT", "H4_L4", "H4_SH", "H4_EB", "H4_ROB", "X31_pr_1", "H4_END")} | {g["X31_osh1"] + 1: 7}
 
         def wrong(pieces):
             return [(hex(p), len(d)) for p, d in pieces if not any(a <= p and p + len(d) <= b for _, a, b in rooms) and hooks.get(p) != len(d)]
