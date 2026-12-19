@@ -7,7 +7,7 @@
 - a shot of his spent in the tick of the picture is drawn at its last place, every weapon's with a star (msx/v9k/v9mach5.asm m5_sh);
 - his shot's star at the shot's place and not a step on (msx/v9k/v9gate5.asm j5i_pk);
 - his green: what his parts take from the arcade's count of 8 (msx/v9k/v9r5.asm m4r_g);
-- tools/v9k/nf8/e8arc.py's boxes round what differs."""
+- tools/v9k/nf8/e8arc.py's boxes round what differs; tools/v9k/nf8/e8last.py's judgement of the three runs."""
 import importlib.util
 import random
 import re
@@ -189,6 +189,27 @@ class Boxes(unittest.TestCase):
         d[100, 200] = True
         self.assertEqual(E.blobs(d), [(50, 30, 10, 40, 23), (1, 200, 100, 201, 101)])
         self.assertEqual(E.blobs(d & False), [])
+
+
+
+class Last(unittest.TestCase):
+    """tools/v9k/nf8/e8last.py: what it takes for right, and what it must not"""
+
+    def test_the_judge(self):
+        j = load("nf8_e8last", ROOT / "tools/v9k/nf8/e8last.py").judge
+        arc = "RUN beside n5q (the crane at 2488): {} ticks compared, {} the same in every pixel"
+        row = "{} {{'frames': {}, 'torn': 0}} | frames that are no picture of the play: []\n   the last picture 1-1 (1) | faults: {} {}\n"
+        win = "{}: 171 frames, 19 before; closing 62, black 17, opening 64, after 9; he in the opening: body FFh; {}\n"
+        right = {"n5q": arc.format(1437, 1437), "sounds": "ticks 1-3926: the arcade sends 715, the port asks 760; 0 asked with the ring full",
+                 "n5n": "".join(row.format(n, k, "[]", 0) for n, k in (("switch", 170), ("death", 262), ("clear", 830))),
+                 "e_crowd": "".join(win.format(n, "every frame right") for n in ("crowd1", "crowd2", "crowdh"))}
+        for k, v in right.items():
+            self.assertTrue(j(k, v)[0], k)
+            self.assertFalse(j(k, "")[0], k)                                # (a run that is not there)
+        for k, v in (("n5q", arc.format(1437, 1436)), ("n5q", arc.format(900, 900)), ("sounds", right["sounds"].replace("; 0 asked", "; 10 asked")),
+                     ("n5n", right["n5n"].replace("[] 0\n", "[('torn', 12)] 1\n", 1)), ("n5n", right["n5n"].replace("830", "400")),
+                     ("e_crowd", right["e_crowd"].replace("every frame right", "he in black\n  WRONG 3: []", 1))):
+            self.assertFalse(j(k, v)[0], (k, v))
 
 
 del Case                                                                    # (it holds no test of its own)
