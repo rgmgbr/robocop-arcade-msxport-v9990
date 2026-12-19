@@ -103,9 +103,12 @@ class Shot:
 def shots_off(s, d):
     """His shots that gave way on a line past 16 (m7_shy): their places in the list of objects. Hidden entries among his shots' ones, no
     entry where the shot's piece would be; as many of these as of those, or none is taken for hidden (the pixels then tell)."""
-    n = set(range(985, 990)) | set(range(1050, 1066)) | set(range(d.o["M4_W3"], d.o["M4_W3"] + 96))
+    if "xs" not in s.st or not hasattr(s, "v"):                 # (no dump read: tools/v9k/jy7/j7side.py)
+        return set()
+    w3 = d.o.get("M4_W3", 0)
+    n = set(range(985, 990)) | set(range(1050, 1066)) | set(range(w3, w3 + 96))
     mine = [i for i, e in enumerate(s.obj) if len(e) == 4 and e[0].isdigit() and int(e[0]) in n]
-    if not mine or "xs" not in s.st or not hasattr(s, "v"):      # (no dump read: tools/v9k/jy7/j7side.py)
+    if not mine:
         return set()
     t = s.table()[s.st["hud"][0] + sum(s.st["xs"][3::4]):]
     gone = []
@@ -158,12 +161,13 @@ def state(s, d):
         owners.append(w)
     lst = []
     xs = s.st.get("xs")                                         # the explosions listed and then found without room (m7_xpl), front one first
-    q = s.st["ex"]
-    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] == 2 and xs[4 * k + 3]] if xs else []
+    q = s.st.get("ex")
+    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] == 2 and xs[4 * k + 3]] if xs and q else []
     shy = shots_off(s, d)
     for i, e in enumerate(s.obj):
         if e[0] in ("R1", "TIP", "L3", "L2", "END"):
-            lst.append(e[0])
+            if e[0] not in lst:                                 # (a flash taken back lays the crew and the tip again: m7_unf)
+                lst.append(e[0])
             continue
         if i in shy:
             continue

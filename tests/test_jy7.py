@@ -126,7 +126,7 @@ class Data(unittest.TestCase):
             return out
         code = re.sub(r";.*", "", BOSS[BOSS.index("m7_flr:"):BOSS.index("m7fr5:")])
         code = re.sub(r"\s+", " ", code)
-        for want in ("ld hl,15*256+15", "ld c,17", "sub (M7_CY+95) & 0FFh", "ld bc,80*256+16", "ld bc,4*256 ld c,h", "ld b,12 ld c,l", "ld a,80+16", "ld b,20"):
+        for want in ("ld hl,(15+M7_FTR)*257", "ld c,17+M7_FTR", "sub (M7_CY+95) & 0FFh", "ld bc,80*256+16", "ld bc,4*256 ld c,h", "ld b,12 ld c,l", "ld a,80+16", "ld b,20"):
             self.assertIn(want, code)
         for face in (0, 1):
             for one in (0, 1, 2, 3):                            # which claws stand in one column (bits), both on

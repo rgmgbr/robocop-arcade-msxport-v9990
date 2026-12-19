@@ -112,6 +112,11 @@ M7_CB:     equ 0C8E8h           ; a command's 21 bytes: m7_clb's, the box's (m7_
         if (M7_XS+4*EX4_N > 0CBD0h) | (M7_CB+21 > 0C900h)
         error "msx/v9k/v9boss4.asm: past the free RAM"
         endif
+M7_UM:     equ M4_LE+55h        ; a flash's marks (m7_unf), this picture's: past the dying vehicle's pieces (M7_LS)
+m7_uk:     equ M7_UM            ; the copy of layer A on the screen
+m7_ur:     equ M7_UM+1          ; layer A's vehicle: its crew's first entry
+m7_ua:     equ M7_UM+2          ; its arm's first one, their end
+m7_uc:     equ M7_UM+4          ; its claws'
 M7_CSN:    equ 255              ; m7_cs: the dying vehicle stands in layer B's fourth quarter
 M7_CPN:    equ 1408             ; its patterns: layer B's free ones from this one on (line 352), 32 a row
 m7_lnk: dw H4_L3, m7_lk3, H4_L1, m7_lk1, H4_RND, m7_lkr
@@ -338,7 +343,11 @@ m7d_v:  ld a,(ix+GON)           ; IX = a group, DE = its rest: A = 0 not there, 
         ret
 
 ; --- a hit's flash (GFL, two ticks): m7_fd a vehicle: 0 none, 1 shown, 2 no room for it. Layer A's one gives its arm and its claws to the
-; sprites while it is green, the still one all of itself: only where the last picture's lines have the room, judged once a flash
+; sprites while it is green: unless the last picture's lines are M7_FTR columns or more past the room it is drawn, and when the list is
+; whole taken back if its own lines have none (m7_unf: 2, or 3 if the screen shows it already: not a second time); the still one all of
+; itself: only where the last picture's lines have the room, judged once a flash
+M7_FTR:    equ 3
+M7_FTL:    equ 5                ; the lines past 16 borne in a flash: the sum of the columns past it
 m7_fld: ld ix,G0
         ld hl,m7_fd
         ld a,(m7_md0)
@@ -363,10 +372,14 @@ m7fl1:  ld c,a
         cp 6                    ; shutters' black is its bank's)
         ld a,2
         jr z,m7fl9
-m7fl2:  ld a,(hl)
-        or a
+m7fl2:  ld a,(hl)               ; (shown, or taken back after it was: so it stays; refused: the still one's stays so, layer A's asks again)
+        srl a
+        ret c
+        jr z,m7fl3
+        dec c
         ret nz
-        push hl
+        inc c
+m7fl3:  push hl
         call m7_flr
         pop hl
         ld a,1
@@ -393,8 +406,8 @@ m7_flr: dec c                   ; CY: no room (C = its mode, 1 or 2)
         ld a,(m7_as)            ; layer A's: its arm and its claws were sprites in the last picture already
         dec a
         ret z                   ; (CY clear)
-        ld hl,15*256+15         ; the room its arm's two columns and the claws leave: H on its last 16 lines' first four, L on the other
-        ld c,17                 ; 12, C on the 20 under it
+        ld hl,(15+M7_FTR)*257   ; the room its arm's two columns and the claws leave: H on its last 16 lines' first four, L on the other
+        ld c,17+M7_FTR          ; 12, C on the 20 under it
         inc a                   ; (the claws alone were)
         jr nz,m7fr4
         push ix
@@ -481,7 +494,9 @@ m7_vc1: db 15,14,16,14,14,15,16,15,14,0
         endif
 
 ; --- layer A: the picture of the vehicle m7_mv in the copy not shown, if neither copy holds it; its scroll
-m7_lya: xor a
+m7_lya: ld a,(m7_cp)
+        ld (m7_uk),a
+        xor a
         ld (m7_as),a
         ld (m7_qn),a
         ld hl,m7_r13
@@ -2081,13 +2096,16 @@ m7r22:  ld a,(nsat)             ; the right one's, behind layer A when the left 
         or a
         jr z,m7r25
         ld ix,G1
-m7r25:  ld hl,M4_RIDER
-        call m7_vob
-m7r3:   call m7_tip
-        ld a,(nsat)             ; the grenades' entries from here
+m7r25:  ld a,(nsat)
+        ld (m7_ur),a
+        call m7_crw
+m7r3:   ld a,(nsat)             ; the grenades' entries from here
         ld (m7_g0),a
         scf
         ret
+m7_crw: ld hl,M4_RIDER          ; layer A's vehicle's crew (IX, E the facing), the boom's tip
+        call m7_vob
+        jp m7_tip
 m7_dcs: ld a,0FFh
         ld (m7_mv),a
         ld hl,m7_md0
@@ -2475,21 +2493,35 @@ m7_l2:  ld a,(ED_PH)
         cp 2
         ret c
         call m7_pmp
+        ld hl,m7_arm
+        ld bc,m7_ua
+        call m7l21
+        ld hl,m7_cls
+        ld bc,m7_uc
+m7l21:  push bc
+        push hl
         ld a,(m7_md1)
         ld ix,G1
         ld e,1
-        call m7_arm
+        call m7l22
+        pop hl
+        pop bc
         ld a,(m7_md0)
         ld ix,G0
         ld e,0
-        call m7_arm
-        ld a,(m7_md1)
-        ld ix,G1
-        ld e,1
-        call m7_cls
-        ld a,(m7_md0)
-        ld ix,G0
-        ld e,0
+m7l22:  cp 1                    ; layer A's: its entries noted, the first one and the end (m7_unf)
+        jr nz,m7l23
+        ld a,(nsat)
+        ld (bc),a
+        inc bc
+        push bc
+        ld a,1
+        call m7l23
+        pop bc
+        ld a,(nsat)
+        ld (bc),a
+        ret
+m7l23:  jp (hl)
 m7_cls: call m7_spr             ; its claws: the second one in front
         ret z
         ld iy,C0+CL_LEN
@@ -2595,6 +2627,7 @@ m7am1:  ld l,(ix+GX)
 m7_end: ld a,(ED_PH)
         cp 2
         ret c
+        call m7_unf
         call m7_xpl
         ld a,(m7_cvn)
         or a
@@ -2613,6 +2646,72 @@ m7n1:   ld a,(AR_BOX)           ; the talk's box stands before the play (the arc
         ld c,a
         call m7_bhd
 m7n2:   jp m7_fls
+; layer A's flash, now that the list is whole: its lines past 16 (96 to 191) by more than M7_FTL columns in all: taken back: its crew
+; and the boom's tip in their colours, the layer's picture with the arm and the claws, their sprites hidden
+m7_unf: ld a,(m7_r13)
+        cp P4_R13+2
+        ret nz
+        ld hl,LINECNT+96
+        ld bc,96*256+M7_FTL
+m7uf1:  ld a,(hl)
+        sub 17
+        jr c,m7uf2
+        ld e,a
+        ld a,c
+        scf
+        sbc a,e
+        ld c,a
+        jr c,m7uf3
+m7uf2:  inc l
+        djnz m7uf1
+        ret
+m7uf3:  ld a,(m7_mv)
+        ld e,a
+        ld d,0
+        ld ix,G0
+        or a
+        jr z,m7uf4
+        ld ix,G1
+m7uf4:  ld a,(m7_uk)            ; 3 if the copy on the screen is green
+        call m7_krp
+        ld a,(hl)
+        rra
+        rra
+        and 1
+        or 2
+        ld hl,m7_fd
+        add hl,de
+        ld (hl),a
+        ld a,(nsat)
+        push af
+        ld hl,(m7_ur)           ; the crew's entries up to the grenades'
+        ld a,(m7_g0)
+        call m7_uh
+        ld a,(m7_ur)
+        ld (nsat),a
+        ld a,(m7_mv)
+        ld e,a
+        call m7_crw
+        pop af
+        ld (nsat),a
+        ld a,(m7_uk)            ; the copy that is on the screen
+        ld (m7_cp),a
+        call m7_lya
+        ld a,(m7_as)            ; (held: the claws stay sprites; no height of the arm's in the layer: it too)
+        dec a
+        ret z
+        push af
+        ld hl,(m7_ua)
+        ld a,h
+        call m7_uh
+        pop af
+        ret p
+        ld hl,(m7_uc)
+        ld a,h
+m7_uh:  sub l                   ; the entries from L to A - 1 hidden
+        ret z
+        ld b,a
+        jp m7_hid
 m7_cv0: inc a
         jp z,m7_cvd
         dec a
@@ -2756,7 +2855,7 @@ m7dt1:  inc hl
 m7dt_e:
 M7_LP:     equ M4_LE+17h        ; the loop there (m7_rw's 36 bytes and the 37 free ones after it: checked there),
 M7_LS:     equ M7_LP+23         ; then the pieces touched, a byte each
-        if (m7dt_e-m7dt != 23) | (M7_LS+39 > 1C60h)
+        if (m7dt_e-m7dt != 23) | (M7_LS+39 > M7_UM) | (M7_UM+6 > 1C60h)
         error "msx/v9k/v9boss4.asm: the dying vehicle's pieces past 1C5Fh"
         endif
 m7_cvd: ld ix,G0
