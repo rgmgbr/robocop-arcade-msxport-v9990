@@ -11,7 +11,7 @@ steps read: build/archive/nf3/format.md. With a build tree (BUILD, else build/) 
   picture has the silhouette of the coloured one and the three greens alone;
 - the scenes: 80 bytes each, the key with its height, the top HUD group's two entries the same in all and each one's own two under them; a scene
   for every camera;
-- the bands: what MID, LOW and the car's run write, the blank puts back; RoboCop's map for the top one leads to a bank that no band writes there;
+- the bands: what MID, LOW and the car's run write, the blank puts back; TIME's one pen stands in the blank's runs where the code turns it red; RoboCop's map for the top one leads to a bank that no band writes there;
   nobody's records wear on the floors' last lines the entries that POWER's bar takes there; nobody who can stand on the roof wears the greens of
   the hit flash, which STAGE CLEAR's letters borrow.
 The last test gives the checks a file with one byte changed, and they must notice."""
@@ -263,6 +263,13 @@ class Game3(unittest.TestCase):
                 self.assertTrue(k in back or c == own(*k), k)                       # put back, or never changed
         self.assertEqual([k for k, c in runs["F"][0] if c != own(*k)], [k for k, c in runs["Fred"][0] if c != own(*k)])
         self.assertEqual({k for k, c in runs["F"][0] if c != own(*k)}, {(2, v) for v in BAR})
+
+    def test_time_pen(self):
+        """TIME's letters turn red under 0:30 by two bytes that hud_build writes into the blank's runs (V9_TCOL, one place on every map)."""
+        at = self.e["V9_TCOL"]
+        self.assertEqual(at, equates(G4 / "v9k.inc")["V9_TCOL"])
+        blank = self.raw[self.e["V9_SW_BLANK"]:self.e["V9_SW_MID"]]
+        self.assertEqual(tuple(blank[at - 1:at + 2]), (28, 28, 0), "not TIME's yellow")
 
     def test_top_map(self):
         """RoboCop's pieces of bank 2 on the top HUD band's lines go through N3_TMAP to bank 1: no band writes that bank up there."""
