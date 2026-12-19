@@ -39,7 +39,10 @@ KA, KB2, KB1, KEND = 0, 1328, 1456, 2960
 KA2 = 1104                                      # (round 4's second group of A: here one with the first)
 OWN5 = C.OWN4 + 5 * C.PAGE_CELLS                # round 5's first own cell: round 4's are 4096-4722, in pages 0 to 4
 FLASH = (0x03, 0x09, 0x0F, 0x11, 0x13, 0x1D, 0x2B)                      # what flashes on this map, the cab apart
-VOTE = tuple(t for t in FLASH if t not in (0x11, 0x13))                  # whose greens decide an entry's: the men's, not the bar's and the clamps'
+VOTE = tuple(t for t in FLASH if t not in (0x11, 0x13))                  # whose greens decide an entry's: the men's. But the entries that are most of
+#                                                                        the clamps or of the bar (GREY of them) get the green that is least far
+#                                                                        in lightness from everybody's (bank 1's 6: the middle one)
+GREY, LIGHT = 0.2, {7: 18, 12: 24, 8: 28}
 # ENTAB's numbers that only round 4 asks for (its arena's; its types $05, $06, $08, $29): records stand there, for the head has five banks
 HOLES = ((2970, 3077), (1610, 1934), (2708, 2780))
 HEAD_MOST = 40700                               # v9mt.py puts the scenes' table behind it (240 B for three) in those same five banks
@@ -75,19 +78,25 @@ def flash_maps(bk, runs):
                 if pal != 15 and (typ in FLASH or typ == "RoboCop"):
                     use[typ][S.pal_row(code % n, pal, q["type"] if q else None)] += np.bincount(cells[code % n].ravel(), minlength=16)
     g15 = bk.rows[15]
-    votes = np.zeros((4, 16, 16))
+    votes, every, things = np.zeros((4, 16, 16)), np.zeros((4, 16, 16)), np.zeros((4, 16))
     for t, u in use.items():
         u[:, 0] = 0
         for p in range(len(bk.bank_of)):
             for pen in range(1, 16):
-                if u[p, pen] and bk.bank_of[p] >= 0 and (t in VOTE or t == "RoboCop"):
-                    votes[bk.bank_of[p], bk.rows[p][pen], g15[pen]] += u[p, pen] / u.sum()
+                if u[p, pen] and bk.bank_of[p] >= 0:
+                    part = u[p, pen] / u.sum()
+                    every[bk.bank_of[p], bk.rows[p][pen], g15[pen]] += part
+                    if t in VOTE or t == "RoboCop":
+                        votes[bk.bank_of[p], bk.rows[p][pen], g15[pen]] += part
+                    else:
+                        things[bk.bank_of[p], bk.rows[p][pen]] += part
     gm = np.zeros((4, 16), np.int64)
-    lum = {7: 18, 8: 28, 12: 24}                                         # (what nobody showed: the green as bright as the colour)
     banks = bk.m4.banks()
     for b in range(4):
         for e in range(1, 16):
-            gm[b, e] = int(votes[b, e].argmax()) if votes[b, e].any() else min(lum, key=lambda g: abs(lum[g] - int(banks[b][e].max())))
+            gm[b, e] = int(votes[b, e].argmax()) if votes[b, e].any() else min(LIGHT, key=lambda g: abs(LIGHT[g] - int(banks[b][e].max())))      # (nobody showed it)
+            if things[b, e] > GREY:
+                gm[b, e] = min(LIGHT, key=lambda g: sum(every[b, e, h] * (LIGHT[g] - LIGHT[h]) ** 2 for h in LIGHT))
     rep = {}
     for t, u in use.items():
         bad = sum(u[p, pen] for p in range(len(bk.bank_of)) for pen in range(1, 16) if u[p, pen] and gm[bk.bank_of[p], bk.rows[p][pen]] != g15[pen])
