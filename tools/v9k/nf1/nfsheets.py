@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """nfsheets.py: the sheets for the eye of step nf1's survey of map 3 (2026-12-19).
 
-    nfsheets.py OBJS.npz OUTDIR [1 2 3 4 5 6]     (the groups wanted; all without)
+    nfsheets.py OBJS.npz OUTDIR [1 2 3 4 5 6 7]     (the groups wanted; all without)
 
 1_map.png          the one tile layer's world, with the six flights, the rail, the solids and the spawn places drawn in
 1_stretches.png    MAME's pictures along the clear and the quiet way, by the camera's place
@@ -10,7 +10,9 @@
 3_crane.png        the crane's fight: the swings, both ways of ending it, the death tick by tick
 4_deaths.png       each death from the hit to GAME OVER, the CONTINUE? screen, the closing, the opening; 4_game_over.png
 5_texts.png        round 4's last text to round 5's opening; the cab's end to the shooting range
-6_crowds.png       the moments with the most sprites on a line (nflines.py's)"""
+6_crowds.png       the moments with the most sprites on a line (nflines.py's)
+7_roof_alive.png   the roof and the crane with everybody alive (n5y), the hostage freed under the crane (n5f), him crouched under the
+                   ball (n5z); each weapon at the bar (n5b3)"""
 import json
 import sys
 from pathlib import Path
@@ -164,13 +166,21 @@ def crowds(out):
     grid(pics, out / "6_crowds.png", 8)
 
 
+def alive(out):
+    pics = [(f"n5y t {t}", snap("n5y", t)) for t in list(range(2260, 2680, 20)) + [2700, 2760, 2900, 3000]]
+    pics += [(f"n5f t {t}", snap("n5f", t)) for t in range(2480, 2560, 20)]
+    pics += [(f"n5z t {t}", snap("n5z", t)) for t in range(2720, 3020, 20)]
+    pics += [(f"n5b3 t {t}", snap("n5b3", t)) for t in (2100, 2120, 2180, 2260, 2280, 2340, 2360, 2400)]
+    grid(pics, out / "7_roof_alive.png", 10)
+
+
 def main(argv):
     if len(argv) < 3:
         sys.exit(__doc__)
     out = Path(argv[2])
     out.mkdir(parents=True, exist_ok=True)
     pal = J.Run("n5n").pal
-    want = argv[3:] or list("123456")
+    want = argv[3:] or list("1234567")
     if "1" in want:
         the_map(out, pal)
         stretches(out)
@@ -184,6 +194,8 @@ def main(argv):
         texts(out)
     if "6" in want:
         crowds(out)
+    if "7" in want:
+        alive(out)
 
 
 if __name__ == "__main__":
