@@ -5,6 +5,7 @@ granted.
   arcade's claws have an x of their own; the tracks start at the arcade's frame;
 - his green after a hit lasts as the arcade's: half the count when his legs and his torso are drawn apart;
 - an explosion's room: the limits of msx/v9k/v9boss4.asm m7_xpl are 16 less what its own frames add;
+- his shots: every one of a tick counts on a vehicle, and those past the map's right end stop on the street, as the arcade's;
 - STAGE CLEAR on round 4 borrows two greens of a hit's flash and the black, and the weapon's colours put back the same two; with a build
   tree: those entries have one colour in every band, so what puts them back puts back the right ones wherever the window stands;
 - the tunes for an OPL4: a tune's last tick is kept when it lets a key go and no command is near to cut it ($3C, the game over's), and
@@ -105,6 +106,23 @@ class Explosions(unittest.TestCase):
         self.assertRegex(src, r"cp 4\n\s+jr nc,m7x4c\n\s+ld d,7\n\s+cp 3\n\s+jr z,m7x4c\n\s+ld d,9\n")
         self.assertIn("ld de,0500h", src)
         self.assertEqual(re.findall(r"(?m)^\s+sub (\d+)", src), ["9", "2", "5"])
+
+
+class Shots(unittest.TestCase):
+    """his shots in the fight, by MAME's keys (runs j4b and j4n of step jy1)"""
+    def test_every_shot_of_a_tick_counts(self):
+        """two arrows on a vehicle's cab in one tick: 19 to 17; only in the V9990's build: the MSX2 edition's bytes stay"""
+        src = code(RULES[RULES.index("bhz_shot:"):RULES.index("bhz_punch:")])
+        self.assertIn("call shot_hit", src)
+        self.assertEqual(src[-7:], ["call g_damage", "ld a,(ix+GON)", "cp 1", "ret nz", "if V9K", "jr bhz_shot", "endif"])
+
+    def test_the_street_past_the_maps_end(self):
+        """an arrow to the right of the map (its seven screens end at 2048) ends on the street's line, 608, on round 4 alone"""
+        far6 = (ROOT / "msx/far6.asm").read_text()
+        src = code(far6[far6.index("x_sm_two:"):])
+        i = src.index("cp 2048/256")
+        self.assertEqual(src[i - 2:i + 9], ["if J4B", "ld a,(ix+3)", "cp 2048/256", "jr c,xsm4", "ld hl,-608", "ld e,(ix+5)", "ld d,(ix+6)", "add hl,de",
+                                            "ret c", "xsm4:", "endif"])
 
 
 class StageClear(unittest.TestCase):

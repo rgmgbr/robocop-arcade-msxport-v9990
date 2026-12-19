@@ -2563,6 +2563,17 @@ xsm1:
         sbc hl,de
         ccf
         ret c
+        if J4B                  ; (jy9) past the map's end the street goes on in the arcade: a low arrow to the right ends there (2068, 608: MAME's
+        ld a,(ix+3)             ; j4n, tick 1712), three ticks before the window's bound: his next three wait for it
+        cp 2048/256
+        jr c,xsm4
+        ld hl,-608
+        ld e,(ix+5)
+        ld d,(ix+6)
+        add hl,de
+        ret c
+xsm4:
+        endif
         or 1
         ret
         endif

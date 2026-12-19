@@ -1297,6 +1297,7 @@ bhz0:
         ld de,-76
         ld bc,8*256+20
         call g_box
+bhz_shot:
         ld a,(cur_slot)         ; (weapon 2's once-through mark: slot 7's)
         push af
         ld a,7
@@ -1322,6 +1323,9 @@ bhz_w:
         ld a,(ix+GON)
         cp 1
         ret nz
+        if V9K
+        jr bhz_shot             ; (jy9) every shot of the tick that meets it counts, as in obj_step3: two arrows, 19 to 17 (MAME's j4b, tick 2513);
+        endif                   ; the second one went on and killed the rider behind it
 bhz_punch:
         if V9K                  ; (jy2) the arm and the claws let his shots through: 83 of them crossed their boxes in
         else                    ; MAME's runs j4n and j4s, none ended there (39 on the cab, 21 out of the view, 23 lower)
