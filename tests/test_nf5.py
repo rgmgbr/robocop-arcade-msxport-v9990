@@ -8,6 +8,7 @@ the rules themselves are held to MAME's runs by tick (tools/v9k/nf5/r5cmp5.py). 
   window plays, with the silence that ends a sound;
 - tools/mkrom.py place_fills: a piece of known length goes into the bank that is too short for code, when it fits;
 - the rifle's points and the solids' against the arcade's tables;
+- a new bullet's whole first tick (j5i_fm), at an arm's length, farther away and into the ground, with map 3's places in and out;
 - the checks' switch W5_OFF (everybody comes in at once, no gate) is 0 in play: the round's set-up clears it and no code sets it;
 - the rolling grenade (r5_grh) in a small Z80 (tools/v9k/nf0/z80mini.py) on a drum's top, beside another drum and on the floor: the places, tick by
   tick, of MAME's runs."""
@@ -258,6 +259,56 @@ class Ram:
         return self.b[a] | self.b[a + 1] << 8
 
 
+@unittest.skipUnless(PRE, "no built V9990 ROM with map 3's rules")
+class Bullet(unittest.TestCase):
+    """task_17's tick for a bullet made in the same tick: MAME n5q 538, the muzzle at (430,703), he at (423,752): it hits him at (425,703)"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.rom, cls.lab = Path(f"{PRE}.rom").read_bytes(), labels(f"{PRE}.far43.labels")
+        cls.far = cls.rom[cls.lab["FAR43_BANK"] * 0x2000:][:0x2000]
+
+    def fire(self, x, y, way, ground=0, inside=True):
+        """(the losses asked, the bullet's record) after eb_fire with map 3's places in the code or not"""
+        m, L = Ram(self.rom, self.far), self.lab
+        if inside:
+            for n, a, b in (("J5", "j5_img", "j5_end"), ("J6", "j6_img", "j6_end")):
+                d = self.far[L[a] - 0xA000:L[b] - 0xA000]
+                m.b[L[f"{n}_AT"]:L[f"{n}_AT"] + len(d)] = d
+            for at, _, new in places(self.far, L):
+                m.b[at:at + 3] = new
+        for n, v, size in (("rx", 423, 2), ("ry", 752, 2), ("cam_x", 0, 2), ("cam_y", 512, 2), ("r_state", 0, 1), ("r_dir", 2, 1), ("st_bbank", 0, 1), ("st_flags", 1, 1), ("t_run", 1, 1)):
+            m.b[L[n]:L[n] + size] = v.to_bytes(size, "little")
+        z, loss = z80mini.Z80(m), []
+        z.traps[L["gnd_probe"]] = lambda c: c.r.__setitem__("A", ground)
+        z.traps[L["robo_loss"]] = lambda c: loss.append(c.r["A"])
+        for n in ("fx_far", "sfx", "pump"):
+            z.traps[L[n]] = lambda c: None
+        z.ix = 0x9000
+        z.r["A"], z.r["C"] = way, 2
+        z.setp("HL", x), z.setp("DE", y)
+        z.call(L["eb_fire"])
+        a = L["eb_tab"]
+        return loss, (m.word(a + 3), m.word(a + 6), m.b[a + 12])
+
+    def test_at_an_arms_length(self):
+        loss, (x, y, spark) = self.fire(430, 703, 8)
+        self.assertEqual((len(loss), x, y, spark), (1, 425, 703, 4))
+
+    def test_farther_away(self):
+        self.assertEqual(self.fire(480, 703, 8)[0], [])
+        self.assertEqual(self.fire(480, 703, 8)[1][2], 0)
+
+    def test_into_the_ground(self):
+        loss, (_, _, spark) = self.fire(430, 703, 8, ground=3)
+        self.assertEqual((loss, spark), ([], 3))
+
+    def test_the_other_rounds_keep_theirs(self):
+        loss, (x, y, spark) = self.fire(430, 703, 8, inside=False)
+        self.assertEqual((loss, x, y, spark), ([], 425, 703, 0))
+
+
+# the rolling grenade
 ROLL = 80                                                                    # msx/equ.inc GR_ROLL
 DRUM = (692, 716, 703)                                                       # the drum at (704,727): its ground box's sides, its top
 
