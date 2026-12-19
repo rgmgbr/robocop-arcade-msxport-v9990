@@ -10696,23 +10696,28 @@ build/archive/jy6/ (report.md; sheets/).
   model; the checker itself: a right picture passes, seven wrong ones are each reported.
 
 **Verified (V):**
-- **V [JY6] the proof:** eleven courses on the turbo R (FS-A1GT; three on the FS-A1ST): 23,535 pictures, no machine missing, late, too many or at a wrong depth, every entry, cell,
-  bank and line count right. 1,751 frames at every Nth picture equal jy3's model in every pixel, 980 V9990 frames in a row (the presses ridden, the lift, the street, seven
-  presses destroyed) too, and none goes back to an older picture. The HUD's own squares are left out (step jy4's). The same eleven courses had passed with the old loop (21,973 pictures,
-  1,618 frames).
+- **V [JY6] the proof** on the merged ROM of the four steps (a3dd72a7: jy4's drawer with the quick HUD, jy5's last gate, jy7's arena): eleven courses on the turbo R (FS-A1GT; three on
+  the FS-A1ST): 20,594 pictures, no machine missing, late, too many or at a wrong depth, every entry, cell, bank and line count right. 1,829 frames at every Nth picture equal jy3's
+  model in every pixel; of 980 V9990 frames in a row (the presses ridden, the lift, the street, presses destroyed) 970 do, and none goes back to an older picture. The other ten show one
+  picture whose table was full (below). The HUD's own squares (step jy4's) and the boss's arena (step jy7's) are left out. The same courses passed before, without the gate (23,535
+  pictures, 1,751 frames), with its first form (19,696 and 1,741) and with the old loop (21,973 and 1,618).
+- **V [JY6] the table's 125 entries** were all taken in one picture of those 20,594 (the lift going down, nobody shot, camera 1332): the last in it, half a crate, was not shown for ten
+  frames. In the courses that shoot (high, clear) the table holds 103 at most.
 - **V [JY6] what the courses show:** every number of the presses (114; the 115th is empty), the rollers and weapon 3 (30); the magnets at x 487, 711 and 1239; the lift from y 616 to
   744; the fireball's nine directions, six ages where the window lets it live so long; the presses destroyed at rest, rising and coming down, then a death, then a new game: whole
   again.
 - **V [JY6] no tear where a press goes:** its names are in while the beam is at least 69 lines above their rows.
-- **V [JY6] the covering cells:** 14 in a picture at most, 7 on a line (the two gantries' top rows).
-- **V [JY6] the machines' sprites a line,** most: the two presses 10 (one 5), the slabs 9 (three at once, 3 each), the rollers 4, the fireball with its flash 4, a magnet 3, weapon 3's
-  ball 3, the lift 2. Alone with the HUD (5-8) they pass 16 only in 13 pictures, where three slabs fly up beside a press (17-20).
-- **V [JY6] the lines over 16 without step jy5's gate:** 849 of the 23,535 pictures (3.6 %), the most 28 at the lift: the crowd with the HUD or a machine.
+- **V [JY6] the covering cells:** 15 in a picture at most, 7 on a line (the two gantries' top rows).
+- **V [JY6] the machines' sprites a line,** most: the two presses 10 (one 5), the slabs 9 (three at once, 3 each), the rollers 4, the fireball with its flash 4, the magnets 4, weapon
+  3's ball 3, the lift 2. Alone with the HUD (5-8) they pass 16 only where three slabs fall together by the press at x 919 (17-19): 23 pictures of the 20,594, 5-7 in a row.
+- **V [JY6] the lines over 16:** with step jy5's gate 233 of the 20,594 pictures (1.1 %), the most 29 (nobody shot, at the lift; 24 in the shot course); without it 849 of 23,535 (3.6 %),
+  the most 28.
 - **V [JY6] the time** (turbo R, the interrupts taken out): a piece whose cell is in its slot costs 54 us in `h6_pr`, 96 in the old loop; one off the window 14 for 55; one with a new
   cell 510 (the wait for the copy before it is most of it); a record's look-up 30; a covering cell 81 for 250. The machines' hooks take 0.7 ms of a picture (median),
   7.8 ms (95 %), 13.8 at most. Where the presses are ridden a picture comes every 39 ms, with the old loop 57, without any machine 35; in the shot course there 49, 73 and 38.
-- **V [JY6] the round's ticks a second** rise with the loop wherever the crowd is whole: the shot course at cameras 896, 1024 and 1152: 29.3, 28.6, 27.5 for 27.8, 27.8, 26.4; unshot: 27.4,
-  25.4, 23.6 for 26.2, 24.2, 22.0.
+- **V [JY6] the round's pace on the merged ROM** (FS-A1GT): the course that rides both presses holds 28.5-30.2 ticks a second everywhere past the opening, a picture every 35-61 ms but at
+  cameras 512-639 (90) and 1024-1151 (109). The shot course falls to 28.2 and 26.8 at cameras 1024-1151 and 1152-1279 (a picture every 90 and 144 ms, of which its build 22 and 33: the
+  rules take the rest).
 - **V [JY6] maps 1, 2 and the bonus round:** the ROM with and without this file differs in one bank (FAR38's), which only map 4's set enters.
 - **V [JY6] the arcade's order** (jy1's recordings): an explosion stands in front of a press on 238 ticks and behind it on 115, over the slabs always; the slabs stand in front of
   the press at x 919 on 650 ticks, behind it on 343; an enemy stands in front of a magnet on 1,572 ticks, behind it on 106. The port always takes the first.
@@ -10722,4 +10727,7 @@ build/archive/jy6/ (report.md; sheets/).
 - **I [JY6] the second roller's distance** is the time between the two spawns, 74 ticks in most runs (75, 77 and 195 seen), 5 a frame: a slower player would see another.
 - **I [JY6] real machines:** the order and the number of the writes follow jy4's path; nothing here waits for the V9990 in a way of its own.
 
-**Known differences:** the rollers' distance and the explosions', slabs' and magnets' order above.
+**Known differences:** the rollers' distance and the explosions', slabs' and magnets' order above; the pillars of the press at x 919, which lose their top 16 lines while the three slabs
+fall past them behind the HUD's lines (5-7 pictures, about a quarter of a second: 18 on a line, none of them the crowd's).
+
+**For a later step, if wanted:** the gate could also hold a head back while the last picture's table has over some 120 entries: then it would never be full.
