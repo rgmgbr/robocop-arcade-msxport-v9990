@@ -5,8 +5,10 @@
 
 RUN: a run with every picture's times (j4.bin, tools/v9k/jy4/j4run.tcl) and the pilot's log (r5_log.txt, tools/v9k/nf2/r5pilot.tcl): the T lines
 are the ticks. A picture's cost is the time from its start to the table's being ready, interrupts included. A stretch is a floor or a flight
-(his feet), in the order he comes to them; a stretch under S seconds (default 1.5) goes with the one before. Then the slowest five seconds of
-pictures and of ticks, and the ten dearest pictures, with their place. The windows and the world's stops (flow, his death) are left out."""
+(his feet), in the order he comes to them; a stretch under S seconds (default 1.5) goes with the one before. "A tick" is what is left of a
+stretch's time beside its pictures, a tick: the rules, the interrupts in them and the waiting, so the rules' own cost where fewer than 29
+pictures a second come. Then the slowest five seconds of pictures and of ticks, and the ten dearest pictures, with their place. The windows
+and the world's stops (flow, his death, any half second without a tick) are left out."""
 import collections
 import re
 import struct
@@ -92,14 +94,17 @@ def main(argv):
         t0, t1 = T[0][1], T[-1][1]
         P = [q for q in P if t0 <= q[1] <= t1]
         print(f"{Path(run).name}: {len(T)} ticks, {len(P)} pictures")
+        hold = [(a[1], b[1]) for a, b in zip(T, T[1:]) if b[1] - a[1] > 0.5]
+        P = [q for q in P if not any(a <= q[1] < b - 0.1 for a, b in hold)]
         for name, a, b in out:
             tk = sum(1 for t in T if a <= t[1] < b)
             pc = [q for q in P if a <= q[1] < b]
-            if b - a < 0.2 or not pc:
+            w = b - a - sum(min(b, d) - max(a, c) for c, d in hold if c < b and d > a)
+            if w < 0.2 or not pc:
                 continue
             cost = sorted((q[2] - q[1]) * 1000 for q in pc)
-            print(f"  {name:16s} {b - a:6.1f} s  ticks {tk / (b - a):5.1f}/s  pictures {len(pc) / (b - a):5.1f}/s   a picture {sum(cost) / len(cost):5.1f} ms, "
-                  f"half under {cost[len(cost) // 2]:5.1f}, one in twenty over {cost[len(cost) * 19 // 20]:5.1f}, the dearest {cost[-1]:5.1f}")
+            print(f"  {name:16s} {a:6.1f} s + {w:5.1f}  ticks {tk / w:5.1f}/s  pictures {len(pc) / w:5.1f}/s   a tick {(w * 1000 - sum(cost)) / tk:5.1f} ms   a picture "
+                  f"{sum(cost) / len(cost):5.1f} ms, half under {cost[len(cost) // 2]:5.1f}, one in twenty over {cost[len(cost) * 19 // 20]:5.1f}, the dearest {cost[-1]:5.1f}")
         for what, ev in (("pictures", [q[1] for q in P]), ("ticks", [t[1] for t in T])):
             r, at = slowest(ev)
             w = next((s[0] for s in out if s[1] <= at <= s[2]), "?")

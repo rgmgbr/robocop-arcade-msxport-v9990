@@ -12,8 +12,9 @@ on the very lines of POWER (196-203). Round 4's way, thirteen entries that nobod
 - On the roof (stretch R) everybody stands above line 188 and ENEMY's bar is shown with POWER's: all thirteen pens, round 4's planner.
 
     Play(book, fit, runs) -> what the records show: .use[stretch] (212 lines x 64 entries), .count: how often each ENTAB number shows
-    low(...) -> n3low.inc, n3low.json; mid(...) -> MID's runs"""
+    low(...) -> n3low.inc, n3low.json; mid(...) -> MID's runs, in an order for TMAP_Y"""
 import collections
+import itertools
 import json
 import sys
 from pathlib import Path
@@ -35,6 +36,9 @@ LETTER_ENT = {3: 4, 15: 2}                                     # POWER's letters
 BAR_LINE = 192                                                 # the first line on which a write of F's can be in force
 NOT_BELOW = tuple(sorted(BAR_ENT.values()))                    # what nobody may wear in bank 2 from that line on
 GREENS = (7, 8, 12)
+TMAP_Y = 44                                                    # RoboCop's pieces of bank 2 that start above this window line are shown through bank 1
+#                                                              (N3_TMAP). MID's last entry is back from line 45 on, a line late for the row that stands
+#                                                              there whenever he does on a middle floor, his hips: it is one that no such row wears
 CAR_CAM = 335                                                  # the last camera x that shows the police car (jy3_car.py: it stands at the same x)
 
 
@@ -89,7 +93,7 @@ class Play:
                         self.use[st][a + j, 16 * bank:16 * bank + 16] += c * h
                         if start:
                             self.start[a + j, 16 * bank:16 * bank + 16] |= h > 0
-                        if a + j < 64 and not (his and bank == 2):
+                        if a + j < 64 and not (his and bank == 2 and a < TMAP_Y):
                             self.top[a + j, 16 * bank:16 * bank + 16] += c * h
         self.cams = cams
         img = np.where(fit["A"] > 0, fit["A"], fit["B"])       # one picture: both layers scroll as one
@@ -108,6 +112,29 @@ class Play:
             t, i = n.split("+")
             return self.bk.named[t][int(i)]
         return self.bk.ent[n]
+
+
+def mid(play, bank2, two, room):
+    """MID's runs: round 4's (jy3_hud.py mid_runs), but of the orders with the fewest of the play's pixels in the HUD's colours the one whose
+    last entry the fewest of RoboCop's pieces wear on their first line. Returns the runs, the pixels, those pieces."""
+    bk, first = play.bk, np.zeros(16, np.int64)
+    for r in {v for k in ("ROBO", "BODY", "ROBO3", "HELD") for v in bk.named[k] if v is not None}:
+        for px, b, *_ in bk.recs[r]:
+            if b == 2:
+                first[np.unique(px[0])] += 1
+    base = [(1, 2, 3), (5, 6), (9, 10, 11), (13, 14, 15)]
+    orders = []
+    for gs in [base] + [base[:i] + [g[:k], g[k:]] + base[i + 1:] for i, g in enumerate(base) for k in range(1, len(g))]:
+        if 1 + 2 * (len(gs) + 1) + 39 > room:
+            continue
+        for order in itertools.permutations(gs):
+            es = [0, 0] + [e for g in order for e in g]
+            cost = sum(int(play.top[H4.MID_LINE:H4.MID_LINE + 1 + k, 32 + e].sum()) for k, e in enumerate(es) if k >= 2)
+            orders.append((cost, int(first[es[-1]]), len(gs), order))
+    cost, worn, _, best = min(orders)
+    col = lambda c: [int(v) for v in c]                                                                                # noqa: E731
+    assert H4.MID_LINE + 2 + sum(map(len, best)) == TMAP_Y + 1
+    return [(0, 14, [col(c) for c in two])] + [(2, g[0], [col(bank2[e]) for e in g]) for g in best], cost, worn
 
 
 def _res(writes, ent, banks, first, use, black, pad):

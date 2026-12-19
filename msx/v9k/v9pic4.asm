@@ -351,7 +351,11 @@ r4_grn:                         ; C = the slot slot_of gave a piece's own cell, 
         push de
         ld de,(ay16)
         add hl,de
+        if V9R5
+        ld de,-N3_TMAP_Y        ; (a line higher than round 4's: his hips on a middle floor stay in his own bank)
+        else
         ld de,-M4_TMAP_Y
+        endif
         add hl,de
         pop de
         bit 7,h
@@ -416,12 +420,14 @@ q4g1:   ld (G_B),a              ; (0-3: banks 2, 3, 1, 0; 4: M4_TMAP's)
         ld l,e
         ld h,SLOTPIC/256
         ld a,(v9_npic)
-        cp (hl)
-        jr z,q4g_h
+        if V9R5 = 0             ; (nf4: on map 3 a copy serves as long as its slot bears its mark, however old: whoever shoots at him
+        cp (hl)                 ; hits him in the same pose again and again; a round's start clears the marks and the directory
+        jr z,q4g_h              ; together, msx/v9k/v9map5.asm, and no window touches the slots)
         dec a
         cp (hl)
         jr nz,q4g_n            ; not shown in the last picture: a set-up may have cleared it
         inc a
+        endif
 q4g_h:  ld (hl),a
         ld a,e
         or a

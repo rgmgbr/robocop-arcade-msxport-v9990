@@ -5,7 +5,7 @@
 
 Round 4's records are round 5's wherever the arcade's pictures are the same, so that one code draws both: every ENTAB number that round 5
 uses of round 4's keeps its value (KEEP, TYPES); what only round 4 has is out (FFFFh). Their pieces are read back from round 4's head, in
-banks 1 to 3, whose colours round 5 keeps. What is round 5's alone stands in numbers that round 4 gives to objects of its own:
+banks 1 to 3, whose colours round 5 keeps but for one (NAVY). What is round 5's alone stands in numbers that round 4 gives to objects of its own:
 
 - the hostage with +$13 12 (round 4's has 8): her pictures at round 4's numbers;
 - the clamps $13 (two frames, both sides), the bar $11 by length, the crane's ball $14 and a link of its chain;
@@ -45,8 +45,20 @@ CLAMP_BANK, BAR_BANK = 1, 1                                        # not bank 2:
 #                                                                  show from the floor below; bank 1's greys are nearer than bank 3's
 BALL_PAL, LINK_CELL = 2, 0x424                                    # the ball's and its chain's palette; the chain's cell
 ROW_CLAMP, ROW_BAR, ROW_BALL, ROW_LINK, ROW_LENS = 20, 21, 22, 23, 24                      # their rows in the pen maps, after round 4's twenty
+NAVY, NAVY_OF, SKIN = 8, 5, 15                                    # bank 1's entry 8 is his navy here, bank 2's 5: on the middle floors he stands for a
+#                                                                  quarter of the round under the HUD's top group, where bank 1 shows him (N3_TMAP),
+#                                                                  and round 4's bank 1 has no blue for his gun arm. Round 4's 8 is the light on the skin
+#                                                                  of the sniper and the chainsaw man, 1 % of their pixels: the orange SKIN has it (as
+#                                                                  light; 14, nearer in hue, is a dark brown and their arms lose their shape)
 LENS, LENS_BANK = (5, 6, 7, 8), 3                                  # the clamps' blue lens (pens of palette 12): its cells are whole in bank 3, the only
 #                                                                    one with blues, whose greys are nearly bank 1's; so it costs no piece more
+
+
+def banks_of(m4):
+    """The palette's four banks: round 4's, with his navy in bank 1."""
+    b = m4.banks()
+    b[1][NAVY] = b[2][NAVY_OF]
+    return b
 
 
 def pens_of(cols, bank, use=None):
@@ -86,13 +98,14 @@ def flash2_cells(d):
 
 def build(fit, car=None, log=print):
     m4 = C.Map4()
-    banks = m4.banks()
+    banks = banks_of(m4)
     foot = boots(banks)
     to1 = np.zeros(16, np.int64)
     to1[1:] = V.nearest(V.shown(banks[2][1:]), banks[1][1:]) + 1
 
     def own(name, i, rec):
         """Round 4's record as round 5 has it."""
+        rec = [(np.where(p[0] == NAVY, SKIN, p[0]).astype(np.uint8),) + p[1:] if p[1] == 1 and (p[0] == NAVY).any() else p for p in rec]
         if name in HIS:
             return [(foot[p[0]].astype(np.uint8),) + p[1:] if p[1] == 2 and p[4] >= BOOTS_OY else p for p in rec]
         if name == "SOL" and i in ON_FLOOR:
@@ -127,6 +140,9 @@ def build(fit, car=None, log=print):
     z4 = np.load(C.G4 / "fit4.npz")                                # round 4's pen maps: 0-15 the arcade's palettes, 16-19 its own rows; then
     rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64)] * 5                                        # this file's
     bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [0] * 5])
+    for n in range(len(z4["penmap"])):
+        if bank_of[n] == 1:
+            rows[n][rows[n] == NAVY] = SKIN
 
     def row(n, p, bank, colours):
         rows[n] = np.zeros(16, np.int64)
