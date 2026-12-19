@@ -89,8 +89,9 @@ class RoomLint(unittest.TestCase):
 
     def test_the_sprite_blob_must_be_cut(self):
         text = self.mk.read_text()
-        self.assertEqual(text.count("spr_head.bin --blob ROOMA="), 1)
-        self.mk.write_text(text.replace("spr_head.bin --blob ROOMA=", "robocop_spr.bin --blob ROOMA="))
+        here = "spr_head.bin --blob $(if $(filter 55,$(LAB)),ROOMA="       # (jy4: map 4's data in ROOMA's banks)
+        self.assertEqual(text.count(here), 1)
+        self.mk.write_text(text.replace(here, here.replace("spr_head", "robocop_spr")))
         self.assertIn("SPR's cut", self.verdict()[2])
 
     def test_a_live_read_past_the_head_fails(self):
@@ -228,7 +229,7 @@ class TakersRecord(unittest.TestCase):
             return [x for x in lines if x][:n]
         self.assertEqual(code("msx/sprinit_far.asm", "ld bc,XS_Z2", 4), ["ld bc,XS_Z2", "dec a", "jr z,si_xs", "jp x_si_h2"])
         self.assertEqual(code("msx/far7.asm", "x_si_h2:", 8), ["x_si_h2:", "ld hl,h_rec2", "ld b,m3_pp+1-h_rec2", "xor a",
-                                                             "sih1: ld (hl),a", "inc hl", "djnz sih1", "jp si_xs9"])
+                                                             "sih1: ld (hl),a", "inc hl", "djnz sih1", "jp sih4"])
 
 
 class FarAmongBlobs(unittest.TestCase):

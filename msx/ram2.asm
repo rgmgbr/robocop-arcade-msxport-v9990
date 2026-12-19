@@ -34,6 +34,63 @@ j_ex_spawn:  jp x_ex_spawn      ; (F7h2: map 4's boss set's death, msx/boss4.asm
 ; gone at once (slot 1's first, then slot 0's), rather than the live one losing its last rows (a thug's
 ; legs), RoboCop losing his (his sprites follow the enemies' in the table) or a body drawn in part. The
 ; bike's explosions and wheels give way too: effects only.
+        if V9K
+x_en_room:                      ; (jy5) the V9990 edition has no robo_sprites: never called, its room map 4's code, run from the
+        ret                     ; places msx/v9k/v9gate4.asm r4_ram changes in this RAM copy on map 4 only: every other byte of
+                                ; RAM2 and RAM3, and its place, is test ROM 54's (tests/test_jy5.py)
+x4_bmc:                         ; (bm_reqc) the grenade's explosion: the table's, at the arcade's place, the grenade's y + 8
+        push hl
+        ld hl,8
+        add hl,de
+        ex de,hl
+        pop hl
+x4_exs:                         ; (j_ex_spawn) HL = x, DE = y, the arcade's own place of an explosion $0E (explosion_spawn: its
+        push hl                 ; maker's and the offset of its type, $5136): the first free of EX4's eight places (msx/ram.inc),
+        ld hl,EX4               ; picture 1 this tick (msx/v9k/v9gate4.asm ex4_step starts the next one, before any maker); C
+        ld b,EX4_N              ; made, NC none free. A, BC, HL spent
+xe41:   ld a,(hl)
+        or a
+        jr z,xe42
+        ld a,l
+        add a,EX4_L
+        ld l,a
+        djnz xe41
+        pop hl
+        ret
+xe42:   ld (hl),1               ; (its picture; its tick EX4_T)
+        inc hl
+        ld (hl),1
+        inc hl
+        pop bc
+        ld (hl),c
+        inc hl
+        ld (hl),b
+        inc hl
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        scf
+        ret
+x4_exf:                         ; (ex_first's last store) the motorcycle's first explosion: the table's too, 8 lower; the slot
+        ld (en_yf),a            ; itself is drawn no more (en_hid, the motorcycle's own, as its tick left it: 1)
+        ld hl,(en_y)
+        ld de,8
+        add hl,de
+        ex de,hl
+        ld hl,(en_x)
+        jr x4_exs
+x4_ex7:                         ; (x_ex_ai) the slot's tick: msx/v9k/v9gate4.asm x7_m4
+        ld hl,x7_m4f
+        ld a,FAR36_BANK
+        jp fx_far
+        if (EX4&255)+EX4_N*EX4_L > 256
+        error "msx/ram2.asm x4_exs: EX4 crosses a page"
+        endif
+        if (x4_bmc-X4_BMC) | (x4_exs-X4_EXS) | (x4_exf-X4_EXF) | (x4_ex7-X4_EX7)
+        error "msx/ram2.asm: map 4's entries in x_en_room's room not at msx/ram.inc's X4_"
+        endif
+        ds X4_END-$, 0
+        else
 x_en_room:                      ; (robo_sprites, b_room set)
         ld ix,e_nb
         call rows_sum           ; A = the enemies' rows after the budget's cuts
@@ -92,6 +149,7 @@ xer_no0:
 xer_no:
         or 1
         ret
+        endif
 
 bm_reqc:                        ; (the grenade's explosion, msx/thrower.asm) as bm_req while ED-209 has not
         ld a,(ED_PH)            ; come (they share its bytes; C: made, no spark); after: the sprite one
@@ -101,6 +159,11 @@ bm_reqc:                        ; (the grenade's explosion, msx/thrower.asm) as 
         scf
         ret
 
+        if V9K
+        if bm_reqc-X4_END
+        error "msx/ram2.asm: bm_reqc is not msx/ram.inc's X4_END"
+        endif
+        endif
 bm_req:                         ; (a broken crate, msx/crates.asm) HL = x, DE = y: the arcade's place of
         push hl                 ; its explosion, asked of msx/boom.asm (the far bank) in the first of
         ld hl,(BM_Q0)           ; BM_Q0 and BM_Q1 free; none free: none

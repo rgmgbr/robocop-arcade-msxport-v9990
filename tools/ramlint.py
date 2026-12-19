@@ -66,6 +66,7 @@ SIZE = {
     "ch_pic": "1", "VQ_SET": "1",                   # (FIX25) a flag and a state (msx/crane.asm, msx/van.asm), not up to
                                                     #   the next name
     "XS_B1": "XS_NA*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
+    "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN", "J4_HIT": "2*NSHOTS", "J4_GX": "3",   # (jy5) map 4's explosions and $29's block
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
@@ -77,7 +78,7 @@ OWN_NAME = [
                                                    #   every map whose job sets vf_job (map 2's van, map 3's crane, map 4's
                                                    #   boss, map 5's boss and robots, map 7's $25), as FAR4's x_vf_hcopy
                                                    #   appends to VF_DL while it is set (F12c13: map 7's FF_MP7 under it)
-    (r"AR_.*", (4,), "boss"),
+    (r"AR_(?!BLK|BOX|LN|NC|CU).*", (4,), "boss"),
     (r"ST3.*|CL_.*", (3, 4), "play"),
     (r"DBM_.*", (5, 6), "play"),                   # (M6b3) the bombs' slots: map 5's, kept free on map 6 for M6b2
     (r"BU_.*|BF_.*", (5,), "play"),
@@ -100,10 +101,11 @@ OWN_NAME = [
     (r"PAL_RAM", (2, 3, 4, 5, 6, 7), "play"),      # (M6b3) map 1's words lie there                # (M6b3) the robots' working block: map 5's, maps 6-7's (M6b2)
     (r"r_gh", (4,), "play"),                       # "map 4 only" (msx/equ.inc)
     (r"XS_B1", (1,), "play"),                      # (K2b) map 1's crowd slots (K2a: BITREV's page, maps 2-7's)
-    (r"XS_B2", (2,), "play"),                      # (K2b) map 2's crowd slots (K2a: C760h on, maps 2-7's free bytes;
-                                                   #   [play] meets the van scene's names too)
-    (r"H2_BLK|PS_X", (2,), "play"),                # (m2h) map 2's second slot H, its passengers' marks (msx/ram.inc:
-                                                   #   MAPRAM's and XS_B2's free bytes on map 2)
+    (r"XS_B2|PS_X", (2, 4), "play"),               # (K2b) map 2's crowd slots (K2a: C760h on, maps 2-7's free bytes;
+                                                   #   [play] meets the van scene's names too) and (m2h) their marks; (jy5)
+                                                   #   map 4's too
+    (r"H2_BLK", (2,), "play"),                     # (m2h) map 2's second slot H (msx/ram.inc: MAPRAM's free bytes there)
+    (r"EX4|AR_(BLK|BOX|LN|NC|CU)|J4_HIT|J4_GX|G4_(X|WAS|TL)", (4,), "play"),  # (jy5) map 4's own bytes (msx/ram.inc EX4 on)
     (r"h_rec2|tk_new", (2, 3, 4, 5, 6, 7), "play"),  # (jy2) the second pair's byte and her taker's first ticks: only map 2
                                                    #   sets them, but msx/ramx.asm x_h_step reads both on every map with a
                                                    #   pair: any other value there starts a second hostage (msx/far7.asm
@@ -171,6 +173,8 @@ K3R_V9K = ("SW_IA", "SW_IB", "PL", "FC_HD", "PL_CAND", "PL_BS", "PL_BM", "PL_MX"
 K3R_REASON = "(K3r) the V9990 edition's 20 bullets and the bombs after them over the V9958's sprite tables, never run there"
 
 GUARDED = {
+    "J4_GX": "(jy5) msx/v9k/v9gate4.asm j4i_gr writes it from the RAM copy's hook, put there on st_map 4 alone (r4_on)",
+    "EX4": "(jy5) msx/ram2.asm x_exs4 writes it behind st_map 4 (cp 4, jp nz,x_ex_spawn)",
     "front_mode": "read by game.asm restart (the next round: no attract), before the map's set-up fills MAPRAM",
     "outm32": _MAPS27 + "msx/budget.asm enu_pat calls it on DR_MIR, which only maps 2-7 set",
     "en2_rec": _MAPS27 + "msx/budget.asm en_rec jumps to it on st_ebank, a map with EN2 (maps 2-7)",
@@ -226,6 +230,11 @@ ALLOW.update({
     frozenset(("VN_XW", "tc_slot")): "map 1 has no boss bank (st_bbank 0): msx/enemies.asm en_step and vb_spawn read no van name",
     frozenset(("VN_WO", "tc_slot")): "map 1 has no boss bank (st_bbank 0): msx/enemies.asm en_step and vb_spawn read no van name",
 })
+# (jy5) map 4's places in the RAM code (msx/equ.inc X4_): code, not data
+ALLOW.update({frozenset((n, "ram2_code")): "(jy5) a place in msx/ram2.asm's code itself: x_en_room's room, dead in the V9990 edition"
+              for n in ("X4_BMC", "X4_EXS", "X4_EXF", "X4_EX7")})
+ALLOW.update({frozenset((n, q)): "(jy5) msx/ramx.asm x_hit_s, x_hit_e in q_dat's room: none of F7j's rules runs in the V9990 edition"
+              for n in ("X4_HS", "X4_HE") for q in ("q_pri", "q_taken", "q_ndef", "q_def")})
 # (F12a5) map 7's 96 rows fill MAPRAM's row table over FF_MP's pairs (maps 5-6's, MAPRAM+128): map 7's pairs lie at
 # FF_MP7 (CB80h), the page x_ff_init puts in FF_BASE; every FF_MP site takes its page from there (msx/fighters.inc)
 ALLOW.update({frozenset((n, "MAPRAM")): "map 7 (M7_ON 1): its fighters' pairs at FF_MP7 (FF_BASE, x_ff_init); FF_MP and"

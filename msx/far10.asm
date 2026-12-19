@@ -179,7 +179,11 @@ x_o0f10:
         cp 008h
         jp z,x_o08
         cp 012h
+        if V9K                  ; (jy5) its own, at the bank's end: the rest of the bank's code keeps its bytes and places
+        jp z,x4_o12             ; (maps 1 and 2 run as test ROM 54: tests/test_jy5.py)
+        else
         jp z,x_o12
+        endif
         ld a,(en_dead)          ; killed: its drop once (x_drop10), then the hop and the death script as the chainsaw
         or a                    ; thug's (msx/far6.asm sw_tick)
         jr z,ofa
@@ -2249,3 +2253,148 @@ smt_ln:                         ; (SPD7) L = the cell's line, cr_row x 16 modulo
         add a,a
         ld l,a
         ret
+
+        if V9K
+; --- (jy5) type $12, the junk slab, as the arcade's: x_o12 above is the MSX2 edition's
+x4_o12:                          ; (jy5) its tick, then the hop ($1D88E, after the bounce): asked by its touch on him (obj_step5
+        call x4_o12m             ; $560E: +$31 bit 1, bit 2 as the last punch left it) or by his punch (msx/far6.asm thp4: en_ph
+        ld a,(en_dead)          ; bit 3, and bit 4 its way: to the right). -2.25 from the next tick's move on, sound $26. Once a
+        or a                    ; touch: en_cool stays 24 while he falls or dies (bit 5)
+        ret nz
+        ld hl,en_ph
+        bit 1,(hl)
+        ret z                   ; (not rolling yet)
+        ld a,(en_cool)
+        cp 24
+        jr z,o4h1
+        res 5,(hl)
+        jr o4h2
+o4h1:
+        bit 5,(hl)
+        jr nz,o4h2
+        ld a,(hl)
+        or 28h
+        ld (hl),a
+o4h2:
+        bit 3,(hl)
+        ret z
+        res 3,(hl)
+        res 2,(hl)
+        bit 4,(hl)
+        jr z,o4h3
+        set 2,(hl)
+o4h3:
+        xor a                   ; (+$40 0: it may bounce on any row again)
+        ld (en_anim),a
+        ld hl,0FDC0h
+        ld (en_svx),hl
+        ld a,026h
+        jp sfx
+x4_o12m:
+        ld a,(en_dead)
+        or a
+        jp nz,o8_dead
+        ld hl,en_ph
+        bit 0,(hl)
+        jr nz,o4a
+        set 0,(hl)
+        ld hl,0
+        ld (en_svx),hl
+        xor a
+        ld (en_burst),a
+        ld (en_svf),a
+        ld (en_act),a
+o4a:
+        ld hl,en_ph
+        bit 1,(hl)
+        jr nz,o4c
+        ld a,1
+        ld (en_hid),a
+        ld hl,(en_x)
+        ld de,(rx)
+        or a
+        sbc hl,de
+        ld a,h
+        push af
+        call abs_hl
+        ld de,97
+        or a
+        sbc hl,de
+        pop bc
+        ret nc
+        ld a,b
+        rla
+        ld a,2
+        jr nc,o4b
+        ld a,6
+o4b:
+        ld hl,en_ph
+        or (hl)
+        ld (hl),a
+        ld a,00Bh
+        ld (en_burst),a
+        xor a
+        ld (en_hid),a
+o4c:
+o4c1:
+        ld hl,0FEC0h            ; -1.25
+        ld a,(en_ph)
+        and 4
+        jr z,o4d
+        ld hl,00140h
+o4d:
+        ld (en_vx),hl
+        ld hl,(en_svx)
+        ld de,40                ; + 0.15625
+        add hl,de
+        ld (en_svx),hl
+        ld (en_vy),hl
+        bit 7,h                 ; $1D800 to the letter: falling, the ground at x and y + its speeds' whole parts (x - 2 or + 1): where the last tick found none (+$42: en_ph bit 6) and its row, (y - 1) >> 3, is under the
+        jr nz,o4n              ; last bounce's (+$40: en_anim; 0 after a hop) it bounces: -2.25 from the next tick's move on,
+        ld e,h                  ; this one still falls (+$3C after $1D7CE's copy), sound $26. MAME j4h: 589, 595, 593; j4p: no
+        ld d,0                  ; second bounce at x 575, past the gantry's end
+        ld hl,(en_y)
+        add hl,de
+        push hl
+        ld a,(en_vx+1)
+        ld e,a
+        rla
+        sbc a,a
+        ld d,a
+        ld hl,(en_x)
+        add hl,de
+        pop de
+        call gnd_probe
+        or a
+        jr z,o4n
+        ld hl,(en_y)
+        dec hl
+        ld a,l
+        srl h
+        rra
+        srl h
+        rra
+        srl h
+        rra
+        ld c,a
+        ld a,(en_anim)
+        cp c
+        jr nc,o4s
+        ld a,c
+        ld (en_anim),a
+        ld hl,en_ph
+        bit 6,(hl)
+        set 6,(hl)
+        jp nz,o8_my
+        ld hl,0FDC0h
+        ld (en_svx),hl
+        ld a,026h
+        call sfx
+        jp o8_my
+o4s:   ld hl,en_ph
+        set 6,(hl)
+        jp o8_my
+o4n:   ld hl,en_ph
+        res 6,(hl)
+        jp o8_my
+        endif

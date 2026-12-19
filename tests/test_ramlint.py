@@ -69,7 +69,8 @@ class RamLint(unittest.TestCase):
             lt.run()
             free = {x for lo, hi in lt.free(4, 1) for x in range(lo, hi)}
             self.assertEqual(set(), free & (set(range(0xC8E0, 0xC8E7)) | set(range(0xC11C, 0xC133))))
-            self.assertIn(0xC8DF, free)
+            self.assertNotIn(0xC8DF, free)                      # (jy5: map 4's crowd slots, map 2's places)
+            self.assertNotIn(0xC760, free)
 
     def test_finds_a_map_4_name_on_its_presses(self):
         got = self.planted("ram.inc", "bcnt:      equ VARS+1280", "ZZ_P:      equ 0C120h ; 2: planted, map 4\n"

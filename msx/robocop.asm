@@ -155,7 +155,7 @@ st_after_w:                     ; (FAR2: msx/far2.asm x_st_after)
 pg_aim_w:                       ; (FAR10 since F7b: msx/pground_far.asm, FAR5's until then, FAR2's until room r1)
         ld a,FAR10_BANK
         call mapa
-        jp pg_aim
+pga_j:  jp pg_aim               ; (jy5: on map 4 a jp J4_PA: the conveyor under him: msx/v9k/v9gate4.asm)
 pg_ground_w:
         ld a,FAR10_BANK
         call mapa
@@ -293,7 +293,7 @@ r_attack:                       ; player_attack ($184D6): a punch without the gu
         or a
         jr nz,rat_punch
         ld a,(r_nshots)
-        call w_room             ; (by weapon: 3 shots, or weapon 1's fan with none on screen)
+rb_wr:  call w_room             ; (by weapon: 3 shots, or weapon 1's fan with none on screen; jy5: on map 4 J4_WR)
         ret nc
         xor a
         ld (r_24a),a

@@ -48,6 +48,10 @@ FIXED = ("game.asm", "ram2.asm", "ramx.asm")       # the fixed code: the main RO
 DEFS = {"LAB": 0, "CHEAT": 0, "INVULN": 0}          # the product build (unknown names: the first branch)
 CONDS = {"z", "nz", "c", "nc", "po", "pe", "p", "m"}
 XBANK = "FAR6_BANK"                                  # st_xbank: tools/mkrom.py's st_tab rows, maps 2-7
+XBANK4 = "FAR40_BANK"                                # (jy5) map 4's type bank, msx/far6.asm again: its code runs on map 4
+                                                     # alone, where st_xbank names it and msx/v9k/v9gate4.asm r4_ram writes
+                                                     # it over the RAM code's ld a,FAR6_BANK: what leaves the type bank at
+                                                     # A000h leaves FAR40 there
 KEEP = "KEEP"
 UNK = "UNK"
 ARG = "ARG"
@@ -230,6 +234,8 @@ class Lint:
         out = set()
         seen = set()
         own = (KEEP, unit.bank) if unit.bank else (KEEP,)
+        if unit.bank == XBANK4:
+            own += (XBANK,)
         work = [(start, KEEP, ARG, UNK, UNK, HLARG, (), ())]
         while work:
             st = work.pop()

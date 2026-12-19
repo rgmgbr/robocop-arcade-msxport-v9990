@@ -19,6 +19,7 @@
 ;   script ($5102): an explosion every 2 ticks at (16, -32), (-16, -32), (32, 16), (-32, 16) ($528A) with $25
 ;   (msx/boom.asm: two queued at most, the others dropped), drawn meanwhile ($4F8A), gone 8 ticks after the kill
 ;   (I: freed at MAME's F 435, the first explosion at F 418), its box and its touch with it.
+;   (jy5) The V9990 edition has the arcade's rule: his fist never reaches it, weapons 0 and 1 are spent on it (spr_hit).
 ; - Its underside (0, -2, 24, 2) touching his body costs 128 ($599C: his death), with the thugs' rule (not while he
 ;   draws his gun, nor in his states 4 and 6).
 PR_BOT:    equ 671+80          ; the spawn y + 80 (+$3A) of both of map 4's presses (records 16 and 17)
@@ -70,7 +71,9 @@ prt0d:
         inc c
         jr prt0c
 prt1:
-        call prs_w3
+        if V9K == 0
+        call prs_w3             ; (jy5: the V9990 edition tests every weapon where the press stands after its move: spr_hit)
+        endif
         ld ix,PRS
         call spr_one
         ld ix,PRS+PR_LEN
@@ -198,6 +201,16 @@ spr_hit:                        ; his punch, then its underside
         ld a,8
         ld b,24
         call spr_box
+        if V9K                  ; (jy5) his shots: 0 and 1 spent with no sound ($4C90[$1A] 0), 2 goes through, 3 destroys it, its
+        ld c,0                  ; first explosion at once; never his punch (REA punch_ok $4CF6[$1A] 0; MAME j4f: his fist on its
+        push ix                 ; box for 63 ticks, its energy still 1), and beside it his attack shoots
+        call x_msh
+        pop ix
+        cp 3
+        jr nz,spr_touch
+        call sp_kill
+        jp spr_dying
+        else
         ld a,(r_state)          ; (msx/solids.asm sd_fist: his fist, not in his states 2 on, not aiming up)
         cp 2
         jr nc,spr_touch
@@ -212,6 +225,7 @@ spr_hit:                        ; his punch, then its underside
         jp nz,sp_kill
         ld a,1                  ; not punching: his attack punches
         ld (close_any),a
+        endif
 spr_touch:
         ld a,(r_seq)            ; (the thugs' rule: msx/enemies.asm eh_touch)
         and 3
@@ -295,6 +309,9 @@ spr_dying:                      ; 4: its death script, an explosion every 2 tick
         call spr_add
         ex de,hl
         pop hl
+        if V9K                  ; (jy5) the explosions' table (msx/ram2.asm x_exs4; the presses are map 4's alone)
+        jp ex_spawn
+        endif
         push hl                 ; (msx/solids.asm sd_bmreq: the first of BM_Q0 and BM_Q1 free, else none)
         ld hl,(BM_Q0)
         ld a,h
@@ -344,6 +361,118 @@ sp_kill:                        ; IX -> a press: killed, 2,000 points, its death
         ld de,02000h
         jp score_de
 
+        if V9K
+; --- (jy5) his shots on a machine's hit box, bx_b: the presses' above, the magnets' (msx/magnet.asm, through fx_far). C = the
+; sound of a weapon 0 or 1 shot spent on it, 0 none. Out: A = 3 when a weapon 3 shot meets it (it destroys it), else 0.
+; obj_step3 ($4A40): weapons 0 and 1 are spent, their spark a tick later as everywhere (shot_spark $1146A: sk_put), weapon 2 goes
+; through an armoured one. The shots have moved this tick (task_0d before task_19: msx/v9k/v9gate4.asm J4_PK); weapon 1 by its
+; own boxes ($CB96: msx/far6.asm w1_img, its copy in the RAM of page 1). IX, BC, DE, HL spent.
+x_msh:
+        ld ix,shots
+        ld b,NSHOTS
+msh1:
+        push bc
+        ld a,(ix+0)
+        cp 0FFh
+        jr z,msh9
+        cp 48
+        jr nc,msh_w3
+        cp 32
+        jr nc,msh9              ; (never made)
+        and 0F8h
+        cp 8
+        jr z,msh9               ; (weapon 2)
+        call msh_lst
+        call msh_box
+        jr z,msh9
+        ld a,0CBh               ; spent
+        call sk_put
+        ld (ix+0),0FFh
+        ld hl,r_nshots
+        ld a,(hl)
+        or a
+        jr z,msh3
+        dec (hl)
+msh3:
+        pop bc
+        push bc
+        ld a,c
+        or a
+        call nz,sfx
+msh9:
+        pop bc
+        ld de,SHOT_LEN
+        add ix,de
+        djnz msh1
+        xor a
+        ret
+msh_w3:
+        ld hl,sbw3
+        call msh_box
+        jr z,msh9
+        pop bc
+        ld a,3
+        ret
+msh_lst:                        ; IX -> a shot of weapon 0 or 1: HL -> its boxes
+        ld a,(ix+0)
+        cp 16
+        jr nc,msl1
+        ld e,a                  ; (msx/far6.asm th_sboxes)
+        ld d,0
+        ld hl,shot_kind3
+        add hl,de
+        ld a,(hl)
+        ld hl,shot_boxes
+        jr msl2
+msl1:
+        and 7
+        ld hl,robo_sprites+25+W1_PTO    ; (msx/far6.asm W1_PT)
+msl2:
+        add a,a
+        ld e,a
+        ld d,0
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ret
+msh_box:                        ; HL -> a box list (count, then dx, dy, half w, half h): at the shot IX against bx_b: NZ on one
+        ld b,(hl)
+        inc hl
+msb1:
+        push bc
+        ld a,(hl)
+        inc hl
+        push hl
+        ld l,(ix+2)
+        ld h,(ix+3)
+        call spr_add
+        ld (bx_a),hl
+        pop hl
+        ld a,(hl)
+        inc hl
+        push hl
+        ld l,(ix+5)
+        ld h,(ix+6)
+        call spr_add
+        ld (bx_a+2),hl
+        pop hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld (bx_a+4),de
+        push hl
+        call box_hit
+        pop hl
+        pop bc
+        ret nz
+        djnz msb1
+        xor a
+        ret
+        else
+
 prs_w3:                         ; weapon 3's shots (msx/solids.asm w3_tick moved them this tick; its box w3_box's,
         ld iy,shots             ; half 24 x 24): a live press one meets, killed
         ld b,NSHOTS
@@ -384,6 +513,7 @@ pw1:
         call box_hit
         ret z
         jp sp_kill
+        endif
 
 prs_set:                        ; x, y, variant
         dw 807, 671

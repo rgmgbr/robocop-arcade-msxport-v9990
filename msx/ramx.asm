@@ -33,7 +33,8 @@ x_xs_loop2:                     ; (msx/enemies.asm eu_xs, map 2) the crowd slots
         ld a,XS_S
         ld (cur_slot),a
 xl2a:
-        call pump               ; (an entry point the logic calls, as map 1's loop does: tools/renderlint.py FIX)
+xl2_p:  call pump               ; (an entry point the logic calls, as map 1's loop does: tools/renderlint.py FIX; jy5: on
+                                ; map 4 a call of x_hit_s: msx/v9k/v9gate4.asm r4_ram, in this RAM copy)
         call sl_in
         ld a,(en_on)
         or a
@@ -74,7 +75,7 @@ xl2c:
         ld a,XS_S+XS_N2T
         cp (hl)
         jr nz,xl2a
-        jp rp_tick
+xl2_e:  jp rp_tick              ; (jy5: on map 4 a jp x_hit_e)
 x_sm2x:                         ; (m2h2, b16: msx/shots.asm sm_m27, IX -> a shot, maps 2-7) FAR6's x_sm_two: C off the
         ld a,FAR6_BANK          ; screen (freed), NZ on it (on to the ground's test); Z NC maps 3-7: their bounds as before
         ld hl,sm_two6
@@ -519,7 +520,55 @@ hx_out:
 ; (h_step's entry at the overlay's last 3 bytes, RAMX_END - 3: an entry added to the table above would
 ; move every label after it, and the same-logic check names map 1's words in MAPRAM by them)
         ds q_dat-$, 0
+        if V9K                  ; (jy5) q_dat's 60 bytes are code's here: none of F7j's rules runs (below)
+; (jy5) map 4 alone, from here to q_dat's end: x_xs_loop2's places xl2_p and xl2_e changed by msx/v9k/v9gate4.asm r4_ram;
+; map 2 runs the loop above with test ROM 54's bytes at test ROM 54's places (tests/test_jy5.py): a picture a little later
+; changes what its gate decides
+x_hit_s:                        ; (xl2_p) the marks of weapons 2 and 3 by slot: sh_hit's bytes hold 8 slots, w2_bit's bit is
+        ld a,(cur_slot)         ; the slot mod 8. Before slot 8 its bytes change places with J4_HIT's first three, before
+        and 7                   ; slot 16 with the second; after slot 22 back, in the other order
+        call z,x_hit_sw
+        jp pump
+x_hit_e:                        ; (xl2_e) sh_hit the first slots' again
+        call x_hit_sw
+        jp rp_tick
+x_hit_sw:
+        ld a,(cur_slot)
+        ld hl,J4_HIT
+        cp XS_S+8
+        jr c,xhs0               ; (slot 8)
+        ld l,(J4_HIT+NSHOTS)&255
+        jr z,xhs0               ; (slot 16)
+        call xhs0               ; (the end)
+        ld l,J4_HIT&255
+xhs0:
+        ld de,sh_hit
+        ld b,NSHOTS
+xhs1:
+        ld c,(hl)
+        ld a,(de)
+        ld (hl),a
+        ld a,c
+        ld (de),a
+        inc hl
+        inc de
+        djnz xhs1
+        ret
+        if ((J4_HIT&255)+2*NSHOTS > 256) | (XS_S-8)
+        error "msx/ramx.asm: J4_HIT across a page, or XS_S not 8 (x_hit_sw)"
+        endif
+        ds qx_push-$, 0
+        else
         ds qx_push-q_dat, 0     ; (F7j) map 4's queues' state (msx/ram.inc q_dat: zero at each map's start)
+        endif
+        if V9K
+x_qx_push:                      ; (jy5) none of F7j's rules in this edition: map 4's records queue and come as map 2's (the
+        ret                     ; crowd slots, the gate's places apart: msx/v9k/v9gate.asm v9g_full), in the arcade's order;
+        ds qx_turn-$, 0         ; nobody parked, no one street slot and one up high
+x_qx_turn:
+        ret
+        ds f10c-$, 0
+        else
 x_qx_push:                      ; (F7j; msx/enemies.asm's spawner, map 4) its push in FAR10 (msx/far10.asm x_q_push10),
         pop af                  ; then the next record
         ld a,q_push10&255
@@ -535,6 +584,7 @@ x_qx_turn:                      ; (F7j; msx/enemies.asm sp_turn, map 4's street 
 qxt1:
         pop af
         jp spt_rec
+        endif
         if (x_qx_push-qx_push) | (x_qx_turn-qx_turn)
         error "msx/ramx.asm: qx_push or qx_turn not at msx/equ.inc's"
         endif
@@ -582,7 +632,7 @@ sdc:                            ; A = the entry's low byte in FAR6's table (sd_t
         ld (sdc_j+1),a          ; BC, DE, HL as given; A and F back as it leaves them, A000h as it was
         ld a,(sh_a)
         ld (sdc_b+1),a
-        ld a,FAR6_BANK
+sdc_a:  ld a,FAR6_BANK          ; (jy5: FAR40's on map 4, here and at x_sm2x and sdfw_a: msx/v9k/v9gate4.asm r4_ram)
         call mapa
 sdc_j:  call sd_tick6
         push af
@@ -601,11 +651,16 @@ x_sd_fw:                        ; (FAR6's sd_feed, IX -> a strip, A the side) fo
         pop af
         call fo_where18
         push af
-        ld a,FAR6_BANK
+sdfw_a: ld a,FAR6_BANK
         call mapa
         pop af
         ret
 
+        if V9K
+        if (xl2_p-X4_X1) | (xl2_e-X4_X2) | (x_hit_s-X4_HS) | (x_hit_e-X4_HE) | (x_sm2x-X4_B1) | (sdc_a-X4_B2) | (sdfw_a-X4_B3)
+        error "msx/ramx.asm: map 4's places or entries not at msx/ram.inc's X4_"
+        endif
+        endif
 x_sd_hook:                      ; (map_word's end, maps 2-7) DE = a cell's word, BC = its column x 2, mw_row its
         ld a,(mw_row)           ; row: where a solid's cell lies there, its tile by the states its objects
         add a,(PAL_RAM+SDR_RIX)&255     ; take in the map's words (SO_MP) in DE's bits 0-8, its ground bits

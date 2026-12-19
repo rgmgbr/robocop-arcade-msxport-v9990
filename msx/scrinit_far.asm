@@ -4,9 +4,11 @@
 ; cleared), moved from msx/vdp.asm for the fixed code's room.
 screen_init:
         if V9K                  ; (K3g) the V9990 edition's V9958 keeps the boot's message: its screen set up at the boot
-        ret
-        endif
+        jp scr_on4              ; (jy5) here at every round's set-up, map 1's too: map 4's own code in the RAM copy of page 1,
+        db 0                    ; on there and off on every other map (the ret and the dead ld hl,regtab of before: 4 bytes)
+        else
         ld hl,regtab
+        endif
 si_loop:
         ld a,(hl)
         cp 0FFh

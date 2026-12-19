@@ -46,7 +46,7 @@ GTT:       equ 13               ; +$1C
 GHOLD:     equ 14               ; +$3B: a grab under way
 GSVX:      equ 15               ; word: +$3C, the speed the grab stopped
 GRH:       equ 17               ; +$45: its riders hold
-GOFF:      equ 18               ; +$47: its grabs off for good (after his escape)
+GOFF:      equ 18               ; +$47: its grabs off for good (after his escape): bit 0; bit 1 (jy5, V9K) its arm's touch on
 GCL:       equ 19               ; +$19: the claws' action it asks
 GHP:       equ 20
 GFL:       equ 21               ; its hit's flash (ticks)
@@ -136,6 +136,7 @@ B4_BR1:    equ 21
 B4_BC0:    equ 96
 B4_TEMPL:  equ 0                ; a $1D v2 record of map 4's list: the riders' en_spawn (then placed as boss4_spawn's)
 B4_RSLOT:  equ 6                ; (their cur_slot: the field slots, none in map 4)
+SP_AP4:    equ 7                ; (jy5) sp_ap's places (msx/v9k/v9gate.asm SP_APN)
 
 ; --- the tick (bb_call from msx/ed209.asm x_ed_tick)
 x_b4_tick:
@@ -208,6 +209,7 @@ bt_lock:
         ld hl,(B4Q_T)
         inc hl
         ld (B4Q_T),hl
+        if V9K == 0
         ld a,(B4Q_SET)
         cp 4
         jr z,bt_set
@@ -220,6 +222,7 @@ bt_lock:
         ld hl,62
         ld (B4Q_T),hl
         ret
+        endif
 bt_set:
         ld hl,(B4Q_T)
         ld de,63
@@ -227,6 +230,26 @@ bt_set:
         sbc hl,de
         ret c
         jp nz,b4_life
+        if V9K                  ; (jy5) whoever the crowd's gate still holds comes in first, as map 2's backlog before the
+        ld hl,sp_q              ; van (the arcade's 62 records are all in by then): the set waits at T + 62 while one of
+        ld a,(hl)               ; the three queues or a place apart (msx/v9k/v9gate.asm sp_ap) holds a record. Those alive
+        ld de,SPQ_LEN           ; fight on beside the vehicles, through the arrest too
+        add hl,de
+        or (hl)
+        add hl,de
+        or (hl)
+        ld hl,sp_ap
+        ld b,SP_AP4
+btw1:   or (hl)
+        inc hl
+        djnz btw1
+        or a
+        jr z,btw2
+        ld hl,62
+        ld (B4Q_T),hl
+        ret
+btw2:
+        endif
         ld a,2                  ; T + 63: the boss tune and boss4_spawn
         ld (ED_PH),a
         ld (mus_q),a
@@ -269,6 +292,17 @@ bi3:
         xor a                   ; (the van's crew rule: the arena's enemies still waiting for a sprite slot never
         ld (sp_q),a             ; come; none may start a mover, whose slabs' lines in page 3 hold pieces now)
         ld (sp_q+SPQ_LEN),a
+        endif
+        if V9K
+        ld a,(snd_spn)          ; (jy5) the riders count for no voice (obj_spawn's $45 at every tenth thug: the vehicles make
+        push af                 ; theirs themselves; MAME j4n, j4x: none at 1528, 1070)
+        xor a
+        ld (snd_spn),a
+        call bi_rid4
+        pop af
+        ld (snd_spn),a
+        ret
+bi_rid4:
         endif
         ld iy,R_BLK             ; the four riders, made at once (no sprite slot: the job draws them)
         ld hl,2127
@@ -347,6 +381,15 @@ b4_life:
         ld a,(G1+GON)
         cp 3
         jp nz,b4_want
+        if V9K                  ; (jy5) six ticks later, once the last explosions are over (MAME j4n, j4x, j4b, j4s: the last
+        ld hl,G0+GDT            ; vehicle gone at 4023, $01 at 4029), the silence: a dead group's GDT, 0 by then, counts
+        inc (hl)                ; them; his energy as it stands then (msx/arrest9k.asm)
+        ld a,(hl)
+        cp 7
+        jp c,b4_want
+        ld a,(r_energy)
+        ld (AR_EN),a
+        endif
         ld hl,eb_tab            ; every enemy projectile and grenade goes (proj_clear $2940)
         ld de,EB_LEN
         ld b,EB_N
@@ -389,6 +432,21 @@ bl_grp:                         ; IX -> a group, C = its index (0 v1, 1 v2)
         inc hl
         ld (ix+GAGE),l
         ld (ix+GAGE+1),h
+        if V9K                  ; (jy5) type $22's own ages, 80, 144 and 272 ($3594; MAME 81, 145, 273), not the van's
+        ld a,c
+        or a
+        jr nz,blg1
+        ld de,80
+        sbc hl,de
+        jr z,blg0
+        ld de,144-80
+        sbc hl,de
+        jr z,blg0
+        ld de,272-144
+        or a
+        sbc hl,de
+        jr nz,blg1
+        else
         ld a,c
         or h
         jr nz,blg1
@@ -399,6 +457,7 @@ bl_grp:                         ; IX -> a group, C = its index (0 v1, 1 v2)
         jr z,blg0
         cp 240
         jr nz,blg1
+        endif
 blg0:
         ld a,04Dh
         call sfx
@@ -555,13 +614,13 @@ va5:                            ; 5 ($AC44): back home; there the riders hold, t
         adc hl,de
         ld e,(ix+GHOME)
         ld d,(ix+GHOME+1)
+        or a
+        sbc hl,de               ; CY: next < home
         bit 7,(ix+GVX+1)
         jr z,va5p
-        ex de,hl                ; (left: on while home <= next)
+        ccf                     ; (left, $AC60: on while home <= next, so it stands at home itself, not a pixel short)
 va5p:
-        or a                    ; (right: on while next < home)
-        sbc hl,de
-        jr nc,va5_home
+        jr nc,va5_home          ; (right, $AC68: on while next < home)
         call v22_tracks
         jp v22_grab
 va5_home:
@@ -805,6 +864,9 @@ aa2:
         ld (ix+C0+CL_LEN+CACT),3
         jr a_move
 aa2off:
+        if V9K                  ; (jy5) from here on its arm touches him (obj_23 $AD50: +$27 3 as it first comes down with the
+        set 1,(ix+GOFF)         ; grabs off, not while it goes up from his escape: MAME j4n, ticks 2398-2426, none)
+        endif
         ld de,-40               ; (grabs off) down while its y <= the vehicle's y - 40
         call arm_lim
         jr c,a_move
@@ -1056,12 +1118,45 @@ chd_esc:
         ld (ix+GVX+1),a
         ld (ix+GHOLD),0
         ld (ix+AACT),3
-        ld (ix+C0+CON),0
-        ld (ix+C0+CL_LEN+CON),0
         xor a
         ld (ST3_E),a
+        if V9K                  ; (jy5) the claws' own deaths: 400 points and an explosion each (below)
+cl_burst:                       ; both claws of the group destroyed, those still there ($5100 for $24: F2, its explosion at
+        ld iy,C0                ; (0, -12), $5136; sound $25; not drawn from this tick on: MAME j4n 2397 (his escape),
+        call clb1               ; j4x 1501 (the tick after the vehicle's death)); A, BC, DE, HL, IY spent
+        ld iy,C0+CL_LEN
+clb1:
+        push iy
+        pop de
+        push ix
+        pop hl
+        add hl,de
+        push hl
+        pop iy                  ; IY -> the claw
+        bit 0,(iy+CON)
+        ret z
+        ld (iy+CON),0
+        ld l,(ix+AY)            ; (its y: the arm's + 16)
+        ld h,(ix+AY+1)
+        ld de,16-12
+        add hl,de
+        ex de,hl
+        ld l,(ix+GX)
+        ld h,(ix+GX+1)
+        ld c,(iy+CDX)
+        ld b,(iy+CDX+1)
+        add hl,bc
+        call ex_spawn
+        ld a,025h
+        call sfx
+        ld de,0400h
+        jp score_de
+        else
+        ld (ix+C0+CON),0
+        ld (ix+C0+CL_LEN+CON),0
         ld de,0800h             ; (400 points, two claws)
         jp score_de
+        endif
 hold_tab:  db 10, 15, 22, 13, -12, -17, -25, -17, -12, -16, -24, -15, 9, 14, 21, 17
 
 ; --- the riders ($1D v2, obj_1d $A772 and thrower_act2 $A912): each block run as en_update runs a slot (as msx/van.asm
@@ -1168,7 +1263,8 @@ bro_dead:                        ; killed: the slot up high takes it at once, it
         ld hl,en_move
         call fx_keep
 bro_h:
-        ld de,sl_blk+SL_LEN
+        if V9K == 0             ; (jy5: the V9990 edition draws every block: he falls and lies in his own, as the arcade's
+        ld de,sl_blk+SL_LEN     ; rider keeps his object)
         ld a,(de)
         or a
         jr nz,bro_out
@@ -1178,6 +1274,7 @@ bro_h:
         call fx_keep
         xor a
         ld (en_on),a
+        endif
 bro_out:
         pop de
         ld hl,en_on
@@ -1254,6 +1351,9 @@ bhz1:
         jr nz,bhz_touch
         inc a
         ld (B4Q_PH),a
+        if V9K
+        call pk_set             ; (jy5) its spark (obj_step4 $5570: punch_spark_at)
+        endif
         ld a,00Bh
         call sfx
         ld a,4
@@ -1296,7 +1396,11 @@ bhz_t1:
         call g_boxm
         call box_hit
         jr nz,bhz_t2
+        if V9K
+        bit 1,(ix+GOFF)         ; (jy5: aa2off)
+        else
         bit 0,(ix+GOFF)         ; (F7f2) its arm, its grabs off (+$27 3): its boxes touch him too ($CCD0's are its
+        endif
         ret z                   ; hit boxes; touch_loss and knock_dist $23: 4, 32)
         bit 0,(ix+AON)
         ret z
@@ -1326,6 +1430,10 @@ bhz_ta:
         ld (r_knock),a
         ret
 bhz_t2:
+        if V9K                  ; (jy5) its own loss by a touch of its body, 1 ($4D24[$22]; the arm's and the claws' 0): MAME
+        ld a,1                  ; j4n 2427, j4b 1981, j4s 3220, 20 to 19
+        call g_damage
+        endif
         ld (ix+GCOOL),24
         ld a,4*DAMAGE_X
         call robo_loss
@@ -1486,8 +1594,10 @@ gd2:
 
 v22_dead:                       ; ($B2F6) its riders killed, its claws destroyed, the turn the other's
         xor a
+        if V9K == 0
         ld (ix+C0+CON),a
         ld (ix+C0+CL_LEN+CON),a
+        endif
         ld (ix+GHOLD),a
         ld (ix+GVX),a
         ld (ix+GVX+1),a
@@ -1495,6 +1605,11 @@ v22_dead:                       ; ($B2F6) its riders killed, its claws destroyed
         xor 1
         inc a
         ld (B4Q_TURN),a
+        if V9K                  ; (jy5) the claws' and the riders' own deaths come the tick after ($B2F6 only zeroes their
+        ret                     ; energies: each dies in its next step; MAME j4x: the vehicle 1500, they 1501), from
+vd_d1:                          ; bl_dying: 800 points and 300 a rider
+        call cl_burst
+        endif
         call rid_blk            ; the riders: killed (obj_damage), their deaths as a shot's
         ld b,2
 vdd1:
@@ -1532,6 +1647,12 @@ vdd2:
         ret
 
 bl_dying:                       ; its death script: the pairs' ticks ($50BC); after the fourth its arm goes
+        if V9K
+        ld a,(ix+GDT)           ; (jy5: the first pair, its 3 ticks whole: the tick after its death)
+        sub 3
+        or (ix+GDS)
+        call z,vd_d1
+        endif
         dec (ix+GDT)            ; (v22_drop_arm $B5D8); after the last it is gone
         ret nz
 bl_step:                        ; (F7h2) the next pair (GDS: 5 x the pair, FAR10's B4DIE_AT row): its ticks and
@@ -1565,6 +1686,11 @@ bld2:
         ld e,(hl)
         inc hl
         ld d,(hl)               ; DE = its y
+        if V9K                  ; (jy5) the V9990 edition's explosions (EX4) stand at the arcade's own place, 8 lower than the
+        ld hl,8                 ; script's (the 2/3 picture's)
+        add hl,de
+        ex de,hl
+        endif
         pop af
         call map8
         ld l,(ix+GX)
@@ -1577,6 +1703,11 @@ bld2:
         ld a,025h
         jp sfx
 
+        if V9K                  ; (jy5) the V9990 edition draws none of it on the V9938's pages: their job, its steps
+b4_want:                        ; and the set-up (b4_load: jy2's B4Q_SET 4 skips it) left out, 4 KB of FAR11 for map 4's
+x_b4_feed:                      ; rules
+        ret
+        else
 ; --- the picture wanted now, a group at a time: the one that differs from the page shown (the job draws it there)
 b4_want:                        ; (also from the flip's step, feed_step's, which may run inside a group's tick: the
         ld a,(b4_g)             ; group being run kept)
@@ -3359,6 +3490,8 @@ bt1:
 bt2:
         ld hl,cmd_p
         jp vdp_cmd_go
+
+        endif
 
 ; the job's scratch (the tile cache's RAM: B4+242 on, tc_slot+306)
 b4_g:      equ B4+242           ; the group being run (0 v1, 1 v2)

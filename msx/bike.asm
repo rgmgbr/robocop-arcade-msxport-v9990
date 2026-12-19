@@ -269,7 +269,7 @@ ex_first:                       ; an explosion's first picture, for a tick (expl
         ld (en_y),hl
         xor a
         ld (en_xf),a
-        ld (en_yf),a
+exf_e:  ld (en_yf),a            ; (jy5: on map 4 a jp X4_EXF: msx/v9k/v9gate4.asm r4_ram, in this RAM copy)
         ret
 ex_at:                          ; (the arcade's places less 8: the 2/3 explosion's middle 16 above its
         dw 16, -16              ; position, the arcade's 24: their middles stay the arcade's)
@@ -279,6 +279,9 @@ ex_at:                          ; (the arcade's places less 8: the 2/3 explosion
 
 x_ex_ai:                        ; an explosion's tick (obj_0e $546C: its pictures 2-6 two ticks each,
         if V9K                  ; durations at $54B2; the first only on its first tick)
+        if (x_ex_ai-X4_S4) | (exf_e-X4_S3)      ; (jy5: on map 4 a jp X4_EX7 here)
+        error "msx/bike.asm: x_ex_ai, exf_e not at msx/ram.inc's X4_S4, X4_S3"
+        endif
         ld hl,ex_ai7            ; (K3o) the V9990's: FAR7's msx/bike2.asm x_ex7, the bike's three at the arcade's ticks
         jp f7_call
         else
