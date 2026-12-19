@@ -11760,3 +11760,24 @@ Round 5 of the player, the narcotics factory, is the code's map 3. The report, o
 - The ITEM label does not show over its weapon in the open at (928, 632). And NF8's four small things: his shot that hits vanishes a tick early, the length of his green, the muzzle flash behind its bullet, the gunmen's bullets a pixel up and left.
 
 **Left:** test ROM 57 with its notes, and the user's look at it. A real V9990 has shown none of this; NF8's note on the OPL4 (a voice's start and the interrupts) is every round's, for the main thread to decide.
+
+## NFT57 (2026-12-19): test ROM 57: round 5, the narcotics factory
+
+Test ROM 57 and its two cheat twins (F5; F5 with invulnerability), built from main's 514f1229 in a fresh clone (W/m2t48) by tools/v9k/jyt56/btest2.sh. The notes:
+tools/v9k/nft57/mknotes57.py. The report, the checksums and the sheets: build/archive/nft57/.
+
+**Verified (V):**
+- **V [NFT57] the build:** 515 tests OK in the fresh clone (7 skipped), the lints clean. The plain ROM is 49c759bd, the F5 ROM c239e890, the invulnerable one 2ecc7fe6. The first two are NF7's
+  joined ROM and its twin but for the ten bytes of the number, so NF7's, NF8's and NF9's checks hold for them.
+- **V [NFT57] the runs,** on the bytes as sent, each on a fresh machine with random power-on RAM, every sheet looked at:
+
+| Run | Machine | Result |
+|---|---|---|
+| Rounds 2, 3, 4 and 5 from the 2 key, by keys alone, no F5 (tools/v9k/nft57/chain57.tcl) | FS-A1GT, OPL4 | each round to its real end: 38 targets (100 %), round 4 in 2,822 ticks, round 5 in 5,292; 180,200 points (RD 03, 08:30), the name entry, the front three times round |
+| The F5 ROM: F5 at 45, 95, 125, 160 and 210 s | FS-A1GT, OPL4 | rounds 1 to 5, 101,700 points, the name entry, the front |
+| The invulnerable F5 ROM, the 5 key, nobody at F5 | FS-A1ST, no OPL4 | round 5 to its end in 5,292 ticks, the energy full all the way; 68,100 points (RD 03, 03:16), the name entry, the front |
+| The plain ROM, the 5 key and then no key for five minutes | FS-A1ST, no OPL4 | TIME red under 0:30, the life lost at 0:00, the new one with 4:00 |
+| No key from the reset for 160 s | FS-A1ST, no OPL4 | the attract goes round |
+
+**Left:** the user's test of round 5. No real V9990 has run it. For the user to decide, none of it round 5's alone: round 4's police light and its thrown men's khaki (NF7's notes on round 4); the start of a
+sampled sound on the OPL4 (NF8, "for a real machine"), which the testers' page now asks about.

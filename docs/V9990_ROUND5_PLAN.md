@@ -9,7 +9,8 @@ does after round 4 today (the record's name entry, then the front). What comes n
 
 Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k. The steps are named nf0, nf1, ... (section 4).
 
-**State** (2026-12-19, 12:15): nf0 to nf3 run side by side since 11:11. Section 3 is corrected by what they measured (marked nf0 to nf3).
+**State** (2026-12-19, 17:30): steps nf0 to nf9 are done and merged; test ROM 57 (docs/V9990_PLAN.md, NFT57) has the whole round and waits for the user's
+test. Section 3 is corrected by what the first steps measured (marked nf0 to nf3).
 
 ## 1. What is known
 
