@@ -107,8 +107,8 @@ def main():
             print(f"  {n}: MAME {M.get(n, 0)}, the port {P.get(n, 0)}{'' if M.get(n, 0) == P.get(n, 0) else '  <--'}")
         return None
     if z.expl:
-        def starts(d):
-            return {(n, x, y) for n, v in d.items() for (p, x, y) in v if p == 1}
+        def starts(d):                                          # (the arcade's shows its second picture first when its place in the table comes after its maker's)
+            return {(n, x, y) for n, v in d.items() for (p, x, y) in v if not any((x, y) == w[1:] for w in d.get(n - 1, []))}
         M = {n: [(o["frame"], o["x"], o["y"]) for o in tr[n]["objs"].values() if o["type"] == 0x0E] for n in ks}
         P = {n: [(v[1], v[3], v[4]) for v in lg.X.get(n, [])] for n in ks}
         m, p = starts(M), starts(P)
