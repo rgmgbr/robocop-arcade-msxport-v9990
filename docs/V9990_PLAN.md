@@ -11307,13 +11307,13 @@ Round 5 of the player, the narcotics factory, is the code's map 3. `make -f Make
   turned over 40 degrees, whose lightness is moved by 18 or which has gone grey, but RoboCop's blue-grey pen (0.8 % of his pixels: under the HUD and at his boots), the cab's brightest orange (1.1 % of it) and one grey-green pen of the solids (0.3 %).
 - **V [NF3] the sprites with no gate,** on every tick: 10.0 % of the ticks have a line over 16 (6.1 % without POWER's five sprites), 35 at most; the whole picture never passes 109 of 125. The worst stretch is the left side's floors (13.6 %), the worst lines are the clamps' while two floors are full.
 - **V [NF3] what stands under the HUD:** in the bands' colours 179 pixels of 187.6 million, all on the roof's last lines (bullets, the chainsaw man, an explosion); on the floors none.
-- **V [NF3]** tests/test_nf3.py: 11 tests; 18 faults put into the data on purpose were all noticed. make and a run by hand give the same bytes. The suite in this clone: one file fails for want of a file that only the whole ROM's build writes (tests/test_jy7.py, build/v9k/game4/v9k4e.inc).
+- **V [NF3]** tests/test_nf3.py: 11 tests; 18 faults put into the data on purpose were all noticed. make, a run by hand and a run from heads that already hold the MT give the same bytes. The suite: 0 failed.
 
 **Where the plan (docs/V9990_ROUND5_PLAN.md, section 3) was wrong (V, the captures' sprite lists):** only the flights are in the arcade's palette 14; the slab is in 11, the clamps and the bar in 12, the ball and its chain in 2, the rail in 1, the cab in 1 and 11. The sky comes into view at the arcade's camera y 363, on flight 6. The hostage's +$13 is
 12 on this round, 8 on round 4: other pictures. What the arcade draws before its list 4 is behind the flights, always; a slab and an explosion by their slot against the flight's; on the roof nobody is behind the cab.
 
 **Inferred (I):**
-- The loss's figures are a formula's; that the pairs look right is this step's own eye on the fourteen previews and some forty crops at four to twelve times the size. The user has not seen them yet.
+- The loss's figures are a formula's; that the pairs look right is this step's own eye, on the fourteen previews and on crops at four to twelve times the size. The user has not seen them yet.
 - The palette's writes by line are round 4's practice. No real V9990 has shown round 5.
 
 **Known differences, for the notes of the test ROM:** the chainsaw man in front of the rail's legs; flights 3 and 5 show their edge 3 to 4 ticks early; drums, tanks and the roof's slab with fewer shades; RoboCop's blue-greys plain grey under the HUD's top group; the light on the sniper's and the chainsaw man's skin a little more orange; the bullets' dot
