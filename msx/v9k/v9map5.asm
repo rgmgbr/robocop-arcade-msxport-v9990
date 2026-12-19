@@ -385,8 +385,8 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         if KEYMAP+P4_NKEY > M5_R6B
         error "msx/v9k/v9map5.asm: map 3's keys reach M5_R6B (msx/v9k/v9ram5.inc)"
         endif
-        ld hl,M5_W4
-        ld de,M5_W4+1
+        ld hl,M5_T4
+        ld de,M5_T4+1
         ld bc,255
         ld (hl),0
         ldir
