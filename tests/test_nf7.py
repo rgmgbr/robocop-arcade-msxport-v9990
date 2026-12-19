@@ -1,5 +1,5 @@
-"""Step nf7 (2026-12-19): the label of the weapon that lies in the open on round 5's floor 752, the police car's roof light, and the step's own eyes
-(tools/v9k/nf7/n7seen.py). Every check here is also given a fault, and must find it. The first three classes with a build tree only.
+"""Step nf7 (2026-12-19): the label of the weapon that lies in the open on round 5's floor 752, the police car's roof light, the colours of the men
+thrown, and the step's own eyes (tools/v9k/nf7/n7seen.py). Every check here is also given a fault, and must find it. All but the last with a build tree only.
 
 - msx/solids.asm sd_mark as each round's type bank has it, run in a small Z80 (tools/v9k/nf0/z80mini.py) against the arcade's rule (solid_near $1A1EC):
   from the tick in which he is within 63 px across and 111 down the label is there, closes in from 4 to 0, a step every fourth turn, and stays;
@@ -7,6 +7,7 @@
 - msx/v9k/v9pic4.asm q4_one, round 5's and round 4's: what is drawn of a solid and its label, turn by turn of $FF800A (solid_item_mark $1A2BC);
 - msx/v9k/v9gate5.asm r5_spw and msx/v9k/v9map5.asm r4_rnd: the light's picture tick by tick from the round's start (MAME n5u, n5s, n5n: the second for
   38 ticks, then one every 4);
+- the head's table of pictures (tools/v9k/nf3/nf3_sprites.py): a man thrown ($02) keeps the colours he had, whatever gun he carried;
 - n7seen.py's clumps of pixels."""
 import importlib.util
 import itertools
@@ -222,6 +223,32 @@ class Light(Case):
         still = self.bank[43][:at + 3] + bytes([0xB7]) + self.bank[43][at + 4:]
         self.assertNotEqual(self.turns(self.start(), len(self.ARCADE), still), self.ARCADE)
         self.assertNotEqual(self.turns(bytes([4, 0]), len(self.ARCADE)), self.ARCADE)                               # (an_init's own start)
+
+
+@unittest.skipUnless(np is not None and built(), "no numpy, or no build tree")
+class Thrown(unittest.TestCase):
+    """ENTAB's numbers of type $02: set x frames x guns x facings (msx/v9k/v9r5.asm's: 0 the thugs', 1 the blue men's, 3 the third palette's)"""
+    @classmethod
+    def setUpClass(cls):
+        sys.path[:0] = [str(ROOT / "tools/v9k/nf3"), str(ROOT / "tools/v9k/jy3")]
+        import nf3com
+        import v9pic5
+        d, m4 = v9pic5.Data(), nf3com.Map4()
+        at = d.e["V9_ETYPE"] + 4 * 2
+        cls.base, cls.nf, cls.ent, cls.ent4 = d.h[at] | d.h[at + 1] << 8, d.h[at + 2], d.ent, m4.ent
+
+    def wrong(self, ent):
+        """the numbers for a gun whose record is not the gunless one of the same colours"""
+        return [(s, f, g, face) for s in (0, 1, 3) for f in range(self.nf) for g in (1, 2) for face in (0, 1)
+                if ent[self.base + ((s * self.nf + f) * 3 + g) * 2 + face] != ent[self.base + (s * self.nf + f) * 6 + face]]
+
+    def test_a_man_thrown_keeps_his_colours(self):
+        self.assertEqual((self.nf, self.wrong(self.ent)), (7, []))
+        for f, face in itertools.product(range(self.nf), (0, 1)):           # (three men, three records)
+            self.assertEqual(len({self.ent[self.base + (s * self.nf + f) * 6 + face] for s in (0, 1, 3)}), 3, (f, face))
+
+    def test_round_4s_table_is_told(self):
+        self.assertEqual(len(self.wrong(self.ent4)), 56)                    # (as released: the blue men and the third palette's go khaki)
 
 
 @unittest.skipUnless(np is not None and built(), "no numpy, or no build tree")
