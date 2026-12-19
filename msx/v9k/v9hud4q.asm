@@ -75,8 +75,7 @@ h4q_b:  ld (blk_k),a            ; block A: its cells into its hidden pair, the p
 h4q_u:  call h4q_f              ; a top block: part 0 alone, its pens through M5_T0
         ld (h4q_s),a
         call h4q_hl
-        ld c,1
-        call h4q_g
+        call h4q_0
         ld hl,HUDM
         call h4q_at
         ld (hl),0
@@ -97,8 +96,7 @@ h4qu2:  ld hl,0                 ; row 3's columns 5-6, at the bottom
 h4qu3:  ld (GLY4),hl
         ld (GLY4+2),de
         ld hl,GLY4
-        ld c,1
-        call h4q_g
+        call h4q_0
         ld a,(h4q_s)
         inc a
         call h4q_v
@@ -229,9 +227,17 @@ h4q_v:  ld e,a                  ; CELLBUF into slot A
         and 078h
         ld e,a
         jp M4_HUP
-h4q_g:                          ; CELLBUF from the four characters at HL: their bank-0 parts through M5_T0 (C = 1) or their bank-1
-        xor a                   ; parts as they are (33); Z: all blank. HEAD at 8000h
-        ld (h4q_z),a
+h4q_0:  ld c,1                  ; CELLBUF from the four characters at HL, their bank-0 parts, through M5_T0; Z: all blank
+        call h4q_g
+        ret z
+        ld h,h4q_t0/256
+        ld c,h4q_t0&255
+        ld b,(h4q_t0&255)+16
+        call M2RM
+        or 1
+        ret
+h4q_g:  xor a                   ; CELLBUF from the four characters at HL: their bank-0 parts (C = 1), their bank-1 parts (33); Z:
+        ld (h4q_z),a            ; all blank. HEAD at 8000h
         ld de,CELLBUF
         call h4qg1
         ld e,4
@@ -269,13 +275,8 @@ h4qg1:  ld a,(hl)
         ld de,08000h+V9_GLYPH
         add hl,de
         pop de
-h4qg2:  dec c
-        jr nz,h4qg3
-        ld b,M4_HT/256
-        call M4_HQ
-        jr h4qg4
-h4qg3:  call M4_HQI
-h4qg4:  pop bc
+h4qg2:  call M4_HQI
+        pop bc
         pop hl
         ret
 
@@ -328,8 +329,11 @@ h4qp2:  inc (hl)
         djnz h4qp2
         ret
 
-        include "T4_m4_hudq.inc"        ; h4q_ro: each block's first character's place in HUDG; H4Q_WPB: jy3hud.inc's M4_WPBLK; M4_LOWP2: bit s: stretch s has a part 1
+        include "T4_m4_hudq.inc"        ; h4q_ro: each block's first character's place in HUDG; H4Q_WPB: jy3hud.inc's M4_WPBLK;
+                                ; M4_LOWP2: bit s: stretch s has a part 1
         include "jy3low.inc"    ; (the nibble tables: FAR35's are not at A000h here)
-        if (jy3low_nib & 63) | (CELLBUF & 255) | (HLINE & 255) | (HUDG+V9_NBLK*8 > HUDL) | (HUDL+4*V9_NBLK > HUDM)
-        error "msx/v9k/v9hud4q.asm: the nibble tables off 64, CELLBUF or HLINE off a page"
+h4q_t0: db 0, 0, 0, 30h, 40h, 50h, 60h, 10h, 20h, 90h, 0A0h, 0B0h, 30h, 0D0h, 0E0h, 0F0h        ; M5_T0 (msx/v9k/v9hud4.asm
+        db 0, 0, 0, 3, 4, 5, 6, 1, 2, 9, 10, 11, 3, 13, 14, 15  ; h4_t0) as those: a byte's high pen, its low one
+        if (jy3low_nib & 63) | (h4q_t0 & 31) | (CELLBUF & 255) | (HLINE & 255) | (HUDG+V9_NBLK*8 > HUDL) | (HUDL+4*V9_NBLK > HUDM)
+        error "msx/v9k/v9hud4q.asm: the nibble tables off 64 or 32, CELLBUF or HLINE off a page"
         endif

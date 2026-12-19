@@ -293,9 +293,6 @@ r4s1:   push bc
         ld de,M4_GMAP3
         ld b,GT3/256+40h
         call r4_gt
-        ld de,h4_t0             ; the top HUD group's pens (msx/v9k/v9hud4q.asm)
-        ld b,M4_HT/256+40h
-        call r4_gt
         ld hl,r4_ldi            ; the loader (msx/v9k/v9load4.asm)
         ld de,R4_LD
         ld bc,r4_lde-r4_ldi
@@ -378,6 +375,11 @@ r4_rs:                          ; (M4_RS: FAR30's ovf_round, the interrupts off,
         ld hl,KEYMAP            ; no cell in a slot
         ld de,KEYMAP+1
         ld bc,M4_HR-KEYMAP-1
+        ld (hl),0
+        ldir
+        ld hl,G_RAM             ; no hit flash, no green copy
+        ld de,G_RAM+1
+        ld bc,GT1-G_RAM-1
         ld (hl),0
         ldir
         ld hl,XS_BB

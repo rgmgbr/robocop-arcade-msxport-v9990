@@ -1222,33 +1222,7 @@ m4hc2:  dec c
         ret nz
         djnz m4_hcm
         ret
-m4_hq:  ld c,(hl)               ; HL = 8 rows of 4 bytes, DE = a quarter of CELLBUF (its place), B = a table's page
-        inc hl
-        ld a,(bc)
-        ld (de),a
-        inc e
-        ld c,(hl)
-        inc hl
-        ld a,(bc)
-        ld (de),a
-        inc e
-        ld c,(hl)
-        inc hl
-        ld a,(bc)
-        ld (de),a
-        inc e
-        ld c,(hl)
-        inc hl
-        ld a,(bc)
-        ld (de),a
-        inc e
-        ld a,e
-        add a,4
-        ld e,a
-        and 038h
-        jr nz,m4_hq
-        ret
-m4_hqi: ldi                     ; the same without a table (BC spent)
+m4_hqi: ldi                     ; HL = 8 rows of 4 bytes, DE = a quarter of CELLBUF (its place) (BC spent)
         ldi
         ldi
         ldi
@@ -1274,13 +1248,11 @@ m4hu2:  pop bc
         djnz m4hu1
         ret
 m4_hpt: ld hl,HSAT+1            ; C = the first slot of a block's shown pair: its entries there (bit 0 the part)
-        ld a,(hud_n)
-        ld b,a
+        ld b,2*V9_NBLK          ; (HSAT's room)
 m4hp1:  ld a,(hl)
         xor c
-        and 0FCh
-        jr nz,m4hp2
-        ld a,(hl)
+        cp 4
+        jr nc,m4hp2
         and 1
         or c
         ld (hl),a
@@ -1291,11 +1263,11 @@ m4hp2:  inc hl
         djnz m4hp1
         ret
 m4hq_x:
-        if (m4_hcm != M4_HCM) | (m4_hq != M4_HQ) | (m4_hqi != M4_HQI) | (m4_hup != M4_HUP) | (m4_hpt != M4_HPT) | (m4hq_x != M4_HRE)
+        if (m4_hcm != M4_HCM) | (m4_hqi != M4_HQI) | (m4_hup != M4_HUP) | (m4_hpt != M4_HPT) | (m4hq_x != M4_HRE)
         error "msx/v9k/v9r4.asm: the quick HUD's loops off msx/v9k/v9ram4.inc"
         endif
-        if (M4_HRE > M4_HT) | (KEYMAP+P4_NKEY > M4_HR) | (M4_HT+256 != GT1)
-        error "msx/v9k/v9r4.asm: the quick HUD's loops meet the keys or the tables"
+        if (M4_HRE > G_RAM) | (KEYMAP+P4_NKEY > M4_HR) | (V9_HUD_SLOT0 & 3)
+        error "msx/v9k/v9r4.asm: the quick HUD's loops meet the keys or the hit flash's bytes, or the HUD's slots are not in fours"
         endif
 m4hq_e:  org m4hq_o+(m4hq_e-m4hq_s)
 

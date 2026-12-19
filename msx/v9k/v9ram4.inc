@@ -68,14 +68,12 @@ M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
 GT0:       equ 1E00h            ; the hit flash's pens by the piece's bank: a byte's two pens at once (REMAP2's, REMAP3's
                                 ;   rooms; GT0 shared with RoboCop's head in the top HUD band, by r4_grn alone: m4_gt0)
 GT2:       equ 1F00h            ; (GT1 2D00h, GT3 2E00h: msx/v9k/v9ovf.inc)
-M4_HR:     equ 2B6Ah            ; 2B6Ah-2BFFh: the quick HUD's loops, past the last key (KEYMAP + P4_NKEY), laid with the set:
+M4_HR:     equ 2B6Ah            ; 2B6Ah-2BDEh: the quick HUD's loops, past the last key (KEYMAP + P4_NKEY), laid with the set:
 M4_HCM:    equ M4_HR            ;   the next block of 20 whose characters have changed
-M4_HQ:     equ M4_HR+51         ;   a character's 32 bytes into a quarter of CELLBUF through M4_HT (B its page)
-M4_HQI:    equ M4_HR+80         ;   the same as they are
-M4_HUP:    equ M4_HR+97         ;   CELLBUF into the V9990's memory at 3:DE
-M4_HPT:    equ M4_HR+124        ;   HSAT's entries of a block to its shown pair's slots
-M4_HRE:    equ M4_HR+149
-M4_HT:     equ 2C00h            ; 2C00h-2CFFh: M5_T0 (msx/v9k/v9hud4.asm h4_t0) for a byte's two pens
+M4_HQI:    equ M4_HR+51         ;   a character's 32 bytes into a quarter of CELLBUF
+M4_HUP:    equ M4_HR+68         ;   CELLBUF into the V9990's memory at 3:DE
+M4_HPT:    equ M4_HR+95         ;   HSAT's entries of a block to its shown pair's slots
+M4_HRE:    equ M4_HR+117        ; (2BE0h-2BFFh G_RAM, 2C00h-2CFFh GDIR: the hit flash's, msx/v9k/v9ovf.inc)
 M4_R7:     equ 1400h            ; 1400h-15AFh (432 B): page 0 room for step jy7
 M4_R7E:    equ 15B0h
 
