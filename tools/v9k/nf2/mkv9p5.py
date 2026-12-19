@@ -18,7 +18,8 @@ and what the sources include, under the names that FAR41's shared ones read (msx
 - v9p5.inc: each item's bank and address (V4_, V5_), map 3's values of the equates that the engine knows by map 1's (P4_), the objects' numbers
   (M4_ as round 4's; N3_: nf3's);
 - T5_ld_zt.inc: the loader's streams; T5_low.inc: the HUD's stretches under round 4's names; T5_lownib.inc: their nibble tables, for FAR37's quick
-  HUD; T5_M4_GMAP1-3, T5_r4_gt0, T5_r4_gtt: the hit flash's; T5_m4_lift: round 4's; T5_pens: the windows' black pen; T5_cab3: the cab's names."""
+  HUD; T5_M4_GMAP1-3, T5_r4_gt0, T5_r4_gtt: the hit flash's; T5_m4_lift: round 4's; T5_pens: the windows' black pen; T5_cab3: the cab's names;
+  T5_n3: nf3's numbers alone, for the bank that has round 4's includes too (FAR37: msx/v9k/v9mach5.asm)."""
 import hashlib
 import re
 import shutil
@@ -197,6 +198,7 @@ def main(argv):
           and not re.match(r"V9_(RM1|LT|BL_|IL_|BAND|GLYPH|SM|ED|ENV|CZ|NBTOP)", k)]
     o += ["; the objects' numbers (round 4's under M4_; round 5's own and the layers' places under N3_)", '        include "v9k4e.inc"'] + eq3
     inc("v9p5.inc", o)
+    inc("T5_n3.inc", [ln for ln in eq3 if ln.startswith("N3_")])
     print(f"mkv9p5: round 5's head {hl} B in 5 banks, its tile maps {len(m5)} B of one (layer A's {col} columns), streams "
           + ", ".join(f"{n} {(out / (n + '.zx0')).stat().st_size}" for n in ("cel5", "fro0", "bac0", "bac1")) + " B")
     return 0

@@ -101,7 +101,7 @@ class StillThings(unittest.TestCase):
         self.assertEqual(c[k - 1:k + 8], ["ld a,16", "sub (hl)", "jr nc,g4so5", "add a,c", "jr nc,g4so6", "ld c,a", "inc l", "djnz g4so4", "scf"])
         self.assertEqual(c[-3:], ["ld hl,S16_SOL", "ld a,FAR24_BANK", "jp fx_far"])
         q = code("msx/v9k/v9pic4.asm", "q4_sol", r"jp T4_16")           # (nothing of it drawn: its state as it was)
-        self.assertEqual(q[-7:], ["ld hl,nsat", "cp (hl)", "ret z", "if V9R5", "jr q4_16", "else", "jp T4_16"])     # (V9R5: round 5's, nf2)
+        self.assertEqual(q[-5:], ["pop bc", "ld hl,nsat", "cp (hl)", "ret z", "jp T4_16"])      # (round 5's solids are never left out: nf4)
 
     def test_the_rule(self):
         r, crate = self.m.Rule(), ("crate", [100, 116, 100, 116])       # 32 lines, two sprites each

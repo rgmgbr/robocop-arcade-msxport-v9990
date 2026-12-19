@@ -12,8 +12,8 @@ Both are squares, so an entry's best colour is found over all 32,768 at once, an
 The patterns of layer B and its 16 x 16 tiles are part of the cost (PEN each over the limit): a tile's hash is a sum over its items, so that
 a move's count is known at once.
 
-The zones' rule stays: an item takes only an entry that holds one colour over the scenes that see it, and the HUD's top group's two entries hold
-one over the map and are never for what shows on its lines."""
+The zones' rule stays: an item takes only an entry that holds one colour over the scenes that see it, and the HUD's top group's two entries are
+never for what shows on its lines (free: each scene has its own colours in them, under those lines; else they hold one over the map)."""
 import sys
 from pathlib import Path
 
@@ -54,9 +54,9 @@ def pairs(view, scene_of, comp, n, ns, r0, r1):
 
 
 class Tune:
-    def __init__(self, S, N, tiles, limits, hud, lam=LAM, seed=0):
+    def __init__(self, S, N, tiles, limits, hud, lam=LAM, seed=0, free=False):
         """S: the search with its items; N: pairs(); tiles: [(rows of item numbers, -1 nothing), ...] with their limits."""
-        self.S, self.N, self.lam, self.hud = S, N, lam, hud
+        self.S, self.N, self.lam, self.hud, self.free = S, N, lam, hud, free
         self.n, self.ns = len(S.items), S.ns
         self.lab = all_lab()
         self.U = V.lab(np.array([i["rgb"] for i in S.items], np.float64)) * np.sqrt(STEP_W)
@@ -205,7 +205,7 @@ class Tune:
             on = np.nonzero(self.a == e)[0]
             if not len(on):
                 continue
-            if e > 15 - self.hud:
+            if e > 15 - self.hud and not self.free:
                 spans = [(0, self.ns - 1)]
             else:
                 spans, zs = [], sorted((int(x), int(y)) for x, y in self.zone[on])
@@ -269,7 +269,7 @@ class Tune:
                 base = np.minimum(base, self.S.column(self.line(e), H(e))[0])
         for e in out:
             i = int(self.rng.choice(self.n, p=base / base.sum()))
-            new = self.S.fill(base, H(e))
+            new = self.S.fill(np.where(self.top, 0.0, base) if H(e) and self.free else base, H(e) and not self.free)
             if self.rng.random() < 0.5 and not H(e):                    # (or with the colour of one that fares badly)
                 x, y = self.zone[i]
                 c = self.S.items[i]["c5"]

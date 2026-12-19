@@ -342,12 +342,16 @@ m4x1:   push bc
         ld h,0
         ld de,M4_EXPL
         add hl,de
+        ld a,(nsat)             ; (its first entry: before the flights or behind them, msx/v9k/v9mach5.asm h5_xb)
+        push af
         push hl
         ld l,(ix+EX4_X)
         ld h,(ix+EX4_X+1)
         ld e,(ix+EX4_Y)
         ld d,(ix+EX4_Y+1)
         call m4_ae
+        pop af
+        call M5_XB
 m4x2:   ld de,-EX4_L
         add ix,de
         pop bc
@@ -1103,27 +1107,12 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         jp fx_far
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4, R5_CSEG5, R5_CSEG6
 m4_endh:                        ; the list is whole. The flights are layer A's: the arcade draws them in its list 4, over everybody but the
-        call H4_END             ; slabs, the clamps and the explosions (build/archive/nf1/arcade.md 3). The entries from m5_bh on stand
+        call H4_END             ; slabs, the clamps and some explosions (build/archive/nf1/arcade.md 3). The entries from m5_bh on stand
         ld a,(M4_AR)            ; behind layer A (bit 5 of an entry's last byte); none on the roof, where A is the cab's
         or a
         ret nz
-        ld hl,m5_bh
-        ld a,(nsat)
-        sub (hl)
-        ret z
-        ret c
-        ld b,a
-        ld l,(hl)
-        ld h,0
-        add hl,hl
-        add hl,hl
-        ld de,SATBUF+3
-        add hl,de
-        ld de,4
-m4eh1:  set 5,(hl)
-        add hl,de
-        djnz m4eh1
-        ret
+        ld a,(m5_bh)
+        jp M5_BHD               ; (msx/v9k/v9mach5.asm h5_bhd)
 m4_hfx:                         ; (m4_hudc) A = FAR34's bank, HL = its HUD's entry. The plain HUD (not STAGE CLEAR's) goes a shorter way
         push hl                 ; (msx/v9k/v9hud4q.asm): no input changed since the last picture: its part of the table and the
         ld a,l                  ; lines' counts copied; a change: r4_hudq first

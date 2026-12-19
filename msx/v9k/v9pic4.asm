@@ -1,7 +1,7 @@
 ; msx/v9k/v9pic4.asm (jy4, 2026-12-18; included by msx/v9k/v9map4.asm, FAR35): the parts of map 4's picture that run from the
 ; ROM bank, called by page 0's code (msx/v9k/v9r4.asm m4_f35):
 ; - r4_sol: the solids (msx/solids.asm's crates, drums and pickups with their ITEM markers, the flying drum), after
-;   msx/v9k/v9draw.asm ds_sol, with map 4's records (M4_SOL, M4_MARK; the map has no bars); each by the props rule (c)
+;   msx/v9k/v9draw.asm ds_sol, with map 4's records (M4_SOL, M4_MARK; the map has no bars: map 3's are q4_bar's); each by the props rule (c)
 ;   (msx/v9k/v9gate.asm s16_sol: a solid whose entries put a line over 16 is left out whole, with its hysteresis), from a loss
 ;   of a whole column of it on (msx/v9k/v9gate4.asm g4_sol);
 ; - r4_grn: a hit flash's green copy of a cell (v9draw.asm d3_green), for every bank: M4_GMAP0-3 (GT0-GT3);
@@ -91,10 +91,13 @@ r4_ent: ld h,0                  ; L = an entry: HL -> it
 r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list)
         or a
         jr z,q4df
+        if V9R5                 ; (nf4) map 3: those near the window by a walk in page 0 (msx/v9k/v9mach5.asm h5_so). None is ever left out:
+        ld hl,q4_one            ; they are the table's last, so where a line has more than 16 they lose those lines, and only those
+        call M5_SO
+        else
         ld b,a
         ld c,0
         ld ix,PAL_RAM+SDR_OBJ
-        if V9R5 == 0            ; (nf2: T4_SO and T4_16 are in page 1 on map 4 alone)
         ld a,(m3_tkf)           ; (jy10) from the first solids' tick on, those off the window across cost no call (S16_SOL zeroes its
         or a                    ; states until then, at every solid): the walk in RAM
         jr z,q4s1
@@ -102,7 +105,6 @@ r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list
         ld hl,q4_sol
         call T4_SO
         jr q4df
-        endif
 q4s1:   push bc
         ld a,(nsat)             ; its first entry
         push af
@@ -116,6 +118,7 @@ q4s1:   push bc
         add ix,de
         inc c
         djnz q4s1
+        endif
 q4df:   ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         ld a,(ix+DFL_ON)
         or a
@@ -130,6 +133,9 @@ q4df:   ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         and 1
         add a,00Eh
         ld c,0FEh               ; (not a solid's index: never in the flash)
+        if V9R5
+        jr q4_rec
+        else
         ld hl,nsat
         ld b,(hl)
         push bc
@@ -153,15 +159,36 @@ q4_sol:                        ; (T4_SO) IX -> a solid, C its index
 q4so2:  ld hl,nsat
         cp (hl)
         ret z                   ; (nothing drawn: S16_SOL leaves its state as it was)
-        if V9R5
-        jr q4_16
-        else
         jp T4_16
         endif
 
+        if V9R5
+q4_bar: call q4_st              ; (nf4) the bar $11: its frame is its length, 1 to 5 (0: gone); killed, it is hidden while its ground stays
+        cp 6
+        ret nc
+        or a
+        ret z
+        ld e,a
+        ld a,(ix+SO_HID)
+        or a
+        ret nz
+        push bc
+        push de
+        call q4_xy
+        pop de
+        pop bc
+        ret c
+        ld d,0
+        ld hl,N3_BAR-1
+        add hl,de
+        jr q4_ent
+        endif
 q4_one:                        ; IX -> a crate, a drum or a pickup, C its index: its marker, then itself
         ld a,(ix+SO_KIND)
         cp 2
+        if V9R5
+        jr z,q4_bar
+        endif
         ret nc
         or a
         jr nz,q4o2
