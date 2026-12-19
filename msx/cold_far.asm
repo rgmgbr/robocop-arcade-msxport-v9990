@@ -76,9 +76,14 @@ sdl1:   call fx_far
         ld (r_hurt),a
         ld a,2
         ld (r_aim),a
+        if V9K                  ; (JYSTAND) he stands when the window opens, not as he died (sdl_st, at msx/far19.asm's end). In these
+        jp sdl_st               ; six bytes' room: maps 1 and 2 keep every other byte at its place (tools/v9k/jy5/r12code.py)
+        ds 3,0
+        else
         ld a,8
         ld (r_dir),a
         ret
+        endif
 
 ; --- an enemy's spawn (msx/enemies.asm en_spawn, obj_spawn $2822): A = a record (bit 7: a gunman's
 ; replacement): the enemy from it in the working slot, the object from zero, then the record's fields,
