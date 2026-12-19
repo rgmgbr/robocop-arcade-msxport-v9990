@@ -32,6 +32,19 @@ class Data(v9pic5.Data):
     """The model with the lives of the state (its own are the arcade's 1UP's place, always 2): the digits of the score and of HI come as 90xxh."""
     lives = 2
 
+    def colours(self, state, hud=True):
+        """Under 0:30 TIME's pen is red (the arcade's hud_time $2292): one entry of the blank's runs, down to the MID band."""
+        out = super().colours(state, hud)
+        if hud and state.get("red"):
+            e, at = self.e, 1
+            for b, e0, cols in self.run("V9_SW_BLANK", "V9_SW_MID"):
+                k = e["V9_TCOL"] - at - 3
+                if 0 <= k < 3 * len(cols):
+                    col = out[: self.o["N3_BL_MID"], 16 * b + e0 + k // 3]
+                    col[:, 1:] = [e["V9_TRED"] & 255, e["V9_TRED"] >> 8]
+                at += 2 + 3 * len(cols)
+        return out
+
     def glyph(self, name):
         if name == "GL_TOP_0032":
             name = f"GL_TOP_003{self.lives}"
@@ -41,6 +54,10 @@ class Data(v9pic5.Data):
 
 
 class Check(j4chk.Check):
+    def red(self, p):
+        """whether TIME stands under 0:30"""
+        return p.b(self.L["t_min"]) == 0 and p.b(self.L["t_sec"]) < 0x30
+
     def __init__(self, run, rom, spoil=None):
         self.dir, self.L, self.spoil = Path(run), j4chk.labels(rom), spoil
         self.d = Data()
@@ -205,8 +222,8 @@ class Check(j4chk.Check):
             return
         vx, vy = (int.from_bytes(p.m(a + q, 2), "little", signed=True) for q in (8, 10))
         fx, fy = int.from_bytes(p.m(a + 2, 3), "little") - vx, int.from_bytes(p.m(a + 5, 3), "little") - vy
-        if i not in self.born or self.born[i][2] != d:          # (seen first: its ticks so far are its moves, +13 of them and one)
-            m = p.b(a + 13)
+        m = p.b(a + 13)                                         # its moves, to 2: under that it is new, whatever stood in its place before
+        if i not in self.born or self.born[i][2] != d or m < 2:
             self.born[i] = (tk - m - 1 & 255, (fx - m * vx >> 8, fy - m * vy >> 8), d)
         n = tk - self.born[i][0] & 255
         if n <= 4:
@@ -353,7 +370,7 @@ class Check(j4chk.Check):
             a, cnt = j4chk.fastp1.draw(fr["v0"], fr["segs"])
             b = a if fr["v1"] is fr["v0"] else j4chk.fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": self.text(p),
-                  "late": bool((self.next.get(n) or p).b(LATE))}
+                  "late": bool((self.next.get(n) or p).b(LATE)), "red": self.red(p)}
             hud = self.d.hud(st)
             self.nhudf += 1
             q = int((self.layer(fr, len(hud)) != self.glyphs(hud)).sum()) if not self.letters[n] else 0      # (the letters lie among the HUD's entries)

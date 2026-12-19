@@ -169,7 +169,7 @@ thw1:
         or a
         sbc hl,de
         jr c,th_end
-thw2:
+thw2:                           ; (nf5: on map 3 a call of J5_TW)
         ld hl,(en_x)
         ld de,10
         ld a,(en_face)
@@ -434,6 +434,9 @@ grt_touch:
         call mapa
 grt_h:  call gr_hit18           ; (jy5: on map 4 gr_hit4: msx/v9k/v9gate4.asm r4_ram, in this RAM copy)
         if V9K
+        if (thw2-X5_TW) | (th_end-X5_TE)
+        error "msx/thrower.asm: thw2 or th_end is not msx/equ.inc's X5_TW, X5_TE"
+        endif
         if grt_h-X4_S5
         error "msx/thrower.asm: grt_h is not msx/ram.inc's X4_S5"
         endif
