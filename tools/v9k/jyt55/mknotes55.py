@@ -47,6 +47,7 @@ NEW = [
     "key at the bonus round;",
     "in every round, after RoboCop loses a life the window now opens on him standing, as in the arcade. Until now it opened on him "
     "still kneeling, or, every other time, without him until the play started;",
+    "with an OPL4, the last note of GAME OVER's tune no longer rings on for 2.5 seconds;",
     "the test number above his lives and on the turbo R's screen is 55;",
     "but for that, rounds 1, 2 and 3 should look and sound as in test ROM 54."]
 
@@ -56,40 +57,56 @@ CHEATS = [
     "in the INVUL ROM RoboCop also loses no energy and no life, and the clock stops at 0:01 instead of running out (the "
     "bonus round's TIME runs as always). To play invulnerable only, leave F5 alone."]
 
-# the steps' reports (build/archive/jy3 to jy9): what a player can see or hear
+# the steps' reports (build/archive/jy3 to jy10): what a player can see or hear
 KNOWN4 = [
     "an enemy waits out of sight until his sprites have room on the screen's lines: about 1 second as a rule, 6 at most in "
     "our runs. He may then walk in from the screen's edge instead of standing at his place;",
     "a player who shoots nobody never sees five to nine of the enemies near the lift: they wait for room on the street and "
-    "come in below the view as he rides up. A player who shoots meets them all;",
+    "come in below the view as he rides up. A player who shoots as he goes meets nearly all of them;",
     "the two vehicles come only once everybody who still waits is in;",
-    "in a full crowd a strip a few lines high of one character may be missing for one picture (in fewer than 2 pictures of "
-    "100). In the round's first seconds it is mostly the magnet under the score;",
-    "in the vehicles' fight, where the screen's lines are full, some hits do not show the green flash, some explosions are "
-    "left out (about one in eleven), and a shot may vanish for a moment;",
+    "where the screen's lines are full, a thin strip of a character, of a crate or of the magnet under the score may be "
+    "missing for a picture or two: in 1 or 2 pictures of 100, and in about 3 of 10 in the vehicles' fight if everybody else is "
+    "still alive. No character ever disappears whole;",
+    "in the vehicles' fight some hits do not flash the vehicle green (about 1 in 20 when you meet the left one first, 1 in 3 "
+    "when you meet the right one first). Every hit counts;",
+    "some explosions of that fight begin a tenth or two of a second late, are a little narrower or end a moment early (about 1 "
+    "in 12; 2 in 5 if everybody else is still alive). With both vehicles destroyed within 4 seconds, about 3 of their 60 are "
+    "not shown;",
+    "a shot of RoboCop's or an enemy's may vanish for one picture where much stands at the same height (about 1 picture in "
+    "250);",
+    "fewer pictures a second where the crowd is fullest: 28 to 30 as a rule, 17 to 24 on the lift and in the vehicles' fight "
+    "with everybody alive, 12 in that fight's slowest second on the FS-A1ST. The game itself keeps its speed (29 to 30 "
+    "moves a second), also where the arcade slows down;",
     "the colours: the farthest houses on the horizon and the sky's fine dots take the sky's one colour, one crate's yellow "
     "frame is cream, and the presses, the lift's tower and the concrete have fewer shades than the arcade's;",
     "by the three falling slabs the press's pillars lose their top lines for a moment; a grenade thrown up at a press falls "
     "through its top; the presses run up to 0.15 second ahead of the arcade's;",
-    "RoboCop caught by a thug while he crouches is drawn as when he is free;",
-    "at the round's end the grenades pass behind the last man's words, and STAGE CLEAR stands 8 lines lower than in the "
-    "arcade (as in rounds 1 and 2);",
-    "after a lost life RoboCop has his gun in his hand at once, as in rounds 1 and 2; in the arcade he draws it again (after a "
-    "coin) and the round's tune starts over;",
-    "TODO what jy8 and jy9 add, and the pictures a second"]
+    "at the round's end the grenades pass behind the last man's words and behind the score's lines, and STAGE CLEAR stands 8 "
+    "lines lower than in the arcade (as in rounds 1 and 2);",
+    "after a lost life RoboCop has his gun in his hand at once and the tune goes on, as in rounds 1 and 2; in the arcade he "
+    "draws it again and the tune starts over;",
+    "TIME stays yellow in its last 30 seconds, as in this port's other rounds; in the arcade it turns red;",
+    "after a hit RoboCop is green as long as in the arcade here; in rounds 1 and 2 he still is for twice as long (0.27 "
+    "second for the arcade's 0.13);",
+    "without an OPL4 the effects and the voices share one channel, so one may cut another short, as in every round."]
 
 WATCH4 = ("**Round 4, the junk yard:** whether the scenery is whole and steady while the screen scrolls, up the lift too, with "
           "no block that looks wrong or repeated; whether the presses, the lift, the magnets and the two vehicles are whole, with "
-          "no strip or square of wrong colours on them or beside them, above all while a vehicle moves and when the two take "
-          "turns; whether the screen's closing and the window's opening move evenly over black, with nothing left on it, after "
-          "a death anywhere and at the round's end; the speed in the fight and wherever many enemies are on the screen;")
+          "no strip or square of wrong colours on them or beside them, above all while a vehicle moves; when a vehicle turns or the "
+          "other one comes to the front, the picture may hold for a moment (about 0.06 second) but should never show garbage; "
+          "whether thin coloured lines cross the screen just above POWER and ENEMY; whether the screen's closing and the window's "
+          "opening move evenly over black, with nothing left on it, after a death anywhere (in a vehicle's claws too) and at the "
+          "round's end; the speed in the fight and wherever many enemies are on the screen;")
 
 LOOK4 = ("- **Round 4, the junk yard:** the street with the conveyor, the pit with the two presses, the girders, the lift, the "
          "upper street, then the two vehicles' fight and the arrest: every character, machine and object whole and in its "
-         "colours, any flicker, any sprite missing or cut; a death and the new life, at several places and in the fight; the "
-         "end of the round and what comes after it. With the OPL4 and without it: the music, the voices and the effects in "
-         "round 4.")
-SPEED4 = "TODO round 4's pictures a second: the street, the lift, the fight"
+         "colours, any flicker, any sprite missing or cut; the vehicles' claws, which should open and close without trembling (let "
+         "one catch you standing, then crouching); STAGE CLEAR while enemies are still alive (nobody should change colour); a death "
+         "and the new life, at several places and in the fight; the end of the round and what comes after it. With the OPL4 and "
+         "without it: the music, the voices and the effects in round 4, and whether any note rings on after GAME OVER, after the "
+         "arrest's texts or after a life lost in the claws.")
+SPEED4 = ("28 to 30 on the street, 22 to 30 on the lift, about 26 in the vehicles' fight and 17 in its slowest second (12 on "
+          "the FS-A1ST)")
 
 START_NOTES = [
     "round 2: hold the 2 key down from START until round 2's text (\"Disturbance in old town.\") appears;",
