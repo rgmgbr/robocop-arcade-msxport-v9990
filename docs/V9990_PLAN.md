@@ -11000,8 +11000,8 @@ everybody alive). **Where the time went** (tools/v9k/jy10/sprof.tcl, the CPU's p
   30 ticks a second can show.
 - **V [JY10] the costs,** without the interrupts, the same seconds of the same course: a tick 17.9 ms before and 10.6 now (quiet), 17.7 and 10.4 (clear), 21.4
   and 13.9 (high, its fullest); a picture 19.2 and 12.6, 15.3 and 11.9, 12.5 and 12.8.
-- **V [JY10] the rules, tick by tick:** tools/v9k/jy10/tickst.tcl writes the whole RAM at every tick, tickcmp.py compares it, both ROMs held at the same ticks
-  to a picture. What is left out is named with its reason (the sound, the V9958's drawing, the V-blanks). 0 bytes of the rules differ in any of these courses:
+- **V [JY10] the rules, tick by tick:** tools/v9k/jy10/tickst.tcl writes C000h-FFFFh, the crowd's second run and the gate's bytes at every tick, tickcmp.py
+  compares them, both ROMs held at the same ticks to a picture. What is left out is named with its reason (the sound, the V9958's drawing, the V-blanks). 0 bytes of the rules differ in any of these courses:
   - at 2 ticks a picture: high 2,637 ticks, quiet 1,823, pairfight 4,231, die_street 713; clear 3,307 and clear2 3,303, and clear on the FS-A1ST 3,307 (in these three the
     lab's pilot stands at the lift's wall from tick 745 on, on main's ROM as well);
   - at 1 tick a picture, what the round mostly runs at now: clear 2,395 ticks, the whole round to its clear, clear2 2,285, quiet 1,696, high 2,623, pairfight 3,976, his deaths at
@@ -11017,10 +11017,16 @@ everybody alive). **Where the time went** (tools/v9k/jy10/sprof.tcl, the CPU's p
 - **V [JY10] the interrupts** are off for 17 us on average and 20.5 at most at a time (`t4_w`), 4 (7.7) at a page's change (ditime.tcl).
 - **V [JY10] maps 1, 2 and the bonus round:** tools/v9k/jy5/r12code.py on the test build and on the product's: the bytes of test ROM 54. Against main only the banks of FAR35, FAR36,
   FAR37 and FAR40 differ, and FAR2 in x_cad_set's eight bytes, which tests/test_jy10.py holds to map 4's own.
+- **V [JY10] a new game after round 4** (r4new.tcl): after a game over there and after its clear round 1 is a first game's on all 1,700 ticks; round 2 after a game over is the one that
+  main's ROM plays, tick for tick (1,700). Of page 1's copy only the rooms that no other round runs keep bytes of round 4's.
+- **V [JY10] the cheat twins** build and play: the invulnerable one through quiet (its page watched, 2,286 pictures right) and pairfight, the other through clear, at the same pace. The product's ROM runs
+  150 s with no key.
 
 **Inferred (I):**
 - **I [JY10] a real turbo R:** segment 15 is there with 256 KB too (the DRAM mode, which would take it, is not used: CHGCPU 81h), as steps jy4 and jy7 already use 12 to 14. No real
   machine has run it. If its R800 or its cartridge is slower than openMSX's, the cap gives up ticks before pictures, as above.
 
+**Known difference:** with everybody alive the arcade itself slows down, to 22.6 ticks a second in its fullest 5 s; this round no longer does (29.2; 24.4 before).
+
 **What is left,** for a later step if it is ever wanted: the sound's player, 13 to 14 % of the CPU, all of it run from the cartridge (a copy in RAM for this round alone would win up to
-9 %); the waits for the HUD's lines, 8 to 10 %; the crowd's slots copied in and out, 4 %.
+9 %); the waits for the HUD's lines, 8 to 10 %; the crowd's slots copied in and out, 4 %; the wait for the V9990's commands, 3 %.
