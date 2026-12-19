@@ -63,6 +63,10 @@ h4q_m:     equ M4_VAR+20        ;   characters ORed
 h4q_s:     equ M4_VAR+21
 h4q_k:     equ M4_VAR+22
 h4q_z:     equ M4_VAR+23
+m4_nb:     equ M4_VAR+24        ;   the quick HUD's tables by the map (msx/v9k/v9hud4q.asm): 0, on map 3 the stretches before its own,
+m4_np2:    equ M4_VAR+25        ;   and what makes its stretches have no part 1 (0 on map 4)
+m4_wc:     equ M4_VAR+27        ;   the windows' by the map (msx/v9k/v9shut4.asm), word: how far down C lies from S4_C (0 on map 4),
+m4_ws:     equ M4_VAR+29        ;   word: the kept names from S4_SV
 M4_L1:     equ 1BB0h            ; m4_walk's lists (the set-up's routines' room): a count, then the slots' blocks: list 1's (24
 M4_L2:     equ 1BE4h            ;   at most), list 2's (8)
 M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
@@ -84,6 +88,7 @@ M4_OBJ:    equ M4_JT+0          ; BC = an object's number (v9k4e.inc M4_...), HL
                                 ;   record's pieces into the table's next entries (behind all that was drawn before); AF, BC,
                                 ;   DE, HL spent, IX, IY kept, the bank at 8000h changed
 M4_OBJG:   equ M4_JT+3          ; the same in the hit flash's green
+M4_F35:    equ 05BCh            ; HL = an entry of the round's own bank (FAR35; FAR41 on map 3): m4_f35, checked in both sources
 
 ; --- the hooks' table: a RET each (and two free bytes) until their owner's set-up writes a JP over it. Called from m4_pic
 ; (msx/v9k/v9r4.asm) at their depth, front to back, with the interrupts on, page 0 on segment 9, IX and IY free, any bank

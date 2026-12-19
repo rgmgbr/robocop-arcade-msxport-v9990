@@ -52,16 +52,25 @@ scr_on4:                        ; (msx/scrinit_far.asm screen_init)
         jp fx_far
 sih4:   ld a,(st_map)           ; (jy5) map 4: its crowd slots, map 2's (msx/ram.inc XS_N2T: the first run and PS_X; the
         cp 4                    ; front's code lies there at a round's start), and its own bytes, EX4 to J4_END, zeroed;
-        jp nz,si_xs9            ; then the second run (si_xs's xs_clrb)
+        jp nz,sih5              ; then the second run (si_xs's xs_clrb)
         ld hl,EX4
         ld bc,J4_END-EX4
         call si_zero
         ld hl,r4_ramf           ; its places in the RAM code (RAM2, RAM3, the overlay: copied just before, at every round's
         ld a,FAR36_BANK         ; set-up): msx/v9k/v9gate4.asm
         call fx_far
-        ld hl,XS_B2
+sih6:   ld hl,XS_B2
         ld bc,XS_Z2
         jp si_xs
+sih5:   cp 3                    ; (nf2) map 3: the same slots, its own bytes (EX5 to J5_END), its places in the RAM code (FAR43's)
+        jp nz,si_xs9
+        ld hl,EX5
+        ld bc,J5_END-EX5
+        call si_zero
+        ld hl,r5_ramf
+        ld a,FAR43_BANK
+        call fx_far
+        jr sih6
         endif
         if $ > 0B800h
         error "msx/far7.asm: code at B800h on (the MSX Pico+ rule)"

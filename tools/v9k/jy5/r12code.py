@@ -34,9 +34,11 @@ WHY = {                                     # label before the place: what is th
     "sih1": "msx/far7.asm x_si_h2's end (maps 3-7's set-up)", "x_si_h2": "as sih1",
     "x_o0f10": "msx/far10.asm: the slab $12's row of the types' table (map 4's)",
     "g2_gate": "msx/v9k/v9gate.asm: the jump of the maps without a crowd (not 1, not 2)",
+    "g2_oth": "msx/v9k/v9gate.asm: whose gate a map has, but for maps 1 and 2: map 3's is FAR43's (nf2)",
     "mp_bank4": "msx/v9k/v9map.asm: map 4's banks", "BANK_A000": "the renderer's code for map 4",
     "sdl1": "msx/cold_far.asm sd_life's end (jystand, the user's order of 2026-12-18): once a lost life, between its closing and its "
             "opening, the jump to sdl_st, which makes him stand",
+    "mp_bank3": "msx/v9k/v9rset.asm: map 3's banks (nf2), in nine bytes that held nothing",
 }
 
 # (segment, from this label and offset, to this one, what): run by rounds 1 and 2, changed on purpose, shown equal in play
@@ -44,6 +46,12 @@ MEANT = [
     ("far30", "hb_r0", 0, "hb_r1", 0, "msx/v9k/v9hud.asm hud_build: TIME red under 0:30 (jytime, the user's order of 2026-12-19), in the same "
                                       "bytes and time"),
     ("far30", "wpi_n", 4, "wpi_n", 8, "the glyphs of Full, now in that code"),
+    # nf2 (2026-12-19), round 5's way in: map 3 goes where map 4 went. None of it runs in a tick or a picture of rounds 1 and 2
+    ("far7", "x_rt_intro", 3, "x_rt_intro", 12, "msx/rtext.asm: a round's text at its set-up, by the map: cp 3, jr c for cp 4, jr nz (the same time)"),
+    ("far7", "sih4", 6, "sih4", 8, "msx/far7.asm: the crowd's slots at a round's set-up: the maps but 4 pass one compare more (sih5)"),
+    ("far19", "sd_life", 3, "sd_life", 12, "msx/cold_far.asm: a lost life's closing, by the map: cp 3, jr c for cp 4, jr nz (the same time)"),
+    ("far30", "mps3", 1, "mps3", 4, "msx/v9k/v9rset.asm: the place of mp_stm"),
+    ("far30", "mps4", 0, "mp_bank4", 0, "msx/v9k/v9rset.asm: whose set a map shows, its banks, its own sites: once a set's load, map 3 added"),
 ]
 
 

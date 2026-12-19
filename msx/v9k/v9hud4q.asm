@@ -43,7 +43,7 @@ h4q2:   ld a,(h4q_t)            ; a sprite has come or gone: the table built aga
         or a
         ld hl,r4_tab35
         ld a,FAR35_BANK
-        call nz,fx_far
+        call nz,M4_F35          ; (nf2: page 0's way there, FAR41's on map 3)
         ld a,(m4_hok)
         or a
         call z,h4q_p
@@ -144,7 +144,8 @@ h4ql3:  ld (h4q_s),a
         ld a,(M2_STCUR)         ; part 1, in the stretches that have one
         ld b,a
         inc b
-        ld a,M4_LOWP2
+        ld a,(m4_np2)           ; (nf2: map 3's have none)
+        xor M4_LOWP2
 h4ql4:  rrca
         djnz h4ql4
         ld a,0
@@ -168,6 +169,8 @@ h4q_c:  push af                 ; A = the part (0, 32): its cell into slot (h4q_
         pop bc                  ; (B)
         ret z
         ld a,(M2_STCUR)         ; the pens: jy3low_nib + 64 x the stretch + the part (msx/v9k/v9hud4.asm h4_rm)
+        ld hl,m4_nb             ; (nf2: map 3's tables behind map 4's)
+        add a,(hl)
         ld l,a
         ld h,0
         add hl,hl
@@ -332,6 +335,10 @@ h4qp2:  inc (hl)
         include "T4_m4_hudq.inc"        ; h4q_ro: each block's first character's place in HUDG; H4Q_WPB: jy3hud.inc's M4_WPBLK;
                                 ; M4_LOWP2: bit s: stretch s has a part 1
         include "jy3low.inc"    ; (the nibble tables: FAR35's are not at A000h here)
+        include "T5_lownib.inc" ; (nf2) map 3's
+        if n5low_nib != jy3low_nib+64*JY3LOW_N
+        error "msx/v9k/v9hud4q.asm: map 3's nibble tables are not right behind map 4's (m4_nb)"
+        endif
 h4q_t0: db 0, 0, 0, 30h, 40h, 50h, 60h, 10h, 20h, 90h, 0A0h, 0B0h, 30h, 0D0h, 0E0h, 0F0h        ; M5_T0 (msx/v9k/v9hud4.asm
         db 0, 0, 0, 3, 4, 5, 6, 1, 2, 9, 10, 11, 3, 13, 14, 15  ; h4_t0) as those: a byte's high pen, its low one
         if (jy3low_nib & 63) | (h4q_t0 & 31) | (CELLBUF & 255) | (HLINE & 255) | (HUDG+V9_NBLK*8 > HUDL) | (HUDL+4*V9_NBLK > HUDM)

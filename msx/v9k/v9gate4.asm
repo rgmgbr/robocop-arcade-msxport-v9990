@@ -39,7 +39,7 @@
 
         org FAR_AT
 j_g4_gatef:   jp g4_gate
-j_r4_onf:     jp r4_on
+j_r4_onf:     jp r45_on               ; (nf2: map 3's places too)
 j_r4_ramf:    jp r4_ram
 j_x7_m4f:     jp x7_m4
 j_r4_rulf:    jp r4_rul
@@ -1591,6 +1591,17 @@ rul_w:  ld e,(hl)
         ld d,(hl)
         inc hl
         ret
+
+r45_on:                         ; (nf2; msx/far7.asm scr_on4, every round's set-up) map 3's places in page 1's RAM copy out (they are in
+        ld hl,r5_offf           ; after a round 5), map 4's in or out, map 3's in: each list puts the fixed code's own bytes back before the
+        call r45_f              ; other's go in
+        call r4_on
+        ld a,(st_map)
+        cp 3
+        ret nz
+        ld hl,r5_onf
+r45_f:  ld a,FAR43_BANK
+        jp fx_far
 
 J4_HOOKS:  equ 27               ; (j4_hook's records)
 r4_on:                          ; A, BC, DE, HL spent

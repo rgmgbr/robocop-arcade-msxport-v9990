@@ -121,6 +121,9 @@ m4_pcq: call H4_CAM
         if $ > X31_put_s
         error "msx/v9k/v9r4.asm: piece 1 reaches put_s"
         endif
+        if m4_f35 != M4_F35
+        error "msx/v9k/v9r4.asm: m4_f35 off msx/v9k/v9ram4.inc's M4_F35"
+        endif
 m4a_e:  org m4a_o+(m4a_e-m4a_s)
 
 ; --- 2. cell_up's room (071Ch-0784h): a cell of the store into its slot. The store of map 4 (2,922 places): rows of 16, keys

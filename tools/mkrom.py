@@ -1306,6 +1306,7 @@ def main(argv: list[str]) -> int:
     far_names = {far_name(f, n) for n, f in enumerate(fars)}
     boss_bank = {2: "FAR8", 4: "FAR11", 3: "FAR25", 5: "FAR26", 6: "FAR20", 7: "FAR22"}  # each map's boss bank (F8c: map 3's crane, FAR25; F10d2: map 5's, FAR26; M6c: map 6's robots, FAR20; F12b1: map 7's $25, FAR22)
     boss_real = {far_name(f, n) for n, f in enumerate(fars) if f}    # (a reserved bank, "-", holds no boss)
+    type_bank = {m: f for m, f in ((4, "FAR40"), (3, "FAR44")) if f in far_names}     # (jy5, nf2) maps with a type bank of their own
     boss_real |= {boss_bank[m] for m in later if m in boss_bank and not poison}     # (nf0: a later map's row as it was)
     for num in range(2, 8):
         if num in st_rows:
@@ -1314,7 +1315,7 @@ def main(argv: list[str]) -> int:
             lines += [f"        db {mcols}             ; map {num}",
                       f"        dw {mcols * 2}, {mcols * 16 - 256}, {256 + 16 * mcols}",
                       f"        db 0, {bank_of[f'M{num}']}, {sb}, {nrec}, {st_tune[num]}, {st_min[num]}, 0",
-                      f"        db {'FAR40_BANK' if num == 4 and 'FAR40' in far_names else xbank}, {boss_bank.get(num, 'X') + '_BANK' if boss_bank.get(num) in boss_real else 0}, "
+                      f"        db {type_bank[num] + '_BANK' if num in type_bank else xbank}, {boss_bank.get(num, 'X') + '_BANK' if boss_bank.get(num) in boss_real else 0}, "
                       f"{(stub_bank if en2_stub else bank_of['EN2']) if num in en2_maps else 0}"]       # (F5's b6: map 2's boss, msx/van.asm in FAR8, b6b; F7f: map 4's, msx/boss4.asm in FAR11; F8c: map 3's, msx/crane.asm in FAR25; F10d2: map 5's, msx/boss5.asm in FAR26)
         else:
             lines.append(f"        ds 17, 0           ; map {num}: not converted yet")
@@ -1684,7 +1685,8 @@ def main(argv: list[str]) -> int:
                 "p1_shp:\n" + "".join(f"        db {p1_place[k][0]}_BANK\n        dw {0x8000 + p1_place[k][2]}\n"
                                       for k in range(len(p1_strips))))
         (out.parent / "main_labels.inc").write_text(out.with_suffix(".labels").read_text()     # (jy5) J4B: 1 for FAR40
-            + f"J4B:\tequ {int(far_name(far, n) == 'FAR40')}\n")     # alone, msx/far6.asm as the junk yard's own type bank
+            + f"J4B:\tequ {int(far_name(far, n) == 'FAR40')}\n"     # alone, msx/far6.asm as the junk yard's own type bank
+            + f"J5B:\tequ {int(far_name(far, n) == 'FAR44')}\n")     # (nf2) J5B: 1 for FAR44, the narcotics factory's
         sfx_n = ".far" if n == 0 else f".far{n + 1}"
         fbin = out.with_suffix(sfx_n + ".bin")
         flab = out.with_suffix(sfx_n + ".labels")
@@ -1720,7 +1722,7 @@ def main(argv: list[str]) -> int:
     names = [far_name(f, k) for k, f in enumerate(fars)]
     if "FAR40" in names and "FAR36" in names:   # (jy10) round 4's rules in RAM: the pieces' table at FAR36's end
         blob = rul4.build({nm: (fars[k], far_banks[k], fbs[k], {**labels, **far_labs[k]}) for k, nm in enumerate(names) if fars[k] is not None},
-                          lambda nm: out.with_suffix(".labels").read_text() + f"J4B:\tequ {int(nm == 'FAR40')}\n",
+                          lambda nm: out.with_suffix(".labels").read_text() + f"J4B:\tequ {int(nm == 'FAR40')}\nJ5B:\tequ 0\n",
                           [out.parent] + [Path(d) for d in incs], out.parent / "rul4")
         k = names.index("FAR36")
         if len(fbs[k]) + len(blob) + 2 > BANK:

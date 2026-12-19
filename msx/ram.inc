@@ -1353,6 +1353,19 @@ G4_X:      equ J4_GX+3          ; word: where the crowd gate puts an enemy that 
 G4_WAS:    equ G4_X+2           ; bit q: queue q's head waits (refused at its last decision)
 G4_TL:     equ G4_X+3           ; 2: each queue's tail's place + 1 when those that never wait were last looked for in it
 J4_END:    equ G4_TL+2
+; (nf2, V9K) Map 3's own, round 5 on the V9990: its row table takes C000h-C05Fh (48 rows) and the slabs' working copy C060h-C088h
+; (msx/far17.asm SB_SAV), so map 4's places from C040h on are not free there. Its crowd slots are map 2's and map 4's: XS_B2 and PS_X
+; (C760h-C8DFh), XS_BB; CB44h-CBCFh (140 bytes) is free on maps 3 and 4. Zeroed at every set-up (msx/far7.asm sih5)
+EX5:       equ MAPRAM+089h     ; C089h-C0C8h: the explosions $0E, EX4's form (EX4_N x EX4_L)
+J5_HIT:    equ EX5+EX4_N*EX4_L ; C0C9h: 2 x NSHOTS, J4_HIT's
+J5_GX:     equ J5_HIT+2*NSHOTS ; C0CFh: 3, J4_GX's
+G5_X:      equ J5_GX+3         ; C0D2h: word, the gate's, as G4_X,
+G5_WAS:    equ G5_X+2          ;   G4_WAS
+G5_TL:     equ G5_X+3          ;   and G4_TL (2)
+J5_END:    equ G5_TL+2         ; C0D7h (9 bytes more to ST3)
+        if (EX5 < MAPRAM+060h+SL_LEN) | (J5_END > MAPRAM+0E0h)
+        error "msx/ram.inc: map 3's own bytes meet the slabs' copy or ST3"
+        endif
         if J4_END > MAPRAM+0E0h
         error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
         endif

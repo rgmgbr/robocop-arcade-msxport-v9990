@@ -53,10 +53,10 @@ sd1:
 sd_life:
         if V9K                  ; (M1C) the arcade's closing shutter at a continue (player_restart $3D78: shutter_close
         ld a,(st_map)           ; $2A1A) over the death's last picture: its $30 (this one) once the shutter is ready, the
-        cp 4                    ; rows 3 frames after it; the display then held black till the new life's first picture,
+        cp 3                    ; rows 3 frames after it; the display then held black till the new life's first picture,
         ld a,FAR30_BANK         ; which msx/game.asm opens (msx/v9k/v9boot.asm v9b_lclose, v9b_lopen; jy2: map 4's
-        ld hl,FAR_AT+45         ; FAR35's r4_lcl)
-        jr nz,sdl1
+        ld hl,FAR_AT+45         ; FAR35's r4_lcl; nf2: map 3's by it, FAR41's)
+        jr c,sdl1
         ld a,FAR35_BANK
         ld hl,r4_lcl35
 sdl1:   call fx_far

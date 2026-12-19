@@ -131,18 +131,29 @@ vt_mk:                          ; the open play broke a 16 x 16 tile on the stre
         or a
         sbc hl,de
         ret c
+        if V9K == 0             ; (nf2) the V9990 edition has neither job: bm_on and ed_job are the V9958's, the crane at once
         ld a,(ED_PH+2)          ; (GUN3b) the crates' or a grenade's explosion ends first, its job too (msx/boom.asm
         ld hl,ED_PH+6           ; bm_on, ed_job): its state is ED_PH + 1-17, which the set-up's CQ_* and VQ_* take,
         or (hl)                 ; and bm_tick steps it only while ED_PH is 0. The turbo R's course came here 11 ticks
         ret nz                  ; after a grenade's end: its last picture stood on the pages all fight (ED-209's arrival
-        ld a,1                  ; waits likewise, msx/ed209.asm et_w0)
+        endif                   ; waits likewise, msx/ed209.asm et_w0)
+        ld a,1
         ld (ED_PH),a
         ld a,MQ_FADE
         ld (mus_q),a
+        if V9K                  ; (nf2, as m2j's in msx/van.asm) no V9938 set-up: VQ_SET 4 at T and VQ_T from -1, so that the
+        ld hl,0FFFFh            ; tune and kr_init come at T + 63, the crane's first tick at T + 64
+        ld (VQ_T),hl
+        ld a,4
+        ld (VQ_SET),a
+        xor a
+        ld (ED_PH+2),a          ; (bm_on: the play field's explosion, stepped in phase 0 alone, ends here)
+        else
         ld hl,0
         ld (VQ_T),hl
         xor a
         ld (VQ_SET),a
+        endif
         ld (VQ_PH),a
         ld (cn_on),a
         ld a,CR_R0
@@ -241,8 +252,10 @@ ci2:
         ld (hl),a
         inc hl
         djnz ci2
+        if V9K == 0             ; (nf2) the V9990 edition's slots and gate let them come (docs/V9990_ROUND5_PLAN.md 2)
         ld (sp_q),a             ; (the van's crew rule: no arena enemy waits for a sprite slot)
         ld (sp_q+SPQ_LEN),a
+        endif
         ld hl,VR_BLK
         ld c,CR_REC
         ld a,VR_SLOT
@@ -1059,6 +1072,9 @@ cre1:
 ; --- its picture: the one wanted now (the cab's x, its flash, the ball's x and line, the operator's pose) against the
 ; one the page shown has; a job when they differ and none runs (b6v's rule)
 cr_want:
+        if V9K                  ; (nf2) none in the V9990 edition: its picture is page 0's (msx/v9k/v9boss5r.asm), from the crane's block VN
+        ret
+        endif
         ld a,(ex_job)
         or a
         ret nz
