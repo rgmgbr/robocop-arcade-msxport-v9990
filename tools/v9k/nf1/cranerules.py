@@ -2,9 +2,13 @@
 """cranerules.py: the rules of map 3's crane, written out number by number (step nf1, 2026-12-19; no module but the standard library's).
 
 The port's msx/crane.asm (cn_turn, cn_pivot, cr_pump, bl_tick) and the arcade's program ($A25E, $A376, $A048, $A13E) give the same numbers:
-nfcrane.py runs this class beside MAME's trace (the cab's x, the ball's place, the sounds $1B and $1C in 5,178 ticks of six fights; the
-chain's links in 2,585). tests/test_nf1.py holds its key ticks. The pendulum's table is the program's ($A496), so a Crane is made with the
-program's bytes."""
+nfcrane.py runs this class beside MAME's trace (the cab's x, the ball's place, the sounds $1B and $1C in 6,488 ticks of nine fights; the
+chain's links in 3,931). tests/test_nf1.py holds its key ticks. The pendulum's table is the program's ($A496), so a Crane is made with the
+program's bytes.
+
+One rule differs. The chain goes out on even and in on odd counts: the arcade's count is its pass counter ($FF800A bit 0, $A376), in which a pass
+that comes too late and runs nothing counts too; the port's is the crane's age (cn_age). With no late pass after the crane's coming
+the two agree (in every run made so far that tick was an even one). tick(lag=n) tells the model of n late passes before the tick."""
 
 CY = 431                            # the cab's y
 
@@ -16,7 +20,7 @@ class Crane:
         p = prog
         self.sin = [int.from_bytes(p[0xA496 + 2 * i:0xA498 + 2 * i], "big") for i in range(65)]
         self.x, self.vx, self.st, self.pump = 1855 << 8, -0x280, 1, 0
-        self.f39, self.f3b, self.f3c, self.age = 0, 1, 0, 0
+        self.f39, self.f3b, self.f3c, self.age, self.count = 0, 1, 0, 0, 0
         self.ang, self.spd, self.r, self.px, self.py = 64 << 8, 0x280, 88, 1816, 320 - 136
         self.bx, self.by, self.side, self.bage, self.snd = 1816, 320, 0, 0, []
 
@@ -48,11 +52,11 @@ class Crane:
         if a < 64 or self.f3b == 1:
             return
         if self.spd >= 0:
-            if self.r < 136 and not self.age & 1:
+            if self.r < 136 and not self.count & 1:
                 if self.r == 96:
                     self.snd.append("$1B")
                 self.r += 8
-        elif self.r != 88 and self.age & 1:
+        elif self.r != 88 and self.count & 1:
             self.r -= 8
 
     def ball(self):
@@ -85,9 +89,10 @@ class Crane:
             out.append((self.px + (h >> 8 if a < 64 else -((h + 255) >> 8)), self.py + (d * self.sin[d6] >> 8)))
         return out
 
-    def tick(self, alive=True):
+    def tick(self, alive=True, lag=0):
         self.snd = []
         self.age += 1
+        self.count += 1 + lag
         if alive:
             self.turn()
         if self.bage:

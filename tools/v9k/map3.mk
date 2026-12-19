@@ -33,6 +33,11 @@ MAP3MK_IN := 1
 #     n5e       n5n's keys again by pass (tools/v9k/jy1/passkeys.py) and on into round 6, the second shooting range: every frame
 #               from the cab's death, over STAGE CLEAR, the closing and the two texts, to 360 frames into the range (it has no
 #               logic tick of a street: the run's trace stays empty and tools/walkline.py's last step fails, which is expected)
+# - n5capy:   what was still open in the first reports (rules.md 8, arcade.md 13):
+#     n5b3      a shot of weapons 1, 2 and 3 (poked) at the bar of the top floor
+#     n5y       n5x with nobody on the roof dying of his touch (their energy poked): the crane's fight and its end with them alive
+#     n5z       n5y's way, the taker alive, and RoboCop crouched under the ball for 420 ticks
+#     n5f       the same with the taker shot in the fight's first ticks: the hostage freed under the crane
 V9M3OUT ?= $(BUILD)/v9k/mame3
 V9M4PASS ?= $(HOME)/msxports-work/v9k/jy1_runs/mame/j4n_passes.txt
 V9MAP3ENV = V9K_INNER=$(CURDIR)/tools/mamewalk_map3.lua M4_EXT=$(CURDIR)/tools/v9k/jy1/jyext.lua
@@ -42,7 +47,7 @@ v9m3walk = $(MAKE) --no-print-directory walk WALKOUT="$(V9M3OUT)" WALK=$(1) WALK
 	WALKENV="$(V9MAP3ENV) MAMEWALK_M3=$(2)"
 BOTH5 := energy$(comma)clock
 
-.PHONY: n5cap n5capq n5capx n5capx1 n5capx2 n5capo n5cape
+.PHONY: n5cap n5capq n5capx n5capx1 n5capx2 n5capo n5cape n5capy
 
 n5cap: images
 	$(call v9m3walk,n5n,clear,6000,280,$(BOTH5))
@@ -81,6 +86,12 @@ n5capo: images
 	$(call v9m3walk,n5o,idle M4_REC=100-640,130,60,$(BOTH5),WALKCHANGES=120)
 	$(call v9m3walk,n5r,idle M4_REC=8400-10200 MAMEWALK_PASS=@$(V9M4PASS),60,260,$(BOTH5),WALKCHANGES=50 WALKFROM=4)
 	@touch "$(V9M3OUT)/n5capo.stamp"
+n5capy: images
+	$(call v9m3walk,n5b3,bar3,3500,160,$(BOTH5))
+	$(call v9m3walk,n5y,crowd2,4500,220,$(BOTH5))
+	$(call v9m3walk,n5z,crowd3,5000,240,$(BOTH5))
+	$(call v9m3walk,n5f,freed,5000,240,$(BOTH5))
+	@touch "$(V9M3OUT)/n5capy.stamp"
 n5cape: images
 	$(PYTHON) -I tools/v9k/jy1/passkeys.py "$(V9M3OUT)/n5n" > "$(V9M3OUT)/n5n_passes.txt"
 	-$(call v9m3walk,n5e,idle M4_REC=9250-10900 MAMEWALK_PASS=@$(V9M3OUT)/n5n_passes.txt,60,191,$(BOTH5),WALKCHANGES=50 \

@@ -29,6 +29,12 @@
 --   cab_under   he stands under the cab (its touch), then shoots
 --   crowd    quiet to the boss point, the hostage's pair and whoever follows alive; 500 ticks there, the cab's energy poked to
 --            1 and the cab destroyed: the map's end with the others still alive
+--   crowd2   as crowd, the energy of whoever walks on the roof poked each tick, so that nobody dies of touching him: the
+--            crane's fight and its end with the others alive
+--   crowd3   as crowd2 till the crane comes; then six shots to the left (the taker is out of their reach by then), 420 ticks crouched
+--            under the ball, the cab destroyed
+--   freed    as crowd3, the taker shot at once, in the fight's first ticks: the hostage freed under the crane
+--   bar3     quiet to the bar on the top floor, then a shot of weapons 1, 2 and 3 (poked) at it
 --   idle     no key
 --   die_street, die_flight, die_top, die_clamps, die_slab, die_crane, die_time
 --            the pilot keeps his energy to the place, then leaves him 1 point (die_time: the clock 0:01) till he dies; a
@@ -421,6 +427,13 @@ function LEG.under(n) return function(s, t)
   if math.abs(s.x - cab.x) > 6 then return s.x < cab.x and "R" or "L" end
   return "-"
 end end
+function LEG.free(typ, x, n) return function(s, t)               -- shots to the left whenever the object comes right of x, at most n ticks
+  local o = find(s, typ)
+  if not o or o.dying ~= 0 or s.tick - leg_t >= n then note("type %02x %s at tick %d", typ, o and o.dying == 0 and "still alive" or "gone", s.tick) return nil end
+  if s.state ~= 0 then return "-" end
+  if s.aim < 4 then return "L" end
+  return o.x >= x and t % 8 == 0 and "A" or "-"
+end end
 function LEG.weaken(typ) return function(s, t, mem)              -- the energy (+$17) of every object of a type to 1
   for _, o in ipairs(s.objs) do if o.type == typ then mem:write_u8(o.base + 0x17, 1) end end
   note("type %02x's energy poked to 1 at tick %d", typ, s.tick)
@@ -515,6 +528,14 @@ local WALKS = {
   cab_under = function() return join(way("shoot"), {LEG.to_boss("shoot"), LEG.stand(70), LEG.under(400), LEG.cab(false, 0, 9999, 1650)}) end,
   crowd = function() return join(way("punch"), {LEG.to(1390, "punch"), LEG.hop(1610), LEG.to_boss(), LEG.stand(500), LEG.weaken(0x16),
     LEG.cab(false, 0, 9999, 1650)}) end,
+  crowd2 = function() return join(way("punch"), {LEG.to(1390, "punch"), LEG.hop(1610), LEG.to_boss(), LEG.stand(240), LEG.weaken(0x16),
+    LEG.cab(false, 0, 9999, 1650)}) end,
+  crowd3 = function() return join(way("punch"), {LEG.to(1390, "punch"), LEG.hop(1610), LEG.to_boss(), LEG.stand(80), LEG.to(1606), LEG.weaken(0x03),
+    LEG.aims({"L", "L", "L", "L", "L", "L"}, 24), LEG.stand(420, "D"), LEG.weaken(0x16), LEG.cab(false, 0, 9999, 1650)}) end,
+  freed = function() return join(way("punch"), {LEG.to(1390, "punch"), LEG.hop(1610), LEG.to_boss(), LEG.stand(64), LEG.weaken(0x03),
+    LEG.free(0x03, 1522, 60), LEG.to(1606), LEG.stand(420, "D"), LEG.weaken(0x16), LEG.cab(false, 0, 9999, 1650)}) end,
+  bar3 = function() return join(way("punch"), {LEG.to(1200), LEG.stand(40), LEG.arm(1, 0x20), LEG.aims({"R"}, 24), LEG.arm(2, 0x20), LEG.aims({"R"}, 24),
+    LEG.arm(3, 0x15), LEG.aims({"R", "R"}, 40), LEG.to(1290), LEG.stand(20), LEG.finish()}) end,
   die_street = function() return {LEG.to(540, "punch"), LEG.die(), LEG.finish()} end,
   die_flight = function() return join(part(way("punch"), 1, 1), {LEG.flight(2, true, "punch", 820), LEG.die(), LEG.finish()}) end,
   die_top = function() return join(way("punch"), {LEG.to(1150, "punch"), LEG.die(), LEG.finish()}) end,
@@ -528,6 +549,11 @@ legs = assert(WALKS[mode], "MAMEWALK_M3 " .. mode)()
 return function(s, mem)
   if ext then ext.after(s) end
   if keep then mem:write_u8(ENERGY, s.energy_max) end
+  if (mode == "crowd2" or (mode == "crowd3" or mode == "freed") and not find(s, 0x16)) and s.cam_x >= 1200 then  -- nobody on the roof dies but the crane and its operator
+    for _, o in ipairs(s.objs) do
+      if TARGET[o.type] and not (o.type == 1 and o.variant == 5) and o.dying == 0 then mem:write_u8(o.base + 0x17, 9) end
+    end
+  end
   local t = s.tick + 1
   if last_x and s.x == last_x and s.state == 0 then if moving then stuck = stuck + 1 end else stuck = 0 end
   last_x = s.x

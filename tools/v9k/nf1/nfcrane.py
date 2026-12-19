@@ -4,7 +4,10 @@
     nfcrane.py RUN [RUN ...]            the checks and the events of each run
     nfcrane.py --table RUN [FROM TO]    its ticks one by one (from the crane's coming: tick 0 is the tick that makes it)
     nfcrane.py --links RUN [RUN ...]    the chain in the sprites: how many links by radius, and their places against the rule
-    nfcrane.py --touch RUN [RUN ...]    what knocks him back: the cab's two boxes, the ball's, and the port's smaller ball
+    nfcrane.py --touch RUN [RUN ...]    what knocks him back: the cab's two boxes, the ball's, and the port's smaller ball; the ball over him crouched
+
+The chain goes by the arcade's pass counter, so the model hears of the late passes of the trace (cranerules.py); what the port's own count, the
+crane's age, gives instead is printed beside it.
 
 The port's rules are msx/crane.asm's (cn_turn, cn_pivot, cr_pump, bl_tick), written out number by number in cranerules.py; the table of
 the pendulum is the program's ($A496). Compared each tick with MAME's trace: the cab's x, the ball's place. The angle, the radius and the
@@ -38,8 +41,9 @@ def sounds(name):
     return out
 
 
-def walk(name):
-    """(the tick the crane is made in, [(tick from there, trace, model or None)])."""
+def walk(name, late=True):
+    """(the tick the crane is made in, [(tick from there, trace, model or None)]). late: the model hears of the arcade's late passes; without
+    it the chain goes by the crane's age, as msx/crane.asm's does."""
     tr = J.Run(name).trace
     t0 = next((t for t in sorted(tr) if seen(tr[t])[0]), None)
     if t0 is None:
@@ -50,7 +54,7 @@ def walk(name):
     while t in tr:
         cab = seen(tr[t])[0]
         if t > t0:
-            m.tick(alive=bool(cab) and not dying(tr, t))
+            m.tick(alive=bool(cab) and not dying(tr, t), lag=tr[t]["lag"] if late else 0)
         out.append((t - t0, tr[t], copy.copy(m)))
         t += 1
     return t0, out
@@ -108,17 +112,24 @@ def over(a, b):
 
 
 def check_touch(name):
-    """Every knock of the fight (his state 4 from the next tick) with the boxes as they lie in its tick; and the ticks in which the
-    ball's box lies on him, its 24 ticks since its last touch are over and no knock comes."""
+    """Every knock of the fight (his state 4 from the next tick) with the boxes as they lie in its tick; the ticks in which the
+    ball's box lies on him, its 24 ticks since its last touch are over and no knock comes; and, when he crouches, the ball's passes within
+    20 px of his place: its y, the chain's radius, touched or not."""
     t0, w = walk(name)
-    knocks, missed, wait = [], [], 0
-    for (k, q, _), (_, r, _) in zip(w, w[1:]):
+    knocks, missed, wait, low = [], [], 0, []
+    for (k, q, m), (_, r, _) in zip(w, w[1:]):
         cab, ball, _ = seen(q)
         if not cab or not ball or cab["dying"] or q["st"] > 1:
             continue
         b = body(q)
         by_cab = any(over(b, (cab["x"] + x, CY + y, a, h)) for x, y, a, h in CAB_TOUCH)
         hit, port = (over(b, (ball["x"], ball["y"], a, h)) for a, h in (BALL, PORT_BALL))
+        if q["d"] == 4 and q["st"] == 0 and abs(ball["x"] - q["x"]) < 20:
+            if not low or k - low[-1]["to"] > 2:
+                low.append({"at": k, "ys": [], "rs": set(), "hit": False})
+            low[-1].update(to=k, hit=low[-1]["hit"] or r["st"] == 4)
+            low[-1]["ys"].append(ball["y"])
+            low[-1]["rs"].add(m.r)
         if r["st"] == 4:
             knocks.append((k, by_cab, hit, port))
             wait = 25 if hit else wait      # (the 24 ticks begin after the touch's own)
@@ -129,6 +140,9 @@ def check_touch(name):
     print(f"{name}: {len(knocks)} knocks; by the cab's boxes alone {sum(c and not h for _, c, h, _ in knocks)}, by the ball's 16 x 16 {len(ball)} (of them "
           f"{sum(not p for *_, p in ball)} in a tick in which the port's 13 x 15 does not reach him), by neither {[k for k, c, h, _ in knocks if not (c or h)]}; "
           f"the ball on him and no knock: {len(missed)} ticks {missed[:6]}")
+    for v in low:
+        print(f"   he crouches, the ball passes at ticks {v['at']}-{v['to']}: y {min(v['ys'])} to {max(v['ys'])}, radius {', '.join(map(str, sorted(v['rs'])))}: "
+              + ("touched" if v["hit"] else "not touched"))
 
 
 def main(argv):
@@ -163,6 +177,10 @@ def main(argv):
         if t0 is None:
             print(f"{name}: no crane")
             continue
+        own = []
+        if any(q["lag"] for k, q, _ in w if k):
+            own = [(k, (q, m)) for k, q, m in walk(name, late=False)[1] if all(seen(q)[:2]) and not seen(q)[0]["dying"]
+                   and (seen(q)[1]["x"], seen(q)[1]["y"]) != (m.bx, m.by)]
         bad, n, sb, sn = [], 0, [], 0
         snd = sounds(name)
         ev = []
@@ -183,6 +201,10 @@ def main(argv):
                 was = st
         print(f"{name}: made at tick {t0}; alive {n} ticks: the cab's x and the ball's place as msx/crane.asm's rules in {n - len(bad)}"
               + (f", other in {len(bad)}: first {bad[:3]}" if bad else "") + f"; $1B and $1C {sn}, at other ticks {len(sb)}" + (f": {sb[:3]}" if sb else ""))
+        late = [k for k, q, _ in w if k and q["lag"]]
+        print("   no late pass after its coming" if not late else
+              f"   late passes after its coming: {late}; by the crane's age alone, as the port counts, the ball lies elsewhere in {len(own)} ticks"
+              + (f", by {max(abs(seen(q)[1]['x'] - m.bx) + abs(seen(q)[1]['y'] - m.by) for _, (q, m) in own)} px at most (dx + dy)" if own else ""))
         names = ("cab", "cab dying", "ball", "operator", "operator dying")
         for k, st in ev:
             print(f"   tick {k} ({t0 + k}): " + ", ".join(nm for nm, v in zip(names, st) if v))

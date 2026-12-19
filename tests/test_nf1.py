@@ -74,12 +74,13 @@ def differences(port, arcade):
     return {k: (port[k], arcade[k]) for k in arcade if port[k] != arcade[k]}
 
 
-def fight(prog, ticks):
-    """The fight's first ticks: {tick: the cab's x} where it turns, the ticks of $1B and of $1C, {tick: the ball's place}."""
+def fight(prog, ticks, late=()):
+    """The fight's first ticks: {tick: the cab's x} where it turns, the ticks of $1B and of $1C, {tick: the ball's place}. late: the ticks
+    before which the arcade lost a pass: its count goes on, and the chain goes by it."""
     c, turns, snd, ball = Crane(prog), {}, {"$1B": [], "$1C": []}, {}
     for t in range(1, ticks + 1):
         v = c.vx
-        c.tick()
+        c.tick(lag=t in late)
         if c.vx != v:
             turns[t] = c.x >> 8
         for s in c.snd:
@@ -91,6 +92,7 @@ def fight(prog, ticks):
 # MAME, run n5q (tick 0 = the tick that makes the crane): nfcrane.py --table
 TURNS = {91: 1632, **{t: (1768, 1632)[i & 1] for i, t in enumerate(range(147, 1438, 70))}}
 CHAIN_OUT = [266, 336, 408, 548, 618, 688, 830, 900, 970, 1112, 1182, 1252, 1392]
+CHAIN_OUT_LATE = [265, 335, 409, 547, 617]      # run n5z, 660 ticks: a pass lost right after the crane's coming
 LOWEST = [1, 33, 65, 97, 129, 161, 193, 228, 263, 298, 333, 369, 406, 441, 476, 511, 545, 580, 615, 650, 685, 721, 758, 793, 828, 863, 897,
           932, 967, 1002, 1037, 1073, 1110, 1145, 1180, 1215, 1249, 1284, 1319, 1354, 1389, 1425]
 PLACES = {17: (1738, 408), 48: (1743, 403), 81: (1578, 408), 210: (1560, 403), 280: (1649, 443), 350: (1531, 441), 416: (1650, 448),
@@ -131,6 +133,7 @@ class ArcadeRound5(unittest.TestCase):
         turns, out, lowest, ball = fight(self.prog, 1437)
         self.assertEqual((turns, out, lowest), (TURNS, CHAIN_OUT, LOWEST))
         self.assertEqual({t: ball[t] for t in PLACES}, PLACES)
+        self.assertEqual(fight(self.prog, 660, late={1})[1], CHAIN_OUT_LATE)
         self.prog[0xA496 + 2 * 45 + 1] ^= 4                             # a word of the pendulum's table
         self.assertNotEqual(fight(self.prog, 1437)[3], ball)
 
