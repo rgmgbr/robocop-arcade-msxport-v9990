@@ -53,6 +53,8 @@ class Pic:
                 return self.d[at + a - base:at + a - base + n]
         raise KeyError(hex(a))
 
+    ram = m                                                     # (jy6chk.py's name)
+
     def e(self, a, n=1):
         for base, size, at in ((0x3100, 512, 0x4280), (0x3400, 512, 0x4480), (0x3900, 256, 0x4680), (0x3D00, 256, 0x4780)):
             if base <= a < base + size:
@@ -235,10 +237,11 @@ class Check:
                 self.tk = (0, 0)
             out.append(self.enemy(p, a, on))
         # the police car
+        rank += [10] * (len(out) - len(rank))
         cx = p.w(L["cam_x"]) + 256
         if cx < 336:
             out.append([e["V9_CAR_BASE"] + (p.b(L["an_phase"]) & 3), 295, 735, 0])
-        rank += [10] * (len(out) - len(rank))
+        rank += [13] * (len(out) - len(rank))
         out += self.solids(p)
         rank += [14] * (len(out) - len(rank))
         lst = [(r, q) for r, q in zip(rank, out) if q]
@@ -262,7 +265,10 @@ class Check:
         return [q for _, q in lst[:at]] + cov + [q for _, q in lst[at:]]
 
     def arena(self, p):
-        return bool(p.b(self.L["AR_ST"]))
+        """Whether the picture is the arena's (M4_AR, msx/v9k/v9ram4.inc, as it leaves it: the next one's at its start): the model's
+        last HUD stretch then too."""
+        self.d.arena = bool((self.next.get(p.n) or p).b(0x1B8A))
+        return self.d.arena
 
     def robocop(self, p):
         L, o = self.L, self.o
@@ -406,6 +412,7 @@ class Check:
     def run(self, span=None):
         self.L9 = {k: v for k, v in labels_inc(K / "build/rom/far31x.inc").items()}
         pics = pictures(self.dir / "j4.bin")
+        self.next = {a.n: b for a, b in zip(pics, pics[1:])}
         self.prepare(pics)
         self.tkp = -1
         self.done, self.lines, self.letters = {}, [], {}
@@ -416,6 +423,7 @@ class Check:
             objs = self.objects(p)
             self.tkp = p.n
             blink = p.n & 1
+            self.arena(p)
             sat = p.e(0x3400, 500)
             self.nhud = self.hud_n(p, cam)
             real, exp, cnt, first = self.table(p, objs, cam, blink)
@@ -447,9 +455,11 @@ class Check:
                 while j < len(exp) and exp[j][6] == k:
                     j += 1
                 continue
+            if self.c6 and sorted(g[:2] for g in real) == sorted(w[:2] for w in exp):      # (a fireball between two bullets: they stand by
+                break                                           # eb_tab's order, the list here has the fireballs last)
             self.bad("the table", p, f"entry {i} {real[i] if i < len(real) else None} for {exp[j]} of {objs[k]}")
             return out
-        if i < len(real):
+        if j == len(exp) and i < len(real):
             self.bad("the table has more", p, f"{len(real) - i}: {real[i:i + 4]}")
         return out
 
@@ -481,6 +491,7 @@ class Check:
             if n not in self.done:
                 continue
             p, cam, objs, blink, left = self.done[n]
+            self.arena(p)
             a, cnt = fastp1.draw(fr["v0"], fr["segs"])
             b = a if fr["v1"] is fr["v0"] else fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": [q for i, q in enumerate(objs) if i not in left], "blink": blink, "text": self.text(p)}
