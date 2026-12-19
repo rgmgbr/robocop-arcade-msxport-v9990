@@ -10629,3 +10629,41 @@ the repository: build/archive/jy3/ (format.md: every byte; pictures.md: the figu
 **Known differences:** the farthest bluish houses on the horizon and the sky's dither take the sky's one colour; one crate's yellow frame is cream; the presses, the lift's tower and the
 concrete have fewer shades. A pickup's ITEM sign at the window's left edge while the lift rises takes the bottom HUD band's
 colours (7 ticks of j4s, 85 pixels).
+
+## JY5 (2026-12-18): map 4's rules as the arcade's: the whole crowd with its gate, the explosions, the conveyor, the punch, the arrest, the points, two sounds; no test ROM
+
+Map 4's fifth step (docs/V9990_MAP4_PLAN.md). What the old rules cut, and what became of each row: build/archive/jy1/rules.md, its last section. The brief, the interface for
+the drawing and the report: build/archive/jy5/ (outside the repository).
+
+- **The crowd:** map 2's 15 places (`XS_B2`, `XS_BB`) beside the two old ones, the hostage in `H_BLK`, the four riders in `R_BLK`, the arresting man in `AR_BLK`. Any type in any
+  place. Nobody is dropped, parked or sent away; the vehicles wait until nobody waits.
+- **The gate** (msx/v9k/v9gate4.asm, FAR36): every second tick, the head of each queue comes in when no line of its room reaches 16 with the last picture's counts (`LINECNT`:
+  everything the V9990 was given), those let in but not on the window yet, the slabs that fall, RoboCop's jump and his place on the street while he is over it, and the bodies in the
+  air where they come down. Never held: the throwers on their ledges, the slabs, the motorcycle. After 30 refusals the growth is left out; after 125 he comes whatever the count.
+- **Where he comes in:** at his record's place while it lies 264-311 px from the view's left edge or 9-56 px left of it; else at the edge he was to come from, where there is ground
+  on his record's level; else at the other one; else down on the street. The sniper waits for his girder.
+- **Map 4's own type bank, FAR40** (msx/far40.asm): msx/far6.asm, msx/solids.asm and the rest built a second time with `J4B` 1. `FAR6` stays test ROM 54's.
+- **The places in the RAM copies:** `r4_on` puts 15 places into page 1's copy on map 4 and takes them back on the others; `r4_ram` puts ten into RAM2, RAM3 and the overlay after every
+  copy. No shared code asks for the map's number.
+- **The explosions:** a table of eight (`EX4`), stepped at the tick's start: picture 1 for a tick, 2 to 6 for two each.
+- **The sounds $26 and $0E** (blob R4S, 2 banks; tools/v9k/jy5/mkr4sfx.py), as step bn2 made the bonus round's.
+- **tools/v9k/jy5/:** r4sync.tcl plays a MAME run's keys on the port, r5cmp.py compares the two tick by tick (r5gren.py the grenades, r5obj.py the machines, booms.py the
+  explosions, r5end.py the arrest); g4_replay.py chooses the gate on the arcade's runs, r4crowd.tcl, r4pics.tcl and r5pics.py measure it in the game, r4nogate.tcl opens it; r12code.py
+  compares the code of rounds 1 and 2 with test ROM 54's, r12same.tcl and .py their play; r4hooks.tcl and .py the places put and taken back; g4ram.tcl who touches them.
+- **tests/test_jy5.py:** 12 tests.
+
+**Verified (V):**
+@@V@@
+
+**Inferred (I):**
+- **I [JY5] real machines:** the rules write no V9990 and no OPL4 register of their own; the gate's time is the R800's, which openMSX models.
+- **I [JY5] a destroyed press's four explosions** are from the code ($5102) alone: no MAME run destroys one.
+
+**Lessons for the next map:**
+- **A crowd's gate makes time a rule.** It decides once a picture, so a few instructions more a tick change who comes in, with no rule changed. Round 2 parted from test ROM 54 at tick 254 by one
+  test for the slots' number. Code that a closed map runs must keep its bytes: a later map's rules go into a bank of its own or into the RAM copies on that map alone.
+- **`CG_HLD` (CB93h) is read on every map:** with bit 0 or 1 set the lift stands still (msx/lift_far.asm `x_lift_go`). A loop of the gate lay over it, and jy7's box lies there.
+- **A run's first machine in an openMSX session starts some 5 us later** than the next ones: a comparison to the microsecond needs a short run before it.
+
+**Known differences:**
+@@D@@
