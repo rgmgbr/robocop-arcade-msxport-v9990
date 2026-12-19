@@ -3,7 +3,8 @@ steps read: build/archive/nf3/format.md. With a build tree (BUILD, else build/) 
 
 - the head: five banks and room behind it for the scenes' table, 1F80h-1FFFh free for the MT, no record across a bank or a hole, every record's
   keys in the store, every ENTAB number a record's but in the holes, where records stand;
-- what rounds 4 and 5 share has one number (N3_x = M4_x, the types' bases) and the same palette banks 1 to 3;
+- what rounds 4 and 5 share has one number (N3_x = M4_x, the types' bases) and the same palette banks 1 to 3, but for RoboCop's navy in
+  bank 1 (NAVY), which nobody wears there but he, on the top HUD group's lines, and the car, whose run gives the entry its own colour;
 - the store: the places of B's rows 18-25 (the windows') are empty and nobody asks for them;
 - every ZX0 stream unpacks to its part of the raw file and fits the ROM's window; round 4's streams hold the cells that are asked of them;
 - the layers: no name past the patterns, the patterns within the rows of the plan; the broken flight's list is the map's part; the cab's green
@@ -33,6 +34,7 @@ G3, G4 = BUILD / "game3", BUILD / "game4"
 SHARED = ("ROBO3", "BLAST", "SPARK", "SOL", "HELP", "MARK", "HELD", "SLAB", "W3", "FB", "FBF")
 BAR = (6, 10, 13, 14, 15)                       # POWER's bar's entries of bank 2 (n3low.inc's F), in force from the window's line 192
 GREENS = (7, 8, 12)                             # bank 2's: the hit flash's
+NAVY, NAVY_OF = 8, 5                            # bank 1's entry that is bank 2's navy here
 ROOF = (0xB, 0xC, 0xE, 0xF)                     # the crane's screen's solids: crates, drums, the two of a punched one that flies
 WINDOW = 16384                                  # a stream's most: the ROM's window
 
@@ -107,7 +109,9 @@ class Game3(unittest.TestCase):
         for k in ("V9_ROBOG", "V9_BODYG", "V9_PAL", "V9_SW_BLANK", "V9_SW_MID", "V9_SW_LOW", "V9_SW_CAR", "V9_ROBO", "V9_BODY", "V9_ETYPE", "V9_KA1", "V9_KB1"):
             self.assertEqual(self.e[k], e4[k], k)
         at = self.e["V9_PAL"]
-        self.assertEqual(self.raw[at + 48:at + 192], h4[at + 48:at + 192])          # the banks 1 to 3
+        pal, pal4 = ([tuple(r[at + 3 * i:at + 3 * i + 3]) for i in range(16, 64)] for r in (self.raw, h4))                 # the banks 1 to 3
+        self.assertEqual([i + 16 for i in range(48) if pal[i] != pal4[i]], [16 + NAVY])
+        self.assertEqual(pal[NAVY], pal4[16 + NAVY_OF])
         ety, ety4 = (r[self.e["V9_ETYPE"]:self.e["V9_ETYPE"] + 256] for r in (self.raw, h4))
         on = [t for t in range(64) if ety[4 * t + 3] & 0x80]
         self.assertEqual(on, [1, 2, 3, 4, 9, 14, 15, 0x1D, 0x2B])
@@ -215,8 +219,7 @@ class Game3(unittest.TestCase):
         """The entries that the HUD and STAGE CLEAR borrow of bank 2: who may wear them."""
         e, o, sets = self.e, self.o, self.sets()
         flash = {(2, v) for v in GREENS}
-        everybody = dict(sets, **{k: (e[f"V9_{k}_BASE"], n) for k, n in (("EB", 9), ("SH", 5), ("GR", 4), ("EBD", 32), ("EBF", 16), ("W1", 16), ("CAR_", 4))
-                                  if f"V9_{k}_BASE" in e}, ROBOG=(e["V9_ROBOG"], 396), BODYG=(e["V9_BODYG"], 84))
+        everybody = dict(sets, **{k: (e[f"V9_{k}_BASE"], n) for k, n in (("EB", 9), ("SH", 5), ("GR", 4), ("EBD", 32), ("EBF", 16), ("W1", 16), ("CAR", 4))}, ROBOG=(e["V9_ROBOG"], 396), BODYG=(e["V9_BODYG"], 84))
         self.assertEqual({k for k, (a, n) in everybody.items() if self.worn(a, n) & flash}, {"MARK", "SOL"})      # the ITEM sign and some pickups
         self.assertEqual(self.worn(*sets["MARK"]) & flash, {(2, 8)})                # (STAGE CLEAR's letters take 7 and 12,
         for k in ROOF:                                                              # on the roof's screen, where only these solids stand)
@@ -227,6 +230,11 @@ class Game3(unittest.TestCase):
         for k in (0, 1, 2, 5):
             self.assertEqual(self.worn(sets["SOL"][0] + k, 1) & bar, set(), k)      # what lies on the floors
         self.assertTrue(self.worn(*everybody["ROBOG"]) & bar)                       # (and higher up he does wear them)
+        # bank 1's navy: no record wears it but the car's, and the car's run writes the entry on the car's lines
+        self.assertEqual({k for k, (a, n) in everybody.items() if (1, NAVY) in self.worn(a, n)}, {"CAR"})
+        car, _ = swaps(self.raw, e["V9_SW_CAR"])
+        self.assertIn((1, NAVY), [k for k, c in car])
+        self.assertEqual(asm(self.inc, "N3_TMAP")[NAVY_OF], NAVY)
 
     def test_bands(self):
         e = self.e
@@ -262,7 +270,18 @@ class Game3(unittest.TestCase):
         t = asm(self.inc, "N3_TMAP")
         self.assertEqual((len(t), t[0], min(t[1:]) > 0, max(t) < 16), (16, 0, True, True))
         mid, _ = swaps(self.raw, e["V9_SW_MID"])
-        self.assertEqual(o["N3_TMAP_Y"], o["N3_BL_MID"] + len(mid))                # MID's last entry is in force from this line on
+        # MID's entries are in force from this line on, the last one from the next: hardly a piece of his wears that one on its first line
+        self.assertEqual(o["N3_TMAP_Y"], o["N3_BL_MID"] + len(mid) - 1)
+        bank, last = mid[-1][0]
+        his = {v for a, n in ((e["V9_ROBOG"], 396), (e["V9_BODYG"], 84), self.sets()["ROBO3"], self.sets()["HELD"]) for v in self.ent[a:a + n] if v != 0xFFFF}
+        wear = 0
+        for v in his:
+            for w, ox, oy in self.h.recs[v]:
+                k = self.h.stk[w & 0xFFF]
+                row = self.cells[k >> 2][120 if k & 1 else 0:][:8]
+                wear += not w & 0x5000 and last in {x for q in row for x in (q >> 4, q & 15)}
+        self.assertEqual((bank, wear), (2, self.js["mid_last_worn"]))
+        self.assertLessEqual(wear, 4)
         own = lambda b, i: tuple(self.raw[e["V9_PAL"] + 48 * b + 3 * i:][:3])                                    # noqa: E731
         hud = {k for k, c in swaps(self.raw, e["V9_SW_BLANK"])[0] if k[0] and c != own(*k)}
         self.assertEqual(({b for b, i in hud}, hud <= {k for k, c in mid}), ({2}, True))
