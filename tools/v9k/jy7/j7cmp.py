@@ -101,12 +101,12 @@ class Shot:
 
 
 def shots_off(s, d):
-    """His shots that gave way on a line past 16 (m7_shy): their places in the list of objects. Hidden entries among his shots' ones, no
+    """His shots, then the enemies' bullets, that gave way on a line past 16 (m7_shy): their places in the list of objects. Hidden entries among theirs, no
     entry where the shot's piece would be; as many of these as of those, or none is taken for hidden (the pixels then tell)."""
     if "xs" not in s.st or not hasattr(s, "v"):                 # (no dump read: tools/v9k/jy7/j7side.py)
         return set()
-    w3 = d.o.get("M4_W3", 0)
-    n = set(range(985, 990)) | set(range(1050, 1066)) | set(range(w3, w3 + 96))
+    w3, sp = d.o.get("M4_W3", 0), d.o.get("M4_SPARK", 0)
+    n = set(range(985, 990)) | set(range(1050, 1066)) | set(range(w3, w3 + 96)) | set(range(1002, 1050)) | set(range(sp, sp + 4))
     mine = [i for i, e in enumerate(s.obj) if len(e) == 4 and e[0].isdigit() and int(e[0]) in n]
     if not mine:
         return set()
@@ -121,7 +121,7 @@ def shots_off(s, d):
         num, x, y, _ = s.obj[i]
         want = [(int(x) + w[3], int(y) + w[4]) for w in d.rec(d.number(int(num)))]
         want = [(x, y) for x, y in want if -16 < x < 256 and -16 < y < 212]
-        if want and not any((e[3], e[1] - (256 if e[1] > 239 else 0)) in want for e in t[:8] if not e[4] & 0x10):
+        if want and not any((e[3], e[1] - (256 if e[1] > 239 else 0)) in want for e in t[:len(mine)] if not e[4] & 0x10):
             gone.append(i)
     off = sum(1 for e in t[:len(mine)] if e[4] & 0x10 and e[1] == 0xE1)
     return set(gone) if len(gone) == off else set()
@@ -172,9 +172,17 @@ def state(s, d):
     lst = []
     xs = s.st.get("xs")                                         # the explosions listed and then found without room (m7_xpl), front one first
     q = s.st.get("ex")
-    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] > 1 and xs[4 * k + 3]] if xs and q else []
+    drop = [(q[8 * k + 2] + 256 * q[8 * k + 3], q[8 * k + 4] + 256 * q[8 * k + 5]) for k in range(8) if xs[4 * k] in (2, 3) and xs[4 * k + 3]] if xs and q else []
+    obj = list(s.obj)                                           # one that grew too wide for its lines: its fourth frame drawn over it as the list
+    if ["L2"] in [list(e) for e in obj]:                        # was whole (jy9), in its place
+        n = [list(e) for e in obj].index(["L2"])
+        for i in range(n, len(obj)):
+            e = obj[i]
+            if len(e) == 4 and e[0].isdigit() and int(e[0]) - o["M4_EXPL"] == 18:
+                k = next(k for k in range(n) if len(obj[k]) == 4 and obj[k][0].isdigit() and 6 <= int(obj[k][0]) - o["M4_EXPL"] < 18 and obj[k][1:3] == e[1:3])
+                obj[k], obj[i] = e, ("END",)
     shy = shots_off(s, d)
-    for i, e in enumerate(s.obj):
+    for i, e in enumerate(obj):
         if e[0] in ("R1", "TIP", "L3", "L2", "END"):
             if e[0] not in lst:                                 # (a flash taken back lays the crew and the tip again: m7_unf)
                 lst.append(e[0])

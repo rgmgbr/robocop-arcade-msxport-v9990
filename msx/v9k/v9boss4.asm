@@ -108,10 +108,11 @@ m7_s9:  ld a,i                  ; LDIR with map 4's page 0 (segment 9) at 4000h
 M7_TMP:    equ 0C8E7h           ; (free RAM: C8E7h-C8FFh)
 M7_Q:      equ 0CB44h           ; (CB44h-CBCFh) the box's commands: 6 x (SX, SY, DX, DY, NX, NY, 0 cleared or 1 a copy), y in the sheet
 M7_CVT:    equ M7_Q+42          ; the covering cells' places on the window: 21 x (x, y)
-M7_XS:     equ M7_CVT+42        ; the explosions' places: 8 x (0 none, not judged yet, 1 shown, 2 no room so far, 3 taken off; the picture;
-                                ;   its first entry, their count)
+M7_XS:     equ M7_CVT+42        ; the explosions' places: 8 x (0 none, not judged yet, 1 shown, 81h two columns wide, 2 no room so far, 3
+                                ;   taken off; the picture; its first entry, their count)
+m7_xr:     equ M7_XS+4*EX4_N    ; (jy9) the entries that new ones may take in the table
 M7_CB:     equ 0C8E8h           ; a command's 21 bytes: m7_clb's, the box's (m7_box lays what its six share), m7_row's
-        if (M7_XS+4*EX4_N > 0CBD0h) | (M7_CB+21 > 0C900h)
+        if (m7_xr+1 > 0CBD0h) | (M7_CB+21 > 0C900h)
         error "msx/v9k/v9boss4.asm: past the free RAM"
         endif
 M7_UM:     equ M4_LE+55h        ; a flash's marks (m7_unf), this picture's: past the dying vehicle's pieces (M7_LS)
@@ -1824,6 +1825,38 @@ m7x40:  or (hl)
         or c
         ld (m7_xw),a
         ret z
+        ld hl,M7_XS             ; the table holds 125: less what those on the screen will need, as many entries are left for new ones (jy9:
+        ld a,(m7_xr)            ; what falls out of a full table is the farthest man's feet, a claw)
+        ld c,a
+        ld b,EX4_N
+m7x4a:  ld a,(hl)
+        add a,a
+        dec a
+        dec a                   ; (1: 0; 81h: 0, CY)
+        ld de,0500h
+        jr nz,m7x4b
+        inc hl
+        ld e,(hl)               ; its picture in the last one; D = the most from there on: 9, 9, 7, 5, 4, 4
+        dec hl
+        bit 7,(hl)
+        jr nz,m7x4c
+        ld a,e
+        cp 4
+        jr nc,m7x4c
+        ld d,7
+        cp 3
+        jr z,m7x4c
+        ld d,9
+m7x4c:  ld a,c
+        sub d
+        ld c,a
+        jr nc,m7x4b
+        ld c,0
+m7x4b:  ld de,4
+        add hl,de
+        djnz m7x4a
+        ld a,c
+        ld (m7_xr),a
         ld ix,EX4+(EX4_N-1)*EX4_L
         ld iy,M7_XS+4*(EX4_N-1)
         ld b,EX4_N
@@ -1847,13 +1880,31 @@ m7x43:  ld (ix+0),0
         ld a,(iy+0)
         cp 3
         jr z,m7x49
-        cp 2                    ; (jy9) no room so far: asked again in its frames 3 to 5, which are a column narrower: it comes on late
-        jr nz,m7x44
-        ld a,c
-        sub 3
-        cp 3
+        rrca
+        jr c,m7x44              ; (on the screen)
+        ld hl,m7_xr             ; (jy9) a new one will need nine entries
+        ld a,(hl)
+        bit 1,(iy+0)
+        jr nz,m7x4d
+        sub 9
+        jr nc,m7x4e
+        ld (iy+0),2
+m7x4d:  ld a,c                  ; no room so far: asked again in its frames 2 to 5, two columns wide, five entries: it comes on late
+        sub 2
+        cp 4
         jr nc,m7x49
-m7x44:  ld a,(nsat)
+        ld a,(hl)
+        sub 5
+        jr c,m7x49
+m7x4e:  ld (hl),a
+m7x44:  ld a,(iy+0)
+        and 082h                ; (two columns wide, never three: its fourth frame stands for the second and the third)
+        jr z,m7x46
+        ld a,c
+        cp 4
+        jr nc,m7x46
+        ld c,4
+m7x46:  ld a,(nsat)
         ld (iy+2),a
         ld a,c                  ; M4_EXPL + (f - 1) x 6
         dec a
@@ -1906,7 +1957,19 @@ m7xb2:  inc hl
         ld e,a
         djnz m7xb1
         ret
-m7_xpl: ld a,(m7_xw)            ; (jy9) first those that the last picture did not show, then those that it did: these give way only to
+m7_xpl: ld hl,M7_XS+3           ; (jy9) what the table will have for explosions in the next picture, by this one's other entries: two to spare
+        ld de,4
+        ld b,EX4_N
+        ld a,(nsat)
+m7xp03: sub (hl)
+        add hl,de
+        djnz m7xp03
+        cpl
+        add a,124
+        jr c,m7xp04
+        xor a
+m7xp04: ld (m7_xr),a
+        ld a,(m7_xw)            ; first those that the last picture did not show, then those that it did: these give way only to
         or a                    ; what is no explosion; the one at the back first
         ret z
         ld hl,M7_XS+1           ; C = how many stand there in their first frame
@@ -1937,14 +2000,15 @@ m7xp1:  push bc
         ld a,(iy+3)
         or a
         jp z,m7xp9
-        ld hl,m7_xq
+m7xp10: ld hl,m7_xq
         ld a,(iy+0)
+        and 07Fh
         dec a
         ld a,1
         jr z,m7xp11
         dec a
 m7xp11: cp (hl)
-        jr nz,m7xp9
+        jp nz,m7xp9
         ld l,(ix+EX4_Y)         ; the lines of its life: 47 over its place to 8 under it
         ld h,(ix+EX4_Y+1)
         ld de,-M7_CY-47
@@ -1952,7 +2016,10 @@ m7xp11: cp (hl)
         ld de,m7_xl3            ; DE -> the most that may stand on every fourth one now: 16, less what it, and those that begin, will
         or a                    ; grow by
         jr nz,m7xp4             ; (shown before: too many only when past 16)
-        ld a,(iy+1)             ; its frame; A = how many others begin
+        ld a,(m7_xf)            ; A = how many others begin
+        bit 1,(iy+0)
+        jr nz,m7xp13            ; (late: two columns from now on)
+        ld a,(iy+1)
         cp 3
         ld a,(m7_xf)
         jr nc,m7xp13
@@ -1987,13 +2054,51 @@ m7xp4:  ld a,(de)
 m7xp6:  ld bc,4
         add hl,bc
         jr m7xp4
-m7xp5:  ld (iy+0),1
+m7xp5:  ld a,(iy+0)             ; shown: 1, or 81h from 2
+        or a
+        jr z,m7xp51
+        cp 2
+        jr nz,m7xp9
+        ld a,080h
+m7xp51: inc a
+        ld (iy+0),a
         jr m7xp9
-m7xp7:  ld a,(iy+0)             ; no room: its entries hidden, off the lines' counts; 2: not seen yet, it may come on late; 3: it was
-        dec a                   ; shown: it stays away
+m7xp7:  ld a,(iy+0)             ; no room. Not seen yet: hidden, off the lines' counts: 2, it may come on late
+        and 07Dh
         ld a,2
+        jr z,m7xp71
+        inc a                   ; shown: 3, it stays away, if it was two columns wide
+        bit 7,(iy+0)
         jr nz,m7xp71
-        inc a
+        ld a,(iy+1)
+        cp 4
+        ld a,3
+        jr nc,m7xp71
+        ld a,(iy+3)             ; three wide: two from now on, its fourth frame's five entries in the place of its own
+        cp 5
+        ld a,3
+        jr c,m7xp71
+        ld (iy+0),081h
+        ld b,(iy+3)
+        ld l,(iy+2)
+        call m7_hid
+        ld a,(nsat)
+        push af
+        ld a,(iy+2)
+        ld (nsat),a
+        ld bc,M4_EXPL+18
+        ld l,(ix+EX4_X)
+        ld h,(ix+EX4_X+1)
+        ld e,(ix+EX4_Y)
+        ld d,(ix+EX4_Y+1)
+        push ix
+        push iy
+        call M4_OBJ
+        pop iy
+        pop ix
+        pop af
+        ld (nsat),a
+        jp m7xp10               ; (asked again)
 m7xp71: ld (iy+0),a
         ld a,(iy+1)
         dec a
@@ -2050,8 +2155,8 @@ m7_xl1: db 13,13,15,15,15,15,15,15,15,15,14,14,15,16,0
 m7_xl2: db 16,16,16,16,16,16,16,16,16,16,16,16,14,15,0
 m7_xl3: db 16,16,16,16,16,16,16,16,16,16,16,16,16,16,0
 
-; a line past 16 where the crews, the arms and the claws are: his shots on it give way (a shot goes on a cell or more a picture: one
-; picture without it is not seen; the still vehicle's arm or claw, the table's last, would blink)
+; a line past 16 where the crews, the arms and the claws are: his shots on it give way, then the enemies' bullets (a shot goes on a cell
+; or more a picture: one picture without it is not seen; the still vehicle's arm or claw, or a man, the table's last, would blink)
 m7_shy: ld hl,LINECNT+96
         ld b,48
 m7sy1:  ld a,(hl)
@@ -2073,7 +2178,7 @@ m7sy3:  ld a,(hl)
         djnz m7sy3
         call m7_hlp
         pop hl                  ; L = the line
-m7sy4:  ld a,(g_ebs)            ; (the enemies' bullets' first)
+m7sy4:  ld a,(g_ebe)            ; (past the enemies' bullets, which come after his shots: jy9, before a man does, as on the street)
         dec a
         sub c
         ret c                   ; (none is left)

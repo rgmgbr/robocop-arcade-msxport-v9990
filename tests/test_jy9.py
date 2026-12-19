@@ -91,6 +91,21 @@ class Explosions(unittest.TestCase):
             self.assertLessEqual(t[0][k], 16 - 2 * grow[1], q)
             self.assertEqual(t[3][k], 16)
 
+    def test_the_narrower_picture(self):
+        """the fourth frame stands for the second and the third where the third column has no room: two columns from then on"""
+        self.assertIn("M4_EXPL+18", BOSS)                           # (6 pieces a frame)
+        self.assertEqual({f: max(self.columns(f, q) for q in range(-48, 9)) for f in self.ROWS}, {1: 2, 2: 3, 3: 3, 4: 2, 5: 2, 6: 2})
+
+    def test_the_tables_room(self):
+        """the entries kept for an explosion on the screen, the most from its frame on; those that a new one asks for, whole and two columns wide"""
+        n = [sum(c for y, c in self.ROWS[f]) for f in range(1, 7)]
+        most = [max(n[k:]) for k in range(6)]
+        self.assertEqual(most, [9, 9, 7, 5, 4, 4])
+        src = BOSS[BOSS.index("m7x4a:"):BOSS.index("m7x46:")]
+        self.assertRegex(src, r"cp 4\n\s+jr nc,m7x4c\n\s+ld d,7\n\s+cp 3\n\s+jr z,m7x4c\n\s+ld d,9\n")
+        self.assertIn("ld de,0500h", src)
+        self.assertEqual(re.findall(r"(?m)^\s+sub (\d+)", src), ["9", "2", "5"])
+
 
 class StageClear(unittest.TestCase):
     ENTRIES = (44, 39, 36)                                  # green, edge, shadow

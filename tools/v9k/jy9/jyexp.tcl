@@ -1,6 +1,6 @@
 # tools/v9k/jy9/jyexp.tcl (jy9, 2026-12-18): the fight's explosions, picture by picture, for jyexp.py: OUT/jyexp.txt, a line for each picture
 # that has one: the time, then each of the eight places in use: its number, its state (msx/v9k/v9boss4.asm M7_XS: 0 not judged, 1 shown,
-# 2 no room so far, 3 taken off), its frame 1-6, its entries on the list, its x and y (the arcade's). Read as the next picture begins. Sourced
+# 129 shown two columns wide, 2 no room so far, 3 taken off), its frame 1-6, its entries on the list, its x and y (the arcade's). Read as the next picture begins. Sourced
 # after tools/v9k/jy7/j7.tcl or with msx/v9k/v9boss4.asm's labels in ::bl39.
 set ::jye_f [open [file join $::bn_o jyexp.txt] w]
 proc jye_log {} {
