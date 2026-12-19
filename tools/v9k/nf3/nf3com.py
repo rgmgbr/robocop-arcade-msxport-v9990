@@ -153,6 +153,24 @@ class Map4:
         return [None if v == 0xFFFF else v for v in struct.unpack_from(f"<{n}H", self.h, self.E[name])]
 
 
+PLACES = ("street", "880", "752w", "624w", "752e", "624e", "top", "roof")      # the way's stretches, by the ground he stands on
+
+
+def place(cx, cy):
+    """The stretch of the way that a camera shows."""
+    if cx >= 1312 and cy < 320:
+        return "roof"
+    if cy < 320:
+        return "top"
+    if cy > 696:
+        return "street"
+    if cy > 576:
+        return "880"
+    if cy > 448:
+        return "752w" if cx < 386 else "752e"
+    return "624w" if cx < 647 else "624e"
+
+
 def progress(msg):
     import time
     f = WORK / "nf3_runs/progress.txt"

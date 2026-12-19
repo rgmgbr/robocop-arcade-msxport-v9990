@@ -41,6 +41,7 @@ ON_FLOOR = (0, 2, 5)                                               # the solids 
 CLAMP_BANK, BAR_BANK = 1, 1                                        # not bank 2: the HUD's top group has its colours on the lines where they
 #                                                                  show from the floor below; bank 1's greys are nearer than bank 3's
 BALL_PAL = 2
+ROW_CLAMP, ROW_BAR, ROW_BALL = 20, 21, 22                          # their rows in the pen maps, after round 4's twenty
 
 
 def pens_of(cols, bank, use=None):
@@ -96,19 +97,16 @@ def build(fit, car=None, log=print):
         bk.sets[t] = {"at": at, "nf": nf, "npv": npv, "flags": fl, "tab": copy(at, npv * nf * 6)}
         ety[t] = (at, nf, fl)
     # --- round 5's own pictures, cut anew (v9recut.py) into the fewest pieces
-    s2 = np.load(C.C4.M2F / "sprites2.npz", allow_pickle=True)
-    rows = [np.zeros(16, np.int64) for _ in range(24)]             # the pen maps' rows: 0-15 the arcade's palettes, 16 on this file's
-    bank_of = np.concatenate([s2["bank_of"].astype(np.int64), np.full(8, -1)])
-    for p in range(16):
-        rows[p] = s2["penmap"][p].astype(np.int64)
+    z4 = np.load(C.G4 / "fit4.npz")                                # round 4's pen maps: 0-15 the arcade's palettes, 16-19 its own rows; then
+    rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64)] * 3                                        # this file's
+    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [0, 0, 0]])
 
     def row(n, p, bank, colours):
         rows[n] = np.zeros(16, np.int64)
         rows[n][1:] = pens_of(pal[256 + 16 * p + 1:256 + 16 * p + 16], colours)
         bank_of[n] = bank
         return n
-    clamp, bar = row(16, 12, CLAMP_BANK, banks[CLAMP_BANK]), row(17, 12, BAR_BANK, banks[BAR_BANK])
-    ball = 18
+    clamp, bar, ball = row(ROW_CLAMP, 12, CLAMP_BANK, banks[CLAMP_BANK]), row(ROW_BAR, 12, BAR_BANK, banks[BAR_BANK]), ROW_BALL
     rows[ball], bank_of[ball] = np.array(fit["pens"][("ball", BALL_PAL)]), 0
     raw, where = [], []
 
@@ -177,13 +175,9 @@ def add_car(bk, car):
 
 def pal_row(code, pal, typ=None):
     """The pen maps' row of an arcade cell in an arcade palette, round 4's but for this round's own objects."""
-    if typ == 0x13:
-        return 16
-    if typ == 0x11:
-        return 17
-    if typ == 0x14:
-        return 18
-    return S4.pal_row(code, pal)
+    if pal == 15:
+        return 15
+    return {0x13: ROW_CLAMP, 0x11: ROW_BAR, 0x14: ROW_BALL}.get(typ) or S4.pal_row(code, pal)
 
 
 if __name__ == "__main__":
