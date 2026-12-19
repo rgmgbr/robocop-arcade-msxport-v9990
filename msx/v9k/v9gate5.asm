@@ -1419,7 +1419,7 @@ j5i_kh: ld a,(r_state)          ; (robo_hit, every tick) from his state 2 on the
 j5kh1:  ld a,(CL_G)             ; held by the clamps he is not knocked: the knock waits for his release ($18184: the grip first)
         or a
         ret nz
-        jp kb_hit
+        jp X10_x_kb_hit-RS5_10  ; (in the rules' page)
 j5i_gs: push af                 ; (gr_spawn) the thrower goes on as if it had left his hand (C), without a sound
         ld a,(t_run)
         or a
@@ -1902,11 +1902,6 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw pg_air
         db 0C3h
         dw X10_pg_air_x-RS5_10
-        dw robo_hit
-        db 021h
-        dw kb_hit
-        db 021h
-        dw X10_x_kb_hit-RS5_10
 j5_hke:
         if (j5_hke-j5_hook) & 7
         error "msx/v9k/v9gate5.asm: j5_hook's records are 8 bytes"

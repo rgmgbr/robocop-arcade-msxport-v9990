@@ -48,7 +48,7 @@ def places(far, lab):
 
 def wrong_places(rows, code, lab):
     """what is wrong with the places: code = 4000h-7FFFh as the ROM has it"""
-    out, mine = [], [(lab["J5_AT"], lab["J5_AT"] + lab["j5_end"] - lab["j5_img"]), (lab["J6_AT"], lab["J6_AT"] + lab["j6_end"] - lab["j6_img"])]
+    out, mine = [], [(lab[f"{n}_AT"], lab[f"{n}_AT"] + lab[b] - lab[a]) for n, a, b in (("J5", "j5_img", "j5_end"), ("J6", "j6_img", "j6_end"), ("T5", "t5_img", "t5_ime"))]
     for at, own, new in rows:
         if not 0x4000 <= at <= 0x7FFD:
             out.append(f"{at:04X}h: not in page 1")
@@ -57,7 +57,7 @@ def wrong_places(rows, code, lab):
         if any(a < at + 3 and at < b for a, b in mine):
             out.append(f"{at:04X}h: inside map 3's own code")
         to = new[1] | new[2] << 8
-        if new[0] in (0xCD, 0xC3, 0xC2, 0xCA, 0xD2, 0xDA, 0xCC, 0xC4) and 0x5800 <= to < 0x5F00 and not any(a <= to < b for a, b in mine):
+        if new[0] in (0xCD, 0xC3, 0xC2, 0xCA, 0xD2, 0xDA, 0xCC, 0xC4, 0x21) and 0x5800 <= to < 0x5F00 and not any(a <= to < b for a, b in mine):
             out.append(f"{at:04X}h: goes to {to:04X}h, where map 3 has no code")
     s = sorted(at for at, _, _ in rows)
     return out + [f"{a:04X}h and {b:04X}h meet" for a, b in zip(s, s[1:]) if b < a + 3]
