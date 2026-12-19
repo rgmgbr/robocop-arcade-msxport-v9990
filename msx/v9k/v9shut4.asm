@@ -26,6 +26,7 @@
         include "far34x.inc"
         include "v9ovf.inc"
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
+        include "v9rul4.inc"    ; (jy10) the rules' page
         include "v9p4.inc"      ; map 4's data in the ROM, its values
 
 S4_D:      equ 224              ; D's first line (layer A's half)
@@ -165,13 +166,19 @@ sh_over:
 
 ; --- the round's opening (msx/v9k/v9boot.asm v9b_open's steps and times)
 sh_open:
-        xor a                   ; the round's queues empty
-        ld hl,g_wt
+        ld a,R4_RUL             ; the round's queues empty: the gate's bytes are the ticks' (jy10: in the rules' segment, through page 1)
+        di
+        out (0FDh),a
+        xor a
+        ld hl,g_wt+4000h
         ld b,6
 sho1:   ld (hl),a
         inc hl
         djnz sho1
-        ld (g_ref),a
+        ld (g_ref+4000h),a
+        ld a,R4_P1
+        out (0FDh),a
+        ei
         call s4_rdyw            ; the first picture's upload (V9_HOLD: the display stays off)
         di                      ; READY? at once, the V9990's interrupts off; entries 62-63 kept, its colours there
         call s4_ioff

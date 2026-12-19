@@ -21,7 +21,7 @@ def isint(x):
 
 rec, tot = 167, 0
 by, out, root = collections.Counter(), collections.Counter(), collections.Counter()
-for o in range(0xC004, len(d) - rec + 1, rec):
+for o in range(0x10004, len(d) - rec + 1, rec):
     pc, sp, ba, b8, seg = struct.unpack_from("<HHBBB", d, o)
     st = struct.unpack_from("<80H", d, o + 7)
     tot += 1

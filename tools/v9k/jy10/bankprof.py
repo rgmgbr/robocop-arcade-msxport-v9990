@@ -23,7 +23,7 @@ cs, tots = [], []
 for f in sys.argv[3:]:
     d = Path(f).read_bytes()
     c, tot = collections.defaultdict(collections.Counter), 0
-    for o in range(0xC004, len(d) - 166, 167):
+    for o in range(0x10004, len(d) - 166, 167):
         pc, sp, ba, b8, seg = struct.unpack_from("<HHBBB", d, o)
         tot += 1
         if 0xA000 <= pc < 0xC000 and ba in banks:
