@@ -54,8 +54,7 @@ class Arcade:
         X2.records(C.ROOT, s2["penmap"].astype(np.int64), s2["bank_of"], fb5)
         self.over = {t: {k: 16 * v[0] + v[1] for k, v in o.items()} for t, o in X2.OVERLAYS.items()}     # a solid's overlaid pens
         self.foot = S.boots(d.pal)
-        self.to1 = np.zeros(16, np.int64)
-        self.to1[1:] = V.nearest(V.shown(d.pal[2][1:]), d.pal[1][1:]) + 1
+        self.floor = {p: S.floor_row(d.pal, p) for p in range(16)}
 
     def entries(self, ow, typ, code, pal, t):
         r = S.pal_row(code, pal, typ)
@@ -67,7 +66,7 @@ class Arcade:
                     e = e.copy()
                     e[pen] = v
             if q and q[1] in S.ON_FLOOR:
-                e = np.where((e >> 4 == 2) & np.isin(e & 15, S.BAR_ENT), 16 + self.to1[e & 15], e)
+                e = np.where((e >> 4 == 2) & np.isin(e & 15, S.BAR_ENT), 16 + self.floor[pal], e)
         return e
 
     def picture(self, t):
