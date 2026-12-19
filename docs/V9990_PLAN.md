@@ -11196,7 +11196,7 @@ j8over.py (what a full line leaves out, where, how long), j8sol.py (the still th
   quarter of a second the tops of a press's pillars, on the score's lines, when the three slabs fall beside it (step JY6's);
 - where nobody is shot, five to nine men who wait for room are left behind when RoboCop takes the lift; the crowd is at times a little thinner than the arcade's (the user's rule);
 - 17 to 24 pictures a second on the lift and in the arena with the whole crowd alive, the rules at their own pace;
-- TIME is not red under 0:30, as on this edition's other maps.
+- TIME was not red under 0:30, as on this edition's other maps (mended on every map since: step JYTIME below).
 
 ## JYT55 (2026-12-19): test ROM 55, round 4, the junk yard, and its play check; test ROM 55
 
@@ -11229,3 +11229,32 @@ the checksums and the picture sheets: build/archive/jyt55/.
   175, 190 and 223, the port's at 96, 124, 146, 149, 152, 155, 174, 190 and 224, each as large.
 
 **Left:** the user's test. No real V9990 has run round 4.
+
+## JYTIME (2026-12-19): TIME turns red under 0:30, on every round
+
+Asked on 2026-12-19 whether TIME should turn red in its last 30 seconds on every map, as in the arcade, the user said yes. So this mend goes into rounds 1 and 2 too, which are closed
+otherwise, as JYSTAND's did.
+
+**The arcade (V):** `hud_time` ($2292, REA) draws the label (characters $100-$102) and the digits in palette 6, and in palette 2 while the clock's BCD word $FF8FB6 is under $30. In MAME
+(`make walk`, rounds 1 and 4, the clock set to 0:33 by tools/v9k/jytime/clock.lua) 0:30 is yellow and 0:29 red; it does not blink.
+
+**What it is now:**
+- TIME's 14 glyphs, and no other of the HUD's top group, have one pen: entry 14 of bank 0 on round 1, of bank 2 on rounds 2 and 4 (28, 28, 0). The arcade's red for the same pixels is
+  (28, 2, 7), the same R. msx/v9k/v9hud.asm hud_build writes the pen's G and B, yellow's or red's, into the runs that every vertical blank sends to the palette (SWRAM): no glyph, no sprite
+  and no picture more.
+- The place in those runs is one on every map, V9_TCOL (tools/v9k/mkv9game.py finds it and makes sure that no other glyph has the pen). Map 2's blank runs, which map 4 takes, were put in
+  another order for that: the top group's run third (tools/v9k/m2d/mkv9map2.py `time_pen`).
+- The code (hb_r0 to hb_r1) has the 109 bytes of what stood there, so nothing after it moves, and its time to a cycle of the R800 (tools/v9k/jytime/hbtime.tcl). That counts: 4 to 6 cycles
+  less, under a microsecond, and round 2's crowd took another course from tick 883 on, since its gate decides once a picture.
+
+**Verified (V):**
+- **V [JYTIME]** tests/test_jytime.py runs the built code itself for every clock from 0:00 to 9:59 and every count of shots: the colour, the digits, the weapon's count, POWER's label, and no
+  other write; the pen is in TIME's glyphs alone, also through the tables of rounds 2 and 4 and beside their own weapon icons.
+- **V [JYTIME]** every frame of the clock through 0:30 (tools/v9k/jytime/clock.tcl, clock.py) on rounds 1, 2 and 4 on the FS-A1GT with an OPL4, 2 and 4 on the FS-A1ST without one: yellow, then
+  red and never back, whole, and nothing else on the screen changes colour. Through his death at 0:00: red until the window closes, yellow from the new life's first frame on.
+- **V [JYTIME]** round 4 to its end with the clock kept under 0:30: STAGE CLEAR, the arrest, the texts, the name entry and BEST PLAYERS, TIME red as long as it stands.
+- **V [JYTIME] rounds 1 and 2** (tools/v9k/jy5/r12run.tcl): the same play as test ROM 55's, tick for tick, to their clears (6,426 and 4,220 ticks), the van's and ED-209's fights in. Round 2
+  without a shot is the same to tick 1,057 of 1,117, a second before the van; there it takes another of the courses that the moment of START chooses among. The check's bytes and
+  digests (tests/data/jy5_r12code.json, jy5_r12.json) are this build's from now on.
+
+**Known difference:** the letters turn red one or two frames (1/60 second each) before the digit goes from 30 to 29: the palette goes in at the next blank, the picture when it is done.

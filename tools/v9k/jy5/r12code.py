@@ -9,7 +9,8 @@ Why bytes: map 2's crowd gate decides once a picture, so a few instructions more
 tick 254 on, with no rule of map 2 changed). So maps 1 and 2 keep their bytes at their places; what a later map needs goes into
 a bank of its own, or into the RAM copies on that map alone (msx/v9k/v9gate4.asm r4_on, r4_ram).
 --put writes the places where NEW differs from OLD; what they are must be told in WHY below, by their label, or it refuses.
-A change of these banks that is meant: run tools/v9k/jy5/r12same.tcl on both builds (rounds 1 and 2 whole, tick by tick), then --put.
+A change of these banks that is meant: run tools/v9k/jy5/r12run.tcl on the build (rounds 1 and 2 whole, tick by tick), then --put. Code
+that these rounds do run and that the user wanted changed goes into MEANT: the record then has its new bytes, and asks for them.
 """
 import json
 import re
@@ -37,6 +38,13 @@ WHY = {                                     # label before the place: what is th
     "sdl1": "msx/cold_far.asm sd_life's end (jystand, the user's order of 2026-12-18): once a lost life, between its closing and its "
             "opening, the jump to sdl_st, which makes him stand",
 }
+
+# (segment, from this label and offset, to this one, what): run by rounds 1 and 2, changed on purpose, shown equal in play
+MEANT = [
+    ("far30", "hb_r0", 0, "hb_r1", 0, "msx/v9k/v9hud.asm hud_build: TIME red under 0:30 (jytime, the user's order of 2026-12-19), in the same "
+                                      "bytes and time"),
+    ("far30", "wpi_n", 4, "wpi_n", 8, "the glyphs of Full, now in that code"),
+]
 
 
 def kind(pre):
@@ -111,6 +119,13 @@ def put(old, new, plain):
         if a is None or b is None or len(b) < len(a):
             raise SystemExit(f"{n}: missing, or shorter than the old one")
         lab, rec = labels(new, n), {"len": len(a), "not": []}
+        at = {name: x for x, name in lab}
+        for _, lo, i, hi, j, why in [m for m in MEANT if m[0] == n]:
+            i, j = at[lo] + i, at[hi] + j
+            print(f"{n}: {BASE.get(n, 0xA000) + i:04X}h-{BASE.get(n, 0xA000) + j - 1:04X}h, {sum(x != y for x, y in zip(a[i:j], b[i:j]))} bytes new: {why}")
+            a = a[:i] + b[i:j] + a[j:]
+        for at in (x - BASE.get(n, 0xA000) for x in NUM.get(n, ())):            # (the two builds may bear two test numbers)
+            a = a[:at] + b[at:at + 1] + a[at + 1:]
         for lo, hi in runs(a, b):
             at, name = [x for x in lab if x[0] <= lo][-1]
             if name not in WHY:
@@ -134,7 +149,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     bad = check(argv[1])
-    print("\n".join(bad) or "rounds 1 and 2 run test ROM 54's bytes")
+    print("\n".join(bad) or "rounds 1 and 2 run the recorded bytes: test ROM 54's, but for the places of WHY and MEANT")
     return 1 if bad else 0
 
 

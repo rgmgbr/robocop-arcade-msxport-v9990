@@ -106,62 +106,69 @@ hb_wi:  ld de,HUDG+64+26        ; them; blank meanwhile)
         ld (HUDG+64+28),a
         ld a,GL_TOP_20AB
         ld (HUDG+96+28),a
+hb_r0:                          ; (jytime) from here to hb_r1 as many bytes as the code before it, and its time to a cycle of the
+                                ; R800 (tools/v9k/jytime/hbtime.tcl): a cycle or two more a picture and map 2's crowd, whose gate
+                                ; decides once a picture, plays another course (tools/v9k/jy5/r12run.tcl)
         ld a,(wp_ammo)
-        ld hl,wpi_f             ; ("Full": 20C2/20C3, 20C0/20C1)
+        ld hl,GL_TOP_20C2+256*GL_TOP_20C0       ; ("Full": 20C2/20C3, 20C0/20C1; L its left column, H its right one)
         bit 7,a
         jr nz,hb_wf
         ld c,a
         rrca
         rrca
         rrca
-        rrca
-        and 0Fh
-        add a,a
+        and 1Eh
         add a,GL_TOP_20AC
-        ld (HUDG+64+29),a
-        inc a
-        ld (HUDG+96+29),a
+        ld l,a
         ld a,c
         and 0Fh
         add a,a
         add a,GL_TOP_20AC
-        ld (HUDG+64+30),a
-        inc a
-        ld (HUDG+96+30),a
-        jr hb_wd
-hb_wf:  ld de,HUDG+64+29
-        ldi
-        ldi
-        ld de,HUDG+96+29
-        ldi
-        ldi
-hb_wd:
-        ld a,(t_min)
+        ld h,a
+        jr hb_w1                ; (time)
+hb_w1:  ld (HUDG+64+29),hl
+        inc l
+        inc h
+        ld (HUDG+96+29),hl
+        ld de,(t_min)           ; (jytime) E the minutes, D the seconds (BCD). Under 0:30 TIME's label and digits are red, as
+        ld a,d                  ; the arcade's (hud_time $2292: palette 6, and 2 while the BCD word is under $30): their pen,
+        sub 30h                 ; which no other glyph of the top group has, gets the other colour in the runs that every blank
+        ld a,e                  ; writes (both have the same R; G and B in one write, so no blank reads a half of it). Every
+        sbc a,0                 ; map's blank runs hold the pen at one place: V9_TCOL (tools/v9k/mkv9game.py, checked by map 2's
+        jr c,hb_tr              ; and map 4's tools)
+        ld hl,V9_TYEL
+        jr hb_t1
+hb_wf:  nop                     ; ("Full", out of the way; time)
+        nop
+        jr hb_w1
+        ds 4, 0                 ; (the bytes to hb_r1)
+hb_tr:  ld hl,V9_TRED
+        nop                     ; (time)
+        nop
+hb_t1:  ld (SWRAM+V9_TCOL),hl
+        ld a,e
+        add a,GL_TOP_6030
+        ld l,a
+        ld h,GL_TOP_603A
+        ld (HUDG+96+14),hl
+        ld a,d
+        rrca
+        rrca
+        rrca
+        rrca
         and 0Fh
         add a,GL_TOP_6030
-        ld (HUDG+96+14),a
-        ld a,GL_TOP_603A
-        ld (HUDG+96+15),a
-        ld a,(t_sec)
-        rrca
-        rrca
-        rrca
-        rrca
+        ld l,a
+        ld a,d
         and 0Fh
         add a,GL_TOP_6030
-        ld (HUDG+96+16),a
-        ld a,(t_sec)
-        and 0Fh
-        add a,GL_TOP_6030
-        ld (HUDG+96+17),a
-        ld hl,HUDG+128+9        ; row 29: POWER and its bar (r_emax / 8 cells, 8 a cell)
-        ld (hl),GL_BOT_5084
-        inc hl
-        ld (hl),GL_BOT_5085
-        inc hl
-        ld (hl),GL_BOT_5086
-        inc hl
-        ld (hl),GL_BOT_5087
+        ld h,a
+        ld (HUDG+96+16),hl
+        ld hl,GL_BOT_5084+256*GL_BOT_5085       ; row 29: POWER and its bar (r_emax / 8 cells, 8 a cell)
+        ld (HUDG+128+9),hl
+        ld hl,GL_BOT_5086+256*GL_BOT_5087
+        ld (HUDG+128+11),hl
+hb_r1:
         ld a,(r_emax)
         rrca
         rrca
@@ -325,7 +332,10 @@ HSIG_N: equ V9HSIG_N
 wpi0:   db GL_TOP_10C6,GL_TOP_10C4,GL_TOP_10C7,GL_TOP_10C5 ; (K3h) the icons: rows 4 then 5 ($1B2A6's lists)
 wpi1:   db GL_TOP_7072,GL_TOP_7070,GL_TOP_7073,GL_TOP_7071
 wpi_n:  db 0,0,0,0
-wpi_f:  db GL_TOP_20C2,GL_TOP_20C0,GL_TOP_20C3,GL_TOP_20C1
+        ds 4, 0                 ; (jytime: "Full"'s glyphs were here; nothing after them moves)
+        if (hb_r1-hb_r0-109) | (GL_TOP_20C3-GL_TOP_20C2-1) | (GL_TOP_20C1-GL_TOP_20C0-1)
+        error "msx/v9k/v9hud.asm: hb_r0 to hb_r1 is not 109 bytes, or the glyphs of Full are not in pairs"
+        endif
         if GL_TOP_20BF-GL_TOP_20AC-19
         error "msx/v9k/v9r.asm: the weapon group's digits (GL_TOP_20AC-20BF) are not in order"
         endif
