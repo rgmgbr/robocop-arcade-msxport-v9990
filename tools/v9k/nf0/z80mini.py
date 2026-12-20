@@ -1,7 +1,8 @@
 """A small Z80 (nf0, 2026-12-19) for tests of short routines (tests/test_nf0.py runs msx/v9k/v9tail.asm in it): the documented instructions
 without the exchange set, I/O but OUT (n),A and IN A,(n) (inp), and no interrupts; an unknown one stops with an error. Flags: S, Z, carry, and the half
 carry and parity left alone (nothing here reads them). mem is an object with rd(a) and wr(a, v). (nf4) IX and IY, CPL, NEG, SCF, CCF, the
-words between the memory and BC, DE, SP; traps: {address: routine(cpu)}, run in place of what stands there, then RET."""
+words between the memory and BC, DE, SP; traps: {address: routine(cpu)}, run in place of what stands there, then RET. (fx58) LD A,I with
+the interrupts' state in P/V, which nothing but it and POP AF sets here, for RET PO and its like."""
 
 
 class Z80:
@@ -10,7 +11,7 @@ class Z80:
     def __init__(self, mem, out=None):
         self.m, self.out = mem, out or (lambda p, v: None)
         self.r = dict.fromkeys("ABCDEHL", 0)
-        self.cf = self.zf = self.sf = 0
+        self.cf = self.zf = self.sf = self.pf = 0
         self.pc = self.sp = 0
         self.iff = 1
         self.n = 0
@@ -39,7 +40,7 @@ class Z80:
             self.r[self.R[i]] = v & 255
 
     def f(self):
-        return self.sf << 7 | self.zf << 6 | self.cf
+        return self.sf << 7 | self.zf << 6 | self.pf << 2 | self.cf
 
     def imm(self):
         v = self.m.rd(self.pc)
@@ -60,7 +61,7 @@ class Z80:
         return v
 
     def cond(self, k):
-        return [not self.zf, self.zf, not self.cf, self.cf, None, None, not self.sf, self.sf][k]
+        return [not self.zf, self.zf, not self.cf, self.cf, not self.pf, self.pf, not self.sf, self.sf][k]
 
     def alu(self, k, v):
         a = self.r["A"]
@@ -208,7 +209,7 @@ class Z80:
                     self.push(self.r["A"] << 8 | self.f())
                 else:
                     v = self.pop()
-                    self.r["A"], self.sf, self.zf, self.cf = v >> 8, v >> 7 & 1, v >> 6 & 1, v & 1
+                    self.r["A"], self.sf, self.zf, self.pf, self.cf = v >> 8, v >> 7 & 1, v >> 6 & 1, v >> 2 & 1, v & 1
             elif z == 5:
                 self.push(self.pair(rr))
             else:
@@ -287,6 +288,8 @@ class Z80:
         elif op == 0x44:
             a, self.r["A"] = self.r["A"], 0
             self.alu(2, a)
+        elif op == 0x57:                                # LD A,I (I is 0)
+            self.r["A"], self.zf, self.sf, self.pf = 0, 1, 0, self.iff
         elif op & 0xC7 == 0x43:
             a, k = self.imm2(), ("BC", "DE", "HL", "SP")[op >> 4 & 3]
             if op & 8:

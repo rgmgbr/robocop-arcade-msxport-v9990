@@ -1,14 +1,15 @@
 # tools/v9k/nf8/e8irq.tcl (nf8, 2026-12-19): how long an interrupt waits for the code in round 5's play: from the moment the CPU's line is
 # pulled (openMSX's probe CPU.pendingIRQ: the V9958's vertical blank, the V9990's lines) to the moment it is taken (CPU.acceptIRQ), by the machine's
-# clock. A stretch with the interrupts off shows in it in whichever file it stands; so does the interrupt's own work, when a second one comes
+# clock (round 5's: ::ir_map, 3 by default; step fx58 on map 4). A stretch with the interrupts off shows in it in whichever file it stands; so does the interrupt's own work, when a second one comes
 # in it. Part of a ::bn_hook of tools/v9k/bn2/bn2.tcl.
 # OUT/irq.txt: how many, the mean and the most in us, how many over 20, 40, 100 us; then each place that ran when the line was pulled and kept
 # it waiting over 12 us: the play or a window (the display held, the round's end), who pulled it (V, H, 9, F
 # below), the bank and the PC (a page of 256 bytes), how many, the most, when. OUT/irqlong.txt: every one over 100 us in the play that the V9990 had
 # pulled: when, how long, its blank (VI) or its line (HI with the line asked for: the HUD's bands), the place.
+if {![info exists ::ir_map]} { set ::ir_map 3 }
 set ::ir_n 0; set ::ir_s 0.0; set ::ir_m 0.0; set ::ir_on 0; set ::ir_o {0 0 0}; set ::ir_t 0.0; set ::ir_w {}; set ::ir_l {}; array unset ::ir_p
 proc ir_up {} {
-    if {$::ir_on || [peek $::rg_label(st_map)] != 3} return
+    if {$::ir_on || [peek $::rg_label(st_map)] != $::ir_map} return
     set ::ir_on 1
     set ::ir_t [machine_info time]
     set pc [reg PC]
@@ -51,7 +52,7 @@ catch {rename bn_done_ir {}}
 rename bn_done bn_done_ir
 proc bn_done {} {
     set f [open [file join $::bn_o irq.txt] w]
-    puts $f [format "%d interrupts on map 3: mean %.1f us, most %.1f us; over 20 us %d, over 40 us %d, over 100 us %d (%s)" $::ir_n [expr {$::ir_n ? $::ir_s / $::ir_n : 0}] $::ir_m {*}$::ir_o $::ir_cpus]
+    puts $f [format "%d interrupts on map $::ir_map: mean %.1f us, most %.1f us; over 20 us %d, over 40 us %d, over 100 us %d (%s)" $::ir_n [expr {$::ir_n ? $::ir_s / $::ir_n : 0}] $::ir_m {*}$::ir_o $::ir_cpus]
     set l {}
     foreach k [array names ::ir_p] { lappend l [list [lindex $::ir_p($k) 1] $k [lindex $::ir_p($k) 0] [lindex $::ir_p($k) 2] [lindex $::ir_p($k) 3]] }
     foreach q [lsort -real -decreasing -index 0 $l] { puts $f [format "%7.1f us at most, %5d times, %s, the longest from %s at %s s" [lindex $q 0] [lindex $q 2] [lindex $q 1] [lindex $q 3] [lindex $q 4]] }

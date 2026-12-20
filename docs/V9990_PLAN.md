@@ -11781,3 +11781,45 @@ tools/v9k/nft57/mknotes57.py. The report, the checksums and the sheets: build/ar
 
 **Left:** the user's test of round 5. No real V9990 has run it. For the user to decide, none of it round 5's alone: round 4's police light and its thrown men's khaki (NF7's notes on round 4); the start of a
 sampled sound on the OPL4 (NF8, "for a real machine"), which the testers' page now asks about.
+
+## FX58 (2026-12-19): three corrections the user asked for after test ROM 57: round 4's police light, its thrown men's colours, the HUD's flash with a real OPL4
+
+The user, 2026-12-19, on the three things test ROM 57's message named: "sim corrija". They reach closed rounds on that order, and nothing else of those rounds
+moved. The report, outside the repository: build/archive/fx58/.
+
+**What it is now:**
+- **Round 4's police light turns.** Its second picture for the round's first 38 ticks, then one every 4, as in every recording of MAME's round 4 (step jy1). an_update, which
+  counted it, is out of this round's ticks with the V9958's work; msx/v9k/v9gate4.asm ex4_step counts it now, msx/v9k/v9map4.asm r4_rnd starts it. Round 5 has had the same since NF7.
+- **Round 4's thrown men keep their own colours.** tools/v9k/jy3/jy3_sprites.py puts the gunless records of the same colours at the gun's numbers a set has not (it had put set 0's, the khaki
+  ones): 56 numbers of the table, no byte more, no sprite more on a line.
+- **A sampled sound's start on an OPL4 no longer holds the HUD's bands** (every round). msx/opl4/oki.asm ok_cmd keeps the interrupts off for one register at a time (some 57 us, under a line), not for
+  its whole 456 us (7 lines; the bands have 3 to spare). The slot's countdown is 0 meanwhile, so ok_tick leaves the slot alone, and gets its value last. Where the interrupts were off they stay off (the front).
+  The registers, their values and their order are the same. 4 bytes of the sound's bank are free (2 before).
+
+**Verified (V), on ROM 7fb7d4be (D4, tag 44)** beside the ROM before it (2bbe1850, test ROM 57 but for its number):
+- **V [FX58] the flash, seen here for the first time and gone.** tools/v9k/fx58/drift.tcl moves the V9958's blank against the V9990's picture (some frames of the V9958 alone at 50 Hz), as the two clocks of a
+  real machine drift. Round 4, a sampled sound asked every 0.21 s, 120 of them a run (tools/v9k/fx58/late.py on every frame after each):
+
+| The V9958's blank stands | ROM 2bbe1850: starts that held a band; frames with wrong pixels | This ROM |
+|---|---|---|
+| where openMSX has it (the V9990's blank) | 0; 0 | 0; 0 |
+| 70 lines on | 113 (the top band, 360 to 380 us); 11 frames 5 or 6 lines late | 0; 0 |
+| 221 lines on | 108 (POWER's); 10 frames, 80 pixels each: the bright middle of the POWER bar grey | 1; 0 |
+
+  The one left is a V9958 interrupt that came inside a refill of round 4's command queue (295 us, the older design's way; no pixel wrong). In the play a band now waits 57 us at most.
+- **V [FX58] the same sounds:** the old code and the new one in a small Z80, all 18 sampled sounds at 60 and 50 Hz, the interrupts on and off, three states of the slots, and ok_tick: 224 cases, the same registers in the
+  same order and the same memory afterwards, all 64 KB.
+- **V [FX58] the light and the men beside the arcade,** frames in a row under the keys of MAME's runs j4x and j4n: against the ROM before it only the light's pixels (ticks 1 to 45) and the thrown man's
+  (from tick 523) differ, in 117 ticks' pictures; the light is the arcade's in each of its 45 ticks; the blue man stays blue in the air and on the ground, the third palette's grey.
+- **V [FX58] round 4 as it was:** 2,722 + 2,518 ticks, none differs; 63 pictures, two of them with the light's pixels (tools/v9k/nf2/r4same.py: its record is made anew, and it now tells a picture's
+  neighbour from a fault).
+- **V [FX58] round 5:** the crane's fight of n5q 1,437 of 1,437 ticks the arcade's in every pixel, the sounds, 1,262 frames in a row, three deaths (tools/v9k/nf8/e8last.py).
+- **V [FX58] rounds 1 and 2:** four banks differ from the ROM before it: round 4's (5, 14, 160) and the sound's (63), of which these rounds read the sound's alone. Round 1 to its clear the same in all 6,426 ticks. Round 2 the same up to
+  tick 443 (without a shot: 1,057); from there it takes another course, as it does at another moment of START (tools/v9k/jy5/r12run.tcl): a sampled sound's start takes some 17 us more,
+  and a tick that ends beside a blank falls on its other side. As fast as before (34.04 and 34.03 ms a tick), to its clear. Its two records are made anew.
+- **V [FX58] tests:** tests/test_fx58.py (the light tick by tick, each sampled sound's registers with the interrupts' state at each) and tests/test_nf7.py's table of the thrown, now for both rounds; each is also given the fault and tells it.
+  The suite: 522 tests in 50 files, 0 failed; the lints clean.
+
+**Inferred (I):** on a real machine, whose blanks drift a third of a frame a second, the flash came at about one sampled sound in thirty; a tester with an OPL4 can tell whether it is gone. The test builds' OPL4 monitor alone still holds a band 61 us (msx/opl4/pwmon.asm).
+
+**Left of NF7's notes on round 4,** small, not asked for, as they were: the ITEM label over the weapon in the open at (928, 632); his shot that hits vanishing a tick early; the length of his green; the muzzle flash behind its bullet; the gunmen's bullets a pixel up and left.

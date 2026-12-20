@@ -10,7 +10,9 @@ also given a wrong input, and must refuse it.
 - FAR41's entries stand in FAR35's order, so that the parts that both rounds share reach the right one;
 - layer A's columns in the ROM (tools/v9k/nf2/mkv9p5.py) are nf3's, with and without the late flight;
 - tools/v9k/nf2/r5lay.py on a frame made from nf3's data: equal, and one wrong name, a wrong scroll, scene or colour is told."""
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -84,6 +86,19 @@ class Guard(unittest.TestCase):
         self.assertEqual(r4same.judge("x", self.want, self.run_of(self.PLAY + ["Q 120 flow 1 t 24.0"], p)), ["x: picture p0050 differs in its cells"])
         del p["p0050"]
         self.assertEqual(len(r4same.judge("x", self.want, self.run_of(self.PLAY + ["Q 120 flow 1 t 24.0"], p))), 1)
+
+    def test_a_pictures_neighbour_is_told_not_asked(self):
+        """(fx58) two pictures of a run at most, and only where their numbers in the run differ"""
+        def run(nums, cells):
+            g = self.run_of(self.PLAY + ["Q 120 flow 1 t 24.0"], {k: dict.fromkeys(r4same.PARTS, "00") | {"cells": cells} for k in ("p0050", "p0060", "p0070")})
+            g["shown"] = dict(zip(("p0050", "p0060", "p0070"), nums))
+            return g
+        want = run((40, 50, 60), "00")
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            self.assertEqual(len(r4same.judge("x", want, run((41, 50, 60), "01"))), 2)          # p0050 its neighbour; the other two count
+        self.assertEqual(told.getvalue().count("its neighbour"), 1)
+        self.assertEqual(len(r4same.judge("x", want, run((41, 51, 61), "01"))), 3)              # three: no accident
+        self.assertEqual(r4same.judge("x", want, run((41, 51, 61), "00")), [])
 
     def test_the_record(self):
         d = json.loads(r4same.DATA.read_text())

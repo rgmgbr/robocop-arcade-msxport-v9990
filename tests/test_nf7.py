@@ -247,8 +247,14 @@ class Thrown(unittest.TestCase):
         for f, face in itertools.product(range(self.nf), (0, 1)):           # (three men, three records)
             self.assertEqual(len({self.ent[self.base + (s * self.nf + f) * 6 + face] for s in (0, 1, 3)}), 3, (f, face))
 
-    def test_round_4s_table_is_told(self):
-        self.assertEqual(len(self.wrong(self.ent4)), 56)                    # (as released: the blue men and the third palette's go khaki)
+    def test_round_4s_too(self):
+        self.assertEqual(self.wrong(self.ent4), [])                         # (step fx58; test ROMs 55 to 57 had 56 wrong there)
+
+    def test_a_table_as_round_4s_was_is_told(self):
+        ent = list(self.ent4)
+        for s, f, g, face in itertools.product((1, 3), range(self.nf), (1, 2), (0, 1)):
+            ent[self.base + ((s * self.nf + f) * 3 + g) * 2 + face] = ent[self.base + f * 6 + face]     # the thugs' records: khaki
+        self.assertEqual(len(self.wrong(ent)), 56)
 
 
 @unittest.skipUnless(np is not None and built(), "no numpy, or no build tree")

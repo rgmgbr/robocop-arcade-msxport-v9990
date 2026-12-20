@@ -16,7 +16,7 @@
 ; The V9958: TEXT1, its name table at 0 (INITXT's), 40 columns; at 212 lines rows 25-26 show rows 0-1 again (kept
 ; blank), so the screen is rows 2-24. Each access sequence with the interrupts off (the effects' line interrupts write
 ; R#19 and read S#1, and the V9990's line interrupts must keep their lines), at most 7 accesses at a time (the R800
-; waits 8 us at each: 56 us, as a phrase's start in msx/opl4/oki.asm ok_cmd).
+; waits 8 us at each: 56 us, as a register of a phrase's start in msx/opl4/oki.asm ok_ws).
 ; RAM: 6 bytes of release 1.0.0's music player, unused with an OPL (msx/sound.asm x_snd_tick runs that player only
 ; with opl_on 0, and this runs only from opl_tick); snd_init zeroes them. The log's next line and the start-ups' count
 ; live in the V9958's VRAM (MN_PTR, MN_CNT, between TEXT1's name table and its patterns; msx/v9k/v9boot.asm zeroes

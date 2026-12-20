@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Round 4 (the junk yard) of a build against the record of test ROM 56, the one the user closed (nf2, 2026-12-19): the runs of
-tools/v9k/nf2/r4run.tcl.
+"""Round 4 (the junk yard) of a build against the record of test ROM 56, the one the user closed (nf2, 2026-12-19), made anew by step fx58
+with the two mends the user asked for (the police car's light, the thrown men's colours: no tick differs): the runs of tools/v9k/nf2/r4run.tcl.
 
     r4same.py --put FOLDER      FOLDER's runs (clear, quiet) become the record: tests/data/nf2_r4.json
     r4same.py --get FOLDER      FOLDER's runs against the record; exit 1 at any difference
@@ -11,6 +11,9 @@ What must be equal, tick by tick: the keys, RoboCop (place, state, aim, energy, 
 At each recorded moment: the V9990's registers (R#0-R#28), both name tables, the sprite table, the palette with the bands' changes, the
 cells behind the table's entries, and the 212 x 256 pixels as shown. Told besides, not asked: the machine's time, and the two frames
 of the closing window (its lines are palette writes under the beam: two runs of one ROM, some microseconds apart, show them a line apart).
+A picture is the first one shown after its tick's start: where the tick starts some ms before a blank in one run and after it in the other
+(OUT/r4_pic.txt's count is one off), the two are neighbours, not the same moment. That is told, not asked, for two pictures of a run at most
+(fx58: p1842 of "quiet", 4.7 ms apart; the same tick's pictures in frames in a row were equal).
 Left out: the test ROM's own number at the top left (lines 0-7, x 8-23), in the pixels and in its cell.
 """
 import json
@@ -87,7 +90,9 @@ def digest(d):
         if n % BLOCK == 0 or n == last:
             blocks.append(f"{c & 0xFFFFFFFF:08x}")
     pics = {p.stem: picture(p.with_suffix("")) for p in sorted(Path(d).glob("[pe]*.v9r13"))}
-    return {"ticks": last, "end": end, "blocks": blocks, "pictures": pics}
+    c = Path(d) / "r4_pic.txt"
+    n = dict(map(int, ln.split()) for ln in c.read_text().splitlines() if len(ln.split()) == 2) if c.exists() else {}
+    return {"ticks": last, "end": end, "blocks": blocks, "pictures": pics, "shown": {k: n.get(int(k[1:]), 0) for k in pics if k[0] == "p"}}
 
 
 def judge(name, want, got):
@@ -101,10 +106,13 @@ def judge(name, want, got):
         out.append(f"{name}: it ends with '{got['end']}', the record with '{want['end']}'")
     if sorted(want["pictures"]) != sorted(got["pictures"]):
         out.append(f"{name}: {len(got['pictures'])} pictures, the record's {len(want['pictures'])}")
+    other = [k for k, n in want.get("shown", {}).items() if got["shown"].get(k, n) != n]
     for k in sorted(set(want["pictures"]) & set(got["pictures"])):
         d = [p for p in PARTS if want["pictures"][k][p] != got["pictures"][k][p]]
         if d and k in MOVING:
             print(f"(told, not asked) {name}: the closing window's frame {k} differs in its {', '.join(d)}")
+        elif d and k in other and len(other) <= 2:
+            print(f"(told, not asked) {name}: {k} is the picture {want['shown'][k]} of one run, {got['shown'][k]} of the other: its neighbour")
         elif d:
             out.append(f"{name}: picture {k} differs in its {', '.join(d)}")
     return out
@@ -144,7 +152,7 @@ def main(argv):
     want = json.loads(DATA.read_text())
     out = [ln for r in RUNS for ln in judge(r, want[r], got[r])]
     n = sum(len(got[r]["pictures"]) for r in RUNS)
-    print("\n".join(out) or f"round 4 as on test ROM 56: {' + '.join(str(got[r]['ticks']) for r in RUNS)} ticks, {n} pictures")
+    print("\n".join(out) or f"round 4 as the record has it (test ROM 56 and fx58's two mends): {' + '.join(str(got[r]['ticks']) for r in RUNS)} ticks, {n} pictures")
     return 1 if out else 0
 
 

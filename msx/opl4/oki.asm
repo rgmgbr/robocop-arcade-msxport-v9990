@@ -8,8 +8,11 @@
 ; here the voice is slot 0-3: the phrase silences what its slot plays and starts. (OR2) The slot's writes in the order
 ; of an OPL4 game that plays right on real machines: TL 7Fh with level direct (silent at once), key off, octave,
 ; F-number, the tone (its header loads), TL with level direct, key on, with no wait for the header's load (the manual,
-; p. 19, bars only the tone's header registers meanwhile); the interrupts off meanwhile (ok_tick writes the wave part
-; from the VBL). Every phrase ends with its key off, as that game ends every sound: ok_cnt counts the VBLs to its end
+; p. 19, bars only the tone's header registers meanwhile). (fx58) The interrupts off for a register at a time (ok_ws: its
+; select and its data, some 57 us), not for the whole start: its 456 us held the V9990's line interrupts up to 7 lines, and
+; the HUD's bands have 3 to spare; on a real machine, whose two video chips drift, a start fell on a band now and then
+; (some lines at the HUD's edge in the wrong colours for a frame). The slot's countdown is 0 meanwhile, so that ok_tick
+; leaves the slot alone. Every phrase ends with its key off, as that game ends every sound: ok_cnt counts the VBLs to its end
 ; (its length / 128 x 5/4 + 2, at most 255, at 60 Hz: the chip's 7848.8 Hz is 130.8 bytes a VBL; x 27/32 at 50 Hz,
 ; 157.0 bytes a VBL),
 ; and ok_tick then sets TL 7Fh with level direct and keys the slot off; till then, the loop on the zero.
@@ -61,12 +64,15 @@ okc_up:
         add a,a
         inc a
         ld b,a
+        ld hl,ok_cnt            ; (fx58) the slot's countdown 0 till its new one, at the end
+        ld a,c
+        add a,l
+        ld l,a
+        ld (hl),0
+        push hl
         ld a,e                  ; L = the tone's low 8 bits (384 + the phrase)
         add a,080h
         ld l,a
-        ld a,i                  ; (OR2) the interrupts off meanwhile (P/V their state)
-        push af
-        di
         ld de,050FFh            ; TL 7Fh with level direct: silent at once
         call ok_ws
         ld de,06800h            ; key off (pan 0)
@@ -87,14 +93,11 @@ okc_up:
         call ok_ws
         ld de,06880h            ; the key on (pan 0: both sides)
         call ok_ws
-        ld a,l                  ; the countdown: sfx_tab's row of 3Eh + the phrase (its length at +3, with 64 zeros)
-        sub 042h                ; (L = 80h + the phrase)
-        ld l,a
-        ld h,0
+        ld h,0                  ; the countdown: sfx_tab's row of 3Eh + the phrase (its length at +3, with 64 zeros; L =
+        add hl,hl               ; 80h + the phrase)
         add hl,hl
         add hl,hl
-        add hl,hl
-        ld de,sfx_tab+3
+        ld de,sfx_tab+3-8*042h
         add hl,de
         ld a,(hl)
         inc hl
@@ -131,23 +134,24 @@ okc3:
         add a,e
         ld e,a
 okc4:
-        ld hl,ok_cnt
-        ld a,c
-        add a,l
-        ld l,a
-        jr nc,okc5
-        inc h
-okc5:
+        pop hl
         ld (hl),e
+        ret
+        if (ok_cnt & 0FFh) > 0FCh
+        error "msx/opl4/oki.asm: ok_cnt crosses a 256-byte page (ok_cmd adds to L only)"
+        endif
+ok_ws:                          ; the slot's register D + C = E, the interrupts off meanwhile (fx58: then as they were, P/V):
+        ld a,d                  ; nobody else's access of the wave part comes between its select and its data
+        add a,c
+        ld d,a
+        ld a,i
+        push af
+        di
+        call wv_w
         pop af
         ret po
         ei
         ret
-ok_ws:                          ; the slot's register D + C = E
-        ld a,d
-        add a,c
-        ld d,a
-        jp wv_w
 ok_jg:                          ; (S1f) the jingle on the OPL (a request pending in this VBL gives way: the last wins)
         ld a,OPL_TUNES
         ld (mus_q),a

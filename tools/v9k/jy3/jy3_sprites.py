@@ -398,12 +398,13 @@ def build(pens, car=None, log=print):
             px = px[:, ::-1] if fx else px
             out.append((px[::-1] if fy else px, NC.banks[cid], fl, ox, oy))
         put(bk.add(out))
-    for typ, s in bk.sets.items():                            # what a set does not hold is set 0's, kind 0's
-        t, nf = s["tab"], s["nf"]
+    for typ, s in bk.sets.items():                            # what a set does not hold is its own of kind 0 (fx58: a man thrown, $02, has no gun
+        t, nf = s["tab"], s["nf"]                             # and keeps his gun's number here: set 0's at that number made the blue and the grey
+        have = list(t)                                        # gunmen khaki in the air); a set that holds nothing (the flash's) is set 0's
         for i in range(len(t)):
             if t[i] is None:
                 f6 = i % (6 * nf)
-                t[i] = t[f6] if t[f6] is not None else t[f6 // 6 * 6 + f6 % 2]
+                t[i] = next(v for v in (have[i // 6 * 6 + i % 2], t[f6], t[f6 // 6 * 6 + f6 % 2]) if v is not None)
         assert all(v is not None for v in t), hex(typ)
     # --- the solids by type with their overlays, HELP and the ITEM marker: map 2's way (m2i2_extra.py)
     sys.path.insert(0, str(C.ROOT / "tools/v9k/m2i2"))

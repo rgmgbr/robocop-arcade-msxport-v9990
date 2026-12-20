@@ -63,10 +63,10 @@ OP_LVL:  equ 10*OPL_BAL         ; 7.5 dB (LV1: 0 with OPL_BAL 0, msx/equ.inc)
 ; write. The datasheet's waits stay as a floor: fm_dl after every access (56 master clocks, 1.65 us, for the FM, 88,
 ; 2.60 us, for the wave part; 4 DJNZ turns with the call are at least 22 R800 cycles, 3.07 us, at the R800's full
 ; speed). An OPL3 (YMF262) has no BUSY: its status's bit 0 reads 0 (opl_on 1), and at C0h-C3h (opl_on 3) nothing is
-; polled (op_fix 1). The FM's writes come from the VBL's tick (interrupts on); the main program's wave writes
-; (msx/opl4/oki.asm ok_cmd) run with the interrupts off, so that no tick's write comes between a poll and its access;
-; and an access of the tick's leaves fm_dl's 3.07 us behind it, over BUSY's 2.60 us at most, before the main program
-; goes on.
+; polled (op_fix 1). The FM's writes come from the VBL's tick (interrupts on); the OKI's phrases' wave writes (msx/opl4/
+; oki.asm ok_cmd at a VBL, which may come amid a tick, and the tick's own ok_tick) run with the interrupts off, a register
+; at a time (ok_ws: fx58), so that no other write comes between a poll and its access or a select and its data; and any
+; access leaves fm_dl's 3.07 us behind it, over BUSY's 2.60 us at most, before whoever it interrupted goes on.
 fm_w2:                          ; bank 1's register D = E (A lost)
         ld a,FM_A2-FM_A
         jr fw1

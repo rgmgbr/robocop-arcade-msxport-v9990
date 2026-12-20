@@ -746,7 +746,13 @@ g4_2b:  db 5, -68, 78, -15, 16, 2
 ; (J4_LF): before whoever makes one in it, so that picture 1 stands in its first tick alone, then 2 to 6 two ticks each, gone at
 ; + 11 (obj_0e $546C, its ticks at $54B2; MAME)
 ex4_step:
-        ld hl,EX4
+        ld hl,an_tick           ; (fx58) the police car's roof light (msx/v9k/v9r4.asm m4_car draws it), which an_update counted until its
+        dec (hl)                ; work for the V9958 went (j4_hook): a picture every 4 ticks, the second for 38 at the round's start
+        jr nz,exq0              ; (msx/v9k/v9map4.asm r4_rnd), as the arcade's $19 (every recording of step jy1) and as round 5's
+        ld (hl),AN_TICKS
+        inc hl
+        inc (hl)
+exq0:   ld hl,EX4
         ld de,EX4_L-1
         ld b,EX4_N
 exq1:   ld a,(hl)
@@ -1700,7 +1706,7 @@ j4_hook:
         db 0CDh
         dw feed_step
         db 0, 0, 0
-        dw an_update            ; (the police car's light: the V9958's alone)
+        dw an_update            ; (the police car's light on the V9958; fx58: its count for the V9990 is ex4_step's)
         db 03Ah
         dw an_row
         db 0C9h
