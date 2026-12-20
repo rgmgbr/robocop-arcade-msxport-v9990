@@ -11807,6 +11807,7 @@ moved. The report, outside the repository: build/archive/fx58/.
 | 221 lines on | 108 (POWER's); 10 frames, 80 pixels each: the bright middle of the POWER bar grey | 1; 0 |
 
   The one left is a V9958 interrupt that came inside a refill of round 4's command queue (295 us, the older design's way; no pixel wrong). In the play a band now waits 57 us at most.
+  Rounds 1 and 2 the same way (221 lines on, some 130 sounds each): 123 and 116 starts held POWER's band before, 8 and 9 frames of 120 had wrong pixels (1,417 and 189 in all); now none, and none.
 - **V [FX58] the same sounds:** the old code and the new one in a small Z80, all 18 sampled sounds at 60 and 50 Hz, the interrupts on and off, three states of the slots, and ok_tick: 224 cases, the same registers in the
   same order and the same memory afterwards, all 64 KB.
 - **V [FX58] the light and the men beside the arcade,** frames in a row under the keys of MAME's runs j4x and j4n: against the ROM before it only the light's pixels (ticks 1 to 45) and the thrown man's
@@ -11823,3 +11824,25 @@ moved. The report, outside the repository: build/archive/fx58/.
 **Inferred (I):** on a real machine, whose blanks drift a third of a frame a second, the flash came at about one sampled sound in thirty; a tester with an OPL4 can tell whether it is gone. The test builds' OPL4 monitor alone still holds a band 61 us (msx/opl4/pwmon.asm).
 
 **Left of NF7's notes on round 4,** small, not asked for, as they were: the ITEM label over the weapon in the open at (928, 632); his shot that hits vanishing a tick early; the length of his green; the muzzle flash behind its bullet; the gunmen's bullets a pixel up and left.
+
+## NFT58 (2026-12-19): test ROM 58: test ROM 57 with FX58's three corrections
+
+Test ROM 58 and its two cheat twins (F5; F5 with invulnerability), built from main's 1a90105b in a fresh clone (W/m2t48) by tools/v9k/jyt56/btest2.sh. The notes:
+tools/v9k/nft58/mknotes58.py (they keep test ROM 57's news, round 5, under their own title). The report, the checksums and the sheets: build/archive/nft58/.
+
+**Verified (V):**
+- **V [NFT58] the build:** 522 tests OK in the fresh clone (7 skipped), the lints clean. The plain ROM is 167b5516, the F5 ROM d4e5d40a, the invulnerable one 78c543fc. The plain one is FX58's
+  checked ROM (7fb7d4be) but for the ten bytes of the number, so FX58's checks hold for it.
+- **V [NFT58] the runs,** on the bytes as sent, each on a fresh machine with random power-on RAM, every sheet looked at:
+
+| Run | Machine | Result |
+|---|---|---|
+| Rounds 2, 3, 4 and 5 from the 2 key, by keys alone, no F5 (tools/v9k/nft57/chain57.tcl) | FS-A1GT, OPL4 | as test ROM 57's to the point: 38 targets (100 %), round 4 in 2,822 ticks, round 5 in 5,292; 180,200 points (RD 03, 08:30), the name entry, the front |
+| Round 4, a sampled sound every 0.21 s, the two video chips 70 and 221 lines apart (tools/v9k/fx58/drift.tcl) | FS-A1GT, OPL4 | 240 sounds, no band held, no wrong pixel in 240 frames |
+| Round 4 by the keys of MAME's run j4x | FS-A1GT, OPL4 | 118 ticks' pictures FX58's checked ones but for the number: the light turns, the blue man stays blue |
+| The F5 ROM: F5 at 45, 95, 125, 160 and 210 s | FS-A1GT, OPL4 | rounds 1 to 5, 101,700 points, the name entry, the front |
+| The invulnerable F5 ROM, the 5 key, nobody at F5 | FS-A1ST, no OPL4 | round 5 to its end in 5,292 ticks, the energy full all the way; 68,100 points (RD 03, 03:16), the name entry, the front |
+| The plain ROM, the 5 key and then no key for five minutes | FS-A1ST, no OPL4 | TIME red under 0:30, the life lost at 0:00, the new one with 4:00 |
+| No key from the reset for 160 s | FS-A1ST, no OPL4 | the attract goes round |
+
+**Left:** the user's test of round 5 (the same as test ROM 57's) and of the three corrections. A real machine with an OPL4 has still to confirm that the flash is gone: the testers' page asks.
