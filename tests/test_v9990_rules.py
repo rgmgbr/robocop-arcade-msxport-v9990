@@ -7,6 +7,8 @@ the write mask FFFFh, which openMSX forgives. Such code cannot come back:
 - the older way, as test ROM 56 had it (tests/data has none of its bytes: the lines are written again here), is refused.
 
 The rules that only a running game shows are tools/v9k/hv1/chipq.tcl's and chip.py's (docs/HW_V9990.md)."""
+import contextlib
+import io
 import os
 import re
 import shutil
@@ -35,7 +37,7 @@ class Sources(unittest.TestCase):
     def setUpClass(cls):
         cls.t = dict(v9rules.sources(ROOT))
 
-    def found(self, name, old, new, what, n=1):
+    def found(self, name, old, new, what, n=1, all_=True):
         """`old` in msx/`name` changed to `new`: the check tells it, and nothing else"""
         t = dict(self.t)
         k = next(x for x in t if x.endswith("/" + name))
@@ -43,7 +45,7 @@ class Sources(unittest.TestCase):
         t[k] = t[k].replace(old, new)
         bad = v9rules.src(texts=list(t.items()))
         self.assertTrue(bad, f"{name}: {what}: not found")
-        self.assertTrue(all(what in b for b in bad), bad)
+        self.assertTrue((all if all_ else any)(what in b for b in bad), bad)
 
     def test_the_sources_keep_the_rules(self):
         self.assertEqual(v9rules.src(ROOT), [])
@@ -61,6 +63,15 @@ class Sources(unittest.TestCase):
     def test_an_open_mask_put_into_a_block_is_found(self):
         self.found("v9boot.asm", "ld hl,000FFh", "ld hl,0FFFFh", "leaves the other layer open")
 
+    def test_the_other_layers_mask_put_into_a_block_is_found(self):
+        self.found("v9boot.asm", "ld hl,000FFh", "ld hl,0FF00h", "this place's destinations are in the other one")
+
+    def test_a_new_place_that_puts_a_mask_is_found(self):
+        k = "vs1r:                           ; A:DE"
+        self.found("v9vanr.asm", k, "vs9r:   ld hl,000FFh\n        ld (CMDB+14),hl\n" + k, "a new place puts a write mask")
+        self.found("v9vanr.asm", k, "vs9r:   ld a,0FFh\n        ld (CMDB+15),a\n" + k, "is stored by itself")
+        self.found("v9vanr.asm", k, "vs9r:   dec a\n        ld (S4_CB+14),a\n" + k, "is stored by itself")
+
     def test_a_fill_of_two_colours_is_found(self):
         self.found("v9bonus.asm", "dw 000FFh, 01111h, 0    ; WM", "dw 000FFh, 01110h, 0    ; WM", "not one nibble four times")
 
@@ -71,6 +82,9 @@ class Sources(unittest.TestCase):
         self.found("v9vanr.asm", k, "vs9r:   in a,(V9_VRAM)\n" + k, "a new place reads the V9990's memory")
         self.found("v9vanr.asm", k, "vs9r:   ld a,32\n        out (V9_SEL),a\n" + k, "a new place writes a command's registers")
         self.found("v9vanr.asm", k, "vs9r:   ld a,2\n        out (067h),a\n" + k, "reset or clock")
+        self.found("v9vanr.asm", k, "vs9r:   ld a,2\n        out (V9_SYS),a\n" + k, "reset or clock")
+        self.found("v9vanr.asm", k, "vs9r:   ld a,2\n        out (V9P_PAL),a\n" + k, "a new place writes the palette")
+        self.found("v9vanr.asm", k, "vs9r:   ld hl,0FFFFh\n        ld (CMDB + 14),hl\n" + k, "rule 1)", all_=False)
 
     def test_reads_and_writes_in_turn_are_found(self):
         # (test ROM 56's own lines of map 2's arena: msx/v9k/v9van.asm vs1b)
@@ -190,6 +204,47 @@ class Frame(unittest.TestCase):
         self.assertEqual(p[i:i + 3], b"\xCD" + self.lab["V9_ILH"].to_bytes(2, "little"))
         p[i + 1:i + 3] = self.lab[31]["set_il"].to_bytes(2, "little")   # (as test ROMs 23 to 58 had it)
         self.assertEqual(self.frame(p, 2), self.VI)
+
+
+class Courses(unittest.TestCase):
+    """tools/v9k/hv1/chip.py --check on small folders written here: it passes a whole run that keeps the rules, and nothing less"""
+    HEAD = "rule 1 v 0x30 frames 100 end 290.000 open 0"
+    GOOD = ["C 2.2 6010 0 8 op20 h0 wm00FF arg0 lop0C s0 ce1 ei0 p1 : 2 8.661 16 231 0 255 55296 0 {1111 0}",
+            "G R8 255.0 A010 35 8 b0 ch d1 : 1", "G R13 255.0 C1F1 35 8 b0 ch d1 : 1", "P w7 0.0 6010 0 8 v2 b2 : 1"]
+
+    def judged(self, rows, names=("f5",), done=("f5",), only="f5"):
+        import chip
+        with tempfile.TemporaryDirectory() as d:
+            pre = str(Path(d) / "game")
+            Path(pre + ".labels").write_text("vo_go:\tequ $6000\nFAR9_BANK:\tequ $0023\nH_BLK:\tequ $c178\n")
+            Path(pre + ".far9.labels").write_text("b9_r8:\tequ $a006\n")
+            for n in names:
+                c = Path(d) / "runs" / n
+                c.mkdir(parents=True)
+                (c / "chip.sites").write_text("\n".join([self.HEAD, *rows]) + "\n")
+                if n in done:
+                    (c / "bn.done").touch()
+            (Path(d) / "runs").mkdir(exist_ok=True)
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                rc = chip.main(["chip.py", "--check", str(Path(d) / "runs"), pre, *(["--only", only] if only else [])])
+            return rc, out.getvalue()
+
+    def test_a_whole_run_that_keeps_the_rules_passes(self):
+        self.assertEqual(self.judged(self.GOOD), (0, "f5: 100 frames, 2 commands, to 290.000 s: every rule kept\n"))
+
+    def test_nothing_a_missing_course_and_a_run_cut_short_fail(self):
+        self.assertEqual(self.judged(self.GOOD, names=(), only=None)[0], 1)
+        rc, out = self.judged(self.GOOD, only="f5,r2")
+        self.assertEqual((rc, "r2: not played" in out), (1, True))
+        rc, out = self.judged(self.GOOD, done=())
+        self.assertEqual((rc, "f5: cut short" in out), (1, True))
+
+    def test_each_rule_left_is_told(self):
+        for n, row in ((1, self.GOOD[0].replace("wm00FF", "wmFFFF")), (2, self.GOOD[0].replace("ce1", "ce0")), (4, "P w7 2.2 6010 0 8 v2 b2 : 1"),
+                       (8, "G R19 2.2 6010 0 8 b0 ch d1 : 1"), (7, "P w1 2.2 6010 0 8 ei0 b0 : 3"), (9, self.GOOD[0].replace("{1111", "{1110"))):
+            with self.subTest(n):
+                rc, out = self.judged([*self.GOOD, row])
+                self.assertEqual((rc, f"rule {n}" in out), (1, True), out)
 
 
 if __name__ == "__main__":

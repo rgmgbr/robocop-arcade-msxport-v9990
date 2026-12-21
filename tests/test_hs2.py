@@ -54,6 +54,8 @@ class Volumes(unittest.TestCase):
         equ = (ROOT / "msx/equ.inc").read_text()
         self.assertRegex(equ, r"(?m)^OPL_BAL:\s+equ 0\b")
         self.assertRegex(equ, r"(?m)^OPL_MIX:\s+equ 01Bh\+")
+        player = (ROOT / "msx/opl4/player.asm").read_text()
+        self.assertRegex(player, r"(?m)^OP_LVL:\s+equ 10\*OPL_BAL\b", "the carriers' offset (op_lvl): 0 with OPL_BAL 0, on every round")
         found = {}
         for f in sorted((ROOT / "msx").rglob("*.asm")) + sorted((ROOT / "msx").rglob("*.inc")):
             if "probe" in str(f.relative_to(ROOT)):

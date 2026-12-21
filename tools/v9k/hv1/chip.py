@@ -2,7 +2,8 @@
 """Whole games judged by the real V9990's rules (hv1, 2026-12-20): reads what tools/v9k/hv1/chip.tcl wrote (tools/v9k/hv1/chipq.tcl's courses).
 
     chip.py --check FOLDER ROM...      pass or fail (exit 1): every course under FOLDER against docs/HW_V9990.md's rules. ROM: the prefixes
-                                       of the builds that played (their labels name the places)
+                                       of the builds that played (their labels name the places). A default course of chipq.tcl that is not
+                                       there, or a run cut short, fails too; --only a,b: these courses are asked for alone
     chip.py --same REF FOLDER          the courses of two folders picture by picture: the CRCs of the VRAM, the palette and the registers
                                        at every picture's first line (exit 1 at any difference). REF: openMSX's own picture (::ch_rule 0)
     chip.py --load FOLDER              a frame's work on every round: commands, dots, bytes of P#0, pictures shown
@@ -26,7 +27,7 @@ ROUND = {"0.0": "the front", "1.1": "round 1", "2.2": "round 2", "255.3": "the b
 
 def read(p):
     out = {}
-    for ln in open(p):
+    for ln in Path(p).read_text().splitlines():
         m = re.match(r"(\w+):\s+equ\s+\$([0-9a-fA-F]+)", ln)
         if m:
             out[m[1]] = int(m[2], 16)
@@ -78,7 +79,7 @@ class Names:
 def sites(folder):
     out = {"C": [], "G": [], "P": []}
     head = ""
-    for ln in open(folder / "chip.sites"):
+    for ln in (folder / "chip.sites").read_text().splitlines():
         if ln[:2] in ("C ", "G ", "P "):
             k, v = ln[2:].rstrip("\n").split(" : ")
             out[ln[0]].append((k.split(), v))
@@ -119,6 +120,7 @@ ALLOW = {
     (13, "255.3", None): "the shooting range's lower half: on lines that look the same in both banks; shown right by a real machine (test ROM 56)",
     (13, "255.0", None): "the same: the range's last picture, when the round's number is 0 already",
     (8, None, "vo_r8"): "a window's or GAME OVER's display on or off: all black there; map 1's own", (8, None, "flr8"): "a text's: all black there",
+    (8, None, "b9_r8"): "the bonus round's display on (b9_don): all black there, T's cells and pens (seen: 0 dots lit in the first picture after it)",
     (8, None, "FF_OWN"): "the front's own", (8, None, "vlo"): "map 1's windows",
 }
 FREE = {9, 10, 11, 12, 14}                  # the interrupts' own registers and the palette's pointer: map 1 writes them amid the picture
@@ -173,7 +175,7 @@ def judge(folder, names):
                 bad[3].append((n, f"{who}: P#4 with the interrupts on, {k[5]}"))
         elif t == "w1" and k[-1] == "b0":
             bad[7].append((n, who))
-        elif t[0] in "wr" and t[1:] in ("2", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0" and not (t == "wF" and k[5] == "v0"):
+        elif t[0] in "wr" and t[1:] in ("2", "7", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0" and not (t == "wF" and k[5] == "v0"):
             bad[4].append((n, f"{who} port 6{t[1:]}h"))
         elif t == "r0":
             m = w.split(".")[0]
@@ -188,8 +190,21 @@ def judge(folder, names):
     return head, ncmd, bad
 
 
-def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10)):
-    rc = 0
+WANT = ("idle", "f5", "r1", "r2", "o1", "o2", "o4", "o5", "r4c", "r5c")        # chipq.tcl's default courses (i5 wants the invulnerable build)
+
+
+def lacking(folder, only=None):
+    """the courses that are not there and the runs that did not come to their own end: [text]. A check of nothing proves nothing"""
+    cs = {c.name: c for c in courses(folder)}
+    want = only if only is not None else [Path(folder).name] if (Path(folder) / "chip.sites").exists() else WANT
+    return [f"{n}: not played" for n in want if n not in cs] + \
+        [f"{n}: cut short (its run has no bn.done, no c54.done)" for n, c in cs.items() if not any((c / x).exists() for x in ("bn.done", "c54.done"))]
+
+
+def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10), only=None):
+    no = lacking(folder, only)
+    print("".join(f"{x}\n" for x in no), end="")
+    rc = int(bool(no))
     for c in courses(folder):
         head, ncmd, bad = judge(c, names)
         n = {r: sum(x for x, _ in bad[r]) for r in rules if bad[r]}
@@ -203,11 +218,13 @@ def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10)):
 
 
 def crcs(p):
-    return [ln.split() for ln in open(p / "chip.crc")]
+    return [ln.split() for ln in (p / "chip.crc").read_text().splitlines()]
 
 
 def same(ref, folder):
-    rc = 0
+    no = lacking(folder, [])
+    print("".join(f"{x}\n" for x in no), end="")
+    rc = int(bool(no) or not courses(folder))
     tot = [0, 0]
     for c in courses(folder):
         r = Path(ref) / c.name
@@ -239,7 +256,7 @@ def spread(v):
 def frames(folder):
     """(round, time, flow, shown, [chip.frames' counts], layer A's scroll or None, course) of each frame"""
     for c in courses(folder):
-        for ln in open(c / "chip.frames"):
+        for ln in (c / "chip.frames").read_text().splitlines():
             f = ln.split()
             yield f"{f[1]}.{f[2]}", float(f[0]), int(f[3]), int(f[4]), list(map(int, f[5:18])), int(f[18]) if len(f) > 18 else None, c.name
 
@@ -328,13 +345,17 @@ def table(folder, names):
 
 
 def main(a):
+    only = None
+    if "--only" in a:
+        i = a.index("--only")
+        only, a = a[i + 1].split(","), a[:i] + a[i + 2:]
     if len(a) >= 3 and a[1] == "--same":
         return same(a[2], a[3])
     if len(a) >= 3 and a[1] == "--load":
         return load(a[2])
     if len(a) >= 4 and a[1] in ("--check", "--sites"):
         names = [(p, Names(p)) for p in a[3:]]
-        return check(a[2], names) if a[1] == "--check" else table(a[2], names)
+        return check(a[2], names, only=only) if a[1] == "--check" else table(a[2], names)
     print(__doc__, file=sys.stderr)
     return 2
 

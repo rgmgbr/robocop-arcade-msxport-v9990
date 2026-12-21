@@ -5,12 +5,14 @@
     v9rules.py --rom PREFIX...    builds (PREFIX.code.bin, PREFIX.far*.bin ...: the code banks as assembled)
 Exit 1 with a line for each fault. What they refuse:
 - a command table (SX, SY, DX, DY, NX, NY, ARG, LOP, WM, FC, BC, OP) or a constant put into a command block's write mask that opens
-  another layer than the destination's: only 00FFh (layer A) and FF00h (layer B), and the one that DX asks for;
+  another layer than the destination's: only 00FFh (layer A) and FF00h (layer B), and the one that DX asks for (a place whose code puts
+  it there is in STORES with the layer its destinations are in; one that stores the mask a byte at a time is in BYTES);
 - a fill whose colour is not one nibble four times (a table's);
 - code that sends a command (R#32 on), reads the VRAM (P#0), writes or reads the palette (P#1) or resets the chip (P#7) at a place that is
   not in the lists below: a new place is judged against docs/HW_V9990.md first, then added with its reason;
 - a read and a write of the VRAM in turn, with no address set between them.
-In the ROM: every 21-byte command in the code banks and every `ld hl,FFFFh / ld (a block's WM),hl`.
+In the ROM: every 21-byte command in the code banks and every `ld hl,FFFFh / ld (a block's WM),hl`. (What the ROM's bytes alone do not tell: a mask
+that comes by another register, a byte at a time or through (hl). Those places are the sources' above, and tools/v9k/hv1/chip.py sees each command go out.)
 """
 import re
 import struct
@@ -45,6 +47,23 @@ SENDERS = {
     ("v9van.asm", "lb_send"): "LAB 62-64 only",
     ("v9van.asm", "vs6"): "LAB 62-64 only",
 }
+# the places whose code puts a write mask into a command block: the layers its destinations are in, as read there
+STORES = {
+    ("v9boot.asm", "vo_go"): ("A", "the windows' cells at DX 0-255"),
+    ("v9front.asm", "fvea"): ("AB", "by DX's bit 9 (fve9)"),
+    ("v9map4.asm", "r4_rs"): ("A", "the sprites' cells"),
+    ("v9map5.asm", "r4_rs"): ("A", "the sprites' cells"),
+    ("v9shut4.asm", "s4_spr"): ("A", "the sprites' cells on the windows' lines"),
+    ("v9shut4.asm", "s4g1"): ("AB", "by DX's bit 9 (s4_go)"),
+    ("v9text.asm", "m2_go"): ("A", "map 2's windows"),
+    ("v9text.asm", "m2_wset"): ("A", "map 2's windows: the sprites' cells"),
+}
+# the places that store a mask a byte at a time
+BYTES = {
+    ("v9boss4.asm", "m7x14"): "FFh into the high byte, the low one 0 as the block was cleared: FF00h, DX 512 on (round 4's end machine)",
+    ("v9van.asm", "lb_def"): "LAB 62-64 only",
+    ("v9van.asm", "vs_cmd"): "LAB 62-64 only",
+}
 # the places that read the VRAM: R#3-R#5 whole with R#5 last, no command running
 READERS = {
     ("v9boot.asm", "vb_tr"): "power-on: is there a V9990",
@@ -71,12 +90,13 @@ PALETTE = {
     ("v9text.asm", "fl_paln"): "the callers' own time: flt2, fl_treg, sqr1 (below)", ("v9text.asm", "fl_pals"): "as fl_paln",
     ("v9text.asm", "flt2"): "a text's set-up: the display off", ("v9text.asm", "fl_treg"): "a text's end: the display off",
     ("v9text.asm", "sqr1"): "STAGE CLEAR's end, after the closing: the display off",
+    ("v9front.asm", "fv_ent"): "the front's own: the frame's blank, or the display off (chip.py rule 7 sees each)",
     ("v9bonus.asm", "b9_in"): "the round's first picture, before it: the display off", ("v9bonus.asm", "b9in1"): "as b9_in",
     ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (b9_pq waits 16 lines from its VI)",
     ("v9bonus.asm", "b9c1"): "a line's blank, as bw_run",
 }
 TAILS = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0}
-BLOCKS = r"\w*(?:CMDB|CMD2|RTX_CB|S4_CB|M7_CB|vo_cb|fv_9c|_cb|_CB)\w*"
+BLOCKS = r"\w*(?:CMDB|CMD2|LB_CMD|RTX_CB|S4_CB|M7_CB|vo_cb|fv_9c|_cb|_CB)\w*"
 
 
 def num(s, sym=None):
@@ -169,7 +189,7 @@ def src(root=ROOT, texts=None):
             tail = i if m and num(m[1], sym) is not None and num(m[2], sym) is not None and num(m[2], sym) < 32 else tail
             # 2. a constant put into a block's mask: the last one before the store and, where the store has a label that a
             #    conditional jump goes to, the last one before that jump
-            if re.match(rf"ld \({BLOCKS}\+14\),(hl|de|bc)$", body):
+            if re.match(rf"ld \({BLOCKS}\s*\+\s*14\),(hl|de|bc)$", body):
                 r = re.match(r".*,(\w+)$", body)[1]
                 got, own, want = [], re.match(r"^(\w+):", ln), True
                 for j in range(i - 1, max(-1, i - 14), -1):
@@ -187,6 +207,12 @@ def src(root=ROOT, texts=None):
                 for x in got:
                     if num(x, sym) not in MASKS:
                         bad.append(f"{at}: the write mask {x} leaves the other layer open (rule 1)")
+                    elif (name, lab) in STORES and MASKS[num(x, sym)] not in STORES[name, lab][0]:
+                        bad.append(f"{at}: the write mask {x} is layer {MASKS[num(x, sym)]}'s, this place's destinations are in the other one (rule 1)")
+                if (name, lab) not in STORES:
+                    bad.append(f"{at}: a new place puts a write mask into a command's block: rule 1, then STORES of tools/v9k/hv1/v9rules.py")
+            if re.match(rf"ld \({BLOCKS}\s*\+\s*1[45]\),a$", body) and (name, lab) not in BYTES:
+                bad.append(f"{at}: a byte of a write mask is stored by itself: rule 1, then BYTES of tools/v9k/hv1/v9rules.py")
             # 3. the places
             m = re.search(r"\bld a,([^;]+)$", body)
             if m:
@@ -213,12 +239,12 @@ def src(root=ROOT, texts=None):
                             break
                         if re.match(r"(call|ret|jp|jr|djnz)\b", k):
                             break
-            if re.match(r"(?:(ld (c|bc),|in \w,\(|out \()).*(V9_PALP|V9P_PALP|V9B_PAL\b|\b0?61h)", body) or re.match(r"(call|jp|jr) (\w+,)?(fl_paln|fl_pals)$", body):
+            if re.match(r"(?:(ld (c|bc),|in \w,\(|out \()).*(V9_PALP|V9P_PAL\b|V9B_PAL\b|\b0?61h)", body) or re.match(r"(call|jp|jr) (\w+,)?(fl_paln|fl_pals)$", body):
                 if (name, lab) not in PALETTE and (name, lab) != ("v9boot.asm", "vbi4"):
                     bad.append(f"{at}: a new place writes the palette: rule 7, then PALETTE of tools/v9k/hv1/v9rules.py")
-            if re.search(r"\bin a,\((V9_PALP|V9P_PALP|V9B_PALP?|0?61h)\)", body) and (name, lab) != ("v9boot.asm", "vbi4"):
+            if re.search(r"\bin a,\((V9_PALP|V9P_PAL|V9B_PAL|0?61h)\)", body) and (name, lab) != ("v9boot.asm", "vbi4"):
                 bad.append(f"{at}: the palette is read (rule 11)")
-            if re.search(r"\bout \(0?67h\),a", body) and (name, lab) != ("v9boot.asm", "vb_init"):
+            if re.search(r"\bout \((0?67h|V9_SYS)\),a", body) and (name, lab) != ("v9boot.asm", "vb_init"):
                 bad.append(f"{at}: the chip's reset or clock is written (P#7: rule 4)")
     return bad
 

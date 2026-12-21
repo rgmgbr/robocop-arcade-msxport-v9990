@@ -45,6 +45,7 @@ class Startup(unittest.TestCase):
         self.assertEqual(m.raw[main["opl_on"]] & 3, 2)
         self.assertGreaterEqual(m.raw[main["opl_on"]], 0x0A)
         self.assertEqual([chip.reg[a] for a in (0xF8, 0xF9, 2)], [0x1B, 0, 0x10])
+        self.assertEqual(m.raw[startup.labels(built() + ".snd.labels")["op_lvl"]], 0)        # (E5: the tunes' carriers as the arcade wrote them)
         self.assertEqual({v for a, v in m.scc if a >= 0x988A and a < 0x988F}, {0})           # the SCC's volumes, the PSG's
         self.assertEqual([x for x in chip.other if x[0] in (0xA0, 0xA1)], [(0xA0, 8), (0xA1, 0), (0xA0, 9), (0xA1, 0), (0xA0, 10), (0xA1, 0), (0xA0, 7), (0xA1, 0xBF)])
 
