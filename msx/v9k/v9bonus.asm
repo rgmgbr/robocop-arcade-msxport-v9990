@@ -105,11 +105,15 @@ b9_go:                          ; (msx/game.asm's restart, the front's mode 3: i
         ld a,b
         out (0A8h),a
         ld (b9_t0),hl
-        ld a,SND_BANK           ; (the sound's RAM came through the restart, msx/v9k/v9bflow.asm fb_rs: no snd_init)
-        call map8
+        ld a,SND_BANK           ; (hs1) the sound's whole start-up in the black, then the effects as the front's (msx/far3.asm
+        call map8               ; x_front): docs/HW_OPL4.md. (Its 95 ms: the text 4 frames after the arcade's.) Under B800h:
+        call snd_init           ; the MSX Pico+ rule
         call pcm_front
         ld a,SPR_BANK
         call map8
+        if $ > 0B800h
+        error "msx/v9k/v9bonus.asm: snd_init's call past B7FFh (the MSX Pico+'s SCC window)"
+        endif
         call b9_ion             ; the round's interrupt routine
         call b9_tset            ; the V9990: P1's registers, T black, the texts' pens
         call b9_ld0             ; the round's data, loaded in the texts' frames
