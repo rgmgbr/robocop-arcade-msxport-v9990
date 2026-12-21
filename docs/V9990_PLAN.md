@@ -12028,5 +12028,10 @@ volume departs from map 1's on any path. What it found, and what became of it:
 - **V [HW59]:** the build as sent (its checksums are below) differs from the one of the table by the mending's five bytes alone. Checked anew on it: rounds 1 and 2 tick by tick (6,426, 4,175 and 1,117 ticks, the record's); round 4
   (2,722 + 2,518 ticks, the record's; 58 of its 63 pictures test ROM 58's dot for dot, the other five the same scenes a moment apart: r4same.py); the monitor's screen from power-on to the front.
 
+**Test ROM 59 sent on 2026-12-21 at 20:20** (ROBOCOP_ARCADE_V9990_test59.ROM with its two cheat twins, the notes and the testers' page), built from 31acd10f in a fresh clone of the public repository, `make test` right there:
+- SHA-256: the ROM 3d0a5ec2b18694f5ba075c4465695b5231fabb233724228183c00bd8db4f6304; F5 d2de9bb368dab9b948eff2b9e8e4be6884155706a76b60f26a8b352841d73b1a (both equal to a second clone's build); INVUL_F5 36d8fcca250ee93dfdf6e774c66b41ad4b2b57a647daad941da5efac38992e66.
+- **V [HW59]**, on those files, FS-A1ST without an OPL4, power-on RAM at random: the F5 ROM through the five rounds to the front (101,700 points); no key for 160 s; round 5 with nobody at the keys for five minutes; the invulnerable F5 ROM, round 5 by the 5 key with nobody at F5: to its real end in 5,292 ticks and 68,100 points, the name entry and the front, as test ROM 58's.
+- **V [HW59]:** chip.py --check with rule 14 on the F5 course: 16,633 frames, every rule kept; the build before is refused, by round 4's three loaders and their 1,832 bytes.
+
 **What is not proven:** no real machine has run this code. The stripes' cause is Yamaha's own rule and gives the player's pictures; why the music was missing in round 4 and in the name entry is not known for sure: the
 PAUSE hold is mended, the volumes and the start-ups are map 1's, and only the player's machine can tell. The notes ask for it.
