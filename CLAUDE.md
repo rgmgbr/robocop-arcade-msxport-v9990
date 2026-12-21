@@ -23,6 +23,18 @@ edition, including the two workspace rules the user set aside for it.
   - The known difference: the last gunman up high at the street's end (record 48) comes only once another gunman up high
     is shot. With four of them under the HUD's top group, his lines would pass 16 (CR6).
   - A small difference on a closed map goes into the notes' known differences, not into a new step.
+- **Map 1 is the standard of how every map drives the hardware** (the user, 2026-12-20: "todos os mapas precisam seguir os
+  padroes que conseguimos no mapa 1 como referencia para o restante de TODOS os outros mapas, incluindo os bonus stage").
+  - Map 1 and the front are what real machines have shown right (test ROMs 35 to 39). The later maps were checked in openMSX
+    only, and test ROM 56 was broken on a real machine from map 2 on: the V9990's write mask, mended on the front in
+    test ROM 35, had never been carried to the code written after it, and openMSX shows no difference.
+  - The standard, rule by rule with its sources: `docs/HW_V9990.md` (the picture) and `docs/HW_OPL4.md` (the sound). Read
+    them before writing code that touches the V9990, the OPL4 or the way from one round to the next. A way of driving a
+    chip that map 1 does not use needs the maker's manual or the reference game behind it, in writing, and is told to
+    the user as not yet seen on a real machine.
+  - What a real machine shows wrong is mended on every map at once, with a check that refuses it from then on.
+  - The checks: `make test`, and the runs of tools/v9k/hv1, hs1 and hr1, which put the real chips' rules into openMSX.
+    Every test ROM passes them before it is sent.
 - **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
   - A later map is never surveyed, planned or built before the current one is finished.
   - Speed comes from more work on the current map only.

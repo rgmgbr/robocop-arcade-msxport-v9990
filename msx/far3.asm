@@ -563,8 +563,11 @@ fr_out:
         ld a,FAR30_BANK         ; pages took its patterns): msx/v9k/v9boot.asm v9b_fend (fx_far: FAR3 back)
         ld hl,FAR_AT+6
         call fx_far
-        endif
+        ld a,NIM_TAB/256        ; (HR1) not the BIOS's routine: the neutral one (msx/equ.inc NIM_TAB), IM 2 as it is
+        ld i,a
+        else
         im 1
+        endif
         xor a
         ld (isr_own),a          ; (the BIOS's routine again: vdp_busy puts R#15 back to 0)
         ld (joy),a
