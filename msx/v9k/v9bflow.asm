@@ -152,6 +152,58 @@ m4e1:   ld a,(ED_PH)
         or a
         ret
 
+; (HV1, 2026-12-20) A STAGE CLEAR colour (msx/v9k/v9text.asm sc_hud's first picture, every round) in a line's blank, as map 1's
+; bands (msx/v9k/v9r.asm bandw; docs/HW_V9990.md rule 5): the picture is built while the V9990 draws the one before it, and
+; a palette byte written then shows as a dot on the real chip (TM2A). The routine runs in RAM (the R800 reads the cartridge
+; slowly: a line's blank would be over), in CELLBUF: free there, the map's HUD has uploaded its cells. The interrupts are off
+; 20 us at most at a time (the HUD's line interrupt waits no longer), so a line's end is looked for in short tries.
+SC_PALW:   equ 8                ; a try's reads of the status after the first (~1.1 us each)
+sc_pal:                         ; A = the entry, HL -> its R, G, B; interrupts on at the end
+        add a,a
+        add a,a
+        push af
+        ld de,CELLBUF           ; its bytes, then the routine
+        ld bc,3
+        ldir
+        ld hl,sc_palr
+        ld bc,sc_pale-sc_palr
+        ldir
+        pop af
+        ld d,a                  ; D = R#14
+        ld hl,CELLBUF
+        jp CELLBUF+3
+sc_palr:                        ; (at CELLBUF + 3: relative jumps only)
+        ld e,0                  ; 256 tries (~3 ms) at most
+scr1:   ld bc,SC_PALW*256+V9_PALP
+        di
+        ld a,14
+        out (V9_SEL),a
+        ld a,d
+        out (V9_REG),a
+        in a,(V9_STAT)          ; HR 0: a line's picture (HR 1: its blank is under way, the next line's then)
+        and 20h
+        jr nz,scr3
+scr2:   in a,(V9_STAT)          ; HR 1: the picture's end, the right border
+        and 20h
+        jr nz,scr4
+        djnz scr2
+scr3:   ei
+        dec e
+        jr nz,scr1
+        di                      ; past the cap: written all the same
+scr4:   ld a,V9_BANDD           ; past the right border
+scr5:   dec a
+        jr nz,scr5
+        outi
+        outi
+        outi
+        ei
+        ret
+sc_pale:
+        if sc_pale-sc_palr+3 > 64
+        error "msx/v9k/v9bflow.asm: sc_palr passes CELLBUF's first 64 bytes"
+        endif
+
         ds fb_endx-$, 0         ; the entries' fixed places (msx/equ.inc)
         jp fb_end
         jp fb_d4

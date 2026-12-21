@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Whole games judged by the real V9990's rules (hv1, 2026-12-20): reads what tools/v9k/hv1/chip.tcl wrote (tools/v9k/hv1/chipq.tcl's courses).
+
+    chip.py --check FOLDER ROM...      pass or fail (exit 1): every course under FOLDER against docs/HW_V9990.md's rules. ROM: the prefixes
+                                       of the builds that played (their labels name the places)
+    chip.py --same REF FOLDER          the courses of two folders picture by picture: the CRCs of the VRAM, the palette and the registers
+                                       at every picture's first line (exit 1 at any difference). REF: openMSX's own picture (::ch_rule 0)
+    chip.py --load FOLDER              a frame's work on every round: commands, dots, bytes of P#0, pictures shown
+    chip.py --sites FOLDER ROM...      every place that sends a command, writes a register, the palette or reads, by round
+The rules checked (docs/HW_V9990.md has their sources):
+    1 the write mask opens the destination's layer alone        5 no palette byte while a line of the picture is drawn
+    2 a command is written only after CE was read as 0          6 the mode and layer registers only with the display off
+    3 P#4 and P#3 with the interrupts off                       7 no port of the system or the kanji ROM in play
+    4 a fill's colour repeats its pixel (outside the names)     8 the VRAM read only where map 1's code or the list below does
+"""
+import collections
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jy10"))
+ROUND = {"0.0": "the front", "1.1": "round 1", "2.2": "round 2", "255.3": "the bonus round", "4.4": "round 4", "3.5": "round 5"}
+
+
+def read(p):
+    out = {}
+    for ln in open(p):
+        m = re.match(r"(\w+):\s+equ\s+\$([0-9a-fA-F]+)", ln)
+        if m:
+            out[m[1]] = int(m[2], 16)
+    return out
+
+
+class Names:
+    """a place in the code (PC, the bank at A000h, the map) -> its routine, from one build's label files"""
+    def __init__(self, prefix):
+        self.main = read(prefix + ".labels")
+        self.far, self.p0, self.ram = {}, {}, []
+        code = re.compile(r"[a-z]")
+        for f in sorted(Path(prefix).parent.glob(Path(prefix).name + ".far*.labels")):
+            n = re.search(r"\.far(\d*)\.labels$", f.name)
+            if not n:
+                continue
+            n = n[1]
+            bank = self.main.get(f"FAR{n}_BANK")
+            own = {k: a for k, a in read(f).items() if k not in self.main and not re.match(r"X\d*_|X[0-9]", k) and code.search(k)}
+            if bank is not None:
+                self.far[bank] = sorted((a, f"{k}") for k, a in own.items() if 0xA000 <= a < 0xC000)
+            self.p0[n] = sorted((a, k) for k, a in own.items() if 0x100 <= a < 0x2000)
+        self.p1 = sorted((a, k) for k, a in self.main.items() if 0x4000 <= a < 0x8000 and code.search(k))
+        self.r = sorted((a, k) for k, a in self.main.items() if a >= 0xC000)
+
+    @staticmethod
+    def near(t, pc):
+        best = None
+        for a, k in t:
+            if a > pc:
+                break
+            best = (a, k)
+        return best
+
+    def name(self, pc, bank, m):
+        if pc < 0x4000:
+            t = self.p0.get({"4": "35", "3": "41"}.get(m, "31"), [])
+            pre = "p0 "
+        elif pc < 0x8000:
+            t, pre = self.p1, ""
+        elif pc < 0xC000:
+            t, pre = self.far.get(bank, []), ""
+        else:
+            t, pre = self.r, "RAM "
+        b = self.near(t, pc)
+        return f"{pre}{b[1]}+{pc - b[0]}" if b else f"{pre}{pc:04X}"
+
+
+def sites(folder):
+    out = {"C": [], "G": [], "P": []}
+    head = ""
+    for ln in open(folder / "chip.sites"):
+        if ln[:2] in ("C ", "G ", "P "):
+            k, v = ln[2:].rstrip("\n").split(" : ")
+            out[ln[0]].append((k.split(), v))
+        else:
+            head = ln.split()
+    return head, out
+
+
+def courses(folder):
+    folder = Path(folder)
+    if (folder / "chip.sites").exists():
+        return [folder]
+    return sorted(p.parent for p in folder.glob("*/chip.sites") if p.parent.name != "zero")
+
+
+def rnd(w):
+    return ROUND.get(w, f"map {w.split('.')[0]} round {w.split('.')[1]}")
+
+
+def pick(names, course):
+    """the build that played the course: the cheat's for f5, the invulnerable one's for i5, else the first"""
+    want = {"f5": "_cheat", "i5": "_cheatinv"}.get(course)
+    for p, n in names:
+        if want and p.endswith(want):
+            return n
+    return names[0][1]
+
+
+# the VRAM read in play, each judged in docs/HW_V9990.md: label -> why
+READS = {}
+# registers written with the display on: the picture's own (P#4/P#3)
+LIVE = set(range(0, 6)) | {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25}
+
+
+def judge(folder, names):
+    head, s = sites(folder)
+    nm = pick(names, folder.name)
+    bad = collections.defaultdict(list)
+    ncmd = 0
+    for k, v in s["C"]:
+        w, pc, bank, seg, op, h, wm, arg, lop, sx, ce, ei, p = k
+        e = v.split("{")[0].split()
+        n = int(e[0])
+        ncmd += n
+        who = f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])}"
+        m = int(wm[2:], 16)
+        half, other = (m >> 8, m & 255) if h == "h1" else (m & 255, m >> 8)
+        o = int(op[2:], 16) >> 4
+        if p == "p1" and other and o not in (0, 3, 5, 13, 14, 15):
+            bad[1].append((n, f"{who} {op} mask {wm[2:]} to layer {'B' if h == 'h1' else 'A'}, lines {e[2]}-{e[3]}, x {e[4]}-{e[5]}"))
+        if ce == "ce0":
+            bad[2].append((n, f"{who} {op}"))
+        if ei == "ei1":
+            bad[3].append((n, f"{who} {op}: a command with the interrupts on"))
+        if o == 2 and int(e[2]) < 1920:
+            fc = v.split("{")[1][:4]
+            if len(set(fc)) != 1:
+                bad[4].append((n, f"{who} FC {fc}"))
+    for k, v in s["G"]:
+        r, w, pc, bank, seg, beam, ch, d = k
+        i = int(r[1:])
+        if d == "d1" and ch == "ch" and i not in LIVE:
+            bad[6].append((int(v), f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])} {r} beam {beam[1]}"))
+    for k, v in s["P"]:
+        t = k[0]
+        n = int(v)
+        if t == "ei4":
+            pc, bank = k[1], k[2]
+            bad[3].append((n, f"P#4 with the interrupts on: {nm.name(int(pc, 16), int(bank), '0')} {k[4]}"))
+            continue
+        w, pc, bank = k[1], k[2], k[3]
+        who = f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])}"
+        if t == "w1" and k[-1] == "b0":
+            bad[5].append((n, f"{who}"))
+        if t[0] in "wr" and t[1:] in ("2", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0":
+            bad[7].append((n, f"{who} port 6{t[1:]}h"))
+        if t == "r0" and w != "0.0":
+            bad[8].append((n, f"{who} beam {k[-1][1]}"))
+    return head, ncmd, bad
+
+
+def check(folder, names, rules=(1, 2, 3, 4, 5, 6, 7, 8)):
+    rc = 0
+    for c in courses(folder):
+        head, ncmd, bad = judge(c, names)
+        n = {r: sum(x for x, _ in bad[r]) for r in rules if bad[r]}
+        print(f"{c.name}: {head[5]} frames, {ncmd} commands, to {head[7]} s: " + (", ".join(f"rule {r}: {n[r]}" for r in n) if n else "every rule kept"))
+        for r in rules:
+            for x, t in sorted(bad[r], reverse=True)[:14]:
+                print(f"    rule {r}  {x:7d}  {t}")
+        rc |= bool(n)
+    return rc
+
+
+def crcs(p):
+    return [ln.split() for ln in open(p / "chip.crc")]
+
+
+def same(ref, folder):
+    rc = 0
+    tot = [0, 0]
+    for c in courses(folder):
+        r = Path(ref) / c.name
+        if not (r / "chip.crc").exists():
+            print(f"{c.name}: no reference")
+            rc = 1
+            continue
+        a, b = crcs(r), crcs(c)
+        n = min(len(a), len(b))
+        eq = sum(1 for x, y in zip(a, b) if x == y)
+        first = next((x[0] for x, y in zip(a, b) if x != y), None)
+        ok = eq == n and len(a) == len(b) and n > 0
+        tot[0] += eq
+        tot[1] += max(len(a), len(b))
+        print(f"{c.name}: {eq} of {max(len(a), len(b))} pictures' memory, palette and registers the same" + ("" if ok else f"; the first other one at {first} s"))
+        rc |= not ok
+    print(f"{'PASS' if not rc else 'FAIL'}: {tot[0]} of {tot[1]}")
+    return rc
+
+
+def load(folder):
+    """the work of each picture shown in play, on every round: openMSX's own times (its P1 tables: ticks of 42.95 MHz a dot, LMMV and LMMM with
+    the sprites on, in the picture; in the blank), the commands' and P#0's; how many frames each picture stays; how far layer A moves a picture"""
+    TV, TM, BV, BM = 56, 115, 9, 18
+    pics = collections.defaultdict(list)
+    for c in courses(folder):
+        acc, last, lsh, lx, n = None, None, None, None, 0
+        for ln in open(c / "chip.frames"):
+            f = ln.split()
+            t = float(f[0])
+            m, r, flow, sh = map(int, f[1:5])
+            v = list(map(int, f[5:18]))
+            x = int(f[18]) if len(f) > 18 else None
+            if last is None or last != (m, r, flow) or flow or m not in (1, 2, 3, 4):
+                acc, lsh, n = None, sh, 0
+                last, lx = (m, r, flow), x
+                continue
+            n += 1
+            acc = v if acc is None else [p + q for p, q in zip(acc, v)]
+            if sh != lsh:
+                nc, md, mb, vd, vb, w0d, w0b = acc[:7]
+                ms = (md * TM + vd * TV + mb * BM + vb * BV) / 42954.54
+                d = None if x is None or lx is None else abs((x - lx + 256) % 512 - 256)
+                if n <= 30:                     # (longer: a window, a text)
+                    pics[f"{m}.{r}"].append((n, nc, md + mb + vd + vb, w0d + w0b, ms, d, t, c.name))
+                acc, lsh, lx, n = None, sh, x, 0
+    print("a picture in play:  pictures  a second | frames each: 2 or less, 3, 4, 5 or more | commands: mean 99% most | dots: mean 99% most | engine ms: mean 99% most | P#0 bytes: mean 99% most")
+    for k in sorted(pics, key=lambda k: int(k.split(".")[1])):
+        v = pics[k]
+        if len(v) < 60:
+            continue
+
+        def q(i):
+            s = sorted(y[i] for y in v)
+            return sum(s) / len(s), s[int(len(s) * 0.99)], s[-1]
+        fr = sum(y[0] for y in v)
+        n = [sum(1 for y in v if y[0] <= 2), sum(1 for y in v if y[0] == 3), sum(1 for y in v if y[0] == 4), sum(1 for y in v if y[0] >= 5)]
+        a, b, e, p = q(1), q(2), q(4), q(3)
+        print(f"{rnd(k):16s} {len(v):8d} {len(v) / fr * 59.92:8.1f}   | " + " ".join(f"{100 * z / len(v):5.1f}%" for z in n) +
+              f" | {a[0]:5.1f} {a[1]:4d} {a[2]:4d} | {b[0]:6.0f} {b[1]:6d} {b[2]:6d} | {e[0]:5.2f} {e[1]:5.2f} {e[2]:5.2f} | {p[0]:5.0f} {p[1]:5d} {p[2]:5d}")
+    print("the scroll in play (pictures in which layer A moves): how far a picture jumps, in dots")
+    for k in sorted(pics, key=lambda k: int(k.split(".")[1])):
+        v = [y for y in pics[k] if y[5] and y[5] < 64]
+        if len(v) < 30:
+            continue
+        h = collections.Counter(y[5] for y in v)
+        fr = sum(y[0] for y in v)
+        w = worst(v)
+        print(f"{rnd(k):16s} {len(v):6d} pictures, {len(v) / fr * 59.92:5.1f} a second; frames each " +
+              " ".join(f"{n}:{100 * sum(1 for y in v if y[0] == n) / len(v):.0f}%" for n in range(1, 8)) +
+              "; dots " + " ".join(f"{d}:{100 * c / len(v):.0f}%" for d, c in sorted(h.items()) if c * 50 > len(v)) + f"; the slowest two seconds {w[0]:.1f} a second at {w[1]:.0f} s ({w[2]})")
+    return 0
+
+
+def worst(v, span=2.0):
+    """the fewest pictures in any `span` seconds of an unbroken scroll: (pictures a second, when, the course)"""
+    best = (99.0, 0.0, "")
+    i = 0
+    for j in range(len(v)):
+        while v[j][7] != v[i][7] or v[j][6] - v[i][6] > span:
+            i += 1
+        if v[j][7] == v[i][7] and v[j][6] - v[i][6] > span * 0.9 and sum(y[0] for y in v[i + 1:j + 1]) / 59.92 > 0.9 * (v[j][6] - v[i][6]):
+            r = (j - i) / (v[j][6] - v[i][6])
+            if r < best[0]:
+                best = (r, v[i][6], v[j][7])
+    return best
+
+
+def table(folder, names):
+    for c in courses(folder):
+        head, s = sites(c)
+        nm = pick(names, c.name)
+        print("==", c.name, " ".join(head))
+        agg = collections.Counter()
+        for k, v in s["C"]:
+            w, pc, bank = k[0], k[1], k[2]
+            agg[("C", rnd(w), nm.name(int(pc, 16), int(bank), w.split(".")[0]), " ".join(k[4:]))] += int(v.split()[0])
+        for k, v in s["G"]:
+            r, w, pc, bank, seg, beam, ch, d = k
+            agg[("G", rnd(w), nm.name(int(pc, 16), int(bank), w.split(".")[0]), f"{r} {beam} {ch} {d}")] += int(v)
+        for k, v in s["P"]:
+            if k[0] == "ei4":
+                agg[("P", "", nm.name(int(k[1], 16), int(k[2]), "0"), f"ei4 {k[4]}")] += int(v)
+            else:
+                agg[("P", rnd(k[1]), nm.name(int(k[2], 16), int(k[3]), k[1].split(".")[0]), f"{k[0]} {' '.join(k[5:])}")] += int(v)
+        for k, n in sorted(agg.items()):
+            print(f"{k[0]} {k[1]:16s} {k[2]:26s} {k[3]:60s} {n}")
+    return 0
+
+
+def main(a):
+    if len(a) >= 3 and a[1] == "--same":
+        return same(a[2], a[3])
+    if len(a) >= 3 and a[1] == "--load":
+        return load(a[2])
+    if len(a) >= 4 and a[1] in ("--check", "--sites"):
+        names = [(p, Names(p)) for p in a[3:]]
+        return check(a[2], names) if a[1] == "--check" else table(a[2], names)
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

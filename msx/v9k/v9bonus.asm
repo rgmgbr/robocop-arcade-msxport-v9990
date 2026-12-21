@@ -486,7 +486,7 @@ b9_cmd:                         ; HL -> R#32-R#52 (21 bytes), no command running
         ret
 b9_tblk:   dw 0,0, 0,16, 256,216        ; SX, SY, DX, DY, NX, NY
         db 0, 0Ch               ; ARG, LOP (the source)
-        dw 0FFFFh, 01111h, 0    ; WM, FC (pixel 1), BC
+        dw 000FFh, 01111h, 0    ; WM (HV1: layer A's half alone), FC (pixel 1), BC
         db 20h                  ; LMMV
 b9_regs:   db 05h, 0, 02h, 1    ; R#6-R#9: P1 (512 wide, 4 bits), NTSC, the display off, the frame's interrupt on
         db 0, 0, 0, 0           ; R#10-R#13: no line, both layers' palettes bank 0

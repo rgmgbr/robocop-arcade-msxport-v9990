@@ -247,7 +247,7 @@ v9hsig: dw score,score+1,score+2,score+3,wp_cur,wp_ammo,t_min,t_sec,r_emax,r_ene
 V9HSIG_N: equ ($-v9hsig)/2
 v9lmmm: dw 0, 0, 0, 0, 16, 16     ; (K3f, F16: msx/v9k/v9r.asm lmmm_t's room) LMMM in P1 (layer A's space: a line is 128
         db 0, 0Ch               ; bytes): SX, SY, DX, DY, NX, NY, ARG, LOP (0Ch: WC = SC), the write mask, FC, BC, OP
-        dw 0FFFFh, 0, 0         ; (40h LMMM)
+        dw 000FFh, 0, 0         ; (40h LMMM; HV1: the mask layer A's half alone, docs/HW_V9990.md rule 1)
         db 40h
         endif
 
