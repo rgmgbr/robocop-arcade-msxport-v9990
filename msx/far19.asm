@@ -157,3 +157,34 @@ sdl_st: ld a,8
         ld (SDL_NPIC),hl
 sdl_s1: jp fr_ground
         endif
+
+        if V9K
+; --- (HR1) the neutral interrupt routine (msx/equ.inc NIM_TAB), from here to the game's next own one: every restart passes
+; here with the interrupts off, before anything turns them on
+nim_fx: call fx_far             ; (msx/cold_far.asm x_vdp_tb's: the V9990's part of a restart, A and HL set there)
+nim_on: ld hl,NIM_TAB
+        ld de,NIM_TAB+1
+        ld bc,256
+        ld (hl),NIM_VEC
+        ldir
+        ld hl,nim_rom
+        ld de,NIM_RUN
+        ld bc,16
+        ldir
+        ld a,NIM_TAB/256
+        ld i,a
+        im 2
+        ret
+nim_rom:                        ; (at NIM_RUN: R#15 is 0 here, as the BIOS's routine needed it; IE1 and the V9990's are off)
+        push af
+        in a,(VDP_CTRL)
+        pop af
+        ei
+        ret
+nim_r1: ds NIM_VEC*257-NIM_RUN-(nim_r1-nim_rom), 0
+        jp NIM_RUN              ; (at NIM_VEC x 257)
+nim_r2:
+        if (nim_r2-nim_rom != 16) | (NIM_VEC*257+3 != NIM_TAB) | (NIM_RUN+16 != NIM_TAB)
+        error "msx/far19.asm: the neutral interrupt routine is not the 16 bytes under its table"
+        endif
+        endif

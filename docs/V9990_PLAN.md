@@ -11873,7 +11873,7 @@ machine; the later maps' code was written with FFFFh again, checked in openMSX o
 - **V [test ROMs 54 and 56, tools/v9k/bn2 with the setting turborpause]:** so a press during the play does nothing there, and the next passage that lets the firmware's routine run stands still until the key is
   pressed again: START to round 1, round 1 to 2, the bonus round to round 4, the last round to the front. A hold of 25 s changes nothing else in openMSX.
 - **I:** the player pressed PAUSE during the play (perhaps for the photos), saw nothing happen, and met the hold later as a pause that came by itself.
-- **The mending:** after power-on's message the firmware's routine never runs again. msx/cold_far.asm nim_on, at every restart after the V9990's part, sets IM 2 on a table of 257 bytes at FE00h (BASIC's hooks, clear of
+- **The mending:** after power-on's message the firmware's routine never runs again. msx/far19.asm nim_on, at every restart after the V9990's part (msx/cold_far.asm x_vdp_tb), sets IM 2 on a table of 257 bytes at FE00h (BASIC's hooks, clear of
   restart's clear) that leads to a routine of six instructions at FDF0h: it reads S#0 and returns. The front's end (msx/far3.asm fr_out) goes to it too. The four IM 1 left lead to a restart with the interrupts off.
   PAUSE does nothing in the game now, as the arcade has no pause.
 - **V [tools/v9k/hr1/pause.tcl, pause.py]:** with the flip-flop set from 9 s on, START, rounds 1, 2, the bonus round, 4, 5, the name entry and the front: no run of the firmware's routine, no hold; the neutral routine ran 63 times,

@@ -232,36 +232,6 @@ vdd1:
         out (VDP_CTRL),a
         ret
 
-        if V9K
-; --- (HR1) the neutral interrupt routine (msx/equ.inc NIM_TAB), from here to the game's next own one: every restart passes
-; here with the interrupts off, before anything turns them on
-nim_on: ld hl,NIM_TAB
-        ld de,NIM_TAB+1
-        ld bc,256
-        ld (hl),NIM_VEC
-        ldir
-        ld hl,nim_rom
-        ld de,NIM_RUN
-        ld bc,16
-        ldir
-        ld a,NIM_TAB/256
-        ld i,a
-        im 2
-        ret
-nim_rom:                        ; (at NIM_RUN: R#15 is 0 here, as the BIOS's routine needed it; IE1 and the V9990's are off)
-        push af
-        in a,(VDP_CTRL)
-        pop af
-        ei
-        ret
-nim_r1: ds NIM_VEC*257-NIM_RUN-(nim_r1-nim_rom), 0
-        jp NIM_RUN              ; (at NIM_VEC x 257)
-nim_r2:
-        if (nim_r2-nim_rom != 16) | (NIM_VEC*257+3 != NIM_TAB) | (NIM_RUN+16 != NIM_TAB)
-        error "msx/cold_far.asm: the neutral interrupt routine is not the 16 bytes under its table"
-        endif
-        endif
-
 ; --- (TRB1) the Z80's turbo, used when the machine has one (the user's decision, 2026-11-28): the Panasonic MSX2+
 ; FS-A1WX, FS-A1WSX and FS-A1FX at 5.37 MHz (switched I/O ID 8: port 41h bit 0 = 0 for 5.37 MHz, bit 2 = 0 when the
 ; turbo exists, map.grauw.nl's I/O ports and openMSX's MSXMatsushita), and the OCM-PLD machines (1chipMSX, Zemmix Neo,
@@ -280,9 +250,8 @@ xvt1:
         if V9K
         ld a,FAR30_BANK         ; (K3c) the V9990 (msx/v9k/v9boot.asm v9b_boot)
         ld hl,FAR_AT
-        call fx_far
-        call nim_on
-        endif
+        call nim_fx             ; (HR1) fx_far, then the neutral interrupt routine: msx/far19.asm, at the bank's end, so that
+        endif                   ; everything of rounds 1 and 2 here keeps its place (tools/v9k/jy5/r12code.py)
         ld a,(TB_KIND)
         or a
         ret nz

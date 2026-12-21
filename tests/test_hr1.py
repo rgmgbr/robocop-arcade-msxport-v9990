@@ -1,6 +1,6 @@
 """Step hr1 (2026-12-20): the turbo R's PAUSE key never holds the game (msx/equ.inc NIM_TAB). With a build tree, on its newest V9990 build:
 
-- msx/cold_far.asm nim_on, run in a small Z80: the 257 bytes of its IM 2 table, the jump and the routine they lead to, IM 2 and I;
+- msx/far19.asm nim_on, run in a small Z80: the 257 bytes of its IM 2 table, the jump and the routine they lead to, IM 2 and I;
 - it is what every restart runs right after the V9990's part (x_vdp_tb), and the front's end keeps IM 2 on that table (msx/far3.asm fr_out);
 - the four IM 1 left in the code (msx/far2.asm, msx/far15.asm, msx/v9k/v9text.asm fl_rs, msx/v9k/v9bflow.asm fb_rs) lead to a restart with the
   interrupts off: no EI between them and their jump.
@@ -88,8 +88,11 @@ class Rom(unittest.TestCase):
             return b"\xCD" + a.to_bytes(2, "little")
         a = self.lab[19]["x_vdp_tb"] - 0xA000
         body = self.bank[19][a:a + 40]
-        boot = b"\x3E" + bytes([self.main["FAR30_BANK"]]) + b"\x21\x00\xA0" + call(self.main["fx_far"])
-        self.assertIn(boot + call(self.lab[19]["nim_on"]), body)
+        boot = b"\x3E" + bytes([self.main["FAR30_BANK"]]) + b"\x21\x00\xA0"
+        self.assertIn(boot + call(self.lab[19]["nim_fx"]), body)            # the V9990's part, then the routine, both by nim_fx
+        n = self.lab[19]["nim_fx"] - 0xA000
+        self.assertEqual(self.bank[19][n:n + 3], call(self.main["fx_far"]))
+        self.assertEqual(self.lab[19]["nim_on"], self.lab[19]["nim_fx"] + 3)
         end = self.lab[3]["fr_regs"] - 0xA000                # the front's end: LD A,FEh; LD I,A; ... EI; RET
         self.assertIn(bytes.fromhex("3efeed47af"), self.bank[3][end - 40:end])
         self.assertNotIn(b"\xED\x56", self.bank[3])
