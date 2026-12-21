@@ -3,22 +3,26 @@
     hswire.py OUT                 the passages (each music request: the start-up before it, the seconds since the last sound's
                                   write and the last start-up), the start-ups against map 1's write by write, the pace
     hswire.py OUT --same OUT2     the same passages of another run: each tune's first writes compared (a PAUSE held before it)
-    hswire.py OUT --check         exit 1 when a passage leaves docs/HW_OPL4.md: a round, the bonus round, the name entry or the
-                                  front whose music starts without the whole start-up since the last passage, a start-up that writes
-                                  other registers than map 1's, an access under the chip's waits
+    hswire.py OUT --check         exit 1 when the run leaves docs/HW_OPL4.md (verdict() below names each way it can)
 """
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import startup  # noqa: E402
+
 FM_NS, WV_NS = 1654, 2598       # the YMF278B's waits after an access (56 and 88 master clocks of 33.8688 MHz)
 NAMES = {1: "map 1", 2: "map 2", 3: "the bonus round", 4: "round 4", 5: "round 5"}
+ROUNDS = 5                      # the rounds this edition has so far: a whole run shows each of them (raise it with each new one)
+FRONT, NAME = 0x05, 0x0A        # the front's request (the attract's tune), the name entry's
+STANDARD = Path(__file__).resolve().parents[3] / "tests/data/hs1_startup.txt"
 
 
-def load(d):
+def parse(text):
     ev = []
-    for l in (Path(d) / "wire.txt").read_text().splitlines():
+    for l in text.splitlines():
         t, p, *r = l.split(" ")
         t = float(t)
         if p == "M":
@@ -30,8 +34,13 @@ def load(d):
     return ev
 
 
+def load(d):
+    return parse((Path(d) / "wire.txt").read_text())
+
+
 def startups(ev):
-    """each start-up: (time, its length, its caller and state, its writes [(part, register, value) or ("m", n, sum)])"""
+    """each start-up: [time, its length, its caller and state, its writes [(part, register, value) or ("m", n, sum)], the state at its end,
+    the passage it is for: the next tune's (a restart has cleared the round's number), or the state's]"""
     out, cur = [], None
     for e in ev:
         if e[1] == "M" and e[2] == "init":
@@ -43,7 +52,19 @@ def startups(ev):
             cur = None
         elif cur and e[1] != "M":
             cur[3].append(e[1:4])
+    for s in out:
+        s.append(next((where(e[3]) for e in ev if e[0] > s[0] and tune(e)), where(s[2])))
     return out
+
+
+def tune(e):
+    """a request for a tune (not the fade, not the stop)"""
+    return e[1] == "M" and e[2] == "cmd" and e[3][:2] not in ("FE", "FF")
+
+
+def registers(s):
+    """a start-up's registers, without the wave memory's accesses"""
+    return startup.registers([x for x in s[3] if x[0] != "m"])
 
 
 def st(s, k):
@@ -52,8 +73,13 @@ def st(s, k):
 
 
 def where(s):
-    r, m = int(st(s, "round")), int(st(s, "map"))
+    r = int(st(s, "round"))
     return NAMES.get(r, f"round {r}") if r else "the front"
+
+
+def note(ev, t):
+    """the time of the first FM key on after t"""
+    return next((x[0] for x in ev if x[0] > t and x[1] in ("0", "1") and 0xB0 <= x[2] <= 0xB8 and x[3] & 0x20), None)
 
 
 def silence(ev, t):
@@ -73,102 +99,137 @@ def silence(ev, t):
     return 0.0 if on else (t - last if last is not None else None)
 
 
-def main():
-    a = sys.argv[1:]
-    ev = load(a[0])
-    su = startups(ev)
-    ref = next((s for s in su if where(s[2]) == "map 1"), None)
-    bad = []
-    print("START-UPS (time, length, for, registers written, against map 1's)")
-    for s in su:
-        w = [x for x in s[3] if x[0] != "m"]
-        d = "-"
-        if ref:
-            rw = [x for x in ref[3] if x[0] != "m"]
-            k = next((i for i, (x, y) in enumerate(zip(w, rw)) if x != y), None)
-            d = "the same, write by write" if w == rw else f"{len(w)} against {len(rw)}, the first other at {k}: " \
-                f"{'%s %02X=%02X' % w[k] if k is not None else '-'} / {'%s %02X=%02X' % rw[k] if k is not None else '-'}"
-        mem = sum(x[1] for x in s[3] if x[0] == "m")
-        print(f"  {s[0]:8.3f} {s[1] * 1000:7.1f} ms  {where(s[2]):16s} {len(w):5d} + {mem} memory bytes  opl_on {st(s[4], 'opl_on')}  "
-              f"from {s[2].split(' ')[1]} bank {s[2].split(' ')[3]} im {st(s[2], 'im')} iff {st(s[2], 'iff')}  {d}")
-    print("MUSIC REQUESTS (the start-up before each, the seconds since its end, since the chip's last sound, to the first key on)")
-    cmds = [e for e in ev if e[1] == "M" and e[2] == "cmd"]
-    prev_place, ntune = None, 0
-    for e in cmds:
-        rq = e[3].split(" ")[0]
+def tunes(ev):
+    """each tune asked for: (time, place, request, its start-up or None, whether it is the passage's first)
+    its start-up: the last one before it, when no other passage's tune came between"""
+    su, out, last = startups(ev), [], None
+    for e in filter(tune, ev):
         pl = where(e[3])
-        s = [x for x in su if x[0] < e[0]]
-        first = next((x[0] for x in ev if x[0] > e[0] and x[1] in ("0", "1") and 0xB0 <= x[2] <= 0xB8 and x[3] & 0x20), None)
-        if rq in ("FE", "FF"):
-            print(f"  {e[0]:8.3f} {pl:16s} {'fade' if rq == 'FE' else 'stop'}")
-            continue
-        since = e[0] - s[-1][0] - s[-1][1] if s else None
-        fresh = bool(s) and where(s[-1][2]) == pl and (pl != prev_place or ntune == 0 or s[-1][0] > last_cmd)
-        note = ""
-        if pl != prev_place and not (s and where(s[-1][2]) == pl):
-            note = "  <- NO START-UP OF ITS OWN"
-            bad.append(f"{pl}: its first tune (request {rq}, {e[0]:.2f} s) without a start-up of its own")
-        q = silence(ev, e[0])
-        print(f"  {e[0]:8.3f} {pl:16s} tune {int(rq, 16):2d}  start-up {since:7.2f} s before  silence {'-' if q is None else format(q, '7.2f')} s  "
-              f"first note {'-' if first is None else format((first - e[0]) * 1000, '5.1f')} ms{note}")
-        prev_place, last_cmd, ntune = pl, e[0], ntune + 1
-    if ref:
-        rw = [x[:2] for x in ref[3] if x[0] != "m"]
-        for s in su:
-            if [x[:2] for x in s[3] if x[0] != "m"] != rw and st(s[4], "opl_on") == st(ref[4], "opl_on") and not any(x[0] == "m" for x in s[3]):
-                bad.append(f"{where(s[2])}: its start-up at {s[0]:.2f} s writes other registers than map 1's")
-    print("THE PACE (nanoseconds, the shortest): last access to select, select to data; status reads before each, the fewest; the writes' PCs")
-    seg, cur = [], "power-on"
-    place = {}
-    now = "the front"
-    inst = False
+        s = next((x for x in reversed(su) if x[0] + x[1] <= e[0]), None)
+        first = last is None or last[1] != pl
+        last = (e[0], pl, int(e[3][:2], 16), s if s and s[5] == pl else None, first)
+        out.append(last)
+    return out
+
+
+def pace(ev):
+    """{(place, kind): [(ns from the last access to the select, status reads in it, ns from the select to the data, reads, PC)]}"""
+    out, now, inst = {}, "the front", ""
     for e in ev:
         if e[1] == "M":
-            if e[2] == "init":
-                inst = True
+            if e[2] in ("init", "cmd"):
                 now = where(e[3])
-            elif e[2] == "done":
-                inst = False
-            elif e[2] == "cmd":
-                now = where(e[3])
-            continue
-        if e[1] == "m":
-            place.setdefault((now, "memory bytes"), []).append((e[4], 0, e[4], 0, 0))
-            continue
-        k = (now, ("the start-up's " if inst else "") + ("wave" if e[1] == "w" else "FM"))
-        place.setdefault(k, []).append((e[6], e[7], e[8], e[9], e[5]))
-    for (pl, kind), v in place.items():
-        g1, n1, g2, n2 = min(x[0] for x in v), min(x[1] for x in v), min(x[2] for x in v), min(x[3] for x in v)
+            inst = "the start-up's " if e[2] == "init" else "" if e[2] == "done" else inst
+        elif e[1] == "m":
+            out.setdefault((now, "memory bytes"), []).append((e[4], 1, e[4], 1, 0))
+        else:
+            out.setdefault((now, inst + ("wave" if e[1] == "w" else "FM")), []).append((e[6], e[7], e[8], e[9], e[5]))
+    return out
+
+
+def need(kind):
+    return FM_NS if kind.endswith("FM") else WV_NS
+
+
+def verdict(ev, standard=None, rounds=ROUNDS):
+    """how the run leaves docs/HW_OPL4.md: a line for each way, none when it keeps to it"""
+    bad, su, tu = [], startups(ev), tunes(ev)
+    # a passage missing: a run that never came to it proves nothing of it
+    seen = {t[1] for t in tu}
+    bad += [f"{NAMES[r]}: not in the run (or without a tune)" for r in range(1, rounds + 1) if NAMES[r] not in seen]
+    bad += [f"{n}: not in the run" for q, n in ((FRONT, "the front's tune"), (NAME, "the name entry's tune")) if not any(t[2] == q for t in tu)]
+    # B1: the whole start-up before each passage's first tune
+    for t, pl, rq, own, first in tu:
+        if first and not own:
+            bad.append(f"{pl}: its first tune (request {rq}, {t:.2f} s) without a start-up of its own")
+        n = note(ev, t)
+        if n is None or n - t > 0.5:
+            bad.append(f"{pl}: the tune of {t:.2f} s (request {rq}) has no first note within half a second")
+    # B2: every start-up map 1's, and map 1's the standard
+    ref = next((s for s in su if s[5] == "map 1"), None)
+    if ref:
+        want = registers(ref)
+        if standard is not None and startup.runs(want) != standard:
+            bad.append("map 1's start-up is not the standard's (tests/data/hs1_startup.txt)")
+        for s in su:
+            if registers(s) != want:
+                bad.append(f"{s[5]}: its start-up at {s[0]:.2f} s is not map 1's: {other(registers(s), want)}")
+            if st(s[4], "opl_on") != st(ref[4], "opl_on"):
+                bad.append(f"{s[5]}: its start-up at {s[0]:.2f} s leaves opl_on {st(s[4], 'opl_on')}, map 1's {st(ref[4], 'opl_on')}")
+    else:
+        bad.append("map 1: no start-up")
+    # A: each access after a status read and after the chip's wait; no deadline passed
+    for (pl, kind), v in pace(ev).items():
+        g = min(min(x[0], x[2]) for x in v)
+        if g < need(kind):
+            bad.append(f"{pl}: {kind}: {g} ns between two accesses, under the chip's {need(kind)}")
+        if min(min(x[1], x[3]) for x in v) < 1:
+            bad.append(f"{pl}: {kind}: an access with no status read before it")
+    late = next((e for e in ev if su and e[0] > su[0][0] and e[1] == "M" and st(e[3], "op_fix") not in ("?", "00")), None)     # (before: the power-on's RAM)
+    if late:
+        bad.append(f"{where(late[3])}: a deadline of the chip's status passed (op_fix {st(late[3], 'op_fix')} at {late[0]:.2f} s)")
+    return bad
+
+
+def other(w, want):
+    """where two lists of writes part"""
+    k = next((i for i, (x, y) in enumerate(zip(w, want)) if x != y), min(len(w), len(want)))
+    at = lambda l: "%s %02X=%02X" % l[k] if k < len(l) else "its end"
+    return f"{len(w)} registers against {len(want)}, the first other at {k}: {at(w)} / {at(want)}"
+
+
+def show(ev):
+    su = startups(ev)
+    ref = next((s for s in su if s[5] == "map 1"), None)
+    print("START-UPS (time, length, for, registers written, against map 1's)")
+    for s in su:
+        w = registers(s)
+        d = "-" if not ref else "map 1's, write by write" if w == registers(ref) else other(w, registers(ref))
+        print(f"  {s[0]:8.3f} {s[1] * 1000:7.1f} ms  {s[5]:16s} {len(w):5d} + {sum(x[1] for x in s[3] if x[0] == 'm')} memory bytes  "
+              f"opl_on {st(s[4], 'opl_on')}  from {s[2].split(' ')[1]} bank {s[2].split(' ')[3]} im {st(s[2], 'im')} iff {st(s[2], 'iff')}  {d}")
+    print("TUNES (the start-up before each: the seconds since its end; the chip's silence before it; to the first key on)")
+    for t, pl, rq, own, first in tunes(ev):
+        q, n = silence(ev, t), note(ev, t)
+        print(f"  {t:8.3f} {pl:16s} tune {rq:2d}  start-up {'NONE OF ITS OWN' if not own else format(t - own[0] - own[1], '7.2f') + ' s before'}  "
+              f"silence {'-' if q is None else format(q, '7.2f')} s  first note {'-' if n is None else format((n - t) * 1000, '5.1f')} ms{'' if first else '  (later in the passage)'}")
+    print("THE PACE (nanoseconds, the shortest): last access to select, select to data; the fewest status reads in each; the writes' PCs")
+    for (pl, kind), v in pace(ev).items():
         pcs = Counter(x[4] for x in v)
-        need = WV_NS if "wave" in kind or "memory" in kind else FM_NS
-        flag = ""
-        if min(g1, g2) < need:
-            flag = "  <- UNDER THE CHIP'S WAIT"
-            bad.append(f"{pl}: {kind}: {min(g1, g2)} ns between two accesses, under {need}")
-        print(f"  {pl:16s} {kind:20s} {len(v):6d} writes  {g1:6d} {g2:6d} ns  reads {n1} {n2}  "
-              f"{' '.join('%04X' % p for p, _ in pcs.most_common(4))}{flag}")
+        print(f"  {pl:16s} {kind:20s} {len(v):6d} writes  {min(x[0] for x in v):6d} {min(x[2] for x in v):6d} ns  reads {min(x[1] for x in v)} "
+              f"{min(x[3] for x in v)}  {' '.join('%04X' % p for p, _ in pcs.most_common(4))}")
+
+
+def same(ev, e2):
+    """the tunes of two runs, each one's FM writes of its first 6 s"""
+    print("THE SAME PASSAGES, the other run")
+    left, ok = tunes(e2), True
+    fm = lambda E, t: [x[1:4] for x in E if t < x[0] < t + 6 and x[1] in ("0", "1")]
+    for t in tunes(ev):
+        o = next((x for x in left if x[1:3] == t[1:3]), None)
+        if not o:
+            print(f"  {t[1]:16s} tune {t[2]:2d}: not in the other run")
+            continue
+        left = left[left.index(o) + 1:]
+        x, y = fm(ev, t[0]), fm(e2, o[0])
+        n = next((i for i, (p, q) in enumerate(zip(x, y)) if p != q), min(len(x), len(y)))
+        ok = ok and n >= min(len(x), len(y)) - 24       # (the last tick of the 6 s falls in one run only)
+        print(f"  {t[1]:16s} tune {t[2]:2d}: {len(x)} and {len(y)} FM writes in its first 6 s, the first {n} the same")
+    return ok
+
+
+def main(a):
+    ev = load(a[0])
+    show(ev)
     if "--same" in a:
-        e2 = load(a[a.index("--same") + 1])
-        c2 = [e for e in e2 if e[1] == "M" and e[2] == "cmd"]
-        print("THE SAME PASSAGES, the other run")
-        key = lambda x: (where(x[3]), x[3].split(" ")[0])
-        for e in cmds:
-            if key(e)[1] in ("FE", "FF"):
-                continue
-            o = next((x for x in c2 if key(x) == key(e)), None)
-            if not o:
-                print(f"  {key(e)}: not in the other run")
-                continue
-            c2 = c2[c2.index(o) + 1:]
-            fm = lambda E, t: [(round((x[0] - t) * 60), *x[1:4]) for x in E if t < x[0] < t + 6 and x[1] in ("0", "1")]
-            x, y = fm(ev, e[0]), fm(e2, o[0])
-            n = next((i for i, (p, q) in enumerate(zip(x, y)) if p[1:] != q[1:]), min(len(x), len(y)))
-            print(f"  {key(e)[0]:16s} tune {int(key(e)[1], 16):2d}: {len(x)} and {len(y)} FM writes in its first 6 s, the first {n} the same")
+        same(ev, load(a[a.index("--same") + 1]))
     if "--check" in a:
+        bad = verdict(ev, STANDARD.read_text().split())
         for b in bad:
             print("DEPARTURE:", b)
-        print("OK: every passage as docs/HW_OPL4.md" if not bad else f"{len(bad)} departures")
-        sys.exit(1 if bad else 0)
+        print(f"{len(bad)} departures" if bad else "OK: every passage as docs/HW_OPL4.md")
+        return bool(bad)
+    return 0
 
 
-main()
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

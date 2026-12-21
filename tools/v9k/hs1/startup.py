@@ -2,6 +2,7 @@
 """tools/v9k/hs1/startup.py (hs1, 2026-12-20): the sound's start-up (msx/sound.asm x_snd_init) of a built ROM run in a small Z80 against a
 model of the OPL4's ports: every register it writes, in order, as docs/HW_OPL4.md's standard names them.
     startup.py PREFIX             the writes as runs: PART:FIRST-LAST=VALUE (0, 1 the FM's banks, b bank 0 and bank 1 in turn, w the wave part)
+    startup.py PREFIX --load      the same with no phrases in the chip's memory yet (they are loaded); --boot: the power-on's attempts
     startup.py PREFIX --fault F   the same with a chip that misbehaves: ffh (nothing at C4h), id (a wrong ID), timer (no overflow), ram0 (no RAM)
 PREFIX: a build's (PREFIX.rom, PREFIX.labels, PREFIX.snd.labels, PREFIX.far16.labels). tests/test_hs1.py holds the list against tests/data/hs1_startup.txt."""
 import re
@@ -123,9 +124,9 @@ class Opl4:
                 self.adr = self.adr + 1 & 0x3FFFFF
                 return v
             return self.reg[s] & 0x1F | (0x40 if self.fault == "id" else 0x20) if s == 2 else self.reg[s]
-        if p == 0xE6:                                   # the system timer: 3.911 us a count
-            self.t += 1
-            return self.t & 255
+        if p in (0xE6, 0xE7):                           # the system timer (3.911 us a count) and its high byte: 20 us a read
+            self.t += 5
+            return self.t >> (p - 0xE6) * 8 & 255
         return 0xFF
 
 
@@ -146,6 +147,17 @@ def run(prefix, fault="", phrases=True, boot=False):
         c.traps = {far["mn_init"]: lambda c: c.r.update(A=c.r["C"]), far["mn_load"]: lambda c: None}
     c.call(snd["x_snd_init"])
     return chip, m, c, main
+
+
+def registers(w):
+    """a start-up's writes without the wave memory's accesses (its size, its bytes: 03h-06h while 02h's bit 0 is set), which the chip's memory decides"""
+    out, mem = [], False
+    for p, a, v in w:
+        if p == "w" and a == 2:
+            mem = bool(v & 1)
+        if not (mem and p == "w" and a in (3, 4, 5, 6)):
+            out.append((p, a, v))
+    return out
 
 
 def runs(w):
