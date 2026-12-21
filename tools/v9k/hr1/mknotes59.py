@@ -30,18 +30,19 @@ OLD = ("167b5516be3814f30122c06c630dbdcfebeb00313b8ba2025a97fda5cf6f7852",
 # ---- what is new (the notes: a semicolon list; the testers' page: sentences)
 NEW = [
     "the pictures of round 2, of the bonus round and of round 4 on a real V9990. Test ROM 56 showed the first two full of stripes there "
-    "(the houses, the streets, the shooting range's floor; its back wall was gone); in round 4 the arrested man who walks in at the end "
-    "was half made of grey stripes, and so were at times a hostage's \"Help!\" and the shotgun's flame. The cause of them all: an order "
-    "to draw in one of the V9990's two layers must also tell it to leave the other one alone. Round 1's play never needed that, the "
-    "later rounds did, and openMSX draws them right either way. Now every drawing order of every round, of the texts, of the closing "
-    "and opening screens and of the front says so;",
+    "(the houses, the streets, the shooting range's floor; its back wall was gone); in round 4, by the same cause, the arrested man who "
+    "walks in at the end was half made of grey stripes, and so were at times a hostage's \"Help!\" and the shotgun's flame. The cause: "
+    "an order to draw in one of the V9990's two layers must also tell it to leave the other one alone. Round 1's play never needed "
+    "that, the later rounds did, and openMSX draws them right either way. Now every drawing order of every round, of the texts, of the "
+    "closing and opening screens and of the front says so;",
     "the PAUSE key does nothing in the game any more, neither at once nor later. In test ROM 56 a press during the play showed "
     "nothing, but the machine then stood still, its PAUSE light on, on the way into the next round or into the name entry, until the "
     "key was pressed again. The machine's own pause routine no longer runs while the game does;",
     "the music that was missing in round 4 and at the name entry, both times right after such a standstill: the standstill was the "
     "only difference from round 2, whose music (the same tune) was heard, and it cannot happen any more. The bonus round now also sets "
-    "up the sound chips from nothing, as every other round does; its first text comes 0.07 second later for it. Only a real machine "
-    "can confirm that the music is back;",
+    "up the sound chips from nothing, as every other round does; its first text comes 0.07 second later for it. The volumes are round "
+    "1's on every round and at the name entry, for the music, the voices and the effects: that was checked over a whole game. Only a "
+    "real machine can confirm that the music is back;",
     "the three colours of STAGE CLEAR, in every round, and the van's coming in round 2 now use the V9990 in round 1's way: before, a real "
     "machine could show a few dots, or a block, of wrong colours there;",
     "the test number above his lives and on the turbo R's screen is 59;",
@@ -54,9 +55,11 @@ WATCH = [
     "it looks like and when it comes.",
     "**From one round into the next, and into the name entry:** the machine should never stand still there, whatever keys were pressed "
     "before, PAUSE included. If it does: on which way, and whether the PAUSE light is on.",
-    "**With an OPL4, the music:** whether it plays from the first second of every round, of the bonus round and of the name entry. If "
-    "it is missing anywhere, please take a photo of the turbo R's own screen at that moment (the sound monitor below), and tell us "
-    "whether you hear RoboCop draw his gun and the cries, or only shots and explosions.",
+    "**With an OPL4, the music:** whether it plays from the first second of every round, of the bonus round and of the name entry, and "
+    "whether it is as loud against the shots and the voices as in round 1 (the bonus round's and the name entry's tunes are a little "
+    "softer by themselves, as in the arcade). If it is missing or too low anywhere, please take a photo of the turbo R's own screen at "
+    "that moment (the sound monitor below), and tell us whether you hear RoboCop draw his gun and the cries, or only shots and "
+    "explosions, and after which sound the music comes back, if it does.",
     "**Rounds 4 and 5:** the same three things. Round 5 has not been on a real machine yet."]
 
 INTRO = "Test ROM 59 (on the turbo R's screen: \"ROBOCOP V9K TEST59 OPL4 MONITOR\")"
