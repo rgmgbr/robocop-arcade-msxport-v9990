@@ -11,12 +11,15 @@
 #   r1, r2  rounds 1 and 2 played to their clears by keys (tools/v9k/jy5/r12run.tcl's)
 #   o1, o2, o4, o5   rounds 1, 2, 4 and 5 with nobody at the keys: his lives lost, the deaths' windows, GAME OVER, the front (FS-A1ST, no OPL4)
 #   idle    nobody at the keys from the reset (FS-A1ST)
+#   r4c, r5c   rounds 4 and 5 played to their real ends by the pilots (his energy kept full: tools/v9k/jy5/r4crowd.tcl, tools/v9k/nf2/r5pilot.tcl, "clear"),
+#           then nobody at the keys to the front. F5 leaves out what only these show: the boss's death, STAGE CLEAR over the play, round 4's arrest (on
+#           test ROM 56 the man who walks in there was the one figure of that round's end that the write rule spoiled)
 #   i5      round 5 to its end with the invulnerable build (FS-A1ST)
 #   chain   rounds 2, 3, 4 and 5 by keys to their real ends, the name entry and the front (tools/v9k/nft57/chain57.tcl; ::cq_c: its build prefix)
 set ::CQ_DIR [file dirname [file normalize [info script]]]
 set ::CQ_T [file dirname $::CQ_DIR]
 source [file join $::CQ_T bn2 bnqueue.tcl]
-foreach {n v} {cq_rule 1 cq_only {idle f5 r1 r2 o1 o2 o4 o5 i5} cq_crc 1 cq_v 0x30 cq_shots {}} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {cq_rule 1 cq_only {idle f5 r1 r2 o1 o2 o4 o5 r4c r5c i5} cq_crc 1 cq_v 0x30 cq_shots {}} { if {![info exists ::$n]} { set ::$n $v } }
 proc cq_hook {} { source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end }
 # (the course's own hook first: r12same.tcl closes its last log's channel, whose name a new file may have)
 proc cq_run {n m rom end keys {f5 {}} {hook ""} {extra ""}} {
@@ -37,6 +40,14 @@ foreach n $::cq_only {
         o2 { cq_run o2 $cq_st $::cq_p 300 {0 - 10.00 2A 10.30 2 29.0 -} }
         o4 { cq_run o4 $cq_st $::cq_p 300 {0 - 10.00 4A 10.30 4 29.0 -} }
         o5 { cq_run o5 $cq_st $::cq_p 300 {0 - 10.00 5A 10.30 5 29.0 -} }
+        r4c {
+            cq_run r4c $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 4A 26.3747 4 46.0747 -} {} "source [file join $::CQ_T jy5 r4crowd.tcl]" \
+                {foreach {v d} {r4_fill 1 r4_objs 0 r4_dt {} r4_lives {} r4_after 45} { set ::$v $d }; set ::r4_mode clear}
+        }
+        r5c {
+            cq_run r5c $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 5A 26.3747 5 46.0747 -} {} "source [file join $::CQ_T nf2 r5pilot.tcl]" \
+                {foreach {v d} {r5_fill 1 r5_objs 0 r5_dt {} r5_lives {} r5_pics {} r5_then 0 r5_after 45} { set ::$v $d }; set ::r5_mode clear}
+        }
         i5 {
             if {[info exists ::cq_inv]} {
                 cq_run i5 $cq_st $::cq_inv 320 {0 - 10.00 5A 10.30 5 29.0 -} {} "source [file join $::CQ_T nf2 r5pilot.tcl]" \
