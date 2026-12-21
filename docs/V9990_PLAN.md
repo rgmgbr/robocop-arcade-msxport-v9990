@@ -11958,3 +11958,62 @@ names this step's places. Tried with this step's builds: every place told, and t
 **Decided:** the van's copies stay in: the door's is right and the whole games found nothing against them.
 
 **Open:** no real machine has run this code; the set-ups of rounds 2 and 5 (rule 3, above) until HW59's mending is merged. The rest is under "Open" in docs/HW_V9990.md.
+
+
+## HS2 (2026-12-21): the volumes of map 1 on every passage
+
+The user, 2026-12-21: "a questao sonora era relacionado aos volumes, é preciso manter um padrao que foi estabelecido do mapa 1 para todos os outros mapas tanto para a v9990 tanto para a opl4". The volumes that ended the
+real OPL4's silences on map 1 (LV1, test ROM 39) are now rule E5 of docs/HW_OPL4.md: no round, text, clear or screen has a volume of its own. Nothing in msx/ changed: the check found no departure.
+
+**V [whole games in openMSX with the OPL4 recorded, tools/v9k/hs1/hsvol.tcl and hsvol.py: round 1 from START to its clear; rounds 2, 3 (the bonus round), 4 and 5, the name entry and the front in one run]:**
+- **The music:** the FM mix is 1Bh (-9 dB) and the wave part's 00h in all 23 passages, written by the start-up alone; no tune starts with the attenuation of a fade left over. Its median as recorded: round 1 -18.1 dBFS, round 2
+  -18.8, round 4 -18.2, round 5 -18.1; the bonus round -20.5 and the name entry -22.5, whose tunes are softer in the arcade too.
+- **The voices:** 375, every one at full (TL register 01h), on every round.
+- **The effects:** 3,155 on the SCC, every one raised by the one table (the driver's fx_up), round 5's own and the bonus round's too.
+- **The checks that stay:** hsvol.py --check on a whole game before each test ROM (exit 1 at the first passage that is not map 1's); tests/test_hs2.py: the verdict refuses eight faults, the table is the driver's, and only three
+  places of the source write the mix.
+
+**I:** so the volumes were map 1's in test ROM 56 as well, by the same code, and do not explain the two passages without music there. What does set them apart is in HR1 and HS1.
+
+## HW59 (2026-12-21): test ROM 59's tree: HR1, HS1, HS2 and HV1 together, an independent review, a rare fault of the set-ups mended
+
+**The review** (six readers, each with a part of the change, and four sceptics who tried to refute each finding, on 04a484bb, the four steps merged) found nothing that stops the ROM: every write mask opens its own layer, the neutral interrupt routine leaves no hang, no
+volume departs from map 1's on any path. What it found, and what became of it:
+
+- **A rare fault of the set-ups before rounds 2 and 5,** in the test ROMs since those rounds came in (45, 57): mended, below.
+- **The silence before round 4 was told wrong:** 6.4 s is the F5 run's. A bonus round played to its end leaves the OPL4 silent for some 25 s (17 to 27 by the points and the texts), as the arcade is: its tune ends as TIME does, and the
+  results have no music. So the PAUSE hold was not the only thing that set round 4 apart from round 2 on the real machine. docs/HW_OPL4.md (G1, section 5) and the notes say so now; the testers are asked to reach round 4 both ways.
+- **Checks that passed too much:** mended, each with a test that puts the fault in: a run cut short or a missing course (chip.py), a write mask that code stores a byte at a time or for the wrong layer (v9rules.py STORES, BYTES), a silence
+  over 10.5 s between two passages (hswire.py), the carriers' offset (test_hs1.py, test_hs2.py).
+- **Left as they are,** in closed rounds, nothing of them seen or told of: (1) the bonus round's text can wait 142 ms more (msx/v9k/v9bonus.asm b9_tw: a 16-bit clock's wrap) if a real OPL4 makes its set-up longer than 256 ms; (2) round 2's
+  windows read a name, run a command and read on with no new address (v9text.asm m2_comp): right on a real machine as far as anybody told (test ROM 56); (3) the name entry's letters ($2D) make no sound, where the arcade's do.
+
+**The set-ups' fault:**
+- **V [HW59; the source, the ROM in the small Z80]:** the V9990 raises P#6's VI with R#9 0 too. The V9958's interrupt then runs the play's frame routine (msx/v9k/v9r.asm v9_irq), whose vq_v selected R#10 through set_il. Map 1's set-up runs with the
+  CPU's interrupts off; rounds 2's and 5's, in the texts' black, with them on: 11 and 12 selections. An interrupt between a selection and its data sent the data to R#12 on, and the whole round kept it: the sprites' patterns, the palette or a run
+  of patterns at a wrong place.
+- **I:** one entry in 575 to 1,000, by the microseconds between the pairs and the time since the last VI. Nobody has told of it.
+- **The mending:** vq_v goes by V9_ILH (msx/equ.inc, CFF4h: past the dispatcher's copy, in the room that tools/ramlint.py --free shows on every map), copied there at each round's set-up (msx/v9k/v9boot.asm v9b_ilh, in FAR30's hole before M2X_AT): set_il,
+  but nothing selected while V9_HOLD is 2, which is out of the play. Every way out of 2 goes by v9s_round, which writes R#10 before R#9 3, so the play's first line interrupt comes at its line. 28 bytes of the ROM differ. The first place
+  thought of, page 0's 43 empty bytes at 1B85h, holds rounds 4 and 5's variables.
+- **V [HW59] the check that stays:** tests/test_v9990_rules.py Frame runs the frame routine from the ROM, on page 0 as rounds 1 and 2 have it and with rounds 4's and 5's pieces: with V9_HOLD 2 it writes P#6 alone, in the play R#10 and R#11 as before;
+  with the old call put back it is refused. chip.tcl no longer takes R#9 0 for safe.
+
+**V [HW59], on the final build (D4 fdfecd52, its F5 twin a3a25c2d; tag 44 in the reference's place):**
+
+| Check | Result |
+|---|---|
+| Ten courses under the real chip's write rule beside the same under openMSX's (no key; the five rounds by F5; rounds 1 and 2 to their clears; rounds 1, 2, 4 and 5 with nobody at the keys; rounds 4 and 5 to their real ends) | 145,108 of 145,108 pictures the same memory, palette and registers; every rule of docs/HW_V9990.md kept |
+| The whole game by keys in one run (round 2 to its end, the bonus round, rounds 4 and 5, the name entry, the front), the same two ways | 41,118 of 41,118; every rule kept; its pictures looked at: right |
+| The pictures of test ROMs 58 (round 2, the bonus round) and 56 (round 4's end) under the real chip's rule, and this build's at the same seconds (build/archive/hw59/antes_depois_rom59.png) | theirs show what the player told of: stripes over the houses and the street, the range's floor striped and its back wall gone, the arrested man striped; this build's are whole |
+| The sound's way into every passage, write by write (hswire.py --check: nine start-ups, nine tunes, rounds 1 to 5 by F5, the name entry, the front) | every start-up map 1's; each tune's first note 2.5 to 4.2 ms after its request; the longest silence 9.9 s |
+| Every volume of round 1 and of a whole game (hsvol.py --check: 23 tunes) | map 1's on every passage |
+| The PAUSE key in every round and black passage (hr1/pause.py: the neutral routine 63 times) | right |
+| Round 1, tick by tick (r12same.py) | the record's 6,426 ticks |
+| Round 2, the same | another course from tick 394 on, the clear at 4,175 ticks (4,161): what a microsecond in the interrupt does there (FX58); its records are renewed |
+| Round 4, the same (r4same.py) | the record's 2,722 + 2,518 ticks; up to 7 pictures more are shown by its end, so the other buffer holds the recorded ones: their pixels are the record's, but for four that are the neighbours of the old ones; its record is renewed |
+| Round 5's end (e8last.py) | 1,437 of 1,437 ticks the arcade's in every pixel, 1,262 frames of the crane, the cab's death and the end without a fault, three deaths in a row right |
+| The suite, the lints, the closed rounds' bytes (treecheck2 on ffcdb878, whose tree is 68648196's) | 558 tests in 54 files, 0 failed (5 skipped: their runs are not on this machine); every changed byte of rounds 1 and 2 meant and listed (tests/data/jy5_r12code.json) |
+
+**What is not proven:** no real machine has run this code. The stripes' cause is Yamaha's own rule and gives the player's pictures; why the music was missing in round 4 and in the name entry is not known for sure: the
+PAUSE hold is mended, the volumes and the start-ups are map 1's, and only the player's machine can tell. The notes ask for it.

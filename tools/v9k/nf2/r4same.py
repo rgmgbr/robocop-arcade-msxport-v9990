@@ -14,6 +14,11 @@ of the closing window (its lines are palette writes under the beam: two runs of 
 A picture is the first one shown after its tick's start: where the tick starts some ms before a blank in one run and after it in the other
 (OUT/r4_pic.txt's count is one off), the two are neighbours, not the same moment. That is told, not asked, for two pictures of a run at most
 (fx58: p1842 of "quiet", 4.7 ms apart; the same tick's pictures in frames in a row were equal).
+The record is step hw59's since 2026-12-21: no tick differs from fx58's, and "clear" shows the same pixels in every picture; one test and two
+jumps more a VI move the ticks against the blanks, and from tick 2013 ("clear") and 412 ("quiet") on a picture more or less fits in between (1 to 7
+more by the end), so the other of the two buffers holds them (R#18, the tables). Four pictures of "quiet" (p1542, p1842, p1942, p2242)
+are neighbours of the old ones: both builds' pictures at the nine ticks around each hold the same characters, with the thrown grenades a step on
+and his green flash on the other picture.
 Left out: the test ROM's own number at the top left (lines 0-7, x 8-23), in the pixels and in its cell.
 """
 import json
