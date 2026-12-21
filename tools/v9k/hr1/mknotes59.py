@@ -29,12 +29,12 @@ OLD = ("167b5516be3814f30122c06c630dbdcfebeb00313b8ba2025a97fda5cf6f7852",
 
 # ---- what is new (the notes: a semicolon list; the testers' page: sentences)
 NEW = [
-    "the pictures of round 2 and of the bonus round on a real V9990: test ROM 56 showed them full of stripes there (the houses, the "
-    "streets, the shooting range's floor; its back wall was gone). The cause: an order to draw in one of the V9990's two layers must "
-    "also tell it to leave the other one alone. Round 1's play never needed that, these two rounds did, and openMSX draws them right "
-    "either way. Now every drawing order of every round, of the texts, of the closing and opening screens and of the front says so;",
-    "round 2 still scrolls less smoothly than round 1, as you saw: while its street moves it draws about 19 pictures a second, where "
-    "round 1 draws about 29. The stripes were not the cause, and this test ROM does not change it yet: it is our next step;",
+    "the pictures of round 2, of the bonus round and of round 4 on a real V9990. Test ROM 56 showed the first two full of stripes there "
+    "(the houses, the streets, the shooting range's floor; its back wall was gone); in round 4 the arrested man who walks in at the end "
+    "was half made of grey stripes, and so were at times a hostage's \"Help!\" and the shotgun's flame. The cause of them all: an order "
+    "to draw in one of the V9990's two layers must also tell it to leave the other one alone. Round 1's play never needed that, the "
+    "later rounds did, and openMSX draws them right either way. Now every drawing order of every round, of the texts, of the closing "
+    "and opening screens and of the front says so;",
     "the PAUSE key does nothing in the game any more, neither at once nor later. In test ROM 56 a press during the play showed "
     "nothing, but the machine then stood still, its PAUSE light on, on the way into the next round or into the name entry, until the "
     "key was pressed again. The machine's own pause routine no longer runs while the game does;",
@@ -50,6 +50,8 @@ NEW = [
 WATCH = [
     "**Round 2 and the bonus round, first of all:** whether the houses, the streets, the shooting range's floor and its back wall are "
     "whole now, with no stripes. A photo of each helps, right or wrong.",
+    "**Round 4's end:** whether the arrested man who walks in after STAGE CLEAR is whole; and if a small fault is still there, what "
+    "it looks like and when it comes.",
     "**From one round into the next, and into the name entry:** the machine should never stand still there, whatever keys were pressed "
     "before, PAUSE included. If it does: on which way, and whether the PAUSE light is on.",
     "**With an OPL4, the music:** whether it plays from the first second of every round, of the bonus round and of the name entry. If "

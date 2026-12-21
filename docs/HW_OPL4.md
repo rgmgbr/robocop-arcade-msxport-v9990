@@ -80,6 +80,7 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 | E2 | The wave part's mix at 0 dB (F9h = 00h), every phrase at TL 0 (OPL_UP 22) | p. 24; FX1 | oki.asm okc1 | test_hs1 Startup; hsphr.py |
 | E3 | The effects on the SCC up by the same 16.5 dB where they were not at the full 15 | FX1 | sound.asm fx_up | - |
 | E4 | A tune starts at its own level from its first note, with no fade in; the fade out adds the arcade's 2 steps of TL 15 times in 0.75 s, then the stop | the arcade | player.asm op_cmd, op_fd | hslev.py (section 3) |
+| E5 | **The volumes of map 1 on every passage** (the user, 2026-12-21: the sound's fault on map 1 was one of volumes, and the standard that ended it holds for all the other maps). No round, text, clear or screen has a volume of its own: E1's mix from its start-up on, no attenuation of the music (op_lvl 0, no fade left over as a tune starts), E2's voices, E3's effects, the ones made for the later rounds too ($02, $0C, $23, $2B; $0E, $26; $1B, $1C) | the user; (1) | one driver for all | hsvol.py --check (a whole game played: section 6); test_hs2 |
 
 ### F. What goes off, and in which order
 
@@ -210,4 +211,7 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **tools/v9k/hs1/hspass.tcl + hswire.py --check** (openMSX, about a minute): a game played through every passage, the ports logged. Exit 1 when a passage is missing from the run, a first tune has no start-up of its own or no
   note within half a second, a start-up is not map 1's write by write (or map 1's not the standard), an access comes before the chip's wait or without a status read, or a deadline passed. For every test ROM before it is
   sent: a cheat build (F5) with `::hp_f5 {52 74 100 125 150}`, `::hp_end 200`; a new round adds its F5 there and one to ROUNDS in hswire.py.
+- **tools/v9k/hs1/hsvol.tcl + hsvol.py --check** (openMSX, about three minutes): rounds 1 to 5 played to their real ends, the bonus round, the name entry and the front, with every volume that the game writes (the OPL4's mix and TLs, the
+  voices, the effects on the SCC) and the OPL4 recorded. Exit 1 when a passage leaves E5. Test ROM 59's: no departure in 23 passages, 11 start-ups, 375 voices and 3,155 effects; the music's median within 0.8 dB of round 1's on rounds 2, 4 and 5, the
+  bonus round's 2.4 dB under it, as the arcade's own tunes are. **tests/test_hs2.py**: its verdict refuses eight faults, each put into a small log; the driver's table and the mix's writers are what it takes them for.
 - **tools/v9k/hs1/hssil.py**: the OPL4's silences, what ends each and how loud. **hstune.tcl + hslev.py**: section 3's table. **hsphr.py**: the phrases'. **startup.py**: a build's start-up in section 4's words.
