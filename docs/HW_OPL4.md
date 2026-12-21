@@ -206,7 +206,7 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **tests/test_hs1.py** (make test; on the newest V9990 build, or on the one that HS1_BUILD names). *Startup*: the start-up run from the ROM in a small Z80 against a model of the chip, its writes held against
   tests/data/hs1_startup.txt, with a good chip, one without its phrases yet, one without memory, and each wrong answer. *Ways*: each set-up and each restart of section 2 runs the whole start-up before any request, and
   restart leads to the three set-ups only. *Places*: every restart, every start-up and every request for a tune in the source stands in its tables; a new one is refused until it is in section 2 and there. *Ports*: no port
-  of the chip outside the driver. *Verdict*: hswire.py's own faults. It refuses test ROM 56's build at the bonus round, and each of twelve faults put into the ROM.
+  of the chip outside the driver. *Verdict*: hswire.py's own faults. It refuses test ROM 56's build at the bonus round, and each of twelve faults put into the ROM (tools/v9k/hs1/hsfault.py).
 - **tools/v9k/hs1/hspass.tcl + hswire.py --check** (openMSX, about a minute): a game played through every passage, the ports logged. Exit 1 when a passage is missing from the run, a first tune has no start-up of its own or no
   note within half a second, a start-up is not map 1's write by write (or map 1's not the standard), an access comes before the chip's wait or without a status read, or a deadline passed. For every test ROM before it is
   sent: a cheat build (F5) with `::hp_f5 {52 74 100 125 150}`, `::hp_end 200`; a new round adds its F5 there and one to ROUNDS in hswire.py.
