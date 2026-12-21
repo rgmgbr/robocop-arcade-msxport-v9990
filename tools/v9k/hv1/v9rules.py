@@ -7,8 +7,9 @@ Exit 1 with a line for each fault. What they refuse:
 - a command table (SX, SY, DX, DY, NX, NY, ARG, LOP, WM, FC, BC, OP) or a constant put into a command block's write mask that opens
   another layer than the destination's: only 00FFh (layer A) and FF00h (layer B), and the one that DX asks for;
 - a fill whose colour is not one nibble four times (a table's);
-- code that selects R#32 on, writes the mode's registers (R#6, R#7), resets the chip (P#7), reads the VRAM (P#0) or the palette (P#1)
-  at a place that is not in the lists below: a new place is judged against docs/HW_V9990.md first, then added with its reason.
+- code that sends a command (R#32 on), reads the VRAM (P#0), writes or reads the palette (P#1) or resets the chip (P#7) at a place that is
+  not in the lists below: a new place is judged against docs/HW_V9990.md first, then added with its reason;
+- a read and a write of the VRAM in turn, with no address set between them.
 In the ROM: every 21-byte command in the code banks and every `ld hl,FFFFh / ld (a block's WM),hl`.
 """
 import re
@@ -50,11 +51,29 @@ READERS = {
     ("v9shut4.asm", "s4_rd"): "rounds 4 and 5's windows: the names they are composed from",
     ("v9text.asm", "m2ct1"): "map 2's windows: the names they are composed from",
     ("v9van.asm", "vv_rdn"): "map 2's arena made before the van's fight",
-    ("v9van.asm", "vs1b"): "LAB 62-64 only",
-    ("v9van.asm", "lb_rrow"): "LAB 62-64 only",
-    ("van.asm", "vdc2"): "map 2's van's door: the names and the patterns it is drawn into",
-    ("van.asm", "vd_cell"): "as vdc2",
-    ("van.asm", "vdk1"): "as vdc2",
+    ("v9vanr.asm", "vs1r"): "as vv_rdn: a row of names whole into RAM",
+    ("v9vanr.asm", "vtn"): "as vv_rdn: 128 bytes of patterns into RAM",
+    ("v9van.asm", "lb_rrow"): "LAB 63 and 64 only",
+    ("far8.asm", "vd_row"): "map 2's van's door: a row of names whole into RAM",
+    ("van.asm", "vd_cell"): "map 2's van's door: the names and the patterns it is drawn into",
+    ("van.asm", "vdk1"): "as vd_cell",
+    ("fvmac.inc", "v_ind"): "release 1.0.0's own instruction (V9K 0): the V9938's port",
+}
+# the places that write the palette, or call a writer that waits for no blank: when they do it
+PALETTE = {
+    ("v9r.asm", "sw1"): "the frame's blank (swap asks VR first)", ("v9r.asm", "bw_run"): "a line's blank (HR), an entry a line",
+    ("v9hud4.asm", "h4_pal"): "a line's blank, as bw_run", ("v9bflow.asm", "scr1"): "a line's blank, as bw_run (STAGE CLEAR)",
+    ("v9boss4.asm", "m7_pe1"): "the frame's blank", ("v9map4.asm", "r4_p17"): "a set-up: the display off",
+    ("v9map5.asm", "r4_p17"): "a set-up: the display off", ("v9rset.asm", "mpr0"): "a set-up: the display off",
+    ("v9boot.asm", "vo4"): "the frame's blank (the opening's end)", ("v9boot.asm", "vbp4"): "the frame's blank (vb_palw waits for VR)",
+    ("v9shut4.asm", "s4kb1"): "the frame's blank", ("v9shut4.asm", "s4pw4"): "the frame's blank (s4_palw waits for VR)",
+    ("v9text.asm", "m2kb1"): "the frame's blank", ("v9text.asm", "m2pw4"): "the frame's blank (m2_palw waits for VR)",
+    ("v9text.asm", "fl_paln"): "the callers' own time: flt2, fl_treg, sqr1 (below)", ("v9text.asm", "fl_pals"): "as fl_paln",
+    ("v9text.asm", "flt2"): "a text's set-up: the display off", ("v9text.asm", "fl_treg"): "a text's end: the display off",
+    ("v9text.asm", "sqr1"): "STAGE CLEAR's end, after the closing: the display off",
+    ("v9bonus.asm", "b9_in"): "the round's first picture, before it: the display off", ("v9bonus.asm", "b9in1"): "as b9_in",
+    ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (b9_pq waits 16 lines from its VI)",
+    ("v9bonus.asm", "b9c1"): "a line's blank, as bw_run",
 }
 TAILS = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0}
 BLOCKS = r"\w*(?:CMDB|CMD2|RTX_CB|S4_CB|M7_CB|vo_cb|fv_9c|_cb|_CB)\w*"
@@ -92,7 +111,7 @@ def sources(root):
         rel = p.relative_to(root).as_posix()
         if p.suffix in (".asm", ".inc") and "/probe" not in rel and "/lab" not in rel and rel not in BENCH and "/v9k/" in "/" + rel:
             yield rel, p.read_text(encoding="utf-8", errors="replace")
-    for n in ("game.asm", "far2.asm", "far3.asm", "far15.asm", "rtext.asm", "van.asm", "isr.asm", "turbor.asm"):
+    for n in ("game.asm", "far2.asm", "far3.asm", "far8.asm", "far15.asm", "rtext.asm", "van.asm", "isr.asm", "turbor.asm"):
         p = root / "msx" / n
         if p.exists():
             yield f"msx/{n}", p.read_text(encoding="utf-8", errors="replace")
@@ -181,11 +200,23 @@ def src(root=ROOT, texts=None):
                     if (name, lab) not in SENDERS:
                         bad.append(f"{at}: a new place writes a command's registers (R#{v & 63}): rules 1 to 3, then SENDERS of tools/v9k/hv1/v9rules.py")
             if re.search(r"\bin a,\((V9_VRAM|V9P_VRAM|V9B_VRAM|0?60h)\)", body) or \
-                    (re.match(r"(inir|ini|in \w,\(c\))$", body) and vram_c(lines, i)):
+                    (re.match(r"(inir|ini|in \w,\(c\))$", body) and vram_c(lines, i) is not False and "/v9k/" in rel or
+                     re.match(r"(inir|ini|in \w,\(c\))$", body) and vram_c(lines, i)):
                 k = next((x for x in ((name, lab), (name, enclosing(lines, i, READERS, name))) if x in READERS), None)
                 if not k:
                     bad.append(f"{at}: a new place reads the V9990's memory: rule 10, then READERS of tools/v9k/hv1/v9rules.py")
-            if re.search(r"\bin a,\((V9_PALP|V9P_PALP|V9B_PALP|0?61h)\)", body) and (name, lab) != ("v9boot.asm", "vbi4"):
+                if not re.match(r"inir$", body):        # (one byte: what comes next, up to the next address or a loop's end)
+                    for j in range(i + 1, min(len(lines), i + 9)):
+                        k = re.sub(r"^\w+:", "", lines[j]).strip()
+                        if re.match(r"out \((c|V9\w*_VRAM|0?60h)\),", k) and (not k.startswith("out (c)") or vram_c(lines, j) is not False):
+                            bad.append(f"{at}: the V9990's memory is read and written in turn (rule 10)")
+                            break
+                        if re.match(r"(call|ret|jp|jr|djnz)\b", k):
+                            break
+            if re.match(r"(?:(ld (c|bc),|in \w,\(|out \()).*(V9_PALP|V9P_PALP|V9B_PAL\b|\b0?61h)", body) or re.match(r"(call|jp|jr) (\w+,)?(fl_paln|fl_pals)$", body):
+                if (name, lab) not in PALETTE and (name, lab) != ("v9boot.asm", "vbi4"):
+                    bad.append(f"{at}: a new place writes the palette: rule 7, then PALETTE of tools/v9k/hv1/v9rules.py")
+            if re.search(r"\bin a,\((V9_PALP|V9P_PALP|V9B_PALP?|0?61h)\)", body) and (name, lab) != ("v9boot.asm", "vbi4"):
                 bad.append(f"{at}: the palette is read (rule 11)")
             if re.search(r"\bout \(0?67h\),a", body) and (name, lab) != ("v9boot.asm", "vb_init"):
                 bad.append(f"{at}: the chip's reset or clock is written (P#7: rule 4)")
@@ -193,13 +224,13 @@ def src(root=ROOT, texts=None):
 
 
 def vram_c(lines, i):
-    """the last thing C was given before line i is P#0"""
+    """the last thing C was given before line i is P#0 (None: not seen in the 14 lines before)"""
     for j in range(i - 1, max(-1, i - 14), -1):
         k = re.sub(r"^\w+:", "", lines[j]).strip()
         m = re.match(r"ld (?:c|bc),(.*)$", k)
         if m:
             return bool(re.search(r"V9\w*_VRAM|(?<!\w)0?60h", m[1]))
-    return False
+    return None
 
 
 def enclosing(lines, i, table, name):

@@ -996,20 +996,10 @@ vs1a:   push bc
         add a,0E0h
         ld d,a
         ld a,7
-        call vv_radr
-        ld a,d
-        xor 10h                 ; + 32 rows
-        ld d,a
-        ld a,7
-        call r0_wadr
-        ld bc,64*256+V9_VRAM
-vs1b:   in a,(c)                ; a name: its low byte as it is, its high byte + 4 (+ 1024)
-        out (c),a
-        in a,(c)
-        add a,4
-        out (c),a
-        djnz vs1b
-        pop bc
+        call vs1r               ; (HV1, msx/v9k/v9vanr.asm: read whole, then written: the 27 bytes that did both in turn on
+        jr vs1b                 ; P#0; no byte moves)
+        ds 22, 0
+vs1b:   pop bc
         djnz vs1a
         ret
 vv_next:                        ; the step's end (its loop's BC on the stack)
@@ -1020,7 +1010,8 @@ vv_nx2: xor a
         inc (hl)
         ret
 
-vs2:    call vv_ram             ; 2: six rows of B patterns a picture, re-indexed by the RAM part's table (VV_BUF)
+vs2:    call vs2c               ; 2: six rows of B patterns a picture, re-indexed by the RAM part's table (VV_BUF); (HV1) vv_ram's
+                                ; copy and vtn's (msx/v9k/v9vanr.asm)
         call vt_tab
         ld b,6
 vs2a:   push bc
@@ -1033,18 +1024,10 @@ vs2a:   push bc
         add a,a
         ld d,a
         ld e,0
-        ld a,4
-        call vv_radr            ; 40000h + row x 1 KiB
-        ld a,d
-        add a,80h
-        ld d,a
-        ld a,4
-        call r0_wadr            ; 48000h + row x 1 KiB: pattern n + 1024
-        ld hl,VV_BUF
-        ld bc,V9_VRAM
-        ld e,4
-        call vt_run
-        pop bc
+        call VTN_AT             ; (HV1) 40000h + row x 1 KiB to 48000h + row x 1 KiB (pattern n + 1024): read whole, then written,
+        jr vs2b                 ; 128 bytes at a time (vt_run did both in turn on P#0; no byte moves)
+        ds 20, 0
+vs2b:   pop bc
         djnz vs2a
         ret
 vv_tr:  ld e,a                  ; (vv_comp) A = two pixels (scene 3's) -> B0_L5's (H = the tables' page; E, D, L spent)
@@ -1723,13 +1706,7 @@ vtt1:   ld a,l
         inc l
         jr nz,vtt1
         ret
-vt_run: in l,(c)                ; H = VV_BUF's page, C = V9_VRAM, B 0, E the KiB: the bytes re-indexed from the read
-        ld a,(hl)               ; address to the write address
-        out (c),a
-        djnz vt_run
-        dec e
-        jr nz,vt_run
-        ret
+        ds 11, 0                ; (HV1) the re-index run was here: it read and wrote P#0 in turn (now msx/v9k/v9vanr.asm vtn); no byte moves
 vz_v9:                          ; msx/v9k/v9unz.asm's zx_v9 (its last offset in VV_OFF, not its operand):
         ld de,VV_BUF            ; HL -> the stream (its bank at 8000h), the VRAM's write address set; the ring at SATBUF
         ld a,1

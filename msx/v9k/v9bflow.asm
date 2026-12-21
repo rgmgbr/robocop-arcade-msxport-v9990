@@ -153,7 +153,7 @@ m4e1:   ld a,(ED_PH)
         ret
 
 ; (HV1, 2026-12-20) A STAGE CLEAR colour (msx/v9k/v9text.asm sc_hud's first picture, every round) in a line's blank, as map 1's
-; bands (msx/v9k/v9r.asm bandw; docs/HW_V9990.md rule 5): the picture is built while the V9990 draws the one before it, and
+; bands (msx/v9k/v9r.asm bandw; docs/HW_V9990.md rule 7): the picture is built while the V9990 draws the one before it, and
 ; a palette byte written then shows as a dot on the real chip (TM2A). The routine runs in RAM (the R800 reads the cartridge
 ; slowly: a line's blank would be over), in CELLBUF: free there, the map's HUD has uploaded its cells. The interrupts are off
 ; 20 us at most at a time (the HUD's line interrupt waits no longer), so a line's end is looked for in short tries.

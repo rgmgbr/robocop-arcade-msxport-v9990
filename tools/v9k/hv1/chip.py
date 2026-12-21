@@ -7,11 +7,13 @@
                                        at every picture's first line (exit 1 at any difference). REF: openMSX's own picture (::ch_rule 0)
     chip.py --load FOLDER              a frame's work on every round: commands, dots, bytes of P#0, pictures shown
     chip.py --sites FOLDER ROM...      every place that sends a command, writes a register, the palette or reads, by round
-The rules checked (docs/HW_V9990.md has their sources):
-    1 the write mask opens the destination's layer alone        5 no palette byte while a line of the picture is drawn
-    2 a command is written only after CE was read as 0          6 the mode and layer registers only with the display off
-    3 P#4 and P#3 with the interrupts off                       7 no port of the system or the kanji ROM in play
-    4 a fill's colour repeats its pixel (outside the names)     8 the VRAM read only where map 1's code or the list below does
+The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there):
+    1 the write mask opens the destination's layer alone     7 no palette byte while a line of the picture is drawn
+    2 a command is written only after CE was read as 0       8 no scroll, layer or display register while the picture is drawn, but at ALLOW's places
+    3 P#4 and P#3 never with both the CPU's and the          9 a fill's colour repeats its pixel (outside the names)
+      V9990's interrupts on                                 10 the VRAM read only at READS' places, no command running, never in turn with writes
+    4 the mode's registers change only with the display off;
+      no port of the system or the kanji ROM in play
 """
 import collections
 import re
@@ -105,10 +107,20 @@ def pick(names, course):
     return names[0][1]
 
 
-# the VRAM read in play, each judged in docs/HW_V9990.md: label -> why
-READS = {}
-# registers written with the display on: the picture's own (P#4/P#3)
-LIVE = set(range(0, 6)) | {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25}
+# the places that may read the VRAM (rule 10): the routine's label -> why. A copy in page 0's RAM has no label of its own: by its map
+READS = {
+    "vb_tr": "power-on: is there a V9990", "m2ct1": "map 2's windows: the names they are composed from",
+    "vv_rdn": "map 2's arena, made before the van's fight", "vs1s": "as vv_rdn", "vs1r": "as vv_rdn", "vd_row": "the van's door", "vd_cell": "as vd_row",
+    "vdk1": "as vd_row",
+}
+READS_P0 = {"2": "the van's arena (msx/v9k/v9vanr.asm vtn)", "4": "the windows (msx/v9k/v9shut4.asm s4_rd)", "3": "as round 4's"}
+# (rule 8) registers written while the picture is drawn: (register, the round or None, the routine's label or None) -> why that is right
+ALLOW = {
+    (13, "255.3", None): "the shooting range's lower half: on lines that look the same in both banks; shown right by a real machine (test ROM 56)",
+    (8, None, "vo_r8"): "a window's or GAME OVER's display on or off: all black there; map 1's own", (8, None, "flr8"): "a text's: all black there",
+    (8, None, "FF_OWN"): "the front's own", (8, None, "vlo"): "map 1's windows",
+}
+FREE = {9, 10, 11, 12, 14}                  # the interrupts' own registers and the palette's pointer: map 1 writes them amid the picture
 
 
 def judge(folder, names):
@@ -116,12 +128,15 @@ def judge(folder, names):
     nm = pick(names, folder.name)
     bad = collections.defaultdict(list)
     ncmd = 0
+
+    def at(w, pc, bank):
+        return nm.name(int(pc, 16), int(bank), w.split(".")[0])
     for k, v in s["C"]:
         w, pc, bank, seg, op, h, wm, arg, lop, sx, ce, ei, p = k
         e = v.split("{")[0].split()
         n = int(e[0])
         ncmd += n
-        who = f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])}"
+        who = f"{rnd(w)}: {at(w, pc, bank)}"
         m = int(wm[2:], 16)
         half, other = (m >> 8, m & 255) if h == "h1" else (m & 255, m >> 8)
         o = int(op[2:], 16) >> 4
@@ -129,36 +144,47 @@ def judge(folder, names):
             bad[1].append((n, f"{who} {op} mask {wm[2:]} to layer {'B' if h == 'h1' else 'A'}, lines {e[2]}-{e[3]}, x {e[4]}-{e[5]}"))
         if ce == "ce0":
             bad[2].append((n, f"{who} {op}"))
-        if ei == "ei1":
+        if ei == "ei2":
             bad[3].append((n, f"{who} {op}: a command with the interrupts on"))
         if o == 2 and int(e[2]) < 1920:
             fc = v.split("{")[1][:4]
             if len(set(fc)) != 1:
-                bad[4].append((n, f"{who} FC {fc}"))
+                bad[9].append((n, f"{who} FC {fc}"))
     for k, v in s["G"]:
         r, w, pc, bank, seg, beam, ch, d = k
         i = int(r[1:])
-        if d == "d1" and ch == "ch" and i not in LIVE:
-            bad[6].append((int(v), f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])} {r} beam {beam[1]}"))
-    for k, v in s["P"]:
-        t = k[0]
-        n = int(v)
-        if t == "ei4":
-            pc, bank = k[1], k[2]
-            bad[3].append((n, f"P#4 with the interrupts on: {nm.name(int(pc, 16), int(bank), '0')} {k[4]}"))
+        if d != "d1" or ch != "ch" or i in FREE:
             continue
-        w, pc, bank = k[1], k[2], k[3]
-        who = f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])}"
-        if t == "w1" and k[-1] == "b0":
-            bad[5].append((n, f"{who}"))
-        if t[0] in "wr" and t[1:] in ("2", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0":
-            bad[7].append((n, f"{who} port 6{t[1:]}h"))
-        if t == "r0" and w != "0.0":
-            bad[8].append((n, f"{who} beam {k[-1][1]}"))
+        who = at(w, pc, bank)
+        if i in (6, 7) or i > 25:
+            bad[4].append((int(v), f"{rnd(w)}: {who} {r} beam {beam[1]}"))
+        elif beam != "b2" and not any(i == a and (b is None or b == w) and (c is None or c in who) for a, b, c in ALLOW):
+            bad[8].append((int(v), f"{rnd(w)}: {who} {r} beam {beam[1]}"))
+    for k, v in s["P"]:
+        t, w, pc, bank = k[:4]
+        n = int(v)
+        who = f"{rnd(w)}: {at(w, pc, bank)}"
+        if t == "ei4":
+            if k[-1] == "i2":
+                bad[3].append((n, f"{who}: P#4 with the interrupts on, {k[5]}"))
+        elif t == "w1" and k[-1] == "b0":
+            bad[7].append((n, who))
+        elif t[0] in "wr" and t[1:] in ("2", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0" and not (t == "wF" and k[5] == "v0"):
+            bad[4].append((n, f"{who} port 6{t[1:]}h"))
+        elif t == "r0":
+            m = w.split(".")[0]
+            lab = at(w, pc, bank)
+            ok = READS_P0.get(m) if lab.startswith("p0 ") else READS.get(lab.split("+")[0])
+            if not ok:
+                bad[10].append((n, f"{who}: a new place reads the VRAM"))
+            if k[7] == "c1":
+                bad[10].append((n, f"{who}: read while a command runs"))
+            if k[6] == "a0":
+                bad[10].append((n, f"{who}: reads and writes in turn on P#0"))
     return head, ncmd, bad
 
 
-def check(folder, names, rules=(1, 2, 3, 4, 5, 6, 7, 8)):
+def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10)):
     rc = 0
     for c in courses(folder):
         head, ncmd, bad = judge(c, names)
@@ -197,72 +223,79 @@ def same(ref, folder):
     return rc
 
 
-def load(folder):
-    """the work of each picture shown in play, on every round: openMSX's own times (its P1 tables: ticks of 42.95 MHz a dot, LMMV and LMMM with
-    the sprites on, in the picture; in the blank), the commands' and P#0's; how many frames each picture stays; how far layer A moves a picture"""
-    TV, TM, BV, BM = 56, 115, 9, 18
-    pics = collections.defaultdict(list)
+TV, TM, BV, BM = 56, 115, 9, 18              # openMSX's P1 tables: ticks of 42.95 MHz a dot, LMMV and LMMM, in the picture (the sprites on) and in the blank
+
+
+def spread(v):
+    s = sorted(v)
+    return sum(s) / len(s), s[int(len(s) * 0.99)], s[-1]
+
+
+def frames(folder):
+    """(round, time, flow, shown, [chip.frames' counts], layer A's scroll or None, course) of each frame"""
     for c in courses(folder):
-        acc, last, lsh, lx, n = None, None, None, None, 0
         for ln in open(c / "chip.frames"):
             f = ln.split()
-            t = float(f[0])
-            m, r, flow, sh = map(int, f[1:5])
-            v = list(map(int, f[5:18]))
-            x = int(f[18]) if len(f) > 18 else None
-            if last is None or last != (m, r, flow) or flow or m not in (1, 2, 3, 4):
-                acc, lsh, n = None, sh, 0
-                last, lx = (m, r, flow), x
-                continue
-            n += 1
-            acc = v if acc is None else [p + q for p, q in zip(acc, v)]
-            if sh != lsh:
-                nc, md, mb, vd, vb, w0d, w0b = acc[:7]
-                ms = (md * TM + vd * TV + mb * BM + vb * BV) / 42954.54
-                d = None if x is None or lx is None else abs((x - lx + 256) % 512 - 256)
-                if n <= 30:                     # (longer: a window, a text)
-                    pics[f"{m}.{r}"].append((n, nc, md + mb + vd + vb, w0d + w0b, ms, d, t, c.name))
-                acc, lsh, lx, n = None, sh, x, 0
-    print("a picture in play:  pictures  a second | frames each: 2 or less, 3, 4, 5 or more | commands: mean 99% most | dots: mean 99% most | engine ms: mean 99% most | P#0 bytes: mean 99% most")
-    for k in sorted(pics, key=lambda k: int(k.split(".")[1])):
-        v = pics[k]
+            yield f"{f[1]}.{f[2]}", float(f[0]), int(f[3]), int(f[4]), list(map(int, f[5:18])), int(f[18]) if len(f) > 18 else None, c.name
+
+
+def engine(v):
+    return (v[1] * TM + v[3] * TV + v[2] * BM + v[4] * BV) / 42954.54
+
+
+def load(folder):
+    """what each frame, and each picture shown in play, asks of the chip on every round (openMSX's times), how many frames a picture stays, how far
+    layer A moves a picture. The windows and texts (a fill in the frame, or no picture for half a second) stand apart"""
+    fr, pics = collections.defaultdict(list), collections.defaultdict(list)
+    acc, last, lsh, lx, n = None, None, None, None, 0
+    win = 0.0
+    for w, t, flow, sh, v, x, c in frames(folder):
+        if last != (w, flow, c):
+            acc, lsh, n, last, lx = None, sh, 0, (w, flow, c), x
+            win = t + 4.0                       # (the round's set-up and its opening)
+            continue
+        if v[3] or v[4]:
+            win = max(win, t + 0.5)
+        if flow or w not in ROUND or w == "0.0":
+            continue
+        if t < win:
+            acc, lsh, n, lx = None, sh, 0, x
+            continue
+        fr[w].append((v[0], engine(v), v[5], v[6], v[9], t, c))
+        if w == "255.3":
+            continue
+        n += 1
+        acc = v if acc is None else [p + q for p, q in zip(acc, v)]
+        if sh != lsh:
+            d = None if x is None or lx is None else abs((x - lx + 256) % 512 - 256)
+            if n <= 30:
+                pics[w].append((n, acc[0], acc[1] + acc[2], acc[5] + acc[6], engine(acc), d, t, c))
+            acc, lsh, lx, n = None, sh, x, 0
+    order = [k for k in ROUND if k in fr]
+    print("a frame in play: frames | commands: mean, 99% under, most | the engine, ms | P#0 bytes in the picture | P#0 bytes in the blank | palette bytes in line blanks")
+    for k in order:
+        v = fr[k]
+        print(f"{ROUND[k]:16s} {len(v):7d} | " + " | ".join(("%.2f %.2f %.2f" if i == 1 else "%.1f %d %d") % spread([y[i] for y in v]) for i in range(5)))
+    print("a picture in play: pictures, a second | frames each: 2 or less, 3, 4, 5 or more | commands: mean, 99% under, most | the engine, ms | P#0 bytes")
+    for k in order:
+        v = pics.get(k, [])
         if len(v) < 60:
             continue
-
-        def q(i):
-            s = sorted(y[i] for y in v)
-            return sum(s) / len(s), s[int(len(s) * 0.99)], s[-1]
-        fr = sum(y[0] for y in v)
+        f = sum(y[0] for y in v)
         n = [sum(1 for y in v if y[0] <= 2), sum(1 for y in v if y[0] == 3), sum(1 for y in v if y[0] == 4), sum(1 for y in v if y[0] >= 5)]
-        a, b, e, p = q(1), q(2), q(4), q(3)
-        print(f"{rnd(k):16s} {len(v):8d} {len(v) / fr * 59.92:8.1f}   | " + " ".join(f"{100 * z / len(v):5.1f}%" for z in n) +
-              f" | {a[0]:5.1f} {a[1]:4d} {a[2]:4d} | {b[0]:6.0f} {b[1]:6d} {b[2]:6d} | {e[0]:5.2f} {e[1]:5.2f} {e[2]:5.2f} | {p[0]:5.0f} {p[1]:5d} {p[2]:5d}")
+        print(f"{ROUND[k]:16s} {len(v):7d} {len(v) / f * 59.92:5.1f} | " + " ".join(f"{100 * z / len(v):.1f}%" for z in n) +
+              " | %.1f %d %d" % spread([y[1] for y in v]) + " | %.2f %.2f %.2f" % spread([y[4] for y in v]) + " | %.0f %d %d" % spread([y[3] for y in v]))
     print("the scroll in play (pictures in which layer A moves): how far a picture jumps, in dots")
-    for k in sorted(pics, key=lambda k: int(k.split(".")[1])):
-        v = [y for y in pics[k] if y[5] and y[5] < 64]
+    for k in order:
+        v = [y for y in pics.get(k, []) if y[5] and y[5] < 64]
         if len(v) < 30:
             continue
         h = collections.Counter(y[5] for y in v)
-        fr = sum(y[0] for y in v)
-        w = worst(v)
-        print(f"{rnd(k):16s} {len(v):6d} pictures, {len(v) / fr * 59.92:5.1f} a second; frames each " +
+        f = sum(y[0] for y in v)
+        print(f"{ROUND[k]:16s} {len(v):6d} pictures, {len(v) / f * 59.92:5.1f} a second; frames each " +
               " ".join(f"{n}:{100 * sum(1 for y in v if y[0] == n) / len(v):.0f}%" for n in range(1, 8)) +
-              "; dots " + " ".join(f"{d}:{100 * c / len(v):.0f}%" for d, c in sorted(h.items()) if c * 50 > len(v)) + f"; the slowest two seconds {w[0]:.1f} a second at {w[1]:.0f} s ({w[2]})")
+              "; dots " + " ".join(f"{d}:{100 * c / len(v):.0f}%" for d, c in sorted(h.items()) if c * 50 > len(v)))
     return 0
-
-
-def worst(v, span=2.0):
-    """the fewest pictures in any `span` seconds of an unbroken scroll: (pictures a second, when, the course)"""
-    best = (99.0, 0.0, "")
-    i = 0
-    for j in range(len(v)):
-        while v[j][7] != v[i][7] or v[j][6] - v[i][6] > span:
-            i += 1
-        if v[j][7] == v[i][7] and v[j][6] - v[i][6] > span * 0.9 and sum(y[0] for y in v[i + 1:j + 1]) / 59.92 > 0.9 * (v[j][6] - v[i][6]):
-            r = (j - i) / (v[j][6] - v[i][6])
-            if r < best[0]:
-                best = (r, v[i][6], v[j][7])
-    return best
 
 
 def table(folder, names):
@@ -278,9 +311,11 @@ def table(folder, names):
             r, w, pc, bank, seg, beam, ch, d = k
             agg[("G", rnd(w), nm.name(int(pc, 16), int(bank), w.split(".")[0]), f"{r} {beam} {ch} {d}")] += int(v)
         for k, v in s["P"]:
-            if k[0] == "ei4":
+            if k[0] == "ei4" and "." not in k[1]:
+                # (the hook's first form, as in hv1_runs/ref58: "ei4 PC BANK SEGMENT R#n", no round and no interrupts' state)
                 agg[("P", "", nm.name(int(k[1], 16), int(k[2]), "0"), f"ei4 {k[4]}")] += int(v)
             else:
+                # every other row, ei4's of chip.tcl today too: "TYPE ROUND PC BANK SEGMENT ..."
                 agg[("P", rnd(k[1]), nm.name(int(k[2], 16), int(k[3]), k[1].split(".")[0]), f"{k[0]} {' '.join(k[5:])}")] += int(v)
         for k, n in sorted(agg.items()):
             print(f"{k[0]} {k[1]:16s} {k[2]:26s} {k[3]:60s} {n}")
