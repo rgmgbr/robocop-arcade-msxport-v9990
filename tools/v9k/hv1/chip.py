@@ -10,8 +10,8 @@
 The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there):
     1 the write mask opens the destination's layer alone     7 no palette byte while a line of the picture is drawn
     2 a command is written only after CE was read as 0       8 no scroll, layer or display register while the picture is drawn, but at ALLOW's places
-    3 P#4 and P#3 never with both the CPU's and the          9 a fill's colour repeats its pixel (outside the names)
-      V9990's interrupts on                                 10 the VRAM read only at READS' places, no command running, never in turn with writes
+    3 P#4 and P#3 never where an interrupt's routine that    9 a fill's colour repeats its pixel (outside the names)
+      selects registers can come (chip.tcl ch_ei)           10 the VRAM read only at READS' places, no command running, never in turn with writes
     4 the mode's registers change only with the display off;
       no port of the system or the kanji ROM in play
 """

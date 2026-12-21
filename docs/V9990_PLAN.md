@@ -11878,7 +11878,12 @@ order: every map drives the chip as map 1 does, the only one that real machines 
 
 - **V [HV1] the arena and the door:** 21 pictures of the arena paired by number, layer B's half (patterns and names) byte for byte the same and the picture without sprites dot for dot; 15 of the door paired by its step, the names byte for byte, the shown
   layer B dot for dot. A control with one byte of a row left out is refused (17 of 17 pairs).
-- **V [HV1] the rules at the ports** (chip.py --check): every one kept in the ten courses above. Test ROM 58 breaks rule 1 in every one of them (17 commands with no key, 17,168 of 18,674 in round 1), rule 7 at each STAGE CLEAR played, rule 10 in round 2.
+- **V [HV1] the rules at the ports** (chip.py --check): every one kept in the ten courses above, but for what the next line says of rule 3. Test ROM 58 breaks rule 1 in every one of them (17 commands with no key, 17,168 of 18,674 in round 1),
+  rule 7 at each STAGE CLEAR played, rule 10 in round 2.
+- **V [HV1] a fault of rule 3 that this step let through,** found by step HW59 while it merged this one and confirmed here by the source and by this step's own logs: on the way into rounds 2 and 5 the set-up selects registers 11 and
+  12 times with the CPU's interrupts on. The check took that for safe, the V9990's own interrupts being off (R#9 0); but P#6's VI is set all the same (TM2F saw it in openMSX), and the play's frame routine (msx/v9k/v9r.asm vq_v), which
+  the V9958's interrupt brings too, then selects R#10: between a selection and its data it would send the data to R#12 on, for the whole round. A few microseconds in a passage, so rare, and by chance on a real machine; no run here
+  met it. HW59 mends it on the merged tree.
 - **V [HV1] why map 1 was right all the same:** its commands left the masks open too, but nothing that layer B shows there lies on their lines: test ROM 58's round 1 under the rule, 469 of 469 pictures the same dots.
 - **V [HV1] tests:** v9rules.py finds 23 faults in test ROM 58, none here; nine tests, seven of them with a fault put in on purpose. The suite: 531 tests in 51 files, one file failed, tests/test_jy5.py: rounds 1 and 2's byte record
   (tests/data/jy5_r12code.json) does not know this step's bytes. The four lints are clean.
@@ -11893,4 +11898,4 @@ names this step's places. Tried with this step's builds: every place told, and t
 
 **Decided:** the van's copies stay in: the door's is right and the whole games found nothing against them.
 
-**Open:** no real machine has run this code. The rest is under "Open" in docs/HW_V9990.md.
+**Open:** no real machine has run this code; the set-ups of rounds 2 and 5 (rule 3, above) until HW59's mending is merged. The rest is under "Open" in docs/HW_V9990.md.
