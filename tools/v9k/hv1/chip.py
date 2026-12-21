@@ -223,72 +223,79 @@ def same(ref, folder):
     return rc
 
 
-def load(folder):
-    """the work of each picture shown in play, on every round: openMSX's own times (its P1 tables: ticks of 42.95 MHz a dot, LMMV and LMMM with
-    the sprites on, in the picture; in the blank), the commands' and P#0's; how many frames each picture stays; how far layer A moves a picture"""
-    TV, TM, BV, BM = 56, 115, 9, 18
-    pics = collections.defaultdict(list)
+TV, TM, BV, BM = 56, 115, 9, 18              # openMSX's P1 tables: ticks of 42.95 MHz a dot, LMMV and LMMM, in the picture (the sprites on) and in the blank
+
+
+def spread(v):
+    s = sorted(v)
+    return sum(s) / len(s), s[int(len(s) * 0.99)], s[-1]
+
+
+def frames(folder):
+    """(round, time, flow, shown, [chip.frames' counts], layer A's scroll or None, course) of each frame"""
     for c in courses(folder):
-        acc, last, lsh, lx, n = None, None, None, None, 0
         for ln in open(c / "chip.frames"):
             f = ln.split()
-            t = float(f[0])
-            m, r, flow, sh = map(int, f[1:5])
-            v = list(map(int, f[5:18]))
-            x = int(f[18]) if len(f) > 18 else None
-            if last is None or last != (m, r, flow) or flow or m not in (1, 2, 3, 4):
-                acc, lsh, n = None, sh, 0
-                last, lx = (m, r, flow), x
-                continue
-            n += 1
-            acc = v if acc is None else [p + q for p, q in zip(acc, v)]
-            if sh != lsh:
-                nc, md, mb, vd, vb, w0d, w0b = acc[:7]
-                ms = (md * TM + vd * TV + mb * BM + vb * BV) / 42954.54
-                d = None if x is None or lx is None else abs((x - lx + 256) % 512 - 256)
-                if n <= 30:                     # (longer: a window, a text)
-                    pics[f"{m}.{r}"].append((n, nc, md + mb + vd + vb, w0d + w0b, ms, d, t, c.name))
-                acc, lsh, lx, n = None, sh, x, 0
-    print("a picture in play:  pictures  a second | frames each: 2 or less, 3, 4, 5 or more | commands: mean 99% most | dots: mean 99% most | engine ms: mean 99% most | P#0 bytes: mean 99% most")
-    for k in sorted(pics, key=lambda k: int(k.split(".")[1])):
-        v = pics[k]
+            yield f"{f[1]}.{f[2]}", float(f[0]), int(f[3]), int(f[4]), list(map(int, f[5:18])), int(f[18]) if len(f) > 18 else None, c.name
+
+
+def engine(v):
+    return (v[1] * TM + v[3] * TV + v[2] * BM + v[4] * BV) / 42954.54
+
+
+def load(folder):
+    """what each frame, and each picture shown in play, asks of the chip on every round (openMSX's times), how many frames a picture stays, how far
+    layer A moves a picture. The windows and texts (a fill in the frame, or no picture for half a second) stand apart"""
+    fr, pics = collections.defaultdict(list), collections.defaultdict(list)
+    acc, last, lsh, lx, n = None, None, None, None, 0
+    win = 0.0
+    for w, t, flow, sh, v, x, c in frames(folder):
+        if last != (w, flow, c):
+            acc, lsh, n, last, lx = None, sh, 0, (w, flow, c), x
+            win = t + 4.0                       # (the round's set-up and its opening)
+            continue
+        if v[3] or v[4]:
+            win = max(win, t + 0.5)
+        if flow or w not in ROUND or w == "0.0":
+            continue
+        if t < win:
+            acc, lsh, n, lx = None, sh, 0, x
+            continue
+        fr[w].append((v[0], engine(v), v[5], v[6], v[9], t, c))
+        if w == "255.3":
+            continue
+        n += 1
+        acc = v if acc is None else [p + q for p, q in zip(acc, v)]
+        if sh != lsh:
+            d = None if x is None or lx is None else abs((x - lx + 256) % 512 - 256)
+            if n <= 30:
+                pics[w].append((n, acc[0], acc[1] + acc[2], acc[5] + acc[6], engine(acc), d, t, c))
+            acc, lsh, lx, n = None, sh, x, 0
+    order = [k for k in ROUND if k in fr]
+    print("a frame in play: frames | commands: mean, 99% under, most | the engine, ms | P#0 bytes in the picture | P#0 bytes in the blank | palette bytes in line blanks")
+    for k in order:
+        v = fr[k]
+        print(f"{ROUND[k]:16s} {len(v):7d} | " + " | ".join(("%.2f %.2f %.2f" if i == 1 else "%.1f %d %d") % spread([y[i] for y in v]) for i in range(5)))
+    print("a picture in play: pictures, a second | frames each: 2 or less, 3, 4, 5 or more | commands: mean, 99% under, most | the engine, ms | P#0 bytes")
+    for k in order:
+        v = pics.get(k, [])
         if len(v) < 60:
             continue
-
-        def q(i):
-            s = sorted(y[i] for y in v)
-            return sum(s) / len(s), s[int(len(s) * 0.99)], s[-1]
-        fr = sum(y[0] for y in v)
+        f = sum(y[0] for y in v)
         n = [sum(1 for y in v if y[0] <= 2), sum(1 for y in v if y[0] == 3), sum(1 for y in v if y[0] == 4), sum(1 for y in v if y[0] >= 5)]
-        a, b, e, p = q(1), q(2), q(4), q(3)
-        print(f"{rnd(k):16s} {len(v):8d} {len(v) / fr * 59.92:8.1f}   | " + " ".join(f"{100 * z / len(v):5.1f}%" for z in n) +
-              f" | {a[0]:5.1f} {a[1]:4d} {a[2]:4d} | {b[0]:6.0f} {b[1]:6d} {b[2]:6d} | {e[0]:5.2f} {e[1]:5.2f} {e[2]:5.2f} | {p[0]:5.0f} {p[1]:5d} {p[2]:5d}")
+        print(f"{ROUND[k]:16s} {len(v):7d} {len(v) / f * 59.92:5.1f} | " + " ".join(f"{100 * z / len(v):.1f}%" for z in n) +
+              " | %.1f %d %d" % spread([y[1] for y in v]) + " | %.2f %.2f %.2f" % spread([y[4] for y in v]) + " | %.0f %d %d" % spread([y[3] for y in v]))
     print("the scroll in play (pictures in which layer A moves): how far a picture jumps, in dots")
-    for k in sorted(pics, key=lambda k: int(k.split(".")[1])):
-        v = [y for y in pics[k] if y[5] and y[5] < 64]
+    for k in order:
+        v = [y for y in pics.get(k, []) if y[5] and y[5] < 64]
         if len(v) < 30:
             continue
         h = collections.Counter(y[5] for y in v)
-        fr = sum(y[0] for y in v)
-        w = worst(v)
-        print(f"{rnd(k):16s} {len(v):6d} pictures, {len(v) / fr * 59.92:5.1f} a second; frames each " +
+        f = sum(y[0] for y in v)
+        print(f"{ROUND[k]:16s} {len(v):6d} pictures, {len(v) / f * 59.92:5.1f} a second; frames each " +
               " ".join(f"{n}:{100 * sum(1 for y in v if y[0] == n) / len(v):.0f}%" for n in range(1, 8)) +
-              "; dots " + " ".join(f"{d}:{100 * c / len(v):.0f}%" for d, c in sorted(h.items()) if c * 50 > len(v)) + f"; the slowest two seconds {w[0]:.1f} a second at {w[1]:.0f} s ({w[2]})")
+              "; dots " + " ".join(f"{d}:{100 * c / len(v):.0f}%" for d, c in sorted(h.items()) if c * 50 > len(v)))
     return 0
-
-
-def worst(v, span=2.0):
-    """the fewest pictures in any `span` seconds of an unbroken scroll: (pictures a second, when, the course)"""
-    best = (99.0, 0.0, "")
-    i = 0
-    for j in range(len(v)):
-        while v[j][7] != v[i][7] or v[j][6] - v[i][6] > span:
-            i += 1
-        if v[j][7] == v[i][7] and v[j][6] - v[i][6] > span * 0.9 and sum(y[0] for y in v[i + 1:j + 1]) / 59.92 > 0.9 * (v[j][6] - v[i][6]):
-            r = (j - i) / (v[j][6] - v[i][6])
-            if r < best[0]:
-                best = (r, v[i][6], v[j][7])
-    return best
 
 
 def table(folder, names):
