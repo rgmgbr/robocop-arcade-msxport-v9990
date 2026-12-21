@@ -311,9 +311,11 @@ def table(folder, names):
             r, w, pc, bank, seg, beam, ch, d = k
             agg[("G", rnd(w), nm.name(int(pc, 16), int(bank), w.split(".")[0]), f"{r} {beam} {ch} {d}")] += int(v)
         for k, v in s["P"]:
-            if k[0] == "ei4":
+            if k[0] == "ei4" and "." not in k[1]:
+                # (the hook's first form, as in hv1_runs/ref58: "ei4 PC BANK SEGMENT R#n", no round and no interrupts' state)
                 agg[("P", "", nm.name(int(k[1], 16), int(k[2]), "0"), f"ei4 {k[4]}")] += int(v)
             else:
+                # every other row, ei4's of chip.tcl today too: "TYPE ROUND PC BANK SEGMENT ..."
                 agg[("P", rnd(k[1]), nm.name(int(k[2], 16), int(k[3]), k[1].split(".")[0]), f"{k[0]} {' '.join(k[5:])}")] += int(v)
         for k, n in sorted(agg.items()):
             print(f"{k[0]} {k[1]:16s} {k[2]:26s} {k[3]:60s} {n}")
