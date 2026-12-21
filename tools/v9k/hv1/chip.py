@@ -13,8 +13,8 @@ The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there
     2 a command is written only after CE was read as 0       8 no scroll, layer or display register while the picture is drawn, but at ALLOW's places
     3 P#4 and P#3 never where an interrupt's routine that    9 a fill's colour repeats its pixel (outside the names)
       selects registers can come (chip.tcl ch_ei)           10 the VRAM read only at READS' places, no command running, never in turn with writes
-    4 the mode's registers change only with the display off;
-      no port of the system or the kanji ROM in play
+    4 the mode's registers change only with the display off;  14 no byte into the turbo R's own V9958 after the boot, but the test
+      no port of the system or the kanji ROM in play            ROMs' sound monitor's
 """
 import collections
 import re
@@ -187,6 +187,8 @@ def judge(folder, names):
                 bad[10].append((n, f"{who}: read while a command runs"))
             if k[6] == "a0":
                 bad[10].append((n, f"{who}: reads and writes in turn on P#0"))
+        elif t == "v58" and not at(w, pc, bank).startswith("mn_"):       # (msx/opl4/pwmon.asm's names)
+            bad[14].append((n, f"{who} writes into the V9958 (its message, or the monitor's screen, is spoiled)"))
     return head, ncmd, bad
 
 
@@ -201,7 +203,7 @@ def lacking(folder, only=None):
         [f"{n}: cut short (its run has no bn.done, no c54.done)" for n, c in cs.items() if not any((c / x).exists() for x in ("bn.done", "c54.done"))]
 
 
-def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10), only=None):
+def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10, 14), only=None):
     no = lacking(folder, only)
     print("".join(f"{x}\n" for x in no), end="")
     rc = int(bool(no))

@@ -11912,7 +11912,7 @@ On a real turbo R with a V9990, test ROM 56 showed map 2 and the shooting bonus 
 order: every map drives the chip as map 1 does, the only one that real machines have proven. The report, outside the repository: build/archive/hv1/.
 
 **What it is now:**
-- **The standard:** docs/HW_V9990.md, 13 rules, each with its source (map 1 on real machines, Yamaha's manual, a reference that works on real machines; never openMSX), its place in map 1 and its check. A new map keeps them.
+- **The standard:** docs/HW_V9990.md, 13 rules (14 since HW59), each with its source (map 1 on real machines, Yamaha's manual, a reference that works on real machines; never openMSX), its place in map 1 and its check. A new map keeps them.
 - **A command's write mask opens its destination's layer alone,** 23 places that had FFFFh (docs/HW_V9990.md has the table: where, since when, what the player saw). With both halves open Yamaha's chip also writes the
   other layer's bytes at the same lines (the manual's page 53); openMSX never does.
 - **STAGE CLEAR's three colours,** nine palette bytes written while the picture was drawn, go one entry a line into the lines' blanks (msx/v9k/v9bflow.asm sc_pal), as the HUD's bands.
@@ -12013,7 +12013,20 @@ volume departs from map 1's on any path. What it found, and what became of it:
 | Round 2, the same | another course from tick 394 on, the clear at 4,175 ticks (4,161): what a microsecond in the interrupt does there (FX58); its records are renewed |
 | Round 4, the same (r4same.py) | the record's 2,722 + 2,518 ticks; up to 7 pictures more are shown by its end, so the other buffer holds the recorded ones: their pixels are the record's, but for four that are the neighbours of the old ones; its record is renewed |
 | Round 5's end (e8last.py) | 1,437 of 1,437 ticks the arcade's in every pixel, 1,262 frames of the crane, the cab's death and the end without a fault, three deaths in a row right |
+| The two video chips out of step, as a real machine's drift (tools/v9k/fx58/drift.tcl, 221 and 70 lines), a sampled sound every 0.21 s, on rounds 1, 2, 4 and 5 | 1,019 sounds, 960 frames, no wrong pixel; one colour band held over 0.1 ms in the play (0.3 ms, round 4's queue refill: FX58's), and one as round 1's window opens (0.6 ms, test ROM 58's too), neither seen in a pixel |
+| FS-A1ST without an OPL4, power-on RAM at random: the F5 ROM through the five rounds; no key for 160 s; round 5 with nobody at the keys for five minutes | rounds 1 to 5, 101,700 points, the name entry, the front, as test ROM 58's; the attract goes round; TIME red under 0:30, the life lost at 0:00, the new one with 4:00 |
 | The suite, the lints, the closed rounds' bytes (treecheck2 on ffcdb878, whose tree is 68648196's) | 558 tests in 54 files, 0 failed (5 skipped: their runs are not on this machine); every changed byte of rounds 1 and 2 meant and listed (tests/data/jy5_r12code.json) |
+
+**The turbo R's own screen from round 4 on** (found on 2026-12-21 with the final build in hand, when the sound monitor's screen was read as the testers' photos would show it):
+- **V [HW59]:** round 4's set-up wrote 1,832 bytes into the V9958: the MSX2 edition's loaders of the lifts', the presses' and the magnets' pictures (msx/pvload_far.asm lv_load, msx/far16.asm x_pm_load, msx/magvdp.asm x_mv_load). They
+  call vram_ati, a V9K exit, so their bytes went on from wherever the V9958's address stood, over the monitor's last rows and TEXT1's patterns 00h to 34h: the space and the digits 0 to 4 turned into other shapes and stayed so to the end of the
+  game (test ROM 58's F5 ROM too, seen in the same run). By the source, the product ROM's message there would have been spoiled as well. The V9990's picture was never touched.
+- **Since when:** since round 4 is in the ROM. jy2 gave round 5's loaders their exits and left these three out. tools/v9k/v9quiet.tcl did tell of a fault in every run of the test builds, because of the monitor's own bytes; so nobody read it.
+- **The mending:** a V9K exit in each, one byte for one; every label keeps its place. Round 4's first tick comes a frame (16.6 ms) sooner.
+- **V [HW59] the check that stays:** rule 14 of docs/HW_V9990.md: tests/test_v9quiet.py asks for the three exits; chip.tcl logs every byte into port 98h after the boot, and chip.py --check refuses any that is not the monitor's.
+- **V [HW59]:** nothing else writes there but the monitor: the whole game by keys in one run (round 2 to the front), rounds 1, 4 and 5 to their clears, rounds 1, 2, 4 and 5 with nobody at the keys, and no key at all.
+- **V [HW59]:** the build as sent (its checksums are below) differs from the one of the table by the mending's five bytes alone. Checked anew on it: rounds 1 and 2 tick by tick (6,426, 4,175 and 1,117 ticks, the record's); round 4
+  (2,722 + 2,518 ticks, the record's; 58 of its 63 pictures test ROM 58's dot for dot, the other five the same scenes a moment apart: r4same.py); the monitor's screen from power-on to the front.
 
 **What is not proven:** no real machine has run this code. The stripes' cause is Yamaha's own rule and gives the player's pictures; why the music was missing in round 4 and in the name entry is not known for sure: the
 PAUSE hold is mended, the volumes and the start-ups are map 1's, and only the player's machine can tell. The notes ask for it.

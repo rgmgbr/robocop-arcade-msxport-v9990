@@ -30,8 +30,9 @@ OLD = ("167b5516be3814f30122c06c630dbdcfebeb00313b8ba2025a97fda5cf6f7852",
 # ---- what is new (the notes: a semicolon list; the testers' page: sentences)
 NEW = [
     "the pictures of round 2, of the bonus round and of round 4 on a real V9990. Test ROM 56 showed the first two full of stripes there "
-    "(the houses, the streets, the shooting range's floor; its back wall was gone); in round 4, by the same cause, the arrested man who "
-    "walks in at the end was half made of grey stripes, and so were at times a hostage's \"Help!\" and the shotgun's flame. The cause: "
+    "(the houses, the streets, the shooting range's floor; its back wall was gone). By our reckoning the same cause also spoiled three "
+    "things in round 4: the arrested man who walks in at the end (grey stripes on him, or a part of him missing), and at times a "
+    "hostage's \"Help!\" and the shotgun's flame; we have no picture of those from a real machine. The cause: "
     "an order to draw in one of the V9990's two layers must also tell it to leave the other one alone. Round 1's play never needed "
     "that, the later rounds did, and openMSX draws them right either way. Now every drawing order of every round, of the texts, of the "
     "closing and opening screens and of the front says so;",
@@ -47,6 +48,8 @@ NEW = [
     "machine could show a few dots, or a block, of wrong colours there;",
     "a rare fault that nobody has told us of: now and then (by our estimate, once in several hundred times) the way into round 2 or into "
     "round 5 could leave the picture of that whole round spoiled, with torn figures or wrong colours. It cannot happen any more;",
+    "the sound monitor on the turbo R's own screen stays readable to the end of the game. In test ROM 58 and before it, from round 4 on, "
+    "loose signs filled that screen and its digits 0 to 4 turned into dots, so a photo of it said little there;",
     "the test number above his lives and on the turbo R's screen is 59;",
     "but for that, rounds 1 to 5 should look and sound as in test ROM 58."]
 

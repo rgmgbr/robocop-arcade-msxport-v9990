@@ -41,6 +41,7 @@ WHY = {                                     # label before the place: what is th
     "mp_bank3": "msx/v9k/v9rset.asm: map 3's banks (nf2), in nine bytes that held nothing",
     "xvt1": "msx/cold_far.asm x_vdp_tb's call of the V9990's part of a restart, by msx/far19.asm nim_fx (hr1: the neutral interrupt routine after it): "
             "once a restart, never in a tick or a picture",
+    "lvl0": "msx/pvload_far.asm lv_load: map 4's lifts' picture, no longer written into the V9958 (HW59): a map without a lift leaves before it",
 }
 
 # (segment, from this label and offset, to this one, what): run by rounds 1 and 2, changed on purpose, shown equal in play

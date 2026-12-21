@@ -2,6 +2,7 @@
 # Part of a ::bn_hook of tools/v9k/bn2/bn2.tcl (sourced at the machine's start, then: ch_on FOLDER ?END?). What it follows, read by tools/v9k/hv1/chip.py:
 # - every write of P#4/P#3 (64h/63h): the registers mirrored; at R#52 (a command's start) the command with its place in the code;
 # - every byte of P#0 (60h) and P#1 (61h), written or read; P#2, P#5, P#6, P#7 and the kanji and system ports (68h-6Fh);
+# - (HW59) every byte into the turbo R's own V9958 (98h), which shows the boot's message or a test ROM's sound monitor;
 # - a frame's work: commands, dots, bytes, in the drawn picture and in the blank; the pictures shown (v9_shown); layer A's scroll.
 # THE CHIP'S RULE (::ch_rule 1): in P1 a command writes the other layer's bytes too, at the same lines, where its write mask leaves them
 # open (docs/HW_V9990.md rule 1; the manual's page 53). openMSX writes the destination's layer alone, so ::ch_v is written there after it.
@@ -169,6 +170,7 @@ proc ch_w1 {} {
     if {$b == 2} { incr ::ch_p1b } elseif {$b == 1} { incr ::ch_p1h } else { incr ::ch_p1d }
     ch_n p "w1 [ch_wh] [ch_at] ei[expr {[reg iff] & 1}] b$b"
 }
+proc ch_98 {} { ch_n p "v58 [ch_wh] [ch_at]" }
 proc ch_o {d} { ch_n p "$d[format %X [expr {$::wp_last_address & 15}]] [ch_wh] [ch_at] v[expr {$d eq {w} ? $::wp_last_value : 0}] b[ch_beam]" }
 # the picture's first line and its end: from the chip's own frame (P#5's VR), asked for at each line's time from the VI's
 proc ch_w6 {} {
@@ -222,6 +224,8 @@ proc ch_on {o {end ""}} {
     debug set_watchpoint read_io 0x65 {} ch_r5
     debug set_watchpoint write_io 0x66 {} ch_w6
     foreach p {0x65 0x67 0x68 0x69 0x6A 0x6B 0x6C 0x6D 0x6E 0x6F} { debug set_watchpoint write_io $p {} {ch_o w} }
+    set w [expr {12 - [machine_info time]}]             ;# (12 s: the boot is over)
+    after time [expr {$w > 0.01 ? $w : 0.01}] {debug set_watchpoint write_io 0x98 {} ch_98}
     debug set_watchpoint write_mem 0x3906 {} {if {$::wp_last_value == (($::ch_s0 + 1) & 255)} { ch_shown }; set ::ch_s0 $::wp_last_value}
     if {$end ne ""} { after time [expr {$end - 0.05 - [machine_info time]}] ch_dump }
     # (a played course ends by itself, before ::bn_end: what comes after the last mark is written there)

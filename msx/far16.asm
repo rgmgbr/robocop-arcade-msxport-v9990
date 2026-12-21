@@ -201,7 +201,11 @@ xet_st:                         ; (a step: msx/press.asm bm_first, FAR12)
 x_pm_load:                      ; (map 4) tools/msxpress.py's presspic.inc at msx/equ.inc's PM_* places
         ld a,(st_map)
         cp 4
+        if V9K                  ; (HW59) none into the V9958 (msx/magvdp.asm x_mv_load's reason)
+        ret
+        else
         ret nz
+        endif
         ld hl,pm_plat
         ld de,PM_PY*128+PM_PX/2
         ld bc,32*256+20         ; (both halves: 32 rows of 20 bytes)

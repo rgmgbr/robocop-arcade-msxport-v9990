@@ -16,7 +16,9 @@ EXITS = [('vdp.asm', r'^wrreg:'), ('vdp.asm', r'^vdp_issue:'), ('vdp.asm', r'^vr
          ('isr.asm', r'ld \(vf_win\),a'), ('tiles.asm', r'^tc_load:'), ('hud.asm', r'^hc_page:'),
          ('pvdp.asm', r'^pvi_kind:'), ('far2.asm', r'^tdr_w:'), ('far15.asm', r'^x_zr_vram:'),
          ('scrinit_far.asm', r'^screen_init:'), ('sprinit_far.asm', r'^si_mark:'),
-         ('sprinit_far.asm', r'^si_shots:'), ('sprinit_far.asm', r'^si_sat:'), ('pvload_far.asm', r'^w2v0:')]
+         ('sprinit_far.asm', r'^si_shots:'), ('sprinit_far.asm', r'^si_sat:'), ('pvload_far.asm', r'^w2v0:'),
+         # (HW59) round 4's lifts, presses and magnets: missed when round 4 came in, they wrote over the monitor's letters
+         ('pvload_far.asm', r'^lvl0:'), ('far16.asm', r'^x_pm_load:'), ('magvdp.asm', r'^x_mv_load:')]
 SPANS = [('vdp.asm', r'^outi64:', r'^\s+ret$'), ('isrfar.asm', r'^i8_late:', r'^i8_s0:'),
          ('props.asm', r'^anu5:', r'^anu6:')]
 DEAD = [('far2.asm', r'^fx_restart_m:', r'^\s+ld a,006h$'), ('far2.asm', r'^fx_restart_m:', r'^\s+ld a,022h$'),

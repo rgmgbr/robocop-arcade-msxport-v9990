@@ -46,11 +46,16 @@ lv_load:
         ld a,FAR21_BANK
         ld hl,cg_load
         jp fx_far
-lvl0:
         else
         ret nz
         endif
+lvl0:
+        if V9K                  ; (HW59) none into the V9958 (msx/magvdp.asm x_mv_load's reason); lvl1 and all after it at
+        ret                     ; their places
+        ds 2,0
+        else
         ld hl,lv_pic
+        endif
         ld de,(LV_PY+LV_R0)*128-(LV_PY+LV_R0)/128*16384
         ld b,LV_ROWS
 lvl1:

@@ -2284,7 +2284,11 @@ mgc3:
 x_mv_load:
         ld a,(st_map)
         cp 4
+        if V9K                  ; (HW59) the V9990 edition draws the magnets from its own patterns: none into the V9958, whose
+        ret                     ; screen (the boot's message; a test ROM's monitor) they spoiled from round 4 on. One byte for one
+        else
         ret nz
+        endif
         ld hl,mgp_mag
         ld de,MV_PY*128+MV_PX/2
         ld bc,16*256+16

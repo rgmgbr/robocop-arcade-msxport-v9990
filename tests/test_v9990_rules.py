@@ -210,14 +210,15 @@ class Courses(unittest.TestCase):
     """tools/v9k/hv1/chip.py --check on small folders written here: it passes a whole run that keeps the rules, and nothing less"""
     HEAD = "rule 1 v 0x30 frames 100 end 290.000 open 0"
     GOOD = ["C 2.2 6010 0 8 op20 h0 wm00FF arg0 lop0C s0 ce1 ei0 p1 : 2 8.661 16 231 0 255 55296 0 {1111 0}",
-            "G R8 255.0 A010 35 8 b0 ch d1 : 1", "G R13 255.0 C1F1 35 8 b0 ch d1 : 1", "P w7 0.0 6010 0 8 v2 b2 : 1"]
+            "G R8 255.0 A010 35 8 b0 ch d1 : 1", "G R13 255.0 C1F1 35 8 b0 ch d1 : 1", "P w7 0.0 6010 0 8 v2 b2 : 1",
+            "P v58 4.4 B69A 35 8 : 12"]
 
     def judged(self, rows, names=("f5",), done=("f5",), only="f5"):
         import chip
         with tempfile.TemporaryDirectory() as d:
             pre = str(Path(d) / "game")
             Path(pre + ".labels").write_text("vo_go:\tequ $6000\nFAR9_BANK:\tequ $0023\nH_BLK:\tequ $c178\n")
-            Path(pre + ".far9.labels").write_text("b9_r8:\tequ $a006\n")
+            Path(pre + ".far9.labels").write_text("b9_r8:\tequ $a006\npm_ovl:\tequ $aa62\nmn_vwr:\tequ $b69a\n")
             for n in names:
                 c = Path(d) / "runs" / n
                 c.mkdir(parents=True)
@@ -241,7 +242,8 @@ class Courses(unittest.TestCase):
 
     def test_each_rule_left_is_told(self):
         for n, row in ((1, self.GOOD[0].replace("wm00FF", "wmFFFF")), (2, self.GOOD[0].replace("ce1", "ce0")), (4, "P w7 2.2 6010 0 8 v2 b2 : 1"),
-                       (8, "G R19 2.2 6010 0 8 b0 ch d1 : 1"), (7, "P w1 2.2 6010 0 8 ei0 b0 : 3"), (9, self.GOOD[0].replace("{1111", "{1110"))):
+                       (8, "G R19 2.2 6010 0 8 b0 ch d1 : 1"), (7, "P w1 2.2 6010 0 8 ei0 b0 : 3"), (9, self.GOOD[0].replace("{1111", "{1110")),
+                       (14, "P v58 4.4 AA70 35 8 : 1208")):
             with self.subTest(n):
                 rc, out = self.judged([*self.GOOD, row])
                 self.assertEqual((rc, f"rule {n}" in out), (1, True), out)
