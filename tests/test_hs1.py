@@ -104,10 +104,15 @@ class Ways(unittest.TestCase):
                 code, lab = self.bank(far)
                 a = lab[name] - 0xA000
                 want = bytes([0x3E, m["SND_BANK"]]) + self.call("map8") + self.call("snd_init") + (self.call("pcm_front") if front else b"")
+                back = bytes([0x3E, m["SPR_BANK"]]) + self.call("map8")
+                if name == "x_game_init":               # (a round's: the one that its first picture follows; the test builds' 3 key has another)
+                    if "gi_d42" in lab:
+                        self.assertGreater(code.find(want, a, lab["gi_d42"] - 0xA000), 0, "the 3 key (D4)")
+                    want += back + b"\xCD" + lab["x_st_prep"].to_bytes(2, "little")
                 i = code.find(want, a, a + (1024 if name == "x_game_init" else 64))
                 self.assertGreater(i, 0, f"{what} ({name}): its sound does not begin with the whole start-up")
                 self.assertLess(0xA000 + i + len(want), 0xB800, name)
-                self.assertIn(bytes([0x3E, m["SPR_BANK"]]) + self.call("map8"), code[i + len(want):i + len(want) + 12], name)
+                self.assertIn(back, code[i + 8:i + len(want) + 12], name)
                 self.assertNotIn(b"\x32" + m["mus_q"].to_bytes(2, "little"), code[a:i], name)          # no request before it
 
     def test_restart_leads_to_the_three(self):
