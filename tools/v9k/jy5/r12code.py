@@ -39,6 +39,8 @@ WHY = {                                     # label before the place: what is th
     "sdl1": "msx/cold_far.asm sd_life's end (jystand, the user's order of 2026-12-18): once a lost life, between its closing and its "
             "opening, the jump to sdl_st, which makes him stand",
     "mp_bank3": "msx/v9k/v9rset.asm: map 3's banks (nf2), in nine bytes that held nothing",
+    "xvt1": "msx/cold_far.asm x_vdp_tb's call of the V9990's part of a restart, by msx/far19.asm nim_fx (hr1: the neutral interrupt routine after it): "
+            "once a restart, never in a tick or a picture",
 }
 
 # (segment, from this label and offset, to this one, what): run by rounds 1 and 2, changed on purpose, shown equal in play

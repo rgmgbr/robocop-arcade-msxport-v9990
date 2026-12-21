@@ -33,7 +33,7 @@ Test ROMs 40 to 44 (FX1: the phrases and the effects up by the music's rise) rea
 | A2 | BUSY (C4h bit 0) is read clear before every register select and before every data access, FM and wave part alike | p. 12; the reference game | fm_bz, okl_bz | hswire --check: a status read in each gap |
 | A3 | After every access a fixed wait of at least 3.07 us (four DJNZ and the call), whatever BUSY said: over the chip's 1.65 us (FM, 56 clocks) and 2.60 us (wave, 88) | p. 11 | fm_dl, okl_dl | hswire --check: the shortest gaps |
 | A4 | A poll has a deadline (FM 26 counts of E6h, 100 us; wave part 103, 403 us). Past it op_fix is set: the fixed waits only, till the next start-up | none in the reference; ours, so that a dead chip never stops the game | fm_bz, okl_bz | hswire's state lines: op_fix 00 |
-| A5 | LD (bit 1) is not waited for in play: a phrase writes its tone number, then its TL and its key on, no other header register | p. 19; the reference game | oki.asm ok_cmd | test_fx58 |
+| A5 | LD (bit 1) is not waited for in play: a phrase writes its tone number, then its TL and its key on, no other header register | p. 19; the reference game | oki.asm ok_cmd | test_fx58 Phrase (each phrase's seven registers) |
 | A6 | One register's select and data are never cut by another context's access of the same part: the FM from the music's tick alone (SND_RUN keeps a second tick out), the wave part's phrases with the interrupts off a register at a time (57 us) | (1), fx58; p. 7 (one address, then its data) | isr.asm snd_isr, oki.asm ok_ws | test_fx58 |
 | A7 | The pace is the same in every passage, because the routine is: the driver runs from the cartridge's bank 3Fh. No copy in RAM, no faster writer | (1) | bank 3Fh at 8000h | hswire --check: the writes' addresses and gaps per passage |
 
@@ -45,7 +45,7 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 | # | Rule | Source | Where | Checked by |
 |---|---|---|---|---|
 | B1 | **Every passage begins with the whole start-up, whatever came before it.** Nothing of the driver's state or of the chip's is trusted from the last passage | (1): map 1's two (START's and the round's own); the manual gives no other way to a known state than writing every register (p. 38: /IC clears them, and a cartridge has no /IC of its own) | x_front, fr_out, x_game_init, b9_go (section 2) | test_hs1 Ways; hswire --check |
-| B2 | The order: the driver's RAM cleared; the OPL4 found (B3) and set (B4); its phrases looked for (D1); its keys off again; then the SCC's slot, the effects' routine and tables, the SCC's and the PSG's volumes 0 | (1) | x_snd_init | test_hs1 Startup: the 1022 register writes, in order (tests/data/hs1_startup.txt) |
+| B2 | The order: the driver's RAM cleared; the OPL4 found (B3) and set (B4); its phrases looked for (D1); its keys off again; then the SCC's slot, the effects' routine and tables, the SCC's and the PSG's volumes 0 | (1) | x_snd_init | test_hs1 Startup: the 857 register writes, in order (tests/data/hs1_startup.txt); hswire --check: every start-up of a run |
 | B3 | Found by three answers, in attempts (90 at the first start-up after a power-on, 3 later, 10 ms and the reset's work by hand between them): C4h is not FFh; 105h = 03h first, then BUSY and LD clear and wave register 02h's bits 7-5 = 001; timer 1 started and its overflow read (C0h) within 235 us, the interrupts off | pp. 12-13, 45; the reference game (C4h, 105h); probe 5B, test ROM 37 | pwdet.asm x_pw_det, pwd_prf | test_hs1 Startup (each wrong answer) |
 | B4 | Every register of both parts, in the order of section 4: 105h and 104h; both banks' TL 3Fh, RR 15, keys off; the wave part's test registers 0, its 24 slots at TL 7Fh direct and keyed off with DAMP; 11-12 ms; wave 20h-F9h = 0, **F8h = 1Bh, F9h = 00h**, 02h = 10h; the FM's 20h-F5h = 0 but C0h-C8h = 30h; its test register, timers, 08h, BDh = 0 | pp. 17, 21-22, 38, 45; the reference's start-up | player.asm oi_set | test_hs1 Startup |
 | B5 | It is called with the sound's bank at 8000h and from below B800h (an MSX Pico+ shows the SCC at B800h-BFFFh then), and the sprites' bank goes back to 8000h after it | (1): test41 | each caller | the callers' own `error` lines; test_hs1 Ways |
@@ -69,7 +69,7 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 | D1 | They are loaded once, at the first start-up that does not read their signature ("OKI", 18) at 2000F8h, and stay. Every start-up sizes the wave RAM without harming it and reads the signature; a load is proven by reading it back, and a load that fails leaves the voices to the SCC | p. 17 (02h bit 0 = 1 for the memory's access, every voice silent meanwhile), p. 19 (03h, 04h, 05h in this order) | okiload.asm x_ok_load | test_hs1 Startup (loaded, not loaded, no RAM) |
 | D2 | 02h = 11h while the memory is read or written, 10h always after | pp. 17-18 | x_ok_load | test_hs1 Startup |
 | D3 | The memory's bytes go at a fixed pace, no status read (the reference's own way) | p. 19 (28 clocks); the reference | okl5 | hswire: the memory's gap |
-| D4 | A header's loop is its last byte, a zero; its end is the length less one, inverted | pp. 29-31 | okl_one | probe 5B: 18 headers read back on the real chip |
+| D4 | A header's loop is its last byte, a quiet one (17 zeros; phrase $4B ends on 13 of 128, as in the arcade's data): what the slot holds until its key off is no sound. Its end is the length less one, inverted | pp. 29-31 | okl_one | test_hs1 Startup (the headers and their data as loaded); probe 5B: 18 headers read back on the real chip |
 | D5 | A phrase's start: TL 7Fh direct, key off, octave, F-number, tone, TL direct, key on. Its end: TL 7Fh direct, then key off, by the count of VBLs. Every phrase is ended | the reference: every sound ends with a key off | oki.asm ok_cmd, ok_tick | test_fx58 |
 
 ### E. The levels
@@ -118,12 +118,12 @@ start-ups, and what is written to the chip between the last sound and the first 
 | Power-on to the front | - | x_front (90 attempts, the phrases loaded: 1.75 s) | tune 5 ($31) 0.14 s later | since the power-on | the standard |
 | START to round 1 | MQ_STOP as the story ends | fr_out, x_game_init (0.5 s apart) | tune 1 ($33) as the shutter is open, 2.7 s after | 3.3 s | **the standard (test ROMs 39, 56)** |
 | A death, a new life | the tune goes on | none | the same tune | none | right |
-| GAME OVER, the continue's count | request 4 ($3C) over the round's tune | none | then the record: bt_restart or fl_rs, x_front | the tune's own end, 4 s of GAME OVER | right |
+| GAME OVER, the continue's count | request 4 ($3C) over the round's tune | none | then the record or the attract: bt_restart or fl_rs, then x_front, tune 10 or 5 | 2.4 s from the tune's own end | right (round 4 played to its GAME OVER on the mended build, the attract, a second game in round 1) |
 | Round 1 to 2 | the clear's stop | x_game_init | $4A at the gun's draw, 1.1 s later tune 6 ($35) | 9.8 s | right (the real machine: test ROM 56). fl_rs runs none of its own since m2ts2: one is enough |
-| **Round 2 to the bonus round** | the clear's stop | **none, from bn2 (test ROM 54) to test ROM 58**; now b9_go | tune 8 ($3A) at GO! | 8.9 s | **a departure from B1, mended by hs1** |
+| **Round 2 to the bonus round** | the clear's stop | **none, from bn2 (test ROM 54) to test ROM 58**; now b9_go, in the black before the text | tune 8 ($3A) at GO!, 4.9 s after it | 8.9 s | **a departure from B1, mended by hs1**: the text comes 67.5 ms (4 frames) later than before |
 | The bonus round to round 4 | MQ_STOP at the rating's end (bn_next) | x_game_init | $4A, 1.1 s later tune 6 ($35) | 6.1 s | right on the wire: write by write round 2's. Silent on the real machine after the PAUSE hold (section 5) |
-| Round 4 to 5 | MQ_STOP (r4_end) | x_game_init | $4A, then round 5's tune | as above | right |
-| The last round to the name entry | MQ_STOP or the continue's tune | fl_rs or bt_restart, then x_front | tune 10 ($3D) with the page, 0.54 s after | 4.1 s | right on the wire; silent on the real machine after the PAUSE hold |
+| Round 4 to 5 | MQ_STOP (r4_end) | x_game_init | $4A, 1.1 s later tune 1 ($33), round 1's own | 9.4 s | right (the mended build) |
+| The last round to the name entry | MQ_STOP or the continue's tune | fl_rs or bt_restart, then x_front | tune 10 ($3D) with the page, 0.54 s after | 4.1 to 4.7 s | right on the wire; silent on the real machine after the PAUSE hold |
 | The name entry to the attract | MQ_STOP | none: the same passage | tune 5 | 0.02 s | right |
 | The attract's round again | MQ_STOP before the demo | none | $46 and tune 5 again | 5.5 and 8.6 s | right (the real machine: the front) |
 | A second game | as the first | as the first | as the first | as the first | right |
@@ -134,7 +134,7 @@ Each recorded alone from its first note (tools/v9k/hs1/hstune.tcl, hslev.py; the
 
 | Request | Tune | Where | First second RMS / peak | First 3 s | Median | Peak |
 |---|---|---|---|---|---|---|
-| 1 | $33 | round 1 | -24.1 / -12.0 | -24.3 / -12.0 | -23.9 | -6.2 |
+| 1 | $33 | rounds 1 and 5 | -24.1 / -12.0 | -24.3 / -12.0 | -23.9 | -6.2 |
 | 2 | $38 | the bosses | -23.4 / -7.8 | -22.5 / -7.4 | -23.4 | -3.7 |
 | 3 | $32 | the story | -25.7 / -14.4 | -26.4 / -14.4 | -26.9 | -7.9 |
 | 4 | $3C | GAME OVER, the continue | -21.9 / -10.2 | -23.4 / -10.2 | short | -10.2 |
@@ -154,7 +154,7 @@ Each recorded alone from its first note (tools/v9k/hs1/hstune.tcl, hslev.py; the
 
 ## 4. What a start-up writes, and what it does not
 
-PART:FIRST-LAST=VALUE; b: bank 0 then bank 1, register by register; w: the wave part. 1022 register writes and the memory's sizing (96 accesses), 95 ms (tests/data/hs1_startup.txt).
+PART:FIRST-LAST=VALUE; b: bank 0 then bank 1, register by register; w: the wave part. 857 writes to 660 registers (tests/data/hs1_startup.txt), and the wave memory's sizing (165 writes of its address, 96 of its bytes), 95 ms.
 
     the detection     1:05=03 0:04=60 0:04=80 0:02=FF 0:04=21 [timer 1's overflow read] 0:04=60 0:04=80
     the modes         1:05=03 1:04=38
@@ -171,7 +171,7 @@ Not written, and why it does no harm:
 - the registers that do not exist (FM 00h, 05h-07h of bank 0, 09h-1Fh, F6h-FFh; wave 07h, FAh-FFh).
 - What no register reaches: the phases and envelopes inside the chip. The FM's keys are off with RR 15 for 11-12 ms and its TL at the lowest, the slots damped to -96 dB (p. 22: 10.9 ms) before their registers go to 0.
 - The timers are stopped, their flags and the IRQ reset (04h = 80h).
-- Every register that the game writes between two start-ups is among the 1022, or is a tone number (the wire of every passage of test ROM 56).
+- Every register that the game writes between two start-ups is among the 660, or is a tone number (08h, 0Ah, 0Bh: the wire of every passage of test ROMs 56 and 58, and of rounds 1 and 4 played).
 
 ## 5. Why round 4 and the name entry had no music (test ROM 56 on the real machine)
 
@@ -186,6 +186,16 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **What is left: the hold itself.** On the wire map 2 (heard) and round 4 (silent) are the same: the same start-up, the same first phrase, the same tune, write by write, at the same pace. The hold is the only
   difference: the OPL4 silent for as long as the player waited, over the 9.8 s that a real machine is known to bear, with the machine's own output muted meanwhile. **How that keeps the OPL4 silent afterwards is open:**
   no register shows it, openMSX does not have it.
+- **The levels beside each other** (section 3, RMS / peak in dBFS): $33 (round 1, heard) starts at -24.1 / -12.0 in its first second and -24.3 / -12.0 in three; $35 (round 2, heard, and round 4, silent) at -25.5 / -11.7 and
+  -27.1 / -11.7: 1.4 and 2.8 dB less, the same peaks; $3D (the name entry) at -25.7 / -13.2 and -22.2 / -7.5: over $33 within three seconds. Test ROMs 37's and 38's music was 16.5 dB lower than any of them.
+- **$4A is no click.** At TL 0 it lasts 1.10 s, 0.72 s of it over -12 dBFS and 0.52 s over -9 (20 ms RMS). $3E, whose sound ended test ROM 37's silence: 0.60 s, 0.22 s over -12. $3F, which ended test ROM 38's: 0.27 s, 0.02 s over
+  -12, a punch. Round 4's first phrase was above both in level and in length.
+- **"Only some effects" fits the whole OPL4 silent, not the music alone.** Nearly all of round 4's effects are the SCC's and the PSG's: 34 s played ask for 259 of them ($08, $0B, $12, $1D, $25, $30, $51, $52, $60) and for 4 of the
+  OPL4's ($4A at the start, $3E at each life lost). The name entry's letters ($2D) are the SCC's. In round 1 the OPL4 has one effect in five ($48, $3F, $45, $40, $3E, $4A).
+- **Inferred, not shown:** a long digital silence cuts the OPL4's output until a loud enough sound. Test ROMs 37 and 38 fit it (their music was too low to end the cut; a phrase at full level did). Round 4 fits only if the cut after a
+  hold, far longer than 10 s, needs more than one loud second: $4A alone did not end it there. What ends it is not known.
+- **What test ROM 59 changes about it:** no hold any more, so no long silence: 6.4 s before round 4, 9.4 s before round 5, 4.7 s before the name entry, 2.4 s after a GAME OVER; none is longer than the 9.8 s between rounds 1 and 2,
+  which the real machine played right.
 - **(d) Something only the real chip shows: open.** Nothing was found that round 4 does and map 2 does not: the pace, the BUSY polls and the gaps are equal.
 - **The mending** takes away the only difference: the firmware's routine never runs in the game any more (C2, hr1), so no passage is longer than the game makes it (G1, G2).
 - **If it comes back:** the test builds show the OPL4 monitor on the turbo R's own screen (msx/opl4/pwmon.asm). A photo of it while the music is missing tells whether the player plays (TUNE, KEY, TL, POS), whether the chip
@@ -193,8 +203,11 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 
 ## 6. The checks
 
-- **tests/test_hs1.py** (make test, on the newest V9990 build): the start-up run from the ROM in a small Z80 against a model of the chip, its writes held against tests/data/hs1_startup.txt, with a good chip, a chip without its
-  phrases, and each wrong answer; each set-up's own start-up; every restart and every request for a tune known by its place in section 2; no port of the chip outside the driver.
-- **tools/v9k/hs1/hspass.tcl + hswire.py --check** (openMSX, two minutes): a game played through every passage, the ports logged, every start-up compared write by write with map 1's, every first tune with its own
-  start-up, the pace. Exit 1 at any departure. For every test ROM before it is sent.
-- **tools/v9k/hs1/hssil.py**: the OPL4's silences, what ends each and how loud. **hstune.tcl + hslev.py**: section 3's table. **hsphr.py**: the phrases'.
+- **tests/test_hs1.py** (make test; on the newest V9990 build, or on the one that HS1_BUILD names). *Startup*: the start-up run from the ROM in a small Z80 against a model of the chip, its writes held against
+  tests/data/hs1_startup.txt, with a good chip, one without its phrases yet, one without memory, and each wrong answer. *Ways*: each set-up and each restart of section 2 runs the whole start-up before any request, and
+  restart leads to the three set-ups only. *Places*: every restart, every start-up and every request for a tune in the source stands in its tables; a new one is refused until it is in section 2 and there. *Ports*: no port
+  of the chip outside the driver. *Verdict*: hswire.py's own faults. It refuses test ROM 56's build at the bonus round, and each of twelve faults put into the ROM.
+- **tools/v9k/hs1/hspass.tcl + hswire.py --check** (openMSX, about a minute): a game played through every passage, the ports logged. Exit 1 when a passage is missing from the run, a first tune has no start-up of its own or no
+  note within half a second, a start-up is not map 1's write by write (or map 1's not the standard), an access comes before the chip's wait or without a status read, or a deadline passed. For every test ROM before it is
+  sent: a cheat build (F5) with `::hp_f5 {52 74 100 125 150}`, `::hp_end 200`; a new round adds its F5 there and one to ROUNDS in hswire.py.
+- **tools/v9k/hs1/hssil.py**: the OPL4's silences, what ends each and how loud. **hstune.tcl + hslev.py**: section 3's table. **hsphr.py**: the phrases'. **startup.py**: a build's start-up in section 4's words.

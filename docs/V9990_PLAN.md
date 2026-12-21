@@ -11873,8 +11873,34 @@ machine; the later maps' code was written with FFFFh again, checked in openMSX o
 - **V [test ROMs 54 and 56, tools/v9k/bn2 with the setting turborpause]:** so a press during the play does nothing there, and the next passage that lets the firmware's routine run stands still until the key is
   pressed again: START to round 1, round 1 to 2, the bonus round to round 4, the last round to the front. A hold of 25 s changes nothing else in openMSX.
 - **I:** the player pressed PAUSE during the play (perhaps for the photos), saw nothing happen, and met the hold later as a pause that came by itself.
-- **The mending:** after power-on's message the firmware's routine never runs again. msx/cold_far.asm nim_on, at every restart after the V9990's part, sets IM 2 on a table of 257 bytes at FE00h (BASIC's hooks, clear of
+- **The mending:** after power-on's message the firmware's routine never runs again. msx/far19.asm nim_on, at every restart after the V9990's part (msx/cold_far.asm x_vdp_tb), sets IM 2 on a table of 257 bytes at FE00h (BASIC's hooks, clear of
   restart's clear) that leads to a routine of six instructions at FDF0h: it reads S#0 and returns. The front's end (msx/far3.asm fr_out) goes to it too. The four IM 1 left lead to a restart with the interrupts off.
   PAUSE does nothing in the game now, as the arcade has no pause.
 - **V [tools/v9k/hr1/pause.tcl, pause.py]:** with the flip-flop set from 9 s on, START, rounds 1, 2, the bonus round, 4, 5, the name entry and the front: no run of the firmware's routine, no hold; the neutral routine ran 63 times,
   all in the five passages. tests/test_hr1.py checks the routine, its table, the two places that set it and that no EI follows an IM 1.
+
+## HS1 (2026-12-20): the sound of every passage as map 1's (the OPL4's standard, the bonus round's start-up, the check that stays)
+
+The standard is docs/HW_OPL4.md: the rules with their sources, every way through the game held against them, the tunes' levels, what a start-up writes, the two silences of test ROM 56. In short:
+
+**V [the source; the ports of whole games in openMSX, tools/v9k/hs1/hspass.tcl, hswire.py; test ROM 56 and the mended build]:**
+- **One departure from map 1's pattern was found and mended:** the way into the bonus round had no start-up of the sound of its own, from bn2 (test ROM 54) to test ROM 58: its restart kept the sound's RAM and went on, to save
+  95 ms. msx/v9k/v9bonus.asm b9_go now runs snd_init and pcm_front in the black, and msx/v9k/v9bflow.asm fb_rs clears the sound's RAM with the rest. The round's text comes 67.5 ms (4 frames) later than before (218 ms after the
+  black begins instead of 151). The targets come in another order than in test ROM 56, by the same rule: their seed is the count of VBLs at the round's set-up.
+- **Every start-up is map 1's, write by write:** the power-on's, START's, rounds 1, 2, 4, 5, the bonus round's, the name entry's two, GAME OVER's two: 857 writes to 660 registers in the same order, and the wave memory's sizing.
+- **Map 1 is unchanged:** from START to F5 the same 2,897 writes in the same order, none more than 2.4 ms apart. The first six seconds of every tune are test ROM 56's. Without an OPL4: the front and map 2 write the same to the PSG and the
+  SCC, map 1 too but for one sample's place between two others.
+- **The pace on the wire is the same in every passage** (the same routine in the same bank; 22.9 us from a select to its data, 41.9 us to the next FM select, 24.3 at least to the next wave one, a status read before each): no write is nearer
+  to another in round 4 than in map 1.
+- **Round 2 (heard on the real machine) and round 4 (silent there) are the same on the wire:** the same start-up, phrase $4A at full scale 1.1 s before the tune, tune $35. The firmware's PAUSE hold is the only difference; a hold of
+  25 s changes no write, no request and no state after it.
+- **No silence of the OPL4 is longer than round 1 to 2's 9.8 s** now that the hold is gone (6.4 s before round 4, 9.4 before round 5, 4.7 before the name entry, 2.4 after a GAME OVER).
+- **The check that stays:** tests/test_hs1.py on the built ROM and the source (it refuses test ROM 56 at the bonus round, and each of twelve faults put into the ROM); hswire.py --check on a run through every passage, for each test ROM (it
+  refuses test ROM 56's run at the same place).
+
+**I:** a long digital silence cuts the OPL4's output until a loud enough sound; test ROMs 37 and 38 fit it, round 4 only if the cut after a hold needs more than one loud second. "Only some effects stay" fits the whole OPL4 silent: nearly all
+of round 4's effects are the SCC's and the PSG's.
+
+**Open:** how the hold keeps the OPL4 silent afterwards, and what ends it; nothing in openMSX or in the registers shows it. If the music is missing again, a photo of the turbo R's own screen (the OPL4 monitor of the test builds) tells whether
+the player plays and the chip holds its registers. The monitor's write test (msx/opl4/pwmon.asm mn_item, test builds only) writes wave register 37h with the interrupts on, so a phrase that starts between its select and its data would
+write elsewhere: never seen, no register that sounds (slot 23), left as it is.
