@@ -11905,3 +11905,56 @@ of round 4's effects are the SCC's and the PSG's.
 **Open:** how the hold keeps the OPL4 silent afterwards, and what ends it; nothing in openMSX or in the registers shows it. If the music is missing again, a photo of the turbo R's own screen (the OPL4 monitor of the test builds) tells whether
 the player plays and the chip holds its registers. The monitor's write test (msx/opl4/pwmon.asm mn_item, test builds only) writes wave register 37h with the interrupts on, so a phrase that starts between its select and its data would
 write elsewhere: never seen, no register that sounds (slot 23), left as it is.
+
+## HV1 (2026-12-20/21): every map drives the V9990 as map 1 does: the write masks, STAGE CLEAR's colours, the van's arena; the standard is docs/HW_V9990.md; no test ROM
+
+On a real turbo R with a V9990, test ROM 56 showed map 2 and the shooting bonus round full of stripes (two photos, 2026-12-20) and round 4 with "a small fault at its end"; map 1 was right. The user's
+order: every map drives the chip as map 1 does, the only one that real machines have proven. The report, outside the repository: build/archive/hv1/.
+
+**What it is now:**
+- **The standard:** docs/HW_V9990.md, 13 rules, each with its source (map 1 on real machines, Yamaha's manual, a reference that works on real machines; never openMSX), its place in map 1 and its check. A new map keeps them.
+- **A command's write mask opens its destination's layer alone,** 23 places that had FFFFh (docs/HW_V9990.md has the table: where, since when, what the player saw). With both halves open Yamaha's chip also writes the
+  other layer's bytes at the same lines (the manual's page 53); openMSX never does.
+- **STAGE CLEAR's three colours,** nine palette bytes written while the picture was drawn, go one entry a line into the lines' blanks (msx/v9k/v9bflow.asm sc_pal), as the HUD's bands.
+- **The van's arena and its door** (round 2) are copied by whole reads into RAM and then writes (msx/v9k/v9vanr.asm, msx/far8.asm vd_row), no longer a byte read and a byte written in turn on P#0.
+- **The checks that stay:** tests/test_v9990_rules.py with tools/v9k/hv1/v9rules.py (the sources and the ROM, in `make test`); tools/v9k/hv1/chip.tcl, chipq.tcl, chip.py (whole games followed at the ports, with the real chip's
+  write rule put into openMSX: "under the rule" below).
+
+**Verified (V), on ROM f0185bb8 (D4) and its F5 twin e809873a,** beside test ROM 58 (167b5516, d4e5d40a), 315 bytes other in six banks:
+- **V [HV1] the stripes are the masks'.** Test ROM 58's F5 game under the rule beside this ROM's, a picture every two seconds (4 to 124 s): of 61 pictures the 34 on map 2 and in the bonus round have 4,980 to 19,373 dots other, the stripes
+  of the photos; one more has 4, in a text being written. This ROM's are test ROM 58's as openMSX shows them (the table's first line).
+- **V [HV1] round 4 had the fault too, in the model:** its opening window (v9boot.asm vo_go, layer A's lines 1696-1791, FFFFh) spoils 71 of the 256 cells of its store on layer B's lines 1536-1791. On test ROM 56 the man who is arrested after
+  STAGE CLEAR walks in as stripes from the shoulders down in 80 of 160 pictures; in the play the Help! balloon (142 pictures) and the tip of a shotgun's flame (29) too. Ended by F5 the round shows none of it
+  (209 of 209 pictures right): a round is checked to its real end. Round 5 had 66 cells spoiled, none shown in the course played.
+- **V [HV1] nothing else moved.** This ROM under the rule against test ROM 58 as openMSX shows it, a checksum of the whole VRAM, palette and registers at every picture:
+
+| The course | The same pictures |
+|---|---|
+| rounds 1 to 5 and the front by F5; no key; rounds 1, 2, 4 and 5 with nobody at the keys | all: 16,639; 8,464; 17,425; 17,327; 17,219; 17,253 |
+| round 1 played to its clear | 15,025 of 15,029: STAGE CLEAR's three; the fourth line differs in its printed time alone |
+| rounds 4 and 5 played to their real ends | 10,117 of 10,120 and 15,254 of 15,257: STAGE CLEAR's three in each |
+| round 2 played to its clear | all 4,425 up to the van's arena (86.33 s). The arena takes 94 frames instead of 87, so the fight goes another course: the clear at tick 4,197, 4,161 before |
+
+- **V [HV1] the arena and the door:** 21 pictures of the arena paired by number, layer B's half (patterns and names) byte for byte the same and the picture without sprites dot for dot; 15 of the door paired by its step, the names byte for byte, the shown
+  layer B dot for dot. A control with one byte of a row left out is refused (17 of 17 pairs).
+- **V [HV1] the rules at the ports** (chip.py --check): every one kept in the ten courses above, but for what the next line says of rule 3. Test ROM 58 breaks rule 1 in every one of them (17 commands with no key, 17,168 of 18,674 in round 1),
+  rule 7 at each STAGE CLEAR played, rule 10 in round 2.
+- **V [HV1] a fault of rule 3 that this step let through,** found by step HW59 while it merged this one and confirmed here by the source and by this step's own logs: on the way into rounds 2 and 5 the set-up selects registers 11 and
+  12 times with the CPU's interrupts on. The check took that for safe, the V9990's own interrupts being off (R#9 0); but P#6's VI is set all the same (TM2F saw it in openMSX), and the play's frame routine (msx/v9k/v9r.asm vq_v), which
+  the V9958's interrupt brings too, then selects R#10: between a selection and its data it would send the data to R#12 on, for the whole round. A few microseconds in a passage, so rare, and by chance on a real machine; no run here
+  met it. HW59 mends it on the merged tree.
+- **V [HV1] why map 1 was right all the same:** its commands left the masks open too, but nothing that layer B shows there lies on their lines: test ROM 58's round 1 under the rule, 469 of 469 pictures the same dots.
+- **V [HV1] tests:** v9rules.py finds 23 faults in test ROM 58, none here; nine tests, seven of them with a fault put in on purpose. The suite: 531 tests in 51 files, one file failed, tests/test_jy5.py: rounds 1 and 2's byte record
+  (tests/data/jy5_r12code.json) does not know this step's bytes. The four lints are clean.
+
+**The byte record is made anew on the merged tree,** not here (another step's tree changes it as well): `python3 tools/v9k/jy5/r12code.py --put W/nft58_runs/rom/plain/game_v9k_test58_d4 MERGED_D4 MERGED_PLAIN` with that tree's builds; r12code.py MEANT
+names this step's places. Tried with this step's builds: every place told, and tests/test_jy5.py then passes.
+
+**Inferred (I):**
+- Round 4's "small fault at its end" on the real machine is the striped man: it is the only thing the rule spoils there, but there is no photo of it.
+- What a real chip leaves in the other layer is known for a fill of 1111h alone (30h, from the photos). Round 4's window filled with 0000h: stripes in the model, perhaps holes on the chip.
+- The van's arena may have been garbled on a real chip; the manual does not say what a write does to the byte read ahead, and openMSX does not model it. The new form is the one that the power-on test uses on every machine.
+
+**Decided:** the van's copies stay in: the door's is right and the whole games found nothing against them.
+
+**Open:** no real machine has run this code; the set-ups of rounds 2 and 5 (rule 3, above) until HW59's mending is merged. The rest is under "Open" in docs/HW_V9990.md.

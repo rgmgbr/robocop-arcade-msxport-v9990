@@ -10,8 +10,8 @@
 The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there):
     1 the write mask opens the destination's layer alone     7 no palette byte while a line of the picture is drawn
     2 a command is written only after CE was read as 0       8 no scroll, layer or display register while the picture is drawn, but at ALLOW's places
-    3 P#4 and P#3 never with both the CPU's and the          9 a fill's colour repeats its pixel (outside the names)
-      V9990's interrupts on                                 10 the VRAM read only at READS' places, no command running, never in turn with writes
+    3 P#4 and P#3 never where an interrupt's routine that    9 a fill's colour repeats its pixel (outside the names)
+      selects registers can come (chip.tcl ch_ei)           10 the VRAM read only at READS' places, no command running, never in turn with writes
     4 the mode's registers change only with the display off;
       no port of the system or the kanji ROM in play
 """
@@ -117,6 +117,7 @@ READS_P0 = {"2": "the van's arena (msx/v9k/v9vanr.asm vtn)", "4": "the windows (
 # (rule 8) registers written while the picture is drawn: (register, the round or None, the routine's label or None) -> why that is right
 ALLOW = {
     (13, "255.3", None): "the shooting range's lower half: on lines that look the same in both banks; shown right by a real machine (test ROM 56)",
+    (13, "255.0", None): "the same: the range's last picture, when the round's number is 0 already",
     (8, None, "vo_r8"): "a window's or GAME OVER's display on or off: all black there; map 1's own", (8, None, "flr8"): "a text's: all black there",
     (8, None, "FF_OWN"): "the front's own", (8, None, "vlo"): "map 1's windows",
 }
@@ -161,6 +162,9 @@ def judge(folder, names):
         elif beam != "b2" and not any(i == a and (b is None or b == w) and (c is None or c in who) for a, b, c in ALLOW):
             bad[8].append((int(v), f"{rnd(w)}: {who} {r} beam {beam[1]}"))
     for k, v in s["P"]:
+        if k[0] == "ei4" and "." not in k[1]:
+            bad[0] = [(0, "")]                  # the hook's first form (hv1_runs/ref58, bad58): P#4's rows tell no round and no interrupts' state,
+            continue                            # and P#0's reads neither a running command nor their turn with the writes
         t, w, pc, bank = k[:4]
         n = int(v)
         who = f"{rnd(w)}: {at(w, pc, bank)}"
@@ -177,7 +181,7 @@ def judge(folder, names):
             ok = READS_P0.get(m) if lab.startswith("p0 ") else READS.get(lab.split("+")[0])
             if not ok:
                 bad[10].append((n, f"{who}: a new place reads the VRAM"))
-            if k[7] == "c1":
+            if k[7:8] == ["c1"]:
                 bad[10].append((n, f"{who}: read while a command runs"))
             if k[6] == "a0":
                 bad[10].append((n, f"{who}: reads and writes in turn on P#0"))
@@ -189,7 +193,8 @@ def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10)):
     for c in courses(folder):
         head, ncmd, bad = judge(c, names)
         n = {r: sum(x for x, _ in bad[r]) for r in rules if bad[r]}
-        print(f"{c.name}: {head[5]} frames, {ncmd} commands, to {head[7]} s: " + (", ".join(f"rule {r}: {n[r]}" for r in n) if n else "every rule kept"))
+        print(f"{c.name}: {head[5]} frames, {ncmd} commands, to {head[7]} s: " + (", ".join(f"rule {r}: {n[r]}" for r in n) if n else "every rule kept") +
+              (" (the log's first form: rule 3 on P#4 and rule 10's order not judged)" if bad[0] else ""))
         for r in rules:
             for x, t in sorted(bad[r], reverse=True)[:14]:
                 print(f"    rule {r}  {x:7d}  {t}")
