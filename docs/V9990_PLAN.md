@@ -11846,3 +11846,35 @@ tools/v9k/nft58/mknotes58.py (they keep test ROM 57's news, round 5, under their
 | No key from the reset for 160 s | FS-A1ST, no OPL4 | the attract goes round |
 
 **Left:** the user's test of round 5 (the same as test ROM 57's) and of the three corrections. A real machine with an OPL4 has still to confirm that the flash is gone: the testers' page asks.
+
+## HR1 (2026-12-20): test ROM 56 on a real turbo R with Yamaha's V9990 and an OPL4: the report, how to read it, the PAUSE key
+
+The report came through the user with two photos (build/archive/hr1/photos; not in git). In short, in the player's order: map 2 is drawn wrong and its scroll seems to skip frames; on the way into
+"the third stage" the machine went into hardware pause by itself, and a press of PAUSE let it go on; that stage came without music and had a small fault at its end; on the way into "the
+fourth stage" the pause came again, without a press; there is no fourth stage, the screen for the initials comes, again without music, only some effects. Map 1 is not complained about.
+
+**How to read it (V, by the ROM's own course in openMSX):**
+- **The player does not count the bonus round.** "The third stage" is round 4, the junk yard; "no fourth stage" is test ROM 56's own end after round 4 (the name entry), not a fault. The two pauses
+  came where test ROM 56 lets the firmware's interrupt routine run: in round 4's set-up and at the front's start before the name entry. Into the bonus round it never runs, and nobody complained there.
+- **The photos** show the number 56 above his lives, map 2 at 2:12 and the bonus round at 22 s.
+
+**The stripes (V in openMSX with the chip's rule put in; the rule from Yamaha's datasheet p. 74, YM2):** the text page before map 2 and the bonus round is cleared by an LMMV on layer A's lines 16-231 with the
+write mask FFFFh (msx/v9k/v9text.asm fl_tblk, msx/v9k/v9bonus.asm b9_tblk), after layer B's patterns were loaded into the same lines: Yamaha's chip writes both layers, so layer B keeps its patterns 0-63 only.
+openMSX writes the layer of X bit 9 alone. With the other half written too (W/rh2_runs/yam.tcl) it shows the photos' faults: the houses and the floor striped, the back wall gone, everything of patterns 0-63 right. Step HV1
+brings every command of every map to the rule.
+
+**Why it could happen:** YM2 had found the rule on the front's pictures in December and mended the front alone. Map 1's play had no command that harmed layer B, so nothing showed it on a real
+machine; the later maps' code was written with FFFFh again, checked in openMSX only, and steps that were asked to look at the masks looked at copies between the layers. The user's order of
+2026-12-20 makes map 1 the standard for every map (CLAUDE.md; docs/HW_V9990.md, docs/HW_OPL4.md), with checks.
+
+### The PAUSE key
+- **V [the FS-A1GT's firmware, disassembled]:** the interrupt routine (0038h, 0C3Ch, 1A0Bh) reads port A7h after S#0: while bit 0, the PAUSE key's flip-flop, is set, it lights the LED (out (A7h)), writes 1 to A5h
+  (the sound off), waits for the bit to go, then puts the light out and writes 3 to A5h. In R800 mode nothing else looks at the key. The play's own IM 2 routine never reads A7h.
+- **V [test ROMs 54 and 56, tools/v9k/bn2 with the setting turborpause]:** so a press during the play does nothing there, and the next passage that lets the firmware's routine run stands still until the key is
+  pressed again: START to round 1, round 1 to 2, the bonus round to round 4, the last round to the front. A hold of 25 s changes nothing else in openMSX.
+- **I:** the player pressed PAUSE during the play (perhaps for the photos), saw nothing happen, and met the hold later as a pause that came by itself.
+- **The mending:** after power-on's message the firmware's routine never runs again. msx/cold_far.asm nim_on, at every restart after the V9990's part, sets IM 2 on a table of 257 bytes at FE00h (BASIC's hooks, clear of
+  restart's clear) that leads to a routine of six instructions at FDF0h: it reads S#0 and returns. The front's end (msx/far3.asm fr_out) goes to it too. The four IM 1 left lead to a restart with the interrupts off.
+  PAUSE does nothing in the game now, as the arcade has no pause.
+- **V [tools/v9k/hr1/pause.tcl, pause.py]:** with the flip-flop set from 9 s on, START, rounds 1, 2, the bonus round, 4, 5, the name entry and the front: no run of the firmware's routine, no hold; the neutral routine ran 63 times,
+  all in the five passages. tests/test_hr1.py checks the routine, its table, the two places that set it and that no EI follows an IM 1.

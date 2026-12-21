@@ -22,6 +22,13 @@ H_TIMI:    equ 0FD9Fh          ;   interrupt, at each VBL, and (M1F500b) in its 
 H_KEYC:    equ 0FDCCh          ;   (KEYCOD); msx/game.asm init makes them RET, with (D1) every hook between
                                ;   (FD9Ah-FDD5h: INITXT's and CHPUT's, msx/v9k/v9boot.asm's message) and H.KYEA
 H_KYEA:    equ 0FDD1h          ; (D1) the key scan's other hook (KEYINT, on a key's change)
+NIM_TAB:   equ 0FE00h          ; (HR1, the V9990 edition) the interrupts between the game's own routines (a restart's set-up,
+NIM_VEC:   equ 0FDh            ;   the front's end): IM 2 through 257 bytes of NIM_VEC to NIM_VEC x 257, a jump to NIM_RUN,
+NIM_RUN:   equ 0FDF0h          ;   which reads S#0 and returns. They lie in BASIC's and the disk's hooks, which nothing calls
+                               ;   any more, clear of restart's clear (C000h-F37Fh). It was the BIOS's routine (IM 1): on a
+                               ;   turbo R that one stands still, its PAUSE light on, while the PAUSE key's flip-flop is set
+                               ;   (port A7h bit 0), so a press during the play, where the game's own routine never looks at
+                               ;   it, held the next round's set-up till the key was pressed again
 BANK_4000: equ 05000h          ; (M1F500b) the Konami SCC mapper's registers of 4000h and 6000h: banks 0
 BANK_6000: equ 07000h          ;   and 1 there are set by init, not taken from power-on
 BANK_8000: equ 09000h
