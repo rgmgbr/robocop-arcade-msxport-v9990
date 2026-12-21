@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""The rules of docs/HW_V9990.md that the source and the built ROM show by themselves (hv1, 2026-12-20). tests/test_v9990_rules.py runs both.
+
+    v9rules.py --src [ROOT]       the sources under ROOT/msx
+    v9rules.py --rom PREFIX...    builds (PREFIX.code.bin, PREFIX.far*.bin ...: the code banks as assembled)
+Exit 1 with a line for each fault. What they refuse:
+- a command table (SX, SY, DX, DY, NX, NY, ARG, LOP, WM, FC, BC, OP) or a constant put into a command block's write mask that opens
+  another layer than the destination's: only 00FFh (layer A) and FF00h (layer B), and the one that DX asks for;
+- a fill whose colour is not one nibble four times (a table's);
+- code that selects R#32 on, writes the mode's registers (R#6, R#7), resets the chip (P#7), reads the VRAM (P#0) or the palette (P#1)
+  at a place that is not in the lists below: a new place is judged against docs/HW_V9990.md first, then added with its reason.
+In the ROM: every 21-byte command in the code banks and every `ld hl,FFFFh / ld (a block's WM),hl`.
+"""
+import re
+import struct
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+BENCH = {"msx/v9k/v9test.asm", "msx/v9k/v9view.asm"}        # (the benches: never in the product)
+MASKS = {0x00FF: "A", 0xFF00: "B"}
+# the places that send a command (they select R#32 on): how the mask of what they send is made
+SENDERS = {
+    ("v9r.asm", "mp_nst"): "CMDB: v9lmmm's (rounds 1, 2), R4_WM's (rounds 4, 5)",
+    ("v9r4.asm", "m4_cut"): "CMDB with R4_WM; three parts, each with its selection",
+    ("v9r4.asm", "m4cut1"): "CMDB with R4_WM; three parts, each with its selection",
+    ("v9r5.asm", "m4_cut"): "as v9r4.asm's",
+    ("v9r5.asm", "m4cut1"): "as v9r4.asm's",
+    ("v9draw.asm", "ov_cmd"): "CMD2: v9lmmm's",
+    ("v9front.asm", "fvea"): "by DX's bit 9 (fve9)",
+    ("v9boot.asm", "vfb1"): "vfc_b's own",
+    ("v9boot.asm", "vfr1"): "the tables vfc_f, vfc_p, vfc_q's own",
+    ("v9boot.asm", "vo_go"): "00FFh: map 1's windows are in layer A's half",
+    ("v9text.asm", "fl_cmd"): "fl_cmdt's 00FFh: the text page is layer A's",
+    ("v9text.asm", "m2_go"): "00FFh: map 2's windows are in layer A's half",
+    ("v9text.asm", "m2rsg1"): "m2_wset's 00FFh",
+    ("v9bonus.asm", "b9_cmd"): "b9_tblk's 00FFh",
+    ("v9map4.asm", "r4_names"): "r4_ncmd's FF00h",
+    ("v9map5.asm", "r4_names"): "r4_ncmd's FF00h",
+    ("v9shut4.asm", "s4wc3"): "S4_CB with R4_WM",
+    ("v9shut4.asm", "s4t8"): "S4_CB with R4_WM",
+    ("v9shut4.asm", "s4g1"): "by DX's bit 9 (s4_go)",
+    ("v9boss4.asm", "m7cm1"): "m7_ccb's FF00h, m7_cbt's R4_WM, m7_lyb's FF00h",
+    ("v9van.asm", "lb_send"): "LAB 62-64 only",
+    ("v9van.asm", "vs6"): "LAB 62-64 only",
+}
+# the places that read the VRAM: R#3-R#5 whole with R#5 last, no command running
+READERS = {
+    ("v9boot.asm", "vb_tr"): "power-on: is there a V9990",
+    ("v9shut4.asm", "s4_rd"): "rounds 4 and 5's windows: the names they are composed from",
+    ("v9text.asm", "m2ct1"): "map 2's windows: the names they are composed from",
+    ("v9van.asm", "vv_rdn"): "map 2's arena made before the van's fight",
+    ("v9van.asm", "vs1b"): "LAB 62-64 only",
+    ("v9van.asm", "lb_rrow"): "LAB 62-64 only",
+    ("van.asm", "vdc2"): "map 2's van's door: the names and the patterns it is drawn into",
+    ("van.asm", "vd_cell"): "as vdc2",
+    ("van.asm", "vdk1"): "as vdc2",
+}
+TAILS = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0}
+BLOCKS = r"\w*(?:CMDB|CMD2|RTX_CB|S4_CB|M7_CB|vo_cb|fv_9c|_cb|_CB)\w*"
+
+
+def num(s, sym=None):
+    s = s.strip()
+    neg = s.startswith("-")
+    t = s[1:] if neg else s
+    v = None
+    if re.fullmatch(r"[0-9][0-9A-Fa-f]*[hH]", t):
+        v = int(t[:-1], 16)
+    elif re.fullmatch(r"\d+", t):
+        v = int(t)
+    elif sym and t in sym:
+        v = sym[t]
+    return None if v is None else -v if neg else v
+
+
+def strip(ln):
+    out, q = [], None
+    for c in ln:
+        if q:
+            q = None if c == q else q
+        elif c in "\"'":
+            q = c
+        elif c == ";":
+            break
+        out.append(c)
+    return "".join(out).rstrip()
+
+
+def sources(root):
+    for p in sorted((root / "msx").rglob("*")):
+        rel = p.relative_to(root).as_posix()
+        if p.suffix in (".asm", ".inc") and "/probe" not in rel and "/lab" not in rel and rel not in BENCH and "/v9k/" in "/" + rel:
+            yield rel, p.read_text(encoding="utf-8", errors="replace")
+    for n in ("game.asm", "far2.asm", "far3.asm", "far15.asm", "rtext.asm", "van.asm", "isr.asm", "turbor.asm"):
+        p = root / "msx" / n
+        if p.exists():
+            yield f"msx/{n}", p.read_text(encoding="utf-8", errors="replace")
+
+
+def src(root=ROOT, texts=None):
+    """the faults of the sources: [text]"""
+    bad = []
+    texts = list(sources(Path(root))) if texts is None else texts
+    sym = {}
+    for rel, t in texts:
+        for m in re.finditer(r"^(\w+):\s+equ\s+([0-9][0-9A-Fa-f]*h?)\s*(?:;|$)", t, re.M):
+            sym.setdefault(m[1], num(m[2]))
+    seen = set()
+    for rel, t in texts:
+        name = rel.rsplit("/", 1)[-1]
+        lines = [strip(x) for x in t.split("\n")]
+        lab = ""
+        dws, tail = None, None                          # the last six words, then ARG and LOP
+        sel = None
+        for i, ln in enumerate(lines):
+            m = re.match(r"^(\w+):", ln)
+            if m:
+                lab = m[1]
+            body = re.sub(r"^\w+:", "", ln).strip()
+            at = f"{rel}:{i + 1} ({lab})"
+            # 1. the tables
+            m = re.match(r"dw\s+(.*)$", body)
+            if m:
+                w = [x.strip() for x in m[1].split(",")]
+                if len(w) >= 6:
+                    dws = (i, w)
+                elif len(w) == 3 and tail and i - tail <= 2:
+                    wm = num(w[0], sym)
+                    j = i + 1
+                    while j < len(lines) and not lines[j].strip():
+                        j += 1
+                    op = re.match(r"(?:\w+:)?\s*db\s+(\S+)", lines[j].strip()) if j < len(lines) else None
+                    if op and (num(op[1], sym) in TAILS or num(op[1], sym) == 0):
+                        if wm not in MASKS:
+                            bad.append(f"{at}: a command's write mask {w[0]} leaves the other layer open (docs/HW_V9990.md rule 1)")
+                        elif dws and i - dws[0] <= 3:
+                            dx, dy = num(dws[1][2], sym), num(dws[1][3], sym)
+                            if dx is not None and MASKS[wm] != ("B" if dx & 512 else "A"):
+                                bad.append(f"{at}: the write mask {w[0]} is layer {MASKS[wm]}'s, the destination (DX {dx}) the other's (rule 1)")
+                            fc = num(w[1], sym)
+                            if num(op[1], sym) == 0x20 and fc is not None and dy is not None and dy < 1920 and fc != (fc & 15) * 0x1111:
+                                bad.append(f"{at}: the fill's colour {w[1]} is not one nibble four times (rule 9)")
+                        elif num(op[1], sym) == 0x20:
+                            fc = num(w[1], sym)
+                            if fc is not None and fc != (fc & 15) * 0x1111:
+                                bad.append(f"{at}: the fill's colour {w[1]} is not one nibble four times (rule 9)")
+                    tail = None
+            m = re.match(r"db\s+([^,]+),\s*([^,]+)$", body)
+            tail = i if m and num(m[1], sym) is not None and num(m[2], sym) is not None and num(m[2], sym) < 32 else tail
+            # 2. a constant put into a block's mask: the last one before the store and, where the store has a label that a
+            #    conditional jump goes to, the last one before that jump
+            if re.match(rf"ld \({BLOCKS}\+14\),(hl|de|bc)$", body):
+                r = re.match(r".*,(\w+)$", body)[1]
+                got, own, want = [], re.match(r"^(\w+):", ln), True
+                for j in range(i - 1, max(-1, i - 14), -1):
+                    k = re.sub(r"^\w+:", "", lines[j]).strip()
+                    c = re.match(rf"ld {r},([^(].*)$", k)
+                    if c and want:
+                        got.append(c[1].strip())
+                        want = False
+                    if own and re.match(rf"(jr|jp) (nz|z|c|nc),{own[1]}$", k):
+                        want = True
+                    if re.match(r"(ret|jp|jr)\b(?!\s+(nz|z|c|nc),)", k):
+                        break
+                if not got:
+                    bad.append(f"{at}: what goes into the write mask is not seen here (rule 1)")
+                for x in got:
+                    if num(x, sym) not in MASKS:
+                        bad.append(f"{at}: the write mask {x} leaves the other layer open (rule 1)")
+            # 3. the places
+            m = re.search(r"\bld a,([^;]+)$", body)
+            if m:
+                sel = (i, num(m[1], sym), m[1].strip())
+            elif re.match(r"(xor a)\b", body):
+                sel = (i, 0, "0")
+            if re.search(r"\bout \((V9_SEL|V9P_SEL|V9B_SEL|0?64h)\),a", body) and sel and i - sel[0] <= 8:
+                v = sel[1]
+                if v is not None and (v & 63) >= 32:
+                    seen.add((name, lab))
+                    if (name, lab) not in SENDERS:
+                        bad.append(f"{at}: a new place writes a command's registers (R#{v & 63}): rules 1 to 3, then SENDERS of tools/v9k/hv1/v9rules.py")
+            if re.search(r"\bin a,\((V9_VRAM|V9P_VRAM|V9B_VRAM|0?60h)\)", body) or \
+                    (re.match(r"(inir|ini|in \w,\(c\))$", body) and vram_c(lines, i)):
+                k = next((x for x in ((name, lab), (name, enclosing(lines, i, READERS, name))) if x in READERS), None)
+                if not k:
+                    bad.append(f"{at}: a new place reads the V9990's memory: rule 10, then READERS of tools/v9k/hv1/v9rules.py")
+            if re.search(r"\bin a,\((V9_PALP|V9P_PALP|V9B_PALP|0?61h)\)", body) and (name, lab) != ("v9boot.asm", "vbi4"):
+                bad.append(f"{at}: the palette is read (rule 11)")
+            if re.search(r"\bout \(0?67h\),a", body) and (name, lab) != ("v9boot.asm", "vb_init"):
+                bad.append(f"{at}: the chip's reset or clock is written (P#7: rule 4)")
+    return bad
+
+
+def vram_c(lines, i):
+    """the last thing C was given before line i is P#0"""
+    for j in range(i - 1, max(-1, i - 14), -1):
+        k = re.sub(r"^\w+:", "", lines[j]).strip()
+        m = re.match(r"ld (?:c|bc),(.*)$", k)
+        if m:
+            return bool(re.search(r"V9\w*_VRAM|(?<!\w)0?60h", m[1]))
+    return False
+
+
+def enclosing(lines, i, table, name):
+    """the nearest label above line i that the table knows for this file"""
+    for j in range(i, max(-1, i - 40), -1):
+        m = re.match(r"^(\w+):", lines[j])
+        if m and (name, m[1]) in table:
+            return m[1]
+    return ""
+
+
+def rom(prefix):
+    """the faults of a build's code banks: [text]"""
+    bad, n = [], 0
+    prefix = Path(prefix)
+    main = {}
+    for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", Path(f"{prefix}.labels").read_text(), re.M):
+        main[m[1]] = int(m[2], 16)
+    files = [Path(f"{prefix}.code.bin")] + sorted(p for p in prefix.parent.glob(prefix.name + ".far*.bin") if re.search(r"\.far\d*\.bin$", p.name))
+    for p in files:
+        d = p.read_bytes()
+        base = 0x4000 if p.name.endswith(".code.bin") else 0xA000
+        for o in range(12, len(d) - 8):
+            # ARG, LOP, WM, FC, BC, OP with DX..NY before them
+            if d[o + 8] in TAILS and d[o + 1] in (0x0C, 0x0E, 0x1C, 0x06, 0x1E) and d[o] in (0, 4, 8, 12):
+                sx, sy, dx, dy, nx, ny = struct.unpack_from("<6H", d, o - 12)
+                wm, fc, bc = struct.unpack_from("<3H", d, o + 2)
+                full = max(sx, dx) < 1024 and max(sy, dy) < 2048 and nx <= 512 and ny <= 2048 and bc == 0
+                if wm == 0xFFFF and bc == 0 and fc == (fc & 15) * 0x1111:
+                    bad.append(f"{p.name} {base + o - 12:04X}h: a command with the write mask FFFFh")
+                    n += 1
+                elif wm in MASKS and full and (sx, sy, dx, dy) != (0, 0, 0, 0) and nx:
+                    n += 1
+                    if MASKS[wm] != ("B" if dx & 512 else "A"):
+                        bad.append(f"{p.name} {base + o - 12:04X}h: DX {dx} with layer {MASKS[wm]}'s mask")
+        for m in re.finditer(rb"\x21\xff\xff\x22(..)", d, re.S):
+            a = struct.unpack("<H", m[1])[0]
+            if block(a, prefix, p):
+                bad.append(f"{p.name} {base + m.start():04X}h: FFFFh put into the write mask at {a:04X}h")
+    return bad, n
+
+
+def block(a, prefix, p):
+    """is this address the write mask of a command block (its label + 14) in that bank's labels?"""
+    lab = p.with_name(p.name[:-len(".bin")] + ".labels")
+    t = lab.read_text() if lab.exists() else Path(f"{prefix}.labels").read_text()
+    for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", t, re.M):
+        if int(m[2], 16) + 14 == a and re.fullmatch(BLOCKS, m[1]):
+            return True
+    return False
+
+
+def main(a):
+    if len(a) >= 2 and a[1] == "--src":
+        bad = src(a[2] if len(a) > 2 else ROOT)
+        print("\n".join(bad) if bad else "the sources keep the rules")
+        return 1 if bad else 0
+    if len(a) >= 3 and a[1] == "--rom":
+        rc = 0
+        for p in a[2:]:
+            bad, n = rom(p)
+            print("\n".join(bad))
+            print(f"{Path(p).name}: {len(bad)} faults; {n} command tables read")
+            rc |= bool(bad)
+        return rc
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

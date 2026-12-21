@@ -1,13 +1,13 @@
 # tools/v9k/hv1/chip.tcl (hv1, 2026-12-20): a game followed at the V9990's ports, with the rules of Yamaha's chip that openMSX forgives.
-# Part of a ::bn_hook of tools/v9k/bn2/bn2.tcl (sourced at the machine's start). What it follows, read by tools/v9k/hv1/chip.py:
+# Part of a ::bn_hook of tools/v9k/bn2/bn2.tcl (sourced at the machine's start, then: ch_on FOLDER ?END?). What it follows, read by tools/v9k/hv1/chip.py:
 # - every write of P#4/P#3 (64h/63h): the registers mirrored; at R#52 (a command's start) the command with its place in the code;
 # - every byte of P#0 (60h) and P#1 (61h), written or read; P#2, P#5, P#6, P#7 and the kanji and system ports (68h-6Fh);
-# - a frame's work: commands, dots, bytes, in the drawn picture and in the blank; the pictures shown (v9_shown).
+# - a frame's work: commands, dots, bytes, in the drawn picture and in the blank; the pictures shown (v9_shown); layer A's scroll.
 # THE CHIP'S RULE (::ch_rule 1): in P1 a command writes the other layer's bytes too, at the same lines, where its write mask leaves them
 # open (docs/HW_V9990.md rule 1; the manual's page 53). openMSX writes the destination's layer alone, so ::ch_v is written there after it.
 # ::ch_rule 0: only counted. ::ch_crc 1: a CRC of the VRAM, the palette and the registers at every picture's first line, so that two
 # runs of one course compare picture by picture (chip.py --same A B).
-# Files in ::bn_o: chip.frames (a line a frame), chip.sites (the tables), chip.crc.
+# Files in FOLDER (written at END and every 20 s): chip.frames (a line a frame), chip.sites (the tables), chip.crc.
 foreach {n v} {ch_rule 1 ch_v 0xF0 ch_crc 1} { if {![info exists ::$n]} { set ::$n $v } }
 set ::ch_r {}
 for {set i 0} {$i < 64} {incr i} { lappend ::ch_r 0 }
@@ -17,6 +17,8 @@ set ::ch_ce 1                      ;# 1: CE read as 0 since the last command's s
 set ::ch_pre 0                     ;# a command register written without that
 set ::ch_q {}
 set ::ch_open 0
+set ::ch_opens 0
+set ::ch_rok 0
 set ::ch_pc -1
 array unset ::ch_c                 ;# the commands by place
 array unset ::ch_p                 ;# port bytes by place
@@ -59,6 +61,7 @@ proc ch_w3 {} {
         incr ::ch_nr
     } else {
         lset ::ch_r $s $v
+        if {$s == 5} { set ::ch_rok 1 }   ;# (a read address set whole, R#5 last: the bytes after it)
     }
     if {!$::ch_wii} { set ::ch_sel [expr {($s + 1) & 63}] }
 }
@@ -102,6 +105,7 @@ proc ch_cmd {op} {
     if {!$p1 || $wo == 0} { return }
     if {$o == 0 || $o == 3 || $o == 5 || $o >= 13} { return }
     incr ::ch_open
+    incr ::ch_opens
     if {!$::ch_rule} { return }
     set arg [lindex $v 44]
     set x [expr {$dx & 255}]
@@ -143,9 +147,10 @@ proc ch_w0 {} {
         set ::ch_kb "$k b"
         foreach x [list $::ch_kd $::ch_kb] { if {![info exists ::ch_p($x)]} { set ::ch_p($x) 0 } }
     }
+    set ::ch_rok 0
     if {$::ch_ph} { incr ::ch_w0b; incr ::ch_p($::ch_kb) } else { incr ::ch_w0d; incr ::ch_p($::ch_kd) }
 }
-proc ch_r0 {} { incr ::ch_r0; ch_n p "r0 [ch_wh] [ch_at] ei[expr {[reg iff] & 1}] b[ch_beam]" }
+proc ch_r0 {} { incr ::ch_r0; ch_n p "r0 [ch_wh] [ch_at] ei[expr {[reg iff] & 1}] a$::ch_rok c[expr {[debug read ioports 0x65] & 1}] b[ch_beam]" }
 proc ch_w1 {} {
     set b [ch_beam]
     if {$b == 2} { incr ::ch_p1b } elseif {$b == 1} { incr ::ch_p1h } else { incr ::ch_p1d }
@@ -156,9 +161,10 @@ proc ch_o {d} { ch_n p "$d[format %X [expr {$::wp_last_address & 15}]] [ch_wh] [
 proc ch_w6 {} {
     ch_n p "w6 [ch_wh] [ch_at] v$::wp_last_value"
     if {!($::wp_last_value & 1)} { return }
-    puts $::ch_f [format "%.5f %d %d %d %d  %d %d %d %d %d  %d %d %d  %d %d %d  %d %d" [machine_info time] \
+    puts $::ch_f [format "%.5f %d %d %d %d  %d %d %d %d %d  %d %d %d  %d %d %d  %d %d  %d %d" [machine_info time] \
         [peek $::rg_label(st_map)] [peek $::rg_label(st_round)] [peek $::rg_label(flow)] $::ch_sh \
-        $::ch_nc $::ch_md $::ch_mb $::ch_vd $::ch_vb $::ch_w0d $::ch_w0b $::ch_r0 $::ch_p1d $::ch_p1h $::ch_p1b $::ch_nr $::ch_open]
+        $::ch_nc $::ch_md $::ch_mb $::ch_vd $::ch_vb $::ch_w0d $::ch_w0b $::ch_r0 $::ch_p1d $::ch_p1h $::ch_p1b $::ch_nr $::ch_open \
+        [expr {([lindex $::ch_r 19] & 7) + 8 * [lindex $::ch_r 20]}] [expr {[lindex $::ch_r 17] + 256 * ([lindex $::ch_r 18] & 31)}]]
     foreach n {nc md mb vd vb w0d w0b r0 p1d p1h p1b nr open} { set ::ch_$n 0 }
     set ::ch_ph 1
     incr ::ch_fr
@@ -177,16 +183,20 @@ proc ch_shown {} { incr ::ch_sh }
 proc ch_dump {} {
     flush $::ch_f
     flush $::ch_fc
-    set f [open [file join $::bn_o chip.sites] w]
-    puts $f "rule $::ch_rule v $::ch_v frames $::ch_fr end [format %.3f [machine_info time]]"
+    set f [open [file join $::ch_o chip.sites] w]
+    puts $f "rule $::ch_rule v $::ch_v frames $::ch_fr end [format %.3f [machine_info time]] open $::ch_opens"
     foreach k [lsort [array names ::ch_c]] { puts $f "C $k : $::ch_c($k)" }
     foreach k [lsort [array names ::ch_g]] { puts $f "G $k : $::ch_g($k)" }
     foreach k [lsort [array names ::ch_p]] { puts $f "P $k : $::ch_p($k)" }
     close $f
 }
-proc ch_on {} {
-    set ::ch_f [open [file join $::bn_o chip.frames] w]
-    set ::ch_fc [open [file join $::bn_o chip.crc] w]
+proc ch_again {} { ch_dump; after time 20 ch_again }
+proc ch_on {o {end ""}} {
+    set ::ch_o $o
+    set ::ch_f [open [file join $o chip.frames] w]
+    set ::ch_fc [open [file join $o chip.crc] w]
+    fconfigure $::ch_f -buffersize 65536
+    fconfigure $::ch_fc -buffersize 65536
     debug set_watchpoint write_io 0x64 {} ch_w4
     debug set_watchpoint write_io 0x63 {} ch_w3
     debug set_watchpoint write_io 0x60 {} ch_w0
@@ -200,5 +210,6 @@ proc ch_on {} {
     debug set_watchpoint write_io 0x66 {} ch_w6
     foreach p {0x65 0x67 0x68 0x69 0x6A 0x6B 0x6C 0x6D 0x6E 0x6F} { debug set_watchpoint write_io $p {} {ch_o w} }
     debug set_watchpoint write_mem 0x3906 {} {if {$::wp_last_value == (($::ch_s0 + 1) & 255)} { ch_shown }; set ::ch_s0 $::wp_last_value}
-    after time [expr {$::bn_end - 0.05}] ch_dump
+    if {$end ne ""} { after time [expr {$end - 0.05 - [machine_info time]}] ch_dump }
+    after time 20 ch_again
 }

@@ -1,0 +1,59 @@
+# tools/v9k/hv1/chipq.tcl (hv1, 2026-12-20): whole games on every round under the real chip's rule (tools/v9k/hv1/chip.tcl), one after another in a
+# headless openMSX, for tools/v9k/hv1/chip.py. Before sourcing:
+#   ::cq_o     the runs' folder
+#   ::cq_p     the plain D4 build's prefix (PRE.rom with PRE.labels and PRE.farN.labels beside it)
+#   ::cq_f5    the D4 cheat build's (F5 ends a round);  ::cq_inv  the invulnerable one's (optional)
+#   ::cq_rule  1: the real chip's rule (the check); 0: openMSX's own (a reference)
+#   ::cq_only  the courses to run (default: all but chain)
+# The courses, FS-A1GT + gfx9000 + MoonSound where not said:
+#   f5      the five rounds by F5, 290 s: every opening, closing, STAGE CLEAR, text, the bonus round, the end, the front
+#   r1, r2  rounds 1 and 2 played to their clears by keys (tools/v9k/jy5/r12run.tcl's)
+#   o1, o2, o4, o5   rounds 1, 2, 4 and 5 with nobody at the keys: his lives lost, the deaths' windows, GAME OVER, the front (FS-A1ST, no OPL4)
+#   idle    nobody at the keys from the reset (FS-A1ST)
+#   i5      round 5 to its end with the invulnerable build (FS-A1ST)
+#   chain   rounds 2, 3, 4 and 5 by keys to their real ends, the name entry and the front (tools/v9k/nft57/chain57.tcl; ::cq_c: its build prefix)
+set ::CQ_DIR [file dirname [file normalize [info script]]]
+set ::CQ_T [file dirname $::CQ_DIR]
+source [file join $::CQ_T bn2 bnqueue.tcl]
+foreach {n v} {cq_rule 1 cq_only {idle f5 r1 r2 o1 o2 o4 o5 i5} cq_crc 1} { if {![info exists ::$n]} { set ::$n $v } }
+proc cq_hook {} { source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end }
+# (the course's own hook first: r12same.tcl closes its last log's channel, whose name a new file may have)
+proc cq_run {n m rom end keys {f5 {}} {hook ""} {extra ""}} {
+    lappend ::bn_queue "set ::bn_machine $m; set ::bn_n {$rom}; set ::bn_o {$::cq_o/$n}; set ::bn_end $end; set ::bn_keys {$keys}; set ::bn_f5 {$f5}; set ::ch_rule $::cq_rule; set ::ch_crc $::cq_crc; $extra; set ::bn_hook {$hook; cq_hook}"
+}
+set ::bn_queue {}
+set cq_gt Panasonic_FS-A1GT+gfx9000+moonsound
+set cq_st Panasonic_FS-A1ST+gfx9000
+# (the first machine of a session starts some microseconds later than the next ones: a short run goes first, tools/v9k/jy5/r12run.tcl)
+cq_run zero $cq_gt $::cq_p 12 {0 -}
+foreach n $::cq_only {
+    switch $n {
+        idle { cq_run idle $cq_st $::cq_p 150 {0 -} }
+        f5 { cq_run f5 $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} }
+        r1 { cq_run r1 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 1; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
+        r2 { cq_run r2 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 2A 26.3747 2 46.0747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 2; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
+        o1 { cq_run o1 $cq_st $::cq_p 300 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} }
+        o2 { cq_run o2 $cq_st $::cq_p 300 {0 - 10.00 2A 10.30 2 29.0 -} }
+        o4 { cq_run o4 $cq_st $::cq_p 300 {0 - 10.00 4A 10.30 4 29.0 -} }
+        o5 { cq_run o5 $cq_st $::cq_p 300 {0 - 10.00 5A 10.30 5 29.0 -} }
+        i5 {
+            if {[info exists ::cq_inv]} {
+                cq_run i5 $cq_st $::cq_inv 320 {0 - 10.00 5A 10.30 5 29.0 -} {} "source [file join $::CQ_T nf2 r5pilot.tcl]" \
+                    {foreach {v d} {r5_fill 0 r5_objs 1 r5_dt {} r5_lives {} r5_pics {} r5_then 0} { set ::$v $d }; set ::r5_mode clear; set ::r5_after 45}
+            }
+        }
+        chain {}
+    }
+}
+proc cq_chain {} {
+    # chain57.tcl makes its own machine: the hook goes on when it is there
+    file mkdir $::cq_o/chain
+    set ::c54_n $::cq_c
+    set ::c54_o $::cq_o/chain/
+    set ::c54_m G
+    set ::c54_tail 540
+    set ::c54_dt 20.0
+    after machine_switch {source [file join $::CQ_DIR chip.tcl]; ch_on $::cq_o/chain}
+    uplevel #0 [list source [file join $::CQ_T nft57 chain57.tcl]]
+}
+if {$::cq_only eq "chain"} { set ::ch_rule $::cq_rule; set ::ch_crc $::cq_crc; cq_chain } else { bn_qnext }
