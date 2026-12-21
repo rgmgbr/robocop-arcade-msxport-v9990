@@ -719,6 +719,7 @@ dx_col3:                        ; (m2a) msx/v9k/v9ovf.asm col3's copy: A = HL / 
 ; the MT's HUDPB 2 and 3, put_raw2), each pixel in the cell of its colour's bank with the pen of its entry. Reached
 ; from page 0 (msx/v9k/v9ovf.asm scn_chk2 and wadr2) through fx_far at its fixed place, past the drawers' room.
         include "v9mt.inc"      ; MTO_HUDPB, V9_NBTOP
+        include "v9vanr.asm"    ; (HV1) the van's arena's copies (msx/v9k/v9van.asm vs1, vs2)
         if $ > d3_m2k3
         error "msx/v9k/v9draw.asm: FAR33's drawers reach m2k3's part (msx/v9k/v9ram.inc d3_m2k3)"
         endif

@@ -2906,17 +2906,10 @@ vdc1:   push bc
         add a,32
         call vd_nrow            ; the shown half's row
         ld a,7
-        call vd_radr
-        ld a,d
-        xor 10h                 ; - 32 rows
-        ld d,a
-        ld a,7
-        call r0_wadr
-        ld bc,128*256+V9_VRAM
-vdc2:   in a,(c)
-        out (c),a
-        djnz vdc2
-        pop bc
+        call vd_row             ; (HV1: read whole, then written: the 21 bytes that did both in turn on P#0; no byte moves)
+        jr vdc3
+        ds 16, 0
+vdc3:   pop bc
         inc c
         ld a,c
         cp 28

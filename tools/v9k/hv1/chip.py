@@ -7,11 +7,13 @@
                                        at every picture's first line (exit 1 at any difference). REF: openMSX's own picture (::ch_rule 0)
     chip.py --load FOLDER              a frame's work on every round: commands, dots, bytes of P#0, pictures shown
     chip.py --sites FOLDER ROM...      every place that sends a command, writes a register, the palette or reads, by round
-The rules checked (docs/HW_V9990.md has their sources):
-    1 the write mask opens the destination's layer alone        5 no palette byte while a line of the picture is drawn
-    2 a command is written only after CE was read as 0          6 the mode and layer registers only with the display off
-    3 P#4 and P#3 with the interrupts off                       7 no port of the system or the kanji ROM in play
-    4 a fill's colour repeats its pixel (outside the names)     8 the VRAM read only where map 1's code or the list below does
+The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there):
+    1 the write mask opens the destination's layer alone     7 no palette byte while a line of the picture is drawn
+    2 a command is written only after CE was read as 0       8 no scroll, layer or display register while the picture is drawn, but at ALLOW's places
+    3 P#4 and P#3 never with both the CPU's and the          9 a fill's colour repeats its pixel (outside the names)
+      V9990's interrupts on                                 10 the VRAM read only at READS' places, no command running, never in turn with writes
+    4 the mode's registers change only with the display off;
+      no port of the system or the kanji ROM in play
 """
 import collections
 import re
@@ -105,10 +107,20 @@ def pick(names, course):
     return names[0][1]
 
 
-# the VRAM read in play, each judged in docs/HW_V9990.md: label -> why
-READS = {}
-# registers written with the display on: the picture's own (P#4/P#3)
-LIVE = set(range(0, 6)) | {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25}
+# the places that may read the VRAM (rule 10): the routine's label -> why. A copy in page 0's RAM has no label of its own: by its map
+READS = {
+    "vb_tr": "power-on: is there a V9990", "m2ct1": "map 2's windows: the names they are composed from",
+    "vv_rdn": "map 2's arena, made before the van's fight", "vs1s": "as vv_rdn", "vs1r": "as vv_rdn", "vd_row": "the van's door", "vd_cell": "as vd_row",
+    "vdk1": "as vd_row",
+}
+READS_P0 = {"2": "the van's arena (msx/v9k/v9vanr.asm vtn)", "4": "the windows (msx/v9k/v9shut4.asm s4_rd)", "3": "as round 4's"}
+# (rule 8) registers written while the picture is drawn: (register, the round or None, the routine's label or None) -> why that is right
+ALLOW = {
+    (13, "255.3", None): "the shooting range's lower half: on lines that look the same in both banks; shown right by a real machine (test ROM 56)",
+    (8, None, "vo_r8"): "a window's or GAME OVER's display on or off: all black there; map 1's own", (8, None, "flr8"): "a text's: all black there",
+    (8, None, "FF_OWN"): "the front's own", (8, None, "vlo"): "map 1's windows",
+}
+FREE = {9, 10, 11, 12, 14}                  # the interrupts' own registers and the palette's pointer: map 1 writes them amid the picture
 
 
 def judge(folder, names):
@@ -116,12 +128,15 @@ def judge(folder, names):
     nm = pick(names, folder.name)
     bad = collections.defaultdict(list)
     ncmd = 0
+
+    def at(w, pc, bank):
+        return nm.name(int(pc, 16), int(bank), w.split(".")[0])
     for k, v in s["C"]:
         w, pc, bank, seg, op, h, wm, arg, lop, sx, ce, ei, p = k
         e = v.split("{")[0].split()
         n = int(e[0])
         ncmd += n
-        who = f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])}"
+        who = f"{rnd(w)}: {at(w, pc, bank)}"
         m = int(wm[2:], 16)
         half, other = (m >> 8, m & 255) if h == "h1" else (m & 255, m >> 8)
         o = int(op[2:], 16) >> 4
@@ -129,36 +144,47 @@ def judge(folder, names):
             bad[1].append((n, f"{who} {op} mask {wm[2:]} to layer {'B' if h == 'h1' else 'A'}, lines {e[2]}-{e[3]}, x {e[4]}-{e[5]}"))
         if ce == "ce0":
             bad[2].append((n, f"{who} {op}"))
-        if ei == "ei1":
+        if ei == "ei2":
             bad[3].append((n, f"{who} {op}: a command with the interrupts on"))
         if o == 2 and int(e[2]) < 1920:
             fc = v.split("{")[1][:4]
             if len(set(fc)) != 1:
-                bad[4].append((n, f"{who} FC {fc}"))
+                bad[9].append((n, f"{who} FC {fc}"))
     for k, v in s["G"]:
         r, w, pc, bank, seg, beam, ch, d = k
         i = int(r[1:])
-        if d == "d1" and ch == "ch" and i not in LIVE:
-            bad[6].append((int(v), f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])} {r} beam {beam[1]}"))
-    for k, v in s["P"]:
-        t = k[0]
-        n = int(v)
-        if t == "ei4":
-            pc, bank = k[1], k[2]
-            bad[3].append((n, f"P#4 with the interrupts on: {nm.name(int(pc, 16), int(bank), '0')} {k[4]}"))
+        if d != "d1" or ch != "ch" or i in FREE:
             continue
-        w, pc, bank = k[1], k[2], k[3]
-        who = f"{rnd(w)}: {nm.name(int(pc, 16), int(bank), w.split('.')[0])}"
-        if t == "w1" and k[-1] == "b0":
-            bad[5].append((n, f"{who}"))
-        if t[0] in "wr" and t[1:] in ("2", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0":
-            bad[7].append((n, f"{who} port 6{t[1:]}h"))
-        if t == "r0" and w != "0.0":
-            bad[8].append((n, f"{who} beam {k[-1][1]}"))
+        who = at(w, pc, bank)
+        if i in (6, 7) or i > 25:
+            bad[4].append((int(v), f"{rnd(w)}: {who} {r} beam {beam[1]}"))
+        elif beam != "b2" and not any(i == a and (b is None or b == w) and (c is None or c in who) for a, b, c in ALLOW):
+            bad[8].append((int(v), f"{rnd(w)}: {who} {r} beam {beam[1]}"))
+    for k, v in s["P"]:
+        t, w, pc, bank = k[:4]
+        n = int(v)
+        who = f"{rnd(w)}: {at(w, pc, bank)}"
+        if t == "ei4":
+            if k[-1] == "i2":
+                bad[3].append((n, f"{who}: P#4 with the interrupts on, {k[5]}"))
+        elif t == "w1" and k[-1] == "b0":
+            bad[7].append((n, who))
+        elif t[0] in "wr" and t[1:] in ("2", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0" and not (t == "wF" and k[5] == "v0"):
+            bad[4].append((n, f"{who} port 6{t[1:]}h"))
+        elif t == "r0":
+            m = w.split(".")[0]
+            lab = at(w, pc, bank)
+            ok = READS_P0.get(m) if lab.startswith("p0 ") else READS.get(lab.split("+")[0])
+            if not ok:
+                bad[10].append((n, f"{who}: a new place reads the VRAM"))
+            if k[7] == "c1":
+                bad[10].append((n, f"{who}: read while a command runs"))
+            if k[6] == "a0":
+                bad[10].append((n, f"{who}: reads and writes in turn on P#0"))
     return head, ncmd, bad
 
 
-def check(folder, names, rules=(1, 2, 3, 4, 5, 6, 7, 8)):
+def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10)):
     rc = 0
     for c in courses(folder):
         head, ncmd, bad = judge(c, names)

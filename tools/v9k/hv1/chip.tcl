@@ -39,11 +39,14 @@ proc ch_beam {} {
     if {!([debug read {Sunrise GFX9000 regs} 8] & 0x80)} { return 2 }
     return [expr {($s & 0x20) ? 1 : 0}]
 }
+# the CPU's interrupts: 0 off, 1 on with the V9990's own off (R#9 0: a set-up, no routine selects a register then), 2 both on
+proc ch_ei {} { expr {!([reg iff] & 1) ? 0 : ([lindex $::ch_r 9] & 7) ? 2 : 1} }
 proc ch_w4 {} {
     set v $::wp_last_value
     set ::ch_sel [expr {$v & 63}]
     set ::ch_wii [expr {$v & 128}]
-    if {[reg iff] & 1} { ch_n p "ei4 [ch_at] R$::ch_sel" }
+    set e [ch_ei]
+    if {$e} { ch_n p "ei4 [ch_wh] [ch_at] R$::ch_sel i$e" }
 }
 proc ch_n {a k {n 1}} {
     if {[info exists ::ch_${a}($k)]} { incr ::ch_${a}($k) $n } else { set ::ch_${a}($k) $n }
@@ -81,7 +84,7 @@ proc ch_cmd {op} {
     set wo [expr {$b ? $wl : $wh}]
     set beam [ch_beam]
     set p1 [expr {([lindex $v 6] & 0xC0) == 0}]
-    set k "[ch_wh] [ch_at] op[format %02X $op] h$b wm[format %02X%02X $wh $wl] arg[lindex $v 44] lop[format %02X [lindex $v 45]] s[expr {$sx >> 9 & 1}] ce[expr {$::ch_pre ? 0 : 1}] ei[expr {[reg iff] & 1}] p$p1"
+    set k "[ch_wh] [ch_at] op[format %02X $op] h$b wm[format %02X%02X $wh $wl] arg[lindex $v 44] lop[format %02X [lindex $v 45]] s[expr {$sx >> 9 & 1}] ce[expr {$::ch_pre ? 0 : 1}] ei[ch_ei] p$p1"
     if {[info exists ::ch_c($k)]} {
         set e $::ch_c($k)
         lset e 0 [expr {[lindex $e 0] + 1}]
@@ -152,6 +155,7 @@ proc ch_w0 {} {
     set ::ch_rok 0
     if {$::ch_ph} { incr ::ch_w0b; incr ::ch_p($::ch_kb) } else { incr ::ch_w0d; incr ::ch_p($::ch_kd) }
 }
+# a read: a1 since its address was set no byte was written to P#0, a0 one was (reads and writes in turn: docs/HW_V9990.md rule 10)
 proc ch_r0 {} { incr ::ch_r0; ch_n p "r0 [ch_wh] [ch_at] ei[expr {[reg iff] & 1}] a$::ch_rok c[expr {[debug read ioports 0x65] & 1}] b[ch_beam]" }
 proc ch_w1 {} {
     set b [ch_beam]
