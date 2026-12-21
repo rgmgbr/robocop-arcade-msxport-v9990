@@ -38,7 +38,7 @@ class Names:
     """a place in the code (PC, the bank at A000h, the map) -> its routine, from one build's label files"""
     def __init__(self, prefix):
         self.main = read(prefix + ".labels")
-        self.far, self.p0, self.ram = {}, {}, []
+        self.far, self.p0, self.ram, self.mon = {}, {}, [], None
         code = re.compile(r"[a-z]")
         for f in sorted(Path(prefix).parent.glob(Path(prefix).name + ".far*.labels")):
             n = re.search(r"\.far(\d*)\.labels$", f.name)
@@ -49,6 +49,8 @@ class Names:
             own = {k: a for k, a in read(f).items() if k not in self.main and not re.match(r"X\d*_|X[0-9]", k) and code.search(k)}
             if bank is not None:
                 self.far[bank] = sorted((a, f"{k}") for k, a in own.items() if 0xA000 <= a < 0xC000)
+                if "mn_ftab" in own and "mn_wv" in own:       # a test ROM's sound monitor, msx/opl4/pwmon.asm, up to its last V9958 access
+                    self.mon = (bank, own["mn_ftab"], own["mn_wv"])
             self.p0[n] = sorted((a, k) for k, a in own.items() if 0x100 <= a < 0x2000)
         self.p1 = sorted((a, k) for k, a in self.main.items() if 0x4000 <= a < 0x8000 and code.search(k))
         self.r = sorted((a, k) for k, a in self.main.items() if a >= 0xC000)
@@ -61,6 +63,9 @@ class Names:
                 break
             best = (a, k)
         return best
+
+    def monitor(self, pc, bank):
+        return self.mon is not None and bank == self.mon[0] and self.mon[1] <= pc < self.mon[2]
 
     def name(self, pc, bank, m):
         if pc < 0x4000:
@@ -187,7 +192,7 @@ def judge(folder, names):
                 bad[10].append((n, f"{who}: read while a command runs"))
             if k[6] == "a0":
                 bad[10].append((n, f"{who}: reads and writes in turn on P#0"))
-        elif t == "v58" and not at(w, pc, bank).startswith("mn_"):       # (msx/opl4/pwmon.asm's names)
+        elif t == "v58" and not nm.monitor(int(pc, 16), int(bank)):
             bad[14].append((n, f"{who} writes into the V9958 (its message, or the monitor's screen, is spoiled)"))
     return head, ncmd, bad
 
