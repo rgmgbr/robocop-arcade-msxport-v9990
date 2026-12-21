@@ -11874,7 +11874,7 @@ order: every map drives the chip as map 1 does, the only one that real machines 
 | rounds 1 to 5 and the front by F5; no key; rounds 1, 2, 4 and 5 with nobody at the keys | all: 16,639; 8,464; 17,425; 17,327; 17,219; 17,253 |
 | round 1 played to its clear | 15,025 of 15,029: STAGE CLEAR's three; the fourth line differs in its printed time alone |
 | rounds 4 and 5 played to their real ends | 10,117 of 10,120 and 15,254 of 15,257: STAGE CLEAR's three in each |
-| round 2 played to its clear | all 4,425 up to the van's arena (86.33 s). The arena takes 94 frames instead of 87, so the fight goes another course: the clear at tick 4,197, 4,161 before |
+| round 2 played to its clear | all 4,425 up to the van's arena (86.33 s). The arena takes 7 frames more (1.57 s, 1.45 before), so the fight goes another course: the clear at tick 4,197, 4,161 before |
 
 - **V [HV1] the arena and the door:** 21 pictures of the arena paired by number, layer B's half (patterns and names) byte for byte the same and the picture without sprites dot for dot; 15 of the door paired by its step, the names byte for byte, the shown
   layer B dot for dot. A control with one byte of a row left out is refused (17 of 17 pairs).
