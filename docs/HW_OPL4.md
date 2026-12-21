@@ -186,6 +186,16 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **What is left: the hold itself.** On the wire map 2 (heard) and round 4 (silent) are the same: the same start-up, the same first phrase, the same tune, write by write, at the same pace. The hold is the only
   difference: the OPL4 silent for as long as the player waited, over the 9.8 s that a real machine is known to bear, with the machine's own output muted meanwhile. **How that keeps the OPL4 silent afterwards is open:**
   no register shows it, openMSX does not have it.
+- **The levels beside each other** (section 3, RMS / peak in dBFS): $33 (round 1, heard) starts at -24.1 / -12.0 in its first second and -24.3 / -12.0 in three; $35 (round 2, heard, and round 4, silent) at -25.5 / -11.7 and
+  -27.1 / -11.7: 1.4 and 2.8 dB less, the same peaks; $3D (the name entry) at -25.7 / -13.2 and -22.2 / -7.5: over $33 within three seconds. Test ROMs 37's and 38's music was 16.5 dB lower than any of them.
+- **$4A is no click.** At TL 0 it lasts 1.10 s, 0.72 s of it over -12 dBFS and 0.52 s over -9 (20 ms RMS). $3E, whose sound ended test ROM 37's silence: 0.60 s, 0.22 s over -12. $3F, which ended test ROM 38's: 0.27 s, 0.02 s over
+  -12, a punch. Round 4's first phrase was above both in level and in length.
+- **"Only some effects" fits the whole OPL4 silent, not the music alone.** Nearly all of round 4's effects are the SCC's and the PSG's: 34 s played ask for 259 of them ($08, $0B, $12, $1D, $25, $30, $51, $52, $60) and for 4 of the
+  OPL4's ($4A at the start, $3E at each life lost). The name entry's letters ($2D) are the SCC's. In round 1 the OPL4 has one effect in five ($48, $3F, $45, $40, $3E, $4A).
+- **Inferred, not shown:** a long digital silence cuts the OPL4's output until a loud enough sound. Test ROMs 37 and 38 fit it (their music was too low to end the cut; a phrase at full level did). Round 4 fits only if the cut after a
+  hold, far longer than 10 s, needs more than one loud second: $4A alone did not end it there. What ends it is not known.
+- **What test ROM 59 changes about it:** no hold any more, so no long silence: 6.4 s before round 4, 9.4 s before round 5, 4.7 s before the name entry, 2.4 s after a GAME OVER; none is longer than the 9.8 s between rounds 1 and 2,
+  which the real machine played right.
 - **(d) Something only the real chip shows: open.** Nothing was found that round 4 does and map 2 does not: the pace, the BUSY polls and the gaps are equal.
 - **The mending** takes away the only difference: the firmware's routine never runs in the game any more (C2, hr1), so no passage is longer than the game makes it (G1, G2).
 - **If it comes back:** the test builds show the OPL4 monitor on the turbo R's own screen (msx/opl4/pwmon.asm). A photo of it while the music is missing tells whether the player plays (TUNE, KEY, TL, POS), whether the chip
