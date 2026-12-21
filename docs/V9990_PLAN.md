@@ -11846,3 +11846,115 @@ tools/v9k/nft58/mknotes58.py (they keep test ROM 57's news, round 5, under their
 | No key from the reset for 160 s | FS-A1ST, no OPL4 | the attract goes round |
 
 **Left:** the user's test of round 5 (the same as test ROM 57's) and of the three corrections. A real machine with an OPL4 has still to confirm that the flash is gone: the testers' page asks.
+
+## HR1 (2026-12-20): test ROM 56 on a real turbo R with Yamaha's V9990 and an OPL4: the report, how to read it, the PAUSE key
+
+The report came through the user with two photos (build/archive/hr1/photos; not in git). In short, in the player's order: map 2 is drawn wrong and its scroll seems to skip frames; on the way into
+"the third stage" the machine went into hardware pause by itself, and a press of PAUSE let it go on; that stage came without music and had a small fault at its end; on the way into "the
+fourth stage" the pause came again, without a press; there is no fourth stage, the screen for the initials comes, again without music, only some effects. Map 1 is not complained about.
+
+**How to read it (V, by the ROM's own course in openMSX):**
+- **The player does not count the bonus round.** "The third stage" is round 4, the junk yard; "no fourth stage" is test ROM 56's own end after round 4 (the name entry), not a fault. The two pauses
+  came where test ROM 56 lets the firmware's interrupt routine run: in round 4's set-up and at the front's start before the name entry. Into the bonus round it never runs, and nobody complained there.
+- **The photos** show the number 56 above his lives, map 2 at 2:12 and the bonus round at 22 s.
+
+**The stripes (V in openMSX with the chip's rule put in; the rule from Yamaha's datasheet p. 74, YM2):** the text page before map 2 and the bonus round is cleared by an LMMV on layer A's lines 16-231 with the
+write mask FFFFh (msx/v9k/v9text.asm fl_tblk, msx/v9k/v9bonus.asm b9_tblk), after layer B's patterns were loaded into the same lines: Yamaha's chip writes both layers, so layer B keeps its patterns 0-63 only.
+openMSX writes the layer of X bit 9 alone. With the other half written too (W/rh2_runs/yam.tcl) it shows the photos' faults: the houses and the floor striped, the back wall gone, everything of patterns 0-63 right. Step HV1
+brings every command of every map to the rule.
+
+**Why it could happen:** YM2 had found the rule on the front's pictures in December and mended the front alone. Map 1's play had no command that harmed layer B, so nothing showed it on a real
+machine; the later maps' code was written with FFFFh again, checked in openMSX only, and steps that were asked to look at the masks looked at copies between the layers. The user's order of
+2026-12-20 makes map 1 the standard for every map (CLAUDE.md; docs/HW_V9990.md, docs/HW_OPL4.md), with checks.
+
+### The PAUSE key
+- **V [the FS-A1GT's firmware, disassembled]:** the interrupt routine (0038h, 0C3Ch, 1A0Bh) reads port A7h after S#0: while bit 0, the PAUSE key's flip-flop, is set, it lights the LED (out (A7h)), writes 1 to A5h
+  (the sound off), waits for the bit to go, then puts the light out and writes 3 to A5h. In R800 mode nothing else looks at the key. The play's own IM 2 routine never reads A7h.
+- **V [test ROMs 54 and 56, tools/v9k/bn2 with the setting turborpause]:** so a press during the play does nothing there, and the next passage that lets the firmware's routine run stands still until the key is
+  pressed again: START to round 1, round 1 to 2, the bonus round to round 4, the last round to the front. A hold of 25 s changes nothing else in openMSX.
+- **I:** the player pressed PAUSE during the play (perhaps for the photos), saw nothing happen, and met the hold later as a pause that came by itself.
+- **The mending:** after power-on's message the firmware's routine never runs again. msx/far19.asm nim_on, at every restart after the V9990's part (msx/cold_far.asm x_vdp_tb), sets IM 2 on a table of 257 bytes at FE00h (BASIC's hooks, clear of
+  restart's clear) that leads to a routine of six instructions at FDF0h: it reads S#0 and returns. The front's end (msx/far3.asm fr_out) goes to it too. The four IM 1 left lead to a restart with the interrupts off.
+  PAUSE does nothing in the game now, as the arcade has no pause.
+- **V [tools/v9k/hr1/pause.tcl, pause.py]:** with the flip-flop set from 9 s on, START, rounds 1, 2, the bonus round, 4, 5, the name entry and the front: no run of the firmware's routine, no hold; the neutral routine ran 63 times,
+  all in the five passages. tests/test_hr1.py checks the routine, its table, the two places that set it and that no EI follows an IM 1.
+
+## HS1 (2026-12-20): the sound of every passage as map 1's (the OPL4's standard, the bonus round's start-up, the check that stays)
+
+The standard is docs/HW_OPL4.md: the rules with their sources, every way through the game held against them, the tunes' levels, what a start-up writes, the two silences of test ROM 56. In short:
+
+**V [the source; the ports of whole games in openMSX, tools/v9k/hs1/hspass.tcl, hswire.py; test ROM 56 and the mended build]:**
+- **One departure from map 1's pattern was found and mended:** the way into the bonus round had no start-up of the sound of its own, from bn2 (test ROM 54) to test ROM 58: its restart kept the sound's RAM and went on, to save
+  95 ms. msx/v9k/v9bonus.asm b9_go now runs snd_init and pcm_front in the black, and msx/v9k/v9bflow.asm fb_rs clears the sound's RAM with the rest. The round's text comes 67.5 ms (4 frames) later than before (218 ms after the
+  black begins instead of 151). The targets come in another order than in test ROM 56, by the same rule: their seed is the count of VBLs at the round's set-up.
+- **Every start-up is map 1's, write by write:** the power-on's, START's, rounds 1, 2, 4, 5, the bonus round's, the name entry's two, GAME OVER's two: 857 writes to 660 registers in the same order, and the wave memory's sizing.
+- **Map 1 is unchanged:** from START to F5 the same 2,897 writes in the same order, none more than 2.4 ms apart. The first six seconds of every tune are test ROM 56's. Without an OPL4: the front and map 2 write the same to the PSG and the
+  SCC, map 1 too but for one sample's place between two others.
+- **The pace on the wire is the same in every passage** (the same routine in the same bank; 22.9 us from a select to its data, 41.9 us to the next FM select, 24.3 at least to the next wave one, a status read before each): no write is nearer
+  to another in round 4 than in map 1.
+- **Round 2 (heard on the real machine) and round 4 (silent there) are the same on the wire:** the same start-up, phrase $4A at full scale 1.1 s before the tune, tune $35. Two things differ: the silence before round 4
+  (some 25 s after a bonus round played to its end, 9.9 s before round 2) and the firmware's PAUSE hold in it; a hold of 25 s changes no write, no request and no state after it.
+- **The silences of the OPL4 now that the hold is gone:** 9.9 s from round 1 to 2; some 25 s before round 4 when the bonus round is played to its end (its tune ends with TIME; the results have no music in the arcade either), 6.5 s when F5
+  cuts it (corrected 2026-12-21: this line gave the F5 run's figure alone); 9.4 before round 5, 4.7 before the name entry, 2.4 after a GAME OVER; within round 2, 46.8 s before the van's tune.
+- **The check that stays:** tests/test_hs1.py on the built ROM and the source (it refuses test ROM 56 at the bonus round, and each of twelve faults put into the ROM); hswire.py --check on a run through every passage, for each test ROM (it
+  refuses test ROM 56's run at the same place).
+
+**I:** a long digital silence cuts the OPL4's output until a loud enough sound; test ROMs 37 and 38 fit it, round 4 only if the cut after a hold needs more than one loud second. "Only some effects stay" fits the whole OPL4 silent: nearly all
+of round 4's effects are the SCC's and the PSG's.
+
+**Open:** how the hold keeps the OPL4 silent afterwards, and what ends it; nothing in openMSX or in the registers shows it. If the music is missing again, a photo of the turbo R's own screen (the OPL4 monitor of the test builds) tells whether
+the player plays and the chip holds its registers. The monitor's write test (msx/opl4/pwmon.asm mn_item, test builds only) writes wave register 37h with the interrupts on, so a phrase that starts between its select and its data would
+write elsewhere: never seen, no register that sounds (slot 23), left as it is.
+
+## HV1 (2026-12-20/21): every map drives the V9990 as map 1 does: the write masks, STAGE CLEAR's colours, the van's arena; the standard is docs/HW_V9990.md; no test ROM
+
+On a real turbo R with a V9990, test ROM 56 showed map 2 and the shooting bonus round full of stripes (two photos, 2026-12-20) and round 4 with "a small fault at its end"; map 1 was right. The user's
+order: every map drives the chip as map 1 does, the only one that real machines have proven. The report, outside the repository: build/archive/hv1/.
+
+**What it is now:**
+- **The standard:** docs/HW_V9990.md, 13 rules, each with its source (map 1 on real machines, Yamaha's manual, a reference that works on real machines; never openMSX), its place in map 1 and its check. A new map keeps them.
+- **A command's write mask opens its destination's layer alone,** 23 places that had FFFFh (docs/HW_V9990.md has the table: where, since when, what the player saw). With both halves open Yamaha's chip also writes the
+  other layer's bytes at the same lines (the manual's page 53); openMSX never does.
+- **STAGE CLEAR's three colours,** nine palette bytes written while the picture was drawn, go one entry a line into the lines' blanks (msx/v9k/v9bflow.asm sc_pal), as the HUD's bands.
+- **The van's arena and its door** (round 2) are copied by whole reads into RAM and then writes (msx/v9k/v9vanr.asm, msx/far8.asm vd_row), no longer a byte read and a byte written in turn on P#0.
+- **The checks that stay:** tests/test_v9990_rules.py with tools/v9k/hv1/v9rules.py (the sources and the ROM, in `make test`); tools/v9k/hv1/chip.tcl, chipq.tcl, chip.py (whole games followed at the ports, with the real chip's
+  write rule put into openMSX: "under the rule" below).
+
+**Verified (V), on ROM f0185bb8 (D4) and its F5 twin e809873a,** beside test ROM 58 (167b5516, d4e5d40a), 315 bytes other in six banks:
+- **V [HV1] the stripes are the masks'.** Test ROM 58's F5 game under the rule beside this ROM's, a picture every two seconds (4 to 124 s): of 61 pictures the 34 on map 2 and in the bonus round have 4,980 to 19,373 dots other, the stripes
+  of the photos; one more has 4, in a text being written. This ROM's are test ROM 58's as openMSX shows them (the table's first line).
+- **V [HV1] round 4 had the fault too, in the model:** its opening window (v9boot.asm vo_go, layer A's lines 1696-1791, FFFFh) spoils 71 of the 256 cells of its store on layer B's lines 1536-1791. On test ROM 56 the man who is arrested after
+  STAGE CLEAR walks in as stripes from the shoulders down in 80 of 160 pictures; in the play the Help! balloon (142 pictures) and the tip of a shotgun's flame (29) too. Ended by F5 the round shows none of it
+  (209 of 209 pictures right): a round is checked to its real end. Round 5 had 66 cells spoiled, none shown in the course played.
+- **V [HV1] nothing else moved.** This ROM under the rule against test ROM 58 as openMSX shows it, a checksum of the whole VRAM, palette and registers at every picture:
+
+| The course | The same pictures |
+|---|---|
+| rounds 1 to 5 and the front by F5; no key; rounds 1, 2, 4 and 5 with nobody at the keys | all: 16,639; 8,464; 17,425; 17,327; 17,219; 17,253 |
+| round 1 played to its clear | 15,025 of 15,029: STAGE CLEAR's three; the fourth line differs in its printed time alone |
+| rounds 4 and 5 played to their real ends | 10,117 of 10,120 and 15,254 of 15,257: STAGE CLEAR's three in each |
+| round 2 played to its clear | all 4,425 up to the van's arena (86.33 s). The arena takes 7 frames more (1.57 s, 1.45 before), so the fight goes another course: the clear at tick 4,197, 4,161 before |
+
+- **V [HV1] the arena and the door:** 21 pictures of the arena paired by number, layer B's half (patterns and names) byte for byte the same and the picture without sprites dot for dot; 15 of the door paired by its step, the names byte for byte, the shown
+  layer B dot for dot. A control with one byte of a row left out is refused (17 of 17 pairs).
+- **V [HV1] the rules at the ports** (chip.py --check): every one kept in the ten courses above, but for what the next line says of rule 3. Test ROM 58 breaks rule 1 in every one of them (17 commands with no key, 17,168 of 18,674 in round 1),
+  rule 7 at each STAGE CLEAR played, rule 10 in round 2.
+- **V [HV1] a fault of rule 3 that this step let through,** found by step HW59 while it merged this one and confirmed here by the source and by this step's own logs: on the way into rounds 2 and 5 the set-up selects registers 11 and
+  12 times with the CPU's interrupts on. The check took that for safe, the V9990's own interrupts being off (R#9 0); but P#6's VI is set all the same (TM2F saw it in openMSX), and the play's frame routine (msx/v9k/v9r.asm vq_v), which
+  the V9958's interrupt brings too, then selects R#10: between a selection and its data it would send the data to R#12 on, for the whole round. A few microseconds in a passage, so rare, and by chance on a real machine; no run here
+  met it. HW59 mends it on the merged tree.
+- **V [HV1] why map 1 was right all the same:** its commands left the masks open too, but nothing that layer B shows there lies on their lines: test ROM 58's round 1 under the rule, 469 of 469 pictures the same dots.
+- **V [HV1] tests:** v9rules.py finds 23 faults in test ROM 58, none here; nine tests, seven of them with a fault put in on purpose. The suite: 531 tests in 51 files, one file failed, tests/test_jy5.py: rounds 1 and 2's byte record
+  (tests/data/jy5_r12code.json) does not know this step's bytes. The four lints are clean.
+
+**The byte record is made anew on the merged tree,** not here (another step's tree changes it as well): `python3 tools/v9k/jy5/r12code.py --put W/nft58_runs/rom/plain/game_v9k_test58_d4 MERGED_D4 MERGED_PLAIN` with that tree's builds; r12code.py MEANT
+names this step's places. Tried with this step's builds: every place told, and tests/test_jy5.py then passes.
+
+**Inferred (I):**
+- Round 4's "small fault at its end" on the real machine is the striped man: it is the only thing the rule spoils there, but there is no photo of it.
+- What a real chip leaves in the other layer is known for a fill of 1111h alone (30h, from the photos). Round 4's window filled with 0000h: stripes in the model, perhaps holes on the chip.
+- The van's arena may have been garbled on a real chip; the manual does not say what a write does to the byte read ahead, and openMSX does not model it. The new form is the one that the power-on test uses on every machine.
+
+**Decided:** the van's copies stay in: the door's is right and the whole games found nothing against them.
+
+**Open:** no real machine has run this code; the set-ups of rounds 2 and 5 (rule 3, above) until HW59's mending is merged. The rest is under "Open" in docs/HW_V9990.md.

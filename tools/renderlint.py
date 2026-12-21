@@ -44,6 +44,7 @@ FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',
        'x_si_h2': 'R',     # (jy2) sprites_init's end on maps 3-7 (msx/sprinit_far.asm), in msx/far7.asm
        'sih4': 'R',        # (jy5) as x_si_h2, its map 4 part
        'sih5': 'R',        # (nf2) and its map 3 part
+       'nim_rom': 'K',     # (hr1) the neutral interrupt routine (msx/far19.asm): it reads S#0 and returns; nim_on copies it
        'x_hit_s': 'K',     # (jy5) map 4's pump in x_xs_loop2, with the shots' marks by slot before it
        'x_xs_loop2': 'K'}  # routine -> 'K' or 'R': overrides of the heuristic; (m2h2) map 2's crowd loop (msx/ramx.asm) is the logic's: it names pump, an entry point, as map 1's loop does
 # (TM3H: the V9990 front's fs_dark, fsd_k and cursor routines draw through fx_go and the V9938 layer's calls)

@@ -596,3 +596,10 @@ were never changed.
   if the room is still enough. The six lists pack to 7,471 bytes (tools/zx0.py: M5 1,353, M6 2,362, M7 2,229, S5 549, S6 513, S7 465), if a later round would rather have them from the ends of the effects' banks.
 - Looked at and left: BIKE, SPN and ED (round 1 reads all three in play); FAR21 (bank 47: round 2 runs its cg_trim, msx/vscroll_far.asm lv_trim); FAR28 (bank 54: rounds 2 and 4 call it in play). In a V9990 build both hold mostly code that never runs:
   gated, each would have some 7.9 KB of room for code (an estimate: not built).
+
+## Measured: V9990 edition, hv1, every map drives the V9990 as map 1 does (2026-12-21)
+
+- **315 bytes in six banks** differ from test ROM 58 (D4, plain): 23 write masks at their places (banks 1, 35, 56, 60), STAGE CLEAR's colours (bank 60), the van's copies (banks 34, 59). No other routine moved.
+- FAR34 (bank 60): sc_pal, 72 bytes at B950h, in the zeros before BFF0h; 1,624 of them are left.
+- FAR33 (bank 59): the arena's copies (msx/v9k/v9vanr.asm), 116 bytes at A57Fh, in the zeros before m2k3's part (AC00h); 1,549 of them are left.
+- FAR8 (bank 34): vd_row, 31 bytes at B5A3h, past the bank's tables: 5,570 bytes now, 574 left up to B800h.

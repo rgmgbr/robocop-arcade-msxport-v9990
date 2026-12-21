@@ -479,73 +479,75 @@ vf_rg:  db 005h,000h,042h, 0,0,0,0, 000h, 0, 000h, 0, 000h,000h, 0,0, 248,0, 0,0
 ; The commands (P1's space: x 0-255 layer A's patterns, 512-767 layer B's (X bit 9 picks the layer, bit 8 is not used),
 ; 128 bytes a line; layer A's names from line 1920 at x 512, layer B's from 1984; a name 4 pixels): SX, SY, DX, DY, NX,
 ; NY, ARG, LOP, WM, FC, BC, CMD
+; (HV1) WM is the destination's half alone, 00FFh at DX 0-511 and FF00h at 512 on: Yamaha's chip writes the other
+; layer's bytes too where the mask leaves them open (docs/HW_V9990.md rule 1); openMSX never does.
 vfc_b:  dw 0,0, 512,0, 256,512              ; (TM3I) layer B's lines 0-511 black (LMMV; x_front's whole-VRAM clear's
         db 0,0Ch                                ; second half till TM3H)
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 020h
 vfc_f:  dw 0,0, 248,1984, 8,8               ; VF_ZA's pixels 0 (LMMV)
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 000FFh,0,0
         db 020h
         dw 0,0, 648,1088, 8,8               ; VF_ZB's
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 020h
         dw 512,2042, 512,1947, 128,1        ; layer B's row 58 into layer A's row 27 (LMMM)
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 512,1947, 512,1948, 128,26       ; down: layer A's blank view
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 640,2015, 512,1920, 128,27       ; page 2's view into page 0's
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
 vfc_p:  dw 640,2015, 644,2015, 4,27         ; page 2's column 0 across: 1, 2, 4, 8, 16 names
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 640,2015, 648,2015, 8,27
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 640,2015, 656,2015, 16,27
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 640,2015, 672,2015, 32,27
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 640,2015, 704,2015, 64,27
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 512,1947, 512,1948, 128,26       ; the scratch's row down
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 512,1947, 640,2015, 128,27       ; OR'ed into page 2's view: 32 r + c
         db 0,0Eh
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 640,2015, 640,1920, 128,27       ; page 1's view: a copy
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
 vfc_q:  dw 512,1947, 512,1948, 128,26       ; the scratch's 400h down
         db 0,0Ch
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 512,1947, 640,1920, 128,27       ; OR'ed into page 1's view: 1,024 + 32 r + c
         db 0,0Eh
-        dw 0FFFFh,0,0
+        dw 0FF00h,0,0
         db 040h
         dw 0,0, 512,2015, 128,27            ; layer B's blank view: VF_ZB's name (LMMV)
         db 0,0Ch
-        dw 0FFFFh,VF_ZB,0
+        dw 0FF00h,VF_ZB,0
         db 020h
 
 v9b_fend:                       ; (K10a, msx/far3.asm fr_out, interrupts off) the front's end: the V9990's frame
@@ -1703,8 +1705,8 @@ vcb1:   ld (hl),0
 vo_go:  ld (vo_cb+20),a         ; OP (every register of the command written before it: TM3C, the FPGA V9990s)
         ld a,0Ch
         ld (vo_cb+13),a         ; LOP: the source
-        ld hl,0FFFFh
-        ld (vo_cb+14),hl        ; WM
+        ld hl,000FFh
+        ld (vo_cb+14),hl        ; WM: layer A's half alone (HV1: every one of these goes to DX 0-255)
         call vo_ce              ; (the engine idle)
         di
         ld a,32
@@ -2317,7 +2319,7 @@ v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off
         ld de,V9_DISP           ; V9990's flags are set
         ld bc,v9_vecend-v9_vecst
         ldir
-        call v9b_ram0
+        call v9b_ilh            ; (HW59) V9_ILH after it, then v9b_ram0
         push af
         call v9b_rclr           ; (K3v) the renderer's state for the round (msx/v9k/v9hud.asm)
         call V9R_AT+9           ; v9_round
@@ -2533,6 +2535,25 @@ vcl_fw:                         ; (m2dth) vcl2's frame: the switch in a vertical
         ld a,(V9_VBL)
         ld (hl),a
         jp vo_frame
+; (HW59, 2026-12-21) V9_ILH, copied past the dispatcher at each round's set-up (v9b_isr): the frame's set_il (msx/v9k/v9r.asm vq_v), but
+; not while V9_HOLD is 2. The V9990 raises P#6's VI with R#9 0 too, and the set-ups of rounds 2 and 5 run in the texts' black with the
+; interrupts on, where map 1's has them off: R#10 selected there between a register's selection and its data sent the data to R#12 on, and
+; the whole round kept it (the sprites' patterns, the palette or a run of patterns at a wrong place). v9s_round writes R#10 before R#9 3, so
+; the play's first line interrupt comes at its line
+v9b_ilh: ld hl,ilh_rom
+        ld de,V9_ILH
+        ld bc,ilh_end-ilh_rom
+        ldir
+        jp v9b_ram0
+ilh_rom: ld a,(V9_HOLD)
+        cp 2
+        ret z
+        ld a,V9_IL_BLK
+        jp r0_setil
+ilh_end:
+        if (V9_DISP+v9_vecend-v9_vecst > V9_ILH) | (V9_ILH+ilh_end-ilh_rom > ISR8_AT)
+        error "msx/v9k/v9boot.asm: V9_ILH (msx/equ.inc) meets the dispatcher's copy or ISR8_AT"
+        endif
         if $ > M2X_AT
         error "msx/v9k/v9boot.asm: FAR30 reaches m2r2's exports (msx/v9k/v9ram.inc M2X_AT)"
         endif

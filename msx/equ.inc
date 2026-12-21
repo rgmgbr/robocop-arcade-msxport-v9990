@@ -22,6 +22,13 @@ H_TIMI:    equ 0FD9Fh          ;   interrupt, at each VBL, and (M1F500b) in its 
 H_KEYC:    equ 0FDCCh          ;   (KEYCOD); msx/game.asm init makes them RET, with (D1) every hook between
                                ;   (FD9Ah-FDD5h: INITXT's and CHPUT's, msx/v9k/v9boot.asm's message) and H.KYEA
 H_KYEA:    equ 0FDD1h          ; (D1) the key scan's other hook (KEYINT, on a key's change)
+NIM_TAB:   equ 0FE00h          ; (HR1, the V9990 edition) the interrupts between the game's own routines (a restart's set-up,
+NIM_VEC:   equ 0FDh            ;   the front's end): IM 2 through 257 bytes of NIM_VEC to NIM_VEC x 257, a jump to NIM_RUN,
+NIM_RUN:   equ 0FDF0h          ;   which reads S#0 and returns. They lie in BASIC's and the disk's hooks, which nothing calls
+                               ;   any more, clear of restart's clear (C000h-F37Fh). It was the BIOS's routine (IM 1): on a
+                               ;   turbo R that one stands still, its PAUSE light on, while the PAUSE key's flip-flop is set
+                               ;   (port A7h bit 0), so a press during the play, where the game's own routine never looks at
+                               ;   it, held the next round's set-up till the key was pressed again
 BANK_4000: equ 05000h          ; (M1F500b) the Konami SCC mapper's registers of 4000h and 6000h: banks 0
 BANK_6000: equ 07000h          ;   and 1 there are set by init, not taken from power-on
 BANK_8000: equ 09000h
@@ -139,6 +146,8 @@ OPL_UP:    equ 22*(1-OPL_BAL)   ; (FX1) with an OPL4 and OPL_BAL 0, the effects 
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
                                ;   jumps to ISR8_AT; tools/ramlint.py --free 1:40), above the stack (K3c's CECEh lay in it)
+V9_ILH:    equ 0CFF4h          ; (HW59, V9K) the V9990's frame routine's way to set_il, past the dispatcher and V9_GATE (msx/v9k/v9boot.asm
+                               ;   v9b_ilh copies it with them): with V9_HOLD 2, out of the play, no register is selected
 SPLIT_R19E: equ SPLIT_R19-3+3*V9K ; the R800's first FH, the end of display line 195 (isr8_rom; TM2E: the V9990
                                ;   edition's at the split's line itself, 198: no wait)
 ISR8_AT:   equ 0D000h          ; the R800's interrupt routine (isr8_rom; ISR_RAM jumps to it): its timed

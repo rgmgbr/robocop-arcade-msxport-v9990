@@ -36,6 +36,24 @@ vt_xs2c:                        ; (m2tg2, D1: msx/van.asm vt_set) CY while map 2
         or a
         ret
         endif
+        if V9K
+vd_row:                         ; (HV1, 2026-12-20, msx/van.asm vds_c, a step of the van's door) A:DE = a row of layer B's names:
+        call vd_radr            ; to the row 32 rows from it, read whole into RAM (VD_BUF's room, SATBUF's second half: free
+        push de                 ; while v9_ready is 0), then written, never both in turn on P#0 (docs/HW_V9990.md rule 10).
+        ld hl,VD_BUF            ; Here, past the bank's tables, so that its code and tables stay at their places
+        ld bc,128*256+V9_VRAM
+        inir
+        pop de
+        ld a,d
+        xor 10h                 ; - 32 rows
+        ld d,a
+        ld a,7
+        call r0_wadr
+        ld hl,VD_BUF
+        ld bc,128*256+V9_VRAM
+        otir
+        ret
+        endif
         if $ > 0B800h
         error "msx/far8.asm: code at B800h on (the MSX Pico+ rule)"
         endif

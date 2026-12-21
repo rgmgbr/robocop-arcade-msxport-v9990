@@ -1,0 +1,72 @@
+"""The volumes (hs2, docs/HW_OPL4.md rule E5): tools/v9k/hs1/hsvol.py's verdict on a played game's log passes map 1's volumes on every
+passage and refuses each way of leaving them; and the driver sets the OPL4's mix in one way only, whatever the passage."""
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/v9k/hs1"))
+import hsvol  # noqa: E402
+
+ST = "opl_on 42 op_on 1 op_tune 5 op_fade 0 op_fdt 0 op_lvl 00 round %d map 2"
+
+
+def log(round_=4, mix=("1B", "00"), tl="0A", state=None, phrase="01", effect="06 2 13"):
+    """a small game: a start-up, map 1's tune, a voice, an effect; the same on another round, with that round's volumes as given"""
+    out, t = ["1.00000 M wav"], 2.0
+    for r, m, a, s, p, e in ((1, ("1B", "00"), "0A", ST % 1, "01", "06 2 13"), (round_, mix, tl, state or ST % round_, phrase, effect)):
+        out += [f"{t:.5f} M init {ST % r}", f"{t:.5f} w F8 00", f"{t:.5f} w F9 00", f"{t:.5f} w F8 {m[0]}", f"{t:.5f} w F9 {m[1]}",
+                f"{t + .1:.5f} M done {ST % r}", f"{t + 1:.5f} M cmd 06 {ST % r}", f"{t + 1:.5f} 0 43 {a}", f"{t + 1:.5f} 0 B0 2A",
+                f"{t + 2:.5f} M state {s}", f"{t + 3:.5f} M phrase 48 {s}", f"{t + 3:.5f} w 50 FF", f"{t + 3:.5f} w 50 {p}",
+                f"{t + 3:.5f} w 68 80", f"{t + 4:.5f} V {e}", f"{t + 9:.5f} M cmd FF {s}"]
+        t += 10
+    return "\n".join(out) + "\n"
+
+
+class Volumes(unittest.TestCase):
+    def verdict(self, **k):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "vol.txt").write_text(log(**k))
+            return hsvol.verdict([hsvol.Run(d)])
+
+    def test_map_1s_volumes_pass_on_another_round(self):
+        for r in (2, 3, 4, 5):
+            self.assertEqual(self.verdict(round_=r), [])
+
+    def test_each_way_of_leaving_them_is_refused(self):
+        faded, low = (ST % 4).replace("op_fade 0", "op_fade 7"), (ST % 4).replace("op_lvl 00", "op_lvl 0A")
+        for name, k in {"the music's mix lower": {"mix": ("36", "00")}, "the voices' mix lower": {"mix": ("1B", "09")}, "a carrier softer": {"tl": "14"},
+                        "the tune starts faded": {"state": faded}, "the carriers' offset": {"state": low}, "a voice not full": {"phrase": "15"},
+                        "an effect at the old volume": {"effect": "06 2 2"}, "a voice silent": {"phrase": "FF"}}.items():
+            with self.subTest(name):
+                self.assertTrue(self.verdict(**k), "the check passes " + name)
+
+    def test_the_table_of_the_effects_volumes_is_the_drivers(self):
+        s = (ROOT / "msx/sound.asm").read_text()
+        row = re.search(r"^fx_up:\s+db ([\d,]+)", s, re.M).group(1)
+        self.assertEqual([int(x) for x in row.split(",")], hsvol.UP)
+
+    def test_the_mix_is_set_in_the_start_up_alone(self):
+        """F8h and F9h written with map 1's values, by the start-up's two files and the watch's repeat of it, by nobody else (the wave
+        part's ports have one owner: tests/test_hs1.py Ports)"""
+        equ = (ROOT / "msx/equ.inc").read_text()
+        self.assertRegex(equ, r"(?m)^OPL_BAL:\s+equ 0\b")
+        self.assertRegex(equ, r"(?m)^OPL_MIX:\s+equ 01Bh\+")
+        player = (ROOT / "msx/opl4/player.asm").read_text()
+        self.assertRegex(player, r"(?m)^OP_LVL:\s+equ 10\*OPL_BAL\b", "the carriers' offset (op_lvl): 0 with OPL_BAL 0, on every round")
+        found = {}
+        for f in sorted((ROOT / "msx").rglob("*.asm")) + sorted((ROOT / "msx").rglob("*.inc")):
+            if "probe" in str(f.relative_to(ROOT)):
+                continue
+            for line in f.read_text(errors="replace").splitlines():
+                code = line.split(";")[0]
+                if re.search(r"\bld\s+de,0F[89][0-9A-F]{2}h", code) and "opl4" in str(f):
+                    found.setdefault(f.name, []).append(re.sub(r"\s+", " ", code.strip()))
+        self.assertEqual(found, {"okiload.asm": ["ld de,0F800h+OPL_MIX", "ld de,0F900h", "ld de,0F81Bh"], "player.asm": ["ld de,0F81Bh", "ld de,0F900h"],
+                                 "pwdet.asm": ["ld de,0F800h+OPL_MIX"]})        # (the watch's, for a chip that had stopped answering)
+
+
+if __name__ == "__main__":
+    unittest.main()

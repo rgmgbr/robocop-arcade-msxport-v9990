@@ -563,8 +563,9 @@ vq_v:   bit 0,b
         out (V9_INT),a
         xor a
         ld (hud_st),a
-        ld a,V9_IL_BLK          ; (TM2A) the blank's runs from the line interrupt in the vertical blank
-        call set_il
+        ld a,V9_IL_BLK          ; (TM2A) the blank's runs from the line interrupt in the vertical blank; (HW59) by V9_ILH (msx/equ.inc):
+        call V9_ILH             ; set_il, but nothing selected out of the play (V9_HOLD 2), where a set-up writes registers with the
+                                ; interrupts on (docs/HW_V9990.md rule 3)
         ld a,(v9_ready)         ; (K4c) a new scene's colours with its first picture, before the runs write them
         or a
         jr z,vq_s

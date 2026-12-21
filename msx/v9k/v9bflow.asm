@@ -3,11 +3,12 @@
 ;
 ; - fb_go: map 2's end (fl_go), its clear text over, the display black and its points given. The round is the restart's
 ;   front mode 3, as in the MSX2 edition (msx/game.asm rs_det: bn_entry). The arcade's text comes 10 frames (167 ms) after
-;   the last one; fl_rs's restart took 290 ms with an OPL4, snd_init twice (93 ms each). So the sound goes on through this
-;   one (fb_rs): no snd_init, its RAM kept (the driver is silent since the clear's end, and runs the same in the round);
-;   the rest of the game's RAM is cleared as fl_rs does, but st_carry (the score, the lives, round 3), the energy and its
-;   maximum. The black's start goes with it by the turbo R's system timer (FB_T0 in page 0's RAM, which a restart leaves
-;   alone), so that the round's text starts at the arcade's frame whatever the restart took (msx/v9k/v9bonus.asm b9_tw).
+;   the last one. Its restart (fb_rs) is fl_rs's without the sound: all the game's RAM cleared, but st_carry (the score, the
+;   lives, round 3), the energy and its maximum. (hs1) The whole start-up of the sound follows in the round's own part
+;   (msx/v9k/v9bonus.asm b9_go: snd_init, then pcm_front, as the front's), as on every way into a round (docs/HW_OPL4.md):
+;   from bn2 to test ROM 58 the sound went on through this one with its RAM kept, to save its 95 ms. The black's start goes
+;   with it by the turbo R's system timer (FB_T0 in page 0's RAM, which a restart leaves alone), so that the round's text
+;   starts at the arcade's frame, or at the first one after it once all is done (msx/v9k/v9bonus.asm b9_tw).
 ; - fb_d4 (D4 test builds): the 3 key at START (msx/gameinit_far.asm: snd_init there, below B800h), a new game's lives,
 ;   energy and score; no black owed.
 ; - fb_end: the round's end (its rating over, or a cheat build's F5), from FAR9: (jy2) round 4, map 4, by its text
@@ -31,7 +32,7 @@ fb_go:
         ld a,(st_round)
         inc a
         ld (de),a
-fb_rs:                          ; the restart: fl_rs's shutdown without its snd_init, its clear without the sound's RAM
+fb_rs:                          ; the restart: fl_rs's shutdown and clear, without its snd_init (b9_go's comes after the clear)
         di
         ld a,9                  ; the V9990's interrupts off, its flags cleared
         out (V9_SEL),a
@@ -99,16 +100,11 @@ fbr3:   exx
         ld a,3
         ld (front_mode),a
         jp rs_det
-fb_ctab:                        ; (first byte, its length less one) C000h-F37Fh but the stack's top (two words), the
-        dw 0C000h, PCM_ISR-0C000h-1     ; effects' line routine and the music's guard (SND_RUN), st_carry, the sound's RAM
-        dw OM_RAM, STK_TOP-8-OM_RAM-1
+fb_ctab:                        ; (first byte, its length less one) C000h-F37Fh but the stack's top (two words) and st_carry
+        dw 0C000h, STK_TOP-8-0C000h-1
         dw STK_TOP, st_carry-STK_TOP-1
-        dw st_carry+ST_CARRY, SNDR-st_carry-ST_CARRY-1
-        dw SFXR_END, 0F37Fh-SFXR_END
+        dw st_carry+ST_CARRY, 0F37Fh-st_carry-ST_CARRY
         dw 0, 0
-        if (SND_RUN+1 > OM_RAM) | (PCM_ISR+64 > SND_RUN) | (SFXR != SNDR_END)
-        error "msx/v9k/v9bflow.asm: fb_ctab's gaps are not the sound's RAM"
-        endif
 
 fb_d4:                          ; (st_carry's lives and round set by the caller, its score 0; interrupts off or on, IM 1)
         di
@@ -155,6 +151,58 @@ m4_edph:                        ; A = ED_PH, 0 on maps 3 and 4 (their bosses' ph
 m4e1:   ld a,(ED_PH)
         or a
         ret
+
+; (HV1, 2026-12-20) A STAGE CLEAR colour (msx/v9k/v9text.asm sc_hud's first picture, every round) in a line's blank, as map 1's
+; bands (msx/v9k/v9r.asm bandw; docs/HW_V9990.md rule 7): the picture is built while the V9990 draws the one before it, and
+; a palette byte written then shows as a dot on the real chip (TM2A). The routine runs in RAM (the R800 reads the cartridge
+; slowly: a line's blank would be over), in CELLBUF: free there, the map's HUD has uploaded its cells. The interrupts are off
+; 20 us at most at a time (the HUD's line interrupt waits no longer), so a line's end is looked for in short tries.
+SC_PALW:   equ 8                ; a try's reads of the status after the first (~1.1 us each)
+sc_pal:                         ; A = the entry, HL -> its R, G, B; interrupts on at the end
+        add a,a
+        add a,a
+        push af
+        ld de,CELLBUF           ; its bytes, then the routine
+        ld bc,3
+        ldir
+        ld hl,sc_palr
+        ld bc,sc_pale-sc_palr
+        ldir
+        pop af
+        ld d,a                  ; D = R#14
+        ld hl,CELLBUF
+        jp CELLBUF+3
+sc_palr:                        ; (at CELLBUF + 3: relative jumps only)
+        ld e,0                  ; 256 tries (~3 ms) at most
+scr1:   ld bc,SC_PALW*256+V9_PALP
+        di
+        ld a,14
+        out (V9_SEL),a
+        ld a,d
+        out (V9_REG),a
+        in a,(V9_STAT)          ; HR 0: a line's picture (HR 1: its blank is under way, the next line's then)
+        and 20h
+        jr nz,scr3
+scr2:   in a,(V9_STAT)          ; HR 1: the picture's end, the right border
+        and 20h
+        jr nz,scr4
+        djnz scr2
+scr3:   ei
+        dec e
+        jr nz,scr1
+        di                      ; past the cap: written all the same
+scr4:   ld a,V9_BANDD           ; past the right border
+scr5:   dec a
+        jr nz,scr5
+        outi
+        outi
+        outi
+        ei
+        ret
+sc_pale:
+        if sc_pale-sc_palr+3 > 64
+        error "msx/v9k/v9bflow.asm: sc_palr passes CELLBUF's first 64 bytes"
+        endif
 
         ds fb_endx-$, 0         ; the entries' fixed places (msx/equ.inc)
         jp fb_end

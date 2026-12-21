@@ -21,7 +21,7 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parents[3] / "tests" / "data" / "jy5_r12code.json"
 # the fixed code, RAM2 with RAM3, the overlay; the far banks a round's tick or picture runs
 SEGS = ["code", "ram2", "ramx", "far", *(f"far{n}" for n in (4, 5, 6, 7, 8, 10, 18, 19, 24, 29, 30, 31, 32, 33))]
-BASE = {"code": 0x4000, "ram2": 0xD680, "ramx": 0xC300}
+BASE = {"code": 0x4000, "ram2": 0xD680, "ramx": 0xC300, "far31": 0x0100}         # (far31: the renderer, copied to page 0)
 PART = 64
 # the test ROM's number's digits (not compared): msx/weapons.asm's row and the renderer's message and HUD (V9_TESTID)
 NUM = {"ram2": (0xE37E, 0xE381), "far30": (0xB291, 0xB292, 0xB2A9, 0xB2AA, 0xB37B, 0xB37C, 0xB705, 0xB70A)}
@@ -39,6 +39,8 @@ WHY = {                                     # label before the place: what is th
     "sdl1": "msx/cold_far.asm sd_life's end (jystand, the user's order of 2026-12-18): once a lost life, between its closing and its "
             "opening, the jump to sdl_st, which makes him stand",
     "mp_bank3": "msx/v9k/v9rset.asm: map 3's banks (nf2), in nine bytes that held nothing",
+    "xvt1": "msx/cold_far.asm x_vdp_tb's call of the V9990's part of a restart, by msx/far19.asm nim_fx (hr1: the neutral interrupt routine after it): "
+            "once a restart, never in a tick or a picture",
 }
 
 # (segment, from this label and offset, to this one, what): run by rounds 1 and 2, changed on purpose, shown equal in play
@@ -52,6 +54,20 @@ MEANT = [
     ("far19", "sd_life", 3, "sd_life", 12, "msx/cold_far.asm: a lost life's closing, by the map: cp 3, jr c for cp 4, jr nz (the same time)"),
     ("far30", "mps3", 1, "mps3", 4, "msx/v9k/v9rset.asm: the place of mp_stm"),
     ("far30", "mps4", 0, "mp_bank4", 0, "msx/v9k/v9rset.asm: whose set a map shows, its banks, its own sites: once a set's load, map 3 added"),
+    # HV1 (2026-12-20), the V9990 as a real machine wants it (docs/HW_V9990.md). Shown equal in play by tools/v9k/hv1/chip.py --same against test ROM 58
+    ("code", "v9lmmm", 15, "v9lmmm", 16, "msx/game.asm: the cells' copies' write mask: layer A's half alone (the same time)"),
+    ("far30", "vfc_b", 14, "vfc_q", 57, "msx/v9k/v9boot.asm: the clears' write masks (power-on, the front)"),
+    ("far30", "vo_go", 10, "vo_go", 11, "msx/v9k/v9boot.asm: the windows' write mask"),
+    ("far8", "vdc1", 13, "vdc1", 33, "msx/van.asm: the van's door's names by msx/far8.asm vd_row: read whole, then written"),
+    ("far33", "vs1r", 0, "vtn_rom", 62, "msx/v9k/v9vanr.asm, in FAR33's free room: map 2's arena's copies, read whole, then written"),
+    ("far33", "vs1a", 25, "vs1a", 51, "msx/v9k/v9van.asm vs1: vs1r's call"),
+    ("far33", "vs2", 1, "vs2", 3, "msx/v9k/v9van.asm vs2: vs2c's call for vv_ram's"),
+    ("far33", "vs2a", 15, "vs2a", 40, "msx/v9k/v9van.asm vs2: vtn's call"),
+    ("far33", "vz_rom", 30, "vz_rom", 41, "msx/v9k/v9van.asm: where vt_run was"),
+    # HW59 (2026-12-21), no register selected out of the play (docs/HW_V9990.md rule 3): two addresses, and a routine in a hole that held nothing
+    ("far31", "vq_v", 14, "vq_v", 16, "msx/v9k/v9r.asm: the line interrupt set by way of V9_ILH: one test and two jumps more at each VI in play"),
+    ("far30", "v9b_isr", 16, "v9b_isr", 18, "msx/v9k/v9boot.asm: once a round's set-up, by v9b_ilh to v9b_ram0"),
+    ("far30", "v9b_ilh", 0, "ilh_end", 0, "msx/v9k/v9boot.asm: v9b_ilh and what it copies to V9_ILH"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

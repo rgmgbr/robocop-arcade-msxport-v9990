@@ -250,8 +250,8 @@ xvt1:
         if V9K
         ld a,FAR30_BANK         ; (K3c) the V9990 (msx/v9k/v9boot.asm v9b_boot)
         ld hl,FAR_AT
-        call fx_far
-        endif
+        call nim_fx             ; (HR1) fx_far, then the neutral interrupt routine: msx/far19.asm, at the bank's end, so that
+        endif                   ; everything of rounds 1 and 2 here keeps its place (tools/v9k/jy5/r12code.py)
         ld a,(TB_KIND)
         or a
         ret nz

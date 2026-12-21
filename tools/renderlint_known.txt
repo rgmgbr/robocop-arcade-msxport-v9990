@@ -1934,3 +1934,4 @@ entry robo_sprites # (m2h4) msx/far6.asm's assembly-time guard only: w1_img's co
 entry rs_s8        # (m2h4) msx/far6.asm's assembly-time guard only: w1_img's copy ends before rs_s8 (586Fh)
 port far6.asm:w1_end    # (m2y) msx/far6.asm tgi_img (TG_GO's image, after w1_end): writes tc_get's first 3 bytes back and jumps to it at its first call off map 2; no VDP access (tc_get's own V9958 work is tc_load's, empty on this edition)
 port far6.asm:m4_w1on   # (m2y) msx/far6.asm m4_w1on puts a jp TG_GO over tc_get's first 3 bytes on map 2 (the V9958's tile bookkeeping off the van's RAM); no VDP access
+entry vd_row       # (hv1) msx/far8.asm: the door's names, a row read whole into RAM and written (FAR8, run from vn_dstep as vd_cell, v9_ready 0)
