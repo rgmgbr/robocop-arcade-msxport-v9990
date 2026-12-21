@@ -23,7 +23,8 @@ Test ROMs 40 to 44 (FX1: the phrases and the effects up by the music's rise) rea
 
 ## 1. The rules
 
-"V" is the volume or level as written; times in openMSX unless a real chip is named. "Checked by" names what refuses a build or a run that breaks the rule.
+"V" is the volume or level as written; times in openMSX unless a real chip is named. "Checked by" names what refuses a build or a run that breaks the rule;
+hssil.py, hslev.py and hsphr.py print figures and refuse nothing: they are read by hand.
 
 ### A. Who touches the chip, and how
 

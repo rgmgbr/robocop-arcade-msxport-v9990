@@ -33,7 +33,7 @@ SENDERS = {
     ("v9front.asm", "fvea"): "by DX's bit 9 (fve9)",
     ("v9boot.asm", "vfb1"): "vfc_b's own",
     ("v9boot.asm", "vfr1"): "the tables vfc_f, vfc_p, vfc_q's own",
-    ("v9boot.asm", "vo_go"): "00FFh: map 1's windows are in layer A's half",
+    ("v9boot.asm", "vo_go"): "00FFh: the opening and closing windows of rounds 1, 2, 4 and 5 are in layer A's half",
     ("v9text.asm", "fl_cmd"): "fl_cmdt's 00FFh: the text page is layer A's",
     ("v9text.asm", "m2_go"): "00FFh: map 2's windows are in layer A's half",
     ("v9text.asm", "m2rsg1"): "m2_wset's 00FFh",

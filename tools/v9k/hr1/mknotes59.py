@@ -38,13 +38,15 @@ NEW = [
     "the PAUSE key does nothing in the game any more, neither at once nor later. In test ROM 56 a press during the play showed "
     "nothing, but the machine then stood still, its PAUSE light on, on the way into the next round or into the name entry, until the "
     "key was pressed again. The machine's own pause routine no longer runs while the game does;",
-    "the music that was missing in round 4 and at the name entry, both times right after such a standstill: the standstill was the "
-    "only difference from round 2, whose music (the same tune) was heard, and it cannot happen any more. The bonus round now also sets "
-    "up the sound chips from nothing, as every other round does; its first text comes 0.07 second later for it. The volumes are round "
-    "1's on every round and at the name entry, for the music, the voices and the effects: that was checked over a whole game. Only a "
-    "real machine can confirm that the music is back;",
+    "the music that was missing in round 4 and at the name entry, both times right after such a standstill: the standstill is the one "
+    "fault that we found there (round 2, with the same tune and no standstill, was heard), and it cannot happen any more. The bonus "
+    "round now also sets up the sound chips from nothing, as every other round does; its first text comes 0.07 second later for it. "
+    "The volumes are round 1's on every round and at the name entry, for the music, the voices and the effects: that was checked over "
+    "a whole game. Only a real machine can confirm that the music is back;",
     "the three colours of STAGE CLEAR, in every round, and the van's coming in round 2 now use the V9990 in round 1's way: before, a real "
     "machine could show a few dots, or a block, of wrong colours there;",
+    "a rare fault that nobody has told us of: now and then (by our estimate, once in several hundred times) the way into round 2 or into "
+    "round 5 could leave the picture of that whole round spoiled, with torn figures or wrong colours. It cannot happen any more;",
     "the test number above his lives and on the turbo R's screen is 59;",
     "but for that, rounds 1 to 5 should look and sound as in test ROM 58."]
 
@@ -55,11 +57,14 @@ WATCH = [
     "it looks like and when it comes.",
     "**From one round into the next, and into the name entry:** the machine should never stand still there, whatever keys were pressed "
     "before, PAUSE included. If it does: on which way, and whether the PAUSE light is on.",
-    "**With an OPL4, the music:** whether it plays from the first second of every round, of the bonus round and of the name entry, and "
+    "**With an OPL4, the music:** whether it plays from the start of every round, of the bonus round and of the name entry, and "
     "whether it is as loud against the shots and the voices as in round 1 (the bonus round's and the name entry's tunes are a little "
     "softer by themselves, as in the arcade). If it is missing or too low anywhere, please take a photo of the turbo R's own screen at "
     "that moment (the sound monitor below), and tell us whether you hear RoboCop draw his gun and the cries, or only shots and "
     "explosions, and after which sound the music comes back, if it does.",
+    "**With an OPL4, round 4 reached in two ways,** if you can: once with the bonus round played until its time is over (its results "
+    "then have no music, as in the arcade: some 25 seconds without any before round 4), and once with the F5 ROM, F5 pressed in the "
+    "middle of the bonus round (some 6 seconds without any). Does round 4 have its music both times?",
     "**Rounds 4 and 5:** the same three things. Round 5 has not been on a real machine yet."]
 
 INTRO = "Test ROM 59 (on the turbo R's screen: \"ROBOCOP V9K TEST59 OPL4 MONITOR\")"

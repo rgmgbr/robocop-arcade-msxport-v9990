@@ -7,7 +7,7 @@
 #   ::cq_only  the courses to run (default: all but chain)
 #   ::cq_shots the seconds at which each course keeps its picture (default: none), for tools/v9k/bn2/shot.py (a sheet; --pairs REF FOLDER)
 # The courses, FS-A1GT + gfx9000 + MoonSound where not said:
-#   f5      the five rounds by F5, 290 s: every opening, closing, STAGE CLEAR, text, the bonus round, the end, the front
+#   f5      the five rounds by F5, 290 s: every opening, closing, text, the bonus round, the end, the front (F5 skips STAGE CLEAR: r1, r2, r4c, r5c show it)
 #   r1, r2  rounds 1 and 2 played to their clears by keys (tools/v9k/jy5/r12run.tcl's)
 #   o1, o2, o4, o5   rounds 1, 2, 4 and 5 with nobody at the keys: his lives lost, the deaths' windows, GAME OVER, the front (FS-A1ST, no OPL4)
 #   idle    nobody at the keys from the reset (FS-A1ST)

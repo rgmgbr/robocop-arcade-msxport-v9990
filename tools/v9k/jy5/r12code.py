@@ -21,7 +21,7 @@ from pathlib import Path
 DATA = Path(__file__).resolve().parents[3] / "tests" / "data" / "jy5_r12code.json"
 # the fixed code, RAM2 with RAM3, the overlay; the far banks a round's tick or picture runs
 SEGS = ["code", "ram2", "ramx", "far", *(f"far{n}" for n in (4, 5, 6, 7, 8, 10, 18, 19, 24, 29, 30, 31, 32, 33))]
-BASE = {"code": 0x4000, "ram2": 0xD680, "ramx": 0xC300}
+BASE = {"code": 0x4000, "ram2": 0xD680, "ramx": 0xC300, "far31": 0x0100}         # (far31: the renderer, copied to page 0)
 PART = 64
 # the test ROM's number's digits (not compared): msx/weapons.asm's row and the renderer's message and HUD (V9_TESTID)
 NUM = {"ram2": (0xE37E, 0xE381), "far30": (0xB291, 0xB292, 0xB2A9, 0xB2AA, 0xB37B, 0xB37C, 0xB705, 0xB70A)}
@@ -64,6 +64,10 @@ MEANT = [
     ("far33", "vs2", 1, "vs2", 3, "msx/v9k/v9van.asm vs2: vs2c's call for vv_ram's"),
     ("far33", "vs2a", 15, "vs2a", 40, "msx/v9k/v9van.asm vs2: vtn's call"),
     ("far33", "vz_rom", 30, "vz_rom", 41, "msx/v9k/v9van.asm: where vt_run was"),
+    # HW59 (2026-12-21), no register selected out of the play (docs/HW_V9990.md rule 3): two addresses, and a routine in a hole that held nothing
+    ("far31", "vq_v", 14, "vq_v", 16, "msx/v9k/v9r.asm: the line interrupt set by way of V9_ILH: one test and two jumps more at each VI in play"),
+    ("far30", "v9b_isr", 16, "v9b_isr", 18, "msx/v9k/v9boot.asm: once a round's set-up, by v9b_ilh to v9b_ram0"),
+    ("far30", "v9b_ilh", 0, "ilh_end", 0, "msx/v9k/v9boot.asm: v9b_ilh and what it copies to V9_ILH"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,
