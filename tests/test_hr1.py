@@ -5,6 +5,7 @@
 - the four IM 1 left in the code (msx/far2.asm, msx/far15.asm, msx/v9k/v9text.asm fl_rs, msx/v9k/v9bflow.asm fb_rs) lead to a restart with the
   interrupts off: no EI between them and their jump.
 The run that shows it: tools/v9k/hr1/pause.tcl; its verdict, pause.py, is tested here on logs with each fault put in."""
+import os
 import re
 import sys
 import unittest
@@ -22,7 +23,9 @@ def labels(path):
 
 
 def built():
-    """the newest V9990 build's prefix, or None"""
+    """the prefix of the V9990 build that HS1_BUILD names, or of the newest one, or None"""
+    if os.environ.get("HS1_BUILD"):
+        return os.environ["HS1_BUILD"]
     f = [p for p in ROM.glob("game_v9k*.far41.labels") if p.with_name(p.name[:-len(".far41.labels")] + ".rom").exists()] if ROM.is_dir() else []
     return str(max(f, key=lambda p: p.stat().st_mtime))[:-len(".far41.labels")] if f else None
 

@@ -8,6 +8,7 @@ the write mask FFFFh, which openMSX forgives. Such code cannot come back:
 
 The rules that only a running game shows are tools/v9k/hv1/chipq.tcl's and chip.py's (docs/HW_V9990.md)."""
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -16,12 +17,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build")
-sys.path.insert(0, str(ROOT / "tools/v9k/hv1"))
+sys.path[:0] = [str(ROOT / "tools/v9k/hv1"), str(ROOT / "tools/v9k/nf0")]
 import v9rules  # noqa: E402
+import z80mini  # noqa: E402
 
 
 def newest():
-    """the prefix of the newest build with its label files, or None"""
+    """the prefix of the build that HS1_BUILD names, or of the newest one with its label files, or None"""
+    if os.environ.get("HS1_BUILD"):
+        return os.environ["HS1_BUILD"]
     p = [q for q in (BUILD / "rom").glob("game_v9k*.code.bin") if Path(str(q)[:-9] + ".labels").exists() and Path(str(q)[:-9] + ".far34.bin").exists()]
     return str(max(p, key=lambda q: q.stat().st_mtime))[:-9] if p else None
 
@@ -107,6 +111,85 @@ class Rom(unittest.TestCase):
             self.assertGreaterEqual(b.count(k), 1)
             f.write_bytes(b.replace(k, bytes.fromhex("21ffff22"), 1))
             self.assertEqual(len(v9rules.rom(c)[0]), 1)
+
+
+def labels(path):
+    return {m[1]: int(m[2], 16) for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", Path(path).read_text(), re.M)}
+
+
+class Ram:
+    def __init__(self):
+        self.raw = bytearray(65536)
+
+    def rd(self, a):
+        return self.raw[a & 0xFFFF]
+
+    def wr(self, a, v):
+        self.raw[a & 0xFFFF] = v
+
+
+class Frame(unittest.TestCase):
+    """Rule 3 (HW59, 2026-12-21): the play's frame routine (msx/v9k/v9r.asm v9_irq), run from the ROM in a small Z80. The chip sets P#6's VI with R#9 0 too, and the
+    V9958's interrupt then brings that routine; rounds 2 and 5 are set up with the interrupts on. So out of the play (V9_HOLD 2) it must select no register: one
+    selected between a set-up's selection and its data sent the data to another register for the whole round. On the renderer's page 0 as rounds 1 and 2 run it, and
+    with round 4's and round 5's pieces over it"""
+    VI = [(0x66, 1), (0x64, 10), (0x63, 227), (0x63, 0)]        # in the play: acknowledged, then R#10 = V9_IL_BLK and R#11 = 0
+
+    def setUp(self):
+        self.p = newest()
+        if not self.p:
+            self.skipTest("no build")
+        self.lab, self.bank = labels(self.p + ".labels"), {}
+        for n in (30, 31, 35, 41):
+            self.lab[n], self.bank[n] = labels(f"{self.p}.far{n}.labels"), Path(f"{self.p}.far{n}.bin").read_bytes()
+
+    def page0(self, over=None):
+        """the renderer's page 0, with a round's pieces (r4_ovl: a place, a length, the bytes; 0 ends)"""
+        b = bytearray(0x4000)
+        b[0x100:0x100 + len(self.bank[31])] = self.bank[31]
+        if over:
+            d, i, n = self.bank[over], self.lab[over]["r4_ovl"] - 0xA000, 0
+            while int.from_bytes(d[i:i + 2], "little"):
+                at, size = (int.from_bytes(d[i + k:i + k + 2], "little") for k in (0, 2))
+                b[at:at + size] = d[i + 4:i + 4 + size]
+                i, n = i + 4 + size, n + 1
+            self.assertGreater(n, 10)
+        return b
+
+    def frame(self, page, hold, flags=1, spoil=None):
+        """what the routine writes to the chip's ports, its page 3 part copied by the round's set-up itself (msx/v9k/v9boot.asm v9b_isr)"""
+        m, out = Ram(), []
+        m.raw[0:0x4000] = page
+        m.raw[0xA000:0xA000 + len(self.bank[30])] = self.bank[30]
+        c = z80mini.Z80(m, lambda p, v: out.append((p, v)))
+        c.inp = lambda p: flags if p == 0x66 else 0
+        c.traps = {self.lab[30][k]: (lambda z: None) for k in ("v9b_ram0", "v9b_rclr")}
+        c.traps[self.lab[30]["V9R_AT"] + 9] = lambda z: None            # (v9_round)
+        c.sp = 0xCFCE
+        c.call(self.lab[30]["v9b_isr"])
+        c.traps = {}
+        out.clear()
+        if spoil:
+            m.raw[spoil[0]] = spoil[1]
+        m.raw[self.lab["V9_HOLD"]] = hold
+        c.call(self.lab[30]["V9R_AT"] + 6)                              # (v9_irq by its jump, as the dispatcher calls it)
+        return out
+
+    def test_nothing_is_selected_out_of_the_play(self):
+        for over in (None, 35, 41):
+            with self.subTest(over):
+                p = self.page0(over)
+                self.assertEqual(self.frame(p, 2), [(0x66, 1)])
+                self.assertEqual(self.frame(p, 2, 3), [(0x66, 2), (0x66, 1)])       # (the line's flag too)
+                for hold in (0, 1, 0x85):                       # the play, a round's opening, a new life's
+                    self.assertEqual(self.frame(p, hold), self.VI)
+
+    def test_the_old_call_is_found(self):
+        p = self.page0()
+        i = self.lab[31]["vq_v"] + 13
+        self.assertEqual(p[i:i + 3], b"\xCD" + self.lab["V9_ILH"].to_bytes(2, "little"))
+        p[i + 1:i + 3] = self.lab[31]["set_il"].to_bytes(2, "little")   # (as test ROMs 23 to 58 had it)
+        self.assertEqual(self.frame(p, 2), self.VI)
 
 
 if __name__ == "__main__":

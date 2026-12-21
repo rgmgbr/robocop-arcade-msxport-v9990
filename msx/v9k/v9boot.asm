@@ -2319,7 +2319,7 @@ v9b_isr:                        ; (isr_install, after x_isr_copy, interrupts off
         ld de,V9_DISP           ; V9990's flags are set
         ld bc,v9_vecend-v9_vecst
         ldir
-        call v9b_ram0
+        call v9b_ilh            ; (HW59) V9_ILH after it, then v9b_ram0
         push af
         call v9b_rclr           ; (K3v) the renderer's state for the round (msx/v9k/v9hud.asm)
         call V9R_AT+9           ; v9_round
@@ -2535,6 +2535,25 @@ vcl_fw:                         ; (m2dth) vcl2's frame: the switch in a vertical
         ld a,(V9_VBL)
         ld (hl),a
         jp vo_frame
+; (HW59, 2026-12-21) V9_ILH, copied past the dispatcher at each round's set-up (v9b_isr): the frame's set_il (msx/v9k/v9r.asm vq_v), but
+; not while V9_HOLD is 2. The V9990 raises P#6's VI with R#9 0 too, and the set-ups of rounds 2 and 5 run in the texts' black with the
+; interrupts on, where map 1's has them off: R#10 selected there between a register's selection and its data sent the data to R#12 on, and
+; the whole round kept it (the sprites' patterns, the palette or a run of patterns at a wrong place). v9s_round writes R#10 before R#9 3, so
+; the play's first line interrupt comes at its line
+v9b_ilh: ld hl,ilh_rom
+        ld de,V9_ILH
+        ld bc,ilh_end-ilh_rom
+        ldir
+        jp v9b_ram0
+ilh_rom: ld a,(V9_HOLD)
+        cp 2
+        ret z
+        ld a,V9_IL_BLK
+        jp r0_setil
+ilh_end:
+        if (V9_DISP+v9_vecend-v9_vecst > V9_ILH) | (V9_ILH+ilh_end-ilh_rom > ISR8_AT)
+        error "msx/v9k/v9boot.asm: V9_ILH (msx/equ.inc) meets the dispatcher's copy or ISR8_AT"
+        endif
         if $ > M2X_AT
         error "msx/v9k/v9boot.asm: FAR30 reaches m2r2's exports (msx/v9k/v9ram.inc M2X_AT)"
         endif

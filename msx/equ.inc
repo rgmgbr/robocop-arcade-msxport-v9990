@@ -146,6 +146,8 @@ OPL_UP:    equ 22*(1-OPL_BAL)   ; (FX1) with an OPL4 and OPL_BAL 0, the effects 
 V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9boot.asm v9_vecst), entered from the R800's
                                ;   routines (msx/isrfar.asm): CFD2h-CFFFh, which the R800 leaves free (ISR_RAM's head
                                ;   jumps to ISR8_AT; tools/ramlint.py --free 1:40), above the stack (K3c's CECEh lay in it)
+V9_ILH:    equ 0CFF4h          ; (HW59, V9K) the V9990's frame routine's way to set_il, past the dispatcher and V9_GATE (msx/v9k/v9boot.asm
+                               ;   v9b_ilh copies it with them): with V9_HOLD 2, out of the play, no register is selected
 SPLIT_R19E: equ SPLIT_R19-3+3*V9K ; the R800's first FH, the end of display line 195 (isr8_rom; TM2E: the V9990
                                ;   edition's at the split's line itself, 198: no wait)
 ISR8_AT:   equ 0D000h          ; the R800's interrupt routine (isr8_rom; ISR_RAM jumps to it): its timed
