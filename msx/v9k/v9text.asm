@@ -3019,7 +3019,7 @@ m2_zero: ds 48,0                 ; bank 0 black (the game over)
 ;   before the picture that shows it (m2_hud's rule): never a shown slot.
 ; - The colours: the arcade's green, edge and black (5 bits, READY?'s vo_rdy) in three entries of a sprite bank that no
 ;   character shows at the clear (sc_pens by map, measured: tools/v9k/m2r5/sclr_lines.py), written at the first picture
-;   (no pixel shows them: K0's rule) and put back from the map's palette after the closing (sc_rest, the display black).
+;   (no pixel shows them: K0's rule; HV1: each in a line's blank, msx/v9k/v9bflow.asm sc_pal) and put back from the map's palette after the closing (sc_rest, the display black).
 ; - fl_go (the closing's start) puts the HUD call back (sc_off); the closing (FAR30's v9b_eclose, m2_eclose) closes
 ;   STAGE CLEAR's sprites with the picture, as any shown sprite.
         include "sclr.inc"      ; (SC_CELLS, SC_TEXT_X, SC_TEXT_Y: tools/v9k/m2r5/mksclr.py)
@@ -3233,7 +3233,7 @@ sqh2:   push bc
         ld bc,sc_rgb
         add hl,bc
         ld b,3
-        call fl_paln
+        call sc_pal             ; (HV1: in a line's blank; fl_paln wrote them while the V9990 draws)
         pop bc
         djnz sqh2
         call sc_swp

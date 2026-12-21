@@ -5,10 +5,12 @@
 # - a frame's work: commands, dots, bytes, in the drawn picture and in the blank; the pictures shown (v9_shown); layer A's scroll.
 # THE CHIP'S RULE (::ch_rule 1): in P1 a command writes the other layer's bytes too, at the same lines, where its write mask leaves them
 # open (docs/HW_V9990.md rule 1; the manual's page 53). openMSX writes the destination's layer alone, so ::ch_v is written there after it.
+# ::ch_v 30h (entry 3, then entry 0) is what the real chip left for a fill of 1111h: a player's photos of test ROM 56 show entry 3 on every
+# second dot (map 2's houses white: bank 0's 27,26,24; the shooting range's floor orange: bank 2's 9,7,2 by its line blanks' colours).
 # ::ch_rule 0: only counted. ::ch_crc 1: a CRC of the VRAM, the palette and the registers at every picture's first line, so that two
 # runs of one course compare picture by picture (chip.py --same A B).
 # Files in FOLDER (written at END and every 20 s): chip.frames (a line a frame), chip.sites (the tables), chip.crc.
-foreach {n v} {ch_rule 1 ch_v 0xF0 ch_crc 1} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {ch_rule 1 ch_v 0x30 ch_crc 1} { if {![info exists ::$n]} { set ::$n $v } }
 set ::ch_r {}
 for {set i 0} {$i < 64} {incr i} { lappend ::ch_r 0 }
 set ::ch_sel 0

@@ -5,6 +5,7 @@
 #   ::cq_f5    the D4 cheat build's (F5 ends a round);  ::cq_inv  the invulnerable one's (optional)
 #   ::cq_rule  1: the real chip's rule (the check); 0: openMSX's own (a reference)
 #   ::cq_only  the courses to run (default: all but chain)
+#   ::cq_shots the seconds at which each course keeps its picture (default: none), for tools/v9k/bn2/shot.py (a sheet; --pairs REF FOLDER)
 # The courses, FS-A1GT + gfx9000 + MoonSound where not said:
 #   f5      the five rounds by F5, 290 s: every opening, closing, STAGE CLEAR, text, the bonus round, the end, the front
 #   r1, r2  rounds 1 and 2 played to their clears by keys (tools/v9k/jy5/r12run.tcl's)
@@ -15,11 +16,11 @@
 set ::CQ_DIR [file dirname [file normalize [info script]]]
 set ::CQ_T [file dirname $::CQ_DIR]
 source [file join $::CQ_T bn2 bnqueue.tcl]
-foreach {n v} {cq_rule 1 cq_only {idle f5 r1 r2 o1 o2 o4 o5 i5} cq_crc 1} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {cq_rule 1 cq_only {idle f5 r1 r2 o1 o2 o4 o5 i5} cq_crc 1 cq_shots {}} { if {![info exists ::$n]} { set ::$n $v } }
 proc cq_hook {} { source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end }
 # (the course's own hook first: r12same.tcl closes its last log's channel, whose name a new file may have)
 proc cq_run {n m rom end keys {f5 {}} {hook ""} {extra ""}} {
-    lappend ::bn_queue "set ::bn_machine $m; set ::bn_n {$rom}; set ::bn_o {$::cq_o/$n}; set ::bn_end $end; set ::bn_keys {$keys}; set ::bn_f5 {$f5}; set ::ch_rule $::cq_rule; set ::ch_crc $::cq_crc; $extra; set ::bn_hook {$hook; cq_hook}"
+    lappend ::bn_queue "set ::bn_machine $m; set ::bn_n {$rom}; set ::bn_o {$::cq_o/$n}; set ::bn_end $end; set ::bn_keys {$keys}; set ::bn_f5 {$f5}; set ::bn_shots {$::cq_shots}; set ::ch_rule $::cq_rule; set ::ch_crc $::cq_crc; $extra; set ::bn_hook {$hook; cq_hook}"
 }
 set ::bn_queue {}
 set cq_gt Panasonic_FS-A1GT+gfx9000+moonsound
