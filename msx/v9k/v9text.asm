@@ -592,7 +592,7 @@ flce1:  in a,(V9_STAT)
         jr nz,flce1
         ret
 fl_cmdt: db 0, 0Ch              ; ARG, LOP (the source)
-        dw 0FFFFh, 01111h, 0    ; WM, FC (pixel 1), BC
+        dw 000FFh, 01111h, 0    ; WM (HV1: layer A's half alone), FC (pixel 1), BC
         db 20h                  ; OP: LMMV
 fl_tblk: dw 0,0, 0,16, 256,216  ; T: layer A's lines 16-231
 fl_pblk: db 0,0,0               ; black
@@ -1154,8 +1154,8 @@ m2cb1:  ld (hl),0
 m2_go:  ld (RTX_CB+20),a        ; A = OP: RTX_CB's command (vo_go's: every register written, the engine idle first)
         ld a,0Ch
         ld (RTX_CB+13),a        ; LOP: the source
-        ld hl,0FFFFh
-        ld (RTX_CB+14),hl       ; WM
+        ld hl,000FFh
+        ld (RTX_CB+14),hl       ; WM: layer A's half alone (HV1)
         call fl_ce
         di
         ld a,32
@@ -1844,8 +1844,8 @@ m2_wset:                        ; RTX_CB for m2_walk's commands: 16 x 1 on a mas
         ld (RTX_CB+10),a        ; NY 1
         ld a,0Ch
         ld (RTX_CB+13),a        ; LOP: the source
-        ld hl,0FFFFh
-        ld (RTX_CB+14),hl       ; WM
+        ld hl,000FFh
+        ld (RTX_CB+14),hl       ; WM: layer A's half alone (HV1)
         ld a,1536/256
         ld (RTX_CB+7),a
         ld b,20h                ; LMMV
