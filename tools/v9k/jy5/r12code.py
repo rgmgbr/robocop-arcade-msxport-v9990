@@ -52,6 +52,16 @@ MEANT = [
     ("far19", "sd_life", 3, "sd_life", 12, "msx/cold_far.asm: a lost life's closing, by the map: cp 3, jr c for cp 4, jr nz (the same time)"),
     ("far30", "mps3", 1, "mps3", 4, "msx/v9k/v9rset.asm: the place of mp_stm"),
     ("far30", "mps4", 0, "mp_bank4", 0, "msx/v9k/v9rset.asm: whose set a map shows, its banks, its own sites: once a set's load, map 3 added"),
+    # HV1 (2026-12-20), the V9990 as a real machine wants it (docs/HW_V9990.md). Shown equal in play by tools/v9k/hv1/chip.py --same against test ROM 58
+    ("code", "v9lmmm", 15, "v9lmmm", 16, "msx/game.asm: the cells' copies' write mask: layer A's half alone (the same time)"),
+    ("far30", "vfc_b", 14, "vfc_q", 57, "msx/v9k/v9boot.asm: the clears' write masks (power-on, the front)"),
+    ("far30", "vo_go", 10, "vo_go", 11, "msx/v9k/v9boot.asm: the windows' write mask"),
+    ("far8", "vdc1", 13, "vdc1", 33, "msx/van.asm: the van's door's names by msx/far8.asm vd_row: read whole, then written"),
+    ("far33", "vs1r", 0, "vtn_rom", 62, "msx/v9k/v9vanr.asm, in FAR33's free room: map 2's arena's copies, read whole, then written"),
+    ("far33", "vs1a", 25, "vs1a", 51, "msx/v9k/v9van.asm vs1: vs1r's call"),
+    ("far33", "vs2", 1, "vs2", 3, "msx/v9k/v9van.asm vs2: vs2c's call for vv_ram's"),
+    ("far33", "vs2a", 15, "vs2a", 40, "msx/v9k/v9van.asm vs2: vtn's call"),
+    ("far33", "vz_rom", 30, "vz_rom", 41, "msx/v9k/v9van.asm: where vt_run was"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,
