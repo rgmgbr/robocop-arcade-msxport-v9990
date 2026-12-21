@@ -11892,9 +11892,10 @@ The standard is docs/HW_OPL4.md: the rules with their sources, every way through
   SCC, map 1 too but for one sample's place between two others.
 - **The pace on the wire is the same in every passage** (the same routine in the same bank; 22.9 us from a select to its data, 41.9 us to the next FM select, 24.3 at least to the next wave one, a status read before each): no write is nearer
   to another in round 4 than in map 1.
-- **Round 2 (heard on the real machine) and round 4 (silent there) are the same on the wire:** the same start-up, phrase $4A at full scale 1.1 s before the tune, tune $35. The firmware's PAUSE hold is the only difference; a hold of
-  25 s changes no write, no request and no state after it.
-- **No silence of the OPL4 is longer than round 1 to 2's 9.8 s** now that the hold is gone (6.4 s before round 4, 9.4 before round 5, 4.7 before the name entry, 2.4 after a GAME OVER).
+- **Round 2 (heard on the real machine) and round 4 (silent there) are the same on the wire:** the same start-up, phrase $4A at full scale 1.1 s before the tune, tune $35. Two things differ: the silence before round 4
+  (some 25 s after a bonus round played to its end, 9.9 s before round 2) and the firmware's PAUSE hold in it; a hold of 25 s changes no write, no request and no state after it.
+- **The silences of the OPL4 now that the hold is gone:** 9.9 s from round 1 to 2; some 25 s before round 4 when the bonus round is played to its end (its tune ends with TIME; the results have no music in the arcade either), 6.5 s when F5
+  cuts it (corrected 2026-12-21: this line gave the F5 run's figure alone); 9.4 before round 5, 4.7 before the name entry, 2.4 after a GAME OVER; within round 2, 46.8 s before the van's tune.
 - **The check that stays:** tests/test_hs1.py on the built ROM and the source (it refuses test ROM 56 at the bonus round, and each of twelve faults put into the ROM); hswire.py --check on a run through every passage, for each test ROM (it
   refuses test ROM 56's run at the same place).
 

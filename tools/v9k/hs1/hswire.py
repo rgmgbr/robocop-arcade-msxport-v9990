@@ -16,6 +16,7 @@ import startup  # noqa: E402
 FM_NS, WV_NS = 1654, 2598       # the YMF278B's waits after an access (56 and 88 master clocks of 33.8688 MHz)
 NAMES = {1: "map 1", 2: "map 2", 3: "the bonus round", 4: "round 4", 5: "round 5"}
 ROUNDS = 5                      # the rounds this edition has so far: a whole run shows each of them (raise it with each new one)
+SILENT = 10.5                   # seconds: G1's limit (a run with F5 in the bonus round; played to its end, 25.3 s there)
 FRONT, NAME = 0x05, 0x0A        # the front's request (the attract's tune), the name entry's
 STANDARD = Path(__file__).resolve().parents[3] / "tests/data/hs1_startup.txt"
 
@@ -99,6 +100,22 @@ def silence(ev, t):
     return 0.0 if on else (t - last if last is not None else None)
 
 
+def silences(ev, least):
+    """[(from, to)]: every time over least seconds between two of the chip's sounds with no key on, FM or wave"""
+    on, last, out = set(), None, []
+    for e in ev:
+        if e[1] in ("0", "1") and 0xB0 <= e[2] <= 0xB8 or e[1] == "w" and 0x68 <= e[2] < 0x80:
+            k = (e[1], e[2])
+            if e[3] & (0x80 if e[1] == "w" else 0x20):
+                if not on and last is not None and e[0] - last > least:
+                    out.append((last, e[0]))
+                on.add(k)
+            elif k in on:
+                on.discard(k)
+                last = e[0]
+    return out
+
+
 def tunes(ev):
     """each tune asked for: (time, place, request, its start-up or None, whether it is the passage's first)
     its start-up: the last one before it, when no other passage's tune came between"""
@@ -165,6 +182,8 @@ def verdict(ev, standard=None, rounds=ROUNDS):
             bad.append(f"{pl}: {kind}: {g} ns between two accesses, under the chip's {need(kind)}")
         if min(min(x[1], x[3]) for x in v) < 1:
             bad.append(f"{pl}: {kind}: an access with no status read before it")
+    # G1: a way between two passages keeps the chip silent no longer than round 1 to 2's (9.8 s on the real machine, 9.91 s from key to key here)
+    bad += [f"the OPL4 silent for {t1 - t0:.1f} s, {t0:.2f} to {t1:.2f} s" for t0, t1 in silences(ev, SILENT)]
     late = next((e for e in ev if su and e[0] > su[0][0] and e[1] == "M" and st(e[3], "op_fix") not in ("?", "00")), None)     # (before: the power-on's RAM)
     if late:
         bad.append(f"{where(late[3])}: a deadline of the chip's status passed (op_fix {st(late[3], 'op_fix')} at {late[0]:.2f} s)")
@@ -192,6 +211,7 @@ def show(ev):
         q, n = silence(ev, t), note(ev, t)
         print(f"  {t:8.3f} {pl:16s} tune {rq:2d}  start-up {'NONE OF ITS OWN' if not own else format(t - own[0] - own[1], '7.2f') + ' s before'}  "
               f"silence {'-' if q is None else format(q, '7.2f')} s  first note {'-' if n is None else format((n - t) * 1000, '5.1f')} ms{'' if first else '  (later in the passage)'}")
+    print("SILENCES over 3 s (no key on, FM or wave): " + ", ".join(f"{a:.2f}-{b:.2f} {b - a:.2f} s" for a, b in silences(ev, 3)))
     print("THE PACE (nanoseconds, the shortest): last access to select, select to data; the fewest status reads in each; the writes' PCs")
     for (pl, kind), v in pace(ev).items():
         pcs = Counter(x[4] for x in v)

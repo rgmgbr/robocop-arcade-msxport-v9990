@@ -212,6 +212,7 @@ class Verdict(unittest.TestCase):
         self.assertTrue(self.verdict(self.log(change=lambda l: l.replace("41904 1", "41904 0"))))                            # no status read before an access
         self.assertTrue(self.verdict(self.log(change=lambda l: l.replace("op_fix 00", "op_fix 01") if "cmd 06" in l else l)))       # a deadline passed
         self.assertTrue(self.verdict([l for l in self.log() if "cmd 0A" not in l]))                                          # a passage missing from the run
+        self.assertTrue(any("silent for 15.0 s" in b for b in self.verdict([l for l in self.log() if not l.startswith("61.01")])))   # a way over G1's 9.8 s
 
 
 if __name__ == "__main__":

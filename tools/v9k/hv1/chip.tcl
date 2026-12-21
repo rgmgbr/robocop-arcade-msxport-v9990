@@ -39,8 +39,15 @@ proc ch_beam {} {
     if {!([debug read {Sunrise GFX9000 regs} 8] & 0x80)} { return 2 }
     return [expr {($s & 0x20) ? 1 : 0}]
 }
-# the CPU's interrupts: 0 off, 1 on with the V9990's own off (R#9 0: a set-up, no routine selects a register then), 2 both on
-proc ch_ei {} { expr {!([reg iff] & 1) ? 0 : ([lindex $::ch_r 9] & 7) ? 2 : 1} }
+# the CPU's interrupts: 0 off; 1 on where no routine that can come selects a V9990 register: out of the play (V9_HOLD 2: the frame's routine goes by
+# V9_ILH, msx/equ.inc, and selects none), or in the bonus round's set-ups (map 255: its own routine selects none with R#9 0); 2 on where one can.
+# R#9 0 by itself is not enough (HW59, 2026-12-21): the chip sets P#6's VI all the same, and at the V9958's next interrupt the play's routine comes and
+# selects R#10. A build without V9_ILH (test ROMs to 58) has no such place in rounds 1 to 5
+proc ch_ei {} {
+    if {!([reg iff] & 1)} { return 0 }
+    if {[info exists ::rg_label(V9_ILH)] && [peek $::rg_label(V9_HOLD)] == 2} { return 1 }
+    expr {!([lindex $::ch_r 9] & 7) && [peek $::rg_label(st_map)] in {0 255} ? 1 : 2}
+}
 proc ch_w4 {} {
     set v $::wp_last_value
     set ::ch_sel [expr {$v & 63}]
@@ -217,5 +224,7 @@ proc ch_on {o {end ""}} {
     foreach p {0x65 0x67 0x68 0x69 0x6A 0x6B 0x6C 0x6D 0x6E 0x6F} { debug set_watchpoint write_io $p {} {ch_o w} }
     debug set_watchpoint write_mem 0x3906 {} {if {$::wp_last_value == (($::ch_s0 + 1) & 255)} { ch_shown }; set ::ch_s0 $::wp_last_value}
     if {$end ne ""} { after time [expr {$end - 0.05 - [machine_info time]}] ch_dump }
+    # (a played course ends by itself, before ::bn_end: what comes after the last mark is written there)
+    if {[info procs ::bn_done] ne "" && [string first ch_dump [info body ::bn_done]] < 0} { proc ::bn_done {} "ch_dump\n[info body ::bn_done]" }
     after time 20 ch_again
 }
