@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools/v9k/eq2"))
 import margin  # noqa: E402
+import paces  # noqa: E402
 import soak  # noqa: E402
 
 L = 1368 / 21477270                 # a line, seconds
@@ -256,6 +257,40 @@ foreach k {rand FF 00 7} { set ::log {}; sk_fill $k; puts [join $::log |] }
         self.assertIn("palette:256:159 31 31 0 159", out[3])
         self.assertIn("Main RAM:131074:0 0 0", out[4])
         self.assertEqual(len(set(out[5].split("|")[0].split(":")[2].split())) > 4, True)
+
+    def test_the_lists_of_the_paces_are_a_chain_with_the_same_hands(self):
+        """paces.py's lists sourced one after another as soak.tcl does it (its last lines), each seed's plan made by its own sk_plan"""
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(paces.main(["paces.py", str(d), "P", "F", "I", "p@100", "p4@80,end=60,prof=55-58+59-60", "pn@90,only=212", "fill@100,fill=00,see=12"]), 1)      # (1: no such builds)
+        text = (ROOT / "tools/v9k/eq1/soak.tcl").read_text()
+        made = "\n".join(re.search(rf"(?m)^proc {n} (?:.*\n)*?(?:\}}|\S.*\}})$", text)[0] for n in ("sk_plan",)) + r"""
+proc sk_sow {w s} {}
+proc sk_pick {w l} { lindex $l 0 }
+proc sk_r {w n} { return 1 }
+proc sk_f {w a b} { return $a }
+proc sk_next {} { return "" }
+set ::sk_then {}
+rename source tcl_source
+proc source {f} {
+    if {[file tail $f] ne "soak.tcl"} { return [uplevel #0 [list tcl_source $f]] }
+    set ::sk_first 0
+    foreach n $::sk_seeds {
+        set ::sk_now $n
+        sk_plan
+        puts "[file tail $::sk_o] $::sk(seed) $::sk(machine) $::sk(build) $::bn_n $::sk(round) $::sk(end) $::sk(speed) $::sk(fill) $::sk(drift) see $::mg_see prof $::mg_prof"
+    }
+}
+tcl_source LIST
+while {[llength $::sk_then]} { set f [lindex $::sk_then 0]; set ::sk_then [lrange $::sk_then 1 end]; source $f }
+""".replace("LIST", str(d / "list.tcl"))
+        a = subprocess.run(["tclsh"], input=made, capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.returncode, a.stderr), (0, ""))
+        self.assertEqual(a.stdout.splitlines(), [
+            "p_100 201 GTM inv I 1 275 100 rand run see 0 prof ", "p_100 202 GTM inv I 2 252 100 rand run see 0 prof ", "p_100 204 GTM inv I 4 130 100 rand run see 0 prof ",
+            "p_100 205 GTM inv I 5 245 100 rand run see 0 prof ", "p4_80 204 GTM inv I 4 60 80 rand run see 0 prof {55 58} {59 60}", "pn_90 212 GT inv I 2 262 90 rand run see 0 prof ",
+            "fill_100_00 251 GTM f5 F 1 300 100 00 run see 12 prof ", "fill_100_00 252 GTM plain P 2 170 100 00 run see 12 prof ", "fill_100_00 253 GTM plain P 1 110 100 00 run see 12 prof "])
 
     def test_the_judge_tells_a_machine_put_otherwise(self):
         import types
