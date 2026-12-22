@@ -411,8 +411,8 @@ proc mg_on {o} {
     debug set_bp $::bl31(v9_pic) {[machine_info time] > 9} mg_i0
     debug set_bp $::bl31(vp1) {[machine_info time] > 9} mg_i1
     debug set_bp $::sk_sn(x_snd_tick) "\[peek $::rg_label(sh_8)\] == $::rg_label(SND_BANK)" mg_mus
-    foreach n {ps_ref60 ps_refill} {            ;# (the first of them that the build has: ps_ref60 is the shorter way of the later builds, which ps_refill falls into)
-        if {[info exists ::sk_sn($n)]} { debug set_bp $::sk_sn($n) "\[peek $::rg_label(sh_8)\] == $::rg_label(SND_BANK)" { mg_inc "E [ch_wh]" }; break }
+    foreach n {ps_ref60 ps_refill} {            ;# (the first of them that the build has: ps_ref60 is the shorter way of the later builds, which ps_refill falls into. No other bank
+        if {[info exists ::sk_sn($n)]} { debug set_bp $::sk_sn($n) {} { mg_inc "E [ch_wh]" }; break }        ;# has code there, and the line interrupts map this one behind sh_8's back)
     }
     debug set_watchpoint write_mem {0x9884 0x9885} "\[peek $::rg_label(st_map)\] || 1" mg_fq
     debug set_watchpoint write_mem {0x9840 0x985F} {} mg_sw

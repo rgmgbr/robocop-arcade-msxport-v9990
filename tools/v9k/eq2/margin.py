@@ -31,7 +31,7 @@ The figures of the play (flow 0, no window), by round:
     fx       an effect's ring on the SCC: the least lines between a sample's writing and its playing (10 are meant; under 0 the old sample is heard); the refills with
              samples too late; all of them; the least lines between an old sample's end and the writing over it; the refills with samples too early; the wrong samples; all of them;
              the refills that came after one had been lost (the effect goes on 50 lines behind for each, rough to its end)
-    ring     how often a frame the ring's filler ran while an effect played (each time some 0.3 ms of the R800's); such frames
+    ring     how often the ring's filler ran (each time some 0.2 to 0.3 ms of the R800's, with its line interrupt), over all of the round's frames, an effect playing or not; those frames
     tick     the longest time between two ticks of the music, ms, to 2 ms under 25 (16.7 is right); how many over 25; all
     opl      the shortest time between two accesses of the OPL4's FM and wave part, microseconds (the chip wants 1.65 and 2.60, its busy flag asked or not)
 """
@@ -143,10 +143,6 @@ def sounds(o, w, sites, ev):
     for k, v in sites["N"]:
         if k[0] == w:
             o["lead"] = [float(v[1]), int(v[0])]
-    for k, v in sites["E"]:
-        if k[0] == w and o.get("fx", [0] * 7)[6]:
-            n = o["fx"][6] / (FRAME * 1000 / 127.4)                                         # (a sample 127.4 microseconds: the frames in which an effect played)
-            o["ring"] = [round(int(v[0]) / n, 1), round(n)]
     for k, v in sites["M"]:
         if k[0] == w:
             gap = [float(e[5]) for e in ev if e[1] == "MU" and e[2] == w and e[3:5] == ["0", str(PLAY.get(w, 0))]]      # (the play's: a set-up and an opening have longer ones)
@@ -218,6 +214,10 @@ def figures(d):
             seen = sum(int(c) for v in dots for b, c in (x.split(":") for x in v[5:]) if int(b) * 12 >= LEFT_END)
             o["dot"] = [min(int(v[1]) for v in dots), max(int(v[2]) for v in dots), sum(int(v[3]) for v in dots), sum(int(v[4]) for v in dots), sum(int(v[0]) for v in dots), seen]
         sounds(o, w, sites, ev)
+        n = sum(1 for r in fr.rows if r[1] == w)
+        for k, v in sites["E"]:
+            if k[0] == w:
+                o["ring"] = [round(int(v[0]) / n, 2), n]
         r13 = [(float(v[1]), float(v[2]), int(v[0])) for k, v in sites["R"] if k[0] == w and k[1] == "R13"]
         if r13 and w == "255.3":
             o["r13"] = [min(x[0] for x in r13), max(x[1] for x in r13), sum(x[2] for x in r13)]
@@ -422,7 +422,7 @@ def md(outs):
          lambda f: f"{most(f, 'dot', 0, min)} to {most(f, 'dot', 1)}; {num(100 * sum(x['dot'][2] + x['dot'][3] for x in f if 'dot' in x) / max(1, sum(x['dot'][4] for x in f if 'dot' in x)), 2)}; {num(share(f, 'dot', 5, 4), 2)}"),
         ("An effect's samples: the least lines between a refill and its playing (10 meant); % of the refills with samples too late; % with samples written over unplayed ones; % after a lost one; % of the samples wrong",
          lambda f: f"{num(most(f, 'fx', 0, min))}; {num(share(f, 'fx', 1, 2))}; {num(share(f, 'fx', 4, 2))}; {num(share(f, 'fx', 7, 2), 2)}; {num(share(f, 'fx', 5, 6), 2)}"),
-        ("The ring's filler: how often a frame while an effect played (some 0.3 ms of the R800's each); such frames",
+        ("The ring's filler: how often it ran, over all of the round's frames, an effect playing or not (0.2 to 0.3 ms of the R800's each); the frames",
          lambda f: f"{num(sum(x['ring'][0] * x['ring'][1] for x in f if 'ring' in x) / max(1, sum(x['ring'][1] for x in f if 'ring' in x)))}; {sum(x['ring'][1] for x in f if 'ring' in x)}"),
         ("The longest time between two ticks of the music, ms (16.7 meant); how many over 25", lambda f: f"{num(most(f, 'tick', 0))}; {sum(x['tick'][1] for x in f if 'tick' in x)}"))
     for title, cell in tables:
@@ -544,7 +544,7 @@ def prof(d):
         if len(rows) > 10000:                   # (a tenth of a second and more: the shares)
             c = collections.Counter(names.name(int(r[2], 16), int(r[6]), (plan.get("round") or "1")[0]).rsplit("+", 1)[0] for r in rows)
             print(f"{f}: {len(rows) / 1e5:.1f} s, the share of each routine, %")
-            ring = sum(v for n, v in c.items() if n.split()[-1] in RING)
+            ring = sum(v for n, v in c.items() if n.split()[-1] in RING and not n.startswith("p0 "))      # (page 0's pr_1, pr_2 are the renderer's)
             print(f"  the effects' ring (its line interrupt, its filler) {100 * ring / len(rows):.1f} % = {ring / len(rows) * FRAME:.2f} ms a frame")
             print("  " + "; ".join(f"{n} {100 * v / len(rows):.1f}" for n, v in c.most_common(45)))
             continue

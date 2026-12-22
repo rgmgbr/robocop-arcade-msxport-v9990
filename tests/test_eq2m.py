@@ -208,10 +208,10 @@ bn_done
         self.assertAlmostEqual(fx[0], 10, 0)
 
     def test_the_ring_fillers_runs_are_counted_by_the_frame(self):
-        """125 samples written are 0.95 frames of an effect; the filler ran six times"""
+        """six runs of the filler in 300 frames of the round"""
         d = self.run_tcl(self.RING + """for {set r 1} {$r < 6} {incr r} { refill $t0 [expr {$r * 25}] 25 }; for {set r 0} {$r < 6} {incr r} { mg_inc "E 1.1" }""")
         (d / "margin.fr").write_text("".join(f"{x * 0.0167:.4f} 1.1 0 0  0.5 1 30.0  15.3 15.4 6  0 0 0  {x} {x // 2}  0.0  -\n" for x in range(300)))
-        self.assertEqual(margin.figures(d)[0]["round 1"]["ring"], [6.3, 1])
+        self.assertEqual(margin.figures(d)[0]["round 1"]["ring"], [0.02, 300])
 
     def test_a_long_profile_is_told_by_shares(self):
         d = Path(tempfile.mkdtemp())
