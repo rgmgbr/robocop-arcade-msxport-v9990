@@ -110,6 +110,13 @@ bn_done
         self.assertEqual(o["dot"], [80, 160, 0, 0, 1800, 0])
         self.assertEqual(o["pal"], [15.3, 15.4, 0, 200])
 
+    def test_a_frame_without_its_palette_run_is_told(self):
+        """frame 50's line interrupt came when the blank was over: its run was left out"""
+        body = self.FRAME.replace("{set i 0} {$i < 6}", "{set i 0} {$i < ($f == 50 ? 0 : 6)}")
+        d = self.run_tcl(f"set ::ch_dummy 0\nfor {{set f 1}} {{$f <= 130}} {{incr f}} {{ set ready 1; set end 30; set late 0; set dots {{80}}\n{body}\n }}\nk 131 0.5; p6 1")
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual((o["none"][0], o["pal"][3]), (1, 129))
+
     def test_a_late_band_and_its_dots_are_told(self):
         d = self.frames(200, late="$f == 50 ? 4 : $f % 40 == 7 ? 2 : 0", dots="50 290 350")
         o = margin.figures(d)[0]["round 1"]

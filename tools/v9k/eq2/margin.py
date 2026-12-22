@@ -23,6 +23,7 @@ The figures of the play (flow 0, no window), by round:
     vbl      the effects' part of the V9958's frame interrupt (msx/isr.asm pcm_vbl_go: a refill, then the sounds asked for): the share of those of 20, 30 and 40 lines or
              more, the longest; the pictures in a million whose sprites it would make late, by calculation (the two video chips at every phase of each other)
     pal      the frame's palette run in the blank (lines 15 to 35; 36 on is the drawn border): its latest start and end
+    none     frames without that run between two that have it (it came when the blank was over and was left out: the bottom band's colours stay in the scene), the first one's second
     band     how many lines late a band of the HUD's colours by lines ran (3 are to spare): its bands, those 1, 2, 3 late, those over 3 (seen), the most; cut: bands left amid
     dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many before it, after it, of how many, and those
              past the left border, in the next line's picture (from 344 on)
@@ -181,6 +182,8 @@ def figures(d):
         p = [r for r in rows if r[9]]
         if p:
             o["pal"] = [max(r[7] for r in p), max(r[8] for r in p), sum(1 for r in p if r[8] >= BLANK_END), len(p)]
+            gone = [b[0] for s in st for a, b, c in zip(s, s[1:], s[2:]) if a[9] and not b[9] and c[9]]
+            o["none"] = [len(gone), gone[0] if gone else None]
         o["vi"] = max(r[4] for r in rows)
         # the bands: those with palette bytes, by the line asked for
         late, cut, size, worst = collections.Counter(), 0, collections.defaultdict(collections.Counter), None
@@ -401,7 +404,8 @@ def md(outs):
         ("The sprites' table of a new picture: the line at which it was out, 999 of 1000 and the latest (from 50 on in the picture: torn)", lambda f: f"{num(most(f, 'sat', 0), 0)}, {num(most(f, 'sat', 1), 0)}"),
         ("The effects' part of the V9958's frame interrupt, which can come amid that table: % of 20 lines or more; % of 30 or more; the longest; the pictures in a million that would be torn by it, by calculation",
          lambda f: f"{num(share3(f, 0), 2)}; {num(share3(f, 1), 3)}; {num(most(f, 'vbl', 3), 0)}; {num(share3(f, 4))}"),
-        ("Line 227's palette run: the latest end (from 36 on in the border); % that ended there", lambda f: f"{num(most(f, 'pal', 1))}; {num(share(f, 'pal', 2, 3), 2)}"),
+        ("Line 227's palette run: the latest end (from 36 on in the border); % that ended there; frames without it",
+         lambda f: f"{num(most(f, 'pal', 1))}; {num(share(f, 'pal', 2, 3), 2)}; {sum(x['none'][0] for x in f) if all('none' in x for x in f) else '?'}"),
         ("The colour bands: % late by 1 to 3 lines (unseen); % later (seen); the latest",
          lambda f: f"{num(100 * sum(sum(x['band'][1:4]) for x in f if 'band' in x) / max(1, sum(x['band'][0] for x in f if 'band' in x)))}; {num(share(f, 'band', 4, 0), 3)}; {most(f, 'band', 5)}"),
         ("Their palette bytes: master clocks after the line's end, least to most (60 to 288 is the blank); % out of it; % in the picture itself (from 344 on)",
@@ -462,7 +466,7 @@ def table(outs):
             if v:
                 line += " | effects' part 20+ {:.2f} 30+ {:.3f} 40+ {:.3f} %, longest {:.0f}, torn by calculation {:.0f} in a million".format(
                     *(sum(x[i] * x[5] for x in v) / sum(x[5] for x in v) for i in range(3)), max(x[3] for x in v), sum(x[4] * x[5] for x in v) / sum(x[5] for x in v))
-            line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}"
+            line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}, none {col('none', 0, sum)}"
             line += f" | band {col('band', 0, sum)}: {col('band', 1, sum)} {col('band', 2, sum)} {col('band', 3, sum)}, seen {col('band', 4, sum)}, most {col('band', 5, max)}, cut {sum(x.get('cut', 0) for x in f)}"
             line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}, in the picture {col('dot', 5, sum)}"
             line += f" | fx {min([x['fx'][0] for x in f if 'fx' in x] or [99]):.1f} {min([x['fx'][3] for x in f if 'fx' in x] or [99]):.1f}, late {col('fx', 1, sum)} early {col('fx', 4, sum)} of {col('fx', 2, sum)}, wrong {col('fx', 5, sum)} of {col('fx', 6, sum)}, behind for good {col('fx', 7, sum)} | tick {col('tick', 0, max):.1f}, over {col('tick', 1, sum)}"
