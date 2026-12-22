@@ -161,7 +161,7 @@ r4_text:                        ; round 4's text typed on T (layer A's bitmap, l
         call r4_f34
         ld hl,X34_fl_step       ; (its last VBL shown)
         call r4_f34
-        ld hl,X34_fl_doff
+        ld hl,X34_fl_dofw       ; (EQ1) a whole frame of the V9990's with the display off before T's pens and scroll change
         call r4_f34
         ld hl,R4_NOKEY
         ld (X34_RTX_KEY),hl

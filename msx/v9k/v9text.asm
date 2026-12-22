@@ -149,7 +149,7 @@ flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, t
         ld c,1
         call fl_text
         call fl_step            ; (its last VBL shown: READY? next, MAME's 5681)
-        call fl_doff
+        call fl_dofw            ; (EQ1) and a whole frame of it before T's rows and pens change
 flg1:   call fl_key             ; the keys left (fl_key's chain: to the store's end, then T's rows without glyphs)
         jr c,flg1
         ld hl,FL_IK0            ; (m2ts) then the store's rows under the intro's glyphs only
@@ -479,6 +479,8 @@ flt2:   ld a,l
         out (V9_REG),a
         ei
         ret
+fl_dofw: call fl_doff           ; (EQ1) the display off, then fl_v9fr: map 1's order at its clear text's end, for the texts of
+                                ; rounds 2, 4 and 5 too (test ROM 59 changed their page, pens or scroll at once)
 fl_v9fr:                        ; (m2fix) after fl_doff: the V9990's display period (VR 0, P#5 bit 6), its vertical blank
         ld bc,3*256             ; (VR 1, in which the frame starts and takes R#8's display bit: openMSX's
 flv1:   ld de,0                 ; V9990::frameStart), then the next frame's display period (VR 0), each wait capped at
@@ -923,43 +925,17 @@ m2_pen:                         ; (m2dth) the shutters' pen: A = its entry, DE =
         ld a,10
         ld de,0AAAAh
         ret
-m2_kblk:                        ; (m2dth) the pen's entry black: in the blank's scene run (which writes it at every VBL)
-        push hl                 ; and in the palette now (the caller's time: a blank, or the display off); interrupts
-        push de                 ; as they were
-        push bc
-        ld a,i
-        push af
-        di
-        call m2_kadr
-        xor a
-        ld (hl),a
+m2_kblk:                        ; (m2dth) the pen's entry black in the blank's scene run, which writes it at every VBL; (EQ1) in
+        call m2_kadr            ; the play that run alone does it, at line V9_IL_BLK of the caller's blank, past the border
+        xor a                   ; (docs/HW_V9990.md rule 7): test ROM 59 also wrote the palette here, right after the VI, while
+        ld (hl),a               ; the border is drawn. C = its R#14 for the openings, before which no run comes; A, DE, HL spent
         inc hl
         ld (hl),a
         inc hl
         ld (hl),a
-        ld hl,m2_zero
-m2kb1:  ld a,14
-        out (V9_SEL),a
-        ld a,c
-        out (V9_REG),a
-        ld bc,3*256+V9_PALP
-        otir
-        pop af
-        jp po,m2kb2
-        ei
-m2kb2:  pop bc
-        pop de
-        pop hl
         ret
-m2_krst:                        ; (m2dth) (interrupts off, in the blank) the pen's entry the scene's again (scn_ptr's
-        push hl                 ; record: entries 1-15 from +35) in the run and in the palette
-        push de
-        push bc
-        ld a,i
-        push af
-        di
-        call m2_kadr
-        push hl
+m2_krst:                        ; (m2dth) (interrupts off, after the VI) the pen's entry the scene's again (scn_ptr's record:
+        call m2_kadr            ; entries 1-15 from +35) in the run; (EQ1) which writes it in this blank
         ex de,hl                ; DE = the run's 3 bytes
         ld a,c
         rrca
@@ -973,16 +949,9 @@ m2_krst:                        ; (m2dth) (interrupts off, in the blank) the pen
         ld l,a
         jr nc,m2kr1
         inc h
-m2kr1:  push hl                 ; HL = the record's 3 bytes
-        ld bc,3
+m2kr1:  ld bc,3                 ; HL = the record's 3 bytes
         ldir
-        pop hl
-        pop de
-        call m2_pen
-        add a,a
-        add a,a
-        ld c,a
-        jr m2kb1
+        ret
 m2_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's scene run, C = the entry x 4 (R#14)
         call m2_pen
         ld l,a
@@ -1040,7 +1009,7 @@ fl_d4i:                         ; (D4 builds, msx/rtext.asm x_rt_intro: the roun
         ld c,1
         call fl_text
         call fl_step
-        call fl_doff
+        call fl_dofw
 fld0:   call fl_key             ; (m2ts) the chain's keys left, then those under the intro's glyphs again
         jr c,fld0
         ld hl,FL_IK0
@@ -2273,7 +2242,11 @@ m2op0:  ld (hl),a
         ld b,6
         ld a,62*4
         call m2_palw
-        call m2_kblk            ; (m2dth) the pen's entry black: D's black under READY?
+        call m2_kblk            ; (m2dth) the pen's entry black: D's black under READY?; at once, in the same blank
+        ld hl,m2_zero
+        ld b,3
+        ld a,c
+        call m2_pald
         call m2_rad             ; layer A on D, the display still off
         ei
         ld c,1                  ; the cells free for the texts and the shutter
@@ -2282,9 +2255,7 @@ m2op0:  ld (hl),a
         call m2_dblk            ; D black, every sprite hidden
         ld hl,M2X_RDY           ; PLAYER 1, READY?
         call m2f
-        ld c,082h               ; the display on
-        ld hl,M2X_R8
-        call m2f
+        call fl_ton             ; the display on, (EQ1) D's fill at its end
         ld a,(vbl_count)
         ld (M2V_T0),a
         xor a
@@ -2338,10 +2309,8 @@ m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD
         xor a
         ld (M2V_CRDY),a
         call m2_dblk            ; D black, every sprite hidden
-        call m2_kblk            ; (m2dth) the pen's entry black (the V9990's interrupts off: no band rewrites it)
-        ld c,082h               ; the display on: D's black
-        ld hl,M2X_R8
-        call m2f
+        call m2_kblk            ; (m2dth) the pen's entry black; (EQ1) the display stays off till the blank's run has written it
+                                ; (m2_sh0): the backdrop's black till then, D's after
         di                      ; (m2r3) the play's backdrop (entry 0) under D's black, which covers the window: the
         ld a,15                 ; lines opened show the play's own black where both layers are clear (m2_lcl's 5 is
         out (V9_SEL),a          ; the display-off's black)
@@ -2383,6 +2352,9 @@ m2_sh0:                         ; both openings' shutter (v9b_open's vo_sh0): th
 m2s1:   ld c,2
         ld hl,M2X_WAIT
         call m2f
+        ld a,(M2V_LIFE)         ; (EQ1) a new life's: the display on, D's black (the round's opening showed READY? there). The
+        or a                    ; V9990's interrupts are on since m2_lopen's end, so a blank's run has passed: the pen is black
+        call nz,fl_ton
         ld a,(V9_VBL)
         ld (M2V_T),a
         ld c,91                 ; (m2shl) map 2's twin of vo_phase
@@ -2568,9 +2540,7 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         call m2_dblk
         ld hl,M2X_OVR
         call m2f
-        ld c,082h
-        ld hl,M2X_R8
-        call m2f
+        call fl_ton
         ld c,240
         ld hl,M2X_WAIT
         call m2f
@@ -2987,6 +2957,13 @@ m2pw4:  pop bc
         ret po
         ei
         ret
+m2_pald:                        ; (EQ1) m2_palw at once: the caller is in the blank, past the border (right after an m2_palw)
+        ld c,a
+        ld a,i
+        push af
+        di
+        push bc
+        jr m2pw4
 m2_rdyc: db 4,24,11, 0,15,4      ; READY?'s green and edge (msx/v9k/v9boot.asm vo_rdy's)
 m2_zero: ds 48,0                 ; bank 0 black (the game over)
 
