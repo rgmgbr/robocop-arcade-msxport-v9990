@@ -73,7 +73,7 @@ def main(argv):
     born, cam = defaultdict(Counter), defaultdict(set)
     hold, period, spk, spk_end = defaultdict(Counter), defaultdict(Counter), Counter(), []
     gap, robots, bombs = Counter(), [], []
-    over, met = Counter(), Counter()
+    over, met, beside = Counter(), Counter(), []
     cost, most, at_once, living = defaultdict(Counter), Counter(), (0, ""), (0, "")
     right = defaultdict(lambda: (0, ""))
     for rn in argv[1:]:
@@ -104,6 +104,9 @@ def main(argv):
             seen = {s: (o["type"], o["v"]) for s, o in tr["objs"].items()}
             n = len(tr["objs"])
             living = max(living, (n, f"{rn} {t}"))
+            up = [abs(o["x"] - tr["x"]) for o in tr["objs"].values() if o["type"] == SPIKE and 1 <= o["frame"] <= 5]
+            if up and min(up) <= 30:                # (his attack beside a raised spike: a shot, never the fist)
+                beside += [min(up)] * len(set(shots.get(t, {})) - set(shots.get(t - 1, {})))
             # his shots against raised spikes and robots
             for k, (x, y) in shots.get(t, {}).items():
                 q = shots.get(t + 1, {}).get(k)
@@ -160,7 +163,8 @@ def main(argv):
                                                     for (t, x), c in sorted(cam.items(), key=lambda e: e[0][1])))
     print("2. spikes: ticks a frame stays:", {f: dict(c.most_common(3)) for f, c in sorted(hold.items())})
     print("   whole cycles by variant:", {v: dict(c.most_common(2)) for v, c in sorted(period.items())}, "in all", sum(sum(c.values()) for c in period.values()))
-    print("   his shots on a raised one (weapon, what):", dict(spk), "; destroyed (run, x, tick, weapon):", spk_end)
+    print("   his shots on a raised one (weapon, what):", dict(spk), "; destroyed (run, x, tick, weapon):", spk_end,
+          "; shots he made within 30 px of a raised one, at", sorted(beside))
     print("3. turrets: ticks between two shells:", dict(gap.most_common(4)), "of", sum(gap.values()))
     print("4. robots (run, born, x, the camera, least energy, dead):", *[tuple(q) for q in robots][:24])
     full = [b for _, b in bombs if len(b) > 5]
