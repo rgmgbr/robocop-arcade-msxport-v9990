@@ -309,7 +309,7 @@ while {[llength $::sk_then]} { set f [lindex $::sk_then 0]; set ::sk_then [lrang
         self.assertEqual(a.stdout.splitlines(), [
             "p_100 201 GTM inv I 1 275 100 rand run see 0 prof ", "p_100 202 GTM inv I 2 252 100 rand run see 0 prof ", "p_100 204 GTM inv I 4 130 100 rand run see 0 prof ",
             "p_100 205 GTM inv I 5 245 100 rand run see 0 prof ", "p4_80 204 GTM inv I 4 60 80 rand run see 0 prof {55 58} {59 60}", "pn_90 212 GT inv I 2 262 90 rand run see 0 prof ",
-            "fill_100_00 251 GTM f5 F 1 300 100 00 run see 12 prof ", "fill_100_00 252 GTM plain P 2 170 100 00 run see 12 prof ", "fill_100_00 253 GTM plain P 1 110 100 00 run see 12 prof "])
+            "fill_100_00 251 GTM f5 F 1 240 100 00 run see 12 prof ", "fill_100_00 252 GTM plain P 2 120 100 00 run see 12 prof ", "fill_100_00 253 GTM plain P 1 110 100 00 run see 12 prof "])
 
     def test_the_judge_tells_a_machine_put_otherwise(self):
         import types

@@ -31,7 +31,7 @@ def runs(name, pace):
     if name == "f":
         return [f"241 machine GTM build f5 style pilot round 1 end {e(330)} drift run f5 20 pause 0 weapon 0"]
     if name == "fill":
-        return ["251 machine GTM build f5 style mixed round 1 end 300 drift run f5 28 pause 0 weapon 0", "252 machine GTM build plain style wild round 2 end 170 drift run f5 0 pause 0 weapon 11",
+        return ["251 machine GTM build f5 style mixed round 1 end 240 drift run f5 28 pause 0 weapon 0", "252 machine GTM build plain style wild round 2 end 120 drift run f5 0 pause 0 weapon 11",
                 "253 machine GTM build plain style demo round 1 end 110 drift run f5 0 pause 0 weapon 0"]
     raise SystemExit(f"no set {name}")
 

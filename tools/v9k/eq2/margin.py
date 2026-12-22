@@ -531,7 +531,7 @@ def torn_sheet(prefixes, png):
 
 # --- where the program was
 RING = set("""PCM_ISR pcm_back rfi_on rfo_fr rfi_off w_pcm_vbl w_pcm_split x_pcm_lf x_pcm_line x_pcm_split xpp1 xpp2 pcm_sync ps0 psg ps1 ps_slot head_pcm arm_split arm_r19 asp1 set_isr pcm_now
-ps_refill pr_due pr_n pr_go pr_1 pr_2 pr_bank pr_nx pr_st sr_end sr_x sr_due sr_now V9_GATE v9_gate""".split())
+ps_refill pr_due pr_n pr_go pr_1 pr_2 pr_bank pr_nx pr_st sr_end sr_x sr_due sr_now V9_GATE v9_gate psv ps_ref60 pr_now pr_left pr_o1 pr_o2 pr_few pr_last pr_over V9F2_AT""".split())
 
 
 def prof(d):
