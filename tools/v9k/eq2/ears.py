@@ -11,7 +11,7 @@ tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
 
   levels    each tune as it was heard: its loudness (K weighted) beside the arcade's own of the same tune, both under round 1's; its first second; RMS and peak
   silence   the longest stretches with no music in the sound itself, with what was asked for before and after
-  ticks     the music's clock: the VBLs lost and the ones that came late: a note held, a tune that stumbles
+  ticks     the music's clock: the VBLs lost and the ones that came late: a note held, a tune that stumbles; its pace by the five seconds: a tune that drags
   effects   what became of each effect asked for on the SCC's one slot: whole, cut (by which, after how much), refused; and what the arcade's voices would have played
   ring      the effects' samples as the SCC gave them against the ROM's: a refill that comes late lets the ring play old samples
   same      each playing of a tune against its longest one: every note, level and pitch the same, in the same order, and how far its clock strays
@@ -242,12 +242,17 @@ def ticks(runs, late=0.025):
     out = defaultdict(lambda: [0, 0.0, 0, 0.0, 0.0, []])
     for r in runs:
         t = np.array([x for x, _ in r.by["t"]])
+        r.pace = []
         play = [(a, u) for a, u, q, pl, why in r.tunes()]
         for a, u in play:
             x = t[(t >= a) & (t < u)]
             if len(x) < 3:
                 continue
             d = np.diff(x)
+            for i in range(0, len(x) - PACE, PACE):         # (its pace, some five seconds at a time)
+                e = float((x[i + PACE] - x[i]) / VBL / PACE - 1)
+                if abs(e) > DRAG:
+                    r.pace.append((float(x[i]), r.place(x[i]), e))
             for i in range(0, len(d)):
                 pl = r.place(x[i])
                 o = out[pl]
@@ -257,6 +262,9 @@ def ticks(runs, late=0.025):
                     o[2] += 1
                     o[5].append((d[i], r.name, x[i]))
                 o[3] = max(o[3], d[i])
+    for r in runs:
+        for a, pl, e in r.pace[:6]:
+            print(f"  {r.name} {a:.1f} s, {pl}: {abs(e) * 100:.1f} % {'slow' if e > 0 else 'quick'} for {PACE * VBL:.0f} s")
     print(f"  {'place':15s} {'VBLs':>7s} {'seconds':>8s} {'lost':>6s} {'over 25 ms':>10s} {'longest':>9s}   the longest ones")
     for p in by_place(out):
         n, s, k, mx, _, l = out[p]
@@ -1027,6 +1035,7 @@ REST = {0xFE: 3.0, 0xFF: 5.0, 4: 3.5}               # seconds without music insi
 WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0, ("the front", "round 4"): 13.0, ("the front", "round 5"): 13.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
 #                                                     G1); the attract's tune stops before COMMAND.COM as the arcade's does (docs/PORT_PLAN.md, test64), its round 14.9 s later
 WAY_MOST, HELD = 11.5, 0.060                        # (HELD: seconds without a tick of the music)
+PACE, DRAG = 300, 0.02                              # ticks looked at together, and how far their pace may stray (the drift tool's frames of 313 lines: 1.4 % at the most)
 LOST, ONE = 2.0, {True: 45.0, False: 131.0}         # effects lost a minute, times round 1's: test ROM 60's own with an OPL4 and without (a run where nobody plays round 1 has less)
 WEAK = 3.0                                          # dB: an effect or a voice softer in a place than in the first one that has it (round 1)
 OWN = {"round 1": {0x33, 0x38, 0x3B}, "round 2": {0x35, 0x38, 0x3B}, "the bonus": {0x3A}, "round 4": {0x35, 0x38, 0x3B, 0x31}, "round 5": {0x33, 0x38, 0x3B}}
@@ -1097,6 +1106,8 @@ def verdict(res):
         for d, nm, t in sorted(l, reverse=True)[:3]:
             if d > HELD:
                 bad.append(f"{nm} {t:.2f} s, {p}: the music stands still for {d * 1000:.0f} ms")
+    for r in res["runs"] if "ticks" in res else []:
+        bad += [f"{r.name} {a:.1f} s, {pl}: the music's clock is {abs(e) * 100:.1f} % {'slow' if e > 0 else 'quick'} for {PACE * VBL:.0f} s" for a, pl, e in r.pace[:3]]
     for p, (a, n, w, k, l, *late) in res.get("ring", {}).items():
         if late and late[0][2]:
             bad.append(f"{p}: {late[0][2]} of {late[0][0]} effects are rough from end to end: they began behind another interrupt")

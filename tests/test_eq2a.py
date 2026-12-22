@@ -91,7 +91,7 @@ class Game:
                 self.log.append((t + 7, "P 8 0C" if opl else "0 B0 2A"))
         v = 2.0
         while v < self.T - 0.1:
-            if not (fault == "clock" and 60.0 < v < 60.2):
+            if not (fault == "clock" and 60.0 < v < 60.2 or fault == "drag" and 53.0 < v < 64.0 and round(v / VBL) % 25 == 0):        # (drag: every 25th tick lost)
                 self.log.append((v, "t"))
             v += VBL
         self.log.append((self.T, "M end " + st % (4, 4)))
@@ -167,7 +167,7 @@ class Ears(unittest.TestCase):
         self.assertEqual(self.hear(None, 0)[0], [])
 
     def test_faults(self):
-        for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused"),
+        for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("drag", "% slow for"), ("cut", "cut or refused"),
                             ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("phrase", "$48 is not the ROM's"), ("pitch", "$48 is not the ROM's"), ("side", "channel 3 to the left alone"),
                             ("pan", "PAN 7"),
                             ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer"),
