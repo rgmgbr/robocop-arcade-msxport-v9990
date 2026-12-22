@@ -128,11 +128,12 @@ class Eyes(unittest.TestCase):
     def test_a_film_that_is_not_whole_is_told(self):
         import contextlib
         import io
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.make()
-            self.assertEqual(self.film.main(["--trust", str(self.dir)]), 0)
-            self.make("palette")                    # (colours that nobody wrote)
-            self.assertEqual(self.film.main(["--trust", str(self.dir)]), 1)
+        for fault, words in ((None, "0 out of row, 0 off their time by a line or more; palette not as written 0"), ("palette", "palette not as written 2")):
+            self.make(fault)                        # (the second: colours that nobody wrote)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.film.main(["--trust", str(self.dir)])
+            self.assertIn(words, out.getvalue())
 
     def test_the_drawing_is_v9990screens(self):
         import v9990screen as V
