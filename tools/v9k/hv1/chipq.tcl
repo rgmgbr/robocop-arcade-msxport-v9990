@@ -8,8 +8,14 @@
 #   ::cq_shots the seconds at which each course keeps its picture (default: none), for tools/v9k/bn2/shot.py (a sheet; --pairs REF FOLDER)
 # The courses, FS-A1GT + gfx9000 + MoonSound where not said:
 #   f5      the five rounds by F5, 290 s: every opening, closing, text, the bonus round, the end, the front (F5 skips STAGE CLEAR: r1, r2, r4c, r5c show it)
+#   bn      F5 at rounds 1 and 2 alone, 240 s: the bonus round played to its own end by nobody, its rating, the way into round 4 (F5 leaves the range by another way)
+#   f5d     (EQ1) as f5, the two video chips out of step as on a real machine, where each has its own clock: the V9958's blank ::cq_dl lines (100) later in the
+#           V9990's picture than openMSX ever has it (tools/v9k/fx58/drift.tcl, from 12 s on). What is timed by the V9958's interrupt falls on other lines then:
+#           a display-off that openMSX's one clock puts right under the picture falls in it
 #   r1, r2  rounds 1 and 2 played to their clears by keys (tools/v9k/jy5/r12run.tcl's)
 #   o1, o2, o4, o5   rounds 1, 2, 4 and 5 with nobody at the keys: his lives lost, the deaths' windows, GAME OVER, the front (FS-A1ST, no OPL4)
+#   g1, g2  (EQ1) GAME OVER of rounds 1 and 2: nobody at the keys, his clock put near its end twice and his lives at 0 the second time (o1 and o2 lose one
+#           life in 300 s): the death's window, GAME OVER, the way to the front
 #   idle    nobody at the keys from the reset (FS-A1ST)
 #   r4c, r5c   rounds 4 and 5 played to their real ends by the pilots (his energy kept full: tools/v9k/jy5/r4crowd.tcl, tools/v9k/nf2/r5pilot.tcl, "clear"),
 #           then nobody at the keys to the front. F5 leaves out what only these show: the boss's death, STAGE CLEAR over the play, round 4's arrest (on
@@ -19,12 +25,14 @@
 set ::CQ_DIR [file dirname [file normalize [info script]]]
 set ::CQ_T [file dirname $::CQ_DIR]
 source [file join $::CQ_T bn2 bnqueue.tcl]
-foreach {n v} {cq_rule 1 cq_only {idle f5 r1 r2 o1 o2 o4 o5 r4c r5c i5} cq_crc 1 cq_v 0x30 cq_shots {}} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {cq_rule 1 cq_only {idle f5 bn f5d r1 r2 o1 o2 o4 o5 g1 g2 r4c r5c i5} cq_crc 1 cq_v 0x30 cq_shots {} cq_dl 100} { if {![info exists ::$n]} { set ::$n $v } }
 proc cq_hook {} { source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end }
 # (the course's own hook first: r12same.tcl closes its last log's channel, whose name a new file may have)
 proc cq_run {n m rom end keys {f5 {}} {hook ""} {extra ""}} {
     lappend ::bn_queue "set ::bn_machine $m; set ::bn_n {$rom}; set ::bn_o {$::cq_o/$n}; set ::bn_end $end; set ::bn_keys {$keys}; set ::bn_f5 {$f5}; set ::bn_shots {$::cq_shots}; set ::ch_rule $::cq_rule; set ::ch_v $::cq_v; set ::ch_crc $::cq_crc; $extra; set ::bn_hook {$hook; cq_hook}"
 }
+proc cq_short {} { poke $::rg_label(t_min) 0; poke [expr {$::rg_label(t_min) + 1}] 5 }
+proc cq_over {} { after time 44 cq_short; after time 74 {poke $::rg_label(lives) 0; cq_short} }
 set ::bn_queue {}
 set cq_gt Panasonic_FS-A1GT+gfx9000+moonsound
 set cq_st Panasonic_FS-A1ST+gfx9000
@@ -34,10 +42,17 @@ foreach n $::cq_only {
     switch $n {
         idle { cq_run idle $cq_st $::cq_p 150 {0 -} }
         f5 { cq_run f5 $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} }
+        bn { cq_run bn $cq_gt $::cq_f5 240 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95} }
+        f5d {
+            cq_run f5d $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} "source [file join $::CQ_T fx58 drift.tcl]" \
+                "set ::dr_lines $::cq_dl; set ::dr_at 12; set ::ir_map 1"
+        }
         r1 { cq_run r1 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 1; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
         r2 { cq_run r2 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 2A 26.3747 2 46.0747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 2; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
         o1 { cq_run o1 $cq_st $::cq_p 300 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} }
         o2 { cq_run o2 $cq_st $::cq_p 300 {0 - 10.00 2A 10.30 2 29.0 -} }
+        g1 { cq_run g1 $cq_st $::cq_p 130 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} cq_over }
+        g2 { cq_run g2 $cq_st $::cq_p 130 {0 - 10.00 2A 10.30 2 29.0 -} {} cq_over }
         o4 { cq_run o4 $cq_st $::cq_p 300 {0 - 10.00 4A 10.30 4 29.0 -} }
         o5 { cq_run o5 $cq_st $::cq_p 300 {0 - 10.00 5A 10.30 5 29.0 -} }
         r4c {

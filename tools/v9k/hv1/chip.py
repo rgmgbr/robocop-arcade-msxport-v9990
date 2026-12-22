@@ -8,13 +8,23 @@
                                        at every picture's first line (exit 1 at any difference). REF: openMSX's own picture (::ch_rule 0)
     chip.py --load FOLDER              a frame's work on every round: commands, dots, bytes of P#0, pictures shown
     chip.py --sites FOLDER ROM...      every place that sends a command, writes a register, the palette or reads, by round
+    chip.py --events FOLDER ROM...     when it happened: each display-off and what changed after it, a backdrop not black, a palette byte in a drawn line
 The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there):
-    1 the write mask opens the destination's layer alone     7 no palette byte while a line of the picture is drawn
-    2 a command is written only after CE was read as 0       8 no scroll, layer or display register while the picture is drawn, but at ALLOW's places
-    3 P#4 and P#3 never where an interrupt's routine that    9 a fill's colour repeats its pixel (outside the names)
-      selects registers can come (chip.tcl ch_ei)           10 the VRAM read only at READS' places, no command running, never in turn with writes
-    4 the mode's registers change only with the display off;  14 no byte into the turbo R's own V9958 after the boot, but the test
-      no port of the system or the kanji ROM in play            ROMs' sound monitor's
+    1 the write mask opens the destination's layer alone     8 no scroll, layer or display register while the picture is drawn, but at ALLOW's places;
+    2 a command is written only after CE was read as 0         the scrolls and R#13 in the run right after the VI, before P#0's bytes; a scroll's
+    3 P#4 and P#3 never where an interrupt's routine that      high byte within the 9 bits that P1 uses
+      selects registers can come (chip.tcl ch_ei)            9 a fill's colour repeats its pixel (outside the names)
+    4 the mode's registers change only with the display off; 10 the VRAM read only at READS' places, no command running (from the address on), never in
+      no port of the system or the kanji ROM in play           turn with writes
+    7 no palette byte while a line is drawn, the borders     14 no byte into the turbo R's own V9958 after the boot, but the test ROMs' sound monitor's
+      included, and none in the frame's blank with the
+      CPU's interrupts on, but at BORDER's places
+  (EQ1, 2026-12-21: 7's borders, 8's run and high byte, 10's address, and 15 to 18)
+   15 after a display-off nothing of the page shown changes 17 what the V9990's interrupt runs maps no bank of the cartridge while a sound effect's refill
+      before the chip's next frame; no display-on while a      may be under it (V9_GATE's mask 2 keeps the frame's interrupt out), and none in the line's
+      command runs                                          18 nor does it run code of a bank above B800h
+   16 the backdrop is black while the display is off
+A place that leaves one of them and is right as it is stands in a list below with its reason. The E lines of a chip.sites tell when each happened (--events)
 """
 import collections
 import re
@@ -53,6 +63,8 @@ class Names:
                     self.mon = (bank, own["mn_ftab"], own["mn_wv"])
             self.p0[n] = sorted((a, k) for k, a in own.items() if 0x100 <= a < 0x2000)
         self.p1 = sorted((a, k) for k, a in self.main.items() if 0x4000 <= a < 0x8000 and code.search(k))
+        f = Path(prefix + ".snd.labels")                       # (the sound's bank at 8000h)
+        self.snd = sorted((a, k) for k, a in read(f).items() if 0x8000 <= a < 0xA000 and k not in self.main) if f.exists() else []
         self.r = sorted((a, k) for k, a in self.main.items() if a >= 0xC000)
 
     @staticmethod
@@ -73,6 +85,8 @@ class Names:
             pre = "p0 "
         elif pc < 0x8000:
             t, pre = self.p1, ""
+        elif pc < 0xA000:
+            t, pre = self.snd, "sound "
         elif pc < 0xC000:
             t, pre = self.far.get(bank, []), ""
         else:
@@ -82,12 +96,14 @@ class Names:
 
 
 def sites(folder):
-    out = {"C": [], "G": [], "P": []}
+    out = {"C": [], "G": [], "P": [], "E": []}
     head = ""
     for ln in (folder / "chip.sites").read_text().splitlines():
         if ln[:2] in ("C ", "G ", "P "):
             k, v = ln[2:].rstrip("\n").split(" : ")
             out[ln[0]].append((k.split(), v))
+        elif ln[:2] == "E ":
+            out["E"].append(ln[2:])
         else:
             head = ln.split()
     return head, out
@@ -105,8 +121,8 @@ def rnd(w):
 
 
 def pick(names, course):
-    """the build that played the course: the cheat's for f5, the invulnerable one's for i5, else the first"""
-    want = {"f5": "_cheat", "i5": "_cheatinv"}.get(course)
+    """the build that played the course: the cheat's for f5, f5d and bn, the invulnerable one's for i5, else the first"""
+    want = {"f5": "_cheat", "f5d": "_cheat", "bn": "_cheat", "i5": "_cheatinv"}.get(course)
     for p, n in names:
         if want and p.endswith(want):
             return n
@@ -129,6 +145,33 @@ ALLOW = {
     (8, None, "FF_OWN"): "the front's own", (8, None, "vlo"): "map 1's windows",
 }
 FREE = {9, 10, 11, 12, 14}                  # the interrupts' own registers and the palette's pointer: map 1 writes them amid the picture
+RUN = {13, 17, 18, 19, 20, 21, 22, 23, 24}  # (rule 8) the registers of the run right after the VI
+
+
+def right(table, w, who):
+    """does this list hold the place? (the round or None, the routine's label or None) -> why it is right as it is"""
+    return any((b is None or b == w) and (c is None or who.split("+")[0].endswith(c)) for b, c in table)
+
+
+# (rule 7) palette bytes in the drawn borders, or in the blank with the interrupts on: (the round, the routine) -> why that is right
+BORDER = {
+}
+# (rule 15) places that change the page after a display-off within the frame
+OFF = {
+}
+# (rule 16) a backdrop that is not black while the display is off
+BACK = {
+    ("0.0", "vbp4"): "the power-on: map 1's palette goes in whole before the first picture, then entry 0 black (2 ms): right on real machines since test ROM 20",
+    ("0.0", "v9s_init"): "as vbp4", ("0.0", "mpr0"): "as vbp4",
+}
+# (rule 8) R#13 or a scroll written in the blank behind P#0's bytes
+LATE = {
+}
+# (rule 17) the interrupt's own bank changes
+BANKS = {
+    (None, "snd_isr"): "the music that a V9958's VBL left to the end of the blank's work (v9_irq, V9_BUSY): that VBL cannot come amid a refill, so none is under it",
+    (None, "pcm_back"): "as snd_isr: its end", (None, "map_sa"): "as snd_isr: the driver's own",
+}
 
 
 def judge(folder, names):
@@ -159,11 +202,13 @@ def judge(folder, names):
             if len(set(fc)) != 1:
                 bad[9].append((n, f"{who} FC {fc}"))
     for k, v in s["G"]:
-        r, w, pc, bank, seg, beam, ch, d = k
+        r, w, pc, bank, seg, beam, ch, d = k[:8]
         i = int(r[1:])
         if d != "d1" or ch != "ch" or i in FREE:
             continue
         who = at(w, pc, bank)
+        if i in RUN and beam == "b2" and k[8:] == ["n1"] and not right(LATE, w, who):
+            bad[8].append((int(v), f"{rnd(w)}: {who} {r} in the blank behind the table and the names, not in the run right after the VI"))
         if i in (6, 7) or i > 25:
             bad[4].append((int(v), f"{rnd(w)}: {who} {r} beam {beam[1]}"))
         elif beam != "b2" and not any(i == a and (b is None or b == w) and (c is None or c in who) for a, b, c in ALLOW):
@@ -178,8 +223,26 @@ def judge(folder, names):
         if t == "ei4":
             if k[-1] == "i2":
                 bad[3].append((n, f"{who}: P#4 with the interrupts on, {k[5]}"))
-        elif t == "w1" and k[-1] == "b0":
-            bad[7].append((n, who))
+        elif t == "w1" and k[-1] in ("b0", "b3", "b4", "b5"):
+            if k[-1] == "b0" or not right(BORDER, w, at(w, pc, bank)):
+                bad[7].append((n, f"{who}{'' if k[-1] == 'b0' else ': in the drawn ' + {'b3': 'lower border', 'b4': 'upper border', 'b5': 'border of a line'}[k[-1]]}"))
+        elif t == "w1" and k[-1] == "b2" and k[5] == "ei1" and not right(BORDER, w, at(w, pc, bank)):
+            bad[7].append((n, f"{who}: in the frame's blank with the interrupts on (a sound's refill may push it into the border)"))
+        elif t == "ra" and k[5] == "c1":
+            bad[10].append((n, f"{who}: a read address set while a command runs"))
+        elif t == "sy":
+            bad[8].append((n, f"{who}: {k[5]} = {k[6][1:]}, above the 9 bits that P1 uses"))
+        elif t == "of" and not right(OFF, w, at(w, pc, bank)):
+            bad[15].append((n, f"{who}: the display off amid the frame, then {k[5]} changed before the chip's next one"))
+        elif t == "dn" and k[5] == "c1":
+            bad[15].append((n, f"{who}: the display on while a command still runs"))
+        elif t == "bt" and n and not right(BACK, w, at(w, pc, bank)):
+            bad[16].append((n, f"microseconds: {who}: the backdrop is entry {k[5][1:]}, {k[6][1:]}, with the display off"))
+        elif t == "bk" and (k[6] == "i2" or k[8] == "f1" or k[7] == "g3") and not right(BANKS, w, at(w, pc, bank)):
+            bad[17].append((n, f"{who}: the V9990's {'frame' if k[6] == 'i1' else 'line'} interrupt maps a bank at {k[5]}000h" +
+                            (" amid a refill" if k[8] == "f1" else ", and the gate lets it in amid a refill")))
+        elif t == "hi":
+            bad[18].append((n, f"{who}: the V9990's interrupt runs code at {pc}h"))
         elif t[0] in "wr" and t[1:] in ("2", "7", "8", "9", "A", "B", "C", "D", "E", "F") and w != "0.0" and not (t == "wF" and k[5] == "v0"):
             bad[4].append((n, f"{who} port 6{t[1:]}h"))
         elif t == "r0":
@@ -194,10 +257,15 @@ def judge(folder, names):
                 bad[10].append((n, f"{who}: reads and writes in turn on P#0"))
         elif t == "v58" and not nm.monitor(int(pc, 16), int(bank)):
             bad[14].append((n, f"{who} writes into the V9958 (its message, or the monitor's screen, is spoiled)"))
+    for e in s["E"]:
+        if " ERROR " in e:
+            bad[15].append((1, f"the probe failed: {e}"))
+    if "cal" in head and "none" in head[-1]:
+        bad[7].append((1, "the probe did not find the V9990's phase: the borders are not judged"))
     return head, ncmd, bad
 
 
-WANT = ("idle", "f5", "r1", "r2", "o1", "o2", "o4", "o5", "r4c", "r5c")        # chipq.tcl's default courses (i5 wants the invulnerable build)
+WANT = ("idle", "f5", "bn", "f5d", "r1", "r2", "o1", "o2", "o4", "o5", "g1", "g2", "r4c", "r5c")        # chipq.tcl's default courses (i5 wants the invulnerable build)
 
 
 def lacking(folder, only=None):
@@ -208,7 +276,7 @@ def lacking(folder, only=None):
         [f"{n}: cut short (its run has no bn.done, no c54.done)" for n, c in cs.items() if not any((c / x).exists() for x in ("bn.done", "c54.done"))]
 
 
-def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10, 14), only=None):
+def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10, 14, 15, 16, 17, 18), only=None):
     no = lacking(folder, only)
     print("".join(f"{x}\n" for x in no), end="")
     rc = int(bool(no))
@@ -216,7 +284,8 @@ def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10, 14), only=None):
         head, ncmd, bad = judge(c, names)
         n = {r: sum(x for x, _ in bad[r]) for r in rules if bad[r]}
         print(f"{c.name}: {head[5]} frames, {ncmd} commands, to {head[7]} s: " + (", ".join(f"rule {r}: {n[r]}" for r in n) if n else "every rule kept") +
-              (" (the log's first form: rule 3 on P#4 and rule 10's order not judged)" if bad[0] else ""))
+              (" (the log's first form: rule 3 on P#4 and rule 10's order not judged)" if bad[0] else "") +
+              ("" if "cal" in head else " (a log from before EQ1: the borders, the run after the VI and rules 15 to 18 not judged)"))
         for r in rules:
             for x, t in sorted(bad[r], reverse=True)[:14]:
                 print(f"    rule {r}  {x:7d}  {t}")
@@ -351,6 +420,18 @@ def table(folder, names):
     return 0
 
 
+def events(folder, names):
+    for c in courses(folder):
+        head, s = sites(c)
+        nm = pick(names, c.name)
+        print("==", c.name, " ".join(head))
+        for e in s["E"]:
+            t, k = e.rsplit(": ", 1)
+            k = k.split()
+            print(f"{t}: {rnd(k[0])}: {nm.name(int(k[1], 16), int(k[2]), k[0].split('.')[0])} {' '.join(k[4:])}")
+    return 0
+
+
 def main(a):
     only = None
     if "--only" in a:
@@ -360,9 +441,9 @@ def main(a):
         return same(a[2], a[3])
     if len(a) >= 3 and a[1] == "--load":
         return load(a[2])
-    if len(a) >= 4 and a[1] in ("--check", "--sites"):
+    if len(a) >= 4 and a[1] in ("--check", "--sites", "--events"):
         names = [(p, Names(p)) for p in a[3:]]
-        return check(a[2], names, only=only) if a[1] == "--check" else table(a[2], names)
+        return check(a[2], names, only=only) if a[1] == "--check" else (table if a[1] == "--sites" else events)(a[2], names)
     print(__doc__, file=sys.stderr)
     return 2
 
