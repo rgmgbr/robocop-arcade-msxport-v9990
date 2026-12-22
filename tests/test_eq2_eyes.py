@@ -102,6 +102,10 @@ class Eyes(unittest.TestCase):
                         if kind == "A":
                             if fault == "tear" and k == at + 0 and rep == 1:
                                 ev = struct.pack("<d3B", t - F.FRAME + 100 * F.LINE, 2, 19, (x + 3) & 7)
+                            if fault == "switch" and k == at and rep == 1:
+                                ev = struct.pack("<d3Bd3B", t - F.FRAME + 100 * F.LINE, 2, 8, 0x02, t - F.FRAME + 101 * F.LINE, 2, 8, 0x82)
+                            if fault == "switch" and k == 0 and rep == 1:
+                                ev = struct.pack("<d3B", t - F.FRAME + 230 * F.LINE, 2, 8, 0x82)
                         head = st + bytes(r) + struct.pack("<i", len(ev)) + ev if kind == "A" else b""
                         c = zlib.compressobj(1, zlib.DEFLATED, -15)
                         z = c.compress(head + regs.tobytes() + p.tobytes() + d) + c.flush()
@@ -117,7 +121,7 @@ class Eyes(unittest.TestCase):
 
     def test_each_fault_is_found(self):
         for fault, kind in (("patch", "flash"), ("patch", "slot"), ("gone", "hole"), ("scroll", "back"), ("figure", "back"), ("tile", "tile"), ("held", "held"), ("miss", "miss"), ("tear", "slip"),
-                            ("late", "slip"), ("palette", "repaint"), ("palette", "band"), ("crowd", "cut")):
+                            ("late", "slip"), ("switch", "disp"), ("palette", "repaint"), ("palette", "band"), ("crowd", "cut")):
             kinds, _ = self.make(fault)
             self.assertIn(kind, kinds, fault)
 

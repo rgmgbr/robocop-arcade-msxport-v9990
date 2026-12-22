@@ -16,6 +16,7 @@ What is met, each with its time, its place on the screen and its size (dots; lin
   hole      the same where a figure's dots are gone in that picture alone
   back      a layer's scroll, or a figure's cells, that go back for one picture against their way
   slip      a register of the picture changed amid its lines (a tear), dots changed by what the memory got while they were drawn, or a palette byte amid a line's dots
+  disp      the display switched on or off (R#8 bit 7) amid the lines of a picture that is not black: openMSX waits for the next frame, the real chip need not
   held      a picture that stood for more than 4 frames in the play while the game's ticks went on
   cut       dots of figures that the 16-a-line rule left out
   miss      pieces with no slot, objects with no picture (msx/v9k/v9ram.inc v9_miss)
@@ -44,7 +45,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 from film import FRAME, H, W, Film, png  # noqa: E402
 
-KINDS = "flash hole back slip held cut miss cell slot tile band colour repaint dark map alien".split()
+KINDS = "flash hole back slip disp held cut miss cell slot tile band colour repaint dark map alien".split()
 MIX = np.random.default_rng(7).integers(1, 1 << 62, 64, dtype=np.uint64) | np.uint64(1)
 PATCH = 40
 
@@ -245,8 +246,24 @@ class Eye:
         shown = since = None
         miss = None
         tab = []
+        sw = None                           # a switching of the display that waits for the next picture
+        r8 = None
         for fr in film.frames():
             ch = film.chip
+            if sw is not None:
+                k = int((fr.rgb[sw[1]:] != 0).sum()) if not sw[2] else 0
+                k = max(k, sw[3])
+                if k:
+                    self.met("disp", sw[0], k, (0, sw[1], W, H), to="on" if sw[2] == 0 else "off")
+                sw = None
+            for t, k, x, y in fr.ev:
+                if k == 2 and x == 8:
+                    if r8 is not None and (r8 ^ y) & 0x80:
+                        ln = int((t - fr.t) / (FRAME / 262))
+                        if 0 <= ln < H:
+                            off = r8 & 0x80
+                            sw = fr, ln, off, int((fr.rgb[ln:] != 0).sum()) if off else 0
+                    r8 = y
             s = fr.s
             at = place(s)
             play = s["flow"] == 0 and s["hold"] == 0 and at in "1245" and s["rstate"] != 6
@@ -615,6 +632,8 @@ def group(e):
         what = e["rgb"]
     elif k == "cell":
         what = "made" if e.get("made") else "stored"
+    elif k == "disp":
+        what = f"{e['to']} at line {e['box'][1]}"
     elif k == "slot":
         what = f"key {e['key']:04X}: {'another key' if e['other'] else 'no key'}'s dots"
     else:
