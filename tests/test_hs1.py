@@ -143,7 +143,7 @@ TUNES = {"far3.asm fr_cycle": "x_front", "far3.asm fr_story": "x_front", "far15.
          "v9k/v9shut4.asm sh_over": "in a round (the last life)"}
 
 
-# every place that asks for a tune's fade, and who waits behind it (docs/HW_OPL4.md G2: map 1's order, nobody; tests/test_eq1s.py runs the three others)
+# every place that asks for a tune's fade, and who waits behind it (docs/HW_OPL4.md G4: map 1's order, nobody; tests/test_eq1s.py runs the three others)
 FADES = {"ed209.asm etw_go": "map 1's ED-209, after et_wait's records", "van.asm vt_set": "map 2's van, after vt_who's", "far11.asm b4_wait": "round 4's vehicles, after b4_who's",
          "far25.asm kr_wait": "round 5's crane, after W5_N's", "ed25.asm x_e25_vt": "not in this edition yet", "boss5.asm x_b5_vt": "not in this edition yet", "boss6.asm x_b6_vt": "not in this edition yet"}
 
@@ -198,7 +198,7 @@ class Places(unittest.TestCase):
                     v9k = None
                 if v9k != 0 and re.search(r"\bld\s+a,\s*MQ_FADE\b", l.split(";")[0]):
                     got[f"{n} {lab}"] = i
-        self.assertEqual(set(got), set(FADES), "a fade asked at a new place: who still waits then? docs/HW_OPL4.md G2, then FADES here")
+        self.assertEqual(set(got), set(FADES), "a fade asked at a new place: who still waits then? docs/HW_OPL4.md G4, then FADES here")
 
     def test_ports(self):
         bad = [f"{n}:{i}" for n, lines in sources() if not n.startswith("opl4/") for i, l in enumerate(lines, 1)

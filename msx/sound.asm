@@ -986,7 +986,11 @@ pv_s:
 pv_x:
         ld a,(st_flags)         ; (the vertical maps, F4: no effect playing, the split's R#19 again,
         rrca                    ; with this frame's R#23: the split left a line already passed)
+        if V9K                  ; (eq1s, A2) never in this edition: its R#23 stays 0 on every map (msx/isr.asm iv_vert), so R#19 is
+        jr pv_x2                ; map 1's on all of them (docs/HW_OPL4.md C5); the same length
+        else
         jr nc,pv_x2
+        endif
         ld a,(pcm_on)
         or a
         call z,arm_split
@@ -1124,7 +1128,11 @@ xpp1:
 xpp2:
         ld a,(st_flags)         ; (the vertical maps, F4: under the strip's R#23 an R#19 armed for the
         rrca                    ; play field could match a line of the strip: a line already passed
-        jr nc,xpp3              ; there till the VBL arms the next with its R#23)
+        if V9K                  ; there till the VBL arms the next with its R#23) (eq1s, A2: not in this edition, as pv_x above:
+        jr xpp3                 ; it parked R#19 on line 244, past the picture)
+        else
+        jr nc,xpp3
+        endif
         ld a,HUD_R23+PLAY_H
         out (VDP_CTRL),a
         ld a,080h+19

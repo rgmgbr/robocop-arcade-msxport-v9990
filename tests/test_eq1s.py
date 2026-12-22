@@ -1,4 +1,4 @@
-"""Step eq1s (2026-12-21): the wait for the boss with its music, in map 1's order (docs/HW_OPL4.md G2), run in a small Z80 (tools/v9k/nf0/z80mini.py) from
+"""Step eq1s (2026-12-21): the wait for the boss with its music, in map 1's order (docs/HW_OPL4.md G4), run in a small Z80 (tools/v9k/nf0/z80mini.py) from
 the newest V9990 build's own banks (or the build that EQ1S_BUILD names: a prefix; test ROM 59's fails here, as it must).
 
 The boss point's tick (map 2's van, round 4's vehicles, round 5's crane) runs with an invented crowd: the round's tune plays on while anybody still waits;
@@ -168,6 +168,43 @@ class Wait(unittest.TestCase):
             self.judge([(0, FADE), (500, BOSS)], 500, 500, "test ROM 59's")
         with self.assertRaises(AssertionError):
             self.judge([(0, FADE), (500, BOSS)], 500, 0, "test ROM 59's")
+
+
+class Bank(World):
+    """the sound's bank at 8000h, in RAM"""
+    def __init__(self, bank):
+        self.raw = bytearray(65536)
+        self.raw[0x8000:0xA000] = bank
+
+
+@unittest.skipUnless(built(), "no build tree")
+class Sound(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pre = built()
+        cls.rom = Path(pre + ".rom").read_bytes()
+        cls.lab = {**startup.labels(pre + ".labels"), **startup.labels(pre + ".snd.labels")}
+
+    def line(self, at, flags):
+        """the V9958's register writes of msx/sound.asm's routine at `at`, no effect playing or asked for"""
+        lab, wrote = self.lab, []
+        w = Bank(self.rom[lab["SND_BANK"] * 8192:][:8192])
+        w.raw[lab["cpu_r8"]] = 1
+        w.raw[lab["st_flags"]] = flags
+        z = z80mini.Z80(w, lambda p, v: wrote.append((p, v)))
+        z.sp = 0xF000
+        z.call(lab[at])
+        self.assertEqual({p for p, _ in wrote} - {0x99}, set(), at)
+        v = [v for _, v in wrote]
+        return list(zip(v[1::2], v[::2]))
+
+    def test_the_line_register_is_map_1s_on_every_map(self):
+        """st_flags bit 0, the maps that scroll up and down on the MSX2 (rounds 2, 4 and 5): R#19 stays on the split's line, as on map 1"""
+        self.assertEqual(self.line("x_pcm_split", 0), [(0x80 + 19, self.lab["SPLIT_R19E"])])
+        for at in ("x_pcm_split", "x_pcm_vbl"):
+            for flags in (1, 3, 0x81):
+                with self.subTest(at, flags=flags):
+                    self.assertEqual(self.line(at, flags), self.line(at, 0))
 
 
 if __name__ == "__main__":
