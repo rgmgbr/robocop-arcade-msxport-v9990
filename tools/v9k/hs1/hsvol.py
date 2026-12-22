@@ -24,6 +24,7 @@ MIX = {0xF8: 0x1B, 0xF9: 0x00}                      # map 1's: the FM at the chi
 UP = [0, 7, 13] + [15] * 13                         # msx/sound.asm fx_up: an effect's volume with an OPL4 (+16.5 dB, 15 at most)
 FULL = 0x01                                         # a phrase's TL register: 0 dB, the level at once
 FADED = 2.5                                         # seconds from a round's fade to the boss's tune: the arcade's 63 ticks are 2.10, map 1's 64 2.14 (docs/HW_OPL4.md G4)
+STOPPED = 4.0                                      # and from the stop at the boss's end to the jingle: map 1's 3.75
 CARRIERS = {0x43, 0x44, 0x45, 0x4B, 0x4C, 0x4D, 0x53, 0x54, 0x55}
 
 
@@ -164,11 +165,13 @@ def stretches(run):
 
 
 def verdict(runs):
-    """every way in which a passage's volumes are not map 1's, and every fade that a round's boss does not follow at once"""
+    """every way in which a passage's volumes are not map 1's, and every fade or stop amid a round that the next tune does not follow as soon as map 1's"""
     bad, first = [], {}
     for run in runs:
         bad += [f"{run.d.name} {t:.2f} s, {place}: {n:.1f} s with no tune between its fade and the boss's (the longest with nothing struck {q:.1f} s), map 1's 2.1"
                 for t, place, c, n, q in stretches(run) if c == 0xFE and n > FADED]
+        bad += [f"{run.d.name} {t:.2f} s, {place}: {n:.1f} s with no tune between its stop and the next one's, map 1's 3.75"
+                for t, place, c, n, q in stretches(run) if c == 0xFF and n > STOPPED and t + n < run.end]
         for t, k, r in run.ev:
             if k == "w" and len(r) == 2 and int(r[0], 16) in MIX and int(r[1], 16) not in (0, MIX[int(r[0], 16)]):
                 bad.append(f"{run.d.name} {t:.2f} s: the mix's register {r[0]}h written {r[1]}h, not map 1's {MIX[int(r[0], 16)]:02X}h")
