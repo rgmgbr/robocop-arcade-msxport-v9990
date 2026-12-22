@@ -23,7 +23,7 @@ set ::now 1.0
 array set ::reg {8 0x82 10 227 11 0 17 0 18 0 19 0 20 0 21 0 22 0 23 0 24 0 0 0 1 0 2 0 6 5 25 12}
 array set ::mem {}
 array set ::rg_label {st_map 1 st_round 2 flow 3 V9_HOLD 4 sh_a 5 sh_8 6 ISR_RAM 7 V9_GATE 8 SND_BANK 63 main 9 cad_set 10 snd_isr 11 BANK_8000 12 BANK_A000 13 V9_BUSY 14}
-array set ::bl9 {b9_rdy 20 b9v7 30 b9r_rom 25 B9R_AT 40}
+array set ::bl9 {b9_busy 21 b9_rdy 20 b9v7 30 b9r_rom 25 B9R_AT 40}
 array set ::sk_sn {x_snd_tick 50}
 foreach {n v} {sk_opl 1 sk_dn 0 sk_dc -1 sk_nt 0 later {} wps {}} { set ::$n $v }
 proc machine_info {x} { return $::now }

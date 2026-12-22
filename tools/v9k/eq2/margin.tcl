@@ -356,6 +356,7 @@ proc mg_on {o} {
     # the shooting range's picture: its count of pictures shown (msx/v9k/v9bonus.asm b9v7, in RAM from B9R_AT)
     debug set_bp [expr {$::bl9(b9v7) - $::bl9(b9r_rom) + $::bl9(B9R_AT)}] "\[peek $::rg_label(st_map)\] == 255" mg_done
     debug set_watchpoint write_mem $::rg_label(V9_BUSY) {!$::wp_last_value && $::mg_busy} mg_wend
+    debug set_watchpoint write_mem $::bl9(b9_busy) "!\$::wp_last_value && \$::mg_busy && \[peek $::rg_label(st_map)\] == 255" mg_wend
     debug set_bp $::rg_label(main) {} mg_i0
     debug set_bp $::rg_label(cad_set) {} mg_i1
     bn_labels 31
