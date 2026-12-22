@@ -7,8 +7,9 @@
 #   ::cq_only  the courses to run (default: all but chain)
 #   ::cq_shots the seconds at which each course keeps its picture (default: none), for tools/v9k/bn2/shot.py (a sheet; --pairs REF FOLDER)
 # The courses, FS-A1GT + gfx9000 + MoonSound where not said:
-#   f5      the five rounds by F5, 290 s: every opening, closing, text, the bonus round, the end, the front (F5 skips STAGE CLEAR: r1, r2, r4c, r5c show it)
+#   f5      the six rounds by F5, 330 s: every opening, closing, text, both shooting ranges, the end, the front (F5 skips STAGE CLEAR: r1, r2, r4c, r5c show it)
 #   bn      F5 at rounds 1 and 2 alone, 240 s: the bonus round played to its own end by nobody, its rating, the way into round 4 (F5 leaves the range by another way)
+#   bn6     (r6) round 6 from the 6 key, 170 s: the second range played to its own end by nobody, its rating, the end of the game
 #   f5d     (EQ1) as f5, the two video chips out of step as on a real machine, where each has its own clock: the V9958's blank ::cq_dl lines (100) later in the
 #           V9990's picture than openMSX ever has it (tools/v9k/fx58/drift.tcl, from 12 s on). What is timed by the V9958's interrupt falls on other lines then:
 #           a display-off that openMSX's one clock puts right under the picture falls in it
@@ -18,14 +19,14 @@
 #           life in 300 s): the death's window, GAME OVER, the way to the front. The two video chips out of step, as in f5d: GAME OVER's display-off then falls amid the picture
 #   idle    nobody at the keys from the reset (FS-A1ST)
 #   r4c, r5c   rounds 4 and 5 played to their real ends by the pilots (his energy kept full: tools/v9k/jy5/r4crowd.tcl, tools/v9k/nf2/r5pilot.tcl, "clear"),
-#           then nobody at the keys to the front. F5 leaves out what only these show: the boss's death, STAGE CLEAR over the play, round 4's arrest (on
+#           then nobody at the keys: round 5, or round 6's range, for 45 s. F5 leaves out what only these show: the boss's death, STAGE CLEAR over the play, round 4's arrest (on
 #           test ROM 56 the man who walks in there was the one figure of that round's end that the write rule spoiled)
 #   i5      round 5 to its end with the invulnerable build (FS-A1ST)
-#   chain   rounds 2, 3, 4 and 5 by keys to their real ends, the name entry and the front (tools/v9k/nft57/chain57.tcl; ::cq_c: its build prefix)
+#   chain   rounds 2 to 6 by keys to their real ends, the name entry and the front (tools/v9k/nft57/chain57.tcl; ::cq_c: its build prefix)
 set ::CQ_DIR [file dirname [file normalize [info script]]]
 set ::CQ_T [file dirname $::CQ_DIR]
 source [file join $::CQ_T bn2 bnqueue.tcl]
-foreach {n v} {cq_rule 1 cq_only {idle f5 bn f5d r1 r2 o1 o2 o4 o5 g1 g2 g4 g5 r4c r5c i5} cq_crc 1 cq_v 0x30 cq_shots {} cq_dl 100} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {cq_rule 1 cq_only {idle f5 bn f5d r1 r2 o1 o2 o4 o5 g1 g2 g4 g5 r4c r5c bn6 i5} cq_crc 1 cq_v 0x30 cq_shots {} cq_dl 100} { if {![info exists ::$n]} { set ::$n $v } }
 proc cq_hook {} { source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end }
 # (the course's own hook first: r12same.tcl closes its last log's channel, whose name a new file may have)
 proc cq_run {n m rom end keys {f5 {}} {hook ""} {extra ""}} {
@@ -43,10 +44,11 @@ cq_run zero $cq_gt $::cq_p 12 {0 -}
 foreach n $::cq_only {
     switch $n {
         idle { cq_run idle $cq_st $::cq_p 150 {0 -} }
-        f5 { cq_run f5 $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} }
+        f5 { cq_run f5 $cq_gt $::cq_f5 330 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210 250} }
         bn { cq_run bn $cq_gt $::cq_f5 240 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95} }
+        bn6 { cq_run bn6 $cq_gt $::cq_p 170 {0 - 10.00 A 10.30 - 26.0747 6A 26.3747 6 46.0747 -} }
         f5d {
-            cq_run f5d $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} $cq_drift $cq_dset
+            cq_run f5d $cq_gt $::cq_f5 330 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210 250} $cq_drift $cq_dset
         }
         r1 { cq_run r1 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 1; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
         r2 { cq_run r2 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 2A 26.3747 2 46.0747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 2; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
@@ -81,7 +83,7 @@ proc cq_chain {} {
     set ::c54_n $::cq_c
     set ::c54_o $::cq_o/chain/
     set ::c54_m G
-    set ::c54_tail 540
+    set ::c54_tail 640
     set ::c54_dt 20.0
     after machine_switch {source [file join $::CQ_DIR chip.tcl]; ch_on $::cq_o/chain}
     uplevel #0 [list source [file join $::CQ_T nft57 chain57.tcl]]

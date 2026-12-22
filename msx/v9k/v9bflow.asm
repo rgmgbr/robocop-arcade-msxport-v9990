@@ -1,7 +1,8 @@
 ; msx/v9k/v9bflow.asm (FAR34, the last part of msx/v9k/v9flow.asm; bn2, 2026-12-18): the way into the shooting bonus
-; round (round 3, msx/far9.asm with msx/v9k/v9bonus.asm) and out of it.
+; round (rounds 3 and, (r6) after map 3, 6: the arcade's $12B2E reads no round byte; msx/far9.asm with msx/v9k/v9bonus.asm)
+; and out of it.
 ;
-; - fb_go: map 2's end (fl_go), its clear text over, the display black and its points given. The round is the restart's
+; - fb_go: map 2's or map 3's end (fl_go), its clear text over, the display black and its points given. The round is the restart's
 ;   front mode 3, as in the MSX2 edition (msx/game.asm rs_det: bn_entry). The arcade's text comes 10 frames (167 ms) after
 ;   the last one. Its restart (fb_rs) is fl_rs's without the sound: all the game's RAM cleared, but st_carry (the score, the
 ;   lives, round 3), the energy and its maximum. (hs1) The whole start-up of the sound follows in the round's own part
@@ -9,10 +10,11 @@
 ;   from bn2 to test ROM 58 the sound went on through this one with its RAM kept, to save its 95 ms. The black's start goes
 ;   with it by the turbo R's system timer (FB_T0 in page 0's RAM, which a restart leaves alone), so that the round's text
 ;   starts at the arcade's frame, or at the first one after it once all is done (msx/v9k/v9bonus.asm b9_tw).
-; - fb_d4 (D4 test builds): the 3 key at START (msx/gameinit_far.asm: snd_init there, below B800h), a new game's lives,
-;   energy and score; no black owed.
-; - fb_end: the round's end (its rating over, or a cheat build's F5), from FAR9: (jy2) round 4, map 4, by its text
-;   (msx/v9k/v9map4.asm r4_in, FAR35). The game's end that test ROM 54 had here is now map 4's (r4_end there).
+; - fb_d4 (D4 test builds): the 3 or the 6 key at START (msx/gameinit_far.asm: snd_init there, below B800h), a new game's
+;   lives, energy and score; no black owed.
+; - fb_end: the round's end (its rating over, or a cheat build's F5), from FAR9: (jy2) after round 3 round 4, map 4, by its text
+;   (msx/v9k/v9map4.asm r4_in, FAR35); (r6) after round 6 the game's end of this build, as test ROM 63 had it after round 5:
+;   the front's lasting views back, the record's name entry or the front.
 
 FB_T0:     equ RTX_KEY          ; word: the black's start (E6h, E7h: 3.911 us a count)
 
@@ -118,8 +120,30 @@ fb_d4:                          ; (st_carry's lives and round set by the caller,
         ld (r_emax),a
         jp fb_rs
 
-fb_end: ld hl,r4_in35           ; (jy2) the round's end (page 0 on the BIOS, the round's interrupt routine on): round 4, its text
-        jr f35a                 ; first (msx/v9k/v9map4.asm, never back)
+fb_end: ld a,(st_round)         ; the round's end (page 0 on the BIOS, the round's interrupt routine on)
+        cp 6
+        jr z,fb_e6
+        ld hl,r4_in35           ; (jy2) round 3's: round 4, its text first (msx/v9k/v9map4.asm, never back)
+        jr f35a
+fb_e6:  di                      ; (r6) round 6's: the game ends here in this build
+        in a,(0A8h)
+        or 3
+        out (0A8h),a
+        ld a,9                  ; the V9990's interrupts off, its flags cleared
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld (v9_map),a           ; no map's set is loaded for the next game: map 1's whole (msx/v9k/v9rset.asm v9_mapset)
+        ld (v9_stmap),a
+        ld a,7
+        out (V9_INT),a
+        ld a,2
+        ld (V9_HOLD),a
+        inc a
+        ld (st_map),a           ; (the record's RD: round 5's, the last with a map)
+        ei                      ; (the sound meanwhile: IM 2, the routine in page 3)
+        call m2_vpon            ; the front's lasting views, which the play overwrote
+        jp m2_rec               ; the record's name entry or the front (never back)
 f35:    ld a,(st_map)           ; HL = an entry of FAR35's; (nf2) on map 3 the same entry of FAR41's (msx/v9k/v9map5.asm)
         cp 3
         ld a,FAR41_BANK

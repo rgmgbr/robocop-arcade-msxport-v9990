@@ -32,7 +32,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jy10"))
-ROUND = {"0.0": "the front", "1.1": "round 1", "2.2": "round 2", "255.3": "the bonus round", "4.4": "round 4", "3.5": "round 5"}
+ROUND = {"0.0": "the front", "1.1": "round 1", "2.2": "round 2", "255.3": "the bonus round", "4.4": "round 4", "3.5": "round 5",
+         "255.6": "the second shooting range"}
 
 
 def read(p):
@@ -143,6 +144,7 @@ READS_P0 = {"2": "the van's arena (msx/v9k/v9vanr.asm vtn)", "4": "the windows (
 ALLOW = {
     (13, "255.3", None): "the shooting range's lower half: on lines that look the same in both banks; shown right by a real machine (test ROM 56)",
     (13, "255.0", None): "the same: the range's last picture, when the round's number is 0 already",
+    (13, "255.6", None): "the same range in round 6 (r6): one code",
     (8, None, "vo_r8"): "a window's or GAME OVER's display on or off: all black there; map 1's own", (8, None, "flr8"): "a text's: all black there",
     (8, None, "b9_r8"): "the bonus round's display on (b9_don): all black there, T's cells and pens (seen: 0 dots lit in the first picture after it)",
     (8, None, "FF_OWN"): "the front's own", (8, None, "vlo"): "map 1's windows",
@@ -168,6 +170,7 @@ OFF = {
 OFF_F5 = {
     ("255.3", "b9_r8"): "F5 amid the shooting range (msx/v9k/v9bonus.asm b9_off): the colours by lines stop with the display bit, so that one frame may stand in one band's colours. "
                         "The range's own end goes by b9_black, a whole frame before anything changes",
+    ("255.6", "b9_r8"): "the same range in round 6",
 }
 F5_RUNS = ("f5", "f5d", "i5")
 # (rule 16) a backdrop that is not black while the display is off
@@ -279,7 +282,7 @@ def judge(folder, names):
     return head, ncmd, bad
 
 
-WANT = ("idle", "f5", "bn", "f5d", "r1", "r2", "o1", "o2", "o4", "o5", "g1", "g2", "g4", "g5", "r4c", "r5c")        # chipq.tcl's default courses (i5 wants the invulnerable build)
+WANT = ("idle", "f5", "bn", "f5d", "r1", "r2", "o1", "o2", "o4", "o5", "g1", "g2", "g4", "g5", "r4c", "r5c", "bn6")        # chipq.tcl's default courses (i5 wants the invulnerable build)
 
 
 def lacking(folder, only=None):
@@ -374,7 +377,7 @@ def load(folder):
             acc, lsh, n, lx = None, sh, 0, x
             continue
         fr[w].append((v[0], engine(v), v[5], v[6], v[9], t, c))
-        if w == "255.3":
+        if w in ("255.3", "255.6"):
             continue
         n += 1
         acc = v if acc is None else [p + q for p, q in zip(acc, v)]

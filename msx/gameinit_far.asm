@@ -13,10 +13,14 @@ x_game_init:                    ; (msx/game.asm, after the front; the display of
         jr nz,gi_d4             ; set then comes through v9s_round and ovf_round as from play (v9b_fend's v9_mreq
         call kb_row             ; stays map 1's: map 2 asked there stalled the start, m2r's b5)
         bit 3,a                 ; (bn2) the 3 key: the shooting bonus round (round 3), its text first, with a new game's
-        jr nz,gi_d42            ; lives, energy and score (msx/v9k/v9bflow.asm fb_d4: restart's mode 3; never back)
-        ld a,LIVES
+        ld b,3                  ; lives, energy and score (msx/v9k/v9bflow.asm fb_d4: restart's mode 3; never back); (r6) the
+        jr z,gi_d41             ; 6 key: round 6, the same range
+        bit 6,a
+        ld b,6
+        jr nz,gi_d42
+gi_d41: ld a,LIVES
         ld (st_carry+4),a
-        ld a,3
+        ld a,b
         ld (st_carry+5),a
         ld a,SND_BANK
         call map8

@@ -18,7 +18,7 @@ try:
 except ImportError:                                 # (the levels as recorded only: the volumes as written need none)
     np = None
 
-NAMES = {0: "the front", 1: "map 1", 2: "map 2", 3: "the bonus round", 4: "round 4", 5: "round 5"}
+NAMES = {0: "the front", 1: "map 1", 2: "map 2", 3: "the bonus round", 4: "round 4", 5: "round 5", 6: "the second range"}
 TUNES = {1: "$33", 2: "$38", 3: "$32", 4: "$3C", 5: "$31", 6: "$35", 7: "$37", 8: "$3A", 9: "$39", 10: "$3D", 11: "$3B"}
 MIX = {0xF8: 0x1B, 0xF9: 0x00}                      # map 1's: the FM at the chip's own -9 dB, the wave part at 0 dB
 UP = [0, 7, 13] + [15] * 13                         # msx/sound.asm fx_up: an effect's volume with an OPL4 (+16.5 dB, 15 at most)

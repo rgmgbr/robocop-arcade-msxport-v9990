@@ -11,6 +11,7 @@ V9B_SEL:   equ 64h
 V9B_STAT:  equ 65h
 V9B_INT:   equ 66h
 B9_T0P0:   equ 3CD7h            ; page 0's RAM: msx/v9k/v9bflow.asm FB_T0, the black's start by the system timer
+B9_MXT:    equ 60               ; (r6) the maximum of energy from which POWER's bar may reach TIME: +20 at 100 % makes ten cells
 B9_BLK:    equ 10               ; the black frames between map 2's clear text and the round's (MAME: 10492-10501)
 B9_FRT:    equ 4266             ; a V9990 frame in the system timer's counts (3.911 us)
 B9_LNP:    equ 227              ; (eq1b) the line of the blank's palette, round 1's V9_IL_BLK: the true vertical blank (lines
@@ -54,7 +55,8 @@ b9_nxt:    equ B9V+50           ; 4 words: the next picture's
 b9_lky:    equ B9V+58           ; 3: the crosshair's lines in the names shown: the table's ST_LY, ST_LB and ST_LC
 b9_lrw:    equ B9V+61           ; 5: their rows: the horizontal line's, the lock box's edges' (0FFh: none)
 b9_lc0:    equ B9V+66           ; the edges' first column, their cells
-B9V_LEN:   equ 68
+b9_tmc:    equ B9V+68           ; word: (r6) 2 x the column of TIME's digits (b9_nas)
+B9V_LEN:   equ 70
 B9O_AT:    equ BV+160           ; (C5E0h-C7FFh, the MSX2 edition's drawing's) the sprite table's code, past the rules' own
                                 ; last bytes (mf_pp, BV+136)
 B9_RL:     equ MAPRAM+0800h     ; 82: the names' rows for the next blank: n, then each its row and its 64 bytes' address
@@ -1140,6 +1142,18 @@ bns1:   ld a,(hl)
         ld a,b
         or c
         jr nz,bns1
+        ld hl,2*27              ; (r6) TIME: with a maximum of 60 from the first range (all hit there) this one can end at 80, and
+        ld a,(bn_max)           ; POWER's bar takes ten cells then, columns 13-22 (MAME, tools/v9k/r6/max80.lua): the arcade has TIME
+        cp B9_MXT               ; on the row above, here it is on the bar's. So TIME stands a column to the right from the round's start
+        jr c,bns1a
+        ld hl,B9_NA+25*64+2*26+1        ; its label, columns 22-26, to 23-27
+        ld de,B9_NA+25*64+2*27+1
+        ld bc,2*5
+        lddr
+        xor a                   ; column 22: the empty cell
+        ld (B9_NA+25*64+2*22),a
+        ld hl,2*28
+bns1a:  ld (b9_tmc),hl
         call bna2
 b9_shr: ld hl,B9_SH             ; (the values' shadows: none)
         ld b,0+B9_SHL
@@ -1294,7 +1308,7 @@ za1:    ld hl,(B9_SH)
         pop bc
         ld a,b
         call b9_big
-za2:    ld a,(bn_t)             ; TIME (row 25, columns 27-28)
+za2:    ld a,(bn_t)             ; TIME (row 25, columns 27-28, (r6) or 28-29: b9_nas)
         bit 7,a
         jr z,za3
         xor a
@@ -1305,7 +1319,7 @@ za3:    ld hl,B9_SH+2
         ld b,a
         ld a,25
         call b9_rw
-        ld hl,2*27
+        ld hl,(b9_tmc)
         add hl,de
         ld a,b
         ld b,0+V9B_DIG5-1

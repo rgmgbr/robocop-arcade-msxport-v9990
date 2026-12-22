@@ -263,8 +263,11 @@ xfg_v0:
         ld a,FAR34_BANK         ; (m2r) a round's end: msx/v9k/v9flow.asm fl_go (FAR34, never back): the closing shutter
         ld hl,FAR_AT+3          ; with its $30 (msx/v9k/v9boot.asm v9b_eclose, as before), then map 1's clear text, map 2's
         call fx_far             ; set and round 2's intro on the V9990, round 2 through restart (st_carry: the score, the
-        ds 30,0                 ; lives, the round, the energy); map 2's end: the front, as before. The block's old room
-                                ; (38 bytes) kept: what follows keeps its place (map 1's zero cost)
+        if D4_ON                ; lives, the round, the energy); map 2's end: the front, as before. The block's old room
+        ds 23,0                 ; (38 bytes) kept: what follows keeps its place (map 1's zero cost); (r6) 7 of it are the 6 key's
+        else                    ; (msx/gameinit_far.asm)
+        ds 30,0
+        endif
         endif
         ld a,(flow)
         cp FL_OVER

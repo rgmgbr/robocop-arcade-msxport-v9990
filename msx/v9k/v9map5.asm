@@ -12,8 +12,8 @@
 ;   MAME (build/archive/jy1/arcade.md 10.3): $01 at 9402, the black from 9403, the text's first character at 9416, READY? at
 ;   9495, black at 9568, the music at 9578, the window's first rows at 9580.
 ; - r4_d4i: the same text in a D4 build's start by the 5 key, after the round's set-up (msx/rtext.asm x_rt_intro).
-; - r4_end: the round's end, its clear's text typed (FAR34's fl_go): its points (40,000), then the game's end of this build,
-;   as test ROM 56 had it after round 4: the front's lasting views back, the record's name entry or the front.
+; - r4_end: the round's end, its clear's text typed (FAR34's fl_go): its points (40,000), then back to fl_go, (r6) which goes on
+;   to round 6, the second shooting range, as it does after map 2 (msx/v9k/v9bflow.asm fb_go).
 ; - r4_set: map 3's set at its load (FAR30's mp_stm): the renderer's page 0 copied into segment R4_SEG with this map's pieces
 ;   over it (msx/v9k/v9r5.asm), the loader run or left to the text's frames.
 ; - r4_rs, r4_rnd, r4_lcl: as round 4's.
@@ -247,28 +247,16 @@ r4d9:   pop af
         out (0A8h),a
         ret
 
-r4_end:                         ; (FAR34's fl_go: the clear's text over, the display black; page 0 on its RAM, IM 2; never back)
+r4_end:                         ; (FAR34's fl_go: the clear's text over, the display black; page 0 on its RAM, IM 2)
         ld a,MQ_STOP            ; the arcade's $01 as the texts' black begins (round 4's: jy9)
         ld (mus_q),a
         ld a,4                  ; 40,000 (msx/far2.asm award_tab; fl_award gives st_map x 10,000)
         ld (st_map),a
         ld hl,X34_fl_award
         call r4_f34
-        ld a,3                  ; (the record's RD: the arcade's map number)
+        ld a,3
         ld (st_map),a
-        di
-        call r4_off
-        xor a                   ; no map's set is loaded for the next game: map 1's whole (msx/v9k/v9rset.asm v9_mapset)
-        ld (v9_map),a
-        ld (v9_stmap),a
-        ld a,2
-        ld (V9_HOLD),a
-        ei
-        ld hl,X34_m2_vpon       ; the front's lasting views, which the play overwrote
-        call r4_f34
-        ld hl,X34_m2_rec        ; the record's name entry or the front (never back)
-        ld a,FAR34_BANK
-        jp far_go
+        ret                     ; (r6) round 6: the shooting range again (msx/v9k/v9bflow.asm fb_go, by fl_go's last jump)
 
 r4_set:                         ; (FAR30's mp_stm, page 0 on the renderer's RAM, map 3's sites written) map 3's page 0: the
         ld hl,0                 ; renderer's copied into segment R4_SEG, 2 KB a turn

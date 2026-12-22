@@ -5,7 +5,7 @@
 #   ::hv_pc    the same build's prefix for the chain (tools/v9k/m2t45/mkp45.sh's folder)
 #   ::hv_out   the runs' folder
 #   ::hv_only  the courses (default: r1 chain)
-# The courses: r1 round 1 played to its clear (tools/v9k/jy5/r12same.tcl's keys); chain rounds 2 to 5 played to their real ends with the bonus round between
+# The courses: r1 round 1 played to its clear (tools/v9k/jy5/r12same.tcl's keys); chain rounds 2 to 6 played to their real ends, both shooting ranges among
 # them, the name entry and the front (tools/v9k/nft57/chain57.tcl); f5 as chipq.tcl's (::hv_f5: the cheat build's prefix).
 # OUT/COURSE/vol.txt, "T ..." with the machine's time in seconds:
 #   0 RR VV, 1 RR VV, w RR VV   a register written: the FM's two banks, the wave part (its memory's bytes, 06h, left out)
@@ -114,7 +114,7 @@ proc hv_chain {} {                      ;# (chain57.tcl makes its own machine: t
     set ::c54_n $::hv_pc
     set ::c54_o $::hv_out/chain/
     set ::c54_m G
-    set ::c54_tail 540
+    set ::c54_tail 640
     set ::c54_dt 600.0
     after machine_switch {hv_on $::hv_pc $::hv_out/chain}
     uplevel #0 [list source [file join $::HV_T nft57 chain57.tcl]]
@@ -123,7 +123,7 @@ set ::hv_then ""
 foreach n $::hv_only {
     switch $n {
         r1 { hv_run r1 $::hv_p 420 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} "source [file join $::HV_T jy5 r12same.tcl]" "set ::rs_map 1; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
-        f5 { hv_run f5 $::hv_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} }
+        f5 { hv_run f5 $::hv_f5 330 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210 250} }
         chain { set ::hv_then hv_chain }
     }
 }
