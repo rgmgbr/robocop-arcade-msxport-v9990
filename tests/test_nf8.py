@@ -111,8 +111,9 @@ class Spent(Case):
         rom = Path(f"{pre}.rom").read_bytes()
         bank = rom[L["FAR43_BANK"] * 8192:][:8192]
         word = lambda v: bytes((v & 255, v >> 8))                                                             # noqa: E731
-        code = re.compile(re.escape(b"\x21" + word(L["pk_f"]) + b"\xCB\x9E\xCD" + word(L["pk_tick"]) + b"\xCD" + word(L["shots_move"])))
-        self.assertEqual(len(code.findall(bank)), 1)                                                        # ld hl,pk_f / res 3,(hl) / call pk_tick
+        code = re.compile(re.escape(b"\x21" + word(L["pk_f"]) + b"\xCB\x9E") + b"(?s:.{19})" + re.escape(b"\xCD" + word(L["pk_tick"]) + b"\xCD" + word(L["shots_move"])))
+        self.assertEqual(len(code.findall(bank)), 1)                                                        # ld hl,pk_f / res 3,(hl) / (hw63p: the turned star's
+        #                                                                                                     mark, 19 bytes: tests/test_hw63p.py) / call pk_tick
         self.assertEqual(len(code.findall(bank.replace(b"\xCB\x9E", b"\xCB\x96"))), 0)
         for f in (0xCB, 0xC3, 0x8B, 0):                                                                     # what pk_tick is given, then: bit 3 a step on
             w = N4.World()

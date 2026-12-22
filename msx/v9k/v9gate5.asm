@@ -1309,7 +1309,16 @@ j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push (its end), then his s
         call nz,J5_CP
         ld hl,pk_f              ; (nf8) a spent shot's spark stands at the shot's place, not a step on (msx/enemies.asm sk_put's CBh is for
         res 3,(hl)              ; the rounds whose hits are tested before the shots move)
-        call pk_tick            ; his shots move before the objects' ticks, as task_0d before task_19, and not after them
+        bit 6,(hl)              ; (hw63p) a shot spent in the last tick: the arcade's spark is upside down when it flew up or up to the right
+        jr z,j5k3               ; (shot_spark $1146A: its flips by the direction, $114C2: 0-3), and so this picture's: bit 5, which msx/v9k/v9r5.asm
+        ld a,(sk_c)             ; m4_spk reads. Weapon 0's code is the aim (0 up, 1 up to the right), weapon 1's 16 + the direction
+        cp 2
+        jr c,j5k2
+        sub 16
+        cp 4
+        jr nc,j5k3
+j5k2:   set 5,(hl)
+j5k3:   call pk_tick            ; his shots move before the objects' ticks, as task_0d before task_19, and not after them
         call shots_move         ; (msx/v9k/v9gate4.asm j4i_pk)
         ld a,FAR44_BANK         ; weapon 3's (msx/solids.asm x_sd_tick leaves it there)
         ld hl,w3_4

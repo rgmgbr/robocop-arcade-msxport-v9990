@@ -62,7 +62,7 @@ m4_hudc:
         call m4_bul
         ld a,(nsat)
         ld (g_ebe),a
-        call X31_obj_spark      ; his punch's spark
+        call m4_spk             ; his punch's or his shot's spark
         or a
         call H4_ROB             ; CY: drawn by the hook (held by a claw)
         call nc,m4_robo
@@ -130,6 +130,16 @@ m4_l4h: call H4_L4              ; list 4's last entry: what comes after it stand
         ld a,(nsat)
         ld (m5_bh),a
         ret
+m4_spk: ld hl,(pk_f)            ; (hw63p) the spark of a shot that flew up or up to the right stands upside down (bit 5 of H, pk_vis: msx/v9k/
+        ld a,l                  ; v9gate5.asm j5i_pk). Not when his punch or another shot has taken pk_x in this very tick (pk_f's bit 7):
+        add a,a                 ; that star has no place of its own any more
+        jr c,m4sk1
+        bit 5,h
+        jp nz,m4_spu
+m4sk1:  jp X31_obj_spark
+        if pk_vis != pk_f+1
+        error "msx/v9k/v9r5.asm: m4_spk reads pk_f and pk_vis as one word"
+        endif
         if $ > X31_put_s
         error "msx/v9k/v9r5.asm: piece 1 reaches put_s"
         endif
@@ -199,6 +209,12 @@ m4cu3:  ld l,a
 m5_sce: call X31_scn_apply
         ld hl,(X31_scn_ptr)
         jp M5_MID
+m4_spu: ld bc,M4_SPARK+2        ; (hw63p; m4_spk) at the shot's last place. These cells, the gunmen's, start a dot right of his and below them
+        ld hl,(pk_x)            ; (tools/v9k/nf3/nf3_sprites.py BULLETS)
+        dec hl
+        ld de,(pk_y)
+        dec de
+        jp m4_obj
         if $ > X31_st_key
         error "msx/v9k/v9r5.asm: piece 2 reaches st_key"
         endif

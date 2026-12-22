@@ -210,7 +210,9 @@ class Check(j4chk.Check):
                 put("flash", e["V9_EBF_BASE"] + d, fx, fy)
             put("bullet", e["V9_EBD_BASE"] + d + (16 if t == 5 else 0), x, y)
         v = p.b(L["pk_vis"])                                    # his punch's spark
-        if v:
+        if v & 0x20 and not p.b(L["pk_f"]) & 0x80:              # (hw63p) or that of a shot that flew up: upside down, one of the gunmen's cells
+            put("spark up", N("SPARK") + 2, p.w(L["pk_x"]) - 1, p.w(L["pk_y"]) - 1)
+        elif v:
             x, y = p.w(L["pk_x"]), p.w(L["pk_y"])
             if v & 8:
                 q = p.m(L["shot_vel3"] + 4 * p.b(L["sk_c"]), 4)
