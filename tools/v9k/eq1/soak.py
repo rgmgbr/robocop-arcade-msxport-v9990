@@ -128,7 +128,7 @@ class Run:
         return self._fm
 
     def silences(self):
-        """[(from, to)] over a second with no note of the music on: the FM's keys (an OPL4), or every voice's volume (without one)"""
+        """[(from, to)] over a second with no note of the music on: the FM's keys (an OPL4), or every voice's volume and the driver's mus_on (without one)"""
         out = []
         if self.opl:
             on, last = set(), 0.0

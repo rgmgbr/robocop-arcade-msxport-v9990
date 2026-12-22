@@ -352,7 +352,7 @@ proc sk_alive {} {                              ;# the play goes or stands (twen
         set v 0                                 ;# (the music's voices: the PSG's three, the SCC's but its channel 2, the effects' own: msx/sound.asm)
         foreach r {8 9 10} { set v [expr {$v | ([debug read {PSG regs} $r] & 31)}] }
         foreach r {10 12 13 14} { set v [expr {$v | ([debug read $::sk_scc [expr {$::SK_SCCV + $r - 10}]] & 15)}] }
-        set v [expr {$v != 0}]
+        set v [expr {$v != 0 && [sk_b mus_on] != 0}]    ;# (an effect takes the PSG's voices too: the driver's own word that a tune plays)
         if {$v != $::sk_nv} { set ::sk_nv $v; sk_put "N $v" }
     }
 }
@@ -390,7 +390,7 @@ proc sk_spoil_go {k} {
         stack { poke [expr {$::SK_S0 + 9}] 0 }
         level { poke $::sk_sn(op_lvl) 10 }
         stop { poke $::rg_label(mus_q) 255 }
-        reset { poke $::SK_S0 0xC7; reg PC $::SK_S0 }          ;# (RST 0, at the stack's foot)
+        reset { poke $::SK_S0 0xC7; reg PC $::SK_S0 }
     }
     after time 0.03 [list bn_shot [file join $::bn_o y$k] sk_shown]
 }

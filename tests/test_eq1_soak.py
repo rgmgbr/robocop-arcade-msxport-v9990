@@ -147,6 +147,24 @@ while {$::sk_now ne ""} {
         for w in ("machine GTM", "machine GT ", "machine STM", "machine ST ", "round 1", "round 2", "round 3", "round 4", "round 5", "style idle", "drift run", "drift fix", "build plain", "build f5", "build inv"):
             self.assertTrue(any(w in x for x in lines), w)
 
+    def test_each_fault_put_in_on_purpose_is_put_in(self):
+        """soak.tcl's sk_spoil_go, every kind that its head names, with the emulator's commands counted"""
+        text = TCL.read_text()
+        kinds = re.search(r"\(sk_spoil_go: ([a-z ]+)\)", text)[1].split()
+        self.assertEqual(len(kinds), 6)
+        prog = """
+foreach p {poke reg} { proc $p {args} { incr ::done } }
+foreach p {sk_put after bn_shot} { proc $p {args} {} }
+proc debug {how args} { if {$how eq "read"} { return 5 }; incr ::done }
+proc sk_b {n} { return 1 }
+array set ::sk_sn {op_lvl 1}; array set ::rg_label {mus_q 2}; set ::SK_S0 0xCE6D; set ::bn_o x
+""" + re.search(r"(?m)^proc sk_spoil_go (?:.*\n)*?\}$", text)[0] + f"""
+foreach k {{{' '.join(kinds)}}} {{ set ::done 0; sk_spoil_go $k; puts "$k [expr {{$::done > 0}}]" }}
+"""
+        a = subprocess.run(["tclsh"], input=prog, capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.returncode, a.stderr), (0, ""))
+        self.assertEqual(a.stdout.splitlines(), [f"{k} 1" for k in kinds])
+
 
 if __name__ == "__main__":
     unittest.main()
