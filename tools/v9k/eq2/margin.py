@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""How far each round is from going wrong on a slower or a faster machine (eq2m, 2026-12-21): reads the runs of tools/v9k/eq1/soak.tcl made with ::sk_margin 1
+(tools/v9k/eq2/margin.tcl has the logs' form), at several paces of the R800 (soak.tcl's key "speed"), and puts each round beside round 1.
+
+    margin.py --judge RUN...         each run's figures by round, into RUN/margin.json and on the screen: the rules of docs/HW_V9990.md that it left (tools/v9k/hv1/chip.py),
+                                     the soak's own faults (tools/v9k/eq1/soak.py) and the room that was left. --tidy: the run's big logs are deleted after it
+    margin.py --watch OUT [S]        judges each run of a list as it ends (and tidies it), until OUT/ALL or nothing for S seconds (900)
+    margin.py --table OUT...         the runs judged so far: for each round the pace at which it first leaves a rule that it keeps at 100 %, then figure by figure
+    margin.py --same RUN RUN...      runs of one plan whose power-on memories differ: the logic's states, the pictures (what is shown: margin.see), the sound's writes, the
+                                     frames' work, against the first run's; exit 1 at any difference
+The figures of the play (flow 0, no window), by round:
+    pps      pictures a second;  hold: the frames that a picture stayed: the share of 2 or less, 3, 4, 5 or more; the longest
+    slow     the share of the logic's ticks that did not come in time (a tick each second frame): the game in slow motion
+    work     milliseconds that a picture takes of the R800's time, its ticks included (a picture in two frames has 33.4)
+    end      the line at which the blank's work of a new picture ended (0: the picture's last line is over; 50: the next one's first line begins): mean, 99 of 100 under, most;
+             over: how many ended after line 49.5, and what they wrote after the beam had come to it (bytes of the sprites' table, of names in the window)
+    pal      the frame's palette run in the blank (lines 15 to 35; 36 on is the drawn border): its latest start and end
+    band     how many lines late a band of the HUD's colours by lines ran (3 are to spare): its bands, those 1, 2, 3 late, those over 3 (seen), the most; cut: bands left amid
+    dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many out of it
+    fx       lines between the writing of an effect's sample and its playing (10 are to spare), the least; how many came too late
+    tick     the longest time between two ticks of the music, ms (16.7 is right); how many over 25
+    opl      the shortest time between two accesses of the OPL4's FM and wave part, microseconds (the chip wants 1.65 and 2.60, its busy flag asked or not)
+"""
+import collections
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+T = HERE.parent
+sys.path[:0] = [str(HERE), str(T / "eq1"), str(T / "hv1"), str(T / "bn2"), str(T.parent), str(T)]
+import chip  # noqa: E402
+import soak  # noqa: E402
+
+ROUNDS = {"1.1": "round 1", "2.2": "round 2", "255.3": "the bonus round", "4.4": "round 4", "3.5": "round 5"}
+FRAME = 262 * 1368 / 21477.27                   # ms
+SPARE = 3                                       # lines a band may be late unseen (docs/HW_V9990.md rule 7)
+BLANK_END, PICTURE = 36, 49.5
+BIG = ("margin.fr", "chip.frames", "chip.crc", "chip.first", "fm.txt", "bn_log.txt")
+
+
+def pct(v, p):
+    s = sorted(v)
+    return s[min(len(s) - 1, int(len(s) * p))] if s else None
+
+
+class Frames:
+    """margin.fr, by columns"""
+    def __init__(self, d):
+        self.rows = []
+        for ln in (Path(d) / "margin.fr").read_text().splitlines():
+            f = ln.split()
+            if len(f) != 17:
+                continue
+            his = [] if f[16] == "-" else [h.split(":") for h in f[16].split(",")]
+            self.rows.append((float(f[0]), f[1], int(f[2]), int(f[3]), float(f[4]), int(f[5]), float(f[6]), float(f[7]), float(f[8]), int(f[9]), int(f[10]), int(f[11]), int(f[12]),
+                              int(f[13]), int(f[14]), float(f[15]), his))
+
+    def stretches(self, w):
+        """the play's stretches of a round: rows one after another with no window and no end asked"""
+        out, cur = [], []
+        for r in self.rows:
+            if r[1] == w and r[2] == 0 and r[3] == 0:
+                cur.append(r)
+            elif cur:
+                out.append(cur)
+                cur = []
+        return [s for s in out + [cur] if len(s) > 30]
+
+
+def figures(d):
+    """{round: its figures}"""
+    fr = Frames(d)
+    sites = collections.defaultdict(list)
+    for ln in (Path(d) / "margin.sites").read_text().splitlines():
+        k, v = ln.split(" : ")
+        k = k.split()
+        sites[k[0]].append((k[1:], v.split()))
+    ev = [ln.split() for ln in (Path(d) / "margin.ev").read_text().splitlines()]
+    out = {}
+    for w, name in ROUNDS.items():
+        st = fr.stretches(w)
+        rows = [r for s in st for r in s]
+        if len(rows) < 120:
+            continue
+        o = out[name] = {"seconds": round(len(rows) * FRAME / 1000, 1)}
+        gaps, ticks, idle, pics = [], 0, 0.0, 0
+        for s in st:
+            last = None
+            for a, b in zip(s, s[1:]):
+                if b[13] != a[13]:
+                    if last is not None:
+                        gaps.append((round((b[0] - last) * 1000 / FRAME), b[0]))
+                    last = b[0]
+            ticks += s[-1][14] - s[0][14]
+            idle += s[-1][15] - s[0][15]
+            pics += s[-1][13] - s[0][13]
+        n = max(1, len(gaps))
+        o["pps"] = round(len(gaps) / (sum(g for g, _ in gaps) * FRAME / 1000), 2) if gaps else 0
+        o["hold"] = [round(100 * sum(1 for g, _ in gaps if c(g)) / n, 1) for c in (lambda g: g <= 2, lambda g: g == 3, lambda g: g == 4, lambda g: g > 4)]
+        o["longest"] = max(gaps, default=(0, 0))
+        if w != "255.3":
+            o["slow"] = round(100 * (1 - 2 * ticks / sum(len(s) - 1 for s in st)), 1)
+            o["work"] = round((sum(s[-1][0] - s[0][0] for s in st) * 1000 - idle) / max(1, pics), 1)
+        ends = [(r[6], r) for r in rows if r[5] and r[6] >= 0]
+        if ends:
+            e = [x for x, _ in ends]
+            over = [r for x, r in ends if x >= PICTURE]
+            o["end"] = [round(sum(e) / len(e), 1), pct(e, .99), max(e), len(e)]
+            o["over"] = [len(over), sum(r[10] for r in over), sum(r[11] for r in over), over[0][0] if over else None]
+        p = [r for r in rows if r[9]]
+        if p:
+            o["pal"] = [max(r[7] for r in p), max(r[8] for r in p), sum(1 for r in p if r[8] >= BLANK_END), len(p)]
+        o["vi"] = max(r[4] for r in rows)
+        # the bands: those with palette bytes, by the line asked for
+        late, cut, size, worst = collections.Counter(), 0, collections.defaultdict(collections.Counter), None
+        for r in rows:
+            for h in r[16]:
+                if int(h[2]) and h[4] != "-":
+                    size[h[0]][int(h[2])] += 1
+        usual = {k: {b for b, c in v.items() if c * 50 >= sum(v.values())} for k, v in size.items()}
+        for r in rows:
+            for h in r[16]:
+                if not int(h[2]) or h[4] == "-":
+                    continue
+                n_ = int(h[4])
+                late[max(0, n_)] += 1
+                if worst is None or n_ > worst[0]:
+                    worst = (n_, r[0], h[0])
+                cut += int(h[2]) not in usual[h[0]] and int(h[2]) < max(usual[h[0]], default=0)
+        if worst:
+            o["band"] = [sum(late.values()), late[1], late[2], late[3], sum(c for k, c in late.items() if k > SPARE), worst[0], worst[1], worst[2]]
+            o["cut"] = cut
+        dots = [v for k, v in sites["W"] if k[0] == w]
+        if dots:
+            o["dot"] = [min(int(v[1]) for v in dots), max(int(v[2]) for v in dots), sum(int(v[3]) for v in dots), sum(int(v[4]) for v in dots), sum(int(v[0]) for v in dots)]
+        for k, v in sites["F"]:
+            if k[0] == w:
+                o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2])]
+        for k, v in sites["M"]:
+            if k[0] == w:
+                o["tick"] = [float(v[1]), sum(1 for e in ev if e[1] == "MU" and e[2] == w and e[3] == "0"), int(v[0])]
+        r13 = [(float(v[1]), float(v[2]), int(v[0])) for k, v in sites["R"] if k[0] == w and k[1] == "R13"]
+        if r13 and w == "255.3":
+            o["r13"] = [min(x[0] for x in r13), max(x[1] for x in r13), sum(x[2] for x in r13)]
+    opl = {" ".join(k): float(v[1]) for k, v in sites["O"]}
+    return out, opl
+
+
+def place(text):
+    """the round that a verdict's text names"""
+    m = re.match(r"(?:microseconds: )?(round \d|the bonus round|the front|the range|map \d+ round \d+)", text)
+    return {"the range": "the bonus round"}.get(m[1], m[1]) if m else "the run"
+
+
+def judge(d, quiet=False):
+    d = Path(d)
+    r, faults, fig = soak.judge(d)
+    by, opl = figures(d)
+    rules = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, ""]))
+    if (d / "chip.sites").exists():
+        pre = r.plan["prefix"]
+        bad = chip.judge(d, [(pre, soak._names.setdefault(pre, chip.Names(pre)))])[2]
+        for n, l in bad.items():
+            for c, t in l if n else ():
+                e = rules[place(t)][str(n)]
+                e[0] += c
+                e[1] = t if not e[1] else e[1]
+    others = collections.defaultdict(list)
+    for k, t, s in faults:
+        if not k.startswith("rule "):
+            others[place(s) if place(s) != "the run" else r.place(t) if t is not None else "the run"].append([k, t, s])
+    o = {"plan": r.plan, "seconds": r.end, "rounds": by, "opl": opl, "rules": {k: dict(v) for k, v in rules.items()}, "others": dict(others),
+         "played": [(t, v) for t, v in r.ev["R"]], "whole": r.whole, "stack": fig.get("stack", {}), "silence": fig.get("silence", 0), "deaths": fig.get("deaths", 0)}
+    (d / "margin.json").write_text(json.dumps(o))
+    if not quiet:
+        show(d, o)
+    return o
+
+
+def show(d, o):
+    p = o["plan"]
+    print(f"== {d}: {p.get('machine')} {p.get('build')} {p.get('style')} round {p.get('round')} speed {p.get('speed', 100)} fill {p.get('fill', 'rand')}, {o['seconds']:.0f} s, "
+          f"rounds {' '.join(v[1] + '@' + format(t, '.0f') for t, v in o['played'])}, {o['deaths']} deaths, the music silent for {o['silence']:.1f} s, stack {o['stack']}, opl {o['opl']}")
+    for n, f in o["rounds"].items():
+        print(f"  {n}: " + "; ".join(f"{k} {v}" for k, v in f.items()))
+    for n, f in o["rules"].items():
+        print(f"  LEFT {n}: " + "; ".join(f"rule {k}: {c} ({t})" for k, (c, t) in sorted(f.items(), key=lambda x: int(x[0]))))
+    for n, f in o["others"].items():
+        print(f"  {n}: " + "; ".join(f"{k} at {t if t is None else round(t, 2)}: {s}" for k, t, s in f[:4]) + (f" and {len(f) - 4} more" if len(f) > 4 else ""), flush=True)
+
+
+def tidy(d, keep=()):
+    for f in Path(d).iterdir():
+        if (f.name in BIG or ".v9" in f.name) and f.name not in keep:
+            f.unlink()
+
+
+def watch(out, quiet=900):
+    out, last, over = Path(out), time.time(), 0
+    while True:
+        new = [p.parent for p in sorted(out.glob("s*/bn.done")) if not (p.parent / "margin.json").exists()]
+        for d in new:
+            judge(d)
+            tidy(d)
+            last = time.time()
+        if not new:
+            over += (out / "ALL").exists()
+            if over > 2:
+                return 0
+            if time.time() - last > quiet:
+                print(f"nothing has ended for {quiet} s")
+                return 4
+            time.sleep(5)
+
+
+# --- the table
+def table(outs):
+    runs = []
+    for o in outs:
+        for p in sorted(Path(o).glob("**/margin.json")):
+            runs.append((p.parent, json.loads(p.read_text())))
+    by = collections.defaultdict(lambda: collections.defaultdict(list))
+    for d, o in runs:
+        by[int(o["plan"].get("speed", 100))][o["plan"].get("machine", "")].append((d, o))
+    speeds = sorted(by)
+    names = list(ROUNDS.values()) + ["the front"]
+    print(f"{len(runs)} runs; the R800's pace: " + ", ".join(f"{s} %: {sum(len(v) for v in by[s].values())} runs, {sum(o['seconds'] for v in by[s].values() for _, o in v):.0f} s" for s in speeds))
+    left = collections.defaultdict(lambda: collections.defaultdict(lambda: collections.defaultdict(int)))
+    for s in speeds:
+        for _, o in (x for v in by[s].values() for x in v):
+            for n, f in o["rules"].items():
+                for k, (c, t) in f.items():
+                    left[n]["rule " + k][s] += c
+            for n, f in o["others"].items():
+                for k, _, _ in f:
+                    left[n][k][s] += 1
+    print("\nwhat was left, by round (counts at each pace):")
+    for n in names + sorted(set(left) - set(names)):
+        for k in sorted(left[n], key=lambda x: (x.split()[0] != "rule", x)):
+            print(f"  {n:16s} {k:10s} " + "  ".join(f"{s}%: {left[n][k][s]}" for s in speeds))
+    print("\nthe play, figure by figure:")
+    for n in ROUNDS.values():
+        print(n)
+        for s in speeds:
+            f = [o["rounds"][n] for v in by[s].values() for _, o in v if n in o["rounds"]]
+            if not f:
+                continue
+            sec = sum(x["seconds"] for x in f)
+            mean = lambda k: sum(x[k] * x["seconds"] for x in f if k in x) / max(1e-9, sum(x["seconds"] for x in f if k in x))  # noqa: E731
+            col = lambda k, i, g: g([x[k][i] for x in f if k in x] or [0])  # noqa: E731
+            hold = [sum(x["hold"][i] * x["seconds"] for x in f) / sec for i in range(4)]
+            line = f"  {s:4d} % {sec:6.0f} s | {mean('pps'):5.1f} pps, frames " + "/".join(f"{h:.0f}" for h in hold) + f" %, longest {max(x['longest'][0] for x in f)}"
+            if any("slow" in x for x in f):
+                line += f", slow {mean('slow'):.1f} %, work {mean('work'):.1f} ms"
+            line += f" | end {col('end', 1, max):.0f} {col('end', 2, max):.0f}, over {col('over', 0, sum)} ({col('over', 1, sum)} {col('over', 2, sum)})"
+            line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}"
+            line += f" | band {col('band', 0, sum)}: {col('band', 1, sum)} {col('band', 2, sum)} {col('band', 3, sum)}, seen {col('band', 4, sum)}, most {col('band', 5, max)}, cut {sum(x.get('cut', 0) for x in f)}"
+            line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}"
+            line += f" | fx {min([x['fx'][0] for x in f if 'fx' in x] or [99]):.1f}, late {col('fx', 1, sum)} of {col('fx', 2, sum)} | tick {col('tick', 0, max):.1f}, over {col('tick', 1, sum)}"
+            if any("r13" in x for x in f):
+                line += f" | R#13 lines {col('r13', 0, min):.0f}-{col('r13', 1, max):.0f}"
+            print(line)
+    return 0
+
+
+# --- the power-on contents
+SKIP = {"P", "I"}
+
+
+def lines(d, name):
+    p = Path(d) / name
+    out = []
+    for ln in p.read_text().splitlines() if p.exists() else ():
+        if name == "soak.txt" and ln.split()[1] in SKIP:
+            continue
+        out.append(ln)
+    return out
+
+
+def same(runs):
+    a, rc = runs[0], 0
+    for b in runs[1:]:
+        print(f"== {b} against {a}")
+        for name, what in (("soak.txt", "the logic's states and events"), ("chip.frames", "the frames' work"), ("fm.txt", "the FM's notes and levels"), ("margin.snd", "the sound chips' bytes"),
+                           ("margin.see", "the pictures as shown")):
+            x, y = lines(a, name), lines(b, name)
+            n = min(len(x), len(y))
+            diff = [i for i in range(n) if x[i] != y[i]]
+            ok = not diff and len(x) == len(y) and n > 0
+            rc |= not ok
+            print(f"  {what:32s} {n - len(diff)} of {max(len(x), len(y))} lines the same" + ("" if ok else f"; the first other one: {x[diff[0]] if diff else '-'} / {y[diff[0]] if diff else '-'}"))
+            if name == "margin.see" and diff:
+                k = collections.Counter(c for i in diff for c, (p, q) in zip(("time", "round", "flow", "layer A", "layer B", "sprites", "palette", "registers"), zip(x[i].split(), y[i].split())) if p != q)
+                print(f"      what differs there: {dict(k)}")
+    print("PASS" if not rc else "FAIL")
+    return rc
+
+
+def main(a):
+    if len(a) > 2 and a[1] == "--judge":
+        for d in a[2:]:
+            if d != "--tidy":
+                judge(d)
+                if "--tidy" in a:
+                    tidy(d)
+        return 0
+    if len(a) > 2 and a[1] == "--watch":
+        return watch(a[2], float(a[3]) if len(a) > 3 else 900)
+    if len(a) > 2 and a[1] == "--table":
+        return table(a[2:])
+    if len(a) > 3 and a[1] == "--same":
+        return same(a[2:])
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

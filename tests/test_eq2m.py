@@ -1,0 +1,198 @@
+"""The margins (eq2m): tools/v9k/eq2/margin.tcl measures frames made up here as they were made, and tools/v9k/eq2/margin.py tells a round with room from one without; the
+soak's keys "speed" and "fill" set the machine and move nothing of a seed's plan. The probe runs in a plain Tcl shell, the emulator's commands stood in for."""
+import contextlib
+import io
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/v9k/eq2"))
+import margin  # noqa: E402
+import soak  # noqa: E402
+
+L = 1368 / 21477270                 # a line, seconds
+MOCK = r"""
+set ::now 1.0
+array set ::reg {8 0x82 10 227 11 0 17 0 18 0 19 0 20 0 21 0 22 0 23 0 24 0 0 0 1 0 2 0 6 5 25 6}
+array set ::mem {}
+array set ::rg_label {st_map 1 st_round 2 flow 3 V9_HOLD 4 sh_a 5 sh_8 6 ISR_RAM 7 V9_GATE 8 SND_BANK 63 main 9 cad_set 10 snd_isr 11 BANK_8000 12 BANK_A000 13}
+array set ::bl9 {b9_rdy 20 b9v7 30 b9r_rom 25 B9R_AT 40}
+array set ::sk_sn {x_snd_tick 50}
+foreach {n v} {sk_opl 1 sk_dn 0 sk_dc -1 sk_nt 0 later {} wps {}} { set ::$n $v }
+proc machine_info {x} { return $::now }
+proc peek {a} { if {[info exists ::mem([expr {$a}])]} { return $::mem([expr {$a}]) }; return 0 }
+proc peek16 {a} { peek $a }
+proc reg {r} { return 0x36D }
+proc bn_labels {n} { array set ::bl31 {v9_pic 60 vp1 61} }
+proc bn_done {} {}
+rename after after0
+proc after {k t args} { if {$k eq "time"} { lappend ::later [list [expr {$::now + $t}] [join $args]] } }
+proc debug {how args} {
+    switch $how {
+        read { lassign $args d a; if {$d eq "ioports"} { return 0 }; return [expr {$::reg($a)}] }
+        read_block { return [string repeat \0 [lindex $args 2]] }
+        list { return {} }
+        set_watchpoint { lappend ::wps [lindex $args 0]; return "w[llength $::wps]" }
+        default { return x }
+    }
+}
+proc at {t} {                       ;# the clock on, what was asked for meanwhile done in its order
+    while {1} {
+        set best {}
+        foreach e $::later { if {[lindex $e 0] <= $t && ($best eq {} || [lindex $e 0] < [lindex $best 0])} { set best $e } }
+        if {$best eq {}} break
+        set i [lsearch -exact $::later $best]
+        set ::later [lreplace $::later $i $i]
+        set ::now [lindex $best 0]
+        if {![string match *mg_again* [lindex $best 1]] && ![string match *ch_* [lindex $best 1]]} { uplevel #0 [lindex $best 1] }
+    }
+    set ::now $t
+}
+proc k {frame line {u 0}} { at [expr {1.0 + $frame * $::CH_F + $line * $::CH_L + $u / 21477270.0}] }
+proc p6 {v} { set ::wp_last_value $v; ch_w6 }
+proc pal {} { ch_w1 }
+"""
+
+
+@unittest.skipUnless(shutil.which("tclsh"), "tclsh is not here")
+class Probe(unittest.TestCase):
+    def run_tcl(self, body):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        prog = MOCK + f"""
+source {{{ROOT / 'tools/v9k/hv1/chip.tcl'}}}
+set ::ch_f [open {{{d / 'chip.frames'}}} w]
+set ::ch_tv 1.0
+set ::ch_th [expr {{1.0 - (1368 - 1276) / 21477270.0}}]
+array set ::mem {{1 1 2 1 3 0 4 0 6 63}}
+source {{{ROOT / 'tools/v9k/eq2/margin.tcl'}}}
+mg_on {{{d}}}
+{body}
+bn_done
+"""
+        a = subprocess.run(["tclsh"], input=prog, capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.returncode, a.stderr), (0, ""), a.stdout)
+        return d
+
+    FRAME = """
+        k $f 0.5; set ::mem(14592) $ready; p6 1
+        k $f 15.1; set ::reg(10) 227; p6 2
+        k $f 15.3; for {set i 0} {$i < 6} {incr i} { k $f [expr {15.3 + $i * 0.02}]; pal }
+        k $f $end; if {$ready} { incr ::ch_dummy; ch_shown }
+        set ::reg(10) 27
+        k $f [expr {77.2 + $late}]; p6 2
+        foreach n {0 1 2} { foreach u $dots { k $f [expr {50 + 27 + $late + $n}] [expr {1276 + $u}]; pal } }
+        incr ::sk_nt [expr {$f % 2}]
+    """
+
+    def frames(self, n, ready="1", end="30.0", late="0", dots="80 120 160", extra=""):
+        return self.run_tcl(f"set ::ch_dummy 0\nfor {{set f 1}} {{$f <= {n}}} {{incr f}} {{ set ready [expr {{{ready}}}]; set end {end}; set late [expr {{{late}}}]; set dots {{{dots}}}\n{self.FRAME}\n{extra} }}\nk {n + 1} 0.5; p6 1")
+
+    def test_a_frame_is_measured_as_it_was_made(self):
+        d = self.frames(200, ready="$f % 2")
+        f = margin.Frames(d)
+        self.assertEqual(len(f.rows), 201)          # (the last one is the frame that the run's end cut)
+        r = f.rows[100]                             # (the 101st frame: a new picture)
+        self.assertEqual(r[1:10], ("1.1", 0, 0, 0.5, 1, 30.0, 15.3, 15.4, 6))
+        self.assertEqual(r[16], [["227", "0.1", "0", "-", "-"], ["27", "0.2", "9", "0", "0"]])
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual((o["hold"], o["slow"], o["end"][:3], o["over"][0], o["band"][:6], o["cut"]), ([100.0, 0, 0, 0], 1.0, [30.0, 30.0, 30.0], 0, [200, 0, 0, 0, 0, 0], 0))
+        self.assertAlmostEqual(o["pps"], 29.97, 1)
+        self.assertEqual(o["dot"], [80, 160, 0, 0, 1800])
+        self.assertEqual(o["pal"], [15.3, 15.4, 0, 200])
+
+    def test_a_late_band_and_its_dots_are_told(self):
+        d = self.frames(200, late="$f == 50 ? 4 : $f % 40 == 7 ? 2 : 0", dots="50 120 290")
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual(o["band"][:6], [200, 0, 5, 0, 1, 4])
+        self.assertEqual(o["dot"][2:4], [600, 600])
+
+    def test_work_that_ends_in_the_picture_is_told_with_what_came_late(self):
+        """the names of rows 0 and 20 of layer A's column 3 written with the beam on line 10, two of them where the beam has been"""
+        late = """
+            if {$f == 60} {
+                proc ch_in {} { return 1 }
+                foreach row {0 20} { set a [expr {0x7C000 + $row * 128 + 6 + 1}]; array set ::reg [list 0 [expr {$a & 255}] 1 [expr {$a >> 8 & 255}] 2 [expr {$a >> 16}]]; k $f 60.0; mg_w0 }
+                set a 0x3FE05; array set ::reg [list 0 [expr {$a & 255}] 1 [expr {$a >> 8 & 255}] 2 [expr {$a >> 16}]]; mg_w0
+                k $f 61.0; ch_shown
+            }
+        """
+        body = self.FRAME.replace("k $f $end; if {$ready} { incr ::ch_dummy; ch_shown }", "if {$f != 60} { k $f $end; ch_shown }")
+        d = self.run_tcl(f"for {{set f 1}} {{$f <= 120}} {{incr f}} {{ set ready 1; set end 44; set late 0; set dots {{80}}\n{body}\n{late} }}\nk 121 0.5; p6 1")
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual(o["over"][:3], [1, 1, 1])
+        self.assertIn("LATE 1.1 0 0 end 6", (d / "margin.ev").read_text())
+
+    def test_an_effects_sample_that_comes_too_late_is_told(self):
+        """a refill every 50 lines, five samples ahead of the one that plays; the third one 12 lines late"""
+        d = self.run_tcl("""
+            set f 2
+            for {set f 2} {$f < 40} {incr f} { k $f 0.5; p6 1 }
+            set t0 [expr {$::now + 0.001}]; at $t0; mg_fq; mg_fq
+            set T $::MG_T
+            for {set i 0} {$i < 30} {incr i} { at [expr {$t0 + 0.0001 + $i * 2e-6}]; mg_sw }
+            for {set r 1} {$r < 6} {incr r} { for {set i 0} {$i < 25} {incr i} { at [expr {$t0 + ($r * 25 + ($r == 3 ? 6 : 0)) * $T + $i * 2e-6}]; mg_sw } }
+        """)
+        (d / "margin.fr").write_text("".join(f"{x * 0.0167:.4f} 1.1 0 0  0.5 1 30.0  15.3 15.4 6  0 0 0  {x} {x // 2}  0.0  -\n" for x in range(300)))
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual(o["fx"][1:3], [1, 5])
+        self.assertAlmostEqual(o["fx"][0], -2, 0)
+
+    def test_the_machines_keys_move_nothing_of_a_plan(self):
+        text = (ROOT / "tools/v9k/eq1/soak.tcl").read_text()
+        p = re.search(r"(?m)^proc sk_plan (?:.*\n)*?\}$", text)[0]
+        self.assertRegex(p, r"set ::sk\(speed\) 100\n\s+set ::sk\(fill\) rand")
+        prog = "\n".join(re.search(rf"(?m)^proc {n} (?:.*\n)*?\}}$", text)[0] for n in ("sk_speed", "sk_fill")) + r"""
+set ::log {}
+proc debug {how args} { switch $how { list { return {{Main RAM} VRAM {Sunrise GFX9000 VRAM} {Sunrise GFX9000 palette} {Sunrise MoonSound wave RAM} {x SCC SCC} {VDP regs}} } size { return [dict get {{Main RAM} 131074 VRAM 131072 {Sunrise GFX9000 VRAM} 524288 {Sunrise GFX9000 palette} 256 {Sunrise MoonSound wave RAM} 655360 {x SCC SCC} 256} [lindex $args 0]] }
+    write_block { binary scan [lindex $args 2] cu8 l; lappend ::log "[lindex $args 0]:[string length [lindex $args 2]]:$l" } } }
+foreach s {100 80} { sk_speed $s; puts "$::r800_freq_locked [expr {[info exists ::r800_freq] ? $::r800_freq : 0}]" }
+foreach k {rand FF 00 7} { set ::log {}; sk_fill $k; puts [join $::log |] }
+"""
+        a = subprocess.run(["tclsh"], input=prog, capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.returncode, a.stderr), (0, ""))
+        out = a.stdout.splitlines()
+        self.assertEqual(out[:3], ["on 0", "off 5727272", ""])
+        self.assertEqual([x.split(":")[:2] for x in out[3].split("|")], [["Main RAM", "131074"], ["VRAM", "131072"], ["Sunrise GFX9000 VRAM", "524288"], ["Sunrise GFX9000 palette", "256"],
+                                                                        ["Sunrise MoonSound wave RAM", "655360"], ["x SCC SCC", "128"]])
+        self.assertIn("Main RAM:131074:255 255 255", out[3])
+        self.assertIn("palette:256:159 31 31 0 159", out[3])
+        self.assertIn("Main RAM:131074:0 0 0", out[4])
+        self.assertEqual(len(set(out[5].split("|")[0].split(":")[2].split())) > 4, True)
+
+    def test_the_judge_tells_a_machine_put_otherwise(self):
+        import types
+        run = types.SimpleNamespace(plan={"seed": "7", "machine": "GTM", "build": "inv", "speed": "80", "fill": "rand", "prefix": "/x/rom"})
+        self.assertIn("{{7 machine GTM build inv speed 80}}", soak.again(run, []))
+        run.plan["speed"] = "100"
+        self.assertIn("{{7 machine GTM build inv}}", soak.again(run, []))
+
+
+class Table(unittest.TestCase):
+    """margin.py's verdicts: a round is named by the rule's text, and a run's figures are put beside the other paces'"""
+    def test_a_rules_text_names_its_round(self):
+        for text, want in (("round 2: the line blanks 1 of 3", "round 2"), ("microseconds: round 4 x", "round 4"), ("the range: 3", "the bonus round"), ("the front: x", "the front"), ("x", "the run")):
+            self.assertEqual(margin.place(text), want)
+
+    def test_two_runs_that_differ_are_told(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        for n, crc in (("a", "1"), ("b", "1"), ("c", "2")):
+            (d / n).mkdir()
+            (d / n / "soak.txt").write_text(f"0.1 P fill {n}\n1.0 R 1 1\n")
+            for f in ("chip.frames", "fm.txt", "margin.snd"):
+                (d / n / f).write_text("1 2 3\n")
+            (d / n / "margin.see").write_text(f"1.0 1.1 0 A B S {crc} R\n")
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            self.assertEqual(margin.same([d / "a", d / "b"]), 0)
+            self.assertEqual(margin.same([d / "a", d / "c"]), 1)
+        self.assertIn("what differs there: {'palette': 1}", told.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
