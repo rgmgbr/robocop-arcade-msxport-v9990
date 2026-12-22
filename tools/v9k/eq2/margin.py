@@ -577,6 +577,8 @@ def lines(d, name):
         w = ln.split()
         if name == "soak.txt" and (w[1] in SKIP or float(w[0]) < START):
             continue
+        if name == "soak.txt" and w[1] == "s" and w[3] == "0":       # (out of a round its RAM's two counters are still what the memory held)
+            ln = " ".join(w[:19] + w[21:])
         out.append(" ".join(w[:3]) if name == "margin.snd" else ln)
     return out
 

@@ -31,7 +31,8 @@
 # OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill with wrong samples: how many too late and by how many lines, too early, how far the
 #   V9958's frames stood from the V9990's then (lines), the V9990's line; FX? a write to the ring that is not its next sample's; LATE a frame whose work ended in the picture
 # OUT/margin.see (::mg_see N > 0: every Nth frame): "T M.R FLOW CRCs": what the picture shows, layer A's cells, layer B's, the sprites', the palette, the registers: only
-#   memory that a dot can come from, so that two runs whose power-on memories differ compare (margin.py --same)
+#   memory that a dot can come from, so that two runs whose power-on memories differ compare (margin.py --same); a cell of layer B behind opaque dots of layer A counts too (round 2's
+#   story text stands on cells that were never written: draw both, tools/v9990screen.py)
 # OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order) but its memory's, of the PSG's and the SCC's registers, and of the bytes into its memory
 # OUT/lSSS.SSS.*  (::mg_drawat {S ...}: seconds of LATE lines, in a run played again): the picture's state at its first line (tools/v9k/bn2/bnshot.tcl) and, in .late, each byte that
 #   the frame's work wrote after it: LINE ADDRESS VALUE (margin.py --torn draws the picture as the beam met it)
