@@ -17,6 +17,8 @@
 #                                               60 and from 288 on, and the counts by 12 clocks
 #   R M.R R# PC : n kmin kmax            registers 8, 13, 15 and 17-24 written while the picture is drawn: the lines
 #   S M.R : n max  h...                  the line on which the sprites' table of a new picture was out: the latest, the counts by 1 line
+#   N M.R : n min  h...                  the names of a new picture's columns written after line 49.5: how many lines before the beam came to their row, the least (under 0: too late, whether
+#                                        the column shows or not), the counts by 8 lines
 #   I M.R : n max  h...                  the line on which the interrupt of a new picture's frame was acknowledged (0 meant): the latest, the counts by 1 line
 #   V M.R : n max  h...                  the effects' part of the V9958's frame interrupt (the refill, then the sounds asked for: msx/isr.asm pcm_vbl_go), without those that the V9990's
 #                                        cut: the longest in lines, the counts by 2 lines. What of it comes amid the sprites' table makes that as much later
@@ -171,6 +173,12 @@ proc mg_w0 {} {                                 ;# a byte of the picture's work 
     set o [expr {$a & 0x1FFF}]
     set y [expr {(($o >> 7) * 8 - [debug read $::MG_R [expr {17 + $b}]] - 256 * ([debug read $::MG_R [expr {18 + $b}]] & 1)) & 511}]
     if {$y > 504} { set y [expr {$y - 512}] }
+    if {$y <= 211} {
+        set n "N [ch_wh]"
+        mg_inc $n
+        mg_min $n [expr {($y < 0 ? 0 : $y) - $k}]
+        mg_hist $n [expr {int(floor((($y < 0 ? 0 : $y) - $k) / 8))}]
+    }
     if {$y > 211 || $y > $k} return             ;# (a row under the window, or the beam not there yet)
     set x [expr {((($o & 127) >> 1) * 8 - ([debug read $::MG_R [expr {19 + $b}]] & 7) - 8 * [debug read $::MG_R [expr {20 + $b}]]) & 511}]
     if {$x < 256 || $x > 504} { incr ::mg_ln } else { incr ::mg_lx }
@@ -347,6 +355,7 @@ proc mg_dump {} {
             W { puts $f "$a : $::mg_n($a) [format {%.0f %.0f} $::mg_lo($a) $::mg_hi($a)] [mg_g n "$a <"] [mg_g n "$a >"]  [mg_hs $a]" }
             R { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) $::mg_hi($a)]" }
             O { puts $f "$a : $::mg_n($a) [format %.2f $::mg_lo($a)]" }
+            N { puts $f "$a : $::mg_n($a) [format %.1f $::mg_lo($a)]  [mg_hs $a]" }
             S - V - I { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             M { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             F { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) [mg_g lo "$a e" 99]]  [mg_g n "$a <"] [mg_g n "$a >"] [mg_g n "$a x"] [mg_g n "$a n"]  [mg_hs $a]" }

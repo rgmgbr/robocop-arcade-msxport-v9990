@@ -142,6 +142,7 @@ bn_done
         d = self.run_tcl(f"for {{set f 1}} {{$f <= 120}} {{incr f}} {{ set ready 1; set end 44; set late 0; set dots {{80}}\n{body}\n{late} }}\nk 121 0.5; p6 1")
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual((o["over"][:3], o["over"][4]), ([1, 1, 1], 1))
+        self.assertEqual(o["lead"], [-10, 2])                   # (row 0 ten lines behind the beam, row 20 150 before it)
         self.assertIn("LATE 1.1 0 0 end 6", (d / "margin.ev").read_text())
 
     def test_the_music_that_waits_for_the_work_is_none_of_it(self):

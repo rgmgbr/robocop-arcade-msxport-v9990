@@ -18,6 +18,7 @@ The figures of the play (flow 0, no window), by round:
     end      the line at which the blank's work of a new picture ended (0: the picture's last line is over; 50: the next one's first line begins): mean, 99 of 100 under, most;
              over: how many ended after line 49.5, what they wrote after the beam had come to it (bytes of the sprites' table, of names in the window: seen), the first one's
              second, how many of them wrote such bytes
+    lead     the names written while the picture was drawn: the least lines before the beam came to their row; how many
     wait     the line at which the interrupt of a new picture's frame was acknowledged (0 meant): 999 of 1000 under, the latest, how many
     sat      the line at which the sprites' table of a new picture was out: 999 of 1000 under, the latest; from 50 on the picture's first lines have the old one's
     vbl      the effects' part of the V9958's frame interrupt (msx/isr.asm pcm_vbl_go: a refill, then the sounds asked for): the share of those of 20, 30 and 40 lines or
@@ -138,6 +139,9 @@ def sounds(o, w, sites, ev):
             for q, x in sites["V"]:
                 if q[0] == w:
                     o["vbl"] = effects(h, [(2 * int(b) + 1, int(c)) for b, c in (y.split(":") for y in x[2:])], float(x[1]))
+    for k, v in sites["N"]:
+        if k[0] == w:
+            o["lead"] = [float(v[1]), int(v[0])]
     for k, v in sites["M"]:
         if k[0] == w:
             gap = [float(e[5]) for e in ev if e[1] == "MU" and e[2] == w and e[3:5] == ["0", str(PLAY.get(w, 0))]]      # (the play's: a set-up and an opening have longer ones)
@@ -400,6 +404,7 @@ def md(outs):
         ("The R800's time for a picture and its ticks, ms (33.4 is two frames)", lambda f: num(mean(f, "work"))),
         ("The blank's work of a new picture: the line at which it ended, 99 of 100 and the latest (from 50 on in the picture); % that ended there; % that wrote there what the beam had met (seen)",
          lambda f: f"{num(most(f, 'end', 1), 0)}, {num(most(f, 'end', 2), 0)}; {num(works(f, 0), 2)}; {num(works(f, 4), 2)}"),
+        ("The names of new columns that were written while the picture was drawn: the least lines before the beam came to their row; how many", lambda f: f"{num(most(f, 'lead', 0, min))}; {sum(x['lead'][1] for x in f if 'lead' in x)}"),
         ("The interrupt of a new picture's frame: the line at which it was acknowledged, 999 of 1000 and the latest", lambda f: f"{num(most(f, 'wait', 0), 0)}, {num(most(f, 'wait', 1), 0)}"),
         ("The sprites' table of a new picture: the line at which it was out, 999 of 1000 and the latest (from 50 on in the picture: torn)", lambda f: f"{num(most(f, 'sat', 0), 0)}, {num(most(f, 'sat', 1), 0)}"),
         ("The effects' part of the V9958's frame interrupt, which can come amid that table: % of 20 lines or more; % of 30 or more; the longest; the pictures in a million that would be torn by it, by calculation",
@@ -461,6 +466,7 @@ def table(outs):
             if any("slow" in x for x in f):
                 line += f", slow {mean('slow'):.1f} %, work {mean('work'):.1f} ms"
             line += f" | end {col('end', 1, max):.0f} {col('end', 2, max):.0f}, over {col('over', 0, sum)}, seen {col('over', 4, sum)} ({col('over', 1, sum)} {col('over', 2, sum)})"
+            line += f" | names {min([x['lead'][0] for x in f if 'lead' in x] or [99]):.0f} lines ahead"
             line += f" | frame taken {col('wait', 0, max):.0f} {col('wait', 1, max):.0f}, sprites {col('sat', 0, max):.0f} {col('sat', 1, max):.0f}"
             v = [x["vbl"] for x in f if "vbl" in x]
             if v:
