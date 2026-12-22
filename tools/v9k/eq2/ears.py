@@ -423,7 +423,9 @@ def ring_of(r):
                 b = (c, dl, (y * q).sum() / (q ** 2).sum())
         if b[0] > 0.98:
             best[b[1]] += 1
-            gains.append(b[2])
+            y, k = look(f, b[1], len(q) + 8)[8:], np.abs(q) >= 30
+            if k.sum() > 20:
+                gains.append(np.median(y[k] / q[k]))        # (the median of the samples: a few wrong ones do not move it)
     if not fx:
         return []
     g = float(np.median(gains)) if gains else 256.0     # (no effect whole: the gain that every record has had)
@@ -506,7 +508,8 @@ def fm_writes(r):
 
 def tone_writes(r):
     """without an OPL4: the SCC's four music channels (200h + the register) and the PSG (300h +)"""
-    return sorted([(t, 0x200 + int(f[0]), int(f[1], 16)) for t, f in r.by["S"] if int(f[0]) not in (4, 5, 12, 15)] + [(t, 0x300 + int(f[0]), int(f[1], 16)) for t, f in r.by["P"]])
+    return sorted([(t, 0x200 + int(f[0]), int(f[1], 16)) for t, f in r.by["S"] if int(f[0]) not in (4, 5, 12, 15)] + [(t, 0x300 + int(f[0]), int(f[1], 16)) for t, f in r.by["P"]],
+                  key=lambda x: x[0])          # (writes of one instant in the log's order)
 
 
 def same(runs):
@@ -908,7 +911,7 @@ REST = {0xFE: 3.0, 0xFF: 5.0, 0x3C: 3.5}            # seconds without music insi
 WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
 #                                                     G1); the attract's tune stops before COMMAND.COM as the arcade's does (docs/PORT_PLAN.md, test64), its round 14.9 s later
 WAY_MOST, HELD = 11.5, 0.060                        # (HELD: seconds without a tick of the music)
-LOST = 2.0                                          # effects lost a minute, times round 1's
+LOST, ONE = 2.0, {True: 45.0, False: 131.0}         # effects lost a minute, times round 1's: test ROM 60's own with an OPL4 and without (a run where nobody plays round 1 has less)
 WEAK = 3.0                                          # dB: an effect or a voice softer in a place than in the first one that has it (round 1)
 OWN = {"round 1": {0x33, 0x38, 0x3B}, "round 2": {0x35, 0x38, 0x3B}, "the bonus": {0x3A}, "round 4": {0x35, 0x38, 0x3B, 0x31}, "round 5": {0x33, 0x38, 0x3B}}
 
@@ -1003,8 +1006,8 @@ def verdict(res):
         for p, l in res["effects"].items():
             m = sum(1 for r in res["runs"] for t, _ in r.by["t"] if r.place(t) == p) * VBL / 60
             a[p] = sum(1 for x in l if x[2] < 0.25 and x[3] > 0.75) / max(m, 0.2)
-        one = max(a.get("round 1", 0), 5.0)
-        bad += [f"{p}: {v:.1f} effects a minute cut or refused that the arcade would play, round 1 {a.get('round 1', 0):.1f}" for p, v in a.items() if v > LOST * one]
+        one = max(a.get("round 1", 0), ONE[res["runs"][0].opl])
+        bad += [f"{p}: {v:.1f} effects a minute cut or refused that the arcade would play, round 1 {one:.1f}" for p, v in a.items() if v > LOST * one]
     return bad
 
 

@@ -63,11 +63,14 @@ class Game:
             if fault == "tail" and r == 4:
                 i = int((t + 33 - 1) * FS)
                 self.fm[i:i + FS] += 0.02 * np.sin(np.arange(FS) * 0.05)
+            if fault == "dip" and r == 4:                   # (four seconds of its tune at half its amplitude)
+                i = int((t + 8 - 1) * FS)
+                self.fm[i:i + 4 * FS] *= 0.5
             if fault == "click" and r == 4:
                 i = int((t + 9.1234 - 1) * FS)
                 self.fm[i:i + 40] += 0.4
             for j, c in enumerate((0x07, 0x20, 0x25, 0x18, 0x30, 0x0B)):
-                self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18, soft=fault == "effect" and r == 4 and c == 0x25)
+                self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18, soft=fault == "effect" and r == 4 and c == 0x25, rough=fault == "rough" and r == 4 and c == 0x18)
             if not opl:                                     # (the effects in their order: each clears the channel after it)
                 self.effect(t + 20.5, 0x48)
             if fault == "cut" and r == 4:
@@ -99,7 +102,7 @@ class Game:
             self.log.append((t, self.key))
             t += 0.25
 
-    def effect(self, t, c, late=False, soft=False):
+    def effect(self, t, c, late=False, soft=False, rough=False):
         row = self.rom.row(c)
         vol = self.rom.up[row[5]]
         for d, s in ((-0.010, f"Q {c:02X} 1234 05"), (-0.002, f"q {c:02X}"), (-0.0019, f"T {c:02X} 0 00 0"), (-0.0018, f"V {c:02X} {row[5]} {vol}"), (0.0, f"Z {c:02X}")):
@@ -112,6 +115,11 @@ class Game:
         if late:
             q = q.copy()
             q[1000:1008] = q[968:976] + 9
+        self.log.append((t + 0.0002, "R 1 52" if rough else "R 1 36"))
+        if rough:                                           # (begun 17 lines late: each refill writes over the last six of the ring's samples not played yet)
+            q = q.copy()
+            for a in range(20, len(q) - 40, 25):
+                q[a:a + 6] = q[a + 32:a + 38]
         i0 = int((t - 1) * XS)
         k = (np.arange(int(len(q) * XS / E.FX_RATE)) * E.FX_RATE / XS).astype(int)
         self.x[i0:] = 0
@@ -137,6 +145,7 @@ class Ears(unittest.TestCase):
     def hear(self, fault, opl=1):
         with tempfile.TemporaryDirectory() as t:
             r = ears.Run(Game(build(), fault, opl).write(Path(t) / "g"))
+            ears.ONE = {True: 5.0, False: 5.0}              # (this round 1 asks for few effects)
             with redirect_stdout(io.StringIO()) as out:
                 bad = ears.verdict(ears.report([r], None))
             del r
@@ -148,7 +157,8 @@ class Ears(unittest.TestCase):
 
     def test_faults(self):
         for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused"),
-                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer")):
+                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer"),
+                            ("rough", "rough from end to end")):
             for opl in (1, 0):
                 if fault == "voice" and not opl:            # (no wave part)
                     continue
@@ -156,6 +166,23 @@ class Ears(unittest.TestCase):
                     bad, _ = self.hear(fault, opl)
                     self.assertTrue(any((word if opl else word.replace("PSG channel A", "the FM is written")) in b for b in bad), f"{fault}: {bad}")
                     self.assertTrue(all("round 4" in b for b in bad), bad)
+
+    def test_dip(self):
+        """four seconds of a tune 6 dB softer than the tune's own way over the arcade's playing of it (the arcade's here: the game's own without the fault)"""
+        for opl in (1, 0):
+            arc, seen = None, {}
+            for fault in (None, "dip"):
+                with tempfile.TemporaryDirectory() as t, redirect_stdout(io.StringIO()):
+                    r = ears.Run(Game(build(), fault, opl).write(Path(t) / "g"))
+                    if arc is None:
+                        arc = {"tune": {int(ears.TUNES[q][1:], 16): r.cut(r.music(), a, u) for a, u, q, _, _ in r.tunes()}}
+                    ears.HOLE = {True: 2.2, False: 2.2}     # (without an OPL4 the reader allows 6 dB: the SCC's tunes are other arrangements; here both are one)
+                    ears.levels([r], arc)
+                    seen[fault] = [b for b in ears.verdict({"runs": [r]}) if "own way" in b]
+                    del r
+            with self.subTest(opl=opl):
+                self.assertEqual(seen[None], [])
+                self.assertTrue(len(seen["dip"]) == 1 and "round 4" in seen["dip"][0] and "for 4 s" in seen["dip"][0], seen["dip"])
 
 
 if __name__ == "__main__":
