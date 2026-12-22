@@ -222,6 +222,10 @@ class Table(unittest.TestCase):
         self.assertRegex(told.getvalue(), r"the picture.s work ends in the picture +slower: 80  faster: - ")
         self.assertNotIn("slow motion", told.getvalue())
 
+    def test_the_ways_out_of_the_play_are_measured(self):
+        rows = [(0, "1.1", 0, 1)] * 5 + [(0, "1.1", 0, 0)] * 50 + [(0, "1.1", 3, 0)] * 4 + [(0, "1.1", 3, 2)] * 40 + [(0, "2.2", 0, 1)] * 34 + [(0, "2.2", 0, 0)] * 9
+        self.assertEqual(margin.windows(rows), [["1.1", 3, 0, 4], ["1.1", 3, 2, 40], ["2.2", 0, 1, 34]])
+
     def test_two_runs_that_differ_are_told(self):
         d = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, d)

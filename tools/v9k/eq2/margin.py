@@ -72,6 +72,18 @@ class Frames:
         return [s for s in out + [cur] if len(s) > 30]
 
 
+def windows(rows):
+    """the stretches out of the play: [round, flow, hold (msx/v9k/v9r.asm v9_irq, V9_HOLD: 1 an opening, 2 out of the play), frames], in their order"""
+    out = []
+    for r in rows:
+        k = [r[1], r[2], r[3]]
+        if out and out[-1][:3] == k:
+            out[-1][3] += 1
+        else:
+            out.append(k + [1])
+    return [x for x in out[1:-1] if x[1] or x[2]]         # (the run's first and last stretch are cut)
+
+
 def figures(d):
     """{round: its figures}"""
     fr = Frames(d)
@@ -162,6 +174,7 @@ def judge(d, quiet=False):
     d = Path(d)
     r, faults, fig = soak.judge(d)
     by, opl = figures(d)
+    out_of_play = windows(Frames(d).rows)
     rules = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, ""]))
     if (d / "chip.sites").exists():
         pre = r.plan["prefix"]
@@ -175,7 +188,7 @@ def judge(d, quiet=False):
     for k, t, s in faults:
         if not k.startswith("rule "):
             others[place(s) if place(s) != "the run" else r.place(t) if t is not None else "the run"].append([k, t, s])
-    o = {"plan": r.plan, "seconds": r.end, "rounds": by, "opl": opl, "rules": {k: dict(v) for k, v in rules.items()}, "others": dict(others),
+    o = {"plan": r.plan, "seconds": r.end, "rounds": by, "opl": opl, "windows": out_of_play, "rules": {k: dict(v) for k, v in rules.items()}, "others": dict(others),
          "played": [(t, v) for t, v in r.ev["R"]], "whole": r.whole, "stack": fig.get("stack", {}), "silence": fig.get("silence", 0), "deaths": fig.get("deaths", 0)}
     (d / "margin.json").write_text(json.dumps(o))
     if not quiet:
@@ -265,6 +278,19 @@ def first(by, speeds, left):
                 print(f"    {k:46s} slower: {f[0] or '-'}  faster: {f[1] or '-'}   {told} {unit}")
 
 
+def passages(by, speeds):
+    """how many frames each way out of the play took, by pace: the same place, flow and hold"""
+    at = collections.defaultdict(lambda: collections.defaultdict(list))
+    for s in speeds:
+        for _, o in (x for v in by[s].values() for x in v):
+            for w, f, h, n in o.get("windows", ()):
+                at[w, f, h][s].append(n)
+    print("\nout of the play: the frames that each kind of stretch took (the middle one of so many), by pace:")
+    for k in sorted(at, key=lambda x: (list(ROUNDS).index(x[0]) if x[0] in ROUNDS else 9, x)):
+        if 100 in at[k] and sum(map(len, at[k].values())) > len(at[k]) - 1:
+            print(f"  {ROUNDS.get(k[0], k[0]):16s} flow {k[1]:<3d} hold {k[2]}  " + "  ".join(f"{s}%: {sorted(at[k][s])[len(at[k][s]) // 2]} ({len(at[k][s])})" for s in speeds if at[k][s]))
+
+
 def table(outs):
     runs = []
     for o in outs:
@@ -290,6 +316,7 @@ def table(outs):
         for k in sorted(left[n], key=lambda x: (x.split()[0] != "rule", x)):
             print(f"  {n:16s} {k:10s} " + "  ".join(f"{s}%: {left[n][k][s]}" for s in speeds))
     first(by, speeds, left)
+    passages(by, speeds)
     print("\nthe play, figure by figure:")
     for n in ROUNDS.values():
         print(n)
