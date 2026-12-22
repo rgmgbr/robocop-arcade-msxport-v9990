@@ -1,6 +1,7 @@
 """tests/test_eq2a.py (eq2a, 2026-12-21): the ears' reader (tools/v9k/eq2/ears.py) hears the faults that it is made for, and is quiet on a game without one.
 A small game is made up here, its log and its two wave files: rounds 1 and 4 with their tunes, a boss's silence, effects from the build's own ROM (EQ2_BUILD or the
-newest build with its labels), a voice. Then one fault at a time is put into the sound itself, not into the log, but for the clock's."""
+newest build with its labels), a voice. Then one fault at a time is put into the sound itself, not into the log, but for the clock's. Once with an OPL4 (the FM's
+notes, the voice on the wave part), once without (the SCC's notes, the voice on the effects' slot)."""
 import io
 import os
 import sys
@@ -41,10 +42,11 @@ def wave(path, fs, a):
 class Game:
     """40 s of round 1 and 40 s of round 4, each its tune, a fade, 2 s, the boss's tune, a stop and STAGE CLEAR"""
 
-    def __init__(self, prefix, fault=None):
-        self.fault, self.rom, self.prefix = fault, E.Rom(prefix), prefix
+    def __init__(self, prefix, fault=None, opl=1):
+        self.fault, self.rom, self.prefix, self.opl = fault, E.Rom(prefix), prefix, opl
+        self.key = "0 B0 2A" if opl else "S 0 2A"
         rng = np.random.default_rng(5)
-        self.log, self.T = [(0.5, "M machine opl 1 mix stems rom " + prefix), (1.0, "M wav")], 92.0
+        self.log, self.T = [(0.5, f"M machine opl {opl} mix stems rom " + prefix), (1.0, "M wav")], 92.0
         n = int((self.T - 1) * FS)
         self.fm, self.wv, self.x = np.zeros(n), np.zeros(n), np.zeros(int((self.T - 1) * XS) + 9)
         st = "opl_on 0E op_on 1 op_tune 0 op_fade 0 op_fdt 0 op_lvl 00 round %d map %d"
@@ -66,16 +68,19 @@ class Game:
                 self.fm[i:i + 40] += 0.4
             for j, c in enumerate((0x07, 0x20, 0x25, 0x18, 0x30, 0x0B)):
                 self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18, soft=fault == "effect" and r == 4 and c == 0x25)
+            if not opl:                                     # (the effects in their order: each clears the channel after it)
+                self.effect(t + 20.5, 0x48)
             if fault == "cut" and r == 4:
                 for j in range(12):
                     self.effect(t + 22.2 + 0.8 * j, 0x20)
                     self.effect(t + 22.24 + 0.8 * j, 0x07)
-            self.phrase(t + 12, 0x48, s, 0.1 if fault == "voice" and r == 4 else 0.7)
+            if opl:
+                self.phrase(t + 12, 0x48, s, 0.1 if fault == "voice" and r == 4 else 0.7)
             if fault == "notes" and r == 4:                 # (one note of the boss's tune other than in round 1)
-                i = [i for i, (u, e) in enumerate(self.log) if e == "0 B0 2A" and t + 24 < u < t + 33][5]
-                self.log[i] = (self.log[i][0], "0 B0 2B")
+                i = [i for i, (u, e) in enumerate(self.log) if e == self.key and t + 24 < u < t + 33][5]
+                self.log[i] = (self.log[i][0], self.key[:-1] + "B")
             if fault == "psg" and r == 4:
-                self.log.append((t + 7, "P 8 0C"))
+                self.log.append((t + 7, "P 8 0C" if opl else "0 B0 2A"))
         v = 2.0
         while v < self.T - 0.1:
             if not (fault == "clock" and 60.0 < v < 60.2):
@@ -91,7 +96,7 @@ class Game:
             i = int((t - 1) * FS)
             env = np.minimum(1, np.arange(m) / 200) * np.exp(-np.arange(m) / (0.2 * FS)) * np.minimum(1, (m - np.arange(m)) / 200)
             self.fm[i:i + m] += amp * env * np.sin(2 * np.pi * f * np.arange(m) / FS)
-            self.log.append((t, "0 B0 2A"))
+            self.log.append((t, self.key))
             t += 0.25
 
     def effect(self, t, c, late=False, soft=False):
@@ -129,9 +134,9 @@ class Game:
 
 @unittest.skipIf(np is None or build() is None, "numpy (the shared venv) and a V9990 build with its labels are needed")
 class Ears(unittest.TestCase):
-    def hear(self, fault):
+    def hear(self, fault, opl=1):
         with tempfile.TemporaryDirectory() as t:
-            r = ears.Run(Game(build(), fault).write(Path(t) / "g"))
+            r = ears.Run(Game(build(), fault, opl).write(Path(t) / "g"))
             with redirect_stdout(io.StringIO()) as out:
                 bad = ears.verdict(ears.report([r], None))
             del r
@@ -139,14 +144,18 @@ class Ears(unittest.TestCase):
 
     def test_quiet(self):
         self.assertEqual(self.hear(None)[0], [])
+        self.assertEqual(self.hear(None, 0)[0], [])
 
     def test_faults(self):
         for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused"),
                             ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer")):
-            with self.subTest(fault):
-                bad, _ = self.hear(fault)
-                self.assertTrue(any(word in b for b in bad), f"{fault}: {bad}")
-                self.assertTrue(all("round 4" in b for b in bad), bad)
+            for opl in (1, 0):
+                if fault == "voice" and not opl:            # (no wave part)
+                    continue
+                with self.subTest(fault, opl=opl):
+                    bad, _ = self.hear(fault, opl)
+                    self.assertTrue(any((word if opl else word.replace("PSG channel A", "the FM is written")) in b for b in bad), f"{fault}: {bad}")
+                    self.assertTrue(all("round 4" in b for b in bad), bad)
 
 
 if __name__ == "__main__":
