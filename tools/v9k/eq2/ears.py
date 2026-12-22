@@ -2,14 +2,20 @@
 """tools/v9k/eq2/ears.py (eq2a, 2026-12-21): what a player hears in a whole game, round by round, held against round 1 and the arcade. Reads the runs of
 tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
 
-    ears.py RUN... [--only levels,silence,ticks,effects,ring,clicks,sum,tails,balance]     the tables (default: all)
+    ears.py RUN... [--only=levels,silence,ticks,effects,ring,phrases,quiet,clicks,sum,tails,balance]     the tables (default: all)
     ears.py RUN... --check       exit 1 when something is worse than round 1 bears (verdict() names each way)
+    --arcade=FILE                where the arcade's own levels are kept (made from build/mame at the first call)
+    --fxgain=G                   fx.wav's gain in openMSX's own mix (--fit=WHOLE RUN measures it: the same course recorded whole and in stems)
+    --seconds=DIR                DIR/NAME.tsv: every second of each run, each part's RMS and peak
+    --mame=PLACE:FILE,...        the arcade's own logs of its sound commands (tools' "frame time tick cmd pc"): what it asks for in a round and this never does
 
   levels    each tune as it was heard: its loudness (K weighted) beside the arcade's own of the same tune, both under round 1's; its first second; RMS and peak
   silence   the longest stretches with no music in the sound itself, with what was asked for before and after
   ticks     the music's clock: the VBLs lost and the ones that came late: a note held, a tune that stumbles
   effects   what became of each effect asked for on the SCC's one slot: whole, cut (by which, after how much), refused; and what the arcade's voices would have played
   ring      the effects' samples as the SCC gave them against the ROM's: a refill that comes late lets the ring play old samples
+  phrases   the voices on the OPL4's wave part: each heard to its end, or cut by the next one of its slot (the arcade's own voice, so the arcade cuts it too)
+  quiet     the chips that should be silent: with an OPL4 the PSG and the SCC's four music channels; without one, the FM
   clicks    jumps of the music's wave where no note, no level and no stop is written
   sum       openMSX's whole mix, and the OPL4's own two parts, added up: how often over the full scale
   tails     sound where there should be none: after a stop, between two phrases, between two effects
@@ -403,6 +409,111 @@ def ring(runs):
     return tot
 
 
+# --- the voices -------------------------------------------------------------------------------------------------------------------------------------------------
+def phrases(runs):
+    print("\nPHRASES on the OPL4's wave part: whole, or cut by the next of its slot after how much; the start after the request")
+    tot = defaultdict(list)
+    for r in runs:
+        if not r.opl:
+            continue
+        ph = [(t, int(f[1], 16)) for t, f in r.by["M"] if f[0] == "phrase"]
+        keys = [(t, int(f[0], 16) - 0x68, int(f[1], 16)) for t, f in r.by["w"] if 0x68 <= int(f[0], 16) < 0x80]
+        for t, c in ph:
+            on = next(((u, s) for u, s, v in keys if u >= t and v & 0x80), None)
+            if on is None or on[0] > t + 0.02:
+                tot[r.place(t)].append((r, t, c, 0.0, "never began"))
+                continue
+            u, s = on
+            off = next((x for x, z, v in keys if z == s and x > u + 1e-6), r.end)
+            need = (r.rom.row(c)[2] - 64) / 7848.8
+            by = next((d for x, d in ph if abs(x - off) < 0.002 and x > t), None)
+            tot[r.place(t)].append((r, t, c, min(1.0, (off - u) / need), "whole" if off - u >= need else f"cut by ${by:02X}" if by else "stopped"))
+    for p in by_place(tot):
+        l = tot[p]
+        w = Counter(x[4] for x in l)
+        print(f"  {p:15s} {len(l):4d} asked, {w['whole']:4d} whole; " + "; ".join(f"${c:02X} {why} x{n}" for (c, why), n in Counter((x[2], x[4]) for x in l if x[4] != "whole").most_common(8)))
+    return tot
+
+
+def quiet(runs):
+    print("\nQUIET. What the chips that have nothing to play are told: writes that could be heard")
+    out = []
+    for r in runs:
+        if r.opl:
+            v = [(t, "SCC channel %d at volume %d" % (int(f[0]) - 9, int(f[1], 16) & 15)) for t, f in r.by["S"] if 10 <= int(f[0]) <= 14 and int(f[0]) != 12 and int(f[1], 16) & 15]
+            v += [(t, "PSG channel %s at volume %d" % ("ABC"[int(f[0]) - 8], int(f[1], 16) & 31)) for t, f in r.by["P"] if 8 <= int(f[0]) <= 10 and int(f[1], 16) & 31]
+        else:
+            v = [(t, "the FM is written") for t, f in r.by["0"] + r.by["1"] if 0xB0 <= int(f[0], 16) <= 0xB8 and int(f[1], 16) & 0x20]
+        v.sort()
+        print(f"  {r.name:8s} {len(v)}" + "".join(f"; {t:.2f} s, {r.place(t)}: {w}" for t, w in v[:4]))
+        out += [(r.name, t, r.place(t), w) for t, w in v]
+    return out
+
+
+# --- what the arcade asks for --------------------------------------------------------------------------------------------------------------------------------------
+def asked(runs, logs):
+    """the commands of the arcade's own logs of a round, a minute, beside the port's requests there"""
+    print("\nASKED. The arcade's sound commands in its own logs of each round (times a minute of play) that this never asks for there, and the other way")
+    out = []
+    port, mins = defaultdict(Counter), Counter()
+    for r in runs:
+        for t, f in r.by["Q"]:
+            port[r.place(t)][ARCADES.get(r.rom.command(int(f[0], 16)), r.rom.command(int(f[0], 16)))] += 1
+        for t, _ in r.by["t"]:
+            mins[r.place(t)] += VBL / 60
+    for p, files in logs.items():
+        n, m = Counter(), 0.0
+        for f in files:
+            ln = [x.split() for x in open(f) if x[0] != "#"]
+            t = [float(x[1]) for x in ln]
+            n.update(int(x[3], 16) for x in ln)
+            m += (max(t) - min(t)) / 60
+        eff = {c: k for c, k in n.items() if 6 <= c <= 0x30 or 0x3E <= c <= 0x4F}
+        have = port.get(p, Counter())
+        miss = {c: k / m for c, k in eff.items() if not have[c]}
+        more = {c: k / mins[p] for c, k in have.items() if c < 0x52 and not eff.get(c)}
+        print(f"  {p:10s} the arcade {m:.1f} min, this {mins[p]:.1f} min; never here: " + (", ".join(f"${c:02X} {v:.1f}" for c, v in sorted(miss.items())) or "none") +
+              "; here alone: " + (", ".join(f"${c:02X} {v:.1f}" for c, v in sorted(more.items())) or "none"))
+        print("      both: " + ", ".join(f"${c:02X} {k / m:.1f}/{have[c] / max(mins[p], 1e-9):.1f}" for c, k in sorted(eff.items()) if have[c]))
+        out.append((p, miss, more))
+    return out
+
+
+# --- second by second --------------------------------------------------------------------------------------------------------------------------------------------
+def seconds(r, d):
+    """DIR/NAME.tsv: a line a second: when, where, the tune, and the RMS and peak (dBFS) of the music, of the voices' part (the PSG without an OPL4), of the effects"""
+    Path(d).mkdir(parents=True, exist_ok=True)
+    tn = r.tunes()
+    p = r.music()
+    with open(Path(d) / f"{r.name}.tsv", "w") as f:
+        f.write("second\tplace\ttune\tmusic_loudness\tleft_rms\tleft_peak\tright_rms\tright_peak\teffects_rms\teffects_peak\n")
+        t = r.t0
+        while t + 1 <= r.end:
+            q = next((TUNES[x[2]] for x in tn if x[0] <= t < x[1]), "-")
+            v = [x for st in "LRX" for x in r.rms(st, t, t + 1)]
+            f.write(f"{t:.1f}\t{r.place(t)}\t{q}\t{db(r.cut(p, t, t + 1).mean()):.1f}\t" + "\t".join(f"{x:.1f}" for x in v) + "\n")
+            t += 1
+
+
+def fit(r, w):
+    """fx.wav's gain in openMSX's own mix: the least squares of the whole mix's course over the stems of the same one, a second after another"""
+    g = []
+    n = int(min(r.end, w.end) - max(r.t0, w.t0)) - 1
+    for k in range(n):
+        t = max(r.t0, w.t0) + k
+        m = int(r.fs)
+        a = r.a[int((t - r.t0) * r.fs):][:m].astype(np.float64)
+        y = w.a[int((t - w.t0) * w.fs):][:m].astype(np.float64).mean(1)
+        i = ((t - r.t0 + np.arange(len(y)) / r.fs) * r.xs).astype(np.int64)
+        x = np.stack([r.x[np.minimum(i + d, len(r.x) - 1), 0].astype(np.float64) for d in (0, 1, 2)]).mean(0)
+        if np.abs(x).max() < 1000 or len(a) < m or np.abs(y).max() > 32000:
+            continue
+        c, *_ = np.linalg.lstsq(np.stack([a[:, 0], a[:, 1], x], 1), y, rcond=None)
+        e = y - np.stack([a[:, 0], a[:, 1], x], 1) @ c
+        g.append((*c, float(np.sqrt((e ** 2).mean() / max((y ** 2).mean(), 1e-9)))))
+    return np.array(g)
+
+
 # --- clicks -----------------------------------------------------------------------------------------------------------------------------------------------------
 def click_times(x, fs, win=0.05, ratio=5.0, least=0.004):
     """the times at which x jumps: a step from a sample to the next more than ratio times the largest usual one about it"""
@@ -516,12 +627,11 @@ def tails(runs):
 
 # --- the balance ------------------------------------------------------------------------------------------------------------------------------------------------
 def voices_of(r):
-    """the OPL4's phrases: (time, command, place, end)"""
-    out = []
-    ph = [(t, int(f[1], 16)) for t, f in r.by["M"] if f[0] == "phrase"]
-    for t, c in ph:
-        out.append((t, c, r.place(t)))
-    return out
+    """the OPL4's phrases: (time, command, place)"""
+    return [(t, int(f[1], 16), r.place(t)) for t, f in r.by["M"] if f[0] == "phrase"]
+
+
+ARCADES = {0x02: 0x0F, 0x04: 0x0A, 0x50: 0x48, 0x51: 0x49}      # rows of the port's own: the bonus round's shot, the sniper's, his punch with the cry after it
 
 
 def balance(runs, arc):
@@ -544,8 +654,9 @@ def balance(runs, arc):
                 continue
             tl = loud(r.cut(m, now[0], now[1]))
             tc = int(TUNES[now[2]][1:], 16)
-            if c in arc["fx"] and tc in arc["tune"]:
-                a = punch(arc["fx"][c]) - loud(arc["tune"][tc])
+            ac = ARCADES.get(c, c)
+            if ac in arc["fx"] and tc in arc["tune"]:
+                a = punch(arc["fx"][ac]) - loud(arc["tune"][tc])
                 acc[pl][c].append((e - tl, a))
     out = {}
     for p in by_place(acc):
@@ -582,6 +693,10 @@ def report(runs, arc, only=None):
         res["ring"] = ring(runs)
         for r in runs:
             print(f"  {r.name}: gain {getattr(r, 'ring_gain', 0):.2f} a step, delay {getattr(r, 'ring_delay', 0)} samples")
+    if want("phrases"):
+        res["phrases"] = phrases(runs)
+    if want("quiet"):
+        res["quiet"] = quiet(runs)
     if want("clicks"):
         res["clicks"] = clicks(runs)
     if want("sum"):
@@ -618,6 +733,10 @@ def verdict(res):
     for p, (c, l) in res.get("clicks", {}).items():
         for h, nm, t, m in l[:3]:
             bad.append(f"{nm} {t:.3f} s, {p}: the music's wave jumps by {h:.3f} (usual {m:.3f}) with nothing written there")
+    for nm, t, p, what in res.get("quiet", [])[:5]:
+        bad.append(f"{nm} {t:.2f} s, {p}: {what}")
+    for p, l in res.get("phrases", {}).items():
+        bad += [f"{r.name} {t:.2f} s, {p}: the voice ${c:02X} {why}" for r, t, c, n, why in l if why in ("never began", "stopped")][:5]
     for nm, t, what, v in res.get("tails", []):
         pl = next(r.place(t) for r in res["runs"] if r.name == nm)
         bad.append(f"{nm} {t:.2f} s, {pl}: {what} at {v:.0f} dB")
@@ -639,7 +758,19 @@ def main(argv):
     arc = E.arcade(cache=opt.get("--arcade"))
     for r in runs:
         print(f"{r.name}: {'with' if r.opl else 'without'} an OPL4, {r.end:.0f} s, {len(r.ev)} lines, {Path(r.prefix).name}")
+    if "--fit" in opt:
+        g = fit(runs[0], Run(opt["--fit"]))
+        print("the whole mix over the parts, second by second: left x%.3f, right x%.3f, fx x%.3f, left over %.1f %% (medians of %d seconds)" % (*np.median(g[:, :3], 0), 100 * np.median(g[:, 3]), len(g)))
+        return 0
+    if "--seconds" in opt:
+        for r in runs:
+            seconds(r, opt["--seconds"])
     res = report(runs, arc, opt["--only"].split(",") if "--only" in opt else None)
+    if "--mame" in opt:
+        logs = defaultdict(list)
+        for x in opt["--mame"].split(","):
+            logs[x.split(":", 1)[0]].append(x.split(":", 1)[1])
+        asked(runs, logs)
     bad = verdict(res)
     print()
     for b in bad:

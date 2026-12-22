@@ -7,7 +7,8 @@
 #   ea_soak OUT SEEDS        whole games by random hands (tools/v9k/eq1/soak.tcl; SEEDS as its sk_seeds)
 #   ea_then SCRIPT           what follows when the courses are over (another ea_ call)
 # Before: ::ea_p, ::ea_f5, ::ea_inv, ::ea_c   the builds' prefixes: plain, CHEAT=1, CHEAT=1 INVULN=1 (D4), and the chain's (tools/v9k/m2t45/mkp45.sh's folder)
-# Options: ::ea_opl 1|0 (the MoonSound in the machine or not), ::ea_mix stems|whole, ::ea_max {course seconds ...} (a course cut short)
+# Options: ::ea_opl 1|0 (the MoonSound in every machine, or in none), ::ea_mix stems|whole, ::ea_max {course seconds ...} (a course cut short), ::ea_spoil
+#   {seconds script ...} (a fault put in on purpose, once a course)
 #
 # OUT/COURSE/all.wav (44.1 kHz, 16 bits, stereo, from second 1 on: "M wav"):
 #   stems, with an OPL4      left the FM, right the wave part, each at the level that it has in openMSX's own mix (volume 37 of 75 for both sides on one: -0.1 dB)
@@ -72,6 +73,7 @@ proc ea_vol {} {                        ;# the mixer (the machine's settings are
         set ::PSG_balance 100; set ::PSG_volume 53
     }
 }
+proc ea_line {} { if {[catch {machine_info VDP_line_in_frame} l]} { return -1 }; return $l }
 proc ea_tick {} {
     ea_put t
     set s ""
@@ -149,7 +151,7 @@ proc ea_on {n o} {
     }
     debug set_bp $::ea_sn(pst) [ea_sig pst] {if {[peek [reg ix]] == 3} { ea_put [format "Z %02X" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]]] }}
     debug set_bp $::ea_sn(ps_free) [ea_sig ps_free] {ea_put [format "F %02X" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]]]}
-    debug set_bp $::ea_sn(ps_refill) [ea_sig ps_refill] {ea_put "R [expr {([peek $::ea_sn(pcm_ev)] + 5) % 6}] [machine_info VDP_line_in_frame]"}
+    debug set_bp $::ea_sn(ps_refill) [ea_sig ps_refill] {ea_put "R [expr {([peek $::ea_sn(pcm_ev)] + 5) % 6}] [ea_line]"}
     debug set_bp $::ea_sn(pq_v) [ea_sig pq_v] {ea_put [format "V %02X %d %d" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]] [reg c] [reg a]]}
     debug set_bp $::ea_sn(x_snd_tick) [ea_sig x_snd_tick] ea_tick
     after time 1 {
@@ -169,7 +171,8 @@ proc ea_chipq {out courses} {
     uplevel #0 [list source [file join $::EA_T hv1 chipq.tcl]]
     # (its hook is the V9990's writes: the ears' instead; the first, a short run that settles the session, has its machine already)
     proc ::cq_hook {} { if {[file tail $::bn_o] ne "zero"} { ea_on $::bn_n $::bn_o } }
-    if {!$::ea_opl} { set ::bn_queue [string map {+moonsound ""} $::bn_queue] }
+    set ::bn_queue [string map {+moonsound ""} $::bn_queue]
+    if {$::ea_opl} { set ::bn_queue [string map {+gfx9000 +gfx9000+moonsound} $::bn_queue] }
     set q {}
     foreach r $::bn_queue {
         foreach {c s} $::ea_max { if {[string first "set ::bn_o {$out/$c}" $r] >= 0} { append r "; set ::bn_end $s" } }
@@ -177,14 +180,23 @@ proc ea_chipq {out courses} {
     }
     set ::bn_queue $q
 }
+proc ea_clear {} {                      ;# (breakpoints outlive their machine; bnqueue.tcl's runs take away the last one's by themselves)
+    foreach {n i} [debug breakpoint list] { debug breakpoint remove $n }
+    foreach {n i} [debug watchpoint list] { debug watchpoint remove $n }
+}
 proc ea_chain {out} {                   ;# (chain57.tcl makes its own machine: the ears go on when it is there)
+    ea_clear
     file mkdir $out
     set ::ea_co $out
     foreach {v s} [list c54_n $::ea_c c54_o $out/ c54_m G c54_tail 540 c54_dt 600.0] { set ::$v $s }
-    foreach {o c} [trace info variable ::CR1_G] { trace remove variable ::CR1_G write $c }
+    foreach t [trace info variable ::CR1_G] { trace remove variable ::CR1_G {*}$t }
     if {!$::ea_opl} { trace add variable ::CR1_G write {apply {{args} { set ::CR1_G Panasonic_FS-A1GT+gfx9000 }}} }
-    after machine_switch {ea_on $::ea_c $::ea_co}
+    after machine_switch ea_onw
     uplevel #0 [list source [file join $::EA_T nft57 chain57.tcl]]
+}
+proc ea_onw {} {                        ;# (the machine is made first, its extensions, the cartridge and the labels after it)
+    if {![info exists ::rg_label(SND_BANK)] || [ea_dev {* SCC}] eq "" || ($::ea_opl && [ea_dev *moonsound*fm*] eq "")} { after time 0.01 ea_onw; return }
+    ea_on $::ea_c $::ea_co
 }
 proc ea_soak {out seeds} {
     foreach {v s} [list sk_p $::ea_p sk_f5 $::ea_f5 sk_inv $::ea_inv sk_o $out sk_seeds $seeds sk_chip 0 sk_every 100000.0 sk_more 0 sk_then {} sk_force {}] { set ::$v $s }
