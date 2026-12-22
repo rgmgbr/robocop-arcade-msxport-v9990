@@ -168,6 +168,20 @@ class Eyes(unittest.TestCase):
             if name == "tile":
                 self.assertEqual((box[1], box[3]), (80, 88))                            # (names of row 10, two cells)
 
+    def test_a_colour_that_an_entry_never_has_in_the_round(self):
+        import colours
+        runs = {}
+        for name, fault, at in (("known", None, 19), ("same", None, 19), ("other", "palette", 7)):
+            self.make(fault, at)
+            (self.dir / name).mkdir()
+            (self.dir / "ey.bin").rename(self.dir / name / "ey.bin")
+            runs[name] = colours.seen(self.dir / name)
+            self.assertEqual(colours.seen(self.dir / name), runs[name])                  # (the kept one is the read one)
+        self.assertEqual(colours.new(set(runs["known"]), runs["same"]), [])
+        l = colours.new(set(runs["known"]), runs["other"])
+        self.assertEqual({k for k, _ in l}, {("1", 1, 0x7FFF), ("1", 2, 0x7FFF)})
+        self.assertEqual({v[0] for _, v in l}, {1})
+
     def test_a_closing_and_an_opening_go_by_black_lines(self):
         import shutters
         g = np.random.default_rng(5)
