@@ -164,6 +164,12 @@ OFF = {
     (None, "vf_p1"): "the way to the front after GAME OVER: R#6-R#24 in one run, the display's bit among them. Round 1's own and every round's: in the vertical blank, both banks' "
                      "black black (HW61: till then at any line, and round 1's screen turned light for the frame), the front's first page comes black",
 }
+# (HW61) the same, by a cheat build's F5 alone (the courses that press it): the game itself never goes there with the picture on
+OFF_F5 = {
+    ("255.3", "b9_r8"): "F5 amid the shooting range (msx/v9k/v9bonus.asm b9_off): the colours by lines stop with the display bit, so that one frame may stand in one band's colours. "
+                        "The range's own end goes by b9_black, a whole frame before anything changes",
+}
+F5_RUNS = ("f5", "f5d", "i5")
 # (rule 16) a backdrop that is not black while the display is off
 BACK = {
     ("0.0", "vbp4"): "the power-on: map 1's palette goes in whole before the first picture, then entry 0 black (2 ms): right on real machines since test ROM 20",
@@ -238,7 +244,7 @@ def judge(folder, names):
             bad[10].append((n, f"{who}: a read address set while a command runs"))
         elif t == "sy":
             bad[8].append((n, f"{who}: {k[5]} = {k[6][1:]}, above the 9 bits that P1 uses"))
-        elif t == "of" and not right(OFF, w, at(w, pc, bank)):
+        elif t == "of" and not right(OFF, w, at(w, pc, bank)) and not (folder.name in F5_RUNS and right(OFF_F5, w, at(w, pc, bank))):
             bad[15].append((n, f"{who}: the display off amid the frame, then {k[5]} changed before the chip's next one"))
         elif t == "dn" and k[5] == "c1":
             bad[15].append((n, f"{who}: the display on while a command still runs"))

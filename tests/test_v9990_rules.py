@@ -363,6 +363,14 @@ class Courses(unittest.TestCase):
                  "P bd 0.0 6010 0 8 e0 c1A1510 : 3", "P bt 2.2 6010 0 8 e17 c180301 : 0", "P bk 4.4 6010 0 8 A i1 g2 f0 : 2", "E 5.05614 the display off, line 214: 0.0 6010 0 8"]
         self.assertEqual(self.judged([*self.GOOD, *right], head=self.HEAD + " cal 0,0.02"), (0, "f5: 100 frames, 2 commands, to 290.000 s: every rule kept\n"))
 
+    def test_f5_amid_the_range(self):
+        """(HW61) the frame that a cheat build's F5 may leave in one band's colours is right in the courses that press it, and nowhere else"""
+        for run, row, rc in (("f5d", "P of 255.3 A010 35 8 colours : 31", 0), ("f5", "P of 255.3 A010 35 8 colours : 31", 0), ("bn", "P of 255.3 A010 35 8 colours : 31", 1),
+                             ("f5d", "P of 4.4 A010 35 8 colours : 31", 1), ("f5d", "P of 255.3 6010 0 8 colours : 31", 1)):
+            with self.subTest(run, row=row):
+                got, out = self.judged([*self.GOOD, row], names=(run,), done=(run,), only=run)
+                self.assertEqual((got, "rule 15" in out), (rc, bool(rc)), out)
+
     def test_a_place_of_round_1s_code_has_its_name_on_every_map(self):
         """rounds 4 and 5 keep most of round 1's page 0 under their pieces: a palette run that came late there was told as `m4q_e+183`, the end of a piece, not as swap's"""
         import chip
