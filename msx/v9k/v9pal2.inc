@@ -24,7 +24,11 @@ v9_1pal: ld c,(hl)              ; A = an entry's R#14, HL -> its 3 bytes; out: H
         ld b,1
         di
         call r0_bwrun
-        ei
+        bit 0,l                 ; HL 5 on: written. 2 on (the stack is even): no line's blank seen within its caps, written all the same, as
+        jr nz,v9p1              ; round 1's vb_palw past its own (no manual says that HR goes on with the display off)
+        ld bc,3*256+V9_PALP
+        otir
+v9p1:   ei
         pop hl
         pop bc
         pop bc

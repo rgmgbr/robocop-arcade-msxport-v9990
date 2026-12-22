@@ -101,6 +101,15 @@ class Roof(unittest.TestCase):
                 at = np.nonzero((w == e).any(1))[0]
                 self.assertLess(int(at.max()) if len(at) else -1, y, e)
 
+    def test_the_windows_black(self):
+        """a window that closes or opens shows the black pen (T5_pens.inc: the entry of the scene's bank 0 nearest black) down to line 211, the bands' interrupts
+        on: no run of the bottom group writes it (hw61's first tables: the lowest 16 lines of the roof's black turned pink)"""
+        pens = [int(v) for v in re.search(r"(?m)^n5_pens: db (.*)$", (BUILD / "v9k/game5/T5_pens.inc").read_text())[1].split(",")]
+        self.assertEqual(len(pens), 3)
+        for s, scenes in (("F", (0, 1)), ("Fred", (0, 1)), ("R", (2,))):
+            for b, e, _ in self.js[s]["writes"]:
+                self.assertFalse(b == 0 and e in {pens[k] for k in scenes}, (s, e))
+
     def test_two_banks(self):
         self.assertEqual({s: r["banks"][0] == r["banks"][1] for s, r in self.js.items()}, {"F": True, "R": False, "Fred": True})
         red = {str(p) for p in (7, 10, 11, 13, 14)}

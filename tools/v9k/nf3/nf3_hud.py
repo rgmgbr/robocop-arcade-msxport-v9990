@@ -12,7 +12,8 @@ on the very lines of POWER (196-203). Round 4's way, thirteen entries that nobod
 - On the roof (stretch R) everybody stands above line 188, ENEMY's bar is shown with POWER's: all thirteen pens, round 4's planner. Who lies there
   does reach down to line 196 (ROOF_LAST), and no bank has thirteen entries that are free by then: the letters and the blue bar take bank 2's, the
   red bar bank 0's, which the roof's scenery wears no more from line 185 on (hw61; until test ROM 60 this file counted the figures 8 lines too
-  high, took all thirteen from bank 1, and a dead man's hand on the roof turned blue).
+  high, took all thirteen from bank 1, and a dead man's hand on the roof turned blue). Never the windows' black pen (window_pen), which a window
+  that closes or opens shows down to line 211.
 
     Play(book, fit, runs) -> what the records show: .use[stretch] (212 lines x 64 entries), .count: how often each ENTAB number shows
     low(...) -> n3low.inc, n3low.json; mid(...) -> MID's runs, in an order for TMAP_Y"""
@@ -172,6 +173,12 @@ def _res(writes, ent, banks, first, use, black, pad):
             "lines": lines, "slack": slack, "least_slack": min(slack.values()), "cost": cost, "black": black}
 
 
+def window_pen(bank):
+    """The entry of a scene's bank 0 nearest black: the windows' pen there (msx/v9k/v9shut4.asm s4_pen, T5_pens.inc). 14 and 15 are the HUD's."""
+    c = [tuple(int(v) for v in q) for q in bank]
+    return 1 + min(range(13), key=lambda i: (2 * c[i + 1][0] + 4 * c[i + 1][1] + c[i + 1][2], i))
+
+
 def low(play, out, low1, fb, banks0):
     """The bottom group by stretch: F (POWER alone, its bar blue), R (the roof: both bars, ENEMY's letters), Fred (F with the red bar)."""
     pens = M3.pens_of_low(low1)
@@ -193,7 +200,9 @@ def low(play, out, low1, fb, banks0):
     try:
         tmp = out / "low_tmp"
         tmp.mkdir()
-        res["R"] = H4.low({"G": play.use["R"]}, tmp, low1, fb, banks0)["G"]
+        use = play.use["R"].copy()
+        use[-1, window_pen(banks0[-1])] += 1000                # the windows' black shows down to the last line while one moves
+        res["R"] = H4.low({"G": use}, tmp, low1, fb, banks0)["G"]
         for f in tmp.iterdir():
             f.unlink()
         tmp.rmdir()
