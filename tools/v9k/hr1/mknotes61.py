@@ -58,7 +58,11 @@ INTRO = "Test ROM 61 (on the turbo R's screen: \"ROBOCOP V9K TEST61 OPL4 MONITOR
 
 # ---- what this ROM changes in the rest: (a piece of a paragraph as it stands, what it becomes; in the page alone)
 KNOWN = []
-RIFLE = ("of a barrel, of a crate or of the police car beside POWER", "of a barrel, of a crate, of the sniper's rifle or of the police car beside POWER")
+PARTS = [("of a barrel, of a crate or of the police car beside POWER", "of a barrel, of a crate, of the sniper's rifle or of the police car beside POWER"),
+         ("is a little more orange, and the dot of the bullets is a lighter red", "is a little more orange, the dot of the bullets is a lighter red, and the "
+          "red shoes of the roof's hostage are brown"),
+         ("without an OPL4 the effects and the voices share one channel, so one may cut another short, as in every round", "without an OPL4 the effects and the voices "
+          "share one channel, so one may cut another short, as in every round, and the tune of the ten seconds after the two vehicles is softer than the arcade's")]
 PAGE = [("three keys, new in this test ROM:**", "three keys:**")]
 
 
@@ -81,7 +85,9 @@ def news60(t):
 def known(s, more=()):
     for a, b in (*KNOWN, *more):
         s = once(s, a, b)
-    return blocks(s, *RIFLE, 1)
+    for a, b in PARTS:
+        s = blocks(s, a, b, 1)
+    return s
 
 
 def notes(src, shas, main_sha):
