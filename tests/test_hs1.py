@@ -137,7 +137,7 @@ TUNES = {"far3.asm fr_cycle": "x_front", "far3.asm fr_story": "x_front", "far15.
          "far2.asm x_st_open": "x_game_init", "far2.asm x_st_after": "x_game_init", "v9k/v9boot.asm vo_sh1": "x_game_init",
          "far9.asm s01": "b9_go", "far13.asm ns1": "x_ending (not in this edition yet)",
          "ed209.asm etc1": "in a round", "van.asm vts_go": "in a round", "ed25.asm e5v_on": "in a round", "ed25.asm e5f_die": "in a round", "crane.asm vts1": "in a round",
-         "boss4.asm btw2": "in a round", "boss5.asm b5v_t": "in a round", "boss6.asm b6v_on": "in a round", "arrest9k.asm as31": "in a round (round 4's end)",
+         "boss4.asm btw2": "in a round", "boss5.asm b5v_t": "in a round", "boss6.asm b6v_on": "in a round", "arrest9k.asm as32": "in a round (round 4's end; without an OPL the tune of its own, 11)",
          "far12.asm ar_s3": "in a round (the MSX2 edition's)", "opl4/oki.asm ok_jg": "in a round (the clear's jingle)", "opl4/pwdet.asm pwt_pf": "the watch: the tune playing, again",
          "opl4/pwmon.asm mky1": "a test build's sound key F3: the tune playing, again",
          "far2.asm x_flow_go": "in a round (the last life)", "far2.asm fg_over": "in a round (the MSX2 edition's)", "v9k/v9text.asm m2_over": "in a round (the last life)",

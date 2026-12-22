@@ -20,7 +20,8 @@ import jycom  # noqa: E402
 import msxmusic  # noqa: E402
 
 PSEUDO = [0x0A, 0x0F, 0x10, 0x0A, 0x14, 0x28, 0x11, 0x14, 0x0A, 0x14, 0, 0, 0x30, 0, 0, 0, 0x07, 0x18, 0x09, 0x0A]
-TUNES = msxmusic.MUSIC + msxmusic.MUSIC_MAPS
+TUNES = [c & 0xFF for c in msxmusic.MUSIC + msxmusic.MUSIC_MAPS + msxmusic.MUSIC_V9K]
+JINGLE = 11                                         # with an OPL: the clear's $3B, which the sound's bank itself asks for (ok_jg); without one the arrest's $31 (HW62)
 LEVEL = set(range(0xC0, 0xE0))                      # the music's level: the port's fade is one request
 
 
@@ -40,7 +41,7 @@ def port(out):
                 q.append((int(v[1]), int(v[4], 16), int(v[5]), int(v[2])))
             elif v[3] == "M":
                 m = int(v[4], 16)
-                if v[5][0] in "89" and m == len(TUNES) + 1:
+                if v[5][0] in "89" and m == JINGLE:
                     continue                        # (ok_jg: the jingle handed on, $3B already counted)
                 q.append((int(v[1]), {0xFE: 0xC2, 0xFF: 0x01}.get(m, TUNES[m - 1] if m <= len(TUNES) else m), 0, int(v[2])))
             else:

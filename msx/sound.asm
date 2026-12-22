@@ -2565,6 +2565,9 @@ pcm_schfp:                      ; 50 Hz (313 lines): the VBL, lines 250, 2, 66, 
         include "opl4/player.asm" ; (S1ab) the OPL4's FM: opl_init, opl_tick, opl_res
         include "music_tab.inc"  ; (mus_tab: here, after the code; before the org it came first)
         if V9K
+        if MUS_TUNES < 11
+        error "music_tab.inc has no tune 11 (msx/arrest9k.asm AR_TUNS): run make music"
+        endif
         include "sfx_tabv.inc"   ; (bn2: the same rows, with the shooting bonus round's beep, burst, count and gun,
         else                     ; tools/v9k/bn2/mkbnsfx.py)
         include "sfx_tab.inc"    ; (sfx_tab, tools/msxsfx.py)
