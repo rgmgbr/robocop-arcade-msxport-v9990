@@ -375,10 +375,11 @@ def main():
     # --- the includes
     gm, gm_rep = gmaps(bk)
     tm = top_map(fb)
+    # (EQ1: the Y scrolls of the set-up within the 9 bits that P1 uses, as map 1's and as the play's own: docs/HW_V9990.md rule 8)
     lab.update(PAL=E2["V9_PAL"], ENTAB_B=1, INDEX_B=2, STK_B=3, NREC=len(recs), NKEY=nkey, NSTORE=16 * (A_ROWS + B_ROWS), ST_Y1=448, ST_R1=68, NCELL=C.OWN4 + len(own), MAP=4, R13=0,
                HPB2=lows["A"]["banks"][0], HPB3=lows["A"]["banks"][1], FA_N=js["patterns"]["front4"]["raw"], BA_N=js["patterns"]["back4"]["raw"], FC_C0=32, FC_N=LY.FCOLS,
                BC_C0=32, BC_N=LY.BCOLS, BC_I0=LY.FCOLS, COLS_PB=64, CSTRIDE=128, COFF=0, NROWS=64, NT_A="0C000h", NT_B="0E000h",
-               SCROLL_Y=548, SCROLL_YB=548, KA1=base[0], KA2=base[1], KB2=base[2], KB1=base[3], KA1_N=len(groups[0]), KA2_N=len(groups[1]),
+               SCROLL_Y=548 & 511, SCROLL_YB=548 & 511, KA1=base[0], KA2=base[1], KB2=base[2], KB1=base[3], KA1_N=len(groups[0]), KA2_N=len(groups[1]),
                KB2_N=len(groups[2]), KB1_N=len(groups[3]), ST_AROW=28, ST_BROW=18)
     lab.update({f"RM1_{i}": v for i, v in enumerate(rm1)})
     ov = {f"V9_{k}": v for k, v in lab.items()}
