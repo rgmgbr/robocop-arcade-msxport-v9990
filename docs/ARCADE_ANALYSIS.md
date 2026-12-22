@@ -1686,7 +1686,9 @@ spawned just before her, under one trigger (obj_spawn, REA).
     54); 4, the knock's 2.25 px, its slowing stays ($183DE: 19 of 19); 6 has no move. So he who jumps against a clamp goes back with
     it by half a pixel a tick, in steps of 0 to 2 px. The view has no part in it. The grip asks for no state ($497A); $18184 puts
     his state 3 before the knock's 4, and takes it from 0, 1, 2 and 4: a man knocked against a closing clamp stays in his knock
-    until the pair has him.
+    until the pair has him. **Port:** the same since hw61c (msx/v9k/v9gate5.asm J5_AX, J5_PA, J5_KT, J5_CP): in openMSX 16 courses with
+    4,815 ticks beside the pairs, his place the arcade's in all but two (h09, 1 px: the right clamp, the objects' last there, loses a
+    turn when an object is made ahead of it, $473C; the port does not play that).
   - (F8b6, MAME's continue, V) at his next life the grip comes back for 35 ticks (state 3, the pair at his x -+ 16)
     while the continue's gun draw runs (NF1, run n5d4: 69 frames within one tick of the game, while the window opens; his
     gun is not drawn and $4A not sent); the pair dies when the objects run again. **Port (F8b7): a documented
