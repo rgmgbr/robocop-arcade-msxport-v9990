@@ -1,5 +1,7 @@
 """The player that never tires (eq1f): tools/v9k/eq1/soak.py passes a right run's logs and finds each kind of fault put into them; the seeds' plans and
 hands (tools/v9k/eq1/soak.tcl) are the same each time they are asked for."""
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -97,6 +99,23 @@ class Verdicts(unittest.TestCase):
         # the fade to the boss's tune, 2.2 s; a stop outside the play
         self.assertEqual(self.faults(rest=(40, 42))[1], [])
         self.assertEqual(self.faults(rest=(92, 99))[1], [])
+
+    def test_the_first_time_of_a_fault_is_told(self):
+        out = self.dir / "out"
+        for seed, k in ((1, {"rest": (40, 46)}), (2, {"rest": (50, 56)}), (3, {"rest": (40, 46), "rnd": ("2", "2")}), (4, {})):
+            d = out / f"s{seed:05d}"
+            d.mkdir(parents=True)
+            for name, text in zip(("soak.txt", "fm.txt", "chip.frames"), logs(**k)):
+                (d / name).write_text(text)
+            (d / "bn.done").write_text("1\n")
+        (out / "ALL").write_text("")
+        self.addCleanup(setattr, soak, "NAP", soak.NAP)
+        soak.NAP = 0.01
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            self.assertEqual(soak.watch(out, 30), 1)
+        self.assertEqual([("NEW" in x, "FAULT" in x) for x in (out / "soak.log").read_text().splitlines()], [(True, True), (False, True), (True, True), (False, False)])
+        self.assertIn("in   2 runs, first s00001: silent: round 1", told.getvalue())
+        self.assertIn("in   1 run , first s00003: silent: round 2", told.getvalue())
 
 
 @unittest.skipUnless(shutil.which("tclsh"), "tclsh is not here")

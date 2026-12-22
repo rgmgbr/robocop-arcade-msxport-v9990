@@ -11,7 +11,8 @@
                                        --until ends the list after the run that goes at that time (OUT/STOP), as a disk with under 10 GB free does;
                                        --beat keeps the emulators' lock (tools/emulock.py) for its holder
                                        Exit 0: every run right; 1: some with a fault; 4: stalled
-    soak.py --sum OUT                  the list so far: runs, hours of play, each round's deepest stack, the longest silence, the faults by kind
+    soak.py --sum OUT                  the list so far: runs, hours of play, each round's deepest stack, the longest silence, the faults by kind, and every
+                                       place where one was met with the number of its runs and the first (OUT/places.json; soak.log says NEW at the first)
     soak.py --learn RUN...             the tunes' own levels from runs that are known to be right, into tools/v9k/eq1/levels.json
 
 A night on one lane (WHO holds it; the soak, the maps' data in build/v9k and the ROMs from one clone):
@@ -58,6 +59,7 @@ FADE, STOP, CLEAR = 0xFE, 0xFF, 11
 # 3.8 s; after STAGE CLEAR's tune the play stands; a tune that plays has no rest of its own over 1.5 s
 LIMITS = {FADE: 3.0, STOP: 5.0, CLEAR: 99.0, 0: 3.0}
 STACK = 32
+NAP = 5             # seconds between two looks at the list
 
 
 def equates(p):
@@ -343,6 +345,7 @@ def rules(r, faults, fig):
         if n == 0 or not bad[n]:
             continue
         w = sorted(bad[n], reverse=True)
+        fig.setdefault("places", set()).update(f"rule {n}: {t}" for _, t in w)
         faults.append((f"rule {n}", when.get(n), f"{sum(x for x, _ in w)} times: " + "; ".join(t for _, t in w[:3])))
 
 
@@ -526,6 +529,8 @@ def judge(d):
     fig["games"] = len(r.ev["G"])
     fig["seconds"] = r.end
     fig["drift"] = int(r.ev["D"][-1][1][0]) if r.ev["D"] else 0
+    at = lambda t: next((v[1] for x, v in reversed(r.ev["R"]) if x <= t), "0")  # noqa: E731
+    fig["places"] = sorted(fig.get("places", set()) | {f"{k}: {NAMES.get(at(t), at(t)) if t is not None else 'the run'}" for k, t, _ in faults if not k.startswith("rule ")})
     return r, faults, fig
 
 
@@ -601,6 +606,14 @@ def tidy(r, faults, keep=()):
 def one(d, out):
     r, faults, fig = judge(d)
     s = line(r, faults, fig)
+    met = out / "places.json"
+    seen = json.loads(met.read_text()) if met.exists() else {}
+    new = [p for p in fig["places"] if p not in seen]
+    for p in fig["places"]:
+        seen[p] = [seen.get(p, [r.d.name])[0], seen.get(p, [0, 0])[1] + 1]
+    met.write_text(json.dumps(seen, indent=0))
+    if new:
+        s += f" | NEW in {len(new)} place{'s' if len(new) > 1 else ''}"
     with open(out / "soak.log", "a") as f:
         f.write(s + "\n")
     (d / "verdict.json").write_text(json.dumps({"line": s, "faults": faults, "fig": fig, "plan": r.plan}))
@@ -674,7 +687,7 @@ def watch(out, quiet, until=None, beat=None):
                 print(f"nothing has ended for {quiet:.0f} s: the openMSX stands still or is gone")
                 total(out)
                 return 4
-            time.sleep(5)
+            time.sleep(NAP)
 
 
 def total(out):
@@ -695,6 +708,10 @@ def total(out):
     print("the stack's room left at the deepest: " + ", ".join(f"{NAMES.get(k, k)} {n}" for k, n in sorted(deep.items())))
     print(f"the longest silence of the music in the play: {max(v['fig'].get('silence', 0) for v in vs):.1f} s")
     print(f"{len(bad)} runs with a fault" + (": " + ", ".join(f"{k} in {n}" for k, n in kinds.most_common()) if bad else ""))
+    met = Path(out) / "places.json"
+    if met.exists():
+        for p, (seed, n) in sorted(json.loads(met.read_text()).items(), key=lambda x: (-x[1][1], x[0])):
+            print(f"  in {n:3d} run{'s' if n > 1 else ' '}, first {seed}: {p}")
     return 1 if bad else 0
 
 
