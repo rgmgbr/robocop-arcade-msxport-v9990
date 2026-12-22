@@ -320,13 +320,13 @@ proc mg_off {} {
     catch mg_flush
     catch mg_fxr
     mg_dump
-    foreach f {mg_ff mg_fe mg_fs mg_fv} { close [set ::$f] }
+    foreach f {mg_ff mg_fe mg_fs mg_fv} { catch { close [set ::$f] } }
     unset ::mg_ff
 }
 proc mg_on {o} {
     set ::mg_o $o
+    if {[info exists ::mg_ff]} { foreach v {mg_ff mg_fe mg_fs mg_fv} { catch { close [set ::$v] } } }     ;# (a run cut short. Closed ones are left alone: Tcl gives their names again, to chip.tcl's)
     foreach {v f} {mg_ff margin.fr mg_fe margin.ev mg_fs margin.snd mg_fv margin.see} {
-        catch { close [set ::$v] }
         set ::$v [open [file join $o $f] w]
         fconfigure [set ::$v] -buffersize 65536
     }
