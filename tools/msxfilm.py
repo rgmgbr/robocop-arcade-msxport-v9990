@@ -326,6 +326,9 @@ def gun(film: Film, d: Path, meanwhile: list) -> None:
         for args in meanwhile[:per]:
             film.diff(*args)
         del meanwhile[:per]
+        if k == 5:                               # the black asked for at the gun's last frame: the palette lands in the next
+            film.to(1332)                        # blank (msx/far15.asm fisr_rom), a command starts at once: silhouette()'s first
+            film.pal([(0, 0, 0)] * 16)           # ones clear and fill page 2, the one shown
         film.to(1313 + 4 * k)
         if k < 5:
             film.show(small_pg)
@@ -360,8 +363,7 @@ def fire_data(d: Path) -> tuple:
 
 def silhouette(film: Film, d: Path, data: tuple) -> None:
     rows, y0, f1352, sil, sx0, sx1, sy0, sy1, pal, fire_e = data
-    film.to(1333)
-    film.pal([(0, 0, 0)] * 16)
+    film.to(1333)                                # (black since gun()'s end)
     hidden = P2
     pal_cols = pal.msx[:]
     pal_cols[1] = (0, 0, 0)

@@ -38,6 +38,9 @@ NEW = [
     "round 4, the opening: the magnet hums for a moment right before the shutter's sound, as in the arcade. It hummed behind PLAYER 1 READY? "
     "for 1.2 seconds;",
     "round 4 without an OPL4: the tune of the ten seconds after the two vehicles is as loud as round 1's. It had half that strength;",
+    "the opening, as the gun's last shot goes into the fire: a thin light line could stand across the screen for one picture. It is gone;",
+    "the cheat ROMs: F5 pressed while a sound key (F1, F2 or F3) is down ends the round, as F5 alone does. The screen went black there and the game did not "
+    "come back (test ROMs 60 and 61's cheat ROMs still do that);",
     "the test number above his lives and on the turbo R's screen is 62;",
     "but for that, rounds 1 to 5 should look and sound as in test ROM 61."]
 
@@ -50,6 +53,9 @@ PARTS = [(", and against a clamp or a slab from close by it is empty sooner than
           "arcade's cuts off after 0.14", ""),
          ("about 60 seconds in our runs, and a grenade thrower who stands in the street holds it until he is shot",
           "about 60 seconds in our runs, and no longer for a grenade thrower who stands in the street")]
+# (the notes' list of round 1 and the front, which the page takes from there: that page is the television noise before PRIME DIRECTIVES, the arcade's
+# own, docs/ARCADE_ANALYSIS.md)
+NOTES = [(" a cycle than release 1.0.0's, and one page flashes for a moment (as before)", " a cycle than release 1.0.0's")]
 # (the page alone)
 PAGE = [("what comes after it (the name entry, BEST PLAYERS, the title).", "what comes after it (round 4's text, PLAYER 1 READY? and the shutter)."),
         ("the end of round 4 (the arrest, STAGE CLEAR, the texts,", "the end of round 4 (STAGE CLEAR, the arrest, the texts,"),
@@ -96,7 +102,7 @@ def known(s, more=()):
 
 def front(src, shas):
     """the page's section on round 1 and the front, from the notes' list"""
-    s = known(part(common(open(os.path.join(src, "ROBOCOP_ARCADE_V9990_test61.txt")).read(), shas), "New in test ROM 60:\n", "Built from the public repository's main at "))
+    s = known(part(common(open(os.path.join(src, "ROBOCOP_ARCADE_V9990_test61.txt")).read(), shas), "New in test ROM 60:\n", "Built from the public repository's main at "), NOTES)
     items = [" ".join(x.split()) for x in ("\n" + part(s, *FRONT[:2])[len(FRONT[0]):]).split("\n- ")[1:]]
     assert len(items) > 8 and sum(FRONT[2] in x for x in items) == 1
     return "## " + FRONT[0].rstrip(":\n") + "\n" + bullets([x for x in items if FRONT[2] not in x], True) + "\n\n"
@@ -107,7 +113,7 @@ def notes(src, shas, main_sha):
     out = part(s, s[:40], "New in test ROM 61:\n")
     out += "New in test ROM 62:\n" + bullets(NEW, False) + "\n\n"
     out += news61(part(s, "New in test ROM 61:\n", "New in test ROM 60:\n")) + "\n\n"
-    out += known(part(s, "New in test ROM 60:\n", "Built from the public repository's main at "))
+    out += known(part(s, "New in test ROM 60:\n", "Built from the public repository's main at "), NOTES)
     out += wrap("Built from the public repository's main at %s in a fresh clone (make rom TAG=62 D4=1, make test; the cheat ROMs with "
                 "CHEAT=1, and with CHEAT=1 INVULN=1)." % main_sha, "", "") + "\n"
     return out
