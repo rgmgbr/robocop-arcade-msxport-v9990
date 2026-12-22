@@ -6,11 +6,12 @@
 #   ::sk_o        the runs' folder: OUT/sNNNNN, the seed's number
 #   ::sk_from, ::sk_to   the seeds, or ::sk_seeds {N {N key value ...} ...}, a seed alone or with things of its plan put otherwise
 #   ::sk_more     1: sk_seeds first (tools/v9k/eq1/known.txt's), then sk_from to sk_to without them
-#   ::sk_force    {key value ...}: the same for every seed of the list (machine build style round end drift lines period f5 pause weapon)
+#   ::sk_force    {key value ...}: the same for every seed of the list (machine build style round end drift lines period f5 pause weapon speed fill)
 #   ::sk_shots    seconds at which a picture is kept (a failure played again: soak.py writes the line)
 #   ::sk_spoil    {second kind ...}: faults put in on purpose, to see each found (sk_spoil_go: name lost stack level stop reset), with a picture after each
 #   ::sk_then     {FILE ...}: scripts like this list's own, sourced one after another as each list is over
 #   ::sk_chip     1 (default): every write to the V9990 followed under the real chip's rule (tools/v9k/hv1/chip.tcl)
+#   ::sk_margin   1: how much room was left before each rule too (tools/v9k/eq2/margin.tcl; its judge margin.py)
 # OUT/STOP (any file of that name) ends the list after the run that is going. OUT/ALL is written when the list is over.
 #
 # The machines: FS-A1GT and FS-A1ST with a GFX9000, with and without a MoonSound. The two chips: openMSX drives both by one clock, a real machine does
@@ -21,6 +22,9 @@
 # tools/v9k/nf2/r5pilot.tcl (round 5) where a round must be got through, broken into by random stretches: standing, walking, crouching, shooting every way,
 # jumping, climbing, keys at random; "idle" stands in the play, "demo" never presses START. His energy is never filled: the invulnerable build lives, the
 # others die and see GAME OVER. PAUSE is the turbo R's own key, down for a moment or for some seconds: the game must go on under it (test ROM 59).
+# The machine's own two keys (eq2m), never drawn, so that a seed's plan stays what it was: "speed", the R800's pace in percent of openMSX's (100), from the power-on on;
+# "fill", what the memories hold at the power-on: "rand" (bn2.tcl's: the main RAM, the V9990's memory and palette by the seed), or, for all of them, the V9958's memory, the
+# OPL4's wave memory and the SCC's waveforms too, "00", "FF" or a number, the seed of their random bytes.
 #
 # OUT/sNNNNN/soak.txt, "T KIND ...", T the machine's seconds:
 #   P key value ...   the plan;   J m   a passage, by where it goes (front_mode);   R map round n   a round's first tick;   L flow v   its end asked;   G n   a new game's START
@@ -33,7 +37,7 @@
 # OUT/sNNNNN/fm.txt (an OPL4): "T 0 RR VV", "T 1 RR VV" the FM's key, level and rhythm registers, "T w RR VV" the wave part's mix, levels and keys.
 # OUT/sNNNNN/chip.*: tools/v9k/hv1/chip.tcl's, and chip.first, the second of each place's first time.
 # OUT/sNNNNN/pNNN.N.*: a picture about every 20 seconds (tools/v9k/bn2/bnshot.tcl), with .v9state: sk_shown's line and the renderer's RAM.
-foreach {n v} {sk_from 1 sk_to 99999 sk_seeds {} sk_force {} sk_shots {} sk_spoil {} sk_then {} sk_more 0 sk_chip 1 sk_every 20.0} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {sk_from 1 sk_to 99999 sk_seeds {} sk_force {} sk_shots {} sk_spoil {} sk_then {} sk_more 0 sk_chip 1 sk_every 20.0 sk_margin 0} { if {![info exists ::$n]} { set ::$n $v } }
 set ::sk_did {}
 set ::SK_DIR [file dirname [file normalize [info script]]]
 set ::SK_T [file dirname $::SK_DIR]
@@ -95,6 +99,8 @@ proc sk_plan {} {
     set ::sk(f5) [expr {$::sk(build) eq "plain" || ($::sk(build) eq "inv" && [sk_r plan 10] < 4) ? 0 : 30 + [sk_r plan 80]}]      ;# the mean seconds between two F5 (0: none)
     set ::sk(pause) [expr {[sk_r plan 4] == 0 ? 25 + [sk_r plan 60] : 0}]
     set ::sk(weapon) [expr {[sk_r plan 2] ? 5 + [sk_r plan 25] : 0}]
+    set ::sk(speed) 100
+    set ::sk(fill) rand
     foreach {k v} [concat $::sk_force [lrange $::sk_now 1 end]] { set ::sk($k) $v }
     array unset ::rg_label
     set ::bn_machine [dict get {GTM Panasonic_FS-A1GT+gfx9000+moonsound GT Panasonic_FS-A1GT+gfx9000 STM Panasonic_FS-A1ST+gfx9000+moonsound ST Panasonic_FS-A1ST+gfx9000} $::sk(machine)]
@@ -115,6 +121,41 @@ proc sk_plan {} {
     }
     set ::sk_now [sk_next]
     if {$::sk_now ne ""} { lappend ::bn_queue sk_plan }
+}
+
+# --- the machine: the R800's pace, what its memories hold (eq2m)
+proc sk_speed {p} {
+    set ::r800_freq_locked on
+    if {$p == 100} return
+    set ::r800_freq [expr {round(71590.90 * $p)}]
+    set ::r800_freq_locked off
+}
+proc sk_fill {k} {                              ;# (as the cartridge's start first runs: what the BIOS finds moves its own time by microseconds, and the courses would part)
+    if {$k eq "rand"} return
+    if {[string is integer -strict $k] && $k ne "00"} {
+        expr {srand($k * 13 + 5)}
+        set l {}
+        for {set i 0} {$i < 65537} {incr i} { lappend l [expr {int(rand() * 256)}] }
+        set b [binary format c* $l]             ;# (65,537 bytes, so that no two banks hold the same at the same place)
+    } else { set b [string repeat [binary format H2 $k] 65537] }
+    foreach d [debug list] {
+        if {$d ni {{Main RAM} VRAM {Sunrise GFX9000 VRAM} {Sunrise GFX9000 palette}} && ![string match "*MoonSound wave RAM" $d] && ![string match "*SCC" $d]} continue
+        set n [debug size $d]
+        if {[string match "*SCC" $d]} { set n 128 }
+        set s [string range [string repeat $b [expr {$n / 65537 + 1}]] 0 [expr {$n - 1}]]
+        if {$d eq "Sunrise GFX9000 palette"} {  ;# (its bytes' own bits)
+            binary scan $s cu* l
+            set m {}
+            foreach {r g u z} $l { lappend m [expr {$r & 0x9F}] [expr {$g & 31}] [expr {$u & 31}] 0 }
+            set s [binary format c* $m]
+        }
+        # (left as they are: page 3's segment from E000h on, the BIOS's; the turbo R's copies of its ROMs in the last 64 KiB; the first half of the V9958's memory, whose text this
+        # edition shows on the machine's own screen)
+        set l [list 0 $n]
+        if {$d eq "VRAM"} { set l [list 65536 $n] }
+        if {$d eq "Main RAM"} { set a [expr {([debug read ioports 0xFF] & ($n / 16384 - 1)) * 16384}]; set l [list 0 [expr {$a + 0x2000}] [expr {$a + 0x4000}] [expr {$n - 65536}]] }
+        foreach {a e} $l { if {$e > $a} { debug write_block $d $a [string range $s $a [expr {$e - 1}]] } }
+    }
 }
 
 # --- the pilots' procedures and state, without their files' own breakpoints, logs and ends
@@ -362,7 +403,7 @@ proc sk_alive {} {                              ;# the play goes or stands (twen
 }
 # the stack (msx/ram.inc STK_DEEP: CE52h up to CFCEh, under it the sound's interrupt routine; map 1 keeps OM_RAM's 27 bytes at its foot, so CE6Dh is taken
 # for the foot on every map): the room below SP filled with a pattern as each passage begins, read every second: the lowest byte that is no longer the pattern's
-set ::SK_S0 0xCE6D
+set ::SK_S0 0xCE71                              ;# (from test ROM 61's builds on the effects' clock lies in CE6Dh to CE70h: msx/ram.inc pcm_t0, pcm_fra)
 proc sk_paint {} {
     if {$::sk_low < 0x10000} { sk_put "K [format %04X $::sk_low] [expr {$::sk_low - $::SK_S0}] $::sk_lw" }
     set ::sk_low 0x10000
@@ -416,8 +457,9 @@ proc sk_sec {} {
         [expr {[debug read {Main RAM} [expr {$p0 + 11}]] + 256 * [debug read {Main RAM} [expr {$p0 + 12}]]}] \
         [expr {[debug read {Main RAM} [expr {$p0 + 8}]] + 256 * [debug read {Main RAM} [expr {$p0 + 9}]]}] $v [sk_b sh_8] [sk_b sh_a] [reg PC]]
     if {$::sk_dn != $::sk_dl} { set ::sk_dl $::sk_dn; sk_put "D $::sk_dn" }
-    # what stands still: the V9990's frames (three seconds without one, five while a round is loaded: 3.0 s at most in a right run), the ticks (twelve in the play with no window)
-    if {$now > 14 && $::sk_vi == $::sk_vl} { if {[incr ::sk_vs] == ($fl == 0 && [sk_b V9_HOLD] == 0 ? 3 : 5)} { sk_fault "still no frame of the V9990 for $::sk_vs s, pc [format %04X [reg PC]] iff [reg iff] im [reg im] sp [format %04X [reg SP]]"; sk_giveup } } else { set ::sk_vs 0; set ::sk_vl $::sk_vi }
+    # what stands still: the V9990's frames (three seconds without one, five while a round is loaded: round 4's takes 6.0 s behind a GAME OVER at 80 %; a slower R800 longer by its pace), the
+    # ticks (twelve in the play with no window)
+    if {$now > 14 && $::sk_vi == $::sk_vl} { if {[incr ::sk_vs] == int(ceil(($fl == 0 && [sk_b V9_HOLD] == 0 ? 300.0 : 500.0) / $::sk(speed)))} { sk_fault "still no frame of the V9990 for $::sk_vs s, pc [format %04X [reg PC]] iff [reg iff] im [reg im] sp [format %04X [reg SP]]"; sk_giveup } } else { set ::sk_vs 0; set ::sk_vl $::sk_vi }
     if {$r in {1 2 4 5} && $m != 255 && $fl == 0 && $now - $::sk_tt > 12 && $now - $::sk_pt > 12} {
         if {!$::sk_ts} { set ::sk_ts 1; sk_fault "still no tick for 12 s in the play, pc [format %04X [reg PC]] iff [reg iff] sp [format %04X [reg SP]]"; sk_giveup }
     }
@@ -448,6 +490,7 @@ proc sk_pic {} {
 }
 proc sk_off {} {
     if {![info exists ::sk_fl]} return
+    catch { set ::r800_freq_locked on }         ;# (the next machine of this session starts at its own pace)
     catch { set ::turborpause off }
     catch { sk_stack }
     sk_paint
@@ -475,6 +518,7 @@ proc sk_hook {} {
     set l {}
     foreach k [lsort [array names ::sk]] { lappend l $k $::sk($k) }
     sk_put "P $l rom [file tail $::bn_n] prefix $::bn_n"
+    sk_speed $::sk(speed)
     set ::sk_opl [string match "*M" $::sk(machine)]
     catch { array unset ::bl43 }                ;# (tools/v9k/nf2/r5pilot.tcl reads them once: another build's in this session)
     array unset ::sk_sn
@@ -486,13 +530,14 @@ proc sk_hook {} {
     set ::SK_SCCV [expr {[string match "*SCC*" $::sk_scc] ? 0xAA : 0}]
     sk_put "I debuggables [llength [debug list]] scc {$::sk_scc} [expr {$::sk_scc ne {} ? [debug size $::sk_scc] : 0}]"
     if {$::sk_chip} { source [file join $::SK_T hv1 chip.tcl]; set ::ch_rule 1; set ::ch_v 0x30; set ::ch_crc 0; ch_on $::bn_o $::bn_end; sk_places }
+    if {$::sk_margin && $::sk_chip} { source [file join $::SK_T eq2 margin.tcl]; mg_on $::bn_o }
     if {[string first sk_off [info body ::bn_done]] < 0} { proc ::bn_done {} "sk_off\n[info body ::bn_done]" }
     debug set_bp $::rg_label(tk_go) {} sk_tick
     bn_bp 9 bn_step {incr ::sk_nb}
     debug set_watchpoint write_io 0x66 {($::wp_last_value & 1)} {incr ::sk_vi}
     debug set_watchpoint write_mem $::rg_label(flow) {} { sk_put "L flow $::wp_last_value"; if {$::wp_last_value != 0} { incr ::sk_ends } }
     debug set_watchpoint write_mem $::rg_label(mus_q) {$::wp_last_value != 0} { sk_put "C $::wp_last_value" }
-    debug set_bp $::rg_label(init) {} { if {[incr ::sk_ni] > 1} { sk_fault "reset the cartridge's start run again ($::sk_ni)" } }
+    debug set_bp $::rg_label(init) {} { if {[incr ::sk_ni] == 1} { sk_fill $::sk(fill) } else { sk_fault "reset the cartridge's start run again ($::sk_ni)" } }
     debug set_bp 0 {} { if {[machine_info time] > 1} { sk_fault "reset address 0 run, sp [format %04X [reg SP]] from [format %04X [peek16 [reg SP]]]"; if {$::sk_fx > 3} { sk_giveup } } }
     # (a restart wipes page 3's RAM, the stack's room too: read before it, painted again after: msx/game.asm restart, rs_det. Every passage comes by rs_det,
     # front_mode telling to where: 0 the attract, 1 the title's start, 2 the next round, 3 the shooting range, 4 the name entry)
