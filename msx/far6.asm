@@ -1204,9 +1204,24 @@ t5b4:   ld l,(iy+en_y-en_on)
         ld h,(iy+en_x+1-en_on)
         call t5_sum
         ld (bx_b),hl
-        call th_sboxes
+        call m4_sbx             ; (weapon 1 by its own boxes, as th_scan)
         ret z                   ; (NC)
-        scf
+        push ix                 ; He takes one: when one of the shots before this one meets him too, that is his, and this one the slab's
+t5b5:   ld de,-SHOT_LEN
+        add ix,de
+        push ix
+        pop hl
+        ld de,shots
+        or a
+        sbc hl,de
+        jr c,t5b6               ; (C: no other before it)
+        ld a,(ix+0)
+        inc a
+        jr z,t5b5
+        call m4_sbx
+        jr z,t5b5
+        or a                    ; (NC)
+t5b6:   pop ix
         ret
 t5_sum: ld e,a                  ; HL += A, signed
         rla

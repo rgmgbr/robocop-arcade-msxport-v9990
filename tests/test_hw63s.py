@@ -22,8 +22,8 @@ FIXED = ((0, 423), (1, 871), (9, 1183), (29, 871), (59, 1215), (68, 1383), (79, 
 class Bank(Round5):
     """the bank with the people's blocks, the slabs' bytes, the explosions' and the bullets' tables, page 0's RAM among them (the crowd's second run)"""
 
-    def __init__(self):
-        super().__init__()
+    def __init__(self, old=None):
+        super().__init__(old)
         lab = self.lab
         sl = lab["SL_LEN"]
         runs = [(lab["sl_blk"], sl, 2), (lab["XS_B2"], sl, lab["XS_N2"]), (lab["XS_BB"], sl, lab["XS_N2B"]), (lab["XS_B5"], sl, lab["XS_N5"]), (lab["h_on"], 1, 1),
@@ -57,6 +57,13 @@ class Bank(Round5):
         assert not more, more
         self.b[self.num + self.first + slot] = number
 
+    def shots(self, them):
+        """[(weapon, x, y)] or, of weapon 1, [(1, x, y, its direction)]"""
+        super().shots([s and s[:3] for s in them])
+        for k, s in enumerate(them):
+            if s and len(s) > 3:
+                self.b[self.lab["shots"] + 8 * k] = 16 + s[3]
+
     def slab(self, kind, k, number, x, y, them, **more):
         """the slabs' or the clamps' block k in its turn against his shots `them`: who is spent"""
         self.thing(kind, x, y, **more)
@@ -66,6 +73,31 @@ class Bank(Round5):
         self.call("x_ty_hits")
         self.put("cur_slot", 1, 1)
         return [k for k in range(self.n) if k < len(them) and them[k] and k not in self.flying()]
+
+
+def boxes(way):
+    """a shot of weapon 1 by its direction ($CB96's 16 longs): [(dx, dy, half its width, half its height)]"""
+    return ([(0, 0, 4, 8)], [(2, -3, 4, 8), (-2, 4, 4, 8)], [(2, 2, 8, 4)], [(2, -3, 4, 4), (-2, 2, 4, 4)])[(0, 1, 1, 1, 2, 3, 3, 3)[way & 7]]
+
+
+def met(shot, x, y):
+    """a man who stands at (x, y), 16 wide and 60 high, meets that shot of weapon 1 (box_hit $7DC2)"""
+    return any(abs(shot[1] + dx - x) < 8 + w and abs(shot[2] + dy - (y - 30)) < 30 + h for dx, dy, w, h in boxes(shot[3]))
+
+
+def weapon_0s_boxes(lab, far):
+    """the man asked with weapon 0's boxes whatever the shot, as the step had it first"""
+    call = b"\xCD" + lab["m4_sbx"].to_bytes(2, "little")
+    a, b = lab["t5_man"] - 0xA000, lab["t5_sum"] - 0xA000
+    assert far[a:b].count(call) == 2
+    far[a:b] = far[a:b].replace(call, b"\xCD" + lab["th_sboxes"].to_bytes(2, "little"))
+
+
+def every_shot_his(lab, far):
+    """every shot of a burst that meets him left to him, as the step had it first"""
+    at = lab["t5b5"] - 0xA000 - 2
+    assert far[at:at + 2] == b"\xDD\xE5"                                    # push ix
+    far[at:at + 2] = b"\x37\xC9"                                           # scf, ret
 
 
 def play(there, num, sp, cam):
@@ -246,6 +278,39 @@ class TheShot(unittest.TestCase):
         self.assertEqual(self.one(5, them=((0, 360, 600), (0, 340, 600)), x=366), [1])
         self.assertEqual(self.one(5, them=((0, 340, 600), (0, 360, 600)), x=366), [0])
         self.assertEqual(self.one(5, them=((1, 366, 600), (1, 345, 600), (1, 340, 600)), x=368), [1])
+
+    def by_dice(self, r, seed, plays, burst):
+        """a man and a slab near one another and one to three shots of weapon 1: how often the bank spends another than the arcade's step would. A man of an
+        earlier place has his turn first and takes the first shot that meets him ($4B64: he has one life); the slab takes the first of the others that meets it"""
+        dice, wrong, told = random.Random(seed), 0, 0
+        for _ in range(plays):
+            r.clear()
+            mine, x, y = dice.choice((9, 11)), 360 + dice.randrange(-30, 31), 640 + dice.randrange(-40, 41)
+            way = dice.randrange(16)
+            them = [(1, 360 + dice.randrange(-16, 17), 600 + dice.randrange(-12, 13), way + k & 15) for k in ((0, 1, -1) if burst else (0,))]
+            r.thing(SLAB, 360, 604), r.shots(them)
+            its = r.meets()
+            his = next((k for k, s in enumerate(them) if met(s, x, y)), None) if mine < 10 else None
+            want = [k for k, hit in enumerate(its) if hit and k != his][:1]
+            r.man(4, mine, x=x, y=y)
+            wrong += r.slab(SLAB, 0, 10, 360, 604, them) != want
+            told += his is not None and its[his]
+        self.assertGreater(told, plays // 8)                                    # (a shot that both meet, often enough)
+        return wrong
+
+    def test_weapon_1s_own_boxes(self):
+        """they are others than weapon 0's (msx/far6.asm w1_img): 16 directions, places by dice"""
+        self.assertEqual(self.by_dice(self.r, 1, 1500, False), 0)
+        self.assertGreater(self.by_dice(Bank(weapon_0s_boxes), 1, 1500, False), 10)
+
+    def test_a_burst(self):
+        """three shots: the first that meets him is his, another that meets him and the slab is the slab's"""
+        self.assertEqual(self.one(5, them=((1, 360, 600, 4), (1, 358, 604, 5), (1, 358, 596, 3))), [1])
+        self.assertEqual(self.one(5, them=((1, 330, 600, 4), (1, 358, 604, 5), (1, 358, 596, 3)), x=366), [0])     # (the slab alone)
+        self.assertEqual(self.one(5, them=((1, 300, 600, 4), (1, 358, 604, 5), (1, 358, 596, 3)), x=366), [2])
+        self.assertEqual(self.one(11, them=((1, 360, 600, 4), (1, 358, 604, 5), (1, 358, 596, 3))), [0])
+        self.assertEqual(self.by_dice(self.r, 2, 1500, True), 0)
+        self.assertGreater(self.by_dice(Bank(every_shot_his), 2, 1500, True), 100)
 
     def test_weapons_2_and_3(self):
         """they go through: marked, and the rifle's hurts it, whoever stands there"""
