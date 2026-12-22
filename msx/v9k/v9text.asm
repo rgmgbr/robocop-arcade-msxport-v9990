@@ -106,7 +106,7 @@ flg_e3: ld (RTX_KEY),hl
         ld c,0
         call fl_text
         call fl_step
-        call fl_doff
+        call fl_dofw            ; (EQ1) a whole frame of black before what follows changes the page (map 3's end: the front's views)
         ld hl,r4_end35          ; (jy2) the clear's points, and map 4's end: FAR35's (msx/v9k/v9map4.asm: the front, never
         call f35                ; back here); (12 bytes as before, so that nothing after them moves)
         jp fb_go                ; (bn2) map 2's: the shooting bonus round next (msx/v9k/v9bflow.asm)

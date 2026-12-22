@@ -257,7 +257,7 @@ class Windows(Built):
         self.assertEqual((self.bin[34].count(k), self.bin[37].count(k)), (0, 1), "a window puts the display on without asking for CE")
 
     def test_the_display_is_off_for_a_whole_frame_after_a_text(self):
-        """fl_dofw: R#8 02h, then VR 0, 1, 0; and the three texts' ends call it before the page changes"""
+        """fl_dofw: R#8 02h, then VR 0, 1, 0; and every text's end calls it before the page changes"""
         l34 = self.far[34]
         self.assertIn("fl_dofw", l34)
         c, m, chip = self.cpu(34)
@@ -268,7 +268,9 @@ class Windows(Built):
         c.call(l34["fl_dofw"])
         self.assertEqual((chip.log, chip.vr), ([(8, 2)], [1]))
         a = l34["flg1"] - 0xA000
-        self.assertEqual(self.bin[34][a - 6:a], b"\xCD" + l34["fl_step"].to_bytes(2, "little") + b"\xCD" + l34["fl_dofw"].to_bytes(2, "little"))
+        k = b"\xCD" + l34["fl_step"].to_bytes(2, "little") + b"\xCD" + l34["fl_dofw"].to_bytes(2, "little")
+        self.assertEqual(self.bin[34][a - 6:a], k)
+        self.assertEqual(self.bin[34].count(k + b"\x21" + l34["r4_end35"].to_bytes(2, "little")), 1, "the clear's text of rounds 2, 4 and 5")
         for bank in (35, 41):
             with self.subTest(bank):
                 c, m, chip = self.cpu(bank)
