@@ -168,6 +168,32 @@ class Eyes(unittest.TestCase):
             if name == "tile":
                 self.assertEqual((box[1], box[3]), (80, 88))                            # (names of row 10, two cells)
 
+    def test_a_closing_and_an_opening_go_by_black_lines(self):
+        import shutters
+        g = np.random.default_rng(5)
+        play = g.integers(1, 1 << 15, (212, 256)).astype(np.uint16)
+        pink = 28 << 10 | 9 << 5 | 25
+
+        def film(pen):                              # (it opens from black, stands, closes to black: every other line from the top, then the others; PEN on the lowest 16 lines)
+            lines = [y for a in (0, 1) for y in range(a, 212, 2)]
+            blind = np.zeros((212, 256), np.uint16)
+            blind[196:] = pen
+            t, out = 0.0, [(0.0, False, "5", blind * 0)]
+            for shut in [lines[4 * k:] for k in range(54)] + [[]] * 40 + [lines[:4 * k] for k in range(1, 54)]:
+                p = play.copy()
+                p[shut] = blind[shut]
+                t += 1 / 60
+                out.append((t, True, "5", p))
+            return out + [(t + 1 / 60, False, "5", blind * 0)]
+        r = [(kind, w and w["dots"]) for kind, _, (_, _, _, w) in shutters.shutters(film(0))]
+        self.assertEqual(r, [("opening", None), ("closing", None)])
+        r = {kind: w for kind, _, (_, _, _, w) in shutters.shutters(film(pink))}
+        self.assertEqual(set(r), {"opening", "closing"})
+        for kind, w in r.items():
+            self.assertGreater(w["dots"], 1000, kind)
+            self.assertGreaterEqual(w["box"][1], 196, kind)
+            self.assertEqual(w["colours"][0][0], pink, kind)
+
     def test_the_drawing_is_v9990screens(self):
         import v9990screen as V
         self.make()
