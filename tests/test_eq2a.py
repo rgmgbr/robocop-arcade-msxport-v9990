@@ -16,6 +16,7 @@ try:
     import numpy as np
     import earlib as E
     import ears
+    import ring
 except ImportError:
     np = None
 
@@ -71,7 +72,7 @@ class Game:
                 self.fm[i:i + 40] += 0.4
             for j, c in enumerate((0x07, 0x20, 0x25, 0x18, 0x30, 0x0B)):
                 self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18, soft=fault == "effect" and r == 4 and c == 0x25, rough=fault == "rough" and r == 4 and c == 0x18,
-                            stumble=fault == "stumble" and r == 4 and c == 0x18)
+                            stumble=fault == "stumble" and r == 4 and c == 0x18, silent=fault == "silent" and r == 4 and c == 0x18)
             if not opl:                                     # (the effects in their order: each clears the channel after it)
                 self.effect(t + 20.5, 0x48)
             if fault == "cut" and r == 4:
@@ -103,7 +104,7 @@ class Game:
             self.log.append((t, self.key))
             t += 0.25
 
-    def effect(self, t, c, late=False, soft=False, rough=False, stumble=False):
+    def effect(self, t, c, late=False, soft=False, rough=False, stumble=False, silent=False):
         row = self.rom.row(c)
         vol = self.rom.up[row[5]]
         for d, s in ((-0.010, f"Q {c:02X} 1234 05"), (-0.002, f"q {c:02X}"), (-0.0019, f"T {c:02X} 0 00 0"), (-0.0018, f"V {c:02X} {row[5]} {vol}"), (0.0, f"Z {c:02X}")):
@@ -118,6 +119,9 @@ class Game:
             q[1000:1008] = q[968:976] + 9
         if stumble:                                         # (a refill that comes a whole ring late: the last 32 samples once more, then on)
             q = np.concatenate([q[:1000], q[968:]])[:len(q)]
+        if silent:                                          # (the music's tick, under way when it began, writes its channel's period 0: it stands still on its ninth sample)
+            q = np.concatenate([q[:9], np.full(len(q) - 9, 111)])
+            self.log += [(t + 0.0012, "S 4 00"), (t + 0.0012, "S 5 00")]
         self.log.append((t + 0.0002, "R 1 52" if rough else "R 1 36"))
         if rough:                                           # (begun 17 lines late: each refill writes over the last six of the ring's samples not played yet)
             q = q.copy()
@@ -178,6 +182,27 @@ class Ears(unittest.TestCase):
                 self.assertTrue(any("$18 has" in b and "round 4" in b for b in bad) and len(bad) == 1, bad)
                 self.assertIn("1 effects stand still for a moment and go on whole, later by: 4.1 ms ($18", out)
                 self.assertNotIn("go on whole", self.hear("ring", opl)[1])
+
+    def test_ring(self):
+        """tools/v9k/eq2/ring.py: its table of the effects by what became of them, the effect that the music's tick silences, the drift tool's own long frame"""
+        for fault, kind in ((None, None), ("stumble", "stood still"), ("rough", "rough"), ("silent", "rough")):
+            with tempfile.TemporaryDirectory() as t, redirect_stdout(io.StringIO()) as out:
+                d = str(Game(build(), fault, 0).write(Path(t) / "g"))
+                ring.table([d], False)
+                ring.race([d])
+            row = next(l for l in out.getvalue().splitlines() if l.startswith("round 4 "))
+            n = [int(x) for x in row[16:].split()]
+            with self.subTest(fault):
+                self.assertEqual(n[1:], [n[0] - (fault is not None)] + [int(k == kind) for k in ring.KINDS[1:]], out.getvalue())
+                self.assertEqual("'silent': 1" in out.getvalue(), fault == "silent", out.getvalue())
+        R, t = [], 5.0
+        for lines in ((34, 68, 102, 136, 168, 200, 232, 246), (61, 95, 129, 163, 195, 227, 259, 273), (34, 68, 102, 136, 168, 200, 232, 246), (51, 85, 102, 136, 168, 200, 232, 246, 261)):
+            for n, k in enumerate(lines):
+                R.append((t + k * ring.LINE, (n + 1) % 8, k))
+            t += (313 if lines[0] == 61 else 262) * ring.LINE
+        l = ring.long_frames(R)
+        self.assertEqual(len(l), 1, l)
+        self.assertTrue(R[6][0] < l[0][0] < R[7][0] and R[16][0] < l[0][1] < R[19][0], (l, R))
 
     def test_dip(self):
         """four seconds of a tune 6 dB softer than the tune's own way over the arcade's playing of it (the arcade's here: the game's own without the fault)"""

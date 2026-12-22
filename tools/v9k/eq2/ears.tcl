@@ -8,7 +8,7 @@
 #   ea_then SCRIPT           what follows when the courses are over (another ea_ call)
 # Before: ::ea_p, ::ea_f5, ::ea_inv, ::ea_c   the builds' prefixes: plain, CHEAT=1, CHEAT=1 INVULN=1 (D4), and the chain's (tools/v9k/m2t45/mkp45.sh's folder)
 # Options: ::ea_opl 1|0 (the MoonSound in every machine, or in none), ::ea_mix stems|whole, ::ea_max {course seconds ...} (a course cut short), ::ea_spoil
-#   {seconds script ...} (a fault put in on purpose, once a course)
+#   {seconds script ...} (a fault put in on purpose, once a course), ::ea_hold 1 (how long the effects' interrupts wait, and what runs meanwhile: holds.py)
 #
 # A script for msx_local_cmd's source, with the proof that a fault is heard (the FM's mix off for a second, 70 s into round 1):
 #   set ::ea_p W/p/game_v9k_test60_d4; set ::ea_c $::ea_p; set ::ea_f5 W/cf5/game_v9k_test60_d4_cheat; set ::ea_inv $::ea_f5
@@ -28,13 +28,17 @@
 #   T CC N OO L                 it gets the SCC's slot (pq_take): the slot's state N, the effect OO in it with L samples to play still
 #   Z CC, F CC                  it begins (pst), its slot is free again (ps_free)
 #   V CC O F                    its volume: the table's, the one written
-#   R E LL                      a refill of the effects' ring (ps_refill): the event (0 the VBL, 1-4 lines, 5 the split), the V9958's line
+#   R E LL                      a refill of the effects' ring (ps_refill): the event (0 the VBL, then the lines', the last the split's), the V9958's line
 #   t, k                        the music's VBL (x_snd_tick); the OPL4 player's own tick (op_tick1)
 #   s map round flow front hold dead boss lives playing     when one of them changes
 #   M init|done|cmd|phrase|state|wav|end ...                as tools/v9k/hs1/hsvol.tcl's (hsvol.py reads this log too, under the name vol.txt)
+# with ::ea_hold 1, while an effect holds the slot:
+#   i K LL, o K                 an interrupt of the V9958's comes up (K: h its line, v its blank; LL the line that the beam is on), it is taken
+#   h K US A:B8:BA ...          it waited US microseconds: where the R800 was, looked at every line from the third on, with the cartridge's blocks at 8000h, A000h
+#   b N A Z                     the last refill (R) wrote N samples, the first A, the last Z microseconds after it began
 set ::EA_DIR [file dirname [file normalize [info script]]]
 set ::EA_T [file dirname $::EA_DIR]
-foreach {n v} {ea_opl 1 ea_mix stems ea_next {} ea_max {} ea_spoil {}} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {ea_opl 1 ea_mix stems ea_next {} ea_max {} ea_spoil {} ea_hold 0} { if {![info exists ::$n]} { set ::$n $v } }
 proc ea_put {s} { puts $::ea_f "[format %.5f [machine_info time]] $s" }
 proc ea_sig {label} {                   ;# a condition: the sound's bank is at 8000h (its bytes at the label)
     set a $::ea_sn($label)
@@ -87,6 +91,44 @@ proc ea_tick {} {
     lset s 6 [expr {[lindex $s 6] != 0}]
     lappend s [expr {$::ea_has ? [peek $::ea_sn(op_on)] : [peek $::rg_label(mus_on)]}]
     if {$s ne $::ea_st} { set ::ea_st $s; ea_put "s $s" }
+}
+proc ea_hx {k} {                        ;# (::ea_hold) the V9958's interrupt K comes up or goes down
+    if {[debug probe read $::ea_hp($k)]} {
+        set ::ea_h($k) 0
+        if {![peek $::rg_label(pcm_on)]} return
+        set ::ea_h($k) [machine_info time]
+        set ::ea_hl($k) {}
+        incr ::ea_hn
+        set ::ea_hw($k) $::ea_hn
+        ea_put "i $k [ea_line]"
+        after time 0.0001274 [list ea_hlook $k $::ea_hn]
+    } elseif {$::ea_h($k)} {
+        ea_put "o $k"
+        if {$::ea_hl($k) ne ""} { ea_put [format "h %s %.0f %s" $k [expr {([machine_info time] - $::ea_h($k)) * 1e6}] [join $::ea_hl($k) " "]] }
+        set ::ea_h($k) 0
+    }
+}
+proc ea_hlook {k n} {
+    if {![info exists ::ea_f] || !$::ea_h($k) || $::ea_hw($k) != $n} return
+    lappend ::ea_hl($k) [format "%04X:%02X:%02X" [reg PC] [debug read $::ea_rdb 0x8000] [debug read $::ea_rdb 0xA000]]
+    after time 0.0000637 [list ea_hlook $k $n]
+}
+proc ea_hb {} {                         ;# a sample written into the ring
+    set ::ea_hz [machine_info time]
+    if {!$::ea_hc} { set ::ea_ha $::ea_hz }
+    incr ::ea_hc
+}
+proc ea_hr {} {                         ;# a refill begins: the last one's samples
+    if {$::ea_hc} { ea_put [format "b %d %.1f %.1f" $::ea_hc [expr {($::ea_ha - $::ea_ht) * 1e6}] [expr {($::ea_hz - $::ea_ht) * 1e6}]] }
+    set ::ea_hc 0
+    set ::ea_ht [machine_info time]
+}
+proc ea_hon {} {
+    set ::ea_rdb ""
+    foreach d [debug list] { if {[string match -nocase "*[file tail $::ea_n].rom romblocks" $d]} { set ::ea_rdb $d } }
+    foreach {v s} {ea_hn 0 ea_hc 0 ea_ht 0 ea_ha 0 ea_hz 0} { set ::$v $s }
+    foreach {k p} {h VDP.IRQhorizontal v VDP.IRQvertical} { set ::ea_hp($k) $p; set ::ea_h($k) 0; debug probe set_bp $p {} [list ea_hx $k] }
+    debug set_watchpoint write_mem {0x9840 0x985F} [ea_sig j_snd_tick] ea_hb
 }
 proc ea_slow {} { ea_put "M state [ea_state]"; after time 2 ea_slow }
 proc ea_off {args} {
@@ -155,7 +197,9 @@ proc ea_on {n o} {
     }
     debug set_bp $::ea_sn(pst) [ea_sig pst] {if {[peek [reg ix]] == 3} { ea_put [format "Z %02X" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]]] }}
     debug set_bp $::ea_sn(ps_free) [ea_sig ps_free] {ea_put [format "F %02X" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]]]}
-    debug set_bp $::ea_sn(ps_refill) [ea_sig ps_refill] {ea_put "R [expr {([peek $::ea_sn(pcm_ev)] + 5) % 6}] [ea_line]"}
+    set ::ea_nev [expr {[info exists ::ea_sn(PCM_NEV)] ? $::ea_sn(PCM_NEV) : 6}]
+    debug set_bp $::ea_sn(ps_refill) [ea_sig ps_refill] {if {$::ea_hold} ea_hr; ea_put "R [expr {([peek $::ea_sn(pcm_ev)] + $::ea_nev - 1) % $::ea_nev}] [ea_line]"}
+    if {$::ea_hold} ea_hon
     debug set_bp $::ea_sn(pq_v) [ea_sig pq_v] {ea_put [format "V %02X %d %d" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]] [reg c] [reg a]]}
     debug set_bp $::ea_sn(x_snd_tick) [ea_sig x_snd_tick] ea_tick
     after time 1 {

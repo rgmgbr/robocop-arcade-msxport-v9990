@@ -435,7 +435,7 @@ def ring_of(r):
     if not fx:
         return []
     g = float(np.median(gains)) if gains else 256.0     # (no effect whole: the gain that every record has had)
-    dls = sorted(best.elements())
+    dls = sorted(d for d in best.elements() if d <= 1.0)       # (the record's own delay; an effect begun behind another interrupt comes later than that)
     d0 = dls[len(dls) // 2] if dls else 0.0
     r.ring_gain, r.ring_delay = g, d0
     for f in fx:
@@ -449,7 +449,7 @@ def ring_of(r):
             bad = np.flatnonzero(np.abs(y[7:m] - q[7:m]) > 0.75) + 7
             if b is None or len(bad) < len(b[1]):
                 b = (m - 7, bad, dl)
-            if not len(bad) or dl > d0 + 1 and len(bad) < 0.25 * m and len(b[1]) == len(bad):
+            if not len(bad) or dl > d0 + 1 and len(bad) < 0.02 * m:
                 break
         if b:
             out.append((f, b[0], len(b[1]), int(b[1][0]) if len(b[1]) else None, g, b[2]))
@@ -466,16 +466,31 @@ def slips(y, q):
             break
         i += int(k[0])
         n = min(48, m - i)
-        if n >= 24 and fit(i, s, n).mean() < 0.7:               # (not a lone sample: where does it go on?)
-            c = [(float(fit(i, a, n).mean()), a) for a in range(s + 1, min(s + 120, i))]
+        if n >= 24:                                             # (not a lone sample: where does it go on?)
+            now = float(fit(i, s, n).mean())
+            c = [(float(fit(i, a, n).mean()), a) for a in range(s + 1, min(s + 120, i))] if now < 0.8 else []
             b = max(c, default=(0, 0), key=lambda x: (x[0], -x[1]))
-            if b[0] > 0.95 and q[i - b[1]:i - b[1] + n].std() > 0.5:
+            if b[0] > 0.95 and b[0] - now > 0.15 and q[i - b[1]:i - b[1] + n].std() > 0.5:
                 s = b[1]
                 out.append((i, s))
                 continue
         wrong += 1
         i += 1
     return out, wrong
+
+
+def stops(r, f, g):
+    """slips() from the delay at which the effect's first 64 samples fit best (one that stood still later fits as a whole at another)"""
+    q = (r.rom.pcm(f.c)[:f.n].astype(np.int32) * (f.vol or 15)) >> 4
+    best = None
+    for dl in (r.ring_delay + k / 4 for k in range(-2, 61)):
+        i = ((f.z - r.t0 + (np.arange(len(q)) + 0.5 + dl) / FX_RATE) * r.xs).astype(np.int64)
+        y = r.x[i[i < len(r.x)], 0] / g
+        n = min(71, len(y), len(q))
+        k = int((np.abs(y[7:n] - q[7:n]) > 0.75).sum())
+        if best is None or k < best[0]:
+            best = (k, y)
+    return slips(best[1], q)
 
 
 def ring(runs):
@@ -505,9 +520,7 @@ def ring(runs):
             if bad:
                 o[3] += 1
                 o[4].append((bad, r.name, f.z, f.c, first))
-                q = (r.rom.pcm(f.c)[:f.n].astype(np.int32) * (f.vol or 15)) >> 4
-                i = ((f.z - r.t0 + (np.arange(len(q)) + 0.5 + dl) / FX_RATE) * r.xs).astype(np.int64)
-                l, w = slips(r.x[i[i < len(r.x)], 0] / g, q)
+                l, w = stops(r, f, g)
                 if l and w < 0.5 * bad:
                     slip[f.place].append((l[-1][1], l[0][0], w, r.name, f.z, f.c, len(l)))
     print(f"  {'place':15s} {'effects':>7s} {'samples':>9s} {'wrong':>7s} {'in effects':>10s}   the worst")
