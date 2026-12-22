@@ -38,7 +38,7 @@ M5_BHD:    equ M5_R4+19         ; A = an entry: it and all after it stand behind
 M5_MID:    equ M5_R4+44         ; (nf4) HL = a scene's record: its own entries 14 and 15 under the HUD's top group into MID's run
 M5_CQ:     equ M5_R4+57         ; (nf4) a new cell's copy, in CMDB (msx/v9k/v9r5.asm m4_cu): to the V9990, or into the queue while it copies
 M5_QW:     equ M5_R4+144        ;   all that wait copied, the V9990 idle (the picture's end)
-M5_CUT:    equ 1203h            ; m4_cut, msx/v9k/v9r5.asm's own (checked there): CMDB's command to the V9990
+M5_CUT:    equ 1219h            ; m4_cut, msx/v9k/v9r5.asm's own (checked there): CMDB's command to the V9990
 M5_SO:     equ M5_R4B           ; the walk over the solids near the window (A of them, HL = the routine for each)
 M5_R6:     equ M4_R7            ; 1400h-15AFh (432 B): the crane's (nf6; msx/v9k/v9boss5r.asm c5_set)
 M5_R6E:    equ M4_R7E
