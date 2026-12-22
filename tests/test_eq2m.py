@@ -227,6 +227,10 @@ class Table(unittest.TestCase):
         self.assertRegex(told.getvalue(), r"rule 15 +slower: 70  faster: 130 ")
         self.assertRegex(told.getvalue(), r"the picture.s work ends in the picture +slower: 80  faster: - ")
         self.assertNotIn("slow motion", told.getvalue())
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            margin.md([d])
+        self.assertIn("| | 70 % | 80 % | 90 % | 100 % | 130 % |", told.getvalue())
+        self.assertIn("| round 2 | 40, 45; 3 | 40, 45; 1 | 40, 45; 0 | 40, 45; 0 | 40, 45; 0 |", told.getvalue())
 
     def test_the_ways_out_of_the_play_are_measured(self):
         rows = [(0, "1.1", 0, 1)] * 5 + [(0, "1.1", 0, 0)] * 50 + [(0, "1.1", 3, 0)] * 4 + [(0, "1.1", 3, 2)] * 40 + [(0, "2.2", 0, 1)] * 34 + [(0, "2.2", 0, 0)] * 9

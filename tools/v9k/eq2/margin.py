@@ -4,8 +4,9 @@
 
     margin.py --judge RUN...         each run's figures by round, into RUN/margin.json and on the screen: the rules of docs/HW_V9990.md that it left (tools/v9k/hv1/chip.py),
                                      the soak's own faults (tools/v9k/eq1/soak.py) and the room that was left. --tidy: the run's big logs are deleted after it
-    margin.py --watch OUT [S]        judges each run of a list as it ends (and tidies it), until OUT/ALL or nothing for S seconds (900)
+    margin.py --watch OUT... [S]     judges each run of these lists as it ends (and tidies it), until each has its ALL or nothing has come for S seconds (900)
     margin.py --table OUT...         the runs judged so far: for each round the pace at which it first leaves a rule that it keeps at 100 %, then figure by figure
+    margin.py --md OUT...            the same figures as Markdown tables, a round a row and a pace a column
     margin.py --same RUN RUN...      runs of one plan whose power-on memories differ: the logic's states, the pictures (what is shown: margin.see), the sound's writes, the
                                      frames' work, against the first run's; exit 1 at any difference
 The figures of the play (flow 0, no window), by round:
@@ -214,16 +215,17 @@ def tidy(d, keep=()):
             f.unlink()
 
 
-def watch(out, quiet=900):
-    out, last, over = Path(out), time.time(), 0
+def watch(outs, quiet=900):
+    outs, last, over = [Path(o) for o in outs], time.time(), 0
     while True:
-        new = [p.parent for p in sorted(out.glob("s*/bn.done")) if not (p.parent / "margin.json").exists()]
+        new = [p.parent for o in outs for p in sorted(o.glob("s*/bn.done")) if not (p.parent / "margin.json").exists()]
         for d in new:
             judge(d)
-            tidy(d)
+            if not list(d.glob("margin.keep")) and "fill" not in d.parent.name:         # (the power-on contents' runs are compared whole: --same)
+                tidy(d)
             last = time.time()
         if not new:
-            over += (out / "ALL").exists()
+            over += all((o / "ALL").exists() for o in outs)
             if over > 2:
                 return 0
             if time.time() - last > quiet:
@@ -289,6 +291,58 @@ def passages(by, speeds):
     for k in sorted(at, key=lambda x: (list(ROUNDS).index(x[0]) if x[0] in ROUNDS else 9, x)):
         if 100 in at[k] and sum(map(len, at[k].values())) > len(at[k]) - 1:
             print(f"  {ROUNDS.get(k[0], k[0]):16s} flow {k[1]:<3d} hold {k[2]}  " + "  ".join(f"{s}%: {sorted(at[k][s])[len(at[k][s]) // 2]} ({len(at[k][s])})" for s in speeds if at[k][s]))
+
+
+def load(outs):
+    """{pace: [each judged run's margin.json]}"""
+    by = collections.defaultdict(list)
+    for o in outs:
+        for p in sorted(Path(o).glob("**/margin.json")):
+            j = json.loads(p.read_text())
+            by[int(j["plan"].get("speed", 100))].append(j)
+    return by
+
+
+def md(outs):
+    """the figures of the play as Markdown tables, a round a row and a pace a column, for a report"""
+    by = load(outs)
+    speeds = sorted(by)
+    get = lambda n, s: [o["rounds"][n] for o in by[s] if n in o["rounds"]]  # noqa: E731
+
+    def mean(f, k, i=None):
+        f = [x for x in f if k in x]
+        return sum((x[k] if i is None else x[k][i]) * x["seconds"] for x in f) / max(1e-9, sum(x["seconds"] for x in f)) if f else None
+
+    def share(f, k, i, j):
+        f = [x for x in f if k in x]
+        return 100 * sum(x[k][i] for x in f) / max(1, sum(x[k][j] for x in f)) if f else None
+
+    def most(f, k, i, g=max):
+        f = [x[k][i] for x in f if k in x]
+        return g(f) if f else None
+    num = lambda v, d=1: "-" if v is None else f"{v:.{d}f}".rstrip("0").rstrip(".") if d else f"{v:.0f}"  # noqa: E731
+    tables = (
+        ("Seconds of play looked at", lambda f: num(sum(x["seconds"] for x in f), 0)),
+        ("Pictures a second; the longest that one stood, in frames of 1/60 s", lambda f: f"{num(mean(f, 'pps'))}; {most(f, 'longest', 0)}"),
+        ("The logic's ticks lost, % (the game in slow motion)", lambda f: num(mean(f, "slow"))),
+        ("The R800's time for a picture and its ticks, ms (33.4 is two frames)", lambda f: num(mean(f, "work"))),
+        ("The blank's work of a new picture: the line at which it ended, 99 of 100 and the latest (from 50 on in the picture); % that ended there",
+         lambda f: f"{num(most(f, 'end', 1), 0)}, {num(most(f, 'end', 2), 0)}; {num(share([x for x in f if 'end' in x], 'over', 0, 0) and 100 * sum(x['over'][0] for x in f if 'over' in x) / sum(x['end'][3] for x in f if 'end' in x), 2)}"),
+        ("Line 227's palette run: the latest end (from 36 on in the border); % that ended there", lambda f: f"{num(most(f, 'pal', 1))}; {num(share(f, 'pal', 2, 3), 2)}"),
+        ("The colour bands: % late by 1 to 3 lines (unseen); % later (seen); the latest",
+         lambda f: f"{num(100 * sum(sum(x['band'][1:4]) for x in f if 'band' in x) / max(1, sum(x['band'][0] for x in f if 'band' in x)))}; {num(share(f, 'band', 4, 0), 3)}; {most(f, 'band', 5)}"),
+        ("Their palette bytes: master clocks after the line's end, least to most (60 to 288 is the blank); % out of it; % in the picture itself (from 344 on)",
+         lambda f: f"{most(f, 'dot', 0, min)} to {most(f, 'dot', 1)}; {num(100 * sum(x['dot'][2] + x['dot'][3] for x in f if 'dot' in x) / max(1, sum(x['dot'][4] for x in f if 'dot' in x)), 2)}; {num(share(f, 'dot', 5, 4), 2)}"),
+        ("An effect's samples: the least lines between the writing and the playing (10 meant); % of the refills too late", lambda f: f"{num(most(f, 'fx', 0, min))}; {num(share(f, 'fx', 1, 2))}"),
+        ("The longest time between two ticks of the music, ms (16.7 meant); how many over 25", lambda f: f"{num(most(f, 'tick', 0))}; {sum(x['tick'][1] for x in f if 'tick' in x)}"))
+    for title, cell in tables:
+        print(f"**{title}**\n\n| | " + " | ".join(f"{s} %" for s in speeds) + " |\n|---|" + "---|" * len(speeds))
+        for n in ROUNDS.values():
+            row = [get(n, s) for s in speeds]
+            if any(row):
+                print(f"| {n} | " + " | ".join(cell(f) if f else "" for f in row) + " |")
+        print()
+    return 0
 
 
 def table(outs):
@@ -384,9 +438,11 @@ def main(a):
                     tidy(d)
         return 0
     if len(a) > 2 and a[1] == "--watch":
-        return watch(a[2], float(a[3]) if len(a) > 3 else 900)
+        return watch([x for x in a[2:] if not x.isdigit()], float(a[-1]) if a[-1].isdigit() else 900)
     if len(a) > 2 and a[1] == "--table":
         return table(a[2:])
+    if len(a) > 2 and a[1] == "--md":
+        return md(a[2:])
     if len(a) > 3 and a[1] == "--same":
         return same(a[2:])
     print(__doc__, file=sys.stderr)
