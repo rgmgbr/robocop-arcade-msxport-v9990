@@ -80,6 +80,7 @@ def main(argv):
             tot[w] += k
             most[w] = max(most[w], k)
     over = sum(1 for o in c.order.values() if o[2].max() > 16)
+    print(f"{c.dir.name}: {c.gate()}")
     print(f"{c.dir.name}: {len(c.order)} pictures, {over} with a line over 16; lines lost by people in {len(grp['people'])}, by props in {len(grp['props'])}, by fire in "
           f"{len(grp['fire'])}; the table at most {max(k for *_, k in c.lines)} entries")
     if c.err:
