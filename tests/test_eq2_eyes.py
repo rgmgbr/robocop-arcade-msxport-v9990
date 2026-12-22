@@ -127,7 +127,7 @@ class Eyes(unittest.TestCase):
     def test_each_fault_is_found(self):
         for fault, kind in (("patch", "flash"), ("patch", "slot"), ("gone", "hole"), ("scroll", "back"), ("figure", "back"), ("tile", "tile"), ("held", "held"), ("miss", "miss"), ("tear", "slip"),
                             ("late", "slip"), ("switch", "disp"), ("palette", "repaint"), ("palette", "band"), ("crowd", "cut"),
-                            ("last", "last"), ("last", "repaint")):
+                            ("last", "last"), ("last", "repaint"), ("palette", "passing")):
             kinds, _ = self.make(fault)
             self.assertIn(kind, kinds, fault)
 

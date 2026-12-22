@@ -26,6 +26,8 @@ What is met, each with its time, its place on the screen and its size (dots; lin
             the round ("other": they are another key's)
   tile      a cell of the scenery that changed while it was seen, and went back within 4 pictures
   band      a line whose palette is not the one it has in this round
+  passing   lines whose palette is, for one to three frames, not the one of the frame before nor of the one after, which agree: the dots, however few, that another
+            colour touched (a line's palette written late or early; a hit's or a muzzle's flash that is made in the palette comes too)
   colour    a colour that this round shows for a moment only
   repaint   dots that change their colour from one picture to the next as the palette of their line changed, the scroll taken out (120 or more; how far: the
             greatest step of a channel, of 31); in the passages of a round too ("passage")
@@ -47,7 +49,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 from film import FRAME, H, W, Film, png  # noqa: E402
 
-KINDS = "flash hole back slip disp last held cut miss cell slot tile band colour repaint dark map alien".split()
+KINDS = "flash hole back slip disp last held cut miss cell slot tile band passing colour repaint dark map alien".split()
 MIX = np.random.default_rng(7).integers(1, 1 << 62, 64, dtype=np.uint64) | np.uint64(1)
 PATCH = 40
 
@@ -251,11 +253,14 @@ class Eye:
         sw = None                           # a switching of the display that waits for the next picture
         r8 = None
         f1 = f2 = None                      # the two frames before
+        five = []                           # (the last five)
         for fr in film.frames():
             ch = film.chip
             if f1 is not None and f1.on and not fr.on and f2.on:
                 self.last(f2, f1)
             f2, f1 = f1, fr
+            five = five[-4:] + [fr]
+            self.passing(five)
             if sw is not None:
                 k = int((fr.rgb[sw[1]:] != 0).sum()) if not sw[2] else 0
                 k = max(k, sw[3])
@@ -328,6 +333,27 @@ class Eye:
         out = dict(held=dict(self.held), ev=self.ev, seconds=[[a, b, v] for (a, b), v in self.seconds.items()], hist={k: dict(v) for k, v in self.hist.items()})
         (self.run / "look.json").write_text(json.dumps(out, default=lambda v: v.item()))
         return self
+
+    def passing(self, q):
+        """Q the last frames: lines that had another palette in the one, two or three before the last, and the same one on both sides"""
+        for k in (1, 2, 3):
+            if len(q) < k + 2 or not all(f.on for f in q[-k - 2:]):
+                return
+            a, c, mid = q[-k - 2], q[-1], q[-k - 1:-1]
+            w = (a.pals == c.pals).all(1)
+            for f in mid:
+                w &= (f.pals != a.pals).any(1)
+            if not w.any():
+                continue
+            best = 0, None, None
+            for f in mid:
+                m = (np.take_along_axis(f.pals, f.idx.astype(np.int64), 1) != np.take_along_axis(a.pals, f.idx.astype(np.int64), 1)) & w[:, None]
+                if m.sum() > best[0]:
+                    best = int(m.sum()), f, m
+            if best[0]:
+                y, x = np.nonzero(best[2])
+                self.met("passing", best[1], best[0], (x.min(), y.min(), x.max() + 1, y.max() + 1), frames=k, lines=int(w.sum()),
+                         entries=sorted({int(e) for e in np.unique(best[1].idx[best[2]])})[:20])
 
     def last(self, a, b):
         """B the last frame shown before the display went off, A the one before it"""
@@ -658,6 +684,8 @@ def group(e):
         what = f"{e['layer']} {e['what'][:20]}"
     elif k == "held":
         what = f"{e['size']} frames"
+    elif k == "passing":
+        what = f"{e['frames']} frames, {e['entries'][:8]}"
     elif k == "colour":
         what = e["rgb"]
     elif k == "cell":
