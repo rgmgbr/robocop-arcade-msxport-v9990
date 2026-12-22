@@ -1689,6 +1689,13 @@ spawned just before her, under one trigger (obj_spawn, REA).
     until the pair has him. **Port:** the same since hw61c (msx/v9k/v9gate5.asm J5_AX, J5_PA, J5_KT, J5_CP): in openMSX 16 courses with
     4,815 ticks beside the pairs, his place the arcade's in all but two (h09, 1 px: the right clamp, the objects' last there, loses a
     turn when an object is made ahead of it, $473C; the port does not play that).
+  - (hw61, V: tools/v9k/hw61c/clhand.lua's walks a01, p14, d1c, d2c) **the closing tick.** $18184 asks for nothing while a change of his
+    state waits ($FFB236 bit 6): he who lands (a01 869-871), leaves the ground (p14 1729-1731) or is out of energy (d1c 869-870) in the very
+    tick in which the pair closes is in that state for a tick first; the second is then held 5 px up, at y 618, the third dies. A
+    pair that closes on a dying man has him all the same: his new life begins in the grip, his state 3 for one tick, and both break in
+    the next, 600 points each (d1c 885-887; d2c 877-879, dead 8 ticks before they closed). **Port:** the same since hw61c (msx/far17.asm
+    o13f1; the new life's grip a tick earlier, as after a death in it); before, he was theirs at once in all of these, held without
+    energy too, and a new life between a pair that had closed meanwhile had to win its three windows.
   - (F8b6, MAME's continue, V) at his next life the grip comes back for 35 ticks (state 3, the pair at his x -+ 16)
     while the continue's gun draw runs (NF1, run n5d4: 69 frames within one tick of the game, while the window opens; his
     gun is not drawn and $4A not sent); the pair dies when the objects run again. **Port (F8b7): a documented

@@ -107,9 +107,11 @@ class Round5:
         self.was = (b"\x5F\xAF\x32" + w("CL_P") + b"\x3A" + w("r_state") + b"\xFE\x02\xC8\xFE\x05\xD0\x7B\x6F\x17\x9F\x67\xED\x5B" + w("r_lastx")
                     + b"\x19\x22" + w("rx") + b"\xC9")
         a, n = L["FAR17_BANK"] * BANK + self.L17["x_o13"] - 0xA000, self.L17["x_end17"] - self.L17["x_o13"]
-        for then in (b"\x30", b"\xD0"):                                        # cp 5: jr nc (the push), ret nc (the grip)
-            k = self.rom.index(b"\x3A" + w("r_state") + b"\xFE\x05" + then, a, a + n)
-            self.rom[k + 4] = 2
+        st, grip, f236 = b"\x3A" + w("r_state") + b"\xFE", b"\x3E\x01\x32" + w("CL_G"), b"\x21" + w("r_f236")
+        for own, sixty in ((st + b"\x05\x30", st + b"\x02\x30"),                # (the push; the grip, which asked for no change that waits, nor while he dies)
+                           (f236 + b"\xCB\x76\xC0" + st + b"\x05" + grip + b"\xD0", f236 + st + b"\x02\xD0" + grip + b"\0" * 3)):
+            k = self.rom.index(own, a, a + n)
+            self.rom[k:k + len(own)] = sixty
 
     def floor(self, c):
         """the flat floor of the pair's place, y 624 ($18B1E): falling and at it or past it, he stands on it"""
@@ -149,10 +151,10 @@ class Round5:
                 b = self.block(k) + self.L17[n] - en
                 m.b[b:b + size] = v.to_bytes(size, "little")
 
-    def tick(self, joy):
+    def tick(self, joy, new=0):
         """a tick: his task, J5_PK, the two clamps"""
         L, z, m, en = self.L, self.z, self.m, self.L17["en_type"]
-        self.put("joy", joy, 1), self.put("joy_new", 0, 1)
+        self.put("joy", joy, 1), self.put("joy_new", new, 1)
         z.call(L["robocop"])
         z.call(self.pk)
         for k in (3, 4):
@@ -280,6 +282,54 @@ class Clamps(unittest.TestCase):
                 if st == 3:
                     break
         self.assertTrue(all(seen[st, True] > 200 for st in (0, 1, 2, 4)) and seen[3, False] > 100, seen)     # (enough pushed ticks of each)
+
+    def test_a_change_that_waits_goes_first(self):
+        """$18184 asks for nothing while a change of his state waits ($FFB236 bit 6). Where the pair closes in the very tick in which he lands, he stands for a
+        tick before they have him; where he leaves the ground in it, they have him 5 px up (MAME: two walks by dice, ticks 869-872 and 1727-1732)"""
+        def shut(k):                                                            # (this clamp had closed before)
+            r.m.b[r.block(k) + r.L17["en_ph"] - r.L17["en_type"]] = 0x0F
+
+        def lands(c):
+            if r.get("ry") >= 624:
+                r.put("rx", r.get("r_lastx"))                                   # ($18B48: a side probe in the street puts his x back)
+            r.floor(c)
+        he = lambda: (r.get("rx"), r.get("ry"), r.get("r_state", 1), r.get("CL_G", 1))                                 # noqa: E731
+        r = Round5(PRE)
+        r.start(x=532, st=1, push=-1, f236=0, clamps=(507.21875, 547.359375))
+        shut(4)
+        for n, v, size in (("rx_f", 0x80, 1), ("ry", 621, 2), ("r_f237", 0x82, 1), ("r_v254", 0x0A8C, 2), ("r_push", 0x180, 2), ("r_steer", 0x180, 2), ("r_aim", 1, 1)):
+            r.put(n, v, size)
+        r.z.traps[r.L["pg_air_w"]] = lands
+        got = []
+        for joy in (9, 9, 1, 0):
+            r.tick(joy)
+            got.append(he())
+        self.assertEqual(got, [(532, 624, 1, 0), (531, 624, 0, 1), (531, 624, 3, 1), (531, 624, 3, 1)])
+        r = Round5(PRE)
+        r.start(x=520, st=0, push=1, clamps=(506.0625, 547.9375))
+        r.put("rx_f", 0x18, 1), r.put("r_aim", 6, 1)
+        got = []
+        for joy, new in ((6, 0), (4, 0), (36, 32), (36, 0), (36, 0), (0, 0)):
+            r.tick(joy, new)
+            got.append(he())
+        self.assertEqual(got, [(521, 624, 0, 0), (522, 624, 0, 0), (520, 624, 0, 0), (521, 618, 1, 1), (523, 618, 3, 1), (523, 618, 3, 1)])
+
+    def test_he_dies_while_they_close(self):
+        """his death asked in the closing tick stays asked, and the pair that closes on a dying man has him all the same: his new life begins in their grip, and
+        they let him go at once (MAME: his energy 0 in the closing tick, and 8 ticks before it)"""
+        for left in (1, 9):                                                     # (his energy goes so many ticks before they are closed)
+            r = Round5(PRE)
+            r.z.traps[r.L["st_dying"]] = lambda c: None
+            r.start(x=532, st=0, clamps=(507.796875 - 0.578125 * (left + 1), 547.359375 + 0.578125 * (left - 1)))
+            r.tick(0)
+            r.put("r_energy", 0, 1)
+            got = [r.tick(0)[1] for _ in range(left + 7)]
+            self.assertEqual((left, got), (left, [0] + [6] * (left + 6)))
+            self.assertEqual((r.get("CL_G", 1), r.get("CL_P", 1), r.get("ST3_E", 1)), (1, 0, 0))
+            r.put("r_state", 0, 1), r.put("r_f236", 0, 1), r.put("r_f237", 0, 1), r.put("r_energy", 40, 1)              # (msx/cold_far.asm sd_life)
+            r.z.traps[r.L["robocop"]] = lambda c: None                          # (his task was over with it: the clamps' ticks alone)
+            self.assertEqual(r.tick(0)[1], 3)
+            self.assertEqual((r.get("CL_G", 1), r.get("ST3_E", 1), r.get("r_next", 1), r.get("r_f236", 1) & 0x40), (2, 1, 0, 0x40))
 
     def test_none_waits_for_a_new_life(self):
         """dying ($17E80) he is not moved, and no push is left over for the first tick of the new life"""
