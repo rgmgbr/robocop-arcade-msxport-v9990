@@ -88,7 +88,8 @@ class Eyes(unittest.TestCase):
                     t = n * F.FRAME
                     st = F.STATE.pack(1, 1, 0, 0, n // 2, x, 50, 200, 100, 0, 9, 3, 1, 0, 0, 0, 0)
                     r = bytearray(516)
-                    r[6] = shown
+                    r[6], r[515] = shown, 1
+                    r += np.array([2 * i + k // 3 % 2 for i in range(6)] + [0xFFFF] * 250, "<u2").tobytes()          # (what the program holds each pattern for)
                     if fault == "miss" and k >= at:
                         r[11] = 3
                     ev = b""
@@ -115,7 +116,7 @@ class Eyes(unittest.TestCase):
         self.assertEqual(dict(e.hist["1"]), {2: 39})
 
     def test_each_fault_is_found(self):
-        for fault, kind in (("patch", "flash"), ("gone", "hole"), ("scroll", "back"), ("figure", "back"), ("tile", "tile"), ("held", "held"), ("miss", "miss"), ("tear", "slip"),
+        for fault, kind in (("patch", "flash"), ("patch", "slot"), ("gone", "hole"), ("scroll", "back"), ("figure", "back"), ("tile", "tile"), ("held", "held"), ("miss", "miss"), ("tear", "slip"),
                             ("late", "slip"), ("palette", "repaint"), ("palette", "band"), ("crowd", "cut")):
             kinds, _ = self.make(fault)
             self.assertIn(kind, kinds, fault)
