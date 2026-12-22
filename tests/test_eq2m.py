@@ -207,6 +207,25 @@ bn_done
         self.assertEqual((fx[1], fx[4], fx[5], ev), (0, 0, 0, []))
         self.assertAlmostEqual(fx[0], 10, 0)
 
+    def test_the_ring_fillers_runs_are_counted_by_the_frame(self):
+        """125 samples written are 0.95 frames of an effect; the filler ran six times"""
+        d = self.run_tcl(self.RING + """for {set r 1} {$r < 6} {incr r} { refill $t0 [expr {$r * 25}] 25 }; for {set r 0} {$r < 6} {incr r} { mg_inc "E 1.1" }""")
+        (d / "margin.fr").write_text("".join(f"{x * 0.0167:.4f} 1.1 0 0  0.5 1 30.0  15.3 15.4 6  0 0 0  {x} {x // 2}  0.0  -\n" for x in range(300)))
+        self.assertEqual(margin.figures(d)[0]["round 1"]["ring"], [6.3, 1])
+
+    def test_a_long_profile_is_told_by_shares(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        (d / "soak.txt").write_text("0.1 P round 1 prefix X\n")
+        (d / "prof.055.000").write_text("".join(f"55.{i:05d} 9.0 {'8001' if i % 4 else '4001'} CFC0 1 63 0 0\n" for i in range(12000)))
+        import types
+        soak._names["X"] = types.SimpleNamespace(name=lambda pc, bank, r: "sound ps_refill+1" if pc == 0x8001 else "v9_pic+3")
+        self.addCleanup(soak._names.pop, "X")
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            margin.prof(d)
+        self.assertIn("the effects' ring (its line interrupt, its filler) 75.0 % = 12.52 ms a frame", told.getvalue())
+        self.assertIn("sound ps_refill 75.0; v9_pic 25.0", told.getvalue())
+
     def test_what_the_picture_shows_is_what_it_is_told_by(self):
         """a byte of the V9990's memory changed: told where a dot of the picture comes from it, not elsewhere"""
         d = self.run_tcl("""

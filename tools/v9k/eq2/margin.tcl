@@ -27,6 +27,7 @@
 #   F M.R : n l e  late early wrong all  h...   the refills of an effect's ring on the SCC: how many; the least lines between a sample's writing and its playing, and
 #                                        between an old sample's end and the writing over it (under 0: a wrong sample is heard); the refills with samples too late, with samples
 #                                        too early, the wrong samples, all of them; the counts of the first by 1 line
+#   E M.R : n                            how often the ring's filler ran (msx/sound.asm ps_refill)
 # OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill with wrong samples: how many too late and by how many lines, too early, how far the
 #   V9958's frames stood from the V9990's then (lines), the V9990's line; FX? a write to the ring that is not its next sample's; LATE a frame whose work ended in the picture
 # OUT/margin.see (::mg_see N > 0: every Nth frame): "T M.R FLOW CRCs": what the picture shows, layer A's cells, layer B's, the sprites', the palette, the registers: only
@@ -361,6 +362,7 @@ proc mg_dump {} {
             N { puts $f "$a : $::mg_n($a) [format %.1f $::mg_lo($a)]  [mg_hs $a]" }
             S - V - I { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             M { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
+            E { puts $f "$a : $::mg_n($a)" }
             F { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) [mg_g lo "$a e" 99]]  [mg_g n "$a <"] [mg_g n "$a >"] [mg_g n "$a x"] [mg_g n "$a n"]  [mg_hs $a]" }
         }
     }
@@ -409,6 +411,7 @@ proc mg_on {o} {
     debug set_bp $::bl31(v9_pic) {[machine_info time] > 9} mg_i0
     debug set_bp $::bl31(vp1) {[machine_info time] > 9} mg_i1
     debug set_bp $::sk_sn(x_snd_tick) "\[peek $::rg_label(sh_8)\] == $::rg_label(SND_BANK)" mg_mus
+    if {[info exists ::sk_sn(ps_refill)]} { debug set_bp $::sk_sn(ps_refill) "\[peek $::rg_label(sh_8)\] == $::rg_label(SND_BANK)" { mg_inc "E [ch_wh]" } }
     debug set_watchpoint write_mem {0x9884 0x9885} "\[peek $::rg_label(st_map)\] || 1" mg_fq
     debug set_watchpoint write_mem {0x9840 0x985F} {} mg_sw
     if {$::sk_opl} {
