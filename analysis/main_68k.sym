@@ -61,7 +61,7 @@ c7e0 task_09 a stage's special by map (task09_specials $C806: map 4 $C828 the ar
 196c read_inputs_demo the attract's demo (read_inputs, mode bit 1 clear): when the count $FFB4BA runs out, the next long of the stream at $FFB4B4 (an input word, its ticks) into $FFB4B8; the word to $FF8DD0 (held inputs, new presses) (2026-11-11)
 17b7c player_state_table 7 longs: RoboCop's state handlers by $FFB240
 17b98 player_state_apply when $FFB236 bit 6 is set: state $FFB240 = $FFB241, sub-step $FFB237 = 0
-18184 player_hit_check when $FFB236 bits 7-6 are clear and a hit flag of $FFB3C6/$FFB3C7 is set, runs a reaction (player_hit_table) that sets the next state
+18184 player_hit_check when $FFB236 bits 7-6 are clear and a hit flag of $FFB3C6/$FFB3C7 is set, runs a reaction (player_hit_table) that sets the next state: the first of bit 0, 1, 6, 3-4, $FFB3C7
 181de player_hit_table 5 longs: the hit reactions
 185ee player_shot_table 4 longs: the shot routine by weapon ($FFB247)
 185fe player_shot_0 fires weapon 0's shot (also weapons 2 and 3)
@@ -78,7 +78,8 @@ c7e0 task_09 a stage's special by map (task09_specials $C806: map 4 $C828 the ar
 18290 player_move position += speed table $18350 by direction x $FFB246; keeps the last position in $FFB24E/$FFB250
 182ba player_move_by D0 = direction, D1 = speed: x, y += $18350[direction] x speed x 256 (16.16; $FFB3C8/$FFB3C9 replace them when set)
 17f06 player_knock_setup state 4's set up: $FFB254 = 2 or 6 by the sign of $FFB3C7, $FFB256 = its size, $FFB255 = 9, $FFB25A = x, $FFB258 = 0, $FFB3C7 = 0
-183de player_knock_move state 4's move: player_move_by 9 the push's way, then $FFB258 += 10 back (1/256 px); player_clamp ends it ($FFB237 bit 0)
+1832c player_pushed states 2 and 3's move: a step of 0 through player_move_by's end ($182D0), so $FFB3C8/$FFB3C9 alone move him; player_clamp
+183de player_knock_move state 4's move: player_move_by 9 the push's way ($FFB3C8 replaces the 2.25 px), then $FFB258 += 10 back (1/256 px); player_clamp ends it ($FFB237 bit 0)
 18bb2 player_knock_wall state 4's probes ahead (FUN_18BE4): a solid puts him back at $FFB24E and ends it
 18450 player_clamp keeps the position within the camera's locked edges ($FF8FA9)
 184d6 player_attack attack pressed: a punch when $FFB3C6 & $84, else a shot when the weapon allows ($185E2 by weapon)
@@ -88,7 +89,7 @@ c7e0 task_09 a stage's special by map (task09_specials $C806: map 4 $C828 the ar
 19086 robo_script_step the sequence's frame (player_put_frame) and its count: $FFB24D + 1 & 3, at 0 $FFB24C + 1 (4 ticks a step)
 18772 player_camera keeps RoboCop 120-136 px from the view's left edge ($FFB25E within $78..$88) unless locked, and his feet $188B2[map] px (32 in map 2) above its bottom edge on the ground ($C0 in the air, upward); at most 6 px a tick vertically
 18c66 player_jump_start the jump's start: $FFB258 = D2 (the lift), $FFB256 = D1 (the push, negated facing left)
-18db6 player_jump_move x += $FFB25A (steering, +-$180) + $FFB256; vy = $FFB254 - $FFB258, $FFB254 += 100; fall capped at 4 px
+18db6 player_jump_move x += $FFB25A (steering, +-$180) + $FFB256 (or, for the tick, $FFB3C8's push in its place: $18DDE); vy = $FFB254 - $FFB258, $FFB254 += 100; fall capped at 4 px
 18e8c player_frames the frames by state (jump table $18EC4)
 18ee0 player_frames_st0 the frames on the ground
 190c8 player_frames_st1 the frames in the air: legs $14, then player_torso

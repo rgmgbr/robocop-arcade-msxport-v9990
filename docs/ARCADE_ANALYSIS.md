@@ -1677,6 +1677,16 @@ spawned just before her, under one trigger (obj_spawn, REA).
     bit 5; no partner then: bit 1 cleared; a dead clamp with bit 1 set clears it and asks his state 0. Boxes
     ($D334 = $CCD0 for $13, words, the count less one first): frame 1 (12, -8, 8, 8), (-28, -16, 8, 16), (-44, -32,
     8, 16), (-52, -48, 8, 16); frame 2 (0, -40, 4, 40).
+  - (hw61, REA; V on MAME's records of 46 walks and three labs: tools/v9k/hw61c/clpush.py) **which step the push takes.** His task runs first,
+    then the objects' pass ($473C), which clears $FFB3C8 and in which each closing clamp writes the overlap of his x (after his move)
+    and its own (before its move); the second of the two is the one that stays. His next tick uses it inside his move, before
+    `player_clamp`, the probes and his shot, by his state: 0, the walk's step ($182D4: 4,123 ticks of 4,123); 1, the jump's own
+    1.5 px ($FFB256) alone, the steering ($FFB25A) stays ($18DDE: 268 of 284; the others are the landing, which puts his x back, and
+    the jump's set-up, which clears the fraction); 2 and 3, where he has no step, it alone (`player_pushed` $1832C: 18 of 18, 54 of
+    54); 4, the knock's 2.25 px, its slowing stays ($183DE: 19 of 19); 6 has no move. So he who jumps against a clamp goes back with
+    it by half a pixel a tick, in steps of 0 to 2 px. The view has no part in it. The grip asks for no state ($497A); $18184 puts
+    his state 3 before the knock's 4, and takes it from 0, 1, 2 and 4: a man knocked against a closing clamp stays in his knock
+    until the pair has him.
   - (F8b6, MAME's continue, V) at his next life the grip comes back for 35 ticks (state 3, the pair at his x -+ 16)
     while the continue's gun draw runs (NF1, run n5d4: 69 frames within one tick of the game, while the window opens; his
     gun is not drawn and $4A not sent); the pair dies when the objects run again. **Port (F8b7): a documented

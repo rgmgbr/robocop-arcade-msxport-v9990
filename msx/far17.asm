@@ -2018,7 +2018,11 @@ o13d:
         bit 1,a                 ; 16 - (rx - x); $1DB5A facing 1: -16 <= rx - x < 0 gives -(rx - x + 16)) replaces his
         jr z,o13e               ; x step (player_move_by $182BA) in his next tick (F8b6, MAME: the push computed from his
         ld a,(r_state)          ; moved x and the clamp's x before its move, stored in CL_P; x_sb_tick applies it)
+        if V9K
+        cp 5                    ; (hw61: $1DAFE asks for no state of his; 5 and 6 have no move, and a push from them would wait for the
+        else                    ; new life's first tick. His moves take it: msx/v9k/v9gate5.asm j5i_ax)
         cp 2
+        endif
         jr nc,o13e
         call o13_dy
         ld de,65
@@ -2143,7 +2147,11 @@ o13f1:
         or a
         ret nz
         ld a,(r_state)
+        if V9K
+        cp 5                    ; (hw61: from a knock and from his state 2 too: $497A asks for nothing, and $18184 puts state 3 before 4)
+        else
         cp 2
+        endif
         ret nc
         ld a,1
         ld (CL_G),a
