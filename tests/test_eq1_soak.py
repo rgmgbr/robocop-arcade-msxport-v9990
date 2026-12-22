@@ -1,5 +1,7 @@
 """The player that never tires (eq1f): tools/v9k/eq1/soak.py passes a right run's logs and finds each kind of fault put into them; the seeds' plans and
 hands (tools/v9k/eq1/soak.tcl) are the same each time they are asked for."""
+import contextlib
+import io
 import json
 import re
 import shutil
@@ -98,6 +100,23 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(self.faults(rest=(40, 42))[1], [])
         self.assertEqual(self.faults(rest=(92, 99))[1], [])
 
+    def test_the_first_time_of_a_fault_is_told(self):
+        out = self.dir / "out"
+        for seed, k in ((1, {"rest": (40, 46)}), (2, {"rest": (50, 56)}), (3, {"rest": (40, 46), "rnd": ("2", "2")}), (4, {})):
+            d = out / f"s{seed:05d}"
+            d.mkdir(parents=True)
+            for name, text in zip(("soak.txt", "fm.txt", "chip.frames"), logs(**k)):
+                (d / name).write_text(text)
+            (d / "bn.done").write_text("1\n")
+        (out / "ALL").write_text("")
+        self.addCleanup(setattr, soak, "NAP", soak.NAP)
+        soak.NAP = 0.01
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            self.assertEqual(soak.watch(out, 30), 1)
+        self.assertEqual([("NEW" in x, "FAULT" in x) for x in (out / "soak.log").read_text().splitlines()], [(True, True), (False, True), (True, True), (False, False)])
+        self.assertIn("in   2 runs, first s00001: silent: round 1", told.getvalue())
+        self.assertIn("in   1 run , first s00003: silent: round 2", told.getvalue())
+
 
 @unittest.skipUnless(shutil.which("tclsh"), "tclsh is not here")
 class Seeds(unittest.TestCase):
@@ -107,7 +126,7 @@ class Seeds(unittest.TestCase):
         parts = [m[0] for m in re.finditer(r"(?m)^proc sk_f .*$|^set ::SK_DIRS .*$|^proc (?:sk_sow|sk_r|sk_pick|sk_plan|sk_next|sk_noise_new|sk_noise) (?:.*\n)*?\}$", text)]
         self.assertEqual(len(parts), 9)
         prog = "\n".join(parts) + """
-foreach {n v} {sk_first 0 sk_force {} sk_o /x sk_p P sk_f5 F sk_inv I sk_mk ? sk_from 1 sk_to 200 sk_seeds {} bn_queue {}} { set ::$n $v }
+foreach {n v} {sk_first 0 sk_force {} sk_o /x sk_p P sk_f5 F sk_inv I sk_mk ? sk_from 1 sk_to 200 sk_seeds {} sk_more 0 sk_did {} bn_queue {}} { set ::$n $v }
 set ::sk_now [sk_next]
 while {$::sk_now ne ""} {
     set n $::sk_now; sk_plan
@@ -127,6 +146,46 @@ while {$::sk_now ne ""} {
         self.assertEqual(len({x.split(" ", 1)[1] for x in lines}), 200)     # (no two seeds are the same run)
         for w in ("machine GTM", "machine GT ", "machine STM", "machine ST ", "round 1", "round 2", "round 3", "round 4", "round 5", "style idle", "drift run", "drift fix", "build plain", "build f5", "build inv"):
             self.assertTrue(any(w in x for x in lines), w)
+
+    def test_a_list_begins_with_the_runs_that_found_something(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        for b in ("plain", "cf5", "cinv"):
+            (d / b).mkdir()
+            for e in (".rom", ".labels", ".snd.labels"):
+                (d / b / f"g{e}").write_text("")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(soak.lists(d, d / "out", "20", "24"), 0)
+        head = (d / "out" / "list.tcl").read_text().split("source {")[0]
+        nxt = re.search(r"(?m)^proc sk_next (?:.*\n)*?\}$", TCL.read_text())[0]
+        prog = head + "set ::sk_did {}\n" + nxt + "\nwhile {[set s [sk_next]] ne {}} { puts $s }\n"
+        a = subprocess.run(["tclsh"], input=prog, capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.returncode, a.stderr), (0, ""))
+        got = [x.split() for x in a.stdout.splitlines()]
+        known = [x.split("|")[0].split() for x in soak.KNOWN.read_text().splitlines() if x[:1].isdigit()]
+        self.assertGreater(len(known), 5)
+        self.assertEqual(got, known + [[str(n)] for n in range(20, 25) if str(n) not in [k[0] for k in known]])
+        keys = ["machine", "build", "style", "round", "end", "drift", "lines", "period", "f5", "pause", "weapon"]
+        for k in known:
+            self.assertEqual(k[1::2], keys)
+
+    def test_each_fault_put_in_on_purpose_is_put_in(self):
+        """soak.tcl's sk_spoil_go, every kind that its head names, with the emulator's commands counted"""
+        text = TCL.read_text()
+        kinds = re.search(r"\(sk_spoil_go: ([a-z ]+)\)", text)[1].split()
+        self.assertEqual(len(kinds), 6)
+        prog = """
+foreach p {poke reg} { proc $p {args} { incr ::done } }
+foreach p {sk_put after bn_shot} { proc $p {args} {} }
+proc debug {how args} { if {$how eq "read"} { return 5 }; incr ::done }
+proc sk_b {n} { return 1 }
+array set ::sk_sn {op_lvl 1}; array set ::rg_label {mus_q 2}; set ::SK_S0 0xCE6D; set ::bn_o x
+""" + re.search(r"(?m)^proc sk_spoil_go (?:.*\n)*?\}$", text)[0] + f"""
+foreach k {{{' '.join(kinds)}}} {{ set ::done 0; sk_spoil_go $k; puts "$k [expr {{$::done > 0}}]" }}
+"""
+        a = subprocess.run(["tclsh"], input=prog, capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.returncode, a.stderr), (0, ""))
+        self.assertEqual(a.stdout.splitlines(), [f"{k} 1" for k in kinds])
 
 
 if __name__ == "__main__":

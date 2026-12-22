@@ -2,8 +2,9 @@
 """The verdicts of the player that never tires (eq1f, 2026-12-21): reads what tools/v9k/eq1/soak.tcl's runs wrote, one folder a seed.
 
     soak.py --judge RUN...             each run's faults, whole; exit 1 if any has one
-    soak.py --list BUILDS OUT FROM TO  writes OUT/list.tcl, which plays the seeds FROM to TO when an openMSX sources it. BUILDS holds the three D4 builds of a
-                                       test ROM, each with its labels: plain/, cf5/ (CHEAT=1), cinv/ (CHEAT=1 INVULN=1)
+    soak.py --list BUILDS OUT FROM TO  writes OUT/list.tcl, which plays the runs of known.txt (they found something once) and then the seeds FROM to TO when an
+                                       openMSX sources it. BUILDS holds the three D4 builds of a test ROM, each with its labels: plain/, cf5/ (CHEAT=1),
+                                       cinv/ (CHEAT=1 INVULN=1)
     soak.py --watch OUT [--quiet S] [--until HH:MM] [--beat WHO LANE]
                                        judges every run of OUT as it ends, a line each on the screen and in OUT/soak.log, until the list is over (OUT/ALL)
                                        or nothing has ended for S seconds (default 900: exit 4, the openMSX has stopped). A clean run keeps its soak.txt
@@ -11,7 +12,9 @@
                                        --until ends the list after the run that goes at that time (OUT/STOP), as a disk with under 10 GB free does;
                                        --beat keeps the emulators' lock (tools/emulock.py) for its holder
                                        Exit 0: every run right; 1: some with a fault; 4: stalled
-    soak.py --sum OUT                  the list so far: runs, hours of play, each round's deepest stack, the longest silence, the faults by kind
+    soak.py --again RUN OUT [PREFIX]   writes OUT/list.tcl, which plays one run of a list again with pictures about its first fault (PREFIX: on another build)
+    soak.py --sum OUT                  the list so far: runs, hours of play, each round's deepest stack, the longest silence, the faults by kind, and every
+                                       place where one was met with the number of its runs and the first (OUT/places.json; soak.log says NEW at the first)
     soak.py --learn RUN...             the tunes' own levels from runs that are known to be right, into tools/v9k/eq1/levels.json
 
 A night on one lane (WHO holds it; the soak, the maps' data in build/v9k and the ROMs from one clone):
@@ -50,6 +53,7 @@ sys.path[:0] = [str(HERE), str(T / "hv1"), str(T / "bn2"), str(T.parent), str(T)
 import chip  # noqa: E402
 
 LEVELS = HERE / "levels.json"
+KNOWN = HERE / "known.txt"
 NAMES = {"0": "the front", "1": "round 1", "2": "round 2", "3": "the range", "4": "round 4", "5": "round 5"}
 MACH = {"GTM": "GT with OPL4", "GT": "GT", "STM": "ST with OPL4", "ST": "ST"}
 MIX = {0xF8: 0x1B, 0xF9: 0x00}
@@ -58,6 +62,7 @@ FADE, STOP, CLEAR = 0xFE, 0xFF, 11
 # 3.8 s; after STAGE CLEAR's tune the play stands; a tune that plays has no rest of its own over 1.5 s
 LIMITS = {FADE: 3.0, STOP: 5.0, CLEAR: 99.0, 0: 3.0}
 STACK = 32
+NAP = 5             # seconds between two looks at the list
 
 
 def equates(p):
@@ -126,7 +131,7 @@ class Run:
         return self._fm
 
     def silences(self):
-        """[(from, to)] over a second with no note of the music on: the FM's keys (an OPL4), or every voice's volume (without one)"""
+        """[(from, to)] over a second with no note of the music on: the FM's keys (an OPL4), or every voice's volume and the driver's mus_on (without one)"""
         out = []
         if self.opl:
             on, last = set(), 0.0
@@ -343,6 +348,7 @@ def rules(r, faults, fig):
         if n == 0 or not bad[n]:
             continue
         w = sorted(bad[n], reverse=True)
+        fig.setdefault("places", set()).update(f"rule {n}: {t}" for _, t in w)
         faults.append((f"rule {n}", when.get(n), f"{sum(x for x, _ in w)} times: " + "; ".join(t for _, t in w[:3])))
 
 
@@ -526,6 +532,8 @@ def judge(d):
     fig["games"] = len(r.ev["G"])
     fig["seconds"] = r.end
     fig["drift"] = int(r.ev["D"][-1][1][0]) if r.ev["D"] else 0
+    at = lambda t: next((v[1] for x, v in reversed(r.ev["R"]) if x <= t), "0")  # noqa: E731
+    fig["places"] = sorted(fig.get("places", set()) | {f"{k}: {NAMES.get(at(t), at(t)) if t is not None else 'the run'}" for k, t, _ in faults if not k.startswith("rule ")})
     return r, faults, fig
 
 
@@ -560,6 +568,19 @@ def again(r, faults):
     shots = "" if t is None else "; set ::sk_shots {" + " ".join(f"{x:.2f}" for x in (max(0.1, t - 0.5), t, t + 0.5, t + 2)) + "}"
     d = Path(p.get("prefix", "?"))
     return f"set ::sk_seeds {{{{{p.get('seed', '?')} {plan}}}}}{shots}    (the ROM {d.name}, {d.parent})"
+
+
+def replay(run, out, prefix=None):
+    """OUT/list.tcl: one run of a list played again, on its own ROM or another's build, with pictures about its first fault"""
+    r, out = Run(run), Path(out).resolve()
+    v = Path(run) / "verdict.json"
+    line_ = again(r, json.loads(v.read_text())["faults"] if v.exists() else []).split("    (")[0]
+    out.mkdir(parents=True, exist_ok=True)
+    pre = prefix or r.plan["prefix"]
+    (out / "list.tcl").write_text("".join(f"set ::{n} {{{pre}}}\n" for n in ("sk_p", "sk_f5", "sk_inv")) + f"set ::sk_o {{{out}}}\n"
+                                  "foreach n {sk_force sk_shots sk_spoil sk_then} { set ::$n {} }; set ::sk_more 0\n" + line_ + f"\nsource {{{HERE / 'soak.tcl'}}}\n")
+    print(f"source {out / 'list.tcl'}")
+    return 0
 
 
 def png(r, faults):
@@ -601,6 +622,14 @@ def tidy(r, faults, keep=()):
 def one(d, out):
     r, faults, fig = judge(d)
     s = line(r, faults, fig)
+    met = out / "places.json"
+    seen = json.loads(met.read_text()) if met.exists() else {}
+    new = [p for p in fig["places"] if p not in seen]
+    for p in fig["places"]:
+        seen[p] = [seen.get(p, [r.d.name])[0], seen.get(p, [0, 0])[1] + 1]
+    met.write_text(json.dumps(seen, indent=0))
+    if new:
+        s += f" | NEW in {len(new)} place{'s' if len(new) > 1 else ''}"
     with open(out / "soak.log", "a") as f:
         f.write(s + "\n")
     (d / "verdict.json").write_text(json.dumps({"line": s, "faults": faults, "fig": fig, "plan": r.plan}))
@@ -631,12 +660,16 @@ def lists(builds, out, first, last):
                 raise SystemExit(f"{p}{e} is not there")
         pre.append(p)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "list.tcl").write_text(f"""# {pre[0].name}: the seeds {first} to {last} (tools/v9k/eq1/soak.py --list)
+    known = [ln.split("|")[0].strip() for ln in KNOWN.read_text().splitlines() if ln.strip() and ln[0] != "#"]
+    (out / "list.tcl").write_text(f"""# {pre[0].name}: the {len(known)} runs of tools/v9k/eq1/known.txt, then the seeds {first} to {last} (tools/v9k/eq1/soak.py --list)
 set ::sk_p {{{pre[0]}}}
 set ::sk_f5 {{{pre[1]}}}
 set ::sk_inv {{{pre[2]}}}
 set ::sk_o {{{out}}}
-set ::sk_from {int(first)}; set ::sk_to {int(last)}; set ::sk_seeds {{}}; set ::sk_force {{}}; set ::sk_shots {{}}; set ::sk_spoil {{}}
+set ::sk_from {int(first)}; set ::sk_to {int(last)}; set ::sk_more 1; set ::sk_force {{}}; set ::sk_shots {{}}; set ::sk_spoil {{}}; set ::sk_then {{}}
+set ::sk_seeds {{
+{chr(10).join("    {" + k + "}" for k in known)}
+}}
 source {{{HERE / 'soak.tcl'}}}
 """)
     print(f"source {out / 'list.tcl'}")
@@ -674,7 +707,7 @@ def watch(out, quiet, until=None, beat=None):
                 print(f"nothing has ended for {quiet:.0f} s: the openMSX stands still or is gone")
                 total(out)
                 return 4
-            time.sleep(5)
+            time.sleep(NAP)
 
 
 def total(out):
@@ -695,6 +728,10 @@ def total(out):
     print("the stack's room left at the deepest: " + ", ".join(f"{NAMES.get(k, k)} {n}" for k, n in sorted(deep.items())))
     print(f"the longest silence of the music in the play: {max(v['fig'].get('silence', 0) for v in vs):.1f} s")
     print(f"{len(bad)} runs with a fault" + (": " + ", ".join(f"{k} in {n}" for k, n in kinds.most_common()) if bad else ""))
+    met = Path(out) / "places.json"
+    if met.exists():
+        for p, (seed, n) in sorted(json.loads(met.read_text()).items(), key=lambda x: (-x[1][1], x[0])):
+            print(f"  in {n:3d} run{'s' if n > 1 else ' '}, first {seed}: {p}")
     return 1 if bad else 0
 
 
@@ -714,6 +751,8 @@ def main(a):
         def opt(k, n=1):
             return a[a.index(k) + 1:a.index(k) + 1 + n] if k in a else None
         return watch(a[2], float((opt("--quiet") or [900])[0]), (opt("--until") or [None])[0], opt("--beat", 2))
+    if len(a) in (4, 5) and a[1] == "--again":
+        return replay(*a[2:])
     if len(a) > 2 and a[1] == "--sum":
         return total(a[2])
     if len(a) > 2 and a[1] == "--learn":
