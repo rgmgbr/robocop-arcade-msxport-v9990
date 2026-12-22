@@ -10,6 +10,11 @@
 # Options: ::ea_opl 1|0 (the MoonSound in every machine, or in none), ::ea_mix stems|whole, ::ea_max {course seconds ...} (a course cut short), ::ea_spoil
 #   {seconds script ...} (a fault put in on purpose, once a course)
 #
+# A script for msx_local_cmd's source, with the proof that a fault is heard (the FM's mix off for a second, 70 s into round 1):
+#   set ::ea_p W/p/game_v9k_test60_d4; set ::ea_c $::ea_p; set ::ea_f5 W/cf5/game_v9k_test60_d4_cheat; set ::ea_inv $::ea_f5
+#   set ::ea_spoil {70 {debug write ioports 0x7E 0xF8; debug write ioports 0x7F 0x3F; after time 1 {debug write ioports 0x7E 0xF8; debug write ioports 0x7F 0x1B}}}
+#   source CLONE/tools/v9k/eq2/ears.tcl; ea_then {ea_chain OUT/chain}; ea_chipq OUT {r1}
+# and then: ears.py OUT/r1 OUT/chain
 # OUT/COURSE/all.wav (44.1 kHz, 16 bits, stereo, from second 1 on: "M wav"):
 #   stems, with an OPL4      left the FM, right the wave part, each at the level that it has in openMSX's own mix (volume 37 of 75 for both sides on one: -0.1 dB)
 #   stems, without           left the SCC's four music channels, right the PSG, at the level of the mix (53 of 75)

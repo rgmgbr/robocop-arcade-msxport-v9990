@@ -158,11 +158,11 @@ def levels(runs, arc):
 
 
 # --- silence ----------------------------------------------------------------------------------------------------------------------------------------------------
-def silences(r, least=1.0):
-    """the stretches with no music in the sound: (from, to)"""
-    m = r.music("flat")
-    q = db(m) < SILENT
-    out, i = [], 0
+def silences(r, least=1.0, whole=False):
+    """the stretches with no music in the sound (whole: with nothing at all from the OPL4, its voices too): (from, to)"""
+    m = r.p("L", "flat") + r.p("R", "flat") if whole else r.music("flat")
+    q = db(m) < (-85 if whole else SILENT)
+    out = []
     edge = np.flatnonzero(np.diff(np.concatenate([[0], q.astype(np.int8), [0]])))
     for a, b in zip(edge[::2], edge[1::2]):
         if (b - a) * HOP >= least:
@@ -187,6 +187,13 @@ def silence(runs, least=1.5):
             k = (pa, pb)
             if la != "the run's end" and b - a > worst.get(k, (0,))[0]:
                 worst[k] = (b - a, r.name, a)
+    for r in runs:
+        if r.opl:
+            ph = voices_of(r)
+            print(f"  {r.name}: the whole OPL4 silent for 3 s and more, and what ends it: " + "; ".join(
+                f"{a:.1f}-{b:.1f} ({b - a:.1f} s, {r.place(a)}{'' if r.place(a) == r.place(b) else ' to ' + r.place(b)}) by "
+                + next((f"the voice ${c:02X}" for t, c, _ in ph if abs(t - b) < 0.05), next((TUNES.get(q, "?") for t, q in r.cmds() if abs(t - b) < 0.05), "the run's end" if b > r.end - 0.3 else "?"))
+                for a, b in silences(r, 3.0, True)))
     return worst
 
 
@@ -337,6 +344,9 @@ def effects(runs):
         lost = [x for x in l if x[2] < 0.25 and x[3] > 0.75]
         print(f"  {p:15s} {mins[p]:7.2f} {len(l):6d} {w['whole']:6d} {w['cut'] + w['stopped']:5d} {w['refused']:7d} {w['never']:11d} | {np.mean([x[2] for x in l]) * 100:5.0f}% {np.mean([x[3] for x in l]) * 100:5.0f}% | "
               f"{len(lost):5d} {len(lost) / max(mins[p], 1e-9):8.1f}")
+        late = sorted((f.z - f.t) * 1000 for _, f, _, _ in l if f.z)
+        if late:
+            print(f"      from the request to the first sample: {late[len(late) // 2]:.0f} ms, 95 of a hundred within {late[len(late) * 95 // 100]:.0f}, the latest {late[-1]:.0f}")
         c = Counter((f"${f.c:02X}", f.why if f.why != "refused" else f"refused, ${f.state or 0:02X} plays") for _, f, _, _ in lost)
         print("      lost: " + "; ".join(f"{a} {b} x{n}" for (a, b), n in c.most_common(9)))
         by = defaultdict(list)
@@ -591,7 +601,7 @@ def click_times(x, fs, win=0.05, ratio=5.0, least=0.004):
 
 def clicks(runs):
     print("\nCLICKS. The music's wave jumps five times farther than it does about there: with a note's start, a level or a stop written there, and with nothing")
-    tot = defaultdict(lambda: [Counter(), []])
+    tot = defaultdict(lambda: [Counter(), [], {}])
     for r in runs:
         w = [(t, k, f) for t, k, f in r.ev if k in ("0", "1") and (0xB0 <= int(f[0], 16) <= 0xB8 or int(f[0], 16) in CARRIERS or 0x40 <= int(f[0], 16) <= 0x55)] if r.opl else \
             [(t, k, f) for t, k, f in r.ev if k in ("S", "P")]
@@ -607,12 +617,13 @@ def clicks(runs):
                         "a key off" if any(k in "01" and 0xB0 <= int(f[0], 16) <= 0xB8 for _, k, f in near if k in "01") else "a write"
                 o = tot[r.place(at)]
                 o[0][kind] += 1
+                o[2][kind] = max(o[2].get(kind, (0,)), (h, r.name, at))
                 if kind == "nothing":
                     o[1].append((h, r.name, at, m))
     for p in by_place(tot):
-        c, l = tot[p]
+        c, l, top = tot[p]
         l.sort(reverse=True)
-        print(f"  {p:15s} {dict(c)}   " + ", ".join(f"{h:.3f} (usual {m:.3f}) at {n} {t:.3f}" for h, n, t, m in l[:4]))
+        print(f"  {p:15s} " + ", ".join(f"{k} {c[k]} (the largest {top[k][0]:.2f} at {top[k][1]} {top[k][2]:.2f})" for k in sorted(c)) + "   " + ", ".join(f"{h:.3f} (usual {m:.3f}) at {n} {t:.3f}" for h, n, t, m in l[:4]))
     return tot
 
 
@@ -792,7 +803,7 @@ def verdict(res):
     for p, (a, n, w, k, l) in res.get("ring", {}).items():
         for b, nm, t, c, first in l[:3]:
             bad.append(f"{nm} {t:.2f} s, {p}: the effect ${c:02X} has {b} wrong samples, from its {first}th on")
-    for p, (c, l) in res.get("clicks", {}).items():
+    for p, (c, l, _) in res.get("clicks", {}).items():
         for h, nm, t, m in l[:3]:
             bad.append(f"{nm} {t:.3f} s, {p}: the music's wave jumps by {h:.3f} (usual {m:.3f}) with nothing written there")
     bad += [f"{nm} {t:.1f} s, {p}: {TUNES[q]} plays other notes from its second {d:.2f} on" for nm, t, p, q, d, off in res.get("same", []) if d is not None]

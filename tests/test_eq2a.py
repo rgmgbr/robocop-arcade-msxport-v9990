@@ -70,7 +70,12 @@ class Game:
                 for j in range(12):
                     self.effect(t + 22.2 + 0.8 * j, 0x20)
                     self.effect(t + 22.24 + 0.8 * j, 0x07)
-            self.phrase(t + 12, 0x48, s)
+            self.phrase(t + 12, 0x48, s, 0.1 if fault == "voice" and r == 4 else 0.7)
+            if fault == "notes" and r == 4:                 # (one note of the boss's tune other than in round 1)
+                i = [i for i, (u, e) in enumerate(self.log) if e == "0 B0 2A" and t + 24 < u < t + 33][5]
+                self.log[i] = (self.log[i][0], "0 B0 2B")
+            if fault == "psg" and r == 4:
+                self.log.append((t + 7, "P 8 0C"))
         v = 2.0
         while v < self.T - 0.1:
             if not (fault == "clock" and 60.0 < v < 60.2):
@@ -108,10 +113,10 @@ class Game:
         self.x[i0:i0 + len(k)] = q[k][:len(self.x) - i0] / 32767 * 100
         self.log.append((t + len(q) / E.FX_RATE, f"F {c:02X}"))
 
-    def phrase(self, t, c, s):
+    def phrase(self, t, c, s, end):
         i, m = int((t - 1) * FS), int(0.5 * FS)
         self.wv[i:i + m] += 0.3 * np.sin(np.arange(m) * 0.1) * np.exp(-np.arange(m) / 4000)
-        self.log += [(t, f"M phrase {c:02X} {s}"), (t + 0.0004, "w 68 80"), (t + 0.7, "w 68 00")]
+        self.log += [(t, f"M phrase {c:02X} {s}"), (t + 0.0004, "w 68 80"), (t + end, "w 68 00")]
 
     def write(self, d):
         d = Path(d)
@@ -136,7 +141,8 @@ class Ears(unittest.TestCase):
         self.assertEqual(self.hear(None)[0], [])
 
     def test_faults(self):
-        for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused")):
+        for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused"),
+                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped")):
             with self.subTest(fault):
                 bad, _ = self.hear(fault)
                 self.assertTrue(any(word in b for b in bad), f"{fault}: {bad}")
