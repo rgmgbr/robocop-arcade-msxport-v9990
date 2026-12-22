@@ -12329,4 +12329,7 @@ Test ROM 64 fills 255 of the 256 banks. Round 7 needs 12 to 13 whole banks (docs
 - **V: in time.** The front's clock waits 124.5 ms from its start (msx/v9k/v9boot.asm v9b_ftw): the title is there after 88.2 (81.8 before). The film is ready 1.8 s after BEST PLAYERS begins, 15 s before
   its first command, with an OPL4 and without; if a thread got no turn at all, fr_film would unpack it at once and only begin late.
 - tests/test_om0.py: the streams out of the built ROM, the title's runs, both times, page 0, the film without a turn; tests/test_nf0.py: the pieces of the unpacker.
+- **The guard for the steps after this one:** `tools/v9k/sim/chance.py NEW --as OLD` plays the same games by chance on two builds and tells every picture, sample and FM write that differs. This build (SHA-256
+  7917843b...) is the reference from here on: its front is the new one, its rounds are test ROM 64's. Against test ROM 64 itself, sixteen games: the film's few frames, and one stretch of 6.6 s in round 1 where a
+  tick fell on the other side of a frame's edge and the play then met again.
 - `LAB=55` (the sound's probe ROM) keeps the front plain, as `V9K_ROM=0` does. Neither can be built from this tree now, as before this step.

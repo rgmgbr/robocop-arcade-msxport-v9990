@@ -3,6 +3,7 @@
 - START amid the attract's typed screens: the story's four pictures and the riot's text as after START on the title;
 - a short game by chance from two noisy memories, the same keys: the same pictures, samples and FM writes; nothing that a program of ours should not do;
 - what is written into the picture shown while it is drawn is told with its lines and its writer, what is written in the blank is not;
+- (om0) two builds of one play: the test's number is made equal, any other difference is told;
 - the machine itself: a store into the cartridge's ROM is told, and noise in the memories does change the first frames (the power-on's own)."""
 import ctypes as C
 import importlib.util
@@ -42,6 +43,21 @@ class Sim(unittest.TestCase):
         self.assertEqual(self.chance.unlike(a, c), [])
         self.assertGreater(len(a[2]), 3000)
         self.assertTrue((a[2]["h"][:120] != c[2]["h"][:120]).any(), "the noise never showed")
+
+    def test_two_builds_of_one_play(self):
+        """(om0) chance.py --as: the same build under another test number plays the same game once the number is made equal, and not before"""
+        c, at = self.machine.Build(self.b.prefix), 0
+        for bank, how in self.chance.NUMBER:
+            for q in [self.chance.re.search(how, c.rom[c.g[bank] * 8192:][:8192], self.chance.re.S)]:
+                if q:
+                    at, c.buf[c.g[bank] * 8192 + q.start("b")] = at + 1, bytes([q["b"][0] ^ 1])
+        if not at:
+            self.skipTest("the newest build has no test number")
+        self.assertEqual(at, 2)
+        c.rom = c.buf.raw[:len(c.rom)]
+        one, other = (self.chance.game(b, 1, 24.0, 2, rounds=[5]) for b in (self.b, c))
+        self.assertTrue(self.chance.unlike(one, other)[0].endswith(" s"))
+        self.assertEqual(self.chance.unlike(one, self.chance.game(self.chance.numbered(c, self.b), 1, 24.0, 2, rounds=[5])), [])
 
     def test_a_picture_written_while_it_is_drawn(self):
         m = self.machine.Machine(self.b)
