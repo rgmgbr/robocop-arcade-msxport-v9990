@@ -20,7 +20,7 @@ The figures of the play (flow 0, no window), by round:
     band     how many lines late a band of the HUD's colours by lines ran (3 are to spare): its bands, those 1, 2, 3 late, those over 3 (seen), the most; cut: bands left amid
     dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many before it, after it, of how many, and those
              past the left border, in the next line's picture (from 344 on)
-    fx       an effect's ring on the SCC: the least lines between a refill's first sample and its playing (10 are meant; under 0 the old sample is heard); the refills with
+    fx       an effect's ring on the SCC: the least lines between a sample's writing and its playing (10 are meant; under 0 the old sample is heard); the refills with
              samples too late; all of them; the least lines between an old sample's end and the writing over it; the refills with samples too early; the wrong samples; all of them
     tick     the longest time between two ticks of the music, ms (16.7 is right); how many over 25
     opl      the shortest time between two accesses of the OPL4's FM and wave part, microseconds (the chip wants 1.65 and 2.60, its busy flag asked or not)
@@ -159,7 +159,7 @@ def figures(d):
                 o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2]), int(v[4]), int(v[5]), int(v[6])]
         for k, v in sites["M"]:
             if k[0] == w:
-                o["tick"] = [float(v[1]), sum(1 for e in ev if e[1] == "MU" and e[2] == w and e[3] == "0"), int(v[0])]
+                o["tick"] = [float(v[1]), sum(1 for e in ev if e[1] == "MU" and e[2] == w and e[3:5] == ["0", "0"]), int(v[0])]
         r13 = [(float(v[1]), float(v[2]), int(v[0])) for k, v in sites["R"] if k[0] == w and k[1] == "R13"]
         if r13 and w == "255.3":
             o["r13"] = [min(x[0] for x in r13), max(x[1] for x in r13), sum(x[2] for x in r13)]

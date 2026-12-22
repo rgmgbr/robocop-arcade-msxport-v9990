@@ -18,7 +18,7 @@
 #   R M.R R# PC : n kmin kmax            registers 8, 13, 15 and 17-24 written while the picture is drawn: the lines
 #   O PART HOW : n min                   the OPL4's port accesses: the shortest time from one to the next (microseconds): fm|wv, sel (a register chosen after data) or dat
 #   M M.R : n long  h...                 the music driver's ticks: how many, the longest time between two (ms), the counts by 2 ms
-#   F M.R : n l e  late early wrong all  h...   the refills of an effect's ring on the SCC: how many; the least lines between a refill's first sample's writing and its playing, and
+#   F M.R : n l e  late early wrong all  h...   the refills of an effect's ring on the SCC: how many; the least lines between a sample's writing and its playing, and
 #                                        between an old sample's end and the writing over it (under 0: a wrong sample is heard); the refills with samples too late, with samples
 #                                        too early, the wrong samples, all of them; the counts of the first by 1 line
 # OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill with wrong samples: how many too late and by how many lines, too early, how far the
@@ -37,7 +37,7 @@ set ::MG_P {Sunrise GFX9000 palette}
 set ::MG_T [expr {456.0 / 3579545.0}]           ;# a sample of an effect: 456 clocks, two lines of the V9958's (msx/sound.asm PER_60)
 
 proc mg_k {t} { set d [expr {($t - $::ch_tv) / $::CH_L}]; expr {$d - 262 * floor($d / 262)} }
-proc mg_put {s} { puts $::mg_fe "[format %.4f [machine_info time]] $s" }
+proc mg_put {s} { if {[info exists ::mg_ff]} { puts $::mg_fe "[format %.4f [machine_info time]] $s" } }
 proc mg_hist {a i} { if {[info exists ::mg_h($a,$i)]} { incr ::mg_h($a,$i) } else { set ::mg_h($a,$i) 1 } }
 proc mg_min {a v} { if {![info exists ::mg_lo($a)] || $v < $::mg_lo($a)} { set ::mg_lo($a) $v } }
 proc mg_max {a v} { if {![info exists ::mg_hi($a)] || $v > $::mg_hi($a)} { set ::mg_hi($a) $v } }
@@ -170,13 +170,13 @@ proc mg_mus {} {
     mg_inc $a
     mg_max $a $d
     mg_hist $a [expr {int($d) / 2}]
-    if {$d > 25} { mg_put "MU [ch_wh] [peek $::rg_label(flow)] [format %.1f $d]" }
+    if {$d > 25} { mg_put "MU [ch_wh] [peek $::rg_label(flow)] [peek $::rg_label(V9_HOLD)] [format %.1f $d]" }
 }
 proc mg_fq {} { mg_fxr; set ::mg_s0 [machine_info time]; set ::mg_sn 0; set ::mg_sq 1; set ::mg_sd $::sk_dn }
 # a refill is over (the next one begins, or another effect): sample N plays at the restart + N x 2 lines and stays until the ring's place is written again, 32 samples (64 lines) later.
 # Written after its turn began, the place still held the sample of 64 lines before; written more than 62 lines ahead, that old one had not been played to its end
 proc mg_fxr {} {
-    if {!$::mg_rn} return
+    if {!$::mg_rn || ![info exists ::mg_ff]} return
     lassign $::mg_ra a t l
     mg_inc $a
     mg_min $a $l
@@ -217,6 +217,7 @@ proc mg_sw {} {
     }
     if {$::mg_sq} return                        ;# (the first run comes before the volume)
     incr ::mg_rn
+    if {$l < [lindex $::mg_ra 2]} { lset ::mg_ra 2 $l }                                ;# (the later half of one that a colour band cut in two is the latest)
     if {$l > $::mg_rh} { set ::mg_rh $l }
     if {$l < 0} { incr ::mg_rl } elseif {$l > 62} { incr ::mg_re }
 }
