@@ -72,6 +72,7 @@ set ::ch_f [open {{{d / 'chip.frames'}}} w]
 set ::ch_tv 1.0
 set ::ch_th [expr {{1.0 - (1368 - 1276) / 21477270.0}}]
 array set ::mem {{1 1 2 1 3 0 4 0 6 63}}
+set ::mg_each 1
 source {{{ROOT / 'tools/v9k/eq2/margin.tcl'}}}
 mg_on {{{d}}}
 {body}

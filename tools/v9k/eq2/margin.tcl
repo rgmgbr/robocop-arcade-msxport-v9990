@@ -29,6 +29,7 @@
 #   the frame's work wrote after it: LINE ADDRESS VALUE (margin.py --torn draws the picture as the beam met it)
 if {![info exists ::mg_see]} { set ::mg_see 0 }
 if {![info exists ::mg_drawat]} { set ::mg_drawat {} }
+if {![info exists ::mg_each]} { set ::mg_each 4 }         ;# (margin.sites' W: the bytes of every fourth frame)
 set ::MG_V {Sunrise GFX9000 VRAM}
 set ::MG_R {Sunrise GFX9000 regs}
 set ::MG_P {Sunrise GFX9000 palette}
@@ -45,7 +46,6 @@ proc mg_inc {a {n 1}} { if {[info exists ::mg_n($a)]} { incr ::mg_n($a) $n } els
 proc mg_w1 {} {
     if {$::ch_tv < 0 || !([debug read $::MG_R 8] & 0x80)} return
     set t [machine_info time]
-    set u [expr {fmod($t - $::ch_th, $::CH_L) * 21477270.0}]
     set k [mg_k $t]
     if {$k >= 15 && $k < 50} {
         if {$::mg_p0 < 0} { set ::mg_p0 $k }
@@ -53,19 +53,21 @@ proc mg_w1 {} {
         incr ::mg_np
         return
     }
+    set u [expr {fmod($t - $::ch_th, $::CH_L) * 21477270.0}]
+    if {$::mg_hl >= 0} {
+        if {$::mg_hk % 3 == 0} {                ;# the line whose picture ended last, and the one where this entry was due
+            set l [expr {int(floor([mg_k [expr {$t - $u / 21477270.0}]])) - 50 - $::mg_hl - $::mg_hk / 3}]
+            if {!$::mg_hk} { set ::mg_l0 $l; set ::mg_lm $l } elseif {$l > $::mg_lm} { set ::mg_lm $l }
+        }
+        incr ::mg_hk
+    }
+    if {$::ch_fr % $::mg_each} return
     set a "W [ch_wh] [format %04X [reg PC]]"
     mg_inc $a
     mg_min $a $u
     mg_max $a $u
     mg_hist $a [expr {int($u) / 12}]
     if {$u < 60} { mg_inc "$a <" } elseif {$u >= 288} { mg_inc "$a >" }
-    if {$::mg_hl < 0} return
-    # the line whose picture ended last, and the one where this entry was due
-    set n [expr {int(floor([mg_k [expr {$t - $u / 21477270.0}]])) - 50}]
-    set l [expr {$n - $::mg_hl - $::mg_hk / 3}]
-    if {!$::mg_hk} { set ::mg_l0 $l; set ::mg_lm $l }
-    if {$l > $::mg_lm} { set ::mg_lm $l }
-    incr ::mg_hk
 }
 proc mg_hic {} { if {$::mg_hl >= 0} { lappend ::mg_his "$::mg_hl:$::mg_ha:$::mg_hk:$::mg_l0:$::mg_lm"; set ::mg_hl -1 } }
 
