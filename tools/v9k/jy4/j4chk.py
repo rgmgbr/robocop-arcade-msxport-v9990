@@ -413,7 +413,7 @@ class Check:
         self.letters[p.n] = text
         exp = []
         for i, (n, x, y, f) in enumerate(objs):
-            his = isinstance(n, str) or self.o["M4_ROBO3"] <= n < self.o["M4_ROBO3"] + 110
+            his = isinstance(n, str) or self.o["M4_ROBO3"] <= n < self.o["M4_ROBO3"] + 110 or n == self.o["M4_SOL"] + 5   # (or the sniper's rifle)
             for q in self.pieces(n, x - cam[0], y - cam[1] - 36, blink):
                 green = f & 1
                 up = q[3] == 2 and not green and q[1] < self.o["M4_TMAP_Y"] and his

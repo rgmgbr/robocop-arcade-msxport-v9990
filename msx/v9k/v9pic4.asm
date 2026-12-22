@@ -226,8 +226,12 @@ q4o3:   push bc                 ; C, its index, for q4_ent
         call q4_xy
         pop bc
         ret c
+        if V9R5 = 0
+        jp q4_rfl               ; (hw61r) msx/v9k/v9map4.asm: its type to q4_rec, and the sniper's rifle high up in its flight
+        else
         ld a,(ix+SO_TYPE)
         and 15
+        endif
 q4_rec:                        ; A = a solid type, C its index: its record at the anchor
         ld l,a
         ld h,0

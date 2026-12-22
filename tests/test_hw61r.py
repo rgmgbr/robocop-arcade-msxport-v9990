@@ -286,6 +286,84 @@ class Rifle(unittest.TestCase):
         self.assertLess(y, 1300)
 
 
+class Flat:
+    """the 64 KB with one far bank at A000h"""
+    def __init__(self, code):
+        self.b = bytearray(65536)
+        self.b[0xA000:0xA000 + len(code)] = code
+
+    def rd(self, a):
+        return self.b[a & 0xFFFF]
+
+    def wr(self, a, v):
+        self.b[a & 0xFFFF] = v
+
+
+class Picture(unittest.TestCase):
+    """Round 4's walkway stands so high that the rifle flies through the top HUD band, whose lines (to M4_TMAP_Y) have the HUD's colours in bank 2, the
+    rifle's own: it was red and gold there. Its pieces that begin up there go through M4_TMAP into bank 1 (r4_grn), as RoboCop's do; no other solid's
+    do, and none further down. (Round 5's floors lie lower: its flights stay under the band.)"""
+    @classmethod
+    def setUpClass(cls):
+        cls.p = newest()
+        if not cls.p:
+            raise unittest.SkipTest("no build with its label files")
+        cls.lab = labels(cls.p + ".far35.labels")
+        cls.code = Path(cls.p + ".far35.bin").read_bytes()
+
+    def draw(self, kind, solid, y, flash=0):
+        """q4_one with a solid at the window's line y: [(its record's type, the bank of a piece of bank 2 that begins 7 lines above it, or the flash's
+        green)], G_ON when it is back"""
+        lab, m, out = self.lab, Flat(self.code), []
+        c = z80mini.Z80(m)
+        c.sp = 0xF000
+        c.ix = at = 0xD800
+        for n, v in (("SO_TYPE", solid | 0x30), ("SO_KIND", kind), ("SO_X", 120), ("SO_Y", y & 255), ("SO_HID", 0)):
+            m.wr(at + lab[n], v)
+        m.wr(at + lab["SO_Y"] + 1, y >> 8 & 255)
+        m.wr(lab["H_BLK"] + lab["SDO_ST"] + 3, 1)
+        m.wr(lab["m3_flt"], flash)
+        m.wr(lab["m3_fli"], 4)
+
+        def anchor(c):                                          # (the camera at 0, 0)
+            for n, r in (("ax16", "HL"), ("ay16", "DE")):
+                m.wr(lab[n], c.pair(r) & 255)
+                m.wr(lab[n] + 1, c.pair(r) >> 8)
+
+        def record(c):
+            on, bank = m.rd(lab["G_ON"]), 2
+            rec = c.pair("HL") - lab["M4_SOL"]
+            if on & 0x80:                                       # (m4_put asks r4_grn for each piece while G_ON is not 0)
+                g = z80mini.Z80(m)
+                g.sp, mapped = 0xE000, []
+                g.r["C"], g.r["D"], g.r["E"] = 0x20, 2, -7 & 255
+                g.traps = {lab["q4g1"]: lambda g: mapped.append(g.r["A"])}
+                g.call(lab["r4_grn"])
+                if mapped:
+                    self.assertEqual(mapped, [4])               # M4_TMAP's table
+                    bank = m.rd(lab["m4_gd"])
+            out.append((rec, "green" if on == 1 else bank))
+        c.traps = {lab["r0_anchor"]: anchor, lab["r0_entrec"]: record, lab["q4_mk"]: lambda c: None}
+        c.r["C"] = 3
+        c.call(lab["q4_one"])
+        return out, m.rd(lab["G_ON"])
+
+    def test_the_band(self):
+        first = self.lab["M4_TMAP_Y"]
+        for y in list(range(-47, 90)) + [120, 180, 250, 303]:
+            self.assertEqual(self.draw(1, 5, y), ([(5, 1 if y - 7 < first else 2)], 0), f"the rifle at line {y}")
+
+    def test_the_others(self):
+        for y in (-40, 0, 20, 44, 51, 52, 60, 150):
+            for t in range(16):
+                if t != 5:
+                    self.assertEqual(self.draw(1, t, y), ([(t, 2)], 0), (t, y))
+            self.assertEqual(self.draw(0, 8, y), ([(8, 2)], 0))
+            self.assertEqual(self.draw(0, 8, y, 1), ([(8, "green")], 0))        # its hit flash
+        for y in (-49, 304):
+            self.assertEqual(self.draw(1, 5, y), ([], 0))                       # off the window
+
+
 if __name__ == "__main__":
     os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
     unittest.main()

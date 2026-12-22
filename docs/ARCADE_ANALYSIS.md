@@ -713,6 +713,8 @@ record whenever the inputs, state or frames shown change).
     tick of it (`solid_pickup` asks nothing: MAME after 1, 3, 11, 37, 42 and 53 ticks), but nobody is near it
     (`solid_near` returns at once): the ITEM label and the 320 ticks begin when it lies. No sound. Computed by hand it
     is MAME's in every one of 3,998 recorded ticks (30 rifles, maps 3 and 4), to the last bit of y and speed.
+    The port: `msx/far10.asm` x_rfly. Dropped on map 4's walkway (y 607) it rises to y 570, the window's lines 15 to 30,
+    which are the top HUD band's: its colours there are `msx/v9k/v9map4.asm` q4_rfl's.
   - Frames ($1B16A + 4 x type): type $06 cells $472/$474, type $0B $4A4/$4A6 (two columns of
     two cells, palette 6); MAME snapshots of the stack: build/mame/player/snap (make playerlog
     OBJS=1 SNAP=900,944,1100).
