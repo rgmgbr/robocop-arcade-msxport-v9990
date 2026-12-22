@@ -698,6 +698,12 @@ fr_story:
         call fs_waitz
         xor a
         ld (STY_N),a
+        if V9K                  ; (HW63) the typing cursor at the first text's own first cell, below the picture. fs_type's
+        ld a,(st_text0+1)       ; FEh blanks the cell the cursor stands at once the picture is drawn; after START amid the
+        ld (STY_Y),a            ; attract's typed screens (PRIME DIRECTIVES, BEST PLAYERS, COMMAND.COM) that cell was theirs:
+        ld a,(st_text0+2)       ; a black hole of 8 x 8 dots in the story's first picture for as long as it stood
+        ld (STY_X),a
+        endif
 z2fs1:
         ld a,(STY_N)            ; (R6b) the scene's picture unpacked: no more than 3 - n streams unfinished
         cpl
