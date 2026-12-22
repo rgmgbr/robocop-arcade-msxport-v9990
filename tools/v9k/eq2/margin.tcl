@@ -6,7 +6,7 @@
 #
 # OUT/margin.fr, a line for each V9990 frame, from its interrupt's acknowledgement (VI) to the next one's:
 #   T M.R FLOW HOLD  KVI RDY KEND  P0 P1 NP  LS LN LX  SH NT  IDLE  HI,...
-#   KVI the line of the acknowledgement; RDY 1: a new picture goes in with it; KEND the line where that work ended (v9_shown counted; -1 none);
+#   KVI the line of the acknowledgement; RDY 1: a new picture goes in with it; KEND the line where that work ended (before the music that waited for it; -1 none);
 #   P0 P1 NP the frame's palette run in the blank and the upper border: its first and last line and its bytes (-1 -1 0: none);
 #   LS LN LX what that work wrote after the beam had come to it: bytes of the sprites' table, names in the window, names out of it (looked for from line 49.5 on);
 #   SH the pictures shown and NT the logic's ticks so far; IDLE the milliseconds so far that the game waited for the display (msx/game.asm main's wait_tick, v9_pic's vp0);
@@ -120,12 +120,13 @@ proc mg_vi {t} {
 }
 proc mg_done {} {                               ;# (v9_shown counted: the picture's work is over)
     if {!$::mg_busy} return
-    set ::mg_ke [mg_k [machine_info time]]
+    if {$::mg_ke < 0} { set ::mg_ke [mg_k [machine_info time]] }
     set ::mg_busy 0
     mg_wpoff
     if {$::mg_df ne ""} { close $::mg_df; set ::mg_df "" }
     if {$::mg_ke >= 49.5} { mg_put "LATE $::mg_w end [format %.1f $::mg_ke] vi [format %.1f $::mg_kv] sprites $::mg_ls names $::mg_ln $::mg_lx" }
 }
+proc mg_wend {} { if {$::mg_ke < 0} { set ::mg_ke [mg_k [machine_info time]] } }       ;# (V9_BUSY 0: the last byte is out; what a V9958's frame left of the music follows)
 proc mg_wpoff {} { if {$::mg_wl ne ""} { debug remove_watchpoint $::mg_wl; set ::mg_wl "" } }
 proc mg_late {} { if {$::mg_busy && $::mg_wl eq ""} { set ::mg_wl [debug set_watchpoint write_io 0x60 {} mg_w0] } }
 proc mg_w0 {} {                                 ;# a byte of the picture's work after line 49.5: is the beam there already?
@@ -342,6 +343,7 @@ proc mg_on {o} {
     if {[string first mg_off [info body ::bn_done]] < 0} { proc ::bn_done {} "mg_off\n[info body ::bn_done]" }
     # the shooting range's picture: its count of pictures shown (msx/v9k/v9bonus.asm b9v7, in RAM from B9R_AT)
     debug set_bp [expr {$::bl9(b9v7) - $::bl9(b9r_rom) + $::bl9(B9R_AT)}] "\[peek $::rg_label(st_map)\] == 255" mg_done
+    debug set_watchpoint write_mem $::rg_label(V9_BUSY) {!$::wp_last_value && $::mg_busy} mg_wend
     debug set_bp $::rg_label(main) {} mg_i0
     debug set_bp $::rg_label(cad_set) {} mg_i1
     bn_labels 31

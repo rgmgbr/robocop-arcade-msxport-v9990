@@ -15,7 +15,8 @@ The figures of the play (flow 0, no window), by round:
     slow     the share of the logic's ticks that did not come in time (a tick each second frame): the game in slow motion
     work     milliseconds that a picture takes of the R800's time, its ticks included (a picture in two frames has 33.4)
     end      the line at which the blank's work of a new picture ended (0: the picture's last line is over; 50: the next one's first line begins): mean, 99 of 100 under, most;
-             over: how many ended after line 49.5, and what they wrote after the beam had come to it (bytes of the sprites' table, of names in the window)
+             over: how many ended after line 49.5, what they wrote after the beam had come to it (bytes of the sprites' table, of names in the window: seen), the first one's
+             second, how many of them wrote such bytes
     pal      the frame's palette run in the blank (lines 15 to 35; 36 on is the drawn border): its latest start and end
     band     how many lines late a band of the HUD's colours by lines ran (3 are to spare): its bands, those 1, 2, 3 late, those over 3 (seen), the most; cut: bands left amid
     dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many before it, after it, of how many, and those
@@ -126,7 +127,7 @@ def figures(d):
             e = [x for x, _ in ends]
             over = [r for x, r in ends if x >= PICTURE]
             o["end"] = [round(sum(e) / len(e), 1), pct(e, .99), max(e), len(e)]
-            o["over"] = [len(over), sum(r[10] for r in over), sum(r[11] for r in over), over[0][0] if over else None]
+            o["over"] = [len(over), sum(r[10] for r in over), sum(r[11] for r in over), over[0][0] if over else None, sum(1 for r in over if r[10] + r[11])]
         p = [r for r in rows if r[9]]
         if p:
             o["pal"] = [max(r[7] for r in p), max(r[8] for r in p), sum(1 for r in p if r[8] >= BLANK_END), len(p)]
@@ -239,6 +240,7 @@ def watch(outs, quiet=900):
 # --- the table
 # what a round may leave besides the rules by number: a name, its share in a run's figures of that round (0: kept), the most that still counts as kept
 LIMITS = (("the picture's work ends in the picture", lambda f: 100 * f["over"][0] / f["end"][3] if "over" in f else 0, 0, "% of the pictures"),
+          ("... and writes there what the beam has met", lambda f: 100 * f["over"][4] / f["end"][3] if "over" in f else 0, 0, "% of the pictures"),
           ("line 227's palette run ends in the border", lambda f: 100 * f["pal"][2] / f["pal"][3] if "pal" in f else 0, 0, "% of the frames"),
           ("a band over its three lines late", lambda f: 100 * f["band"][4] / f["band"][0] if "band" in f else 0, 0, "% of the bands"),
           ("a band left amid", lambda f: 100 * f.get("cut", 0) / f["band"][0] if "band" in f else 0, 0, "% of the bands"),
@@ -323,14 +325,17 @@ def md(outs):
     def most(f, k, i, g=max):
         f = [x[k][i] for x in f if k in x]
         return g(f) if f else None
+    def works(f, i):
+        f = [x for x in f if "end" in x]
+        return 100 * sum(x["over"][i] for x in f) / sum(x["end"][3] for x in f) if f else None
     num = lambda v, d=1: "-" if v is None else f"{v:.{d}f}".rstrip("0").rstrip(".") if d else f"{v:.0f}"  # noqa: E731
     tables = (
         ("Seconds of play looked at", lambda f: num(sum(x["seconds"] for x in f), 0)),
         ("Pictures a second; the longest that one stood, in frames of 1/60 s", lambda f: f"{num(mean(f, 'pps'))}; {most(f, 'longest', 0)}"),
         ("The logic's ticks lost, % (the game in slow motion)", lambda f: num(mean(f, "slow"))),
         ("The R800's time for a picture and its ticks, ms (33.4 is two frames)", lambda f: num(mean(f, "work"))),
-        ("The blank's work of a new picture: the line at which it ended, 99 of 100 and the latest (from 50 on in the picture); % that ended there",
-         lambda f: f"{num(most(f, 'end', 1), 0)}, {num(most(f, 'end', 2), 0)}; {num(share([x for x in f if 'end' in x], 'over', 0, 0) and 100 * sum(x['over'][0] for x in f if 'over' in x) / sum(x['end'][3] for x in f if 'end' in x), 2)}"),
+        ("The blank's work of a new picture: the line at which it ended, 99 of 100 and the latest (from 50 on in the picture); % that ended there; % that wrote there what the beam had met (seen)",
+         lambda f: f"{num(most(f, 'end', 1), 0)}, {num(most(f, 'end', 2), 0)}; {num(works(f, 0), 2)}; {num(works(f, 4), 2)}"),
         ("Line 227's palette run: the latest end (from 36 on in the border); % that ended there", lambda f: f"{num(most(f, 'pal', 1))}; {num(share(f, 'pal', 2, 3), 2)}"),
         ("The colour bands: % late by 1 to 3 lines (unseen); % later (seen); the latest",
          lambda f: f"{num(100 * sum(sum(x['band'][1:4]) for x in f if 'band' in x) / max(1, sum(x['band'][0] for x in f if 'band' in x)))}; {num(share(f, 'band', 4, 0), 3)}; {most(f, 'band', 5)}"),
@@ -389,7 +394,7 @@ def table(outs):
             line = f"  {s:4d} % {sec:6.0f} s | {mean('pps'):5.1f} pps, frames " + "/".join(f"{h:.0f}" for h in hold) + f" %, longest {max(x['longest'][0] for x in f)}"
             if any("slow" in x for x in f):
                 line += f", slow {mean('slow'):.1f} %, work {mean('work'):.1f} ms"
-            line += f" | end {col('end', 1, max):.0f} {col('end', 2, max):.0f}, over {col('over', 0, sum)} ({col('over', 1, sum)} {col('over', 2, sum)})"
+            line += f" | end {col('end', 1, max):.0f} {col('end', 2, max):.0f}, over {col('over', 0, sum)}, seen {col('over', 4, sum)} ({col('over', 1, sum)} {col('over', 2, sum)})"
             line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}"
             line += f" | band {col('band', 0, sum)}: {col('band', 1, sum)} {col('band', 2, sum)} {col('band', 3, sum)}, seen {col('band', 4, sum)}, most {col('band', 5, max)}, cut {sum(x.get('cut', 0) for x in f)}"
             line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}, in the picture {col('dot', 5, sum)}"

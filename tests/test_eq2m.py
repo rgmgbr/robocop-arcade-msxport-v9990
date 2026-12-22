@@ -22,7 +22,7 @@ MOCK = r"""
 set ::now 1.0
 array set ::reg {8 0x82 10 227 11 0 17 0 18 0 19 0 20 0 21 0 22 0 23 0 24 0 0 0 1 0 2 0 6 5 25 12}
 array set ::mem {}
-array set ::rg_label {st_map 1 st_round 2 flow 3 V9_HOLD 4 sh_a 5 sh_8 6 ISR_RAM 7 V9_GATE 8 SND_BANK 63 main 9 cad_set 10 snd_isr 11 BANK_8000 12 BANK_A000 13}
+array set ::rg_label {st_map 1 st_round 2 flow 3 V9_HOLD 4 sh_a 5 sh_8 6 ISR_RAM 7 V9_GATE 8 SND_BANK 63 main 9 cad_set 10 snd_isr 11 BANK_8000 12 BANK_A000 13 V9_BUSY 14}
 array set ::bl9 {b9_rdy 20 b9v7 30 b9r_rom 25 B9R_AT 40}
 array set ::sk_sn {x_snd_tick 50}
 foreach {n v} {sk_opl 1 sk_dn 0 sk_dc -1 sk_nt 0 later {} wps {}} { set ::$n $v }
@@ -128,8 +128,14 @@ bn_done
         body = self.FRAME.replace("k $f $end; if {$ready} { incr ::ch_dummy; ch_shown }", "if {$f != 60} { k $f $end; ch_shown }")
         d = self.run_tcl(f"for {{set f 1}} {{$f <= 120}} {{incr f}} {{ set ready 1; set end 44; set late 0; set dots {{80}}\n{body}\n{late} }}\nk 121 0.5; p6 1")
         o = margin.figures(d)[0]["round 1"]
-        self.assertEqual(o["over"][:3], [1, 1, 1])
+        self.assertEqual((o["over"][:3], o["over"][4]), ([1, 1, 1], 1))
         self.assertIn("LATE 1.1 0 0 end 6", (d / "margin.ev").read_text())
+
+    def test_the_music_that_waits_for_the_work_is_none_of_it(self):
+        body = self.FRAME.replace("k $f $end; if {$ready} { incr ::ch_dummy; ch_shown }", "k $f $end; mg_wend; k $f 66; ch_shown")
+        d = self.run_tcl(f"for {{set f 1}} {{$f <= 130}} {{incr f}} {{ set ready 1; set end 30; set late 0; set dots {{80}}\n{body}\n }}\nk 131 0.5; p6 1")
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual((o["end"][2], o["over"][0]), (30.0, 0))
 
     RING = """
             for {set f 2} {$f < 40} {incr f} { k $f 0.5; p6 1 }
@@ -264,7 +270,7 @@ class Table(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         for speed, over, rule in ((100, 0, 0), (90, 0, 0), (80, 3, 0), (70, 9, 2), (130, 0, 1)):
             (d / str(speed)).mkdir()
-            f = {"seconds": 100, "pps": 20, "hold": [0, 100, 0, 0], "longest": [3, 1], "slow": 0.2, "work": 40, "end": [30, 40, 45, 300], "over": [over, 0, 0, None]}
+            f = {"seconds": 100, "pps": 20, "hold": [0, 100, 0, 0], "longest": [3, 1], "slow": 0.2, "work": 40, "end": [30, 40, 45, 300], "over": [over, 0, 0, None, 0]}
             (d / str(speed) / "margin.json").write_text(json.dumps({"plan": {"speed": str(speed), "machine": "GTM"}, "seconds": 100, "rounds": {"round 2": f}, "others": {}, "rules": {"round 2": {"15": [rule, "x"]}} if rule else {}}))
         with contextlib.redirect_stdout(io.StringIO()) as told:
             margin.table([d])
@@ -274,7 +280,7 @@ class Table(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as told:
             margin.md([d])
         self.assertIn("| | 70 % | 80 % | 90 % | 100 % | 130 % |", told.getvalue())
-        self.assertIn("| round 2 | 40, 45; 3 | 40, 45; 1 | 40, 45; 0 | 40, 45; 0 | 40, 45; 0 |", told.getvalue())
+        self.assertIn("| round 2 | 40, 45; 3; 0 | 40, 45; 1; 0 | 40, 45; 0; 0 | 40, 45; 0; 0 | 40, 45; 0; 0 |", told.getvalue())
 
     def test_the_ways_out_of_the_play_are_measured(self):
         rows = [(0, "1.1", 0, 1)] * 5 + [(0, "1.1", 0, 0)] * 50 + [(0, "1.1", 3, 0)] * 4 + [(0, "1.1", 3, 2)] * 40 + [(0, "2.2", 0, 1)] * 34 + [(0, "2.2", 0, 0)] * 9
