@@ -5,7 +5,7 @@ import re
 import sys
 from pathlib import Path
 
-ROUNDS = [1, 2, 3, 4, 5]
+ROUNDS = [1, 2, 3, 4, 5, 6]                                                 # (6 from step R6, test ROM 64, on)
 
 
 def verdict(text):

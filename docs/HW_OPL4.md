@@ -132,6 +132,8 @@ start-ups, and what is written to the chip between the last sound and the first 
 | The bonus round to round 4 | MQ_STOP at the rating's end (bn_next) | x_game_init | $4A, 1.1 s later tune 6 ($35) | 25.3 s when the round is played to its end (its tune ends with TIME); 6.5 s when F5 cuts it amid its tune | right on the wire: write by write round 2's. Silent on the real machine after the PAUSE hold (section 5) |
 | The test builds' 3 key (D4 alone) | MQ_STOP as the story ends | fr_out, msx/gameinit_far.asm's part for these keys, b9_go | tune 8 ($3A) at GO! | - | not in a release |
 | Round 4 to 5 | MQ_STOP (r4_end) | x_game_init | $4A, 1.1 s later tune 1 ($33), round 1's own | 9.4 s | right (the mended build) |
+| Round 5 to 6, the second shooting range (from test ROM 64 on, step R6) | MQ_STOP (r4_end) | b9_go, in the black before the text: round 2's own way (fb_go) | tune 8 ($3A) at GO! | - (the tune starts 14.2 s after the clear's jingle does; into the bonus round 14.6 s) | right: the bonus round's code, and in the same play the same effects, count by count (hsvol) |
+| Round 6 to the name entry (test ROM 64: its game ends there) | MQ_STOP at the rating's end (bn_next) | fl_rs, then x_front | tune 10 ($3D) | the rating's length, whose tune ends with TIME | right on the wire |
 | The last round to the name entry | MQ_STOP or the continue's tune | fl_rs or bt_restart, then x_front | tune 10 ($3D) with the page, 0.54 s after | 4.1 to 4.7 s | right on the wire; silent on the real machine after the PAUSE hold |
 | The name entry to the attract | MQ_STOP | none: the same passage | tune 5 | 0.02 s | right |
 | The attract's round again | MQ_STOP before the demo | none | $46 and tune 5 again | 5.5 and 8.6 s | right (the real machine: the front) |

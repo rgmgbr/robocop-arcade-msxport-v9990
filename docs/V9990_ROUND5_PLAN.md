@@ -12,6 +12,9 @@ Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/
 **State** (2026-12-19, 17:30): steps nf0 to nf9 are done and merged; test ROM 57 (docs/V9990_PLAN.md, NFT57) has the whole round and waits for the user's
 test. Section 3 is corrected by what the first steps measured (marked nf0 to nf3).
 
+**Since step R6** (2026-12-22, test ROM 64; the user's order to go on, CLAUDE.md) round 5 no longer ends the game: its texts and its points over, round 6 comes, the
+shooting range again (docs/V9990_PLAN.md, R6).
+
 ## 1. What is known
 
 ### 1.1 The arcade's round 5 (docs/dossiers/F8_map3.md, docs/ARCADE_ANALYSIS.md; V unless marked)

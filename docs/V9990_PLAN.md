@@ -12263,3 +12263,29 @@ Played in openMSX on that tree: the four walks with a contested shot (h17, h30, 
   Round 5 to STAGE CLEAR on the invulnerable twin (FS-A1ST, no OPL4): test ROM 61's play line by line (5,286 ticks, 31,671 lines), 40 pictures looked at.
 
 **What is not proven:** no real machine has run test ROMs 57 to 63. Why the music was missing in round 4 and at the name entry on the player's machine is still not known; the three sound keys (F1, F2, F3) are in this ROM too.
+
+## R6 (2026-12-22): round 6, the second shooting range
+
+The user's order of the same day (CLAUDE.md, "The port goes on past round 5"): go on by map 1's rules of the V9990 and the OPL4. Round 5 has not had the user's own test yet; a fault told of it goes first.
+
+**What the arcade does.** **V.** Round 6 is round 3's code and data: $12B2E reads no round byte (docs/dossiers/F9F13_bonus2_ending.md, section 2). Only what he brings differs: the score, the energy and its maximum. A perfect range adds 20 to the maximum
+(table $13656) and nothing clamps it, so a second one makes it 80. **V** (tools/v9k/r6/max80.lua, `make -f Makefile -f tools/v9k/r6.mk r6cap`): the maximum goes from 60 to 80 in state 2, sub-state 7, the refill gives a point every four frames, and POWER's bar takes ten
+cells, columns 13 to 22. The arcade has TIME on the row above it. This edition has one row for both (the MSX2 edition's layout, approved), with TIME from column 22 on: the tenth cell would have covered its T.
+
+**What is new here** (nothing in the way of driving a chip: every write to the V9990 and the OPL4 is round 3's):
+- msx/v9k/v9map5.asm r4_end gives round 5's 40,000 points and returns; msx/v9k/v9flow.asm fl_go then goes on to fb_go, the way that round 2's end takes: a restart, the sound's whole start-up (docs/HW_OPL4.md B1), the range's text, the range.
+- msx/v9k/v9bflow.asm fb_end, the range's end: after round 3 round 4, as before; after round 6 the end of this build's game (what test ROM 63 did after round 5): the V9990's interrupts off and their flags cleared, no map loaded, the front's lasting views back, the name entry or the front.
+  BEST PLAYERS' RD then says 04, the arcade's number for round 5, the last round with a map, until round 7 is there.
+- msx/v9k/v9bonus.asm b9_nas: with a maximum of 60 or more as the range opens, TIME stands one column further to the right from its first picture on (columns 23 to 29), so that nothing moves when the bar grows. With 40, round 3's own case, no cell differs.
+- The test builds' 6 key (msx/gameinit_far.asm), as the 3 key does round 3; 7 bytes of the room that msx/far2.asm kept behind its old block, so that nothing after it moves.
+- The banks that differ from test ROM 63's (its tag kept): 28 (the 6 key), 35 (the range), 46 (r4_end), 60 (fb_end), and 52 and 160, which hold addresses of labels in those.
+
+**V [R6], on the branch's own builds (TAG=64):**
+- **The way in, against round 3's** (tools/v9k/nft57/chain57.tcl: rounds 2 to 6 by keys to their real ends, the bot at the range's sight, FS-A1GT, MoonSound): from fb_go on every step at round 3's time within a millisecond: the start-up at +0.090 s, the text's first
+  picture at +0.210 s, the range at +2.802 s, GO! at +6.024 s, the rating's end at +62.544 s. 48 targets of 48 in both; the maximum 40 to 60 in the first, 60 to 80 in the second; then the name entry with 201,500 points.
+- **The pictures:** the ten cells end at column 22 and TIME starts at 23, from the range's first picture on; with 40 TIME stands at round 3's place (tools/v9k/r6/r6sim.py, four ways: by the 6 key, from round 5, two perfect ranges, one).
+- **The chip's rules** (docs/HW_V9990.md; tools/v9k/hv1, rule 1's model): every rule kept in the range from the 6 key to its own end, rounds 4 and 5 to their ends and on into what follows, the bonus round, the six rounds by F5 with the two video chips in step and drifting, and the whole chain (45,897 pictures).
+- **The sound** (tools/v9k/hs1): every passage of the chain with map 1's volumes; the second range's effects are the first's, count by count.
+- PAUSE does nothing in the six rounds (tools/v9k/hr1/pause.tcl). START at 154 moments of the attract: no wrong picture. Twelve games by chance on the F5 ROM, each from two power-on memories (chance.py): nothing told, no byte read that nobody wrote.
+
+**What is not proven:** no real machine has run test ROMs 57 to 64.

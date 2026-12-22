@@ -10,6 +10,10 @@ finalizar o proximo estágio, o ferro-velho"). The next round's plan: docs/V9990
 This plan covers round 3 and nothing past it. Round 4 is not planned here: after the bonus round this build ends the game
 as it does after map 2 today (the record's name entry, then the front).
 
+**Round 6, the second shooting range, is this same round** (step R6, 2026-12-22, docs/V9990_PLAN.md): since then the range also comes after round 5, with
+the energy and the maximum that he brings, and the game goes on to round 4 after round 3 only. What differs is POWER's bar, which can reach ten cells there, and TIME's
+place beside it.
+
 Marks: **V** verified, **I** inferred.
 
 ## 1. What exists

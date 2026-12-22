@@ -38,8 +38,16 @@ edition, including the two workspace rules the user set aside for it.
 - **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
   - A later map is never surveyed, planned or built before the current one is finished.
   - Speed comes from more work on the current map only.
-  - Round 5, the narcotics factory (the code's map 3, the user's "mapa 5"), is the current one. Its plan:
-    `docs/V9990_ROUND5_PLAN.md`.
+  - **The port goes on past round 5** (the user, 2026-12-22, whose own test of round 5 is still to come and with no real
+    machine at hand for a while: "Que tal continuarmos o port baseando nas regras de desenho do mapa 1 e OPL4 validados no
+    hardware"). Still one round at a time, each finished with its test ROM before the next is looked at. A fault that the user
+    or a player tells of round 5, or of any round, goes first.
+  - Every new round drives the V9990 and the OPL4 by map 1's rules from its first drawing (the standard above), and its test ROM's
+    notes say which rounds no real machine has shown yet.
+  - Round 5, the narcotics factory (the code's map 3, the user's "mapa 5"), is whole since test ROM 57 and waits for the
+    user's test. Its plan: `docs/V9990_ROUND5_PLAN.md`.
+  - Round 6, the second shooting range (the user's "mapa 6"), is the bonus round's own code: step R6 of
+    `docs/V9990_PLAN.md`, test ROM 64. Next: round 7, the OMNI headquarters (the code's map 5, the user's "mapa 7").
 - **Map 4, the junk yard (round 4), is finished as test ROM 56 has it** (the user, 2026-12-19: "a rom 56 ficou perfeita.
   continue o port para o proximo nivel"). Its plan and steps: `docs/V9990_MAP4_PLAN.md`; its known differences: test ROM 56's
   notes.

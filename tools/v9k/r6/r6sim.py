@@ -4,7 +4,8 @@ after it, with nobody at the keys. PREFIX: a build with D4 and its label files.
 
 --from5: by play from round 5, whose end is set as msx/far3.asm x_map_end sets it (STAGE CLEAR, the closing, its text, 40,000 points); else by the 6 key at START.
 --emax N: the maximum of energy he brings (40 a new game's, 60 after a perfect first range). --all: every target counted as hit, the maximum then goes up by 20 (tools/v9k/r6/max80.lua
-does the same in MAME). --out DIR: a PNG of each state's picture.
+does the same in MAME). --out DIR: a PNG of each state's picture, in the colours of that moment: the range's two changes by the line
+(msx/v9k/v9bonus.asm) are not in it, so its upper part may stand in the lower part's colours. For the picture as shown: tools/v9k/bn2/shot.py on openMSX's.
 
 Told: a line a state: the time, the state, TIME, the energy, its maximum, the score, and the bottom line's cells (layer A's names of row 25, the pattern numbers)."""
 import argparse
