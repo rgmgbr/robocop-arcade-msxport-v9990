@@ -3,7 +3,7 @@ without the exchange set, I/O but OUT (n),A and IN A,(n) (inp), and no interrupt
 carry and parity left alone (nothing here reads them). mem is an object with rd(a) and wr(a, v). (nf4) IX and IY, CPL, NEG, SCF, CCF, the
 words between the memory and BC, DE, SP; traps: {address: routine(cpu)}, run in place of what stands there, then RET. (fx58) LD A,I with
 the interrupts' state in P/V, which nothing but it and POP AF sets here, for RET PO and its like. (hr1) LD I,A and IM n: i, im. (eq1) OUTI
-and OTIR (out)."""
+and OTIR (out). (eq1k) DAA right after an ADD, ADC, SUB, SBC or CP (hf, nf: these alone set them here)."""
 
 
 class Z80:
@@ -12,7 +12,7 @@ class Z80:
     def __init__(self, mem, out=None):
         self.m, self.out = mem, out or (lambda p, v: None)
         self.r = dict.fromkeys("ABCDEHL", 0)
-        self.cf = self.zf = self.sf = self.pf = 0
+        self.cf = self.zf = self.sf = self.pf = self.hf = self.nf = 0
         self.pc = self.sp = 0
         self.iff = 1
         self.i, self.im = 0, 1
@@ -68,9 +68,13 @@ class Z80:
     def alu(self, k, v):
         a = self.r["A"]
         if k in (0, 1):
-            t = a + v + (self.cf if k == 1 else 0)
+            c = self.cf if k == 1 else 0
+            t = a + v + c
+            self.hf, self.nf = int((a & 15) + (v & 15) + c > 15), 0
         elif k in (2, 3, 7):
-            t = a - v - (self.cf if k == 3 else 0)
+            c = self.cf if k == 3 else 0
+            t = a - v - c
+            self.hf, self.nf = int((a & 15) - (v & 15) - c < 0), 1
         else:
             t = {4: a & v, 5: a ^ v, 6: a | v}[k]
         self.cf = int(k < 4 and not 0 <= t <= 255 or k == 7 and t < 0)
@@ -251,6 +255,12 @@ class Z80:
             self.cf = 1
         elif op == 0x3F:
             self.cf ^= 1
+        elif op == 0x27:
+            a = self.r["A"]
+            d = (6 if self.hf or a & 15 > 9 else 0) + (0x60 if self.cf or a > 0x99 else 0)
+            self.cf |= int(a > 0x99)
+            a = (a - d if self.nf else a + d) & 255
+            self.r["A"], self.zf, self.sf = a, int(a == 0), a >> 7
         else:
             raise ValueError(f"z80mini: {op:02X}h at {self.pc - 1:04X}h")
 

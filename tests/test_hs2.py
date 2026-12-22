@@ -72,7 +72,7 @@ class Volumes(unittest.TestCase):
 
     def test_the_mix_is_set_in_the_start_up_alone(self):
         """F8h and F9h written with map 1's values, by the start-up's two files and the watch's repeat of it, by nobody else (the wave
-        part's ports have one owner: tests/test_hs1.py Ports)"""
+        part's ports have one owner: tests/test_hs1.py Ports) but a test build's sound key F2, which a player presses (tests/test_eq1k.py)"""
         equ = (ROOT / "msx/equ.inc").read_text()
         self.assertRegex(equ, r"(?m)^OPL_BAL:\s+equ 0\b")
         self.assertRegex(equ, r"(?m)^OPL_MIX:\s+equ 01Bh\+")
@@ -84,10 +84,11 @@ class Volumes(unittest.TestCase):
                 continue
             for line in f.read_text(errors="replace").splitlines():
                 code = line.split(";")[0]
-                if re.search(r"\bld\s+de,0F[89][0-9A-F]{2}h", code) and "opl4" in str(f):
+                if re.search(r"\bld\s+(de,0F[89][0-9A-F]{2}h|d,0F[89]h)", code) and "opl4" in str(f):
                     found.setdefault(f.name, []).append(re.sub(r"\s+", " ", code.strip()))
         self.assertEqual(found, {"okiload.asm": ["ld de,0F800h+OPL_MIX", "ld de,0F900h", "ld de,0F81Bh"], "player.asm": ["ld de,0F81Bh", "ld de,0F900h"],
-                                 "pwdet.asm": ["ld de,0F800h+OPL_MIX"]})        # (the watch's, for a chip that had stopped answering)
+                                 "pwdet.asm": ["ld de,0F800h+OPL_MIX"],         # (the watch's, for a chip that had stopped answering)
+                                 "pwmon.asm": ["ld d,0F8h"]})
 
 
 if __name__ == "__main__":
