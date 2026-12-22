@@ -46,6 +46,8 @@ xck2:
         ld a,(flow)             ; (none once an end is asked: a game over stays one)
         or a
         ret nz
+        if V9K                  ; (hw62) not in this edition: rounds 8 to 10 are not in it, and F1 to F3 are the test ROMs' sound keys
+        else                    ; (msx/opl4/pwmon.asm mn_key): one of them down with F5 asked for a round without a map
         ld a,6                  ; (F13a) F3 held with F5: the round's end leads to the ending (round 10 next:
         call kb_row             ; msx/far2.asm fg_next), the checks' route; row 6 bit 7 F3 (0: pressed)
         if M6_ON                ; (M6a5b: only with map 6 in the ROM; without it main's code byte for byte)
@@ -68,6 +70,7 @@ xck4:
         ld a,9
         endif
         ld (st_round),a
+        endif
 xck3:
         ld a,MQ_STOP            ; (the music and the effects silent at once, as at a map's end: msx/frame.asm
         ld (mus_q),a            ; map_end; then the shutter's sound $30 is never refused for a voice)
