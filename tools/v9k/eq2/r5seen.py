@@ -45,6 +45,7 @@ def spoil(argv, every):
     c = Spoiled(argv[1], argv[2])
     c.every, c.put = every, {}
     told = {(q[0], q[2]) for q in n7seen.once(c)} | {(q[0], q[2]) for q in n7seen.gone(c) if q[1] == "gone"}
+    told |= {(n, w.rstrip("*")) for b in n7seen.blinks(c, 40) for n in range(b[0] + 1, b[0] + b[1]) for w in b[4]}      # (in a crowd: the hole he leaves)
     missed = [(n, w) for n, w in sorted(c.put.items()) if (n, w) not in told]
     print(f"{Path(argv[1]).name}: left out {len(c.put)}, told {len(c.put) - len(missed)}; not told {missed[:10]}")
     return bool(missed)
