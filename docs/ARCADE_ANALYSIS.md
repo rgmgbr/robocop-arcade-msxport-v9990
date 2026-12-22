@@ -1256,9 +1256,14 @@ port use Easy). The port's side: docs/FULL_PORT_PLAN.md, section 8.
   256; $25, $27, $28, $2A, $2C, $2D 3,840 (never removed in practice).
 - **Armour** (`obj_step3` $4B36-$4B4C, REA, with the data at $4B74): types $11, $12, $13, $17, $18,
   $1A, $20 and $21 take damage from weapon 3 only among the shots; a weapon 0 or 1 shot is spent on
-  them. Of these his punch reaches $11, $12 and $13 alone (`punch_ok` $4CF6, read by obj_step4 only;
-  corrected 2026-12-18, JY1): the bar and the clamp lose 4 a punch (MAME: map 3's clamp 28 to 0, map 2's
-  bar 8 to 4 to 0), the slab hops away (its own entry below). $17, $18, $1A, $20 and $21 never feel his
+  them, and the first shot of weapons 0 to 2 that meets one ends the step for this tick ($4B4C bne $4B6C;
+  with any other type the next shot is looked at, $4B68 beq $4A78): each such thing takes one shot a tick,
+  the others of a burst fly on past it (MAME, 45 walks of round 5: 397 ticks with one $1D; the five with two
+  or three have as many slabs or clamps there. Round 5 does so since step HW62; the closed rounds' banks
+  spend every shot that meets one in the tick). Of these his punch reaches $11, $12 and $13 alone
+  (`punch_ok` $4CF6, read by obj_step4 only; corrected 2026-12-18, JY1): the bar and the clamp lose 4 a
+  punch (MAME: map 3's clamp 28 to 0, map 2's bar 8 to 4 to 0), the slab hops away (its own entry below).
+  $17, $18, $1A, $20 and $21 never feel his
   fist, and his attack shoots beside them (MAME j4f: 3 punches with the magnet's box in his fist's and 5
   with the press's, never their +$31 bit 0, energy 1). The damage by weapon (`weapon_damage` $4B70): 1, 1, 4, 12.
   The shots of weapons 2 and 3 are not spent: each hits an object once (+$2A keeps the shot's index).

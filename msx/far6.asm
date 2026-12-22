@@ -1008,7 +1008,14 @@ tsh2:
         bit TFB_ARMOUR,(iy+TR_FLAGS)
         jr z,tsh3
         cp 3
+        if J5B                  ; (hw62: $4B40-$4B4C leave obj_step3 at the first shot of weapons 0 to 2 that meets an armoured thing: one a
+        jr nc,tsh3              ; tick is spent on it, the others fly on; all three of a burst ended in it at once)
+        pop hl                  ; (the way back into th_scan and its loop's count go; the carry is still cp's: th1 leaves the boxes and the
+        pop bc                  ; shots for his punch and its touch, as obj_step4 and obj_step5 still run)
+        ret
+        else
         ret c
+        endif
 tsh3:
         ld e,a
         ld d,0
