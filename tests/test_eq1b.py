@@ -90,6 +90,15 @@ class Built(unittest.TestCase):
             self.assertEqual(r.c.lines[f, line - AHEAD][e], r.c.lines[f, 211][e], f"entry {e}, shown from line {line}")
         self.assertNotEqual([r.c.lines[f, 190][e] for e in FIRST], [r.c.lines[f, 211][e] for e in FIRST])
 
+    def test_the_way_in(self):
+        """b9_in with the text page's fill taking 5 to 25 ms: no name, colour or register changes for a whole frame after the text's display-off; the
+        display on within 2 lines of frame 2's interrupt (the score alone for two whole frames), the range's colours, all of them, in frame 4's blank"""
+        for fill in (5, 12, 17, 21, 25):
+            first, on, own = rangesim.Range(PRE).way_in(fill)
+            self.assertGreaterEqual(first, 1, f"a fill of {fill} ms: {(first, on, own)}")
+            self.assertTrue(2 <= on < 2 + 2 / 262, f"a fill of {fill} ms: {(first, on, own)}")
+            self.assertEqual(own, 4, f"a fill of {fill} ms: {(first, on, own)}")
+
     def test_the_end_of_the_range(self):
         """b9_black from 16 places of the frame: the display off within 3 lines of a frame's interrupt; then a whole picture's time in which nothing is
         written but the colours by lines (R#10, 11, 13, 14 and the palette), before b9_tnm"""
