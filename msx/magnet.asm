@@ -164,6 +164,11 @@ mg_sound:                       ; $930A: $12 when x is within (camera - 32, came
         or a
         sbc hl,de
         ret nc
+        if V9K                  ; (hw62h) not in the round's first tick, whose picture READY? covers for 1.2 seconds: the opening asks for the
+        ld a,(V9_HOLD)          ; hum itself, 8 frames before the shutter's $30, as in the arcade (msx/v9k/v9shut4.asm sho2; $12 at frame 291,
+        dec a                   ; $30 at 299)
+        ret z
+        endif
         ld a,012h
         jp sfx
 
