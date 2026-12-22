@@ -96,22 +96,24 @@ class Round5:
         self.pk = struct.unpack("<H", self.moved(L["tk_pk"])[1:])[0]
 
     def sixty(self, rows):
-        """test ROM 60's: the push put on once his tick was over, in his states 0, 1, 3 and 4, but worked out in 0 and 1 alone, and the grip from these two"""
+        """test ROM 60's: the push put on once his tick was over, in his states 0, 1, 3 and 4, but worked out in 0 and 1 alone, and the grip from these two,
+        whatever change of his waits, in a new life's ticks too"""
         L = self.L
         for i, (at, own, new) in enumerate(rows):
             if at in (L["sa_ax"], L["st_knock"]):
                 rows[i] = at, own, own
             elif at == L["pga_j"]:
                 rows[i] = at, own, b"\xC3" + struct.pack("<H", L["X10_pg_aim_x"] - L["RS5_10"])
-        w = lambda n: struct.pack("<H", L[n])                                                                    # noqa: E731
+        w = lambda n: struct.pack("<H", L.get(n) or self.L17[n])                                                 # noqa: E731
         self.was = (b"\x5F\xAF\x32" + w("CL_P") + b"\x3A" + w("r_state") + b"\xFE\x02\xC8\xFE\x05\xD0\x7B\x6F\x17\x9F\x67\xED\x5B" + w("r_lastx")
                     + b"\x19\x22" + w("rx") + b"\xC9")
         a, n = L["FAR17_BANK"] * BANK + self.L17["x_o13"] - 0xA000, self.L17["x_end17"] - self.L17["x_o13"]
-        st, grip, f236 = b"\x3A" + w("r_state") + b"\xFE", b"\x3E\x01\x32" + w("CL_G"), b"\x21" + w("r_f236")
-        for own, sixty in ((st + b"\x05\x30", st + b"\x02\x30"),                # (the push; the grip, which asked for no change that waits, nor while he dies)
-                           (f236 + b"\xCB\x76\xC0" + st + b"\x05" + grip + b"\xD0", f236 + st + b"\x02\xD0" + grip + b"\0" * 3)):
-            k = self.rom.index(own, a, a + n)
-            self.rom[k:k + len(own)] = sixty
+        k = self.rom.index(b"\x3A" + w("r_state") + b"\xFE\x05\x30", a, a + n)                                    # (the push)
+        self.rom[k + 4] = 2
+        k = self.rom.index(b"\x21" + w("r_f236") + b"\x3A" + w("r_invul"), a, a + n)
+        grip = (b"\x21" + w("r_f236") + b"\x3A" + w("r_state") + b"\xFE\x02\xD0\x3E\x01\x32" + w("CL_G") + b"\xAF\x32" + w("ST3_E") + b"\x32" + w("ST3_W")
+                + b"\x3E\x03\x32" + w("r_next") + b"\xCB\xF6\xC9")
+        self.rom[k:k + len(grip)] = grip
 
     def floor(self, c):
         """the flat floor of the pair's place, y 624 ($18B1E): falling and at it or past it, he stands on it"""
@@ -330,6 +332,24 @@ class Clamps(unittest.TestCase):
             r.z.traps[r.L["robocop"]] = lambda c: None                          # (his task was over with it: the clamps' ticks alone)
             self.assertEqual(r.tick(0)[1], 3)
             self.assertEqual((r.get("CL_G", 1), r.get("ST3_E", 1), r.get("r_next", 1), r.get("r_f236", 1) & 0x40), (2, 1, 0, 0x40))
+
+    def test_a_new_life_is_let_go(self):
+        """in a new life's 128 ticks without losses ($FFB54F) $9412 lets him go in the very tick in which the pair closes, and both break in the next: he walks
+        on (MAME: a walk by dice with a continue, ticks 1785-1788). The arcade's objects take a turn more in the first of them, then stand for 34 (his gun's
+        draw, which the port leaves out): the port's last 33 hold him, as a death a tick earlier does there (in openMSX as in MAME: q1c let go, q2c held)"""
+        for left, states in ((35, [0, 0, 0, 0]), (34, [0, 0, 3, 3])):
+            r, broken = Round5(PRE), []
+            r.z.traps[r.L["fx_keep"]] = lambda c: (broken.append(r.get("en_var", 1)), r.put("en_dead", 1, 1))           # (en_damage, 64 of its 28)
+            r.start(x=521, st=0, push=1, clamps=(506.640625, 547.359375))
+            r.m.b[r.block(4) + r.L17["en_ph"] - r.L17["en_type"]] = 0x0F
+            r.put("r_invul", left, 1)
+            got = [r.tick(joy) + (len(broken),) for joy in (42, 8, 8, 8)]
+            self.assertEqual([g[1] for g in got], states)
+            if left == 35:                                                      # (both, one after the other, in the tick after the closing one)
+                self.assertEqual([(x, n) for x, _, n in got[:3]], [(522, 0), (524, 0), (526, 2)])
+                self.assertEqual((broken, r.get("CL_G", 1), r.get("ST3_E", 1)), ([1, 2], 0, 0))
+            else:
+                self.assertEqual((broken, r.get("CL_G", 1)), ([], 1))
 
     def test_none_waits_for_a_new_life(self):
         """dying ($17E80) he is not moved, and no push is left over for the first tick of the new life"""
