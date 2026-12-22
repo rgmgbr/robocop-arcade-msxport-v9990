@@ -13,6 +13,53 @@ j_van_wo:    ld a,FAR12_BANK     ; (map 2's van's VN_WO; here map 4's arrest set
         include "gren_ram.inc"  ; (the grenades' slots, drawn over the boss's picture)
         include "bike_ram.inc"  ; (bk_res, the street actor's home held; the movers' types)
         include "boss4.asm"     ; (its pieces' table b4_tab: FAR10's, msx/equ.inc B4TAB_AT)
+        if V9K
+; (eq1s, 2026-12-21; msx/boss4.asm bt_set, from T, the boss point, on) The vehicles' wait in map 1's order (msx/ed209.asm et_wait): the
+; round's tune plays on while a record still waits in one of the three queues or apart; when none does, its fade, the arcade's 63 ticks,
+; the vehicles with their tune. (Test ROMs 56-59 faded at T, before the wait.) Nobody at T: the fade at T, the vehicles at T + 63, the
+; arcade's ticks. CY: not yet (B4Q_T stands at T while somebody waits); Z: now; else the fight's ticks
+b4_wait:
+        ld a,(B4Q_WF)
+        or a
+        jr z,bw2
+        call b4_who
+        ld hl,0FFFFh
+        jr nz,bw1
+        xor a
+        ld (B4Q_WF),a
+        ld a,MQ_FADE
+        ld (mus_q),a
+        inc hl
+bw1:    ld (B4Q_T),hl
+        scf
+        ret
+bw2:    ld hl,(B4Q_T)
+        ld de,63
+        or a
+        sbc hl,de
+        ret c
+        ret nz
+        call b4_who             ; (nobody can queue up behind the fade, the camera locked and the records read: asked all the same,
+        ret z                   ; the user's rule: no enemy comes at or after the boss's death)
+        ld hl,62
+        ld (B4Q_T),hl
+        scf
+        ret
+b4_who: ld hl,sp_q              ; NZ while one of the three queues or a place apart (msx/v9k/v9gate.asm sp_ap) holds a record (the
+        ld a,(hl)               ; arcade's 62 records are all in by T)
+        ld de,SPQ_LEN
+        add hl,de
+        or (hl)
+        add hl,de
+        or (hl)
+        ld hl,sp_ap
+        ld b,SP_AP4
+bw3:    or (hl)
+        inc hl
+        djnz bw3
+        or a
+        ret
+        endif
         if $ > 0B800h
         error "msx/far11.asm: code at B800h on (the MSX Pico+ rule)"
         endif

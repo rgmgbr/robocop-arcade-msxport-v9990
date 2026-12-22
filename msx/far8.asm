@@ -27,7 +27,7 @@ vux1:
         ret
         endif
         if V9K & VAN_D1
-vt_xs2c:                        ; (m2tg2, D1: msx/van.asm vt_set) CY while map 2's street walkers keep the van waiting
+vt_xs2c:                        ; (m2tg2, D1: msx/van.asm vt_who) CY while map 2's street walkers keep the van waiting
         ld hl,(VQ_T)            ; (vt_xs2), VAN_BLW ticks at most from T + 63 (the deadlock guard; the backlog before it
         ld de,63+VAN_BLW        ; has no cap, as map 1's et_wait). Here, past van_tab.inc, so that FAR8's code and tables
         or a                    ; stay at their places
@@ -52,6 +52,44 @@ vd_row:                         ; (HV1, 2026-12-20, msx/van.asm vds_c, a step of
         ld hl,VD_BUF
         ld bc,128*256+V9_VRAM
         otir
+        ret
+        endif
+        if V9K & VAN_D1
+vt_run:                         ; (eq1s, msx/van.asm vt_xs2: m2tg's loop) IX -> B slots' blocks: CY while one of them is a street walker
+        ld a,(ix+0)             ; ($2B, $09, $01 but variant 4, $1D but variant 2) on the window, the camera's range (camera - 16,
+        or a                    ; camera + 272], or beside it: one made at this very tick stands on its left edge, or up to VAN_BY
+        jr z,vtr3               ; px right of it, and walks in: the van would come in his first steps
+        ld a,(ix+en_type-en_on)
+        cp 02Bh
+        jr z,vtr2
+        cp 009h                 ; (map 2's chainsaw thug walks the street too)
+        jr z,vtr2
+        ld c,4
+        cp 001h
+        jr z,vtr1
+        ld c,2
+        cp 01Dh
+        jr nz,vtr3
+vtr1:   ld a,(ix+en_var-en_on)
+        cp c
+        jr z,vtr3
+vtr2:   ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,WORLD_X0-16
+        or a
+        sbc hl,de
+        jr c,vtr3
+        ld de,288+VAN_BY+1
+        or a
+        sbc hl,de
+        ret c
+vtr3:   ld de,SL_LEN
+        add ix,de
+        djnz vt_run
+        or a
         ret
         endif
         if $ > 0B800h

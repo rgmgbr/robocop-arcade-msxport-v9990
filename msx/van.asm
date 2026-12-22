@@ -30,6 +30,10 @@ VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next li
 VQ_PL:     equ ED_PH+10
 VAN_D1:    equ 1                ; (m2j) D1 (a): 1 the van waits for the street's backlog at T + 63 (0: it comes at once)
 VAN_BLW:   equ 1800             ; (m2j) its cap in ticks (m2tg: 300 -> 1800, a deadlock guard only: map 1's et_wait has none)
+VAN_BLE:   equ 150              ; (eq1s) and after the fade's 63 ticks: map 1's G_EDIN (msx/v9k/v9gate.asm), ED-209's last wait
+VAN_BY:    equ 32               ; (eq1s) px right of the window's edge where a walker who has just come still counts (record 63's 48)
+VQ_WF:     equ ED_PH+7          ; (eq1s; VQ_R, the V9938 set-up's, which never runs here) not 0 from T while the round's tune plays
+                                ; on, somebody still waiting; 0 once its fade is asked (VQ_T counts from there)
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
 ; (kept: ED_PH+2 bm_on, +6 ed_job, +11-16 the explosion's requests, +19 ex_job, +24 on the motorcycle's)
@@ -141,8 +145,12 @@ x_vb_tick:
         ret c
         ld a,1
         ld (ED_PH),a
+        if V9K & VAN_D1         ; (eq1s) the fade is vt_set's: when nobody waits any more, map 1's order (msx/ed209.asm et_wait)
+        ds 5
+        else
         ld a,MQ_FADE
         ld (mus_q),a
+        endif
         if V9K                  ; (m2j, msx2.md (b) 10) the V9990 edition draws the van with no V9938 set-up: VQ_SET 4 at
         ld hl,0FFFFh            ; T (vq_load never runs, nor its holds: b5's movers dropped, b6's street actor evicted),
         ld (VQ_T),hl            ; and VQ_T from -1, so that VQ_T 63 is T + 63: the tune and van_spawn at T + 63, the van's
@@ -162,7 +170,7 @@ x_vb_tick:
         endif
         ld (VQ_PH),a
         ld a,VB_R0
-        ld (VQ_R),a
+        ld (VQ_R),a             ; (eq1s: VQ_WF, the round's tune plays on)
         ld a,VB_C0
         ld (VQ_C),a
         ld hl,(st_cam_max)      ; (the V9958's ring left of the view given up, as ED-209's)
@@ -212,74 +220,89 @@ vt_lock:
         ld (VQ_T),hl
         ret
 vt_set:
+        if V9K & VAN_D1         ; (m2j, D1 (a): docs/V9990_MAP2_PLAN.md D1) the street's backlog comes in first and the van waits for it,
+        ld a,(ED_PH)            ; as ED-209 does on map 1. ED_PH 2 on: the van's life
+        cp 2
+        jp nc,van_life
+        ld a,(VQ_WF)            ; (eq1s, 2026-12-21) in map 1's order (msx/ed209.asm et_wait), which rounds 2, 4 and 5 had the other way
+        or a                    ; round (the fade at T, then the wait: up to 62 s with no music): the round's tune plays on while
+        jr z,vts0               ; anybody still waits; when nobody does, the fade, the arcade's 63 ticks, the van with its tune.
+        call vt_who             ; Nobody at T: the fade at T and the van at T + 63, the arcade's ticks
+        ret c                   ; (VQ_T counts from T: vt_xs2c's cap)
+        xor a
+        ld (VQ_WF),a
+        ld h,a
+        ld l,a
+        ld (VQ_T),hl
+        ld a,MQ_FADE
+        ld (mus_q),a
+        ret
+vts0:   ld hl,(VQ_T)
+        ld de,63
+        or a
+        sbc hl,de
+        ret c
+        ld de,VAN_BLE           ; (a walker who has come on the window meanwhile holds it VAN_BLE ticks at most, as map 1's
+        sbc hl,de               ; v9g_edin holds ED-209)
+        call c,vt_who
+        ret c
+        else
         ld hl,(VQ_T)
         ld de,63
         or a
         sbc hl,de
         jr c,vt_wait
-        if V9K & VAN_D1         ; (m2j, D1 (a): docs/V9990_MAP2_PLAN.md D1) the street's backlog comes in first and the van
-        ld a,(ED_PH)            ; waits for it from T + 63, as ED-209 does on map 1 (msx/ed209.asm et_wait: v9g_blog, CY
-        cp 2                    ; while a record waits in the street's queue or apart), VQ_T counting on; (m2tg2) with
-        jp nc,van_life          ; no cap, as et_wait has none (VAN_BLW let the van in with records queued, and D1's end
-        ld a,FAR24_BANK         ; rule dropped them: b5's CLS). ED_PH 2 on: the van's life, as VQ_T past 63 before
-        ld hl,g_blogf
-        call fx_far
-        ret c
-        call vt_xs2c            ; (m2tg2) and no street walker of map 2's crowd slots (XS_B2) on the window (m2tg's
-        ret c                   ; vt_xs2), VAN_BLW ticks at most: the deadlock guard only (msx/far8.asm)
-        jr vts_go
-        ds 6                    ; (m2tg2) vt_set keeps its length: FAR8's code after it stays at its place
-vts_go:
-        else
         jp nz,van_life
         endif
-        ld a,2                  ; T + 63: the boss tune and the van with its riders
+vts_go: ld a,2                  ; the boss tune and the van with its riders
         ld (ED_PH),a
         ld (mus_q),a
         call vn_init
-        ret
 vt_wait:
         ret
         if V9K & VAN_D1
-vt_xs2:                         ; (m2tg, D1) CY while a street walker is in map 2's first run of crowd slots (XS_B2) on the
-        ld ix,XS_B2             ; window: v9g_blog's walkers ($2B, $01 but variant 4, $1D but variant 2, any x within the
-        ld b,XS_N2              ; camera's range) walk sl_blk, fo_blk, map 1's XS_B1 and XS_BB, not XS_B2
-vx2a:   ld a,(ix+0)
+vt_who:                         ; (eq1s) CY: somebody still waits. The records apart join the street's queue as it has room (v9g_blog's
+        ld a,FAR24_BANK         ; g_join; its answer, map 1's slots, is not asked for here)
+        ld hl,g_blogf
+        call fx_far
+        ld a,(sp_q)             ; a record in the street's queue or apart: no cap, as et_wait has none (nobody is left out, and
+        ld hl,sp_ap             ; nobody comes at or after the van's death)
+        ld b,VT_APN
+vtw1:   or (hl)
+        inc hl
+        djnz vtw1
         or a
-        jr z,vx2n
-        ld a,(ix+en_type-en_on)
-        cp 02Bh
-        jr z,vx2w
-        cp 009h                 ; (map 2's chainsaw thug walks the street too)
-        jr z,vx2w
-        ld c,4
-        cp 001h
-        jr z,vx2v
-        ld c,2
-        cp 01Dh
-        jr nz,vx2n
-vx2v:   ld a,(ix+en_var-en_on)
-        cp c
-        jr z,vx2n
-vx2w:   ld l,(ix+en_x-en_on)
-        ld h,(ix+en_x-en_on+1)
-        ld de,(cam_x)
+        scf
+        ret nz
+        jp vt_xs2c              ; or a street walker: VAN_BLW ticks at most (msx/far8.asm), then vt_xs2
+vt_xs2: ld hl,vt_tab            ; (m2tg, D1) CY while a street walker of any slot is on the window or about to come on it
+vtx1:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ld a,b
         or a
-        sbc hl,de
-        ld de,WORLD_X0-16
-        or a
-        sbc hl,de
-        jr c,vx2n
-        jr z,vx2n
-        ld de,289
-        or a
-        sbc hl,de
-        ret c                   ; (on the window: CY)
-vx2n:   ld de,SL_LEN
-        add ix,de
-        djnz vx2a
-        or a
+        ret z
+        push hl
+        push de
+        pop ix
+        call vt_run             ; (msx/far8.asm)
+        pop hl
+        jr nc,vtx1
         ret
+VT_APN:    equ 7                ; (msx/v9k/v9gate.asm SP_APN)
+vt_tab: dw sl_blk               ; map 2's slots that hold a walker
+        db 2
+        dw fo_blk
+        db FO_N
+        dw XS_B2
+        db XS_N2
+        dw XS_BB
+        db XS_N2B
+        ds 3
+        ds 5                    ; (vn_init and all after it stay at their places)
         endif
 
 vn_init:                        ; van_spawn: the van at (1616, 735), energy 12, its riders queued

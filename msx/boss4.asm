@@ -23,6 +23,9 @@ B4Q_SET:   equ ED_PH+5          ; the set-up: 0 the band's tiles, 1 its copy int
                                 ; 3 the pages, 4 done
 B4Q_R:     equ ED_PH+7          ; the band's next map row and column
 B4Q_C:     equ ED_PH+8
+        if V9K
+B4Q_WF:    equ B4Q_R            ; (eq1s; the V9938 set-up's, which never runs here) not 0 from T while the round's tune plays on, somebody
+        endif                   ; still waiting; 0 once its fade is asked (B4Q_T counts from there)
 B4Q_PC:    equ ED_PH+9          ; the loader's piece and line
 B4Q_PL:    equ ED_PH+10
 B4Q_ST:    equ ED_PH+17         ; a job step's part (0 the first, 1 a split piece's or the restore's second)
@@ -155,8 +158,12 @@ x_b4_tick:
         ret nz
         ld a,1
         ld (ED_PH),a
+        if V9K                  ; (eq1s) the fade is b4_wait's: when nobody waits any more, map 1's order (msx/ed209.asm et_wait)
+        ds 5
+        else
         ld a,MQ_FADE
         ld (mus_q),a
+        endif
         if V9K                  ; (jy2) no V9938 set-up for the V9990 edition, as map 2's van (msx/van.asm): B4Q_SET 4 at T
         ld hl,0FFFFh            ; (b4_load never runs) and B4Q_T from -1, so that the tune and the vehicles come at T + 63
         ld (B4Q_T),hl           ; (MAME: the boss point's tick 1465, the vehicles' 1528: tools/mamewalk_map4.lua's clear)
@@ -173,7 +180,7 @@ x_b4_tick:
         ld (B4Q_ST),a
         ld (B4Q_TURN),a
         ld a,B4_BR0
-        ld (B4Q_R),a
+        ld (B4Q_R),a            ; (eq1s: B4Q_WF, the round's tune plays on)
         ld a,B4_BC0
         ld (B4Q_C),a
         ld hl,(st_cam_max)      ; (the V9958's ring left of the view given up, as ED-209's)
@@ -224,31 +231,20 @@ bt_lock:
         ret
         endif
 bt_set:
+        if V9K                  ; (jy5) whoever the crowd's gate still holds comes in first, as map 2's backlog before the van; those
+        call b4_wait            ; alive fight on beside the vehicles, through the arrest too. (eq1s) In map 1's order (b4_wait, at
+        ret c                   ; this file's end): the round's tune plays on till then, then its fade and the 63 ticks
+        jp nz,b4_life
+        jr btw2
+        ds 34                   ; (b4_init and all after it stay at their places)
+btw2:
+        else
         ld hl,(B4Q_T)
         ld de,63
         or a
         sbc hl,de
         ret c
         jp nz,b4_life
-        if V9K                  ; (jy5) whoever the crowd's gate still holds comes in first, as map 2's backlog before the
-        ld hl,sp_q              ; van (the arcade's 62 records are all in by then): the set waits at T + 62 while one of
-        ld a,(hl)               ; the three queues or a place apart (msx/v9k/v9gate.asm sp_ap) holds a record. Those alive
-        ld de,SPQ_LEN           ; fight on beside the vehicles, through the arrest too
-        add hl,de
-        or (hl)
-        add hl,de
-        or (hl)
-        ld hl,sp_ap
-        ld b,SP_AP4
-btw1:   or (hl)
-        inc hl
-        djnz btw1
-        or a
-        jr z,btw2
-        ld hl,62
-        ld (B4Q_T),hl
-        ret
-btw2:
         endif
         ld a,2                  ; T + 63: the boss tune and boss4_spawn
         ld (ED_PH),a
