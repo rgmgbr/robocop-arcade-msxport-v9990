@@ -85,8 +85,8 @@ READERS = {
 # the places that write the palette, or call a writer that waits for no blank: when they do it
 PALETTE = {
     ("v9r.asm", "sw1"): "the frame's blank (swap asks VR first)", ("v9r.asm", "bw_run"): "a line's blank (HR), an entry a line",
-    ("v9hud4.asm", "h4_pal"): "a line's blank, as bw_run", ("v9bflow.asm", "scr1"): "a line's blank, as bw_run (STAGE CLEAR)",
-    ("v9boss4.asm", "m7_pe1"): "the frame's blank", ("v9map4.asm", "r4_p17"): "a set-up: the display off",
+    ("v9bflow.asm", "scr1"): "a line's blank, as bw_run (STAGE CLEAR)",
+    ("v9map4.asm", "r4_p17"): "a set-up: the display off",
     ("v9map5.asm", "r4_p17"): "a set-up: the display off", ("v9rset.asm", "mpr0"): "a set-up: the display off",
     ("v9boot.asm", "vo4"): "the frame's blank (the opening's end)", ("v9boot.asm", "vbp4"): "the frame's blank (vb_palw waits for VR)",
     ("v9shut4.asm", "s4kb1"): "the frame's blank", ("v9shut4.asm", "s4pw4"): "the frame's blank (s4_palw waits for VR)",
@@ -96,7 +96,7 @@ PALETTE = {
     ("v9text.asm", "sqr1"): "STAGE CLEAR's end, after the closing: the display off",
     ("v9front.asm", "fv_ent"): "the front's own: the frame's blank, or the display off (chip.py rule 7 sees each)",
     ("v9bonus.asm", "b9_in"): "the round's first picture, before it: the display off", ("v9bonus.asm", "b9in1"): "as b9_in",
-    ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (b9_pq waits 16 lines from its VI)",
+    ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (by line 227's interrupt, VR asked, since EQ1; till test ROM 59 16 lines from the VI by the timer)",
     ("v9bonus.asm", "b9c1"): "a line's blank, as bw_run",
 }
 # (rules 17, 18) the V9990's frame and line interrupt, by the sources: where its work starts, by file. The tables that give one of its calls another target
