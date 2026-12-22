@@ -108,6 +108,8 @@ b9_go:                          ; (msx/game.asm's restart, the front's mode 3: i
         call map8               ; x_front): docs/HW_OPL4.md. (Its 95 ms: the text 4 frames after the arcade's.) Under B800h:
         call snd_init           ; the MSX Pico+ rule
         call pcm_front
+        ld a,2                  ; (HW61) ISR_RAM's routine is a jump here: the refills' gate (b9_ion) as in the other rounds
+        ld (pcm_fr),a
         ld a,SPR_BANK
         call map8
         if $ > 0B800h
@@ -522,6 +524,10 @@ b9_ion:                         ; IM 2, the routine in RAM (B9R_AT, entered from
         ld (ISR_RAM),a
         ld hl,B9R_AT
         ld (ISR_RAM+1),hl
+        ld hl,b9_gt             ; (HW61) V9_GATE's own bytes there: msx/sound.asm rfi_on, for the refill at the music tick's end (sr_end)
+        ld de,V9_GATE
+        ld bc,b9i1-b9_gt
+        ldir
         ld a,IM2_TAB/256
         ld i,a
         im 2
@@ -571,8 +577,8 @@ b9i0:   push bc
 b9_gt:                          ; ISR_RAM's routine while a V9958 refill runs with the interrupts on (msx/v9k/v9boot.asm
         push af                 ; v9_gate's way): the V9990's line interrupt served, so the colours by lines keep their lines;
         in a,(V9B_INT)          ; any other back with the interrupts off, still pending: it comes again after the refill ((HW61)
-        and 2                   ; its frame's too: the whole blank's work ran inside the refill)
-        jr nz,b9i0
+        and 2                   ; its frame's too: the whole blank's work ran inside the refill). b9_ion copies it to V9_GATE as well
+        jp nz,b9i0+B9D
         pop af
         reti
 b9i1:   push bc
@@ -1072,6 +1078,9 @@ b9_rs:                          ; the loader's turn, from where it left
         pop bc
         ret
 B9R_LEN:   equ $-b9r_rom
+        if b9i1-b9_gt != V9_ILH-V9_GATE
+        error "msx/v9k/v9bonus.asm: b9_gt is not of v9_gate's length"
+        endif
         if B9R_AT+B9R_LEN > B9V
         error "msx/v9k/v9bonus.asm: the RAM routines past B9V"
         endif

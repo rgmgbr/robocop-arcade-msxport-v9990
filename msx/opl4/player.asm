@@ -346,7 +346,11 @@ oi_fm:
         cpl
         and OP_LVL
         ld (op_lvl),a
+        if V9K
+        ld a,(sfx_qh)           ; (HW61) psg_mix is ok_qh here (msx/opl4/oki.asm ok_play): no old phrase of the ring plays when the watch or a
+        else                    ; sound key writes the registers again amid a game
         ld a,0BFh               ; (the effects' PSG writes take the tune's mixer: no tune voice on the PSG)
+        endif
         ld (psg_mix),a
         jp op_quiet
 oi_set:

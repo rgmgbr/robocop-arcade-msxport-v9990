@@ -221,6 +221,9 @@ stk_x:
         ret
 stk_opl:
         push iy
+        if V9K
+        call ok_play            ; (HW61) the OKI's phrases asked for (msx/opl4/oki.asm)
+        endif
         call opl_tick
         call ok_tick            ; (OR2) the OKI's phrases keyed off at their ends (msx/opl4/oki.asm)
         pop iy
@@ -1056,13 +1059,11 @@ x_pcm_line:                     ; (the front's line interrupt, msx/isr.asm pcm_f
         jp sw_arm
         if V9K
 rfi_on:                         ; (RH2, F2) a V9958 refill with the interrupts on, ISR_RAM's routine V9_GATE meanwhile
-        push af                 ; (FZ1) never with a front's routine at ISR_RAM (pcm_fr: msx/far3.asm fisr_rom, far9's
-        ld a,(pcm_fr)           ; bisr_rom, far13's nisr_rom). That is code from ISR_RAM's first byte, not a jump, and
-        or a                    ; V9_GATE's address over its 2nd and 3rd bytes made it "push af / jp (hl)": an interrupt
-        jr nz,rfo_fr            ; amid the refill (the V9990's frame, its clock drifting against the V9958's) jumped
-        ld a,2                  ; through HL (test ROM 31's crash at BEST PLAYERS' typing on an FPGA V9990)
-        ld (V9_GMSK),a          ; (HW61) the V9990's line interrupt alone: its frame waits for the refill's end
-        pop af
+        push af                 ; (FZ1) never with a front's routine at ISR_RAM (pcm_fr 1: msx/far3.asm fisr_rom, far13's
+        ld a,(pcm_fr)           ; nisr_rom; the shooting range's 2 is a jump: HW61). That is code from its first byte, and
+        dec a                   ; V9_GATE's address over its 2nd and 3rd bytes made it "push af / jp (hl)": an interrupt
+        jr z,rfo_fr             ; amid the refill (the V9990's frame, its clock drifting against the V9958's) jumped
+        pop af                  ; through HL (test ROM 31's crash at BEST PLAYERS' typing on an FPGA V9990)
         ld hl,(ISR_RAM+1)       ; (msx/v9k/v9boot.asm v9_gate): the V9990's interrupts reach its dispatcher, so the
         ld (V9_NEST),hl         ; HUD's raster swaps keep their lines (the refills held them off up to 6.6 lines);
         ld hl,V9_GATE           ; any other comes back with the interrupts off and waits for the refill's end. HL lost
@@ -1277,10 +1278,12 @@ arm_split:                      ; the split's line interrupt next, its routine's
         or a
         ld a,FR_R19S
         jr nz,arm_r19
+        if V9K == 0             ; (HW61: the V9990 edition runs on the R800 alone)
         ld a,(cpu_r8)
         or a
         ld a,SPLIT_R19Z
         jr z,asp1
+        endif
         ld a,SPLIT_R19E
 asp1:
         call arm_r19
@@ -1375,11 +1378,17 @@ pst1:
         ld b,d
         ld e,(ix+PS_CH)
         if V9K
-        call scc_per            ; (HW61) position 0 from here: the refills' clock too
+        ld a,i                  ; (HW61) position 0 and the refills' clock from here, the interrupts off between them: a band of the
+        di                      ; V9990's there (17 lines) would leave the ring 8 samples short to the effect's end. As they were
+        push af                 ; after it (P/V)
+        call scc_per
         call pcm_now
         ld (pcm_t0),hl
         ld hl,0
         ld (pcm_fra),hl
+        pop af
+        ret po
+        ei
         ret
 pcm_now:                        ; HL = the turbo R's timer (a count 3.911 us): E7h on both sides of E6h, the count moves between
         in a,(0E7h)             ; the reads (the handbook); A lost
@@ -1420,6 +1429,9 @@ ps_free:                        ; silent; its channels the music's again (their 
         ld hl,pcm_own
         and (hl)
         ld (hl),a
+        if V9K                  ; (HW61) no tune plays on channel 2, the effects' only one here (tools/msxmusic.py), and ps_quiet has silenced
+        ret                     ; it: its voice is not written again. The tick could be amid that write as the next effect took the channel:
+        else                    ; period 0 and volume 0 over it, a shot without a sound
         ld a,(opl_on)           ; (S1ab) with an OPL, mus_v is its player's
         or a
         ret nz
@@ -1445,6 +1457,7 @@ pf2:
         djnz pf1
         pop ix
         ret
+        endif
 
 ps_quiet:                       ; its channels' volumes 0 (slot 0: channel 4 too, its waveform being 3's)
         ld e,(ix+PS_CH)
@@ -2457,12 +2470,11 @@ x_snd_run:                      ; (SR1, V9K) j_snd_tick, from msx/isr.asm snd_is
         ei
         jr x_snd_run
 sr_end:                         ; (HW61) an effect's ring filled once more: from the VBL's refill to line 0's there are 50 lines, and
-        ld a,(pcm_s+PS_ON)      ; not every V9958 is known to raise a line interrupt between them. Not in the front (its routine
-        dec a                   ; takes no refill with the interrupts on: rfi_on), nor at 50 Hz (its refills go by the lines), nor
-        ret nz                  ; amid a refill that this tick's caller cut (V9_GATE at ISR_RAM). DE kept, as x_snd_tick does
-        ld a,(pcm_fr)
-        ld hl,pcm_pal
-        or (hl)
+        ld a,(pcm_s+PS_ON)      ; not every V9958 is known to raise a line interrupt between them. Not at 50 Hz (its refills go by
+        dec a                   ; the lines), nor amid a refill that this tick's caller cut (V9_GATE at ISR_RAM). DE kept, as
+        ret nz                  ; x_snd_tick does
+        ld a,(pcm_pal)
+        or a
         ret nz
         push de
         ld hl,(ISR_RAM+1)

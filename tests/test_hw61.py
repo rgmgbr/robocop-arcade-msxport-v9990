@@ -8,6 +8,7 @@
 - the palette writes of the windows of rounds 2, 4 and 5 hold no interrupt off for more than two lines;
 - the effects' ring (msx/sound.asm) is whole under every phase of the two video chips, which drift against each other on a real machine: the bank's own code in
   a small Z80 with a clock (tools/v9k/hw61/ring.py), the V9990's interrupts holding the V9958's off for as long as the longest band of colours."""
+import ast
 import json
 import os
 import re
@@ -236,21 +237,97 @@ class Ring(unittest.TestCase):
                 self.assertEqual((r19[-2], r19[-1]), (0, r19[0]))
                 self.assertLessEqual(max(gap[1:] if frame == 262 else gap[2:]), 34 if frame == 262 else 42)
 
-    def test_a_phrase_lets_the_frame_in(self):
-        """the gate's mask: 2 at every refill, 3 with the interrupts on from the start of a phrase for the OPL4 (9 lines each); in the front nothing of it"""
-        L, s = self.b.lab, self.b.lab["SND_BANK"] * 8192
-        for front in (0, 1):
-            with self.subTest(front):
+    def test_a_band_at_an_effects_start(self):
+        """a V9990 band's routine (17 lines, the interrupts off) at every microsecond of an effect's start: the ring as full as ever after it (between position
+        0 and the clock's first reading it would stay 8 samples short to the effect's end)"""
+        at = next(t for t in ring.play(self.b, frames=3, bands=()).ear.zeros[::-1])
+        L = self.b.lab
+        for us in range(-40, 60):
+            h = ring.play(self.b, frames=3, phase=0, bands=(((at + us) / ring.LINE, 17),))
+            t, k = h.events[-1][3], h.ear.m.raw[L["pcm_s"] + 7] - 0x40
+            self.assertIn((k - int((t - h.ear.zeros[-1]) / ring.SAMPLE)) % 32, range(L["PCM_LD"] - 3, L["PCM_LD"] + 1), us)
+
+    def test_a_voice_goes_with_the_musics_tick(self):
+        """(msx/opl4/oki.asm ok_play) the OPL4's phrases: none at the VBL, all in the tick right after it, before the tune's own, in their order; what is not
+        the OPL4's stays the SCC's: a shot, a voice without wave RAM, $4B with 128 KiB of it"""
+        L = self.b.lab
+        slot = lambda cmd: self.b.rom[L["SND_BANK"] * 8192 + L["oki_tab"] - 0x8000 + cmd - 0x3E] >> 6                                       # noqa: E731
+        for opl, asked, want, scc in ((0x0A, (0x3E, 0x0A, 0x46, 0x48), (0x3E, 0x46, 0x48), 1), (0x0A, (0x4B,), (0x4B,), 0), (0x06, (0x4B, 0x3E), (0x3E,), 1),
+                                      (0x02, (0x3E,), (), 1), (0x0A, (0x63, 0x50), (), 1)):
+            with self.subTest((opl, asked)):
                 c = ring.Ear(self.b, [])
                 r, seen = c.m.raw, []
-                r[L["pcm_s"] + 8], r[L["sfx_qb"]], r[L["sfx_qt"]], r[L["opl_on"]], r[L["pcm_fr"]] = 0x40, 0x3E, 1, 0x0A, front
-                r[L["ISR_RAM"]:L["ISR_RAM"] + 3], r[L["V9_GMSK"]] = bytes([0xC3, 0x34, 0x12]), 0xAA
-                c.traps[L["wv_w"]] = lambda c: seen.append((c.r["D"], r[L["V9_GMSK"]]))
-                c.traps[L["pcm_req"]] = lambda c: (seen.append(("asked", r[L["V9_GMSK"]], c.iff)), c.push(L["pcm_req"] + 0), c.traps.pop(L["pcm_req"]))[0]
+                r[L["pcm_s"] + 8], r[L["opl_on"]] = 0x40, opl
+                for i, q in enumerate(asked):                   # (the ring's end in the middle of them)
+                    r[L["sfx_qb"] + (6 + i & 7)] = q
+                r[L["sfx_qh"]] = r[L["ok_qh"]] = 6
+                r[L["sfx_qt"]] = 6 + len(asked) & 7
+                r[L["pcm_tab"]:L["pcm_tab"] + 2] = L["pcm_sch"].to_bytes(2, "little")
+                r[L["ISR_RAM"]:L["ISR_RAM"] + 3] = bytes([0xC3, 0x34, 0x12])
+                c.traps.update({L["wv_w"]: lambda c: seen.append((c.r["D"], c.r["E"], c.iff)), L["opl_tick"]: lambda c: seen.append("tune"),
+                                L["ok_tick"]: lambda c: seen.append("ends")})
+                c.traps.pop(L["x_snd_tick"])
                 c.sp, c.iff = 0xC800, 0
                 c.call(L["j_pcm_vbl"])
-                self.assertEqual((seen[0], len(seen), {m for _, *m in [x[:2] for x in seen[1:]] for m in m}), (("asked", *((0xAA, 0) if front else (2, 1))), 8, {0xAA if front else 3}))
-                self.assertEqual((c.iff, bytes(r[L["ISR_RAM"]:L["ISR_RAM"] + 3])), (0, bytes([0xC3, 0x34, 0x12])))
+                self.assertEqual((seen, c.iff, r[L["pcm_s"] + 0] == 3), ([], 0, bool(scc)))
+                for _ in range(2):                              # (once each)
+                    c.iff = 1
+                    c.call(L["x_snd_tick"])
+                keyed = [x for x in seen if x in ("tune", "ends") or x[0] >> 3 == 1 or x[0] >> 3 == 0x68 >> 3 and x[1] == 0x80]
+                self.assertEqual(keyed, [y for q in want for y in ((8 + slot(q), 0x80 + q - 0x3E, 0), (0x68 + slot(q), 0x80, 0))] + ["tune", "ends"] * 2)
+                self.assertEqual((len(seen), c.iff, r[L["ok_qh"]]), (7 * len(want) + 4, 1, r[L["sfx_qt"]]))
+
+    def test_the_ticks_end_refills_everywhere(self):
+        """(msx/sound.asm sr_end) the refill at the music tick's end: with the interrupts on and the gate at ISR_RAM in a round and in the shooting range (pcm_fr 2:
+        msx/v9k/v9bonus.asm b9_go), with them off and the routine's own bytes left alone in the front (1); none at 50 Hz, none amid another refill"""
+        L = self.b.lab
+        own, gate = 0x1234, L["V9_GATE"]
+        for fr, pal, at, want in ((0, 0, own, [(1, gate)]), (2, 0, own, [(1, gate)]), (1, 0, own, [(0, own)]), (0, 1, own, []), (2, 1, own, []), (0, 0, gate, [])):
+            with self.subTest((fr, pal, at == gate)):
+                c, seen = ring.Ear(self.b, []), []
+                r = c.m.raw
+                isr = lambda: r[L["ISR_RAM"] + 1] | r[L["ISR_RAM"] + 2] << 8                                                                       # noqa: E731
+                r[L["pcm_s"]], r[L["pcm_fr"]], r[L["pcm_pal"]] = 1, fr, pal
+                r[L["ISR_RAM"] + 1], r[L["ISR_RAM"] + 2] = at & 255, at >> 8
+                r[L["SND_RUN"]] = 1
+                c.traps[L["x_snd_tick"]] = lambda c: None
+                c.traps[L["ps_refill"]] = lambda c: seen.append((c.iff, isr()))
+                c.sp, c.iff = 0xC800, 1
+                c.call(L["j_snd_tick"])
+                self.assertEqual((seen, isr(), c.iff, r[L["SND_RUN"]]), (want, at, 0, 0))
+
+    def test_an_effects_end_leaves_the_music_alone(self):
+        """(msx/sound.asm ps_free) channel 2 is the effects' alone: at an effect's end no voice of a tune is asked to be written again (the tick could be amid that
+        as the next effect takes the channel: silence over a shot); no tune has a voice with a sound there"""
+        L = self.b.lab
+        c = ring.Ear(self.b, [])
+        r = c.m.raw
+        for i in range(8):
+            r[L["mus_v"] + i * L["MV_SIZE"] + L["MV_CH"]] = i
+        r[L["pcm_own"]], r[L["pcm_s"]], r[L["pcm_s"] + L["PS_OWN"]], r[L["pcm_s"] + L["PS_CH"]] = 4, 2, 4, 2
+        c.sp, c.iff, c.ix = 0xC800, 0, L["pcm_s"]
+        was = bytes(r[L["mus_v"]:L["mus_v"] + 8 * L["MV_SIZE"]])
+        c.call(L["ps_free"])
+        self.assertEqual((r[L["pcm_own"]], r[L["pcm_s"]], r[L["mus_chg"]], bytes(r[L["mus_v"]:L["mus_v"] + 8 * L["MV_SIZE"]])), (0, 0, 0, was))
+        tunes = [n for n in ast.walk(ast.parse((ROOT / "tools/msxmusic.py").read_text())) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Tune"]
+        self.assertGreater(len(tunes), 8)
+        for n in tunes:
+            self.assertEqual((len(n.args[1].elts), n.args[1].elts[2].value), (5, None), n.args[0].value)
+
+    def test_no_old_phrase_after_the_registers_anew(self):
+        """(msx/opl4/player.asm oi_fm) the watch's repair and the sound keys write the OPL's registers again amid a game: no phrase of the ring plays again"""
+        L = self.b.lab
+        c = ring.Ear(self.b, [])
+        r, seen = c.m.raw, []
+        r[L["opl_on"]], r[L["sfx_qh"]], r[L["sfx_qt"]], r[L["ok_qh"]] = 0x0A, 5, 5, 5
+        for i in range(8):
+            r[L["sfx_qb"] + i] = 0x3E + i
+        c.traps[L["op_quiet"]] = lambda c: None
+        c.traps[L["okc1"]] = lambda c: seen.append(c.r["E"])
+        c.sp, c.iff = 0xC800, 1
+        c.call(L["oi_fm"])
+        c.call(L["ok_play"])
+        self.assertEqual((seen, r[L["ok_qh"]]), ([], 5))
 
     def test_the_frames_interrupt_waits_for_a_refills_end(self):
         """V9_GATE lets the V9990's line interrupt into a refill, not its frame's (the whole blank's work, 4 ms); the shooting range's own gate alike"""
@@ -259,7 +336,10 @@ class Ring(unittest.TestCase):
         self.assertEqual(code[far["v9_gate"] - 0xA000:][:7], bytes([0xF5, 0xDB, 0x66, 0xE6, 2, 0xC2, self.b.lab["V9_DISP"] & 255]))
         far = labels(self.p + ".far9.labels")
         code = Path(self.p + ".far9.bin").read_bytes()
-        self.assertEqual(code[far["b9_gt"] - 0xA000:][:6], bytes([0xF5, 0xDB, 0x66, 0xE6, 2, 0x20]))
+        to = far["b9i0"] + far["B9D"]                           # (the range's routine as it runs; its gate's bytes go to V9_GATE too: b9_ion)
+        self.assertEqual(code[far["b9_gt"] - 0xA000:far["b9i1"] - 0xA000], bytes([0xF5, 0xDB, 0x66, 0xE6, 2, 0xC2, to & 255, to >> 8, 0xF1, 0xED, 0x4D]))
+        copy = bytes([0x21, far["b9_gt"] & 255, far["b9_gt"] >> 8, 0x11, self.b.lab["V9_GATE"] & 255, self.b.lab["V9_GATE"] >> 8, 1, 11, 0, 0xED, 0xB0])
+        self.assertIn(copy, code[far["b9_ion"] - 0xA000:][:80])
 
 
 if __name__ == "__main__":

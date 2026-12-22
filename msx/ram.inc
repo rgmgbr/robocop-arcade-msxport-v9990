@@ -907,8 +907,10 @@ pcm_tab:   equ SFXR+20         ; word: the refills' schedule (60 or 50 Hz)
 pcm_s:     equ SFXR+22         ; 2 slots x 20 bytes (msx/sound.asm PS_...; one used since test38)
 pcm_fr:    equ pcm_s+39        ; nonzero: the front's effects (its own interrupt routine, R#23 0: pcm_schf;
                                ; the second slot's last byte: its first 14 are the motorcycle's BKT)
-pcm_t0:    equ pcm_s+35        ; (HW61, V9K) word: the turbo R's timer at the last refill (msx/sound.asm ps_refill),
-pcm_fra:   equ pcm_s+37        ;   word: the sample's part played by then, in 65,536ths (BKT+15 to +18: free)
+pcm_t0:    equ 0CE6Dh          ; (HW61, V9K) word: the turbo R's timer at the last refill (msx/sound.asm ps_refill),
+pcm_fra:   equ 0CE6Fh          ;   word: the sample's part played by then, in 65,536ths: free on every map and in every scene
+                               ;   (tools/ramlint.py --free): past om_cb, under the stack's margin (STK_TOP - STK_DEEP - 32)
+ok_qh:     equ psg_mix         ; (HW61, V9K) with an OPL: sfx_qh as the music's tick has read the ring (msx/opl4/oki.asm ok_play)
 SFXR_END:  equ pcm_s+40
 snd_spn:   equ SFXR_END        ; the thugs come so far, to ten (obj_spawn's FUN_5F7A: $FFB552's voice)
 ed_vc:     equ SFXR_END+1      ; ED-209's ticks since its fight began ($FFB554: its voice every 16)
@@ -1396,7 +1398,6 @@ SND_RUN:   equ 0CE50h          ; (SR1, V9K) the music's ticks due, the running o
                                ;   power-on; nothing else reads or writes it
 V9_NEST:   equ 0CE06h          ; (RH2, F2, V9K) word: ISR_RAM's routine while a V9958 refill runs with the interrupts on
 V9_GATE:   equ 0CFE9h          ;   (msx/sound.asm rfi_on); V9_GATE: msx/v9k/v9boot.asm v9_gate's copy (V9_DISP + 23)
-V9_GMSK:   equ V9_GATE+4       ; (HW61) its AND's operand: 2 while the samples are written (the V9990's line interrupt alone comes in), 3 else
 V9_HOLD:   equ 0CE05h          ; (K10a, V9K) 1: a picture's upload leaves the V9990's display off (the round's opening);
                                ; (TM2F) 2: out of the play (GAME OVER's switch, map 1's end, every restart): no line's work
 pk_f:      equ 0CE08h          ; (K3k, V9K) his punch's spark ($FFB26D: bit 7 on, ticks in bits 0-2; msx/props.asm),

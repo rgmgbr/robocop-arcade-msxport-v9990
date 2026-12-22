@@ -30,6 +30,46 @@ ok_cmd:                         ; C = the command (pcm_req's pq_cmd, opl_on nonz
         ld a,c
         cp 03Bh                 ; (S1f) the clear's jingle, the YM3812's tune: the OPL's (ok_jg), never the SCC's
         jp z,ok_jg
+        if V9K
+        call ok_its             ; (HW61) a phrase of the OPL4's: the music's tick starts it, right after this VBL's part
+        jp nc,pq_c1
+        ret
+ok_play:                        ; (HW61; msx/sound.asm x_snd_tick, before the tune's own tick, the interrupts on) the phrases among the
+        ld hl,ok_qh             ; requests that the VBL has taken since the last tick, in their order. Until test ROM 60 the VBL's part
+        ld a,(sfx_qh)           ; sent them, 9 lines each with the V9958's interrupts held (the effects' ring ran dry) or the V9990's
+        cp (hl)                 ; blank work held up. Here both come through, as amid a tune's notes, and a tick that comes amid the
+        ret z                   ; blank's work waits for its end (msx/isr.asm iv_clock)
+        ld a,(hl)
+        ld e,a
+        inc a
+        and 7
+        ld (hl),a
+        ld d,0
+        ld hl,sfx_qb
+        add hl,de
+        ld c,(hl)
+        call ok_its
+        call c,okc1
+        jr ok_play
+ok_its:                         ; C = a command: carry, E = the phrase, when it is the OPL4's
+        ld a,c
+        sub 03Eh
+        cp 18
+        ret nc
+        ld e,a
+        ld a,(opl_on)
+        cp 6                    ; (no wave RAM, opl_on 1-3: v1.0.0's path)
+        ccf
+        ret nc
+        cp 0Ah                  ; 256 KiB of wave RAM or more (opl_on 0Ah on): every phrase on the wavetable
+        ccf
+        ret c
+        ld a,e
+        cp 0Dh                  ; ($4B: in the wave RAM with 256 KiB or more only)
+        ret z
+        scf
+        ret
+        else
         sub 03Eh
         cp 18
         jp nc,pq_c1
@@ -42,16 +82,8 @@ ok_cmd:                         ; C = the command (pcm_req's pq_cmd, opl_on nonz
         ld a,e
         cp 0Dh                  ; ($4B: in the wave RAM with 256 KiB or more only)
         jp z,pq_c1
-okc1:
-        if V9K                  ; (HW61) the V9990's frame let in from here, if it waits or comes (msx/sound.asm rfi_on: V9_GATE keeps it
-        ld a,(pcm_fr)           ; out of a refill): a phrase takes 9 lines, and two of them past the frame's own line 227, whose colours
-        or a                    ; would be lost. Not in the front (its refills run with the interrupts off)
-        jr nz,okc0
-        ld a,3
-        ld (V9_GMSK),a
-        ei
-okc0:
         endif
+okc1:                           ; E = the phrase (0-17)
         ld hl,oki_tab
         ld a,e
         add a,l

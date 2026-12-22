@@ -46,7 +46,7 @@ bk_part:   equ BKT+10          ; step 48's strip (0-3: left, right, above, below
 bk_jt:     equ BKT+11          ; the ticks the job under way has taken so far,
 bk_k:      equ BKT+12          ;   and the last one's (0-3): the picture is drawn that far ahead
 vm_mir:    equ BKT+13          ; 1: the set in the band was loaded mirrored (bk_load through ld_mir: docs/
-                               ; F5_DESIGN.md 2.4; BKT+15 to +18 free, pcm_fr after them)
+                               ; F5_DESIGN.md 2.4; BKT+15 to +18: tk_lset on, below; then pcm_fr)
 vm_one:    equ BKT+14          ; the actor's class stores one facing (the taker, F5's b2): its sets one bank
                                ; each, a table per facing in it (bk_seta), the other facing loaded mirrored
 tk_lset:   equ BKT+15          ; (one facing stored) the set being loaded a few slabs a tick (FFh: none),

@@ -3,7 +3,7 @@ With a build tree only, in a small Z80 (tools/v9k/nf0/z80mini.py).
 
 - msx/v9k/v9gate4.asm ex4_step and msx/v9k/v9map4.asm r4_rnd: round 4's police light tick by tick from the round's start, as in every recording of
   MAME's round 4 (step jy1): its second picture for 38 ticks, then one every 4;
-- msx/opl4/oki.asm ok_cmd, ok_tick: a sampled sound's start on an OPL4: the seven registers in their order, the interrupts off for one at a time (and
+- msx/opl4/oki.asm ok_play, ok_tick: a sampled sound's start on an OPL4: the seven registers in their order, the interrupts off for one at a time (and
   off all along where they were off), the slot's countdown 0 meanwhile and right at the end, at 60 and 50 Hz;
 - the men thrown on round 4: tests/test_nf7.py, beside round 5's."""
 import re
@@ -105,11 +105,12 @@ class Phrase(unittest.TestCase):
         eq = (ROOT / "msx/equ.inc").read_text()
         cls.up = int(re.search(r"^OPL_UP:\s+equ\s+(\d+)", eq, re.M)[1])
 
-    def play(self, n, on=1, pal=0, bank=None, entry="ok_cmd", cnt=77):
+    def play(self, n, on=1, pal=0, bank=None, entry="ok_play", cnt=77):
         """(the registers written: [(register, value, the interrupts, the slots' countdowns)], the countdowns at the end, the processor)"""
         L, w, regs = self.L, Mem(), []
         w.raw[0x8000:0xA000] = bank or self.bank
-        w.raw[L["opl_on"]], w.raw[L["pcm_pal"]], w.raw[L["pcm_fr"]] = 0x0A, pal, 1 - on      # (off all along only in the front: hw61)
+        w.raw[L["opl_on"]], w.raw[L["pcm_pal"]] = 0x0A, pal
+        w.raw[L["sfx_qb"]], w.raw[L["sfx_qh"]] = 0x3E + n, 1     # (hw61: the music's tick takes it from the requests' ring, which the VBL has read)
         at = L["ok_cnt"]
         w.raw[at:at + 4] = bytes([cnt] * 4)
         c = Cpu(w)
@@ -142,7 +143,7 @@ class Phrase(unittest.TestCase):
                 self.assertEqual((c.offs, c.most <= 6), (7, True), (n, c.offs, c.most))         # and on again between them
                 self.assertTrue(all(r[3][s] == 0 and [x for i, x in enumerate(r[3]) if i != s] == [77] * 3 for r in got), n)
                 self.assertEqual(end, bytes(cnt if i == s else 77 for i in range(4)), n)
-                got, end, c = self.play(n, on=0, pal=pal)                                       # the front's: off from its start to its end
+                got, end, c = self.play(n, on=0, pal=pal)                                       # off from its start to its end where they were off
                 self.assertEqual(([r[:2] for r in got], end[s], c.offs, {r[2] for r in got}), (regs, cnt, 0, {0}), n)
 
     def test_a_phrases_end(self):
@@ -158,10 +159,10 @@ class Phrase(unittest.TestCase):
         i = self.bank.index(0xFB, at, at + 16)                              # ok_ws's EI
         held = self.bank[:i] + bytes([0]) + self.bank[i + 1:]
         L, w = self.L, Mem()
-        w.raw[0x8000:0xA000], w.raw[L["opl_on"]] = held, 0x0A
+        w.raw[0x8000:0xA000], w.raw[L["opl_on"]], w.raw[L["sfx_qb"]], w.raw[L["sfx_qh"]] = held, 0x0A, 0x3E, 1
         c = Cpu(w)
-        c.sp, c.r["C"], c.traps = 0xF000, 0x3E, {L["wv_w"]: lambda cpu: None}
-        c.call(L["ok_cmd"])
+        c.sp, c.traps = 0xF000, {L["wv_w"]: lambda cpu: None}
+        c.call(L["ok_play"])
         self.assertTrue(c.offs == 1 and c.most > 40, (c.offs, c.most))
 
 
