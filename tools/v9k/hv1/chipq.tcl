@@ -14,7 +14,7 @@
 #           a display-off that openMSX's one clock puts right under the picture falls in it
 #   r1, r2  rounds 1 and 2 played to their clears by keys (tools/v9k/jy5/r12run.tcl's)
 #   o1, o2, o4, o5   rounds 1, 2, 4 and 5 with nobody at the keys: his lives lost, the deaths' windows, GAME OVER, the front (FS-A1ST, no OPL4)
-#   g1, g2  (EQ1) GAME OVER of rounds 1 and 2: nobody at the keys, his clock put near its end twice and his lives at 0 the second time (o1 and o2 lose one
+#   g1, g2  (EQ1) GAME OVER of rounds 1 and 2: nobody at the keys, his clock put near its end twice and his lives at 1, the last, the second time (o1 and o2 lose one
 #           life in 300 s): the death's window, GAME OVER, the way to the front
 #   idle    nobody at the keys from the reset (FS-A1ST)
 #   r4c, r5c   rounds 4 and 5 played to their real ends by the pilots (his energy kept full: tools/v9k/jy5/r4crowd.tcl, tools/v9k/nf2/r5pilot.tcl, "clear"),
@@ -32,7 +32,7 @@ proc cq_run {n m rom end keys {f5 {}} {hook ""} {extra ""}} {
     lappend ::bn_queue "set ::bn_machine $m; set ::bn_n {$rom}; set ::bn_o {$::cq_o/$n}; set ::bn_end $end; set ::bn_keys {$keys}; set ::bn_f5 {$f5}; set ::bn_shots {$::cq_shots}; set ::ch_rule $::cq_rule; set ::ch_v $::cq_v; set ::ch_crc $::cq_crc; $extra; set ::bn_hook {$hook; cq_hook}"
 }
 proc cq_short {} { poke $::rg_label(t_min) 0; poke [expr {$::rg_label(t_min) + 1}] 5 }
-proc cq_over {} { after time 44 cq_short; after time 74 {poke $::rg_label(lives) 0; cq_short} }
+proc cq_over {} { after time 44 cq_short; after time 74 {poke $::rg_label(lives) 1; cq_short} }
 set ::bn_queue {}
 set cq_gt Panasonic_FS-A1GT+gfx9000+moonsound
 set cq_st Panasonic_FS-A1ST+gfx9000

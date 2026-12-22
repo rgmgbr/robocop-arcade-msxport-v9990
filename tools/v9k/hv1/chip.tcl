@@ -167,11 +167,14 @@ proc ch_dofe {key old} {
     }
     binary scan $r0 cu* a
     binary scan $r1 cu* b
-    foreach i {6 7 13 15 17 18 19 20 21 22 23 24 25} { if {[lindex $a $i] != [lindex $b $i]} { ch_of $key R$i 1 } }
+    # (layer A without one transparent dot in the window, a text's page: nothing of layer B is seen)
+    set cov [expr {!([lindex $a 6] & 0xC0) && [ch_cover $v0 $a]}]
+    foreach i {6 7 13 15 17 18 19 20 21 22 23 24 25} { if {[lindex $a $i] != [lindex $b $i] && !($cov && $i >= 21 && $i <= 24)} { ch_of $key R$i 1 } }
     if {[lindex $a 6] & 0xC0} return                   ;# (P1's memory only)
     if {$v0 eq $v1} return
     foreach {l base nt y x} [list A 0 0x7C000 [expr {[lindex $a 17] + 256 * [lindex $a 18]}] [expr {([lindex $a 19] & 7) + 8 * [lindex $a 20]}] \
                                   B 0x40000 0x7E000 [expr {[lindex $a 21] + 256 * [lindex $a 22]}] [expr {([lindex $a 23] & 7) + 8 * [lindex $a 24]}]] {
+        if {$cov && $l eq {B}} continue
         set nn 0
         set np 0
         for {set i 0} {$i < 28} {incr i} {
@@ -204,6 +207,22 @@ proc ch_dofe {key old} {
         }
         if {$n} { ch_of $key sprites $n }
     }
+}
+proc ch_cover {v a} {
+    set y [expr {[lindex $a 17] + 256 * [lindex $a 18]}]
+    set x [expr {([lindex $a 19] & 7) + 8 * [lindex $a 20]}]
+    for {set i 0} {$i < 27} {incr i} {
+        for {set j 0} {$j < 32} {incr j} {
+            set c [expr {0x7C000 + ((($y >> 3) + $i) & 63) * 128 + ((($x >> 3) + $j) & 63) * 2}]
+            binary scan [string range $v $c [expr {$c + 1}]] su n
+            set c [expr {(($n & 0x1FFF) >> 5) * 1024 + ($n & 31) * 4}]
+            for {set k 0} {$k < 1024} {incr k 128} {
+                binary scan [string range $v [expr {$c + $k}] [expr {$c + $k + 3}]] H8 h
+                if {[string first 0 $h] >= 0} { return 0 }
+            }
+        }
+    }
+    return 1
 }
 # (EQ1) while the display is off the whole screen is the backdrop's colour: a row for each time it is not black (bd), with the microseconds of it that the beam drew,
 # the frame's true blank left out (bt)
@@ -262,7 +281,7 @@ proc ch_w3 {} {
     if {$s >= 32} {
         lset ::ch_r $s $v
         if {!$::ch_ce} { set ::ch_pre 1 }
-        if {$s == 52} { ch_cmd $v }
+        if {$s == 52} { ch_cmd $v; if {$::ch_rok == 1} { set ::ch_rok 2 } }
     } elseif {$s > 5} {
         # a register of the picture: its place, whether it changed, the beam, the display on
         set o [lindex $::ch_r $s]
@@ -369,7 +388,8 @@ proc ch_w0 {} {
     set ::ch_rok 0
     if {$::ch_ph} { incr ::ch_w0b; incr ::ch_p($::ch_kb) } else { incr ::ch_w0d; incr ::ch_p($::ch_kd) }
 }
-# a read: a1 since its address was set no byte was written to P#0, a0 one was (reads and writes in turn: docs/HW_V9990.md rule 10)
+# a read: a1 since its address was set no byte was written to P#0, a0 one was (reads and writes in turn: docs/HW_V9990.md rule 10), a2 a command was
+# started (EQ1: the byte that the chip read ahead lies there meanwhile)
 proc ch_r0 {} { incr ::ch_r0; ch_n p "r0 [ch_wh] [ch_at] ei[expr {[reg iff] & 1}] a$::ch_rok c[expr {[debug read ioports 0x65] & 1}] b[ch_beam]" }
 proc ch_w1 {} {
     set b [ch_pb]

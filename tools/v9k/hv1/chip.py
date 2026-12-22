@@ -15,7 +15,7 @@ The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there
     3 P#4 and P#3 never where an interrupt's routine that      high byte within the 9 bits that P1 uses
       selects registers can come (chip.tcl ch_ei)            9 a fill's colour repeats its pixel (outside the names)
     4 the mode's registers change only with the display off; 10 the VRAM read only at READS' places, no command running (from the address on), never in
-      no port of the system or the kanji ROM in play           turn with writes
+      no port of the system or the kanji ROM in play           turn with writes or commands
     7 no palette byte while a line is drawn, the borders     14 no byte into the turbo R's own V9958 after the boot, but the test ROMs' sound monitor's
       included, and none in the frame's blank with the
       CPU's interrupts on, but at BORDER's places
@@ -132,6 +132,7 @@ def pick(names, course):
 # the places that may read the VRAM (rule 10): the routine's label -> why. A copy in page 0's RAM has no label of its own: by its map
 READS = {
     "vb_tr": "power-on: is there a V9990", "m2ct1": "map 2's windows: the names they are composed from",
+    "m2cr3": "as m2ct1, a row whole (EQ1)",
     "vv_rdn": "map 2's arena, made before the van's fight", "vs1s": "as vv_rdn", "vs1r": "as vv_rdn", "vd_row": "the van's door", "vd_cell": "as vd_row",
     "vdk1": "as vd_row",
 }
@@ -153,21 +154,23 @@ def right(table, w, who):
     return any((b is None or b == w) and (c is None or who.split("+")[0].endswith(c)) for b, c in table)
 
 
-# (rule 7) palette bytes in the drawn borders, or in the blank with the interrupts on: (the round, the routine) -> why that is right
+# (rule 7) palette bytes in the drawn borders, or in the blank with the interrupts on: (the round, the routine) -> why that is right (none is: round 1 has none)
 BORDER = {
 }
 # (rule 15) places that change the page after a display-off within the frame
 OFF = {
+    (None, "vf_p1"): "the way to the front after GAME OVER: R#6-R#24 in one run, the display's bit among them. Round 1's own and every round's: the screen is black but for GAME OVER's "
+                     "letters, the front's first page comes black; right on real machines since test ROM 35",
 }
 # (rule 16) a backdrop that is not black while the display is off
 BACK = {
     ("0.0", "vbp4"): "the power-on: map 1's palette goes in whole before the first picture, then entry 0 black (2 ms): right on real machines since test ROM 20",
     ("0.0", "v9s_init"): "as vbp4", ("0.0", "mpr0"): "as vbp4",
 }
-# (rule 8) R#13 or a scroll written in the blank behind P#0's bytes
+# (rule 8) R#13 or a scroll written in the blank behind P#0's bytes (none is right by itself)
 LATE = {
 }
-# (rule 17) the interrupt's own bank changes
+# (rule 17) the interrupt's own bank changes (the sources' walk: v9rules.py MAY_MAP)
 BANKS = {
     (None, "snd_isr"): "the music that a V9958's VBL left to the end of the blank's work (v9_irq, V9_BUSY): that VBL cannot come amid a refill, so none is under it",
     (None, "pcm_back"): "as snd_isr: its end", (None, "map_sa"): "as snd_isr: the driver's own",
@@ -255,6 +258,8 @@ def judge(folder, names):
                 bad[10].append((n, f"{who}: read while a command runs"))
             if k[6] == "a0":
                 bad[10].append((n, f"{who}: reads and writes in turn on P#0"))
+            if k[6] == "a2":
+                bad[10].append((n, f"{who}: reads on after a command, with no address of its own"))
         elif t == "v58" and not nm.monitor(int(pc, 16), int(bank)):
             bad[14].append((n, f"{who} writes into the V9958 (its message, or the monitor's screen, is spoiled)"))
     for e in s["E"]:

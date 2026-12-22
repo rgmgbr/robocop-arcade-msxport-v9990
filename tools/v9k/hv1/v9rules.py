@@ -11,7 +11,8 @@ Exit 1 with a line for each fault. What they refuse:
 - code that sends a command (R#32 on), reads the VRAM (P#0), writes or reads the palette (P#1) or resets the chip (P#7) at a place that is
   not in the lists below: a new place is judged against docs/HW_V9990.md first, then added with its reason;
 - a read and a write of the VRAM in turn, with no address set between them;
-- (EQ1) the turbo R's system timer read as two bytes with no guard: E6h then E7h, or the other way round, without E7h read again and compared (rule 19).
+- (EQ1) the turbo R's system timer read as two bytes with no guard: E6h then E7h, or the other way round, without E7h read again and compared (rule 19);
+- (EQ1) a bank of the cartridge mapped by what the V9990's interrupt runs, followed from ROOTS through every call, jump and hook (rule 17).
 In the build (EQ1): a routine of a bank that the V9990's interrupt runs at B800h or above (INTERRUPT, rule 18); a map whose Y scrolls are over the 9 bits
 that P1 uses (its table MT, rule 8).
 In the ROM: every 21-byte command in the code banks and every `ld hl,FFFFh / ld (a block's WM),hl`. (What the ROM's bytes alone do not tell: a mask
@@ -98,14 +99,22 @@ PALETTE = {
     ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (b9_pq waits 16 lines from its VI)",
     ("v9bonus.asm", "b9c1"): "a line's blank, as bw_run",
 }
-# the routines of the banks that the V9990's frame interrupt runs (rule 18): each bank's number, the labels they are made of. The dispatcher's own code is in
-# page 0's and page 3's RAM; what it calls in a bank must lie below B800h, where an MSX Pico+ cartridge shows the SCC while the sound's bank is at 8000h.
-# (tools/v9k/hv1/chip.py rule 18 sees such code run, also one that is not in this list)
+# (rules 17, 18) the V9990's frame and line interrupt, by the sources: where its work starts, by file. The tables that give one of its calls another target
+# (`dw X31_vqt2+3+1, 2, ROUTINE`, `dw H4_VBL, 3` and a jump) are followed by themselves; so are the operands of the maps' tables that this list names
+ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9ovf.asm", "scroll_w2", "round 2's scrolls (mp_scw)"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
+         ("v9bonus.asm", "b9_vi", "the bonus round"), ("v9bonus.asm", "b9_v9", "the bonus round")]
+LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here)
+# what the interrupt runs and may map a bank, each with why that is right
+MAY_MAP = {
+    "snd_isr": "the music that a V9958's VBL left meanwhile (V9_BUSY): that VBL cannot come amid a refill (V9_GATE sends it back), so the driver's banks lie over none",
+}
+# the routines and data of the banks that test ROM 59's frame interrupt used by itself (rule 18): the bank's number, the routine of page 0 that called them,
+# the labels. In a build that still has that caller they must lie below B800h: an MSX Pico+ cartridge shows the SCC there while the sound's bank is at 8000h
 INTERRUPT = {
-    "35": {"r4_wpv": "round 4: weapon 3's colour, STAGE CLEAR's entries (m4_vbl)", "h4_pal": "as r4_wpv"},
-    "41": {"r4_wpv": "round 5: weapon 3's colour, STAGE CLEAR's entries (m4_vbl)", "h4_pal": "as r4_wpv"},
-    "39": {"m7_vbl": "round 4's last fight: R#13 (m7p_vbl)", "m7_pen": "the arrest's talk: its two pens", "m7_pe1": "as m7_pen", "m7_tkp": "as m7_pen, their colours",
-           "m7_txt5": "the arrest's talk: a row of names"},
+    "35": ("m4_vbl", {"r4_wpv": "round 4: weapon 3's colour, STAGE CLEAR's entries", "h4_pal": "as r4_wpv", "m4_wp3c": "r4_wpv's colours", "m4_wp0c": "r4_wpv's colours"}),
+    "41": ("m4_vbl", {"r4_wpv": "round 5: weapon 3's colour, STAGE CLEAR's entries", "h4_pal": "as r4_wpv", "m4_wp3c": "r4_wpv's colours", "m4_wp0c": "r4_wpv's colours"}),
+    "39": ("m7_vbl", {"m7_vbl": "round 4's last fight: R#13", "m7_pen": "the arrest's talk: its two pens", "m7_pe1": "as m7_pen", "m7_tkp": "as m7_pen, their colours",
+                      "m7_txt5": "the arrest's talk: a row of names"}),
 }
 TAILS = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0}
 BLOCKS = r"\w*(?:CMDB|CMD2|LB_CMD|RTX_CB|S4_CB|M7_CB|vo_cb|fv_9c|_cb|_CB)\w*"
@@ -136,6 +145,58 @@ def timer(texts):
                     bad.append(f"{rel}:{g[0][0] + 1} ({g[0][1]}): the system timer's two bytes are read with no guard (rule 19: as msx/v9k/v9boot.asm vb_tmr)")
             k = n
     return bad
+
+
+def interrupt(texts, reached=None):
+    """the banks that the V9990's interrupt maps (rule 17; and so the code of a bank that it runs, rule 18): [text]. From ROOTS through every call and jump"""
+    code, lab = {}, {}
+    for rel, t in texts:
+        n = rel.split("/")[-1]
+        code[n] = [strip(x) for x in t.split("\n")]
+        for i, ln in enumerate(code[n]):
+            m = re.match(r"^(\w+):", ln)
+            if m:
+                lab.setdefault(m[1], []).append((n, i))
+    if not any(k == "v9r.asm" for k in code):
+        return []
+    here, own = False, set()                                  # v9_irq's own labels
+    for ln in code["v9r.asm"]:
+        m = re.match(r"^(\w+):", ln)
+        if m:
+            here = m[1] == "v9_irq" or here and m[1] != LAST
+            if here:
+                own.add(m[1])
+    todo = [(n, k, f"{why}: {k}") for n, k, why in ROOTS]
+    for n, ls in code.items():                                # the hooks
+        for i, ln in enumerate(ls):
+            m = re.search(r"\bdw X31_(\w+)(?:\+\d+)*,\s*2,\s*(\w+)", ln)
+            if m and m[1] in own:
+                todo.append((n, m[2], f"{n}'s hook at {m[1]}: {m[2]}"))
+            if re.search(r"\bdw H4_VBL,\s*3", ln):
+                m = re.search(r"(?:jp|dw) (\w+)", " ".join(ls[i + 1:i + 3]))
+                todo.append((n, m[1], f"{n}'s H4_VBL: {m[1]}"))
+    bad = []
+    for start in todo:                                        # (each start by itself: the fault tells its own way)
+        go, seen = [start], set()
+        while go:
+            n, k, way = go.pop()
+            k = re.sub(r"^X31_", "", k)
+            at = [x for x in lab.get(k, []) if x[0] == n] or lab.get(k, []) or lab.get(k.lower(), [])       # (its own file's first; M4_ROW: m4_row)
+            for f, i in at:
+                if (f, i) in seen:
+                    continue
+                seen.add((f, i))
+                if reached is not None:
+                    reached.add(k)
+                for ln in code[f][i:]:
+                    if re.search(r"\bld \(BANK_[8A]000\),", ln):
+                        bad.append(f"the V9990's interrupt maps a bank of the cartridge, which may lie over a sound effect's refill (rule 17): {way}")
+                    for m in re.finditer(r"\b(?:call|jp|jr|djnz)\s+(?:(?:n?[zc]|p[oe]?|m)\s*,\s*)?(\w+)", ln):
+                        if m[1] not in MAY_MAP and not re.fullmatch(r"n?[zc]|p[oe]?|m|hl|ix|iy", m[1]):
+                            go.append((f, m[1], f"{way} > {m[1]}"))
+                    if re.search(r"(?::|^)\s*(?:ret|reti|retn|(?:jp|jr)\s+(?!(?:n?[zc]|p[oe]?|m)\s*,)\S+)\s*$", ln):
+                        break
+    return sorted({b.split(" > fk_go")[0].split(" > fk_map")[0] for b in bad})
 
 
 def num(s, sym=None):
@@ -180,7 +241,7 @@ def src(root=ROOT, texts=None):
     """the faults of the sources: [text]"""
     own = [] if texts is not None else [(p.relative_to(root).as_posix(), p.read_text(encoding="utf-8", errors="replace")) for p in sorted((Path(root) / "msx/opl4").glob("*.asm"))]
     texts = list(sources(Path(root))) if texts is None else texts
-    bad = timer(texts + own)
+    bad = timer(texts + own) + interrupt(texts)
     sym = {}
     for rel, t in texts:
         for m in re.finditer(r"^(\w+):\s+equ\s+([0-9][0-9A-Fa-f]*h?)\s*(?:;|$)", t, re.M):
@@ -315,9 +376,11 @@ def rom(prefix):
     main = {}
     for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", Path(f"{prefix}.labels").read_text(), re.M):
         main[m[1]] = int(m[2], 16)
-    for f, labs in INTERRUPT.items():
+    for f, (caller, labs) in INTERRUPT.items():
         p = Path(f"{prefix}.far{f}.labels")
         got = {m[1]: int(m[2], 16) for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", p.read_text() if p.exists() else "", re.M)}
+        if caller not in got:                                  # (EQ1: the interrupt maps no bank any more)
+            continue
         for k, why in labs.items():
             if k not in got:
                 bad.append(f"{p.name}: {k} is not there: INTERRUPT of tools/v9k/hv1/v9rules.py is not this build's ({why})")
