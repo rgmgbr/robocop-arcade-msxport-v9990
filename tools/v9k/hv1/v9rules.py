@@ -68,7 +68,7 @@ BYTES = {
 READERS = {
     ("v9boot.asm", "vb_tr"): "power-on: is there a V9990",
     ("v9shut4.asm", "s4_rd"): "rounds 4 and 5's windows: the names they are composed from",
-    ("v9text.asm", "m2ct1"): "map 2's windows: the names they are composed from",
+    ("v9text.asm", "m2cr3"): "map 2's windows: the names they are composed from, a row whole",
     ("v9van.asm", "vv_rdn"): "map 2's arena made before the van's fight",
     ("v9vanr.asm", "vs1r"): "as vv_rdn: a row of names whole into RAM",
     ("v9vanr.asm", "vtn"): "as vv_rdn: 128 bytes of patterns into RAM",

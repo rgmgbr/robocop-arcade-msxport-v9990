@@ -2551,6 +2551,14 @@ ilh_rom: ld a,(V9_HOLD)
         ld a,V9_IL_BLK
         jp r0_setil
 ilh_end:
+v9s_bd: ld a,(st_map)           ; (EQ1; msx/v9k/v9rset.asm v9s_round, R#15 selected) the backdrop of the black before a round's
+        dec a                   ; first picture: map 1's is entry 17, black there and right on real machines; it is a red on the
+        ld a,17                 ; other maps, and test ROM 59 showed it for a line or two at each start of round 2 (the display
+        jr z,vsb1               ; off, till m2_rnd wrote entry 0): theirs is entry 0, black on every map
+        xor a
+vsb1:   out (V9_REG),a
+        ld (v9_r15),a           ; (TM1) kept in RAM: v9b_open reads no register back
+        ret
         if (V9_DISP+v9_vecend-v9_vecst > V9_ILH) | (V9_ILH+ilh_end-ilh_rom > ISR8_AT)
         error "msx/v9k/v9boot.asm: V9_ILH (msx/equ.inc) meets the dispatcher's copy or ISR8_AT"
         endif

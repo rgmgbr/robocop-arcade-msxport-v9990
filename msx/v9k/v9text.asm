@@ -680,6 +680,10 @@ m2_k:      equ M2V_CMP+5
 m2_y:      equ M2V_CMP+6
 m2_ny:     equ M2V_CMP+7
 m2_sy:     equ M2V_T            ; (vo_t: no frame waited during the compose) the row's first source line
+M2_NB:     equ COLQ+80h         ; (EQ1) 128: the compose's row of names (COLQ is empty then: the last picture is shown, the shutter's
+        if ((M2_NB & 255) != 80h) | (M2_NB+128 > HUDG)          ; list comes after)
+        error "msx/v9k/v9text.asm: M2_NB is not the upper half of a page of COLQ's"
+        endif
 
 fl_hook:                        ; map 2's shutters on (any caller; page 0 on its RAM meanwhile, the interrupts off): page
         ld a,i                  ; 0's v9_pic and mul16 jumps at m2w and m2m, their own targets kept in m2w's and m2m's
@@ -841,12 +845,8 @@ flp2:   ld a,(flow)             ; the game over: FL_M2OV for x_flow_go (fl_go)
         ld (flow),a
         ret
 
-m2_rnd:                         ; the round's start on map 2 (m2r, interrupts off: v9b_isr's): the backdrop entry 0, map 2's
-        ld a,15                 ; black (v9_round's 17 is map 1's black, a red on map 2)
-        out (V9_SEL),a
-        xor a
-        out (V9_REG),a
-        ld (v9_r15),a
+m2_rnd:                         ; the round's start on map 2 (m2r, interrupts off: v9b_isr's); (EQ1) the backdrop is entry 0
+                                ; already (msx/v9k/v9boot.asm v9s_bd)
         call m4_rnd             ; (m2dth) a new life in the van's fight with the van in layer A: Way A's state as m2_lcl
         ret z                   ; kept it (v9_round's ovf_round ran its first steps again, vh0 and vs0: the van out of
         nop                     ; layer A some 25 pictures, test ROM 47's garbage), and its record's colours (ovf_round's
@@ -1240,23 +1240,30 @@ m2cr1:  add a,a
 m2cr2:  ld (m2_ny),a
         xor a
         ld (m2_sy),a
-m2cr3:  ld a,(m2_c0)            ; its names from column c0 (the read address), column 0 after 63
+m2cr3:  call fl_ce              ; (EQ1; docs/HW_V9990.md rule 10) row (m2_r0 + m2_k) mod 64's 64 names whole into RAM: no command
+        ld a,(m2_r0)            ; running, an address of its own, one run; then the row's commands, as rounds 4 and 5
+        ld hl,m2_k              ; (msx/v9k/v9shut4.asm s4_rd). Test ROM 59 set the address while the last row's last command
+        add a,(hl)              ; could still run, and read a name, ran its command and read on
+        and 63
         ld c,a
-        call m2_nadr
+        call m2_dza             ; A:DE = 7C000h + 128 x the row
+        call m2_radr
+        ld hl,M2_NB
+        ld bc,128*256+V9_VRAM
+        inir
         xor a
         ld (m2_t),a
-m2ct:   ld a,(m2_c0)
+m2ct:   ld a,(m2_c0)            ; tile t's: column (c0 + t) mod 64 (M2_NB's low byte is 80h)
         ld hl,m2_t
         add a,(hl)
-        cp 64
-        jr nz,m2ct1
-        ld c,0
-        call m2_nadr
-m2ct1:  call fl_ce              ; (no command meanwhile)
-        in a,(V9_VRAM)
-        ld e,a
-        in a,(V9_VRAM)
-        ld d,a
+        add a,a
+        or M2_NB & 255
+        ld l,a
+        ld h,M2_NB >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld a,d
         cp M2_DPAT/256          ; (m2r3) D's names (2048 on, rows 28-54: m2_dblk writes them before both openings'
         jr nc,m2ct4             ; compose, and this view can show those rows) are the play's zeros there; read as
         or e                    ; tiles they put D's black into C (m2r2's life.png, frame 150: x 128-255, lines 0-140)
@@ -1277,25 +1284,6 @@ m2ct2:  ld hl,m2_t
         ld hl,m2_k
         inc (hl)
         jp m2cr
-m2_nadr:                        ; row (m2_r0 + m2_k) mod 64's name at column C: the read address
-        ld a,(m2_r0)
-        ld hl,m2_k
-        add a,(hl)
-        and 63
-        srl a                   ; 7C000h + row x 128 + C x 2
-        ld d,a
-        ld a,0
-        rra
-        ld e,a
-        ld a,c
-        add a,a
-        add a,e
-        ld e,a
-        ld a,d
-        add a,0C0h
-        ld d,a
-        ld a,7
-        jp m2_radr
 m2_tile:                        ; DE = tile t's name (row k): its part by LMMM (msx/v9k/v9boot.asm vcm7's)
         push de
         call m2_cb0

@@ -402,13 +402,12 @@ vr1:    push af
         ld a,8                  ; (K3p) the display off until the round's first picture: the arcade shows black before
         out (V9_SEL),a          ; it (MAME on the port's keys: ticks 0-1 black, the street from tick 2), where the
         ld a,002h               ; V9990 showed the bare street for about 2.3 s (T13); the backdrop black meanwhile
-        out (V9_REG),a          ; (R#15: bank 1's entry 1, black in every band; bank 0's entry 0 is a grey)
+        out (V9_REG),a          ; (R#15: v9s_bd)
         ld (v9_r8),a            ; (TM3B) R#8 as written: v9_irq writes R#8 and R#15 only when they change
         ld a,15
         out (V9_SEL),a
-        ld a,17
-        out (V9_REG),a
-        ld (v9_r15),a           ; (TM1) R#15 kept in RAM: msx/v9k/v9boot.asm v9b_open reads no register back
+        call v9s_bd             ; (EQ1) R#15 and v9_r15 by the map (msx/v9k/v9boot.asm): in the seven bytes of map 1's 17,
+        ds 4,0                  ; nothing after them moves
         ld a,V9_IL_BLK          ; (TM2A) the blank's line interrupt first
         call r0_setil
         ld a,12
