@@ -182,6 +182,20 @@ class Eyes(unittest.TestCase):
         self.assertEqual({k for k, _ in l}, {("1", 1, 0x7FFF), ("1", 2, 0x7FFF)})
         self.assertEqual({v[0] for _, v in l}, {1})
 
+    def test_a_digit_that_is_wrong_for_a_picture(self):
+        """hudboxes.py: a digit's own dots, twenty of them, for one picture between two that agree; not a digit that changes and stays, not the dark wall that moves behind"""
+        import hudboxes
+        g = np.random.default_rng(5)
+        def box(d):
+            p = (g.integers(0, 9, (18, 44)) * 0x421).astype(np.uint16)          # (the wall: greys below 9, others in every picture)
+            for i in range(3):
+                p[4:12, 10 * i + 2:10 * i + 4 + (d + i) % 5] = 28 << 10 | 28 << 5
+            return p
+        right = [(k / 30, box(k // 10)) for k in range(40)]
+        self.assertEqual(hudboxes.odd(right), [])
+        wrong = right[:15] + [(15 / 30, box(3))] + right[16:]
+        self.assertEqual([t for t, _ in hudboxes.odd(wrong)], [0.5])
+
     def test_a_closing_and_an_opening_go_by_black_lines(self):
         import shutters
         g = np.random.default_rng(5)
