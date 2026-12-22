@@ -310,6 +310,22 @@ class Courses(unittest.TestCase):
         rc, out = self.judged(self.GOOD, done=())
         self.assertEqual((rc, "f5: cut short" in out), (1, True))
 
+    def test_a_log_of_the_first_probe_does_not_pass(self):
+        """(EQ1) it has no beam by the clock and none of the rows that rules 15 to 18 want"""
+        rc, out = self.judged(self.GOOD, head=self.HEAD)
+        self.assertEqual((rc, "every rule kept" in out, "a log from before EQ1" in out), (1, False, True))
+
+    def test_the_events_are_told_with_their_place(self):
+        import chip
+        with tempfile.TemporaryDirectory() as d:
+            pre = str(Path(d) / "game")
+            Path(pre + ".labels").write_text("vo_go:\tequ $6000\n")
+            (Path(d) / "runs/f5").mkdir(parents=True)
+            (Path(d) / "runs/f5/chip.sites").write_text(f"{self.HEAD} cal 0,0.02\nE 9.10000 by the next frame: colours 3: 3.4 6010 0 8\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(chip.main(["chip.py", "--events", str(Path(d) / "runs"), pre]), 0)
+            self.assertIn("9.10000 by the next frame: colours 3: map 3 round 4: vo_go+16", out.getvalue())
+
     def test_eq1s_rules(self):
         """each fault that test ROM 59 had and the first form of the check did not see (EQ1, 2026-12-21), as chip.tcl writes it; and the forms that are right"""
         for n, row in ((7, "P w1 255.3 6010 0 8 ei0 b3 : 6972"), (7, "P w1 2.2 6010 0 8 ei0 b4 : 120"), (7, "P w1 2.2 6010 0 8 ei0 b5 : 1"),

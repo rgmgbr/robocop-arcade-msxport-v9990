@@ -288,13 +288,13 @@ def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10, 14, 15, 16, 17, 18), on
     for c in courses(folder):
         head, ncmd, bad = judge(c, names)
         n = {r: sum(x for x, _ in bad[r]) for r in rules if bad[r]}
-        print(f"{c.name}: {head[5]} frames, {ncmd} commands, to {head[7]} s: " + (", ".join(f"rule {r}: {n[r]}" for r in n) if n else "every rule kept") +
+        print(f"{c.name}: {head[5]} frames, {ncmd} commands, to {head[7]} s: " + (", ".join(f"rule {r}: {n[r]}" for r in n) if n else "every rule kept" if "cal" in head else "the older rules kept") +
               (" (the log's first form: rule 3 on P#4 and rule 10's order not judged)" if bad[0] else "") +
               ("" if "cal" in head else " (a log from before EQ1: the borders, the run after the VI and rules 15 to 18 not judged)"))
         for r in rules:
             for x, t in sorted(bad[r], reverse=True)[:14]:
                 print(f"    rule {r}  {x:7d}  {t}")
-        rc |= bool(n)
+        rc |= bool(n) or "cal" not in head            # (what was not judged has not passed)
     return rc
 
 
