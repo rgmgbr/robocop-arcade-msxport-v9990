@@ -104,6 +104,9 @@ PALETTE = {
 ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9ovf.asm", "scroll_w2", "round 2's scrolls (mp_scw)"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
          ("v9bonus.asm", "b9_vi", "the bonus round"), ("v9bonus.asm", "b9_v9", "the bonus round")]
 LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here)
+# names whose code stands under another label: a routine's copy in RAM, or its place told by an equ (page 0's jump table: msx/v9k/v9rjt.inc). A call of a name that is
+# neither here nor a label is a fault: the walk would be blind there. (None: what may stand there is followed by the tables that put it there)
+ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i"}
 # what the interrupt runs and may map a bank, each with why that is right
 MAY_MAP = {
     "snd_isr": "the music that a V9958's VBL left meanwhile (V9_BUSY): that VBL cannot come amid a refill (V9_GATE sends it back), so the driver's banks lie over none",
@@ -154,7 +157,7 @@ def interrupt(texts, reached=None):
         n = rel.split("/")[-1]
         code[n] = [strip(x) for x in t.split("\n")]
         for i, ln in enumerate(code[n]):
-            m = re.match(r"^(\w+):", ln)
+            m = re.match(r"^(\w+):(?!\s+equ\b)", ln)
             if m:
                 lab.setdefault(m[1], []).append((n, i))
     if not any(k == "v9r.asm" for k in code):
@@ -169,7 +172,7 @@ def interrupt(texts, reached=None):
     todo = [(n, k, f"{why}: {k}") for n, k, why in ROOTS]
     for n, ls in code.items():                                # the hooks
         for i, ln in enumerate(ls):
-            m = re.search(r"\bdw X31_(\w+)(?:\+\d+)*,\s*2,\s*(\w+)", ln)
+            m = re.search(r"\bdw X31_(\w+)(?:[+-]\d+)*,\s*2,\s*(\w+)", ln)
             if m and m[1] in own:
                 todo.append((n, m[2], f"{n}'s hook at {m[1]}: {m[2]}"))
             if re.search(r"\bdw H4_VBL,\s*3", ln):
@@ -181,7 +184,12 @@ def interrupt(texts, reached=None):
         while go:
             n, k, way = go.pop()
             k = re.sub(r"^X31_", "", k)
+            if k in ALIAS and ALIAS[k] is None:
+                continue
+            k = ALIAS.get(k, k)
             at = [x for x in lab.get(k, []) if x[0] == n] or lab.get(k, []) or lab.get(k.lower(), [])       # (its own file's first; M4_ROW: m4_row)
+            if not at:
+                bad.append(f"the walk from the V9990's interrupt does not know {k} (rule 17: ALIAS of tools/v9k/hv1/v9rules.py): {way}")
             for f, i in at:
                 if (f, i) in seen:
                     continue

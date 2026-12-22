@@ -108,6 +108,9 @@ class Sources(unittest.TestCase):
         self.found("v9r.asm", "vqt2:   call cols_write\n", "vqt2:   call cols_write\n        call mapa\n", "maps a bank of the cartridge")
         self.found("v9r.asm", "vq_nd:\n", "vq_nd:  ld (BANK_A000),a\n", "maps a bank of the cartridge")
         self.found("v9mach4.asm", "        dw H4_VBL, 3\n        jp h6_vbl\n", "        dw H4_VBL, 3\n        jp fx_far\n", "maps a bank of the cartridge")
+        k = "        dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)\n"                                      # (a hook before a label, as well as after one)
+        self.found("v9r4.asm", k, k + "        dw X31_vq_s-9, 2, fx_far\n", "maps a bank of the cartridge")
+        self.found("v9r4.asm", k, k + "        dw X31_vq_s-9, 2, M4_FAR9\n", "does not know M4_FAR9")      # (a routine that the walk cannot follow is told, never passed over)
         self.assertEqual([b for b in v9rules.src(texts=[(k, t.replace("vqt2:   call cols_write\n", "vqt2:   call cols_write\n        call nz,snd_isr\n")) for k, t in self.t.items()])
                           if "maps a bank" in b and "snd_isr" in b], [], "the deferred music is right as it is (MAY_MAP)")
 
