@@ -1,0 +1,120 @@
+# Round 7, the OMNI headquarters, on the V9990: the plan (2026-12-22)
+
+The user, 2026-12-22: "Que tal continuarmos o port baseando nas regras de desenho do mapa 1 e OPL4 validados no hardware para continuar
+sem ficar parado, ao menos?" Rounds 5 and 6 are whole (test ROM 64) and wait for the user's own test; a fault told of them goes first.
+
+**The names:** the arcade's round 7 is the user's "mapa 7" and **the code's map 5** (`st_map` 5). This plan says "round 7" for the round and
+"map 5" for the code. It goes from round 6's last text to round 7's end, and nothing past it: after round 7 this build ends the game as it
+does after round 6 today (the record's name entry, then the front).
+
+Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/v9k. The steps are named om0, om1, ... (section 4).
+
+**State:** section 3 is the main thread's design before the measures; the steps correct it.
+
+## 1. What is known
+
+### 1.1 The arcade's round 7 (docs/dossiers/F10_map5.md, docs/ARCADE_ANALYSIS.md; V unless marked)
+
+- **The place:** 1,536 x 256 px, one street from left to right, as round 1's: the camera x 256 to 1536, y 256 always. RoboCop starts at (384, 480).
+  Two tile layers, the back a quarter as fast.
+- **The round:** the text "Emergency call! OMNI Headquarters has been taken.", TIME 4:00, tune $33, 84 spawn records; the boss point is camera x
+  1536 (tune $38). Its end: STAGE CLEAR, "Well done. ROBOCOP!", BONUS 50000, "You are a Bad Dude.".
+- **Seen on earlier rounds** (this edition draws them): the thugs $01 and $2B, the throwers $1D, the gunmen $02, the jet-pack troopers $08, the sniper
+  $0F, the police car $19, the crates, the pickups, weapon 2's and 3's fire.
+- **New here:**
+
+| Type | What | Where |
+|---|---|---|
+| $1F | the wall turret, 16 x 16, 7 ways; bursts of three shells of type 5 (speed 16) | ten, y 335, 351 and 383 |
+| $17 | the floor spikes, a column of 16 x 80 that rises and sinks, three out of step | x 727, 743, 759 |
+| $1B v3, v4 | moving scenery: a dial of 32 x 16, a light of 16 x 16 | (1247, 431), (1423, 431); (1047, 431) |
+| $1C | the dome robot, 32 x 32: walks, stops, opens, throws a bomb (type 4); its flame 32 x 48 | two at the end, x 1679 and 1727 |
+| $0A v7, v135 | a stair flight of 112 x 96 and its mirror, in front of every sprite | (983, 431), (1495, 431) |
+| $01, $02 with the flamethrower | projectile type 6 | six records |
+| $08 in squadrons | four or five a trigger, 26 records, y 335 | x 527 to 1519 |
+| $2D | the boss: ED-209 with its gun built in, eight frames of 99-115 x 121-127, palette 1; energy 40; shots of types 7 and 8 | (1856, 479) |
+
+- **The arcade itself passes 16 cells on a line in 45.5 % of its frames here** (I: an older count, on the whole picture): the gate decides how this
+  round looks. Up to 30 objects and 21 projectiles; the arcade slows down to 14-18 ticks a second for a minute.
+- The crowd stays through the boss's fight: both robots, troopers and gunmen.
+
+### 1.2 Where this edition stands (V)
+
+- **The rules are in the tree:** the MSX2 edition's map 5 (msx/boss5.asm, far23.asm, far27.asm, far28.asm, far10.asm and others), with its caps and its 25 Hz
+  pictures: one trooper at a time, one enemy on the street. The V9990 build has never run them.
+- **Nothing of it is drawn on the V9990,** and no V9990 data of it exists. Its grid, spawn list and boss bank are out of the ROM (the Makefile's V9LATER).
+- **The engine:** rounds 4 and 5's (docs/V9990_MAP4_PLAN.md, docs/V9990_ROUND5_PLAN.md): packed cells unpacked into the turbo R's RAM, a store in both halves of the V9990's
+  memory, page 0 of its own with a table of hooks, the crowd's gate, the windows, the rules run from RAM.
+
+## 2. When it is done (map 1's standard, for this round)
+
+1. **The pictures:** both layers pixel-exact with the arcade's parallax; the arcade's depth; the colours nearest the arcade's, never a grotesque swap.
+2. **The HUD** at its places, with the ENEMY bar for the boss, weapon 2's and 3's icons and an energy of up to 80 (after a perfect range).
+3. **Every enemy and every object the arcade shows,** whole, in its own colours, never over 16 sprites a line, no flicker. When a line has no room, the next
+   enemy waits out of view (the user's rule). The troopers' squadrons are this round's own look: how many at once is measured, not guessed.
+4. **The rules and the timing:** the key moments at MAME's within the gate's holds; never slower than the arcade at the same place. Every cap of the MSX2
+   edition that this machine does not need goes.
+5. **The sound:** every tune, voice and effect at the arcade's ticks, with an OPL4 and without one, at round 1's levels.
+6. **The screens' order:** round 6's last text, round 7's text, the opening, READY?; a death and the return, on the street, among the spikes and at the boss; a
+   game over; the end: STAGE CLEAR, the closing, the texts and the bonus.
+7. **The hardware:** docs/HW_V9990.md and docs/HW_OPL4.md from the first line of code. **Nothing that no real machine has shown** (tools/v9k/sim/kinds.py): a new
+   kind of access is made in a proven way, or told to the main thread at once.
+8. **The test ROM:** 65, from a fresh clone, with its two cheat twins and the 7 key at START.
+
+What the checks of rounds 4 and 5 found holds here from the start: the list at the end of section 2 of docs/V9990_ROUND5_PLAN.md.
+
+## 3. The design (the main thread, 2026-12-22, before the measures)
+
+### 3.1 The layers
+
+- **Layer A is the front, layer B the back,** as in rounds 1 and 4, with the parallax in x. Every sprite is in front of both.
+- **The two stair flights** are drawn into layer A (they stand still). Where somebody stands behind one, its cells are drawn over them as sprites: round 4's
+  cover routine (its presses' gantries).
+- **The spikes** are cells of layer A composed with the wall behind them: a frame is other names, written in the blank. **The scenery $1B** likewise. (I: if the
+  colours hold in bank 0; else sprites, one or two a line.)
+- **The turrets and the dome robots are sprites:** one and two a line, their own colours, the hit flash as everybody's.
+- **The boss's place:** the camera stands still at x 1536. The scenery there, front over back, is composed into layer B ahead of time and switched in one
+  blank, and **the boss's body is layer A, moved by A's scroll,** as round 2's van, round 4's vehicles and round 5's cab: it costs no sprite. His stride
+  every 5 ticks is a set of names. om1 says who stands before and behind him.
+
+### 3.2 The colours
+
+Bank 0 for both layers by scene, banks 1 to 3 the crowd's as rounds 4 and 5 have them, so that cells are shared byte for byte. The boss's palette 1 is
+bank 0's in the arena, fitted with the scenery there. The user is shown a picture before any colour that the arcade does not have is taken for a character.
+
+### 3.3 The memory
+
+Round 4's table (docs/V9990_MAP4_PLAN.md 3.3) and its segments of the turbo R's RAM. The boss's patterns take the rows of the front's and of the keys seen on
+the street only, as round 4's arena does. The pictures' step gives the final borders.
+
+### 3.4 The ROM
+
+Round 7 needs 12 to 13 whole banks (four or five of code, five of head, one of tile maps, the grid, the boss bank) and some 30 KB of packed data. **It
+comes from the attract's film and the title's picture** (step om0): 16 banks read only in the front, packed into the ends of the effects' banks, shown the same
+to the frame. Rounds 1 to 6 keep their data, their code and their timing.
+
+### 3.5 The code
+
+Round 5's way with round 4's banks as the base: its data in the same form, its own hooks, its own gate tables. What serves two rounds by a table or by the map's
+number is shared. **Rounds 1 to 6 must then play as in test ROM 64, tick for tick and pixel for pixel** (tests/test_nf2.py's guard and its later forms).
+
+## 4. The steps
+
+One at a time (the budget is for lasting use), each with something that runs at its end.
+
+| Step | What | After |
+|---|---|---|
+| **om0** | The ROM's room (3.4) | - |
+| **om1** | The arcade's round 7 measured in MAME; what our rules cut | - |
+| **om2** | The round reached from round 6 and by the 7 key, its rules run to the clear; the frame for the drawing: banks, page 0, hooks, the loader, both layers, the camera, the HUD | om0 |
+| **om3** | The pictures' data: cells, patterns, the fits by scene, the boss, the previews, the proof against MAME | om1 |
+| **om4** | The crowd and the objects: slots, gate, squadrons, turrets, spikes, robots, flights, the flamethrower, the caps that go, the sounds | om1, om2, om3 |
+| **om5** | The boss, the arena, the end and the texts | om4 |
+| **om6** | The checks by eyes that did not build it, and what they find mended | om5 |
+| **omt65** | Test ROM 65 with its cheat twins | om6 |
+
+Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
+
+## 5. What each step found
+
+Each step adds its section at the end of docs/V9990_PLAN.md; the plan here keeps only what changes the design.
