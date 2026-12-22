@@ -290,6 +290,10 @@ class Z80:
             t = self.pair("HL") - self.pair(("BC", "DE", "HL", "SP")[op >> 4 & 3]) - self.cf
             self.cf, self.zf, self.sf = int(t < 0), int(t & 0xFFFF == 0), t >> 15 & 1
             self.setp("HL", t)
+        elif op in (0x4A, 0x5A, 0x6A, 0x7A):            # ADC HL,ss (hw62r)
+            t = self.pair("HL") + self.pair(("BC", "DE", "HL", "SP")[op >> 4 & 3]) + self.cf
+            self.cf, self.zf, self.sf = t >> 16, int(t & 0xFFFF == 0), t >> 15 & 1
+            self.setp("HL", t)
         elif op in (0xA0, 0xB0):
             while True:
                 self.m.wr(self.pair("DE"), self.m.rd(self.pair("HL")))

@@ -482,9 +482,15 @@ tm1:
         ld (en_xf),a
         ld hl,(en_x)
         adc hl,bc
+        if J5B                  ; (hw62: obj_after asks for the margin with the new x, $76EE-$7712, and lets the wall's probe, $7762, give the
+        push hl                 ; old one back only after it: a chainsaw man who came down against a wall as he left the view was asked for
+        push bc                 ; at his old x, was still in, and came back)
+        push de
+        else
         bit TFB_WALL,(iy+TR_FLAGS)
         call nz,tm_wall
         ld (en_x),hl
+        endif
         ld de,(cam_x)           ; (x - cam_x is x - the view's left + 256)
         or a
         sbc hl,de
@@ -493,7 +499,20 @@ tm1:
         ld e,(iy+TR_MX)
         ld d,(iy+TR_MX+1)
         call tm_win
+        if J5B
+        pop de
+        pop bc
+        pop hl
+        jr c,tm_in
+        ld (en_x),hl            ; (gone; its slot keeps the new x, as $76D4 writes it first)
+        jr tm_gone
+tm_in:
+        bit TFB_WALL,(iy+TR_FLAGS)
+        call nz,tm_wall
+        ld (en_x),hl
+        else
         jr nc,tm_gone
+        endif
         ld a,(st_flags)
         rrca
         jr nc,tm_y

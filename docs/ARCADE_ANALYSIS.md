@@ -752,8 +752,11 @@ record whenever the inputs, state or frames shown change).
     `FUN_65CC` turns it back (or jumps, -10 px a tick, when +$2D asks).
   - `obj_after`: x += +$A (or +$32 while bouncing), y += +$E; gone at x <= camera - mx or x >
     camera + 256 + mx (y the same with my), mx = my = 128 for types $01, $02, $2B ($78EA: words x, y
-    by type x 4; every type's below, 2026-11-12);
-    gravity 1 px a tick, at most 7, with the ground probes ($79A2) when +$27 bit 2.
+    by type x 4; every type's below, 2026-11-12). Both are asked of the new x and y ($76EE-$7738) before
+    the wall's probe ($7762) gives an old x back: who meets a wall with the new x past the margin is gone
+    (REA; MAME, round 5's walk h38, tick 230: a chainsaw man at x 387 with the camera at 509. Round 5 does
+    so since step HW62; the other types' move, msx/enemies.asm en_move, and the closed rounds' banks ask
+    after the wall). Gravity 1 px a tick, at most 7, with the ground probes ($79A2) when +$27 bit 2.
   - Boxes (`FUN_7DC2`): lists of (dx, dy, half w, half h) round a centre, dx mirrored by the
     facing; two overlap when |dx| < w1 + w2 and |dy| < h1 + h2. The thugs' ($D334 -> $D3E8): (0,
     -30, 8, 30), frame 5 (0, -17, 8, 17). RoboCop's shots ($CB0E by weapon and direction): across

@@ -1,8 +1,11 @@
-"""hw62r (2026-12-22): three rules of round 5's play that test ROMs 60 and 61 have otherwise than the arcade. All three are in the round's own type bank (FAR44:
+"""hw62r (2026-12-22): rules of round 5's play that test ROMs 60 and 61 have otherwise than the arcade. All are in the round's own type bank (FAR44:
 msx/far6.asm built with J5B 1); rounds 2 and 4 keep their banks' bytes.
 
 - **His shots on an armoured thing** (obj_step3 $4A40; the table $4B74, in round 5 the slabs $12 and the clamps $13): the first shot of weapons 0 to 2 that meets
   it ends the step ($4B40 tst.b, $4B46 cmpi.b #3, $4B4C bne $4B6C). One a tick is spent on it, the others of a burst fly on; the port spent all three at once.
+- **The margin before the wall** (obj_after $76AE): a thing's new x is held against its margin first ($76EE-$7712, by type at $78EA) and it is gone past it
+  ($773A); only then comes the wall's probe ($7762), which gives the old x back. The port asked the wall first: a chainsaw man who came down against one with
+  his new x out of the margin and his old one in it stayed, and came back.
 
 The bank's own code runs in a small Z80 (tools/v9k/nf0/z80mini.py) beside the fixed code; what it is held to is the arcade's rule written by hand, over MAME's
 moments and thousands by dice. Each rule is played with test ROM 61's bytes put back too, and must then be told."""
@@ -43,8 +46,8 @@ class Round5:
         self.log, self.solid = [], False
         z.traps = {lab["en_sfx"]: lambda c: self.log.append(("sound", c.r["A"])), lab["sk_put"]: lambda c: None, lab["pk_set"]: lambda c: None,
                    lab["robo_loss"]: lambda c: self.log.append(("his loss", c.r["A"])), lab["en_damage"]: self.damage,
-                   lab["gnd_probe"]: lambda c: c.r.__setitem__("A", int(self.solid)), lab["o1_phys"]: lambda c: None}
-        self.put("st_map", 3, 1), self.put("st_flags", 1, 1)
+                   lab["gnd_probe"]: self.probe, lab["o1_phys"]: lambda c: None}
+        self.put("st_map", 3, 1), self.put("st_flags", 1, 1), self.put("st_xbank", 1, 1)
         self.call("x_ty_init")
 
     def rd(self, a):
@@ -70,6 +73,11 @@ class Round5:
         if self.z.sp != self.sp:
             raise AssertionError(f"{n}: the stack is off by {self.z.sp - self.sp}")
 
+    def probe(self, c):
+        """gnd_probe at (HL, DE): what the test says stands there"""
+        self.log.append(("probe", c.pair("HL"), c.pair("DE")))
+        c.r["A"] = int(self.solid)
+
     def damage(self, c):
         """en_damage: its energy less A; at 0 it dies"""
         self.log.append(("damage", c.r["A"]))
@@ -88,8 +96,8 @@ class Round5:
                            ("rx", 2000, 2), ("ry", y, 2), ("r_state", 0, 1), ("r_seq", 0, 1), ("r_aim", 0, 1), ("r_dir", 0, 1), ("r_f236", 0, 1), ("r_knock", 0, 1),
                            ("r_kfrom", 0, 2), ("r_invul", 0, 1)):
             self.put(n, more.pop(n, v), size)
-        for n, v in more.items():
-            self.put(n, *(v if isinstance(v, tuple) else (v, 1)))
+        for n, (v, size) in more.items():
+            self.put(n, v, size)
 
     def shots(self, them):
         """[(weapon, x, y)] or None (a free slot): his shots; none has marked anything yet"""
@@ -247,6 +255,132 @@ class Armour(unittest.TestCase):
         for n in (6, 40):
             at = labels(PRE + f".far{n}.labels")["tsh3"] - 0xA000
             self.assertEqual(Path(PRE + f".far{n}.bin").read_bytes()[at - 3:at], b"\xFE\x03\xD8", n)
+
+
+MARGIN = {TAKER: (128, 64), SAW: (128, 128), SNIPER: (128, 128), RUNNER: (128, 128)}    # $78EA: across, up and down
+
+
+def after(kind, x, vx, y, vy, left, top, solid, rising=False, dying=False, leap=False):
+    """$76AE over (x, y) and the speeds, 8.8 each: None (gone) or (the x it keeps, +$2D), and the wall's probe's x (None: not asked). The view's corner is
+    (left, top)"""
+    (mx, my), new = MARGIN[kind], x + vx
+    if not left - mx < new >> 8 <= left + 256 + mx or not top - my < y >> 8 <= top + 256 + my:      # $76EE-$7738
+        return None, None
+    if not vx or dying or leap:
+        return (new, 0), None
+    at = (new >> 8) + (10 if vx > 0 else -10)                               # $7762, $7A5C
+    if not solid:
+        return (new, 0), at
+    return ((new & ~255 | x & 255 if rising else x), 1), at                 # ($7800: rising, the whole part is written all the same)
+
+
+def wall_first(lab, far):
+    """test ROM 61's order in x_ty_move: the wall's probe, then the margin with the x that it gave back"""
+    w = lambda n: word(lab[n])
+    ask = b"\xED\x5B" + w("cam_x") + b"\xB7\xED\x52\x11\xFF\xFE\x19\xFD\x5E\x18\xFD\x56\x19\xCD" + w("tm_win")
+    wall = b"\xFD\xCB\x01\x66\xC4" + w("tm_wall") + b"\x22" + w("en_x")
+    head = b"\xE5\xC5\xD5" + ask + b"\xD1\xC1\xE1\x38\x05\x22" + w("en_x") + b"\x18"
+    at = bytes(far).index(head)
+    size = len(head) + 1 + len(wall)
+    assert far[at + len(head) + 1:at + size] == wall
+    to = lab["tm_gone"] - 0xA000
+    put = wall + ask + b"\x30"
+    put += bytes([to - (at + len(put) + 1)])
+    far[at:at + size] = put + bytes(size - len(put))
+
+
+@unittest.skipUnless(PRE, "no build with its label files")
+class Margin(unittest.TestCase):
+    """obj_after: gone by its new x, whatever stands before it"""
+
+    def move(self, r, kind, x, vx, y, vy, left, top, solid, rising=False, dying=False, leap=False):
+        """one x_ty_move: (None or (its x 16.8, its wall flag)), the x of the wall's probe"""
+        r.thing(kind, x=x >> 8, y=y >> 8, en_xf=x & 255, en_yf=y & 255, en_vx=vx, en_vy=vy, en_air=int(bool(vy)), en_dead=int(dying), en_scr=int(leap),
+                cam_x=(left - 256, 2), cam_y=(top, 2))
+        r.solid = solid
+        r.call("x_ty_move")
+        asked = [e[1] for e in r.log if e[0] == "probe"]
+        self.assertLessEqual(len(asked), 1)
+        if not r.get("en_on", 1):
+            return None, asked[0] if asked else None
+        flag = r.get("en_land", 1) >> 1 & 1 if kind == RUNNER else r.get("en_nshot", 1)
+        return (r.get("en_x") << 8 | r.get("en_xf", 1), flag), asked[0] if asked else None
+
+    LANDING = dict(kind=SAW, x=387 << 8 | 0x30, vx=-0x570, y=987 << 8, vy=0x700, left=509, top=752, solid=True)
+
+    def test_the_landing(self):
+        """MAME, walk h38, tick 229 to 230: a chainsaw man comes down at x 387 with 5.4375 px a tick to the left, a wall before him, the view's left at 509: his
+        new x is 381, 128 px out, and he is gone; test ROM 61 kept him at 387"""
+        self.assertEqual(self.move(Round5(), **self.LANDING), (None, None))
+        self.assertEqual(self.move(Round5(wall_first), **self.LANDING), ((387 << 8 | 0x30, 1), 371))
+
+    def test_the_slot_keeps_the_new_x(self):
+        """$76D4 writes the new place before it is asked for: the slot of one that has gone holds it, wall or none, as test ROM 61's did without a wall"""
+        for old in (None, wall_first):
+            r = Round5(old)
+            for kind in MARGIN:
+                for solid in (False, True)[:1 if old else 2]:
+                    self.assertEqual(self.move(r, **{**self.LANDING, "kind": kind, "solid": solid})[0], None)
+                    self.assertEqual((r.get("en_x"), r.get("en_xf", 1)), (381, 0x30 - 0x70 & 255), (hex(kind), solid))
+
+    def test_a_pixel_further_in(self):
+        """in the margin still: the wall gives his old x back, its fraction too, and his action ends"""
+        self.assertEqual(self.move(Round5(), **{**self.LANDING, "x": 388 << 8 | 0x30}), ((388 << 8 | 0x30, 1), 372))
+
+    def test_the_edges(self):
+        """each walker at both sides of the view, a wall before it and none: the last x that stays, the first that goes"""
+        r = Round5()
+        for kind in MARGIN:
+            for solid in (False, True):
+                for left in (300, 509, 1200):
+                    for edge, step in ((left - 128 + 1, -1), (left + 256 + 128, 1)):
+                        for speed in (0x100, 0x180, 0x400, 0x570):
+                            whole = speed >> 8
+                            at = edge - step * whole << 8
+                            inside = self.move(r, kind, at + (0x80 if step < 0 else 0), step * (speed & 0xFF00), 900 << 8, 0, left, 752, solid)
+                            self.assertIsNotNone(inside[0], (hex(kind), solid, left, step, speed))
+                            self.assertEqual(inside[0][1], int(solid))
+                            gone = self.move(r, kind, at + (step << 8) + (0x80 if step < 0 else 0), step * (speed & 0xFF00), 900 << 8, 0, left, 752, solid)
+                            self.assertEqual(gone, (None, None), (hex(kind), solid, left, step, speed))
+
+    def by_dice(self, r, plays, seed):
+        dice, bad, gone = random.Random(seed), [], 0
+        for _ in range(plays):
+            kind, left, top = dice.choice(list(MARGIN)), dice.randrange(280, 1600), dice.randrange(300, 1200)
+            leap = kind == SAW and dice.random() < .2
+            vy = dice.choice((0, 0, 0x700, 0x480, 0x100) + ((-0x200, -0x500) if kind != RUNNER else ()))
+            y = (top + dice.choice((-130, -129, -128, -127, -65, -64, -63, 60, 128, 200, 319, 320, 321, 383, 384, 385))) << 8
+            if leap:
+                vy = dice.choice((-0x400, 0x400))
+            what = dict(kind=kind, x=(dice.choice((left - 128, left + 384)) << 8) + dice.randrange(-0xA00, 0xA01), y=y, vy=vy, left=left, top=top,
+                        vx=dice.choice((0, 0x100, -0x100, 0x180, -0x180, 0x300, -0x300, 0x400, -0x400, 0x570, -0x570)), solid=dice.random() < .6,
+                        rising=vy < 0, dying=dice.random() < .15, leap=leap)
+            if leap and not what["vx"]:
+                what["vx"] = 0x300
+            want = after(**{**what, "y": y + (vy if leap else 0)})          # (his leap's own y: the arcade's new y too)
+            got = self.move(r, **what)
+            if want[0] is None:                                             # (gone by its y after the ground's probes: the port's order there)
+                got = got[0], None
+                gone += 1
+            if got != want:
+                bad.append((what, got, want))
+        return bad, gone
+
+    def test_by_dice(self):
+        """6,000 moves about the margin's edges, the walkers of round 5, walls, falls, leaps and deaths"""
+        bad, gone = self.by_dice(Round5(), 6000, 62)
+        self.assertEqual(bad[:3], [])
+        self.assertGreater(gone, 1500)
+        bad, _ = self.by_dice(Round5(wall_first), 2000, 62)
+        self.assertGreater(len(bad), 60)
+        for what, got, want in bad:                                         # (and nothing but this: a wall, and one of the two x past the margin)
+            self.assertTrue(what["solid"] and (got[0] is None) != (want[0] is None), what)
+
+    def test_the_closed_rounds(self):
+        for n in (6, 40):
+            lab, far = labels(PRE + f".far{n}.labels"), Path(PRE + f".far{n}.bin").read_bytes()
+            old = b"\xFD\xCB\x01\x66\xC4" + word(lab["tm_wall"]) + b"\x22" + word(lab["en_x"]) + b"\xED\x5B" + word(lab["cam_x"])
+            self.assertEqual(far.count(old), 1, n)
 
 
 if __name__ == "__main__":
