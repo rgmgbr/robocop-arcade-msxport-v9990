@@ -29,7 +29,8 @@
 #                                        too early, the wrong samples, all of them; the counts of the first by 1 line
 #   E M.R : n                            how often the ring's filler ran (msx/sound.asm ps_refill)
 # OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill with wrong samples: how many too late and by how many lines, too early, how far the
-#   V9958's frames stood from the V9990's then (lines), the V9990's line; FX? a write to the ring that is not its next sample's; LATE a frame whose work ended in the picture
+#   V9958's frames stood from the V9990's then (lines), the V9990's line; FX? the ring begun anew amid an effect: at which of its places, before which sample, how many were skipped (they
+#   count as late in the FX line that follows); LATE a frame whose work ended in the picture
 # OUT/margin.see (::mg_see N > 0: every Nth frame): "T M.R FLOW CRCs": what the picture shows, layer A's cells, layer B's, the sprites', the palette, the registers: only
 #   memory that a dot can come from, so that two runs whose power-on memories differ compare (margin.py --same); a cell of layer B behind opaque dots of layer A counts too (round 2's
 #   story text stands on cells that were never written: draw both, tools/v9990screen.py)
@@ -61,14 +62,14 @@ proc mg_w1 {} {
     if {$::ch_tv < 0 || !([debug read $::MG_R 8] & 0x80)} return
     set t [machine_info time]
     set k [mg_k $t]
-    if {$k >= 15 && $k < 50} {
-        if {$::mg_p0 < 0} { set ::mg_p0 $k }
+    set pc [reg PC]
+    if {$k >= 15 && $k < 50 && ([peek $::rg_label(st_map)] == 255 || $pc >= $::mg_q0 && $pc < $::mg_q1)} {    ;# (msx/v9k/v9r.asm swap, and the range's own; STAGE CLEAR's
+        if {$::mg_p0 < 0} { set ::mg_p0 $k }                                                                ;# three pens, lines 33, 38 and 42, are a line's blank each)
         set ::mg_p1 $k
         incr ::mg_np
         return
     }
     set u [expr {fmod($t - $::ch_th, $::CH_L) * 21477270.0}]
-    set pc [reg PC]
     if {$::mg_hl >= 0 && ($pc >= $::mg_b0 && $pc < $::mg_b1 || [peek $::rg_label(st_map)] == 255)} {       ;# (the bands' writer; not STAGE CLEAR's colours, a line's blank each: sc_pal)
         if {$::mg_hk % 3 == 0} {                ;# the line whose picture ended last, and the one where this entry was due
             set l [expr {int(floor([mg_k [expr {$t - $u / 21477270.0}]])) - 50 - $::mg_hl - $::mg_hk / 3}]
@@ -242,11 +243,11 @@ proc mg_sw {} {
     set n $::mg_sn
     incr ::mg_sn
     if {$::mg_s0 < 0} return
-    if {($::wp_last_address & 31) != ($n & 31)} {                                      ;# (not the stream: no more till the next start)
-        mg_fxr
-        set ::mg_s0 -1
-        mg_put "FX? [ch_wh] place [expr {$::wp_last_address & 31}], sample $n"
-        return
+    set d [expr {($::wp_last_address - $n) & 31}]                                      ;# (not the next place: the ring begun anew at the one that plays, msx/sound.asm pr_over, behind a
+    if {$d} {                                                                          ;# refill that came 24 lines and more late; the measure goes on from there. At a start: it was held
+        incr n $d                                                                      ;# back by so many samples, and nothing old is heard for it)
+        incr ::mg_sn $d
+        if {$n > $d} { mg_put "FX? [ch_wh] place [expr {$n & 31}], sample [expr {$n - $d}], $d skipped" }
     }
     set l [expr {($::mg_s0 + $n * $::MG_T - $t) / $::MG_T * 2}]                        ;# lines to its playing
     if {$new && $t - [lindex $::mg_ra 1] > 30 * 1365 / 21477270.0} {                   ;# (refills begin 50 lines apart: sooner, it is one that the V9990's interrupt cut in two)
@@ -264,6 +265,11 @@ proc mg_sw {} {
     if {$l < [lindex $::mg_ra 2]} { lset ::mg_ra 2 $l }                                ;# (the later half of one that a colour band cut in two is the latest)
     if {$l > $::mg_rh} { set ::mg_rh $l }
     if {$l < 0} { incr ::mg_rl } elseif {$l > 62} { incr ::mg_re }
+    if {$d} {                                   ;# (the samples skipped were never written: the old ones played in their turn)
+        incr ::mg_rl $d
+        incr ::mg_rn $d
+        if {$l - 2 * $d < [lindex $::mg_ra 2]} { lset ::mg_ra 2 [expr {$l - 2 * $d}] }
+    }
 }
 proc mg_op {} {
     set p [expr {$::wp_last_address & 0xFF}]
@@ -407,6 +413,8 @@ proc mg_on {o} {
     bn_labels 31
     set ::mg_b0 $::bl31(bw_run)
     set ::mg_b1 $::bl31(v9_irq)
+    set ::mg_q0 $::bl31(swap)
+    set ::mg_q1 $::bl31(bandw)
     debug set_bp $::bl31(vqt2) {} mg_sat
     debug set_bp $::rg_label(pcm_vbl_go) {} mg_v0
     debug set_bp [expr {$::rg_label(pcm_vbl_go) + 8}] {} mg_v1      ;# (its jr pcm_back)

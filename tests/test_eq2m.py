@@ -32,7 +32,7 @@ proc peek {a} { if {[info exists ::mem([expr {$a}])]} { return $::mem([expr {$a}
 proc peek16 {a} { peek $a }
 set ::pc 0x36D
 proc reg {r} { return $::pc }
-proc bn_labels {n} { array set ::bl31 {v9_pic 60 vp1 61 vqt2 62 bw_run 0x360 v9_irq 0x3B0} }
+proc bn_labels {n} { array set ::bl31 {v9_pic 60 vp1 61 vqt2 62 bw_run 0x360 v9_irq 0x3B0 swap 0x300 bandw 0x340} }
 proc bn_done {} {}
 rename after after0
 proc after {k t args} { if {$k eq "time"} { lappend ::later [list [expr {$::now + $t}] [join $args]] } }
@@ -87,7 +87,7 @@ bn_done
     FRAME = """
         k $f 0.5; set ::mem(14592) $ready; p6 1
         k $f 15.1; set ::reg(10) 227; p6 2
-        k $f 15.3; for {set i 0} {$i < 6} {incr i} { k $f [expr {15.3 + $i * 0.02}]; pal }
+        k $f 15.3; set ::pc 0x310; for {set i 0} {$i < 6} {incr i} { k $f [expr {15.3 + $i * 0.02}]; pal }; set ::pc 0x36D
         k $f $end; if {$ready} { incr ::ch_dummy; ch_shown }
         set ::reg(10) 27
         k $f [expr {77.2 + $late}]; p6 2
@@ -128,6 +128,15 @@ bn_done
         """STAGE CLEAR's three pens, each in a line's blank of its own, 60 lines after the band"""
         d = self.frames(200, extra="if {$f == 50} { set ::pc 0x9803; foreach n {60 61 62} { foreach u $dots { k $f [expr {77 + $n}] [expr {1276 + $u}]; pal } }; set ::pc 0x36D }")
         self.assertEqual(margin.figures(d)[0]["round 1"]["band"][:6], [200, 0, 0, 0, 0, 0])
+
+    def test_another_writers_colours_are_no_late_run_of_line_227(self):
+        """STAGE CLEAR's three pens in the upper border, lines 33, 38 and 42, each in its line's blank (EQ2's sceptic: 189 bytes for 180 were told as a run that ended on line 48)"""
+        extra = "if {$f == 50} { set ::pc 0x3C29; foreach n {33 38 42} { foreach u {80 120 160} { k $f $n [expr {1276 + $u}]; pal } }; set ::pc 0x36D }"
+        body = self.FRAME.replace("k $f $end; if", extra + "; k $f $end; if")
+        self.assertNotEqual(body, self.FRAME)
+        d = self.run_tcl(f"set ::ch_dummy 0\nfor {{set f 1}} {{$f <= 130}} {{incr f}} {{ set ready 1; set end 44; set late 0; set dots {{80}}\n{body}\n }}\nk 131 0.5; p6 1")
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual(o["pal"], [15.3, 15.4, 0, 130])
 
     def test_work_that_ends_in_the_picture_is_told_with_what_came_late(self):
         """the names of rows 0 and 20 of layer A's column 3 written with the beam on line 10, two of them where the beam has been"""
@@ -185,9 +194,29 @@ bn_done
             set ::wp_last_address 0x9850
             at [expr {$t0 + 200 * $T}]; place; place
         """)
-        self.assertEqual((fx[1:3], fx[4:]), ([1, 5], [0, 2, 125, 0]))
-        self.assertAlmostEqual(fx[0], -3, 0)
-        self.assertEqual(ev, ["FX 1.1 0 late 2 3.0 early 0 0.0 of 25", "FX? 1.1 place 17, sample 155"])
+        self.assertEqual((fx[1:3], fx[4:]), ([2, 6], [0, 26, 149, 1]))
+        self.assertAlmostEqual(fx[0], -90, 0)
+        self.assertEqual(ev, ["FX 1.1 0 late 2 3.0 early 0 0.0 of 25", "FX? 1.1 place 17, sample 155, 22 skipped", "FX 1.1 0 late 24 90.0 early 0 0.0 of 24"])
+
+    def test_a_ring_begun_anew_amid_an_effect_is_followed(self):
+        """the third refill comes 30 lines late: the ring is begun anew at the place that plays, ten samples on; those ten are told, the rest of the effect is measured"""
+        fx, ev = self.ring("""
+            foreach r {1 2} { refill $t0 [expr {$r * 25}] 25 }
+            incr ::wp_last_address 10
+            refill $t0 90 25
+            foreach r {5 6 7} { refill $t0 [expr {$r * 25 - 10}] 25 }
+        """)
+        self.assertEqual((fx[1], fx[2], fx[4], fx[5]), (1, 6, 0, 10))
+        self.assertEqual(ev, ["FX? 1.1 place 26, sample 80, 10 skipped", "FX 1.1 0 late 10 20.0 early 0 0.0 of 35"])
+
+    def test_an_effect_that_starts_behind_its_time_is_measured_too(self):
+        """the first samples go to place 5 of the ring, five samples behind the restart: no old one is heard, and what follows counts"""
+        body = self.RING.replace("set ::wp_last_address 0x983F", "set ::wp_last_address 0x9844").replace("$i < 30", "$i < 25")
+        self.assertNotEqual(body, self.RING)
+        d = self.run_tcl(body + """for {set r 1} {$r < 6} {incr r} { refill $t0 [expr {$r * 25 + ($r == 4 ? 7 : 0)}] 25 }""")
+        (d / "margin.fr").write_text("".join(f"{x * 0.0167:.4f} 1.1 0 0  0.5 1 30.0  15.3 15.4 6  0 0 0  {x} {x // 2}  0.0  -\n" for x in range(300)))
+        fx = margin.figures(d)[0]["round 1"]["fx"]
+        self.assertEqual((fx[1], fx[2], fx[4]), (1, 5, 0))
 
     def test_a_lost_refill_leaves_the_rest_behind(self):
         """the second refill never comes: those after it write its samples, 50 lines late, to the effect's end"""
