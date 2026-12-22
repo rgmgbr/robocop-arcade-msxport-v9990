@@ -12149,3 +12149,10 @@ a green border (hw61xp by reading, eq2r by its frames); the ring's lead was one 
 its own shutter's sound (eq2a by reading, before any run); five and more effects asked for within one frame kept the V9990's frame waiting for 22 lines, 21 of 264 frames without their bands (hw61xi: now the rest waits for the next VBL, 8.9 lines at most).
 
 **Every one of them was found by somebody who had not made it.** The unit tests had passed each time.
+
+**Test ROM 61 sent on 2026-12-22 04:27** (ROBOCOP_ARCADE_V9990_test61.ROM with its two cheat twins, the notes and the testers' page), built from a658e383 in a fresh clone of the public repository, `make test` right there:
+- SHA-256: the ROM 71bf7a4ff907b4d2dde7550ccba909f4cc8e110064a0fe86e884aedd6e40ec54; F5 e1f73faa26b0d58f41fd3f35a11cdd403f9105c48f77c2527f9cb4e6a1d0a235 (both equal to a second clone's build); INVUL_F5 d23b2530bb55c48ca8cf6a62c608f210a37bad924178a7233e81f06847160486.
+- **V [HW61]**, on those files: the suite 684 tests, 0 failed (7 skipped: their runs are not in a fresh clone), the four lints clean; the three test modules that read a built ROM right on each of the three files; they are p11's, p11c's and p11i's bytes, so every check of the table above was made on these files
+
+**What is not proven:** no real machine has run test ROMs 57 to 61. That the effects are whole there too rests on the emulator's two chips set apart on purpose; a player's ears must say. Why the music was missing in round 4 and at the name entry
+on the player's machine is still not known; the three sound keys (F1, F2, F3) are in this ROM too.
