@@ -29,8 +29,9 @@ foreach {n v} {sk_opl 1 sk_dn 0 sk_dc -1 sk_nt 0 later {} wps {}} { set ::$n $v 
 proc machine_info {x} { return $::now }
 proc peek {a} { if {[info exists ::mem([expr {$a}])]} { return $::mem([expr {$a}]) }; return 0 }
 proc peek16 {a} { peek $a }
-proc reg {r} { return 0x36D }
-proc bn_labels {n} { array set ::bl31 {v9_pic 60 vp1 61} }
+set ::pc 0x36D
+proc reg {r} { return $::pc }
+proc bn_labels {n} { array set ::bl31 {v9_pic 60 vp1 61 bw_run 0x360 v9_irq 0x3B0} }
 proc bn_done {} {}
 rename after after0
 proc after {k t args} { if {$k eq "time"} { lappend ::later [list [expr {$::now + $t}] [join $args]] } }
@@ -114,6 +115,11 @@ bn_done
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual(o["band"][:6], [200, 0, 5, 0, 1, 4])
         self.assertEqual(o["dot"][2:], [600, 1200, 1800, 600])
+
+    def test_another_writers_colours_are_no_late_band(self):
+        """STAGE CLEAR's three pens, each in a line's blank of its own, 60 lines after the band"""
+        d = self.frames(200, extra="if {$f == 50} { set ::pc 0x9803; foreach n {60 61 62} { foreach u $dots { k $f [expr {77 + $n}] [expr {1276 + $u}]; pal } }; set ::pc 0x36D }")
+        self.assertEqual(margin.figures(d)[0]["round 1"]["band"][:6], [200, 0, 0, 0, 0, 0])
 
     def test_work_that_ends_in_the_picture_is_told_with_what_came_late(self):
         """the names of rows 0 and 20 of layer A's column 3 written with the beam on line 10, two of them where the beam has been"""

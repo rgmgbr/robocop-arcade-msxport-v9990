@@ -55,7 +55,8 @@ proc mg_w1 {} {
         return
     }
     set u [expr {fmod($t - $::ch_th, $::CH_L) * 21477270.0}]
-    if {$::mg_hl >= 0} {
+    set pc [reg PC]
+    if {$::mg_hl >= 0 && ($pc >= $::mg_b0 && $pc < $::mg_b1 || [peek $::rg_label(st_map)] == 255)} {       ;# (the bands' writer; not STAGE CLEAR's colours, a line's blank each: sc_pal)
         if {$::mg_hk % 3 == 0} {                ;# the line whose picture ended last, and the one where this entry was due
             set l [expr {int(floor([mg_k [expr {$t - $u / 21477270.0}]])) - 50 - $::mg_hl - $::mg_hk / 3}]
             if {!$::mg_hk} { set ::mg_l0 $l; set ::mg_lm $l } elseif {$l > $::mg_lm} { set ::mg_lm $l }
@@ -63,7 +64,7 @@ proc mg_w1 {} {
         incr ::mg_hk
     }
     if {$::ch_fr % $::mg_each} return
-    set a "W [ch_wh] [format %04X [reg PC]]"
+    set a "W [ch_wh] [format %04X $pc]"
     mg_inc $a
     mg_min $a $u
     mg_max $a $u
@@ -347,6 +348,8 @@ proc mg_on {o} {
     debug set_bp $::rg_label(main) {} mg_i0
     debug set_bp $::rg_label(cad_set) {} mg_i1
     bn_labels 31
+    set ::mg_b0 $::bl31(bw_run)
+    set ::mg_b1 $::bl31(v9_irq)
     debug set_bp $::bl31(v9_pic) {[machine_info time] > 9} mg_i0
     debug set_bp $::bl31(vp1) {[machine_info time] > 9} mg_i1
     debug set_bp $::sk_sn(x_snd_tick) "\[peek $::rg_label(sh_8)\] == $::rg_label(SND_BANK)" mg_mus
