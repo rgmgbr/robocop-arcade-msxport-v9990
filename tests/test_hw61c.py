@@ -5,7 +5,9 @@ with the stick against a clamp, where the arcade's man goes back with it by half
 The built ROM's own code is played in a small Z80 (tools/v9k/nf0/z80mini.py), tick by tick: his whole task (robocop, with map 3's places in the code that
 runs from RAM), what stands between it and the objects (J5_PK), the two clamps' ticks (x_o13). His x is held to the arcade's (MAME, four walks to the first
 pair: on the ground, jumping, knocked, still at a hostage's death), and the same scenes with ROM 60's bytes must be refused."""
+import collections
 import os
+import random
 import re
 import struct
 import sys
@@ -126,9 +128,9 @@ class Round5:
     def block(self, k):
         return self.L17["fo_blk"] + 1 + self.L17["SL_LEN"] * k
 
-    def play(self, x, st, clamps, joy, xs, states, ask=None, f236=0, push=0, knock=0):
-        """[(x, state)] after each tick"""
-        L, z, m = self.L, self.z, self.m
+    def start(self, x, st, clamps, ask=None, f236=0, push=0, knock=0):
+        """he and the pair before a scene's first tick"""
+        m = self.m
         for n, v in dict(rx=x, ry=624, cam_x=147).items():
             self.put(n, v)
         for n, v in dict(rx_f=0, ry_f=0, r_state=st, r_dir=2, r_aim=2, r_gun=1, r_gnd=0x82, r_f236=f236, r_f237=0x80, r_energy=30, t_min=1, st_map=3, ms_set=1,
@@ -138,7 +140,7 @@ class Round5:
             self.put("r_next", ask, 1), self.put("r_f236", f236 | 0x40, 1)
         if knock:
             self.put("r_knock", abs(knock), 1), self.put("r_kfrom", x - 10 if knock > 0 else x + 10)
-        at = [round(256 * c) for c in clamps]
+        self.at = at = [round(256 * c) for c in clamps]
         en = self.L17["en_type"]
         for k, var in ((3, 1), (4, 2)):                                         # (the pair's blocks: msx/far17.asm)
             m.b[self.L17["SB_ON"] + k] = 1
@@ -146,23 +148,29 @@ class Round5:
                                ("en_svx", STOPS[k - 3], 2), ("en_ph", 0x0B, 1)):                                 # (set up, closing: $1D9C8)
                 b = self.block(k) + self.L17[n] - en
                 m.b[b:b + size] = v.to_bytes(size, "little")
-        out = []
-        for _ in xs.split():
-            self.put("joy", joy, 1), self.put("joy_new", 0, 1)
-            z.call(L["robocop"])
-            z.call(self.pk)
-            for k in (3, 4):
-                a, n = self.block(k), self.L17["SL_LEN"] - 1
-                m.b[en:en + n] = m.b[a:a + n]
-                self.put("cur_slot", k - 1, 1)
-                m.bank = L["FAR17_BANK"]
-                z.call(self.L17["x_o13"])
-                v = self.get("en_vx")
-                at[k - 3] += v - 65536 if v > 32767 else v                      # (its speed, 1/256 px: msx/enemies.asm's step)
-                self.put("en_x", at[k - 3] >> 8)
-                m.b[a:a + n] = m.b[en:en + n]
-            out.append((self.get("rx"), self.get("r_state", 1)))
-        return out
+
+    def tick(self, joy):
+        """a tick: his task, J5_PK, the two clamps"""
+        L, z, m, en = self.L, self.z, self.m, self.L17["en_type"]
+        self.put("joy", joy, 1), self.put("joy_new", 0, 1)
+        z.call(L["robocop"])
+        z.call(self.pk)
+        for k in (3, 4):
+            a, n = self.block(k), self.L17["SL_LEN"] - 1
+            m.b[en:en + n] = m.b[a:a + n]
+            self.put("cur_slot", k - 1, 1)
+            m.bank = L["FAR17_BANK"]
+            z.call(self.L17["x_o13"])
+            v = self.get("en_vx")
+            self.at[k - 3] += v - 65536 if v > 32767 else v                     # (its speed, 1/256 px: msx/enemies.asm's step)
+            self.put("en_x", self.at[k - 3] >> 8)
+            m.b[a:a + n] = m.b[en:en + n]
+        return self.get("rx"), self.get("r_state", 1)
+
+    def play(self, joy, xs, states, **start):
+        """[(x, state)] after each tick of a scene"""
+        self.start(**start)
+        return [self.tick(joy) for _ in xs.split()]
 
 
 def wrong(got, scene):
@@ -170,6 +178,38 @@ def wrong(got, scene):
     want = [(int(x), int(s)) for x, s in zip(scene["xs"].split(), scene["states"])]
     assert len(want) == len(scene["xs"].split()) == len(scene["states"]) == len(got)
     return [(i + 1, g, w) for i, (g, w) in enumerate(zip(got, want)) if g != w]
+
+
+class Arcade:
+    """his x (1/256 px) by the arcade's rule, which tools/v9k/hw61c/clpush.py holds to MAME's walks; his state is the port's"""
+
+    def __init__(self, x, clamps):
+        self.x, self.st, self.at, self.push, self.own, self.slow, self.side = 256 * x, 0, [round(256 * c) for c in clamps], 0, 384, 0, 0
+
+    def tick(self, joy, st, hit, at):
+        """joy 4 left, 8 right; st the state of this tick; hit the knock's side when it begins; at the clamps' x after it"""
+        way, first = {4: -1, 8: 1}.get(joy, 0), st != self.st
+        if st == 0:
+            self.x += 256 * (self.push or 2 * way)
+        elif st == 1:
+            if first:                                                           # ($18C66: the fraction cleared; the jump's own step by his aim)
+                self.x &= ~255
+            self.x += (256 * self.push if self.push else self.own) + 384 * way
+        elif st == 4:
+            self.slow, self.side = (0, hit) if first else (self.slow, self.side)
+            self.slow += 10
+            self.x += (256 * self.push if self.push else 576 * self.side) - self.slow * self.side
+        else:
+            self.x += 256 * self.push
+        self.push = 0
+        for k, x in enumerate(self.at):                                         # the pass: his x after his move, a clamp's before its own
+            d = (self.x >> 8) - (x >> 8)
+            if k == 0 and 0 <= d < 16:
+                self.push = 16 - d
+            elif k == 1 and -16 < d < 0:
+                self.push = -(d + 16)
+        self.st, self.at = st, list(at)
+        return self.x
 
 
 def longest(got, x):
@@ -211,6 +251,35 @@ class Clamps(unittest.TestCase):
         r = Round5(PRE)
         r.play(**dict(JUMP, xs="548 548 547", states="111"))
         self.assertEqual((r.get("r_push"), r.get("r_steer")), (0x180, 0x180))
+
+    def test_any_way_he_moves(self):
+        """150 plays by dice: where he stands, the stick in every tick, a jump, a knock to either side or a hostage's death at some tick, till the pair has him"""
+        seen = collections.Counter()
+        r = Round5(PRE)
+        for n in range(150):
+            dice = random.Random(n)
+            c = dice.randrange(50, 100)                                         # (ticks since they began to close; they need 117)
+            pair = 440 + c * 0.578125, 614 - c * 0.578125
+            x, what, when = dice.randrange(int(pair[0]) + 6, int(pair[1]) - 6), dice.choice(("jump", "jump", 1, -1, 1, -1, "still")), dice.randrange(1, 25)
+            r.start(x=x, st=0, clamps=pair)
+            a, joy = Arcade(x, pair), 0
+            for t in range(70):
+                joy = dice.choice((joy, joy, joy, 0, 4, 8))
+                if t == when and what == "jump":
+                    r.put("r_next", 1, 1), r.put("r_f236", 0x62, 1)
+                    own = 384 if r.get("r_dir", 1) in (2, 6) else 0             # (from a walk; none from a standing man)
+                    a.own = -own if r.get("r_aim", 1) >= 4 else own
+                elif t == when and what == "still":
+                    r.put("r_next", 2, 1), r.put("r_f236", 0x40, 1)
+                elif t == when:
+                    r.put("r_knock", 32, 1), r.put("r_kfrom", r.get("rx") - 10 * what)
+                _, st = r.tick(joy)
+                want = a.tick(joy, st, what, r.at)
+                self.assertEqual((n, t, st, 256 * r.get("rx") + r.get("rx_f", 1)), (n, t, st, want))
+                seen[st, bool(a.push)] += 1
+                if st == 3:
+                    break
+        self.assertTrue(all(seen[st, True] > 200 for st in (0, 1, 2, 4)) and seen[3, False] > 100, seen)     # (enough pushed ticks of each)
 
     def test_none_waits_for_a_new_life(self):
         """dying ($17E80) he is not moved, and no push is left over for the first tick of the new life"""
