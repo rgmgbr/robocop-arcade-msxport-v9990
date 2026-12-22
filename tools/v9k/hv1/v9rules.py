@@ -101,9 +101,12 @@ PALETTE = {
 }
 # (rules 17, 18) the V9990's frame and line interrupt, by the sources: where its work starts, by file. The tables that give one of its calls another target
 # (`dw X31_vqt2+3+1, 2, ROUTINE`, `dw H4_VBL, 3` and a jump) are followed by themselves; so are the operands of the maps' tables that this list names
-ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9ovf.asm", "scroll_w2", "round 2's scrolls (mp_scw)"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
+ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
          ("v9bonus.asm", "b9_vi", "the bonus round"), ("v9bonus.asm", "b9_v9", "the bonus round")]
 LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here)
+# the calls and jumps on the interrupt's way whose operand v9_mapset writes from the map's table (`mp_NAME:` before the instruction; tools/v9k/m2d/v9mt.py SITES): where
+# round 2's leads. One that is not here is a fault
+SITES = {"mp_scw": ("v9ovf.asm", "scroll_w2"), "mp_wxo": ("v9ovf.asm", "m2_wxo")}
 # names whose code stands under another label: a routine's copy in RAM, or its place told by an equ (page 0's jump table: msx/v9k/v9rjt.inc). A call of a name that is
 # neither here nor a label is a fault: the walk would be blind there. (None: what may stand there is followed by the tables that put it there)
 ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i"}
@@ -228,6 +231,11 @@ def interrupt(texts, reached=None):
                     m = re.match(r"^(\w+):", ln)
                     for h in hooks.get(m[1], []) if m else []:
                         go += laid(*h, f"{way} > {h[0]}'s", bad)
+                    if m and m[1].startswith("mp_") and re.match(r"\s*(?:call|jp|jr)\b", next((x for x in (ln[m.end():], *code[f][j + 1:]) if x.strip()), "")):
+                        if m[1] in SITES:
+                            go.append((*SITES[m[1]], f"{way} > {m[1]}'s {SITES[m[1]][1]}"))
+                        else:
+                            bad.append(f"the walk from the V9990's interrupt does not know where a map's table sends {m[1]} (rule 17: SITES of tools/v9k/hv1/v9rules.py): {way}")
                     if re.search(BANKREG, ln):                # (told: what is run with that bank there is not looked at)
                         bad.append(f"the V9990's interrupt maps a bank of the cartridge, which may lie over a sound effect's refill (rule 17): {way}")
                         break
