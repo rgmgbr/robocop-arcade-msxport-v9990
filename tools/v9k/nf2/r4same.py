@@ -19,6 +19,9 @@ move the ticks against the blanks: from tick 2082 ("clear") and 2042 ("quiet") o
 other of the two buffers holds them (R#18, the tables). Their dots are fx58's, but for the closing window's frame and four pictures seen at another moment: the closing text's cursor
 is lit at e02.0 and e03.0 ("clear"), and p1942 and p2242 ("quiet") are the pictures beside the old ones (both builds' pictures at the nine ticks
 around each were compared: the same characters, the thrown grenades a step on, his green flash on the other picture).
+Step EQ1's record since the same night: no tick differs from hw59's. The sprite table's part (PARTS "table") holds the test number's cells, so every picture's
+differs with the number; in dots, p1922 ("clear"), p1942, p2242 and p2442 ("quiet") and the closing text's e02.0 and e03.0 are the moments beside the old ones,
+looked at side by side: the same scene, the thrown things and the men's arms a step on.
 Left out: the test ROM's own number at the top left (lines 0-7, x 8-23), in the pixels and in its cell.
 """
 import json
