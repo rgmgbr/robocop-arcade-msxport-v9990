@@ -2,6 +2,7 @@
 
 - BEST PLAYERS' column RD: the arcade shows the round's place in the game's order ($3CA2 puts $3CE2[map] where $1DC5E takes RD from): 03 for the junk yard (the
   code's map 4), 04 for the narcotics factory (map 3). m2_rec's own code is run for every map.
+- round 5, two things that touch him in one tick: the first decides to which side he is thrown;
 - the bottom HUD group on the roof of round 5 (n3low.inc's stretch R): no entry of a palette bank changes its colour while somebody or something above it still
   shows that entry. The sprites' banks against the last lines measured in the arcade's walks (nf3_hud.py ROOF_LAST), the scenery's bank 0 against the whole
   picture under every place of the camera; ROOF_LAST itself against nothing here (its walks are MAME's). The engine is told which stretch has a second bank.
@@ -66,6 +67,56 @@ class _Ram:
 
     def wr(self, a, v):
         self.raw[a & 0xFFFF] = v
+
+
+class Knock(unittest.TestCase):
+    """round 5: two things that touch him in one tick (the falling beams): the first decides to which side he is thrown ($57E8: $FFB3C7 is written only while it
+    is 0). FAR44's own touch (th_t) runs, his body and the touch boxes answered by the test."""
+    @classmethod
+    def setUpClass(cls):
+        cls.p = newest()
+        if not cls.p:
+            raise unittest.SkipTest("no build with its label files")
+        cls.lab = labels(cls.p + ".far44.labels")
+        cls.code = Path(cls.p + ".far44.bin").read_bytes()
+
+    def thrown(self, touchers, knock=32, before=None):
+        """(his distance, the x he is thrown away from) after a tick of these: [x, touching]"""
+        lab, mem = self.lab, bytearray(65536)
+        mem[0xA000:0xA000 + len(self.code)] = self.code
+        rec, now = 0xD000, {}
+        mem[rec:rec + 28] = bytes(28)
+        mem[rec + 8:rec + 10], mem[rec + 13] = b"\x01\x01", knock             # its touch boxes, its knock-back's distance; no loss, no bounce
+
+        def put(name, v, n=2):
+            mem[lab[name]:lab[name] + n] = v.to_bytes(n, "little")
+        put("r_state", 0, 1), put("r_seq", 0, 1), put("r_knock", 0, 1), put("r_kfrom", 0), put("rx", 1139)
+        if before:
+            put("r_knock", before[0], 1), put("r_kfrom", before[1])
+
+        def classes(c):
+            c.r["A"] = 0x0B
+
+        def touch(c):
+            c.zf = int(not now["on"])
+        cpu = z80mini.Z80(_Ram(mem))
+        cpu.sp = 0xF000
+        cpu.traps = {lab["th_cls"]: classes, lab["robo_body"]: lambda c: None, lab["th_fr"]: lambda c: None, lab["th_any"]: touch, lab["robo_loss"]: lambda c: None}
+        for x, on in touchers:
+            now["on"] = on
+            put("en_x", x), put("en_bounce", 0), put("en_cool", 0, 1)
+            cpu.iy = rec
+            cpu.call(lab["th_t"])
+            self.assertEqual(mem[lab["en_cool"]], 24 if on else 0)              # (its own pause begins whoever decides)
+        return mem[lab["r_knock"]], int.from_bytes(mem[lab["r_kfrom"]:lab["r_kfrom"] + 2], "little")
+
+    def test_the_first_decides(self):
+        self.assertEqual(self.thrown([(1130, True), (1145, True)]), (32, 1130))         # MAME, walk h21 tick 2930: to the right
+        self.assertEqual(self.thrown([(1145, True), (1130, True)]), (32, 1145))
+        self.assertEqual(self.thrown([(1130, False), (1145, True)]), (32, 1145))
+        self.assertEqual(self.thrown([(1130, True), (1145, False)]), (32, 1130))
+        self.assertEqual(self.thrown([(1145, True)], before=(32, 1100)), (32, 1100))    # (one that waits for a pending change of state)
+        self.assertEqual(self.thrown([(1145, True)], knock=0), (0, 0))
 
 
 @unittest.skipUnless((G3 / "n3low.json").exists(), "no build/v9k/game3")

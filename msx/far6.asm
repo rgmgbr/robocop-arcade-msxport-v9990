@@ -765,7 +765,15 @@ tht_a:
         ld a,(iy+TR_KNOCK)
         or a
         jr z,tht2
+        if J5B                  ; (hw61: the tick's first toucher decides his side, $57E8: $FFB3C7 is written only while it is 0; two
+        ld hl,r_knock           ; falling beams in one tick threw him to the wrong side)
+        inc (hl)
+        dec (hl)
+        jr nz,tht2
+        ld (hl),a
+        else
         ld (r_knock),a
+        endif
         ld hl,(en_x)
         ld (r_kfrom),hl
 tht2:

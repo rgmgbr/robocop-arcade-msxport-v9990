@@ -792,7 +792,8 @@ record whenever the inputs, state or frames shown change).
   - Asked by a touch (`obj_step5` $560E): after his loss ($599C[type]), a toucher whose
     $585A[type] (word) is negative bounces off him ($5706: +$32 = $58B6[type], signed by side);
     one at 0 or more, unless $FFB54F, writes $596E[type] into $FFB3C7 when it is 0, negated when his
-    x is less than its x ($57DA). $596E (46 bytes, types 0-$2D): the bike ($05) and ED-209 ($2C)
+    x is less than its x ($57DA): the first toucher of a tick decides ($57E8 tst.b, $57EE bne, $57F0; two
+    falling beams of round 5 in one tick: to the other side in test ROM 60, step HW61). $596E (46 bytes, types 0-$2D): the bike ($05) and ED-209 ($2C)
     32; types $03, $04 and $0E 8; $0C and $20 48; $12-$14, $16, $21-$25, $2A, $2D 32; $1C 16. The
     explosion $0E never touches (+$27 0). An object does not touch him in his state 4 (`$562C`),
     nor count down its 24 ticks between touches then.
