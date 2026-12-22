@@ -615,6 +615,8 @@ def group(e):
         what = e["rgb"]
     elif k == "cell":
         what = "made" if e.get("made") else "stored"
+    elif k == "slot":
+        what = f"key {e['key']:04X}: {'another key' if e['other'] else 'no key'}'s dots"
     else:
         what = ""
     return e["at"], k, what
