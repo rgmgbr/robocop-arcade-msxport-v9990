@@ -74,8 +74,8 @@ ST_LB:     equ 502              ;   the lock box's frame (0: none),
 ST_LC:     equ 503              ;   the crosshair's column,
 ST_GF:     equ 504              ;   the gun's frame
 B9_R6:     equ ERAM+0B00h       ; the records of colours by lines (b9_rtb): the next change's line (227: the blank's), R#13,
-B9_R7:     equ B9_R6+3+2+V9B_C2_N       ;   palette runs as B9_PL's: the bottom texts', twice (the cycle's next step goes
-B9_R0:     equ B9_R7+3+2+V9B_C2_N       ;   into the one not shown); the text states' top and change,
+B9_R7:     equ B9_R6+3+4*2+V9B_C2_N     ;   palette runs as B9_PL's: the bottom texts', twice (the cycle's next step goes
+B9_R0:     equ B9_R7+3+4*2+V9B_C2_N     ;   into the one not shown); the text states' top and change,
 B9_R1:     equ B9_R0+3
 B9_R2:     equ B9_R1+3          ;   the play's top,
 B9_R3:     equ B9_R2+3+2+V9B_RB0_N+2+V9B_RB1_N+2+V9B_RB2_N      ;   the range's lower part's colours,
@@ -2226,10 +2226,10 @@ co4:    rrca
         ld a,(b9_pst)
         or a
         jr z,co4a
-        ld a,(b9_c3)            ; the play: the last two colours of the bottom texts' record not in use, then that one
+        ld a,(b9_c3)            ; the play: the first two colours of the bottom texts' record not in use, then that one
         xor 0+B9_RX
         ld (b9_c3),a
-        add a,0+3+2+V9B_C2_N-6
+        add a,3+2
         ld e,a
         ld d,0+B9_R6/256
         ld bc,6
@@ -2308,12 +2308,31 @@ mk2:    push bc
 mk3:    pop bc
         djnz mk1
         ret
-b9_rtb: db B9_LNP, V9B_R13L, 1
-        db V9B_C2_P, V9B_C2_N
+; The bottom texts' nine colours, one a line from line 191 on (the bursts' own, no longer shown there: tools/v9k/bn1), the
+; texts from line 200 on. (eq1b) In the order of the first line that shows each of them (13, 14, 9 and 11: 201; 6-8: 200;
+; 10: 202; 12: 203), so that every one is there 3 lines or more ahead, as round 1's (tools/v9k/mkv9game.py): 13 and 14 came
+; last, 2 lines and 1 ahead. b9_col's cycle changes the first run's two.
+b9_rtb: db B9_LNP, V9B_R13L, 4
+        db V9B_CY_P, 2*3
+        dw B9T+V9B_C2+7*3
+        db V9B_C2_P+4*5, 3
+        dw B9T+V9B_C2+5*3
+        db V9B_C2_P, 5*3
         dw B9T+V9B_C2
-        db B9_LNP, V9B_R13L, 1
-        db V9B_C2_P, V9B_C2_N
+        db V9B_C2_P+4*6, 3
+        dw B9T+V9B_C2+6*3
+        db B9_LNP, V9B_R13L, 4
+        db V9B_CY_P, 2*3
+        dw B9T+V9B_C2+7*3
+        db V9B_C2_P+4*5, 3
+        dw B9T+V9B_C2+5*3
+        db V9B_C2_P, 5*3
         dw B9T+V9B_C2
+        db V9B_C2_P+4*6, 3
+        dw B9T+V9B_C2+6*3
+        if (V9B_C2_N != 27) | (V9B_C2_P != 24) | (V9B_CY_P != V9B_C2_P+4*7)
+        error "msx/v9k/v9bonus.asm: b9_rtb's order is of the entries 6-14"
+        endif
         db B9_LNT, V9B_R13P, 0
         db B9_LNP, V9B_R13L, 0
         db B9_LNA, V9B_R13P, 3
