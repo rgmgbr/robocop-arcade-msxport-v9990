@@ -313,7 +313,6 @@ vb_bdark:                       ; (F16) the backdrop black: entry 17 (bank 1's e
 vb_k0:  ds 48,0                 ; (TM2D) zeros: vb_bdark's entry, v9b_fblk's 16
 
 v9b_fblk:                       ; (TM2D, msx/far3.asm x_front through fx_far, interrupts off, after fv_init) FR_DQB
-        call vf_p1              ; (TM3G) P1's registers first (the B1 draft's fv_init wrote its own 19 here)
         ld hl,FR_DQB            ; cleared (msx/v9k/v9front.asm fvp2's direct writes, msx/far3.asm fisr_rom); the
         ld b,32                 ; palette's entries 0-15 black in the V9990's vertical blank (F16: no grey backdrop, no
         xor a                   ; title in the play's colours before its own; till TM2D fv_init wrote entry 0 at once
@@ -323,7 +322,10 @@ vfb1:   ld (hl),a               ; and x_front's 32 bytes followed, mid-frame)
         ld hl,vb_k0
         ld b,48
         xor a
-        call vb_palw            ; (TM3I) then layer B's lines 0-511 (the V9938's pages 2-3) cleared from the vertical
+        call vb_palw
+        call vf_p1              ; (TM3G) P1's registers. (HW61) in that blank, bank 0 black: till then before the wait, at any line, and
+                                ; layer A's black turned bank 0's entry 1 for the frame (light grey over round 1's GAME OVER)
+                                ; (TM3I) then layer B's lines 0-511 (the V9938's pages 2-3) cleared from the vertical
         call vf_ce              ; blank on: the draft's B1 clear came at x_front's ei, and P1's took longer. No picture
         ld a,32                 ; waits for it: the views' commands after x_front's ei (v9b_fview) wait for its end.
         out (064h),a            ; Nothing comes before the vertical blank's wait but the draft's work: TM3H's views'
@@ -810,6 +812,11 @@ v9b_over:
         call vo_wait
         ld a,030h
         call sfx
+        xor a                   ; no picture waiting (none is made after the play)
+        ld (VO_RDY),a
+        ld b,002h               ; (TM3C) P1 still: the display off. (HW61) B's two frames of the V9958 with it, the bands' interrupts
+        call vo_r8              ; still on: a frame's start of the V9990 lies in them however far apart the chips run, so the last frame
+        call vo_wait            ; of the picture is whole (docs/HW_V9990.md rule 15; till then all of this went out at once, amid it)
         di
         ld a,9
         out (064h),a
@@ -819,14 +826,10 @@ v9b_over:
         out (066h),a
         ld a,2                  ; (TM2F) out of the play: the V9990 sets P#6's VI and HI with R#9 0 too, and the V9958's
         ld (V9_HOLD),a          ; interrupts (isr8_rom; PCM_ISR, the shutter sound's lines) found them and ran the bands
-        xor a                   ; over GAME OVER (TM2E: 50 frames). msx/v9k/v9r.asm v9_irq: no line's work while V9_HOLD
-        ld (VO_RDY),a           ; holds, and no picture waiting (none is made after the play), so its VI only counts the
-                                ; frames (set_il aside) till the next round's opening (v9b_boot too)
-        ld a,8                  ; (TM3C) P1 still: the display off, layer A on D
-        out (064h),a
-        ld a,002h
-        out (063h),a
-        call vo_ra0
+                                ; over GAME OVER (TM2E: 50 frames). msx/v9k/v9r.asm v9_irq: no line's work while V9_HOLD
+                                ; holds, so its VI only counts the frames (set_il aside) till the next round's opening
+                                ; (v9b_boot too)
+        call vo_ra0             ; layer A on D
         ld a,15                 ; the backdrop black
         out (064h),a
         ld a,VO_BLACK

@@ -375,10 +375,10 @@ class Courses(unittest.TestCase):
                              ["p0 sw1+14", "p0 m4q_s+1", "p0 m4_x+3", "p0 sw1+14", "p0 02AF"])
 
     def test_what_changes_behind_a_display_off(self):
-        """rule 15: GAME OVER of round 1 (v9b_over) moves the scroll right behind the display's bit, at whatever line the V9958's blank stands: with the two chips out of
-        step in the picture. Round 1's own, so it is told as such (OFF); the same thing anywhere else is a fault"""
+        """rule 15: until HW61 GAME OVER of round 1 (v9b_over) moved the scroll right behind the display's bit, at whatever line the V9958's blank stood: with the two chips
+        out of step in the picture. It waits for a whole frame now, as rounds 2, 4 and 5: the old form is a fault there as anywhere; the way to the front alone is told (OFF)"""
         import chip
-        for w, who, ok in (("1.1", "v9b_over+37", True), ("0.0", "vf_p1+15", True), ("2.2", "m2_over+40", False), ("1.1", "vcl7+23", False), ("4.4", "flr8+6", False)):
+        for w, who, ok in (("1.1", "v9b_over+37", False), ("0.0", "vf_p1+15", True), ("2.2", "m2_over+40", False), ("1.1", "vcl7+23", False), ("4.4", "flr8+6", False)):
             self.assertEqual(chip.right(chip.OFF, w, who), ok, (w, who))
 
     def test_the_courses_out_of_step_are_the_documents(self):

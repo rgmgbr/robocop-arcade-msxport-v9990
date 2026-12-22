@@ -161,10 +161,8 @@ BORDER = {
 }
 # (rule 15) places that change the page after a display-off within the frame
 OFF = {
-    (None, "vf_p1"): "the way to the front after GAME OVER: R#6-R#24 in one run, the display's bit among them. Round 1's own and every round's: the screen is black but for GAME OVER's "
-                     "letters, the front's first page comes black; right on real machines since test ROM 35",
-    ("1.1", "v9b_over"): "GAME OVER of round 1: R#17-R#20 and R#15 right behind the display's bit, at whatever line the V9958's blank stands (openMSX's one clock: under the picture; "
-                         "with the chips out of step, f5d's way, in it). Round 1's own, which stays as it is; the other rounds wait for a frame there since EQ1",
+    (None, "vf_p1"): "the way to the front after GAME OVER: R#6-R#24 in one run, the display's bit among them. Round 1's own and every round's: in the vertical blank, both banks' "
+                     "black black (HW61: till then at any line, and round 1's screen turned light for the frame), the front's first page comes black",
 }
 # (rule 16) a backdrop that is not black while the display is off
 BACK = {
