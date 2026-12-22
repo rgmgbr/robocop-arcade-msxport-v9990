@@ -195,7 +195,7 @@ class Page0(unittest.TestCase):
         g = cls.lab
         cls.rooms = [("M5_R4", g["M5_R4"], g["M5_R4E"]), ("M5_R4B", g["M5_R4B"], g["M5_R4BE"]), ("M5_R6", g["M5_R6"], g["M5_R6E"]),
                      ("M5_R6B", g["M5_R6B"], g["M5_R6BE"]), ("M5_T4", g["M5_T4"], g["M5_W4"]), ("M5_W4", g["M5_W4"], g["M5_W6"]),
-                     ("M5_W6", g["M5_W6"], 0x3100), ("m5_v4", g["m5_v4"], g["m5_v6"]), ("m5_v6", g["m5_v6"], g["M4_VAR"] + g["M4_VAR_N"])]
+                     ("M5_W6", g["M5_W6"], 0x3100), ("m5_v4", g["m5_v4"], g["m5_ec"]), ("m5_v6", g["m5_v6"], g["M4_VAR"] + g["M4_VAR_N"])]
 
     def mem(self):
         m = Mem()
@@ -263,6 +263,7 @@ class Page0(unittest.TestCase):
                 m = self.mem()
                 m.w(g["cam_x"], x - 256)
                 m.w(g["cam_y"], y)
+                m.wr(g["m5_ec"], g["M5_ECX"])                                   # (flights 3 and 5 are there: tests/test_hw63d.py)
                 for k in range(64):
                     m.wr(g["RING_F"] + k, k)
                 c = Cpu(m)

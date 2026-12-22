@@ -171,7 +171,7 @@ def main(a):
         last = t
         roof = c.arena(p)
         st = {"cam": list(cam), "objs": [list(o) for o in objs], "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": c.text(p),
-              "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "cab": c.cab(p) if roof else None, "crate": c.crate.get(n), "red": c.red(p)}
+              "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "gone": c.gone(n, p), "cab": c.cab(p) if roof else None, "crate": c.crate.get(n), "red": c.red(p)}
         try:
             w = m.state(t)
         except Exception as e:                                                                              # noqa: BLE001

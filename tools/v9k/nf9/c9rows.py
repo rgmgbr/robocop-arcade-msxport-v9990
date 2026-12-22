@@ -44,7 +44,7 @@ def picture(c, n):
     p, cam, objs, blink, left = c.done[n]
     roof = c.arena(p)
     st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": c.text(p),
-          "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "red": c.red(p), "cab": c.cab(p) if roof else None, "crate": c.crate.get(n)}
+          "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "gone": c.gone(n, p), "red": c.red(p), "cab": c.cab(p) if roof else None, "crate": c.crate.get(n)}
     m = c.d.draw(st, limit=16)
     return (m.rgb.astype(int) + 4) * 31 // 255, m.who, (cam[0], cam[1] + 36), objs
 

@@ -35,7 +35,7 @@ def states(model):
             continue
         roof = c.arena(p)
         st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": c.text(p),
-              "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "cab": c.cab(p) if roof else None}
+              "late": bool((c.next.get(n) or p).b(n4chk.LATE)), "gone": c.gone(n, p), "cab": c.cab(p) if roof else None}
         out[n] = (p, st)
     return out
 

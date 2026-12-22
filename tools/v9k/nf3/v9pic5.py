@@ -35,6 +35,10 @@ def m4_names(e):
     return dict(e, **{"M4_" + k[3:]: v for k, v in e.items() if k.startswith("N3_")})
 
 
+EDGE_WALL = {(23, 29): (31, 13), (66, 10): (58, 10), (66, 11): (58, 11), (66, 12): (38, 12), (66, 13): (38, 13), (66, 14): (64, 14)}
+#   (hw63) layer B's cells behind the edges of flights 3 and 5, column and name row, empty in the map: where it has the same picture
+
+
 class Data(P4.Data):
     def __init__(self, g3=None):
         g = self.dir = Path(g3 or C.G3)
@@ -97,7 +101,7 @@ class Data(P4.Data):
         out[0::2, 0::2], out[1::2, 0::2], out[0::2, 1::2], out[1::2, 1::2] = (q[:, :, k].T for k in range(4))
         return out
 
-    def layers(self, cam, nop=(), cab=None, late=None, crate=False):
+    def layers(self, cam, nop=(), cab=None, late=None, crate=False, gone=()):
         """The two layers' entries on the picture (A: bank x 16 + entry, 0 transparent; B bank 0), the cab or the roof's crate in A when it is there."""
         late = cam[1] <= self.o["N3_LATE_Y"] if late is None else late
         cx, cy = cam
@@ -106,6 +110,11 @@ class Data(P4.Data):
         for nm in ("front3", "back3"):
             n = self.names["early" if not late and nm == "front3" else nm][np.ix_(y >> 3, x >> 3)]
             out.append(self.pats[nm][n, (y & 7)[:, None], (x & 7)[None, :]].astype(np.int64))
+        if gone:                                                # (hw63: the edge of a flight that the arcade has not made yet: its column, y 592-751)
+            out[0][np.ix_((y >= 80) & (y < 240), np.isin(x >> 3, gone))] = 0
+            for (c, r), (k, n) in EDGE_WALL.items():            # (the wall behind it, as msx/v9k/v9r5.asm m5_col puts it into layer B)
+                q = np.ix_(y >> 3 == r, x >> 3 == c)
+                out[1][q] = self.pats["back3"][self.names["back3"][n, k]].astype(np.int64)[np.ix_(y[y >> 3 == r] & 7, x[x >> 3 == c] & 7)]
         if cab:
             assert not out[0].any(), "a flight in the window with the cab"
             a = np.zeros((H, W), np.int64)
@@ -165,7 +174,8 @@ class Data(P4.Data):
     def draw(self, state, limit=None, hud=True):
         """limit: at most so many sprites a line, the later ones of the list lost; hud False: its sprites counted, not drawn."""
         p = Picture()
-        front, back = self.layers(state["cam"], cab=state.get("cab"), late=state.get("late"), crate=state.get("crate"))
+        front, back = self.layers(state["cam"], cab=state.get("cab"), late=state.get("late"), crate=state.get("crate"),
+                                  gone=state.get("gone") or ())
         ent = np.where(front > 0, front, back)
         who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
         p.state, p.front = state, front > 0
