@@ -85,6 +85,10 @@ MEANT = [
     ("far31", "mp_sites", 106, "v9_mreq", 0, "tools/v9k/m2d/v9mt.py: the new site, the scene table's place and the sites' description behind it (once a set's load)"),
     ("far30", "mpr0", 94, "mpr0", 95, "msx/v9k/v9rset.asm: the scene table's place, one site on"),
     ("far30", "mp_patch", 1, "mp_patch", 8, "msx/v9k/v9rset.asm: the sites' description's place and their number"),
+    # HW61 (2026-12-22): one byte of the play, two passages behind it. No byte more in any of them
+    ("far30", "v9_gate", 4, "v9_gate", 5, "msx/v9k/v9boot.asm V9_GATE's mask: amid an effect's refill the V9990's line interrupt alone; its frame waits for the refill's end"),
+    ("far30", "v9b_fblk", 0, "v9b_fblk", 22, "msx/v9k/v9boot.asm, the way to the front: the palette's black before P1's registers, in one blank"),
+    ("far30", "v9b_over", 5, "v9b_over", 61, "msx/v9k/v9boot.asm, round 1's GAME OVER: a whole frame between the display-off and the page; the shutter's sound with the black"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,
