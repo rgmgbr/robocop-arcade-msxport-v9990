@@ -34,6 +34,7 @@ proc lk_run {name mach mode secs pilot extra {more {}}} {
     set h "source $::LK/$pilot; source $::LK/jy4/burst.tcl; source $::LK/jy4/j4run.tcl\n"
     foreach f $more { append h "source $::LK/$f\n" }
     append h "source $::LK/nf8/e8run.tcl\n"
+    append h "if {!\[info exists ::r5_n\]} { set ::r5_n 0 }\n"     ;# (e8run.tcl unsets ::r4_n: from the second run on that is the pilot's counter by its other name)
     if {$eyes} {                                ;# (the deaths' own bursts of whole memories are left out: every frame is in ey.bin)
         append h "proc n4_burst {name n} {}\nset ::ey_from $from; set ::ey_chip 1; source $::lk_eyes\n"
         append h [expr {$name eq "r45" ? "rename r4_fin lk_r4_fin; proc r4_fin {} { lk_r4_fin; ey_on \$::bn_o }\n" : "ey_on \$::bn_o\n"}]
