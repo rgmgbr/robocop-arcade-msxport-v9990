@@ -6,7 +6,7 @@
 # OUT/bnline.txt, from the range's start (b9_ras set) to its end, the D lines from the round's intro text to its end:
 #   "V n first last bytes vi hi" a frame of the V9990: its number, the lines (with a fraction) of its blank's first and last palette byte and
 #       their count, the lines at which b9_vi began and the line interrupt's routine for the blank (b9_hir with b9_hn 0; -1: a build without it)
-#   "L line hr bytes" the palette's bytes amid the picture, by display line and P#5's HR (1: the line's blank)
+#   "L line hr bytes" the palette's bytes amid the picture (the display on), by display line and P#5's HR (1: the line's blank)
 #   "D t line what" the display on and off (R#8), and the main program's first write after an off of a register of the picture, of the VRAM (P#0),
 #       of a colour, and its first command
 #   "S sp low" the stack's place at the range's start and the lowest byte of it that was written
@@ -67,7 +67,7 @@ proc ln_w {} {
         if {!$::ln_b} { set ::ln_a $l }
         set ::ln_z $l
         incr ::ln_b
-    } else {
+    } elseif {[debug read {Sunrise GFX9000 regs} 8] & 0x80} {
         set k "[expr {int($l) - 50}] [expr {[debug read ioports 0x65] >> 5 & 1}]"
         if {[info exists ::ln_h($k)]} { incr ::ln_h($k) } else { set ::ln_h($k) 1 }
     }
