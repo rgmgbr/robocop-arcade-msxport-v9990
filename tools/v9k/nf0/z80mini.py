@@ -2,7 +2,8 @@
 without the exchange set, I/O but OUT (n),A and IN A,(n) (inp), and no interrupts; an unknown one stops with an error. Flags: S, Z, carry, and the half
 carry and parity left alone (nothing here reads them). mem is an object with rd(a) and wr(a, v). (nf4) IX and IY, CPL, NEG, SCF, CCF, the
 words between the memory and BC, DE, SP; traps: {address: routine(cpu)}, run in place of what stands there, then RET. (fx58) LD A,I with
-the interrupts' state in P/V, which nothing but it and POP AF sets here, for RET PO and its like. (hr1) LD I,A and IM n: i, im."""
+the interrupts' state in P/V, which nothing but it and POP AF sets here, for RET PO and its like. (hr1) LD I,A and IM n: i, im. (eq1) OUTI
+and OTIR (out)."""
 
 
 class Z80:
@@ -285,6 +286,15 @@ class Z80:
                 for k, d in (("DE", 1), ("HL", 1), ("BC", -1)):
                     self.setp(k, self.pair(k) + d)
                 if op == 0xA0 or not self.pair("BC"):
+                    break
+        elif op in (0xA3, 0xB3):                        # OUTI, OTIR (eq1): the carry kept
+            while True:
+                v = self.m.rd(self.pair("HL"))
+                self.setp("HL", self.pair("HL") + 1)
+                self.r["B"] = (self.r["B"] - 1) & 255
+                self.out(self.r["C"], v)
+                self.zf = int(self.r["B"] == 0)
+                if op == 0xA3 or self.zf:
                     break
         elif op == 0x44:
             a, self.r["A"] = self.r["A"], 0

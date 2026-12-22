@@ -132,9 +132,8 @@ class StageClear(unittest.TestCase):
         text = (ROOT / "msx/v9k/v9text.asm").read_text()
         rows = [tuple(map(int, m)) for m in re.findall(r"(?m)^(?:sc_pens:)?\s+db (\d+), (\d+), (\d+), (\d+)\s", text[text.index("\nsc_pens:"):])[:3]]
         self.assertEqual(tuple(16 * rows[2][0] + p for p in rows[2][1:]), self.ENTRIES)
-        back = code((ROOT / "msx/v9k/v9hud4.asm").read_text())
-        i = back.index("h4sb2: ld a,c")
-        self.assertEqual({back[i + 1], back[i + 3]}, {f"cp {e}" for e in self.ENTRIES[:2]})
+        back = code((ROOT / "msx/v9k/v9hud4.asm").read_text())      # (EQ1) by their places in the blank's runs: tests/test_eq1m.py has the ROM's
+        self.assertEqual([k for k in back if "+M4_SCSW" in k], [f"ld hl,08000h+V9_SW_BLANK+M4_SCSW{e & 15}" for e in self.ENTRIES[1::-1]])
 
     @unittest.skipUnless(importlib.util.find_spec("numpy") and (BUILD / "v9k" / "game4").is_dir(), "no numpy or no build tree")
     def test_one_colour_in_every_band(self):

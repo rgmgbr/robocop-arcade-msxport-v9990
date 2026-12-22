@@ -706,85 +706,44 @@ h4wp1:  ld a,(nsat)
         ld bc,M4_WPX
         ld de,M4_WPY
         jp r0_putraw
-r4_wpv: ld hl,m4_wpn            ; (the blank that shows the picture, after its palette) the top band's pen 8 in the blank's runs
-        ld a,(hl)               ; (SWRAM: every blank's writes from the next one on) and in the palette now
-        ld (hl),0
-        push af
-        and 3
-        jr z,h4wv2
+r4_wpv: ld a,c                  ; (EQ1; m4_wpx, while the picture is made) C = m4_wpn's bits: what changes in the HUD's top band with this picture. The
+        and 3                   ; colours go ready into RAM, then m4_wpn; the VI that shows the picture puts them into the blank's runs and
+        ld hl,SWRAM+M4_WPSWP    ; maps no bank for it (msx/v9k/v9r4.asm m4_vi). Pen 8: the others' grey, weapon 3's lilac, or as it stands
+        jr z,h4wv1
         dec a
         ld hl,m4_wp0c
         jr z,h4wv1
         ld hl,m4_wp3c
-h4wv1:  ld de,SWRAM+M4_WPSWP
-        push hl
+h4wv1:  push bc
+        if V9R5
+        ld de,M5_WPB
         ld bc,3
         ldir
-        pop hl
-        ld a,M4_WPENT
-        call h4_pal
-h4wv2:  pop af
-        and 4
-        ret z
-        ld a,(sh_8)             ; STAGE CLEAR's entries (jy9: bank 2's 7 and 12, its 4 is black already: msx/v9k/v9text.asm sc_pens)
-        push af                 ; as the map has them: in the blank's runs that hold them (SWRAM is the head's V9_SW_BLANK but for
-        ld a,(v9_hbank)         ; what the scene and the weapon write), in the palette now
+        else
+        ld de,m4_wpb
+        ld bc,3
+        ldir
+        pop bc
+        push bc
+        bit 2,c
+        jr z,h4wv2
+        ld a,(sh_8)             ; STAGE CLEAR's entries (jy9: bank 2's 7 and 12, its 4 is black already: msx/v9k/v9text.asm sc_pens) as
+        push af                 ; the map's own runs have them
+        ld a,(v9_hbank)
         call map8
-        ld hl,SWRAM
-        ld b,(hl)
-        inc hl
-h4sb1:  push bc
-        ld a,(hl)               ; a run: its first entry x 4, its bytes
-        inc hl
-        rrca
-        rrca
-        ld c,a
-        ld b,(hl)
-        inc hl
-h4sb2:  ld a,c
-        cp 39
-        jr z,h4sb3
-        cp 44
-        jr nz,h4sb4
-h4sb3:  push bc
-        push hl
-        ld d,h
-        ld e,l
-        ld bc,08000h+V9_SW_BLANK-SWRAM
-        add hl,bc
+        ld hl,08000h+V9_SW_BLANK+M4_SCSW7
         ld bc,3
         ldir
-        pop hl
-        pop bc
-h4sb4:  inc hl
-        inc hl
-        inc hl
-        inc c
-        ld a,b
-        sub 3
-        ld b,a
-        jr nz,h4sb2
-        pop bc
-        djnz h4sb1
-        ld hl,08000h+V9_PAL+3*39
-        ld a,39
-        call h4_pal
-        ld hl,08000h+V9_PAL+3*44
-        ld a,44
-        call h4_pal
+        ld hl,08000h+V9_SW_BLANK+M4_SCSW12
+        ld c,3
+        ldir
         pop af
-        jp map8
-h4_pal: add a,a                 ; entry A's 3 bytes from HL into the palette; HL past them
-        add a,a
-        di
-        push af
-        ld a,14
-        out (V9_SEL),a
-        pop af
-        out (V9_REG),a
-        ld bc,3*256+V9_PALP
-        otir
-        ei
+        call map8
+h4wv2:
+        endif
+        pop bc
+        ld a,c
+        ld (m4_wpn),a
         ret
 h4_wps: ld a,(HUDP)             ; A = the slot
         add a,a

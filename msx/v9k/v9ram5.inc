@@ -26,6 +26,7 @@ m5_v4:     equ M4_VAR+32        ; 6 bytes for the drawing of the floors (step nf
 m5_qn:     equ m5_v4            ;   the copies' queue (msx/v9k/v9mach5.asm h5_cq): 0 off (outside the picture's objects), else the copies that wait + 1,
 m5_qh:     equ m5_v4+1          ;   its first one's and
 m5_qt:     equ m5_v4+2          ;   its next free place, from M5_T4
+M5_WPB:    equ m5_v4+3          ; (EQ1) 3 bytes: the top band's pen 8 for the blank's runs, ready in RAM (msx/v9k/v9hud4.asm r4_wpv)
 m5_v6:     equ M4_VAR+38        ; 5 for the crane's (step nf6)
 ; --- map 3's rooms in page 0 for the code and the bytes of the steps that draw (build/archive/nf2/iface.md 3)
 M5_R4:     equ M4_R6            ; 192Ah-1AE6h (445 B): the floors' objects (nf4; a list laid by msx/v9k/v9mach5.asm m5_set),
@@ -37,7 +38,7 @@ M5_BHD:    equ M5_R4+19         ; A = an entry: it and all after it stand behind
 M5_MID:    equ M5_R4+44         ; (nf4) HL = a scene's record: its own entries 14 and 15 under the HUD's top group into MID's run
 M5_CQ:     equ M5_R4+57         ; (nf4) a new cell's copy, in CMDB (msx/v9k/v9r5.asm m4_cu): to the V9990, or into the queue while it copies
 M5_QW:     equ M5_R4+144        ;   all that wait copied, the V9990 idle (the picture's end)
-M5_CUT:    equ 11FEh            ; m4_cut, msx/v9k/v9r5.asm's own (checked there): CMDB's command to the V9990
+M5_CUT:    equ 1203h            ; m4_cut, msx/v9k/v9r5.asm's own (checked there): CMDB's command to the V9990
 M5_SO:     equ M5_R4B           ; the walk over the solids near the window (A of them, HL = the routine for each)
 M5_R6:     equ M4_R7            ; 1400h-15AFh (432 B): the crane's (nf6; msx/v9k/v9boss5r.asm c5_set)
 M5_R6E:    equ M4_R7E
@@ -51,6 +52,6 @@ M5_T4:     equ 3000h            ; 3000h-307Fh: nf4's, but lost at each new life 
                                 ;   the windows move): the copies' queue, 16 of 8 bytes, empty between two pictures
 M5_W4:     equ 3080h            ; 3080h-30BFh: nf4's, kept at a new life
 M5_W6:     equ 30C0h            ; 30C0h-30FFh: nf6's, the same (both 0 at a new life too: msx/v9k/v9map5.asm r4_rs)
-M5_R13:    equ M5_W6+1          ;   R#13 for the picture being made (msx/v9k/v9boss5r.asm c5_r13, c5p_vbl)
+M5_R13:    equ M5_W6+1          ;   R#13 for the picture being made (msx/v9k/v9boss5r.asm c5_r13), what it holds behind it: msx/v9k/v9r5.asm m4_r13
 rk_in:     equ M5_W6+3          ;   (nf9) the roof's crate: its number + 1 (msx/v9k/v9pic4.asm q4_one) while the picture has it in layer A, else 0
 rk_nm:     equ M5_W6+4          ;   1: its names stand in the ring

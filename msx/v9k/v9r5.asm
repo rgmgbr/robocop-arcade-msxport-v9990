@@ -194,6 +194,11 @@ m4cu3:  ld l,a
         ld a,d
         ld (CMDB+1),a
         jp M5_CQ                ; (nf4) to the V9990, or into the queue while it copies another (msx/v9k/v9mach5.asm)
+; (EQ1) m5_sce, in scn_apply's place: a new scene's colours into the runs, at the VI that shows its first picture (v9_irq) and at a round's
+; set-up (ovf_round), and with them its own two entries under the HUD's top group (till test ROM 59 those went in while the picture was made)
+m5_sce: call X31_scn_apply
+        ld hl,(X31_scn_ptr)
+        jp M5_MID
         if $ > X31_st_key
         error "msx/v9k/v9r5.asm: piece 2 reaches st_key"
         endif
@@ -394,12 +399,20 @@ m4_ae:  call X31_anchor         ; (called) the same, the number under the return
         pop hl
         ex (sp),hl
         jp X31_ent_rec
-m4_vbl: ld a,(m4_cnx)           ; (the blank of a new picture) the car's band as the picture's; weapon 3's colour
+; (EQ1) m4_vi: v9_irq's VI that shows a new picture, the interrupts off, before the scrolls: what the picture changes. No bank mapped, the
+; colours into the blank's runs in RAM, which line 227 writes (msx/v9k/v9r4.asm m4_vi says why)
+m4_vi:  ld a,(m4_cnx)           ; the car's band as the picture's
         ld (car_on),a
-        ld a,(m4_wpn)
+        call m4_r13
+        ld hl,m4_wpn            ; the HUD's top band: pen 8
+        ld a,(hl)
         or a
-        ld hl,r4_wpv35
-        call nz,m4_f35
+        ret z
+        ld (hl),0
+        ld hl,M5_WPB
+        ld de,SWRAM+M4_WPSWP
+        ld bc,3
+        ldir
 m4_ret: ret
         if $ > X31_obj_bullets
         error "msx/v9k/v9r5.asm: piece 5 reaches obj_bullets"
@@ -619,6 +632,26 @@ m4v3:   ld a,(bc)
         endif
 m4g_e:  org m4g_o+(m4g_e-m4g_s)
 
+; --- 7b. lt_cnt's room (0D3Ah-0D51h; EQ1: nothing calls it here, the blank's runs are always the table's eight)
+        dw X31_lt_cnt, m4gb_e-m4gb_s
+m4gb_o: org X31_lt_cnt
+m4gb_s:
+m4_r13: ld hl,M5_R13            ; (m4_vi's; the interrupts off) R#13, right after the VI and only when it changes: layer A in the sprites' bank
+        ld a,(hl)               ; with the roof's crate, in the greens' with the crane's cab in its flash
+        inc hl                  ; (msx/v9k/v9boss5r.asm c5_r13s)
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld a,13
+        out (V9_SEL),a
+        ld a,(hl)
+        out (V9_REG),a
+        ret
+        if $ > X31_lt_vbl
+        error "msx/v9k/v9r5.asm: piece 7b reaches lt_vbl"
+        endif
+m4gb_e: org m4gb_o+(m4gb_e-m4gb_s)
+
 ; --- 8. lt_vbl's room (0D52h-0DBFh): the police car $19, the grenades
         dw X31_lt_vbl, m4h_e-m4h_s
 m4h_o:  org X31_lt_vbl
@@ -746,9 +779,8 @@ m4s2:   ld a,(X31_scn_cur)
         sub l
         ld h,a
         ld (X31_scn_ptr),hl
-        ld a,1
+        ld a,1                  ; (with bank 0's entries 14 and 15 under the HUD's top group: m5_sce, in scn_apply's place)
         ld (X31_scn_pend),a
-        call M5_MID             ; (msx/v9k/v9mach5.asm h5_mid) its colours of bank 0's entries 14 and 15 under the HUD's top group
 m4s3:   ld de,(camxw)           ; the HUD's stretch by the camera's x: A the floors, B the roof (its ground is line 188's)
         ld c,0
         ld hl,V5_HROOF-1
@@ -1063,7 +1095,7 @@ m4_wpx: ld hl,m4_scr            ; (after the HUD) STAGE CLEAR gone from this pic
         ld c,(hl)
         ld (hl),0
         ld a,(wp_cur)           ; weapon 3's icon: its left half; its lilac in the top band's pen 8 from the blank that shows
-        sub 3                   ; this picture on (m4_vbl), the others' grey again with another weapon's
+        sub 3                   ; this picture on (m4_vi), the others' grey again with another weapon's
         ld hl,m4_wpk
         jr z,m4wx1
         ld (hl),0               ; (block 0's part-1 cell is not the icon's any more)
@@ -1080,7 +1112,10 @@ m4wx1:  xor 1
 m4wx2:  ld a,c
         or a
         jr z,m4wx3
-        ld (m4_wpn),a
+        push bc
+        ld hl,r4_wpv35          ; (EQ1) their colours ready in RAM, then m4_wpn
+        call m4_f35
+        pop bc
 m4wx3:  ld a,b
         or a
         ret z
@@ -1379,7 +1414,10 @@ m4o_e:  org m4o_o+(m4o_e-m4o_s)
 m4q_o:  org X31_cq4+13
 m4q_s:  jp m4_col
 m4q_e:  org m4q_o+(m4q_e-m4q_s)
-        dw X31_vqt2+3+1, 2, m4_vbl      ; (car_vbl's call)
+        dw X31_vq_s-9, 2, m4_vi         ; (EQ1; v9_irq's calls at a new picture's VI: lt_cnt's,
+        dw X31_vq_s-2, 2, m5_sce        ;   scn_apply's; tests/test_eq1m.py knows the places)
+        dw X31_jt_sap+1, 2, m5_sce      ; (the set-up's: ovf_round)
+        dw X31_vqt2+3+1, 2, m4_ret      ; (car_vbl's call)
         dw X31_vqt2+6+1, 2, H4_VBL      ; (lt_vbl's)
         dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)
         dw X31_cq_set2+1, 2, m4_cam
