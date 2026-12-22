@@ -81,7 +81,7 @@ class Game:
                     self.effect(t + 22.2 + 0.8 * j, 0x20)
                     self.effect(t + 22.24 + 0.8 * j, 0x07)
             if opl:
-                self.phrase(t + 12, 0x48, s, 0.1 if fault == "voice" and r == 4 else 0.7)
+                self.phrase(t + 12, 0x48, s, 0.1 if fault == "voice" and r == 4 else 0.7, wrong=fault == "phrase" and r == 4, pitch=1.06 if fault == "pitch" and r == 4 else 1.0)
             if fault == "notes" and r == 4:                 # (one note of the boss's tune other than in round 1)
                 i = [i for i, (u, e) in enumerate(self.log) if e == self.key and t + 24 < u < t + 33][5]
                 self.log[i] = (self.log[i][0], self.key[:-1] + "B")
@@ -134,9 +134,10 @@ class Game:
         self.x[i0:i0 + len(k)] = q[k][:len(self.x) - i0] / 32767 * (50 if soft else 100)
         self.log.append((t + len(q) / E.FX_RATE, f"F {c:02X}"))
 
-    def phrase(self, t, c, s, end):
-        i, m = int((t - 1) * FS), int(0.5 * FS)
-        self.wv[i:i + m] += 0.3 * np.sin(np.arange(m) * 0.1) * np.exp(-np.arange(m) / 4000)
+    def phrase(self, t, c, s, end, wrong=False, pitch=1.0):
+        q = self.rom.pcm(0x41 if wrong else c) / 128                                # (the ROM's own samples at the wave part's rate, a millisecond after the key)
+        i, m = int((t + 0.0014 - 1) * FS), int(0.28 * FS)
+        self.wv[i:i + m] += 0.3 * np.interp(np.arange(m) / FS * ears.VOICE_RATE * pitch, np.arange(len(q)), q, right=0)
         self.log += [(t, f"M phrase {c:02X} {s}"), (t + 0.0004, "w 68 80"), (t + end, "w 68 00")]
 
     def write(self, d):
@@ -165,10 +166,11 @@ class Ears(unittest.TestCase):
 
     def test_faults(self):
         for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused"),
-                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer"),
+                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("phrase", "$48 is not the ROM's"), ("pitch", "$48 is not the ROM's"),
+                            ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer"),
                             ("rough", "rough from end to end")):
             for opl in (1, 0):
-                if fault == "voice" and not opl:            # (no wave part)
+                if fault in ("voice", "phrase", "pitch") and not opl:       # (no wave part)
                     continue
                 with self.subTest(fault, opl=opl):
                     bad, _ = self.hear(fault, opl)

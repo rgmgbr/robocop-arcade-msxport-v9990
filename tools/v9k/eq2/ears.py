@@ -2,7 +2,7 @@
 """tools/v9k/eq2/ears.py (eq2a, 2026-12-21): what a player hears in a whole game, round by round, held against round 1 and the arcade. Reads the runs of
 tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
 
-    ears.py RUN... [--only=levels,silence,ticks,effects,ring,phrases,quiet,clicks,sum,tails,balance,mix]     the tables (default: all)
+    ears.py RUN... [--only=levels,silence,ticks,effects,ring,same,phrases,voiced,quiet,clicks,sum,tails,balance,mix]     the tables (default: all)
     ears.py RUN... --check       exit 1 when something is worse than round 1 bears (verdict() names each way)
     --arcade=FILE                where the arcade's own levels are kept (made from build/mame at the first call)
     --fxgain=G                   fx.wav's gain in openMSX's own mix (--fit=WHOLE RUN measures it: the same course recorded whole and in stems)
@@ -16,6 +16,7 @@ tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
   ring      the effects' samples as the SCC gave them against the ROM's: a refill that comes late lets the ring play old samples
   same      each playing of a tune against its longest one: every note, level and pitch the same, in the same order, and how far its clock strays
   phrases   the voices on the OPL4's wave part: each heard to its end, or cut by the next one of its slot (the arcade's own voice, so the arcade cuts it too)
+  voiced    the voices that sound alone against the ROM's own samples: the right phrase at its right pitch
   quiet     the chips that should be silent: with an OPL4 the PSG and the SCC's four music channels; without one, the FM
   clicks    jumps of the music's wave where no note, no level and no stop is written
   sum       openMSX's whole mix, and the OPL4's own two parts, added up: how often over the full scale
@@ -875,6 +876,46 @@ def voices_of(r):
     return [(t, int(f[1], 16), r.place(t)) for t, f in r.by["M"] if f[0] == "phrase"]
 
 
+VOICE_RATE = 44100 * 2 ** -3 * (1024 + 434) / 1024      # the wave part's own rate for the voices (tools/opl4/okiwave.py)
+VOICED = 0.90                                       # (a voice that sounds alone fits the ROM's samples by 0.97 and more)
+
+
+def voiced(runs):
+    """{place: [(how well it fits, run, time, command, seconds looked at)]}: the voices that sound alone against the ROM's own samples: the right phrase, at its pitch, from its start"""
+    print("\nVOICES against the ROM's samples of them (200 to 3400 Hz), where one sounds alone for a tenth of a second and more: 1.00 is the phrase itself")
+    out, seen = defaultdict(list), defaultdict(set)
+    for r in runs:
+        if not r.opl or r.a is None:
+            continue
+        keys = [(t, int(f[0], 16) - 0x68, int(f[1], 16)) for t, f in r.by["w"] if 0x68 <= int(f[0], 16) < 0x80]
+        on = []
+        for t, c, pl in voices_of(r):
+            k = next(((u, s) for u, s, v in keys if t <= u < t + 0.02 and v & 0x80), None)
+            if k:
+                need = (r.rom.row(c)[2] - 64) / VOICE_RATE
+                on.append((k[0], min([k[0] + need, r.end] + [x for x, z, v in keys if z == k[1] and x > k[0] + 1e-6]), c, pl))
+                seen[pl].add(c)
+        for i, (u, e, c, pl) in enumerate(on):
+            if any(j != i and x <= u < y + 0.02 for j, (x, y, _, _) in enumerate(on)):
+                continue
+            e = min([e] + [x for x, *_ in on if x > u])
+            if e - u < 0.1:
+                continue
+            x = r.raw("R", u - 0.001, e - 0.002)
+            q = r.rom.pcm(c).astype(np.float64) / 128
+            n = 1 << (len(x) + 400).bit_length()
+            y = np.interp(np.arange(len(x)) / r.fs * VOICE_RATE, np.arange(len(q)), q, left=0, right=0)
+            f = np.fft.rfftfreq(n, 1 / r.fs)
+            X, Y = (np.fft.rfft(z, n) * ((f > 200) & (f < 3400)) for z in (x, y))
+            k = np.fft.irfft(X * np.conj(Y), n)[:int(0.006 * r.fs)]
+            out[pl].append((float(k.max() / max(np.sqrt((np.fft.irfft(X, n) ** 2).sum() * (np.fft.irfft(Y, n) ** 2).sum()), 1e-12)), r.name, u, c, e - u))
+    for p in by_place(out):
+        l = sorted(out[p])
+        have = {x[3] for x in l}
+        print(f"  {p:15s} {len(l):4d} alone, {len(have)} phrases of {len(seen[p])}: half {l[len(l) // 2][0]:.3f}, the worst " + "; ".join(f"${c:02X} {v:.3f} ({nm} {t:.2f} s)" for v, nm, t, c, _ in l[:3]))
+    return out
+
+
 ARCADES = {0x02: 0x0F, 0x04: 0x0A, 0x50: 0x48, 0x51: 0x49}      # rows of the port's own: the bonus round's shot, the sniper's, his punch with the cry after it
 
 
@@ -988,6 +1029,8 @@ def report(runs, arc, only=None):
         res["same"] = same(runs)
     if want("phrases"):
         res["phrases"] = phrases(runs)
+    if want("voiced"):
+        res["voiced"] = voiced(runs)
     if want("quiet"):
         res["quiet"] = quiet(runs)
     if want("clicks"):
@@ -1040,6 +1083,8 @@ def verdict(res):
         bad.append(f"{nm} {t:.2f} s, {p}: {what}")
     for p, l in res.get("phrases", {}).items():
         bad += [f"{r.name} {t:.2f} s, {p}: the voice ${c:02X} {why}" for r, t, c, n, why in l if why in ("never began", "stopped")][:5]
+    for p, l in res.get("voiced", {}).items():
+        bad += [f"{nm} {t:.2f} s, {p}: the voice ${c:02X} is not the ROM's phrase at its pitch (it fits by {v:.2f})" for v, nm, t, c, _ in sorted(l)[:5] if v < VOICED]
     for nm, t, what, v in res.get("tails", []):
         if what.startswith("a dying note"):
             continue
