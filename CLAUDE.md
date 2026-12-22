@@ -35,6 +35,8 @@ edition, including the two workspace rules the user set aside for it.
   - What a real machine shows wrong is mended on every map at once, with a check that refuses it from then on.
   - The checks: `make test`, and the runs of tools/v9k/hv1, hs1 and hr1, which put the real chips' rules into openMSX.
     Every test ROM passes them before it is sent.
+  - A round asks the two chips for nothing that no real machine has shown: tools/v9k/sim/kinds.py (docs/HW_V9990.md
+    rule 21). A new kind of access is done in a proven way, or listed there with its reason and told to the user.
 - **One map at a time** (the user, 2026-12-12: "nunca iremos pular os mapas enquanto nao estiverem finalizados").
   - A later map is never surveyed, planned or built before the current one is finished.
   - Speed comes from more work on the current map only.

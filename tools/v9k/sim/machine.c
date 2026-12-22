@@ -28,6 +28,9 @@ enum { B_, C_, D_, E_, H_, L_, F_, A_ };
 
 typedef struct { i64 t; u64 h, ha, hb; int n, tad; short a0, a1, b0, b1; short t0, t1, tn; u16 tpc; u8 tbk, on, onlat; u8 st[12]; } Frec;  /* a frame shown; t*: torn() */
 typedef struct { i64 t; int frame; short line; u8 kind; u8 a, b; u8 bk; u16 pc; } Ev;                                                  /* what the chip was told */
+/* the log (kinds.py): 'C' a command with its registers, 'W' and 'R' a run of bytes at P#0 (a its first address, n its length), each with the map and the round of that moment */
+typedef struct { i64 t; u32 a, n; u16 pc; u8 k, map, rnd, bk, disp, drawn, busy, r[23]; } Lg;                                          /* busy: a command was running */
+typedef struct { int map, rnd; u32 reg[29][2][256], sat[256], lin[128], opl[3][256][256]; i64 gap[3]; } Kn;                              /* one round's sums: registers, sprites, OPL4 */
 
 typedef struct M {
     /* the CPU */
@@ -60,6 +63,7 @@ typedef struct M {
     i64 steps;
     int slow, slowr; i64 lat90;
     /* torn(): the memory's bytes that changed while this frame was drawn, with what they held and who wrote; each line's registers and colours as it was drawn; the frames kept */
+    Lg *lg, *lgr; int nlg, mlg, nkn; Kn *kn, *knc; i64 opt;
     int tear, tmin, nu, uover, tnc, tcf[64]; u32 ust[0x80000], ua[65536]; u8 uv[65536], ubk[65536]; u16 upc[65536], cpc; u8 cbk, lr[212][28], lp[212][256], lon[212]; u16 *tcap;
 } M;
 
@@ -92,6 +96,27 @@ static inline void memcost(M *m, u16 a) {
 }
 static inline u8 rd(M *m, u16 a) { memcost(m, a); if (a == 0xFFFF && (m->a8 >> 6) == 3) return ~m->ss3; return m->rm[a >> 13][a & 8191]; }
 static inline u8 pk(M *m, u16 a) { return m->rm[a >> 13][a & 8191]; }
+#define MKN 16
+static Kn *kn(M *m) {                                           /* this round's sums */
+    int mp = pk(m, m->stad[1]), r = pk(m, m->stad[8]); if (m->knc && m->knc->map == mp && m->knc->rnd == r) return m->knc;
+    for (int i = 0; i < m->nkn; i++) if (m->kn[i].map == mp && m->kn[i].rnd == r) return m->knc = &m->kn[i];
+    m->knc = &m->kn[m->nkn < MKN ? m->nkn++ : MKN - 1]; m->knc->map = mp; m->knc->rnd = r; return m->knc;
+}
+static Lg *lognew(M *m, int k) {
+    if (m->nlg >= m->mlg) { m->nlg++; return 0; }
+    Lg *e = &m->lg[m->nlg++]; memset(e, 0, sizeof *e); e->t = m->t; e->k = k; e->pc = m->pc; e->bk = m->bank[3]; e->map = pk(m, m->stad[1]); e->rnd = pk(m, m->stad[8]);
+    e->disp = m->r90[8] >> 7; e->drawn = m->ln90 < 212; e->busy = m->cact; return e;
+}
+static void logrun(M *m, int k, u32 a) {
+    Lg *e = m->lgr; if (e && e->k == k && e->a + e->n == a) { e->n++; e->drawn |= m->ln90 < 212; e->busy |= m->cact; return; }
+    if ((e = m->lgr = lognew(m, k))) { e->a = a; e->n = 1; }
+}
+static void logopl(M *m, int b, int r, u8 v) { Kn *q = kn(m); q->opl[b][r][v]++; i64 d = m->t - m->opt; if (m->opt && (!q->gap[b] || d < q->gap[b])) q->gap[b] = d; m->opt = m->t; }
+static void logsat(M *m) {                                      /* the sprites as this frame showed them: their attribute byte, how many share a line */
+    if (!(m->r90[8] & 0x80)) return; Kn *q = kn(m); const u8 *s = m->vram + 0x3FE00; int ln[212] = {0}, mx = 0;
+    for (int i = 0; i < 125; i++, s += 4) { int in = 0, x = s[2] | (s[3] & 3) << 8; if (s[3] & 0x10) continue; for (int j = 1; j <= 16; j++) { int l = (s[0] + j) & 255; if (l < 212) { in = 1; ln[l]++; } } if (in && (x < 256 || x > 1008)) q->sat[s[3] & 0xFC]++; }
+    for (int l = 0; l < 212; l++) if (ln[l] > mx) mx = ln[l]; q->lin[mx > 127 ? 127 : mx]++;
+}
 
 static void scc2(M *m, i64 t) {                              /* channel 2's samples played till t */
     if (m->z2 < 0) return;
@@ -214,7 +239,8 @@ static void event(M *m, int kind, int a, int b) {
     if (m->nev < MAXE) { Ev *e = &m->ev[m->nev++]; e->t = m->t; e->frame = m->fr90; e->line = l; e->kind = kind; e->a = a; e->b = b; e->pc = m->pc; e->bk = m->bank[3]; }
 }
 static void cstart(M *m) {
-    u8 *r = m->r90; if (m->cact) { note(m, "a command over another", m->cop, r[52]); m->cact = 0; }
+    u8 *r = m->r90; m->lgr = 0; if (m->lg) { Lg *e = lognew(m, 'C'); if (e) memcpy(e->r, r + 32, 21); }
+    if (m->cact) { note(m, "a command over another", m->cop, r[52]); m->cact = 0; }
     m->cop = r[52] >> 4; if (m->cop != 2 && m->cop != 4) { if (m->cop) note(m, "a command unknown", r[52], 0); return; }
     m->csx = r[32] | (r[33] & 7) << 8; m->csy = r[34] | (r[35] & 15) << 8; m->cdx = r[36] | (r[37] & 7) << 8; m->cdy = r[38] | (r[39] & 15) << 8;
     m->cnx = r[40] | (r[41] & 15) << 8; m->cny = r[42] | (r[43] & 15) << 8; if (!m->cnx) m->cnx = 2048; if (!m->cny) m->cny = 4096;
@@ -226,12 +252,12 @@ static void cstart(M *m) {
 static void regw(M *m, int r, u8 v) {
     csync(m, m->t);
     if (r <= 28 && r >= 6) { if (m->r90[r] != v || m->evall) event(m, 'R', r, v); if (m->r90[r] != v && r != 9 && r != 10 && r != 11 && r != 14) m->ver++; }
-    m->r90[r] = v;
+    m->r90[r] = v; if (m->lg) { if (r <= 5) m->lgr = 0; if (r <= 28) kn(m)->reg[r][m->cact ? 1 : 0][v]++; }
     if (r == 52) cstart(m);
 }
 static void out90(M *m, int p, u8 v) {
     switch (p) {
-    case 0: { csync(m, m->t); u32 a = m->r90[0] | m->r90[1] << 8 | (m->r90[2] & 7) << 16; if (m->vram[a] != v) { keep(m, a, m->pc, m->bank[3]); m->vram[a] = v; m->ver++; }
+    case 0: { csync(m, m->t); u32 a = m->r90[0] | m->r90[1] << 8 | (m->r90[2] & 7) << 16; if (m->lg) logrun(m, 'W', a); if (m->vram[a] != v) { keep(m, a, m->pc, m->bank[3]); m->vram[a] = v; m->ver++; }
               if (!(m->r90[2] & 0x80)) { a = (a + 1) & 0x7FFFF; m->r90[0] = a; m->r90[1] = a >> 8; m->r90[2] = (m->r90[2] & 0x80) | a >> 16; } break; }
     case 1: { int q = m->r90[14]; event(m, 'P', q, v); if (m->pal[q] != v) { m->pal[q] = v; m->ver++; csync(m, m->t); }
               m->r90[14] = (q & 3) == 2 ? q + 2 : (q & 3) == 3 ? q : q + 1; break; }
@@ -245,7 +271,7 @@ static void out90(M *m, int p, u8 v) {
 static u8 in90(M *m, int p) {
     csync(m, m->t);
     switch (p) {
-    case 0: { u32 a = m->r90[3] | m->r90[4] << 8 | (m->r90[5] & 7) << 16; u8 d = m->vram[a]; if (!(m->r90[5] & 0x80)) { a = (a + 1) & 0x7FFFF; m->r90[3] = a; m->r90[4] = a >> 8; m->r90[5] = (m->r90[5] & 0x80) | a >> 16; } return d; }
+    case 0: { u32 a = m->r90[3] | m->r90[4] << 8 | (m->r90[5] & 7) << 16; u8 d = m->vram[a]; if (m->lg) logrun(m, 'R', a); if (!(m->r90[5] & 0x80)) { a = (a + 1) & 0x7FFFF; m->r90[3] = a; m->r90[4] = a >> 8; m->r90[5] = (m->r90[5] & 0x80) | a >> 16; } return d; }
     case 1: { int q = m->r90[14]; u8 d = m->pal[q]; m->r90[14] = (q & 3) == 2 ? q + 2 : q + 1; return d; }
     case 5: { i64 x = m->t - (m->nln - LN); return (m->ln90 >= 212 ? 0x40 : 0) | (x > LN * 3 / 4 ? 0x20 : 0) | m->cact; }
     case 6: return m->pend;
@@ -306,7 +332,7 @@ static void line90(M *m) {                                    /* a line of the V
         if (m->tear) { memcpy(m->lr[l], m->r90, 28); memcpy(m->lp[l], m->pal, 256); m->lon[l] = m->latline < 0 ? m->r90[8] >> 7 : m->onlat; }
         if (m->cap && m->fr90 >= m->capa && m->fr90 < m->capb) { render(m, l, o); memcpy(m->cap + (m->fr90 - m->capa) * 212 * 256 + l * 256, o, 512); }
     }
-    if (l == 212) { m->pend |= 1; frame_end(m); for (int y = 0; y < 212; y++) if (m->lver[y] != m->ver) { m->lver[y] = m->ver; m->lh[y] = m->lb[y]; } if (m->ver != m->hver) m->hver = m->ver; }
+    if (l == 212) { if (m->lg) logsat(m); m->pend |= 1; frame_end(m); for (int y = 0; y < 212; y++) if (m->lver[y] != m->ver) { m->lver[y] = m->ver; m->lh[y] = m->lb[y]; } if (m->ver != m->hver) m->hver = m->ver; }
     if (l == ((m->r90[10] | (m->r90[11] & 3) << 8) & 1023) && !(m->r90[11] & 0x80)) m->pend |= 2;
     (void)t;
 }
@@ -348,10 +374,10 @@ static void outp(M *m, u16 bc, u8 v) {
     case 0xE6: m->te6 = m->t; return;
     case 0xFC: case 0xFD: case 0xFE: case 0xFF: m->seg[p - 0xFC] = v; remap(m); return;
     case 0xC4: case 0xC6: case 0xC0: case 0xC2: m->os[p >> 1 & 1] = v; return;
-    case 0xC5: case 0xC7: case 0xC1: case 0xC3: { int b = p >> 1 & 1; if (!m->hasopl) return; m->oreg[b][m->os[b]] = v; m->ofh = (m->ofh ^ (b << 16 | m->os[b] << 8 | v)) * 0x100000001B3ULL; m->ofn++;
+    case 0xC5: case 0xC7: case 0xC1: case 0xC3: { int b = p >> 1 & 1; if (!m->hasopl) return; if (m->lg) logopl(m, b, m->os[b], v); m->oreg[b][m->os[b]] = v; m->ofh = (m->ofh ^ (b << 16 | m->os[b] << 8 | v)) * 0x100000001B3ULL; m->ofn++;
         if (!b && m->os[0] == 4) { if (v & 0x80) m->ost = 0; else if (v & 1) m->otm = m->t + (i64)((256 - m->oreg[0][2]) * 80.8 * 42.95454); else m->otm = 0; } return; }
     case 0x7E: m->os[2] = v; return;
-    case 0x7F: { if (!m->hasopl) return; int r = m->os[2]; m->owh = (m->owh ^ (r << 8 | v)) * 0x100000001B3ULL; m->own++; m->oreg[2][r] = v; if (r == 3) m->oad = (m->oad & 0xFFFF) | (v & 0x3F) << 16; if (r == 4) m->oad = (m->oad & 0x3F00FF) | v << 8; if (r == 5) m->oad = (m->oad & 0x3FFF00) | v;
+    case 0x7F: { if (!m->hasopl) return; int r = m->os[2]; if (m->lg) logopl(m, 2, r, v); m->owh = (m->owh ^ (r << 8 | v)) * 0x100000001B3ULL; m->own++; m->oreg[2][r] = v; if (r == 3) m->oad = (m->oad & 0xFFFF) | (v & 0x3F) << 16; if (r == 4) m->oad = (m->oad & 0x3F00FF) | v << 8; if (r == 5) m->oad = (m->oad & 0x3FFF00) | v;
         if (r == 6) { if (m->oad >= 0x200000 && m->oad < 0x240000) m->omem[m->oad - 0x200000] = v; m->oad = (m->oad + 1) & 0x3FFFFF; } return; }
     case 0xB4: case 0xB5: case 0x41: case 0x40: case 0xE4: case 0xE5: case 0xA5: case 0xA4: case 0xA7: return;
     }
@@ -590,7 +616,7 @@ M *m_new(const u8 *rom, int opl, int ph) {
 void m_free(M *m) { free(m->omem); free(m->fr); free(m->ev); free(m); }
 M *m_clone(M *s) {
     M *m = malloc(sizeof(M)); memcpy(m, s, sizeof(M)); m->omem = malloc(0x100000); memcpy(m->omem, s->omem, 0x100000);
-    m->fr = malloc(MAXF * sizeof(Frec)); memcpy(m->fr, s->fr, s->nfr * sizeof(Frec)); m->ev = malloc(MAXE * sizeof(Ev)); memcpy(m->ev, s->ev, s->nev * sizeof(Ev)); m->cap = 0; m->ln = 0; remap(m); return m;
+    m->fr = malloc(MAXF * sizeof(Frec)); memcpy(m->fr, s->fr, s->nfr * sizeof(Frec)); m->ev = malloc(MAXE * sizeof(Ev)); memcpy(m->ev, s->ev, s->nev * sizeof(Ev)); m->cap = 0; m->ln = 0; m->lg = m->lgr = 0; remap(m); return m;
 }
 void m_shift(M *m, int lines, int sub) { m->nln += lines * LN + sub; if (m->cact) m->ct = m->t; }             /* the V9990's frame later by so much: one longer line */
 int m_run(M *m, i64 until, i64 maxs) {
@@ -621,13 +647,16 @@ void m_cap(M *m, int a, int b, u16 *p) { m->capa = a; m->capb = b; m->cap = p; }
 /* torn() on; pairs: room for 64 frames of at least `least` such lines, each from the memory of its first line and of its end; m_tornframe: their places in the record, -1 past the last */
 void m_torn(M *m, int on, int least, u16 *pairs) { m->tear = on; m->tmin = least; m->tcap = pairs; m->tnc = m->nu = 0; }
 int m_tornframe(M *m, int i) { return i < m->tnc ? m->tcf[i] : -1; }
+/* the log on: room for n entries and for MKN rounds' sums; m_logn: how many entries, how many rounds */
+void m_log(M *m, Lg *p, int n, Kn *q) { m->lg = p; m->mlg = n; m->nlg = 0; m->kn = q; m->nkn = 0; m->lgr = 0; m->knc = 0; m->opt = 0; }
+int m_logn(M *m, int k) { return k ? m->nkn : m->nlg; }
 void m_lines(M *m, u64 *p, int n) { m->ln = p; m->lnmax = n; m->lnn = 0; }
 void m_watch(M *m, int a, int bk) { m->wpc = a; m->wbk = bk; m->wn = 0; }
 int m_wn(M *m) { return m->wn; }
 void *m_wt(M *m) { return m->wt; }
 void m_snd0(M *m) { m->nsnd = 0; m->nplays = 0; }
 void m_draw(M *m, u16 *p) { for (int y = 0; y < 212; y++) render(m, y, p + 256 * y); }
-int m_size(int k) { return k == 0 ? (int)sizeof(Frec) : k == 1 ? (int)sizeof(Ev) : (int)sizeof(M); }
+int m_size(int k) { return k == 0 ? (int)sizeof(Frec) : k == 1 ? (int)sizeof(Ev) : k == 2 ? (int)sizeof(M) : k == 3 ? (int)sizeof(Lg) : (int)sizeof(Kn); }
 /* the power-on's contents: every RAM segment, the V9990's memory and palette, the OPL4's memory, from a seed; 0 leaves them 0 */
 void m_fill(M *m, int seed) {
     u32 x = 0x9E3779B9u * (u32)seed | 1; u8 keep[0xC80]; memcpy(keep, m->ram[0] + 0x3380, sizeof keep);      /* (F380h-FFFFh: the BIOS has set them) */

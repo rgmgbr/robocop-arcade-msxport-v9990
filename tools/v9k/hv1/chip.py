@@ -24,6 +24,7 @@ The rules checked have docs/HW_V9990.md's numbers (sources and reasons are there
       before the chip's next frame; no display-on while a      may be under it (V9_GATE's mask 2 keeps the frame's interrupt out), and none in the line's
       command runs                                          18 nor does it run code of a bank above B800h
    16 the backdrop is black while the display is off
+   21 (kn1, 2026-12-22) every command is of a kind that a real machine has shown right: tools/v9k/sim/proven.txt (kinds.py has the other accesses' kinds)
 A place that leaves one of them and is right as it is stands in a list below with its reason. The E lines of a chip.sites tell when each happened (--events)
 """
 import collections
@@ -31,7 +32,9 @@ import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jy10"))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / d) for d in ("jy10", "sim")]
+import proven  # noqa: E402
+
 ROUND = {"0.0": "the front", "1.1": "round 1", "2.2": "round 2", "255.3": "the bonus round", "4.4": "round 4", "3.5": "round 5",
          "255.6": "the second shooting range"}
 
@@ -153,6 +156,9 @@ FREE = {9, 10, 11, 12, 14}                  # the interrupts' own registers and 
 RUN = {13, 17, 18, 19, 20, 21, 22, 23, 24}  # (rule 8) the registers of the run right after the VI
 
 
+KINDS = proven.commands()
+
+
 def right(table, w, who):
     """does this list hold the place? (the round or None, the routine's label or None) -> why it is right as it is"""
     return any((b is None or b == w) and (c is None or who.split("+")[0].endswith(c)) for b, c in table)
@@ -206,6 +212,9 @@ def judge(folder, names):
         m = int(wm[2:], 16)
         half, other = (m >> 8, m & 255) if h == "h1" else (m & 255, m >> 8)
         o = int(op[2:], 16) >> 4
+        kind = proven.command(o, int(sx[1:]), int(h[1:]), int(lop[3:], 16), int(arg[3:]))
+        if p == "p1" and kind not in KINDS and not any(x.startswith(kind) for x in proven.LISTED):
+            bad[21].append((n, f"{who}: {kind}, which no real machine has shown"))
         if p == "p1" and other and o not in (0, 3, 5, 13, 14, 15):
             bad[1].append((n, f"{who} {op} mask {wm[2:]} to layer {'B' if h == 'h1' else 'A'}, lines {e[2]}-{e[3]}, x {e[4]}-{e[5]}"))
         if ce == "ce0":
@@ -293,7 +302,7 @@ def lacking(folder, only=None):
         [f"{n}: cut short (its run has no bn.done, no c54.done)" for n, c in cs.items() if not any((c / x).exists() for x in ("bn.done", "c54.done"))]
 
 
-def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10, 14, 15, 16, 17, 18), only=None):
+def check(folder, names, rules=(1, 2, 3, 4, 7, 8, 9, 10, 14, 15, 16, 17, 18, 21), only=None):
     no = lacking(folder, only)
     print("".join(f"{x}\n" for x in no), end="")
     rc = int(bool(no))

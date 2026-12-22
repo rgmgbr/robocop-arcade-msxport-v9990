@@ -12293,3 +12293,19 @@ cells, columns 13 to 22. The arcade has TIME on the row above it. This edition h
 - **V [R6]**, on those files: the suite in the fresh clone 797 of 797 (7 skipped: their runs are not in a public clone), 0 failed; the four lints 0; the way into the front's sound, the sound's start-up and the V9990's rules (tests/test_hr1.py, test_hs1.py, test_v9990_rules.py) right on each of the three ROMs. The courses in openMSX, the volumes, PAUSE and the closed rounds were run on the second clone's files, the same byte for byte (above).
 
 **What is not proven:** no real machine has run test ROMs 57 to 64.
+
+## KN1 (2026-12-22): what no real machine has shown yet, asked of every round
+
+The user, 2026-12-22: "Como garantir que os bugs que aparecem no hardware real n apareçam a partir do mapa 2?" The rules of docs/HW_V9990.md and docs/HW_OPL4.md say how round 1 drives the two chips; this
+step asks the other way round: **what does any other round ask of a chip that no real machine has shown right?** Tools and documents alone: no byte of the game.
+
+- **The log:** tools/v9k/sim/machine.c writes down every command of the V9990 with its registers, every run of bytes at P#0 with its area, the display's state and a command under way, and sums the values of
+  every register, of every register of the OPL4 and of the sprites' attributes, all by map and round. tools/v9k/sim/kinds.py makes kinds of access of them (docs/HW_V9990.md rule 21).
+- **The proof:** test ROM 56, the last build that a real machine has played (its front and rounds 1, 2, 3 and 4), in 40 games of seven minutes, its plain ROM (deaths, GAME OVER) and its invulnerable twin (the
+  rounds' ends), with the bosses out of the recorded games: 474 kinds, tools/v9k/sim/proven.txt. Its one wrong kind, the open write mask that made the stripes, is left out.
+- **V: test ROM 64 asks for nothing else,** in 42 games of seven minutes over the front and its six rounds, in each round by F5 and by walking to its end, and in the recorded games with every boss
+  (docs/HW_V9990.md, "What the other rounds do that round 1 and the front never do"; the OPL4: docs/HW_OPL4.md section 5 (d)).
+- **From now on** `make test` refuses a build that does (tests/test_kn1.py: the front and every round, a minute each), and the judge of the recorded games refuses a command of a new kind (chip.py rule 21).
+  Before a test ROM goes out: `kinds.py --check PLAIN,INVULNERABLE --seconds 420 --games 3 --jobs 6`, about a minute and a half.
+- **What it cannot say:** how long the real chip takes, what an order of proven accesses does, and why the music was missing in round 4 (docs/HW_OPL4.md section 5).
+

@@ -400,10 +400,17 @@ class Courses(unittest.TestCase):
     def test_each_rule_left_is_told(self):
         for n, row in ((1, self.GOOD[0].replace("wm00FF", "wmFFFF")), (2, self.GOOD[0].replace("ce1", "ce0")), (4, "P w7 2.2 6010 0 8 v2 b2 : 1"),
                        (8, "G R19 2.2 6010 0 8 b0 ch d1 : 1"), (7, "P w1 2.2 6010 0 8 ei0 b0 : 3"), (9, self.GOOD[0].replace("{1111", "{1110")),
-                       (14, "P v58 4.4 AA70 35 8 : 1208")):
-            with self.subTest(n):
+                       (14, "P v58 4.4 AA70 35 8 : 1208"),
+                       (21, "C 3.5 6010 0 8 op40 h1 wmFF00 arg0 lop1E s0 ce1 ei0 p1 : 2 8.661 16 231 512 767 55296 0 {0000 0}"),
+                       (21, "C 5.7 6010 0 8 op40 h0 wm00FF arg4 lop0C s0 ce1 ei0 p1 : 2 8.661 16 231 0 255 55296 0 {0000 0}")):
+            with self.subTest((n, row)):
                 rc, out = self.judged([*self.GOOD, row])
                 self.assertEqual((rc, f"rule {n}" in out), (1, True), out)
+
+    def test_the_wrecks_copy_has_been_shown(self):
+        """(kn1) from layer A's half to layer B's with transparent dots: round 4's end, which a real machine ran with test ROM 56"""
+        row = "C 4.4 6010 0 8 op40 h1 wmFF00 arg0 lop1C s0 ce1 ei0 p1 : 46 115.443 352 399 518 757 640 42 {0000 1992}"
+        self.assertEqual(self.judged([*self.GOOD, row])[0], 0)
 
 
 if __name__ == "__main__":

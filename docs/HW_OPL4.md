@@ -209,7 +209,8 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **What test ROM 59 changes about it:** no hold any more: some 25 s before round 4 (6.5 s after an F5), 9.4 s before round 5, 4.7 s before the name entry, 2.4 s after a GAME OVER. The first is longer than the 9.9 s that a real machine is
   known to bear between two rounds. Whether the length alone matters is not known; against it: since test ROM 39 the attract's tune is heard after the longer silence of the power-on, and test ROMs 37 and 38 tied the cut to a low level,
   not to a time. Round 4 reached both ways on a real machine (the bonus round cut by F5; played to its end) would settle it.
-- **(d) Something only the real chip shows: open.** Nothing was found that round 4 does and map 2 does not: the pace, the BUSY polls and the gaps are equal.
+- **(d) Something only the real chip shows: open.** Nothing was found that round 4 does and map 2 does not: the pace, the BUSY polls and the gaps are equal. Step KN1 (2026-12-22; docs/HW_V9990.md rule 21) then held
+  every write to the chip in whole games of all the rounds against round 1's and the front's: no other register and no other bit of one, other values of the instruments' registers alone, and no shorter gap.
 - **The mending** takes away the hold, the one fault found there: the firmware's routine never runs in the game any more (C2, hr1), so no passage is longer than the game makes it (G1, G2).
 - **If it comes back:** the test builds show the OPL4 monitor on the turbo R's own screen (msx/opl4/pwmon.asm). A photo of it while the music is missing tells whether the player plays (TUNE, KEY, TL, POS), whether the chip
   holds its registers (CHIP) and which phrases came (PHRS); and whether his gun's draw and the cries (the OPL4's wave part) are heard, or only shots and explosions (the SCC), tells how much of the OPL4 is silent.

@@ -1,0 +1,482 @@
+# proven.txt (kn1): the kinds of access to the V9990 and the OPL4 that a real machine has shown right, and the rounds that had them there (kinds.py --record made the lines).
+# The build: test ROM 56 (2026-12-19; its invulnerable twin plays here), run whole on a turbo R with a V9990 and an OPL4 by a player on 2026-12-20: the front, rounds 1, 2, the shooting
+# range (3) and 4. Its one wrong kind, a write mask open over both layers (the stripes), is left out. The bosses and the rounds' ends: test ROM 58's recorded games, whose rounds 1 to 4 are
+# test ROM 56's but for two colours and the HUD's edge at an OPL4 sample's start. 'gap P N': N us at the least before a write to the OPL4's part P (0 and 1 the FM's two, 2 the wave part).
+
+gap 0 59.23
+gap 1 67.61
+gap 2 10.62
+OPL4 FM 001h | 1 2 4 front
+OPL4 FM 002h | 1 2 4 front
+OPL4 FM 002h bit 0 | 1 2 4 front
+OPL4 FM 002h bit 1 | 1 2 4 front
+OPL4 FM 002h bit 2 | 1 2 4 front
+OPL4 FM 002h bit 3 | 1 2 4 front
+OPL4 FM 002h bit 4 | 1 2 4 front
+OPL4 FM 002h bit 5 | 1 2 4 front
+OPL4 FM 002h bit 6 | 1 2 4 front
+OPL4 FM 002h bit 7 | 1 2 4 front
+OPL4 FM 003h | 1 2 4 front
+OPL4 FM 004h | 1 2 4 front
+OPL4 FM 004h bit 0 | 1 2 4 front
+OPL4 FM 004h bit 5 | 1 2 4 front
+OPL4 FM 004h bit 6 | 1 2 4 front
+OPL4 FM 004h bit 7 | 1 2 4 front
+OPL4 FM 008h | 1 2 4 front
+OPL4 FM 036h | 1 2 4 front
+OPL4 FM 037h | 1 2 4 front
+OPL4 FM 038h | 1 2 4 front
+OPL4 FM 039h | 1 2 4 front
+OPL4 FM 03Ah | 1 2 4 front
+OPL4 FM 03Bh | 1 2 4 front
+OPL4 FM 03Ch | 1 2 4 front
+OPL4 FM 03Dh | 1 2 4 front
+OPL4 FM 03Eh | 1 2 4 front
+OPL4 FM 03Fh | 1 2 4 front
+OPL4 FM 056h | 1 2 4 front
+OPL4 FM 057h | 1 2 4 front
+OPL4 FM 058h | 1 2 4 front
+OPL4 FM 059h | 1 2 4 front
+OPL4 FM 05Ah | 1 2 4 front
+OPL4 FM 05Bh | 1 2 4 front
+OPL4 FM 05Ch | 1 2 4 front
+OPL4 FM 05Dh | 1 2 4 front
+OPL4 FM 05Eh | 1 2 4 front
+OPL4 FM 05Fh | 1 2 4 front
+OPL4 FM 076h | 1 2 4 front
+OPL4 FM 077h | 1 2 4 front
+OPL4 FM 078h | 1 2 4 front
+OPL4 FM 079h | 1 2 4 front
+OPL4 FM 07Ah | 1 2 4 front
+OPL4 FM 07Bh | 1 2 4 front
+OPL4 FM 07Ch | 1 2 4 front
+OPL4 FM 07Dh | 1 2 4 front
+OPL4 FM 07Eh | 1 2 4 front
+OPL4 FM 07Fh | 1 2 4 front
+OPL4 FM 096h | 1 2 4 front
+OPL4 FM 097h | 1 2 4 front
+OPL4 FM 098h | 1 2 4 front
+OPL4 FM 099h | 1 2 4 front
+OPL4 FM 09Ah | 1 2 4 front
+OPL4 FM 09Bh | 1 2 4 front
+OPL4 FM 09Ch | 1 2 4 front
+OPL4 FM 09Dh | 1 2 4 front
+OPL4 FM 09Eh | 1 2 4 front
+OPL4 FM 09Fh | 1 2 4 front
+OPL4 FM 0A9h | 1 2 4 front
+OPL4 FM 0AAh | 1 2 4 front
+OPL4 FM 0ABh | 1 2 4 front
+OPL4 FM 0ACh | 1 2 4 front
+OPL4 FM 0ADh | 1 2 4 front
+OPL4 FM 0AEh | 1 2 4 front
+OPL4 FM 0AFh | 1 2 4 front
+OPL4 FM 0B9h | 1 2 4 front
+OPL4 FM 0BAh | 1 2 4 front
+OPL4 FM 0BBh | 1 2 4 front
+OPL4 FM 0BCh | 1 2 4 front
+OPL4 FM 0BDh | 1 2 4 front
+OPL4 FM 0BEh | 1 2 4 front
+OPL4 FM 0BFh | 1 2 4 front
+OPL4 FM 0C9h | 1 2 4 front
+OPL4 FM 0CAh | 1 2 4 front
+OPL4 FM 0CBh | 1 2 4 front
+OPL4 FM 0CCh | 1 2 4 front
+OPL4 FM 0CDh | 1 2 4 front
+OPL4 FM 0CEh | 1 2 4 front
+OPL4 FM 0CFh | 1 2 4 front
+OPL4 FM 0D0h | 1 2 4 front
+OPL4 FM 0D1h | 1 2 4 front
+OPL4 FM 0D2h | 1 2 4 front
+OPL4 FM 0D3h | 1 2 4 front
+OPL4 FM 0D4h | 1 2 4 front
+OPL4 FM 0D5h | 1 2 4 front
+OPL4 FM 0D6h | 1 2 4 front
+OPL4 FM 0D7h | 1 2 4 front
+OPL4 FM 0D8h | 1 2 4 front
+OPL4 FM 0D9h | 1 2 4 front
+OPL4 FM 0DAh | 1 2 4 front
+OPL4 FM 0DBh | 1 2 4 front
+OPL4 FM 0DCh | 1 2 4 front
+OPL4 FM 0DDh | 1 2 4 front
+OPL4 FM 0DEh | 1 2 4 front
+OPL4 FM 0DFh | 1 2 4 front
+OPL4 FM 101h | 1 2 4 front
+OPL4 FM 102h | 1 2 4 front
+OPL4 FM 103h | 1 2 4 front
+OPL4 FM 104h | 1 2 4 front
+OPL4 FM 104h bit 3 | 1 2 4 front
+OPL4 FM 104h bit 4 | 1 2 4 front
+OPL4 FM 104h bit 5 | 1 2 4 front
+OPL4 FM 105h | 1 2 4 front
+OPL4 FM 105h bit 0 | 1 2 4 front
+OPL4 FM 105h bit 1 | 1 2 4 front
+OPL4 FM 108h | 1 2 4 front
+OPL4 FM 136h | 1 2 4 front
+OPL4 FM 137h | 1 2 4 front
+OPL4 FM 138h | 1 2 4 front
+OPL4 FM 139h | 1 2 4 front
+OPL4 FM 13Ah | 1 2 4 front
+OPL4 FM 13Bh | 1 2 4 front
+OPL4 FM 13Ch | 1 2 4 front
+OPL4 FM 13Dh | 1 2 4 front
+OPL4 FM 13Eh | 1 2 4 front
+OPL4 FM 13Fh | 1 2 4 front
+OPL4 FM 156h | 1 2 4 front
+OPL4 FM 157h | 1 2 4 front
+OPL4 FM 158h | 1 2 4 front
+OPL4 FM 159h | 1 2 4 front
+OPL4 FM 15Ah | 1 2 4 front
+OPL4 FM 15Bh | 1 2 4 front
+OPL4 FM 15Ch | 1 2 4 front
+OPL4 FM 15Dh | 1 2 4 front
+OPL4 FM 15Eh | 1 2 4 front
+OPL4 FM 15Fh | 1 2 4 front
+OPL4 FM 176h | 1 2 4 front
+OPL4 FM 177h | 1 2 4 front
+OPL4 FM 178h | 1 2 4 front
+OPL4 FM 179h | 1 2 4 front
+OPL4 FM 17Ah | 1 2 4 front
+OPL4 FM 17Bh | 1 2 4 front
+OPL4 FM 17Ch | 1 2 4 front
+OPL4 FM 17Dh | 1 2 4 front
+OPL4 FM 17Eh | 1 2 4 front
+OPL4 FM 17Fh | 1 2 4 front
+OPL4 FM 196h | 1 2 4 front
+OPL4 FM 197h | 1 2 4 front
+OPL4 FM 198h | 1 2 4 front
+OPL4 FM 199h | 1 2 4 front
+OPL4 FM 19Ah | 1 2 4 front
+OPL4 FM 19Bh | 1 2 4 front
+OPL4 FM 19Ch | 1 2 4 front
+OPL4 FM 19Dh | 1 2 4 front
+OPL4 FM 19Eh | 1 2 4 front
+OPL4 FM 19Fh | 1 2 4 front
+OPL4 FM 1A9h | 1 2 4 front
+OPL4 FM 1AAh | 1 2 4 front
+OPL4 FM 1ABh | 1 2 4 front
+OPL4 FM 1ACh | 1 2 4 front
+OPL4 FM 1ADh | 1 2 4 front
+OPL4 FM 1AEh | 1 2 4 front
+OPL4 FM 1AFh | 1 2 4 front
+OPL4 FM 1B9h | 1 2 4 front
+OPL4 FM 1BAh | 1 2 4 front
+OPL4 FM 1BBh | 1 2 4 front
+OPL4 FM 1BCh | 1 2 4 front
+OPL4 FM 1BDh | 1 2 4 front
+OPL4 FM 1BEh | 1 2 4 front
+OPL4 FM 1BFh | 1 2 4 front
+OPL4 FM 1C9h | 1 2 4 front
+OPL4 FM 1CAh | 1 2 4 front
+OPL4 FM 1CBh | 1 2 4 front
+OPL4 FM 1CCh | 1 2 4 front
+OPL4 FM 1CDh | 1 2 4 front
+OPL4 FM 1CEh | 1 2 4 front
+OPL4 FM 1CFh | 1 2 4 front
+OPL4 FM 1D0h | 1 2 4 front
+OPL4 FM 1D1h | 1 2 4 front
+OPL4 FM 1D2h | 1 2 4 front
+OPL4 FM 1D3h | 1 2 4 front
+OPL4 FM 1D4h | 1 2 4 front
+OPL4 FM 1D5h | 1 2 4 front
+OPL4 FM 1D6h | 1 2 4 front
+OPL4 FM 1D7h | 1 2 4 front
+OPL4 FM 1D8h | 1 2 4 front
+OPL4 FM 1D9h | 1 2 4 front
+OPL4 FM 1DAh | 1 2 4 front
+OPL4 FM 1DBh | 1 2 4 front
+OPL4 FM 1DCh | 1 2 4 front
+OPL4 FM 1DDh | 1 2 4 front
+OPL4 FM 1DEh | 1 2 4 front
+OPL4 FM 1DFh | 1 2 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 0 | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 1 | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 2 | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 3 | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 4 | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 5 | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 6 | 1 2 3 4 front
+OPL4 FM 20h (AM VIB EGT KSR MULT) bit 7 | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) bit 0 | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) bit 1 | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) bit 2 | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) bit 3 | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) bit 4 | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) bit 5 | 1 2 3 4 front
+OPL4 FM 40h (KSL TL) bit 7 | 1 2 4
+OPL4 FM 60h (AR DR) | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 0 | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 1 | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 2 | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 3 | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 4 | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 5 | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 6 | 1 2 3 4 front
+OPL4 FM 60h (AR DR) bit 7 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 0 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 1 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 2 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 3 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 4 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 5 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 6 | 1 2 3 4 front
+OPL4 FM 80h (SL RR) bit 7 | 1 2 3 4 front
+OPL4 FM A0h (F-number) | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 0 | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 1 | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 2 | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 3 | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 4 | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 5 | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 6 | 1 2 3 4 front
+OPL4 FM A0h (F-number) bit 7 | 1 2 3 4 front
+OPL4 FM B0h (key, block) | 1 2 3 4 front
+OPL4 FM B0h (key, block) bit 0 | 1 2 3 4 front
+OPL4 FM B0h (key, block) bit 1 | 1 2 3 4 front
+OPL4 FM B0h (key, block) bit 2 | 1 2 3 4 front
+OPL4 FM B0h (key, block) bit 3 | 1 2 3 4 front
+OPL4 FM B0h (key, block) bit 4 | 1 2 3 4 front
+OPL4 FM B0h (key, block) bit 5 | 1 2 3 4 front
+OPL4 FM C0h (outputs, feedback) | 1 2 3 4 front
+OPL4 FM C0h (outputs, feedback) bit 0 | 1 2 4 front
+OPL4 FM C0h (outputs, feedback) bit 1 | 1 2 3 4 front
+OPL4 FM C0h (outputs, feedback) bit 2 | 1 2 3 4 front
+OPL4 FM C0h (outputs, feedback) bit 3 | 1 2 3 4 front
+OPL4 FM C0h (outputs, feedback) bit 4 | 1 2 3 4 front
+OPL4 FM C0h (outputs, feedback) bit 5 | 1 2 3 4 front
+OPL4 FM E0h (waveform) | 1 2 4 front
+OPL4 wave 00h | 1 2 4 front
+OPL4 wave 01h | 1 2 4 front
+OPL4 wave 02h | 1 2 4 front
+OPL4 wave 02h bit 0 | 1 2 4 front
+OPL4 wave 02h bit 4 | 1 2 4 front
+OPL4 wave 03h | 1 2 4 front
+OPL4 wave 03h bit 0 | front
+OPL4 wave 03h bit 1 | 1 2 4 front
+OPL4 wave 03h bit 2 | 1 2 4 front
+OPL4 wave 03h bit 3 | 1 2 4 front
+OPL4 wave 03h bit 4 | 1 2 4 front
+OPL4 wave 03h bit 5 | 1 2 4 front
+OPL4 wave 04h | 1 2 4 front
+OPL4 wave 04h bit 0 | front
+OPL4 wave 04h bit 1 | front
+OPL4 wave 04h bit 2 | front
+OPL4 wave 04h bit 3 | front
+OPL4 wave 04h bit 4 | front
+OPL4 wave 04h bit 5 | front
+OPL4 wave 04h bit 6 | front
+OPL4 wave 04h bit 7 | front
+OPL4 wave 05h | 1 2 4 front
+OPL4 wave 05h bit 0 | front
+OPL4 wave 05h bit 1 | front
+OPL4 wave 05h bit 2 | front
+OPL4 wave 05h bit 3 | 1 2 4 front
+OPL4 wave 05h bit 4 | 1 2 4 front
+OPL4 wave 05h bit 5 | 1 2 4 front
+OPL4 wave 05h bit 6 | 1 2 4 front
+OPL4 wave 05h bit 7 | 1 2 4 front
+OPL4 wave 06h | 1 2 4 front
+OPL4 wave 06h bit 0 | 1 2 4 front
+OPL4 wave 06h bit 1 | 1 2 4 front
+OPL4 wave 06h bit 2 | 1 2 4 front
+OPL4 wave 06h bit 3 | 1 2 4 front
+OPL4 wave 06h bit 4 | 1 2 4 front
+OPL4 wave 06h bit 5 | 1 2 4 front
+OPL4 wave 06h bit 6 | 1 2 4 front
+OPL4 wave 06h bit 7 | 1 2 4 front
+OPL4 wave 08h (wave) | 1 2 4 front
+OPL4 wave 08h (wave) bit 0 | 1 2 4 front
+OPL4 wave 08h (wave) bit 1 | 1 2 4 front
+OPL4 wave 08h (wave) bit 2 | 1 2 4 front
+OPL4 wave 08h (wave) bit 3 | 1 2 4 front
+OPL4 wave 08h (wave) bit 4 | 1 2 4
+OPL4 wave 08h (wave) bit 7 | 1 2 4 front
+OPL4 wave 20h (F-number) | 1 2 3 4 front
+OPL4 wave 20h (F-number) bit 0 | 1 2 4 front
+OPL4 wave 20h (F-number) bit 1 | 1 2 3 4 front
+OPL4 wave 20h (F-number) bit 2 | 1 2 3 4 front
+OPL4 wave 20h (F-number) bit 3 | 1 2 3 4 front
+OPL4 wave 20h (F-number) bit 4 | 1 2 3 4 front
+OPL4 wave 20h (F-number) bit 5 | 1 2 3 4 front
+OPL4 wave 20h (F-number) bit 6 | 1 2 3 4 front
+OPL4 wave 20h (F-number) bit 7 | 1 2 3 4 front
+OPL4 wave 38h (octave) | 1 2 4 front
+OPL4 wave 38h (octave) bit 0 | 1 2 4 front
+OPL4 wave 38h (octave) bit 1 | 1 2 4 front
+OPL4 wave 38h (octave) bit 5 | 1 2 4 front
+OPL4 wave 38h (octave) bit 6 | 1 2 4 front
+OPL4 wave 38h (octave) bit 7 | 1 2 4 front
+OPL4 wave 50h (level) | 1 2 4 front
+OPL4 wave 50h (level) bit 0 | 1 2 4 front
+OPL4 wave 50h (level) bit 1 | 1 2 4 front
+OPL4 wave 50h (level) bit 2 | 1 2 4 front
+OPL4 wave 50h (level) bit 3 | 1 2 4 front
+OPL4 wave 50h (level) bit 4 | 1 2 4 front
+OPL4 wave 50h (level) bit 5 | 1 2 4 front
+OPL4 wave 50h (level) bit 6 | 1 2 4 front
+OPL4 wave 50h (level) bit 7 | 1 2 4 front
+OPL4 wave 68h (key, pan) | 1 2 4 front
+OPL4 wave 68h (key, pan) bit 6 | 1 2 4 front
+OPL4 wave 68h (key, pan) bit 7 | 1 2 4 front
+OPL4 wave 80h (LFO) | 1 2 4 front
+OPL4 wave 98h (AR D1R) | 1 2 4 front
+OPL4 wave B0h (DL D2R) | 1 2 4 front
+OPL4 wave C8h (RC RR) | 1 2 4 front
+OPL4 wave E0h (AM) | 1 2 4 front
+OPL4 wave F8h | 1 2 4 front
+OPL4 wave F8h bit 0 | 1 2 4 front
+OPL4 wave F8h bit 1 | 1 2 4 front
+OPL4 wave F8h bit 3 | 1 2 4 front
+OPL4 wave F8h bit 4 | 1 2 4 front
+OPL4 wave F9h | 1 2 4 front
+R#10 bit 0 | 1 2 3 4
+R#10 bit 1 | 1 2 3 4
+R#10 bit 2 | 1 2 3 4
+R#10 bit 3 | 1 3
+R#10 bit 4 | 1 2 3 4
+R#10 bit 5 | 1 2 3 4
+R#10 bit 6 | 1 2 3 4
+R#10 bit 7 | 1 2 3 4
+R#10, a command running | 1 2 4
+R#11 bit 0 | 3
+R#11 bit 1 | 3
+R#11, a command running | 1 2 4
+R#13 bit 0 | 3 front
+R#13 bit 1 | 4
+R#13 bit 2 | 3
+R#13 bit 3 | 3
+R#14 bit 2 | 1 2 3 4 front
+R#14 bit 3 | 1 2 3 4 front
+R#14 bit 4 | 1 2 3 4 front
+R#14 bit 5 | 1 2 4 front
+R#14 bit 6 | 1 2 3 4 front
+R#14 bit 7 | 1 2 3 4 front
+R#14, a command running | 1 2 4 front
+R#15 bit 0 | 1 2 4 front
+R#15 bit 4 | 1 2 4 front
+R#15, a command running | 2
+R#17 bit 0 | 2 4
+R#17 bit 1 | 2 4
+R#17 bit 2 | 1 2 3 4 front
+R#17 bit 3 | 2 4 front
+R#17 bit 4 | 2 4 front
+R#17 bit 5 | 1 2 3 4 front
+R#17 bit 6 | 2 4 front
+R#17 bit 7 | 2 4 front
+R#17, a command running | 4 front
+R#18 bit 0 | 1 2 3 4 front
+R#18 bit 1 | 3 4
+R#18, a command running | 4 front
+R#19 bit 0 | 1 2 4
+R#19 bit 1 | 1 2 4
+R#19 bit 2 | 1 2 4
+R#19, a command running | 4 front
+R#20 bit 0 | 1 2 4
+R#20 bit 1 | 1 2 4
+R#20 bit 2 | 1 2 4
+R#20 bit 3 | 1 2 4
+R#20 bit 4 | 1 2 4
+R#20 bit 5 | 1 2 4 front
+R#20, a command running | 4 front
+R#21 bit 0 | 2 4
+R#21 bit 1 | 2 4
+R#21 bit 2 | 1 2 3 4 front
+R#21 bit 3 | 2 4 front
+R#21 bit 4 | 2 4 front
+R#21 bit 5 | 1 2 3 4 front
+R#21 bit 6 | 2 front
+R#21 bit 7 | 2 front
+R#21, a command running | front
+R#22 bit 0 | 1 2 4
+R#22 bit 1 | 3 4
+R#22, a command running | front
+R#23 bit 0 | 1 2 4
+R#23 bit 1 | 1 2 4
+R#23 bit 2 | 1 2 4
+R#23, a command running | front
+R#24 bit 0 | 1 2 4
+R#24 bit 1 | 1 2 4
+R#24 bit 2 | 1 2 4
+R#24 bit 3 | 1 2 4
+R#24 bit 4 | 1 2 4
+R#24 bit 5 | 1 2 4 front
+R#24, a command running | front
+R#25 bit 2 | 3 front
+R#25 bit 3 | 3 front
+R#6 bit 0 | 3 front
+R#6 bit 2 | 3 front
+R#8 bit 1 | 1 2 3 4 front
+R#8 bit 6 | front
+R#8 bit 7 | 1 2 3 4 front
+R#8, a command running | 2
+R#9 bit 0 | 1 2 3 4 front
+R#9 bit 1 | 1 2 3 4
+a sprite before both layers, palette 0 | 1 2 4 front
+a sprite before both layers, palette 1 | 1 2 4 front
+a sprite before both layers, palette 2 | 1 2 4 front
+a sprite before both layers, palette 3 | 1 2 4 front
+a sprite behind the front layer, palette 0 | 3 4
+a sprite behind the front layer, palette 1 | 2 3 4
+a sprite behind the front layer, palette 2 | 2 3 4
+a sprite behind the front layer, palette 3 | 2 3 4
+copy A to A, by an odd number of dots, the display off | 1 2
+copy A to A, by an odd number of dots, the display on | 1 2 4
+copy A to A, the display off | 1 2 4
+copy A to A, the display on | 1 2 4 front
+copy A to A, transparent dots, by an odd number of dots, the display on | 4
+copy A to A, transparent dots, the display off | front
+copy A to A, transparent dots, the display on | 4 front
+copy A to B, by an odd number of dots, the display off | 4
+copy A to B, the display off | 4
+copy A to B, the display on | 4
+copy A to B, transparent dots, by an odd number of dots, the display on | 4
+copy B to A, the display off | 4
+copy B to A, the display on | 4 front
+copy B to A, transparent dots, the display on | front
+copy B to B, LOP 0Eh, the display off | 4 front
+copy B to B, LOP 0Eh, the display on | 2 4
+copy B to B, onto itself, the display off | 4 front
+copy B to B, onto itself, the display on | 2 4
+copy B to B, the display off | 4 front
+copy B to B, the display on | 2 4 front
+copy B to B, transparent dots, the display on | front
+fill in A, the display off | 1 2 3 4 front
+fill in A, the display on | 1 2 4 front
+fill in B, the display off | 4 front
+fill in B, the display on | 2 4 front
+more than 16 sprites on a line | 2 4
+read layer A's names, in the blank | 2 4
+read layer A's names, the display off | 2 4
+read layer A's names, the picture drawn | 2 4
+read layer A's patterns, in the blank | 2
+read layer A's patterns, the display off | front
+read layer A's patterns, the picture drawn | 2
+read layer B's names, in the blank | 2
+read layer B's names, the picture drawn | 2
+read layer B's patterns, in the blank | 2
+read layer B's patterns, the picture drawn | 2
+write layer A's names, in the blank | 1 2 3 4
+write layer A's names, the display off | 1 2 3 4 front
+write layer A's names, the picture drawn | 1 2 3 4
+write layer A's patterns, in the blank | 1 2 3 4 front
+write layer A's patterns, in the blank, a command running | 1 2 4 front
+write layer A's patterns, the display off | 1 2 3 4 front
+write layer A's patterns, the display off, a command running | 2 4 front
+write layer A's patterns, the picture drawn | 1 2 3 4 front
+write layer A's patterns, the picture drawn, a command running | 1 2 4 front
+write layer B's names, in the blank | 1 2 3 4
+write layer B's names, in the blank, a command running | 4
+write layer B's names, the display off | 1 2 3 4 front
+write layer B's names, the picture drawn | 1 2 3 4
+write layer B's names, the picture drawn, a command running | 4
+write layer B's patterns, in the blank | 2 3 front
+write layer B's patterns, in the blank, a command running | front
+write layer B's patterns, the display off | 1 2 4 front
+write layer B's patterns, the picture drawn | 2 3 4 front
+write layer B's patterns, the picture drawn, a command running | front
+write the sprites' table, in the blank | 1 2 3 4
+write the sprites' table, the display off | 1 2 3 4 front
+write the sprites' table, the display off, a command running | 2 4
+write the sprites' table, the picture drawn | 1 2 4
