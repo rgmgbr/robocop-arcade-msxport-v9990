@@ -139,10 +139,10 @@ sh_over:
         ld b,48
         xor a
         call s4_palw
-        ld hl,s4_rdyc           ; GAME OVER's two colours
-        ld b,6
+        ld hl,s4_rdyc           ; GAME OVER's two colours, (EQ1) in the same blank, as round 1's one run: a second wait for a blank
+        ld b,6                  ; kept the interrupts off for up to 34 ms, a tick of the tune and the end of the shutter's sound lost
         ld a,62*4
-        call s4_palw
+        call s4_pald
         ei
         ld c,0                  ; (the cache is empty again at the next round: any cell of it)
         ld hl,M2X_UMAP
@@ -150,9 +150,7 @@ sh_over:
         call s4_hsat
         ld hl,M2X_OVR
         call s4_f
-        ld c,082h
-        ld hl,M2X_R8
-        call s4_f
+        call s4_don
         ld c,240
         call s4_wt
         call s4_seg8
@@ -199,7 +197,11 @@ sho1:   ld (hl),a
         ld b,6
         ld a,62*4
         call s4_palw
-        call s4_kblk
+        call s4_kblk            ; (EQ1) the pen black in the blank's run, and at once in the palette: the same blank
+        ld hl,s4_zero
+        ld b,3
+        ld a,c
+        call s4_pald
         ei
         call s4_dnam
         call s4_dblk
@@ -211,9 +213,7 @@ sho1:   ld (hl),a
         call s4_hsat
         ld hl,M2X_RDY           ; PLAYER 1, READY?
         call s4_f
-        ld c,082h               ; the display on
-        ld hl,M2X_R8
-        call s4_f
+        call s4_don             ; the display on
         ld a,(vbl_count)
         ld (M2V_T0),a
         xor a
@@ -265,6 +265,9 @@ sh_lcl: ld hl,M2X_LCKP          ; (the gate reads the last picture's counts afte
         ld a,(M2V_T0)           ; (bit 7 and the closing's end's frame)
         or 80h
         ld (V9_HOLD),a
+        ei
+        call s4_frm             ; (EQ1) the frame that the display-off came in at its end, whichever way the chip takes R#8's display
+        di                      ; bit (at once, or with a frame's start): D's view and names whole till then
         call s4_rap             ; layer A's own view and names again
         ei
         call s4_back
@@ -283,8 +286,8 @@ sh_lopen:
         ld (M2V_LIFE),a
         di
         call s4_ioff
-        call s4_kblk
         ei
+        call s4_kblk            ; (EQ1) in the blank's run, which writes it before the display comes on (s4_sh0)
         call s4_dnam
         call s4_dblk
         di
@@ -296,9 +299,6 @@ sh_lopen:
         ld hl,M2X_MPREP
         call s4_f
         call s4_msat
-        ld c,082h               ; D's black
-        ld hl,M2X_R8
-        call s4_f
         di
         xor a
         ld (V9_HOLD),a
@@ -328,6 +328,9 @@ s4_sh0:                         ; both openings' shutter: the $30, the round's c
         ld (t_run),a
 s4s1:   ld c,2
         call s4_wt
+        ld a,(M2V_LIFE)         ; (EQ1) a new life's: the display on, D's black (the round's opening showed READY? there). The
+        or a                    ; V9990's interrupts are on since sh_lopen's end, so a blank's run has passed: the pen is black
+        call nz,s4_don
         call s4_wram
         ld a,(V9_VBL)
         ld (M2V_T),a
@@ -343,10 +346,12 @@ s4s1:   ld c,2
         call s4_f
 s4s2:   ld a,(V9_VBL)
         ld (M2V_T),a
+        ld hl,X34_m2_blkw       ; (EQ1) the pen's entry the scene's again in the run of the switch's blank, put there before its VI
+        call s4_f34
+        call s4_krst
         call s4_frm             ; the switch at the next VI
         di
         call s4_rap
-        call s4_krst
         ld a,15                 ; the play's backdrop
         out (V9_SEL),a
         xor a
@@ -423,10 +428,10 @@ s4_rows:                        ; A = 0 (the round's end: its $30 with the first
         ld (M2V_CLM),a          ; frames (msx/v9k/v9text.asm m2_rows): the top's even rows from 0 and the bottom's odd from 239,
         xor a                   ; 2 a side a frame (30 frames), 119 and 120, the top's odd from 1 and the bottom's even from 238
         ld (M2V_CLK),a          ; (29), then 117 and 122
+        ld hl,X34_m2_blkw       ; (EQ1) this frame's blank past: the pen black in the run of the next one's, the first rows' (the
+        call s4_f34             ; run writes it, however late the main program comes after the VI)
+        call s4_kblk
 s4ro5:  call s4_frm
-        ld a,(M2V_CLK)          ; the pen black from the first rows' frame (in its blank)
-        or a
-        call z,s4_kblk
         ld a,(M2V_CLK)          ; the frame's lines in two groups (s4_shf): A the top's two, B the bottom's
         cp 30
         jr c,s4roa
@@ -473,7 +478,12 @@ s4roe:  call s4_shf
         ld a,(M2V_CLM)
         or c
         jr nz,s4ro6
-        ld a,030h
+        ld a,(st_map)           ; (EQ1) round 5's: without an OPL4 the jingle holds the effects' one slot for 340 VBLs with priority 3,
+        cp 3                    ; and the $30 comes 330 after it: it takes the place of the jingle's last tenth of a second
+        jr nz,s4ro7
+        xor a
+        ld (pcm_s+14),a         ; (msx/sound.asm PS_PRI)
+s4ro7:  ld a,030h
         call sfx
 s4ro6:  ld hl,M2V_CLK
         inc (hl)
@@ -1418,33 +1428,17 @@ s4_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's 
         add a,a
         ld c,a
         ret
-s4_kblk:                        ; the pen's entry black: in the blank's scene run (which writes it at every VBL) and in the
-        ld a,i                  ; palette now (the caller's time: a blank, or the display off); the interrupts as they were
-        push af
-        di
-        call s4_kadr
-        xor a
-        ld (hl),a
+s4_kblk:                        ; the pen's entry black in the blank's scene run, which writes it at every VBL; (EQ1) in the play that
+        call s4_kadr            ; run alone does it, at its line in the next blank, past the border (docs/HW_V9990.md rule 7): test
+        xor a                   ; ROM 59 also wrote the palette here, right after the VI, while the border is drawn. C = its R#14
+        ld (hl),a               ; for sh_open, before which no run comes
         inc hl
         ld (hl),a
         inc hl
         ld (hl),a
-        ld hl,s4_zero
-s4kb1:  ld a,14
-        out (V9_SEL),a
-        ld a,c
-        out (V9_REG),a
-        ld bc,3*256+V9_PALP
-        otir
-        pop af
-        ret po
-        ei
         ret
-s4_krst:                        ; the pen's entry the scene's again (its record: entries 1-15 from +35)
-        ld a,i
-        push af
-        di
-        call s4_kadr
+s4_krst:                        ; the pen's entry the scene's again (its record: entries 1-15 from +35) in the run; (EQ1) which writes it
+        call s4_kadr            ; in the next blank
         push hl
         call s4_pen
         ld l,a
@@ -1456,13 +1450,13 @@ s4_krst:                        ; the pen's entry the scene's again (its record:
         ld de,(X31_scn_ptr)
         add hl,de
         pop de
-        push hl
-        push bc
         ld bc,3
         ldir
-        pop bc
-        pop hl
-        jr s4kb1
+        ret
+s4_don: call s4_ce              ; (EQ1) the display on, D's black fill at its end (msx/v9k/v9boot.asm's order)
+        ld c,082h
+        ld hl,M2X_R8
+        jr s4_f
 s4_doff:                        ; (interrupts off) the display off: the backdrop, entry 0, black
         ld a,8
         out (V9_SEL),a
@@ -1567,6 +1561,13 @@ s4pw4:  pop bc
         ret po
         ei
         ret
+s4_pald:                        ; (EQ1) s4_palw at once: the caller is in the blank, past the border (right after an s4_palw)
+        ld c,a
+        ld a,i
+        push af
+        di
+        push bc
+        jr s4pw4
         include "T5_pens.inc"   ; (nf2) n5_pens: map 3's black pen by the scene (tools/v9k/nf2/mkv9p5.py)
 s4_rdyc: db 4,24,11, 0,15,4     ; the texts' green and edge (msx/v9k/v9boot.asm vo_rdy)
 s4_zero: ds 48,0

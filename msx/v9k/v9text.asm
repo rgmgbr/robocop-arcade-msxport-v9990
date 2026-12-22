@@ -106,7 +106,7 @@ flg_e3: ld (RTX_KEY),hl
         ld c,0
         call fl_text
         call fl_step
-        call fl_doff
+        call fl_dofw            ; (EQ1) a whole frame of black before what follows changes the page (map 3's end: the front's views)
         ld hl,r4_end35          ; (jy2) the clear's points, and map 4's end: FAR35's (msx/v9k/v9map4.asm: the front, never
         call f35                ; back here); (12 bytes as before, so that nothing after them moves)
         jp fb_go                ; (bn2) map 2's: the shooting bonus round next (msx/v9k/v9bflow.asm)
@@ -149,7 +149,7 @@ flg0:   call fl_tset            ; T black on map 1's palette, the texts' pens, t
         ld c,1
         call fl_text
         call fl_step            ; (its last VBL shown: READY? next, MAME's 5681)
-        call fl_doff
+        call fl_dofw            ; (EQ1) and a whole frame of it before T's rows and pens change
 flg1:   call fl_key             ; the keys left (fl_key's chain: to the store's end, then T's rows without glyphs)
         jr c,flg1
         ld hl,FL_IK0            ; (m2ts) then the store's rows under the intro's glyphs only
@@ -479,6 +479,8 @@ flt2:   ld a,l
         out (V9_REG),a
         ei
         ret
+fl_dofw: call fl_doff           ; (EQ1) the display off, then fl_v9fr: map 1's order at its clear text's end, for the texts of
+                                ; rounds 2, 4 and 5 too (test ROM 59 changed their page, pens or scroll at once)
 fl_v9fr:                        ; (m2fix) after fl_doff: the V9990's display period (VR 0, P#5 bit 6), its vertical blank
         ld bc,3*256             ; (VR 1, in which the frame starts and takes R#8's display bit: openMSX's
 flv1:   ld de,0                 ; V9990::frameStart), then the next frame's display period (VR 0), each wait capped at
@@ -680,6 +682,11 @@ m2_k:      equ M2V_CMP+5
 m2_y:      equ M2V_CMP+6
 m2_ny:     equ M2V_CMP+7
 m2_sy:     equ M2V_T            ; (vo_t: no frame waited during the compose) the row's first source line
+M2_JPRI:   equ pcm_s+14         ; (EQ1) the effect that plays: its priority (msx/sound.asm PS_PRI)
+M2_NB:     equ COLQ+80h         ; (EQ1) 128: the compose's row of names (COLQ is empty then: the last picture is shown, the shutter's
+        if ((M2_NB & 255) != 80h) | (M2_NB+128 > HUDG)          ; list comes after)
+        error "msx/v9k/v9text.asm: M2_NB is not the upper half of a page of COLQ's"
+        endif
 
 fl_hook:                        ; map 2's shutters on (any caller; page 0 on its RAM meanwhile, the interrupts off): page
         ld a,i                  ; 0's v9_pic and mul16 jumps at m2w and m2m, their own targets kept in m2w's and m2m's
@@ -841,12 +848,8 @@ flp2:   ld a,(flow)             ; the game over: FL_M2OV for x_flow_go (fl_go)
         ld (flow),a
         ret
 
-m2_rnd:                         ; the round's start on map 2 (m2r, interrupts off: v9b_isr's): the backdrop entry 0, map 2's
-        ld a,15                 ; black (v9_round's 17 is map 1's black, a red on map 2)
-        out (V9_SEL),a
-        xor a
-        out (V9_REG),a
-        ld (v9_r15),a
+m2_rnd:                         ; the round's start on map 2 (m2r, interrupts off: v9b_isr's); (EQ1) the backdrop is entry 0
+                                ; already (msx/v9k/v9boot.asm v9s_bd)
         call m4_rnd             ; (m2dth) a new life in the van's fight with the van in layer A: Way A's state as m2_lcl
         ret z                   ; kept it (v9_round's ovf_round ran its first steps again, vh0 and vs0: the van out of
         nop                     ; layer A some 25 pictures, test ROM 47's garbage), and its record's colours (ovf_round's
@@ -923,43 +926,31 @@ m2_pen:                         ; (m2dth) the shutters' pen: A = its entry, DE =
         ld a,10
         ld de,0AAAAh
         ret
-m2_kblk:                        ; (m2dth) the pen's entry black: in the blank's scene run (which writes it at every VBL)
-        push hl                 ; and in the palette now (the caller's time: a blank, or the display off); interrupts
-        push de                 ; as they were
-        push bc
-        ld a,i
-        push af
-        di
-        call m2_kadr
-        xor a
-        ld (hl),a
-        inc hl
-        ld (hl),a
-        inc hl
-        ld (hl),a
-        ld hl,m2_zero
-m2kb1:  ld a,14
-        out (V9_SEL),a
-        ld a,c
-        out (V9_REG),a
-        ld bc,3*256+V9_PALP
-        otir
-        pop af
-        jp po,m2kb2
-        ei
-m2kb2:  pop bc
-        pop de
-        pop hl
+m2_blkw:                        ; (EQ1) till this frame's blank's run is out (hud_st: the line interrupts taken since the VI) or the next
+        ld de,2000h             ; VI has come (vo_t: the last frame waited for); 8,192 looks at most (some 80 ms)
+mbw1:   ld a,(hud_st)
+        or a
+        ret nz
+        ld a,(V9_VBL)
+        ld hl,M2V_T
+        cp (hl)
+        ret nz
+        dec de
+        ld a,d
+        or e
+        jr nz,mbw1
         ret
-m2_krst:                        ; (m2dth) (interrupts off, in the blank) the pen's entry the scene's again (scn_ptr's
-        push hl                 ; record: entries 1-15 from +35) in the run and in the palette
-        push de
-        push bc
-        ld a,i
-        push af
-        di
-        call m2_kadr
-        push hl
+m2_kblk:                        ; (m2dth) the pen's entry black in the blank's scene run, which writes it at every VBL; (EQ1) in
+        call m2_kadr            ; the play that run alone does it, at line V9_IL_BLK of the next blank, past the border
+        xor a                   ; (docs/HW_V9990.md rule 7): test ROM 59 also wrote the palette here, right after the VI, while
+        ld (hl),a               ; the border is drawn. C = its R#14 for the openings, before which no run comes; A, DE, HL spent
+        inc hl
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        ret
+m2_krst:                        ; (m2dth) the pen's entry the scene's again (scn_ptr's record: entries 1-15 from +35) in the run;
+        call m2_kadr            ; (EQ1) which writes it in the next blank
         ex de,hl                ; DE = the run's 3 bytes
         ld a,c
         rrca
@@ -973,16 +964,9 @@ m2_krst:                        ; (m2dth) (interrupts off, in the blank) the pen
         ld l,a
         jr nc,m2kr1
         inc h
-m2kr1:  push hl                 ; HL = the record's 3 bytes
-        ld bc,3
+m2kr1:  ld bc,3                 ; HL = the record's 3 bytes
         ldir
-        pop hl
-        pop de
-        call m2_pen
-        add a,a
-        add a,a
-        ld c,a
-        jr m2kb1
+        ret
 m2_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's scene run, C = the entry x 4 (R#14)
         call m2_pen
         ld l,a
@@ -1040,7 +1024,7 @@ fl_d4i:                         ; (D4 builds, msx/rtext.asm x_rt_intro: the roun
         ld c,1
         call fl_text
         call fl_step
-        call fl_doff
+        call fl_dofw
 fld0:   call fl_key             ; (m2ts) the chain's keys left, then those under the intro's glyphs again
         jr c,fld0
         ld hl,FL_IK0
@@ -1240,23 +1224,30 @@ m2cr1:  add a,a
 m2cr2:  ld (m2_ny),a
         xor a
         ld (m2_sy),a
-m2cr3:  ld a,(m2_c0)            ; its names from column c0 (the read address), column 0 after 63
+m2cr3:  call fl_ce              ; (EQ1; docs/HW_V9990.md rule 10) row (m2_r0 + m2_k) mod 64's 64 names whole into RAM: no command
+        ld a,(m2_r0)            ; running, an address of its own, one run; then the row's commands, as rounds 4 and 5
+        ld hl,m2_k              ; (msx/v9k/v9shut4.asm s4_rd). Test ROM 59 set the address while the last row's last command
+        add a,(hl)              ; could still run, and read a name, ran its command and read on
+        and 63
         ld c,a
-        call m2_nadr
+        call m2_dza             ; A:DE = 7C000h + 128 x the row
+        call m2_radr
+        ld hl,M2_NB
+        ld bc,128*256+V9_VRAM
+        inir
         xor a
         ld (m2_t),a
-m2ct:   ld a,(m2_c0)
+m2ct:   ld a,(m2_c0)            ; tile t's: column (c0 + t) mod 64 (M2_NB's low byte is 80h)
         ld hl,m2_t
         add a,(hl)
-        cp 64
-        jr nz,m2ct1
-        ld c,0
-        call m2_nadr
-m2ct1:  call fl_ce              ; (no command meanwhile)
-        in a,(V9_VRAM)
-        ld e,a
-        in a,(V9_VRAM)
-        ld d,a
+        add a,a
+        or M2_NB & 255
+        ld l,a
+        ld h,M2_NB >> 8
+        ld e,(hl)
+        inc l
+        ld d,(hl)
+        ld a,d
         cp M2_DPAT/256          ; (m2r3) D's names (2048 on, rows 28-54: m2_dblk writes them before both openings'
         jr nc,m2ct4             ; compose, and this view can show those rows) are the play's zeros there; read as
         or e                    ; tiles they put D's black into C (m2r2's life.png, frame 150: x 128-255, lines 0-140)
@@ -1277,25 +1268,6 @@ m2ct2:  ld hl,m2_t
         ld hl,m2_k
         inc (hl)
         jp m2cr
-m2_nadr:                        ; row (m2_r0 + m2_k) mod 64's name at column C: the read address
-        ld a,(m2_r0)
-        ld hl,m2_k
-        add a,(hl)
-        and 63
-        srl a                   ; 7C000h + row x 128 + C x 2
-        ld d,a
-        ld a,0
-        rra
-        ld e,a
-        ld a,c
-        add a,a
-        add a,e
-        ld e,a
-        ld a,d
-        add a,0C0h
-        ld d,a
-        ld a,7
-        jp m2_radr
 m2_tile:                        ; DE = tile t's name (row k): its part by LMMM (msx/v9k/v9boot.asm vcm7's)
         push de
         call m2_cb0
@@ -1382,6 +1354,7 @@ m2dn1:  push bc
         or a
         ld a,7
         jr z,m2dn5
+        call m2_bli
         call m2_wadrd           ; (m2dth) the interrupts still off
         pop bc
         dec c
@@ -1405,6 +1378,27 @@ m2dn4:  pop bc
         djnz m2dn1
         ret
 
+m2_bli:                         ; (EQ1) between two rows named with the interrupts off (from the VI to line 248 or so): the blank's line's
+        in a,(V9_INT)           ; interrupt, if it waits (alone: no frame's), served as the dispatcher would (msx/v9k/v9boot.asm
+        and 3                   ; v9_vecst), so that the blank's runs go out in the blank. Test ROM 59: at the closing's rows' end, 120
+        cp 2                    ; palette bytes in the upper border, which is drawn (docs/HW_V9990.md rule 7). A = 7 after; BC, DE,
+        ld a,7                  ; HL kept
+        ret nz
+        push bc
+        push de
+        push hl
+        in a,(0A8h)
+        push af
+        or 3
+        out (0A8h),a
+        call r0_irq
+        pop af
+        out (0A8h),a
+        pop hl
+        pop de
+        pop bc
+        ld a,7
+        ret
 m2_dclv:                        ; D's names off with layer A on its own view (m2_rap's): its rows from the view's top,
         ld hl,(M2_NYREG)        ; each before the picture's lines reach it (as m2_dshow's), then the others; called with
                                 ; the interrupts off (m2_sh0's DI), it turns them on (m2dth)
@@ -1441,6 +1435,7 @@ m2dv4:  push hl
         ld a,l
         or a
         jr z,m2dv2
+        call m2_bli
         call m2_drzd
         pop hl
         dec l
@@ -2107,11 +2102,10 @@ m2_rows:                        ; A = 0 (the end: its $30 with the first rows) o
         ld (M2V_CLM),a          ; frames (v9b_lclose's vcl4-vcl6): the top's even rows from 0 and the bottom's odd from
         xor a                   ; 239, 2 a side a frame (30 frames), 119 and 120, the top's odd from 1 and the bottom's
         ld (M2V_CLK),a          ; even from 238 (29), then 117 and 122
+        call m2_blkw            ; (EQ1) this frame's blank past: (m2dth) the pen black in the run of the next one's, the first
+        call m2_kblk            ; rows' (the run writes it, however late the main program comes after the VI)
 m2ro5:  ld hl,M2X_FRAME
         call m2f
-        ld a,(M2V_CLK)          ; (m2dth) the pen black from the first rows' frame (in its blank)
-        or a
-        call z,m2_kblk
         ld a,(M2V_CLK)          ; (m2shl) the frame's lines in two groups (m2_shf): A the top's two, B the bottom's
         cp 30
         jr c,m2roa
@@ -2158,7 +2152,8 @@ m2roe:  call m2_shf
         ld a,(M2V_CLM)
         or c
         jr nz,m2ro6
-        ld a,030h
+        ld (M2_JPRI),a          ; (EQ1; A = 0) without an OPL4 the jingle holds the effects' one slot for 340 VBLs with priority 3,
+        ld a,030h               ; and the $30 comes 330 after it: it takes the place of the jingle's last tenth of a second
         call sfx
 m2ro6:  ld hl,M2V_CLK
         inc (hl)
@@ -2225,6 +2220,8 @@ m2_lcl:                         ; a new life's closing (m2m: v9b_lclose's lc_kee
         or 80h
         ld (V9_HOLD),a
         ei
+        ld hl,M2X_FRAME         ; (EQ1) the frame that the display-off came in at its end: D's names whole till then, whichever
+        call m2f                ; way the chip takes R#8's display bit (at once, or with a frame's start)
         call m2_dclr            ; (the display off) D's names off; C is made at the opening (V9_CRDY 0)
         xor a
         ld (M2V_CRDY),a
@@ -2258,6 +2255,8 @@ m2ec1:  push bc
         xor a
         out (V9_REG),a
         ei
+        ld hl,M2X_FRAME         ; (EQ1) as m2_lcl's
+        call m2f
         jp m2_dclr
 
 m2_open:                        ; the round's opening on map 2 (fl_pic: msx/game.asm's first picture, V9_HOLD 1; v9b_open's
@@ -2285,7 +2284,11 @@ m2op0:  ld (hl),a
         ld b,6
         ld a,62*4
         call m2_palw
-        call m2_kblk            ; (m2dth) the pen's entry black: D's black under READY?
+        call m2_kblk            ; (m2dth) the pen's entry black: D's black under READY?; at once, in the same blank
+        ld hl,m2_zero
+        ld b,3
+        ld a,c
+        call m2_pald
         call m2_rad             ; layer A on D, the display still off
         ei
         ld c,1                  ; the cells free for the texts and the shutter
@@ -2294,9 +2297,7 @@ m2op0:  ld (hl),a
         call m2_dblk            ; D black, every sprite hidden
         ld hl,M2X_RDY           ; PLAYER 1, READY?
         call m2f
-        ld c,082h               ; the display on
-        ld hl,M2X_R8
-        call m2f
+        call fl_ton             ; the display on, (EQ1) D's fill at its end
         ld a,(vbl_count)
         ld (M2V_T0),a
         xor a
@@ -2350,10 +2351,8 @@ m2_lopen:                       ; a new life's opening on map 2 (fl_pic: V9_HOLD
         xor a
         ld (M2V_CRDY),a
         call m2_dblk            ; D black, every sprite hidden
-        call m2_kblk            ; (m2dth) the pen's entry black (the V9990's interrupts off: no band rewrites it)
-        ld c,082h               ; the display on: D's black
-        ld hl,M2X_R8
-        call m2f
+        call m2_kblk            ; (m2dth) the pen's entry black; (EQ1) the display stays off till the blank's run has written it
+                                ; (m2_sh0): the backdrop's black till then, D's after
         di                      ; (m2r3) the play's backdrop (entry 0) under D's black, which covers the window: the
         ld a,15                 ; lines opened show the play's own black where both layers are clear (m2_lcl's 5 is
         out (V9_SEL),a          ; the display-off's black)
@@ -2395,6 +2394,9 @@ m2_sh0:                         ; both openings' shutter (v9b_open's vo_sh0): th
 m2s1:   ld c,2
         ld hl,M2X_WAIT
         call m2f
+        ld a,(M2V_LIFE)         ; (EQ1) a new life's: the display on, D's black (the round's opening showed READY? there). The
+        or a                    ; V9990's interrupts are on since m2_lopen's end, so a blank's run has passed: the pen is black
+        call nz,fl_ton
         ld a,(V9_VBL)
         ld (M2V_T),a
         ld c,91                 ; (m2shl) map 2's twin of vo_phase
@@ -2412,11 +2414,12 @@ m2s1:   ld c,2
 m2s2:   ld a,(V9_VBL)           ; (m2dth) the switch at the next VI: vo_t this frame's (the last phase and a new life's
         ld (M2V_T),a            ; masked cells can take past a frame, and vo_frame returns at once on a stale vo_t)
         call m2_chase           ; (m2dth2) this frame shows D whole (vo_phase returns at its last frame's VI, with no line
-        ld hl,M2X_FRAME         ; copied in it): its rows the play's view shows zeroed behind the beam, then the switch at
-        call m2f                ; the next VI
+        call m2_blkw            ; copied in it): its rows the play's view shows zeroed behind the beam, then the switch at
+        call m2_krst            ; the next VI, (m2dth) in whose blank the pen's entry is the scene's again: (EQ1) put into the
+        ld hl,M2X_FRAME         ; run before that VI, so that it is in time however late the main program comes after it
+        call m2f
         di
         call m2_rap
-        call m2_krst            ; (m2dth) the pen's entry the scene's again
         ld a,15                 ; the play's backdrop (entry 0: black) with its view (m2_lcl's 5 and m2_rnd's 0 before)
         out (V9_SEL),a
         xor a
@@ -2569,10 +2572,10 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         ld b,48
         xor a
         call m2_palw
-        ld hl,m2_rdyc
-        ld b,6
+        ld hl,m2_rdyc           ; (EQ1) in the same blank, as round 1's one run: a second wait for a blank kept the interrupts off
+        ld b,6                  ; for up to 34 ms, a tick of the tune and the end of the shutter's sound lost
         ld a,62*4
-        call m2_palw
+        call m2_pald
         ei
         ld c,0
         ld hl,M2X_UMAP
@@ -2580,9 +2583,7 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         call m2_dblk
         ld hl,M2X_OVR
         call m2f
-        ld c,082h
-        ld hl,M2X_R8
-        call m2f
+        call fl_ton
         ld c,240
         ld hl,M2X_WAIT
         call m2f
@@ -2999,6 +3000,13 @@ m2pw4:  pop bc
         ret po
         ei
         ret
+m2_pald:                        ; (EQ1) m2_palw at once: the caller is in the blank, past the border (right after an m2_palw)
+        ld c,a
+        ld a,i
+        push af
+        di
+        push bc
+        jr m2pw4
 m2_rdyc: db 4,24,11, 0,15,4      ; READY?'s green and edge (msx/v9k/v9boot.asm vo_rdy's)
 m2_zero: ds 48,0                 ; bank 0 black (the game over)
 

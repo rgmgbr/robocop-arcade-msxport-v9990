@@ -1023,11 +1023,18 @@ ecl_v9:                         ; (x_ed_clr's events, ED_PH 3 on) A = an event's
         pop af
         cp 03Bh
         ret nz
-        ld a,(st_map)           ; map 1: the closing's set-up (FAR30's v9b_eclose: the picture into D, the shown sprites
-        dec a                   ; on masked cells) takes ECL_V9S VBLs before its $30 and first rows; the shutter's event
-        jr nz,ecl_v9a           ; (FFh, VBL 554) comes that much earlier, so that the $30 falls on the arcade's frame
-        ld hl,(clr_vt)          ; (3331: VBL 554). The picture is still by then (his holster's step ends at VBL 127)
-        ld de,ECL_V9S
+        ld a,(st_map)           ; the closing's set-up (map 1's: FAR30's v9b_eclose: the picture into D, the shown sprites
+        ld de,ECL_V9S           ; on masked cells) takes ECL_V9S VBLs before its $30 and first rows; the shutter's event
+        dec a                   ; (FFh, VBL 554) comes that much earlier, so that the $30 falls on the arcade's frame
+        jr z,ecl_v9s            ; (3331: VBL 554). The picture is still by then (his holster's step ends at VBL 127)
+        ld e,ECL_V9S2           ; (EQ1) and round 2's (msx/v9k/v9text.asm m2_eclose), round 5's (msx/v9k/v9shut4.asm sh_end):
+        dec a                   ; test ROM 59 closed them 21 and 13 VBLs after the arcade's moment. Round 4's end is the
+        jr z,ecl_v9s            ; arrest, with a clock of its own
+        ld e,ECL_V9S5
+        dec a
+        jr nz,ecl_v9a
+ecl_v9s:
+        ld hl,(clr_vt)
         add hl,de
         ld (clr_vt),hl
 ecl_v9a:
@@ -1036,4 +1043,7 @@ ecl_v9a:
         jp fx_far
 ECL_V9S:   equ 28               ; (m2r5) the set-up took 25 VBLs in TLE and 27 in KRGF (the shown sprites), the $30 a VBL
                                 ; later: its $30 330 VBLs after the jingle, as the arcade's 3001 -> 3331, within 2 VBLs
+ECL_V9S2:  equ 20               ; (EQ1) map 2's and map 3's: their $30 329 VBLs after the jingle on the course to each round's end (the event
+                                ; waits for a game's tick, 2-3 VBLs)
+ECL_V9S5:  equ 13
         endif
