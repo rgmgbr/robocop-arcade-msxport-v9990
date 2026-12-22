@@ -379,6 +379,14 @@ class Courses(unittest.TestCase):
         for w, who, ok in (("1.1", "v9b_over+37", True), ("0.0", "vf_p1+15", True), ("2.2", "m2_over+40", False), ("1.1", "vcl7+23", False), ("4.4", "flr8+6", False)):
             self.assertEqual(chip.right(chip.OFF, w, who), ok, (w, who))
 
+    def test_the_courses_out_of_step_are_the_documents(self):
+        """the three courses that run with the two video chips out of step: on openMSX's one clock GAME OVER's display-off stands under the picture for ever, and g1 and g2
+        passed what round 1's does amid it"""
+        q, doc = ((ROOT / p).read_text(encoding="utf-8") for p in ("tools/v9k/hv1/chipq.tcl", "docs/HW_V9990.md"))
+        m = re.search(r"three courses \(([\w, ]+)\) run with the two video chips out of step", doc)
+        self.assertEqual(m[1].split(", "), ["f5d", "g1", "g2"])
+        self.assertEqual(re.findall(r"cq_run (\w+) .*\$cq_drift.*\$cq_dset", q), m[1].split(", "))
+
     def test_each_rule_left_is_told(self):
         for n, row in ((1, self.GOOD[0].replace("wm00FF", "wmFFFF")), (2, self.GOOD[0].replace("ce1", "ce0")), (4, "P w7 2.2 6010 0 8 v2 b2 : 1"),
                        (8, "G R19 2.2 6010 0 8 b0 ch d1 : 1"), (7, "P w1 2.2 6010 0 8 ei0 b0 : 3"), (9, self.GOOD[0].replace("{1111", "{1110")),
