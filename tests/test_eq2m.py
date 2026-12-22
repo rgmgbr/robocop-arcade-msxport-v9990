@@ -159,9 +159,15 @@ bn_done
             set ::wp_last_address 0x9850
             at [expr {$t0 + 200 * $T}]; place; place
         """)
-        self.assertEqual((fx[1:3], fx[4:]), ([1, 5], [0, 2, 125]))
+        self.assertEqual((fx[1:3], fx[4:]), ([1, 5], [0, 2, 125, 0]))
         self.assertAlmostEqual(fx[0], -3, 0)
         self.assertEqual(ev, ["FX 1.1 0 late 2 3.0 early 0 0.0 of 25", "FX? 1.1 place 17, sample 155"])
+
+    def test_a_lost_refill_leaves_the_rest_behind(self):
+        """the second refill never comes: those after it write its samples, 50 lines late, to the effect's end"""
+        fx, ev = self.ring("""for {set r 1} {$r < 8} {incr r} { if {$r != 2} { refill $t0 [expr {$r * 25}] 25 } }""")
+        self.assertEqual((fx[1], fx[2], fx[7]), (5, 6, 5))
+        self.assertAlmostEqual(fx[0], -40, 0)
 
     def test_an_effect_whose_start_was_held_back_is_told(self):
         """the restart 14 lines behind its line: each refill then writes over samples that have not been played"""

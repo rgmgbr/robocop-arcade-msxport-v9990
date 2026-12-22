@@ -22,7 +22,8 @@ The figures of the play (flow 0, no window), by round:
     dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many before it, after it, of how many, and those
              past the left border, in the next line's picture (from 344 on)
     fx       an effect's ring on the SCC: the least lines between a sample's writing and its playing (10 are meant; under 0 the old sample is heard); the refills with
-             samples too late; all of them; the least lines between an old sample's end and the writing over it; the refills with samples too early; the wrong samples; all of them
+             samples too late; all of them; the least lines between an old sample's end and the writing over it; the refills with samples too early; the wrong samples; all of them;
+             the refills that came after one had been lost (the effect goes on 50 lines behind for each, rough to its end)
     tick     the longest time between two ticks of the music, ms, to 2 ms under 25 (16.7 is right); how many over 25; all
     opl      the shortest time between two accesses of the OPL4's FM and wave part, microseconds (the chip wants 1.65 and 2.60, its busy flag asked or not)
 """
@@ -40,9 +41,11 @@ import chip  # noqa: E402
 import soak  # noqa: E402
 
 ROUNDS = {"1.1": "round 1", "2.2": "round 2", "255.3": "the bonus round", "4.4": "round 4", "3.5": "round 5"}
+PLAY = {"255.3": 2}                              # V9_HOLD in a round's play: 0; the range has a frame routine of its own and leaves it at 2
 FRAME = 262 * 1368 / 21477.27                   # ms
 SPARE = 3                                       # lines a band may be late unseen (docs/HW_V9990.md rule 7)
 BLANK_END, PICTURE = 36, 49.5
+LOST = 35                                       # an effect's refill so many lines late or more: one before it (50 lines each) never came
 LEFT_END = 344                                  # master clocks after a line's end: the left border's (docs/HW_V9990.md: 288 to 344), then the next line's first dot
 BIG = ("margin.fr", "chip.frames", "chip.crc", "chip.first", "fm.txt", "bn_log.txt")
 
@@ -68,7 +71,7 @@ class Frames:
         """the play's stretches of a round: rows one after another with no window and no end asked"""
         out, cur = [], []
         for r in self.rows:
-            if r[1] == w and r[2] == 0 and r[3] == 0:
+            if r[1] == w and r[2] == 0 and r[3] == PLAY.get(w, 0):
                 cur.append(r)
             elif cur:
                 out.append(cur)
@@ -85,18 +88,34 @@ def windows(rows):
             out[-1][3] += 1
         else:
             out.append(k + [1])
-    return [x for x in out[1:-1] if x[1] or x[2]]         # (the run's first and last stretch are cut)
+    return [x for x in out[1:-1] if x[1] or x[2] != PLAY.get(x[0], 0)]         # (the run's first and last stretch are cut)
 
 
-def figures(d):
-    """{round: its figures}"""
-    fr = Frames(d)
+def read(d):
+    """margin.sites by kind, margin.ev"""
     sites = collections.defaultdict(list)
     for ln in (Path(d) / "margin.sites").read_text().splitlines():
         k, v = ln.split(" : ")
         k = k.split()
         sites[k[0]].append((k[1:], v.split()))
-    ev = [ln.split() for ln in (Path(d) / "margin.ev").read_text().splitlines()]
+    return sites, [ln.split() for ln in (Path(d) / "margin.ev").read_text().splitlines()]
+
+
+def sounds(o, w, sites, ev):
+    """a round's figures of the sound, into o"""
+    for k, v in sites["F"]:
+        if k[0] == w:
+            o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2]), int(v[4]), int(v[5]), int(v[6]), sum(int(n) for b, n in (x.split(":") for x in v[7:]) if int(b) <= -LOST)]
+    for k, v in sites["M"]:
+        if k[0] == w:
+            gap = [float(e[5]) for e in ev if e[1] == "MU" and e[2] == w and e[3:5] == ["0", str(PLAY.get(w, 0))]]      # (the play's: a set-up and an opening have longer ones)
+            o["tick"] = [max(gap, default=max((2.0 * int(b) + 2 for b in (x.split(":")[0] for x in v[2:]) if int(b) < 13), default=0)), len(gap), int(v[0])]
+
+
+def figures(d):
+    """{round: its figures}"""
+    fr = Frames(d)
+    sites, ev = read(d)
     out = {}
     for w, name in ROUNDS.items():
         st = fr.stretches(w)
@@ -155,13 +174,7 @@ def figures(d):
         if dots:
             seen = sum(int(c) for v in dots for b, c in (x.split(":") for x in v[5:]) if int(b) * 12 >= LEFT_END)
             o["dot"] = [min(int(v[1]) for v in dots), max(int(v[2]) for v in dots), sum(int(v[3]) for v in dots), sum(int(v[4]) for v in dots), sum(int(v[0]) for v in dots), seen]
-        for k, v in sites["F"]:
-            if k[0] == w:
-                o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2]), int(v[4]), int(v[5]), int(v[6])]
-        for k, v in sites["M"]:
-            if k[0] == w:
-                gap = [float(e[5]) for e in ev if e[1] == "MU" and e[2] == w and e[3:5] == ["0", "0"]]      # (the play's: a set-up and an opening have longer ones)
-                o["tick"] = [max(gap, default=max(2.0 * int(b) + 2 for b in (x.split(":")[0] for x in v[2:]) if int(b) < 13)), len(gap), int(v[0])]
+        sounds(o, w, sites, ev)
         r13 = [(float(v[1]), float(v[2]), int(v[0])) for k, v in sites["R"] if k[0] == w and k[1] == "R13"]
         if r13 and w == "255.3":
             o["r13"] = [min(x[0] for x in r13), max(x[1] for x in r13), sum(x[2] for x in r13)]
@@ -248,6 +261,7 @@ LIMITS = (("the picture's work ends in the picture", lambda f: 100 * f["over"][0
           ("a band's palette byte out of the line's blank", lambda f: 100 * (f["dot"][2] + f["dot"][3]) / f["dot"][4] if "dot" in f else 0, 0, "% of the bytes"),
           ("a band's palette byte in the picture itself", lambda f: 100 * f["dot"][5] / f["dot"][4] if "dot" in f else 0, 0, "% of the bytes"),
           ("an effect's samples written after their turn", lambda f: 100 * f["fx"][1] / f["fx"][2] if "fx" in f and f["fx"][2] else 0, 0, "% of the refills"),
+          ("an effect's refill lost, the rest of it behind", lambda f: 100 * f["fx"][7] / f["fx"][2] if "fx" in f and f["fx"][2] else 0, 0, "% of the refills"),
           ("an effect's samples written over unplayed ones", lambda f: 100 * f["fx"][4] / f["fx"][2] if "fx" in f and f["fx"][2] else 0, 0, "% of the refills"),
           ("a music tick over 25 ms", lambda f: 100 * f["tick"][1] / f["tick"][2] if "tick" in f and f["tick"][2] else 0, 0, "% of the ticks"),
           ("the game in slow motion", lambda f: f.get("slow", 0), 1.0, "% of the ticks lost"),
@@ -299,13 +313,24 @@ def passages(by, speeds):
             print(f"  {ROUNDS.get(k[0], k[0]):16s} flow {k[1]:<3d} hold {k[2]}  " + "  ".join(f"{s}%: {sorted(at[k][s])[len(at[k][s]) // 2]} ({len(at[k][s])})" for s in speeds if at[k][s]))
 
 
+def judged(outs):
+    """each judged run's folder and figures, the sound's read anew from the logs that stay"""
+    for x in outs:
+        for p in sorted(Path(x).glob("**/margin.json")):
+            o = json.loads(p.read_text())
+            if (p.parent / "margin.sites").exists():
+                logs = read(p.parent)
+                for w, n in ROUNDS.items():
+                    if n in o["rounds"]:
+                        sounds(o["rounds"][n], w, *logs)
+            yield p.parent, o
+
+
 def load(outs):
-    """{pace: [each judged run's margin.json]}"""
+    """{pace: [each judged run's figures]}"""
     by = collections.defaultdict(list)
-    for o in outs:
-        for p in sorted(Path(o).glob("**/margin.json")):
-            j = json.loads(p.read_text())
-            by[int(j["plan"].get("speed", 100))].append(j)
+    for _, o in judged(outs):
+        by[int(o["plan"].get("speed", 100))].append(o)
     return by
 
 
@@ -342,8 +367,8 @@ def md(outs):
          lambda f: f"{num(100 * sum(sum(x['band'][1:4]) for x in f if 'band' in x) / max(1, sum(x['band'][0] for x in f if 'band' in x)))}; {num(share(f, 'band', 4, 0), 3)}; {most(f, 'band', 5)}"),
         ("Their palette bytes: master clocks after the line's end, least to most (60 to 288 is the blank); % out of it; % in the picture itself (from 344 on)",
          lambda f: f"{most(f, 'dot', 0, min)} to {most(f, 'dot', 1)}; {num(100 * sum(x['dot'][2] + x['dot'][3] for x in f if 'dot' in x) / max(1, sum(x['dot'][4] for x in f if 'dot' in x)), 2)}; {num(share(f, 'dot', 5, 4), 2)}"),
-        ("An effect's samples: the least lines between a refill and its playing (10 meant); % of the refills with samples too late; % with samples written over unplayed ones; % of the samples wrong",
-         lambda f: f"{num(most(f, 'fx', 0, min))}; {num(share(f, 'fx', 1, 2))}; {num(share(f, 'fx', 4, 2))}; {num(share(f, 'fx', 5, 6), 2)}"),
+        ("An effect's samples: the least lines between a refill and its playing (10 meant); % of the refills with samples too late; % with samples written over unplayed ones; % after a lost one; % of the samples wrong",
+         lambda f: f"{num(most(f, 'fx', 0, min))}; {num(share(f, 'fx', 1, 2))}; {num(share(f, 'fx', 4, 2))}; {num(share(f, 'fx', 7, 2), 2)}; {num(share(f, 'fx', 5, 6), 2)}"),
         ("The longest time between two ticks of the music, ms (16.7 meant); how many over 25", lambda f: f"{num(most(f, 'tick', 0))}; {sum(x['tick'][1] for x in f if 'tick' in x)}"))
     for title, cell in tables:
         print(f"**{title}**\n\n| | " + " | ".join(f"{s} %" for s in speeds) + " |\n|---|" + "---|" * len(speeds))
@@ -356,10 +381,7 @@ def md(outs):
 
 
 def table(outs):
-    runs = []
-    for o in outs:
-        for p in sorted(Path(o).glob("**/margin.json")):
-            runs.append((p.parent, json.loads(p.read_text())))
+    runs = list(judged(outs))
     by = collections.defaultdict(lambda: collections.defaultdict(list))
     for d, o in runs:
         by[int(o["plan"].get("speed", 100))][o["plan"].get("machine", "")].append((d, o))
@@ -399,7 +421,7 @@ def table(outs):
             line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}"
             line += f" | band {col('band', 0, sum)}: {col('band', 1, sum)} {col('band', 2, sum)} {col('band', 3, sum)}, seen {col('band', 4, sum)}, most {col('band', 5, max)}, cut {sum(x.get('cut', 0) for x in f)}"
             line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}, in the picture {col('dot', 5, sum)}"
-            line += f" | fx {min([x['fx'][0] for x in f if 'fx' in x] or [99]):.1f} {min([x['fx'][3] for x in f if 'fx' in x] or [99]):.1f}, late {col('fx', 1, sum)} early {col('fx', 4, sum)} of {col('fx', 2, sum)}, wrong {col('fx', 5, sum)} of {col('fx', 6, sum)} | tick {col('tick', 0, max):.1f}, over {col('tick', 1, sum)}"
+            line += f" | fx {min([x['fx'][0] for x in f if 'fx' in x] or [99]):.1f} {min([x['fx'][3] for x in f if 'fx' in x] or [99]):.1f}, late {col('fx', 1, sum)} early {col('fx', 4, sum)} of {col('fx', 2, sum)}, wrong {col('fx', 5, sum)} of {col('fx', 6, sum)}, behind for good {col('fx', 7, sum)} | tick {col('tick', 0, max):.1f}, over {col('tick', 1, sum)}"
             if any("r13" in x for x in f):
                 line += f" | R#13 lines {col('r13', 0, min):.0f}-{col('r13', 1, max):.0f}"
             print(line)
