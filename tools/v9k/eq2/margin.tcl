@@ -17,6 +17,8 @@
 #                                               60 and from 288 on, and the counts by 12 clocks
 #   R M.R R# PC : n kmin kmax            registers 8, 13, 15 and 17-24 written while the picture is drawn: the lines
 #   S M.R : n max  h...                  the line on which the sprites' table of a new picture was out: the latest, the counts by 1 line
+#   V M.R : n max  h...                  the effects' part of the V9958's frame interrupt (the refill, then the sounds asked for: msx/isr.asm pcm_vbl_go), without those that the V9990's
+#                                        cut: the longest in lines, the counts by 2 lines. What of it comes amid the sprites' table makes that as much later
 #   O PART HOW : n min                   the OPL4's port accesses: the shortest time from one to the next (microseconds): fm|wv, sel (a register chosen after data) or dat
 #   M M.R : n long  h...                 the music driver's ticks: how many, the longest time between two (ms), the counts by 2 ms
 #   F M.R : n l e  late early wrong all  h...   the refills of an effect's ring on the SCC: how many; the least lines between a sample's writing and its playing, and
@@ -79,6 +81,7 @@ proc mg_hic {} { if {$::mg_hl >= 0} { lappend ::mg_his "$::mg_hl:$::mg_ha:$::mg_
 # --- the interrupts' acknowledgements: HI, VI
 proc mg_w6 {} {
     set v $::wp_last_value
+    incr ::mg_ic
     if {$::ch_tv < 0} return
     set t [machine_info time]
     if {$v & 2} {
@@ -138,6 +141,16 @@ proc mg_sat {} {                                ;# (the sprites' table is out: t
     mg_inc $a
     mg_max $a $k
     mg_hist $a [expr {int($k)}]
+}
+proc mg_v0 {} { set ::mg_va [machine_info time]; set ::mg_vc $::mg_ic }
+proc mg_v1 {} {                                 ;# (the effects' part of the V9958's frame interrupt is over)
+    if {$::mg_va < 0 || $::mg_ic != $::mg_vc} return
+    set d [expr {([machine_info time] - $::mg_va) / $::CH_L}]
+    set ::mg_va -1
+    set a "V [ch_wh]"
+    mg_inc $a
+    mg_max $a $d
+    mg_hist $a [expr {int($d) / 2}]
 }
 proc mg_wpoff {} { if {$::mg_wl ne ""} { debug remove_watchpoint $::mg_wl; set ::mg_wl "" } }
 proc mg_late {} { if {$::mg_busy && $::mg_wl eq ""} { set ::mg_wl [debug set_watchpoint write_io 0x60 {} mg_w0] } }
@@ -329,7 +342,7 @@ proc mg_dump {} {
             W { puts $f "$a : $::mg_n($a) [format {%.0f %.0f} $::mg_lo($a) $::mg_hi($a)] [mg_g n "$a <"] [mg_g n "$a >"]  [mg_hs $a]" }
             R { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) $::mg_hi($a)]" }
             O { puts $f "$a : $::mg_n($a) [format %.2f $::mg_lo($a)]" }
-            S { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
+            S - V { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             M { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             F { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) [mg_g lo "$a e" 99]]  [mg_g n "$a <"] [mg_g n "$a >"] [mg_g n "$a x"] [mg_g n "$a n"]  [mg_hs $a]" }
         }
@@ -354,7 +367,7 @@ proc mg_on {o} {
     }
     foreach a {mg_h mg_lo mg_hi mg_n mg_ot} { array unset ::$a }
     foreach {n v} {mg_t -1 mg_w "" mg_kv 0 mg_rdy 0 mg_ke -1 mg_p0 -1 mg_p1 -1 mg_np 0 mg_ls 0 mg_ln 0 mg_lx 0 mg_his {} mg_hl -1 mg_ha 0 mg_hk 0 mg_l0 - mg_lm - mg_busy 0 mg_wl "" mg_sf 0
-        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_wr 0 mg_df "" mg_rn 0 mg_ra {"" 0 0} mg_rf 0 mg_rh -99 mg_rl 0 mg_re 0} { set ::$n $v }
+        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_wr 0 mg_df "" mg_rn 0 mg_ra {"" 0 0} mg_rf 0 mg_rh -99 mg_rl 0 mg_re 0 mg_ic 0 mg_va -1 mg_vc 0} { set ::$n $v }
     array set ::mg_ot {fm -1 wv -1}
     # chip.tcl's procedures (sourced anew by each run) with these looks before them
     foreach p {ch_w1 ch_w6 ch_w3 ch_shown} { catch { rename ${p}_mg {} }; rename $p ${p}_mg }
@@ -373,6 +386,8 @@ proc mg_on {o} {
     set ::mg_b0 $::bl31(bw_run)
     set ::mg_b1 $::bl31(v9_irq)
     debug set_bp $::bl31(vqt2) {} mg_sat
+    debug set_bp $::rg_label(pcm_vbl_go) {} mg_v0
+    debug set_bp [expr {$::rg_label(pcm_vbl_go) + 8}] {} mg_v1      ;# (its jr pcm_back)
     debug set_bp $::bl31(v9_pic) {[machine_info time] > 9} mg_i0
     debug set_bp $::bl31(vp1) {[machine_info time] > 9} mg_i1
     debug set_bp $::sk_sn(x_snd_tick) "\[peek $::rg_label(sh_8)\] == $::rg_label(SND_BANK)" mg_mus

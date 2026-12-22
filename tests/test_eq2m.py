@@ -22,7 +22,7 @@ MOCK = r"""
 set ::now 1.0
 array set ::reg {8 0x82 10 227 11 0 17 0 18 0 19 0 20 0 21 0 22 0 23 0 24 0 0 0 1 0 2 0 6 5 25 12}
 array set ::mem {}
-array set ::rg_label {st_map 1 st_round 2 flow 3 V9_HOLD 4 sh_a 5 sh_8 6 ISR_RAM 7 V9_GATE 8 SND_BANK 63 main 9 cad_set 10 snd_isr 11 BANK_8000 12 BANK_A000 13 V9_BUSY 14}
+array set ::rg_label {st_map 1 st_round 2 flow 3 V9_HOLD 4 sh_a 5 sh_8 6 ISR_RAM 7 V9_GATE 8 SND_BANK 63 main 9 cad_set 10 snd_isr 11 BANK_8000 12 BANK_A000 13 V9_BUSY 14 pcm_vbl_go 70}
 array set ::bl9 {b9_busy 21 b9_rdy 20 b9v7 30 b9r_rom 25 B9R_AT 40}
 array set ::sk_sn {x_snd_tick 50}
 foreach {n v} {sk_opl 1 sk_dn 0 sk_dc -1 sk_nt 0 later {} wps {}} { set ::$n $v }
@@ -142,6 +142,16 @@ bn_done
         d = self.run_tcl(f"for {{set f 1}} {{$f <= 130}} {{incr f}} {{ set ready 1; set end 30; set late 0; set dots {{80}}\n{body}\n }}\nk 131 0.5; p6 1")
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual((o["end"][2], o["over"][0]), (30.0, 0))
+
+    def test_the_effects_part_of_the_frame_interrupt_is_measured(self):
+        """the sprites' table out on line 10; the effects' part 5 lines long, one of 20 of them 39, and one that the V9990's own interrupt cut: no measure"""
+        extra = "if {$f == 40} { k $f 100; mg_v0; k $f 110; p6 0; k $f 180; mg_v1 } else { k $f 100; mg_v0; k $f [expr {$f % 20 ? 105.5 : 139.5}]; mg_v1 }"
+        body = self.FRAME.replace("k $f 15.1;", "k $f 10.2; mg_sat; k $f 15.1;")
+        d = self.run_tcl(f"set ::ch_dummy 0\nfor {{set f 1}} {{$f <= 200}} {{incr f}} {{ set ready 1; set end 30; set late 0; set dots {{80}}\n{body}\n{extra} }}\nk 201 0.5; p6 1")
+        o = margin.figures(d)[0]["round 1"]
+        self.assertEqual(o["sat"], [10, 10.2, 200])
+        self.assertEqual(o["vbl"][:4] + o["vbl"][5:], [4.523, 4.523, 0.0, 39.5, 199])            # (9 of 199)
+        self.assertAlmostEqual(o["vbl"][4], 1e6 * 8.5 / 262 * 9 / 199, 0)                       # amid the table's 8.5 lines, by 39 and the palette run's 9: past line 50
 
     RING = """
             for {set f 2} {$f < 40} {incr f} { k $f 0.5; p6 1 }
