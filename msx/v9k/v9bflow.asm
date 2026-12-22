@@ -17,11 +17,9 @@
 FB_T0:     equ RTX_KEY          ; word: the black's start (E6h, E7h: 3.911 us a count)
 
 fb_go:
-        in a,(0E6h)
-        ld l,a
-        in a,(0E7h)
-        ld h,a
+        call m2_tim             ; (msx/v9k/v9text.asm: the high byte read again until it holds)
         ld (FB_T0),hl
+        ds 3,0                  ; (9 bytes as before, so that nothing after them moves)
         ld hl,score             ; st_carry: the score, the lives, the next round (msx/far2.asm fg_next)
         ld de,st_carry
         ld bc,4
