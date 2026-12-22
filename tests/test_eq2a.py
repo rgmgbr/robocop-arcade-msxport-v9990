@@ -54,7 +54,7 @@ class Game:
             s = st % (r, r)
             hole = 17.0 if fault == "silence" and r == 4 else 2.1
             for a, b, c in ((t, t + 20, q), (t + 20 + hole, t + 33, 2), (t + 35, t + 39, 11)):
-                self.log.append((a, f"M cmd {c:02X} {s}"))
+                self.log.append((a, f"M cmd {1 if fault == 'tune' and c == 6 else c:02X} {s}"))
                 amp = 0.10 * (0.4 if fault == "soft" and r == 4 and c == q else 1)
                 self.notes(rng, a, b, amp)
             self.log += [(t + 20, f"M cmd FE {s}"), (t + 33, f"M cmd FF {s}")]
@@ -65,7 +65,7 @@ class Game:
                 i = int((t + 9.1234 - 1) * FS)
                 self.fm[i:i + 40] += 0.4
             for j, c in enumerate((0x07, 0x20, 0x25, 0x18, 0x30, 0x0B)):
-                self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18)
+                self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18, soft=fault == "effect" and r == 4 and c == 0x25)
             if fault == "cut" and r == 4:
                 for j in range(12):
                     self.effect(t + 22.2 + 0.8 * j, 0x20)
@@ -94,7 +94,7 @@ class Game:
             self.log.append((t, "0 B0 2A"))
             t += 0.25
 
-    def effect(self, t, c, late=False):
+    def effect(self, t, c, late=False, soft=False):
         row = self.rom.row(c)
         vol = self.rom.up[row[5]]
         for d, s in ((-0.010, f"Q {c:02X} 1234 05"), (-0.002, f"q {c:02X}"), (-0.0019, f"T {c:02X} 0 00 0"), (-0.0018, f"V {c:02X} {row[5]} {vol}"), (0.0, f"Z {c:02X}")):
@@ -110,7 +110,7 @@ class Game:
         i0 = int((t - 1) * XS)
         k = (np.arange(int(len(q) * XS / E.FX_RATE)) * E.FX_RATE / XS).astype(int)
         self.x[i0:] = 0
-        self.x[i0:i0 + len(k)] = q[k][:len(self.x) - i0] / 32767 * 100
+        self.x[i0:i0 + len(k)] = q[k][:len(self.x) - i0] / 32767 * (50 if soft else 100)
         self.log.append((t + len(q) / E.FX_RATE, f"F {c:02X}"))
 
     def phrase(self, t, c, s, end):
@@ -142,7 +142,7 @@ class Ears(unittest.TestCase):
 
     def test_faults(self):
         for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused"),
-                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped")):
+                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer")):
             with self.subTest(fault):
                 bad, _ = self.hear(fault)
                 self.assertTrue(any(word in b for b in bad), f"{fault}: {bad}")

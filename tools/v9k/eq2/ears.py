@@ -99,7 +99,9 @@ class Run:
         key = stem + weight
         if key not in self._f:
             g = E.k_gain if weight == "K" else E.flat
-            if stem == "X":
+            if stem == "X" and self.x is None:      # (a record of tools/v9k/hs1/hsvol.tcl's: no wave of the effects)
+                self._f[key] = np.zeros(len(self.p("L", "flat")))
+            elif stem == "X":
                 self._f[key] = E.frames(self.x[:, 0], self.xs, g) * self.fxg ** 2
             else:
                 self._f[key] = E.frames(self.a[:, "LR".index(stem)], self.fs, g)
@@ -115,8 +117,9 @@ class Run:
         """the whole mix's frames, as openMSX adds the parts"""
         if "all" not in self._f:
             y = self.a[:, 0].astype(np.float32) / 32768 + self.a[:, 1].astype(np.float32) / 32768
-            i = np.minimum((np.arange(len(y)) / self.fs * self.xs).astype(np.int64), len(self.x) - 1)
-            y += self.x[i, 0].astype(np.float32) / 32768 * self.fxg
+            if self.x is not None:
+                i = np.minimum((np.arange(len(y)) / self.fs * self.xs).astype(np.int64), len(self.x) - 1)
+                y += self.x[i, 0].astype(np.float32) / 32768 * self.fxg
             self._f["all"] = E.frames(y, self.fs)
         return self._f["all"]
 
@@ -696,8 +699,10 @@ def sums(runs, block=1 << 20):
         for a in range(0, n, block):
             y = r.a[a:a + block].astype(np.float32) / 32768
             chip = y[:, 0] + y[:, 1]
-            i = ((a + np.arange(len(y))) / r.fs * r.xs).astype(np.int64)
-            z = chip + r.x[np.minimum(i, len(r.x) - 1), 0].astype(np.float32) / 32768 * r.fxg
+            z = chip
+            if r.x is not None:
+                i = ((a + np.arange(len(y))) / r.fs * r.xs).astype(np.int64)
+                z = chip + r.x[np.minimum(i, len(r.x) - 1), 0].astype(np.float32) / 32768 * r.fxg
             for k in range(0, len(y), 4410):
                 t = r.t0 + (a + k) / r.fs
                 o = tot[r.place(t)]
@@ -774,7 +779,9 @@ ARCADES = {0x02: 0x0F, 0x04: 0x0A, 0x50: 0x48, 0x51: 0x49}      # rows of the po
 
 
 def balance(runs, arc):
-    print("\nBALANCE. Each effect (its loudest 50 ms, K weighted) over the tune that plays under it, beside the arcade's own two: the difference (0: the arcade's balance)")
+    """({place: {command: (over its tune, the arcade's, how many)}}, {command: [(its loudest 50 ms in dB, place, run, time)]})"""
+    if arc:
+        print("\nBALANCE. Each effect (its loudest 50 ms, K weighted) over the tune that plays under it, beside the arcade's own two: the difference (0: the arcade's balance)")
     acc = defaultdict(lambda: defaultdict(list))
     lev = defaultdict(list)
     for r in runs:
@@ -788,8 +795,8 @@ def balance(runs, arc):
         for t, c, pl, n, stem in ev:
             now = next((x for x in tn if x[0] <= t < x[1] - 0.2), None)
             e = punch(r.cut(stem, t, t + max(n, 0.1)))
-            lev[c].append((e, pl))
-            if now is None:
+            lev[c].append((e, pl, r.name, t))
+            if now is None or not arc:
                 continue
             tl = loud(r.cut(m, now[0], now[1]))
             tc = int(TUNES[now[2]][1:], 16)
@@ -798,6 +805,8 @@ def balance(runs, arc):
                 a = punch(arc["fx"][ac]) - loud(arc["tune"][tc])
                 acc[pl][c].append((e - tl, a))
     out = {}
+    if not arc:
+        return out, lev
     for p in by_place(acc):
         l = acc[p]
         alls = [x - a for v in l.values() for x, a in v]
@@ -812,8 +821,8 @@ def sounds(lev, arc):
     """each effect and voice as loud in every round? And against the arcade's own of it, beside what round 1's sounds have"""
     print("\nSOUNDS. Each effect and voice (its loudest 50 ms, dB): in round 1 (or where it is met first), how much softer or louder in the other places; then over the arcade's own of it,\n"
           "against the median of round 1's sounds: under 0, softer than round 1's way")
-    med = {c: {p: float(np.median([e for e, q in l if q == p])) for p in {q for _, q in l}} for c, l in lev.items()}
-    over = {c: float(np.median([e for e, _ in l])) - punch(arc["fx"][ARCADES.get(c, c)]) for c, l in lev.items() if ARCADES.get(c, c) in arc["fx"]}
+    med = {c: {p: float(np.median([x[0] for x in l if x[1] == p])) for p in {x[1] for x in l}} for c, l in lev.items()}
+    over = {c: float(np.median([x[0] for x in l])) - punch(arc["fx"][ARCADES.get(c, c)]) for c, l in lev.items() if ARCADES.get(c, c) in arc["fx"]}
     for what, cs in (("effects", [c for c in med if not (0x3E <= c < 0x50 and c in over)]), ("voices", [c for c in med if 0x3E <= c < 0x50 and c in over])):
         one = [over[c] for c in cs if c in over and "round 1" in med[c]]
         base = float(np.median(one)) if one else 0.0
@@ -851,6 +860,8 @@ REST = {0xFE: 3.0, 0xFF: 5.0}                       # seconds without music insi
 WAY = {("the bonus", "round 4"): 28.0}              # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md G1)
 WAY_MOST, HELD = 11.0, 0.060                        # (HELD: seconds without a tick of the music)
 LOST = 2.0                                          # effects lost a minute, times round 1's
+WEAK = 3.0                                          # dB: an effect or a voice softer in a place than in the first one that has it (round 1)
+OWN = {"round 1": {0x33, 0x38, 0x3B}, "round 2": {0x35, 0x38, 0x3B}, "the bonus": {0x3A}, "round 4": {0x35, 0x38, 0x3B, 0x31}, "round 5": {0x33, 0x38, 0x3B}}
 
 
 def report(runs, arc, only=None):
@@ -883,7 +894,7 @@ def report(runs, arc, only=None):
         res["sum"] = sums(runs)
     if want("tails"):
         res["tails"] = tails(runs)
-    if want("balance") and arc:
+    if want("balance"):
         res["balance"] = balance(runs, arc)
     if want("mix"):
         res["mix"] = mix(runs)
@@ -894,6 +905,9 @@ def verdict(res):
     """what a player hears that round 1 has not"""
     bad = []
     for r, t, q, place, l, l1, d, ad in res.get("levels", []):
+        c = int(TUNES[q][1:], 16)
+        if place in OWN and c not in OWN[place] | {0x3C, 0x3D}:         # (GAME OVER and the name entry come in any)
+            bad.append(f"{r.name} {t:.1f} s, {place}: {TUNES[q]} plays, a tune that the arcade has not there")
         if ad - d > SOFT:
             bad.append(f"{r.name} {t:.1f} s, {place}: {TUNES[q]} is {ad - d:.1f} dB softer against round 1's $33 than the arcade has it")
     for r, a, b in res.get("silence", []):
@@ -923,6 +937,12 @@ def verdict(res):
     for nm, t, what, v in res.get("tails", []):
         pl = next(r.place(t) for r in res["runs"] if r.name == nm)
         bad.append(f"{nm} {t:.2f} s, {pl}: {what} at {v:.0f} dB")
+    for c, l in res.get("balance", (0, {}))[1].items():
+        first = by_place({x[1] for x in l})[0]
+        m = {p: float(np.median([x[0] for x in l if x[1] == p])) for p in {x[1] for x in l}}
+        for p in by_place(m):
+            if m[p] < m[first] - WEAK:
+                bad.append(f"{p}: the {'voice' if 0x3E <= c < 0x50 else 'effect'} ${c:02X} is {m[first] - m[p]:.1f} dB softer than in {first}")
     if "effects" in res:
         a = {}
         for p, l in res["effects"].items():
