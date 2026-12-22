@@ -59,6 +59,9 @@ INTRO = "Test ROM 61 (on the turbo R's screen: \"ROBOCOP V9K TEST61 OPL4 MONITOR
 # ---- what this ROM changes in the rest: (a piece of a paragraph as it stands, what it becomes; in the page alone)
 KNOWN = []
 PARTS = [("of a barrel, of a crate or of the police car beside POWER", "of a barrel, of a crate, of the sniper's rifle or of the police car beside POWER"),
+         ("(a second at most), and a falling slab or a bullet can lose a few lines behind the score.", "(a second at most; two if you stand still as the "
+          "round begins), and a falling slab or a bullet can lose a few lines behind the score. A rifleman's muzzle flash can lack a small piece for one "
+          "picture."),
          ("is a little more orange, and the dot of the bullets is a lighter red", "is a little more orange, the dot of the bullets is a lighter red, and the "
           "red shoes of the roof's hostage are brown"),
          ("share one channel, so one may cut another short, as in every round", "share one channel, so one may cut another short, as in every round, and the "
