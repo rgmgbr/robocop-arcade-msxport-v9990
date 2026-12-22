@@ -1,5 +1,5 @@
-"""tools/v9k/eq2/holds.py (eq2a, 2026-12-22): how long the interrupts that the effects' ring lives on have to wait, what runs meanwhile, and when a refill's bytes are written.
-    holds.py RUN... [-v]     RUN: a folder of tools/v9k/eq2/ears.tcl recorded with ::ea_hold 1 (ears.txt; the build's labels beside its ROM)
+"""tools/v9k/eq2/earholds.py (eq2a, 2026-12-22): how long the interrupts that the effects' ring lives on have to wait, what runs meanwhile, and when a refill's bytes are written.
+    earholds.py RUN... [-v]     RUN: a folder of tools/v9k/eq2/ears.tcl recorded with ::ea_hold 1 (ears.txt; the build's labels beside its ROM)
 Everything in lines of 63.7 microseconds, for the interrupts that came while an effect held the slot. The frames of 313 lines that the drift tool puts in, and the
 frame after each, are left out."""
 import bisect

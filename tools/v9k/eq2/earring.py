@@ -1,9 +1,9 @@
-"""tools/v9k/eq2/ring.py (eq2a, 2026-12-22): the effects' ring on the SCC's channel 2, many runs at a time, from the folders of tools/v9k/eq2/ears.tcl.
-    ring.py table RUN... [-v]          by place: the effects that began; whole; with a few old samples; standing still for a moment and going on late; rough
-    ring.py lead RUN... [-v]           for every run of old samples: how many samples the refill before it had left in the ring, and the gap to the next refill (test ROM 61's ring: 31)
-    ring.py race RUN...                (without an OPL4) effects whose channel the music's tick wrote anew after their start: silent to their end
-    ring.py align RUN AT               which of its samples the effect that began at AT s gave, by pieces of 48
-    ring.py around RUN AT SAMPLE [MS]  the log round a sample of the effect that began at AT s
+"""tools/v9k/eq2/earring.py (eq2a, 2026-12-22): the effects' ring on the SCC's channel 2, many runs at a time, from the folders of tools/v9k/eq2/ears.tcl.
+    earring.py table RUN... [-v]          by place: the effects that began; whole; with a few old samples; standing still for a moment and going on late; rough
+    earring.py lead RUN... [-v]           for every run of old samples: how many samples the refill before it had left in the ring, and the gap to the next refill (test ROM 61's ring: 31)
+    earring.py race RUN...                (without an OPL4) effects whose channel the music's tick wrote anew after their start: silent to their end
+    earring.py align RUN AT               which of its samples the effect that began at AT s gave, by pieces of 48
+    earring.py around RUN AT SAMPLE [MS]  the log round a sample of the effect that began at AT s
 The drift tool's own frames of 313 lines make an effect stumble twice: those effects are left out of the table."""
 import bisect
 import sys

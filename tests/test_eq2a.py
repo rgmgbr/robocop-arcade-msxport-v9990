@@ -16,8 +16,8 @@ try:
     import numpy as np
     import earlib as E
     import ears
-    import holds
-    import ring
+    import earholds as holds
+    import earring as ring
 except ImportError:
     np = None
 
@@ -190,7 +190,7 @@ class Ears(unittest.TestCase):
                 self.assertNotIn("go on whole", self.hear("ring", opl)[1])
 
     def test_ring(self):
-        """tools/v9k/eq2/ring.py: its table of the effects by what became of them, the effect that the music's tick silences, the drift tool's own long frame"""
+        """tools/v9k/eq2/earring.py: its table of the effects by what became of them, the effect that the music's tick silences, the drift tool's own long frame"""
         for fault, kind in ((None, None), ("stumble", "stood still"), ("rough", "rough"), ("silent", "rough")):
             with tempfile.TemporaryDirectory() as t, redirect_stdout(io.StringIO()) as out:
                 d = str(Game(build(), fault, 0).write(Path(t) / "g"))
@@ -211,7 +211,7 @@ class Ears(unittest.TestCase):
         self.assertTrue(R[6][0] < l[0][0] < R[7][0] and R[16][0] < l[0][1] < R[19][0], (l, R))
 
     def test_holds(self):
-        """tools/v9k/eq2/holds.py: a line interrupt that waits 12 lines for the V9990's bands and one that waits 4 for the sound's bank, named and measured; the power-on's and the long frame's left out"""
+        """tools/v9k/eq2/earholds.py: a line interrupt that waits 12 lines for the V9990's bands and one that waits 4 for the sound's bank, named and measured; the power-on's and the long frame's left out"""
         us = holds.LINE / 1e6
         log, t = [(0.2, "i v 246"), (0.9, "o v"), (0.9, "h v 700000 0700:3F:20"), (1.0, "s 1 1 0 0 0 0 0 3 1")], 2.0
         for n in range(12):
@@ -232,7 +232,7 @@ class Ears(unittest.TestCase):
                 (g / f"b{f}.labels").write_text(l)
             (g / "run").mkdir()
             (g / "run/ears.txt").write_text(f"0.00000 M machine opl 1 mix stems rom {g / 'b'}\n" + "".join(f"{x:.6f} {e}\n" for x, e in sorted(log, key=lambda y: y[0])))
-            sys.argv = ["holds.py", str(g / "run")]
+            sys.argv = ["earholds.py", str(g / "run")]
             try:
                 holds.main()
             finally:

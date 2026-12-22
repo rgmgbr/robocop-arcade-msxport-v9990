@@ -8,7 +8,7 @@
 #   ea_then SCRIPT           what follows when the courses are over (another ea_ call)
 # Before: ::ea_p, ::ea_f5, ::ea_inv, ::ea_c   the builds' prefixes: plain, CHEAT=1, CHEAT=1 INVULN=1 (D4), and the chain's (tools/v9k/m2t45/mkp45.sh's folder)
 # Options: ::ea_opl 1|0 (the MoonSound in every machine, or in none), ::ea_mix stems|whole, ::ea_max {course seconds ...} (a course cut short), ::ea_spoil
-#   {seconds script ...} (a fault put in on purpose, once a course), ::ea_hold 1 (how long the effects' interrupts wait, and what runs meanwhile: holds.py)
+#   {seconds script ...} (a fault put in on purpose, once a course), ::ea_hold 1 (how long the effects' interrupts wait, and what runs meanwhile: earholds.py)
 #
 # A script for msx_local_cmd's source, with the proof that a fault is heard (the FM's mix off for a second, 70 s into round 1):
 #   set ::ea_p W/p/game_v9k_test60_d4; set ::ea_c $::ea_p; set ::ea_f5 W/cf5/game_v9k_test60_d4_cheat; set ::ea_inv $::ea_f5
