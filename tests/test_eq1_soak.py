@@ -1,6 +1,7 @@
 """The player that never tires (eq1f): tools/v9k/eq1/soak.py passes a right run's logs and finds each kind of fault put into them; the seeds' plans and
 hands (tools/v9k/eq1/soak.tcl) are the same each time they are asked for."""
 import contextlib
+import importlib.util
 import io
 import json
 import re
@@ -108,6 +109,7 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(kinds, ["silent"])
         self.assertIn("after tune 11", faults[0][2])
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "no numpy (the shared venv's python has it)")
     def test_the_first_time_of_a_fault_is_told(self):
         out = self.dir / "out"
         for seed, k in ((1, {"rest": (40, 46)}), (2, {"rest": (50, 56)}), (3, {"rest": (40, 46), "rnd": ("2", "2")}), (4, {})):

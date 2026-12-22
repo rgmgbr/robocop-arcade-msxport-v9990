@@ -5,6 +5,7 @@
 - what is written into the picture shown while it is drawn is told with its lines and its writer, what is written in the blank is not;
 - the machine itself: a store into the cartridge's ROM is told, and noise in the memories does change the first frames (the power-on's own)."""
 import ctypes as C
+import importlib.util
 import shutil
 import sys
 import unittest
@@ -23,6 +24,8 @@ class Sim(unittest.TestCase):
             raise unittest.SkipTest("no build with its label files")
         if not (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")):
             raise unittest.SkipTest("no C compiler")
+        if not importlib.util.find_spec("numpy"):
+            raise unittest.SkipTest("no numpy (the shared venv's python has it)")
         import chance
         import machine
         import startany

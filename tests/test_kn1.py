@@ -3,6 +3,7 @@
 - the newest build, the front and every round played by chance for a minute: nothing that stands neither in proven.txt nor in proven.py's LISTED;
 - the check finds what it is for: a command of another kind, a mask open over both layers, a name read while the picture is drawn in a round... put into a running game from outside;
 - proven.txt holds only what test ROM 56 did in the rounds that a real machine ran, and never the open mask."""
+import importlib.util
 import shutil
 import sys
 import unittest
@@ -35,6 +36,8 @@ class Kinds(unittest.TestCase):
             raise unittest.SkipTest("no build with its label files")
         if not (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")):
             raise unittest.SkipTest("no C compiler")
+        if not importlib.util.find_spec("numpy"):
+            raise unittest.SkipTest("no numpy (the shared venv's python has it)")
         import kinds
         import machine
         cls.kinds, cls.machine = kinds, machine

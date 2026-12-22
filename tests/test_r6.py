@@ -6,6 +6,7 @@ On the newest build, in the small machine of tools/v9k/sim (tools/v9k/r6/r6sim.p
   earns it, else the front;
 - POWER's bar after two perfect ranges (a maximum of 80: ten cells, columns 13-22, as MAME shows it: tools/v9k/r6/max80.lua) and TIME, which stands on the same line here, never share a
   cell: TIME is a column to the right for the whole round when he brings 60, and where it always was otherwise."""
+import importlib.util
 import json
 import os
 import shutil
@@ -59,6 +60,8 @@ class Played(unittest.TestCase):
             raise unittest.SkipTest("no build with its label files")
         if not (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")):
             raise unittest.SkipTest("no C compiler")
+        if not importlib.util.find_spec("numpy"):
+            raise unittest.SkipTest("no numpy (the shared venv's python has it)")
         import machine
         import r6sim
         cls.sim, cls.b = r6sim, machine.Build(p)
