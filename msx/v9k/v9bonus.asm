@@ -604,8 +604,10 @@ b9i3:   in a,(VDP_CTRL)         ; S#0: acknowledges VBLANK
         inc (hl)                ; that the round goes on should a VI stop coming
         ld a,(hl)
         cp 3
-        call nc,b9_vi+B9D
-        call b9_gon+B9D
+        jr c,b9i5
+        dec (hl)                ; ((eq1b) at each V9958 frame from the third on till a VI comes, as msx/far15.asm: the count
+        call b9_vi+B9D          ; went back to 0 here, and the round went on at a third of its speed)
+b9i5:   call b9_gon+B9D
         call pcm_vbl_go
         call b9_gof+B9D
         ld hl,b9_busy           ; amid the blank's work: the music at its end
@@ -651,8 +653,9 @@ b9v1:   bit 0,b
         ret z
         ld a,1                  ; VI: the picture's end (the bottom border)
         out (V9B_INT),a
-b9_vi:  xor a
+        xor a
         ld (b9_nv),a
+b9_vi:  xor a                   ; (its work; from b9i3 too)
         ld (b9_hn),a
         ld hl,vbl_count
         inc (hl)
