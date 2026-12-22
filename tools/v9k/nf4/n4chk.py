@@ -82,6 +82,9 @@ class Check(j4chk.Check):
         far = Path(f"{rom}.far37.labels")
         self.rk = {k: int(v, 16) for k, v in re.findall(r"^(M5_RK|N3_RK_\w+):\s+equ\s+\$([0-9a-f]+)", far.read_text(), re.M)} if far.exists() else {}
         self.crate, self.rknames = {}, collections.Counter()
+        far = Path(f"{rom}.far41.labels")                       # (hw63) m5_ec's place and flight 3's column; None: a ROM before it
+        ec = {k: int(v, 16) for k, v in re.findall(r"^(m5_ec|M5_EC3):\s+equ\s+\$([0-9a-f]+)", far.read_text(), re.M)} if far.exists() else {}
+        self.ec = (ec["m5_ec"], ec["M5_EC3"]) if len(ec) == 2 else None
 
     def gate(self):
         """whether the run (run()) was played with the crowd's gate, in words: with it switched off (msx/ram.inc W5_OFF: the runs beside MAME) the
@@ -318,6 +321,13 @@ class Check(j4chk.Check):
             return out + [[o["N3_ROBO3"] + (li * 5 + ti - 1) * 2 + left, x, y, green]]
         return [[f"ROBO+{((li * 9 + ti) * 2 + fl) * 2 + left}", x, y, green]]
 
+    def gone(self, n, p):
+        """(hw63) Layer A's columns that are empty as yet: the edge of flight 3 or 5 until the arcade makes it (msx/v9k/v9r5.asm m5_edg)."""
+        if not self.ec:
+            return ()
+        c = (self.next.get(n) or p).b(self.ec[0]) + self.ec[1]
+        return (c,) if c < 192 else ()
+
     def solids(self, p):
         """Round 4's, and at their places in the list the bars and (nf7) the label of the weapon that lies in the open (becomes $FE)."""
         L, o = self.L, self.o
@@ -445,7 +455,7 @@ class Check(j4chk.Check):
             a, cnt = j4chk.fastp1.draw(fr["v0"], fr["segs"])
             b = a if fr["v1"] is fr["v0"] else j4chk.fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": self.text(p),
-                  "late": bool((self.next.get(n) or p).b(LATE)), "red": self.red(p), "crate": self.crate.get(n) and self.spoil != "crateline"}
+                  "late": bool((self.next.get(n) or p).b(LATE)), "gone": self.gone(n, p), "red": self.red(p), "crate": self.crate.get(n) and self.spoil != "crateline"}
             self.crate_names(fr, n, cam[0])
             hud = self.d.hud(st)
             self.nhudf += 1

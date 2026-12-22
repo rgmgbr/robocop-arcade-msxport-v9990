@@ -226,6 +226,7 @@ m4_cam: ld hl,(cam_x)
         ld h,a
         ld (M2_NYREG),hl
         ld (M2_NYREG+2),hl
+        call m5_edg             ; (hw63) the edges of flights 3 and 5
         if V5_FLATE             ; the flight that the arcade makes two floors up, once the window comes near: from now on its columns
         ld a,(m5_late)          ; have it (m4_col), and the ring takes them again
         or a
@@ -1412,6 +1413,79 @@ m4hq_x:
         endif
 m4hq_e:  org m4hq_o+(m4hq_e-m4hq_s)
 
+; --- 14. (hw63) the edges of flights 3 and 5. The arcade makes a flight when its trigger comes into the window (the spawner $27BC), 80
+; dots off its middle, and the box is 88 wide each way: flight 3 (x 272-447) comes with the camera at x 439 or less on the floor y 880,
+; flight 5 (x 784-959) with it at 535 or more, and until then the window shows nothing of the 8 dots that reach past the trigger. In
+; layer A they came in as the camera did, 3 to 4 ticks before. So the one column of names with those dots is empty until then, and in the
+; picture of that very tick the ring takes it again, whole. Both come once a round: no flight goes while a way leads back to it. What
+; the arcade shows there until then is the wall
+M5_EC3:    equ (440-256)/8         ; the columns, from layer A's first
+M5_EC5:    equ (784-256)/8
+M5_ECX:    equ 255-M5_EC3          ; (m5_ec + M5_EC3: no column)
+M5_ET3:    equ 42                  ; the map's tiles (tests/test_hw63d.py: against the arcade's twins of the hidden cells): y 736-751,
+M5_ET5:    equ 27+256*128          ;   y 592-607 and 608-623,
+M5_ET5C:   equ 6                   ;   y 624-639
+        dw M5_ED, m4u_e-m4u_s
+m4u_o:  org M5_ED
+m4u_s:
+m5_edg: ld a,(m5_ec)            ; (m4_cam: this picture's camera is known)
+        or a
+        ret m                   ; both are there
+        ld hl,(camxw)
+        jr nz,m5e1
+        ld a,(camyw+1)          ; (the street's camera goes to x 256 too, y 752)
+        cp 3
+        ret nc
+        ld de,-440
+        add hl,de
+        ret c
+        ld a,M5_EC5-M5_EC3
+        ld hl,RING_F+((V9_FC_C0+M5_EC3)&63)
+        jr m5e2
+m5e1:   ld de,-535
+        add hl,de
+        ret nc
+        ld a,M5_ECX
+        ld hl,RING_F+((V9_FC_C0+M5_EC5)&63)
+m5e2:   ld (m5_ec),a
+        ld (hl),0FFh            ; the ring takes the column again, with this picture (cols_queue looks though the camera's column
+        ld a,1                  ; may be the last picture's)
+        ld (X31_cq_more),a
+        ret
+m5_col: ld a,(cqf)              ; H4_COL: C = a column of layer A (cqf 0) or B (80h), CELLBUF its 32 tiles
+        or a
+        jr nz,m5c2
+        ld a,(m5_ec)
+        add a,M5_EC3
+        xor c
+        ret nz
+        ld hl,CELLBUF+592/16-32 ; the flight's rows, y 592-751 (flight 2, in flight 3's columns, has nothing up there)
+        ld b,160/16
+m5c1:   ld (hl),a
+        inc l
+        djnz m5c1
+        ret
+m5c2:   ld a,c                  ; layer B: the wall behind the two strips. The map has it empty (no camera of its maker saw past the
+        cp M5_EC3               ; flights): tiles that it has elsewhere with these very halves, the right one and the left ones
+        jr nz,m5c3
+        ld a,M5_ET3
+        ld (CELLBUF+736/16-32),a
+        ret
+m5c3:   cp M5_EC5
+        ret nz
+        ld hl,M5_ET5
+        ld (CELLBUF+592/16-32),hl
+        ld a,M5_ET5C
+        ld (CELLBUF+624/16-32),a
+        ret
+        if $ > M5_EDE
+        error "msx/v9k/v9r5.asm: piece 14 passes its room"
+        endif
+        if (M5_ECX < 128) | (M5_EC5-M5_EC3 > 127) | (M5_EC5 <= M5_EC3)
+        error "msx/v9k/v9r5.asm: m5_ec's three values"
+        endif
+m4u_e:  org m4u_o+(m4u_e-m4u_s)
+
 ; --- 13. the hooks' table
         dw H4_TAB, m4o_e-m4o_s
 m4o_o:  org H4_TAB
@@ -1419,7 +1493,9 @@ m4o_s:
         ret
         nop
         nop
-        ds 3*(H4_N-1), 0C9h
+        ds H4_COL-H4_TAB-3, 0C9h
+        jp m5_col               ; (hw63) H4_COL
+        ds 3*H4_N-(H4_COL-H4_TAB)-3, 0C9h
 m4o_e:  org m4o_o+(m4o_e-m4o_s)
 
 ; --- 13. the calls into them

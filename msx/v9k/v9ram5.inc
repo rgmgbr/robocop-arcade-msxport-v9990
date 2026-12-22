@@ -27,7 +27,9 @@ m5_qn:     equ m5_v4            ;   the copies' queue (msx/v9k/v9mach5.asm h5_cq
 m5_qh:     equ m5_v4+1          ;   its first one's and
 m5_qt:     equ m5_v4+2          ;   its next free place, from M5_T4
 M5_WPB:    equ m5_v4+3          ; (EQ1) 3 bytes: the top band's pen 8 for the blank's runs, ready in RAM (msx/v9k/v9hud4.asm r4_wpv)
-m5_v6:     equ M4_VAR+38        ; 5 for the crane's (step nf6)
+m5_ec:     equ M4_VAR+38        ; (hw63) which edge of layer A's flights is not there yet: 0 flight 3's (flight 5's comes after it),
+                                ;   M5_EC5-M5_EC3 flight 5's, M5_ECX none (msx/v9k/v9r5.asm m5_edg)
+m5_v6:     equ M4_VAR+39        ; 4 of the crane's (step nf6), which took none
 ; --- map 3's rooms in page 0 for the code and the bytes of the steps that draw (build/archive/nf2/iface.md 3)
 M5_R4:     equ M4_R6            ; 192Ah-1AE6h (445 B): the floors' objects (nf4; a list laid by msx/v9k/v9mach5.asm m5_set),
 M5_R4E:    equ M4_R6E
@@ -40,8 +42,10 @@ M5_CQ:     equ M5_R4+57         ; (nf4) a new cell's copy, in CMDB (msx/v9k/v9r5
 M5_QW:     equ M5_R4+144        ;   all that wait copied, the V9990 idle (the picture's end)
 M5_CUT:    equ 1203h            ; m4_cut, msx/v9k/v9r5.asm's own (checked there): CMDB's command to the V9990
 M5_SO:     equ M5_R4B           ; the walk over the solids near the window (A of them, HL = the routine for each)
-M5_R6:     equ M4_R7            ; 1400h-15AFh (432 B): the crane's (nf6; msx/v9k/v9boss5r.asm c5_set)
-M5_R6E:    equ M4_R7E
+M5_R6:     equ M4_R7            ; 1400h-153Fh (320 B): the crane's (nf6; msx/v9k/v9boss5r.asm c5_set)
+M5_R6E:    equ 1540h
+M5_ED:     equ M5_R6E           ; (hw63) 1540h-15AFh (112 B): the edges of flights 3 and 5 (msx/v9k/v9r5.asm's piece 14)
+M5_EDE:    equ M4_R7E
 M5_R6B:    equ 2AC0h            ; 2AC0h-2B6Ch (173 B): nf6's too, past this map's last key (round 4 has 256 keys more)
 M5_R6BE:   equ M4_HR
 M5_RK:     equ M5_R6B           ; (nf9 took it) the roof's crate in layer A (msx/v9k/v9crate5.asm rk_cam): a picture's start, then H4_CAM

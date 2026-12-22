@@ -110,7 +110,7 @@ class Check(n4chk.Check):
             a, cnt = j4chk.fastp1.draw(fr["v0"], fr["segs"])
             b = a if fr["v1"] is fr["v0"] else j4chk.fastp1.draw(fr["v1"], fr["segs"])[0]
             st = {"cam": list(cam), "objs": objs, "behind": [bool(q[3] & 2) for q in objs], "blink": blink, "text": self.text(p),
-                  "late": bool((self.next.get(n) or p).b(n4chk.LATE)), "cab": self.cab(p) if roof else None, "crate": self.crate.get(n)}
+                  "late": bool((self.next.get(n) or p).b(n4chk.LATE)), "gone": self.gone(n, p), "cab": self.cab(p) if roof else None, "crate": self.crate.get(n)}
             self.crate_names(fr, n, cam[0])
             hud = self.d.hud(st)
             self.nhudf += 1
