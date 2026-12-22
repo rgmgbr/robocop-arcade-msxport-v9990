@@ -125,6 +125,15 @@ class Eyes(unittest.TestCase):
             kinds, _ = self.make(fault)
             self.assertIn(kind, kinds, fault)
 
+    def test_a_film_that_is_not_whole_is_told(self):
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.make()
+            self.assertEqual(self.film.main(["--trust", str(self.dir)]), 0)
+            self.make("palette")                    # (colours that nobody wrote)
+            self.assertEqual(self.film.main(["--trust", str(self.dir)]), 1)
+
     def test_the_drawing_is_v9990screens(self):
         import v9990screen as V
         self.make()

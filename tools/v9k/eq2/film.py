@@ -10,6 +10,8 @@ As a program:
     film.py --every RUN OUT T0 T1 STEP [COLS ROWS [SCALE]]     a picture every STEP seconds on sheets OUT_00.png, OUT_01.png ... (8 x 6, scale 1), its time and its
                                        game's place (round, camera, his state) under it
     film.py --info RUN                 frames, seconds, what the file holds
+    film.py --trust RUN                is the film whole: no frame left out or doubled, the palette and the registers rebuilt from the writes equal to the next sample's, at which
+                                       of a line's clocks the palette's bytes come
 
 The drawing is tools/v9990screen.py's P1 (openMSX 22's own code, transcribed) on whole arrays: both layers with their scroll, the priority region, the
 palette banks (R#13), the sprites with the 16-a-line rule, the backdrop. Registers and palette by lines: a write before a line's
@@ -415,6 +417,35 @@ def main(argv):
             k += 1
         print(f"{k} sheets")
         return 0
+    if len(argv) == 2 and argv[0] == "--trust":
+        last = a = None
+        gaps = far = palw = regw = 0
+        clocks = np.zeros(1368 // 57, int)
+        amid = 0
+        for r in records(Path(argv[1]) / "ey.bin"):
+            if r.kind != "A":
+                continue
+            if last is not None:
+                gaps += r.n != last.n + 1
+                far += abs(r.t - last.t - (r.n - last.n) * FRAME) > LINE
+                pal, regs = last.pal.copy(), last.regs.copy()
+                for t, k, x, y in r.ev:
+                    if k == 1:
+                        pal[(x - (2 if x & 3 == 0 else 1)) & 255] = y
+                        ln = (t - last.t) / LINE
+                        clocks[int(ln % 1 * 1368) // 57] += 1
+                        amid += 0 <= ln < 212 and 252 <= ln % 1 * 1368 < 1276
+                    else:
+                        regs[x] = y
+                k = np.arange(256) & 3 != 3
+                palw += not np.array_equal(pal[k] & 31, r.pal[k] & 31)
+                regw += not np.array_equal(regs[15:29], r.regs[15:29])
+            else:
+                first = r
+            last = r
+        print(f"{last.n - first.n + 1} frames from {first.t:.3f} s to {last.t:.3f} s: {gaps} out of row, {far} off their time by a line or more; palette not as written {palw}, "
+              f"registers 15-28 not as written {regw}; palette bytes by the line's clock (57 a step): {clocks.tolist()}, amid a picture's dots {amid}")
+        return 1 if gaps or far or palw or regw else 0
     if len(argv) == 2 and argv[0] == "--info":
         n = b = 0
         kinds = {}
