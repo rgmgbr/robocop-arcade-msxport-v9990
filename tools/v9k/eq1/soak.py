@@ -6,7 +6,7 @@
                                        test ROM, each with its labels: plain/, cf5/ (CHEAT=1), cinv/ (CHEAT=1 INVULN=1)
     soak.py --watch OUT [--quiet S] [--until HH:MM] [--beat WHO LANE]
                                        judges every run of OUT as it ends, a line each on the screen and in OUT/soak.log, until the list is over (OUT/ALL)
-                                       or nothing has ended for S seconds (default 1200: exit 4, the openMSX has stopped). A clean run keeps its soak.txt
+                                       or nothing has ended for S seconds (default 900: exit 4, the openMSX has stopped). A clean run keeps its soak.txt
                                        alone; one with a fault keeps its logs and a picture (fault_*.png), and OUT/faults.txt says how to play it again.
                                        --until ends the list after the run that goes at that time (OUT/STOP), as a disk with under 10 GB free does;
                                        --beat keeps the emulators' lock (tools/emulock.py) for its holder
@@ -20,7 +20,7 @@ A night on one lane (WHO holds it; the soak, the maps' data in build/v9k and the
     msx_local_boot (config_mode overlay, no window), then msx_local_cmd "source W/night60/list.tcl", of that lane's server
     soak.py --watch W/night60 --until 06:30 --beat WHO b        (in the background; W/night60/soak.log, faults.txt)
     msx_local_shutdown; tools/emulock.py release WHO --lane b
-After a stall (exit 4) or for more: a new list from the next seed on. Five to six seconds of the game's time a second, some 25 runs an hour and a lane.
+After a stall (exit 4) or for more: a new list from the next seed on. Some five seconds of the game's time a second: 40 runs an hour and a lane.
 
 What a run is held against (a fault's word stands first):
   still    the V9990 without a frame for 3 s (5 while a round is loaded), or the play without a tick for 12 s (soak.tcl's own watch); nothing at all done for
@@ -126,7 +126,7 @@ class Run:
         return self._fm
 
     def silences(self):
-        """[(from, to)] over a second with no note of the music on: the FM's keys (an OPL4), or every channel's volume (without one)"""
+        """[(from, to)] over a second with no note of the music on: the FM's keys (an OPL4), or every voice's volume (without one)"""
         out = []
         if self.opl:
             on, last = set(), 0.0
@@ -305,6 +305,31 @@ def life(r, faults, fig):
 _names = {}
 
 
+def first_times(d, names):
+    """{rule: the second at which its first place was met}: every place of the tables judged by itself, with its time from chip.first"""
+    p, out, real = d / "chip.first", {}, chip.sites
+    if not p.exists():
+        return out
+    first = {}
+    for ln in p.read_text().splitlines():
+        t, a, k = ln.split(" ", 2)
+        first[a.upper(), tuple(k.split())] = float(t)
+    head, tables = real(d)
+    try:
+        for kind in "CGP":
+            for k, v in tables.get(kind, ()):
+                t = float(v.split("{")[0].split()[1]) if kind == "C" else first.get((kind, tuple(k)))
+                if t is None:
+                    continue
+                one = collections.defaultdict(list, {kind: [(k, v)]})
+                chip.sites = lambda f, one=one: (head, one)
+                for n in chip.judge(d, names)[2]:
+                    out[n] = min(t, out.get(n, 1e9))
+    finally:
+        chip.sites = real
+    return out
+
+
 def rules(r, faults, fig):
     if not (r.d / "chip.sites").exists():
         return
@@ -313,11 +338,12 @@ def rules(r, faults, fig):
         _names[pre] = chip.Names(pre)
     head, ncmd, bad = chip.judge(r.d, [(pre, _names[pre])])[:3]
     fig["commands"] = ncmd
+    when = first_times(r.d, [(pre, _names[pre])]) if any(bad.values()) else {}
     for n in sorted(bad, key=str):
         if n == 0 or not bad[n]:
             continue
         w = sorted(bad[n], reverse=True)
-        faults.append((f"rule {n}", None, f"{sum(x for x, _ in w)} times: " + "; ".join(t for _, t in w[:3])))
+        faults.append((f"rule {n}", when.get(n), f"{sum(x for x, _ in w)} times: " + "; ".join(t for _, t in w[:3])))
 
 
 # --- the pictures: the two layers' names against the maps, by the frame's own scroll registers
@@ -568,7 +594,7 @@ def tidy(r, faults, keep=()):
         stem = f.name.split(".v9")[0]
         if f.suffix in (".v9vram", ".v9", ".v9regs", ".v9pal", ".v9bands", ".v9r13", ".v9state") and stem not in keep:
             f.unlink()
-        elif not faults and f.name in ("chip.frames", "chip.crc", "chip.sites", "fm.txt", "bn_log.txt"):
+        elif not faults and f.name in ("chip.frames", "chip.crc", "chip.sites", "chip.first", "fm.txt", "bn_log.txt"):
             f.unlink()
 
 
@@ -687,7 +713,7 @@ def main(a):
     if len(a) > 2 and a[1] == "--watch":
         def opt(k, n=1):
             return a[a.index(k) + 1:a.index(k) + 1 + n] if k in a else None
-        return watch(a[2], float((opt("--quiet") or [1200])[0]), (opt("--until") or [None])[0], opt("--beat", 2))
+        return watch(a[2], float((opt("--quiet") or [900])[0]), (opt("--until") or [None])[0], opt("--beat", 2))
     if len(a) > 2 and a[1] == "--sum":
         return total(a[2])
     if len(a) > 2 and a[1] == "--learn":

@@ -25,11 +25,12 @@
 #   P key value ...   the plan;   J m   a passage, by where it goes (front_mode);   R map round n   a round's first tick;   L flow v   its end asked;   G n   a new game's START
 #   s map round flow hold ticks vi vbl life energy lives weapon x y state camx camy  sp  miss ovf  on tune fade lvl  bank8 banka pc    each second
 #   A 0|1             the play stops or goes (a window, a death, the round's end)
-#   C v               a request to the music (msx/ram.inc mus_q);   N 0|1   (no OPL4) every channel of the PSG and the SCC silent, or not
+#   C v               a request to the music (msx/ram.inc mus_q);   N 0|1   (no OPL4) every voice of the music silent, or not
 #   K a d map round   the stack's deepest byte in a passage, that ended now: the address, the bytes left over what lies under the stack
 #   W w a             a weapon put into his hands;   5   F5;   Z on s|off   the PAUSE key;   Y kind   a fault put in;   D n   the V9958's frames of 313 lines so far
 #   Q ...             the pilots' phases;   X what ...   a fault seen while it ran (a picture xNNN.N is kept)
 # OUT/sNNNNN/fm.txt (an OPL4): "T 0 RR VV", "T 1 RR VV" the FM's key, level and rhythm registers, "T w RR VV" the wave part's mix, levels and keys.
+# OUT/sNNNNN/chip.*: tools/v9k/hv1/chip.tcl's, and chip.first, the second of each place's first time.
 # OUT/sNNNNN/pNNN.N.*: a picture about every 20 seconds (tools/v9k/bn2/bnshot.tcl), with .v9state: sk_shown's line and the renderer's RAM.
 foreach {n v} {sk_from 1 sk_to 99999 sk_seeds {} sk_force {} sk_shots {} sk_spoil {} sk_then {} sk_chip 1 sk_every 20.0} { if {![info exists ::$n]} { set ::$n $v } }
 set ::SK_DIR [file dirname [file normalize [info script]]]
@@ -348,9 +349,9 @@ proc sk_alive {} {                              ;# the play goes or stands (twen
     set a [sk_live]
     if {$a != $::sk_live} { set ::sk_live $a; sk_put "A $a" }
     if {!$::sk_opl} {
-        set v 0
+        set v 0                                 ;# (the music's voices: the PSG's three, the SCC's but its channel 2, the effects' own: msx/sound.asm)
         foreach r {8 9 10} { set v [expr {$v | ([debug read {PSG regs} $r] & 31)}] }
-        foreach r {10 11 12 13 14} { set v [expr {$v | ([debug read $::sk_scc [expr {$::SK_SCCV + $r - 10}]] & 15)}] }
+        foreach r {10 12 13 14} { set v [expr {$v | ([debug read $::sk_scc [expr {$::SK_SCCV + $r - 10}]] & 15)}] }
         set v [expr {$v != 0}]
         if {$v != $::sk_nv} { set ::sk_nv $v; sk_put "N $v" }
     }
@@ -429,6 +430,14 @@ proc sk_fm {} {
         127 { if {$::sk_fw >= 0xF8 || $::sk_fw >= 0x50 && $::sk_fw < 0x80} { puts $::sk_ff [format "%.4f w %02X %02X" [machine_info time] $::sk_fw $v] } }
     }
 }
+# chip.first: "T table key", the second at which chip.tcl met each place of its tables first (its own tables have the counts)
+proc sk_places {} {
+    set ::sk_fk [open [file join $::bn_o chip.first] w]
+    set b [info body ch_n]
+    if {[string first sk_fk $b] < 0} {
+        proc ch_n {a k {n 1}} [string map {{else { set ::ch_${a}($k) $n }} {else { set ::ch_${a}($k) $n; catch { puts $::sk_fk "[format %.3f [machine_info time]] $a $k" } }}} $b]
+    }
+}
 proc sk_pic {} {
     after time [expr {$::sk_every * [sk_f pics 0.5 1.5]}] sk_pic
     if {[machine_info time] > 12} { bn_shot [file join $::bn_o [format p%05.1f [machine_info time]]] sk_shown }
@@ -442,6 +451,7 @@ proc sk_off {} {
     close $::sk_fl
     unset ::sk_fl
     close $::sk_ff
+    catch { close $::sk_fk }
     if {[file exists [file join $::sk_o STOP]]} { set ::bn_queue {} }
     if {![llength $::bn_queue]} {
         set f [open [file join $::sk_o ALL] w]
@@ -470,7 +480,7 @@ proc sk_hook {} {
     foreach d [debug list] { if {[string match "*SCC*" $d]} { set ::sk_scc $d } }
     set ::SK_SCCV [expr {[string match "*SCC*" $::sk_scc] ? 0xAA : 0}]
     sk_put "I debuggables [llength [debug list]] scc {$::sk_scc} [expr {$::sk_scc ne {} ? [debug size $::sk_scc] : 0}]"
-    if {$::sk_chip} { source [file join $::SK_T hv1 chip.tcl]; set ::ch_rule 1; set ::ch_v 0x30; set ::ch_crc 0; ch_on $::bn_o $::bn_end }
+    if {$::sk_chip} { source [file join $::SK_T hv1 chip.tcl]; set ::ch_rule 1; set ::ch_v 0x30; set ::ch_crc 0; ch_on $::bn_o $::bn_end; sk_places }
     if {[string first sk_off [info body ::bn_done]] < 0} { proc ::bn_done {} "sk_off\n[info body ::bn_done]" }
     debug set_bp $::rg_label(tk_go) {} sk_tick
     bn_bp 9 bn_step {incr ::sk_nb}
