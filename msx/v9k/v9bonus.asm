@@ -711,15 +711,17 @@ b9v2:   add a,a
         otir
 b9v3:   ld hl,B9_RL
         call b9_rwr+B9D         ; the names' rows
-b9v5:   ld bc,0800h             ; line 227's interrupt waited for (its palette goes with this picture), while the frame's
-b9p1:   ei                      ; blank lasts (VR 1; 2,048 turns at most). (EI in each turn: b9_gt leaves the interrupts off
+b9v5:   ld bc,0840h             ; line 227's interrupt waited for (its palette goes with this picture), while the frame's
+b9p1:   ei                      ; blank lasts (VR 1; 2,112 turns at most). (EI in each turn: b9_gt leaves the interrupts off
         ld a,(b9_hn)            ; when a V9958 interrupt comes amid a refill)
         or a
         jr nz,b9p3
-        in a,(V9B_STAT)
+        bit 3,b                 ; (VR asked only after the first 64 turns, some 3 lines: whether the chip raises it with the
+        jr nz,b9p5              ; VI's flag or later in the line is not known, round 1 asks it at line 227 alone, and a 0 read
+        in a,(V9B_STAT)         ; there sent a frame without a new picture its palette at once, in the bottom border)
         and 40h
         jr z,b9p4
-        dec bc
+b9p5:   dec bc
         ld a,b
         or c
         jr nz,b9p1
