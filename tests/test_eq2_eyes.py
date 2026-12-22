@@ -1,0 +1,137 @@
+"""The eyes (eq2v): tools/v9k/eq2/film.py draws a film as tools/v9990screen.py does, and tools/v9k/eq2/look.py finds each kind of fault put into a made-up game
+of forty pictures (two layers that scroll, a figure of six cells that walks), once each, and nothing in the same game without them."""
+import struct
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/v9k/eq2")]
+
+
+@unittest.skipIf(np is None, "numpy is not here")
+class Eyes(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import film
+        import look
+        cls.film, cls.look = film, look
+        look.Eye.store = set()                  # (no built data: every cell counts as made)
+
+        class NoMaps:
+            def wrong(self, fr, ch):
+                return None
+        look.Eye.maps = NoMaps()
+        g = np.random.default_rng(3)
+        v = np.zeros((4096, 128), np.uint8)
+        v[0:512] = g.integers(0, 256, (512, 128)) & np.where(g.random((512, 128)) < 0.5, 0, 255)      # layer A's cells, half of them holes
+        v[2048:2560] = g.integers(1, 16, (512, 128)) * 17
+        v[1536:1552] = 0x55
+        for base in (3968, 4032):
+            n = g.integers(0, 2048, (64, 64)).astype("<u2")
+            v[base:base + 64] = n.view(np.uint8).reshape(64, 128)
+        cls.first = v
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.dir = Path(t.name)
+
+    def make(self, fault=None, at=19):
+        """forty pictures of two frames each; the fault in picture AT"""
+        F = self.film
+        v = self.first.copy()
+        pal = np.zeros(256, np.uint8)
+        for i in range(64):
+            pal[4 * i:4 * i + 3] = (i % 32, (i * 5) % 32, (i * 11) % 32)
+        with open(self.dir / "ey.bin", "wb") as f:
+            old, n, shown = None, 600, 0
+            for k in range(40):
+                w = v.copy()
+                regs = np.zeros(64, np.uint8)
+                x = 2 * k
+                if fault == "scroll" and k == at:
+                    x -= 6
+                regs[[6, 8, 13, 15, 25]] = 5, 0x82, 4, 0, 12
+                regs[19], regs[20], regs[23], regs[24] = x & 7, x >> 3, x & 7, x >> 3
+                p = pal.copy()
+                fx = 100 + k - (8 if fault == "figure" and k == at else 0)
+                w[2044:2048] = 0
+                w[2044:2048].reshape(128, 4)[:, 3] = 0x10
+                if not (fault == "gone" and k == at):
+                    for i in range(6):
+                        w[2044 + i // 32].reshape(32, 4)[i % 32] = (90 + 16 * (i // 2), i, fx + 16 * (i % 2), 0x40)
+                    if fault == "crowd" and k == at:
+                        for i in range(6, 30):
+                            w[2044 + i // 32].reshape(32, 4)[i % 32] = (90, i % 6, 8 * i % 240, 0x40)
+                # (each cell of the figure has its own dots; the pose changes every third picture)
+                for i in range(6):
+                    w[1536:1552, 8 * i:8 * i + 8] = 0x11 * (1 + 2 * i + k // 3 % 2)
+                if fault == "patch" and k == at:
+                    w[1536:1552, 0:16] = 0xEE
+                if fault == "tile" and k == at:
+                    y, c = 10, (x >> 3) + 12
+                    w[4032 + y, 2 * c:2 * c + 4] = self.first[4032 + 40, :4]
+                    w[3968 + y, 2 * c:2 * c + 4] = self.first[3968 + 40, :4]
+                stands = 6 if fault == "held" and k == at else 2
+                if fault == "palette" and k == at:
+                    p[4:12] = 31
+                shown += 1
+                for rep in range(stands):
+                    t = n * F.FRAME
+                    st = F.STATE.pack(1, 1, 0, 0, n // 2, x, 50, 200, 100, 0, 9, 3, 1, 0, 0, 0, 0)
+                    r = bytearray(516)
+                    r[6] = shown
+                    if fault == "miss" and k >= at:
+                        r[11] = 3
+                    ev = b""
+                    for kind, line in (("A", 0), ("B", 212)):
+                        d = np.nonzero((w != old).any(1))[0] if old is not None else np.arange(4096)
+                        d = b"".join(struct.pack("<h", int(i)) + w[i].tobytes() for i in d)
+                        old = w.copy()
+                        if fault == "late" and k == at and rep == 0 and kind == "A":
+                            w[4032 + 4:4032 + 20] ^= 3                  # (the names of layer B under the beam)
+                        if kind == "A":
+                            if fault == "tear" and k == at + 0 and rep == 1:
+                                ev = struct.pack("<d3B", t - F.FRAME + 100 * F.LINE, 2, 19, (x + 3) & 7)
+                        head = st + bytes(r) + struct.pack("<i", len(ev)) + ev if kind == "A" else b""
+                        c = zlib.compressobj(1, zlib.DEFLATED, -15)
+                        z = c.compress(head + regs.tobytes() + p.tobytes() + d) + c.flush()
+                        f.write(struct.pack("<cidii", kind.encode(), n, t + line * F.LINE, line, len(z)) + z)
+                    n += 1
+        e = self.look.Eye(self.dir).go()
+        return {(q["kind"]) for q in e.ev if q["kind"] not in ("change", "cell")}, e
+
+    def test_a_right_game_is_quiet(self):
+        kinds, e = self.make()
+        self.assertEqual(kinds, set(), [q for q in e.ev if q["kind"] in kinds][:3])
+        self.assertEqual(dict(e.hist["1"]), {2: 39})
+
+    def test_each_fault_is_found(self):
+        for fault, kind in (("patch", "flash"), ("gone", "hole"), ("scroll", "back"), ("figure", "back"), ("tile", "tile"), ("held", "held"), ("miss", "miss"), ("tear", "slip"),
+                            ("late", "slip"), ("palette", "repaint"), ("palette", "band"), ("crowd", "cut")):
+            kinds, _ = self.make(fault)
+            self.assertIn(kind, kinds, fault)
+
+    def test_the_drawing_is_v9990screens(self):
+        import v9990screen as V
+        self.make()
+        fr = list(self.film.Film(self.dir / "ey.bin").frames())[-1]
+        c = self.film.Chip()
+        for r in self.film.records(self.dir / "ey.bin"):
+            c.put(r.lines, r.data)
+        d = V.Dump(c.vram.tobytes(), [int(v) for v in fr.regs], [int(v) for v in fr.pal])
+        want = np.array(V.render(d)[0], np.int64)
+        got = np.stack([fr.rgb >> 10, fr.rgb >> 5 & 31, fr.rgb & 31], -1).astype(np.int64)
+        self.assertTrue(np.array_equal(want, got))
+
+
+if __name__ == "__main__":
+    unittest.main()
