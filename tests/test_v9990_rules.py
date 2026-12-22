@@ -114,6 +114,20 @@ class Sources(unittest.TestCase):
         self.assertEqual([b for b in v9rules.src(texts=[(k, t.replace("vqt2:   call cols_write\n", "vqt2:   call cols_write\n        call nz,snd_isr\n")) for k, t in self.t.items()])
                           if "maps a bank" in b and "snd_isr" in b], [], "the deferred music is right as it is (MAY_MAP)")
 
+    def test_no_way_of_the_interrupt_is_passed_over(self):
+        """rule 17: what the walk's first form passed over in silence: a hook laid at a routine that v9_irq calls (it knew those at v9_irq's own labels alone, and
+        an operand's two bytes alone), a bank register by its number or in a pair, a jump through a register, what stands behind another build's ret"""
+        v, k = "vqt2:   call cols_write\n", "        dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)\n"
+        maps, blind = "maps a bank of the cartridge", "cannot follow"
+        for name, at, more, what in (("v9r4.asm", k, "        dw X31_cols_write+1, 2, fx_far\n", maps), ("v9r4.asm", k, "        dw X31_wadr_x+3+1, 2, fx_far\n", maps),
+                                     ("v9r4.asm", k, "        dw X31_bandw, 3\n        jp fx_far\n", maps), ("v9r4.asm", k, "        dw X31_vq_s, 3\n        db 0CDh\n        dw fx_far\n", maps),
+                                     ("v9r4.asm", k, "        dw X31_bandw, zz_e-zz_s\n", blind), ("v9r4.asm", k, "        dw X31_vq_s, 6\n        db 1,2,3,4,5,6\n", blind),
+                                     ("v9r.asm", v, "        ld (0B000h),a\n", maps), ("v9r.asm", v, "        ld hl,BANK_8000\n        ld (hl),a\n", maps),
+                                     ("v9r.asm", v, "        ld hl,h6_vbl\n        call jp_hl\n", blind), ("v9r.asm", v, "        rst 30h\n", blind),
+                                     ("v9r.asm", v, "        push hl\n        ret\n", blind), ("v9r.asm", v, "        if LAB == 99\n        ret\n        endif\n        call mapa\n", maps)):
+            with self.subTest(more):
+                self.found(name, at, at + more, what)
+
     def test_the_timer_read_without_its_guard_is_found(self):
         """rule 19 (EQ1): the shooting range timed its palette by E6h and E7h read once each: one frame in ten wrote it 16 lines early, in the drawn border"""
         k = "vs1r:                           ; A:DE"
