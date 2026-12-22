@@ -120,10 +120,13 @@ b9_go:                          ; (msx/game.asm's restart, the front's mode 3: i
         ld (st_map),a
         call b9_don
 b9_tw:  call rt_vbl             ; the text's first character B9_BLK frames after the black's first: rt_type's first VBL
-        in a,(0E6h)             ; is the next
+b9tw1:  in a,(0E7h)             ; is the next. (eq1b) The timer's high byte read again until it holds, as msx/v9k/v9boot.asm
+        ld h,a                  ; vb_tmr: the count moves between the reads
+        in a,(0E6h)
         ld l,a
         in a,(0E7h)
-        ld h,a
+        cp h
+        jr nz,b9tw1
         ld de,(b9_t0)
         or a
         sbc hl,de
