@@ -569,9 +569,9 @@ b9i0:   push bc
         ei
         reti
 b9_gt:                          ; ISR_RAM's routine while a V9958 refill runs with the interrupts on (msx/v9k/v9boot.asm
-        push af                 ; v9_gate's way): the V9990's interrupt served, so the colours by lines keep their lines;
-        in a,(V9B_INT)          ; any other back with the interrupts off, still pending: it comes again after the refill
-        and 3
+        push af                 ; v9_gate's way): the V9990's line interrupt served, so the colours by lines keep their lines;
+        in a,(V9B_INT)          ; any other back with the interrupts off, still pending: it comes again after the refill ((HW61)
+        and 2                   ; its frame's too: the whole blank's work ran inside the refill)
         jr nz,b9i0
         pop af
         reti

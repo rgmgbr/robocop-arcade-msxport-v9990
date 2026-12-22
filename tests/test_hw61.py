@@ -5,7 +5,9 @@
 - the bottom HUD group on the roof of round 5 (n3low.inc's stretch R): no entry of a palette bank changes its colour while somebody or something above it still
   shows that entry. The sprites' banks against the last lines measured in the arcade's walks (nf3_hud.py ROOF_LAST), the scenery's bank 0 against the whole
   picture under every place of the camera; ROOF_LAST itself against nothing here (its walks are MAME's). The engine is told which stretch has a second bank.
-- the palette writes of the windows of rounds 2, 4 and 5 hold no interrupt off for more than two lines."""
+- the palette writes of the windows of rounds 2, 4 and 5 hold no interrupt off for more than two lines;
+- the effects' ring (msx/sound.asm) is whole under every phase of the two video chips, which drift against each other on a real machine: the bank's own code in
+  a small Z80 with a clock (tools/v9k/hw61/ring.py), the V9990's interrupts holding the V9958's off for as long as the longest band of colours."""
 import json
 import os
 import re
@@ -14,7 +16,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/nf0")]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/nf0"), str(ROOT / "tools/v9k/hw61")]
+import ring  # noqa: E402
 import z80mini  # noqa: E402
 from test_eq1w import Built, labels, newest  # noqa: E402
 
@@ -154,6 +157,100 @@ class Line(Built):
                     c.r["A"], c.r["B"] = 20, 48
                     c.call(self.far[bank]["v9_pald"])
                     self.assertEqual((chip.log, chip.pal, c.iff), ([(14, 20)], [0] * 48, iff))
+
+
+class Ring(unittest.TestCase):
+    """the effects' samples as the SCC plays them, against the ROM's"""
+    @classmethod
+    def setUpClass(cls):
+        p = newest()
+        if not p or "PCM_NEV:" not in Path(p + ".labels").read_text():
+            raise unittest.SkipTest("no build with its label files and this step's code")
+        cls.p, cls.b = p, ring.Build(p)
+
+    def phases(self, **k):
+        """{phase: wrong samples} of an effect's first frames"""
+        k = {"frames": 7, **k}
+        got = {}
+        for ph in range(0, ring.FRAME, k.pop("step", 6)):
+            h = ring.play(self.b, phase=ph, **k)
+            self.assertGreater(h.heard, 0.6 * (k["frames"] - 1) * 131)
+            if h.bad:
+                got[ph] = len(h.bad)
+        return got
+
+    def test_whole_at_every_phase(self):
+        self.assertEqual(self.phases(), {})
+        self.assertEqual(self.phases(cmd=0x30, tick=40, step=9), {})        # (the shutter; the music longer)
+
+    def test_no_band_and_no_music(self):
+        self.assertEqual(self.phases(bands=(), tick=1, step=60), {})
+
+    def test_what_is_too_long_is_told(self):
+        self.assertTrue(self.phases(bands=((30, 45),)))                     # (a hold no reserve bears)
+        rom = bytearray(self.b.rom)                                         # half of the ring's reserve gone
+        at = self.b.lab["SND_BANK"] * 8192 + self.b.lab["pst"] - 0x8000
+        k = rom.index(bytes([0x3E, self.b.lab["PCM_LD"]]), at, at + 64)
+        rom[k + 1] = 20
+        b = ring.Build(self.p)
+        b.rom, was = bytes(rom), self.b
+        type(self).b = b
+        try:
+            self.assertTrue(self.phases())
+        finally:
+            type(self).b = was
+
+    def test_a_long_wait_leaves_the_ring_in_step(self):
+        """the interrupts off for more than the ring holds: old samples play meanwhile, then the effect goes on where it was, the ring as full as before"""
+        h = ring.play(self.b, frames=7, phase=0, bands=((100, 90),))
+        seen = [p for _, p, _ in h.ear.ring]
+        self.assertTrue(all(0 <= p < 32 for p in seen))
+        L = self.b.lab
+        t = [e[3] for e in h.events][-1]
+        now = int((t - h.ear.zeros[-1]) / ring.SAMPLE)
+        k = h.ear.m.raw[L["pcm_s"] + 7] - 0x40
+        self.assertIn((k - now) % 32, (L["PCM_LD"] - 3, L["PCM_LD"] - 2, L["PCM_LD"] - 1, L["PCM_LD"]))
+
+    def test_the_schedule(self):
+        """eight refills: the lines between them make a frame, every line interrupt is where its entry says, none further apart than 34 lines but the VBL's"""
+        L, s = self.b.lab, self.b.lab["SND_BANK"] * 8192
+        n = L["PCM_NEV"]
+        for name, frame, off in (("pcm_sch", 262, 34), ("pcm_schp", 313, 34), ("pcm_schf", 262, 0), ("pcm_schfp", 313, 0)):
+            with self.subTest(name):
+                t = self.b.rom[s + L[name] - 0x8000:][:2 * n]
+                gap, r19 = t[0::2], t[1::2]
+                self.assertEqual(sum(gap), frame)
+                line = 212
+                for g, r in list(zip(gap, r19))[:-2]:
+                    line = (line + g) % frame
+                    self.assertEqual((line + off) % 256, r)
+                self.assertEqual((r19[-2], r19[-1]), (0, r19[0]))
+                self.assertLessEqual(max(gap[1:] if frame == 262 else gap[2:]), 34 if frame == 262 else 42)
+
+    def test_a_phrase_lets_the_frame_in(self):
+        """the gate's mask: 2 at every refill, 3 with the interrupts on from the start of a phrase for the OPL4 (9 lines each); in the front nothing of it"""
+        L, s = self.b.lab, self.b.lab["SND_BANK"] * 8192
+        for front in (0, 1):
+            with self.subTest(front):
+                c = ring.Ear(self.b, [])
+                r, seen = c.m.raw, []
+                r[L["pcm_s"] + 8], r[L["sfx_qb"]], r[L["sfx_qt"]], r[L["opl_on"]], r[L["pcm_fr"]] = 0x40, 0x3E, 1, 0x0A, front
+                r[L["ISR_RAM"]:L["ISR_RAM"] + 3], r[L["V9_GMSK"]] = bytes([0xC3, 0x34, 0x12]), 0xAA
+                c.traps[L["wv_w"]] = lambda c: seen.append((c.r["D"], r[L["V9_GMSK"]]))
+                c.traps[L["pcm_req"]] = lambda c: (seen.append(("asked", r[L["V9_GMSK"]], c.iff)), c.push(L["pcm_req"] + 0), c.traps.pop(L["pcm_req"]))[0]
+                c.sp, c.iff = 0xC800, 0
+                c.call(L["j_pcm_vbl"])
+                self.assertEqual((seen[0], len(seen), {m for _, *m in [x[:2] for x in seen[1:]] for m in m}), (("asked", *((0xAA, 0) if front else (2, 1))), 8, {0xAA if front else 3}))
+                self.assertEqual((c.iff, bytes(r[L["ISR_RAM"]:L["ISR_RAM"] + 3])), (0, bytes([0xC3, 0x34, 0x12])))
+
+    def test_the_frames_interrupt_waits_for_a_refills_end(self):
+        """V9_GATE lets the V9990's line interrupt into a refill, not its frame's (the whole blank's work, 4 ms); the shooting range's own gate alike"""
+        far = labels(self.p + ".far30.labels")
+        code = Path(self.p + ".far30.bin").read_bytes()
+        self.assertEqual(code[far["v9_gate"] - 0xA000:][:7], bytes([0xF5, 0xDB, 0x66, 0xE6, 2, 0xC2, self.b.lab["V9_DISP"] & 255]))
+        far = labels(self.p + ".far9.labels")
+        code = Path(self.p + ".far9.bin").read_bytes()
+        self.assertEqual(code[far["b9_gt"] - 0xA000:][:6], bytes([0xF5, 0xDB, 0x66, 0xE6, 2, 0x20]))
 
 
 if __name__ == "__main__":

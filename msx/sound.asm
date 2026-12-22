@@ -29,6 +29,13 @@
 ; point, at fixed lines: the VBL (212), line interrupts at 0, 50, 100 and 150, and the split's (its
 ; writes end near line 202). At 50 Hz (313 lines, none to aim at between 254 and the next frame's 0)
 ; a sample every 3 lines, two of every three: the VBL, 250, 0, 66, 132 and the split.
+; (HW61) The V9990 edition's refills follow the turbo R's own timer, not the lines: each writes as many samples as were played
+; since the last (ps_refill), so that the ring holds PCM_LD of its 32 ahead after every refill, whenever it comes. The V9990's
+; interrupts hold the V9958's off, up to 17 lines (the HUD's bands), and on a real machine, whose two video chips drift against
+; each other, they fall on any line. By the lines, a start held off more than some four lines let every later refill write over
+; samples not played yet (the effect rough from end to end), a refill held off more than seven came too late. Eight refills a
+; frame (PCM_NEV: at most 34 lines apart, but from the VBL to line 0, where the music's end fills the ring once more:
+; x_snd_run) bear 17 lines and more anywhere.
 ; The main program asks with sfx (msx/isr.asm: a ring of 8 commands, read at the VBL).
 
         include "main_labels.inc"
@@ -75,6 +82,8 @@ SCC_DEF:    equ 098E0h          ; the deformation register (the SCC's; the SCC-I
 SCC_DEF2:   equ 098C0h
 PER_60:     equ 455             ; the effects' period: a sample every 456 clocks (two lines)
 PER_50:     equ 683             ;   at 50 Hz every 684 (three lines)
+PCM_LD:     equ 31              ; (HW61, V9K, 60 Hz) the samples of the ring ahead of the one being played after a refill
+PCM_MUL:    equ 2012            ;   a sample is 456 clocks, a count of the turbo R's timer 14: 65,536 x 14 / 456 = 2,012.07
 BANK_NEW:   equ 6080            ; the blob's new bytes a bank (64 more: the next bank's first ones),
                                 ; all below B800h: the MSX Pico+ shows the SCC there too while 3Fh is at
                                 ; 9000h (tools/msxsfx.py PAGE; the tunes alike: rd)
@@ -983,18 +992,16 @@ pv_s:
         ld a,(hl)
         call arm_r19
         call head_pcm
-pv_x:
+pv_x:                           ; (eq1s, A2; HW61) not in the V9990 edition: its R#23 stays 0 on every map (msx/isr.asm iv_vert), so
+        if V9K == 0             ; R#19 is map 1's on all of them (docs/HW_OPL4.md C5)
         ld a,(st_flags)         ; (the vertical maps, F4: no effect playing, the split's R#19 again,
         rrca                    ; with this frame's R#23: the split left a line already passed)
-        if V9K                  ; (eq1s, A2) never in this edition: its R#23 stays 0 on every map (msx/isr.asm iv_vert), so R#19 is
-        jr pv_x2                ; map 1's on all of them (docs/HW_OPL4.md C5); the same length
-        else
         jr nc,pv_x2
-        endif
         ld a,(pcm_on)
         or a
         call z,arm_split
 pv_x2:
+        endif
         pop ix
         pop de
         ret
@@ -1053,7 +1060,9 @@ rfi_on:                         ; (RH2, F2) a V9958 refill with the interrupts o
         ld a,(pcm_fr)           ; bisr_rom, far13's nisr_rom). That is code from ISR_RAM's first byte, not a jump, and
         or a                    ; V9_GATE's address over its 2nd and 3rd bytes made it "push af / jp (hl)": an interrupt
         jr nz,rfo_fr            ; amid the refill (the V9990's frame, its clock drifting against the V9958's) jumped
-        pop af                  ; through HL (test ROM 31's crash at BEST PLAYERS' typing on an FPGA V9990)
+        ld a,2                  ; through HL (test ROM 31's crash at BEST PLAYERS' typing on an FPGA V9990)
+        ld (V9_GMSK),a          ; (HW61) the V9990's line interrupt alone: its frame waits for the refill's end
+        pop af
         ld hl,(ISR_RAM+1)       ; (msx/v9k/v9boot.asm v9_gate): the V9990's interrupts reach its dispatcher, so the
         ld (V9_NEST),hl         ; HUD's raster swaps keep their lines (the refills held them off up to 6.6 lines);
         ld hl,V9_GATE           ; any other comes back with the interrupts off and waits for the refill's end. HL lost
@@ -1114,7 +1123,7 @@ x_pcm_split:                    ; (after the split's writes) their refill; witho
         ld a,(pcm_on)
         or a
         jr z,xpp1
-        ld a,5
+        ld a,PCM_SPL
         call pcm_sync
         jr xpp2
 xpp1:
@@ -1125,23 +1134,21 @@ xpp1:
         or a
         ld a,SPLIT_R19E
         call nz,arm_r19
-xpp2:
+xpp2:                           ; (eq1s, A2; HW61: not in the V9990 edition, as pv_x above: it parked R#19 on line 244, past the
+        if V9K == 0             ; picture)
         ld a,(st_flags)         ; (the vertical maps, F4: under the strip's R#23 an R#19 armed for the
         rrca                    ; play field could match a line of the strip: a line already passed
-        if V9K                  ; there till the VBL arms the next with its R#23) (eq1s, A2: not in this edition, as pv_x above:
-        jr xpp3                 ; it parked R#19 on line 244, past the picture)
-        else
-        jr nc,xpp3
-        endif
+        jr nc,xpp3              ; there till the VBL arms the next with its R#23)
         ld a,HUD_R23+PLAY_H
         out (VDP_CTRL),a
         ld a,080h+19
         out (VDP_CTRL),a
 xpp3:
+        endif
         pop de
         ret
 
-; A = the event (0 the VBL, 1-4 the line interrupts, 5 the split): the starting slots restarted, each
+; A = the event (0 the VBL, 1 on the line interrupts, PCM_SPL the split): the starting slots restarted, each
 ; slot's samples due by the next event, then R#19 and ISR_RAM's head for the next line interrupt (the
 ; split's when none plays; after the split the VBL comes first, through the split's routine)
 bt_vbl:                         ; (F13b) the play time, a VBL: the arcade's frames, a second each 58 ($155A, from irq6_vbl
@@ -1183,7 +1190,7 @@ btv3:
 pcm_sync:
         ld e,a
         inc a
-        cp 6
+        cp PCM_NEV
         jr c,ps0
         xor a
 ps0:
@@ -1245,7 +1252,7 @@ ps1b:
         ld a,080h+19
         out (VDP_CTRL),a
         ld a,e
-        cp 5
+        cp PCM_SPL
         ret z                   ; (after the split: the VBL first, through the split's routine)
 head_pcm:                       ; ISR_RAM: jp PCM_ISR (not in the front: msx/far3.asm's routine takes
         ld a,(pcm_head)         ; the line interrupts there; PACE1: pcm_head first, set while they play)
@@ -1348,9 +1355,16 @@ pst:
         ld (ix+PS_PH),0
         ld a,(pcm_pal)
         or a
+        if V9K
+        ld a,PCM_LD             ; (HW61) 60 Hz: the ring filled at its first refill
+        else
         ld a,(ix+PS_M)          ; (60 Hz: PS_M samples more at its first refill)
+        endif
         ld de,PER_60
         jr z,pst1
+        if V9K
+        ld a,(ix+PS_M)
+        endif
         ld c,a                  ; (50 Hz: PS_M x 3 lines)
         add a,a
         add a,c
@@ -1360,7 +1374,25 @@ pst1:
         ld c,e
         ld b,d
         ld e,(ix+PS_CH)
+        if V9K
+        call scc_per            ; (HW61) position 0 from here: the refills' clock too
+        call pcm_now
+        ld (pcm_t0),hl
+        ld hl,0
+        ld (pcm_fra),hl
+        ret
+pcm_now:                        ; HL = the turbo R's timer (a count 3.911 us): E7h on both sides of E6h, the count moves between
+        in a,(0E7h)             ; the reads (the handbook); A lost
+        ld h,a
+        in a,(0E6h)
+        ld l,a
+        in a,(0E7h)
+        cp h
+        jr nz,pcm_now
+        ret
+        else
         jp scc_per              ; (position 0 from here)
+        endif
 
 ps_slot:                        ; IX = a slot (A its state), B = the lines to the next event
         cp 3
@@ -1753,6 +1785,37 @@ scp4:   ld a,c
 ps_refill:                      ; (PACE1: the one slot, pcm_s, by its addresses at 60 Hz; IX not needed)
         ld a,(pcm_pal)
         or a
+        if V9K
+        jp nz,pr_palw           ; (HW61) 60 Hz: the samples played since the last refill, by the turbo R's timer
+        call pcm_now
+        ld de,(pcm_t0)
+        ld (pcm_t0),hl
+        or a
+        sbc hl,de               ; the counts since then (since position 0, at a start)
+        ld bc,PCM_MUL
+        db 0EDh,0C3h            ; muluw hl,bc (the R800's): DE the samples, HL the next one's part in 65,536ths
+        ld bc,(pcm_fra)
+        add hl,bc
+        ld (pcm_fra),hl
+        ld hl,pcm_s+PS_REM
+        ld a,e
+        adc a,(hl)              ; (at a start: the ring's PCM_LD first)
+        ld (hl),0
+        ld c,a                  ; C = the samples due
+        or a
+        ret z                   ; (none: the last refill was just now)
+        sub PCM_LD+1
+        jr c,pr_due
+        inc a                   ; more than the ring holds (the interrupts were off for long, or came between a start and this):
+        ld hl,pcm_s+PS_K        ;   the ring anew from the sample being played on (the effect goes on where it was)
+        add a,(hl)
+        and 01Fh
+        or 040h                 ; (channel 2's waveform, PS_BASE)
+        ld (hl),a
+        ld c,PCM_LD
+pr_due:
+        ld hl,pcm_s+PS_BANK
+        else
         jr nz,pr_palw
         ld hl,pcm_s+PS_REM
         ld a,b                 ; 60 Hz: a sample every two lines (the lines even), and the write-ahead
@@ -1761,6 +1824,7 @@ ps_refill:                      ; (PACE1: the one slot, pcm_s, by its addresses 
         ld (hl),0
         ld c,a                  ; C = the samples due
         inc hl                  ; (PS_BANK)
+        endif
         ld a,(hl)
         ld (BANK_A000),a
         inc hl
@@ -1867,6 +1931,11 @@ pr_pal:                         ; 50 Hz: a sample every 3 lines, two of every th
         or a
         jr nz,pr_p5
         ld e,(ix+PS_LEFT)
+        if V9K
+        ld a,e                  ; (HW61: 64 left and more never bind, 32 are due at most; div3 is 82 long)
+        cp 64
+        jr nc,pr_p5
+        endif
         ld hl,div3
         add hl,de
         ld a,(hl)
@@ -1963,15 +2032,19 @@ dc_1:
         ld (ix+PS_PH),1
         ret
 
-div3:                           ; (50 Hz) n / 3, n 0-255
+div3:                           ; (50 Hz) n / 3, n 0-255 (HW61, V9K: n 0-81: a start's 15 lines and the longest 63, 2 left over)
         db 0,0,0,1,1,1,2,2,2,3,3,3,4,4,4,5,5,5,6,6,6,7,7,7,8,8,8,9,9,9,10,10
         db 10,11,11,11,12,12,12,13,13,13,14,14,14,15,15,15,16,16,16,17,17,17,18,18,18,19,19,19,20,20,20,21
+        if V9K
+        db 21,21,22,22,22,23,23,23,24,24,24,25,25,25,26,26,26,27
+        else
         db 21,21,22,22,22,23,23,23,24,24,24,25,25,25,26,26,26,27,27,27,28,28,28,29,29,29,30,30,30,31,31,31
         db 32,32,32,33,33,33,34,34,34,35,35,35,36,36,36,37,37,37,38,38,38,39,39,39,40,40,40,41,41,41,42,42
         db 42,43,43,43,44,44,44,45,45,45,46,46,46,47,47,47,48,48,48,49,49,49,50,50,50,51,51,51,52,52,52,53
         db 53,53,54,54,54,55,55,55,56,56,56,57,57,57,58,58,58,59,59,59,60,60,60,61,61,61,62,62,62,63,63,63
         db 64,64,64,65,65,65,66,66,66,67,67,67,68,68,68,69,69,69,70,70,70,71,71,71,72,72,72,73,73,73,74,74
         db 74,75,75,75,76,76,76,77,77,77,78,78,78,79,79,79,80,80,80,81,81,81,82,82,82,83,83,83,84,84,84,85
+        endif
 
 ; A = a command (at the VBL): sfx_tab's entry; a stop silences the slot if on its channels; a sound
 ; takes the slot when it plays on one of its YM2203 voices (the arcade's: a new effect there replaces
@@ -2290,6 +2363,47 @@ arm_types:  db 005h,00Ch,010h,011h,012h,013h,014h,016h,021h,022h,023h,024h,02Ch
 
 ; the refills' schedule (per event: the lines to the next one, the next line interrupt's R#19 = its
 ; line + R#23's 34, 0 the split's); the split's refill comes near line 200 (its writes end at 202)
+        if V9K                  ; (HW61) eight events; at 60 Hz the refills go by the timer (ps_refill), the first bytes tell the
+pcm_sch:                        ; lines only: the VBL at 212, lines 0, 34, 68, 102, 134, 166, the split (line 198)
+        db 50,34
+        db 34,68
+        db 34,102
+        db 34,136
+        db 32,168
+        db 32,200
+        db 32,0
+        db 14,34
+pcm_schp:                       ; 50 Hz (313 lines), by the lines: the VBL, lines 250, 0, 40, 80, 120, 160, the split
+        db 38,28
+        db 63,34
+        db 40,74
+        db 40,114
+        db 40,154
+        db 40,194
+        db 42,0
+        db 10,28
+pcm_schf:                       ; the front's (R#23 0; R#19 0 would read as the split's: line 2): the VBL, lines 2, 34, 68, 102,
+        db 52,2                 ; 134, 166, FR_R19S
+        db 32,34
+        db 34,68
+        db 34,102
+        db 32,134
+        db 32,166
+        db 32,0
+        db 14,2
+pcm_schfp:                      ; its 50 Hz: the VBL, lines 250, 2, 40, 80, 120, 160, FR_R19S
+        db 38,250
+        db 65,2
+        db 38,40
+        db 40,80
+        db 40,120
+        db 40,160
+        db 38,0
+        db 14,250
+        if ($-pcm_schfp-2*PCM_NEV) | (pcm_schfp-pcm_schf-2*PCM_NEV) | (pcm_schf-pcm_schp-2*PCM_NEV) | (pcm_schp-pcm_sch-2*PCM_NEV)
+        error "msx/sound.asm: a refills' schedule is not PCM_NEV events long"
+        endif
+        else
 pcm_sch:                        ; 60 Hz (262 lines, every entry even): the VBL at 212, lines 0, 50,
         db 50,34                ; 100, 150, the split (its refill near line 202)
         db 50,84
@@ -2319,6 +2433,7 @@ pcm_schfp:                      ; 50 Hz (313 lines): the VBL, lines 250, 2, 66, 
         db 66,132
         db 66,0
         db 14,250
+        endif
 
         include "opl4/player.asm" ; (S1ab) the OPL4's FM: opl_init, opl_tick, opl_res
         include "music_tab.inc"  ; (mus_tab: here, after the code; before the org it came first)
@@ -2338,9 +2453,42 @@ x_snd_run:                      ; (SR1, V9K) j_snd_tick, from msx/isr.asm snd_is
         di                      ; after another with the interrupts off between them; back with the interrupts
         ld hl,SND_RUN           ; off and SND_RUN 0 (snd_isr then maps the main program's banks back). Here, after
         dec (hl)                ; the tables, so that no other code of the bank moves. HL lost
-        ret z
+        jr z,sr_end
         ei
         jr x_snd_run
+sr_end:                         ; (HW61) an effect's ring filled once more: from the VBL's refill to line 0's there are 50 lines, and
+        ld a,(pcm_s+PS_ON)      ; not every V9958 is known to raise a line interrupt between them. Not in the front (its routine
+        dec a                   ; takes no refill with the interrupts on: rfi_on), nor at 50 Hz (its refills go by the lines), nor
+        ret nz                  ; amid a refill that this tick's caller cut (V9_GATE at ISR_RAM). DE kept, as x_snd_tick does
+        ld a,(pcm_fr)
+        ld hl,pcm_pal
+        or (hl)
+        ret nz
+        push de
+        ld hl,(ISR_RAM+1)
+        ld de,V9_GATE
+        sbc hl,de               ; (carry 0)
+        jr z,sr_x
+        call rfi_on
+        call ps_refill
+        call rfi_off
+sr_x:   pop de
+        ret
+sr_due:                         ; (HW61) between two channels of the OPL4 player's tick (msx/opl4/player.asm op_tick1; the interrupts on):
+        ld a,(pcm_s+PS_ON)      ; a tune's many notes take up to 90 lines, past line 0. The same once the last refill is 1 to 2 ms old,
+        dec a                   ; the music's bank back at A000h after it. A, HL, BC lost
+        ret nz
+        in a,(0E7h)
+        ld hl,pcm_t0+1
+        sub (hl)
+        cp 2
+        ret c
+        di                      ; (ISR_RAM's routine is not another's meanwhile)
+        call sr_end
+        ld a,(sh_a)
+        ld (BANK_A000),a
+        ei
+        ret
         endif
 
 SND_END:

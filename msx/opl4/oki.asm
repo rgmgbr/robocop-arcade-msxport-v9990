@@ -43,6 +43,15 @@ ok_cmd:                         ; C = the command (pcm_req's pq_cmd, opl_on nonz
         cp 0Dh                  ; ($4B: in the wave RAM with 256 KiB or more only)
         jp z,pq_c1
 okc1:
+        if V9K                  ; (HW61) the V9990's frame let in from here, if it waits or comes (msx/sound.asm rfi_on: V9_GATE keeps it
+        ld a,(pcm_fr)           ; out of a refill): a phrase takes 9 lines, and two of them past the frame's own line 227, whose colours
+        or a                    ; would be lost. Not in the front (its refills run with the interrupts off)
+        jr nz,okc0
+        ld a,3
+        ld (V9_GMSK),a
+        ei
+okc0:
+        endif
         ld hl,oki_tab
         ld a,e
         add a,l

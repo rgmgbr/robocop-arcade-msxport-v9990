@@ -109,7 +109,7 @@ class Phrase(unittest.TestCase):
         """(the registers written: [(register, value, the interrupts, the slots' countdowns)], the countdowns at the end, the processor)"""
         L, w, regs = self.L, Mem(), []
         w.raw[0x8000:0xA000] = bank or self.bank
-        w.raw[L["opl_on"]], w.raw[L["pcm_pal"]] = 0x0A, pal
+        w.raw[L["opl_on"]], w.raw[L["pcm_pal"]], w.raw[L["pcm_fr"]] = 0x0A, pal, 1 - on      # (off all along only in the front: hw61)
         at = L["ok_cnt"]
         w.raw[at:at + 4] = bytes([cnt] * 4)
         c = Cpu(w)

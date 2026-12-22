@@ -300,10 +300,10 @@ pcm_vbl_go:                     ; (isr_vbl) the effects' requests and the VBL's 
         call pcm_vbl
         jr pcm_back
 pcm_fline:                      ; (the front's line interrupt: msx/far3.asm fisr_rom) the effects' refill:
-        ld a,SND_BANK           ; event 5 at FR_R19S (the split's in the game), else a line's
+        ld a,SND_BANK           ; event PCM_SPL at FR_R19S (the split's in the game), else a line's
         ld (BANK_8000),a
         ld a,(pcm_ev)
-        cp 5
+        cp PCM_SPL
         jr z,pfl5
         call pcm_line
         jr pcm_back

@@ -520,6 +520,9 @@ op_tick1:                       ; a tick: the 9 channels in turn
 ot2:
         ld (op_c),a
         call op_chan
+        if V9K
+        call sr_due             ; (HW61) an effect's ring filled meanwhile, if it is due (msx/sound.asm)
+        endif
         ld bc,OP_CH
         add ix,bc
         ld a,(op_c)

@@ -2352,15 +2352,19 @@ v9_vecst:
         ei
         reti
 v9_gate:                        ; (RH2, F2) V9_GATE: ISR_RAM's routine while a V9958 refill runs with the interrupts on
-        push af                 ; (msx/sound.asm rfi_on): the V9990's interrupt to the dispatcher; any other back with
-        in a,(066h)             ; the interrupts off (still pending, it comes again after the refill)
-        and 3
+        push af                 ; (msx/sound.asm rfi_on): the V9990's line interrupt to the dispatcher; any other back with
+        in a,(066h)             ; the interrupts off (still pending, it comes again after the refill). (HW61) Its frame's too while
+        and 2                   ; the samples are written (V9_GMSK, msx/ram.inc: 2, else 3): the whole blank's work, 4 ms, ran inside
+                                ; the refill, and the ring ran dry
         jp nz,V9_DISP
         pop af
         reti
 v9_vecend:
         if V9_DISP+v9_vecend-v9_vecst > 0D000h
         error "msx/v9k/v9boot.asm: the dispatcher passes CFFFh"
+        endif
+        if (V9_DISP+v9_gate+4-v9_vecst) - V9_GMSK
+        error "msx/v9k/v9boot.asm: V9_GMSK (msx/ram.inc) is not v9_gate's operand"
         endif
         if (V9_DISP+v9_gate-v9_vecst) - V9_GATE
         error "msx/v9k/v9boot.asm: V9_GATE (msx/ram.inc) is not v9_gate's copy"

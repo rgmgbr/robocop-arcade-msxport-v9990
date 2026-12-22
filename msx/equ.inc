@@ -659,6 +659,8 @@ pcm_vbl:   equ SND_AT+6        ;   the effects at the VBL (requests, the VBL's r
 pcm_line:  equ SND_AT+9        ;   at a line interrupt of theirs,
 pcm_split: equ SND_AT+12       ;   after the split's writes,
 en_snd:    equ SND_AT+15       ;   an enemy's sound (A = the event: msx/sound.asm x_en_snd),
+PCM_NEV:   equ 6+2*V9K         ; the effects' refills a frame (msx/sound.asm pcm_sch): the VBL's, the line interrupts', the split's
+PCM_SPL:   equ PCM_NEV-1       ;   (the last); (HW61) eight in the V9990 edition
 pcm_front: equ SND_AT+18       ;   (the front, after snd_init) the effects there (x_pcm_front)
 opl_res:   equ SND_AT+21       ;   (S1ab) x_ending: an OPL's tune kept in SND_KEEP written again (msx/opl4/player.asm)
 pw_fw:     equ SND_AT+24       ;   (PW1) msx/opl4/pwdet.asm's (FAR16) calls into msx/opl4/player.asm: fw1 (A 0 bank 0, 2 bank 1),
