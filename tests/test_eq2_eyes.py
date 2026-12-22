@@ -196,6 +196,20 @@ class Eyes(unittest.TestCase):
         wrong = right[:15] + [(15 / 30, box(3))] + right[16:]
         self.assertEqual([t for t, _ in hudboxes.odd(wrong)], [0.5])
 
+    def test_a_band_that_comes_a_line_late(self):
+        """the colours of the band above on line 33 for one frame: told, with the dots that show them; a change that stays is none"""
+        import lateband
+        pals = np.zeros((212, 64), np.uint16)
+        pals[33:, 5] = 0x1F
+        idx = np.zeros((212, 256), np.uint8)
+        late = pals.copy()
+        late[33, 5] = 0
+        self.assertEqual(lateband.late(pals, late, pals, idx), [(33, 0)])                   # (no dot of that entry on the line: nothing to see)
+        idx[33, 40:47] = 5
+        self.assertEqual(lateband.late(pals, late, pals, idx), [(33, 7)])
+        self.assertEqual(lateband.late(pals, pals, pals, idx), [])
+        self.assertEqual(lateband.late(pals, late, late, idx), [])
+
     def test_a_closing_and_an_opening_go_by_black_lines(self):
         import shutters
         g = np.random.default_rng(5)
