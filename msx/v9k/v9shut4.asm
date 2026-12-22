@@ -131,6 +131,8 @@ sh_over:
         ld (V9_HOLD),a
         call s4_doff
         ei
+        ld hl,X34_fl_v9fr       ; (EQ1) a whole frame of it before D's names, its view and the pens change, as after the texts
+        call s4_f34
         call s4_dnam            ; (the display off) D black, every pen of bank 0 too: nothing else shows
         call s4_dblk
         di
