@@ -398,7 +398,7 @@ proc sk_alive {} {                              ;# the play goes or stands (twen
 }
 # the stack (msx/ram.inc STK_DEEP: CE52h up to CFCEh, under it the sound's interrupt routine; map 1 keeps OM_RAM's 27 bytes at its foot, so CE6Dh is taken
 # for the foot on every map): the room below SP filled with a pattern as each passage begins, read every second: the lowest byte that is no longer the pattern's
-set ::SK_S0 0xCE6D
+set ::SK_S0 0xCE71                              ;# (from test ROM 61's builds on the effects' clock lies in CE6Dh to CE70h: msx/ram.inc pcm_t0, pcm_fra)
 proc sk_paint {} {
     if {$::sk_low < 0x10000} { sk_put "K [format %04X $::sk_low] [expr {$::sk_low - $::SK_S0}] $::sk_lw" }
     set ::sk_low 0x10000
