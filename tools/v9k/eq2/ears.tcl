@@ -195,12 +195,23 @@ proc ea_chain {out} {                   ;# (chain57.tcl makes its own machine: t
     foreach {v s} [list c54_n $::ea_c c54_o $out/ c54_m G c54_tail 540 c54_dt 600.0] { set ::$v $s }
     foreach t [trace info variable ::CR1_G] { trace remove variable ::CR1_G {*}$t }
     if {!$::ea_opl} { trace add variable ::CR1_G write {apply {{args} { set ::CR1_G Panasonic_FS-A1GT+gfx9000 }}} }
+    foreach t [trace info variable ::r5_f] { trace remove variable ::r5_f {*}$t }
+    trace add variable ::r5_f write {apply {{args} { after time 0.001 ea_r5 }}}
     after machine_switch ea_onw
     uplevel #0 [list source [file join $::EA_T nft57 chain57.tcl]]
 }
 proc ea_onw {} {                        ;# (the machine is made first, its extensions, the cartridge and the labels after it)
     if {![info exists ::rg_label(SND_BANK)] || [ea_dev {* SCC}] eq "" || ($::ea_opl && [ea_dev *moonsound*fm*] eq "")} { after time 0.01 ea_onw; return }
     ea_on $::ea_c $::ea_co
+}
+proc ea_r5 {} {                         ;# round 5's pilot (nf2/r5pilot.tcl) shoots over a crate that he stands against, jumps on it and walks back, for good: he punches it first
+    if {[info commands ::r5_goto] eq "" || [info commands ::r5_punch] eq ""} return
+    if {[info commands ::ea_goto0] ne ""} { rename ::ea_goto0 {} }
+    rename ::r5_goto ::ea_goto0
+    proc ::r5_goto {t x how} {
+        if {$how eq "shoot" && $::r5_stuck >= 6 && $::r5_stuck < 40 && $::r5_st(st) == 0} { return [r5_punch $t [expr {$::r5_st(x) < $x ? "R" : "L"}]] }
+        ea_goto0 $t $x $how
+    }
 }
 proc ea_soak {out seeds} {
     foreach {v s} [list sk_p $::ea_p sk_f5 $::ea_f5 sk_inv $::ea_inv sk_o $out sk_seeds $seeds sk_chip 0 sk_every 100000.0 sk_more 0 sk_then {} sk_force {}] { set ::$v $s }
