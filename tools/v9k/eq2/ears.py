@@ -153,7 +153,16 @@ def levels(runs, arc):
             al, a1 = loud(a[:max(n, 300)]), float(db(a[:100].mean()))
             ad = al - loud(a33)
         out.append((r, t, q, place, l, l1, d, ad))
-        print(f"{r.name:8s} {t:7.1f}  {place:15s} {TUNES[q]}  {u - t:6.1f}s  {l:6.1f} {l1:6.1f} {l3:6.1f} {pk:6.1f} | {al:6.1f} {a1:6.1f} | {d:+5.1f} {ad:+5.1f} {ad - d:+5.1f}   ({TUNE_IS[q]}; then {why})")
+        way = ""
+        if arc and u - t >= 4:                      # second by second against the arcade's own playing of it (the same clock)
+            n = min(len(a), int((u - t) / HOP)) // 100
+            x, y = db(r.cut(r.music(), t, u)[:n * 100].reshape(-1, 100).mean(1)), db(a[:n * 100].reshape(-1, 100).mean(1))
+            k = np.flatnonzero(y > y.max() - 30)
+            e = x[k] - y[k]
+            m = float(np.median(e))
+            w = int(k[np.argmin(e)])
+            way = f"; over the arcade's, second by second: {m:+.1f} dB, nine of ten within {np.percentile(np.abs(e - m), 90):.1f}, the softest second {w} ({e.min() - m:+.1f})"
+        print(f"{r.name:8s} {t:7.1f}  {place:15s} {TUNES[q]}  {u - t:6.1f}s  {l:6.1f} {l1:6.1f} {l3:6.1f} {pk:6.1f} | {al:6.1f} {a1:6.1f} | {d:+5.1f} {ad:+5.1f} {ad - d:+5.1f}   ({TUNE_IS[q]}; then {why}{way})")
     return out
 
 
@@ -584,6 +593,30 @@ def fit(r, w):
     return lag, np.array([v for v in (second(k, lag) for k in use) if v])
 
 
+def refills(runs):
+    print("\nREFILLS. How late the ring's refills begin, in lines of the V9958 after their usual line (each writes five samples ahead, ten lines: later than that and old samples play)")
+    base = defaultdict(list)
+    for r in runs:
+        for t, f in r.by["R"]:
+            if int(f[1]) >= 0:
+                base[int(f[0])].append(int(f[1]))
+    use = {e: int(np.percentile(l, 10)) for e, l in base.items()}
+    tot = defaultdict(list)
+    for r in runs:
+        for t, f in r.by["R"]:
+            if int(f[1]) >= 0:
+                d = int(f[1]) - use[int(f[0])]
+                tot[r.place(t)].append((d + 262 if d < -100 else d, r.name, t, int(f[0])))
+    print("  usual lines: " + ", ".join(f"event {e} line {l}" for e, l in sorted(use.items())))
+    for p in by_place(tot):
+        l = tot[p]
+        d = np.array([x[0] for x in l])
+        w = sorted(l, reverse=True)[:3]
+        print(f"  {p:15s} {len(l):7d} refills; half within {np.percentile(d, 50):.0f} lines, 99 of a hundred within {np.percentile(d, 99):.0f}, 999 of a thousand {np.percentile(d, 99.9):.0f}; the latest "
+              + ", ".join(f"{a} (event {e}, {n} {t:.2f})" for a, n, t, e in w))
+    return tot
+
+
 # --- clicks -----------------------------------------------------------------------------------------------------------------------------------------------------
 def click_times(x, fs, win=0.05, ratio=5.0, least=0.004):
     """the times at which x jumps: a step from a sample to the next more than ratio times the largest usual one about it"""
@@ -764,6 +797,7 @@ def report(runs, arc, only=None):
         res["ring"] = ring(runs)
         for r in runs:
             print(f"  {r.name}: gain {getattr(r, 'ring_gain', 0):.2f} a step, delay {getattr(r, 'ring_delay', 0)} samples")
+        refills(runs)
     if want("same"):
         res["same"] = same(runs)
     if want("phrases"):
