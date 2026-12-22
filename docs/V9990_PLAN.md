@@ -12309,3 +12309,36 @@ step asks the other way round: **what does any other round ask of a chip that no
   Before a test ROM goes out: `kinds.py --check PLAIN,INVULNERABLE --seconds 420 --games 3 --jobs 6`, about a minute and a half.
 - **What it cannot say:** how long the real chip takes, what an order of proven accesses does, and why the music was missing in round 4 (docs/HW_OPL4.md section 5).
 
+
+## OM1 (2026-12-22): the arcade's round 7, the OMNI headquarters, measured, and this port's rules against it
+
+Round 7 of the player is the code's map 5. MAME 0.289 and the 68000 program only: the port was not run. The whole report is in build/archive/om1 (iCloud): arcade.md (the map, the depth, the objects, the colours, the lines, the
+cells, the timing, the sounds, the screens, the boss tick by tick), rules.md (what msx/ cuts or simplifies on this map, what each row takes), out/ (every table), sheets/. The runs: 22 courses, tools/mamewalk_map5.lua and
+tools/v9k/map5.mk (`make -f`); n7n is the clear walk, n7q the quiet one. The scripts: tools/v9k/om1/, on jy1's. tests/test_om1.py holds what the program's bytes alone prove.
+
+**Verified (V):**
+- **V [OM1] the pictures:** every picture is made again from the sprites, the tiles and the text of its tick: 1,437 of 1,616 snapshots of 20 runs equal in every pixel, the others in characters of the HUD or the first black tick.
+- **V [OM1] the view:** x alone, 256 to 1,536, at most 3 px a frame; the back's x is a quarter of the front's + 192 in 27,160 of 27,160 frames; nothing in the tile layers moves and no palette word changes in play.
+- **V [OM1] the depth:** list 4 (the flights, the explosions) is in front of everybody. The spikes and the scenery $1B are list 3: behind RoboCop, in front of every enemy. The boss is list 1: RoboCop, every shot and the explosions are in
+  front of him, crate 8 behind him in 1,611 ticks (415 px in the mean), the robots on both sides (1,084 ticks before him, 874 behind).
+- **V [OM1] against docs/V9990_ROUND7_PLAN.md 3.1:** the spikes and $1B drawn plainly into layer A would let everybody pass before them (a thrower is hidden in 447 ticks, up to 738 px): they take the flights' cover cells, or are sprites.
+  Crate 8, whole, broken and gone, and its pickup belong in layer B.
+- **V [OM1] the crowd:** up to 21 alive at once, 16 of them in the window; troopers 11, gunmen 10. A line passes 16 sprites in 34.3 % of the ticks (35 at most), with the flights, the boss, the spikes and $1B in the layers still in 30.7 %; the picture
+  holds up to 212, with the plan 164, over 125 in 12.5 %. What fills the lines is the top of the picture: the squadrons and the windows' gunmen.
+- **V [OM1] the art:** 424 of 1,285 cells of 16 x 16 are new (the boss 230, the flame 78, the robot 56); without the boss, the flights and RoboCop 337 new ones on map 4's banks: 43,136 bytes. The boss in 8 x 8 patterns: 1,345 for both
+  facings, 43,040 bytes. Palette 13 (the robots) is in no bank yet.
+- **V [OM1] one bank of 15 for both layers:** mean dE 1.7 to 1.8 on the walk, 1.7 in the boss's place (the boss himself 4.8, counted four times 4.1). Crate 8 does not fit in it (12.5: its yellow wood turns brown).
+- **V [OM1] the boss:** the frames are the program's table in 6,210 of 6,210 ticks (93-104 x 111-117). tools/boss5sim.py is exact in 2,652 ticks of four runs; elsewhere it differs for two reasons, both the arcade's: he turns by RoboCop's x of the same tick
+  (msx/boss5.asm has that right), and a tick that makes an object leaves the last living one out.
+- **V [OM1] the rules of the port,** read against the program and the runs (rules.md): the crowd; the troopers one at a time (14 or 15 of 26 come); both queues emptied at the boss; the robots' box 60 px tall for the arcade's 32, so a standing shot hits
+  here what it flies over there (32 of 32); the trooper's two bytes; his fist breaks the spikes and the turrets, which it never reaches in the arcade; the boss's boxes and the places of his shots at 80 %; the explosions; the spikes' sound $29,
+  which this ROM has not; 23 corrections of maps 4 and 3 that are off here, 20 of them needed.
+
+**Inferred (I):**
+- the boss's state lies in the tile cache's room (tc_slot + 448): with the cache's bookkeeping on, as today, it is at risk on this edition;
+- a turret or a spike drawn as a cell cannot flash; the arcade's turret does at each hit.
+
+**Corrected in docs/ARCADE_ANALYSIS.md:** the boss's picture (it said 99-115 x 121-127), the turrets' pause, the shots' places (20 for the shots, the bombs may take a 21st), the spikes and his weapons, the counts of map 5's crowd. **Wrong elsewhere, not mine to
+change:** docs/dossiers/F10_map5.md 104 and msx/far6.asm 2466 (the robots' boxes), msx/fighters.inc 1671 and 1782 ("and his punch").
+
+**Left:** other difficulties; the second player's turn; how many the rule "nobody is left out" will hold back here, and for how long: the gate's replay on these runs with the drawing's records.
