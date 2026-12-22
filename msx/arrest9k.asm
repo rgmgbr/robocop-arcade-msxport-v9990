@@ -5,10 +5,11 @@
 ; silence (msx/boss4.asm b4_life, six ticks after the last vehicle is gone).
 ;
 ; AR_ST 1 the silence: his keys dead (task_09); 2: $4C at 4; 3: STAGE CLEAR with the jingle $3B at 96, off at 414; 4: the
-; arresting man $29 at 416 with the tune $31, in a block of his own (msx/ram.inc AR_BLK: whoever is alive stays where he
-; is), 2 px a tick to within 48 px of RoboCop; 5: RoboCop walks to him, 2 px a tick, to within 8 px; 6: the man is lifted
-; (4 px up, frame 10) and they talk, to the round's end. The talk is bytes for the renderer (AR_BOX, AR_LN, AR_NC,
-; AR_CU): the box 4 VBLs after the lift was asked, a character every 2 from 6 on (talk_type, $1AB20).
+; arresting man $29 at 416 with the tune $31 (AR_TUNE; without an OPL AR_TUNS), in a block of his own (msx/ram.inc AR_BLK:
+; whoever is alive stays where he is), 2 px a tick to within 48 px of RoboCop; 5: RoboCop walks to him, 2 px a tick, to
+; within 8 px; 6: the man is lifted (4 px up, frame 10) and they talk, to the round's end. The talk is bytes for the
+; renderer (AR_BOX, AR_LN, AR_NC, AR_CU): the box 4 VBLs after the lift was asked, a character every 2 from 6 on
+; (talk_type, $1AB20).
 AR_E4C:    equ 4                ; the voice $4C
 AR_ECL:    equ 96               ; STAGE CLEAR and $3B
 AR_EOF:    equ 414              ; STAGE CLEAR goes
@@ -16,6 +17,8 @@ AR_E29:    equ 416              ; the man and $31
 AR_BXT:    equ 4                ; the box, from the tick that asked the lift (j4e: 9113, the box 9115)
 AR_TKT:    equ 6                ; the first character (9117)
 AR0:       equ AR_BLK-en_on     ; (the man's record: AR0 + en_x is its x)
+AR_TUNS:   equ 11               ; (HW62) $31 on the SCC and the PSG as loud as round 1's tune (tools/msxmusic.py ARREST): the
+                                ; attract's own, AR_TUNE, is 6.6 dB softer there. With an OPL 11 is the jingle (msx/opl4/oki.asm ok_jg)
 
 x_ar_29:                        ; (msx/enemies.asm en_step's hook for $29 in the street slot: never in this edition)
         ret
@@ -96,8 +99,12 @@ as31:   ld de,AR_E29
         call ar_due
         ret c
         call ar_spawn
+        ld a,(opl_on)           ; (HW62) as msx/sound.asm x_snd_tick: 0, the tunes are the SCC's and the PSG's
+        or a
         ld a,AR_TUNE
-        ld (mus_q),a
+        jr nz,as32
+        ld a,AR_TUNS
+as32:   ld (mus_q),a
 ar_next:
         ld hl,AR_ST
         inc (hl)

@@ -540,15 +540,16 @@ front: $(BUILD)/mame/front/title.png
 
 # The tunes (tools/msxmusic.py): the arcade's, each alone in MAME (tools/mamesound.lua: stage 1's $33
 # for 300 s, ED-209's $38 for 150 s, ...; then the other maps' $35 and $37, the bonus round's $3A and
-# map 7's $39), onto the SCC and the PSG: build/conv/music.bin (9 tunes in 10 banks, blob MUS after the
-# effects: --blobhi), music_tab.inc. tools/mkrom.py's st_tune gives each map its tune.
+# map 7's $39), onto the SCC and the PSG: build/conv/music.bin (10 tunes in 10 banks, blob MUS after the
+# effects: --blobhi), music_tab.inc. tools/mkrom.py's st_tune gives each map its tune. The V9990 edition has an
+# eleventh (HW62: --v9k), the arrest's of round 4, in the last bank's room.
 TUNELIST := 33:300,38:150,3b:8,3c:6,32:11,31:60,35:300,37:300,3a:120,39:120,3d:30
 $(BUILD)/mame/tunes/sound.txt: tools/mamesound.lua
 	@rm -rf $(BUILD)/mame/tunes && mkdir -p $(BUILD)/mame/tunes
 	cd $(BUILD)/mame/tunes && $(MAMEENV) MAMESOUND_LIST="$(TUNELIST)" $(MAME) $(MAMEHEADLESS) -rompath "$(CURDIR)/arcade" -nothrottle \
 		-wavwrite sound.wav -seconds_to_run 3600 -autoboot_script "$(CURDIR)/tools/mamesound.lua" robocop > run.log 2>&1
 music: $(BUILD)/mame/tunes/sound.txt
-	$(VPYTHON) -I tools/msxmusic.py build --maps $(BUILD)/mame/tunes/sound.txt $(BUILD)/conv
+	$(VPYTHON) -I tools/msxmusic.py build --maps $(if $(filter 1,$(V9K_ROM)),--v9k) $(BUILD)/mame/tunes/sound.txt $(BUILD)/conv
 
 # The effects and voices (tools/msxsfx.py): every command $05-$30, the stage's jingle $3B and the OKI's
 # $3E-$4F, each alone in MAME (tools/mamesound.lua), as the SCC's 8-bit PCM: build/conv/sfx.bin,
