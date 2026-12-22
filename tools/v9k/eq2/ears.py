@@ -2,7 +2,7 @@
 """tools/v9k/eq2/ears.py (eq2a, 2026-12-21): what a player hears in a whole game, round by round, held against round 1 and the arcade. Reads the runs of
 tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
 
-    ears.py RUN... [--only=levels,silence,ticks,effects,ring,same,phrases,voiced,quiet,clicks,sum,tails,balance,mix]     the tables (default: all)
+    ears.py RUN... [--only=levels,silence,ticks,effects,ring,same,phrases,voiced,sides,quiet,clicks,sum,tails,balance,mix]     the tables (default: all)
     ears.py RUN... --check       exit 1 when something is worse than round 1 bears (verdict() names each way)
     --arcade=FILE                where the arcade's own levels are kept (made from build/mame at the first call)
     --fxgain=G                   fx.wav's gain in openMSX's own mix (--fit=WHOLE RUN measures it: the same course recorded whole and in stems)
@@ -17,6 +17,7 @@ tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
   same      each playing of a tune against its longest one: every note, level and pitch the same, in the same order, and how far its clock strays
   phrases   the voices on the OPL4's wave part: each heard to its end, or cut by the next one of its slot (the arcade's own voice, so the arcade cuts it too)
   voiced    the voices that sound alone against the ROM's own samples: the right phrase at its right pitch
+  sides     what goes to one speaker alone (the recording has the sides added up): by the registers
   quiet     the chips that should be silent: with an OPL4 the PSG and the SCC's four music channels; without one, the FM
   clicks    jumps of the music's wave where no note, no level and no stop is written
   sum       openMSX's whole mix, and the OPL4's own two parts, added up: how often over the full scale
@@ -613,6 +614,26 @@ def phrases(runs):
     return tot
 
 
+def sides(runs):
+    """[(run, time, place, what)]: with an OPL4, whatever goes to one speaker alone, or to the chip's other output (the recording has the two sides added up): a channel's output bits
+    (C0h-C8h, 5-4), a voice's PAN and CH at its key-on (68h-7Fh, 4-0), the two mixes (F8h, F9h) left against right"""
+    print("\nSIDES. The music's channels, the voices and the mixes that do not go to both speakers alike")
+    out = []
+    for r in runs:
+        v = [(t, f"the FM's channel {int(f[0], 16) - 0xC0 + 9 * int(k)} to {('no side', 'the left alone', 'the right alone')[int(f[1], 16) >> 4 & 3]}")
+             for k in "01" for t, f in r.by[k] if 0xC0 <= int(f[0], 16) <= 0xC8 and int(f[1], 16) >> 4 & 3 != 3] if r.opl else []
+        for t, f in r.by["w"] if r.opl else []:
+            a, b = int(f[0], 16), int(f[1], 16)
+            if 0x68 <= a < 0x80 and b & 0x80 and b & 0x1F:
+                v.append((t, f"a voice with PAN {b & 15}, CH {b >> 4 & 1}"))
+            elif a in (0xF8, 0xF9) and b >> 3 & 7 != b & 7:
+                v.append((t, f"{'the FM' if a == 0xF8 else 'the voices'} mixed {b & 7} left, {b >> 3 & 7} right"))
+        v.sort()
+        print(f"  {r.name:8s} {len(v)}" + "".join(f"; {t:.2f} s, {r.place(t)}: {w}" for t, w in v[:4]))
+        out += [(r.name, t, r.place(t), w) for t, w in v]
+    return out
+
+
 def quiet(runs):
     print("\nQUIET. What the chips that have nothing to play are told: writes that could be heard")
     out = []
@@ -1035,6 +1056,8 @@ def report(runs, arc, only=None):
         res["phrases"] = phrases(runs)
     if want("voiced"):
         res["voiced"] = voiced(runs)
+    if want("sides"):
+        res["sides"] = sides(runs)
     if want("quiet"):
         res["quiet"] = quiet(runs)
     if want("clicks"):
@@ -1083,6 +1106,8 @@ def verdict(res):
         for h, nm, t, m in l[:3]:
             bad.append(f"{nm} {t:.3f} s, {p}: the music's wave jumps by {h:.3f} (usual {m:.3f}) with nothing written there")
     bad += [f"{nm} {t:.1f} s, {p}: {TUNES[q]} plays other notes from its second {d:.2f} on" for nm, t, p, q, d, off in res.get("same", []) if d is not None]
+    for nm, t, p, what in res.get("sides", [])[:5]:
+        bad.append(f"{nm} {t:.2f} s, {p}: not to both speakers alike: {what}")
     for nm, t, p, what in res.get("quiet", [])[:5]:
         bad.append(f"{nm} {t:.2f} s, {p}: {what}")
     for p, l in res.get("phrases", {}).items():

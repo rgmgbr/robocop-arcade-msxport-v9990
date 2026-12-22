@@ -85,6 +85,8 @@ class Game:
             if fault == "notes" and r == 4:                 # (one note of the boss's tune other than in round 1)
                 i = [i for i, (u, e) in enumerate(self.log) if e == self.key and t + 24 < u < t + 33][5]
                 self.log[i] = (self.log[i][0], self.key[:-1] + "B")
+            if fault in ("side", "pan") and r == 4 and opl:
+                self.log.append((t + 7, "0 C3 11" if fault == "side" else "w 69 87"))
             if fault == "psg" and r == 4:
                 self.log.append((t + 7, "P 8 0C" if opl else "0 B0 2A"))
         v = 2.0
@@ -166,11 +168,12 @@ class Ears(unittest.TestCase):
 
     def test_faults(self):
         for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused"),
-                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("phrase", "$48 is not the ROM's"), ("pitch", "$48 is not the ROM's"),
+                            ("notes", "other notes"), ("psg", "PSG channel A"), ("voice", "$48 stopped"), ("phrase", "$48 is not the ROM's"), ("pitch", "$48 is not the ROM's"), ("side", "channel 3 to the left alone"),
+                            ("pan", "PAN 7"),
                             ("tune", "has not there"), ("effect", "$25 is 6.0 dB softer"),
                             ("rough", "rough from end to end")):
             for opl in (1, 0):
-                if fault in ("voice", "phrase", "pitch") and not opl:       # (no wave part)
+                if fault in ("voice", "phrase", "pitch", "side", "pan") and not opl:       # (no OPL4's part)
                     continue
                 with self.subTest(fault, opl=opl):
                     bad, _ = self.hear(fault, opl)
