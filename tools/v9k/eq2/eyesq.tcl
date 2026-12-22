@@ -2,10 +2,13 @@
 # tools/v9k/eq2/look.py. Before sourcing:
 #   ::eq_o     the runs' folder;  ::eq_p, ::eq_f5, ::eq_inv   the prefixes of a D4 build (plain, CHEAT=1, CHEAT=1 INVULN=1; PRE.rom with its labels beside it)
 #   ::eq_only  the courses: those of tools/v9k/hv1/chipq.tcl by their names (r1 r2 r4c r5c bn f5 f5d o1 o2 o4 o5 g1 g2 i5 idle), then "chain" (rounds 2, 3, 4 and
-#              5 by keys to their real ends, the name entry, the front), then "soak" (::eq_seeds, tools/v9k/eq1/soak.tcl's own form)
+#              5 by keys to their real ends, the name entry, the front), then "soak" (::eq_seeds, tools/v9k/eq1/soak.tcl's own form). "more": ::eq_more's, each a
+#              list as chipq.tcl's cq_run takes it (NAME MACHINE PREFIX SECONDS KEYS ?F5S? ?HOOK? ?EXTRA?)
+# The chain needs an openMSX just booted, alone in its ::eq_then's line, and labels beside its ROM as tools/v9k/nft57/chain57.tcl reads them (vq_<name>/, made by
+# tools/v9k/m2t45/mkp45.sh).
 #   ::eq_tail  the chain's seconds from round 2's clear on (540);  ::eq_then {FILE ...}  lists like this one's own, sourced one after another when it is over
 # The files of a course lie in ::eq_o/NAME (the chain's marks in chain/, a seed's in soak/sNNNNN). ::eq_o/EYES.done when all is over.
-foreach {n v} {eq_only {r1} eq_seeds {} eq_tail 540 eq_f5 "" eq_inv "" eq_then {}} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {eq_only {r1} eq_more {} eq_seeds {} eq_tail 540 eq_f5 "" eq_inv "" eq_then {}} { if {![info exists ::$n]} { set ::$n $v } }
 set ::EQ_DIR [file dirname [file normalize [info script]]]
 set ::EQ_T [file dirname $::EQ_DIR]
 file mkdir $::eq_o
@@ -29,7 +32,8 @@ proc eq_go {} {
         set ::eq_only [lsearch -all -inline -regexp $::eq_only {^(chain|soak)$}]
         set ::cq_o $::eq_o; set ::cq_p $::eq_p; set ::cq_f5 $::eq_f5; set ::cq_inv $::eq_inv; set ::cq_only $l; set ::cq_rule 1; set ::cq_crc 0
         set f [file join $::EQ_T hv1 chipq.tcl]
-        uplevel #0 [eq_map [eq_read $f] [list {[info script]} $f {source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end} {eq_eyes $::bn_o}]]
+        uplevel #0 [eq_map [eq_read $f] [list {[info script]} $f {source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end} {eq_eyes $::bn_o} \
+            {cq_run zero $cq_gt $::cq_p 12 {0 -}} {cq_run zero $cq_gt $::cq_p 12 {0 -}; foreach c $::eq_more { cq_run {*}$c }; set ::eq_more {}}]]
         lappend ::bn_queue eq_next
         return
     }

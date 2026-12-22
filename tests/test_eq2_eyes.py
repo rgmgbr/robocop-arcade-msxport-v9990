@@ -86,7 +86,12 @@ class Eyes(unittest.TestCase):
                 shown += 1
                 for rep in range(stands):
                     t = n * F.FRAME
-                    st = F.STATE.pack(1, 1, 0, 0, n // 2, x, 50, 200, 100, 0, 9, 3, 1, 0, 0, 0, 0)
+                    over = fault == "last" and k >= at          # (a round's end: its last frame in other colours, then the display off)
+                    if over and k == at and rep == 1:
+                        p[4:12] = 31
+                    if over and k > at:
+                        regs[8] = 0x02
+                    st = F.STATE.pack(1, 1, 2 * over, 2 * over, n // 2, x, 50, 200, 100, 0, 9, 3, 1, 0, 0, 0, 0)
                     r = bytearray(516)
                     r[6], r[515] = shown, 1
                     r += np.array([2 * i + k // 3 % 2 for i in range(6)] + [0xFFFF] * 250, "<u2").tobytes()          # (what the program holds each pattern for)
@@ -121,7 +126,8 @@ class Eyes(unittest.TestCase):
 
     def test_each_fault_is_found(self):
         for fault, kind in (("patch", "flash"), ("patch", "slot"), ("gone", "hole"), ("scroll", "back"), ("figure", "back"), ("tile", "tile"), ("held", "held"), ("miss", "miss"), ("tear", "slip"),
-                            ("late", "slip"), ("switch", "disp"), ("palette", "repaint"), ("palette", "band"), ("crowd", "cut")):
+                            ("late", "slip"), ("switch", "disp"), ("palette", "repaint"), ("palette", "band"), ("crowd", "cut"),
+                            ("last", "last"), ("last", "repaint")):
             kinds, _ = self.make(fault)
             self.assertIn(kind, kinds, fault)
 

@@ -28,7 +28,9 @@ What is met, each with its time, its place on the screen and its size (dots; lin
   band      a line whose palette is not the one it has in this round
   colour    a colour that this round shows for a moment only
   repaint   dots that change their colour from one picture to the next as the palette of their line changed, the scroll taken out (120 or more; how far: the
-            greatest step of a channel, of 31)
+            greatest step of a channel, of 31); in the passages of a round too ("passage")
+  last      the last frame before the display goes off is not the frame before it (120 dots or more): what was taken away while the page still showed (a closing's
+            last rows and a text's last letter are natural); with the lines, from that frame's first one, at which R#9 went to 0 (the bands' interrupts) and the display off
   dark      the display off, or a screen of one colour, in the play
   map       the scenery that is not the map's at the camera's place: names (rounds 1 and 2) or dots (rounds 4 and 5) of the two layers, held against the converter's
             data in every picture of the play (tools/v9k/eq1/soak.py's models; not the last fights' own layers)
@@ -45,7 +47,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 from film import FRAME, H, W, Film, png  # noqa: E402
 
-KINDS = "flash hole back slip disp held cut miss cell slot tile band colour repaint dark map alien".split()
+KINDS = "flash hole back slip disp last held cut miss cell slot tile band colour repaint dark map alien".split()
 MIX = np.random.default_rng(7).integers(1, 1 << 62, 64, dtype=np.uint64) | np.uint64(1)
 PATCH = 40
 
@@ -248,8 +250,12 @@ class Eye:
         tab = []
         sw = None                           # a switching of the display that waits for the next picture
         r8 = None
+        f1 = f2 = None                      # the two frames before
         for fr in film.frames():
             ch = film.chip
+            if f1 is not None and f1.on and not fr.on and f2.on:
+                self.last(f2, f1)
+            f2, f1 = f1, fr
             if sw is not None:
                 k = int((fr.rgb[sw[1]:] != 0).sum()) if not sw[2] else 0
                 k = max(k, sw[3])
@@ -306,8 +312,8 @@ class Eye:
                 self.enter(q, ch, cur)
                 if play and fr.on:
                     self.scenery(fr, ch)
-                    if cur is not None and cur.play and cur.fr.on:
-                        self.repaint(cur.fr, fr)
+                if fr.on and at != "front" and cur is not None and cur.fr.on and place(cur.fr.s) == at:
+                    self.repaint(cur.fr, fr, not (play and cur.play))
                 if cur is not None and p1 is not None:
                     self.three(p1, cur, q)
                     if p2 is not None:
@@ -323,7 +329,21 @@ class Eye:
         (self.run / "look.json").write_text(json.dumps(out, default=lambda v: v.item()))
         return self
 
-    def repaint(self, a, b):
+    def last(self, a, b):
+        """B the last frame shown before the display went off, A the one before it"""
+        m = a.rgb != b.rgb
+        n = int(m.sum())
+        if n < 120:
+            return
+        y, x = np.nonzero(m)
+        at = {}
+        for f in (a, b):
+            for t, k, r, v in f.ev:
+                if k == 2 and (r == 9 and not v or r == 8 and not v & 0x80):
+                    at.setdefault(f"R#{r}", round((t - b.t) / (FRAME / 262), 1))
+        self.met("last", b, n, (x.min(), y.min(), x.max() + 1, y.max() + 1), off=at)
+
+    def repaint(self, a, b, passage=False):
         """the palette of a line changed between two pictures: the dots that have another colour for it, the scroll taken out (a figure's: those that kept their entry)"""
         d = a.pals != b.pals
         if not d.any():
@@ -347,7 +367,7 @@ class Eye:
         y, x = np.nonzero(m)
         ent = sorted({int(e) for e in np.unique(b.idx[m])})
         self.met("repaint", b, n, (x.min(), y.min(), x.max() + 1, y.max() + 1), far=int(far.max()), much=int((far >= 6).sum()), entries=ent[:20], prev=round(a.t, 4),
-                 fig=int((m & (b.src == 3)).sum()))
+                 fig=int((m & (b.src == 3)).sum()), **(dict(passage=True) if passage else {}))
 
     def scenery(self, fr, ch):
         if Eye.maps is None:
