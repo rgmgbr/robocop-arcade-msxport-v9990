@@ -361,6 +361,24 @@ class Courses(unittest.TestCase):
                  "P bd 0.0 6010 0 8 e0 c1A1510 : 3", "P bt 2.2 6010 0 8 e17 c180301 : 0", "P bk 4.4 6010 0 8 A i1 g2 f0 : 2", "E 5.05614 the display off, line 214: 0.0 6010 0 8"]
         self.assertEqual(self.judged([*self.GOOD, *right], head=self.HEAD + " cal 0,0.02"), (0, "f5: 100 frames, 2 commands, to 290.000 s: every rule kept\n"))
 
+    def test_a_place_of_round_1s_code_has_its_name_on_every_map(self):
+        """rounds 4 and 5 keep most of round 1's page 0 under their pieces: a palette run that came late there was told as `m4q_e+183`, the end of a piece, not as swap's"""
+        import chip
+        with tempfile.TemporaryDirectory() as d:
+            pre = str(Path(d) / "game")
+            for k, x in (("", "main:\tequ $4100\n"), (".far31", "sw1:\tequ $035a\ncw1:\tequ $02b0\n"), (".far35", "m4q_s:\tequ $02ae\nm4q_e:\tequ $02b1\nm4_x:\tequ $0800\n")):
+                Path(f"{pre}{k}.labels").write_text(x)
+            n = chip.Names(pre)
+            self.assertEqual([n.name(a, 9, m) for a, m in ((0x368, "4"), (0x2AF, "4"), (0x803, "4"), (0x368, "1"), (0x2AF, "1"))],
+                             ["p0 sw1+14", "p0 m4q_s+1", "p0 m4_x+3", "p0 sw1+14", "p0 02AF"])
+
+    def test_what_changes_behind_a_display_off(self):
+        """rule 15: GAME OVER of round 1 (v9b_over) moves the scroll right behind the display's bit, at whatever line the V9958's blank stands: with the two chips out of
+        step in the picture. Round 1's own, so it is told as such (OFF); the same thing anywhere else is a fault"""
+        import chip
+        for w, who, ok in (("1.1", "v9b_over+37", True), ("0.0", "vf_p1+15", True), ("2.2", "m2_over+40", False), ("1.1", "vcl7+23", False), ("4.4", "flr8+6", False)):
+            self.assertEqual(chip.right(chip.OFF, w, who), ok, (w, who))
+
     def test_each_rule_left_is_told(self):
         for n, row in ((1, self.GOOD[0].replace("wm00FF", "wmFFFF")), (2, self.GOOD[0].replace("ce1", "ce0")), (4, "P w7 2.2 6010 0 8 v2 b2 : 1"),
                        (8, "G R19 2.2 6010 0 8 b0 ch d1 : 1"), (7, "P w1 2.2 6010 0 8 ei0 b0 : 3"), (9, self.GOOD[0].replace("{1111", "{1110")),
