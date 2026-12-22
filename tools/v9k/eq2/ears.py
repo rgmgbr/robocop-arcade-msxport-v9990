@@ -739,7 +739,10 @@ def tails(runs):
                 p = r.cut(m, t + 0.3, u - 0.02)
                 if len(p) and db(p.max()) > -70:
                     i = int(np.argmax(p))
-                    out.append((r.name, t + 0.3 + i * HOP, "music after a stop", float(db(p.max()))))
+                    k = min(100, len(p) - 10)               # (a note let go dies away by its own release: a second later it is softer, and it never grows)
+                    fall = float(db(p[:10].mean()) - db(p[k:k + 10].mean())) / (k * HOP) if k > 20 else 0.0
+                    dying = fall > 3.0 and i < 10
+                    out.append((r.name, t + 0.3 + i * HOP, f"a dying note after a stop ({fall:.0f} dB a second)" if dying else "music after a stop", float(db(p.max()))))
         if r.opl:
             on, busy = {}, []
             for t, k, f in r.ev:
@@ -935,6 +938,8 @@ def verdict(res):
     for p, l in res.get("phrases", {}).items():
         bad += [f"{r.name} {t:.2f} s, {p}: the voice ${c:02X} {why}" for r, t, c, n, why in l if why in ("never began", "stopped")][:5]
     for nm, t, what, v in res.get("tails", []):
+        if what.startswith("a dying note"):
+            continue
         pl = next(r.place(t) for r in res["runs"] if r.name == nm)
         bad.append(f"{nm} {t:.2f} s, {pl}: {what} at {v:.0f} dB")
     for c, l in res.get("balance", (0, {}))[1].items():
