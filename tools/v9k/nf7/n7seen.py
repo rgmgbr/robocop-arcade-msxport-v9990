@@ -261,7 +261,7 @@ def main(argv):
     span = opt("--pics")
     c = Course(argv[1], argv[2], tuple(int(v) for v in span.split("-")) if span else None)
     name, bad = Path(argv[1]).name, 0
-    print(f"{name}: {len(c.ns)} pictures" + (f"; WRONG {dict(c.c.err)}" if c.c.err else ""))
+    print(f"{name}: {len(c.ns)} pictures; {c.c.gate()}" + (f"; WRONG {dict(c.c.err)}" if c.c.err else ""))
     if "--blink" in argv:
         bl = blinks(c, int(opt("--blink", 40)))
         why = collections.Counter(explained(b) for b in bl)

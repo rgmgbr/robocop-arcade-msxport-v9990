@@ -83,6 +83,15 @@ class Check(j4chk.Check):
         self.rk = {k: int(v, 16) for k, v in re.findall(r"^(M5_RK|N3_RK_\w+):\s+equ\s+\$([0-9a-f]+)", far.read_text(), re.M)} if far.exists() else {}
         self.crate, self.rknames = {}, collections.Counter()
 
+    def gate(self):
+        """whether the run (run()) was played with the crowd's gate, in words: with it switched off (msx/ram.inc W5_OFF: the runs beside MAME) the
+        crowd is the arcade's, and who loses lines then says nothing about the game (hw62s)"""
+        a = self.L.get("W5_OFF")
+        if not a:
+            return "no gate of round 5's in this ROM"
+        off = sum(bool(q[0].b(a)) for q in self.done.values())
+        return f"THE CROWD'S GATE OFF in {off} of {len(self.done)} pictures: the arcade's crowd, fuller than the game's ever is" if off else "the crowd's gate on, as it is played"
+
     # --- the roof's crate in layer A (step nf9)
     def prepare(self, pics):
         super().prepare(pics)
