@@ -531,7 +531,7 @@ def torn_sheet(prefixes, png):
 
 # --- where the program was
 RING = set("""PCM_ISR pcm_back rfi_on rfo_fr rfi_off w_pcm_vbl w_pcm_split x_pcm_lf x_pcm_line x_pcm_split xpp1 xpp2 pcm_sync ps0 psg ps1 ps_slot head_pcm arm_split arm_r19 asp1 set_isr pcm_now
-ps_refill pr_due pr_n pr_go pr_1 pr_2 pr_bank pr_nx pr_st sr_end sr_x sr_due sr_now V9_GATE v9_gate psv ps_ref60 pr_now pr_left pr_o1 pr_o2 pr_few pr_last pr_over V9F2_AT""".split())
+ps_refill pr_due pr_n pr_go pr_1 pr_2 pr_bank pr_nx pr_st sr_end sr_x sr_due sr_now V9_GATE v9_gate psv ps_ref60 pr_now pr_left pr_o1 pr_o2 pr_few pr_last pr_over V9F2_AT plf_g plf_x plf_s ps1c""".split())
 
 
 def prof(d):
@@ -565,13 +565,19 @@ def prof(d):
 SKIP = {"P", "I"}
 
 
+START = 7                                       # (seconds: the game has cleared its RAM by then, before it the lines show what the memory held)
+
+
 def lines(d, name):
+    """a run's lines but those that tell the machine itself; the sound's without the bytes into the OPL4's memory: at each start of a game the probe of its size puts back what it found there
+    (msx/opl4/okiload.asm oi_ram), and what is played out of it is in the sound as heard"""
     p = Path(d) / name
     out = []
     for ln in p.read_text().splitlines() if p.exists() else ():
-        if name == "soak.txt" and ln.split()[1] in SKIP:
+        w = ln.split()
+        if name == "soak.txt" and (w[1] in SKIP or float(w[0]) < START):
             continue
-        out.append(ln)
+        out.append(" ".join(w[:3]) if name == "margin.snd" else ln)
     return out
 
 
@@ -602,7 +608,7 @@ def same(runs):
         if w:
             rc |= bool(w[1])
             print(f"  {'the sound as heard':32s} {w[0] - w[1]} of {w[0]} samples the same" + (f"; the first other one at {w[3]} s, {w[2]} of 32768 at the most" if w[1] else ""))
-        for name, what in (("soak.txt", "the logic's states and events"), ("chip.frames", "the frames' work"), ("fm.txt", "the FM's notes and levels"), ("margin.snd", "the sound chips' bytes"),
+        for name, what in (("soak.txt", "the logic's states and events"), ("chip.frames", "the frames' work"), ("fm.txt", "the FM's notes and levels"), ("margin.snd", "the bytes to the sound chips"),
                            ("margin.see", "the pictures as shown")):
             x, y = lines(a, name), lines(b, name)
             n = min(len(x), len(y))

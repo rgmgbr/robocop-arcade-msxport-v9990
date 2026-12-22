@@ -32,7 +32,7 @@
 #   V9958's frames stood from the V9990's then (lines), the V9990's line; FX? a write to the ring that is not its next sample's; LATE a frame whose work ended in the picture
 # OUT/margin.see (::mg_see N > 0: every Nth frame): "T M.R FLOW CRCs": what the picture shows, layer A's cells, layer B's, the sprites', the palette, the registers: only
 #   memory that a dot can come from, so that two runs whose power-on memories differ compare (margin.py --same)
-# OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order), and of the PSG's and the SCC's registers
+# OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order) but its memory's, of the PSG's and the SCC's registers, and of the bytes into its memory
 # OUT/lSSS.SSS.*  (::mg_drawat {S ...}: seconds of LATE lines, in a run played again): the picture's state at its first line (tools/v9k/bn2/bnshot.tcl) and, in .late, each byte that
 #   the frame's work wrote after it: LINE ADDRESS VALUE (margin.py --torn draws the picture as the beam met it)
 # OUT/sound.wav (::mg_wav 1): the whole mix from second 0.5 on, 44,100 Hz, two channels (10 MB a minute): what the OPL4 plays out of a part of its memory that the game never wrote is in
@@ -267,7 +267,7 @@ proc mg_sw {} {
 proc mg_op {} {
     set p [expr {$::wp_last_address & 0xFF}]
     set v $::wp_last_value
-    append ::mg_so [binary format cc $p $v]
+    append [expr {$p == 0x7F && $::mg_wr == 6 ? {::mg_sm} : {::mg_so}}] [binary format cc $p $v]
     set t [machine_info time]
     set w [expr {$p < 0xC0 ? {wv} : {fm}}]
     set dat [expr {$p & 1}]
@@ -285,8 +285,9 @@ proc mg_sec {} {
     after time 1 mg_sec
     set c ""
     foreach d $::mg_sdb { append c [debug read_block $d 0 [debug size $d]] }
-    puts $::mg_fs "[format %.4f [machine_info time]] [format {%08X %08X} [zlib crc32 $::mg_so] [zlib crc32 $c]]"
+    puts $::mg_fs "[format %.4f [machine_info time]] [format {%08X %08X %08X} [zlib crc32 $::mg_so] [zlib crc32 $c] [zlib crc32 $::mg_sm]]"
     set ::mg_so ""
+    set ::mg_sm ""
 }
 
 # --- the program's place, each 10 microseconds
@@ -387,7 +388,7 @@ proc mg_on {o} {
     }
     foreach a {mg_h mg_lo mg_hi mg_n mg_ot} { array unset ::$a }
     foreach {n v} {mg_t -1 mg_w "" mg_kv 0 mg_rdy 0 mg_ke -1 mg_p0 -1 mg_p1 -1 mg_np 0 mg_ls 0 mg_ln 0 mg_lx 0 mg_his {} mg_hl -1 mg_ha 0 mg_hk 0 mg_l0 - mg_lm - mg_busy 0 mg_wl "" mg_sf 0
-        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_wr 0 mg_df "" mg_rn 0 mg_ra {"" 0 0} mg_rf 0 mg_rh -99 mg_rl 0 mg_re 0 mg_ic 0 mg_va -1 mg_vc 0} { set ::$n $v }
+        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_sm "" mg_wr 0 mg_df "" mg_rn 0 mg_ra {"" 0 0} mg_rf 0 mg_rh -99 mg_rl 0 mg_re 0 mg_ic 0 mg_va -1 mg_vc 0} { set ::$n $v }
     array set ::mg_ot {fm -1 wv -1}
     # chip.tcl's procedures (sourced anew by each run) with these looks before them
     foreach p {ch_w1 ch_w6 ch_w3 ch_shown} { catch { rename ${p}_mg {} }; rename $p ${p}_mg }

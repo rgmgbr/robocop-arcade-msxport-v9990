@@ -130,7 +130,7 @@ proc sk_speed {p} {
     set ::r800_freq [expr {round(71590.90 * $p)}]
     set ::r800_freq_locked off
 }
-proc sk_fill {k} {
+proc sk_fill {k} {                              ;# (as the cartridge's start first runs: what the BIOS finds moves its own time by microseconds, and the courses would part)
     if {$k eq "rand"} return
     if {[string is integer -strict $k] && $k ne "00"} {
         expr {srand($k * 13 + 5)}
@@ -149,7 +149,12 @@ proc sk_fill {k} {
             foreach {r g u z} $l { lappend m [expr {$r & 0x9F}] [expr {$g & 31}] [expr {$u & 31}] 0 }
             set s [binary format c* $m]
         }
-        debug write_block $d 0 $s
+        # (left as they are: page 3's segment from E000h on, the BIOS's; the turbo R's copies of its ROMs in the last 64 KiB; the first half of the V9958's memory, whose text this
+        # edition shows on the machine's own screen)
+        set l [list 0 $n]
+        if {$d eq "VRAM"} { set l [list 65536 $n] }
+        if {$d eq "Main RAM"} { set a [expr {([debug read ioports 0xFF] & ($n / 16384 - 1)) * 16384}]; set l [list 0 [expr {$a + 0x2000}] [expr {$a + 0x4000}] [expr {$n - 65536}]] }
+        foreach {a e} $l { if {$e > $a} { debug write_block $d $a [string range $s $a [expr {$e - 1}]] } }
     }
 }
 
@@ -513,7 +518,6 @@ proc sk_hook {} {
     foreach k [lsort [array names ::sk]] { lappend l $k $::sk($k) }
     sk_put "P $l rom [file tail $::bn_n] prefix $::bn_n"
     sk_speed $::sk(speed)
-    sk_fill $::sk(fill)
     set ::sk_opl [string match "*M" $::sk(machine)]
     catch { array unset ::bl43 }                ;# (tools/v9k/nf2/r5pilot.tcl reads them once: another build's in this session)
     array unset ::sk_sn
@@ -532,7 +536,7 @@ proc sk_hook {} {
     debug set_watchpoint write_io 0x66 {($::wp_last_value & 1)} {incr ::sk_vi}
     debug set_watchpoint write_mem $::rg_label(flow) {} { sk_put "L flow $::wp_last_value"; if {$::wp_last_value != 0} { incr ::sk_ends } }
     debug set_watchpoint write_mem $::rg_label(mus_q) {$::wp_last_value != 0} { sk_put "C $::wp_last_value" }
-    debug set_bp $::rg_label(init) {} { if {[incr ::sk_ni] > 1} { sk_fault "reset the cartridge's start run again ($::sk_ni)" } }
+    debug set_bp $::rg_label(init) {} { if {[incr ::sk_ni] == 1} { sk_fill $::sk(fill) } else { sk_fault "reset the cartridge's start run again ($::sk_ni)" } }
     debug set_bp 0 {} { if {[machine_info time] > 1} { sk_fault "reset address 0 run, sp [format %04X [reg SP]] from [format %04X [peek16 [reg SP]]]"; if {$::sk_fx > 3} { sk_giveup } } }
     # (a restart wipes page 3's RAM, the stack's room too: read before it, painted again after: msx/game.asm restart, rs_det. Every passage comes by rs_det,
     # front_mode telling to where: 0 the attract, 1 the title's start, 2 the next round, 3 the shooting range, 4 the name entry)

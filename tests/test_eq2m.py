@@ -261,8 +261,8 @@ bn_done
         self.assertRegex(p, r"set ::sk\(speed\) 100\n\s+set ::sk\(fill\) rand")
         prog = "\n".join(re.search(rf"(?m)^proc {n} (?:.*\n)*?\}}$", text)[0] for n in ("sk_speed", "sk_fill")) + r"""
 set ::log {}
-proc debug {how args} { switch $how { list { return {{Main RAM} VRAM {Sunrise GFX9000 VRAM} {Sunrise GFX9000 palette} {Sunrise MoonSound wave RAM} {x SCC SCC} {VDP regs}} } size { return [dict get {{Main RAM} 131074 VRAM 131072 {Sunrise GFX9000 VRAM} 524288 {Sunrise GFX9000 palette} 256 {Sunrise MoonSound wave RAM} 655360 {x SCC SCC} 256} [lindex $args 0]] }
-    write_block { binary scan [lindex $args 2] cu8 l; lappend ::log "[lindex $args 0]:[string length [lindex $args 2]]:$l" } } }
+proc debug {how args} { switch $how { list { return {{Main RAM} VRAM {Sunrise GFX9000 VRAM} {Sunrise GFX9000 palette} {Sunrise MoonSound wave RAM} {x SCC SCC} {VDP regs}} } size { return [dict get {{Main RAM} 524288 VRAM 131072 {Sunrise GFX9000 VRAM} 524288 {Sunrise GFX9000 palette} 256 {Sunrise MoonSound wave RAM} 655360 {x SCC SCC} 256} [lindex $args 0]] } read { return 0xE0 }
+    write_block { binary scan [lindex $args 2] cu8 l; lappend ::log "[lindex $args 0]:[lindex $args 1]+[string length [lindex $args 2]]:$l" } } }
 foreach s {100 80} { sk_speed $s; puts "$::r800_freq_locked [expr {[info exists ::r800_freq] ? $::r800_freq : 0}]" }
 foreach k {rand FF 00 7} { set ::log {}; sk_fill $k; puts [join $::log |] }
 """
@@ -270,12 +270,13 @@ foreach k {rand FF 00 7} { set ::log {}; sk_fill $k; puts [join $::log |] }
         self.assertEqual((a.returncode, a.stderr), (0, ""))
         out = a.stdout.splitlines()
         self.assertEqual(out[:3], ["on 0", "off 5727272", ""])
-        self.assertEqual([x.split(":")[:2] for x in out[3].split("|")], [["Main RAM", "131074"], ["VRAM", "131072"], ["Sunrise GFX9000 VRAM", "524288"], ["Sunrise GFX9000 palette", "256"],
-                                                                        ["Sunrise MoonSound wave RAM", "655360"], ["x SCC SCC", "128"]])
-        self.assertIn("Main RAM:131074:255 255 255", out[3])
-        self.assertIn("palette:256:159 31 31 0 159", out[3])
-        self.assertIn("Main RAM:131074:0 0 0", out[4])
+        self.assertEqual([x.split(":")[:2] for x in out[3].split("|")], [["Main RAM", "0+8192"], ["Main RAM", "16384+442368"], ["VRAM", "65536+65536"], ["Sunrise GFX9000 VRAM", "0+524288"],
+                                                                        ["Sunrise GFX9000 palette", "0+256"], ["Sunrise MoonSound wave RAM", "0+655360"], ["x SCC SCC", "0+128"]])
+        self.assertIn("Main RAM:0+8192:255 255 255", out[3])
+        self.assertIn("palette:0+256:159 31 31 0 159", out[3])
+        self.assertIn("Main RAM:0+8192:0 0 0", out[4])
         self.assertEqual(len(set(out[5].split("|")[0].split(":")[2].split())) > 4, True)
+        self.assertRegex(text, r"rg_label\(init\) \{\} \{ if \{\[incr ::sk_ni\] == 1\} \{ sk_fill \$::sk\(fill\) \} else")        # (at the cartridge's first instruction: the BIOS's own time stays the same)
 
     def test_the_lists_of_the_paces_are_a_chain_with_the_same_hands(self):
         """paces.py's lists sourced one after another as soak.tcl does it (its last lines), each seed's plan made by its own sk_plan"""
@@ -376,9 +377,10 @@ class Table(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         for n, crc in (("a", "1"), ("b", "1"), ("c", "2")):
             (d / n).mkdir()
-            (d / n / "soak.txt").write_text(f"0.1 P fill {n}\n1.0 R 1 1\n")
-            for f in ("chip.frames", "fm.txt", "margin.snd"):
+            (d / n / "soak.txt").write_text(f"0.1 P fill {n}\n1.0 s {n}\n8.0 R 1 1\n")          # (what the RAM held before the game cleared it is no fault)
+            for f in ("chip.frames", "fm.txt"):
                 (d / n / f).write_text("1 2 3\n")
+            (d / n / "margin.snd").write_text(f"9.0 AA BB {n}\n")          # (nor what the probe of the OPL4's memory puts back)
             (d / n / "margin.see").write_text(f"1.0 1.1 0 A B S {crc} R\n")
         with contextlib.redirect_stdout(io.StringIO()) as told:
             self.assertEqual(margin.same([d / "a", d / "b"]), 0)
