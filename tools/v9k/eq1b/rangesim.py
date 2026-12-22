@@ -102,7 +102,7 @@ class Machine(z80mini.Z80):
             self.reg[self.sel] = v
             self.regs.append((self.lt(), self.sel, v))
             if self.sel == 52:
-                self.ce = self.t + self.fill
+                self.ce = self.t + self.fill * (2.2 if self.reg[8] & 0x80 else 1)
                 self.cmds.append(self.lt())
             if self.inc:
                 self.sel = (self.sel + 1) & 63
@@ -231,20 +231,23 @@ class Range:
         return c.pc == self.l[stop]
 
     def way_in(self, fill):
-        """b9_in from the text's display-off (just after a frame's interrupt, frame 0) to the round's first step, a command taking `fill` ms: when, in
-        frames, came the first change of the page (names, colours, registers, a command), the display on, the fill, the range's own colours"""
+        """b9_in from the text's display-off (just after a frame's interrupt, frame 0) to the round's first step, a command taking `fill` ms (twice
+        as long with the display on: openMSX's fill of the text page takes 18 and about 40): when, in frames, came the first change of the page (its
+        names, colours, registers; the fill of the black text page with black is none), the display on, and the blank that wrote the range's 144
+        bytes of colours (None: not yet there at the first step, whose picture then takes their place: they are lost)"""
         c, l, m = self.c, self.l, self.m
         for k in ("b9_ras", "b9_rdy", "b9_ldg", "b9_hn"):
             m.raw[l[k]] = 0
-        c.reg[9], c.fill, c.ce = 1, fill * 1000, 0.0
+        c.reg[8], c.reg[9], c.fill, c.ce = 2, 1, fill * 1000, 0.0
         c.t, c.k, c.seen, c.flags = (262 + 0.7) * LINE, 262, 261, 0
         c.log, c.regs, c.vram, c.cmds = [], [], [], []
         if not self.go("b9_in", "bn_init", 40):
             raise RuntimeError("b9_in: no end")
         on = [t for t, r, v in c.regs if r == 8 and v & 0x80]
-        first = min([c.vram[0], c.cmds[0], min(t for t, r, v in c.regs if r != 8)] + [f * 262 + k for f, k, clk, e in c.log[:1]])
-        own = next(f * 262 + k for f, k, clk, e in c.log if f * 262 + k > on[0])
-        return [x / 262 - 1 for x in (first, on[0], c.cmds[0], own)]
+        first = min([c.vram[0], min(t for t, r, v in c.regs if r != 8 and r < 32)] + [f * 262 + k for f, k, clk, e in c.log[:1]])
+        n = Counter(f for f, k, clk, e in c.log if k < 50 and f * 262 + k > on[0])
+        own = min((f for f in n if n[f] >= 144), default=None)
+        return first / 262 - 1, on[0] / 262 - 1, None if own is None else own - 1
 
     def dead(self, frames):
         """a V9990 that raises no interrupt flag any more: the round's clock (vbl_count) after each of so many V9958 frames"""
