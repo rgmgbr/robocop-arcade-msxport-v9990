@@ -143,11 +143,8 @@ b9_in:                          ; the range comes as the arcade's (MAME 1176-118
         ld a,(vbl_count)        ; for 2, the range without its texts for 1, then the round's first step with all
         ld (b9_bk),a
         call b9_lda             ; the data loaded to its end
-        ld b,1                  ; (eq1b) a whole frame with the display off before the page's cells and colours change, as
-        call b9_wt              ; msx/v9k/v9text.asm fl_v9fr; the rest fits the second black frame
         ld a,V9BT_BANK
         call map8
-        call b9_tcl             ; T black again, for the rating
         call b9_mkr
         xor a
         call b9_naf             ; layer A: empty cells and the score
@@ -155,10 +152,12 @@ b9_in:                          ; the range comes as the arcade's (MAME 1176-118
         ld hl,B9_NA+2*3
         ld de,score
         call b9_bcd
-        call b9_lst             ; its rows, at once (the display off)
-        ld hl,B9_RL
-        call b9_rwr+B9D
+        call b9_lst
         call b9_ce
+        ld b,1                  ; (eq1b) a whole frame with the display off before the page's names and colours change, as
+        call b9_wt              ; msx/v9k/v9text.asm fl_v9fr
+        ld hl,B9_RL             ; its rows, at once
+        call b9_rwr+B9D
         di                      ; the text states' colours in bank 0, the others black: the range not seen yet (layer B on
         ld a,13                 ; one of them)
         out (V9B_SEL),a
@@ -182,6 +181,8 @@ b9in1:  xor a
         sub 2                   ; from this one on all the same)
         ld (b9_bk),a
         call b9_don             ; (the score alone)
+        call b9_tcl             ; T black again, for the rating: no name shows its cells now (1 frame; until eq1b it was in
+                                ; the black, straight after the display-off)
         ld b,3
         call b9_wt
         ld hl,B9_PL             ; the range with the next frame: banks 1-3, the line interrupt on
@@ -724,7 +725,9 @@ b9p1:   ei                      ; blank lasts (VR 1; 2,048 turns at most). (EI i
         or c
         jr nz,b9p1
 b9p4:   di                      ; none came (a VI served past line 227, or by the V9958's frames): now, an entry in each
-        call b9_hir+B9D         ; line's blank
+        ld a,(b9_hn)            ; line's blank (unless it came between the two tests)
+        or a
+        call z,b9_hir+B9D
 b9p3:   di
         ld hl,b9_busy
         ld a,(hl)
