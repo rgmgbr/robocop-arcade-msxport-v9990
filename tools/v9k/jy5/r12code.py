@@ -69,6 +69,15 @@ MEANT = [
     ("far31", "vq_v", 14, "vq_v", 16, "msx/v9k/v9r.asm: the line interrupt set by way of V9_ILH: one test and two jumps more at each VI in play"),
     ("far30", "v9b_isr", 16, "v9b_isr", 18, "msx/v9k/v9boot.asm: once a round's set-up, by v9b_ilh to v9b_ram0"),
     ("far30", "v9b_ilh", 0, "ilh_end", 0, "msx/v9k/v9boot.asm: v9b_ilh and what it copies to V9_ILH"),
+    # EQ1 (2026-12-21), round 1's way in every round: round 1 runs two of these places, once a round's set-up, with round 1's own value. Round 2's are meant
+    ("far30", "vr1", 41, "vr1", 48, "msx/v9k/v9rset.asm: the backdrop of the black before a round, by v9s_bd (in the same seven bytes)"),
+    ("far30", "v9s_bd", 0, "vsb1", 6, "msx/v9k/v9boot.asm v9s_bd, in bytes that held nothing: entry 17 on map 1 as before, entry 0 on the others"),
+    ("far8", "vqm10", 1, "vqm10", 6, "msx/van.asm, round 2 alone: no fade at the van's place yet"),
+    ("far8", "vt_set", 0, "vn_init", 0, "msx/van.asm, round 2 alone: the van's wait in round 1's order, the tune playing on (msx/far8.asm vt_fade, vt_late, vt_run: "
+                                        "behind the recorded length)"),
+    ("far8", "vt_xs2c", 10, "vt_xs2c", 11, "msx/far8.asm: vt_xs2's place"),
+    ("far33", "m2k3_low", 10, "m2k3_low", 12, "build/v9k/game2/m2k3.inc: round 2's bottom band: the address of stretch F's run, two bytes earlier"),
+    ("far33", "m2k3_lD", 0, "m2k3_lF", 66, "build/v9k/game2/m2k3.inc (tools/v9k/m2k3/m2k3_low.py): stretches D and E's runs in another order, F's two bytes earlier"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

@@ -197,7 +197,7 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **$4A is no click.** At TL 0 it lasts 1.10 s, 0.72 s of it over -12 dBFS and 0.52 s over -9 (20 ms RMS). $3E, whose sound ended test ROM 37's silence: 0.60 s, 0.22 s over -12. $3F, which ended test ROM 38's: 0.27 s, 0.02 s over
   -12, a punch. Round 4's first phrase was above both in level and in length.
 - **"Only some effects" fits the whole OPL4 silent, not the music alone.** Nearly all of round 4's effects are the SCC's and the PSG's: 34 s played ask for 259 of them ($08, $0B, $12, $1D, $25, $30, $51, $52, $60) and for 4 of the
-  OPL4's ($4A at the start, $3E at each life lost). The name entry's letters ($2D) make no sound in the port (their row of build/rom/sfx_tabv.inc is empty; the arcade's do), so the effects heard there
+  OPL4's ($4A at the start, $3E at each life lost). The name entry's letters ($2D) made no sound in the port up to test ROM 59 (their row of build/rom/sfx_tabv.inc was empty: section 7), so the effects heard there
   were its pages' typing ($2E). In round 1 the OPL4 has one effect in five ($48, $3F, $45, $40, $3E, $4A).
 - **Inferred, not shown:** a long digital silence cuts the OPL4's output until a loud enough sound. Test ROMs 37 and 38 fit it (their music was too low to end the cut; a phrase at full level did). Round 4 fits only if the cut after a
   hold, far longer than 10 s, needs more than one loud second: $4A alone did not end it there. What ends it is not known.
