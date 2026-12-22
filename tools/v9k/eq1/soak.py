@@ -564,6 +564,7 @@ def again(r, faults):
     """how to play a run again, with pictures about its first fault: the seed and the whole of its plan, whatever soak.tcl's shares are by then"""
     p = r.plan
     plan = " ".join(f"{k} {p[k]}" for k in ("machine", "build", "style", "round", "end", "drift", "lines", "period", "f5", "pause", "weapon") if k in p)
+    plan += "".join(f" {k} {p[k]}" for k, usual in (("speed", "100"), ("fill", "rand")) if p.get(k, usual) != usual)
     t = next((f[1] for f in faults if f[1] is not None), None)
     shots = "" if t is None else "; set ::sk_shots {" + " ".join(f"{x:.2f}" for x in (max(0.1, t - 0.5), t, t + 0.5, t + 2)) + "}"
     d = Path(p.get("prefix", "?"))
