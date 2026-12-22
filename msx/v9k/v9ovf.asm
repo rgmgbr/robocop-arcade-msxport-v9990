@@ -1313,18 +1313,24 @@ wadr2:                          ; (m2k's hc_rm; m2i3: in FAR33) cell_vram's firs
         pop bc
 wd2x:   pop af
         jp wadr
-; (jy2) map 4's picture: its boss's phases (ED_PH 1-4) are hidden from v9_pic, whose ED_PH tests are map 1's ED-209
-; (obj_ed), map 2's van (FAR33's vv_*, whose state's bytes are map 4's vehicles') and the play field's explosion (shown
-; in phase 0 only). FAR35's r4_set (msx/v9k/v9map4.asm) points two of v9_pic's sites here when map 4's set is loaded:
-; mp_cam, its first call, and mp_scl, its last one that reads ED_PH; the next map's set writes both again (mp_patch). No
-; interrupt reads ED_PH
-m4cam:  ld a,(ED_PH)            ; (mp_cam) the phase kept, 0 for the picture, then map 2's camera
-        ld (m4ph+1),a
-        xor a
-        ld (ED_PH),a
-        jp cam_regs2
-        if $ > wd2x+4+20
-        error "msx/v9k/v9ovf.asm: m4cam passes hc_rm's old room"
+; (EQ1) map 2's wadr_x (msx/v9k/v9r.asm, mp_wxo) when it finds the interrupts off. In the frame's blank that is a sound's refill (msx/sound.asm
+; rfi_on) under the V9990's frame and a V9958 interrupt after it: V9_GATE sent it back with the interrupts off, it waits for the refill's end,
+; and with it the V9990's line 227 (the frame's colours) waited for the last name of the columns: two of 64 rows, 40 lines (map 1's: 27 rows, over
+; before line 227), so that test ROM 59 wrote them from line 259 on, once a minute with the two chips drifting. Now each row of a column looks for
+; it: at most 20 us late. (V9_BUSY 0: a set-up's columns, the display off.) In the rooms of jy2's m4cam, here, and m4scl; maps 4 and 5 have
+; their own (m4_wxo: msx/v9k/v9r4.asm, v9r5.asm)
+m2_wxo: in a,(V9_INT)
+        and 2
+        jr z,m2wx9
+        ld a,(V9_BUSY)
+        or a
+        push hl
+        call nz,m2wxl
+        pop hl
+m2wx9:  pop af
+        jp wadr_i
+        if ($ > wd2x+4+20) | (m2_wxo != M2_WXO)
+        error "msx/v9k/v9ovf.asm: m2_wxo off M2_WXO (msx/v9k/v9ram.inc) or past hc_rm's old room"
         endif
         ds wd2x+4+20-$, 0       ; (m2i3) hc_rm's old room in page 0 (wd2h and the code past it at their places)
 wd2h:   push bc                 ; (m2k3) FAR33's m3_cell: the stretch's banks and pens; (m2k4) DE back as its slot's
@@ -1409,9 +1415,11 @@ nyregb: dw 0                    ; (m2j2) R#21-R#22 (cam_regs2: nyreg's; FAR33's 
         error "msx/v9k/v9ovf.asm: nyreg and nyregb off M2_NYREG (msx/v9k/v9ram.inc)"
         endif
 
-m4scl:  call sat_close2         ; (jy2; mp_scl on map 4) the picture's end, then the phase back (m4cam)
-m4ph:   ld a,0
-        ld (ED_PH),a
+m2wxl:  push bc                 ; (EQ1; m2_wxo) the V9990's line 227: the frame's colours (its frame's flag is down since this blank's start)
+        push de
+        call v9_irq
+        pop de
+        pop bc
         ret
         if $ > M2OS
         error "msx/v9k/v9ovf.asm: map 2's page-0 code reaches M2OS (msx/v9k/v9ovf.inc)"

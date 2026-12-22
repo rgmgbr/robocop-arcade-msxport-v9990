@@ -178,7 +178,7 @@ HEAD:      equ V9H_BANK         ; map 1's head: the shared tables' (the HUD's bl
 ; their operands, then scn_tab's place) just below OVL0 (1BB0h), and below them MV: the MT of the map loaded (MT_LEN9
 ; bytes, from the head's bank 0 at MT_AT), then v9_mreq below it. Their room is page 0's free room past the code.
 ZX_RAM:    equ HSAT-192         ; (m2g) msx/v9k/v9unz.asm's zx_v9 in a set-up (in the overlay lists' room: 192 bytes)
-MP_N9:     equ 53               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof; m2k: mp_b14,
+MP_N9:     equ 54               ; tools/v9k/m2d/v9mt.py MP_N (msx/v9k/v9ovf.asm checks it; m2g: mp_cof; m2k: mp_b14,
                                 ; mp_nbl; m2k2: map 2's eleven, below)
 MT_LEN9:   equ 128              ; its MT_LEN
 MV_AT:     equ 1AE8h            ; (m2k2) 170de76a's place: map 1's code reads MV's fields where it did (no byte moves)
@@ -208,6 +208,7 @@ M2_STCUR:  equ M2K3V            ; (m2k4) FAR33's names for them: st_cur, sw_pend
 M2_SWPEND: equ M2K3V+1
 M2_SWNEW:  equ M2K3V+2
 M2RM:      equ M2JT+27          ; (m2k4) map 2's page-0 remap of a bottom cell's pens (msx/v9k/v9ovf.asm m2rm), for FAR33
+M2_WXO:    equ 1710h            ; (EQ1) map 2's m2_wxo (msx/v9k/v9ovf.asm checks; tools/v9k/m2d/v9mt.py's site mp_wxo)
 M2_NYREG:  equ 17A7h            ; (m2j2) page 0's nyreg and nyregb (msx/v9k/v9ovf.asm checks), for FAR33's Way A
 M2_SCNP:   equ VARS9+73         ; (m2dth) msx/v9k/v9ovf.inc's scn_ptr (word; msx/v9k/v9van.asm checks), for FAR34's shutters
 M2_VREC:   equ 64+47            ; (m2dth) Way A's VV_REC at tc_slot + M2_VREC, its frame 1 grid (msx/v9k/v9van.asm checks:

@@ -1298,8 +1298,24 @@ m4_wadr:                        ; cell_vram's wadr: at a HUD cell's first row (H
         pop bc
 m4wd1:  pop af
         jp X31_wadr
+m4_wxo:                         ; (EQ1) wadr_x (msx/v9k/v9r.asm) when it finds the interrupts off. In the frame's blank that is a sound's refill (msx/
+        in a,(V9_INT)           ; sound.asm rfi_on) under the V9990's frame and a V9958 interrupt after it: V9_GATE sent it back with the
+        and 2                   ; interrupts off, it waits for the refill's end, and with it the V9990's line 227 (the frame's colours) waited for
+        jr z,m4wo1              ; the last name of the columns: two of 64 rows, 40 lines (round 1's: 27 rows), so that test ROM 59 wrote them from
+        ld a,(V9_BUSY)          ; line 248 on, in the upper border or the picture's first lines. Now each row of a column looks for it: at most
+        or a                    ; 20 us late. (V9_BUSY 0: a set-up's columns, the display off)
+        jr z,m4wo1
+        push bc
+        push de
+        push hl
+        call X31_v9_irq         ; (its line's part: the frame's flag is down since this blank's start)
+        pop hl
+        pop de
+        pop bc
+m4wo1:  pop af
+        jp X31_wadr_i
         if $ > X31_scroll_w2
-        error "msx/v9k/v9r4.asm: m4_wadr reaches scroll_w2"
+        error "msx/v9k/v9r4.asm: m4_wadr and m4_wxo reach scroll_w2"
         endif
 m4m_e:  org m4m_o+(m4m_e-m4m_s)
 
@@ -1425,6 +1441,7 @@ m4q_o:  org X31_cq4+13
 m4q_s:  jp m4_col
 m4q_e:  org m4q_o+(m4q_e-m4q_s)
         dw X31_vq_s-9, 2, m4_vi         ; (EQ1; v9_irq's calls at a new picture's VI: lt_cnt's; tests/test_eq1m.py knows the place)
+        dw X31_wadr_x+3+1, 2, m4_wxo    ; (EQ1; wadr_x's jp po,wx_off)
         dw X31_vqt2+3+1, 2, m4_ret      ; (car_vbl's call)
         dw X31_vqt2+6+1, 2, H4_VBL      ; (lt_vbl's)
         dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)

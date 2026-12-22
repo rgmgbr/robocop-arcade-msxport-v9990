@@ -99,6 +99,7 @@ wadr:                           ; the VRAM write address A:DE (A = bits 18-16), 
 wadr_x:                         ; (K3d) the same, the run whole whatever the interrupts' state, which it keeps (cols_write:
         push af                 ; the set-up's, interrupts off, and the blank's, on: a nested HI's swap selects R#10 and
         ld a,i                  ; R#14, which would split a run begun here)
+mp_wxo:                          ; (EQ1) a map's site: wx_off, map 2's m2_wxo (msx/v9k/v9ovf.asm; tools/v9k/m2d/v9mt.py)
         jp po,wx_off
         di
         pop af

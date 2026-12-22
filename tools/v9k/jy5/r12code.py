@@ -78,6 +78,13 @@ MEANT = [
     ("far8", "vt_xs2c", 10, "vt_xs2c", 11, "msx/far8.asm: vt_xs2's place"),
     ("far33", "m2k3_low", 10, "m2k3_low", 12, "build/v9k/game2/m2k3.inc: round 2's bottom band: the address of stretch F's run, two bytes earlier"),
     ("far33", "m2k3_lD", 0, "m2k3_lF", 66, "build/v9k/game2/m2k3.inc (tools/v9k/m2k3/m2k3_low.py): stretches D and E's runs in another order, F's two bytes earlier"),
+    # (EQ1) the frame's colours in time amid round 2's 64-row columns: a map's site more (mp_wxo), round 1's with the operand it was assembled with
+    ("far31", "m2_wxo", 0, "wd2h", 0, "msx/v9k/v9ovf.asm, round 2 alone: wadr_x with the interrupts off looks for line 227; where jy2's m4cam was"),
+    ("far31", "m2wxl", 0, "m2os", 0, "msx/v9k/v9ovf.asm, round 2 alone: its call; where jy2's m4scl was"),
+    ("far31", "mp_sites", 92, "mp_sites", 94, "tools/v9k/m2d/v9mt.py: the scene table's place, one site on (once a set's load)"),
+    ("far31", "mp_sites", 106, "v9_mreq", 0, "tools/v9k/m2d/v9mt.py: the new site, the scene table's place and the sites' description behind it (once a set's load)"),
+    ("far30", "mpr0", 94, "mpr0", 95, "msx/v9k/v9rset.asm: the scene table's place, one site on"),
+    ("far30", "mp_patch", 1, "mp_patch", 8, "msx/v9k/v9rset.asm: the sites' description's place and their number"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

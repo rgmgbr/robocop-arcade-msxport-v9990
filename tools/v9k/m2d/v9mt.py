@@ -43,8 +43,10 @@ SCN_MAX = 320                   # (m2k) page 0's SCNBUF (msx/v9k/v9ram.inc)
 P1 = {"put_s": 0x05E7, "put_raw": 0x0634, "wadr": 0x0148, "scn_check": 0x0F19, "scn_tab": 0x0E29, "camxw": 0x3911,
       "map8": 0x4559,
       # (m2e) the camera's: cols_queue (the set-up's jump table), scroll_w (the blank's), cam_regs and sat_close (v9_pic's)
-      "cols_queue": 0x01CB, "scroll_w": 0x0331, "cam_regs": 0x0174, "sat_close": 0x0590}
+      "cols_queue": 0x01CB, "scroll_w": 0x0331, "cam_regs": 0x0174, "sat_close": 0x0590,
+      "wx_off": 0x0165}         # (EQ1) wadr_x's way with the interrupts off
 M2JT, SCNBUF, SCN_KEY, REMAP1 = 0x15B0, 0x17C0, 0x17BE, 0x1900   # msx/v9k/v9ram.inc
+M2_WXO = 0x1710                 # (EQ1) msx/v9k/v9ram.inc: map 2's own way there (maps 4 and 5's pieces bring theirs)
 V9_SCN_REC = 80
 
 
@@ -116,6 +118,7 @@ SITES = [
     ("mp_scw", 3, lambda E: m2(E, M2JT + 18, P1["scroll_w"])),         # the blank's scroll_w: scroll_w2 (the Y scrolls)
     ("mp_cam", 3, lambda E: m2(E, M2JT + 21, P1["cam_regs"])),         # v9_pic's cam_regs: cam_regs2 (B at camxw)
     ("mp_scl", 3, lambda E: m2(E, M2JT + 24, P1["sat_close"])),        # v9_pic's sat_close: sat_close2 (bit 5)
+    ("mp_wxo", 3, lambda E: M2_WXO if E["_MAP"] == 2 else P1["wx_off"]),    # (EQ1) wadr_x with the interrupts off: line 227 amid 64-row columns
 ]
 
 

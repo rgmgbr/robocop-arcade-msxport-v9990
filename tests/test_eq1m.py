@@ -66,26 +66,30 @@ class Round:
     REFILL = (0x3F, 0x61)                               # the sound's and the samples', by the registers alone
 
     def __init__(self, p, n):
-        self.n, self.far = n, {4: 35, 5: 41}[n]
+        self.n, self.far = n, {2: 34, 4: 35, 5: 41}[n]
         self.g = labels(p + ".labels")
-        lab = {k: labels(f"{p}.far{k}.labels") for k in (30, 31, self.far, *((38, 39) if n == 4 else (37, 42)))}
+        lab = {k: labels(f"{p}.far{k}.labels") for k in (30, 31, self.far, *{2: (), 4: (38, 39), 5: (37, 42)}[n])}
         bank = {k: Path(f"{p}.far{k}.bin").read_bytes() for k in lab}
         self.l, self.lab = lab[self.far], lab
         self.m = m = Cart(Path(p + ".rom").read_bytes(), Path(p + ".code.bin").read_bytes())
         m.raw[0x100:0x100 + len(bank[31])] = bank[31]
         e, f = lab[31], self.l
-        self.head = f["V9H4_BANK" if n == 4 else "V9H3_BANK"]
-        at = self.head * 8192 + f["V9_SW_BLANK"]        # the map's runs in RAM, as the set-up leaves them
+        self.head = f[{2: "V9H2_BANK", 4: "V9H4_BANK", 5: "V9H3_BANK"}[n]]
+        mt = m.rom[self.head * 8192 + e["MT_AT"]:][:e["MT_LEN"]]
+        at = self.head * 8192 + word(mt, e["MTO_SW_BLANK"])     # the map's runs in RAM, as the set-up leaves them
         self.runs = m.rom[at:at + 256]
         m.raw[f["SWRAM"]:f["SWRAM"] + 256] = self.runs
-        i = 1                                           # the run of the scene's entries 1 and 2 (V9_SW_DIRD, each map's own)
-        while self.runs[i] != 4 * e["SC_DIR0"]:
-            i += 2 + self.runs[i + 1]
-        assert self.runs[i + 1] == 3 * e["SC_DIRN"]
-        for at, v in ((e["mp_scw"] + 1, e["scroll_w2"]), (e["mp_dir"] + 1, f["SWRAM"] + i + 2)):        # the map's sites, then its pieces
-            m.raw[at:at + 2] = v.to_bytes(2, "little")
-        m.raw[e["mp_nbl"] + 1] = self.runs[0]
-        self.lists(bank, lab)
+        for i in range(e["MP_N"]):                      # the map's sites (msx/v9k/v9rset.asm mp_patch): a byte, one + the head's or the patterns' bank, a word
+            to, off, kind = word(m.raw, e["mp_sites"] + 2 * i), m.raw[e["mp_desc"] + 2 * i], m.raw[e["mp_desc"] + 2 * i + 1]
+            m.raw[to:to + (2 if kind == 3 else 1)] = (mt[off:off + 2] if kind == 3 else
+                                                      bytes([mt[off] + (0, self.head, f["V9P2_BANK" if n == 2 else "V9P_BANK"])[kind] & 255]))
+        assert word(m.raw, e["mp_scw"] + 1) == e["M2JT"] + 18 and m.raw[e["mp_nbl"] + 1] == self.runs[0] and m.raw[e["mp_nr4"] + 1] == 64
+        if n != 2:
+            i = 1                                       # the run of the scene's entries 1 and 2 (V9_SW_DIRD, each map's own)
+            while self.runs[i] != 4 * e["SC_DIR0"]:
+                i += 2 + self.runs[i + 1]
+            assert self.runs[i + 1] == 3 * e["SC_DIRN"] and word(m.raw, e["mp_dir"] + 1) == f["SWRAM"] + i + 2
+            self.lists(bank, lab)                       # its pieces over the sites
         self.out = []
         self.c = c = z80mini.Z80(m, lambda q, v: self.out.append((q, v)))
         c.inp = lambda q: 0
@@ -95,7 +99,8 @@ class Round:
         self.poke("sh_a", self.OTHER[1])
         self.poke("v9_hbank", self.head)
         m.raw[f["COLQ"]] = 0
-        self.poke("m4_wpo", 0)
+        if n != 2:
+            self.poke("m4_wpo", 0)
         self.free()
 
     def lists(self, bank, lab):
@@ -347,6 +352,47 @@ class Blank(unittest.TestCase):
         self.vi(r)
         self.assertEqual(bytes(r.m.raw[a:a + 6]), bytes(r.m.raw[rec + t["N3_SC_MID"]:rec + t["N3_SC_MID"] + 6]))
         self.assertEqual(r.m.raw[r.l["X31_scn_pend"]], 0)
+
+    def test_line_227_amid_the_columns(self):
+        """a V9958 interrupt amid the frame's columns with a sound's refill under them: V9_GATE sends it back with the interrupts off, and line 227's
+        colours go out at the next row all the same (test ROM 59: after the last of the 128, from line 248 on). Round 2 by its site, rounds 4 and 5
+        by their pieces"""
+        for n in (2, 4, 5):
+            for off, hi in ((1, 1), (9, 14), (30, 100), (70, 127)):         # the names written when the interrupts go off, and when line 227 comes
+                with self.subTest(round=n, off=off, hi=hi):
+                    r = Round(self.p, n)
+                    c, q = r.c, r.at("COLQ")
+                    r.m.raw[q:q + 1 + 2 * 129] = bytes([2]) + b"".join(bytes([k]) + bytes(range(128)) for k in (0x12, 0x92))
+                    r.poke("sat_n", 0)                                      # (no sprite: the names are the first bytes of P#0)
+                    r.poke("V9_HOLD", 0)
+                    r.m.raw[r.lab[31]["v9_ready"]] = 1
+                    r.m.bank.update({8: r.REFILL[0], 10: r.REFILL[1]})
+                    log, st = [], {"flags": 1, "hr": 0}
+
+                    def out(port, v):
+                        log.append((port, v))
+                        if port == 0x66:
+                            st["flags"] &= ~v
+                        elif port == 0x60:
+                            k = sum(1 for x in log if x[0] == 0x60)
+                            if k == 2 * off:
+                                c.iff = 0
+                            if k == 2 * hi:
+                                st["flags"] |= 2
+
+                    def inp(port):
+                        st["hr"] ^= 0x20
+                        return st["flags"] if port == 0x66 else 0x40 | st["hr"] if port == 0x65 else 0
+                    c.inp, c.out = inp, out
+                    c.call(r.lab[30]["V9R_AT"] + 6)
+                    names = [i for i, x in enumerate(log) if x[0] == 0x60]
+                    pal = [i for i, x in enumerate(log) if x[0] == 0x61]
+                    self.assertEqual([log[i][1] for i in names][:256], 2 * list(range(128)))
+                    self.assertGreater(len(pal), 60, "line 227's colours not written in the frame's work")
+                    self.assertLessEqual(sum(1 for i in names if i < pal[0]), 2 * hi + 2, "the colours waited for more than a row of a column")
+                    self.assertEqual(st["flags"], 0)
+                    if hi < 127:                                            # (the row they cut goes on where it was)
+                        self.assertEqual([v for k, v in log[pal[-1] + 1:pal[-1] + 6] if k == 0x64], [0])
 
     def test_the_calls_places(self):
         """v9_irq's and ovf_round's calls that the two rounds' lists change (msx/v9k/v9r4.asm, v9r5.asm: X31_vq_s-9, X31_vq_s-2, X31_jt_sap+1)"""
