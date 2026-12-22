@@ -382,11 +382,11 @@ class Courses(unittest.TestCase):
             self.assertEqual(chip.right(chip.OFF, w, who), ok, (w, who))
 
     def test_the_courses_out_of_step_are_the_documents(self):
-        """the three courses that run with the two video chips out of step: on openMSX's one clock GAME OVER's display-off stands under the picture for ever, and g1 and g2
+        """the five courses that run with the two video chips out of step: on openMSX's one clock GAME OVER's display-off stands under the picture for ever, and g1 and g2
         passed what round 1's does amid it"""
         q, doc = ((ROOT / p).read_text(encoding="utf-8") for p in ("tools/v9k/hv1/chipq.tcl", "docs/HW_V9990.md"))
-        m = re.search(r"three courses \(([\w, ]+)\) run with the two video chips out of step", doc)
-        self.assertEqual(m[1].split(", "), ["f5d", "g1", "g2"])
+        m = re.search(r"five courses \(([\w, ]+)\) run with the two video chips out of step", doc)
+        self.assertEqual(m[1].split(", "), ["f5d", "g1", "g2", "g4", "g5"])
         self.assertEqual(re.findall(r"cq_run (\w+) .*\$cq_drift.*\$cq_dset", q), m[1].split(", "))
 
     def test_each_rule_left_is_told(self):

@@ -274,7 +274,7 @@ def judge(folder, names):
     return head, ncmd, bad
 
 
-WANT = ("idle", "f5", "bn", "f5d", "r1", "r2", "o1", "o2", "o4", "o5", "g1", "g2", "r4c", "r5c")        # chipq.tcl's default courses (i5 wants the invulnerable build)
+WANT = ("idle", "f5", "bn", "f5d", "r1", "r2", "o1", "o2", "o4", "o5", "g1", "g2", "g4", "g5", "r4c", "r5c")        # chipq.tcl's default courses (i5 wants the invulnerable build)
 
 
 def lacking(folder, only=None):
