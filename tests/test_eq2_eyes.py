@@ -44,7 +44,7 @@ class Eyes(unittest.TestCase):
         self.addCleanup(t.cleanup)
         self.dir = Path(t.name)
 
-    def make(self, fault=None, at=19):
+    def make(self, fault=None, at=19, n0=600):
         """forty pictures of two frames each; the fault in picture AT"""
         F = self.film
         v = self.first.copy()
@@ -52,7 +52,7 @@ class Eyes(unittest.TestCase):
         for i in range(64):
             pal[4 * i:4 * i + 3] = (i % 32, (i * 5) % 32, (i * 11) % 32)
         with open(self.dir / "ey.bin", "wb") as f:
-            old, n, shown = None, 600, 0
+            old, n, shown = None, n0, 0
             for k in range(40):
                 w = v.copy()
                 regs = np.zeros(64, np.uint8)
@@ -149,6 +149,24 @@ class Eyes(unittest.TestCase):
             with contextlib.redirect_stdout(out):
                 self.film.main(["--trust", str(self.dir)])
             self.assertIn(words, out.getvalue())
+
+    def test_two_films_beside_each_other(self):
+        import beside
+        for name, fault, n0 in (("old", None, 600), ("later", None, 601), ("tile", "tile", 600), ("colour", "palette", 600)):
+            self.make(fault, n0=n0)
+            (self.dir / name).mkdir()
+            (self.dir / "ey.bin").rename(self.dir / name / "ey.bin")
+        count, events = beside.beside(self.dir / "old", self.dir / "later")             # (the same pictures a frame later: no difference)
+        self.assertEqual((dict(count["1"]), events), ({"same": 40}, []))
+        for name in ("tile", "colour"):
+            count, events = beside.beside(self.dir / "old", self.dir / name)
+            self.assertEqual(dict(count["1"]), {"same": 39, "differ": 1}, name)
+            (t, was, n, box, colours, _, _, at), = events
+            self.assertAlmostEqual(t, was, 6)
+            self.assertGreater(n, 40)
+            self.assertEqual(len(beside.groups(events)), 1)
+            if name == "tile":
+                self.assertEqual((box[1], box[3]), (80, 88))                            # (names of row 10, two cells)
 
     def test_the_drawing_is_v9990screens(self):
         import v9990screen as V
