@@ -13,8 +13,8 @@ V9B_INT:   equ 66h
 B9_T0P0:   equ 3CD7h            ; page 0's RAM: msx/v9k/v9bflow.asm FB_T0, the black's start by the system timer
 B9_BLK:    equ 10               ; the black frames between map 2's clear text and the round's (MAME: 10492-10501)
 B9_FRT:    equ 4266             ; a V9990 frame in the system timer's counts (3.911 us)
-B9_VBT:    equ 266              ; 16.3 lines: from the VI to the true vertical blank (lines 226-247: docs/V9990_PLAN.md
-                                ; TM2A), where the palette may be written
+B9_LNP:    equ 227              ; (eq1b) the line of the blank's palette, round 1's V9_IL_BLK: the true vertical blank (lines
+                                ; 226-247: docs/V9990_PLAN.md TM2A). The frame's last change leaves the line interrupt there
 
 ; --- the RAM (C000h-CCFFh, D100h-DFFFh: no map, no front in this mode; BN, the rules' state, at C400h-C5A7h)
 B9R_AT:    equ MAPRAM           ; the routines run from RAM (b9r_rom), then their bytes
@@ -22,11 +22,10 @@ B9V:       equ MAPRAM+0380h
 b9_t0:     equ B9V              ; word: the black's start
 b9_rdy:    equ B9V+2            ; 1: a picture waits for the blank
 b9_nv:     equ B9V+3            ; the V9958's frames since the V9990's last VI
-b9_hn:     equ B9V+4            ; the line interrupts taken this frame
+b9_hn:     equ B9V+4            ; the line interrupts taken since the VI: line 227's (the blank's palette), then the changes'
 b9_ras:    equ B9V+5            ; 1: the range shown: its colours by lines (B9_TR, B9_C1, B9_C2)
 b9_busy:   equ B9V+6            ; bit 0: the blank's work runs; bit 7: a V9958 frame's music waits for its end
-b9_vt:     equ B9V+7            ; word: the V9990's frame's start by the system timer
-b9_pd:     equ B9V+9            ; 1: this blank's palette written
+                                ; (B9V+7 to +9: free since eq1b)
 b9_nsat:   equ B9V+10           ; the entries the blank sends (this table's, or the last one's if longer)
 b9_psat:   equ B9V+11           ; the last table's
 b9_tvc:    equ B9V+12           ; vbl_count at b9_tv's start
@@ -74,7 +73,7 @@ ST_LY:     equ 501              ;   the crosshair's horizontal line (our line; 0
 ST_LB:     equ 502              ;   the lock box's frame (0: none),
 ST_LC:     equ 503              ;   the crosshair's column,
 ST_GF:     equ 504              ;   the gun's frame
-B9_R6:     equ ERAM+0B00h       ; the records of colours by lines (b9_rtb): the next change's line (0FFh none), R#13,
+B9_R6:     equ ERAM+0B00h       ; the records of colours by lines (b9_rtb): the next change's line (227: the blank's), R#13,
 B9_R7:     equ B9_R6+3+2+V9B_C2_N       ;   palette runs as B9_PL's: the bottom texts', twice (the cycle's next step goes
 B9_R0:     equ B9_R7+3+2+V9B_C2_N       ;   into the one not shown); the text states' top and change,
 B9_R1:     equ B9_R0+3
@@ -151,9 +150,7 @@ b9_in:                          ; the range comes as the arcade's (MAME 1176-118
         ld hl,B9_NA+2*3
         ld de,score
         call b9_bcd
-        call b9_lst             ; its rows, at once (the display off; b9_pd 1: no palette from the rows' writer)
-        ld a,1
-        ld (b9_pd),a
+        call b9_lst             ; its rows, at once (the display off)
         ld hl,B9_RL
         call b9_rwr+B9D
         call b9_ce
@@ -197,11 +194,9 @@ b9in1:  xor a
         ld (b9_pst),a
         ld (B9_RL),a
         call b9_ptr
-        ld hl,b9_nxt            ; (the line interrupt may come before the next frame's start)
-        ld de,b9_cur
-        ld bc,8
-        ldir
         di
+        ld a,4                  ; (a line interrupt before the next VI, which arms line 227's: nothing)
+        ld (b9_hn),a
         ld a,2
         out (V9B_INT),a
         ld a,9
@@ -627,7 +622,11 @@ b9_gof: di
         ld (ISR_RAM+1),hl
         ret
 
-b9_v9:                          ; (interrupts off) the V9990's: HI, a line's change of colours
+; (eq1b) The palette as round 1 writes it (msx/v9k/v9r.asm v9_irq, docs/HW_V9990.md rule 7): the VI arms the line interrupt for
+; line 227, whose routine writes the top's entries, then a new picture's, VR asked first and the interrupts off, by line 237 at
+; the latest; then the changes amid the picture. Until test ROM 59 the turbo R's system timer said when: its two bytes were read
+; one after the other, and one frame in ten the writes began too early, in the bottom border.
+b9_v9:                          ; (interrupts off) the V9990's: HI, the frame's next change of colours
         in a,(V9B_INT)
         ld b,a
         bit 1,b
@@ -638,41 +637,20 @@ b9_v9:                          ; (interrupts off) the V9990's: HI, a line's cha
         or a
         jr z,b9v1
         push bc
-        ld hl,b9_hn
-        ld a,(hl)
-        cp 3                    ; (a fourth: none)
-        jr nc,b9h1
-        inc (hl)
-        add a,a
-        ld e,a
-        ld d,0
-        ld hl,b9_cur+2
-        add hl,de
-        ld a,(hl)
-        inc hl
-        ld h,(hl)
-        ld l,a
-        call b9_chg+B9D
-b9h1:   pop bc
+        call b9_hir+B9D
+        pop bc
 b9v1:   bit 0,b
         ret z
         ld a,1                  ; VI: the picture's end (the bottom border)
         out (V9B_INT),a
-b9_vi:  in a,(0E6h)             ; the frame's start (the system timer: 3.911 us a count)
-        ld l,a
-        in a,(0E7h)
-        ld h,a
-        ld (b9_vt),hl
-        xor a
+b9_vi:  xor a
         ld (b9_nv),a
         ld (b9_hn),a
-        ld (b9_pd),a
         ld hl,vbl_count
         inc (hl)
         ld a,(b9_ras)
-        ld hl,b9_rdy
-        or (hl)
-        ret z                   ; (a text: no more)
+        or a
+        ret z                   ; (a text: no more; b9_rdy is 0 there too)
         ld a,1                  ; the blank's work, the interrupts on (the V9958's refills keep their lines) but in each
         ld (b9_busy),a          ; register run
         ld a,(b9_rdy)
@@ -682,10 +660,9 @@ b9_vi:  in a,(0E6h)             ; the frame's start (the system timer: 3.911 us 
         ld de,b9_cur
         ld bc,8
         ldir
-b9v6:   ld a,(b9_ras)
-        or a
-        ld hl,(b9_cur)          ; the top's bank and the first change's line
-        call nz,b9_reg+B9D
+b9v6:   ld hl,(b9_cur)          ; the top's bank; the next line interrupt: the palette's
+        ld b,0+B9_LNP
+        call b9_rgl+B9D
         ei
         ld a,(b9_rdy)
         or a
@@ -715,8 +692,21 @@ b9v2:   add a,a
         otir
 b9v3:   ld hl,B9_RL
         call b9_rwr+B9D         ; the names' rows
-b9v5:   call b9_pwt+B9D         ; the palette, in the true blank
-        di
+b9v5:   ld bc,0800h             ; line 227's interrupt waited for (its palette goes with this picture), while the frame's
+b9p1:   ei                      ; blank lasts (VR 1; 2,048 turns at most). (EI in each turn: b9_gt leaves the interrupts off
+        ld a,(b9_hn)            ; when a V9958 interrupt comes amid a refill)
+        or a
+        jr nz,b9p3
+        in a,(V9B_STAT)
+        and 40h
+        jr z,b9p4
+        dec bc
+        ld a,b
+        or c
+        jr nz,b9p1
+b9p4:   di                      ; none came (a VI served past line 227, or by the V9958's frames): now, an entry in each
+        call b9_hir+B9D         ; line's blank
+b9p3:   di
         ld hl,b9_busy
         ld a,(hl)
         ld (hl),0
@@ -757,64 +747,50 @@ b9w1:   push bc
         di
         call b9_wad+B9D
         ei
-        ld bc,64*256+V9B_VRAM
+        ld bc,64*256+V9B_VRAM   ; (line 227's interrupt may come amid them: it does not touch P#0 or its address)
         otir
-        call b9_pq+B9D          ; (many rows: the palette when its time has come, the rest after it)
         pop hl
         pop bc
         djnz b9w1
         ret
 
-b9_pwt: ld bc,0800h             ; the palette written once the true blank has begun (2,048 turns at most)
-b9p1:   push bc
-        call b9_pq+B9D
-        pop bc
-        ld a,(b9_pd)
-        or a
-        ret nz
-        dec bc
-        ld a,b
-        or c
-        jr nz,b9p1
-        ret
-b9_pq:  ld a,(b9_pd)            ; written already: none; B9_VBT counts (16 lines) after the frame's start: now
-        or a
-        ret nz
-        in a,(0E6h)
+b9_hir:                         ; (interrupts off) the frame's next line interrupt: 0 the blank's palette, 1-3 the changes amid
+        ld hl,b9_hn             ; the picture
+        ld a,(hl)
+        cp 4                    ; (a fifth: none)
+        ret nc
+        inc (hl)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,b9_cur
+        add hl,de
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
         ld l,a
-        in a,(0E7h)
-        ld h,a
-        ld de,(b9_vt)
+        call b9_reg+B9D
+        ld a,e
         or a
-        sbc hl,de
-        ld de,B9_VBT
-        or a
-        sbc hl,de
-        ret c
-        ld a,1
-        ld (b9_pd),a
-        ld a,(b9_ras)           ; the top's entries, then the new picture's
-        or a
-        ld hl,(b9_cur)
-        inc hl
-        inc hl
-        call nz,b9_pr+B9D
+        jr nz,b9_chr
+        call b9_pal+B9D         ; line 227: the top's entries, then the new picture's
         ld a,(b9_rdy)
         or a
         ret z
         ld hl,B9_PL
-b9_pr:  ld b,(hl)               ; HL -> palette runs: their count, then each R#14, its bytes, the bytes
+b9_pal: in a,(V9B_STAT)         ; VR 0 (an interrupt so late that a picture is drawn again): an entry in each line's blank
+        and 40h
+        jr z,b9_chr
+        ld b,(hl)               ; HL -> palette runs: their count, then each R#14, its bytes, the bytes
         inc hl
         ld a,b
         or a
         ret z
 b9p2:   push bc
-        di
         ld a,14
         out (V9B_SEL),a
         ld a,(hl)
         out (V9B_REG),a
-        ei
         inc hl
         ld b,(hl)
         inc hl
@@ -824,15 +800,13 @@ b9p2:   push bc
         djnz b9p2
         ret
 
-b9_reg: ld a,10                 ; (interrupts off) HL -> a record: its next change's line to R#10 and R#11, its banks to
-        out (V9B_SEL),a         ; R#13
-        ld a,(hl)
+b9_reg: ld b,(hl)               ; (interrupts off) HL -> a record: its next change's line to R#10 (R#11 0), its banks to R#13
+b9_rgl: ld a,10                 ; (B = another line)
+        out (V9B_SEL),a
+        ld a,b
         out (V9B_REG),a
-        inc a                   ; (0FFh: none, line 1023)
-        ld a,0
-        jr nz,b9r1
-        ld a,3
-b9r1:   out (V9B_REG),a
+        xor a
+        out (V9B_REG),a
         inc hl
         ld a,13
         out (V9B_SEL),a
@@ -840,9 +814,8 @@ b9r1:   out (V9B_REG),a
         out (V9B_REG),a
         inc hl
         ret
-b9_chg: call b9_reg+B9D         ; HL -> a change amid the picture: then its entries, one in each line's blank (msx/v9k/
-        ld b,(hl)               ; v9r.asm bandw: a palette write while the V9990 draws shows as a dot)
-        inc hl
+b9_chr: ld b,(hl)               ; HL -> palette runs, as b9p2's: an entry in each line's blank (msx/v9k/v9r.asm bandw: a palette
+        inc hl                  ; write while the V9990 draws shows as a dot)
         ld a,b
         or a
         ret z
@@ -2319,14 +2292,14 @@ mk2:    push bc
 mk3:    pop bc
         djnz mk1
         ret
-b9_rtb: db 0FFh, V9B_R13L, 1
+b9_rtb: db B9_LNP, V9B_R13L, 1
         db V9B_C2_P, V9B_C2_N
         dw B9T+V9B_C2
-        db 0FFh, V9B_R13L, 1
+        db B9_LNP, V9B_R13L, 1
         db V9B_C2_P, V9B_C2_N
         dw B9T+V9B_C2
         db B9_LNT, V9B_R13P, 0
-        db 0FFh, V9B_R13L, 0
+        db B9_LNP, V9B_R13L, 0
         db B9_LNA, V9B_R13P, 3
         db V9B_RB0_P, V9B_RB0_N
         dw B9T+V9B_RB0
