@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools/v9k/nf0"))
 sys.path.insert(0, str(ROOT / "tools/v9k/hs1"))
+import hsnext  # noqa: E402
 import startup  # noqa: E402
 import z80mini  # noqa: E402
 
@@ -223,6 +224,31 @@ class Sound(unittest.TestCase):
         self.assertTrue(1 <= vol <= 15)
         code = Path(built() + ".far27.bin")
         self.assertLessEqual(code.stat().st_size, first - 0xA000, "over FAR27's code")
+
+
+@unittest.skipUnless(built(), "no build tree")
+class Next(unittest.TestCase):
+    """docs/HW_OPL4.md E6: a tune sounds the same whatever came before it: every key of its first two seconds, voice by voice, as after a whole start-up"""
+    def test_every_way_of_the_game(self):
+        got = hsnext.ways(built(), frames=120, before=200)
+        self.assertEqual(len(got), len(hsnext.WAYS))
+        for way, fresh, keys, first, shut in got:
+            with self.subTest(way):
+                self.assertGreater(len(keys), 20)
+                self.assertIsNone(first)
+                self.assertEqual(shut, 0, "a key struck with its carriers shut")
+
+    def test_each_fault_is_seen(self):
+        def lower(p):
+            p.m.raw[p.lab["op_lvl"]] = 10                                   # the carriers' offset (test ROMs 35 to 38)
+        way = [w for w in hsnext.WAYS if w[0] == 2 and w[3] == 11]
+        for name, spoil in {"the carriers' offset": lower, "the mix": lambda p: p.reg.update({("w", 0xF8): 0x36}),
+                            "a depth left on": lambda p: p.reg.update({("0", 0xBD): 0xC0}), "the four-operator voices off": lambda p: p.reg.update({("1", 4): 0})}.items():
+            with self.subTest(name):
+                self.assertIsNotNone(hsnext.ways(built(), 60, 60, way, spoil)[0][3])
+        low = (0, "0", 0, 0, (0, 0x3F, 0, 0, 0, 0, 0x3F, 0, 0, 0, 0x30, 0, 0, 0, 0, 0, 0))
+        self.assertTrue(hsnext.shut(low))
+        self.assertFalse(hsnext.shut((*low[:4], (*low[4][:6], 0x0A, *low[4][7:]))))
 
 
 if __name__ == "__main__":

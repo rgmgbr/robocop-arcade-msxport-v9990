@@ -62,6 +62,7 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 | C2 | **The firmware's interrupt routine never runs after the power-on's message.** While the PAUSE key's flip-flop is set it writes 1 to A5h (the machine's own sound off) and stands still: every silence of test ROM 56 followed such a hold (section 5) | the firmware, read; the Technical Hand Book's Table 1.4 (A5h bit 1, MUTE) | nim_on; fr_out | test_hr1; tools/v9k/hr1/pause.tcl |
 | C3 | The music's tick (snd_isr) runs once a VBL with the interrupts on, never inside itself: a second one is counted in SND_RUN and run after the first. Amid the V9990's blank work it waits for that work's end (V9_BUSY) | (1), SR1, RH2 | isr.asm snd_isr, iv_clock | the state lines |
 | C4 | The program writes none of the turbo R's A4h, A5h, A7h: the firmware leaves A5h 3 (the sound on) | (1) | - | the wire of hr1 |
+| C5 | The effects' line interrupt (the SCC's samples: R#19 of the turbo R's own V9958) is set the same on every map: map 1's lines, no write more. Until test ROM 59 rounds 2, 4 and 5 parked R#19 on line 244 after the split and set the split's line again at each blank, as the MSX2 edition must for a play field that R#23 scrolls; in this edition R#23 stays 0 on every map | (1) | sound.asm pv_x, xpp2 | test_eq1s Sound |
 
 ### D. The phrases (the OKI's $3E-$4F on the wave part)
 
@@ -82,6 +83,7 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 | E3 | The effects on the SCC up by the same 16.5 dB where they were not at the full 15 | FX1 | sound.asm fx_up | - |
 | E4 | A tune starts at its own level from its first note, with no fade in; the fade out adds the arcade's 2 steps of TL 15 times in 0.75 s, then the stop | the arcade | player.asm op_cmd, op_fd | hslev.py (section 3) |
 | E5 | **The volumes of map 1 on every passage** (the user, 2026-12-21: the sound's fault on map 1 was one of volumes, and the standard that ended it holds for all the other maps). No round, text, clear or screen has a volume of its own: E1's mix from its start-up on, no attenuation of the music (op_lvl 0, no fade left over as a tune starts), E2's voices, E3's effects, the ones made for the later rounds too ($02, $0C, $23, $2B; $0E, $26; $1B, $1C) | the user; (1) | one driver for all | hsvol.py --check (a whole game played: section 6); test_hs2 |
+| E6 | **A tune sounds the same whatever came before it.** Its first tick writes every register of the voices that it strikes, their levels included, so nothing that a fade, a stop (TL 3Fh on the nine carriers of bank 0) or another tune leaves on the chip stays in it; a fade cut short by a new tune ends there (op_fade 0) | (1) | player.asm op_cmd; tools/opl4's streams | hsnext.py; test_eq1s Next (every way of section 2 that has no start-up of its own) |
 
 ### F. What goes off, and in which order
 
@@ -89,7 +91,7 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 |---|---|---|
 | A stop ($01, MQ_STOP) | the player off; both banks' keys off (B0h-B8h = 0); the carriers at TL 3Fh | op_stop, op_quiet |
 | A fade ($C0, MQ_FADE) | the carriers' TL up by 2 every 3 VBLs, 15 times, then as a stop | op_fd |
-| A round's end | the round's tune fades at the boss, the boss's tune is stopped at its death (MQ_STOP), the clear's jingle plays, the stop comes again as the texts' black begins; the next passage's start-up in its own black | map_end; r4_end (v9map4, v9map5), bn_next |
+| A round's end | the round's tune fades before the boss (G4), the boss's tune is stopped at its death (MQ_STOP), the clear's jingle plays, the stop comes again as the texts' black begins; the next passage's start-up in its own black | map_end; r4_end (v9map4, v9map5), bn_next |
 | A death with lives left | nothing: the tune plays on through the shutter and into the new life, as the arcade's | v9b_open's vo_life |
 | The last life | the continue's tune (request 4) at the last picture; the record's restart (bt_restart, fl_rs) runs the start-up over whatever still plays | v9b_over, m2_over, sh_over |
 | START | the start-up at once (fr_out), over the attract's tune; the round's own 0.5 s later | far3.asm |
@@ -98,9 +100,10 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 
 | # | Rule | Source | Checked by |
 |---|---|---|---|
-| G1 | On the way from one passage to the next the port keeps the OPL4 silent for 9.9 s at the most (map 1's stop to map 2's gun draw, heard right on a real machine: test ROM 56); the attract's own are 5.5 and 8.6 s, round after round. No step of the port makes one longer. **The game's own quiet stretches are longer, as the arcade's are** (a whole game played, no F5): 25.3 s from the end of the bonus round's tune, which has no loop and ends as TIME does, through its results and its rating to round 4's $4A (17 to 27 s by the points and the texts); 46.8 s in round 2 between the fade of its tune and the van's | (1) | hswire.py --check on the F5 run (10.5 s) |
+| G1 | On the way from one passage to the next the port keeps the OPL4 silent for 9.9 s at the most (map 1's stop to map 2's gun draw, heard right on a real machine: test ROM 56); the attract's own are 5.5 and 8.6 s, round after round. No step of the port makes one longer. **The game's own quiet stretches are longer, as the arcade's are** (a whole game played, no F5): 25.3 s from the end of the bonus round's tune, which has no loop and ends as TIME does, through its results and its rating to round 4's $4A (17 to 27 s by the points and the texts). (This line also called 46.8 s of round 2, between its tune's fade and the van's, the arcade's. They were not: the port's own wait, G4) | (1) | hswire.py --check on the F5 run (10.5 s) |
 | G2 | The game never stands still in a passage. If a pause is ever wanted, the driver ticks on through it, or the tune is started again after a whole start-up | section 5 | test_hr1 |
 | G3 | What ends a silence is a phrase at TL 0 (the gun's draw $4A, 1.1 s before the tune, in maps 2, 4 and 5) or the tune itself at its full level: in map 1 and the front the tune alone, whose first second peaks 2 dB below a full-scale phrase | (1) | hssil.py, hsphr.py |
+| G4 | **A round keeps its tune while it waits for its boss** (eq1s, 2026-12-21; map 1's order, msx/ed209.asm et_wait). The crowd's gate may still hold enemies when the camera reaches the boss's place. The tune plays on while anybody waits; in the first tick in which nobody does, the fade; the arcade's 63 ticks (map 1: 64) later the boss, with its tune. Nobody waiting at the boss's place: the arcade's ticks. Up to test ROM 59 rounds 2, 4 and 5 faded first and waited after it: 62.2 s with no tune in a logged game of round 2, 46.7 of them with nothing struck; whoever waited in rounds 4 and 5 did the same there. No round is without a tune for longer than map 1 now: 2.1 s before its boss, 3.8 s from the boss's end to the jingle | (1); the arcade's 63 ticks | hsvol.py --check (2.5 s); test_eq1s Wait; test_hs1 Places (each fade asked) |
 
 ### H. The other chips, and no OPL4
 
@@ -216,6 +219,29 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
   note within half a second, a start-up is not map 1's write by write (or map 1's not the standard), an access comes before the chip's wait or without a status read, or a deadline passed. For every test ROM before it is
   sent: a cheat build (F5) with `::hp_f5 {52 74 100 125 150}`, `::hp_end 200`; a new round adds its F5 there and one to ROUNDS in hswire.py.
 - **tools/v9k/hs1/hsvol.tcl + hsvol.py --check** (openMSX, about three minutes): rounds 1 to 5 played to their real ends, the bonus round, the name entry and the front, with every volume that the game writes (the OPL4's mix and TLs, the
-  voices, the effects on the SCC) and the OPL4 recorded. Exit 1 when a passage leaves E5. Test ROM 59's: no departure in 23 passages, 11 start-ups, 375 voices and 3,155 effects; the music's median within 0.8 dB of round 1's on rounds 2, 4 and 5, the
+  voices, the effects on the SCC) and the OPL4 recorded. Exit 1 when a passage leaves E5, or a round's boss comes more than 2.5 s after its tune's fade (G4: test ROM 59's round 2 fails here). Test ROM 59's: no departure in 23 passages, 11 start-ups, 375 voices and 3,155 effects; the music's median within 0.8 dB of round 1's on rounds 2, 4 and 5, the
   bonus round's 2.4 dB under it, as the arcade's own tunes are. **tests/test_hs2.py**: its verdict refuses eight faults, each put into a small log; the driver's table and the mix's writers are what it takes them for.
+- **tests/test_eq1s.py**: *Wait*, the boss's places of rounds 2, 4 and 5 run from the ROM's banks with invented crowds (G4); *Sound*, the line register (C5) and the name entry's letter (section 7); *Next*, E6. All but
+  *Next* refuse test ROM 59.
+- **tools/v9k/hs1/hsnext.py**: E6, the ways between two tunes with no start-up between, each key's voice held against the one after a whole start-up (the small Z80; some seconds).
 - **tools/v9k/hs1/hssil.py**: the OPL4's silences, what ends each and how loud. **hstune.tcl + hslev.py**: section 3's table. **hsphr.py**: the phrases'. **startup.py**: a build's start-up in section 4's words.
+
+## 7. The arcade's sounds in rounds 1 to 5, the bonus round and the front, and the port's
+
+Every place of the arcade's program that asks for a sound (REA, 2026-12-21: 92 writes of a command to $FF8DD5, and the tables of proj_spawn $70C8, player_attack $185E7, boss_voices $BA28 and the typing's $1AC8E; $EE6 and $110F0 are tests that send any command), held
+against the port's calls of sfx and mus_q and the logs of a whole game (hsvol.tcl). Every sound that is heard there is asked for here at its place, but for these:
+
+| The arcade's | Where | In the port |
+|---|---|---|
+| **$2D, a letter entered** | $1E098 and $1E4A6, the name entry's two pages, at each press on a letter | **missing up to test ROM 59**: msx/far15.asm asked for it and its row was empty. Now its first 0.39 s of 0.96 (tools/v9k/eq1s/mkq15sfx.py; the end of FAR27's bank). In the arcade it is cut by the next letter too. The whole of it needs 4.4 KB more than any bank has free below B7C0h; FAR27's own code (2,907 bytes, map 5's robots' bombs, in no round of this edition) moved elsewhere would give 0.77 s |
+| The attract's demo: $30, the tune $33, its shots, the gun's draw $4A | the recorded game after COMMAND.COM (stage_setup $38A2 in the demo's mode) | no demo, so none of its sounds: the user's order (2026-11-11, docs/PORT_PLAN.md) |
+| $2A, a stop | $8D62, obj_11: the bar of rounds 2 and 5 drops when he is near; it keys off the YM2203's FM voice 0 (his shot's lower half, his landing, the shutter) | not asked: no sound of its own |
+| $03 | $2BBE, 31 ticks after the boss's fade; $135D6, the bonus round's results | not asked: it plays nothing |
+| $04 | a game's start (MAME) | not asked: it plays nothing |
+| $19 at the van's door | $1D5BA, 36 us before $1A ($1D5FE) | $1A alone: the arcade's driver keeps the last command that it read, and plays $1A alone too (MAME) |
+| $42 in the bonus round's burst | $13A38, overwritten by $0F before it is sent | $0F |
+
+Of later rounds only, so not asked yet: $11, $14, $21, $27, $29, $39 and the voice $4B.
+
+**One slot.** The arcade's effects have the YM2203's six voices; the port's one slot of the SCC plays one at a time, by voice and priority (msx/sound.asm pq_row). So an effect may be cut by a newer one there
+that the arcade would play beside it. That is the port's form on every map, map 1 included.

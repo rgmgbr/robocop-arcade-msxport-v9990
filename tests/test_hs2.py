@@ -1,5 +1,6 @@
 """The volumes (hs2, docs/HW_OPL4.md rule E5): tools/v9k/hs1/hsvol.py's verdict on a played game's log passes map 1's volumes on every
-passage and refuses each way of leaving them; and the driver sets the OPL4's mix in one way only, whatever the passage."""
+passage and refuses each way of leaving them; and the driver sets the OPL4's mix in one way only, whatever the passage.
+(eq1s, its rule G4) And no round goes on without music longer than map 1 does before its boss."""
 import re
 import sys
 import tempfile
@@ -42,6 +43,27 @@ class Volumes(unittest.TestCase):
                         "an effect at the old volume": {"effect": "06 2 2"}, "a voice silent": {"phrase": "FF"}}.items():
             with self.subTest(name):
                 self.assertTrue(self.verdict(**k), "the check passes " + name)
+
+    def test_a_boss_who_comes_long_after_the_fade_is_refused(self):
+        """map 1's fade and its boss's tune 64 ticks later pass; a round that waits for the boss after its fade does not (test ROM 59's map 2: 62 s)"""
+        def run(after, tail=()):
+            out = log(round_=2).splitlines()[:-1]
+            out += [f"30.00000 M cmd FE {ST % 2}", "30.70000 0 B0 2A", *([f"{30 + after:.5f} M cmd 02 {ST % 2}", f"{30 + after:.5f} 0 43 0A", f"{30 + after:.5f} 0 B0 2A"]
+                    if after else []), *tail]
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "vol.txt").write_text("\n".join(out) + "\n")
+                r = hsvol.Run(d)
+                return hsvol.verdict([r]), hsvol.stretches(r)
+        end = [f"99.00000 M state {ST % 2}"]
+        for n in (2.10, 2.14):
+            bad, s = run(n, end)
+            self.assertEqual(bad, [])
+            self.assertAlmostEqual(s[-1][3], n)
+        for n in (2.6, 5.0, 62.17, None):                                   # (None: the log ends in the wait)
+            bad, s = run(n, end)
+            self.assertEqual(len(bad), 1, bad)
+            self.assertIn("map 2", bad[0])
+            self.assertAlmostEqual(s[-1][3], n or 69.0)
 
     def test_the_table_of_the_effects_volumes_is_the_drivers(self):
         s = (ROOT / "msx/sound.asm").read_text()
