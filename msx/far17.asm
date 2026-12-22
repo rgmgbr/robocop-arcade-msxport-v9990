@@ -2146,32 +2146,43 @@ o13f1:
         ld a,(CL_G)
         or a
         ret nz
-        if V9K                  ; (hw61: $18184 asks for nothing while a change of his state waits, $FFB236 bit 6: he who lands or leaves
-        ld hl,r_f236            ; the ground in the very tick in which they close is in that state for a tick first (held in the air
-        bit 6,(hl)              ; then, 5 px up), and an asked death stays: they ask again in their next tick)
-        ret nz
-        ld a,(r_state)
+        if V9K
+        ld hl,r_f236            ; (hw61) in a new life's 128 ticks without losses ($FFB54F) $9412 lets him go in this very tick, whatever
+        ld a,(r_invul)          ; he does, and both break in the next: he is never held (MAME e13 1786-1787). So ends nearly every death
+        cp 33                   ; between a pair that closes. (The port's last 33 are over by then in the arcade: its objects take a turn
+        jr nc,o13gr             ; more in a new life's first tick, then stand for 34 while he draws his gun; MAME q1c let go, q2c held)
+        bit 6,(hl)              ; ($18184 asks for nothing while a change of his state waits, $FFB236 bit 6: he who lands or leaves the
+        ret nz                  ; ground in the very tick in which they close is in that state for a tick first (held in the air then, 5 px
+        ld a,(r_state)          ; up), and an asked death stays: they ask again in their next tick)
         cp 5                    ; (hw61: from a knock and from his state 2 too: $497A asks for nothing, and $18184 puts state 3 before 4;
         ld a,1                  ; while he dies the grip's bit alone: his new life begins in their grip and they break at once, o13n
         ld (CL_G),a             ; above, MAME: a death in the closing tick and one 8 ticks before it)
         ret nc
+        xor a
+        ld (ST3_W),a            ; (ST3_E is 0 here)
+        ld a,3
+o13g1:  ld (r_next),a
+        set 6,(hl)
+        ret
+o13gr:  ld a,2                  ; (the second clamp's turn, this tick's next, sets bit 5: o13nl)
+        ld (CL_G),a
+        xor a
+        jr o13g1
         else
         ld a,(r_state)
         cp 2
         ret nc
         ld a,1
         ld (CL_G),a
-        endif
         xor a
         ld (ST3_E),a
         ld (ST3_W),a
         ld a,3
         ld (r_next),a
-        if V9K == 0
         ld hl,r_f236
-        endif
         set 6,(hl)
         ret
+        endif
         if V9K
 o13nl:  ld a,(CL_G)             ; (nf5) v2, the second of the two: both stand at his sides in the new life's grip: bit 5, his state 0 asked
         cp 2                    ; ($9412, the grace's ticks), for the next tick
