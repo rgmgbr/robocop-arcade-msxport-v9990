@@ -7,7 +7,10 @@
                               r2 and r2quiet step fx58's: a sampled sound's start on the OPL4 takes some 17 us more, and from tick 444
                               (1,058) on round 2 takes another course, as it does at another moment of START;
                               r2 and r2quiet step hw59's, from tick 394 (338) on, by the same rule: the arena's copies through layer A's own
-                              mask, and one test and two jumps more a VI; r1's 6,426 ticks stayed the record's)
+                              mask, and one test and two jumps more a VI; r1's 6,426 ticks stayed the record's;
+                              all three step EQ1's: a set-up some microseconds longer. r1 (6,426 ticks still) parts at tick 1,063: one thug
+                              joins the street's queue there, five ticks before test ROM 59's: the gate that asks whether the screen's lines
+                              have room looks once a picture. r2 (4,217) from tick 201 on, where the van's fade waits for the street too)
     r12same.py --get NAME B   B against that digest; exit 1 if a block of 50 ticks differs
 
 What must be equal: the keys, RoboCop's place and state, his energy, the lives, the camera, the score, every enemy slot's bytes,

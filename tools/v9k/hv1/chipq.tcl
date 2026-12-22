@@ -14,8 +14,8 @@
 #           a display-off that openMSX's one clock puts right under the picture falls in it
 #   r1, r2  rounds 1 and 2 played to their clears by keys (tools/v9k/jy5/r12run.tcl's)
 #   o1, o2, o4, o5   rounds 1, 2, 4 and 5 with nobody at the keys: his lives lost, the deaths' windows, GAME OVER, the front (FS-A1ST, no OPL4)
-#   g1, g2  (EQ1) GAME OVER of rounds 1 and 2: nobody at the keys, his clock put near its end twice and his lives at 1, the last, the second time (o1 and o2 lose one
-#           life in 300 s): the death's window, GAME OVER, the way to the front
+#   g1, g2, g4, g5  (EQ1) GAME OVER of rounds 1, 2, 4 and 5: nobody at the keys, his clock put near its end twice and his lives at 1, the last, the second time (o1 and o2 lose one
+#           life in 300 s): the death's window, GAME OVER, the way to the front. The two video chips out of step, as in f5d: GAME OVER's display-off then falls amid the picture
 #   idle    nobody at the keys from the reset (FS-A1ST)
 #   r4c, r5c   rounds 4 and 5 played to their real ends by the pilots (his energy kept full: tools/v9k/jy5/r4crowd.tcl, tools/v9k/nf2/r5pilot.tcl, "clear"),
 #           then nobody at the keys to the front. F5 leaves out what only these show: the boss's death, STAGE CLEAR over the play, round 4's arrest (on
@@ -25,13 +25,15 @@
 set ::CQ_DIR [file dirname [file normalize [info script]]]
 set ::CQ_T [file dirname $::CQ_DIR]
 source [file join $::CQ_T bn2 bnqueue.tcl]
-foreach {n v} {cq_rule 1 cq_only {idle f5 bn f5d r1 r2 o1 o2 o4 o5 g1 g2 r4c r5c i5} cq_crc 1 cq_v 0x30 cq_shots {} cq_dl 100} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {cq_rule 1 cq_only {idle f5 bn f5d r1 r2 o1 o2 o4 o5 g1 g2 g4 g5 r4c r5c i5} cq_crc 1 cq_v 0x30 cq_shots {} cq_dl 100} { if {![info exists ::$n]} { set ::$n $v } }
 proc cq_hook {} { source [file join $::CQ_DIR chip.tcl]; ch_on $::bn_o $::bn_end }
 # (the course's own hook first: r12same.tcl closes its last log's channel, whose name a new file may have)
 proc cq_run {n m rom end keys {f5 {}} {hook ""} {extra ""}} {
     lappend ::bn_queue "set ::bn_machine $m; set ::bn_n {$rom}; set ::bn_o {$::cq_o/$n}; set ::bn_end $end; set ::bn_keys {$keys}; set ::bn_f5 {$f5}; set ::bn_shots {$::cq_shots}; set ::ch_rule $::cq_rule; set ::ch_v $::cq_v; set ::ch_crc $::cq_crc; $extra; set ::bn_hook {$hook; cq_hook}"
 }
 proc cq_short {} { poke $::rg_label(t_min) 0; poke [expr {$::rg_label(t_min) + 1}] 5 }
+set cq_drift "source [file join $::CQ_T fx58 drift.tcl]"
+set cq_dset "set ::dr_lines $::cq_dl; set ::dr_at 12; set ::ir_map 1"
 proc cq_over {} { after time 44 cq_short; after time 74 {poke $::rg_label(lives) 1; cq_short} }
 set ::bn_queue {}
 set cq_gt Panasonic_FS-A1GT+gfx9000+moonsound
@@ -44,15 +46,16 @@ foreach n $::cq_only {
         f5 { cq_run f5 $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} }
         bn { cq_run bn $cq_gt $::cq_f5 240 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95} }
         f5d {
-            cq_run f5d $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} "source [file join $::CQ_T fx58 drift.tcl]" \
-                "set ::dr_lines $::cq_dl; set ::dr_at 12; set ::ir_map 1"
+            cq_run f5d $cq_gt $::cq_f5 290 {0 - 10.00 A 10.30 - 26.00 A 26.30 -} {45 95 125 160 210} $cq_drift $cq_dset
         }
         r1 { cq_run r1 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 1; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
         r2 { cq_run r2 $cq_gt $::cq_p 420 {0 - 10.00 A 10.30 - 26.0747 2A 26.3747 2 46.0747 -} {} "source [file join $::CQ_T jy5 r12same.tcl]" "set ::rs_map 2; set ::rs_mode play; set ::rs_n 9000; set ::rs_dumps {}" }
         o1 { cq_run o1 $cq_st $::cq_p 300 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} }
         o2 { cq_run o2 $cq_st $::cq_p 300 {0 - 10.00 2A 10.30 2 29.0 -} }
-        g1 { cq_run g1 $cq_st $::cq_p 130 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} cq_over }
-        g2 { cq_run g2 $cq_st $::cq_p 130 {0 - 10.00 2A 10.30 2 29.0 -} {} cq_over }
+        g1 { cq_run g1 $cq_st $::cq_p 130 {0 - 10.00 A 10.30 - 26.0747 A 26.3747 -} {} "$cq_drift; cq_over" $cq_dset }
+        g2 { cq_run g2 $cq_st $::cq_p 130 {0 - 10.00 2A 10.30 2 29.0 -} {} "$cq_drift; cq_over" $cq_dset }
+        g4 { cq_run g4 $cq_st $::cq_p 130 {0 - 10.00 4A 10.30 4 29.0 -} {} "$cq_drift; cq_over" $cq_dset }
+        g5 { cq_run g5 $cq_st $::cq_p 130 {0 - 10.00 5A 10.30 5 29.0 -} {} "$cq_drift; cq_over" $cq_dset }
         o4 { cq_run o4 $cq_st $::cq_p 300 {0 - 10.00 4A 10.30 4 29.0 -} }
         o5 { cq_run o5 $cq_st $::cq_p 300 {0 - 10.00 5A 10.30 5 29.0 -} }
         r4c {

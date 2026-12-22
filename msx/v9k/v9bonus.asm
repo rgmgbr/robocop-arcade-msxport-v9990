@@ -145,6 +145,7 @@ b9_in:                          ; the range comes as the arcade's (MAME 1176-118
         call b9_lda             ; the data loaded to its end
         ld a,V9BT_BANK
         call map8
+        call b9_tcl             ; T black again, for the rating (black over black: it may begin at once)
         call b9_mkr
         xor a
         call b9_naf             ; layer A: empty cells and the score
@@ -153,11 +154,11 @@ b9_in:                          ; the range comes as the arcade's (MAME 1176-118
         ld de,score
         call b9_bcd
         call b9_lst
-        call b9_ce
         ld b,1                  ; (eq1b) a whole frame with the display off before the page's names and colours change, as
-        call b9_wt              ; msx/v9k/v9text.asm fl_v9fr
+        call b9_wt              ; msx/v9k/v9text.asm fl_v9fr (T's fill mostly takes it: 18 ms by openMSX)
         ld hl,B9_RL             ; its rows, at once
         call b9_rwr+B9D
+        call b9_ce
         di                      ; the text states' colours in bank 0, the others black: the range not seen yet (layer B on
         ld a,13                 ; one of them)
         out (V9B_SEL),a
@@ -181,8 +182,6 @@ b9in1:  xor a
         sub 2                   ; from this one on all the same)
         ld (b9_bk),a
         call b9_don             ; (the score alone)
-        call b9_tcl             ; T black again, for the rating: no name shows its cells now (1 frame; until eq1b it was in
-                                ; the black, straight after the display-off)
         ld b,3
         call b9_wt
         ld hl,B9_PL             ; the range with the next frame: banks 1-3, the line interrupt on
@@ -712,15 +711,17 @@ b9v2:   add a,a
         otir
 b9v3:   ld hl,B9_RL
         call b9_rwr+B9D         ; the names' rows
-b9v5:   ld bc,0800h             ; line 227's interrupt waited for (its palette goes with this picture), while the frame's
-b9p1:   ei                      ; blank lasts (VR 1; 2,048 turns at most). (EI in each turn: b9_gt leaves the interrupts off
+b9v5:   ld bc,0840h             ; line 227's interrupt waited for (its palette goes with this picture), while the frame's
+b9p1:   ei                      ; blank lasts (VR 1; 2,112 turns at most). (EI in each turn: b9_gt leaves the interrupts off
         ld a,(b9_hn)            ; when a V9958 interrupt comes amid a refill)
         or a
         jr nz,b9p3
-        in a,(V9B_STAT)
+        bit 3,b                 ; (VR asked only after the first 64 turns, some 3 lines: whether the chip raises it with the
+        jr nz,b9p5              ; VI's flag or later in the line is not known, round 1 asks it at line 227 alone, and a 0 read
+        in a,(V9B_STAT)         ; there sent a frame without a new picture its palette at once, in the bottom border)
         and 40h
         jr z,b9p4
-        dec bc
+b9p5:   dec bc
         ld a,b
         or c
         jr nz,b9p1

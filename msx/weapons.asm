@@ -133,6 +133,12 @@ x_w_hud:                        ; (hud_row's end) its latched values, then its c
         inc hl
         ld (hl),HC_TY_0+TAG-10*(TAG/10)
 wh_tag:
+        else
+        if V9K                  ; (EQ1) a release: the same 32 bytes, for the places after them that are given by number (msx/equ.inc X4_S5, X5_TW, X5_TE, X5_GS)
+        jr wh_tag
+        ds 30
+wh_tag:
+        endif
         endif
         ld a,(ED_PH)            ; the stage cleared (ED-209 gone): STAGE CLEAR in the score's place
         cp 3

@@ -10,7 +10,8 @@ part ends at clock 1276 (HR rises); from there 0-59 the right border, 60-287 the
 P#5's VR is 1 over lines 0-49, the borders included. The turbo R's system timer (E6h, E7h) counts beside it, 3.911 us a count, so that its two
 bytes can disagree as on the machine. The times of the instructions are rough (a mean from RAM on the R800, an I/O's cost, an OTIR's byte): they
 only have to spread the timer's phases over the frames. Of the V9958 only its status bytes are here (Machine.s0, s1), for a call of the routine at
-its frame (Range.dead); tools/v9k/eq1b/bnline.tcl plays the whole round in openMSX."""
+its frame (Range.dead), and its interrupts at any phase to the V9990's (Both, Range.both); an OTIR is one instruction here, so an interrupt waits for
+its end, up to 8 lines. tools/v9k/eq1b/bnline.tcl plays the whole round in openMSX."""
 import re
 import sys
 from collections import Counter
@@ -54,6 +55,8 @@ class Machine(z80mini.Z80):
         self.want, self.seen = (), 0
         self.quiet = False              # True: a V9990 that raises no flag
         self.s0, self.s1, self.r15, self.latch = 0, 0, 0, None
+        self.fill, self.ce, self.cmds = 0.0, 0.0, []    # a command's time (us), the end of the one that runs, when each began (in lines)
+        self.late = 0.0                 # lines from the VI's flag to VR's rise (openMSX: 0; the chip's: not known)
         self.out, self.inp = self.write, self.read
 
     # --- the frame
@@ -82,7 +85,7 @@ class Machine(z80mini.Z80):
         self.passing(IO)
         if p == 0x65:
             k, c = self.k % 262, (self.t / LINE % 1) * 1368
-            return (0x40 if k < 50 else 0) | (0x20 if c >= 1276 or c < 252 else 0)
+            return (0x40 if k < 50 and self.lt() % 262 >= self.late else 0) | (0x20 if c >= 1276 or c < 252 else 0) | (self.t < self.ce)
         if p == 0x66:
             return self.flags
         if p in (0xE6, 0xE7):
@@ -100,6 +103,9 @@ class Machine(z80mini.Z80):
         elif p == 0x63:
             self.reg[self.sel] = v
             self.regs.append((self.lt(), self.sel, v))
+            if self.sel == 52:
+                self.ce = self.t + self.fill * (2.2 if self.reg[8] & 0x80 else 1)
+                self.cmds.append(self.lt())
             if self.inc:
                 self.sel = (self.sel + 1) & 63
         elif p == 0x61:
@@ -155,9 +161,50 @@ class Machine(z80mini.Z80):
         self.shadow = ei
 
 
+class Both(Machine):
+    """the same machine with the V9958's interrupts: its blank and the effects' refill lines (msx/sound.asm pcm_schf), `phase` lines after the V9990's
+    frame (on a real machine each chip has its own crystal: every phase comes)"""
+    LINES = (2, 50, 100, 150, 198)
+
+    def __init__(self, mem):
+        super().__init__(mem)
+        self.phase, self.vb, self.fh, self.line, self.on = 0.0, 0, 0, None, False
+
+    def passing(self, dt):
+        super().passing(dt)
+        n = int(self.t / LINE - self.phase)
+        for i in range(n if self.line is None else self.line, n) if self.on else ():
+            self.vb |= (i + 1) % 262 == 212
+            self.fh |= (i + 1) % 262 in self.LINES
+        self.line = n
+
+    def read(self, p):
+        if p != 0x99:
+            return super().read(p)
+        self.passing(IO)
+        if self.r15 & 1:
+            v, self.fh = int(self.fh), 0
+        else:
+            v, self.vb = 0x80 if self.vb else 0, 0
+        return v
+
+    def one(self):
+        if self.iff and not self.shadow and (self.vb or self.fh):
+            self.iff = 0
+            self.push(self.pc)
+            self.pc = self.isr
+            self.passing(2)
+        elif self.pc == LOOP and not self.shadow:
+            self.passing(LINE / 8)
+            if self.iff and self.flags & self.reg[9]:
+                super().one()
+        else:
+            super().one()
+
+
 class Range:
     """the round's state as the range shows it, from the ROM's own code and tables"""
-    def __init__(self, prefix, play=1):         # play 0: the texts' state (READY, TIME OVER), one change amid the picture
+    def __init__(self, prefix, play=1, machine=Machine):        # play 0: the texts' state (READY, TIME OVER), one change amid the picture
         self.main, self.l = labels(prefix + ".labels"), labels(prefix + ".far9.labels")
         rom = Path(prefix + ".rom").read_bytes()
         m = self.m = Ram()
@@ -165,7 +212,7 @@ class Range:
         m.raw[0x8000:0xA000] = rom[b:b + 8192]
         far = Path(prefix + ".far9.bin").read_bytes()
         m.raw[0xA000:0xA000 + len(far)] = far
-        c = self.c = Machine(m)
+        c = self.c = machine(m)
         l = self.l
         at, n = l["b9r_rom"], l["B9R_LEN"]
         m.raw[l["B9R_AT"]:l["B9R_AT"] + n] = m.raw[at:at + n]
@@ -225,6 +272,64 @@ class Range:
         while c.pc != self.l[stop] and c.k < end:
             c.one()
         return c.pc == self.l[stop]
+
+    def way_in(self, fill):
+        """b9_in from the text's display-off (just after a frame's interrupt, frame 0) to the round's first step, a command taking `fill` ms (twice
+        as long with the display on: openMSX's fill of the text page takes 18 and about 40): when, in frames, came the first change of the page (its
+        names, colours, registers; the fill of the black text page with black is none), the display on, and the blank that wrote the range's 144
+        bytes of colours (None: not yet there at the first step, whose picture then takes their place: they are lost)"""
+        c, l, m = self.c, self.l, self.m
+        for k in ("b9_ras", "b9_rdy", "b9_ldg", "b9_hn"):
+            m.raw[l[k]] = 0
+        c.reg[8], c.reg[9], c.fill, c.ce = 2, 1, fill * 1000, 0.0
+        c.t, c.k, c.seen, c.flags = (262 + 0.7) * LINE, 262, 261, 0
+        c.log, c.regs, c.vram, c.cmds = [], [], [], []
+        if not self.go("b9_in", "bn_init", 40):
+            raise RuntimeError("b9_in: no end")
+        on = [t for t, r, v in c.regs if r == 8 and v & 0x80]
+        first = min([c.vram[0], min(t for t, r, v in c.regs if r != 8 and r < 32)] + [f * 262 + k for f, k, clk, e in c.log[:1]])
+        n = Counter(f for f, k, clk, e in c.log if k < 50 and f * 262 + k > on[0])
+        own = min((f for f in n if n[f] >= 144), default=None)
+        return first / 262 - 1, on[0] / 262 - 1, None if own is None else own - 1
+
+    def both(self, phase, frames=6, refill=900, blank=420, music=5700):
+        """frames with a picture each and both chips' interrupts (machine Both), the V9958's `phase` lines after the V9990's; its refill, the effects at its
+        blank and the music burn so many us, the music with the interrupts on (msx/isr.asm snd_isr), the others as the round's routine leaves them. The
+        longest stretch with the interrupts off, in lines; whether the main program, its stack and the routine's own state are left as they were; how
+        many of the pictures were shown"""
+        c, l, m = self.c, self.l, self.m.raw
+
+        def burn(us):                           # LD BC,n; DEC BC; LD A,B; OR C; JR NZ
+            n = max(1, int(us / 4 / STEP))
+            return bytes((1, n & 255, n >> 8, 0x0B, 0x78, 0xB1, 0x20, 0xFB))
+        for k, at, code in (("pcm_fline", 0x6000, burn(refill)), ("pcm_vbl_go", 0x6020, burn(blank)),
+                            ("snd_isr", 0x6040, bytes((0x21, 0xF0, 0x5F, 0x7E, 0x34, 0xB7, 0xC0, 0xFB)) + burn(music) + bytes((0xF3, 0xAF, 0x32, 0xF0, 0x5F)))):
+            del c.traps[self.main[k]]
+            m[self.main[k]:self.main[k] + 3] = bytes((0xC3, at & 255, at >> 8))
+            m[at:at + len(code) + 1] = code + b"\xC9"
+        c.isr = self.main["ISR_RAM"]
+        m[c.isr:c.isr + 3] = bytes((0xC3, l["B9R_AT"] & 255, l["B9R_AT"] >> 8))
+        c.phase, c.on, c.line = phase, True, None
+        c.pc, c.iff, c.shadow = LOOP, 1, False
+        for r, v in (("BC", 0x1234), ("DE", 0x5678), ("HL", 0x9ABC)):
+            c.setp(r, v)
+        c.r["A"] = 0x5A
+        sp, n, since, worst = c.sp, m[l["b9_shn"]], None, 0.0
+        for i in range(frames):
+            self.picture(1 + i % 4)
+            end = (c.k // 262 + 1) * 262 + 200
+            while c.k < end or c.pc != LOOP or c.sp != sp:
+                was = c.iff
+                c.one()
+                if was and not c.iff:
+                    since = c.t
+                elif c.iff and since is not None:
+                    worst, since = max(worst, (c.t - since) / LINE), None
+                if c.k > end + 524:
+                    raise RuntimeError(f"phase {phase}: the main program does not go on")
+        kept = [c.pair(r) for r in ("BC", "DE", "HL")] == [0x1234, 0x5678, 0x9ABC] and c.r["A"] == 0x5A and c.iff == 1
+        kept = kept and m[c.isr + 1] + 256 * m[c.isr + 2] == l["B9R_AT"] and not m[l["b9_busy"]] and not m[l["b9_rdy"]]
+        return worst, kept, m[l["b9_shn"]] - n & 255
 
     def dead(self, frames):
         """a V9990 that raises no interrupt flag any more: the round's clock (vbl_count) after each of so many V9958 frames"""

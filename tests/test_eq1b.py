@@ -80,6 +80,35 @@ class Built(unittest.TestCase):
                 self.assertEqual({k for f, k in blank.items() if f not in (5, 10)}, {15}, f"{late} lines late: {blank}")
                 self.assertEqual(c.pal[50], [11] * 3, "the last picture's colours are there (an entry of no change by lines)")
 
+    def test_a_vr_that_rises_after_the_flag(self):
+        """a chip whose VR comes up to 2 lines after its frame interrupt's flag: the palette waits for line 227 all the same, with a new picture or none"""
+        for lag in (0, 0.5, 0.9, 1.3, 2):
+            r = rangesim.Range(PRE)
+            r.c.late = lag
+            c, bad = self.frames(r, 60, new=lambda i: i % 3)
+            self.assertEqual(bad, set(), f"VR {lag} lines late")
+            first = {}
+            for f, k, clk, e in c.log:
+                if k < 50:
+                    first.setdefault(f, k)
+            self.assertEqual(set(first.values()), {15}, f"VR {lag} lines late: {first}")
+
+    def test_with_the_v9958s_interrupts(self):
+        """both chips' interrupts, the V9958's at 14 phases to the V9990's frame: the palette where no dot is drawn, every picture shown, the main program
+        and the routine's state as they were, the interrupts off for no longer than the gun's band (15 lines); and the check of the check: a wait for
+        line 227 without its EI keeps them off for the rest of a refill"""
+        for phase in range(5, 262, 19):
+            r = rangesim.Range(PRE, machine=rangesim.Both)
+            worst, kept, shown = r.both(phase)
+            self.assertFalse({f for f, k, clk, e in r.c.log if rangesim.drawn(k, clk)}, f"phase {phase}")
+            self.assertEqual((kept, shown), (True, 6), f"phase {phase}")
+            self.assertLess(worst, 17, f"phase {phase}")
+        r = rangesim.Range(PRE, machine=rangesim.Both)
+        a = r.l["b9p1"] - r.l["b9r_rom"] + r.l["B9R_AT"]
+        self.assertEqual(r.m.raw[a], 0xFB)
+        r.m.raw[a] = 0
+        self.assertGreater(r.both(62)[0], 17)
+
     def test_the_colours_by_lines_are_ahead(self):
         """the bottom texts' nine colours: each there AHEAD lines before the first line that shows it, and not before the band's line"""
         r = rangesim.Range(PRE)
@@ -89,6 +118,15 @@ class Built(unittest.TestCase):
         for e, line in FIRST.items():
             self.assertEqual(r.c.lines[f, line - AHEAD][e], r.c.lines[f, 211][e], f"entry {e}, shown from line {line}")
         self.assertNotEqual([r.c.lines[f, 190][e] for e in FIRST], [r.c.lines[f, 211][e] for e in FIRST])
+
+    def test_the_way_in(self):
+        """b9_in with the text page's fill taking 5 to 25 ms: no name, colour or register changes for a whole frame after the text's display-off; the
+        display on within 2 lines of frame 2's interrupt (the score alone for two whole frames), the range's colours, all of them, in frame 4's blank"""
+        for fill in (5, 12, 17, 21, 25):
+            first, on, own = rangesim.Range(PRE).way_in(fill)
+            self.assertGreaterEqual(first, 1, f"a fill of {fill} ms: {(first, on, own)}")
+            self.assertTrue(2 <= on < 2 + 2 / 262, f"a fill of {fill} ms: {(first, on, own)}")
+            self.assertEqual(own, 4, f"a fill of {fill} ms: {(first, on, own)}")
 
     def test_the_end_of_the_range(self):
         """b9_black from 16 places of the frame: the display off within 3 lines of a frame's interrupt; then a whole picture's time in which nothing is
