@@ -417,7 +417,7 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         ld (CMDB+6),hl
         ld hl,0
         ld (CMDB+4),hl
-        ld a,V5_NLOW4           ; the quick HUD's tables: this map's behind map 4's, no part 1
+        ld a,V5_NLOW4           ; the quick HUD's tables: this map's behind map 4's, a part 1 on the roof alone
         ld (m4_nb),a
         ld a,V5_LOWP2
         ld (m4_np2),a

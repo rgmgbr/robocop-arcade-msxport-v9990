@@ -9,7 +9,10 @@ on the very lines of POWER (196-203). Round 4's way, thirteen entries that nobod
 - POWER's letters are black and white, and bank 2 has both for good: entry 4, and 2 (27,27,27). No write.
 - Those five entries are free on lines 192 to 211 because round 5's records do not wear them there: RoboCop's lowest pieces have cells of their
   own without them (nf3_sprites.py), the things on the floor the same.
-- On the roof (stretch R) everybody stands above line 188 and ENEMY's bar is shown with POWER's: all thirteen pens, round 4's planner.
+- On the roof (stretch R) everybody stands above line 188, ENEMY's bar is shown with POWER's: all thirteen pens, round 4's planner. Who lies there
+  does reach down to line 196 (ROOF_LAST), and no bank has thirteen entries that are free by then: the letters and the blue bar take bank 2's, the
+  red bar bank 0's, which the roof's scenery wears no more from line 185 on (hw61; until test ROM 60 this file counted the figures 8 lines too
+  high, took all thirteen from bank 1, and a dead man's hand on the roof turned blue).
 
     Play(book, fit, runs) -> what the records show: .use[stretch] (212 lines x 64 entries), .count: how often each ENTAB number shows
     low(...) -> n3low.inc, n3low.json; mid(...) -> MID's runs, in an order for TMAP_Y"""
@@ -34,6 +37,11 @@ RED_OF = {8: 7, 4: 10, 5: 11, 6: 13, 9: 14}                    # the blue bar's 
 BAR_ENT = {4: 13, 5: 15, 8: 10, 6: 6, 9: 14}                   # the blue pen: bank 2's entry. In the order of the writes
 LETTER_ENT = {3: 4, 15: 2}                                     # POWER's letters: the play's own black and white
 BAR_LINE = 192                                                 # the first line on which a write of F's can be in force
+# (hw61) the last window line on which the sprites' banks show each entry on the roof: nf1's walks and thirteen more by a hand that errs
+# (tools/v9k/eq2/r5hand.lua: somebody dead at every place of the roof), 134,908 ticks. The captures that this file reads hold less of it
+ROOF_LAST = {1: {1: 195, 2: 193, 3: 192, 4: 187, 5: 194, 6: 188, 7: 192, 9: 196, 10: 179, 11: 194, 12: 194, 13: 187, 14: 187, 15: 195},
+             2: {1: 187, 2: 184, 3: 187, 4: 187, 5: 187, 6: 172, 7: 187, 9: 187, 10: 173, 11: 186, 13: 153, 14: 172, 15: 166},
+             3: {1: 187, 2: 196, 3: 194, 4: 187, 5: 187, 6: 187, 7: 187, 8: 186, 9: 187, 10: 187, 11: 187, 12: 195, 13: 187, 14: 196, 15: 187}}
 NOT_BELOW = tuple(sorted(BAR_ENT.values()))                    # what nobody may wear in bank 2 from that line on
 GREENS = (7, 8, 12)
 TMAP_Y = 44                                                    # RoboCop's pieces of bank 2 that start above this window line are shown through bank 1
@@ -76,7 +84,7 @@ class Play:
                         continue
                     now.add(r)
                     if -80 < x - cx < 336:
-                        seen[(st, r, y - cy - J.WIN0 - 8, fl & 1, ow == "r", cx <= CAR_CAM and cy > 700)] += 1
+                        seen[(st, r, y - cy - J.WIN0, fl & 1, ow == "r", cx <= CAR_CAM and cy > 700)] += 1
                 for r in now - before:
                     self.new[r] += 1
                 before = now
@@ -106,6 +114,10 @@ class Play:
                 self.use[st][:, e] += 1000 * (n[sel] > 0).sum(0)
         if len(car):
             self.use["F"][120:205, list(car)] += 1000
+        for b, es in ROOF_LAST.items():
+            for e, y in es.items():
+                assert not self.use["R"][y + 1:, 16 * b + e].any(), (b, e, "shown on the roof below ROOF_LAST")
+                self.use["R"][y, 16 * b + e] += 1
 
     def number(self, n):
         if isinstance(n, str):

@@ -144,7 +144,7 @@ h4ql3:  ld (h4q_s),a
         ld a,(M2_STCUR)         ; part 1, in the stretches that have one
         ld b,a
         inc b
-        ld a,(m4_np2)           ; (nf2: map 3's have none)
+        ld a,(m4_np2)           ; (map 3's own bits against M4_LOWP2's: tools/v9k/nf2/mkv9p5.py)
         xor M4_LOWP2
 h4ql4:  rrca
         djnz h4ql4

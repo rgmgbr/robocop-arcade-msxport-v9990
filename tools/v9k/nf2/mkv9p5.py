@@ -183,11 +183,12 @@ def main(argv):
     nib = [ln for ln in ll[k0:] if ln.strip().startswith("db")]
     nst, red = len(nib) // 4, int(re.search(r"^N3LOW_RED:\s*equ (\d+)", low, re.M).group(1))
     assert len(frm) == 2 and nst == 3 and red == 2, "the stretches: the floors, the roof, the floors' with the red bar"
-    for s in range(nst):
-        assert not any(int(v) for ln in nib[4 * s + 2:4 * s + 4] for v in ln.split("db")[1].split(",")), "a stretch with a part 1"
+    # (hw61) the stretches with a part 1, the red bar's bank beside the others' (the roof's): round 5's m4_np2 has their bits turned against M4_LOWP2's
+    two = [s for s in range(nst) if any(int(v) for ln in nib[4 * s + 2:4 * s + 4] for v in ln.split("db")[1].split(","))]
+    assert two == [1], "another stretch than the roof's has a part 1, or none"
     assert nib[:4] == nib[4 * red:4 * red + 4], "the red bar's cells are not the blue one's"
     inc("T5_lownib.inc", ["n5low_nib:                      ; per stretch 64 B (msx/v9k/v9hud4.asm h4_rm)"] + nib)
-    p2 = int(re.search(r"^M4_LOWP2: equ (\d+)", (g4 / "T4_m4_hudq.inc").read_text(), re.M).group(1))
+    p2 = int(re.search(r"^M4_LOWP2: equ (\d+)", (g4 / "T4_m4_hudq.inc").read_text(), re.M).group(1)) ^ sum(1 << s for s in two)
 
     # --- the tables
     for k in (1, 2, 3):
@@ -221,7 +222,7 @@ def main(argv):
           f"V4_FRO0_N: equ {len(fr)}", "V4_FRO1_N: equ 0", f"V4_BAC0_N: equ {SEG}", f"V4_BAC1_N: equ {len(ba) - SEG}"]
     o += [f"V5_NSCN: equ {E['V9_NSCN']}                  ; the scenes", f"V5_HROOF: equ {frm[1]}             ; the camera's x (camxw) where the roof's HUD stretch begins",
           f"V5_HRED: equ {red}                  ; the floors' stretch with the red bar (POWER under 8)", f"V4_NLOW: equ {len(frm)}",
-          f"V5_LOWP2: equ {p2}                ; round 4's M4_LOWP2 (no stretch of round 5 has a part 1: msx/v9k/v9hud4q.asm)", f"V5_NLOW4: equ {M4LOW(g4)}                 ; round 4's stretches"]
+          f"V5_LOWP2: equ {p2}                ; round 4's M4_LOWP2, the bit of the roof's stretch, which has a part 1, turned (msx/v9k/v9hud4q.asm)", f"V5_NLOW4: equ {M4LOW(g4)}                 ; round 4's stretches"]
     o += [f"P4_{k[3:]}: equ {v}" for k, v in E.items() if k.startswith("V9_") and v >= 0
           and not re.match(r"V9_(RM1|LT|BL_|IL_|BAND|GLYPH|SM|ED|ENV|CZ|NBTOP)", k)]
     o += ["; the objects' numbers (round 4's under M4_; round 5's own and the layers' places under N3_)", '        include "v9k4e.inc"'] + eq3
