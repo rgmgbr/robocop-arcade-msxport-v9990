@@ -99,6 +99,8 @@ flg_e2: call sc_rest             ; (m2r5) STAGE CLEAR's colours back (the displa
         inc hl
 flg_e3: ld (RTX_KEY),hl
         ld (RTX_END),hl
+        call fl_v9fr            ; (EQ1) a whole frame of the closing's black before T is made: round 5's D lies on T's own rows of names, and
+                                ; a display-off that the sound held over a frame's start leaves D shown till the next (in the 5 VBLs below)
         call fl_tset            ; map 2's end: its clear text (MAME's r4n; "ROBOCOP upholds the law.", BONUS 20000) and
         ld c,5                  ; its points, then the front (docs/V9990_MAP2_PLAN.md T4), through the name entry after a
                                 ; record (m2r5: m2_rec, RTX_MODE 8; none: 0, restart as before)

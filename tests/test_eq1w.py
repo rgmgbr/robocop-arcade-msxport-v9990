@@ -365,6 +365,15 @@ class Order(Built):
                 got = self.trace(bank, start, names, stop=stop)
                 self.assertEqual(got[-3:], [("R#8", 2), "M2X_FRAME", stop])
 
+    def test_the_text_comes_a_frame_after_a_rounds_end(self):
+        """the end of rounds 2, 4 and 5 (sh_end goes on at flg_e2 with the display off): a whole frame of the V9990's, then the text's page; round 1's as it was"""
+        l34 = self.far[34]
+        self.assertEqual(self.far[37]["X34_flg_e2"], l34["flg_e2"])
+        for st_map, want in ((1, []), (2, ["fl_v9fr"]), (3, ["fl_v9fr"]), (4, ["fl_v9fr"])):
+            with self.subTest(st_map):
+                got = self.trace(34, "flg_e2", ("sc_rest", "fl_v9fr", "fl_tset"), [(self.lab["st_map"], st_map)], stop="fl_tset")
+                self.assertEqual(got, ["sc_rest"] + want + ["fl_tset"])
+
     def test_the_pen_goes_into_the_run_a_frame_before(self):
         """black in the frame before the closing's first rows, the scene's in the frame before the switch, once that frame's own run is out"""
         l37 = self.far[37]
