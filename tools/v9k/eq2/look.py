@@ -385,6 +385,8 @@ class Eye:
                 q &= a.idx == b.idx
             m |= q
             old[q] = was[q]
+        if b.end is not None:                       # (dots that the memory took away or changed while the picture was drawn: a text gone from the table right before its
+            m &= b.end == b.idx                     # colours change is not shown in them)
         n = int(m.sum())
         if n < 120:
             return

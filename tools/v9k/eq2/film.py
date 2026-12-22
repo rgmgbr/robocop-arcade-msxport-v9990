@@ -213,7 +213,7 @@ class Chip:
 
 class Frame:
     __slots__ = ("n", "t", "s", "v", "regs", "pal", "on", "idx", "src", "sid", "drop", "rgb", "used", "ev", "pals", "bands", "mid", "fresh", "table", "amid", "scroll",
-                 "changed", "amid_lines", "palbad", "pa", "pb", "keys")
+                 "changed", "amid_lines", "palbad", "pa", "pb", "keys", "end")
 
 
 class Film:
@@ -326,6 +326,7 @@ class Film:
         # what came into the memory while the picture was drawn
         fr.amid = (0, 0)
         fr.amid_lines = None
+        fr.end = None                                           # (the entries as the memory at the picture's end gives them, where it changed under the beam)
         self.dirty = False
         for r in q[1:]:
             ch.put(r.lines, r.data)
@@ -334,6 +335,7 @@ class Film:
                 fr.amid_lines = r.lines if fr.amid_lines is None else np.concatenate([fr.amid_lines, r.lines])
         if self.dirty and amid:
             idx, *_ = ch.draw(a.regs, 0, H, fr.on)
+            fr.end = idx
             d = np.take_along_axis(fr.pals, idx.astype(np.int64), 1) != fr.rgb
             if fr.mid:
                 d[fr.mid[0][0]:] = False
@@ -369,6 +371,8 @@ class Film:
         fr.pa = fr.pb = None
         fr.rgb = np.take_along_axis(fr.pals, fr.idx.astype(np.int64), 1)
         k = np.concatenate([p[0] for p in later])
+        fr.end = fr.idx.copy()
+        fr.end[:len(k)] = k
         d = np.take_along_axis(fr.pals[:len(k)], k.astype(np.int64), 1) != fr.rgb[:len(k)]
         fr.amid, fr.amid_lines = (int(d.sum()), int(d.any(1).sum())), None
         r = a.regs.astype(int)

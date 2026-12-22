@@ -65,9 +65,9 @@ class Eyes(unittest.TestCase):
                 fx = 100 + k - (8 if fault == "figure" and k == at else 0)
                 w[2044:2048] = 0
                 w[2044:2048].reshape(128, 4)[:, 3] = 0x10
-                if not (fault == "gone" and k == at):
+                if not (fault == "gone" and k == at or fault == "taken" and k > at):
                     for i in range(6):
-                        w[2044 + i // 32].reshape(32, 4)[i % 32] = (90 + 16 * (i // 2), i, fx + 16 * (i % 2), 0x40)
+                        w[2044 + i // 32].reshape(32, 4)[i % 32] = (90 + 16 * (i // 2), i, fx + 16 * (i % 2), 0xC0 if fault in ("taken", "left") else 0x40)
                     if fault == "crowd" and k == at:
                         for i in range(6, 30):
                             w[2044 + i // 32].reshape(32, 4)[i % 32] = (90, i % 6, 8 * i % 240, 0x40)
@@ -89,9 +89,12 @@ class Eyes(unittest.TestCase):
                     over = fault == "last" and k >= at          # (a round's end: its last frame in other colours, then the display off)
                     if over and k == at and rep == 1:
                         p[4:12] = 31
+                    if fault in ("taken", "left") and k >= at and (k > at or rep):
+                        p[192:] = 31                            # (a text's own colours changed; "taken": its sprites go out of the table before the beam comes to them)
                     if over and k > at:
                         regs[8] = 0x02
-                    st = F.STATE.pack(1, 1, 2 * over, 2 * over, n // 2, x, 50, 200, 100, 0, 9, 3, 1, 0, 0, 0, 0)
+                    text = 2 * (over or fault in ("taken", "left") and k >= at)          # (no play: a passage)
+                    st = F.STATE.pack(1, 1, text, text, n // 2, x, 50, 200, 100, 0, 9, 3, 1, 0, 0, 0, 0)
                     r = bytearray(516)
                     r[6], r[515] = shown, 1
                     r += np.array([2 * i + k // 3 % 2 for i in range(6)] + [0xFFFF] * 250, "<u2").tobytes()          # (what the program holds each pattern for)
@@ -104,6 +107,8 @@ class Eyes(unittest.TestCase):
                         old = w.copy()
                         if fault == "late" and k == at and rep == 0 and kind == "A":
                             w[4032 + 4:4032 + 20] ^= 3                  # (the names of layer B under the beam)
+                        if fault == "taken" and k == at and rep == 1 and kind == "A":
+                            w[2044:2048].reshape(128, 4)[:, 3] = 0x10   # (the figure out of the table before the beam comes to it)
                         if kind == "A":
                             if fault == "tear" and k == at + 0 and rep == 1:
                                 ev = struct.pack("<d3B", t - F.FRAME + 100 * F.LINE, 2, 19, (x + 3) & 7)
@@ -130,6 +135,10 @@ class Eyes(unittest.TestCase):
                             ("last", "last"), ("last", "repaint"), ("palette", "passing")):
             kinds, _ = self.make(fault)
             self.assertIn(kind, kinds, fault)
+
+    def test_a_text_taken_away_under_the_beam_is_not_repainted(self):
+        self.assertIn("repaint", self.make("left")[0])
+        self.assertNotIn("repaint", self.make("taken")[0])
 
     def test_a_film_that_is_not_whole_is_told(self):
         import contextlib
