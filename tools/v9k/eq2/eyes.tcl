@@ -129,6 +129,7 @@ proc ey_on {o} {
         proc ch_n {a k {n 1}} {}
         proc ch_doff {} {}
         proc ch_back {} {}
+        foreach {p v} {ch_wh "" ch_at "" ch_beam 9 ch_in 0 ch_ei 0} { proc $p {} "return [list $v]" }          ;# (its reports are not wanted here)
         debug set_watchpoint write_io 0x64 {} ch_w4
         debug set_watchpoint write_io 0x63 {} ch_w3
     }
