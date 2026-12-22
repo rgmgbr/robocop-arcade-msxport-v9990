@@ -404,16 +404,17 @@ class Order(Built):
                 self.assertEqual(got[-1], stop)
 
     def test_game_overs_page_changes_a_frame_after_the_display_off(self):
-        """D's names, its view and the pens: a whole frame of the V9990's after R#8's 02h, with the interrupts on (the tune), as after the texts"""
+        """D's names, its view and the pens: a whole frame of the V9990's after R#8's 02h, with the interrupts on (the tune), as after the texts;
+        (hw61) and the bands' interrupts go off behind that frame: the picture is drawn in them until the chip takes the display's bit"""
         l34, l37 = self.far[34], self.far[37]
-        for bank, start, names, first in ((34, "m2_over", ("fl_unhk", "m2_ioff", "fl_v9fr", "m2_rad"), "m2_rad"),
-                                          (37, "sh_over", ("s4_wt", "s4_rdyw", "s4_ioff", "s4_f34", "s4_dnam"), "s4_dnam")):
+        for bank, start, names, first in ((34, "m2_over", ("fl_unhk", "fl_v9fr", "m2_ioff", "m2_rad"), "m2_rad"),
+                                          (37, "sh_over", ("s4_wt", "s4_rdyw", "s4_f34", "s4_ioff", "s4_dnam"), "s4_dnam")):
             with self.subTest(start):
                 got = self.trace(bank, start, names, stop=first)
-                self.assertEqual(got[-3:], [("R#8", 2), names[-2], first])
+                self.assertEqual(got[-4:], [("R#8", 2), *names[-3:]])
         w = lambda n: n.to_bytes(2, "little")
-        self.assertEqual(self.bin[34].count(b"\xFB\xCD" + w(l34["fl_v9fr"]) + b"\xF3\xCD" + w(l34["m2_rad"])), 1)
-        self.assertEqual(self.bin[37].count(b"\xCD" + w(l37["s4_doff"]) + b"\xFB\x21" + w(l34["fl_v9fr"]) + b"\xCD" + w(l37["s4_f34"]) + b"\xCD" + w(l37["s4_dnam"])), 1)
+        self.assertEqual(self.bin[34].count(b"\xCD" + w(l34["fl_dofw"]) + b"\xF3\xCD" + w(l34["m2_ioff"])), 1)
+        self.assertEqual(self.bin[37].count(b"\xCD" + w(l37["s4_doff"]) + b"\xFB\x21" + w(l34["fl_v9fr"]) + b"\xCD" + w(l37["s4_f34"]) + b"\xF3\xCD" + w(l37["s4_ioff"])), 1)
 
     def test_the_wait_for_the_frames_own_run(self):
         l34 = self.far[34]

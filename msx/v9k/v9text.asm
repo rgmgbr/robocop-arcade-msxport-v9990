@@ -2555,19 +2555,13 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         call m2f
         ld a,030h
         call sfx
-        di
+        call fl_dofw            ; (EQ1) the display off and a whole frame of it before D's view and the pens change, as after the texts;
+        di                      ; (hw61) the bands' interrupts too go off only then (msx/v9k/v9shut4.asm sh_over)
         call m2_ioff
         ld a,2                  ; out of the play (v9b_over's: no line's work, no picture waiting)
         ld (V9_HOLD),a
         xor a
         ld (v9_ready),a
-        ld a,8                  ; the display off, the backdrop black (entry 0)
-        out (V9_SEL),a
-        ld a,002h
-        out (V9_REG),a
-        ei
-        call fl_v9fr            ; (EQ1) a whole frame of it before D's view and the pens change, as after the texts
-        di
         call m2_rad
         ld a,15
         out (V9_SEL),a

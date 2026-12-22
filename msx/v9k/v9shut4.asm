@@ -126,13 +126,15 @@ sh_over:
         call sfx
         call s4_rdyw
         di
-        call s4_ioff
-        ld a,2
-        ld (V9_HOLD),a
         call s4_doff
         ei
         ld hl,X34_fl_v9fr       ; (EQ1) a whole frame of it before D's names, its view and the pens change, as after the texts
         call s4_f34
+        di                      ; (hw61) the bands' interrupts too go off only then: until test ROM 60 before the display, and the last
+        call s4_ioff            ; frame of the picture stood in the blank's colours (docs/HW_V9990.md rule 15)
+        ld a,2
+        ld (V9_HOLD),a
+        ei
         call s4_dnam            ; (the display off) D black, every pen of bank 0 too: nothing else shows
         call s4_dblk
         di
