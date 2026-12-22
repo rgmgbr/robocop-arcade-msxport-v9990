@@ -423,14 +423,16 @@ def md(outs):
         ("An effect's samples: the least lines between a refill and its playing (10 meant); % of the refills with samples too late; % with samples written over unplayed ones; % after a lost one; % of the samples wrong",
          lambda f: f"{num(most(f, 'fx', 0, min))}; {num(share(f, 'fx', 1, 2))}; {num(share(f, 'fx', 4, 2))}; {num(share(f, 'fx', 7, 2), 2)}; {num(share(f, 'fx', 5, 6), 2)}"),
         ("The ring's filler: how often it ran, over all of the round's frames, an effect playing or not (0.2 to 0.3 ms of the R800's each); the frames",
-         lambda f: f"{num(sum(x['ring'][0] * x['ring'][1] for x in f if 'ring' in x) / max(1, sum(x['ring'][1] for x in f if 'ring' in x)))}; {sum(x['ring'][1] for x in f if 'ring' in x)}"),
+         lambda f: f"{num(sum(x['ring'][0] * x['ring'][1] for x in f if 'ring' in x) / sum(x['ring'][1] for x in f if 'ring' in x))}; {sum(x['ring'][1] for x in f if 'ring' in x)}" if any("ring" in x for x in f) else "-"),
         ("The longest time between two ticks of the music, ms (16.7 meant); how many over 25", lambda f: f"{num(most(f, 'tick', 0))}; {sum(x['tick'][1] for x in f if 'tick' in x)}"))
     for title, cell in tables:
+        rows = [(n, [cell(f) if f else "" for f in (get(n, s) for s in speeds)]) for n in ROUNDS.values()]
+        if not any(c.strip("-") for _, row in rows for c in row):       # (a figure that none of these runs has)
+            continue
         print(f"**{title}**\n\n| | " + " | ".join(f"{s} %" for s in speeds) + " |\n|---|" + "---|" * len(speeds))
-        for n in ROUNDS.values():
-            row = [get(n, s) for s in speeds]
+        for n, row in rows:
             if any(row):
-                print(f"| {n} | " + " | ".join(cell(f) if f else "" for f in row) + " |")
+                print(f"| {n} | " + " | ".join(row) + " |")
         print()
     return 0
 
