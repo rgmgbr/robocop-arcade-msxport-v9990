@@ -10,7 +10,10 @@ Exit 1 with a line for each fault. What they refuse:
 - a fill whose colour is not one nibble four times (a table's);
 - code that sends a command (R#32 on), reads the VRAM (P#0), writes or reads the palette (P#1) or resets the chip (P#7) at a place that is
   not in the lists below: a new place is judged against docs/HW_V9990.md first, then added with its reason;
-- a read and a write of the VRAM in turn, with no address set between them.
+- a read and a write of the VRAM in turn, with no address set between them;
+- (EQ1) the turbo R's system timer read as two bytes with no guard: E6h then E7h, or the other way round, without E7h read again and compared (rule 19).
+In the build (EQ1): a routine of a bank that the V9990's interrupt runs at B800h or above (INTERRUPT, rule 18); a map whose Y scrolls are over the 9 bits
+that P1 uses (its table MT, rule 8).
 In the ROM: every 21-byte command in the code banks and every `ld hl,FFFFh / ld (a block's WM),hl`. (What the ROM's bytes alone do not tell: a mask
 that comes by another register, a byte at a time or through (hl). Those places are the sources' above, and tools/v9k/hv1/chip.py sees each command go out.)
 """
@@ -95,8 +98,44 @@ PALETTE = {
     ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (b9_pq waits 16 lines from its VI)",
     ("v9bonus.asm", "b9c1"): "a line's blank, as bw_run",
 }
+# the routines of the banks that the V9990's frame interrupt runs (rule 18): each bank's number, the labels they are made of. The dispatcher's own code is in
+# page 0's and page 3's RAM; what it calls in a bank must lie below B800h, where an MSX Pico+ cartridge shows the SCC while the sound's bank is at 8000h.
+# (tools/v9k/hv1/chip.py rule 18 sees such code run, also one that is not in this list)
+INTERRUPT = {
+    "35": {"r4_wpv": "round 4: weapon 3's colour, STAGE CLEAR's entries (m4_vbl)", "h4_pal": "as r4_wpv"},
+    "41": {"r4_wpv": "round 5: weapon 3's colour, STAGE CLEAR's entries (m4_vbl)", "h4_pal": "as r4_wpv"},
+    "39": {"m7_vbl": "round 4's last fight: R#13 (m7p_vbl)", "m7_pen": "the arrest's talk: its two pens", "m7_pe1": "as m7_pen", "m7_tkp": "as m7_pen, their colours",
+           "m7_txt5": "the arrest's talk: a row of names"},
+}
 TAILS = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0}
 BLOCKS = r"\w*(?:CMDB|CMD2|LB_CMD|RTX_CB|S4_CB|M7_CB|vo_cb|fv_9c|_cb|_CB)\w*"
+
+
+def timer(texts):
+    """the reads of the system timer's two bytes that no third read guards (rule 19): [text]. The count moves between two reads (the turbo R's handbook, PDF 23-24): the
+    low byte turning over between E6h and E7h makes the count 256 too high. Right: E7h, E6h, E7h, compared with the first, and again if it moved"""
+    bad = []
+    for rel, t in texts:
+        lines = [strip(x) for x in t.split("\n")]
+        lab, got = "", []                               # (line, label, the byte read)
+        for i, ln in enumerate(lines):
+            m = re.match(r"^(\w+):", ln)
+            lab = m[1] if m else lab
+            m = re.search(r"\bin a,\((?:0?(E[67])h|(\w+))\)", ln, re.I)
+            if m and (m[1] or m[2] in ("E6_LO", "E6_HI")):
+                got.append((i, lab, m[1].upper() if m[1] else {"E6_LO": "E6", "E6_HI": "E7"}[m[2]]))
+        k = 0
+        while k < len(got):
+            n = k + 1
+            while n < len(got) and got[n][0] - got[n - 1][0] <= 6:
+                n += 1
+            g = got[k:n]
+            if len({x[2] for x in g}) == 2:
+                after = " ".join(re.sub(r"^\w+:", "", x).strip() for x in lines[g[-1][0] + 1:g[-1][0] + 4])
+                if [x[2] for x in g] != ["E7", "E6", "E7"] or not re.match(r"\s*(?:cp|xor|sub) \w+\s+jr nz,", after):
+                    bad.append(f"{rel}:{g[0][0] + 1} ({g[0][1]}): the system timer's two bytes are read with no guard (rule 19: as msx/v9k/v9boot.asm vb_tmr)")
+            k = n
+    return bad
 
 
 def num(s, sym=None):
@@ -139,8 +178,9 @@ def sources(root):
 
 def src(root=ROOT, texts=None):
     """the faults of the sources: [text]"""
-    bad = []
+    own = [] if texts is not None else [(p.relative_to(root).as_posix(), p.read_text(encoding="utf-8", errors="replace")) for p in sorted((Path(root) / "msx/opl4").glob("*.asm"))]
     texts = list(sources(Path(root))) if texts is None else texts
+    bad = timer(texts + own)
     sym = {}
     for rel, t in texts:
         for m in re.finditer(r"^(\w+):\s+equ\s+([0-9][0-9A-Fa-f]*h?)\s*(?:;|$)", t, re.M):
@@ -275,6 +315,22 @@ def rom(prefix):
     main = {}
     for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", Path(f"{prefix}.labels").read_text(), re.M):
         main[m[1]] = int(m[2], 16)
+    for f, labs in INTERRUPT.items():
+        p = Path(f"{prefix}.far{f}.labels")
+        got = {m[1]: int(m[2], 16) for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", p.read_text() if p.exists() else "", re.M)}
+        for k, why in labs.items():
+            if k not in got:
+                bad.append(f"{p.name}: {k} is not there: INTERRUPT of tools/v9k/hv1/v9rules.py is not this build's ({why})")
+            elif not 0xA000 <= got[k] < 0xB800:
+                bad.append(f"{p.name}: the V9990's interrupt runs {k} at {got[k]:04X}h, above B7FFh (rule 18: {why})")
+    r = Path(f"{prefix}.rom")
+    r = r.read_bytes() if r.exists() else b""
+    for o in range(0x1F80, len(r) - 128, 0x2000):              # (a map's table: tools/v9k/m2d/v9mt.py MT_AT)
+        if r[o:o + 2] == b"MT":
+            for at, k in ((27, "SCROLL_Y"), (29, "SCROLL_YB")):
+                v = int.from_bytes(r[o + at:o + at + 2], "little")
+                if v > 511:
+                    bad.append(f"{Path(prefix).name}.rom bank {o >> 13}: map {r[o + 2]}'s {k} is {v}: P1 uses 9 bits (rule 8)")
     files = [Path(f"{prefix}.code.bin")] + sorted(p for p in prefix.parent.glob(prefix.name + ".far*.bin") if re.search(r"\.far\d*\.bin$", p.name))
     for p in files:
         d = p.read_bytes()
