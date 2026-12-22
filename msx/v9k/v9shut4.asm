@@ -182,9 +182,6 @@ sho1:   ld (hl),a
         ld a,R4_P1
         out (0FDh),a
         ei
-        ld a,1                  ; (hw62h) round 4's magnet asks for its hum in the round's first tick (msx/magnet.asm mg_sound). In the arcade the
-        call sfx                ; shutter's $30 cuts it 8 frames later ($12 at frame 291, $30 at 299); here READY? stands between the two and it
-                                ; sounded alone for 1.2 seconds: none of it now, and 8 frames of it before the $30, below
         call s4_rdyw            ; the first picture's upload (V9_HOLD: the display stays off)
         di                      ; READY? at once, the V9990's interrupts off; entries 62-63 kept, its colours there
         call s4_ioff
@@ -240,7 +237,8 @@ sho2:   ld a,(vbl_count)
         ei
         ld c,1
         call s4_wt
-        ld a,(st_map)           ; (hw62h) the magnet's hum, for the arcade's 8 frames
+        ld a,(st_map)           ; (hw62h) round 4's magnet, whose first tick READY? has covered (msx/magnet.asm mg_sound): its hum for the
+                                ; arcade's 8 frames, then the shutter's $30 cuts it
         cp 4
         ld a,012h
         call z,sfx
