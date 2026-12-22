@@ -18,18 +18,16 @@ j_van_wo:    jp x_ch             ; (msx/enemies.asm en_step's van_wo: VN_WO stay
 ; round's tune plays on while a record still waits (W5_N, msx/v9k/v9gate5.asm); when none does, its fade, the arcade's 63 ticks, the
 ; crane with its tune. (Test ROMs 57-59 faded at T, before the wait.) Nobody at T: the fade at T, the crane at T + 63, the arcade's
 ; ticks. CY: not yet (VQ_T stands at T while somebody waits); Z: now; else the fight's ticks
-        if CR_R0 == 0
-        error "msx/far25.asm: VQ_WF starts at 0 (msx/crane.asm)"
-        endif
 kr_wait:
-        ld a,(VQ_WF)
-        or a
+        ld a,(VQ_R)             ; (FFh: the fade is asked)
+        inc a
         jr z,kw2
         ld a,(W5_N)
         or a
         ld hl,0FFFFh
         jr nz,kw1
-        ld (VQ_WF),a
+        ld a,l
+        ld (VQ_R),a
         ld a,MQ_FADE
         ld (mus_q),a
         inc hl

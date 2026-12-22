@@ -21,11 +21,8 @@
 B4Q_T:     equ ED_PH+3          ; word: the ticks since T
 B4Q_SET:   equ ED_PH+5          ; the set-up: 0 the band's tiles, 1 its copy into page 2, 2 the pieces' lines,
                                 ; 3 the pages, 4 done
-B4Q_R:     equ ED_PH+7          ; the band's next map row and column
-B4Q_C:     equ ED_PH+8
-        if V9K
-B4Q_WF:    equ B4Q_R            ; (eq1s; the V9938 set-up's, which never runs here) not 0 from T while the round's tune plays on, somebody
-        endif                   ; still waiting; 0 once its fade is asked (B4Q_T counts from there)
+B4Q_R:     equ ED_PH+7          ; the band's next map row and column. (eq1s) V9K, whose set-up never runs: FFh once the round's tune
+B4Q_C:     equ ED_PH+8          ; fades (msx/far11.asm b4_wait); before, the tune plays on while somebody still waits
 B4Q_PC:    equ ED_PH+9          ; the loader's piece and line
 B4Q_PL:    equ ED_PH+10
 B4Q_ST:    equ ED_PH+17         ; a job step's part (0 the first, 1 a split piece's or the restore's second)
@@ -180,7 +177,7 @@ x_b4_tick:
         ld (B4Q_ST),a
         ld (B4Q_TURN),a
         ld a,B4_BR0
-        ld (B4Q_R),a            ; (eq1s: B4Q_WF, the round's tune plays on)
+        ld (B4Q_R),a            ; (eq1s: not FFh, the round's tune plays on: b4_wait)
         ld a,B4_BC0
         ld (B4Q_C),a
         ld hl,(st_cam_max)      ; (the V9958's ring left of the view given up, as ED-209's)

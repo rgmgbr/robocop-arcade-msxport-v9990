@@ -23,11 +23,8 @@ CQ_SET:    equ ED_PH+5          ; the set-up: 0 the background's tiles, 1 its co
                                 ; 3 the pages (vf_on), 4 done
 VQ_SET:    equ CQ_SET           ; (the van's names, for the copied set-up steps)
 VQ_T:      equ CQ_T
-VQ_R:      equ ED_PH+7          ; the background's next map row and column
-VQ_C:      equ ED_PH+8
-        if V9K
-VQ_WF:     equ VQ_R             ; (eq1s; the V9938 set-up's, which never runs here) not 0 from T while the round's tune plays on, somebody
-        endif                   ; still waiting; 0 once its fade is asked (VQ_T counts from there)
+VQ_R:      equ ED_PH+7          ; the background's next map row and column. (eq1s) V9K, whose set-up never runs: FFh once the round's
+VQ_C:      equ ED_PH+8          ; tune fades (msx/far25.asm kr_wait); before, the tune plays on while somebody still waits
 VQ_PC:     equ ED_PH+9          ; the loader's piece (crane_tab's row) and next line
 VQ_PL:     equ ED_PH+10
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
@@ -176,7 +173,7 @@ vt_mk:                          ; the open play broke a 16 x 16 tile on the stre
         ld (VQ_PH),a
         ld (cn_on),a
         ld a,CR_R0
-        ld (VQ_R),a             ; (eq1s: VQ_WF, the round's tune plays on)
+        ld (VQ_R),a             ; (eq1s: not FFh, the round's tune plays on: kr_wait)
         ld a,CR_C0
         ld (VQ_C),a
         ld hl,(st_cam_max)      ; (the V9958's ring left of the view given up, as the van's)

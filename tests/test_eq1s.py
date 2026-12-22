@@ -154,7 +154,7 @@ class Wait(unittest.TestCase):
                 self.judge(asked, came, 0, "nobody")
         for slot in ("street", "crowd"):                                    # one who never goes
             asked, came, _, _ = self.play(*r, lambda t, w, lab: self.walker(w, lab, slot, 100))
-            self.judge(asked, came, 63 + 1800, "a walker who stays", LATE)
+            self.judge(asked, came, 63 + 1800, "a walker who stays")         # (and he does not hold the van again after the fade)
 
     def test_a_walker_who_comes_after_the_fade(self):
         """map 1's last wait: LATE ticks at most"""

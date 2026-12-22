@@ -91,6 +91,22 @@ vtr3:   ld de,SL_LEN
         djnz vt_run
         or a
         ret
+vt_fade:                        ; (eq1s, msx/van.asm vt_set) nobody waits any more: the fade, VQ_T from 0 again
+        call vt_xs2             ; (CY: one who never goes is on the window still, his ticks over: he does not hold the van a second
+        sbc a,a                 ; time after the fade, which would leave the round 5 s more without music)
+        ld (VQ_C),a
+        ld a,0FFh
+        ld (VQ_R),a
+        ld hl,0
+        ld (VQ_T),hl
+        ld a,MQ_FADE
+        ld (mus_q),a
+        ret
+vt_late:                        ; CY: somebody has come on the window since the fade
+        ld a,(VQ_C)
+        or a
+        ret nz
+        jp vt_who
         endif
         if $ > 0B800h
         error "msx/far8.asm: code at B800h on (the MSX Pico+ rule)"

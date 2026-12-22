@@ -24,16 +24,15 @@
 VQ_T:      equ ED_PH+3          ; word: the ticks since T (T: 0)
 VQ_SET:    equ ED_PH+5          ; the set-up: 0 the background's tiles, 1 its copy into page 2 (once the street
                                 ; actor's home is free), 2 the pieces' lines, 3 the pages (vf_on), 4 done
-VQ_R:      equ ED_PH+7          ; the background's next map row and column
-VQ_C:      equ ED_PH+8
+VQ_R:      equ ED_PH+7          ; the background's next map row and column. (eq1s) V9K, whose set-up never runs: the boss's wait (vt_set):
+VQ_C:      equ ED_PH+8          ; VQ_R FFh once the round's tune fades (before, the tune plays on while somebody still waits), VQ_C not 0:
+                                ; one who never goes stood on the window then, his VAN_BLW ticks over, and does not hold the van again
 VQ_PC:     equ ED_PH+9          ; the loader's piece (van_tab's row) and next line
 VQ_PL:     equ ED_PH+10
 VAN_D1:    equ 1                ; (m2j) D1 (a): 1 the van waits for the street's backlog at T + 63 (0: it comes at once)
 VAN_BLW:   equ 1800             ; (m2j) its cap in ticks (m2tg: 300 -> 1800, a deadlock guard only: map 1's et_wait has none)
 VAN_BLE:   equ 150              ; (eq1s) and after the fade's 63 ticks: map 1's G_EDIN (msx/v9k/v9gate.asm), ED-209's last wait
 VAN_BY:    equ 32               ; (eq1s) px right of the window's edge where a walker who has just come still counts (record 63's 48)
-VQ_WF:     equ ED_PH+7          ; (eq1s; VQ_R, the V9938 set-up's, which never runs here) not 0 from T while the round's tune plays
-                                ; on, somebody still waiting; 0 once its fade is asked (VQ_T counts from there)
 VQ_RND:    equ ED_PH+17         ; word: the coin's generator (never 0)
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
 ; (kept: ED_PH+2 bm_on, +6 ed_job, +11-16 the explosion's requests, +19 ex_job, +24 on the motorcycle's)
@@ -170,7 +169,7 @@ x_vb_tick:
         endif
         ld (VQ_PH),a
         ld a,VB_R0
-        ld (VQ_R),a             ; (eq1s: VQ_WF, the round's tune plays on)
+        ld (VQ_R),a             ; (eq1s: not FFh, the round's tune plays on: vt_set)
         ld a,VB_C0
         ld (VQ_C),a
         ld hl,(st_cam_max)      ; (the V9958's ring left of the view given up, as ED-209's)
@@ -224,19 +223,12 @@ vt_set:
         ld a,(ED_PH)            ; as ED-209 does on map 1. ED_PH 2 on: the van's life
         cp 2
         jp nc,van_life
-        ld a,(VQ_WF)            ; (eq1s, 2026-12-21) in map 1's order (msx/ed209.asm et_wait), which rounds 2, 4 and 5 had the other way
-        or a                    ; round (the fade at T, then the wait: up to 62 s with no music): the round's tune plays on while
+        ld a,(VQ_R)             ; (eq1s, 2026-12-21) in map 1's order (msx/ed209.asm et_wait), which rounds 2, 4 and 5 had the other way
+        inc a                   ; round (the fade at T, then the wait: up to 62 s with no music): the round's tune plays on while
         jr z,vts0               ; anybody still waits; when nobody does, the fade, the arcade's 63 ticks, the van with its tune.
         call vt_who             ; Nobody at T: the fade at T and the van at T + 63, the arcade's ticks
         ret c                   ; (VQ_T counts from T: vt_xs2c's cap)
-        xor a
-        ld (VQ_WF),a
-        ld h,a
-        ld l,a
-        ld (VQ_T),hl
-        ld a,MQ_FADE
-        ld (mus_q),a
-        ret
+        jp vt_fade              ; (msx/far8.asm)
 vts0:   ld hl,(VQ_T)
         ld de,63
         or a
@@ -244,7 +236,7 @@ vts0:   ld hl,(VQ_T)
         ret c
         ld de,VAN_BLE           ; (a walker who has come on the window meanwhile holds it VAN_BLE ticks at most, as map 1's
         sbc hl,de               ; v9g_edin holds ED-209)
-        call c,vt_who
+        call c,vt_late
         ret c
         else
         ld hl,(VQ_T)
@@ -302,7 +294,7 @@ vt_tab: dw sl_blk               ; map 2's slots that hold a walker
         dw XS_BB
         db XS_N2B
         ds 3
-        ds 5                    ; (vn_init and all after it stay at their places)
+        ds 17                   ; (vn_init and all after it stay at their places)
         endif
 
 vn_init:                        ; van_spawn: the van at (1616, 735), energy 12, its riders queued
