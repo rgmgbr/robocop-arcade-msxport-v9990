@@ -840,7 +840,8 @@ record whenever the inputs, state or frames shown change).
   - The muzzle (`FUN_6B4A`, table $6BB6 by +$1E, type, frame): (dx, dy, speed, direction), dx
     and the direction mirrored by the facing ((8 - d) & 15). The gunman: +$1E 1 frame 1 (15, 7,
     22, 2), frame 2 (1, 22, 22, 4); +$1E 2 frame 1 (18, 10, 22, 2), frame 2 (0, 19, 22, 4).
-  - `proj_spawn` ($6FB2) makes a projectile in $FF983C (20 of 40 bytes) when fewer than 20 are
+  - `proj_spawn` ($6FB2) makes a projectile in $FF983C (20 of 40 bytes; the robots' bombs, map 5 on, may take
+    a place past them: the 21st in 336 of 8,216 bomb ticks, OM1) when fewer than 20 are
     out, $FF8FB9 bit 0 is set (cleared, `player_loss` takes nothing either: inferred, while he
     is out of play) and its muzzle is in the camera's view (x and y within 256 of $FF8F7C,
     $FF8F7E): type +$1E, speed x the direction's unit at $70D2 (12 bytes a direction: the low
@@ -1459,6 +1460,8 @@ $4DB), the same in maps 1-5; the record's +$13 (8) does not matter.
 - In map 5 the object table reaches 30 of 30: up to 26 live targets (+$27 & $B, not dying) and 18 in
   view (frame 1700: 11 $08, 4 $1F, 2 $1D, a grenade); projectiles 20 of 20. At once (alive / in
   view): $08 17 / 11, $02 11 / 9, $1F 5 / 4, the street types 7 in view, $17 3, $1C 2.
+- With a pilot (OM1, 2026-12-22, twelve runs): up to 21 people alive, 16 of them in the window; $08 11 at once, $02 10,
+  $1F 4; the 20 projectiles all out in 472 ticks, up to 5 grenades beside them.
 - task_19, task_17, task_07 and task_08 (read taps on their first words) run once every 3-4 frames
   from map 5's frame 600 to 3300 (25-30 objects, 12-20 projectiles), against 2 before and after, while
   $FF800A and sprites_build keep their pace: the logic runs at about 14-19 ticks a second in map 5's
@@ -1787,8 +1790,9 @@ spawned just before her, under one trigger (obj_spawn, REA).
     hidden (+$29 0, +$27 0) for 90, 60 or 30 + 1 ticks (v1-v3); leaving it, sound $29; steps 1-9 the
     frames of `spike_frames` ($8ED2: 1 2 3 4 5 4 3 2 1), 3 ticks each, +$27 3 (a target, touching).
     Cycles of 118, 88 and 58 ticks: a group's three (16 px apart, v1-v3) rise out of phase;
-  - energy 1, armoured, 1,000 points; touch -10 (no knock-back, no bounce, it does not die of it);
-    boxes (0, -8f, 8, 8f) for frame f;
+  - energy 1, armoured, 1,000 points; touch -10 (no knock-back, no bounce, it does not die of it); his fist
+    never reaches it (`punch_ok` 0, nor the turret $1F), a shot of weapon 0 is spent on it, weapon 3 goes
+    through and breaks it (OM1, MAME); boxes (0, -8f, 8, 8f) for frame f;
   - pictures: one 16 x 80 column (cells $2FC, $2FD, $2FE, $2FF, $2DF; palette 12), frame f its top 16f
     lines with its lowest row on y: 812 opaque px.
 - **$18, the ceiling laser** (`obj_18` $8EDC; map 6 6, map 7 9, in groups of three 32 px apart):
@@ -1818,7 +1822,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
     (`proj_hit_robo` $5B78: his loss 1) (`bomb_explode` $129EA: sound $25, poses 2-7, the $0E
     explosion's cells, 4 ticks each);
   - energy 8 / 4, 500 points; touch: his loss 1, it loses 1, knock-back 16; boxes (0, -16, 8, 16): 16
-    x 32; no cry, no hop;
+    x 32 ($D6DA, $D0A0, the same in every frame); no cry, no hop. A standing RoboCop's shots, 43 px over its
+    y, pass over it: 32 of 32 took nothing, the crouched ones hit (OM1, MAME);
   - `draw_1c` ($127D4, read until now as obj_sprite_one): nothing while dying; pose +$12, then pose
     +$1F (the flame, drawn after: behind the body) from `robot_poses` ($16B0C) through `pose_emit`
     ($1282C), never mirrored, palette 15 while +$13. Poses 0-8 32 x 32 (palette 13: a dark red dome on
@@ -1831,7 +1836,7 @@ spawned just before her, under one trigger (obj_spawn, REA).
     0: +$1C 120, state 1. 1: every 4 ticks it aims (dir16_up from it to RoboCop, `turret_frames`
     $12ADA: 4 5 6 7 7 7 6 5 4 3 2 1 1 1 2 3), at 0 state 2. 2: every 4 ticks a shot (obj_muzzle with
     `turret_muzzles` $6E92, proj_spawn), 3 shots, then state 0: a burst of 3 type-5 shells 4 ticks
-    apart every 120 ticks. 3: hidden (the explosion shows);
+    apart, 124 ticks after the last one's third (OM1, MAME). 3: hidden (the explosion shows);
   - its shells: type 5 at speed 16, sound $28, his loss 4 (MAME: 42 losses of 4 next to type-5 shells
     in map 7). No movement, no ground, no view test; margins 128 x 256; box 16 x 16; energy 2 / 1; 400
     points;
@@ -1982,7 +1987,8 @@ spawned just before her, under one trigger (obj_spawn, REA).
     -114), speed 24, direction 11 or 13. Boxes and touch boxes ED-209's ($D71A, $D176). Its death:
     the explosions' script; the stomp $20 and the voices are ED-209's. 4,000 points ($2D), 6,000
     ($2A);
-  - pictures: 8 frames, 99-115 x 121-127 (48,707 px), palette 1, every piece flipped (stored once). A
+  - it faces RoboCop's x of the same tick (his task runs before the objects': OM1, MAME);
+  - pictures: 8 frames, 93-104 x 111-117 (48,707 px; corrected 2026-12-22, OM1), palette 1, every piece flipped (stored once). A
     side view with the twin cannon forward, not a front view; 68-73 % of each frame's pixels equal
     ED-209's same frame. Palette 1 differs: in map 5 13 of its 16 entries (a dark green robot), in map
     6 entries 8-15 (olive); map 7's is map 1's;
