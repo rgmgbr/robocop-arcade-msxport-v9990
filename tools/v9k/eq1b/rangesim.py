@@ -54,6 +54,7 @@ class Machine(z80mini.Z80):
         self.want, self.seen = (), 0
         self.quiet = False              # True: a V9990 that raises no flag
         self.s0, self.s1, self.r15, self.latch = 0, 0, 0, None
+        self.fill, self.ce, self.cmds = 0.0, 0.0, []    # a command's time (us), the end of the one that runs, when each began (in lines)
         self.out, self.inp = self.write, self.read
 
     # --- the frame
@@ -82,7 +83,7 @@ class Machine(z80mini.Z80):
         self.passing(IO)
         if p == 0x65:
             k, c = self.k % 262, (self.t / LINE % 1) * 1368
-            return (0x40 if k < 50 else 0) | (0x20 if c >= 1276 or c < 252 else 0)
+            return (0x40 if k < 50 else 0) | (0x20 if c >= 1276 or c < 252 else 0) | (self.t < self.ce)
         if p == 0x66:
             return self.flags
         if p in (0xE6, 0xE7):
@@ -100,6 +101,9 @@ class Machine(z80mini.Z80):
         elif p == 0x63:
             self.reg[self.sel] = v
             self.regs.append((self.lt(), self.sel, v))
+            if self.sel == 52:
+                self.ce = self.t + self.fill
+                self.cmds.append(self.lt())
             if self.inc:
                 self.sel = (self.sel + 1) & 63
         elif p == 0x61:
@@ -225,6 +229,22 @@ class Range:
         while c.pc != self.l[stop] and c.k < end:
             c.one()
         return c.pc == self.l[stop]
+
+    def way_in(self, fill):
+        """b9_in from the text's display-off (just after a frame's interrupt, frame 0) to the round's first step, a command taking `fill` ms: when, in
+        frames, came the first change of the page (names, colours, registers, a command), the display on, the fill, the range's own colours"""
+        c, l, m = self.c, self.l, self.m
+        for k in ("b9_ras", "b9_rdy", "b9_ldg", "b9_hn"):
+            m.raw[l[k]] = 0
+        c.reg[9], c.fill, c.ce = 1, fill * 1000, 0.0
+        c.t, c.k, c.seen, c.flags = (262 + 0.7) * LINE, 262, 261, 0
+        c.log, c.regs, c.vram, c.cmds = [], [], [], []
+        if not self.go("b9_in", "bn_init", 40):
+            raise RuntimeError("b9_in: no end")
+        on = [t for t, r, v in c.regs if r == 8 and v & 0x80]
+        first = min([c.vram[0], c.cmds[0], min(t for t, r, v in c.regs if r != 8)] + [f * 262 + k for f, k, clk, e in c.log[:1]])
+        own = next(f * 262 + k for f, k, clk, e in c.log if f * 262 + k > on[0])
+        return [x / 262 - 1 for x in (first, on[0], c.cmds[0], own)]
 
     def dead(self, frames):
         """a V9990 that raises no interrupt flag any more: the round's clock (vbl_count) after each of so many V9958 frames"""
