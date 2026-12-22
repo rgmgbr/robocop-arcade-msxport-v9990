@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """tools/v9k/hs1/hsvol.py (hs2, 2026-12-21): every volume that a played game sets, passage by passage, held against map 1's
-(tools/v9k/hs1/hsvol.tcl's OUT/COURSE/vol.txt and opl4.wav; docs/HW_OPL4.md, the rules E).
+(tools/v9k/hs1/hsvol.tcl's OUT/COURSE/vol.txt and opl4.wav; docs/HW_OPL4.md, the rules E), and the stretches without music (its G4).
 
     hsvol.py DIR...              a line a passage (a tune's request): the OPL4's mix, the music's attenuation, its level as recorded;
-                                 then the voices and the effects each round played, with the volume they were written at
-    hsvol.py DIR... --check      exit 1 when a passage's volumes are not map 1's (verdict() names each way)
+                                 then the voices and the effects each round played, with the volume they were written at;
+                                 then each stretch of a round with no tune, and the longest of it with nothing of the OPL4's struck
+    hsvol.py DIR... --check      exit 1 when a passage's volumes are not map 1's, or a round goes on without music longer than map 1 does
+                                 (verdict() names each way)
 """
 import re
 import sys
@@ -21,6 +23,7 @@ TUNES = {1: "$33", 2: "$38", 3: "$32", 4: "$3C", 5: "$31", 6: "$35", 7: "$37", 8
 MIX = {0xF8: 0x1B, 0xF9: 0x00}                      # map 1's: the FM at the chip's own -9 dB, the wave part at 0 dB
 UP = [0, 7, 13] + [15] * 13                         # msx/sound.asm fx_up: an effect's volume with an OPL4 (+16.5 dB, 15 at most)
 FULL = 0x01                                         # a phrase's TL register: 0 dB, the level at once
+FADED = 2.5                                         # seconds from a round's fade to the boss's tune: the arcade's 63 ticks are 2.10, map 1's 64 2.14 (docs/HW_OPL4.md G4)
 CARRIERS = {0x43, 0x44, 0x45, 0x4B, 0x4C, 0x4D, 0x53, 0x54, 0x55}
 
 
@@ -136,10 +139,36 @@ def effects(run):
     return out
 
 
+def stretches(run):
+    """a round's stretches with no tune, from a fade's or a stop's request to the next tune's in the same round: [time, place, FE or FF, its length, its longest
+    part with no key struck, FM or wave]; one that the log's end cuts too"""
+    out, cur, on = [], None, set()
+    for t, k, r in run.ev + [(run.end, "M", ["cmd", "00", "round", "-1"])]:
+        if k in "01w" and len(r) == 2:
+            a, v = int(r[0], 16), int(r[1], 16)
+            if 0xB0 <= a <= 0xB8 and k != "w" or 0x68 <= a < 0x80 and k == "w":
+                new = v & (0x80 if k == "w" else 0x20) and (k, a) not in on
+                (on.add if v & (0x80 if k == "w" else 0x20) else on.discard)((k, a))
+                if new and cur:
+                    cur[5].append(t)
+        elif k == "M" and r[0] == "cmd":
+            q, rd = int(r[1], 16), int(st(" ".join(r), "round") or 0) if r[1] != "00" else -1
+            if cur and q not in (0xFE, 0xFF):
+                if rd in (cur[4], -1):
+                    e = [cur[0], *cur[5], t]
+                    out.append((cur[0], cur[1], cur[2], t - cur[0], max(b - a for a, b in zip(e, e[1:]))))
+                cur = None
+            elif q in (0xFE, 0xFF) and rd > 0 and not cur:
+                cur = [t, NAMES.get(rd, f"round {rd}"), q, None, rd, []]
+    return out
+
+
 def verdict(runs):
-    """every way in which a passage's volumes are not map 1's"""
+    """every way in which a passage's volumes are not map 1's, and every fade that a round's boss does not follow at once"""
     bad, first = [], {}
     for run in runs:
+        bad += [f"{run.d.name} {t:.2f} s, {place}: {n:.1f} s with no tune between its fade and the boss's (the longest with nothing struck {q:.1f} s), map 1's 2.1"
+                for t, place, c, n, q in stretches(run) if c == 0xFE and n > FADED]
         for t, k, r in run.ev:
             if k == "w" and len(r) == 2 and int(r[0], 16) in MIX and int(r[1], 16) not in (0, MIX[int(r[0], 16)]):
                 bad.append(f"{run.d.name} {t:.2f} s: the mix's register {r[0]}h written {r[1]}h, not map 1's {MIX[int(r[0], 16)]:02X}h")
@@ -209,11 +238,15 @@ def main(argv):
                     e[1].setdefault(o, set()).update(f)
     for place, es in ef.items():
         print(f"  {place}: " + "; ".join(f"${c:02X} x{n} " + ",".join(f"{o}->{'/'.join(map(str, sorted(f)))}" for o, f in v.items()) for c, (n, v) in sorted(es.items())))
+    print("\nthe rounds' stretches with no tune: from the fade (before the boss) or the stop (its end), to the next tune; the longest part with nothing struck")
+    for run in runs:
+        for t, place, c, n, q in stretches(run):
+            print(f"  {run.d.name:6s} {t:7.2f}  {place:16s} {'the fade' if c == 0xFE else 'the stop'}  {n:6.2f} s  {q:6.2f} s")
     bad = verdict(runs)
     print()
     for b in bad:
         print("NOT MAP 1'S: " + b)
-    print(f"hsvol: {len(bad)} departures from map 1's volumes" if bad else "hsvol: every passage has map 1's volumes")
+    print(f"hsvol: {len(bad)} departures from map 1" if bad else "hsvol: every passage has map 1's volumes, no round goes on without music longer than map 1")
     return 1 if bad and "--check" in argv else 0
 
 

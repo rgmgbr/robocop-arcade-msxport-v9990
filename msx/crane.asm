@@ -23,8 +23,8 @@ CQ_SET:    equ ED_PH+5          ; the set-up: 0 the background's tiles, 1 its co
                                 ; 3 the pages (vf_on), 4 done
 VQ_SET:    equ CQ_SET           ; (the van's names, for the copied set-up steps)
 VQ_T:      equ CQ_T
-VQ_R:      equ ED_PH+7          ; the background's next map row and column
-VQ_C:      equ ED_PH+8
+VQ_R:      equ ED_PH+7          ; the background's next map row and column. (eq1s) V9K, whose set-up never runs: FFh once the round's
+VQ_C:      equ ED_PH+8          ; tune fades (msx/far25.asm kr_wait); before, the tune plays on while somebody still waits
 VQ_PC:     equ ED_PH+9          ; the loader's piece (crane_tab's row) and next line
 VQ_PL:     equ ED_PH+10
 VQ_PH:     equ ED_PH+20         ; 1: this punch of his has hit the window
@@ -151,8 +151,12 @@ vt_mk:                          ; the open play broke a 16 x 16 tile on the stre
         endif                   ; waits likewise, msx/ed209.asm et_w0)
         ld a,1
         ld (ED_PH),a
+        if V9K                  ; (eq1s) the fade is kr_wait's: when nobody waits any more, map 1's order (msx/ed209.asm et_wait)
+        ds 5
+        else
         ld a,MQ_FADE
         ld (mus_q),a
+        endif
         if V9K                  ; (nf2, as m2j's in msx/van.asm) no V9938 set-up: VQ_SET 4 at T and VQ_T from -1, so that the
         ld hl,0FFFFh            ; tune and kr_init come at T + 63, the crane's first tick at T + 64
         ld (VQ_T),hl
@@ -169,7 +173,7 @@ vt_mk:                          ; the open play broke a 16 x 16 tile on the stre
         ld (VQ_PH),a
         ld (cn_on),a
         ld a,CR_R0
-        ld (VQ_R),a
+        ld (VQ_R),a             ; (eq1s: not FFh, the round's tune plays on: kr_wait)
         ld a,CR_C0
         ld (VQ_C),a
         ld hl,(st_cam_max)      ; (the V9958's ring left of the view given up, as the van's)
@@ -211,20 +215,20 @@ vt_lock:
         ld (VQ_T),hl
         ret
 vt_set:
+        if V9K                  ; (nf6) whoever the crowd's gate still holds comes in first (msx/v9k/v9gate5.asm): nobody is ever left out;
+        call kr_wait            ; those alive fight on beside the crane, as in the arcade. (eq1s) In map 1's order (kr_wait, msx/far25.asm):
+        ret c                   ; the round's tune plays on till then, then its fade and the 63 ticks
+        jp nz,cr_life
+        jr vts1
+        ds 17                   ; (kr_init and all after it stay at their places)
+vts1:
+        else
         ld hl,(VQ_T)
         ld de,63
         or a
         sbc hl,de
         ret c
         jp nz,cr_life
-        if V9K                  ; (nf6) whoever the crowd's gate still holds comes in first (msx/v9k/v9gate5.asm): nobody is ever left out, and
-        ld a,(W5_N)             ; the crane waits at T + 62 while a record does. Those alive fight on beside it, as in the arcade
-        or a
-        jr z,vts1
-        ld hl,62
-        ld (VQ_T),hl
-        ret
-vts1:
         endif
         ld a,2                  ; T + 63: the boss tune and the crane
         ld (ED_PH),a

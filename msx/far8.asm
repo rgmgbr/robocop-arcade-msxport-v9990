@@ -27,7 +27,7 @@ vux1:
         ret
         endif
         if V9K & VAN_D1
-vt_xs2c:                        ; (m2tg2, D1: msx/van.asm vt_set) CY while map 2's street walkers keep the van waiting
+vt_xs2c:                        ; (m2tg2, D1: msx/van.asm vt_who) CY while map 2's street walkers keep the van waiting
         ld hl,(VQ_T)            ; (vt_xs2), VAN_BLW ticks at most from T + 63 (the deadlock guard; the backlog before it
         ld de,63+VAN_BLW        ; has no cap, as map 1's et_wait). Here, past van_tab.inc, so that FAR8's code and tables
         or a                    ; stay at their places
@@ -53,6 +53,60 @@ vd_row:                         ; (HV1, 2026-12-20, msx/van.asm vds_c, a step of
         ld bc,128*256+V9_VRAM
         otir
         ret
+        endif
+        if V9K & VAN_D1
+vt_run:                         ; (eq1s, msx/van.asm vt_xs2: m2tg's loop) IX -> B slots' blocks: CY while one of them is a street walker
+        ld a,(ix+0)             ; ($2B, $09, $01 but variant 4, $1D but variant 2) on the window, the camera's range (camera - 16,
+        or a                    ; camera + 272], or beside it: one made at this very tick stands on its left edge, or up to VAN_BY
+        jr z,vtr3               ; px right of it, and walks in: the van would come in his first steps
+        ld a,(ix+en_type-en_on)
+        cp 02Bh
+        jr z,vtr2
+        cp 009h                 ; (map 2's chainsaw thug walks the street too)
+        jr z,vtr2
+        ld c,4
+        cp 001h
+        jr z,vtr1
+        ld c,2
+        cp 01Dh
+        jr nz,vtr3
+vtr1:   ld a,(ix+en_var-en_on)
+        cp c
+        jr z,vtr3
+vtr2:   ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld de,(cam_x)
+        or a
+        sbc hl,de
+        ld de,WORLD_X0-16
+        or a
+        sbc hl,de
+        jr c,vtr3
+        ld de,288+VAN_BY+1
+        or a
+        sbc hl,de
+        ret c
+vtr3:   ld de,SL_LEN
+        add ix,de
+        djnz vt_run
+        or a
+        ret
+vt_fade:                        ; (eq1s, msx/van.asm vt_set) nobody waits any more: the fade, VQ_T from 0 again
+        call vt_xs2             ; (CY: one who never goes is on the window still, his ticks over: he does not hold the van a second
+        sbc a,a                 ; time after the fade, which would leave the round 5 s more without music)
+        ld (VQ_C),a
+        ld a,0FFh
+        ld (VQ_R),a
+        ld hl,0
+        ld (VQ_T),hl
+        ld a,MQ_FADE
+        ld (mus_q),a
+        ret
+vt_late:                        ; CY: somebody has come on the window since the fade
+        ld a,(VQ_C)
+        or a
+        ret nz
+        jp vt_who
         endif
         if $ > 0B800h
         error "msx/far8.asm: code at B800h on (the MSX Pico+ rule)"
