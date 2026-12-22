@@ -58,7 +58,7 @@ proc ea_w {} {
         126 { set ::ea_rw $v }
         127 { if {$::ea_rw != 6} { ea_put [format "w %02X %02X" $::ea_rw $v] } }
         160 { set ::ea_rp $v }
-        161 { if {$::ea_rp < 14 && [lindex $::ea_psg $::ea_rp] != $v} { lset ::ea_psg $::ea_rp $v; ea_put [format "P %d %02X" $::ea_rp $v] } }
+        161 { if {$::ea_rp < 14} { ea_put [format "P %d %02X" $::ea_rp $v] } }
     }
 }
 proc ea_dev {what} { foreach d [machine_info sounddevice] { if {[string match -nocase $what $d]} { return $d } }; return "" }
@@ -126,7 +126,6 @@ proc ea_on {n o} {
     set ::ea_f [open [file join $o ears.txt] w]
     fconfigure $::ea_f -buffersize 262144
     foreach v {ea_r0 ea_r1 ea_rw ea_rp} { set ::$v 0 }
-    set ::ea_psg [lrepeat 14 -1]
     set ::ea_st ""
     set ::ea_has [expr {[ea_dev *moonsound*fm*] ne ""}]
     set ::ea_scc [ea_dev {* SCC}]

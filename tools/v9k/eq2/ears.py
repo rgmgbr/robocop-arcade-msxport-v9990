@@ -14,7 +14,7 @@ tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
   ticks     the music's clock: the VBLs lost and the ones that came late: a note held, a tune that stumbles
   effects   what became of each effect asked for on the SCC's one slot: whole, cut (by which, after how much), refused; and what the arcade's voices would have played
   ring      the effects' samples as the SCC gave them against the ROM's: a refill that comes late lets the ring play old samples
-  same      each playing of a tune against its longest one: every note, level and pitch the same, in the same order, and how far its clock strays (an OPL4)
+  same      each playing of a tune against its longest one: every note, level and pitch the same, in the same order, and how far its clock strays
   phrases   the voices on the OPL4's wave part: each heard to its end, or cut by the next one of its slot (the arcade's own voice, so the arcade cuts it too)
   quiet     the chips that should be silent: with an OPL4 the PSG and the SCC's four music channels; without one, the FM
   clicks    jumps of the music's wave where no note, no level and no stop is written
@@ -473,14 +473,18 @@ def fm_writes(r):
     return sorted((t, int(k) << 8 | int(f[0], 16), int(f[1], 16)) for k in "01" for t, f in r.by[k] if 0x40 <= int(f[0], 16) <= 0x55 or 0xA0 <= int(f[0], 16) <= 0xB8)
 
 
+def tone_writes(r):
+    """without an OPL4: the SCC's four music channels (200h + the register) and the PSG (300h +)"""
+    return sorted([(t, 0x200 + int(f[0]), int(f[1], 16)) for t, f in r.by["S"] if int(f[0]) not in (4, 5, 12, 15)] + [(t, 0x300 + int(f[0]), int(f[1], 16)) for t, f in r.by["P"]])
+
+
 def same(runs):
     print("\nSAME. Every playing of a tune against the longest one of it: the first write that differs (none: the same music), and the most that its clock is off (s, one VBL is 0.017)")
     all_, out = defaultdict(list), []
     for r in runs:
-        if r.opl:
-            for q, l in playings(fm_writes(r), r.cmds(), r.end, [t for t, f in r.by["M"] if f[0] == "init"]).items():
-                all_[q] += [(r.name, r.place(a + 0.05), a, w) for a, w in l]
-    for q, l in sorted(all_.items()):
+        for q, l in playings(fm_writes(r) if r.opl else tone_writes(r), r.cmds(), r.end, [t for t, f in r.by["M"] if f[0] == "init"]).items():
+            all_[r.opl, q] += [(r.name, r.place(a + 0.05), a, w) for a, w in l]
+    for (opl, q), l in sorted(all_.items()):
         ref = max(l, key=lambda x: len(x[3]))
         if not ref[3]:
             continue
@@ -494,7 +498,7 @@ def same(runs):
             off = max((abs(w[i][0] - ref[3][i][0]) for i in range(m)), default=0.0)
             line.append(f"{nm} {a:.0f} s {p}: {n} writes, " + ("the same" if bad is None else f"DIFFERENT from {w[bad][0]:.2f} s on ({w[bad][1]:03X} {w[bad][2]:02X} for {ref[3][bad][1]:03X} {ref[3][bad][2]:02X})") + f", clock {off:.3f}")
             out.append((nm, a, p, q, None if bad is None else w[bad][0], off))
-        print(f"  {TUNES[q]} (the longest: {ref[0]} {ref[2]:.0f} s, {ref[1]}, {len(ref[3])} writes)" + "".join("\n      " + x for x in line))
+        print(f"  {TUNES[q]}{'' if opl else ', no OPL4,'} (the longest: {ref[0]} {ref[2]:.0f} s, {ref[1]}, {len(ref[3])} writes)" + "".join("\n      " + x for x in line))
     return out
 
 
