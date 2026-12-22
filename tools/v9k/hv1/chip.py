@@ -81,8 +81,10 @@ class Names:
 
     def name(self, pc, bank, m):
         if pc < 0x4000:
-            t = self.p0.get({"4": "35", "3": "41"}.get(m, "31"), [])
-            pre = "p0 "
+            t, pre = self.p0.get({"4": "35", "3": "41"}.get(m, "31"), []), "p0 "
+            b = self.near(t, pc)
+            if b is None or b[1].endswith("_e"):           # (EQ1) behind the end of one of the map's pieces: round 1's own code (msx/v9k/v9r.asm)
+                t = self.p0.get("31", [])
         elif pc < 0x8000:
             t, pre = self.p1, ""
         elif pc < 0xA000:
@@ -161,6 +163,8 @@ BORDER = {
 OFF = {
     (None, "vf_p1"): "the way to the front after GAME OVER: R#6-R#24 in one run, the display's bit among them. Round 1's own and every round's: the screen is black but for GAME OVER's "
                      "letters, the front's first page comes black; right on real machines since test ROM 35",
+    ("1.1", "v9b_over"): "GAME OVER of round 1: R#17-R#20 and R#15 right behind the display's bit, at whatever line the V9958's blank stands (openMSX's one clock: under the picture; "
+                         "with the chips out of step, f5d's way, in it). Round 1's own, which stays as it is; the other rounds wait for a frame there since EQ1",
 }
 # (rule 16) a backdrop that is not black while the display is off
 BACK = {

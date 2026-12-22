@@ -101,15 +101,23 @@ PALETTE = {
 }
 # (rules 17, 18) the V9990's frame and line interrupt, by the sources: where its work starts, by file. The tables that give one of its calls another target
 # (`dw X31_vqt2+3+1, 2, ROUTINE`, `dw H4_VBL, 3` and a jump) are followed by themselves; so are the operands of the maps' tables that this list names
-ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9ovf.asm", "scroll_w2", "round 2's scrolls (mp_scw)"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
+ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
          ("v9bonus.asm", "b9_vi", "the bonus round"), ("v9bonus.asm", "b9_v9", "the bonus round")]
 LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here)
+# the calls and jumps on the interrupt's way whose operand v9_mapset writes from the map's table (`mp_NAME:` before the instruction; tools/v9k/m2d/v9mt.py SITES): where
+# round 2's leads. One that is not here is a fault
+SITES = {"mp_scw": ("v9ovf.asm", "scroll_w2"), "mp_wxo": ("v9ovf.asm", "m2_wxo")}
 # names whose code stands under another label: a routine's copy in RAM, or its place told by an equ (page 0's jump table: msx/v9k/v9rjt.inc). A call of a name that is
 # neither here nor a label is a fault: the walk would be blind there. (None: what may stand there is followed by the tables that put it there)
 ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i"}
 # what the interrupt runs and may map a bank, each with why that is right
 MAY_MAP = {
     "snd_isr": "the music that a V9958's VBL left meanwhile (V9_BUSY): that VBL cannot come amid a refill (V9_GATE sends it back), so the driver's banks lie over none",
+}
+# pieces that a map lays over a whole routine which round 1's interrupt runs (`dw X31_NAME, END-START`): (the file, the routine) -> why its code need not be walked
+LAID = {
+    ("v9r4.asm", "lt_cnt"): "its one call, before vq_s, is m4_vi's on that map (the hook at vq_s-9)", ("v9r5.asm", "lt_cnt"): "as v9r4.asm's",
+    ("v9r4.asm", "lt_vbl"): "its one call, at vqt2+6, is H4_VBL's on that map (the hook there)", ("v9r5.asm", "lt_vbl"): "as v9r4.asm's",
 }
 # the routines and data of the banks that test ROM 59's frame interrupt used by itself (rule 18): the bank's number, the routine of page 0 that called them,
 # the labels. In a build that still has that caller they must lie below B800h: an MSX Pico+ cartridge shows the SCC there while the sound's bank is at 8000h
@@ -150,6 +158,25 @@ def timer(texts):
     return bad
 
 
+# a store into the cartridge's registers of 8000h and A000h, by name or by number, or their address put into a pair for one
+BANKREG = r"\bld \((?:BANK_[8A]000|09[0-7][0-9A-Fa-f]{2}h|0B[0-7][0-9A-Fa-f]{2}h)\)|\bld (?:hl|de|bc|ix|iy),(?:BANK_[8A]000|09000h|0B000h)\b"
+BLIND = r"\b(?:jp|call|jr) \(?(?:hl|ix|iy)\)?\s*$|\brst\b"      # a way on that the text does not tell
+
+
+def laid(n, i, ls, m, way, bad):
+    """what a hook of a map's table (file n, line i: `dw X31_LABEL+k, LENGTH ...`) puts into the interrupt's way: [(the file, the routine, the way)]"""
+    at, rest = m[1] + m[2], [x.strip() for x in m[3].split(",")]
+    if rest[0] == "2" and len(rest) == 2:                     # an operand
+        return [(n, rest[1], f"{way} hook at {at}: {rest[1]}")]
+    if (n, m[1]) in LAID:
+        return []
+    c = re.match(r"\s*(?:\w+:)?\s*(?:(?:jp|call|jr)\s+(?:\w+\s*,\s*)?|db 0C[3D]h\s+dw )(\w+)\b", " ".join(ls[i + 1:i + 3])) if rest[0] == "3" else None
+    if c:                                                     # a call or a jump
+        return [(n, c[1], f"{way} hook at {at}: {c[1]}")]
+    bad.append(f"the walk from the V9990's interrupt cannot follow what is laid at {at} (rule 17: LAID of tools/v9k/hv1/v9rules.py): {way} table")
+    return []
+
+
 def interrupt(texts, reached=None):
     """the banks that the V9990's interrupt maps (rule 17; and so the code of a bank that it runs, rule 18): [text]. From ROOTS through every call and jump"""
     code, lab = {}, {}
@@ -170,15 +197,17 @@ def interrupt(texts, reached=None):
             if here:
                 own.add(m[1])
     todo = [(n, k, f"{why}: {k}") for n, k, why in ROOTS]
-    for n, ls in code.items():                                # the hooks
+    bad, hooks = [], {}
+    for n, ls in code.items():                                # the hooks: what the maps' tables lay at a label of page 0, or beside it
         for i, ln in enumerate(ls):
-            m = re.search(r"\bdw X31_(\w+)(?:[+-]\d+)*,\s*2,\s*(\w+)", ln)
+            m = re.search(r"\bdw X31_(\w+)((?:[+-]\d+)*),\s*(.+?)\s*$", ln)
             if m and m[1] in own:
-                todo.append((n, m[2], f"{n}'s hook at {m[1]}: {m[2]}"))
+                todo += laid(n, i, ls, m, f"{n}'s", bad)
+            elif m:
+                hooks.setdefault(m[1], []).append((n, i, ls, m))
             if re.search(r"\bdw H4_VBL,\s*3", ln):
                 m = re.search(r"(?:jp|dw) (\w+)", " ".join(ls[i + 1:i + 3]))
                 todo.append((n, m[1], f"{n}'s H4_VBL: {m[1]}"))
-    bad = []
     for start in todo:                                        # (each start by itself: the fault tells its own way)
         go, seen = [start], set()
         while go:
@@ -196,14 +225,27 @@ def interrupt(texts, reached=None):
                 seen.add((f, i))
                 if reached is not None:
                     reached.add(k)
-                for ln in code[f][i:]:
-                    if re.search(r"\bld \(BANK_[8A]000\),", ln):
+                depth = 0
+                for j, ln in enumerate(code[f][i:], i):
+                    depth += bool(re.match(r"\s*if\b", ln)) - bool(re.match(r"\s*endif\b", ln))
+                    m = re.match(r"^(\w+):", ln)
+                    for h in hooks.get(m[1], []) if m else []:
+                        go += laid(*h, f"{way} > {h[0]}'s", bad)
+                    if m and m[1].startswith("mp_") and re.match(r"\s*(?:call|jp|jr)\b", next((x for x in (ln[m.end():], *code[f][j + 1:]) if x.strip()), "")):
+                        if m[1] in SITES:
+                            go.append((*SITES[m[1]], f"{way} > {m[1]}'s {SITES[m[1]][1]}"))
+                        else:
+                            bad.append(f"the walk from the V9990's interrupt does not know where a map's table sends {m[1]} (rule 17: SITES of tools/v9k/hv1/v9rules.py): {way}")
+                    if re.search(BANKREG, ln):                # (told: what is run with that bank there is not looked at)
                         bad.append(f"the V9990's interrupt maps a bank of the cartridge, which may lie over a sound effect's refill (rule 17): {way}")
+                        break
+                    if re.search(BLIND, ln) or re.search(r"\bpush \w+\s*$", ln) and re.match(r"(?:\w+:)?\s*ret\b", next((x for x in code[f][j + 1:] if x.strip()), "").strip()):
+                        bad.append(f"the walk from the V9990's interrupt cannot follow `{ln.split(':')[-1].strip()}` (rule 17: call the routine by its name): {way}")
                     for m in re.finditer(r"\b(?:call|jp|jr|djnz)\s+(?:(?:n?[zc]|p[oe]?|m)\s*,\s*)?(\w+)", ln):
                         if m[1] not in MAY_MAP and not re.fullmatch(r"n?[zc]|p[oe]?|m|hl|ix|iy", m[1]):
                             go.append((f, m[1], f"{way} > {m[1]}"))
-                    if re.search(r"(?::|^)\s*(?:ret|reti|retn|(?:jp|jr)\s+(?!(?:n?[zc]|p[oe]?|m)\s*,)\S+)\s*$", ln):
-                        break
+                    if depth <= 0 and re.search(r"(?::|^)\s*(?:ret|reti|retn|(?:jp|jr)\s+(?!(?:n?[zc]|p[oe]?|m)\s*,)\S+)\s*$", ln):
+                        break                                 # (one inside an `if` ends that build's way alone)
     return sorted({b.split(" > fk_go")[0].split(" > fk_map")[0] for b in bad})
 
 

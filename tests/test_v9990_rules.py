@@ -114,6 +114,22 @@ class Sources(unittest.TestCase):
         self.assertEqual([b for b in v9rules.src(texts=[(k, t.replace("vqt2:   call cols_write\n", "vqt2:   call cols_write\n        call nz,snd_isr\n")) for k, t in self.t.items()])
                           if "maps a bank" in b and "snd_isr" in b], [], "the deferred music is right as it is (MAY_MAP)")
 
+    def test_no_way_of_the_interrupt_is_passed_over(self):
+        """rule 17: what the walk's first form passed over in silence: a hook laid at a routine that v9_irq calls (it knew those at v9_irq's own labels alone, and
+        an operand's two bytes alone), a call whose operand a map's table gives, a bank register by its number or in a pair, a jump through a register, what stands behind
+        another build's ret"""
+        v, k = "vqt2:   call cols_write\n", "        dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)\n"
+        maps, blind = "maps a bank of the cartridge", "cannot follow"
+        for name, at, more, what in (("v9r4.asm", k, "        dw X31_cols_write+1, 2, fx_far\n", maps), ("v9r4.asm", k, "        dw X31_wadr_x+3+1, 2, fx_far\n", maps),
+                                     ("v9r4.asm", k, "        dw X31_bandw, 3\n        jp fx_far\n", maps), ("v9r4.asm", k, "        dw X31_vq_s, 3\n        db 0CDh\n        dw fx_far\n", maps),
+                                     ("v9r4.asm", k, "        dw X31_bandw, zz_e-zz_s\n", blind), ("v9r4.asm", k, "        dw X31_vq_s, 6\n        db 1,2,3,4,5,6\n", blind),
+                                     ("v9r.asm", v, "mp_zz:\n        call wadr_x\n", "sends mp_zz"), ("v9ovf.asm", "sw2a:   ld a,17\n", "        call mapa\n", maps),
+                                     ("v9r.asm", v, "        ld (0B000h),a\n", maps), ("v9r.asm", v, "        ld hl,BANK_8000\n        ld (hl),a\n", maps),
+                                     ("v9r.asm", v, "        ld hl,h6_vbl\n        call jp_hl\n", blind), ("v9r.asm", v, "        rst 30h\n", blind),
+                                     ("v9r.asm", v, "        push hl\n        ret\n", blind), ("v9r.asm", v, "        if LAB == 99\n        ret\n        endif\n        call mapa\n", maps)):
+            with self.subTest(more):
+                self.found(name, at, at + more, what)
+
     def test_the_timer_read_without_its_guard_is_found(self):
         """rule 19 (EQ1): the shooting range timed its palette by E6h and E7h read once each: one frame in ten wrote it 16 lines early, in the drawn border"""
         k = "vs1r:                           ; A:DE"
@@ -346,6 +362,32 @@ class Courses(unittest.TestCase):
                  "G R10 2.2 6010 0 8 b2 ch d1 n1 : 1", "P ra 2.2 6010 0 8 c0 : 2", "P do 3.4 6010 0 8 l1 : 1", "P dn 2.2 6010 0 8 c0 : 1",
                  "P bd 0.0 6010 0 8 e0 c1A1510 : 3", "P bt 2.2 6010 0 8 e17 c180301 : 0", "P bk 4.4 6010 0 8 A i1 g2 f0 : 2", "E 5.05614 the display off, line 214: 0.0 6010 0 8"]
         self.assertEqual(self.judged([*self.GOOD, *right], head=self.HEAD + " cal 0,0.02"), (0, "f5: 100 frames, 2 commands, to 290.000 s: every rule kept\n"))
+
+    def test_a_place_of_round_1s_code_has_its_name_on_every_map(self):
+        """rounds 4 and 5 keep most of round 1's page 0 under their pieces: a palette run that came late there was told as `m4q_e+183`, the end of a piece, not as swap's"""
+        import chip
+        with tempfile.TemporaryDirectory() as d:
+            pre = str(Path(d) / "game")
+            for k, x in (("", "main:\tequ $4100\n"), (".far31", "sw1:\tequ $035a\ncw1:\tequ $02b0\n"), (".far35", "m4q_s:\tequ $02ae\nm4q_e:\tequ $02b1\nm4_x:\tequ $0800\n")):
+                Path(f"{pre}{k}.labels").write_text(x)
+            n = chip.Names(pre)
+            self.assertEqual([n.name(a, 9, m) for a, m in ((0x368, "4"), (0x2AF, "4"), (0x803, "4"), (0x368, "1"), (0x2AF, "1"))],
+                             ["p0 sw1+14", "p0 m4q_s+1", "p0 m4_x+3", "p0 sw1+14", "p0 02AF"])
+
+    def test_what_changes_behind_a_display_off(self):
+        """rule 15: GAME OVER of round 1 (v9b_over) moves the scroll right behind the display's bit, at whatever line the V9958's blank stands: with the two chips out of
+        step in the picture. Round 1's own, so it is told as such (OFF); the same thing anywhere else is a fault"""
+        import chip
+        for w, who, ok in (("1.1", "v9b_over+37", True), ("0.0", "vf_p1+15", True), ("2.2", "m2_over+40", False), ("1.1", "vcl7+23", False), ("4.4", "flr8+6", False)):
+            self.assertEqual(chip.right(chip.OFF, w, who), ok, (w, who))
+
+    def test_the_courses_out_of_step_are_the_documents(self):
+        """the three courses that run with the two video chips out of step: on openMSX's one clock GAME OVER's display-off stands under the picture for ever, and g1 and g2
+        passed what round 1's does amid it"""
+        q, doc = ((ROOT / p).read_text(encoding="utf-8") for p in ("tools/v9k/hv1/chipq.tcl", "docs/HW_V9990.md"))
+        m = re.search(r"three courses \(([\w, ]+)\) run with the two video chips out of step", doc)
+        self.assertEqual(m[1].split(", "), ["f5d", "g1", "g2"])
+        self.assertEqual(re.findall(r"cq_run (\w+) .*\$cq_drift.*\$cq_dset", q), m[1].split(", "))
 
     def test_each_rule_left_is_told(self):
         for n, row in ((1, self.GOOD[0].replace("wm00FF", "wmFFFF")), (2, self.GOOD[0].replace("ce1", "ce0")), (4, "P w7 2.2 6010 0 8 v2 b2 : 1"),
