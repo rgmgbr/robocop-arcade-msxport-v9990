@@ -2,7 +2,7 @@
 """tools/v9k/eq2/ears.py (eq2a, 2026-12-21): what a player hears in a whole game, round by round, held against round 1 and the arcade. Reads the runs of
 tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
 
-    ears.py RUN... [--only=levels,silence,ticks,effects,ring,phrases,quiet,clicks,sum,tails,balance]     the tables (default: all)
+    ears.py RUN... [--only=levels,silence,ticks,effects,ring,phrases,quiet,clicks,sum,tails,balance,mix]     the tables (default: all)
     ears.py RUN... --check       exit 1 when something is worse than round 1 bears (verdict() names each way)
     --arcade=FILE                where the arcade's own levels are kept (made from build/mame at the first call)
     --fxgain=G                   fx.wav's gain in openMSX's own mix (--fit=WHOLE RUN measures it: the same course recorded whole and in stems)
@@ -21,6 +21,7 @@ tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
   sum       openMSX's whole mix, and the OPL4's own two parts, added up: how often over the full scale
   tails     sound where there should be none: after a stop, between two phrases, between two effects
   balance   each effect and voice over the music that plays under it, beside the arcade's
+  mix       the whole mix over the tune alone, half and nine tenths of the time: how much of the music is left to hear (needs --fxgain)
 """
 import re
 import sys
@@ -109,6 +110,15 @@ class Run:
     def music(self, weight="K"):
         """the music's frames: the FM, or the SCC's four channels and the PSG together"""
         return self.p("L", weight) if self.opl else self.p("L", weight) + self.p("R", weight)
+
+    def total(self):
+        """the whole mix's frames, as openMSX adds the parts"""
+        if "all" not in self._f:
+            y = self.a[:, 0].astype(np.float32) / 32768 + self.a[:, 1].astype(np.float32) / 32768
+            i = np.minimum((np.arange(len(y)) / self.fs * self.xs).astype(np.int64), len(self.x) - 1)
+            y += self.x[i, 0].astype(np.float32) / 32768 * self.fxg
+            self._f["all"] = E.frames(y, self.fs)
+        return self._f["all"]
 
     def cut(self, p, t, u):
         i, j = int(round((t - self.t0) / HOP)), int(round((u - self.t0) / HOP))
@@ -795,6 +805,25 @@ def balance(runs, arc):
     return out, lev
 
 
+def mix(runs):
+    print("\nMIX. The whole mix over the tune alone (dB, K weighted, 50 ms at a time): a tenth, half, nine tenths of the time under it; and the part of the time that the music is the loudest thing")
+    out = []
+    for r in runs:
+        m, z = r.music(), r.total()
+        for t, u, q, place, why in r.tunes():
+            if u - t < 8:
+                continue
+            a, b = r.cut(m, t, u), r.cut(z, t, u)
+            n = min(len(a), len(b)) // 5
+            a, b = a[:n * 5].reshape(n, 5).mean(1), b[:n * 5].reshape(n, 5).mean(1)
+            v = db(b) - loud(r.cut(m, t, u))
+            p = np.percentile(v, [10, 50, 90])
+            top = float((a > 0.5 * b).mean())
+            out.append((r.name, t, q, place, *p, top))
+            print(f"  {r.name:8s} {t:6.1f} {place:15s} {TUNES[q]}  {p[0]:+5.1f} {p[1]:+5.1f} {p[2]:+5.1f}   the music on top {100 * top:3.0f}% of the time")
+    return out
+
+
 # --- the verdict ------------------------------------------------------------------------------------------------------------------------------------------------
 SOFT = 3.0                                          # dB: a tune softer than round 1's by more than the arcade has it so
 REST = {0xFE: 3.0, 0xFF: 5.0}                       # seconds without music inside a round, after a fade and after a stop: round 1's 2.1 and 3.8
@@ -835,6 +864,8 @@ def report(runs, arc, only=None):
         res["tails"] = tails(runs)
     if want("balance") and arc:
         res["balance"] = balance(runs, arc)
+    if want("mix"):
+        res["mix"] = mix(runs)
     return res
 
 
