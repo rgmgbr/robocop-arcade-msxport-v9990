@@ -65,6 +65,17 @@ class Volumes(unittest.TestCase):
             self.assertIn("map 2", bad[0])
             self.assertAlmostEqual(s[-1][3], n or 69.0)
 
+    def test_a_jingle_long_after_the_boss_is_refused(self):
+        """map 1's 3.75 s from the stop to the jingle pass; more do not; a stop with no tune after it in its round (the texts' black) is no fault"""
+        for gap, round_, bad in ((1.60, 2, 0), (3.75, 2, 0), (4.5, 2, 1), (30.0, 2, 1), (9.4, 3, 0), (None, 2, 0)):
+            out = log(round_=2).splitlines()[:-1] + [f"30.00000 M cmd FF {ST % 2}"]
+            if gap:
+                out += [f"{30 + gap:.5f} M cmd 0B {ST % round_}", f"{30 + gap:.5f} 0 43 0A", f"{30 + gap:.5f} 0 B0 2A"]
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / "vol.txt").write_text("\n".join([*out, f"99.00000 M state {ST % 2}"]) + "\n")
+                got = [b for b in hsvol.verdict([hsvol.Run(d)]) if "between its stop" in b]
+            self.assertEqual(len(got), bad, (gap, round_, got))
+
     def test_the_table_of_the_effects_volumes_is_the_drivers(self):
         s = (ROOT / "msx/sound.asm").read_text()
         row = re.search(r"^fx_up:\s+db ([\d,]+)", s, re.M).group(1)
