@@ -661,29 +661,52 @@ def clicks(runs):
 
 
 # --- the sums ---------------------------------------------------------------------------------------------------------------------------------------------------
+def chip_scale(r):
+    """the OPL4's own full scale in the record: a voice's highest sample there over its data's (the voices play at TL 0 and a mix of 0 dB)"""
+    out = []
+    ph = [(t, c) for t, c, _ in voices_of(r)]
+    for i, (t, c) in enumerate(ph):
+        n = (r.rom.row(c)[2] - 64) / 7848.8
+        if n < 0.2 or any(abs(u - t) < n + 0.1 for j, (u, _) in enumerate(ph) if j != i) or any(u < t < u + 4 for u, _ in ph[max(0, i - 1):i]):
+            continue
+        out.append(np.abs(r.raw("R", t, t + n)).max(initial=0) / (np.abs(r.rom.pcm(c).astype(int)).max() / 128))
+    return float(np.median(out)) if out else None
+
+
 def sums(runs, block=1 << 20):
-    print("\nSUM. The parts added up at openMSX's usual levels: the peak, and the milliseconds at or over the full scale; the OPL4's own two parts alone the same way")
-    tot = defaultdict(lambda: [0.0, 0, 0.0, 0, 0.0])
+    print("\nSUM. The parts added up as openMSX's own mix has them: the peak, and the time at or over its full scale; and the OPL4's two parts alone against the chip's own full scale\n"
+          "(a voice's loudest sample, TL 0): openMSX never adds them inside the chip, a real one does")
+    tot = defaultdict(lambda: [0.0, 0, 0.0, 0, 0.0, 0, -9.0])
+    scale = [x for x in (chip_scale(r) for r in runs if r.opl) if x]
+    scale = float(np.median(scale)) if scale else None
     for r in runs:
         n = len(r.a)
         for a in range(0, n, block):
             y = r.a[a:a + block].astype(np.float32) / 32768
-            ts = r.t0 + (a + np.arange(len(y))) / r.fs
             chip = y[:, 0] + y[:, 1]
-            i = ((ts - r.t0) * r.xs).astype(np.int64)
+            i = ((a + np.arange(len(y))) / r.fs * r.xs).astype(np.int64)
             z = chip + r.x[np.minimum(i, len(r.x) - 1), 0].astype(np.float32) / 32768 * r.fxg
             for k in range(0, len(y), 4410):
-                o = tot[r.place(ts[k])]
+                t = r.t0 + (a + k) / r.fs
+                o = tot[r.place(t)]
                 c, m = np.abs(chip[k:k + 4410]), np.abs(z[k:k + 4410])
                 o[0] = max(o[0], float(m.max()))
                 o[1] += int((m >= 1.0).sum())
                 o[2] = max(o[2], float(c.max()))
-                o[3] += int((c >= 1.0).sum())
+                if r.opl and scale:
+                    w = int((c > scale).sum())
+                    o[3] += w
+                    if w and t - o[6] > 0.35:
+                        o[5] += 1
+                    if w:
+                        o[6] = t
                 o[4] += len(m) / r.fs
-    print(f"  {'place':15s} {'seconds':>8s} | {'whole peak':>10s} {'over, ms':>9s} | {'OPL4 peak' if runs[0].opl else 'music peak':>10s} {'over, ms':>9s}")
+    if scale:
+        print(f"  the chip's full scale lies at {20 * np.log10(scale):.1f} dB in the mix")
+    print(f"  {'place':15s} {'seconds':>8s} | {'whole peak':>10s} {'over, ms':>9s} | " + (f"{'FM + voices':>11s} {'over the chip, ms a minute':>27s} {'times a minute':>15s}" if scale else f"{'music peak':>11s}"))
     for p in by_place(tot):
-        a, b, c, d, s = tot[p]
-        print(f"  {p:15s} {s:8.1f} | {20 * np.log10(max(a, 1e-6)):8.1f}dB {b / 44.1:9.1f} | {20 * np.log10(max(c, 1e-6)):8.1f}dB {d / 44.1:9.1f}")
+        a, b, c, d, s, e, _ = tot[p]
+        print(f"  {p:15s} {s:8.1f} | {20 * np.log10(max(a, 1e-6)):8.1f}dB {b / 44.1:9.1f} | {20 * np.log10(max(c, 1e-6) / (scale or 1)):+9.1f}dB" + (f" {d / 44.1 / (s / 60):26.1f} {e / (s / 60):15.1f}" if scale else ""))
     return tot
 
 
