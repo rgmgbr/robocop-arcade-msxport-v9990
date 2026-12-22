@@ -36,6 +36,7 @@ class Sources(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.t = dict(v9rules.sources(ROOT))
+        cls.own = set(v9rules.src(ROOT))            # (what the tree itself is told is test_the_sources_keep_the_rules' matter, not the other tests')
 
     def found(self, name, old, new, what, n=1, all_=True):
         """`old` in msx/`name` changed to `new`: the check tells it, and nothing else"""
@@ -43,7 +44,7 @@ class Sources(unittest.TestCase):
         k = next(x for x in t if x.endswith("/" + name))
         self.assertEqual(t[k].count(old), n, f"{name}: this test's text is not in it once: {old!r}")
         t[k] = t[k].replace(old, new)
-        bad = v9rules.src(texts=list(t.items()))
+        bad = [b for b in v9rules.src(texts=list(t.items())) if re.sub(r":\d+", "", b) not in {re.sub(r":\d+", "", o) for o in self.own}]
         self.assertTrue(bad, f"{name}: {what}: not found")
         self.assertTrue((all if all_ else any)(what in b for b in bad), bad)
 
@@ -97,6 +98,30 @@ class Sources(unittest.TestCase):
         self.assertTrue(any("in turn" in b for b in v9rules.src(texts=list(t.items()))))
 
 
+    def test_a_bank_mapped_by_the_interrupt_is_found(self):
+        """rule 17 (EQ1): in rounds 4 and 5 the frame's work mapped FAR35, FAR39 and FAR41: amid a sound effect's refill, whose banks stand there without a shadow, the refill
+        went on in the wrong bank (a crackle; a freeze after round 4's STAGE CLEAR). The walk really goes everywhere the interrupt does"""
+        reached = set()
+        v9rules.interrupt(list(self.t.items()), reached)
+        self.assertLessEqual({"v9_irq", "set_il", "swap", "bandw", "bw_run", "scn_apply", "scroll_w", "scroll_w2", "wadr_i", "cols_write", "car_vbl", "lt_vbl", "ovr_write", "m7p_vbl",
+                              "h6_vbl", "fv_vbl", "b9_vi", "b9_v9"}, reached)
+        self.found("v9r.asm", "vqt2:   call cols_write\n", "vqt2:   call cols_write\n        call mapa\n", "maps a bank of the cartridge")
+        self.found("v9r.asm", "vq_nd:\n", "vq_nd:  ld (BANK_A000),a\n", "maps a bank of the cartridge")
+        self.found("v9mach4.asm", "        dw H4_VBL, 3\n        jp h6_vbl\n", "        dw H4_VBL, 3\n        jp fx_far\n", "maps a bank of the cartridge")
+        k = "        dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)\n"                                      # (a hook before a label, as well as after one)
+        self.found("v9r4.asm", k, k + "        dw X31_vq_s-9, 2, fx_far\n", "maps a bank of the cartridge")
+        self.found("v9r4.asm", k, k + "        dw X31_vq_s-9, 2, M4_FAR9\n", "does not know M4_FAR9")      # (a routine that the walk cannot follow is told, never passed over)
+        self.assertEqual([b for b in v9rules.src(texts=[(k, t.replace("vqt2:   call cols_write\n", "vqt2:   call cols_write\n        call nz,snd_isr\n")) for k, t in self.t.items()])
+                          if "maps a bank" in b and "snd_isr" in b], [], "the deferred music is right as it is (MAY_MAP)")
+
+    def test_the_timer_read_without_its_guard_is_found(self):
+        """rule 19 (EQ1): the shooting range timed its palette by E6h and E7h read once each: one frame in ten wrote it 16 lines early, in the drawn border"""
+        k = "vs1r:                           ; A:DE"
+        self.found("v9vanr.asm", k, "vs9r:   in a,(0E6h)\n        ld l,a\n        in a,(0E7h)\n        ld h,a\n" + k, "no guard")
+        self.found("v9vanr.asm", k, "vs9r:   in a,(0E7h)\n        ld h,a\n        in a,(0E6h)\n        ld l,a\n" + k, "no guard")
+        self.found("v9boot.asm", "        cp h\n        jr nz,vb_tmr\n", "", "no guard")             # (map 1's own reading without its comparison)
+
+
 class Rom(unittest.TestCase):
     def setUp(self):
         self.p = newest()
@@ -120,11 +145,59 @@ class Rom(unittest.TestCase):
             t = bytes.fromhex("000cff0011110000" "20")                 # fl_cmdt: ARG, LOP, WM 00FFh, FC 1111h, BC 0, LMMV
             self.assertEqual(b.count(t), 1)
             f.write_bytes(b.replace(t, bytes.fromhex("000cffff11110000" "20")))
-            self.assertEqual(len(v9rules.rom(c)[0]), 1)
+            self.assertEqual(len([x for x in v9rules.rom(c)[0] if "mask" in x]), 1)
             k = bytes.fromhex("21ff0022")                            # ld hl,00FFh / ld (RTX_CB+14),hl: m2_go's, m2_wset's
             self.assertGreaterEqual(b.count(k), 1)
             f.write_bytes(b.replace(k, bytes.fromhex("21ffff22"), 1))
-            self.assertEqual(len(v9rules.rom(c)[0]), 1)
+            self.assertEqual(len([x for x in v9rules.rom(c)[0] if "mask" in x]), 1)
+
+    def changed(self, over):
+        """what the check tells of the newest build with some of its files' text or bytes changed: {name's end: function}"""
+        with tempfile.TemporaryDirectory(dir=BUILD) as d:
+            for q in Path(self.p).parent.glob(Path(self.p).name + ".*"):
+                if q.suffix in (".bin", ".labels", ".rom"):
+                    shutil.copy(q, d)
+            for k, f in over.items():
+                q = Path(d) / (Path(self.p).name + k)
+                b = f(q.read_bytes())
+                self.assertNotEqual(b, q.read_bytes(), k)
+                q.write_bytes(b)
+            return v9rules.rom(str(Path(d) / Path(self.p).name))[0]
+
+    def test_an_interrupts_routine_above_b800_is_found(self):
+        """rule 18 (EQ1): test ROM 59 had r4_wpv at B98Ah and round 4's fight's at BC28h: an MSX Pico+ shows the SCC there while the music plays"""
+        def f(b, more):
+            return re.sub(rb"(?m)^(?:m4_vbl|r4_wpv):.*\n", b"", b) + more
+        bad = self.changed({".far35.labels": lambda b: f(b, b"m4_vbl:\tequ $0b7d\nr4_wpv:\tequ $b98c\n")})
+        self.assertEqual(sum("r4_wpv at B98Ch" in x for x in bad), 1, bad)
+        bad = self.changed({".far35.labels": lambda b: f(b, b"r4_wpv:\tequ $b98c\n")})                     # (no caller in the interrupt any more: the main program's)
+        self.assertEqual(sum("r4_wpv" in x and "far35" in x for x in bad), 0, bad)
+
+    def test_a_scroll_over_nine_bits_is_found(self):
+        """rule 8 (EQ1): test ROM 59's tables of maps 4 and 3 held 548 and 788"""
+        def f(b):
+            o = next(o for o in range(0x1F80, len(b), 0x2000) if b[o:o + 2] == b"MT" and b[o + 2] == 4)
+            return b[:o + 27] + (549).to_bytes(2, "little") + b[o + 29:]
+        bad = self.changed({".rom": f})
+        self.assertEqual(sum("map 4's SCROLL_Y is 549" in x for x in bad), 1, bad)
+
+    def test_round_2s_bottom_band_has_three_lines_to_spare(self):
+        """rule 7 (EQ1): each entry in force three lines before the HUD's bottom group shows it, as round 1's: test ROM 59's stretches D and E gave the white one"""
+        sys.path.insert(0, str(ROOT / "tools/v9k/m2k3"))
+        import json
+        import m2k3_low
+        f = BUILD / "v9k/game2/m2k3_low.json"
+        if not f.exists():
+            self.skipTest("no build")
+        low, far = json.loads(f.read_text()), Path(self.p + ".far33.bin").read_bytes()
+        self.assertEqual(sorted(low), list("ABCDEF"))
+        for s, v in low.items():
+            pen = {tuple(b): int(p) for p, b in v["ent"].items()}
+            spare = {pen[b, e]: m2k3_low.FIRST[pen[b, e]] - (m2k3_low.LOW_LINE + 1 + k) for k, (b, e, _) in enumerate(v["writes"]) if (b, e) in pen}
+            self.assertEqual(len(spare), len(pen), s)
+            self.assertGreaterEqual(min(spare.values()), 3, (s, spare))
+            self.assertGreaterEqual(min(v["slack"].values()), 2, s)            # (and not before the play's last line that wears it)
+            self.assertEqual(far.count(m2k3_low.run_bytes(v["runs"])), 1, f"stretch {s}'s run is not in the ROM")
 
 
 def labels(path):
@@ -213,7 +286,7 @@ class Courses(unittest.TestCase):
             "G R8 255.0 A010 35 8 b0 ch d1 : 1", "G R13 255.0 C1F1 35 8 b0 ch d1 : 1", "P w7 0.0 6010 0 8 v2 b2 : 1",
             "P v58 4.4 B5E3 35 8 : 12", "P v58 4.4 B69A 35 8 : 12"]
 
-    def judged(self, rows, names=("f5",), done=("f5",), only="f5"):
+    def judged(self, rows, names=("f5",), done=("f5",), only="f5", head=HEAD + " cal 0,0.02"):
         import chip
         with tempfile.TemporaryDirectory() as d:
             pre = str(Path(d) / "game")
@@ -222,7 +295,7 @@ class Courses(unittest.TestCase):
             for n in names:
                 c = Path(d) / "runs" / n
                 c.mkdir(parents=True)
-                (c / "chip.sites").write_text("\n".join([self.HEAD, *rows]) + "\n")
+                (c / "chip.sites").write_text("\n".join([head, *rows]) + "\n")
                 if n in done:
                     (c / "bn.done").touch()
             (Path(d) / "runs").mkdir(exist_ok=True)
@@ -239,6 +312,40 @@ class Courses(unittest.TestCase):
         self.assertEqual((rc, "r2: not played" in out), (1, True))
         rc, out = self.judged(self.GOOD, done=())
         self.assertEqual((rc, "f5: cut short" in out), (1, True))
+
+    def test_a_log_of_the_first_probe_does_not_pass(self):
+        """(EQ1) it has no beam by the clock and none of the rows that rules 15 to 18 want"""
+        rc, out = self.judged(self.GOOD, head=self.HEAD)
+        self.assertEqual((rc, "every rule kept" in out, "a log from before EQ1" in out), (1, False, True))
+
+    def test_the_events_are_told_with_their_place(self):
+        import chip
+        with tempfile.TemporaryDirectory() as d:
+            pre = str(Path(d) / "game")
+            Path(pre + ".labels").write_text("vo_go:\tequ $6000\n")
+            (Path(d) / "runs/f5").mkdir(parents=True)
+            (Path(d) / "runs/f5/chip.sites").write_text(f"{self.HEAD} cal 0,0.02\nE 9.10000 by the next frame: colours 3: 3.4 6010 0 8\n")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(chip.main(["chip.py", "--events", str(Path(d) / "runs"), pre]), 0)
+            self.assertIn("9.10000 by the next frame: colours 3: map 3 round 4: vo_go+16", out.getvalue())
+
+    def test_eq1s_rules(self):
+        """each fault that test ROM 59 had and the first form of the check did not see (EQ1, 2026-12-21), as chip.tcl writes it; and the forms that are right"""
+        for n, row in ((7, "P w1 255.3 6010 0 8 ei0 b3 : 6972"), (7, "P w1 2.2 6010 0 8 ei0 b4 : 120"), (7, "P w1 2.2 6010 0 8 ei0 b5 : 1"),
+                       (7, "P w1 255.3 6010 0 8 ei1 b2 : 99"), (8, "G R13 4.4 6010 0 8 b2 ch d1 n1 : 38"), (8, "P sy 4.4 6010 0 8 R22 v2 : 1"),
+                       (10, "P ra 2.2 6010 0 8 c1 : 2"), (10, "P r0 2.2 A67B 34 0 ei0 a2 c0 b2 : 2145"), (15, "P of 3.4 6010 0 8 colours : 3"), (15, "P dn 2.2 6010 0 8 c1 : 1"),
+                       (16, "P bt 2.2 6010 0 8 e17 c180301 : 66"), (17, "P bk 4.4 6010 0 8 A i1 g3 f0 : 2"), (17, "P bk 4.4 6010 0 8 A i1 g2 f1 : 1"),
+                       (17, "P bk 4.4 6010 0 8 8 i2 g2 f0 : 1"), (18, "P hi 4.4 BC35 35 8 R13 : 107")):
+            with self.subTest(row):
+                rc, out = self.judged([*self.GOOD, row], head=self.HEAD + " cal 0,0.02")
+                self.assertEqual((rc, f"rule {n}" in out), (1, True), out)
+        for head, row in ((self.HEAD + " cal 0,none", self.GOOD[0]), (self.HEAD + " cal 0,0.02", "E 9.1 ERROR no such variable: 2.2 6010 0 8")):
+            with self.subTest(row):
+                self.assertEqual(self.judged([*self.GOOD, row], head=head)[0], 1, "the probe's own fault passes as a kept rule")
+        right = ["P w1 2.2 6010 0 8 ei0 b2 : 99", "P w1 2.2 6010 0 8 ei0 b1 : 39", "P w1 2.2 6010 0 8 ei1 b6 : 48", "G R13 4.4 6010 0 8 b2 ch d1 n0 : 38",
+                 "G R10 2.2 6010 0 8 b2 ch d1 n1 : 1", "P ra 2.2 6010 0 8 c0 : 2", "P do 3.4 6010 0 8 l1 : 1", "P dn 2.2 6010 0 8 c0 : 1",
+                 "P bd 0.0 6010 0 8 e0 c1A1510 : 3", "P bt 2.2 6010 0 8 e17 c180301 : 0", "P bk 4.4 6010 0 8 A i1 g2 f0 : 2", "E 5.05614 the display off, line 214: 0.0 6010 0 8"]
+        self.assertEqual(self.judged([*self.GOOD, *right], head=self.HEAD + " cal 0,0.02"), (0, "f5: 100 frames, 2 commands, to 290.000 s: every rule kept\n"))
 
     def test_each_rule_left_is_told(self):
         for n, row in ((1, self.GOOD[0].replace("wm00FF", "wmFFFF")), (2, self.GOOD[0].replace("ce1", "ce0")), (4, "P w7 2.2 6010 0 8 v2 b2 : 1"),

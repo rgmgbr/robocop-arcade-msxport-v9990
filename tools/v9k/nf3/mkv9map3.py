@@ -293,9 +293,10 @@ def main():
     HD.icon_inc(NEW)
     gm, gm_rep = flash_maps(bk, None)
     tm = top_map(bk, fb)
+    # (EQ1: the Y scrolls of the set-up within the 9 bits that P1 uses, as map 1's and as the play's own: docs/HW_V9990.md rule 8)
     lab.update(NREC=len(recs), NKEY=len(stk), NSTORE=KEND, NCELL=OWN5 + len(own), MAP=3, HPB2=lows["F"]["banks"][0], HPB3=lows["F"]["banks"][1],
                FA_N=js["patterns"]["front3"]["raw"], BA_N=js["patterns"]["back3"]["raw"], FC_C0=C.WX0 // 8, FC_N=C.COLS, BC_C0=C.WX0 // 8, BC_N=C.COLS, BC_I0=C.COLS,
-               SCROLL_Y=C.CY1 - 16 + 36, SCROLL_YB=C.CY1 - 16 + 36, KA1=KA, KA2=KA2, KB2=KB2, KB1=KB1, KA1_N=min(len(order), KA2), KA2_N=min(len(order), nA) - KA2,
+               SCROLL_Y=(C.CY1 - 16 + 36) & 511, SCROLL_YB=(C.CY1 - 16 + 36) & 511, KA1=KA, KA2=KA2, KB2=KB2, KB1=KB1, KA1_N=min(len(order), KA2), KA2_N=min(len(order), nA) - KA2,
                KB2_N=0, KB1_N=max(0, len(order) - nA))
     lab.update({f"RM1_{i}": v for i, v in enumerate(rm1)})
     ov = {f"V9_{k}": v for k, v in lab.items()}

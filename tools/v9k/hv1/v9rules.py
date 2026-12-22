@@ -10,7 +10,11 @@ Exit 1 with a line for each fault. What they refuse:
 - a fill whose colour is not one nibble four times (a table's);
 - code that sends a command (R#32 on), reads the VRAM (P#0), writes or reads the palette (P#1) or resets the chip (P#7) at a place that is
   not in the lists below: a new place is judged against docs/HW_V9990.md first, then added with its reason;
-- a read and a write of the VRAM in turn, with no address set between them.
+- a read and a write of the VRAM in turn, with no address set between them;
+- (EQ1) the turbo R's system timer read as two bytes with no guard: E6h then E7h, or the other way round, without E7h read again and compared (rule 19);
+- (EQ1) a bank of the cartridge mapped by what the V9990's interrupt runs, followed from ROOTS through every call, jump and hook (rule 17).
+In the build (EQ1): a routine of a bank that the V9990's interrupt runs at B800h or above (INTERRUPT, rule 18); a map whose Y scrolls are over the 9 bits
+that P1 uses (its table MT, rule 8).
 In the ROM: every 21-byte command in the code banks and every `ld hl,FFFFh / ld (a block's WM),hl`. (What the ROM's bytes alone do not tell: a mask
 that comes by another register, a byte at a time or through (hl). Those places are the sources' above, and tools/v9k/hv1/chip.py sees each command go out.)
 """
@@ -81,8 +85,8 @@ READERS = {
 # the places that write the palette, or call a writer that waits for no blank: when they do it
 PALETTE = {
     ("v9r.asm", "sw1"): "the frame's blank (swap asks VR first)", ("v9r.asm", "bw_run"): "a line's blank (HR), an entry a line",
-    ("v9hud4.asm", "h4_pal"): "a line's blank, as bw_run", ("v9bflow.asm", "scr1"): "a line's blank, as bw_run (STAGE CLEAR)",
-    ("v9boss4.asm", "m7_pe1"): "the frame's blank", ("v9map4.asm", "r4_p17"): "a set-up: the display off",
+    ("v9bflow.asm", "scr1"): "a line's blank, as bw_run (STAGE CLEAR)",
+    ("v9map4.asm", "r4_p17"): "a set-up: the display off",
     ("v9map5.asm", "r4_p17"): "a set-up: the display off", ("v9rset.asm", "mpr0"): "a set-up: the display off",
     ("v9boot.asm", "vo4"): "the frame's blank (the opening's end)", ("v9boot.asm", "vbp4"): "the frame's blank (vb_palw waits for VR)",
     ("v9shut4.asm", "s4pw4"): "the frame's blank (s4_palw waits for VR)",
@@ -92,11 +96,115 @@ PALETTE = {
     ("v9text.asm", "sqr1"): "STAGE CLEAR's end, after the closing: the display off",
     ("v9front.asm", "fv_ent"): "the front's own: the frame's blank, or the display off (chip.py rule 7 sees each)",
     ("v9bonus.asm", "b9_in"): "the round's first picture, before it: the display off", ("v9bonus.asm", "b9in1"): "as b9_in",
-    ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (b9_pq waits 16 lines from its VI)",
+    ("v9bonus.asm", "b9t2"): "a text's set-up: the display off", ("v9bonus.asm", "b9p2"): "the frame's blank (by line 227's interrupt, VR asked, since EQ1; till test ROM 59 16 lines from the VI by the timer)",
     ("v9bonus.asm", "b9c1"): "a line's blank, as bw_run",
+}
+# (rules 17, 18) the V9990's frame and line interrupt, by the sources: where its work starts, by file. The tables that give one of its calls another target
+# (`dw X31_vqt2+3+1, 2, ROUTINE`, `dw H4_VBL, 3` and a jump) are followed by themselves; so are the operands of the maps' tables that this list names
+ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9ovf.asm", "scroll_w2", "round 2's scrolls (mp_scw)"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
+         ("v9bonus.asm", "b9_vi", "the bonus round"), ("v9bonus.asm", "b9_v9", "the bonus round")]
+LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here)
+# names whose code stands under another label: a routine's copy in RAM, or its place told by an equ (page 0's jump table: msx/v9k/v9rjt.inc). A call of a name that is
+# neither here nor a label is a fault: the walk would be blind there. (None: what may stand there is followed by the tables that put it there)
+ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i"}
+# what the interrupt runs and may map a bank, each with why that is right
+MAY_MAP = {
+    "snd_isr": "the music that a V9958's VBL left meanwhile (V9_BUSY): that VBL cannot come amid a refill (V9_GATE sends it back), so the driver's banks lie over none",
+}
+# the routines and data of the banks that test ROM 59's frame interrupt used by itself (rule 18): the bank's number, the routine of page 0 that called them,
+# the labels. In a build that still has that caller they must lie below B800h: an MSX Pico+ cartridge shows the SCC there while the sound's bank is at 8000h
+INTERRUPT = {
+    "35": ("m4_vbl", {"r4_wpv": "round 4: weapon 3's colour, STAGE CLEAR's entries", "h4_pal": "as r4_wpv", "m4_wp3c": "r4_wpv's colours", "m4_wp0c": "r4_wpv's colours"}),
+    "41": ("m4_vbl", {"r4_wpv": "round 5: weapon 3's colour, STAGE CLEAR's entries", "h4_pal": "as r4_wpv", "m4_wp3c": "r4_wpv's colours", "m4_wp0c": "r4_wpv's colours"}),
+    "39": ("m7_vbl", {"m7_vbl": "round 4's last fight: R#13", "m7_pen": "the arrest's talk: its two pens", "m7_pe1": "as m7_pen", "m7_tkp": "as m7_pen, their colours",
+                      "m7_txt5": "the arrest's talk: a row of names"}),
 }
 TAILS = {0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0}
 BLOCKS = r"\w*(?:CMDB|CMD2|LB_CMD|RTX_CB|S4_CB|M7_CB|vo_cb|fv_9c|_cb|_CB)\w*"
+
+
+def timer(texts):
+    """the reads of the system timer's two bytes that no third read guards (rule 19): [text]. The count moves between two reads (the turbo R's handbook, PDF 23-24): the
+    low byte turning over between E6h and E7h makes the count 256 too high. Right: E7h, E6h, E7h, compared with the first, and again if it moved"""
+    bad = []
+    for rel, t in texts:
+        lines = [strip(x) for x in t.split("\n")]
+        lab, got = "", []                               # (line, label, the byte read)
+        for i, ln in enumerate(lines):
+            m = re.match(r"^(\w+):", ln)
+            lab = m[1] if m else lab
+            m = re.search(r"\bin a,\((?:0?(E[67])h|(\w+))\)", ln, re.I)
+            if m and (m[1] or m[2] in ("E6_LO", "E6_HI")):
+                got.append((i, lab, m[1].upper() if m[1] else {"E6_LO": "E6", "E6_HI": "E7"}[m[2]]))
+        k = 0
+        while k < len(got):
+            n = k + 1
+            while n < len(got) and got[n][0] - got[n - 1][0] <= 6:
+                n += 1
+            g = got[k:n]
+            if len({x[2] for x in g}) == 2:
+                after = " ".join(re.sub(r"^\w+:", "", x).strip() for x in lines[g[-1][0] + 1:g[-1][0] + 4])
+                if [x[2] for x in g] != ["E7", "E6", "E7"] or not re.match(r"\s*(?:cp|xor|sub) \w+\s+jr nz,", after):
+                    bad.append(f"{rel}:{g[0][0] + 1} ({g[0][1]}): the system timer's two bytes are read with no guard (rule 19: as msx/v9k/v9boot.asm vb_tmr)")
+            k = n
+    return bad
+
+
+def interrupt(texts, reached=None):
+    """the banks that the V9990's interrupt maps (rule 17; and so the code of a bank that it runs, rule 18): [text]. From ROOTS through every call and jump"""
+    code, lab = {}, {}
+    for rel, t in texts:
+        n = rel.split("/")[-1]
+        code[n] = [strip(x) for x in t.split("\n")]
+        for i, ln in enumerate(code[n]):
+            m = re.match(r"^(\w+):(?!\s+equ\b)", ln)
+            if m:
+                lab.setdefault(m[1], []).append((n, i))
+    if not any(k == "v9r.asm" for k in code):
+        return []
+    here, own = False, set()                                  # v9_irq's own labels
+    for ln in code["v9r.asm"]:
+        m = re.match(r"^(\w+):", ln)
+        if m:
+            here = m[1] == "v9_irq" or here and m[1] != LAST
+            if here:
+                own.add(m[1])
+    todo = [(n, k, f"{why}: {k}") for n, k, why in ROOTS]
+    for n, ls in code.items():                                # the hooks
+        for i, ln in enumerate(ls):
+            m = re.search(r"\bdw X31_(\w+)(?:[+-]\d+)*,\s*2,\s*(\w+)", ln)
+            if m and m[1] in own:
+                todo.append((n, m[2], f"{n}'s hook at {m[1]}: {m[2]}"))
+            if re.search(r"\bdw H4_VBL,\s*3", ln):
+                m = re.search(r"(?:jp|dw) (\w+)", " ".join(ls[i + 1:i + 3]))
+                todo.append((n, m[1], f"{n}'s H4_VBL: {m[1]}"))
+    bad = []
+    for start in todo:                                        # (each start by itself: the fault tells its own way)
+        go, seen = [start], set()
+        while go:
+            n, k, way = go.pop()
+            k = re.sub(r"^X31_", "", k)
+            if k in ALIAS and ALIAS[k] is None:
+                continue
+            k = ALIAS.get(k, k)
+            at = [x for x in lab.get(k, []) if x[0] == n] or lab.get(k, []) or lab.get(k.lower(), [])       # (its own file's first; M4_ROW: m4_row)
+            if not at:
+                bad.append(f"the walk from the V9990's interrupt does not know {k} (rule 17: ALIAS of tools/v9k/hv1/v9rules.py): {way}")
+            for f, i in at:
+                if (f, i) in seen:
+                    continue
+                seen.add((f, i))
+                if reached is not None:
+                    reached.add(k)
+                for ln in code[f][i:]:
+                    if re.search(r"\bld \(BANK_[8A]000\),", ln):
+                        bad.append(f"the V9990's interrupt maps a bank of the cartridge, which may lie over a sound effect's refill (rule 17): {way}")
+                    for m in re.finditer(r"\b(?:call|jp|jr|djnz)\s+(?:(?:n?[zc]|p[oe]?|m)\s*,\s*)?(\w+)", ln):
+                        if m[1] not in MAY_MAP and not re.fullmatch(r"n?[zc]|p[oe]?|m|hl|ix|iy", m[1]):
+                            go.append((f, m[1], f"{way} > {m[1]}"))
+                    if re.search(r"(?::|^)\s*(?:ret|reti|retn|(?:jp|jr)\s+(?!(?:n?[zc]|p[oe]?|m)\s*,)\S+)\s*$", ln):
+                        break
+    return sorted({b.split(" > fk_go")[0].split(" > fk_map")[0] for b in bad})
 
 
 def num(s, sym=None):
@@ -139,8 +247,9 @@ def sources(root):
 
 def src(root=ROOT, texts=None):
     """the faults of the sources: [text]"""
-    bad = []
+    own = [] if texts is not None else [(p.relative_to(root).as_posix(), p.read_text(encoding="utf-8", errors="replace")) for p in sorted((Path(root) / "msx/opl4").glob("*.asm"))]
     texts = list(sources(Path(root))) if texts is None else texts
+    bad = timer(texts + own) + interrupt(texts)
     sym = {}
     for rel, t in texts:
         for m in re.finditer(r"^(\w+):\s+equ\s+([0-9][0-9A-Fa-f]*h?)\s*(?:;|$)", t, re.M):
@@ -275,6 +384,24 @@ def rom(prefix):
     main = {}
     for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", Path(f"{prefix}.labels").read_text(), re.M):
         main[m[1]] = int(m[2], 16)
+    for f, (caller, labs) in INTERRUPT.items():
+        p = Path(f"{prefix}.far{f}.labels")
+        got = {m[1]: int(m[2], 16) for m in re.finditer(r"^(\w+):\s+equ\s+\$([0-9a-fA-F]+)", p.read_text() if p.exists() else "", re.M)}
+        if caller not in got:                                  # (EQ1: the interrupt maps no bank any more)
+            continue
+        for k, why in labs.items():
+            if k not in got:
+                bad.append(f"{p.name}: {k} is not there: INTERRUPT of tools/v9k/hv1/v9rules.py is not this build's ({why})")
+            elif not 0xA000 <= got[k] < 0xB800:
+                bad.append(f"{p.name}: the V9990's interrupt runs {k} at {got[k]:04X}h, above B7FFh (rule 18: {why})")
+    r = Path(f"{prefix}.rom")
+    r = r.read_bytes() if r.exists() else b""
+    for o in range(0x1F80, len(r) - 128, 0x2000):              # (a map's table: tools/v9k/m2d/v9mt.py MT_AT)
+        if r[o:o + 2] == b"MT":
+            for at, k in ((27, "SCROLL_Y"), (29, "SCROLL_YB")):
+                v = int.from_bytes(r[o + at:o + at + 2], "little")
+                if v > 511:
+                    bad.append(f"{Path(prefix).name}.rom bank {o >> 13}: map {r[o + 2]}'s {k} is {v}: P1 uses 9 bits (rule 8)")
     files = [Path(f"{prefix}.code.bin")] + sorted(p for p in prefix.parent.glob(prefix.name + ".far*.bin") if re.search(r"\.far\d*\.bin$", p.name))
     for p in files:
         d = p.read_bytes()
