@@ -7,6 +7,7 @@ As a program:
     film.py --check PREFIX...          a dump of tools/v9k/bn2/bnshot.tcl drawn here and by tools/v9k/bn2/shot.py: the same dots?
     film.py --png RUN OUT.png T [T..]  the frames at these seconds, side by side (scale 2)
     film.py --strip RUN OUT.png T0 N   N frames in a row from T0 on
+    film.py --crop RUN OUT.png T0 T1 X0 Y0 X1 Y1 [ZOOM [COLS]] a part of the picture, large: every one that differs from the one before, its time and the frames it stood
     film.py --every RUN OUT T0 T1 STEP [COLS ROWS [SCALE]]     a picture every STEP seconds on sheets OUT_00.png, OUT_01.png ... (8 x 6, scale 1), its time and its
                                        game's place (round, camera, his state) under it
     film.py --info RUN                 frames, seconds, what the file holds
@@ -14,7 +15,8 @@ As a program:
                                        of a line's clocks the palette's bytes come
 
 The drawing is tools/v9990screen.py's P1 (openMSX 22's own code, transcribed) on whole arrays: both layers with their scroll, the priority region, the
-palette banks (R#13), the sprites with the 16-a-line rule, the backdrop. Registers and palette by lines: a write before a line's
+palette banks (R#13), the sprites with the 16-a-line rule, the backdrop. The memory is the one of the picture's first line, but where the recorder kept
+finer samples (::ey_fine): there each line has the memory that the beam met. Registers and palette by lines: a write before a line's
 first dot holds for it, a later one from the next line on (Frame.palbad has the palette bytes that came amid a line's dots). R#8's display bit is taken as openMSX takes it, at the chip's frame start (28 lines before the picture's first line).
 """
 import struct
@@ -304,6 +306,8 @@ class Film:
             key = (a.regs[6:29].tobytes(), fr.on, p.tobytes(), tuple((c[0], c[1].tobytes()) for c in cuts))
             same = old is not None and getattr(self, "key", None) == key and not (len(a.lines) and old.used[a.lines].any()) and not self.dirty
             self.key = key
+            if any(r.kind == "F" and r.line < H for r in q[1:]):
+                return self._fine(fr, q, old, cuts)
             if same:
                 for k in ("idx", "src", "sid", "drop", "rgb", "used", "table", "scroll", "pa", "pb"):
                     setattr(fr, k, getattr(old, k))
@@ -334,6 +338,43 @@ class Film:
             if fr.mid:
                 d[fr.mid[0][0]:] = False
             fr.amid = (int(d.sum()), int(d.any(1).sum()))
+        return fr
+
+
+    def _fine(self, fr, q, old, cuts):
+        """the picture from the memory as the beam met it (eyes.tcl's ey_fine: a sample every few lines): the lines from one sample to the next with what the
+        memory held at the first of the two; fr.amid: the dots that the second one's memory gives another colour (nobody knows which of the two was seen)"""
+        ch = self.chip
+        a = q[0]
+
+        def lines(y0, y1):
+            out = []
+            for i, (at, regs) in enumerate(cuts):
+                s, e = max(at, y0), min(cuts[i + 1][0] if i + 1 < len(cuts) else H, y1)
+                if s < e:
+                    out.append(ch.draw(regs, s, e, fr.on))
+            return out
+        parts, later, y0 = [], [], 0
+        fr.table = ch.vram[2044:2048].reshape(128, 4)[:125].copy()
+        for r in q[1:]:
+            y1 = min(max(r.line, y0), H)
+            parts += lines(y0, y1)
+            ch.put(r.lines, r.data)
+            later += lines(y0, y1)
+            y0 = y1
+        parts += lines(y0, H)
+        fr.idx, fr.src, fr.sid = (np.concatenate([p[k] for p in parts]) for k in range(3))
+        fr.drop = [d for p in parts for d in p[3]]
+        fr.used = np.logical_or.reduce([p[4] for p in parts])
+        fr.pa = fr.pb = None
+        fr.rgb = np.take_along_axis(fr.pals, fr.idx.astype(np.int64), 1)
+        k = np.concatenate([p[0] for p in later])
+        d = np.take_along_axis(fr.pals[:len(k)], k.astype(np.int64), 1) != fr.rgb[:len(k)]
+        fr.amid, fr.amid_lines = (int(d.sum()), int(d.any(1).sum())), None
+        r = a.regs.astype(int)
+        fr.scroll = (r[19] % 8 + 8 * r[20], (r[17] + 256 * r[18]) & 511, r[23] % 8 + 8 * r[24], (r[21] + 256 * r[22]) & 511)
+        fr.fresh = old is None or not np.array_equal(fr.rgb, old.rgb)
+        self.dirty = True                                       # (the next frame is drawn anew)
         return fr
 
 
@@ -416,6 +457,22 @@ def main(argv):
             png(pics, f"{argv[2]}_{k:02d}.png", cols, scale, names)
             k += 1
         print(f"{k} sheets")
+        return 0
+    if len(argv) >= 9 and argv[0] == "--crop":
+        t0, t1 = float(argv[3]), float(argv[4])
+        x0, y0, x1, y1 = (int(v) for v in argv[5:9])
+        zoom, cols = (int(v) for v in (argv[9:11] + ["4", "8"][len(argv[9:11]):]))
+        pics, names, stood = [], [], []
+        for fr in Film(Path(argv[1]) / "ey.bin").frames(t0, t1, amid=False):
+            c = fr.rgb[y0:y1, x0:x1]
+            if pics and np.array_equal(c, pics[-1]):
+                stood[-1] += 1
+                continue
+            pics.append(c)
+            stood.append(1)
+            names.append(f"{fr.t:.3f}")
+        png(pics, argv[2], min(cols, len(pics)), zoom, [f"{n} {k}" for n, k in zip(names, stood)])
+        print(f"{argv[2]}: {len(pics)} pictures")
         return 0
     if len(argv) == 2 and argv[0] == "--trust":
         last = a = None

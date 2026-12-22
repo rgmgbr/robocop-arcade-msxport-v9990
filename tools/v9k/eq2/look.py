@@ -7,7 +7,7 @@
     look.py --groups RUN... [KIND...]               the events by what they have in common (the figure's cell, the step, the entries, the place), the most dots first
     look.py --one RUN KIND OUT.png [N] [ROUND]      the biggest one of each group, N (12) groups
     look.py --story RUN [T0 T1]                     what is not play, told in rows: the frames that a picture stood or that went the same way (less: dots went black;
-                                                    more: black dots came; other), "ODD" where a picture of 1 to 3 frames is like neither the one before nor the one after
+                                                    more: black dots came; small: 64 dots at the most, a letter or a cursor; other), "ODD" where a picture of 1 to 3 frames is like neither the one before nor the one after
     look.py --passage RUN OUT.png T0 T1 [COLS]      every different picture between two times, with the frames it stood
 
 What is met, each with its time, its place on the screen and its size (dots; lines of the picture 0-211):
@@ -27,8 +27,8 @@ What is met, each with its time, its place on the screen and its size (dots; lin
   tile      a cell of the scenery that changed while it was seen, and went back within 4 pictures
   band      a line whose palette is not the one it has in this round
   colour    a colour that this round shows for a moment only
-  repaint   dots that change their colour from one picture to the next because the palette of their line changed (120 or more; how far: the greatest
-            step of a channel, of 31)
+  repaint   dots that change their colour from one picture to the next as the palette of their line changed, the scroll taken out (120 or more; how far: the
+            greatest step of a channel, of 31)
   dark      the display off, or a screen of one colour, in the play
   map       the scenery that is not the map's at the camera's place: names (rounds 1 and 2) or dots (rounds 4 and 5) of the two layers, held against the converter's
             data in every picture of the play (tools/v9k/eq1/soak.py's models; not the last fights' own layers)
@@ -324,15 +324,25 @@ class Eye:
         return self
 
     def repaint(self, a, b):
-        """the palette of a line changed between two pictures: the dots that show it"""
+        """the palette of a line changed between two pictures: the dots that have another colour for it, the scroll taken out (a figure's: those that kept their entry)"""
         d = a.pals != b.pals
         if not d.any():
             return
-        m = np.take_along_axis(d, b.idx.astype(np.int64), 1)
+        d = np.take_along_axis(d, b.idx.astype(np.int64), 1)
+        m = np.zeros((H, W), bool)
+        old = np.zeros((H, W), int)
+        for src, k in ((1, 2), (2, 0), (3, None)):
+            dx, dy = (wrap(int(b.scroll[k + i]) - int(a.scroll[k + i])) for i in (0, 1)) if k is not None else (0, 0)
+            was = shift(a.rgb, dx, dy, 0)
+            q = d & (b.src == src) & (shift(a.src, dx, dy, 0) == src) & (was != b.rgb)
+            if src == 3:
+                q &= a.idx == b.idx
+            m |= q
+            old[q] = was[q]
         n = int(m.sum())
         if n < 120:
             return
-        old, new = np.take_along_axis(a.pals, b.idx.astype(np.int64), 1)[m].astype(int), b.rgb[m].astype(int)
+        old, new = old[m], b.rgb[m].astype(int)
         far = np.max([np.abs((old >> s & 31) - (new >> s & 31)) for s in (10, 5, 0)], 0)
         y, x = np.nonzero(m)
         ent = sorted({int(e) for e in np.unique(b.idx[m])})
@@ -605,7 +615,7 @@ def pictures(run, times):
     for fr in Film(Path(run) / "ey.bin").frames(want[0] - 0.005, want[-1] + 0.005, amid=False):
         while want and want[0] < fr.t - 0.008:
             want.pop(0)
-        if want and abs(fr.t - want[0]) < 0.008:
+        while want and abs(fr.t - want[0]) < 0.008:
             out[want.pop(0)] = fr.rgb
     return out
 
@@ -717,7 +727,7 @@ def story(run, t0=0.0, t1=1e9):
         else:
             d = p != last
             n = int(d.sum())
-            w = "same" if not n else "less" if not p[d].any() else "more" if not last[d].any() else "other"
+            w = "same" if not n else "small" if n <= 64 else "less" if not p[d].any() else "more" if not last[d].any() else "other"
         if not p.any():
             w = "black"
         if w == "same" and q:
