@@ -1,0 +1,9 @@
+# Runs of the soak that found something, played before the seeds of a new list (soak.py --list): the seed, its whole plan | what it showed, and where
+331 machine GTM build f5 style mixed round 1 end 170 drift fix lines 110 period 0.358 f5 16 pause 12 weapon 26 | PAUSE held over round 1's load: test ROM 56 stood still (56 s)
+202 machine GTM build inv style pilot round 2 end 160 drift none lines 124 period 0.567 f5 0 pause 0 weapon 0 | round 2, the wait for the van: 61 s without music (73 s) on test ROM 59
+21 machine GTM build plain style mixed round 2 end 240 drift run lines 12 period 1.069 f5 0 pause 42 weapon 0 | round 2, a death before the van: the new life without music (125 s); GAME OVER changes registers in the frame of its display-off (135 s)
+16 machine GTM build f5 style wild round 4 end 240 drift run lines 241 period 1.228 f5 82 pause 0 weapon 0 | round 4: the blank's palette run 33 lines late, into the picture (49.67 s)
+23 machine GT build plain style wild round 1 end 240 drift run lines 218 period 1.123 f5 0 pause 0 weapon 0 | round 5: the same (166 s); round 1's GAME OVER as round 2's (127 s)
+35 machine ST build plain style mixed round 4 end 240 drift run lines 93 period 0.563 f5 0 pause 62 weapon 18 | rounds 4 and 5: the same palette run (76 s)
+401 machine ST build plain style wild round 2 end 120 drift none lines 85 period 1.116 f5 99 pause 26 weapon 6 | round 2's closing: 148 palette bytes in the picture on test ROM 59
+52 machine GTM build plain style idle round 3 end 130 drift run lines 219 period 1.018 f5 0 pause 62 weapon 29 | nobody at the keys: the range and round 4's start

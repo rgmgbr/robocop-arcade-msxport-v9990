@@ -5,6 +5,7 @@
 #   ::sk_p, ::sk_f5, ::sk_inv   the prefixes of a D4 build (PRE.rom with its labels beside it): plain, CHEAT=1, CHEAT=1 INVULN=1
 #   ::sk_o        the runs' folder: OUT/sNNNNN, the seed's number
 #   ::sk_from, ::sk_to   the seeds, or ::sk_seeds {N {N key value ...} ...}, a seed alone or with things of its plan put otherwise
+#   ::sk_more     1: sk_seeds first (tools/v9k/eq1/known.txt's), then sk_from to sk_to without them
 #   ::sk_force    {key value ...}: the same for every seed of the list (machine build style round end drift lines period f5 pause weapon)
 #   ::sk_shots    seconds at which a picture is kept (a failure played again: soak.py writes the line)
 #   ::sk_spoil    {second kind ...}: faults put in on purpose, to see each found (sk_spoil_go: name lost stack level stop reset), with a picture after each
@@ -32,7 +33,8 @@
 # OUT/sNNNNN/fm.txt (an OPL4): "T 0 RR VV", "T 1 RR VV" the FM's key, level and rhythm registers, "T w RR VV" the wave part's mix, levels and keys.
 # OUT/sNNNNN/chip.*: tools/v9k/hv1/chip.tcl's, and chip.first, the second of each place's first time.
 # OUT/sNNNNN/pNNN.N.*: a picture about every 20 seconds (tools/v9k/bn2/bnshot.tcl), with .v9state: sk_shown's line and the renderer's RAM.
-foreach {n v} {sk_from 1 sk_to 99999 sk_seeds {} sk_force {} sk_shots {} sk_spoil {} sk_then {} sk_chip 1 sk_every 20.0} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {sk_from 1 sk_to 99999 sk_seeds {} sk_force {} sk_shots {} sk_spoil {} sk_then {} sk_more 0 sk_chip 1 sk_every 20.0} { if {![info exists ::$n]} { set ::$n $v } }
+set ::sk_did {}
 set ::SK_DIR [file dirname [file normalize [info script]]]
 set ::SK_T [file dirname $::SK_DIR]
 source [file join $::SK_T bn2 bnqueue.tcl]
@@ -66,9 +68,11 @@ proc sk_next {} {
     if {[llength $::sk_seeds]} {
         set s [lindex $::sk_seeds 0]
         set ::sk_seeds [lrange $::sk_seeds 1 end]
-        if {![llength $::sk_seeds]} { set ::sk_from 1; set ::sk_to 0 }
+        lappend ::sk_did [lindex $s 0]
+        if {![llength $::sk_seeds] && !$::sk_more} { set ::sk_from 1; set ::sk_to 0 }
         return $s
     }
+    while {$::sk_from in $::sk_did} { incr ::sk_from }
     if {$::sk_from > $::sk_to} { return "" }
     set s $::sk_from
     incr ::sk_from
@@ -456,6 +460,7 @@ proc sk_off {} {
     if {![llength $::bn_queue]} {
         set f [open [file join $::sk_o ALL] w]
         close $f
+        set ::sk_more 0
         if {[llength $::sk_then]} { after realtime 3 { set f [lindex $::sk_then 0]; set ::sk_then [lrange $::sk_then 1 end]; source $f } }
     }
 }

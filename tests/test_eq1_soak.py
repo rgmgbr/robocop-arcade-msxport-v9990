@@ -126,7 +126,7 @@ class Seeds(unittest.TestCase):
         parts = [m[0] for m in re.finditer(r"(?m)^proc sk_f .*$|^set ::SK_DIRS .*$|^proc (?:sk_sow|sk_r|sk_pick|sk_plan|sk_next|sk_noise_new|sk_noise) (?:.*\n)*?\}$", text)]
         self.assertEqual(len(parts), 9)
         prog = "\n".join(parts) + """
-foreach {n v} {sk_first 0 sk_force {} sk_o /x sk_p P sk_f5 F sk_inv I sk_mk ? sk_from 1 sk_to 200 sk_seeds {} bn_queue {}} { set ::$n $v }
+foreach {n v} {sk_first 0 sk_force {} sk_o /x sk_p P sk_f5 F sk_inv I sk_mk ? sk_from 1 sk_to 200 sk_seeds {} sk_more 0 sk_did {} bn_queue {}} { set ::$n $v }
 set ::sk_now [sk_next]
 while {$::sk_now ne ""} {
     set n $::sk_now; sk_plan
@@ -146,6 +146,28 @@ while {$::sk_now ne ""} {
         self.assertEqual(len({x.split(" ", 1)[1] for x in lines}), 200)     # (no two seeds are the same run)
         for w in ("machine GTM", "machine GT ", "machine STM", "machine ST ", "round 1", "round 2", "round 3", "round 4", "round 5", "style idle", "drift run", "drift fix", "build plain", "build f5", "build inv"):
             self.assertTrue(any(w in x for x in lines), w)
+
+    def test_a_list_begins_with_the_runs_that_found_something(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        for b in ("plain", "cf5", "cinv"):
+            (d / b).mkdir()
+            for e in (".rom", ".labels", ".snd.labels"):
+                (d / b / f"g{e}").write_text("")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(soak.lists(d, d / "out", "20", "24"), 0)
+        head = (d / "out" / "list.tcl").read_text().split("source {")[0]
+        nxt = re.search(r"(?m)^proc sk_next (?:.*\n)*?\}$", TCL.read_text())[0]
+        prog = head + "set ::sk_did {}\n" + nxt + "\nwhile {[set s [sk_next]] ne {}} { puts $s }\n"
+        a = subprocess.run(["tclsh"], input=prog, capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.returncode, a.stderr), (0, ""))
+        got = [x.split() for x in a.stdout.splitlines()]
+        known = [x.split("|")[0].split() for x in soak.KNOWN.read_text().splitlines() if x[:1].isdigit()]
+        self.assertGreater(len(known), 5)
+        self.assertEqual(got, known + [[str(n)] for n in range(20, 25) if str(n) not in [k[0] for k in known]])
+        keys = ["machine", "build", "style", "round", "end", "drift", "lines", "period", "f5", "pause", "weapon"]
+        for k in known:
+            self.assertEqual(k[1::2], keys)
 
     def test_each_fault_put_in_on_purpose_is_put_in(self):
         """soak.tcl's sk_spoil_go, every kind that its head names, with the emulator's commands counted"""

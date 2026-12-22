@@ -2,8 +2,9 @@
 """The verdicts of the player that never tires (eq1f, 2026-12-21): reads what tools/v9k/eq1/soak.tcl's runs wrote, one folder a seed.
 
     soak.py --judge RUN...             each run's faults, whole; exit 1 if any has one
-    soak.py --list BUILDS OUT FROM TO  writes OUT/list.tcl, which plays the seeds FROM to TO when an openMSX sources it. BUILDS holds the three D4 builds of a
-                                       test ROM, each with its labels: plain/, cf5/ (CHEAT=1), cinv/ (CHEAT=1 INVULN=1)
+    soak.py --list BUILDS OUT FROM TO  writes OUT/list.tcl, which plays the runs of known.txt (they found something once) and then the seeds FROM to TO when an
+                                       openMSX sources it. BUILDS holds the three D4 builds of a test ROM, each with its labels: plain/, cf5/ (CHEAT=1),
+                                       cinv/ (CHEAT=1 INVULN=1)
     soak.py --watch OUT [--quiet S] [--until HH:MM] [--beat WHO LANE]
                                        judges every run of OUT as it ends, a line each on the screen and in OUT/soak.log, until the list is over (OUT/ALL)
                                        or nothing has ended for S seconds (default 900: exit 4, the openMSX has stopped). A clean run keeps its soak.txt
@@ -11,6 +12,7 @@
                                        --until ends the list after the run that goes at that time (OUT/STOP), as a disk with under 10 GB free does;
                                        --beat keeps the emulators' lock (tools/emulock.py) for its holder
                                        Exit 0: every run right; 1: some with a fault; 4: stalled
+    soak.py --again RUN OUT [PREFIX]   writes OUT/list.tcl, which plays one run of a list again with pictures about its first fault (PREFIX: on another build)
     soak.py --sum OUT                  the list so far: runs, hours of play, each round's deepest stack, the longest silence, the faults by kind, and every
                                        place where one was met with the number of its runs and the first (OUT/places.json; soak.log says NEW at the first)
     soak.py --learn RUN...             the tunes' own levels from runs that are known to be right, into tools/v9k/eq1/levels.json
@@ -51,6 +53,7 @@ sys.path[:0] = [str(HERE), str(T / "hv1"), str(T / "bn2"), str(T.parent), str(T)
 import chip  # noqa: E402
 
 LEVELS = HERE / "levels.json"
+KNOWN = HERE / "known.txt"
 NAMES = {"0": "the front", "1": "round 1", "2": "round 2", "3": "the range", "4": "round 4", "5": "round 5"}
 MACH = {"GTM": "GT with OPL4", "GT": "GT", "STM": "ST with OPL4", "ST": "ST"}
 MIX = {0xF8: 0x1B, 0xF9: 0x00}
@@ -567,6 +570,19 @@ def again(r, faults):
     return f"set ::sk_seeds {{{{{p.get('seed', '?')} {plan}}}}}{shots}    (the ROM {d.name}, {d.parent})"
 
 
+def replay(run, out, prefix=None):
+    """OUT/list.tcl: one run of a list played again, on its own ROM or another's build, with pictures about its first fault"""
+    r, out = Run(run), Path(out).resolve()
+    v = Path(run) / "verdict.json"
+    line_ = again(r, json.loads(v.read_text())["faults"] if v.exists() else []).split("    (")[0]
+    out.mkdir(parents=True, exist_ok=True)
+    pre = prefix or r.plan["prefix"]
+    (out / "list.tcl").write_text("".join(f"set ::{n} {{{pre}}}\n" for n in ("sk_p", "sk_f5", "sk_inv")) + f"set ::sk_o {{{out}}}\n"
+                                  "foreach n {sk_force sk_shots sk_spoil sk_then} { set ::$n {} }; set ::sk_more 0\n" + line_ + f"\nsource {{{HERE / 'soak.tcl'}}}\n")
+    print(f"source {out / 'list.tcl'}")
+    return 0
+
+
 def png(r, faults):
     """the picture nearest to the first fault of each kind, drawn; the others' memory goes"""
     import numpy as np
@@ -644,12 +660,16 @@ def lists(builds, out, first, last):
                 raise SystemExit(f"{p}{e} is not there")
         pre.append(p)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "list.tcl").write_text(f"""# {pre[0].name}: the seeds {first} to {last} (tools/v9k/eq1/soak.py --list)
+    known = [ln.split("|")[0].strip() for ln in KNOWN.read_text().splitlines() if ln.strip() and ln[0] != "#"]
+    (out / "list.tcl").write_text(f"""# {pre[0].name}: the {len(known)} runs of tools/v9k/eq1/known.txt, then the seeds {first} to {last} (tools/v9k/eq1/soak.py --list)
 set ::sk_p {{{pre[0]}}}
 set ::sk_f5 {{{pre[1]}}}
 set ::sk_inv {{{pre[2]}}}
 set ::sk_o {{{out}}}
-set ::sk_from {int(first)}; set ::sk_to {int(last)}; set ::sk_seeds {{}}; set ::sk_force {{}}; set ::sk_shots {{}}; set ::sk_spoil {{}}
+set ::sk_from {int(first)}; set ::sk_to {int(last)}; set ::sk_more 1; set ::sk_force {{}}; set ::sk_shots {{}}; set ::sk_spoil {{}}; set ::sk_then {{}}
+set ::sk_seeds {{
+{chr(10).join("    {" + k + "}" for k in known)}
+}}
 source {{{HERE / 'soak.tcl'}}}
 """)
     print(f"source {out / 'list.tcl'}")
@@ -731,6 +751,8 @@ def main(a):
         def opt(k, n=1):
             return a[a.index(k) + 1:a.index(k) + 1 + n] if k in a else None
         return watch(a[2], float((opt("--quiet") or [900])[0]), (opt("--until") or [None])[0], opt("--beat", 2))
+    if len(a) in (4, 5) and a[1] == "--again":
+        return replay(*a[2:])
     if len(a) > 2 and a[1] == "--sum":
         return total(a[2])
     if len(a) > 2 and a[1] == "--learn":
