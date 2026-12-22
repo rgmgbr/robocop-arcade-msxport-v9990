@@ -4,8 +4,10 @@
     r5side.py RUN MAMERUN OUT.png T [T ...] [--scale N] [--cols N]      the ticks T (MAME's; it kept a snapshot every 20)
     r5side.py RUN MAMERUN --rank N OUT.png [--scale N] [--cols N]       the N snapshots that differ the most (the HUD's lines and the 2 px of his lag left in)
     r5side.py RUN - OUT.png S [S ...]                                   the port's frames alone at these seconds
+    ... --model ROM     a run without frames (no ey.bin): the picture that the rules' state asks for (nf6/c5win.py's model: the frames were found equal to it)
 
-RUN: a course of tools/v9k/eq2/r5look.tcl by MAMERUN's keys (ey.bin, r5_log.txt). MAME's snapshot has 240 lines, its lines 20 to 231 are the port's 212.
+RUN: a course of tools/v9k/eq2/r5look.tcl by MAMERUN's keys (ey.bin, r5_log.txt). MAME's snapshot has 240 lines, its lines 28 to 239 are the port's 212
+(the score, HI and TIME stand 20 lines lower on the port, POWER where it was).
 The frame of tick T: the last of those that show the picture made of the pilot's line T - 1 (tools/v9k/eq2/r5vs.py)."""
 import os
 import sys
@@ -15,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 K = Path(__file__).resolve().parents[3]
-sys.path[:0] = [str(K / "tools/v9k/eq2"), str(K / "tools/v9k/nf5"), str(K / "tools/v9k/jy4"), str(K / "tools/v9k/jy1")]
+sys.path[:0] = [str(K / "tools/v9k" / d) for d in ("eq2", "nf5", "jy4", "jy1", "jy8", "nf4", "nf6")]
 from r5film import film_of  # noqa: E402
 from r5vs import read_log  # noqa: E402
 import j4chk  # noqa: E402
@@ -67,7 +69,17 @@ def main(a):
             ts = sorted(t for t in ts if t in t1)
         want = [(t1[t] + 2.2 / 60, t) for t in ts]                  # (ready, then the blank takes it, then it stands two frames)
         k, last = 0, None
-        for fr in F.Film(run / "ey.bin").frames(want[0][0] - 0.1, want[-1][0] + 0.1):
+        if "--model" in a:
+            import c5win
+            model = c5win.Model(run, opt("--model"))
+            at = {round(q[0].t1, 6): n for n, q in model.c.done.items()}
+            for t in ts:
+                n = at.get(round(t1[t], 6))
+                if n is None or t not in snaps:
+                    continue
+                w = model(n)
+                pairs.append((np.asarray(Image.open(snaps[t]).convert("RGB")), (np.asarray(w).astype(int) * 255 // 31).astype(np.uint8), f"tick {t}"))
+        for fr in () if "--model" in a else F.Film(run / "ey.bin").frames(want[0][0] - 0.1, want[-1][0] + 0.1):
             while k < len(want) and fr.t > want[k][0]:
                 if last is not None:
                     t = want[k][1]
@@ -77,7 +89,7 @@ def main(a):
             last = rgb8(F, fr)
         if "--rank" in a:
             def far(p):
-                d = np.abs(p[0][20:232].astype(int) - p[1].astype(int)).sum(2) > 90
+                d = np.abs(p[0][28:240].astype(int) - p[1].astype(int)).sum(2) > 90
                 d[:50] = False
                 return int(d.sum())
             rk = sorted(((far(p), p) for p in pairs), key=lambda q: -q[0])
@@ -96,7 +108,7 @@ def main(a):
         if arc is not None:
             im.paste(Image.fromarray(arc).resize((256 * sc, 240 * sc), 0), (x, y + 13))
             w = 260 * sc
-        im.paste(Image.fromarray(ours).resize((256 * sc, 212 * sc), 0), (x + w, y + 13 + (20 * sc if arc is not None else 0)))
+        im.paste(Image.fromarray(ours).resize((256 * sc, 212 * sc), 0), (x + w, y + 13 + (28 * sc if arc is not None else 0)))
     im.save(out)
     print(out, im.size, len(pairs), "pictures")
     return 0
