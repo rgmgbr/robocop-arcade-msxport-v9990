@@ -29,6 +29,7 @@ r0_csend:   equ V9R_AT+63       ; cell_send
 r0_anchor:  equ V9R_AT+66       ; anchor
 r0_entrec:  equ V9R_AT+69       ; ent_rec
 R0_END:     equ V9R_AT+72       ; the table's end (the renderer's code from here)
+r0_bwrun:   equ V9R_AT+26Fh      ; (hw61) bw_run itself (no entry: the table is full), its place checked in msx/v9k/v9r.asm
 ; FAR33's entries (msx/v9k/v9draw.asm's jump table at FAR_AT), for page 0's stubs (through fx_far)
 d3_stub:    equ FAR_AT+0        ; the stub entry point: map 2's drawers (steps m2d, m2e, m2i, m2j)
 d3_canvas:  equ FAR_AT+3        ; (b) the canvas: ovf_draw's odr4 on (msx/v9k/v9ovf.asm before m2a)

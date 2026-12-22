@@ -1,10 +1,11 @@
-"""hw61 (2026-12-22): two of test ROM 60's faults that step EQ2 found in round 5.
+"""hw61 (2026-12-22): test ROM 60's faults that step EQ2 found.
 
 - BEST PLAYERS' column RD: the arcade shows the round's place in the game's order ($3CA2 puts $3CE2[map] where $1DC5E takes RD from): 03 for the junk yard (the
   code's map 4), 04 for the narcotics factory (map 3). m2_rec's own code is run for every map.
 - the bottom HUD group on the roof of round 5 (n3low.inc's stretch R): no entry of a palette bank changes its colour while somebody or something above it still
   shows that entry. The sprites' banks against the last lines measured in the arcade's walks (nf3_hud.py ROOF_LAST), the scenery's bank 0 against the whole
-  picture under every place of the camera; ROOF_LAST itself against nothing here (its walks are MAME's). The engine is told which stretch has a second bank."""
+  picture under every place of the camera; ROOF_LAST itself against nothing here (its walks are MAME's). The engine is told which stretch has a second bank.
+- the palette writes of the windows of rounds 2, 4 and 5 hold no interrupt off for more than two lines."""
 import json
 import os
 import re
@@ -15,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/nf0")]
 import z80mini  # noqa: E402
-from test_eq1w import labels, newest  # noqa: E402
+from test_eq1w import Built, labels, newest  # noqa: E402
 
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build")
 G3, G4 = BUILD / "v9k/game3", BUILD / "v9k/game4"
@@ -107,6 +108,52 @@ class Roof(unittest.TestCase):
         if not inc.exists():
             self.skipTest("no build/rom/v9p5.inc")
         self.assertEqual(q(inc, "V5_LOWP2") ^ q(BUILD / "rom/T4_m4_hudq.inc", "M4_LOWP2"), 1 << 1)
+
+
+class Line(Built):
+    """v9pal2.inc: a text's two colours go out one in a line's blank each, by the bands' own writer in page 0, with the interrupts on round each of them; no palette
+    write of rounds 2, 4 and 5's windows waits for a frame with the interrupts off (an effect under way lost its refills: EQ2)"""
+
+    def test_two_entries_in_two_lines_blanks(self):
+        image = Path(self.p + ".far31.bin").read_bytes()
+        for bank, at in ((34, "m2_rdyc"), (37, "s4_rdyc")):
+            with self.subTest(bank):
+                c, m, chip = self.cpu(bank)
+                m.raw[0x100:0x100 + len(image)] = image
+                hr, log = [0], []
+                line = [0x20] * 3 + [0] * 7 + [0x20] * 9 + [0] * 8 + [0x20] * 40    # P#5's looks: a blank cut by the first look, a picture, the blank ...
+
+                def inp(p, c=c):
+                    if p != 0x65:
+                        return 0
+                    hr[0] += 1
+                    v = line[(hr[0] - 1) % len(line)]
+                    log.append(("look", v))
+                    return v
+
+                def out(p, v, c=c):
+                    log.append((p, v, c.iff))
+                c.inp, c.out = inp, out
+                c.iff, c.sp = 1, 0xCFCE
+                c.setp("HL", self.far[bank][at])
+                c.call(self.far[bank]["v9_2pal"])
+                self.assertEqual((c.iff, c.pair("HL"), c.sp), (1, self.far[bank][at] + 6, 0xCFCE))
+                want = self.bin[bank][self.far[bank][at] - 0xA000:][:6]
+                self.assertEqual([x for x in log if x[0] != "look"], [(0x64, 14, 0), (0x63, 248, 0), *((0x61, v, 0) for v in want[:3]), (0x64, 14, 0), (0x63, 252, 0), *((0x61, v, 0) for v in want[3:])])
+                for k in [i for i, x in enumerate(log) if x[0] == 0x61][::3]:
+                    looks = [x[1] for x in log[:k] if x[0] == "look"]
+                    self.assertEqual(looks[-2:], [0, 0x20], "not right behind a rise of HR")
+
+    def test_black_at_once(self):
+        for bank, at in ((34, "m2_zero"), (37, "s4_zero")):
+            for iff in (0, 1):
+                with self.subTest((bank, iff)):
+                    c, m, chip = self.cpu(bank)
+                    c.iff = iff
+                    c.setp("HL", self.far[bank][at])
+                    c.r["A"], c.r["B"] = 20, 48
+                    c.call(self.far[bank]["v9_pald"])
+                    self.assertEqual((chip.log, chip.pal, c.iff), ([(14, 20)], [0] * 48, iff))
 
 
 if __name__ == "__main__":

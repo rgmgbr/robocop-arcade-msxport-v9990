@@ -319,10 +319,20 @@ class Stop(Exception):
 class Order(Built):
     """The windows' steps in their order: every routine they call is a name in a list"""
 
-    def trace(self, bank, start, names, setup=(), stop=None, a=0):
-        """START's calls, from A = a: the traps' names; a FAR30 export's by its M2X name; R#8's values as they are written; ends at the trap `stop`"""
+    def trace(self, bank, start, names, setup=(), stop=None, a=0, clock=False):
+        """START's calls, from A = a: the traps' names; a FAR30 export's by its M2X name; R#8's values as they are written; ends at the trap `stop`; clock: the V9958's
+        VBLs go on (vbl_count one more at every reading)"""
         c, m, chip = self.cpu(bank)
         lab, got = self.far[bank], []
+        if clock:
+            n, rd, vbl = [0], m.rd, self.lab["vbl_count"]
+
+            def tick(at):
+                if at == vbl:
+                    n[0] += 1
+                    return n[0] & 255
+                return rd(at)
+            m.rd = tick
         m2x = {v: k for k, v in lab.items() if k.startswith("M2X_")}
 
         def put(k):
@@ -335,8 +345,8 @@ class Order(Built):
         def far(z):
             got.append(m2x.get(z.pair("HL"), "far"))
         for k in names:
-            if k in lab and k != start:
-                c.traps[lab[k]] = put(k)
+            if k != start and k in lab or k == "map8":
+                c.traps[lab.get(k, self.lab.get(k))] = put(k)
         c.traps[self.lab["fx_far"]] = far
         c.traps[self.lab["sfx"]] = lambda z: got.append(("sfx", z.r["A"], m.raw[self.lab["pcm_s"] + 14]))
         for at, v in setup:
@@ -394,14 +404,21 @@ class Order(Built):
         self.assertIn("m2_blkw", self.far[34])
         self.assertEqual(self.bin[37].count(b"\x21" + self.far[34]["m2_blkw"].to_bytes(2, "little") + b"\xCD" + l37["s4_f34"].to_bytes(2, "little")), 2)
 
-    def test_game_overs_colours_go_out_in_one_blank(self):
-        """as round 1's one run: a second wait for a blank kept the interrupts off for up to 34 ms, a tick of the tune lost"""
-        for bank, start, names, stop, k in ((34, "m2_over", self.M2 + ("fl_unhk", "m2_ioff", "m2_rad", "m2_palw", "m2_pald"), "m2_dblk", "m2_"),
-                                            (37, "sh_over", self.S4 + ("s4_ioff", "s4_doff", "s4_rad", "s4_dnam", "s4_dblk", "s4_wt", "s4_palw", "s4_pald", "s4_hsat"), "s4_hsat", "s4_")):
+    def test_the_texts_colours_wait_for_no_frame(self):
+        """(hw61) GAME OVER's and READY?'s two colours, and the scene's own after READY?, each by itself in a line's blank (v9pal2.inc), the interrupts on round them; black
+        goes out at once. (EQ1's form, both in one blank, waited for it with the interrupts off, up to a frame: an effect under way lost its refills)"""
+        for bank, start, names, stop, want in (
+                (34, "m2_over", self.M2 + ("fl_unhk", "fl_v9fr", "m2_ioff", "m2_rad", "v9_pald", "v9_2pal"), "m2_dblk", ["v9_pald", "v9_2pal"]),
+                (37, "sh_over", self.S4 + ("s4_ioff", "s4_doff", "s4_rad", "s4_dnam", "s4_dblk", "s4_wt", "v9_pald", "v9_2pal", "s4_hsat"), "s4_hsat", ["v9_pald", "v9_2pal"]),
+                (34, "m2_open", self.M2 + ("m2_ioff", "m2_ion", "map8", "m2_rad", "v9_pald", "v9_2pal"), "m2_sh0", ["v9_2pal", "m2_kblk", "v9_pald", "v9_2pal"]),
+                (37, "sh_open", self.S4 + ("s4_ioff", "s4_ion", "map8", "s4_rad", "s4_dnam", "s4_dblk", "s4_c", "s4_msat", "s4_umap", "s4_hsat", "s4_wt", "v9_pald", "v9_2pal"), "s4_sh0",
+                 ["v9_2pal", "s4_kblk", "v9_pald", "v9_2pal"])):
             with self.subTest(start):
-                got = self.trace(bank, start, names, stop=stop)
-                self.assertEqual([x for x in got if x in (k + "palw", k + "pald")], [k + "palw", k + "pald"])
+                got = self.trace(bank, start, names + (stop,), stop=stop, clock=True)
+                self.assertEqual([x for x in got if x in ("v9_pald", "v9_2pal", start[:3] + "kblk", "s4_kblk")], want)
                 self.assertEqual(got[-1], stop)
+        for bank in (34, 37):
+            self.assertFalse({k for k in self.far[bank] if k in ("m2_palw", "s4_palw", "m2_pald", "s4_pald")})
 
     def test_game_overs_page_changes_a_frame_after_the_display_off(self):
         """D's names, its view and the pens: a whole frame of the V9990's after R#8's 02h, with the interrupts on (the tune), as after the texts;

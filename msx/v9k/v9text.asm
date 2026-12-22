@@ -2282,15 +2282,15 @@ m2op0:  ld (hl),a
         ldir
         pop af
         call map8
+        ei
         ld hl,m2_rdyc
-        ld b,6
-        ld a,62*4
-        call m2_palw
-        call m2_kblk            ; (m2dth) the pen's entry black: D's black under READY?; at once, in the same blank
+        call v9_2pal
+        call m2_kblk            ; (m2dth) the pen's entry black: D's black under READY?; at once too (the display is off)
         ld hl,m2_zero
         ld b,3
         ld a,c
-        call m2_pald
+        call v9_pald
+        di
         call m2_rad             ; layer A on D, the display still off
         ei
         ld c,1                  ; the cells free for the texts and the shutter
@@ -2316,11 +2316,9 @@ m2op4:  ld a,(vbl_count)
         jr c,m2op4
         call m2_msat            ; the texts away (the picture's table on the masked cells: blank yet; m2gar: vo_msat's
                                 ; twin), the entries back, the V9990's interrupts on (the bands)
+        ld hl,M2V_PAL           ; (nothing shows the two entries now)
+        call v9_2pal
         di
-        ld hl,M2V_PAL
-        ld b,6
-        ld a,62*4
-        call m2_palw
         xor a
         ld (V9_HOLD),a
         call m2_ion
@@ -2567,15 +2565,12 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         out (V9_SEL),a
         xor a
         out (V9_REG),a
+        ei
         ld hl,m2_zero           ; bank 0 black (entries 0-15), GAME OVER's colours in 62-63 (READY?'s)
         ld b,48
-        xor a
-        call m2_palw
-        ld hl,m2_rdyc           ; (EQ1) in the same blank, as round 1's one run: a second wait for a blank kept the interrupts off
-        ld b,6                  ; for up to 34 ms, a tick of the tune and the end of the shutter's sound lost
-        ld a,62*4
-        call m2_pald
-        ei
+        call v9_pald
+        ld hl,m2_rdyc
+        call v9_2pal
         ld c,0
         ld hl,M2X_UMAP
         call m2f
@@ -2954,63 +2949,7 @@ m2_vpon:                        ; (m2r3) the front's lasting views (FAR30's vf_p
         ei
         ret
 
-m2_palw:                        ; (FAR30's vb_palw's twin) B bytes from HL into the palette from R#14 = A, in the
-        ld c,a                  ; vertical blank: VR's rise (the display's end), then 16 lines (HR's rises); the
-        ld a,i                  ; interrupts off meanwhile and put back as they were; every wait capped
-        push af
-        di
-        push bc
-        ld de,0
-m2pw0:  in a,(V9_STAT)          ; VR 0, then VR 1
-        and 40h
-        jr z,m2pw1
-        dec de
-        ld a,d
-        or e
-        jr nz,m2pw0
-        jr m2pw4
-m2pw1:  in a,(V9_STAT)
-        and 40h
-        jr nz,m2pw2
-        dec de
-        ld a,d
-        or e
-        jr nz,m2pw1
-        jr m2pw4
-m2pw2:  ld d,16
-m2pw3:  ld e,0
-m2pw3a: in a,(V9_STAT)          ; a line: HR 0, then HR 1
-        and 20h
-        jr z,m2pw3b
-        dec e
-        jr nz,m2pw3a
-        jr m2pw4
-m2pw3b: in a,(V9_STAT)
-        and 20h
-        jr nz,m2pw3c
-        dec e
-        jr nz,m2pw3b
-        jr m2pw4
-m2pw3c: dec d
-        jr nz,m2pw3
-m2pw4:  pop bc
-        ld a,14
-        out (V9_SEL),a
-        ld a,c
-        out (V9_REG),a
-        ld c,V9_PALP
-        otir
-        pop af
-        ret po
-        ei
-        ret
-m2_pald:                        ; (EQ1) m2_palw at once: the caller is in the blank, past the border (right after an m2_palw)
-        ld c,a
-        ld a,i
-        push af
-        di
-        push bc
-        jr m2pw4
+        include "v9pal2.inc"    ; (hw61) v9_2pal, v9_pald
 m2_rdyc: db 4,24,11, 0,15,4      ; READY?'s green and edge (msx/v9k/v9boot.asm vo_rdy's)
 m2_zero: ds 48,0                 ; bank 0 black (the game over)
 

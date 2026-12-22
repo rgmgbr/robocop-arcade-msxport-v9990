@@ -139,15 +139,13 @@ sh_over:
         call s4_dblk
         di
         call s4_rad
+        ei
         ld hl,s4_zero
         ld b,48
         xor a
-        call s4_palw
-        ld hl,s4_rdyc           ; GAME OVER's two colours, (EQ1) in the same blank, as round 1's one run: a second wait for a blank
-        ld b,6                  ; kept the interrupts off for up to 34 ms, a tick of the tune and the end of the shutter's sound lost
-        ld a,62*4
-        call s4_pald
-        ei
+        call v9_pald
+        ld hl,s4_rdyc           ; GAME OVER's two colours
+        call v9_2pal
         ld c,0                  ; (the cache is empty again at the next round: any cell of it)
         ld hl,M2X_UMAP
         call s4_f
@@ -197,16 +195,14 @@ sho1:   ld (hl),a
         ldir
         pop af
         call map8
+        ei
         ld hl,s4_rdyc
-        ld b,6
-        ld a,62*4
-        call s4_palw
-        call s4_kblk            ; (EQ1) the pen black in the blank's run, and at once in the palette: the same blank
+        call v9_2pal
+        call s4_kblk            ; (EQ1) the pen black in the blank's run, and at once in the palette (the display is off)
         ld hl,s4_zero
         ld b,3
         ld a,c
-        call s4_pald
-        ei
+        call v9_pald
         call s4_dnam
         call s4_dblk
         di
@@ -232,11 +228,9 @@ sho2:   ld a,(vbl_count)
         cp 73
         jr c,sho2
         call s4_msat            ; the texts away: the picture's table on the masked cells, blank yet
+        ld hl,M2V_PAL           ; (nothing shows the two entries now)
+        call v9_2pal
         di
-        ld hl,M2V_PAL
-        ld b,6
-        ld a,62*4
-        call s4_palw
         xor a
         ld (V9_HOLD),a
         call s4_ion             ; the bands
@@ -1515,63 +1509,7 @@ s4_f:   ld a,FAR30_BANK         ; HL = an export of FAR30's (M2X), its argument 
         jp fx_far
 s4_f34: ld a,FAR34_BANK
         jp fx_far
-s4_palw:                        ; (msx/v9k/v9text.asm m2_palw) B bytes from HL into the palette from R#14 = A, in the vertical
-        ld c,a                  ; blank: VR's rise (the display's end), then 16 lines (HR's rises); the interrupts off meanwhile
-        ld a,i                  ; and as they were after; every wait capped
-        push af
-        di
-        push bc
-        ld de,0
-s4pw0:  in a,(V9_STAT)
-        and 40h
-        jr z,s4pw1
-        dec de
-        ld a,d
-        or e
-        jr nz,s4pw0
-        jr s4pw4
-s4pw1:  in a,(V9_STAT)
-        and 40h
-        jr nz,s4pw2
-        dec de
-        ld a,d
-        or e
-        jr nz,s4pw1
-        jr s4pw4
-s4pw2:  ld d,16
-s4pw3:  ld e,0
-s4pw3a: in a,(V9_STAT)
-        and 20h
-        jr z,s4pw3b
-        dec e
-        jr nz,s4pw3a
-        jr s4pw4
-s4pw3b: in a,(V9_STAT)
-        and 20h
-        jr nz,s4pw3c
-        dec e
-        jr nz,s4pw3b
-        jr s4pw4
-s4pw3c: dec d
-        jr nz,s4pw3
-s4pw4:  pop bc
-        ld a,14
-        out (V9_SEL),a
-        ld a,c
-        out (V9_REG),a
-        ld c,V9_PALP
-        otir
-        pop af
-        ret po
-        ei
-        ret
-s4_pald:                        ; (EQ1) s4_palw at once: the caller is in the blank, past the border (right after an s4_palw)
-        ld c,a
-        ld a,i
-        push af
-        di
-        push bc
-        jr s4pw4
+        include "v9pal2.inc"    ; (hw61) v9_2pal, v9_pald
         include "T5_pens.inc"   ; (nf2) n5_pens: map 3's black pen by the scene (tools/v9k/nf2/mkv9p5.py)
 s4_rdyc: db 4,24,11, 0,15,4     ; the texts' green and edge (msx/v9k/v9boot.asm vo_rdy)
 s4_zero: ds 48,0

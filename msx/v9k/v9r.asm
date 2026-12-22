@@ -482,6 +482,9 @@ bw_d:   dec a
         pop bc
         djnz bw_run
         ret
+        if bw_run != r0_bwrun
+        error "msx/v9k/v9r.asm: bw_run off msx/v9k/v9rjt.inc's r0_bwrun"
+        endif
 
 ; --- the interrupt (from the stub: AF, BC, DE, HL saved, page 0 on this RAM, interrupts off)
 v9_irq:
