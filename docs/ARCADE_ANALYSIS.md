@@ -704,6 +704,15 @@ record whenever the inputs, state or frames shown change).
     maximum + 8. Type 0 is one 16 x 16 cell ($164, palette 7) at (-8, -8). A pickup near
     RoboCop starts a 320-tick wait (`FUN_1a694`), then blinks (not drawn on frames with bit 2)
     and goes (`FUN_1a33a`). Codes: type 0 $2B, 500 points.
+  - **The sniper's rifle flies** (type 5 with flag bit 2, as `obj_0f_drop` makes it; `$1BE20`, the first of task_18's
+    turns for it; REA and MAME, 2026-12-22): up at 2.5 px a tick, each tick's speed $F6/$100 of the last one's, until
+    a step is under a pixel; then down, $120/$100, until any ground cell or a solid's ground box lies 8 px under its
+    place (`$1C32` with D7.b not 0: the stairs' cells without bit 7 as well). Twice more it goes up, at 1.5625 and
+    1.25 ($1BEC6); at the third landing bit 2 goes and y becomes a multiple of 8: 70 ticks over a flat floor, the drop's
+    own the first (y 719 at the drop: 716, 714 ... 682 ... 745, 744 ... 732 ... 746 ... 739 ... 744). He may take it at any
+    tick of it (`solid_pickup` asks nothing: MAME after 1, 3, 11, 37, 42 and 53 ticks), but nobody is near it
+    (`solid_near` returns at once): the ITEM label and the 320 ticks begin when it lies. No sound. Computed by hand it
+    is MAME's in every one of 3,998 recorded ticks (30 rifles, maps 3 and 4), to the last bit of y and speed.
   - Frames ($1B16A + 4 x type): type $06 cells $472/$474, type $0B $4A4/$4A6 (two columns of
     two cells, palette 6); MAME snapshots of the stack: build/mame/player/snap (make playerlog
     OBJS=1 SNAP=900,944,1100).
@@ -1632,7 +1641,7 @@ spawned just before her, under one trigger (obj_spawn, REA).
     rifle; F7d: their pieces' dy -8, dx 8, -8, -24, so x - 23 to x + 24 and y - 7 to y + 8 of the solid). obj_0f
     ($11B60) calls obj_0f_drop while +$16 bit 0 is set; the port (msx/enemies.asm et0) runs no type tick while a
     bounce slides it (obj_run_c), so a sniper killed while bouncing off him drops its rifle a few ticks later, in its
-    hop: 45 px up in F7d's walk (I: the arcade's order of obj_run_c and the handler not read).
+    hop: 45 px up in F7d's walk, and in the arcade (MAME, 2026-12-22, four walks of map 3: 7 ticks after the punch).
   - killed (`obj_0f_drop` $11EA0, once): a solid of type 5 (weapon 3, 15 shots: $15) at (x, y - 32) in the
     solids list ($11F00: flags $84); the death script $50A8: (8, 5) (9, 5) (10, 5) (11, 5) (12, 16);
     the hop 3.0 / -10.0; the cry $48; 800 points. Touch: RoboCop -3, it -1 and bounces off at 12.0;

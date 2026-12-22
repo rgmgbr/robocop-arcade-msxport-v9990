@@ -589,6 +589,8 @@
 0x1b87c	label	stage_text_map2
 0x1bc80	label	talk4
 0x1bcda	label	talk7
+0x1be20	label	solid_flight
+0x1bec6	label	solid_flight_v
 0x1d394	function	obj_0c
 0x1d3ec	label	obj_0c_init
 0x1d440	label	obj_0c_hit_on

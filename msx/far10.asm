@@ -1037,7 +1037,8 @@ o12e:
 ; (F7t2a3) the slot after the map's objects, kept for it (SD_CAP: map 4 fills its 16). SO_GW FFh marks it (no ground box, no
 ; cells: sd_show takes its state as shown), its points 0 (the record's +$A-$13 are 0: inferred), shown at once,
 ; its time as a pickup's (sd_pick: from when he is near, 320 ticks, then 192 blinking). Its picture: the ITEM
-; marker's two sprites over it (x_dmk10; the arcade's rifle, cells $95-$97 in palette 0, 48 x 16, is not converted)
+; marker's two sprites over it (x_dmk10; the arcade's rifle, cells $95-$97 in palette 0, 48 x 16, is not converted).
+; (hw61r) In rounds 4 and 5 it flies from there and comes to lie on the floor: x_rfly, at the bank's end (maps 1 and 2 have no sniper)
 x_drop10:
         ld a,(en_svx)           ; (the drop's flag: en_svx, unused by $0F)
         or a
@@ -2398,4 +2399,160 @@ o4n:   ld hl,en_ph
         res 6,(hl)
         jp o8_my
 x4_e12:                         ; (nf4) the slab's end (msx/v9k/v9rul5.inc)
+
+; --- (hw61r) the sniper's rifle in the air ($1BE20, task_18's first turn for a solid of type 5 while its flag bit 2 is set): in
+; rounds 4 and 5, from msx/solids.asm x_sd_tick (FAR40's and FAR44's), every tick, after the objects' and before the solids' turns.
+; It goes up at 2.5 px a tick, each tick's speed F6h/100h of the last one's, until its step is under a pixel; then down, 120h/100h,
+; until a cell of the ground of any kind, a solid's box or a press's lies 8 px under its place (the probe $1C32: the stairs' cells
+; too, which have no bit 7: so pg_cell, not gnd_probe). Twice more it goes up, at 1.5625 and at 1.25 ($1BEC6); at the third landing
+; it lies there, its y a multiple of 8. Over a flat floor that takes 70 ticks, the drop's own the first: y 719, then 716, 714 ...
+; 682 ... 745, 744 ... 732 ... 746 ... 739 ... 744. He may take it all the while (solid_pickup $1A450 asks nothing about it), but
+; it has nobody near it (solid_near $1A1EC): its time and its ITEM label begin once it lies. It makes no sound.
+; Its state is in bytes of the drop's own record that a pickup has no use for, 0 at the drop (x_drop10)
+RFY_F:     equ SO_GH            ; bits 0-1 its landings (3: it lies), bit 6 it rises, bit 7 its way since the last one has begun
+RFY_Y:     equ SO_MP            ; word: its y's fraction
+RFY_V:     equ SO_HP            ; word: its speed, 8.8
+        if (RFY_V-RFY_Y-2) | (SO_HID-RFY_V-2)
+        error "msx/far10.asm: the rifle's fraction and speed are not the four bytes before SO_HID"
+        endif
+rfy_sp:    dw 00280h, 00190h, 00140h
+x_rfly: ld a,(cr_jk+1)
+rfy_n:  or a
+        ret z
+        dec a
+        ld c,a
+        call f10_ix
+        ld a,(ix+SO_GW)
+        inc a
+        ret nz                  ; (the drops lie behind the map's own objects)
+        call f10_st
+        or a
+        call nz,rfy_1           ; (0: taken, or gone)
+        ld a,c
+        jr rfy_n
+rfy_1:  ld a,(ix+RFY_F)         ; IX -> a rifle, C its index (kept)
+        ld b,a
+        and 3
+        cp 3
+        ret z                   ; it lies
+        ld hl,H_BLK+SDO_PT      ; its time as a pickup has not begun, whatever sd_pick saw in the last tick (in this one, if it is
+        call f10_hlc            ; the last landing's, sd_pick comes after it: he is near from then on)
+        call f10_hlc
+        xor a
+        ld (hl),a
+        inc hl
+        ld (hl),a
+        bit 7,b
+        jr nz,rfy_m
+        ld hl,rfy_sp            ; a way up begins
+        ld e,b
+        ld d,a
+        add hl,de
+        add hl,de
+        ld a,(hl)
+        ld (ix+RFY_V),a
+        inc hl
+        ld a,(hl)
+        ld (ix+RFY_V+1),a
+        ld a,b
+        or 0C0h
+        ld (ix+RFY_F),a
+rfy_m:  ld e,(ix+RFY_V)
+        ld d,(ix+RFY_V+1)
+        bit 6,(ix+RFY_F)
+        jr z,rfy_d
+        ld h,d                  ; up: its step, B and HL (16 bits of fraction), is the speed x 256 less the speed x 10
+        ld l,e
+        add hl,hl
+        add hl,hl
+        add hl,de
+        add hl,hl
+        ex de,hl
+        ld b,h
+        ld h,l
+        ld l,0
+        or a
+        sbc hl,de
+        jr nc,rfy_u
+        dec b
+rfy_u:  ld a,(ix+RFY_Y)
+        sub l
+        ld (ix+RFY_Y),a
+        ld a,(ix+RFY_Y+1)
+        sbc a,h
+        ld (ix+RFY_Y+1),a
+        ld a,(ix+SO_Y)
+        sbc a,b
+        ld (ix+SO_Y),a
+        jr nc,rfy_v
+        dec (ix+SO_Y+1)
+        jr rfy_v
+rfy_d:  ld b,d                  ; down: the speed x 256 and its eighth
+        ld h,e
+        xor a
+        srl d
+        rr e
+        rra
+        srl d
+        rr e
+        rra
+        srl d
+        rr e
+        rra
+        ld l,a
+        ld a,h
+        add a,e
+        ld h,a
+        ld a,b
+        adc a,d
+        ld b,a
+        ld a,(ix+RFY_Y)
+        add a,l
+        ld (ix+RFY_Y),a
+        ld a,(ix+RFY_Y+1)
+        adc a,h
+        ld (ix+RFY_Y+1),a
+        ld a,(ix+SO_Y)
+        adc a,b
+        ld (ix+SO_Y),a
+        jr nc,rfy_v
+        inc (ix+SO_Y+1)
+rfy_v:  ld (ix+RFY_V),h         ; the step's first 16 bits are the next speed
+        ld (ix+RFY_V+1),b
+        ld a,b
+        or a
+        jr nz,rfy_g
+        res 6,(ix+RFY_F)        ; under a pixel: it rises no more (and may land in the same tick)
+rfy_g:  bit 6,(ix+RFY_F)
+        ret nz
+        cp 48                   ; (after more than 400 px without a ground, which no sniper's place has: gone, as 256 px off the
+        jr nc,rfy_x             ; view $1A33A)
+        ld l,(ix+SO_X)
+        ld h,(ix+SO_X+1)
+        ld a,(ix+SO_Y)
+        add a,8
+        ld e,a
+        ld a,(ix+SO_Y+1)
+        adc a,0
+        ld d,a
+        call pg_cell
+        or a
+        ret z
+        ld a,(ix+RFY_F)         ; it has landed
+        and 3
+        inc a
+        ld (ix+RFY_F),a
+        cp 3
+        ret nz
+        ld a,(ix+SO_Y)
+        and 0F8h
+        ld (ix+SO_Y),a
+        ld (ix+SO_NEXT),0FEh    ; it lies: round 5 gives it the ITEM label of a weapon that lies in the open (msx/solids.asm smk_p)
+        ret
+rfy_x:  call f10_st
+        ld (hl),0
+        ld hl,H_BLK+SDO_SH
+        call f10_hlc
+        ld (hl),0
+        ret
         endif
