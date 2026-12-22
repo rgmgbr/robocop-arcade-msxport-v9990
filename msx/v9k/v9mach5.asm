@@ -316,9 +316,9 @@ h5b1:   set 5,(hl)
         djnz h5b1
         ret
 
-; --- a new scene (M5_MID; msx/v9k/v9r5.asm m4_scn): HL = its record. Bank 0's entries 14 and 15 under the HUD's top group are each scene's
-; own here: into the first run of MID, which every picture's MID band writes (tools/v9k/nf3/format.md). At a cut nothing on the screen wears
-; an entry that changes, so any time in the tick will do
+; --- a new scene (M5_MID; msx/v9k/v9r5.asm m5_sce, at the VI that shows its first picture and at a round's set-up): HL = its record. Bank 0's
+; entries 14 and 15 under the HUD's top group are each scene's own here: into the first run of MID, which every picture's MID band writes
+; (tools/v9k/nf3/format.md)
 h5_mid: ld de,N3_SC_MID
         add hl,de
         ld de,SWRAM+N3_SC_MIDAT

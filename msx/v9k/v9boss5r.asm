@@ -46,7 +46,10 @@ C5_ROW:    equ ((431+N3_CAB_DY)&511)/8          ; its first row; the green one's
 ; --- its own bytes in page 0
 c5_ld:     equ M5_W6            ; the names' rows written so far (N3_CAB_H: all)
 c5_r13:    equ M5_R13           ; (M5_W6+1) R#13 with the picture being made: 0, or 2 in a hit's flash (3: the roof's crate, msx/v9k/v9crate5.asm)
-c5_r13s:   equ M5_W6+2          ; what it holds
+c5_r13s:   equ M5_W6+2          ; what it holds (both: msx/v9k/v9r5.asm m4_r13, at the VI that shows the picture: EQ1)
+        if c5_r13s != M5_R13+1
+        error "msx/v9k/v9boss5r.asm: c5_r13s is not behind M5_R13"
+        endif
 
         org FAR_AT
         jp c5_set               ; FAR_AT+0 (FAR41's r4_set, at the set's load: page 0 on V9_SEG, R4_SEG's copy just made through page
@@ -278,9 +281,6 @@ c5_ovl: dw H4_CAM, 3
         dw H4_L2, 3
         db 0C3h
         dw c5p_l2
-        dw H4_VBL, 3
-        db 0C3h
-        dw c5p_vbl
         dw H4_RND, 3
         db 0C3h
         dw c5p_rnd
@@ -297,20 +297,6 @@ c5p_go: ld a,(ED_PH)
         ret z
         ld a,FAR42_BANK
         jp fx_far
-c5p_vbl:                        ; the blank that shows a new picture: R#13 as it wants it (the run whole: a nested line interrupt's swap
-        ld a,(c5_r13)           ; selects registers of its own)
-        ld hl,c5_r13s
-        cp (hl)
-        ret z
-        ld (hl),a
-        ld b,a
-        ld a,13
-        di
-        out (V9_SEL),a
-        ld a,b
-        out (V9_REG),a
-        ei
-        ret
 c5p_rnd:                        ; the round's set-up (the interrupts off): layer A in bank 0
         xor a
         ld (c5_ld),a

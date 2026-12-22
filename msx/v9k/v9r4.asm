@@ -118,6 +118,13 @@ m4_pcq: call H4_CAM
         or a
         ret nz
         jp X31_cols_queue
+m4_vsc: ld de,SWRAM+M4_SCSW7    ; (m4_vi's; HL on their bytes, B 0) bank 2's entries 7 and 12
+        ld c,3
+        ldir
+        ld de,SWRAM+M4_SCSW12
+        ld c,3
+        ldir
+        ret
         if $ > X31_put_s
         error "msx/v9k/v9r4.asm: piece 1 reaches put_s"
         endif
@@ -362,12 +369,24 @@ m4_ae:  call X31_anchor         ; (called) the same, the number under the return
         pop hl
         ex (sp),hl
         jp X31_ent_rec
-m4_vbl: ld a,(m4_cnx)           ; (the blank of a new picture) the car's band as the picture's; weapon 3's colour
+; (EQ1, 2026-12-21) m4_vi: v9_irq's VI that shows a new picture, the interrupts off, before the scrolls (lt_cnt's call: no traffic light
+; here): what the picture changes, as round 1's (scn_apply): the registers now, the colours into the blank's runs in RAM, which line 227 of
+; the same blank writes. It maps no bank: the V9990's frame comes in amid an effect's refill too (msx/sound.asm rfi_on), whose banks stand
+; there without a shadow. Till test ROM 59 this was the end of the blank's work, by FAR35: a refill cut by it went on in the wrong bank
+m4_vi:  ld a,(m4_cnx)           ; the car's band as the picture's
         ld (car_on),a
-        ld a,(m4_wpn)
+        call m4_r13
+        ld hl,m4_wpn            ; the HUD's top band: pen 8, STAGE CLEAR's entries back
+        ld a,(hl)
         or a
-        ld hl,r4_wpv35
-        call nz,m4_f35
+        ret z
+        ld (hl),0
+        ld hl,m4_wpb
+        ld de,SWRAM+M4_WPSWP
+        ld bc,3
+        ldir
+        and 4
+        jp nz,m4_vsc
 m4_ret: ret
         if $ > X31_obj_bullets
         error "msx/v9k/v9r4.asm: piece 5 reaches obj_bullets"
@@ -586,6 +605,27 @@ m4v3:   ld a,(bc)
         endif
 m4g_e:  org m4g_o+(m4g_e-m4g_s)
 
+; --- 7b. lt_cnt's room (0D3Ah-0D51h; EQ1: nothing calls it here, the blank's runs are always the table's eight)
+        dw X31_lt_cnt, m4gb_e-m4gb_s
+m4gb_o: org X31_lt_cnt
+m4gb_s:
+m4_r13: ld hl,M4_R13            ; (m4_vi's; the interrupts off) R#13, right after the VI and only when it changes: layer A's bank with a
+        ld a,(hl)               ; vehicle in its flash
+        and 0Fh
+        inc hl
+        cp (hl)
+        ret z
+        ld (hl),a
+        ld a,13
+        out (V9_SEL),a
+        ld a,(hl)
+        out (V9_REG),a
+        ret
+        if $ > X31_lt_vbl
+        error "msx/v9k/v9r4.asm: piece 7b reaches lt_vbl"
+        endif
+m4gb_e: org m4gb_o+(m4gb_e-m4gb_s)
+
 ; --- 8. lt_vbl's room (0D52h-0DBFh): the police car $19, the grenades
         dw X31_lt_vbl, m4h_e-m4h_s
 m4h_o:  org X31_lt_vbl
@@ -708,6 +748,22 @@ m4s4:   ld a,e
 m4s6:   ld hl,r4_hud35
         jp m4_f35
 m4_lowf: dw JY3LOW_F1, JY3LOW_F2, JY3LOW_F3, JY3LOW_F4, JY3LOW_F5
+m4_row: ld hl,M4_TXR            ; (EQ1; msx/v9k/v9boss4.asm m7p_vbl, in the blank) the talk's row of text, made with the picture: 28 names
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,7
+        call X31_wadr
+        ld bc,28*256+V9_VRAM
+m4rw1:  outi                    ; (Z with the last one: LD and OUT keep it)
+        ld a,M4_TXH
+        out (V9_VRAM),a
+        jr nz,m4rw1
+        ret
+        if m4_row != M4_ROW
+        error "msx/v9k/v9r4.asm: m4_row off msx/v9k/v9ram4.inc's M4_ROW"
+        endif
         if V4_NLOW != 7
         error "msx/v9k/v9r4.asm: m4_lowf holds the first cameras of stretches 1-5 of 7 (tools/v9k/jy3: jy3low.inc)"
         endif
@@ -1046,7 +1102,7 @@ m4_wpx: ld hl,m4_scr            ; (after the HUD) STAGE CLEAR gone from this pic
         ld c,(hl)
         ld (hl),0
         ld a,(wp_cur)           ; weapon 3's icon: its left half; its lilac in the top band's pen 8 from the blank that shows
-        sub 3                   ; this picture on (m4_vbl), the others' grey again with another weapon's
+        sub 3                   ; this picture on (m4_vi), the others' grey again with another weapon's
         ld hl,m4_wpk
         jr z,m4wx1
         ld (hl),0               ; (block 0's part-1 cell is not the icon's any more)
@@ -1063,7 +1119,10 @@ m4wx1:  xor 1
 m4wx2:  ld a,c
         or a
         jr z,m4wx3
-        ld (m4_wpn),a
+        push bc
+        ld hl,r4_wpv35          ; (EQ1) their colours ready in RAM, then m4_wpn
+        call m4_f35
+        pop bc
 m4wx3:  ld a,b
         or a
         ret z
@@ -1365,7 +1424,8 @@ m4p_e:  org m4p_o+(m4p_e-m4p_s)
 m4q_o:  org X31_cq4+13
 m4q_s:  jp m4_col
 m4q_e:  org m4q_o+(m4q_e-m4q_s)
-        dw X31_vqt2+3+1, 2, m4_vbl      ; (car_vbl's call)
+        dw X31_vq_s-9, 2, m4_vi         ; (EQ1; v9_irq's calls at a new picture's VI: lt_cnt's; tests/test_eq1m.py knows the place)
+        dw X31_vqt2+3+1, 2, m4_ret      ; (car_vbl's call)
         dw X31_vqt2+6+1, 2, H4_VBL      ; (lt_vbl's)
         dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)
         dw X31_cq_set2+1, 2, m4_cam

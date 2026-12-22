@@ -635,7 +635,7 @@ m7y01:  ld a,(AR_BOX)
 ; the arrest's talk (msx/arrest9k.asm's bytes AR_BOX, AR_LN, AR_NC, AR_CU): the black box, 224 x 112 from 4 lines over the window's
 ; top, in layer A; the text's row in it, the arcade's tenth. The glyphs (tools/msxtalk.py, pens 15 on 1) go into the sheet where the
 ; arms' boxes were, in layer A's pens M7_TKW on M7_TKK: entries of the bank that the scenery without vehicles never shows, made
-; white and black with the box (m7_vbl)
+; white and black with the box (m7_bxd's end)
         include "talk.inc"
 M7_TKW:    equ 11
 M7_TKK:    equ 2
@@ -703,10 +703,28 @@ m7bx5:  push bc
         djnz m7bx5
         ld a,0FFh
         ld (m7_tl),a
-        ld a,80h                ; the two pens with this picture
-        ld (m7_r13),a
+        ld hl,(X31_scn_ptr)     ; the two pens with this picture (EQ1): into the scene's record, which the VI that shows the picture puts
+        ld de,35+3*(M7_TKK-1)   ; into the blank's runs (msx/v9k/v9ovf.asm scn_apply), as every scene's; line 227 of that blank writes them.
+        add hl,de               ; Till test ROM 59 the interrupt wrote them at once, in the border
+        xor a
+        ld b,3
+m7bx6:  ld (hl),a
+        inc hl
+        djnz m7bx6
+        ld de,3*(M7_TKW-M7_TKK-1)
+        add hl,de
+        ld a,28
+        ld b,3
+m7bx7:  ld (hl),a
+        inc hl
+        djnz m7bx7
+        ld a,1
+        ld (X31_scn_pend),a
         ret
-m7_bxr: ld c,a                  ; the write address of the box's row A (copy (m7_cp)), column 2
+m7_bxr: call m7_bxa             ; the write address of the box's row A
+        ld a,7
+        jp r0_wadr
+m7_bxa: ld c,a                  ; DE = the box's row A (copy (m7_cp)), column 2, in 7xxxxh
         ld a,(m7_cp)
         or a
         ld a,17
@@ -723,8 +741,7 @@ m7br1:  add a,c
         ld a,e
         or 4
         ld e,a
-        ld a,7
-        jp r0_wadr
+        ret
 m7_bxw: ld b,28                 ; 28 black names
         ld de,M7_TKN
 m7bw1:  ld a,e
@@ -750,13 +767,19 @@ m7tx2:  inc hl
         ret z
         ld hl,m7_r13
         set 6,(hl)
-        ret
-m7_txt5:                        ; (the interrupt, in the blank) the row's 28 names (1.3 ms; the beam is 4 ms off)
+                                ; m7_txt5: the row's 28 names into RAM (M4_TXR: EQ1), ready for the blank, whose work maps no bank and takes
+                                ; no 1.3 ms over them, as it did till test ROM 59
         if (AR_NC != AR_LN+1) | (AR_CU != AR_LN+2)
         error "msx/v9k/v9boss4.asm: the talk's bytes moved"
         endif
-        ld a,6                  ; row 10 of the arcade's text: the box's seventh
-        call m7_bxr
+        if (M4_TXR != M7_Q) | (M7_TKN/256 != M4_TXH)
+        error "msx/v9k/v9boss4.asm: the talk's row off msx/v9k/v9ram4.inc's M4_TXR, or its names off M4_TXH"
+        endif
+m7_txt5: ld a,6                 ; row 10 of the arcade's text: the box's seventh
+        call m7_bxa
+        ld ix,M4_TXR
+        ld (ix+0),e
+        ld (ix+1),d
         ld a,(m7_tl)            ; HL = the line's characters, C = its first column in the box
         ld hl,tk_line1
         ld c,TK_X1/8-2
@@ -800,9 +823,8 @@ m7tx8:  push bc
         add a,a
         or b
         add a,M7_TKN & 0FFh
-        out (V9_VRAM),a
-        ld a,M7_TKN/256
-        out (V9_VRAM),a
+        ld (ix+2),a
+        inc ix
         pop bc
         djnz m7tx5
         ret
@@ -3295,49 +3317,6 @@ m7rc2:  add a,c
         ld h,a
         ret
 
-m7_vbl: ld hl,m7_r13            ; (the interrupt, in the blank, a nested one's swap may come: each run of registers is whole) R#13;
-        ld b,(hl)               ; bit 7: the talk's two pens too, bit 6: its text's row
-        inc hl
-        ld a,b
-        and 0Fh
-        ld (hl),a
-        ld c,a
-        ld a,13
-        di
-        out (V9_SEL),a
-        ld a,c
-        out (V9_REG),a
-        ei
-        push bc
-        bit 7,b
-        call nz,m7_pen
-        pop bc
-        bit 6,b
-        jp nz,m7_txt5
-        ret
-m7_pen: ld hl,m7_tkp            ; the two entries in the runs that every blank writes (SWRAM: the scene's entries, msx/v9k/v9ovf.asm
-        ld de,M7_SWW            ; scn_apply) and in the palette now (this blank's runs may be written already)
-        call m7_pe1
-        ld de,M7_SWK
-m7_pe1: ld a,14                 ; R#14: the entry x 4
-        di
-        out (V9_SEL),a
-        ld a,(hl)
-        inc hl
-        out (V9_REG),a
-        push hl
-        ld bc,3*256+V9_PALP
-        otir
-        pop hl
-        ld bc,3
-        ldir
-        ei
-        ret
-M7_SWW:    equ SWRAM+3+3*(M7_TKW-3)    ; entry M7_TKW in the blank's run of the scene's entries 3-15 (tools/v9k's V9_SW_...: tests/test_jy7.py)
-M7_SWK:    equ SWRAM+44+3*(M7_TKK-1)   ; entry M7_TKK in its run of entries 1 and 2
-m7_tkp: db 4*M7_TKW, 28,28,28
-        db 4*M7_TKK, 0,0,0
-
 ; --- page 0's pieces (msx/v9k/v9lay4.inc)
 m7_lk3: dw H4_L3, 3
         db 0C3h
@@ -3413,13 +3392,10 @@ m7p_go: ld a,(ED_PH)
         ld a,FAR39_BANK
         jp fx_far
 m7p_vbl: call m7_ov
-        ld hl,m7_r13            ; the blank of a new picture: R#13 as it wants it
-        ld a,(hl)
-        inc hl
-        cp (hl)
+        ld a,(m7_r13)           ; the blank of a new picture: the talk's row of text, ready in RAM (EQ1: R#13 and the pens go with the VI)
+        bit 6,a
         ret z
-        ld hl,m7_vbl
-        jr m7p_go
+        jp M4_ROW
 
 m7_oe:  ret                     ; (m7_set) what H4_END and H4_VBL held
         nop
@@ -3600,8 +3576,8 @@ m7_cs:  db 0                    ; the dying one's picture in layer B: its steps 
 m7_cv:  db 0                    ; which
 m7_qt:  db 0                    ; the quarter shown
 m7_qf:  db 0FFh, 0FFh           ; the still vehicles' frames in quarters 1, 2
-m7_r13: db 0
-m7_r13s: db 0
+m7_r13:    equ M4_R13           ; R#13 for the picture being made, bit 6 the talk's row with it; what R#13 holds (msx/v9k/v9r4.asm m4_r13)
+m7_r13s:   equ M4_R13+1
 m7_qn:  db 0                    ; the box's commands left, the next one
 m7_qp:  dw 0
 m7_kr:  db 0FFh,0,0,0, 0FFh,0,0,0       ; what the two copies hold

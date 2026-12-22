@@ -52,8 +52,8 @@ m4_sv:     equ M4_VAR+9         ;   the shutters': D's first name row
 m4_wpo:    equ M4_VAR+10        ;   the HUD's: the weapon of the last picture's icon
 m4_wpk:    equ M4_VAR+11        ;   the pair (+ 1) of block 0 that holds the left half of weapon 3's icon (0 none)
 m4_wpc:    equ M4_VAR+12        ;   1: the top band's pen 8 is weapon 3's lilac
-m4_wpn:    equ M4_VAR+13        ;   what changes in this picture's blank: 1 to the others' grey, 2 to the lilac, 4 STAGE
-                                ;   CLEAR's three entries back
+m4_wpn:    equ M4_VAR+13        ;   what changes with this picture, at its VI: 1 to the others' grey, 2 to the lilac, 4 STAGE
+                                ;   CLEAR's entries back (the colours: m4_wpb)
 m4_scr:    equ M4_VAR+14        ;   4: STAGE CLEAR has gone off (r4_scof): m4_wpn's 4 with the next picture
 m4_gd:     equ M4_VAR+15        ;   the bank of r4_grn's copy
 m4_gt0:    equ M4_VAR+17        ;   what GT0 holds: 3 bank 0's greens, 4 M4_TMAP's (FFh neither yet)
@@ -67,6 +67,13 @@ m4_nb:     equ M4_VAR+24        ;   the quick HUD's tables by the map (msx/v9k/v
 m4_np2:    equ M4_VAR+25        ;   and what makes its stretches have no part 1 (0 on map 4)
 m4_wc:     equ M4_VAR+27        ;   the windows' by the map (msx/v9k/v9shut4.asm), word: how far down C lies from S4_C (0 on map 4),
 m4_ws:     equ M4_VAR+29        ;   word: the kept names from S4_SV
+M4_R13:    equ M4_VAR+31        ;   (EQ1; round 4's) R#13 for the picture being made, bits 0-3; bit 6: the talk's row of text goes out with it;
+                                ;   the byte after it: what R#13 holds (msx/v9k/v9r4.asm m4_r13, at the VI that shows the picture)
+m4_wpb:    equ M4_VAR+33        ;   (EQ1; round 4's: round 5's is M5_WPB) what m4_wpn's picture puts into the blank's runs, ready in RAM: pen
+                                ;   8's 3 bytes, STAGE CLEAR's two entries' (msx/v9k/v9hud4.asm r4_wpv)
+        if M4_VAR_N < 42
+        error "msx/v9k/v9ram4.inc: m4_wpb past map 4's variables"
+        endif
 M4_L1:     equ 1BB0h            ; m4_walk's lists (the set-up's routines' room): a count, then the slots' blocks: list 1's (24
 M4_L2:     equ 1BE4h            ;   at most), list 2's (8)
 M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
@@ -88,6 +95,12 @@ M4_OBJ:    equ M4_JT+0          ; BC = an object's number (v9k4e.inc M4_...), HL
                                 ;   record's pieces into the table's next entries (behind all that was drawn before); AF, BC,
                                 ;   DE, HL spent, IX, IY kept, the bank at 8000h changed
 M4_OBJG:   equ M4_JT+3          ; the same in the hit flash's green
+M4_SCSW7:  equ 61               ; (EQ1) where the blank's runs hold bank 2's entries 7 and 12 (from V9_SW_BLANK, as M4_WPSWP;
+M4_SCSW12: equ 76               ;   tests/test_eq1m.py asks the ROM's table)
+M4_ROW:    equ 0F81h            ; (EQ1; round 4's) in the blank: M4_TXR's row of 28 names to the V9990 (msx/v9k/v9r4.asm m4_row, checked there)
+M4_TXR:    equ 0CB44h           ;   the row, made by msx/v9k/v9boss4.asm m7_txt5 (the box's commands' room, M7_Q: none while they talk): its
+                                ;   write address in 7xxxxh (word), then the names' low bytes; M4_TXH: their high byte
+M4_TXH:    equ 01Ch
 M4_F35:    equ 05BCh            ; HL = an entry of the round's own bank (FAR35; FAR41 on map 3): m4_f35, checked in both sources
 
 ; --- the hooks' table: a RET each (and two free bytes) until their owner's set-up writes a JP over it. Called from m4_pic
@@ -123,6 +136,6 @@ r4_cell35: equ FAR_AT+33        ; a HUD cell's bank and pens
 r4_grn35:  equ FAR_AT+36        ; a piece's green copy
 r4_pat35:  equ FAR_AT+39        ; the layers' patterns from their segments (after a text in layer A)
 r4_wpx35:  equ FAR_AT+42        ; weapon 3's icon's left half
-r4_wpv35:  equ FAR_AT+45        ; (a picture's blank) its colour
+r4_wpv35:  equ FAR_AT+45        ; C = m4_wpn's bits: their colours ready in RAM for the picture's VI
 r4_tab35:  equ FAR_AT+48        ; the HUD's part of the sprite table from HUDM and HUDP
 r4_hudq37: equ FAR_AT+6         ; (FAR37) a changed HUD, the quick way

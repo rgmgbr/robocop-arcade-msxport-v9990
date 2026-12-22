@@ -87,8 +87,8 @@ class Data(unittest.TestCase):
 
     def test_the_talk_s_pens_in_the_blank_s_runs(self):
         w, k = equ(BOSS, "M7_TKW"), equ(BOSS, "M7_TKK")
-        self.assertIn("M7_SWW:    equ SWRAM+3+3*(M7_TKW-3)", BOSS)
-        self.assertIn("M7_SWK:    equ SWRAM+44+3*(M7_TKK-1)", BOSS)
+        self.assertIn("ld de,35+3*(M7_TKK-1)", BOSS)       # (EQ1: into the scene's record, whose entries scn_apply copies from 35 on)
+        self.assertIn("ld de,3*(M7_TKW-M7_TKK-1)", BOSS)
         self.assertEqual((equ(self.k, "SC_BLK_OFF"), equ(self.k, "SC_BLK_E0")), (3, 3))
         self.assertEqual(equ(self.k, "V9_SW_DIRD") - equ(self.k, "V9_SW_BLANK"), 44)
         self.assertEqual(equ(self.k, "SC_DIR0"), 1)

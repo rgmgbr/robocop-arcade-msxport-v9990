@@ -5,8 +5,8 @@
 ; The last flight ends at x 1215, the crane's cab comes with ED_PH 2: between them layer A is empty. While the crate is in it
 ; - its 5 x 4 names (N3_RK_PAT on: the sprites' own cells cut as patterns, tools/v9k/nf2/mkv9p5.py) stand in the ring of 64 x 64 names 256
 ;   lines off its height: the layer's y scroll of the picture is 256 lines further (every other name of these columns is blank), and R#13
-;   gives the layer the sprites' bank 3 (msx/v9k/v9boss5r.asm c5p_vbl writes it in the blank that shows the picture, behind the scroll and
-;   the table: M5_R13);
+;   gives the layer the sprites' bank 3 (M5_R13: msx/v9k/v9r5.asm m4_r13 writes it at the VI that shows the picture, right before the
+;   scrolls);
 ; - msx/v9k/v9pic4.asm q4_one leaves its sprites out, and nobody stands behind layer A (rk_end): everybody is in front of it, as in the
 ;   arcade, where a solid comes before everything else but the walls.
 ; It is sprites, as everywhere else, in the picture of the tick that hits it (its green; then it is gone), from the crane's start on, while he
