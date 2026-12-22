@@ -4,7 +4,9 @@
     shutters.py RUN...          a line a closing or an opening; "WRONG" where more than 100 dots of a picture are neither black nor what stands there
 
 - a closing (from the last picture before its black lines come to the display-off): between two pictures a dot turns black or stays as it is;
-- an opening (from the display-on to the picture without its black lines): a dot is black or what the opening's last picture has there. READY?, which stands on the black before it, is told, not WRONG.
+- an opening (from the display-on to the picture without its black lines): a dot is black or what the opening's last picture has there (READY? stands on the black before it: left out).
+A dot counts when the next picture has it so too, and the picture before the last has not: the film draws a frame from the memory at its first line, and what is written ahead of the beam in that frame (a line's sprites after its
+scenery in round 2's openings, the rows of the closing's names in its van's fight) is not in it yet.
 
 look.py's kinds are flashes, jumps and things that are not the map's: a colour that is wrong all the time it is shown is none of them. The builds between two test ROMs had round 5's closing on the roof with bright pink in
 place of black on its lowest 16 lines, and only two films laid beside each other showed it (beside.py); this check finds it in one film."""
@@ -42,8 +44,8 @@ def closing(l):
     if n[-1] - n[k] < 100 or len(l) - k < 4:
         return None
     worst = (0, None, None)
-    for (_, a), (t, p) in zip(l[k:], l[k + 1:]):
-        bad = (p != a) & (p != 0)
+    for (_, b), (_, a), (t, p), (_, z) in zip(l[max(k - 1, 0):] if k else l[:1] + l, l[k:], l[k + 1:], l[k + 2:] + l[-1:]):
+        bad = (p != a) & (p != b) & (p != 0) & (p == z)
         if bad.sum() > worst[0]:
             worst = (int(bad.sum()), t, seen(p, bad))
     return l[k][0], l[-1][0], worst[1], worst[2]
@@ -59,8 +61,8 @@ def opening(l):
         return None
     end, worst = l[k][1], (0, None, None)
     x0, y0, x1, y1 = READY
-    for t, p in l[:k]:
-        bad = (p != 0) & (p != end)
+    for (t, p), (_, z) in zip(l[:k], l[1:]):
+        bad = (p != 0) & (p != end) & (p == z)
         if n[0] < 205:                      # (READY? on the black: the round's opening)
             bad[y0:y1, x0:x1] = False
         if bad.sum() > worst[0]:
