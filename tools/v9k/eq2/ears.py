@@ -305,6 +305,12 @@ def effects_of(r):
                 cur.why = "whole" if cur.n >= cur.total else "stopped"
             cur.end = t
             cur = None
+        elif k == "M" and f[0] == "init":           # (the start-up clears the slot at its beginning and silences the channel at its end)
+            asked = []
+            if cur:
+                cur.n = min(cur.total, int((t - cur.z) * FX_RATE)) if cur.z else 0
+                cur.why, cur.end = ("whole" if cur.n >= cur.total else "stopped by a start-up"), t
+                cur = None
     if cur and cur.z and cur.why == "?":
         cur.n = min(cur.total, int((r.end - cur.z) * FX_RATE))
         cur.why = "whole"
@@ -802,7 +808,26 @@ def balance(runs, arc):
         out[p] = {c: (float(np.median([x for x, _ in v])), v[0][1], len(v)) for c, v in l.items()}
         print(f"  {p:15s} all of them, the median: {np.median(alls):+.1f} dB from the arcade's")
         print("      " + "; ".join(f"${c:02X} {m:+.0f} ({a:+.0f}: {m - a:+.1f})" for c, (m, a, n) in sorted(out[p].items())))
+    sounds(lev, arc)
     return out, lev
+
+
+def sounds(lev, arc):
+    """each effect and voice as loud in every round? And against the arcade's own of it, beside what round 1's sounds have"""
+    print("\nSOUNDS. Each effect and voice (its loudest 50 ms, dB): in round 1 (or where it is met first), how much softer or louder in the other places; then over the arcade's own of it,\n"
+          "against the median of round 1's sounds: under 0, softer than round 1's way")
+    med = {c: {p: float(np.median([e for e, q in l if q == p])) for p in {q for _, q in l}} for c, l in lev.items()}
+    over = {c: float(np.median([e for e, _ in l])) - punch(arc["fx"][ARCADES.get(c, c)]) for c, l in lev.items() if ARCADES.get(c, c) in arc["fx"]}
+    for what, cs in (("effects", [c for c in med if not (0x3E <= c < 0x50 and c in over)]), ("voices", [c for c in med if 0x3E <= c < 0x50 and c in over])):
+        one = [over[c] for c in cs if c in over and "round 1" in med[c]]
+        base = float(np.median(one)) if one else 0.0
+        print(f"  the {what}: round 1's stand {base:+.1f} dB over the arcade's scale (its median)")
+        for c in sorted(cs):
+            pl = by_place(med[c])
+            first = med[c][pl[0]]
+            other = ", ".join(f"{p} {med[c][p] - first:+.1f}" for p in pl[1:])
+            print(f"    ${c:02X}  {pl[0]} {first:6.1f}" + (f"; {other}" if other else "") + (f"; against round 1's way {over[c] - base:+.1f}" if c in over else ""))
+    return med, over
 
 
 def mix(runs):
