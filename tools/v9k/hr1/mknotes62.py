@@ -52,7 +52,8 @@ PARTS = [(", and against a clamp or a slab from close by it is empty sooner than
          (", and the tune of the ten seconds after the two vehicles is softer than the arcade's; as the round opens the magnet's hum is heard for 1.2 seconds, where the "
           "arcade's cuts off after 0.14", ""),
          ("about 60 seconds in our runs, and a grenade thrower who stands in the street holds it until he is shot",
-          "about 60 seconds in our runs, and no longer for a grenade thrower who stands in the street")]
+          "about 60 seconds in our runs, and no longer for a grenade thrower who stands in the street"),
+         ("o go straight to round 5 (this test ROM only), hold", "o go straight to round 5 (test ROMs only), hold")]
 # (the notes' list of round 1 and the front, which the page takes from there: that page is the television noise before PRIME DIRECTIVES, the arcade's
 # own, docs/ARCADE_ANALYSIS.md)
 NOTES = [(" a cycle than release 1.0.0's, and one page flashes for a moment (as before)", " a cycle than release 1.0.0's")]
