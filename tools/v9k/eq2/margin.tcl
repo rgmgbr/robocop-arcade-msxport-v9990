@@ -229,7 +229,7 @@ proc mg_look {} {
     }
     set s ""
     if {!([lindex $r 8] & 0x40)} {
-        set pb [expr {([lindex $r 25] & 0x0F) << 15}]                                  ;# (P1: the sprites' patterns from R#25's place)
+        set pb [expr {([lindex $r 25] & 0x0E) << 14}]                                  ;# (P1: the sprites' patterns: 30000h by R#25 0Ch)
         for {set i 0x3FE00} {$i < 0x3FFF4} {incr i 4} {
             set o [string range $v $i [expr {$i + 3}]]
             binary scan $o cu4 e

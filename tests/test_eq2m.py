@@ -19,7 +19,7 @@ import soak  # noqa: E402
 L = 1368 / 21477270                 # a line, seconds
 MOCK = r"""
 set ::now 1.0
-array set ::reg {8 0x82 10 227 11 0 17 0 18 0 19 0 20 0 21 0 22 0 23 0 24 0 0 0 1 0 2 0 6 5 25 6}
+array set ::reg {8 0x82 10 227 11 0 17 0 18 0 19 0 20 0 21 0 22 0 23 0 24 0 0 0 1 0 2 0 6 5 25 12}
 array set ::mem {}
 array set ::rg_label {st_map 1 st_round 2 flow 3 V9_HOLD 4 sh_a 5 sh_8 6 ISR_RAM 7 V9_GATE 8 SND_BANK 63 main 9 cad_set 10 snd_isr 11 BANK_8000 12 BANK_A000 13}
 array set ::bl9 {b9_rdy 20 b9v7 30 b9r_rom 25 B9R_AT 40}
@@ -143,6 +143,35 @@ bn_done
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual(o["fx"][1:3], [1, 5])
         self.assertAlmostEqual(o["fx"][0], -2, 0)
+
+    def test_what_the_picture_shows_is_what_it_is_told_by(self):
+        """a byte of the V9990's memory changed: told where a dot of the picture comes from it, not elsewhere"""
+        d = self.run_tcl("""
+            set ::blank [string repeat [binary format cccc 0xE0 0 0 0x10] 128]
+            proc vram {} { return [string replace [string repeat "\\0" 0x80000] 0x3FE00 0x3FFFF $::blank] }
+            proc debug {how args} {
+                switch $how {
+                    read { return [expr {$::reg([lindex $args 1])}] }
+                    read_block { lassign $args d a n
+                        if {$d eq $::MG_V} { return $::v }
+                        if {$d eq $::MG_R} { set o ""; for {set i 0} {$i < 28} {incr i} { append o [binary format c [expr {[info exists ::reg($i)] ? $::reg($i) : 0}]] }; return $o }
+                        return [string repeat "\\0" $n] }
+                    default { return {} }
+                }
+            }
+            set f 2
+            # layer A's cell of row 3, column 4 shows pattern 33 (line 8 on, x 8); sprite 5 slot 17 (row 1, x 8)
+            set base [string replace [vram] [expr {0x7C000 + 3 * 128 + 8}] [expr {0x7C000 + 3 * 128 + 9}] [binary format s 33]]
+            set base [string replace $base [expr {0x3FE00 + 20}] [expr {0x3FE00 + 23}] [binary format cccc 50 17 60 0]]
+            foreach a [list -1 [expr {1024 + 4 + 130 - 128}] [expr {1024 + 8}] [expr {0x7C000 + 30 * 128}] [expr {0x7E000 + 5}] [expr {0x30000 + 2048 + 8 + 128 * 15 + 7}] [expr {0x30000 + 2048 + 16}] [expr {0x3FE00 + 40}]] {
+                set ::v [expr {$a < 0 ? $base : [string replace $base $a $a X]}]
+                mg_look
+            }
+        """)
+        r = [ln.split()[3:] for ln in (d / "margin.see").read_text().splitlines()]
+        self.assertEqual(len(r), 8)
+        changed = [[k for k in range(5) if x[k] != r[0][k]] for x in r]
+        self.assertEqual(changed, [[], [0], [], [], [1], [2], [], []])
 
     def test_the_machines_keys_move_nothing_of_a_plan(self):
         text = (ROOT / "tools/v9k/eq1/soak.tcl").read_text()
