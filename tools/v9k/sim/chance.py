@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""chance.py PREFIX [--first K] [--plays N] [--seconds S] [--noise N] (hw63f, 2026-12-22): whole games by chance. START at some moment of the attract, some round, RoboCop driven by a
+random joystick with the sound's keys F1 to F3 now and then, deaths, the name entry, the attract again; the two video chips at some distance, the processor up to 15 per cent slower, with
+an OPL4 or without, the memories full of noise as a real machine's at the power-on. On a cheat ROM F5 ends a round now and then, so that the ways between the rounds come up too; the
+invulnerable twin goes furthest. PREFIX: a build with its label files.
+
+Told, with exit 1: an error of the program (a store where there is no memory, an unknown instruction); what machine.c notes (a V9990 command over another, an unknown command, a mask not its
+layer's, an unknown port); one picture for more than STILL seconds (the title stands for eight). --noise N plays each game N times more, the same keys at the same moments but other noise in
+the memories: a picture, an effect's sample or an FM write that differs shows a byte that nobody wrote (the first 2.5 seconds, the power-on's own, left out)."""
+import argparse
+import collections
+import random
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from machine import KEY, Build, Machine, S, enter  # noqa: E402
+
+SOUND = ((6, 5), (6, 6), (6, 7))                                            # F1, F2, F3
+WAYS = (0x08, 0x08, 0x08, 0x08, 0x04, 0x01, 0x02, 0x09, 0x0A, 0x05, 0x06, 0x00)
+POWER_ON, STILL = 2.5, 12
+F5 = (7, 1)
+
+
+def game(build, seed, sec, noise):
+    """(what is told of it, its faults, its frames, its samples, its FM writes)"""
+    r = random.Random(seed)
+    opl, phase, slow = r.randrange(2), r.randrange(262), r.choice([0, 0, 5, 10, 15])
+    m = Machine(build, opl, phase, noise, slow)
+    at, rnd = r.uniform(6.0, 45.0), r.choice([1, *(k for k in KEY if k != 3)])
+    seen, bad, turns, cheat = collections.Counter(), [], 0, build.g.get("CHEAT")
+    try:
+        m.run(until=at)
+        enter(m, rnd)
+        turn, end = m.t + r.uniform(8, 70), m.t + sec
+        while m.t < end:
+            way, fire = r.choice(WAYS), r.choice([0, 0x10, 0x10, 0x20, 0x30])
+            m.joystick(way | fire)
+            k = r.choice(SOUND) if r.random() < 0.03 else None
+            if m.t > turn:
+                turn = m.t + r.uniform(15, 80)
+                if cheat:
+                    k, turns = F5, turns + 1
+            if k:
+                m.key(*k, True)
+            m.run(r.choice([0.05, 0.07, 0.12, 0.2, 0.35, 0.6]))
+            if k:
+                m.key(*k, False)
+            if r.random() < 0.7:
+                m.joystick(way)
+                m.run(0.05)
+            seen[m.peek("st_map")] += 1
+    except RuntimeError as e:
+        bad.append(str(e))
+    if m.notes():
+        bad.append("noted: " + m.notes()[:300].replace("\n", " | "))
+    f = m.frames()
+    told = (f"seed {seed}: OPL4 {opl}, {phase} lines, {slow} % slower, START at {at:.1f} s, round {rnd}: {len(f)} frames, {len(np.unique(f['h']))} pictures, "
+            f"places {dict(sorted(seen.items()))}, F5 {turns} times")
+    turn = np.concatenate([[0], np.flatnonzero(np.diff(f["h"])) + 1, [len(f) - 1]])
+    long = int(np.diff(turn).argmax())
+    if (f["t"][turn[long + 1]] - f["t"][turn[long]]) / S > STILL:
+        bad.append(f"one picture for {(f['t'][turn[long + 1]] - f['t'][turn[long]]) / S:.1f} s from {f['t'][turn[long]] / S:.1f} s on")
+    return told, bad, f, m.samples(), m.fm()
+
+
+def unlike(a, b):
+    """what two plays of one game differ in, past the power-on"""
+    out, n = [], min(len(a[2]), len(b[2]))
+    d = np.flatnonzero((a[2]["h"][:n] != b[2]["h"][:n]) & (a[2]["t"][:n] > POWER_ON * S))
+    if len(d):
+        out.append(f"{len(d)} pictures unlike, the first at {a[2]['t'][d[0]] / S:.2f} s")
+    if len(a[2]) != len(b[2]):
+        out.append(f"{len(a[2])} and {len(b[2])} frames")
+    if a[3] != b[3]:
+        out.append("the effects' samples unlike")
+    if a[4] != b[4]:
+        out.append("the FM's writes unlike")
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("prefix")
+    ap.add_argument("--first", type=int, default=0)
+    ap.add_argument("--plays", type=int, default=5)
+    ap.add_argument("--seconds", type=float, default=260.0)
+    ap.add_argument("--noise", type=int, default=0)
+    a = ap.parse_args()
+    b, faults = Build(a.prefix), 0
+    for k in range(a.first, a.first + a.plays):
+        one = game(b, k, a.seconds, k + 1)
+        bad = one[1] + [f"noise {k + 1} and {k + 1 + 1000 * n}: {x}" for n in range(1, a.noise + 1) for x in unlike(one, game(b, k, a.seconds, k + 1 + 1000 * n))]
+        faults += bool(bad)
+        print(one[0] + "".join("\n    " + x for x in bad), flush=True)
+    print(f"chance: {a.plays} games, {faults} with something told")
+    return bool(faults)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
