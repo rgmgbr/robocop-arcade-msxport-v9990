@@ -185,10 +185,11 @@ class Over1(Built):
     def test_a_whole_frame_between_the_display_off_and_the_page(self):
         c, m, log = self.run_it("v9b_over")
         k = log.index((8, 2))
-        self.assertEqual([x[0] for x in log[:k]], ["vo_wait", "sfx"])
+        self.assertEqual([x[0] for x in log[:k]], ["vo_wait"])
         self.assertEqual((log[0][2], log[k + 1][0], log[k + 1][2]), (120, "vo_wait", 2))          # two of the V9958's frames: a whole one of the V9990's
         self.assertEqual(log[k + 2:k + 8], [(9, 0), (17, 0), (18, 0), (19, 0), (20, 0), (15, self.far[30]["VO_BLACK"])])
-        self.assertEqual([x[0] for x in log[k + 8:-2]], ["vb_palw", "vo_umap", "vo_bmap", "vo_txt"])
+        self.assertEqual([x[0] for x in log[k + 8:-2]], ["vb_palw", "sfx", "vo_umap", "vo_bmap", "vo_txt"])         # (vb_palw's wait keeps the interrupts off
+        self.assertEqual(log[k + 9][1], 0x30)                                                                       # for up to a frame: the sound begins behind it)
         self.assertEqual((log[-2], log[-1][0], log[-1][2]), ((8, 0x82), "vo_wait", 240))
         self.assertEqual((m.raw[self.lab["V9_HOLD"]], c.iff), (2, 1))
 

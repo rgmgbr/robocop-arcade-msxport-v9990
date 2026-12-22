@@ -978,7 +978,13 @@ pv_q:
         ld (sfx_qh),a
         ld a,(hl)
         call pcm_req
+        if V9K                  ; (HW61) P#6 bit 0: the V9990's frame waits for the end of this (V9_GATE), and with more than some four of them
+        in a,(066h)             ; its line 227 passes, the whole frame in the bottom band's colours: the rest of the batch goes at the next VBL
+        rrca                    ; (sfx_qb keeps it; one goes in each at least, also out of the play, where that flag stays)
+        jr nc,pv_q
+        else
         jr pv_q
+        endif
 pv_s:
         pop bc
         call pv_hold

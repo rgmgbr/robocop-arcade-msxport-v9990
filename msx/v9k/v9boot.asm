@@ -810,8 +810,6 @@ vo9:    ld hl,(MV_AT+MTO_NSTORE)  ; (M1D) cell_up's store again (a new life's cl
 v9b_over:
         ld b,120
         call vo_wait
-        ld a,030h
-        call sfx
         xor a                   ; no picture waiting (none is made after the play)
         ld (VO_RDY),a
         ld b,002h               ; (TM3C) P1 still: the display off. (HW61) B's two frames of the V9958 with it, the bands' interrupts
@@ -839,6 +837,8 @@ v9b_over:
         ld a,VO_G*4
         call vb_palw
         ei
+        ld a,030h               ; the shutter's sound with the black, behind vb_palw, whose wait keeps the interrupts off for up to a
+        call sfx                ; frame (HW61: asked for before the display-off's two frames it had begun, and lost its refills there)
         xor a                   ; (the next round's v9b_rclr empties the cache and builds the HUD again: any cache cell)
         call vo_umap
         call vo_bmap

@@ -176,6 +176,7 @@ LATE = {
 BANKS = {
     (None, "snd_isr"): "the music that a V9958's VBL left to the end of the blank's work (v9_irq, V9_BUSY): that VBL cannot come amid a refill, so none is under it",
     (None, "pcm_back"): "as snd_isr: its end", (None, "map_sa"): "as snd_isr: the driver's own",
+    (None, "ps_ref60"): "as snd_isr: the refill that this tick makes itself (msx/sound.asm sr_due, sr_end; HW61): the V9990's frame, at whose end it stands, waits for a refill's end",
 }
 
 
