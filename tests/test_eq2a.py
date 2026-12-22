@@ -1,0 +1,147 @@
+"""tests/test_eq2a.py (eq2a, 2026-12-21): the ears' reader (tools/v9k/eq2/ears.py) hears the faults that it is made for, and is quiet on a game without one.
+A small game is made up here, its log and its two wave files: rounds 1 and 4 with their tunes, a boss's silence, effects from the build's own ROM (EQ2_BUILD or the
+newest build with its labels), a voice. Then one fault at a time is put into the sound itself, not into the log, but for the clock's."""
+import io
+import os
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools/v9k/eq2"))
+try:
+    import numpy as np
+    import earlib as E
+    import ears
+except ImportError:
+    np = None
+
+FS, XS = 44100, 111861
+VBL = 262 * 1368 / 21477270.0
+
+
+def build():
+    if os.environ.get("EQ2_BUILD"):
+        return os.environ["EQ2_BUILD"]
+    l = [p for p in (ROOT / "build/rom").glob("game_v9k*.snd.labels") if p.with_name(p.name.replace(".snd.labels", ".rom")).exists()]
+    return str(max(l, key=lambda p: p.stat().st_mtime))[:-len(".snd.labels")] if l else None
+
+
+def wave(path, fs, a):
+    a = np.atleast_2d(a.T).T
+    b = np.clip(np.round(a * 32767), -32768, 32767).astype("<i2").tobytes()
+    ch = a.shape[1]
+    head = b"RIFF" + (36 + len(b)).to_bytes(4, "little") + b"WAVEfmt " + (16).to_bytes(4, "little") + (1).to_bytes(2, "little") + ch.to_bytes(2, "little") + \
+        fs.to_bytes(4, "little") + (fs * ch * 2).to_bytes(4, "little") + (ch * 2).to_bytes(2, "little") + (16).to_bytes(2, "little") + b"data" + len(b).to_bytes(4, "little")
+    Path(path).write_bytes(head + b)
+
+
+class Game:
+    """40 s of round 1 and 40 s of round 4, each its tune, a fade, 2 s, the boss's tune, a stop and STAGE CLEAR"""
+
+    def __init__(self, prefix, fault=None):
+        self.fault, self.rom, self.prefix = fault, E.Rom(prefix), prefix
+        rng = np.random.default_rng(5)
+        self.log, self.T = [(0.5, "M machine opl 1 mix stems rom " + prefix), (1.0, "M wav")], 92.0
+        n = int((self.T - 1) * FS)
+        self.fm, self.wv, self.x = np.zeros(n), np.zeros(n), np.zeros(int((self.T - 1) * XS) + 9)
+        st = "opl_on 0E op_on 1 op_tune 0 op_fade 0 op_fdt 0 op_lvl 00 round %d map %d"
+        for k, (r, q) in enumerate(((1, 1), (4, 6))):
+            t = 4.0 + 44 * k
+            self.log.append((t - 2, f"s {r} {r} 0 0 0 0 0 2 0"))
+            s = st % (r, r)
+            hole = 17.0 if fault == "silence" and r == 4 else 2.1
+            for a, b, c in ((t, t + 20, q), (t + 20 + hole, t + 33, 2), (t + 35, t + 39, 11)):
+                self.log.append((a, f"M cmd {c:02X} {s}"))
+                amp = 0.10 * (0.4 if fault == "soft" and r == 4 and c == q else 1)
+                self.notes(rng, a, b, amp)
+            self.log += [(t + 20, f"M cmd FE {s}"), (t + 33, f"M cmd FF {s}")]
+            if fault == "tail" and r == 4:
+                i = int((t + 33 - 1) * FS)
+                self.fm[i:i + FS] += 0.02 * np.sin(np.arange(FS) * 0.05)
+            if fault == "click" and r == 4:
+                i = int((t + 9.1234 - 1) * FS)
+                self.fm[i:i + 40] += 0.4
+            for j, c in enumerate((0x07, 0x20, 0x25, 0x18, 0x30, 0x0B)):
+                self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18)
+            if fault == "cut" and r == 4:
+                for j in range(12):
+                    self.effect(t + 22.2 + 0.8 * j, 0x20)
+                    self.effect(t + 22.24 + 0.8 * j, 0x07)
+            self.phrase(t + 12, 0x48, s)
+        v = 2.0
+        while v < self.T - 0.1:
+            if not (fault == "clock" and 60.0 < v < 60.2):
+                self.log.append((v, "t"))
+            v += VBL
+        self.log.append((self.T, "M end " + st % (4, 4)))
+        self.log.sort(key=lambda e: e[0])
+
+    def notes(self, rng, a, b, amp):
+        t = a
+        while t < b:
+            f, m = 220 * 2 ** (rng.integers(0, 24) / 12), int(0.25 * FS)
+            i = int((t - 1) * FS)
+            env = np.minimum(1, np.arange(m) / 200) * np.exp(-np.arange(m) / (0.2 * FS)) * np.minimum(1, (m - np.arange(m)) / 200)
+            self.fm[i:i + m] += amp * env * np.sin(2 * np.pi * f * np.arange(m) / FS)
+            self.log.append((t, "0 B0 2A"))
+            t += 0.25
+
+    def effect(self, t, c, late=False):
+        row = self.rom.row(c)
+        vol = self.rom.up[row[5]]
+        for d, s in ((-0.010, f"Q {c:02X} 1234 05"), (-0.002, f"q {c:02X}"), (-0.0019, f"T {c:02X} 0 00 0"), (-0.0018, f"V {c:02X} {row[5]} {vol}"), (0.0, f"Z {c:02X}")):
+            self.log.append((t + d, s))
+        for e in [e for e in self.log if e[1].startswith("F ") and e[0] > t]:       # (an effect that this one cuts: no end of its own)
+            self.log.remove(e)
+            i = next(i for i, (u, s) in enumerate(self.log) if s == f"T {c:02X} 0 00 0" and abs(u - t + 0.0019) < 1e-9)
+            self.log[i] = (self.log[i][0], f"T {c:02X} 1 {e[1][2:4]} 999")
+        q = (self.rom.pcm(c).astype(np.int32) * vol) >> 4
+        if late:
+            q = q.copy()
+            q[1000:1008] = q[968:976] + 9
+        i0 = int((t - 1) * XS)
+        k = (np.arange(int(len(q) * XS / E.FX_RATE)) * E.FX_RATE / XS).astype(int)
+        self.x[i0:] = 0
+        self.x[i0:i0 + len(k)] = q[k][:len(self.x) - i0] / 32767 * 100
+        self.log.append((t + len(q) / E.FX_RATE, f"F {c:02X}"))
+
+    def phrase(self, t, c, s):
+        i, m = int((t - 1) * FS), int(0.5 * FS)
+        self.wv[i:i + m] += 0.3 * np.sin(np.arange(m) * 0.1) * np.exp(-np.arange(m) / 4000)
+        self.log += [(t, f"M phrase {c:02X} {s}"), (t + 0.0004, "w 68 80"), (t + 0.7, "w 68 00")]
+
+    def write(self, d):
+        d = Path(d)
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "ears.txt").write_text("".join(f"{t:.5f} {s}\n" for t, s in self.log))
+        wave(d / "all.wav", FS, np.stack([self.fm, self.wv], 1))
+        wave(d / "fx.wav", XS, self.x)
+        return d
+
+
+@unittest.skipIf(np is None or build() is None, "numpy (the shared venv) and a V9990 build with its labels are needed")
+class Ears(unittest.TestCase):
+    def hear(self, fault):
+        with tempfile.TemporaryDirectory() as t:
+            r = ears.Run(Game(build(), fault).write(Path(t) / "g"))
+            with redirect_stdout(io.StringIO()) as out:
+                bad = ears.verdict(ears.report([r], None))
+            del r
+            return bad, out.getvalue()
+
+    def test_quiet(self):
+        self.assertEqual(self.hear(None)[0], [])
+
+    def test_faults(self):
+        for fault, word in (("soft", "softer"), ("silence", "no music"), ("click", "jumps"), ("tail", "a stop"), ("ring", "wrong samples"), ("clock", "stands still"), ("cut", "cut or refused")):
+            with self.subTest(fault):
+                bad, _ = self.hear(fault)
+                self.assertTrue(any(word in b for b in bad), f"{fault}: {bad}")
+                self.assertTrue(all("round 4" in b for b in bad), bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

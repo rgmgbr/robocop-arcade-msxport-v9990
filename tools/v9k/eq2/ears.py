@@ -1,0 +1,652 @@
+#!/usr/bin/env python3
+"""tools/v9k/eq2/ears.py (eq2a, 2026-12-21): what a player hears in a whole game, round by round, held against round 1 and the arcade. Reads the runs of
+tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
+
+    ears.py RUN... [--only levels,silence,ticks,effects,ring,clicks,sum,tails,balance]     the tables (default: all)
+    ears.py RUN... --check       exit 1 when something is worse than round 1 bears (verdict() names each way)
+
+  levels    each tune as it was heard: its loudness (K weighted) beside the arcade's own of the same tune, both under round 1's; its first second; RMS and peak
+  silence   the longest stretches with no music in the sound itself, with what was asked for before and after
+  ticks     the music's clock: the VBLs lost and the ones that came late: a note held, a tune that stumbles
+  effects   what became of each effect asked for on the SCC's one slot: whole, cut (by which, after how much), refused; and what the arcade's voices would have played
+  ring      the effects' samples as the SCC gave them against the ROM's: a refill that comes late lets the ring play old samples
+  clicks    jumps of the music's wave where no note, no level and no stop is written
+  sum       openMSX's whole mix, and the OPL4's own two parts, added up: how often over the full scale
+  tails     sound where there should be none: after a stop, between two phrases, between two effects
+  balance   each effect and voice over the music that plays under it, beside the arcade's
+"""
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import earlib as E  # noqa: E402
+from earlib import FX_RATE, HOP, TUNES, TUNE_IS, db, loud, punch  # noqa: E402
+
+PLACES = {0: "the front", 1: "round 1", 2: "round 2", 3: "the bonus", 4: "round 4", 5: "round 5"}
+ORDER = ["round 1", "round 2", "the bonus", "round 4", "round 5", "the front", "the name entry"]
+VBL = 262 * 1368 / 21477270.0
+SILENT = -60.0                                      # dB: under it nobody hears the music
+CARRIERS = {0x43, 0x44, 0x45, 0x4B, 0x4C, 0x4D, 0x53, 0x54, 0x55}
+
+
+class Run:
+    def __init__(self, d):
+        self.d = Path(d)
+        self.name = self.d.name if self.d.name not in ("BON",) else self.d.parent.name
+        self.ev, self.line = [], []
+        text = (self.d / "ears.txt").read_text()
+        for ln in text[:text.rindex("\n") + 1].splitlines():
+            f = ln.split(" ")
+            self.ev.append((float(f[0]), f[1], f[2:]))
+        self.by = defaultdict(list)
+        for t, k, r in self.ev:
+            self.by[k].append((t, r))
+        m = next(r for t, r in self.by["M"] if r[0] == "machine")
+        self.opl, self.mix, self.prefix = m[2] == "1", m[4], " ".join(m[6:])
+        self.t0 = next((t for t, r in self.by["M"] if r[0] == "wav"), None)
+        self.end = self.ev[-1][0]
+        self.rom = E.Rom(self.prefix)
+        self.states = [(t, [int(x) for x in r]) for t, r in self.by["s"]]
+        self.st_t = np.array([t for t, _ in self.states])
+        self.fs, self.a = E.wav(self.d / "all.wav") if (self.d / "all.wav").exists() else (None, None)
+        self.xs, self.x = E.wav(self.d / "fx.wav") if (self.d / "fx.wav").exists() else (None, None)
+        self._f = {}
+
+    # --- where and when
+    def state(self, t):
+        i = int(np.searchsorted(self.st_t, t, "right")) - 1
+        return self.states[max(i, 0)][1]
+
+    def place(self, t):
+        s = self.state(t)
+        if s[0] == 255:
+            return "the bonus"
+        if s[1] == 0 and s[3] == 4:
+            return "the name entry"
+        return PLACES.get(s[1], f"round {s[1]}")
+
+    def cmds(self):
+        """the music's requests: (time, value 1-11, FEh, FFh)"""
+        return [(t, int(r[1], 16)) for t, r in self.by["M"] if r[0] == "cmd"]
+
+    def tunes(self):
+        """(from, to, the tune, the place where it was asked for, what ends it)"""
+        c = self.cmds() + [(self.end, 0)]
+        inits = [t for t, r in self.by["M"] if r[0] == "init"]
+        out = []
+        for (t, q), (u, n) in zip(c, c[1:]):
+            if 1 <= q <= 11:
+                cut = next((i for i in inits if t < i < u), None)
+                e = cut if cut else u
+                p = self.place(t + 0.05)
+                out.append((t, e, q, p, "a start-up" if cut else {0: "the run's end", 0xFE: "the fade", 0xFF: "the stop"}.get(n, TUNES.get(n, "?"))))
+        return out
+
+    # --- the sound: loudness frames of a stem ("L" the FM or the SCC's music, "R" the wave part or the PSG, "X" the effects)
+    def p(self, stem, weight="K"):
+        key = stem + weight
+        if key not in self._f:
+            g = E.k_gain if weight == "K" else E.flat
+            if stem == "X":
+                self._f[key] = E.frames(self.x[:, 0], self.xs, g) * self.fxg ** 2
+            else:
+                self._f[key] = E.frames(self.a[:, "LR".index(stem)], self.fs, g)
+        return self._f[key]
+
+    fxg = 1.0                                       # fx.wav's gain in openMSX's mix (fx_gain)
+
+    def music(self, weight="K"):
+        """the music's frames: the FM, or the SCC's four channels and the PSG together"""
+        return self.p("L", weight) if self.opl else self.p("L", weight) + self.p("R", weight)
+
+    def cut(self, p, t, u):
+        i, j = int(round((t - self.t0) / HOP)), int(round((u - self.t0) / HOP))
+        return p[max(0, i):max(0, j)]
+
+    def raw(self, stem, t, u):
+        a, fs, c = (self.x, self.xs, 0) if stem == "X" else (self.a, self.fs, "LR".index(stem))
+        return a[max(0, int((t - self.t0) * fs)):max(0, int((u - self.t0) * fs)), c].astype(np.float64) / 32768
+
+    def rms(self, stem, t, u):
+        x = self.raw(stem, t, u)
+        return (float(db((x ** 2).mean())), float(20 * np.log10(max(np.abs(x).max(), 1e-7)))) if len(x) else (-140.0, -140.0)
+
+
+def by_place(d):
+    return sorted(d, key=lambda p: ORDER.index(p) if p in ORDER else 99)
+
+
+# --- levels -----------------------------------------------------------------------------------------------------------------------------------------------------
+def levels(runs, arc):
+    print("LEVELS. Each tune as heard (dB, K weighted; its loud part, its first second, its first three), the same of the arcade's own; then both under round 1's $33")
+    ref = None
+    rows = []
+    for r in runs:
+        m = r.music()
+        for t, u, q, place, why in r.tunes():
+            if u - t < 1.0:
+                continue
+            p = r.cut(m, t, u)
+            rows.append((r, t, u, q, place, why, loud(p), float(db(p[:100].mean())), float(db(p[:300].mean())), r.rms("L", t, u)[1]))
+            if q == 1 and place == "round 1" and ref is None:
+                ref = rows[-1]
+    a33 = arc["tune"][0x33] if arc else None
+    print(f"{'run':8s} {'time':>7s}  {'place':15s} tune  {'length':>7s}  {'loud':>6s} {'1st s':>6s} {'3 s':>6s} {'peak':>6s} | {'arcade':>6s} {'1st s':>6s} | under round 1's: here, arcade, softer than the arcade's way by")
+    out = []
+    for r, t, u, q, place, why, l, l1, l3, pk in rows:
+        c = int(TUNES[q][1:], 16)
+        d, al, a1, ad = l - ref[6] if ref else float("nan"), 0.0, 0.0, 0.0
+        if arc:
+            a = arc["tune"][c]
+            n = min(len(a), int((u - t) / HOP))
+            al, a1 = loud(a[:max(n, 300)]), float(db(a[:100].mean()))
+            ad = al - loud(a33)
+        out.append((r, t, q, place, l, l1, d, ad))
+        print(f"{r.name:8s} {t:7.1f}  {place:15s} {TUNES[q]}  {u - t:6.1f}s  {l:6.1f} {l1:6.1f} {l3:6.1f} {pk:6.1f} | {al:6.1f} {a1:6.1f} | {d:+5.1f} {ad:+5.1f} {ad - d:+5.1f}   ({TUNE_IS[q]}; then {why})")
+    return out
+
+
+# --- silence ----------------------------------------------------------------------------------------------------------------------------------------------------
+def silences(r, least=1.0):
+    """the stretches with no music in the sound: (from, to)"""
+    m = r.music("flat")
+    q = db(m) < SILENT
+    out, i = [], 0
+    edge = np.flatnonzero(np.diff(np.concatenate([[0], q.astype(np.int8), [0]])))
+    for a, b in zip(edge[::2], edge[1::2]):
+        if (b - a) * HOP >= least:
+            out.append((r.t0 + a * HOP, r.t0 + b * HOP))
+    return out
+
+
+def silence(runs, least=1.5):
+    print(f"\nSILENCE. Every stretch of {least} s and more without music in the sound (under {SILENT:.0f} dB), what was asked for before it and what ends it")
+    worst = {}
+    for r in runs:
+        c = r.cmds()
+        for a, b in silences(r, least):
+            before = [q for t, q in c if t <= a + 0.05][-1:]
+            after = [(t, q) for t, q in c if t > a + 0.05][:1]
+            pa, pb = r.place(a), r.place(b)
+            sa = r.state(a)
+            name = {0xFE: "a fade", 0xFF: "a stop"}
+            lb = name.get(before[0], TUNES.get(before[0])) if before else "nothing yet"
+            la = "the run's end" if b > r.end - 0.3 or not after else name.get(after[0][1], TUNES.get(after[0][1]))
+            print(f"  {r.name:8s} {a:7.1f}-{b:7.1f}  {b - a:5.1f} s  {pa:>14s} -> {pb:14s} after {lb}, ended by {la}   (flow {sa[2]}, dead {sa[5]}, boss {sa[6]})")
+            k = (pa, pb)
+            if la != "the run's end" and b - a > worst.get(k, (0,))[0]:
+                worst[k] = (b - a, r.name, a)
+    return worst
+
+
+# --- the music's clock ------------------------------------------------------------------------------------------------------------------------------------------
+def ticks(runs, late=0.025):
+    print("\nTICKS. The music's VBLs while a tune plays: lost against the clock, the late ones, the longest gap (a note held that long)")
+    out = defaultdict(lambda: [0, 0.0, 0, 0.0, 0.0, []])
+    for r in runs:
+        t = np.array([x for x, _ in r.by["t"]])
+        play = [(a, u) for a, u, q, pl, why in r.tunes()]
+        for a, u in play:
+            x = t[(t >= a) & (t < u)]
+            if len(x) < 3:
+                continue
+            d = np.diff(x)
+            for i in range(0, len(d)):
+                pl = r.place(x[i])
+                o = out[pl]
+                o[0] += 1
+                o[1] += d[i]
+                if d[i] > late:
+                    o[2] += 1
+                    o[5].append((d[i], r.name, x[i]))
+                o[3] = max(o[3], d[i])
+    print(f"  {'place':15s} {'VBLs':>7s} {'seconds':>8s} {'lost':>6s} {'over 25 ms':>10s} {'longest':>9s}   the longest ones")
+    for p in by_place(out):
+        n, s, k, mx, _, l = out[p]
+        l.sort(reverse=True)
+        print(f"  {p:15s} {n:7d} {s:8.1f} {s / VBL - n:6.1f} {k:10d} {mx * 1000:7.1f}ms   " + ", ".join(f"{a * 1000:.0f} ms at {b} {c:.2f}" for a, b, c in l[:4]))
+    return out
+
+
+# --- the effects' one slot --------------------------------------------------------------------------------------------------------------------------------------
+class Fx:
+    __slots__ = ("c", "t", "place", "z", "end", "why", "n", "total", "vol", "who", "state")
+
+    def __init__(self, **k):
+        for s in self.__slots__:
+            setattr(self, s, k.get(s))
+
+
+def effects_of(r):
+    """every effect asked for on the SCC: what became of it"""
+    out, cur, want = [], None, None
+    asked = []                                      # (requests on their way: time, command, who)
+    for t, k, f in r.ev:
+        if k == "Q":
+            asked.append((t, int(f[0], 16), f[1] + ":" + f[2]))
+        elif k == "q":
+            c = r.rom.command(int(f[0], 16))
+            who = asked.pop(0) if asked else (t, 0, "?")
+            row = r.rom.row(c) if c < 0x52 else (0, 0, 0, 0, 0, 0)
+            oki = r.opl and (0x3E <= c <= 0x4F or c == 0x3B)
+            want = None
+            if oki or not row[2] or row[3] & 0x80:  # (a voice of the OPL4's; a stop; no sound)
+                continue
+            want = Fx(c=c, t=who[0], place=r.place(t), why="refused", n=0, total=row[2] - 64, vol=0, who=who[2], state=(cur.c if cur else None))
+            out.append(want)
+        elif k == "T":
+            c = int(f[0], 16)
+            left = int(f[3])
+            if cur and int(f[1]):
+                if cur.z is None:
+                    cur.why, cur.n, cur.end = f"never began, for ${c:02X}", 0, t
+                else:
+                    cur.n = min(cur.total, int((t - cur.z) * FX_RATE))
+                    cur.end = t
+                    cur.why = f"cut by ${c:02X}" if cur.n < cur.total else "whole"
+            if want is None or want.c != c:          # (the pair $3F with a cry has a row of its own)
+                want = Fx(c=c, t=t, place=r.place(t), total=r.rom.row(c)[2] - 64, who="?")
+                out.append(want)
+            want.why, cur = "?", want
+        elif k == "V" and cur:
+            cur.vol = int(f[2])
+        elif k == "Z" and cur:
+            cur.z = t
+        elif k == "F" and cur:
+            if cur.z is None:
+                cur.why, cur.n = "never began, stopped", 0
+            else:
+                cur.n = min(cur.total, int((t - cur.z) * FX_RATE))
+                cur.why = "whole" if cur.n >= cur.total else "stopped"
+            cur.end = t
+            cur = None
+    if cur and cur.z and cur.why == "?":
+        cur.n = min(cur.total, int((r.end - cur.z) * FX_RATE))
+        cur.why = "whole"
+    return out
+
+
+ENERGY = {}
+
+
+def heard(rom, c, n):
+    """the part of the effect's energy in its first n samples"""
+    if c not in ENERGY:
+        e = np.concatenate([[0.0], np.cumsum(rom.pcm(c).astype(np.float64) ** 2)])
+        ENERGY[c] = e / max(e[-1], 1.0)
+    e = ENERGY[c]
+    return float(e[min(max(int(n), 0), len(e) - 1)])
+
+
+def arcade_way(r, fx):
+    """for each effect, how many of its samples the arcade's voices would have played: a newer one takes the YM2203's voices that it needs, no others"""
+    out = []
+    for i, f in enumerate(fx):
+        use = r.rom.row(f.c)[3] & 0x3F
+        end = f.t + f.total / FX_RATE
+        for g in fx[i + 1:]:
+            if g.t >= end:
+                break
+            if r.rom.row(g.c)[3] & use:
+                end = g.t
+                break
+        out.append(int((end - f.t) * FX_RATE))
+    return out
+
+
+def effects(runs):
+    print("\nEFFECTS on the SCC's one slot (the voices $3E-$4F are the OPL4's when there is one): asked for, heard whole, cut, refused; the energy heard, and what the arcade's\n"
+          "six voices would give of the same requests; lost: heard under a quarter here and over three quarters there")
+    tot = defaultdict(list)
+    for r in runs:
+        fx = effects_of(r)
+        way = arcade_way(r, fx)
+        for f, w in zip(fx, way):
+            tot[f.place].append((r, f, heard(r.rom, f.c, f.n), heard(r.rom, f.c, w)))
+    mins = defaultdict(float)
+    for r in runs:
+        ts = np.array([t for t, _ in r.by["t"]])
+        for t in ts:
+            mins[r.place(t)] += VBL / 60
+    print(f"  {'place':15s} {'minutes':>7s} {'asked':>6s} {'whole':>6s} {'cut':>5s} {'refused':>7s} {'never began':>11s} | {'heard':>6s} {'arcade':>6s} | {'lost':>5s} {'a minute':>8s}")
+    for p in by_place(tot):
+        l = tot[p]
+        w = Counter(re.sub(r"[ ,].*", "", f.why) for _, f, _, _ in l)
+        lost = [x for x in l if x[2] < 0.25 and x[3] > 0.75]
+        print(f"  {p:15s} {mins[p]:7.2f} {len(l):6d} {w['whole']:6d} {w['cut'] + w['stopped']:5d} {w['refused']:7d} {w['never']:11d} | {np.mean([x[2] for x in l]) * 100:5.0f}% {np.mean([x[3] for x in l]) * 100:5.0f}% | "
+              f"{len(lost):5d} {len(lost) / max(mins[p], 1e-9):8.1f}")
+        c = Counter((f"${f.c:02X}", f.why if f.why != "refused" else f"refused, ${f.state or 0:02X} plays") for _, f, _, _ in lost)
+        print("      lost: " + "; ".join(f"{a} {b} x{n}" for (a, b), n in c.most_common(9)))
+        by = defaultdict(list)
+        for _, f, a, b in l:
+            by[f.c].append((a, b))
+        print("      each: " + "; ".join(f"${c:02X} x{len(v)} {np.mean([a for a, _ in v]) * 100:.0f}/{np.mean([b for _, b in v]) * 100:.0f}%" for c, v in sorted(by.items())))
+    return tot
+
+
+# --- the ring ---------------------------------------------------------------------------------------------------------------------------------------------------
+def ring_of(r):
+    """each effect that began, sample by sample: (effect, samples compared, wrong ones, the first wrong one, the gain, the delay in samples)"""
+    if r.x is None:
+        return []
+    T = 1 / FX_RATE
+    x = r.x[:, 0].astype(np.float64)
+    out = []
+    fx = [f for f in effects_of(r) if f.z is not None and f.n > 40]
+    # the delay between the log and the record, and the gain: from the first effects
+    def look(f, dl, n):
+        i = ((f.z - r.t0 + (np.arange(n) + 0.5 + dl) * T) * r.xs).astype(np.int64)
+        i = i[(i >= 0) & (i < len(x))]
+        return x[i]
+    best = Counter()
+    gains = []
+    for f in fx[:60]:
+        q = ((r.rom.pcm(f.c)[:f.n].astype(np.int32) * (f.vol or 15)) >> 4)[8:600].astype(np.float64)
+        if len(q) < 100 or not (q ** 2).sum():
+            continue
+        b = (0, 0, 0)
+        for dl in np.arange(-4, 6, 0.125):
+            y = look(f, dl, len(q) + 8)[8:]
+            if len(y) < len(q):
+                continue
+            c = (y * q).sum() / np.sqrt(((y ** 2).sum() + 1e-9) * (q ** 2).sum())
+            if c > b[0]:
+                b = (c, dl, (y * q).sum() / (q ** 2).sum())
+        if b[0] > 0.98:
+            best[b[1]] += 1
+            gains.append(b[2])
+    if not gains:
+        return []
+    g = float(np.median(gains))
+    dls = sorted(best.elements())
+    d0 = dls[len(dls) // 2]
+    r.ring_gain, r.ring_delay = g, d0
+    for f in fx:
+        q = (r.rom.pcm(f.c)[:f.n].astype(np.int32) * (f.vol or 15)) >> 4
+        b = None
+        for dl in (d0, d0 - 0.25, d0 + 0.25, d0 - 0.5, d0 + 0.5, d0 - 1, d0 + 1):
+            y = look(f, dl, len(q)) / g
+            m = min(len(y), len(q)) - 2                 # (the cut falls within a sample)
+            if m <= 8:
+                break
+            bad = np.flatnonzero(np.abs(y[7:m] - q[7:m]) > 0.75) + 7
+            if b is None or len(bad) < len(b[1]):
+                b = (m - 7, bad, dl)
+            if not len(bad):
+                break
+        if b:
+            out.append((f, b[0], len(b[1]), int(b[1][0]) if len(b[1]) else None, g, b[2]))
+    return out
+
+
+def ring(runs):
+    print("\nRING. The effects' samples as the SCC gave them against the ROM's (the first seven left out: the channel begins under them)")
+    tot = defaultdict(lambda: [0, 0, 0, 0, []])
+    for r in runs:
+        for f, n, bad, first, g, dl in ring_of(r):
+            o = tot[f.place]
+            o[0] += 1
+            o[1] += n
+            o[2] += bad
+            if bad:
+                o[3] += 1
+                o[4].append((bad, r.name, f.z, f.c, first))
+    print(f"  {'place':15s} {'effects':>7s} {'samples':>9s} {'wrong':>7s} {'in effects':>10s}   the worst")
+    for p in by_place(tot):
+        a, n, bad, k, l = tot[p]
+        l.sort(reverse=True)
+        print(f"  {p:15s} {a:7d} {n:9d} {bad:7d} {k:10d}   " + ", ".join(f"${c:02X} {b} at {nm} {t:.2f} (from {i})" for b, nm, t, c, i in l[:4]))
+    return tot
+
+
+# --- clicks -----------------------------------------------------------------------------------------------------------------------------------------------------
+def click_times(x, fs, win=0.05, ratio=5.0, least=0.004):
+    """the times at which x jumps: a step from a sample to the next more than ratio times the largest usual one about it"""
+    d = np.abs(np.diff(x.astype(np.float32)))
+    w = int(fs * 0.005)
+    n = len(d) // w
+    m = d[:n * w].reshape(n, w).max(1)
+    k = int(win / 0.005)
+    pad = np.pad(m, k, mode="edge")
+    view = np.lib.stride_tricks.sliding_window_view(pad, 2 * k + 1)
+    med = np.percentile(view, 75, axis=1)
+    hit = np.flatnonzero((m > ratio * np.maximum(med, 1e-9)) & (m > least))
+    return [(float((h * w + int(np.argmax(d[h * w:h * w + w]))) / fs), float(m[h]), float(med[h])) for h in hit]
+
+
+def clicks(runs):
+    print("\nCLICKS. The music's wave jumps five times farther than it does about there: with a note's start, a level or a stop written there, and with nothing")
+    tot = defaultdict(lambda: [Counter(), []])
+    for r in runs:
+        w = [(t, k, f) for t, k, f in r.ev if k in ("0", "1") and (0xB0 <= int(f[0], 16) <= 0xB8 or int(f[0], 16) in CARRIERS or 0x40 <= int(f[0], 16) <= 0x55)] if r.opl else \
+            [(t, k, f) for t, k, f in r.ev if k in ("S", "P")]
+        wt = np.array([t for t, _, _ in w]) if w else np.array([0.0])
+        for ch in ("L",) if r.opl else ("L", "R"):
+            for t, h, m in click_times(r.a[:, "LR".index(ch)].astype(np.float32) / 32768, r.fs):
+                at = r.t0 + t
+                i = np.searchsorted(wt, at - 0.030)
+                near = [w[j] for j in range(i, min(len(w), i + 400)) if w[j][0] < at + 0.004]
+                kind = "nothing"
+                if near:
+                    kind = "a note" if any(k in "01" and 0xB0 <= int(f[0], 16) <= 0xB8 and int(f[1], 16) & 0x20 for _, k, f in near if k in "01") else \
+                        "a key off" if any(k in "01" and 0xB0 <= int(f[0], 16) <= 0xB8 for _, k, f in near if k in "01") else "a write"
+                o = tot[r.place(at)]
+                o[0][kind] += 1
+                if kind == "nothing":
+                    o[1].append((h, r.name, at, m))
+    for p in by_place(tot):
+        c, l = tot[p]
+        l.sort(reverse=True)
+        print(f"  {p:15s} {dict(c)}   " + ", ".join(f"{h:.3f} (usual {m:.3f}) at {n} {t:.3f}" for h, n, t, m in l[:4]))
+    return tot
+
+
+# --- the sums ---------------------------------------------------------------------------------------------------------------------------------------------------
+def sums(runs, block=1 << 20):
+    print("\nSUM. The parts added up at openMSX's usual levels: the peak, and the milliseconds at or over the full scale; the OPL4's own two parts alone the same way")
+    tot = defaultdict(lambda: [0.0, 0, 0.0, 0, 0.0])
+    for r in runs:
+        n = len(r.a)
+        for a in range(0, n, block):
+            y = r.a[a:a + block].astype(np.float32) / 32768
+            ts = r.t0 + (a + np.arange(len(y))) / r.fs
+            chip = y[:, 0] + y[:, 1]
+            i = ((ts - r.t0) * r.xs).astype(np.int64)
+            z = chip + r.x[np.minimum(i, len(r.x) - 1), 0].astype(np.float32) / 32768 * r.fxg
+            for k in range(0, len(y), 4410):
+                o = tot[r.place(ts[k])]
+                c, m = np.abs(chip[k:k + 4410]), np.abs(z[k:k + 4410])
+                o[0] = max(o[0], float(m.max()))
+                o[1] += int((m >= 1.0).sum())
+                o[2] = max(o[2], float(c.max()))
+                o[3] += int((c >= 1.0).sum())
+                o[4] += len(m) / r.fs
+    print(f"  {'place':15s} {'seconds':>8s} | {'whole peak':>10s} {'over, ms':>9s} | {'OPL4 peak' if runs[0].opl else 'music peak':>10s} {'over, ms':>9s}")
+    for p in by_place(tot):
+        a, b, c, d, s = tot[p]
+        print(f"  {p:15s} {s:8.1f} | {20 * np.log10(max(a, 1e-6)):8.1f}dB {b / 44.1:9.1f} | {20 * np.log10(max(c, 1e-6)):8.1f}dB {d / 44.1:9.1f}")
+    return tot
+
+
+# --- tails ------------------------------------------------------------------------------------------------------------------------------------------------------
+def tails(runs):
+    print("\nTAILS. Sound where nothing should sound: the music from 0.3 s after a stop, the wave part with no phrase in play, the effects' channel with its slot free")
+    out = []
+    for r in runs:
+        m = r.music("flat")
+        c = r.cmds()
+        for (t, q), (u, n) in zip(c, c[1:] + [(r.end, 0)]):
+            if q == 0xFF and u - t > 0.5:
+                p = r.cut(m, t + 0.3, u - 0.02)
+                if len(p) and db(p.max()) > -70:
+                    i = int(np.argmax(p))
+                    out.append((r.name, t + 0.3 + i * HOP, "music after a stop", float(db(p.max()))))
+        if r.opl:
+            on, busy = {}, []
+            for t, k, f in r.ev:
+                if k == "w":
+                    a, v = int(f[0], 16), int(f[1], 16)
+                    if 0x68 <= a < 0x80:
+                        if v & 0x80:
+                            on.setdefault(a, t)
+                        elif a in on:
+                            busy.append((on.pop(a), t))
+            busy += [(t, r.end) for t in on.values()]
+            p = r.p("R", "flat").copy()
+            for a, b in busy:
+                p[max(0, int((a - r.t0) / HOP) - 1):int((b - r.t0) / HOP) + 4] = 0
+            for i in np.flatnonzero(db(p) > -70)[:5]:
+                out.append((r.name, r.t0 + i * HOP, "wave part with no phrase", float(db(p[i]))))
+        p = r.p("X", "flat").copy()
+        for f in effects_of(r):
+            if f.z:
+                p[max(0, int((f.z - r.t0) / HOP) - 1):int(((f.end or r.end) - r.t0) / HOP) + 3] = 0
+        for i in np.flatnonzero(db(p) > -70)[:5]:
+            out.append((r.name, r.t0 + i * HOP, "effects' channel, slot free", float(db(p[i]))))
+    for x in out[:20]:
+        print(f"  {x[0]:8s} {x[1]:8.2f}  {x[2]}: {x[3]:.1f} dB")
+    if not out:
+        print("  none")
+    return out
+
+
+# --- the balance ------------------------------------------------------------------------------------------------------------------------------------------------
+def voices_of(r):
+    """the OPL4's phrases: (time, command, place, end)"""
+    out = []
+    ph = [(t, int(f[1], 16)) for t, f in r.by["M"] if f[0] == "phrase"]
+    for t, c in ph:
+        out.append((t, c, r.place(t)))
+    return out
+
+
+def balance(runs, arc):
+    print("\nBALANCE. Each effect (its loudest 50 ms, K weighted) over the tune that plays under it, beside the arcade's own two: the difference (0: the arcade's balance)")
+    acc = defaultdict(lambda: defaultdict(list))
+    lev = defaultdict(list)
+    for r in runs:
+        m = r.music()
+        tn = r.tunes()
+        px = r.p("X")
+        ev = [(f.z, f.c, f.place, min(f.n, f.total) / FX_RATE, px) for f in effects_of(r) if f.z and f.n > 0.6 * f.total]
+        if r.opl:
+            pw = r.p("R")
+            ev += [(t, c, pl, 0.6, pw) for t, c, pl in voices_of(r)]
+        for t, c, pl, n, stem in ev:
+            now = next((x for x in tn if x[0] <= t < x[1] - 0.2), None)
+            e = punch(r.cut(stem, t, t + max(n, 0.1)))
+            lev[c].append((e, pl))
+            if now is None:
+                continue
+            tl = loud(r.cut(m, now[0], now[1]))
+            tc = int(TUNES[now[2]][1:], 16)
+            if c in arc["fx"] and tc in arc["tune"]:
+                a = punch(arc["fx"][c]) - loud(arc["tune"][tc])
+                acc[pl][c].append((e - tl, a))
+    out = {}
+    for p in by_place(acc):
+        l = acc[p]
+        alls = [x - a for v in l.values() for x, a in v]
+        out[p] = {c: (float(np.median([x for x, _ in v])), v[0][1], len(v)) for c, v in l.items()}
+        print(f"  {p:15s} all of them, the median: {np.median(alls):+.1f} dB from the arcade's")
+        print("      " + "; ".join(f"${c:02X} {m:+.0f} ({a:+.0f}: {m - a:+.1f})" for c, (m, a, n) in sorted(out[p].items())))
+    return out, lev
+
+
+# --- the verdict ------------------------------------------------------------------------------------------------------------------------------------------------
+SOFT = 3.0                                          # dB: a tune softer than round 1's by more than the arcade has it so
+REST = {0xFE: 3.0, 0xFF: 5.0}                       # seconds without music inside a round, after a fade and after a stop: round 1's 2.1 and 3.8
+WAY = {("the bonus", "round 4"): 28.0}              # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md G1)
+WAY_MOST, HELD = 11.0, 0.060                        # (HELD: seconds without a tick of the music)
+LOST = 2.0                                          # effects lost a minute, times round 1's
+
+
+def report(runs, arc, only=None):
+    """prints the tables; what verdict() needs of them"""
+    want = lambda k: only is None or k in only
+    res = {"runs": runs}
+    if want("levels"):
+        res["levels"] = levels(runs, arc)
+    if want("silence"):
+        silence(runs)
+        res["silence"] = [(r, a, b) for r in runs for a, b in silences(r, 1.5)]
+    if want("ticks"):
+        res["ticks"] = ticks(runs)
+    if want("effects"):
+        res["effects"] = effects(runs)
+    if want("ring"):
+        res["ring"] = ring(runs)
+        for r in runs:
+            print(f"  {r.name}: gain {getattr(r, 'ring_gain', 0):.2f} a step, delay {getattr(r, 'ring_delay', 0)} samples")
+    if want("clicks"):
+        res["clicks"] = clicks(runs)
+    if want("sum"):
+        res["sum"] = sums(runs)
+    if want("tails"):
+        res["tails"] = tails(runs)
+    if want("balance") and arc:
+        res["balance"] = balance(runs, arc)
+    return res
+
+
+def verdict(res):
+    """what a player hears that round 1 has not"""
+    bad = []
+    for r, t, q, place, l, l1, d, ad in res.get("levels", []):
+        if ad - d > SOFT:
+            bad.append(f"{r.name} {t:.1f} s, {place}: {TUNES[q]} is {ad - d:.1f} dB softer against round 1's $33 than the arcade has it")
+    for r, a, b in res.get("silence", []):
+        c = [q for t, q in r.cmds() if t <= a + 0.05]
+        nxt = [t for t, q in r.cmds() if t > a + 0.05]
+        if not c or not nxt or b > r.end - 0.3:
+            continue
+        pa, pb = r.place(a), r.place(b)
+        most = REST.get(c[-1], 1.5) if pa == pb and pa.startswith("round") else WAY.get((pa, pb), WAY_MOST)
+        if b - a > most:
+            bad.append(f"{r.name} {a:.1f} s, {pa}{'' if pa == pb else ' to ' + pb}: no music for {b - a:.1f} s ({most:.1f} at the most)")
+    for p, (n, s, k, mx, _, l) in res.get("ticks", {}).items():
+        for d, nm, t in sorted(l, reverse=True)[:3]:
+            if d > HELD:
+                bad.append(f"{nm} {t:.2f} s, {p}: the music stands still for {d * 1000:.0f} ms")
+    for p, (a, n, w, k, l) in res.get("ring", {}).items():
+        for b, nm, t, c, first in l[:3]:
+            bad.append(f"{nm} {t:.2f} s, {p}: the effect ${c:02X} has {b} wrong samples, from its {first}th on")
+    for p, (c, l) in res.get("clicks", {}).items():
+        for h, nm, t, m in l[:3]:
+            bad.append(f"{nm} {t:.3f} s, {p}: the music's wave jumps by {h:.3f} (usual {m:.3f}) with nothing written there")
+    for nm, t, what, v in res.get("tails", []):
+        pl = next(r.place(t) for r in res["runs"] if r.name == nm)
+        bad.append(f"{nm} {t:.2f} s, {pl}: {what} at {v:.0f} dB")
+    if "effects" in res:
+        a = {}
+        for p, l in res["effects"].items():
+            m = sum(1 for r in res["runs"] for t, _ in r.by["t"] if r.place(t) == p) * VBL / 60
+            a[p] = sum(1 for x in l if x[2] < 0.25 and x[3] > 0.75) / max(m, 0.2)
+        one = max(a.get("round 1", 0), 5.0)
+        bad += [f"{p}: {v:.1f} effects a minute cut or refused that the arcade would play, round 1 {a.get('round 1', 0):.1f}" for p, v in a.items() if v > LOST * one]
+    return bad
+
+
+def main(argv):
+    dirs = [a for a in argv if not a.startswith("--")]
+    opt = {a.split("=", 1)[0]: a.split("=", 1)[1] for a in argv if a.startswith("--") and "=" in a}
+    runs = [Run(d) for d in dirs]
+    Run.fxg = float(opt.get("--fxgain", Run.fxg))
+    arc = E.arcade(cache=opt.get("--arcade"))
+    for r in runs:
+        print(f"{r.name}: {'with' if r.opl else 'without'} an OPL4, {r.end:.0f} s, {len(r.ev)} lines, {Path(r.prefix).name}")
+    res = report(runs, arc, opt["--only"].split(",") if "--only" in opt else None)
+    bad = verdict(res)
+    print()
+    for b in bad:
+        print("NOT AS ROUND 1: " + b)
+    print(f"ears: {len(bad)} things that round 1 has not" if bad else "ears: nothing that round 1 has not")
+    return 1 if bad and "--check" in argv else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
