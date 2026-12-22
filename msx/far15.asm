@@ -70,7 +70,7 @@ BT_EDY:    equ 6               ; (F13c) the entry's rows that much lower (tools/
 
 ; --- the record: GAME OVER's end (the map's RD) or the ending's ("AL"); then restart
 x_bt_over:
-        ld a,(st_map)           ; ($1DC5E: RD = $FFB218, the map)
+        ld a,(st_map)           ; ($1DC5E: RD = $FFB218, the map; $3CE2's 3 and 4 are msx/v9k/v9text.asm m2_rec's, which plays here)
         jr q15_bto0
 x_bt_end:
         ld a,8                  ; (the ending: map 8, "AL" at $1DE5E)

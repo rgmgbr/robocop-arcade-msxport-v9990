@@ -2600,8 +2600,13 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
                                 ; `and 1` keeps restart's front mode 0), then fl_rs: RTX_MODE 8 (the front's mode 4: x_front's
                                 ; name entry, bt_entry, then the attract) after a record, 0 (the attract at once) without one
 m2_rec:                         ; (m2r5) map 2's end comes here too (fl_go: the game ends there in this build, T4)
-        ld a,(st_map)           ; ($1DC5E: RD = $FFB218, the map)
-        ld (hs_rd),a
+        ld a,(st_map)           ; ($1DC5E: RD = $FFB218, where $3CA2 has put $3CE2[map], the round's place in the game's order: the
+        cp 3                    ; maps 3 and 4 the other way round, every other map its own number)
+        jr c,m2rd
+        cp 5
+        jr nc,m2rd
+        xor 7
+m2rd:   ld (hs_rd),a
         xor a
         ld (hs_on),a            ; (the play time stops: the record takes it)
         call m2_btv
