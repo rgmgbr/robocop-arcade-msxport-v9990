@@ -18,6 +18,7 @@ The figures of the play (flow 0, no window), by round:
     end      the line at which the blank's work of a new picture ended (0: the picture's last line is over; 50: the next one's first line begins): mean, 99 of 100 under, most;
              over: how many ended after line 49.5, what they wrote after the beam had come to it (bytes of the sprites' table, of names in the window: seen), the first one's
              second, how many of them wrote such bytes
+    sat      the line at which the sprites' table of a new picture was out: 999 of 1000 under, the latest; from 50 on the picture's first lines have the old one's
     pal      the frame's palette run in the blank (lines 15 to 35; 36 on is the drawn border): its latest start and end
     band     how many lines late a band of the HUD's colours by lines ran (3 are to spare): its bands, those 1, 2, 3 late, those over 3 (seen), the most; cut: bands left amid
     dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many before it, after it, of how many, and those
@@ -107,6 +108,15 @@ def sounds(o, w, sites, ev):
     for k, v in sites["F"]:
         if k[0] == w:
             o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2]), int(v[4]), int(v[5]), int(v[6]), sum(int(n) for b, n in (x.split(":") for x in v[7:]) if int(b) <= -LOST)]
+    for k, v in sites["S"]:
+        if k[0] == w:
+            h = sorted((int(b), int(n)) for b, n in (x.split(":") for x in v[2:]))
+            n, top = sum(c for _, c in h), 0
+            for b, c in h:
+                top += c
+                if top * 1000 >= n * 999:
+                    break
+            o["sat"] = [b, float(v[1]), n]
     for k, v in sites["M"]:
         if k[0] == w:
             gap = [float(e[5]) for e in ev if e[1] == "MU" and e[2] == w and e[3:5] == ["0", str(PLAY.get(w, 0))]]      # (the play's: a set-up and an opening have longer ones)
@@ -363,6 +373,7 @@ def md(outs):
         ("The R800's time for a picture and its ticks, ms (33.4 is two frames)", lambda f: num(mean(f, "work"))),
         ("The blank's work of a new picture: the line at which it ended, 99 of 100 and the latest (from 50 on in the picture); % that ended there; % that wrote there what the beam had met (seen)",
          lambda f: f"{num(most(f, 'end', 1), 0)}, {num(most(f, 'end', 2), 0)}; {num(works(f, 0), 2)}; {num(works(f, 4), 2)}"),
+        ("The sprites' table of a new picture: the line at which it was out, 999 of 1000 and the latest (from 50 on in the picture: torn)", lambda f: f"{num(most(f, 'sat', 0), 0)}, {num(most(f, 'sat', 1), 0)}"),
         ("Line 227's palette run: the latest end (from 36 on in the border); % that ended there", lambda f: f"{num(most(f, 'pal', 1))}; {num(share(f, 'pal', 2, 3), 2)}"),
         ("The colour bands: % late by 1 to 3 lines (unseen); % later (seen); the latest",
          lambda f: f"{num(100 * sum(sum(x['band'][1:4]) for x in f if 'band' in x) / max(1, sum(x['band'][0] for x in f if 'band' in x)))}; {num(share(f, 'band', 4, 0), 3)}; {most(f, 'band', 5)}"),
@@ -419,6 +430,7 @@ def table(outs):
             if any("slow" in x for x in f):
                 line += f", slow {mean('slow'):.1f} %, work {mean('work'):.1f} ms"
             line += f" | end {col('end', 1, max):.0f} {col('end', 2, max):.0f}, over {col('over', 0, sum)}, seen {col('over', 4, sum)} ({col('over', 1, sum)} {col('over', 2, sum)})"
+            line += f" | sprites {col('sat', 0, max):.0f} {col('sat', 1, max):.0f}"
             line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}"
             line += f" | band {col('band', 0, sum)}: {col('band', 1, sum)} {col('band', 2, sum)} {col('band', 3, sum)}, seen {col('band', 4, sum)}, most {col('band', 5, max)}, cut {sum(x.get('cut', 0) for x in f)}"
             line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}, in the picture {col('dot', 5, sum)}"

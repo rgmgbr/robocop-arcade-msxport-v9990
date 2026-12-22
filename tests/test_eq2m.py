@@ -31,7 +31,7 @@ proc peek {a} { if {[info exists ::mem([expr {$a}])]} { return $::mem([expr {$a}
 proc peek16 {a} { peek $a }
 set ::pc 0x36D
 proc reg {r} { return $::pc }
-proc bn_labels {n} { array set ::bl31 {v9_pic 60 vp1 61 bw_run 0x360 v9_irq 0x3B0} }
+proc bn_labels {n} { array set ::bl31 {v9_pic 60 vp1 61 vqt2 62 bw_run 0x360 v9_irq 0x3B0} }
 proc bn_done {} {}
 rename after after0
 proc after {k t args} { if {$k eq "time"} { lappend ::later [list [expr {$::now + $t}] [join $args]] } }

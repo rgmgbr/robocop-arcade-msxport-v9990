@@ -16,6 +16,7 @@
 #   W M.R PC : n umin umax before after  h...   palette bytes in lines' blanks: master clocks after the picture's end (the true blank 60 to 288), how many before
 #                                               60 and from 288 on, and the counts by 12 clocks
 #   R M.R R# PC : n kmin kmax            registers 8, 13, 15 and 17-24 written while the picture is drawn: the lines
+#   S M.R : n max  h...                  the line on which the sprites' table of a new picture was out: the latest, the counts by 1 line
 #   O PART HOW : n min                   the OPL4's port accesses: the shortest time from one to the next (microseconds): fm|wv, sel (a register chosen after data) or dat
 #   M M.R : n long  h...                 the music driver's ticks: how many, the longest time between two (ms), the counts by 2 ms
 #   F M.R : n l e  late early wrong all  h...   the refills of an effect's ring on the SCC: how many; the least lines between a sample's writing and its playing, and
@@ -130,6 +131,14 @@ proc mg_done {} {                               ;# (v9_shown counted: the pictur
     if {$::mg_ke >= 49.5} { mg_put "LATE $::mg_w end [format %.1f $::mg_ke] vi [format %.1f $::mg_kv] sprites $::mg_ls names $::mg_ln $::mg_lx" }
 }
 proc mg_wend {} { if {$::mg_ke < 0} { set ::mg_ke [mg_k [machine_info time]] } }       ;# (V9_BUSY 0: the last byte is out; what a V9958's frame left of the music follows)
+proc mg_sat {} {                                ;# (the sprites' table is out: the names' columns are next)
+    if {!$::mg_busy} return
+    set k [mg_k [machine_info time]]
+    set a "S [ch_wh]"
+    mg_inc $a
+    mg_max $a $k
+    mg_hist $a [expr {int($k)}]
+}
 proc mg_wpoff {} { if {$::mg_wl ne ""} { debug remove_watchpoint $::mg_wl; set ::mg_wl "" } }
 proc mg_late {} { if {$::mg_busy && $::mg_wl eq ""} { set ::mg_wl [debug set_watchpoint write_io 0x60 {} mg_w0] } }
 proc mg_w0 {} {                                 ;# a byte of the picture's work after line 49.5: is the beam there already?
@@ -320,6 +329,7 @@ proc mg_dump {} {
             W { puts $f "$a : $::mg_n($a) [format {%.0f %.0f} $::mg_lo($a) $::mg_hi($a)] [mg_g n "$a <"] [mg_g n "$a >"]  [mg_hs $a]" }
             R { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) $::mg_hi($a)]" }
             O { puts $f "$a : $::mg_n($a) [format %.2f $::mg_lo($a)]" }
+            S { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             M { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             F { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) [mg_g lo "$a e" 99]]  [mg_g n "$a <"] [mg_g n "$a >"] [mg_g n "$a x"] [mg_g n "$a n"]  [mg_hs $a]" }
         }
@@ -362,6 +372,7 @@ proc mg_on {o} {
     bn_labels 31
     set ::mg_b0 $::bl31(bw_run)
     set ::mg_b1 $::bl31(v9_irq)
+    debug set_bp $::bl31(vqt2) {} mg_sat
     debug set_bp $::bl31(v9_pic) {[machine_info time] > 9} mg_i0
     debug set_bp $::bl31(vp1) {[machine_info time] > 9} mg_i1
     debug set_bp $::sk_sn(x_snd_tick) "\[peek $::rg_label(sh_8)\] == $::rg_label(SND_BANK)" mg_mus
