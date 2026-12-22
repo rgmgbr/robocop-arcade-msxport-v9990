@@ -20,7 +20,7 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(HERE, d) for d in ("hr1", "m2t45", "m2t49", "nft57")]
-from mknotes45 import W, wrap, once, bullets  # noqa: E402
+from mknotes45 import W, wrap, once, bullets, blocks  # noqa: E402
 from mknotes57 import part  # noqa: E402
 
 OLD = ("9b7207bad79fca748ec5b078b8ef9efc602c09e80fce03e273f52c1f69ff19d5",
@@ -42,6 +42,8 @@ NEW = [
     "stayed hanging in the air where he had held it, and at times out of RoboCop's reach;",
     "round 5, the clamps: RoboCop no longer shakes when he jumps against them, and a new life that a pair closes on walks free at once, as in "
     "the arcade;",
+    "round 5, the falling slabs: when two of them hit RoboCop at the same moment, he is thrown to the side that the arcade throws him to. It could "
+    "be the other one;",
     "round 5, the roof: somebody who lies shot at the lower edge of the picture keeps his colours (a hand turned blue there);",
     "BEST PLAYERS: the round that a player reached (RD) is right after rounds 4 and 5. The junk yard showed as 04 and the narcotics factory as "
     "03, the other way round than in the arcade;",
@@ -56,6 +58,7 @@ INTRO = "Test ROM 61 (on the turbo R's screen: \"ROBOCOP V9K TEST61 OPL4 MONITOR
 
 # ---- what this ROM changes in the rest: (a piece of a paragraph as it stands, what it becomes; in the page alone)
 KNOWN = []
+RIFLE = ("of a barrel, of a crate or of the police car beside POWER", "of a barrel, of a crate, of the sniper's rifle or of the police car beside POWER")
 PAGE = [("three keys, new in this test ROM:**", "three keys:**")]
 
 
@@ -78,7 +81,7 @@ def news60(t):
 def known(s, more=()):
     for a, b in (*KNOWN, *more):
         s = once(s, a, b)
-    return s
+    return blocks(s, *RIFLE, 1)
 
 
 def notes(src, shas, main_sha):
