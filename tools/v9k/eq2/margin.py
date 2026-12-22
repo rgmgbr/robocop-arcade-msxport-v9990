@@ -18,6 +18,7 @@ The figures of the play (flow 0, no window), by round:
     end      the line at which the blank's work of a new picture ended (0: the picture's last line is over; 50: the next one's first line begins): mean, 99 of 100 under, most;
              over: how many ended after line 49.5, what they wrote after the beam had come to it (bytes of the sprites' table, of names in the window: seen), the first one's
              second, how many of them wrote such bytes
+    wait     the line at which the interrupt of a new picture's frame was acknowledged (0 meant): 999 of 1000 under, the latest, how many
     sat      the line at which the sprites' table of a new picture was out: 999 of 1000 under, the latest; from 50 on the picture's first lines have the old one's
     vbl      the effects' part of the V9958's frame interrupt (msx/isr.asm pcm_vbl_go: a refill, then the sounds asked for): the share of those of 20, 30 and 40 lines or
              more, the longest; the pictures in a million whose sprites it would make late, by calculation (the two video chips at every phase of each other)
@@ -120,15 +121,19 @@ def sounds(o, w, sites, ev):
     for k, v in sites["F"]:
         if k[0] == w:
             o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2]), int(v[4]), int(v[5]), int(v[6]), sum(int(n) for b, n in (x.split(":") for x in v[7:]) if int(b) <= -LOST)]
-    for k, v in sites["S"]:
-        if k[0] == w:
+    for kind, name in (("I", "wait"), ("S", "sat")):
+        for k, v in sites[kind]:
+            if k[0] != w:
+                continue
             h = sorted((int(b), int(n)) for b, n in (x.split(":") for x in v[2:]))
             n, top = sum(c for _, c in h), 0
             for b, c in h:
                 top += c
                 if top * 1000 >= n * 999:
                     break
-            o["sat"] = [b, float(v[1]), n]
+            o[name] = [b, float(v[1]), n]
+            if kind == "I":
+                continue
             for q, x in sites["V"]:
                 if q[0] == w:
                     o["vbl"] = effects(h, [(2 * int(b) + 1, int(c)) for b, c in (y.split(":") for y in x[2:])], float(x[1]))
@@ -392,6 +397,7 @@ def md(outs):
         ("The R800's time for a picture and its ticks, ms (33.4 is two frames)", lambda f: num(mean(f, "work"))),
         ("The blank's work of a new picture: the line at which it ended, 99 of 100 and the latest (from 50 on in the picture); % that ended there; % that wrote there what the beam had met (seen)",
          lambda f: f"{num(most(f, 'end', 1), 0)}, {num(most(f, 'end', 2), 0)}; {num(works(f, 0), 2)}; {num(works(f, 4), 2)}"),
+        ("The interrupt of a new picture's frame: the line at which it was acknowledged, 999 of 1000 and the latest", lambda f: f"{num(most(f, 'wait', 0), 0)}, {num(most(f, 'wait', 1), 0)}"),
         ("The sprites' table of a new picture: the line at which it was out, 999 of 1000 and the latest (from 50 on in the picture: torn)", lambda f: f"{num(most(f, 'sat', 0), 0)}, {num(most(f, 'sat', 1), 0)}"),
         ("The effects' part of the V9958's frame interrupt, which can come amid that table: % of 20 lines or more; % of 30 or more; the longest; the pictures in a million that would be torn by it, by calculation",
          lambda f: f"{num(share3(f, 0), 2)}; {num(share3(f, 1), 3)}; {num(most(f, 'vbl', 3), 0)}; {num(share3(f, 4))}"),
@@ -451,7 +457,7 @@ def table(outs):
             if any("slow" in x for x in f):
                 line += f", slow {mean('slow'):.1f} %, work {mean('work'):.1f} ms"
             line += f" | end {col('end', 1, max):.0f} {col('end', 2, max):.0f}, over {col('over', 0, sum)}, seen {col('over', 4, sum)} ({col('over', 1, sum)} {col('over', 2, sum)})"
-            line += f" | sprites {col('sat', 0, max):.0f} {col('sat', 1, max):.0f}"
+            line += f" | frame taken {col('wait', 0, max):.0f} {col('wait', 1, max):.0f}, sprites {col('sat', 0, max):.0f} {col('sat', 1, max):.0f}"
             v = [x["vbl"] for x in f if "vbl" in x]
             if v:
                 line += " | effects' part 20+ {:.2f} 30+ {:.3f} 40+ {:.3f} %, longest {:.0f}, torn by calculation {:.0f} in a million".format(

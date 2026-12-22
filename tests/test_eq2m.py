@@ -150,6 +150,7 @@ bn_done
         d = self.run_tcl(f"set ::ch_dummy 0\nfor {{set f 1}} {{$f <= 200}} {{incr f}} {{ set ready 1; set end 30; set late 0; set dots {{80}}\n{body}\n{extra} }}\nk 201 0.5; p6 1")
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual(o["sat"], [10, 10.2, 200])
+        self.assertEqual(o["wait"], [0, 0.5, 201])
         self.assertEqual(o["vbl"][:4] + o["vbl"][5:], [4.523, 4.523, 0.0, 39.5, 199])            # (9 of 199)
         self.assertAlmostEqual(o["vbl"][4], 1e6 * 8.5 / 262 * 9 / 199, 0)                       # amid the table's 8.5 lines, by 39 and the palette run's 9: past line 50
 

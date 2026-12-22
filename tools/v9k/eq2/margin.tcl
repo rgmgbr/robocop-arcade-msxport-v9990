@@ -17,6 +17,7 @@
 #                                               60 and from 288 on, and the counts by 12 clocks
 #   R M.R R# PC : n kmin kmax            registers 8, 13, 15 and 17-24 written while the picture is drawn: the lines
 #   S M.R : n max  h...                  the line on which the sprites' table of a new picture was out: the latest, the counts by 1 line
+#   I M.R : n max  h...                  the line on which the interrupt of a new picture's frame was acknowledged (0 meant): the latest, the counts by 1 line
 #   V M.R : n max  h...                  the effects' part of the V9958's frame interrupt (the refill, then the sounds asked for: msx/isr.asm pcm_vbl_go), without those that the V9990's
 #                                        cut: the longest in lines, the counts by 2 lines. What of it comes amid the sprites' table makes that as much later
 #   O PART HOW : n min                   the OPL4's port accesses: the shortest time from one to the next (microseconds): fm|wv, sel (a register chosen after data) or dat
@@ -113,6 +114,10 @@ proc mg_vi {t} {
     if {"$m.$r" in {1.1 2.2 4.4 3.5}} { set ::mg_rdy [expr {[peek 0x3900] != 0}] } elseif {$m == 255} { set ::mg_rdy [expr {[peek $::bl9(b9_rdy)] != 0}] }
     if {$::mg_rdy} {
         set ::mg_busy 1
+        set a "I [ch_wh]"
+        mg_inc $a
+        mg_max $a $::mg_kv
+        mg_hist $a [expr {int($::mg_kv)}]
         foreach d $::mg_drawat {
             if {abs($t - $d) < 0.008 && $::mg_df eq ""} {
                 set d [file join $::mg_o [format l%07.3f $d]]
@@ -342,7 +347,7 @@ proc mg_dump {} {
             W { puts $f "$a : $::mg_n($a) [format {%.0f %.0f} $::mg_lo($a) $::mg_hi($a)] [mg_g n "$a <"] [mg_g n "$a >"]  [mg_hs $a]" }
             R { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) $::mg_hi($a)]" }
             O { puts $f "$a : $::mg_n($a) [format %.2f $::mg_lo($a)]" }
-            S - V { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
+            S - V - I { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             M { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
             F { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) [mg_g lo "$a e" 99]]  [mg_g n "$a <"] [mg_g n "$a >"] [mg_g n "$a x"] [mg_g n "$a n"]  [mg_hs $a]" }
         }
