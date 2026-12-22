@@ -34,7 +34,7 @@ NEW = [
     "below are what came out of it. Nobody has told us of any of it;",
     "the sound effects, in every round: when the two video chips are out of step, about one effect in 20 came out rough: a crackle or a stutter "
     "over a shot, a hit or, without an OPL4, a voice. Now they stay whole;",
-    "the magnet's hum as round 4 opens and the sound of GAME OVER in rounds 2, 4 and 5 were cut to pieces, on every machine. They are whole now;",
+    "the magnet's hum as round 4 opens and the sound of GAME OVER in rounds 4 and 5 were cut to pieces, on every machine. They are whole now;",
     "GAME OVER in rounds 2, 4 and 5: the scene could flash in wrong colours for one picture before the screen went black. It no longer does;",
     "GAME OVER in round 1: the whole screen could turn light grey for one picture as the text went, and a piece of the skyline could stand there "
     "for one picture before the black. Neither shows now;",
@@ -67,7 +67,8 @@ PARTS = [("of a barrel, of a crate or of the police car beside POWER", "of a bar
          ("is a little more orange, and the dot of the bullets is a lighter red", "is a little more orange, the dot of the bullets is a lighter red, and the "
           "red shoes of the roof's hostage are brown"),
          ("share one channel, so one may cut another short, as in every round", "share one channel, so one may cut another short, as in every round, and the "
-          "tune of the ten seconds after the two vehicles is softer than the arcade's")]
+          "tune of the ten seconds after the two vehicles is softer than the arcade's; as the round opens the magnet's hum is heard for 1.2 seconds, where the arcade's "
+          "cuts off after 0.14")]
 PAGE = [("three keys, new in this test ROM:**", "three keys:**")]
 
 
