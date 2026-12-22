@@ -177,9 +177,10 @@ TUNES = {
     # the kick at 0, as stage 1's)
 }
 # (HW62) $31 once more, for the arrest after round 4's boss (msx/arrest9k.asm), without an OPL. The attract's stands low, under the
-# voice $41 (test64), and the arcade has the arrest's level with stage 1's $33 (+0.3 dB). The same voices and balance, UP dB louder: UP_VOL
-# of it by the volumes, whose loudest attack just fills the SCC's 15 (no voice is cut), the rest by the SCC's waveforms;
-# the PSG's voices, 3 dB a step, by their volumes alone. 0x100 on: the port's own numbers (the capture's command below them)
+# voice $41 (test64: 6.5 dB under stage 1's $33 over the arrest's ten seconds); the arcade has the arrest level with it (+0.4 dB). The
+# same voices and balance, UP dB louder (+0.4 dB in openMSX): UP_VOL of it by the volumes, whose loudest attack just fills the SCC's 15
+# (no voice is cut), the rest by the SCC's waveforms; the PSG's voices, 3 dB a step, by their volumes alone. 0x100 on: the port's own
+# numbers (the capture's command below them)
 ARREST = 0x131
 UP, UP_VOL = 6.8, 5.4
 TUNES[ARREST] = replace(TUNES[0x31], name="arrest", amp=UP - UP_VOL, own=True,

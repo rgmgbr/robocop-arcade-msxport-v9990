@@ -112,7 +112,7 @@ start-up), one status read in each gap, **the same figures in map 1, map 2, the 
 - **The SCC and the PSG** are set by the same start-up, after the OPL4: SCC_DEF 0, the five channels on, every volume 0; PSG registers 8-10 = 0, R7 = BFh. An effect's volume is written once, by pq_take.
 - **Without an OPL4** the same start-up finds C4h reading FFh three times (90 attempts are for a chip that answers), looks for an OPL3 at C0h-C3h, and leaves the music to the SCC and the PSG as the MSX2 edition has
   it. Every rule of B, C and F holds there too; nothing of A, D and E runs. Its $31 stands 6.3 dB under round 1's $33 in the attract, on purpose, so that the voice $41 is heard over it; the arrest after round 4's
-  boss, where the arcade has the two level (+0.3 dB), asks for the same notes as a tune of their own, request 11, 6.8 dB louder (HW62; tools/msxmusic.py ARREST, test_hw62; with an OPL 11 is the jingle $3B).
+  boss asks for the same notes as a tune of their own, request 11, 6.8 dB louder: its ten seconds stand at +0.4 dB, as the arcade's own (HW62; tools/msxmusic.py ARREST, test_hw62; with an OPL 11 is the jingle $3B).
 - **An OPL3** (a cartridge without the wave part): the FM's rules, the phrases on the SCC.
 
 ## 2. The ways through the game
