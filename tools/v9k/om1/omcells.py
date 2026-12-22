@@ -228,7 +228,7 @@ def main(argv):
         print(f"\n{what} (frame/facing: size, pixels, patterns of 8 x 8): " + "; ".join(each) + f"; together {len(pats)} patterns = {32 * len(pats)} bytes")
         rep[what] = [len(pats), each]
     rep["palettes"] = same
-    json.dump(rep, open(argv[4], "w"), indent=0)
+    json.dump(rep, open(argv[5], "w"), indent=0)
 
 
 if __name__ == "__main__":

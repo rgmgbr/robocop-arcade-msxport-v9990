@@ -7,6 +7,7 @@ beside them (msx/far6.asm ty_m5), and what MAME's runs show (sections c and the 
 jyhits.py's tables and method (its docstring), with round 7's types, as step nf1's nfhits.py."""
 import re
 import sys
+import tempfile
 from collections import Counter
 from pathlib import Path
 
@@ -21,7 +22,36 @@ def records():
     """The types with a record of their own on map 5: ty_m5's list."""
     src = (J.REPO / "msx" / "far6.asm").read_text()
     m = re.search(r"\nty_m5:(.*?)(?=\nty_|\n\n\w)", src, re.S)
-    return sorted({int(a, 16) for a in re.findall(r"tr_([0-9a-f]{2})", m[1])}) if m else []
+    return sorted({int(a, 16) for a in re.findall(r"^\s+db 0([0-9A-F]{2})h, \d", m[1], re.M)}) if m else []
+
+
+def plain():
+    """msx/far6.asm as map 5 has it: the lines of maps 4 and 3 (if J4B, if J5B) out, their else parts in."""
+    out, keep = [], []
+    for ln in (J.REPO / "msx" / "far6.asm").read_text().splitlines():
+        code = ln.split(";")[0].strip()
+        if code.startswith("if "):
+            keep.append(False if re.fullmatch(r"if (J4B|J5B|J4B\+J5B|J4B\|J5B)", code) else None)
+        elif code == "else" and keep and keep[-1] is not None:
+            keep[-1] = not keep[-1]
+        elif code == "endif" and keep:
+            keep.pop()
+        if False not in keep:
+            out.append(ln)
+    return "\n".join(out)
+
+
+def port():
+    """jyhits.py's reading of the records, over that text."""
+    repo = J.REPO
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "msx").mkdir()
+        (Path(d) / "msx" / "far6.asm").write_text(plain())
+        J.REPO = Path(d)
+        try:
+            return H.port()
+        finally:
+            J.REPO = repo
 
 
 def main(argv):
@@ -36,7 +66,7 @@ def main(argv):
     H.RECORDS = tuple(t for t in records() if t in TYPES)
     print("the port's records of map 5 (msx/far6.asm ty_m5:", ", ".join(f"${t:02X}" for t in H.RECORDS) + ") against them:")
     try:
-        for t, q in H.port().items():
+        for t, q in port().items():
             a = H.arcade(p, t)
             bad = [f"{k} {q[k]} (arcade {a[k]})" for k in ("punched", "armoured", "his loss", "own loss", "knock", "bounce", "points", "margins") if q[k] != a[k]]
             hit, touch = ([f for f, b in enumerate(q["boxes"], 1) if H.boxes(p, table, t, f) not in (None, b)] for table in (0xD334, 0xCCD0))
