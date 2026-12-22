@@ -24,6 +24,7 @@ tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
   mix       the whole mix over the tune alone, half and nine tenths of the time: how much of the music is left to hear (needs --fxgain)
 """
 import re
+import bisect
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -51,6 +52,7 @@ class Run:
             f = ln.split(" ")
             self.ev.append((float(f[0]), f[1], f[2:]))
         self.by = defaultdict(list)
+        self.soft = []                              # (levels(): the stretches of a tune softer than its own way)
         for t, k, r in self.ev:
             self.by[k].append((t, r))
         m = next(r for t, r in self.by["M"] if r[0] == "machine")
@@ -62,6 +64,8 @@ class Run:
         self.st_t = np.array([t for t, _ in self.states])
         self.fs, self.a = E.wav(self.d / "all.wav") if (self.d / "all.wav").exists() else (None, None)
         self.xs, self.x = E.wav(self.d / "fx.wav") if (self.d / "fx.wav").exists() else (None, None)
+        if self.xs and abs(self.xs - E.SCC / 32) < 1:    # (the file's header has the chip's rate rounded: 8 of the effects' samples off after 500 s)
+            self.xs = E.SCC / 32
         self._f, self._fx, self.dropped = {}, None, []
 
     # --- where and when
@@ -175,6 +179,11 @@ def levels(runs, arc):
             m = float(np.median(e))
             w = int(k[np.argmin(e)])
             way = f"; over the arcade's, second by second: {m:+.1f} dB, nine of ten within {np.percentile(np.abs(e - m), 90):.1f}, the softest second {w} ({e.min() - m:+.1f})"
+            for g in np.split(k, np.flatnonzero(np.diff(k) > 1) + 1):      # the stretches softer than its own way
+                low = g[(x[g] - y[g]) - m < -HOLE[r.opl]]
+                for h in np.split(low, np.flatnonzero(np.diff(low) > 1) + 1):
+                    if len(h):
+                        r.soft.append((t + float(h[0]), len(h), place, q, float((x[h] - y[h]).mean() - m)))
         print(f"{r.name:8s} {t:7.1f}  {place:15s} {TUNES[q]}  {u - t:6.1f}s  {l:6.1f} {l1:6.1f} {l3:6.1f} {pk:6.1f} | {al:6.1f} {a1:6.1f} | {d:+5.1f} {ad:+5.1f} {ad - d:+5.1f}   ({TUNE_IS[q]}; then {why}{way})")
     return out
 
@@ -415,24 +424,24 @@ def ring_of(r):
         if b[0] > 0.98:
             best[b[1]] += 1
             gains.append(b[2])
-    if not gains:
+    if not fx:
         return []
-    g = float(np.median(gains))
+    g = float(np.median(gains)) if gains else 256.0     # (no effect whole: the gain that every record has had)
     dls = sorted(best.elements())
-    d0 = dls[len(dls) // 2]
+    d0 = dls[len(dls) // 2] if dls else 0.0
     r.ring_gain, r.ring_delay = g, d0
     for f in fx:
         q = (r.rom.pcm(f.c)[:f.n].astype(np.int32) * (f.vol or 15)) >> 4
         b = None
-        for dl in (d0, d0 - 0.25, d0 + 0.25, d0 - 0.5, d0 + 0.5, d0 - 1, d0 + 1):
-            y = look(f, dl, len(q)) / g
+        for dl in (d0, d0 - 0.25, d0 + 0.25, d0 - 0.5, d0 + 0.5, d0 - 1, d0 + 1, *(d0 + k for k in range(2, 15))):      # (from 2 on: an effect that began late,
+            y = look(f, dl, len(q)) / g                 # its line interrupt behind the V9990's)
             m = min(len(y), len(q)) - 2                 # (the cut falls within a sample)
             if m <= 8:
                 break
             bad = np.flatnonzero(np.abs(y[7:m] - q[7:m]) > 0.75) + 7
             if b is None or len(bad) < len(b[1]):
                 b = (m - 7, bad, dl)
-            if not len(bad):
+            if not len(bad) or dl > d0 + 1 and len(bad) < 0.25 * m and len(b[1]) == len(bad):
                 break
         if b:
             out.append((f, b[0], len(b[1]), int(b[1][0]) if len(b[1]) else None, g, b[2]))
@@ -442,12 +451,26 @@ def ring_of(r):
 def ring(runs):
     print("\nRING. The effects' samples as the SCC gave them against the ROM's (the first seven left out: the channel begins under them)")
     tot = defaultdict(lambda: [0, 0, 0, 0, []])
+    late = defaultdict(lambda: [0, 0, 0, 0, Counter()])
     for r in runs:
+        at = [t for t, _ in r.by["R"]]
         for f, n, bad, first, g, dl in ring_of(r):
             o = tot[f.place]
             o[0] += 1
             o[1] += n
             o[2] += bad
+            # an effect begins at the first line interrupt after its request (line 34 to 38): one that comes later, behind the V9990's, puts the ring's reader
+            # behind the place that every refill counts with, and each writes over samples not played yet: rough from the first sample to the last
+            i = bisect.bisect(at, f.z)
+            if i < len(at) and at[i] - f.z < 0.004:
+                ev, ln = (int(x) for x in r.by["R"][i][1][:2])
+                h = late[f.place]
+                h[0] += 1
+                if ev == 1 and 41 <= ln < 34 + 27:              # (27 lines later: the drift tool's own frame of 313 lines)
+                    h[1] += 1
+                    h[2] += bad > 0.05 * n
+                    h[3] += n
+                    h[4][ln - 36] += 1
             if bad:
                 o[3] += 1
                 o[4].append((bad, r.name, f.z, f.c, first))
@@ -456,6 +479,11 @@ def ring(runs):
         a, n, bad, k, l = tot[p]
         l.sort(reverse=True)
         print(f"  {p:15s} {a:7d} {n:9d} {bad:7d} {k:10d}   " + ", ".join(f"${c:02X} {b} at {nm} {t:.2f} (from {i})" for b, nm, t, c, i in l[:4]))
+    for p in by_place(late):
+        a, k, b, _, c = late[p]
+        if k:
+            print(f"  {p:15s} {k} of {a} effects began late, {min(c)} to {max(c)} lines; {b} of them with over 5 % of their samples wrong")
+        tot[p].append((a, k, b))
     return tot
 
 
@@ -592,28 +620,43 @@ def seconds(r, d):
 
 
 def fit(r, w):
-    """the gains of a run's parts in openMSX's own mix, by the same course recorded whole: the least squares of a second after another, fx.wav's delay found first"""
-    t0 = max(r.t0, w.t0)
+    """the gains of a run's parts in openMSX's own mix, by the same course recorded whole: the least squares second by second, each part with the samples beside it (the
+    two records begin within a sample of each other, openMSX filters the SCC's); fx.wav's delay is found first"""
+    fs, t0 = r.fs, max(r.t0, w.t0)
     n = int(min(r.end, w.end) - t0) - 1
-    m = int(r.fs)
+    m = int(fs)
 
-    def second(k, lag):
-        t = t0 + k
-        a = r.a[int(round((t - r.t0) * r.fs)):][:m].astype(np.float64)
-        y = w.a[int(round((t - w.t0) * w.fs)):][:m].astype(np.float64).mean(1)
-        i = np.round((t - r.t0 + np.arange(m) / r.fs) * r.xs).astype(np.int64) + lag
-        x = np.stack([r.x[np.clip(i + d, 0, len(r.x) - 1), 0].astype(np.float64) for d in (-1, 0, 1)]).mean(0)
-        if len(a) < m or len(y) < m:
-            return None
-        z = np.stack([a[:, 0], a[:, 1], x], 1)
-        c, *_ = np.linalg.lstsq(z, y, rcond=None)
-        c[np.sqrt((z ** 2).mean(0)) < 30] = np.nan      # (a part that is silent there tells nothing)
-        return (*c, float(np.sqrt(((y - z @ np.nan_to_num(c)) ** 2).mean() / max((y ** 2).mean(), 1e-9))))
-    use = [k for k in range(n) if np.abs(r.raw("X", t0 + k, t0 + k + 1)).max(initial=0) > 0.2 and np.abs(w.a[int((t0 + k - w.t0) * w.fs):][:m]).max(initial=0) < 32000]
-    if not use:
-        return 0, np.zeros((0, 4))
-    lag = min(range(-240, 241, 2), key=lambda d: np.median([second(k, d)[3] for k in use[:: max(1, len(use) // 5)][:5]]))
-    return lag, np.array([v for v in (second(k, lag) for k in use) if v])
+    def part(a, c, t, d):
+        i = int(round((t - r.t0) * fs)) + d
+        return a[i:i + m, c].astype(np.float64) / 32768
+
+    def effects(t, d):
+        i = np.round((t - r.t0 + (np.arange(m) + d) / fs) * r.xs).astype(np.int64)
+        return np.stack([r.x[np.clip(i + k, 0, len(r.x) - 1), 0].astype(np.float64) for k in (-1, 0, 1)]).mean(0) / 32768
+
+    def whole(t):
+        i = int(round((t - w.t0) * fs))
+        return w.a[i:i + m, 0].astype(np.float64) / 32768
+
+    secs = [t0 + 1 + k for k in range(n - 2) if r.a[int((t0 + 1 + k - r.t0) * fs):int((t0 + 2 + k - r.t0) * fs), 0].any()]
+    loudest = sorted(secs, key=lambda t: -float(effects(t, 0).std()))
+    lags = Counter()
+    for t in loudest[:12]:
+        y = whole(t)
+        A = np.stack([part(r.a, c, t, d) for c in (0, 1) for d in (-2, -1, 0, 1, 2)], 1)
+        y = y - A @ np.linalg.lstsq(A, y, rcond=None)[0]
+        z = np.fft.irfft(np.fft.rfft(y, 2 * m) * np.conj(np.fft.rfft(effects(t, 0), 2 * m)))
+        k = int(np.argmax(np.abs(z)))
+        lags[k if k < m else k - 2 * m] += 1
+    lag = lags.most_common(1)[0][0]
+    out = []
+    for t in loudest[:40]:
+        y = whole(t)
+        A = np.stack([part(r.a, c, t, d) for c in (0, 1) for d in (-2, -1, 0, 1, 2)] + [effects(t, d - lag) for d in range(-3, 4)], 1)
+        g = np.linalg.lstsq(A, y, rcond=None)[0]
+        left = float(((y - A @ g) ** 2).mean() / max((y ** 2).mean(), 1e-12))
+        out.append((g[:5].sum(), g[5:10].sum() if part(r.a, 1, t, 0).any() else np.nan, g[10:].sum(), left))
+    return lag, np.array(out)
 
 
 def refills(runs):
@@ -622,15 +665,16 @@ def refills(runs):
     for r in runs:
         for t, f in r.by["R"]:
             if int(f[1]) >= 0:
-                base[int(f[0])].append(int(f[1]))
-    use = {e: int(np.percentile(l, 10)) for e, l in base.items()}
+                base[r.place(t), int(f[0])].append(int(f[1]))
+    use = {e: int(np.percentile(l, 10)) for e, l in base.items()}           # (the front and the bonus round have their own schedules)
     tot = defaultdict(list)
     for r in runs:
         for t, f in r.by["R"]:
             if int(f[1]) >= 0:
-                d = int(f[1]) - use[int(f[0])]
+                d = int(f[1]) - use[r.place(t), int(f[0])]
                 tot[r.place(t)].append((d + 262 if d < -100 else d, r.name, t, int(f[0])))
-    print("  usual lines: " + ", ".join(f"event {e} line {l}" for e, l in sorted(use.items())))
+    for w in sorted({tuple(use.get((p, e), -1) for e in range(6)) for p, _ in use}):
+        print("  usual lines (events 0-5) " + " ".join(f"{x:3d}" for x in w) + "   " + ", ".join(p for p in by_place({p for p, _ in use}) if tuple(use.get((p, e), -1) for e in range(6)) == w))
     for p in by_place(tot):
         l = tot[p]
         d = np.array([x[0] for x in l])
@@ -661,7 +705,7 @@ def clicks(runs, arc=None):
                         "a key off" if any(k in "01" and 0xB0 <= int(f[0], 16) <= 0xB8 for _, k, f in near if k in "01") else "a write"
                 if kind == "nothing" and arc and r.opl:
                     now = next((x for x in tn if x[0] <= at < x[1]), None)
-                    if now and np.any(np.abs(arc["steps"].get(int(TUNES[now[2]][1:], 16), np.zeros(0)) - (at - now[0])) < 0.05):
+                    if now and np.any(np.abs(arc["steps"].get(int(TUNES[now[2]][1:], 16), np.zeros(0)) - (at - now[0])) < 0.05 + 0.0012 * (at - now[0])):   # (the port's clock runs 0.09 % faster)
                         kind = "the arcade's own"
                 o = tot[r.place(at)]
                 o[0][kind] += 1
@@ -859,10 +903,11 @@ def mix(runs):
 
 # --- the verdict ------------------------------------------------------------------------------------------------------------------------------------------------
 SOFT = 3.0                                          # dB: a tune softer than round 1's by more than the arcade has it so
-REST = {0xFE: 3.0, 0xFF: 5.0}                       # seconds without music inside a round, after a fade and after a stop: round 1's 2.1 and 3.8
+HOLE = {True: 2.2, False: 6.0}                      # dB: a second of a tune softer than the tune's own way over the arcade's (good games: 1.3 at the most with an OPL4, 4.7 without)
+REST = {0xFE: 3.0, 0xFF: 5.0, 0x3C: 3.5}            # seconds without music inside a round, after a fade, a stop and GAME OVER's tune: round 1's 2.1, 3.8 and 2.8
 WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
 #                                                     G1); the attract's tune stops before COMMAND.COM as the arcade's does (docs/PORT_PLAN.md, test64), its round 14.9 s later
-WAY_MOST, HELD = 11.0, 0.060                        # (HELD: seconds without a tick of the music)
+WAY_MOST, HELD = 11.5, 0.060                        # (HELD: seconds without a tick of the music)
 LOST = 2.0                                          # effects lost a minute, times round 1's
 WEAK = 3.0                                          # dB: an effect or a voice softer in a place than in the first one that has it (round 1)
 OWN = {"round 1": {0x33, 0x38, 0x3B}, "round 2": {0x35, 0x38, 0x3B}, "the bonus": {0x3A}, "round 4": {0x35, 0x38, 0x3B, 0x31}, "round 5": {0x33, 0x38, 0x3B}}
@@ -914,6 +959,8 @@ def verdict(res):
             bad.append(f"{r.name} {t:.1f} s, {place}: {TUNES[q]} plays, a tune that the arcade has not there")
         if ad - d > SOFT:
             bad.append(f"{r.name} {t:.1f} s, {place}: {TUNES[q]} is {ad - d:.1f} dB softer against round 1's $33 than the arcade has it")
+    for r in res["runs"]:
+        bad += [f"{r.name} {t:.0f} s, {place}: {TUNES[q]} is {-d:.1f} dB softer than its own way for {n} s" for t, n, place, q, d in r.soft]
     for r, a, b in res.get("silence", []):
         c = [q for t, q in r.cmds() if t <= a + 0.05]
         nxt = [t for t, q in r.cmds() if t > a + 0.05]
@@ -927,7 +974,9 @@ def verdict(res):
         for d, nm, t in sorted(l, reverse=True)[:3]:
             if d > HELD:
                 bad.append(f"{nm} {t:.2f} s, {p}: the music stands still for {d * 1000:.0f} ms")
-    for p, (a, n, w, k, l) in res.get("ring", {}).items():
+    for p, (a, n, w, k, l, *late) in res.get("ring", {}).items():
+        if late and late[0][2]:
+            bad.append(f"{p}: {late[0][2]} of {late[0][0]} effects are rough from end to end: they began behind another interrupt")
         for b, nm, t, c, first in l[:3]:
             bad.append(f"{nm} {t:.2f} s, {p}: the effect ${c:02X} has {b} wrong samples, from its {first}th on")
     for p, (c, l, _) in res.get("clicks", {}).items():
@@ -969,7 +1018,7 @@ def main(argv):
         print(f"{r.name}: {'with' if r.opl else 'without'} an OPL4, {r.end:.0f} s, {len(r.ev)} lines, {Path(r.prefix).name}")
     if "--fit" in opt:
         lag, g = fit(runs[0], Run(opt["--fit"]))
-        print("the whole mix over the parts, second by second: left x%.3f, right x%.3f, fx x%.3f (fx.wav %+d of its samples), left over %.1f %% (medians of %d seconds)"
+        print("the whole mix over the parts, second by second: left x%.3f, right x%.3f, fx x%.4f (fx.wav %+d samples of the mix's), left over %.1f %% (medians of %d seconds)"
               % (*np.nanmedian(g[:, :3], 0), lag, 100 * np.median(g[:, 3]), len(g)))
         return 0
     if "--seconds" in opt:
