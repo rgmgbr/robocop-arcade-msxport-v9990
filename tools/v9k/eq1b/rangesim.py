@@ -55,6 +55,7 @@ class Machine(z80mini.Z80):
         self.quiet = False              # True: a V9990 that raises no flag
         self.s0, self.s1, self.r15, self.latch = 0, 0, 0, None
         self.fill, self.ce, self.cmds = 0.0, 0.0, []    # a command's time (us), the end of the one that runs, when each began (in lines)
+        self.late = 0.0                 # lines from the VI's flag to VR's rise (openMSX: 0; the chip's: not known)
         self.out, self.inp = self.write, self.read
 
     # --- the frame
@@ -83,7 +84,7 @@ class Machine(z80mini.Z80):
         self.passing(IO)
         if p == 0x65:
             k, c = self.k % 262, (self.t / LINE % 1) * 1368
-            return (0x40 if k < 50 else 0) | (0x20 if c >= 1276 or c < 252 else 0) | (self.t < self.ce)
+            return (0x40 if k < 50 and self.lt() % 262 >= self.late else 0) | (0x20 if c >= 1276 or c < 252 else 0) | (self.t < self.ce)
         if p == 0x66:
             return self.flags
         if p in (0xE6, 0xE7):

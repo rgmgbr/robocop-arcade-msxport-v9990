@@ -80,6 +80,19 @@ class Built(unittest.TestCase):
                 self.assertEqual({k for f, k in blank.items() if f not in (5, 10)}, {15}, f"{late} lines late: {blank}")
                 self.assertEqual(c.pal[50], [11] * 3, "the last picture's colours are there (an entry of no change by lines)")
 
+    def test_a_vr_that_rises_after_the_flag(self):
+        """a chip whose VR comes up to 2 lines after its frame interrupt's flag: the palette waits for line 227 all the same, with a new picture or none"""
+        for lag in (0, 0.5, 0.9, 1.3, 2):
+            r = rangesim.Range(PRE)
+            r.c.late = lag
+            c, bad = self.frames(r, 60, new=lambda i: i % 3)
+            self.assertEqual(bad, set(), f"VR {lag} lines late")
+            first = {}
+            for f, k, clk, e in c.log:
+                if k < 50:
+                    first.setdefault(f, k)
+            self.assertEqual(set(first.values()), {15}, f"VR {lag} lines late: {first}")
+
     def test_the_colours_by_lines_are_ahead(self):
         """the bottom texts' nine colours: each there AHEAD lines before the first line that shows it, and not before the band's line"""
         r = rangesim.Range(PRE)
