@@ -62,6 +62,8 @@ PARTS = [("of a barrel, of a crate or of the police car beside POWER", "of a bar
          ("(a second at most), and a falling slab or a bullet can lose a few lines behind the score.", "(a second at most; two if you stand still as the "
           "round begins), and a falling slab or a bullet can lose a few lines behind the score, as RoboCop's neck can for one picture when a pair of "
           "clamps blows up there. A rifleman's muzzle flash can lack a small piece for one picture."),
+         ("with the three-way gun three shots that hit at once make one star", "with the three-way gun three shots that hit at once make one star, and "
+          "against a clamp or a slab from close by it is empty sooner than in the arcade (to be mended in the next test ROM)"),
          ("is a little more orange, and the dot of the bullets is a lighter red", "is a little more orange, the dot of the bullets is a lighter red, and the "
           "red shoes of the roof's hostage are brown"),
          ("share one channel, so one may cut another short, as in every round", "share one channel, so one may cut another short, as in every round, and the "
