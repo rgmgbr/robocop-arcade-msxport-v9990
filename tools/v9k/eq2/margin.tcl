@@ -34,10 +34,13 @@
 # OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order), and of the PSG's and the SCC's registers
 # OUT/lSSS.SSS.*  (::mg_drawat {S ...}: seconds of LATE lines, in a run played again): the picture's state at its first line (tools/v9k/bn2/bnshot.tcl) and, in .late, each byte that
 #   the frame's work wrote after it: LINE ADDRESS VALUE (margin.py --torn draws the picture as the beam met it)
+# OUT/sound.wav (::mg_wav 1): the whole mix from second 0.5 on, 44,100 Hz, two channels (10 MB a minute): what the OPL4 plays out of a part of its memory that the game never wrote is in
+#   no byte sent to it
 # OUT/prof.SSS.SSS  (::mg_prof {{S0 S1} ...}): between two seconds the program's place each 10 microseconds: "T LINE PC SP IFF BANK8 BANKA SEGMENT0" (margin.py --prof names the places)
 if {![info exists ::mg_see]} { set ::mg_see 0 }
 if {![info exists ::mg_prof]} { set ::mg_prof {} }
 if {![info exists ::mg_drawat]} { set ::mg_drawat {} }
+if {![info exists ::mg_wav]} { set ::mg_wav 0 }
 if {![info exists ::mg_each]} { set ::mg_each 4 }         ;# (margin.sites' W: the bytes of every fourth frame)
 set ::MG_V {Sunrise GFX9000 VRAM}
 set ::MG_R {Sunrise GFX9000 regs}
@@ -368,6 +371,7 @@ proc mg_off {} {
     if {![info exists ::mg_ff]} return
     catch mg_flush
     catch mg_fxr
+    if {$::mg_wav} { catch { record stop } }
     mg_dump
     foreach f {mg_ff mg_fe mg_fs mg_fv} { catch { close [set ::$f] } }
     unset ::mg_ff
@@ -414,6 +418,7 @@ proc mg_on {o} {
     set ::mg_sdb {}
     foreach d [debug list] { if {$d eq "PSG regs" || ([string match "*SCC*" $d] && [debug size $d] == 256)} { lappend ::mg_sdb $d } }
     foreach p $::mg_prof { after time [lindex $p 0] "mg_pr0 $p" }
+    if {$::mg_wav} { set ::mute off; set ::master_volume 75; after time 0.5 { record start -audioonly -stereo [file join $::mg_o sound.wav] } }
     after time 1.01 mg_sec
     after time 20 mg_again
 }

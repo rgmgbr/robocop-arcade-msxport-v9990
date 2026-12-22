@@ -9,7 +9,7 @@ The sets (the seeds are the same at each pace; a slow machine gets more seconds 
     m     erring hands with the plain build, a window opened now and then, deaths, GAME OVER, the front: seeds 231, 232, 234, 235
     f     F5 every 20 s: all the passages of the game: seed 241
     fill  for the power-on's contents (fill=rand, 00, FF or a seed's number): the whole game by F5, dying hands, the attract: seeds 251 to 253
-The keys: end=S (seconds), only=SEED, fill=..., see=N (the CRCs of what is shown, each N frames: margin.py --same), draw=S+S (margin.tcl's mg_drawat), prof=S-S+S-S (its mg_prof),
+The keys: end=S (seconds), only=SEED, fill=..., see=N (the CRCs of what is shown, each N frames: margin.py --same), wav=1 (the sound recorded), draw=S+S (margin.tcl's mg_drawat), prof=S-S+S-S (its mg_prof),
 every=S (a picture), and any other key of a plan (soak.tcl). Then: margin.py --watch OUT/SET_PACE..., --table, --md.
 """
 import sys
@@ -45,7 +45,7 @@ def lists(out, pre, sets):
         k = dict(y.split("=") for y in kv)
         o = Path(out).resolve() / "_".join([name, pace] + [k[y] for y in ("fill",) if y in k])
         end, only = k.pop("end", None), k.pop("only", None)
-        see, every = k.pop("see", "0"), k.pop("every", "20.0")
+        see, wav, every = k.pop("see", "0"), k.pop("wav", "0"), k.pop("every", "20.0")
         draw = k.pop("draw", "").replace("+", " ")
         prof = " ".join("{" + y.replace("-", " ") + "}" for y in k.pop("prof", "").split("+") if y)
         plans = []
@@ -59,7 +59,7 @@ def lists(out, pre, sets):
         made.append((o, f"""set ::sk_p {pre[0]}; set ::sk_f5 {pre[1]}; set ::sk_inv {pre[2]}
 set ::sk_o {o}
 set ::sk_from 1; set ::sk_to 0; set ::sk_shots {{}}; set ::sk_force {{{force}}}; set ::sk_every {every}; set ::sk_spoil {{}}; set ::sk_more 0
-set ::sk_margin 1; set ::sk_chip 1; set ::mg_see {see}; set ::mg_drawat {{{draw}}}; set ::mg_prof {{{prof}}}
+set ::sk_margin 1; set ::sk_chip 1; set ::mg_see {see}; set ::mg_wav {wav}; set ::mg_drawat {{{draw}}}; set ::mg_prof {{{prof}}}
 set ::sk_seeds {{{' '.join(plans)}}}
 """))
     return made

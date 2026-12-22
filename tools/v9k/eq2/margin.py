@@ -10,7 +10,7 @@
     margin.py --torn OUT.png PREFIX...   pictures of a run played again with ::mg_drawat: as the beam drew it, as it was meant, the dots that differ in red
     margin.py --prof RUN...          where the program was in the stretches of ::mg_prof: routine after routine, the V9990's lines, whether the interrupts were off
     margin.py --same RUN RUN...      runs of one plan whose power-on memories differ: the logic's states, the pictures (what is shown: margin.see), the sound's writes, the
-                                     frames' work, against the first run's; exit 1 at any difference
+                                     sound itself where it was recorded (::mg_wav), the frames' work, against the first run's; exit 1 at any difference
 The figures of the play (flow 0, no window), by round:
     pps      pictures a second;  hold: the frames that a picture stayed: the share of 2 or less, 3, 4, 5 or more; the longest
     slow     the share of the logic's ticks that did not come in time (a tick each second frame): the game in slow motion
@@ -556,10 +556,33 @@ def lines(d, name):
     return out
 
 
+def waves(a, b):
+    """two runs' recorded sound: None if one of them has none, else [samples (both channels), those that differ, the largest difference, the first one's second]"""
+    x, y = Path(a) / "sound.wav", Path(b) / "sound.wav"
+    if not x.exists() or not y.exists():
+        return None
+    x, y = x.read_bytes(), y.read_bytes()
+    if x[44:] == y[44:]:
+        return [(len(x) - 44) // 2, 0, 0, None]
+    import array
+    p, q = (array.array("h", z[44:len(z) - len(z) % 2]) for z in (x, y))
+    n, k, top, at = min(len(p), len(q)), abs(len(p) - len(q)), 0, None
+    for i in range(0, n, 4096):                 # (blocks: most are the same)
+        if p[i:i + 4096] != q[i:i + 4096]:
+            for j in range(i, min(n, i + 4096)):
+                if p[j] != q[j]:
+                    k, top, at = k + 1, max(top, abs(p[j] - q[j])), j / 88200 + .5 if at is None else at
+    return [max(len(p), len(q)), k, top, at]
+
+
 def same(runs):
     a, rc = runs[0], 0
     for b in runs[1:]:
         print(f"== {b} against {a}")
+        w = waves(a, b)
+        if w:
+            rc |= bool(w[1])
+            print(f"  {'the sound as heard':32s} {w[0] - w[1]} of {w[0]} samples the same" + (f"; the first other one at {w[3]} s, {w[2]} of 32768 at the most" if w[1] else ""))
         for name, what in (("soak.txt", "the logic's states and events"), ("chip.frames", "the frames' work"), ("fm.txt", "the FM's notes and levels"), ("margin.snd", "the sound chips' bytes"),
                            ("margin.see", "the pictures as shown")):
             x, y = lines(a, name), lines(b, name)

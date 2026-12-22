@@ -364,7 +364,14 @@ class Table(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as told:
             self.assertEqual(margin.same([d / "a", d / "b"]), 0)
             self.assertEqual(margin.same([d / "a", d / "c"]), 1)
+            self.assertNotIn("as heard", told.getvalue())
+            for n, at in (("a", 0), ("b", 0), ("c", 7)):
+                (d / n / "sound.wav").write_bytes(bytes(44) + bytes(88200) + bytes([at, 0]) + bytes(98))      # (44,150 samples: half a second and a little)
+            self.assertEqual(margin.same([d / "a", d / "b"]), 0)
+            self.assertEqual(margin.same([d / "a", d / "c"]), 1)
         self.assertIn("what differs there: {'palette': 1}", told.getvalue())
+        self.assertRegex(told.getvalue(), r"as heard +44150 of 44150 samples the same\n")
+        self.assertRegex(told.getvalue(), r"as heard +44149 of 44150 samples the same; the first other one at 1.0 s, 7 of 32768")
 
 
 if __name__ == "__main__":
