@@ -95,6 +95,7 @@ class Page0(unittest.TestCase):
 
 
 L3, L5 = 440, 784                       # the edges' first dots: the strip of 8 dots of flight 3 (its right end), of flight 5 (its left end)
+CQ = 2                                  # the columns that the engine queues a picture in round 5 (msx/v9k/v9r.asm mp_cqc, tools/v9k/m2d/v9mt.py V9_CQMAX)
 
 
 class Edges(Page0):
@@ -149,12 +150,12 @@ class Edges(Page0):
                 full = i == 0 or i in die                                   # (a set-up takes them all before the display goes on)
                 for w in range((x >> 3) - 1, (x >> 3) + 35):
                     c = w - 32
-                    if 0 <= c < 192 and m.rd(g["RING_F"] + (w & 63)) != w & 255 and (full or asked < 5):
+                    if 0 <= c < 192 and m.rd(g["RING_F"] + (w & 63)) != w & 255 and (full or asked < CQ):
                         m.wr(g["RING_F"] + (w & 63), w)
                         ring[w & 63] = self.column(m, c)
                         asked += not full
                 last = x >> 3
-                m.wr(g["X31_cq_more"], int(asked >= 5))
+                m.wr(g["X31_cq_more"], int(asked >= CQ))
             most = max(most, asked)
             late = bool(m.rd(g["m5_late"]))
             rows = [2 * (r & 63) + k for r in range(y + 36 >> 3, (y + 36 + 211 >> 3) + 1) for k in (0, 1)]
