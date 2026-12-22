@@ -25,7 +25,10 @@
 # OUT/margin.see (::mg_see N > 0: every Nth frame): "T M.R FLOW CRCs": what the picture shows, layer A's cells, layer B's, the sprites', the palette, the registers: only
 #   memory that a dot can come from, so that two runs whose power-on memories differ compare (margin.py --same)
 # OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order), and of the PSG's and the SCC's registers
+# OUT/lSSS.SSS.*  (::mg_drawat {S ...}: seconds of LATE lines, in a run played again): the picture's state at its first line (tools/v9k/bn2/bnshot.tcl) and, in .late, each byte that
+#   the frame's work wrote after it: LINE ADDRESS VALUE (margin.py --torn draws the picture as the beam met it)
 if {![info exists ::mg_see]} { set ::mg_see 0 }
+if {![info exists ::mg_drawat]} { set ::mg_drawat {} }
 set ::MG_V {Sunrise GFX9000 VRAM}
 set ::MG_R {Sunrise GFX9000 regs}
 set ::MG_P {Sunrise GFX9000 palette}
@@ -89,7 +92,7 @@ proc mg_flush {} {
 }
 proc mg_vi {t} {
     mg_flush
-    if {$::mg_busy} { mg_wpoff; set ::mg_busy 0 }
+    if {$::mg_busy} { mg_wpoff; set ::mg_busy 0; if {$::mg_df ne ""} { close $::mg_df; set ::mg_df "" } }
     set m [peek $::rg_label(st_map)]
     set r [peek $::rg_label(st_round)]
     set ::mg_t $t
@@ -100,6 +103,13 @@ proc mg_vi {t} {
     if {"$m.$r" in {1.1 2.2 4.4 3.5}} { set ::mg_rdy [expr {[peek 0x3900] != 0}] } elseif {$m == 255} { set ::mg_rdy [expr {[peek $::bl9(b9_rdy)] != 0}] }
     if {$::mg_rdy} {
         set ::mg_busy 1
+        foreach d $::mg_drawat {
+            if {abs($t - $d) < 0.008 && $::mg_df eq ""} {
+                set d [file join $::mg_o [format l%07.3f $d]]
+                set ::mg_df [open $d.late w]
+                bn_shot $d sk_shown
+            }
+        }
         set w [expr {(49.5 - $::mg_kv) * $::CH_L}]
         after time [expr {$w > 0 ? $w : 0.000001}] mg_late
     }
@@ -110,6 +120,7 @@ proc mg_done {} {                               ;# (v9_shown counted: the pictur
     set ::mg_ke [mg_k [machine_info time]]
     set ::mg_busy 0
     mg_wpoff
+    if {$::mg_df ne ""} { close $::mg_df; set ::mg_df "" }
     if {$::mg_ke >= 49.5} { mg_put "LATE $::mg_w end [format %.1f $::mg_ke] vi [format %.1f $::mg_kv] sprites $::mg_ls names $::mg_ln $::mg_lx" }
 }
 proc mg_wpoff {} { if {$::mg_wl ne ""} { debug remove_watchpoint $::mg_wl; set ::mg_wl "" } }
@@ -119,6 +130,7 @@ proc mg_w0 {} {                                 ;# a byte of the picture's work 
     set a [expr {([debug read $::MG_R 0] + 256 * [debug read $::MG_R 1] + 65536 * ([debug read $::MG_R 2] & 7) - 1) & 0x7FFFF}]
     set k [expr {[mg_k [machine_info time]] - 50}]
     if {$k > 211.5} { set k -1 }
+    if {$::mg_df ne ""} { puts $::mg_df "[format %.2f $k] $a $::wp_last_value" }
     if {$a >= 0x3FE00 && $a < 0x40000} { incr ::mg_ls; return }
     if {$a < 0x7C000} return
     set b [expr {$a >= 0x7E000 ? 4 : 0}]
@@ -286,7 +298,7 @@ proc mg_on {o} {
     }
     foreach a {mg_h mg_lo mg_hi mg_n mg_ot} { array unset ::$a }
     foreach {n v} {mg_t -1 mg_w "" mg_kv 0 mg_rdy 0 mg_ke -1 mg_p0 -1 mg_p1 -1 mg_np 0 mg_ls 0 mg_ln 0 mg_lx 0 mg_his {} mg_hl -1 mg_ha 0 mg_hk 0 mg_l0 - mg_lm - mg_busy 0 mg_wl "" mg_sf 0
-        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_wr 0} { set ::$n $v }
+        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_wr 0 mg_df ""} { set ::$n $v }
     array set ::mg_ot {fm -1 wv -1}
     # chip.tcl's procedures (sourced anew by each run) with these looks before them
     foreach p {ch_w1 ch_w6 ch_w3 ch_shown} { catch { rename ${p}_mg {} }; rename $p ${p}_mg }

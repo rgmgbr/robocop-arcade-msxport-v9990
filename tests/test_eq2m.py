@@ -1,6 +1,7 @@
 """The margins (eq2m): tools/v9k/eq2/margin.tcl measures frames made up here as they were made, and tools/v9k/eq2/margin.py tells a round with room from one without; the
 soak's keys "speed" and "fill" set the machine and move nothing of a seed's plan. The probe runs in a plain Tcl shell, the emulator's commands stood in for."""
 import contextlib
+import importlib.util
 import io
 import json
 import re
@@ -207,6 +208,31 @@ foreach k {rand FF 00 7} { set ::log {}; sk_fill $k; puts [join $::log |] }
         self.assertIn("{{7 machine GTM build inv speed 80}}", soak.again(run, []))
         run.plan["speed"] = "100"
         self.assertIn("{{7 machine GTM build inv}}", soak.again(run, []))
+
+
+class Torn(unittest.TestCase):
+    @unittest.skipUnless(importlib.util.find_spec("numpy"), "numpy is not here")
+    def test_a_row_shows_what_its_line_found(self):
+        """a name of row 1 changed on line 3, one of row 0 changed on line 5: the first shows whole, the second from line 6 on alone"""
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        mem = bytearray(0x80000)
+        for i in range(0x3FE00, 0x3FFF4, 4):
+            mem[i:i + 4] = b"\xe0\0\0\x10"
+        for y in range(8):
+            mem[y * 128 + 4:y * 128 + 8] = b"\x55" * 4          # pattern 1: colour 5
+        regs = [0] * 64
+        regs[6:9] = 5, 0, 0x82
+        regs[25] = 0x0C
+        pal = [0] * 256
+        pal[20:23] = 31, 7, 3
+        (d / "l.v9vram").write_bytes(mem)
+        (d / "l.v9regs").write_text(" ".join(map(str, regs)))
+        (d / "l.v9pal").write_text(" ".join(map(str, pal)))
+        (d / "l.late").write_text(f"3.20 {0x7C000 + 128} 1\n5.70 {0x7C000 + 4} 1\n")
+        a, b, k = margin.torn(d / "l")
+        self.assertEqual((k, b[0, 16].tolist(), a[0, 16].tolist(), a[5, 16].tolist(), a[6, 16].tolist()), (5.7, [31, 7, 3], [0, 0, 0], [0, 0, 0], [31, 7, 3]))
+        self.assertEqual((a[8:16, 0].tolist(), int((a != b).any(2).sum())), ([[31, 7, 3]] * 8, 6 * 8))
 
 
 class Table(unittest.TestCase):

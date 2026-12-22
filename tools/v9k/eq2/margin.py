@@ -7,6 +7,7 @@
     margin.py --watch OUT... [S]     judges each run of these lists as it ends (and tidies it), until each has its ALL or nothing has come for S seconds (900)
     margin.py --table OUT...         the runs judged so far: for each round the pace at which it first leaves a rule that it keeps at 100 %, then figure by figure
     margin.py --md OUT...            the same figures as Markdown tables, a round a row and a pace a column
+    margin.py --torn OUT.png PREFIX...   pictures of a run played again with ::mg_drawat: as the beam drew it, as it was meant, the dots that differ in red
     margin.py --same RUN RUN...      runs of one plan whose power-on memories differ: the logic's states, the pictures (what is shown: margin.see), the sound's writes, the
                                      frames' work, against the first run's; exit 1 at any difference
 The figures of the play (flow 0, no window), by round:
@@ -396,6 +397,46 @@ def table(outs):
     return 0
 
 
+# --- a picture whose work ran into it
+def torn(prefix):
+    """the picture as the beam met it (each row by the state that its line found: the dump at the first line, then the late bytes), the one that was meant, the late bytes' last line"""
+    import numpy as np
+    import v9990screen as V
+    d = V.load(str(prefix))
+    late = [(float(a), int(b), int(c)) for a, b, c in (ln.split() for ln in Path(f"{prefix}.late").read_text().splitlines())]
+    mem, out, y = bytearray(d.vram), np.zeros((212, 256, 3), np.int64), 0
+    draw = lambda: np.array(V.render(V.Dump(bytes(mem), d.regs, d.pal, d.info, d.bands))[0], np.int64).reshape(212, 256, 3)  # noqa: E731
+    pic = draw()
+    for i, (k, a, v) in enumerate(late):
+        row = max(0, int(k) + 1)                # (a byte written on line K is met from line K + 1 on)
+        if row > y:
+            pic = draw()
+            out[y:row] = pic[y:row]
+            y = row
+        mem[a] = v
+    pic = draw()
+    out[y:] = pic[y:]
+    return out, pic, max((k for k, _, _ in late), default=-1)
+
+
+def torn_sheet(prefixes, png):
+    import numpy as np
+    from PIL import Image
+    rows = []
+    for p in prefixes:
+        a, b, k = torn(p)
+        diff = (a != b).any(2)
+        ys = np.nonzero(diff.any(1))[0]
+        print(f"{p}: the work ended on the picture's line {k:.1f}; {int(diff.sum())} dots differ from the picture that was meant" + (f", rows {ys[0]} to {ys[-1]}" if len(ys) else ""))
+        mark = b // 3
+        mark[diff] = (31, 0, 0)
+        gap = np.full((212, 8, 3), 31, np.int64)
+        rows.append(np.concatenate([a, gap, b, gap, mark], 1))
+    pic = (np.concatenate(rows) * 255 // 31).astype(np.uint8)
+    im = Image.fromarray(pic)
+    im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(png)
+
+
 # --- the power-on contents
 SKIP = {"P", "I"}
 
@@ -443,6 +484,9 @@ def main(a):
         return table(a[2:])
     if len(a) > 2 and a[1] == "--md":
         return md(a[2:])
+    if len(a) > 3 and a[1] == "--torn":
+        torn_sheet(a[3:], a[2])
+        return 0
     if len(a) > 3 and a[1] == "--same":
         return same(a[2:])
     print(__doc__, file=sys.stderr)
