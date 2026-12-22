@@ -1304,7 +1304,7 @@ j5i_sp: ld a,FAR43_BANK         ; (g_spw's jump) the spawner; then the slabs' an
         ld a,FAR17_BANK
         ld hl,X17_x_sb_tick-RS5_17
         jp fx_far
-j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push, then his shots: both before the objects' ticks, as his task before task_19
+j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push (its end), then his shots: before the objects' ticks, as his task before task_19
         or a
         call nz,J5_CP
         ld hl,pk_f              ; (nf8) a spent shot's spark stands at the shot's place, not a step on (msx/enemies.asm sk_put's CBh is for
@@ -1587,15 +1587,29 @@ j5p3:   ld a,h
         call oph_at
         ld a,256-9
         ret
-j5i_cp: ld e,a                  ; (j5i_pk) A = the clamps' push of the last tick ($FFB3C8, a signed byte, used once): it takes the place
-        xor a                   ; of this tick's x step in the states that move him by it (player_move_by: 0, 1, 3 and 4)
-        ld (CL_P),a
-        ld a,(r_state)
-        cp 2
+; --- (hw61) the clamps' push (CL_P: $FFB3C8, a signed byte in px, from the objects' last turn; it lives one tick) stands in his move, as the
+; arcade's: before the view's edges, the probes of the ground and his shot. It takes the place of one step of his, by his state:
+; - 0, on the ground: the walk's ($182D4). On the round's gun draw he has no move, and no push either ($17C24);
+; - 1, in the air: the jump's own 1.5 px alone ($18DDE, $FFB256). The steering ($FFB25A) stays: with the stick against a closing clamp he
+;   goes back with it by half a pixel a tick. Up to test ROM 60 the push took both, once his tick was over: 3 px on, 4 px back;
+; - 4, hit: the knock's 2.25 px ($183DE). Its slowing stays; it lasts until the pair takes him (MAME: tools/v9k/hw61c/cl_lab.lua);
+; - 2 and 3, still at a hostage's death or caught ($1832C): he has no step, the push alone moves him
+j5i_ax: ld a,(CL_P)             ; (sa_ax) HL = the steering
+        or a
+        jp z,cr_airx
+        ld de,(r_push)
+        push de
+        ld d,a
+        ld e,0
+        ld (r_push),de
+        call cr_airx
+        pop de
+        ld (r_push),de
+        ret
+j5i_pa: call X10_pg_aim_x-RS5_10        ; (pga_j) his aim and his step on the ground
+j5i_c0: ld a,(CL_P)             ; his x = the tick's first + the push, if there is one; the fraction stays
+        or a
         ret z
-        cp 5
-        ret nc
-        ld a,e
         ld l,a
         rla
         sbc a,a
@@ -1603,6 +1617,37 @@ j5i_cp: ld e,a                  ; (j5i_pk) A = the clamps' push of the last tick
         ld de,(r_lastx)
         add hl,de
         ld (rx),hl
+        ret
+j5i_kt: ld a,(CL_P)             ; (st_knock; FAR10 at A000h) the knock's tick: its edges, its wall and its end see the place that he comes to,
+        or a                    ; so that the push goes before it. Its first tick notes his place and his side: there after it
+        jp z,kb_tick
+        ld a,(r_f237)
+        rla
+        jr nc,j5kt1
+        call J5_KD
+        jp kb_tick
+j5kt1:  call kb_tick
+        call J5_KD
+        jp r_clamp
+j5i_kd: ld a,(CL_P)             ; his x + the push, less the 2.25 px that the tick gives him
+        ld d,a
+        ld e,0
+        ld hl,-0240h
+        ld a,(r_kdir)
+        cp 2
+        jr z,j5kd1
+        ld hl,0240h
+j5kd1:  add hl,de
+        ex de,hl
+        jp add_rx
+j5i_cp: ld a,(r_state)          ; (j5i_pk: his tick is over and there was a push) the two states with no step; then it is spent
+        sub 2
+        cp 2
+        jr nc,j5cp1
+        call J5_C0
+        call r_clamp
+j5cp1:  xor a
+        ld (CL_P),a
         ret
 ; --- the camera's locks as the arcade's: task_06 ($4170) sets them in every tick, also in one with no step, on the camera before its
 ; step: to the right, where the block that its step would bring in is empty (and the step ends at the 16-px line before it), to the
@@ -1791,6 +1836,11 @@ J5_KH:     equ J6_AT+j5i_kh-j6_img
 J5_WS:     equ J6_AT+j5i_ws-j6_img
 J5_OW:     equ J6_AT+j5i_ow-j6_img
 J5_CP:     equ J6_AT+j5i_cp-j6_img
+J5_AX:     equ J6_AT+j5i_ax-j6_img
+J5_PA:     equ J6_AT+j5i_pa-j6_img
+J5_C0:     equ J6_AT+j5i_c0-j6_img
+J5_KT:     equ J6_AT+j5i_kt-j6_img
+J5_KD:     equ J6_AT+j5i_kd-j6_img
 J5_TW:     equ J6_AT+j5i_tw-j6_img
 J5_CA:     equ J6_AT+j5i_ca-j6_img
 J5_CD:     equ J6_AT+j5i_cd-j6_img
@@ -1989,11 +2039,11 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw ed_clr
         db 0CDh
         dw t5_ec
-        dw pga_j                ;   RoboCop's ground there, in the air, hit
+        dw pga_j                ;   RoboCop's ground there (hw61: J5_PA, the clamps' push in his step), in the air, hit
         db 0C3h
         dw pg_aim
         db 0C3h
-        dw X10_pg_aim_x-RS5_10
+        dw J5_PA
         dw pgg_j
         db 0C3h
         dw pg_ground
@@ -2004,6 +2054,16 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw pg_air
         db 0C3h
         dw X10_pg_air_x-RS5_10
+        dw sa_ax                ; (hw61) the clamps' push in the air
+        db 0CDh
+        dw cr_airx
+        db 0CDh
+        dw J5_AX
+        dw st_knock             ;   and in his knock
+        db 021h
+        dw kb_tick
+        db 021h
+        dw J5_KT
 j5_hke:
         if (j5_hke-j5_hook) & 7
         error "msx/v9k/v9gate5.asm: j5_hook's records are 8 bytes"

@@ -513,6 +513,7 @@
 0x18280	function	player_hit_b
 0x18290	function	player_move
 0x182ba	label	player_move_by
+0x1832c	label	player_pushed
 0x183de	label	player_knock_move
 0x18450	function	player_clamp
 0x184d6	function	player_attack

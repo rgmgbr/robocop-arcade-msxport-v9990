@@ -379,7 +379,7 @@ sa4:
 sa5:
         ld (r_steer),hl
         ; $18DB6: x += steering + push (and the crates' wall: crates.asm); the fall speed grows by 100
-        call cr_airx
+sa_ax:  call cr_airx            ; (hw61: on map 3 a call of J5_AX: the clamps' push)
         ld hl,(r_v254)
         ld de,100
         add hl,de
