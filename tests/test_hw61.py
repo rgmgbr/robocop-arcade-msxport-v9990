@@ -169,6 +169,36 @@ class Line(Built):
                     self.assertEqual((chip.log, chip.pal, c.iff), ([(14, 20)], [0] * 48, iff))
 
 
+class Over1(Built):
+    """round 1's GAME OVER (msx/v9k/v9boot.asm v9b_over) and the way to the front behind it (v9b_fblk): rule 15 of docs/HW_V9990.md, as in the other rounds"""
+
+    def run_it(self, name):
+        c, m, chip = self.cpu(30)
+        l30, log = self.far[30], chip.log
+        for k in ("vo_wait", "vo_umap", "vo_bmap", "vo_txt", "vb_palw", "vf_ce"):
+            c.traps[l30[k]] = lambda z, k=k: log.append((k, z.r["A"], z.r["B"]))
+        c.traps[self.lab["sfx"]] = lambda z: log.append(("sfx", z.r["A"], 0))
+        c.iff = int(name == "v9b_over")
+        c.call(l30[name])
+        return c, m, log
+
+    def test_a_whole_frame_between_the_display_off_and_the_page(self):
+        c, m, log = self.run_it("v9b_over")
+        k = log.index((8, 2))
+        self.assertEqual([x[0] for x in log[:k]], ["vo_wait", "sfx"])
+        self.assertEqual((log[0][2], log[k + 1][0], log[k + 1][2]), (120, "vo_wait", 2))          # two of the V9958's frames: a whole one of the V9990's
+        self.assertEqual(log[k + 2:k + 8], [(9, 0), (17, 0), (18, 0), (19, 0), (20, 0), (15, self.far[30]["VO_BLACK"])])
+        self.assertEqual([x[0] for x in log[k + 8:-2]], ["vb_palw", "vo_umap", "vo_bmap", "vo_txt"])
+        self.assertEqual((log[-2], log[-1][0], log[-1][2]), ((8, 0x82), "vo_wait", 240))
+        self.assertEqual((m.raw[self.lab["V9_HOLD"]], c.iff), (2, 1))
+
+    def test_the_black_before_the_fronts_registers(self):
+        c, m, log = self.run_it("v9b_fblk")
+        self.assertEqual(log[0], ("vb_palw", 0, 48))
+        self.assertEqual([x[0] for x in log[1:20]], list(range(6, 25)))
+        self.assertEqual(log[20][0], "vf_ce")
+
+
 class Ring(unittest.TestCase):
     """the effects' samples as the SCC plays them, against the ROM's"""
     @classmethod
