@@ -34,7 +34,15 @@ THINGS = {"turret": 1.0, "spike": 2.0, "box": 1.0}
 FLIGHTS = 1.5
 LIMITS = (508, 60)                          # the patterns that the front with its flights and the back may take
 TUNE = 60
-START = None
+# One of 27 long searches (seed 5: 19.57 where the lowest is 19.35; it has the fewest patterns and, unlike the lower ones, no hue swapped on the
+# bridge's boxes): the walk's three scenes, entries 1 to 15; START_OWN: the boss's entries, the first and how many. A build only settles from it
+START = (((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (15, 11, 4), (1, 3, 9), (4, 13, 22), (17, 17, 17), (6, 8, 10), (0, 0, 0), (9, 1, 0),
+          (16, 18, 20), (20, 5, 0), (0, 3, 23)),
+         ((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (15, 11, 4), (1, 3, 9), (4, 13, 22), (17, 17, 17), (6, 8, 10), (0, 0, 0), (1, 0, 13),
+          (16, 18, 20), (20, 5, 0), (0, 3, 23)),
+         ((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (15, 11, 4), (0, 0, 9), (4, 13, 22), (17, 17, 17), (6, 8, 10), (0, 0, 0), (1, 0, 13),
+          (16, 18, 20), (0, 10, 27), (0, 3, 23)))
+START_OWN = (6, 9)
 H = C.WY0 + 256
 
 
@@ -251,9 +259,21 @@ def nearest(S, colours, tops, hud):
     return out
 
 
+def car_pens(bank):
+    """The police car's pens in the first scene's colours: {16 x palette + pen: entry}. It is nearly all greys, which the street has (mean dE 2.6;
+    rounds 2 to 5's own band for it: 2.6). Its lamp's middle red takes the dark one, so that it still blinks in three steps."""
+    out = {}
+    for p in (4, 5):
+        near = V.nearest(C.pal()[256 + 16 * p + 1:256 + 16 * p + 16], bank[1:]) + 1
+        out.update({16 * p + 1 + i: int(e) for i, e in enumerate(near)})
+    reds = [e for e in range(1, 16) if bank[e][0] > 2 * bank[e][1] + 4 and bank[e][0] > 2 * bank[e][2] + 4]
+    out[16 * 4 + 4] = min(reds, key=lambda e: bank[e][0])
+    return out
+
+
 def fit(seeds=range(2), view=None, kicks=40, hud=NTOP, log=False, tune=TUNE, lam=TU.LAM, start=None, free=True, seconds=None, own=KBOSS, limits=LIMITS):
-    """seeds, kicks: the search's starts and kicks; tune: the kicks of each one's tuning; start: the entries' colours (scenes x 15 x 3) in the
-    search's place, without kicks; own: the boss's entries."""
+    """seeds, kicks: the search's starts and kicks; tune: the kicks of each one's tuning; start: the walk's scenes (START's form) in the search's
+    place, without kicks; own: how many entries the boss has."""
     view = view or View()
     ns = view.ns
     bi, bn = items_of(view, 0)
@@ -293,7 +313,9 @@ def fit(seeds=range(2), view=None, kicks=40, hud=NTOP, log=False, tune=TUNE, lam
             P, a = B4.numbers(S, lines, ((bn, 0), (fn, off)), None)
         else:
             S.hud = hud
-            c = np.asarray(start)
+            c = np.asarray(tuple(start) + (start[-1],)).copy()
+            assert START_OWN[1] == own
+            c[-1, START_OWN[0] - 1:START_OWN[0] - 1 + own] = FAKE[:own]
             P, a = (c[..., 0] * 1024 + c[..., 1] * 32 + c[..., 2]).T, nearest(S, c, tops, hud)
         T = TU.Tune(S, N, tiles, limits, hud, lam, seed, free)
         P, a, v = T.run(P, a, tune if start is None else 0, log, seconds)
@@ -342,6 +364,7 @@ def fit(seeds=range(2), view=None, kicks=40, hud=NTOP, log=False, tune=TUNE, lam
     pens = {"boss": {p: at[g] for p, g in pen_of.items()}}
     for k, it in enumerate(ti):
         pens.setdefault(it["layer"], {})[it["pen"]] = int(a[off + len(fi) + k])
+    pens["car"] = car_pens(banks[0])
     rep = {"scenes": loss(view, banks, (idxB, idxA)), "boss": bde}
     for q in ("back", "front", "turret", "spike", "box"):
         rep[q] = B4.de(S, P, a, lambda i, q=q: i["layer"] == q)

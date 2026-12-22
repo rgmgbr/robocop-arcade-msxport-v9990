@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """om3_sprites.py: every sprite picture of round 7 as records of 16 x 16 pieces in the V9990's banks.
 
-    build(fit, car) -> Book: the records and the places (ENTAB numbers, the named tables) that hold them
+    build(fit) -> Book: the records and the places (ENTAB numbers, the named tables) that hold them
 
 Round 4's records are round 7's wherever the arcade's pictures are the same, so that one code draws both: every ENTAB number that round 7
 uses of round 4's keeps its value (KEEP, TYPES), as do round 5's for weapon 2's shot and the sniper's second flash (OF5); what round 7 never
-shows is out (FFFFh). Banks 1 to 3 are round 4's, but for four entries of bank 1 (FREE1): on this map only the police car and the sniper wear
-them, both long gone at camera x 800, where the last scene of the walk begins; from there on they hold the dome robots' greys (the arcade's
-palette 13, which had no place in the banks) and RoboCop's navy, for his jumps on the bridge under the HUD's top group (N7_TMAP).
+shows is out (FFFFh). Banks 1 to 3 are round 4's, but for four entries of bank 1 (FREE1): on this map only the sniper wears
+them, long gone at camera x 800, where the last scene of the walk begins; from there on they hold the dome robots' greys (the arcade's
+palette 13, which had no place in the banks) and RoboCop's navy, for his jumps on the bridge under the HUD's top group (N7_TMAP). So the car,
+who meets the sniper on the screen here, has left bank 1: it is drawn in bank 0, whose greys are its own, and needs no band of the HUD's kind.
 
 Round 7's own pictures stand at numbers from NEW_AT on:
 - the dome robot $1C (palette 13: bank 1) and the flame over its ninth picture; its bomb; the bomb's burst is the explosion's record;
@@ -37,10 +38,11 @@ NEW_AT = 3358                                                      # the first n
 FREE1 = (4, 8, 13, 14)                                             # bank 1's entries that the last scene has for itself
 NAVY = 8                                                           # of them his navy: round 5's entry for it
 FIRE = [e for e in range(1, 16) if e not in FREE1]                 # what a picture shown over the whole map may wear in bank 1
-ROW_ROBOT, ROW_TURRET, ROW_SPIKE, ROW_BOX, ROW_FIRE = 20, 21, 22, 23, 24                   # rows of the pen maps after round 4's twenty
-ROWS = 25
+ROW_ROBOT, ROW_TURRET, ROW_SPIKE, ROW_BOX, ROW_FIRE, ROW_CAR = 20, 21, 22, 23, 24, 25      # rows of the pen maps after round 4's twenty
+ROWS = 27                                                          # (the car's two palettes: ROW_CAR, + 1)
 TANK = 6                                                           # the gun number of the flamethrower's tank
 OWN_ROWS = {0x1C: ROW_ROBOT, 0x1F: ROW_TURRET, 0x17: ROW_SPIKE, 0x1B: ROW_BOX}
+CAR_TYPE = 0x19
 SPIKE_BLUE = (5, 6, 7, 8)                                          # palette 12's blues
 
 
@@ -136,7 +138,13 @@ def last_colours(m4, log=print):
     return b1
 
 
-def build(fit, car=None, log=print):
+def car_cells(f):
+    """The police car's picture f (0-3)."""
+    prog = J.prog()
+    return MK.mxc06_cells(MK.enemy_ents(prog, MK.frame_set(prog, CAR_TYPE)[f], False, 5), 0, 0)
+
+
+def build(fit, log=print):
     m4 = C.C3.Map4()
     cells, pal, n = J.cells(), C.pal(), len(J.cells())
     bk = S5.Book()
@@ -170,13 +178,15 @@ def build(fit, car=None, log=print):
     # --- the pen maps: round 4's rows, then this round's own
     z4 = np.load(C.G4 / "fit4.npz")
     rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64) for _ in range(ROWS - len(z4["penmap"]))]
-    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [1, 0, 0, 0, 1]])
+    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [1, 0, 0, 0, 1, 0, 0]])
     bk.last1 = last_colours(m4)
     rows[ROW_ROBOT][1:] = V.nearest(pal[256 + 16 * 13 + 1:256 + 16 * 14], bk.last1[1:]) + 1
     rows[ROW_FIRE][1:] = np.array(FIRE)[V.nearest(pal[256 + 16 * 4 + 1:256 + 16 * 5], m4.banks()[1][FIRE])]
     for r, who in ((ROW_TURRET, "turret"), (ROW_SPIKE, "spike"), (ROW_BOX, "box")):
         for p, e in fit["pens"][who].items():
             rows[r][p % 16] = e
+    for p, e in fit["pens"]["car"].items():
+        rows[ROW_CAR + p // 16 - 4][p % 16] = e
     raw, where = [], []
 
     def later(cs, put, row=None):
@@ -237,6 +247,9 @@ def build(fit, car=None, log=print):
     s = slot("BOX", 8)
     for f in range(9, 17):
         later(C.frame_cells(0x1B, f, False, 0), s(f - 9), ROW_BOX)
+    s = slot("CAR", CAR[2])
+    for f in range(CAR[2]):
+        later(car_cells(f), s(f), lambda c: ROW_CAR + c[1] - 4)
     s = slot("LOB", 4)
     for m in (0, 1):
         for k in (0, 1):
@@ -258,8 +271,6 @@ def build(fit, car=None, log=print):
     r5 = (C.G3 / "cells3.bin").read_bytes()
     store.update({C.OWN5 + k: r5[128 * k:128 * k + 128] for k in range(len(r5) // 128)})
     bk.store = store
-    if car is not None:
-        add_car(bk, car)
     return bk
 
 
@@ -279,7 +290,7 @@ def place(bk):
     for name, tab in bk.named.items():
         if name in bk.at_of:
             continue
-        a = dict((k, q) for k, q, _ in OF5).get(name, at)
+        a = dict([(k, q) for k, q, _ in OF5] + [("CAR", bk.m4.E[CAR[1]])]).get(name, at)
         assert all(v is None for v in ent[a:a + len(tab)]), name
         ent[a:a + len(tab)] = tab
         bk.at_of[name] = a
@@ -289,17 +300,12 @@ def place(bk):
     return bk
 
 
-def add_car(bk, car):
-    """The police car's four records (nf3_car.py), at round 4's numbers."""
-    at = bk.at_of["CAR"] = bk.m4.E[CAR[1]]
-    bk.named["CAR"] = [bk.add(r) for r in car["recs"]]
-    bk.all[at:at + CAR[2]] = bk.named["CAR"]
-
-
 def pal_row(code, pal, typ=None):
     """The pen maps' row of an arcade cell in an arcade palette, round 4's but for this round's own pictures."""
     if pal == 15:
         return 15
+    if typ == CAR_TYPE:
+        return ROW_CAR + pal - 4
     if typ in OWN_ROWS and pal != 4:
         return OWN_ROWS[typ]
     if pal == 13:
