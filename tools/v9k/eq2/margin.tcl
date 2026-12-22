@@ -28,7 +28,9 @@
 # OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order), and of the PSG's and the SCC's registers
 # OUT/lSSS.SSS.*  (::mg_drawat {S ...}: seconds of LATE lines, in a run played again): the picture's state at its first line (tools/v9k/bn2/bnshot.tcl) and, in .late, each byte that
 #   the frame's work wrote after it: LINE ADDRESS VALUE (margin.py --torn draws the picture as the beam met it)
+# OUT/prof.SSS.SSS  (::mg_prof {{S0 S1} ...}): between two seconds the program's place each 10 microseconds: "T LINE PC SP IFF BANK8 BANKA SEGMENT0" (margin.py --prof names the places)
 if {![info exists ::mg_see]} { set ::mg_see 0 }
+if {![info exists ::mg_prof]} { set ::mg_prof {} }
 if {![info exists ::mg_drawat]} { set ::mg_drawat {} }
 if {![info exists ::mg_each]} { set ::mg_each 4 }         ;# (margin.sites' W: the bytes of every fourth frame)
 set ::MG_V {Sunrise GFX9000 VRAM}
@@ -248,6 +250,15 @@ proc mg_sec {} {
     set ::mg_so ""
 }
 
+# --- the program's place, each 10 microseconds
+proc mg_pr0 {a b} { set ::mg_pf [open [file join $::mg_o [format prof.%07.3f $a]] w]; mg_pr1 $b }
+proc mg_pr1 {b} {
+    set t [machine_info time]
+    if {$t >= $b} { close $::mg_pf; return }
+    puts $::mg_pf "[format {%.5f %.1f %04X %04X} $t [mg_k $t] [reg PC] [reg SP]] [debug read {CPU regs} 27] [peek $::rg_label(sh_8)] [peek $::rg_label(sh_a)] [debug read ioports 0xFC]"
+    after time 0.00001 "mg_pr1 $b"
+}
+
 # --- what the picture shows (at its first line)
 proc mg_look {} {
     if {!([debug read $::MG_R 8] & 0x80) || ([debug read $::MG_R 6] & 0xC0)} return
@@ -361,6 +372,7 @@ proc mg_on {o} {
     }
     set ::mg_sdb {}
     foreach d [debug list] { if {$d eq "PSG regs" || ([string match "*SCC*" $d] && [debug size $d] == 256)} { lappend ::mg_sdb $d } }
+    foreach p $::mg_prof { after time [lindex $p 0] "mg_pr0 $p" }
     after time 1.01 mg_sec
     after time 20 mg_again
 }

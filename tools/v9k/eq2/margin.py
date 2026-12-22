@@ -8,6 +8,7 @@
     margin.py --table OUT...         the runs judged so far: for each round the pace at which it first leaves a rule that it keeps at 100 %, then figure by figure
     margin.py --md OUT...            the same figures as Markdown tables, a round a row and a pace a column
     margin.py --torn OUT.png PREFIX...   pictures of a run played again with ::mg_drawat: as the beam drew it, as it was meant, the dots that differ in red
+    margin.py --prof RUN...          where the program was in the stretches of ::mg_prof: routine after routine, the V9990's lines, whether the interrupts were off
     margin.py --same RUN RUN...      runs of one plan whose power-on memories differ: the logic's states, the pictures (what is shown: margin.see), the sound's writes, the
                                      frames' work, against the first run's; exit 1 at any difference
 The figures of the play (flow 0, no window), by round:
@@ -468,6 +469,26 @@ def torn_sheet(prefixes, png):
     im.resize((im.width * 2, im.height * 2), Image.NEAREST).save(png)
 
 
+# --- where the program was
+def prof(d):
+    d = Path(d)
+    p = next(ln.split() for ln in (d / "soak.txt").read_text().splitlines() if ln.split()[1] == "P")
+    plan = dict(zip(p[2::2], p[3::2]))
+    names = soak._names.setdefault(plan["prefix"], chip.Names(plan["prefix"]))
+    for f in sorted(d.glob("prof.*")):
+        print(f"{f}: from line, lines, the stack, the interrupts (. on, - off), the routine")
+        cur = None
+        for t, k, pc, sp, iff, b8, ba, seg in (ln.split() for ln in f.read_text().splitlines()):
+            n = names.name(int(pc, 16), int(ba), (plan.get("round") or "1")[0]).rsplit("+", 1)[0]
+            key = (n, int(iff) & 1)
+            if cur and cur[0] == key:
+                cur[3] = float(t)
+                continue
+            if cur:
+                print(f"  {cur[1]:6.1f} {(cur[3] - cur[2]) * 21477270 / 1368 + .16:6.1f}  {cur[4]} {'.' if cur[0][1] else '-'} {cur[0][0]}")
+            cur = [key, float(k), float(t), float(t), sp]
+
+
 # --- the power-on contents
 SKIP = {"P", "I"}
 
@@ -517,6 +538,10 @@ def main(a):
         return md(a[2:])
     if len(a) > 3 and a[1] == "--torn":
         torn_sheet(a[3:], a[2])
+        return 0
+    if len(a) > 2 and a[1] == "--prof":
+        for d in a[2:]:
+            prof(d)
         return 0
     if len(a) > 3 and a[1] == "--same":
         return same(a[2:])
