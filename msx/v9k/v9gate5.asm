@@ -1299,9 +1299,9 @@ t5_ime:
 J5_AT:     equ rs_s8
 j5_img:                         ; (position-independent but for its calls of fixed code)
 j5i_sp: ld a,FAR43_BANK         ; (g_spw's jump) the spawner; then the slabs' and the clamps' ticks, before the crowd's: the arcade's
-        ld hl,r5_spw-RS5_43     ; are made where few are alive, so that their objects are among the first (MAME n5n 2498: the
-        call fx_far             ; clamp takes the shot, not the runner in front of it)
-        ld a,FAR17_BANK
+        ld hl,r5_spw-RS5_43     ; are made where few are alive, so that most of them are among the first (MAME n5n 2498: the
+        call fx_far             ; clamp takes the shot, not the runner in front of it). Where one is not, it leaves the shot
+        ld a,FAR17_BANK         ; to the man whose turn is the earlier one there (hw63s: msx/far6.asm t5_ask)
         ld hl,X17_x_sb_tick-RS5_17
         jp fx_far
 j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push (its end), then his shots: before the objects' ticks, as his task before task_19

@@ -1006,6 +1006,10 @@ tsb_w3:                         ; (F7c) weapon 3: its one box
         ld hl,sbw3
         jr tsb_b
 th_hit:                         ; IX -> his shot on it: its weapon (th_wpn)
+        if J5B                  ; (hw63: a slab or a clamp leaves it to a man of an earlier place in the arcade's table: t5_ask)
+        call t5_ask
+        ret c
+        endif
         ld a,(ix+0)
         call th_wpn
         push af
@@ -1079,6 +1083,138 @@ thd2:
         ld a,2
         ld (tk_fl),a
         ret
+        if J5B
+; --- (hw63) Whose turn comes first. The arcade's task_19 ($4776) gives its 30 objects their turns by their places, upward, and obj_spawn
+; ($2822) puts a new one into the first free place; a shot of weapons 0 and 1 is the first one's that it meets. Here the slabs and the clamps
+; have their turn before the crowd (msx/v9k/v9gate5.asm j5i_sp), so one of them would take a shot from a man whose place is an earlier one.
+; So the bank keeps those places: a number for every object that the arcade has in its table, the lowest that nobody has, given once a tick after the crowd's
+; turn (t5_num); and a slab or a clamp that a shot meets asks first whether a man with a lower number stands in its way too (t5_ask).
+T5_N:      equ LF_RAM+5         ; the numbers, 0 none (msx/far17.asm's bytes for the V9958's pictures, SB_D on: free in this edition, 0 at
+                                ;   the round's start, x_sb_load): the car's and the flights', then in t5_runs' order: the people's,
+T5_FN:     equ 8                ;   the hostage's, the slabs' and the clamps', the explosions', the grenades'
+T5_NP:     equ T5_N+T5_FN
+T5_NF:     equ T5_NP+2+XS_N5T+1
+T5_LEN:    equ T5_FN+2+XS_N5T+1+5+EX4_N+EB_N
+T5_C:      equ T5_N+T5_LEN      ; the first number that may be free
+T5_M:      equ T5_C+1           ; not 0: somebody has gone in this walk
+        if (T5_M > LF_RAM+90) | ((T5_NF&255) > 250)
+        error "msx/far6.asm: the numbers pass what x_sb_load clears, or the slabs' cross a page"
+        endif
+        ; (t5_fix, t5_runs, t5_num: at this file's end, in the rules' page's second piece of this bank)
+t5_ask:                         ; (th_hit) IX -> his shot, that meets the working slot's thing: C when this is a slab or a clamp, the shot one of
+        ld a,(iy+TR_FLAGS)      ; weapons 0 and 1, and a man with a lower number will stand in its way in his turn, after this one
+        and TF_ARMOUR
+        ret z
+        ld a,(ix+0)
+        call th_wpn
+        cp 2
+        ret nc
+        ld a,(cur_slot)         ; C = its number (msx/far17.asm x_sb_tick: the slabs' slots are 4 to 6, the clamps' 2 and 3)
+        sub 4
+        jr nc,t5a1
+        add a,5
+t5a1:   add a,T5_NF&255
+        ld l,a
+        ld h,T5_NF/256
+        ld c,(hl)
+        push iy
+        ld hl,(bx_b)            ; (its own box: th_scan goes on with it)
+        push hl
+        ld hl,(bx_b+2)
+        push hl
+        ld hl,(bx_b+4)
+        push hl
+        ld iy,sl_blk+SL_LEN     ; the people but the taker
+        ld de,T5_NP+1
+        ld b,1
+        call t5_men
+        ld iy,XS_B2
+        ld b,XS_N2
+        call nc,t5_men
+        ld iy,XS_BB
+        ld b,XS_N2B
+        call nc,t5_men
+        ld iy,XS_B5
+        ld b,XS_N5
+        call nc,t5_men
+        pop hl
+        ld (bx_b+4),hl
+        pop hl
+        ld (bx_b+2),hl
+        pop hl
+        ld (bx_b),hl
+        pop iy
+        ret
+t5_men: ld a,(de)               ; IY -> B blocks, DE -> their numbers, C = the slab's: C, one of them takes the shot
+        inc de
+        or a
+        jr z,t5m1               ; (nobody, or made in this very tick)
+        cp c
+        jr nc,t5m1
+        push bc
+        push de
+        call t5_man
+        pop de
+        pop bc
+        ret c
+t5m1:   push bc
+        ld bc,SL_LEN
+        add iy,bc
+        pop bc
+        djnz t5_men
+        ret                     ; (NC)
+t5_man: ld a,(iy+en_dead-en_on) ; IY -> a man: C when the shot meets him where his turn will put him: his place with his speed, his box as
+        or a                    ; msx/enemies.asm en_hits has it. Not the gunman $02 nor the chainsaw man $09, whose boxes are others, nor
+        ret nz                  ; a $01 at his doorway
+        ld a,(iy+en_type-en_on)
+        cp 002h
+        ret z
+        cp 009h
+        ret z
+        dec a
+        jr nz,t5b1
+        ld a,(iy+en_act-en_on)
+        cp 0FEh
+        ret nc
+t5b1:   ld a,(iy+en_frame-en_on)
+        ld bc,8*256+30
+        cp 5
+        jr nz,t5b2
+        ld c,17
+t5b2:   cp 9
+        jr nz,t5b3
+        ld c,24
+t5b3:   ld a,b
+        ld (bx_b+4),a
+        ld a,c
+        ld (bx_b+5),a
+        ld a,(iy+en_air-en_on)
+        or a
+        jr z,t5b4
+        ld a,(iy+en_vy+1-en_on)
+t5b4:   ld l,(iy+en_y-en_on)
+        ld h,(iy+en_y+1-en_on)
+        call t5_sum
+        ld b,0
+        or a
+        sbc hl,bc
+        ld (bx_b+2),hl
+        ld a,(iy+en_vx+1-en_on)
+        ld l,(iy+en_x-en_on)
+        ld h,(iy+en_x+1-en_on)
+        call t5_sum
+        ld (bx_b),hl
+        call th_sboxes
+        ret z                   ; (NC)
+        scf
+        ret
+t5_sum: ld e,a                  ; HL += A, signed
+        rla
+        sbc a,a
+        ld d,a
+        add hl,de
+        ret
+        endif
 th_wdmg:                        ; the damage by weapon ($4B70)
         db 1, 1, 4, 12
 th_wpn:                         ; A = a shot's code: A = its weapon (0-7 weapon 0, 8-15 weapon 2: F5's b4b;
@@ -2538,6 +2674,10 @@ tk_hq:                          ; (tk_tick's end) A = h_on or h_rec2 (h_rec ORed
 ; picture until the next tick: the state that x7_two leaves at the tick's end, whichever slot it took. The first
 ; goes on as the third with the wheels at its end (x_ex7, en_dstep 1). Map 1 never runs FAR6's solids.
 x_sd_tk2:                       ; (j_sd_tick6) BC, DE, HL kept for x_sd_tick
+        if J5B                  ; (hw63: map 2's is not run here; the arcade's places of round 5's objects)
+        call t5_num
+        jp x_sd_tick
+        else
         ld a,(st_map)
         cp 2
         jp nz,x_sd_tick
@@ -2625,6 +2765,7 @@ x7o2:
         ld (ix+en_dstep-en_on),1
         ld a,025h               ; (explosion_spawn's sound)
         jp sfx
+        endif
 
 ; --- (m2h2, b16: W2-04) map 2's shots off the screen as map 1's (msx/shots.asm sm_one, K3n): the arcade's
 ; shot_offscreen ($11376), (camera, camera + 304] on both axes, the camera (cam_x + 256, cam_y): weapon 2's shot is
@@ -3054,4 +3195,192 @@ m5_miss:                        ; (m3_sbx) th_sboxes's miss: Z, A 0, CF 0
 tyq_tk:                         ; (jy2; tyq_m2 on a map other than 2, or no crowd slot free) the taker's own record: until
         ld a,(ix+0)             ; here the map's number, or a block's en_on, was looked up in its place: on map 4 type
         jp tr_of                ; $04's record, queue 3, map 3's slabs (msx/far17.asm): records 54 and 55's pair never came
+        endif
+        if J5B
+; --- (hw63) the arcade's places of round 5's objects, kept once a tick (T5_N: before t5_ask, above)
+t5_fix: db 0                    ; those that are no block here: the record, the camera's x (the port's) from which it is gone: the car
+        dw 423-256
+        db 1                    ; the six flights
+        dw 871-256
+        db 9
+        dw 1183-256
+        db 29
+        dw 871-256
+        db 59
+        dw 1215-256
+        db 68
+        dw 1383-256
+        db 79
+        dw 1639-256
+        db 92                   ; the bar (about there it has dropped)
+        dw 1097-256
+        if ($-t5_fix)-3*T5_FN
+        error "msx/far6.asm: t5_fix is not T5_FN long"
+        endif
+t5_runs:                        ; where the others stand: the first one's place, the step, how many
+        dw sl_blk
+        db SL_LEN, 2
+        dw XS_B2
+        db SL_LEN, XS_N2
+        dw XS_BB
+        db SL_LEN, XS_N2B
+        dw XS_B5
+        db SL_LEN, XS_N5
+        dw h_on
+        db 1, 1
+        dw LF_RAM               ; (SB_ON)
+        db 1, 5
+        dw EX5                  ; (T5_NE: up to here the spawner makes them, before the turns; from here on the turns do)
+        db EX4_L, EX4_N
+        dw eb_tab
+        db EB_LEN, EB_N
+T5_NE:     equ T5_NP+2+XS_N5T+1+5
+        if ((SL_LEN|EX4_L|1)&16) | (EB_LEN-16)
+        error "msx/far6.asm: t5_num knows the bullets' table by its step's bit 4"
+        endif
+        if XS_N2+XS_N2B+XS_N5-XS_N5T
+        error "msx/far6.asm: t5_runs is not T5_LEN long"
+        endif
+t5_num:                         ; (x_sd_tk2) once a tick, after everybody's turn (BC, DE, HL kept)
+        push bc
+        push de
+        push hl
+        ld a,1
+        ld (T5_C),a
+        ld hl,t5_fix
+        ld de,T5_N
+t5f1:   ld c,(hl)
+        inc hl
+        push hl
+        ld a,(de)
+        inc a
+        jr z,t5f9               ; (gone for good)
+        dec a
+        jr nz,t5f2
+        ld a,c                  ; there from the tick in which the spawner has passed its record
+        ld hl,sp_idx
+        cp (hl)
+        call c,t5_new
+        jr t5f9
+t5f2:   ld c,(hl)
+        inc hl
+        ld b,(hl)
+        ld hl,(cam_x)
+        or a
+        sbc hl,bc
+        jr c,t5f9
+        ld a,0FFh
+        ld (de),a
+t5f9:   pop hl
+        inc hl
+        inc hl
+        inc de
+        ld a,e
+        cp T5_NP&255
+        jr nz,t5f1
+        ld hl,t5_runs           ; the records' new ones get theirs while the places of who goes in this tick are still taken
+t5r1:   ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        push bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ex (sp),hl              ; HL -> the run's first, C its step, B how many
+t5r2:   ld a,(de)
+        or a
+        jr z,t5r3
+        ld a,(hl)
+        or a
+        jr nz,t5r4
+        ld a,(de)               ; gone: his number is free from the walk's end on (bit 7: t5_new)
+        or 080h
+        ld (de),a
+        ld (T5_M),a
+        jr t5r4
+t5r3:   or (hl)
+        call nz,t5_new
+t5r4:   inc de
+        ld a,b
+        ld b,0
+        add hl,bc
+        ld b,a
+        djnz t5r2
+        pop hl
+        ld a,e
+        cp T5_NE&255
+        jr nz,t5r1
+        push hl
+        ld hl,T5_M
+        ld a,(hl)
+        or a
+        jr z,t5r7               ; (nobody has gone)
+        ld (hl),b
+        ld hl,T5_NP
+        ld b,T5_NE-T5_NP
+t5r5:   bit 7,(hl)
+        jr z,t5r6
+        ld (hl),0
+t5r6:   inc hl
+        djnz t5r5
+t5r7:   pop hl
+        ld a,1
+        ld (T5_C),a
+t5r8:   ld c,(hl)               ; what the turns have made: who is gone gives his number back at once
+        inc hl
+        ld b,(hl)
+        inc hl
+        push bc
+        ld c,(hl)
+        inc hl
+        ld b,(hl)
+        inc hl
+        ex (sp),hl
+t5r9:   ld a,(hl)
+        bit 4,c                 ; (of the bullets' table the grenades alone, 64 on, are objects of the arcade's)
+        jr z,t5s1
+        and 0C0h
+t5s1:   or a
+        jr z,t5s2
+        ld a,(de)
+        or a
+        call z,t5_new
+        jr t5s3
+t5s2:   ld (de),a
+t5s3:   inc de
+        ld a,b
+        ld b,0
+        add hl,bc
+        ld b,a
+        djnz t5r9
+        pop hl
+        ld a,e
+        cp T5_C&255
+        jr nz,t5r8
+        pop hl
+        pop de
+        pop bc
+        ret
+t5_new: push hl                 ; DE -> its number: the lowest that nobody has, from T5_C on (A spent)
+        push bc
+        ld a,(T5_C)
+t5n1:   call t5_has
+        jr z,t5n2
+        or 080h                 ; (who has gone in this very walk)
+        call t5_has
+        res 7,a
+        jr nz,t5n3
+t5n2:   inc a
+        jr t5n1
+t5n3:   ld (T5_C),a
+        ld (de),a
+        pop bc
+        pop hl
+        ret
+t5_has: ld hl,T5_N              ; Z: somebody has the number A
+        ld bc,T5_LEN
+        cpir
+        ret
         endif

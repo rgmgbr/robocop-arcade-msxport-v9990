@@ -301,6 +301,14 @@ class Z80:
                     self.setp(k, self.pair(k) + d)
                 if op == 0xA0 or not self.pair("BC"):
                     break
+        elif op == 0xB1:                                # CPIR (hw63): Z when A is found, HL past it; the carry kept
+            while True:
+                t = (self.r["A"] - self.m.rd(self.pair("HL"))) & 255
+                self.setp("HL", self.pair("HL") + 1)
+                self.setp("BC", self.pair("BC") - 1)
+                self.zf, self.sf, self.pf = int(t == 0), t >> 7, int(self.pair("BC") != 0)
+                if not t or not self.pf:
+                    break
         elif op in (0xA3, 0xB3):                        # OUTI, OTIR (eq1): the carry kept
             while True:
                 v = self.m.rd(self.pair("HL"))

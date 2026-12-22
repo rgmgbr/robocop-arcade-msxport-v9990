@@ -39,7 +39,7 @@ STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump
 KEPT = [k[:2] for k in rul4.keeps(rul4.SPEC5)]                   # (the rules' page's own places: no piece lies there)
 WHY = [                                                          # (the bank, the routine's name, why it may touch page 0 in a tick; "kept": and only these places)
     ("", r"eux3", "kept: the crowd's second run of slots (XS_BB); t4_t0 and t4_pi carry it over"),
-    ("FAR44", r"tyq_m2|x_sd_tk2|x7_one", "kept: the crowd's second run of slots"),
+    ("FAR44", r"tyq_m2|x_sd_tk2|x7_one|t5a1|t5_runs", "kept: the crowd's second run of slots"),
     (TYPE5, r"s5_one|g5u1|g5b1", "kept: the crowd's second run of slots"),
     (TYPE5, r"s5\w+|g5\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
     ("FAR19", r"sdl_st", "kept: maps 1 and 2's count of pictures for a new life's blink, that nothing of round 5 reads"),
