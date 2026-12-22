@@ -70,7 +70,8 @@ class Game:
                 i = int((t + 9.1234 - 1) * FS)
                 self.fm[i:i + 40] += 0.4
             for j, c in enumerate((0x07, 0x20, 0x25, 0x18, 0x30, 0x0B)):
-                self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18, soft=fault == "effect" and r == 4 and c == 0x25, rough=fault == "rough" and r == 4 and c == 0x18)
+                self.effect(t + 3 + 2.7 * j, c, late=fault == "ring" and r == 4 and c == 0x18, soft=fault == "effect" and r == 4 and c == 0x25, rough=fault == "rough" and r == 4 and c == 0x18,
+                            stumble=fault == "stumble" and r == 4 and c == 0x18)
             if not opl:                                     # (the effects in their order: each clears the channel after it)
                 self.effect(t + 20.5, 0x48)
             if fault == "cut" and r == 4:
@@ -102,7 +103,7 @@ class Game:
             self.log.append((t, self.key))
             t += 0.25
 
-    def effect(self, t, c, late=False, soft=False, rough=False):
+    def effect(self, t, c, late=False, soft=False, rough=False, stumble=False):
         row = self.rom.row(c)
         vol = self.rom.up[row[5]]
         for d, s in ((-0.010, f"Q {c:02X} 1234 05"), (-0.002, f"q {c:02X}"), (-0.0019, f"T {c:02X} 0 00 0"), (-0.0018, f"V {c:02X} {row[5]} {vol}"), (0.0, f"Z {c:02X}")):
@@ -115,6 +116,8 @@ class Game:
         if late:
             q = q.copy()
             q[1000:1008] = q[968:976] + 9
+        if stumble:                                         # (a refill that comes a whole ring late: the last 32 samples once more, then on)
+            q = np.concatenate([q[:1000], q[968:]])[:len(q)]
         self.log.append((t + 0.0002, "R 1 52" if rough else "R 1 36"))
         if rough:                                           # (begun 17 lines late: each refill writes over the last six of the ring's samples not played yet)
             q = q.copy()
@@ -166,6 +169,15 @@ class Ears(unittest.TestCase):
                     bad, _ = self.hear(fault, opl)
                     self.assertTrue(any((word if opl else word.replace("PSG channel A", "the FM is written")) in b for b in bad), f"{fault}: {bad}")
                     self.assertTrue(all("round 4" in b for b in bad), bad)
+
+    def test_stumble(self):
+        """an effect that stands still for a ring's length and goes on whole is told from one that is rough to its end"""
+        for opl in (1, 0):
+            with self.subTest(opl=opl):
+                bad, out = self.hear("stumble", opl)
+                self.assertTrue(any("$18 has" in b and "round 4" in b for b in bad) and len(bad) == 1, bad)
+                self.assertIn("1 effects stand still for a moment and go on whole, later by: 4.1 ms ($18", out)
+                self.assertNotIn("go on whole", self.hear("ring", opl)[1])
 
     def test_dip(self):
         """four seconds of a tune 6 dB softer than the tune's own way over the arcade's playing of it (the arcade's here: the game's own without the fault)"""

@@ -456,9 +456,32 @@ def ring_of(r):
     return out
 
 
+def slips(y, q):
+    """an effect that stood still for a moment and went on: ([(the sample at which it does, how many it is late from there on)], the samples wrong that are left)"""
+    out, i, s, wrong, m = [], 7, 0, 0, min(len(y), len(q)) - 2
+    fit = lambda i, s, n: np.abs(y[i:i + n] - q[i - s:i - s + n]) <= 0.75
+    while i < m:
+        k = np.flatnonzero(~fit(i, s, m - i))
+        if not len(k):
+            break
+        i += int(k[0])
+        n = min(48, m - i)
+        if n >= 24 and fit(i, s, n).mean() < 0.7:               # (not a lone sample: where does it go on?)
+            c = [(float(fit(i, a, n).mean()), a) for a in range(s + 1, min(s + 120, i))]
+            b = max(c, default=(0, 0), key=lambda x: (x[0], -x[1]))
+            if b[0] > 0.95 and q[i - b[1]:i - b[1] + n].std() > 0.5:
+                s = b[1]
+                out.append((i, s))
+                continue
+        wrong += 1
+        i += 1
+    return out, wrong
+
+
 def ring(runs):
     print("\nRING. The effects' samples as the SCC gave them against the ROM's (the first seven left out: the channel begins under them)")
     tot = defaultdict(lambda: [0, 0, 0, 0, []])
+    slip = defaultdict(list)
     late = defaultdict(lambda: [0, 0, 0, 0, Counter()])
     for r in runs:
         at = [t for t, _ in r.by["R"]]
@@ -482,11 +505,19 @@ def ring(runs):
             if bad:
                 o[3] += 1
                 o[4].append((bad, r.name, f.z, f.c, first))
+                q = (r.rom.pcm(f.c)[:f.n].astype(np.int32) * (f.vol or 15)) >> 4
+                i = ((f.z - r.t0 + (np.arange(len(q)) + 0.5 + dl) / FX_RATE) * r.xs).astype(np.int64)
+                l, w = slips(r.x[i[i < len(r.x)], 0] / g, q)
+                if l and w < 0.5 * bad:
+                    slip[f.place].append((l[-1][1], l[0][0], w, r.name, f.z, f.c, len(l)))
     print(f"  {'place':15s} {'effects':>7s} {'samples':>9s} {'wrong':>7s} {'in effects':>10s}   the worst")
     for p in by_place(tot):
         a, n, bad, k, l = tot[p]
         l.sort(reverse=True)
         print(f"  {p:15s} {a:7d} {n:9d} {bad:7d} {k:10d}   " + ", ".join(f"${c:02X} {b} at {nm} {t:.2f} (from {i})" for b, nm, t, c, i in l[:4]))
+    for p in by_place(slip):
+        print(f"  {p:15s} {len(slip[p])} effects stand still for a moment and go on whole, later by: " + ", ".join(
+            f"{1000 * a / FX_RATE:.1f} ms (${c:02X} at {nm} {t:.2f}, from its {i}th sample, {k} time{'s' if k > 1 else ''}, {w} samples wrong)" for a, i, w, nm, t, c, k in sorted(slip[p], reverse=True)[:6]))
     for p in by_place(late):
         a, k, b, _, c = late[p]
         if k:
