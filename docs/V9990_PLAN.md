@@ -12288,4 +12288,8 @@ cells, columns 13 to 22. The arcade has TIME on the row above it. This edition h
 - **The sound** (tools/v9k/hs1): every passage of the chain with map 1's volumes; the second range's effects are the first's, count by count.
 - PAUSE does nothing in the six rounds (tools/v9k/hr1/pause.tcl). START at 154 moments of the attract: no wrong picture. Twelve games by chance on the F5 ROM, each from two power-on memories (chance.py): nothing told, no byte read that nobody wrote.
 
+**Test ROM 64 sent on 2026-12-22 18:44** (ROBOCOP_ARCADE_V9990_test64.ROM with its two cheat twins, the notes and the testers' page), built from a60718c6 in a clone of the public repository made for it, `make test` right there:
+- SHA-256: the ROM 1ca6d7e50acba40c154a1e1af823df342836381323b4a9c9c145169610acfcdf; F5 bc1493e92602851e3d6b89e8227c1014ec1413379af9522dba3c7a02d60f35b3; INVUL_F5 9fb63330c537c8509fda6c1afd0ef2a0fbfcb1fae7a8b0bf1f45f1816f4cb93d (all three equal to a second clone's build).
+- **V [R6]**, on those files: the suite in the fresh clone 797 of 797 (7 skipped: their runs are not in a public clone), 0 failed; the four lints 0; the way into the front's sound, the sound's start-up and the V9990's rules (tests/test_hr1.py, test_hs1.py, test_v9990_rules.py) right on each of the three ROMs. The courses in openMSX, the volumes, PAUSE and the closed rounds were run on the second clone's files, the same byte for byte (above).
+
 **What is not proven:** no real machine has run test ROMs 57 to 64.
