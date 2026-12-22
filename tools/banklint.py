@@ -53,6 +53,7 @@ XBANK4 = "FAR40_BANK"                                # (jy5) map 4's type bank, 
                                                      # it over the RAM code's ld a,FAR6_BANK: what leaves the type bank at
                                                      # A000h leaves FAR40 there
 XBANK3 = "FAR44_BANK"                                # (nf2) map 3's, the same way (msx/v9k/v9gate5.asm r5_ram)
+XBANK5 = "FAR48_BANK"                                # (om2) map 5's (msx/v9k/v9gate7.asm r7_ram)
 KEEP = "KEEP"
 UNK = "UNK"
 ARG = "ARG"
@@ -235,7 +236,7 @@ class Lint:
         out = set()
         seen = set()
         own = (KEEP, unit.bank) if unit.bank else (KEEP,)
-        if unit.bank in (XBANK4, XBANK3):
+        if unit.bank in (XBANK4, XBANK3, XBANK5):
             own += (XBANK,)
         work = [(start, KEEP, ARG, UNK, UNK, HLARG, (), ())]
         while work:

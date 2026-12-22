@@ -432,14 +432,14 @@ V9K2_ROMFILES = $(addprefix $(BUILD)/v9k/game2/,v9c5.bin v9c6.bin v9c7.bin v9p.b
 # --poison: build/rom/game_v9k*_poison.rom); tools/v9k/m2a/m2a_watch.tcl counts the maps of that bank on a course: the
 # proof that the V9990 path never reads a stub (0 maps). Without it the build is unchanged
 V9K_POISON ?=
-# (nf0, 2026-12-19) The maps that nobody can play in the V9990 edition yet (the code's numbers 5, 6, 7: the rounds after the
-# narcotics factory, whose own map is 3). Their grids and spawn lists (blobs M<n>, S<n>: tools/mkrom.py --later) and their
-# boss banks (FAR26 map 5's, FAR20 map 6's, FAR22 map 7's) stay out of the V9990 edition's ROM, so that round 5 has room; no
+# (nf0, 2026-12-19; om2: map 5 back) The maps that nobody can play in the V9990 edition yet (the code's numbers 6 and 7: the rounds after
+# the OMNI headquarters, whose own map is 5). Their grids and spawn lists (blobs M<n>, S<n>: tools/mkrom.py --later) and their
+# boss banks (FAR20 map 6's, FAR22 map 7's; FAR26 is map 5's) stay out of the V9990 edition's ROM, so that round 5 has room; no
 # other bank moves. The MSX2 edition's build keeps them all. (FAR21, maps 6 and 7's cage, stays: round 2 runs its cg_trim,
 # msx/vscroll_far.asm lv_trim, as tools/v9k/nf0/bankwatch.tcl found.) TO BRING A MAP BACK when its round comes:
-# take its number out of this list (V9LATER := 6,7 for map 5). Its blobs and its boss bank are then at their old places, so
+# take its number out of this list (V9LATER := 7 for map 6). Its blobs and its boss bank are then at their old places, so
 # what --fill put there goes elsewhere by itself (the names stay: NAME_BANK), and mkrom stops if the room is short.
-V9LATER ?= 5,6,7
+V9LATER ?= 6,7
 # $(call V9OUT,MAPS): 1 when every one of the maps MAPS is out of this build's ROM, else empty
 V9OUT = $(if $(filter 1,$(V9K_ROM)),$(if $(filter-out $(subst $(comma), ,$(V9LATER)),$(1)),,1))
 # (nf0) ROUND 5, the narcotics factory (the code's map 3), in the V9990 edition's ROM. A step adds names to these lists and nothing
@@ -451,7 +451,10 @@ V9G3 := $(BUILD)/v9k/game3
 #   V9R5BANKS = FAR41=!msx/v9k/v9r5.asm V9H3=$(V9G3)/v9h.bin,0,5 V9H3K=$(V9G3)/v9h.bin,5,1
 #   (nf2) FAR41 the round's page 0, its loader and its flow, FAR42 the crane (nf6), FAR43 the crowd's gate, the hooks and the places in
 #   RAM (nf5), FAR44 the type bank; R5S the ball's sound $1C (nf5: only A000h-B7BFh of a bank can be played)
+#   (om2) ROUND 7, the OMNI headquarters (the code's map 5), the same four: FAR45 its page 0, its loader and its flow, FAR46 the boss (om5),
+#   FAR47 the crowd's gate, the hooks and the places in RAM (om4), FAR48 the type bank
 V9R5BANKS ?= $(if $(filter 55,$(LAB)),,FAR41=!msx/v9k/v9map5.asm FAR42=!msx/v9k/v9boss5r.asm FAR43=!msx/v9k/v9gate5.asm FAR44=!msx/far44.asm V9H3=$(V9G5)/v9h.bin \
+	FAR45=!msx/v9k/v9map7.asm FAR46=!msx/v9k/v9boss7.asm FAR47=!msx/v9k/v9gate7.asm FAR48=!msx/far48.asm \
 	R5S=$(BUILD)/v9k/r5sfx/r5s.bin)
 # - the same for what begins with 64 zero bytes (code: org FAR_AT, then ds 64, then its jump table): the only kind that the bank
 #   after round 4's sounds takes (their last one ends there, msx/sound.asm ps_refill)

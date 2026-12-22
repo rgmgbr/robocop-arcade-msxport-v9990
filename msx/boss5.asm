@@ -582,6 +582,9 @@ x_b5_vt:
         ld (mus_q),a
         ld hl,0
         ld (B5Q_T),hl
+        if V9K                  ; (om2) the V9990 edition: no picture of the V9958's to set up, the boss at T + 63
+        jr b5v_lock
+        else
         ld hl,B5J               ; (F10d3) the picture's state: no set-up step yet, no picture, no body in VRAM
         ld b,B5J_END-B5J
 b5z0:
@@ -611,6 +614,7 @@ b5z1:
         ld a,l
         ld (col_lo),a
         jr b5v_lock
+        endif
 b5v_on:
         cp 3
         jr nz,b5v_lock
@@ -618,7 +622,9 @@ b5v_on:
         ld hl,cam_blk
         or (hl)
         ld (hl),a
+        if V9K == 0
         call b5_pic
+        endif
         jp clear_far2
 b5v_lock:
         ld a,0Fh                ; every lock
@@ -628,6 +634,7 @@ b5v_lock:
         ld hl,(B5Q_T)
         inc hl
         ld (B5Q_T),hl
+        if V9K == 0
         ld a,(b5_set)           ; (F10d3) the boss waits for its set-up (the crane's way)
         cp 4
         jr z,b5v_set
@@ -643,6 +650,7 @@ b5v_lock:
 b5v_set:
         call b5v_t
         jp b5_pic
+        endif
 b5v_t:
         ld hl,(B5Q_T)
         ld de,63
@@ -653,8 +661,10 @@ b5v_t:
         ld a,2                  ; T + 63: the boss tune and boss5_spawn (its first tick T + 64)
         ld (ED_PH),a
         ld (mus_q),a
+        if V9K == 0
         ld hl,b5_e10            ; entry 10 the fight's 021
         call b5_pal
+        endif
         ld a,B5_HP
         ld c,1
         call x_b5_init
@@ -704,8 +714,10 @@ b5_end:                         ; the clear (msx/crane.asm cr_end's): the clock 
         ld a,(ED_PH)
         cp 3
         ret z
+        if V9K == 0
         ld hl,b5_e10+2*B5_NG    ; entry 10 the map's own again
         call b5_pal
+        endif
         call b5_pjclr           ; (FIX35: one routine for both, the room for x_b5_wo)
         ld a,3
         ld (ED_PH),a

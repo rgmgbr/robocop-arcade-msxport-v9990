@@ -12365,3 +12365,26 @@ tools/v9k/map5.mk (`make -f`); n7n is the clear walk, n7q the quiet one. The scr
 change:** docs/dossiers/F10_map5.md 104 and msx/far6.asm 2466 (the robots' boxes), msx/fighters.inc 1671 and 1782 ("and his punch").
 
 **Left:** other difficulties; the second player's turn; how many the rule "nobody is left out" will hold back here, and for how long: the gate's replay on these runs with the drawing's records.
+
+## OM2A (2026-12-22): round 7 reached from round 6 and played to its end, its pictures still round 4's
+
+The first half of step om2 (docs/V9990_ROUND7_PLAN.md, section 4): the round in the ROM, the way in and out, the deaths, the keys. The layers, the HUD's places and the boss's place come with om3's data.
+
+- **The ROM:** `V9LATER` 6,7 brings map 5's grid, spawn list and boss bank back. Four banks after round 5's (Makefile, `V9R5BANKS`): FAR45 (msx/v9k/v9map7.asm: page 0, the loader, the flow), FAR46 (v9boss7.asm, om5's), FAR47 (v9gate7.asm: the gate, the places in RAM,
+  om4's), FAR48 (msx/far48.asm: msx/far6.asm with `J7B` 1, the type bank). Free then: banks 135 to 142 and 62,476 bytes of the effects' banks' ends.
+- **One table for three rounds:** FAR45's entries stand where FAR35's and FAR41's do, FAR47's where FAR43's do; the callers choose the bank by the map (`r4_ob`, `f35`, `r47_on`, `g2_oth`, `sih7`).
+- **What waited for the V9958 on map 5,** cut with `if V9K`: the boss came only once his picture was set up (now at T + 63, the arcade's tick); the turrets' and spikes' pictures (each one's frame goes to its byte at once); the robots' list; the feed in `wait_tick`; the police car's light.
+- **The end** is this build's: "Well done. ROBOCOP!", 50,000 points, the record's name entry (RD 05: `$3CE2[5]`) or the front.
+
+**Verified (V), in the small machine:**
+- **V [OM2A] round 7 to its end** (tools/v9k/om2/r7pilot.py, the arcade's pilot of tools/mamewalk_map5.lua on this port's RAM): cleared in 2,212 ticks with an OPL4 and without, with noise in the memories; the quiet course; the deaths in the street, on a spike, on flight 1, at the boss and by the clock,
+  each with its return at the same place; no key at all to the game over. No error, no note.
+- **V [OM2A] the closed rounds:** every bank that they run is the reference's (om0's build) byte for byte but for the addresses of what moved and the choice of the bank by the map. The ticks of rounds 1 and 2 fall at the very same moment (1,200 each); 22 games by chance there are the same to the
+  frame (in one of them 1.6 seconds with a tick on the other side of a frame's edge, then the same again), and ten in round 6 to its last frame. In rounds 4 and 5 `f35` has one comparison more: their ticks fall within 8 microseconds; where a stretch takes more than its two frames a tick the two builds drift up to 2 ms apart, a key pressed in between is read a tick later, and the play goes
+  another way (five of six games; traced tick by tick in four). **For the steps after this one the reference is this build**, not om0's.
+- **V [OM2A] a round after another:** whatever was played before, a round's code in RAM is the one that a fresh machine gives it (tests/test_om2.py).
+- **V [OM2A] F5 on a cheat build:** from round 1 through every round to round 7's end and the front, with an OPL4 and without. Whole games by chance on both builds ask nothing of the V9990 or of the OPL4 that
+  no real machine has done (tools/v9k/sim/kinds.py --check, rounds 1 to 7: 458 kinds of access, all known).
+- **The byte record of rounds 1 and 2** (tests/data/jy5_r12code.json) is made again: one compare more in `sih5` at a round's set-up, `mp_row` by the map, `mp_bank7`, the address of `mp_stm`.
+
+**Left:** the colours of STAGE CLEAR and of the windows' black pen on map 5 are round 4's until om3's banks are in.

@@ -3,6 +3,8 @@
 ; tables) with these pieces laid over the parts that only the other maps use. The renderer's own copy is never changed:
 ; maps 1 and 2 and the bonus round run the bytes they always ran. Each piece: where it goes, its length, its bytes (r4_ovl;
 ; msx/v9k/v9map4.asm r4_set copies them). Labels with X31_ are msx/v9k/v9r.asm's, at their places.
+; (om2, 2026-12-22) Map 5's too (round 7, the OMNI headquarters), built into its own bank with V9R7 1 (msx/v9k/v9map7.asm, FAR45): the
+; two rounds scroll alike.
 ;
 ; The picture (m4_pic) front to back: the HUD; list 4 (the explosions, HELP, the presses, the slabs); his shots; the bullets;
 ; RoboCop; the lift; list 3 (the grenades, the rollers, the vehicles and their riders); list 2 (the motorcycles, the arms);
@@ -111,7 +113,11 @@ m4z3:   call X31_ce_wait        ; the last cell copied
         pop ix
         ld a,(cur8)
         jp map8
+        if V9R7
+m4_f35: ld a,FAR45_BANK         ; (om2) HL = a routine of FAR45's (FAR35's entries, round 7's: msx/v9k/v9map7.asm)
+        else
 m4_f35: ld a,FAR35_BANK         ; HL = a routine of FAR35's
+        endif
         jp fx_far
 m4_pcq: call H4_CAM
         ld a,(M4_AR)            ; (the arena's layers are its own: no columns)
@@ -318,7 +324,9 @@ m4d_e:  org m4d_o+(m4d_e-m4d_s)
         dw X31_obj_boom, m4e_e-m4e_s
 m4e_o:  org X31_obj_boom
 m4e_s:
-m4_l4:  ld ix,EX4+(EX4_N-1)*EX4_L       ; the explosions $0E (msx/bike.asm: EX4, the arcade's places; the last place in front)
+m4_l4:
+        if V9R7 = 0             ; (round 7's table: step om4's)
+        ld ix,EX4+(EX4_N-1)*EX4_L       ; the explosions $0E (msx/bike.asm: EX4, the arcade's places; the last place in front)
         ld b,EX4_N
 m4x1:   push bc
         ld a,(ix+0)
@@ -343,6 +351,7 @@ m4x2:   ld de,-EX4_L
         add ix,de
         pop bc
         djnz m4x1
+        endif
         ld a,(h_rec)            ; HELP, while the hostage's block runs and asks for it (msx/v9k/v9draw.asm ds_help)
         inc a
         ret nz
@@ -471,9 +480,11 @@ m4_walk:                        ; the slots in use and shown: list 2's (the moto
         ld ix,fo_blk
         ld b,5
         call m4wk1
+        if V9R7 = 0             ; (on map 5 the fixed fighters' bytes lie there)
         ld ix,XS_B2
         ld b,XS_N2
         call m4wk1
+        endif
         ld ix,XS_BB
         ld b,XS_N2B
         call m4wk1
@@ -481,9 +492,13 @@ m4_walk:                        ; the slots in use and shown: list 2's (the moto
         inc a
         ld ix,H_BLK
         ld b,1
+        if V9R7
+        ret nz
+        else
         call z,m4wk1
         ld ix,AR_BLK
         ld b,1
+        endif
 m4wk1:   ld a,(ix+0)
         or a
         jr z,m4wk9
@@ -630,6 +645,11 @@ m4gb_e: org m4gb_o+(m4gb_e-m4gb_s)
         dw X31_lt_vbl, m4h_e-m4h_s
 m4h_o:  org X31_lt_vbl
 m4h_s:
+        if V9R7
+m4_car: xor a                   ; (step om4: the car's place on this map)
+        ld (m4_cnx),a
+        ret
+        else
 m4_car: ld hl,(camxw)           ; the car at (295, 735) as sprites, its roof light's phase by its frame (an_update's ticks);
         ld de,295+41            ; its band's colours from line V9_BL_CAR on while the window reaches it
         or a
@@ -648,6 +668,7 @@ m4_car: ld hl,(camxw)           ; the car at (295, 735) as sprites, its roof lig
         ld hl,295
         ld de,735
         jp m4_aj
+        endif
 m4_gren:                        ; list 3: the grenades (a bullet's +1 16-19, at its y + 7: obj_bullets)
         ld ix,eb_tab
         ld b,EB_N
@@ -783,6 +804,7 @@ m4r_p:  ld a,(r_legs)           ; RoboCop in two parts; C = his facing
         cp 00Bh
         ret nc
         ld b,a                  ; B = his legs
+        if V9R7 = 0
         ld a,(ED_PH)            ; the arrest's end: his torso $21
         or a
         jr z,m4r1
@@ -794,6 +816,7 @@ m4r_p:  ld a,(r_legs)           ; RoboCop in two parts; C = his facing
         add a,c
         ld de,M4_POSE
         jr m4r7
+        endif
 m4r1:   ld a,(r_torso)
         ld hl,X31_torsos
         ld de,9*256

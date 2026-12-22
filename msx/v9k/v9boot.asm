@@ -2568,6 +2568,22 @@ vsb1:   out (V9_REG),a
         if (V9_DISP+v9_vecend-v9_vecst > V9_ILH) | (V9_ILH+ilh_end-ilh_rom > ISR8_AT)
         error "msx/v9k/v9boot.asm: V9_ILH (msx/equ.inc) meets the dispatcher's copy or ISR8_AT"
         endif
+        if V9K_MAP2             ; (om2) map 5's banks, as msx/v9k/v9rset.asm mp_bank4 (mp_row): its head (until its own is in, map 4's), no
+mp_bank7: db V9H4_BANK, 0       ; plain patterns, maps 1's and 2's cell blobs
+        db V9C1_BANK, V9C2_BANK, V9C3_BANK, V9C4_BANK, V9C5_BANK
+        if V9K_M2NC > 1
+        db V9C6_BANK
+        else
+        db 0
+        endif
+        if V9K_M2NC > 2
+        db V9C7_BANK
+        else
+        db 0
+        endif
+        else
+mp_bank7: ds 9, 0
+        endif
         if $ > M2X_AT
         error "msx/v9k/v9boot.asm: FAR30 reaches m2r2's exports (msx/v9k/v9ram.inc M2X_AT)"
         endif

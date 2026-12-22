@@ -157,7 +157,7 @@ lds9:
         sbc hl,de
         add hl,de
         jp c,lds1
-        if V9R5
+        if V9R5 | V9R7
         else
         ld hl,ld_zt+4*LD_ZN     ; --- the arena's streams (its patterns wait in their segments: step jy7)
         ld b,LD_ZA

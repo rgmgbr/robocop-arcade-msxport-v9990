@@ -1444,7 +1444,7 @@ r4_rul:
 r45_on:                         ; (nf2; msx/far7.asm scr_on4, every round's set-up) map 3's places in page 1's RAM copy out (they are in
         ld hl,r5_offf           ; after a round 5), map 4's in or out, map 3's in: each list puts the fixed code's own bytes back before the
         call r45_f              ; other's go in
-        call r4_on
+        call r47_on             ; (om2: map 5's too)
         ld a,(st_map)
         cp 3
         ret nz
@@ -1721,6 +1721,15 @@ j4_hook:
         db 0C3h
         dw J4_LT
 j4_hke:
+r47_on: ld hl,r5_offf           ; (om2; r45_on's) map 5's places out (msx/v9k/v9gate7.asm: r5_offf's place in its bank), map 4's in or out,
+        call r47_f              ; map 5's in
+        call r4_on
+        ld a,(st_map)
+        cp 5
+        ret nz
+        ld hl,r5_onf
+r47_f:  ld a,FAR47_BANK
+        jp fx_far
         if j4_hke-j4_hook+2-8*J4_HOOKS
         error "msx/v9k/v9gate4.asm: J4_HOOKS is not j4_hook's records"
         endif

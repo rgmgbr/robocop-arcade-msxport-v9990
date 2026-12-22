@@ -13,8 +13,8 @@
 ; - fb_d4 (D4 test builds): the 3 or the 6 key at START (msx/gameinit_far.asm: snd_init there, below B800h), a new game's
 ;   lives, energy and score; no black owed.
 ; - fb_end: the round's end (its rating over, or a cheat build's F5), from FAR9: (jy2) after round 3 round 4, map 4, by its text
-;   (msx/v9k/v9map4.asm r4_in, FAR35); (r6) after round 6 the game's end of this build, as test ROM 63 had it after round 5:
-;   the front's lasting views back, the record's name entry or the front.
+;   (msx/v9k/v9map4.asm r4_in, FAR35); (om2) after round 6 round 7, map 5, the same way (msx/v9k/v9map7.asm, FAR45), whose own
+;   end is this build's.
 
 FB_T0:     equ RTX_KEY          ; word: the black's start (E6h, E7h: 3.911 us a count)
 
@@ -120,31 +120,15 @@ fb_d4:                          ; (st_carry's lives and round set by the caller,
         ld (r_emax),a
         jp fb_rs
 
-fb_end: ld a,(st_round)         ; the round's end (page 0 on the BIOS, the round's interrupt routine on)
+fb_end: ld hl,r4_in35           ; the round's end (page 0 on the BIOS, the round's interrupt routine on), never back: (jy2) round 3's
+        ld a,(st_round)         ; goes to round 4, its text first (msx/v9k/v9map4.asm),
         cp 6
-        jr z,fb_e6
-        ld hl,r4_in35           ; (jy2) round 3's: round 4, its text first (msx/v9k/v9map4.asm, never back)
-        jr f35a
-fb_e6:  di                      ; (r6) round 6's: the game ends here in this build
-        in a,(0A8h)
-        or 3
-        out (0A8h),a
-        ld a,9                  ; the V9990's interrupts off, its flags cleared
-        out (V9_SEL),a
-        xor a
-        out (V9_REG),a
-        ld (v9_map),a           ; no map's set is loaded for the next game: map 1's whole (msx/v9k/v9rset.asm v9_mapset)
-        ld (v9_stmap),a
-        ld a,7
-        out (V9_INT),a
-        ld a,2
-        ld (V9_HOLD),a
-        inc a
-        ld (st_map),a           ; (the record's RD: round 5's, the last with a map)
-        ei                      ; (the sound meanwhile: IM 2, the routine in page 3)
-        call m2_vpon            ; the front's lasting views, which the play overwrote
-        jp m2_rec               ; the record's name entry or the front (never back)
-f35:    ld a,(st_map)           ; HL = an entry of FAR35's; (nf2) on map 3 the same entry of FAR41's (msx/v9k/v9map5.asm)
+        jr nz,f35a
+f35c:   ld a,FAR45_BANK         ; (om2) round 6's to round 7 the same way (msx/v9k/v9map7.asm)
+        jr f35b
+f35:    ld a,(st_map)           ; HL = an entry of FAR35's; (nf2) on map 3 the same entry of FAR41's (msx/v9k/v9map5.asm), (om2) on map 5
+        cp 5                    ; of FAR45's (msx/v9k/v9map7.asm)
+        jr z,f35c
         cp 3
         ld a,FAR41_BANK
         jr z,f35b

@@ -38,8 +38,11 @@ gi_d42:
         ld b,4
         jr z,gi_d43
         bit 5,a                 ; (nf2) the 5 key: round 5 (the narcotics factory, map 3), its text first
-        jr nz,gi_d4
         ld b,5
+        jr z,gi_d43
+        bit 7,a                 ; (om2) the 7 key: round 7 (the OMNI headquarters, map 5), its text first
+        jr nz,gi_d4
+        ld b,7
 gi_d43:
         ld a,LIVES
         ld (st_carry+4),a

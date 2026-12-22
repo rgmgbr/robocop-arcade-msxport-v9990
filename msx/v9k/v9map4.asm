@@ -24,6 +24,7 @@
 ;   HUD's bottom group by stretch.
 
 V9R5:      equ 0                ; (nf2) 1 in msx/v9k/v9map5.asm (FAR41: round 5), which shares v9load4.asm, v9pic4.asm, v9hud4.asm
+V9R7:      equ 0                ; (om2) 1 in msx/v9k/v9map7.asm (FAR45: round 7), which shares v9r4.asm, v9load4.asm, v9pic4.asm, v9hud4.asm
 
         include "main_labels.inc"
         include "v9k.inc"
@@ -139,6 +140,16 @@ r4i1:   call ld_go              ; what is left of it (an attack's press ends the
         ld a,FAR34_BANK
         jp far_go
 
+r4_ob:  ld a,(st_map)           ; (nf2; om2: one routine) HL = the entry that calls it, its first work: on map 4 back; on map 3, 5 the same entry
+r4_oc:  cp 4                    ; of that round's own bank (msx/v9k/v9map5.asm, v9map7.asm: the same table at the same places), and this one is
+        ret z                   ; left. (r4_oc: A = the map; DE spent)
+        pop de
+        cp 3
+        ld a,FAR41_BANK
+        jr z,r4ob1
+        ld a,FAR45_BANK
+r4ob1:  jp fx_far
+
 r4_off:                         ; the V9990's interrupts off, its flags cleared
         ld a,9
         out (V9_SEL),a
@@ -209,11 +220,8 @@ r4_wad: ld d,a                  ; the VRAM's write address A:0000h, the run whol
         jp pe,r0_wadr           ; (on: with its DI and EI)
         jp r0_wadri
 
-r4_d4i: ld a,(st_map)           ; (nf2: map 3's, msx/v9k/v9map5.asm)
-        cp 3
-        ld hl,r4_d4i35
-        ld a,FAR41_BANK
-        jp z,fx_far
+r4_d4i: ld hl,r4_d4i35          ; (map 3's, map 5's: r4_ob)
+        call r4_ob
                                 ; (D4: the round's set-up done, page 0 on the BIOS) the text when D4's start owes it
         in a,(0A8h)             ; (RTX_MODE 8: FAR34's fl_d4s); by play it was typed before the restart
         push af
@@ -267,11 +275,9 @@ r4e4:   ld a,MQ_STOP            ; (jy9) map 4's: the arcade's $01 as the texts' 
         ld a,FAR41_BANK         ; 56 went to the record's name entry or the front from here: round 5's end does now (its r4_end)
         jp far_go
 
-r4_set: ld a,(v9_map)           ; (nf2: map 3's, msx/v9k/v9map5.asm)
-        cp 3
-        ld hl,r4_set35
-        ld a,FAR41_BANK
-        jp z,fx_far
+r4_set: ld hl,r4_set35          ; (map 3's, map 5's: r4_ob)
+        ld a,(v9_map)
+        call r4_oc
                                 ; (FAR30's mp_stm, page 0 on the renderer's RAM, map 4's sites written) map 4's page 0: the
         ld hl,0                 ; renderer's copied into segment R4_SEG, 2 KB a turn
         ld de,4000h
@@ -359,11 +365,8 @@ r4_gp:  push hl                 ; A = DE's entry A mod 16
         error "msx/v9k/v9map4.asm: r4_gt builds its table on a page"
         endif
 
-r4_rs:  ld a,(st_map)           ; (nf2: map 3's, msx/v9k/v9map5.asm)
-        cp 3
-        ld hl,r4_rs35
-        ld a,FAR41_BANK
-        jp z,fx_far
+r4_rs:  ld hl,r4_rs35           ; (map 3's, map 5's: r4_ob)
+        call r4_ob
                                 ; (M4_RS: FAR30's ovf_round, the interrupts off, page 0 on V9_SEG) the round's set-up goes on in
         ld hl,2F00h             ; map 4's page 0: the renderer's state as v9b_rclr and v9s_round have made it,
         ld de,6F00h
@@ -503,11 +506,8 @@ r4t_cof:
         ld de,r4_scof
         jr r4t_g
 r4t_lcl:
-        ld a,(st_map)           ; (nf2: map 3's has no rules' page to leave: msx/v9k/v9map5.asm r4_lcl)
-        cp 3
-        ld hl,r4_lcl35
-        ld a,FAR41_BANK
-        jp z,fx_far
+        ld hl,r4_lcl35          ; (map 3's, map 5's: r4_ob)
+        call r4_ob
         ld de,r4_lcl
 r4t_g:  push de
         call T4_09

@@ -9,7 +9,7 @@ DFR:       equ PAL_RAM+SDR_DF
 DFD:       equ H_BLK+SDO_DF
 
 x_df_tick6:                     ; (msx/drumvdp.asm df_tick through f6_call: maps 2-7, ed_job 0) NZ when a job is
-        if J5B                  ; (nf2) round 5's copy (FAR44, f6_call's on map 3): none, the V9958's feed is off there
+        if J5B | J7B            ; (nf2) round 5's copy (FAR44, f6_call's on map 3), (om2) round 7's (FAR48): none, the V9958's feed is off there
         xor a                   ; (hw61r: and its own routines, up to df_load, are not in FAR44: 482 bytes)
         ret
         else

@@ -334,8 +334,8 @@ class Makefile(unittest.TestCase):
         return " ".join(t[0].replace("\\\n", " ").split())
 
     def test_a_map_comes_back(self):
-        out = self.rom_line()
-        back = self.rom_line("V9LATER=6,7")
+        out = self.rom_line("V9LATER=5,6,7")
+        back = self.rom_line()                                              # (6,7 since round 7: om2)
         self.assertIn("--later 5,6,7", out)
         self.assertIn("--later 6,7", back)
         self.assertEqual((out.count("--far - "), back.count("--far - "), "far26.asm" in out, "far26.asm" in back), (3, 2, False, True))

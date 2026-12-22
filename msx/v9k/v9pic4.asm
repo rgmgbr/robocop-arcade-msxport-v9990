@@ -95,6 +95,18 @@ r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list
         ld hl,q4_one            ; they are the table's last, so where a line has more than 16 they lose those lines, and only those
         call M5_SO
         else
+        if V9R7                 ; (om2) round 7: all of them, one by one
+        ld b,a
+        ld c,0
+        ld ix,PAL_RAM+SDR_OBJ
+q4s1:   push bc
+        call q4_one
+        pop bc
+        ld de,SO_LEN
+        add ix,de
+        inc c
+        djnz q4s1
+        else
         ld b,a
         ld c,0
         ld ix,PAL_RAM+SDR_OBJ
@@ -119,6 +131,7 @@ q4s1:   push bc
         inc c
         djnz q4s1
         endif
+        endif
 q4df:   ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         ld a,(ix+DFL_ON)
         or a
@@ -133,7 +146,7 @@ q4df:   ld ix,PAL_RAM+SDR_DF    ; the flying drum ($E right, $F left: DFL_F)
         and 1
         add a,00Eh
         ld c,0FEh               ; (not a solid's index: never in the flash)
-        if V9R5
+        if V9R5 | V9R7
         jr q4_rec
         else
         ld hl,nsat
@@ -226,7 +239,7 @@ q4o3:   push bc                 ; C, its index, for q4_ent
         call q4_xy
         pop bc
         ret c
-        if V9R5 = 0
+        if (V9R5 | V9R7) = 0
         jp q4_rfl               ; (hw61r) msx/v9k/v9map4.asm: its type to q4_rec, and the sniper's rifle high up in its flight
         else
         ld a,(ix+SO_TYPE)

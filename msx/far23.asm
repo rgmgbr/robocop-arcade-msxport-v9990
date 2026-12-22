@@ -359,7 +359,9 @@ rbn2:
         ld (hl),a
         xor a                   ; (the working block free again)
         ld (en_on),a
+        if V9K == 0
         call rj_hold            ; (F10f4) the drawing job's scratch held
+        endif
 rbn_out:
         pop iy
         pop ix
@@ -468,7 +470,9 @@ rbn2:
         ld (hl),a
         xor a                   ; (the working block free again)
         ld (en_on),a
+        if V9K == 0
         call rj_hold            ; (F10f4) the drawing job's scratch held
+        endif
 rbn_out:
         pop iy
         pop ix
@@ -477,7 +481,7 @@ rbn_out:
         endif
 ; --- each tick (bk_tick_d, map 5): each live block's step in the working block (x_sb_tick's way)
 x_rb_tick:
-        if RBV
+        if RBV & (V9K == 0)     ; (om2: the V9990 edition has no list of the V9958's: page 0 draws them from their blocks)
         call rb_drain           ; (RD2) the last tick's list drained (msx/isr.asm): RB_SAV, its home, is the blocks' now
         endif
         if M6_ON
@@ -498,7 +502,11 @@ rbt0:
         inc hl
         djnz rbt0
         or a
+        if V9K
+        ret z
+        else
         jp z,rj_want            ; (F10f4: none live: their pictures still taken off)
+        endif
         push ix
         push iy
         ld hl,en_on
@@ -567,7 +575,11 @@ rbt3:
         ldir
         pop iy
         pop ix
+        if V9K
+        ret
+        else
         jp rj_want              ; (F10f4) their pictures (msx/rbjob.inc)
+        endif
 
 ; --- obj_1c $12400, a tick (o1c_tick: en_step's type tick; the robot in the working block): dying (+$16) state 4,
 ; nothing (hidden while td_08's explosion shows); else robot_states $12446 by +$38, then robot_random
