@@ -22,8 +22,9 @@ ROOT = HERE.parents[2]
 S = 42954540.0                                                              # ticks a second
 LN = 2736                                                                   # ticks a line
 P = C.c_void_p
-FREC = np.dtype([("t", "<i8"), ("h", "<u8"), ("ha", "<u8"), ("hb", "<u8"), ("n", "<i4"), ("a0", "<i2"), ("a1", "<i2"), ("b0", "<i2"), ("b1", "<i2"), ("pb", "<i2"), ("rm", "<i2"),
-                 ("cr", "<i2"), ("on", "u1"), ("onlat", "u1"), ("st", "u1", 12)], align=True)      # a frame shown: its end, its lines' sum (h), what stood at its start (ha) and end (hb)
+FREC = np.dtype([("t", "<i8"), ("h", "<u8"), ("ha", "<u8"), ("hb", "<u8"), ("n", "<i4"), ("tad", "<i4"), ("a0", "<i2"), ("a1", "<i2"), ("b0", "<i2"), ("b1", "<i2"),
+                 ("t0", "<i2"), ("t1", "<i2"), ("tn", "<i2"), ("tpc", "<u2"), ("tbk", "u1"), ("on", "u1"), ("onlat", "u1"), ("st", "u1", 12)],
+                align=True)      # a frame shown: its end, its lines' sum (h), what stood at its start (ha) and end (hb); t*: machine.c torn()
 EVD = np.dtype([("t", "<i8"), ("frame", "<i4"), ("line", "<i2"), ("kind", "u1"), ("a", "u1"), ("b", "u1"), ("bk", "u1"), ("pc", "<u2")], align=True)
 STATE = ("front_mode", "st_map", "flow", "V9_HOLD", "STY_N", "STY_X", "STY_Y", "ED_PH", "st_round", "mus_q", "opl_on")                        # FREC's st, in this order
 _lib = None
@@ -47,7 +48,7 @@ def library():
     lib, i, q = C.CDLL(str(out)), C.c_int, C.c_int64
     for n, r, a in (("m_new", P, [P, i, i]), ("m_free", None, [P]), ("m_clone", P, [P]), ("m_run", i, [P, q, q]), ("m_brk", None, [P, i, i]), ("m_peek", i, [P, i]), ("m_poke", None, [P, i, i]),
                     ("m_t", q, [P]), ("m_get", i, [P, i]), ("m_set", None, [P, i, q]), ("m_get64", q, [P, i]), ("m_key", None, [P, i, i, i]), ("m_ptr", P, [P, i]), ("m_cap", None, [P, i, i, P]),
-                    ("m_draw", None, [P, P]), ("m_size", i, [i]), ("m_shift", None, [P, i, i]), ("m_fill", None, [P, i])):
+                    ("m_draw", None, [P, P]), ("m_size", i, [i]), ("m_shift", None, [P, i, i]), ("m_fill", None, [P, i]), ("m_torn", None, [P, i, i, P]), ("m_tornframe", i, [P, i])):
         f = getattr(lib, n)
         f.restype, f.argtypes = r, a
     assert FREC.itemsize == lib.m_size(0) and EVD.itemsize == lib.m_size(1)
@@ -104,6 +105,7 @@ class Machine:
     def clone(self):
         c = Machine(self.b, _of=self.L.m_clone(self.m))
         c.br = dict(self.br)
+        c.L.m_torn(c.m, 0, 0, None)
         return c
 
     # --- the time
@@ -159,6 +161,16 @@ class Machine:
     def shift(self, lines):
         """the V9990's frame LINES later from here on"""
         self.L.m_shift(self.m, lines, 0)
+
+    def torn(self, least=1):
+        """from here on every frame is held against the V9990's memory as it stood at its first line (machine.c torn(): the fields t0, t1, tn, tpc, tbk, tad of frames())"""
+        self.pairs = np.zeros((64, 2, 212, 256), "<u2")
+        self.L.m_torn(self.m, 1, least, self.pairs.ctypes.data)
+
+    def torn_pictures(self):
+        """[(the frame's place in frames(), the picture from the memory of its first line, from that of its end)], the first 64"""
+        at = [self.L.m_tornframe(self.m, i) for i in range(64)]
+        return [(n, *self.pairs[i]) for i, n in enumerate(at) if n >= 0]
 
     # --- what was shown and told
     def frames(self):

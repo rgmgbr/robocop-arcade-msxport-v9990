@@ -2,7 +2,9 @@
 
 - START amid the attract's typed screens: the story's four pictures and the riot's text as after START on the title;
 - a short game by chance from two noisy memories, the same keys: the same pictures, samples and FM writes; nothing that a program of ours should not do;
+- what is written into the picture shown while it is drawn is told with its lines and its writer, what is written in the blank is not;
 - the machine itself: a store into the cartridge's ROM is told, and noise in the memories does change the first frames (the power-on's own)."""
+import ctypes as C
 import shutil
 import sys
 import unittest
@@ -37,6 +39,36 @@ class Sim(unittest.TestCase):
         self.assertEqual(self.chance.unlike(a, c), [])
         self.assertGreater(len(a[2]), 3000)
         self.assertTrue((a[2]["h"][:120] != c[2]["h"][:120]).any(), "the noise never showed")
+
+    def test_a_picture_written_while_it_is_drawn(self):
+        m = self.machine.Machine(self.b)
+        m.run(34.0)                                                         # (the title stands)
+        m.torn()
+        m.run(0.2)
+        self.assertEqual(int(m.frames()["tn"][-12:].sum()), 0)
+        vram, reg = (C.cast(m.L.m_ptr(m.m, k), C.POINTER(C.c_uint8)) for k in (2, 4))
+        y = 120 + reg[17] + 256 * (reg[18] & 31) & 511                      # layer A's row on line 120, its cells under the title's middle
+        row = 0x7C000 + (y >> 3) * 128 + 2 * ((reg[20] + 12) & 63)
+        lines = 120 - (y & 7), 127 - (y & 7)
+
+        def put(line, add):
+            """eight cells of that row other ones, from the outside, as the frame's LINE is drawn"""
+            while m.L.m_get(m.m, 6) != line:
+                m.run(3e-5)
+            for a in range(row, row + 16, 2):
+                for p, v in ((4, 0), (3, a & 255), (3, a >> 8 & 255), (3, a >> 16), (0, vram[a] + add & 255)):
+                    m.L.m_set(m.m, 14, p << 8 | v)
+        put(20, 3)                                                          # while line 20 is drawn, far above them
+        m.run(0.05)
+        told = [(int(r["t0"]), int(r["t1"]), int(r["tad"]) & ~15) for r in m.frames()[-4:] if r["tn"]]
+        self.assertEqual(len(told), 1)
+        self.assertTrue(lines[0] <= told[0][0] <= told[0][1] <= lines[1] and row & ~15 <= told[0][2] < row + 16, (told, lines, hex(row)))
+        self.assertEqual(len(m.torn_pictures()), 1)
+        n = len(m.frames())
+        put(180, -3)                                                        # below them: this frame has them whole, the next one the others
+        put(230, 3)                                                         # and in the blank
+        m.run(0.05)
+        self.assertEqual(int(m.frames()["tn"][n:].sum()), 0)
 
     def test_a_wrong_store_is_told(self):
         m = self.machine.Machine(self.b)

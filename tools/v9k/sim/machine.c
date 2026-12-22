@@ -26,7 +26,7 @@ enum { B_, C_, D_, E_, H_, L_, F_, A_ };
 #define NF 0x02
 #define CF 0x01
 
-typedef struct { i64 t; u64 h, ha, hb; int n; short a0, a1, b0, b1; short palbad, regmid, cmdrun; u8 on, onlat; u8 st[12]; } Frec;   /* a frame shown */
+typedef struct { i64 t; u64 h, ha, hb; int n, tad; short a0, a1, b0, b1; short t0, t1, tn; u16 tpc; u8 tbk, on, onlat; u8 st[12]; } Frec;  /* a frame shown; t*: torn() */
 typedef struct { i64 t; int frame; short line; u8 kind; u8 a, b; u8 bk; u16 pc; } Ev;                                                  /* what the chip was told */
 
 typedef struct M {
@@ -59,7 +59,8 @@ typedef struct M {
     i64 maxdi, tdi; int maxdipc, dipc; i64 dilog[256][2]; int ndil;
     i64 steps;
     int slow, slowr; i64 lat90;
-    u16 hold90pc;
+    /* torn(): the memory's bytes that changed while this frame was drawn, with what they held and who wrote; each line's registers and colours as it was drawn; the frames kept */
+    int tear, tmin, nu, uover, tnc, tcf[64]; u32 ust[0x80000], ua[65536]; u8 uv[65536], ubk[65536]; u16 upc[65536], cpc; u8 cbk, lr[212][28], lp[212][256], lon[212]; u16 *tcap;
 } M;
 
 static void note(M *m, const char *s, int a, int b) {
@@ -172,6 +173,11 @@ static void render(M *m, int y, u16 *o) {
         }
     }
 }
+static inline void keep(M *m, u32 a, u16 pc, u8 bk) {          /* a byte of the V9990's memory is about to change (what changes with the display off at once is free) */
+    if (!m->tear || m->ln90 >= 212 || m->ust[a] == (u32)m->fr90 + 1 || (m->latline < 0 && !(m->r90[8] & 0x80))) return;
+    m->ust[a] = m->fr90 + 1; if (m->nu == 65536) { m->uover++; return; }
+    m->upc[m->nu] = pc; m->ubk[m->nu] = bk; m->ua[m->nu] = a; m->uv[m->nu++] = m->vram[a];
+}
 static u64 hash(const u16 *o) { u64 h = 1469598103934665603ULL; const u64 *p = (const u64 *)o; for (int i = 0; i < 64; i++) { h ^= p[i]; h *= 0x9E3779B97F4A7C15ULL; h ^= h >> 29; } return h; }
 
 static inline void dot(M *m, int x, int y, int src) {        /* src: 4 bits */
@@ -180,7 +186,7 @@ static inline void dot(M *m, int x, int y, int src) {        /* src: 4 bits */
     int sh = x & 1 ? 0 : 4; u8 d = m->vram[a]; int dn = d >> sh & 15, o = 0, l = m->clop;
     if (l & 8) o |= src & dn; if (l & 4) o |= src & ~dn; if (l & 2) o |= ~src & dn; if (l & 1) o |= ~src & ~dn;
     u8 mk = (15 << sh) & wm; u8 n = (d & ~mk) | ((o & 15) << sh & mk);
-    if (n != d) { m->vram[a] = n; m->ver++; }
+    if (n != d) { keep(m, a, m->cpc, m->cbk); m->vram[a] = n; m->ver++; }
 }
 static int indisp(M *m) { return m->ln90 < 212 && (m->latline < 0 ? m->r90[8] >> 7 : m->onlat); }
 static void csync(M *m, i64 t) {
@@ -214,7 +220,7 @@ static void cstart(M *m) {
     m->cnx = r[40] | (r[41] & 15) << 8; m->cny = r[42] | (r[43] & 15) << 8; if (!m->cnx) m->cnx = 2048; if (!m->cny) m->cny = 4096;
     m->cddx = r[44] & 4 ? -1 : 1; m->cddy = r[44] & 8 ? -1 : 1; m->clop = r[45]; m->cwm = r[46] | r[47] << 8; m->cfc = r[48] | r[49] << 8;
     if ((m->cdx & 0x200 ? 0xFF00 : 0x00FF) != m->cwm) note(m, "a mask not the layer's", m->cwm, m->cdx);
-    m->cax = m->cnx; m->cay = m->cny; m->cact = 1; m->ct = m->t; m->pend &= ~4;
+    m->cax = m->cnx; m->cay = m->cny; m->cact = 1; m->ct = m->t; m->pend &= ~4; m->cpc = m->pc; m->cbk = m->bank[3];
     event(m, 'C', m->cop, m->cdx & 0x200 ? 1 : 0);
 }
 static void regw(M *m, int r, u8 v) {
@@ -225,7 +231,7 @@ static void regw(M *m, int r, u8 v) {
 }
 static void out90(M *m, int p, u8 v) {
     switch (p) {
-    case 0: { csync(m, m->t); u32 a = m->r90[0] | m->r90[1] << 8 | (m->r90[2] & 7) << 16; if (m->vram[a] != v) { m->vram[a] = v; m->ver++; }
+    case 0: { csync(m, m->t); u32 a = m->r90[0] | m->r90[1] << 8 | (m->r90[2] & 7) << 16; if (m->vram[a] != v) { keep(m, a, m->pc, m->bank[3]); m->vram[a] = v; m->ver++; }
               if (!(m->r90[2] & 0x80)) { a = (a + 1) & 0x7FFFF; m->r90[0] = a; m->r90[1] = a >> 8; m->r90[2] = (m->r90[2] & 0x80) | a >> 16; } break; }
     case 1: { int q = m->r90[14]; event(m, 'P', q, v); if (m->pal[q] != v) { m->pal[q] = v; m->ver++; csync(m, m->t); }
               m->r90[14] = (q & 3) == 2 ? q + 2 : (q & 3) == 3 ? q : q + 1; break; }
@@ -246,6 +252,29 @@ static u8 in90(M *m, int p) {
     }
     note(m, "V9990 port in", p, 0); return 0xFF;
 }
+static void swapu(M *m) { for (int i = 0; i < m->nu; i++) { u8 x = m->vram[m->ua[i]]; m->vram[m->ua[i]] = m->uv[i]; m->uv[i] = x; } }
+static void lineas(M *m, int y, u16 *o) { memcpy(m->r90, m->lr[y], 28); memcpy(m->pal, m->lp[y], 256); m->onlat = m->lon[y]; render(m, y, o); }
+/* the frame just drawn, line by line with its own registers and colours, from the memory as it stood at its first line: a line that was drawn otherwise was written while the picture was
+   drawn. t0, t1, tn: the first and the last such line, how many; tpc, tbk, tad: who wrote (the command's own OUT) and where, the first byte that changes line t0 by itself (tpc FFFFh: none) */
+static void torn(M *m, Frec *f) {
+    f->t0 = f->t1 = -1;
+    if (!m->tear || !m->nu) { m->nu = 0; return; }
+    u8 r[64], p[256]; u16 o[256]; int on = m->onlat, la = m->latline; memcpy(r, m->r90, 64); memcpy(p, m->pal, 256);
+    swapu(m); m->latline = 0;
+    for (int y = 0; y < 212; y++) { lineas(m, y, o); if (hash(o) != m->lh[y]) { if (f->t0 < 0) f->t0 = y; f->t1 = y; f->tn++; } }
+    int keepit = f->tn && m->tcap && m->tnc < 64 && f->tn >= m->tmin;
+    if (keepit) for (int y = 0; y < 212; y++) lineas(m, y, m->tcap + m->tnc * 2 * 212 * 256 + y * 256);
+    swapu(m);
+    if (keepit) { for (int y = 0; y < 212; y++) lineas(m, y, m->tcap + (m->tnc * 2 + 1) * 212 * 256 + y * 256); m->tcf[m->tnc++] = m->nfr - 1; }
+    if (f->tn) {
+        lineas(m, f->t0, o); u64 h = hash(o); f->tpc = 0xFFFF;
+        for (int i = 0; i < m->nu && f->tpc == 0xFFFF; i++) {
+            u8 x = m->vram[m->ua[i]]; m->vram[m->ua[i]] = m->uv[i]; render(m, f->t0, o); m->vram[m->ua[i]] = x;
+            if (hash(o) != h) { f->tpc = m->upc[i]; f->tbk = m->ubk[i]; f->tad = m->ua[i]; }
+        }
+    }
+    memcpy(m->r90, r, 64); memcpy(m->pal, p, 256); m->onlat = on; m->latline = la; m->nu = 0;
+}
 static void frame_end(M *m) {                                 /* the picture's end (line 212's start) */
     if (m->nfr >= MAXF) return;
     Frec *f = &m->fr[m->nfr++]; memset(f, 0, sizeof *f); f->t = m->nln; f->n = m->fr90; f->a0 = f->b0 = -1; f->on = m->r90[8] >> 7; f->onlat = m->onlat;
@@ -259,6 +288,7 @@ static void frame_end(M *m) {                                 /* the picture's e
     f->h = h; f->ha = ha; f->hb = hb;
     if (m->ln && m->lnn < m->lnmax) memcpy(m->ln + 212 * m->lnn++, m->lh, 212 * 8);
     for (int i = 0; i < 11; i++) f->st[i] = m->stad[i] ? pk(m, m->stad[i]) : 0;
+    torn(m, f);
 }
 static void line90(M *m) {                                    /* a line of the V9990's begins (at nln) */
     csync(m, m->nln);
@@ -273,6 +303,7 @@ static void line90(M *m) {                                    /* a line of the V
     }
     if (l < 212) {
         if (m->lver[l] != m->ver) { render(m, l, o); m->lh[l] = hash(o); m->lver[l] = m->ver; }
+        if (m->tear) { memcpy(m->lr[l], m->r90, 28); memcpy(m->lp[l], m->pal, 256); m->lon[l] = m->latline < 0 ? m->r90[8] >> 7 : m->onlat; }
         if (m->cap && m->fr90 >= m->capa && m->fr90 < m->capb) { render(m, l, o); memcpy(m->cap + (m->fr90 - m->capa) * 212 * 256 + l * 256, o, 512); }
     }
     if (l == 212) { m->pend |= 1; frame_end(m); for (int y = 0; y < 212; y++) if (m->lver[y] != m->ver) { m->lver[y] = m->ver; m->lh[y] = m->lb[y]; } if (m->ver != m->hver) m->hver = m->ver; }
@@ -587,6 +618,9 @@ i64 m_get64(M *m, int k) { switch (k) { case 0: return m->maxdi; case 1: return 
 void m_key(M *m, int row, int bit, int down) { if (down) m->keys[row] &= ~(1 << bit); else m->keys[row] |= 1 << bit; }
 void *m_ptr(M *m, int k) { switch (k) { case 0: return m->fr; case 1: return m->ev; case 2: return m->vram; case 3: return m->pal; case 4: return m->r90; case 5: return m->snd; case 6: return m->plays; case 7: return m->fault; case 8: return m->notes; case 9: return m->ram; case 10: return m->stad; case 11: return m->dilog; case 12: return m->r58; case 13: return m->psg; case 14: return m->scc; case 15: return m->oreg; } return 0; }
 void m_cap(M *m, int a, int b, u16 *p) { m->capa = a; m->capb = b; m->cap = p; }
+/* torn() on; pairs: room for 64 frames of at least `least` such lines, each from the memory of its first line and of its end; m_tornframe: their places in the record, -1 past the last */
+void m_torn(M *m, int on, int least, u16 *pairs) { m->tear = on; m->tmin = least; m->tcap = pairs; m->tnc = m->nu = 0; }
+int m_tornframe(M *m, int i) { return i < m->tnc ? m->tcf[i] : -1; }
 void m_lines(M *m, u64 *p, int n) { m->ln = p; m->lnmax = n; m->lnn = 0; }
 void m_watch(M *m, int a, int bk) { m->wpc = a; m->wbk = bk; m->wn = 0; }
 int m_wn(M *m) { return m->wn; }

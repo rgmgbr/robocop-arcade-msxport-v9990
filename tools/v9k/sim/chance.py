@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""chance.py PREFIX [--first K] [--plays N] [--seconds S] [--noise N] (hw63f, 2026-12-22): whole games by chance. START at some moment of the attract, some round, RoboCop driven by a
+"""chance.py PREFIX [--first K] [--plays N] [--seconds S] [--noise N] [--torn] (hw63f, 2026-12-22): whole games by chance. START at some moment of the attract, some round, RoboCop driven by a
 random joystick with the sound's keys F1 to F3 now and then, deaths, the name entry, the attract again; the two video chips at some distance, the processor up to 15 per cent slower, with
 an OPL4 or without, the memories full of noise as a real machine's at the power-on. On a cheat ROM F5 ends a round now and then, so that the ways between the rounds come up too; the
 invulnerable twin goes furthest. PREFIX: a build with its label files.
 
 Told, with exit 1: an error of the program (a store where there is no memory, an unknown instruction); what machine.c notes (a V9990 command over another, an unknown command, a mask not its
 layer's, an unknown port); one picture for more than STILL seconds (the title stands for eight). --noise N plays each game N times more, the same keys at the same moments but other noise in
-the memories: a picture, an effect's sample or an FM write that differs shows a byte that nobody wrote (the first 2.5 seconds, the power-on's own, left out)."""
+the memories: a picture, an effect's sample or an FM write that differs shows a byte that nobody wrote (the first 2.5 seconds, the power-on's own, left out).
+
+--torn: every frame shown is held against the V9990's memory as it stood at its first line, each line with its own registers and colours (machine.c torn()): what was written into the
+picture while it was drawn, by round and by the routine that wrote. It is a list to read, no judgement: right are the typed texts (a letter comes in two halves for one frame), the
+windows that open and close by whole lines, and what comes into the view at once (round 2's rail, round 1's lamp). A body, a shot, a sprite's entry or a whole strip of scenery is a fault.
+--cmd: the V9990's commands take so many per cent of openMSX's time; --bit: the line at which the chip takes R#8's display bit, -1 at once (no manual says: docs/HW_V9990.md rule 15)."""
 import argparse
 import collections
 import random
@@ -15,7 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "hv1")]
+from chip import Names  # noqa: E402
 from machine import KEY, Build, Machine, S, enter  # noqa: E402
 
 SOUND = ((6, 5), (6, 6), (6, 7))                                            # F1, F2, F3
@@ -24,11 +30,15 @@ POWER_ON, STILL = 2.5, 12
 F5 = (7, 1)
 
 
-def game(build, seed, sec, noise):
+def game(build, seed, sec, noise, torn=False, cmd=100, bit=234):
     """(what is told of it, its faults, its frames, its samples, its FM writes)"""
     r = random.Random(seed)
     opl, phase, slow = r.randrange(2), r.randrange(262), r.choice([0, 0, 5, 10, 15])
     m = Machine(build, opl, phase, noise, slow)
+    m.L.m_set(m.m, 3, cmd)
+    m.L.m_set(m.m, 2, bit)
+    if torn:
+        m.torn()
     at, rnd = r.uniform(6.0, 45.0), r.choice([1, *(k for k in KEY if k != 3)])
     seen, bad, turns, cheat = collections.Counter(), [], 0, build.g.get("CHEAT")
     try:
@@ -81,6 +91,17 @@ def unlike(a, b):
     return out
 
 
+def told_torn(names, seed, f, into):
+    """the torn frames of F, a game's record, added to INTO: {(map, routine): [how many, the most lines, an example]}"""
+    for r in f[(f["tn"] > 0) & (f["t"] > POWER_ON * S)]:
+        mp = int(r["st"][1])
+        k = mp, names.name(int(r["tpc"]), int(r["tbk"]), str(mp)).rsplit("+", 1)[0] if r["tpc"] != 0xFFFF else "more than one byte"
+        n = into.setdefault(k, [0, 0, ""])
+        n[0] += 1
+        if r["tn"] > n[1]:
+            n[1:] = int(r["tn"]), f"seed {seed}, {r['t'] / S:.2f} s, lines {r['t0']}-{r['t1']}, {int(r['tad']):05X}h"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("prefix")
@@ -88,14 +109,23 @@ def main():
     ap.add_argument("--plays", type=int, default=5)
     ap.add_argument("--seconds", type=float, default=260.0)
     ap.add_argument("--noise", type=int, default=0)
+    ap.add_argument("--torn", action="store_true")
+    ap.add_argument("--cmd", type=int, default=100)
+    ap.add_argument("--bit", type=int, default=234)
     a = ap.parse_args()
-    b, faults = Build(a.prefix), 0
+    b, faults, torn, shown = Build(a.prefix), 0, {}, 0
+    names = Names(a.prefix) if a.torn else None
     for k in range(a.first, a.first + a.plays):
-        one = game(b, k, a.seconds, k + 1)
-        bad = one[1] + [f"noise {k + 1} and {k + 1 + 1000 * n}: {x}" for n in range(1, a.noise + 1) for x in unlike(one, game(b, k, a.seconds, k + 1 + 1000 * n))]
+        one = game(b, k, a.seconds, k + 1, a.torn, a.cmd, a.bit)
+        shown += len(one[2])
+        if a.torn:
+            told_torn(names, k, one[2], torn)
+        bad = one[1] + [f"noise {k + 1} and {k + 1 + 1000 * n}: {x}" for n in range(1, a.noise + 1) for x in unlike(one, game(b, k, a.seconds, k + 1 + 1000 * n, False, a.cmd, a.bit))]
         faults += bool(bad)
         print(one[0] + "".join("\n    " + x for x in bad), flush=True)
-    print(f"chance: {a.plays} games, {faults} with something told")
+    for (mp, who), (n, most, ex) in sorted(torn.items(), key=lambda q: (q[0][0], -q[1][0])):
+        print(f"written while it was drawn: map {mp}, {who}: {n} frames, at most {most} lines ({ex})")
+    print(f"chance: {a.plays} games, {shown} frames, {faults} with something told")
     return bool(faults)
 
 
