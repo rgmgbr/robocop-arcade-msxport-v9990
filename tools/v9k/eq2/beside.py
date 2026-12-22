@@ -4,7 +4,7 @@
     beside.py OLD NEW [--from T] [--to T] [--out OUT.png]      OLD, NEW: the runs' folders; T: seconds of NEW
 
 Each picture of NEW is held against OLD's pictures of the same place in the game: the same round, the same count of screens put on since the power-on, the game's tick within one (in the front, which has no ticks: the time
-since the screen came on, within four frames), and of those the one with the most dots alike. So a picture that comes a frame sooner or later, or stands a frame longer, is no difference; a colour, a cell or a line that OLD never
+since the screen came on, within four frames; there a picture that OLD's front shows at any time is the same), and of those the one with the most dots alike. So a picture that comes a frame sooner or later, or stands a frame longer, is no difference; a colour, a cell or a line that OLD never
 shows there is one. The test's number (top left) is left out. Printed: the pictures by round, then what differs in groups (their times in both films, the most dots, the box round them, the commonest changes of colour);
 --out draws the biggest picture of each of the first twelve groups: OLD's, NEW's, the dots that differ.
 
@@ -49,14 +49,16 @@ def dots(z):
 
 def beside(old, new, t0=0.0, t1=1e9):
     """count: round -> Counter(same, differ, alone); events: (NEW's time, OLD's time or None, dots, box, colours, OLD's and NEW's pictures packed, round)"""
-    by = defaultdict(list)
+    by, front = defaultdict(list), set()
     for (at, ons, tick, since), t, crc, z in pictures(old):
         by[(at, ons, tick if tick is not None else since)].append((t, crc, z))
+        if tick is None:
+            front.add(crc)
     count, events = defaultdict(Counter), []
     for (at, ons, tick, since), t, crc, z in pictures(new, t0, t1):
         near = range(tick - 1, tick + 2) if tick is not None else range(since - FRONT, since + FRONT + 1)
         l = [x for k in near for x in by.get((at, ons, k), [])]
-        if any(x[1] == crc for x in l):
+        if any(x[1] == crc for x in l) or tick is None and crc in front:
             count[at]["same"] += 1
             continue
         if not l:
