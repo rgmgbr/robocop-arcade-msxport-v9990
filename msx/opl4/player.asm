@@ -524,9 +524,6 @@ op_tick1:                       ; a tick: the 9 channels in turn
 ot2:
         ld (op_c),a
         call op_chan
-        if V9K
-        call sr_due             ; (HW61) an effect's ring filled meanwhile, if it is due (msx/sound.asm)
-        endif
         ld bc,OP_CH
         add ix,bc
         ld a,(op_c)
@@ -781,7 +778,11 @@ och_tell:
         call op_tell
         ld (ix+CH_POS),e
         ld (ix+CH_POS+1),d
+        if V9K
+        jp sr_due               ; (HW61) an effect's ring filled meanwhile, if it is due (msx/sound.asm): up to 10 lines went by
+        else
         ret
+        endif
 och_end:                        ; the channel's end: its loop (the tune's header), else over
         ld a,(op_tune)
         ld l,a

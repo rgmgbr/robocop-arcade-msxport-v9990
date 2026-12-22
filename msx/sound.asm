@@ -1098,12 +1098,39 @@ x_pcm_lf:                       ; (PACE1) PCM_ISR's own call (interrupts off, AF
         ld hl,V9_GATE
         ld (ISR_RAM+1),hl
         ei
-        ld a,(pcm_ev)
-        call pcm_sync
-        di
+        ld a,(pcm_s+PS_ON)      ; (HW61, time) the usual one, the slot playing (1: nothing to start then), 60 Hz: pcm_sync's steps
+        dec a                   ; without what cannot be here (the VBL next, a slot that has ended, ISR_RAM's head)
+        jr nz,plf_g
+        ld a,(pcm_pal)
+        or a
+        jr nz,plf_g
+        ld hl,pcm_ev
+        inc (hl)
+        call ps_ref60
+        ld a,(pcm_ev)           ; (the next event) this one's entry: the next line interrupt's R#19 (0: the split's)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,(pcm_tab)
+        add hl,de
+        dec hl
+        ld a,(hl)
+        or a
+        jr z,plf_s
+        ld hl,r19_adj
+        add a,(hl)
+        out (VDP_CTRL),a
+        ld a,080h+19
+        out (VDP_CTRL),a
+plf_x:  di
         ld hl,(V9_NEST)
         ld (ISR_RAM+1),hl
         jp pcm_back
+plf_g:  ld a,(pcm_ev)
+        call pcm_sync
+        jr plf_x
+plf_s:  call arm_split
+        jr plf_x
         else
         ld a,(pcm_ev)           ; the refill, the switch's line (sw_arm's own first test inline), then the
         call pcm_sync           ; main program's banks back; pcm_sync keeps IX itself
@@ -1205,11 +1232,8 @@ pcm_sync:
         xor a
 ps0:
         ld (pcm_ev),a
-        if V9K                  ; (HW61, time) the usual one, nothing to start, the slot playing, 60 Hz: the refill at once, the
-        ld a,(pcm_new)          ; schedule's entry after it
-        or a
-        jr nz,psv
-        ld a,(pcm_s+PS_ON)
+        if V9K                  ; (HW61, time) the usual one, the slot playing (PS_ON 1; pcm_new comes with 3: nothing to start
+        ld a,(pcm_s+PS_ON)      ; then), 60 Hz: the refill at once, the schedule's entry after it
         dec a
         jr nz,psv
         ld a,(pcm_pal)
@@ -1224,7 +1248,7 @@ ps0:
         add hl,de
         inc hl
         ld c,(hl)
-        jr ps1
+        jr ps1c                 ; (PS_ON is 1 or 2, pcm_on stays)
 psv:
         endif
         ld d,0
@@ -1276,6 +1300,7 @@ ps1b:
         or a                    ; (test38-39 tested ps_slot's flags here: an effect ending at the split's
         jr z,arm_split          ; refill left R#19 on line 0 with the split's routine in ISR_RAM, and
                                 ; every frame till the next effect showed the strip's registers)
+ps1c:
         ld a,c
         or a
         jr z,arm_split          ; (the split's next)
@@ -2570,7 +2595,7 @@ sr_end:                         ; (HW61) an effect's ring filled once more: from
         call rfi_off
 sr_x:   pop de
         ret
-sr_due:                         ; (HW61) between two channels of the OPL4 player's tick (msx/opl4/player.asm op_tick1; the interrupts on):
+sr_due:                         ; (HW61) after each channel of the OPL4 player's tick that had something to write (msx/opl4/player.asm och_tell):
         ld a,(pcm_s+PS_ON)      ; a tune's many notes take up to 90 lines, past line 0. The same if the last refill is 1 to 2 ms old,
         dec a                   ; the music's bank back at A000h after it. A, HL, BC lost
         ret nz

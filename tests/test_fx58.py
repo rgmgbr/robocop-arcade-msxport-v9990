@@ -117,6 +117,8 @@ class Phrase(unittest.TestCase):
         c.sp, c.iff = 0xF000, on
         c.r["C"] = 0x3E + n
         c.traps = {L["wv_w"]: lambda cpu: regs.append((cpu.r["D"], cpu.r["E"], cpu.iff, bytes(w.raw[at:at + 4])))}
+        if "sr_now" in L:
+            c.traps[L["sr_now"]] = lambda cpu: None                 # (an effect's refill behind each phrase: tests/test_hw61.py's)
         c.call(L[entry])
         self.assertEqual((c.sp, c.iff), (0xF000, on))
         return regs, bytes(w.raw[at:at + 4]), c

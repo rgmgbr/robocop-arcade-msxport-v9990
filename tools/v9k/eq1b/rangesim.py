@@ -164,7 +164,7 @@ class Machine(z80mini.Z80):
 class Both(Machine):
     """the same machine with the V9958's interrupts: its blank and the effects' refill lines (msx/sound.asm pcm_schf), `phase` lines after the V9990's
     frame (on a real machine each chip has its own crystal: every phase comes)"""
-    LINES = (2, 50, 100, 150, 198)
+    LINES = (2, 43, 86, 128, 170)                               # (Range puts the build's own there)
 
     def __init__(self, mem):
         super().__init__(mem)
@@ -217,6 +217,10 @@ class Range:
         at, n = l["b9r_rom"], l["B9R_LEN"]
         m.raw[l["B9R_AT"]:l["B9R_AT"] + n] = m.raw[at:at + n]
         m.raw[LOOP:LOOP + 2] = b"\x18\xFE"
+        if machine is Both:
+            snd = labels(prefix + ".snd.labels")
+            t = rom[self.main["SND_BANK"] * 8192 + snd["pcm_schf"] - 0x8000:][:2 * self.main["PCM_NEV"]]
+            c.LINES = tuple(sorted({v or self.main["FR_R19S"] for v in t[1::2]}))
         c.isr = l["B9R_AT"]
         for k in ("snd_isr", "pcm_fline", "pcm_vbl_go", "map8"):
             c.traps[self.main[k]] = lambda z: None
