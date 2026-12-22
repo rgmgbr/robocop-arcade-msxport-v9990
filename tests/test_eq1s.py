@@ -156,6 +156,24 @@ class Wait(unittest.TestCase):
             asked, came, _, _ = self.play(*r, lambda t, w, lab: self.walker(w, lab, slot, 100))
             self.judge(asked, came, 63 + 1800, "a walker who stays")         # (and he does not hold the van again after the fade)
 
+    def test_every_place_is_looked_at(self):
+        """one alone in any place: on round 4 each of the seven for the records apart (msx/v9k/v9gate.asm SP_APN: they join the queue in the records'
+        order, not the places'; on map 2 they have joined it before it is looked at), on map 2 each of the crowd's 22 slots"""
+        places = [("round 4", "apart", "sp_ap", i, 1, 7) for i in range(7)]
+        places += [("map 2", slot, lab, i, 41, n) for slot, lab, n in (("street", "sl_blk", 2), ("field", "fo_blk", 5), ("crowd", "XS_B2", 9), ("crowd 2", "XS_BB", 6))
+                   for i in range(n)]
+        self.assertEqual(self.main["SL_LEN"], 41)
+        for rnd, what, name, i, size, n in places:
+            def crowd(t, w, lab):
+                at = lab[name] + size * i
+                w.raw[at] = int(t < 40)
+                if size > 1:
+                    w.raw[at + lab["en_type"] - lab["en_on"]] = 0x2B
+                    w.w16(at + lab["en_x"] - lab["en_on"], 200 + 1000 + 256)
+            with self.subTest(rnd, what=what, place=f"{i} of {n}"):
+                asked, came, _, _ = self.play(*self.ROUNDS[rnd], crowd)
+                self.judge(asked, came, 40, rnd)
+
     def test_a_walker_who_comes_after_the_fade(self):
         """map 1's last wait: LATE ticks at most"""
         r = self.ROUNDS["map 2"]
