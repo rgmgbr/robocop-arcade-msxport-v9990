@@ -39,6 +39,9 @@
         jp v9b_lopen            ; FAR_AT+48 (M1C: msx/game.asm, a new life's first picture: its opening; fx_far)
 
 V9_SEG:    equ 8                ; page 0's RAM segment (the turbo R's mapper has 16 at least)
+        if V9_SEG != ZT_P0
+        error "msx/ram.inc: ZT_P0"
+        endif
                                 ; V9R_AT (msx/equ.inc): the renderer's code (msx/v9k/v9r.asm) and its jump table
 V9R_LEN:   equ 1F00h            ; copied: 0100h-1FFFh
 V9_MARK:   equ 3FF0h

@@ -57,6 +57,7 @@ ROWS = {2: 32, 3: 48, 4: 32, 5: 16, 6: 64, 7: 96}         # (2, 5 and 6 measured
 SIZE = {
     "tc_slot": "TC_TILES", "tc_tile": "2*TC_SLOTS", "tc_ref": "TC_SLOTS",
     "PRS": "2*PR_LEN",                              # (jy2) map 4's presses: their fields are offsets, not names
+    "ZT_AT": "ZT_END-ZT_AT",                         # (om0) the front's unpacker's block; its two entries lie inside it
     "tk_new": "1",                                  # (jy2) a byte, and the base of the m3_ bytes after it
     "eb_tab": "EB_N*EB_LEN", "LF_RAM": "9*LF_LEN", "PCR": "1", "PCQ": "PC_SET+1", "FF_ST": "FF_MAX", "BITREV": "256", "VF_DL": "4*VF_DN",
     "DBM_S0": "DBM_LEN", "DBM_S1": "DBM_LEN", "DBM_S2": "DBM_LEN", "DBM_S3": "DBM_LEN",
@@ -119,6 +120,7 @@ OWN_NAME = [
     (r"clr_.*", MAPS, "clear"),
     (r"BP_.*", ("best",), "play"),                 # BEST PLAYERS (msx/far15.asm), in the map's RAM
     (r"FR_.*|STY_.*|TXT_BUF", ("front",), "play"),  # the front and the story (msx/far2.asm), in the map's RAM
+    (r"ZT_.*", ("front", "best"), "play"),       # (om0) the front's packed pictures (msx/v9k/v9zt.asm), in the same
 ]
 # A file's equates take the first owner its header (first three lines) names: a scene ("bonus round", "the ending",
 # "BEST PLAYERS": live only there), else "map N's" / "maps N-M" / "stage N's"; OWN_FILE overrides it.

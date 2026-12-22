@@ -162,6 +162,14 @@ FR_DQB:     equ MAPRAM+359      ; (TM2D, V9K) the front's direct palette writes 
         if (FR_DQB/256) - ((FR_DQB+31)/256)
         error "msx/ram.inc: FR_DQB across a 256-byte page"
         endif
+ZT_ON:     equ MAPRAM+391      ; C187h (om0, the V9990 edition) the front's packed pictures (msx/v9k/v9zt.asm): 0 nothing, 1 the thread
+                               ;   is under way, 2 it is at its end; its block in RAM, up to the unpacker's bytes of the story
+ZT_AT:     equ ZT_ON+1         ;   (ZJ_K); two entries there: the thread to its end; a turn till vbl_count leaves C
+ZT_ALL:    equ ZT_AT
+ZT_GO:     equ ZT_AT+14
+ZT_END:    equ RAMX_AT-20
+ZT_SEG:    equ 10              ;   the mapper's segments it unpacks into: 10-15 (the turbo R has 16 at least)
+ZT_P0:     equ 8               ;   page 0's own (msx/v9k/v9boot.asm V9_SEG)
 shots:     equ VARS+200        ; 3 shots ($FFB286): aim (FFh: free), x (fraction, word), y (the same), age
 SHOT_LEN:  equ 8
 NSHOTS:    equ 3               ; weapon 0: three on screen at most ($185E2)

@@ -12309,3 +12309,24 @@ step asks the other way round: **what does any other round ask of a chip that no
   Before a test ROM goes out: `kinds.py --check PLAIN,INVULNERABLE --seconds 420 --games 3 --jobs 6`, about a minute and a half.
 - **What it cannot say:** how long the real chip takes, what an order of proven accesses does, and why the music was missing in round 4 (docs/HW_OPL4.md section 5).
 
+
+## OM0 (2026-12-22): room for round 7: the title and the attract's film packed
+
+Test ROM 64 fills 255 of the 256 banks. Round 7 needs 12 to 13 whole banks (docs/V9990_ROUND7_PLAN.md 3.4). The front's two large pictures lay plain in 16: the title (27,136 bytes) and the attract's film
+(93,156). They are ZX0 streams over the ends of the effects' banks now, behind round 5's: **14 banks free, 123-125 and 132-142**, and nothing else moved.
+
+- **The film** (31,929 bytes in six streams, tools/v9k/om0/mkfront.py) is unpacked into the mapper's segments 10 to 15, 16 KiB each, which only rounds 4 and 5 use, at their set-up. msx/v9k/v9zt.asm does it with
+  the rounds' loader's thread (its block in RAM at C188h, its stack under C700h, 76 bytes of it used): a turn in each of the attract's waits (msx/far3.asm fr_wait), from the start of BEST PLAYERS on, never while an
+  effect plays by the line interrupts. A copy goes in pieces of 64 bytes (msx/v9k/v9tail.asm LDT_CUT): the interrupts are never off for more than about 70 us. fr_film reads the film's commands through page 0; IM 2 and
+  the front's code need no BIOS there, and it is put back at the film's end, by START as well.
+- **The title** (4,905 bytes) is a film of one picture: 130 runs of bytes wherever it is not black, 9,546 bytes in place of 27,136, played by the same fr_film; the VDP clears its lines while it is unpacked. The
+  packer takes longer copies there (43 ms in place of 87).
+- **V: the same front.** Two rounds of the attract (160 s, 9,587 frames) in the small machine, against test ROM 64: every frame the same picture but one, with an OPL4 (the same FM writes), and 16 without one; all of
+  them are pictures of the film that are written while they are shown, as before, a few dots of them a moment earlier or later (at most 64 dots; no more torn dots than before in any run, 12,007 for 12,139 with
+  the OPL4). START at 534 moments of the attract, with an OPL4 and without, at three distances of the two chips' frames: the story right each time. A game in round 4 left alone to its GAME OVER and the front after it,
+  a game in round 1 for 200 s: every frame as in test ROM 64 but for the test's own number in the corner. Fifteen games by chance: nothing told; nothing asked of the two chips that no real machine has done
+  (tools/v9k/sim/kinds.py). openMSX, a turbo R GT with a GFX9000, with a MoonSound and without: the attract's pictures and the story after START looked at.
+- **V: in time.** The front's clock waits 124.5 ms from its start (msx/v9k/v9boot.asm v9b_ftw): the title is there after 88.2 (81.8 before). The film is ready 1.8 s after BEST PLAYERS begins, 15 s before
+  its first command, with an OPL4 and without; if a thread got no turn at all, fr_film would unpack it at once and only begin late.
+- tests/test_om0.py: the streams out of the built ROM, the title's runs, both times, page 0, the film without a turn; tests/test_nf0.py: the pieces of the unpacker.
+- `LAB=55` (the sound's probe ROM) keeps the front plain, as `V9K_ROM=0` does. Neither can be built from this tree now, as before this step.

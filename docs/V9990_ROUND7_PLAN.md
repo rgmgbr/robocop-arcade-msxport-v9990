@@ -93,6 +93,8 @@ Round 7 needs 12 to 13 whole banks (four or five of code, five of head, one of t
 comes from the attract's film and the title's picture** (step om0): 16 banks read only in the front, packed into the ends of the effects' banks, shown the same
 to the frame. Rounds 1 to 6 keep their data, their code and their timing.
 
+Done (om0, 2026-12-22): **banks 123-125 and 132-142 are free**, 62,476 bytes of the ends as well. A step takes them by adding names to `V9R5BANKS` and `V9R5TAILS` in the Makefile (docs/ROM_BUDGET.md, nf0 and om0).
+
 ### 3.5 The code
 
 Round 5's way with round 4's banks as the base: its data in the same form, its own hooks, its own gate tables. What serves two rounds by a table or by the map's

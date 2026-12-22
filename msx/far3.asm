@@ -366,7 +366,14 @@ fr3:
         ld a,FAR30_BANK         ; B1 draft's time (its whole-VRAM clear, the title, the credit), whatever P1's commands
         ld hl,FAR_AT+36         ; take. Layer B's lines 0-511 (pages 2-3) are being cleared since v9b_fblk; then the
         call fx_far             ; views' commands, layer A's lines 212-511 (page 0 under the title, page 1) in three,
-        ld de,212               ; the last one not waited for: the title's lines 0-211, written whole by the CPU, meanwhile
+        if LAB != 55            ; the last one not waited for: the title's lines 0-211, written by the CPU, meanwhile
+        ld de,0                 ; (om0) those lines cleared first, the title unpacked meanwhile: only its runs are written
+        ld bc,212*256+000h
+        call fx_hmmv
+        ld hl,zt_title
+        call zj_far
+        endif
+        ld de,212
         ld bc,44*256+000h
         call fx_hmmv
         ld de,256
@@ -412,6 +419,10 @@ fe0:
 fr_cycle:                       ; the attract: BEST PLAYERS (bp_screen), PRIME DIRECTIVES typed on page 1,
         ld a,5                  ; (the attract's tune $31 from the round's start: tune 5, tools/msxmusic.py
         ld (mus_q),a            ; MUSIC; the arcade's frame 10, again at each round)
+        if V9K & (LAB != 55)    ; (om0) the film's unpacking made ready: fr_wait's turns do it (msx/v9k/v9zt.asm), within a
+        ld hl,zt_film           ; second or so of BEST PLAYERS, long before the effects of PRIME DIRECTIVES
+        call zj_far
+        endif
         call bp_screen          ; its cursor blinking, the film, the title on page 0, then COMMAND.COM
         jp nz,fr_go             ; and the demo; again. Attack or jump starts at any time
         ld hl,pd_pal
@@ -590,6 +601,9 @@ fr_regs:                        ; R#n value pairs (the port's order: value, 80h 
         db 000h,09Bh
         db 0FFh
 fr_title:                       ; the picture (blob TITLE, 27,136 bytes) into page 0 from line 0
+        if V9K & (LAB != 55)    ; (om0) its runs of bytes, unpacked above and played as the film's (msx/v9k/v9zt.asm)
+        jp fr_film
+        else
         di
         xor a
         ld h,a
@@ -618,6 +632,7 @@ ft3:
         dec e
         jr nz,z2ft1
         ret
+        endif
 fr_spic:                        ; (R6b) the story's pictures (blob STORY packed: tools/zxpics.py's four streams, a picture
         ld c,0                  ; each at VRAM lines 512, 608, 768 and 864) as msx/far15.asm's job 0: unpacked in the
         ld hl,zj_new            ; plain build's load time (ST_LOAD: its OTIR's VBLs, so the story starts at the same
@@ -1006,7 +1021,22 @@ frz2:
         jr frw_go
 fr_wait:                        ; B VBLs (0: 256), the inputs read at each: NZ when attack or jump starts
         push bc
+        if V9K & (LAB != 55)
+        ld a,(vbl_count)
+        ld c,a
+        ld a,(ZT_ON)            ; (om0) the film's unpacking under way: a turn of it till the VBL (not while an effect plays by
+        dec a                   ; the line interrupts: no copy of its holds them off)
+        ld hl,pcm_on
+        or (hl)
+        jr nz,frw_n
+        push bc
+        call ZT_GO
+        pop bc
+frw_n:
+        call fx_vblc
+        else
         call fx_vbl
+        endif
 frw_go:
         ld a,(FR_PEND)          ; (a sound waiting for the effects' slot: msx/sound.asm pcm_on)
         or a
@@ -1397,13 +1427,36 @@ fdk1:
 ; film keeps the arcade's time); 02 the palette (32 bytes); 03 a run of bytes to VRAM (A16-A14,
 ; A13-A8, A7-A0, n, n bytes); 04 a VDP command (15 bytes) after the last; 05 R#2 from the next VBL,
 ; after the last command; 06 the next bank; 07 till the last command is done. NZ: attack or jump.
+; (om0) The V9990 edition reads them unpacked in the mapper's segments ZT_SEG on, two banks each, through page 0 (msx/v9k/v9zt.asm).
 fr_film:
+        if V9K & (LAB != 55)
+        call ZT_ALL             ; (what is left of the unpacking: nothing, as a rule)
+        in a,(0A8h)             ; page 0 on the RAM's slot till the film's end: IM 2 and the front's code need no BIOS
+        or 3
+        out (0A8h),a
+        call ffm_go
+        push af
+        ld a,ZT_P0
+        out (0FCh),a
+        in a,(0A8h)
+        and 0FCh
+        out (0A8h),a
+        pop af
+        ret
+ffm_go:
+        ld a,(vbl_count)
+        ld (FILM_T),a
+        xor a
+        ld (FILM_B),a
+        call ffm_bk
+        else
         ld a,(vbl_count)
         ld (FILM_T),a
         ld a,FILM1_BANK
         ld (FILM_B),a
         call map8
         ld hl,08000h
+        endif
 ffm0:
         ld a,(hl)
         inc hl
@@ -1492,6 +1545,20 @@ ffm6t:
         pop hl
         jp ffm0
 ffm7:
+        if V9K & (LAB != 55)
+        ld a,(FILM_B)
+        inc a
+        ld (FILM_B),a
+        call ffm_bk
+        jp ffm0
+ffm_bk: ld hl,0                 ; A = the film's bank from 0 on: page 0 on its segment, HL its first byte there
+        srl a
+        jr nc,ffb1
+        ld h,020h
+ffb1:   add a,ZT_SEG
+        out (0FCh),a
+        ret
+        else
         ld a,(FILM_B)           ; (FILM1's banks, then FILM2's)
         inc a
         cp FILM1_BANK+FILM1_BANKS
@@ -1502,6 +1569,7 @@ ffm8:
         call map8
         ld hl,08000h
         jp ffm0
+        endif
 ffm_wait:
         push hl
         v_wait

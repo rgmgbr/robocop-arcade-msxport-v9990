@@ -303,6 +303,8 @@ zj_need:   equ FAR_AT+21       ;   more are unfinished. A = the streams unfinish
 zr_vram:   equ FAR_AT+24       ; (R7) a field atlas's zero-run stream into VRAM (msx/gameinit_far.asm fo_atlas)
 fr_isr:    equ FAR_AT+27       ; (FZ1) msx/far15.asm x_fr_isr: the front's IM 2 and fisr_rom, moved from msx/far3.asm (its room)
 bk_rows:   equ FAR_AT+30       ; (TM3H, the V9990 edition) msx/far3.asm bp_rows's cursor rows with no VRAM read
+zt_title:  equ FAR_AT+33       ; (om0, the V9990 edition) msx/v9k/v9zt.asm: the title unpacked; the film, its unpacking made ready
+zt_film:   equ FAR_AT+36       ;   (msx/far3.asm's far calls)
 zj_id:     equ RAMX_AT-19      ; (R6b) the last job queued (zj_new; restart's clear: 0), its streams unfinished:
 ZJ_N:      equ RAMX_AT-3       ;   msx/far3.asm bp_screen's picture unpacked already
 nd_entry:  equ FAR_AT          ; msx/far13.asm's (FAR13_BANK, F13a): the ending (round 10, mode 3 via msx/far9.asm)

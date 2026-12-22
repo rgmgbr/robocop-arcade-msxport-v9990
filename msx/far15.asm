@@ -37,6 +37,10 @@ j_fr_isr:    jp x_fr_isr       ; (FZ1) the front's interrupt routine (msx/far3.a
         if V9K
 j_bk_rows:   jp x_bk_rows
         endif
+        if V9K & (LAB != 55)
+j_zt_title:  jp x_zt_title     ; (om0)
+j_zt_film:   jp x_zt_film
+        endif
 
 BT_SIG:    equ 0B7A5h          ; hs_sig when the table is valid
 BT_TUNE:   equ 10              ; the entry's tune $3D (msx/sound.asm's number: tools/msxmusic.py MUSIC_MAPS)
@@ -1812,4 +1816,7 @@ fis_nv: db 0                    ; (FZ1) the V9958's frames since the V9990's las
 FISR_LEN:  equ $-fisr_rom
         if ISR_RAM+FISR_LEN > SW_RAM
         error "msx/far15.asm: fisr_rom past SW_RAM"
+        endif
+        if V9K & (LAB != 55)
+        include "v9k/v9zt.asm"  ; (om0) the title and the attract's film, packed
         endif

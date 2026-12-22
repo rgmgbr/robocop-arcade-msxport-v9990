@@ -464,10 +464,16 @@ V9R5TAILS ?= $(if $(filter 55,$(LAB)),,V5CEL=$(V9G5)/cel5.zx0 V5CE6=$(V9G5)/cel6
 # - (nf5) the chain's sound $1B, at the end of the crane's bank's playable part (A564h-B7BFh): the bank's code stays under it
 # - (eq1s) and the name entry's letter $2D, at the end of FAR27's (AB80h-B7BFh; its code, map 5's robots' bombs, is no round's of this edition yet)
 V9R5FARTAIL ?= $(if $(filter 55,$(LAB)),,--fartail V5S=FAR42:$(BUILD)/v9k/r5sfx/r5s1b.bin --fartail Q15S=FAR27:$(BUILD)/v9k/q15sfx/q15.bin)
-V9R5ARGS = $(foreach b,$(V9R5BANKS),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS),--tail $(b)) $(V9R5FARTAIL)
+# (om0) the front's two large pictures packed, the title and the attract's film: ZX0 streams over the same ends, after round 5's, unpacked into
+# the machine's memory by msx/v9k/v9zt.asm (tools/v9k/om0/mkfront.py). Their 16 banks are rooms but for the two whose ends hold streams of maps 2
+# and 4 (V9ZT, V4TE): 14 free banks for round 7 (docs/ROM_BUDGET.md)
+V9ZT_ON = $(if $(filter 1,$(V9K_ROM)),$(if $(filter 55,$(LAB)),,1))
+V9ZTAILS ?= $(if $(V9ZT_ON),$(foreach k,F0 F1 F2 F3 F4 F5 T0,ZT$(k)=$(BUILD)/v9k/front/zt$(k).zx0))
+V9R5ARGS = $(foreach b,$(V9R5BANKS),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS) $(V9ZTAILS),--tail $(b)) $(V9R5FARTAIL)
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
+	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/om0/mkfront.py $(BUILD)/conv $(BUILD)/v9k/front)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field8.bin 71 $(M27)/field8_z.bin)
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)
@@ -488,9 +494,9 @@ rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1)
 		--blob BIKE=$(BUILD)/conv/bike.bin \
 		--blob SPN=$(BUILD)/rom/spawn1.bin \
 		--ram2 msx/ram2.asm --ramx msx/ramx.asm --far msx/far.asm --far msx/far2.asm --far msx/far3.asm --far msx/far4.asm --far msx/far5.asm --far msx/far6.asm --far msx/far7.asm --far msx/far8.asm --far msx/far9.asm --far msx/far10.asm --far msx/far11.asm --far msx/far12.asm --far msx/far13.asm --far msx/far14.asm --far msx/far15.asm --far msx/far16.asm --far msx/far17.asm --far msx/far18.asm --far msx/far19.asm $(if $(filter 1,$(M6_ON)),$(if $(call V9OUT,6),--far -,--far msx/far20.asm) --far msx/far21.asm,--far - --far -) $(if $(call V9OUT,7),--far -,--far msx/far22.asm) --far msx/far23.asm --far msx/far24.asm --far msx/far25.asm $(if $(call V9OUT,5),--far -,--far msx/far26.asm) $(if $(filter 1,$(RBV)),--far msx/far27.asm,$(if $(filter 1,$(M6_ON)),--far -)) $(if $(filter 1,$(M6_ON)),--far msx/far28.asm --far msx/far29.asm) --snd msx/sound.asm --sfx $(BUILD)/conv/sfx.bin --opl $(BUILD)/conv/opl4.bin \
-		--blobhi TITLE=$(BUILD)/conv/title.bin --blobhi STORY=$(BUILD)/conv/story_z.bin \
+		--blobhi TITLE=$(if $(V9ZT_ON),~4,$(BUILD)/conv/title.bin) --blobhi STORY=$(BUILD)/conv/story_z.bin \
 		--blobhi BPP=$(BUILD)/conv/bpp_z.bin --blobhi BPD=$(BUILD)/conv/bp_data.bin \
-		--blobhi FILM1=$(BUILD)/conv/film1.bin --blobhi FILM2=$(BUILD)/conv/film2.bin \
+		--blobhi FILM1=$(if $(V9ZT_ON),~4,$(BUILD)/conv/film1.bin) --blobhi FILM2=$(if $(V9ZT_ON),~8,$(BUILD)/conv/film2.bin) \
 		--blobhi MUS=$(BUILD)/conv/music.bin $(if $(EN2MAPS),--blobhi EN2=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(EN2BLOB)) --en2 $(EN2MAPS)) $(if $(M7MAP),--en2last --blobhi SM7=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/sfx_m7.bin)) \
 		$(if $(M27MAPS),$(M27BLOBS)) --blobhi RTX=$(BUILD)/conv/rounds.bin $(if $(filter 1,$(V9K_ROM)),$(if $(filter 55,$(LAB)),--blobhi ROOMB=~10,--blobhi V4B=$(V9G4)/v4b.bin --blobhi R4S=$(BUILD)/v9k/r4sfx/r4s.bin --blobhi ROOMB=~1 --blobhi FAR36=!msx/v9k/v9gate4.asm --blobhi FAR37=!msx/v9k/v9shut4.asm --blobhi FAR38=!msx/v9k/v9mach4.asm --blobhi FAR39=!msx/v9k/v9boss4.asm --blobhi FAR40=!msx/far40.asm)) --blobhi BON=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/bonus/bonus_z.bin) --blobhi END=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/ending/ending_z.bin) $(if $(filter 1,$(SCCFX_ON)),--blobhi SCX=$(BUILD)/conv/sccfx.bin) \
 		$(if $(M27MAPS),--blobhi BS5=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss5.bin)) $(if $(M6MAP),--blobhi B6A=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6a.bin) --blobhi B6C=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(M27)/boss6c.bin)) \

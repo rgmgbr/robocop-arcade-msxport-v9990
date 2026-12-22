@@ -603,3 +603,16 @@ were never changed.
 - FAR34 (bank 60): sc_pal, 72 bytes at B950h, in the zeros before BFF0h; 1,624 of them are left.
 - FAR33 (bank 59): the arena's copies (msx/v9k/v9vanr.asm), 116 bytes at A57Fh, in the zeros before m2k3's part (AC00h); 1,549 of them are left.
 - FAR8 (bank 34): vd_row, 31 bytes at B5A3h, past the bank's tables: 5,570 bytes now, 574 left up to B800h.
+
+## Measured: V9990 edition, om0, the room for round 7 (2026-12-22)
+
+- Test ROM 64 (round 6): 255 of 256 banks hold data; 99,310 bytes of the effects' banks' ends are left.
+- **14 whole banks are free: 123-125 (three side by side) and 132-142 (eleven).** They held the title and the attract's film, which are ZX0 streams at the effects' banks' ends now (`V9ZTAILS` in the Makefile, after
+  round 5's; docs/V9990_PLAN.md, OM0). **62,476 bytes of the ends are left.**
+- 126 and 143, the last banks of the two pictures, stay: their ends hold V9ZT (map 2) and V4TE (map 4). A room whose blob had a `--blobtail` keeps its last bank by itself (tools/mkrom.py). Before those streams 2,818
+  and 3,931 bytes are empty.
+- No bank of any blob, far bank or `--fill` item moved; the OPL4's streams are where they were. Bank by bank against test ROM 64 only the front's code (29, 41), the ends of 74-92, the two pictures' own banks and the test's
+  number (26, 56) differ: the rounds are the same bytes.
+- Code: FAR3 (bank 29) 8,056 of 8,192 bytes; FAR15 (bank 41) 3,405, so 4,787 are left there.
+- **What could give more room later:** the tunes with copies from further back (MUS: 7 to 8 banks), map 2's patterns V9P2 (4 to 5), the parts of ED (bank 15) and BIKE (23, 24) that round 1 does not read, cells that nothing
+  reads (195, 231), code of the MSX2 edition that never runs here (about 9 banks, spread over many): estimates, not built.

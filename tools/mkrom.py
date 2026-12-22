@@ -58,6 +58,7 @@ screen, 0-99; without --tag 0, the release (no number, the test-only code left o
 then takes a Konami SCC ROM for an FM-PAC game (robocop2, 2026-10-22).
 
 The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs moves for any of it):
+- (om0) a room NAME=~N whose blob had a --blobtail keeps its last bank for it: the other N - 1 are free;
 - --later 5,6,7: maps that nobody plays yet. Their grids and spawn lists (M<n>, S<n>) stay out: their rows in the tables stay as they were (a
   poison build's name the marker's bank), and their banks, the rooms (NAME=~N), the far banks left out (--far -) and the guard's bank are the
   free banks, printed at the end;
@@ -924,7 +925,8 @@ def main(argv: list[str]) -> int:
         for k, (name, path) in enumerate(group):    # marker, so that a read of what was there is seen)
             if str(path).startswith("~"):
                 rfile = out.parent / f"room_{name.lower()}.bin"
-                rfile.write_bytes(bytes(int(str(path)[1:]) * BANK))
+                hold = any(bname == name for _, bname, _ in blob_tails)     # (om0) its last bank stays a --blobtail's (one byte of it)
+                rfile.write_bytes(bytes((int(str(path)[1:]) - hold) * BANK + hold))
                 group[k] = (name, rfile)
                 rooms.append(name)
             elif str(path).startswith("!"):     # (jy2) FARn=!file.asm: a far bank (the next of the --far list, n) in this
@@ -1176,7 +1178,7 @@ def main(argv: list[str]) -> int:
     for name, path, b in blob_at:               # far banks left out, the rooms, the later maps' places but a --blobtail's host
         n = (path.stat().st_size + BANK - 1) // BANK
         if name in rooms:
-            pool |= set(range(b, b + n))
+            pool |= set(range(b, b + n - any(bname == name for _, bname, _ in blob_tails)))
         elif name[:1] in "MS" and name[1:].isdigit() and int(name[1:]) in later:
             pool |= set(range(b, b + n - any(bname == name for _, bname, _ in blob_tails)))
     holed = {b + (path.stat().st_size + BANK - 1) // BANK for name, path, b in blob_at if name == "R4S"}    # (round 4's last sound ends there)

@@ -172,6 +172,7 @@ ldm9a:  push af
         if V9R5
 LDT_P1: equ R4_P1
 LDT_WIN: equ R4_WIN
+LDT_CUT: equ 0
         include "v9tail.asm"
         else
 ldm1:   push bc                 ; B streams from ld_zt's entry HL on

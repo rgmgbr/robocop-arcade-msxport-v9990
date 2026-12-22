@@ -14,6 +14,8 @@
 ;   LDT_P1   (equ) the segment that page 1 shows between the copies (round 4: R4_P1)
 ;   map8, sh_8 of the fixed code, which must be in page 1 then. Interrupts: the sound's maps its banks at 8000h and A000h and puts sh_8 and sh_a
 ;   back, so it may go on playing; only the copies through page 1 run with the interrupts off.
+;   LDT_CUT  (equ, om0) 0: a copy goes through in one piece, the interrupts off till its end (rounds 4 and 5: nothing is shown but a text).
+;   Else 1-128: in pieces of at most that many bytes, the interrupts let in after each (the front's: msx/v9k/v9zt.asm)
 ; WHAT IT CALLS:
 ;   ldt_tab  HL -> B entries: db segment, bank; dw address (round 4's ld_zt): each stream into its segment at LDT_WIN (equ: round
 ;            4's R4_WIN). AF, BC, DE, HL spent; 8000h stays on the last stream's bank
@@ -123,6 +125,27 @@ ldt_l1: push hl
         jr nc,ldt_l2
         pop af
 ldt_c:  push af                 ; LDIR with the stream's segment in page 1
+        if LDT_CUT
+ldt_c1: ld a,b                  ; (om0) a piece of LDT_CUT bytes while more than that is left
+        or a
+        jr nz,ldt_c2
+        ld a,c
+        cp LDT_CUT+1
+        jr c,ldt_c3
+ldt_c2: push bc
+        ld bc,LDT_CUT
+        call ldt_c4
+        ex (sp),hl
+        ld bc,-LDT_CUT
+        add hl,bc
+        ex (sp),hl
+        pop bc
+        jr ldt_c1
+ldt_c3: call ldt_c4
+        pop af
+        jp ldy
+ldt_c4:
+        endif
         di
 ldt_s:  ld a,0
         out (0FDh),a
@@ -130,6 +153,10 @@ ldt_s:  ld a,0
         ld a,LDT_P1
         out (0FDh),a
 ldt_ei: nop
+        if LDT_CUT
+        ret
+        else
         pop af
         jp ldy
+        endif
 ldt_end:

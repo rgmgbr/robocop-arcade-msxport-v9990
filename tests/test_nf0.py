@@ -136,6 +136,7 @@ HARNESS = """
         org 0C000h
 LDT_P1: equ 5
 LDT_WIN: equ 4080h
+LDT_CUT: equ CUT
 sh_8:   equ 0F000h
 yields: equ 0F010h
 table:  equ 0E000h
@@ -160,6 +161,7 @@ class Machine:
 
     def __init__(self, code, labels, banks, allowed):
         self.seg, self.b8, self.segs = 5, 0, {}
+        self.held = self.most = 0                                             # (the bytes written with the interrupts off, the most at a time)
         self.ram = bytearray(0x4000)
         self.ram[:len(code)] = code
         self.banks, self.allowed, self.labels = banks, allowed, labels
@@ -170,7 +172,7 @@ class Machine:
             raise ValueError(f"OUT ({port:02X}h)")
         if v != 5 and self.cpu.iff:
             raise ValueError("a segment in page 1 with the interrupts on")
-        self.seg = v
+        self.seg, self.held = v, 0
 
     def rd(self, a):
         a &= 0xFFFF
@@ -192,6 +194,8 @@ class Machine:
             self.b8 = v
         elif 0x4080 <= a < 0x8000 and self.seg != 5:
             self.segs.setdefault(self.seg, bytearray(0x4000))[a - 0x4000] = v
+            self.held += 1
+            self.most = max(self.most, self.held)
         else:
             raise ValueError(f"a write at {a:04X}h (page 1: segment {self.seg})")
 
@@ -209,11 +213,11 @@ class Machine:
         return self.ram[0x3010] | self.ram[0x3011] << 8
 
 
-def assemble(text):
-    """(the code, {label: value}) of the harness with this v9tail.asm"""
+def assemble(text, cut=0):
+    """(the code, {label: value}) of the harness with this v9tail.asm, its copies in pieces of at most CUT bytes (0: whole)"""
     with tempfile.TemporaryDirectory() as d:
         (Path(d) / "v9tail.asm").write_text(text)
-        (Path(d) / "h.asm").write_text(HARNESS)
+        (Path(d) / "h.asm").write_text(HARNESS.replace("equ CUT", f"equ {cut}"))
         r = subprocess.run(["z80asm", "-L", "-o", "h.bin", "h.asm"], capture_output=True, text=True, cwd=d)
         if r.returncode:
             raise ValueError(r.stderr)
@@ -238,9 +242,9 @@ class Loader(unittest.TestCase):
     """msx/v9k/v9tail.asm"""
     TEXT = (ROOT / "msx/v9k/v9tail.asm").read_text()
 
-    def streams(self, text, jobs, others=()):
+    def streams(self, text, jobs, others=(), cut=0):
         """jobs: (the packed stream, its first byte's place in the tails' space); they must not overlap. What each gives"""
-        code, labels = assemble(text)
+        code, labels = assemble(text, cut)
         banks, allowed, entries = {}, set(), []
         for k, (z, pos) in enumerate(jobs):
             bank, off = 64 + pos // 2048, 0x1800 + pos % 2048
@@ -256,6 +260,7 @@ class Loader(unittest.TestCase):
         m = Machine(code, labels, banks, allowed)
         yields = m.run(entries)
         self.assertGreater(yields, len(entries))
+        self.most = m.most
         return [bytes(m.segs[s]) for s, _, _ in entries]
 
     def same(self, got, data):
@@ -277,6 +282,29 @@ class Loader(unittest.TestCase):
                            [(zc, 46, 0), (zc, 47, BANK - len(zc))])           # ... and in a whole bank, and at the end of another
         for g, d in zip(got, (a, b, c, c, c)):
             self.same(g, d)
+        self.assertGreater(self.most, 2000)
+
+    def test_in_short_pieces(self):
+        """(om0) LDT_CUT: the same bytes, the interrupts off for no more than so many of them"""
+        rnd = random.Random(8)
+        a, b = rnd.randbytes(2600), mixed(rnd, 5000) + bytes(3000)
+        za, zb = zx0.pack(a), zx0.pack(b)
+        for cut in (1, 64, 128):
+            with self.subTest(cut=cut):
+                got = self.streams(self.TEXT, [(za, 1900), (zb, 1900 + len(za))], cut=cut)
+                self.same(got[0], a)
+                self.same(got[1], b)
+                self.assertEqual(self.most, cut)
+        for was, now in (("cp LDT_CUT+1", "cp LDT_CUT+9"), ("ld bc,-LDT_CUT", "ld bc,-LDT_CUT+1"), ("        jr nz,ldt_c2\n", "")):
+            self.assertEqual(self.TEXT.count(was), 1, was)
+            with self.subTest(was=was):
+                with self.assertRaises((ValueError, AssertionError)):
+                    for d in (a, b"\7" * 70):
+                        self.same(self.streams(self.TEXT.replace(was, now), [(zx0.pack(d), 1900)], cut=64)[0], d)
+                        self.assertEqual(self.most, 64)
+        for n in (1, 63, 64, 65, 128, 129, 255, 256, 257, 511, 513):          # (a copy of every length about the pieces')
+            z = zx0.pack(b"\7" * (n + 1))
+            self.same(self.streams(self.TEXT, [(z, 5)], cut=64)[0], b"\7" * (n + 1))
 
     def test_a_wrong_loader_is_noticed(self):
         rnd = random.Random(9)
@@ -292,6 +320,8 @@ class Loader(unittest.TestCase):
     def test_its_size(self):
         _, labels = assemble(self.TEXT)
         self.assertEqual(labels["ldt_end"] - labels["ldt_tab"], 173)          # (round 4's ldm1 and ldz: 115)
+        _, labels = assemble(self.TEXT, 64)
+        self.assertEqual(labels["ldt_end"] - labels["ldt_tab"], 202)
 
 
 class Makefile(unittest.TestCase):

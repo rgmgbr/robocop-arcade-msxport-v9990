@@ -112,6 +112,7 @@ entry fv_top
 entry fx_hmmm
 entry fx_restart
 entry fx_vbl
+entry fx_vblc
 entry gn_six
 entry gn_tick
 entry gun_par
