@@ -206,6 +206,24 @@ class Sound(unittest.TestCase):
                 with self.subTest(at, flags=flags):
                     self.assertEqual(self.line(at, flags), self.line(at, 0))
 
+    def test_the_name_entrys_letter(self):
+        """the arcade's $2D: msx/far15.asm asks for it, and its row leads to samples inside its bank's playable part, let down to nothing"""
+        self.assertRegex((ROOT / "msx/far15.asm").read_text(), r"ld a,02Dh[^\n]*\n\s+call sfx\n")
+        lab = self.lab
+        at = lab["SND_BANK"] * 8192 + lab["sfx_tab"] - 0x8000
+        bank, lo, hi, nl, nh, used, pri, vol = self.rom[at + 8 * 0x2D:][:8]
+        bank, first, n = (lab["SFX_BANK"] + bank) & 255, hi << 8 | lo, nh << 8 | nl
+        self.assertGreater(n, 64, "no sound")
+        self.assertTrue(0xA000 <= first and first + n == 0xB7C0, f"{first:04X}h, {n} bytes")
+        pcm = [b - 256 * (b > 127) for b in self.rom[bank * 8192 + first - 0xA000:][:n]]
+        self.assertGreater(max(map(abs, pcm[:800])), 30, "silence")
+        self.assertEqual(pcm[-64:], [0] * 64)
+        self.assertLess(max(map(abs, pcm[-164:-64])), 8, "cut short")
+        self.assertEqual((used, pri), (4, 1))                                                   # his punch's voice and the lowest priority, the arcade's
+        self.assertTrue(1 <= vol <= 15)
+        code = Path(built() + ".far27.bin")
+        self.assertLessEqual(code.stat().st_size, first - 0xA000, "over FAR27's code")
+
 
 if __name__ == "__main__":
     unittest.main()
