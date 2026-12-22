@@ -90,6 +90,7 @@ PALETTE = {
     ("v9map5.asm", "r4_p17"): "a set-up: the display off", ("v9rset.asm", "mpr0"): "a set-up: the display off",
     ("v9boot.asm", "vo4"): "the frame's blank (the opening's end)", ("v9boot.asm", "vbp4"): "the frame's blank (vb_palw waits for VR)",
     ("v9pal2.inc", "v9_pald"): "black over black, the display off: the openings and GAME OVERs of rounds 2, 4 and 5",
+    ("v9pal2.inc", "v9_1pal"): "a line's blank (bw_run's own line); past its cap at once: the display is off, or (READY?'s end) nothing shows the two entries",
     ("v9text.asm", "fl_paln"): "the callers' own time: flt2, fl_treg, sqr1 (below)", ("v9text.asm", "fl_pals"): "as fl_paln",
     ("v9text.asm", "flt2"): "a text's set-up: the display off", ("v9text.asm", "fl_treg"): "a text's end: the display off",
     ("v9text.asm", "sqr1"): "STAGE CLEAR's end, after the closing: the display off",

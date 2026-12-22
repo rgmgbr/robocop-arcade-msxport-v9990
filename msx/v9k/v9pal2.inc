@@ -6,34 +6,26 @@ v9_2pal:                        ; HL -> the colours of the entries 62 and 63 (th
         ld a,62*4               ; on: each in a line's blank by the bands' own writer (msx/v9k/v9r.asm bw_run), with them off for two lines
         call v9_1pal            ; at the most
         ld a,63*4
-v9_1pal: ld c,(hl)              ; A = an entry's R#14, HL -> its 3 bytes; out: HL behind them. Its run is made on the stack
-        inc hl
-        ld b,(hl)
-        inc hl
-        ld e,(hl)
-        inc hl
-        push de                 ; blue
-        push bc                 ; red, green
-        ld e,a
+v9_1pal: di                     ; A = an entry's R#14, HL -> its 3 bytes; out: HL behind them
+        ld c,a
+        ld a,14
+        out (V9_SEL),a
+        ld a,c
+        out (V9_REG),a
+        ld bc,256+V9_PALP
         ld d,3
-        push de                 ; R#14, the bytes' number
-        ex de,hl
-        ld hl,0
-        add hl,sp
-        push de
-        ld b,1
-        di
-        call r0_bwrun
-        bit 0,l                 ; HL 5 on: written. 2 on (the stack is even): no line's blank seen within its caps, written all the same, as
-        jr nz,v9p1              ; round 1's vb_palw past its own (no manual says that HR goes on with the display off)
+        push hl
+        call v9p2
+        pop de
+        sbc hl,de               ; (CY 0 at both of its ends) HL as it was: no line's blank seen within its caps: written all the same, as
+        add hl,de               ; round 1's vb_palw past its own cap (no manual says that HR goes on with the display off); ADD keeps Z.
+        jr nz,v9p1              ; Never by an address on the stack: the game's is odd (msx/equ.inc STK_TOP), the tests' was even
         ld bc,3*256+V9_PALP
         otir
 v9p1:   ei
-        pop hl
-        pop bc
-        pop bc
-        pop bc
         ret
+v9p2:   push bc                 ; (bw_run's line: BC the runs left, 1, and the port; D the bytes left)
+        jp r0_bwln
 v9_pald:                        ; B black bytes from HL into the palette from R#14 = A, at once: the display is off, black goes over black. The
         ld c,a                  ; interrupts as they were
         ld a,i
