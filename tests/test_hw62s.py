@@ -1,8 +1,9 @@
 """hw62s (2026-12-22): nobody loses their head or legs on round 5's full floors. Two walks beside the arcade (h04, k06: tools/v9k/eq2/r5look.tcl) showed men without them behind the
 score. They are played with the crowd's gate switched off (msx/ram.inc W5_OFF 1), so that the crowd is the arcade's: nine men on a floor where the game lets four.
 
-- the built gate (msx/v9k/v9gate5.asm g5_gate) in a small Z80 (tools/v9k/nf0/z80mini.py), asked about the six who come at that moment of walk h04 (records 53 to 58): it holds every one
-  of them; with the switch on, or with a gate that does not count the lines, the floor and the runners' distance, they come in at once;
+- the built gate (msx/v9k/v9gate5.asm g5_gate) in a small Z80 (tools/v9k/nf0/z80mini.py), asked about the six who come at that moment (records 53 to 58): it holds every one of them in
+  walk h04, and in k06, where fewer are there, all but the first; with the switch on, or with a gate that does not count the lines, the floor and the runners' distance, they come in
+  at once;
 - tools/v9k/nf5/g5_lost.py and tools/v9k/nf7/n7seen.py, which count who loses lines, say first whether a recording was played with the gate (n4chk.py Check.gate)."""
 import os
 import re
@@ -18,8 +19,10 @@ import z80mini  # noqa: E402
 from test_nf5 import built, labels  # noqa: E402
 
 PRE = built()
-FLOOR, CAM, HIM = 623, (110, 512), (504, 624)                               # walk h04, tick 1179 (the camera's x less 256, as the port keeps it)
-THERE = [(0x2B, 399, 623, 0), (0x2B, 367, 623, 0), (0x1D, 546, 583, 1)]     # type, x, y, dying
+FLOOR = 623
+WALKS = {                                                                   # the camera (its x less 256, as the port keeps it), RoboCop, who is there (type, x, y, dying), who may come
+    "h04": ((110, 512), (504, 624), [(0x2B, 399, 623, 0), (0x2B, 367, 623, 0), (0x1D, 546, 583, 1)], [False] * 6),  # (tick 1179)
+    "k06": ((109, 512), (503, 624), [(0x2B, 399, 623, 0), (0x2B, 367, 623, 0), (1, 574, 751, 0), (1, 559, 751, 0)], [True] + [False] * 5)}  # (tick 1536)
 COME = [(0x2B, 639), (0x2B, 655), (0x2B, 671), (1, 367), (1, 351), (0x2B, 335)]
 
 
@@ -62,15 +65,16 @@ class Floor(unittest.TestCase):
     def setUpClass(cls):
         cls.rom, cls.L = Path(f"{PRE}.rom").read_bytes(), labels(f"{PRE}.far43.labels")
 
-    def ask(self, off=0, patch=()):
+    def ask(self, walk, off=0, patch=()):
         """who of COME comes in, one after another, each standing there from then on"""
         L = self.L
+        cam, him, there, _ = WALKS[walk]
         m = Memory(self.rom, L["FAR43_BANK"])
         for a, v in patch:
             m.b[a] = v
         m.b[L["W5_OFF"]] = off
         m.b[L["h_rec"]] = 0
-        for k, v in zip(("cam_x", "cam_y", "rx", "ry"), CAM + HIM):
+        for k, v in zip(("cam_x", "cam_y", "rx", "ry"), cam + him):
             m.put(L[k], v)
         free = [L["XS_B2"] + i * L["SL_LEN"] for i in range(L["XS_N2"])] + [L["XS_BB"] + i * L["SL_LEN"] for i in range(L["XS_N2B"])]
 
@@ -79,7 +83,7 @@ class Floor(unittest.TestCase):
             m.b[a], m.b[a + L["en_type"] - L["en_on"]], m.b[a + L["en_dead"] - L["en_on"]] = 1, typ, dying
             m.put(a + L["en_x"] - L["en_on"], x)
             m.put(a + L["en_y"] - L["en_on"], y)
-        for one in THERE:
+        for one in there:
             stand(*one)
         for i, (typ, x) in enumerate(COME):                                 # (their records, 17 bytes each: the type, where they come in)
             m.b[0x8000 + 17 * i] = typ
@@ -110,13 +114,16 @@ class Floor(unittest.TestCase):
         return [(0xA001 + a, 255), (0xA001 + b, 255), (L["g5_run"], 0xB7), (L["g5_run"] + 1, 0xC9)]          # (or a / ret: nobody near)
 
     def test_the_six_of_that_moment_wait(self):
-        self.assertEqual(self.ask(), [False] * 6)
+        for walk in WALKS:
+            self.assertEqual(self.ask(walk), WALKS[walk][3], walk)
 
     def test_with_the_checks_switch_they_come_at_once(self):
-        self.assertEqual(self.ask(off=1), [True] * 6)
+        for walk in WALKS:
+            self.assertEqual(self.ask(walk, off=1), [True] * 6, walk)
 
     def test_a_gate_that_does_not_count_is_told(self):
-        self.assertEqual(self.ask(patch=self.blind()), [True] * 6)
+        for walk in WALKS:
+            self.assertEqual(self.ask(walk, patch=self.blind()), [True] * 6, walk)
 
 
 class Told(unittest.TestCase):
