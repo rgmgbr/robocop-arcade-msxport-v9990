@@ -2,6 +2,7 @@
 soak's keys "speed" and "fill" set the machine and move nothing of a seed's plan. The probe runs in a plain Tcl shell, the emulator's commands stood in for."""
 import contextlib
 import io
+import json
 import re
 import shutil
 import subprocess
@@ -103,14 +104,14 @@ bn_done
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual((o["hold"], o["slow"], o["end"][:3], o["over"][0], o["band"][:6], o["cut"]), ([100.0, 0, 0, 0], 1.0, [30.0, 30.0, 30.0], 0, [200, 0, 0, 0, 0, 0], 0))
         self.assertAlmostEqual(o["pps"], 29.97, 1)
-        self.assertEqual(o["dot"], [80, 160, 0, 0, 1800])
+        self.assertEqual(o["dot"], [80, 160, 0, 0, 1800, 0])
         self.assertEqual(o["pal"], [15.3, 15.4, 0, 200])
 
     def test_a_late_band_and_its_dots_are_told(self):
-        d = self.frames(200, late="$f == 50 ? 4 : $f % 40 == 7 ? 2 : 0", dots="50 120 290")
+        d = self.frames(200, late="$f == 50 ? 4 : $f % 40 == 7 ? 2 : 0", dots="50 290 350")
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual(o["band"][:6], [200, 0, 5, 0, 1, 4])
-        self.assertEqual(o["dot"][2:4], [600, 600])
+        self.assertEqual(o["dot"][2:], [600, 1200, 1800, 600])
 
     def test_work_that_ends_in_the_picture_is_told_with_what_came_late(self):
         """the names of rows 0 and 20 of layer A's column 3 written with the beam on line 10, two of them where the beam has been"""
@@ -178,6 +179,19 @@ class Table(unittest.TestCase):
     def test_a_rules_text_names_its_round(self):
         for text, want in (("round 2: the line blanks 1 of 3", "round 2"), ("microseconds: round 4 x", "round 4"), ("the range: 3", "the bonus round"), ("the front: x", "the front"), ("x", "the run")):
             self.assertEqual(margin.place(text), want)
+
+    def test_the_first_pace_that_leaves_a_limit_is_told(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        for speed, over, rule in ((100, 0, 0), (90, 0, 0), (80, 3, 0), (70, 9, 2), (130, 0, 1)):
+            (d / str(speed)).mkdir()
+            f = {"seconds": 100, "pps": 20, "hold": [0, 100, 0, 0], "longest": [3, 1], "slow": 0.2, "work": 40, "end": [30, 40, 45, 300], "over": [over, 0, 0, None]}
+            (d / str(speed) / "margin.json").write_text(json.dumps({"plan": {"speed": str(speed), "machine": "GTM"}, "seconds": 100, "rounds": {"round 2": f}, "others": {}, "rules": {"round 2": {"15": [rule, "x"]}} if rule else {}}))
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            margin.table([d])
+        self.assertRegex(told.getvalue(), r"rule 15 +slower: 70  faster: 130 ")
+        self.assertRegex(told.getvalue(), r"the picture.s work ends in the picture +slower: 80  faster: - ")
+        self.assertNotIn("slow motion", told.getvalue())
 
     def test_two_runs_that_differ_are_told(self):
         d = Path(tempfile.mkdtemp())

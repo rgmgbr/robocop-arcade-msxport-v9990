@@ -16,7 +16,8 @@ The figures of the play (flow 0, no window), by round:
              over: how many ended after line 49.5, and what they wrote after the beam had come to it (bytes of the sprites' table, of names in the window)
     pal      the frame's palette run in the blank (lines 15 to 35; 36 on is the drawn border): its latest start and end
     band     how many lines late a band of the HUD's colours by lines ran (3 are to spare): its bands, those 1, 2, 3 late, those over 3 (seen), the most; cut: bands left amid
-    dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many out of it
+    dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many before it, after it, of how many, and those
+             past the left border, in the next line's picture (from 344 on)
     fx       lines between the writing of an effect's sample and its playing (10 are to spare), the least; how many came too late
     tick     the longest time between two ticks of the music, ms (16.7 is right); how many over 25
     opl      the shortest time between two accesses of the OPL4's FM and wave part, microseconds (the chip wants 1.65 and 2.60, its busy flag asked or not)
@@ -38,6 +39,7 @@ ROUNDS = {"1.1": "round 1", "2.2": "round 2", "255.3": "the bonus round", "4.4":
 FRAME = 262 * 1368 / 21477.27                   # ms
 SPARE = 3                                       # lines a band may be late unseen (docs/HW_V9990.md rule 7)
 BLANK_END, PICTURE = 36, 49.5
+LEFT_END = 344                                  # master clocks after a line's end: the left border's (docs/HW_V9990.md: 288 to 344), then the next line's first dot
 BIG = ("margin.fr", "chip.frames", "chip.crc", "chip.first", "fm.txt", "bn_log.txt")
 
 
@@ -135,7 +137,8 @@ def figures(d):
             o["cut"] = cut
         dots = [v for k, v in sites["W"] if k[0] == w]
         if dots:
-            o["dot"] = [min(int(v[1]) for v in dots), max(int(v[2]) for v in dots), sum(int(v[3]) for v in dots), sum(int(v[4]) for v in dots), sum(int(v[0]) for v in dots)]
+            seen = sum(int(c) for v in dots for b, c in (x.split(":") for x in v[5:]) if int(b) * 12 >= LEFT_END)
+            o["dot"] = [min(int(v[1]) for v in dots), max(int(v[2]) for v in dots), sum(int(v[3]) for v in dots), sum(int(v[4]) for v in dots), sum(int(v[0]) for v in dots), seen]
         for k, v in sites["F"]:
             if k[0] == w:
                 o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2])]
@@ -217,6 +220,51 @@ def watch(out, quiet=900):
 
 
 # --- the table
+# what a round may leave besides the rules by number: a name, its share in a run's figures of that round (0: kept), the most that still counts as kept
+LIMITS = (("the picture's work ends in the picture", lambda f: 100 * f["over"][0] / f["end"][3] if "over" in f else 0, 0, "% of the pictures"),
+          ("line 227's palette run ends in the border", lambda f: 100 * f["pal"][2] / f["pal"][3] if "pal" in f else 0, 0, "% of the frames"),
+          ("a band over its three lines late", lambda f: 100 * f["band"][4] / f["band"][0] if "band" in f else 0, 0, "% of the bands"),
+          ("a band left amid", lambda f: 100 * f.get("cut", 0) / f["band"][0] if "band" in f else 0, 0, "% of the bands"),
+          ("a band's palette byte out of the line's blank", lambda f: 100 * (f["dot"][2] + f["dot"][3]) / f["dot"][4] if "dot" in f else 0, 0, "% of the bytes"),
+          ("a band's palette byte in the picture itself", lambda f: 100 * f["dot"][5] / f["dot"][4] if "dot" in f else 0, 0, "% of the bytes"),
+          ("an effect's sample written after its turn", lambda f: 100 * f["fx"][1] / f["fx"][2] if "fx" in f and f["fx"][2] else 0, 0, "% of the refills"),
+          ("a music tick over 25 ms", lambda f: 100 * f["tick"][1] / f["tick"][2] if "tick" in f and f["tick"][2] else 0, 0, "% of the ticks"),
+          ("the game in slow motion", lambda f: f.get("slow", 0), 1.0, "% of the ticks lost"),
+          ("pictures held over four frames", lambda f: f["hold"][3], 0, "% of the pictures"))
+
+
+def shares(by, s, n):
+    """a pace's runs of a round: {limit: the share, weighed by the seconds}"""
+    f = [o["rounds"][n] for v in by[s].values() for _, o in v if n in o["rounds"]]
+    sec = sum(x["seconds"] for x in f)
+    return {k: sum(g(x) * x["seconds"] for x in f) / sec for k, g, _, _ in LIMITS} if sec else None
+
+
+def first(by, speeds, left):
+    """for each round and each rule or limit kept at 100 %: the first pace below it and above it that leaves it"""
+    print("\nthe pace at which each round first leaves what it keeps at 100 % (- : at none that was run):")
+    for n in ROUNDS.values():
+        at = {s: shares(by, s, n) for s in speeds}
+        have = [s for s in speeds if at[s] is not None]
+        if 100 not in have:
+            continue
+        print(f"{n}, run at {' '.join(map(str, have))} %")
+        slow, fast = [s for s in reversed(have) if s < 100], [s for s in have if s > 100]
+        for k in sorted(left[n], key=lambda x: (x.split()[0] != "rule", x)):
+            if left[n][k][100]:
+                print(f"    {k:46s} left at 100 % already: " + " ".join(f"{s}%:{left[n][k][s]}" for s in have))
+                continue
+            f = [next((s for s in l if left[n][k][s]), None) for l in (slow, fast)]
+            print(f"    {k:46s} slower: {f[0] or '-'}  faster: {f[1] or '-'}   " + " ".join(f"{s}%:{left[n][k][s]}" for s in have))
+        for k, _, most, unit in LIMITS:
+            f = [next((s for s in l if at[s][k] > most), None) for l in (slow, fast)]
+            told = " ".join(f"{s}%:{at[s][k]:.3g}" for s in have)
+            if at[100][k] > most:
+                print(f"    {k:46s} at 100 % already: {told} {unit}")
+            elif any(f):
+                print(f"    {k:46s} slower: {f[0] or '-'}  faster: {f[1] or '-'}   {told} {unit}")
+
+
 def table(outs):
     runs = []
     for o in outs:
@@ -241,6 +289,7 @@ def table(outs):
     for n in names + sorted(set(left) - set(names)):
         for k in sorted(left[n], key=lambda x: (x.split()[0] != "rule", x)):
             print(f"  {n:16s} {k:10s} " + "  ".join(f"{s}%: {left[n][k][s]}" for s in speeds))
+    first(by, speeds, left)
     print("\nthe play, figure by figure:")
     for n in ROUNDS.values():
         print(n)
@@ -258,7 +307,7 @@ def table(outs):
             line += f" | end {col('end', 1, max):.0f} {col('end', 2, max):.0f}, over {col('over', 0, sum)} ({col('over', 1, sum)} {col('over', 2, sum)})"
             line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}"
             line += f" | band {col('band', 0, sum)}: {col('band', 1, sum)} {col('band', 2, sum)} {col('band', 3, sum)}, seen {col('band', 4, sum)}, most {col('band', 5, max)}, cut {sum(x.get('cut', 0) for x in f)}"
-            line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}"
+            line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}, in the picture {col('dot', 5, sum)}"
             line += f" | fx {min([x['fx'][0] for x in f if 'fx' in x] or [99]):.1f}, late {col('fx', 1, sum)} of {col('fx', 2, sum)} | tick {col('tick', 0, max):.1f}, over {col('tick', 1, sum)}"
             if any("r13" in x for x in f):
                 line += f" | R#13 lines {col('r13', 0, min):.0f}-{col('r13', 1, max):.0f}"

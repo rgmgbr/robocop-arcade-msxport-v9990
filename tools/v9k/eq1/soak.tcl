@@ -484,6 +484,7 @@ proc sk_pic {} {
 }
 proc sk_off {} {
     if {![info exists ::sk_fl]} return
+    catch { set ::r800_freq_locked on }         ;# (the next machine of this session starts at its own pace)
     catch { set ::turborpause off }
     catch { sk_stack }
     sk_paint
