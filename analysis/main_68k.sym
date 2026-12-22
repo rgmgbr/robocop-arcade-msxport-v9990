@@ -347,6 +347,8 @@ db28 spawns_stage1 stage 1's spawn list (40 records, end mark at $DFC0)
 1a59c solid_punch types 6 and up: his fist's box ($FFB586) against the crate's ($1B336): bit 2 of $FFB3C6, or a hit (sound $0B, flash 4); broken at the type's count ($1B408)
 1a450 solid_pickup types 0-5 touched by RoboCop: weapons 1 and 2 with $30 rounds (30, BCD), weapon 3 with $15, energy + 10, full or maximum + 8; score code $1B3FA; sound $0D
 1a694 solid_timer a pickup RoboCop has been near: its word +$12 counts 320 ticks, then 192 blinking (bit 15), then it goes
+1be20 solid_flight task_18's first turn for a solid of type 5 whose flags have bit 2 (the sniper's rifle): up at +$E (8.8, by the landing: $1BEC6), x F6h/100h a tick until under 1 px, then down, x 120h/100h, until any ground lies 8 px under it ($1C32, D7.b not 0); its third landing clears bit 2, y & ~7. +$D bit 7 begun, bit 0 rising; +$10 landings. solid_near returns while bit 2 is set, solid_pickup does not ask
+1bec6 solid_flight_v its speeds: 2.5, 1.5625, 1.25 px a tick (words, 8.8)
 1a33a solid_gone a solid 256 px off the view's centre (or bit 4) goes
 1d40 score_entry the score's entry: in the demo (mode bit 1 clear) no points, only the HUD's redraw ($1F98); in play score_add $1D5C (the BCD points of code $FFB520, table $1DBA, to the score $FFB214)
 5b1a punch_test box_hit with RoboCop's fist (D2, D3, A1 saved at $FFB586)

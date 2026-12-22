@@ -411,8 +411,8 @@ class Data:
         return out
 
     def his(self, n):
-        """Whether an object's number is RoboCop's (the head's two tables, weapon 3's)."""
-        return isinstance(n, str) or self.o["M4_ROBO3"] <= n < self.o["M4_ROBO3"] + 110
+        """Whether an object's number is RoboCop's (the head's two tables, weapon 3's), or the sniper's rifle's, which flies as high (step hw61r)."""
+        return isinstance(n, str) or self.o["M4_ROBO3"] <= n < self.o["M4_ROBO3"] + 110 or n == self.o["M4_SOL"] + 5
 
     def draw(self, state, limit=None, hud=True):
         """limit: at most so many sprites a line (the V9990's 16), the later ones of the list lost; hud False: its sprites counted but

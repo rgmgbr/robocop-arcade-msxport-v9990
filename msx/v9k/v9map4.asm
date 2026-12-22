@@ -536,4 +536,20 @@ r4_scof:                        ; (its state 3's end) off: the HUD's call back, 
         include "T4_M4_GMAP1.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT1-GT3)
         include "T4_M4_GMAP2.inc"
         include "T4_M4_GMAP3.inc"
+q4_rfl:                        ; (hw61r) v9pic4.asm's q4o3 goes on here (the HUD's pens stand on 64 bytes, and nothing fits before them): IX -> a
+        ld a,(ix+SO_TYPE)       ; crate, a drum or a pickup at its anchor, C its index: its record. The sniper's rifle (msx/far10.asm x_rfly)
+        and 15                  ; flies up from the walkway as high as the top HUD band, whose lines have the HUD's colours in bank 2, the
+        cp 5                    ; rifle's own bank: up there it goes through M4_TMAP into bank 1 as RoboCop does (msx/v9k/v9r4.asm m4_robo;
+        jp nz,q4_rec            ; r4_grn sees to each piece's line)
+        ld hl,(ay16)
+        ld de,-M4_TMAP_Y-8      ; (its pieces begin 7 lines above its place)
+        add hl,de
+        ld a,h
+        and 80h
+        ld (G_ON),a
+        ld a,5
+        call q4_rec
+        xor a
+        ld (G_ON),a
+        ret
 r4_x:                           ; FAR35's end

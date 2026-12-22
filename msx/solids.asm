@@ -74,7 +74,13 @@ x_sd_tick:                      ; (frame.asm's cr_tick, maps 2-7) each tick, aft
         call w3_tick            ; (F7c: weapon 3's shot)
         endif
         call df_fly             ; (b4h: a flying drum moves first, as task_18's solid_fly in the ticks after
-        call sdt_go             ; its punch's; its box to draw from where the tick leaves it)
+                                ; its punch's; its box to draw from where the tick leaves it)
+        if J4B | J5B            ; (hw61r) and the rifle sniper's rifle in the air ($1BE20: task_18 moves it before it asks who is
+        ld a,FAR10_BANK         ; near it and who takes it): msx/far10.asm, from the cartridge. In dmk10's room, below
+        ld hl,X10_x_rfly
+        call fx_far
+        endif
+        call sdt_go
         if J4B                  ; (jy10) on map 4 both in the rules' page (msx/v9k/v9rul4.inc), by their own banks' way
         ld hl,X10_x_an10-RS10
         ld a,FAR10_BANK
@@ -98,8 +104,10 @@ sdt_na:
         endif
         endif
 sdt_np:
+        if (J4B | J5B) == 0     ; (hw61r: it makes rows of the V9958's sprites, which rounds 4 and 5 do not show: msx/v9k/v9pic4.asm)
         ld a,dmk10&255          ; (F7c: a dropped pickup's marker, msx/far10.asm x_dmk10)
         call f10c
+        endif
         if M6_ON                ; (M6b3b) the fighters' stream and tables: msx/far28.asm
         ld a,FAR28_BANK
         ld hl,ff_tick28
