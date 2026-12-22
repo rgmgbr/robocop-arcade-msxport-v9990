@@ -4,6 +4,10 @@
     look.py --see RUN... [--like RUN...]   goes through each run once: RUN/look.npz (a line a frame), RUN/look.json (what was met), and a table by round
     look.py --table RUN...          the table again, from look.json
     look.py --sheet RUN KIND OUT.png [N] [ROUND]    the N (12) biggest of a kind: the picture before, the picture, the picture after, the place framed
+    look.py --groups RUN... [KIND...]               the events by what they have in common (the figure's cell, the step, the entries, the place), the most dots first
+    look.py --one RUN KIND OUT.png [N] [ROUND]      the biggest one of each group, N (12) groups
+    look.py --story RUN [T0 T1]                     what is not play, told in rows: the frames that a picture stood or that went the same way (less: dots went black;
+                                                    more: black dots came; other), "ODD" where a picture of 1 to 3 frames is like neither the one before nor the one after
     look.py --passage RUN OUT.png T0 T1 [COLS]      every different picture between two times, with the frames it stood
 
 What is met, each with its time, its place on the screen and its size (dots; lines of the picture 0-211):
@@ -11,7 +15,7 @@ What is met, each with its time, its place on the screen and its size (dots; lin
             in a picture that stood for 4 frames at the most
   hole      the same where a figure's dots are gone in that picture alone
   back      a layer's scroll, or a figure's cells, that go back for one picture against their way
-  slip      a register of the picture changed amid its lines (a tear), or dots changed by what the memory got while they were drawn
+  slip      a register of the picture changed amid its lines (a tear), dots changed by what the memory got while they were drawn, or a palette byte amid a line's dots
   held      a picture that stood for more than 4 frames in the play while the game's ticks went on
   cut       dots of figures that the 16-a-line rule left out
   miss      pieces with no slot, objects with no picture (msx/v9k/v9ram.inc v9_miss)
@@ -98,7 +102,7 @@ def thick(m):
 
 class Pic:
     """a picture: its first frame, how many frames it stood"""
-    __slots__ = ("fr", "n", "cells", "play", "key", "plane")
+    __slots__ = ("fr", "n", "cells", "play", "who", "plane")
 
 
 def word(b, o):
@@ -270,6 +274,8 @@ class Eye:
                     self.met("slip", fr, H - fr.mid[0][0], (0, fr.mid[0][0], W, H), regs=regs)
             if fr.amid[0] and fr.on:
                 self.met("slip", fr, fr.amid[0], (0, 0, W, H), lines=fr.amid[1], amid=True)
+            if fr.palbad and fr.on:
+                self.met("slip", fr, len(fr.palbad), (0, fr.palbad[0][0], W, fr.palbad[-1][0] + 1), pal=True)
             if play and (not fr.on or (fr.fresh and (fr.rgb == fr.rgb[0, 0]).all())):
                 self.met("dark", fr, 1)
             tab.append((fr.n, fr.t, s["map"], s["round"], s["flow"], s["hold"], s["tick"], s["camx"], s["camy"], s["rx"], s["ry"], s["rstate"], -1 if v is None else v, -1 if w is None else w,
@@ -342,7 +348,7 @@ class Eye:
         ids = ids[ids >= 0]
         v = ch.vram.reshape(4096, 16, 8).view("<u8")[:, :, 0]
         pat0 = ((int(fr.regs[25]) & 14) << 14) // 128
-        q.cells = {}
+        q.cells, q.who = {}, {}
         if len(ids):
             num = tb[ids, 1].astype(int)
             rows = pat0 + (num & 0xF0)[:, None] + np.arange(16)[None, :]
@@ -356,6 +362,7 @@ class Eye:
                 y = int(tb[i, 0]) + 1
                 h ^= int(tb[i, 3]) >> 6
                 q.cells.setdefault(h, []).append((x, y if y < 240 else y - 256, i))
+                q.who[i] = h
                 e = self.first_cell.get((at, h))
                 if e is None:
                     self.first_cell[at, h] = [1, fr.t, fr.n, x, y, int((fr.sid == i).sum()), q.play, fr, made]
@@ -421,6 +428,7 @@ class Eye:
             d = (pa == pc) & (fb.rgb != pa)
             m = d if m is None else m & d
             if (ax, ay) == (wrap(fb.scroll[0] - fa.scroll[0]), wrap(fb.scroll[1] - fa.scroll[1])):
+                way = ax, ay
                 gone = (shift(fa.src, ax, ay, 0) == 3) & (shift(fc.src, cx, cy, 0) == 3) & (fb.src != 3)
         if m.sum() < PATCH:
             return
@@ -429,7 +437,14 @@ class Eye:
             core = int(t[y0:y1, x0:x1].sum())
             g = int((m & gone)[y0:y1, x0:x1].sum()) if gone is not None else 0
             sp = int((m & (fb.src == 3))[y0:y1, x0:x1].sum())
-            self.met("hole" if g * 2 > k else "flash", fb, k, (x0, y0, x1, y1), core=core, stood=b.n, spr=sp, gone=g, play=b.play, prev=round(fa.t, 4), next=round(fc.t, 4))
+            # the cell that has most of it: in the middle picture, or, of a hole, in the one before
+            hole = g * 2 > k
+            z = (shift(fa.sid, *way, -1) if hole else fb.sid)[y0:y1, x0:x1][m[y0:y1, x0:x1]]
+            z = z[z >= 0]
+            i = int(np.bincount(z).argmax()) if len(z) else -1
+            h = (a if hole else b).who.get(i)
+            self.met("hole" if hole else "flash", fb, k, (x0, y0, x1, y1), core=core, stood=b.n, spr=sp, gone=g, play=b.play, prev=round(fa.t, 4), next=round(fc.t, 4),
+                     who="-" if h is None else f"{h & 0xFFFFFFFF:08x}", made=h is not None and h not in Eye.store)
 
     def tile(self, a, b, c):
         for k in (0, 1):
@@ -555,9 +570,73 @@ def pictures(run, times):
     return out
 
 
-def sheet(run, kind, out, n=12, at=None, pick=None):
+def group(e):
+    k = e["kind"]
+    if k in ("flash", "hole"):
+        what = e.get("who", "-")
+        if what == "-" or e["spr"] * 2 < e["size"] and k == "flash":
+            what = "scenery " + where(e)
+    elif k == "back":
+        what = f"{e['what']} {e['steps']}"
+    elif k == "slip":
+        what = "amid" if e.get("amid") else "palette" if e.get("pal") else f"R{e['regs']} line {e['box'][1]}"
+    elif k == "repaint":
+        what = f"{e['entries'][:8]} by {e['far']}"
+    elif k in ("tile", "change", "alien"):
+        what = f"{e['layer']} {where(e)}"
+    elif k == "map":
+        what = f"{e['layer']} {e['what'][:20]}"
+    elif k == "held":
+        what = f"{e['size']} frames"
+    elif k == "colour":
+        what = e["rgb"]
+    elif k == "cell":
+        what = "made" if e.get("made") else "stored"
+    else:
+        what = ""
+    return e["at"], k, what
+
+
+def where(e):
+    """a place of the world, in steps of 32 dots"""
+    if not e.get("box") or not e.get("cam"):
+        return "?"
+    return f"({(e['cam'][0] + (e['box'][0] + e['box'][2]) // 2) // 32 * 32}, {(e['cam'][1] + (e['box'][1] + e['box'][3]) // 2) // 32 * 32})"
+
+
+def groups(runs, kinds=None):
+    g = defaultdict(list)
+    for r in runs:
+        for e in json.loads((Path(r) / "look.json").read_text())["ev"]:
+            if kinds and e["kind"] not in kinds:
+                continue
+            g[group(e)].append((e["size"], e["t"], Path(r).name, e.get("core", 0), e.get("play")))
+    last = None
+    for (at, k, what), l in sorted(g.items(), key=lambda x: (x[0][0], KINDS.index(x[0][1]) if x[0][1] in KINDS else 99, -max(v[0] for v in x[1]))):
+        if last != (at, k):
+            last = at, k
+            print(f"--- round {at}: {k}")
+        b = max(l)
+        print(f"  {what:34s} x{len(l):<5d} most {b[0]:6d} (core {b[3]}) at {b[1]:.3f} {b[2]}{'' if b[4] is None or b[4] else ' out of the play'}; from {min(v[1] for v in l):.2f} to {max(v[1] for v in l):.2f}")
+
+
+def ones(run, kind, out, n=12, at=None):
+    """the biggest event of each group"""
     d = json.loads((Path(run) / "look.json").read_text())
-    ev = [e for e in d["ev"] if e["kind"] == kind and (at is None or e["at"] == at)]
+    best = {}
+    for e in d["ev"]:
+        if e["kind"] == kind and (at is None or e["at"] == at):
+            g = group(e)
+            if g not in best or e["size"] > best[g]["size"]:
+                best[g] = e
+    keep = {id(e) for e in best.values()}
+    sheet(run, kind, out, n, at, ev=[e for e in d["ev"] if id(e) in keep])
+
+
+def sheet(run, kind, out, n=12, at=None, pick=None, ev=None):
+    if ev is None:
+        d = json.loads((Path(run) / "look.json").read_text())
+        ev = [e for e in d["ev"] if e["kind"] == kind and (at is None or e["at"] == at)]
     if pick:
         ev = [e for e in ev if pick(e)]
     ev = sorted(ev, key=lambda e: -e["size"])[:n]
@@ -569,10 +648,65 @@ def sheet(run, kind, out, n=12, at=None, pick=None):
         for i, t in enumerate((e.get("prev", round(e["t"] - 2 * FRAME, 4)), e["t"], e.get("next", round(e["t"] + 2 * FRAME, 4)))):
             q = p.get(t)
             pics.append(boxed(q, e["box"]) if q is not None and i == 1 else q if q is not None else np.zeros((H, W), np.uint16))
-            names.append(f"{t:.3f} r{e['at']} {e['size']} {e.get('what', '')}{e.get('steps', '')}" if i == 1 else f"{t:.3f}")
+            names.append(f"{t:.3f} r{e['at']} {e['size']} {e.get('who', '')} {e.get('what', '')}{e.get('steps', '')}" if i == 1 else f"{t:.3f}")
     if pics:
         png(pics, out, 3, 2, names)
     print(f"{out}: {len(ev)} of {kind}")
+
+
+def story(run, t0=0.0, t1=1e9):
+    rows, last, q = [], None, None
+
+    def close(q, now):
+        # (was it a picture of its own for a moment: far from the one before and from the one after?)
+        if q and q["n"] <= 3 and q["was"] is not None and now is not None:
+            a, b = int((q["was"] != q["pic"]).sum()), int((q["pic"] != now).sum())
+            c = int((q["was"] != now).sum())
+            if min(a, b) > 2500 and q["word"] not in ("black",) and (a > 3 * c or b > 3 * c or min(a, b) > 20000):
+                q["odd"] = True
+    for fr in Film(Path(run) / "ey.bin").frames(t0, t1, amid=False):
+        s = fr.s
+        play = s["flow"] == 0 and s["hold"] == 0 and place(s) in "1245" and s["rstate"] != 6
+        p = fr.rgb
+        if last is None:
+            w, n = "first", 0
+        else:
+            d = p != last
+            n = int(d.sum())
+            w = "same" if not n else "less" if not p[d].any() else "more" if not last[d].any() else "other"
+        if not p.any():
+            w = "black"
+        if w == "same" and q:
+            q["n"] += 1
+            q["t1"] = fr.t
+        elif w == "black" and q and q["word"] == "black":
+            q["n"] += 1
+            q["t1"] = fr.t
+        else:
+            close(q, p)
+            q = dict(word=w, t=fr.t, t1=fr.t, n=1, px=n, was=last, pic=p, play=play, at=place(s), fl=(s["flow"], s["hold"]), odd=False)
+            rows.append(q)
+        last = p
+    # rows of the same word in a row are one line
+    out = []
+    for r in rows:
+        if r["play"]:
+            if not out or not out[-1]["play"]:
+                out.append(dict(r, k=1, a=r["n"], b=r["n"]))
+            else:
+                o = out[-1]
+                o["t1"], o["k"] = r["t1"], o["k"] + 1
+            continue
+        o = out[-1] if out else None
+        if o and not o["play"] and o["word"] == r["word"] and not r["odd"] and not o["odd"] and r["n"] < 12 and o["b"] < 12:
+            o["t1"], o["k"], o["px"], o["a"], o["b"] = r["t1"], o["k"] + 1, max(o["px"], r["px"]), min(o["a"], r["n"]), max(o["b"], r["n"])
+        else:
+            out.append(dict(r, k=1, a=r["n"], b=r["n"]))
+    for o in out:
+        if o["play"]:
+            print(f"{o['t']:9.3f} {o['t1']:9.3f}  PLAY round {o['at']}: {o['k']} pictures")
+        else:
+            print(f"{o['t']:9.3f} {o['t1']:9.3f}  {o['at']:5s} f{o['fl'][0]}h{o['fl'][1]} {o['word']:6s} {o['k']:4d} pictures of {o['a']}{'' if o['a'] == o['b'] else '-' + str(o['b'])} frames, most {o['px']} dots{'  ODD' if o['odd'] else ''}")
 
 
 def passage(run, out, t0, t1, cols=8):
@@ -608,6 +742,16 @@ def main(argv):
         return 0
     if len(argv) >= 4 and argv[0] == "--sheet":
         sheet(argv[1], argv[2], argv[3], int(argv[4]) if len(argv) > 4 else 12, argv[5] if len(argv) > 5 else None)
+        return 0
+    if len(argv) >= 2 and argv[0] == "--groups":
+        kinds = [a for a in argv[1:] if a in KINDS or a == "change"]
+        groups([a for a in argv[1:] if a not in kinds], kinds)
+        return 0
+    if len(argv) >= 4 and argv[0] == "--one":
+        ones(argv[1], argv[2], argv[3], int(argv[4]) if len(argv) > 4 else 12, argv[5] if len(argv) > 5 else None)
+        return 0
+    if len(argv) >= 2 and argv[0] == "--story":
+        story(argv[1], *(float(v) for v in argv[2:4]))
         return 0
     if len(argv) >= 5 and argv[0] == "--passage":
         passage(argv[1], argv[2], float(argv[3]), float(argv[4]), int(argv[5]) if len(argv) > 5 else 8)

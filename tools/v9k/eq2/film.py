@@ -7,11 +7,13 @@ As a program:
     film.py --check PREFIX...          a dump of tools/v9k/bn2/bnshot.tcl drawn here and by tools/v9k/bn2/shot.py: the same dots?
     film.py --png RUN OUT.png T [T..]  the frames at these seconds, side by side (scale 2)
     film.py --strip RUN OUT.png T0 N   N frames in a row from T0 on
+    film.py --every RUN OUT T0 T1 STEP [COLS ROWS [SCALE]]     a picture every STEP seconds on sheets OUT_00.png, OUT_01.png ... (8 x 6, scale 1), its time and its
+                                       game's place (round, camera, his state) under it
     film.py --info RUN                 frames, seconds, what the file holds
 
 The drawing is tools/v9990screen.py's P1 (openMSX 22's own code, transcribed) on whole arrays: both layers with their scroll, the priority region, the
-palette banks (R#13), the sprites with the 16-a-line rule, the backdrop. Registers and palette by lines: a write between two lines' starts holds from the next
-line on. R#8's display bit is taken as openMSX takes it, at the chip's frame start (28 lines before the picture's first line).
+palette banks (R#13), the sprites with the 16-a-line rule, the backdrop. Registers and palette by lines: a write before a line's
+first dot holds for it, a later one from the next line on (Frame.palbad has the palette bytes that came amid a line's dots). R#8's display bit is taken as openMSX takes it, at the chip's frame start (28 lines before the picture's first line).
 """
 import struct
 import sys
@@ -268,7 +270,8 @@ class Film:
                 ln = (t - a.t) / LINE
                 if ln >= 212:
                     break
-                first = int(ln) + 1
+                u = (ln % 1) * 1368                           # (the line's clock: its first dot at 252, its last at 1275; the rest is the blank and the borders)
+                first = int(ln) + (u >= 252)
                 if k == 1:
                     e = (x - (2 if x & 3 == 0 else 1)) & 255
                     pal[e] = y
@@ -276,8 +279,8 @@ class Film:
                         pals[-1] = (first, rgb555(pal))
                     else:
                         pals.append((first, rgb555(pal)))
-                    u = (ln % 1) * 1368                       # (from HR's fall, the left border's end: the picture is 1024 clocks)
-                    palbad.append((int(ln), u))
+                    if 252 <= u < 1276:
+                        palbad.append((int(ln), int(u)))
                 elif x not in (8, 9, 10, 11, 12, 14) and regs[x] != y:
                     regs[x] = y
                     if cuts[-1][0] == first:
@@ -389,6 +392,24 @@ def main(argv):
                     names.append(f"{fr.t:.3f}")
                     ts.pop(0)
         png(pics, argv[2], min(4, len(pics)), 2, names)
+        return 0
+    if len(argv) >= 6 and argv[0] == "--every":
+        t0, t1, step = (float(v) for v in argv[3:6])
+        cols, rows, scale = (int(v) for v in (argv[6:9] + ["8", "6", "1"][len(argv[6:9]):]))
+        pics, names, k, want = [], [], 0, t0
+        for fr in Film(Path(argv[1]) / "ey.bin").frames(t0, t1, amid=False):
+            if fr.t >= want:
+                want = max(want + step, fr.t + FRAME / 2)
+                pics.append(fr.rgb)
+                s = fr.s
+                names.append(f"{fr.t:.2f} r{s['round']} {s['camx']},{s['camy']}" + ("" if s["flow"] == 0 and s["hold"] == 0 else f" f{s['flow']}h{s['hold']}"))
+                if len(pics) == cols * rows:
+                    png(pics, f"{argv[2]}_{k:02d}.png", cols, scale, names)
+                    pics, names, k = [], [], k + 1
+        if pics:
+            png(pics, f"{argv[2]}_{k:02d}.png", cols, scale, names)
+            k += 1
+        print(f"{k} sheets")
         return 0
     if len(argv) == 2 and argv[0] == "--info":
         n = b = 0
