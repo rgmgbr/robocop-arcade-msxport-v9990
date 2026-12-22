@@ -19,7 +19,7 @@ TCL = ROOT / "tools/v9k/eq1/soak.tcl"
 TL = {"00": "1E", "03": "0A"}                       # channel 0's two operators, tune 2
 
 
-def logs(machine="GTM", rnd=("1", "1"), rest=(0, 0), tl=TL, mix="1B", fade="0", lvl="0", stack="210", miss=0, ticks=True, vi=True, cut=False, extra="", idle=(0, 0)):
+def logs(machine="GTM", rnd=("1", "1"), rest=(0, 0), tl=TL, mix="1B", fade="0", lvl="0", stack="210", miss=0, ticks=True, vi=True, cut=False, extra="", idle=(0, 0), ask=None):
     """a game of 100 s: START at 10 s, the play from 20 s to 90 s with tune 2, a note every half second but between the seconds of REST"""
     m, r = rnd
     s = [f"0.0000 P build inv drift run end 100 f5 0 machine {machine} pause 0 period 0.5 round {r} seed 7 style mixed weapon 0 rom x prefix /x/x"]
@@ -35,6 +35,7 @@ def logs(machine="GTM", rnd=("1", "1"), rest=(0, 0), tl=TL, mix="1B", fade="0", 
         on = 20 <= t < 90
         k = max(0, min(t, 90 if ticks else 50) - 20) * 20
         ev.append((t + .02, f"s {m if on else 0} {r if on else 0} 0 0 {k} {60 * (t if vi else min(t, 50))} {t % 256} 0 50 2 1 100 200 0 0 0  CF20  {miss if t > 40 else 0} 0  1 2 {fade if t > 40 else 0} {lvl if t > 40 else 0}  80 81 4000"))
+    ev += [(ask[0], f"C {ask[1]}")] if ask else []
     s += [f"{t:.4f} {x}" for t, x in sorted(ev, key=lambda e: e[0])]
     s += [extra] if extra else []
     s += [] if cut else ["100.0000 E end ticks 1400 vi 6000"]
@@ -99,6 +100,13 @@ class Verdicts(unittest.TestCase):
         # the fade to the boss's tune, 2.2 s; a stop outside the play
         self.assertEqual(self.faults(rest=(40, 42))[1], [])
         self.assertEqual(self.faults(rest=(92, 99))[1], [])
+
+    def test_request_11_is_a_jingle_with_an_opl_only(self):
+        # with an OPL4 STAGE CLEAR's jingle, after which the play stands without music; without one the arrest's tune, which plays on to the round's end
+        self.assertEqual(self.faults(rest=(40, 90), ask=(39, 11))[1], [])
+        kinds, faults, _ = self.faults(rest=(40, 90), ask=(39, 11), machine="GT")
+        self.assertEqual(kinds, ["silent"])
+        self.assertIn("after tune 11", faults[0][2])
 
     def test_the_first_time_of_a_fault_is_told(self):
         out = self.dir / "out"

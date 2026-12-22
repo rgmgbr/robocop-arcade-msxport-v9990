@@ -59,7 +59,8 @@ MACH = {"GTM": "GT with OPL4", "GT": "GT", "STM": "ST with OPL4", "ST": "ST"}
 MIX = {0xF8: 0x1B, 0xF9: 0x00}
 FADE, STOP, CLEAR = 0xFE, 0xFF, 11
 # seconds without a note in the play, by the last request: round 1's own fade to its boss's tune takes 2.2 s, the stop after its boss's death to STAGE CLEAR's
-# 3.8 s; after STAGE CLEAR's tune the play stands; a tune that plays has no rest of its own over 1.5 s
+# 3.8 s; after STAGE CLEAR's tune, which only an OPL has, the play stands (without one the same request, 11, is the arrest's tune, and that one plays on);
+# a tune that plays has no rest of its own over 1.5 s
 LIMITS = {FADE: 3.0, STOP: 5.0, CLEAR: 99.0, 0: 3.0}
 STACK = 32
 NAP = 5             # seconds between two looks at the list
@@ -207,7 +208,7 @@ def music(r, faults, fig):
             if y - x < 1:
                 continue
             why = next((v for t, v in reversed(req) if t <= x + 0.1), 0)
-            lim = LIMITS.get(why, LIMITS[0])
+            lim = LIMITS[0] if why == CLEAR and not r.opl else LIMITS.get(why, LIMITS[0])
             if lim < 90 and y - x > worst[0]:
                 worst = (y - x, x, y, why)
             if y - x > lim:
