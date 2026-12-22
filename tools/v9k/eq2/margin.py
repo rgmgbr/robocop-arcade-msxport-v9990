@@ -127,7 +127,7 @@ def figures(d):
         for s in st:
             last = None
             for a, b in zip(s, s[1:]):
-                if b[13] != a[13]:
+                if b[13] != a[13] or w in PLAY and b[5] and b[6] >= 0:        # (the range counts its pictures itself)
                     if last is not None:
                         gaps.append((round((b[0] - last) * 1000 / FRAME), b[0]))
                     last = b[0]
