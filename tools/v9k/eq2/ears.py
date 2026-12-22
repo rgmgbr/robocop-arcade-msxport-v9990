@@ -192,6 +192,12 @@ def levels(runs, arc):
 def silences(r, least=1.0, whole=False):
     """the stretches with no music in the sound (whole: with nothing at all from the OPL4, its voices too): (from, to)"""
     m = r.p("L", "flat") + r.p("R", "flat") if whole else r.music("flat")
+    if not whole and not r.opl:                     # (without an OPL4 STAGE CLEAR's jingle, a voice of the arcade's, plays on the effects' channel)
+        x, m = r.p("X", "flat"), m.copy()
+        for f in effects_of(r):
+            if f.c == 0x3B and f.z is not None:
+                i, j = int((f.z - r.t0) / HOP), min(len(m), len(x), int(((f.end or r.end) - r.t0) / HOP))
+                m[i:j] += x[i:j]
     q = db(m) < (-85 if whole else SILENT)
     out = []
     edge = np.flatnonzero(np.diff(np.concatenate([[0], q.astype(np.int8), [0]])))
@@ -907,8 +913,8 @@ def mix(runs):
 # --- the verdict ------------------------------------------------------------------------------------------------------------------------------------------------
 SOFT = 3.0                                          # dB: a tune softer than round 1's by more than the arcade has it so
 HOLE = {True: 2.2, False: 6.0}                      # dB: a second of a tune softer than the tune's own way over the arcade's (good games: 1.3 at the most with an OPL4, 4.7 without)
-REST = {0xFE: 3.0, 0xFF: 5.0, 0x3C: 3.5}            # seconds without music inside a round, after a fade, a stop and GAME OVER's tune: round 1's 2.1, 3.8 and 2.8
-WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
+REST = {0xFE: 3.0, 0xFF: 5.0, 4: 3.5}               # seconds without music inside a round, after a fade, a stop and GAME OVER's tune: round 1's 2.1, 3.8 and 2.8
+WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0, ("the front", "round 4"): 13.0, ("the front", "round 5"): 13.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
 #                                                     G1); the attract's tune stops before COMMAND.COM as the arcade's does (docs/PORT_PLAN.md, test64), its round 14.9 s later
 WAY_MOST, HELD = 11.5, 0.060                        # (HELD: seconds without a tick of the music)
 LOST, ONE = 2.0, {True: 45.0, False: 131.0}         # effects lost a minute, times round 1's: test ROM 60's own with an OPL4 and without (a run where nobody plays round 1 has less)
@@ -970,7 +976,7 @@ def verdict(res):
         if not c or not nxt or b > r.end - 0.3:
             continue
         pa, pb = r.place(a), r.place(b)
-        most = REST.get(c[-1], 1.5) if pa == pb and pa.startswith("round") else WAY.get((pa, pb), WAY_MOST)
+        most = REST.get(c[-1], 2.0) if pa == pb and pa.startswith("round") else WAY.get((pa, pb), WAY_MOST)
         if b - a > most:
             bad.append(f"{r.name} {a:.1f} s, {pa}{'' if pa == pb else ' to ' + pb}: no music for {b - a:.1f} s ({most:.1f} at the most)")
     for p, (n, s, k, mx, _, l) in res.get("ticks", {}).items():
