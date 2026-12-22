@@ -16,6 +16,7 @@ try:
     import numpy as np
     import earlib as E
     import ears
+    import holds
     import ring
 except ImportError:
     np = None
@@ -203,6 +204,41 @@ class Ears(unittest.TestCase):
         l = ring.long_frames(R)
         self.assertEqual(len(l), 1, l)
         self.assertTrue(R[6][0] < l[0][0] < R[7][0] and R[16][0] < l[0][1] < R[19][0], (l, R))
+
+    def test_holds(self):
+        """tools/v9k/eq2/holds.py: a line interrupt that waits 12 lines for the V9990's bands and one that waits 4 for the sound's bank, named and measured; the power-on's and the long frame's left out"""
+        us = holds.LINE / 1e6
+        log, t = [(0.2, "i v 246"), (0.9, "o v"), (0.9, "h v 700000 0700:3F:20"), (1.0, "s 1 1 0 0 0 0 0 3 1")], 2.0
+        for n in range(12):
+            long_ = n in (8, 9)                                 # (the drift tool's frame of 313 lines, blank to blank: 289 and 286)
+            for k, line in enumerate((0, 50, 84, 118)):
+                x = t + line * us
+                w = 12 if (n, k) == (3, 1) else 4 if (n, k) == (5, 2) else 40 if long_ and k == 1 else 0.5
+                log += [(x, f"i {'h' if k else 'v'} {line}"), (x + w * us, f"o {'h' if k else 'v'}")]
+                if w > 2:
+                    log.append((x + w * us, f"h h {w * holds.LINE:.0f} " + " ".join(["0701:3F:20" if w > 4 else "8810:3F:20"] * (int(w) - 2))))
+                log += [(x + (w + 0.4) * us, f"R {k} {line}"), (x + (w + 6) * us, f"b 25 {0.5 * holds.LINE:.1f} {5 * holds.LINE:.1f}")]
+                if n == 6 and k == 0:                           # (the refill at the music tick's end: no interrupt's)
+                    log += [(x + 20 * us, "R 0 20"), (x + 24 * us, f"b 4 {0.5 * holds.LINE:.1f} {2 * holds.LINE:.1f}")]
+            t += (289 if n == 8 else 286 if n == 9 else 262) * us
+        with tempfile.TemporaryDirectory() as d, redirect_stdout(io.StringIO()) as out:
+            g, argv = Path(d), sys.argv
+            for f, l in (("", "SND_BANK:\tequ $003F\nmain_loop:\tequ $4100\n"), (".snd", "ps_refill:\tequ $8800\nother:\tequ $8900\n"), (".far31", "bw_w1:\tequ $0700\nsw1:\tequ $0800\n")):
+                (g / f"b{f}.labels").write_text(l)
+            (g / "run").mkdir()
+            (g / "run/ears.txt").write_text(f"0.00000 M machine opl 1 mix stems rom {g / 'b'}\n" + "".join(f"{x:.6f} {e}\n" for x, e in sorted(log, key=lambda y: y[0])))
+            sys.argv = ["holds.py", str(g / "run")]
+            try:
+                holds.main()
+            finally:
+                sys.argv = argv
+        o = out.getvalue()
+        self.assertRegex(o, r"round 1 +line +\d+ +0\.5 +12\.0 +12\.0 +12\.0 +2 / 1 / 1 / 0")
+        self.assertRegex(o, r"V9990 bw_w1 +1 +usual +12\.0 +longest +12\.0")
+        self.assertRegex(o, r"sound ps_refill +1 +usual +4\.0 +longest +4\.0")
+        self.assertRegex(o, r"event 1 +\d+ +start +0\.9 / 12\.4 / 12\.4 +first +1\.4 / 12\.9 / 12\.9 +last +5\.9 / 17\.4 / 17\.4 +samples 25")
+        self.assertRegex(o, r"no interrupt's +1 +from its start to its last byte 2\.0")
+        self.assertNotIn("?", o)
 
     def test_dip(self):
         """four seconds of a tune 6 dB softer than the tune's own way over the arcade's playing of it (the arcade's here: the game's own without the fault)"""

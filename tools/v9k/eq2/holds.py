@@ -66,8 +66,9 @@ def pct(l, p):
 
 
 def read(run):
-    """[(place, kind, moment, wait, looks)], [(place, event, wait of its interrupt, lines from the interrupt to the refill, its first byte, its last byte, samples)]"""
-    ev = [l.split() for l in open(Path(run) / "ears.txt")]
+    """[(place, kind, moment, wait, looks)], [(place, event, wait of its interrupt, lines from the interrupt to the refill, its first byte, its last byte, samples)],
+    [(place, lines to its last byte, samples)] of the refills that no interrupt asked for"""
+    ev = [l.split() for l in (Path(run) / "ears.txt").read_text().splitlines()]
     t = [float(e[0]) for e in ev if e[1:3] == ["i", "v"]]
     long_ = [(a, b) for a, b in zip(t, t[1:]) if 275 < (b - a) * 1e6 / LINE < 330]      # (the drift tool's frame of 313 lines makes two long ones, blank to blank: 289 and 286)
     la = [a for a, _ in long_]
@@ -76,12 +77,14 @@ def read(run):
         i = bisect.bisect(la, x) - 1
         return i >= 0 and x < long_[i][1] + VBL / 1e6 or i + 1 < len(la) and x > la[i + 1] - 0.004
     pre = next(e[-1] for e in ev if e[1:3] == ["M", "machine"])
-    place, up, holds, fills, last, wait = "?", {}, [], [], None, {}
+    place, up, holds, fills, extra, last, wait = "?", {}, [], [], [], None, {}
     for e in ev:
         x, k = float(e[0]), e[1]
         if k == "s":
-            m, r, dead = int(e[2]), int(e[3]), e[4]
-            place = {0: "the range" if r == 0 else "?", 255: "between"}.get(m, f"round {r}") if r or m == 0 else "the front"
+            m, r = int(e[2]), int(e[3])                         # (as ears.py's Run.place)
+            place = "the range" if m == 255 or r == 3 else f"round {r}" if r else "the name entry" if e[5] == "4" else "the front"
+        elif place == "?":                                      # (before the game's first tick the RAM is what the power-on left)
+            continue
         elif k == "i":
             up[e[2]] = x
             wait[e[2]] = None
@@ -95,27 +98,33 @@ def read(run):
         elif k == "h" and holds and holds[-1]:
             holds[-1][4] = tuple(e[4:])
         elif k == "R":
-            last = (x, int(e[2]))
+            kind = "h" if int(e[2]) else "v"
+            last = (x, int(e[2]), wait.get(kind))
+            wait[kind] = None                                   # (test ROM 61 fills the ring once more at the music tick's end: those are no interrupt's)
         elif k == "b" and last:
-            x0, n = last
-            kind = "v" if n == 0 else "h"
-            w = wait.get(kind)
-            if w and 0 <= x0 - w[0] < 0.02 and not odd(x0):
+            x0, n, w = last
+            last = None
+            if w:
                 d = (x0 - w[0]) * 1e6
-                fills.append((place, n, w[1], d / LINE, (d + float(e[3])) / LINE, (d + float(e[4])) / LINE, int(e[2])))
-    return pre, [h for h in holds if h], fills
+                if 0 <= d < 20000 and not odd(x0):
+                    fills.append((place, n, w[1], d / LINE, (d + float(e[3])) / LINE, (d + float(e[4])) / LINE, int(e[2])))
+            else:
+                extra.append((place, float(e[4]) / LINE, int(e[2])))
+    return pre, [h for h in holds if h], fills, extra
 
 
 def main():
     runs = [a for a in sys.argv[1:] if a[0] != "-"]
-    H, F, names = defaultdict(list), defaultdict(list), {}
+    H, F, X, names = defaultdict(list), defaultdict(list), defaultdict(list), {}
     for run in runs:
-        pre, h, f = read(run)
+        pre, h, f, x2 = read(run)
         names.setdefault(pre, Names(pre))
         for p, k, x, w, looks in h:
             H[p, k].append((w, x, run, tuple(names[pre](q) for q in looks), looks))
         for p, n, *v in f:
             F[p, n].append(v)
+        for p, *v in x2:
+            X[p].append(v)
     print("HOLDS. The V9958's interrupts that came while an effect held the slot: how many lines each waited until its flag was read")
     print(f"  {'place':12s} {'of':6s} {'interrupts':>10s} {'half':>6s} {'99 %':>6s} {'99.9 %':>6s} {'longest':>7s}   longer than 2 / 5 / 10 / 14 / 18 / 21 / 28 / 40 lines")
     for (p, k), l in sorted(H.items()):
@@ -138,6 +147,8 @@ def main():
     for (p, n), l in sorted(F.items()):
         s = [f"{pct([x[i] for x in l], 50):5.1f} /{pct([x[i] for x in l], 99):5.1f} /{max(x[i] for x in l):5.1f}" for i in (1, 2, 3)]
         print(f"  {p:12s} event {n} {len(l):7d}   start {s[0]}   first {s[1]}   last {s[2]}   samples {pct([x[4] for x in l], 50)} (most {max(x[4] for x in l)})")
+    for p, l in sorted(X.items()):
+        print(f"  {p:12s} no interrupt's {len(l):6d}   from its start to its last byte {pct([x[0] for x in l], 50):.1f} / {pct([x[0] for x in l], 99):.1f} / {max(x[0] for x in l):.1f}   samples {pct([x[1] for x in l], 50)} (most {max(x[1] for x in l)})")
 
 
 if __name__ == "__main__":

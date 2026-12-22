@@ -28,7 +28,7 @@
 #   T CC N OO L                 it gets the SCC's slot (pq_take): the slot's state N, the effect OO in it with L samples to play still
 #   Z CC, F CC                  it begins (pst), its slot is free again (ps_free)
 #   V CC O F                    its volume: the table's, the one written
-#   R E LL                      a refill of the effects' ring (ps_refill): the event (0 the VBL, then the lines', the last the split's), the V9958's line
+#   R E LL                      a refill of the effects' ring (ps_refill, ps_ref60): the event (0 the VBL, then the lines', the last the split's), the V9958's line
 #   t, k                        the music's VBL (x_snd_tick); the OPL4 player's own tick (op_tick1)
 #   s map round flow front hold dead boss lives playing     when one of them changes
 #   M init|done|cmd|phrase|state|wav|end ...                as tools/v9k/hs1/hsvol.tcl's (hsvol.py reads this log too, under the name vol.txt)
@@ -198,7 +198,8 @@ proc ea_on {n o} {
     debug set_bp $::ea_sn(pst) [ea_sig pst] {if {[peek [reg ix]] == 3} { ea_put [format "Z %02X" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]]] }}
     debug set_bp $::ea_sn(ps_free) [ea_sig ps_free] {ea_put [format "F %02X" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]]]}
     set ::ea_nev [expr {[info exists ::ea_sn(PCM_NEV)] ? $::ea_sn(PCM_NEV) : 6}]
-    debug set_bp $::ea_sn(ps_refill) [ea_sig ps_refill] {if {$::ea_hold} ea_hr; ea_put "R [expr {([peek $::ea_sn(pcm_ev)] + $::ea_nev - 1) % $::ea_nev}] [ea_line]"}
+    set r [expr {[info exists ::ea_sn(ps_ref60)] ? "ps_ref60" : "ps_refill"}]       ;# (test ROM 61's line interrupts go straight to the 60 Hz one)
+    debug set_bp $::ea_sn($r) [ea_sig $r] {if {$::ea_hold} ea_hr; ea_put "R [expr {([peek $::ea_sn(pcm_ev)] + $::ea_nev - 1) % $::ea_nev}] [ea_line]"}
     if {$::ea_hold} ea_hon
     debug set_bp $::ea_sn(pq_v) [ea_sig pq_v] {ea_put [format "V %02X %d %d" [peek [expr {[reg ix] + $::ea_sn(PS_CMD)}]] [reg c] [reg a]]}
     debug set_bp $::ea_sn(x_snd_tick) [ea_sig x_snd_tick] ea_tick
