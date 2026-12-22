@@ -43,10 +43,10 @@ class Kinds(unittest.TestCase):
         cls.kinds, cls.machine = kinds, machine
 
     def test_every_round_does_what_a_real_machine_has_shown(self):
-        t, gap = self.kinds.table(self.p, range(7), 60.0)
+        t, gap = self.kinds.table(self.p, range(8), 60.0)
         self.assertEqual(self.kinds.unproven(t, gap), [])
         by = set().union(*t.values())
-        self.assertTrue({"front", "1", "2", "3", "4", "5", "6"} <= by, by)      # (every round came up)
+        self.assertTrue({"front", "1", "2", "3", "4", "5", "6", "7"} <= by, by)      # (every round came up)
         self.assertGreater(len(t), 380)
 
     def test_a_new_kind_is_found(self):

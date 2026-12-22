@@ -201,7 +201,7 @@ class Machine:
 
 
 # --- the game's own ways
-KEY = {2: (0, 2), 3: (0, 3), 4: (0, 4), 5: (0, 5), 6: (0, 6)}               # the test builds' keys of the rounds (3 and 6: the shooting range)
+KEY = {2: (0, 2), 3: (0, 3), 4: (0, 4), 5: (0, 5), 6: (0, 6), 7: (0, 7)}    # the test builds' keys of the rounds (3 and 6: the shooting range)
 
 
 def press(m, sec=0.1):
@@ -212,10 +212,10 @@ def press(m, sec=0.1):
 
 
 def enter(m, n):
-    """START with round N's key held till the game sets the round up"""
+    """START with round N's key held till the game sets the round up. START for 0.9 s: between its pictures the front looks at no key for up to 0.7 s"""
     if n in KEY:
         m.key(*KEY[n], True)
-    press(m)
+    press(m, 0.9)
     end = m.t + 40
     while m.peek("st_round") == 0 and m.t < end:
         m.run(0.02)

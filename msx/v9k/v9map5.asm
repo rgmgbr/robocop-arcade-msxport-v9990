@@ -23,6 +23,7 @@
 ; the crane's page 0 code (FAR42), the crowd's and the rules' (FAR43), the type bank (FAR44). docs/V9990_ROUND5_PLAN.md 3.
 
 V9R5:      equ 1                ; (msx/v9k/v9map4.asm: 0)
+V9R7:      equ 0                ; (om2) 1 in msx/v9k/v9map7.asm (FAR45: round 7), which shares v9r4.asm, v9load4.asm, v9pic4.asm, v9hud4.asm
         include "main_labels.inc"
         include "v9k.inc"
         include "v9ram.inc"     ; the renderer's RAM and the V9990's ports

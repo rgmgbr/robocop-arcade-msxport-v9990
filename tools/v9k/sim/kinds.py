@@ -182,7 +182,7 @@ def main():
         way.add_argument(n, metavar="PREFIX")
     ap.add_argument("--seconds", type=float, default=100.0)
     ap.add_argument("--games", type=int, default=1)
-    ap.add_argument("--rounds", default="0,1,2,3,4,5,6")
+    ap.add_argument("--rounds", default="0,1,2,3,4,5,6,7")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--sites", nargs="*", default=[], metavar="FOLDER")

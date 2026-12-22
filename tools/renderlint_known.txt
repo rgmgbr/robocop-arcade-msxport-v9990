@@ -6,6 +6,7 @@ entry b4_go
 entry b4_load
 entry b5_go
 entry b5_load
+entry b5_pic
 entry b5v_on
 entry b5v_set
 entry b6_fight

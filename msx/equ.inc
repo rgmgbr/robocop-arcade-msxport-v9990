@@ -291,7 +291,8 @@ r4_set35:  equ FAR_AT+15       ;   its set loaded (FAR30's v9_mapset: page 0's s
 r4_d4i35:  equ FAR_AT+18       ;   (msx/rtext.asm x_rt_intro)
 r4_lcl35:  equ FAR_AT+21       ;   a new life's closing (msx/cold_far.asm sd_life)
                                ; (nf2, V9K) FAR41 (msx/v9k/v9map5.asm: map 3, round 5) has the same table at the same places: r4_in35 its
-                               ;   way in from round 4's end, r4_end35 its own end; r4_scon35, r4_scof35 unused there
+                               ;   way in from round 4's end, r4_end35 its own end; r4_scon35, r4_scof35 unused there; (om2) FAR45
+                               ;   (msx/v9k/v9map7.asm: map 5, round 7) too, r4_in35 its way in from round 6's end
 bt_over:   equ FAR_AT          ; msx/far15.asm's (FAR15_BANK, F13b): BEST PLAYERS live, each through kb_map: GAME
 bt_end:    equ FAR_AT+3        ;   OVER's end (msx/far2.asm fg_over) and the ending's (msx/far13.asm nd_after): the
 bt_start:  equ FAR_AT+6        ;   record, then restart; a game's start (msx/far3.asm fr_go): the play time from 0;
@@ -443,6 +444,7 @@ r5_onf:    equ FAR_AT+3        ;   in (both from msx/v9k/v9gate4.asm r45_on, at 
 r5_ramf:   equ FAR_AT+6        ;   its places in RAM2, RAM3 and the overlay (msx/far7.asm sih5),
 g5_gatef:  equ FAR_AT+9        ;   its crowd gate (C = a queue: CY it comes now, NC it waits),
 r5_rulf:   equ FAR_AT+12       ;   its rules' page made, at its set's load (msx/v9k/v9map5.asm r4_set)
+                               ;   (om2) FAR47 (msx/v9k/v9gate7.asm, map 5, round 7) has the same five at the same places
 r4_onf:    equ FAR_AT+3        ; (jy5, V9K) FAR36's: map 4's own code in the RAM copy of page 1, on or off (msx/scrinit_far.asm)
 ; (jy5, V9K) What map 4 changes in the code copied into RAM at every round's set-up (RAM2, RAM3, the overlay: msx/v9k/v9gate4.asm r4_ram,
 ; after the copies and on map 4 alone): maps 1 and 2 run test ROM 54's bytes at test ROM 54's places. Each file checks its own

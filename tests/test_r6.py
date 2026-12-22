@@ -2,8 +2,8 @@
 
 Without a build: the 6 key at START is in the test builds alone; round 5's end comes back to fl_go, whose last jump is the range's way in; the range's end goes by its round.
 On the newest build, in the small machine of tools/v9k/sim (tools/v9k/r6/r6sim.py):
-- round 5's end gives its 40,000 points and leads into the range with the score, the energy and its maximum; after the range's rating the game's end: the name entry with a score that
-  earns it, else the front;
+- round 5's end gives its 40,000 points and leads into the range with the score, the energy and its maximum; after the range's rating round 7 with them
+  (om2; until test ROM 64 the game ended here);
 - POWER's bar after two perfect ranges (a maximum of 80: ten cells, columns 13-22, as MAME shows it: tools/v9k/r6/max80.lua) and TIME, which stands on the same line here, never share a
   cell: TIME is a column to the right for the whole round when he brings 60, and where it always was otherwise."""
 import importlib.util
@@ -47,9 +47,9 @@ class Source(unittest.TestCase):
         self.assertRegex(fl[at:at + 400], r"(?s)call f35 .*?\n\s+jp fb_go")
 
     def test_the_ranges_end(self):
+        """round 3's to round 4, round 6's to round 7 (om2), by the same entry of each round's own bank"""
         src = part("v9k/v9bflow.asm", "fb_end", "f35", {"V9K": 1})
-        self.assertEqual(src[:3], ["fb_end: ld a,(st_round)", "cp 6", "jr z,fb_e6"])
-        self.assertEqual(src[-1], "jp m2_rec")
+        self.assertEqual(src, ["fb_end: ld hl,r4_in35", "ld a,(st_round)", "cp 6", "jr nz,f35a", "f35c:   ld a,FAR45_BANK", "jr f35b"])
 
 
 class Played(unittest.TestCase):
@@ -94,12 +94,10 @@ class Played(unittest.TestCase):
         self.assertEqual(at["1.0"][3:5], (40, 40))
         self.assertEqual(self.check_row(at["1.0"], 22), self.bar(40, 40) + [0] * 4)
         self.assertEqual(r.m.peek("st_round"), 6)
-        r.m.run(3.0)
-        self.assertEqual(r.m.peek("st_map"), 0)
-        self.assertEqual(r.m.peek("front_mode"), 4)                         # 40,000 points: the name entry
-        r.m.run(30.0)
+        r.m.run(30.0)                                                       # (om2) round 7, the points kept
+        self.assertEqual((r.m.peek("st_map"), r.m.peek("st_round")), (5, 7))
+        self.assertGreaterEqual(int(bytes(r.m.peek(self.b.g["score"] + k) for k in range(4)).hex()), 40000)
         self.assertEqual(r.m.notes(), "")
-        self.assertEqual((r.m.peek("st_map"), r.m.peek("st_round")), (0, 0))
 
     def test_two_perfect_ranges(self):
         r = self.sim.Range(self.b, emax=60, energy=24, hit_all=True).play()

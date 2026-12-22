@@ -34,11 +34,12 @@ WHY = {                                     # label before the place: what is th
     "sih1": "msx/far7.asm x_si_h2's end (maps 3-7's set-up)", "x_si_h2": "as sih1",
     "x_o0f10": "msx/far10.asm: the slab $12's row of the types' table (map 4's)",
     "g2_gate": "msx/v9k/v9gate.asm: the jump of the maps without a crowd (not 1, not 2)",
-    "g2_oth": "msx/v9k/v9gate.asm: whose gate a map has, but for maps 1 and 2: map 3's is FAR43's (nf2)",
+    "g2_oth": "msx/v9k/v9gate.asm: whose gate a map has, but for maps 1 and 2: map 3's is FAR43's (nf2), map 5's FAR47's (om2)",
     "mp_bank4": "msx/v9k/v9map.asm: map 4's banks", "BANK_A000": "the renderer's code for map 4",
     "sdl1": "msx/cold_far.asm sd_life's end (jystand, the user's order of 2026-12-18): once a lost life, between its closing and its "
             "opening, the jump to sdl_st, which makes him stand",
     "mp_bank3": "msx/v9k/v9rset.asm: map 3's banks (nf2), in nine bytes that held nothing",
+    "mp_bank7": "msx/v9k/v9boot.asm: map 5's banks (om2), in nine bytes that held nothing",
     "xvt1": "msx/cold_far.asm x_vdp_tb's call of the V9990's part of a restart, by msx/far19.asm nim_fx (hr1: the neutral interrupt routine after it): "
             "once a restart, never in a tick or a picture",
     "lvl0": "msx/pvload_far.asm lv_load: map 4's lifts' picture, no longer written into the V9958 (HW59): a map without a lift leaves before it",
@@ -72,6 +73,9 @@ MEANT = [
     # EQ1 (2026-12-21), round 1's way in every round: round 1 runs two of these places, once a round's set-up, with round 1's own value. Round 2's are meant
     ("far30", "vr1", 41, "vr1", 48, "msx/v9k/v9rset.asm: the backdrop of the black before a round, by v9s_bd (in the same seven bytes)"),
     ("far30", "v9s_bd", 0, "vsb1", 6, "msx/v9k/v9boot.asm v9s_bd, in bytes that held nothing: entry 17 on map 1 as before, entry 0 on the others"),
+    # om2 (2026-12-22), round 7's way in: the maps but 3 and 4 pass one compare more once a round's set-up. Shown equal in play by
+    # tools/v9k/sim/chance.py (22 games of rounds 1 and 2 against om0's build) and by the moments of 1,200 ticks of each
+    ("far7", "sih5", 3, "sih5", 5, "msx/far7.asm: the crowd's slots at a round's set-up: the maps but 3 and 4 pass one compare more (sih7)"),
     ("far8", "vqm10", 1, "vqm10", 6, "msx/van.asm, round 2 alone: no fade at the van's place yet"),
     ("far8", "vt_set", 0, "vn_init", 0, "msx/van.asm, round 2 alone: the van's wait in round 1's order, the tune playing on (msx/far8.asm vt_fade, vt_late, vt_run: "
                                         "behind the recorded length)"),
@@ -177,6 +181,9 @@ def put(old, new, plain):
             a = a[:i] + b[i:j] + a[j:]
         for at in (x - BASE.get(n, 0xA000) for x in NUM.get(n, ())):            # (the two builds may bear two test numbers)
             a = a[:at] + b[at:at + 1] + a[at + 1:]
+        for _, name, off, size, _ in [v for v in NEVER if v[0] == n]:           # (compared in neither build)
+            i = dict((name, x) for x, name in lab)[name] + off
+            a = (a[:i] + b[i:i + size] + a[i + size:])[:len(a)]
         for lo, hi in runs(a, b):
             at, name = [x for x in lab if x[0] <= lo][-1]
             if name not in WHY:

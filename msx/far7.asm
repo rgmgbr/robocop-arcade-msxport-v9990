@@ -63,7 +63,7 @@ sih6:   ld hl,XS_B2
         ld bc,XS_Z2
         jp si_xs
 sih5:   cp 3                    ; (nf2) map 3: the same slots, its own bytes (EX5 to J5_END), its places in the RAM code (FAR43's)
-        jp nz,si_xs9
+        jp nz,sih7
         ld hl,EX5
         ld bc,J5_END-EX5
         call si_zero
@@ -71,6 +71,13 @@ sih5:   cp 3                    ; (nf2) map 3: the same slots, its own bytes (EX
         ld a,FAR43_BANK
         call fx_far
         jr sih6
+sih7:   cp 5                    ; (om2) map 5: its places in the RAM code (FAR47's); no first run of crowd slots (the fighters' bytes lie
+        jp nz,si_xs9            ; there: msx/ram.inc FF_ST), the second run (page 0's) empty
+        ld hl,r5_ramf
+        ld a,FAR47_BANK
+        call fx_far
+        call xs_clrb
+        jp si_xs9
         endif
         if $ > 0B800h
         error "msx/far7.asm: code at B800h on (the MSX Pico+ rule)"

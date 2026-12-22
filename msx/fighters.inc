@@ -993,6 +993,39 @@ fft_n:
         djnz fft1
         endif
                                 ; (falls into ff_pic)
+        if V9K                  ; (om2) the V9990 edition has no job of the V9958's: each live one's picture (FS_FR, which page 0 draws)
+ff_pic: call ff_map             ; is taken as shown at once, so that a dead one's slot is freed at its next turn (fsw_1)
+        ret z
+        ld b,(hl)
+        ld hl,FF_ST
+        ld de,(FF_BASE)
+ffv1:   ld a,(hl)
+        inc hl
+        dec a
+        cp FF_SLOTS
+        jr nc,ffv2              ; (waiting, gone)
+        push hl
+        ld l,a
+        add a,a
+        add a,a
+        add a,l
+        add a,(FF_S+FS_FR)&255
+        ld l,a
+        adc a,(FF_S+FS_FR)/256
+        sub l
+        ld h,a
+        ld a,(hl)
+        ld (de),a
+        inc e
+        ld (de),a
+        dec e
+        pop hl
+ffv2:   inc e
+        inc e
+        djnz ffv1
+        ret
+        endif
+        if V9K == 0
 ff_pic:                         ; the pictures: a job of ours ended (no job under way): the pages show FF_MP; then
         ld a,(cr_jk)            ; each picture wanted that differs from the pages' into FF_MP, and the solids' job
         or a                    ; asked for those whose column a page may show (msx/far10.asm xan_far's rule), else
@@ -1201,6 +1234,7 @@ ffp_rq:
         xor a
         ld (cr_jc),a
         ret
+        endif
 
 ff_fop:                         ; (F10d4, from ffw_walk after a cell's copies, its stack as at ffw_nj) the cell (cr_strip: its
         ld a,(st_flags)         ; map x; cr_row, cr_tile) into each field object's cache whose rectangle holds part of it,

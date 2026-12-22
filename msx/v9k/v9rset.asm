@@ -303,19 +303,23 @@ mpp4:   ld (de),a
         ret
 mp_d0:                          ; (m2k2) mp_desc's room before (70 bytes: 35 sites; now page 0's MPD_TAB, msx/v9k/v9ovf.asm):
                                 ; what follows keeps 170de76a's places. (jy2) map 4, the third set:
-mps4:                           ; (mp_set) A = a map: itself when it has a set (2, 3, 4), else 1
+mps4:                           ; (mp_set) A = a map: itself when it has a set (2, 3, 4, 5), else 1
         if V9K_MAP2
         cp 2
         ret z
-        cp 3                    ; (nf2: 5 to 7 have none yet, and nobody asks for them in this edition)
+        cp 3                    ; (6 and 7 have none yet, and nobody asks for them in this edition)
         ret nc
         endif
         jr mps1a
 mp_row: ld hl,mp_bank4          ; A = a set's map (mp_set's): HL -> its 9 banks
         cp 4
         ret z
+        ld hl,mp_bank3
         cp 3
-        jr z,mp_r3
+        ret z
+        ld hl,mp_bank7          ; (om2) map 5's: msx/v9k/v9boot.asm, before M2X_AT
+        cp 5
+        ret z
         dec a
         ld l,a
         ld h,0
@@ -327,8 +331,6 @@ mp_row: ld hl,mp_bank4          ; A = a set's map (mp_set's): HL -> its 9 banks
         add hl,de               ; x 9
         ld de,mp_banks
         add hl,de
-        ret
-mp_r3:  ld hl,mp_bank3
         ret
 mps1a:  ld a,1
         ret
