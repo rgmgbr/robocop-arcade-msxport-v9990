@@ -273,6 +273,10 @@ foreach k {rand FF 00 7} { set ::log {}; sk_fill $k; puts [join $::log |] }
         self.assertEqual([x.split(":")[:2] for x in out[3].split("|")], [["Main RAM", "0+8192"], ["Main RAM", "16384+442368"], ["VRAM", "65536+65536"], ["Sunrise GFX9000 VRAM", "0+524288"],
                                                                         ["Sunrise GFX9000 palette", "0+256"], ["Sunrise MoonSound wave RAM", "0+655360"], ["x SCC SCC", "0+128"]])
         self.assertIn("Main RAM:0+8192:255 255 255", out[3])
+        # a standstill is told after three seconds in the play and five while a round is loaded, longer on a slower R800 by its pace
+        limit = re.search(r"\[incr ::sk_vs\] == (int\(.*?\$::sk\(speed\)\)\))", text)[1]
+        a = subprocess.run(["tclsh"], input=f"proc sk_b x {{ return 0 }}; foreach s {{100 80}} {{ set ::sk(speed) $s; foreach fl {{0 3}} {{ puts [expr {{{limit}}}] }} }}", capture_output=True, text=True, timeout=60)
+        self.assertEqual((a.stdout.split(), a.stderr), (["3", "5", "4", "7"], ""))
         self.assertIn("palette:0+256:159 31 31 0 159", out[3])
         self.assertIn("Main RAM:0+8192:0 0 0", out[4])
         self.assertEqual(len(set(out[5].split("|")[0].split(":")[2].split())) > 4, True)

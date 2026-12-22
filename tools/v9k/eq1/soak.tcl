@@ -457,8 +457,9 @@ proc sk_sec {} {
         [expr {[debug read {Main RAM} [expr {$p0 + 11}]] + 256 * [debug read {Main RAM} [expr {$p0 + 12}]]}] \
         [expr {[debug read {Main RAM} [expr {$p0 + 8}]] + 256 * [debug read {Main RAM} [expr {$p0 + 9}]]}] $v [sk_b sh_8] [sk_b sh_a] [reg PC]]
     if {$::sk_dn != $::sk_dl} { set ::sk_dl $::sk_dn; sk_put "D $::sk_dn" }
-    # what stands still: the V9990's frames (three seconds without one, five while a round is loaded: 3.0 s at most in a right run), the ticks (twelve in the play with no window)
-    if {$now > 14 && $::sk_vi == $::sk_vl} { if {[incr ::sk_vs] == ($fl == 0 && [sk_b V9_HOLD] == 0 ? 3 : 5)} { sk_fault "still no frame of the V9990 for $::sk_vs s, pc [format %04X [reg PC]] iff [reg iff] im [reg im] sp [format %04X [reg SP]]"; sk_giveup } } else { set ::sk_vs 0; set ::sk_vl $::sk_vi }
+    # what stands still: the V9990's frames (three seconds without one, five while a round is loaded: round 4's takes 6.0 s behind a GAME OVER at 80 %; a slower R800 longer by its pace), the
+    # ticks (twelve in the play with no window)
+    if {$now > 14 && $::sk_vi == $::sk_vl} { if {[incr ::sk_vs] == int(ceil(($fl == 0 && [sk_b V9_HOLD] == 0 ? 300.0 : 500.0) / $::sk(speed)))} { sk_fault "still no frame of the V9990 for $::sk_vs s, pc [format %04X [reg PC]] iff [reg iff] im [reg im] sp [format %04X [reg SP]]"; sk_giveup } } else { set ::sk_vs 0; set ::sk_vl $::sk_vi }
     if {$r in {1 2 4 5} && $m != 255 && $fl == 0 && $now - $::sk_tt > 12 && $now - $::sk_pt > 12} {
         if {!$::sk_ts} { set ::sk_ts 1; sk_fault "still no tick for 12 s in the play, pc [format %04X [reg PC]] iff [reg iff] sp [format %04X [reg SP]]"; sk_giveup }
     }
