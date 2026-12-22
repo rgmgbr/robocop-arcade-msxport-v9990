@@ -313,6 +313,9 @@ class Check(j4chk.Check):
         if not 0 <= li <= 10 or t not in j4chk.TORSOS:
             return []
         ti, fl = j4chk.TORSOS.index(t), p.b(L["r_flh"]) & 1
+        if ti >= 6 and li < 8 and not p.b(L["r_aim"]):          # (hw63p) a punch while he aims up: legs $12 as the arcade's ($18FF4); "left" there is the
+            self.seen["punch, the aim up"] += 1                 # torso a line lower, by the walk's phase ($19060)
+            li, left = 8, li >> 1 & 1
         if p.b(L["wp_cur"]) == 3 and 1 <= ti <= 5:
             out = [[o["N3_BLAST"] + ti - 1, x, y + self.lift[li], green]] if fl else []
             return out + [[o["N3_ROBO3"] + (li * 5 + ti - 1) * 2 + left, x, y, green]]

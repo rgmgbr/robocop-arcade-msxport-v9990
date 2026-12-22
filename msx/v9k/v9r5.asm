@@ -858,7 +858,20 @@ m4r4:   ld a,b                  ; ((legs x 5 + torso) x 2 + left
         ld h,0
         add hl,de
         jp X31_ent_rec
-m4r5:   ld a,b                  ; ((legs x 9 + torso) x 2 + flash) x 2 + left
+m4r5:   ld a,e                  ; (hw63p) a punch ($15-$17, the table's 6-8) while he aims up: the arcade's legs are together then
+        cp 6                    ; (player_walk_anim $18FF4 asks for the aim first: $12; under a gun that points up the records have
+        jr c,m4r9               ; them), and the torso stands a line lower on the walk's phases with bit 1 (player_bob $19060): the
+        ld a,(r_aim)            ; records at "left", which the aim up never is (tools/v9k/nf3/nf3_sprites.py UP_PUNCH). In the air his
+        or a                    ; legs stay ($14: B 10)
+        jr nz,m4r9
+        ld a,b
+        cp 8
+        jr nc,m4r9
+        and 2
+        rrca
+        ld c,a
+        ld b,8
+m4r9:   ld a,b                  ; ((legs x 9 + torso) x 2 + flash) x 2 + left
         add a,a
         add a,a
         add a,a

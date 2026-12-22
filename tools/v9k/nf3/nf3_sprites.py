@@ -39,6 +39,10 @@ CAR = ("CAR", "V9_CAR_BASE", 4)
 NEW = (("CLAMP", 4), ("BAR", 5), ("BALL", 1), ("LINK", 1), ("W2", 16), ("FBF2", 9))     # (name, records): at the first numbers free from NEW_AT on
 NEW_AT = 2934
 HIS = ("ROBO", "BODY", "ROBO3", "HELD")
+UP_PUNCH = {((8 * 9 + ti) * 2 + fl) * 2 + 1 for ti in (6, 7, 8) for fl in (0, 1)}      # (hw63p) of ROBO, ((legs - 0Ah) x 9 + torso) x 2 + flash) x 2 + left: the legs
+#                                                                  together ($12) under a punch's torsos $15-$17, "left". The arcade has these legs while
+#                                                                  the aim is up ($18FF4), which never faces left, so the mirrored ones are free: they are
+#                                                                  the punch with the torso a line lower, for the walk's phases 2, 3, 6 and 7 ($19060)
 BULLETS = ("EBD", "EBF", "SPARK")                                  # the gunmen's bullets, muzzle flashes and sparks: their cell starts 7 px, not 8,
 #                                                                    left of and above their place (MAME n5n 3816: a bullet at (1753, 359) covers
 #                                                                    1746-1761); nf3_state.py puts the arcade's cells back by it
@@ -85,6 +89,12 @@ def floor_row(banks, p):
     pickups are one entry); never his navy."""
     keep = [e for e in range(1, 16) if e != NAVY]
     return np.array([0] + [keep[i] for i in V.nearest(C.pal()[256 + 16 * p + 1:256 + 16 * p + 16], np.asarray(banks[1])[keep])])
+
+
+def lower(rec):
+    """A record of his legs and torso with the torso (all that stands over the legs' 32 lines) a line lower."""
+    assert {p[4] for p in rec if p[4] >= -32} == {-32, -16}, rec
+    return [p[:4] + (p[4] + (p[4] < -32),) + p[5:] for p in rec]
 
 
 def solid_cells(typ):
@@ -147,8 +157,9 @@ def build(fit, car=None, log=print):
     def copy(at, n, name=""):
         out = []
         for i in range(n):
-            r = m4.ent[at + i]
-            ent[at + i] = None if r == 0xFFFF else bk.add(own(name, i, m4.rec(r)))
+            low = name == "ROBO" and i in UP_PUNCH
+            r = m4.ent[at + i - low]
+            ent[at + i] = None if r == 0xFFFF else bk.add(own(name, i, lower(m4.rec(r)) if low else m4.rec(r)))
             out.append(ent[at + i])
         return out
     for name, eq, n in KEEP:
