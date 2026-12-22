@@ -23,7 +23,7 @@ b9_t0:     equ B9V              ; word: the black's start
 b9_rdy:    equ B9V+2            ; 1: a picture waits for the blank
 b9_nv:     equ B9V+3            ; the V9958's frames since the V9990's last VI
 b9_hn:     equ B9V+4            ; the line interrupts taken since the VI: line 227's (the blank's palette), then the changes'
-b9_ras:    equ B9V+5            ; 1: the range shown: its colours by lines (B9_TR, B9_C1, B9_C2)
+b9_ras:    equ B9V+5            ; 1: the range shown: its colours by lines (B9_TR, B9_C1, B9_C2); 3: the display off at the next VI
 b9_busy:   equ B9V+6            ; bit 0: the blank's work runs; bit 7: a V9958 frame's music waits for its end
                                 ; (B9V+7 to +9: free since eq1b)
 b9_nsat:   equ B9V+10           ; the entries the blank sends (this table's, or the last one's if longer)
@@ -140,6 +140,8 @@ b9_in:                          ; the range comes as the arcade's (MAME 1176-118
         ld a,(vbl_count)        ; for 2, the range without its texts for 1, then the round's first step with all
         ld (b9_bk),a
         call b9_lda             ; the data loaded to its end
+        ld b,1                  ; (eq1b) a whole frame with the display off before the page's cells and colours change, as
+        call b9_wt              ; msx/v9k/v9text.asm fl_v9fr; the rest fits the second black frame
         ld a,V9BT_BANK
         call map8
         call b9_tcl             ; T black again, for the rating
@@ -247,7 +249,10 @@ b9_type:                        ; HL -> RTX_BONUS's word: its text typed on T, t
         jp map8
 bn_type:   equ b9_type
 
-b9_black:                       ; (bn_over) the range gone: T black for the rating, a frame (MAME: 3844)
+b9_black:                       ; (bn_over) the range gone. (eq1b) As round 1's end: the display off with the VI itself (b9_vi), then
+        ld a,3                  ; a whole frame, the range's lines and colours kept, before a register, a name or a pen changes
+        ld (b9_ras),a           ; (docs/HW_V9990.md rule 4: nobody knows when the chip takes the display bit); then T black for
+        call bn_vbl             ; the rating (two black frames; MAME: one, 3844)
         call bn_vbl
         call b9_tnm
         jp b9_don
@@ -663,7 +668,15 @@ b9_vi:  xor a
 b9v6:   ld hl,(b9_cur)          ; the top's bank; the next line interrupt: the palette's
         ld b,0+B9_LNP
         call b9_rgl+B9D
-        ei
+        ld a,(b9_ras)           ; (b9_black) the display off from the frame that begins here on
+        rra
+        rra
+        jr nc,b9v8
+        ld a,8
+        out (V9B_SEL),a
+        ld a,2
+        out (V9B_REG),a
+b9v8:   ei
         ld a,(b9_rdy)
         or a
         jr z,b9v5
