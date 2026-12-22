@@ -1274,6 +1274,13 @@ port use Easy). The port's side: docs/FULL_PORT_PLAN.md, section 8.
   fist, and his attack shoots beside them (MAME j4f: 3 punches with the magnet's box in his fist's and 5
   with the press's, never their +$31 bit 0, energy 1). The damage by weapon (`weapon_damage` $4B70): 1, 1, 4, 12.
   The shots of weapons 2 and 3 are not spent: each hits an object once (+$2A keeps the shot's index).
+- **Whose a shot is that meets two things in one tick** (REA, step hw63s): the one's whose turn comes first. `task_19`'s
+  loop ($4776) gives the objects their turns by their places in the table (30 of $48 bytes at $FF8FC8), upward, and
+  `obj_spawn` ($2822) puts a new object into the first free place from the table's start; obj_step3 marks a shot of
+  weapons 0 and 1 as spent ($4AFE) at the first object that it meets, and those after it pass it over. So the lower
+  place has it, whoever stands in front. MAME, 60 walks of round 5: 14 such shots between somebody of the crowd and a
+  slab or a clamp; 10 were the machine's (h19 1716: slab 4, man 6; n5n 2498: clamp 1, runner 5) and 4 the man's
+  (h17 1345: man 16, slab 21; h30 805: men 5 and 8, slab 11; h39 2177: man 6, slab 8; h41 2689: man 9, slab 11).
 - **One facing in the arcade.** Every type's frames are stored once; +$14 mirrors a whole frame
   against each piece's own flip bit (obj_draw, obj_draw_at). Each left picture is the exact mirror of
   the right one about the object's x (pixel p to 1 - p): checked on all 35 types with frame sets, the

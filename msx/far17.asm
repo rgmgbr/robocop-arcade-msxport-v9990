@@ -58,6 +58,7 @@ SBR:       equ LF_RAM
 SB_ON:     equ SBR              ; 5: each block's en_on (0: free)
 SB_D:      equ SBR+5            ; 5 x 5, drawn: the picture's box's map x (word, FFFFh none), its top's map line (word),
                                 ;   its kind (bit 0 the facing, bits 1-2 the picture: 0 a slab, 1 frame 1, 2 frame 2)
+                                ;   (hw63s: the V9990 edition draws no picture into the V9958; SBR + 5 to + 68 are msx/far6.asm T5_N's there)
 SB_W:      equ SBR+30           ; 5 x 5, wanted this tick (the same)
 SBJ:       equ SBR+55           ; the job:
 SBJ_C0:    equ SBJ              ;   the band's first cell column,
