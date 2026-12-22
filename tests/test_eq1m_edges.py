@@ -4,13 +4,46 @@
 - R#13 beside the talk's row: m7_r13's bit 6 (the row is due) is the row's alone, never the register's;
 - round 5's scene at the round's set-up (ovf_round's own call, msx/v9k/v9r.asm jt_sap): its two entries under the HUD's top group come too.
 
-It uses test_eq1m.py's machine: a round's page 0 from the ROM's own bytes. HS1_BUILD names a build to look at."""
+It uses test_eq1m.py's machine: a round's page 0 from the ROM's own bytes. HS1_BUILD names a build to look at.
+
+And the step's probe (tools/v9k/eq1m/frm.tcl) over a mock of the machine: a start's own bank maps are not the frame's work, whatever the
+power-on RAM says of V9_BUSY (frm.py --check refused every run with ::bn_seed 77, test ROM 60's too)."""
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-sys.path[:0] = [str(Path(__file__).resolve().parent)]
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "tests")]
 import test_eq1m as eq1m  # noqa: E402
+
+MOCK = """
+array set ::mem {}
+proc peek a { set a [expr {$a}]; expr {[info exists ::mem($a)] ? $::mem($a) : 0} }
+proc poke {a v} { set ::mem([expr {$a}]) $v }
+proc reg r { set ::r_$r }
+proc machine_info x { return 5.0 }
+set ::bps {}
+proc debug args { switch [lindex $args 0] { set_bp { lappend ::bps [lrange $args 1 end] } read { return 0 } set_condition { return c } default {} } }
+proc bn_bp args {}
+proc bn_done {} {}
+proc fire name { foreach b $::bps { if {[lindex $b 0] == $::rg_label($name)} { uplevel #0 [lindex $b 2] } } }
+proc map bank { set ::wp_last_value $bank; fm_bA; return $::fm_nm }
+proc done {} { set ::wp_last_value 0; fm_busy; lsort [array names ::fm_bl] }
+array set ::rg_label {map8 0x4559 mapa 0x4563 fk_map 0x4600 fk_go 0x4610 restart 0x4100 rs_det 0x4200 st_map 0xD000 isr_own 0xD001 front_mode 0xD002
+    wp_cur 0xD003 sfx_qt 0xD004 sfx_qb 0xD005 vbl_count 0xD006}
+set ::r_SP 0xCFC0; set ::r_PC 0x4563; set ::fm_drift 0; set ::fm_o [lindex $argv 1]
+source [lindex $argv 0]
+fm_on
+set ::fm_t0 1.0
+poke 0xCE0F 0xFF; puts [list power-on [map 0x37] [done]]
+fire restart; puts [list start [map 0x37] [done]]
+fire rs_det; poke 0xCE0F 0; puts [list picture [map 0x38] {}]
+poke 0xD000 4; poke 0xCE0F 1; puts [list blank [map 0x38] [done]]
+fire restart; poke 0xD000 0; puts [list again [map 0x39] [done]]
+"""
 
 
 class Edges(unittest.TestCase):
@@ -54,6 +87,16 @@ class Edges(unittest.TestCase):
         self.assertNotEqual(bytes(r.m.raw[at:at + 6]), bytes(r.m.raw[src:src + 6]))
         r.c.call(r.lab[31]["jt_sap"])
         self.assertEqual(bytes(r.m.raw[at:at + 6]), bytes(r.m.raw[src:src + 6]))
+
+
+class Probe(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("tclsh"), "no tclsh")
+    def test_a_start_is_not_the_frame_s_work(self):
+        """(when, the maps counted, the maps of the game whose blank's end is noted)"""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "mock.tcl").write_text(MOCK)
+            r = subprocess.run(["tclsh", f"{d}/mock.tcl", str(ROOT / "tools/v9k/eq1m/frm.tcl"), d], capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.stdout.split("\n"), ["power-on 0 {}", "start 0 {}", "picture 0 {}", "blank 1 4", "again 1 4", ""], r.stderr)
 
 
 if __name__ == "__main__":

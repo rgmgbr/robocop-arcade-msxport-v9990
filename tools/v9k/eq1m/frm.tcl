@@ -39,7 +39,7 @@ proc fm_main {} {
     expr {($p >= $::FM_M8 && $p <= $::FM_M8 + 7) || ($p >= $::FM_MA && $p <= $::FM_MA + 7) || ($p >= $::FM_FK && $p <= $::FM_FG + 14)}
 }
 proc fm_bank {w v} {
-    if {([peek 0xCE0F] & 1) && [fm_main]} {
+    if {$::fm_up && ([peek 0xCE0F] & 1) && [fm_main]} {
         set g [fm_gate]
         incr ::fm_nm; incr ::fm_ng $g
         fm_put [format "M %.5f %04X %s%02X %d %.1f" [machine_info time] [reg PC] $w $v $g [fm_line]]
@@ -66,6 +66,7 @@ proc fm_read {} {
     if {[info exists ::fm_h($k)]} { incr ::fm_h($k) } elseif {[array size ::fm_h] < 400} { set ::fm_h($k) 1 }
 }
 proc fm_fill {} {
+    set ::fm_up 1                                       ;# (from a start to here page 3 is the power-on's, or the last game's: V9_BUSY says nothing)
     set sp [expr {[reg SP] - 8}]
     if {$sp <= $::FM_LO || $sp > $::FM_HI} return
     for {set a $::FM_LO} {$a < $sp} {incr a} { poke $a 0xA5 }
@@ -88,7 +89,7 @@ proc fm_deep {why} {
     set ::fm_pm -
 }
 proc fm_busy {} {
-    if {$::wp_last_value != 0 || $::fm_t0 == 0 || [peek 0xCE05] != 0} return
+    if {$::wp_last_value != 0 || $::fm_t0 == 0 || !$::fm_up || [peek 0xCE05] != 0} return
     set l [fm_line]
     set m [peek $::rg_label(st_map)]
     set ::fm_pm $m
@@ -120,7 +121,7 @@ proc fm_on {} {
     file mkdir $::fm_o
     set ::fm_f [open [file join $::fm_o frm.txt] w]
     fconfigure $::fm_f -buffering line
-    foreach {v d} {fm_pm - fm_ended 0 fm_t0 0 fm_vr 0 fm_nm 0 fm_ng 0 fm_np 0 fm_nr 0 fm_pn 0 fm_pt 0 fm_pl "" fm_reg 0 fm_a8 0 fm_aA 0 fm_st 0 fm_c 0 fm_wn 0 fm_sn 0 fm_sk 0} { set ::$v $d }
+    foreach {v d} {fm_pm - fm_up 0 fm_ended 0 fm_t0 0 fm_vr 0 fm_nm 0 fm_ng 0 fm_np 0 fm_nr 0 fm_pn 0 fm_pt 0 fm_pl "" fm_reg 0 fm_a8 0 fm_aA 0 fm_st 0 fm_c 0 fm_wn 0 fm_sn 0 fm_sk 0} { set ::$v $d }
     array unset ::fm_h; array unset ::fm_bl
     set ::FM_M8 $::rg_label(map8); set ::FM_MA $::rg_label(mapa); set ::FM_FK $::rg_label(fk_map); set ::FM_FG $::rg_label(fk_go)
     set ::fm_cd [debug set_condition 1 fm_first]
@@ -131,7 +132,7 @@ proc fm_on {} {
     debug set_watchpoint write_io 0x63 1 fm_dat
     debug set_watchpoint write_mem 0xCE0F 1 fm_busy
     if {$::fm_hi} { debug set_watchpoint read_mem {0xB800 0xBFFF} {$::fm_a8 == 0x3F} fm_read }
-    debug set_bp $::rg_label(restart) 1 {fm_deep restart}
+    debug set_bp $::rg_label(restart) 1 {fm_deep restart; set ::fm_up 0}
     bn_bp 34 fl_rs {fm_deep fl_rs}
     debug set_bp $::rg_label(rs_det) 1 fm_fill
     if {$::fm_drift} { debug probe set_bp VDP.IRQvertical {[debug probe read VDP.IRQvertical]} fm_vbl }
