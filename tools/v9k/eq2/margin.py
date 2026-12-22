@@ -20,7 +20,8 @@ The figures of the play (flow 0, no window), by round:
     band     how many lines late a band of the HUD's colours by lines ran (3 are to spare): its bands, those 1, 2, 3 late, those over 3 (seen), the most; cut: bands left amid
     dot      master clocks after a line's end of the palette's bytes there: least and most (the true blank 60 to 288), how many before it, after it, of how many, and those
              past the left border, in the next line's picture (from 344 on)
-    fx       lines between the writing of an effect's sample and its playing (10 are to spare), the least; how many came too late
+    fx       an effect's ring on the SCC: the least lines between a refill's first sample and its playing (10 are meant; under 0 the old sample is heard); the refills with
+             samples too late; all of them; the least lines between an old sample's end and the writing over it; the refills with samples too early; the wrong samples; all of them
     tick     the longest time between two ticks of the music, ms (16.7 is right); how many over 25
     opl      the shortest time between two accesses of the OPL4's FM and wave part, microseconds (the chip wants 1.65 and 2.60, its busy flag asked or not)
 """
@@ -155,7 +156,7 @@ def figures(d):
             o["dot"] = [min(int(v[1]) for v in dots), max(int(v[2]) for v in dots), sum(int(v[3]) for v in dots), sum(int(v[4]) for v in dots), sum(int(v[0]) for v in dots), seen]
         for k, v in sites["F"]:
             if k[0] == w:
-                o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2])]
+                o["fx"] = [float(v[1]), int(v[3]), int(v[0]), float(v[2]), int(v[4]), int(v[5]), int(v[6])]
         for k, v in sites["M"]:
             if k[0] == w:
                 o["tick"] = [float(v[1]), sum(1 for e in ev if e[1] == "MU" and e[2] == w and e[3] == "0"), int(v[0])]
@@ -243,7 +244,8 @@ LIMITS = (("the picture's work ends in the picture", lambda f: 100 * f["over"][0
           ("a band left amid", lambda f: 100 * f.get("cut", 0) / f["band"][0] if "band" in f else 0, 0, "% of the bands"),
           ("a band's palette byte out of the line's blank", lambda f: 100 * (f["dot"][2] + f["dot"][3]) / f["dot"][4] if "dot" in f else 0, 0, "% of the bytes"),
           ("a band's palette byte in the picture itself", lambda f: 100 * f["dot"][5] / f["dot"][4] if "dot" in f else 0, 0, "% of the bytes"),
-          ("an effect's sample written after its turn", lambda f: 100 * f["fx"][1] / f["fx"][2] if "fx" in f and f["fx"][2] else 0, 0, "% of the refills"),
+          ("an effect's samples written after their turn", lambda f: 100 * f["fx"][1] / f["fx"][2] if "fx" in f and f["fx"][2] else 0, 0, "% of the refills"),
+          ("an effect's samples written over unplayed ones", lambda f: 100 * f["fx"][4] / f["fx"][2] if "fx" in f and f["fx"][2] else 0, 0, "% of the refills"),
           ("a music tick over 25 ms", lambda f: 100 * f["tick"][1] / f["tick"][2] if "tick" in f and f["tick"][2] else 0, 0, "% of the ticks"),
           ("the game in slow motion", lambda f: f.get("slow", 0), 1.0, "% of the ticks lost"),
           ("pictures held over four frames", lambda f: f["hold"][3], 0, "% of the pictures"))
@@ -334,7 +336,8 @@ def md(outs):
          lambda f: f"{num(100 * sum(sum(x['band'][1:4]) for x in f if 'band' in x) / max(1, sum(x['band'][0] for x in f if 'band' in x)))}; {num(share(f, 'band', 4, 0), 3)}; {most(f, 'band', 5)}"),
         ("Their palette bytes: master clocks after the line's end, least to most (60 to 288 is the blank); % out of it; % in the picture itself (from 344 on)",
          lambda f: f"{most(f, 'dot', 0, min)} to {most(f, 'dot', 1)}; {num(100 * sum(x['dot'][2] + x['dot'][3] for x in f if 'dot' in x) / max(1, sum(x['dot'][4] for x in f if 'dot' in x)), 2)}; {num(share(f, 'dot', 5, 4), 2)}"),
-        ("An effect's samples: the least lines between the writing and the playing (10 meant); % of the refills too late", lambda f: f"{num(most(f, 'fx', 0, min))}; {num(share(f, 'fx', 1, 2))}"),
+        ("An effect's samples: the least lines between a refill and its playing (10 meant); % of the refills with samples too late; % with samples written over unplayed ones; % of the samples wrong",
+         lambda f: f"{num(most(f, 'fx', 0, min))}; {num(share(f, 'fx', 1, 2))}; {num(share(f, 'fx', 4, 2))}; {num(share(f, 'fx', 5, 6), 2)}"),
         ("The longest time between two ticks of the music, ms (16.7 meant); how many over 25", lambda f: f"{num(most(f, 'tick', 0))}; {sum(x['tick'][1] for x in f if 'tick' in x)}"))
     for title, cell in tables:
         print(f"**{title}**\n\n| | " + " | ".join(f"{s} %" for s in speeds) + " |\n|---|" + "---|" * len(speeds))
@@ -390,7 +393,7 @@ def table(outs):
             line += f" | pal {col('pal', 0, max):.1f}-{col('pal', 1, max):.1f}, late {col('pal', 2, sum)}"
             line += f" | band {col('band', 0, sum)}: {col('band', 1, sum)} {col('band', 2, sum)} {col('band', 3, sum)}, seen {col('band', 4, sum)}, most {col('band', 5, max)}, cut {sum(x.get('cut', 0) for x in f)}"
             line += f" | dot {col('dot', 0, min)}-{col('dot', 1, max)}, out {col('dot', 2, sum)}+{col('dot', 3, sum)} of {col('dot', 4, sum)}, in the picture {col('dot', 5, sum)}"
-            line += f" | fx {min([x['fx'][0] for x in f if 'fx' in x] or [99]):.1f}, late {col('fx', 1, sum)} of {col('fx', 2, sum)} | tick {col('tick', 0, max):.1f}, over {col('tick', 1, sum)}"
+            line += f" | fx {min([x['fx'][0] for x in f if 'fx' in x] or [99]):.1f} {min([x['fx'][3] for x in f if 'fx' in x] or [99]):.1f}, late {col('fx', 1, sum)} early {col('fx', 4, sum)} of {col('fx', 2, sum)}, wrong {col('fx', 5, sum)} of {col('fx', 6, sum)} | tick {col('tick', 0, max):.1f}, over {col('tick', 1, sum)}"
             if any("r13" in x for x in f):
                 line += f" | R#13 lines {col('r13', 0, min):.0f}-{col('r13', 1, max):.0f}"
             print(line)

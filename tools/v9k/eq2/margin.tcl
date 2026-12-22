@@ -18,10 +18,11 @@
 #   R M.R R# PC : n kmin kmax            registers 8, 13, 15 and 17-24 written while the picture is drawn: the lines
 #   O PART HOW : n min                   the OPL4's port accesses: the shortest time from one to the next (microseconds): fm|wv, sel (a register chosen after data) or dat
 #   M M.R : n long  h...                 the music driver's ticks: how many, the longest time between two (ms), the counts by 2 ms
-#   F M.R : n late early under  h...     the refills of an effect's ring on the SCC: how many, the least lines between a sample's writing and its playing, the least between the
-#                                        old one's end and the writing, those that came too late, the counts of the first by 1 line
-# OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill that came too late, how far the V9958's frames stood from the V9990's then (lines);
-#   FX? a write to the ring that is not its next sample's; LATE a frame whose work ended in the picture
+#   F M.R : n l e  late early wrong all  h...   the refills of an effect's ring on the SCC: how many; the least lines between a refill's first sample's writing and its playing, and
+#                                        between an old sample's end and the writing over it (under 0: a wrong sample is heard); the refills with samples too late, with samples
+#                                        too early, the wrong samples, all of them; the counts of the first by 1 line
+# OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill with wrong samples: how many too late and by how many lines, too early, how far the
+#   V9958's frames stood from the V9990's then (lines), the V9990's line; FX? a write to the ring that is not its next sample's; LATE a frame whose work ended in the picture
 # OUT/margin.see (::mg_see N > 0: every Nth frame): "T M.R FLOW CRCs": what the picture shows, layer A's cells, layer B's, the sprites', the palette, the registers: only
 #   memory that a dot can come from, so that two runs whose power-on memories differ compare (margin.py --same)
 # OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order), and of the PSG's and the SCC's registers
@@ -171,25 +172,53 @@ proc mg_mus {} {
     mg_hist $a [expr {int($d) / 2}]
     if {$d > 25} { mg_put "MU [ch_wh] [peek $::rg_label(flow)] [format %.1f $d]" }
 }
-proc mg_fq {} { set ::mg_s0 [machine_info time]; set ::mg_sn 0; set ::mg_sq 1; set ::mg_sd $::sk_dn }
+proc mg_fq {} { mg_fxr; set ::mg_s0 [machine_info time]; set ::mg_sn 0; set ::mg_sq 1; set ::mg_sd $::sk_dn }
+# a refill is over (the next one begins, or another effect): sample N plays at the restart + N x 2 lines and stays until the ring's place is written again, 32 samples (64 lines) later.
+# Written after its turn began, the place still held the sample of 64 lines before; written more than 62 lines ahead, that old one had not been played to its end
+proc mg_fxr {} {
+    if {!$::mg_rn} return
+    lassign $::mg_ra a t l
+    mg_inc $a
+    mg_min $a $l
+    mg_hist $a [expr {int(floor($l))}]
+    mg_min "$a e" [expr {62 - $::mg_rh}]
+    if {$::mg_rl || $::mg_re} {
+        if {$::mg_rl} { mg_inc "$a <" }
+        if {$::mg_re} { mg_inc "$a >" }
+        mg_inc "$a x" [expr {$::mg_rl + $::mg_re}]
+        puts $::mg_fe "[format %.4f $t] FX [lrange $a 1 end] $::mg_rf late $::mg_rl [format %.1f [expr {$::mg_rl ? -$l : 0}]] early $::mg_re [format %.1f [expr {$::mg_re ? $::mg_rh - 62 : 0}]] of $::mg_rn phase [expr {$::sk_dn * 51 % 262}] line [format %.0f [mg_k $t]]"
+    }
+    mg_inc "$a n" $::mg_rn
+    set ::mg_rn 0
+}
 proc mg_sw {} {
     set t [machine_info time]
-    set new [expr {$t - $::mg_sl > 0.0004}]
+    set new [expr {$t - $::mg_sl > 0.0004 && $::mg_sn}]
     set ::mg_sl $t
-    if {$new && $::mg_sn} { set ::mg_sq 0 }
     set n $::mg_sn
     incr ::mg_sn
-    if {$::mg_s0 >= 0 && ($::wp_last_address & 31) != ($n & 31)} { set ::mg_s0 -1; mg_put "FX? [ch_wh] place [expr {$::wp_last_address & 31}], sample $n" }      ;# (not the stream: no more till the next start)
-    if {$::mg_sq || $::mg_s0 < 0 || $::sk_dn != $::mg_sd || $::sk_dc >= 0} return      ;# (the first run comes before the volume; a frame of 313 lines is the drift's own)
-    set l [expr {($::mg_s0 + $n * $::MG_T - $t) / $::MG_T * 2}]                        ;# lines to its playing
-    set a "F [ch_wh]"
-    if {$new} {
-        mg_inc $a
-        mg_min $a $l
-        mg_hist $a [expr {int(floor($l))}]
-        if {$l < 0} { mg_inc "$a <"; mg_put "FX [ch_wh] [peek $::rg_label(flow)] late [format %.1f [expr {-$l}]] lines, sample $n, phase [expr {$::sk_dn * 51 % 262}] line [format %.0f [mg_k $t]]" }
+    if {$::mg_s0 < 0} return
+    if {($::wp_last_address & 31) != ($n & 31)} {                                      ;# (not the stream: no more till the next start)
+        mg_fxr
+        set ::mg_s0 -1
+        mg_put "FX? [ch_wh] place [expr {$::wp_last_address & 31}], sample $n"
+        return
     }
-    mg_min "$a e" [expr {64 - 2 - $l}]          ;# the old sample of this place ended so many lines before
+    set l [expr {($::mg_s0 + $n * $::MG_T - $t) / $::MG_T * 2}]                        ;# lines to its playing
+    if {$new && $t - [lindex $::mg_ra 1] > 30 * 1365 / 21477270.0} {                   ;# (refills begin 50 lines apart: sooner, it is one that the V9990's interrupt cut in two)
+        mg_fxr
+        set ::mg_sq 0
+        if {$::sk_dn != $::mg_sd || $::sk_dc >= 0} { set ::mg_s0 -1; return }          ;# (a frame of 313 lines is the drift's own: this effect is over for the measure)
+        set ::mg_ra [list "F [ch_wh]" $t $l]
+        set ::mg_rf [peek $::rg_label(flow)]
+        set ::mg_rh -99
+        set ::mg_rl 0
+        set ::mg_re 0
+    }
+    if {$::mg_sq} return                        ;# (the first run comes before the volume)
+    incr ::mg_rn
+    if {$l > $::mg_rh} { set ::mg_rh $l }
+    if {$l < 0} { incr ::mg_rl } elseif {$l > 62} { incr ::mg_re }
 }
 proc mg_op {} {
     set p [expr {$::wp_last_address & 0xFF}]
@@ -272,13 +301,13 @@ proc mg_dump {} {
     foreach f {mg_ff mg_fe mg_fs mg_fv} { flush [set ::$f] }
     set f [open [file join $::mg_o margin.sites] w]
     foreach a [lsort [array names ::mg_n]] {
-        if {[string index $a end] in {< >}} continue
+        if {[string index $a end] in {< > x n}} continue
         switch [string index $a 0] {
             W { puts $f "$a : $::mg_n($a) [format {%.0f %.0f} $::mg_lo($a) $::mg_hi($a)] [mg_g n "$a <"] [mg_g n "$a >"]  [mg_hs $a]" }
             R { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) $::mg_hi($a)]" }
             O { puts $f "$a : $::mg_n($a) [format %.2f $::mg_lo($a)]" }
             M { puts $f "$a : $::mg_n($a) [format %.1f $::mg_hi($a)]  [mg_hs $a]" }
-            F { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) [mg_g lo "$a e" 99]] [mg_g n "$a <"]  [mg_hs $a]" }
+            F { puts $f "$a : $::mg_n($a) [format {%.1f %.1f} $::mg_lo($a) [mg_g lo "$a e" 99]]  [mg_g n "$a <"] [mg_g n "$a >"] [mg_g n "$a x"] [mg_g n "$a n"]  [mg_hs $a]" }
         }
     }
     close $f
@@ -287,6 +316,7 @@ proc mg_again {} { after time 20 mg_again; mg_dump }
 proc mg_off {} {
     if {![info exists ::mg_ff]} return
     catch mg_flush
+    catch mg_fxr
     mg_dump
     foreach f {mg_ff mg_fe mg_fs mg_fv} { close [set ::$f] }
     unset ::mg_ff
@@ -300,7 +330,7 @@ proc mg_on {o} {
     }
     foreach a {mg_h mg_lo mg_hi mg_n mg_ot} { array unset ::$a }
     foreach {n v} {mg_t -1 mg_w "" mg_kv 0 mg_rdy 0 mg_ke -1 mg_p0 -1 mg_p1 -1 mg_np 0 mg_ls 0 mg_ln 0 mg_lx 0 mg_his {} mg_hl -1 mg_ha 0 mg_hk 0 mg_l0 - mg_lm - mg_busy 0 mg_wl "" mg_sf 0
-        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_wr 0 mg_df ""} { set ::$n $v }
+        mg_ia -1 mg_id 0.0 mg_mt -9 mg_s0 -1 mg_sn 0 mg_sq 1 mg_sl 0 mg_sd 0 mg_so "" mg_wr 0 mg_df "" mg_rn 0 mg_ra {"" 0 0} mg_rf 0 mg_rh -99 mg_rl 0 mg_re 0} { set ::$n $v }
     array set ::mg_ot {fm -1 wv -1}
     # chip.tcl's procedures (sourced anew by each run) with these looks before them
     foreach p {ch_w1 ch_w6 ch_w3 ch_shown} { catch { rename ${p}_mg {} }; rename $p ${p}_mg }

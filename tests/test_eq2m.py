@@ -131,26 +131,43 @@ bn_done
         self.assertEqual(o["over"][:3], [1, 1, 1])
         self.assertIn("LATE 1.1 0 0 end 6", (d / "margin.ev").read_text())
 
-    def test_an_effects_sample_that_comes_too_late_is_told(self):
-        """a refill every 50 lines, five samples ahead of the one that plays; the third one 12 lines late"""
-        d = self.run_tcl("""
-            set f 2
+    RING = """
             for {set f 2} {$f < 40} {incr f} { k $f 0.5; p6 1 }
-            set t0 [expr {$::now + 0.001}]; at $t0; mg_fq; mg_fq
             set T $::MG_T
-            set ::wp_last_address 0x983F
             proc place {} { set ::wp_last_address [expr {0x9840 + (($::wp_last_address + 1) & 31)}]; mg_sw }
-            for {set i 0} {$i < 30} {incr i} { at [expr {$t0 + 0.0001 + $i * 2e-6}]; place }
-            for {set r 1} {$r < 6} {incr r} { for {set i 0} {$i < 25} {incr i} { at [expr {$t0 + ($r * 25 + ($r == 3 ? 6 : 0)) * $T + $i * 2e-6}]; place } }
+            proc start {t0} { at $t0; mg_fq; mg_fq; set ::wp_last_address 0x983F; for {set i 0} {$i < 30} {incr i} { at [expr {$t0 + 0.0001 + $i * 2e-6}]; place } }
+            proc refill {t0 k n {cut 99}} { for {set i 0} {$i < $n} {incr i} { at [expr {$t0 + $k * $::MG_T + $i * 2e-6 + ($i >= $cut ? 0.0009 : 0)}]; place } }
+            set t0 [expr {$::now + 0.001}]
+            start $t0
+    """
+
+    def ring(self, body):
+        d = self.run_tcl(self.RING + body)
+        (d / "margin.fr").write_text("".join(f"{x * 0.0167:.4f} 1.1 0 0  0.5 1 30.0  15.3 15.4 6  0 0 0  {x} {x // 2}  0.0  -\n" for x in range(300)))
+        return margin.figures(d)[0]["round 1"]["fx"], [ln.split(None, 1)[1].split(" phase")[0] for ln in (d / "margin.ev").read_text().splitlines()]
+
+    def test_an_effects_refill_that_comes_too_late_is_told(self):
+        """a refill every 50 lines, five samples ahead of the one that plays; the third one 12 lines late (its first sample and half of the second are gone), the fourth cut in two by a band"""
+        fx, ev = self.ring("""
+            for {set r 1} {$r < 6} {incr r} { refill $t0 [expr {$r * 25 + ($r == 3 ? 6.5 : 0)}] 25 [expr {$r == 4 ? 9 : 99}] }
             set ::wp_last_address 0x9850
             at [expr {$t0 + 200 * $T}]; place; place
         """)
-        ev = (d / "margin.ev").read_text().splitlines()
-        self.assertEqual([ln.split(None, 1)[1].split(" phase")[0] for ln in ev], ["FX 1.1 0 late 2.0 lines, sample 80,", "FX? 1.1 place 17, sample 155"])
-        (d / "margin.fr").write_text("".join(f"{x * 0.0167:.4f} 1.1 0 0  0.5 1 30.0  15.3 15.4 6  0 0 0  {x} {x // 2}  0.0  -\n" for x in range(300)))
-        o = margin.figures(d)[0]["round 1"]
-        self.assertEqual(o["fx"][1:3], [1, 5])
-        self.assertAlmostEqual(o["fx"][0], -2, 0)
+        self.assertEqual((fx[1:3], fx[4:]), ([1, 5], [0, 2, 125]))
+        self.assertAlmostEqual(fx[0], -3, 0)
+        self.assertEqual(ev, ["FX 1.1 0 late 2 3.0 early 0 0.0 of 25", "FX? 1.1 place 17, sample 155"])
+
+    def test_an_effect_whose_start_was_held_back_is_told(self):
+        """the restart 14 lines behind its line: each refill then writes over samples that have not been played"""
+        fx, ev = self.ring("""for {set r 1} {$r < 6} {incr r} { refill $t0 [expr {$r * 25 - 7}] 25 }""")
+        self.assertEqual((fx[1], fx[4]), (0, 5))
+        self.assertTrue(all(re.fullmatch(r"FX 1.1 0 late 0 0.0 early 5 9.\d of 25", e) for e in ev), ev)
+        self.assertEqual(len(ev), 5)
+
+    def test_a_calm_effect_has_its_room(self):
+        fx, ev = self.ring("""for {set r 1} {$r < 6} {incr r} { refill $t0 [expr {$r * 25}] 25 }""")
+        self.assertEqual((fx[1], fx[4], fx[5], ev), (0, 0, 0, []))
+        self.assertAlmostEqual(fx[0], 10, 0)
 
     def test_what_the_picture_shows_is_what_it_is_told_by(self):
         """a byte of the V9990's memory changed: told where a dot of the picture comes from it, not elsewhere"""
