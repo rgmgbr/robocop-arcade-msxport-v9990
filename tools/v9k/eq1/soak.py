@@ -10,13 +10,23 @@
                                        alone; one with a fault keeps its logs and a picture (fault_*.png), and OUT/faults.txt says how to play it again.
                                        --until ends the list after the run that goes at that time (OUT/STOP), as a disk with under 10 GB free does;
                                        --beat keeps the emulators' lock (tools/emulock.py) for its holder
+                                       Exit 0: every run right; 1: some with a fault; 4: stalled
     soak.py --sum OUT                  the list so far: runs, hours of play, each round's deepest stack, the longest silence, the faults by kind
     soak.py --learn RUN...             the tunes' own levels from runs that are known to be right, into tools/v9k/eq1/levels.json
 
+A night on one lane (WHO holds it; the soak, the maps' data in build/v9k and the ROMs from one clone):
+    tools/emulock.py acquire WHO --lane any
+    soak.py --list W/t60_runs/rom W/night60 1 5000
+    msx_local_boot (config_mode overlay, no window), then msx_local_cmd "source W/night60/list.tcl", of that lane's server
+    soak.py --watch W/night60 --until 06:30 --beat WHO b        (in the background; W/night60/soak.log, faults.txt)
+    msx_local_shutdown; tools/emulock.py release WHO --lane b
+After a stall (exit 4) or for more: a new list from the next seed on. Five to six seconds of the game's time a second, some 25 runs an hour and a lane.
+
 What a run is held against (a fault's word stands first):
-  still    the V9990 without a frame for 3 s, or the play without a tick for 12 s (soak.tcl's own watch); nothing at all done for 40 s; a run cut short
+  still    the V9990 without a frame for 3 s (5 while a round is loaded), or the play without a tick for 12 s (soak.tcl's own watch); nothing at all done for
+           40 s; a run cut short
   reset    the cartridge's start, or address 0, run again
-  stack    under 48 bytes left between the stack's deepest byte and the sound's interrupt routine (msx/ram.inc STK_DEEP: 32 at least)
+  stack    under 32 bytes left under the stack's deepest byte (msx/ram.inc STK_DEEP's rule; soak.tcl's SK_S0: what lies there on map 1)
   rule N   a rule of the V9990 broken (tools/v9k/hv1/chip.py's, all that it knows; docs/HW_V9990.md)
   picture  palette bytes in the drawn picture; a name of the two layers that is not the map's (rounds 1, 2, 4 and 5, in the play); on round 1 a cell of the
            sprites' store that is not the converter's
@@ -47,7 +57,7 @@ FADE, STOP, CLEAR = 0xFE, 0xFF, 11
 # seconds without a note in the play, by the last request: round 1's own fade to its boss's tune takes 2.2 s, the stop after its boss's death to STAGE CLEAR's
 # 3.8 s; after STAGE CLEAR's tune the play stands; a tune that plays has no rest of its own over 1.5 s
 LIMITS = {FADE: 3.0, STOP: 5.0, CLEAR: 99.0, 0: 3.0}
-STACK = 48
+STACK = 32
 
 
 def equates(p):
@@ -178,9 +188,9 @@ class Run:
 
 
 def ops(c):
-    """the operators' registers of an FM channel (0-8), the modulator first; of a channel that can lead four, its partner's too"""
-    b = (0, 1, 2, 8, 9, 10, 16, 17, 18)
-    return [b[c], b[c] + 3] + ([b[c + 3], b[c + 3] + 3] if c < 3 else [])
+    """the operators' registers of an FM channel (0-8), the modulator first"""
+    b = (0, 1, 2, 8, 9, 10, 16, 17, 18)[c]
+    return b, b + 3
 
 
 def music(r, faults, fig):
@@ -351,6 +361,24 @@ class Models:
 MODELS = Models()
 
 
+def layer2(d, q, vars_):
+    """round 2's two layers: both at the camera's x and y, their columns' 64 rows whole (msx/v9k/v9ovf.asm cam_regs2); the rows on the screen"""
+    C, e, data = q
+    r = d.regs
+    cv, bad = C.canvas(e), []
+    x = C.nearest(vars_[17] + 256 * vars_[18], (r[19] & 7) + 8 * (r[20] & 63))
+    for layer, base, x, y in (("A", 0x7C000, x, r[17] + 256 * (r[18] & 1)), ("B", 0x7E000, C.nearest(x, (r[23] & 7) + 8 * (r[24] & 63)), r[21] + 256 * (r[22] & 1))):
+        rows = sorted({(y + k) // 8 & 63 for k in range(212)})
+        for w in range(x // 8, (x + 255) // 8 + 1):
+            exp = C.column(data, e, layer, w)
+            for rr in rows if exp else ():
+                a = base + rr * 128 + (w & 63) * 2
+                got = d.vram[a] + 256 * d.vram[a + 1]
+                if got != exp[rr] and not (layer == "A" and got in cv):
+                    bad.append((layer, w, rr, got, exp[rr]))
+    return bad
+
+
 def layer4(d, data, s):
     """round 4's two layers (not the arena's, whose layer A holds a vehicle)"""
     import numpy as np
@@ -378,6 +406,25 @@ def layer4(d, data, s):
     return out
 
 
+def layer5(p, d, q, s):
+    """round 5's two layers (tools/v9k/nf2/r5lay.py); on the roof layer A holds the crate, then the crane's cab, and scrolls by itself"""
+    import v9990screen as V
+    r5lay, data = q
+    bad = r5lay.look(data, str(p)) or []
+    ax, ay, bx, by = V.scroll(d.regs)
+    if (ax & 511, ay & 511) == (bx & 511, by & 511) or s["late"][0] == "0" or int(s["cam"][1]) != 256:
+        return bad
+    bad = [b for b in bad if not b.startswith(("scroll A", "layer A"))]
+    if (ax - bx) & 511 == 0 and (ay - by) & 511 == 256 and s["cab"][0] == "-":
+        cx, cy = int(s["cam"][0]) + 256, int(s["cam"][1])
+        cx, cy = cx + ((bx & 511) - cx + 256) % 512 - 256, cy + ((by & 511) - (cy + 36) + 256) % 512 - 256
+        got = r5lay.layer(bytes(d.vram), 0x7C000, 0, ax, ay & 511)
+        e = got != data.layers((cx, cy), late=True, crate=True)[0] & 15
+        if e.any() and got.any():
+            bad.append(f"layer A: {int(e.sum())} pixels are not the roof's crate's")
+    return bad
+
+
 def picture(prefix):
     """(its time, what is wrong in it, whether it was held against a map)"""
     import v9990screen as V
@@ -393,18 +440,18 @@ def picture(prefix):
     m, rd = s["map"][0], s["round"][0]
     if s["win"][0] == "1" or (m, rd) not in (("1", "1"), ("2", "2"), ("4", "4"), ("3", "5")):
         return t, bad, False
-    if m == "3":
-        r5lay, data = MODELS.get("r5")
-        b = r5lay.look(data, str(p))
-        return t, bad + (b or []), b is not None
     d = V.load(str(p))
     if not d.regs[8] & 0x80:
         return t, bad, False
+    if m == "3":
+        return t, bad + layer5(p, d, MODELS.get("r5"), s), True
     vars_ = [int(x) for x in s["vars"][:512]]
+    if m == "2" and int(s["cam"][0]) >= 1024 and (d.regs[17:19] != d.regs[21:23] or d.regs[19:21] != d.regs[23:25]):
+        return t, bad, False                    # (the van's place after its switch: the van in layer A, a copy of the scenery in layer B, msx/v9k/v9van.asm)
     if m in "12":
         q = MODELS.get("r" + m)
         C, e, data = q[:3]
-        _, _, w = C.tiles(d, vars_, data, e)
+        w = C.tiles(d, vars_, data, e)[2] if m == "1" else layer2(d, q, vars_)
         if w:
             bad.append(f"{len(w)} names of the layers are not the map's: " + ", ".join(f"{a} column {b} row {c}: {g:04X} for {x:04X}" for a, b, c, g, x in w[:3]))
         if m == "1":
@@ -480,12 +527,13 @@ def show(faults, n=12):
 
 
 def again(r, faults):
-    """how to play a run again, with pictures about its first fault"""
+    """how to play a run again, with pictures about its first fault: the seed and the whole of its plan, whatever soak.tcl's shares are by then"""
     p = r.plan
+    plan = " ".join(f"{k} {p[k]}" for k in ("machine", "build", "style", "round", "end", "drift", "lines", "period", "f5", "pause", "weapon") if k in p)
     t = next((f[1] for f in faults if f[1] is not None), None)
     shots = "" if t is None else "; set ::sk_shots {" + " ".join(f"{x:.2f}" for x in (max(0.1, t - 0.5), t, t + 0.5, t + 2)) + "}"
     d = Path(p.get("prefix", "?"))
-    return f"set ::sk_seeds {{{p.get('seed', '?')}}}{shots}    (the ROM {d.name}, {d.parent})"
+    return f"set ::sk_seeds {{{{{p.get('seed', '?')} {plan}}}}}{shots}    (the ROM {d.name}, {d.parent})"
 
 
 def png(r, faults):
@@ -562,7 +610,7 @@ set ::sk_p {{{pre[0]}}}
 set ::sk_f5 {{{pre[1]}}}
 set ::sk_inv {{{pre[2]}}}
 set ::sk_o {{{out}}}
-set ::sk_from {int(first)}; set ::sk_to {int(last)}; set ::sk_seeds {{}}; set ::sk_force {{}}; set ::sk_shots {{}}
+set ::sk_from {int(first)}; set ::sk_to {int(last)}; set ::sk_seeds {{}}; set ::sk_force {{}}; set ::sk_shots {{}}; set ::sk_spoil {{}}
 source {{{HERE / 'soak.tcl'}}}
 """)
     print(f"source {out / 'list.tcl'}")

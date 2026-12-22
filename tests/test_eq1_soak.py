@@ -47,7 +47,7 @@ class Verdicts(unittest.TestCase):
         was = soak.LEVELS
         self.addCleanup(setattr, soak, "LEVELS", was)
         soak.LEVELS = self.dir / "levels.json"
-        soak.LEVELS.write_text(json.dumps({"2": {"00": {"all": [[0x1E, 0x0A, None, None]]}}}))
+        soak.LEVELS.write_text(json.dumps({"2": {"00": {"all": [[0x1E, 0x0A]]}}}))
 
     def faults(self, picture=None, done=True, **k):
         d = self.dir / "s00007"

@@ -4,9 +4,11 @@
 # tools/v9k/eq1/soak.py --watch judges each as it ends and writes a line for it. Sourced through MSX-AI (msx_local_cmd). Before it:
 #   ::sk_p, ::sk_f5, ::sk_inv   the prefixes of a D4 build (PRE.rom with its labels beside it): plain, CHEAT=1, CHEAT=1 INVULN=1
 #   ::sk_o        the runs' folder: OUT/sNNNNN, the seed's number
-#   ::sk_from, ::sk_to   the seeds, or ::sk_seeds {N ...}
-#   ::sk_force    {key value ...}: things of the plan put otherwise than the seed has them (machine build style round end drift lines period f5 pause weapon)
+#   ::sk_from, ::sk_to   the seeds, or ::sk_seeds {N {N key value ...} ...}, a seed alone or with things of its plan put otherwise
+#   ::sk_force    {key value ...}: the same for every seed of the list (machine build style round end drift lines period f5 pause weapon)
 #   ::sk_shots    seconds at which a picture is kept (a failure played again: soak.py writes the line)
+#   ::sk_spoil    {second kind ...}: faults put in on purpose, to see each found (sk_spoil_go: name lost stack level stop reset), with a picture after each
+#   ::sk_then     {FILE ...}: scripts like this list's own, sourced one after another as each list is over
 #   ::sk_chip     1 (default): every write to the V9990 followed under the real chip's rule (tools/v9k/hv1/chip.tcl)
 # OUT/STOP (any file of that name) ends the list after the run that is going. OUT/ALL is written when the list is over.
 #
@@ -20,16 +22,16 @@
 # others die and see GAME OVER. PAUSE is the turbo R's own key, down for a moment or for some seconds: the game must go on under it (test ROM 59).
 #
 # OUT/sNNNNN/soak.txt, "T KIND ...", T the machine's seconds:
-#   P key value ...   the plan;   R map round n   a round's first tick;   L flow v   its end asked;   G n   a new game's START
+#   P key value ...   the plan;   J m   a passage, by where it goes (front_mode);   R map round n   a round's first tick;   L flow v   its end asked;   G n   a new game's START
 #   s map round flow hold ticks vi vbl life energy lives weapon x y state camx camy  sp  miss ovf  on tune fade lvl  bank8 banka pc    each second
 #   A 0|1             the play stops or goes (a window, a death, the round's end)
 #   C v               a request to the music (msx/ram.inc mus_q);   N 0|1   (no OPL4) every channel of the PSG and the SCC silent, or not
-#   K a d map round   the stack's deepest byte in a passage, that ended now: the address, the bytes left over PCM_ISR's room
-#   W w a             a weapon put into his hands;   5   F5;   Z on|off   the PAUSE key;   D n   the V9958's frames of 313 lines so far
+#   K a d map round   the stack's deepest byte in a passage, that ended now: the address, the bytes left over what lies under the stack
+#   W w a             a weapon put into his hands;   5   F5;   Z on s|off   the PAUSE key;   Y kind   a fault put in;   D n   the V9958's frames of 313 lines so far
 #   Q ...             the pilots' phases;   X what ...   a fault seen while it ran (a picture xNNN.N is kept)
 # OUT/sNNNNN/fm.txt (an OPL4): "T 0 RR VV", "T 1 RR VV" the FM's key, level and rhythm registers, "T w RR VV" the wave part's mix, levels and keys.
 # OUT/sNNNNN/pNNN.N.*: a picture about every 20 seconds (tools/v9k/bn2/bnshot.tcl), with .v9state: sk_shown's line and the renderer's RAM.
-foreach {n v} {sk_from 1 sk_to 99999 sk_seeds {} sk_force {} sk_shots {} sk_chip 1 sk_every 20.0} { if {![info exists ::$n]} { set ::$n $v } }
+foreach {n v} {sk_from 1 sk_to 99999 sk_seeds {} sk_force {} sk_shots {} sk_spoil {} sk_then {} sk_chip 1 sk_every 20.0} { if {![info exists ::$n]} { set ::$n $v } }
 set ::SK_DIR [file dirname [file normalize [info script]]]
 set ::SK_T [file dirname $::SK_DIR]
 source [file join $::SK_T bn2 bnqueue.tcl]
@@ -73,7 +75,7 @@ proc sk_next {} {
 }
 proc sk_more {} { expr {[llength $::sk_seeds] || $::sk_from <= $::sk_to} }
 proc sk_plan {} {
-    set s $::sk_now
+    set s [lindex $::sk_now 0]
     foreach w {plan hands drift f5 pause weapon front pics} { sk_sow $w $s }
     array unset ::sk
     set ::sk(seed) $s
@@ -88,7 +90,7 @@ proc sk_plan {} {
     set ::sk(f5) [expr {$::sk(build) eq "plain" || ($::sk(build) eq "inv" && [sk_r plan 10] < 4) ? 0 : 30 + [sk_r plan 80]}]      ;# the mean seconds between two F5 (0: none)
     set ::sk(pause) [expr {[sk_r plan 4] == 0 ? 25 + [sk_r plan 60] : 0}]
     set ::sk(weapon) [expr {[sk_r plan 2] ? 5 + [sk_r plan 25] : 0}]
-    foreach {k v} $::sk_force { set ::sk($k) $v }
+    foreach {k v} [concat $::sk_force [lrange $::sk_now 1 end]] { set ::sk($k) $v }
     array unset ::rg_label
     set ::bn_machine [dict get {GTM Panasonic_FS-A1GT+gfx9000+moonsound GT Panasonic_FS-A1GT+gfx9000 STM Panasonic_FS-A1ST+gfx9000+moonsound ST Panasonic_FS-A1ST+gfx9000} $::sk(machine)]
     set ::bn_n [dict get [list plain $::sk_p f5 $::sk_f5 inv $::sk_inv] $::sk(build)]
@@ -278,7 +280,7 @@ proc sk_beat {} {
     if {$now < $::sk_gt || $::sk(style) eq "demo"} return
     switch $::sk_gs {
         0 {
-            set ::sk_gk [expr {$::sk_gn == 0 ? $::sk(round) : [sk_pick front {1 20 2 25 3 5 4 25 5 25}]}]
+            set ::sk_gk [expr {$::sk_rk eq "" ? $::sk(round) : [sk_pick front {1 20 2 25 3 5 4 25 5 25}]}]
             if {$::sk_gk == 1} { set ::sk_gk "" }
             sk_put "G [incr ::sk_gn] key [expr {$::sk_gk eq {} ? {1} : $::sk_gk}]"
             set ::sk_gp [expr {1 + [sk_r front 3]}]
@@ -304,10 +306,10 @@ proc sk_f5_go {} {
 }
 proc sk_pz {} {
     after time [sk_f pause [expr {$::sk(pause) * 0.4}] [expr {$::sk(pause) * 1.6}]] sk_pz
-    set ::turborpause on
-    sk_put "Z on"
-    after time [expr {[sk_r pause 3] ? [sk_f pause 0.05 2.5] : [sk_f pause 3.5 8]}] { set ::turborpause off; sk_put "Z off" }
+    sk_pz_on [expr {[sk_r pause 3] ? [sk_f pause 0.05 2.5] : [sk_f pause 3.5 8]}]
 }
+proc sk_pz_on {d} { set ::turborpause on; sk_put "Z on [format %.2f $d]"; after time $d "sk_pz_off [incr ::sk_zn]" }
+proc sk_pz_off {n} { if {$n == $::sk_zn && $::turborpause} { set ::turborpause off; sk_put "Z off" } }
 proc sk_dr {} {                                 ;# one frame of the V9958's with 313 lines, or as many in a row as "fix" asks for
     if {$::sk(drift) eq "run"} { after time [sk_f drift [expr {$::sk(period) * 0.5}] [expr {$::sk(period) * 1.5}]] sk_dr; set ::sk_dk 1 }
     if {$::sk_dc >= 0} return
@@ -353,9 +355,9 @@ proc sk_alive {} {                              ;# the play goes or stands (twen
         if {$v != $::sk_nv} { set ::sk_nv $v; sk_put "N $v" }
     }
 }
-# the stack (msx/ram.inc: CE52h up to CFCEh, under it the sound's interrupt routine): the room below SP filled with a pattern as each passage begins,
-# read every second: the lowest byte that is no longer the pattern's
-set ::SK_S0 0xCE52
+# the stack (msx/ram.inc STK_DEEP: CE52h up to CFCEh, under it the sound's interrupt routine; map 1 keeps OM_RAM's 27 bytes at its foot, so CE6Dh is taken
+# for the foot on every map): the room below SP filled with a pattern as each passage begins, read every second: the lowest byte that is no longer the pattern's
+set ::SK_S0 0xCE6D
 proc sk_paint {} {
     if {$::sk_low < 0x10000} { sk_put "K [format %04X $::sk_low] [expr {$::sk_low - $::SK_S0}] $::sk_lw" }
     set ::sk_low 0x10000
@@ -376,7 +378,20 @@ proc sk_stack {} {
     while {[string range $h $i [expr {$i + 1}]] eq "e5"} { incr i 2 }
     set a [expr {$::SK_S0 + $i / 2}]
     if {$a < $::sk_low} { set ::sk_low $a }
-    if {$::sk_low - $::SK_S0 < 32 && !$::sk_sx} { set ::sk_sx 1; sk_fault "stack [format %04X $::sk_low] [expr {$::sk_low - $::SK_S0}] bytes left" }
+    if {$::sk_low - $::SK_S0 < 24 && !$::sk_sx} { set ::sk_sx 1; sk_fault "stack [format %04X $::sk_low] [expr {$::sk_low - $::SK_S0}] bytes left" }
+}
+proc sk_spoil_go {k} {
+    sk_put "Y $k"
+    set p0 [expr {([sk_b st_map] in {3 4} ? 9 : 8) * 16384 + 0x3900}]
+    switch $k {
+        name { for {set i 0} {$i < 8192} {incr i 74} { foreach b {0x7C000 0x7E000} { debug write {Sunrise GFX9000 VRAM} [expr {$b + $i}] [expr {[debug read {Sunrise GFX9000 VRAM} [expr {$b + $i}]] ^ 9}] } } }
+        lost { debug write {Main RAM} [expr {$p0 + 11}] [expr {[debug read {Main RAM} [expr {$p0 + 11}]] + 3 & 255}] }
+        stack { poke [expr {$::SK_S0 + 9}] 0 }
+        level { poke $::sk_sn(op_lvl) 10 }
+        stop { poke $::rg_label(mus_q) 255 }
+        reset { poke $::SK_S0 0xC7; reg PC $::SK_S0 }          ;# (RST 0, at the stack's foot)
+    }
+    after time 0.03 [list bn_shot [file join $::bn_o y$k] sk_shown]
 }
 proc sk_fault {s} {
     sk_put "X $s"
@@ -386,7 +401,7 @@ proc sk_sec {} {
     after time 1 sk_sec
     set now [machine_info time]
     set m [sk_b st_map]; set r [sk_b st_round]; set fl [sk_b flow]
-    if {"$m.$r.$fl" ne $::sk_pas} { set ::sk_pas "$m.$r.$fl"; if {$now > 6} { sk_paint } }
+    if {"$m.$r.$fl" ne $::sk_pas} { set ::sk_pas "$m.$r.$fl"; set ::sk_pt $now; if {$now > 6} { sk_paint } }
     sk_stack
     set v {- - - -}
     if {$::sk_opl} { set v "[peek $::sk_sn(op_on)] [peek $::sk_sn(op_tune)] [peek $::sk_sn(op_fade)] [peek $::sk_sn(op_lvl)]" } else { set v "[sk_b mus_on] - [sk_b mus_fade] -" }
@@ -396,9 +411,9 @@ proc sk_sec {} {
         [expr {[debug read {Main RAM} [expr {$p0 + 11}]] + 256 * [debug read {Main RAM} [expr {$p0 + 12}]]}] \
         [expr {[debug read {Main RAM} [expr {$p0 + 8}]] + 256 * [debug read {Main RAM} [expr {$p0 + 9}]]}] $v [sk_b sh_8] [sk_b sh_a] [reg PC]]
     if {$::sk_dn != $::sk_dl} { set ::sk_dl $::sk_dn; sk_put "D $::sk_dn" }
-    # what stands still: the V9990's frames (three seconds without one), the ticks (twelve in the play with no window)
-    if {$now > 14 && $::sk_vi == $::sk_vl} { if {[incr ::sk_vs] == 3} { sk_fault "still no frame of the V9990 for 3 s, pc [format %04X [reg PC]] iff [reg iff] im [reg im] sp [format %04X [reg SP]]"; sk_giveup } } else { set ::sk_vs 0; set ::sk_vl $::sk_vi }
-    if {$r in {1 2 4 5} && $m != 255 && $fl == 0 && $now - $::sk_tt > 12 && $::sk_nt} {
+    # what stands still: the V9990's frames (three seconds without one, five while a round is loaded: 3.0 s at most in a right run), the ticks (twelve in the play with no window)
+    if {$now > 14 && $::sk_vi == $::sk_vl} { if {[incr ::sk_vs] == ($fl == 0 && [sk_b V9_HOLD] == 0 ? 3 : 5)} { sk_fault "still no frame of the V9990 for $::sk_vs s, pc [format %04X [reg PC]] iff [reg iff] im [reg im] sp [format %04X [reg SP]]"; sk_giveup } } else { set ::sk_vs 0; set ::sk_vl $::sk_vi }
+    if {$r in {1 2 4 5} && $m != 255 && $fl == 0 && $now - $::sk_tt > 12 && $now - $::sk_pt > 12} {
         if {!$::sk_ts} { set ::sk_ts 1; sk_fault "still no tick for 12 s in the play, pc [format %04X [reg PC]] iff [reg iff] sp [format %04X [reg SP]]"; sk_giveup }
     }
 }
@@ -428,12 +443,16 @@ proc sk_off {} {
     unset ::sk_fl
     close $::sk_ff
     if {[file exists [file join $::sk_o STOP]]} { set ::bn_queue {} }
-    if {![llength $::bn_queue]} { set f [open [file join $::sk_o ALL] w]; close $f }
+    if {![llength $::bn_queue]} {
+        set f [open [file join $::sk_o ALL] w]
+        close $f
+        if {[llength $::sk_then]} { after realtime 3 { set f [lindex $::sk_then 0]; set ::sk_then [lrange $::sk_then 1 end]; source $f } }
+    }
 }
 proc sk_hook {} {
     foreach {n v} {sk_nt 0 sk_vi 0 sk_nb 0 sk_tt -9 sk_rk "" sk_ends 0 sk_out 1 sk_ht 0 sk_same 0 sk_at "" sk_act {pilot "" 0 0 0} sk_mk ? sk_k "" sk_kp "" sk_live 0 sk_wt 0 sk_st 0 sk_errs 0
-        sk_bt 0 sk_bk "" sk_bn 0 sk_gs 0 sk_gn 0 sk_gk "" sk_gm 0 sk_dc -1 sk_dk 1 sk_dn 0 sk_dl 0 sk_low 0x10000 sk_lw "" sk_pp 0 sk_sx 0 sk_fx 0 sk_pas "" sk_vl -1 sk_vs 0 sk_ts 0
-        sk_nv -1 sk_f0 0 sk_f1 0 sk_fw 0 sk_ni 0 sk_wipe 1 sk_gr 0 sk_gp 0} { set ::$n $v }
+        sk_bt 0 sk_bk "" sk_bn 0 sk_gs 0 sk_gn 0 sk_gk "" sk_gm 0 sk_dc -1 sk_dk 1 sk_dn 0 sk_dl 0 sk_low 0x10000 sk_lw "" sk_pp 0 sk_sx 0 sk_fx 0 sk_pas "" sk_pt 0 sk_vl -1 sk_vs 0 sk_ts 0
+        sk_nv -1 sk_f0 0 sk_f1 0 sk_fw 0 sk_ni 0 sk_zn 0 sk_wipe 1 sk_gr 0 sk_gp 0} { set ::$n $v }
     set ::sk_fl [open [file join $::bn_o soak.txt] w]
     fconfigure $::sk_fl -buffering line
     set ::sk_ff [open [file join $::bn_o fm.txt] w]
@@ -460,15 +479,17 @@ proc sk_hook {} {
     debug set_watchpoint write_mem $::rg_label(mus_q) {$::wp_last_value != 0} { sk_put "C $::wp_last_value" }
     debug set_bp $::rg_label(init) {} { if {[incr ::sk_ni] > 1} { sk_fault "reset the cartridge's start run again ($::sk_ni)" } }
     debug set_bp 0 {} { if {[machine_info time] > 1} { sk_fault "reset address 0 run, sp [format %04X [reg SP]] from [format %04X [peek16 [reg SP]]]"; if {$::sk_fx > 3} { sk_giveup } } }
-    # (a restart wipes page 3's RAM, the stack's room too: read before it, painted again after)
-    debug set_bp $::rg_label(restart) {} {
-        incr ::sk_ends; set ::sk_gm [expr {[reg A] >> 1}]; set ::sk_gr [machine_info time]
-        sk_put "J restart mode $::sk_gm"
-        if {!$::sk_wipe} { sk_stack }
-        set ::sk_wipe 1; sk_paint
+    # (a restart wipes page 3's RAM, the stack's room too: read before it, painted again after: msx/game.asm restart, rs_det. Every passage comes by rs_det,
+    # front_mode telling to where: 0 the attract, 1 the title's start, 2 the next round, 3 the shooting range, 4 the name entry)
+    debug set_bp $::rg_label(restart) {} { if {!$::sk_wipe} { sk_stack }; set ::sk_wipe 1; sk_paint }
+    debug set_bp $::rg_label(rs_det) {} {
+        incr ::sk_ends; set ::sk_wipe 0; sk_paint
+        set ::sk_gm [sk_b front_mode]; set ::sk_gr [machine_info time]
+        sk_put "J $::sk_gm"
+        # (PAUSE down over a passage: up to test ROM 57 the firmware's own interrupt routine ran there, and stood still while the key was on)
+        if {$::sk(pause) && [sk_r pause 2]} { after time [sk_f pause 0.0 2.0] "sk_pz_on [sk_f pause 6.0 9.0]" }
         if {$::sk_gm in {0 4}} { set ::sk_gs 0; set ::sk_gt [expr {[machine_info time] + [sk_f front 0.5 9]}] }
     }
-    debug set_bp $::rg_label(rs_det) {} { set ::sk_wipe 0; sk_paint }
     if {$::sk_opl} {
         debug set_watchpoint write_io {0xC4 0xC7} {} sk_fm
         debug set_watchpoint write_io {0x7E 0x7F} {} sk_fm
@@ -485,6 +506,7 @@ proc sk_hook {} {
         while {$::sk(drift) eq "fix" && ($::sk_dk * 51 - $::sk(lines)) % 262} { incr ::sk_dk }
         after time 9 sk_dr
     }
+    foreach {t k} $::sk_spoil { after time $t [list sk_spoil_go $k] }
     foreach t $::sk_shots { after time $t [list bn_shot [file join $::bn_o [format q%07.3f $t]] sk_shown] }
 }
 
