@@ -8,7 +8,7 @@
     margin.py --table OUT...         the runs judged so far: for each round the pace at which it first leaves a rule that it keeps at 100 %, then figure by figure
     margin.py --md OUT...            the same figures as Markdown tables, a round a row and a pace a column
     margin.py --torn OUT.png PREFIX...   pictures of a run played again with ::mg_drawat: as the beam drew it, as it was meant, the dots that differ in red
-    margin.py --prof RUN...          where the program was in the stretches of ::mg_prof: routine after routine, the V9990's lines, whether the interrupts were off
+    margin.py --prof RUN...          where the program was in the stretches of ::mg_prof: routine after routine, the V9990's lines, whether the interrupts were off (over 0.1 s: each one's share)
     margin.py --same RUN RUN...      runs of one plan whose power-on memories differ: the logic's states, the pictures (what is shown: margin.see), the sound's writes, the
                                      sound itself where it was recorded (::mg_wav), the frames' work, against the first run's; exit 1 at any difference
 The figures of the play (flow 0, no window), by round:
@@ -529,9 +529,15 @@ def prof(d):
     plan = dict(zip(p[2::2], p[3::2]))
     names = soak._names.setdefault(plan["prefix"], chip.Names(plan["prefix"]))
     for f in sorted(d.glob("prof.*")):
+        rows = [ln.split() for ln in f.read_text().splitlines()]
+        if len(rows) > 10000:                   # (a tenth of a second and more: the shares)
+            c = collections.Counter(names.name(int(r[2], 16), int(r[6]), (plan.get("round") or "1")[0]).rsplit("+", 1)[0] for r in rows)
+            print(f"{f}: {len(rows) / 1e5:.1f} s, the share of each routine, %")
+            print("  " + "; ".join(f"{n} {100 * v / len(rows):.1f}" for n, v in c.most_common(45)))
+            continue
         print(f"{f}: from line, lines, the stack, the interrupts (. on, - off), the routine")
         cur = None
-        for t, k, pc, sp, iff, b8, ba, seg in (ln.split() for ln in f.read_text().splitlines()):
+        for t, k, pc, sp, iff, b8, ba, seg in rows:
             n = names.name(int(pc, 16), int(ba), (plan.get("round") or "1")[0]).rsplit("+", 1)[0]
             key = (n, int(iff) & 1)
             if cur and cur[0] == key:
