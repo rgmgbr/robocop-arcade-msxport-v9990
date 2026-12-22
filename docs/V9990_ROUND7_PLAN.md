@@ -65,22 +65,22 @@ What the checks of rounds 4 and 5 found holds here from the start: the list at t
 
 ## 3. The design (the main thread, 2026-12-22, before the measures)
 
-### 3.1 The layers
+### 3.1 The layers (put right on 2026-12-22 by om1's measures: docs/V9990_PLAN.md, OM1)
 
-- **Layer A is the front, layer B the back,** as in rounds 1 and 4, with the parallax in x. Every sprite is in front of both.
-- **The two stair flights** are drawn into layer A (they stand still). Where somebody stands behind one, its cells are drawn over them as sprites: round 4's
-  cover routine (its presses' gantries).
-- **The spikes** are cells of layer A composed with the wall behind them: a frame is other names, written in the blank. **The scenery $1B** likewise. (I: if the
-  colours hold in bank 0; else sprites, one or two a line.)
-- **The turrets and the dome robots are sprites:** one and two a line, their own colours, the hit flash as everybody's.
-- **The boss's place:** the camera stands still at x 1536. The scenery there, front over back, is composed into layer B ahead of time and switched in one
-  blank, and **the boss's body is layer A, moved by A's scroll,** as round 2's van, round 4's vehicles and round 5's cab: it costs no sprite. His stride
-  every 5 ticks is a set of names. om1 says who stands before and behind him.
+- **Layer A is the front, layer B the back,** as in rounds 1 and 4, with the parallax in x: the back's x = (the camera's x >> 2) + 192, its y stands still. No cell of either changes in play.
+- **The two stair flights** are drawn into layer A (they stand still). Everybody but the explosions passes behind them, so their cells are drawn over whoever stands there as sprites: round 4's cover
+  routine (its presses' gantries). 5 to 6 cells of 16 x 16 in the mean, 18 at the most, 4 on a line.
+- **The spikes, the scenery $1B, the turrets and the dome robots are sprites.** The first plan had the spikes and $1B as cells of layer A: they stand in front of every enemy and behind RoboCop, so enemies would have
+  passed before them (474 ticks, up to 738 px). As sprites they cost one a line each.
+- **The boss's place:** the camera stands still at x 1536. The scenery there, front over back, is composed into layer B ahead of time and switched in one blank, and **the boss's body is layer A alone, moved by A's
+  scroll,** as round 2's van, round 4's vehicles and round 5's cab: it costs no sprite. His stride every 5 ticks is a set of names. **Who is behind him** (crate 8, a robot, gunmen, troopers: by their slot against his) **is a
+  sprite behind layer A,** the attribute's bit that real machines have shown in rounds 2 to 4; who is before him stands in front of both layers. So the depth is the arcade's in every tick.
 
 ### 3.2 The colours
 
-Bank 0 for both layers by scene, banks 1 to 3 the crowd's as rounds 4 and 5 have them, so that cells are shared byte for byte. The boss's palette 1 is
-bank 0's in the arena, fitted with the scenery there. The user is shown a picture before any colour that the arcade does not have is taken for a character.
+Bank 0 for both layers by scene: the walk with its flights in one set of 15 (mean dE 1.6), the boss's place with the boss in another (the scenery 1.5, the boss 4.1 when he is weighed; no hue swapped). Banks 1 to 3 the
+crowd's as rounds 4 and 5 have them, so that cells are shared byte for byte; the robots' palette 13 has no place there and takes entries that nobody shows from camera x 1392 on. The user is shown a picture before any colour
+that the arcade does not have is taken for a character.
 
 ### 3.3 The memory
 
@@ -93,7 +93,7 @@ Round 7 needs 12 to 13 whole banks (four or five of code, five of head, one of t
 comes from the attract's film and the title's picture** (step om0): 16 banks read only in the front, packed into the ends of the effects' banks, shown the same
 to the frame. Rounds 1 to 6 keep their data, their code and their timing.
 
-Done (om0, 2026-12-22): **banks 123-125 and 132-142 are free**, 62,476 bytes of the ends as well. A step takes them by adding names to `V9R5BANKS` and `V9R5TAILS` in the Makefile (docs/ROM_BUDGET.md, nf0 and om0).
+Done (om0, 2026-12-22): **banks 123-125 and 132-142 are free**, 62,476 bytes of the ends as well. With map 5's grid, spawn list and boss bank back (`V9LATER ?= 6,7`, tried: two of round 5's banks move by themselves and it plays as before) **twelve are left: 125 and 132-142.** A step takes them by adding names to `V9R5BANKS` and `V9R5TAILS` in the Makefile (docs/ROM_BUDGET.md, nf0 and om0).
 
 ### 3.5 The code
 
@@ -108,8 +108,8 @@ One at a time (the budget is for lasting use), each with something that runs at 
 |---|---|---|
 | **om0** | The ROM's room (3.4) | - |
 | **om1** | The arcade's round 7 measured in MAME; what our rules cut | - |
-| **om2** | The round reached from round 6 and by the 7 key, its rules run to the clear; the frame for the drawing: banks, page 0, hooks, the loader, both layers, the camera, the HUD | om0 |
 | **om3** | The pictures' data: cells, patterns, the fits by scene, the boss, the previews, the proof against MAME | om1 |
+| **om2** | The round reached from round 6 and by the 7 key, its rules run to the clear; the frame for the drawing: banks, page 0, hooks, the loader, both layers, the camera, the HUD | om0, om3 |
 | **om4** | The crowd and the objects: slots, gate, squadrons, turrets, spikes, robots, flights, the flamethrower, the caps that go, the sounds | om1, om2, om3 |
 | **om5** | The boss, the arena, the end and the texts | om4 |
 | **om6** | The checks by eyes that did not build it, and what they find mended | om5 |
