@@ -1,4 +1,4 @@
-"""hw62r (2026-12-22): rules of round 5's play that test ROMs 60 and 61 have otherwise than the arcade. All are in the round's own type bank (FAR44:
+"""hw62r (2026-12-22): three rules of round 5's play that test ROMs 60 and 61 have otherwise than the arcade. All three are in the round's own type bank (FAR44:
 msx/far6.asm built with J5B 1); rounds 2 and 4 keep their banks' bytes.
 
 - **His shots on an armoured thing** (obj_step3 $4A40; the table $4B74, in round 5 the slabs $12 and the clamps $13): the first shot of weapons 0 to 2 that meets
@@ -6,6 +6,8 @@ msx/far6.asm built with J5B 1); rounds 2 and 4 keep their banks' bytes.
 - **The margin before the wall** (obj_after $76AE): a thing's new x is held against its margin first ($76EE-$7712, by type at $78EA) and it is gone past it
   ($773A); only then comes the wall's probe ($7762), which gives the old x back. The port asked the wall first: a chainsaw man who came down against one with
   his new x out of the margin and his old one in it stayed, and came back.
+- **A touch as he blinks** (obj_step5 $560E): in a new life's ticks without losses ($FFB54F) a toucher with a knock-back ($585A 0 or more) leaves before it
+  and before its bounce ($57C0, $57C6 bne $57FC); one without ($585A below 0) bounces as ever ($57BC). The port's hostage and her taker hopped off him.
 
 The bank's own code runs in a small Z80 (tools/v9k/nf0/z80mini.py) beside the fixed code; what it is held to is the arcade's rule written by hand, over MAME's
 moments and thousands by dice. Each rule is played with test ROM 61's bytes put back too, and must then be told."""
@@ -381,6 +383,67 @@ class Margin(unittest.TestCase):
             lab, far = labels(PRE + f".far{n}.labels"), Path(PRE + f".far{n}.bin").read_bytes()
             old = b"\xFD\xCB\x01\x66\xC4" + word(lab["tm_wall"]) + b"\x22" + word(lab["en_x"]) + b"\xED\x5B" + word(lab["cam_x"])
             self.assertEqual(far.count(old), 1, n)
+
+
+# type: its $585A, its knock-back ($596E), its bounce ($58B6, 8.8)
+TOUCH = {TAKER: (0, 8, 0x800), HOSTAGE: (0, 8, 0x400), SAW: (-1, 0, 0), SNIPER: (-1, 0, 0xC00), RUNNER: (-1, 0, 0xC00), SLAB: (10, 32, 0), CLAMP: (10, 32, 0)}
+LOSS = {TAKER: [3], HOSTAGE: [1, 3], SAW: [8], SNIPER: [3], RUNNER: [3], SLAB: [10], CLAMP: [8]}     # his loss at its touch ($599C; and what her hurt costs)
+
+
+def step5(kind, blinks, side):
+    """$57BC-$57FC: (his knock-back, the bounce) of a touch; side 1: the toucher right of him or on him, -1: left"""
+    sign, knock, bounce = TOUCH[kind]
+    if sign < 0:                                                            # $57BC
+        return 0, side * bounce
+    if blinks:                                                              # $57C0, $57C6
+        return 0, 0
+    return knock, side * bounce if sign == 0 else 0                         # $57F0, $57F8
+
+
+def hops(lab, far):
+    """test ROM 61: his blinking not asked for"""
+    old = b"\x47\x3A" + word(lab["r_invul"]) + b"\xB7\xC0\x78"
+    at = bytes(far).index(old)
+    assert lab["tht_a"] - 0xA000 < at < lab["tht2"] - 0xA000
+    far[at + 5] = 0
+
+
+@unittest.skipUnless(PRE, "no build with its label files")
+class Touch(unittest.TestCase):
+    """obj_step5 in a new life's ticks without losses. MAME, walk h04 played again with $FFB54F held at $60 from tick 3370: the taker's touch at 3378 leaves his
+    +$32 and $FFB3C7 at 0; without it 8.0 and -8"""
+
+    def touch(self, r, kind, blinks, dx):
+        """a touch at rx + dx: (his knock-back, the bounce)"""
+        r.thing(kind, rx=614 - dx, ry=624, r_invul=blinks)
+        r.call("x_ty_hits")
+        losses = [a for n, a in r.log if n == "his loss"]                   # ($57A0, before $57BC: asked for as ever)
+        self.assertEqual((losses, r.get("en_cool", 1)), (LOSS[kind], 24), (hex(kind), blinks, dx))
+        knock = r.get("r_knock", 1)
+        self.assertEqual(r.get("r_kfrom"), 614 if knock else 0)
+        return knock, r.get("en_bounce", signed=True)
+
+    def test_every_toucher(self):
+        plays = [(kind, blinks, dx) for kind in TOUCH for blinks in (0, 1, 33, 127, 128) for dx in (-5, 0, 1, 5)]
+        want = {p: step5(p[0], p[1], -1 if p[2] < 0 else 1) for p in plays}
+        r = Round5()
+        for p in plays:
+            self.assertEqual(self.touch(r, *p), want[p], p)
+        r = Round5(hops)
+        for p in plays:
+            self.assertEqual(self.touch(r, *p) != want[p], bool(p[1]) and TOUCH[p[0]][0] >= 0, p)
+
+    def test_the_first_toucher_still_decides(self):
+        """a knock-back from the tick's first toucher stays ($57E8), and hers does not hide her bounce"""
+        r = Round5()
+        r.thing(HOSTAGE, rx=610, ry=624, r_knock=32, r_kfrom=500)
+        r.call("x_ty_hits")
+        self.assertEqual((r.get("r_knock", 1), r.get("r_kfrom"), r.get("en_bounce", signed=True)), (32, 500, 0x400))
+
+    def test_the_closed_rounds(self):
+        for n in (6, 40):
+            lab, far = labels(PRE + f".far{n}.labels"), Path(PRE + f".far{n}.bin").read_bytes()
+            self.assertNotIn(b"\x3A" + word(lab["r_invul"]), far[lab["tht_a"] - 0xA000:lab["tht3"] - 0xA000], n)
 
 
 if __name__ == "__main__":

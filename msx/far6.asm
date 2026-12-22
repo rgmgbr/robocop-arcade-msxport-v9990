@@ -784,6 +784,13 @@ tht_a:
         ld a,(iy+TR_KNOCK)
         or a
         jr z,tht2
+        if J5B                  ; (hw62: $57C0 tst.b $FFB54F, $57C6 bne: in a new life's ticks without losses a toucher with a knock-back
+        ld b,a                  ; leaves before it and before its bounce; the hostage and her taker hopped off him as he blinked. One
+        ld a,(r_invul)          ; without, $57BC, bounces all the same)
+        or a
+        ret nz
+        ld a,b
+        endif
         if J5B                  ; (hw61: the tick's first toucher decides his side, $57E8: $FFB3C7 is written only while it is 0; two
         ld hl,r_knock           ; falling beams in one tick threw him to the wrong side)
         inc (hl)

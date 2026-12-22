@@ -796,10 +796,14 @@ record whenever the inputs, state or frames shown change).
     $585A[type] (word) is negative bounces off him ($5706: +$32 = $58B6[type], signed by side);
     one at 0 or more, unless $FFB54F, writes $596E[type] into $FFB3C7 when it is 0, negated when his
     x is less than its x ($57DA): the first toucher of a tick decides ($57E8 tst.b, $57EE bne, $57F0; two
-    falling beams of round 5 in one tick: to the other side in test ROM 60, step HW61). $596E (46 bytes, types 0-$2D): the bike ($05) and ED-209 ($2C)
-    32; types $03, $04 and $0E 8; $0C and $20 48; $12-$14, $16, $21-$25, $2A, $2D 32; $1C 16. The
-    explosion $0E never touches (+$27 0). An object does not touch him in his state 4 (`$562C`),
-    nor count down its 24 ticks between touches then.
+    falling beams of round 5 in one tick: to the other side in test ROM 60, step HW61). One at 0 exactly
+    ($03, $04: the taker and his hostage) bounces off him too ($57F8), but not while $FFB54F: $57C0, $57C6
+    leave before both (REA; MAME, round 5's walk h04 played again with $FFB54F held at $60 from tick 3370:
+    the taker's touch at 3378 leaves +$32 and $FFB3C7 at 0, without it 8.0 and -8. Round 5 so since step
+    HW62: they hopped off him as he blinked). $596E (46 bytes, types 0-$2D): the bike ($05) and ED-209
+    ($2C) 32; types $03, $04 and $0E 8; $0C and $20 48; $12-$14, $16, $21-$25, $2A, $2D 32; $1C 16. The
+    explosion $0E never touches (+$27 0). An object does not touch him in his state 4 (`$562C`), nor
+    count down its 24 ticks between touches then.
   - `player_hit_check` ($18184): with $FFB3C7 set (and $FFB236 bits 7-6 clear) `player_hit_a`
     ($18268) sets $FFB241 from the table $1828A by the flag's index (0: 2, 1: 3, 2: 5, 4: 4) and
     the change pending ($40) unless that is the state he is in.
