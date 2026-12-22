@@ -32,7 +32,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import earlib as E  # noqa: E402
-from earlib import FX_RATE, HOP, TUNES, TUNE_IS, db, loud, punch  # noqa: E402
+from earlib import FX_RATE, HOP, TUNES, TUNE_IS, click_times, db, loud, punch  # noqa: E402
 
 PLACES = {0: "the front", 1: "round 1", 2: "round 2", 3: "the bonus", 4: "round 4", 5: "round 5"}
 ORDER = ["round 1", "round 2", "the bonus", "round 4", "round 5", "the front", "the name entry"]
@@ -638,27 +638,15 @@ def refills(runs):
 
 
 # --- clicks -----------------------------------------------------------------------------------------------------------------------------------------------------
-def click_times(x, fs, win=0.05, ratio=5.0, least=0.004):
-    """the times at which x jumps: a step from a sample to the next more than ratio times the largest usual one about it"""
-    d = np.abs(np.diff(x.astype(np.float32)))
-    w = int(fs * 0.005)
-    n = len(d) // w
-    m = d[:n * w].reshape(n, w).max(1)
-    k = int(win / 0.005)
-    pad = np.pad(m, k, mode="edge")
-    view = np.lib.stride_tricks.sliding_window_view(pad, 2 * k + 1)
-    med = np.percentile(view, 75, axis=1)
-    hit = np.flatnonzero((m > ratio * np.maximum(med, 1e-9)) & (m > least))
-    return [(float((h * w + int(np.argmax(d[h * w:h * w + w]))) / fs), float(m[h]), float(med[h])) for h in hit]
-
-
-def clicks(runs):
-    print("\nCLICKS. The music's wave jumps five times farther than it does about there: with a note's start, a level or a stop written there, and with nothing")
+def clicks(runs, arc=None):
+    print("\nCLICKS. The music's wave jumps five times farther than it does about there: with a note's start, a level or a stop written there, at a place where the arcade's own playing\n"
+          "of the tune jumps too, and with nothing")
     tot = defaultdict(lambda: [Counter(), [], {}])
     for r in runs:
         w = [(t, k, f) for t, k, f in r.ev if k in ("0", "1") and (0xB0 <= int(f[0], 16) <= 0xB8 or int(f[0], 16) in CARRIERS or 0x40 <= int(f[0], 16) <= 0x55)] if r.opl else \
             [(t, k, f) for t, k, f in r.ev if k in ("S", "P")]
         wt = np.array([t for t, _, _ in w]) if w else np.array([0.0])
+        tn = r.tunes()
         for ch in ("L",) if r.opl else ("L", "R"):
             for t, h, m in click_times(r.a[:, "LR".index(ch)].astype(np.float32) / 32768, r.fs):
                 at = r.t0 + t
@@ -668,6 +656,10 @@ def clicks(runs):
                 if near:
                     kind = "a note" if any(k in "01" and 0xB0 <= int(f[0], 16) <= 0xB8 and int(f[1], 16) & 0x20 for _, k, f in near if k in "01") else \
                         "a key off" if any(k in "01" and 0xB0 <= int(f[0], 16) <= 0xB8 for _, k, f in near if k in "01") else "a write"
+                if kind == "nothing" and arc and r.opl:
+                    now = next((x for x in tn if x[0] <= at < x[1]), None)
+                    if now and np.any(np.abs(arc["steps"].get(int(TUNES[now[2]][1:], 16), np.zeros(0)) - (at - now[0])) < 0.05):
+                        kind = "the arcade's own"
                 o = tot[r.place(at)]
                 o[0][kind] += 1
                 o[2][kind] = max(o[2].get(kind, (0,)), (h, r.name, at))
@@ -886,7 +878,7 @@ def report(runs, arc, only=None):
     if want("quiet"):
         res["quiet"] = quiet(runs)
     if want("clicks"):
-        res["clicks"] = clicks(runs)
+        res["clicks"] = clicks(runs, arc)
     if want("sum"):
         res["sum"] = sums(runs)
     if want("tails"):

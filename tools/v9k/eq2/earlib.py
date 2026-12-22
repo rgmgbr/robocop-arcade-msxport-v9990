@@ -111,6 +111,20 @@ class Rom:
         return self.pseudo[c - 0x50] if 0x50 <= c < 0x64 else c
 
 
+def click_times(x, fs, win=0.05, ratio=5.0, least=0.004):
+    """the times at which x jumps: a step from a sample to the next more than ratio times the largest usual one about it"""
+    d = np.abs(np.diff(x.astype(np.float32)))
+    w = int(fs * 0.005)
+    n = len(d) // w
+    m = d[:n * w].reshape(n, w).max(1)
+    k = int(win / 0.005)
+    pad = np.pad(m, k, mode="edge")
+    view = np.lib.stride_tricks.sliding_window_view(pad, 2 * k + 1)
+    med = np.percentile(view, 75, axis=1)
+    hit = np.flatnonzero((m > ratio * np.maximum(med, 1e-9)) & (m > least))
+    return [(float((h * w + int(np.argmax(d[h * w:h * w + w]))) / fs), float(m[h]), float(med[h])) for h in hit]
+
+
 # --- the arcade's sounds, each alone in MAME -------------------------------------------------------------------------------------------------------------------
 def spans(txt):
     """{command: (its start, its end)} of a capture of tools/mamesound.lua"""
@@ -132,10 +146,11 @@ def spans(txt):
 
 
 def arcade(build=ROOT / "build/mame", cache=None):
-    """{"tune": {command: loudness frames}, "fx": {command: loudness frames}} of the arcade's own output (both channels' mean), kept in a file"""
+    """{"tune": {command: loudness frames}, "fx": {command: loudness frames}, "steps": {tune: the seconds at which its wave jumps}} of the arcade's own output (both
+    channels' mean), kept in a file"""
     if cache and Path(cache).exists():
         z = np.load(cache)
-        out = {"tune": {}, "fx": {}, "tuneflat": {}, "fxflat": {}}
+        out = {"tune": {}, "fx": {}, "tuneflat": {}, "fxflat": {}, "steps": {}}
         for k in z.files:
             a, c = k.split("_")
             out[a][int(c, 16)] = z[k]
@@ -149,6 +164,8 @@ def arcade(build=ROOT / "build/mame", cache=None):
             y = x[int(a * fs):int(b * fs)].astype(np.float32).mean(1) / 32768
             out[kind][c] = frames(y, fs)
             out[kind + "flat"][c] = frames(y, fs, flat)
+            if kind == "tune":                      # (the port's music is some 9 dB louder: its steps too)
+                out.setdefault("steps", {})[c] = np.array([t for t, _, _ in click_times(y, fs, ratio=4.0, least=0.001)])
     if cache:
         np.savez(cache, **{f"{a}_{c:x}": v for a, m in out.items() for c, v in m.items()})
     return out
