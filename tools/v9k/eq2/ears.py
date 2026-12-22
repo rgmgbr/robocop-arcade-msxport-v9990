@@ -14,6 +14,7 @@ tools/v9k/eq2/ears.tcl (ears.txt, all.wav, fx.wav).
   ticks     the music's clock: the VBLs lost and the ones that came late: a note held, a tune that stumbles
   effects   what became of each effect asked for on the SCC's one slot: whole, cut (by which, after how much), refused; and what the arcade's voices would have played
   ring      the effects' samples as the SCC gave them against the ROM's: a refill that comes late lets the ring play old samples
+  same      each playing of a tune against its longest one: every note, level and pitch the same, in the same order, and how far its clock strays (an OPL4)
   phrases   the voices on the OPL4's wave part: each heard to its end, or cut by the next one of its slot (the arcade's own voice, so the arcade cuts it too)
   quiet     the chips that should be silent: with an OPL4 the PSG and the SCC's four music channels; without one, the FM
   clicks    jumps of the music's wave where no note, no level and no stop is written
@@ -60,7 +61,7 @@ class Run:
         self.st_t = np.array([t for t, _ in self.states])
         self.fs, self.a = E.wav(self.d / "all.wav") if (self.d / "all.wav").exists() else (None, None)
         self.xs, self.x = E.wav(self.d / "fx.wav") if (self.d / "fx.wav").exists() else (None, None)
-        self._f = {}
+        self._f, self._fx, self.dropped = {}, None, []
 
     # --- where and when
     def state(self, t):
@@ -229,14 +230,22 @@ class Fx:
 
 def effects_of(r):
     """every effect asked for on the SCC: what became of it"""
+    if r._fx is not None:
+        return r._fx
     out, cur, want = [], None, None
     asked = []                                      # (requests on their way: time, command, who)
     for t, k, f in r.ev:
         if k == "Q":
             asked.append((t, int(f[0], 16), f[1] + ":" + f[2]))
         elif k == "q":
-            c = r.rom.command(int(f[0], 16))
-            who = asked.pop(0) if asked else (t, 0, "?")
+            q = int(f[0], 16)
+            c = r.rom.command(q)
+            i = next((i for i, a in enumerate(asked) if a[1] == q), None)
+            who = (t, q, "?") if i is None else asked[i]
+            if i:                                   # (older requests that never came to the VBL: the queue of eight was full)
+                r.dropped += asked[:i]
+            if i is not None:
+                del asked[:i + 1]
             row = r.rom.row(c) if c < 0x52 else (0, 0, 0, 0, 0, 0)
             oki = r.opl and (0x3E <= c <= 0x4F or c == 0x3B)
             want = None
@@ -273,6 +282,7 @@ def effects_of(r):
     if cur and cur.z and cur.why == "?":
         cur.n = min(cur.total, int((r.end - cur.z) * FX_RATE))
         cur.why = "whole"
+    r._fx = out
     return out
 
 
@@ -313,6 +323,8 @@ def effects(runs):
         way = arcade_way(r, fx)
         for f, w in zip(fx, way):
             tot[f.place].append((r, f, heard(r.rom, f.c, f.n), heard(r.rom, f.c, w)))
+        if r.dropped:
+            print(f"  {r.name}: {len(r.dropped)} requests that the queue of eight had no room for: " + ", ".join(f"${c:02X} at {t:.2f} s" for t, c, w in r.dropped[:9]))
     mins = defaultdict(float)
     for r in runs:
         ts = np.array([t for t, _ in r.by["t"]])
@@ -409,6 +421,48 @@ def ring(runs):
     return tot
 
 
+# --- a tune against itself ---------------------------------------------------------------------------------------------------------------------------------------------
+def playings(ev, cmds, end, inits=()):
+    """{tune: [(start, the FM's writes: time from the start, bank and register, value)]}: keys, pitches and levels, up to the fade, the stop, the next tune or a start-up"""
+    out = defaultdict(list)
+    t = np.array([x[0] for x in ev])
+    for (a, q), (b, _) in zip(cmds, cmds[1:] + [(end, 0)]):
+        if 1 <= q <= 11 and len(t):
+            i, j = np.searchsorted(t, [a, min([b] + [u for u in inits if u > a])])
+            w = [(u - a, k, v) for u, k, v in ev[i:j]]
+            out[q].append((a, w))
+    return out
+
+
+def fm_writes(r):
+    return sorted((t, int(k) << 8 | int(f[0], 16), int(f[1], 16)) for k in "01" for t, f in r.by[k] if 0x40 <= int(f[0], 16) <= 0x55 or 0xA0 <= int(f[0], 16) <= 0xB8)
+
+
+def same(runs):
+    print("\nSAME. Every playing of a tune against the longest one of it: the first write that differs (none: the same music), and the most that its clock is off (s, one VBL is 0.017)")
+    all_, out = defaultdict(list), []
+    for r in runs:
+        if r.opl:
+            for q, l in playings(fm_writes(r), r.cmds(), r.end, [t for t, f in r.by["M"] if f[0] == "init"]).items():
+                all_[q] += [(r.name, r.place(a + 0.05), a, w) for a, w in l]
+    for q, l in sorted(all_.items()):
+        ref = max(l, key=lambda x: len(x[3]))
+        if not ref[3]:
+            continue
+        line = []
+        for nm, p, a, w in l:
+            if (nm, a) == (ref[0], ref[2]):
+                continue
+            n = min(len(w), len(ref[3]))
+            bad = next((i for i in range(n) if w[i][1:] != ref[3][i][1:]), None)
+            m = n if bad is None else bad
+            off = max((abs(w[i][0] - ref[3][i][0]) for i in range(m)), default=0.0)
+            line.append(f"{nm} {a:.0f} s {p}: {n} writes, " + ("the same" if bad is None else f"DIFFERENT from {w[bad][0]:.2f} s on ({w[bad][1]:03X} {w[bad][2]:02X} for {ref[3][bad][1]:03X} {ref[3][bad][2]:02X})") + f", clock {off:.3f}")
+            out.append((nm, a, p, q, None if bad is None else w[bad][0], off))
+        print(f"  {TUNES[q]} (the longest: {ref[0]} {ref[2]:.0f} s, {ref[1]}, {len(ref[3])} writes)" + "".join("\n      " + x for x in line))
+    return out
+
+
 # --- the voices -------------------------------------------------------------------------------------------------------------------------------------------------
 def phrases(runs):
     print("\nPHRASES on the OPL4's wave part: whole, or cut by the next of its slot after how much; the start after the request")
@@ -496,22 +550,28 @@ def seconds(r, d):
 
 
 def fit(r, w):
-    """fx.wav's gain in openMSX's own mix: the least squares of the whole mix's course over the stems of the same one, a second after another"""
-    g = []
-    n = int(min(r.end, w.end) - max(r.t0, w.t0)) - 1
-    for k in range(n):
-        t = max(r.t0, w.t0) + k
-        m = int(r.fs)
-        a = r.a[int((t - r.t0) * r.fs):][:m].astype(np.float64)
-        y = w.a[int((t - w.t0) * w.fs):][:m].astype(np.float64).mean(1)
-        i = ((t - r.t0 + np.arange(len(y)) / r.fs) * r.xs).astype(np.int64)
-        x = np.stack([r.x[np.minimum(i + d, len(r.x) - 1), 0].astype(np.float64) for d in (0, 1, 2)]).mean(0)
-        if np.abs(x).max() < 1000 or len(a) < m or np.abs(y).max() > 32000:
-            continue
-        c, *_ = np.linalg.lstsq(np.stack([a[:, 0], a[:, 1], x], 1), y, rcond=None)
-        e = y - np.stack([a[:, 0], a[:, 1], x], 1) @ c
-        g.append((*c, float(np.sqrt((e ** 2).mean() / max((y ** 2).mean(), 1e-9)))))
-    return np.array(g)
+    """the gains of a run's parts in openMSX's own mix, by the same course recorded whole: the least squares of a second after another, fx.wav's delay found first"""
+    t0 = max(r.t0, w.t0)
+    n = int(min(r.end, w.end) - t0) - 1
+    m = int(r.fs)
+
+    def second(k, lag):
+        t = t0 + k
+        a = r.a[int(round((t - r.t0) * r.fs)):][:m].astype(np.float64)
+        y = w.a[int(round((t - w.t0) * w.fs)):][:m].astype(np.float64).mean(1)
+        i = np.round((t - r.t0 + np.arange(m) / r.fs) * r.xs).astype(np.int64) + lag
+        x = np.stack([r.x[np.clip(i + d, 0, len(r.x) - 1), 0].astype(np.float64) for d in (-1, 0, 1)]).mean(0)
+        if len(a) < m or len(y) < m:
+            return None
+        z = np.stack([a[:, 0], a[:, 1], x], 1)
+        c, *_ = np.linalg.lstsq(z, y, rcond=None)
+        c[np.sqrt((z ** 2).mean(0)) < 30] = np.nan      # (a part that is silent there tells nothing)
+        return (*c, float(np.sqrt(((y - z @ np.nan_to_num(c)) ** 2).mean() / max((y ** 2).mean(), 1e-9))))
+    use = [k for k in range(n) if np.abs(r.raw("X", t0 + k, t0 + k + 1)).max(initial=0) > 0.2 and np.abs(w.a[int((t0 + k - w.t0) * w.fs):][:m]).max(initial=0) < 32000]
+    if not use:
+        return 0, np.zeros((0, 4))
+    lag = min(range(-240, 241, 2), key=lambda d: np.median([second(k, d)[3] for k in use[:: max(1, len(use) // 5)][:5]]))
+    return lag, np.array([v for v in (second(k, lag) for k in use) if v])
 
 
 # --- clicks -----------------------------------------------------------------------------------------------------------------------------------------------------
@@ -693,6 +753,8 @@ def report(runs, arc, only=None):
         res["ring"] = ring(runs)
         for r in runs:
             print(f"  {r.name}: gain {getattr(r, 'ring_gain', 0):.2f} a step, delay {getattr(r, 'ring_delay', 0)} samples")
+    if want("same"):
+        res["same"] = same(runs)
     if want("phrases"):
         res["phrases"] = phrases(runs)
     if want("quiet"):
@@ -733,6 +795,7 @@ def verdict(res):
     for p, (c, l) in res.get("clicks", {}).items():
         for h, nm, t, m in l[:3]:
             bad.append(f"{nm} {t:.3f} s, {p}: the music's wave jumps by {h:.3f} (usual {m:.3f}) with nothing written there")
+    bad += [f"{nm} {t:.1f} s, {p}: {TUNES[q]} plays other notes from its second {d:.2f} on" for nm, t, p, q, d, off in res.get("same", []) if d is not None]
     for nm, t, p, what in res.get("quiet", [])[:5]:
         bad.append(f"{nm} {t:.2f} s, {p}: {what}")
     for p, l in res.get("phrases", {}).items():
@@ -759,8 +822,9 @@ def main(argv):
     for r in runs:
         print(f"{r.name}: {'with' if r.opl else 'without'} an OPL4, {r.end:.0f} s, {len(r.ev)} lines, {Path(r.prefix).name}")
     if "--fit" in opt:
-        g = fit(runs[0], Run(opt["--fit"]))
-        print("the whole mix over the parts, second by second: left x%.3f, right x%.3f, fx x%.3f, left over %.1f %% (medians of %d seconds)" % (*np.median(g[:, :3], 0), 100 * np.median(g[:, 3]), len(g)))
+        lag, g = fit(runs[0], Run(opt["--fit"]))
+        print("the whole mix over the parts, second by second: left x%.3f, right x%.3f, fx x%.3f (fx.wav %+d of its samples), left over %.1f %% (medians of %d seconds)"
+              % (*np.nanmedian(g[:, :3], 0), lag, 100 * np.median(g[:, 3]), len(g)))
         return 0
     if "--seconds" in opt:
         for r in runs:
