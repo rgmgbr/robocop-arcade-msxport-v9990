@@ -2561,6 +2561,9 @@ m2_over:                        ; map 2's game over (fl_go, FL_M2OV): v9b_over's
         out (V9_SEL),a
         ld a,002h
         out (V9_REG),a
+        ei
+        call fl_v9fr            ; (EQ1) a whole frame of it before D's view and the pens change, as after the texts
+        di
         call m2_rad
         ld a,15
         out (V9_SEL),a
