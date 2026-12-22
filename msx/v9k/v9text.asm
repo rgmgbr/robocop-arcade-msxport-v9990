@@ -682,6 +682,7 @@ m2_k:      equ M2V_CMP+5
 m2_y:      equ M2V_CMP+6
 m2_ny:     equ M2V_CMP+7
 m2_sy:     equ M2V_T            ; (vo_t: no frame waited during the compose) the row's first source line
+M2_JPRI:   equ pcm_s+14         ; (EQ1) the effect that plays: its priority (msx/sound.asm PS_PRI)
 M2_NB:     equ COLQ+80h         ; (EQ1) 128: the compose's row of names (COLQ is empty then: the last picture is shown, the shutter's
         if ((M2_NB & 255) != 80h) | (M2_NB+128 > HUDG)          ; list comes after)
         error "msx/v9k/v9text.asm: M2_NB is not the upper half of a page of COLQ's"
@@ -2151,7 +2152,8 @@ m2roe:  call m2_shf
         ld a,(M2V_CLM)
         or c
         jr nz,m2ro6
-        ld a,030h
+        ld (M2_JPRI),a          ; (EQ1; A = 0) without an OPL4 the jingle holds the effects' one slot for 340 VBLs with priority 3,
+        ld a,030h               ; and the $30 comes 330 after it: it takes the place of the jingle's last tenth of a second
         call sfx
 m2ro6:  ld hl,M2V_CLK
         inc (hl)

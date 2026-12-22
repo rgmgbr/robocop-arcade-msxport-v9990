@@ -478,7 +478,12 @@ s4roe:  call s4_shf
         ld a,(M2V_CLM)
         or c
         jr nz,s4ro6
-        ld a,030h
+        ld a,(st_map)           ; (EQ1) round 5's: without an OPL4 the jingle holds the effects' one slot for 340 VBLs with priority 3,
+        cp 3                    ; and the $30 comes 330 after it: it takes the place of the jingle's last tenth of a second
+        jr nz,s4ro7
+        xor a
+        ld (pcm_s+14),a         ; (msx/sound.asm PS_PRI)
+s4ro7:  ld a,030h
         call sfx
 s4ro6:  ld hl,M2V_CLK
         inc (hl)

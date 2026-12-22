@@ -6,7 +6,8 @@ until it has been asked for. Test ROM 59's build is refused by every test here (
 - round 2's windows read a row of names whole: no command running, an address of its own (rule 10), and compose the picture that the names ask for;
 - the display comes on after the black fill's end; after a text it has been off for a whole frame before the page changes;
 - after a closing's display-off the frame it came in is let to its end before the names change;
-- the shutters' pen goes through the blank's run, put there in the frame before: no palette byte is written while the border is drawn, and none comes late."""
+- the shutters' pen goes through the blank's run, put there in the frame before: no palette byte is written while the border is drawn, and none comes late;
+- the closing of rounds 2 and 5 is asked for as early as its set-up takes, and its sound is heard without an OPL4 too."""
 import os
 import random
 import re
@@ -412,6 +413,18 @@ class Order(Built):
                 c.call(l34["m2_blkw"])
                 self.assertEqual(looks[0], want)
 
+    def test_the_closings_sound_takes_the_jingles_place(self):
+        """rounds 2 and 5: the $30 finds the effects' one slot (no OPL4) with priority 0; round 4's end as test ROM 59's"""
+        src = (ROOT / "msx/sound.asm").read_text()
+        self.assertRegex(src, r"(?m)^PS_PRI:\s+equ 14\b")
+        pri, st = self.lab["pcm_s"] + 14, self.lab["st_map"]
+        for bank, start, names, st_map, want in ((34, "m2_rows", self.M2, 2, 0), (37, "s4_rows", self.S4, 3, 0), (37, "s4_rows", self.S4, 4, 3)):
+            with self.subTest((start, st_map)):
+                got = self.trace(bank, start, names, [(pri, 3), (st, st_map)])
+                self.assertEqual([k for k in got if k[0] == "sfx"], [("sfx", 0x30, want)])
+                got = self.trace(bank, start, names, [(pri, 3), (st, st_map)], a=3)
+                self.assertEqual([k for k in got if k[0] == "sfx"], [], "a new life's $30 is asked before its rows")
+
 
 class Blank(Built):
     """Round 2's rows of names that are written with the interrupts off, from the VI past line 227: the blank's line interrupt is served between two of them,
@@ -466,6 +479,31 @@ class Blank(Built):
         for start in ("m2_dnmk", "m2_dclv"):
             got, chip = self.rows(start, {self.far[34]["M2_NYREG"]: 28 * 8, self.far[34]["m2_cha"]: 28 | 28 << 8}, 99)
             self.assertEqual(got, [])
+
+
+class Closing(Built):
+    """msx/far2.asm ecl_v9: with STAGE CLEAR's jingle the closing is asked for as much earlier as its set-up takes"""
+
+    def test_the_shift_by_the_map(self):
+        l2 = self.far[2]
+        got = {}
+        for st_map in (1, 2, 3, 4):
+            c, m, chip = self.cpu(2)
+            asked = []
+            c.traps[self.lab["sfx"]] = lambda z, asked=asked: asked.append(z.r["A"])
+            c.traps[self.lab["fx_far"]] = lambda z: None
+            m.raw[self.lab["st_map"]] = st_map
+            m.put(self.lab["clr_vt"], 224)
+            c.r["A"] = 0x4A
+            c.call(l2["ecl_v9"])
+            self.assertEqual(m.word(self.lab["clr_vt"]), 224)
+            c.r["A"] = 0x3B
+            c.call(l2["ecl_v9"])
+            self.assertEqual(asked, [0x4A, 0x3B])
+            got[st_map] = m.word(self.lab["clr_vt"]) - 224
+        self.assertEqual(got[1], 28)
+        self.assertEqual(got[4], 0, "round 4's end is the arrest, with its own clock")
+        self.assertTrue(10 <= got[2] <= 28 and 5 <= got[3] <= 28, got)
 
 
 if __name__ == "__main__":
