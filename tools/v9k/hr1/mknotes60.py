@@ -39,7 +39,8 @@ NEW = [
     "rounds 4 and 5, when the sniper's rifle is picked up or put away and in round 4's last fight;",
     "the music before the boss, in rounds 2, 4 and 5: the round's tune now plays on for as long as an enemy is still to come, as in "
     "round 1; then it fades and the boss comes with a tune of its own. Before, the tune stopped first and the street stayed without "
-    "music until the last enemy was gone: in round 2 for some 10 seconds if you shot everybody, for up to a minute if you did not;",
+    "music until the last enemy was gone: in round 2 for some 10 seconds if you shot everybody, for up to a minute if you did not. The "
+    "van of round 2 comes up to 2 seconds later than in test ROM 59;",
     "the end of rounds 2 and 5: after STAGE CLEAR the screen starts to close 0.37 and 0.23 second sooner than in test ROM 59, at the arcade's "
     "moment, as in round 1;",
     "round 2: the black before PLAYER 1 READY? is all black. A dark red line could flash in it once, at the start of the round;",
