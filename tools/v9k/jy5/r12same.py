@@ -10,7 +10,11 @@
                               mask, and one test and two jumps more a VI; r1's 6,426 ticks stayed the record's;
                               all three step EQ1's: a set-up some microseconds longer. r1 (6,426 ticks still) parts at tick 1,063: one thug
                               joins the street's queue there, five ticks before test ROM 59's: the gate that asks whether the screen's lines
-                              have room looks once a picture. r2 (4,217) from tick 201 on, where the van's fade waits for the street too)
+                              have room looks once a picture. r2 (4,217) from tick 201 on, where the van's fade waits for the street too;
+                              all three step HW61's: the sound's line interrupts are shorter, the two frames' blanks longer (the effects'
+                              ring by the turbo R's timer, C6 of docs/HW_OPL4.md), so that the same gate looks some microseconds elsewhere.
+                              r1 parts at tick 1,041, by the street's queue alone; TIME's end is at tick 5,202 as before, and the pilot's
+                              second fight with ED-209 is shorter (5,625). r2 (4,355) from tick 111 on, r2quiet from tick 304 on)
     r12same.py --get NAME B   B against that digest; exit 1 if a block of 50 ticks differs
 
 What must be equal: the keys, RoboCop's place and state, his energy, the lives, the camera, the score, every enemy slot's bytes,

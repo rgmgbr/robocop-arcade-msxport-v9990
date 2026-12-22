@@ -32,6 +32,7 @@ array unset ::ch_g                 ;# registers by place
 foreach n {fr nc md mb vd vb w0d w0b r0 p1d p1h p1b nr} { set ::ch_$n 0 }
 set ::ch_tv -1.0                   ;# (EQ1) the V9990's phase: a rise of VR (line 212's start) and of HR (a line's picture end), seconds
 set ::ch_th -1.0
+unset -nocomplain ::ch_vp            ;# (HW61) the palette and R#9 at the last VI
 set ::ch_cal {}
 set ::ch_lv {}                     ;# the interrupts under way, the innermost last: {SP RETURN-ADDRESS KIND}, KIND 1 the V9990's frame's, 2 its line's, 0 another
 set ::ch_ev {}                     ;# events with their time, for a reader (E lines)
@@ -103,6 +104,15 @@ proc ch_calend {} {
     } else { lappend ::ch_cal 0 }
     set ::ch_tv $v
     set ::ch_th $h
+    if {![info exists ::ch_vp]} { ch_vpg }
+}
+# (HW61) the palette and R#9 as they stand at every VI, before the frame's work: a play field's last lines show these, so with the bands of colours running (IEH) the
+# palette of the next VI has to be this one again (ch_dofe): the HUD's entries differ at every other line, and a display-off comes at any of them
+proc ch_vpg {} {
+    set ::ch_vp [list [debug read_block {Sunrise GFX9000 palette} 0 256] [debug read {Sunrise GFX9000 regs} 9]]
+    set w [expr {$::CH_F - fmod([machine_info time] - $::ch_tv, $::CH_F) + 1e-6}]
+    if {$w < 1e-4} { set w [expr {$w + $::CH_F}] }
+    after time $w ch_vpg
 }
 # (EQ1) the interrupts under way in the play. Each enters at ISR_RAM (the IM 2 table's every value; a jump there, C3h: the front's and the bonus round's own routines
 # are left out): its level of the stack is kept with its return address, and it runs as long as the stack is no higher and that address still stands there. Which
@@ -148,6 +158,7 @@ proc ch_doff {} {
     lappend ::ch_ev "[format %.5f $t] the display off, line [expr {($k + 212) % 262}]: $key"
     if {$k < 15} return
     set r [list [debug read_block $::CH_VR 0 0x80000] [debug read_block {Sunrise GFX9000 palette} 0 256] [debug read_block {Sunrise GFX9000 regs} 0 64]]
+    if {[info exists ::ch_vp] && ([lindex $::ch_vp 1] & 2)} { lset r 1 [lindex $::ch_vp 0] }
     after time [expr {$::CH_F * ceil($d / $::CH_F) - $d}] [list ch_dofc $key $r]
 }
 proc ch_of {key what n} {
