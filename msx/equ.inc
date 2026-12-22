@@ -148,8 +148,8 @@ V9_DISP:   equ 0CFD2h          ; (K3d, V9K) the V9990's dispatcher (msx/v9k/v9bo
                                ;   jumps to ISR8_AT; tools/ramlint.py --free 1:40), above the stack (K3c's CECEh lay in it)
 V9_ILH:    equ 0CFF4h          ; (HW59, V9K) the V9990's frame routine's way to set_il, past the dispatcher and V9_GATE (msx/v9k/v9boot.asm
                                ;   v9b_ilh copies it with them): with V9_HOLD 2, out of the play, no register is selected
-SPLIT_R19E: equ SPLIT_R19-3+3*V9K ; the R800's first FH, the end of display line 195 (isr8_rom; TM2E: the V9990
-                               ;   edition's at the split's line itself, 198: no wait)
+SPLIT_R19E: equ SPLIT_R19-3-25*V9K ; the R800's first FH, the end of display line 195 (isr8_rom). The V9990 edition's: line 170
+                               ;   (HW61): its V9958 shows no split, the line is the effects' last refill's alone (msx/sound.asm pcm_sch)
 ISR8_AT:   equ 0D000h          ; the R800's interrupt routine (isr8_rom; ISR_RAM jumps to it): its timed
                                ; loops inside one 256-byte page
 DLY8A:     equ 40              ; the R800's split: turns before R#8 (sprites off),
@@ -659,8 +659,8 @@ pcm_vbl:   equ SND_AT+6        ;   the effects at the VBL (requests, the VBL's r
 pcm_line:  equ SND_AT+9        ;   at a line interrupt of theirs,
 pcm_split: equ SND_AT+12       ;   after the split's writes,
 en_snd:    equ SND_AT+15       ;   an enemy's sound (A = the event: msx/sound.asm x_en_snd),
-PCM_NEV:   equ 6+2*V9K         ; the effects' refills a frame (msx/sound.asm pcm_sch): the VBL's, the line interrupts', the split's
-PCM_SPL:   equ PCM_NEV-1       ;   (the last); (HW61) eight in the V9990 edition
+PCM_NEV:   equ 6               ; the effects' refills a frame (msx/sound.asm pcm_sch): the VBL's, the line interrupts', the split's
+PCM_SPL:   equ PCM_NEV-1       ;   (the last)
 pcm_front: equ SND_AT+18       ;   (the front, after snd_init) the effects there (x_pcm_front)
 opl_res:   equ SND_AT+21       ;   (S1ab) x_ending: an OPL's tune kept in SND_KEEP written again (msx/opl4/player.asm)
 pw_fw:     equ SND_AT+24       ;   (PW1) msx/opl4/pwdet.asm's (FAR16) calls into msx/opl4/player.asm: fw1 (A 0 bank 0, 2 bank 1),
@@ -669,7 +669,7 @@ pw_rdy:    equ SND_AT+30       ;   oi_rdy,
 pw_ms:     equ SND_AT+33       ;   oi_ms,
 pw_set:    equ SND_AT+36       ;   oi_set (the start-up's registers),
 pw_fm:     equ SND_AT+39       ;   oi_fm (the voices' level, the keys off)
-FR_R19S:   equ 198             ; the front's last refill: FH at the end of display line 198 (R#23 0)
+FR_R19S:   equ 198-28*V9K      ; the front's last refill: FH at the end of display line 198 (R#23 0; HW61: 170 in the V9990 edition)
 PCM_ISR:   equ 0CE10h          ; the effects' line interrupt routine (pcm_isr_rom; ISR_RAM jumps to it
                                ; when the next line interrupt is theirs)
 PCM_ISR_MAX: equ 66            ; its room (msx/sound.asm checks PCM_ISR_LEN): the stack lies above it

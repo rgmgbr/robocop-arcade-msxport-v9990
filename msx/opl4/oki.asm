@@ -86,9 +86,14 @@ ok_its:                         ; C = a command: carry, E = the phrase, when it 
         endif
 okc1:                           ; E = the phrase (0-17)
         ld hl,oki_tab
+        if V9K
+        ld d,0
+        add hl,de
+        else
         ld a,e
         add a,l
         ld l,a
+        endif
         ld a,(hl)               ; bits 7-6 the OKI's voice: the slot
         rlca
         rlca
@@ -221,6 +226,6 @@ okt2:
         ret
 
         include "oki_tab.inc"   ; tools/opl4/okiwave.py
-        if (oki_tab & 0FFh) > 0EEh
+        if (V9K == 0) & ((oki_tab & 0FFh) > 0EEh)
         error "msx/opl4/oki.asm: oki_tab crosses a 256-byte page (okc1 adds to L only)"
         endif

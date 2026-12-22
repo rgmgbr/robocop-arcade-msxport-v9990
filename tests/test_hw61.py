@@ -190,7 +190,8 @@ class Ring(unittest.TestCase):
         return got
 
     def test_whole_at_every_phase(self):
-        self.assertEqual(self.phases(), {})
+        self.assertEqual(self.phases(step=1, frames=4), {})
+        self.assertEqual(self.phases(step=5), {})
         self.assertEqual(self.phases(cmd=0x30, tick=40, step=9), {})        # (the shutter; the music longer)
 
     def test_no_band_and_no_music(self):
@@ -219,10 +220,11 @@ class Ring(unittest.TestCase):
         t = [e[3] for e in h.events][-1]
         now = int((t - h.ear.zeros[-1]) / ring.SAMPLE)
         k = h.ear.m.raw[L["pcm_s"] + 7] - 0x40
-        self.assertIn((k - now) % 32, (L["PCM_LD"] - 3, L["PCM_LD"] - 2, L["PCM_LD"] - 1, L["PCM_LD"]))
+        self.assertIn((k - now) % 32, {(L["PCM_LD"] - n) % 32 for n in range(4)})
 
     def test_the_schedule(self):
-        """eight refills: the lines between them make a frame, every line interrupt is where its entry says, none further apart than 34 lines but the VBL's"""
+        """six refills: the lines between them make a frame, every line interrupt is where its entry says, none further apart than 43 lines (50 Hz: 57) but the
+        VBL's, and the last one where the split's routine takes it"""
         L, s = self.b.lab, self.b.lab["SND_BANK"] * 8192
         n = L["PCM_NEV"]
         for name, frame, off in (("pcm_sch", 262, 34), ("pcm_schp", 313, 34), ("pcm_schf", 262, 0), ("pcm_schfp", 313, 0)):
@@ -235,7 +237,8 @@ class Ring(unittest.TestCase):
                     line = (line + g) % frame
                     self.assertEqual((line + off) % 256, r)
                 self.assertEqual((r19[-2], r19[-1]), (0, r19[0]))
-                self.assertLessEqual(max(gap[1:] if frame == 262 else gap[2:]), 34 if frame == 262 else 42)
+                self.assertLessEqual(max(gap[1:] if frame == 262 else gap[2:]), 43 if frame == 262 else 57)
+                self.assertEqual((line + gap[-2]) % frame, L["SPLIT_R19E"] - 34 if off else L["FR_R19S"])
 
     def test_a_band_at_an_effects_start(self):
         """a V9990 band's routine (17 lines, the interrupts off) at every microsecond of an effect's start: the ring as full as ever after it (between position
@@ -245,7 +248,7 @@ class Ring(unittest.TestCase):
         for us in range(-40, 60):
             h = ring.play(self.b, frames=3, phase=0, bands=(((at + us) / ring.LINE, 17),))
             t, k = h.events[-1][3], h.ear.m.raw[L["pcm_s"] + 7] - 0x40
-            self.assertIn((k - int((t - h.ear.zeros[-1]) / ring.SAMPLE)) % 32, range(L["PCM_LD"] - 3, L["PCM_LD"] + 1), us)
+            self.assertIn((k - int((t - h.ear.zeros[-1]) / ring.SAMPLE)) % 32, {(L["PCM_LD"] - n) % 32 for n in range(4)}, us)
 
     def test_a_voice_goes_with_the_musics_tick(self):
         """(msx/opl4/oki.asm ok_play) the OPL4's phrases: none at the VBL, all in the tick right after it, before the tune's own, in their order; what is not
@@ -278,19 +281,20 @@ class Ring(unittest.TestCase):
                 self.assertEqual((len(seen), c.iff, r[L["ok_qh"]]), (7 * len(want) + 4, 1, r[L["sfx_qt"]]))
 
     def test_the_ticks_end_refills_everywhere(self):
-        """(msx/sound.asm x_snd_run) a refill at the music tick's start and one at its end: with the interrupts on and the gate at ISR_RAM in a round and in the
-        shooting range (pcm_fr 2: msx/v9k/v9bonus.asm b9_go), with them off and the routine's own bytes left alone in the front (1); none at 50 Hz, none amid
-        another refill. The tune's own part begins with the interrupts on and the main program's bank at A000h"""
+        """(msx/sound.asm x_snd_run) a refill at the music tick's start, if the last one is 1 to 2 ms old, and one at its end: with the interrupts on and the gate
+        at ISR_RAM in a round and in the shooting range (pcm_fr 2: msx/v9k/v9bonus.asm b9_go), with them off and the routine's own bytes left alone in the
+        front (1); none at 50 Hz, none amid another refill. The tune's own part begins with the interrupts on and the main program's bank at A000h"""
         L = self.b.lab
         own, gate = 0x1234, L["V9_GATE"]
-        for fr, pal, at, want in ((0, 0, own, [(1, gate)]), (2, 0, own, [(1, gate)]), (1, 0, own, [(0, own)]), (0, 1, own, []), (2, 1, own, []), (0, 0, gate, [])):
-            with self.subTest((fr, pal, at == gate)):
+        for fr, pal, at, old, want in ((0, 0, own, 2, [(1, gate)]), (2, 0, own, 2, [(1, gate)]), (1, 0, own, 2, [(0, own)]), (0, 1, own, 2, []),
+                                       (2, 1, own, 2, []), (0, 0, gate, 2, []), (0, 0, own, 1, [(1, gate)]), (1, 0, own, 0, [(0, own)])):
+            with self.subTest((fr, pal, at == gate, old)):
                 c, seen = ring.Ear(self.b, []), []
                 r = c.m.raw
                 isr = lambda: r[L["ISR_RAM"] + 1] | r[L["ISR_RAM"] + 2] << 8                                                                       # noqa: E731
                 r[L["pcm_s"]], r[L["pcm_fr"]], r[L["pcm_pal"]] = 1, fr, pal
                 r[L["ISR_RAM"] + 1], r[L["ISR_RAM"] + 2] = at & 255, at >> 8
-                r[L["SND_RUN"]], r[L["sh_a"]] = 1, 0x25
+                r[L["SND_RUN"]], r[L["sh_a"]], r[L["pcm_t0"] + 1] = 1, 0x25, -old & 255                                                             # (the timer begins at 0)
                 write, bank = c.write, [0x25]
                 c.write = lambda a, v: bank.append(v) if a == 0xB000 else write(a, v)                                                              # noqa: B023, E731
                 c.traps[L["x_snd_tick"]] = lambda c: seen.append(("tune", c.iff, bank[-1]))                                                        # noqa: B023
@@ -298,10 +302,10 @@ class Ring(unittest.TestCase):
                 def refill(c):
                     seen.append((c.iff, isr()))                 # noqa: B023
                     c.write(0xB000, 0x3C)                       # (its own bank)
-                c.traps[L["ps_refill"]] = refill
+                c.traps[L["ps_ref60"]] = refill
                 c.sp, c.iff = 0xC800, 1
                 c.call(L["j_snd_tick"])
-                self.assertEqual((seen, isr(), c.iff, r[L["SND_RUN"]]), (want + [("tune", 1, 0x25)] + want, at, 0, 0))
+                self.assertEqual((seen, isr(), c.iff, r[L["SND_RUN"]]), ((want if old > 1 else []) + [("tune", 1, 0x25)] + want, at, 0, 0))
 
     def test_an_effects_end_leaves_the_music_alone(self):
         """(msx/sound.asm ps_free) channel 2 is the effects' alone: at an effect's end no voice of a tune is asked to be written again (the tick could be amid that
