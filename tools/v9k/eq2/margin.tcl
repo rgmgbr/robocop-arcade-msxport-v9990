@@ -20,7 +20,8 @@
 #   M M.R : n long  h...                 the music driver's ticks: how many, the longest time between two (ms), the counts by 2 ms
 #   F M.R : n late early under  h...     the refills of an effect's ring on the SCC: how many, the least lines between a sample's writing and its playing, the least between the
 #                                        old one's end and the writing, those that came too late, the counts of the first by 1 line
-# OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill that came too late; LATE a frame whose work ended in the picture
+# OUT/margin.ev  "T KIND ...": MU a time between two ticks of the music over 25 ms; FX a refill that came too late, how far the V9958's frames stood from the V9990's then (lines);
+#   FX? a write to the ring that is not its next sample's; LATE a frame whose work ended in the picture
 # OUT/margin.see (::mg_see N > 0: every Nth frame): "T M.R FLOW CRCs": what the picture shows, layer A's cells, layer B's, the sprites', the palette, the registers: only
 #   memory that a dot can come from, so that two runs whose power-on memories differ compare (margin.py --same)
 # OUT/margin.snd: each second the CRC of every byte sent to the OPL4 (its ports, in order), and of the PSG's and the SCC's registers
@@ -164,6 +165,7 @@ proc mg_sw {} {
     if {$new && $::mg_sn} { set ::mg_sq 0 }
     set n $::mg_sn
     incr ::mg_sn
+    if {$::mg_s0 >= 0 && ($::wp_last_address & 31) != ($n & 31)} { set ::mg_s0 -1; mg_put "FX? [ch_wh] place [expr {$::wp_last_address & 31}], sample $n" }      ;# (not the stream: no more till the next start)
     if {$::mg_sq || $::mg_s0 < 0 || $::sk_dn != $::mg_sd || $::sk_dc >= 0} return      ;# (the first run comes before the volume; a frame of 313 lines is the drift's own)
     set l [expr {($::mg_s0 + $n * $::MG_T - $t) / $::MG_T * 2}]                        ;# lines to its playing
     set a "F [ch_wh]"
@@ -171,7 +173,7 @@ proc mg_sw {} {
         mg_inc $a
         mg_min $a $l
         mg_hist $a [expr {int(floor($l))}]
-        if {$l < 0} { mg_inc "$a <"; mg_put "FX [ch_wh] late [format %.1f [expr {-$l}]] lines, sample $n" }
+        if {$l < 0} { mg_inc "$a <"; mg_put "FX [ch_wh] [peek $::rg_label(flow)] late [format %.1f [expr {-$l}]] lines, sample $n, phase [expr {$::sk_dn * 51 % 262}] line [format %.0f [mg_k $t]]" }
     }
     mg_min "$a e" [expr {64 - 2 - $l}]          ;# the old sample of this place ended so many lines before
 }

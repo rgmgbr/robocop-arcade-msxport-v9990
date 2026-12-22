@@ -136,9 +136,15 @@ bn_done
             for {set f 2} {$f < 40} {incr f} { k $f 0.5; p6 1 }
             set t0 [expr {$::now + 0.001}]; at $t0; mg_fq; mg_fq
             set T $::MG_T
-            for {set i 0} {$i < 30} {incr i} { at [expr {$t0 + 0.0001 + $i * 2e-6}]; mg_sw }
-            for {set r 1} {$r < 6} {incr r} { for {set i 0} {$i < 25} {incr i} { at [expr {$t0 + ($r * 25 + ($r == 3 ? 6 : 0)) * $T + $i * 2e-6}]; mg_sw } }
+            set ::wp_last_address 0x983F
+            proc place {} { set ::wp_last_address [expr {0x9840 + (($::wp_last_address + 1) & 31)}]; mg_sw }
+            for {set i 0} {$i < 30} {incr i} { at [expr {$t0 + 0.0001 + $i * 2e-6}]; place }
+            for {set r 1} {$r < 6} {incr r} { for {set i 0} {$i < 25} {incr i} { at [expr {$t0 + ($r * 25 + ($r == 3 ? 6 : 0)) * $T + $i * 2e-6}]; place } }
+            set ::wp_last_address 0x9850
+            at [expr {$t0 + 200 * $T}]; place; place
         """)
+        ev = (d / "margin.ev").read_text().splitlines()
+        self.assertEqual([ln.split(None, 1)[1].split(" phase")[0] for ln in ev], ["FX 1.1 0 late 2.0 lines, sample 80,", "FX? 1.1 place 17, sample 155"])
         (d / "margin.fr").write_text("".join(f"{x * 0.0167:.4f} 1.1 0 0  0.5 1 30.0  15.3 15.4 6  0 0 0  {x} {x // 2}  0.0  -\n" for x in range(300)))
         o = margin.figures(d)[0]["round 1"]
         self.assertEqual(o["fx"][1:3], [1, 5])
