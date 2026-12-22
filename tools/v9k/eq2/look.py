@@ -21,6 +21,8 @@ What is met, each with its time, its place on the screen and its size (dots; lin
   miss      pieces with no slot, objects with no picture (msx/v9k/v9ram.inc v9_miss)
   cell      a sprite's cell, in the play and off the HUD's lines, seen in one picture alone in the whole run ("made": it is in no store of the converter's, so the
             program made it as it ran: a mask, a remap, a blob; or it is spoiled)
+  slot      a sprite whose pattern is not what the program holds it for (msx/v9k/v9ram.inc SLOTKEY): its dots are not the ones that the same key has in most pictures of
+            the round ("other": they are another key's)
   tile      a cell of the scenery that changed while it was seen, and went back within 4 pictures
   band      a line whose palette is not the one it has in this round
   colour    a colour that this round shows for a moment only
@@ -42,7 +44,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 from film import FRAME, H, W, Film, png  # noqa: E402
 
-KINDS = "flash hole back slip held cut miss cell tile band colour repaint dark map alien".split()
+KINDS = "flash hole back slip held cut miss cell slot tile band colour repaint dark map alien".split()
 MIX = np.random.default_rng(7).integers(1, 1 << 62, 64, dtype=np.uint64) | np.uint64(1)
 PATCH = 40
 
@@ -228,6 +230,7 @@ class Eye:
         self.colours = defaultdict(lambda: defaultdict(lambda: [0, 0, 0.0, 0.0]))
         self.bands = defaultdict(dict)
         self.tiles = {}
+        self.keyed = defaultdict(dict)
         self.seconds = Counter()
 
     def met(self, kind, fr, size, box=None, **more):
@@ -355,6 +358,16 @@ class Eye:
             k = (v[rows, (num & 15)[:, None]] * MIX[:16]).sum(1, dtype=np.uint64)
             if Eye.store is None:
                 Eye.store = stored()
+            if fr.keys is not None and q.play:
+                for i, key, h in zip(ids.tolist(), fr.keys[tb[ids, 1]].tolist(), k.tolist()):
+                    if key < 0xFF00:
+                        e = self.keyed[at, key].get(h)
+                        if e is None:
+                            x = int(tb[i, 2]) + 256 * (int(tb[i, 3]) & 3)
+                            self.keyed[at, key][h] = [1, fr.t, fr.n, x - 1024 if x > 1008 else x, int(tb[i, 0]) + 1, int((fr.sid == i).sum()), int(tb[i, 1]), fr.t]
+                        else:
+                            e[0] += 1
+                            e[7] = fr.t
             for i, h in zip(ids.tolist(), k.tolist()):
                 made = h not in Eye.store
                 x = int(tb[i, 2]) + 256 * (int(tb[i, 3]) & 3)
@@ -502,6 +515,16 @@ class Eye:
         for (at, h), e in self.first_cell.items():
             if e[0] == 1 and e[6] and e[5] >= 12 and 24 < e[4] < 188:
                 self.met("cell", e[7], e[5], (max(0, e[3]), max(0, e[4]), min(W, e[3] + 16), min(H, e[4] + 16)), made=e[8])
+        most = defaultdict(set)
+        for (at, key), d in self.keyed.items():
+            most[at].add(max(d, key=lambda h: d[h][0]))
+        for (at, key), d in self.keyed.items():
+            top = max(d, key=lambda h: d[h][0])
+            for h, e in d.items():
+                if h != top:
+                    y = e[4] if e[4] < 240 else e[4] - 256
+                    self.ev.append(dict(kind="slot", t=round(e[1], 4), n=e[2], at=at, size=e[5], box=[max(0, e[3]), max(0, y), min(W, e[3] + 16), min(H, y + 16)], cam=None, tick=0,
+                                        key=key, pattern=e[6], pics=e[0], of=d[top][0], last=round(e[7], 4), other=h in most[at]))
         for (at, play), d in self.colours.items():
             if not play:
                 continue

@@ -28,7 +28,7 @@ sys.path[:0] = [str(HERE.parent / "bn2"), str(HERE.parents[1])]
 W, H = 256, 212
 LINE = 1368.0 / 21477270.0
 FRAME = 262 * LINE
-STATE = struct.Struct("<4Bi4h8B")                       # eyes.tcl ey_state's first part; then 512 bytes of the renderer's RAM and three marks
+STATE = struct.Struct("<4Bi4h8B")                       # eyes.tcl ey_state's first part; then 512 bytes of the renderer's RAM and three marks (and a 1 where the slots' 256 keys follow)
 ST_LEN = STATE.size + 516
 NAMES = "map round flow hold tick camx camy rx ry rstate energy lives weapon edph front joy".split()
 YS = np.arange(H)
@@ -36,7 +36,7 @@ XS = np.arange(W)
 
 
 class Rec:
-    __slots__ = ("kind", "n", "t", "line", "state", "v", "ev", "regs", "pal", "lines", "data")
+    __slots__ = ("kind", "n", "t", "line", "state", "v", "keys", "ev", "regs", "pal", "lines", "data")
 
 
 def records(path):
@@ -54,13 +54,17 @@ def records(path):
             r = Rec()
             r.kind, r.n, r.t, r.line = kind.decode(), n, t, line
             p = 0
-            r.state, r.v, r.ev = None, None, []
+            r.state, r.v, r.keys, r.ev = None, None, None, []
             if r.kind == "A":
                 s = STATE.unpack_from(x)
                 r.state = dict(zip(NAMES, s))
                 r.v = x[STATE.size:ST_LEN]
-                m, = struct.unpack_from("<i", x, ST_LEN)
-                p = ST_LEN + 4
+                p = ST_LEN
+                if r.v[515]:
+                    r.keys = np.frombuffer(x, "<u2", 256, p)
+                    p += 512
+                m, = struct.unpack_from("<i", x, p)
+                p += 4
                 r.ev = list(struct.iter_unpack("<d3B", x[p:p + m]))
                 p += m
             r.regs = np.frombuffer(x, np.uint8, 64, p)
@@ -205,7 +209,7 @@ class Chip:
 
 class Frame:
     __slots__ = ("n", "t", "s", "v", "regs", "pal", "on", "idx", "src", "sid", "drop", "rgb", "used", "ev", "pals", "bands", "mid", "fresh", "table", "amid", "scroll",
-                 "changed", "amid_lines", "palbad", "pa", "pb")
+                 "changed", "amid_lines", "palbad", "pa", "pb", "keys")
 
 
 class Film:
@@ -242,7 +246,7 @@ class Film:
         ch.put(a.lines, a.data)
         fr = Frame()
         fr.n, fr.t, fr.s, fr.regs, fr.pal = a.n, a.t, a.state, a.regs, a.pal
-        fr.v = a.v
+        fr.v, fr.keys = a.v, a.keys
         # R#8 as the chip's frame start found it
         r8, late = int(a.regs[8]), a.t - 28 * LINE
         for t, k, x, y in reversed(a.ev):

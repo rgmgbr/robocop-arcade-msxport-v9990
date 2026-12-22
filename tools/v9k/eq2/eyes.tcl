@@ -25,8 +25,10 @@ proc ey_state {} {
     set s [binary format ccccissss [ey_b st_map] [ey_b st_round] [ey_b flow] [ey_b V9_HOLD] $::ey_nt [ey_w cam_x] [ey_w cam_y] [ey_w rx] [ey_w ry]]
     append s [binary format cccccccc [ey_b r_state] [ey_b r_energy] [ey_b lives] [ey_b wp_cur] [ey_b ED_PH] [ey_b front_mode] [ey_b joy] 0]
     # the renderer's RAM (msx/v9k/v9ram.inc VARS9 to SWRAM's end) of the round's page 0; then rounds 4 and 5's three marks that soak.tcl's sk_shown writes too
-    append s [debug read_block {Main RAM} [expr {([ey_b st_map] in {3 4} && [ey_b st_round] in {4 5} ? 0x24000 : 0x20000) + 0x3900}] 512]
-    append s [debug read_block {Main RAM} 0x25B8A 1] [debug read_block {Main RAM} 0x25B9F 1] [debug read_block {Main RAM} 0x27947 1] [binary format c 0]
+    set g [expr {[ey_b st_map] in {3 4} && [ey_b st_round] in {4 5} ? 0x24000 : 0x20000}]
+    append s [debug read_block {Main RAM} [expr {$g + 0x3900}] 512]
+    append s [debug read_block {Main RAM} 0x25B8A 1] [debug read_block {Main RAM} 0x25B9F 1] [debug read_block {Main RAM} 0x27947 1] [binary format c 1]
+    append s [debug read_block {Main RAM} [expr {$g + 0x3100}] 512]           ;# (SLOTKEY: what cell the program holds each of the 256 sprite patterns for)
     return $s
 }
 # what of the VRAM differs from the last sample, 128 bytes (a line of 256 dots) a piece
@@ -53,6 +55,7 @@ proc ey_diff {} {
     return $out
 }
 proc ey_put {kind line head} {
+    debug read ioports 0x65          ;# (a look at the status brings the command engine up to now)
     set x $head
     append x [debug read_block $::EY_R 0 64] [debug read_block $::EY_P 0 256] [ey_diff]
     set z [zlib deflate $x 1]

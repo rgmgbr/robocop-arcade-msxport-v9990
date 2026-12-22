@@ -39,7 +39,7 @@ proc eq_go {} {
         foreach {n i} [debug watchpoint list] { debug watchpoint remove $n }
         file mkdir $::eq_o/chain
         foreach {v d} [list c54_n $::eq_p c54_o $::eq_o/chain/ c54_m G c54_tail $::eq_tail c54_dt 1000.0] { set ::$v $d }
-        after machine_switch { eq_eyes $::eq_o/chain }
+        after machine_switch { after time 2 { eq_eyes $::eq_o/chain } }      ;# (the labels are read by then)
         uplevel #0 [list source [file join $::EQ_T nft57 chain57.tcl]]
         eq_wait $::eq_o/chain/c54.done
         return
