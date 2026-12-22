@@ -205,6 +205,12 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **The mending** takes away the hold, the one fault found there: the firmware's routine never runs in the game any more (C2, hr1), so no passage is longer than the game makes it (G1, G2).
 - **If it comes back:** the test builds show the OPL4 monitor on the turbo R's own screen (msx/opl4/pwmon.asm). A photo of it while the music is missing tells whether the player plays (TUNE, KEY, TL, POS), whether the chip
   holds its registers (CHIP) and which phrases came (PHRS); and whether his gun's draw and the cries (the OPL4's wave part) are heard, or only shots and explosions (the SCC), tells how much of the OPL4 is silent.
+- **The sound keys** (step eq1k, 2026-12-21; the test builds only, an OPL4 only: msx/opl4/pwmon.asm mn_key, tests/test_eq1k.py): three things for the player to try while the music is missing, one at a time, the least first.
+  Each leaves its line in the monitor's log (KEY1 to KEY3: F8h read back, op_tune, op_on).
+  - **F1**, the gun's draw ($4A) once, at the chip's full scale: heard, the chip's output is open and the fault is the music's alone; not heard, the whole OPL4 is silent.
+  - **F2**, the FM's mix a step (3 dB) louder: F8h 1Bh, 12h, 09h, 00h, 1Bh. If the music comes at a step, a level ends the cut; that step tells which.
+  - **F3**, the chip set up from nothing, as at the power-on (105h off and on again, every register of both parts, the phrases left in its memory) and the tune from its start: if it comes back here alone, the registers were lost.
+  - None of the three brings it: the cause lies behind the chip (its converter, the cartridge's output), and no register mends it.
 
 ## 6. The checks
 

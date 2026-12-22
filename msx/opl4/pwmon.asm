@@ -10,6 +10,7 @@
 ;   about 700 us a field), so a tick without a phrase skips that check and a field comes every 8 ticks, not 4.
 ; - mn_init (x_pw_det's end, every snd_init's detection; the interrupts off): the log's INIT line.
 ; - mn_load (x_ok_load's end): the log's LOAD line.
+; And three keys for a player whose music is missing (mn_key, EQ1).
 ; What this writes to the OPL4: slot 23's register 37h only (the write test: a slot never keyed on, its F-number's low
 ; bits). Its reads: wave registers (no 03h-06h: no memory access) and the status. No timer proof here: its interrupts
 ; off for up to 235 us every round would delay the V9990's line interrupts (the picture's bands) by up to 4 lines.
@@ -188,6 +189,9 @@ mn_nphr: db "PHRS"
 mn_nfix: db "FIX!"
 mn_nwr:  db "WRIT"
 mn_nreg: db "REGS"
+mn_nk1:  db "KEY1"
+mn_nk2:  db "KEY2"
+mn_nk3:  db "KEY3"
 
 ; --- the tick ---------------------------------------------------------------------------------------------------------
 mn_tick:                        ; (x_pw_tick, every opl_tick, the interrupts on) the tick's events, then a field
@@ -236,6 +240,10 @@ mtk1:   bit 0,(hl)
         call mn_h1
 mtk2:   ld hl,MN_I              ; a field every MN_DIV ticks
         inc (hl)
+        ld a,(hl)
+        and 3
+        cp 2
+        jp z,mn_key             ; (EQ1) and between two of them, every 4th tick, the sound keys
         ld a,(hl)
         and MN_DIV-1
         ret nz
@@ -452,6 +460,110 @@ mlp2:   ld de,mn_nphr
         jp mn_h1
 mlp_r:  add a,c                 ; the slot's register A, read back, shown
         call mn_wv
+        jp mn_h1
+
+; --- the sound keys (EQ1, 2026-12-21) -------------------------------------------------------------------------------
+; For a player with an OPL4 whose music is missing: three things to try at that very moment, one at a time, the least first. Each tells something else, and
+; leaves its line in the log: KEY1 to KEY3, F8h read back after it, op_tune, op_on.
+; F1: a sound of the wave part at full level (his gun's draw, $4A): is the whole chip silent, or the music alone?
+; F2: the FM's mix a step (3 dB) louder: F8h 1Bh (the game's, -9 dB), 12h, 09h, 00h, and 1Bh again. The next start-up of the sound puts 1Bh back.
+; F3: the chip set up from nothing: 105h off and on again, then every register of both parts as at the power-on, and the tune from its start. Its memory
+; keeps the phrases.
+MN_KSH:  equ 04Ah               ; (F1's)
+mn_key: ld a,i                  ; (every 4th tick) the keyboard's row 6: F1, F2, F3 are bits 5-7, 0 down. The main program reads its own rows with
+        push af                 ; the interrupts off from the select to the read (msx/hud.asm kb_row): the row it had selected is put back
+        di
+        in a,(0AAh)
+        ld b,a
+        and 0F0h
+        or 6
+        out (0AAh),a
+        in a,(0A9h)
+        ld c,a
+        ld a,b
+        out (0AAh),a
+        pop af
+        jp po,mky1
+        ei
+mky1:   ld a,c
+        cpl
+        and 0E0h
+        ld c,a                  ; C = those down now
+        ld hl,MN_F              ; (its bits 7-5: those down at the last look)
+        ld b,(hl)
+        ld a,b
+        and 01Fh
+        or c
+        ld (hl),a
+        ld a,b
+        cpl
+        and c
+        ret z                   ; none has gone down since
+        ld c,a
+        ld a,(opl_on)           ; an OPL4's alone
+        and 3
+        cp 2
+        ret nz
+        bit 5,c
+        call nz,mn_k1
+        bit 6,c
+        call nz,mn_k2
+        bit 7,c
+        ret z
+        ld a,(opl_on)           ; F3. pw_set leaves the wave part's registers alone once opl_on tells the memory's size too (its bits 6-2): 2 meanwhile
+        push af
+        call pwd_clr
+        ld a,2
+        ld (opl_on),a
+        call pw_set
+        pop af
+        ld (opl_on),a
+        call pw_fm
+        ld a,(mus_q)            ; the tune's own request, as the watch's (msx/opl4/pwdet.asm pwt_pf): not with one waiting, no tune, or a fade
+        ld b,a
+        ld a,(pw_fdt)
+        or b
+        jr nz,mnk3a
+        ld a,(pw_on)
+        or a
+        jr z,mnk3a
+        ld a,(pw_tune)
+        inc a
+        ld (mus_q),a
+mnk3a:  ld de,mn_nk3
+        jr mn_kl
+mn_k1:  ld a,(sfx_qt)           ; F1: msx/isr.asm sfx's way into the requests' ring (a full one drops it). C kept
+        ld l,a
+        inc a
+        and 7
+        ld b,a
+        ld a,(sfx_qh)
+        cp b
+        jr z,mnk1x
+        ld h,0
+        ld de,sfx_qb
+        add hl,de
+        ld (hl),MN_KSH
+        ld a,b
+        ld (sfx_qt),a
+mnk1x:  ld de,mn_nk1
+        jr mn_kl
+mn_k2:  ld a,0F8h               ; F2. C kept
+        call mn_wv
+        sub 009h
+        jr nc,mnk2a
+        ld a,01Bh
+mnk2a:  ld e,a
+        ld d,0F8h
+        call okl_wr
+        ld de,mn_nk2
+mn_kl:  call mn_lnew            ; DE = its name: the log's line (BC kept)
+        ld a,0F8h
+        call mn_wv
+        call mn_h1
+        ld a,(pw_tune)
+        call mn_h1
+        ld a,(pw_on)
         jp mn_h1
 
 ; --- the start-up's lines -------------------------------------------------------------------------------------------
