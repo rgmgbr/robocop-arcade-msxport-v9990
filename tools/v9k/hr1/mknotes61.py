@@ -61,8 +61,8 @@ KNOWN = []
 PARTS = [("of a barrel, of a crate or of the police car beside POWER", "of a barrel, of a crate, of the sniper's rifle or of the police car beside POWER"),
          ("is a little more orange, and the dot of the bullets is a lighter red", "is a little more orange, the dot of the bullets is a lighter red, and the "
           "red shoes of the roof's hostage are brown"),
-         ("without an OPL4 the effects and the voices share one channel, so one may cut another short, as in every round", "without an OPL4 the effects and the voices "
-          "share one channel, so one may cut another short, as in every round, and the tune of the ten seconds after the two vehicles is softer than the arcade's")]
+         ("share one channel, so one may cut another short, as in every round", "share one channel, so one may cut another short, as in every round, and the "
+          "tune of the ten seconds after the two vehicles is softer than the arcade's")]
 PAGE = [("three keys, new in this test ROM:**", "three keys:**")]
 
 
