@@ -741,7 +741,7 @@ def refills(runs):
 # --- clicks -----------------------------------------------------------------------------------------------------------------------------------------------------
 def clicks(runs, arc=None):
     print("\nCLICKS. The music's wave jumps five times farther than it does about there: with a note's start, a level or a stop written there, at a place where the arcade's own playing\n"
-          "of the tune jumps too, and with nothing")
+          "of the tune jumps too, in every turn of a note's own wave, and with nothing")
     tot = defaultdict(lambda: [Counter(), [], {}])
     for r in runs:
         w = [(t, k, f) for t, k, f in r.ev if k in ("0", "1") and (0xB0 <= int(f[0], 16) <= 0xB8 or int(f[0], 16) in CARRIERS or 0x40 <= int(f[0], 16) <= 0x55)] if r.opl else \
@@ -761,6 +761,10 @@ def clicks(runs, arc=None):
                     now = next((x for x in tn if x[0] <= at < x[1]), None)
                     if now and np.any(np.abs(arc["steps"].get(int(TUNES[now[2]][1:], 16), np.zeros(0)) - (at - now[0])) < 0.05 + 0.0012 * (at - now[0])):   # (the port's clock runs 0.09 % faster)
                         kind = "the arcade's own"
+                if kind == "nothing":               # (a bass note's wave has such a step in each of its turns: four like it within 60 ms and more are no click)
+                    d = np.abs(np.diff(r.raw(ch, at - 0.06, at + 0.06)))
+                    if len(set((np.flatnonzero(d > 0.6 * h) / r.fs / 0.004).astype(int))) >= 4:
+                        kind = "the wave's own"
                 o = tot[r.place(at)]
                 o[0][kind] += 1
                 o[2][kind] = max(o[2].get(kind, (0,)), (h, r.name, at))
