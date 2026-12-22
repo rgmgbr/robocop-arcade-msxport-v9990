@@ -482,9 +482,15 @@ tm1:
         ld (en_xf),a
         ld hl,(en_x)
         adc hl,bc
+        if J5B                  ; (hw62: obj_after asks for the margin with the new x, $76EE-$7712, and lets the wall's probe, $7762, give the
+        push hl                 ; old one back only after it: a chainsaw man who came down against a wall as he left the view was asked for
+        push bc                 ; at his old x, was still in, and came back)
+        push de
+        else
         bit TFB_WALL,(iy+TR_FLAGS)
         call nz,tm_wall
         ld (en_x),hl
+        endif
         ld de,(cam_x)           ; (x - cam_x is x - the view's left + 256)
         or a
         sbc hl,de
@@ -493,7 +499,20 @@ tm1:
         ld e,(iy+TR_MX)
         ld d,(iy+TR_MX+1)
         call tm_win
+        if J5B
+        pop de
+        pop bc
+        pop hl
+        jr c,tm_in
+        ld (en_x),hl            ; (gone; its slot keeps the new x, as $76D4 writes it first)
+        jr tm_gone
+tm_in:
+        bit TFB_WALL,(iy+TR_FLAGS)
+        call nz,tm_wall
+        ld (en_x),hl
+        else
         jr nc,tm_gone
+        endif
         ld a,(st_flags)
         rrca
         jr nc,tm_y
@@ -765,6 +784,13 @@ tht_a:
         ld a,(iy+TR_KNOCK)
         or a
         jr z,tht2
+        if J5B                  ; (hw62: $57C0 tst.b $FFB54F, $57C6 bne: in a new life's ticks without losses a toucher with a knock-back
+        ld b,a                  ; leaves before it and before its bounce; the hostage and her taker hopped off him as he blinked. One
+        ld a,(r_invul)          ; without, $57BC, bounces all the same)
+        or a
+        ret nz
+        ld a,b
+        endif
         if J5B                  ; (hw61: the tick's first toucher decides his side, $57E8: $FFB3C7 is written only while it is 0; two
         ld hl,r_knock           ; falling beams in one tick threw him to the wrong side)
         inc (hl)
@@ -1008,7 +1034,14 @@ tsh2:
         bit TFB_ARMOUR,(iy+TR_FLAGS)
         jr z,tsh3
         cp 3
+        if J5B                  ; (hw62: $4B40-$4B4C leave obj_step3 at the first shot of weapons 0 to 2 that meets an armoured thing: one a
+        jr nc,tsh3              ; tick is spent on it, the others fly on; all three of a burst ended in it at once)
+        pop hl                  ; (the way back into th_scan and its loop's count go; the carry is still cp's: th1 leaves the boxes and the
+        pop bc                  ; shots for his punch and its touch, as obj_step4 and obj_step5 still run)
+        ret
+        else
         ret c
+        endif
 tsh3:
         ld e,a
         ld d,0

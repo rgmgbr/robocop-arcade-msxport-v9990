@@ -752,8 +752,11 @@ record whenever the inputs, state or frames shown change).
     `FUN_65CC` turns it back (or jumps, -10 px a tick, when +$2D asks).
   - `obj_after`: x += +$A (or +$32 while bouncing), y += +$E; gone at x <= camera - mx or x >
     camera + 256 + mx (y the same with my), mx = my = 128 for types $01, $02, $2B ($78EA: words x, y
-    by type x 4; every type's below, 2026-11-12);
-    gravity 1 px a tick, at most 7, with the ground probes ($79A2) when +$27 bit 2.
+    by type x 4; every type's below, 2026-11-12). Both are asked of the new x and y ($76EE-$7738) before
+    the wall's probe ($7762) gives an old x back: who meets a wall with the new x past the margin is gone
+    (REA; MAME, round 5's walk h38, tick 230: a chainsaw man at x 387 with the camera at 509. Round 5 does
+    so since step HW62; the other types' move, msx/enemies.asm en_move, and the closed rounds' banks ask
+    after the wall). Gravity 1 px a tick, at most 7, with the ground probes ($79A2) when +$27 bit 2.
   - Boxes (`FUN_7DC2`): lists of (dx, dy, half w, half h) round a centre, dx mirrored by the
     facing; two overlap when |dx| < w1 + w2 and |dy| < h1 + h2. The thugs' ($D334 -> $D3E8): (0,
     -30, 8, 30), frame 5 (0, -17, 8, 17). RoboCop's shots ($CB0E by weapon and direction): across
@@ -793,10 +796,14 @@ record whenever the inputs, state or frames shown change).
     $585A[type] (word) is negative bounces off him ($5706: +$32 = $58B6[type], signed by side);
     one at 0 or more, unless $FFB54F, writes $596E[type] into $FFB3C7 when it is 0, negated when his
     x is less than its x ($57DA): the first toucher of a tick decides ($57E8 tst.b, $57EE bne, $57F0; two
-    falling beams of round 5 in one tick: to the other side in test ROM 60, step HW61). $596E (46 bytes, types 0-$2D): the bike ($05) and ED-209 ($2C)
-    32; types $03, $04 and $0E 8; $0C and $20 48; $12-$14, $16, $21-$25, $2A, $2D 32; $1C 16. The
-    explosion $0E never touches (+$27 0). An object does not touch him in his state 4 (`$562C`),
-    nor count down its 24 ticks between touches then.
+    falling beams of round 5 in one tick: to the other side in test ROM 60, step HW61). One at 0 exactly
+    ($03, $04: the taker and his hostage) bounces off him too ($57F8), but not while $FFB54F: $57C0, $57C6
+    leave before both (REA; MAME, round 5's walk h04 played again with $FFB54F held at $60 from tick 3370:
+    the taker's touch at 3378 leaves +$32 and $FFB3C7 at 0, without it 8.0 and -8. Round 5 so since step
+    HW62: they hopped off him as he blinked). $596E (46 bytes, types 0-$2D): the bike ($05) and ED-209
+    ($2C) 32; types $03, $04 and $0E 8; $0C and $20 48; $12-$14, $16, $21-$25, $2A, $2D 32; $1C 16. The
+    explosion $0E never touches (+$27 0). An object does not touch him in his state 4 (`$562C`), nor
+    count down its 24 ticks between touches then.
   - `player_hit_check` ($18184): with $FFB3C7 set (and $FFB236 bits 7-6 clear) `player_hit_a`
     ($18268) sets $FFB241 from the table $1828A by the flag's index (0: 2, 1: 3, 2: 5, 4: 4) and
     the change pending ($40) unless that is the state he is in.
@@ -1256,9 +1263,14 @@ port use Easy). The port's side: docs/FULL_PORT_PLAN.md, section 8.
   256; $25, $27, $28, $2A, $2C, $2D 3,840 (never removed in practice).
 - **Armour** (`obj_step3` $4B36-$4B4C, REA, with the data at $4B74): types $11, $12, $13, $17, $18,
   $1A, $20 and $21 take damage from weapon 3 only among the shots; a weapon 0 or 1 shot is spent on
-  them. Of these his punch reaches $11, $12 and $13 alone (`punch_ok` $4CF6, read by obj_step4 only;
-  corrected 2026-12-18, JY1): the bar and the clamp lose 4 a punch (MAME: map 3's clamp 28 to 0, map 2's
-  bar 8 to 4 to 0), the slab hops away (its own entry below). $17, $18, $1A, $20 and $21 never feel his
+  them, and the first shot of weapons 0 to 2 that meets one ends the step for this tick ($4B4C bne $4B6C;
+  with any other type the next shot is looked at, $4B68 beq $4A78): each such thing takes one shot a tick,
+  the others of a burst fly on past it (MAME, 45 walks of round 5: 397 ticks with one $1D; the five with two
+  or three have as many slabs or clamps there. Round 5 does so since step HW62; the closed rounds' banks
+  spend every shot that meets one in the tick). Of these his punch reaches $11, $12 and $13 alone
+  (`punch_ok` $4CF6, read by obj_step4 only; corrected 2026-12-18, JY1): the bar and the clamp lose 4 a
+  punch (MAME: map 3's clamp 28 to 0, map 2's bar 8 to 4 to 0), the slab hops away (its own entry below).
+  $17, $18, $1A, $20 and $21 never feel his
   fist, and his attack shoots beside them (MAME j4f: 3 punches with the magnet's box in his fist's and 5
   with the press's, never their +$31 bit 0, energy 1). The damage by weapon (`weapon_damage` $4B70): 1, 1, 4, 12.
   The shots of weapons 2 and 3 are not spent: each hits an object once (+$2A keeps the shot's index).
