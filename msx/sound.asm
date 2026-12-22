@@ -2462,7 +2462,8 @@ SFX_TAB_END:
 
         if V9K
 x_snd_run:                      ; (SR1, V9K) j_snd_tick, from msx/isr.asm snd_isr (interrupts on): the tick, then
-        call x_snd_tick         ; each tick a call counted while it ran (SND_RUN, snd_isr's re-entry guard), one
+        call sr_now             ; (HW61: an effect's ring first: the tick may come at the end of the V9990's blank work, 60 lines
+        call x_snd_tick         ; after the VBL's refill) each tick a call counted while it ran (SND_RUN, snd_isr's re-entry guard), one
         di                      ; after another with the interrupts off between them; back with the interrupts
         ld hl,SND_RUN           ; off and SND_RUN 0 (snd_isr then maps the main program's banks back). Here, after
         dec (hl)                ; the tables, so that no other code of the bank moves. HL lost
@@ -2495,7 +2496,7 @@ sr_due:                         ; (HW61) between two channels of the OPL4 player
         sub (hl)
         cp 2
         ret c
-        di                      ; (ISR_RAM's routine is not another's meanwhile)
+sr_now: di                      ; (at once; the interrupts on. ISR_RAM's routine is not another's meanwhile)
         call sr_end
         ld a,(sh_a)
         ld (BANK_A000),a

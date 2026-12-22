@@ -50,6 +50,7 @@ ok_play:                        ; (HW61; msx/sound.asm x_snd_tick, before the tu
         ld c,(hl)
         call ok_its
         call c,okc1
+        call sr_now             ; an effect's ring filled behind each: the V9990's blank work may come in next, and line 0's refill late
         jr ok_play
 ok_its:                         ; C = a command: carry, E = the phrase, when it is the OPL4's
         ld a,c

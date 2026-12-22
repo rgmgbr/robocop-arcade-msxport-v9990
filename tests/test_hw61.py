@@ -278,8 +278,9 @@ class Ring(unittest.TestCase):
                 self.assertEqual((len(seen), c.iff, r[L["ok_qh"]]), (7 * len(want) + 4, 1, r[L["sfx_qt"]]))
 
     def test_the_ticks_end_refills_everywhere(self):
-        """(msx/sound.asm sr_end) the refill at the music tick's end: with the interrupts on and the gate at ISR_RAM in a round and in the shooting range (pcm_fr 2:
-        msx/v9k/v9bonus.asm b9_go), with them off and the routine's own bytes left alone in the front (1); none at 50 Hz, none amid another refill"""
+        """(msx/sound.asm x_snd_run) a refill at the music tick's start and one at its end: with the interrupts on and the gate at ISR_RAM in a round and in the
+        shooting range (pcm_fr 2: msx/v9k/v9bonus.asm b9_go), with them off and the routine's own bytes left alone in the front (1); none at 50 Hz, none amid
+        another refill. The tune's own part begins with the interrupts on and the main program's bank at A000h"""
         L = self.b.lab
         own, gate = 0x1234, L["V9_GATE"]
         for fr, pal, at, want in ((0, 0, own, [(1, gate)]), (2, 0, own, [(1, gate)]), (1, 0, own, [(0, own)]), (0, 1, own, []), (2, 1, own, []), (0, 0, gate, [])):
@@ -289,12 +290,18 @@ class Ring(unittest.TestCase):
                 isr = lambda: r[L["ISR_RAM"] + 1] | r[L["ISR_RAM"] + 2] << 8                                                                       # noqa: E731
                 r[L["pcm_s"]], r[L["pcm_fr"]], r[L["pcm_pal"]] = 1, fr, pal
                 r[L["ISR_RAM"] + 1], r[L["ISR_RAM"] + 2] = at & 255, at >> 8
-                r[L["SND_RUN"]] = 1
-                c.traps[L["x_snd_tick"]] = lambda c: None
-                c.traps[L["ps_refill"]] = lambda c: seen.append((c.iff, isr()))
+                r[L["SND_RUN"]], r[L["sh_a"]] = 1, 0x25
+                write, bank = c.write, [0x25]
+                c.write = lambda a, v: bank.append(v) if a == 0xB000 else write(a, v)                                                              # noqa: B023, E731
+                c.traps[L["x_snd_tick"]] = lambda c: seen.append(("tune", c.iff, bank[-1]))                                                        # noqa: B023
+
+                def refill(c):
+                    seen.append((c.iff, isr()))                 # noqa: B023
+                    c.write(0xB000, 0x3C)                       # (its own bank)
+                c.traps[L["ps_refill"]] = refill
                 c.sp, c.iff = 0xC800, 1
                 c.call(L["j_snd_tick"])
-                self.assertEqual((seen, isr(), c.iff, r[L["SND_RUN"]]), (want, at, 0, 0))
+                self.assertEqual((seen, isr(), c.iff, r[L["SND_RUN"]]), (want + [("tune", 1, 0x25)] + want, at, 0, 0))
 
     def test_an_effects_end_leaves_the_music_alone(self):
         """(msx/sound.asm ps_free) channel 2 is the effects' alone: at an effect's end no voice of a tune is asked to be written again (the tick could be amid that
