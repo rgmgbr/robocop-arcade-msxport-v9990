@@ -73,17 +73,8 @@ class Round:
         self.l, self.lab = lab[self.far], lab
         self.m = m = Cart(Path(p + ".rom").read_bytes(), Path(p + ".code.bin").read_bytes())
         m.raw[0x100:0x100 + len(bank[31])] = bank[31]
-        self.lists(bank, lab)
         e, f = lab[31], self.l
-        self.out = []
-        self.c = c = z80mini.Z80(m, lambda q, v: self.out.append((q, v)))
-        c.inp = lambda q: 0
-        c.sp = 0xCFCE
-        self.page3(lab[30])
-        self.poke("sh_8", self.OTHER[0])
-        self.poke("sh_a", self.OTHER[1])
         self.head = f["V9H4_BANK" if n == 4 else "V9H3_BANK"]
-        self.poke("v9_hbank", self.head)
         at = self.head * 8192 + f["V9_SW_BLANK"]        # the map's runs in RAM, as the set-up leaves them
         self.runs = m.rom[at:at + 256]
         m.raw[f["SWRAM"]:f["SWRAM"] + 256] = self.runs
@@ -91,8 +82,18 @@ class Round:
         while self.runs[i] != 4 * e["SC_DIR0"]:
             i += 2 + self.runs[i + 1]
         assert self.runs[i + 1] == 3 * e["SC_DIRN"]
-        for at, v in ((e["mp_scw"] + 1, e["scroll_w2"]), (e["mp_dir"] + 1, f["SWRAM"] + i + 2)):        # the map's sites
+        for at, v in ((e["mp_scw"] + 1, e["scroll_w2"]), (e["mp_dir"] + 1, f["SWRAM"] + i + 2)):        # the map's sites, then its pieces
             m.raw[at:at + 2] = v.to_bytes(2, "little")
+        m.raw[e["mp_nbl"] + 1] = self.runs[0]
+        self.lists(bank, lab)
+        self.out = []
+        self.c = c = z80mini.Z80(m, lambda q, v: self.out.append((q, v)))
+        c.inp = lambda q: 0
+        c.sp = 0xCFCE
+        self.page3(lab[30])
+        self.poke("sh_8", self.OTHER[0])
+        self.poke("sh_a", self.OTHER[1])
+        self.poke("v9_hbank", self.head)
         m.raw[f["COLQ"]] = 0
         self.poke("m4_wpo", 0)
         self.free()
