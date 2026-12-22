@@ -523,7 +523,7 @@ def phrases(runs):
             off = next((x for x, z, v in keys if z == s and x > u + 1e-6), r.end)
             need = (r.rom.row(c)[2] - 64) / 7848.8
             by = next((d for x, d in ph if abs(x - off) < 0.002 and x > t), None)
-            tot[r.place(t)].append((r, t, c, min(1.0, (off - u) / need), "whole" if off - u >= need else f"cut by ${by:02X}" if by else "stopped"))
+            tot[r.place(t)].append((r, t, c, min(1.0, (off - u) / need), "whole" if off - u >= need else f"cut by ${by:02X}" if by else "the run's end" if off == r.end else "stopped"))
     for p in by_place(tot):
         l = tot[p]
         w = Counter(x[4] for x in l)
@@ -860,7 +860,8 @@ def mix(runs):
 # --- the verdict ------------------------------------------------------------------------------------------------------------------------------------------------
 SOFT = 3.0                                          # dB: a tune softer than round 1's by more than the arcade has it so
 REST = {0xFE: 3.0, 0xFF: 5.0}                       # seconds without music inside a round, after a fade and after a stop: round 1's 2.1 and 3.8
-WAY = {("the bonus", "round 4"): 28.0}              # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md G1)
+WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
+#                                                     G1); the attract's tune stops before COMMAND.COM as the arcade's does (docs/PORT_PLAN.md, test64), its round 14.9 s later
 WAY_MOST, HELD = 11.0, 0.060                        # (HELD: seconds without a tick of the music)
 LOST = 2.0                                          # effects lost a minute, times round 1's
 WEAK = 3.0                                          # dB: an effect or a voice softer in a place than in the first one that has it (round 1)
