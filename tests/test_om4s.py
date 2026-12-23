@@ -4,8 +4,9 @@
   in its place stops the build;
 - $29, the spikes: its row, its samples (the capture's, cut at 0.876 s with a fade to nothing and 64 zeros), the player's own code going through both banks to the end
   with every sample right, whatever the two video chips do to each other (tools/v9k/hw61/ring.py);
+- $34 and $36, the rest of the boss's shots' sounds: the rows of $14 and $0A from 5 ticks on;
 - with MAME's keys (step om1's runs, $JY_RUNS; skipped without them): asked for on the arcade's ticks, begun within a blank and a line, with an OPL4 and without
-  (tools/v9k/om4/r7snd.py); and no sound that the arcade sends in round 7 ends in an empty row of the effects' table."""
+  (tools/v9k/om4/r7snd.py); the boss's cannon and lob heard after his stomp, not on it; and no sound that the arcade sends in round 7 ends in an empty row of the effects' table."""
 import importlib.util
 import os
 import shutil
@@ -94,6 +95,18 @@ class Spike(unittest.TestCase):
         self.assertEqual(at, (self.lab["V7S_BANK"], self.lab["V7S_AT"] + 0x2000))
         self.assertEqual((at[0], NEW - (at[1] - 0xA000)), (self.lab["V4TE_BANK"] - 1, n - (self.lab["V4TE_AT"] - 0x8000)))
 
+    def test_the_rest_of_his_shots(self):
+        """the boss's lob and cannon from 5 ticks on: the same samples as the whole sound's, over the banks as the player goes"""
+        import mkr7sfx
+        for c, of in mkr7sfx.REST.items():
+            rest, whole = self.b.pcm(c), self.b.pcm(of)
+            self.assertEqual(rest, whole[mkr7sfx.LATER:])
+            self.assertGreater(len(rest), 5900)
+        self.assertEqual(mkr7sfx.rest([3, 0xC0, 0xB6, 0, 16, 1, 0, 2], 300), [4, 0x2C, 0xA0, 0xD4, 14, 1, 0, 2])      # (past B7BFh: the next bank)
+        self.assertEqual(mkr7sfx.rest([3, 0xC0, 0xB6, 0, 16, 1, 0, 2], 255), [3, 0xBF, 0xB7, 1, 15, 1, 0, 2])
+        with self.assertRaises(SystemExit):
+            mkr7sfx.rest([3, 0, 0xA0, 0, 5, 1, 0, 2], 1100)
+
     def wrong(self, rom):
         """what is wrong with its bytes in ROM"""
         a, first = self.lab["V7S_BANK"] * BANK + self.lab["V7S_AT"] - 0x8000, NEW - (self.lab["V7S_AT"] - 0x8000)
@@ -161,15 +174,18 @@ class Asked(unittest.TestCase):
         cls.s, cls.rom = r7snd, r7snd.Rom(PRE)
         cls.cap = r7snd.capture(cls.rom, CAP)
 
-    def told(self, prefix, opl, until):
-        """(the ticks at which the arcade sends $29, the port's, the ones never begun, the longest wait, wrong samples) in n7t"""
+    def heard(self, prefix, run, opl, until):
         import r7cmp
         play = r7cmp.play
         r7cmp.play = lambda *a, **k: play(*a, until=until, **k)
         try:
-            lg, v = self.s.heard(prefix, "n7t", self.s.Rom(prefix), opl)
+            return self.s.heard(prefix, run, self.s.Rom(prefix), opl)
         finally:
             r7cmp.play = play
+
+    def told(self, prefix, opl, until):
+        """(the ticks at which the arcade sends $29, the port's, the ones never begun, the longest wait, wrong samples) in n7t"""
+        lg, v = self.heard(prefix, "n7t", opl, until)
         v = [s for s in v if s.cmd == SPIKE]
         m = [s.tick for s in self.s.arcade("n7t", self.cap, sorted(lg.T)) if s.cmd == SPIKE]
         return m, [s.tick for s in v], [s.tick for s in v if s.heard is None], max(s.late for s in v), sum(s.bad for s in v)
@@ -183,16 +199,39 @@ class Asked(unittest.TestCase):
             self.assertEqual(bad, 0)
             self.assertLessEqual(len(none), 2 if not opl else 0)            # (without an OPL4 a voice holds the one slot)
 
+    def emptied(self, folder, *rows):
+        """the build with these rows' lengths 0"""
+        for f in Path(PRE).parent.glob(Path(PRE).name + ".*labels"):
+            shutil.copy(f, Path(folder) / f.name)
+        r = bytearray(Path(PRE + ".rom").read_bytes())
+        for c in rows:
+            a = self.rom.lab["SND_BANK"] * BANK + self.rom.lab["sfx_tab"] - 0x8000 + 8 * c
+            r[a + 3:a + 5] = b"\0\0"
+        pre = str(Path(folder) / Path(PRE).name)
+        Path(pre + ".rom").write_bytes(r)
+        return pre
+
+    def his_gun(self, prefix, opl):
+        """(his stomps that a shot came with, those whose shot's rest was asked for 5 ticks on, the seconds of it heard) in n7w2's fight"""
+        lg, v = self.heard(prefix, "n7w2", opl, 1330)
+        of = {0x14: 0x34, 0x0A: 0x36}
+        at = {(s.tick, s.cmd) for s in v}
+        shot = [(s.tick, of[c]) for s in v if s.cmd == 0x20 for c in of if (s.tick, c) in at and any(o.type == 0x2D for o in lg.O.get(s.tick, []))]
+        return shot, [q for q in shot if any((q[0] + k, q[1]) in at for k in (5, 6, 10, 11))], sum(s.heard or 0 for s in v if s.cmd in of.values())
+
+    def test_his_gun_is_heard(self):
+        """round 7's boss: the arcade plays his cannon and his lob beside his stomp; the one slot gives them the time after it"""
+        for opl in (1, 0):
+            shot, rest, sec = self.his_gun(PRE, opl)
+            self.assertGreater(len(shot), 10)
+            self.assertGreaterEqual(len(rest), len(shot) - 1)               # (the last before he goes)
+            self.assertGreater(sec, 2.0)
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.his_gun(self.emptied(d, 0x34, 0x36), 1)[2], 0)
+
     def test_a_row_left_empty_is_told(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in Path(PRE).parent.glob(Path(PRE).name + ".*labels"):
-                shutil.copy(f, Path(d) / f.name)
-            r = bytearray(Path(PRE + ".rom").read_bytes())
-            a = self.rom.lab["SND_BANK"] * BANK + self.rom.lab["sfx_tab"] - 0x8000 + 8 * SPIKE
-            r[a + 3:a + 5] = b"\0\0"
-            pre = str(Path(d) / Path(PRE).name)
-            Path(pre + ".rom").write_bytes(r)
-            self.assertEqual(self.empty(self.s.Rom(pre)), {SPIKE})
+            self.assertEqual(self.empty(self.s.Rom(self.emptied(d, SPIKE))), {SPIKE})
 
     def empty(self, rom):
         """the commands of every run of round 7 that end in an empty row and are heard in the arcade"""

@@ -22,6 +22,7 @@ b5_tk:     equ B5O+7           ; word: +$1A
 b5_str:    equ B5O+9           ; the ticks to its next stride (+$1C)
 b5_x0:     equ B5O+10          ; word: where its walk began (+$3A)
 b5_fa:     equ B5O+12          ; (V9K) 1: the round's tune fades, nobody waits any more (b5_wait)
+b5_gs:     equ B5O+13          ; (V9K, om4s) the sound of his last shot that goes on after the stomp's (b5s4; 0: none)
 b5_hp:     equ B5O+15          ; its energy (+$17; 0: its death script)
 b5_vx:     equ B5O+18          ; this tick's stride (-16, 0, +16; +$A's whole pixels)
 b5_ph:     equ B5O+16          ; (F10d2) 1: this punch of his has hit it
@@ -68,6 +69,9 @@ b5i1:
         ld (b5_vx),a
         ld (b5_die),a
         ld (b5_dw),a
+        if V9K
+        ld (b5_gs),a
+        endif
         inc a                   ; (the spawn's tick counted: walk1's voices at 707, 755, 851 from 692's spawn)
         ld (b5_vc),a
         ret
@@ -271,10 +275,32 @@ b5s2:                           ; its stomp (FUN_B9BC: $BDBC[frame] 0, frames 1 
         cp 1
         jr z,b5s3
         cp 5
+        if V9K
+        jr nz,b5s4
+b5s3:
+        xor a
+        ld (b5_gs),a
+        else
         ret nz
 b5s3:
+        endif
         ld a,020h
         jp sfx
+        if V9K                  ; (om4s) the arcade plays his shot ($0A the cannon, $14 the lob, asked for in the stomp's own tick)
+b5s4:                           ; beside his stomp, on another voice; here the one slot keeps the stomp, and his gun was never heard.
+        ld a,(b5_gs)            ; The stomp is loud for 0.2 s, the shot steady for longer: so from the next stride on, 5 ticks
+        or a                    ; later, the rest of the shot's sound (tools/v9k/om4/mkr7sfx.py's rows, begun where it stands by
+        ret z                   ; then) in the stomp's place, at the shots' priority; and again at each stride up to the next
+        ld c,a                  ; stomp when another sound has cut it, as the arcade's goes on under the others
+        ld a,(pcm_s+16)         ; (msx/sound.asm PS_CMD: the slot's last command)
+        cp c
+        ret z
+        cp 020h
+        ld a,01Dh               ; (a stop of the stomp's voice)
+        call z,sfx
+        ld a,c
+        jp sfx
+        endif
 
 b5_fire:                        ; on a stride onto frame 1 or 5 (+$1C 4, $BDBC 0): it faces him; walking left a type-8
         ld a,(b5_str)           ; shot (obj_muzzle's $6F92 record: speed 64, direction 0, mirrored), walking right a
@@ -384,12 +410,15 @@ b5j2:
         call eb_fire
         pop bc
         pop ix
-        if V9K
-        ret                     ; (om5) at its own speed from its first move on (msx/v9k/v9gate5.asm j7_sp)
-        else
         ld a,(ix+0)
         cp c
         ret nz                  ; (not made: out of the view)
+        if V9K                  ; (om5) at its own speed from its first move on (msx/v9k/v9gate5.asm j7_sp)
+        add a,a                 ; (om4s) its sound from the next stride on (b5s4): type 7 $34, 8 $36
+        add a,034h-2*7
+        ld (b5_gs),a
+        ret
+        else
         ld e,b
         ld a,c
         cp 7
