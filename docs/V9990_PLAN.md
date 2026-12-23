@@ -12365,3 +12365,31 @@ tools/v9k/map5.mk (`make -f`); n7n is the clear walk, n7q the quiet one. The scr
 change:** docs/dossiers/F10_map5.md 104 and msx/far6.asm 2466 (the robots' boxes), msx/fighters.inc 1671 and 1782 ("and his punch").
 
 **Left:** other difficulties; the second player's turn; how many the rule "nobody is left out" will hold back here, and for how long: the gate's replay on these runs with the drawing's records.
+
+## OM3 (2026-12-22): round 7's pictures as data for the V9990, the model and the proof
+
+The OMNI headquarters' layers, cells, colours, records and boss, for the steps that draw them (OM2, OM4, OM5). `make -f Makefile -f tools/v9k/r7pic.mk v9r7` writes build/v9k/r7; the generator and its tools: tools/v9k/om3/, on rounds 4's
+and 5's (tools/v9k/jy3, nf3, imported, not touched). The reports are in build/archive/om3 (iCloud): format.md (what differs from round 4's files), pictures.md (losses, proof, lines, rules read off the captures), lines.txt (the sprites a line with
+the gate off), previews/ (ten pairs). No emulator was run and nothing in msx/ or the Makefile was changed; the pictures were not yet drawn by the ROM.
+
+**Verified (V):**
+- **V [OM3] the pictures against the arcade:** the model (tools/v9k/om3/v9pic7.py) draws from the files alone. 1,596 of 1,596 snapshots of OM1's 20 runs equal, 32,091 of 32,096 ticks: nothing missing, nothing out of place, no pixel in a band's
+  colour, none of another in the boss's entries. The five ticks (n7w2 1151-1154, n7x 1173) are those whose own list the arcade has only half written. The proof was given five faults (a piece 1 px off, a covering cell away, the boss 1 px off, two bands at a
+  wrong line) and told each.
+- **V [OM3] the memory:** layer A 422 patterns, layer B 39, the boss's place 170, the boss 1,324, the store 2,497 keys: all in VRAM at once, so no stream has to be sent in play. In the ROM: the head 39,610 bytes (5 banks), the tile maps 7,112 (one
+  bank), the streams 42,700. 239 cells are round 7's own; 237 come from round 4's streams.
+- **V [OM3] the scenes of bank 0:** three, from camera x 256, 500, 800. At the 42 changes in the runs, the switch to the boss's place among them, no pixel on the screen changes; with a wrong scene the check tells 21,916.
+- **V [OM3] the robots' colours:** bank 1's entries 4, 8, 13 and 14 are worn by the sniper's records and the robots' alone (every record looked at). They are the sniper's before camera x 800, the robots' from there on: dE 2.7.
+- **V [OM3] the boss:** eight entries of bank 0, his alone under window line 59, written by the band of the traffic light's line; his first line is 71. dE 2.6, in his flash 4.0; his pens' eight groups are the best of all partitions. With nine entries he
+  would be at 2.05, but two of the walls' greys would become one under line 62. The flash is the same run with greens: no picture of his is stored twice.
+- **V [OM3] the lines with the gate off** (32,116 ticks, the boss in layer A, the HUD and the flights' covering cells counted): over 16 in 30.0 % of the ticks (the street 2.0 %, the windows 34.9 %, the bridge 59.5 %, the robots 51.7 %, the boss 30.5 %), 35 at
+  most; over 125 in the picture in 378 ticks, 143 at most. Nearly all of it on lines 0-43, the HUD's seven, the windows' gunmen and the troopers.
+- **V [OM3] hue and lightness by pen:** no pen's hue is turned over 40 degrees but one grey-green of the crates (1.5 % of them, khaki, as on round 5); a pale tan of the spikes (0.5 %) is grey.
+- **V [OM3] in turn at every tick:** the robot's bomb and the boss's lob have two pictures that change each tick; the sniper's and the cannon's flash has a second picture in its third and fourth tick.
+- **V [OM3] the build:** the whole make, the generator alone and a second folder give the same 35 files; rounds 1, 2, 4 and 5 keep their bytes; tests/test_om3.py, 14 tests, each check shown to fail on a changed copy.
+
+**Inferred (I):**
+- the light's band (V9_BL_LT, lt_on) serves the boss without a change to the shared interrupt code: read in msx/v9k/v9r.asm, not run;
+- the thug $01 stands farther from the arcade here (5.0-7.2) than on rounds 4 and 5 (3.2-4.4) because he wears the blue-grey palettes 24 and 26, whose four shades have two entries in bank 3.
+
+**Known differences, for the notes of the test ROM:** the far building at the right edge beside the boss is plain grey on window lines 66-75; the flamethrower's men are one shade darker; $1B's wood too.
