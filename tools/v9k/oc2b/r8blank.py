@@ -15,9 +15,11 @@ from machine import Build, Machine, enter  # noqa: E402
 from r8pilot import Course8  # noqa: E402
 
 
-def ends(prefix, mode, opl=0, drift=0.37):
-    """{bytes in the queue: Counter of the line on which it had been sent}"""
+def ends(prefix, mode, opl=0, drift=0.37, patch=None):
+    """{bytes in the queue: Counter of the line on which it had been sent}; patch: a function of the build (tests/test_oc2b.py: a wrong input)"""
     b = Build(prefix)
+    if patch:
+        patch(b)
     S = b.far(50)
     m = Machine(b, opl)
     m.run(until=8.0)

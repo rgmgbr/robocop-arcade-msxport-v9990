@@ -507,7 +507,7 @@ V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/
 	R8S=$(BUILD)/v9k/r8sfx/r8s.bin V9H8=$(V9G8)/v9h.bin)
 V9R8BANK0 ?=
 #   (oc2b) round 8's own cells, the scenery's patterns, layer A's of the walk with the last of the big robots', the robots' two others, the robots' names
-V9R8TAILS ?= $(if $(filter 55,$(LAB)),,V8CE9=$(V9G8)/ce9.zx0 V8SCN=$(V9G8)/scn.zx0 V8WR2=$(V9G8)/wr2.zx0 V8RB0=$(V9G8)/rb0.zx0 V8RB1=$(V9G8)/rb1.zx0 V8RBN=$(V9G8)/rbn.zx0)
+V9R8TAILS ?= $(if $(filter 55,$(LAB)),,V8CE9=$(V9G8)/ce9.zx0 V8CEA=$(V9G8)/cea.zx0 V8SCN=$(V9G8)/scn.zx0 V8WR2=$(V9G8)/wr2.zx0 V8RB0=$(V9G8)/rb0.zx0 V8RB1=$(V9G8)/rb1.zx0 V8RBN=$(V9G8)/rbn.zx0)
 V9R8ARGS = $(if $(V9ZT_ON),$(foreach b,$(V9ROOMS),--room $(b)) $(foreach b,$(V9PIECES),--piece $(b)) $(foreach b,$(V9PATS) $(V9R8TAILS),--stream $(b)) \
 	--late V9P --late FAR32 --late TITLE+3 --then $(foreach b,$(V9R8BANKS),--fill $(b)) $(foreach b,$(V9R8BANK0),--fill64 $(b)))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)

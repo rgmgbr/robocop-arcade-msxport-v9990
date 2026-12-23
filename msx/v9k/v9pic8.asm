@@ -538,6 +538,23 @@ m8c2:   ld de,LF_LEN
         djnz m8c1
         ret
 
+; --- a dome robot's own picture (msx/v9k/v9mach7.asm m7_ro1: IX = its record, HL = N7_ROBOT): HL = its records (A kept). One whose place stands above
+; the window's line N8_ROB_Y0 shows some of itself where the weapon's icon has one of bank 1's entries: the second ones do without it
+m8_rtop: push af
+        ld l,(ix+en_y-en_on)
+        ld h,(ix+en_y-en_on+1)
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ld de,-N8_ROB_Y0
+        add hl,de
+        add hl,hl               ; CY: above it
+        ld hl,N8_ROBTOP
+        jr c,m8rt1
+        ld hl,N8_ROBOT
+m8rt1:  pop af
+        ret
+
 ; --- the turrets $1F, 34 of the 46 fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S a slot's five), behind the enemies (H4_L1)
 m8_tur: ld hl,FF_ST
         ld ix,m8_fit
