@@ -268,8 +268,10 @@ class Check(n4chk.Check):
                 put("bomb's burst", self.ety[0x0E][0] + 6 * (calls >> 2) + 1, x - 1, y + 23)
             else:
                 put("bomb", N("BOMB") + (w >> 1 & 1), x, y + (24 if w & 0x80 and not w & 0x40 else 0))
+        self.groups = [[0, self.ncov], None, [self.ncov, len(out)]]                                          # (what gives way: gives_way)
         self.seen["RoboCop"] += len(me := self.robocop(p)) > 0
         out += me
+        self.groups[1] = [len(out), len(out) + len(gren)]
         for q in gren:
             put("grenade", *q)
         for r in SPIKES:
@@ -341,8 +343,6 @@ class Check(n4chk.Check):
                 self.struck[r] = p.tick
             self.energy[r] = e
             p.hit[r] = 0 <= p.tick - self.struck.get(r, -9) < 2
-        if p.b(L["r_state"]) == 6:                              # (his death: the next life's lights begin anew)
-            self.came = {}
         self.clock, self.at = self.clock + (0 if p.b(L["r_seq"]) & 3 else p.tick - self.at), p.tick
         p.light = []
         for i, (x, at, first) in enumerate(LIGHTS):
@@ -471,7 +471,29 @@ class Check(n4chk.Check):
             new += [[self.o["N7_COVER"] + cells[j][2], cells[j][0], cells[j][1], 0] for j in sorted(hit)]
         self.seen["covering cells"] += len(new)
         objs[self.ncov:self.ncov] = new
+        for g in self.groups[1:]:
+            g[0], g[1] = g[0] + len(new), g[1] + len(new)
         return objs
+
+    def gives_way(self, p, objs, cam, blink):
+        """(om4d; msx/v9k/v9mach7.asm m7_end) Where a line of the table has more than 16 sprites, the explosions, the grenades and the shots of both sides (their sparks, the
+        robots' bombs) stand behind everything else, each group for itself when a piece of it stands on such a line, the shots last of all"""
+        sat = np.frombuffer(bytes(p.e(0x3400, 4 * p.e(0x3915)[0])), np.uint8).reshape(-1, 4)
+        n = np.zeros(272, int)
+        for y in sat[(sat[:, 3] & 0x10) == 0, 0].astype(int):
+            at = y + 1 & 255
+            n[(at if at < 212 else at - 256) + 16:(at if at < 212 else at - 256) + 32] += 1
+        n = n[16:228]
+        if bytes(p.e(self.X["LINECNT"], 212)) != bytes(n.astype(np.uint8)):
+            self.bad("the lines' counts", p)
+        if n.max() <= 16 or self.boss(p):                       # (with the boss there who stands behind him is last and stays last)
+            return objs
+        go = []
+        for name, (a, b) in zip(("the explosions", "the grenades", "the shots"), self.groups):
+            if any((n[max(0, q[1]):max(0, q[1] + 16)] > 16).any() for o in objs[a:b] for q in self.pieces(o[0], o[1] - cam[0], o[2] - cam[1] - 36, blink)):
+                self.seen[name + " give way"] += 1
+                go += range(a, b)
+        return [q for i, q in enumerate(objs) if i not in set(go)] + [objs[i] for i in go]
 
     def text(self, p):
         return n4chk.Check.text(self, p)
@@ -500,11 +522,6 @@ class Check(n4chk.Check):
         """whether a piece of an object lies in the window"""
         return bool(list(self.pieces(q[0], q[1] - p.w(self.L["cam_x"]) - 256, q[2] - p.w(self.L["cam_y"]) - 36, p.n & 1)))
 
-    def bullet(self, n):
-        o, e = self.o, self.e
-        return isinstance(n, int) and (0 <= n - e["V9_EBD_BASE"] < 32 or 0 <= n - e["V9_EBF_BASE"] < 16 or 0 <= n - o["N7_SPARK"] < 2 or o["N7_FLAME"] <= n < o["N7_TURRET"]
-                                       or o["N7_SHELL"] <= n < o["N7_SPIKE"] or o["N7_FB"] <= n < o["N7_ROBOT"] or 0 <= n - o["N7_FBF2"] < 9)
-
     def letters7(self, p, first, ns):
         """STAGE CLEAR's sprites' places (msx/v9k/v9text.asm sc_hud: the first behind the HUD's, whose cells are in no key's slot)"""
         if p.b(self.L["ED_PH"]) < 3:
@@ -516,8 +533,8 @@ class Check(n4chk.Check):
     def begin(self, run, a, b, step, bad):
         self.run_name, self.res, self.sheet, self.arc = run, [], [], collections.Counter()
         self.pics, self.shown, self.buf, self.cap0, self.nwin = {}, [], None, None, []
-        self.a, self.bb, self.step, self.nbad, self.tk = a, b, step, bad or 0, 0
-        self.energy, self.struck, self.came, self.clock, self.at = {}, {}, {}, 0, 0
+        self.a, self.bb, self.step, self.nbad, self.tk, self.twice, self.cr = a, b, step, bad or 0, 0, 0, -1
+        self.energy, self.struck, self.came, self.clock, self.at, self.new = {}, {}, {}, 0, 0, 10 ** 6
         self.seats = Slots(self)
         self.b7_lw = int(re.search(r"^b7_lw:\s+equ \$(\w+)", Path(self.prefix + ".far46.labels").read_text(), re.M)[1], 16)
         self.depth = collections.Counter()
@@ -539,6 +556,11 @@ class Check(n4chk.Check):
         c.step = tick
         self.lg = r7cmp.Log()
         c.play()
+
+        def on(_):                                              # (the ticks go on when the course is over)
+            self.tk += m.peek("st_map") == 5
+            return False
+        m.stop_at("tk_go", None, on)
         end = m.t + after
         while m.t < end:
             m.run(1.0)
@@ -556,6 +578,7 @@ class Check(n4chk.Check):
             new = r7cmp.death(tr)[1]
             tr = {n - (r7cmp.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + r7cmp.DRAW}
         self.begin(run, a, b or max(tr), step, bad)
+        self.new = new if die else self.new
         self.alias, self.looks = {}, {}
         self.arcm, self.arcs, self.both, self.alone, self.alonex, self.orders, self.orderx = None, [], collections.Counter(), collections.Counter(), {}, collections.Counter(), {}
         if arcade:
@@ -570,7 +593,9 @@ class Check(n4chk.Check):
 
     def poke(self, m, n):
         """at every tick's start: the breaks set at the first; the frames looked at when the room for them is full"""
-        self.tk = n
+        v = m.peek("cr_tk")                                     # (an interrupt that comes at tk_go itself returns there: the break stops twice in one tick; cr_tk tells)
+        self.twice += n > 3 and v == self.cr
+        self.cr, self.tk = v, n - self.twice
         if n == 1:
             ram = np.ctypeslib.as_array(C.cast(m.L.m_ptr(m.m, 9), C.POINTER(C.c_uint8)), (256 * 1024,))
             self.ram = ram
@@ -601,10 +626,11 @@ class Check(n4chk.Check):
         return self.X["v9_pic"] + b.index(b"\xdd\xe5\xfd\xe5")
 
     def at_shown(self):
-        """behind the blank's ld (v9_shown),hl"""
-        b = bytes(self.ram[SEG * 16384:SEG * 16384 + 0x1900])
-        i = b.index(b"\x22" + struct.pack("<H", self.X["v9_shown"]))
-        return i + 3
+        """the blank's write of the sprite table (msx/v9k/v9r.asm vq_nd: ld a,3, ld de,0FE00h, call wadr_i). Not its ld (v9_shown),hl: the music that a V9958 interrupt has left
+        waiting plays before that, with an OPL4 for more than a frame, and a second blank inside it shows the same picture once more"""
+        b, q = bytes(self.ram[SEG * 16384:SEG * 16384 + 0x1900]), b"\x3E\x03\x11\x00\xFE\xCD"
+        assert b.count(q) == 1
+        return b.index(q)
 
     def snap(self, s):
         return bytes(self.ram[s * 16384:(s + 1) * 16384])
@@ -620,7 +646,7 @@ class Check(n4chk.Check):
         if self.page0(m, self.X["v9_pic"]):
             n = m.peek(self.X["v9_npic"], 2) - 1 & 0xFFFF
             fr, ln = m.L.m_get(m.m, 7), m.L.m_get(m.m, 6)
-            if n in self.pics:
+            if n in self.pics and not any(k == n for _, k, _ in self.shown):
                 self.pics[n].end = self.snap(SEG)
                 self.shown.append((fr + (1 if ln >= 200 else 0), n, ln))
         return False
@@ -734,24 +760,21 @@ class Check(n4chk.Check):
         back[self.ncov:self.ncov] = [False] * (len(objs) - k)
         if boss:
             self.seen["the boss" + " green" * boss[4]] += 1
+        whose = {id(q): f for q, f in zip(objs, back)}
+        objs = self.gives_way(p, objs, cam, blink)
+        back = [whose[id(q)] for q in objs]
         if self.spoil:                                          # (tests/test_om2b.py: a fault put into the list, which the check must find)
             self.spoil(objs)
         if p.seats != p.e(self.b7_lw, 8) and not self.seats.made:
             self.bad("the arcade's slots", p, f"{p.e(self.b7_lw, 8).hex(' ')} for {p.seats.hex(' ')}")
         hold = p.b(self.L["V9_HOLD"])
         st = {"cam": list(cam), "objs": objs, "behind": back, "blink": blink, "text": self.text(p), "red": self.red(p), "boss": boss}
+        st["clear"] = p.e(self.build.far(34)["V9P_HUDC"] + 3)[0] == 27                            # (the HUD's call is FAR34's sc_hud: FAR_AT+27)
         hud = self.d.hud(st)
         ns = p.e(0x3915)[0]
         real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)), back)
         k = next((i for i in range(max(len(real), len(exp))) if i >= len(real) or i >= len(exp) or real[i][:2] != exp[i][:2] or real[i][3] != exp[i][3]
                   or not (exp[i][4] or real[i][2] in (exp[i][2], 0xFFF))), None)
-        if k is not None and sorted(q[:2] + (q[3],) for q in real) == sorted(q[:2] + (q[3],) for q in exp):
-            order = [q for q in exp if not self.bullet(objs[q[5]][0])] + [q for q in exp if self.bullet(objs[q[5]][0])]
-            if [q[:2] + (q[3],) for q in real] == [q[:2] + (q[3],) for q in order]:                  # (r4_solb: the bullets last where a line of theirs has more than 16)
-                self.seen["the bullets last"] += 1
-                w = sorted(range(len(objs)), key=lambda i: self.bullet(objs[i][0]))
-                objs[:], back[:] = [objs[i] for i in w], [back[i] for i in w]
-                k = None
         if k is not None:
             self.bad("the table", p, f"entry {k} of {len(real)} for {len(exp)}: {real[k] if k < len(real) else None} for {exp[k][:4] + (objs[exp[k][5]],) if k < len(exp) else None}; camera {cam}")
         m = self.d.draw(st, limit=16)
@@ -769,7 +792,7 @@ class Check(n4chk.Check):
                 self.nwin.append(p.tick)
                 d[:] = False
             nd.append(int(d.sum()))
-            if (letters or p.b(self.L["r_state"]) == 6 or self.closing) and not f.any():     # (closed: what comes next is the front's, or another picture)
+            if (letters or self.closing or p.b(self.L["r_state"]) == 6 and not p.b(self.L["lives"])) and not f.any():   # (closed: what comes next is the front's, or another picture)
                 break
         if hold and p.tick <= 1:                                # (the round's first picture stands ready behind PLAYER 1 READY?: from its opening on)
             k9 = len(nd)
@@ -778,10 +801,11 @@ class Check(n4chk.Check):
             nd = nd[k9:] or [0]
         self.res.append((p.n, p.tick, cam, max(nd), k, len(frames), hold, int(m.count.max())))
         t = p.tick + 1                                          # (the port's state before its tick n is MAME's after tick n; this picture is of the state after it)
+        t += r7cmp.DRAW if t > self.new else 0
         if self.arcm and t in self.arcm.run.ticks and t in self.arcm.run.own:
             self.arc["ticks"] += 1
             s = self.arcm.state(t)
-            s["text"], s["blink"], s["red"] = st["text"], blink, st["red"]
+            s["text"], s["blink"], s["red"], s["clear"] = st["text"], blink, st["red"], st["clear"]
             q = self.d.draw(s, limit=16)
             c = q.banks[np.arange(212)[:, None], q.ent]
             n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())

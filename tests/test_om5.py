@@ -101,14 +101,18 @@ class Boss(unittest.TestCase):
                 if q.type == 2 and q.var == 1 and (q.slot, "in") not in c.seen_now:
                     cls.seen.setdefault((q.x, q.y), c.n)
             c.seen_now = {(q.slot, "in") for q in c.objs if q.type == 2 and q.var == 1}
-            if c.ed == 1 and not cls.lock:
-                cls.lock = m.clone()
             if c.ed == 2 and not cls.there:
                 cls.there = m.clone()
+
+        def the_end(q):                                                     # the tick in which the street ends, as his rules ask who waits
+            cls.lock = cls.lock or q.clone()
+            return False
+        m.stop_at(cls.f["b5_wait"], cls.f.get("FAR26_BANK", g.get("FAR26_BANK")), the_end)
         c.seen_now, c.read = set(), read
         cls.over, cls.course, cls.g = c.play(), c, g
         for q in (cls.lock, cls.there):
-            q.br.pop(g["sfx"], None)                                        # (the course's list of the sounds is its own)
+            q.br.pop(g["sfx"], None)                                        # (the course's list of the sounds is its own, and so are its places)
+            q.br.pop(cls.f["b5_wait"], None)
 
     def ticks(self, m, n, each):
         """N ticks of a clone in which he stands still, unhurt; EACH(m, k) at each tick's start, till it answers true"""
@@ -125,16 +129,16 @@ class Boss(unittest.TestCase):
         self.assertTrue(self.over, self.course.log)
 
     def comes(self, hold):
-        """the ticks from the street's end to the boss, somebody waiting in the first HOLD"""
-        m, n = self.lock.clone(), [0]
-        m.poke("W7_N", 0)
+        """the ticks from the street's end to the boss, somebody waiting in the first HOLD (the clone stands in the first one)"""
+        m, n = self.lock.clone(), [1]
+        m.poke("W7_N", 1 if hold else 0)
         m.poke("W7_OFF", 1)                                                 # (nobody new)
 
         def at_the_end(q):                                                  # (his rules' tick, after the crowd's: who waits is what it finds)
             n[0] += 1
             q.poke("W7_N", 1 if n[0] <= hold else 0)
             return False
-        m.stop_at(self.f["x_b5_vt"], self.bank, at_the_end)
+        m.stop_at(self.f["b5_wait"], self.bank, at_the_end)
         faded = []
 
         def each(q, k):
@@ -151,7 +155,7 @@ class Boss(unittest.TestCase):
         for hold in (1, 40, 200):
             k, f = self.comes(hold)
             self.assertEqual((k - now, f - fade), (hold, hold), hold)       # (the round's tune plays on as long)
-        self.assertIn(now, (62, 63))                                        # (T + 63; the clone stands at the tick after T's)
+        self.assertEqual(now, 63)
 
     def death(self, face):
         """a hit takes his last energy while he looks that way: [(tick, dx, dy)] of the explosions, the ticks of $25, the frames, the tick of the clear (his state 5)"""
@@ -335,23 +339,26 @@ class Rows(unittest.TestCase):
         machine.enter(m, 7)
         r7pilot.Course(m, "idle").play(limit=30)
         n = {}
-        for score in ((0, 0, 0, 0), (0, 5, 0x34, 0x12), (0, 0x50, 0x34, 0x12), (0x01, 0x50, 0x34, 0x12)):
-            k = m.clone()
-            for i, v in enumerate(score):
+        for *score, w in ((0, 0, 0, 0, 0), (0, 5, 0x34, 0x12, 0), (0, 0x50, 0x34, 0x12, 0), (0x01, 0x50, 0x34, 0x12, 0), (0, 5, 0x34, 0x12, 1), (0, 5, 0x34, 0x12, 2),
+                          (0, 5, 0x34, 0x12, 3)):                            # (and by the weapon's icon: a sprite more with the first and the third)
+            k, score = m.clone(), (*score, w)
+            for i, v in enumerate(score[:4]):
                 k.poke(b.g["score"] + i, v)
+            k.poke("wp_cur", w)
             k.stop_at("tk_go")
             for _ in range(8):
                 k.run(3.0)
             t = ctypes.cast(k.L.m_ptr(k.m, 2), ctypes.POINTER(ctypes.c_uint8))
             y = [t[0x3FE00 + 4 * i] + 1 & 255 for i in range(125) if not t[0x3FE00 + 4 * i + 3] & 0x10]
             n[score] = y.count(0), y.count(16)                              # (its two rows of blocks; somebody else stands on neither)
-        a = far(47, "g5_hud")[0]
-        v = rom(labels(PRE + ".labels")["FAR47_BANK"], a, 7)
+        v, w = (rom(labels(PRE + ".labels")["FAR47_BANK"], far(47, k)[0], 7) for k in ("g5_hud", "g5_hum"))
         now = v[2], v[2] + v[4]
-        self.assertEqual((v[0], v[2] + v[4] + v[6]), (3, 0))
-        self.assertEqual(max(q[0] for q in n.values()), now[0], n)
-        self.assertEqual(max(q[1] for q in n.values()), now[1], n)
-        self.assertLess(n[0, 0, 0, 0][0], now[0])                           # (what an empty score hides: a gate made by it counted eight)
+        self.assertEqual((v[0], (v[2] + v[4] + v[6]) & 255), (3, 0))
+        self.assertEqual((w[0], w[1], (w[2] + w[4]) & 255), (2, v[1], 0))
+        self.assertEqual(max(q[0] for s, q in n.items() if not s[0]), now[0], n)
+        self.assertEqual({q[1] for q in n.values()}, {now[1] - 1 & 255, now[1] & 255}, n)
+        self.assertEqual(n[0x01, 0x50, 0x34, 0x12, 0][0], now[0] + w[2], n)  # (from a million points on: HI's first digit)
+        self.assertLess(n[0, 0, 0, 0, 0][0], now[0])                        # (what an empty score hides: a gate made by it counted seven)
 
 
 # a recording of MAME's played by its keys, the crowd's gate off: the least share of the enemies' ticks the same, the least hits on him on the same tick, the ticks of

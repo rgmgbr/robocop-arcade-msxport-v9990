@@ -375,6 +375,8 @@ class Data:
     def weapon3(state):
         return any(r == 4 and w == 0x2074 for r, c, w in state.get("text", ()))
 
+    HI15 = False
+
     def hud(self, state):
         """The HUD's sprites in their order: (x, y, 16 x 16 of bank x 16 + entry). His lives stand where the arcade's 1UP is."""
         if "text" not in state:
@@ -394,11 +396,12 @@ class Data:
             e = self.hud_e
             blocks.insert(e["M4_WPBLK"] + 1, (-1, (2, 24, e["M4_WPX"], e["M4_WPY"])))
         blocks += [(-2, (0, 5, 40, 0)), (-3, (0, 14, 112, 0))]     # msx/v9k/v9text.asm's M2H_A and M2H_B: the score's and HI's
+        half = [(-3, 1), (-3, 3)] if self.HI15 else []         # (round 7: HI's digits' blocks begin on column 15, so that column 14 stands alone)
         for i, (r, c, x, y) in blocks:
             cell = np.zeros((2, 16, 16), np.int64)
             for k in range(4):
                 q = self.glyph(g.get((r + (k >> 1), c + (k & 1)), ""))
-                if q is not None:
+                if q is not None and (i, k) not in half:
                     cell[:, 8 * (k >> 1):8 * (k >> 1) + 8, 8 * (k & 1):8 * (k & 1) + 8] = q
             if w3 and i in (-1, self.hud_e["M4_WPBLK"]):
                 cell[0] = C.unpack(self.icon[128 * (i < 0):128 * (i < 0) + 128])

@@ -6,7 +6,8 @@ refuse it.
 - the pieces that are laid over the renderer's copy for this round (FAR45's list and FAR49's rooms) meet nowhere;
 - the places of the turrets and the spikes in the drawing's table (msx/v9k/v9mach7.asm m7_fit) are the rules' (tools/mkrom.py's ff_tab.inc);
 - played in the small machine (tools/v9k/sim) by tools/v9k/om2/r7pix.py: the ROM's picture is the model's in every dot, over a course from the start to the
-  boss's end with STAGE CLEAR, and over a death with its windows, whose every dot is the picture's or black."""
+  boss's end with STAGE CLEAR, and over a death with its windows, whose every dot is the picture's or black; the bridge's lights run on through a death; a
+  picture that still waits as a closing starts leaves the window black at the boss's place too."""
 import importlib.util
 import re
 import shutil
@@ -129,17 +130,18 @@ class Picture(unittest.TestCase):
     def test_a_whole_round(self):
         c = self.course("clear", step=5, noise=11, opl=1, after=14.0)
         self.assertEqual(self.wrong(c), ([], {}))
-        self.assertGreater(len(c.res), 480)
+        self.assertGreater(len(c.res), 400)                                  # (every fifth; how many are left out goes by the crowd)
         cams = [q[2][0] for q in c.res]
         self.assertEqual((min(cams), max(cams)), (256, 1536))                # (from the start to the boss's place)
         for what in ("covering cells", "RoboCop", "weapon 0", "bullet", "flash", "spark", "grenade", "explosion", "solid", "$01", "$02", "$08", "$08 green", "$0F", "$1D", "$2B",
-                     "STAGE CLEAR") + self.OWN:
+                     "STAGE CLEAR") + tuple(q for q in self.OWN if q not in self.SHORT):
             self.assertGreater(c.seen[what], 0, what)
         self.assertEqual(c.lg.notes, "")
         self.assertEqual(c.seen["gun kind 6 of another type"], 0)            # (h7_om8 asks for the gun, then for the two types)
 
     OWN = ("car", "turret", "shell", "shell's spark", "spike", "light", "dial", "flamethrower $01", "flamethrower $02", "flame", "robot", "robot's fire", "bomb", "bomb's burst",
            "fireball", "fireball's flash", "turret green")
+    SHORT = ("shell's spark", "robot's fire", "bomb's burst", "fireball's flash", "turret green")   # (some pictures long: every fifth may miss them; the next test looks at all)
 
     def test_each_of_the_rounds_own_objects_is_missed(self):
         """one of each kind left out of the model's list, in a picture of its own: the ROM has drawn it, and the check says so"""
@@ -227,6 +229,49 @@ class Picture(unittest.TestCase):
             b.buf[at + 1:at + 3] = bytes((lab["h7_ltp"] & 255, lab["h7_ltp"] >> 8))
         c = self.course("die_boss", patch=lit, a=1200, step=1)
         self.assertTrue(self.wrong(c)[0])
+
+
+    def test_the_lights_run_on_through_a_death(self):
+        """(MAME n7d4: the bridge's lights keep their round through his death and into the new life)"""
+        def again(m, n):                                                     # (a wrong input: the round begins anew as he dies)
+            if m.peek("r_state") == 6:
+                at = 9 * 16384 + c.L["m7_bx"]
+                c.ram[at:at + 3] = 0
+        for spoil in (None, again):
+            c = self.X.Check(PRE)
+            c.L.update({"m7_bx": labels(PRE + ".far49.labels")["m7_bx"]})
+            poke = c.poke
+            c.poke = lambda m, n: (poke(m, n), spoil and spoil(m, n))
+            c.course("die_flight", noise=7, opl=1)
+            self.assertGreater(c.seen["light"], 100)
+            self.assertEqual(bool(self.wrong(c)[0]), spoil is not None)
+
+    def test_a_picture_that_waits_as_the_closing_starts(self):
+        """at the boss's place his band writes the windows' pen: the last picture's blank comes before the pen is black, or the window would be dark grey"""
+        l5, bank = labels(PRE + ".far45.labels"), labels(PRE + ".far49.labels")["FAR45_BANK"]
+
+        def hasty(b):                                                        # (a wrong input: r4_lcl does not wait)
+            at = b.rom.index(bytes((0x3A, l5["v9_ready"] & 255, l5["v9_ready"] >> 8, 0xB7)), bank * 8192 + l5["r4_lcl"] - 0xA000)
+            b.buf[at:at + 3] = bytes((0xAF, 0, 0))
+        for spoil in (None, hasty):
+            c = self.X.Check(PRE)
+            if spoil:
+                spoil(c.build)
+            poke, came = c.poke, []
+
+            def waits(m):
+                came.append(m.peek(l5["v9_ready"]))
+                m.poke(l5["v9_ready"], 1)
+                return False
+
+            def first(m, n):
+                poke(m, n)
+                if n == 1:
+                    m.stop_at(l5["r4_lcl"], bank, waits)
+            c.poke = first
+            c.course("die_boss", noise=3, opl=0, a=1200)
+            self.assertEqual(len(came), 1)
+            self.assertEqual(bool(self.wrong(c)[0]), spoil is not None)
 
 
 if __name__ == "__main__":

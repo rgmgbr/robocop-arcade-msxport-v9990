@@ -6,6 +6,11 @@
 ; 6 ms more for each changed block (up to 84 ms in a picture, when ENEMY's bar comes). Here the loops are in page 0 (M4_HCM on:
 ; msx/v9k/v9r4.asm), a block with no part 1 has one cell built, not two, and the table keeps its entries: the changed blocks'
 ; slots change in place.
+; (om4c, 2026-12-23) Built twice: with V9R7 0 for rounds 4 and 5 (FAR37), with V9R7 1 for round 7 (FAR49, msx/v9k/v9mach7.asm). There HI's digits
+; stand in three blocks, a column to the left of the shared head's (V7_HIB, h4q_ro: tools/v9k/om2/mkv9p7.py), so that the 100,000s need no block of
+; their own: eight sprites on the screen's first lines, not nine, and one trooper more under them. FAR34's second digit block has the 1,000,000s alone
+; there. The shared code (FAR30's, FAR34's) knows the head's blocks only, so this way does all of round 7's HUD, the first picture's too; FAR34's is
+; left for STAGE CLEAR, where each block's characters, compared as always, bring the head's blocks back.
 ; m4_hok 1: HSAT, HLINE and hud_n hold FAR34's two digit blocks' entries too (the score's 100,000s and 10,000s, HI's 1,000,000s and
 ; 100,000s: m2_hud puts them after the HUD's in every picture). 0 after any picture of FAR34's way, or with the table built again.
 r4_hudq:                        ; (page 0's m4_hfx: hud_ok 1, the HUD's plain picture) an input has changed, or m4_hok is 0. NC: HSAT,
@@ -13,8 +18,29 @@ r4_hudq:                        ; (page 0's m4_hfx: hud_ok 1, the HUD's plain pi
         ld de,(M2H_S)           ; its digit blocks' partners are built again)
         or a
         sbc hl,de
+        if V9R7
+        jr z,h4q70              ; (the partners built again here)
+        add hl,de
+        ld (M2H_S),hl
+        ld a,0FFh
+        ld (HUDL+4*X34_M2H_PA),a
+        ld (HUDL+4*X34_M2H_PB),a
+        inc a                   ; (0: the table built again: a digit block's first digit may have come)
+        ld (m4_hok),a
+h4q70:  ld a,(hud_ok)
+        or a
+        jr nz,h4q71
+        ld (m4_hok),a           ; the whole HUD (a round's start, a weapon's icon, a stretch): the table built again; the lines' counts past the
+        ld hl,LINECNT+212       ; picture 0, as FAR30's hs_build leaves them
+        ld de,LINECNT+213
+        ld bc,43
+        ld (hl),a
+        ldir
+h4q71:
+        else
         scf
         ret nz
+        endif
         ld hl,X30_hud_build     ; the rows from the inputs, when one has changed
         ld a,FAR30_BANK
         call fx_far
@@ -40,6 +66,14 @@ h4q1:   call M4_HCM             ; the next block whose characters have changed
         pop bc
         djnz h4q1
 h4q2:   ld a,(h4q_t)            ; a sprite has come or gone: the table built again (FAR35's h4_tab; m4_hok 0)
+        if V9R7
+        ld hl,m4_hok            ; (or FAR34's way's, or none yet)
+        dec (hl)
+        inc (hl)
+        jr nz,h4q72
+        inc a
+h4q72:
+        endif
         or a
         ld hl,r4_tab35
         ld a,FAR35_BANK
@@ -47,6 +81,10 @@ h4q2:   ld a,(h4q_t)            ; a sprite has come or gone: the table built aga
         ld a,(m4_hok)
         or a
         call z,h4q_p
+        if V9R7
+        ld a,1
+        ld (hud_ok),a
+        endif
         pop af
         call map8
         or a
@@ -88,7 +126,12 @@ h4qu1:  ld a,(blk_k)            ; a partner flipped: its digit block's cell into
         jr z,h4qu2
         cp X34_M2H_PB
         jr nz,h4q_e
+        if V9R7
+        ld hl,(HUDG+14)         ; row 2's column 14 alone
+        ld h,0
+        else
         ld hl,(HUDG+14)         ; row 2's columns 14-15, at the top
+        endif
         ld de,0
         jr h4qu3
 h4qu2:  ld hl,0                 ; row 3's columns 5-6, at the bottom
@@ -169,8 +212,10 @@ h4q_c:  push af                 ; A = the part (0, 32): its cell into slot (h4q_
         pop bc                  ; (B)
         ret z
         ld a,(M2_STCUR)         ; the pens: jy3low_nib + 64 x the stretch + the part (msx/v9k/v9hud4.asm h4_rm)
+        if V9R7 = 0             ; (round 7's copy has its own tables alone)
         ld hl,m4_nb             ; (nf2: map 3's tables behind map 4's)
         add a,(hl)
+        endif
         ld l,a
         ld h,0
         add hl,hl
@@ -286,10 +331,15 @@ h4qg2:  call M4_HQI
 h4q_p:  ld hl,HUDG+32+5         ; m2_hud's two digit blocks' entries after the HUD's, while they show a digit
         ld bc,(40*256)+X34_M2H_PA
         call h4qp1
+        if V9R7
+        ld a,(HUDG+14)
+        or a
+        jr z,h4qp0
+        endif
         ld hl,HUDG+14
         ld bc,(112*256)+X34_M2H_PB
         call h4qp1
-        ld a,1
+h4qp0:  ld a,1
         ld (m4_hok),a
         ret
 h4qp1:  ld a,(hl)
@@ -332,6 +382,12 @@ h4qp2:  inc (hl)
         djnz h4qp2
         ret
 
+        if V9R7
+        include "T7_hudq.inc"           ; (om4c) round 7's h4q_ro, H4Q_WPB and M4_LOWP2 (tools/v9k/om2/mkv9p7.py)
+        ds 63-(($-FAR_AT-1) & 63), 0
+jy3low_nib:
+        include "T7_lownib.inc"
+        else
         include "T4_m4_hudq.inc"        ; h4q_ro: each block's first character's place in HUDG; H4Q_WPB: jy3hud.inc's M4_WPBLK;
                                 ; M4_LOWP2: bit s: stretch s has a part 1
         include "jy3low.inc"    ; (the nibble tables: FAR35's are not at A000h here)
@@ -342,6 +398,7 @@ h4qp2:  inc (hl)
         include "T7_lownib.inc" ; (om2b) map 5's
         if n7low_nib != jy3low_nib+64*V7_NLOW4
         error "msx/v9k/v9hud4q.asm: map 5's nibble tables are not right behind map 3's (m4_nb)"
+        endif
         endif
 h4q_t0: db 0, 0, 0, 30h, 40h, 50h, 60h, 10h, 20h, 90h, 0A0h, 0B0h, 30h, 0D0h, 0E0h, 0F0h        ; M5_T0 (msx/v9k/v9hud4.asm
         db 0, 0, 0, 3, 4, 5, 6, 1, 2, 9, 10, 11, 3, 13, 14, 15  ; h4_t0) as those: a byte's high pen, its low one

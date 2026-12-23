@@ -40,21 +40,29 @@ m7_at:     equ M7_W+3           ; the picture's first entry behind the flights' 
 m7_n0:     equ M7_W+4           ; m7_cov's: the first covering cell at the table's end
 m7_fb:     equ M7_W+5           ; m7_bal's: 2 x EB_N, a fireball's first tick and the picture that drew it last, by its place in eb_tab
 m7_tu:     equ M7_W+45          ; m7_fx's: a turret's energy and its hit's two ticks, by its record (13)
-m7_bx:     equ M7_W+58          ; m7_l3's: the bridge's three lights, each one's ticks (msx/v9k/v9map7.asm r4_rnd: FFh, not yet there),
+m7_bx:     equ M7_W+58          ; m7_l3's: the bridge's three lights, each one's ticks from 1 on (0, a round's start: not yet there),
 m7_tkl:    equ M7_W+61          ;   cr_tk at the last picture
-        if m7_tkl+1 > M7_W5
+m7_gs:     equ M7_W+62          ; (om4d) the grenades' entries, the first and the one behind the last (m7_end)
+m7_ge:     equ M7_W+63
+        if m7_ge+1 > M7_W5
         error "msx/v9k/v9ram7.inc: v9mach7.asm's bytes reach the boss's"
         endif
 ; --- routines of msx/v9k/v9mach7.asm in the first room (checked there), and m4_cut of msx/v9k/v9r4.asm (checked there)
 M7_CQ:     equ M7_R1            ; a new cell's copy, in CMDB (m4_cu): to the V9990, or into the queue while it copies
 M7_QW:     equ M7_R1+87         ;   all that wait copied, the V9990 idle (the picture's end)
-M7_CV:     equ M7_R1+196        ; the flight's cells that the table's entries touch
+M7_CV:     equ M7_R1+183        ; the flight's cells that the table's entries touch
 M7_CVA:    equ M7_CV+18         ;   its operands: the low and the high byte of camxw - the flight's x + 16
 M7_CVB:    equ M7_CV+21
 M7_CVM:    equ M7_CV+93         ;   its marks: 8 bytes, a row above the grid first
 M7_SO:     equ M7_R2            ; the walk over the solids near the window (A of them, HL = the routine for each)
 M7_VI:     equ M7_R3            ; (m4_vi, at the boss's place) his band's black pen by whether a window comes
 M7_LTZ:    equ M7_R3+12         ;   black from here on: a window
+M7_OV:     equ M7_R3+30         ; (om4d) CY: a line has more than 16 sprites,
+M7_E0:     equ M7_OV+4          ;   the explosions' first entry,
+M7_OVL:    equ M7_OV+8          ;   its loop: from the line at HL on, B lines, A 16
+m7_b5:     equ M7_W5+4          ; (om5b) not 0: the boss stands in the picture being made (msx/v9k/v9boss7.asm): nothing goes behind those behind him
+r7_hudq49: equ FAR_AT+3         ; (FAR49) the HUD's quick way, round 7's (msx/v9k/v9hud4q.asm with V9R7 1)
+r7_rob49:  equ FAR_AT+6         ;   and a robot of msx/v9k/v9mach7.asm m7_bot's for the boss's drawing (msx/v9k/v9boss7.asm b7_rbt)
 M7_SC0:    equ 4                ; X31_scn_cur's first scene (msx/v9k/v9r4.asm m4_scn: 4, 5, 6)
 M7_CUT:    equ 11D0h            ; CMDB's command to the V9990
 M7_ONE:    equ 10C5h            ; (om5b) m4_one's loop: B less 1 men of the list, HL -> before the first one's pointer

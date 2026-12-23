@@ -14,12 +14,16 @@
         include "v9ram.inc"     ; the renderer's RAM and the V9990's ports
         include "v9rjt.inc"     ; page 0's jump table
         include "v9mt.inc"
+        include "far30x.inc"
         include "far31x.inc"    ; FAR31's own labels (page 0's code)
+        include "far34x.inc"
         include "v9ovf.inc"
         include "v9ram4.inc"    ; page 0, the segments, the hooks
         include "v9ram7.inc"
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
         include "T7_pens.inc"   ; the windows' black pen
+
+V9R7:      equ 1                ; (msx/v9k/v9hud4q.asm)
 
         if (EB_LEN != 16) | (en_y != en_x+2)
         error "msx/v9k/v9mach7.asm: the bullets' table or a block's fields moved"
@@ -31,7 +35,14 @@
         org FAR_AT
         jp m7_set               ; FAR_AT+0 (FAR45's r4_set, at the set's load: page 0 on V9_SEG, R4_SEG's copy made and msx/v9k/v9r4.asm's pieces
                                 ;   over it; every register free but IX, IY)
-        jp m7_rob               ; FAR_AT+3 (FAR46's b7_rbt: IX = a robot behind the boss, A not 0)
+        jp r4_hudq              ; FAR_AT+3 (page 0's m4_hfx: a changed HUD)
+        if $ != r7_hudq49+3
+        error "msx/v9k/v9mach7.asm: r4_hudq off msx/v9k/v9ram7.inc"
+        endif
+        jp m7_rob               ; FAR_AT+6 (FAR46's b7_rbt: IX = a robot behind the boss, A not 0)
+        if $ != r7_rob49+3
+        error "msx/v9k/v9mach7.asm: m7_rob off msx/v9k/v9ram7.inc"
+        endif
 m7_set: ld hl,m7_ovl
         jp m4_lay
         include "v9lay4.inc"
@@ -195,14 +206,12 @@ m7c5:   ld bc,16
         sub (hl)
         ret z
         ld c,a
-        ld hl,g_ebs             ; (the bullets' entries, the crowd's gate's, go up with the others)
-        ld a,(hl)
-        add a,c
-        ld (hl),a
-        inc hl
-        ld a,(hl)
-        add a,c
-        ld (hl),a
+        neg                     ; (the groups' marks go up with the others)
+        ld e,a
+        ld hl,g_ebs
+        call m7_dn
+        ld hl,m7_gs
+        call m7_dn
         ld a,(m7_n0)
         ld l,a
         call m7_ent
@@ -246,8 +255,184 @@ m7_ent: ld h,0                  ; L = an entry: HL -> it (DE spent; Z kept)
         ld de,SATBUF
         add hl,de
         ret
-        if ((M7_CVM & 255) > 247) | (g_ebe != g_ebs+1) | (21*4 > 128)
-        error "msx/v9k/v9mach7.asm: m7_cov's marks cross a page, the bullets' marks moved, or CELLBUF is too short"
+        if ((M7_CVM & 255) > 247) | (g_ebe != g_ebs+1) | (m7_ge != m7_gs+1) | (21*4 > 128)
+        error "msx/v9k/v9mach7.asm: m7_cov's marks cross a page, the groups' marks moved, or CELLBUF is too short"
+        endif
+
+; --- (om4d, 2026-12-23) the picture's end (H4_END): the flights' covering cells, then what gives way. The V9990 leaves out what a line has past its 16th
+; sprite, the table's last entries: those would be a man, a machine or a covering cell. So the explosions, the grenades, and the shots of both sides with
+; their sparks and the robots' bombs, each group for itself when one of it stands on such a line, go to the table's end for this picture, behind the
+; solids, the shots last of all. (The crowd's gate counts the men, the machines, the covering cells and the explosions: msx/v9k/v9gate5.asm.) Rounds 4
+; and 5 move the enemies' shots alone (msx/v9k/v9pic4.asm r4_solb). Not with the boss on the window
+m7_end: ld a,(nsat)
+        push af
+        ld hl,(camxw)           ; a flight on the window? Its covering cells
+        ld de,-(M7_CX0+112)
+        add hl,de
+        jr c,m7n1
+        ld de,112+255
+        add hl,de
+        ld de,m7_cv0
+        jr m7n2
+m7n1:   ld de,M7_CX0+112+255-M7_CX1
+        add hl,de
+        ld de,m7_cv1
+m7n2:   call c,m7_cov
+        pop bc
+        ld a,(nsat)
+        sub b
+        ld hl,m7_at
+        add a,(hl)
+        ld (g_ebs),a            ; the shots begin behind the covering cells, his own first (g_ebe, their end: m7_bmb's)
+        ld a,(m7_b5)            ; (om5b) the boss stands there: the table's last entries are who is behind layer A. An entry in front of it past those
+        or a                    ; would be hidden by theirs where he hides them (openMSX; no manual says): nothing gives way, and they lose what is lost
+        ret nz
+        call M7_OV
+        ret nc                  ; (no line has more than 16)
+        xor a
+        ld (m7_n0),a            ; the groups that stand on one: 1 the explosions, 2 the grenades, 4 the shots
+m7n3:   ld a,l                  ; HL -> such a line's count, B = the lines from it to the window's end: the band's lines, D = its first less 16, E = how many
+        sub 16                  ; + 15: an entry (its y less 1) is on it when that less D is under E
+        ld d,a
+        ld e,15
+m7n4:   inc e
+        inc l
+        dec b
+        jr z,m7n5
+        ld a,(hl)
+        cp 17
+        jr nc,m7n4
+m7n5:   push hl
+        push bc
+        ld a,(M7_E0)
+        ld c,a
+        ld a,(m7_at)
+        ld b,1
+        call m7_tc
+        ld hl,(m7_gs)
+        ld c,l
+        ld a,h
+        ld b,2
+        call m7_tc
+        ld hl,(g_ebs)
+        ld c,l
+        ld a,h
+        ld b,4
+        call m7_tc
+        pop bc
+        pop hl
+        inc b
+        dec b
+        jr z,m7n6
+        ld a,16
+        call M7_OVL             ; another band?
+        jr c,m7n3
+m7n6:   ld a,(m7_n0)
+        rra
+        jr nc,m7n7
+        ld a,(M7_E0)
+        ld c,a
+        ld a,(m7_at)
+        call m7_rt
+        ld e,a                  ; (the others' places go down by them)
+        ld hl,m7_gs
+        call m7_dn
+        ld hl,g_ebs
+        call m7_dn
+m7n7:   ld a,(m7_n0)
+        and 2
+        ld hl,(m7_gs)
+        ld c,l
+        ld a,h
+        call nz,m7_rt
+        ld a,(m7_n0)
+        and 4
+        ret z
+        ld hl,(g_ebs)
+        ld c,l
+        ld a,h
+m7_rt:  sub c                   ; the entries C up to A (one at least) to the table's end, in their order, 32 at a time (CELLBUF): A = how many
+        push af
+m7n8:   push af
+        cp 32
+        jr c,m7n9
+        ld a,32
+m7n9:   ld b,a
+        call m7_ro
+        pop af
+        sub 32
+        jr z,m7na
+        jr nc,m7n8
+m7na:   pop af
+        ret
+m7_ro:  push bc                 ; B entries from C on (32 at most; BC kept)
+        ld a,(nsat)
+        sub b
+        sub c
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        push hl                 ; the bytes behind them
+        ld l,c
+        call m7_ent
+        ld a,b
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        push hl
+        push bc
+        ld de,CELLBUF
+        ldir                    ; aside
+        pop ix
+        pop de
+        pop bc
+        ld a,b
+        or c
+        jr z,m7nb
+        ldir                    ; those behind them down to their place,
+m7nb:   push ix
+        pop bc
+        ld hl,CELLBUF
+        ldir                    ; and they behind those
+        pop bc
+        ret
+m7_tc:  sub c                   ; the entries C up to A: one of them on the band (D, E)? Then the group's bit, B, is marked (DE kept)
+        ret z
+        push bc
+        ld b,a
+        push de
+        ld l,c
+        call m7_ent
+        pop de
+m7t2:   ld a,(hl)
+        sub d
+        cp e
+        jr c,m7t3
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz m7t2
+        pop bc
+        ret
+m7t3:   pop bc
+        ld hl,m7_n0
+        ld a,(hl)
+        or b
+        ld (hl),a
+        ret
+m7_dn:  ld a,(hl)               ; two marks at HL less E
+        sub e
+        ld (hl),a
+        inc hl
+        ld a,(hl)
+        sub e
+        ld (hl),a
+        ret
+        if LINECNT & 255
+        error "msx/v9k/v9mach7.asm: LINECNT does not start a page"
         endif
         include "T7_cov.inc"    ; m7_cv0, m7_cv1 (tools/v9k/om2/mkv9p7.py)
 
@@ -429,7 +614,7 @@ m7k2:   ld h,a
 ; draws them too (MAME n7n: a bomb thrown at 2284, still and unseen until 2334)
 m7_bmb: ld a,(J7_SQ)
         and 3
-        ret nz
+        jr nz,m7b0
         ld ix,DBM_S0
         call m7b1
         ld ix,DBM_S1
@@ -438,6 +623,8 @@ m7_bmb: ld a,(J7_SQ)
         call m7b1
         ld ix,DBM_S3
         call m7b1
+m7b0:   ld a,(nsat)             ; (om4d) the shots' group ends here (m7_end)
+        ld (g_ebe),a
         or a
         ret
 m7b1:   ld a,(ix+0)
@@ -487,12 +674,15 @@ m7b3:   ex de,hl
         jp M4_OBJ
 
 ; --- behind the grenades (H4_L3): the floor's spikes, the bridge's lights
-m7_l3:  ld bc,3*256+M7_SPK
+m7_l3:  ld a,(nsat)             ; (om4d) the grenades' group ends here (m7_end)
+        ld (m7_ge),a
+        ld bc,3*256+M7_SPK
         ld ix,m7_fit+4*M7_SPK
         call m7_ff
 ; The lights $1B: the one at x 1047 shows pictures 13 to 16, the two dials 9 to 12, a step every 5 ticks, each from the second one on as it comes in
 ; (MAME: the camera at 775, 959, 1135 or past it). The rules' solid for them stands still on this map (msx/solids.asm x_sd_tick leaves out
-; msx/far10.asm x_an10): m7_bx = the ticks of each one's round, 0 to 19 (FFh: not yet), m7_tkl the tick of the last picture
+; msx/far10.asm x_an10): m7_bx = the ticks of each one's round, 1 to 20 (0: not yet), m7_tkl the tick of the last picture. They run on through his
+; death into the new life, as the arcade's (MAME n7d4 1597-1651)
         ld a,(cr_tk)
         ld hl,m7_tkl
         ld b,(hl)
@@ -516,20 +706,26 @@ m7x3:   push bc
         ld d,(ix+1)
         or a
         sbc hl,de
+        ex de,hl
         pop hl
-        ld a,0FFh
+        ld a,0
         jr c,m7x4
-        ld a,(hl)
-        inc a
-        jr z,m7x4               ; (it has just come: 0)
-        dec a
+        or (hl)
+        jr z,m7x3b              ; (it has just come: 1)
         add a,c
-        cp 20
+        cp 21
         jr c,m7x4
-        sub 20
+        sub 21
+m7x3b:  inc a
 m7x4:   ld (hl),a
-        inc a
+        or a
         jr z,m7x8
+        ld a,e                  ; (DE: how far the camera is past its coming) left of the window by now: only its ticks go on
+        sub 0+M7_LTO&255
+        ld a,d
+        sbc a,M7_LTO/256
+        jr nc,m7x8
+        ld a,(hl)
         dec a
 m7x5:   push hl
         ld e,1                  ; (its second picture first, four round)
@@ -553,6 +749,7 @@ m7x8:   ld de,5
         pop bc
         djnz m7x3
         ret
+M7_LTO:    equ 288+32               ; (a light is 288 px at most from where the camera calls it, its pictures reach 16 to the right)
 m7_lit: dw 775                  ; each light: the camera as it comes, its first picture past N7_BOX, its x
         db 4
         dw 1047
@@ -804,7 +1001,9 @@ h7_qw:  call X31_ce_wait        ; (M7_QW)
 h7q4:   xor a
 h7q5:   ld (m7_qn),a
         ret
-h7_txt: ld a,1                  ; (H4_TXT, before the first object)
+h7_txt: ld a,(nsat)             ; (H4_TXT, before the first object: the explosions come first)
+        ld (M7_E0),a
+        ld a,1
         jr h7q5
 
 ; --- his shots: any of weapon 2's (codes 8-15) or 3's (48-63)?
@@ -837,19 +1036,10 @@ h7_osh: ld a,(ix+0)             ; (msx/v9k/v9r.asm obj_shots, IX = a place of th
 h7_l4:  ld a,(nsat)
         ld (m7_at),a
         ret
-h7_end: ld hl,(camxw)           ; the list is whole: a flight on the window? Its covering cells
-        ld de,-(M7_CX0+112)
-        add hl,de
-        jr c,h7e1
-        ld de,112+255
-        add hl,de
-        ld de,m7_cv0
-        jr h7e2
-h7e1:   ld de,M7_CX0+112+255-M7_CX1
-        add hl,de
-        ld de,m7_cv1
-h7e2:   ret nc
-        ld hl,m7_cov
+h7_lft: ld a,(nsat)             ; (om4d; H4_LIFT, behind RoboCop) the grenades' first entry
+        ld (m7_gs),a
+        ret
+h7_end: ld hl,m7_end            ; the list is whole
         jr h7_far
 h7_cv:  ld a,(hl)               ; (M7_CV, m7_cov's) HL -> B entries of the table: the cells of the flight's grid that each touches into h7cvm, a
         inc hl                  ; byte a row: 40h the first column, 1 the seventh (80h: left of the grid), the first byte the row above it
@@ -1200,11 +1390,19 @@ h7vi1:  ld de,SWRAM+M7_LTPEN
         ret
 h7_ltp: db M7_LTR, M7_LTG, M7_LTB
 h7_ltb: db 0, 0, 0
+h7_ov:  ld hl,LINECNT           ; (om4d; M7_OV) CY: a line of the window has more than 16 sprites: HL -> its count, B = the lines from it to the end
+        ld bc,212*256+0         ; (M7_E0, C's byte: the explosions' first entry in the table)
+        ld a,16
+h7o1:   cp (hl)                 ; (M7_OVL)
+        ret c
+        inc l
+        djnz h7o1
+        ret
         if $ > M7_R3E
         error "msx/v9k/v9mach7.asm: the third room"
         endif
-        if (h7_vi != M7_VI) | (h7_ltz != M7_LTZ)
-        error "msx/v9k/v9ram7.inc: M7_VI or M7_LTZ is not msx/v9k/v9mach7.asm's"
+        if (h7_vi != M7_VI) | (h7_ltz != M7_LTZ) | (h7_ov != M7_OV) | (h7_ov+4 != M7_E0) | (h7o1 != M7_OVL)
+        error "msx/v9k/v9ram7.inc: M7_VI, M7_LTZ or M7_OV and its two are not msx/v9k/v9mach7.asm's"
         endif
 m7d_e:  org m7d_o+(m7d_e-m7d_s)
         dw X31_pr_1, 3
@@ -1221,6 +1419,8 @@ m7d_e:  org m7d_o+(m7d_e-m7d_s)
         jp h7_eb
         dw H4_ROB, 3
         jp h7_rob
+        dw H4_LIFT, 3
+        jp h7_lft
         dw H4_L3, 3
         jp h7_l3
         dw H4_L1, 3
@@ -1235,4 +1435,5 @@ m7d_e:  org m7d_o+(m7d_e-m7d_s)
         nop
         nop
         dw 0
+        include "v9hud4q.asm"   ; (om4c) the HUD's quick way, round 7's
 m7_x:                           ; FAR49's end
