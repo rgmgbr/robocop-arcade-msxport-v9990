@@ -1801,7 +1801,10 @@ spawned just before her, under one trigger (obj_spawn, REA).
     ticks; leaving it, sound $27; steps 1-12 frames 2 3 4 5 three times (`laser_frames` $8FF6), 2
     ticks each, +$27 3: the beam touches (his loss 10). Cycles of 85, 115 and 55 ticks;
   - energy 1, armoured, 500 points. The hit box is the emitter only ((0, -104, 8, 8): y - 111 to y -
-    96), the touch box the beam ((0, -48, 8, 48));
+    96), the touch box the beam ((0, -48, 8, 48)). So his bullets fly through the beam (108 in MAME, OC1); the emitter
+    stops one without a sound (`sound_class` 0; 16); his fist never counts (`punch_ok` 0), nor does a jump of 36 px bring it
+    there; weapon 3 breaks it, two of the three by one shot (n8t 2323). Its explosion stands at (x, y - 80), the spikes',
+    the turrets' and the grenades' at (x, y + 8), the dome robots' at (x, y), the bars' at (x, y + 24);
   - pictures (palette 4): the emitter $3EB (14 x 16) at dy 96; frames 2-5 add five beam cells and a
     foot ($540-$543). The four beam cells share one 8-px-wide mask and each cell's rows are alike: the
     beam is a bar of one 8-px row in 4 colourings.
@@ -2060,7 +2063,15 @@ names and ticks in brackets).
   over x 256-512 (MAME: 387, 512, 256, 486). $2C v2 (obj_2c $B606) is ED-209 but: it walks right
   first (its first action is its variant), its range is 144, it fires no shells walking left, and it
   dies by the explosions' script (no smoke, no retreat). $2A v2 waits 120 ticks, walks 144 px, a stride
-  every 9 ticks. $9BF6 ($2A02, $2C02) shows the stronger one's bar; the voices play.
+  every 9 ticks. $9BF6 ($2A02, $2C02) shows the stronger one's bar; the voices play. (OC1, MAME, ten fights:)
+  - a cell of the bar is worth 3 points: each robot's first tick writes its energy / 8 to $FFB578, $2C's (30 / 8) last. So the bar is
+    full until the stronger one is under 24, and the voices change with the cells;
+  - both stand at (15, 0) modulo 16 in every tick; from the first explosion of its death on a robot shows its frame 1 ($4F22), and the
+    explosions' places ($5206) are never mirrored ($4EE6: they belong to the feet, whichever way it faced);
+  - his bullets ring ($1D) on $2C, never on $2A (`sound_class` 2 and 0); his standing fist (its top at y - 57) passes a pixel under the
+    lower box of either (its end at y - 58);
+  - he can leave: with the locks at 0 lift 6 takes him down (n8f), they walk on, and $2C's way ends over the
+    lift's shaft (x 287): its touch boxes reach 24 px under its feet, and coming up he was thrown at y 538.
 - **Map 7: $27, $28, $25 and $26:**
   - $27 and $28 come from the spawn list (records $10DE0 and $10DF8), both at (736, 479): $27 energy 1,
     +$1E 1 (a pistol); $28 energy 32 (class 0);
