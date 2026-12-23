@@ -12459,3 +12459,37 @@ The first half of step om4 (docs/V9990_ROUND7_PLAN.md, section 4): what happens 
 **Noted of the closed rounds, not mended:** on rounds 4 and 5 the sniper's shot starts 8 px behind the arcade's, and the troopers' and the sniper's aim keeps the exact slope (msx/far10.asm `of_dir16`); on round 5 a slab's nearness turns his attack into a punch a tick late.
 
 **Left to om4's second half:** the objects' drawing (the turrets, the spikes, the robots, the car, the $1B lights and dials), the gate's rows measured on the round's own pictures and the count of 125 sprites, the spike's sound ($29: it has no record in the effects yet). **To om5:** the boss's shots and boxes at the arcade's size: the runs part at his first cannon shot.
+
+## OM5A (2026-12-22): round 7's boss, shots and bombs by the arcade's rules; everybody comes in, so the boss does too; the crowd's gate by the round's own figures; no test ROM
+
+The rules' half of step om5, and the gate's rows of om4's second half, made while om2's second part draws the round. The arcade's facts: docs/ARCADE_ANALYSIS.md, "Read for round 7's boss, shots and bombs".
+
+**What it is now:**
+- **The boss** (msx/boss5.asm, `if V9K`): his shots' places, his boxes and his death's explosions have the arcade's own size (the MSX2 edition's are at 80 %). In his death his picture is frame 1, each of the 32 explosions sounds, none is mirrored.
+- **He waits for the crowd** as map 1's ED-209 does (`b5_wait`; the user's order of 2026-12-12): the round's tune plays on while a record still waits to come in; then its fade, 63 ticks, he. Nobody can come in at or after his death.
+- **That wait would never have ended.** The gunmen who rise in the windows had been sent to the view's edges by the crowd's gate; there is no ground there, so five of them never came in, and with the wait the boss would not have either. They come at their windows now, whenever their lines have room, and wait behind
+  nobody (`g5_wm`). A gunman of the bridge's wall with no ground at the edges yet holds nobody else back.
+- **The shots:** the lob's fall, explosion and box of its own; every shot at its own speed from its first move; the enemies fire on and hit on while he dies; a new life finds nothing in the air (`j7_new`); at the round's end the shots stand still for the holster's 64 ticks and then the bombs go on (`J7_SQ`).
+- **The robots' bombs** (msx/far27.asm): a new shot's first tick no longer steps them (`J7_NB`); a slot is free the tick after its burst; each bomb has its two tests against him, losses 1 and 2. The MSX2 edition's drawer of their fight is left out of this edition, for the room.
+- **No $1D** for his shots on a spike or on the boss (msx/fighters.inc, msx/boss5.asm).
+- **The gate's rows are measured** (tools/v9k/om4/g7rows.py: each enemy's sprites by line over om1's runs, with step om3's records): every type's, RoboCop's, the dying's. The turrets, the spikes and the explosions count as well. No count by floor: this camera never goes up or down.
+- **The HUD counts nine** on its first 16 lines, on rounds 5 and 7: seven under 10,000 points with a trooper beside it, eight with five digits, nine from 100,000 points. The gate of round 5 counted eight; rounds 1, 2 and 4 count the sprites themselves. For round 5 it is the only change, two bytes of bank 123.
+
+**Verified (V), in the small machine:**
+- **V [OM5A] the boss beside the arcade** (gate off): n7n 685 of 685 ticks, n7q 1,435 of 1,437, n7r 1,807 of 1,808, n7w2 534 of 534 with his place, picture, energy and side. His cannon 76 of 76 shot-ticks, his lob 355 of 355 and 1,298 of 1,298.
+- **V [OM5A] the bombs:** n7s 130 of 130, n7p 132 of 132, n7rf 219 of 219, n7d5 479 of 479 shot-ticks; n7n 968 of 1,050, the rest 4 px to the side (the robots' walk goes by $FF800A, whose phase is any).
+- **V [OM5A] the hits on him,** on the same tick: n7n 71 of 75, n7s 286 of 326, n7t 237 of 254, n7p 92 of 99, n7f 99 of 110, n7r 222 of 252; dying, n7d1 6 of 6, n7d2 12 of 13, n7d3 10 of 10, n7d5 56 of 61.
+- **V [OM5A] everybody comes in** (tools/v9k/om4/r7wait.py): from 92 places of a walk without a shot, up to 24 waiting, and from 83 of a walk shooting, whoever waits is in within 95 ticks once the view is empty, and the boss comes from every moment of the street's end. One exception: record 33 waits on while RoboCop stands still between camera
+  x 720 and 792. With the gate of before, the boss never comes: the check says so.
+- **V [OM5A] with the gate on,** the share of the arcade's object-ticks that the port shows the same rose from 40 to 49 % in n7n, 25 to 46 in n7s, 43 to 52 in n7t, 29 to 47 in n7p, 26 to 46 in n7f. The arcade has up to eleven troopers at once under the HUD's nine: the V9990 has 16 sprites a line, and nobody is left out, so the others wait.
+- **V [OM5A] the closed and the sent rounds:** the banks that differ from OM4A's build are 52 to 54 (the boss, the bombs, turrets and spikes: rounds 7 and later), 125 and 133 (round 7's) and two bytes of 123. Games by chance from rounds 1, 2, 4, 5 and 6 on both builds: the same pictures, samples and FM writes in every frame,
+  until those that go on from round 6 into round 7. (A table moved in round 5's bank had delayed one effect by a sample, by the R800's page breaks: put back.)
+- **V [OM5A] tests/test_om5.py,** 13 tests, each also given a wrong input.
+
+**Two checks that were wrong, mended:** the pilot of tools/v9k/om2 set his energy back to 1 before the rules saw the 0, so in its courses only the clock could kill him; and it stood still at the street's end, where the queue goes only when somebody is shot.
+
+**Known differences, small, that stay:** OM4A's list; and the robots' place by $FF800A's phase, 2 to 4 px at their turns.
+
+**Noted of the closed or sent rounds, not mended:** on rounds 1, 2, 4 and 5 nobody fires or hits while he dies, and shots stay in the air at a new life. For rounds 8 and 9, when they are made: msx/fighters.inc `fla_box`, msx/boss6l.asm and msx/ed25.asm ask $1D for types whose class is 0; `flb2` spares his state 6; the bombs' waiting slots.
+
+**Left to om4's second half, once the round is drawn:** more of the crowd at once under the HUD (the trooper's frame 3 is 33 px wide on one line and takes three sprites; the HI score's digits could share a block fewer), the enemies' shots giving way where a line passes 16, the count on the real sprite table with a score over 100,000, and the spike's sound $29, which has no record in the effects yet.

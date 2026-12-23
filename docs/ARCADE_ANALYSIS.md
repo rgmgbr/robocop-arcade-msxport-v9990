@@ -1879,6 +1879,30 @@ names and ticks in brackets).
 - **$FF800A** counts the main loop's waits: after a slow stretch its parity against the ticks is any (the robots' two walk pictures
   go by it).
 
+**Read for round 7's boss, shots and bombs** (OM5A, 2026-12-22; REA, each held against OM1's runs of MAME by tools/v9k/om4/r7cmp.py).
+- **The boss's coming:** the camera stops at x 1536 at tick T, his music and he come at T + 63 (n7n 1515, 1578). His last energy is taken at a tick K:
+  the enemies' shots, the grenades and the bombs are gone in it (`proj_clear`), his own picture is frame 1 ($4F22), 32 explosions follow at the places
+  of $5206 from his feet, never mirrored ($4EE6), $50BC's t + 1 ticks apart, each with sound $25; he is gone at K + 118 and the clear begins at K + 124
+  (n7n 2146, 2270). The crowd stays; nobody fires any more. `obj_step6` ($4DAA) keeps the picture's number at 1 for the types flagged at $4F8A.
+- **His shots:** type 8 from $6F92 (58 px before him, 52 to 58 up, by his body's picture), speed 64; type 7, the lob, from $BE06 less (40, 34).
+- **The movers of `task_17` by type ($7324):** only type 7 has one ($7578): vy + 0.25 before its move, 7.0 at most; its picture is 1 or 2 by bit 1 of
+  $FF800A. On a cell $81 or a solid it is gone with an explosion of kind 2 in its place, sound $25 ($72F0).
+- **The HuC6280's boxes of the shots ($24DA):** types 0 to 5 and 8 the bullets' by direction; 6 (0, 0, 16, 16); 7 (0, 0, 2, 2) ($2592).
+  Its losses ($2335) for types 1 to 8: 2, 2, 30, 2, 4, 10, 6, 10.
+- **A robot's bomb (type 4) is tested twice against him.** `proj_hit_robo` ($5B78): his loss 1, the box by its pose from $6F54, (0, 0, 8, 8) in flight,
+  (0, 0, 24, 24) in the burst. And the HuC6280's test, which takes the whole table: box (0, 0, 8, 2), loss 2, once a bomb, in flight or in its burst
+  (n7n 1587 and 1907, n7r 935 and 1348, n7w2 998). The fight's losses of 3 of the first walk were the two in one tick.
+- **While he dies the enemies go on:** `proj_spawn` ($6FB2) asks only for the clock ($FF8FB9 bit 0), a free place of 20 and the view; `player_loss` ($735E)
+  nothing but $FFB54F and the clock; `obj_step5` ($562C) only that he is not in state 4. So shots, touches and grenades hit him on (n7d5 1673 to 1682,
+  n7d1 163), his energy 0 at the least. **At the new life** (`player_restart` $3D78: `objs_end_clear` $5EFE, `proj_clear` $2940) every shot, bomb and grenade
+  is gone; the explosions stay (n7d1 167, n7d2 249, n7d4 1615, n7d5 1683).
+- **`task_17` waits only while he draws or holsters his gun.** At the clear he holsters for 64 ticks (n7n 2271 to 2334); then the robots' bombs go on
+  while STAGE CLEAR stands.
+- **The sound of a hit** (`sound_class` $4C90 by type): 2, his shots sound $1D, only for $05, $0C, $10 to $14, $16, $21 to $24 and $2C; 1, the cry $48, for
+  $03, $08, $09, $0F, $1D, $27, $28, $2B and $39 to $3F; the turrets, the spikes, the robots, $2A, $2D and $25 are silent. No recording of round 7 has a $1D.
+- **The gunmen of the windows** ($02 v1: records 25 to 32, 48, 52 and 78 to 81) rise in their windows, in the view, up to eight at once (n7n 601: action
+  FFh, picture 6 for 8 ticks). Their feet are at y 303 or 367; there is no ground beside the windows.
+
 **The bosses.**
 - **Map 3: $16, $14 and $01 v5** (`boss3_spawn` $A518: $16 v1 at (1855, 431), palette 1, energy 30 /
   15, +$28 2; $14 v1 at (1816, 320), palette 10, energy 1, +$28 3; $01 v5 at (1847, 407), +$1E 2, its

@@ -83,7 +83,14 @@ dbm_n3:
         jr nz,dbm_n4
         set 2,(ix+11)
 dbm_n4:
+        if V9K                  ; (om5) map 5: the shots' turn as eb_update had it in this tick (msx/v9k/v9gate5.asm J7_QS)
+        ld a,(st_map)
+        cp 5
+        ld a,(J7_SQ)
+        jr z,dbm_n4a
+        endif
         ld a,(r_seq)
+dbm_n4a:
         and 3
         call z,x_dbm_tick
 dbm_n5:
@@ -127,6 +134,14 @@ dbm_upd:                        ; (msx/bullets.asm eb_update, after its bullets)
         endif                   ;   of every map as before (maps 1-4 45, map 5 32, map 6 39; map 7 39). st_map FFh
                                 ;   (the bonus rounds, the ending) passes, but never comes here: eb_update runs in a
                                 ;   map's tick only (msx/frame.asm), never in msx/far9.asm's or msx/far13.asm's loops
+        if V9K                  ; (om5) a new shot's first tick (msx/v9k/v9gate5.asm J5_FM) passes here too: no step of theirs (they fell
+        cp 5                    ; one step sooner for every shot fired while they flew: MAME n7n 1348)
+        jr nz,dbm_u0
+        ld a,(J7_NB)
+        or a
+        ret nz
+dbm_u0:
+        endif
         ld hl,dbm_sl
         ld b,DBM_N
 dbm_u1:
@@ -139,6 +154,7 @@ dbm_u1:
         jr z,dbm_u3
         cp DBM_Z                ; (BM2) freed in the last tick: free from now, before this tick's robots (robot_bomb
         jr nz,dbm_u2            ; then takes it, as the arcade's takes a slot task_17 freed in the tick before)
+        if V9K == 0             ; (om5: this edition has no such drawer, and the slots it never let go kept later bombs away: MAME n7n 1530)
         ld a,(BU_OFF)           ; (BM3b) in the walk, not while its burst is still on the pages: its place is the slot's
         or a                    ; x and y until the drawer takes it off (an item that waited a tick: dl_obst, no room)
         jr nz,dbm_u4
@@ -152,6 +168,7 @@ dbm_u1:
         pop hl
         and 15
         jr nz,dbm_u2
+        endif
 dbm_u4:
         xor a
         ld (de),a
@@ -243,6 +260,33 @@ dbm_sl:                         ; the bombs' own slots (msx/ram.inc)
         endif
 
 x_dbm_tick:                     ; bomb_tick $12886, IX -> its slot (dbm_upd, dbm_new; IX kept)
+        if V9K                  ; (om5) and then the HuC6280's test, which takes the whole projectile table, the bombs with it ($2202): type 4's
+        call dbm_tk             ; box (0, 0, 8, 2) ($24DA), its loss 2 ($2335), once a bomb, in flight or in its burst (+$1F 4, which nothing
+        ld a,(ix+0)             ; counts down for it; here +1): MAME n7n 1587, n7r 935, n7w2 998
+        cp DBM_T
+        ret nz                  ; (freed)
+        ld a,(ix+1)
+        or a
+        ret nz
+        call robo_body
+        ld l,(ix+3)
+        ld h,(ix+4)
+        ld (bx_b),hl
+        ld l,(ix+6)
+        ld h,(ix+7)
+        ld (bx_b+2),hl
+        ld hl,2*256+8
+        ld (bx_b+4),hl
+        call box_hit
+        ret z
+        ld (ix+1),4
+        push ix
+        ld a,2*DAMAGE_X
+        call robo_loss
+        pop ix
+        ret
+dbm_tk:
+        endif
         bit 7,(ix+11)
         jp nz,dbm_x
         bit 0,(ix+11)           ; bomb_fly $1293A: its first call +$22 6.0 (the pose timer 2: bit 4 clear)
@@ -421,7 +465,11 @@ dbm_h1:
         or 60h
         ld (ix+11),a
         push ix
+        if V9K
+        ld a,1*DAMAGE_X         ; (om5: $5BAA; walk1's 3 were this and the HuC6280's 2)
+        else
         ld a,3*DAMAGE_X
+        endif
         call robo_loss
         pop ix
 dbm_b:
@@ -1239,6 +1287,15 @@ bul1:
 ; homes take the strip's walk place (page 2's lines 670-765 hold its bodies), so the first bf_want after the hand-over
 ; loads it into the tile cache's rows 2-3 (BF_VY, slots BF_S0: held). A new burst in a slot whose last one is still on a
 ; page waits until the job has taken that one off both pages (the pages' records keep one anchor a burst).
+        if V9K                  ; (om5) the V9990 edition never comes here (the fight's set-up and its job are the V9958's: msx/boss5.asm):
+bf_want:                        ; left out, for the bombs' second test above (the bank's end holds an effect: Makefile V9R5FARTAIL)
+bf_uni:
+bf_draw:
+bf_flip:
+bf_hand:
+        ret
+        endif
+        if V9K == 0
 bf_hlc:                         ; HL += C (A spent)
         ld a,l
         add a,c
@@ -1692,6 +1749,7 @@ bfh2:
         jr c,bfh1
         pop ix
         ret
+        endif
 bu_tab:                         ; tools/msxbomb.py's burst table (poses 2-7: x in the strip, width, lines, anchor x, y)
         db BB_X2,BB_W2,BB_H2,BB_AX2,BB_AY2
         db BB_X3,BB_W3,BB_H3,BB_AX3,BB_AY3

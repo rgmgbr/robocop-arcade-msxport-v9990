@@ -593,8 +593,16 @@ g5_gatf:                        ; (FAR24's g2_oth, by g2_gate: the fixed code's 
 ;   line the one, 5 the other with his own 2;
 ; - and a runner $2B at least G5_RUN px behind the last one of his floor (the arcade's come 16 px apart, reach RoboCop together and lie
 ;   there together, 12 a line and more: so one lies at a time).
+; Round 7 (J7B; om5a) differs in six things:
+; - the gunmen who come up in a window ($02 v1, eight at once in the arcade) come at their window, whenever there is room, and wait behind
+;   nobody: at the view's edges there is no ground for them, so they never came in, nor did the boss, who waits until nobody waits;
+; - no G5_FL: its camera never goes up or down;
+; - a gunman $02 needs no room for his body, who falls into the street;
+; - one for whom there is no ground at either edge (a gunman of the bridge's wall $02 v2 before the bridge) holds nobody of his floor;
+; - the turrets, the spikes and the explosions count too (a trooper shot leaves his place to one, wider than he was);
+; - its rows are its own figures' (tools/v9k/om4/g7rows.py), RoboCop's and the dying's too.
 G5_PAT:    equ 30
-G5_FL:     equ 4
+G5_FL:     equ 4                ; (not on round 7: its camera never goes up or down, so the lines' count is enough)
 G5_RUN:    equ 64
 G5_NR:     equ 64
 G5_RX:     equ 272              ; out of the right edge, as the arcade's records (270-304 px from the view's left)
@@ -633,6 +641,10 @@ g5_ask: ld hl,0FFFFh
         ld bc,g5_nve-g5_nv
         cpir
         jp z,g5yes
+        if J7B
+        call g5_wm              ; (a window's man waits for his own window's lines alone)
+        jr z,g5a2
+        endif
         ld a,(G5_HN)            ; behind another of his floor?
         or a
         jr z,g5a2
@@ -678,7 +690,11 @@ g5a3:   ld e,(ix+8)             ; his lines on the window?
         ld a,(hl)
         or a
         call nz,g5_place
+        if J7B
+        jp c,g5no               ; (no ground for him at either edge: he holds nobody of his floor)
+        else
         jp c,g5ref
+        endif
         ld hl,(G5_PX)           ; and he beside it? (a doorway's, left behind)
         ld a,h
         inc a
@@ -703,12 +719,19 @@ g5a4:   ld a,(G5_BS)
         ld a,(hl)
         cp G5_PAT
         jr nc,g5a5
+        if J7B
+        ld a,(ix+0)             ; (a gunman shot falls out of his window or off the bridge's wall: he lies in the street)
+        cp 002h
+        jr z,g5a5
+        endif
         ld a,(G5_ND)
         or a
         ld hl,g5_bod            ; room for a body beside him
         call z,g5_rows
         jp c,g5ref
-g5a5:   ld a,(G5_L)             ; those of his floor (none of another is within 40 px of it up or down)
+g5a5:
+        if J7B == 0
+        ld a,(G5_L)             ; those of his floor (none of another is within 40 px of it up or down)
         ld c,a
         ld hl,G5_LN
         ld b,(hl)
@@ -726,12 +749,15 @@ g5a7:   djnz g5a6
         ld a,e
         cp G5_FL
         jp nc,g5ref
+        endif
         ld a,(ix+0)
         sub 02Bh                ; (Z: NC)
         jr nz,g5a9
         call g5_run
         jp c,g5ref
-g5a9:   ld hl,G5_LN             ; he comes: one more there, his rows for those asked after him in this tick
+g5a9:                           ; he comes: one more there, his rows for those asked after him in this tick
+        if J7B == 0
+        ld hl,G5_LN
         ld a,(hl)
         cp G5_LM
         jr nc,g5a8
@@ -741,6 +767,7 @@ g5a9:   ld hl,G5_LN             ; he comes: one more there, his rows for those a
         ld l,a
         ld a,(G5_L)
         ld (hl),a
+        endif
 g5a8:   ld a,(ix+0)
         call g5_ty
         ld a,1
@@ -804,7 +831,20 @@ g5_wt:  ld hl,(G5_E)            ; HL -> his refusals (DE spent)
         add hl,de
         ret
 
+        if J7B
+g5_wm:  ld a,(ix+0)             ; Z, NC: IX -> the record of a man who comes up in a window (a gunman $02 v1: MAME n7n 601, eight at once)
+        cp 002h
+        ret nz
+        ld a,(ix+1)
+        dec a
+        ret
+        endif
+
 g5_place:                       ; IX -> his record: (G5_PX) where he comes in; CY nowhere now
+        if J7B
+        call g5_wm              ; (in his window, whenever there is room: like the thug of a doorway at his door)
+        ret z
+        endif
         ld a,(ix+0)
         cp 001h
         jr nz,g5p0
@@ -1039,7 +1079,28 @@ g5b1:   ld (hl),a
         ld iy,XG_C
         ld b,XG_NC
         call g5_lv
-        if J7B == 0
+        if J7B
+        ld iy,fo_blk            ; the turrets, the spikes
+        ld b,5
+        call g5_lv
+        ld iy,XG_EX             ; the explosions: a trooper shot leaves his place to one at once, wider than he was
+        ld b,EX4_N
+g5b4:   push bc
+        ld a,(iy+0)
+        or a
+        jr z,g5b5
+        ld l,(iy+EX4_X)
+        ld h,(iy+EX4_X+1)
+        call g5_col
+        ld e,(iy+EX4_Y)
+        ld d,(iy+EX4_Y+1)
+        ld hl,g5_0e
+        call c,g5_put
+g5b5:   ld de,EX4_L
+        add iy,de
+        pop bc
+        djnz g5b4
+        else
         ld a,(h_rec)            ; the hostage
         inc a
         ld iy,H_BLK
@@ -1089,6 +1150,12 @@ g5_l1:  ld l,(iy+en_x-en_on)
         ld a,(iy+en_dead-en_on)
         or a
         jr z,g5l2
+        if J7B
+        ld hl,G5_ND             ; dying: whoever he was
+        inc (hl)
+        ld hl,g5_dy
+        jr g5_put
+        else
         push de                 ; dying: 2 more on the 16 lowest lines
         ld hl,G5_ND
         inc (hl)
@@ -1100,22 +1167,19 @@ g5_l1:  ld l,(iy+en_x-en_on)
         ld e,(iy+en_y-en_on)
         ld d,(iy+en_y-en_on+1)
         jr g5_put
-g5l2:   push hl
+        endif
+g5l2:
+        if J7B == 0
+        push hl
         push de
         call g5_lin
         jr c,g5l3
         ld c,a
-        if J7B
-        ld a,(iy+en_type-en_on) ; alive: one more on his floor (not the robots)
-        cp 01Ch
-        jr z,g5l3
-        else
         ld a,(iy+en_type-en_on) ; alive: one more on his floor (not the slabs, the clamps)
         cp 012h
         jr z,g5l3
         cp 013h
         jr z,g5l3
-        endif
         ld hl,G5_LN
         ld a,(hl)
         cp G5_LM
@@ -1127,6 +1191,7 @@ g5l2:   push hl
         ld (hl),c
 g5l3:   pop de
         pop hl
+        endif
 g5_put: push hl                 ; HL -> a type's rows, DE = its y
         call g5_lin
         pop hl
@@ -1241,9 +1306,24 @@ g5_tab: db 001h
         dw g5_1c
         db 00Fh
         dw g5_0f
-g5_tabn:   equ 7
-g5_08:  db 4, 208-24,2, 208-18,1, 208-10,0FFh, 208+1,0FEh       ; (msx/v9k/v9gate4.asm g4_08, his pictures; step om4's second half
-g5_1c:  db 2, 208-16,3, 208+1,0FDh                              ; measures both on the round's own)
+        db 01Fh
+        dw g5_1f
+        db 017h
+        dw g5_17
+g5_tabn:   equ 9
+; by the round's own figures (tools/v9k/om4/g7rows.py over om1's runs: the most in any picture of somebody alive)
+g5_01:  db 5, 208-32,1, 208-25,1, 208-24,1, 208-16,0FFh, 208+7,0FEh
+g5_02:  db 4, 208-17,1, 208-9,1, 208+7,0FFh, 208+15,0FFh
+g5_08:  db 4, 208-24,2, 208-18,1, 208-9,0FFh, 208+1,0FEh
+g5_0f:  db 6, 208-28,3, 208-23,1, 208-16,0FFh, 208-14,0FFh, 208+5,0FFh, 208+6,0FFh
+g5_1c:  db 3, 208-24,1, 208-16,3, 208+0,0FCh
+g5_1d:  db 4, 208-32,1, 208-24,1, 208+3,0FFh, 208+6,0FFh
+g5_1f:  db 2, 208-8,1, 208+1,0FFh
+g5_17:  db 2, 208-40,1, 208+1,0FFh
+g5_2b:  db 4, 208-32,1, 208-24,1, 208+1,0FFh, 208+5,0FFh
+g5_0e:  db 4, 208-24,3, 208+1,0FFh, 208+2,0FFh, 208+5,0FFh
+g5_dy:  db 6, 208-32,2, 208-16,1, 208-8,1, 208+1,0FEh, 208+2,0FFh, 208+17,0FFh   ; (somebody dying, of whatever type)
+g5_r:   db 7, 208-42,1, 208-32,2, 208-24,1, 208-16,1, 208-10,0FEh, 208-6,0FFh, 208+5,0FEh
         else
         db 009h
         dw g5_09
@@ -1258,7 +1338,6 @@ g5_1c:  db 2, 208-16,3, 208+1,0FDh                              ; measures both 
         db 00Fh
         dw g5_0f
 g5_tabn:   equ 10
-        endif
 g5_01:  db 5, 208-32,1, 208-25,1, 208-19,1, 208-16,0FFh, 208+7,0FEh
 g5_02:  db 3, 208-32,2, 208+5,0FFh, 208+16,0FFh
 g5_2b:  db 4, 208-34,1, 208-24,1, 208+1,0FFh, 208+5,0FFh
@@ -1270,15 +1349,22 @@ g5_04:  db 3, 208-32,1, 208-8,1, 208+1,0FEh
 g5_12:  db 2, 208-8,3, 208+1,0FDh
 g5_13:  db 3, 208-40,1, 208-24,1, 208+1,0FEh
 g5_r:   db 4, 208-32,2, 208-24,2, 208-8,0FEh, 208+1,0FEh
-g5_hud: db 3, 208+0,8, 208+8,0FEh, 208+16,0FAh
+        endif
+g5_hud: db 3, 208+0,9, 208+8,0FDh, 208+16,0FAh                  ; (nine on the first 16 lines from 100,000 points on: msx/v9k/v9flow.asm's two digit blocks)
 g5_hub: db 2, 208+0,5, 208+8,0FBh
 g5_bod: db 2, 208-8,4, 208+1,0FCh
+        if J7B == 0
 g5_dy:  db 2, 208-8,2, 208+1,0FEh
+        endif
 
 r5_grh:                         ; (msx/thrower.asm grt_h, by r5_tab; in the rules' page, FAR18 at A000h) IX -> a grenade's bullet, in flight or
         ld a,(ix+0)             ; rolling: NZ, it ends. No belt on map 3 (no cell 8Ch), round 7's bridge has one; his punch's spark and sound as on map 4. The tick it
         cp GR_ROLL+1            ; lands, its roll of 17 ticks from the x before its move (msx/gren4.asm grd_go, by the copy that map 3 keeps:
-        jp c,X18_gr4_h-RS5_18   ; J5_GX); from then on it is an object with gravity (obj_after $76AE):
+        if J7B                  ; J5_GX); from then on it is an object with gravity (obj_after $76AE):
+        jp c,r7gr
+        else
+        jp c,X18_gr4_h-RS5_18
+        endif
         cp GR_ROLL+18
         jr nz,r5gr1
         dec (ix+0)
@@ -1360,7 +1446,20 @@ r5gr6:  ld a,(ix+0)             ; its last tick: the next one is its end, where 
         jr z,r5gr7
         ld (ix+9),c
         endif
-r5gr7:  jp X18_gr4_h-RS5_18
+r5gr7:
+        if J7B
+r7gr:   ld hl,r_state           ; (om5) its hits. As he dies it blows up on him too (obj_step5 $562C asks for his state 4 alone: MAME n7d1 163): the
+        ld a,(hl)               ; shared code, which leaves him alone in his state 6, sees state 2 meanwhile (no punch in it)
+        cp 6
+        jp nz,X18_gr4_h-RS5_18
+        ld (hl),2
+        call X18_gr4_h-RS5_18
+        ld hl,r_state
+        ld (hl),6               ; (the flags stay)
+        ret
+        else
+        jp X18_gr4_h-RS5_18
+        endif
         if J7B
 r5gg:   ld de,4                 ; IX -> a grenade: Z, no ground under it; NZ, C = its belt's px a tick, 0 or 2. The list's probes at x + 4 and x - 4
         ld c,8                  ; ($7AB2: beside this round's edges no cell is 0, so that $1C32 leaves the list's pointer: it rolls 10 px
@@ -2032,8 +2131,16 @@ j5t2:   ld a,b
 ; (nf5) task_17 runs after the objects' task: a bullet that one of them has just made has its whole tick in the same one, its move, the ground and his
 ; body, not its move alone. From an arm's length it hits him at once (MAME n5q 299, 535 to 544: it came a tick late here, or he had stepped out of it)
         if J7B
-j5i_fm: call J7_SP              ; (ebf_m) IX -> it, kept: at its own speed,
+j5i_fm: ld a,XG_HB              ; (ebf_m) IX -> it, kept: at its own speed,
+        ld hl,j7_sp
+        call fx_far
+        ld a,(ix+0)             ; (the boss's lob falls from its first move on)
+        cp 7
+        jr z,j5fm1
         call eb_move
+        jr j5fm2
+j5fm1:  call J7_MV
+j5fm2:
         else
 j5i_fm: call eb_move            ; (ebf_m) IX -> it, kept
         endif
@@ -2041,7 +2148,15 @@ j5i_fm: call eb_move            ; (ebf_m) IX -> it, kept
         cp GR_FLY
         ret nc                  ; (a grenade is an object, with a turn of its own)
         push ix
+        if J7B
+        ld a,1                  ; (om5: J5_F3 ends through eb_update's end, where the robots' bombs have their tick: not now)
+        ld (J7_NB),a
         call J5_F3
+        xor a
+        ld (J7_NB),a
+        else
+        call J5_F3
+        endif
         pop ix
         ret
 j5i_f3: ld bc,0100h             ; (eb_update's way for the last of the table: ebu9 takes BC back, its count over)
@@ -2050,12 +2165,45 @@ j5i_f3: ld bc,0100h             ; (eb_update's way for the last of the table: eb
 j7i_gn: ld a,(ix+0)             ; (ebu_gr) a shot's ground: the cells $81 and the crates end it ($72E4), not the steps $86 and $87 nor the
         cp 6                    ; belt, and nothing ends a flame ($72EA)
         jp z,ebu3
+        cp 7
+        jr nz,j7gn1
+        ld e,(ix+6)             ; the boss's lob: it is gone, an explosion in its place ($72F6)
+        ld d,(ix+7)
+        ld l,(ix+3)
+        ld h,(ix+4)
+        push hl
+        push de
+        call gnd_probe
+        pop de
+        pop hl
+        cp 3
+        jp nz,ebu3
+        call ex_spawn
+        ld a,025h
+        call sfx
+        jp ebu_gone
+j7gn1:
         endif
         ld l,(ix+6)
         ld h,(ix+7)
         jp ebu_v
         if J7B
-j7i_mv: cp 6                    ; (J5_GR) a flame's age, + 1 a tick: 16, gone before its move ($71E2)
+j7i_mv: cp 7                    ; (J5_GR) the boss's lob: 0.25 a tick downwards before its move, 7 at most ($7578)
+        jr nz,j7mv1
+        ld l,(ix+10)
+        ld h,(ix+11)
+        ld de,64
+        add hl,de
+        bit 7,h
+        jr nz,j7mv2
+        ld a,h
+        cp 7
+        jr c,j7mv2
+        ld hl,0700h
+j7mv2:  ld (ix+10),l
+        ld (ix+11),h
+        jp eb_move
+j7mv1:  cp 6                    ; a flame's age, + 1 a tick: 16, gone before its move ($71E2)
         jp nz,eb_move
         inc (ix+14)
         ld a,(ix+14)
@@ -2063,13 +2211,18 @@ j7i_mv: cp 6                    ; (J5_GR) a flame's age, + 1 a tick: 16, gone be
         jp c,eb_move
         pop hl                  ; (not back to eb_update's test)
         jp ebu_gone
-j7i_sk: ld a,(ix+0)             ; (ebu3) A = 6, no test against his body: he dies, or a flame that has hit him once goes on through him (the
-        cp 6                    ; HuC6280 sets its +$27 bit 0 in the place of the others' spark, $2261)
+j7i_sk: ld a,(ix+0)             ; (ebu3) A = 6, no test against his body: a flame that has hit him once goes on through him (the HuC6280 sets
+        cp 6                    ; its +$27 bit 0 in the place of the others' spark, $2261). As he dies they hit him too (MAME n7d5 1680)
         jr nz,j7sk1
         bit 0,(ix+15)
         ret nz
-j7sk1:  ld a,(r_state)
-        ret
+j7sk1:  sub 7
+        ret nz
+        pop hl                  ; the lob's box is its own ($24DA, $2592): (0, 0, 2, 2) in every direction
+        call robo_body
+        ld hl,J7_B7
+        jp ebu4
+j7i_b7: db 0,0,2,2
 j7i_ht: ld e,(ix+0)             ; (ebu_ht) a hit: its type; a flame takes no spark
         ld a,e
         cp 6
@@ -2077,45 +2230,27 @@ j7i_ht: ld e,(ix+0)             ; (ebu_ht) a hit: its type; a flame takes no spa
         ld (ix+12),0
         ld (ix+15),1
         ret
-; a shot whose speed is not 22: the sniper's and the boss's cannon 64, the turrets' 16 (obj_muzzle's records), from its first move on: its
-; maker writes the speed only after eb_fire (msx/far10.asm of_shot, msx/pjfire.inc)
-j7i_sp: ld a,(ix+0)
-        ld b,4
+; whether the shots move in this tick (eb_update's first): not while he draws his gun, nor while he puts it away at the round's end, 64
+; ticks ($9A12, $17D00's 16 steps of 4; MAME n7n 2271-2334): then they go on, the bombs of the robots that work on there. r_seq itself
+; stays 2 to the round's end (msx/far2.asm st_end_go), as every map's
+; In a new life's first tick nothing is left in the air (j7_new)
+j7i_qs: ld a,(r_invul)
+        cp INVUL                ; (set in this tick, msx/cold_far.asm sd_life; one less in the next)
+        jr nz,j7qs0
+        ld a,XG_HB
+        ld hl,j7_new
+        call fx_far
+j7qs0:  ld a,(r_state)
         cp 5
-        jr z,j7sp1
-        ld b,6
-        cp 3
-        jr z,j7sp1
-        cp 8
-        ret nz
-j7sp1:  ld a,(ix+1)
-        add a,a
-        ld e,a
-        ld d,0
-        ld hl,J7_UN
-        add hl,de
-        ld a,(hl)
-        call J7_SX
-        ld (ix+8),e
-        ld (ix+9),d
-        inc hl
-        ld a,(hl)
-        call J7_SX
-        ld (ix+10),e
-        ld (ix+11),d
+        ld a,(r_seq)
+        jr nz,j7qs1
+        ld hl,(clr_vt)
+        ld de,130               ; (VBLs from the silence: the voice's, 132, comes in the same tick, after them)
+        sbc hl,de               ; (no carry from the CP: equal)
+        jr c,j7qs1
+        xor a
+j7qs1:  ld (J7_SQ),a
         ret
-j7i_sx: ld e,a                  ; DE = A (signed) << B
-        rla
-        sbc a,a
-        ld d,a
-        ld c,b
-j7sx1:  sla e
-        rl d
-        dec c
-        jr nz,j7sx1
-        ret
-j7i_un: db 48,0, 45,24, 34,45, 24,59, 0,64, -19,59, -34,45, -45,24         ; $70D2's units by direction (msx/pjfire.inc pj_units)
-        db -48,0, -45,-24, -34,-45, -19,-59, 0,-64, 19,-59, 34,-45, 45,-24
         endif
 j6_end:
 J5_GP:     equ J6_AT+j5i_gp-j6_img
@@ -2135,9 +2270,8 @@ J7_GN:     equ J6_AT+j7i_gn-j6_img
 J7_MV:     equ J6_AT+j7i_mv-j6_img
 J7_SK:     equ J6_AT+j7i_sk-j6_img
 J7_HT:     equ J6_AT+j7i_ht-j6_img
-J7_SP:     equ J6_AT+j7i_sp-j6_img
-J7_SX:     equ J6_AT+j7i_sx-j6_img
-J7_UN:     equ J6_AT+j7i_un-j6_img
+J7_B7:     equ J6_AT+j7i_b7-j6_img
+J7_QS:     equ J6_AT+j7i_qs-j6_img
         else
 J5_CP:     equ J6_AT+j5i_cp-j6_img
 J5_AX:     equ J6_AT+j5i_ax-j6_img
@@ -2172,6 +2306,70 @@ J5_HS:     equ J5_AT+j5i_hs-j5_img
         endif
         if J6_AT+j6_end-j6_img > T5_AT
         error "msx/v9k/v9gate5.asm: j6_img meets t5_img"
+        endif
+
+        if J7B
+; a shot whose speed is not 22: the sniper's and the boss's cannon 64, the turrets' 16 (obj_muzzle's records), from its first move on: its
+; maker writes the speed only after eb_fire (msx/far10.asm of_shot, msx/pjfire.inc). Here, in this bank: J5_FM's far call, IX -> it
+j7_sp:  ld a,(ix+0)
+        ld b,4
+        cp 5
+        jr z,j7sp1
+        ld b,6
+        cp 3
+        jr z,j7sp1
+        cp 8
+        jr z,j7sp1
+        cp 7                    ; (om5) the boss's lob, 24 in its two directions: 13, up to the right, or 11 ($C162)
+        ret nz
+        ld de,19*24
+        ld a,(ix+1)
+        cp 12
+        jr nc,j7sp2
+        ld de,-19*24
+j7sp2:  ld (ix+8),e
+        ld (ix+9),d
+        ld (ix+10),(65536-59*24)&255
+        ld (ix+11),(65536-59*24)/256
+        ret
+j7sp1:  ld a,(ix+1)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,j7_un
+        add hl,de
+        ld a,(hl)
+        call j7_sx
+        ld (ix+8),e
+        ld (ix+9),d
+        inc hl
+        ld a,(hl)
+        call j7_sx
+        ld (ix+10),e
+        ld (ix+11),d
+        ret
+j7_sx:  ld e,a                  ; DE = A (signed) << B
+        rla
+        sbc a,a
+        ld d,a
+        ld c,b
+j7sx1:  sla e
+        rl d
+        dec c
+        jr nz,j7sx1
+        ret
+j7_un:  db 48,0, 45,24, 34,45, 24,59, 0,64, -19,59, -34,45, -45,24         ; $70D2's units by direction (msx/pjfire.inc pj_units)
+        db -48,0, -45,-24, -34,-45, -19,-59, 0,-64, 19,-59, 34,-45, 45,-24
+; a new life: every shot, grenade and bomb gone (player_restart $3D78: objs_end_clear $5EFE's $1E, proj_clear $2940; MAME n7d1 167, n7d4 1615)
+j7_new: ld hl,eb_tab
+        ld de,EB_LEN
+        ld b,EB_N
+j7nw1:  ld (hl),0
+        add hl,de
+        djnz j7nw1
+        ld a,FAR27_BANK
+        ld hl,dbm_clr27
+        jp fx_far
         endif
 
 r5_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table): map 4's (msx/ram2.asm x4_exs), its table's place
@@ -2278,6 +2476,19 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw r_state
         db 0CDh
         dw J7_SK
+        dw eb_fire+1            ;   (om5) they fire as he dies too, and he takes their hits: the clock alone bars both ($6FB2, $735E: $FF8FB9
+        db 03Ah                 ;   bit 0; MAME n7d5 1673-1682),
+        dw r_state
+        db 03Eh, 000h, 000h
+        dw robo_loss+1
+        db 03Ah
+        dw r_state
+        db 03Eh, 000h, 000h
+        dw eb_update            ;   the shots' turn at the round's end,
+        db 03Ah
+        dw r_seq
+        db 0CDh
+        dw J7_QS
         dw ebu_ht               ;   and no spark of it
         db 0DDh, 05Eh, 000h
         db 0CDh

@@ -1415,7 +1415,9 @@ W7_OFF:    equ W7_N+4
 J7_MK:     equ W7_OFF+1        ; D5B9h: the number of the robot whose tick runs, for the marks of weapons 2 and 3 (msx/far23.asm, msx/far6.asm th_shbit)
 J7_SAV:    equ J7_MK+1         ; D5BAh: SL_LEN: the working block while the robots' blocks run (msx/far23.asm RB_SAV): the MSX2 edition has it at
                                 ;   C8C0h, over m3_tkf to m3_pp, which the crates of maps 3 to 5 read here (a broken crate came back)
-J7_END:    equ J7_SAV+SL_LEN   ; D5E3h
+J7_NB:     equ J7_SAV+SL_LEN   ; D5E3h: (om5) not 0 in a new shot's first tick (msx/v9k/v9gate5.asm J5_FM): the robots' bombs do not move (msx/far27.asm)
+J7_SQ:     equ J7_NB+1         ; D5E4h: (om5) bits 0-1 the shots' turn of this tick: 0 they move (msx/v9k/v9gate5.asm J7_QS, eb_update's first)
+J7_END:    equ J7_SQ+1         ; D5E5h
         if (J7_END > tc_ref+TC_SLOTS) | ((EX7&255)+EX4_N*EX4_L > 256) | (J7_HIT/256 != (J7_GX-1)/256) | (tc_tile < 0D2FFh)
         error "msx/ram.inc: map 5's crowd out of the tile cache's second table, or its explosions or marks across a page"
         endif

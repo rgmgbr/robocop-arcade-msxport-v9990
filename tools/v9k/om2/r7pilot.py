@@ -131,10 +131,23 @@ class Course:
                 return (go + "A" if self.close else go) if ph == 2 else ("DA" if self.close else "D") if ph == 7 else "D" if 5 <= ph <= 9 else go
         return go
 
+    def hunt(self, t):
+        """whoever is in line shot, or the way to a place under the nearest one"""
+        k = self.fire(t)
+        if k is not None:
+            return k
+        near = [q for q in self.objs if q.type in TARGET and not q.dead and q.hp and self.cam < q.x < self.cam + 256]
+        if not near:
+            return ""
+        x = max(self.cam + 24, min(self.cam + 236, min(near, key=lambda q: abs(q.x - self.x)).x - 4))
+        return "" if abs(self.x - x) <= 5 else "R" if self.x < x else "L"
+
     def fight(self, t):
         b = self.boss
-        if self.st or not b:
-            return "" if b else self.go_to(t, 1640, "shoot") or ""
+        if self.st:
+            return ""
+        if not b:                                                           # (he waits until nobody waits to come in any more: msx/boss5.asm b5_wait)
+            return self.hunt(t) if abs(self.x - 1640) < 90 and self.ed else self.go_to(t, 1640, "shoot") or ""
         a = self.aim_at(110)
         if a:
             return self.shoot(t, a[0])
@@ -174,6 +187,8 @@ class Course:
                 self.seen["back"], self.fill = 1, True
                 self.log.append(f"back at tick {self.n}: ({self.x}, {self.y}), camera {self.cam}, {self.m.peek('lives')} lives")
             return ""
+        if mode == "die_boss" and self.ed and not self.boss and not self.st:  # (as fight(): the boss waits until nobody waits to come in)
+            return self.fight(t)
         if not self.seen["there"]:
             k = self.go_to(t, at, "shoot" if mode != "die_flight" else "punch")
             if k is not None and not (mode == "die_boss" and self.boss and self.boss.x < 1800):
@@ -183,7 +198,7 @@ class Course:
                 self.m.poke("t_min", 0)
                 self.m.poke("t_sec", 1)
                 self.fill = True
-        if mode != "die_time":
+        if mode != "die_time" and self.m.peek("r_energy"):                  # (at 0 the next tick's rules see it: put back to 1, nobody killed him but the clock)
             self.m.poke("r_energy", 1)
         self.seen["wait"] += 1
         if self.st == 6:

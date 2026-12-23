@@ -3,7 +3,8 @@
 his place and state, the camera, every enemy's type, place, frame, energy and facing. tools/v9k/nf5/r5p5.tcl's mode "sync" and r5cmp5.py in one.
 
 The port's state before its tick n is MAME's after tick n; its keys of tick n are MAME's of tick n + 1. The crowd's gate is off (W7_OFF 1: everybody at once, as MAME's crowd) unless --gate.
-His energy is filled as the run's pilot did; a weapon that MAME's player is given (the run's pokes) comes the same tick, with its shots.
+His energy is filled as the run's pilot did; a weapon that MAME's player is given (the run's pokes) comes the same tick, with its shots, and so does the boss's
+energy where the pilot has set it (a fall of more than 12).
 --die       he dies by the hit that killed MAME's player (his energy 1 before that tick, not filled till the new life); the arcade's 34 still ticks after its
             continue, in which he draws his gun, are left out of MAME's ticks (the port's new life has no gun draw: the user's decision)
 --force     his place put to MAME's when it is off while he stands or walks in both (told: "forced")
@@ -11,8 +12,10 @@ His energy is filled as the run's pilot did; a weapon that MAME's player is give
 --expl      the explosions: the tick and place of each in both
 --loss      the hits on him by tick (MAME's: his flash's count $FFB25C set)
 --score     the points' gains
---shots     the enemies' shots by type: MAME's of each tick beside the port's (type, place, spark)
+--shots     the enemies' shots by type: MAME's of each tick beside the port's (type, place, spark); the robots' bombs (type 4; the port's own four slots,
+            msx/far27.asm) with their state (0 flies, 1 bursts) in the spark's place
 --his       his own shots, by place
+--sounds    every sound command by tick: MAME's (sound.txt: each write to the latch) beside what the port asks (sfx's A as msx/sound.asm pq_pseudo reads it)
 --from A --to B, --types 1,2,.. (hexadecimal), --show N
 As a module: play(prefix, run, ...) -> Log; compare(log, trace, ...) -> Counter by type.
 """
@@ -26,9 +29,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "om1"), str(HERE.parent / "om2"), str(HERE.parent / "sim")]
 from machine import Build, Machine, enter, press  # noqa: E402
-from r7pilot import KEYS, Course  # noqa: E402
+from r7pilot import KEYS, OBJ, Course  # noqa: E402
 
-TYPES = {1, 2, 8, 0xF, 0x1C, 0x1D, 0x2B}
+TYPES = {1, 2, 8, 0xF, 0x1C, 0x1D, 0x2B, 0x2D}
 DRAW = 34                                                                       # the still ticks of the arcade's gun draw
 
 
@@ -39,10 +42,11 @@ def death(tr):
 
 
 class Log:
-    """the play: T {n: his state}, O {n: [its objects]}, X {n: [explosions]}, I {n: a loss}, Y [(n, points)], J [(n, dx, dy)], Q [what else]"""
+    """the play: T {n: his state}, O {n: [its objects]}, X {n: [explosions]}, I {n: a hit on him (r_hurt raised)}, Y [(n, points)], J [(n, dx, dy)], Q [what else]"""
 
     def __init__(self):
         self.T, self.O, self.X, self.I, self.W, self.E, self.S, self.Y, self.J, self.Q = {}, {}, {}, {}, {}, {}, {}, [], [], []
+        self.Z, self.M = [], []                                                 # the sounds asked [(n, command)], the music's [(n, mus_q)]
         self.end = ""
 
 
@@ -55,8 +59,10 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     c = Course(m, "sync", fill=False)
     m.stop_at("tk_go")
     n, last, score = 0, max(tr) if until is None else until, 0
+    m.stop_at("sfx", fn=lambda q: lg.Z.append((n + 1, q.L.m_get(q.m, 9))))      # (asked in the tick that runs: n's successor)
     end, new = death(tr) if die else (None, None)
     end, new = end or last + 9, new or last + 9
+    hu = 0
     try:
         while n < last:
             if m.run(12.0) is None:
@@ -70,8 +76,9 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
             c.read()
             q = tr.get(n)
             en, mx = m.peek("r_energy"), m.peek("r_emax")
-            if en < mx and not end < n <= new:
-                lg.I[n] = mx - en
+            hu, was = m.peek("r_hurt"), hu                                       # ($FFB25C: 8 at a hit, one less a tick)
+            if hu == 8 or hu > was:
+                lg.I[n] = hu
             if not end <= n < new:
                 m.poke("r_energy", 1 if n == end - 1 else mx)
             if not gate:
@@ -90,12 +97,22 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                     lg.Q.append(f"weapon {q['wp']} with {q['ammo']} shots at tick {n}")
                     m.poke("wp_cur", q["wp"])
                     m.poke("wp_ammo", int(q["ammo"], 16))
+            if q and c.boss:                                                    # (the runs that end the fight: the pilot has set his energy)
+                e0, e1 = ([o["energy"] for o in r["objs"].values() if o["type"] == 0x2D] for r in (tr.get(n - 1, q), q))
+                if e0 and e1 and e0[0] - e1[0] > 12:
+                    lg.Q.append(f"the boss's energy {e1[0]} at tick {n}")
+                    m.poke(c.b5["b5_hp"], e1[0])
+                    c.boss = c.boss._replace(hp=e1[0])
             lg.T[n] = dict(x=c.x, y=c.y, st=c.st, aim=c.aim, cx=c.cam, cy=c.w("cam_y"), wp=m.peek("wp_cur"), ammo=m.peek("wp_ammo"), ed=c.ed)
+            if c.boss and c.boss.f and c.boss.die != 255:                       # (om5) the boss $2D, one object more (msx/boss5.asm: a state of his own)
+                b5 = c.boss
+                c.objs.append(OBJ("boss", 0x2D, 1, b5.x, b5.y, b5.f, b5.face, b5.act, b5.hp, b5.die))
             lg.O[n] = c.objs
             ex = g["EX7"]
             lg.X[n] = [(m.peek(a), m.peek(a + 2, 2), m.peek(a + 4, 2)) for a in range(ex, ex + 64, 8) if m.peek(a)]
             a, k = g["eb_tab"], g["EB_N"]
             lg.E[n] = [tuple(m.peek(a + 16 * i + j) for j in range(16)) for i in range(k) if m.peek(a + 16 * i)]
+            lg.E[n] += [(4, 0, 0, m.peek(a + 3), m.peek(a + 4), 0, m.peek(a + 6), m.peek(a + 7), 0, 0, 0, 0, m.peek(a + 11) >> 7) for a in (g[f"DBM_S{i}"] for i in range(4)) if m.peek(a) == g["DBM_T"]]
             a = g["shots"]
             lg.S[n] = [(m.peek(a + 8 * i), m.peek(a + 8 * i + 2, 2), m.peek(a + 8 * i + 5, 2)) for i in range(3) if m.peek(a + 8 * i) != 255]
             s = int.from_bytes(bytes(m.peek(g["score"] + i) for i in range(4)), "big")
@@ -189,15 +206,23 @@ def near(M, P, reach=2):
     return len(M & P), close, lost, left
 
 
+CUT = [None]                                                                    # --die: the tick his new life starts, the gun draw's still ticks after it left out
+
+
+def at(n):
+    """a run's tick as the port counts it; 0: one of the draw's still ticks"""
+    return n if CUT[0] is None or n <= CUT[0] else 0 if n <= CUT[0] + DRAW else n - DRAW
+
+
 def losses(lg, run, a, b, show):
     M, was = set(), 0
     for ln in (Path(os.environ["JY_RUNS"]) / run / "raw.txt").read_text().splitlines():
         f = ln.split("|")
-        if len(f) > 1 and a <= int(f[0].split()[1]) <= b:
+        if len(f) > 1 and a <= at(int(f[0].split()[1])) <= b:
             r = bytes.fromhex(f[1].replace("R", "").strip())                     # ($FFB234 on)
             if len(r) > 0x28:
                 if r[0x28] == 8 or r[0x28] > was:
-                    M.add(int(f[0].split()[1]))
+                    M.add(at(int(f[0].split()[1])))
                 was = r[0x28]
     P = {n for n in lg.I if a <= n <= b}
     same, close, lost, left = near(M, P)
@@ -205,12 +230,12 @@ def losses(lg, run, a, b, show):
 
 
 def shots_m(run, a, b):
-    """MAME's enemies' shots {tick: [(type, x, y, spark, slot)]} (type 4, the robots' bombs, has a table of its own in the port)"""
+    """MAME's enemies' shots {tick: [(type, x, y, spark (type 4, the robots' bombs: its state), slot)]}"""
     d = {}
     for ln in (Path(os.environ["JY_RUNS"]) / run / "trace.txt").read_text().splitlines():
-        if ln.startswith("T ") and a <= int(ln.split()[1]) <= b:
+        if ln.startswith("T ") and a <= at(int(ln.split()[1])) <= b:
             v = [e.split() for e in re.search(r"\| P (.*?) \| H", ln)[1].split(";") if e.strip()]
-            d[int(ln.split()[1])] = [(int(e[1]), int(e[3]), int(e[4]), int(e[7]), int(e[0])) for e in v if e[1] != "4"]
+            d[at(int(ln.split()[1]))] = [(int(e[1]), int(e[3]), int(e[4]), int(e[2] if e[1] == "4" else e[7]), int(e[0])) for e in v]
     return d
 
 
@@ -242,13 +267,43 @@ def shots(lg, run, ks, show):
         print("   ", *e)
 
 
+PSEUDO = bytes.fromhex("0A0F100A142811140A140000300000000718090A")                  # (msx/sound.asm pq_pseudo: proj_sounds by type, his weapons'; weapon 3's
+                                                                                # $0A lies in row $04 there, louder)
+
+
+def sounds(lg, run, ks, show):
+    M, P = collections.Counter(), collections.Counter()
+    for ln in (Path(os.environ["JY_RUNS"]) / run / "sound.txt").read_text().splitlines():
+        f = ln.split()
+        if ln[0] != "#" and ks[0] <= at(int(f[2])) <= ks[-1]:
+            M[at(int(f[2])), int(f[3], 16)] += 1
+    for n, a in lg.Z:
+        if ks[0] <= n <= ks[-1]:
+            P[n, PSEUDO[a - 0x50] if 0x50 <= a < 0x64 else a] += 1
+    left, rows = collections.Counter(P), collections.defaultdict(lambda: [0, 0, 0, 0, []])
+    for k in sorted(M):                                                         # (the latch's first write of a command by tick; a repeat in one tick is one sound)
+        rows[k[1]][0] += 1
+        d = next((d for d in (0, 1, -1, 2, -2) if left.get((k[0] + d, k[1]))), None)
+        if d is None:
+            rows[k[1]][4].append(f"-{k[0]}")
+        else:
+            rows[k[1]][1 if not d else 2] += 1
+            del left[k[0] + d, k[1]]
+    for k in sorted(left):
+        rows[k[1]][3] += 1
+        rows[k[1]][4].append(f"+{k[0]}")
+    print("  sounds, by command: MAME's ticks, the port on the same tick, within two, the port alone; the ticks (- MAME alone, + the port alone)")
+    for c, (a, b, d, e, w) in sorted(rows.items()):
+        print(f"    ${c:02X}: {a:4d} {b:4d} {d:3d} {e:3d}  {' '.join(sorted(w, key=lambda v: int(v[1:]))[:show])}")
+
+
 def his(lg, run, ks, show):
     """his own shots: MAME's of each tick beside the port's, by place"""
     stat, out = collections.Counter(), []
     for ln in (Path(os.environ["JY_RUNS"]) / run / "trace.txt").read_text().splitlines():
-        if not ln.startswith("T ") or int(ln.split()[1]) not in lg.S or not ks[0] <= int(ln.split()[1]) <= ks[-1]:
+        if not ln.startswith("T ") or at(int(ln.split()[1])) not in lg.S or not ks[0] <= at(int(ln.split()[1])) <= ks[-1]:
             continue
-        n = int(ln.split()[1])
+        n = at(int(ln.split()[1]))
         a = [tuple(int(v) for v in e.split()[1:3]) for e in re.search(r"\| H (.*?) \| C", ln)[1].split(";") if e.strip()]
         b = [e[1:3] for e in lg.S[n]]
         for e in list(a):
@@ -281,15 +336,16 @@ def main():
     ap.add_argument("--to", dest="b", type=int)
     ap.add_argument("--show", type=int, default=20)
     ap.add_argument("--types", default="")
-    for o in ("ep", "loss", "expl", "score", "shots", "his", "force", "gate", "die"):
+    for o in ("ep", "loss", "expl", "score", "shots", "his", "sounds", "force", "gate", "die"):
         ap.add_argument("--" + o, action="store_true")
     z = ap.parse_args()
     from omcom import J
     types = {int(t, 16) for t in z.types.split(",") if t} or TYPES
     for run in z.runs:
         tr = J.Run(run).trace
-        if z.die:
-            new = death(tr)[1]
+        CUT[0] = death(tr)[1] if z.die else None
+        if CUT[0]:
+            new = CUT[0]
             tr = {n - (DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + DRAW}
         lg = play(z.prefix, tr, z.force, z.gate, z.b, die=z.die)
         ks = [n for n in sorted(lg.T) if n in tr and z.a <= n <= (z.b or n)]
@@ -303,6 +359,8 @@ def main():
             shots(lg, run, ks, z.show)
         if z.his:
             his(lg, run, ks, z.show)
+        if z.sounds:
+            sounds(lg, run, ks, z.show)
         if z.score:
             v = [(int(ln.split()[1]), int(re.search(r" pt (\w+)", ln)[1])) for ln in (Path(os.environ["JY_RUNS"]) / run / "trace.txt").read_text().splitlines() if ln.startswith("T ")]
             M = [(n, q - p) for (_, p), (n, q) in zip(v, v[1:]) if q != p and ks[0] <= n <= ks[-1]]
