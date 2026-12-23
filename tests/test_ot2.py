@@ -244,7 +244,12 @@ class Played(unittest.TestCase):
             if at <= off < at + len(t):
                 t[off - at:off - at + 3] = bytes(3)
             out += [f"{at + int(i):04X}h" for i in self.np.flatnonzero(page[at:at + len(t)] != self.np.frombuffer(bytes(t), self.np.uint8))]
-        return out
+        lift, eq = self.b.far(29), R.spec(R.SPEC8)[1]                       # (ot4: msx/v9k/v9gate5.asm r7_neg, six bytes at two places of the lifts' distances on map 7)
+        neg = bytes(end[self.b.far(51)["r7_neg"] - 0xA000:][:6])
+        mend = [lift["lf_dxn"] - eq["RS8_29"], lift["lfr_ng"] - eq["RS8_29C"]]
+        if any(bytes(page[at:at + 6]) != neg for at in mend):
+            return out + ["the lifts' distances are not map 7's"]
+        return [x for x in out if not any(at <= int(x[:-1], 16) < at + 6 for at in mend)]
 
     def test_out_of_round_8(self):
         """its texts at the arcade's rows (10, 12, 14 and 16, from column 6), then "PLAYER 1" and "READY?" in 14 and 16; what he brings along; the code of page 0 is the 9 key's, a new game's after it too"""

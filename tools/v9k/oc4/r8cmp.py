@@ -132,7 +132,7 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     enter(m, ROUND[0])
     c = (READER[0] or Course8)(m, "idle", fill=False)
     m.stop_at("tk_go")
-    n, last, score, hu = 0, max(tr) if until is None else until, 0, 0
+    n, last, score, hu, seen = 0, max(tr) if until is None else until, 0, 0, (-1, 0.0)
     m.stop_at("sfx", fn=lambda q: lg.Z.append((n + 1, q.L.m_get(q.m, 9))))      # (asked in the tick that runs: n's successor)
     end, new = death(tr) if die else (None, None)
     end, new = end or last + 9, new or last + 9
@@ -162,6 +162,10 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
             if m.peek("st_map") != ROUND[1]:
                 lg.end = f"map {m.peek('st_map')} at tick {n}"
                 break
+            now = m.peek("cr_tk"), m.t                                      # (an interrupt that comes at tk_go itself returns there: the same tick's second stop, once in some thousands. Counted
+            if n > 3 and now[0] == seen[0] and now[1] - seen[1] < 0.012:    # as a tick, it gave him the recording's keys a tick late from there on: n8q's fight on c8936ca4)
+                continue
+            seen = now
             n += 1
             for hp, had, row, flew in held:                                 # (no turn in this tick: as it was before it; a shot of his that has met them in it flies on,
                 if cell(hp) != had:                                         # to where MAME has it)

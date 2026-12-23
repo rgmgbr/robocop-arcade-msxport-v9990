@@ -223,7 +223,7 @@ class Switch(unittest.TestCase):
         src = {p.name: p.read_text(errors="replace") for p in sorted((ROOT / "msx").rglob("*")) if p.suffix in (".asm", ".inc")}
         self.assertEqual(re.findall(r"(?m)^XG_OFF:\s+equ (\w+)", src["v9gate5.asm"]), ["W7_OFF", "W5_OFF"])      # (one source for rounds 5 and 7: om4)
         self.assertEqual(re.findall(r"(?m)^W8_OFF:\s+equ (\w+)", src["ram.inc"]), ["W7_OFF"])
-        self.assertEqual(self.writers(src), [("v9gate5.asm", ("xor a", "ld (XG_OFF),a"))])
+        self.assertEqual(self.writers(src), [("v9g5ram.inc", ("xor a", "ld (XG_OFF),a"))])                       # (r5_ram, a file of its own since ot4)
         for more in ("        ld a,1\n        ld (W8_OFF),a\n", "        ld hl,W8_OFF\n        inc (hl)\n", "W9_OFF: equ W7_OFF\n", "W9_OFF: equ W8_OFF\n"):
             self.assertEqual(len(self.writers(dict(src, **{"far23.asm": src["far23.asm"] + more}))), 2, more)
         self.assertTrue(who_writes("W5_OFF", "        ld a,1\n        ld (W5_OFF),a\n"))

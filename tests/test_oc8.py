@@ -63,7 +63,7 @@ class Page(unittest.TestCase):
         self.assertEqual(len(whole), len(self.spec))
         self.assertGreaterEqual(len([r for r in self.recs if not r[2]]), 8)                                 # (what reaches a piece with another count)
         taken = list(rul4.keeps(rul4.SPEC8))
-        self.assertEqual([t[:2] for t in taken], [(0, 0x100), (0x2F80, 0x3000), (0x3902, 0x3904), (0x3FC0, 0x4000)])
+        self.assertEqual([t[:2] for t in taken], [(0, 0x100), (0x3902, 0x3904), (0x3FC0, 0x4000)])           # (not the gate's lines, 2F80h, since ot4: this gate counts a floor)
         for bank, src, ln, at, sub, gaps in whole:
             self.assertEqual(src - at, sub << 8)
             self.assertLessEqual(src + ln, 0xC000)

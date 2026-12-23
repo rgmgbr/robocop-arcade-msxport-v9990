@@ -186,4 +186,10 @@ def image(blob, rom):
                 b[q] = (b[q] - sub) & 255
                 n -= 1
         out[at] = bytes(b)
+    order = list(out)                                                       # (a piece is copied in sixteens: up to 15 bytes past its end, which one after it in the list may then write)
+    for k, at in enumerate(order):
+        past = min((x for x in order[k + 1:] if at < x < at + len(out[at])), default=at + len(out[at]))
+        if at + len(out[at]) - past > 15:
+            raise ValueError(f"the piece at {at:04X}h reaches {at + len(out[at]) - past} bytes into the one at {past:04X}h")
+        out[at] = out[at][:past - at]
     return out
