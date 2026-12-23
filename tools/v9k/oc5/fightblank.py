@@ -24,6 +24,7 @@ import r8pix  # noqa: E402
 import r8cmp  # noqa: E402
 
 ROWS = slice(45, 60)
+NPIC = 0x3902                                                                       # (msx/v9k/v9ram.inc: the pictures built)
 
 
 class Blank(r8pix.Check):
@@ -79,6 +80,8 @@ class Blank(r8pix.Check):
             return False
 
         def end(m):
+            if not ours(m):
+                return False
             if "want" in now and "a" in now and "n" in now:
                 if spoil:
                     spoil(m, state["n"])
@@ -91,9 +94,11 @@ class Blank(r8pix.Check):
 
         def poke(m, n):
             state["n"] = n
+            if n >= a and m.peek("st_map") == 6:
+                state["p"] = state.get("p", [])[:1] + [m.peek(NPIC, 2)]
             if n == max(1, a):
                 for k, fn in (("m8_rob", made), ("m8_robe", done), ("h8_nam", start), ("h8_end", end)):
-                    m.stop_at(F[k], None, fn)
+                    m.stop_at(F[k], F["FAR53_BANK"] if F[k] >= 0xA000 else None, fn)             # (the bank with it: another one's code goes by the same address)
             if drift and n >= a:                                                    # (not in the walk: the crowd's chances follow the time, and the recorded keys then lead him elsewhere)
                 m.L.m_shift(m.m, 0, int(drift * 2736))
         r8cmp.RUN[0] = run
@@ -103,6 +108,7 @@ class Blank(r8pix.Check):
             new = cm.death(tr)[1]
             tr = {n - (cm.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + cm.DRAW}
         self.lg = r8cmp.play(self.prefix, tr, until=b, opl=opl, noise=noise, poke=poke, build=self.build, die=die)
+        self.built = (state["p"][-1] - state["p"][0]) & 0xFFFF                      # (by the ROM's own count, from tick A on, the walk's layer and all: what must not slip past the check)
         return self
 
     def tell(self, run):

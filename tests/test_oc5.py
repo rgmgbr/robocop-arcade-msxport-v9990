@@ -9,6 +9,7 @@ Every check here is also given a wrong input, and must refuse it.
 - the fight with his last life: GAME OVER, then a new game and round 8 again;
 - their picture (msx/v9k/v9boss8.asm): every dot is the model's, their flashes, shells and sparks are MAME's (tools/v9k/oc2b/r8pix.py), and the names of layer A are right at the end of
   every blank, one of the two waiting whole when the blank is short (tools/v9k/oc5/fightblank.py)."""
+import collections
 import ctypes as C
 import importlib.util
 import os
@@ -140,8 +141,8 @@ class Fight(unittest.TestCase):
         for what, (f, name, off, old, new), want, end in (
                 ("a cannon shot a line too high", (29, "a6_shot", 1, "cc", "cb"), "shot 8", 3900),
                 ("a shell from beside its muzzle", (29, "c6_muzzle", 4, "fa", "f9"), "shot 5", 3700),
-                ("a cell of the bar as large as $2A alone would have it", (53, "b6v_on", 41, "3e03", "3e06"), "bar", 4260),
-                ("the camera still locked in the robots' own tick", (53, "b6v_on", 55, "32f9e8", "21f9e8"), "the locks", 3700),
+                ("a cell of the bar as large as $2A alone would have it", (53, "b6v_bar", 0, "3e03", "3e06"), "bar", 4260),
+                ("the camera still locked in the robots' own tick", (53, "b6v_cam", 0, "32", "21"), "the locks", 3700),
                 ("the green for one tick", (29, "b6_damage", 4, "fd360002", "fd360001"), "$2C green", 3700),
                 ("one energy more", (29, "x_b6_init", 36, "3e1e", "3e1f"), "$2C energy", 3700),
                 ("voices twice as often", (29, "b6_voice", 5, "e60f", "e607"), "sound $4E", 3700),
@@ -219,18 +220,25 @@ class Picture(unittest.TestCase):
         cls.B, cls.P = fightblank, r8pix
 
     def patched(self, c, patch):
-        """the ROM of the check C with its bytes changed: {(label of FAR53's, offset): (old bytes, new bytes)}"""
+        """the ROM of the check C with its bytes changed: {(label of FAR53's, offset): (old bytes, new bytes)}; the offset None: where OLD stands first behind the label"""
         lab = labels(PRE + ".far53.labels")
         for (name, off), (old, new) in (patch or {}).items():
-            at, old, new = lab["FAR53_BANK"] * 8192 + laid(lab, name) - 0xA000 + off, bytes.fromhex(old), bytes.fromhex(new)
+            at, old, new = lab["FAR53_BANK"] * 8192 + laid(lab, name) - 0xA000, bytes.fromhex(old), bytes.fromhex(new)
+            at += bytes(c.build.buf[at:at + 64]).index(old) if off is None else off
             self.assertEqual(bytes(c.build.buf[at:at + len(old)]), old, name)
             c.build.buf[at:at + len(new)] = new
         return c
 
-    def picture(self, run, a, b, patch=None, arcade=False):
-        """r8pix.py's check of the ticks A to B of a recording, or of a course; .most: the most flashes of ED-209's gun in one picture"""
+    def picture(self, run, a, b, patch=None, arcade=False, made=None):
+        """r8pix.py's check of the ticks A to B of a recording, or of a course; MADE(machine, tick): what is made otherwise in it; .most: the most flashes of ED-209's gun in one picture"""
         c = self.patched(self.P.Check(PRE), patch)
-        c.drift, c.most = 0.0 if run == "back" else 0.37, 0
+        c.drift, c.most, poke = 0.37, 0, c.poke
+
+        def each(m, n):
+            poke(m, n)
+            if made:
+                made(m, n)
+        c.poke = each
         flash = range(c.o["N8_EDFL"], c.o["N8_EDFL"] + 12)
 
         def note(objs, grid):
@@ -256,18 +264,44 @@ class Picture(unittest.TestCase):
             self.assertEqual({k[1] for k in c.alone} - {"RoboCop"}, set(), (run, dict(c.alone)))
 
     def test_two_flashes_at_once(self):
-        """he fires every four ticks, and a shell that strikes at once keeps its flash for six"""
-        c = self.picture("back", 3040, 3060)
+        """he fires every four ticks; a shell that strikes in its third keeps its flash while it is a spark, four ticks more, and the next one's begins beside it: for one tick both show. No recording has it. Here
+        in n8n's volley of the ticks 3723, 3727 and 3731 RoboCop is held 48 dots from ED-209's middle, where the second shell strikes him so; the processor 30 % faster, so that this one tick has its picture"""
+        lab = labels(PRE + ".far29.labels")
+
+        def near(m, n):
+            if n == 3700:
+                m.L.m_set(m.m, 12, -30)
+            if 3721 <= n <= 3730:
+                m.poke("rx", *(m.peek(lab["c6_x"], 2) + 48).to_bytes(2, "little"))
+        c = self.picture("n8n", 3700, 3745, made=near)
         self.assertEqual(([q[1] for q in c.res if q[3]], dict(c.err), c.most), ([], {}, 2))
-        c = self.picture("back", 3040, 3060, {("b8f1", -1): ("c0", "c9")})
+        c = self.picture("n8n", 3700, 3745, {("b8f1", -1): ("c0", "c9")}, made=near)
         self.assertTrue([q[1] for q in c.res if q[3]])
+
+    def first(self, course, what):
+        """the first tick of a course in which WHAT(machine) is so: the pilot goes by what it meets, so the crowd and its gate move its ticks"""
+        class Found(Exception):
+            pass
+        c = self.P.Check(PRE)
+        poke = c.poke
+
+        def look(m, n):
+            poke(m, n)
+            if what(m):
+                raise Found(n)
+        c.poke = look
+        with self.assertRaises(Found, msg=course) as f:
+            c.course(course, 10 ** 6, 10 ** 6)
+        return f.exception.args[0]
 
     def test_where_the_layer_changes_hands(self):
         """down lifts 6 and 5 with both of them alive: the camera's y over 512 and back many times, the robots' names wiped and made again, one of them a picture later; then up to where they show"""
-        c = self.picture("deep1", 2880, 3230)
+        n = self.first("deep1", lambda m: m.peek("ED_PH") == 2 and m.peek("cam_y", 2) >= 512)
+        c = self.picture("deep1", n - 20, n + 330)
         self.assertEqual(([q[1] for q in c.res if q[3]], dict(c.err)), ([], {}))
         self.assertGreater(min(c.arn["the walk's layer"], c.arn["the walk's layer kept, the robots' rows not yet wiped"], c.seen["a robot waits"]), 4)
-        c = self.picture("deep1", 2880, 3230, {("m8v1", -5): ("3e0f", "af00")})                             # (nothing wiped)
+        w = labels(PRE + ".far53.labels")["m8_wp"].to_bytes(2, "little").hex()
+        c = self.picture("deep1", n - 20, n + 330, {("m8_vw", None): ("3e0f32" + w, "af0032" + w)})           # (no row owed: nothing wiped)
         self.assertTrue([q[1] for q in c.res if q[3]])
 
     def test_a_wrong_picture_is_told(self):
@@ -281,8 +315,10 @@ class Picture(unittest.TestCase):
         """all 64 columns of their rows as each blank ends, before the next picture's first line (262); when the blank is short one of them waits, whole, and never twice"""
         c = self.blank(3513, 3700)
         self.assertEqual((c.wrong, c.waited, c.lg.notes), ([], [], ""))
-        self.assertGreater(len(c.pics), 180)
-        self.assertTrue({1, 2} <= {q[1] for q in c.pics})                   # (one alone; both in one blank)
+        self.assertLessEqual(c.built - len(c.pics), 2)                      # (every picture that the ROM has built was looked at: the first and the last one's blank may lie outside)
+        n = collections.Counter(q[1] for q in c.pics)                       # (one alone, 50 blanks; both in one blank, 4: that is what the check needs)
+        self.assertGreaterEqual(n[1], 25)
+        self.assertGreaterEqual(n[2], 2)
         self.assertLess(max(q[4] for q in c.pics), 262)
         c = self.blank(2560, 2600, narrow=6)
         self.assertEqual((c.wrong, c.lg.notes), ([], ""))
@@ -291,10 +327,13 @@ class Picture(unittest.TestCase):
     def test_a_wrong_blank_is_told(self):
         at = labels(PRE + ".far53.labels")["b8_k"] + 7
 
+        hit = []
+
         def name(m, n):
-            if n == 3560:
+            if n >= 3560 and not hit:                                       # (the first picture from there on)
+                hit.append(n)
                 C.cast(m.L.m_ptr(m.m, 2), C.POINTER(C.c_ubyte))[0x7C000 + 128 * 50 + 2 * 63] ^= 7
-        self.assertEqual([q[0] for q in self.blank(3513, 3600, spoil=name).wrong][:1], [3560])
+        self.assertEqual([q[0] for q in self.blank(3513, 3600, spoil=name).wrong][:1], hit)
         self.assertGreaterEqual(max(q[4] for q in self.blank(3513, 3600, late=20).pics), 262)
         for what, patch in (("a row too few", {("b8t0", -8): ("3e0f", "3e0e")}), ("a robot that waits does not say so", {("b8od", -6): ("fd360301", "fd360300")}),
                             ("the first one always first", {("b8r1", 0): (f"3a{at & 255:02x}{at >> 8:02x}", "af0000")})):
