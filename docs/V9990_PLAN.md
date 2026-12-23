@@ -12588,6 +12588,7 @@ The last thing of round 7 that was not on the screen (docs/V9990_ROUND7_PLAN.md,
 - in a tick the spawner's new ones come first (the scenery, the robots, the fixed fighters, the men), then whoever has ended leaves his slot, then the grenades and the explosions come; the round's first tick has an order of its own (`b7_o1`);
 - a grenade that bursts keeps its slot two ticks more; the scenery's objects, which the port has in no table, come and go by the camera's place (`b7_evs`);
 - all eight taken: his slot is a high one, and everybody there stands behind him.
+- the marks are taken once, as he is made (`b7_ml`: the men's blocks, `b7_bh`: the robots). So far nobody comes in during his fight. If the gate lets somebody in then, a man in the block of one who stood behind him stands behind him too, any other in front, in the ROM as in the model; in the arcade, which has no gate, those men were there before him.
 - **Explosions are always in front of him,** whatever their slot (n7n: 18 of his death's 30 lie in slots 0 and 1, and MAME's list draws them after him).
 
 **Verified (V), in the small machine unless said otherwise:**
