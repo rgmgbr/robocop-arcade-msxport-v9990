@@ -13141,7 +13141,7 @@ With everybody of 4F and 5F alive, two bombs' bursts and the turrets firing, a t
 
 ## CK8B (2026-12-23): round 8's sound and the passages around it heard by measure; two sounds of the round mended; no test ROM
 
-**Ready, as far as the sound goes.** 94 recordings, 5.8 hours of play, on the FS-A1GT with an OPL4 and the FS-A1ST without one, each from other bytes at the power-on; the last half of them on the joined tree (OM6's `ec396d7a` with this step's two mends). Report: build/archive/ck8/ck8b.
+**Ready, as far as the sound goes.** 99 recordings, 6.2 hours of play, on the FS-A1GT with an OPL4 and the FS-A1ST without one, each from other bytes at the power-on; the last half of them on the joined tree with this step's two mends (OM6's `ec396d7a`, then `23b23f9c`: the same writes to the chips, one for one, in a course with GAME OVER in the fight). Report: build/archive/ck8/ck8b.
 
 **Found and mended, both in round 8's own banks:**
 - **The olive robot's cannon was heard for its first half second alone** as long as both robots lived: ED-209's stomp took the one slot of the effects from it, and the rest of the rumble ($36, 1.5 s loud in the arcade, on a voice of its own there) was refused under that stomp, 17 times of 19 in three of MAME's fights. On his next stride the stomp is 8 or 9 ticks old and its loud 0.2 s are over: it stops there, and the rest is heard (msx/boss6l.asm `b6s4`, round 7's way: msx/boss5.asm `b5s4`). 16 of 19 now; in a player's fight who only stands there 8 of 8 with an OPL4, 6 of 18 without (1 before). It is 0.3 s more a shot, up to his own next stomp: 0.8 s of the 1.2 s from one shot to the next, the two robots' stomps in between.
