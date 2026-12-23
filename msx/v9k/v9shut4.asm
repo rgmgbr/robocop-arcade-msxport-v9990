@@ -92,7 +92,7 @@ shp2:   ld a,(flow)             ; the last picture: the game over, the round's e
 
 ; --- the round's end: its closing with STAGE CLEAR's jingle over (its $30 with the first rows), then FAR34's fl_go past its own
 ; closing (the clear's text, the points: FAR35's r4_end)
-sh_end: call s4_rdyw
+sh_end: call s4_e9              ; (ot2: s4_rdyw; round 9's end goes its own way there)
         call s4_show
         xor a
         call s4_rows
@@ -1571,4 +1571,14 @@ s4_zero: ds 48,0
         endif
         include "v9hud4q.asm"   ; the HUD's quick way
         include "v9mach5.asm"   ; (nf2; step nf4's) round 5's own objects: the bank's room, round 4's code where it was
+; --- (ot2) round 9's end (map 7: msx/kid27e.asm's state 7, or F5): the arcade has no STAGE CLEAR there, no window, no text and no points: the ending
+; begins on the last picture. So it goes to FAR54's r4_end (msx/v9k/v9map7.asm) with that picture on the screen and every interrupt on, never back
+s4_e9:  ld a,(st_map)
+        cp 7
+        jp nz,s4_rdyw
+        pop hl
+        call s4_rdyw
+        ld hl,r4_end35
+        ld a,FAR54_BANK
+        jp far_go
 s4_x:                           ; FAR37's end
