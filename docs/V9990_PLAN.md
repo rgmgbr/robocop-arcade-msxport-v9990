@@ -12515,7 +12515,7 @@ The second half of step om2 (docs/V9990_ROUND7_PLAN.md, section 4): om3's pictur
 
 **What it is now:**
 - **The data:** V9H7 (the head, 5 banks), V7M (the tile maps, with the boss's place's names) and seven ZX0 streams in the effects' banks' ends. All of it is in the V9990 before the round opens; nothing is loaded in play. New banks: FAR45 (round 4's engine built once more with `V9R7` 1: msx/v9k/v9map7.asm) and FAR49 (msx/v9k/v9mach7.asm: this round's own pieces).
-  One whole bank (142) and 19,224 bytes of the ends are left in the ROM.
+  One whole bank (142; since om4s, below, 138) and 19,224 bytes of the ends are left in the ROM.
 - **Both layers of the street,** its three scenes, the HUD's stretches and bands; **the boss's place** in one blank when the camera reaches x 1536: layer B whole, layer A empty (the boss's), no dot changes at the switch.
 - **Everybody and everything by om3's records:** the crowd with its guns, his shots of all four weapons, bullets, sparks, grenades, explosions, crates and items; **the two stair flights' covering cells** in front of all but the explosions, only those that a sprite touches; and the round's own objects: the police car, the turrets with their shells, the spikes, the bridge's light
   and dials, the robots with their fire, bombs and bursts, the men with the flamethrower and their flames, the sniper's fireball with its flash, each with its green on a hit.
@@ -12581,6 +12581,7 @@ Step om4s gave the round the one sound that it had no record of, and held all th
 - **The boss's gun is heard.** The arcade plays his cannon $0A and his lob $14 beside his stomp $20, which comes in the same tick; the port's one slot gave them all to the stomp. Five ticks later the rest of the shot's sound is asked for (the rows $36 and $34: the same samples from the 1,310th on; msx/boss5.asm `b5s4`,
   with the stop $1F before it when the stomp still holds the slot).
 - **Six gunmen at their windows ask once.** They fire in one tick; the same sound asked for twice in a row waits once in this round (msx/v9k/v9gate5.asm `j7i_sf`, through the list of its RAM copies). It matters where the two video chips stand 254 to 1 lines apart (3 in 100 distances) and a blank takes one request (HW61).
+- **A trooper's shot asks for its sound once,** with its bullet, as the arcade's does (msx/v9k/v9gate5.asm `j7i_tq`, at the entry of `sfx` in the same copies). The trooper (msx/far10.asm `o8_shot`, a bank that rounds 4 and 5 run too) had asked beside his bullet: twice for every shot, and alone for 321 of 2,781 in the runs below, from out of the view, whose bullet is never born: the arcade is silent there (9 of the 321 fell on a tick with a shot of the arcade's). Rounds 4 and 5 keep that, being closed.
 - **The sound's checks know the round:** hswire.py, hsvol.py, ears.py, pause.tcl; new are r7snd.py, r7keys.py with r7keys.tcl, and r7ear.py (tools/v9k/om4).
 
 The sounds of MAME's 19 recordings of the round, by their own keys, in the arcade and in the port (tools/v9k/om4/r7snd.py, the arcade's whole crowd). *Whole/cut/not begun*: heard to the end; ended by a newer one; never begun because a sound of a higher priority held the slot. The last column: the loudest 50 ms over the arcade's own, in dB against the way that round 1's effects stand over theirs (r7ear.py, ears.py; -: too few or too short in the recordings; $07 and $09, his guns, are louder than that on purpose without an OPL4).
@@ -12588,51 +12589,50 @@ The sounds of MAME's 19 recordings of the round, by their own keys, in the arcad
 | Command | What | Arcade: sent, whole/cut | With an OPL4: asked, whole/cut/not begun | Without | Cut by: arcade; with; without | Level, with/without |
 |---|---|---|---|---|---|---|
 | $01 | the stop (boss, his end) | 10, 10/0 | 4, 4/0/0 | 4, 4/0/0 | -; -; - | - |
-| $04 | his third weapon ($0A, louder) | - | 16, 0/13/3 | 16, 0/11/5 | -; $25, $29, $04; $29, $25, $04 | - |
+| $04 | his third weapon ($0A, louder) | - | 16, 0/13/3 | 16, 0/10/6 | -; $25, $29, $04; $29, $25, $04 | - |
 | $06 | he lands | 49, 35/14 | 49, 19/29/1 | 49, 18/26/5 | $07, $09, $0A; $07, $25, $29; $07, $25, $29 | +0.9/-0.7 |
-| $07 | his pistol | 909, 412/497 | 909, 206/637/66 | 909, 112/441/356 | $07, $0A, $06; $07, $25, $29; $07, $48, $25 | - |
-| $08 | a grenade | 213, 160/53 | 220, 75/145/0 | 220, 42/134/44 | $08, $01; $08, $25, $07; $48, $08, $25 | +1.5/-0.0 |
-| $09 | his triple shot | 39, 30/9 | 39, 3/29/7 | 39, 2/26/11 | $0A, $09; $25, $36, $20; $25, $48, $49 | -2.7/+11.8 |
+| $07 | his pistol | 909, 412/497 | 909, 202/654/53 | 909, 109/435/365 | $07, $0A, $06; $07, $25, $29; $07, $48, $25 | - |
+| $08 | a grenade | 213, 160/53 | 220, 77/143/0 | 220, 40/136/44 | $08, $01; $08, $07, $25; $48, $08, $25 | +1.5/-0.0 |
+| $09 | his triple shot | 39, 30/9 | 39, 3/32/4 | 39, 2/22/15 | $0A, $09; $25, $36, $20; $25, $48, $36 | -2.7/+12.0 |
 | $0A | the boss's cannon; his third weapon | 123, 27/96 | 110, 0/9/101 | 110, 0/9/101 | $0A, $07, $09; $07, $08; $07, $08 | - |
 | $0B | a crate broken | 19, 0/19 | 18, 0/0/18 | 18, 0/0/18 | $25; -; - | - |
-| $0D | a thing taken | 20, 19/1 | 20, 12/3/5 | 20, 5/3/12 | $09; $08, $36; $08, $29, $36 | -0.9/- |
-| $0F | the gunmen's shot | 207, 26/181 | 249, 2/154/93 | 249, 5/116/128 | $10, $0F, $25; $10, $20, $36; $10, $36, $20 | - |
-| $10 | the troopers' shot | 2343, 195/2148 | 2781, 46/1740/995 | 2781, 33/1297/1451 | $10, $25, $0F; $10, $28, $36; $10, $28, $0F | +1.2/-0.4 |
-| $11 | the flame | 173, 110/63 | 174, 5/91/78 | 174, 7/68/99 | $11, $28; $10, $28, $11; $10, $28, $11 | -5.9/-0.8 |
-| $14 | the boss's lob; the robots' bomb | 180, 123/57 | 179, 7/66/106 | 179, 2/60/117 | $14; $10, $36, $25; $10, $25, $36 | -1.0/-0.2 |
-| $20 | the boss's stomp | 204, 0/204 | 206, 0/204/2 | 206, 0/126/80 | $10, $20, $25; $10, $36, $34; $10, $36, $0F | -4.4/-3.8 |
-| $25 | an explosion | 581, 63/518 | 583, 22/524/37 | 583, 8/332/243 | $10, $25, $20; $25, $10, $07; $25, $10, $07 | +1.3/-0.2 |
-| $28 | the turrets' and snipers' shot | 441, 210/231 | 428, 15/190/223 | 428, 23/185/220 | $28, $11, $01; $10, $28, $25; $10, $28, $11 | +1.1/-1.1 |
-| $29 | the spikes | 214, 44/170 | 217, 29/187/1 | 217, 23/135/59 | $29, $10, $25; $29, $07, $10; $29, $07, $10 | +1.9/+0.3 |
-| $30 | the shutter | 31, 31/0 | 25, 25/0/0 | 25, 25/0/0 | -; -; - | -0.8/+0.0 |
-| $34 | the lob's rest (port only) | - | 114, 1/100/13 | 131, 1/65/65 | -; $10, $20, $28; $10, $20, $28 | -1.0/-0.2 |
-| $36 | the cannon's rest (port only) | - | 200, 1/188/11 | 226, 1/137/88 | -; $10, $20, $07; $10, $20, $07 | +0.3/-2.3 |
+| $0D | a thing taken | 20, 19/1 | 20, 11/4/5 | 20, 6/2/12 | $09; $08, $29, $09; $08, $36 | -0.9/- |
+| $0F | the gunmen's shot | 207, 26/181 | 249, 2/155/92 | 249, 5/121/123 | $10, $0F, $25; $10, $36, $34; $10, $36, $28 | +1.1/- |
+| $10 | the troopers' shot | 2343, 195/2148 | 2460, 44/1519/897 | 2460, 31/1137/1292 | $10, $25, $0F; $10, $28, $0F; $10, $28, $0F | +1.2/-0.4 |
+| $11 | the flame | 173, 110/63 | 174, 7/80/87 | 174, 9/62/103 | $11, $28; $10, $28, $11; $10, $28, $11 | -5.9/-0.8 |
+| $14 | the boss's lob; the robots' bomb | 180, 123/57 | 179, 7/63/109 | 179, 2/57/120 | $14; $10, $36, $25; $10, $25, $36 | -1.0/-0.2 |
+| $20 | the boss's stomp | 204, 0/204 | 206, 0/201/5 | 206, 0/125/81 | $10, $20, $25; $10, $36, $34; $10, $36, $34 | -4.4/-3.7 |
+| $25 | an explosion | 581, 63/518 | 583, 22/532/29 | 583, 8/336/239 | $10, $25, $20; $25, $10, $07; $25, $10, $07 | +1.3/-0.2 |
+| $28 | the turrets' and snipers' shot | 441, 210/231 | 428, 15/183/230 | 428, 23/178/227 | $28, $11, $01; $10, $28, $11; $10, $28, $11 | +1.1/-1.1 |
+| $29 | the spikes | 214, 44/170 | 217, 29/188/0 | 217, 23/134/60 | $29, $10, $25; $29, $07, $10; $29, $07, $10 | +1.9/+0.3 |
+| $30 | the shutter | 31, 31/0 | 25, 25/0/0 | 25, 25/0/0 | -; -; - | -0.7/+0.0 |
+| $34 | the lob's rest (port only) | - | 111, 1/97/13 | 130, 1/64/65 | -; $10, $20, $28; $10, $20, $28 | -1.0/-0.3 |
+| $36 | the cannon's rest (port only) | - | 188, 1/174/13 | 217, 1/130/86 | -; $10, $20, $07; $10, $20, $07 | +0.7/-2.3 |
 | $3E | his death | 7, 0/7 | 6, 6/0/0 | 6, 3/3/0 | $01; -; $48 | 0.0 |
 | $3F | his punch | 11, 11/0 | 11, 8/3/0 | 11, 5/6/0 | -; $3F; $48, $50 | 0.0 |
 | $42 | the boss speaks | 18, 18/0 | 18, 18/0/0 | 18, 18/0/0 | -; -; - | 0.0 |
 | $43 | the boss hit | 6, 6/0 | 6, 6/0/0 | 6, 6/0/0 | -; -; - | 0.0 |
 | $44 | the boss speaks | 18, 18/0 | 18, 18/0/0 | 18, 18/0/0 | -; -; - | 0.0 |
 | $45 | a cry, every tenth to come | 68, 68/0 | 68, 68/0/0 | 68, 35/33/0 | -; -; $48, $49 | 0.0 |
-| $48 | a man dies | 329, 241/88 | 325, 210/115/0 | 325, 227/98/0 | $48, $49, $01; $48, $49; $48, $49, $50 | 0.0 |
-| $49 | a man dies | 76, 52/24 | 76, 49/27/0 | 76, 40/36/0 | $49, $48, $43; $49, $48, $43; $48, $49, $45 | 0.0 |
+| $48 | a man dies | 329, 241/88 | 325, 209/116/0 | 325, 227/98/0 | $48, $49, $01; $48, $49; $48, $49, $50 | 0.0 |
+| $49 | a man dies | 76, 52/24 | 76, 49/27/0 | 76, 44/32/0 | $49, $48, $43; $49, $48, $43; $49, $48, $45 | 0.0 |
 | $4A | his gun drawn, put away | 29, 25/4 | 23, 19/4/0 | 23, 19/4/0 | $4C; $4C; $4C | 0.0 |
 | $4C | STAGE CLEAR | 4, 4/0 | 4, 4/0/0 | 4, 4/0/0 | -; -; - | 0.0 |
 | $4E | the boss speaks | 14, 14/0 | 14, 14/0/0 | 14, 13/1/0 | -; -; $49 | 0.0 |
 
 **Verified (V):**
-- **V [OM4S] no command of the arcade's ends in an empty row;** each is asked for on the arcade's tick or beside it where the port's play has the same event. Every effect begins within 20.3 ms of its request (his punch 30.5: it waits a blank for the cry) and is the ROM's, sample by sample.
+- **V [OM4S] no command of the arcade's ends in an empty row;** each is asked for on the arcade's tick or beside it where the port's play has the same event. Every effect begins within 20.3 ms of its request (his punch 30.5: it waits a blank for the cry) and is the ROM's, sample by sample. A request waits for the next blank, as in every round: in openMSX's recordings half within 10 ms and the latest 20; in round 1's own 17 and 20.
 - **V [OM4S] the passages,** tick by tick beside the arcade's: the tune, its fade, the boss's 63 ticks later, his death's stop, the holster's $4A 42 ticks on, STAGE CLEAR's $4C and the jingle: at most a tick apart. A new life keeps the tune.
 - **V [OM4S] the volumes are round 1's** (openMSX; hsvol.py --check, rules E1 to E6: 25 tunes of a whole game by keys): the mix, no attenuation left over, the phrases at TL 0, the effects' raise; the round's $33 and $38 are round 1's own notes, write by write, with an OPL4 and without. From the boss's fade to his tune 2.10 s, from his end to the jingle 3.74 s, as in round 1.
 - **V [OM4S] the start-up** is round 1's, write by write; the PAUSE key's hold ends with the music on in each of the seven rounds (pause.py); no register, bit or value that the other rounds do not have (kinds.py --check).
-- **V [OM4S] the rings, at every one of the 262 distances of the two video chips** (the small machine, a run of 1,100 ticks into the boss's fight): old samples (what the ring held before) at 14 of them, 1,828 of 75.0 million, at the most 320 of 286,033 at one distance: single ones, a frame's sample at the V9958's line 14, where a colour band of the V9990's (12.6 to 13.7 lines long on rounds 2, 4, 5 and 7, up to 15.7 in round 1) begins right as the refill of line 0 is due. Round 1 has them at 13 distances (at the most 51 of 157,528), round 4 at 11 (126 of 242,961), round 5 at 9 (80 of 192,364). Round 7's own are four of them, 52 to 55 lines: the band of the boss's colours, no longer than the others, in his fight alone. In openMSX, twelve distances with an OPL4: 1,764 of 8,318,443, of which 684 stand at one, the 7th or 8th sample of an effect in the boss's fight, where that band falls into the ring's first filling; at four distances without an OPL4 none of 2,714,504. Of the size that EQ2 measured and accepted for test ROM 61, an eighth of a millisecond at a time.
-- **V [OM4S] rounds 1 to 6:** twelve games by chance from every START key, against the reference build: every picture, sample and FM write the same. The ROM differs from the one before this step in banks 52, 137 to 139, 142 and 143 (round 7's) and in 21 bytes of bank 63, the rows $29, $34 and $36, which only this round asks for.
-- **V [OM4S] tests/test_om4s.py,** 16 tests, each shown to refuse a fault.
+- **V [OM4S] the rings, at every one of the 262 distances of the two video chips** (the small machine, a run of 1,100 ticks into the boss's fight): old samples (what the ring held before) at 14 of them, 1,466 of 76.0 million, at the most 266 of 289,304 at one distance: single ones, a frame's sample at the V9958's line 14, where a colour band of the V9990's (12.6 to 13.7 lines long on rounds 2, 4, 5 and 7, up to 15.7 in round 1) begins right as the refill of line 0 is due. Round 1 has them at 13 distances (at the most 51 of 157,528), round 4 at 11 (126 of 242,961), round 5 at 9 (80 of 192,364). Round 7's own are four of them, 52 to 55 lines: the band of the boss's colours, no longer than the others, in his fight alone. In openMSX, twelve distances with an OPL4: 1,764 of 8,318,443, of which 684 stand at one, the 7th or 8th sample of an effect in the boss's fight, where that band falls into the ring's first filling; at four distances without an OPL4 none of 2,714,504. Of the size that EQ2 measured and accepted for test ROM 61, an eighth of a millisecond at a time.
+- **V [OM4S] rounds 1 to 6:** fourteen games by chance (tools/v9k/sim/chance.py, 200 s each) from the START keys of rounds 1 to 6, against the reference build: every picture, sample and FM write the same (two games differ from round 7's start on, which that build does not have; in two one picture of the attract, as the build before this step has it). The ROM differs from the one before this step in banks 52, 137 to 139, 142 and 143 (round 7's) and in 21 bytes of bank 63, the rows $29, $34 and $36, which only this round asks for.
+- **V [OM4S] tests/test_om4s.py,** 17 tests, each shown to refuse a fault.
 
 **Known, small, and left as it is** (what other rounds share, or the one slot's way):
-- A trooper (type $08; rounds 4 and 5 too) asks for his shot's sound himself beside the bullet's own request (msx/far10.asm `o8_shot`): every shot asks twice, and 33 of 289, from out of the view, sound although their bullet is never born. The arcade is silent there.
 - With RoboCop in the air as the boss goes, the holster's $4A comes 42 ticks after the stop, the arcade's 40 after his landing: 22 ticks apart in the one run that has it.
-- Where one request a frame goes out, a sound of a full crowd still begins up to 76 ms late (2 to 4 of 450 over 50 ms); in round 4 up to 59 ms.
-- The one slot's losses: a sound heard for under a quarter here and for over three quarters in the arcade comes 36.6 times a minute with an OPL4 and 56.9 without; in round 1 41.3 and 130.5 (ears.py). They are the shots of the lowest priority, $28, $11 and $14, under $10, $25 and the boss's.
+- Where one request a frame goes out, a sound of a full crowd still begins up to 62 ms late (at most 2 of 385 over 50 ms, 3 to 5 of 100 over 25; before this step 110 ms); in rounds 4 and 5 up to 59 and 57 ms.
+- The one slot's losses: a sound heard for under a quarter here and for over three quarters in the arcade comes 37.1 times a minute with an OPL4 and 63.7 without; in round 1 41.3 and 130.5 (ears.py). They are the shots of the lowest priority, $28, $11 and $14, under $10, $25 and the boss's.
 
 **I [OM4S] no real machine has played this round.** What rests on openMSX and the small machine alone: the levels as heard, and the two banks of $29 on a flash cartridge that shows a bank late (the player's code for it is the other effects': 43 of its sounds go on into a next bank already).
 

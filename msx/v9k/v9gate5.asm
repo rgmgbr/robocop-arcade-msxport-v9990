@@ -2577,6 +2577,16 @@ j7i_sf: push af
         ret
 j7sf1:  pop af
         jp sfx
+; (sfx, om4s) a trooper asks for his shot's sound himself (msx/far10.asm o8_shot, rounds 4 and 5's too), beside the bullet's own request (eb_fire's, type
+; 2's): twice for every shot, and once for one from out of the view, whose bullet is not born. The arcade asks with the bullet alone ($70B4)
+j7i_tq: push af
+        cp 010h
+        jr z,j7tq1
+        push bc                 ; (sfx's next two)
+        push hl
+        jp sfx+3
+j7tq1:  pop af
+        ret
         endif
 j6_end:
 J5_GP:     equ J6_AT+j5i_gp-j6_img
@@ -2599,6 +2609,7 @@ J7_HT:     equ J6_AT+j7i_ht-j6_img
 J7_B7:     equ J6_AT+j7i_b7-j6_img
 J7_QS:     equ J6_AT+j7i_qs-j6_img
 J7_SF:     equ J6_AT+j7i_sf-j6_img
+J7_TQ:     equ J6_AT+j7i_tq-j6_img
         else
 J5_CP:     equ J6_AT+j5i_cp-j6_img
 J5_AX:     equ J6_AT+j5i_ax-j6_img
@@ -2820,11 +2831,15 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         db 0DDh, 05Eh, 000h
         db 0CDh
         dw J7_HT
-        dw ebf3+6               ; a shot's sound: the same twice in a row once
+        dw ebf3+6               ; a shot's sound: the same twice in a row once,
         db 0C3h
         dw sfx
         db 0C3h
         dw J7_SF
+        dw sfx                  ;   and a trooper's with its bullet alone
+        db 0F5h, 0C5h, 0E5h
+        db 0C3h
+        dw J7_TQ
         endif
         dw em_x                 ; $1D's margins
         db 022h
