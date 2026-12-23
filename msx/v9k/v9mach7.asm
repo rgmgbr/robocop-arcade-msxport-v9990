@@ -39,6 +39,10 @@ V9R7:      equ 1                ; (msx/v9k/v9hud4q.asm)
         if $ != r7_hudq49+3
         error "msx/v9k/v9mach7.asm: r4_hudq off msx/v9k/v9ram7.inc"
         endif
+        jp m7_rob               ; FAR_AT+6 (FAR46's b7_rbt: IX = a robot behind the boss, A not 0)
+        if $ != r7_rob49+3
+        error "msx/v9k/v9mach7.asm: m7_rob off msx/v9k/v9ram7.inc"
+        endif
 m7_set: ld hl,m7_ovl
         jp m4_lay
         include "v9lay4.inc"

@@ -61,5 +61,7 @@ M7_OV:     equ M7_R3+30         ; (om4d) CY: a line has more than 16 sprites,
 M7_E0:     equ M7_OV+4          ;   the explosions' first entry,
 M7_OVL:    equ M7_OV+8          ;   its loop: from the line at HL on, B lines, A 16
 r7_hudq49: equ FAR_AT+3         ; (FAR49) the HUD's quick way, round 7's (msx/v9k/v9hud4q.asm with V9R7 1)
+r7_rob49:  equ FAR_AT+6         ; (FAR49) a robot behind the boss (msx/v9k/v9mach7.asm m7_rob)
 M7_SC0:    equ 4                ; X31_scn_cur's first scene (msx/v9k/v9r4.asm m4_scn: 4, 5, 6)
 M7_CUT:    equ 11D0h            ; CMDB's command to the V9990
+M7_ONE:    equ 10C5h            ; (om5b) m4_one's loop: B less 1 men of the list, HL -> before the first one's pointer
