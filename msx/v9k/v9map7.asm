@@ -352,9 +352,9 @@ r4_end:                         ; (FAR34's fl_go: the clear's text over, the dis
         ld a,2
         ld (V9_HOLD),a
         ei
-        ld c,5                  ; layer A in the walk's bank, whosever it was (msx/v9k/v9pic8.asm m8_win)
+        ld c,4                  ; layer A in bank 0, whosever it was (msx/v9k/v9pic9.asm n9_win)
         ld hl,m8_win53
-        ld a,M7_FM
+        ld a,FAR57_BANK
         call fx_far
         di                      ; page 0 on the renderer's own segment (FAR37's s4_seg8)
         ld a,R4_RSEG

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """r9pix.py PREFIX RUN... (ot2b, 2026-12-23): round 9's own pictures against ot3's model, dot by dot (tools/v9k/oc2b/r8pix.py for the code's map 7).
 
-    r9pix.py PREFIX RUN... [--from A] [--to B] [--step N] [--noise N] [--opl 0|1] [--gate] [--die] [--bad OUT.png] [--show N] [--arcade] [--after S] [--drift D]
+    r9pix.py PREFIX RUN... [--from A] [--to B] [--step N] [--noise N] [--opl 0|1] [--gate] [--die] [--bad OUT.png] [--show N] [--arcade] [--after S] [--drift D] [--from8]
         RUN: a MAME run of step ot1's (n9n ...: $OT_RUNS, or ~/msxports-work/v9k/ot1_runs/mame), played in the small machine by its own keys
-        (tools/v9k/ot4/r9cmp.py play), or a course of tools/v9k/ot2/r9pilot.py (clear, quiet, idle, lifts, back, die_*) or of r9walk.py; the options as r8pix.py's
+        (tools/v9k/ot4/r9cmp.py play), or a course of tools/v9k/ot2/r9pilot.py (clear, quiet, idle, lifts, back, die_*, on a cheat build f5_*) or of r9walk.py; the options as r8pix.py's;
+        --from8: into the round by round 8's end instead of by the key
 
 For every picture the ROM builds: the list that the rules' bytes ask for, by ot3's numbers (build/archive/ot3/format.md), front to back, written here anew, not
 taken from what the engine drew: its pieces against the sprite table, each entry's place, cell, bank and side of layer A, in order, none missing, none too many;
@@ -24,6 +25,7 @@ os.environ.setdefault("OT_RUNS", str(RUNS))
 sys.path[:0] = [str(HERE), str(HERE.parent / "ot2"), str(HERE.parent / "ot3"), str(HERE.parent / "ot4"), str(HERE.parent / "ot1"), str(HERE.parent / "oc2b")]
 import r8pix  # noqa: E402
 import v9pic9  # noqa: E402
+from machine import clear, enter  # noqa: E402
 
 r7pix, j4chk = r8pix.r7pix, r8pix.j4chk
 GF = {r: k for k, r in enumerate((3, 4, 5, 10, 11, 12, 16, None, None, 35, 36, 37))}    # msx/v9k/v9pic9.asm n9_grp: the place of a beam's or the spike's record in m8_gf
@@ -78,14 +80,35 @@ class Check(r8pix.Check):
         return r9cmp, ST
 
     def course(self, mode, *a, pilot=None, **k):
-        if mode.startswith(("loose", "row")) and not pilot:
+        if mode.startswith(("loose", "row", "drop")) and not pilot:
             import r9walk
-            pilot = r9walk.Loose if mode[0] == "l" else r9walk.Row
+            pilot = r9walk.PILOT(mode)
         return super().course(mode, *a, pilot=pilot, **k)
 
     def begin(self, *a):
         super().begin(*a)
         self.lock, self.was = None, None
+
+    way8 = False
+
+    def arrive(self, m):
+        """by the round's key, or (--from8) by round 8's end after a second and a half of it (F5 on a cheat build): as far as the set-up of round 9's names"""
+        if not self.way8:
+            return super().arrive(m)
+        enter(m, 8)
+        m.stop_at("tk_go", fn=lambda q: q.peek("st_map") == 6 and q.peek("cr_tk") > 40)
+        m.run(60.0)
+        m.go_on("tk_go")
+        if m.b.g.get("CHEAT"):
+            m.key(7, 1, True)
+            m.run(0.15)
+            m.key(7, 1, False)
+        else:
+            clear(m)
+        at = self.N9["n9_names"], m.b.g["FAR57_BANK"]
+        m.stop_at(*at)
+        assert m.run(90.0) is not None, "round 9 does not come"
+        m.go_on(at[0])
 
     # --- the list
     def man(self, p, a, out):
@@ -154,9 +177,9 @@ class Check(r8pix.Check):
         self.lock = p.tick if place == "fight" and self.lock is None else None if ask < 2 else self.lock
         if (got := PARTS[p.e(S["m9_pt"])[0]]) != place:
             self.bad("the picture's part", p, f"{got} for {place}, camera {cam}")
-        if self.was is not None and p.b(R["m9_shown"]) != self.was:         # (what the rules are told: the part of the picture that is on the screen)
-            self.bad("m9_shown", p, f"{p.b(R['m9_shown'])}, the last picture's part is {self.was}")
-        self.was = PARTS.index(got)
+        if self.was and self.was[0] == p.n - 1 and p.b(R["m9_shown"]) != self.was[1]:   # (what the rules are told: the part of the picture that is on the screen; the picture before this one, if it was looked at)
+            self.bad("m9_shown", p, f"{p.b(R['m9_shown'])}, the last picture's part is {self.was[1]}")
+        self.was = p.n, PARTS.index(got)
         fr = p.e(S["m9_fr"])[0]
         st = {"cam": list(cam), "place": place, "grid": [], "robots": [], "city": place == "end" or cam[0] >= o["N9_CITYCX"]}
         if st["city"] and place == "row" and before("m9_fr") != 14:
@@ -197,7 +220,7 @@ class Check(r8pix.Check):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix")
-    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/ot2/r9pilot.py, or looseN, rowN (r9walk.py)")
+    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/ot2/r9pilot.py, or looseN, rowN, dropN (r9walk.py)")
     ap.add_argument("--after", type=float, default=0.0)
     ap.add_argument("--idle", type=int, default=20)
     ap.add_argument("--from", dest="a", type=int, default=1)
@@ -208,13 +231,13 @@ def main():
     ap.add_argument("--drift", type=float, default=0.0)
     ap.add_argument("--show", type=int, default=6)
     ap.add_argument("--bad", type=Path)
-    for k in ("gate", "die", "arcade"):
+    for k in ("gate", "die", "arcade", "from8"):
         ap.add_argument("--" + k, action="store_true")
     z = ap.parse_args()
     fail = 0
     for run in z.runs:
         c = Check(z.prefix)
-        c.drift = z.drift
+        c.drift, c.way8 = z.drift, z.from8
         if not run.startswith("n9"):
             c.course(run, z.a, z.b or 10 ** 6, z.step, z.noise, z.opl, 8 if z.bad else 0, z.after, idle=z.idle)
         else:

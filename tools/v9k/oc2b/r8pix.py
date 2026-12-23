@@ -353,6 +353,9 @@ class Check(Robots, r7pix.Check):
             m.L.m_shift(m.m, 0, int(self.drift * 2736))
         return super().poke(m, n)
 
+    def arrive(self, m):
+        enter(m, self.ROUND)
+
     @staticmethod
     def courses():
         from r8pilot import Course8
@@ -377,7 +380,7 @@ class Check(Robots, r7pix.Check):
         self.arcm = None
         m = machine or Machine(self.build, opl, noise=noise)
         m.run(until=max(8.0, m.t))
-        enter(m, self.ROUND)
+        self.arrive(m)
         c = (pilot or Course8)(m, mode, fill=mode != "idle")
         keys = c.step
 
