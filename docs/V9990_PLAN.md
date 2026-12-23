@@ -13178,3 +13178,43 @@ With everybody of 4F and 5F alive, two bombs' bursts and the turrets firing, a t
 **Left, not of this round:** hit once more in the last 8 ticks of a death, RoboCop keeps the hit's green through the closing and mostly through the opening, some 2 s, and the arcade never does it: 35 of 84 deaths by the enemies' hits here, 8 of 32 in round 7. `x_st_dying` (msx/cold_far.asm) clears `r_hurt` at its first tick alone. It is every round's code and not touched without the user's word.
 
 **Left, small:** in the last fight ENEMY and its bar are brick red, not crimson, while he is down on 5F; the dome robots that he left on 6F come in from the screen's edge when he goes back down in the fight, where the arcade has them standing there; while a lift moves he and its cage are 2 dots further along; of two men on one spot the other one may stand in front.
+
+## CK8C (2026-12-23): round 8's new code read as a real machine runs it, played whole, by chance and into every dead end; nothing to mend; no test ROM
+
+**Ready.** Report: build/archive/ck8/ck8c. On two builds: before and after the mends of CK8A and CK8B (5f2d1ba2); all of it in the small machine.
+
+- **V [CK8C] the whole game by keys alone:** START, rounds 1 to 8, the names, the title and START again, 791 seconds, no note.
+- **V [CK8C] by chance:** 180 games, each twice with other noise in the memories, 3.78 million frames: three told, each a press that fell into another tick or one frame at a raster's edge in rounds 1, 2 and 7, because the two machines ran 0.1 ms apart. The same with V9990 commands half as slow again: 0.
+- **V [CK8C] nobody gets stuck:** 180 games that wandered about at random (lifts left halfway, deaths on them, in the air, by the clock, in the fight) were all finished by a sound player afterwards. The last robot's end with him dying 0 to 480 ticks after it (76 cases), both robots in one tick, the clock at 0:00 before the fight, lift 6 down as the last one burns: a new life or GAME OVER, then the end or the title.
+- **V [CK8C] after GAME OVER** at seven moments and after two clears round 8 plays again tick for tick; the front then shows only pictures that it shows after the power-on (880).
+- **V [CK8C] every dot** of the wanderer's games: 128,649 pictures and 40,055 of 39 cases with deaths on lifts at the heights where the colours and layer A change hands: the model's.
+- **V [CK8C] the rules of docs/HW_V9990.md** line by line in all the new code; kinds.py: 0 new; the interrupts off 76 us at the most outside the interrupt's own routine (88 with a processor 15 % slower); the stack 122 of 381 bytes; no table past its room.
+- **V [CK8C] ten rules drawn by chance** hold against the arcade's program and MAME, tick by tick: the laser, the spike, the bars, the turrets, the dome robot with its bombs and its flame's reach, the sniper, the points, the clock, the pick-ups.
+- **V [CK8C] the pistol at every round's start** is the arcade's own ($38A2, $3A74 clears $FFB247): the port does the same. After a lost life he keeps his weapon, the user's own rule.
+- **How hard it is:** a player of the check's own, no master, never won it with three lives and nearly always with nine; the hits on him are the arcade's.
+
+**Left, small:**
+- **A round robot loses a quarter of itself (11 lines, one tick) in 3 of 128,649 pictures,** on 5F, with a cage and five robots on the line: his gun's flash. Twelve of RoboCop's 483 pictures have five sprites on a line where the gate counts four, the flash's two among them. To mend it the flash gives way as the robots' fires do (`m8_cag`, `m8_frt`; some 60 bytes of FAR53); a five in the gate would cost 5F its fifth robot.
+- **A grenade flies one tick later than the arcade's** when its slot lies behind its maker's: the arcade runs an object born there in the same tick, the port from the next one (msx/thrower.asm, shared code).
+
+## OC6 (2026-12-23): round 8 whole: its pieces joined, three independent checks; test ROM 67
+
+The round was built in pieces side by side, eleven steps in nine hours: the ROM's room (OC0), the arcade measured (OC1), the round reached and left (OC2), its pictures as data (OC3), its rules and its crowd (OC4), the last fight (OC5), POWER as names of layer A on the upper floors (OC7), the drawing (OC2B), its sound (OCS), the fullest floors quicker (OC8). This step joined them, held the joined ROM against everything that each piece had been held against, and gave it to three readers who had built none of it: one for the picture beside the arcade's (CK8A), one for the sound and the passages (CK8B), one who read the new code as a real machine runs it and played it whole and by chance (CK8C). Their sections stand above.
+
+**What joining them showed:**
+- **The stripes beside the top floor's shaft were green (OC9, 2492a5aa).** The scenery's entry 9 was the keypads' green light at every height, and the map's only yellow, the black and yellow stripes of the last shaft, had gone to it. A second cut by the height, at camera y 329 in the last lift, gives the entry to the stripes. The model and the drawing read the same table.
+- **Two checks that failed for their own reasons,** both only with every tool in one tree: two tools that gave an attribute the same name (OC8's), and the lists in which each place that writes the palette has to be named (5f2d1ba2).
+- **What the closed rounds' guard told and what it was:** the front's unpacker leaves other bytes in RAM than before OC0. They are no difference until a round writes there (393fb437).
+
+**Checked on the joined tree** (5f2d1ba2):
+- **V [OC6] every dot:** 23 of MAME's runs through the ROM, 68,409 pictures on 150,637 frames, all of them the model's.
+- **V [OC6] the rounds before,** by the same keys against test ROM 66, six games each: rounds 1, 2, 4 and 5 the same in every byte of the state in every tick; round 6 two bytes of the sound's state in one game of six; round 7 the frames' counters and the sound's rows in four of six (a tick at a frame's edge, met again after some seconds).
+- **V [OC6] the suite:** 1,054 tests and the four lints.
+
+### Test ROM 67: round 8, OMNI's building (2026-12-23)
+
+**Test ROM 67 sent on 2026-12-23 12:06** (ROBOCOP_ARCADE_V9990_test67.ROM with its two cheat twins, the notes and the testers' page): test ROM 66 with round 8, built from 5f2d1ba2 in a new clone of the public repository, `make test` right there:
+- SHA-256: the ROM 05e2a983c53e8078cd4f80850f1d65f3e70b41e81059a1e4d906afc15d7661f0; F5 bd0c65702e336176c689e70d91aff47a3bf92914cd70b2584336fd8807dfcfda; INVUL_F5 c2989e462ac5ee93ca8e0fd31373f844b757cd1edebfa6f628aee11d98f51763.
+- **V [OC6]** on those files: the fresh clone's suite, 1,054 tests of 1,054 (8 skipped: their runs are not in a public clone), and the four lints; tests/test_hr1.py, test_hs1.py and test_v9990_rules.py right on each of the three ROMs; the plain ROM and its F5 twin byte for byte a second clone's, the plain one the build that the readers had but for the five bytes of the test's number; kinds.py on the plain and the invulnerable ROM (48 games of seven minutes): 469 kinds of access, none that no real machine has shown. In openMSX round 8 by the 8 key, with three deaths, to the clear and BEST PLAYERS, on the FS-A1GT with a MoonSound and the FS-A1ST without: 4,921 ticks, none differs from the small machine's; 47 of 47 pictures and 90 of 90 frames of the windows right on each; the sheets looked at.
+
+**What is not proven:** no real machine has run test ROMs 57 to 67.

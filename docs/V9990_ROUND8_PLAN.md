@@ -1,7 +1,7 @@
 # Round 8, OMNI's own building, on the V9990: the plan (2026-12-23)
 
 The user, 2026-12-22: "Que tal continuarmos o port baseando nas regras de desenho do mapa 1 e OPL4 validados no hardware para continuar
-sem ficar parado, ao menos?" Rounds 5, 6 and 7 are whole (test ROM 66) and wait for the user's own test; a fault told of them goes first.
+sem ficar parado, ao menos?" Rounds 5, 6 and 7 are whole (test ROM 66), round 8 too since test ROM 67, and wait for the user's own test; a fault told of them goes first.
 
 **The names:** the arcade's round 8 is the user's "mapa 8" and **the code's map 6** (`st_map` 6). This plan says "round 8" for the round and
 "map 6" for the code. It goes from round 7's last text to round 8's end, and nothing past it: after round 8 this build ends the game as it
