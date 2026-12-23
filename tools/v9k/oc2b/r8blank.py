@@ -2,7 +2,7 @@
 """r8blank.py PREFIX [MODE...] [--opl 0|1] [--drift D] (oc2b, 2026-12-23): how much of the V9990's blank round 8's pictures take.
 
 The blank (msx/v9k/v9r.asm v9_irq from its VI on) writes layer A's bank, the scene, the scroll, the sprites' table and then, by H4_VBL, the queue of names (msx/v9k/v9pic8.asm: the ring's row, the
-beams and the spikes, step oc5's robots); H8_ROB is called behind it. All of it has to be over before the next picture's first line (261 lines and the border's: line 0). The course is played in the small
+beams and the spikes); H8_ROB is called behind it (the big robots' names: tools/v9k/oc5/fightblank.py). All of it has to be over before the next picture's first line (261 lines and the border's: line 0). The course is played in the small
 machine while the two chips' frames slip past one another by D lines a tick; at H8_ROB the V9990's line is taken. Prints the lines by the bytes that the queue held, the latest of each."""
 import argparse
 import collections
@@ -25,7 +25,7 @@ def ends(prefix, mode, opl=0, drift=0.37, patch=None):
     m.run(until=8.0)
     enter(m, 8)
     out, held = collections.defaultdict(collections.Counter), [0]
-    here = lambda: m.peek(S["H8_ROB"]) == 0xC9 and m.peek(S["M8_SEND"], 2) == 0xB77E                            # (the pictures' page 0, not the rules', whose code has these addresses too)  # noqa: E731
+    here = lambda: m.peek(S["H8_ROB"]) in (0xC9, 0xC3) and m.peek(S["M8_SEND"], 2) == 0xB77E                            # (the pictures' page 0, not the rules', whose code has these addresses too)  # noqa: E731
 
     def start(m):
         if not here():

@@ -347,6 +347,8 @@ class Check(Robots, r7pix.Check):
         from r8pilot import Course8
         if mode.startswith("loose") and not pilot:
             from r8walk import Loose as pilot
+        if mode.startswith("melee") and not pilot:
+            from fightwalk import Melee as pilot
         self.begin(mode, a, b, step, bad)
         self.arcm = None
         m = machine or Machine(self.build, opl, noise=noise)
@@ -538,7 +540,7 @@ class Check(Robots, r7pix.Check):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix")
-    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py, or looseN (r8walk.py)")
+    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py, or looseN (r8walk.py), or meleeN (tools/v9k/oc5/fightwalk.py)")
     ap.add_argument("--after", type=float, default=0.0)
     ap.add_argument("--idle", type=int, default=20)
     ap.add_argument("--from", dest="a", type=int, default=1)
