@@ -6,6 +6,7 @@
   with every sample right, whatever the two video chips do to each other (tools/v9k/hw61/ring.py);
 - $34 and $36, the rest of the boss's shots' sounds: the rows of $14 and $0A from 5 ticks on;
 - a shot's sound asked for twice in a row waits once in round 7 (msx/v9k/v9gate5.asm j7i_sf), another one, or the same after another, as before;
+- a trooper's own request for his shot (msx/far10.asm o8_shot) goes nowhere in round 7 (j7i_tq): the bullet's is the arcade's; so no shot sounds there without its bullet;
 - with MAME's keys (step om1's runs, $JY_RUNS; skipped without them): asked for on the arcade's ticks, begun within a blank and a line, with an OPL4 and without
   (tools/v9k/om4/r7snd.py); the boss's cannon and lob heard after his stomp, not on it; and no sound that the arcade sends in round 7 ends in an empty row of the effects' table."""
 import importlib.util
@@ -172,7 +173,8 @@ class Volley(unittest.TestCase):
     def setUpClass(cls):
         import machine
         cls.S, cls.b = machine, machine.Build(PRE)
-        cls.at, cls.sound = labels(PRE + ".far47.labels")["J7_SF"], cls.b.g["ebf3"] + 6
+        cls.at, cls.own = (labels(PRE + ".far47.labels")[k] for k in ("J7_SF", "J7_TQ"))
+        cls.sound, cls.sfx = cls.b.g["ebf3"] + 6, cls.b.g["sfx"]
 
     def tick(self, rnd):
         m = self.S.Machine(self.b, 0)
@@ -209,10 +211,17 @@ class Volley(unittest.TestCase):
         self.assertEqual(self.asked(m, self.b.g["sfx"], *(0x51,) * 6), [0x51] * 6)                      # (the plain request: what this test refuses)
         self.assertEqual(self.asked(m, self.at, *range(0x50, 0x5C)), list(range(0x50, 0x57)))           # (seven at most, as ever)
 
+    def test_a_trooper_s_shot_asks_with_its_bullet(self):
+        m = self.tick(7)
+        self.assertEqual([m.peek(self.sfx, 1), m.peek(self.sfx + 1, 2)], [0xC3, self.own])              # (msx/isr.asm sfx, in the copy in RAM)
+        self.assertEqual(self.asked(m, self.sfx, 0x10, 0x52, 0x10, 0x25, 0x10), [0x52, 0x25])
+
     def test_the_other_rounds_ask_as_before(self):
         for rnd in (1, 4, 5):
             m = self.tick(rnd)
-            self.assertEqual([m.peek(self.sound, 1), m.peek(self.sound + 1, 2)], [0xC3, self.b.g["sfx"]], rnd)
+            self.assertEqual([m.peek(self.sound, 1), m.peek(self.sound + 1, 2)], [0xC3, self.sfx], rnd)
+            self.assertEqual(m.peek(self.sfx, 3), 0xE5C5F5, rnd)
+            self.assertEqual(self.asked(m, self.sfx, 0x10, 0x52, 0x10), [0x10, 0x52, 0x10], rnd)
 
 
 @unittest.skipUnless(PRE and SIM and (RUNS / "n7n" / "sound.txt").exists() and (CAP / "sound.wav").exists(), "no build, no C compiler, or no runs of step om1's")

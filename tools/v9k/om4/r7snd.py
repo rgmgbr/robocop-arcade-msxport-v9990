@@ -44,7 +44,8 @@ class Ear(Machine):
             s = labels(self.b.prefix + ".snd.labels")
 
             def fn(q):
-                q.asks.append((q.t, q.L.m_get(q.m, 9)))
+                a = q.L.m_get(q.m, 9)
+                q.asks.append((q.t, None if a == 0x10 and q.peek(q.b.g["sfx"]) == 0xC3 else a))         # (a trooper's own request: it ends there, msx/v9k/v9gate5.asm j7i_tq)
                 return f0(q)
 
             def phrase(q):
@@ -155,7 +156,8 @@ def heard(prefix, run, rom, opl=1, gate=False, noise=0, phase=0, build=None):
     pl = [(*p[:2], p[2] if p[2] > p[1] else len(smp), *p[3:]) for p in m.plays()]      # (the one that still sounds at the play's end)
     asks = {}                                                   # (a command asked for more than once in a tick, as every bullet of a crowd is, sounds once: the arcade's latch keeps one too)
     for (t, a), (tick, _) in zip(m.asks, lg.Z):
-        asks.setdefault((tick, rom.cmd(a)), []).append(t)
+        if a is not None:
+            asks.setdefault((tick, rom.cmd(a)), []).append(t)
     by, begun = collections.defaultdict(list), collections.defaultdict(list)     # each effect begun belongs to the last request of its command before it
     for (tick, c), ts in asks.items():
         by[c] += [(t, (tick, c)) for t in ts]
