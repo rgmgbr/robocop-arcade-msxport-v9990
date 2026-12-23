@@ -24,7 +24,7 @@ import jylines as L  # noqa: E402
 
 J.STAGE = 6                         # st_map: the round 8 of the player is the code's map 6
 J.TYPES.clear()
-J.TYPES.update({0x01: "thug $01", 0x0E: "explosion $0E", 0x0F: "sniper $0F", 0x11: "bar $11", 0x17: "spike $17", 0x18: "laser $18",
+J.TYPES.update({0x01: "thug $01", 0x02: "falling $02", 0x0E: "explosion $0E", 0x0F: "sniper $0F", 0x11: "bar $11", 0x17: "spike $17", 0x18: "laser $18",
                 0x1C: "robot $1C", 0x1D: "thrower $1D", 0x1E: "grenade $1E", 0x1F: "turret $1F", 0x2A: "boss $2A", 0x2B: "thug $2B",
                 0x2C: "ED-209 $2C"})
 STRETCH = [("1F", "the ground floor (his y over 1144)"), ("2F", "2F (over 1016)"), ("3F", "3F (over 888)"), ("4F", "4F (over 760)"),
@@ -51,7 +51,7 @@ def world(which):
 
 
 J.world = world
-PEOPLE = {0x01, 0x0F, 0x1D, 0x2B}
+PEOPLE = {0x01, 0x02, 0x0F, 0x1D, 0x2B}
 BOSSES = {0x2A, 0x2C}
 LAYER_A = {0x18, 0x17, 0x2A, 0x2C}  # the plan's 3.1: beams, spikes and both robots in layer A
 
