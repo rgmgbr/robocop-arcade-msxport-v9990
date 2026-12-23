@@ -114,7 +114,12 @@ ms_cpy:                         ; (F8a) HL -> the map's ms_tab row, DE -> its gr
         ldir
         pop af
         jp map8
-ms_b1:     db SPR_BANK, BM_BANK, GN_BANK, FLD_BANK, 0, BIKE_BANK  ; stage 1's banks (fld8_b 0: no second atlas)
+ms_b1:     db SPR_BANK, BM_BANK, GN_BANK, FLD_BANK, 0  ; stage 1's banks (fld8_b 0: no second atlas)
+        if V9K                  ; the motorcycle's (ot0: its heads, msx/far5.asm)
+        db BIKEH_BANK
+        else
+        db BIKE_BANK
+        endif
 
 ; --- READY?, PLAYER 1 and GAME OVER (msx/far2.asm) draw their edge in entry 11. Their look is frozen: the
 ; edge is main's dark green 010 under each grade (map 1's entry 11 before its palette R3, cf3a: R3's is

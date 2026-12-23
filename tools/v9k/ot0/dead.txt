@@ -1,0 +1,4 @@
+# The stretches of the far banks' code that nothing of this edition runs or reads (ot0, 2026-12-23): tools/mkrom.py --dead leaves them out where they lie, so that every byte beside them
+# stays at its place, and takes the room for what a set-up reads (docs/ROM_BUDGET.md). A line: the bank, from, to (hex, in the bank; to: the first byte behind it), the same two places by
+# name, and why. tools/v9k/ot0/deadrun.py plays games with each of them marked and tells whether any byte of one was asked for; tests/test_ot0.py holds the list of who names what is in one.
+FAR4  02FF 194A ppb1+8 x_map_set | item D, the projectiles drawn by the V9958's commands (pvdp.asm): asked for by robo_sprites and the V9958's scroll alone, which this edition's picture (frame.asm) never reaches

@@ -25,7 +25,11 @@ ed_job:    equ ED_PH+6         ; (msx/ed209.asm's EDR+6: the one VDP job, shared
                                ; explosion's and the grenades')
         include "gren_ram.inc"  ; (gn_copy's state, msx/gren.asm's)
         include "bikevdp.asm"   ; (the motorcycle's VDP picture, FAR's until room r1: docs/F5_DESIGN.md 6.2)
+        if V9K                  ; (ot0) the V9990 edition: its sections' heads alone, the piece BIKEH in another bank's end
+        include "bikeh_tab.inc" ; (tools/v9k/ot0/mkplaces.py): its V9958 shows no picture, nothing reads one (msx/vdp.asm outi64)
+        else
         include "bike_tab.inc"
+        endif
         include "tkpics.inc"    ; (F5's b2: the hostage taker's pictures and bank, tools/msxtaker.py via tools/mkrom.py)
 GC_CMD:    equ cmd_p            ; (cf2h: gncopy.asm's command and its issue)
 GC_ISSUE:  equ vdp_cmd_go

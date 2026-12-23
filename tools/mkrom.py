@@ -81,6 +81,13 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
 - (oc0) --stream NAME=file: a ZX0 stream as --tail's (NAME_BANK, NAME_AT, NAME_LEN; read by msx/v9k/v9tail.asm), but whole in the smallest --room that holds it, in
   the order given (one more at the list's end moves none before it); in the ends of the effects' banks, after the --tails, when no room does.
   --piece NAME=file: the same for what is read as it lies at 8000h: whole in one bank of a --room, or mkrom stops.
+  (ot0) --then may be given again: each opens one more part, whose --fills, --rooms and streams are placed after all of those before it (its streams also into what the rooms before
+  it left), and a --late name's banks are free from the --then behind it on. A --piece brings the table beside its file (x_tab.inc of x.bin) into build/rom, as a blob does.
+  --dead FILE: stretches of the far banks' code that nothing of this edition runs or reads, a line each (dead_spec below): the bank keeps every other byte where it was, a ret stands
+  at the stretch's start, and the rest is a --room. --joined MAPS: a map's spawn list before its grid, in one blob M<n> and one bank (S<n> is no --fill then; msx/gameinit_far.asm).
+  A --piece's file.inc goes into rom.inc behind NAME_BANK and NAME_AT. A --room in the ends of the effects' banks: SFX+n:1800; the --tails end before the first such bank.
+  --room BANK+n: a bank by its number.
+  --blob NAME=~N@file: a room that keeps file's numbers (file's .inc) in rom.inc, for code that still runs and reads not a byte of what stood there.
   --room NAME[+K]:FROM[-TO][*N]: empty bytes for them (hex, 0-2000), in bank K of NAME (a blob, FARn, MAP, RAM2, SFX), to its end or up to TO; *N: over the ends (from
   FROM, 1800, on) of N banks side by side, a stream going from one to the next. mkrom stops by the room's name when a byte of it is not empty.
 
@@ -667,6 +674,40 @@ def room_spec(spec: str) -> tuple[str, int, int, int, int]:
     return name, int(k or 0), a, b, n
 
 
+def dead_spec(path: Path) -> list[tuple[str, int, int, str, str]]:
+    """(ot0) --dead FILE: a line a stretch of a far bank's code that nothing of this edition runs or reads: FARn FROM TO FIRST LAST, then why (after a bar). FROM and TO: its
+    offsets in the bank (hex; TO the first byte behind it); FIRST and LAST: the same two places by name (a label of the bank, or label+n), held against the assembled code"""
+    out = []
+    for ln in path.read_text().splitlines():
+        if not ln.strip() or ln.startswith("#"):
+            continue
+        m = re.match(r"(FAR\d+)\s+([0-9A-F]{4})\s+([0-9A-F]{4})\s+(\w+(?:\+\d+)?)\s+(\w+(?:\+\d+)?)\s*\|\s*\S", ln)
+        if not m or not 0 < int(m[2], 16) < int(m[3], 16) <= BANK:
+            raise ValueError(f"--dead {path}: not a line FARn FROM TO FIRST LAST | why: {ln[:80]}")
+        out.append((m[1], int(m[2], 16), int(m[3], 16), m[4], m[5]))
+    return out
+
+
+def dead_out(code: bytes, a: int, b: int, first: str, last: str, labs: dict, name: str, kept) -> tuple[bytes, int]:
+    """(ot0) a far bank's code without the stretch a to b: a ret at its start, zeros behind it (a room), the entries of the jump table that led into it on that ret; and how many
+    those are. ValueError when the two names are not there, or a piece that a set-up copies into the RAM (kept: its first and last label, tools/v9k/rul4.py) lies in it"""
+    for what, at in ((first, a), (last, b)):
+        base, _, k = what.partition("+")
+        if labs.get(base, -1) + int(k or 0) != 0xA000 + at:
+            raise ValueError(f"--dead {name} {a:04X}-{b:04X}: {what} is at {labs.get(base, -1) + int(k or 0) - 0xA000:04X}h of the bank, not {at:04X}h")
+    for x, y in kept:                           # (in sixteens: up to 15 bytes behind it go with it)
+        if labs[x] < 0xA000 + b and labs[x] + (labs[y] - labs[x] + 15 & ~15) > 0xA000 + a:
+            raise ValueError(f"--dead {name} {a:04X}-{b:04X}: the set-ups copy {x} to {y} into the RAM")
+    out, k, n = bytearray(code), 0, 0
+    out[a:b] = b"\xc9" + bytes(b - a - 1)
+    while out[k] == 0xC3:
+        if a <= (out[k + 1] | out[k + 2] << 8) - 0xA000 < b:
+            out[k + 1:k + 3] = (0xA000 + a).to_bytes(2, "little")
+            n += 1
+        k += 3
+    return bytes(out), n
+
+
 def place_streams(items, rooms):
     """(oc0) --stream, --piece: ({name: (bank, the offset in it, bytes)}, the rooms left, the names that no room holds) for items (name, bytes, whether whole in one
     bank) in their order, each at the start of the smallest room that holds it. A room: [bank, offset, bytes], in one bank or over the ends (TAIL_AT on) of banks side
@@ -1004,7 +1045,12 @@ def main(argv: list[str]) -> int:
         later = {int(v) for v in argv[i + 1].split(",") if v}
         argv = argv[:i] + argv[i + 2:]
     fills, tail_in, zero64 = [], [], set()      # (nf0) --fill NAME=file: a blob in the free banks (place_fills), FARn=!file.asm
-    streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}" for n in farout}, None, set()     # (oc0) --stream, --room, --late, --then, --piece
+    streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}": 1 for n in farout}, [], set()     # (oc0) --stream, --room, --late, --then, --piece; (ot0)
+    dead_in, joined = [], set()                 # then_at: per --then, how many --fills, --rooms and streams stand before it; late: a name's first part
+    if "--joined" in argv:                      # (ot0) --joined MAPS: the spawn list S<n> stands before the grid in the blob M<n> (msx/gameinit_far.asm ml_src)
+        i = argv.index("--joined")
+        joined = {int(v) for v in argv[i + 1].split(",") if v}
+        argv = argv[:i] + argv[i + 2:]
     k = 0                                       # code there, --fill64 the same for one that begins with 64 zero bytes; --tail
     while k < len(argv):                        # NAME=file: a stream over the ends of the effects' banks (place_tails): NAME_BANK,
         if argv[k] in ("--fill", "--fill64", "--tail", "--stream", "--piece"):     # NAME_AT and NAME_LEN in rom.inc
@@ -1014,11 +1060,19 @@ def main(argv: list[str]) -> int:
             zero64 |= {name} if argv[k] == "--fill64" else set()
             argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--late":
-            late.add(argv[k + 1])
+            late[argv[k + 1]] = len(then_at) + 1
             argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--then":
-            then_at = len(fills)
+            then_at.append((len(fills), len(rooms_in), len(streams)))
             argv = argv[:k] + argv[k + 1:]
+        elif argv[k] == "--dead":               # (ot0) stretches of far banks' code that nothing of this edition runs: rooms
+            try:
+                dead_in += (new := dead_spec(Path(argv[k + 1])))
+            except ValueError as e:
+                print(e, file=sys.stderr)
+                return 2
+            rooms_in += [(f"{f}:{a + 1:04X}-{b:04X} (--dead)", f, 0, a + 1, b, 1) for f, a, b, _, _ in new]
+            argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--room":
             try:
                 rooms_in.append((argv[k + 1], *room_spec(argv[k + 1])))
@@ -1056,7 +1110,11 @@ def main(argv: list[str]) -> int:
             if str(path).startswith("~"):
                 rfile = out.parent / f"room_{name.lower()}.bin"
                 hold = any(bname == name for _, bname, _ in blob_tails)     # (om0) its last bank stays a --blobtail's (one byte of it)
-                rfile.write_bytes(bytes((int(str(path)[1:]) - hold) * BANK + hold))
+                n_banks, _, keep = str(path)[1:].partition("@")     # (ot0) ~N@file: the numbers of what stood there (file's .inc) stay in rom.inc: its
+                rfile.write_bytes(bytes((int(n_banks) - hold) * BANK + hold))      # code still runs, and reads not a byte of it
+                rfile.with_suffix(".inc").unlink(missing_ok=True)
+                if keep:
+                    rfile.with_suffix(".inc").write_text(Path(keep).with_suffix(".inc").read_text())
                 group[k] = (name, rfile)
                 rooms.append(name)
             elif str(path).startswith("!"):     # (jy2) FARn=!file.asm: a far bank (the next of the --far list, n) in this
@@ -1118,13 +1176,14 @@ def main(argv: list[str]) -> int:
         if mrows > 96:
             print(f"map {num}: {mrows} rows, over map_load's row table (96)", file=sys.stderr)
             return 1
-        words = bytearray(2 * mrows)
+        lead = mspn.read_bytes() if num in joined else b""      # (ot0) --joined: its spawn list first, at 8000h (msx/enemies.asm sp_rec), then the grid
+        words = bytearray(lead) + bytes(2 * mrows)
         for r in range(mrows):
             at = len(words)
             if at // BANK != (at + 2 * mcols - 1) // BANK:
                 words += bytes((at // BANK + 1) * BANK - at)
                 at = len(words)
-            struct.pack_into("<H", words, 2 * r, ((at // BANK) << 13) | (at % BANK))
+            struct.pack_into("<H", words, len(lead) + 2 * r, ((at // BANK) << 13) | (at % BANK))
             for c in range(mcols):
                 t = struct.unpack_from("<H", mmap, 2 * (r * mcols + c))[0]
                 g = cells[r * mcols + c] if r * mcols + c < len(cells) else 0
@@ -1315,18 +1374,19 @@ def main(argv: list[str]) -> int:
     if pool and GUARD_BANK >= fresh and all(n in far_in or far_bank + n < SND_BANK and n < farx for n in range(len(fars))):
         pool.add(GUARD_BANK)                    # (the guard's bank, when no far bank goes after the blobs: free but for its
                                                 # tag, which msx/guard.asm alone reads, at power-on)
-    late_b = {far_bank + n for n, f in enumerate(fars) if f is None and far_name(f, n) in late}      # (oc0) the banks that only the --fills after --then
-    late_b |= {b + k for name, path, b in blob_at if name in rooms for k in range(path.stat().st_size // BANK) if {name, f"{name}+{k}"} & late}      # take
+    late_b = {far_bank + n: late[far_name(f, n)] for n, f in enumerate(fars) if f is None and far_name(f, n) in late}      # (oc0) the banks that only the
+    late_b |= {b + k: max(late.get(name, 0), late.get(f"{name}+{k}", 0)) for name, path, b in blob_at if name in rooms      # --fills after a --then take
+               for k in range(path.stat().st_size // BANK)}
     try:
-        fill_to, pool_left = {}, pool - late_b
-        for part in ((fills, []) if then_at is None else (fills[:then_at], fills[then_at:])):
+        fill_to, pool_left, parts = {}, set(pool), [0] + [n for n, _, _ in then_at] + [len(fills)]
+        for part, (i, j) in enumerate(zip(parts, parts[1:])):       # (ot0) as many parts as there are --thens, one after another
+            held = {b for b in pool_left if late_b.get(b, 0) > part}
             to, pool_left = place_fills([(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else
-                                          Path(path).stat().st_size, name in zero64) for name, path in part], pool_left, holed, {GUARD_BANK: GUARD_AT})
+                                          Path(path).stat().st_size, name in zero64) for name, path in fills[i:j]], pool_left - held, holed, {GUARD_BANK: GUARD_AT})
             fill_to.update(to)
-            pool_left |= late_b & pool
-            late_b = set()
-        tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
-                                         (sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
+            pool_left |= held
+        sfx_n = min([(sfx.stat().st_size + BANK - 1) // BANK if sfx else 0] + [k for _, name, k, _, b, _ in rooms_in if name == "SFX" and b > TAIL_AT])
+        tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK, sfx_n)     # (ot0: up to a --room in one of
         ends = {bname: BANK - path.stat().st_size for _, bname, path in blob_tails if bname in rooms}      # (om4s) the kept banks' empty starts
         heads = {b + (path.stat().st_size - 1) // BANK: ends[name] for name, path, b in blob_at if name in ends}
         span_to = {}
@@ -1376,8 +1436,12 @@ def main(argv: list[str]) -> int:
         print(f"the far banks reach bank {max(far_banks)}: past 2 MB less the last bank", file=sys.stderr)
         return 1
     bank_of = {name: b for name, _, b in blob_at + fill_at}
+    if any(f"S{n}" in fill_to or f"M{n}" not in bank_of or n in later - back for n in joined):
+        print(f"--joined {sorted(joined)}: a map without its grid here, or its spawn list given as a --fill too", file=sys.stderr)
+        return 1
+    bank_of |= {f"S{n}": bank_of[f"M{n}"] for n in joined}
     try:                                        # (oc0) the --streams into the --rooms; those that no room holds go on after the --tails
-        where = {**bank_of, **{far_name(f, n): far_banks[n] for n, f in enumerate(fars)}, "MAP": map_bank, "RAM2": ram2_bank, "SFX": SFX_BANK}
+        where = {**bank_of, **{far_name(f, n): far_banks[n] for n, f in enumerate(fars)}, "MAP": map_bank, "RAM2": ram2_bank, "SFX": SFX_BANK, "BANK": 0}      # (ot0) BANK+61: by its number
         room_at = []
         for spec, name, k, a, b, n in rooms_in:
             if name not in where:
@@ -1389,11 +1453,14 @@ def main(argv: list[str]) -> int:
         for (r, _, end), (q, at, _) in zip(sorted(spots, key=lambda s: s[1]), sorted(spots, key=lambda s: s[1])[1:]):
             if at < end:
                 raise ValueError(f"--room {r[0]} and --room {q[0]}: the same bytes of bank {at // BANK}")
-        stream_to, rooms_left, over = place_streams([(name, Path(path).stat().st_size, name in whole) for name, path in streams], room_at)
+        stream_to, rooms_left, over, parts = {}, [], [], [(0, 0)] + [(r, k) for _, r, k in then_at] + [(len(rooms_in), len(streams))]
+        for (r, i), (q, j) in zip(parts, parts[1:]):        # (ot0) part by part: a part's streams into its rooms and what the parts before it left
+            to, rooms_left, more = place_streams([(name, Path(path).stat().st_size, name in whole) for name, path in streams[i:j]], rooms_left + room_at[r:q])
+            stream_to.update(to)
+            over += more
         if over:
             tail_in = tail_in + [(name, path) for name, path in streams if name in over]
-            tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
-                                             (sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
+            tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK, sfx_n)
             streams = [(name, path) for name, path in streams if name not in over]
     except ValueError as e:
         print(e, file=sys.stderr)
@@ -1524,7 +1591,7 @@ def main(argv: list[str]) -> int:
              "pc_tab:"]
     lines += ["        db 0\n        dw 0"] * 6           # (FAR24's assembly writes it again with the head's place)
     (out.parent / "pieces1.inc").write_text("\n".join(lines) + "\n")
-    for name, path, _ in blob_at:               # (F5's b6) a blob's table for a far bank (tools/msxvan.py's
+    for name, path in [(name, path) for name, path, _ in blob_at] + [(name, Path(path)) for name, path in streams]:      # (F5's b6; ot0: a piece's) a blob's table for a far bank (tools/msxvan.py's
         tab = path.with_name(path.stem + "_tab.inc")   # van_tab.inc: msx/far8.asm includes it)
         if tab.exists():
             (out.parent / tab.name).write_text(tab.read_text())
@@ -1694,6 +1761,7 @@ def main(argv: list[str]) -> int:
     ] + an_eq + [f"{name}_BANK: equ {bank_of[name]}" for name, _, _ in blob_at + fill_at if name not in far_in.values()] + [f"{name}_BANK: equ {stub_bank}" for name, _ in stubs_hi]
       + [f"FAROUT{n}:   equ {int(n in farout)}            ; (oc0) FAR{n} left out until its round comes (--farout)" for n in FAROUTS]
       + [ln for name, (b, o, n) in (tail_to | stream_to).items() for ln in (f"{name}_BANK: equ {b}", f"{name}_AT: equ {0x8000 + o}", f"{name}_LEN: equ {n}")]
+      + [Path(path).with_suffix(".inc").read_text().rstrip("\n") for name, path in streams if name in whole and Path(path).with_suffix(".inc").exists()]     # (ot0) a piece's numbers
       + [ln for name, fname, path in far_tails for ln in (
           f"{name}_BANK: equ {far_banks[[far_name(f, n) for n, f in enumerate(fars)].index(fname)]}",
           f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}")]
@@ -1906,6 +1974,17 @@ def main(argv: list[str]) -> int:
             return 1
         at = BANK - 2 - len(blob)
         fbs[k] = fbs[k].ljust(at, b"\0") + blob + (0xA000 + at).to_bytes(2, "little")
+    try:                                        # (ot0) --dead: once the rules' pages are made from the whole code
+        rul = [(name, x, y) for path in (rul4.SPEC, rul4.SPEC5, rul4.SPEC7, rul4.SPEC8) for name, _, x, y in rul4.spec(path)[0]]
+        for name, a, b, first, last in dead_in:
+            if name not in names or not fbs[names.index(name)]:
+                raise ValueError(f"--dead {name}: no such far bank here")
+            k = names.index(name)
+            fbs[k], n = dead_out(fbs[k], a, b, first, last, {**labels, **far_labs[k]}, name, [(x, y) for f, x, y in rul if f == name])
+            print(f"dead code: {name} {0xA000 + a:04X}h-{0xA000 + b - 1:04X}h ({first} to {last}) left out, {n} entries of its jump table on a ret there")
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
     for k, (c, ci, off, data) in sorted(p1_place.items(), key=lambda kv: str(kv[0])):   # (TRX1) into their tails
         fb = bytearray(fbs[ci].ljust(BANK, b"\0"))
         if len(fbs[ci].rstrip(b"\0")) > off and fbs[ci][off:off + len(data)].strip(b"\0"):

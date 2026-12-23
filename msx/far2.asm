@@ -1079,3 +1079,26 @@ ecl_v97:
         jp fx_far
 ECL_V9S8:  equ 14
         endif
+        if V9K
+ml_src:                         ; (ot0; msx/gameinit_far.asm map_load) HL -> the map's row table: 8000h, or behind the spawn list that stands first in the same bank
+        ld hl,(st_mbank)        ; (tools/mkrom.py --joined); A, DE spent, BC kept. L = its grid's bank, H = its list's (st_sbank)
+        ld a,h
+        cp l
+        ld hl,08000h
+        ret nz
+        ld a,(st_sn)            ; 17 bytes a record, as msx/enemies.asm sp_rec takes them
+        ld e,a
+        ld d,l
+        ld l,a
+        ld h,d
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,de
+        set 7,h
+        ret
+        if (st_sbank-st_mbank-1) | (SPAWN_LEN-17)
+        error "msx/far2.asm ml_src: the two banks side by side in the stage's row, 17 bytes a record"
+        endif
+        endif
