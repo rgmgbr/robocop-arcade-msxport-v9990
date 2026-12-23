@@ -3,8 +3,10 @@
 ; tables) with these pieces laid over the parts that only the other maps use. The renderer's own copy is never changed:
 ; maps 1 and 2 and the bonus round run the bytes they always ran. Each piece: where it goes, its length, its bytes (r4_ovl;
 ; msx/v9k/v9map4.asm r4_set copies them). Labels with X31_ are msx/v9k/v9r.asm's, at their places.
-; (om2, 2026-12-22) Map 5's too (round 7, the OMNI headquarters), built into its own bank with V9R7 1 (msx/v9k/v9map7.asm, FAR45): the
-; two rounds scroll alike.
+; (om2, om2b, 2026-12-22) Map 5's too (round 7, the OMNI headquarters), built into its own bank with V9R7 1 (msx/v9k/v9map7.asm, FAR45): the
+; two rounds scroll alike. What round 7 has otherwise stands under V9R7: its scenes and its boss's place in the camera's and the columns' pieces, the
+; shots', the flash's and the copies' rules of round 5 (msx/v9k/v9r5.asm), the flights' covering cells and its own objects by the hooks
+; (msx/v9k/v9mach7.asm); round 4's bytes are the same as without it.
 ;
 ; The picture (m4_pic) front to back: the HUD; list 4 (the explosions, HELP, the presses, the slabs); his shots; the bullets;
 ; RoboCop; the lift; list 3 (the grenades, the rollers, the vehicles and their riders); list 2 (the motorcycles, the arms);
@@ -56,15 +58,21 @@ m4_hudc:
         call m4_bul
         ld a,(nsat)
         ld (g_ebe),a
+        if V9R7
+        call m4_spk             ; his punch's or his shot's spark
+        else
         call X31_obj_spark      ; his punch's spark
+        endif
         or a
         call H4_ROB             ; CY: drawn by the hook (held by a claw)
         call nc,m4_robo
         call H4_LIFT
         call m4_gren            ; list 3: the grenades, then the rollers, the vehicles
         call H4_L3
+        if V9R7 = 0
         call m4_two             ; list 2: the motorcycles, the arms
         call H4_L2
+        endif
         call m4_one             ; list 1: the enemies and the hostage, the magnets, the claws, the car
         call H4_L1
         call m4_car
@@ -100,7 +108,11 @@ m4z2:   ld (hl),0E0h
         ld (hl),010h
         inc hl
         djnz m4z2
+        if V9R7
+m4z3:   call M7_QW              ; the last cell copied
+        else
 m4z3:   call X31_ce_wait        ; the last cell copied
+        endif
         ld hl,(v9_npic)
         inc hl
         ld (v9_npic),hl
@@ -114,6 +126,7 @@ m4z3:   call X31_ce_wait        ; the last cell copied
         ld a,(cur8)
         jp map8
         if V9R7
+        ds M4_F35-$,0
 m4_f35: ld a,FAR45_BANK         ; (om2) HL = a routine of FAR45's (FAR35's entries, round 7's: msx/v9k/v9map7.asm)
         else
 m4_f35: ld a,FAR35_BANK         ; HL = a routine of FAR35's
@@ -194,8 +207,18 @@ m4cu3:  ld l,a
         ld (CMDB+2),hl          ; SY
         ld a,d
         ld (CMDB+1),a
+        if V9R7
+        jp M7_CQ                ; to the V9990, or into the queue while it copies another (msx/v9k/v9mach7.asm)
+m4_spu: ld bc,M4_SPARK+2        ; (m4_spk) at the shot's last place. These cells, the gunmen's, start a dot right of his and below them
+        ld hl,(pk_x)            ; (msx/v9k/v9r5.asm m4_spu)
+        dec hl
+        ld de,(pk_y)
+        dec de
+        jp m4_obj
+        else
         call X31_ce_wait
         jp m4_cut
+        endif
         if $ > X31_st_key
         error "msx/v9k/v9r4.asm: piece 2 reaches st_key"
         endif
@@ -206,6 +229,51 @@ m4b_e:  org m4b_o+(m4b_e-m4b_s)
         dw X31_st_line, m4c_e-m4c_s
 m4c_o:  org X31_st_line
 m4c_s:
+        if V9R7
+; (om2b; build/archive/om3/format.md 4, 5) the front's scroll is the camera itself, the back's 192 + camxw / 4, both y scrolls the window's first
+; line in the world. From the camera's last place on (V7_XB) the boss's: layer A at its empty rows, layer B at his place's names, the stretch of the
+; HUD, the band's colours by the same M4_AR, all in the blank that shows this picture
+m4_cam: ld hl,(cam_y)
+        ld de,36
+        add hl,de
+        ld (camyw),hl
+        ld a,h
+        and 1
+        ld h,a
+        ld (M2_NYREG),hl
+        ld (M2_NYREG+2),hl
+        ld hl,(cam_x)
+        inc h
+        ld (camxw),hl
+        ex de,hl
+        ld hl,-V7_XB
+        add hl,de
+        sbc a,a
+        and 1
+        ld (M4_AR),a
+        jr nz,m4c5
+        ex de,hl
+        call m4c3
+        ld (nxreg),de
+        ld hl,(camxw)
+        srl h
+        rr l
+        srl h
+        rr l
+        ld de,192
+        add hl,de
+        ld (tmpw),hl            ; (cols_queue's)
+        call m4c3
+        ld (nxreg+2),de
+        ret
+m4c5:   ld hl,0
+        ld (nxreg),hl
+        ld (nxreg+2),hl
+        ld (M2_NYREG),hl
+        ld l,N7B_SCRY
+        ld (M2_NYREG+2),hl
+        ret
+        else
 m4_cam: ld hl,(cam_x)
         ld de,256
         add hl,de
@@ -243,6 +311,7 @@ m4_cam: ld hl,(cam_x)
         ld h,a
         ld (M2_NYREG+2),hl
         ret
+        endif
         if $ > X31_cell_send
         error "msx/v9k/v9r4.asm: piece 3 reaches cell_send"
         endif
@@ -269,8 +338,17 @@ m4r0:   ld hl,(rx)
         call X31_orb_hurt       ; A = his hit's count at the last picture
         call m4r_g
         jr nz,m4r8
+        if V9R7                 ; high up on the bridge, in the last scene alone (N7_TMAP holds there: format.md 6)
+        ld a,(X31_scn_cur)
+        sub 2
+        ld a,0
+        jr nz,m4r8
+        ld hl,(ay16)
+        ld de,-N7_TMAP_Y-64
+        else
         ld hl,(ay16)            ; high up (his jump from a press at its top): his pieces on the top HUD band's lines go
         ld de,-M4_TMAP_Y-64     ; through M4_TMAP into bank 1 (r4_grn sees to each piece's line and bank)
+        endif
         add hl,de
         ld a,h
         and 80h
@@ -282,6 +360,7 @@ m4r8:   ld (G_ON),a
         xor a
         ld (G_ON),a
         ret
+        if V9R7 = 0
 m4r_g:  or a                    ; (jy9) NZ: green. The arcade takes one from the count for every part it draws of him: his legs and his torso
         ret z                   ; are two, so a hit that does not throw him back is green for 4 ticks, not 8
         ld c,a
@@ -293,6 +372,7 @@ m4r_g:  or a                    ; (jy9) NZ: green. The arcade takes one from the
         sbc a,a
         inc a
         ret
+        endif
 m4r_d:  ld a,(r_body)
         cp 0FFh
         jp z,m4r_p              ; (piece 10)
@@ -308,7 +388,11 @@ m4r_t:  ld l,a                  ; A = a place in the head's table DE
 m4r_u:
         add hl,hl
         add hl,de
+        if V9R7
+        ld a,V7_HEAD
+        else
         ld a,V9H4_BANK
+        endif
         call map8
         ld a,(hl)
         inc hl
@@ -354,6 +438,9 @@ m4x2:   ld de,-EX4_L
         add ix,de
         pop bc
         djnz m4x1
+        if V9R7
+        ret
+        else
         ld a,(h_rec)            ; HELP, while the hostage's block runs and asks for it (msx/v9k/v9draw.asm ds_help)
         inc a
         ret nz
@@ -373,6 +460,7 @@ m4x2:   ld de,-EX4_L
         ld h,(ix+en_x-en_on+1)
         ld e,(ix+en_y-en_on)
         ld d,(ix+en_y-en_on+1)
+        endif
 m4_aj:  call X31_anchor         ; (jumped to) HL, DE = a place; the number on the stack
         pop hl
         jp X31_ent_rec
@@ -384,9 +472,14 @@ m4_ae:  call X31_anchor         ; (called) the same, the number under the return
 ; here): what the picture changes, as round 1's (scn_apply): the registers now, the colours into the blank's runs in RAM, which line 227 of
 ; the same blank writes. It maps no bank: the V9990's frame comes in amid an effect's refill too (msx/sound.asm rfi_on), whose banks stand
 ; there without a shadow. Till test ROM 59 this was the end of the blank's work, by FAR35: a refill cut by it went on in the wrong bank
+        if V9R7
+m4_vi:  ld a,(M4_AR)            ; (om2b) the boss's band at his place (format.md 6): on with the picture that switches the layers
+        ld (lt_on),a
+        else
 m4_vi:  ld a,(m4_cnx)           ; the car's band as the picture's
         ld (car_on),a
         call m4_r13
+        endif
         ld hl,m4_wpn            ; the HUD's top band: pen 8, STAGE CLEAR's entries back
         ld a,(hl)
         or a
@@ -399,6 +492,30 @@ m4_vi:  ld a,(m4_cnx)           ; the car's band as the picture's
         and 4
         jp nz,m4_vsc
 m4_ret: ret
+        if V9R7
+; a new scene's colours into the runs, at the VI that shows its first picture (v9_irq) and at a round's set-up (ovf_round): scn_apply's, then the
+; record's own bytes: bank 0's entries 14 and 15 under the HUD's top group, bank 1's 4, 8, 13 and 14 (format.md 6)
+m7_sce: call X31_scn_apply
+        ld hl,(X31_scn_ptr)
+        ld de,N7_SC_MID
+        add hl,de
+        ld de,SWRAM+N7_SC_MIDAT
+        ld bc,6
+        ldir
+        ld de,SWRAM+M7_B1_0
+        ld c,3
+        ldir
+        ld de,SWRAM+M7_B1_1
+        ld c,3
+        ldir
+        ld de,SWRAM+M7_B1_2
+        ld c,6
+        ldir
+        ret
+        if (N7_SC_B1 != N7_SC_MID+6) | (N7_SC_B1N != 4) | (M7_B1_3 != M7_B1_2+3)
+        error "msx/v9k/v9r4.asm: m7_sce reads a scene's record otherwise than om3 wrote it"
+        endif
+        endif
         if $ > X31_obj_bullets
         error "msx/v9k/v9r4.asm: piece 5 reaches obj_bullets"
         endif
@@ -409,6 +526,45 @@ m4e_e:  org m4e_o+(m4e_e-m4e_s)
         dw X31_obj_bullets, m4f_e-m4f_s
 m4f_o:  org X31_obj_bullets
 m4f_s:
+        if V9R7
+m4_bul: ld ix,eb_tab+(EB_N-1)*EB_LEN    ; (msx/v9k/v9r5.asm) from the last slot: a later bullet stands in front, its muzzle flash in front of it
+        ld b,EB_N
+m4b1:   push bc
+        ld a,(ix+0)
+        or a
+        jr z,m4b9
+        cp 3                    ; (the sniper's fireball, the turrets' shells, the flames and the boss's shots: the hook's; past 63 a grenade)
+        jr nc,m4b8
+        ld a,(ix+12)            ; the spark, mirrored with its bullet (directions 5-8)
+        or a
+        jr z,m4b2
+        ld hl,M4_SPARK
+        ld a,(ix+1)
+        sub 5
+        cp 4
+        jr nc,m4b4
+        inc hl
+        jr m4b4
+m4b2:   ld a,(ix+1)
+        cp 16
+        jr nc,m4b9
+        ld l,a
+        ld h,0
+        ld de,P4_EBD_BASE
+        add hl,de
+m4b4:   push hl
+        call X31_obu_flash
+        ld l,(ix+3)
+        ld h,(ix+4)
+        ld e,(ix+6)
+        ld d,(ix+7)
+        call m4_ae
+m4b9:   ld de,-EB_LEN
+        add ix,de
+        pop bc
+        djnz m4b1
+        ret
+        else
 m4_bul: ld ix,eb_tab
         ld b,EB_N
 m4b1:   push bc
@@ -457,6 +613,7 @@ m4b9:   ld de,EB_LEN
         pop bc
         djnz m4b1
         ret
+        endif
 m4b8:   call H4_EB
         jr m4b9
         if $ > X31_obu_flash
@@ -546,6 +703,7 @@ m4wk4:   push ix
         inc hl
         ret
 
+        if V9R7 = 0
 m4_two: ld c,006h               ; list 2: the wheels, then the motorcycles
         call m4t1
         ld c,005h
@@ -569,6 +727,7 @@ m4t2:   inc hl
         pop hl
 m4t4:   djnz m4t2
         ret
+        endif
 
 ; (jy8) m4_one's: IX a man of list 1, HL his pointer's second byte there. Drawn, unless he is dead and one before him in the list is
 ; the same picture at the same place (two that one blow killed): nothing of him would show, and he would take 4 of the line's 16 sprites
@@ -629,6 +788,16 @@ m4g_e:  org m4g_o+(m4g_e-m4g_s)
         dw X31_lt_cnt, m4gb_e-m4gb_s
 m4gb_o: org X31_lt_cnt
 m4gb_s:
+        if V9R7                 ; (om2b) no vehicle on this map
+m7_cq0: call m4_cam             ; (cq_set2's first call: a round's set-up, a new life) at the boss's place the layers are his: no column
+        ld a,(M4_AR)
+        or a
+        ret z
+        xor a
+        ld (COLQ),a
+        pop hl
+        ret
+        else
 m4_r13: ld hl,M4_R13            ; (m4_vi's; the interrupts off) R#13, right after the VI and only when it changes: layer A's bank with a
         ld a,(hl)               ; vehicle in its flash
         and 0Fh
@@ -641,6 +810,7 @@ m4_r13: ld hl,M4_R13            ; (m4_vi's; the interrupts off) R#13, right afte
         ld a,(hl)
         out (V9_REG),a
         ret
+        endif
         if $ > X31_lt_vbl
         error "msx/v9k/v9r4.asm: piece 7b reaches lt_vbl"
         endif
@@ -651,9 +821,7 @@ m4gb_e: org m4gb_o+(m4gb_e-m4gb_s)
 m4h_o:  org X31_lt_vbl
 m4h_s:
         if V9R7
-m4_car: xor a                   ; (step om4: the car's place on this map)
-        ld (m4_cnx),a
-        ret
+m4_car: ret                     ; (msx/v9k/v9mach7.asm: H4_L1; bank 0's colours, no band)
         else
 m4_car: ld hl,(camxw)           ; the car at (295, 735) as sprites, its roof light's phase by its frame (an_update's ticks);
         ld de,295+41            ; its band's colours from line V9_BL_CAR on while the window reaches it
@@ -720,12 +888,18 @@ m4h_e:  org m4h_o+(m4h_e-m4h_s)
 m4i_o:  org X31_scn_check
 m4i_s:
 m4_scn: ld de,(camxw)
+        if V9R7
+        ld c,0                  ; the scene by the camera (the boss's place keeps the last one)
+        ld hl,V4_SCN1-1
+        or a
+        else
         ld a,(M4_AR)            ; the scene: the last one by the arena's switch, the others by the camera
         or a
         ld c,3
         jr nz,m4s2
         ld c,a
         ld hl,V4_SCN1-1
+        endif
         sbc hl,de
         jr nc,m4s2
         inc c
@@ -755,6 +929,16 @@ m4s2:   ld a,(X31_scn_cur)
         ld (X31_scn_ptr),hl
         ld a,1
         ld (X31_scn_pend),a
+        if V9R7
+        push de
+        ld hl,r7_gt1            ; the hit flash's table of bank 1, whose colours change with the scene (msx/v9k/v9map7.asm)
+        call m4_f35
+        pop de
+m4s3:   ld a,(M4_AR)            ; the HUD's stretch: the walk's, the boss's place's
+        ld c,a
+        ld hl,r4_hud35
+        jp m4_f35
+        else
 m4s3:   ld a,(M4_AR)            ; the HUD's stretch: the last one the arena's
         or a
         ld c,V4_NLOW-1
@@ -792,6 +976,7 @@ m4rw1:  outi                    ; (Z with the last one: LD and OUT keep it)
         endif
         if V4_NLOW != 7
         error "msx/v9k/v9r4.asm: m4_lowf holds the first cameras of stretches 1-5 of 7 (tools/v9k/jy3: jy3low.inc)"
+        endif
         endif
         if $ > X31_scn_apply
         error "msx/v9k/v9r4.asm: piece 9 reaches scn_apply"
@@ -895,6 +1080,43 @@ m4r5:   ld a,b                  ; ((legs x 9 + torso) x 2 + flash) x 2 + left
         jp m4r_u
         include "T4_m4_lift.inc"
 
+        if V9R7
+m4r_g:  or a                    ; NZ, A 1 (G_ON): green, by round 5's rule (msx/v9k/v9r5.asm m4r_g: a part drawn of him past the first takes one
+        ret z                   ; more from the count, his gun's flash is one)
+        ld c,a
+        ld a,(r_body)
+        inc a
+        jr nz,m4rg1
+        ld a,(r_flh)
+        and 1
+        inc a
+        ld b,a                  ; B = the parts past the first
+        ld hl,r_hurt
+        ld a,(hl)
+        inc a
+        cp c
+        jr nz,m4rg1             ; (a hit in this very tick: the count is new)
+        dec a
+        sub b
+        jr nc,m4rg0
+        xor a
+m4rg0:  ld (hl),a
+        ld (hurt9),a
+m4rg1:  ld a,1
+        or a
+        ret
+m4_spk: ld hl,(pk_f)            ; (msx/v9k/v9r5.asm m4_spk) the spark of a shot that flew up or up to the right stands upside down (bit 5 of
+        ld a,l                  ; pk_vis: msx/v9k/v9gate5.asm j5i_pk), not when his punch or another shot has taken pk_x in this very tick
+        add a,a                 ; (pk_f's bit 7)
+        jp c,X31_obj_spark
+        bit 5,h
+        jp z,X31_obj_spark
+        jp m4_spu
+        if pk_vis != pk_f+1
+        error "msx/v9k/v9r4.asm: m4_spk reads pk_f and pk_vis as one word"
+        endif
+        endif
+
 m4_one:                         ; list 1: the enemies, the hostage, the man that arrests, the taker
         ld hl,M4_L1
         ld b,(hl)
@@ -912,6 +1134,9 @@ m4o2:   inc hl
         pop bc
         pop hl
 m4o3:   djnz m4o2
+        if V9R7
+        ret
+        else
         ld ix,sl_blk            ; the taker: the logic hides him (msx/far6.asm tk_first); his hit's flash two ticks from the
         ld a,(ix+0)             ; latch tk_fl (msx/v9k/v9draw.asm ds_tk)
         or a
@@ -949,6 +1174,7 @@ m4k3:   ld c,(ix+en_flash-en_on)
         pop bc
         ld (ix+en_flash-en_on),c
         ret
+        endif
 
 m4c3:   ld a,l                  ; HL = a scroll: E = its low 3 bits, D = its next 6
         and 7
@@ -967,6 +1193,80 @@ m4c3:   ld a,l                  ; HL = a scroll: E = its low 3 bits, D = its nex
 ; a column's names, from the tile maps (tools/v9k/jy3: 16 x 16 tiles of four names): cq_all's place past the queue's entry
 ; byte, the entry's data on the stack. The front: 224 columns, 32 tiles each, the first the world's line 256 (the ring's row
 ; 32); the back: 80 columns, 16 tiles from the ring's row 0 (the world's line 512), the other 32 rows blank
+        if V9R7
+; (om2b) round 7's (build/archive/om3/format.md 4): both layers' 16 tiles of a column on the name rows 32-63 (the world's y 256 on), the maps and the
+; tiles in one bank: the front's map 2 bytes a place, the back's one
+m4_col: ld a,V7M_BANK
+        call map8               ; (cols_queue's IX kept)
+        ld a,(cqd)
+        ld c,a                  ; C = the column, from its layer's first
+        srl a
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl               ; its tiles' column x 16
+        ld de,CELLBUF           ; the 16 tiles as words
+        ld b,16
+        ld a,(cqf)
+        or a
+        jr nz,m4co3
+        push bc
+        add hl,hl
+        ld bc,V7_FMAP_A
+        add hl,bc
+        ld bc,32
+        ldir
+        pop bc
+        ld de,V7_FTIL_A
+        jr m4co5
+m4co3:  push bc
+        ld bc,V7_BMAP_A
+        add hl,bc
+        pop bc
+m4co4:  ld a,(hl)
+        inc hl
+        ld (de),a
+        inc e
+        xor a
+        ld (de),a
+        inc e
+        djnz m4co4
+        ld de,V7_BTIL_A
+m4co5:  ld a,c                  ; the tile's left names (0, 1) or right ones (2, 3)
+        and 1
+        add a,a
+        add a,a
+        ld l,a
+        ld h,0
+        add hl,de
+        ld (m4co2+1),hl
+        ld hl,CELLBUF
+        pop de                  ; the entry's data
+        ld b,16
+m4co1:  push bc
+        ld c,(hl)
+        inc l
+        ld b,(hl)
+        inc l
+        push hl
+        ld h,b
+        ld l,c
+        add hl,hl
+        add hl,hl
+        add hl,hl
+m4co2:  ld bc,0
+        add hl,bc
+        ldi
+        ldi
+        ldi
+        ldi
+        pop hl
+        pop bc
+        djnz m4co1
+        jp X31_cq_have
+        else
 m4_col: ld a,(cqd)
         ld c,a
         ld a,(cqf)
@@ -1083,6 +1383,7 @@ m4co6:  ld (de),a
         inc de
         djnz m4co6
         jp X31_cq_have
+        endif
 
 m4_csend:                       ; cell_send ((tmpw) = a cell's id x 4 + flips, (dsth):DE its place) for the CPU's uploads
         ld hl,(tmpw)            ; of map 4's: an own cell (4096 on) comes from its segment, 16 bytes a turn
@@ -1156,6 +1457,11 @@ m4wx3:  ld a,b
         ret z
         ld hl,r4_wpx35
         jp m4_f35
+        if V9R7
+        if $ != M7_CUT
+        error "msx/v9k/v9r4.asm: m4_cut off msx/v9k/v9ram7.inc's M7_CUT"
+        endif
+        endif
 m4_cut: ld hl,CMDB              ; (m4_cu's end) the command; the write mask 00FFh (R4_WM: the slots are in layer A's half); the
         ld a,32                 ; interrupts' state kept (the closings' and set-ups' callers hold them off). Seven registers at a
 m4cut1: ld d,a                  ; time: a band's colours come a line late when its interrupt waits over 0.36 line (all 21: 0.6, 11:
@@ -1191,7 +1497,11 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         ld hl,FAR_AT
         ld a,FAR37_BANK
         jp fx_far
+        if V9R7
+m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, R7_CSEG8
+        else
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
+        endif
 m4_hfx:                         ; (m4_hudc) A = FAR34's bank, HL = its HUD's entry. The plain HUD (not STAGE CLEAR's) goes a shorter way
         push hl                 ; (msx/v9k/v9hud4q.asm): no input changed since the last picture: its part of the table and the
         ld a,l                  ; lines' counts copied; a change: r4_hudq first
@@ -1469,11 +1779,19 @@ m4q_o:  org X31_cq4+13
 m4q_s:  jp m4_col
 m4q_e:  org m4q_o+(m4q_e-m4q_s)
         dw X31_vq_s-9, 2, m4_vi         ; (EQ1; v9_irq's calls at a new picture's VI: lt_cnt's; tests/test_eq1m.py knows the place)
+        if V9R7
+        dw X31_vq_s-2, 2, m7_sce        ; (scn_apply's,
+        dw X31_jt_sap+1, 2, m7_sce      ;   and the set-up's: ovf_round)
+        endif
         dw X31_wadr_x+3+1, 2, m4_wxo    ; (EQ1; wadr_x's jp po,wx_off)
         dw X31_vqt2+3+1, 2, m4_ret      ; (car_vbl's call)
         dw X31_vqt2+6+1, 2, H4_VBL      ; (lt_vbl's)
         dw X31_vqt2+9+1, 2, m4_ret      ; (ovr_write's)
+        if V9R7
+        dw X31_cq_set2+1, 2, m7_cq0
+        else
         dw X31_cq_set2+1, 2, m4_cam
+        endif
         dw X31_pic_rec+4, 3             ; (no object's marks: om_mark's call)
         db 0, 0, 0
         dw 0

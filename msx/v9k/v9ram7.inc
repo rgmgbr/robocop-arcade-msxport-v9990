@@ -5,3 +5,44 @@
 ;
 ; The main RAM on this map (msx/ram.inc) is not maps 3's and 4's: the row table takes C000h-C01Fh, the fixed fighters $17 and $1F
 ; (msx/fighters.inc) C080h-C0EBh and C760h-C840h, where maps 2 to 4 have their first run of crowd slots (XS_B2): map 5 has none there.
+;
+; --- (om2b) the mapper's segments that hold other data than round 4's (msx/v9k/v9load4.asm unpacks round 7's streams into them): 7 layer A's
+; patterns; 11 layer B's, the boss's place's behind them (V7_PLA_O) and the names of his pictures behind those (V7_BON_O); 12, 13, 14 his patterns.
+; The whole round is in the V9990's memory from the set-up on: nothing is loaded in play
+R7_CSEG7:  equ 6                ; the own cells' pages 7 and 8 (round 4's R4_CSEG4 and R4_FSEG1)
+R7_CSEG8:  equ 10
+;
+; The V9990's memory (build/archive/om3/format.md 5), in rows of 16 lines: layer A's half 0-6 the front's patterns, 8-13 and 112-126 the boss's, 14-27
+; the windows' D, 28-95 the store, 96-111 the slots, 127 the sprite table; layer B's half 0 the back's patterns, 2-3 the names that the windows
+; keep, 4-17 the windows' C, 18-20 the boss's place's patterns, 26-119 the store, 120-127 the names: in both layers the walk's are rows 32-63 (the
+; world's y 256-511), layer B's rows 0-26, columns 0-31, hold the boss's place, layer A's rows 0-31 nothing.
+; M4_AR (msx/v9k/v9ram4.inc) is 1 in every picture at the boss's place (the camera at V7_XB), made anew by each picture's m4_cam
+;
+; --- map 5's rooms in page 0 for the code and the bytes of the steps that draw
+M7_R1:     equ M4_R6            ; 192Ah-1AE6h (445 B): msx/v9k/v9mach7.asm's
+M7_R1E:    equ M4_R6E
+M7_R2:     equ M4_R6B           ; 12E0h-13FFh (288 B): the same
+M7_R2E:    equ M4_R7
+M7_R5:     equ M4_R7            ; 1400h-15AFh (432 B): the boss's (step om5)
+M7_R5E:    equ M4_R7E
+M7_R3:     equ 2B31h            ; 2B31h-2B6Ch (60 B): past this map's last key (KEYMAP + P4_NKEY: msx/v9k/v9map7.asm asks)
+M7_R3E:    equ M4_HR
+                                ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that last from one
+                                ;   picture to the next, 0 at a round's start and at a new life (msx/v9k/v9map7.asm r4_rs)
+M7_Q:      equ 3000h            ; 3000h-307Fh: the copies' queue, 16 of 8 bytes, empty between two pictures
+M7_W:      equ 3080h            ; 3080h-30BFh: msx/v9k/v9mach7.asm's bytes
+M7_W5:     equ 30C0h            ; 30C0h-30FFh: the boss's (step om5)
+m7_qn:     equ M7_W             ; the queue: 0 off (outside the picture's objects), else the copies that wait + 1,
+m7_qh:     equ M7_W+1           ;   its first one's and
+m7_qt:     equ M7_W+2           ;   its next free place, from M7_Q
+m7_at:     equ M7_W+3           ; the picture's first entry behind the flights' covering cells
+m7_n0:     equ M7_W+4           ; m7_cov's: the first covering cell at the table's end
+; --- routines of msx/v9k/v9mach7.asm in the first room (checked there), and m4_cut of msx/v9k/v9r4.asm (checked there)
+M7_CQ:     equ M7_R1            ; a new cell's copy, in CMDB (m4_cu): to the V9990, or into the queue while it copies
+M7_QW:     equ M7_R1+87         ;   all that wait copied, the V9990 idle (the picture's end)
+M7_CV:     equ M7_R1+196        ; the flight's cells that the table's entries touch
+M7_CVA:    equ M7_CV+18         ;   its operands: the low and the high byte of camxw - the flight's x + 16
+M7_CVB:    equ M7_CV+21
+M7_CVM:    equ M7_CV+93         ;   its marks: 8 bytes, a row above the grid first
+M7_SO:     equ M7_R2            ; the walk over the solids near the window (A of them, HL = the routine for each)
+M7_CUT:    equ 11BAh            ; CMDB's command to the V9990

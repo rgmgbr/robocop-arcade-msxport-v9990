@@ -95,17 +95,9 @@ r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list
         ld hl,q4_one            ; they are the table's last, so where a line has more than 16 they lose those lines, and only those
         call M5_SO
         else
-        if V9R7                 ; (om2) round 7: all of them, one by one
-        ld b,a
-        ld c,0
-        ld ix,PAL_RAM+SDR_OBJ
-q4s1:   push bc
-        call q4_one
-        pop bc
-        ld de,SO_LEN
-        add ix,de
-        inc c
-        djnz q4s1
+        if V9R7                 ; (om2b) round 7: round 5's way (msx/v9k/v9mach7.asm h7_so); none is left out
+        ld hl,q4_one
+        call M7_SO
         else
         ld b,a
         ld c,0
@@ -388,7 +380,11 @@ r4_grn:                         ; C = the slot slot_of gave a piece's own cell, 
         if V9R5
         ld de,-N3_TMAP_Y        ; (a line higher than round 4's: his hips on a middle floor stay in his own bank)
         else
+        if V9R7
+        ld de,-N7_TMAP_Y
+        else
         ld de,-M4_TMAP_Y
+        endif
         endif
         add hl,de
         pop de
@@ -454,7 +450,7 @@ q4g1:   ld (G_B),a              ; (0-3: banks 2, 3, 1, 0; 4: M4_TMAP's)
         ld l,e
         ld h,SLOTPIC/256
         ld a,(v9_npic)
-        if V9R5 = 0             ; (nf4: on map 3 a copy serves as long as its slot bears its mark, however old: whoever shoots at him
+        if (V9R5 | V9R7) = 0    ; (nf4: on map 3 a copy serves as long as its slot bears its mark, however old: whoever shoots at him
         cp (hl)                 ; hits him in the same pose again and again; a round's start clears the marks and the directory
         jr z,q4g_h              ; together, msx/v9k/v9map5.asm, and no window touches the slots)
         dec a
@@ -581,8 +577,13 @@ q4g01:  ld de,GT0
         include "T5_r4_gt0.inc"
         include "T5_r4_gtt.inc"
         else
+        if V9R7
+        include "T7_r4_gt0.inc"
+        include "T7_r4_gtt.inc"
+        else
         include "T4_r4_gt0.inc"
         include "T4_r4_gtt.inc"
+        endif
         endif
 
 ; --- the HUD

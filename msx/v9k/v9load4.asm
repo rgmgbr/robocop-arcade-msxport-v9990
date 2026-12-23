@@ -57,7 +57,7 @@ ld_main:                        ; --- the thread: the streams into their segment
         ld (ldc_ei),a
         ld hl,ld_zt
         ld b,LD_ZN
-        if V9R5                 ; (nf2) round 5's lie over the ends of the effects' banks too (msx/v9k/v9tail.asm)
+        if V9R5 | V9R7          ; (nf2) round 5's lie over the ends of the effects' banks too (msx/v9k/v9tail.asm)
         ld (ldt_ei),a
         call ldt_tab
         else
@@ -69,7 +69,11 @@ lds1:   push hl
         if V9R5
         ld a,V5_HEAD+P4_STK_B
         else
+        if V9R7
+        ld a,V7_HEAD+P4_STK_B
+        else
         ld a,V9H4_BANK+P4_STK_B ; the row's keys' cells
+        endif
         endif
         call map8
         add hl,hl
@@ -152,6 +156,19 @@ lds9:
         error "msx/v9k/v9load4.asm: the store's empty rows"
         endif
         endif
+        if V9R7                 ; (om2b) past the 23 rows between layer A's first 68 and layer B's (the boss's patterns and his place's; round
+        ld a,l                  ; 7's scenes lie in their keys' place)
+        cp P4_KA2&255
+        jr nz,lds9
+        ld a,h
+        cp P4_KA2/256
+        jr nz,lds9
+        ld hl,P4_KB1
+lds9:
+        if P4_KA2_N | P4_KB2_N | (P4_KA2 & 15) | (P4_KB1 & 15)
+        error "msx/v9k/v9load4.asm: the store's empty rows"
+        endif
+        endif
         ld de,P4_NKEY
         or a
         sbc hl,de
@@ -169,7 +186,7 @@ ldm9:   call ldm9a
         jr ldm9
 ldm9a:  push af
         jp ldy1
-        if V9R5
+        if V9R5 | V9R7
 LDT_P1: equ R4_P1
 LDT_WIN: equ R4_WIN
 LDT_CUT: equ 0
@@ -403,6 +420,9 @@ ldc_sx: ld bc,0
         if V9R5
         include "T5_ld_zt.inc"  ; (nf2) round 5's: ld_zt, LD_ZN, ld_segs (tools/v9k/nf2/mkv9p5.py)
         else
+        if V9R7
+        include "T7_ld_zt.inc"  ; (om2b) round 7's (tools/v9k/om2/mkv9p7.py)
+        else
 ld_zt:  db R4_CSEG0, V4_CEL0_B  ; the streams: segment, bank, address
         dw V4_CEL0_A
         db R4_CSEG1, V4_CEL1_B
@@ -428,6 +448,7 @@ LD_ZN:  equ 8
         dw V4_ARB0_A
 LD_ZA:  equ 3
 ld_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
+        endif
         endif
 ld_done: db 0
 ld_ei:  db 0                    ; EI's code when the thread runs with the interrupts on, else NOP's
