@@ -4,6 +4,7 @@
 --shots, --his, --sounds, --score, --expl, --die, --gate, --from, --to, --types, --show). The crowd's gate is off (W8_OFF 1: everybody at once, as in MAME) unless --gate.
 
 --far [--die]  only how far he goes with MAME's player (tools/v9k/oc2/r8cmp.py's way: his place, his state, the camera; at every parting his place is put right and the play goes on)
+--bars         only the bars' picture: the ticks in which one is green from his punch (the arcade's palette 15: the punch's tick and the next), and each explosion of one, picture by picture
 --jobs N       runs side by side (3 at most)
 --no-slip      without the arcade's slip. The arcade's objects' loop (task_19) takes its count at the start: when one of them makes another in a free place after its own (an explosion, a
                grenade), that one has its turn in the same tick, and the last of the table has none (docs/ARCADE_ANALYSIS.md). The port has no such slip; so that everything else can be
@@ -79,6 +80,47 @@ def fracs(run):
     return out
 
 
+def fighters(b):
+    """{the number of a fixed fighter's record on this map: (its type, x, y)} (msx/fighters.inc ff_tab, FAR28)"""
+    f, at = b.far(28), b.g["FAR28_BANK"] * 0x2000 - 0xA000
+    w = lambda a: b.rom[at + a] | b.rom[at + a + 1] << 8
+    t = w(f["ff_tab"] + 2 * (6 - 2))
+    return {i: (b.rom[at + t + 1 + 13 * i], w(t + 3 + 13 * i), w(t + 5 + 13 * i)) for i in range(b.rom[at + t])}
+
+
+def flights(run):
+    """{tick: [the places of his shots]}"""
+    rows = (re.match(r"T (\d+) .*\| H (.*?) \| C", ln) for ln in (occom.J.RUNS / run / "trace.txt").read_text().splitlines())
+    return {int(r[1]): [tuple(int(v) for v in e.split()[1:3]) for e in r[2].split(";") if e.strip()] for r in rows if r}
+
+
+def bars(prefix, run, tr):
+    """(MAME's green bars {(tick, y)}, the port's, MAME's explosions {the bar's y: [(tick, picture)]}, the port's) up to the last fight. In MAME's sprite list a bar that his punch leaves alive
+    has palette 15 in the punch's tick (the trace's flash) and in the next one: 21 of 21 in n8b, n8n, n8q, n8t"""
+    last = max(n for n, q in tr.items() if not any(o["type"] in (0x2A, 0x2C) for o in q["objs"].values()))
+    ys = {o["y"] for q in tr.values() for o in q["objs"].values() if o["type"] == 0x11}
+    is_bar = lambda x, y: x == 503 and y - 24 in ys
+    port = set()
+
+    def look(m, n):
+        g, k = m.b.g, m.peek("m3_fli") - 1
+        if k >= 0 and m.peek("m3_flt"):
+            a = g["PAL_RAM"] + g["SDR_OBJ"] + g["SO_LEN"] * k
+            if m.peek(a + g["SO_KIND"]) == 2 and m.peek(g["H_BLK"] + g["SDO_ST"] + k) and not m.peek(a + g["SO_HID"]):
+                port.add((n, m.peek(a + g["SO_Y"], 2)))
+    lg = play(prefix, tr, poke=look, until=last)
+    green = {(n + k, o["y"]) for n, q in tr.items() for o in q["objs"].values() if o["type"] == 0x11 and o["flash"] == "1" and not o["dying"] for k in (0, 1) if n + k <= last}
+    boom, ours = {}, {}
+    for n in range(1, last + 1):
+        for o in tr.get(n, {"objs": {}})["objs"].values():
+            if o["type"] == 0x0E and is_bar(o["x"], o["y"]):
+                boom.setdefault(o["y"] - 24, []).append((n, o["frame"]))
+        for f, x, y in lg.X.get(n, []):
+            if is_bar(x, y):
+                ours.setdefault(y - 24, []).append((n, f))
+    return green, port, boom, ours
+
+
 def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=None, build=None, die=False):
     b = build or Build(prefix)
     g, lg = b.g, Log()
@@ -98,6 +140,8 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     if die:                                                                 # (from his death on MAME's ticks are not this trace's any more: the gun draw is left out)
         lost, ps = ({n: v for n, v in q.items() if n < end} for q in (lost, ps))
     fr = fracs(RUN[0]) if force and RUN[0] else {}
+    his_shots = flights(RUN[0]) if lost else {}
+    fixed = fighters(b)
 
     def cell(a, v=None):
         if a >= 0x10000:
@@ -117,8 +161,16 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                 lg.end = f"map {m.peek('st_map')} at tick {n}"
                 break
             n += 1
-            for a, v in held:                                               # (no turn in this tick: as it was before it)
-                cell(a, v)
+            for hp, had, row, flew in held:                                 # (no turn in this tick: as it was before it; a shot of his that has met them in it flies on,
+                if cell(hp) != had:                                         # to where MAME has it)
+                    free = [g["shots"] + 8 * i for i in range(3) if m.peek(g["shots"] + 8 * i) == 255]
+                    here = [(m.peek(g["shots"] + 8 * i + 2, 2), m.peek(g["shots"] + 8 * i + 5, 2)) for i in range(3) if m.peek(g["shots"] + 8 * i) != 255]
+                    for x, y in his_shots.get(n, []):
+                        e = next((e for e in flew if e[0] != 255 and abs((e[2] | e[3] << 8) - x) <= 12 and abs((e[5] | e[6] << 8) - y) <= 12), None)
+                        if (x, y) not in here and e and free:
+                            m.poke(free.pop(0), *e[:2], x & 255, x >> 8, e[4], y & 255, y >> 8, e[7])
+                for a, v in row:
+                    cell(a, v)
             held = []
             c.n = n
             c.read()
@@ -186,10 +238,18 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                 m.poke("RB_TKG", (ps[n + 1] + PH[0]) & 255)
             for s in lost.get(n + 1, []):
                 o = q and q["objs"].get(s)
+                if o and o["type"] in (0x17, 0x18, 0x1F):                   # (a spike, a laser, a turret: its five bytes and its pause)
+                    i = next((i for i in range(g["FF_SLOTS"]) if fixed.get(m.peek(g["FF_OWN"] + i)) == (o["type"], o["x"], o["y"])), None)
+                    if i is not None:
+                        on = g["FF_S"] + i * g["FF_LEN"]
+                        held.append((on, cell(on), [(on + j, cell(on + j)) for j in range(g["FF_LEN"])] + ([(g["J8_FP"] + i, cell(g["J8_FP"] + i))] if "J8_FP" in g else []), []))
+                        lg.H.append(n + 1)
+                    continue
                 k = o and next((p for p in c.objs if p.type == o["type"] and (p.x, p.y) == (o["x"], o["y"]) and p.slot != "robot"), None)
                 if k:
                     on, at = next((on, at) for name, on, at in c.blk if name == k.slot)
-                    held += [(on, cell(on))] + [(at + i, cell(at + i)) for i in range(1, g["SL_LEN"])]
+                    held.append((at + c.off["hp"], cell(at + c.off["hp"]), [(on, cell(on))] + [(at + i, cell(at + i)) for i in range(1, g["SL_LEN"])],
+                                 [[m.peek(g["shots"] + 8 * i + j) for j in range(8)] for i in range(3)]))
                     lg.H.append(n + 1)
             m.joystick(sum(KEYS.get(k, 0) for k in nx["k"]))
     except RuntimeError as e:
@@ -230,6 +290,13 @@ def main():
     if "--keep" in a:
         a.remove("--keep")
         KEEP[0] = True
+    if "--bars" in a:
+        for run in [v for v in a[1:] if v[:2] == "n8"]:
+            RUN[0] = run
+            m, p, x, y = bars(a[0], run, occom.J.Run(run).trace)
+            print(f"{run}: a bar green in {len(m)} pictures in MAME, {len(p)} in the port, {len(m & p)} the same; explosions of bars: {len(x)} and {len(y)}, on the same tick "
+                  f"{sum(k in y and x[k][0][0] == y[k][0][0] for k in x)}, every picture on MAME's tick {sum(x[k] == y.get(k) for k in x)}")
+        return 0
     if "--far" in a:                                                        # (one run after the other, his place put right at every parting)
         die, show = "--die" in a, int(a[a.index("--show") + 1]) if "--show" in a else 12
         FAR[:] = [True, show]

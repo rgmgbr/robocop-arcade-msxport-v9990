@@ -118,6 +118,9 @@ NEVER = [
     ("far4", "ms_tab", 21, 1, "tools/mkrom.py's table of the maps' figures: the bank of map 6's grid"),
     ("far19", "sd_tab", 12, 1, "tools/mkrom.py's table of the solids: the same bank"),
     ("far7", "sih7", 12, 1, "msx/far7.asm: FAR51's bank, map 6's gate (every other map leaves a byte later: the code around it is compared)"),
+    # (oc5) the last fight of round 8 alone runs them: tools/v9k/sim/chance.py --as, 12 games of rounds 1, 2, 4, 5, 6 and 7 beside the build before
+    ("far29", "j29_init", 0, 9, "msx/far29.asm: the three entries of map 6's two robots"),
+    ("far29", "x_b6_init", 0, 0xA823 - 0xA027, "msx/boss6l.asm: their rules, up to its B6L_END, where restart's clear (which every round runs) stands"),
 ]
 
 

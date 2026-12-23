@@ -8,7 +8,8 @@ must refuse it.
 - played in the small machine (tools/v9k/sim): the 8 key and round 7's end lead to round 8's text at the arcade's rows, RoboCop's start and thirty ticks a second; the score, the lives and the
   energy go over; the pilot (tools/v9k/oc2/r8pilot.py) goes up the six lifts, both big robots come 63 ticks after the boss point, fall, and the clear comes 123 ticks after the last one's energy
   is 0, with the arcade's sounds at its moments, 60,000 points, the record and the front: no round 9; he comes back where he died, on a lift that goes on with him; his last life leads to the
-  front and a new game begins at round 1; whatever round was played before, a round's code in RAM is a fresh machine's; F5 on a cheat build goes from round 7 into 8 and from 8 to its end."""
+  front and a new game begins at round 1; whatever round was played before, a round's code in RAM is a fresh machine's, and out of round 7 its page 0 is the 8 key's; F5 on a cheat build
+  goes from round 7 into 8 and from 8 to its end."""
 import importlib.util
 import re
 import shutil
@@ -245,6 +246,31 @@ class Played(unittest.TestCase):
         self.assertLess(self.pace(m), 120 / 28.0)
         self.assertEqual(m.notes(), "")
 
+    def page0(self, m):
+        """what stands below 2F00h in a picture and the first KB of the rules' code in a tick (the mapper's segments 9 and 15)"""
+        import ctypes
+        p = ctypes.cast(m.L.m_ptr(m.m, 9), ctypes.c_void_p).value
+        return self.np.frombuffer(ctypes.string_at(p + 9 * 0x4000, 0x2F00) + ctypes.string_at(p + 15 * 0x4000 + 0x140, 0x400), self.np.uint8)
+
+    def test_page_0_out_of_round_7(self):
+        """a round's own code below 4000h goes by the map on every way in (msx/v9k/v9map7.asm r4_in): until OC4 found it, round 8 out of round 7 ran on round 7's, and no picture on black layers told"""
+        m = self.new()
+        self.S.enter(m, 8)
+        self.first_tick(m)
+        key = self.page0(m)
+        m = self.new()
+        self.S.enter(m, 7)
+        self.first_tick(m)
+        seven = self.page0(m)
+        self.S.clear(m)
+        m.stop_at("tk_go", fn=lambda q: q.peek("st_map") == 6)
+        self.assertIsNotNone(m.run(60.0), "round 8 does not begin")
+        out = self.page0(m)
+        d = self.np.flatnonzero(out != key)
+        self.assertLess(len(d), 9, [f"{a:04X}h" for a in d[:20]])           # (a few operands that the picture writes itself)
+        self.assertFalse(((d >= 0x1900) & (d < 0x192A)).any() or (d >= 0x2F00).any(), d)     # (the hooks, the rules)
+        self.assertGreater(int((seven != key).sum()), 1500)                 # (the wrong one)
+
     # --- the round and the way out
     def test_to_its_end(self):
         m = self.new(1, 9)
@@ -363,9 +389,10 @@ class Played(unittest.TestCase):
                 m.key(*keys[0], True)
                 m.run(0.3)
                 m.key(*keys[0], False)
-                now, end = m.peek("st_map"), m.t + 45
+                now, end = m.peek("st_map"), m.t + (45 if want[0] == 6 else 10)     # (who only stands there has lost his three lives after 39 s)
                 while m.peek("st_map") == now and m.t < end:
                     m.run(0.1)
+                    m.poke("r_energy", 40)                                  # (he stands in the street without a key: his three lives last 30 seconds there)
                 seen.append(m.peek("st_map"))
                 if m.peek("st_map") and seen[-1] != now:
                     self.first_tick(m)

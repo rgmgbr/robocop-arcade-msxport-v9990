@@ -29,10 +29,12 @@ ROUNDS = {5: ("FAR43", "FAR44", "FAR25", rul4.SPEC5),             # a round's ow
           7: ("FAR47", "FAR48", "FAR26", rul4.SPEC7),            # and its boss's rules': every entry of theirs is a way in too; its rules' page
           8: ("FAR51", "FAR52", "FAR53", rul4.SPEC8)}            # (oc4) round 8's: v9gate5.asm with J8B 1; its fight's frame (the robots' logic is in FAR29: MORE)
 MORE = {8: ("FAR29",)}                                          # (banks whose entries are ways in too)
+BOSS_IN = {8: 0xA009}                                           # (a boss's bank that holds the picture's routines too: a tick comes in by its first three entries, msx/far25.asm's order)
 OWN8 = {"FAR50", "FAR51", "FAR52", "FAR53"}
 TYPE5, TYPE, BOSS = ROUNDS[5][:3]
-ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47", "v9k/v9gate8.asm": "FAR51"}   # (one source in three banks)
+ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47", "v9k/v9gate8.asm": "FAR51", "v9k/v9map8.asm": "FAR50"}   # (one source in several banks)
 FLAGS = {"FAR6": (0, 0, 0, 0, 0), "FAR40": (1, 0, 0, 0, 0), "FAR44": (0, 1, 0, 0, 0), "FAR48": (0, 1, 1, 0, 1), "FAR43": (0, 1, 0, 0, 0), "FAR47": (0, 1, 1, 0, 1), "FAR51": (0, 0, 0, 1, 1), "FAR52": (0, 1, 0, 1, 1)}     # J4B, J5B, J7B, J8B, J78 (tools/mkrom.py jxb)
+R8 = {"FAR50", "FAR51", "FAR53"}                                  # (V9R8 1: tools/mkrom.py)
 WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
 OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46", "FAR50", "FAR51", "FAR52", "FAR53"}      # the other rounds' type banks and gates (oc2: round 8's four banks), and the drawing of round 7's boss: never at A000h in this round's ticks
 OTHER = OTHERS | {"FAR47", "FAR48", "FAR26"}
@@ -48,7 +50,7 @@ WHY = [                                                          # (the bank, th
     ("", r"eux3", "kept: the crowd's second run of slots (XS_BB); t4_t0 and t4_pi carry it over"),
     ("TYPE", r"tyq_m2|x_sd_tk2|x7_one|t5a1|t5_runs", "kept: the crowd's second run of slots"),
     ("GATE", r"s5_one|g5u1|g5b1|j5x5", "kept: the crowd's second run of slots"),
-    ("GATE", r"s5\w+|g5\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
+    ("GATE", r"s5\w+|g[58]\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
     ("FAR19", r"sdl_st", "kept: maps 1 and 2's count of pictures for a new life's blink, that nothing of round 5 reads"),
     ("", r"picture", "the picture: t4_to has put its page back"),
     ("GATE", r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),
@@ -77,12 +79,13 @@ def choose(rnd):
 
 def kind(expr, bank):
     """S.v9k_kind, and the parts by a round's flag in a source that several banks are built from"""
+    v = {"V9R8": int(bank in R8)}
     if bank in FLAGS:
-        v = dict(zip(("J4B", "J5B", "J7B", "J8B", "J78"), FLAGS[bank]))
+        v.update(zip(("J4B", "J5B", "J7B", "J8B", "J78"), FLAGS[bank]))
         v["J5S"] = v["J5B"] - v["J78"]
-        names = set(re.findall(r"[A-Za-z_]\w*", expr))
-        if names and names <= set(v) and re.fullmatch(r"[\w\s()+|&=!-]+", expr):
-            return ("", "off") if eval(expr, {"__builtins__": {}}, v) else ("off", "")           # noqa: S307 (these names and numbers alone)
+    names = set(re.findall(r"[A-Za-z_]\w*", expr))
+    if names and names <= set(v) and re.fullmatch(r"[\w\s()+|&=!-]+", expr):
+        return ("", "off") if eval(re.sub(r"(?<![=!])=(?!=)", "==", expr), {"__builtins__": {}}, v) else ("off", "")           # noqa: S307 (these names and numbers alone)
     return S.v9k_kind(expr)
 
 
@@ -300,7 +303,11 @@ def run(src, makefile, build, names=("tk_go", "j5_img", "t5_img", "j5_hook", "is
     choose(rnd)
     g = Graph(src, makefile, build)
     roots = [k for r in names for k in g.by_name.get(r, []) if k[0] not in OTHER]
-    roots += [k for b in (TYPE, BOSS, *MORE.get(rnd, ())) for x in range(0xA000, 0xA100) for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
+    few = BOSS_IN.get(rnd, 0)
+    for n in [n for n, x in g.val[BOSS].items() if x < few]:    # (each a jump alone: the picture's jumps stand behind the last one with no name between)
+        g.lines[BOSS, n] = g.lines[BOSS, n][:1]
+    roots += [k for b in (TYPE, BOSS, *MORE.get(rnd, ())) for x in range(0xA000, few if few and b == BOSS else 0xA100)
+              for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
     seen = g.reach(roots)
     return g, seen, {k: v for k, v in ((k, g.touches(k)) for k in seen) if v}
 
