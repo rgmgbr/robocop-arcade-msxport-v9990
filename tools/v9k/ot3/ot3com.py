@@ -52,7 +52,7 @@ BANK, OWN4, OWN5, OWN7, OWN8, PAGE_CELLS = C8.BANK, C8.OWN4, C8.OWN5, C8.OWN7, C
 flip, pack, unpack, equates, vram_rows, zx, streams = C8.flip, C8.pack, C8.unpack, C8.equates, C8.vram_rows, C8.zx, C8.streams
 OWN9 = OWN4 + 11 * PAGE_CELLS                   # round 9's own cells: from page 11 on (round 8's are pages 9 and 10)
 
-CX0, CX1, CY0, CY1 = 256, 768, 256, 1536        # the camera's range: x over 256 on the top row alone
+CX0, CX1, CY0, CY1 = 256, 768, 256, 1520        # the camera's range: x over 256 on the top row alone; it begins at y 1520
 WX0, WY0 = 256, 256                             # the world's box: the shaft 32 names by 192 rows of 8 (y 256-1791), the row 96 names by 32 rows
 SHAFT_COLS, ROWS, ROW_COLS, ROW_ROWS = 32, 192, 96, 32
 ROW_CY = 256                                    # the camera's y on the top row
