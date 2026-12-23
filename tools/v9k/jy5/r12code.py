@@ -20,7 +20,8 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parents[3] / "tests" / "data" / "jy5_r12code.json"
 # the fixed code, RAM2 with RAM3, the overlay; the far banks a round's tick or picture runs
-SEGS = ["code", "ram2", "ramx", "far", *(f"far{n}" for n in (4, 5, 6, 7, 8, 10, 18, 19, 24, 29, 30, 31, 32, 33))]
+SEGS = ["code", "ram2", "ramx", "far", *(f"far{n}" for n in (4, 5, 6, 7, 8, 10, 18, 19, 24, 29, 30, 31, 33))]    # (FAR32's one part, the front's layer,
+#                                                                       stands in FAR15 since oc0: tests/test_oc0.py holds it)
 BASE = {"code": 0x4000, "ram2": 0xD680, "ramx": 0xC300, "far31": 0x0100}         # (far31: the renderer, copied to page 0)
 PART = 64
 # the test ROM's number's digits (not compared): msx/weapons.asm's row and the renderer's message and HUD (V9_TESTID)
@@ -93,6 +94,14 @@ MEANT = [
     ("far30", "v9_gate", 4, "v9_gate", 5, "msx/v9k/v9boot.asm V9_GATE's mask: amid an effect's refill the V9990's line interrupt alone; its frame waits for the refill's end"),
     ("far30", "v9b_fblk", 0, "v9b_fblk", 22, "msx/v9k/v9boot.asm, the way to the front: the palette's black before P1's registers, in one blank"),
     ("far30", "v9b_over", 5, "v9b_over", 61, "msx/v9k/v9boot.asm, round 1's GAME OVER: a whole frame between the display-off and the page; the shutter's sound with the black"),
+    # oc0 (2026-12-23), the ROM's room for round 8: nothing of it runs in a tick or a picture. Shown equal in play by tools/v9k/oc0/swap.py (12 games of rounds 1 and 2
+    # against test ROM 66: every picture, effect and FM write) and after each set-up by tools/v9k/oc0/setups.py (the V9990's memory, registers and palette, the time)
+    ("far19", "lv_load", 13, "lvl0", 0, "msx/pvload_far.asm lv_load, a map's start: FAR21, the cage's drawing on the V9958, is out; rounds 1 and 2 have no cage and leave before it"),
+    ("far30", "mnb2", 14, "vb_w3", 0, "msx/v9k/v9boot.asm, the power-on: its two seconds are counted by FAR15's x_zt_pwr, which unpacks map 1's patterns meanwhile"),
+    ("far30", "v9b_fv", 5, "v9b_fv", 12, "msx/v9k/v9boot.asm, the way to the front: its layer out of FAR15, not FAR32"),
+    ("far30", "mpb1", 16, "mpb1", 38, "msx/v9k/v9rset.asm, a set-up: map 1's patterns by their place in the segments that they were unpacked into, not by their bank"),
+    ("far30", "mp_zl", 0, "mpu1", 0, "build/v9k/oc0/v9zx.inc and msx/v9k/v9rset.asm mp_unz, round 2's set-up: where its streams and their list stand"),
+    ("far30", "rs_rom", 11, "rs_rom", 73, "msx/v9k/v9rset.asm blob_up, a set-up: from those segments through page 1, in the time that the ROM took"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

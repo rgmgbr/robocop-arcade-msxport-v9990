@@ -19,11 +19,11 @@
 ;               by the turbo R's system timer as they were there; a turn of the thread lasts till the timer's next step
 ; The thread is the rounds' loaders' (msx/v9k/v9load4.asm: ld_go, ldy) with a stack of its own; a copy keeps the interrupts off for
 ; LDT_CUT bytes at most (about 70 us), so the frame's work in the vertical blank is never late.
-ZT_SP:     equ MAPRAM+0700h        ; the thread's stack's top, down to C5B4h: under it (oc0) its streams' table, from C598h on (the name entry's
-ZT_TAB:    equ BT_W+408            ; and BEST PLAYERS' bytes, BT_W, end there)
+ZT_SP:     equ MAPRAM+0700h        ; the thread's stack's top, down to C5B5h: under it (oc0) its streams' table, from C599h on (BEST PLAYERS' and
+ZT_TAB:    equ BT_W+409            ; the name entry's bytes, BT_W, end before it with bt_skip: a thread that had no turn yet reads it after them)
 ZT_NT:     equ 7                   ; (the longest table's entries)
 ZP_SEG:    equ ZT_SEG              ; map 1's patterns: this segment and the three after it (msx/v9k/v9rset.asm blob_up)
-        if (ZT_TAB+4*ZT_NT > ZT_SP-300) | (ZT_SP > FV_AT)
+        if (ZT_TAB+4*ZT_NT > ZT_SP-300) | (ZT_SP > FV_AT) | (bt_skip+1 > ZT_TAB)
         error "msx/v9k/v9zt.asm: the thread's stack"
         endif
 
