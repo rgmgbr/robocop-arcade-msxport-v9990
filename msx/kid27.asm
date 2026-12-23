@@ -12,7 +12,9 @@
 ;   his only window); then 5 again.
 ; - obj_28 (V run6): frames 5 and 6 by turns every 9 ticks; from $27's action 4 on, +$27 1 (he stops RoboCop's shots),
 ;   0 while $27 shows frame 4.
+        if V9K == 0             ; (ot2: msx/v9k/v9boss9.asm includes both, by their folder)
         include "kid27.inc"     ; (F12c15) the state's equates, shared with msx/kid27e.asm (FAR29)
+        endif
 
 k7_init:                        ; the boss point (msx/ed25.asm x_e25_vt's phase 0 to 1): $27 in action 1, $28 held
         ld hl,K7SL              ; (F12c4) his slot K7SL too: off (msx/bikevdp.asm bk_tick reads it from now on)
@@ -331,6 +333,7 @@ k7f2:
 ; --rom) draws the slot K7SL, which bk_tick takes on map 7 from the boss point. The slot is on once $25 and its missiles
 ; are gone (k7_lk's test, e5_on 3): until then page 2's rows 0-5 and 8-13 are $25's homes (msx/ed25pic.asm), which the
 ; taker's home (rows 7-15) meets. Its fields: the mover's reads only (x, y, frame, facing; dead, speeds and air 0).
+        if V9K == 0             ; (ot2) the V9990 edition draws both from the state above (msx/v9k/v9boss9.asm)
 k7_slot:
         ld a,(e5_on)            ; ((F12c8) e5_on 4: msx/ed25pic.asm e7_free; M26's bytes are the tile cache's from then)
         cp 4
@@ -398,6 +401,7 @@ k8d0:
         ld (sl_blk+SL_LEN),a
         ld (en_on),a
         ret
+        endif
         if KID-K7SL-K7SL_LEN
         error "msx/kid27.asm: KID is not right after K7SL"
         endif

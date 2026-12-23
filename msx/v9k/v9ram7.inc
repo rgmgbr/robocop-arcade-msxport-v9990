@@ -71,9 +71,14 @@ M7_E0:     equ M7_OV+4          ;   the explosions' first entry,
 M7_OVL:    equ M7_OV+8          ;   its loop: from the line at HL on, B lines, A 16
 m7_b5:     equ M7_W5+4          ; (om5b) not 0: the boss stands in the picture being made (msx/v9k/v9boss7.asm). 1: on the window, nothing goes behind those behind him
         if V9R8                 ; (oc2) round 8: this file, msx/v9k/v9map7.asm and v9mach7.asm once more, in banks of its own: FAR50 for FAR45, FAR53 for FAR49,
-M7_MAP:    equ 6                ;   behind the entries of a map's boss bank there
+M7_MAP:    equ 6+V9R9           ;   behind the entries of a map's boss bank there; (ot2) round 9: once more, in FAR54 and FAR55
+        if V9R9
+M7_FA:     equ FAR54_BANK
+M7_FM:     equ FAR55_BANK
+        else
 M7_FA:     equ FAR50_BANK
 M7_FM:     equ FAR53_BANK
+        endif
 M7_FG:     equ FAR51_BANK
 m7_set49:  equ FAR_AT+9
         else

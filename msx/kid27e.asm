@@ -249,6 +249,7 @@ t7_step:
         ld a,(t7_td)
         dec a
         jr nz,t7s1
+        if V9K == 0             ; (ot2) the V9990 edition draws the box and its words from t7_td, t7_p, t7_x, t7_y, t7_h and t7_k
         ld a,(nx_r23)
         ld (t7_r23),a
         call t7_ox0
@@ -267,6 +268,7 @@ t7s0:
         ld bc,T7_BH*256+224
         call t7_fill
         call vdp_wait
+        endif
         ld hl,t7_script
         jr t7_head
 t7s1:
@@ -305,10 +307,12 @@ t7_hold:
         ld a,(t7_k)             ; FFFD's end (call 238, +474 VBLs): its talk_clear is left to the ending's black screen
         or a                    ; at +476 (F12c17's first runs: the fill's wait held the V9938's hand-off back 8 VBLs)
         ret nz
+        if V9K == 0
         ld de,T7_CY0*256+16     ; talk_clear: the lines' rows in the box
         ld bc,T7_CH*256+224
         call t7_fill
         call vdp_wait
+        endif
         ld hl,(t7_p)
 t7_head:                        ; HL -> a line's header: x, display line, sound
         ld a,(hl)
@@ -338,6 +342,9 @@ t7_char:                        ; A = a glyph at the cursor's cell, the cursor i
         ld (hl),0
         jp sfx
 t7_cur:                         ; B = a glyph (0 blank, 1 the cursor) at the cursor's cell
+        if V9K
+        ret
+        else
         ld a,(t7_x)
         ld c,a
         ld a,(t7_y)
@@ -528,3 +535,4 @@ t7f4:                           ; A = page: one HMMV, its R#32-R#46 on the stack
         pop de
         pop bc
         ret
+        endif

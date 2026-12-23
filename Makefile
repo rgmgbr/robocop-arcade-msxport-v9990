@@ -523,7 +523,7 @@ V9OT0 = $(BUILD)/v9k/ot0
 # - V9R9SOUNDS, what the sound player reads (whole in what is played of a bank): the name entry's letter, at the end of FAR27's bank until then (tools/v9k/eq1s/mkq15sfx.py);
 # - V9R9ROOMS, the other empty ends of banks (a FROM as in V9ROOMS; BANK+n: by its number, the OPL4 streams' pages')
 V9R9LATE = BIKE0 FAR32 STORY BPP BPD0
-V9JOINED = 6
+V9JOINED = 6,7
 V9DEAD = tools/v9k/ot0/dead.txt
 V9JOINS = FAR12=FAR18 FAR27=FAR16
 V9R9SOUNDS = Q15S=$(V9OT0)/q15s.bin
@@ -537,7 +537,9 @@ V9R9MOVES ?= V4A FAR35
 V9R8LATER ?= FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm
 V9R9NEXT = V9H9=V9H8
 V9R9LAST = ED V9P+5 V9P+6
-V9R9BANKS ?=
+#   (ot2) ROUND 9 (the code's map 7): FAR54 its page 0, its loader and its flow (msx/v9k/v9map7.asm a third time), FAR55 what page 0 draws beside the crowd and the map's
+#   boss bank ($25, the kidnapper, the president); its crowd's gate and its type bank are round 8's (FAR51, FAR52: one copy); M7 its spawn list and its grid behind it
+V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm M7=$(BUILD)/rom/map7_map.bin)
 V9R9BANK0 ?=
 V9R9TAILS ?=
 V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) $(foreach b,$(V9JOINS),--join $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) \

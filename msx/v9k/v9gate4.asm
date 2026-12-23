@@ -1731,8 +1731,8 @@ r47_on: ld hl,r5_offf           ; (om2; r45_on's) map 5's places out (msx/v9k/v9
         ld hl,r5_onf
         cp 5
         jr z,r47_f
-        cp 6
-        ret nz
+        cp 6                    ; (ot2: and map 7's, the same bank's)
+        ret c
         ld a,FAR51_BANK
         jp fx_far
 r47_f:  ld a,FAR47_BANK

@@ -40,9 +40,15 @@ V9R7:      equ 1                ; (msx/v9k/v9hud4q.asm)
 
         org FAR_AT
         if V9R8                 ; (oc2) round 8's: the map's boss bank (tools/mkrom.py boss_bank), its three entries first (msx/far25.asm's order)
+        if V9R9                 ; (ot2) round 9's: msx/v9k/v9boss9.asm
+j_vb_tick:   jp x_e25_vt
+j_vb_feed:   jp x_e7_feed
+j_van_wo:    jp x_e7_wo
+        else
 j_vb_tick:   jp x_b6_vt         ; (msx/ed209.asm through bb_call) the boss point, the fight, the clear
 j_vb_feed:   jp x_b6_feed       ;   the V9958's job: none here
 j_van_wo:    jp x_b6_wo         ; (msx/enemies.asm en_step's van path) the street slot's tick goes on
+        endif
         endif
         jp m7_set               ; FAR_AT+0 (FAR45's r4_set, at the set's load: page 0 on V9_SEG, R4_SEG's copy made and msx/v9k/v9r4.asm's pieces
                                 ;   over it; every register free but IX, IY)

@@ -306,11 +306,15 @@ r4_end:                         ; (FAR34's fl_go: the clear's text over, the dis
         ld (mus_q),a
         ld hl,X34_fl_award      ; 50,000 (msx/far2.asm award_tab; fl_award gives st_map x 10,000), round 8's 60,000
         call r4_f34
-        if V9R8 = 0
-        ld hl,r4_in35           ; (oc2) round 8: its text, its set, its restart (this file once more, FAR50; never back)
+        if V9R9 = 0
+        ld hl,r4_in35           ; (oc2) round 8: its text, its set, its restart (this file once more, FAR50; never back); (ot2) round 9 the same (FAR54)
+        if V9R8
+        ld a,FAR54_BANK
+        else
         ld a,FAR50_BANK
+        endif
         jp far_go
-        ds 23, 0                ; (the build's end stood here: what round 7 runs of this bank stays at its place)
+        ds 23, 0                ; (the build's end stood here: what these rounds run of their banks stays at its place)
         else
         di                      ; the game ends here in this build
         call r4_off

@@ -75,9 +75,9 @@ sih7:   ld hl,r5_ramf           ; (om2) map 5: its places in the RAM code (FAR47
         cp 5                    ; there: msx/ram.inc FF_ST), the second run (page 0's) empty; (oc2) map 6 the same (FAR51's)
         ld b,FAR47_BANK
         jr z,sih8
-        cp 6
+        cp 6                    ; (ot2) and map 7 (FAR51 serves both)
         ld b,FAR51_BANK
-        jp nz,si_xs9
+        jp c,si_xs9
 sih8:   ld a,b
         call fx_far
         call xs_clrb
