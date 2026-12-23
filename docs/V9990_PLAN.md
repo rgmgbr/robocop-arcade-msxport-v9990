@@ -12509,3 +12509,40 @@ With up to eleven troopers under the HUD's top group and 16 sprites a line, whoe
 - **V [OM4B] everybody comes in** (r7wait.py): 92 places, the longest queue 22 (24 before), empty after 94 ticks at most, the boss after 74 at most.
 - **V [OM4B] nothing else moved:** the ROM differs from the build before in round 7's three banks alone (FAR45, FAR47, FAR49).
 
+## OM2B (2026-12-22): round 7 drawn from its own data: the street, the boss's place, everybody, the round's own objects; no test ROM
+
+The second half of step om2 (docs/V9990_ROUND7_PLAN.md, section 4): om3's pictures in the ROM and on the screen, at the places that OM4A's and OM5A's rules give. The boss and his shots are step om5b's; the gate's count of what is drawn here is om4d's.
+
+**What it is now:**
+- **The data:** V9H7 (the head, 5 banks), V7M (the tile maps, with the boss's place's names) and seven ZX0 streams in the effects' banks' ends. All of it is in the V9990 before the round opens; nothing is loaded in play. New banks: FAR45 (round 4's engine built once more with `V9R7` 1: msx/v9k/v9map7.asm) and FAR49 (msx/v9k/v9mach7.asm: this round's own pieces).
+  One whole bank (142) and 19,224 bytes of the ends are left in the ROM.
+- **Both layers of the street,** its three scenes, the HUD's stretches and bands; **the boss's place** in one blank when the camera reaches x 1536: layer B whole, layer A empty (the boss's), no dot changes at the switch.
+- **Everybody and everything by om3's records:** the crowd with its guns, his shots of all four weapons, bullets, sparks, grenades, explosions, crates and items; **the two stair flights' covering cells** in front of all but the explosions, only those that a sprite touches; and the round's own objects: the police car, the turrets with their shells, the spikes, the bridge's light
+  and dials, the robots with their fire, bombs and bursts, the men with the flamethrower and their flames, the sniper's fireball with its flash, each with its green on a hit.
+- **The depth** is the arcade's, measured on MAME's lists where dots of two objects meet: the HUD, the explosions, the covering cells, his shots, the enemies' shots, his spark, the bombs, RoboCop, the grenades, spikes and lights, the men, the turrets, robots and car, the crates.
+- **The copies' queue:** a new cell's copy waits while the V9990 is busy with the one before (`M7_CQ`), and the processor goes on with the list meanwhile.
+- **The tools:** tools/v9k/om2/r7pix.py plays a run of MAME's or a course of the pilot in the small machine, makes the list anew from the rules' bytes, and holds against om3's model every dot of every frame that shows a picture and every entry of the sprite table; `--arcade` sets the list beside MAME's own cells of the same tick. tools/v9k/om2/r7omsx.py and r7omsx.tcl do the
+  same course in openMSX and hold its frames against the small machine's.
+
+**Verified (V), in the small machine, on this section's build (`71657cec`) where nothing else is said:**
+- **V [OM2B] every dot is the model's,** the gate on: 15,390 pictures of seven runs (n7s, n7t, n7p, n7f, n7n, n7q, n7r, whole), 4,369 of five deaths (n7d1 to n7d5), and the pilot's courses with noise in the memories, with an OPL4 and without (clear, quiet, idle to the game over, the deaths in the street, on a spike, on a flight, at the boss, by the clock). The table's entries, their order and their cells are the list's in every
+  picture. In a window's frames each dot is the picture's or black. On builds of the same evening three single frames had one to four dots off in the bottom band (lines 183 to 195, an entry a line): it starts a line late when another interrupt runs at its line. That code is every round's.
+- **V [OM2B] beside MAME's own cells** (the gate open): no picture, place or colour of the round's own objects is wrong; what differs is the rules' ticks (OM4A's and OM5A's lists). There too every dot is the model's but where the list is longer than the V9990's table of 125 (0 to 55 pictures of a run, 119 in all of 14,700): the covering cells and the last of the crowd are left out then.
+- **V [OM2B] openMSX 22** (on `af822f56`, before the HUD's step OM4B came in), the FS-A1GT with the MoonSound twice and the FS-A1ST without an OPL4 once, all with the gfx9000 extension and noise in the memories, one course through the whole round with four deaths: 2,235 ticks, each the small machine's; 107 pictures and 120 frames of the windows equal to the dot in each run.
+- **V [OM2B] the rules** play as main's build has them: tools/v9k/om4/r7cmp.py on twelve runs gives the same 134 lines.
+- **V [OM2B] the closed rounds:** the ROM differs from main's in FAR45, FAR47 and FAR49 alone, which rounds 1 to 6 never run; 30 games by chance over the keys 1 to 6 beside OM4A's build: nothing told but round 7.
+- **V [OM2B] by chance:** 54 games of round 7 (28 from its key, 12 of them on this build; 12 from its key with a RoboCop who cannot die, 14 from round 6 by F5), each played twice with other noise in the memories, 840,972 frames: no error, no note, no stop, no picture torn. tools/v9k/sim/kinds.py --check: 458 kinds of access, all known.
+- **V [OM2B] the pace:** the ticks keep 29.6 to 30.2 a second in every five seconds of the clear and the quiet course. **Pictures are left out in the thickest crowds:** at the least 20 a second in the clear course, 12 to 18 for some seconds in the quiet one (nobody is shot there, he cannot die): the tick takes 24 ms of its 33 with that many people, a picture 16.
+- **V [OM2B] tests/test_om2b.py,** 11 tests, each also given a wrong input; the suite 874 tests, 5 skipped, 0 failed; the four lints clean (tools/ramlint.py with `--m6 --m7` too).
+
+**Found and mended on the way:**
+- The bridge's lights began anew at a new life. The arcade's run on through his death (n7d4 1597-1651).
+- A window at the boss's place was dark grey, not black, when a picture still waited for its blank as the closing began: `r4_lcl` waits for it.
+
+**Inferred (I):** no real machine has run it. The order of the accesses is round 4's and 5's, and `kinds.py` finds none that is new to a V9990 or an OPL4.
+
+**Known differences, small, that stay:**
+- The explosions stand in front of the flights' covering cells always; in the arcade by their slots (some 100 cases a run). The men stand in front of the turrets always.
+- On a line with more than 16 sprites the enemies' shots, the flames too, stand behind everything (`r4_solb`): about one picture in a hundred beside him, until the gate counts them (om4d).
+- A grenade's spark is not drawn when no explosion's place is free (as on rounds 4 and 5); the grenade's spin is a tick ahead in flight, RoboCop 2 to 3 px further right while the view follows him (every round).
+- A turret stays green one picture longer, a light of the bridge steps a tick late, when the picture between was left out.

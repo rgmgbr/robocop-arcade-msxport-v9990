@@ -126,6 +126,9 @@ drawing, the arena and the end after om2.
 more (OM4B: the flying trooper, the HUD's first row). Side by side now, since the user's budget allows it until 2026-12-29: the round's own objects drawn (om2b), the boss drawn (om5b), the sound by map
 1's standard (om4s). Files that do not overlap, one merge at a time.
 
+**om2 is whole (2026-12-23, 01:10):** the round's own objects are drawn too (the police car, the turrets, the spikes, the bridge's lights, the robots with their fire and bombs, the
+flamethrower's men, the fireball), every dot held against om3's model over the arcade's runs (docs/V9990_PLAN.md, OM2B). The gate's count of them is om4d's, the boss om5b's.
+
 ## 5. What each step found
 
 Each step adds its section at the end of docs/V9990_PLAN.md; the plan here keeps only what changes the design.
