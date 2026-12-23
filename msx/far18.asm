@@ -23,8 +23,8 @@ j_ff_strip18: jp ff_strip       ; (fo_patch and fo_nbr, run from RAM, called fro
 j_fo_go18:   jp fo_go
 j_fo_frame18: jp fo_frame
 j_fo_ent18:  jp fo_ent
+j_mk_xy18:   jp mk_xy           ; (robo_sprites) the ITEM marker's rows, its colour rows (j_mk_col18)
 j_mk_one18:  jp mk_one          ; (msx/crates.asm x_cr_tick, run from RAM) the ITEM marker (msx/m1far.asm)
-j_mk_xy18:   jp mk_xy           ; (robo_sprites) its rows, its colour rows
 j_mk_col18:  jp mk_col
 j_gr_hit18:  jp gr_hit          ; (msx/thrower.asm x_gr_tick, run from RAM) the grenade as a target
 j_hprep18:   jp x_hprep         ; (FIX27, msx/field.asm en_prep_h) slot 1's killed gunman and his field picture

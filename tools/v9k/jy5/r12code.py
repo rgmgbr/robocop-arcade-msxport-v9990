@@ -114,6 +114,15 @@ MEANT = [
     # 36 games beside test ROM 67: every byte of the memory at every tick but the moved places' own numbers) and tools/v9k/sim/chance.py --as
     ("far4", "ms_b1", 5, "ms_b1", 6, "msx/far4.asm: the motorcycle's bank: its sections by themselves (BIKEH), no longer in their old bank"),
     ("far5", "bk_dir", 1, "bk_dir", 18, "msx/far5.asm: the places of its sections in that bank (build/v9k/ot0/bikeh_tab.inc, tools/v9k/ot0/mkplaces.py)"),
+    # FAR12's living code stands in FAR18's bank and FAR27's in FAR16's, each byte at the place that it had (tools/mkrom.py --join); the two entries of FAR18's list that changed
+    # places for it are the ITEM marker's
+    ("code", "ebu9", 14, "ebu9", 15, "msx/bullets.asm: the number of FAR27's bank, FAR16's"),
+    ("code", "rs_hd", 18, "rs_hd", 19, "msx/robosprites.asm: mk_xy18's place in FAR18's list (behind the V9958's picture: never run here)"),
+    ("ram2", "xct1", 38, "xct1", 39, "msx/crates.asm: mk_one18's place in FAR18's list"),
+    ("far7", "si_eb", 9, "si_eb", 18, "msx/sprinit_far.asm, a set-up: the number of FAR27's bank, twice"),
+    ("far10", "f12go", 7, "f12go", 8, "msx/far10.asm: the number of FAR12's bank, FAR18's"),
+    ("far10", "x_st3_10", 1, "x_st3_10", 2, "msx/far10.asm: the same number"),
+    ("far18", "j_mk_xy18", 1, "j_mk_xy18", 6, "msx/far18.asm: the list's two entries in the other order"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,
@@ -125,6 +134,11 @@ NEVER = [
     ("far4", "ms_tab", 21, 3, "tools/mkrom.py's table of the maps' figures: the bank and the address of map 6's grid"),
     ("far19", "sd_tab", 12, 3, "tools/mkrom.py's table of the solids: the same bank, their address"),
     ("far7", "sih7", 12, 1, "msx/far7.asm: FAR51's bank, map 6's gate (every other map leaves a byte later: the code around it is compared)"),
+    # (ot0) the number of FAR35's bank, the way of map 4 and those after it: rounds 1 and 2 leave before each of them (cp 3, jr c or ret c), page 0's is no routine of theirs
+    ("far7", "x_rt_intro", 13, 1, "msx/rtext.asm: FAR35's bank, a later round's text"),
+    ("far19", "sd_life", 13, 1, "msx/cold_far.asm: FAR35's bank, a later round's closing at a lost life"),
+    ("far30", "mp_stm", 10, 1, "msx/v9k/v9rset.asm: FAR35's bank, a later round's own sites"),
+    ("far31", "m4_rs", 4, 1, "msx/v9k/v9ovf.asm: FAR35's bank, a later round's set-up"),
     # (oc5) the last fight of round 8 alone runs them: tools/v9k/sim/chance.py --as, 12 games of rounds 1, 2, 4, 5, 6 and 7 beside the build before
     ("far29", "j29_init", 0, 9, "msx/far29.asm: the three entries of map 6's two robots"),
     ("far29", "x_b6_init", 0, 0xA823 - 0xA027, "msx/boss6l.asm: their rules, up to its B6L_END, where restart's clear (which every round runs) stands"),

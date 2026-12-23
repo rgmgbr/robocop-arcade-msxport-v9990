@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkplaces.py CONV OUT (ot0, 2026-12-23): what a set-up or the front reads, or the few bytes that are read of a blob made for the V9958, cut to pieces for the ends of banks that
+"""mkplaces.py CONV Q15 OUT (ot0, 2026-12-23): what a set-up or the front reads, or the few bytes that are read of a blob made for the V9958, cut to pieces for the ends of banks that
 hold something else, so that their own banks are free for round 9 and the ending (docs/ROM_BUDGET.md, "ot0"):
 - the motorcycle's VDP pictures (CONV/bike.bin, two banks): the code that loaded them still runs in map 1, but its sender to the V9958 only counts here (msx/vdp.asm outi64), so not
   a byte of a picture is read. What it reads is the head of each of the six sections (msx/bikevdp.asm bk_seta, bk_load: 6 bytes and 8 a slab): OUT/bikeh.bin has those alone,
@@ -8,7 +8,9 @@ hold something else, so that their own banks are free for round 9 and the ending
 - the intro story's four pictures (CONV/story_z.bin, two banks: tools/zxpics.py's streams, one a picture): OUT/stz0.bin to stz3.bin, byte for byte (msx/far15.asm zjs_story);
 - BEST PLAYERS' picture (CONV/bp_pic.bin; CONV/bpp_z.bin, a bank, one zero-run stream): the same packing in pieces of whole lines, each under BPP_MAX bytes, OUT/bpp0.bin and on,
   and OUT/bpp0_tab.inc, msx/far15.asm's list of them (zjs_bpk): the feeder takes a job's streams in turn, whatever their number;
-- BEST PLAYERS' data (CONV/bp_data.bin): OUT/bpd.bin, byte for byte, and OUT/bpd.inc, its places counted from BPD_AT.
+- BEST PLAYERS' data (CONV/bp_data.bin): OUT/bpd.bin, byte for byte, and OUT/bpd.inc, its places counted from BPD_AT;
+- the name entry's letter (Q15, tools/v9k/eq1s/mkq15sfx.py's: a sound for the end of a bank's playable part, zeros from B7C0h on): OUT/q15s.bin, the sound with the 64 zero bytes
+  behind it that the player may read, and no more of them.
 It stops when a file is not laid out as the code takes it."""
 import re
 import sys
@@ -18,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import zxpics  # noqa: E402
 
 BANK = 0x2000
+PLAYED, PAD = 6080, 64                          # (msx/sound.asm: what it plays of a bank, A000h-B7BFh; tools/msxsfx.py: the zeros that a sound ends with)
 BPP_MAX = 2048                                  # (a scrap of 2 KB is what most banks have left)
 ROW = re.compile(r"^        db (\d+), (\d+), (\d+)(   ; set \d facing \d)$", re.M)
 
@@ -75,17 +78,26 @@ def data(inc: str) -> str:
     return new.replace("(blob BPD at 8000h)", "(the piece BPD: tools/v9k/ot0/mkplaces.py)")
 
 
+def letter(blob: bytes) -> bytes:
+    """the sound that stands before B7C0h of a bank, as the player reads it (msx/sound.asm: up to PAD bytes past its last)"""
+    n = len(blob) - (BANK - PLAYED)
+    if n <= PAD or any(blob[n - PAD:]) or not any(blob[:n - PAD]):
+        raise ValueError(f"the letter's sound: {len(blob)} bytes, not a sound with {PAD} zeros that ends at B7C0h of a bank, and zeros from there on")
+    return blob[:n + PAD]
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
+    if len(argv) != 4:
         print(__doc__.strip().splitlines()[0], file=sys.stderr)
         return 2
-    conv, out = Path(argv[1]), Path(argv[2])
+    conv, out = Path(argv[1]), Path(argv[3])
     out.mkdir(parents=True, exist_ok=True)
     try:
         heads, tab = bike((conv / "bike.bin").read_bytes(), (conv / "bike_tab.inc").read_text())
         pics = story((conv / "story_z.bin").read_bytes(), (conv / "story_z.inc").read_text())
         best, best_tab = players((conv / "bp_pic.bin").read_bytes(), (conv / "bpp_z.bin").read_bytes())
         bpd = data((conv / "bp_data.inc").read_text())
+        q15 = letter(Path(argv[2]).read_bytes())
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
@@ -99,8 +111,9 @@ def main(argv: list[str]) -> int:
     (out / "bpp0_tab.inc").write_text(best_tab)
     (out / "bpd.bin").write_bytes((conv / "bp_data.bin").read_bytes())
     (out / "bpd.inc").write_text(bpd)
+    (out / "q15s.bin").write_bytes(q15)
     print(f"{out}: the motorcycle's heads {len(heads)} bytes; the story {' + '.join(str(len(z)) for z in pics)}; BEST PLAYERS {' + '.join(str(len(z)) for z in best)}, its data "
-          f"{(out / 'bpd.bin').stat().st_size}")
+          f"{(out / 'bpd.bin').stat().st_size}; the letter's sound {len(q15)}")
     return 0
 
 
