@@ -500,8 +500,10 @@ V9ROOMS ?= MUS:1800*10 MAP:0C00 BIKE+1:0D40 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR
 #   (oc2) ROUND 8, OMNI's own building (the code's map 6): FAR50 its page 0, its loader and its flow (msx/v9k/v9map7.asm once more), FAR51 the crowd's gate, the hooks and the
 #   places in RAM, FAR52 the type bank, FAR53 what page 0 draws beside the crowd, the two robots and their fight (the map's boss bank); M6 and S6 its grid and its spawn list,
 #   as mkrom writes them (the map stays in V9LATER: its old places are rounds 5's and 7's banks')
+#   (ocs) R8S the laser's beam $27: all that a bank can play (A000h-B7BFh), its end is free
 V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/v9gate8.asm FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm \
-	M6=$(BUILD)/rom/map6_map.bin S6=$(BUILD)/rom/spawn6.bin)
+	M6=$(BUILD)/rom/map6_map.bin S6=$(BUILD)/rom/spawn6.bin \
+	R8S=$(BUILD)/v9k/r8sfx/r8s.bin)
 V9R8BANK0 ?=
 V9R8TAILS ?=
 V9R8ARGS = $(if $(V9ZT_ON),$(foreach b,$(V9ROOMS),--room $(b)) $(foreach b,$(V9PIECES),--piece $(b)) $(foreach b,$(V9PATS) $(V9R8TAILS),--stream $(b)) \
@@ -1190,6 +1192,7 @@ v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9bonus sfx
 	$(VPYTHON) -I tools/v9k/nf5/mkr5sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r5sfx
 	$(VPYTHON) -I tools/v9k/eq1s/mkq15sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/q15sfx
 	$(VPYTHON) -I tools/v9k/om4/mkr7sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r7sfx
+	$(VPYTHON) -I tools/v9k/ocs/mkr8sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r8sfx
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 # bn1 (2026-12-18, docs/V9990_BONUS_PLAN.md): the shooting bonus round (round 3) as the V9990's data, from the set, the
@@ -1202,6 +1205,7 @@ v9rom:
 # (nf5) round 5's $1B and $1C: $(BUILD)/v9k/r5sfx (V5S, R5S), their rows put into the same file (tools/v9k/nf5/mkr5sfx.py)
 # (eq1s) the name entry's letter $2D: $(BUILD)/v9k/q15sfx (Q15S), its row put into the same file (tools/v9k/eq1s/mkq15sfx.py)
 # (om4s) round 7's spike $29: $(BUILD)/v9k/r7sfx (V7S), its row put into the same file (tools/v9k/om4/mkr7sfx.py)
+# (ocs) round 8's laser $27: $(BUILD)/v9k/r8sfx (R8S), its row put into the same file (tools/v9k/ocs/mkr8sfx.py)
 V9BON := $(BUILD)/v9k/bonus
 .PHONY: v9bonus
 v9bonus: $(V9BON)/v9bonus.inc

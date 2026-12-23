@@ -684,3 +684,8 @@ were never changed.
   - the tunes with copies from further back (`MUS`, 7 to 8 banks, om0's estimate): the sound must stay the same write by write;
   - the cells of banks 195 and 231: read in none of 24 games, but round 1's and 2's tables of keys name some of them: not proven;
   - small places not in `V9ROOMS`: 254 (2,032 bytes), 222 (1,982), 215 (1,536), 212 (1,152), 216 (802), 248 (452), and the ends of the OPL4's banks 61, 62 and 190 (2 KB each).
+
+## Measured: V9990 edition, ocs, the laser's sound (2026-12-23)
+
+- **$27, 6,080 bytes, a bank of its own** (`R8S` in the Makefile's `V9R8BANKS`: A000h-B7BFh, all that the effects' window plays of a bank; its last 2,112 bytes, from B7C0h on, are free for a packed stream, the first 64 of them read by the player past the sound's end and not played).
+- **After it, of oc0's twelve banks:** FAR50 to FAR53 (four), M6 and S6 (two; 6,232 and 1,394 bytes, so one bank could hold both), R8S (one): **five side by side are left for round 8's head** (35.8 KB), whose last bank has room for its tile maps (3.1 KB).

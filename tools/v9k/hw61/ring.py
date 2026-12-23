@@ -36,7 +36,7 @@ class Build:
         """a command's samples as the ROM has them"""
         s = self.lab["SND_BANK"] * 8192 + self.lab["sfx_tab"] - 0x8000 + 8 * cmd
         row = self.rom[s:s + 8]
-        at, n = (row[0] + self.lab["SFX_BANK"]) * 8192 + (row[1] | row[2] << 8) - 0xA000, row[3] | row[4] << 8
+        at, n = (row[0] + self.lab["SFX_BANK"] & 255) * 8192 + (row[1] | row[2] << 8) - 0xA000, row[3] | row[4] << 8
         out = bytearray()
         while len(out) < n:                                     # (6,080 new bytes a bank, its next 64 the next bank's first)
             out.append(self.rom[at])

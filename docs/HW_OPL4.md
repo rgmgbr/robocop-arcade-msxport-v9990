@@ -134,9 +134,10 @@ start-ups, and what is written to the chip between the last sound and the first 
 | Round 4 to 5 | MQ_STOP (r4_end) | x_game_init | $4A, 1.1 s later tune 1 ($33), round 1's own | 9.4 s | right (the mended build) |
 | Round 5 to 6, the second shooting range (from test ROM 64 on, step R6) | MQ_STOP (r4_end) | b9_go, in the black before the text: round 2's own way (fb_go) | tune 8 ($3A) at GO! | - (the tune starts 14.2 s after the clear's jingle does; into the bonus round 14.6 s) | right: the bonus round's code, and in the same play the same effects, count by count (hsvol) |
 | **Round 6 to 7** (step om2a on) | MQ_STOP at the rating's end (bn_next) | x_game_init | $4A at the gun's draw, 1.1 s later tune 1 ($33), round 1's own | 23.9 s when round 6 is played to its end (its tune ends with TIME; the bonus round to round 4 in the same play: 23.9 s); 6.5 s when F5 cuts it | right: the start-up map 1's write by write (hswire, step om4s), a whole game played through it (hsvol) |
-| The test builds' 4, 5 and 7 keys (D4 alone) | MQ_STOP as the story ends | fr_out, x_game_init | $4A, 1.1 s later the round's tune | 11.6 s (7) | not in a release: no round before it, so the round's black is longer than a way's |
+| **Round 7 to 8** (step oc2 on) | MQ_STOP (r4_end) | x_game_init | $4A at the gun's draw, 1.1 s later tune 6 ($35), rounds 2's and 4's own | 10.4 s when F5 cuts the round | right: the start-up map 1's write by write (hswire, step ocs) |
+| The test builds' 4, 5, 7 and 8 keys (D4 alone) | MQ_STOP as the story ends | fr_out, x_game_init | $4A, 1.1 s later the round's tune | 11.6 s (7) | not in a release: no round before it, so the round's black is longer than a way's |
 | Round 6 to the name entry (test ROM 64: its game ended there) | MQ_STOP at the rating's end (bn_next) | fl_rs, then x_front | tune 10 ($3D) | the rating's length, whose tune ends with TIME | right on the wire |
-| The last round to the name entry | MQ_STOP or the continue's tune | fl_rs or bt_restart, then x_front | tune 10 ($3D) with the page, 0.54 s after | 4.1 to 4.7 s; round 7 (step om4s) 3.9 s after its clear, 3.1 s after its GAME OVER's tune | right on the wire; silent on the real machine after the PAUSE hold |
+| The last round to the name entry | MQ_STOP or the continue's tune | fl_rs or bt_restart, then x_front | tune 10 ($3D) with the page, 0.54 s after | 4.1 to 4.7 s; round 7 (step om4s) 3.9 s after its clear, 3.1 s after its GAME OVER's tune; round 8 (step ocs) 4.6 s when F5 ends it, 3.4 s after its GAME OVER's tune | right on the wire; silent on the real machine after the PAUSE hold |
 | The name entry to the attract | MQ_STOP | none: the same passage | tune 5 | 0.02 s | right |
 | The attract's round again | MQ_STOP before the demo | none | $46 and tune 5 again | 5.5 and 8.6 s | right (the real machine: the front) |
 | A second game | as the first | as the first | as the first | as the first | right |
@@ -231,7 +232,8 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
   of the chip outside the driver. *Verdict*: hswire.py's own faults. It refuses test ROM 56's build at the bonus round, and each of twelve faults put into the ROM (tools/v9k/hs1/hsfault.py).
 - **tools/v9k/hs1/hspass.tcl + hswire.py --check** (openMSX, about a minute): a game played through every passage, the ports logged. Exit 1 when a passage is missing from the run, a first tune has no start-up of its own or no
   note within half a second, a start-up is not map 1's write by write (or map 1's not the standard), an access comes before the chip's wait or without a status read, or a deadline passed. For every test ROM before it is
-  sent: a cheat build (F5) with `::hp_f5 {52 74 100 125 150 175 200}`, `::hp_end 245` (seven rounds); a new round adds its F5 there and one to ROUNDS in hswire.py.
+  sent: a cheat build (F5) with `::hp_keys {0 - 10.00 A 10.30 - 26.0 A 26.3 -}`, `::hp_f5 {52 74 100 125 150 175 185 207}`, `::hp_end 262` (eight rounds: nobody is at the keys, and in rounds 7 and 8 he is dead
+  after some ten seconds, so F5 comes before); a new round adds its F5 there and one to ROUNDS in hswire.py.
 - **tools/v9k/hs1/hsvol.tcl + hsvol.py --check** (openMSX, about three minutes): rounds 1 to 5 (step om4s: 1 to 7) played to their real ends, the bonus round, the name entry and the front, with every volume that the game writes (the OPL4's mix and TLs, the
   voices, the effects on the SCC) and the OPL4 recorded. Exit 1 when a passage leaves E5, or a round's boss comes more than 2.5 s after its tune's fade
   (G4: test ROM 59's round 2 fails here; eq1s's build: nothing), or its jingle more than 4 s after the boss's end. Volumes: no departure in test ROM 59's 23 passages, 11 start-ups, 375 voices and 3,155 effects,
@@ -241,10 +243,10 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
 - **tools/v9k/hs1/hsnext.py**: E6, the ways between two tunes with no start-up between, each key's voice held against the one after a whole start-up (the small Z80; some seconds).
 - **tools/v9k/om4/r7snd.py** (the small machine, three minutes for all of MAME's 19 runs, with an OPL4 and without): round 7's every sound command beside the port's, by the run's own keys: asked on which tick, heard whole or cut, by whom, how late it begins, every sample against the ROM's. Exit 1 when a
   command of the arcade's ends in an empty row, a sample is wrong or an effect begins more than 25 ms after its request. **r7keys.py + r7keys.tcl + r7ear.py** (openMSX): the same keys there, with ears.tcl's recordings: each effect against the ROM's samples and, in level and length, against
-  MAME's own. **tests/test_om4s.py**: the spikes' sound over its two banks, the rest of the boss's shots, the one request of the six gunmen, no empty row; each refused with a fault put in.
+  MAME's own. **tools/v9k/ocs/r8snd.py, r8keys.py + r8keys.tcl**: the same for round 8 (step oc1's runs), whose recordings r7ear.py reads too; **tests/test_ocs.py**: its laser. **tests/test_om4s.py**: the spikes' sound over its two banks, the rest of the boss's shots, the one request of the six gunmen, no empty row; each refused with a fault put in.
 - **tools/v9k/hs1/hssil.py**: the OPL4's silences, what ends each and how loud. **hstune.tcl + hslev.py**: section 3's table. **hsphr.py**: the phrases'. **startup.py**: a build's start-up in section 4's words.
 
-## 7. The arcade's sounds in rounds 1 to 7 and the front, and the port's
+## 7. The arcade's sounds in rounds 1 to 8 and the front, and the port's
 
 Every place of the arcade's program that asks for a sound (REA, 2026-12-21: 92 writes of a command to $FF8DD5, and the tables of proj_spawn $70C8, player_attack $185E7, boss_voices $BA28 and the typing's $1AC8E; $EE6 and $110F0 are tests that send any command), held
 against the port's calls of sfx and mus_q and the logs of a whole game (hsvol.tcl). Every sound that is heard there is asked for here at its place, but for these:
@@ -259,7 +261,7 @@ against the port's calls of sfx and mus_q and the logs of a whole game (hsvol.tc
 | $19 at the van's door | $1D5BA, 36 us before $1A ($1D5FE) | $1A alone: the arcade's driver keeps the last command that it read, and plays $1A alone too (MAME) |
 | $42 in the bonus round's burst | $13A38, overwritten by $0F before it is sent | $0F |
 
-Of later rounds only, so not asked yet: $21, $27, $39 and the voice $4B ($11, $14 and $29 came with round 7: below).
+Of later rounds only, so not asked yet: $21, $39 and the voice $4B ($11, $14 and $29 came with round 7, $27 with round 8: below).
 
 **Round 7** (step om4s, 2026-12-23; MAME's 19 runs of the round by their own keys: tools/v9k/om4/r7snd.py). The arcade sends 6,515 commands there, 35 different ones and the fade's steps; each that is heard has its sound here (all of them, with who cuts whom and their levels: docs/V9990_PLAN.md, OM4S). What the round has of its own:
 
@@ -274,6 +276,13 @@ Of later rounds only, so not asked yet: $21, $27, $39 and the voice $4B ($11, $1
 
 Known, small, shared with other rounds, so left: rounds 4 and 5 keep the troopers' second request for $10; the clear's first voice
 comes 42 ticks after the boss's stop also when RoboCop is in the air then, where the arcade waits for his landing (22 ticks later in the one run that has it).
+
+**Round 8** (step ocs, 2026-12-23; step oc1 measured the arcade's in MAME, docs/V9990_PLAN.md, OC1). Of the commands that it sends there one had no sound here:
+
+| The arcade's | Where | In the port |
+|---|---|---|
+| $27, a ceiling laser's beam | $8EDC + $52, at each beam of a laser near the view: 31 to 144 times in a run | made by step ocs: 0.77 s of 0.97, all that one bank can play, with a fade where it stands 10 dB down (docs/ROM_BUDGET.md); its level over the arcade's 1.4 dB under round 1's way with an OPL4, 3.0 without: 41 % of the arcade's sound lies above 3.9 kHz, which no effect of the port has (8 bits at 7,850 Hz, every round's) |
+| $0A, the olive robot's cannon; $14, its lob | $70B4, 4 ticks after its stomp $20 | step oc5: the stomp's voice stops there, the shot sounds from its first sample on, and its rest (round 7's rows $36 and $34) again when another sound has cut it |
 
 **One slot.** The arcade's effects have the YM2203's six voices; the port's one slot of the SCC plays one at a time, by voice and priority (msx/sound.asm pq_row). So an effect may be cut by a newer one there
 that the arcade would play beside it. That is the port's form on every map, map 1 included.
