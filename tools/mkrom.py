@@ -69,6 +69,10 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
   that the bank after blob R4S takes, since the last sound of R4S ends there (msx/sound.asm ps_refill reads them);
 - --tail NAME=file: a ZX0 stream over the last 2 KiB of the effects' banks, the streams one after another with no gap (NAME_BANK, NAME_AT: its
   first byte's place, 9800h-9FFFh; NAME_LEN), for msx/v9k/v9tail.asm. It refuses a byte that is not empty and prints what is left.
+- (om4s) --span NAME=FARn:file: a sound over two banks side by side, as the effects' player goes from one to the next (msx/sound.asm pr_bank: past
+  B7BFh it reads on from A000h of the bank after). Its last bytes stand at the start of a bank that a room keeps for a --blobtail, empty but for that
+  tail; the rest at the end of what can be played (A000h-B7BFh) of FARn, a --fill, which takes the bank before for it (what stood there takes FARn's).
+  FARn's code stays under it, and may go on from B800h (ds 0B800h-$). NAME_BANK, NAME_AT: its first byte's place. NAME=file: the start of the kept bank alone.
 
 usage: mkrom.py <level prefix, e.g. build/conv/stage1> <cols> <asm> <out.rom> [--tag N] [--cheat [--invuln]] [--damage N] [--energy N] [--diff NAME] [--cad MAX,ADAPT,DOWN,ONE[,BOSS4]] [--blob NAME=file ...] [--ram2 asm] [--ramx asm] [--far asm ...] [--snd asm] [--sfx blob] [--blobhi NAME=file ...] [--en2 MAPS] [--m27 MAPS] [--map N=prefix ...] [--lab N]
 (the prefix's .til, .map and .pal come from tools/msxlevel.py; z80asm assembles the code)
@@ -593,6 +597,7 @@ def runs_text(banks) -> str:
     return ", ".join(f"{b}-{b + n - 1}" if n > 1 else str(b) for b, n in bank_runs(banks)) or "none"
 
 
+SFX_NEW = 6080                  # (om4s) a bank's bytes that an effect plays, A000h-B7BFh (msx/sound.asm BANK_NEW)
 SFX_PAD = 64                    # (nf0) the zero bytes a sound ends with: msx/sound.asm ps_refill may read them in the next bank
 
 
@@ -638,6 +643,45 @@ def tail_pieces(bank: int, off: int, n: int):
         k = min(n - done, BANK - off)
         yield bank * BANK + off, done, k
         done, bank, off = done + k, bank + 1, TAIL_AT
+
+
+def place_span(n: int, heads: dict, at: dict, left: set, far: str | None, single):
+    """(om4s) --span: (the first byte's bank, its offset there, how many bytes stand in that bank) for a sound of n bytes, whose last ones go to the
+    start of a bank of heads ({bank: its empty bytes there}), the one with the most; what does not fit there goes to the end of the playable part of the
+    bank before, which far, one of the --fills (at: {name: bank}, left: the free banks), takes: whoever stands there (single: the names of one bank
+    each) goes to far's old place. at and left are changed. ValueError when it cannot be."""
+    for b in sorted(heads, key=lambda k: (-heads[k], k)):
+        first = n - heads[b]
+        if first <= 0:
+            return b, 0, n
+        who = next((k for k, v in at.items() if v == b - 1), None)
+        if far not in at or first < SFX_PAD or first > SFX_NEW or not (b - 1 in left or who in single):
+            continue
+        if who != far:
+            old, at[far] = at[far], b - 1
+            left.discard(b - 1)
+            if who:
+                at[who] = old
+            else:
+                left.add(old)
+        return b - 1, SFX_NEW - first, first
+    raise ValueError(f"{n} bytes; the kept banks' empty starts: " + (", ".join(f"{b}: {k}" for b, k in sorted(heads.items())) or "none") + f"; before them no bank for {far or 'the rest'}")
+
+
+def span_clear(far: str, code: bytes, off: int, name: str) -> None:
+    """(om4s) --span: ValueError when FARn's code has a byte where the sound stands, off to B7FFh: it ends under it, or leaves it empty and goes on from B800h"""
+    if off < len(code) <= SFX_NEW + SFX_PAD or any(code[off:SFX_NEW + SFX_PAD]):
+        k = next((k for k in range(off, min(len(code), SFX_NEW + SFX_PAD)) if code[k]), off)
+        raise ValueError(f"--span {name}: {far}'s code ({len(code)} bytes) reaches into {0xA000 + off:04X}h-B7FFh (at {0xA000 + k:04X}h), where the sound {name} stands: "
+                         f"it must end before {0xA000 + off:04X}h, or leave that empty and go on from B800h (ds 0B800h-$)")
+
+
+def span_pieces(bank: int, off: int, first: int, data: bytes):
+    """a span's pieces: (the place in the image, its bytes): the first bank's, with the next one's first SFX_PAD bytes behind them (a write of the
+    player's that begins under B7C0h reads past it), and the next one's"""
+    if first == len(data):
+        return [(bank * BANK + off, data)]
+    return [(bank * BANK + off, data[:first + SFX_PAD]), ((bank + 1) * BANK, data[first:])]
 
 
 def put_empty(image, at: int, data: bytes, what: str) -> None:
@@ -883,6 +927,13 @@ def main(argv: list[str]) -> int:
         name, spec = argv[i + 1].split("=", 1)
         fname, path = spec.split(":", 1)
         far_tails.append((name, fname, Path(path)))
+        argv = argv[:i] + argv[i + 2:]
+    spans_in = []                               # (om4s) --span NAME=FARn:file or NAME=file: a sound over the end of FARn's playable part and
+    while "--span" in argv:                     # the empty start of the bank that a room keeps for a --blobtail (place_span)
+        i = argv.index("--span")
+        name, spec = argv[i + 1].split("=", 1)
+        fname, path = spec.split(":", 1) if ":" in spec else (None, spec)
+        spans_in.append((name, fname, Path(path)))
         argv = argv[:i] + argv[i + 2:]
     blob_tails = []                             # (m2g) --blobtail NAME=BLOB:file: data at the end of blob BLOB's last bank
     while "--blobtail" in argv:                 # (read at 8000h; NAME_BANK and NAME_AT in rom.inc), the blob's bytes
@@ -1197,6 +1248,12 @@ def main(argv: list[str]) -> int:
                                            Path(path).stat().st_size, name in zero64) for name, path in fills], pool, holed, {GUARD_BANK: GUARD_AT})
         tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
                                          (sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
+        ends = {bname: BANK - path.stat().st_size for _, bname, path in blob_tails if bname in rooms}      # (om4s) the kept banks' empty starts
+        heads = {b + (path.stat().st_size - 1) // BANK: ends[name] for name, path, b in blob_at if name in ends}
+        span_to = {}
+        for name, fname, path in spans_in:
+            span_to[name] = place_span(path.stat().st_size, heads, fill_to, pool_left, fname, {n for n, q in fills if q[0] == "!"})
+            heads.pop(span_to[name][0] + (span_to[name][2] < path.stat().st_size))
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
@@ -1535,6 +1592,7 @@ def main(argv: list[str]) -> int:
       + [ln for name, fname, path in far_tails for ln in (
           f"{name}_BANK: equ {far_banks[[far_name(f, n) for n, f in enumerate(fars)].index(fname)]}",
           f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}")]
+      + [ln for name, _, _ in spans_in for ln in (f"{name}_BANK: equ {span_to[name][0]}", f"{name}_AT: equ {0x8000 + span_to[name][1]}")]
       + [ln for name, bname, path in blob_tails for ln, in (
           [f"{name}_BANK: equ {blob_last_bank(bname)}"], [f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}"])]) + "\n" + "".join(
         path.with_suffix(".inc").read_text() for name, path in stubs_hi    # (jy2: M26's left out as the blobs' below)
@@ -1847,6 +1905,13 @@ def main(argv: list[str]) -> int:
             put_empty(image, b * BANK, data, f"--fill {name}")
             if path:
                 print(f"{name}: {len(data)} bytes in the free banks {b}-{b + max(0, len(data) - 1) // BANK}")
+        for name, fname, path in spans_in:      # (om4s) the sounds over two banks
+            data, (b, o, n) = path.read_bytes(), span_to[name]
+            if n < len(data):
+                span_clear(fname, fbs[[far_name(f, k) for k, f in enumerate(fars)].index(fname)], o, name)
+            for at, part in span_pieces(b, o, n, data):
+                put_empty(image, at, part, f"--span {name}" + (f" ({fname})" if fname else ""))
+            print(f"{name}: {len(data)} bytes, {n} from bank {b}'s {0x8000 + o:04X}h on" + (f" ({fname}'s end), {len(data) - n} at bank {b + 1}'s start" if n < len(data) else ""))
         for name, path in tail_in:              # (nf0) the streams over the ends of the effects' banks
             data = Path(path).read_bytes()
             for at, k, n in tail_pieces(*tail_to[name]):

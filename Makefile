@@ -470,12 +470,15 @@ V9R5TAILS ?= $(if $(filter 55,$(LAB)),,V5CEL=$(V9G5)/cel5.zx0 V5CE6=$(V9G5)/cel6
 # - (nf5) the chain's sound $1B, at the end of the crane's bank's playable part (A564h-B7BFh): the bank's code stays under it
 # - (eq1s) and the name entry's letter $2D, at the end of FAR27's (AB80h-B7BFh; its code, map 5's robots' bombs, is no round's of this edition yet)
 V9R5FARTAIL ?= $(if $(filter 55,$(LAB)),,--fartail V5S=FAR42:$(BUILD)/v9k/r5sfx/r5s1b.bin --fartail Q15S=FAR27:$(BUILD)/v9k/q15sfx/q15.bin)
+# - (om4s) round 7's spike $29, over two banks: the end of the boss's bank's playable part (AC00h-B7BFh: FAR46's code stays under it, and may go on from
+#   B800h) and the empty start of the bank after it, which holds V4TE at its end (tools/mkrom.py --span puts FAR46 before that bank)
+V9R7SPAN ?= $(if $(filter 55,$(LAB)),,--span V7S=FAR46:$(BUILD)/v9k/r7sfx/r7s.bin)
 # (om0) the front's two large pictures packed, the title and the attract's film: ZX0 streams over the same ends, after round 5's, unpacked into
 # the machine's memory by msx/v9k/v9zt.asm (tools/v9k/om0/mkfront.py). Their 16 banks are rooms but for the two whose ends hold streams of maps 2
 # and 4 (V9ZT, V4TE): 14 free banks for round 7 (docs/ROM_BUDGET.md)
 V9ZT_ON = $(if $(filter 1,$(V9K_ROM)),$(if $(filter 55,$(LAB)),,1))
 V9ZTAILS ?= $(if $(V9ZT_ON),$(foreach k,F0 F1 F2 F3 F4 F5 T0,ZT$(k)=$(BUILD)/v9k/front/zt$(k).zx0))
-V9R5ARGS = $(foreach b,$(V9R5BANKS),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS) $(V9ZTAILS),--tail $(b)) $(V9R5FARTAIL)
+V9R5ARGS = $(foreach b,$(V9R5BANKS),--fill $(b)) $(foreach b,$(V9R5BANK0),--fill64 $(b)) $(foreach b,$(V9R5TAILS) $(V9ZTAILS),--tail $(b)) $(V9R5FARTAIL) $(V9R7SPAN)
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
@@ -1158,6 +1161,7 @@ v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9bonus sfx
 	$(VPYTHON) -I tools/v9k/jy5/mkr4sfx.py $(BUILD)/mame/sfx $(V9BON)/sfx_tabv.inc $(BUILD)/v9k/r4sfx $(BUILD)/rom
 	$(VPYTHON) -I tools/v9k/nf5/mkr5sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r5sfx
 	$(VPYTHON) -I tools/v9k/eq1s/mkq15sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/q15sfx
+	$(VPYTHON) -I tools/v9k/om4/mkr7sfx.py $(BUILD)/mame/sfx $(BUILD)/rom/sfx_tabv.inc $(BUILD)/v9k/r7sfx
 v9rom:
 	$(MAKE) --no-print-directory rom V9K_ROM=1
 # bn1 (2026-12-18, docs/V9990_BONUS_PLAN.md): the shooting bonus round (round 3) as the V9990's data, from the set, the
@@ -1169,6 +1173,7 @@ v9rom:
 # (v9inc: tools/v9k/jy5/mkr4sfx.py)
 # (nf5) round 5's $1B and $1C: $(BUILD)/v9k/r5sfx (V5S, R5S), their rows put into the same file (tools/v9k/nf5/mkr5sfx.py)
 # (eq1s) the name entry's letter $2D: $(BUILD)/v9k/q15sfx (Q15S), its row put into the same file (tools/v9k/eq1s/mkq15sfx.py)
+# (om4s) round 7's spike $29: $(BUILD)/v9k/r7sfx (V7S), its row put into the same file (tools/v9k/om4/mkr7sfx.py)
 V9BON := $(BUILD)/v9k/bonus
 .PHONY: v9bonus
 v9bonus: $(V9BON)/v9bonus.inc
