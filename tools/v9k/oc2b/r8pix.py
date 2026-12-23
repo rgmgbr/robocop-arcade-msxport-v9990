@@ -353,7 +353,8 @@ class Check(Robots, r7pix.Check):
         return super().poke(m, n)
 
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0, pilot=None, machine=None, idle=20):
-        """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
+        """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it, to round 8's end at the most: where round 9 begins
+        (msx/v9k/v9map9.asm, step ot2) the pictures are another model's"""
         from r8pilot import Course8
         if mode.startswith("loose") and not pilot:
             from r8walk import Loose as pilot
@@ -383,8 +384,8 @@ class Check(Robots, r7pix.Check):
             return False
         m.stop_at("tk_go", None, on)
         end = m.t + after
-        while m.t < end:
-            m.run(1.0)
+        while m.t < end and m.peek("st_map") == 6:
+            m.run(0.25)
             if m.L.m_get(m.m, 7) - self.cap0 >= self.WIN - self.TAIL:
                 self.flush(m)
                 self.open(m)

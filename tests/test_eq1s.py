@@ -233,15 +233,13 @@ class Sound(unittest.TestCase):
         bank, lo, hi, nl, nh, used, pri, vol = self.rom[at + 8 * 0x2D:][:8]
         bank, first, n = (lab["SFX_BANK"] + bank) & 255, hi << 8 | lo, nh << 8 | nl
         self.assertGreater(n, 64, "no sound")
-        self.assertTrue(0xA000 <= first and first + n == 0xB7C0, f"{first:04X}h, {n} bytes")
+        self.assertTrue(0xA000 <= first and first + n <= 0xB7C0, f"{first:04X}h, {n} bytes")      # (ot0: tools/mkrom.py --sound; at FAR27's end until then)
         pcm = [b - 256 * (b > 127) for b in self.rom[bank * 8192 + first - 0xA000:][:n]]
         self.assertGreater(max(map(abs, pcm[:800])), 30, "silence")
         self.assertEqual(pcm[-64:], [0] * 64)
         self.assertLess(max(map(abs, pcm[-164:-64])), 8, "cut short")
         self.assertEqual((used, pri), (4, 1))                                                   # his punch's voice and the lowest priority, the arcade's
         self.assertTrue(1 <= vol <= 15)
-        code = Path(built() + ".far27.bin")
-        self.assertLessEqual(code.stat().st_size, first - 0xA000, "over FAR27's code")
 
 
 @unittest.skipUnless(built(), "no build tree")

@@ -2,10 +2,12 @@
 """r9rooms.py PREFIX [MODE...] [--least N] [--segments 0,9,15] [--from8] [--setup] (ot2, 2026-12-23): the memory that round 9 leaves alone, exactly: the small machine (tools/v9k/sim/machine.c) built once more
 with a mark for every byte of the RAM that the program reads, writes or runs, by the mapper's segment. The courses of tools/v9k/ot2/r9pilot.py (all of them, or MODE...), the marks of all of them together.
 
-A byte without a mark from the round's first tick to its end (a death, its windows, the way out as far as msx/v9k/v9map7.asm r4_end) is free in play; told in ranges of --least bytes or more (16):
+A byte without a mark from the round's first tick to its end (a death, its windows, the way out as far as msx/v9k/v9map7.asm r4_end) is one that these courses do not touch. THAT IS NOT YET A FREE ONE: the
+interrupt's table at CD00h-CE00h (IM 2: a real machine's bus may give any of its 257 bytes), the stack's depth (CE52h-CFCEh), the code that the set-up copies into the RAM (D000h-D0FFh, D6A6h-DFFFh, EA00h-EE11h,
+C300h-C4FFh), the own cells' pages (segments 1, 2, 3, 5, 6, 10) stand among them. Look up who names a place before it is taken. Told in ranges of --least bytes or more (16):
 segment 0 the main memory (C000h-F37Fh), 9 page 0 of a picture, 15 page 0 of a tick, the others by their number (--segments: those alone; the default: every segment). "w" stands after a range that
 the set-up writes (from the START key or round 8's end on to the first tick), so that what is laid there must be laid after it; --setup: such ranges are left out. A byte that is written in play and
-read by nobody is not free here: it is told apart ("written, never read").
+read by nobody is told apart ("written, never read").
 As a module: Rooms(prefix).course(mode) ...; .play, .setup: the marks (1 read, 2 written, 4 run), 32 x 16384."""
 import argparse
 import ctypes as C
@@ -124,7 +126,7 @@ def main():
         if q == [(0, 16384, False)]:
             print(f"segment {s}: nothing of it is touched")
             continue
-        print(f"segment {s}: {sum(y - x for x, y, _ in q)} B free: " + " ".join(f"{base + x:04X}-{base + y - 1:04X}({y - x}{'w' if w else ''})" for x, y, w in q))
+        print(f"segment {s}: {sum(y - x for x, y, _ in q)} B not touched: " + " ".join(f"{base + x:04X}-{base + y - 1:04X}({y - x}{'w' if w else ''})" for x, y, w in q))
         v = (r.play[s, lo:hi] == 2)
         e = np.flatnonzero(np.diff(np.concatenate([[0], v.astype(int), [0]])))
         t = [(int(x), int(y)) for x, y in zip(e[::2], e[1::2]) if y - x >= a.least]

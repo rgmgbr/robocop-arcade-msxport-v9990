@@ -468,8 +468,8 @@ V9R5TAILS ?= $(if $(filter 55,$(LAB)),,V5CEL=$(V9G5)/cel5.zx0 V5CE6=$(V9G5)/cel6
 	V7CE0=$(V9G7)/ce0.zx0 V7CE1=$(V9G7)/ce1.zx0 V7FRO=$(V9G7)/fro0.zx0 V7BPN=$(V9G7)/bpn.zx0 \
 	V7BO0=$(V9G7)/bo0.zx0 V7BO1=$(V9G7)/bo1.zx0 V7BO2=$(V9G7)/bo2.zx0)
 # - (nf5) the chain's sound $1B, at the end of the crane's bank's playable part (A564h-B7BFh): the bank's code stays under it
-# - (eq1s) and the name entry's letter $2D, at the end of FAR27's (AB80h-B7BFh; its code, map 5's robots' bombs, is no round's of this edition yet)
-V9R5FARTAIL ?= $(if $(filter 55,$(LAB)),,--fartail V5S=FAR42:$(BUILD)/v9k/r5sfx/r5s1b.bin --fartail Q15S=FAR27:$(BUILD)/v9k/q15sfx/q15.bin)
+#   (eq1s's name entry's letter $2D, Q15S, was at the end of FAR27's until ot0: V9R9SOUNDS)
+V9R5FARTAIL ?= $(if $(filter 55,$(LAB)),,--fartail V5S=FAR42:$(BUILD)/v9k/r5sfx/r5s1b.bin)
 # - (om4s) round 7's spike $29, over two banks: the end of the boss's bank's playable part (AC00h-B7BFh: FAR46's code stays under it, and may go on from
 #   B800h) and the empty start of the bank after it, which holds V4TE at its end (tools/mkrom.py --span puts FAR46 before that bank)
 V9R7SPAN ?= $(if $(filter 55,$(LAB)),,--span V7S=FAR46:$(BUILD)/v9k/r7sfx/r7s.bin)
@@ -492,8 +492,8 @@ V9PIECES = V9ZF=$(BUILD)/v9k/oc0/v2z.bin V2P0=$(BUILD)/v9k/oc0/v2p0.zx0 V2P1=$(B
 # The places that ZX0 streams may take whole (tools/mkrom.py --room NAME[+K]:FROM[-TO][*N]: the smallest that holds one is taken), away from the ends of the effects' banks:
 # the ends of the tunes' banks (a tune's page is 6 KB: tools/msxmusic.py PAGE), which a stream crosses as it does the effects', then the ends of other blobs' last banks and of
 # far banks. A FROM leaves the code before it some bytes to grow; mkrom stops by the room's name when they are gone: move it up then
-V9ROOMS ?= MUS:1800*10 MAP:0C00 FAR49:0D60 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR15:1400 FAR36:0D00-1D00 M5:1180 FAR19:1280 FAR43:1100-1D00 FAR29:1460 \
-	FAR25:1600 FAR14:1600 RAM2:1600 FAR8:1700 R4S:1800*2 FAR42:1800 FAR27:1800 FAR26:1800 \
+V9ROOMS ?= MUS:1800*10 MAP:0C00 FAR49:0D60 V9H+6:0DC0 V9H+5:0F00 FAR15:1400 FAR36:0D00-1D00 M5:1180 FAR19:1280 FAR43:1100-1D00 FAR29:1460 \
+	FAR25:1600 FAR14:1600 RAM2:1600 FAR8:1700 R4S:1800*2 FAR42:1800 FAR26:1800 \
 	FAR7:1800 FAR38:0880-1080 FAR16:1880 FAR17:1880 FAR37:1880
 # ROUND 8 (the code's map 6) and what comes after it: the same lists as round 5's and 7's above, placed after them. V9R8BANKS whole banks (FARn=!file.asm, the numbers going on
 # from FAR49; NAME=file, side by side), V9R8BANK0 what begins with 64 zero bytes, V9R8TAILS ZX0 streams (NAME=file: into V9ROOMS, then over the ends of the effects' banks)
@@ -502,7 +502,7 @@ V9ROOMS ?= MUS:1800*10 MAP:0C00 FAR49:0D60 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR1
 #   as mkrom writes them (the map stays in V9LATER: its old places are rounds 5's and 7's banks'); (ot0) both in one bank, the list first: V9JOINED
 #   (ocs) R8S the laser's beam $27: all that a bank can play (A000h-B7BFh), its end is free
 #   (oc2b) V9H8 its head, five banks side by side, the scenery's maps behind it in the last one (V8M_BANK: build/rom/v9p8.inc)
-V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/v9gate8.asm FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm \
+V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/v9gate8.asm \
 	M6=$(BUILD)/rom/map6_map.bin \
 	R8S=$(BUILD)/v9k/r8sfx/r8s.bin V9H8=$(V9G8)/v9h.bin)
 V9R8BANK0 ?=
@@ -518,13 +518,25 @@ V9R8ARGS = $(if $(V9ZT_ON),$(foreach b,$(V9ROOMS),--room $(b)) $(foreach b,$(V9P
 V9OT0 = $(BUILD)/v9k/ot0
 # - V9JOINED, the maps whose spawn list stands before their grid in one blob M<n> (tools/mkrom.py --joined): round 8's take one bank instead of two;
 # - V9DEAD, the stretches of the far banks' code that nothing of this edition runs, each with its reason: left out where they lie, and rooms;
+# - V9JOINS, two far banks in one: what V9DEAD leaves of the first stands at its own places in stretches of the second that V9DEAD names, and the first one's bank is free
+#   (tools/mkrom.py --join; no byte of either moves, two entries of msx/equ.inc's lists changed places for it);
+# - V9R9SOUNDS, what the sound player reads (whole in what is played of a bank): the name entry's letter, at the end of FAR27's bank until then (tools/v9k/eq1s/mkq15sfx.py);
 # - V9R9ROOMS, the other empty ends of banks (a FROM as in V9ROOMS; BANK+n: by its number, the OPL4 streams' pages')
-V9R9LATE = ED BIKE0 FAR32 STORY BPP BPD0
+V9R9LATE = BIKE0 FAR32 STORY BPP BPD0
 V9JOINED = 6,7
 V9DEAD = tools/v9k/ot0/dead.txt
+V9JOINS = FAR12=FAR18 FAR27=FAR16
+V9R9SOUNDS = Q15S=$(V9OT0)/q15s.bin
 V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1000-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
 	M2:1A00 S4:0420-0BC0 R5S:1800-1FF0 BANK+61:1800*2 BANK+190:1800 FAR10:1980 FAR28:1800 FAR33:0600-0C00 FAR34:19C0-1FE0
 V9R9PIECES = BPD=$(V9OT0)/bpd.bin $(foreach k,0 3 1 2,STZ$(k)=$(V9OT0)/stz$(k).bin) $(foreach k,0 1 2 3,BPP$(k)=$(V9OT0)/bpp$(k).bin) BIKEH=$(V9OT0)/bikeh.bin
+# - V9R9MOVES, blobs that stand in other banks than their place in the row, only their numbers changed: round 4's streams (V4A, into the story's four) and its code (FAR35), so
+#   that banks 10 to 15 are free side by side; V9R8LATER, round 8's banks that are placed with them and not with V9R8BANKS, so that the two banks behind its head are free:
+#   V9R9NEXT, round 9's own head there (it reads round 8's tables where they stand: docs/ROM_BUDGET.md). V9R9LAST: as V9R9LATE, but not given to the moved ones either
+V9R9MOVES ?= V4A FAR35
+V9R8LATER ?= FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm
+V9R9NEXT = V9H9=V9H8
+V9R9LAST = ED V9P+5 V9P+6
 #   (ot2) ROUND 9 (the code's map 7): FAR54 its page 0, its loader and its flow (msx/v9k/v9map7.asm a third time), FAR55 what page 0 draws beside the crowd and the map's
 #   boss bank ($25, the kidnapper, the president); its crowd's gate and its type bank are round 8's (FAR51, FAR52: one copy); M7 its spawn list and its grid behind it
 #   (ote) THE ENDING: FAR56 its code and its tables (msx/v9k/v9end.asm); V9ENP its picture, ZX0 streams that map 2's unpacker takes, each whole in one bank (pieces);
@@ -533,14 +545,15 @@ V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/
 V9ENP = $(foreach k,0 1 2 3 4 5 6,V9EN$(k)=$(BUILD)/v9k/end/end$(k).zx0)
 V9R9BANK0 ?=
 V9R9TAILS ?=
-V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) $(foreach b,$(V9R9PIECES) $(V9ENP),--piece $(b)) \
-	$(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
+V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) $(foreach b,$(V9JOINS),--join $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) \
+	$(foreach b,$(V9R9SOUNDS),--sound $(b)) $(foreach b,$(V9R9PIECES) $(V9ENP),--piece $(b)) \
+	$(foreach b,$(V9R9LAST),--late $(b)) $(foreach b,$(V9R9MOVES),--move $(b)) $(foreach b,$(V9R8LATER),--fill $(b)) --then $(foreach b,$(V9R9NEXT),--next $(b)) $(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/om0/mkfront.py $(BUILD)/conv $(BUILD)/v9k/front)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/oc0/mkpat.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(BUILD)/v9k/oc0 && cp $(BUILD)/v9k/oc0/v9zx.inc $(BUILD)/rom/)
-	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/ot0/mkplaces.py $(BUILD)/conv $(V9OT0))
+	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/ot0/mkplaces.py $(BUILD)/conv $(BUILD)/v9k/q15sfx/q15.bin $(V9OT0))
 	$(if $(V9ZT_ON),$(VPYTHON) -I tools/v9k/ote/mkv9end.py --portline "$(ENDING_PORTLINE)" && cp $(BUILD)/v9k/end/v9end.inc $(BUILD)/v9k/end/v9endq.inc $(BUILD)/rom/)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field8.bin 71 $(M27)/field8_z.bin)

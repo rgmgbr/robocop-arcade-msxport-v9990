@@ -10,11 +10,7 @@
         include "v9k/v9rul8.inc"        ; (oc4) round 8's rules' page
         endif
         org FAR_AT
-        if V9K                  ; (oc4) map 6, round 8 on the V9990, has nine places: its own ways stand at the bank's end
-j_dbm_new27:  jp dbm_newm
-        else
-j_dbm_new27:  jp dbm_new       ; (msx/far23.asm o1c_open, the working block's robot) robot_bomb and sound $14
-        endif
+j_bu_want27:  jp bu_want       ; (BM3b; msx/rbjob.inc dl_bu) a burst: NZ when it wants an item
 j_dbm_upd27:  jp dbm_upd       ; (msx/bullets.asm eb_update) every live bomb's tick (map 5)
         if V9K
 j_dbm_clr27:  jp dbm_clrm
@@ -22,15 +18,19 @@ j_dbm_clr27:  jp dbm_clrm
 j_dbm_clr27:  jp dbm_clr       ; (proj_clear: msx/boss5.asm; the set-up: msx/sprinit_far.asm) every bomb gone (map 5)
         endif
 j_dbm_pat27:  jp dbm_pat       ; (BM3; msx/sprinit_far.asm, the set-up) the ball's patterns into VRAM (maps 5-6)
-j_bu_want27:  jp bu_want       ; (BM3b; msx/rbjob.inc dl_bu) a burst: NZ when it wants an item
+        if V9K                  ; (oc4) map 6, round 8 on the V9990, has nine places: its own ways stand at the bank's end
+j_dbm_new27:  jp dbm_newm
+        else
+j_dbm_new27:  jp dbm_new       ; (msx/far23.asm o1c_open, the working block's robot) robot_bomb and sound $14
+        endif
 j_bu_item27:  jp bu_item       ; (BM3b; dl_bu) its item added
-j_bu_fill27:  jp bu_fill       ; (BM3b; dls_rf) a burst's item: a tile cell under it into the scratch
+j_bf_draw27:  jp bf_draw       ; (BM3d; 6) a pose onto the hidden page
 j_bu_pc27:    jp bu_pc         ; (BM3b; dls_pc) the bursts meeting an item, after the robots
 j_bu_rec27:   jp bu_rec        ; (BM3b; dl_end) the list's bursts recorded drawn
 j_bu_hold27:  jp bu_hold       ; (BM3b; rj_hold) the strip's slots held, none drawn
 j_bf_want27:  jp bf_want       ; (BM3d; msx/boss5.asm b5_want) the bursts' poses for the fight's job
 j_bf_uni27:   jp bf_uni        ; (BM3d; msx/b5rob.inc rf_uni) their unions
-j_bf_draw27:  jp bf_draw       ; (BM3d; 6) a pose onto the hidden page
+j_bu_fill27:  jp bu_fill       ; (BM3b; dls_rf) a burst's item: a tile cell under it into the scratch
 j_bf_flip27:  jp bf_flip       ; (BM3d; bf3, rf_go) a page's poses the job's
 j_bf_hand27:  jp bf_hand       ; (BM3d; rf_hand) the hand-over
         if M6_ON
