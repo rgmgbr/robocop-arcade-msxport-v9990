@@ -6,8 +6,10 @@
 ;= 2F80h 3000h the gate's lines (GWORK)
 ;= 3902h 3904h msx/far19.asm sdl_st's, at a new life: it counts a picture on where maps 1 and 2 have their page 0; nothing here reads it
 ;= 3FC0h 4000h the gate's bytes (G_V9, sp_ap)
-; The type bank's middle stays in the cartridge, as rounds 5's and 7's (msx/far6.asm R4W); so do the turrets, the spikes and the lasers
-; (msx/far28.asm). The dome robots, up to ten of them in the crowd's slots, and their bombs, up to nine, are here
+; The type bank's middle stays in the cartridge, as rounds 5's and 7's (msx/far6.asm R4W). The dome robots, up to ten of them in the crowd's slots, and
+; their bombs, up to nine, are here. (oc8, 2026-12-23) And the turrets, the spikes and the lasers (msx/fighters.inc, FAR28), up to twenty alive in every
+; tick on every floor: in the cartridge they took 4.2 ms of a tick's 33. Their pieces lie in the page's holes, each with a shift of its own, and find one
+; another (tools/v9k/rul4.py LINKED); what only a hit, a shot fired or a spawn needs stays in the bank, which is at A000h while they run
 RS5_44:    equ 9F00h            ; the type bank, without that middle
 RS5_17B:   equ 9D00h            ; (the clamps', in msx/far6.asm's words alone: nobody comes there on this map)
 RS5_18:    equ 9D00h            ; a grenade's hits
@@ -26,6 +28,23 @@ RS8_27B:   equ 8A00h            ; (their list's walk)
 ;@ FAR23 RS8_23 x_o1c rb_pcs
 ;@ FAR27 RS8_27 x_dbm_tick bu_slot
 ;@ FAR27 RS8_27B dbm_upd6 dbm_e6
+RS8_28:    equ 7F00h            ; the fighters: the walk over the round's 46 (its entry: msx/solids.asm x_sd_tick)
+RS8_28B:   equ 7800h            ; a spawn's test, who is far
+RS8_28C:   equ 8400h            ; the turret
+RS8_28D:   equ 9A00h            ; the spike
+RS8_28E:   equ 7900h            ; the laser
+RS8_28F:   equ 9300h            ; a box, who is near, his shots
+RS8_28G:   equ 9500h            ; the aim; (the marks of weapons 2 and 3)
+RS8_28H:   equ 9C00h            ; the pauses between two touches
+;@ FAR28 RS8_28 x_ff_tick ff_fop
+;@ FAR28 RS8_28B ff_rec ff_turret
+;@ FAR28 RS8_28C ff_turret ff_spike
+;@ FAR28 RS8_28D ff_spike ff_laser
+;@ FAR28 RS8_28E ff_laser ff_box
+;@ FAR28 RS8_28F ff_box ff_punch
+;@ FAR28 RS8_28G ff_dir16 x_pj_fire
+;@ FAR28 RS8_28G ffh_sh ffd_m
+;@ FAR28 RS8_28H ff_sp6 ff_e6
 
 ; page 1's own (msx/v9k/v9gate5.asm t5_img, in the RAM copy on map 6 alone), behind the crowd's (J6_AT)
 T5_AT:     equ 5D80h

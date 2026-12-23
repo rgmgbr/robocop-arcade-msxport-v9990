@@ -110,7 +110,11 @@ sdt_np:
         endif
         if M6_ON                ; (M6b3b) the fighters' stream and tables: msx/far28.asm
         ld a,FAR28_BANK
+        if J8B                  ; (oc8) in the rules' page (msx/v9k/v9rul8.inc)
+        ld hl,X28_x_ff_tick-RS8_28
+        else
         ld hl,ff_tick28
+        endif
         else
         ld a,FAR23_BANK         ; (F10b) map 5's fixed fighters (msx/far23.asm)
         ld hl,ff_tick23

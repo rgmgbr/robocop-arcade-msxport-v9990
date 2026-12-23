@@ -32,6 +32,11 @@ rul1:   ld a,(hl)
         ld (iy+1),a
         ex (sp),hl
         push de
+        if J8B                  ; (oc8) no sixteens: the piece before stands, only addresses of it that lose another count (tools/v9k/rul4.py LINKED)
+        ld a,b
+        or c
+        jr z,rul6
+        endif
 rul2:   push bc
         ld bc,16
         ld a,R4_RUL
@@ -43,7 +48,7 @@ rul2:   push bc
         ld a,b
         or c
         jr nz,rul2
-        pop bc                  ; (its place through page 1, less 1: the distances' start)
+rul6:   pop bc                  ; (its place through page 1, less 1: the distances' start)
         dec bc
         pop hl
         call rul_w              ; DE = the addresses left

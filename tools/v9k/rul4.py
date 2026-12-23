@@ -7,8 +7,9 @@ tools/mkrom.py calls build() for each once every far bank is assembled.
 A bank's pieces keep their low bytes: they lie a multiple of 256 (the bank's RS..) below A000h's place, so only high bytes change. Which
 bytes hold the high byte of an address inside a piece is read off a second assembly of the same file with its org that much lower: the
 bytes that differ. Each is told by the listing's line: a word (its low byte before it), moved when the address lies in a piece; `/256`,
-moved when its whole page does. An address outside the pieces stays: the bank is still at A000h while its copy runs. (So does one in a
-piece of the same bank with another shift: a piece's addresses all lose the same.)
+moved when its whole page does. An address outside the pieces stays: the bank is still at A000h while its copy runs. (oc8, 2026-12-23) One in a
+piece of the same bank with another shift goes there too, where the round's loader can do it (LINKED: round 8's): it loses another count, so it
+stands in a record of its own behind the piece's, with a length of 0 (nothing is copied, the addresses are moved: msx/v9k/v9rulp.inc).
 
 The pieces: the lines ";@ FARnn RSname first-label past-the-end-label" of msx/v9k/v9rul4.inc, and what else the ticks have in page 0, its
 lines ";= from to what". What comes out (put at FAR36's end, map 3's at FAR43's, its start in the bank's last two bytes): for each piece
@@ -25,6 +26,7 @@ BANK = 8192
 SPEC5 = SPEC.with_name("v9rul5.inc")
 SPEC7 = SPEC.with_name("v9rul7.inc")
 SPEC8 = SPEC.with_name("v9rul8.inc")
+LINKED = (SPEC8,)                               # (oc8) the rounds whose loader takes a record without a copy
 
 
 def num(s):
@@ -94,6 +96,7 @@ def build(fars, inc_of, incs, tmp, say=print, path=SPEC, what="map 4"):
         if sh & 255:
             raise SystemExit(f"tools/v9k/rul4.py: {name}: a shift is a multiple of 256")
         pcs = sorted((lab[a], lab[b]) for n, s, a, b in sp if (n, s) == (name, sh))
+        far = [(lab[a], lab[b], s) for n, s, a, b in sp if n == name and s != sh and Path(path) in LINKED]       # (its pieces with another shift)
         low, where = shifted(Path(src).resolve(), sh, inc_of(name), incs, tmp, f"{name}_{sh:04X}")
 
         def inside(x, n=1):
@@ -110,7 +113,7 @@ def build(fars, inc_of, incs, tmp, say=print, path=SPEC, what="map 4"):
             if at < 0 or at + 16 * n16 > 0x4000:
                 raise SystemExit(f"tools/v9k/rul4.py: {name} past page 0")
             used.append((at, at + 16 * n16, name))
-            rel, rom = [], {}
+            rel, rom, link = [], {}, {}
             for p in range(a - 0xA000, b - 0xA000):     # (a relative jump out of the piece would miss: the bytes after the copy)
                 k, text = where.get(p, (1, ""))
                 if k == 0 and re.search(r"(^|[\s:])(jr|djnz)\s", text.split(";")[0]):
@@ -127,7 +130,7 @@ def build(fars, inc_of, incs, tmp, say=print, path=SPEC, what="map 4"):
                 if "/256" in code.replace(" ", ""):
                     if inside(img[p] << 8, 256):
                         rel.append(p)
-                    elif inside(img[p] << 8, 1) or inside((img[p] << 8) + 255, 1):
+                    elif inside(img[p] << 8, 1) or inside((img[p] << 8) + 255, 1) or any(x < (img[p] << 8) + 256 and img[p] << 8 < y for x, y, _ in far):
                         raise SystemExit(f"tools/v9k/rul4.py: {name} {0xA000 + p:04X}h: a page half in a piece: {text}")
                     else:
                         rom[img[p] << 8] = rom.get(img[p] << 8, 0) + 1
@@ -135,27 +138,31 @@ def build(fars, inc_of, incs, tmp, say=print, path=SPEC, what="map 4"):
                 if k == 0:
                     raise SystemExit(f"tools/v9k/rul4.py: {name} {0xA000 + p:04X}h: a high byte alone: {text}")
                 x = img[p - 1] | img[p] << 8
+                to = [s for u, v, s in far if u <= x < v]
                 if inside(x):
                     rel.append(p)
+                elif to:
+                    link.setdefault(to[0], []).append(p)
                 else:
                     rom[x] = rom.get(x, 0) + 1
             last = max(p for p in range(a - 0xA000, b - 0xA000) if where.get(p, (1,))[0] == 0)     # (nothing runs on past the copy)
             if not re.search(r"(^|[\s:])(ret|jp\s+[^,]+|jr\s+[^,]+|db\s.*|dw\s.*|ds\s.*)\s*$", where[last][1].split(";")[0]):
                 raise SystemExit(f"tools/v9k/rul4.py: {name} {0xA000 + last:04X}h: the piece's end runs on: {where[last][1]}")
-            gaps, q = bytearray(), a - 0xA000 - 1
-            for p in rel:
-                while p - q > 255:
-                    gaps.append(0)
-                    q += 255
-                gaps.append(p - q)
-                q = p
-            out += bytes([bank]) + (a - 0x2000).to_bytes(2, "little") + n16.to_bytes(2, "little") + at.to_bytes(2, "little") \
-                + bytes([sh >> 8]) + len(rel).to_bytes(2, "little") + gaps
+            for ln, s, ps in [(n16, sh, rel)] + [(0, s, ps) for s, ps in sorted(link.items())]:
+                gaps, q = bytearray(), a - 0xA000 - 1
+                for p in ps:
+                    while p - q > 255:
+                        gaps.append(0)
+                        q += 255
+                    gaps.append(p - q)
+                    q = p
+                out += bytes([bank]) + (a - 0x2000).to_bytes(2, "little") + ln.to_bytes(2, "little") + at.to_bytes(2, "little") \
+                    + bytes([s >> 8]) + len(ps).to_bytes(2, "little") + gaps
             inv = {}
             for n_, v in lab.items():
                 inv.setdefault(v, n_)
-            done[name, a] = (at, b - a, len(rel), {inv.get(x, f"{x:04X}"): c for x, c in rom.items()})
-            say(f"{what}'s rules in RAM: {name} {a:04X}h-{b:04X}h at {at:04X}h-{at + b - a:04X}h, {len(rel)} addresses moved"
+            done[name, a] = (at, b - a, len(rel) + sum(map(len, link.values())), {inv.get(x, f"{x:04X}"): c for x, c in rom.items()})
+            say(f"{what}'s rules in RAM: {name} {a:04X}h-{b:04X}h at {at:04X}h-{at + b - a:04X}h, {done[name, a][2]} addresses moved"
                 + (f"; left in the cartridge: {' '.join(sorted(done[name, a][3]))}" if rom else ""))
     return bytes(out + b"\0")
 
@@ -167,7 +174,7 @@ def image(blob, rom):
         bank, src, ln, at = blob[i], *(int.from_bytes(blob[i + k:i + k + 2], "little") for k in (1, 3, 5))
         sub, n = blob[i + 7], int.from_bytes(blob[i + 8:i + 10], "little")
         i += 10
-        b = bytearray(rom[bank * BANK + src - 0x8000:bank * BANK + src - 0x8000 + 16 * ln])
+        b = bytearray(rom[bank * BANK + src - 0x8000:bank * BANK + src - 0x8000 + 16 * ln]) if ln else bytearray(out[at])    # (0: the piece as it stands)
         q = -1
         while n:
             g = blob[i]

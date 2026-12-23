@@ -140,6 +140,7 @@ ffp5:   xor a
         ret
 ffpgo:  push de
         ret
+ff_e6:                          ; (oc8) the end of what msx/v9k/v9rul8.inc takes
         if (NSHOTS-3) | (FF_SLOTS*FF_LEN > 256) | ((J8_FP&255)+FF_SLOTS > 256) | (J8_FP+FF_SLOTS > J8_W+J8_WN)
         error "msx/far28.asm: ffh_sh takes 3 shots and slots within 256 bytes; J8_FP has a byte for each slot"
         endif
