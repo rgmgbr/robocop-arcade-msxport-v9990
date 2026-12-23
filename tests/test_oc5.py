@@ -264,7 +264,7 @@ class Picture(unittest.TestCase):
             self.assertEqual({k[1] for k in c.alone} - {"RoboCop"}, set(), (run, dict(c.alone)))
 
     def test_two_flashes_at_once(self):
-        """he fires every four ticks; a shell that strikes in its third keeps its flash while it is a spark, four ticks more, and the next one's begins beside it: for one tick both show. No recording has it. Here
+        """he fires every four ticks; a shell that strikes in its third keeps its flash while it is a spark, that tick and three more, and the next one's begins beside it: for one tick both show. No recording has it. Here
         in n8n's volley of the ticks 3723, 3727 and 3731 RoboCop is held 48 dots from ED-209's middle, where the second shell strikes him so; the processor 30 % faster, so that this one tick has its picture"""
         lab = labels(PRE + ".far29.labels")
 

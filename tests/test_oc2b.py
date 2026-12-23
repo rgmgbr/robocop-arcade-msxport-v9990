@@ -293,6 +293,36 @@ class Picture(unittest.TestCase):
             b.buf[at], b.buf[at + 2] = 0xE6, 0x20
         self.assertGreater(course(two_bits).err["the table"], 5)
 
+    def test_the_first_picture_has_all_its_spikes(self):
+        """whatever the power-on left in the byte that counts the last picture's sprites (sat_n, which the set-up copies from the renderer's own page): there has been no such picture"""
+        import ctypes
+        from machine import Machine
+        lab = labels(PRE + ".far53.labels")
+
+        def first(v, patch=None):
+            c = self.X.Check(PRE)
+            if patch:
+                patch(c.build)
+            m = Machine(c.build, 0, noise=3)
+            m.run(until=8.0)
+            ctypes.cast(m.L.m_ptr(m.m, 9), ctypes.POINTER(ctypes.c_uint8))[8 * 16384 + lab["sat_n"]] = v        # (segment 8: msx/v9k/v9ram4.inc R4_RSEG)
+            got = []
+            c.look = lambda p, frames: got.append(bytes(p.e(c.S["m8_gf"], 12)))
+            c.course("idle", b=3, machine=m, idle=1)
+            return got[:2]
+        for v in (0, 125, 200, 255):
+            with self.subTest(v):
+                a, b = first(v)
+                self.assertEqual(a, b)
+                self.assertGreater(sum(map(bool, a)), 2)
+
+        def kept(b):                                                         # (a wrong input: the byte is taken as it is: msx/v9k/v9pic8.asm m8_pic)
+            at = b.rom.index(bytes((0x3A, lab["sat_n"] & 255, lab["sat_n"] >> 8, 0x20, 1)), lab["FAR53_BANK"] * 8192 + lab["m8_pic"] - 0xA000)
+            self.assertLess(at, lab["FAR53_BANK"] * 8192 + lab["m8pc1"] - 0xA000)
+            b.buf[at + 3] = 0x18
+        a, b = first(200, kept)
+        self.assertNotEqual(a, b)
+
     def test_each_of_the_rounds_own_objects_is_missed(self):
         """one of each kind left out of the model's list, in a picture of its own: the ROM has drawn it, and the check says so"""
         left, at = set(self.OWN), {}
