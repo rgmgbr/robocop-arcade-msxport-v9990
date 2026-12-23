@@ -617,7 +617,7 @@ class Check(n4chk.Check):
                 self.nwin.append(p.tick)
                 d[:] = False
             nd.append(int(d.sum()))
-            if letters and not f.any():                         # (closed: what comes next is the front's)
+            if (letters or p.b(self.L["r_state"]) == 6 and not p.b(self.L["lives"])) and not f.any():                       # (closed: what comes next is the front's)
                 break
         if hold and p.tick <= 1:                                # (the round's first picture stands ready behind PLAYER 1 READY?: from its opening on)
             k9 = len(nd)

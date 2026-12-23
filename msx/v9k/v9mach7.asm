@@ -519,6 +519,7 @@ m7x3:   push bc
         ld d,(ix+1)
         or a
         sbc hl,de
+        ex de,hl
         pop hl
         ld a,0
         jr c,m7x4
@@ -532,6 +533,12 @@ m7x3b:  inc a
 m7x4:   ld (hl),a
         or a
         jr z,m7x8
+        ld a,e                  ; (DE: how far the camera is past its coming) left of the window by now: only its ticks go on
+        sub 0+M7_LTO&255
+        ld a,d
+        sbc a,M7_LTO/256
+        jr nc,m7x8
+        ld a,(hl)
         dec a
 m7x5:   push hl
         ld e,1                  ; (its second picture first, four round)
@@ -555,6 +562,7 @@ m7x8:   ld de,5
         pop bc
         djnz m7x3
         ret
+M7_LTO:    equ 288+32               ; (a light is 288 px at most from where the camera calls it, its pictures reach 16 to the right)
 m7_lit: dw 775                  ; each light: the camera as it comes, its first picture past N7_BOX, its x
         db 4
         dw 1047
