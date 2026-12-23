@@ -12389,6 +12389,36 @@ The first half of step om2 (docs/V9990_ROUND7_PLAN.md, section 4): the round in 
 
 **Left:** the colours of STAGE CLEAR and of the windows' black pen on map 5 are round 4's until om3's banks are in.
 
+## OM3 (2026-12-22): round 7's pictures as data for the V9990, the model and the proof
+
+The OMNI headquarters' layers, cells, colours, records and boss, for the steps that draw them (OM2, OM4, OM5). `make -f Makefile -f tools/v9k/r7pic.mk v9r7` writes build/v9k/r7; the generator and its tools: tools/v9k/om3/, on rounds 4's
+and 5's (tools/v9k/jy3, nf3, imported, not touched). The reports are in build/archive/om3 (iCloud): format.md (what differs from round 4's files), pictures.md (losses, proof, lines, rules read off the captures), lines.txt (the sprites a line with
+the gate off), previews/ (ten pairs). No emulator was run and nothing in msx/ or the Makefile was changed; the pictures were not yet drawn by the ROM.
+
+**Verified (V):**
+- **V [OM3] the pictures against the arcade:** the model (tools/v9k/om3/v9pic7.py) draws from the files alone. 1,596 of 1,596 snapshots of OM1's 20 runs equal, 32,091 of 32,096 ticks: nothing missing, nothing out of place, no pixel in a band's
+  colour, none of another in the boss's entries. The five ticks (n7w2 1151-1154, n7x 1173) are those whose own list the arcade has only half written. The proof was given five faults (a piece 1 px off, a covering cell away, the boss 1 px off, two bands at a
+  wrong line) and told each.
+- **V [OM3] the memory:** layer A 422 patterns, layer B 39, the boss's place 170, the boss 1,324, the store 2,497 keys: all in VRAM at once, so no stream has to be sent in play. In the ROM: the head 39,610 bytes (5 banks), the tile maps 7,112 (one
+  bank), the streams 42,700. 239 cells are round 7's own; 237 come from round 4's streams.
+- **V [OM3] the scenes of bank 0:** three, from camera x 256, 500, 800. At the 42 changes in the runs, the switch to the boss's place among them, no pixel on the screen changes; with a wrong scene the check tells 21,916.
+- **V [OM3] the robots' colours:** bank 1's entries 4, 8, 13 and 14 are worn by the sniper's records and the robots' alone (every record looked at). They are the sniper's before camera x 800, the robots' from there on: dE 2.7.
+- **V [OM3] the boss:** eight entries of bank 0, his alone under window line 59, written by the band of the traffic light's line; his first line is 71. dE 2.6, in his flash 4.0; his pens' eight groups are the best of all partitions. With nine entries he
+  would be at 2.05, but two of the walls' greys would become one under line 62. The flash is the same run with greens: no picture of his is stored twice.
+- **V [OM3] the light's old run in RAM is not free on any round:** each scene's change copies nine bytes of its colours to SWRAM + V9_LT_D1 (msx/v9k/v9ovf.asm scn_apply, read in the code). The boss's run stood there first and four of his entries would
+  have been wrong in the ROM (a red turned magenta); the arcade's pictures could not tell it. It stands at V9_SW_LT 515 now, and the model takes every band's run from the RAM image that those copies leave.
+- **V [OM3] the lines with the gate off** (32,116 ticks, the boss in layer A, the HUD and the flights' covering cells counted): over 16 in 30.0 % of the ticks (the street 2.0 %, the windows 34.9 %, the bridge 59.5 %, the robots 51.7 %, the boss 30.5 %), 35 at
+  most; over 125 in the picture in 378 ticks, 143 at most. Nearly all of it on lines 0-43, the HUD's seven, the windows' gunmen and the troopers.
+- **V [OM3] hue and lightness by pen:** no pen's hue is turned over 40 degrees but one grey-green of the crates (1.5 % of them, khaki, as on round 5); a pale tan of the spikes (0.5 %) is grey.
+- **V [OM3] in turn at every tick:** the robot's bomb and the boss's lob have two pictures that change each tick; the sniper's and the cannon's flash has a second picture in its third and fourth tick.
+- **V [OM3] the build:** the whole make, the generator alone and a second folder give the same 35 files; rounds 1, 2, 4 and 5 keep their bytes; tests/test_om3.py, 14 tests, each check shown to fail on a changed copy.
+
+**Inferred (I):**
+- the light's band (V9_BL_LT, lt_on) serves the boss without a change to the shared interrupt code: read in msx/v9k/v9r.asm, not run. lt_cnt sets lt_on from lt_nx in every new picture's blank, so round 7 must set it after that;
+- the thug $01 stands farther from the arcade here (5.0-7.2) than on rounds 4 and 5 (3.2-4.4) because he wears the blue-grey palettes 24 and 26, whose four shades have two entries in bank 3.
+
+**Known differences, for the notes of the test ROM:** the far building at the right edge beside the boss is plain grey on window lines 66-75; the flamethrower's men are one shade darker; $1B's wood too.
+
 ## OM4A (2026-12-22): round 7's rules as the arcade's, the whole crowd in, held against its recordings; its pictures still round 4's; no test ROM
 
 The first half of step om4 (docs/V9990_ROUND7_PLAN.md, section 4): what happens in the round, not how it looks. The program's own code (REA) was read for every rule that differed, and om1's runs of MAME say whether the port does the same. The arcade's facts found on the way: docs/ARCADE_ANALYSIS.md, "Read for round 7's rules".
@@ -12412,8 +12442,8 @@ The first half of step om4 (docs/V9990_ROUND7_PLAN.md, section 4): what happens 
 - **V [OM4A] his losses:** n7s 317 for MAME's 326 ticks, n7t 250 for 254, n7p 99 for 99, n7f 105 for 110, nine in ten on the same tick. **The points:** n7t 15,200, n7p 10,100, n7f 5,200, each the arcade's sum; n7s 12,600 for 13,200 (one trooper).
 - **V [OM4A] his deaths** by the crowd, a spike, a flame, the robot's bomb and the boss's cannon (n7d1 to n7d5): the last tick, the new life's place and the crowd after it are the arcade's, 96.2 to 99.8 % of the object-ticks, once its 34 ticks of the gun's draw are left out. The clock's (n7d6) is shared code and was not compared.
 - **V [OM4A] to the round's end with the gate on,** by the pilot: clear 2,356 ticks, 27.1 a second in the mean; without a shot 2,197; no key at all to the game over; dead in the street, on a spike, on a flight, at the boss and by the clock, each with its return.
-- **V [OM4A] the closed rounds:** only banks 49 (map 5's robots), 54 (turrets and spikes) and round 7's own three differ from om2's build. Five games by chance in rounds 1, 2, 4, 5 and 6 on both builds: the same pictures, samples and FM writes in every frame outside round 7.
-- **V [OM4A] tests/test_om4.py,** 8 tests, each also given a wrong input; the suite 831 tests, 5 skipped, 0 failed; the four lints clean. Whole games by chance ask nothing of the V9990 or of the OPL4 that no real machine has done (tools/v9k/sim/kinds.py).
+- **V [OM4A] the closed rounds:** only banks 49 (map 5's robots), 54 (turrets and spikes) and round 7's own three differ from om2's build. Nine games by chance from rounds 1, 2, 4, 5 and 6 on both builds: the same pictures, samples and FM writes in every frame, until three of them go on from round 6 into round 7.
+- **V [OM4A] tests/test_om4.py,** 8 tests, each also given a wrong input; the suite 831 tests, 5 skipped, 0 failed; the four lints clean. Whole games by chance ask nothing of the V9990 or of the OPL4 that no real machine has done (tools/v9k/sim/kinds.py --check, 458 kinds of access).
 
 **Inferred (I):**
 - No real machine has run it, and no emulator with a picture: the picture of round 7 is still round 4's frame.
