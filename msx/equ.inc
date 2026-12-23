@@ -514,8 +514,9 @@ ff_strip18: equ FAR_AT+18      ;   and the helpers msx/fieldnb.asm's fo_patch an
 fo_go18:   equ FAR_AT+21       ;   job's steps: FAR18 is mapped then)
 fo_frame18: equ FAR_AT+24
 fo_ent18:  equ FAR_AT+27
-mk_one18:  equ FAR_AT+30       ;   the ITEM marker (msx/m1far.asm, FAR5's until ROOM1: msx/crates.asm, robosprites.asm
-mk_xy18:   equ FAR_AT+33       ;   call them, FAR18 mapped first) and the grenade as a target (msx/thrower.asm)
+mk_xy18:   equ FAR_AT+30       ;   the ITEM marker (msx/m1far.asm, FAR5's until ROOM1: msx/crates.asm, robosprites.asm
+mk_one18:  equ FAR_AT+33       ;   call them, FAR18 mapped first) and the grenade as a target (msx/thrower.asm). (ot0: these two in
+                               ;   this order, as FAR12's msh12 has the first's place where the two banks are one: tools/mkrom.py --join)
 mk_col18:  equ FAR_AT+36
 gr_hit18:  equ FAR_AT+39
 hprep18:   equ FAR_AT+42       ;   (FIX27, msx/field.asm en_prep_h) slot 1's killed gunman: msx/fojob.asm x_hprep
@@ -570,18 +571,19 @@ ff_tick28: equ FAR_AT+3        ;   fighters and every map's tables, FAR23's entr
 pj_fire28: equ FAR_AT+6
 ff_hook28: equ FAR_AT+9
 ff_job28:  equ FAR_AT+12
-dbm_new27: equ FAR_AT          ; msx/far27.asm's (FAR27_BANK, BM1, RBV 1 only: the Makefile adds the bank then), all
+dbm_new27: equ FAR_AT+12       ; (ot0: this one and bu_want27, bf_draw27 and bu_fill27 have each other's places: FAR16 and this bank are one, --join)
+                               ; msx/far27.asm's (FAR27_BANK, BM1, RBV 1 only: the Makefile adds the bank then), all
 dbm_upd27: equ FAR_AT+3        ;   through fx_far: robot_bomb (msx/far23.asm o1c_open), the bombs' ticks (msx/bullets.asm
 dbm_pat27: equ FAR_AT+9        ; (BM3) the bombs' ball's patterns into VRAM (the set-up: msx/sprinit_far.asm)
-bu_want27: equ FAR_AT+12       ; (BM3b, RBV 1) map 5's bombs' bursts drawn by the robots' drawer in the walk (msx/far27.asm,
+bu_want27: equ FAR_AT          ; (BM3b, RBV 1) map 5's bombs' bursts drawn by the robots' drawer in the walk (msx/far27.asm,
 bu_item27: equ FAR_AT+15       ;   from msx/rbjob.inc): an item wanted, an item added, a tile cell into the scratch, a
-bu_fill27: equ FAR_AT+18       ;   burst's picture cut to an item, the records at the list's end, the strip's slots held
+bu_fill27: equ FAR_AT+36       ;   burst's picture cut to an item, the records at the list's end, the strip's slots held
 bu_pc27:   equ FAR_AT+21
 bu_rec27:  equ FAR_AT+24
 bu_hold27: equ FAR_AT+27
 bf_want27: equ FAR_AT+30       ; (BM3d, RBV 1) map 5's bombs' bursts in the fight's job (msx/far27.asm, from msx/boss5.asm
 bf_uni27:  equ FAR_AT+33       ;   and msx/b5rob.inc): the job's poses, the unions, a pose drawn, a page's records the
-bf_draw27: equ FAR_AT+36       ;   job's, the hand-over
+bf_draw27: equ FAR_AT+18       ;   job's, the hand-over
 bf_flip27: equ FAR_AT+39
 bf_hand27: equ FAR_AT+42
 bu_reg27:  equ FAR_AT+45       ; (M6S2h, M6_ON 1) the bursts into map 6's region (msx/rbjob.inc sbr6)

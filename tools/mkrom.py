@@ -91,6 +91,10 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
   blob after it keeps, are free from the next --then on. Only its numbers change (NAME_BANK, FARn_BANK).
   --next NAME=HOST: the --fill NAME stands right behind the blob or --fill HOST (a round's own banks behind those that it shares: a table's bank is then a fixed distance away);
   no word when there is no --fill NAME.
+  --join FARa=FARb (before --dead): two far banks in one: what is left of FARa's code (all of it but its --dead lines, which must reach to the bank's end) goes to the same places of FARb,
+  each of which must lie in a --dead line of FARb. No byte of either moves; FARa_BANK is FARb's number, FARa's own bank is free from the next --then on, and only what is left of
+  FARb's dead stretches is a --room. An entry of the two jump tables at one place: swap one of them (msx/equ.inc) with one that nobody calls.
+  --sound NAME=file: a sound of msx/sound.asm's, whole in one bank as a --piece, and in what is played of it: below B800h, its last 64 bytes zeros (they are read, not heard).
   --blob NAME=~N@file: a room that keeps file's numbers (file's .inc) in rom.inc, for code that still runs and reads not a byte of what stood there.
   --room NAME[+K]:FROM[-TO][*N]: empty bytes for them (hex, 0-2000), in bank K of NAME (a blob, FARn, MAP, RAM2, SFX), to its end or up to TO; *N: over the ends (from
   FROM, 1800, on) of N banks side by side, a stream going from one to the next. mkrom stops by the room's name when a byte of it is not empty.
@@ -692,48 +696,106 @@ def room_spec(spec: str) -> tuple[str, int, int, int, int]:
 
 def dead_spec(path: Path) -> list[tuple[str, int, int, str, str]]:
     """(ot0) --dead FILE: a line a stretch of a far bank's code that nothing of this edition runs or reads: FARn FROM TO FIRST LAST, then why (after a bar). FROM and TO: its
-    offsets in the bank (hex; TO the first byte behind it); FIRST and LAST: the same two places by name (a label of the bank, or label+n), held against the assembled code"""
+    offsets in the bank (hex; TO the first byte behind it); FIRST and LAST: the same two places by name (a label of the bank, or label+n), held against the assembled code; "end", with
+    TO 2000: to the bank's end, wherever its code ends"""
     out = []
     for ln in path.read_text().splitlines():
         if not ln.strip() or ln.startswith("#"):
             continue
-        m = re.match(r"(FAR\d+)\s+([0-9A-F]{4})\s+([0-9A-F]{4})\s+(\w+(?:\+\d+)?)\s+(\w+(?:\+\d+)?)\s*\|\s*\S", ln)
-        if not m or not 0 < int(m[2], 16) < int(m[3], 16) <= BANK:
+        m = re.match(r"(FAR\d*)\s+([0-9A-F]{4})\s+([0-9A-F]{4})\s+(\w+(?:\+\d+)?)\s+(\w+(?:\+\d+)?)\s*\|\s*\S", ln)
+        if not m or not int(m[2], 16) < int(m[3], 16) <= BANK or (m[5] == "end") != (int(m[3], 16) == BANK):
             raise ValueError(f"--dead {path}: not a line FARn FROM TO FIRST LAST | why: {ln[:80]}")
         out.append((m[1], int(m[2], 16), int(m[3], 16), m[4], m[5]))
     return out
 
 
-def dead_out(code: bytes, a: int, b: int, first: str, last: str, labs: dict, name: str, kept) -> tuple[bytes, int]:
-    """(ot0) a far bank's code without the stretch a to b: a ret at its start, zeros behind it (a room), the entries of the jump table that led into it on that ret; and how many
-    those are. ValueError when the two names are not there, or a piece that a set-up copies into the RAM (kept: its first and last label, tools/v9k/rul4.py) lies in it"""
+def dead_living(name: str, dead) -> list[tuple[int, int]]:
+    """(ot0) what the --dead lines leave of a bank: [(from, to)]"""
+    out, k = [], 0
+    for a, b in sorted((a, b) for f, a, b, _, _ in dead if f == name):
+        if a < k:
+            raise ValueError(f"--dead {name} {a:04X}-{b:04X}: over the line before it")
+        out += [(k, a)] * (a > k)
+        k = b
+    return out + [(k, BANK)] * (k < BANK)
+
+
+def dead_rooms(dead, joins: dict, late=()) -> list:
+    """(ot0) the --rooms that the --dead lines give: [(its name in a message, FARn, 0, from, to, 1)], less the ret at a stretch's start and, in a bank that --join put another one into,
+    less what stands there of it; none in a bank that is itself put into another; and none under 64 bytes"""
+    out = []
+    for f, a, b, _, _ in dead:
+        if f in joins:
+            continue
+        taken = sorted(r for g, h in joins.items() if h == f for r in dead_living(g, [*dead, *late]))
+        k = dead_ret(a, b, taken)
+        k = b if k is None else k + 1
+        for x, y in [r for r in taken if r[0] < b and r[1] > a] + [(b, b)]:
+            if x - k >= 64:
+                out.append((f"{f}:{k:04X}-{x:04X} (--dead)", f, 0, k, x, 1))
+            k = max(k, y)
+    return out
+
+
+def dead_ret(a: int, b: int, taken) -> int | None:
+    """(ot0) where a stretch's ret stands: its first byte that is not TAKEN by another bank's code; None: every byte is"""
+    for x, y in sorted(taken):
+        if x <= a < y:
+            a = y
+    return a if a < b else None
+
+
+def dead_out(code: bytes, a: int, b: int, first: str, last: str, labs: dict, name: str, kept, taken=()) -> tuple[bytes, int]:
+    """(ot0) a far bank's code without the stretch a to b: a ret at its start (dead_ret), zeros behind it (a room), the entries of the jump table that led into it on that ret; and how
+    many those are. ValueError when the two names are not there, or a piece that a set-up copies into the RAM (kept: its first and last label, tools/v9k/rul4.py) lies in it"""
     for what, at in ((first, a), (last, b)):
         base, _, k = what.partition("+")
-        if labs.get(base, -1) + int(k or 0) != 0xA000 + at:
+        if what != "end" and labs.get(base, -1) + int(k or 0) != 0xA000 + at:
             raise ValueError(f"--dead {name} {a:04X}-{b:04X}: {what} is at {labs.get(base, -1) + int(k or 0) - 0xA000:04X}h of the bank, not {at:04X}h")
     for x, y in kept:                           # (in sixteens: up to 15 bytes behind it go with it)
         if labs[x] < 0xA000 + b and labs[x] + (labs[y] - labs[x] + 15 & ~15) > 0xA000 + a:
             raise ValueError(f"--dead {name} {a:04X}-{b:04X}: the set-ups copy {x} to {y} into the RAM")
-    out, k, n = bytearray(code), 0, 0
-    out[a:b] = b"\xc9" + bytes(b - a - 1)
-    while out[k] == 0xC3:
-        if a <= (out[k + 1] | out[k + 2] << 8) - 0xA000 < b:
-            out[k + 1:k + 3] = (0xA000 + a).to_bytes(2, "little")
+    b = max(a, min(b, len(code)))               # (a line may begin behind the code: the bank's empty end)
+    out, n, ret = bytearray(code), 0, dead_ret(a, b, taken)
+    out[a:b] = bytes(b - a)
+    if ret is not None:
+        out[ret] = 0xC9
+    for k in {v - 0xA000 for x, v in labs.items() if x[:2] == "j_" and 0xA000 <= v < 0xA100}:       # (the jump table's entries, those of other stretches apart)
+        if code[k:k + 1] == b"\xc3" and not a <= k < b and a <= (code[k + 1] | code[k + 2] << 8) - 0xA000 < b:
+            if ret is None:
+                raise ValueError(f"--dead {name} {a:04X}-{b:04X}: no byte left for a ret, and the entry at {0xA000 + k:04X}h leads into it")
+            out[k + 1:k + 3] = (0xA000 + ret).to_bytes(2, "little")
             n += 1
-        k += 3
+    return bytes(out), n
+
+
+def join_banks(guest: str, host: str, codes: dict, dead) -> tuple[bytes, int]:
+    """(ot0) --join: HOST's bank with what the --dead lines leave of GUEST's code at its own places, and how many bytes that is. ValueError when one of them is not in a stretch of HOST's"""
+    out, n, code = bytearray(codes[host]), 0, codes[guest].ljust(BANK, b"\0")
+    room = [(a, min(b, len(out))) for f, a, b, _, _ in dead if f == host]
+    for a, b in dead_living(guest, dead):
+        if a >= len(codes[guest]) or b == BANK:
+            raise ValueError(f"--join {guest}={host}: {0xA000 + a:04X}h on is past {guest}'s code: a --dead line must reach to the bank's end")
+        for k in range(a, b):
+            if not any(x <= k < y for x, y in room):
+                raise ValueError(f"--join {guest}={host}: {0xA000 + k:04X}h of {guest} is in no --dead line of {host}")
+        out[a:b] = code[a:b]
+        n += b - a
     return bytes(out), n
 
 
 def place_streams(items, rooms):
     """(oc0) --stream, --piece: ({name: (bank, the offset in it, bytes)}, the rooms left, the names that no room holds) for items (name, bytes, whether whole in one
-    bank) in their order, each at the start of the smallest room that holds it. A room: [bank, offset, bytes], in one bank or over the ends (TAIL_AT on) of banks side
+    bank: True, or the offset there that it must not pass) in their order, each at the start of the smallest room that holds it. A room: [bank, offset, bytes], in one bank or over the ends (TAIL_AT on) of banks side
     by side. ValueError when a piece (whole) has none."""
     left, at, over = [list(r) for r in rooms], {}, []
     for name, n, whole in items:
-        fit = min((r for r in left if r[2] >= n > 0 and (not whole or r[1] + n <= BANK)), key=lambda r: (r[2], r[0], r[1]), default=None)
+        end = BANK if whole is True else whole
+        fit = min((r for r in left if r[2] >= n > 0 and (not whole or r[1] + n <= end)), key=lambda r: (r[2], r[0], r[1]), default=None)
         if fit is None:
             if whole:
-                raise ValueError(f"--piece {name}: {n} bytes; no room in one bank (the largest: {max((min(r[2], BANK - r[1]) for r in left), default=0)})")
+                raise ValueError(f"--{'piece' if end == BANK else 'sound'} {name}: {n} bytes; no room in one bank" + f" below {end:04X}h" * (end != BANK)
+                                 + f" (the largest: {max([0] + [min(r[2], end - r[1]) for r in left])})")
             over.append(name)
             continue
         at[name] = (fit[0], fit[1], n)
@@ -1061,20 +1123,20 @@ def main(argv: list[str]) -> int:
         later = {int(v) for v in argv[i + 1].split(",") if v}
         argv = argv[:i] + argv[i + 2:]
     fills, tail_in, zero64 = [], [], set()      # (nf0) --fill NAME=file: a blob in the free banks (place_fills), FARn=!file.asm
-    streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}": 1 for n in farout}, [], set()     # (oc0) --stream, --room, --late, --then, --piece; (ot0)
+    streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}": 1 for n in farout}, [], {}     # (oc0) --stream, --room, --late, --then, --piece; (ot0) --sound
     dead_in, joined = [], set()                 # then_at: per --then, how many --fills, --rooms and streams stand before it; late: a name's first part
     moved = {}                                  # (ot0) --move NAME: the --then its old banks are free from
-    nexts = {}                                  # (ot0) --next NAME=HOST
+    nexts, joins, join_late = {}, {}, {}        # (ot0) --next NAME=HOST, --join GUEST=HOST
     if "--joined" in argv:                      # (ot0) --joined MAPS: the spawn list S<n> stands before the grid in the blob M<n> (msx/gameinit_far.asm ml_src)
         i = argv.index("--joined")
         joined = {int(v) for v in argv[i + 1].split(",") if v}
         argv = argv[:i] + argv[i + 2:]
     k = 0                                       # code there, --fill64 the same for one that begins with 64 zero bytes; --tail
     while k < len(argv):                        # NAME=file: a stream over the ends of the effects' banks (place_tails): NAME_BANK,
-        if argv[k] in ("--fill", "--fill64", "--tail", "--stream", "--piece"):     # NAME_AT and NAME_LEN in rom.inc
+        if argv[k] in ("--fill", "--fill64", "--tail", "--stream", "--piece", "--sound"):     # NAME_AT and NAME_LEN in rom.inc
             name, path = argv[k + 1].split("=", 1)
-            {"--tail": tail_in, "--stream": streams, "--piece": streams}.get(argv[k], fills).append((name, path))
-            whole |= {name} if argv[k] == "--piece" else set()
+            {"--tail": tail_in, "--stream": streams, "--piece": streams, "--sound": streams}.get(argv[k], fills).append((name, path))
+            whole |= {name: BANK if argv[k] == "--piece" else SFX_NEW + SFX_PAD} if argv[k] in ("--piece", "--sound") else {}
             zero64 |= {name} if argv[k] == "--fill64" else set()
             argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--late":
@@ -1091,13 +1153,21 @@ def main(argv: list[str]) -> int:
             moved[argv[k + 1]] = len(then_at) + 1
             fills.append((argv[k + 1], "?"))
             argv = argv[:k] + argv[k + 2:]
+        elif argv[k] == "--join":               # (ot0) two far banks in one
+            guest, _, host = argv[k + 1].partition("=")
+            joins[guest], join_late[guest] = host, len(then_at) + 1
+            if dead_in:
+                print(f"--join {guest}={host}: behind a --dead (its rooms are made already)", file=sys.stderr)
+                return 2
+            argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--dead":               # (ot0) stretches of far banks' code that nothing of this edition runs: rooms
             try:
-                dead_in += (new := dead_spec(Path(argv[k + 1])))
+                new = dead_spec(Path(argv[k + 1]))
+                rooms_in += dead_rooms(new, joins, dead_in)
+                dead_in += new
             except ValueError as e:
                 print(e, file=sys.stderr)
                 return 2
-            rooms_in += [(f"{f}:{a + 1:04X}-{b:04X} (--dead)", f, 0, a + 1, b, 1) for f, a, b, _, _ in new]
             argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--room":
             try:
@@ -1396,7 +1466,11 @@ def main(argv: list[str]) -> int:
                                                for i in range(0, len(strip_at[num]), 8)) for num in sorted(strip_at))
         + "st_stab:\n        dw " + ",".join(f"st_strip{n}" if n in strip_at else "0" for n in range(1, 8)) + "\n")
     print(f"tile strips: {need} in free slots ({len(slots)} slots left)")
-    pool = {far_bank + n for n, f in enumerate(fars) if f is None and far_bank + n < SND_BANK}     # (nf0) the free banks: the
+    lone = {far_name(f, n): far_bank + n for n, f in enumerate(fars) if n not in far_in and far_bank + n < SND_BANK and n < farx}     # (ot0) --join's
+    if any(g not in lone or h not in {far_name(f, n) for n, f in enumerate(fars) if f} or h in joins for g, h in joins.items()):
+        print(f"--join {joins}: a far bank that is not in the row, or is itself put into another", file=sys.stderr)
+        return 2
+    pool = {far_bank + n for n, f in enumerate(fars) if (f is None or far_name(f, n) in joins) and far_bank + n < SND_BANK}     # (nf0) the free banks: the
     for name, path, b in blob_at:               # far banks left out, the rooms, the later maps' places but a --blobtail's host
         n = (path.stat().st_size + BANK - 1) // BANK
         if name in rooms or name in moved:
@@ -1411,6 +1485,7 @@ def main(argv: list[str]) -> int:
     late_b |= {b + k: max(late.get(name, 0), late.get(f"{name}+{k}", 0)) for name, path, b in blob_at if name in rooms      # --fills after a --then take
                for k in range(path.stat().st_size // BANK)}
     late_b |= {b + k: moved[name] for name, path, b in blob_at if name in moved for k in range((path.stat().st_size + BANK - 1) // BANK)}      # (ot0)
+    late_b |= {lone[g]: k for g, k in join_late.items()}
     if any(bname in moved for _, bname, _ in blob_tails):
         print("--move: a blob whose last bank holds a --blobtail", file=sys.stderr)
         return 1
@@ -1452,6 +1527,9 @@ def main(argv: list[str]) -> int:
             nb += 1
         far_banks.append(nb)
         nb += 1
+    names = [far_name(f, n) for n, f in enumerate(fars)]
+    for g, h in joins.items():                  # (ot0) --join: the other one's bank
+        far_banks[names.index(g)] = far_banks[names.index(h)]
     p5x, p5x_data = None, b""                   # (PR5) --farx's second bank (P5X_BANK, never a 3Fh one): its
     if farx < len(fars):                        # assembly's bytes past the first 8 KiB (msx/probe5/p5.asm)
         while nb & 0x3F == 0x3F:
@@ -1486,8 +1564,8 @@ def main(argv: list[str]) -> int:
         where = {**bank_of, **{far_name(f, n): far_banks[n] for n, f in enumerate(fars)}, "MAP": map_bank, "RAM2": ram2_bank, "SFX": SFX_BANK, "BANK": 0}      # (ot0) BANK+61: by its number
         room_at = []
         for spec, name, k, a, b, n in rooms_in:
-            if name not in where:
-                raise ValueError(f"--room {spec}: no bank of the name {name}")
+            if name not in where or name in joins:
+                raise ValueError(f"--room {spec}: " + (f"{name} is one bank with {joins[name]} (--join): that one's name" if name in joins else f"no bank of the name {name}"))
             if any((where[name] + k + j) & 0x3F == 0x3F for j in range(n)):
                 raise ValueError(f"--room {spec}: a bank whose low six bits are 1 (the SCC's registers lie over its end at 9800h)")
             room_at.append((where[name] + k, a, (b - a) * n))
@@ -1497,7 +1575,7 @@ def main(argv: list[str]) -> int:
                 raise ValueError(f"--room {r[0]} and --room {q[0]}: the same bytes of bank {at // BANK}")
         stream_to, rooms_left, over, parts = {}, [], [], [(0, 0)] + [(r, k) for _, r, k in then_at] + [(len(rooms_in), len(streams))]
         for (r, i), (q, j) in zip(parts, parts[1:]):        # (ot0) part by part: a part's streams into its rooms and what the parts before it left
-            to, rooms_left, more = place_streams([(name, Path(path).stat().st_size, name in whole) for name, path in streams[i:j]], rooms_left + room_at[r:q])
+            to, rooms_left, more = place_streams([(name, Path(path).stat().st_size, whole.get(name, 0)) for name, path in streams[i:j]], rooms_left + room_at[r:q])
             stream_to.update(to)
             over += more
         if over:
@@ -2018,12 +2096,19 @@ def main(argv: list[str]) -> int:
         fbs[k] = fbs[k].ljust(at, b"\0") + blob + (0xA000 + at).to_bytes(2, "little")
     try:                                        # (ot0) --dead: once the rules' pages are made from the whole code
         rul = [(name, x, y) for path in (rul4.SPEC, rul4.SPEC5, rul4.SPEC7, rul4.SPEC8) for name, _, x, y in rul4.spec(path)[0]]
-        for name, a, b, first, last in dead_in:
+        for name, a, b, first, last in sorted(dead_in):       # (a bank's entries before what they lead to)
             if name not in names or not fbs[names.index(name)]:
                 raise ValueError(f"--dead {name}: no such far bank here")
             k = names.index(name)
-            fbs[k], n = dead_out(fbs[k], a, b, first, last, {**labels, **far_labs[k]}, name, [(x, y) for f, x, y in rul if f == name])
+            taken = [r for g, h in joins.items() if h == name for r in dead_living(g, dead_in)]
+            fbs[k], n = dead_out(fbs[k], a, b, first, last, {**labels, **far_labs[k]}, name, [(x, y) for f, x, y in rul if f == name], taken)
+            if n and name in joins:             # (its ret does not go into the other bank)
+                raise ValueError(f"--join {name}={joins[name]}: {n} entries of its jump table lead into {first} to {last}, which is left out: a --dead line for them")
             print(f"dead code: {name} {0xA000 + a:04X}h-{0xA000 + b - 1:04X}h ({first} to {last}) left out, {n} entries of its jump table on a ret there")
+        for g, h in joins.items():              # (ot0) --join, once each has lost what nobody runs
+            fbs[names.index(h)], n = join_banks(g, h, dict(zip(names, fbs)), dead_in)
+            fbs[names.index(g)] = b""
+            print(f"joined: {g}, {n} bytes of code at their own places in {h}'s bank {far_banks[names.index(h)]}")
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
@@ -2080,7 +2165,7 @@ def main(argv: list[str]) -> int:
     if rx:
         image = image.ljust(ram2_bank * BANK + labels["RAMX_SRC"] - 0x8000, b"\0") + rx
     for n, fb in enumerate(fbs):                # (the banks below the sound's; those after the blobs below)
-        if far_banks[n] < SND_BANK and n not in far_in:
+        if far_banks[n] < SND_BANK and n not in far_in and names[n] not in joins:
             image = image.ljust(far_banks[n] * BANK, b"\0") + fb
     if sb:
         image = image.ljust(labels["SND_BANK"] * BANK, b"\0") + sb
@@ -2092,7 +2177,7 @@ def main(argv: list[str]) -> int:
     for name, path, b in blob_at:
         if (name, path) in blobs_hi:
             image = image.ljust(b * BANK, b"\0") + replace.get(name, path.read_bytes())
-    hi_far = [(far_banks[n], fb) for n, fb in enumerate(fbs) if far_banks[n] >= SND_BANK or n in far_in]
+    hi_far = [(far_banks[n], fb) for n, fb in enumerate(fbs) if (far_banks[n] >= SND_BANK or n in far_in) and names[n] not in joins]
     if p5x_data:
         hi_far.append((p5x, p5x_data))
     size = ROM_MIN
@@ -2105,6 +2190,9 @@ def main(argv: list[str]) -> int:
             return 1
         image[b * BANK:b * BANK + len(fb)] = fb
     for name, fname, path in far_tails:         # (m2g) into the far bank's last bytes, past its code
+        if fname in joins:
+            print(f"--fartail {name}: {fname} is one bank with {joins[fname]} (--join)", file=sys.stderr)
+            return 1
         n = [far_name(f, k) for k, f in enumerate(fars)].index(fname)
         data, b = path.read_bytes(), far_banks[n]
         off = BANK - len(data)

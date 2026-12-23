@@ -1,4 +1,46 @@
 # The stretches of the far banks' code that nothing of this edition runs or reads (ot0, 2026-12-23): tools/mkrom.py --dead leaves them out where they lie, so that every byte beside them
 # stays at its place, and takes the room for what a set-up reads (docs/ROM_BUDGET.md). A line: the bank, from, to (hex, in the bank; to: the first byte behind it), the same two places by
-# name, and why. tools/v9k/ot0/deadrun.py plays games with each of them marked and tells whether any byte of one was asked for; tests/test_ot0.py holds the list of who names what is in one.
+# name ("end": the bank's end), and why. tools/v9k/ot0/deadrun.py plays games with each of them marked and tells whether any byte of one was asked for; tests/test_ot0.py holds the list
+# of who names what is in one. Three gates close most of it:
+#   PICTURE  msx/frame.asm picture goes to the V9990's own (V9R_AT+3) and returns: the V9958's sprites, scroll and commands behind it (robo_sprites, bud_core, the page flips) never run;
+#   MAGNETS  MG_WANT (msx/magnet.asm) is never 1: the magnets' slides as V9958 commands never begin;
+#   JOBS     ed_job, the one VDP job, is never given the numbers of what the V9990 draws by itself (the presses, the big robots, the bursts).
+# FAR12 and FAR18, FAR27 and FAR16 are one bank each (tools/mkrom.py --join): what is left of the first stands in stretches of the second, at its own places.
+FAR 1151 13B6 gn_tick x_gn_feed | the grenades' job by V9958 commands (msx/gren.asm): msx/ed209.asm calls it in the MSX2 edition alone, the V9990 draws them from eb_tab
+FAR 17EF 1DCF x_sw_plan ed_tab | the sweep and the passes of the V9958's sprites (msx/swfar.asm, msx/gncopy.asm): their five entries are robo_sprites', PICTURE
 FAR4  02FF 194A ppb1+8 x_map_set | item D, the projectiles drawn by the V9958's commands (pvdp.asm): asked for by robo_sprites and the V9958's scroll alone, which this edition's picture (frame.asm) never reaches
+FAR5 167C 190D lv_union pm_tick | the lift's and the drums' V9958 job (msx/liftvdp.asm, msx/drumvdp.asm): JOBS
+FAR5 1932 1FCF pmt1 mg_late5 | the presses' job (msx/pressvdp.asm): pm_tick returns before it (jy2)
+FAR7 0063 0FFD x_pc_hold x_bk2 | what stands before the sprites as pieces of scenery on the V9958 (msx/pieces.asm): msx/frame.asm picture's two calls, PICTURE
+FAR10 119A 156F x_q_push10 x_an10 | map 4's queues of the MSX2 edition (F7j: msx/ramx.asm x_qx_push asks for none of it here) and the rifle's tip as sprites (robo_sprites', PICTURE)
+FAR12 000C 001E j_vqm12 j_msh12 | the entries of what the next lines leave out: asked for by FAR10's x_vqm10, FAR16's xet_st and FAR14's magnets' jobs alone, none of which runs
+FAR12 0021 0305 tk_glyph x_prs12 | the letters of round 4's dialogue for the V9958 (build/conv/talk.inc): msx/arrest9k.asm, this edition's arrest, takes the V9990's own
+FAR12 0757 07DC x_vqm10 x_ar_29 | the boss set's movers out of the V9958's queue (msx/vqm10.asm): JOBS
+FAR12 0A0D 2000 mf_r16 end | round 4's magnets' strips and moves as V9958 commands (msx/magfast12.asm): MAGNETS; and the bank's end
+FAR14 01BE 0661 mwn1 mv_rw | round 4's magnets as V9958 commands (msx/magvdp.asm), their want and their job's start: MAGNETS (msx/far5.asm mg_late5 leaves before its call)
+FAR14 0690 0910 mv_rowset mv_inm | the same, the job's rows: MAGNETS
+FAR14 0932 0EEB x_mv_step x_mv_load | the same, the job's steps: MAGNETS and JOBS
+FAR14 1155 1600 mf_all mf_all+1195 | their fast copies (msx/magfast.asm) and the empty bytes behind them up to the room that the Makefile has had there since nf0: MAGNETS
+FAR16 0003 000F j_pm_need16 j_edt16 | the entries of the presses' job, below
+FAR16 0012 0018 j_pm_bmo16 j_edv16 | the presses' job's too, and x_bmq16's, which msx/boom.asm bm_tick names behind a jump over it
+FAR16 0027 066B x_pm_need16 x_edt16 | round 4's presses drawn by V9958 commands (msx/press16.asm) and x_bmq16: JOBS (msx/pressvdp.asm in FAR5)
+FAR16 06C8 06D0 xet_st x_pm_load | the crates' explosion's step before the grenades: x_edt16 returns before it (TM3F: msx/boom.asm steps it alone)
+FAR16 06F0 0BE2 pml1 ed_voice | the presses' pictures for the V9958: x_pm_load returns before it (HW59)
+FAR17 0018 02D4 sb_pic0 cpk_w | round 5's slabs' pictures for the V9958 (build/conv/slabpic.inc): x_sb_load returns before it takes them (nf2)
+FAR17 0394 09D3 cp_load x_sb_load | the clamps' pictures for the V9958, the same
+FAR18 0000 000C j_bud18 j_fo_feed18 | the entries of the sprites' budget, below: PICTURE
+FAR18 001E 0021 j_mk_xy18 j_mk_one18 | the ITEM marker's rows' entry: robo_sprites', PICTURE
+FAR18 0024 0027 j_mk_col18 j_gr_hit18 | its colour rows' entry: robo_sprites', PICTURE
+FAR18 0036 0B33 j_enem18 bb_z | the sprites' budget and the projectiles' rows (msx/bud_far.asm), and the entry of the enemies' rows: bud_core's and robo_sprites', PICTURE
+FAR18 0B53 0D1D bb_lob fo_feed | the rest of msx/bud_far.asm, behind the table bb_z: PICTURE
+FAR18 17D3 1904 mk_col gr_hit | the ITEM marker's rows and colour rows for the V9958's sprites (msx/m1far.asm): PICTURE
+FAR18 1AFB 1E00 x_en_emit x_gr_hit4 | the enemies' rows for the V9958's sprites (msx/enrows_far.asm): en_emit's, PICTURE
+FAR23 08F1 1649 sb_sus6 rb_h6 | the big robots' job (msx/rbjob.inc): its lists, its regions, its items for V9958 commands: JOBS
+FAR23 1680 1AEC rbl6 x_rf_hand | the big robots' job (msx/rbjob.inc) once more, round 8's part and the regions' copies: JOBS; its two entries are named by nobody
+FAR26 1111 1415 rf_wk rf_rest | the robots' and the bursts' part of round 7's fight's V9958 job (msx/b5rob.inc): JOBS
+FAR27 0000 0003 j_bu_want27 j_dbm_upd27 | the entries of the bursts' job, below
+FAR27 000F 0012 j_bu_item27 j_bf_draw27 | the same
+FAR27 0015 0027 j_bu_pc27 j_bf_flip27 | the same
+FAR27 002D 0030 j_bu_reg27 j_m26_hit27 | the same
+FAR27 0303 0791 bu_slot+10 bf_hand | round 7's bombs' bursts drawn by the robots' and the fight's V9958 jobs (msx/far27.asm): JOBS; its first ten bytes go into the RAM with the piece before them
+FAR27 09B0 2000 dbm_e6+10 end | nothing: its code ends before it (the ten zeros behind it go into the RAM with its last piece)

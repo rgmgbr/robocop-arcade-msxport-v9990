@@ -114,6 +114,15 @@ MEANT = [
     # 36 games beside test ROM 67: every byte of the memory at every tick but the moved places' own numbers) and tools/v9k/sim/chance.py --as
     ("far4", "ms_b1", 5, "ms_b1", 6, "msx/far4.asm: the motorcycle's bank: its sections by themselves (BIKEH), no longer in their old bank"),
     ("far5", "bk_dir", 1, "bk_dir", 18, "msx/far5.asm: the places of its sections in that bank (build/v9k/ot0/bikeh_tab.inc, tools/v9k/ot0/mkplaces.py)"),
+    # FAR12's living code stands in FAR18's bank and FAR27's in FAR16's, each byte at the place that it had (tools/mkrom.py --join); the two entries of FAR18's list that changed
+    # places for it are the ITEM marker's
+    ("code", "ebu9", 14, "ebu9", 15, "msx/bullets.asm: the number of FAR27's bank, FAR16's"),
+    ("code", "rs_hd", 18, "rs_hd", 19, "msx/robosprites.asm: mk_xy18's place in FAR18's list (behind the V9958's picture: never run here)"),
+    ("ram2", "xct1", 38, "xct1", 39, "msx/crates.asm: mk_one18's place in FAR18's list"),
+    ("far7", "si_eb", 9, "si_eb", 18, "msx/sprinit_far.asm, a set-up: the number of FAR27's bank, twice"),
+    ("far10", "f12go", 7, "f12go", 8, "msx/far10.asm: the number of FAR12's bank, FAR18's"),
+    ("far10", "x_st3_10", 1, "x_st3_10", 2, "msx/far10.asm: the same number"),
+    ("far18", "j_mk_xy18", 1, "j_mk_xy18", 6, "msx/far18.asm: the list's two entries in the other order"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,
