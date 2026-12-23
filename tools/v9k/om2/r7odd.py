@@ -9,8 +9,10 @@ MOMENT: what happens, and when:
     time_: the clock stands at 0:01 there: TIME 0:00
     kill_: the boss's energy is 0 there, with whoever is about him: his death and the clear among them
     again: the course to its end twice in one machine, a game after the other
+    wild_N: from the boss's making on the keys by chance (N the seed), 1500 ticks; with an even N RoboCop's energy is kept, with an odd one he dies when he dies
 Told: the course's log, the pictures, those that are not the model's, what the program or the machine notes; exit 1 with a fault."""
 import argparse
+import random
 import sys
 from pathlib import Path
 
@@ -21,6 +23,7 @@ from r7pilot import Course  # noqa: E402
 
 F5 = (7, 1)
 WHEN = ("new", "walk", "green", "fire", "dying", "end", "gone", "clear")
+CHANCE = ("R", "L", "RA", "LA", "UA", "URA", "ULA", "DA", "D", "A", "J", "RJ", "LJ", "JA", "")
 
 
 class Odd(Course):
@@ -71,13 +74,25 @@ class Odd(Course):
             self.m.key(*F5, False)
         return over
 
+    def wild(self, t):
+        if not self.seen["wild"]:
+            self.rnd, self.fill, self.way, self.until = random.Random(int(self.when)), int(self.when) % 2 == 0, "", 0
+        self.seen["wild"] += 1
+        if self.seen["wild"] > 1500:
+            return None
+        if t >= self.until:
+            self.way, self.until = self.rnd.choice(CHANCE), t + self.rnd.choice((2, 3, 5, 8, 14))
+        return self.way
+
     def step(self):
         m, t = self.m, self.n
+        if self.what == "wild" and (self.ed >= 2 or self.seen["wild"]):
+            return self.wild(t)
         if self.seen["key"]:
             self.seen["key"] -= 1
             if not self.seen["key"]:
                 m.key(*F5, False)
-        if not self.seen["done"] and self.at():
+        if self.what != "wild" and not self.seen["done"] and self.at():
             self.act()
         if self.seen["done"] and not self.seen["back"]:
             if self.st == 6 and not self.seen["dead"]:

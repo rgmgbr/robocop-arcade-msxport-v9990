@@ -133,6 +133,9 @@ flamethrower's men, the fireball), every dot held against om3's model over the a
 **The gate and the full lines (OM4D):** the crowd's gate counts whatever stands on the street beside the crowd, and on a line that is fuller than 16 all the same the explosions, the
 grenades and the shots stand behind everything else for that picture.
 
+**The boss (OM5B):** drawn, with his shots, his flash, his death and the closing. His body is layer A alone, as planned; who stands behind him is known by following the arcade's object
+slots from the round's first picture on. While he is there nothing gives way on a full line, since nobody in front of him may come after one behind him in the table.
+
 ## 5. What each step found
 
 Each step adds its section at the end of docs/V9990_PLAN.md; the plan here keeps only what changes the design.
