@@ -760,7 +760,8 @@ n9_grp: dw 1289, 2000-1289      ; F2's beams at 455, 423, 391, y 1647
 ; ======================================================================================================================
 ; the windows (msx/v9k/v9shut4.asm s8_win, C = what; msx/v9k/v9pic8.asm m8_win says what each is for): the black pen of their bitmap D, which stands in the bank
 ; that layer A has now. Bank 1's 2 is in none of the blank's runs: while a window moves its run of 3 to 15 takes the entries 2 to 14 (round 8's way).
-; Bank 0's 6, (0, 1, 1), and bank 3's 1 stand in the blank's runs themselves
+; Bank 0's 6, (0, 1, 1), and bank 3's 13 stand in the blank's runs themselves. (Bank 3's: black already in the robot's colours, and the bar's stretch of the
+; last lines, which writes thirteen of the bank's entries there, has it black too: the bitmap's last 12 lines stood white in a death in the fight with the pen 1)
 n9_win: dec c
         jr z,n9k1
         dec c
@@ -826,6 +827,8 @@ n9k4:   ld a,(m9_bk)            ; 2: its own colour again
         jr nz,n9k6
         ld a,(m9_ow)
         call n9_b3
+        ld bc,3*(M8_PENF-1)
+        add hl,bc
         ld de,SWRAM+M8_PENFA
         ld bc,3
         ldir

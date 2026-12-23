@@ -178,12 +178,21 @@ def main(argv):
     b0 = 6
     assert b0 not in mid and not any(b0 in s for s in lowset.values()) and b0 in blank, "bank 0's pen 6"
     assert [tuple(scn[80 * s + 35 + 3 * (b0 - 1):][:3]) for s in range(4)] == [(0, 1, 1)] * 4 and col(b0) == (0, 1, 1), "bank 0's pen 6 is not (0, 1, 1) in every scene"
-    assert blank[49] == sw + N["N9_B3AT0"] and 49 not in mid and tuple(b3["robot"][:3]) == (1, 1, 1) and tuple(b3["men"][:3]) == (2, 2, 2), "bank 3's pen 1"
+    # (the bar's stretch from the boss point on, lG, writes thirteen of bank 3's entries on the last lines: the black there must be the pen's too)
+    f0 = 13
+    low3 = [int(v) for ln in low.split("jy3low_lG:")[1].split("jy3low_")[0].splitlines() if ln.strip().startswith("db") for v in re.findall(r"\d+", ln.split(";")[0])]
+    at, lg = 1, {}
+    for _ in range(low3[0]):
+        lg.update({low3[at] // 4 + i: tuple(low3[at + 2 + 3 * i:][:3]) for i in range(low3[at + 1] // 3)})
+        at += 2 + low3[at + 1]
+    b3f = {n: tuple(b3[n][3 * (f0 - 1):][:3]) for n in ("robot", "hit", "men")}
+    assert blank[48 + f0] == sw + N["N9_B3AT1"] + 3 * (f0 - 1 - N["N9_B3N0"]) and 48 + f0 not in mid and lg.get(48 + f0, (0, 0, 0)) == b3f["robot"] == b3f["hit"] == (0, 0, 0), "bank 3's black pen"
+    assert not any(48 + f0 in lowset[k] for k in ("lF", "lFred")), "the shaft's stretches write bank 3's black pen"
     inc("T9_pens.inc", ["M8_PENW: equ 2                 ; the shaft's: bank 1's entry, (1, 1, 1) in play, in none of the blank's runs",
                         f"M9_PENR: equ {b0}                 ; the row's and the end's: bank 0's, {col(b0)} in play",
                         f"M9_PENRA: equ {blank[b0] - sw}               ; its place in the blank's runs (from SWRAM on)",
-                        f"M8_PENF: equ 1                 ; the fight's: bank 3's, {tuple(b3['robot'][:3])} the robot's, {tuple(b3['men'][:3])} the two men's",
-                        f"M8_PENFA: equ {blank[49] - sw}             ; its place in the blank's runs"])
+                        f"M8_PENF: equ {f0}                ; the fight's: bank 3's, black in the robot's colours and in the bar's stretch of the last lines, {b3f['men']} the two men's",
+                        f"M8_PENFA: equ {blank[48 + f0] - sw}             ; its place in the blank's runs"])
 
     # --- the equates
     o = ["; the head: its own numbers from V9H9_BANK on; RoboCop's bodies and torsos stand in round 8's (V7_HEAD)", "V7_HEAD: equ V9H8_BANK", "R9_HEAD: equ V9H9_BANK"]
