@@ -296,7 +296,7 @@ b5s4:                           ; beside his stomp, on another voice; here the o
         cp c
         ret z
         cp 020h
-        ld a,01Dh               ; (a stop of the stomp's voice)
+        ld a,01Fh               ; (a stop of the stomp's voice; not $1D, a hit's: none sounds on him)
         call z,sfx
         ld a,c
         jp sfx
