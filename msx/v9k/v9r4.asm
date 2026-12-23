@@ -393,11 +393,17 @@ m4r0:   ld hl,(rx)
         call X31_orb_hurt       ; A = his hit's count at the last picture
         call m4r_g
         jr nz,m4r8
-        if V9R7                 ; high up on the bridge, in the last scene alone (N7_TMAP holds there: format.md 6)
+        if V9R7                 ; high up on the bridge, in the last scene alone (N7_TMAP holds there: format.md 6); round 8's in all but the first
         ld a,(X31_scn_cur)
-        sub M7_SC0+2-V9R8
+        if V9R8
+        sub M7_SC0
+        ld a,0
+        jr z,m4r8
+        else
+        sub M7_SC0+2
         ld a,0
         jr nz,m4r8
+        endif
         ld hl,(ay16)
         ld de,-N7_TMAP_Y-64
         else
@@ -953,8 +959,14 @@ m4h_e:  org m4h_o+(m4h_e-m4h_s)
 m4i_o:  org X31_scn_check
 m4i_s:
 m4_scn: ld de,(camxw)
-        if V9R8                 ; (oc2b) the scene by the camera's height: from V8_SCNCY on the ground floor's
-        ld hl,(cam_y)
+        if V9R8                 ; (oc2b, oc9) the scene by the camera's height: from V8_SCNCY on the ground floor's, under V8_SCNCY2 the top floor's
+        ld hl,(cam_y)           ; (never under 256)
+        ld a,l
+        sub V8_SCNCY2-256
+        ld a,h
+        sbc a,1
+        ld c,M7_SC0+2
+        jr c,m4s2
         ld bc,65536-V8_SCNCY
         add hl,bc
         ld a,M7_SC0+1

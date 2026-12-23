@@ -9,7 +9,7 @@ GAME is map 1's folder (build/v9k/game, v9mt.py's outputs in it), GAME4 map 4's 
 build/v9k/r8, its form in build/archive/oc3/format.md). OUT (build/v9k/game8) gets
 
 what the ROM holds (the Makefile's V9R8BANKS, V9R8TAILS):
-- v9h.bin: the head with its map table and its two scenes (tools/v9k/m2d/v9mt.py build_mt), five banks side by side, and in the last one, behind the
+- v9h.bin: the head with its map table and its three scenes (tools/v9k/m2d/v9mt.py build_mt), five banks side by side, and in the last one, behind the
   head, the scenery's maps (maps8.bin without its first 64 bytes): V9H8;
 - ce9, cea, scn, wr2, rb0, rb1, rbn (.zx0): round 8's own cells (the pages 9 and 10 of 127), the scenery's patterns, layer A's of the walk with the last of the
   robots' behind them (one segment), the robots' two others, the robots' names: V8CE9, V8CEA, V8SCN, V8WR2, V8RB0, V8RB1, V8RBN;
@@ -190,9 +190,9 @@ def main(argv):
           f"V8_SMAP: equ {0x8000 + maps}", f"V8_STIL: equ {0x8000 + maps + 64 * 32}"]
     o += [f"V8_{n}_N: equ {size[s][1]}" for n, s in (("SCN", "scn"), ("RB0", "rb0"), ("RB1", "rb1"), ("RBN", "rbn"))] + [f"V8_WLK_N: equ {len(walk)}                ; layer A's in the walk, at their segment's 0080h; behind them", f"V8_RB2_N: equ {len(last)}"]
     scn = v9mt.scn_bytes(mt / "v9k_scenes.inc")
-    assert E["V9_NSCN"] == 2 and len(scn) == 160 and scn[:3] == bytes([0, 1, 255]) and scn[80:82] == bytes([0, 1]) and scn[82] == (900 + 36 - 292) // 4 == 161
-    assert all(scn[80 * s + N["N8_SC_MID"]:][:6] == h[sw + N["N8_SC_MIDAT"]:][:6] for s in (0, 1)), "bytes 3 to 8 of a scene are not what stands in the blank's runs"
-    o += ["V8_SCNCY: equ 900                 ; the scene by the camera's y: 1 under it", "V4_NLOW: equ 2"]
+    assert E["V9_NSCN"] == 3 and len(scn) == 240 and N["N8_SCNCY2"] < N["N8_SCNCY"] and 256 <= N["N8_SCNCY2"] < 512
+    assert all(scn[80 * s + N["N8_SC_MID"]:][:6] == h[sw + N["N8_SC_MIDAT"]:][:6] for s in (0, 1, 2)), "bytes 3 to 8 of a scene are not what stands in the blank's runs"
+    o += [f"V8_SCNCY: equ {N['N8_SCNCY']}                 ; the scene by the camera's y: 0 from it on, 1 under it", f"V8_SCNCY2: equ {N['N8_SCNCY2']}                ; and 2 under this one", "V4_NLOW: equ 2"]
     o += [f"P4_{k[3:]}: equ {v}" for k, v in E.items() if k.startswith("V9_") and v >= 0 and not re.match(r"V9_(RM1|LT|BL_|IL_|BAND|GLYPH|SM|ED|ENV|CZ|NBTOP)", k)]
     o += [f"M7_B1_{k}: equ {v}              ; bank 1's entry of the scene, from SWRAM on" for k, v in enumerate(pens(tab8["n8_sc_b1at"], 4))]
     o += ["; the objects' numbers (round 4's under M4_; round 8's under N8_, and under N7_ what the code shared with round 7 names)", '        include "v9k4e.inc"']

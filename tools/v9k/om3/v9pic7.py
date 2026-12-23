@@ -148,6 +148,10 @@ class Data(P4.Data):
     def scene(self, cam):
         return [i for i, (k, b) in enumerate(self.scenes) if cam[0] >= k][-1]
 
+    def late(self, cam):
+        """Bank 1 has its last colours there: the hit flash goes through their map (N7_GMAP1L)."""
+        return self.scene(cam) == len(self.scenes) - 1
+
     def sprites(self, state):
         cx, cy = state["cam"]
         out = []
@@ -188,7 +192,7 @@ class Data(P4.Data):
         who = np.where(front > 0, -1, np.where(back > 0, -2, 0))
         p.state, p.front = state, front > 0
         p.sprites, p.hud = self.sprites(state), self.hud(state)
-        last = self.scene(state["cam"]) == len(self.scenes) - 1
+        last = self.late(state["cam"])
         count, mapped = np.zeros(H, np.int64), np.zeros((H, W), bool)
         for x, y, q in p.hud:
             count[y:y + 16] += 1

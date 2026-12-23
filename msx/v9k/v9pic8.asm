@@ -538,7 +538,9 @@ m8k_34: ld a,FAR34_BANK
 
 ; --- the lifts' cages (H4_LIFT: behind RoboCop, in front of whoever stands in one): the lift's x and its floor's y (msx/lift_far.asm; +12 is the
 ; V9958's: nobody keeps it here)
-m8_cag: ld ix,LF_RAM
+m8_cag: xor a                   ; (before the crowd: no fire yet)
+        ld (m8_fn),a
+        ld ix,LF_RAM
         ld b,6
 m8c1:   bit 7,(ix+0)            ; (there)
         jr z,m8c2
@@ -572,6 +574,86 @@ m8_rtop: push af
 m8rt1:  pop af
         ret
 
+; --- a dome robot's fire (msx/v9k/v9mach7.asm m7_ro1: A = its picture, HL = N7_RFIRE, IX = the robot), in front of the robot. Five robots on RoboCop's
+; floor are ten sprites a line: with him and a cage that is all there is, and what a line has past its 16th is the last robot's. So a fire with a piece on
+; such a line goes behind everybody for that picture (m7_end), each one for itself: its entries are noted here
+m8_fir: ld b,a
+        ld a,(nsat)
+        push af
+        ld a,b
+        call m7r2
+        pop bc                  ; B = its first entry
+        ld a,(nsat)
+        cp b
+        ret z                   ; (none of it on the window)
+        ld c,a
+        ld hl,m8_fn
+        ld a,(hl)
+        cp M8_FN                ; (no place for a ninth one's: it stays where it is)
+        ret nc
+        inc (hl)
+        add a,a
+        add a,m8_fl&255
+        ld l,a
+        ld (hl),b
+        inc l
+        ld (hl),c
+        ret
+m8_ftc: ld a,(m8_fn)            ; (m7_end, a band of lines past 16 in D, E: m7_tc) the fires with a piece on it are marked (DE kept)
+        or a
+        ret z
+        ld b,a
+        ld hl,m8_fl
+m8o1:   ld c,(hl)
+        inc l
+        bit 7,c                 ; (marked on another band)
+        jr nz,m8o2
+        push bc
+        push hl
+        ld a,(hl)
+        ld b,8
+        call m7_tc
+        pop hl
+        ld bc,m7_n0
+        ld a,(bc)
+        bit 3,a
+        jr z,m8o3
+        res 3,a
+        ld (bc),a
+        dec l
+        set 7,(hl)
+        inc l
+m8o3:   pop bc
+m8o2:   inc l
+        djnz m8o1
+        ret
+m8_frt: ld a,(m8_fn)            ; the marked ones to the table's end, in their order. (They stand behind the other groups that give way: only their own
+        or a                    ; places go down by those that went before)
+        ret z
+        ld b,a
+        ld e,0                  ; E = how many entries have gone
+        ld hl,m8_fl
+m8o4:   ld a,(hl)
+        inc l
+        sub 128
+        jr c,m8o5
+        sub e
+        ld c,a
+        ld a,(hl)
+        sub e
+        push hl
+        push de
+        push bc
+        call m7_rt              ; (A = how many)
+        pop bc
+        pop de
+        pop hl
+        add a,e
+        ld e,a
+m8o5:   inc l
+        djnz m8o4
+        ret
+
 ; --- the turrets $1F, 34 of the 46 fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S a slot's five), behind the enemies (H4_L1)
 m8_tur: ld hl,FF_ST
         ld ix,m8_fit
@@ -601,19 +683,16 @@ m8_tu1: ld c,a                  ; A = its slot, IX -> its place
         add a,c
         ld l,a
         ld h,0
-        ld de,FF_S
+        ld de,FF_S+3
         add hl,de
-        ld b,(hl)               ; (its ticks in bits 4 and 5)
-        inc hl
-        inc hl
-        inc hl
         ld a,(hl)               ; its picture, 1 on
         dec a
         cp 7
         ret nc
         push af
 ; Green in the tick of a hit that leaves it alive and in the next one, as round 7's (msx/v9k/v9mach7.asm m7_fx): a picture that finds less energy than the
-; one before does. m8_ts, by slot: its energy in bits 4 to 7, bit 2 while the two ticks run, bits 0-1 its own ticks' count then
+; one before does. m8_ts, by slot: its energy in bits 4 to 7, bit 2 while the two ticks run; m8_tt, by slot: the hit's tick, by the round's own count
+; (cr_tk), whole: of a count of two bits pictures four ticks apart see nothing go by, and the turret stayed green
         inc hl
         ld a,(hl)
         add a,a
@@ -621,13 +700,8 @@ m8_tu1: ld c,a                  ; A = its slot, IX -> its place
         add a,a
         add a,a
         ld e,a                  ; E = its energy
-        ld a,b
-        rrca
-        rrca
-        rrca
-        rrca
-        and 3
-        ld d,a                  ; D = its ticks' count
+        ld a,(cr_tk)
+        ld d,a
         ld b,0
         ld hl,m8_ts
         add hl,bc
@@ -638,18 +712,30 @@ m8_tu1: ld c,a                  ; A = its slot, IX -> its place
         ld a,e
         jr c,m8t3               ; (more than before: it has just come)
         or 4
-        or d
-m8t3:   ld (hl),a
-m8t4:   bit 2,(hl)
-        jr z,m8t6
-        ld a,d
-        sub (hl)
-        and 3
-        cp 2
-        jr nc,m8t5
+        ld (hl),a
+        ld a,l
+        add a,M8_TT
+        ld l,a
+        ld (hl),d
         inc b                   ; B = 1: green
         jr m8t6
-m8t5:   res 2,(hl)
+m8t3:   ld (hl),a
+        jr m8t6
+m8t4:   bit 2,(hl)
+        jr z,m8t6
+        ld a,l
+        add a,M8_TT
+        ld l,a
+        ld a,d
+        sub (hl)
+        cp 2
+        jr nc,m8t5
+        inc b
+        jr m8t6
+m8t5:   ld a,l
+        sub M8_TT
+        ld l,a
+        res 2,(hl)
 m8t6:   ld e,(ix+2)             ; a piece on the HUD's lines (its first under N8_TUR_Y0, its last past N8_TUR_Y1) has its colours in bank 1. It is the
         ld d,(ix+3)             ; same 16 x 16 at y - 15 in every picture
         ld hl,(camyw)

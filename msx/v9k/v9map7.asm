@@ -393,8 +393,13 @@ r4_gt:  push bc                 ; DE = 16 pens: the table of a byte's two pens a
         jp m4_cp9
 r7_gt1: ld de,M4_GMAP1          ; (msx/v9k/v9r4.asm m4_scn, a new scene, page 0 on R4_SEG) the hit flash's table of bank 1, where the last scene has
         ld a,(X31_scn_cur)      ; the robots' colours and the others the sniper's; the green copies made with the last table are forgotten
-        cp M7_SC0+2-V9R8
+        if V9R8                 ; (round 8: all but the first)
+        cp M7_SC0
+        jr z,r7g1
+        else
+        cp M7_SC0+2
         jr nz,r7g1
+        endif
         ld de,M7_GMAP1L
 r7g1:   ld hl,GT1
         call r4g1

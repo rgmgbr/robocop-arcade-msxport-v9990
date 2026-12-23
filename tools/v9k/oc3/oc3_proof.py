@@ -75,9 +75,9 @@ class Arcade:
         late[17:32] = z["last1"][1:]
         base[[16 + e for e in S.FREE1]] = -1                    # nobody but the sniper (first), the dome robots and 6F's solids in the fight (late) wears
         c = np.stack([base, first, late, rob])                  # bank 1's four
-        self.colour = np.stack([c, c])                          # bank 0 by scene, the picture's camera says which
-        self.colour[1, :, 1:16] = z["banks"][1][1:]
-        self.cut = d.js["scenes"]["cut_camera_y"]
+        self.colour = np.stack([c] * len(z["banks"]))           # bank 0 by scene, the picture's camera says which
+        self.colour[1:, :, 1:16] = z["banks"][1:, None, 1:]
+        self.cuts = d.js["scenes"]["cuts"]
 
     def entries(self, ow, typ, code, pal, t, tur=None, fight=False):
         """A cell's entries by pen. tur: a turret or a dome robot on the HUD's lines; fight: the robots' layer is on (the solids of 6F have their other records)."""
@@ -216,7 +216,7 @@ def break_data(kind, d):
         d.swram = lambda n, fight=False: real(n, False)
     elif kind == "scene":
         real2 = d.scene
-        d.scene = lambda cam: 1 - real2(cam)
+        d.scene = lambda cam: int(not real2(cam))
     elif kind == "low":
         real3 = d.low_index
         d.low_index = lambda st: 0 if real3(st) == 1 else real3(st)
@@ -302,7 +302,7 @@ def one(job):
         cls = np.zeros(p.ent.shape, np.int64)
         for v in np.unique(p.who):
             cls[p.who == v] = wearer(-3 if v == -1 and fight else int(v), typs[v - 1] if v > 0 else None)
-        shown, meant = p.play[np.arange(P.H)[:, None], p.ent], arc.colour[int(tr["cy"] < arc.cut)][cls, p.ent]
+        shown, meant = p.play[np.arange(P.H)[:, None], p.ent], arc.colour[sum(tr["cy"] < c for c in arc.cuts)][cls, p.ent]
         off = (shown != meant).any(-1)
         tot.update({"other colour": int(off.sum()), "moments with another colour": bool(off.any())})
         if off.any():

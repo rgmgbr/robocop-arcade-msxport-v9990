@@ -259,6 +259,7 @@ class Check(Robots, r7pix.Check):
                 put("turret", N("TURRET") + f - 1, x, y, int(p.hit[r]), True)
         for q in self.solids(p):                                # the crates, what they hold, the bars
             put("bar" if N("BAR") <= q[0] < N("BAR") + 7 else "solid", *q, True)
+        self.each = [i for i, w in self.said.items() if w.startswith("robot's fire")]                        # (what gives way each for itself)
         return out
 
     def solids(self, p):
@@ -351,8 +352,9 @@ class Check(Robots, r7pix.Check):
         from r8pilot import Course8
         if mode.startswith("loose") and not pilot:
             from r8walk import Loose as pilot
-        if mode.startswith("melee") and not pilot:
-            from fightwalk import Melee as pilot
+        if mode.startswith(("melee", "deep")) and not pilot:
+            import fightwalk
+            pilot = fightwalk.Deep if mode[0] == "d" else fightwalk.Melee
         self.begin(mode, a, b, step, bad)
         self.arcm = None
         m = machine or Machine(self.build, opl, noise=noise)
@@ -468,7 +470,7 @@ class Check(Robots, r7pix.Check):
         self.arn["the robots' layer" if fight else "the walk's layer"] += 1
         if fight != ask:
             self.arn["the walk's layer kept, the robots' rows not yet wiped"] += 1
-            if fight or not p.e(S["m8_wp"])[0]:
+            if fight or not p.b(S["m8_wp"]):                    # (as this picture began: its own last rows may be the last ones owed)
                 self.bad("whose layer A is", p, f"{fight} for {ask}")
         self.layers(p, cam, fight)
         objs = self.places(p, self.objects(p), cam, fight)
@@ -561,7 +563,7 @@ class Check(Robots, r7pix.Check):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix")
-    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py, or looseN (r8walk.py), or meleeN (tools/v9k/oc5/fightwalk.py)")
+    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py, or looseN (r8walk.py), or meleeN, deepN (tools/v9k/oc5/fightwalk.py)")
     ap.add_argument("--after", type=float, default=0.0)
     ap.add_argument("--idle", type=int, default=20)
     ap.add_argument("--from", dest="a", type=int, default=1)
