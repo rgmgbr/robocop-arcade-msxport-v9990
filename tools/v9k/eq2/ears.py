@@ -174,7 +174,7 @@ def levels(runs, arc):
         out.append((r, t, q, place, l, l1, d, ad))
         way = ""
         if arc and u - t >= 4:                      # second by second against the arcade's own playing of it (the same clock)
-            n = min(len(a), int((u - t) / HOP)) // 100
+            n = min(len(a), int((u - t) / HOP), len(r.cut(r.music(), t, u))) // 100     # (a tune that the recording's end cuts)
             x, y = db(r.cut(r.music(), t, u)[:n * 100].reshape(-1, 100).mean(1)), db(a[:n * 100].reshape(-1, 100).mean(1))
             k = np.flatnonzero(y > y.max() - 30)
             e = x[k] - y[k]
