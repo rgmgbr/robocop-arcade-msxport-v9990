@@ -27,24 +27,27 @@ CUTS = (500, 800)                           # the walk's two cuts: the best of t
 MARGIN = 8                                  # a pixel seen so near a cut is seen across it
 TOP, NTOP = B4.TOP, 2                       # the HUD's top group has entries 14 and 15 on the window's lines 0 to TOP - 1
 BAND, NBAND = 55, 13                        # the lower set's band: its line and its longest run (entry k is in force from line BAND + 1 + k)
-LEAD = 3                                    # the band's run begins with three entries that stay as they are: his change later, and the far building
+LEAD = 4                                    # the band's run begins with four entries that stay as they are: his change later, and the far building
 #                                             beside him keeps its blue as low as line 65 (his first line has four to spare; the run's slot holds 12)
 BOSS_TOP = 479 - 116 - 256 - C.R0           # the boss's first line (71)
-KBOSS = 9                                   # his own entries
-FLASH = 0.3                                 # a hit's picture against his plain one, in the choice of what shares an entry
+KBOSS = 8                                   # his own entries: a ninth (2.05 against 2.64 for him) would take the walls' light grey under the band, and
+#                                             the gate's building and the tanks beside him showed a step there
+BOSS_GROUPS = ((1, 2, 3, 4, 8), (5, 6), (7,), (9,), (10,), (11,), (12, 13), (14, 15))    # his pens by entry: the best of all the ways to put 15 pens
+#                                             into eight (searched whole), a hit's picture weighing FLASH; his blacks are one, his greens all apart
+FLASH = 0.1                                 # a hit's picture against his plain one, in the choice of what shares an entry
 THINGS = {"turret": 1.0, "spike": 2.0, "box": 1.0}
 FLIGHTS = 1.5
 LIMITS = (508, 60)                          # the patterns that the front with its flights and the back may take
 TUNE = 60
 # One of 27 long searches (seed 5: 19.57 where the lowest is 19.35; it has the fewest patterns and, unlike the lower ones, no hue swapped on the
 # bridge's boxes): the walk's three scenes, entries 1 to 15; START_OWN: the boss's entries, the first and how many. A build only settles from it
-START = (((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (15, 11, 4), (1, 3, 9), (4, 13, 22), (17, 17, 17), (6, 8, 10), (0, 0, 0), (9, 1, 0),
+START = (((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (17, 17, 17), (1, 3, 9), (4, 13, 22), (15, 11, 4), (6, 8, 10), (0, 0, 0), (9, 1, 0),
           (16, 18, 20), (20, 5, 0), (0, 3, 23)),
-         ((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (15, 11, 4), (1, 3, 9), (4, 13, 22), (17, 17, 17), (6, 8, 10), (0, 0, 0), (1, 0, 13),
+         ((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (17, 17, 17), (1, 3, 9), (4, 13, 22), (15, 11, 4), (6, 8, 10), (0, 0, 0), (1, 0, 13),
           (16, 18, 20), (20, 5, 0), (0, 3, 23)),
-         ((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (15, 11, 4), (0, 0, 9), (4, 13, 22), (17, 17, 17), (6, 8, 10), (0, 0, 0), (1, 0, 13),
+         ((23, 23, 23), (12, 12, 12), (15, 15, 15), (4, 4, 4), (8, 8, 8), (17, 17, 17), (0, 0, 9), (4, 13, 22), (15, 11, 4), (6, 8, 10), (0, 0, 0), (1, 0, 13),
           (16, 18, 20), (0, 10, 27), (0, 3, 23)))
-START_OWN = (6, 9)
+START_OWN = (7, 8)
 H = C.WY0 + 256
 
 
@@ -179,6 +182,9 @@ def boss_fit(view, k, part=FLASH, tries=200):
     """His k entries: ({pen: entry number 0 to k - 1}, plain colours, the hit's colours, (mean dE plain, in the hit))."""
     p, w, a, b = boss_pens(view)
     D = [w[:, None] * B4.cost_all(q).astype(np.float64) for q in (a, b)]
+    if k == len(BOSS_GROUPS):
+        g = np.array([next(i for i, q in enumerate(BOSS_GROUPS) if x in q) for x in p])
+        return boss_told(p, w, a, b, g, [[int(d[g == e].sum(0).argmin()) for e in range(k)] for d in D])
     rng, best = np.random.default_rng(7), None
     for _ in range(tries):
         g = np.concatenate([np.arange(k), rng.integers(0, k, len(p) - k)])
@@ -194,6 +200,10 @@ def boss_fit(view, k, part=FLASH, tries=200):
         if best is None or v < best[0]:
             best = (v, g.copy(), col)
     v, g, col = best
+    return boss_told(p, w, a, b, g, col)
+
+
+def boss_told(p, w, a, b, g, col):
     lab = [V.lab(q) for q in (a, b)]
     de = [float((w * np.sqrt(((lab[i] - V.lab(V.shown(ALL5[col[i]]))[g]) ** 2).sum(1))).sum()) for i in (0, 1)]
     return {int(x): int(y) for x, y in zip(p, g)}, ALL5[col[0]], ALL5[col[1]], [round(x, 2) for x in de]
@@ -241,6 +251,8 @@ def loss(view, banks, idx, runs=None):
             bx = C.back_x(cx)
             g = np.s_[C.BWY + C.R0 + a:C.BWY + C.R0 + b, bx:bx + 256]
             fi = idx[1][C.CY + C.R0 + a:C.CY + C.R0 + b, cx:cx + 256]
+            if s == view.nw:                                            # (the front's black is layer B's pen 0 at the boss's place)
+                fi = np.where((f >= 0) & (view.pal[np.maximum(f, 0)].sum(-1) == 0), 0, fi)
             for k, m, src, e in ((0, f >= 0, f, fi), (1, f < 0, view.layers[0][g], idx[0][g])):
                 d = np.sqrt(((lp[src[m]] - lb[s][e[m]]) ** 2).sum(-1))
                 tot[s, k] += (float(d.sum()), d.size)
