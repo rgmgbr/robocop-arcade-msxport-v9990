@@ -12,6 +12,7 @@ What is held against what:
 - no line drawn from a memory that changed under it (torn), nothing noted (a command over another, a wrong mask, an unknown port), the interrupts never off for long with the display on;
 - the sounds asked for, and at which of the arcade's frames; the score, the name entry's round, the best players, the front, a new game."""
 import argparse
+import ctypes as C_
 import sys
 import zlib
 from pathlib import Path
@@ -21,7 +22,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "sim")]
 import otecom as C  # noqa: E402
-from machine import S, Build, Machine, press  # noqa: E402
+from machine import S, Build, Machine, enter, press  # noqa: E402
 from machine import png as spng  # noqa: E402
 
 CLK = 62826
@@ -84,32 +85,126 @@ def in_by_key(m, title=34.0):
     return r is not None
 
 
+class Reached(Exception):
+    """end_go is there"""
+
+
+def in_by_play(m, rnd):
+    """round 9 played to its end by keys, or round 8 to its last scene and out of it as round 9 goes; at end_go's first instruction"""
+    def go(q):
+        raise Reached
+    sys.path[:0] = [str(HERE.parent / "ot2"), str(HERE.parent / "oc2")]
+    m.stop_at(m.b.far(56)["end_go"], m.b.g["FAR56_BANK"], go)
+    m.run(until=8.0)
+    enter(m, rnd)
+    if rnd == 9:
+        from r9pilot import Course9 as Course
+    else:
+        from r8pilot import Course8 as Course
+        m.stop_at(m.b.far(37)["sh_end"], m.b.g["FAR37_BANK"], lambda q: q.poke("st_map", 7))               # (None: it goes on)
+    c = Course(m, "clear")
+    c.log, c.bad = [], False
+    try:
+        c.play()
+        m.run(40.0)                                                         # (round 9's pilot stops at r4_end, round 8's with its robots)
+    except Reached:
+        m.go_on(m.b.far(56)["end_go"])
+        return True
+    return False
+
+
 # --- state 1
-class Fade:
-    """the round's last picture, taken at end_go's first instruction, and its pictures by the arcade's levels"""
+def runs(m, a):
+    """the entries of a list of msx/v9k/v9r.asm swap's"""
+    n, a, out = m.peek(a), a + 1, []
+    for _ in range(n):
+        out += range(m.peek(a) >> 2, (m.peek(a) >> 2) + m.peek(a + 1) // 3)
+        a += 2 + m.peek(a + 1)
+    return out
 
-    def __init__(self, m, film):
-        self.m, f, g = m, m.b.far(56), m.b.g
-        self.shown = film[-1]                                               # the last frame drawn, line by line with its bands
-        q = m.clone()
-        pal = np.ctypeslib.as_array(__import__("ctypes").cast(q.L.m_ptr(q.m, 3), __import__("ctypes").POINTER(__import__("ctypes").c_uint8)), (64, 4))
-        pal[:, 0], pal[:, 1], pal[:, 2] = np.arange(64) & 31, np.arange(64) >> 5, 0
-        q.poke("SWRAM", 0) if False else None
-        p = q.picture()
-        self.entry = (p >> 10 & 31) + 32 * (p >> 5 & 31)                    # each dot's palette entry
-        lists = [self.runs(m, m.peek(a, 2)) for a in (m.b.far(31)["mp_swm"] + 1, m.b.far(31)["mp_swo"] + 1)]
-        self.mid, self.low = ({e for e, _ in x} for x in lists)
-        self.lines = m.b.far(31).get("mp_mid"), m.b.far(31).get("mp_low")
 
-    @staticmethod
-    def runs(m, a):
-        """a list of msx/v9k/v9r.asm swap's: [(entry, its three bytes)]"""
-        n, a, out = m.peek(a), a + 1, []
-        for _ in range(n):
-            e, k = m.peek(a) >> 2, m.peek(a + 1)
-            out += [(e + i // 3, tuple(m.peek(a + 2 + i + j) for j in range(3))) for i in range(0, k, 3)]
-            a += 2 + k
+def state1(m, bad, shots=None):
+    """from end_go's first instruction to end_in's: the round's last picture fades out"""
+    f, g, bank, out = m.b.far(56), m.b.far(31), m.b.g["FAR56_BANK"], {}
+    q = m.clone()                                                           # each dot's palette entry: the same memory with a palette that tells
+    pal = np.ctypeslib.as_array(C_.cast(q.L.m_ptr(q.m, 3), C_.POINTER(C_.c_uint8)), (64, 4))
+    pal[:, 0], pal[:, 1], pal[:, 2] = np.arange(64) & 31, np.arange(64) >> 5, 0
+    now, p = m.picture(), q.picture()
+    e = (p >> 10 & 31).astype(int) + 32 * (p >> 5 & 31)
+    mid, low = (runs(m, m.peek(g[a] + 1, 2)) for a in ("mp_swm", "mp_swo"))
+    t0 = m.t
+    m.L.m_set(m.m, 9, 0)
+    m.L.m_set(m.m, 6, 0)
+    m.torn(1)
+    film, seq = Film(m), []
+    m.stop_at(f["ee_blk"], bank)
+    r = None
+    while r is None and m.t < t0 + 3:
+        r, got = film.run(0.5)
+        seq += got
+    m.go_on(f["ee_blk"])
+    out["state 1, seconds"], out["the arcade's"] = round(m.t - t0, 3), round(78 / 57.444853, 3)
+    out["its longest DI, us"] = round(m.L.m_get64(m.m, 0) / S * 1e6, 1)
+    if r is None:
+        bad.append("state 1 never ended")
         return out
+    base = seq[0]
+    out["dots that the bands colour otherwise"] = int((base != now).sum())
+    ev = m.events()
+    ev = ev[(ev["frame"] == ev["frame"][ev["line"] < 212][0]) & (ev["line"] < 212) & (ev["kind"] == ord("P"))]
+    line = {}
+    for l, a in zip(ev["line"].tolist(), ev["a"].tolist()):
+        line.setdefault(a >> 2, []).append(l)
+    y = np.arange(212)[:, None]
+    texts = np.zeros((212, 256), bool)
+    for k in mid:
+        texts |= (e == k) & (y <= line[k][0])
+    for k in low:
+        texts |= (e == k) & (y > line[k][-1])
+    grp = np.where(texts, 0, np.where(e < 16, 2, 1))
+    out["dots: the texts', the sprites', the layers'"] = [int((grp[base > 0] == k).sum()) for k in range(3)]
+    five = np.stack([base >> 10, base >> 5 & 31, base & 31], -1).astype(int)
+    eight = five << 3 | five >> 2
+
+    def pic(k):
+        lv = []
+        for g_ in "TSA":
+            at, v = C.OUT1[g_]
+            j = (k - (at - C.S1)) // 4
+            lv.append(0 if j < 0 else 255 if j >= len(v) or k >= C.S2 - C.S1 else v[j])
+        c = C.five(np.maximum(0, eight - np.array(lv)[grp][..., None]))
+        return (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2]).astype(np.uint16)
+    must, best = [pic(k) for k in range(C.S2 - C.S1 + 1)], None
+    for d in range(-2, 5):
+        n = np.clip((np.arange(len(seq)) - d) * CLK // 65536, 0, C.S2 - C.S1)
+        off = [i for i, k in enumerate(n) if (seq[i] != must[k]).any()]
+        if best is None or len(off) < len(best[1]):
+            best = d, off, n
+    d, off, n = best
+    out["frames"], out["unlike"], out["seen after"] = len(seq), len(off), d
+    if off:
+        bad.append(f"state 1: {len(off)} frames of {len(seq)} are not the picture's fade; {[(i, int(n[i]), int((seq[i] != must[n[i]]).sum())) for i in off[:6]]}")
+    if seq[-1].any() or n[-1] < C.S2 - C.S1:
+        bad.append("state 1's end is not black")
+    fr = m.frames()
+    out["torn"] = int((fr["tn"] > 0).sum())
+    if out["torn"]:
+        bad.append(f"state 1, torn: {[(int(x['n']), int(x['t0']), int(x['t1']), hex(x['tpc'])) for x in fr[fr['tn'] > 0][:6]]}")
+    if shots:
+        shots.mkdir(parents=True, exist_ok=True)
+        for i in (0, len(seq) // 3, 2 * len(seq) // 3):
+            spng(shots / f"fade{i:03d}.png", seq[i])
+    t1, seq = m.t, []
+    m.stop_at(f["end_in"], bank)
+    r = None
+    while r is None and m.t < t1 + 3:
+        r, got = film.run(0.5)
+        seq += got
+    m.go_on(f["end_in"])
+    out["then to end_in, ms"] = round((m.t - t1) * 1000, 1)
+    if r is None or any(p.any() for p in seq):
+        bad.append("something shows behind state 1, or end_in never came")
+    return out
 
 
 def main():
@@ -128,8 +223,10 @@ def main():
     b = Build(a.prefix)
     m = Machine(b, opl=a.opl, phase=a.phase, noise=a.noise, slow=a.slow)
     bad = []
-    if not in_by_key(m):
-        sys.exit("oterun: the 0 key's ending did not begin")
+    if not (in_by_play(m, 9 if a.from9 else 8) if a.from9 or a.from8 else in_by_key(m)):
+        sys.exit("oterun: the ending did not begin")
+    if a.from9 or a.from8:
+        print("oterun:", state1(m, bad, a.shots))
     r = states26(m, bad, a.shots, a.data, [int(t) for t in a.at.split(",") if t])
     print("oterun:", r)
     for t in bad[:12]:

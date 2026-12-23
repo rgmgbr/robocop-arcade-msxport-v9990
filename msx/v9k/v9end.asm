@@ -41,13 +41,15 @@ EE_GRP:    equ MAPRAM+0C0h      ; 64 (to a page's end): each entry's group: 0 th
 EE_T:      equ MAPRAM+0100h     ; 3 x 32 (a page's start): each group's fade: a channel's 5 bits before it -> after it
 ee_acc:    equ MAPRAM+0160h     ; word: the arcade's clock
 ee_k:      equ MAPRAM+0162h     ; the arcade's frames since the state began
-ee_ps:     equ MAPRAM+0163h     ; 3 words: the round's own lists MID and LOW, free
+ee_ps:     equ MAPRAM+0163h     ; 3 words: the round's own lists MID and LOW; v9_irq's own call
 ee_nx:     equ MAPRAM+0169h     ; 3 words: the next picture's lists: the blank's, MID, LOW
 ee_rdy:    equ MAPRAM+016Fh     ; 1: they wait
 ee_hi:     equ MAPRAM+0170h     ; the high byte of the place that is written next
+ee_fr:     equ MAPRAM+0171h     ; V9_VBL at the last look
+EE_SW:     equ MAPRAM+0180h     ; the blank's routine (ee_swr)
 EE_S0:     equ MAPRAM+0200h     ; 2 x 512: the three lists, the ones shown and the next ones
 EZ_5:      equ MAPRAM+0600h     ; 256: a channel's 8 bits -> the nearest 5 (ez_mk5; end_in's too)
-EE_VQSW:   equ X31_vq_h0-8      ; (msx/v9k/v9r.asm v9_irq) the blank's `ld hl,SWRAM`: its operand (tests/test_ote.py holds its bytes)
+EE_VQSW:   equ X31_vq_h0-5      ; (msx/v9k/v9r.asm v9_irq) line 227's `call nz,swap`: its operand (tests/test_ote.py holds the bytes there)
 
 ; --- end_in's RAM (as the shooting range's: C000h-CCFFh and D100h-DFFFh have no map and no front in this mode)
 EZR_AT:    equ MAPRAM           ; the routines that run from RAM (ezr_rom)
@@ -94,7 +96,7 @@ EZ_TURN:   equ 10               ; the lines whose patterns take turns (mkv9end.p
         jp end_in               ; FAR_AT+3: from restart's front mode 3 (msx/far9.asm x_bonus), round 10
 
 ; --- state 1: the last round's picture fades out, whatever it is. Its interrupts go on (msx/v9k/v9r.asm v9_irq: the HUD's bands); the lists that they write are
-; made again at each step, beside those in use, and v9_irq is pointed to them between the picture's end and line 227
+; made again at each step, beside those in use, and v9_irq goes over to them by itself, all three at once, at line 227's interrupt (ee_swr)
 end_go:
         ld a,MQ_FADE            ; (the arcade's $C0, two frames before)
         ld (mus_q),a
@@ -166,6 +168,10 @@ ee6:    xor a
 ee7:    djnz ee5
         ld hl,(X31_mp_swo+1)
         ld (ee_ps+2),hl
+        ld hl,ee_swr
+        ld de,EE_SW
+        ld bc,ee_sws-ee_swr
+        ldir
         ld hl,EE_T              ; no fade yet
         ld c,3
 ee8:    ld b,32
@@ -183,29 +189,20 @@ ee9:    ld (hl),a
         ld (ee_rdy),a
         ld a,EE_S0/256
         ld (ee_hi),a
-
-ee_lp:  call ee_vi              ; the V9990's next picture is over: the lists that wait are the ones from now on, if line 227 is still
-        ld a,(ee_rdy)           ; to come
-        or a
-        jr z,eel2
+        ld hl,(EE_VQSW)
+        ld (ee_ps+4),hl
         di
-        ld a,(hud_st)
-        or a
-        jr z,eel1
-        ei                      ; (an interrupt has taken the time: with the next one)
-        jr ee_lp
-eel1:   ld (ee_rdy),a
-        ld hl,(ee_nx)
+        ld hl,EE_SW
         ld (EE_VQSW),hl
-        ld hl,(ee_nx+2)
-        ld (X31_mp_swm+1),hl
-        ld hl,(ee_nx+4)
-        ld (X31_mp_swo+1),hl
         ei
-        ld a,(ee_k)             ; all black: over
-        cp 78
-        jr z,ee_blk
-eel2:   ld hl,(ee_acc)          ; the arcade's next frame?
+        ld a,(V9_VBL)
+        ld (ee_fr),a
+
+ee_lp:  ld a,(ee_fr)            ; the V9990's frames, each once
+        call ee_vi
+        inc a
+        ld (ee_fr),a
+        ld hl,(ee_acc)          ; the arcade's next frame?
         ld de,EZ_CLK
         add hl,de
         ld (ee_acc),hl
@@ -246,8 +243,14 @@ eel4:   ld c,0
         ld c,2
         ld a,255
         call ee_lev
-eel5:   call ee_bld
-        jp ee_lp
+eel5:   call ee_rd              ; the lists before them taken?
+        call ee_bld
+        ld a,(ee_k)
+        cp 78
+        jr nz,ee_lp
+        call ee_rd              ; all black: seen for a frame
+        ld a,(V9_VBL)
+        call ee_vi
 
 ee_blk: ld a,MQ_STOP            ; (the fade is over since long: 45 of the V9958's frames)
         ld (mus_q),a
@@ -262,11 +265,13 @@ ee_blk: ld a,MQ_STOP            ; (the fade is over since long: 45 of the V9958'
         out (V9_REG),a
         ld (v9_r15),a
         ei
+        ld a,(V9_VBL)
         call ee_vi
+        ld a,(V9_VBL)
         call ee_vi
         di
         call ez_ioff
-        ld hl,SWRAM             ; the round's page 0 as it was
+        ld hl,(ee_ps+4)         ; the round's page 0 as it was
         ld (EE_VQSW),hl
         ld hl,(ee_ps)
         ld (X31_mp_swm+1),hl
@@ -312,9 +317,8 @@ ezm2:   inc l
         jr nz,ezm1
         ret
 
-ee_vi:  ld hl,V9_VBL            ; the V9990's next VI (65,536 looks at most)
+ee_vi:  ld hl,V9_VBL            ; the V9990's frames past the number A (65,536 looks at most); A kept
         ld de,0
-        ld a,(hl)
 eev1:   cp (hl)
         ret nz
         dec de
@@ -325,6 +329,33 @@ eev1:   cp (hl)
         dec e
         jr nz,eev1
         ret
+
+ee_rd:  ld b,4                  ; the waiting lists taken (4 frames at most: a line 227 without VR takes none)
+eer1:   ld a,(ee_rdy)
+        or a
+        ret z
+        push bc
+        ld a,(V9_VBL)
+        call ee_vi
+        pop bc
+        djnz eer1
+        ret
+
+ee_swr:                         ; at EE_SW (interrupts off, line 227, VR 1): what v9_irq's `call nz,swap` goes to: the lists that wait are the ones from now on
+        ld a,(ee_rdy)
+        or a
+        jr z,eesw
+        xor a
+        ld (ee_rdy),a
+        ld hl,(ee_nx+2)
+        ld (X31_mp_swm+1),hl
+        ld hl,(ee_nx+4)
+        ld (X31_mp_swo+1),hl
+        ld hl,(ee_nx)
+        ld (EE_SW+eesw-ee_swr+1),hl
+eesw:   ld hl,SWRAM             ; (the round's own until the first list)
+        jp X31_swap
+ee_sws:
 
 ee_lev:                         ; group C's table for the level A: 5 bits -> 8, less the level, -> 5
         ld b,a
