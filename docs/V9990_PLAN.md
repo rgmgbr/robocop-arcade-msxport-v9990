@@ -12382,6 +12382,8 @@ the gate off), previews/ (ten pairs). No emulator was run and nothing in msx/ or
 - **V [OM3] the robots' colours:** bank 1's entries 4, 8, 13 and 14 are worn by the sniper's records and the robots' alone (every record looked at). They are the sniper's before camera x 800, the robots' from there on: dE 2.7.
 - **V [OM3] the boss:** eight entries of bank 0, his alone under window line 59, written by the band of the traffic light's line; his first line is 71. dE 2.6, in his flash 4.0; his pens' eight groups are the best of all partitions. With nine entries he
   would be at 2.05, but two of the walls' greys would become one under line 62. The flash is the same run with greens: no picture of his is stored twice.
+- **V [OM3] the light's old run in RAM is not free on any round:** each scene's change copies nine bytes of its colours to SWRAM + V9_LT_D1 (msx/v9k/v9ovf.asm scn_apply, read in the code). The boss's run stood there first and four of his entries would
+  have been wrong in the ROM (a red turned magenta); the arcade's pictures could not tell it. It stands at V9_SW_LT 515 now, and the model takes every band's run from the RAM image that those copies leave.
 - **V [OM3] the lines with the gate off** (32,116 ticks, the boss in layer A, the HUD and the flights' covering cells counted): over 16 in 30.0 % of the ticks (the street 2.0 %, the windows 34.9 %, the bridge 59.5 %, the robots 51.7 %, the boss 30.5 %), 35 at
   most; over 125 in the picture in 378 ticks, 143 at most. Nearly all of it on lines 0-43, the HUD's seven, the windows' gunmen and the troopers.
 - **V [OM3] hue and lightness by pen:** no pen's hue is turned over 40 degrees but one grey-green of the crates (1.5 % of them, khaki, as on round 5); a pale tan of the spikes (0.5 %) is grey.
@@ -12389,7 +12391,7 @@ the gate off), previews/ (ten pairs). No emulator was run and nothing in msx/ or
 - **V [OM3] the build:** the whole make, the generator alone and a second folder give the same 35 files; rounds 1, 2, 4 and 5 keep their bytes; tests/test_om3.py, 14 tests, each check shown to fail on a changed copy.
 
 **Inferred (I):**
-- the light's band (V9_BL_LT, lt_on) serves the boss without a change to the shared interrupt code: read in msx/v9k/v9r.asm, not run;
+- the light's band (V9_BL_LT, lt_on) serves the boss without a change to the shared interrupt code: read in msx/v9k/v9r.asm, not run. lt_cnt sets lt_on from lt_nx in every new picture's blank, so round 7 must set it after that;
 - the thug $01 stands farther from the arcade here (5.0-7.2) than on rounds 4 and 5 (3.2-4.4) because he wears the blue-grey palettes 24 and 26, whose four shades have two entries in bank 3.
 
 **Known differences, for the notes of the test ROM:** the far building at the right edge beside the boss is plain grey on window lines 66-75; the flamethrower's men are one shade darker; $1B's wood too.
