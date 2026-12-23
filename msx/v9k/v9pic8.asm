@@ -13,6 +13,8 @@ m8_names:
         ld bc,M8_WN-1
         ld (hl),0
         ldir
+        xor a                   ; (no sprite of a last picture in the first one's blank: the power-on's byte would leave its spikes to the second. m8_pic)
+        ld (sat_n),a
         ld a,2                  ; (the first picture says whose layer A is, whatever its bank is now: m8_pwc)
         ld (m8_pw),a
         call m8_kw
