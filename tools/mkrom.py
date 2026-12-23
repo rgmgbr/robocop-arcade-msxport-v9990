@@ -81,6 +81,9 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
 - (oc0) --stream NAME=file: a ZX0 stream as --tail's (NAME_BANK, NAME_AT, NAME_LEN; read by msx/v9k/v9tail.asm), but whole in the smallest --room that holds it, in
   the order given (one more at the list's end moves none before it); in the ends of the effects' banks, after the --tails, when no room does.
   --piece NAME=file: the same for what is read as it lies at 8000h: whole in one bank of a --room, or mkrom stops.
+  (ot0) --then may be given again: each opens one more part, whose --fills, --rooms and streams are placed after all of those before it (its streams also into what the rooms before
+  it left), and a --late name's banks are free from the --then behind it on. A --piece brings the table beside its file (x_tab.inc of x.bin) into build/rom, as a blob does.
+  --blob NAME=~N@file: a room that keeps file's numbers (file's .inc) in rom.inc, for code that still runs and reads not a byte of what stood there.
   --room NAME[+K]:FROM[-TO][*N]: empty bytes for them (hex, 0-2000), in bank K of NAME (a blob, FARn, MAP, RAM2, SFX), to its end or up to TO; *N: over the ends (from
   FROM, 1800, on) of N banks side by side, a stream going from one to the next. mkrom stops by the room's name when a byte of it is not empty.
 
@@ -1004,7 +1007,8 @@ def main(argv: list[str]) -> int:
         later = {int(v) for v in argv[i + 1].split(",") if v}
         argv = argv[:i] + argv[i + 2:]
     fills, tail_in, zero64 = [], [], set()      # (nf0) --fill NAME=file: a blob in the free banks (place_fills), FARn=!file.asm
-    streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}" for n in farout}, None, set()     # (oc0) --stream, --room, --late, --then, --piece
+    streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}": 1 for n in farout}, [], set()     # (oc0) --stream, --room, --late, --then, --piece; (ot0)
+                                                # then_at: per --then, how many --fills, --rooms and streams stand before it; late: a name's first part
     k = 0                                       # code there, --fill64 the same for one that begins with 64 zero bytes; --tail
     while k < len(argv):                        # NAME=file: a stream over the ends of the effects' banks (place_tails): NAME_BANK,
         if argv[k] in ("--fill", "--fill64", "--tail", "--stream", "--piece"):     # NAME_AT and NAME_LEN in rom.inc
@@ -1014,10 +1018,10 @@ def main(argv: list[str]) -> int:
             zero64 |= {name} if argv[k] == "--fill64" else set()
             argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--late":
-            late.add(argv[k + 1])
+            late[argv[k + 1]] = len(then_at) + 1
             argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--then":
-            then_at = len(fills)
+            then_at.append((len(fills), len(rooms_in), len(streams)))
             argv = argv[:k] + argv[k + 1:]
         elif argv[k] == "--room":
             try:
@@ -1056,7 +1060,11 @@ def main(argv: list[str]) -> int:
             if str(path).startswith("~"):
                 rfile = out.parent / f"room_{name.lower()}.bin"
                 hold = any(bname == name for _, bname, _ in blob_tails)     # (om0) its last bank stays a --blobtail's (one byte of it)
-                rfile.write_bytes(bytes((int(str(path)[1:]) - hold) * BANK + hold))
+                n_banks, _, keep = str(path)[1:].partition("@")     # (ot0) ~N@file: the numbers of what stood there (file's .inc) stay in rom.inc: its
+                rfile.write_bytes(bytes((int(n_banks) - hold) * BANK + hold))      # code still runs, and reads not a byte of it
+                rfile.with_suffix(".inc").unlink(missing_ok=True)
+                if keep:
+                    rfile.with_suffix(".inc").write_text(Path(keep).with_suffix(".inc").read_text())
                 group[k] = (name, rfile)
                 rooms.append(name)
             elif str(path).startswith("!"):     # (jy2) FARn=!file.asm: a far bank (the next of the --far list, n) in this
@@ -1315,16 +1323,17 @@ def main(argv: list[str]) -> int:
     if pool and GUARD_BANK >= fresh and all(n in far_in or far_bank + n < SND_BANK and n < farx for n in range(len(fars))):
         pool.add(GUARD_BANK)                    # (the guard's bank, when no far bank goes after the blobs: free but for its
                                                 # tag, which msx/guard.asm alone reads, at power-on)
-    late_b = {far_bank + n for n, f in enumerate(fars) if f is None and far_name(f, n) in late}      # (oc0) the banks that only the --fills after --then
-    late_b |= {b + k for name, path, b in blob_at if name in rooms for k in range(path.stat().st_size // BANK) if {name, f"{name}+{k}"} & late}      # take
+    late_b = {far_bank + n: late[far_name(f, n)] for n, f in enumerate(fars) if f is None and far_name(f, n) in late}      # (oc0) the banks that only the
+    late_b |= {b + k: max(late.get(name, 0), late.get(f"{name}+{k}", 0)) for name, path, b in blob_at if name in rooms      # --fills after a --then take
+               for k in range(path.stat().st_size // BANK)}
     try:
-        fill_to, pool_left = {}, pool - late_b
-        for part in ((fills, []) if then_at is None else (fills[:then_at], fills[then_at:])):
+        fill_to, pool_left, parts = {}, set(pool), [0] + [n for n, _, _ in then_at] + [len(fills)]
+        for part, (i, j) in enumerate(zip(parts, parts[1:])):       # (ot0) as many parts as there are --thens, one after another
+            held = {b for b in pool_left if late_b.get(b, 0) > part}
             to, pool_left = place_fills([(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else
-                                          Path(path).stat().st_size, name in zero64) for name, path in part], pool_left, holed, {GUARD_BANK: GUARD_AT})
+                                          Path(path).stat().st_size, name in zero64) for name, path in fills[i:j]], pool_left - held, holed, {GUARD_BANK: GUARD_AT})
             fill_to.update(to)
-            pool_left |= late_b & pool
-            late_b = set()
+            pool_left |= held
         tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
                                          (sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
         ends = {bname: BANK - path.stat().st_size for _, bname, path in blob_tails if bname in rooms}      # (om4s) the kept banks' empty starts
@@ -1389,7 +1398,11 @@ def main(argv: list[str]) -> int:
         for (r, _, end), (q, at, _) in zip(sorted(spots, key=lambda s: s[1]), sorted(spots, key=lambda s: s[1])[1:]):
             if at < end:
                 raise ValueError(f"--room {r[0]} and --room {q[0]}: the same bytes of bank {at // BANK}")
-        stream_to, rooms_left, over = place_streams([(name, Path(path).stat().st_size, name in whole) for name, path in streams], room_at)
+        stream_to, rooms_left, over, parts = {}, [], [], [(0, 0)] + [(r, k) for _, r, k in then_at] + [(len(rooms_in), len(streams))]
+        for (r, i), (q, j) in zip(parts, parts[1:]):        # (ot0) part by part: a part's streams into its rooms and what the parts before it left
+            to, rooms_left, more = place_streams([(name, Path(path).stat().st_size, name in whole) for name, path in streams[i:j]], rooms_left + room_at[r:q])
+            stream_to.update(to)
+            over += more
         if over:
             tail_in = tail_in + [(name, path) for name, path in streams if name in over]
             tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
@@ -1524,7 +1537,7 @@ def main(argv: list[str]) -> int:
              "pc_tab:"]
     lines += ["        db 0\n        dw 0"] * 6           # (FAR24's assembly writes it again with the head's place)
     (out.parent / "pieces1.inc").write_text("\n".join(lines) + "\n")
-    for name, path, _ in blob_at:               # (F5's b6) a blob's table for a far bank (tools/msxvan.py's
+    for name, path in [(name, path) for name, path, _ in blob_at] + [(name, Path(path)) for name, path in streams]:      # (F5's b6; ot0: a piece's) a blob's table for a far bank (tools/msxvan.py's
         tab = path.with_name(path.stem + "_tab.inc")   # van_tab.inc: msx/far8.asm includes it)
         if tab.exists():
             (out.parent / tab.name).write_text(tab.read_text())

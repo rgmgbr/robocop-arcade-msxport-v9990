@@ -492,7 +492,7 @@ V9PIECES = V9ZF=$(BUILD)/v9k/oc0/v2z.bin V2P0=$(BUILD)/v9k/oc0/v2p0.zx0 V2P1=$(B
 # The places that ZX0 streams may take whole (tools/mkrom.py --room NAME[+K]:FROM[-TO][*N]: the smallest that holds one is taken), away from the ends of the effects' banks:
 # the ends of the tunes' banks (a tune's page is 6 KB: tools/msxmusic.py PAGE), which a stream crosses as it does the effects', then the ends of other blobs' last banks and of
 # far banks. A FROM leaves the code before it some bytes to grow; mkrom stops by the room's name when they are gone: move it up then
-V9ROOMS ?= MUS:1800*10 MAP:0C00 BIKE+1:0D40 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR15:1400 FAR36:0D00-1D00 M5:1180 FAR19:1280 FAR43:1100-1D00 BPD:1460 \
+V9ROOMS ?= MUS:1800*10 MAP:0C00 FAR49:0D60 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR15:1400 FAR36:0D00-1D00 M5:1180 FAR19:1280 FAR43:1100-1D00 BPD:1460 \
 	SFX+58:0D00-1800 FAR25:1600 FAR14:1600 RAM2:1600 FAR8:1700 STORY+1:1740 R4S:1800*2 FAR42:1800 FAR27:1800 FAR26:1800 \
 	FAR7:1800 FAR38:0880-1080 FAR16:1880 FAR17:1880 FAR37:1880
 # ROUND 8 (the code's map 6) and what comes after it: the same lists as round 5's and 7's above, placed after them. V9R8BANKS whole banks (FARn=!file.asm, the numbers going on
@@ -509,12 +509,27 @@ V9R8BANK0 ?=
 #   (oc2b) round 8's own cells, the scenery's patterns, layer A's of the walk with the last of the big robots', the robots' two others, the robots' names
 V9R8TAILS ?= $(if $(filter 55,$(LAB)),,V8CE9=$(V9G8)/ce9.zx0 V8CEA=$(V9G8)/cea.zx0 V8SCN=$(V9G8)/scn.zx0 V8WR2=$(V9G8)/wr2.zx0 V8RB0=$(V9G8)/rb0.zx0 V8RB1=$(V9G8)/rb1.zx0 V8RBN=$(V9G8)/rbn.zx0)
 V9R8ARGS = $(if $(V9ZT_ON),$(foreach b,$(V9ROOMS),--room $(b)) $(foreach b,$(V9PIECES),--piece $(b)) $(foreach b,$(V9PATS) $(V9R8TAILS),--stream $(b)) \
-	--late V9P --late FAR32 --late TITLE+3 --then $(foreach b,$(V9R8BANKS),--fill $(b)) $(foreach b,$(V9R8BANK0),--fill64 $(b)))
+	--late V9P --late FAR32 --late TITLE+3 --then $(foreach b,$(V9R8BANKS),--fill $(b)) $(foreach b,$(V9R8BANK0),--fill64 $(b))) $(V9R9ARGS)
+# (ot0) ROOM FOR ROUND 9 (the code's map 7) AND THE ENDING. The same lists once more, in a part of their own (a second --then): what is named here is placed after all that
+# rounds 1 to 8 and the front have, so nothing of them moves for it (docs/ROM_BUDGET.md has the table):
+# - V9R9LATE, the banks that were given for it: rooms (--blob NAME=~N; NAME=~N@file keeps the numbers of what stood there, whose code still runs and reads not a byte of it);
+# - V9R9PIECES, what those banks held that is still read, cut to pieces (tools/v9k/ot0/mkplaces.py);
+# - for round 9 and the ending: V9R9BANKS whole banks (FARn=!file.asm, NAME=file), V9R9BANK0 what begins with 64 zero bytes, V9R9TAILS ZX0 streams
+V9OT0 = $(BUILD)/v9k/ot0
+V9R9LATE = ED BIKE0
+V9R9ROOMS ?=
+V9R9PIECES = BIKEH=$(V9OT0)/bikeh.bin
+V9R9BANKS ?=
+V9R9BANK0 ?=
+V9R9TAILS ?=
+V9R9ARGS = $(if $(V9ZT_ON),$(foreach b,$(V9R9LATE),--late $(b)) --then $(foreach b,$(V9R9ROOMS),--room $(b)) $(foreach b,$(V9R9PIECES),--piece $(b)) \
+	$(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/om0/mkfront.py $(BUILD)/conv $(BUILD)/v9k/front)
 	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/oc0/mkpat.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(BUILD)/v9k/oc0 && cp $(BUILD)/v9k/oc0/v9zx.inc $(BUILD)/rom/)
+	$(if $(V9ZT_ON),$(PYTHON) -I tools/v9k/ot0/mkplaces.py $(BUILD)/conv $(V9OT0))
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field.bin 96 $(M27)/field_z.bin)
 	$(if $(M27MAPS),$(PYTHON) -I tools/zxpics.py field $(M27)/field8.bin 71 $(M27)/field8_z.bin)
 	$(PYTHON) -I tools/spawnlist.py $(IMG)/maincpu.bin DB28 --inc $(BUILD)/rom/spawn1.inc --diff $(DIFF)
@@ -529,10 +544,10 @@ rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1)
 		--blob ENE=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/enemies_spr.bin) \
 		--blob HUD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/hud.bin) \
 		--blob FLD=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/field_z.bin) \
-		--blob ED=$(if $(filter 1,$(V9K_ROM)),$(BUILD)/v9k/ed1.bin --blob V9H2=$(BUILD)/v9k/game2/lo7.bin,$(BUILD)/conv/ed209.bin) \
+		--blob ED=$(if $(filter 1,$(V9K_ROM)),$(if $(V9ZT_ON),~1@)$(BUILD)/v9k/ed1.bin --blob V9H2=$(BUILD)/v9k/game2/lo7.bin,$(BUILD)/conv/ed209.bin) \
 		--blob BM=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/boom.bin) \
 		--blob GN=$(if $(filter 1,$(V9K_ROM)),@)$(strip $(BUILD)/conv/gren.bin) \
-		--blob BIKE=$(BUILD)/conv/bike.bin \
+		--blob $(if $(V9ZT_ON),BIKE0=~2,BIKE=$(BUILD)/conv/bike.bin) \
 		--blob SPN=$(BUILD)/rom/spawn1.bin \
 		--ram2 msx/ram2.asm --ramx msx/ramx.asm --far msx/far.asm --far msx/far2.asm --far msx/far3.asm --far msx/far4.asm --far msx/far5.asm --far msx/far6.asm --far msx/far7.asm --far msx/far8.asm --far msx/far9.asm --far msx/far10.asm --far msx/far11.asm --far msx/far12.asm --far msx/far13.asm --far msx/far14.asm --far msx/far15.asm --far msx/far16.asm --far msx/far17.asm --far msx/far18.asm --far msx/far19.asm $(if $(filter 1,$(M6_ON)),$(if $(call V9OUT,6),--far -,--far msx/far20.asm) --far msx/far21.asm,--far - --far -) $(if $(call V9OUT,7),--far -,--far msx/far22.asm) --far msx/far23.asm --far msx/far24.asm --far msx/far25.asm $(if $(call V9OUT,5),--far -,--far msx/far26.asm) $(if $(filter 1,$(RBV)),--far msx/far27.asm,$(if $(filter 1,$(M6_ON)),--far -)) $(if $(filter 1,$(M6_ON)),--far msx/far28.asm --far msx/far29.asm) $(if $(V9ZT_ON),$(if $(V9FAROUT),--farout $(V9FAROUT))) --snd msx/sound.asm --sfx $(BUILD)/conv/sfx.bin --opl $(BUILD)/conv/opl4.bin \
 		--blobhi TITLE=$(if $(V9ZT_ON),~4,$(BUILD)/conv/title.bin) --blobhi STORY=$(BUILD)/conv/story_z.bin \
