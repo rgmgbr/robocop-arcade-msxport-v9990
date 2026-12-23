@@ -363,7 +363,8 @@ def one(job):
         # at a scene's cut: no entry of bank 0 on the screen may change
         cx, cy = st["cam"]
         for i, (x, y) in enumerate(cuts):
-            if (-4 <= cy - y < 4 if x is None else abs(cx - x) <= 6 and cy == C.ROW_CY):             # (the camera as near as the fit took both sides: B0.MARGIN)
+            step = 6 if x == B0.CUT[-1] else 4                                       # (the camera's longest step there: a fall's 4 lines, 2 px of his walk, 6 after the fight)
+            if (-step <= cy - y < step if x is None else -step <= cx - x < step and cy == C.ROW_CY):             # the last pictures before the cut and the first after it
                 e = np.unique(p.ent[p.ent < 16])
                 ch = [int(v) for v in e if (d.scenes[i][2][v] != d.scenes[i + 1][2][v]).any()]
                 tot.update({"cut": 1, "cuts with an entry on the screen that changes": bool(ch)})
