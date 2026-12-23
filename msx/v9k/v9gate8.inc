@@ -27,13 +27,6 @@ G5_NR:     equ 64
 G5_RX:     equ 272              ; out of the right edge, out of the left one
 G5_LX:     equ -16
 
-g8_hub: ld a,(ED_PH)            ; A = the sprites of the HUD's bottom group on each of its lines (196 to 211): POWER five, in the fight ENEMY too,
-        cp 2                    ; seven. Whoever draws them elsewhere changes this alone (A spent)
-        ld a,5
-        ret c
-        ld a,7
-        ret
-
 g5_gate:                        ; HL -> an entry of W5_L: CY he comes now, at (G5_PX), NC he waits; C = his record (the rest spent)
         ld (G5_E),hl
         ld a,(hl)
@@ -119,13 +112,16 @@ g8a6:   ld a,c
         jp g5yes
 
 g8_cnt:                         ; the floor (G8_FY): C = the sprites on its feet's lines (A, B, DE, HL, IY spent)
-        call g8_hub
-        add a,2                 ; RoboCop's two; without the HUD his widest lines, over them, are four
-        cp 4
+g8_hub: ld a,(ED_PH)            ; the sprites of the HUD's bottom group on each of its lines (196 to 211), with RoboCop's two: in the fight the group is seven,
+        cp 2                    ; POWER and ENEMY. (oc7) In the walk POWER's five are sprites on 1F to 3F alone: on 4F to 6F they are names of layer A
+        ld c,7+2                ; (msx/v9k/v9hud8.asm), and what counts is RoboCop's widest lines, over the group's, four
         jr nc,g8c1
-        ld a,4
-g8c1:   ld c,a
+        ld c,4
         ld a,(G8_FB)
+        cp 8
+        jr nc,g8c1
+        ld c,5+2
+g8c1:   ld a,(G8_FB)
         dec a
         jr nz,g8c2
         ld hl,(cam_x)           ; (the port's camera is the arcade's less 256)

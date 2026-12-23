@@ -67,6 +67,8 @@ j_van_wo:    jp x_b6_wo         ; (msx/enemies.asm en_step's van path) the stree
 m7_set: ld hl,m7_ovl
         call m4_lay
         ld hl,m8_ovl
+        call m4_lay
+        ld hl,b8_ovl            ; (oc5) the two robots' (msx/v9k/v9boss8.asm)
         jp m4_lay
         else
 m7_set: ld hl,m7_ovl
@@ -490,7 +492,8 @@ m7_eb:  ld a,(ix+0)
         jp z,m7_bal
         cp 5
         if V9R8
-        ret nz                  ; (oc2b: no flame on map 6; 7 and 8 are the big robots')
+        jp nz,b8_eb             ; (no flame on map 6; oc5: 7 and 8 are the big robots', msx/v9k/v9boss8.asm)
+        call b8_fl              ; (oc5) the flash at ED-209's gun
         else
         jr z,m7e3
         cp 6

@@ -12,6 +12,7 @@ DYING = {0x01: ((-48, -16, 2), (-16, 2, 4)), 0x02: ((-64, 2, 2),), 0x0F: ((-54, 
          0x2B: ((-48, -16, 2), (-16, 2, 4))}
 FLAME = ((-32, 0, 2),)                                                      # (two more in the flame's state)
 HIS, CAGE, BOOM, SPARK, SHOT = ((-64, -32, 2), (-32, -25, 3), (-25, 8, 2)), ((-71, 9, 2),), ((-48, 2, 3),), ((-24, 26, 3),), ((-8, 8, 1),)
+POWER = [281, 648]                                                          # (oc7) the camera's y, first and last, at which POWER's five are names of layer A: msx/v9k/v9hud8.asm
 SOLID = {0: ((-24, 10, 3),), 1: ((-24, 10, 4),), 2: ((-24, 10, 4),), 3: ((-24, 10, 2),), 4: ((-24, 10, 4),)}
 
 
@@ -19,6 +20,14 @@ def put(a, rows, y):
     for lo, hi, k in rows:
         for q in range(max(0, y + lo), min(212, y + hi)):
             a[q] += k
+
+
+def bottom(cy, fight):
+    """the sprites of the HUD's bottom group on each of its lines: POWER five; in the fight with ENEMY seven where layer A is the robots', up to twelve under it (the group's other stretch); less POWER's
+    five where layer A shows them"""
+    if fight and cy < 512:
+        return 7
+    return (12 if fight else 5) - (5 if POWER[0] <= cy <= POWER[1] else 0)
 
 
 def lines(cx, cy, y, lifts, hud, solids, objs, shots, booms):
@@ -84,7 +93,7 @@ class Watch:
             at = m.peek("st_sbank") * 8192
             self.recs = [m.b.rom[at + 17 * k:at + 17 * k + 17] for k in range(m.peek("st_sn"))]
         self.ticks += 1
-        cx, cy, hud = c.cam, c.cy, 7 if c.ed >= 2 else 5
+        cx, cy, hud = c.cam, c.cy, bottom(c.cy, c.ed >= 2)
         now = {m.peek(g["W5_L"] + i) & 127 for i in range(m.peek("W7_N"))}
         self.waited |= now
         self.shown |= {k for k in now if 0 <= (self.recs[k][8] | self.recs[k][9] << 8) - cy - 36 < 256}

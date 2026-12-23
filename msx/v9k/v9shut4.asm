@@ -1432,12 +1432,11 @@ s4pn1:  ld a,(X31_scn_cur)
         ld a,M7_PEN             ; (om2b) map 5's scenes count from 4 (msx/v9k/v9r4.asm m4_scn), so that rounds 4 and 5 take their old time here:
         ld de,M7_PEN*1111h      ; its pen, black in every scene. His band's run at the boss's place, which writes the entry too: m7_ltz (msx/v9k/v9mach7.asm)
         ret
-s8_pen: ld a,(M4_AR)
-        or a
-        ld de,M8_PENF*1111h     ; the big robots' bank 3
-        ret nz
-        ld de,M8_PENW*1111h     ; the walk's bank 1
+s8_pen: ld a,(m8_pen)           ; (oc7) the big robots', the walk's or POWER's: msx/v9k/v9hud8.asm m8_pwc says it with every picture
+        ld d,a
+        ld e,a
         ret
+        ds 6,0                  ; (what is behind it stays in its place)
 s8_win: ld a,(st_map)           ; (oc2b) C = what (m8_win: 1 the pen black, A = its R#14; 2 its own colour again; 3 the run as it was; 4 layer A in the
         cp 6                    ; walk's bank, 5 after a frame), on map 6 alone
         ret nz

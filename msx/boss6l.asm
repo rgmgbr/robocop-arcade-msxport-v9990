@@ -51,6 +51,9 @@ b6i1:
 x_b6_tick:
         push ix
         push iy
+        ld hl,E5_FT
+        call b6_fl
+        call b6_fl
         call x_b6_left
         push af
         or a
@@ -533,7 +536,73 @@ c6_fire:                        ; at the gun's place + its frame's muzzle (dx mi
         endif
         ld a,(c6_dir)
         ld c,5
+        if V9K
+        call b6_pjg             ; (oc5) its flash, for three ticks: one of two, the last shell's may stand yet by its spark (a shell every 4 ticks)
+        ret nz
+        push ix
+        ld a,b
+        call eb_fire
+        pop hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld b,h
+        ld hl,E5_FT
+        ld a,(hl)
+        or a
+        jr z,c6fr0
+        inc hl
+        inc hl
+c6fr0:  push hl
+        inc hl
+        ld (hl),b
+        call b6_spk
+        ld a,(hl)               ; (it may strike in this very tick)
+        or a
+        ld a,3
+        jr z,c6fr1
+        or 80h
+c6fr1:  pop hl
+        ld (hl),a
+        ret
+b6_fl:  ld a,(hl)               ; HL -> a flash at $2C's gun: a tick less, or as it stands while its shell is a spark (HL -> the next one)
+        inc hl
+        or a
+        jr z,b6f4
+        push hl
+        call b6_spk
+        jp m,b6f1
+        dec a
+        jr z,b6f2
+        inc (hl)
+        dec (hl)
+        jr z,b6f2
+        or 80h
+        jr b6f2
+b6f1:   inc (hl)
+        dec (hl)
+        jr nz,b6f3
+        xor a
+b6f2:   pop hl
+        push hl
+        dec hl
+        ld (hl),a
+b6f3:   pop hl
+b6f4:   inc hl
+        ret
+b6_spk: ld l,(hl)               ; HL -> a flash's second byte: -> the ticks of its shell's spark (S and Z kept)
+        ld h,eb_tab/4096
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        set 2,l
+        set 3,l
+        ret
+        else
         jp eb_fire              ; (its view gate, as proj_spawn's: no shell, no sound past the view's edge)
+        endif
 
 c6_aims:                        ; $BDC6 by direction 0-15: its facing, the shells' direction, the gun frame
         db 0,1,1,0, 0,1,1,0, 0,2,2,0, 0,3,3,0, 0,3,3,0, 1,5,3,0, 1,6,2,0, 1,7,1,0
@@ -726,10 +795,30 @@ b6_out:                         ; HL = a world x: carry when it lies out of the 
 ; stopped, then eb_fire makes the shot in the first free record (msx/v9k/v9gate5.asm j7_sp: its own speed, its first step) and asks for its sound.
 ; Made: E5_GS = the rest of that sound (b6s4)
 b6_pj:
+        call b6_pjg
+        ret nz
+        ld a,(pcm_s+16)         ; (msx/sound.asm PS_CMD)
+        cp 020h
+        ld a,01Fh
+        call z,sfx
+        ld a,b
+        push ix
+        push bc
+        call eb_fire
+        pop bc
+        pop ix
+        ld a,(ix+0)
+        cp c
+        ret nz                  ; (not made: the arcade's 20 places are taken)
+        add a,a                 ; type 7 $34, 8 $36
+        add a,034h-2*7
+        ld (E6O+E5_GS),a
+        ret
+b6_pjg:                         ; the gates: Z: a shot at HL, DE can be made, in the record IX; B = A, its direction (C, DE, HL kept)
         ld b,a
         ld a,(r_state)
         cp 6
-        ret z
+        jr z,b6jn
         push de
         push hl
         ld de,(cam_x)
@@ -760,26 +849,11 @@ b6j1:
         add ix,de
         dec a
         jr nz,b6j1
-        pop de
-        ret
+        inc a
 b6j2:
         pop de
-        ld a,(pcm_s+16)         ; (msx/sound.asm PS_CMD)
-        cp 020h
-        ld a,01Fh
-        call z,sfx
-        ld a,b
-        push ix
-        push bc
-        call eb_fire
-        pop bc
-        pop ix
-        ld a,(ix+0)
-        cp c
-        ret nz                  ; (not made: the arcade's 20 places are taken)
-        add a,a                 ; type 7 $34, 8 $36
-        add a,034h-2*7
-        ld (E6O+E5_GS),a
+        ret
+b6jn:   or a
         ret
         else
 ; --- proj_spawn ($6FB2) as msx/boss5.asm b5_pj: A = the direction, C = the type, HL = x, DE = y, B = the speed:
