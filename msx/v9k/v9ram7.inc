@@ -60,7 +60,7 @@ M7_LTZ:    equ M7_R3+12         ;   black from here on: a window
 M7_OV:     equ M7_R3+30         ; (om4d) CY: a line has more than 16 sprites,
 M7_E0:     equ M7_OV+4          ;   the explosions' first entry,
 M7_OVL:    equ M7_OV+8          ;   its loop: from the line at HL on, B lines, A 16
-m7_b5:     equ M7_W5+4          ; (om5b) not 0: the boss stands in the picture being made (msx/v9k/v9boss7.asm): nothing goes behind those behind him
+m7_b5:     equ M7_W5+4          ; (om5b) not 0: the boss stands in the picture being made (msx/v9k/v9boss7.asm). 1: on the window, nothing goes behind those behind him
 r7_hudq49: equ FAR_AT+3         ; (FAR49) the HUD's quick way, round 7's (msx/v9k/v9hud4q.asm with V9R7 1)
 r7_rob49:  equ FAR_AT+6         ;   and a robot of msx/v9k/v9mach7.asm m7_bot's for the boss's drawing (msx/v9k/v9boss7.asm b7_rbt)
 M7_SC0:    equ 4                ; X31_scn_cur's first scene (msx/v9k/v9r4.asm m4_scn: 4, 5, 6)
