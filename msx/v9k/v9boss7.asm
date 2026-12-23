@@ -47,7 +47,7 @@ b7_ck:     equ M7_W5            ; pictures made at his place so far, to 2: the s
 b7_ot:     equ M7_W5+1          ; the copy that is not on the screen, 0 or 1: the next new picture's
 b7_c0:     equ M7_W5+2          ; what each copy holds: 0 nothing yet, else his picture + 1
 b7_c1:     equ M7_W5+3
-b7_on:     equ M7_W5+4          ; 1: he stands in the picture being made
+b7_on:     equ m7_b5            ; 1: he stands in the picture being made (M7_W5+4)
 b7_gn:     equ M7_W5+5          ;   and in his flash
 b7_gs:     equ M7_W5+6          ; what his band's run holds: 1 the flash's green
 b7_bf:     equ M7_W5+7          ; the picture's first entry behind him

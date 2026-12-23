@@ -82,8 +82,8 @@ class Marks(unittest.TestCase):
         text = (ROOT / "msx/v9k/v9mach7.asm").read_text()
         for name, stop, mark in self.ENDS:
             self.assertEqual(self.ways(text, name, stop, mark), [], name)
-            self.assertEqual(self.ways(text.replace("jr nz,m7bb", "ret nz"), name, stop, mark), ["ret nz"])          # (as two steps' work met here)
-            self.assertEqual(self.ways(text.replace("m7bb:   ld a,(nsat) ", "m7bb:   ret         "), name, stop, mark)[:1], ["ret"])
+            self.assertEqual(self.ways(text.replace("jr nz,m7b0", "ret nz"), name, stop, mark), ["ret nz"])          # (as two steps' work met here)
+            self.assertEqual(self.ways(text.replace("m7b0:   ld a,(nsat) ", "m7b0:   ret         "), name, stop, mark)[:1], ["ret"])
 
 
 class Rows(Gate):
@@ -281,10 +281,12 @@ class Play(Gate):
 
         def lines(p, frames):
             cam, blink = (p.w(c.L["cam_x"]) + 256, p.w(c.L["cam_y"])), p.n & 1
-            objs = c.covers(p, c.objects(p), cam, blink)
+            objs = c.objects(p)
+            behind = {id(q) for q, f in zip(objs, c.behind(objs)) if f} if c.boss(p) else ()
+            objs = c.covers(p, objs, cam, blink)
             gives = {id(q) for a, b in c.groups for q in objs[a:b]}
             objs = c.gives_way(p, objs, cam, blink)
-            real, exp, _ = c.table7(p, objs, cam, blink, 0)
+            real, exp, _ = c.table7(p, objs, cam, blink, 0, [id(q) in behind for q in objs])
             first, n, cut = len(real) - len(exp), collections.Counter(), set()                                 # (the HUD's entries stand first)
             for i, (_, y, *_) in enumerate(real):
                 at = range(max(0, y), min(212, y + 16))

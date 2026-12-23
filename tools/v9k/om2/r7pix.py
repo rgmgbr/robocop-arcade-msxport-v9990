@@ -258,7 +258,10 @@ class Check(n4chk.Check):
                 x, y = x + j4chk.s8(q[1]), y + j4chk.s8(q[3])
             put("punch", e["V9_EB_BASE"] + 8, x, y)
         for a in (L["DBM_S0"], L["DBM_S1"], L["DBM_S2"], L["DBM_S3"]):          # the robots' bombs: in flight, in the tick of the burst's start (on the ground its place is 24 higher by then), in it
-            if p.b(a) != L["DBM_T"] or p.b(L["J7_SQ"]) & 3:                     # (unseen while the shots wait: he draws his gun or puts it away)
+            if p.b(a) != L["DBM_T"]:
+                continue
+            if p.b(L["J7_SQ"]) & 3:                             # (unseen while the shots wait: he draws his gun or puts it away)
+                self.seen["bomb unseen"] += 1
                 continue
             x, y, calls, w = p.w(a + 3), p.w(a + 6), p.b(a + 10), p.b(a + 11)
             if w & 0x80 and calls:
@@ -472,7 +475,7 @@ class Check(n4chk.Check):
             g[0], g[1] = g[0] + len(new), g[1] + len(new)
         return objs
 
-    def gives_way(self, p, objs, back, cam, blink):
+    def gives_way(self, p, objs, cam, blink):
         """(om4d; msx/v9k/v9mach7.asm m7_end) Where a line of the table has more than 16 sprites, the explosions, the grenades and the shots of both sides (their sparks, the
         robots' bombs) stand behind everything else, each group for itself when a piece of it stands on such a line, the shots last of all"""
         sat = np.frombuffer(bytes(p.e(0x3400, 4 * p.e(0x3915)[0])), np.uint8).reshape(-1, 4)
@@ -483,15 +486,14 @@ class Check(n4chk.Check):
         n = n[16:228]
         if bytes(p.e(self.X["LINECNT"], 212)) != bytes(n.astype(np.uint8)):
             self.bad("the lines' counts", p)
-        if n.max() <= 16:
-            return objs, back
+        if n.max() <= 16 or self.boss(p):                       # (with the boss there who stands behind him is last and stays last)
+            return objs
         go = []
         for name, (a, b) in zip(("the explosions", "the grenades", "the shots"), self.groups):
             if any((n[max(0, q[1]):max(0, q[1] + 16)] > 16).any() for o in objs[a:b] for q in self.pieces(o[0], o[1] - cam[0], o[2] - cam[1] - 36, blink)):
                 self.seen[name + " give way"] += 1
                 go += range(a, b)
-        w = [i for i in range(len(objs)) if i not in set(go)] + go
-        return [objs[i] for i in w], [back[i] for i in w]
+        return [q for i, q in enumerate(objs) if i not in set(go)] + [objs[i] for i in go]
 
     def text(self, p):
         return n4chk.Check.text(self, p)
@@ -756,9 +758,11 @@ class Check(n4chk.Check):
         back = self.behind(objs) if boss else [False] * k
         objs = self.covers(p, objs, cam, blink)
         back[self.ncov:self.ncov] = [False] * (len(objs) - k)
-        objs, back = self.gives_way(p, objs, back, cam, blink)
         if boss:
             self.seen["the boss" + " green" * boss[4]] += 1
+        whose = {id(q): f for q, f in zip(objs, back)}
+        objs = self.gives_way(p, objs, cam, blink)
+        back = [whose[id(q)] for q in objs]
         if self.spoil:                                          # (tests/test_om2b.py: a fault put into the list, which the check must find)
             self.spoil(objs)
         if p.seats != p.e(self.b7_lw, 8) and not self.seats.made:
@@ -788,7 +792,7 @@ class Check(n4chk.Check):
                 self.nwin.append(p.tick)
                 d[:] = False
             nd.append(int(d.sum()))
-            if (letters or p.b(self.L["r_state"]) == 6 and not p.b(self.L["lives"]) or self.closing) and not f.any():       # (closed: what comes next is the front's, or another picture)
+            if (letters or self.closing or p.b(self.L["r_state"]) == 6 and not p.b(self.L["lives"])) and not f.any():   # (closed: what comes next is the front's, or another picture)
                 break
         if hold and p.tick <= 1:                                # (the round's first picture stands ready behind PLAYER 1 READY?: from its opening on)
             k9 = len(nd)
