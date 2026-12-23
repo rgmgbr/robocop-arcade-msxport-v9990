@@ -14,8 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import startup  # noqa: E402
 
 FM_NS, WV_NS = 1654, 2598       # the YMF278B's waits after an access (56 and 88 master clocks of 33.8688 MHz)
-NAMES = {1: "map 1", 2: "map 2", 3: "the bonus round", 4: "round 4", 5: "round 5"}
-ROUNDS = 5                      # the rounds this edition has so far: a whole run shows each of them (raise it with each new one)
+NAMES = {1: "map 1", 2: "map 2", 3: "the bonus round", 4: "round 4", 5: "round 5", 6: "round 6", 7: "round 7"}
+ROUNDS = 7                      # the rounds this edition has so far: a whole run shows each of them (raise it with each new one)
 SILENT = 10.5                   # seconds: G1's limit (a run with F5 in the bonus round; played to its end, 25.3 s there)
 FRONT, NAME = 0x05, 0x0A        # the front's request (the attract's tune), the name entry's
 STANDARD = Path(__file__).resolve().parents[3] / "tests/data/hs1_startup.txt"

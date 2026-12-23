@@ -37,8 +37,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import earlib as E  # noqa: E402
 from earlib import FX_RATE, HOP, TUNES, TUNE_IS, click_times, db, loud, punch  # noqa: E402
 
-PLACES = {0: "the front", 1: "round 1", 2: "round 2", 3: "the bonus", 4: "round 4", 5: "round 5"}
-ORDER = ["round 1", "round 2", "the bonus", "round 4", "round 5", "the front", "the name entry"]
+PLACES = {0: "the front", 1: "round 1", 2: "round 2", 3: "the bonus", 4: "round 4", 5: "round 5", 7: "round 7"}
+ORDER = ["round 1", "round 2", "the bonus", "round 4", "round 5", "round 6", "round 7", "the front", "the name entry"]
 VBL = 262 * 1368 / 21477270.0
 SILENT = -60.0                                      # dB: under it nobody hears the music
 CARRIERS = {0x43, 0x44, 0x45, 0x4B, 0x4C, 0x4D, 0x53, 0x54, 0x55}
@@ -1032,13 +1032,13 @@ def mix(runs):
 SOFT = 3.0                                          # dB: a tune softer than round 1's by more than the arcade has it so
 HOLE = {True: 2.2, False: 6.0}                      # dB: a second of a tune softer than the tune's own way over the arcade's (good games: 1.3 at the most with an OPL4, 4.7 without)
 REST = {0xFE: 3.0, 0xFF: 5.0, 4: 3.5}               # seconds without music inside a round, after a fade, a stop and GAME OVER's tune: round 1's 2.1, 3.8 and 2.8
-WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0, ("the front", "round 4"): 13.0, ("the front", "round 5"): 13.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
+WAY = {("the bonus", "round 4"): 28.0, ("the front", "the front"): 16.0, ("the front", "round 4"): 13.0, ("the front", "round 5"): 13.0, ("the front", "round 7"): 13.0}       # and on the way from a passage to another: round 1 to 2 takes 9.9 (docs/HW_OPL4.md
 #                                                     G1); the attract's tune stops before COMMAND.COM as the arcade's does (docs/PORT_PLAN.md, test64), its round 14.9 s later
 WAY_MOST, HELD = 11.5, 0.060                        # (HELD: seconds without a tick of the music)
 PACE, DRAG = 300, 0.02                              # ticks looked at together, and how far their pace may stray (the drift tool's frames of 313 lines: 1.4 % at the most)
 LOST, ONE = 2.0, {True: 45.0, False: 131.0}         # effects lost a minute, times round 1's: test ROM 60's own with an OPL4 and without (a run where nobody plays round 1 has less)
 WEAK = 3.0                                          # dB: an effect or a voice softer in a place than in the first one that has it (round 1)
-OWN = {"round 1": {0x33, 0x38, 0x3B}, "round 2": {0x35, 0x38, 0x3B}, "the bonus": {0x3A}, "round 4": {0x35, 0x38, 0x3B, 0x31}, "round 5": {0x33, 0x38, 0x3B}}
+OWN = {"round 1": {0x33, 0x38, 0x3B}, "round 2": {0x35, 0x38, 0x3B}, "the bonus": {0x3A}, "round 4": {0x35, 0x38, 0x3B, 0x31}, "round 5": {0x33, 0x38, 0x3B}, "round 7": {0x33, 0x38, 0x3B}}
 
 
 def report(runs, arc, only=None):

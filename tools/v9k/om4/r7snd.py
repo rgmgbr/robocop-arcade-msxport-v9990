@@ -9,7 +9,7 @@ what becomes of it, in the arcade (its driver's rule: a newer sound takes the YM
 and of the port's effects also: late, the longest time from the request to the first sample, in ms; bad, samples other than the ROM's.
 The runs in which he dies (n7d*, n7go) are played with his death. --tunes: the tunes, the fade, the stops and the phrases of each run by tick, the arcade's and under them the port's.
 --cut: who cuts it, in both. --only: these commands. --gate: with the crowd's gate (the product's crowd; without it the arcade's). Exit 1 when a command that the arcade sends ends in an empty row, a
-sample is not the ROM's, or an effect begins more than LATE ms after its request.
+sample is not the ROM's, or an effect begins more than LATE after its request.
 As a module: heard(prefix, run, ...) -> [Sound]."""
 import argparse
 import collections
@@ -26,7 +26,8 @@ import msxsfx  # noqa: E402
 import r7cmp  # noqa: E402
 from machine import LN, S, Build, Machine, labels  # noqa: E402
 
-LATE = 25.0                                                     # ms: a request waits for the V9958's next blank (16.7) and its line
+LATE = {0x3F: 42.0}                                             # ms: a request waits for the V9958's next blank (16.7) and its line, 25 at most; his punch one blank more, for the cry (msx/sound.asm pv_hold)
+COIN = 0x05                                                     # the coin slot's: no machine here has one
 TUNE = {1: 0x33, 2: 0x38, 3: 0x32, 4: 0x3C, 5: 0x31, 6: 0x35, 7: 0x37, 8: 0x3A, 9: 0x39, 10: 0x3D, 11: 0x3B, 0xFE: 0xC2, 0xFF: 0x01}      # mus_q's requests (docs/HW_OPL4.md, 3): the fade as its first step, the stop
 TUNES = set(range(0x31, 0x3E)) - {0x34, 0x36}
 REST = {0x34: 0x14, 0x36: 0x0A}                                 # the port's own rows: the rest of the boss's shots, after the stomp (msx/boss5.asm b5s4)
@@ -163,6 +164,8 @@ def heard(prefix, run, rom, opl=1, gate=False, noise=0, phase=0, build=None):
         q = max(((t, g) for t, g in by[c] if t <= p[4] * line + line), default=None)
         if q:
             begun[q[1]].append((k, p[4] * line - q[0]))
+            if p[0] >= 0x50 and (q[1][0], 0x3F) in asks:        # (the punch sounds in it)
+                begun[q[1][0], 0x3F].append((k, p[4] * line - asks[q[1][0], 0x3F][0]))
     for (tick, c), ts in asks.items():
         t = ts[0]
         if opl and c == 0x3B:                                   # (the clear's jingle: the YM3812's tune)
@@ -270,14 +273,14 @@ def main():
         a, r = [s for s in A if s.cmd == c], rom.row(c)
         q = summary(a)
         what = ("a tune" if c in TUNES else f"the rest of ${REST[c]:02X}, {(r['n'] - 64) / msxsfx.RATE:.2f} s, priority {r['pri']}" if c in REST and r["n"] else
-                f"{(r['n'] - 64) / msxsfx.RATE:.2f} s of {cap[c][1]:.2f}, volume {r['vol']}, priority {r['pri']}" + (", a phrase of the OPL4's" if 0x3E <= c < 0x50 else "") if r["n"]
-                else "a stop" if r["use"] & 0x80 else "nothing, as the arcade" if c not in cap or not cap[c][1] else "AN EMPTY ROW")
+                f"{(r['n'] - 64) / msxsfx.RATE:.2f} s of {cap.get(c, (0, 0))[1]:.2f}, volume {r['vol']}, priority {r['pri']}" + (", a phrase of the OPL4's" if 0x3E <= c < 0x50 else "") if r["n"]
+                else "a stop" if r["use"] & 0x80 else "the coin's: none here" if c == COIN else "nothing, as the arcade" if c not in cap or not cap[c][1] else "AN EMPTY ROW")
         cells = []
         for o in z.opl:
             v = [s for s in P[o] if s.cmd == c]
             w = summary(v)
             late, wrong = max([s.late for s in v] or [0]), sum(s.bad for s in v)
-            bad += bool(late > LATE) + bool(wrong)
+            bad += bool(late > LATE.get(c, 25.0)) + bool(wrong)
             cells.append(f"{len(v):5d} {w[0]:5d} {w[1]:4d} ({w[2]:.2f}) {w[3]:4d} {total(v):6.1f} {late:5.1f} {wrong:3d}")
         bad += what == "AN EMPTY ROW" and bool(a)
         print(f"${c:02X} {len(a):11d} {q[0]:5d} {q[1]:4d} ({q[2]:.2f}) {total(a):6.1f} | {T[c, 'same']:14d} {T[c, 'near']:5d}  | " + " | ".join(cells) + f" | {what}")
