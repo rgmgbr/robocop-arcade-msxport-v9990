@@ -408,19 +408,18 @@ m8w2:   ld (hl),a
 ; ======================================================================================================================
 ; the round's own sprites (build/archive/oc3/format.md 6, 7)
 
-; --- the lifts' cages (H4_LIFT: behind RoboCop, in front of whoever stands in one): the lift's x and the height it is drawn at (msx/lift_far.asm)
+; --- the lifts' cages (H4_LIFT: behind RoboCop, in front of whoever stands in one): the lift's x and its floor's y (msx/lift_far.asm; +12 is the
+; V9958's: nobody keeps it here)
 m8_cag: ld ix,LF_RAM
         ld b,6
-m8c1:   ld a,(ix+0)             ; there (80h) and shown (40h)
-        cpl
-        and 0C0h
-        jr nz,m8c2
+m8c1:   bit 7,(ix+0)            ; (there)
+        jr z,m8c2
         push bc
         ld bc,N8_CAGE
         ld l,(ix+2)
         ld h,(ix+3)
-        ld e,(ix+12)
-        ld d,(ix+13)
+        ld e,(ix+4)
+        ld d,(ix+5)
         call M4_OBJ
         pop bc
 m8c2:   ld de,LF_LEN

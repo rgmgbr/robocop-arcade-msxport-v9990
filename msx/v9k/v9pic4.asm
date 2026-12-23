@@ -206,7 +206,7 @@ q4_one:                        ; IX -> a crate, a drum or a pickup, C its index:
         endif
         ret nc
         or a
-        if V9R5                 ; (nf7) the weapon that lies in the open from the start (becomes $FE) has its label as a crate has, but
+        if V9R5 | V9R8          ; (nf7) the weapon that lies in the open from the start (becomes $FE) has its label as a crate has, but
         jr z,q4o1               ; not on its blink's off turns
         ld a,(ix+SO_NEXT)
         cp 0FEh

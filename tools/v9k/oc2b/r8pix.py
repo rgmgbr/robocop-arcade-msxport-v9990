@@ -191,8 +191,8 @@ class Check(r7pix.Check):
             self.beh.append(False)
         for i in range(6):                                      # the lifts' cages
             a = L["LF_RAM"] + L["LF_LEN"] * i
-            if p.b(a) & 0xC0 == 0xC0:
-                put("cage", N("CAGE"), p.w(a + 2), p.w(a + 12))
+            if p.b(a) & 0x80:
+                put("cage", N("CAGE"), p.w(a + 2), p.w(a + 4))
         self.groups[1] = [len(out), len(out) + len(gren)]
         for q in gren:
             put("grenade", *q)
@@ -342,9 +342,15 @@ class Check(r7pix.Check):
             import oc3_state as ST
             ST.from_data(self.d)
             self.arcm = ST.Moments(run)
-        self.lg = r8cmp.play(self.prefix, tr, gate=gate, until=self.bb, opl=opl, noise=noise, poke=self.poke, build=self.build, die=die)
+        self.lg = r8cmp.play(self.prefix, tr, gate=gate, until=self.bb, opl=opl, noise=noise, poke=self.poke, build=self.build, die=die, force=arcade)
         self.flush(self.lg.m, True)
         return self
+
+    def in_view(self, q, cam):
+        """whether a beam's or a spike's picture has a pattern on the window"""
+        names, dx, dy = self.d.grid[q[0]]
+        at = [i for i in range(names.shape[1]) if names[q[3]][i].any()]
+        return any(-8 < q[2] + dy + 8 * i - cam[1] - 36 < 212 for i in at) and -16 < q[1] + dx - cam[0] < 256
 
     def holes(self, p):
         """the code in the first hole of the keys' map (msx/v9k/v9ram8.inc) as it was laid; what the queue of names came to"""
@@ -423,8 +429,10 @@ class Check(r7pix.Check):
             n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())
             self.arc["equal"] += not n
             self.arcs.append((t, n))
-            self.lists(t, s, objs)
-            a, b = (collections.Counter(map(tuple, w)) for w in (s["grid"], grid))
+            plain = lambda n: n - self.o["N8_TURTOP"] + self.o["N8_TURRET"] if not isinstance(n, str) and self.o["N8_TURTOP"] <= n < self.o["N8_TURTOP"] + 7 \
+                else n - self.o["N8_SOLF"] + self.o["N8_SOL"] if not isinstance(n, str) and self.o["N8_SOLF"] <= n < self.o["N8_SOLF"] + 16 else n                 # noqa: E731
+            self.lists(t, s, [[plain(q[0])] + q[1:] for q in objs])
+            a, b = (collections.Counter(tuple(q) for q in w if self.in_view(q, cam)) for w in (s["grid"], grid))
             for what, q in (("the grid: in both", a & b), ("the grid: MAME's alone", a - b), ("the grid: the ROM's alone", b - a)):
                 self.arc[what] += sum(q.values())
                 if "alone" in what and q:
