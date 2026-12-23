@@ -38,6 +38,13 @@ m7_qh:     equ M7_W+1           ;   its first one's and
 m7_qt:     equ M7_W+2           ;   its next free place, from M7_Q
 m7_at:     equ M7_W+3           ; the picture's first entry behind the flights' covering cells
 m7_n0:     equ M7_W+4           ; m7_cov's: the first covering cell at the table's end
+m7_fb:     equ M7_W+5           ; m7_bal's: 2 x EB_N, a fireball's first tick and the picture that drew it last, by its place in eb_tab
+m7_tu:     equ M7_W+45          ; m7_fx's: a turret's energy and its hit's two ticks, by its record (13)
+m7_bx:     equ M7_W+58          ; m7_l3's: the bridge's three lights, each one's ticks (msx/v9k/v9map7.asm r4_rnd: FFh, not yet there),
+m7_tkl:    equ M7_W+61          ;   cr_tk at the last picture
+        if m7_tkl+1 > M7_W5
+        error "msx/v9k/v9ram7.inc: v9mach7.asm's bytes reach the boss's"
+        endif
 ; --- routines of msx/v9k/v9mach7.asm in the first room (checked there), and m4_cut of msx/v9k/v9r4.asm (checked there)
 M7_CQ:     equ M7_R1            ; a new cell's copy, in CMDB (m4_cu): to the V9990, or into the queue while it copies
 M7_QW:     equ M7_R1+87         ;   all that wait copied, the V9990 idle (the picture's end)
