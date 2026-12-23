@@ -391,7 +391,8 @@ function LEG.off(go, x) local jumped return function(s, t)
   if s.state ~= 0 then return go end
   return go_to(s, t, x, "punch")
 end end
--- both robots kept at 1 point and killed by one shot of weapon 3 out of a jump, he at the left of both
+-- both robots kept at 1 point, to die close together, by weapon 3 out of a jump, he at the left of both (one shot for both was meant: they stood 272 to 288 px apart,
+-- out of its reach, and died 96 ticks apart)
 function LEG.both(limit) return function(s, t, mem)
   local c, a = find(s, B2C), find(s, B2A)
   if not c or not a then return s.tick - leg_t < 200 and "-" or nil end

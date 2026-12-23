@@ -20,7 +20,7 @@ MAP6MK_IN := 1
 #     n8l       the lifts up, down, halfway, left on their way; the floors' ends; a fall beside a lift
 #     n8p       the sniper and his rifle, every pickup and the crate, the weapons in their aims
 #     n8ka      $2A killed first
-#     n8kb      both killed by one shot of weapon 3 (their energies poked to 1)
+#     n8kb      both killed one soon after the other (their energies poked to 1): 96 ticks; they stood 272 to 288 px apart, out of one shot's reach
 #     n8x       both killed with everybody else alive (their energies poked)
 #     n8f       the fight from every place: between them, crouched, jumping, at the right of both, at the left; off the top floor by lift 6
 #               and back; then both killed from outside
