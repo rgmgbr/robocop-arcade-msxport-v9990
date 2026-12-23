@@ -85,12 +85,14 @@ b6v_on: cp 2
         ld hl,FAR_AT
         call b6_l29
         call m8_bck             ; (oc7) who is alive on 4F to 6F waits outside again (msx/v9k/v9hud8.asm)
+b6v_bar:
         ld a,C6_HP/8            ; (hud_enemy_init: the bar's cell is $2C's energy >> 3, the last made: 3, so that $2A's 50 fill its eight from 24 up)
         ld (b_step),a
         ld a,1
         ld (b_on),a
         call b6v_br
         xor a                   ; (state 4 runs in the robots' own tick already: the camera is his again from here on, MAME n8n 3513)
+b6v_cam:
         ld (cam_blk),a
         ret
 b6_fight:
