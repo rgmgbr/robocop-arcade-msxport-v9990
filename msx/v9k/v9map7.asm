@@ -281,6 +281,7 @@ r4_end:                         ; (FAR34's fl_go: the clear's text over, the dis
         ld hl,r4_in35           ; (oc2) round 8: its text, its set, its restart (this file once more, FAR50; never back)
         ld a,FAR50_BANK
         jp far_go
+        ds 23, 0                ; (the build's end stood here: what round 7 runs of this bank stays at its place)
         else
         di                      ; the game ends here in this build
         call r4_off
