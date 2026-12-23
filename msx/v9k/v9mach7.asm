@@ -19,6 +19,7 @@
         include "v9ram4.inc"    ; page 0, the segments, the hooks
         include "v9ram7.inc"
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
+        include "T7_pens.inc"   ; the windows' black pen
 
         if (EB_LEN != 16) | (en_y != en_x+2)
         error "msx/v9k/v9mach7.asm: the bullets' table or a block's fields moved"
@@ -668,6 +669,28 @@ h7_shs: ld a,(pk_f)             ; (nf8; H4_SH) a shot spent in this tick (m7_sh)
         error "msx/v9k/v9ram7.inc: M7_SO is not msx/v9k/v9mach7.asm's"
         endif
 m7c_e:  org m7c_o+(m7c_e-m7c_s)
+        dw M7_R3, m7d_e-m7d_s
+m7d_o:  org M7_R3
+m7d_s:
+h7_vi:  ld a,(V9_HOLD)          ; (m4_vi, a new picture at the boss's place, the interrupts off) his band writes bank 0's entries 3 to 14 from line
+        ld hl,flow              ; 55 on, the windows' black pen among them: its own dark grey there while he plays, black while a window
+        or (hl)                 ; comes, stands or opens (a new life's first picture, the round's end)
+        ld hl,h7_ltp
+        jr z,h7vi1
+h7_ltz: ld hl,h7_ltb            ; (msx/v9k/v9r4.asm m4_w, msx/v9k/v9map7.asm r4_lcl: a window from here on) black
+h7vi1:  ld de,SWRAM+M7_LTPEN
+        ld bc,3
+        ldir
+        ret
+h7_ltp: db M7_LTR, M7_LTG, M7_LTB
+h7_ltb: db 0, 0, 0
+        if $ > M7_R3E
+        error "msx/v9k/v9mach7.asm: the third room"
+        endif
+        if (h7_vi != M7_VI) | (h7_ltz != M7_LTZ)
+        error "msx/v9k/v9ram7.inc: M7_VI or M7_LTZ is not msx/v9k/v9mach7.asm's"
+        endif
+m7d_e:  org m7d_o+(m7d_e-m7d_s)
         dw X31_pr_1, 3
         jp h7_pr
 

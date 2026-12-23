@@ -340,7 +340,7 @@ m4r0:   ld hl,(rx)
         jr nz,m4r8
         if V9R7                 ; high up on the bridge, in the last scene alone (N7_TMAP holds there: format.md 6)
         ld a,(X31_scn_cur)
-        sub 2
+        sub M7_SC0+2
         ld a,0
         jr nz,m4r8
         ld hl,(ay16)
@@ -475,6 +475,8 @@ m4_ae:  call X31_anchor         ; (called) the same, the number under the return
         if V9R7
 m4_vi:  ld a,(M4_AR)            ; (om2b) the boss's band at his place (format.md 6): on with the picture that switches the layers
         ld (lt_on),a
+        or a
+        call nz,M7_VI           ; its black pen by whether a window comes (msx/v9k/v9mach7.asm)
         else
 m4_vi:  ld a,(m4_cnx)           ; the car's band as the picture's
         ld (car_on),a
@@ -889,7 +891,7 @@ m4i_o:  org X31_scn_check
 m4i_s:
 m4_scn: ld de,(camxw)
         if V9R7
-        ld c,0                  ; the scene by the camera (the boss's place keeps the last one)
+        ld c,M7_SC0             ; the scene by the camera (the boss's place keeps the last one); they count from 4 (msx/v9k/v9shut4.asm s4_pen)
         ld hl,V4_SCN1-1
         or a
         else
@@ -913,6 +915,9 @@ m4s2:   ld a,(X31_scn_cur)
         jr z,m4s3
         ld a,c
         ld (X31_scn_cur),a
+        if V9R7
+        and 3
+        endif
         add a,a                 ; its record: 80 bytes a scene
         add a,a
         add a,a
@@ -1511,6 +1516,9 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         ld hl,flow
         or (hl)
         ret z
+        if V9R7
+        call M7_LTZ             ; (om2b) a window: the boss's band leaves its pen black
+        endif
         ld hl,FAR_AT
         ld a,FAR37_BANK
         jp fx_far

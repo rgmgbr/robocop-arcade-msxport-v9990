@@ -157,7 +157,7 @@ def main(argv):
     assert h[E["V9_SW_LT"]:E["V9_SW_LT"] + 39] == bytes(band), "the head's band run is not n7_bplain"
     inc("T7_pens.inc", [f"M7_PEN: equ {black[0]}                  ; bank 0's black in every scene",
                         f"M7_LTPEN: equ {E['V9_SW_LT'] - E['V9_SW_BLANK'] + k}               ; its place in the boss's band's run in the blank's runs (from SWRAM on), which writes it too",
-                        "m7_ltpen: db " + ", ".join(map(str, band[k:k + 3])) + "            ;   and what stands there in play"])
+                        *(f"M7_LT{q}: equ {v}" + ("                   ;   what stands there in play" if q == "R" else "") for q, v in zip("RGB", band[k:k + 3]))])
     key = [int.from_bytes(scn[80 * s:80 * s + 2], "little") for s in range(nscn)]
 
     # --- the equates

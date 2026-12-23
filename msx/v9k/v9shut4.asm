@@ -1393,12 +1393,7 @@ s4rp1:  ld a,17
         out (V9_REG),a
         ret
 s4_pen: ld a,(st_map)           ; the black pen: A = its entry, DE = its pixels
-        cp 5
-        jr nz,s4pn2
-        ld a,M7_PEN             ; (om2b) map 5's: black in every scene
-        ld de,M7_PEN*1111h
-        ret
-s4pn2:  cp 3
+        cp 3
         jr nz,s4pn1
         ld a,(X31_scn_cur)      ; (nf2) map 3's by its scene
         add a,n5_pens&255
@@ -1423,6 +1418,9 @@ s4pn1:  ld a,(X31_scn_cur)
         ret z
         ld a,7
         ld de,07777h
+        ret c
+        ld a,M7_PEN             ; (om2b) map 5's scenes count from 4 (msx/v9k/v9r4.asm m4_scn), so that rounds 4 and 5 take their old time here:
+        ld de,M7_PEN*1111h      ; its pen, black in every scene. His band's run at the boss's place, which writes the entry too: m7_ltz (msx/v9k/v9mach7.asm)
         ret
 s4_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's scene run, C = its R#14
         call s4_pen
@@ -1446,8 +1444,7 @@ s4_kblk:                        ; the pen's entry black in the blank's scene run
         ld (hl),a
         inc hl
         ld (hl),a
-        ld de,s4_zero           ; (om2b) at map 5's boss's place his band writes the entry again: black there too
-        jr s4_klt
+        ret
 s4_krst:                        ; the pen's entry the scene's again (its record: entries 1-15 from +35) in the run; (EQ1) which writes it
         call s4_kadr            ; in the next blank
         push hl
@@ -1463,16 +1460,6 @@ s4_krst:                        ; the pen's entry the scene's again (its record:
         pop de
         ld bc,3
         ldir
-        ld de,m7_ltpen          ; (om2b) and the band's own again
-s4_klt: ld a,(st_map)           ; DE = 3 bytes for the black pen in the band's run (map 5's alone; C kept)
-        cp 5
-        ret nz
-        ld a,c
-        ld hl,SWRAM+M7_LTPEN
-        ex de,hl
-        ld bc,3
-        ldir
-        ld c,a
         ret
 s4_don: call s4_ce              ; (EQ1) the display on, D's black fill at its end (msx/v9k/v9boot.asm's order)
         ld c,082h
@@ -1534,7 +1521,7 @@ s4_f34: ld a,FAR34_BANK
         jp fx_far
         include "v9pal2.inc"    ; (hw61) v9_2pal, v9_pald
         include "T5_pens.inc"   ; (nf2) n5_pens: map 3's black pen by the scene (tools/v9k/nf2/mkv9p5.py)
-        include "T7_pens.inc"   ; (om2b) M7_PEN, M7_LTPEN, m7_ltpen: map 5's (tools/v9k/om2/mkv9p7.py)
+        include "T7_pens.inc"   ; (om2b) M7_PEN: map 5's (tools/v9k/om2/mkv9p7.py)
 s4_rdyc: db 4,24,11, 0,15,4     ; the texts' green and edge (msx/v9k/v9boot.asm vo_rdy)
 s4_zero: ds 48,0
         if (S5_C < S5_SV+24) | (S5_C+212 > 416) | (S5_SV < S5_BPAT/4) | (S5_SV+24 > 255)

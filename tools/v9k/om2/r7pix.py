@@ -335,7 +335,7 @@ class Check(n4chk.Check):
             new = r7cmp.death(tr)[1]
             tr = {n - (r7cmp.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + r7cmp.DRAW}
         self.begin(run, a, b or max(tr), step, bad)
-        self.arcm = None
+        self.arcm, self.arcs = None, []
         if arcade:
             import om3_state as ST
             ST.from_data(self.d)
@@ -465,13 +465,16 @@ class Check(n4chk.Check):
                 k9 -= 1
             nd = nd[k9:] or [0]
         self.res.append((p.n, p.tick, cam, max(nd), k, len(frames), hold, int(m.count.max())))
-        if self.arcm and p.tick in self.arcm.run.ticks:
+        t = p.tick + 1                                          # (the port's state before its tick n is MAME's after tick n; this picture is of the state after it)
+        if self.arcm and t in self.arcm.run.ticks and t in self.arcm.run.own:
             self.arc["ticks"] += 1
-            s = self.arcm.state(p.tick)
+            s = self.arcm.state(t)
             s["text"], s["blink"], s["red"] = st["text"], blink, st["red"]
             q = self.d.draw(s, limit=16)
             c = q.banks[np.arange(212)[:, None], q.ent]
-            self.arc["equal"] += not (frames[0] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).any()
+            n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())
+            self.arc["equal"] += not n
+            self.arcs.append((t, n))
         if max(nd) and len(self.sheet) < self.nbad:
             self.sheet.append((p.tick, cam, frames[int(np.argmax(nd))].copy(), want))
 

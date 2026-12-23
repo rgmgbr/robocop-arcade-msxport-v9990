@@ -45,4 +45,7 @@ M7_CVA:    equ M7_CV+18         ;   its operands: the low and the high byte of c
 M7_CVB:    equ M7_CV+21
 M7_CVM:    equ M7_CV+93         ;   its marks: 8 bytes, a row above the grid first
 M7_SO:     equ M7_R2            ; the walk over the solids near the window (A of them, HL = the routine for each)
+M7_VI:     equ M7_R3            ; (m4_vi, at the boss's place) his band's black pen by whether a window comes
+M7_LTZ:    equ M7_R3+12         ;   black from here on: a window
+M7_SC0:    equ 4                ; X31_scn_cur's first scene (msx/v9k/v9r4.asm m4_scn: 4, 5, 6)
 M7_CUT:    equ 11D0h            ; CMDB's command to the V9990

@@ -347,7 +347,7 @@ r4_gt:  push bc                 ; DE = 16 pens: the table of a byte's two pens a
         jp m4_cp9
 r7_gt1: ld de,M4_GMAP1          ; (msx/v9k/v9r4.asm m4_scn, a new scene, page 0 on R4_SEG) the hit flash's table of bank 1, where the last scene has
         ld a,(X31_scn_cur)      ; the robots' colours and the others the sniper's; the green copies made with the last table are forgotten
-        cp 2
+        cp M7_SC0+2
         jr nz,r7g1
         ld de,M7_GMAP1L
 r7g1:   ld hl,GT1
@@ -563,7 +563,8 @@ r4_ncmd:
 r7t_lcl: call T5_09             ; (om4) a tick's call: page 0 on the picture's segment, then on the rules' again (msx/v9k/v9rul7.inc)
         call r4_lcl
         jp T5_15
-r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 5: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
+r4_lcl: call M7_LTZ             ; (om2b) the boss's band leaves the windows' pen black (msx/v9k/v9mach7.asm)
+        ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 5: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
         jp fx_far
 
