@@ -69,7 +69,8 @@ ez_lv:     equ EZV+15           ; 3: the levels: the letters', the car's, the sk
 ez_ph:     equ EZV+18           ; the frame of the step's three
 ez_k:      equ EZV+19           ; the step
 ez_shn:    equ EZV+20           ; word: the pictures shown
-EZV_LEN:   equ 22
+ez_hs:     equ EZV+22           ; hs_on before state 4 (EZ_EXT)
+EZV_LEN:   equ 23
 EZ_P0:     equ ERAM             ; 2 x 1024: the pictures:
 EP_SX:     equ 0                ;   R#23, R#24,
 EP_SAT:    equ 2                ;   the sprite table's 66 entries,
@@ -330,15 +331,14 @@ eev1:   cp (hl)
         jr nz,eev1
         ret
 
-ee_rd:  ld b,4                  ; the waiting lists taken (4 frames at most: a line 227 without VR takes none)
+ee_rd:  ld de,8000              ; the waiting lists taken (line 227: a frame at most; 8,000 looks, some frames, should none be)
 eer1:   ld a,(ee_rdy)
         or a
         ret z
-        push bc
-        ld a,(V9_VBL)
-        call ee_vi
-        pop bc
-        djnz eer1
+        dec de
+        ld a,d
+        or e
+        jr nz,eer1
         ret
 
 ee_swr:                         ; at EE_SW (interrupts off, line 227, VR 1): what v9_irq's `call nz,swap` goes to: the lists that wait are the ones from now on
@@ -718,6 +718,24 @@ ezs3:   inc de
         ret
 
 ez_step:                        ; what the arcade's frame ez_f changes in the fades, and the sound
+        if EZ_EXT               ; the play time ($FFB21B: it runs through the ending too) stands for the frames that the port's lines add to state 4: a
+        ld hl,(ez_f)            ; record's TIME is the arcade's, however long the text is
+        ld de,EZ_S4
+        or a
+        sbc hl,de
+        jr nz,ezp8
+        ld a,(hs_on)
+        ld (ez_hs),a
+        xor a
+        jr ezp9
+ezp8:   ld de,EZ_EXT
+        or a
+        sbc hl,de
+        jr nz,ezp0
+        ld a,(ez_hs)
+ezp9:   ld (hs_on),a
+ezp0:
+        endif
         ld hl,(ez_f)
         ld de,EZ_STOP
         or a

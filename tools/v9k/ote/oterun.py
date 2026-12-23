@@ -73,6 +73,14 @@ class Film:
         return r, got
 
 
+def shown(m):
+    """the next whole frame as it is drawn, each line with its own colours (Machine.picture() has the moment's for all of them)"""
+    f, got = Film(m), []
+    while not got:
+        got = f.run(0.05)[1]
+    return got[0]
+
+
 def in_by_key(m, title=34.0):
     """START with the 0 key held; True at end_in's first instruction"""
     m.run(until=title)
@@ -123,9 +131,10 @@ def runs(m, a):
     return out
 
 
-def state1(m, bad, shots=None):
-    """from end_go's first instruction to end_in's: the round's last picture fades out"""
+def state1(m, bad, shots=None, step=0, slow=0):
+    """from end_go's first instruction to end_in's: the round's last picture fades out. STEP: first the same with the V9990's frame every STEP lines later"""
     f, g, bank, out = m.b.far(56), m.b.far(31), m.b.g["FAR56_BANK"], {}
+    start = m.clone() if step else None
     q = m.clone()                                                           # each dot's palette entry: the same memory with a palette that tells
     pal = np.ctypeslib.as_array(C_.cast(q.L.m_ptr(q.m, 3), C_.POINTER(C_.c_uint8)), (64, 4))
     pal[:, 0], pal[:, 1], pal[:, 2] = np.arange(64) & 31, np.arange(64) >> 5, 0
@@ -175,6 +184,26 @@ def state1(m, bad, shots=None):
         c = C.five(np.maximum(0, eight - np.array(lv)[grp][..., None]))
         return (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2]).astype(np.uint16)
     must, best = [pic(k) for k in range(C.S2 - C.S1 + 1)], None
+    for lines in range(0, 262, step) if step else ():
+        q = start.clone()
+        if slow:
+            q.L.m_set(q.m, 12, slow)
+        q.shift(lines)
+        q.torn(1)
+        may, qfilm, t1, seen, r = {0}, Film(q), q.t, 0, None
+        q.stop_at(f["ee_blk"], bank)
+        while r is None and may and q.t < t1 + 3:
+            r, got = qfilm.run(0.5)
+            for p in got:
+                may = {k for j in may for k in (j, j + 1) if k < len(must) and (p == must[k]).all()}
+                seen += 1
+                if not may:
+                    bad.append(f"state 1, {lines} lines later: frame {seen} is not the picture's fade")
+                    break
+        t = q.frames()
+        if may and (C.S2 - C.S1 not in may or q.t - t1 > 1.46 or (t["tn"] > 0).any()):
+            bad.append(f"state 1, {lines} lines later: at step {may} after {q.t - t1:.3f} s, {int((t['tn'] > 0).sum())} torn")
+        out["frames at other places of the two chips' frames"] = out.get("frames at other places of the two chips' frames", 0) + seen
     for d in range(-2, 5):
         n = np.clip((np.arange(len(seq)) - d) * CLK // 65536, 0, C.S2 - C.S1)
         off = [i for i, k in enumerate(n) if (seq[i] != must[k]).any()]
@@ -207,6 +236,167 @@ def state1(m, bad, shots=None):
     return out
 
 
+# --- the way out
+BONUS = 270000
+
+
+def bcd(m, a, n=4):
+    return int("".join(f"{m.peek(a + i):02x}" for i in range(n)))
+
+
+def table(m):
+    """BEST PLAYERS: [(name, score, round, minutes, seconds)]"""
+    t = m.b.g["hs_tab"]
+    r = [[m.peek(t + 16 * k + i) for i in range(16)] for k in range(10)]
+    return [("".join(chr(c) if 32 <= c < 127 else "." if c else "" for c in v[:8]), int("".join(f"{c:02x}" for c in v[8:12])), v[13], f"{v[14]:02x}:{v[15]:02x}") for v in r]
+
+
+def full(m):
+    """every record of the table made 99,000,000: nobody comes in"""
+    t = m.b.g["hs_tab"]
+    for k in range(10):
+        m.poke(t + 16 * k + 8, 0x99, 0, 0, 0)
+    v = sum(m.peek(t + i) for i in range(160))
+    m.poke("hs_sum", v & 255, v >> 8)
+    m.poke("hs_sig", m.b.far(15)["BT_SIG"] & 255, m.b.far(15)["BT_SIG"] >> 8)
+
+
+def way_out(m, bad, had, shots=None, low=False):
+    """from the end of state 6 to a new game. had: (score, lives) that the last round left"""
+    g, out = m.b.g, {}
+    f15, b15 = m.b.far(15), g["FAR15_BANK"]
+    t0 = m.t
+    if low:
+        full(m)
+    m.stop_at(m.b.far(34)["m2_rec"], g["FAR34_BANK"])
+    if m.run(3.0) is None:
+        bad.append("the record's place never came")
+        return out
+    m.go_on(m.b.far(34)["m2_rec"])
+    got = bcd(m, g["score"]) * 10 if g.get("SCORE_X10") else bcd(m, g["score"])
+    out["score"], out["lives"], out["map for RD"] = got, m.peek("lives"), m.peek("st_map")
+    if got != had[0] + BONUS or m.peek("st_map") != 8 or m.peek("lives") != had[1]:
+        bad.append(f"the score {had[0]} became {got}, lives {had[1]} -> {m.peek('lives')}, RD {m.peek('st_map')}")
+    play = f"{m.peek('hs_min'):02x}:{m.peek('hs_sec'):02x}"
+    m.stop_at(f15["x_bt_entry"], b15)
+    m.stop_at(f15["be_loop"], b15)
+    m.stop_at(m.b.far(3)["x_front"], g["FAR3_BANK"])
+    r, n = m.run(5.0), 0
+    if r != m.b.far(3)["x_front"]:
+        bad.append(f"no front after the ending: {r}")
+        return out
+    m.go_on(m.b.far(3)["x_front"])
+    r = m.run(4.0)
+    if low:
+        out["a score too low"] = "straight to the attract" if r is None else "the name entry all the same"
+        if r is not None:
+            bad.append("the name entry for a score under the table's")
+    else:
+        if r is None:
+            bad.append("no name entry")
+            return out
+        m.go_on(f15["x_bt_entry"])
+        r = m.run(4.0)
+        m.go_on(f15["be_loop"])
+        out["black before the name entry, s"] = round(m.t - t0, 2)
+        m.run(1.5)
+        if shots:
+            spng(shots / "out1_entry.png", shown(m))
+        for k in range(3):                                                  # its three letters: right a little, fire
+            m.joystick(8)
+            m.run(0.12 + 0.05 * k)
+            m.joystick(0)
+            m.run(0.1)
+            m.joystick(0x10)
+            m.run(0.1)
+            m.joystick(0)
+            m.run(0.25)
+        if shots:
+            spng(shots / "out2_named.png", shown(m))
+        t = table(m)
+        n = next((i for i, x in enumerate(t) if x[1] == got), None)
+        out["the record"] = n is not None and (n + 1, *t[n])
+        if n is None or t[n][2] != 8 or len(t[n][0]) < 3 or t[n][3] != play:
+            bad.append(f"the record is not right: {t}, the play time {play}")
+    m.joystick(0)
+    f3 = m.b.far(3)
+    m.stop_at(f3["bp_screen"], g["FAR3_BANK"])
+    if m.run(60.0) is None:
+        bad.append("BEST PLAYERS never came")
+        return out
+    m.go_on(f3["bp_screen"])
+    out["BEST PLAYERS after, s"] = round(m.t - t0, 1)
+    m.run(4.0)
+    if shots:
+        spng(shots / "out3_best.png", shown(m))
+    return out
+
+
+def new_game(m, bad, shots=None):
+    """START in the front: the story's pictures, then round 1 up to its tick 40, against those of a machine just powered"""
+    sys.path[:0] = [str(HERE.parent / "sim")]
+    from startany import TITLE, story
+    seen = []
+    ref = Machine(m.b, opl=1)
+    ref.run(until=TITLE)
+    for q in (ref, m):
+        p = story(q)
+        if p is None:
+            bad.append("START was not read" + (" after the ending" if q is m else ""))
+            return {}
+        press(q)
+        q.stop_at("tk_go", fn=lambda x: x.peek("cr_tk") >= 40 and x.peek("st_map") == 1)
+        r = q.run(60.0)
+        q.go_on("tk_go")
+        seen.append((p + [shown(q)], (r is not None, q.peek("st_round"), q.peek("lives"), q.peek("r_energy"), bcd(q, q.b.g["score"]), q.peek("cr_tk"))))
+    unlike = [int((a != b).sum()) for a, b in zip(seen[0][0], seen[1][0])]
+    if shots:
+        spng(shots / "out4_new_game.png", seen[1][0][-1])
+    if any(unlike) or seen[0][1] != seen[1][1]:
+        bad.append(f"the new game is not a first one's: dots unlike {unlike}, {seen[1][1]} for {seen[0][1]}")
+    return {"a new game": "as a first one's" if not any(unlike) and seen[0][1] == seen[1][1] else unlike, "its round, lives, energy, score": seen[1][1][1:5]}
+
+
+def sweep(m, step, data=None, parts=((40, 5.0), (2500, 6.0)), slow=0):
+    """from ez_lp on, at each part (the arcade's frame it begins at, seconds): the V9990's frame every STEP lines later against the V9958's (a real machine's two frames drift through every
+    place): each frame shown must be the model's picture of the arcade's frame it had before or of the next, none skipped. [(part, lines, what is wrong)]"""
+    f, w, bad, n = m.b.far(56), want(data), [], 0
+    m.torn(1)
+    for at, sec in parts:
+        m.stop_at(f["ez_lp"], m.b.g["FAR56_BANK"], lambda q: q.peek(f["ez_f"], 2) >= at)
+        if m.run(80.0) is None:
+            return bad + [(at, 0, "the place never came")]
+        m.go_on(f["ez_lp"])
+        for lines in range(0, 262, step):
+            q = m.clone()
+            q.torn(1)
+            q.L.m_set(q.m, 9, 0)
+            if slow:
+                q.L.m_set(q.m, 12, slow)
+            q.shift(lines)
+            now = q.peek(f["ez_f"], 2)
+            may, film, end, first = set(range(max(0, now - 2), now + 2)), Film(q), q.t + sec, True
+            while q.t < end and may:
+                for p in film.run(1.0)[1]:
+                    c = crc(p)
+                    may = {k for j in may for k in ((j, j + 1) if not first else (j,)) if k < len(w) and w[k] == c}
+                    first = False
+                    n += 1
+                    if not may:
+                        bad.append((at, lines, f"a frame that is not the model's, {end - sec - q.t:.2f} s in"))
+                        break
+            clock = (q.peek(f["ez_f"], 2) - now) / (q.t - end + sec)
+            if abs(clock - 57.444853) > 0.5:
+                bad.append((at, lines, f"the clock: {clock:.2f} a second"))
+            t = q.frames()
+            if (t["tn"] > 0).any():
+                bad.append((at, lines, f"{int((t['tn'] > 0).sum())} torn"))
+            if q.notes():
+                bad.append((at, lines, q.notes()[:80]))
+    print(f"oterun: {n} frames in {len(parts)} parts at every {step} lines of the two chips' frames" + (f", the processor slower by {slow} %" if slow else "") + f": {len(bad)} faults")
+    return bad
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("prefix")
@@ -219,16 +409,35 @@ def main():
     ap.add_argument("--shots", type=Path)
     ap.add_argument("--at", default="", help="of which arcade's frames (0: state 2's first), else every 256th of the V9990's")
     ap.add_argument("--data", type=Path)
+    ap.add_argument("--out", action="store_true", help="the way out too: the record, the name entry, BEST PLAYERS, a new game")
+    ap.add_argument("--sweep", type=int, default=0, help="instead: two parts of it with the V9990's frame every SWEEP lines later against the V9958's")
+    ap.add_argument("--low", action="store_true", help="with a table that the score does not get into")
     a = ap.parse_args()
     b = Build(a.prefix)
     m = Machine(b, opl=a.opl, phase=a.phase, noise=a.noise, slow=a.slow)
     bad = []
     if not (in_by_play(m, 9 if a.from9 else 8) if a.from9 or a.from8 else in_by_key(m)):
         sys.exit("oterun: the ending did not begin")
+    if a.sweep and (a.from9 or a.from8):
+        print("oterun:", state1(m, bad, None, a.sweep, a.slow))
+        for t in bad[:12]:
+            print("  BAD", t)
+        return bool(bad)
+    if a.sweep:
+        m.L.m_set(m.m, 12, 0)
+        for t in sweep(m, a.sweep, a.data, slow=a.slow)[:12]:
+            print("  BAD", t)
+            bad.append(t)
+        return bool(bad)
+    had = bcd(m, b.g["score"] if a.from9 or a.from8 else b.g["st_carry"]), m.peek("lives" if a.from9 or a.from8 else b.g["st_carry"] + 4)
     if a.from9 or a.from8:
         print("oterun:", state1(m, bad, a.shots))
-    r = states26(m, bad, a.shots, a.data, [int(t) for t in a.at.split(",") if t])
-    print("oterun:", r)
+    print("oterun:", states26(m, bad, a.shots, a.data, [int(t) for t in a.at.split(",") if t]))
+    if a.out:
+        print("oterun:", way_out(m, bad, had, a.shots, a.low))
+        print("oterun:", new_game(m, bad, a.shots))
+        if m.notes():
+            bad.append("notes: " + m.notes()[:300])
     for t in bad[:12]:
         print("  BAD", t)
     return bool(bad)
