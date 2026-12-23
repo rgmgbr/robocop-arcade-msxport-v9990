@@ -72,11 +72,9 @@ m8_pic: ld hl,M8_NQ
         ld (de),a
         ld (m8_qp),de
         ret
-; Step oc5's: the two big robots' names, in the pictures whose layer A is theirs (M4_AR 1). DE = the queue's next free place, which it gives back (M8_NQE:
-; the queue's end; a byte must be left for the list's end). When m8_vf has just turned 1 (m8_vp is 3 in that picture) the layer is empty: the robots
-; whole. What the queue has no room for goes out by H8_ROB, in the same blank. (m8_left) = the lines that this blank has for names (msx/v9k/v9ram8.inc: what
-; a row takes); it takes off what it uses, and the ring's row waits for the next picture when nine are not left
-m8_rob: ret
+; (m8_rob, the two big robots' names in the pictures whose layer A is theirs: msx/v9k/v9boss8.asm. DE = the queue's next free place, in and out. When
+; m8_vf has just turned 1 (m8_vp is 3 in that picture) the layer is empty. Their names go out by H8_ROB, in the same blank, behind the queue; they take
+; off (m8_left), the lines that this blank has for names, what they use, and the ring's row waits for the next picture when nine are not left)
 
 m8_vw:  ld (hl),a               ; layer A changes hands with this picture: its bank and bank 3's colours, for its blank (M8_VI)
         push de
