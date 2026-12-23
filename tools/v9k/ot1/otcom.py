@@ -4,7 +4,8 @@
 jy1's modules (tools/v9k/jy1: jycom.py's pictures, runs and trace, jylines.py's counting), as step oc1 used them, with round 9's
 stage, types, stretches and runs ($JY_RUNS, default ~/msxports-work/v9k/ot1_runs/mame; $JY_OUT, default beside it: out).
 
-    otcom.py <a script of jy1 without .py> [its arguments]      runs that script's main() on round 9's runs
+    otcom.py <a script of jy1 or oc1 without .py> [its arguments]      runs that script's main() on round 9's runs, oc1's with the
+                                                                 constants of OC1 below in the place of round 8's
     otcom.py passkeys RUN                                        that run's keys by pass, each from the first lag pass before its tick
                                                                  (tools/mamewalk_map7.lua's walk "after")
 """
@@ -52,10 +53,49 @@ def world(which):
     return J._gfx[("w", which)]
 
 
-J.world = world
 PEOPLE = {0x01, 0x02, 0x1D, 0x27, 0x28}
 BOSSES = {0x25}
 LAYER_A = {0x18, 0x17, 0x25}        # the plan's 3.1: beams and spike in layer A during the climb, $25 in the fight
+
+
+# The talk's box: talk_type ($1AB68) writes 14 x 7 cells $256C (palette 2, tile $56C: black) into the front layer's RAM in the tick
+# in which $FFB235 goes from 4 to 6; nothing takes them away before the round's end.
+TALK = (784, 288, 14, 7, 0x256C)
+_world, _picture = world, J.picture
+_box = [False]
+
+
+def world_talk(which):
+    w = _world(which)
+    if which != "front" or not _box[0]:
+        return w
+    if "talk" not in J._gfx:
+        x, y, n, m, word = TALK
+        t = J.tiles("front")
+        num = J.V.REGIONS[J.V.TABLES["front"][2]][2] + (word >> 12) * 16 + t[(word & 0xFFF) % len(t)].T.astype(np.int64)
+        a = w[0].copy()
+        a[y:y + 16 * m, x:x + 16 * n] = np.tile(np.where(num % 16 > 0, num, -1), (m, n))
+        J._gfx["talk"] = (a,) + w[1:]
+    return J._gfx["talk"]
+
+
+def talk_tick(run):
+    """The first tick with the talk's box on the picture (None: the run has no talk)."""
+    if not hasattr(run, "_talk"):
+        run._talk = next((t for t, tr in sorted(run.trace.items()) if tr["t02"] == 6), None)
+    return run._talk
+
+
+def picture(run, fi, sprite_tick, words, flash=True):
+    t = talk_tick(run)
+    _box[0] = t is not None and int(run.ftick[fi]) >= t
+    try:
+        return _picture(run, fi, sprite_tick, words, flash)
+    finally:
+        _box[0] = False
+
+
+J.world, J.picture = world_talk, picture
 
 
 def stretch(tr):
@@ -102,6 +142,22 @@ def kind(owner, code, tr):
 L.kind = kind
 
 
+THINGS = ("lift", "laser $18", "spike $17", "bar $11", "turret $1F", "robot $1C", "ED-209 $25", "missile $26", "kidnapper $27", "president $28")
+OC1 = {"ocdepth": {"THINGS": THINGS}}   # the constants of oc1's scripts that name round 8's things
+
+
+def oc1(name):
+    """The module of oc1's script with round 9's common part and constants."""
+    sys.modules["occom"] = sys.modules[__name__]
+    if str(HERE.parent / "oc1") not in sys.path:
+        sys.path.append(str(HERE.parent / "oc1"))
+    m = importlib.import_module(name)
+    for k, v in OC1.get(name, {}).items():
+        assert hasattr(m, k), (name, k)
+        setattr(m, k, v)
+    return m
+
+
 def passkeys(run):
     import re
     passes, last = 0, None
@@ -119,4 +175,7 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     if sys.argv[1] == "passkeys":
         sys.exit(passkeys(sys.argv[2]))
-    importlib.import_module(sys.argv[1]).main([sys.argv[1]] + sys.argv[2:])
+    if (HERE.parent / "oc1" / (sys.argv[1] + ".py")).exists():
+        oc1(sys.argv[1]).main([sys.argv[1]] + sys.argv[2:])
+    else:
+        importlib.import_module(sys.argv[1]).main([sys.argv[1]] + sys.argv[2:])
