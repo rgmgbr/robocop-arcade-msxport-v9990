@@ -126,8 +126,8 @@ fb_end: ld hl,r4_in35           ; the round's end (page 0 on the BIOS, the round
         jr nz,f35a
 f35c:   ld a,FAR45_BANK         ; (om2) round 6's to round 7 the same way (msx/v9k/v9map7.asm)
         jr f35b
-f35:    ld a,(st_map)           ; HL = an entry of FAR35's; (nf2) on map 3 the same entry of FAR41's (msx/v9k/v9map5.asm), (om2) on map 5
-        cp 5                    ; of FAR45's (msx/v9k/v9map7.asm)
+f35:    jp f35d                 ; HL = an entry of FAR35's; (nf2) on map 3 the same entry of FAR41's (msx/v9k/v9map5.asm), (om2) on map 5
+f35e:   cp 5                    ; of FAR45's (msx/v9k/v9map7.asm), (oc2) on map 6 of FAR50's: asked at the bank's end, the rest stays at its place
         jr z,f35c
         cp 3
         ld a,FAR41_BANK
@@ -209,6 +209,11 @@ sc_pale:
         if sc_pale-sc_palr+3 > 64
         error "msx/v9k/v9bflow.asm: sc_palr passes CELLBUF's first 64 bytes"
         endif
+f35d:   ld a,(st_map)           ; (oc2) f35's first question
+        cp 6
+        jp nz,f35e
+        ld a,FAR50_BANK
+        jp fx_far
 
         ds fb_endx-$, 0         ; the entries' fixed places (msx/equ.inc)
         jp fb_end

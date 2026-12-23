@@ -4,8 +4,8 @@
 - map 5's places in page 1's RAM copy (msx/v9k/v9gate5.asm j5_hook, in FAR47): each puts back what the ROM has there;
 - played in the small machine (tools/v9k/sim): whatever round was played before, a round's code in RAM is the one that a fresh machine gives it, but for the
   rooms where the rounds keep their own code; the 7 key at START and round 6's end lead to round 7's text, RoboCop's start and thirty ticks a second; the
-  pilot (tools/v9k/om2/r7pilot.py) goes to the boss, who comes 63 ticks after the boss point as the arcade's, beats him, and the game ends with the bonus of
-  50,000 and its record; he comes back where he died, with a life less."""
+  pilot (tools/v9k/om2/r7pilot.py) goes to the boss, who comes 63 ticks after the boss point as the arcade's, beats him, and the game goes on after the
+  bonus of 50,000 (to round 8 since step oc2: tests/test_oc2.py; before it to its record and the front); he comes back where he died, with a life less."""
 import importlib.util
 import re
 import shutil
@@ -25,9 +25,9 @@ if PRE and not Path(PRE + ".far47.labels").exists():
 
 
 # --- FAR45's entries
-def entries(text):
-    """an engine's jump table: the routines' names in order, from the bank's start to the table's check"""
-    t = text[text.index("\n        org FAR_AT"):]
+def entries(text, r8=False):
+    """an engine's jump table: the routines' names in order, from the bank's start to the table's check; r8: as round 8 has it (oc2: FAR50, the same source with V9R8 1)"""
+    t = re.sub(r"(?s)\n        if V9R8\n(.*?)\n        else\n(.*?)\n        endif", r"\n\1" if r8 else r"\n\2", text[text.index("\n        org FAR_AT"):])
     return [m[1] for m in re.finditer(r"(?m)^(?:\w+:)?\s+jp (\w+)", t[:t.index("\n        if ", 10)])]
 
 
@@ -41,6 +41,7 @@ class Entries(unittest.TestCase):
         a, b = (entries((V9 / f).read_text()) for f in ("v9map4.asm", "v9map7.asm"))
         self.assertGreater(len(a), 15)
         self.assertEqual(self.wrong(a, b), [])
+        self.assertEqual(len(entries((V9 / "v9map7.asm").read_text(), True)), len(a))       # (round 8's)
         self.assertTrue(self.wrong(a, b[:8] + [b[9], b[8]] + b[10:]))
         self.assertTrue(self.wrong(a, b[:-1]))
 
@@ -171,7 +172,7 @@ class Played(unittest.TestCase):
         else:
             self.fail("no bonus")
         m.run(until=end)
-        self.assertEqual((m.peek("st_map"), m.peek("flow"), m.notes()), (0, 0, ""))
+        self.assertEqual((m.peek("st_map"), m.peek("flow"), m.notes()), (6 if Path(PRE + ".far50.labels").exists() else 0, 0, ""))     # (round 8 since step oc2)
 
     def test_he_comes_back_where_he_died(self):
         m = self.new(0, 3)

@@ -1041,9 +1041,8 @@ ecl_v9s:
         add hl,de
         ld (clr_vt),hl
 ecl_v9a:
-        ld a,FAR34_BANK
-        ld hl,FAR_AT+24
-        jp fx_far
+        jp ecl_v96              ; (oc2: round 8's, at the bank's end, so that what the closed rounds run of this bank stays at its place)
+        ds 5, 0
 ECL_V9S:   equ 28               ; (m2r5) the set-up took 25 VBLs in TLE and 27 in KRGF (the shown sprites), the $30 a VBL
                                 ; later: its $30 330 VBLs after the jingle, as the arcade's 3001 -> 3331, within 2 VBLs
 ECL_V9S2:  equ 20               ; (EQ1) map 2's and map 3's: their $30 329 VBLs after the jingle on the course to each round's end (the event
@@ -1053,4 +1052,30 @@ ECL_V9S5:  equ 13
         if FAROUT21             ; (oc0) FAR21's one routine that every map's row jobs run (msx/vscroll_far.asm lv_trim)
 cgt_jp: jp x_cg_trim
         include "cagetrim.asm"
+        endif
+        if D4_ON
+gi_d7:  bit 7,a                 ; (msx/gameinit_far.asm) (om2) the 7 key: round 7 (the OMNI headquarters, map 5), its text first
+        ld b,7
+        jr z,gi_d71
+        ld a,1                  ; (oc2) the 8 key (the matrix's row 1, bit 0): round 8 (OMNI's own building, map 6), its text first
+        call kb_row
+        rrca
+        jp c,gi_d4
+        ld b,8
+gi_d71: jp gi_d43
+        endif
+        if V9K
+ecl_v96:                        ; (x_ed_clr, at the jingle) (oc2) map 6's $30 as the arcade's, 327 frames after the jingle (step oc1's n8e: 469 -> 796);
+        ld a,(st_map)           ; without this 342. (Round 7's comes 351 after it: a closed round)
+        cp 6
+        jr nz,ecl_v97
+        ld hl,(clr_vt)
+        ld de,ECL_V9S8
+        add hl,de
+        ld (clr_vt),hl
+ecl_v97:
+        ld a,FAR34_BANK
+        ld hl,FAR_AT+24
+        jp fx_far
+ECL_V9S8:  equ 14
         endif

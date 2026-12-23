@@ -327,9 +327,9 @@ mp_row: ld hl,mp_bank4          ; A = a set's map (mp_set's): HL -> its 9 banks
         ld hl,mp_bank3
         cp 3
         ret z
-        ld hl,mp_bank7          ; (om2) map 5's: msx/v9k/v9boot.asm, before M2X_AT
+        ld hl,mp_bank7          ; (om2) map 5's: msx/v9k/v9boot.asm, before M2X_AT; (oc2) map 6's by it until its own (step oc5)
         cp 5
-        ret z
+        ret nc
         dec a
         ld l,a
         ld h,0

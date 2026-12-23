@@ -497,7 +497,11 @@ V9ROOMS ?= MUS:1800*10 MAP:0C00 BIKE+1:0D40 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR
 	FAR7:1800 FAR38:0880-1080 FAR16:1880 FAR17:1880 FAR37:1880
 # ROUND 8 (the code's map 6) and what comes after it: the same lists as round 5's and 7's above, placed after them. V9R8BANKS whole banks (FARn=!file.asm, the numbers going on
 # from FAR49; NAME=file, side by side), V9R8BANK0 what begins with 64 zero bytes, V9R8TAILS ZX0 streams (NAME=file: into V9ROOMS, then over the ends of the effects' banks)
-V9R8BANKS ?=
+#   (oc2) ROUND 8, OMNI's own building (the code's map 6): FAR50 its page 0, its loader and its flow (msx/v9k/v9map7.asm once more), FAR51 the crowd's gate, the hooks and the
+#   places in RAM, FAR52 the type bank, FAR53 what page 0 draws beside the crowd, the two robots and their fight (the map's boss bank); M6 and S6 its grid and its spawn list,
+#   as mkrom writes them (the map stays in V9LATER: its old places are rounds 5's and 7's banks')
+V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/v9gate8.asm FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm \
+	M6=$(BUILD)/rom/map6_map.bin S6=$(BUILD)/rom/spawn6.bin)
 V9R8BANK0 ?=
 V9R8TAILS ?=
 V9R8ARGS = $(if $(V9ZT_ON),$(foreach b,$(V9ROOMS),--room $(b)) $(foreach b,$(V9PIECES),--piece $(b)) $(foreach b,$(V9PATS) $(V9R8TAILS),--stream $(b)) \

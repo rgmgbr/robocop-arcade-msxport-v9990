@@ -1721,13 +1721,20 @@ j4_hook:
         db 0C3h
         dw J4_LT
 j4_hke:
-r47_on: ld hl,r5_offf           ; (om2; r45_on's) map 5's places out (msx/v9k/v9gate7.asm: r5_offf's place in its bank), map 4's in or out,
-        call r47_f              ; map 5's in
+r47_on: ld hl,r5_offf           ; (om2; r45_on's) map 5's places out (msx/v9k/v9gate7.asm: r5_offf's place in its bank), (oc2) map 6's (v9gate8.asm),
+        ld a,FAR51_BANK         ; map 4's in or out, map 5's or 6's in
+        call fx_far
+        ld hl,r5_offf
+        call r47_f
         call r4_on
         ld a,(st_map)
-        cp 5
-        ret nz
         ld hl,r5_onf
+        cp 5
+        jr z,r47_f
+        cp 6
+        ret nz
+        ld a,FAR51_BANK
+        jp fx_far
 r47_f:  ld a,FAR47_BANK
         jp fx_far
         if j4_hke-j4_hook+2-8*J4_HOOKS

@@ -71,10 +71,14 @@ sih5:   cp 3                    ; (nf2) map 3: the same slots, its own bytes (EX
         ld a,FAR43_BANK
         call fx_far
         jr sih6
-sih7:   cp 5                    ; (om2) map 5: its places in the RAM code (FAR47's); no first run of crowd slots (the fighters' bytes lie
-        jp nz,si_xs9            ; there: msx/ram.inc FF_ST), the second run (page 0's) empty
-        ld hl,r5_ramf
-        ld a,FAR47_BANK
+sih7:   ld hl,r5_ramf           ; (om2) map 5: its places in the RAM code (FAR47's); no first run of crowd slots (the fighters' bytes lie
+        cp 5                    ; there: msx/ram.inc FF_ST), the second run (page 0's) empty; (oc2) map 6 the same (FAR51's)
+        ld b,FAR47_BANK
+        jr z,sih8
+        cp 6
+        ld b,FAR51_BANK
+        jp nz,si_xs9
+sih8:   ld a,b
         call fx_far
         call xs_clrb
         jp si_xs9
