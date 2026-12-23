@@ -128,7 +128,12 @@ x_b6_wo:                        ; msx/enemies.asm en_step sends the street slot'
         jp mapa
 x_b6_feed:                      ; (the V9958's job)
         ret
-b6_clr: ld a,0Fh                ; phase 3, the clear: the locks, then ED-209's (msx/far2.asm x_ed_clr: RoboCop holsters his gun, the sounds, the
+b6_clr: ld a,(clr_vt+1)         ; (ck8b) the shutter's sound $30 comes 327 VBLs after the jingle began, which without an OPL4 holds the effects' one
+        cp 2                    ; slot for 340 with priority 3, and round 8 closed in silence: from the clear's VBL 512 on (the shutter's event: 554,
+        jr c,b6c_l              ; msx/far2.asm ecl_tab) nothing keeps the $30 out. It takes the jingle's last fifth of a second, all but silent
+        xor a                   ; (rounds 2's and 5's: msx/v9k/v9shut4.asm s4ro7)
+        ld (pcm_s+14),a         ; (msx/sound.asm PS_PRI)
+b6c_l:  ld a,0Fh                ; phase 3, the clear: the locks, then ED-209's (msx/far2.asm x_ed_clr: RoboCop holsters his gun, the sounds, the
         ld hl,cam_blk           ; shutter, the award, fg_next)
         or (hl)
         ld (hl),a
