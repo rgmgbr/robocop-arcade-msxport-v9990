@@ -144,15 +144,8 @@ r4_ob:  ld a,(st_map)           ; (nf2; om2: one routine) HL = the entry that ca
 r4_oc:  cp 4                    ; of that round's own bank (msx/v9k/v9map5.asm, v9map7.asm: the same table at the same places), and this one is
         ret z                   ; left. (r4_oc: A = the map; DE spent)
         pop de
-        cp 3
-        ld a,FAR41_BANK
-        jr z,r4ob1
-        ld a,(st_map)           ; (oc2) map 6's: FAR50 (msx/v9k/v9map8.asm)
-        cp 6
-        ld a,FAR50_BANK
-        jr z,r4ob1
-        ld a,FAR45_BANK
-r4ob1:  jp fx_far
+        jp r4_od                ; (oc2: at the bank's end, so that what round 4 runs of this bank stays at its place)
+        ds 8, 0
 
 r4_off:                         ; the V9990's interrupts off, its flags cleared
         ld a,9
@@ -556,4 +549,13 @@ q4_rfl:                        ; (hw61r) v9pic4.asm's q4o3 goes on here (the HUD
         xor a
         ld (G_ON),a
         ret
+r4_od:  cp 3                    ; (r4_oc) FAR41 on map 3, FAR45 on map 5, (oc2) FAR50 on map 6 (msx/v9k/v9map8.asm)
+        ld a,FAR41_BANK
+        jr z,r4od1
+        ld a,(st_map)
+        cp 6
+        ld a,FAR50_BANK
+        jr z,r4od1
+        ld a,FAR45_BANK
+r4od1:  jp fx_far
 r4_x:                           ; FAR35's end

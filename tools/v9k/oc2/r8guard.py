@@ -13,29 +13,41 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim"))
-from machine import KEY, Build, Machine, enter  # noqa: E402
+from machine import Build, Machine, S, enter  # noqa: E402
 
 LOW, HIGH = 0xC000, 0xF380
+LATE = []                                                                   # by game: how much later the new build's first tick came, in microseconds
 WAYS = (0x08, 0x08, 0x08, 0x08, 0x04, 0x01, 0x02, 0x09, 0x0A, 0x05, 0x06, 0x00)
 
 
-def play(build, rnd, seed, ticks):
-    """the memory at each tick, one row a tick; what the machine noted"""
+def play(builds, rnd, seed, ticks):
+    """for each build the memory at each tick, one row a tick, and what its machine noted. The set-ups differ by some microseconds (msx/v9k/v9gate4.asm r47_on asks for one map more), and a tick
+    that ends at a frame's edge would fall on the other side of it: at the first tick the machine that is ahead waits for the other (told: LATE)"""
     r = random.Random(seed)
     opl, phase = r.randrange(2), r.randrange(262)
-    m = Machine(build, opl, phase, 0, 0)
-    ram = np.ctypeslib.as_array(C.cast(m.L.m_ptr(m.m, 9), C.POINTER(C.c_uint8)), (0x4000,))     # (page 3: the mapper's segment 0)
-    m.run(until=8.0)
-    enter(m, rnd)
-    m.stop_at("tk_go")
-    out, way, fire, left = [], 0, 0, 0
-    while len(out) < ticks and m.run(20.0) is not None and m.peek("st_map"):
-        out.append(ram[LOW - 0xC000:HIGH - 0xC000].copy())
-        if left == 0:
-            way, fire, left = r.choice(WAYS), r.choice([0, 0x10, 0x10, 0x20, 0x30]), r.randrange(2, 20)
-        left -= 1
-        m.joystick(way | (fire if left & 2 else 0))
-    return np.array(out), m.notes()
+    ms = [Machine(b, opl, phase, 0, 0) for b in builds]
+    for m in ms:
+        m.run(until=8.0)
+        enter(m, rnd)
+        m.stop_at("tk_go")
+        m.run(20.0)
+    t = [m.L.m_t(m.m) for m in ms]
+    for m, a in zip(ms, t):
+        m.L.m_set(m.m, 13, max(t) - a)
+    LATE.append((t[0] - t[1]) / S * 1e6)
+    out = []
+    for m in ms:
+        ram = np.ctypeslib.as_array(C.cast(m.L.m_ptr(m.m, 9), C.POINTER(C.c_uint8)), (0x4000,))     # (page 3: the mapper's segment 0)
+        q, rows, way, fire, left, go = random.Random(seed + 1), [], 0, 0, 0, True
+        while go and len(rows) < ticks and m.peek("st_map"):
+            rows.append(ram[LOW - 0xC000:HIGH - 0xC000].copy())
+            if left == 0:
+                way, fire, left = q.choice(WAYS), q.choice([0, 0x10, 0x10, 0x20, 0x30]), q.randrange(2, 20)
+            left -= 1
+            m.joystick(way | (fire if left & 2 else 0))
+            go = m.run(20.0) is not None
+        out.append((np.array(rows), m.notes()))
+    return out
 
 
 def main():
@@ -51,7 +63,7 @@ def main():
     out = left_out(b[0])
     for rnd in a.rounds:
         for g in range(a.games):
-            (x, nx), (y, ny) = (play(q, rnd, 100 * rnd + g, a.ticks) for q in b)
+            (x, nx), (y, ny) = play(b, rnd, 100 * rnd + g, a.ticks)
             n = min(len(x), len(y))
             d = x[:n] != y[:n]
             if not a.all:
@@ -60,7 +72,7 @@ def main():
             t = np.flatnonzero(d.any(1))
             ok = not len(at) and len(x) == len(y) and nx == ny
             bad += not ok
-            print(f"round {rnd}, game {g}: {n} ticks ({len(x)}, {len(y)}): " + ("the same" if ok else f"{len(at)} places, from tick {t[0] if len(t) else '-'}: " + " ".join(f"{LOW + k:04X}" for k in at[:24])), flush=True)
+            print(f"round {rnd}, game {g}: {n} ticks ({len(x)}, {len(y)}), {LATE[-1]:+.1f} us: " + ("the same" if ok else f"{len(at)} places, from tick {t[0] if len(t) else '-'}: " + " ".join(f"{LOW + k:04X}" for k in at[:24])), flush=True)
     return bool(bad)
 
 

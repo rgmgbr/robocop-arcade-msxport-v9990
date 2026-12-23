@@ -1054,3 +1054,14 @@ ECL_V9S5:  equ 13
 cgt_jp: jp x_cg_trim
         include "cagetrim.asm"
         endif
+        if D4_ON
+gi_d7:  bit 7,a                 ; (msx/gameinit_far.asm) (om2) the 7 key: round 7 (the OMNI headquarters, map 5), its text first
+        ld b,7
+        jr z,gi_d71
+        ld a,1                  ; (oc2) the 8 key (the matrix's row 1, bit 0): round 8 (OMNI's own building, map 6), its text first
+        call kb_row
+        rrca
+        jp c,gi_d4
+        ld b,8
+gi_d71: jp gi_d43
+        endif
