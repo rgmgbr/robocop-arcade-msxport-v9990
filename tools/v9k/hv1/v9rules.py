@@ -109,7 +109,7 @@ LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here
 SITES = {"mp_scw": ("v9ovf.asm", "scroll_w2"), "mp_wxo": ("v9ovf.asm", "m2_wxo")}
 # names whose code stands under another label: a routine's copy in RAM, or its place told by an equ (page 0's jump table: msx/v9k/v9rjt.inc). A call of a name that is
 # neither here nor a label is a fault: the walk would be blind there. (None: what may stand there is followed by the tables that put it there)
-ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i"}
+ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "M7_VI": "h7_vi", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i"}
 # what the interrupt runs and may map a bank, each with why that is right
 MAY_MAP = {
     "snd_isr": "the music that a V9958's VBL left meanwhile (V9_BUSY): that VBL cannot come amid a refill (V9_GATE sends it back), so the driver's banks lie over none",

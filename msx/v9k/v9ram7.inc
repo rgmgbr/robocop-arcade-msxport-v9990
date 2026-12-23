@@ -28,7 +28,8 @@ M7_R5E:    equ M4_R7E
 M7_R3:     equ 2B31h            ; 2B31h-2B6Ch (60 B): past this map's last key (KEYMAP + P4_NKEY: msx/v9k/v9map7.asm asks)
 M7_R3E:    equ M4_HR
                                 ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that last from one
-                                ;   picture to the next, 0 at a round's start and at a new life (msx/v9k/v9map7.asm r4_rs)
+                                ;   picture to the next, 0 at a round's start (msx/v9k/v9map7.asm r4_rs); a new life keeps them from 3080h on (the
+                                ;   lines' counts lie at 2F80h-307Fh while the windows move: msx/v9k/v9boot.asm LC_SAVE)
 M7_Q:      equ 3000h            ; 3000h-307Fh: the copies' queue, 16 of 8 bytes, empty between two pictures
 M7_W:      equ 3080h            ; 3080h-30BFh: msx/v9k/v9mach7.asm's bytes
 M7_W5:     equ 30C0h            ; 30C0h-30FFh: the boss's (step om5)
