@@ -82,7 +82,7 @@ DS_Y:      equ DW_VY
 RJ_S0:     equ 13*16            ; the slots held: rows 13-15, columns 0-10 (from the first robot on: rj_hold)
 RJ_SC:     equ 11
         if M6_ON                ; (M6b3) RB_SAV and its list DL in maps 2-7's free C760h-C8FFh, after the fighters' stream
-        if (RJR_END > RB_SAV) | (RB_SAV < FF_SEND) | (DL < RB_PQ+1+RB_PQN) | (DL_END > PAL_RAM+02D0h) | (DL > BU_DL) | (DL < BU_DL) | (RB_SAV+SL_LEN > RJB) | (RJB_END > BU_P) | (BU_H+4 > PAL_RAM) | (RB_BLK < FF_SEND)
+        if (RJR_END > RB_SV0) | (RB_SV0 < FF_SEND) | (DL < RB_PQ+1+RB_PQN) | (DL_END > PAL_RAM+02D0h) | (DL > BU_DL) | (DL < BU_DL) | (RB_SV0+SL_LEN > RJB) | (RJB_END > BU_P) | (BU_H+4 > PAL_RAM) | (RB_BLK < FF_SEND)
         error "msx/rbjob.inc: the robots' RAM meets FF_RAM, RB_SAV meets the stream or PAL_RAM, or DL meets RB_PQ or vf_dn (PAL_RAM + 2D0h)"
         endif
         else

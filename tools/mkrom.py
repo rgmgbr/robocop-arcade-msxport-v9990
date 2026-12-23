@@ -674,8 +674,9 @@ def far_name(path, n: int) -> str:
 
 def jxb(name: str) -> str:
     """msx/far6.asm is built once more for each round that has a type bank of its own: which one, as equates. J4B 1 in FAR40 alone, the
-    junk yard's (jy5), J5B 1 in FAR44, the narcotics factory's (nf2), J7B 1 in FAR48, the OMNI headquarters' (om2)."""
-    return "".join(f"{k}:\tequ {int(name == f)}\n" for k, f in (("J4B", "FAR40"), ("J5B", "FAR44"), ("J7B", "FAR48")))
+    junk yard's (jy5), J5B 1 in FAR44, the narcotics factory's (nf2); (om2, om4) J7B 1 in FAR48, the OMNI headquarters', with J5B 1, whose
+    rules are the arcade's there too, and in FAR47, its gate's (msx/v9k/v9gate5.asm once more)."""
+    return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in (("J4B", ("FAR40",)), ("J5B", ("FAR44", "FAR48")), ("J7B", ("FAR47", "FAR48"))))
 
 
 def main(argv: list[str]) -> int:
@@ -1728,7 +1729,8 @@ def main(argv: list[str]) -> int:
         fbs.append(fb)
         far_labs.append(lf)
     names = [far_name(f, k) for k, f in enumerate(fars)]
-    for end, typ, path, what in (("FAR36", "FAR40", rul4.SPEC, "map 4"), ("FAR43", "FAR44", rul4.SPEC5, "map 3")):
+    for end, typ, path, what in (("FAR36", "FAR40", rul4.SPEC, "map 4"), ("FAR43", "FAR44", rul4.SPEC5, "map 3"),
+                                 ("FAR47", "FAR48", rul4.SPEC7, "map 5")):
         if end not in names or typ not in names:
             continue
         # (jy10; nf4: map 3's) the round's rules in RAM: the pieces' table at its gate's bank's end

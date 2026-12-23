@@ -56,7 +56,7 @@ typedef struct M {
     /* the record */
     Frec *fr; int nfr; Ev *ev; int nev; int evall; u64 *ln; int lnmax, lnn;
     int capa, capb; u16 *cap; int ncap;
-    u8 brk[65536]; int skipbrk; int brkpc; int wpc, wbk; int wn; i64 wt[32768];
+    u8 brk[65536]; int skipbrk; int brkpc, took; int wpc, wbk; int wn; i64 wt[32768];
     char fault[256]; int nf; char notes[4096];
     int stad[12];
     i64 maxdi, tdi; int maxdipc, dipc; i64 dilog[256][2]; int ndil;
@@ -470,7 +470,7 @@ static void step(M *m) {
     if (m->iff && !m->eid) {
         int i = ((m->F && (m->r58[1] & 0x20)) || (m->FH && (m->r58[0] & 0x10)) || (m->pend & m->r90[9] & 7));
         if (i) {
-            m->iff = 0; m->halt = 0; m->tdi = m->t; m->dipc = 0x38; m->t += 2 * TK; push(m, m->pc);
+            m->took = 1; m->iff = 0; m->halt = 0; m->tdi = m->t; m->dipc = 0x38; m->t += 2 * TK; push(m, m->pc);
             if (m->im == 2) { u16 v = m->I << 8 | 0xFF; u8 l = rd(m, v); m->pc = l | rd(m, v + 1) << 8; } else m->pc = 0x38;
             return;
         }
@@ -623,11 +623,11 @@ int m_run(M *m, i64 until, i64 maxs) {
     i64 s0 = m->steps;
     while (m->t < until) {
         if (m->t >= m->nln || m->t >= m->nvbl || m->t >= m->nfh) events(m);
-        if (m->brk[m->pc] && !m->skipbrk) { m->skipbrk = 1; m->brkpc = m->pc; return 1; }
-        m->skipbrk = 0;
+        if (m->brk[m->pc] && !(m->skipbrk && m->brkpc == m->pc)) { m->skipbrk = 1; m->brkpc = m->pc; return 1; }
         if (m->pc == m->wpc && m->bank[2] == m->wbk && m->wn < 32768) m->wt[m->wn++] = m->t;
-        i64 t0 = m->t;
+        i64 t0 = m->t; int at = m->pc; m->took = 0;
         step(m);
+        if (m->skipbrk && at == m->brkpc && !m->took) m->skipbrk = 0;       /* (om4: an interrupt taken at a break point comes back to it: one stop, not two) */
         if (m->slow) { m->slowr += (int)(m->t - t0) * m->slow; m->t += m->slowr / 100; m->slowr %= 100; }
         if (m->nf) return 2;
         if (m->steps - s0 > maxs) return 3;

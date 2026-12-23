@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Map 4's rules in RAM (jy10, 2026-12-18), and map 3's (nf4, 2026-12-19): the far banks' code that the round's ticks run most, copied into
+"""Map 4's rules in RAM (jy10, 2026-12-18), map 3's (nf4, 2026-12-19) and map 5's (om4, 2026-12-22: msx/v9k/v9rul7.inc): the far banks' code that the round's ticks run most, copied into
 the mapper's segment 15 and run there through page 0 (msx/v9k/v9rul4.inc, msx/v9k/v9gate4.asm r4_rul; msx/v9k/v9rul5.inc, v9gate5.asm
 r5_rul). The R800 reads the cartridge at some 4.5 cycles a byte and its RAM at 1: the same instructions, a third of the time.
 tools/mkrom.py calls build() for each once every far bank is assembled.
@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "msx" / "v9k" / "v9rul4.inc"
 BANK = 8192
 SPEC5 = SPEC.with_name("v9rul5.inc")
+SPEC7 = SPEC.with_name("v9rul7.inc")
 
 
 def num(s):

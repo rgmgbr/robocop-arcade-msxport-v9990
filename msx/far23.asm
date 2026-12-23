@@ -217,6 +217,10 @@ RB_BLK:    equ LF_RAM           ; RB_N x (SL_LEN - 1): en_type to en_land
         endif
 RB_ON:     equ RB_BLK+RB_N*(SL_LEN-1)  ; RB_N: each block's en_on (0: free)
 RB_TK:     equ RB_ON+RB_N       ; the ticks on map 5 (bit 0: the arcade's $FF800A's)
+        if V9K                  ; (om4) out of m3_tkf to m3_pp (C8E2h-C8E6h), which the crates' tick reads on this map too (msx/ram.inc)
+RB_SAV:    equ J7_SAV
+RB_SV0:    equ 0C8C0h           ; its old place, for the checks of msx/rbjob.inc
+        else
         if M6_ON
 RB_SAV:    equ 0C8C0h           ; SL_LEN: the working block while the blocks run (M6b3: out of map 6's row table, in
         if SL_LEN > 64          ;   maps 2-7's free C760h-C8FFh after the fighters' stream: msx/ram.inc FF_ST)
@@ -224,6 +228,8 @@ RB_SAV:    equ 0C8C0h           ; SL_LEN: the working block while the blocks run
         endif
         else
 RB_SAV:    equ MAPRAM+32        ; SL_LEN: the working block while the blocks run
+        endif
+RB_SV0:    equ RB_SAV
         endif
 RB_M:      equ 0774Bh           ; robot_random's modulus
         if (RB_TK+1 > LVD) & (1-M6_ON)
@@ -529,6 +535,17 @@ rbt1:
         ld de,en_type
         ld bc,SL_LEN-1
         ldir
+        if V9K                  ; (om4) map 5: weapons 2 and 3 go once through each robot, not once through both and the turrets with them: the
+        pop de                  ; arcade's mark is each object's own. Numbers 0 and 2, which nobody else has on that map
+        push de
+        ld a,(st_map)
+        cp 5
+        jr nz,rbt1m
+        ld a,d
+        add a,a
+        ld (J7_MK),a
+rbt1m:
+        endif
         ld a,7                  ; (sh_hit's bit 7, the fixed fighters': f10f2.md)
         ld (cur_slot),a
         ld a,(en_flash)         ; a hit's flash ticks
@@ -546,9 +563,9 @@ rbt2:
         ld hl,en_step
         call fx_keep
 rbt2a:
-        ld a,(en_close)         ; (his punch's reach: the next tick's close_any)
-        ld hl,gr_close
-        or (hl)
+        ld a,(en_close)         ; (his punch's reach. om4: into close_any itself: this runs after en_update, which has made it up, and
+        ld hl,close_any         ; his next tick's attack reads it. Through gr_close it came a tick late: MAME n7n 1383, a shot from his
+        or (hl)                 ; crouch 18 px from an opening robot was a punch here)
         ld (hl),a
         pop af
         push af
@@ -618,7 +635,7 @@ o1c0:
         ld (en_svx),hl
         ld a,3
         ld (en_act),a
-        ld a,1                  ; (the pose 0)
+        ld a,2                  ; (the pose 1, its record's: MAME n7n, n7s, n7q)
         ld (en_frame),a
         ld hl,0
         ld (en_vx),hl

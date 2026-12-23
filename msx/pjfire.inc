@@ -6,7 +6,11 @@ x_pj_fire:                      ; A = the direction, C = the type, HL = x, DE = 
         ld ix,eb_tab            ; unit ($70D2), 8.8
         ld hl,EB_LEN
         ex de,hl
+        if V9K
+        ld a,EB_N               ; (om4) the arcade's 20
+        else
         ld a,EB_NV
+        endif
 pjf1:
         inc (ix+0)
         dec (ix+0)
@@ -67,7 +71,15 @@ pjf3:
         call pj_mul
         ld (ix+10),l
         ld (ix+11),h
+        if V9K
+        ld a,(ix+0)             ; (om4) a flame moves in the tick it is fired too, at this speed (eb_fire leaves type 6 out): the map's own
+        cp 6                    ; first tick, if it has one (msx/v9k/v9gate5.asm J5_FM), or eb_move
+        ret nz
+        ld hl,(ebf_m+1)
+        jp (hl)
+        else
         ret
+        endif
 pj_mul:                         ; HL = A (signed) x DE (DE kept)
         or a
         push af

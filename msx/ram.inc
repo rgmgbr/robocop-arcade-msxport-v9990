@@ -1394,6 +1394,31 @@ W5_M:      equ 24              ;   from the right of the view's middle; behind t
         if J4_END > MAPRAM+0E0h
         error "msx/ram.inc: map 4's own bytes (jy5) reach ST3 (C0E0h)"
         endif
+; (om4, 2026-12-22, V9K) Map 5's own, round 7 on the V9990: the arcade's whole crowd too, by the same spawner (msx/v9k/v9gate7.asm). Its
+; fixed fighters have C760h-C840h and its robots C83Fh-C8E8h, where maps 2 to 4 have their first run of crowd slots: so its first and its
+; third run, its explosions and its bytes stand in the tile cache's second table (tc_tile, tc_ref: D300h-D5FCh), which nobody reads or writes
+; on this map (msx/v9k/v9map7.asm r4_tg: tc_get returns at once; the marks of two builds over four courses). Zeroed at every set-up
+; (msx/v9k/v9gate7.asm). Most alive at once in the arcade 21, 23 with the dying (MAME, build/archive/om1): 1 + 9 + 6 + 6 places, and
+; the robots' two
+XS7_A:     equ tc_tile         ; its first run, XS_N2 slots (8-16): D300h-D470h; the second is XS_BB (17-22)
+XS7_B:     equ XS7_A+XS_N2*SL_LEN ; its third (23-28): D471h-D566h
+XS_N7:     equ 6
+XS_N7T:    equ XS_N2T+XS_N7    ; 21
+EX7:       equ XS7_B+XS_N7*SL_LEN+1 ; D568h-D5A7h: the explosions $0E, EX4's form (in one page: msx/ram2.asm x4_exs)
+J7_HIT:    equ EX7+EX4_N*EX4_L ; D5A8h: 3 x NSHOTS, J5_HIT's
+J7_GX:     equ J7_HIT+3*NSHOTS ; D5B1h: 3, J5_GX's
+W7_N:      equ J7_GX+3         ; D5B4h-D5B8h: W5_N to W5_OFF's (its list is W5_L)
+W7_B:      equ W7_N+1
+W7_SD:     equ W7_N+2
+W7_SG:     equ W7_N+3
+W7_OFF:    equ W7_N+4
+J7_MK:     equ W7_OFF+1        ; D5B9h: the number of the robot whose tick runs, for the marks of weapons 2 and 3 (msx/far23.asm, msx/far6.asm th_shbit)
+J7_SAV:    equ J7_MK+1         ; D5BAh: SL_LEN: the working block while the robots' blocks run (msx/far23.asm RB_SAV): the MSX2 edition has it at
+                                ;   C8C0h, over m3_tkf to m3_pp, which the crates of maps 3 to 5 read here (a broken crate came back)
+J7_END:    equ J7_SAV+SL_LEN   ; D5E3h
+        if (J7_END > tc_ref+TC_SLOTS) | ((EX7&255)+EX4_N*EX4_L > 256) | (J7_HIT/256 != (J7_GX-1)/256) | (tc_tile < 0D2FFh)
+        error "msx/ram.inc: map 5's crowd out of the tile cache's second table, or its explosions or marks across a page"
+        endif
         endif
 xs_ptr:    equ 0CE01h          ; word: the working crowd slot's block (sl_ptr's for a slot XS_S on); CE01h-CE0Fh are
 xs_end:    equ 0CE03h          ;   free on every map (between IM2_TAB and PCM_ISR); xs_end: XS_S + the map's count

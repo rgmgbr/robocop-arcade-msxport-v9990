@@ -197,7 +197,7 @@ ebu_mv:                         ; (jy5: map 4's grenades go 64 px out of the vie
         ld a,(ix+0)             ; the thrower's grenade: its own fall, roll and touch (msx/thrower.asm)
         cp GR_FLY
         jp nc,gr_tick
-        ld l,(ix+6)             ; the street's ground (FUN_1C32; the ledges' walls come with the ground
+ebu_gr: ld l,(ix+6)             ; the street's ground (FUN_1C32; the ledges' walls come with the ground (om4: on map 5 a jump to J7_GN)
         ld h,(ix+7)             ; probes): the spark, 3 ticks. Maps 1 and 5: stage 1's street, FLOOR_Y on;
         ld a,(st_flags)         ; the vertical maps: task_17's probe, a cell $81 under it (F4b-2)
         rrca
@@ -216,7 +216,7 @@ ebu_v:
         call gnd_probe
         cp 3
         jr z,ebu_sp
-ebu3:
+ebu3:                           ; (om4: on map 5 a call of J7_SK)
         ld a,(r_state)          ; (not while he dies)
         cp 6
         jr z,ebu9
@@ -265,7 +265,7 @@ ebu4:
         call box_hit
         jr z,ebu9
         ld (ix+12),4            ; a hit: the spark, his loss
-        ld e,(ix+0)
+ebu_ht: ld e,(ix+0)             ; (om4: on map 5 a call of J7_HT)
         ld d,0
         ld hl,eb_damage
         add hl,de
@@ -599,7 +599,7 @@ pool_src:                       ; HL -> (bank, offset) of a pool entry: maps it,
 gr_land:                        ; (msx/thrower.asm, RAM3's room) IX -> a grenade's bullet, moved: C when it
         ld l,(ix+6)             ; is on its ground, HL its bullet's y there. Maps 1 and 5: stage 1's street
         ld h,(ix+7)             ; (its y from FLOOR_Y - 8: there). The vertical maps (F4b-2): obj_1e's
-        ld a,(st_flags)         ; probe a line under the grenade (the bullet's y + 7): a cell $81, $8C or
+grl_f:  ld a,(st_flags)         ; probe a line under the grenade (the bullet's y + 7): a cell $81, $8C or
         rrca                    ; $8D, its y ((y + 1) & ~7) - 1 (it falls through a ledge, $82)
         jr c,grl_v
         ld de,FLOOR_Y-8
@@ -641,7 +641,7 @@ grl1:
 
 on_street:                      ; (msx/thrower.asm x_hop) Z when the slot's enemy stands on the street: maps
         ld hl,(en_y)            ; 1 and 5 its y FLOOR_Y - 1; the vertical maps (F4b-2) the cell under it $81
-        ld a,(st_flags)         ; (obj_step6's test, o1_dies')
+ons_f:  ld a,(st_flags)         ; (obj_step6's test, o1_dies')
         rrca
         jr c,ons_v
         ld de,FLOOR_Y-1
