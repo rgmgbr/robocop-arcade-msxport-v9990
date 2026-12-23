@@ -69,6 +69,16 @@ def passes(run):
     return out
 
 
+def fracs(run):
+    """{tick: the fractions of his x and y}, $FFB23A and $FFB23E: put back with his place, or a throw comes out a pixel off later"""
+    out = {}
+    for ln in (occom.J.RUNS / run / "raw.txt").open():
+        if ln.startswith("T "):
+            r = bytes.fromhex(ln.split("|")[1].split()[1])
+            out[int(ln.split()[1])] = r[6], r[10]
+    return out
+
+
 def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=None, build=None, die=False):
     b = build or Build(prefix)
     g, lg = b.g, Log()
@@ -85,6 +95,7 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     rob = g["tc_slot"] + 424                                                # (msx/boss6_eq.inc)
     lost, held, lg.H = slips(RUN[0]) if SLIP[0] and RUN[0] and not die else {}, [], []
     ps = passes(RUN[0]) if SLIP[0] and RUN[0] and not die else {}
+    fr = fracs(RUN[0]) if force and RUN[0] else {}
 
     def cell(a, v=None):
         if a >= 0x10000:
@@ -126,6 +137,9 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                     lg.J.append((n, c.x - q["x"], c.y - q["y"]))
                     m.poke("rx", q["x"] & 255, q["x"] >> 8)
                     m.poke("ry", q["y"] & 255, q["y"] >> 8)
+                    if n in fr:
+                        m.poke("rx_f", fr[n][0])
+                        m.poke("ry_f", fr[n][1])
                     c.x, c.y = q["x"], q["y"]
                 p = tr.get(n - 1, q)
                 if q["wp"] and (q["wp"] != p["wp"] and q["wp"] != m.peek("wp_cur") or q["wp"] == m.peek("wp_cur") and int(q["ammo"], 16) > int(p["ammo"], 16)):

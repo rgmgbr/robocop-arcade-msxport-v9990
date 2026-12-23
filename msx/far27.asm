@@ -1955,6 +1955,8 @@ dbm_newm: ld a,(st_map)         ; dbm_new
         cp 6
         jp nz,dbm_new
         push ix
+        call dbm_ct6            ; (oc4: none with the arcade's 20 places taken)
+        jp nc,dbm_n5
         ld hl,dbm_sl6
         ld b,DBM_N6
 dbm_m1: ld e,(hl)
@@ -2001,6 +2003,49 @@ dbm_v3: push hl
         pop bc
         pop hl
         djnz dbm_v1
+        ret
+; The arcade has one table of 20 for every enemy's shot, these bombs among them, and makes none when it is full ($6FB2, robot_bomb); its objects make
+; them before task_17 moves them and frees their places. Here the shots' 20 places and the bombs' 9 are apart, and the shots move first: J8_NS is how
+; many of the 20 the shots had before they moved, and those made since (msx/v9k/v9gate5.asm J7_QS, J5_FM); a grenade is an object, not one of them
+dbm_cn6: ld hl,eb_tab            ; J8_NS (A, BC, DE, HL spent)
+        ld de,EB_LEN
+        ld bc,EB_N*256
+dbm_k1: ld a,(hl)
+        dec a
+        cp GR_FLY-1
+        jr nc,dbm_k2
+        inc c
+dbm_k2: add hl,de
+        djnz dbm_k1
+        ld a,c
+        ld (J8_NS),a
+        ret
+dbm_ct6: ld a,(J8_NS)           ; A = how many of the 20 are taken, CY when one is free (BC, DE, HL spent)
+        ld c,a
+        ld de,DBM_S0
+        call dbm_k3
+        ld de,DBM_S1
+        call dbm_k3
+        ld de,DBM_S2
+        call dbm_k3
+        ld de,DBM_S3
+        call dbm_k3
+        ld hl,DBM_S4
+        ld de,DBM_LEN
+        ld b,DBM_N6-4
+dbm_k4: ld a,(hl)
+        or a
+        jr z,dbm_k5
+        inc c
+dbm_k5: add hl,de
+        djnz dbm_k4
+        ld a,c
+        cp 20
+        ret
+dbm_k3: ld a,(de)               ; (DBM_T, or DBM_Z: freed in this tick, after the arcade's objects)
+        or a
+        ret z
+        inc c
         ret
 dbm_sl6: dw DBM_S0,DBM_S1,DBM_S2,DBM_S3,DBM_S4,DBM_S5,DBM_S6,DBM_S7,DBM_S8
 dbm_e6:

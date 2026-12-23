@@ -173,6 +173,9 @@ r5rm1:  ld e,(hl)
         endif
         call r5_z
         call s5_so0             ; no solid has come yet (msx/sdinit_far.asm has set them all: before this)
+        if J8B
+        call s8_rw
+        endif
         xor a
         ld (XG_OFF),a
         ld hl,W5_L              ; nobody waits
@@ -190,6 +193,7 @@ r5_spw:
         if J8B                  ; (oc4) the logic frames' count for the robots (msx/far23.asm x_o1c: the arcade's $FF800A, bit 0)
         ld hl,RB_TKG
         inc (hl)
+        call s8_bl
         else
         ld hl,an_tick           ; (nf7) the police car's roof light (msx/v9k/v9r5.asm m4_car draws it), which an_update counted until its
         dec (hl)                ; work for the V9958 went (j5_hook): a picture every 4 ticks, the second for 38 at the round's start
@@ -460,6 +464,46 @@ s5s3:   ex de,hl
 ; --- the solids in the arcade's order (solid_spawn $19EDE, solid_gone $1A33A; list $1B082): a crate, a drum or a pickup of the map's own
 ; comes once it is within 159 px of the view's centre on both axes and all before it in the list have come, so always out of the view:
 ; the drum at (336, 855) is not there when the round opens beside its place. 256 px or more from the centre it is gone for good
+        if J8B
+s8_rw:                          ; (oc4; r5_ram) a bar's top edge holds too ($2070: y - h <= y'), and it is the last line of the map row above those
+        ld a,(cr_jk+1)          ; that msx/sdinit_far.asm sd_rows has marked: its bit there (MAME n8q 1251: a bomb bursts at (495, 655), the
+        or a                    ; bar's corner)
+        ret z
+        ld b,a
+        ld ix,PAL_RAM+SDR_OBJ
+        ld de,1
+s8r1:   push bc
+        ld a,(ix+SO_KIND)
+        cp 2
+        jr nz,s8r2
+        ld l,(ix+SO_Y)
+        ld h,(ix+SO_Y+1)
+        ld bc,-56-256
+        add hl,bc
+        srl h                   ; (row x 2)
+        rr l
+        srl h
+        rr l
+        srl h
+        rr l
+        res 0,l
+        ld bc,PAL_RAM+SDR_MSK
+        add hl,bc
+        ld a,(hl)
+        or e
+        ld (hl),a
+        inc hl
+        ld a,(hl)
+        or d
+        ld (hl),a
+s8r2:   ld bc,SO_LEN
+        add ix,bc
+        sla e
+        rl d
+        pop bc
+        djnz s8r1
+        ret
+        endif
 s5_so0: ld a,(cr_jk+1)          ; (r5_ram) none there: their states 0, but for the bar's (an object of the arcade's, record 92)
         or a
         ret z
@@ -607,6 +651,58 @@ s5_sdt: db 0, 1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 13       ; the list's twelve as t
         endif
 s5_sde:
 
+        if J8B
+s8_bl:                          ; (oc4; r5_spw, the objects' part of the tick) the olive robot's lob where it burst: while its picture is 2 to 4 it
+        ld ix,XG_EX             ; touches him, once: (0, 0, 24, 24), his loss 1, 8 px away from it ($7306, $CF5C, $599C, $596E; obj_step5's rules:
+        ld b,EX4_N              ; not in his state 4). MAME n8f 2816: he is at 478, it at 505
+s8b1:   ld a,(ix+EX4_V)
+        or a
+        jr z,s8b4
+        ld a,(ix+0)
+        cp 1                    ; (its first tick: made after the objects' turn)
+        jr z,s8b4
+        sub 2
+        cp 3
+        jr c,s8b2
+s8b0:   ld (ix+EX4_V),0
+        jr s8b4
+s8b2:   ld a,(r_state)
+        cp 4
+        jr z,s8b4
+        push bc
+        call robo_body
+        ld l,(ix+EX4_X)
+        ld h,(ix+EX4_X+1)
+        ld (bx_b),hl
+        ld l,(ix+EX4_Y)
+        ld h,(ix+EX4_Y+1)
+        ld (bx_b+2),hl
+        ld hl,24*256+24
+        ld (bx_b+4),hl
+        call box_hit
+        pop bc
+        jr z,s8b4
+        push bc
+        ld a,1
+        call robo_loss
+        pop bc
+        ld a,(r_invul)
+        or a
+        jr nz,s8b0
+        ld hl,r_knock
+        ld a,(hl)
+        or a
+        jr nz,s8b0
+        ld (hl),8
+        ld l,(ix+EX4_X)
+        ld h,(ix+EX4_X+1)
+        ld (r_kfrom),hl
+        jr s8b0
+s8b4:   ld de,EX4_L
+        add ix,de
+        djnz s8b1
+        ret
+        endif
 ex5_step:                       ; (j5i_lf) the explosions a tick on (msx/v9k/v9gate4.asm ex4_step: picture 1 stands in its first tick alone,
         ld hl,XG_EX             ; then 2 to 6 two ticks each, gone at + 11)
         ld de,EX4_L-1
@@ -2245,8 +2341,23 @@ j5i_sg: ld (r_walk2),a          ; (nf6; sg_w2) his state 0's set-up ($17EC0) cle
 ; enemy's shot is made (proj_spawn $6FB2), no grenade (FUN_A5CE), and nothing costs him energy or makes him flash (player_loss $735E)
 j5i_fg: ld a,(t_run)            ; (ebf_p) A = 3, no shot; else the boss's phase
         or a
+        if J8B                  ; (oc4) nor with the arcade's 20 places taken, his robots' bombs among them (MAME n8q 1422)
+        jr z,j8fg1
+        push hl
+        push de
+        push bc
+        call X27_dbm_ct6-RS8_27B
+        pop bc
+        pop de
+        pop hl
+        jr nc,j8fg1
+        ld a,(ED_PH)
+        ret
+j8fg1:
+        else
         ld a,(ED_PH)
         ret nz
+        endif
         ld a,3
         ret
 j5i_lo: ld a,(t_run)            ; (rl_i) A not 0, no loss: the clock stands, or a new life's ticks
@@ -2622,6 +2733,10 @@ j5i_fm: call eb_move            ; (ebf_m) IX -> it, kept
         ld a,(ix+0)
         cp GR_FLY
         ret nc                  ; (a grenade is an object, with a turn of its own)
+        if J8B
+        ld hl,J8_NS             ; (oc4: one more of the arcade's 20)
+        inc (hl)
+        endif
         push ix
         if J78
         ld a,1                  ; (om5: J5_F3 ends through eb_update's end, where the robots' bombs have their tick: not now)
@@ -2654,6 +2769,12 @@ j7i_gn: ld a,(ix+0)             ; (ebu_gr) a shot's ground: the cells $81 and th
         cp 3
         jp nz,ebu3
         call ex_spawn
+        if J8B                  ; (oc4) this one touches him too ($7306: its +$27 is 2): s8_bl
+        jr nc,j8gn1
+        inc hl                  ; (HL at the last byte written)
+        ld (hl),1
+j8gn1:
+        endif
         ld a,025h
         call sfx
         jp ebu_gone
@@ -2709,7 +2830,11 @@ j7i_ht: ld e,(ix+0)             ; (ebu_ht) a hit: its type; a flame takes no spa
 ; ticks ($9A12, $17D00's 16 steps of 4; MAME n7n 2271-2334): then they go on, the bombs of the robots that work on there. r_seq itself
 ; stays 2 to the round's end (msx/far2.asm st_end_go), as every map's
 ; In a new life's first tick nothing is left in the air (j7_new)
-j7i_qs: ld a,(r_invul)
+j7i_qs:
+        if J8B                  ; (oc4) the arcade's table of 20 as this tick's objects find it: counted before a shot moves (task_17 is after them)
+        call X27_dbm_cn6-RS8_27B
+        endif
+        ld a,(r_invul)
         cp INVUL                ; (set in this tick, msx/cold_far.asm sd_life; one less in the next)
         jr nz,j7qs0
         ld a,XG_HB

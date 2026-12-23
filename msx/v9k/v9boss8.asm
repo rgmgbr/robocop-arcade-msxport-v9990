@@ -32,6 +32,7 @@ x_b6_vt:
         ld (B6Q_T),hl
         xor a                   ; (msx/boss6l.asm b6_damage reads it: 0, their hits' flash is always asked for)
         ld (B6_END),a
+        ret                     ; (oc4: the locks from the next tick on; the step decided in this one is made yet: MAME n8q 2322, 2323: 385, 387)
 b6v_lk: ld a,0Fh                ; every lock (the arcade's $FFB540 |= $0F)
         ld hl,cam_blk
         or (hl)
@@ -104,9 +105,14 @@ b6g0:   ld (hl),0
         ld a,FAR27_BANK         ; (the bombs' own slots too: msx/far27.asm dbm_clr)
         ld hl,dbm_clr27
         call fx_far
-b6g1:   ld a,(sl_blk)           ; an explosion left (msx/weapons.asm x_ex_spawn's two slots)
-        ld hl,sl_blk+SL_LEN
-        or (hl)
+b6g1:   ld hl,EX7               ; an explosion left (oc4: this round's own table of them; the two slots asked here before are the crowd's)
+        ld de,EX4_L
+        ld b,EX4_N
+        xor a
+b6g2:   or (hl)
+        add hl,de
+        djnz b6g2
+        or a
         ret nz
         ld a,3                  ; stage_clear_go ($99E6): the clock stopped, the music, the jingle's sequence (msx/far2.asm x_ed_clr), ENEMY off
         ld (ED_PH),a

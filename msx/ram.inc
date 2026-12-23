@@ -1426,7 +1426,8 @@ J7_END:    equ J7_SQ+1         ; D5E5h
 J8_FM:     equ J7_MK           ; D5B9h: 3 x NSHOTS: the marks of weapons 2 and 3 for the fixed fighters by their 24 slots, 8 a byte (J7_HIT's way:
                                 ;   msx/fighters.inc ffh1, cleared by a new shot: msx/solids.asm w2n_on)
 J8_W:      equ J8_FM+3*NSHOTS  ; D5C2h: J8_WN bytes of the crowd's gate (msx/v9k/v9gate8.inc)
-J8_WN:     equ J7_NB-J8_W      ;   (33)
+J8_WN:     equ J7_NB-J8_W      ;   (33), the first of them
+J8_NS:     equ J8_W            ;   how many of the arcade's 20 places for the enemies' shots are taken (msx/far27.asm dbm_ct6)
 DBM_S4:    equ RBM_AT          ; C83Fh-C87Ah: the bombs' places 4 to 8 on map 6 alone (msx/far27.asm dbm_sl)
 DBM_S5:    equ DBM_S4+DBM_LEN
 DBM_S6:    equ DBM_S5+DBM_LEN
