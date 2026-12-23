@@ -3,7 +3,7 @@
 round 8's upper floors: courses for tools/v9k/oc2b/r8pix.py, which holds every dot of every frame against the model. "all": every course but the f5s, which ask for a cheat build.
 
 COURSE: edge34 (up to lift 3, then up and down on it at once about the camera's y 648 and 649, where POWER changes hands), edge67 (the same on lift 6 about 280 and 281), fight (the two big robots
-called, then down to 3F and up again: the robots' layer to y 511, POWER's from 512, the sprites from 649), die4, die5, die6 (he dies on that floor among the crowd, 150 ticks of the new life), diel,
+called, then down to 3F and up again: the robots' layer to y 511, POWER's from 512, the sprites from 649), tour (the three in one, shorter: openMSX's), die4, die5, die6 (he dies on that floor among the crowd, 150 ticks of the new life), diel,
 dieu, died, dieu6, died6 (he dies on lift 3, on lift 6, standing, going up or down, about the edge), over5 (his last life, on 5F, to the front), f5_4, f5_5, f5_6, f5_u (a cheat build: F5 ends the
 round on that floor, on lift 3 at the edge; what the closing window shows is the last picture and black). In all of them but the deaths his energy is another in every tick, by chance (--seed), so that
 POWER's bar is built anew in the very pictures in which it changes hands, and the score in every third tick, so that the HUD's top group has entries behind POWER's in the table.
@@ -20,7 +20,7 @@ sys.path[:0] = [str(HERE.parent / "oc2b"), str(HERE.parent / "oc2"), str(HERE.pa
 import r8pix  # noqa: E402
 from r8pilot import Course8  # noqa: E402
 
-COURSES = ("edge34", "edge67", "fight", "die4", "die5", "die6", "diel", "dieu", "died", "dieu6", "died6", "over5")
+COURSES = ("edge34", "edge67", "fight", "tour", "die4", "die5", "die6", "diel", "dieu", "died", "dieu6", "died6", "over5")
 F5 = ("f5_4", "f5_5", "f5_6", "f5_u")
 SEED = [1]
 
@@ -55,6 +55,8 @@ class Pow(Course8):
             "edge34": lambda: up(1, 2) + [self.lift(3, "U", "punch", 890), self.turns(649, 700), self.lift(3)],
             "edge67": lambda: up(1, 5) + [self.lift(6, "U", "punch", 520), self.turns(280, 500), self.lift(6)],
             "fight": lambda: up(1, 6) + [self.to_boss("punch"), self.stand(100)] + down(6, 3) + [self.stand(30)] + up(3, 6) + [self.stand(30)],
+            "tour": lambda: up(1, 2) + [self.lift(3, "U", "punch", 890), self.turns(649, 240), self.lift(3)] + up(4, 5) + [self.lift(6, "U", "punch", 520), self.turns(280, 160), self.lift(6),
+                                                                                                                       self.to_boss("punch"), self.stand(40)] + down(6, 3) + [self.stand(20)] + up(3, 6) + [self.stand(60)],
             "die4": lambda: up(1, 3) + [self.to(500), self.die()],
             "die5": lambda: up(1, 4) + [self.to(500), self.die()],
             "die6": lambda: up(1, 5) + [self.to(500), self.die()],

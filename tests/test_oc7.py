@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/sim"), str(ROOT / "tools/v9k/oc2"), str(ROOT / "tools/v9k/oc2b"), str(ROOT / "tools/v9k/oc4"), str(ROOT / "tools/v9k/oc7")]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/sim"), str(ROOT / "tools/v9k/om2"), str(ROOT / "tools/v9k/oc2"), str(ROOT / "tools/v9k/oc2b"), str(ROOT / "tools/v9k/oc4"), str(ROOT / "tools/v9k/oc7")]
 from test_eq1w import labels, newest  # noqa: E402
 
 PRE = newest()
@@ -196,6 +196,17 @@ class Again(unittest.TestCase):
         still, new = self.after(waiting=self.g["W5_M"] - 2)                  # (the list has 24 places: who finds none stays where he is)
         self.assertEqual((len(still), len(new)), (len(self.MEN) - 2, 2))
         self.assertEqual(self.after(wrong=(("W7_OFF", 1),)), (list(self.MEN), []))                          # (the checks against MAME, without the gate)
+
+    def test_page_0_is_the_rules_there(self):
+        """one run of the crowd's slots, XS_BB, stands in page 0, so it must be the rules' page that m8_bck finds there, not the picture's (tools/v9k/nf4/p0list.py WHY)"""
+        import ctypes
+        import numpy as np
+        import r7pix
+        m = self.m[0]
+        self.assertLess(L53["XS_BB"] + self.g["XS_N2B"] * self.g["SL_LEN"], 0x4000)
+        ram = np.ctypeslib.as_array(ctypes.cast(m.L.m_ptr(m.m, 9), ctypes.POINTER(ctypes.c_uint8)), (256 * 1024,))
+        there = bytes(m.peek(a) for a in range(0x4000))
+        self.assertEqual([k for k in range(16) if bytes(ram[k * 16384:(k + 1) * 16384]) == there], [r7pix.RULES])
 
     def test_the_records_are_theirs(self):
         """the four records are of that kind and floor in the arcade's list, and what is told of a wrong one"""
