@@ -896,10 +896,18 @@ fsw_go:
 fsw_s:
         cp 018h                 ; (M6b4b) the ceiling laser
         jr nz,fsw_k
+        if V9K
+        call ff_la6             ; (oc4: with a pause of its own between its touches, msx/far28.asm; the spike too on map 6)
+        else
         call ff_laser
+        endif
         jr fsw_x
 fsw_k:
+        if V9K
+        call ff_sp6
+        else
         call ff_spike
+        endif
 fsw_x:
         bit 3,(ix+FS_F)         ; (killed this tick)
         call z,ff_gone

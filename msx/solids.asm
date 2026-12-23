@@ -786,6 +786,22 @@ sbr_k2: call sd_pts
         add hl,bc
         ex de,hl
         call sd_bmreq
+        if J8B                  ; (oc4) the arcade's finds a free place in its table behind the bar's on 1F, 2F, 3F and 6F, so it has its turn at once
+        jr nc,sbr_k3            ; and its second picture stands from the bar's end on (48 of 56 in fourteen of MAME's runs); on 4F and 5F none is
+        ld a,e                  ; free there (25 of 26): picture 1 has its tick. DE = its y, the bar's + 24: 04DFh, 045Fh, 03DFh, 035Fh, 02DFh, 025Fh
+        add a,a
+        ld a,d
+        adc a,0
+        cp 3
+        jr z,sbr_k3
+        ld a,l                  ; (msx/ram2.asm x4_exs: HL -> its entry's + 5)
+        sub 5
+        ld l,a
+        ld (hl),2
+        inc hl
+        ld (hl),2
+sbr_k3:
+        endif
         pop bc
         jp sbr_out
 

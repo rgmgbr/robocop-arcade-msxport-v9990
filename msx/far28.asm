@@ -89,8 +89,59 @@ ffdm1:  push bc
         add hl,bc
         ex de,hl
         jp ex_spawn
-        if (NSHOTS-3) | (FF_SLOTS*FF_LEN > 256)
-        error "msx/far28.asm: ffh_sh takes 3 shots and slots within 256 bytes"
+ff_sp6: ld a,(st_map)           ; (fsw_k) the floor spike. On map 6 each has a pause of its own between two touches, as the arcade's objects (obj_step5
+        cp 6                    ; $560E: +$36 = 24, counted from the next tick on, not while he is thrown, and 0 as soon as it does not touch any
+        jp nz,ff_spike          ; more: MAME n8t 147 and 172, 25 ticks), where FF_COOL is one of 24 ticks for all of them
+        ld de,ff_spike
+        ld c,1                  ; (the first of its frames that touch)
+        jr ffp1
+ff_la6: ld de,ff_laser          ; the ceiling laser, this map's alone
+        ld c,2
+ffp1:   push de
+        push ix
+        pop hl
+        ld de,-FF_S
+        add hl,de
+        pop de
+        ld a,l                  ; (its slot x FF_LEN)
+        ld l,J8_FP&255
+ffp2:   sub FF_LEN
+        jr c,ffp3
+        inc l
+        jr ffp2
+ffp3:   ld h,J8_FP/256
+        ld a,(hl)
+        ld (FF_COOL),a          ; (not 0: it does not touch; its touch puts 24 there)
+        ld b,a
+        push bc
+        push hl
+        call ffpgo
+        pop hl
+        pop bc
+        ld a,(ix+FS_FR)
+        cp c
+        ld a,0
+        jr c,ffp4
+        ld a,(FF_COOL)
+        inc b
+        dec b
+        jr z,ffp4
+        ld a,(r_seq)
+        and 3
+        jr nz,ffp5
+        ld a,(r_state)
+        cp 4
+        jr z,ffp5
+        ld a,b
+        dec a
+ffp4:   ld (hl),a
+ffp5:   xor a
+        ld (FF_COOL),a
+        ret
+ffpgo:  push de
+        ret
+        if (NSHOTS-3) | (FF_SLOTS*FF_LEN > 256) | ((J8_FP&255)+FF_SLOTS > 256) | (J8_FP+FF_SLOTS > J8_W+J8_WN)
+        error "msx/far28.asm: ffh_sh takes 3 shots and slots within 256 bytes; J8_FP has a byte for each slot"
         endif
         endif
 
