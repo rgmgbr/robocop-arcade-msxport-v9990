@@ -12958,3 +12958,50 @@ What happens in the round (the code's map 6), not how it looks. The list of work
 **Rooms:** FAR51 3,603 bytes from AFBFh on; its image for page 1 has 4 bytes left at the first place and 6 at the second (4 in an INVULN build, whose fixed code is 2 bytes longer: a test holds it). FAR52 561, FAR27 2,339, FAR23 864, FAR28 153 below B800h.
 
 **Left to the next steps:** the round's pictures (OC2B); the two big robots' boxes, bar, shots and end (OC5): the runs part in the last fight; the HUD's bottom group in layer A (`g8_hub`); the sprite table's order: shots, bombs, sparks, explosions, the flame's two extra sprites and bodies last.
+
+## OC7 (2026-12-23): on round 8's upper floors POWER and its bar are names of layer A, and their five sprites are the crowd's; no test ROM
+
+The arcade's HUD is a layer of its own and costs its sprites nothing. The port's bottom group (POWER and its bar) is five sprites on each of the window's lines 196 to 211, and on every floor of round 8 the ground is line 204: they stand on the lines of everybody's feet, where the V9990 shows 16. On 4F, 5F and 6F layer A has nothing to show in the walk (the beams and the spikes stand on 1F to 3F,
+the two big robots on 7F). There it shows POWER now.
+
+**What it is now** (msx/v9k/v9hud8.asm, FAR53):
+- **The rule** is one number of the camera's height, the same going up and down: layer A has POWER while the camera's y is 281 to 648 (`M8_PW0`, `M8_PW1`), in the last fight from 512 on (above it the layer is the big robots'). At 648 the group's lines lie on the slab between 4F's ground and 3F's ceiling, where nobody has a dot; from 649 on 3F's beams are on the window. At 280 6F's turrets have
+  left the group's lines, and 7F is still far. On 1F to 3F and on 7F the group is sprites, as before.
+- **How the names come about:** the HUD's own code is untouched, its table and its pairs of cells too. When a picture's table is whole, `m8_pwt` takes the group's five blocks out of it (off the window where they stand: a closing window still finds their cells there), writes the same cells as twenty names, puts everybody else in the table behind the layer (as they stood behind the sprites) and
+  takes the five off the lines' counts, so that who gives way is counted right. The names go out first in the blank's queue, 40 bytes, with the layer's own scroll and bank 2, in the blank that shows the picture. Their two rows lie on the walk's window past both ends of the rule, so they are written and wiped in the same blank in which the layer's scroll and bank change.
+- **The windows of a death, a new life and the round's end** are made of layer A's names, so POWER stays in the layer through them; their pen is bank 2's entry 4, black on every line (`m8_pen`).
+- **The gate** (msx/v9k/v9gate8.inc `g8_cnt`) counts no HUD on 4F to 6F in the walk; what counts there is RoboCop's widest lines, four sprites, over the group's.
+- **The tick that makes the two big robots:** from it on the group is seven sprites on those floors too (POWER and ENEMY, the layer being the robots'), and more people may be alive there than fit beside them. Whoever RoboCop has left alive on 4F to 6F goes back to the gate's list (`m8_bck`) and comes in again at the window's edge, as who was never let in. Nobody sees them go: the camera is at y
+  256, the highest of their heads 72 lines under the window.
+- **The round's first picture** asked `sat_n`, the last picture's sprites, how much of the blank is free for names; nobody had written it yet. By what the memory held at the power-on 2F's three beams could come half a second late, once, behind PLAYER 1 READY? (in the build before this step too). It takes none for granted now.
+
+**Verified (V), in the small machine but where openMSX is named.** "Alone": this step on the build that it began from (ce438b84 over 9ddd4350). "Joined": the same code with the two big robots, the third scene of colours and the fire that gives way (49b861c0's ROM).
+- **V [OC7] what a player sees more:** MAME's eleven runs by their keys on the real ROMs, 45,963 ticks, before and after (alone). Somebody of a floor on the window waits outside in 38.0 % and 9.5 % of the ticks: 3F 55.4 and 22.0, 4F 88.2 and 21.7, 5F 71.8 and 19.9, 6F 75.1 and 0.2. People and robots shown in the mean: 1.53 and 2.02; 3F 1.87 and 2.40, 4F 2.20 and 2.81 (the arcade 3.33), 5F 3.05 and
+  4.55 (5.07), 6F 0.85 and 1.88 (1.89). (3F gains because the floor above it is on the window with it.) Ticks with more than 16 sprites on a line, everything counted: 5.87 and 4.74 %; what never gives way takes 15 at the most on 4F to 6F. Nobody comes in inside the window.
+- **V [OC7] every dot, alone:** 18 plays (MAME's eleven runs with the gate, two without it, two deaths, the pilot's clear, back and lifts, with noise, an OPL4 and without, slipping frames), 61,692 pictures on 146,665 frames, 24,097 of them with POWER in the layer, each the model's in every dot. r8pow.py's 21 courses about the places where POWER changes hands, his energy another in every tick and
+  the score in every third: 19,306 pictures, 6,355 with POWER in the layer, 165 changes of hand; the model's too, but for 3 to 8 dots in four pictures, a dome robot under the weapon's icon (OC2B's, since mended).
+- **V [OC7] every dot, joined:** eleven plays (seven of MAME's runs with the gate, two deaths by the big robots, back and lifts with slipping frames), 35,277 pictures on 85,789 frames, 13,423 with POWER in the layer; r8pow.py's 21 (those above, and `left`: the last fight with ten people more alive on 4F to 6F as the robots come), 25,241 pictures, 9,484 with POWER in the layer, 202 changes of hand:
+  not one dot off.
+- **V [OC7] openMSX:** r8pow.py's `tour` (every place where POWER changes hands, up and down) by the same keys, noise in the memories. FS-A1GT with a MoonSound and FS-A1ST without an OPL4 (alone), the GT again (joined): 0 of 4,879 ticks differ from the small machine's on any of them; on each 1,274 V9990 frames in a row about the eight places: none torn, none out of its order, each in every dot one
+  that the small machine shows about that tick.
+- **V [OC7] the blank:** the work of a blank in which POWER changes hands ends on line 250 at the latest (joined 247, the big robots' names wiped in it); the walk's latest is 254 (1F's beams, the same before this step), the next picture begins on 262. `kinds.py --check`: 0 kinds of access that stand nowhere.
+- **V [OC7] the pace:** a tick lasts 33.38 ms before and after. Pictures a tick on five runs (21,103 ticks): 0.929 before, 0.881 now; on 5F 0.763 and 0.632. The routine takes 0.70 ms a picture (1.18 at first); with the old crowd and the first routine 5F had 0.716, so the greater part is what the people who are there now cost.
+- **V [OC7] the rounds before:** the ROM (alone) differs from the build before it (9ddd4350) in three banks: FAR51 (round 8's gate), FAR53 (its picture) and ten bytes of FAR37 (`s8_pen`, round 8's). Rounds 1, 2, 4, 5 and 7 by the same keys: every byte of the rules' memory the same at every tick (tools/v9k/oc2/r8guard.py); six games by chance beside that build, 83,912 frames: no picture, sample or
+  FM write unlike.
+- **V [OC7] by chance:** eight games of round 8 on the F5 build with two sets of noise, 114,870 frames, nothing told (before the first picture's mend one told: 2F's beams).
+- **V [OC7] tests:** tests/test_oc7.py, 10 tests: the rule is one in the ROM, the model and the counting tool; the layer has nothing else to show between its heights; the pen is black; the crossing, a death and the first picture against the model; who goes back to the list, and that page 0 is the rules' there. Each is also given a wrong input, which it must tell (seven wrong ROMs among them).
+  tests/test_oc4.py's count follows the rule, and its two wrong gates are played where they still show: a door inside the window on a way down in the fight, the gate without its room beside the same course with it. The page list (tools/v9k/nf4/p0list.py) knows `m8_bck`. tests/test_oc2b.py's death by the big robots looks at every picture about it now: a window stands in one or two, which every
+  fourth picture may miss. These and tests/test_nf4.py pass on the joined tree.
+
+**Inferred (I):**
+- No real machine has run it. The kinds of access are map 1's (names and scroll in the blank, R#13 there, cells never shown).
+
+**Known, and left as it is:**
+- With 5F's crowd whole a tick and its picture just do not fit into two frames every time: there more pictures stand for two ticks than before.
+- In the fight on 1F to 3F (camera from y 649 on) POWER and ENEMY are 10 to 12 sprites on their lines while the gate counts seven; so it was before. Nobody is there in a player's fight but who was left alive on the way.
+- On 6F the camera does not follow him to the right while he is at x 256 to 639, and he stops at the window's edge: no fault, the arcade's own lock (task_03's grid, msx/vscroll_far.asm `cl_grid`).
+
+**Tools:** tools/v9k/oc7/r8pow.py (courses about both heights, the fight's ways through them, people left alive when the robots come, deaths, F5; every dot against the model); tools/v9k/oc3/v9pic8.py `POWER`, `power()`; tools/v9k/oc2b/r8pix.py (whose POWER is, the HUD's entries); tools/v9k/oc4/r8rows.py `POWER`, `bottom()`; r8wait.py `--sprites` (the count as it was). tools/v9k/oc5/robpix.py: the
+age of a shell of ED-209's that no picture has shown yet goes by its way (its own count stops at two), so that a picture that stands four ticks asks for no flash at his gun.
+
+**Rooms:** FAR53 6,774 of 8,192 bytes on the joined tree (4,702 before this step, 5,180 alone: 478 of them this step's); FAR51 three bytes less than before; one byte of round 8's own memory (`m8_pw`), and `m8_pen` in two that only the other maps use.
