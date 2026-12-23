@@ -24,6 +24,19 @@ Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/
   5. the kidnapper dies: the clock stops, no jingle; the president walks to RoboCop, 48 px from him both stop, and they talk in a box: "[Nice shooting son ! / What's your name?]", "[Murphy, Alex Murphy!!]" (voice $4B), then STAGE BONUS, RESCUE PRESIDENT - 100000, STAGE CLEAR - 70000, ALL CLEAR - 100000;
   6. the ending.
 
+**Measured by step ot1 on 2026-12-23** (tools/v9k/ot1; 21 runs of the arcade in MAME; V):
+
+- **The city is seen behind the top floor's windows.** Six panes, world x 579-863, y 320-479, 39,108 transparent pixels, and behind them the skyline, the back layer, at a quarter of the camera's walk: back x = 256 + ((camera x - 256) >> 2).
+  It fills 48.5 % of the window in the fight and 23.6 % at camera x 768. It is first seen at camera x 321. The shaft has not one transparent pixel.
+- **The camera:** y = RoboCop's y - 240 on floors and lifts, both ways, 2 px a tick, 4 in a fall, never above 256; x 256 in the shaft, 2 px a tick on the top row. **Until the boss point he can turn back, walk to the shaft and ride down again;** at camera x 512 all four sides lock for good.
+  The camera then stands at 515 (20 runs of 21; 514 in one) through the whole fight, runs right at 6 px a tick to 768 after ED-209's end and stays there to the round's end.
+- **The boss point's order,** in ticks from it: the president's last pixel at 22, the kidnapper's at 32, $25's first pixel at 49. They never share the picture with it. After $25's last explosion 55 to 60 ticks pass before the kidnapper is seen again.
+- **$25 stands at (0, 15) modulo 16 in every tick,** x 624-832; it hides nobody. 218 of its 226 cells are those of round 8's second robot ($2C) at the same places; the missile pod is new. Its missile stands before it, at most two at once.
+- **The crowd:** at most at once 8 thugs, 6 dome robots, 8 turrets, 6 beams, 4 cages, 2 throwers. Floor 3 is the fullest place of the whole game: with everything a sprite 71 % of its ticks pass 16 sprites a line (28 at the most), 64 % with beams and spike in the layer.
+  The fight has 9 a line at the most with $25 in the layer, the rescue 14 with everybody a sprite.
+- **The talk's box:** 224 x 112 px, black, picture x 16-239, the window's lines -4 to 107; no sprite ever stands on its lines.
+- **The sounds** that the round asks for and this ROM does not have: $21, the missile's launch, and $4B, the talk's voice.
+
 ### 1.2 The arcade's ending (docs/dossiers/F9F13_bonus2_ending.md, sections 4.1, 4.2, 5; V)
 
 A picture of 144 x 128 px (RoboCop and the car, 34 colours) with the city's skyline sliding behind it, a pixel every two frames; the credits rise beside it, a line every two frames, inside lines 64-191; tune $33. Six states: 78 frames of fading out, 82 of fading in, 6 held, 2,705 of credits, 127 of THE END & ALL OVER, 58 of
@@ -45,19 +58,30 @@ docs/HW_V9990.md and docs/HW_OPL4.md from the first line of code, nothing that n
 
 ## 3. The design (the main thread, 2026-12-23, before the measures)
 
-### 3.1 The layers
+### 3.1 The layers (after ot1's measures)
 
-- **Layer B is the scenery.** The shaft is exactly one window wide: 32 of the name table's 64 columns, the camera at x 256 throughout. So (I) columns 32-63 can hold the top row's x 512-767 from the round's set-up on, unseen, and columns 0-31 can take x 768-1023 while the camera is locked at 515: **rows come in during the climb, as in round 8, and no column in play.** ot1 says whether he can
-  ever go back to the left of 512 once the columns are gone, and whether he can ride down again from the top.
-- **Layer A in the shaft is round 8's:** the lasers' beams, the spike, POWER where layer A holds nothing else.
-- **Layer A in the fight is $25's,** as round 7's and 8's robots are: the camera stands still, and it walks by 16 px, so its places have one remainder modulo 16. The missile, the shells and the lob are sprites. A hit makes it green by a second set of patterns or an exchange of its entries, as ot3's measures say.
-- **The kidnapper and the president are sprites,** on the still camera at x 768, with RoboCop and the HUD alone on their lines (I: 16 a line is enough; ot1 counts it).
-- **The box of the talk:** names of layer A over the picture, or sprites: ot3 says which.
+The shaft has no transparent pixel and the top row has the city behind its windows, so the front changes its layer once on the way:
+
+| Part | Layer B | Layer A |
+|---|---|---|
+| **The shaft** (camera x 256, every y) | the scenery | the beams, the spike, POWER, as in round 8 |
+| **The top row, walking** (camera x 256-515) | the city, with its own scroll | the front, its panes transparent: round 7's way |
+| **The fight** (camera x 515, standing still) | front and city in one still picture | $25 alone |
+| **The run and the rescue** (camera x 515-768) | the city | the front; at 768 the talk's box over it |
+
+- **The change between the first two is made at camera x 256 to 320,** where no pane is in the window: the front alone fills the picture, in whichever layer it stands. It works both ways, for he can ride down again until the boss point.
+- **The still picture of the fight** is composed ahead of time (313 patterns, 61 colours) and switched on in one blank: names, patterns and palette are ready before. The same on the way back, after $25's end. **The camera always locks at x 515,** whatever the walk's parity, so that one picture serves.
+- **No jump of colours at a change of hands:** what stays on the picture keeps its colours to the entry, or the step shows by numbers that nothing visible changes.
+- **The missile, the shells and the lob are sprites.** A hit makes $25 green as round 8's robots are.
+- **The kidnapper and the president are sprites,** the president always before the kidnapper, RoboCop before both.
+- **The box of the talk:** names of layer A over the front, or black sprites (14 a line, 98 in the picture, on lines where nobody else ever stands): ot3 says which.
 - **The lifts' cages, the turrets, the robots, the bar:** round 8's, byte for byte.
 
 ### 3.2 The colours
 
-Bank 0 the scenery's and the cages', cut by height where one set does not serve all the floors; banks 1 to 3 round 8's, so that the crowd's cells are shared. $25 in layer A's bank. The president's blue and the kidnapper's olive suit: ot3.
+- **Bank 0, the scenery's:** one set of 15 for the whole shaft (73 colours, mean dE 3.0) and one for the top row with the city (93 colours, 4.1), or finer cuts where ot3's pictures ask for them; the cut lies where both rows of the L are in the window (lift 7's ride) or at camera x 256.
+- **Banks 1 and 2:** round 8's, to the pen: every sprite palette of the climb is round 8's.
+- **Bank 3** changes hands without being seen: the dome robots' and the crowd's in the climb, the two men's from camera x 464 on (22 colours, 2.6), $25's in the 17 ticks between the last pixel of the one and the first of the other (round 8's twelve groups of pens: 1.7), then the men's again.
 
 ### 3.3 The memory
 
@@ -65,8 +89,12 @@ Round 8's table. Everything of the round is in the V9990's memory before the win
 
 ### 3.4 The ROM
 
-Step ot0 makes the room. Estimated need: code four or five banks, the head five (or none, if a head can be a stream unpacked into the machine's memory: ot0 says), grid and spawn list one, the voices and effects of the round one or two, the ending one; streams some 40 KB for the round and 13 KB for the ending.
-docs/ROM_BUDGET.md, "What could still be had, for round 9 and the ending", is the list it begins with.
+Step ot0 makes the room. Estimated need: code four or five banks, the round's head five, grid and spawn list two, the voice and the effect one or two, the ending one; streams some 40 KB for the round and 13 KB for the ending.
+docs/ROM_BUDGET.md, "What could still be had, for round 9 and the ending", is the list it began with. What it found first:
+
+- **The head stays five banks of the cartridge, side by side.** Unpacked into the machine's memory it has no place: a round's set-up fills all 16 segments of a 256 KB machine, and the play reads the head from 30 places, 5.5 to 10 KB a second, with the interrupts on.
+- **Grid and spawn list take two banks** side by side (12,468 bytes; the grid alone is 11,193).
+- **Eight whole banks and 71 KB of places** were free after its first two commits.
 
 ### 3.5 The code
 
