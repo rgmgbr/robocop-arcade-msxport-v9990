@@ -3,7 +3,8 @@
 
 The pilot (tools/v9k/om2/r7pilot.py) walks the round without a shot, so that the queue is the longest there is (--shoot: shooting, as a player does). Every PX of the camera's way, and every
 100 ticks at its end, the machine is cloned; in the clone he stands still and whoever is in the view is taken away tick by tick. The queue (W7_N) must be empty within TICKS, and at the
-street's end the boss must come (ED_PH 2). A record that never comes in would hold the boss for ever: until om5a the gunmen of the windows at x 1567 and 1631 did.
+street's end the boss must come (ED_PH 2). A record that never comes in would hold the boss for ever: until om5a the gunmen of the windows at x 1567 and 1631 did
+(since ck7c 600 ticks at the most: msx/boss5.asm b5_wait; the queue must be empty within TICKS all the same).
 
 One may stay on the way: record 33, a gunman of the bridge's wall, whose ground begins at x 1024: he has none at either edge from camera 720 to 792, and comes once RoboCop walks on."""
 import argparse

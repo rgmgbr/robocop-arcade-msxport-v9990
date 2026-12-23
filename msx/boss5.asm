@@ -23,6 +23,9 @@ b5_str:    equ B5O+9           ; the ticks to its next stride (+$1C)
 b5_x0:     equ B5O+10          ; word: where its walk began (+$3A)
 b5_fa:     equ B5O+12          ; (V9K) 1: the round's tune fades, nobody waits any more (b5_wait)
 b5_gs:     equ B5O+13          ; (V9K, om4s) the sound of his last shot that goes on after the stomp's (b5s4; 0: none)
+b5_wt:     equ B5O+21          ; (V9K, ck7c) word: the ticks he has waited at the boss point for those who wait to come in (b5_wait; 0 at the point)
+B5_WTM:    equ 600             ;   20 s of them at the most
+B5_LAST:   equ 12              ; (V9K, ck7c) his energy from which on nobody comes in any more: weapon 3's damage, the most that one hit takes
 b5_hp:     equ B5O+15          ; its energy (+$17; 0: its death script)
 b5_vx:     equ B5O+18          ; this tick's stride (-16, 0, +16; +$A's whole pixels)
 b5_ph:     equ B5O+16          ; (F10d2) 1: this punch of his has hit it
@@ -641,6 +644,9 @@ x_b5_vt:
         if V9K                  ; (om2) the V9990 edition: no picture of the V9958's to set up; the fade and the count are b5_wait's
         xor a
         ld (b5_fa),a
+        ld h,a                  ; (ck7c) here and nowhere else: a new life at the boss point goes on with what is left of the wait
+        ld l,a
+        ld (b5_wt),hl
         jr b5v_lock
         else
         ld a,MQ_FADE
@@ -723,15 +729,6 @@ b5v_t:
         sbc hl,de
         ret c
         jp nz,b5_fight
-        if V9K
-        ld a,(W7_N)             ; (nobody can queue up behind the fade, the camera at its end and the records read: asked all the same,
-        or a                    ; as msx/far25.asm kr_wait)
-        jr z,b5v_go
-        ld hl,62
-        ld (B5Q_T),hl
-        ret
-b5v_go:
-        endif
         ld a,2                  ; T + 63: the boss tune and boss5_spawn (its first tick T + 64)
         ld (ED_PH),a
         ld (mus_q),a
@@ -757,9 +754,12 @@ b5v_go:
         ld (b_hp),a
         ret
         if V9K
-; (om5) The boss's wait in map 1's order (msx/ed209.asm et_wait, msx/far25.asm kr_wait): the round's tune plays on while a record still
-; waits to come in (W7_N, msx/v9k/v9gate7.asm); when none does, its fade, the arcade's 63 ticks, the boss with his tune. So nobody is
-; left who could come in at or after his death. Nobody waits at T: the arcade's ticks (T counts 0: MAME n7n, T 1515, he is made at 1578)
+; (om5, ck7c) The boss's wait in map 1's order (msx/ed209.asm et_wait, msx/far25.asm kr_wait): the round's tune plays on while a record still
+; waits to come in (W7_N, msx/v9k/v9gate7.asm), but B5_WTM ticks from the point on at the most, his lives and deaths among them: those up on
+; the walls stay till they are shot, so for a player who stands still or shoots straight ahead the queue never ends. Then the tune's fade,
+; the arcade's 63 ticks, the boss with his tune, who is made B5_WTM + 63 ticks after the point at the latest. Who waits still is asked on
+; during his fight (msx/v9k/v9gate5.asm s5put) and comes in as there is room, till he has B5_LAST left (b5_fight). Nobody waits at T: the
+; arcade's ticks (T counts 0: MAME n7n, T 1515, he is made at 1578)
 b5_wait:
         ld a,(b5_fa)
         or a
@@ -768,8 +768,16 @@ b5_wait:
         ld (B5Q_T),hl
         ld a,(W7_N)
         or a
-        ret nz
-        inc a
+        jr z,b5wt1
+        ld hl,(b5_wt)
+        ld de,B5_WTM
+        or a
+        sbc hl,de
+        add hl,de               ; (CY kept: HL was less)
+        inc hl
+        ld (b5_wt),hl
+        ret c
+b5wt1:  ld a,1
         ld (b5_fa),a
         ld a,MQ_FADE
         ld (mus_q),a
@@ -788,6 +796,15 @@ b5g0:
         call x_b5_tick          ; its logic and its voice
         call b5_hits
         ld a,(b5_hp)
+        if V9K                  ; (ck7c) nobody comes in at or after his death (the user's rule): with so little left that one hit of weapon 3
+        cp B5_LAST+1            ; ends him the queue is closed for good, and no record is read any more. Whoever was let in before that is on the
+        jr nc,b5g1              ; window by then
+        xor a
+        ld (W7_N),a
+        ld a,(st_sn)
+        ld (sp_idx),a
+b5g1:   ld a,(b5_hp)
+        endif
         or a
         ret nz
         ld (t_run),a            ; the kill: the clock stopped, proj_clear, its points, the script's first pair

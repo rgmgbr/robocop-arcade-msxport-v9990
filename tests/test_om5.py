@@ -2,8 +2,8 @@
 own figures. Every check here is also given a wrong input, and must refuse it.
 
 - the boss's tables (his shots' places, his boxes, his death's explosions) are the arcade's own, read from the program when it is there;
-- he comes 63 ticks after the street's end once nobody waits to come in, and not before; whoever waits comes in at last at every place of the round (the gunmen of
-  the windows, who have no ground at the view's edges, at their windows): else he would never come;
+- he comes 63 ticks after the street's end once nobody waits to come in, and not before (nor later than 663 ticks: tests/test_ck7c.py); whoever waits comes in at last at every
+  place of the round (the gunmen of the windows, who have no ground at the view's edges, at their windows);
 - his lob falls 0.25 a tick, 7 at most, and ends in an explosion with its sound; his death: 32 explosions with 32 sounds at the arcade's ticks and places, the same
   places whichever way he looks, his picture frame 1; no $1D for shots on him and on the spikes;
 - a new life finds nothing in the air;

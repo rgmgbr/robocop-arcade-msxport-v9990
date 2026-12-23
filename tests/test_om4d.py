@@ -271,8 +271,9 @@ class Play(Gate):
         return c.course(mode, noise=noise, step=k.get("step", 1), a=k.get("a", 1), b=k.get("b", 10 ** 6))
 
     def test_nobody_loses_a_line(self):
-        for mode, noise in (("quiet", 5), ("clear", 3)):
-            c = self.course(mode, noise)
+        """(quiet: till the boss is made, 663 ticks after the point: from then on nothing gives way; a fight in which people come in: tests/test_ck7c.py)"""
+        for mode, noise, b in (("quiet", 5, 1375), ("clear", 3, 10 ** 6)):
+            c = self.course(mode, noise, b=b)
             self.assertGreater(c.full, 25, mode)                             # (there are such lines: whose shots and explosions they cut)
             self.assertLessEqual(c.cut["pictures"], 4, (mode, c.cut))
             self.assertEqual(c.cut["HUD"], 0)
