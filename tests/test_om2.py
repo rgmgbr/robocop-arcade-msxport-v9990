@@ -167,7 +167,7 @@ class Played(unittest.TestCase):
             if got:
                 self.assertEqual(got, 50000)
                 break
-            m.run(0.2)
+            m.run(0.05)                                                         # (it stands a tenth of a second before the front clears it)
         else:
             self.fail("no bonus")
         m.run(until=end)

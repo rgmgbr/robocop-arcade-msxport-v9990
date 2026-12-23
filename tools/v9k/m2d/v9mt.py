@@ -54,6 +54,10 @@ M4_RS = 0x1B68                  # (jy4) msx/v9k/v9ovf.asm m4_rs: map 4's round s
 # (jy4) map 4's own values over jy3's v9k.inc: its patterns and store are sent by FAR35's loader (msx/v9k/v9map4.asm), so
 # v9_mapset sends no pattern and the store's first key alone; the top HUD group's part 1 in bank 0 (jy3, format.md 16:25)
 MAP4 = {"V9_HPB1": 0, "V9_PACK": 0, "V9_FA_N": 0, "V9_BA_N": 0, "_NSTORE": 1}
+# (om2b) map 5 (round 7): the same, and its columns hold 32 rows, not 64: the world's y 256-511 on the name rows 32-63 of both layers; rows 0-31
+# are not the rings' (layer B's hold the boss's place from the set-up on). Four columns fit in COLQ
+MAP5 = dict(MAP4, V9_NROWS=32, V9_CQMAX=4)
+MAP5_ROW0 = 32
 
 
 def m2(E, v2, v1):
@@ -103,7 +107,7 @@ SITES = [
     ("mp_pts", 3, lambda E: m2(E, M2JT + 0, P1["put_s"])),          # pic_rec's put_s: put_s2 (bit 14: bank 1)
     ("mp_om8", 3, lambda E: m2(E, M2JT + 3, P1["map8"])),           # os_one's map8: m2_om8 (T10's pv 3)
     ("mp_skc", 3, lambda E: m2(E, M2JT + 6, P1["scn_check"])),      # v9_pic's scn_check: scn_chk2 (camxw + camyw)
-    ("mp_skj", 3, lambda E: M4_RS if E["_MAP"] in (3, 4) else m2(E, M2JT + 6, P1["scn_check"])),  # the jump table's (ovf_round's)
+    ("mp_skj", 3, lambda E: M4_RS if E["_MAP"] in (3, 4, 5) else m2(E, M2JT + 6, P1["scn_check"])),  # the jump table's (ovf_round's)
     ("mp_jpr", 3, lambda E: m2(E, M2JT + 9, P1["put_raw"])),        # the HUD's put_raw: put_raw2 (HUDPB)
     ("mp_jwa", 3, lambda E: m2(E, M2JT + 12, P1["wadr"])),          # cell_vram's wadr: wadr2 (hc_rm)
     ("mp_sk1", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"]) + V9_SCN_REC),  # scn_check: the scene table
@@ -178,6 +182,10 @@ def build_mt(game, mapn, game1=None):
     E["_MAP"] = mapn
     if mapn in (3, 4):                              # (nf2) map 3 by map 4's way: its loader sends its patterns and its store
         E.update(MAP4)
+    if mapn == 5:                                   # (om2b)
+        E.update(MAP5)
+        for k in ("V9_NT_A", "V9_NT_B"):
+            E[k] += 128 * MAP5_ROW0
     E["V9_NBTOP"], E["V9_BL_MIDM"] = hud_top(game1 or game)
     head = bytearray((game / "v9h.bin").read_bytes())
     if head[MT_AT:MT_AT + 2] == b"MT":                  # made before: back to the head's own length
@@ -191,15 +199,16 @@ def build_mt(game, mapn, game1=None):
         assert len(scn) == 240, "map 1's scene table is page 0's scn_tab (240 B at 0E29h)"
     elif mapn == 4:                                 # (jy4) no object goes into layer A on map 4: no REMAP1
         assert len(scn) == SCN_MAX, "map 4's scene table is SCNBUF's"
-    elif mapn == 3:                                 # (nf2) the same
+    elif mapn in (3, 5):                            # (nf2; om2b) the same
         pass
     else:                                           # (m2k2) SCNBUF, then REMAP1: RM1(v / 16) x 16 + RM1(v mod 16)
         rm1 = [E.get(f"V9_RM1_{i}", 0) & 15 for i in range(16)]
         scn = scn + bytes(SCN_MAX - len(scn)) + bytes(rm1[v >> 4] * 16 + rm1[v & 15] for v in range(256))
         assert SCNBUF + SCN_MAX == REMAP1 and len(scn) == SCN_MAX + 256
-    if mapn == 3:                                   # (nf2) in the store's keys' table, over the 128 places that this map has not (layer B's
+    if mapn in (3, 5):                              # (nf2) in the store's keys' table, over the 128 places that this map has not (layer B's
         scn_at = E["V9_STK_B"] * BANK + 2 * E["V9_KB2"]     # rows 18-25, the windows': no one asks for them, the loader passes over them): no bank more
-        assert len(scn) <= 256 and not any(b != 0xFF for b in head[scn_at:scn_at + 256]), "map 3's keys' table has no room for the scenes"
+        scn_at += 2 * (E["V9_KA2"] - E["V9_KB2"]) if mapn == 5 else 0       # (om2b) map 5: over its 368 (1088-1455)
+        assert len(scn) <= 256 and not any(b != 0xFF for b in head[scn_at:scn_at + 256]), f"map {mapn}'s keys' table has no room for the scenes"
         head[scn_at:scn_at + len(scn)] = scn
     else:
         if hlen // BANK != (hlen + len(scn) - 1) // BANK:

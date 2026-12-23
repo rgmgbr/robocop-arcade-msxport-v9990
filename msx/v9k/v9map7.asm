@@ -15,7 +15,8 @@
 ; - r4_sol, r4_grn, r4_hud, r4_cell: the picture's parts called from page 0 (msx/v9k/v9pic4.asm, v9hud4.asm: one source for the
 ;   three rounds, V9R7 1 here).
 ; Page 0 itself is round 4's (msx/v9k/v9r4.asm, V9R7 1): the two rounds scroll alike, the front the camera itself, the back at
-; (camera x >> 2) + 192. docs/V9990_ROUND7_PLAN.md 3.
+; (camera x >> 2) + 192. docs/V9990_ROUND7_PLAN.md 3. (om2b) The pictures are the round's own (tools/v9k/om2/mkv9p7.py from step om3's data:
+; build/archive/om3/format.md): all of them, the boss's and his place's too, are in the V9990's memory from the set-up on.
 
 V9R5:      equ 0                ; (msx/v9k/v9map5.asm: 1)
 V9R7:      equ 1
@@ -34,8 +35,7 @@ V9R7:      equ 1
         include "v9rul7.inc"    ; (om4) map 5's
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9ram7.inc"    ; what map 5 has of its own there
-        include "v9p4.inc"      ; (until its own pictures are in: round 4's data)
-        include "v9k4e.inc"
+        include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
 
 R4_TW:     equ 15               ; the VBLs from the black's start to the text's, less one (as after the first shooting range)
 R4_NOKEY:  equ 0FFFFh           ; RTX_KEY = RTX_END = this: no store key left (it ends no chain of fl_key's)
@@ -165,24 +165,35 @@ r4_text:                        ; round 7's text typed on T (layer A's bitmap, l
         ld hl,X34_fl_treg
         jp r4_f34
 
-r4_pats:                        ; both layers' patterns from their segments: A 00000h, B 40000h
-        xor a
-        call r4_wad
-        ld a,R4_FSEG0
-        ld b,V4_FRO0_N/1024
-        call r4po
-        ld a,R4_FSEG1
-        ld b,V4_FRO1_N/1024
-        call r4po
-        ld a,4
-        call r4_wad
-        ld a,R4_BSEG
-        ld b,V4_BAC0_N/1024
-r4po:   inc b                   ; A = a segment, B = the KB (0: none): through page 1, a KB a turn, the interrupts' state kept
-        dec b
+r4_pats:                        ; the round's patterns from their segments (r7_pt): the walk's two layers', the boss's place's, his own
+        ld hl,r7_pt
+r7p1:   ld a,(hl)               ; (a segment; 0: the end)
+        or a
         ret z
-        ld hl,R4_WIN
-r4po1:  push bc
+        push af
+        inc hl
+        ld b,(hl)               ; the KB
+        inc hl
+        push bc
+        ld a,(hl)               ; the write address: A18-16, DE
+        inc hl
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        call r4_wad
+        pop bc
+        ld e,(hl)               ; the first byte in page 1
+        inc hl
+        ld d,(hl)
+        inc hl
+        pop af
+        push hl
+        ex de,hl
+        call r4po1
+        pop hl
+        jr r7p1
+r4po1:  push bc                 ; A = a segment, B = the KB, HL -> them: through page 1, a KB a turn, the interrupts' state kept
         ld d,a
         ld a,i
         push af
@@ -198,13 +209,28 @@ r4po2:  ld a,d
         pop bc
         djnz r4po1
         ret
-        if (V4_FRO0_N & 1023) | (V4_FRO1_N & 1023) | (V4_BAC0_N & 1023)
+r7_pt:  db R4_FSEG0, V4_FRO0_N/1024, 0          ; the front: layer A's patterns from 0
+        dw 0, R4_WIN
+        db R4_BSEG, V4_BAC0_N/1024, 4           ; the back: layer B's from 0
+        dw 0, R4_WIN
+        db R4_BSEG, V7_PLA_N/1024, 4            ; the boss's place: layer B's from N7B_FIRST
+        dw 32*N7B_FIRST, R4_WIN+V7_PLA_O
+        db R4_ASEG0, V7_BO0_N/1024, 0           ; the boss: layer A's from N7_BPAT0 and N7_BPAT1
+        dw 32*N7_BPAT0, R4_WIN
+        db R4_ASEG1, V7_BO1_N/1024, 3
+        dw 32*(N7_BPAT1-6144), R4_WIN
+        db R4_ASEG2, V7_BO2_N/1024, 3
+        dw 32*(N7_BPAT1-6144)+V7_BO1_N, R4_WIN
+        db 0
+        if (V4_FRO0_N & 1023) | (V4_BAC0_N & 1023) | (V7_PLA_N & 1023) | (V7_BO0_N & 1023) | (V7_BO1_N & 1023) | (V7_BO2_N & 1023)
         error "msx/v9k/v9map7.asm: r4_pats sends whole KB"
         endif
-r4_wad: ld d,a                  ; the VRAM's write address A:0000h, the run whole, the interrupts' state kept
+        if (N7_BPAT1 < 6144) | (32*(N7_BPAT1-6144)+V7_BO1_N+V7_BO2_N > 0FE00h) | (32*N7_BPAT0+V7_BO0_N > 1C00h*4)
+        error "msx/v9k/v9map7.asm: the boss's patterns meet the windows' D or the sprite table"
+        endif
+r4_wad: ld c,a                  ; the VRAM's write address A:DE, the run whole, the interrupts' state kept
         ld a,i
-        ld a,d
-        ld de,0
+        ld a,c
         jp pe,r0_wadr           ; (on: with its DI and EI)
         jp r0_wadri
 
@@ -225,10 +251,9 @@ r4_d4i:                         ; (D4: the round's set-up done, page 0 on the BI
         ld (X34_RTX_KEY),hl
         ld (X34_RTX_END),hl
         call r4_text
-        call r4_pats            ; what T took: the front's patterns, the names, the rings' columns at the camera again
+        call r4_pats            ; what T took: the front's and the boss's patterns, the names, the rings' columns at the camera again
         di
-        call r4_names
-        call r4_ce
+        call r7_names
         ld hl,RING_F            ; (RING_B after it)
         ld b,128
 r4d1:   ld (hl),0FFh
@@ -273,6 +298,9 @@ r4s1:   push bc
         djnz r4s1
         ld hl,r4_ovl            ; its pieces over it (msx/v9k/v9r4.asm)
         call m4_lay
+        ld hl,FAR_AT            ; the round's own objects' (msx/v9k/v9mach7.asm)
+        ld a,FAR49_BANK
+        call fx_far
         ld hl,FAR_AT            ; the boss's (msx/v9k/v9boss7.asm)
         ld a,FAR46_BANK
         call fx_far
@@ -312,7 +340,25 @@ r4s4:   ld (ld_ei),a
         ret
 r4_gt:  push bc                 ; DE = 16 pens: the table of a byte's two pens at page B of segment R4_SEG (through page 1)
         ld hl,R4_LDR
-r4g1:   ld a,l
+        call r4g1
+        pop de
+        ld e,l                  ; (0)
+        ld bc,256
+        jp m4_cp9
+r7_gt1: ld de,M4_GMAP1          ; (msx/v9k/v9r4.asm m4_scn, a new scene, page 0 on R4_SEG) the hit flash's table of bank 1, where the last scene has
+        ld a,(X31_scn_cur)      ; the robots' colours and the others the sniper's; the green copies made with the last table are forgotten
+        cp M7_SC0+2
+        jr nz,r7g1
+        ld de,M7_GMAP1L
+r7g1:   ld hl,GT1
+        call r4g1
+        ld hl,GDIR
+        ld de,GDIR+1
+        ld bc,255
+        ld (hl),0
+        ldir
+        ret
+r4g1:   ld a,l                  ; DE = 16 pens, HL = a page: the table there
         rrca
         rrca
         rrca
@@ -329,10 +375,7 @@ r4g1:   ld a,l
         ld (hl),a
         inc l
         jr nz,r4g1
-        pop de
-        ld e,l                  ; (0)
-        ld bc,256
-        jp m4_cp9
+        ret
         include "v9lay4.inc"
 r4_gp:  push hl                 ; A = DE's entry A mod 16
         and 0Fh
@@ -342,8 +385,8 @@ r4_gp:  push hl                 ; A = DE's entry A mod 16
         ld a,(hl)
         pop hl
         ret
-        if R4_LDR & 255
-        error "msx/v9k/v9map7.asm: r4_gt builds its table on a page"
+        if (R4_LDR | GT1 | GDIR) & 255
+        error "msx/v9k/v9map7.asm: the hit flash's tables are built on a page"
         endif
 
 r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on V9_SEG) the round's set-up goes on in
@@ -367,9 +410,17 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         call m4_cp9
         ld a,R4_SEG
         out (0FCh),a
-        ld hl,KEYMAP            ; no cell in a slot
+        ld hl,KEYMAP            ; no cell in a slot (what lies past the last key is code: M7_R3)
         ld de,KEYMAP+1
-        ld bc,M4_HR-KEYMAP-1
+        ld bc,P4_NKEY-1
+        ld (hl),0
+        ldir
+        if KEYMAP+P4_NKEY > M7_R3
+        error "msx/v9k/v9map7.asm: map 5's keys reach M7_R3 (msx/v9k/v9ram7.inc)"
+        endif
+        ld hl,M7_Q              ; the drawing's own bytes
+        ld de,M7_Q+1
+        ld bc,255
         ld (hl),0
         ldir
         ld hl,G_RAM             ; no hit flash, no green copy
@@ -398,13 +449,20 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         ld (CMDB+6),hl
         ld hl,0
         ld (CMDB+4),hl
+        ld a,V7_NLOW4           ; the quick HUD's tables: this map's behind maps 4's and 3's, no stretch with a part 1; the windows' places
+        ld (m4_nb),a            ; are round 4's (m4_wc, m4_ws 0)
+        ld a,V7_LOWP2
+        ld (m4_np2),a
         ld a,0FFh
         ld (M2_STCUR),a
         ld (m4_gt0),a
+        call r7_names
         call H4_RND
         ld hl,v9zero            ; entry 17 black until r4_rnd: v9_round's end shows it, the display off, for a line (R#15
         call r4_p17             ; 17: map 1's black, a dark red here)
         call m4_cam
+        ld a,(M4_AR)            ; (a new life at the boss's place: his band from the first frame on)
+        ld (lt_on),a
         jp m4_scn
 
 r4_p17: ld a,14                 ; (the interrupts off) the palette's entry 17 from HL
@@ -470,6 +528,30 @@ r4_names:                       ; (the interrupts off) both layers' names 0 (7C0
         ld bc,21*256+V9_REG
         otir
         ret
+r7_names:                       ; (the interrupts off) the names blank, then the boss's place's into layer B's first rows, which the walk never shows:
+        call r4_names           ; the switch is the scrolls' alone (msx/v9k/v9r4.asm m4_cam)
+        call r4_ce
+        ld a,(sh_8)
+        push af
+        ld a,V7M_BANK
+        call map8
+        ld hl,V7_PLACE_A
+        ld de,0E000h+128*N7B_ROW        ; (V9_NT_B is its row 4)
+        ld a,27
+r7n1:   push af
+        ld a,7
+        call r0_wadri
+        ld bc,64*256+V9_VRAM
+        otir
+        ex de,hl
+        ld bc,128
+        add hl,bc
+        ex de,hl
+        pop af
+        dec a
+        jr nz,r7n1
+        pop af
+        jp map8
 r4_ce:  ld hl,X34_fl_ce
         jp r4_f34
 r4_ncmd:
@@ -481,7 +563,8 @@ r4_ncmd:
 r7t_lcl: call T5_09             ; (om4) a tick's call: page 0 on the picture's segment, then on the rules' again (msx/v9k/v9rul7.inc)
         call r4_lcl
         jp T5_15
-r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 5: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
+r4_lcl: call M7_LTZ             ; (om2b) the boss's band leaves the windows' pen black (msx/v9k/v9mach7.asm)
+        ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 5: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
         jp fx_far
 
@@ -491,7 +574,8 @@ r4_none: ret
         include "v9load4.asm"   ; its loader
         include "v9pic4.asm"    ; the picture's parts in this bank
         include "v9hud4.asm"    ; the HUD by stretch
-        include "T4_M4_GMAP1.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT1-GT3)
-        include "T4_M4_GMAP2.inc"
-        include "T4_M4_GMAP3.inc"
+        include "T7_M4_GMAP1.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT1-GT3; bank 1's in the last scene: r7_gt1)
+        include "T7_M7_GMAP1L.inc"
+        include "T7_M4_GMAP2.inc"
+        include "T7_M4_GMAP3.inc"
 r4_x:                           ; FAR45's end

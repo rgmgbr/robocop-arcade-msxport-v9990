@@ -146,6 +146,34 @@ def car_cells(f):
     return MK.mxc06_cells(MK.enemy_ents(prog, MK.frame_set(prog, CAR_TYPE)[f], False, 5), 0, 0)
 
 
+def two_a_line(rec, rows=(-61, -45, -29, -13)):
+    """(om4b) A record cut again at these lines, two pieces wide at the most. The trooper's frame 3 with his gun in hand is 33 dots wide on one line of his 48,
+    29 over his feet, and takes three pieces on 16 lines; under the HUD's top group, where he hovers, that is one trooper less at a time. Cut so it has two
+    on every line, one piece more in all, and lacks one dot, the dark edge of the pack on his back on that line. -> (the record, the dots left out)"""
+    big, (bank, fl) = np.zeros((128, 128), np.uint8), rec[0][1:3]
+    assert all(p[1:3] == (bank, fl) for p in rec), "pieces of two banks"
+    for px, _, _, ox, oy in rec[::-1]:
+        q = big[80 + oy:96 + oy, 64 + ox:80 + ox]
+        q[px > 0] = px[px > 0]
+    out, lost, seen = [], 0, 0
+    for y in rows:
+        a = big[80 + y:96 + y]
+        seen += int((a > 0).sum())
+        xs = np.flatnonzero(a.any(axis=0))
+        x0, x1 = int(xs[0]), int(xs[-1]) + 1
+        while x1 - x0 > 32:                                         # the side that has the fewer dots there
+            left = (a[:, x0] > 0).sum() <= (a[:, x1 - 1] > 0).sum()
+            lost += int((a[:, x0 if left else x1 - 1] > 0).sum())
+            x0, x1 = x0 + left, x1 - (not left)
+        for x in range(x0, x1, 16):
+            if a[:, x:min(x + 16, x1)].any():
+                px = np.zeros((16, 16), np.uint8)
+                px[:, :min(16, x1 - x)] = a[:, x:min(x + 16, x1)]
+                out.append((px, bank, fl, x - 64, y))
+    assert seen == (big > 0).sum(), "dots over or under these lines"
+    return out, lost
+
+
 def build(fit, log=print):
     m4 = C.C3.Map4()
     cells, pal, n = J.cells(), C.pal(), len(J.cells())
@@ -243,6 +271,7 @@ def build(fit, log=print):
             def put(r, same=same):
                 for k in same:
                     ent[k] = r
+            put.narrow = (typ, f) == (8, 3)
             later(armed_cells(typ, f, face, kind), put)
     s = slot("FLAME", 54)
     for d in range(9):
@@ -278,6 +307,9 @@ def build(fit, log=print):
             px = NC.imgs[cid]
             px = px[:, ::-1] if fx else px
             out.append((px[::-1] if fy else px, NC.banks[cid], fl, ox, oy))
+        if getattr(put, "narrow", False):
+            out, lost = two_a_line(out)
+            assert lost == 1, lost
         put(bk.add(out))
     bk.m4, bk.at_of, bk.ety, bk.all, bk.rows, bk.bank_of = m4, at_of, ety, ent, np.array(rows), bank_of
     store = dict(m4.store)                                          # maps 1's and 2's cells, round 4's own, round 5's own
