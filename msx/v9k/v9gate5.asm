@@ -2283,7 +2283,7 @@ j5i_gp: add hl,bc               ; (gpb_x) the blocks of the ground west and east
         jr nc,j5gp
         cp 2
         ret nz
-        ld h,1
+        dec h                   ; (1; the image fills its room but for four bytes: an INVULN build stands 2 bytes later)
         ret
 j5gp:   ld h,0
         ret
@@ -2296,15 +2296,13 @@ j8i_pg: ld a,(r_f236)           ; (pgg_j) his ground: nothing at all while he ri
 ; to rest on the bar at 503, a probe of his at 511)
 j8i_sx: add a,a                 ; A = w: E = 2 w, or a bar's 2 w + 1; A = L
         ld e,a
-        ld a,(ix+SO_KIND)
-        cp 2
+        bit 1,(ix+SO_KIND)      ; (kind 2, a bar; no kind 3 on this map)
         ld a,l
-        ret nz
+        ret z
         inc e
         ret
-j8i_sy: ld a,(ix+SO_KIND)       ; HL = y' - (y - h), a bar's 0 good too: one less, A = H, its flags
-        cp 2
-        jr nz,j8sy1
+j8i_sy: bit 1,(ix+SO_KIND)      ; HL = y' - (y - h), a bar's 0 good too: one less, A = H, its flags
+        jr z,j8sy1
         ld a,h
         or l
         ret z
@@ -2481,10 +2479,9 @@ j5pn:   ld a,(en_x+1)           ; the two others, x and x - 9 ($7A5C), where the
         if J8B
 j5p2:   ld a,d                  ; H = x + 9's block; the rows' blocks (y 256-1279) end at x 1024
         dec a
-        cp 4
         ld b,4
-        jr c,j5p3
-        ld b,0
+        cp b
+        jr nc,j5p4
         else
 j5p2:   ld a,d                  ; H = x + 9's block; the row's blocks end at x 2048 (y 256-511), 1280 and 768
         ld b,8

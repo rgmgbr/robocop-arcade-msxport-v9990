@@ -86,6 +86,12 @@ class Count(unittest.TestCase):
         self.assertEqual(len(self.q), 1)
         self.assertGreaterEqual(len(self.slots), 21)
 
+    def test_an_invulnerable_build_has_room_too(self):
+        """its fixed code is 2 bytes longer, so the second image of the gate's code stands 2 bytes nearer to what follows it (it stopped the assembler on 9d379f70); the first one moves with its end"""
+        g = labels(PRE + ".labels")
+        self.assertLessEqual(FAR["J6_AT"] + FAR["j6_end"] - FAR["j6_img"] + 2, FAR["T5_AT"])
+        self.assertLessEqual(FAR["J5_AT"] + FAR["j5_end"] - FAR["j5_img"], g["en_emit"])
+
     def test_an_empty_floor(self):
         """five of the HUD's, two of RoboCop's, two of the cage's; on 1F the cage only from the camera 401 on; seven of the HUD's in the fight"""
         for f in range(1, 7):
