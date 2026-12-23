@@ -6,7 +6,7 @@
   crowd) passes the V9990's 16 sprites in few ticks; the arcade's 20 places for the enemies' shots and the robots' bombs together are never passed;
 - a robot's tick is the arcade's: its boxes, its marks for weapons 2 and 3 by its own place in the crowd, its count of ticks in a byte that no other map writes;
 - with MAME's keys (step oc1's runs, $JY_RUNS8, else ~/msxports-work/v9k/oc1_runs/mame; skipped without them) and the gate off: RoboCop, the camera, everybody of the crowd, every shot, every bomb,
-  the hits on him and the points on the arcade's ticks up to the last fight (tools/v9k/oc4/r8cmp.py; docs/V9990_PLAN.md, OC4)."""
+  the hits on him and the points on the arcade's ticks up to the last fight, the bars' green and their explosions (tools/v9k/oc4/r8cmp.py; docs/V9990_PLAN.md, OC4)."""
 import importlib.util
 import os
 import re
@@ -227,6 +227,29 @@ class Arcade(unittest.TestCase):
     def test_the_recordings(self):
         for r, f in FIGURES.items():
             self.assertEqual(self.wrong(self.play(PRE, r), *f), [], r)
+
+    def bars(self, pre):
+        r = subprocess.run([sys.executable, str(ROOT / "tools/v9k/oc4/r8cmp.py"), pre, "n8t", "--bars"], capture_output=True, text=True, timeout=300, env={**os.environ, "JY_RUNS": str(RUNS)})
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        return [int(v) for v in re.findall(r"\d+", r.stdout.split(":", 1)[1])]
+
+    def test_the_bars(self):
+        """a bar that his punch leaves alive is green for two pictures, and its end's explosion begins on the arcade's tick (on two of the run's three floors every picture of it is on its tick:
+        on the third the arcade's table had a free place before the bar's)"""
+        self.assertEqual(self.bars(PRE), [6, 6, 6, 3, 3, 3, 2])
+
+    def test_a_bar_green_for_one_picture_is_told(self):
+        """the count as every other round has it, 2, where round 8's bars have their tick before it is counted down"""
+        flt = labels(PRE + ".labels")["m3_flt"]
+        rom = bytearray(Path(PRE + ".rom").read_bytes())
+        k = rom.index(bytes((0x3E, 3, 0x32, flt & 255, flt >> 8)), at("m3_bfl", 52))
+        self.assertLess(k, at("m3_bfl", 52) + 20)
+        rom[k + 1] = 2
+        with tempfile.TemporaryDirectory() as d:
+            for p in Path(PRE).parent.glob(Path(PRE).name + ".*labels"):
+                (Path(d) / p.name).symlink_to(p)
+            (Path(d) / (Path(PRE).name + ".rom")).write_bytes(rom)
+            self.assertEqual(self.bars(str(Path(d) / Path(PRE).name))[:3], [6, 3, 3])
 
     def test_the_old_box_of_the_robots_is_told(self):
         """the dome robots with the MSX2 edition's box, 60 px tall instead of 32"""

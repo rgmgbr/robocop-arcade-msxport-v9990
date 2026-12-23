@@ -3141,7 +3141,7 @@ m3_bfl:                         ; (sd_bar's m3h_bfl) his punch on a bar, C its i
         ld a,c
         inc a
         call m4_bfl             ; (m2h4: ld (m3_fli),a there, and his punch's spark)
-        ld a,2
+        ld a,2+J8B              ; (oc4: round 8's bars have their tick before m3_tk takes one: MAME's 21 hits, palette 15 in the hit's tick and the next)
         ld (m3_flt),a
         ret
 ; --- (m2h4) map 2's logic, fourth round (docs/V9990_PLAN.md M2H4): weapon 1's own shot boxes, the broken crate's wall,
