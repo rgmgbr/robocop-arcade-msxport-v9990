@@ -1026,11 +1026,29 @@ ZJ_K:      equ RAMX_AT-20      ; (R6c) the stream's kind: 0 ZX0; bit 7 zero runs
 
 zj_jobs:                        ; each job: its stream count, then each stream's blob bank, offset, VRAM base (A15-A0,
         dw zjs_story            ; A16, R6c: bit 7 a zero-run stream, bit 6 its zeros skipped: ZJ_K)
+        if V9K                  ; (ot0: BEST PLAYERS in more pieces than one, at this bank's end)
+        dw zjs_bpk
+        else
         dw zjs_bpp
+        endif
         dw zjs_end
         dw zjs_bon
 zjs_story:                      ; msx/far3.asm fr_spic: a stream a picture of 96 lines, pictures 0 and 1 in page 2 (lines
         db 4                    ; 512, 608), 2 and 3 in page 3 (768, 864)
+        if V9K                  ; (ot0) the V9990 edition: each a piece of its own, whole in one bank (tools/v9k/ot0/mkplaces.py)
+        db STZ0_BANK
+        dw STZ0_AT-08000h, 0
+        db 1
+        db STZ1_BANK
+        dw STZ1_AT-08000h, 03000h
+        db 1
+        db STZ2_BANK
+        dw STZ2_AT-08000h, 08000h
+        db 1
+        db STZ3_BANK
+        dw STZ3_AT-08000h, 0B000h
+        db 1
+        else
         db STORY_BANK
         dw STZ_0, 0
         db 1
@@ -1043,11 +1061,16 @@ zjs_story:                      ; msx/far3.asm fr_spic: a stream a picture of 96
         db STORY_BANK
         dw STZ_3, 0B000h
         db 1
+        endif
 zjs_bpp:                        ; msx/far3.asm bp_screen: page 1 from line BP_TOP (R6c: zero runs, skipped: page 1 is
         db 1                    ; black before it loads, fr_cycle's and bp_screen's HMMV done first)
+        if V9K
+        ds 6                    ; (ot0: zjs_bpk; the code behind it stays where it was)
+        else
         db BPP_BANK
         dw BPZ_0, 08000h+128*BP_TOP
         db 0C0h
+        endif
 zjs_end:                        ; msx/far13.asm x_ending: VRAM 10000h-1CFFFh
         db 1
         db END_BANK
@@ -1821,6 +1844,7 @@ FISR_LEN:  equ $-fisr_rom
         endif
         if V9K & (LAB != 55)
         include "v9k/v9zt.asm"  ; (om0) the title and the attract's film, packed
+        include "bpp0_tab.inc"  ; (ot0) zjs_bpk: BEST PLAYERS' picture in zero-run streams, a piece each (tools/v9k/ot0/mkplaces.py)
         if $ > FV_ROM
         error "msx/far15.asm: the code reaches FV_ROM (msx/equ.inc)"
         endif

@@ -419,7 +419,11 @@ map_load:
         ld b,0
         sla c
         rl b
+        if V9K                  ; (ot0) or behind its spawn list, where both stand in one bank (msx/far2.asm's end)
+        call ml_src
+        else
         ld hl,08000h
+        endif
         ld de,MAPRAM
         ldir
         ld a,(is9958)           ; the V9958: its police car's rows (8 px right) from their copies in the
