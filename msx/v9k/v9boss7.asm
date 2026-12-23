@@ -335,80 +335,133 @@ b7_sub: ld a,c                  ; HL:C less DE (signed; A spent)
 b7u1:   ld h,a
         ret
 ; --- the arcade's object slots (H4_CAM, by page 0's h5_slt, until he is made: b7_new has who is there now, b7_kn who was at the last picture). In a
-; tick the arcade's spawner makes the new ones first, in the order of b7_o2 (in the round's first tick: b7_o1), then whoever has ended gives its slot
-; free, then come the grenades and the explosions that the others make; each takes the first free slot. Traced in ten of MAME's runs
-; (docs/V9990_ROUND7_PLAN.md, OM5B): every object of the round in its own slot, but where the arcade's 30 slots are full
-b7_slt: ld hl,b7_st
-        ld a,(hl)
+; tick the arcade's spawner makes the new ones first (the scenery, the robots, the fixed fighters, the men; in the round's first tick by b7_o1), then
+; whoever has ended gives its slot free, then come the grenades and the explosions that the others make; each takes the first free slot. Traced in
+; ten of MAME's runs (docs/V9990_ROUND7_PLAN.md, OM5B): every object of the round in its own slot, but where the arcade's 30 slots are full.
+; DE -> b7_kn's first byte that is not b7_new's (past the last one: none; this runs from the cartridge, so it looks at no byte before)
+b7_slt: ld a,(b7_st)
         or a
-        jr nz,b7t9
-        ld a,(b7_new+B7_IMN/8)  ; (the pictures before the round's first tick have nobody but the car; its first man is in the second block)
-        and 2
-        ld (hl),a
-        ld hl,b7_o1
-        jr b7t0
-b7t9:   ld hl,b7_o2
-b7t0:   call b7_brn
-        ld a,(ED_PH)
-        cp 2
-        jp z,b7_mde
-        xor a
-        ld (b7_hd),a
-        ld hl,b7_lw
-        ld b,B7_LWN
-b7t1:   push bc
-        ld a,(hl)
-        or a
-        jr z,b7t5
-        cp 0F0h
+        jp z,b7_fst
+        ld a,e
+        add a,(b7_new-b7_kn)&255
+        ld l,a
+        ld h,b7_new/256
+        push hl
+        push de
+        ld a,e
+        cp (b7_kn+7)&255
+        jr nc,b7t3
+b7t1:   ld a,e                  ; who came by the spawner
+        cp (b7_kn+6)&255
         jr nc,b7t2
-        dec a
-        call b7_tst
-        jr c,b7t5               ; still there
-        ld a,c
-        sub B7_IGR
-        cp EB_N
-        ld c,0
-        call c,b7_gre           ; a grenade
-        ld a,c
-        jr b7t3
-b7t2:   dec a                   ; one that stays taken: a tick less
-        cp 0F0h
-        jr nz,b7t3
-        xor a
-b7t3:   ld (hl),a
+        ld a,(de)
+        cpl
+        and (hl)
+        call nz,b7_brt
+        inc e
+        inc l
+        jr b7t1
+b7t2:   ld a,(de)               ; (the last men and the first grenades share a byte)
+        cpl
+        and (hl)
+        and 0Fh
+        call nz,b7_brt
+        ld de,b7_kn+2           ; (the turret 9 comes after the men)
+        ld hl,b7_new+2
+        ld a,(de)
+        cpl
+        and (hl)
+        and 10h
+        call nz,b7_br9
+b7t3:   ld a,(ED_PH)
+        cp 2
+        pop de
+        pop hl
+        jp z,b7_mde
+        push hl
+        push de
+        ld a,(b7_hd)
         or a
-        jr z,b7t5
-        ld (b7_hd),a
-b7t5:   inc hl
-        pop bc
-        djnz b7t1
-        ld hl,b7_o3
-        call b7_brn
-        ld hl,b7_new
+        call nz,b7_hld
+b7t4:   ld a,e                  ; who went
+        cp (b7_kn+B7_NEWN)&255
+        jr nc,b7t5
+        ld a,(hl)
+        cpl
+        ex de,hl
+        and (hl)
+        ex de,hl
+        call nz,b7_dth
+        inc e
+        inc l
+        jr b7t4
+b7t5:   pop de                  ; the grenades and the explosions that came
+        pop hl
+        ld a,e
+        cp (b7_kn+7)&255
+        jr nc,b7t6
+        ld de,b7_kn+6
+        ld hl,b7_new+6
+        ld a,(de)
+        cpl
+        and (hl)
+        and 0F0h
+        jr b7t7
+b7t6:   ld a,e
+        cp (b7_kn+B7_NEWN)&255
+        jr nc,b7t8
+        ld a,(de)
+        cpl
+        and (hl)
+b7t7:   call nz,b7_brt
+        inc e
+        inc l
+        jr b7t6
+b7t8:   ld hl,b7_new
         ld de,b7_kn
         ld bc,B7_NEWN
         ldir
         ret
-b7_brn: ld a,(hl)               ; HL -> (a byte of b7_new, its bits) ..., FFh: those that were not there at the last picture, each into the
-        cp 0FFh                 ; first free slot, if that is one of the lowest
-        ret z
-        ld e,a
+b7_fst: ld a,(b7_new+B7_IMN/8)  ; the pictures before the round's first tick have nobody but the car; its first man is in the second block
+        and 2
+        ld (b7_st),a
+        ld hl,b7_o1
+b7f1:   ld a,(hl)               ; HL -> (a byte of b7_kn, its bits) ..., FFh
         inc hl
-        ld b,(hl)
+        cp 0FFh
+        jr z,b7t8
+        ld c,(hl)
         inc hl
         push hl
+        ld e,a
         ld d,0
         ld hl,b7_kn
         add hl,de
         ld a,(hl)
         cpl
-        and b
+        and c
+        push hl
         ld hl,b7_new
         add hl,de
+        pop de
         and (hl)
-        ld c,a
+        call nz,b7_br9
+        pop hl
+        jr b7f1
+b7_o1:  db 0,1, 3,2, 1,8, 3,0FDh, 4,0FFh, 5,0FFh, 6,0Fh, 1,10h, 0,0FEh, 1,0E7h, 2,0FFh, 0FFh   ; the car, a man, a turret, the men, a turret
+        if (B7_IFF+9 != 20) | (B7_IGR != 52) | (((b7_kn+B7_NEWN) & 0FF00h) != (b7_kn & 0FF00h)) | (((b7_new+B7_NEWN) & 0FF00h) != (b7_new & 0FF00h))
+        error "msx/v9k/v9boss7.asm: b7_slt has the numbers by hand, and each table in one page"
+        endif
+b7_brt: ld c,a                  ; A = the bits of those of a byte that came, DE -> it in b7_kn (DE, HL kept): each into the first free slot, if
+        ld a,e                  ; that is one of the lowest
+        cp (b7_kn+2)&255
+        jr nz,b7b0
+        res 4,c
+b7b0:   ld a,c
+b7_br9: ld c,a
+        push hl
         ld a,e
+        sub b7_kn&255
         add a,a
         add a,a
         add a,a
@@ -418,42 +471,77 @@ b7_brn: ld a,(hl)               ; HL -> (a byte of b7_new, its bits) ..., FFh: t
 b7b1:   srl c
         jr nc,b7b3
         ld hl,b7_lw
-        ld e,B7_LWN
-b7b2:   ld a,(hl)
-        or a
-        jr nz,b7b5
-        ld (hl),b
-        jr b7b3
-b7b5:   inc hl
-        dec e
+        ld d,B7_LWN
+        xor a
+b7b2:   cp (hl)
+        jr z,b7b5
+        inc hl
+        dec d
         jr nz,b7b2
+        jr b7b6                 ; (no low slot free: nor for the next)
+b7b5:   ld (hl),b
 b7b3:   inc b
 b7b4:   ld a,c
         or a
         jr nz,b7b1
-        pop hl
-        jr b7_brn
-b7_tst: ld c,a                  ; A = an object's number: CY it is there now; C = its number (A, B, DE spent)
-        push hl
-        rrca
-        rrca
-        rrca
-        and 1Fh
-        ld e,a
-        ld d,0
-        ld hl,b7_new
-        add hl,de
-        ld a,c
-        and 7
-        ld b,a
-        inc b
-        ld a,(hl)
-        pop hl
-b7i1:   rrca
-        djnz b7i1
+b7b6:   pop hl
+        ld d,b7_kn/256
         ret
-b7_gre: push hl                 ; A = the place in eb_tab of a grenade that has gone: C = F2h if it burst (an explosion came within 8 dots of
-        ld l,a                  ; its x), its slot stays taken for 2 ticks more; 0 (as it comes in) if not
+b7_dth: push hl                 ; A = the bits of those of a byte that went, DE -> it in b7_kn (DE, HL kept)
+        push de
+        ld c,a
+        ld a,e
+        sub b7_kn&255
+        add a,a
+        add a,a
+        add a,a
+        inc a
+        ld e,a
+        jr b7d3
+b7d1:   srl c
+        jr nc,b7d2
+        ld a,e
+        ld hl,b7_lw
+        ld b,B7_LWN
+b7d4:   cp (hl)
+        jr z,b7d5
+        inc hl
+        djnz b7d4
+        jr b7d2                 ; (it had a higher slot)
+b7d5:   ld (hl),0
+        sub B7_IGR+1
+        cp EB_N
+        call c,b7_gre
+b7d2:   inc e
+b7d3:   ld a,c
+        or a
+        jr nz,b7d1
+        pop de
+        pop hl
+        ret
+b7_hld: push hl                 ; the slots that stay taken: a tick less
+        ld hl,b7_lw
+        ld bc,B7_LWN*256
+b7i1:   ld a,(hl)
+        cp 0F1h
+        jr c,b7i3
+        dec a
+        cp 0F0h
+        jr nz,b7i2
+        xor a
+b7i2:   ld (hl),a
+        or c
+        ld c,a
+b7i3:   inc hl
+        djnz b7i1
+        ld a,c
+        ld (b7_hd),a
+        pop hl
+        ret
+b7_gre: push bc                 ; A = the place in eb_tab of a grenade that has gone, HL -> its slot: it burst (an explosion came within 8 dots of
+        push de                 ; its x): the slot stays taken for 2 ticks more
+        push hl
+        ld l,a
         ld h,0
         add hl,hl
         add hl,hl
@@ -471,11 +559,11 @@ b7_gre: push hl                 ; A = the place in eb_tab of a grenade that has 
         cpl
         ld hl,b7_new+B7_IEX/8
         and (hl)
+        ld c,a
         ld hl,EX7+2
-        ld b,8
-b7g1:   rrca
+        jr b7g3
+b7g1:   srl c
         jr nc,b7g2
-        push af
         push hl
         ld a,(hl)
         inc hl
@@ -487,18 +575,26 @@ b7g1:   rrca
         or a
         ld a,l
         pop hl
-        jr nz,b7g3
+        jr nz,b7g2
         cp 17
-        jr nc,b7g3
-        ld c,0F2h
-b7g3:   pop af
-b7g2:   ld de,8
-        add hl,de
-        djnz b7g1
+        jr c,b7g4
+b7g2:   ld a,l
+        add a,8
+        ld l,a
+b7g3:   ld a,c
+        or a
+        jr nz,b7g1
         pop hl
+        jr b7g5
+b7g4:   pop hl
+        ld a,0F2h
+        ld (hl),a
+        ld (b7_hd),a
+b7g5:   pop de
+        pop bc
         ret
-        if EB_LEN != 16
-        error "msx/v9k/v9boss7.asm: eb_tab's places are not 16 bytes"
+        if (EB_LEN != 16) | (((EX7+64) & 0FF00h) != (EX7 & 0FF00h))
+        error "msx/v9k/v9boss7.asm: eb_tab's places are not 16 bytes, or EX7 crosses a page"
         endif
 b7_evt: ld a,(b7_ei)            ; the camera has reached the next of b7_evs: the scenery's object that comes or goes there
 b7e1:   ld e,a
@@ -548,12 +644,6 @@ b7_evs: dw 0
         db 2
         dw 0FFFFh
         db 0
-b7_o1:  db 0,1, 3,2, 1,8, 3,0FDh, 4,0FFh, 5,0FFh, 6,0Fh, 1,10h, 0,0FEh, 1,0E7h, 2,0FFh, 0FFh   ; the car, a man, a turret, the men, a turret
-b7_o2:  db 0,0FFh, 1,0FFh, 2,0EFh, 3,0FFh, 4,0FFh, 5,0FFh, 6,0Fh, 2,10h, 0FFh  ; the scenery, the robots, the fighters but record 9, the men, that one
-b7_o3:  db 6,0F0h, 7,0FFh, 8,0FFh, 9,0FFh, 0FFh                 ; the grenades, the explosions
-        if (B7_IFF+9 != 20) | (B7_IMN+B7_MEN != 52)
-        error "msx/v9k/v9boss7.asm: b7_o1, b7_o2 and b7_o3 have the numbers by hand"
-        endif
 
 b7_mde: ld a,3                  ; he is made: whoever holds a slot before the first free one stands behind him
         ld (b7_st),a
