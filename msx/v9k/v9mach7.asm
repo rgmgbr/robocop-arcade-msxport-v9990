@@ -202,14 +202,12 @@ m7c5:   ld bc,16
         sub (hl)
         ret z
         ld c,a
-        ld hl,g_ebs             ; (the bullets' entries, the crowd's gate's, go up with the others)
-        ld a,(hl)
-        add a,c
-        ld (hl),a
-        inc hl
-        ld a,(hl)
-        add a,c
-        ld (hl),a
+        neg                     ; (the groups' marks go up with the others)
+        ld e,a
+        ld hl,g_ebs
+        call m7_dn
+        ld hl,m7_gs
+        call m7_dn
         ld a,(m7_n0)
         ld l,a
         call m7_ent
@@ -253,10 +251,684 @@ m7_ent: ld h,0                  ; L = an entry: HL -> it (DE spent; Z kept)
         ld de,SATBUF
         add hl,de
         ret
-        if ((M7_CVM & 255) > 247) | (g_ebe != g_ebs+1) | (21*4 > 128)
-        error "msx/v9k/v9mach7.asm: m7_cov's marks cross a page, the bullets' marks moved, or CELLBUF is too short"
+        if ((M7_CVM & 255) > 247) | (g_ebe != g_ebs+1) | (m7_ge != m7_gs+1) | (21*4 > 128)
+        error "msx/v9k/v9mach7.asm: m7_cov's marks cross a page, the groups' marks moved, or CELLBUF is too short"
+        endif
+
+; --- (om4d, 2026-12-23) the picture's end (H4_END): the flights' covering cells, then what gives way. The V9990 leaves out what a line has past its 16th
+; sprite, the table's last entries: those would be a man, a machine or a covering cell. So the explosions, the grenades, and the shots of both sides with
+; their sparks and the robots' bombs, each group for itself when one of it stands on such a line, go to the table's end for this picture, behind the
+; solids, the shots last of all. (The crowd's gate counts the men, the machines, the covering cells and the explosions: msx/v9k/v9gate5.asm.) Rounds 4
+; and 5 move the enemies' shots alone (msx/v9k/v9pic4.asm r4_solb)
+m7_end: ld a,(nsat)
+        push af
+        ld hl,(camxw)           ; a flight on the window? Its covering cells
+        ld de,-(M7_CX0+112)
+        add hl,de
+        jr c,m7n1
+        ld de,112+255
+        add hl,de
+        ld de,m7_cv0
+        jr m7n2
+m7n1:   ld de,M7_CX0+112+255-M7_CX1
+        add hl,de
+        ld de,m7_cv1
+m7n2:   call c,m7_cov
+        pop bc
+        ld a,(nsat)
+        sub b
+        ld hl,m7_at
+        add a,(hl)
+        ld (g_ebs),a            ; the shots begin behind the covering cells, his own first (g_ebe, their end: m7_bmb's)
+        call M7_OV
+        ret nc                  ; (no line has more than 16)
+        xor a
+        ld (m7_n0),a            ; the groups that stand on one: 1 the explosions, 2 the grenades, 4 the shots
+m7n3:   ld a,l                  ; HL -> such a line's count, B = the lines from it to the window's end: the band's lines, D = its first less 16, E = how many
+        sub 16                  ; + 15: an entry (its y less 1) is on it when that less D is under E
+        ld d,a
+        ld e,15
+m7n4:   inc e
+        inc l
+        dec b
+        jr z,m7n5
+        ld a,(hl)
+        cp 17
+        jr nc,m7n4
+m7n5:   push hl
+        push bc
+        ld a,(M7_E0)
+        ld c,a
+        ld a,(m7_at)
+        ld b,1
+        call m7_tc
+        ld hl,(m7_gs)
+        ld c,l
+        ld a,h
+        ld b,2
+        call m7_tc
+        ld hl,(g_ebs)
+        ld c,l
+        ld a,h
+        ld b,4
+        call m7_tc
+        pop bc
+        pop hl
+        inc b
+        dec b
+        jr z,m7n6
+        ld a,16
+        call M7_OVL             ; another band?
+        jr c,m7n3
+m7n6:   ld a,(m7_n0)
+        rra
+        jr nc,m7n7
+        ld a,(M7_E0)
+        ld c,a
+        ld a,(m7_at)
+        call m7_rt
+        ld e,a                  ; (the others' places go down by them)
+        ld hl,m7_gs
+        call m7_dn
+        ld hl,g_ebs
+        call m7_dn
+m7n7:   ld a,(m7_n0)
+        and 2
+        ld hl,(m7_gs)
+        ld c,l
+        ld a,h
+        call nz,m7_rt
+        ld a,(m7_n0)
+        and 4
+        ret z
+        ld hl,(g_ebs)
+        ld c,l
+        ld a,h
+m7_rt:  sub c                   ; the entries C up to A (one at least) to the table's end, in their order, 32 at a time (CELLBUF): A = how many
+        push af
+m7n8:   push af
+        cp 32
+        jr c,m7n9
+        ld a,32
+m7n9:   ld b,a
+        call m7_ro
+        pop af
+        sub 32
+        jr z,m7na
+        jr nc,m7n8
+m7na:   pop af
+        ret
+m7_ro:  push bc                 ; B entries from C on (32 at most; BC kept)
+        ld a,(nsat)
+        sub b
+        sub c
+        ld l,a
+        ld h,0
+        add hl,hl
+        add hl,hl
+        push hl                 ; the bytes behind them
+        ld l,c
+        call m7_ent
+        ld a,b
+        add a,a
+        add a,a
+        ld c,a
+        ld b,0
+        push hl
+        push bc
+        ld de,CELLBUF
+        ldir                    ; aside
+        pop ix
+        pop de
+        pop bc
+        ld a,b
+        or c
+        jr z,m7nb
+        ldir                    ; those behind them down to their place,
+m7nb:   push ix
+        pop bc
+        ld hl,CELLBUF
+        ldir                    ; and they behind those
+        pop bc
+        ret
+m7_tc:  sub c                   ; the entries C up to A: one of them on the band (D, E)? Then the group's bit, B, is marked (DE kept)
+        ret z
+        push bc
+        ld b,a
+        push de
+        ld l,c
+        call m7_ent
+        pop de
+m7t2:   ld a,(hl)
+        sub d
+        cp e
+        jr c,m7t3
+        inc hl
+        inc hl
+        inc hl
+        inc hl
+        djnz m7t2
+        pop bc
+        ret
+m7t3:   pop bc
+        ld hl,m7_n0
+        ld a,(hl)
+        or b
+        ld (hl),a
+        ret
+m7_dn:  ld a,(hl)               ; two marks at HL less E
+        sub e
+        ld (hl),a
+        inc hl
+        ld a,(hl)
+        sub e
+        ld (hl),a
+        ret
+        if LINECNT & 255
+        error "msx/v9k/v9mach7.asm: LINECNT does not start a page"
         endif
         include "T7_cov.inc"    ; m7_cv0, m7_cv1 (tools/v9k/om2/mkv9p7.py)
+
+; ======================================================================================================================
+; the round's own objects (build/archive/om3/format.md 7), each in its place of the list: what stands in front of what is measured on the arcade's lists
+; (om1's runs, wherever the dots of two pictures meet): the enemies' shots by their places in the table, the robots' bombs behind them, RoboCop, the
+; grenades, the spikes and the bridge's lights, the enemies, the turrets and the robots, the police car. (A turret and a man of the crowd stand in
+; either order in the arcade, by the slots they happen to have: the man in front here, as in most of its pictures.) Called through fx_far by the hooks.
+
+; --- an enemy's shot past the gunmen's bullets (H4_EB, IX = it, kept): the sniper's fireball (3), a turret's shell (5), a flame (6). Types 7 and
+; 8 are the boss's
+m7_eb:  ld a,(ix+0)
+        cp 3
+        jp z,m7_bal
+        cp 5
+        jr z,m7e3
+        cp 6
+        ret nz
+        ld a,(ix+1)             ; a flame: 6 x its direction + the step by its age (1 in its first tick), which last 4, 2, 2, 2, 2, 3 ticks
+        cp 9
+        ret nc
+        ld c,a
+        add a,a
+        add a,c
+        add a,a
+        ld c,a
+        ld a,(ix+14)
+        sub 3
+        jr nc,m7e1
+        xor a
+m7e1:   srl a
+        cp 6
+        jr c,m7e2
+        ld a,5
+m7e2:   add a,c
+        ld hl,N7_FLAME
+        jr m7e6
+m7e3:   ld a,(ix+12)
+        or a
+        jr nz,m7e4
+        ld a,(ix+1)             ; a shell, by its direction
+        cp 16
+        ret nc
+        ld hl,N7_SHELL
+        jr m7e6
+m7e4:   ld hl,N7_SPARK          ; the spark of a shot that a wall has stopped, mirrored with it (directions 5-8): msx/v9k/v9r4.asm m4_bul's
+        ld a,(ix+1)
+        sub 5
+        cp 4
+        sbc a,a
+        and 1
+m7e6:   call m7_no
+m7e7:   ld l,(ix+3)
+        ld h,(ix+4)
+        ld e,(ix+6)
+        ld d,(ix+7)
+        jp M4_OBJ
+m7_no:  add a,l                 ; BC = HL + A
+        ld c,a
+        ld a,h
+        adc a,0
+        ld b,a
+        ret
+
+; the sniper's fireball: msx/v9k/v9mach5.asm m5_ball. Its picture by its age n, 1 in its first one; its flash at its first place, ticks 1-2 N7_FBF,
+; ticks 3-4 N7_FBF2. m7_fb: its first tick, by its place in eb_tab, then (EB_N on) the picture that drew it last
+m7_bal: ld a,(ix+12)
+        or a
+        jr nz,m7e4
+        ld a,(ix+1)
+        cp 9                    ; (a direction without pictures: none)
+        ret nc
+        push ix                 ; its byte: m7_fb + (IX - eb_tab) / 16
+        pop hl
+        ld de,65536-eb_tab
+        add hl,de
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld e,h
+        ld d,0
+        ld hl,m7_fb
+        add hl,de
+        push hl                 ; seen in the picture before?
+        ld e,EB_N
+        add hl,de
+        ld a,(v9_npic)
+        ld c,(hl)
+        ld (hl),a
+        inc c
+        cp c
+        pop hl
+        ld a,(cr_tk)
+        ld b,a
+        ld a,(ix+13)
+        jr nz,m7l1              ; (no: made since then; a picture shows three ticks at most, so +13's 2 is its third)
+        cp 2
+        jr nc,m7l2
+m7l1:   cpl                     ; its first tick: cr_tk - (+13) - 1
+        add a,b
+        ld (hl),a
+m7l2:   ld a,b
+        sub (hl)
+        ld c,a                  ; C = n
+        cp 5
+        jr nc,m7l4
+        push bc
+        cp 3
+        ld hl,N7_FBF
+        jr c,m7l3
+        ld hl,N7_FBF2
+m7l3:   ld a,(ix+1)
+        ld b,c
+        push bc
+        call m7_no
+        pop hl                  ; (H = n)
+        push bc
+        ld b,h
+        call m7_org             ; the flash, at its place less n steps
+        pop bc
+        call M4_OBJ
+        pop bc
+m7l4:   ld a,c                  ; (n - 2) / 3, from 0 to 5
+        ld c,0
+        sub 2
+        jr c,m7l6
+m7l5:   sub 3
+        jr c,m7l6
+        inc c
+        bit 2,c
+        jr z,m7l5
+        sub 3                   ; (4: the fifth, or past it the last)
+        jr c,m7l6
+        inc c
+m7l6:   ld a,(ix+1)             ; + 6 x its direction
+        ld b,a
+        add a,a
+        add a,b
+        add a,a
+        add a,c
+        ld hl,N7_FB
+        jp m7e6
+m7_org: ld a,(ix+5)             ; HL, DE = x, y less B steps (1-4), by its places and steps in 1/256 px
+        ld l,(ix+6)
+        ld h,(ix+7)
+        ld e,(ix+10)
+        ld d,(ix+11)
+        call m7_bk
+        push hl
+        ld a,(ix+2)
+        ld l,(ix+3)
+        ld h,(ix+4)
+        ld e,(ix+8)
+        ld d,(ix+9)
+        call m7_bk
+        pop de
+        ret
+m7_bk:  push bc                 ; HL:A less B times DE (signed); B kept
+        ld c,a
+m7k1:   ld a,c
+        sub e
+        ld c,a
+        ld a,l
+        sbc a,d
+        ld l,a
+        ld a,h
+        sbc a,0
+        bit 7,d
+        jr z,m7k2
+        inc a
+m7k2:   ld h,a
+        djnz m7k1
+        pop bc
+        ret
+
+; --- the robots' bombs (H4_ROB: behind the enemies' shots, in front of RoboCop; NC, he is drawn by msx/v9k/v9r4.asm): msx/far27.asm x_dbm_tick's slots
+m7_bmb: ld ix,DBM_S0
+        call m7b1
+        ld ix,DBM_S1
+        call m7b1
+        ld ix,DBM_S2
+        call m7b1
+        ld ix,DBM_S3
+        call m7b1
+        ld a,(nsat)             ; (om4d) the shots' group ends here (m7_end)
+        ld (g_ebe),a
+        or a
+        ret
+m7b1:   ld a,(ix+0)
+        cp DBM_T
+        ret nz
+        ld l,(ix+6)
+        ld h,(ix+7)
+        ld a,(ix+11)
+        bit 7,a
+        jr z,m7b3               ; in flight: one of two pictures (+11 bit 1)
+        ld c,a
+        ld a,(ix+10)            ; its burst's calls: none yet, the ball once more where it was: on the ground (bit 6: not his body) 24 lower than its
+        or a                    ; place is by now
+        jr z,m7b2
+        rrca                    ; else one of the explosion's six, the fourth part of the calls, a dot left of its place and 23 below
+        rrca
+        and 7
+        ld e,a
+        add a,a
+        add a,e
+        add a,a
+        inc a
+        ld c,a
+        ld b,0
+        if N7_EXPL
+        error "msx/v9k/v9mach7.asm: the explosion's pictures are not the numbers' first"
+        endif
+        ld de,23
+        add hl,de
+        ex de,hl
+        ld l,(ix+3)
+        ld h,(ix+4)
+        dec hl
+        jp M4_OBJ
+m7b2:   ld a,c
+        bit 6,a
+        jr nz,m7b3
+        ld de,24
+        add hl,de
+m7b3:   ex de,hl
+        and 2
+        rrca
+        ld hl,N7_BOMB
+        call m7_no
+        ld l,(ix+3)
+        ld h,(ix+4)
+        jp M4_OBJ
+
+; --- behind the grenades (H4_L3): the floor's spikes, the bridge's lights
+m7_l3:  ld a,(nsat)             ; (om4d) the grenades' group ends here (m7_end)
+        ld (m7_ge),a
+        ld bc,3*256+M7_SPK
+        ld ix,m7_fit+4*M7_SPK
+        call m7_ff
+; The lights $1B: the one at x 1047 shows pictures 13 to 16, the two dials 9 to 12, a step every 5 ticks, each from the second one on as it comes in
+; (MAME: the camera at 775, 959, 1135 or past it). The rules' solid for them stands still on this map (msx/solids.asm x_sd_tick leaves out
+; msx/far10.asm x_an10): m7_bx = the ticks of each one's round, 1 to 20 (0: not yet), m7_tkl the tick of the last picture. They run on through his
+; death into the new life, as the arcade's (MAME n7d4 1597-1651)
+        ld a,(cr_tk)
+        ld hl,m7_tkl
+        ld b,(hl)
+        ld (hl),a
+        sub b
+m7x1:   sub 20                  ; C = the ticks since then (none while he draws his gun: nobody's run)
+        jr nc,m7x1
+        add a,20
+        ld c,a
+        ld a,(r_seq)
+        and 3
+        jr z,m7x2
+        ld c,0
+m7x2:   ld hl,m7_bx
+        ld ix,m7_lit
+        ld b,3
+m7x3:   push bc
+        push hl
+        ld hl,(camxw)
+        ld e,(ix+0)
+        ld d,(ix+1)
+        or a
+        sbc hl,de
+        ex de,hl
+        pop hl
+        ld a,0
+        jr c,m7x4
+        or (hl)
+        jr z,m7x3b              ; (it has just come: 1)
+        add a,c
+        cp 21
+        jr c,m7x4
+        sub 21
+m7x3b:  inc a
+m7x4:   ld (hl),a
+        or a
+        jr z,m7x8
+        ld a,e                  ; (DE: how far the camera is past its coming) left of the window by now: only its ticks go on
+        sub 0+M7_LTO&255
+        ld a,d
+        sbc a,M7_LTO/256
+        jr nc,m7x8
+        ld a,(hl)
+        dec a
+m7x5:   push hl
+        ld e,1                  ; (its second picture first, four round)
+m7x6:   sub 5
+        jr c,m7x7
+        inc e
+        jr m7x6
+m7x7:   ld a,e
+        and 3
+        add a,(ix+2)
+        ld hl,N7_BOX
+        call m7_no
+        ld l,(ix+3)
+        ld h,(ix+4)
+        ld de,431
+        call M4_OBJ
+        pop hl
+m7x8:   ld de,5
+        add ix,de
+        inc hl
+        pop bc
+        djnz m7x3
+        ret
+M7_LTO:    equ 288+32               ; (a light is 288 px at most from where the camera calls it, its pictures reach 16 to the right)
+m7_lit: dw 775                  ; each light: the camera as it comes, its first picture past N7_BOX, its x
+        db 4
+        dw 1047
+        dw 959
+        db 0
+        dw 1247
+        dw 1135
+        db 0
+        dw 1423
+
+; --- behind the enemies (H4_L1): the turrets, the robots with their fire, the police car
+m7_l1:  ld bc,3*256
+        ld ix,m7_fit
+        call m7_ff
+        ld bc,7*256+6
+        ld ix,m7_fit+4*6
+        call m7_ff
+        ld a,(RBM_AT+2*(SL_LEN-1))              ; (msx/far23.asm RB_BLK, RB_ON: two blocks from en_type on, then the two en_on)
+        ld ix,RBM_AT-1
+        call m7_rob
+        ld a,(RBM_AT+2*(SL_LEN-1)+1)
+        ld ix,RBM_AT-1+SL_LEN-1
+        call m7_rob
+        ld hl,(camxw)                           ; the car at (295, 479), its roof light by an_phase (msx/v9k/v9map7.asm r4_rnd)
+        ld de,295+P4_CAR_X1
+        or a
+        sbc hl,de
+        ret nc
+        ld a,(an_phase)
+        and 3
+        ld hl,N7_CAR
+        call m7_no
+        ld hl,295
+        ld de,479
+        jp M4_OBJ
+m7_rob: or a                    ; a robot: its fire over its open picture, then itself; both green in the tick after a hit alone (MAME n7s 2358, n7n 1341)
+        ret z
+        ld a,(ix+en_hid-en_on)
+        or a
+        ret nz
+        ld a,(ix+en_f1e-en_on)
+        sub 9
+        cp 4
+        ld hl,N7_RFIRE
+        call c,m7r2
+        ld a,(ix+en_frame-en_on)
+        dec a
+        cp 9
+        ret nc
+        ld hl,N7_ROBOT
+m7r2:   call m7_no
+        ld a,(ix+en_flash-en_on)
+        ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld e,(ix+en_y-en_on)
+        ld d,(ix+en_y-en_on+1)
+m7r3:   dec a
+        jp z,M4_OBJG
+        jp M4_OBJ
+
+; --- the fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S its slot's five): B records from C on, IX -> their places
+m7_ff:  ld h,FF_ST/256
+        ld a,c
+        add a,FF_ST&255
+        ld l,a
+m7f1:   ld a,(hl)               ; waiting (0), gone (FFh), or 1 + its slot
+        dec a
+        cp FF_SLOTS
+        jr nc,m7f2
+        push hl
+        push bc
+        call m7_fx
+        pop bc
+        pop hl
+m7f2:   inc l
+        inc c
+        ld de,4
+        add ix,de
+        djnz m7f1
+        ret
+m7_fx:  ld l,a                  ; A = its slot, C = its record
+        add a,a
+        add a,a
+        add a,l
+        ld l,a
+        ld h,0
+        ld de,FF_S
+        add hl,de
+        ld b,(hl)               ; (its ticks in bits 4 and 5)
+        inc hl
+        inc hl
+        inc hl
+        ld a,(hl)               ; its picture, 1 on (0: a spike that is down)
+        dec a
+        cp 7
+        ret nc
+        ld d,a
+        inc hl
+        ld e,(hl)               ; its energy
+        ld a,c
+        sub M7_SPK
+        cp 3
+        ld a,d
+        ld hl,N7_SPIKE
+        jr c,m7f8
+; A turret is green in the tick of a hit that leaves it alive and in the next one (MAME n7t 199, 230, 297). The rules keep no count of it: a picture that
+; finds less energy than the one before does. m7_tu, by record: its energy in bits 4 to 7, bit 2 while the two ticks run, bits 0-1 its own ticks' count then
+        push af
+        ld a,b
+        rrca
+        rrca
+        rrca
+        rrca
+        and 3
+        ld d,a                  ; D = its ticks' count
+        ld b,0
+        ld hl,m7_tu
+        add hl,bc
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        ld a,(hl)
+        and 0F0h
+        cp e
+        jr z,m7f4
+        ld a,e
+        jr c,m7f3               ; (more than before: it has just come)
+        or 4
+        or d
+m7f3:   ld (hl),a
+m7f4:   ld b,0
+        bit 2,(hl)
+        jr z,m7f6
+        ld a,d
+        sub (hl)
+        and 3
+        cp 2
+        jr nc,m7f5
+        inc b
+        jr m7f6
+m7f5:   res 2,(hl)
+m7f6:   pop af
+        ld hl,N7_TURRET
+        jr m7f9
+m7f8:   ld b,0
+m7f9:   push bc
+        call m7_no
+        pop af                  ; (A = 1: green)
+        ld l,(ix+0)
+        ld h,(ix+1)
+        ld e,(ix+2)
+        ld d,(ix+3)
+        jp m7r3
+M7_SPK:    equ 3                ; the spikes' first record
+m7_fit: dw 535,383, 439,351, 583,383, 727,479, 743,479, 759,479, 1031,335       ; the records' places (tools/mkrom.py's ff_tab.inc ff_m5: tests/test_om2b.py)
+        dw 1095,335, 1159,335, 1383,335, 1431,335, 1479,335, 1543,335
+        if ((FF_ST+13)/256 != FF_ST/256) | (EB_N != 20) | (en_type != en_on+1)
+        error "msx/v9k/v9mach7.asm: the fixed fighters' or a block's bytes moved"
+        endif
+
+; --- a gunman with the flamethrower ($01, $02, their gun 6: h7_om8, IX = his slot): his own records in place of the types' table's, green while his hit's
+; ticks run
+m7_tnk: ld a,(ix+en_frame-en_on)
+        dec a
+        add a,a
+        ld c,a
+        ld hl,N7_TANK1
+        ld b,2*16
+        ld a,(ix+en_type-en_on)
+        dec a
+        jr z,m7t1
+        ld hl,N7_TANK2
+        ld b,2*7
+m7t1:   ld a,c
+        cp b
+        ret nc
+        ld a,(ix+en_face-en_on)
+        and 1
+        add a,c
+        call m7_no
+        ld l,(ix+en_x-en_on)
+        ld h,(ix+en_x-en_on+1)
+        ld e,(ix+en_y-en_on)
+        ld d,(ix+en_y-en_on+1)
+        ld a,(ix+en_flash-en_on)
+        or a
+        jp nz,M4_OBJG
+        jp M4_OBJ
 
 ; ======================================================================================================================
 ; the pieces over map 5's page 0 (msx/v9k/v9lay4.inc)
@@ -317,7 +989,9 @@ h7_qw:  call X31_ce_wait        ; (M7_QW)
 h7q4:   xor a
 h7q5:   ld (m7_qn),a
         ret
-h7_txt: ld a,1                  ; (H4_TXT, before the first object)
+h7_txt: ld a,(nsat)             ; (H4_TXT, before the first object: the explosions come first)
+        ld (M7_E0),a
+        ld a,1
         jr h7q5
 
 ; --- his shots: any of weapon 2's (codes 8-15) or 3's (48-63)?
@@ -350,19 +1024,10 @@ h7_osh: ld a,(ix+0)             ; (msx/v9k/v9r.asm obj_shots, IX = a place of th
 h7_l4:  ld a,(nsat)
         ld (m7_at),a
         ret
-h7_end: ld hl,(camxw)           ; the list is whole: a flight on the window? Its covering cells
-        ld de,-(M7_CX0+112)
-        add hl,de
-        jr c,h7e1
-        ld de,112+255
-        add hl,de
-        ld de,m7_cv0
-        jr h7e2
-h7e1:   ld de,M7_CX0+112+255-M7_CX1
-        add hl,de
-        ld de,m7_cv1
-h7e2:   ret nc
-        ld hl,m7_cov
+h7_lft: ld a,(nsat)             ; (om4d; H4_LIFT, behind RoboCop) the grenades' first entry
+        ld (m7_gs),a
+        ret
+h7_end: ld hl,m7_end            ; the list is whole
         jr h7_far
 h7_cv:  ld a,(hl)               ; (M7_CV, m7_cov's) HL -> B entries of the table: the cells of the flight's grid that each touches into h7cvm, a
         inc hl                  ; byte a row: 40h the first column, 1 the seventh (80h: left of the grid), the first byte the row above it
@@ -436,7 +1101,28 @@ h7cvm:  ds 8,0
         error "msx/v9k/v9mach7.asm: h7_cv's bytes cross a page"
         endif
 ; --- an enemy's shot past the gunmen's bullets (IX = it, kept): msx/v9k/v9r4.asm m4_bul
-h7_eb:  ret
+h7_eb:  ld hl,m7_eb
+        jr h7fr
+h7_rob: ld hl,m7_bmb
+        jr h7fr
+h7_l3:  ld hl,m7_l3
+        jr h7fr
+; --- a man of the crowd (msx/v9k/v9r.asm os_vis at its types' table: M2JT+3, for msx/v9k/v9ovf.asm's m2_om8; A = the table's bank, HL -> his type's
+; row): with the flamethrower he has records of his own
+h7_om8: ld b,a
+        ld a,(ix+en_f1e-en_on)
+        cp 6
+        ld a,b
+        jp nz,X31_m2_om8
+        ld a,(ix+en_type-en_on)
+        cp 3
+        ld a,b
+        jp nc,X31_m2_om8
+        pop de                  ; (os_vis's rest is not wanted)
+        ld hl,m7_tnk
+        jr h7fr
+h7_l1:  ld hl,m7_l1
+h7fr:   jp h7_far
 h7p9:   push bc                 ; (the green ones, and a table nearly full: that loop; its first bytes, which the jump here took)
         ld e,(hl)
         inc hl
@@ -692,11 +1378,19 @@ h7vi1:  ld de,SWRAM+M7_LTPEN
         ret
 h7_ltp: db M7_LTR, M7_LTG, M7_LTB
 h7_ltb: db 0, 0, 0
+h7_ov:  ld hl,LINECNT           ; (om4d; M7_OV) CY: a line of the window has more than 16 sprites: HL -> its count, B = the lines from it to the end
+        ld bc,212*256+0         ; (M7_E0, C's byte: the explosions' first entry in the table)
+        ld a,16
+h7o1:   cp (hl)                 ; (M7_OVL)
+        ret c
+        inc l
+        djnz h7o1
+        ret
         if $ > M7_R3E
         error "msx/v9k/v9mach7.asm: the third room"
         endif
-        if (h7_vi != M7_VI) | (h7_ltz != M7_LTZ)
-        error "msx/v9k/v9ram7.inc: M7_VI or M7_LTZ is not msx/v9k/v9mach7.asm's"
+        if (h7_vi != M7_VI) | (h7_ltz != M7_LTZ) | (h7_ov != M7_OV) | (h7_ov+4 != M7_E0) | (h7o1 != M7_OVL)
+        error "msx/v9k/v9ram7.inc: M7_VI, M7_LTZ or M7_OV and its two are not msx/v9k/v9mach7.asm's"
         endif
 m7d_e:  org m7d_o+(m7d_e-m7d_s)
         dw X31_pr_1, 3
@@ -711,6 +1405,16 @@ m7d_e:  org m7d_o+(m7d_e-m7d_s)
         jp h7_shs
         dw H4_EB, 3
         jp h7_eb
+        dw H4_ROB, 3
+        jp h7_rob
+        dw H4_LIFT, 3
+        jp h7_lft
+        dw H4_L3, 3
+        jp h7_l3
+        dw H4_L1, 3
+        jp h7_l1
+        dw M2JT+3, 3
+        jp h7_om8
         dw H4_END, 3
         jp h7_end
         dw X31_osh1+1, 7        ; map 1's drawer of his shots (its "ld a,(ix+0)", "cp 0FFh", "jr z,osh2")

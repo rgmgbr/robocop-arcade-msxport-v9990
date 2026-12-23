@@ -17,7 +17,6 @@ from test_eq1w import labels, newest  # noqa: E402
 PRE = newest()
 if PRE and "h4q70" not in (labels(PRE + ".far49.labels") if Path(PRE + ".far49.labels").exists() else {}):
     PRE = None                                                              # (a build from before this step)
-PART = "a"
 CLIMB = {60: 9990, 90: 10000, 120: 49900, 150: 50100, 180: 99900, 210: 100000, 240: 123400, 270: 999900, 300: 1000000, 330: 1234500, 360: 0, 390: 234500, 420: 9900}
 
 
@@ -29,7 +28,7 @@ class Score(unittest.TestCase):
         """a course with the score set at SCORES' ticks: r7pix.py's Check, its .top the most sprites on the first lines by the score's millions, .clear the
         same under STAGE CLEAR"""
         import r7pix
-        c = r7pix.Check(PRE, PART)
+        c = r7pix.Check(PRE)
         if patch:
             patch(c.build)
         if blocks:
@@ -76,7 +75,8 @@ class Score(unittest.TestCase):
             b.buf[at:at + 4] = bytes(4)
         self.assertTrue(self.course("quiet", CLIMB, stays, b=130)[2])
         c, bad, err = self.course("quiet", CLIMB, blocks=[(0, 16, 128, 0), (0, 18, 144, 0), (0, 20, 160, 0)], b=230)
-        self.assertGreaterEqual(min(bad), 210)                               # (the head's blocks: from 100,000 points on HI's first digit is nowhere;
+        self.assertGreater(min(bad), 180)                                    # (the head's blocks: from 100,000 points on, set at 210 or got by a hit after 180, HI's
+        self.assertGreaterEqual(len([n for n in bad if n >= 210]), 15)       # first digit is nowhere;
         self.assertEqual(err, {})                                            # as many sprites: the dots tell it)
 
 

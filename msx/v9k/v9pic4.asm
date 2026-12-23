@@ -10,6 +10,7 @@
 ; (g_ebs on, up to g_ebe) lie on such a line of the street's, they go to the table's end for this picture: a bullet goes there, not the
 ; head of a gunman behind it (five stand up high under the score at the round's start, two sprites a line each, and 6 of the HUD's).
 r4_solb:
+        if V9R7 = 0             ; (round 7: msx/v9k/v9mach7.asm m7_end does it, for the explosions, the grenades and his shots too)
         call r4_sol
         ld a,(M4_AR)            ; (the arena's lists are step jy7's)
         or a
@@ -87,6 +88,7 @@ r4_ent: ld h,0                  ; L = an entry: HL -> it
         ld de,SATBUF
         add hl,de
         ret
+        endif
 
 r4_sol: ld a,(cr_jk+1)          ; (msx/v9k/v9r4.asm m4_pic: the last of the list)
         or a

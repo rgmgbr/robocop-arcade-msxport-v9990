@@ -593,14 +593,17 @@ g5_gatf:                        ; (FAR24's g2_oth, by g2_gate: the fixed code's 
 ;   line the one, 5 the other with his own 2;
 ; - and a runner $2B at least G5_RUN px behind the last one of his floor (the arcade's come 16 px apart, reach RoboCop together and lie
 ;   there together, 12 a line and more: so one lies at a time).
-; Round 7 (J7B; om5a) differs in six things:
+; Round 7 (J7B; om5a, om4d) differs in six things:
 ; - the gunmen who come up in a window ($02 v1, eight at once in the arcade) come at their window, whenever there is room, and wait behind
 ;   nobody: at the view's edges there is no ground for them, so they never came in, nor did the boss, who waits until nobody waits;
 ; - no G5_FL: its camera never goes up or down;
 ; - a gunman $02 needs no room for his body, who falls into the street;
 ; - one for whom there is no ground at either edge (a gunman of the bridge's wall $02 v2 before the bridge) holds nobody of his floor;
-; - the turrets, the spikes and the explosions count too (a trooper shot leaves his place to one, wider than he was);
-; - its rows are its own figures' (tools/v9k/om4/g7rows.py), RoboCop's and the dying's too.
+; - everything that stands there counts (om4d; g5_b7 and g5_base): the HUD by the score, the turrets and the spikes, the police car,
+;   the explosions (a trooper shot leaves his place to one, wider than he was), the covering cells of a stair flight with somebody behind it, the
+;   second gunman of a window from the first one's death on, the way back up of a trooper who has swooped down. Not the shots, the grenades, the
+;   sparks and the bombs: on a line fuller than 16 they stand behind everything else, as the explosions then do (msx/v9k/v9mach7.asm m7_end);
+; - its rows are its own figures' (tools/v9k/om4/g7rows.py), RoboCop's and the dying's too, a man's with the flamethrower among them.
 G5_PAT:    equ 30
 G5_FL:     equ 4                ; (not on round 7: its camera never goes up or down, so the lines' count is enough)
 G5_RUN:    equ 64
@@ -620,6 +623,13 @@ G5_HM:     equ 3
 G5_ND:     equ g_d              ; the dying near the window
 G5_LN:     equ GWORK+107        ; how many alive there are near the window, and their y as G5_L, 20 at most
 G5_LM:     equ 20
+        if J7B
+G5_JY:     equ 335              ; the height of round 7's troopers $08, all 26 of them
+G5_LO:     equ GWORK+110        ; words: how far to the left and to the right RoboCop and those on the ground stand near the window,
+G5_HI:     equ GWORK+112
+G5_FC:     equ GWORK+114        ; the stair flights whose covering cells are counted, bit 0 the first one, bit 1 the second,
+G5_FN:     equ GWORK+115        ; and those counted for him alone who is asked
+        endif
 
 g5_gate:                        ; HL -> an entry of W5_L: CY he comes now, at (G5_PX), NC he waits; C = his record (the rest spent)
         ld (G5_E),hl
@@ -706,8 +716,13 @@ g5a3:   ld e,(ix+8)             ; his lines on the window?
 g5a4:   ld a,(G5_BS)
         or a
         call z,g5_base
+        if J7B
+        call g5_nw              ; (a stair flight on his way to RoboCop: its covering cells count with him)
+        call g5_rty
+        else
         ld a,(ix+0)
         call g5_ty
+        endif
         jp z,g5yes              ; (nobody else has rows)
         push hl
         xor a
@@ -768,8 +783,13 @@ g5a9:                           ; he comes: one more there, his rows for those a
         ld a,(G5_L)
         ld (hl),a
         endif
-g5a8:   ld a,(ix+0)
+g5a8:
+        if J7B
+        call g5_rty
+        else
+        ld a,(ix+0)
         call g5_ty
+        endif
         ld a,1
         ld (G5_MD),a
         call g5_rows
@@ -798,7 +818,11 @@ g5beh:  call g5_wt              ; (behind another: his wait begins too)
         jr nz,g5no
         inc (hl)
         jr g5no
-g5ref:  call g5_wt              ; refused: his wait begins (s5put counts it on)
+g5ref:
+        if J7B
+        call g5_nx
+        endif
+        call g5_wt              ; refused: his wait begins (s5put counts it on)
         ld a,(hl)
         or a
         jr nz,g5hld
@@ -1052,7 +1076,11 @@ g5_base:                        ; the sprites on the window's lines: GWORK 0-105
         ld a,1
         ld (G5_BS),a
         ld hl,GWORK
+        if J7B
+        ld b,116
+        else
         ld b,108
+        endif
         xor a
         ld (G5_ND),a
 g5b1:   ld (hl),a
@@ -1065,11 +1093,9 @@ g5b1:   ld (hl),a
         ld a,48+98
         call g5_ev
         if J7B
-        ld a,(score)            ; from a million points on HI's first digit has a block of its own
-        or a
-        ld hl,g5_hum
-        ld a,48
-        call nz,g5_ev
+        ld hl,(rx)
+        ld (G5_LO),hl
+        ld (G5_HI),hl
         endif
         ld de,(ry)              ; RoboCop's
         ld hl,g5_r
@@ -1087,7 +1113,7 @@ g5b1:   ld (hl),a
         ld b,XG_NC
         call g5_lv
         if J7B
-        ld iy,fo_blk            ; the turrets, the spikes
+        ld iy,fo_blk            ; a window's second gunman, who comes up when the first is shot: his record's action is $E1 (msx/enemies.asm rp_tick)
         ld b,5
         call g5_lv
         ld iy,XG_EX             ; the explosions: a trooper shot leaves his place to one at once, wider than he was
@@ -1128,6 +1154,9 @@ g5b2:   ld a,(hl)
         pop hl
         inc hl
         djnz g5b2
+        if J7B
+        call g5_b7              ; (what stands there beside the crowd)
+        endif
         ld hl,GWORK             ; each line's sum
         ld b,106
         xor a
@@ -1149,11 +1178,22 @@ g5_l1:  ld l,(iy+en_x-en_on)
         ld h,(iy+en_x-en_on+1)
         call g5_col
         ret nc
+        if J7B
+        ld a,(iy+en_f1e-en_on)
+        cp 6
         ld a,(iy+en_type-en_on)
+        call z,g5_tk
+        else
+        ld a,(iy+en_type-en_on)
+        endif
         call g5_ty
         ret z
         ld e,(iy+en_y-en_on)
         ld d,(iy+en_y-en_on+1)
+        if J7B
+        bit 7,e                 ; (y 384 to 511: on the ground, or on his way down to it)
+        call nz,g5_iv
+        endif
         ld a,(iy+en_dead-en_on)
         or a
         jr z,g5l2
@@ -1198,6 +1238,23 @@ g5l2:
         ld (hl),c
 g5l3:   pop de
         pop hl
+        else
+        ld a,(iy+en_type-en_on) ; a trooper who has swooped down climbs back to his height: his place there is kept for him
+        cp 008h
+        jr nz,g5l4
+        push hl
+        ld hl,G5_JY+8
+        or a
+        sbc hl,de
+        pop hl
+        jr nc,g5l4
+        push hl
+        push de
+        ld de,G5_JY
+        call g5_put
+        pop de
+        pop hl
+g5l4:
         endif
 g5_put: push hl                 ; HL -> a type's rows, DE = its y
         call g5_lin
@@ -1280,6 +1337,12 @@ g5r9:   pop bc
         error "msx/v9k/v9gate5.asm: GWORK is not at a multiple of 128"
         endif
 
+        if J7B
+g5_rty: ld a,(ix+12)            ; IX -> a record: HL -> its rows, as g5_ty
+        cp 6
+        ld a,(ix+0)
+        call z,g5_tk
+        endif
 g5_ty:  ld hl,g5_tab            ; A = a type: HL -> its rows; Z none (A, BC, DE spent)
         ld de,2
         ld b,g5_tabn
@@ -1296,6 +1359,12 @@ g5t2:   ld a,(hl)
         ld l,a
         or 1
         ret
+        if J7B
+g5_tk:  cp 002h                 ; (gun 6: the flamethrower. A gunman of the bridge's wall with it is another picture: 82h)
+        ret nz
+        add a,080h
+        ret
+        endif
 ; a type's rows: the most sprites that a picture of somebody alive has on a line (msx/v9k/v9k6e.inc's records, tools/v9k/nf5/
 ; g5_rows.py), as the places where they change: 256 - 48 + (the line from its y) / 2, and by how much
 g5_tab: db 001h
@@ -1313,24 +1382,18 @@ g5_tab: db 001h
         dw g5_1c
         db 00Fh
         dw g5_0f
-        db 01Fh
-        dw g5_1f
-        db 017h
-        dw g5_17
-g5_tabn:   equ 9
+        db 082h
+        dw g5_82
+g5_tabn:   equ 8
 ; by the round's own figures (tools/v9k/om4/g7rows.py over om1's runs: the most in any picture of somebody alive)
-g5_01:  db 5, 208-32,1, 208-25,1, 208-24,1, 208-16,0FFh, 208+7,0FEh
+g5_01:  db 5, 208-32,1, 208-26,1, 208-24,1, 208-9,0FFh, 208+7,0FEh      ; (om4d: with the flamethrower as wide 14 lines lower)
 g5_02:  db 4, 208-17,1, 208-9,1, 208+7,0FFh, 208+15,0FFh
+g5_82:  db 3, 208-32,2, 208+7,0FFh, 208+17,0FFh
 g5_08:  db 2, 208-31,2, 208+2,0FEh                              ; (om4b: his widest picture cut again, two a line: tools/v9k/om3/om3_sprites.py two_a_line)
 g5_0f:  db 6, 208-28,3, 208-23,1, 208-16,0FFh, 208-14,0FFh, 208+5,0FFh, 208+6,0FFh
 g5_1c:  db 3, 208-24,1, 208-16,3, 208+0,0FCh
 g5_1d:  db 4, 208-32,1, 208-24,1, 208+3,0FFh, 208+6,0FFh
-g5_1f:  db 2, 208-8,1, 208+1,0FFh
-g5_17:  db 2, 208-40,1, 208+1,0FFh
 g5_2b:  db 4, 208-32,1, 208-24,1, 208+1,0FFh, 208+5,0FFh
-g5_0e:  db 4, 208-24,3, 208+1,0FFh, 208+2,0FFh, 208+5,0FFh
-g5_dy:  db 6, 208-32,2, 208-16,1, 208-8,1, 208+1,0FEh, 208+2,0FFh, 208+17,0FFh   ; (somebody dying, of whatever type)
-g5_r:   db 7, 208-42,1, 208-32,2, 208-24,1, 208-16,1, 208-10,0FEh, 208-6,0FFh, 208+5,0FEh
         else
         db 009h
         dw g5_09
@@ -1357,13 +1420,10 @@ g5_12:  db 2, 208-8,3, 208+1,0FDh
 g5_13:  db 3, 208-40,1, 208-24,1, 208+1,0FEh
 g5_r:   db 4, 208-32,2, 208-24,2, 208-8,0FEh, 208+1,0FEh
         endif
-        if J7B
-g5_hud: db 3, 208+0,8, 208+8,0FEh, 208+16,0FAh                  ; (eight on the first 16 lines from 10,000 points on: msx/v9k/v9hud4q.asm, V9R7)
-g5_hum: db 2, 208+0,1, 208+8,0FFh
-        else
+        if J7B == 0             ; (round 7's: behind r5_rup)
 g5_hud: db 3, 208+0,9, 208+8,0FDh, 208+16,0FAh                  ; (nine on the first 16 lines from 100,000 points on: msx/v9k/v9text.asm's two digit blocks)
-        endif
 g5_hub: db 2, 208+0,5, 208+8,0FBh
+        endif
 g5_bod: db 2, 208-8,4, 208+1,0FCh
         if J7B == 0
 g5_dy:  db 2, 208-8,2, 208+1,0FEh
@@ -1518,6 +1578,240 @@ r5_rul: call r5_rup             ; (nf4; FAR41's r4_set, at the set's load, the i
 r5_ptc: db 0, 0, 0              ; (nf6) a side probe on a solid in the air puts his x back, its whole part alone, as the arcade's: his fraction
                                 ; goes on (MAME n5kr: half a pixel after the fall beside the last flight, his next knock-back from it)
 r5_rup: include "v9rulp.inc"
+        if J7B
+; --- (om4d, 2026-12-23) the crowd's gate, what it asks for once a tick or less: outside the rules' page, which is full to 3902h (msx/v9k/v9rul7.inc). The
+; page's own routines are called there (- RS5_43)
+g5_0e:  db 4, 208-24,3, 208+1,0FFh, 208+2,0FFh, 208+5,0FFh
+g5_dy:  db 6, 208-32,2, 208-16,1, 208-8,1, 208+1,0FEh, 208+2,0FFh, 208+17,0FFh   ; (somebody dying, of whatever type)
+g5_r:   db 7, 208-42,1, 208-32,2, 208-24,1, 208-16,1, 208-10,0FEh, 208-6,0FFh, 208+5,0FEh
+g5_hud: db 3, 208+0,8, 208+8,0FEh, 208+16,0FAh                  ; (eight on the first 16 lines from 10,000 points on: msx/v9k/v9hud4q.asm, V9R7)
+g5_hum: db 2, 208+0,1, 208+8,0FFh                               ; from a million points on HI's first digit has a block of its own
+g5_hub: db 2, 208+0,5, 208+8,0FBh
+g5_car: db 3, 208-24,2, 208-16,3, 208+1,0FBh
+g5_1f:  db 2, 208-8,1, 208+1,0FFh
+g5_17:  db 2, 208-40,1, 208+1,0FFh                              ; (all the way up it is 80 lines high)
+g5_cov: db 4, 208-8,2, 208+0,1, 208+8,1, 208+40,0FCh            ; a flight's covering cells, by its grid's second row (a place is a byte: 47 at
+g5_cvx: db 4, 208-8,0FEh, 208+0,0FFh, 208+8,0FFh, 208+40,4      ; most), and the same taken away
+G5_CAR:    equ 295+41           ; the police car goes out of the window with the camera there (build/rom/v9p7.inc P4_CAR_X1)
+G5_F0:     equ 929              ; the flights' x, 7 columns of 16 dots each, and their second row's two lines in GWORK + 48 (build/rom/T7_cov.inc
+G5_F1:     equ 1440             ; M7_CX0, M7_CX1, M7_CVY; the camera never goes up or down here)
+G5_FL0:    equ (384+16-256-36+96)/2
+G5_AH:     equ 120              ; how far out of the right edge a turret or a spike counts already: it comes with the scroll, whoever stands there
+
+; What stands on the window's lines beside the crowd, RoboCop and the explosions: a line's sixteen are for all of them (g5_base, before the sums)
+g5_b7:  ld a,(score)
+        or a
+        ld hl,g5_hum
+        ld a,48
+        call nz,g5_ev-RS5_43
+        ld hl,(cam_x)           ; the police car
+        ld de,256-G5_CAR
+        add hl,de
+        ld hl,g5_car
+        ld de,479
+        call nc,g5_put-RS5_43
+        ld a,(sp_q+2*SPQ_LEN)   ; a window's second gunman to come (msx/enemies.asm rp_tick: 25 ticks after the first one's death into the field slots'
+        ld b,a                  ; queue): he asks nobody, so that his place is kept from that death on. The round's three stand at y 303
+        ld hl,rp_tab
+        ld a,(hl)
+        or a
+        jr z,g5bc
+        inc b
+g5bc:   inc hl
+        inc hl
+        ld a,(hl)
+        or a
+        jr z,g5bd
+        inc b
+g5bd:   inc b
+        jr g5bf
+g5be:   push bc
+        ld hl,g5_02-RS5_43
+        ld de,303
+        call g5_put-RS5_43
+        pop bc
+g5bf:   djnz g5be
+        ld hl,g5_fix            ; the turrets and the spikes, by their records (msx/fighters.inc FF_ST: FFh gone), those that the scroll brings
+        ld bc,G5_FIX*256+(FF_ST&255)
+g5b6:   push bc
+        ld b,FF_ST/256
+        ld a,(bc)
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        inc hl
+        push hl
+        inc a
+        jr z,g5b8
+        ld hl,(cam_x)           ; from 8 px out of the left edge to G5_AH out of the right one
+        ex de,hl
+        or a
+        sbc hl,de
+        ld de,8-256
+        add hl,de
+        ld a,h
+        or a
+        jr z,g5b7
+        dec a
+        jr nz,g5b8
+        bit 7,l
+        jr nz,g5b8
+g5b7:   ld e,c                  ; (all of them between y 256 and 511)
+        ld d,1
+        ld hl,g5_1f
+        bit 7,e
+        jr z,g5b9
+        ld a,e
+        cp 479&255
+        jr nz,g5b9
+        ld hl,g5_17
+g5b9:   call g5_put-RS5_43
+g5b8:   pop hl
+        pop bc
+        inc c
+        djnz g5b6
+        ld de,(G5_LO)           ; a stair flight between RoboCop and somebody on the ground, or one of them on it: whoever stands behind it is
+        ld hl,(G5_HI)           ; hidden by its covering cells, sprites too (msx/v9k/v9mach7.asm m7_cov)
+        call g5_fb
+        ld (G5_FC),a
+        or a
+        ret z
+        ld hl,g5_cov
+        ld a,G5_FL0
+        jp g5_ev-RS5_43
+g5_fix: dw 535                  ; x, y less 256, by the records (msx/v9k/v9mach7.asm m7_fit)
+        db 383-256
+        dw 439
+        db 351-256
+        dw 583
+        db 383-256
+        dw 727
+        db 479-256
+        dw 743
+        db 479-256
+        dw 759
+        db 479-256
+        dw 1031
+        db 335-256
+        dw 1095
+        db 335-256
+        dw 1159
+        db 335-256
+        dw 1383
+        db 335-256
+        dw 1431
+        db 335-256
+        dw 1479
+        db 335-256
+        dw 1543
+        db 335-256
+G5_FIX:    equ 13
+        if ($-g5_fix != 3*G5_FIX) | (RP_N != 2) | ((FF_ST+G5_FIX-1)/256 != FF_ST/256) | (264+G5_AH != 384)
+        error "msx/v9k/v9gate5.asm: the turrets' table, RP_N, FF_ST across a page, or G5_AH"
+        endif
+
+g5_iv:  push hl                 ; IY -> one on the ground: the two ends as far as his x (HL, DE kept)
+        ld c,(iy+en_x-en_on)
+        ld b,(iy+en_x-en_on+1)
+        ld hl,(G5_LO)
+        or a
+        sbc hl,bc
+        jr c,g5i1
+        ld (G5_LO),bc
+g5i1:   ld hl,(G5_HI)
+        or a
+        sbc hl,bc
+        jr nc,g5i2
+        ld (G5_HI),bc
+g5i2:   pop hl
+        ret
+g5_fb:  push de                 ; DE = the left end, HL = the right one: A = the flights that lie between them, 16 px about each: bit 0 the first, bit 1 the
+        ld de,16-G5_F1          ; second (BC kept)
+        ld a,3
+        add hl,de
+        jr c,g5f1
+        ld de,G5_F1-G5_F0
+        add hl,de
+        ld a,1
+        jr c,g5f1
+        xor a
+g5f1:   pop hl
+        ld de,-G5_F0-112-16     ; (no brackets: tools/v9k/nf4/p0list.py reads those as an address)
+        add hl,de
+        ret nc
+        and 2
+        ld de,G5_F0-G5_F1
+        add hl,de
+        ret nc
+        xor a
+        ret
+g5_nw:  ld hl,(G5_FC)           ; IX -> his record who is asked, (G5_PX) his place: a flight on his way to RoboCop, not counted yet, counts with him.
+        ld a,h                  ; (He for whom one was counted before has come: it stays)
+        or l
+        ld l,a
+        ld h,0
+        ld (G5_FC),hl
+        ld a,(ix+9)             ; up high nobody meets one
+        dec a
+        ret nz
+        bit 7,(ix+8)
+        ret z
+        ld hl,(G5_PX)
+        ld a,h
+        inc a
+        jr nz,g5w5
+        ld l,(ix+6)
+        ld h,(ix+7)
+g5w5:   ld b,h
+        ld c,l                  ; BC = his x
+        ld hl,(G5_LO)
+        or a
+        sbc hl,bc
+        add hl,bc
+        jr c,g5w6
+        ld h,b
+        ld l,c
+g5w6:   ex de,hl
+        ld hl,(G5_HI)
+        or a
+        sbc hl,bc
+        add hl,bc
+        jr nc,g5w7
+        ld h,b
+        ld l,c
+g5w7:   call g5_fb
+        ld hl,G5_FC
+        ld b,a
+        ld a,(hl)
+        cpl
+        and b
+        ret z
+        inc hl
+        ld (hl),a
+        ld hl,g5_cov
+        jr g5_nc
+g5_nx:  ld a,(G5_FN)            ; he is refused: what was counted for him goes
+        or a
+        ret z
+        xor a
+        ld (G5_FN),a
+        ld hl,g5_cvx
+g5_nc:  ld a,(G5_L)             ; the rows at HL into the sums, by the flights' first line
+        push af
+        ld a,G5_FL0
+        ld (G5_L),a
+        ld a,1
+        ld (G5_MD),a
+        call g5_rows-RS5_43
+        pop af
+        ld (G5_L),a
+        ret
+        if G5_FN != G5_FC+1
+        error "msx/v9k/v9gate5.asm: G5_FN is not behind G5_FC"
+        endif
+        endif
 
 ; --- (nf4) the rules' page (msx/v9k/v9rul5.inc): page 0 on segment R4_RUL in round 5's ticks, as msx/v9k/v9gate4.asm t4_img has it in
 ; round 4's. The V9990's interrupt needs the picture's page 0: it goes by t4_iq meanwhile

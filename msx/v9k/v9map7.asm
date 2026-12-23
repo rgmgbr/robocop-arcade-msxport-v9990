@@ -473,6 +473,8 @@ r4_p17: ld a,14                 ; (the interrupts off) the palette's entry 17 fr
         otir
         ret
 r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupts off; the backdrop is entry 0 again)
+        ld hl,1*256+38          ; the police car's light: its second picture (an_phase 1) for the first 38 ticks (an_tick; msx/props.asm an_update),
+        ld (an_tick),hl         ; after an_init's own (msx/gameinit_far.asm), as rounds 4 and 5
         ld a,(sh_8)
         push af
         ld a,(v9_hbank)
@@ -563,7 +565,14 @@ r4_ncmd:
 r7t_lcl: call T5_09             ; (om4) a tick's call: page 0 on the picture's segment, then on the rules' again (msx/v9k/v9rul7.inc)
         call r4_lcl
         jp T5_15
-r4_lcl: call M7_LTZ             ; (om2b) the boss's band leaves the windows' pen black (msx/v9k/v9mach7.asm)
+r4_lcl: ld bc,0                 ; (om2b) the last picture shown first, as the closing waits for it itself (msx/v9k/v9shut4.asm s4_rdyw; capped):
+r4lc1:  ld a,(v9_ready)         ; its blank (M7_VI) gives the boss's band its own dark grey in the windows' pen once more
+        or a
+        jr z,r4lc2
+        djnz r4lc1
+        dec c
+        jr nz,r4lc1
+r4lc2:  call M7_LTZ             ; then the band leaves that pen black (msx/v9k/v9mach7.asm)
         ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 5: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
         jp fx_far

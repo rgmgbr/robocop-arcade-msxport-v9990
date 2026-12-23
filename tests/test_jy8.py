@@ -70,6 +70,7 @@ class Bullets(unittest.TestCase):
     def test_they_go_to_the_table_s_end_on_a_full_line(self):
         self.assertRegex((ROOT / "msx/v9k/v9map4.asm").read_text(), r"\nr4_jt2: jp r4_rs[^\n]*\n\s+jp r4_solb\n")
         c = code("msx/v9k/v9pic4.asm", "r4_solb", r"^r4_ent:")
+        self.assertEqual(c.pop(0), "if V9R7 = 0")                       # (round 7 has its own way: tests/test_om4d.py)
         self.assertEqual(c[:8], ["call r4_sol", "ld a,(M4_AR)", "or a", "ret nz", "ld hl,(g_ebs)", "ld a,h", "sub l", "ret z"])
         k = c.index("cp 17")                                            # a line with more than 16, four looked at in each of them, 5 apart
         self.assertEqual(c[k - 2:k + 6], ["ld c,4", "ld a,(de)", "cp 17", "jr nc,r4b3", "ld a,e", "add a,5", "ld e,a", "dec c"])
