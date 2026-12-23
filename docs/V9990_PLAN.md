@@ -12815,3 +12815,54 @@ port's known differences, each with a byte changed; tools/v9k/oc1/ocfail.py puts
 long: that takes its replay on these runs with the drawing's records.
 
 **Corrected in docs/ARCADE_ANALYSIS.md:** $18 (his bullets pass the beam, no fist, where its explosion stands), $2C and $2A (the bar's cell, the death's frame, what rings, the lift).
+
+## OC4 (2026-12-23): round 8's rules as the arcade's, its whole crowd in, held against its recordings; its pictures not yet; no test ROM
+
+What happens in the round (the code's map 6), not how it looks. The list of work was build/archive/oc1/rules.md; what was read in the arcade's program on the way stands in docs/ARCADE_ANALYSIS.md, "Read for round 8's rules".
+
+**What it is now:**
+- **The crowd is whole.** All 82 records come at the arcade's trigger, in its order, and nobody is thrown away. Round 8 has rounds 5 and 7's spawner, places and running from RAM: FAR51 is msx/v9k/v9gate5.asm a third time (msx/v9k/v9gate8.asm), with a gate of its own (msx/v9k/v9gate8.inc); FAR52 is msx/far6.asm a third time (msx/far52.asm). The switch that stood for two things is
+  two now: `J7B` is map 5's own (the belt, the flat ground, the troopers), `J78` every round's since OM4A, `J8B` map 6's own. Round 7's banks are the same bytes. The MSX2 edition's queues and its one dome robot, one person at a time never run here.
+- **The dome robots** are people of the crowd: up to ten, each in a slot, with their own marks for weapons 2 and 3, the arcade's boxes (32 px tall, not 60), the flame, the explosion at (0, 0). Their bombs have nine places (`DBM_S0` to `DBM_S8`) and share the arcade's 20 with the enemies' shots.
+- **The ticks run from RAM** by a rules' page of their own (msx/v9k/v9rul8.inc): the type bank, the gate, the robots, their bombs, his ground, the camera. Turrets, spikes, lasers and the two big robots stay in their banks.
+- **The fixed fighters:** weapons 2 and 3 once through each (`J8_FM`); their explosions in the table at the arcade's places, the laser's 80 px over it; his fist does not reach a laser, nor turn his attack into a punch there; each spike and each laser has its own pause between two touches, 25 ticks from touch to touch (`J8_FP`).
+- **The bars, the crate, the pickups, the lifts:** a bar stops weapon 3 as the arcade's does and its ground is as wide as its picture; one that his punch leaves alive is green for two pictures, and its end's explosion stands at the arcade's picture from its first tick on, floor by floor; weapon 1 has its own boxes; a jump off a lift lets go of it on both sides; he
+  takes one at 15 px, not 16, from either side.
+- **The olive robot's lob** leaves an explosion that takes 1 and throws him, once. The rest of the two big robots is step OC5's.
+- **The gate** counts one floor as it will stand when RoboCop is on it: the HUD's bottom group (`g8_hub`: the one place that says how many sprites it has), his two, the lift's cage, the widest of the floor's pickups, and everybody of that floor. Whoever would make it more than 16 waits out of the window, however long, and comes in at its edge, never inside. Shots, bombs, sparks and explosions are
+  in no count: they give way.
+- **The tools:** tools/v9k/oc4/r8cmp.py plays a run of MAME by its own keys and compares every tick; it gives back the turns that MAME's objects lose when another is made ("The object that loses a tick"), to people, robots, turrets, spikes and lasers, so that what is left is the port's. r8wait.py and r8rows.py measure the gate; r8hooks.py tells row by row that each correction of rounds 4, 5
+  and 7 that the round needs is open there, and how often it ran.
+
+**Verified (V), in the small machine:** the comparison, the deaths, the courses, the bars and the tests on the last build; the gate's shares, the games by chance and the rounds before on the two builds before it (2f9cc1ac, 9d379f70), from which it differs in round 8's own two banks alone (FAR51, FAR52).
+- **V [OC4] round 8 beside the arcade,** the gate open (MAME has none). RoboCop's place, his state and the camera are the arcade's in every tick of n8t (4,582 ticks), n8u (3,315), n8l (4,993), n8p (4,295) and n8q (3,822), in n8r (5,004) but for 25 ticks, in n8n up to 3,673 and in n8x up to 2,694, both in the last fight. Object-ticks with the arcade's place, picture and energy: n8u
+  21,837 of 21,842, n8l 21,817 of 21,822, n8t 8,381 of 8,386, n8p 14,153 of 14,166, n8q 99.8 %, n8r 98.5 %.
+- **V [OC4] his losses on the arcade's tick:** n8l 216 of 217, n8p 174 of 174, n8u 223 of 224, n8t 168 of 171, n8r 334 of 342. **The points,** each the arcade's sum: n8t 16,000, n8p 15,100, n8u 9,800, n8l 6,800, n8q and n8r 5,000. **The enemies' shots,** shot-ticks at the arcade's place: n8t all 13,195; n8u 17,846 of 17,982; n8l 27,366 of 27,595; n8p 19,944 of 20,117.
+- **V [OC4] his deaths:** on MAME's tick, with its return, the camera and the crowd after it: by the robots' bombs on a lift between two floors, by a laser, a spike, a bomb with two robots over him (n8d1 to n8d4), once the 34 ticks of the gun's draw are left out; the camera is 1 px off for one tick at n8d4's return. The one by a big robot (n8d5) comes a tick late: its shots are OC5's.
+- **V [OC4] to the round's end with the gate on:** the pilot's twelve courses: clear 4,445 ticks, without a shot 3,761, the lifts up and down, back down, no key at all to the game over, seven deaths each with its return, one of them on a lift.
+- **V [OC4] what the gate holds** (MAME's keys, the HUD's five sprites counted): somebody waits, with his floor on the window, in 17.5 % of the ticks of a player who shoots (n8n) and in 37.4 % of one who does not (n8q); shown on the window in the mean 0.85 of 0.95 and 1.26 of 1.77 people and robots. What never gives way passes 16 sprites a line in 0.3 % of the ticks, on 1F alone, by bodies (without the
+  gate n8q 9.1 %, n8u 22.0 %). Nobody comes in inside the window. With the bottom group's five sprites gone (POWER in layer A), nobody at all waits in n8n, and in n8q in 10.3 %.
+- **V [OC4] the rounds before:** rounds 1, 2, 4, 5 and 7, three games each of up to 1,200 ticks by the same keys on this build and on the last one without round 8 (4c6e13f5): every byte of the rules' memory equal at every tick, but in one game of round 7 from tick 953 on the interrupts' counters and the tune's, an interrupt having fallen to the other side of a tick; round 1 eight games more, of 1,500.
+  A tick with its picture takes as long as before in rounds 1, 2, 4 and 5 (0.00 us apart); in round 7 it is 17 to 22 us longer, 0.12 to 0.17 %: "is it map 6?", asked by each fixed fighter and by the robots. Round 7 on OM1's seven recordings gives the same lines as before, OM4A's figures.
+- **V [OC4] by chance:** 50 games of 200 to 230 s from the 8 key, with noise in the memories, with and without an OPL4, four of them on the F5 and INVULN builds: 747,338 frames, nothing told. kinds.py --check: 443 kinds of access, none unknown. The same 18 games on this build and on 4c6e13f5: rounds 2, 4 and 5 the same to the last sample; in one of round 1 the first tick comes
+  0.55 ms later and a frame's interrupt falls to the other side of tick 41 (followed to the byte); the second shooting range's three are the same to its end and part in round 7 after it, as round 7's three do, by its longer tick.
+- **V [OC4] the bars** on six recordings: a hit bar's green stands on 64 of MAME's 66 pictures and on none besides; 32 of 33 explosions of theirs on MAME's tick, 26 with every picture.
+- **V [OC4] tests:** tests/test_oc4.py, 14 tests, five of them wrong inputs that must be told. The suite: 978 tests in 98 files, 5 skipped, 0 failed; banklint, stublint, renderlint and ramlint (also with --m6 --m7) clean. The plain, the F5 and the INVULN build assemble.
+
+**Inferred (I):**
+- No real machine has run it, and no picture shows the round yet: what the gate counts comes from OC3's lines, the arcade's own cells.
+
+**Known differences, small, that stay:**
+- Which of the enemies gets the last of the 20 places goes by their places in the arcade's table: some shells of a turret, and the bombs of a robot that finds none, come from another (n8l, n8p, n8u: 1 to 2 % of the shot-ticks).
+- A grenade is a tick ahead or behind by the place it gets there (its whole path; its sound $08).
+- A bar moves before every robot here; in the arcade that goes by their places. Where a robot meets the bar's picture of a tick before, it turns 2 px elsewhere, and walks on so (n8b from 2,048, n8r at 1,553: his place 25 ticks apart).
+- The arcade's last object loses a tick when another is made; not here.
+- An explosion begins with its first picture, which stands one tick. In the arcade it has its second at once where the first free place of the table is behind its maker's: a robot's 6 times of 24, a turret's 14 of 44, a grenade's 18 of 68 (ten runs). A bar's goes by its floor here, right 73 times of 82.
+- The port asks for the turrets' sound $28 once a tick, the arcade once a shell; $14, a robot's end, sounds only for those on the view (a decision of 2026-11-28).
+- A new life stands ready at once, without the gun's draw (the user's decision).
+
+**Noted of rounds 5 and 7, not mended** (they are sent): in rounds with lifts he takes one 1 px early from its left, and a jump off it at a stop within 15 px pulls him back to its floor (msx/lift_far.asm); in round 7 all the spikes share one pause of 24 ticks between two touches, the robots' bombs do not count among the 20 places, and the olive robot's lob does not hurt where it bursts.
+
+**Rooms:** FAR51 3,603 bytes from AFBFh on; its image for page 1 has 4 bytes left at the first place and 6 at the second (4 in an INVULN build, whose fixed code is 2 bytes longer: a test holds it). FAR52 561, FAR27 2,339, FAR23 864, FAR28 153 below B800h.
+
+**Left to the next steps:** the round's pictures (OC2B); the two big robots' boxes, bar, shots and end (OC5): the runs part in the last fight; the HUD's bottom group in layer A (`g8_hub`); the sprite table's order: shots, bombs, sparks, explosions, the flame's two extra sprites and bodies last.
