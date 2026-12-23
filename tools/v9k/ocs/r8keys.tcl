@@ -9,7 +9,7 @@ source $::rk_in
 foreach v {rk_kk rk_ww rk_bb} { array unset ::$v }
 foreach {n k} $::rk_k { set ::rk_kk($n) $k }
 foreach {n w a} $::rk_w { set ::rk_ww($n) [list $w $a] }
-foreach {n r e} $::rk_b { set ::rk_bb($n) [list $r $e] }
+foreach {n r e} $::rk_b { lappend ::rk_bb($n) $r $e }
 set ::rk_n 0
 set ::rk_f [open [file join $::bn_o r8.txt] w]
 fconfigure $::rk_f -buffering line
@@ -28,7 +28,7 @@ proc rk_go {} {
         poke $::rg_label(wp_cur) $w
         poke $::rg_label(wp_ammo) $s
     }
-    if {[info exists ::rk_bb($n)]} { lassign $::rk_bb($n) r e; poke [expr {$::rg_label(tc_slot) + 424 + 16 * $r + 12}] $e }
+    if {[info exists ::rk_bb($n)]} { foreach {r e} $::rk_bb($n) { poke [expr {$::rg_label(tc_slot) + 424 + 16 * $r + 12}] $e } }
     if {$n % 60 == 0} { puts $::rk_f "T $n [machine_info time] [peek16 $::rg_label(rx)]" }
     incr n
     if {[info exists ::rk_kk($n)]} { rg_press $::rk_kk($n) }

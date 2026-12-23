@@ -232,8 +232,8 @@ before, until the player pressed PAUSE. The hypotheses, each with what settles i
   of the chip outside the driver. *Verdict*: hswire.py's own faults. It refuses test ROM 56's build at the bonus round, and each of twelve faults put into the ROM (tools/v9k/hs1/hsfault.py).
 - **tools/v9k/hs1/hspass.tcl + hswire.py --check** (openMSX, about a minute): a game played through every passage, the ports logged. Exit 1 when a passage is missing from the run, a first tune has no start-up of its own or no
   note within half a second, a start-up is not map 1's write by write (or map 1's not the standard), an access comes before the chip's wait or without a status read, or a deadline passed. For every test ROM before it is
-  sent: a cheat build (F5) with `::hp_keys {0 - 10.00 A 10.30 - 26.0 A 26.3 -}`, `::hp_f5 {52 74 100 125 150 175 185 207}`, `::hp_end 262` (eight rounds: nobody is at the keys, and in rounds 7 and 8 he is dead
-  after some ten seconds, so F5 comes before); a new round adds its F5 there and one to ROUNDS in hswire.py.
+  sent: a cheat build (F5) with `::hp_keys {0 - 10.00 A 10.30 - 26.0 A 26.3 -}`, `::hp_f5 {52 74 100 125 150 175 185 199}`, `::hp_end 262` (eight rounds: nobody is at the keys, and in rounds 7 and 8 he is dead
+  after some ten seconds, his last life in round 8 at 201.7 s, so F5 comes before); a new round adds its F5 there and one to ROUNDS in hswire.py.
 - **tools/v9k/hs1/hsvol.tcl + hsvol.py --check** (openMSX, about three minutes): rounds 1 to 5 (step om4s: 1 to 7) played to their real ends, the bonus round, the name entry and the front, with every volume that the game writes (the OPL4's mix and TLs, the
   voices, the effects on the SCC) and the OPL4 recorded. Exit 1 when a passage leaves E5, or a round's boss comes more than 2.5 s after its tune's fade
   (G4: test ROM 59's round 2 fails here; eq1s's build: nothing), or its jingle more than 4 s after the boss's end. Volumes: no departure in test ROM 59's 23 passages, 11 start-ups, 375 voices and 3,155 effects,
@@ -282,7 +282,7 @@ comes 42 ticks after the boss's stop also when RoboCop is in the air then, where
 | The arcade's | Where | In the port |
 |---|---|---|
 | $27, a ceiling laser's beam | $8EDC + $52, at each beam of a laser near the view: 31 to 144 times in a run | made by step ocs: 0.77 s of 0.97, all that one bank can play, with a fade where it stands 10 dB down (docs/ROM_BUDGET.md); its level over the arcade's 1.4 dB under round 1's way with an OPL4, 3.0 without: 41 % of the arcade's sound lies above 3.9 kHz, which no effect of the port has (8 bits at 7,850 Hz, every round's) |
-| $0A, the olive robot's cannon; $14, its lob | $70B4, 4 ticks after its stomp $20 | step oc5: the stomp's voice stops there, the shot sounds from its first sample on, and its rest (round 7's rows $36 and $34) again when another sound has cut it |
+| $0A, the olive robot's cannon; $14, its lob | $70B4, 4 ticks after its stomp $20 | step oc5: the stomp's voice stops there, the shot sounds from its first sample on, and its rest (round 7's rows $36 and $34) again when another sound has cut it; when that was ED-209's stomp, which may cut every effect of the fight, it stops first, 8 or 9 ticks old and its loud part over (step ck8b, tests/test_ck8b.py): without that the cannon was heard for its first half second alone as long as both robots lived |
 
 **One slot.** The arcade's effects have the YM2203's six voices; the port's one slot of the SCC plays one at a time, by voice and priority (msx/sound.asm pq_row). So an effect may be cut by a newer one there
 that the arcade would play beside it. That is the port's form on every map, map 1 included.
