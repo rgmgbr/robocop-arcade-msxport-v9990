@@ -425,7 +425,12 @@ m7k2:   ld h,a
         ret
 
 ; --- the robots' bombs (H4_ROB: behind the enemies' shots, in front of RoboCop; NC, he is drawn by msx/v9k/v9r4.asm): msx/far27.asm x_dbm_tick's slots
-m7_bmb: ld ix,DBM_S0
+; (om5b) None in the ticks in which the shots wait (J7_SQ: he draws his gun, or puts it away at the round's end): the arcade's task that moves them
+; draws them too (MAME n7n: a bomb thrown at 2284, still and unseen until 2334)
+m7_bmb: ld a,(J7_SQ)
+        and 3
+        ret nz
+        ld ix,DBM_S0
         call m7b1
         ld ix,DBM_S1
         call m7b1

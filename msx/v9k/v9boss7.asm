@@ -246,8 +246,8 @@ b7_ccb: dw 0,0, 512,1920+32, 256,32     ; LMMV over layer B's half (line 1920 on
         dw 0FF00h, 0, 0
         db 20h
 
-; --- his lob (H4_EB, IX = a shot of type 7, kept): one of two pictures by the tick; at its first place, 2 lower, the flash of his mouth for its first 8
-; ticks, four pictures of two. Its age n, 1 in its first picture, is its vy's: -59 x 24 + 64 n (msx/v9k/v9gate5.asm j7_sp, msx/bullets.asm)
+; --- his lob (H4_EB, IX = a shot of type 7, kept): one of two pictures by the clock, two ticks each; at its first place, 2 lower, the flash of his mouth for
+; its first 8 ticks, four pictures of two. Its age n, 1 in its first picture, is its vy's: -59 x 24 + 64 n (msx/v9k/v9gate5.asm j7_sp, msx/bullets.asm)
 b7_lob: ld a,(ix+12)
         or a
         jr nz,b7l5
@@ -277,6 +277,8 @@ b7l1:   push af
         pop hl
         call M4_OBJ
 b7l2:   ld a,(cr_tk)
+        inc a
+        rrca
         and 1
         bit 2,(ix+1)
         jr nz,b7l3
