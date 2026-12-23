@@ -26,8 +26,8 @@ def records():
 
 
 def plain():
-    """msx/far6.asm with the flags of msx/far48.asm (J4B 0, J5B 1, J7B 1, J5S 0) and map 6's robots (RBV 1): the other lines out."""
-    flags = {"J4B": 0, "J5B": 1, "J7B": 1, "J5S": 0, "RBV": 1, "M7_ON": 0}
+    """msx/far6.asm with the flags of msx/far52.asm (tools/mkrom.py: J4B 0, J5B 1, J7B 0, J78 1, J8B 1, J5S 0) and map 6's robots (RBV 1): the other lines out."""
+    flags = {"J4B": 0, "J5B": 1, "J7B": 0, "J78": 1, "J8B": 1, "J5S": 0, "RBV": 1, "M7_ON": 0, "V9K": 1}
     out, keep = [], []
     for ln in (J.REPO / "msx" / "far6.asm").read_text().splitlines():
         code = ln.split(";")[0].strip()

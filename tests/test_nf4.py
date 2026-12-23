@@ -795,7 +795,7 @@ class RulesPage(unittest.TestCase):
 
 
 class PageList(unittest.TestCase):
-    """tools/v9k/nf4/p0list.py: what a tick of round 5, or of round 7 (om4), can reach that touches page 0"""
+    """tools/v9k/nf4/p0list.py: what a tick of round 5, or of round 7 (om4) or 8 (oc4), can reach that touches page 0"""
     def unknown(self, src, rnd=5):
         m = load("p0list", ROOT / "tools/v9k/nf4/p0list.py")
         try:
@@ -818,7 +818,7 @@ class PageList(unittest.TestCase):
         return out
 
     def test_every_one_is_known(self):
-        for rnd, least in ((5, 3000), (7, 2700)):
+        for rnd, least in ((5, 3000), (7, 2700), (8, 2700)):
             n, unknown, wrapped = self.unknown(ROOT / "msx", rnd)
             self.assertGreater(n, least, rnd)
             self.assertEqual(unknown, set(), rnd)
@@ -856,6 +856,8 @@ class PageList(unittest.TestCase):
         self.assertEqual(unknown, {"FAR43 g5u1"})
         _, unknown, _ = self.unknown(self.faulty("v9k/v9gate5.asm", "        ld (G5_RX0),hl", "        ld (V9P_HUDC),hl"), 7)
         self.assertEqual(unknown, {"FAR47 g5u1"})
+        _, unknown, _ = self.unknown(self.faulty("v9k/v9gate8.inc", "g8a1:   ld (G8_FY),de", "g8a1:   ld (V9P_HUDC),de"), 8)
+        self.assertEqual(unknown, {"FAR51 g8a1"})
 
 
 @unittest.skipUnless(np is not None, "no numpy")
