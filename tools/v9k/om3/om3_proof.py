@@ -101,7 +101,7 @@ class Arcade:
 
 
 def name_of(ow, tr):
-    return PR4.name_of(ow, tr)
+    return "flight's cover" if ow == "cover" else PR4.name_of(ow, tr)
 
 
 def moments(m, argv):
@@ -163,8 +163,7 @@ def one(job):
                     z[1] += k
                     z[2] = sorted(z[2] + [(k, name, t)], reverse=True)[:8]
         if place:                                                                    # nobody but the boss in his entries where they are his
-            his = (p.ent >= e0) & (p.ent < e0 + ne) & (p.who != -1)
-            his[:d.e["V9_BL_LT"] + 1] = False
+            his = (p.ent >= e0) & (p.ent < e0 + ne) & (p.who != -1) & (np.arange(P.H)[:, None] >= d.e["V9_BL_LT"] + 1 + p.ent - d.lt0)
             if his.any():
                 tot.update({"in the boss's entries": int(his.sum()), "moments in the boss's entries": 1})
                 for v, k in collections.Counter(p.who[his].tolist()).items():

@@ -68,6 +68,7 @@ class Data(P4.Data):
         self.boss = n.reshape(16, o["N7_BH"], o["N7_BW"])
         self.bdx, self.bdy = w("n7_bdx"), w("n7_bdy")
         self.brun = [self.parse(bytes(w(k)), 0)[0] for k in ("n7_bplain", "n7_bgreen")]
+        self.lt0 = self.brun[0][0][1]                                          # (the run's first entry: entry k from line V9_BL_LT + 1 + k - lt0 on)
         self.gmap = np.array([w(f"N7_GMAP{b}") for b in range(4)])
         self.gmap_last = np.array(w("N7_GMAP1L"))
         self.tmap = np.array(w("N7_TMAP"))

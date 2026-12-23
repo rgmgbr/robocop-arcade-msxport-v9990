@@ -27,6 +27,8 @@ CUTS = (500, 800)                           # the walk's two cuts: the best of t
 MARGIN = 8                                  # a pixel seen so near a cut is seen across it
 TOP, NTOP = B4.TOP, 2                       # the HUD's top group has entries 14 and 15 on the window's lines 0 to TOP - 1
 BAND, NBAND = 55, 13                        # the lower set's band: its line and its longest run (entry k is in force from line BAND + 1 + k)
+LEAD = 3                                    # the band's run begins with three entries that stay as they are: his change later, and the far building
+#                                             beside him keeps its blue as low as line 65 (his first line has four to spare; the run's slot holds 12)
 BOSS_TOP = 479 - 116 - 256 - C.R0           # the boss's first line (71)
 KBOSS = 9                                   # his own entries
 FLASH = 0.3                                 # a hit's picture against his plain one, in the choice of what shares an entry
@@ -259,6 +261,52 @@ def nearest(S, colours, tops, hud):
     return out
 
 
+def shape(S, items, P, a, mine, nw):
+    """The scenery under the band has few greys left, and each colour's nearest one made a tank's streak of light wider there than above it. What
+    is one entry above the band is one entry under it: the best for all of its colours together. Returns the items' entries so."""
+    ns = P.shape[1]
+    Q = np.concatenate([np.zeros((1, ns), np.int64), P])
+    above = {(i["layer"], i["c5"]): int(a[k]) for k, i in enumerate(items) if i["layer"] in ("back", "front") and i["zone"][1] == nw - 1}
+    groups = {}
+    for k, i in enumerate(items):
+        if i["layer"] in ("back", "front") and i["zone"][1] == nw and (i["layer"], i["c5"]) in above:
+            groups.setdefault((i["layer"], above[i["layer"], i["c5"]]), []).append(k)
+    a = a.copy()
+    for ks in groups.values():
+        cost = np.zeros(len(Q))
+        for k in ks:
+            x, y = items[k]["zone"]
+            ok = (Q[:, x:y + 1] == Q[:, x:x + 1]).all(1)
+            ok[[0] + sorted(mine)] = False
+            cost += np.where(ok, items[k]["w"] * S.D[S.ci[k], Q[:, x]], np.inf)
+        if np.isfinite(cost).any():
+            a[ks] = int(cost.argmin())
+    return a
+
+
+def his_from(e, first):
+    """The window's first line on which entry e of the boss's holds his colour."""
+    return BAND + 1 + LEAD + e - first
+
+
+def late(view, items, a, banks, first, own, idx):
+    """idx (layer B's image, layer A's) with the pixels of the boss's place put back in their entry above the band on the lines where that one
+    still has the walk's colour."""
+    U, L = view.nw - 1, view.nw
+    up = [np.zeros(1 << 15, np.int64) for _ in range(2)]
+    for k, i in enumerate(items):
+        if i["layer"] in ("back", "front") and i["zone"][1] == U:
+            up[("back", "front").index(i["layer"])][i["c5"][0] * 1024 + i["c5"][1] * 32 + i["c5"][2]] = a[k]
+    for k, y0, x0 in ((0, C.BWY + C.R0, C.back_x(C.CX1)), (1, C.CY + C.R0, C.CX1)):
+        for y in range(BAND + 1, his_from(first + own - 1, first)):
+            at = np.s_[y0 + y, x0:x0 + 256]
+            e = up[k][view.cid[np.maximum(view.layers[k][at], 0)]]
+            still = np.array([his_from(q, first) if first <= q < first + own else 999 for q in range(16)])[e] > y
+            same = np.array([[bool((banks[lo:U + 1, q] == banks[U, q]).all()) for q in range(16)] for lo in range(U + 1)])[np.clip(view.lo[k][at], 0, U), e]
+            idx[k][at] = np.where((view.layers[k][at] >= 0) & (view.hi[k][at] == L) & (e > 0) & still & same, e, idx[k][at])
+    return idx
+
+
 def car_pens(bank):
     """The police car's pens in the first scene's colours: {16 x palette + pen: entry}. It is nearly all greys, which the street has (mean dE 2.6;
     rounds 2 to 5's own band for it: 2.6). Its lamp's middle red takes the dark one, so that it still blinks in three steps."""
@@ -334,6 +382,7 @@ def fit(seeds=range(2), view=None, kicks=40, hud=NTOP, log=False, tune=TUNE, lam
         raise ValueError("no start left the boss his entries")
     total, P, a, unit, counts = best
     mine = [int(e) for e in a[-own:]]
+    a = shape(S, items, P, a, mine, view.nw)
     # the numbers: his in a row, for the band is one run; 14 and 15 stay the HUD's
     high = [e for e in (14, 15) if e in mine]
     order = [e for e in range(1, 14) if e not in mine] + [e for e in range(1, 14) if e in mine]
@@ -361,6 +410,7 @@ def fit(seeds=range(2), view=None, kicks=40, hud=NTOP, log=False, tune=TUNE, lam
     A = np.append(a, 0)
     idxB = np.where(bn >= 0, A[np.where(bn >= 0, bn, -1)], 0).astype(np.uint8)
     idxA = np.where(nf >= 0, A[nf], 0).astype(np.uint8)
+    idxB, idxA = late(view, items, a, banks, first, own, (idxB, idxA))
     pens = {"boss": {p: at[g] for p, g in pen_of.items()}}
     for k, it in enumerate(ti):
         pens.setdefault(it["layer"], {})[it["pen"]] = int(a[off + len(fi) + k])

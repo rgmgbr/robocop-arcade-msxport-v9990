@@ -232,7 +232,9 @@ def main():
     n = E4["V9_SW_LT"] - E4["V9_SW_CAR"]
     head[E4["V9_SW_CAR"]:E4["V9_SW_LT"]] = still + bytes(n - len(still))
     e0, ne = fit["own"]                                                       # the boss's entries: the traffic light's band, line V9_BL_LT
-    runs_b = [M2.run_bytes([(0, e0, [[int(v) for v in c] for c in q[e0:e0 + ne]])]) for q in (fit["banks"][nw], fit["flash"])]
+    e1 = e0 - B0.LEAD                                                         # (the run's first entries stay as they are)
+    assert e1 > 0 and (fit["banks"][nw - 1:, e1:e0] == fit["flash"][e1:e0]).all()
+    runs_b = [M2.run_bytes([(0, e1, [[int(v) for v in c] for c in q[e1:e0 + ne]])]) for q in (fit["banks"][nw], fit["flash"])]
     n = E4["V9_ROBO"] - E4["V9_SW_LT"]
     assert E4["V9_BL_LT"] == B0.BAND and all(len(q) <= n for q in runs_b), (len(runs_b[0]), n)
     head[E4["V9_SW_LT"]:E4["V9_ROBO"]] = runs_b[0] + bytes(n - len(runs_b[0]))
@@ -405,6 +407,8 @@ def write_objects(bk, L, fit, runs_b, gm, gm_last, gm_rep, tm, at_m, b1at, mid_a
     o += [f"; --- his colours: bank 0's entries {e0} to {e0 + ne - 1} below the window's line {B0.BAND}, his alone there: the run of the traffic light's band (V9_BL_LT, V9_SW_LT: the",
           "; head holds the plain one), on from the blank that switches the layers to the end of the round. A hit: n7_bgreen's bytes in the run's place,",
           "; all of him turns green and nothing else does. (a count, a run's register and length, then R, G, B of each)",
+          f"; Entry {e0} is his from line {B0.his_from(e0, e0)} on, entry {e0 + ne - 1} from line {B0.his_from(e0 + ne - 1, e0)}; his first line is {B0.BOSS_TOP}. The run's first {B0.LEAD} entries, {e0 - B0.LEAD} to {e0 - 1}, are written as they are,",
+          "; to put his later: the far building beside him keeps its blue as low as it can",
           f"N7_BENT:        equ {e0}", f"N7_BENTN:       equ {ne}", f"N7_BRUNN:       equ {len(runs_b[0])}",
           "n7_bplain:      db " + ",".join(str(v) for v in runs_b[0]), "n7_bgreen:      db " + ",".join(str(v) for v in runs_b[1])]
     o += ["; --- the flights' covering cells by flight: their count, then (dw world x, y, number): to be drawn over whoever stands behind the flight",
