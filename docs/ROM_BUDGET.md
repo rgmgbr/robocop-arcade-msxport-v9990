@@ -648,7 +648,7 @@ were never changed.
 | 39 | FAR13, the ending as the V9958 draws it | out by a switch, below |
 | 47 | FAR21, maps 6 and 7's cage as the V9958 draws it | out by the same switch; cg_trim, the one routine of it that a round runs (round 2), stands at FAR2's end (msx/cagetrim.asm) |
 
-- **How a step takes the room** (the Makefile, above the rom rule: three lists, empty now, after all the lists of the rounds before):
+- **How a step takes the room** (the Makefile, above the rom rule: three lists, empty at this step, after all the lists of the rounds before; oc2 and ocs, below, fill the first):
   - `V9R8BANKS`: whole banks. Code `FARn=!msx/v9k/x.asm`, the numbers going on from FAR49; data `NAME=file`, its banks side by side, NAME_BANK the first. The longest item takes 173 on;
   - `V9R8BANK0`: the same for what begins with 64 zero bytes (tile maps);
   - `V9R8TAILS`: ZX0 streams, `NAME=file.zx0`, unpacked by msx/v9k/v9tail.asm's ldt from NAME_BANK and NAME_AT, as `V9R5TAILS`. tools/mkrom.py takes the smallest place that holds a stream whole, in the list's order, so one more at the end moves none before
@@ -689,3 +689,22 @@ were never changed.
 
 - **$27, 6,080 bytes, a bank of its own** (`R8S` in the Makefile's `V9R8BANKS`: A000h-B7BFh, all that the effects' window plays of a bank; its last 2,112 bytes, from B7C0h on, are free for a packed stream, the first 64 of them read by the player past the sound's end and not played).
 - **After it, of oc0's twelve banks:** FAR50 to FAR53 (four), M6 and S6 (two; 6,232 and 1,394 bytes, so one bank could hold both), R8S (one): **five side by side are left for round 8's head** (35.8 KB), whose last bank has room for its tile maps (3.1 KB).
+
+## Measured: V9990 edition, oc2, round 8's code (2026-12-23)
+
+- **Six of oc0's twelve banks** (`V9R8BANKS`; mkrom gives the numbers, which move when the list changes: here with ocs's `R8S` in it):
+
+| Bank | What | Left at its end |
+|---|---|---|
+| 126 | FAR50, msx/v9k/v9map8.asm: page 0, the loader, the flow (round 7's FAR45 once more) | 1,066 bytes |
+| 138 | FAR51, msx/v9k/v9gate8.asm: the gate and the round's rules (OC4's) | its log has the figures |
+| 173 | FAR52, msx/far52.asm: the type bank (msx/far6.asm once more; OC4's) | the same |
+| 174 | FAR53, msx/v9k/v9mach8.asm: what page 0 draws beside the crowd (FAR49 once more), the fight (msx/v9k/v9boss8.asm); the map's boss bank | 5,272 bytes |
+| 39 | M6, the grid, 6,232 bytes | 1,960 |
+| 58 | S6, the spawn list, 1,394 bytes | 6,798 |
+
+- **Left:** 175 to 179, five side by side, for OC3's head and maps; 72,743 bytes of places for streams.
+- **Page 0 in a picture (segment 9) on round 8:** `M7_R5` whole (432 bytes), 115 at the end of `M7_R1` (1A74h), 101 before `M7_CUT` (116Bh), 14 at the end of `M7_R2`, 256 at 1C60h and 80 at 18B0h; for variables `M7_W5` (64), 80 at 33B0h, 151 from 0E6Bh to 0F18h but for the 23 at 0EADh. Proven with A5h in them: thirteen courses,
+  the play and the V9990's memory the same.
+- **Against the build before, of the banks that rounds 1 to 7 run** only these differ, each in the choice of a bank by the map or in a bank's number: 14 (FAR35, 31 bytes), 28 (FAR2, 62), 30 (FAR4, 1), 33 (FAR7, 26), 45 (FAR19, 1), 50 (FAR24, 16), 56 (FAR30, 1), 60 (FAR34, 16), 137 (FAR45, 31), 160 (FAR36, 37).
+- **FAR34 has 10 bytes left and FAR35 5:** the next round's choices need a place of their own.

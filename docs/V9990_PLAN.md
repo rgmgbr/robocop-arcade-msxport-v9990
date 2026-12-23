@@ -12869,3 +12869,41 @@ the pictures were not yet drawn by the ROM.
 
 **Known differences, for the notes of the test ROM:** the standing lamps' glow is smaller, with a harder and cooler edge; the spikes' lamps are black and grey, not blue; the cages' metal has six shades for fourteen, the middle ones a touch green; 6F's crate is a
 lighter brown, only when he goes back down to it in the fight.
+
+## OC2 (2026-12-23): round 8 reached, played by its rules to its clear, and left; its picture still round 7's stand-ins on black; no test ROM
+
+The passage through the arcade's round 8 (the code's map 6, OMNI's own building): the round in the ROM, the ways in and out, the deaths, the boss point, the end. Its crowd by the arcade's rules is step OC4's, its data OC3's, its sound OCS's; the scenery, the round's own objects
+and the two big robots are drawn by the steps after this one.
+
+**What it is now:**
+- **Round 7's engine once more.** msx/v9k/v9map7.asm and v9mach7.asm (with v9r4, v9load4, v9pic4, v9hud4) are assembled a second time with `V9R8` 1 into FAR50 and FAR53, msx/far6.asm once more with `J8B` 1 into FAR52; FAR51 is the round's gate. One source for both rounds: what is round 8's own stands between `if V9R8`.
+  Both layers follow the camera one to one, up and down; layer B is to hold the whole scenery. The grid and the spawn list are back in the ROM (docs/ROM_BUDGET.md, oc2).
+- **A choice of a bank by the map stands at the end of its bank** (FAR2, FAR34, FAR35, FAR45): what rounds 1 to 7 run keeps every byte at its place.
+- **The ways in:** round 7's end, the 8 key of a test build, F5 of a cheat build: one set-up. A new life sets nothing up: the closing and the opening windows alone, the camera and his place as they were.
+- **What waited for the V9958 on map 6** is out, `if V9K`: a dead fighter's slot, the crate's burst, the lifts, the set-up of the fight's pictures (msx/v9k/v9boss8.asm in FAR20's place).
+- **The boss point** (camera y 256, x 384 and more): round 8's tune goes on while somebody waits who can come in there, 600 ticks at the most; then its fade, 63 ticks with the camera held, the two robots with their tune, and the camera free for the whole fight. Once both have an energy of 12 or less the queue is shut: nobody comes in at or after their end.
+- **The end:** STAGE CLEAR, 60,000 points, the closing; then the record's name entry (RD 06) or the front: this build's end of the game, which was round 7's until now.
+
+**Verified (V), in the small machine where nothing else is said:**
+- **V [OC2] the round to its end:** tools/v9k/oc2/r8pilot.py, twelve courses with noise in the memories: the clear in 3,885 ticks, the quiet one (3,616), the lifts taken up and down again, no key at all, and seven deaths (in the hall, on a spike, on a lift, in a beam, by a bomb, among the robots, by the clock), each with the return at the same place and camera.
+  29.95 ticks a second on these light pictures.
+- **V [OC2] by chance:** 86 games, 36 of them on the last build (573,462 frames; invulnerable and not, the 7 and the 8 key, with and without an OPL4): no error, no note.
+- **V [OC2] against the arcade** (tools/v9k/oc2/r8cmp.py, the keys of OC1's runs): to the end in n8n (4,680 ticks) with 43 partings and n8t (4,582) with 4; n8d2 the same to the end, his death in it. What parted them was the crowd's: the caps, $2A's lob without its burst, a fall of one tick on a lift's top, a pixel of his fraction in a throw. It went to OC4, whose rules answer it.
+- **V [OC2] the end's moments:** the clear 123 ticks after the last robot's last point, as the arcade's; $4A, $4C, $3B 330, 378 and 470 frames after that point (329, 377, 469); the closing's $30 328 frames after the jingle began (327).
+- **V [OC2] the way in:** the 8 key at every half second of the attract from 5.5 to 46 s, with an OPL4 and without, gives one and the same start; the first tick 18.75 s after START (rounds 1, 2, 4, 5 and 7: 12.9, 17.4, 18.8, 18.5, 18.9).
+- **V [OC2] rounds 1 to 7 are untouched** (tools/v9k/oc2/r8guard.py): in 34 games of 1,200 ticks of rounds 1, 2, 4, 5 and 7 every byte of the main memory is the same at every tick, and every tick begins at the same microsecond; 12 games by chance of rounds 1, 2 and 6 (146,263 frames) with nothing told.
+- **V [OC2] what the round asks of the chips:** kinds.py, 24 games of 420 s of rounds 7 and 8: 454 kinds of access, none new to a real machine. In openMSX (FS-A1GT, V9990, MoonSound) round 7 into 8, its end, the name entry and the front, and three deaths with GAME OVER: 15,021 frames and 15,966 commands, every rule of docs/HW_V9990.md kept.
+- **V [OC2] the camera,** for the drawing: 20,637 ticks of eleven courses: up 6 lines a tick at the most (in a throw), down 4 (in a fall), 2 on a lift; the arcade's own.
+- **V [OC2] a new life runs none of the set-up:** of FAR50 only `r4_lcl` in two deaths; a round's start runs `r4_pats` and `r7_names` twice, before and after its text.
+- tests/test_oc2.py: the banks' choices, the wait at the boss point, the ways in and out, the deaths, a round's code after another's, F5; each check is given a wrong input too.
+
+**Two faults of this step, found by other checks than its own films:**
+- The set-up wrote layer A's names while the chip's fill of them still ran (kinds.py): it waits now (`r7_names`). A real V9990 would have mixed the two.
+- **Out of round 7 the round ran on round 7's page 0** (OC4 found it): `r4_in` chose the set while `st_map` was still round 7's. By the 8 key it was right, and on black layers no picture showed the difference. `r4_in` sets the map first now, and the test that was missing is there: out of round 7 page 0 is the 8 key's but for six bytes that the picture writes itself.
+  The closed rounds never had it: from round 1 on by F5, rounds 2, 4, 5 and 7 each stand on their own code and hooks.
+
+**Inferred (I):**
+- the round asks nothing of a real machine that round 7 does not: the same routines at the same addresses;
+- he begins with the pistol, as in round 7 after round 6: whether the arcade carries the weapon from round 7 into 8 was not looked at.
+
+**Not done:** the picture; the 34 to 42 ticks of standstill after a death, as on every round of this edition; round 7's own closing comes 351 frames after its jingle began, not 327 (a closed round: noted only).
