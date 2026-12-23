@@ -132,7 +132,7 @@ T5_M4_GMAP1 T5_M4_GMAP2 T5_M4_GMAP3 T5_cab3 T5_ld_zt T5_low T5_lownib T5_m4_lift
 T7_M4_GMAP1 T7_M4_GMAP2 T7_M4_GMAP3 T7_M7_GMAP1L T7_boss T7_cov T7_hudq T7_ld_zt T7_low T7_lownib T7_pens T7_r4_gt0 T7_r4_gtt v9p7
 T8_M4_GMAP1 T8_M4_GMAP2 T8_M4_GMAP3 T8_M7_GMAP1L T8_grid T8_hudq T8_ld_zt T8_low T8_lownib T8_pens T8_r4_gt0 T8_r4_gtt T8_rgreen T8_rob v9p8
 anim bike_tab bomb5_col bonus_tab boss4_tab boss5_tab boss6_cells cagepic camlocks clamppic crane_tab crates ed209_tab
-ending_tab far10x far12x far14x far17x far18x far23x far24x far27x far2x far30x far31x far33x far34x far37x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
+ending_tab far10x far12x far14x far17x far18x far23x far24x far27x far28x far29x far2x far30x far31x far33x far34x far37x far6x ff_tab field_tab film flow front ground kid_tab liftpic lifts m2i m2i3w m2j2 m2k3 magnetpic main_labels mapset mark mark_pat
 music_tab oki_tab opl4_tab p1shp pal pieces pieces1 presspic pvw3 rifle robot5_homes6 robot5_pcs rom sclr sfx_tab sfx_tabv slabpic solids
 stages stages2 strips tag talk talk7 tkpics v9bonus v9bonus_z v9cls v9k v9k_scenes v9mt v9mtd v9mts v9zx van_tab w2_pv w2_tab w3_pv
 w3_tab

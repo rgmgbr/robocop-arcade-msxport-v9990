@@ -92,6 +92,7 @@ Round 7's banks as the base, with round 5's climb. Where a table or the map's nu
 | **oc5** | The two robots: their rules, their drawing, the end and the texts | oc1; oc2 |
 | **ocs** | The sound (the laser's $27 is not in the ROM yet; which others this round asks for, oc1 says) | oc1, oc0 |
 | **oc7** | POWER in layer A on 4F to 6F, where the layer holds nothing else: its five sprites a line stand on the lines of everybody's feet (3.1) | oc2b, oc4 |
+| **oc8** | The pace of 4F and 5F with everybody alive: more of a tick runs from RAM; a list longer than the sprite table keeps what stands | oc4, oc2b, oc7 |
 | **oc6** | All joined; the checks by eyes that did not build it; the test ROM | all |
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.

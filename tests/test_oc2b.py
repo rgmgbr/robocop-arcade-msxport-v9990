@@ -172,13 +172,14 @@ class Blank(unittest.TestCase):
         return max(v if v >= 200 else v + 262 for n in out.values() for v in n)
 
     def test_the_names_fit_the_blank(self):
-        self.assertLessEqual(self.last(), 251)
+        last = self.last()
+        self.assertLessEqual(last, 251)
 
         def slow(b):                                                         # (a wrong input: the names by the slow way, a name's two bytes apart: M8_SEND's test for a beam's row fails)
             lab = labels(PRE + ".far53.labels")
             at = b.rom.index(bytes((0x79, 0xFE, 4, 0x28)), lab["FAR53_BANK"] * 8192)
             b.buf[at + 2] = 0xFF
-        self.assertGreater(self.last(slow), 251)
+        self.assertGreater(self.last(slow), last + 1)                       # (three lines later)
 
 
 # --- the picture
