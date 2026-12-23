@@ -25,12 +25,13 @@ HERE = Path(__file__).resolve().parent
 RUNS = Path(os.environ.get("OC_RUNS", Path.home() / "msxports-work/v9k/oc1_runs/mame"))
 os.environ.setdefault("OC_RUNS", str(RUNS))
 os.environ.setdefault("JY_RUNS", str(Path.home() / "msxports-work/v9k/om1_runs/mame"))             # (r7pix.py's own imports ask for it)
-sys.path[:0] = [str(HERE), str(HERE.parent / "oc4"), str(HERE.parent / "oc3"), str(HERE.parent / "oc2"), str(HERE.parent / "oc1"), str(HERE.parent / "om2")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "oc4"), str(HERE.parent / "oc3"), str(HERE.parent / "oc2"), str(HERE.parent / "oc1"), str(HERE.parent / "om2"), str(HERE.parent / "oc5")]
 import r7pix  # noqa: E402
 import v9pic8  # noqa: E402
 from v9pic4 import HUD  # noqa: E402
 import j4chk  # noqa: E402
 import n4chk  # noqa: E402
+from robpix import Robots  # noqa: E402
 from machine import Build, Machine, enter  # noqa: E402
 
 SEG, RULES, P0 = r7pix.SEG, r7pix.RULES, r7pix.P0
@@ -109,7 +110,7 @@ def glyph(self, name):                                          # (r7pix.Data's 
 Data.glyph = glyph
 
 
-class Check(r7pix.Check):
+class Check(Robots, r7pix.Check):
     KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF")
 
     def __init__(self, prefix):
@@ -274,13 +275,6 @@ class Check(r7pix.Check):
                 who.insert(at, i)
         return out
 
-    def big_fire(self, p, i, t, d, x, y, sp, tk, put):
-        """(step oc5's) the big robots' shots"""
-
-    def big(self, p):
-        """(step oc5's) the big robots for the model's "robots": [which, x, y, facing, body, gun, bob, flash]"""
-        return []
-
     def grid(self, p):
         """layer A's beams and spikes by the fixed fighters' bytes: those that touch the window"""
         out, S = [], self.S
@@ -341,8 +335,9 @@ class Check(r7pix.Check):
         self.depth = collections.Counter()
 
     def poke(self, m, n):
-        """(--drift: the two chips' frames slip past one another by so much of a line a tick, so that the V9958's interrupts come at every place of the V9990's frame)"""
-        if self.drift:
+        """(--drift: the two chips' frames slip past one another by so much of a line a tick, so that the V9958's interrupts come at every place of the V9990's frame;
+        from --from on: the crowd's chances follow the time, and a recording's keys would lead him elsewhere before it)"""
+        if self.drift and n >= self.a:
             m.L.m_shift(m.m, 0, int(self.drift * 2736))
         return super().poke(m, n)
 
