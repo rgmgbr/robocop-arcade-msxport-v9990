@@ -60,7 +60,8 @@ def main():
     ap.add_argument("--all", action="store_true", help="tell every place that differs, those left out too")
     a = ap.parse_args()
     b, bad = [Build(a.new), Build(a.old)], 0
-    out = left_out(b[0])
+    out, left = left_out(b[0]), np.zeros(HIGH - LOW, bool)
+    left[b[0].g["ZT_AT"] - LOW:b[0].g["ZT_END"] - LOW] = True              # the front's unpacker (msx/v9k/v9zt.asm): what its code leaves there, until a round writes it
     for rnd in a.rounds:
         for g in range(a.games):
             (x, nx), (y, ny) = play(b, rnd, 100 * rnd + g, a.ticks)
@@ -68,6 +69,7 @@ def main():
             d = x[:n] != y[:n]
             if not a.all:
                 d[:, out] = False
+                d[:, left] &= np.maximum.accumulate((x[:n] != x[0]) | (y[:n] != y[0]), 0)[:, left]
             at = np.flatnonzero(d.any(0))
             t = np.flatnonzero(d.any(1))
             ok = not len(at) and len(x) == len(y) and nx == ny
