@@ -64,13 +64,13 @@ class Page(unittest.TestCase):
         self.assertGreaterEqual(len([r for r in self.recs if not r[2]]), 8)                                 # (what reaches a piece with another count)
         taken = list(rul4.keeps(rul4.SPEC8))
         self.assertEqual([t[:2] for t in taken], [(0, 0x100), (0x3902, 0x3904), (0x3FC0, 0x4000)])           # (not the gate's lines, 2F80h, since ot4: this gate counts a floor)
-        for bank, src, ln, at, sub, gaps in whole:
-            self.assertEqual(src - at, sub << 8)
+        for (bank, src, ln, at, sub, gaps), (_, _, lo, hi) in zip(whole, self.pcs):
+            self.assertEqual((src - at, src), (sub << 8, lo))
             self.assertLessEqual(src + ln, 0xC000)
             self.assertLessEqual(at + ln, 0x4000)
             for a, b, what in taken:
                 self.assertFalse(at < b and a < at + ln, f"{at:04X}h meets {what}")
-            taken.append((at, at + ln, f"the piece at {at:04X}h"))
+            taken.append((at, at + hi - lo, f"the piece at {at:04X}h"))      # (what is copied past its end, up to 15 bytes, a later one may cover)
         for bank, src, ln, at, sub, gaps in self.recs:
             if not ln:                                                      # (behind its piece's own record: msx/v9k/v9rulp.inc moves addresses of what is there)
                 self.assertIn((bank, src, at), [r[:2] + (r[3],) for r in whole])
@@ -87,6 +87,7 @@ class Page(unittest.TestCase):
                     bad.append(f"{at + k:04X}h twice")
                 own_of[at][3][k] = sub
         for at, (bank, src, ln, moves) in own_of.items():
+            ln = len(page[at])                                              # (less what a later piece covers)
             own = self.rom[bank * 8192 + src - 0xA000:][:ln]
             for k in range(ln):
                 sub = moves.get(k, 0)
