@@ -1738,7 +1738,7 @@ g5_fb:  push de                 ; DE = the left end, HL = the right one: A = the
         jr c,g5f1
         xor a
 g5f1:   pop hl
-        ld de,-(G5_F0+112+16)
+        ld de,-G5_F0-112-16     ; (no brackets: tools/v9k/nf4/p0list.py reads those as an address)
         add hl,de
         ret nc
         and 2
