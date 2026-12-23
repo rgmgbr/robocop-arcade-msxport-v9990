@@ -75,7 +75,8 @@ class Score(unittest.TestCase):
             b.buf[at:at + 4] = bytes(4)
         self.assertTrue(self.course("quiet", CLIMB, stays, b=130)[2])
         c, bad, err = self.course("quiet", CLIMB, blocks=[(0, 16, 128, 0), (0, 18, 144, 0), (0, 20, 160, 0)], b=230)
-        self.assertGreaterEqual(min(bad), 210)                               # (the head's blocks: from 100,000 points on HI's first digit is nowhere;
+        self.assertGreater(min(bad), 180)                                    # (the head's blocks: from 100,000 points on, set at 210 or got by a hit after 180, HI's
+        self.assertGreaterEqual(len([n for n in bad if n >= 210]), 15)       # first digit is nowhere;
         self.assertEqual(err, {})                                            # as many sprites: the dots tell it)
 
 

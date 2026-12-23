@@ -593,14 +593,17 @@ g5_gatf:                        ; (FAR24's g2_oth, by g2_gate: the fixed code's 
 ;   line the one, 5 the other with his own 2;
 ; - and a runner $2B at least G5_RUN px behind the last one of his floor (the arcade's come 16 px apart, reach RoboCop together and lie
 ;   there together, 12 a line and more: so one lies at a time).
-; Round 7 (J7B; om5a) differs in six things:
+; Round 7 (J7B; om5a, om4d) differs in six things:
 ; - the gunmen who come up in a window ($02 v1, eight at once in the arcade) come at their window, whenever there is room, and wait behind
 ;   nobody: at the view's edges there is no ground for them, so they never came in, nor did the boss, who waits until nobody waits;
 ; - no G5_FL: its camera never goes up or down;
 ; - a gunman $02 needs no room for his body, who falls into the street;
 ; - one for whom there is no ground at either edge (a gunman of the bridge's wall $02 v2 before the bridge) holds nobody of his floor;
-; - the turrets, the spikes and the explosions count too (a trooper shot leaves his place to one, wider than he was);
-; - its rows are its own figures' (tools/v9k/om4/g7rows.py), RoboCop's and the dying's too.
+; - everything that stands there counts (om4d; g5_b7 and g5_base): the HUD by the score, the turrets and the spikes, the police car,
+;   the explosions (a trooper shot leaves his place to one, wider than he was), the covering cells of a stair flight with somebody behind it, the
+;   second gunman of a window from the first one's death on, the way back up of a trooper who has swooped down. Not the shots, the grenades, the
+;   sparks and the bombs: on a line fuller than 16 they stand behind everything else, as the explosions then do (msx/v9k/v9mach7.asm m7_end);
+; - its rows are its own figures' (tools/v9k/om4/g7rows.py), RoboCop's and the dying's too, a man's with the flamethrower among them.
 G5_PAT:    equ 30
 G5_FL:     equ 4                ; (not on round 7: its camera never goes up or down, so the lines' count is enough)
 G5_RUN:    equ 64
@@ -1383,7 +1386,7 @@ g5_tab: db 001h
         dw g5_82
 g5_tabn:   equ 8
 ; by the round's own figures (tools/v9k/om4/g7rows.py over om1's runs: the most in any picture of somebody alive)
-g5_01:  db 5, 208-32,1, 208-25,1, 208-24,1, 208-9,0FFh, 208+7,0FEh      ; (om4d: with the flamethrower as wide 14 lines lower)
+g5_01:  db 5, 208-32,1, 208-26,1, 208-24,1, 208-9,0FFh, 208+7,0FEh      ; (om4d: with the flamethrower as wide 14 lines lower)
 g5_02:  db 4, 208-17,1, 208-9,1, 208+7,0FFh, 208+15,0FFh
 g5_82:  db 3, 208-32,2, 208+7,0FFh, 208+17,0FFh
 g5_08:  db 2, 208-31,2, 208+2,0FEh                              ; (om4b: his widest picture cut again, two a line: tools/v9k/om3/om3_sprites.py two_a_line)
@@ -1581,13 +1584,12 @@ r5_rup: include "v9rulp.inc"
 g5_0e:  db 4, 208-24,3, 208+1,0FFh, 208+2,0FFh, 208+5,0FFh
 g5_dy:  db 6, 208-32,2, 208-16,1, 208-8,1, 208+1,0FEh, 208+2,0FFh, 208+17,0FFh   ; (somebody dying, of whatever type)
 g5_r:   db 7, 208-42,1, 208-32,2, 208-24,1, 208-16,1, 208-10,0FEh, 208-6,0FFh, 208+5,0FEh
-g5_hud: db 3, 208+0,8, 208+8,0FDh, 208+16,0FBh                  ; (eight on the first 16 lines from 10,000 points on: msx/v9k/v9hud4q.asm, V9R7)
+g5_hud: db 3, 208+0,8, 208+8,0FEh, 208+16,0FAh                  ; (eight on the first 16 lines from 10,000 points on: msx/v9k/v9hud4q.asm, V9R7)
 g5_hum: db 2, 208+0,1, 208+8,0FFh                               ; from a million points on HI's first digit has a block of its own
-g5_hui: db 2, 208+8,1, 208+16,0FFh                              ; weapon 3's icon is a sprite wider
 g5_hub: db 2, 208+0,5, 208+8,0FBh
 g5_car: db 3, 208-24,2, 208-16,3, 208+1,0FBh
 g5_1f:  db 2, 208-8,1, 208+1,0FFh
-g5_17:  db 2, 208-24,1, 208+1,0FFh
+g5_17:  db 2, 208-40,1, 208+1,0FFh                              ; (all the way up it is 80 lines high)
 g5_cov: db 4, 208-8,2, 208+0,1, 208+8,1, 208+40,0FCh            ; a flight's covering cells, by its grid's second row (a place is a byte: 47 at
 g5_cvx: db 4, 208-8,0FEh, 208+0,0FFh, 208+8,0FFh, 208+40,4      ; most), and the same taken away
 G5_CAR:    equ 295+41           ; the police car goes out of the window with the camera there (build/rom/v9p7.inc P4_CAR_X1)
@@ -1602,11 +1604,6 @@ g5_b7:  ld a,(score)
         ld hl,g5_hum
         ld a,48
         call nz,g5_ev-RS5_43
-        ld a,(wp_cur)
-        cp 3
-        ld hl,g5_hui
-        ld a,48
-        call z,g5_ev-RS5_43
         ld hl,(cam_x)           ; the police car
         ld de,256-G5_CAR
         add hl,de

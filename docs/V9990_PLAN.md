@@ -12472,7 +12472,7 @@ The rules' half of step om5, and the gate's rows of om4's second half, made whil
 - **The shots:** the lob's fall, explosion and box of its own; every shot at its own speed from its first move; the enemies fire on and hit on while he dies; a new life finds nothing in the air (`j7_new`); at the round's end the shots stand still for the holster's 64 ticks and then the bombs go on (`J7_SQ`).
 - **The robots' bombs** (msx/far27.asm): a new shot's first tick no longer steps them (`J7_NB`); a slot is free the tick after its burst; each bomb has its two tests against him, losses 1 and 2. The MSX2 edition's drawer of their fight is left out of this edition, for the room.
 - **No $1D** for his shots on a spike or on the boss (msx/fighters.inc, msx/boss5.asm).
-- **The gate's rows are measured** (tools/v9k/om4/g7rows.py: each enemy's sprites by line over om1's runs, with step om3's records): every type's, RoboCop's, the dying's. The turrets, the spikes and the explosions count as well. No count by floor: this camera never goes up or down.
+- **The gate's rows are measured** (tools/v9k/om4/g7rows.py: each enemy's sprites by line over om1's runs, with step om3's records): every type's, RoboCop's, the dying's. The explosions count as well (corrected by OM4D: the turrets and the spikes did not, though this line said so). No count by floor: this camera never goes up or down.
 - **The HUD counts nine** on its first 16 lines, on rounds 5 and 7: seven under 10,000 points with a trooper beside it, eight with five digits, nine from 100,000 points. The gate of round 5 counted eight; rounds 1, 2 and 4 count the sprites themselves. For round 5 it is the only change, two bytes of bank 123.
 
 **Verified (V), in the small machine:**
