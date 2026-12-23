@@ -82,14 +82,14 @@ class Course9(Course8):
         if self.mode in ("die_kid", "die_time_rescue") and self.on5 >= 3 and self.kid.act < 9 and not m.peek("t_run"):
             m.poke("t_run", 1)                                              # (the arcade's clock runs on to the kidnapper's end, and with it he shoots: step ot5's rule, not in yet)
             self.log.append(f"the clock had stopped at tick {self.n}: set going")
-        # the picture's part (msx/v9k/v9part9.asm) and the camera: 0 with the camera at the shaft alone, 1 on the row, 2 with the camera at 515 alone, 3 to the end
+        # the picture's part (msx/v9k/v9part9.asm) and the camera: 0 with the camera at the shaft alone, 1 on the row up to 511, 2 with the camera at 515 alone, 3 to the end
         part, shown = m.peek(f["m9_ask"]), m.peek(f["m9_shown"])
         if (part, shown) != self.seen["part"]:
             self.seen["part"] = (part, shown)
             if part == shown:
                 self.log.append(f"part {part} at tick {self.n}: ({self.x}, {self.y}), camera ({self.cam}, {self.cy}), tick {self.g_ed} from ED-209's death" if part == 3 else
                                 f"part {part} at tick {self.n}: ({self.x}, {self.y}), camera ({self.cam}, {self.cy})")
-        wrong = (part == 0 and self.cam > 256 + 16 or part and self.cy != 256 or part == 1 and self.cam > 515 or part == 2 and self.cam != 515 or shown == 2 and part == 3 and self.cam != 515
+        wrong = (part == 0 and self.cam > 256 + 16 or part and self.cy != 256 or part == 1 and self.cam > 511 or part == 2 and self.cam != 515 or shown == 2 and part == 3 and self.cam != 515
                  or part == 3 and shown != 3 and self.cam != 515)
         if wrong and not self.seen["wrong"]:
             self.seen["wrong"], self.bad = 1, True
