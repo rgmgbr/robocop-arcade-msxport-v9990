@@ -58,8 +58,13 @@ KNOWN = [
     "27 to 30 pictures a second as the round is played, 24 at the least on the fifth floor; with everybody left alive 21 at the least on the fourth floor and 12 to 28 on the fifth, "
     "where the arcade itself falls to 14. The game itself keeps its speed, 30 moves a second, also there, where the arcade slows down; so TIME can differ from the arcade's by some seconds;",
     "the colours: the two big robots of the last fight have 12 shades where the arcade has 15; the cages of the lifts have six greys where the arcade has fourteen, the middle ones a "
-    "touch green; the small lamps of the spikes are black and grey instead of blue; the light of the standing lamps is a little smaller, with a harder and cooler edge; the crate on "
-    "the sixth floor is a lighter brown when you go back down to it during the fight;",
+    "touch green; the floors are a little more sea-green, and the glass bricks of the ground floor have grey instead of dark blue inside; the small lamps of the spikes are black and "
+    "grey instead of blue; the light of the standing lamps is a little smaller, with a harder and cooler edge; the crate on the sixth floor is a lighter brown when you go back down to it "
+    "during the fight, and one floor further down ENEMY and its bar are brick red instead of crimson;",
+    "when RoboCop, already dying, is hit once more in the last quarter of a second before the screen closes on him, he stays green while it closes and opens again, about two seconds. "
+    "It can happen in every round; here it was so in four of ten deaths by the enemies' hits;",
+    "if you go back down to the sixth floor during the last fight, the round robots that you left there come in from the screen's edge, where the arcade has them standing in their "
+    "places; while a lift moves, RoboCop and its cage are 2 dots further along than in the arcade;",
     "after a lost life RoboCop has his gun in his hand at once and the tune goes on, as in the other rounds; STAGE CLEAR stands 8 lines lower than in the arcade, as in every "
     "round;",
     "the sound: the effects share one channel, as in every round, so a new one ends the one before it where the arcade plays several together. In the last fight the olive robot's cannon is "
