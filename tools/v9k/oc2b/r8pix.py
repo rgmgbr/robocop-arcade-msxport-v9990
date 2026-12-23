@@ -137,6 +137,7 @@ class Check(r7pix.Check):
         self.born = {}
         self.fixed_at = fixed_records(rom)
         self.S = self.build.far(50)                             # (FAR50's labels: msx/v9k/v9ram4.inc, v9ram8.inc: page 0's places)
+        self.pen = self.build.far(53)["M8_PENF"]
         self.code, self.qmax, self.arn, self.lost = None, 0, collections.Counter(), collections.Counter()
 
     # --- the list, front first: [number, x, y, flags 1 green]; self.beh: which of them stand behind layer A in the walk
@@ -348,6 +349,8 @@ class Check(r7pix.Check):
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0, pilot=None, machine=None, idle=20):
         """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
         from r8pilot import Course8
+        if mode.startswith("loose") and not pilot:
+            from r8walk import Loose as pilot
         self.begin(mode, a, b, step, bad)
         self.arcm = None
         m = machine or Machine(self.build, opl, noise=noise)
@@ -387,6 +390,7 @@ class Check(r7pix.Check):
         r8cmp.RUN[0] = run
         if die:
             new = r7cmp.death(tr)[1]
+            new = 10 ** 6 if new is None else new                                                          # (his last life: no new one)
             tr = {n - (r7cmp.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + r7cmp.DRAW}
         self.begin(run, a, b or max(tr), step, bad)
         self.new = new if die else self.new
@@ -433,6 +437,9 @@ class Check(r7pix.Check):
                 "bank 3": b"".join(bytes(p.end[S["SWRAM"] + a:S["SWRAM"] + a + n]) for a, n in ((o["N8_B3AT0"], 3 * o["N8_B3N0"]), (o["N8_B3AT1"], 45 - 3 * o["N8_B3N0"])))}
         want = {"layer A's bank": 3 if fight else 1, "layer A's y": cam[1] + (o["N8_RSCRY"] if fight else 36) & 511, "layer B's y": cam[1] + 36 & 511, "layer A's x": cam[0] - 256 & 511, "layer B's x": cam[0] - 256 & 511,
                 "bank 3": bytes(int(v) for v in self.d.w("n8_b3robots" if fight else "n8_b3walk"))}
+        if p.b(self.L["V9_HOLD"]) or p.b(self.L["r_state"]) == 6 or self.closing:                 # (a window moves, or has just moved: its pen is black, msx/v9k/v9pic8.asm m8_win; the dots are held apart)
+            i = 3 * (self.pen - 1)
+            real["bank 3"] = real["bank 3"][:i] + (want["bank 3"][i:i + 3] if real["bank 3"][i:i + 3] == bytes(3) else real["bank 3"][i:i + 3]) + real["bank 3"][i + 3:]
         for k in real:
             if real[k] != want[k]:
                 self.bad(k, p, f"{real[k]} for {want[k]}, camera {cam}")
@@ -535,7 +542,7 @@ class Check(r7pix.Check):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix")
-    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py")
+    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py, or looseN (r8walk.py)")
     ap.add_argument("--after", type=float, default=0.0)
     ap.add_argument("--idle", type=int, default=20)
     ap.add_argument("--from", dest="a", type=int, default=1)
