@@ -6,8 +6,11 @@
 ;= 2F80h 3000h the gate's lines (GWORK)
 ;= 3902h 3904h msx/far19.asm sdl_st's, at a new life: it counts a picture on where maps 1 and 2 have their page 0; nothing here reads it
 ;= 3FC0h 4000h the gate's bytes (G_V9, sp_ap)
-; The type bank's middle stays in the cartridge, as rounds 5's and 7's (msx/far6.asm R4W); so do the turrets, the spikes and the lasers
-; (msx/far28.asm). The dome robots, up to ten of them in the crowd's slots, and their bombs, up to nine, are here
+; The type bank's middle stays in the cartridge, as rounds 5's and 7's (msx/far6.asm R4W). The dome robots, up to ten of them in the crowd's slots, and
+; their bombs, up to nine, are here. (oc8, 2026-12-23) And the turrets, the spikes and the lasers (msx/fighters.inc, FAR28), up to twenty alive in every
+; tick on every floor, the lifts' tick (msx/lift_far.asm, FAR29) and the bars' turn (msx/solids.asm x_w3b6): in the cartridge they took 5.5 ms of a tick's
+; 33. Their pieces lie in the page's holes, each with a shift of its own, and find one another (tools/v9k/rul4.py LINKED); what only a hit, a shot fired
+; or a spawn needs stays in its bank, which is at A000h while they run
 RS5_44:    equ 9F00h            ; the type bank, without that middle
 RS5_17B:   equ 9D00h            ; (the clamps', in msx/far6.asm's words alone: nobody comes there on this map)
 RS5_18:    equ 9D00h            ; a grenade's hits
@@ -26,6 +29,37 @@ RS8_27B:   equ 8A00h            ; (their list's walk)
 ;@ FAR23 RS8_23 x_o1c rb_pcs
 ;@ FAR27 RS8_27 x_dbm_tick bu_slot
 ;@ FAR27 RS8_27B dbm_upd6 dbm_e6
+RS8_28:    equ 7F00h            ; the fighters: the walk over the round's 46 (its way in: msx/solids.asm x_sd_tick)
+RS8_28B:   equ 9800h            ; a spawn's test, who is far
+RS8_28C:   equ 8400h            ; the turret
+RS8_28D:   equ 7800h            ; the spike
+RS8_28E:   equ 7B00h            ; the laser
+RS8_28F:   equ 9300h            ; a box, who is near, his shots
+RS8_28G:   equ 9500h            ; the turret's aim
+RS8_28H:   equ 7E00h            ; the pauses between two touches
+RS8_28I:   equ 9400h            ; the flames' ages, a walk over the shots
+RS8_28J:   equ 7C00h            ; the map's table
+RS8_29:    equ 9200h            ; the lifts (their way in: msx/v9k/v9gate8.inc g8_lft)
+RS8_29B:   equ 7100h
+RS8_29C:   equ 8F00h
+RS8_29D:   equ 8900h
+RS8_52:    equ 7B00h            ; the bars' turn (msx/far52.asm j_w3_4)
+;@ FAR28 RS8_28 x_ff_tick ff_fop
+;@ FAR28 RS8_28B ff_rec ff_turret
+;@ FAR28 RS8_28C ff_turret ff_spike
+;@ FAR28 RS8_28D ff_spike ff_laser
+;@ FAR28 RS8_28E ff_laser ff_box
+;@ FAR28 RS8_28F ff_box ff_punch
+;@ FAR28 RS8_28G ff_dir16 x_pj_fire
+;@ FAR28 RS8_28H ff_sp6 ff_e6
+;@ FAR28 RS8_28I fa_tick rj_cmeet
+;@ FAR28 RS8_28J ff_map x_ff_init
+;@ FAR29 RS8_29 lt_go lf_call
+;@ FAR29 RS8_29 lf_call lf_check
+;@ FAR29 RS8_29B lf_check lf_ride
+;@ FAR29 RS8_29C lf_ride lf_down
+;@ FAR29 RS8_29D lf_down x_lift_go
+;@ FAR52 RS8_52 x_w3b6 w3bar
 
 ; page 1's own (msx/v9k/v9gate5.asm t5_img, in the RAM copy on map 6 alone), behind the crowd's (J6_AT)
 T5_AT:     equ 5D80h

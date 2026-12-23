@@ -3,7 +3,8 @@
 round 8's upper floors: courses for tools/v9k/oc2b/r8pix.py, which holds every dot of every frame against the model. "all": every course but the f5s, which ask for a cheat build.
 
 COURSE: edge34 (up to lift 3, then up and down on it at once about the camera's y 648 and 649, where POWER changes hands), edge67 (the same on lift 6 about 280 and 281), fight (the two big robots
-called, then down to 3F and up again: the robots' layer to y 511, POWER's from 512, the sprites from 649), tour (the three in one, shorter: openMSX's), die4, die5, die6 (he dies on that floor among the crowd, 150 ticks of the new life), diel,
+called, then down to 3F and up again: the robots' layer to y 511, POWER's from 512, the sprites from 649), tour (the three in one, shorter: openMSX's), left (the fight's way again with ten people more left alive on 4F to 6F as the two robots come:
+they wait outside once more and come in by the gate), die4, die5, die6 (he dies on that floor among the crowd, 150 ticks of the new life), diel,
 dieu, died, dieu6, died6 (he dies on lift 3, on lift 6, standing, going up or down, about the edge), over5 (his last life, on 5F, to the front), f5_4, f5_5, f5_6, f5_u (a cheat build: F5 ends the
 round on that floor, on lift 3 at the edge; what the closing window shows is the last picture and black). In all of them but the deaths his energy is another in every tick, by chance (--seed), so that
 POWER's bar is built anew in the very pictures in which it changes hands, and the score in every third tick, so that the HUD's top group has entries behind POWER's in the table.
@@ -20,7 +21,7 @@ sys.path[:0] = [str(HERE.parent / "oc2b"), str(HERE.parent / "oc2"), str(HERE.pa
 import r8pix  # noqa: E402
 from r8pilot import Course8  # noqa: E402
 
-COURSES = ("edge34", "edge67", "fight", "tour", "die4", "die5", "die6", "diel", "dieu", "died", "dieu6", "died6", "over5")
+COURSES = ("edge34", "edge67", "fight", "tour", "left", "die4", "die5", "die6", "diel", "dieu", "died", "dieu6", "died6", "over5")
 F5 = ("f5_4", "f5_5", "f5_6", "f5_u")
 SEED = [1]
 
@@ -31,8 +32,23 @@ class Pow(Course8):
     def __init__(self, m, mode, fill=True, **k):
         self.r, self.points, self.key, self.clock = random.Random(f"{mode}{SEED[0]}"), random.Random(SEED[0]), "U", []
         self.live = not mode.startswith(("die", "over"))
-        self.check = None
+        self.check, self.left = None, 0
         super().__init__(m, mode, fill, **k)
+        if mode == "left":
+            m.stop_at(m.b.far(53)["m8_bck"], m.b.g["FAR53_BANK"], self.leave)
+
+    def leave(self, m):
+        """the tick that makes the robots: people alive in the crowd's free slots, on 4F to 6F by chance"""
+        g = m.b.g
+        for a in [g["XS_BB"] + i * g["SL_LEN"] for i in range(g["XS_N2B"])] + [m.b.far(53)["XS7_B"] + i * g["SL_LEN"] for i in range(4)]:
+            if m.peek(a):
+                continue
+            t, y = self.r.choice(((0x1C, 623), (0x1C, 751), (0x1C, 879), (0x01, 879)))
+            for n, *v in (("on", 1), ("type", t), ("y", y & 255, y >> 8), ("dead", 0)):
+                m.poke(a + g["en_" + n] - g["en_on"], *v)
+            self.left += 1
+        self.log.append(f"{self.left} people more alive at tick {self.n}")
+        return False
 
     def turns(self, at, n):
         """on a lift about the camera's y AT for N ticks: up and down, turned at once, after 1 to 9 ticks"""
@@ -54,6 +70,7 @@ class Pow(Course8):
         return {
             "edge34": lambda: up(1, 2) + [self.lift(3, "U", "punch", 890), self.turns(649, 700), self.lift(3)],
             "edge67": lambda: up(1, 5) + [self.lift(6, "U", "punch", 520), self.turns(280, 500), self.lift(6)],
+            "left": lambda: up(1, 6) + [self.to_boss("punch"), self.stand(30)] + down(6, 4) + [self.stand(120)] + up(4, 6) + [self.stand(30)],
             "fight": lambda: up(1, 6) + [self.to_boss("punch"), self.stand(100)] + down(6, 3) + [self.stand(30)] + up(3, 6) + [self.stand(30)],
             "tour": lambda: up(1, 2) + [self.lift(3, "U", "punch", 890), self.turns(649, 240), self.lift(3)] + up(4, 5) + [self.lift(6, "U", "punch", 520), self.turns(280, 160), self.lift(6),
                                                                                                                        self.to_boss("punch"), self.stand(40)] + down(6, 3) + [self.stand(20)] + up(3, 6) + [self.stand(60)],
@@ -71,6 +88,17 @@ class Pow(Course8):
             "f5_6": lambda: up(1, 5) + [self.to(500), self.f5],
             "f5_u": lambda: up(1, 2) + [self.lift(3, "U", "punch", 881 + 2 * self.r.randint(0, 4)), self.f5],
         }[mode]()
+
+    def die(self, what=None):
+        """(where nobody kills him, as in an INVULN build, r8pilot.py's course sets the clock to 0:01 after 400 ticks: told() leaves that picture out, as it does kill's)"""
+        way = super().die(what)
+
+        def leg(t):
+            keys = way(t)
+            if self.seen["wait"] == 400:
+                self.clock.append(self.n)
+            return keys
+        return leg
 
     def kill(self, keys):
         """he goes on by KEYS (on a lift) while the clock runs out: the seed says how long before the edge it is set to 0:01"""
@@ -138,7 +166,7 @@ def run(prefix, mode, patch=(), long=1.0, **k):
 def told(c):
     """(the pictures that are not the model's, but for those in which the course itself has set the clock; how many times POWER has changed hands)"""
     lo, hi = r8pix.v9pic8.POWER
-    return ([q for q in c.res if q[3] and not any(0 <= k - q[1] <= 2 for k in c.course8.clock)],
+    return ([q for q, r in zip(c.res, c.res[1:] + c.res[-1:]) if q[3] and not any(q[1] <= k <= r[1] + 1 for k in c.course8.clock)],
             sum((lo <= x[2][1] <= hi) != (lo <= y[2][1] <= hi) for x, y in zip(c.res, c.res[1:])))
 
 

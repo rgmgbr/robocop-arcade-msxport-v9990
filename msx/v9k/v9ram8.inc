@@ -41,6 +41,11 @@ M8_WN:     equ 22+24+3+1+24
 m8_fn:     equ m7_tu            ; the dome robots' fires in the picture that is made, 8 at the most, and the entries of each in the sprites' table: its
 m8_fl:     equ m7_tu+1          ;   first (+ 128: it gives way), the one behind its last (msx/v9k/v9pic8.asm m8_fir, m8_ftc, m8_frt)
 M8_FN:     equ 8
+M8_OVER:   equ 67               ; (oc8) the entries that a list may have past the table's 125 while it is made, over COLQ's room (this map queues no column):
+                                ;   msx/v9k/v9mach7.asm m7_end takes them out again. (nsat and a record's pieces stay under 256)
+        if (SATBUF+4*(125+M8_OVER) > HUDG) | (125+M8_OVER > 192)
+        error "msx/v9k/v9ram8.inc: a list longer than the table reaches the HUD's rows"
+        endif
 M8_RUN1:   equ SWRAM+88         ; bank 1's run of the blank: its R#14, its 39 bytes' count, the entries 3 to 15 (tools/v9k/oc2b/mkv9p8.py asks)
         if (m8_fl+2*M8_FN > m7_gs) | ((m8_fn/256) != ((m8_fl+2*M8_FN-1)/256)) | ((m8_ts/256) != ((m8_tt+23)/256))
         error "msx/v9k/v9ram8.inc: the fires' places or the turrets' ticks have no room"

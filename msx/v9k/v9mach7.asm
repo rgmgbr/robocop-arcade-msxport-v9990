@@ -329,10 +329,33 @@ m7n2:   call c,m7_cov
         dec a                   ; would be hidden by theirs where he hides them (openMSX; no manual says): nothing gives way, and they lose what is lost
         ret z                   ; (ck7a: 2 is not 1: he is past the window's edge, but for 7 columns at the most)
         endif
+        if V9R8                 ; (oc8) the list may have grown past the table's 125 (M8_OVER): with two floors of robots, their fires and nine bursts it came to
+        xor a                   ; 128, and the crate behind them all was left out for a picture. So whatever the lines say the shots stand at the table's end
+        ld (m7_n0),a            ; then, and what is past the 125th entry falls out there: a piece of the last robot's burst
+        call M7_OV
+        call c,m7n3
+        ld a,(nsat)
+        cp 126
+        ret c
+        ld a,(m7_n0)
+        and 4
+        jr nz,m7nz              ; (they have gone there)
+        ld hl,(g_ebs)
+        ld c,l
+        ld a,h
+        cp c
+        call nz,m7_rt
+m7nz:   ld a,125
+        ld (nsat),a
+        xor a                   ; (its first byte is the 129th entry's: the blank asks it for columns, and this map has none)
+        ld (COLQ),a
+        ret
+        else
         call M7_OV
         ret nc                  ; (no line has more than 16)
         xor a
         ld (m7_n0),a            ; the groups that stand on one: 1 the explosions, 2 the grenades, 4 the shots
+        endif
 m7n3:   ld a,l                  ; HL -> such a line's count, B = the lines from it to the window's end: the band's lines, D = its first less 16, E = how many
         sub 16                  ; + 15: an entry (its y less 1) is on it when that less D is under E
         ld d,a
@@ -1261,7 +1284,11 @@ h7_pr:  ld a,(G_ON)
         jr nz,h7p9
         ld a,(nsat)
         add a,b
+        if V9R8
+        cp 126+M8_OVER          ; (oc8) (m7_end)
+        else
         cp 126
+        endif
         jr nc,h7p9
         ld de,(ax16)
         ld a,e

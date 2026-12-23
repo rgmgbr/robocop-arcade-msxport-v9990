@@ -1554,7 +1554,7 @@ B6L_END: equ 0A823h
         if $ > B6L_END
         error "msx/boss6l.asm: the V9990 edition's text is longer than the MSX2 edition's: what stands behind it would move"
         endif
-        ds B6L_END-$,0
+        ds B6L_END-FAR_AT-($-j29_init),0
         else
 b6_bhd:                         ; head and body by frame group ($D73A, $D74C, $D75E at 80 %: msx/boss5.asm b5_bhd's)
         db 2,-69,13,10, 6,-59,16,13

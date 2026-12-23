@@ -67,6 +67,10 @@ class Data(v9pic8.Data):
                 at += 2 + 3 * len(cols)
         return out
 
+    def sprites(self, state):
+        """(oc8) state["most"]: what the table takes of a list that is longer"""
+        return super().sprites(state)[:state.get("most")]
+
     def lines(self, p, limit=16):
         """(index of the sprite, its lines that the V9990 shows, its lines that it leaves out) in the table's order"""
         n = np.zeros(212 + 32, int)
@@ -140,6 +144,7 @@ class Check(Robots, r7pix.Check):
         self.S = self.build.far(50)                             # (FAR50's labels: msx/v9k/v9ram4.inc, v9ram8.inc: page 0's places)
         self.pen = self.build.far(53)["M8_PENF"]
         self.code, self.qmax, self.arn, self.lost = None, 0, collections.Counter(), collections.Counter()
+        self.most, self.longest = 125, 0
 
     # --- the list, front first: [number, x, y, flags 1 green]; self.beh: which of them stand behind layer A in the walk
     def objects(self, p):
@@ -426,6 +431,19 @@ class Check(Robots, r7pix.Check):
         n = int.from_bytes(p.s[S["m8_qp"]:S["m8_qp"] + 2], "little") - S["M8_NQ"]
         return n
 
+    def gives_way(self, p, objs, cam, blink):
+        """(oc8; msx/v9k/v9mach7.asm m7_end) as round 7's; and of a list longer than the table's 125 the shots stand last in any case, and what is past the 125th is left out"""
+        first = p.e(self.S["M7_E0"])[0]                         # (the HUD's entries and the texts')
+        put = [[q[1] for q in self.pieces(o[0], o[1] - cam[0], o[2] - cam[1] - 36, blink)] for o in objs]
+        tops = sum(put, [])
+        self.most = 125 - first
+        if len(tops) <= self.most:
+            return super().gives_way(p, objs, cam, blink)
+        self.seen["a list longer than the table"] += 1
+        self.longest = max(self.longest, first + len(tops))
+        self.each = [i for i in self.each if first + sum(map(len, put[:i])) < 128]                           # (v9pic8.asm m8_fir)
+        return super().gives_way(p, objs, cam, blink, self.tops(p, first) + tops)
+
     def showing(self, m):
         """(what the blank has given the V9990 by then: its registers, bank 3's runs)"""
         super().showing(m)
@@ -488,11 +506,13 @@ class Check(Robots, r7pix.Check):
         st = {"cam": list(cam), "objs": objs, "behind": beh, "grid": grid, "fight": fight, "robots": self.big(p) if fight else [], "blink": blink, "text": self.text(p), "red": self.red(p)}
         self.seen["TIME red"] += st["red"]
         self.seen["POWER red" + " in the fight" * fight] += p.b(self.L["r_energy"]) < 8
+        st["most"] = self.most
         st["clear"] = p.e(self.build.far(34)["V9P_HUDC"] + 3)[0] == 27                            # (the HUD's call is FAR34's sc_hud: FAR_AT+27)
         hud, power = self.d.whole_hud(st), self.d.power(st)
         self.group(p, hud, power, cam)
         ns = p.e(0x3915)[0]
         real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)), [power or b and near for b in beh])
+        exp = exp[:self.most]
         k = next((i for i in range(max(len(real), len(exp))) if i >= len(real) or i >= len(exp) or real[i][:2] != exp[i][:2] or real[i][3] != exp[i][3]
                   or not (exp[i][4] or real[i][2] in (exp[i][2], 0xFFF))), None)
         if k is not None:

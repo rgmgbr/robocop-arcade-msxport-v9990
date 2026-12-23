@@ -9,4 +9,4 @@
         endif
 j5_e44:                         ; its end (msx/far48.asm: the rules' page takes a copy up to here)
         ds FAR_AT+01FFDh-$, 0
-j_w3_4:      jp x_w3b6          ; (msx/v9k/v9gate5.asm j5i_pk) weapon 3's shot and the bars, before the objects' ticks: at FAR40's place
+j_w3_4:      jp x_w3b6-RS8_52   ; (msx/v9k/v9gate5.asm j5i_pk) weapon 3's shot and the bars, before the objects' ticks: at FAR40's place (oc8: in the rules' page)

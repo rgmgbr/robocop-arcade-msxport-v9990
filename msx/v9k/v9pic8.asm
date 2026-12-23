@@ -586,6 +586,8 @@ m8_fir: ld b,a
         ld a,(nsat)
         cp b
         ret z                   ; (none of it on the window)
+        bit 7,b                 ; (oc8: behind the 128th entry of a list longer than the table: m8_fl has no room for that number and the mark. It stays too)
+        ret nz
         ld c,a
         ld hl,m8_fn
         ld a,(hl)
@@ -806,6 +808,10 @@ m8_fit:                         ; the 46 fixed fighters' places by record, 0 for
 ; ======================================================================================================================
 ; the pieces over page 0, behind msx/v9k/v9mach7.asm's (msx/v9k/v9lay4.inc)
 m8_ovl:
+        dw X31_pr_2+6, 1        ; (oc8) the engine's own two compares with the table's 125 (msx/v9k/v9r.asm pr_2, ps_x: who flashes green, and a list nearly
+        db 125+M8_OVER          ; full, are drawn there): as h7_pr's (tests/test_oc8.py asks what stands there before)
+        dw X31_ps_x+17, 1
+        db 125+M8_OVER
         dw M8_R1, m8a_e-m8a_s
 m8a_o:  org M8_R1
 m8a_s:

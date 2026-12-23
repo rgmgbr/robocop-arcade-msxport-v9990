@@ -27,6 +27,7 @@ R4W:       equ RS40
         if J8B                  ; (oc4) round 8's (FAR52)
         include "v9k/v9rul8.inc"
         include "far23x.inc"    ; (FAR23's: a dome robot's tick)
+        include "far28x.inc"    ; (oc8: FAR28's: the turrets', the spikes' and the lasers')
         else
         include "v9k/v9rul5.inc"
         endif
