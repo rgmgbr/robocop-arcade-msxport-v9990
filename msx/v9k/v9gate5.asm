@@ -952,6 +952,7 @@ g5a8:
         ld a,1
         ld (G5_MD),a
         call g5_rows
+        endif                   ; (J8B)
 g5yes:  call g5_wt              ; (the checks': those who waited, their refusals, the most)
         ld a,(hl)
         or a
@@ -971,6 +972,7 @@ g5yes:  call g5_wt              ; (the checks': those who waited, their refusals
         ld (g_mw),de
 g5y9:   scf
         ret
+        if J8B == 0
 g5beh:  call g5_wt              ; (behind another: his wait begins too)
         ld a,(hl)
         or a
@@ -1009,6 +1011,7 @@ g5_nv:  db 00Fh, 01Ch           ; (the sniper stands at his place; the robots ha
 g5_nv:  db 012h, 013h, 003h, 00Fh
         endif
 g5_nve:
+        endif
 g5_wt:  ld hl,(G5_E)            ; HL -> his refusals (DE spent)
         ld de,W5_M
         add hl,de
@@ -1098,6 +1101,17 @@ g5_way:                         ; B = an edge (1 the right one): HL = its x, NZ 
         jr z,g5w1
         ld de,256+G5_RX
 g5w1:   add hl,de
+        if J8B                  ; (the building's walls: x 272 to 751)
+        push hl
+        ld de,-272
+        add hl,de
+        ld de,-480
+        add hl,de
+        pop hl
+        sbc a,a
+        inc a
+        ret z
+        endif
         ld e,(ix+8)
         ld d,(ix+9)
         push hl
@@ -1117,6 +1131,7 @@ g5w2:   add hl,de
         call g5_gnd
         pop hl
         ret
+        if J8B == 0
 g5_run:                         ; CY another runner alive on his floor within G5_RUN px of the x where he comes in
         ld hl,(G5_PX)
         ld a,h
@@ -1181,6 +1196,7 @@ g5u9:   ld de,SL_LEN
         djnz g5_ru
         or a
         ret
+        endif
 g5_gnd: push bc                 ; HL = an x: NZ ground at most 48 px under his record's y; HL, BC kept
         ld e,(ix+8)
         ld d,(ix+9)
@@ -1201,6 +1217,7 @@ g5n2:   pop bc
         or a
         ret
 
+        if J8B == 0
 g5_lin: ld hl,(cam_y)           ; DE = a world y: A = its two lines in GWORK + 48; CY far from the window (HL, DE spent)
         ld bc,36-96
         add hl,bc
@@ -1216,6 +1233,7 @@ g5_lin: ld hl,(cam_y)           ; DE = a world y: A = its two lines in GWORK + 4
         rra
         or a
         ret
+        endif
 g5_col: ld de,(cam_x)           ; HL = a world x: CY in the window or within G5_NR px of it (HL, DE spent)
         or a
         sbc hl,de
@@ -1231,6 +1249,7 @@ g5_col: ld de,(cam_x)           ; HL = a world x: CY in the window or within G5_
         error "msx/v9k/v9gate5.asm g5_col: G5_NR is not 64"
         endif
 
+        if J8B == 0
 g5_base:                        ; the sprites on the window's lines: GWORK 0-105, 106 what lies under it
         ld a,1
         ld (G5_BS),a
