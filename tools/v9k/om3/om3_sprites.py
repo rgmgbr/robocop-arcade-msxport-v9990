@@ -41,6 +41,8 @@ FIRE = [e for e in range(1, 16) if e not in FREE1]                 # what a pict
 ROW_ROBOT, ROW_TURRET, ROW_SPIKE, ROW_BOX, ROW_FIRE, ROW_CAR = 20, 21, 22, 23, 24, 25      # rows of the pen maps after round 4's twenty
 ROWS = 27                                                          # (the car's two palettes: ROW_CAR, + 1)
 TANK = 6                                                           # the gun number of the flamethrower's tank
+ARMED = ((2, 1, 1), (2, 2, 1), (2, 1, 2), (2, 2, 2), (8, 1, 2), (8, 2, 2), (8, 3, 2))  # (type, frame, gun): the window's men, whose frames
+#                                                                    past these have no gun in the arcade's table
 OWN_ROWS = {0x1C: ROW_ROBOT, 0x1F: ROW_TURRET, 0x17: ROW_SPIKE, 0x1B: ROW_BOX}
 CAR_TYPE = 0x19
 SPIKE_BLUE = (5, 6, 7, 8)                                          # palette 12's blues
@@ -74,11 +76,11 @@ def rfire_cells(k):
     return [(c0 + i, 4, False, False, 16 * c - 16, 16 * r - 48, False) for i, (c, r) in enumerate(at)]
 
 
-def armed_cells(typ, f, face):
-    """A frame of $01 or $02 with the flamethrower's tank, +$13 10."""
+def armed_cells(typ, f, face, kind=TANK):
+    """A frame of $01, $02 or $08 with the gun of its number (1 a pistol, 2 the submachine gun, 6 the flamethrower's tank), +$13 10."""
     from enemy_frames import frame_set, gun
     prog = J.prog()
-    return MK.mxc06_cells(MK.enemy_ents(prog, frame_set(prog, typ)[f - 1], bool(face), 10, gun(prog, typ, f, TANK)), 0, 0)
+    return MK.mxc06_cells(MK.enemy_ents(prog, frame_set(prog, typ)[f - 1], bool(face), 10, gun(prog, typ, f, kind)), 0, 0)
 
 
 def shot_dir(d):
@@ -231,6 +233,17 @@ def build(fit, log=print):
         for f in range(1, nf + 1):
             for face in (0, 1):
                 later(armed_cells(typ, f, face), s(2 * (f - 1) + face))
+    # the men at the windows with their guns in hand: round 4 never sees them so, its numbers show them without
+    for typ, f, kind in ARMED:
+        t = bk.sets[typ]
+        for face in (0, 1):
+            i, bare = ((f - 1) * 3 + kind) * 2 + face, (f - 1) * 6 + face
+            same = [t["at"] + 6 * t["nf"] * st + i for st in range(t["npv"]) if t["tab"][6 * t["nf"] * st + bare] == t["tab"][bare]]
+
+            def put(r, same=same):
+                for k in same:
+                    ent[k] = r
+            later(armed_cells(typ, f, face, kind), put)
     s = slot("FLAME", 54)
     for d in range(9):
         for age in range(6):

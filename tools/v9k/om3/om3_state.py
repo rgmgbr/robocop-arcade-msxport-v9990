@@ -139,7 +139,7 @@ class Moments(ST5.Moments):
         rest = []
         for c in cs:                                               # the spark of a shot that a wall stops
             if c[0] == 0x167:
-                add(self.t.spark + c[2] + 2 * c[3], c[4] + 8, c[5] + 8, False, ow)
+                add(self.t.spark + c[2] + 2 * c[3], c[4] + 7, c[5] + 7, False, ow)     # (nf8: 7 px, not 8)
             else:
                 rest.append(c)
         cs = rest
@@ -174,11 +174,30 @@ class Moments(ST5.Moments):
             if ball:
                 self.by_cells(add, "M4_FB", self.fb(), ball, (x, y), ow, notes)
             if flash:
-                add(self.t.o["M4_FBF"] + d, sx, sy, False, ow)
+                k = next((k for k, p in (("FBF", self.flash_of(0, d)), ("FBF2", self.flash_of(1, d)))
+                          if {(c[0], c[2], c[3], c[4] - sx, c[5] - sy) for c in flash} == p), None)
+                if k:
+                    add(self.n7(k, d), sx, sy, False, ow)
+                    self.rules[("cannon's flash", k, "age", age, "gone" if not q else "")] += 1
+                else:
+                    notes.append((ow, "flash", d, age, sorted((hex(c[0]), c[2], c[3], c[4] - sx, c[5] - sy) for c in flash)))
             ok = len(notes) == n0
         if not ok:
             notes.append((ow, "shot", typ, "dir", d, "age", age, sorted((hex(c[0]), c[2], c[3], c[4] - x, c[5] - y) for c in cs)))
         return True
+
+    def flash_of(self, second, d):
+        """The cells of the fireball's flash by direction: its first picture (ticks 1 and 2) or its second, three classes on."""
+        if not hasattr(Moments, "_fbf12"):
+            Moments._fbf12 = {}
+        if (second, d) not in self._fbf12:
+            prog, L32 = J.prog(), S.L32
+            q = prog[S.S4.PROJ_DIRS + 12 * d:S.S4.PROJ_DIRS + 12 * d + 12]
+            cls, fx, fy = q[8], bool(q[10]), bool(q[11])
+            r = L32(prog, L32(prog, 0x389CE + 4 * 3) + 4 * (cls + 3 if second and cls <= 3 else cls))
+            cs = C.MK.mxc06_cells(C.MK.enemy_ents(prog, r, False, 4), 0, 0)
+            self._fbf12[second, d] = {(c[0] % self.t.n, bool(c[2] ^ fx), bool(c[3] ^ fy), -14 - c[4] if fx else c[4], -14 - c[5] if fy else c[5]) for c in cs}
+        return self._fbf12[second, d]
 
     def groups(self, t):
         """Round 5's, and three things of this map: the sniper's rifle lies 48 px wide (round 5's test of a solid's place asks for 32); what is
@@ -227,6 +246,7 @@ class Moments(ST5.Moments):
             st = super().state(t, False)
         finally:
             del self.groups
+        self.gone(st, whole, tr)
         # their places in the list: by the arcade's order
         order = {}
         for i, (ow, _) in enumerate(whole):
@@ -264,6 +284,27 @@ class Moments(ST5.Moments):
         st["depth"] = []
         return st
 
+    def gone(self, st, whole, tr):
+        """A bullet or a grenade that was drawn and gone in the same tick is not in the trace: the bullet's direction is told by its cell's flips,
+        the grenade's picture and place by its cell."""
+        prog, cs = J.prog(), dict(whole)
+        if not hasattr(Moments, "_flips"):
+            Moments._flips = {}
+            for (kind, code, d), n in self.t.bullet.items():
+                self._flips.setdefault((code, bool(prog[0x70D2 + 12 * d + 10]), bool(prog[0x70D2 + 12 * d + 11])), n)
+        there = {int(p[0]) for p in tr["projs"]}
+        for q, ow in zip(st["objs"], st["owners"]):
+            if ow[0] == "p" and int(ow[1:]) not in there:
+                c = next((c for c in cs[ow] if self._flips.get((c[0], c[2], c[3])) and any(k[1] == c[0] and v == q[0] for k, v in self.t.bullet.items())), None)
+                if c:
+                    q[0] = self._flips[c[0], c[2], c[3]]
+            elif ow[0] == "o" and tr["objs"][int(ow[1:])].get("gone") and tr["objs"][int(ow[1:])]["type"] == 0x1E:
+                c = cs[ow][0]
+                for f in range(1, 5):
+                    b = C.frame_cells(0x1E, f, 0, 0)[0]
+                    if b[0] % self.t.n == c[0]:
+                        q[0], q[1], q[2] = self.t.e["V9_GR_BASE"] + f - 1, c[4] - b[4], c[5] - b[5]
+
     def covered(self, st, at, i, k, typ):
         """The covering cells of flight k (the i-th group): of all whose group comes before it, the cells that their pieces touch."""
         cells, front = self.layers["covers_at"][k], sum(1 for q in at if q > i)
@@ -281,6 +322,8 @@ class Moments(ST5.Moments):
 
     def pieces(self, n):
         bk = self.book
+        if isinstance(bk, _Book):
+            return bk.pieces(n)
         if isinstance(n, str):
             t, i = n.split("+")
             r = bk.named[t][int(i)]
@@ -309,6 +352,21 @@ class Moments(ST5.Moments):
 def prepare(book, layers):
     """The numbers and the covering cells that the reader needs; places: om3_sprites.add_covers()'s answer in layers["covers_at"]."""
     Moments.book, Moments.layers = book, layers
+
+
+class _Book:
+    """The numbers and the pieces of build/v9k/r7 (v9pic7.Data) in the place of om3_sprites' book."""
+
+    def __init__(self, d):
+        self.d, self.at_of = d, {k[3:]: v for k, v in d.o.items() if k.startswith("N7_")}
+
+    def pieces(self, n):
+        return self.d.rec(self.d.number(n))
+
+
+def from_data(d):
+    """The reader for the generator's files alone."""
+    prepare(_Book(d), {"covers_at": d.cov})
 
 
 if __name__ == "__main__":
