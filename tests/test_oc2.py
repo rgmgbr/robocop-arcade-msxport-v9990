@@ -392,6 +392,7 @@ class Played(unittest.TestCase):
                 now, end = m.peek("st_map"), m.t + 45
                 while m.peek("st_map") == now and m.t < end:
                     m.run(0.1)
+                    m.poke("r_energy", 40)                                  # (he stands in the street without a key: his three lives last 30 seconds there)
                 seen.append(m.peek("st_map"))
                 if m.peek("st_map") and seen[-1] != now:
                     self.first_tick(m)
