@@ -78,6 +78,10 @@ def read(path):
     return rec, *([int(k) for k in re.search(rf"::{v} \{{([\d ]*)\}}", s)[1].split()] for v in ("r7_s", "r7_w"))
 
 
+def rgb(f):
+    return f[..., 0] << 10 | f[..., 1] << 5 | f[..., 2]
+
+
 def mark(f):
     return hashlib.blake2b(f.astype("<u2").tobytes(), digest_size=12).digest()
 
@@ -130,7 +134,12 @@ def cmp(prefix, rec, out, sheet):
     opl = "moonsound" in out.name
     runs = [replay(prefix, course, want, opl, s) for s in (0, 5, 10, 15)]
     print("   the small machine's ticks that differ, by its speed: " + ", ".join(str(len(r[2])) for r in runs))
-    rows, tally, bad, rgb = [], {"right": 0, "wrong": 0, "windows right": 0, "windows wrong": 0, "after: right": 0, "after: not the same moment": 0}, [], lambda f: f[..., 0] << 10 | f[..., 1] << 5 | f[..., 2]
+    got = [(q.stem[0], int(q.stem[1:6]), mark(rgb(frame(str(q)[:-6])[0]).astype(np.uint16))) for q in sorted(out.glob("p*.v9r13"))]
+    for s in (1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14):          # (a picture that none of the four builds at that tick: other speeds)
+        if all(any(abs(t - n) <= NEAR for r in runs for t in r[0].get(k, ())) for _, n, k in got):
+            break
+        runs.append(replay(prefix, course, want, opl, s))
+    rows, tally, bad = [], {"right": 0, "wrong": 0, "windows right": 0, "windows wrong": 0, "after: right": 0, "after: not the same moment": 0}, []
     drops = 0
     for q in sorted(out.glob("*.v9r13")):
         f, notes = frame(str(q)[:-6])
