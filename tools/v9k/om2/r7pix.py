@@ -248,8 +248,6 @@ class Check(n4chk.Check):
                 self.struck[r] = p.tick
             self.energy[r] = e
             p.hit[r] = 0 <= p.tick - self.struck.get(r, -9) < 2
-        if p.b(L["r_state"]) == 6:                              # (his death: the next life's lights begin anew)
-            self.came = {}
         self.clock, self.at = self.clock + (0 if p.b(L["r_seq"]) & 3 else p.tick - self.at), p.tick
         p.light = []
         for i, (x, at, first) in enumerate(LIGHTS):
@@ -407,8 +405,8 @@ class Check(n4chk.Check):
     def begin(self, run, a, b, step, bad):
         self.run_name, self.res, self.sheet, self.arc = run, [], [], collections.Counter()
         self.pics, self.shown, self.buf, self.cap0, self.nwin = {}, [], None, None, []
-        self.a, self.bb, self.step, self.nbad, self.tk = a, b, step, bad or 0, 0
-        self.energy, self.struck, self.came, self.clock, self.at = {}, {}, {}, 0, 0
+        self.a, self.bb, self.step, self.nbad, self.tk, self.twice, self.cr = a, b, step, bad or 0, 0, 0, -1
+        self.energy, self.struck, self.came, self.clock, self.at, self.new = {}, {}, {}, 0, 0, 10 ** 6
 
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0):
         """a course of tools/v9k/om2/r7pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
@@ -427,6 +425,11 @@ class Check(n4chk.Check):
         c.step = tick
         self.lg = r7cmp.Log()
         c.play()
+
+        def on(_):                                              # (the ticks go on when the course is over)
+            self.tk += m.peek("st_map") == 5
+            return False
+        m.stop_at("tk_go", None, on)
         end = m.t + after
         while m.t < end:
             m.run(1.0)
@@ -444,6 +447,7 @@ class Check(n4chk.Check):
             new = r7cmp.death(tr)[1]
             tr = {n - (r7cmp.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + r7cmp.DRAW}
         self.begin(run, a, b or max(tr), step, bad)
+        self.new = new if die else self.new
         self.alias, self.looks = {}, {}
         self.arcm, self.arcs, self.both, self.alone, self.alonex, self.orders, self.orderx = None, [], collections.Counter(), collections.Counter(), {}, collections.Counter(), {}
         if arcade:
@@ -458,7 +462,9 @@ class Check(n4chk.Check):
 
     def poke(self, m, n):
         """at every tick's start: the breaks set at the first; the frames looked at when the room for them is full"""
-        self.tk = n
+        v = m.peek("cr_tk")                                     # (an interrupt that comes at tk_go itself returns there: the break stops twice in one tick; cr_tk tells)
+        self.twice += n > 3 and v == self.cr
+        self.cr, self.tk = v, n - self.twice
         if n == 1:
             ram = np.ctypeslib.as_array(C.cast(m.L.m_ptr(m.m, 9), C.POINTER(C.c_uint8)), (256 * 1024,))
             self.ram = ram
@@ -489,10 +495,11 @@ class Check(n4chk.Check):
         return self.X["v9_pic"] + b.index(b"\xdd\xe5\xfd\xe5")
 
     def at_shown(self):
-        """behind the blank's ld (v9_shown),hl"""
-        b = bytes(self.ram[SEG * 16384:SEG * 16384 + 0x1900])
-        i = b.index(b"\x22" + struct.pack("<H", self.X["v9_shown"]))
-        return i + 3
+        """the blank's write of the sprite table (msx/v9k/v9r.asm vq_nd: ld a,3, ld de,0FE00h, call wadr_i). Not its ld (v9_shown),hl: the music that a V9958 interrupt has left
+        waiting plays before that, with an OPL4 for more than a frame, and a second blank inside it shows the same picture once more"""
+        b, q = bytes(self.ram[SEG * 16384:SEG * 16384 + 0x1900]), b"\x3E\x03\x11\x00\xFE\xCD"
+        assert b.count(q) == 1
+        return b.index(q)
 
     def snap(self, s):
         return bytes(self.ram[s * 16384:(s + 1) * 16384])
@@ -508,7 +515,7 @@ class Check(n4chk.Check):
         if self.page0(m, self.X["v9_pic"]):
             n = m.peek(self.X["v9_npic"], 2) - 1 & 0xFFFF
             fr, ln = m.L.m_get(m.m, 7), m.L.m_get(m.m, 6)
-            if n in self.pics:
+            if n in self.pics and not any(k == n for _, k, _ in self.shown):
                 self.pics[n].end = self.snap(SEG)
                 self.shown.append((fr + (1 if ln >= 200 else 0), n, ln))
         return False
@@ -631,10 +638,11 @@ class Check(n4chk.Check):
             nd = nd[k9:] or [0]
         self.res.append((p.n, p.tick, cam, max(nd), k, len(frames), hold, int(m.count.max())))
         t = p.tick + 1                                          # (the port's state before its tick n is MAME's after tick n; this picture is of the state after it)
+        t += r7cmp.DRAW if t > self.new else 0
         if self.arcm and t in self.arcm.run.ticks and t in self.arcm.run.own:
             self.arc["ticks"] += 1
             s = self.arcm.state(t)
-            s["text"], s["blink"], s["red"] = st["text"], blink, st["red"]
+            s["text"], s["blink"], s["red"], s["clear"] = st["text"], blink, st["red"], st["clear"]
             q = self.d.draw(s, limit=16)
             c = q.banks[np.arange(212)[:, None], q.ent]
             n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())

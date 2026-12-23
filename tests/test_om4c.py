@@ -17,7 +17,6 @@ from test_eq1w import labels, newest  # noqa: E402
 PRE = newest()
 if PRE and "h4q70" not in (labels(PRE + ".far49.labels") if Path(PRE + ".far49.labels").exists() else {}):
     PRE = None                                                              # (a build from before this step)
-PART = "a"
 CLIMB = {60: 9990, 90: 10000, 120: 49900, 150: 50100, 180: 99900, 210: 100000, 240: 123400, 270: 999900, 300: 1000000, 330: 1234500, 360: 0, 390: 234500, 420: 9900}
 
 
@@ -29,7 +28,7 @@ class Score(unittest.TestCase):
         """a course with the score set at SCORES' ticks: r7pix.py's Check, its .top the most sprites on the first lines by the score's millions, .clear the
         same under STAGE CLEAR"""
         import r7pix
-        c = r7pix.Check(PRE, PART)
+        c = r7pix.Check(PRE)
         if patch:
             patch(c.build)
         if blocks:

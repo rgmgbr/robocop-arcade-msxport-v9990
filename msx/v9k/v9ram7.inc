@@ -40,7 +40,7 @@ m7_at:     equ M7_W+3           ; the picture's first entry behind the flights' 
 m7_n0:     equ M7_W+4           ; m7_cov's: the first covering cell at the table's end
 m7_fb:     equ M7_W+5           ; m7_bal's: 2 x EB_N, a fireball's first tick and the picture that drew it last, by its place in eb_tab
 m7_tu:     equ M7_W+45          ; m7_fx's: a turret's energy and its hit's two ticks, by its record (13)
-m7_bx:     equ M7_W+58          ; m7_l3's: the bridge's three lights, each one's ticks (msx/v9k/v9map7.asm r4_rnd: FFh, not yet there),
+m7_bx:     equ M7_W+58          ; m7_l3's: the bridge's three lights, each one's ticks from 1 on (0, a round's start: not yet there),
 m7_tkl:    equ M7_W+61          ;   cr_tk at the last picture
 m7_gs:     equ M7_W+62          ; (om4d) the grenades' entries, the first and the one behind the last (m7_end)
 m7_ge:     equ M7_W+63
