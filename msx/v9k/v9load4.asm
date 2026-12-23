@@ -156,6 +156,26 @@ lds9:
         error "msx/v9k/v9load4.asm: the store's empty rows"
         endif
         endif
+        if V9R8                 ; (oc2b) past the 57 rows of the big robots (keys 176-1087: the quick HUD's loops and more lie in the keys' map
+        ld a,l                  ; there) and the eight of the windows (1328-1455: the scenes lie in their keys' place)
+        cp P4_KA1_N&255
+        jr nz,lds9a
+        ld a,h
+        cp P4_KA1_N/256
+        jr nz,lds9a
+        ld hl,P4_KA2
+lds9a:  ld a,l
+        cp P4_KB2&255
+        jr nz,lds9
+        ld a,h
+        cp P4_KB2/256
+        jr nz,lds9
+        ld hl,P4_KB1
+lds9:
+        if P4_KA1 | P4_KB2_N | ((P4_KA1_N | P4_KA2 | P4_KB2 | P4_KB1) & 15) | (P4_KA2+P4_KA2_N-P4_KB2)
+        error "msx/v9k/v9load4.asm: the store's empty rows"
+        endif
+        else
         if V9R7                 ; (om2b) past the 23 rows between layer A's first 68 and layer B's (the boss's patterns and his place's; round
         ld a,l                  ; 7's scenes lie in their keys' place)
         cp P4_KA2&255
@@ -169,11 +189,21 @@ lds9:
         error "msx/v9k/v9load4.asm: the store's empty rows"
         endif
         endif
+        endif
         ld de,P4_NKEY
         or a
         sbc hl,de
         add hl,de
         jp c,lds1
+        if V9R8                 ; (oc2b) the big robots' three other blocks, made by code that takes the rows' buffer (ldb, below)
+        ld a,M7_FA
+        call map8
+        ld hl,ldb_i-2000h       ; (this bank's bytes at 8000h)
+        ld de,LDB_AT
+        ld bc,ldb_x-LDB_AT
+        ldir
+        call ldb
+        endif
         if V9R5 | V9R7
         else
         ld hl,ld_zt+4*LD_ZN     ; --- the arena's streams (its patterns wait in their segments: step jy7)
@@ -420,6 +450,9 @@ ldc_sx: ld bc,0
         if V9R5
         include "T5_ld_zt.inc"  ; (nf2) round 5's: ld_zt, LD_ZN, ld_segs (tools/v9k/nf2/mkv9p5.py)
         else
+        if V9R8
+        include "T8_ld_zt.inc"  ; (oc2b) round 8's (tools/v9k/oc2b/mkv9p8.py)
+        else
         if V9R7
         include "T7_ld_zt.inc"  ; (om2b) round 7's (tools/v9k/om2/mkv9p7.py)
         else
@@ -450,6 +483,7 @@ LD_ZA:  equ 3
 ld_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
         endif
         endif
+        endif
 ld_done: db 0
 ld_ei:  db 0                    ; EI's code when the thread runs with the interrupts on, else NOP's
 ld_sp0: dw 0
@@ -458,11 +492,195 @@ ld_bk:  db 0
 ldc_f:  db 0
 ldc_n:  db 0
 ld_cend:
+        if V9R8                 ; (oc2b) 32: the row's keys' cells, where rounds 1 and 2 mark a picture's objects (msx/v9k/v9ovf.inc OBJB): none is made here
+ld_kw:  equ OBJB
+ld_cell: equ ld_cend            ; 128: an own cell
+        else
 ld_kw:  equ ld_cend             ; 32: the row's keys' cells
 ld_cell: equ ld_cend+32         ; 128: an own cell
-ld_free: equ ld_cend+160
+        endif
+ld_free: equ ld_cell+128
         if ld_free+60h > R4_LDS
         error "msx/v9k/v9load4.asm: the loader's stack has no room"
         endif
 ld_e:   org r4_ldo+(ld_e-R4_LD)
 r4_lde:
+        if V9R8
+; (oc2b) The two big robots of the fight stand in layer A, bank 3: block 0 of their patterns, 35 half rows of 1 KB (32 patterns, 8 lines), as they
+; lie in the ROM, facing right (rob8_0 to rob8_2: r4_pats sends them), block 1 facing left, 2 the hit's green, 3 both (build/archive/oc3/format.md 5):
+; half row h of block b at 1 KB x H of layer A's half, H = 2 + 35 b + h, and 50 more from H 28 on (the store and the slots stand between). These three are
+; made here in the text's frames, each half row read from its segment into the buffer and sent through a table of 256 bytes: the byte's dots exchanged,
+; their greens, both. No row of theirs is under the text (T: rows 1-14 of 16 lines), so they are there when it ends.
+LDB_BF: equ R4_LDR              ; the half row
+LDB_AT: equ R4_LDR+400h         ; the code
+LDB_G:  equ R4_LDR+600h         ; the greens of a byte's two dots,
+LDB_M:  equ R4_LDR+700h         ;   of the exchanged byte's
+ldb_i:
+ldb_o:  org LDB_AT
+        include "T8_rgreen.inc" ; n8_rgreen: their entries' greens
+ldb_t:  db 2+35+50, 2+70+50, 2+105+50   ; the blocks' first KB
+ldb_h:  db 0
+ldb:    ld hl,LDB_G
+ldb1:   ld a,l
+        rrca
+        rrca
+        rrca
+        rrca
+        call ldb_p
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld c,a
+        ld a,l
+        call ldb_p
+        or c
+        ld (hl),a
+        inc l
+        jr nz,ldb1
+ldb2:   ld h,NSWAP/256
+        ld c,(hl)
+        ld b,LDB_G/256
+        ld a,(bc)
+        ld h,LDB_M/256
+        ld (hl),a
+        inc l
+        jr nz,ldb2
+        xor a                   ; the half rows h
+ldb3:   ld (ldb_h),a
+        ld b,R4_ASEG0           ; 0-14 in segment 12, 15-29 in 13, 30-34 in 7 behind the walk's 2 KB
+        sub 15
+        jr c,ldb4
+        ld b,R4_ASEG1
+        sub 15
+        jr c,ldb4
+        ld b,R4_FSEG0
+        sub 15-V8_WLK_N/1024
+ldb4:   add a,15
+        add a,a
+        add a,a
+        add a,R4_WIN/256
+        ld h,a
+        ld l,R4_WIN&255
+        ld de,LDB_BF
+        ld a,4
+ldb5:   push af                 ; (256 bytes a turn: the sound's interrupts come in between)
+        push bc
+        ld a,b
+        ld bc,256
+        di
+        call M4W1
+        call ldb_ei
+        pop bc
+        pop af
+        dec a
+        jr nz,ldb5
+        ld b,1                  ; the blocks 1 to 3
+ldb6:   push bc
+        ld a,b
+        add a,ldb_t-1&255
+        ld l,a
+        ld h,ldb_t/256
+        ld a,(ldb_h)
+        add a,(hl)              ; A = its KB: A18-16 = A / 64, D = 4 A
+        rlca
+        rlca
+        ld d,a
+        and 3
+        ld c,a
+        ld a,d
+        and 0FCh
+        ld d,a
+        ld e,0
+        ld a,c
+        di
+        call X31_wadr_i
+        call ldb_ei
+        pop bc
+        push bc
+        ld a,b
+        ld d,NSWAP/256
+        dec a
+        jr z,ldb8
+        ld d,LDB_G/256
+        dec a
+        jr z,ldb8
+        inc d
+ldb8:   ld hl,LDB_BF
+        bit 0,b
+        ld b,0                  ; (256 patterns' lines of 4 bytes)
+        jr z,ldb10
+ldb9:   inc l                   ; facing left: each line of 4 bytes from its last one
+        inc l
+        inc l
+        ld e,(hl)
+        dec l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        dec l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        dec l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        ld a,(de)
+        out (V9_VRAM),a
+        ld a,l
+        add a,4
+        ld l,a
+        jr nc,ldb9a
+        inc h
+ldb9a:  djnz ldb9
+        jr ldb11
+ldb10:  ld e,(hl)
+        inc l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        inc l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        inc l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        inc hl
+        ld a,(de)
+        out (V9_VRAM),a
+        djnz ldb10
+ldb11:  call ldy
+        pop bc
+        inc b
+        ld a,b
+        cp 4
+        jr c,ldb6
+        ld a,(ldb_h)
+        inc a
+        cp 35
+        jp c,ldb3
+        ret
+ldb_ei: ld a,(ld_ei)            ; (the interrupts as the thread runs)
+        or a
+        ret z
+        ei
+        ret
+ldb_p:  and 15                  ; A = the green of an entry of theirs
+        add a,n8_rgreen&255
+        ld e,a
+        ld d,n8_rgreen/256
+        ld a,(de)
+        ret
+ld_unh: ld hl,X31_st_load       ; r0_stload, once, after a set's load with no text (msx/v9k/v9rset.asm v9_mapset; r4_set): the store's first key,
+        ld (r0_stload+1),hl     ; which it sends on every map, is a cell of the round's own here, in no bank, and the loader has sent it
+        ret
+ldb_x:
+        if ((n8_rgreen+15)/256 != n8_rgreen/256) | ((ldb_t+2)/256 != ldb_t/256) | (ldb_x > LDB_G)
+        error "msx/v9k/v9load4.asm: ldb's tables cross a page, or it reaches the greens'"
+        endif
+ldb_e:  org ldb_o+(ldb_x-LDB_AT)
+ldb_z:
+        endif

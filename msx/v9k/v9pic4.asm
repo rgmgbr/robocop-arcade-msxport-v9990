@@ -580,8 +580,13 @@ q4g01:  ld de,GT0
         include "T5_r4_gtt.inc"
         else
         if V9R7
+        if V9R8
+        include "T8_r4_gt0.inc"
+        include "T8_r4_gtt.inc"
+        else
         include "T7_r4_gt0.inc"
         include "T7_r4_gtt.inc"
+        endif
         else
         include "T4_r4_gt0.inc"
         include "T4_r4_gtt.inc"

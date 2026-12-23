@@ -25,8 +25,13 @@ M7_R2:     equ M4_R6B           ; 12E0h-13FFh (288 B): the same
 M7_R2E:    equ M4_R7
 M7_R5:     equ M4_R7            ; 1400h-15AFh (432 B): the boss's (step om5)
 M7_R5E:    equ M4_R7E
+        if V9R8
+M7_R3:     equ M4_HRE           ; (oc2b) 2122h-212Fh (14 B): behind the quick HUD's loops, the count over 16 alone
+M7_R3E:    equ M7_R3+14
+        else
 M7_R3:     equ 2B41h            ; 2B41h-2B6Ch (44 B): past this map's last key (KEYMAP + P4_NKEY: msx/v9k/v9map7.asm asks)
 M7_R3E:    equ M4_HR
+        endif
                                 ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that last from one
                                 ;   picture to the next, 0 at a round's start (msx/v9k/v9map7.asm r4_rs); a new life keeps them from 3080h on (the
                                 ;   lines' counts lie at 2F80h-307Fh while the windows move: msx/v9k/v9boot.asm LC_SAVE)
@@ -55,9 +60,13 @@ M7_CVA:    equ M7_CV+18         ;   its operands: the low and the high byte of c
 M7_CVB:    equ M7_CV+21
 M7_CVM:    equ M7_CV+93         ;   its marks: 8 bytes, a row above the grid first
 M7_SO:     equ M7_R2            ; the walk over the solids near the window (A of them, HL = the routine for each)
+        if V9R8
+M7_OV:     equ M7_R3            ; (oc2b: no band on map 6)
+        else
 M7_VI:     equ M7_R3            ; (m4_vi, at the boss's place) his band's black pen by whether a window comes
 M7_LTZ:    equ M7_R3+12         ;   black from here on: a window
 M7_OV:     equ M7_R3+30         ; (om4d) CY: a line has more than 16 sprites,
+        endif
 M7_E0:     equ M7_OV+4          ;   the explosions' first entry,
 M7_OVL:    equ M7_OV+8          ;   its loop: from the line at HL on, B lines, A 16
 m7_b5:     equ M7_W5+4          ; (om5b) not 0: the boss stands in the picture being made (msx/v9k/v9boss7.asm). 1: on the window, nothing goes behind those behind him

@@ -1,0 +1,39 @@
+; msx/v9k/v9ram8.inc (oc2b, 2026-12-23): what map 6 (round 8, OMNI's own building) has of its own in page 0, beside what it has of rounds 4's and 7's
+; (msx/v9k/v9ram4.inc, v9ram7.inc). Equates only; after those and v9p8.inc.
+;
+; The keys' map (KEYMAP, a byte a cell of the store) has two holes on this map, since no record names the keys 176 to 1087 and 1328 to 1455
+; (build/archive/oc3/format.md 3; tests/test_oc3.py). A round's start clears the keys 0-175 and 1088 on (msx/v9k/v9map7.asm r4_rs), so that the first
+; hole keeps the code that is laid with the set, and the second begins each round with zeros:
+;   20B0h-2121h M4_HR, the quick HUD's loops; 2122h-212Fh M7_R3, msx/v9k/v9mach7.asm's count over 16;
+M8_R1:     equ M7_R3E           ;   2130h-2223h (244 B): msx/v9k/v9pic8.asm's code in page 0
+M8_R1E:    equ M8_R1+244
+M8_NQ:     equ M8_R1E           ;   2224h-243Fh (540 B): the names that wait for the blank (below)
+M8_NQE:    equ KEYMAP+P4_KA2
+M8_B3:     equ KEYMAP+P4_KB2    ;   2530h-255Ch (45 B): bank 3's fifteen colours for the picture that changes them, ready in RAM
+M8_W:      equ M8_B3+48         ;   2560h-25AFh (80 B): msx/v9k/v9pic8.asm's bytes, 0 at a round's start
+M8_WE:     equ KEYMAP+P4_KB1
+; The queue of names: a list of entries that the blank of the picture they were made with sends whole (H4_VBL, M8_SEND), before the layers' new scroll
+; can show one of them. An entry: how many rows (1-64; + 128: its names are words; 0: the list's end), the BYTES a row of the queue (0: 256), the first
+; name's address in 7:0000h (word), then the rows. A name of one byte has the high byte 0. A row stands 128 bytes under the one before
+m8_qp:     equ M8_W             ; word: its next free place
+m8_k:      equ M8_W+2           ; how many of the ring's 32 places hold the lower row (msx/v9k/v9pic8.asm m8_ring)
+m8_vf:     equ M8_W+3           ; what layer A holds in the picture that is made: 0 the walk's names, 1 the two big robots' (M4_AR's last value)
+m8_vp:     equ M8_W+4           ; R#13 for the blank that shows this picture, with bank 3's colours (0: no change)
+m8_wp:     equ M8_W+5           ; the rows of the robots' names that are still to be wiped, from the lowest on (m4_cam: their layer waits for it)
+m8_gf:     equ M8_W+6           ; the pictures of the twelve beams and spikes as layer A has them, by m8_grp
+m8_gt:     equ M8_W+18          ; three of them for the group in hand
+m8_bh:     equ M8_W+21          ; 1: a beam or a spike stands near the window: who is behind layer A has bit 5
+M8_WN:     equ 22
+        if (M8_W+M8_WN > M8_WE) | (M8_B3+45 > M8_W) | (P4_KA1_N != 176) | (P4_KA2 != 1088) | (P4_KB2+P4_KB2_N != 1328) | (P4_KB1 != 1456)
+        error "msx/v9k/v9ram8.inc: the holes in map 6's keys' map are not where these rooms stand"
+        endif
+M8_VBL:    equ M8_R1            ; H4_VBL: the queue, then H8_ROB
+M8_SEND:   equ M8_R1+13         ;   HL -> a list in the queue's form: to the V9990 (the interrupts on, a blank; AF, BC, DE, HL spent)
+H8_ROB:    equ M8_R1+10         ;   a RET and two free bytes: a JP there runs in every picture's blank behind the queue
+M8_VI:     equ M8_R1+74         ;   (m4_vi, the VI that shows a picture whose m8_vp is not 0; A = it) layer A changes hands
+; --- the windows' places in layer B's half (msx/v9k/v9shut4.asm S4_C, S4_SV): round 5's (msx/v9k/v9ram5.inc), since the scenery stands in round 7's
+M8_WC:     equ 192-64           ;   m4_wc: C at the lines 192-415,
+M8_WS:     equ 160-40           ;   m4_ws: the kept names at 160-191
+; --- entries of FAR53 (msx/v9k/v9mach7.asm's jump table)
+m8_names53: equ FAR_AT+18       ; (a set-up, the interrupts off, page 0 on R4_SEG) layer B's 64 rows by the camera, the bytes above
+m8_pic53:  equ FAR_AT+21        ; (msx/v9k/v9r4.asm m4_pcq, every picture) the names that come with this picture

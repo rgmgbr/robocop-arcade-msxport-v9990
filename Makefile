@@ -501,11 +501,13 @@ V9ROOMS ?= MUS:1800*10 MAP:0C00 BIKE+1:0D40 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR
 #   places in RAM, FAR52 the type bank, FAR53 what page 0 draws beside the crowd, the two robots and their fight (the map's boss bank); M6 and S6 its grid and its spawn list,
 #   as mkrom writes them (the map stays in V9LATER: its old places are rounds 5's and 7's banks')
 #   (ocs) R8S the laser's beam $27: all that a bank can play (A000h-B7BFh), its end is free
+#   (oc2b) V9H8 its head, five banks side by side, the scenery's maps behind it in the last one (V8M_BANK: build/rom/v9p8.inc)
 V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/v9gate8.asm FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm \
 	M6=$(BUILD)/rom/map6_map.bin S6=$(BUILD)/rom/spawn6.bin \
-	R8S=$(BUILD)/v9k/r8sfx/r8s.bin)
+	R8S=$(BUILD)/v9k/r8sfx/r8s.bin V9H8=$(V9G8)/v9h.bin)
 V9R8BANK0 ?=
-V9R8TAILS ?=
+#   (oc2b) round 8's own cells, the scenery's patterns, layer A's of the walk with the last of the big robots', the robots' two others, the robots' names
+V9R8TAILS ?= $(if $(filter 55,$(LAB)),,V8CE9=$(V9G8)/ce9.zx0 V8SCN=$(V9G8)/scn.zx0 V8WR2=$(V9G8)/wr2.zx0 V8RB0=$(V9G8)/rb0.zx0 V8RB1=$(V9G8)/rb1.zx0 V8RBN=$(V9G8)/rbn.zx0)
 V9R8ARGS = $(if $(V9ZT_ON),$(foreach b,$(V9ROOMS),--room $(b)) $(foreach b,$(V9PIECES),--piece $(b)) $(foreach b,$(V9PATS) $(V9R8TAILS),--stream $(b)) \
 	--late V9P --late FAR32 --late TITLE+3 --then $(foreach b,$(V9R8BANKS),--fill $(b)) $(foreach b,$(V9R8BANK0),--fill64 $(b)))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
@@ -1173,7 +1175,10 @@ V9G5 := $(BUILD)/v9k/game5
 # (om2b) map 5, the OMNI headquarters (round 7): om3's data ($(BUILD)/v9k/r7: tools/v9k/r7pic.mk) placed by tools/v9k/om2/mkv9p7.py in $(V9G7);
 # its banks and streams are in the same three lists
 V9G7 := $(BUILD)/v9k/game7
-v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9bonus sfx
+# (oc2b) map 6, OMNI's own building (round 8): oc3's data ($(BUILD)/v9k/r8: tools/v9k/r8pic.mk) placed by tools/v9k/oc2b/mkv9p8.py in $(V9G8);
+# its banks and streams are in V9R8BANKS and V9R8TAILS
+V9G8 := $(BUILD)/v9k/game8
+v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9r8 v9bonus sfx
 	@mkdir -p $(BUILD)/rom
 	$(VPYTHON) -I tools/v9k/m2d/v9mt.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(V9G4)
 	$(VPYTHON) -I tools/v9k/jy4/mkv9p4.py $(V9G4)
@@ -1182,6 +1187,8 @@ v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9bonus sfx
 	cp $(V9G5)/v9p5.inc $(V9G5)/T5_*.inc $(BUILD)/rom/
 	$(VPYTHON) -I tools/v9k/om2/mkv9p7.py $(BUILD)/v9k/game $(V9G4) $(BUILD)/v9k/r7 $(V9G7)
 	cp $(V9G7)/v9p7.inc $(V9G7)/T7_*.inc $(BUILD)/rom/
+	$(VPYTHON) -I tools/v9k/oc2b/mkv9p8.py $(BUILD)/v9k/game $(V9G4) $(V9G7) $(BUILD)/v9k/r8 $(V9G8)
+	cp $(V9G8)/v9p8.inc $(V9G8)/T8_*.inc $(BUILD)/rom/
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 	cp $(BUILD)/v9k/game/v9mt.inc $(BUILD)/v9k/game/v9mtd.inc $(BUILD)/v9k/game/v9mts.inc $(BUILD)/rom/
@@ -1278,6 +1285,8 @@ include tools/v9k/map4.mk
 include tools/v9k/map3pic.mk
 # (om3) map 5's (round 7's): from maps 3's and 4's
 include tools/v9k/r7pic.mk
+# (oc2b) and round 8's: v9r8
+include tools/v9k/r8pic.mk
 # (jy4) map 4's data starts from maps 1's and 2's heads: their makers, for a make -n with nothing built
 $(BUILD)/v9k/game/v9h.bin: | v9game ;
 $(BUILD)/v9k/game2/v9h.bin: | v9game2 ;

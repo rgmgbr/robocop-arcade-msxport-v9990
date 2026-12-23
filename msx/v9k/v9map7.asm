@@ -39,7 +39,12 @@ V9R7:      equ 1
         endif
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9ram7.inc"    ; what map 5 has of its own there
+        if V9R8
+        include "v9p8.inc"      ; (oc2b) map 6's
+        include "v9ram8.inc"    ; and what it has of its own in page 0
+        else
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
+        endif
 
 R4_TW:     equ 15               ; the VBLs from the black's start to the text's, less one (as after the first shooting range)
 R4_NOKEY:  equ 0FFFFh           ; RTX_KEY = RTX_END = this: no store key left (it ends no chain of fl_key's)
@@ -216,6 +221,24 @@ r4po2:  ld a,d
         pop bc
         djnz r4po1
         ret
+        if V9R8                 ; (oc2b) round 8's (build/archive/oc3/format.md 4, 5): the scenery's from 0 of layer B's half; from 0 of layer A's what
+r7_pt:  db R4_BSEG, V8_SCN_N/1024, 4            ; the walk's names need (the beams, the spikes), and behind it block 0 of the big robots, 26 of its half
+        dw 0, R4_WIN                            ; rows, the last nine 50 KB further on; the other blocks the loader has made (msx/v9k/v9load4.asm ldb)
+        db R4_FSEG0, V8_WLK_N/1024, 0
+        dw 0, R4_WIN
+        db R4_ASEG0, V8_RB0_N/1024, 0
+        dw V8_WLK_N, R4_WIN
+        db R4_ASEG1, 11, 0
+        dw V8_WLK_N+V8_RB0_N, R4_WIN
+        db R4_ASEG1, 4, 1
+        dw 14*1024, R4_WIN+11*1024
+        db R4_FSEG0, V8_RB2_N/1024, 1
+        dw 18*1024, R4_WIN+V8_WLK_N
+        db 0
+        if (V8_WLK_N != 2048) | (V8_RB0_N != 15*1024) | (V8_RB1_N != 15*1024) | (V8_RB2_N != 5*1024) | (V8_SCN_N & 1023)
+        error "msx/v9k/v9map7.asm: round 8's patterns are not where r7_pt and ldb take them"
+        endif
+        else
 r7_pt:  db R4_FSEG0, V4_FRO0_N/1024, 0          ; the front: layer A's patterns from 0
         dw 0, R4_WIN
         db R4_BSEG, V4_BAC0_N/1024, 4           ; the back: layer B's from 0
@@ -234,6 +257,7 @@ r7_pt:  db R4_FSEG0, V4_FRO0_N/1024, 0          ; the front: layer A's patterns 
         endif
         if (N7_BPAT1 < 6144) | (32*(N7_BPAT1-6144)+V7_BO1_N+V7_BO2_N > 0FE00h) | (32*N7_BPAT0+V7_BO0_N > 1C00h*4)
         error "msx/v9k/v9map7.asm: the boss's patterns meet the windows' D or the sprite table"
+        endif
         endif
 r4_wad: ld c,a                  ; the VRAM's write address A:DE, the run whole, the interrupts' state kept
         ld a,i
@@ -261,6 +285,7 @@ r4_d4i:                         ; (D4: the round's set-up done, page 0 on the BI
         call r4_pats            ; what T took: the front's and the boss's patterns, the names, the rings' columns at the camera again
         di
         call r7_names
+        if V9R8 = 0             ; (oc2b: no columns on map 6)
         ld hl,RING_F            ; (RING_B after it)
         ld b,128
 r4d1:   ld (hl),0FFh
@@ -270,6 +295,7 @@ r4d1:   ld (hl),0FFh
         ld (cq_more),a
         call r0_colsq
         call r0_colsw
+        endif
         ei
 r4d9:   pop af
         out (0A8h),a
@@ -351,6 +377,10 @@ r4s1:   push bc
 r4s5:   ld (ld_ei),a
 r4s6:   call ld_go
         jr z,r4s6
+        if V9R8                 ; (oc2b) the store's first key is an own cell: v9_mapset's next r0_stload does nothing (msx/v9k/v9load4.asm)
+        ld hl,ld_unh
+        ld (r0_stload+1),hl
+        endif
         jp r4_pats
 r4s4:   ld (ld_ei),a
         ret
@@ -363,7 +393,7 @@ r4_gt:  push bc                 ; DE = 16 pens: the table of a byte's two pens a
         jp m4_cp9
 r7_gt1: ld de,M4_GMAP1          ; (msx/v9k/v9r4.asm m4_scn, a new scene, page 0 on R4_SEG) the hit flash's table of bank 1, where the last scene has
         ld a,(X31_scn_cur)      ; the robots' colours and the others the sniper's; the green copies made with the last table are forgotten
-        cp M7_SC0+2
+        cp M7_SC0+2-V9R8
         jr nz,r7g1
         ld de,M7_GMAP1L
 r7g1:   ld hl,GT1
@@ -428,11 +458,28 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         out (0FCh),a
         ld hl,KEYMAP            ; no cell in a slot (what lies past the last key is code: M7_R3)
         ld de,KEYMAP+1
-        ld bc,P4_NKEY-1
+        if V9R8                 ; (oc2b) in two runs: no record names the keys 176 to 1087, and page 0 has code and bytes there (msx/v9k/v9ram8.inc)
+        ld bc,P4_KA1_N-1
         ld (hl),0
         ldir
+        ld hl,KEYMAP+P4_KA2
+        ld de,KEYMAP+P4_KA2+1
+        ld bc,P4_NKEY-P4_KA2-1
+        else
+        ld bc,P4_NKEY-1
+        endif
+        ld (hl),0
+        ldir
+        if V9R8
+        xor a                   ; no names wait
+        ld (M8_NQ),a
+        if (KEYMAP+P4_KA1_N != M4_HR) | (KEYMAP+P4_KA2 != M8_NQE) | (KEYMAP+P4_NKEY > G_RAM)
+        error "msx/v9k/v9map7.asm: the hole in map 6's keys' map is not msx/v9k/v9ram8.inc's"
+        endif
+        else
         if KEYMAP+P4_NKEY > M7_R3
         error "msx/v9k/v9map7.asm: map 5's keys reach M7_R3 (msx/v9k/v9ram7.inc)"
+        endif
         endif
         ld hl,M7_Q              ; the drawing's own bytes
         ld de,M7_Q+1
@@ -469,6 +516,12 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         ld (m4_nb),a            ; are round 4's (m4_wc, m4_ws 0)
         ld a,V7_LOWP2
         ld (m4_np2),a
+        if V9R8                 ; (oc2b) but map 6's scenery stands where round 7's windows have theirs: the places of round 5's (msx/v9k/v9map5.asm r4_rs)
+        ld hl,M8_WC
+        ld (m4_wc),hl
+        ld hl,M8_WS
+        ld (m4_ws),hl
+        endif
         ld a,0FFh
         ld (M2_STCUR),a
         ld (m4_gt0),a
@@ -477,7 +530,11 @@ r4_rs:                          ; (FAR35's r4_rs: the interrupts off, page 0 on 
         ld hl,v9zero            ; entry 17 black until r4_rnd: v9_round's end shows it, the display off, for a line (R#15
         call r4_p17             ; 17: map 1's black, a dark red here)
         call m4_cam
+        if V9R8                 ; (oc2b: no band on map 6)
+        xor a
+        else
         ld a,(M4_AR)            ; (a new life at the boss's place: his band from the first frame on)
+        endif
         ld (lt_on),a
         jp m4_scn
 
@@ -547,9 +604,12 @@ r4_names:                       ; (the interrupts off) both layers' names 0 (7C0
         otir
         ret
 r7_names:                       ; (the interrupts off) the names blank, then the boss's place's into layer B's first rows, which the walk never shows:
-        if V9R8                 ; (oc2: map 6 has no such place; the fill ended before the columns' writes, as below)
+        if V9R8                 ; (oc2b) map 6 has no such place: the scenery's 64 rows by the camera (msx/v9k/v9mach7.asm m8_names)
         call r4_names
-        jp r4_ce
+        call r4_ce
+        ld hl,m8_names53
+        ld a,M7_FM
+        jp fx_far
         else
         call r4_names           ; the switch is the scrolls' alone (msx/v9k/v9r4.asm m4_cam)
         call r4_ce
@@ -593,7 +653,10 @@ r4lc1:  ld a,(v9_ready)         ; its blank (M7_VI) gives the boss's band its ow
         djnz r4lc1
         dec c
         jr nz,r4lc1
-r4lc2:  call M7_LTZ             ; then the band leaves that pen black (msx/v9k/v9mach7.asm)
+r4lc2:
+        if V9R8 = 0
+        call M7_LTZ             ; then the band leaves that pen black (msx/v9k/v9mach7.asm)
+        endif
         ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 5: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
         jp fx_far
@@ -604,8 +667,15 @@ r4_none: ret
         include "v9load4.asm"   ; its loader
         include "v9pic4.asm"    ; the picture's parts in this bank
         include "v9hud4.asm"    ; the HUD by stretch
+        if V9R8
+        include "T8_M4_GMAP1.inc"
+        include "T8_M7_GMAP1L.inc"
+        include "T8_M4_GMAP2.inc"
+        include "T8_M4_GMAP3.inc"
+        else
         include "T7_M4_GMAP1.inc"       ; the hit flash's pens by the piece's bank (r4_set: GT1-GT3; bank 1's in the last scene: r7_gt1)
         include "T7_M7_GMAP1L.inc"
         include "T7_M4_GMAP2.inc"
         include "T7_M4_GMAP3.inc"
+        endif
 r4_x:                           ; FAR45's end

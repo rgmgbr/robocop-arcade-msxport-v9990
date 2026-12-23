@@ -383,10 +383,18 @@ h4qp2:  inc (hl)
         ret
 
         if V9R7
+        if V9R8
+        include "T8_hudq.inc"           ; (oc2b) round 8's
+        else
         include "T7_hudq.inc"           ; (om4c) round 7's h4q_ro, H4Q_WPB and M4_LOWP2 (tools/v9k/om2/mkv9p7.py)
+        endif
         ds 63-(($-FAR_AT-1) & 63), 0
 jy3low_nib:
+        if V9R8
+        include "T8_lownib.inc"
+        else
         include "T7_lownib.inc"
+        endif
         else
         include "T4_m4_hudq.inc"        ; h4q_ro: each block's first character's place in HUDG; H4Q_WPB: jy3hud.inc's M4_WPBLK;
                                 ; M4_LOWP2: bit s: stretch s has a part 1

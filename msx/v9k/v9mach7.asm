@@ -20,8 +20,13 @@
         include "v9ovf.inc"
         include "v9ram4.inc"    ; page 0, the segments, the hooks
         include "v9ram7.inc"
+        if V9R8
+        include "v9p8.inc"      ; (oc2b) map 6's
+        include "v9ram8.inc"
+        else
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
         include "T7_pens.inc"   ; the windows' black pen
+        endif
 
 V9R7:      equ 1                ; (msx/v9k/v9hud4q.asm)
 
@@ -48,8 +53,20 @@ j_van_wo:    jp x_b6_wo         ; (msx/enemies.asm en_step's van path) the stree
         if $ != r7_rob49+3
         error "msx/v9k/v9mach7.asm: m7_rob off msx/v9k/v9ram7.inc"
         endif
+        if V9R8
+        jp m8_names             ; FAR_AT+18 (msx/v9k/v9map7.asm r7_names: a set-up's names; msx/v9k/v9pic8.asm)
+        jp m8_pic               ; FAR_AT+21 (msx/v9k/v9r4.asm m4_pcq: a picture's)
+        if $ != m8_pic53+3
+        error "msx/v9k/v9mach7.asm: m8_names or m8_pic off msx/v9k/v9ram8.inc"
+        endif
+m7_set: ld hl,m7_ovl
+        call m4_lay
+        ld hl,m8_ovl
+        jp m4_lay
+        else
 m7_set: ld hl,m7_ovl
         jp m4_lay
+        endif
         include "v9lay4.inc"
 
 ; --- his shots of weapon 2 (codes 8-15: 8 + his aim; one picture for the whole shot) and of weapon 3 (48 + the direction; the picture by
@@ -462,6 +479,9 @@ m7_eb:  ld a,(ix+0)
         cp 3
         jp z,m7_bal
         cp 5
+        if V9R8
+        ret nz                  ; (oc2b: no flame on map 6; 7 and 8 are the big robots')
+        else
         jr z,m7e3
         cp 6
         ret nz
@@ -484,6 +504,7 @@ m7e1:   srl a
 m7e2:   add a,c
         ld hl,N7_FLAME
         jr m7e6
+        endif
 m7e3:   ld a,(ix+12)
         or a
         jr nz,m7e4
@@ -940,6 +961,7 @@ m7_fit: dw 535,383, 439,351, 583,383, 727,479, 743,479, 759,479, 1031,335       
         endif
         endif
 
+        if V9R8 = 0             ; (oc2b: nobody has one on map 6)
 ; --- a gunman with the flamethrower ($01, $02, their gun 6: h7_om8, IX = his slot): his own records in place of the types' table's, green while his hit's
 ; ticks run
 m7_tnk: ld a,(ix+en_frame-en_on)
@@ -968,6 +990,7 @@ m7t1:   ld a,c
         or a
         jp nz,M4_OBJG
         jp M4_OBJ
+        endif
 
 ; ======================================================================================================================
 ; the pieces over map 5's page 0 (msx/v9k/v9lay4.inc)
@@ -1151,6 +1174,7 @@ h7_rob: ld hl,m7_bmb
         jr h7fr
 h7_l3:  ld hl,m7_l3
         jr h7fr
+        if V9R8 = 0
 ; --- a man of the crowd (msx/v9k/v9r.asm os_vis at its types' table: M2JT+3, for msx/v9k/v9ovf.asm's m2_om8; A = the table's bank, HL -> his type's
 ; row): with the flamethrower he has records of his own
 h7_om8: ld b,a
@@ -1165,6 +1189,7 @@ h7_om8: ld b,a
         pop de                  ; (os_vis's rest is not wanted)
         ld hl,m7_tnk
         jr h7fr
+        endif
 h7_l1:  ld hl,m7_l1
 h7fr:   jp h7_far
 h7p9:   push bc                 ; (the green ones, and a table nearly full: that loop; its first bytes, which the jump here took)
@@ -1410,6 +1435,7 @@ m7c_e:  org m7c_o+(m7c_e-m7c_s)
         dw M7_R3, m7d_e-m7d_s
 m7d_o:  org M7_R3
 m7d_s:
+        if V9R8 = 0             ; (oc2b: no band on map 6)
 h7_vi:  ld a,(V9_HOLD)          ; (m4_vi, a new picture at the boss's place, the interrupts off) his band writes bank 0's entries 3 to 14 from line
         ld hl,flow              ; 55 on, the windows' black pen among them: its own dark grey there while he plays, black while a window
         or (hl)                 ; comes, stands or opens (a new life's first picture, the round's end)
@@ -1422,6 +1448,7 @@ h7vi1:  ld de,SWRAM+M7_LTPEN
         ret
 h7_ltp: db M7_LTR, M7_LTG, M7_LTB
 h7_ltb: db 0, 0, 0
+        endif
 h7_ov:  ld hl,LINECNT           ; (om4d; M7_OV) CY: a line of the window has more than 16 sprites: HL -> its count, B = the lines from it to the end
         ld bc,212*256+0         ; (M7_E0, C's byte: the explosions' first entry in the table)
         ld a,16
@@ -1433,8 +1460,13 @@ h7o1:   cp (hl)                 ; (M7_OVL)
         if $ > M7_R3E
         error "msx/v9k/v9mach7.asm: the third room"
         endif
-        if (h7_vi != M7_VI) | (h7_ltz != M7_LTZ) | (h7_ov != M7_OV) | (h7_ov+4 != M7_E0) | (h7o1 != M7_OVL)
-        error "msx/v9k/v9ram7.inc: M7_VI, M7_LTZ or M7_OV and its two are not msx/v9k/v9mach7.asm's"
+        if V9R8 = 0
+        if (h7_vi != M7_VI) | (h7_ltz != M7_LTZ)
+        error "msx/v9k/v9ram7.inc: M7_VI, M7_LTZ are not msx/v9k/v9mach7.asm's"
+        endif
+        endif
+        if (h7_ov != M7_OV) | (h7_ov+4 != M7_E0) | (h7o1 != M7_OVL)
+        error "msx/v9k/v9ram7.inc: M7_OV and its two are not msx/v9k/v9mach7.asm's"
         endif
 m7d_e:  org m7d_o+(m7d_e-m7d_s)
         dw X31_pr_1, 3
@@ -1457,8 +1489,10 @@ m7d_e:  org m7d_o+(m7d_e-m7d_s)
         jp h7_l3
         dw H4_L1, 3
         jp h7_l1
+        if V9R8 = 0
         dw M2JT+3, 3
         jp h7_om8
+        endif
         dw H4_END, 3
         jp h7_end
         dw X31_osh1+1, 7        ; map 1's drawer of his shots (its "ld a,(ix+0)", "cp 0FFh", "jr z,osh2")
