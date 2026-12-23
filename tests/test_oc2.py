@@ -43,7 +43,7 @@ def behind(lab, news, end=0xC000):
 
 @unittest.skipUnless(PRE, "no build with round 8 and its label files")
 class Banks(unittest.TestCase):
-    NEW = {"2": ("x_gi_d7", "gi_d71", "x_ecl_v96", "ecl_v97"), "35": ("r4_od", "r4od1")}
+    NEW = {"2": ("x_gi_d7", "gi_d71", "x_ecl_v96", "ecl_v97"), "35": ("r4_od", "r4_odt")}
 
     @classmethod
     def setUpClass(cls):
@@ -491,7 +491,7 @@ class Played(unittest.TestCase):
         self.S.enter(m, 8)
         self.first_tick(m)
         key = self.page0(m)
-        for keys, want in (((7, 1),), (6, 0)), (((7, 3),), (5, 5)):         # (F5 is row 7, bit 1; another key ends no round)
+        for keys, want in (((7, 1),), (6, 7)), (((7, 3),), (5, 5)):         # (F5 is row 7, bit 1; another key ends no round; (ot2) round 9 comes behind round 8)
             m = self.new(1, 0, b)
             self.S.enter(m, 7)
             self.first_tick(m)

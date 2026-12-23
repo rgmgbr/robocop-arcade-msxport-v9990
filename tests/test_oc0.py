@@ -134,8 +134,21 @@ class Makefile(unittest.TestCase):
 
     def test_round_8s_lists(self):
         t = self.rom_line("V9R8BANKS=FAR50=!msx/v9k/a.asm V9H6=b.bin", "V9R8BANK0=V6M=c.bin", "V9R8TAILS=V6C0=d.zx0 V6C1=e.zx0")
-        self.assertRegex(t, r"--stream V1P6=\S+ --stream V6C0=d\.zx0 --stream V6C1=e\.zx0 --late V9P --late TITLE\+3 --then --fill FAR50=!msx/v9k/a\.asm --fill V9H6=b\.bin --fill64 V6M=c\.bin --joined 6 ")
+        self.assertRegex(t, r"--stream V1P6=\S+ --stream V6C0=d\.zx0 --stream V6C1=e\.zx0 --late V9P --late TITLE\+3 --then --fill FAR50=!msx/v9k/a\.asm --fill V9H6=b\.bin --fill64 V6M=c\.bin --joined 6,7 ")
         self.assertLess(t.index("--fill V9H7="), t.index("--then"))
+
+    def test_round_9s_lists(self):
+        """(ot2) round 9's lists stand in the third and last part, right behind its head's place (V9R9NEXT): its streams, its whole banks by their numbers, then the map; what a later
+        step gives to one of the three lists comes to that list's place, and nothing of them comes before round 8's"""
+        ours = r"--then --next V9H9=V9H8 (?:--stream \S+ )*--fill FAR54=!msx/v9k/v9map9\.asm --fill FAR55=!msx/v9k/v9mach9\.asm (?:--fill FAR5[6-9]=!\S+ )*--fill M7=\S+/rom/map7_map\.bin "
+        t = self.rom_line()
+        self.assertRegex(t, ours)
+        self.assertEqual((t.count("--then"), t.count("--fill FAR54="), t.count("--fill FAR55="), t.count("--fill M7=")), (3, 1, 1, 1))
+        self.assertLess(t.index("--fill V9H8="), t.index("--next V9H9=V9H8"))
+        self.assertNotRegex(self.rom_line("V9R9NEXT="), ours)
+        t = self.rom_line("V9R9BANKS=FAR54=!msx/v9k/a.asm V9HX=b.bin", "V9R9BANK0=V9M=c.bin", "V9R9TAILS=V9C0=d.zx0 V9C1=e.zx0")
+        self.assertRegex(t, r"--then --next V9H9=V9H8 --stream V9C0=d\.zx0 --stream V9C1=e\.zx0 --fill FAR54=!msx/v9k/a\.asm --fill V9HX=b\.bin --fill64 V9M=c\.bin ")
+        self.assertNotIn("map7_map", t)
 
 
 class Built(unittest.TestCase):

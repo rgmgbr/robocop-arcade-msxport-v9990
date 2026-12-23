@@ -207,6 +207,7 @@ class Picture(unittest.TestCase):
         c = self.course("clear", step=5, noise=11, opl=1, after=20.0)
         self.assertEqual(self.wrong(c), ([], {}))
         self.assertGreater(len(c.res), 600)
+        self.assertEqual(c.lg.m.peek("st_map"), 7)                          # (looked at to its very end: STAGE CLEAR, the closing, up to round 9's coming)
         cams = [q[2][1] for q in c.res]
         self.assertEqual((min(cams), max(cams)), (256, 1008))                # (from the hall to the top floor)
         self.assertGreater(min(c.arn["the walk's layer"], c.arn["the robots' layer"]), 100)
