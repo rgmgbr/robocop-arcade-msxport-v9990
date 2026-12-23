@@ -332,6 +332,7 @@ class Check(Robots, r7pix.Check):
         self.pics, self.shown, self.buf, self.cap0, self.nwin = {}, [], None, None, []
         self.a, self.bb, self.step, self.nbad, self.tk, self.twice, self.cr = a, b, step, bad or 0, 0, 0, -1
         self.energy, self.struck, self.new = {}, {}, 10 ** 6
+        self.waits, self.regs = {}, {}
         self.depth = collections.Counter()
 
     def poke(self, m, n):

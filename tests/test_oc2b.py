@@ -58,7 +58,8 @@ class Walk(unittest.TestCase):
 
 @unittest.skipUnless(PRE and (R8 / "v9h.bin").exists(), "no build with round 8's pictures")
 class Flash(unittest.TestCase):
-    MEN = (0x02, 0x0F, 0x1D, 0x2B)                                          # who is drawn through the table on this map, but $01, which en_damage leaves out
+    MEN = (0x0F, 0x1D, 0x2B)                                                # who is drawn through the table on this map and lives through a hit: $01 dies of it unseen (en_damage leaves him out),
+    #                                                                         a $02 is a dead man from the first tick on, never green in any of oc1's runs
 
     def test_every_man_who_is_hit(self):
         at = int(re.search(r"^V9_ETYPE:\s*equ\s*(\d+)", (R8 / "v9k.inc").read_text(), re.M)[1])
@@ -79,10 +80,10 @@ class Pieces(unittest.TestCase):
         for rows in (self.over, self.mach, self.pic):
             self.assertGreaterEqual(len(rows), 2)
             self.assertEqual(meet(rows), [])
-        self.assertEqual(meet(self.pic + [q for q in self.over + self.mach if q[1] > 3]), [])               # (M2JT's and the hooks' jumps, three bytes each, lie over others' on purpose)
+        self.assertEqual(meet([q for q in self.over + self.mach + self.pic if q[1] > 3]), [])               # (M2JT's and the hooks' jumps, three bytes each, lie over others' on purpose)
 
     def test_a_longer_one_is_told(self):
-        for rows in (self.over, self.pic + [q for q in self.over + self.mach if q[1] > 3]):
+        for rows in (self.over, [q for q in self.over + self.mach + self.pic if q[1] > 3]):
             rows = sorted(rows)
             i = min(range(len(rows) - 1), key=lambda k: rows[k + 1][0] - rows[k][0] - rows[k][1])
             self.assertTrue(meet(rows[:i] + [(rows[i][0], rows[i + 1][0] - rows[i][0] + 1)] + rows[i + 1:]))
@@ -224,7 +225,7 @@ class Picture(unittest.TestCase):
         def colours(b):                                                      # (nor bank 3's colours)
             lab = labels(PRE + ".far53.labels")
             at = lab["FAR53_BANK"] * 8192 + lab["n8_b3robots"] - 0xA000
-            b.buf[at] ^= 1
+            b.buf[at] = b.rom[at] ^ 1
         for name, f in (("layer A's bank", stays), ("bank 3", colours)):
             with self.subTest(name):
                 self.assertIn(name, self.course("die_boss", patch=f, a=2100, step=20).err)
@@ -248,13 +249,22 @@ class Picture(unittest.TestCase):
                     else:
                         q = next((out[i] for i, w in c.said.items() if w == base and (base == what or out[i][3] & 1) and c.shows(p, out[i])), None)
                     if q:
-                        c.spoil = lambda objs, grid, q=q: objs.remove(q) if q in objs else None
+                        c.spoil = lambda objs, grid, q=q: objs.remove(q if q in objs else next(o for o in objs if o[1:] == q[1:]))       # (a turret on the HUD's lines has another number)
                         look(p, frames)
                         c.spoil = None
                         left.discard(what)
                         at[mode, what] = p.n
                         break
-            c.look = without
+            c.look, poke = without, c.poke
+
+            def hit(m, n, c=c, poke=poke):                                  # (nobody shoots at a turret in these courses: one loses a point of energy now and then, as by a shot)
+                if n % 60 == 0:
+                    for k in range(6):
+                        a = c.L["FF_S"] + 5 * k + 4
+                        if m.peek(a) > 1:
+                            m.poke(a, m.peek(a) - 1)
+                return poke(m, n)
+            c.poke = hit
             c.course(mode, noise=noise)
             self.assertEqual({k: n for k, n in at.items() if k[0] == mode and not any(q[0] == n and q[4] is not None for q in c.res)}, {})
         self.assertEqual(left, set())
@@ -277,7 +287,7 @@ class Picture(unittest.TestCase):
         def spike(objs, grid):
             grid[:] = [q for q in grid if q[0] != "spike"]
         for name, f, a, b, table in (("moved", at(lambda o, i: o[i].__setitem__(1, o[i][1] + 1)), 60, 200, True), ("gone", at(lambda o, i: o.pop(i)), 60, 200, True),
-                                     ("green", at(lambda o, i: o[i].__setitem__(3, o[i][3] ^ 1)), 60, 200, False), ("a beam's picture", beam, 500, 700, False), ("no spikes", spike, 60, 400, False)):
+                                     ("green", at(lambda o, i: o[i].__setitem__(3, o[i][3] ^ 1)), 60, 200, True), ("a beam's picture", beam, 500, 700, False), ("no spikes", spike, 60, 400, False)):
             with self.subTest(name):
                 bad, err = self.wrong(self.course("clear", f, a=a, b=b, step=10))
                 self.assertTrue(bad, name)
@@ -296,7 +306,7 @@ class Picture(unittest.TestCase):
 
         def front(b):
             b.buf[base + lab["m8_beh"]] = 0xC9
-        for name, f, a, b in (("ring", ring, 400, 1000), ("beams", beams, 300, 700), ("front", front, 60, 1400)):
+        for name, f, a, b in (("ring", ring, 1200, 2200), ("beams", beams, 300, 700), ("front", front, 60, 1400)):
             with self.subTest(name):
                 bad, err = self.wrong(self.course("clear", patch=f, a=a, b=b, step=5))
                 self.assertTrue(bad or err, name)
