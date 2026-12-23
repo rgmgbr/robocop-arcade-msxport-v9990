@@ -130,7 +130,7 @@ def main(argv):
     m4low = int(re.search(r"^JY3LOW_N: equ (\d+)", (g4 / "jy3low.inc").read_text(), re.M).group(1))
     n5low = sum(1 for ln in (g4.parent / "game5" / "T5_lownib.inc").read_text().splitlines() if ln.strip().startswith("db")) // 4
     nlow4 = f"V7_NLOW4: equ {m4low + n5low}                 ; rounds 4's and 5's stretches in FAR37's nibble tables"
-    inc("T7_lownib.inc", [nlow4, "n7low_nib:                      ; per stretch 64 B (msx/v9k/v9hud4.asm h4_rm)"] + nib)
+    inc("T7_lownib.inc", ["        if V9R7 = 0             ; (FAR37's copy: FAR49's has the name from v9p7.inc)", nlow4, "        endif", "n7low_nib:                      ; per stretch 64 B (msx/v9k/v9hud4.asm h4_rm)"] + nib)
     _, h4 = tables(g4 / "jy3hud.inc")
     _, h7 = tables(r7 / "r7hud.inc")
 
@@ -182,6 +182,18 @@ def main(argv):
     o += [f"M7_B1_{k}: equ {v}              ; bank 1's entry of the scene, from SWRAM on" for k, v in enumerate(pens(tab7["n7_sc_b1at"], 4))]
     o += ["; the objects' numbers (round 4's under M4_; round 7's own and the layers' places under N7_)", '        include "v9k4e.inc"'] + n7
     p2 = int(re.search(r"^M4_LOWP2: equ (\d+)", (g4 / "T4_m4_hudq.inc").read_text(), re.M).group(1))
+    # --- (om4c) the HUD's top group: HI's digits stand on columns 15 to 20 of its first row. The shared head's blocks (map 1's) begin on columns 16, 18
+    # and 20, so that the 100,000s take a fourth, FAR34's; a column to the left three hold the six (msx/v9k/v9hud4q.asm with V9R7 1, v9hud4.asm h4_tab)
+    E1, h1 = v9mt.equates(g1 / "v9k.inc"), (g1 / "v9h.bin").read_bytes()
+    b0 = E1["V9_BLOCKS"] + 1
+    bl = [tuple(h1[b0 + 4 * k:b0 + 4 * k + 4]) for k in range(E1["V9_NBLK"])]
+    hib = [k for k, (r, c, *_) in enumerate(bl) if r == 0 and c > 13]
+    assert [bl[k] for k in hib] == [(0, 16, 128, 0), (0, 18, 144, 0), (0, 20, 160, 0)] and hib == list(range(hib[0], hib[0] + 3)), "HI's blocks"
+    ro = re.search(r"^h4q_ro: db (.*)$", (g4 / "T4_m4_hudq.inc").read_text(), re.M).group(1).split(",")
+    assert [int(v) for v in ro] == [32 * r + c for r, c, *_ in bl], "the head's blocks"
+    wpb = re.search(r"^H4Q_WPB: equ \d+", (g4 / "T4_m4_hudq.inc").read_text(), re.M).group(0)
+    inc("T7_hudq.inc", [f"M4_LOWP2: equ {p2}", wpb, "h4q_ro: db " + ",".join(str(int(v) - (k in hib)) for k, v in enumerate(ro))])
+    o += [f"V7_HIB: equ {hib[0]}                   ; HI's digits' blocks in the shared head: the first one, how many", f"V7_HIBN: equ {len(hib)}"]
     inc("v9p7.inc", o + [nlow4, f"V7_LOWP2: equ {p2}                 ; round 4's M4_LOWP2: none of round 7's stretches has a part 1"])
 
     # --- the flights' covering cells as msx/v9k/v9mach7.asm m7_cov reads them: a grid of 16 px from the flight's top left, by row the columns that

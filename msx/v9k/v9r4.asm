@@ -1534,7 +1534,11 @@ m4_hfx:                         ; (m4_hudc) A = FAR34's bank, HL = its HUD's ent
         jr nz,m4hf3
         ld a,(hud_ok)
         or a
+        if V9R7
+        jr z,m4hf2              ; (om4c) round 7's own way builds the whole of it too
+        else
         jr z,m4hf3
+        endif
         ld a,(m4_hok)
         or a
         jr z,m4hf2
@@ -1569,10 +1573,18 @@ m4hf4:  pop hl
         ld bc,212
         ldir
         ret
-m4hf2:  ld hl,r4_hudq37
+m4hf2:
+        if V9R7
+        ld hl,r7_hudq49         ; (om4c) HI's digits in a block fewer: msx/v9k/v9hud4q.asm with V9R7 1
+        ld a,FAR49_BANK
+        call fx_far
+        jr m4hf4
+        else
+        ld hl,r4_hudq37
         ld a,FAR37_BANK
         call fx_far
         jr nc,m4hf4
+        endif
 m4hf3:  ld hl,m4_hok            ; FAR34's way: HSAT is no base for it with the digit blocks in it (built again)
         ld a,(hl)
         ld (hl),0
@@ -1580,6 +1592,10 @@ m4hf3:  ld hl,m4_hok            ; FAR34's way: HSAT is no base for it with the d
         jr z,m4hf5
         xor a
         ld (hud_ok),a
+        if V9R7
+        dec a                   ; (om4c) FAR34's second digit block has two characters, round 7's one: its partner is built again (M2H_S)
+        ld (M2H_S+1),a
+        endif
 m4hf5:  pop hl
         ld a,FAR34_BANK
         jp fx_far

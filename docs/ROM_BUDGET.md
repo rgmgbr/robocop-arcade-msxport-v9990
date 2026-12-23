@@ -617,6 +617,14 @@ were never changed.
 - **What could give more room later:** the tunes with copies from further back (MUS: 7 to 8 banks), map 2's patterns V9P2 (4 to 5), the parts of ED (bank 15) and BIKE (23, 24) that round 1 does not read, cells that nothing
   reads (195, 231), code of the MSX2 edition that never runs here (about 9 banks, spread over many): estimates, not built.
 
+## Measured: V9990 edition, om2b, round 7 drawn from its own data (2026-12-23)
+
+- **Round 7's banks** (`V9R5BANKS`, `V9R5BANK0`, `V9R5TAILS` in the Makefile): the head `V9H7` 132-136 (its records, cells and tables), the tile maps `V7M` in bank 46, the code FAR45 to FAR49 in 137-141, seven streams (`V7CE0`, `V7CE1`, `V7FRO`, `V7BPN`, `V7BO0` to `V7BO2`:
+  43,252 bytes) at the effects' banks' ends.
+- **Left in the ROM: one whole bank, 142 (since om4s, below, 138), and 19,224 bytes of the ends.** Rounds 8 and 9 need more: what could give it stands at the end of om0's list above.
+- **Left in round 7's code:** FAR45 (page 0's pieces, the loader, the flow) 810 bytes, FAR46 (the boss's drawing) 8,188 before step om5b (since om4s, below, 5,120 in two pieces), FAR47 (the gate, the ticks' rules) 3,265 at B118h, FAR49 (this round's own drawing and its quick HUD) 5,088.
+- **Page 0 in a picture (segment 9):** `M7_R1` 1 byte, `M7_R2` 14, `M7_R3` 14; the boss's rooms `M7_R5` (432) and `M7_W5` (64) are step om5b's.
+
 ## Measured: V9990 edition, om4s, the spikes' sound over two banks (2026-12-23)
 
 - **One whole bank is free: 138.** FAR46 (the boss's) moved from it to 142, the bank before 143; nothing else moved: against the build before, only bank 63 (the row $29), 137 (FAR46's number in map 5's list), 138, 142 and 143's first 3,931 bytes differ.
