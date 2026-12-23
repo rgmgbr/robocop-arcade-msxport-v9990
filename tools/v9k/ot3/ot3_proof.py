@@ -263,8 +263,8 @@ def hands(d, st, p, tot):
     """The changes of hands that could come at this moment: each must show the picture p shows."""
     cx, cy = st["cam"]
     tries = []
-    if st["place"] == "row" and cx == 256:                      # the front from B to A, row by row
-        tries += [dict(st, hands=k) for k in (0, 1, 9, 20, 27)]
+    if st["place"] == "row" and cx < 324:                       # the front from B to A, row by row: he may walk meanwhile
+        tries += [dict(st, hands=k, city=False) for k in (0, 1, 9, 20, 27)]
     if st["place"] == "row" and 256 < cx < 324:                 # layer B: the shaft's ring or the city already
         tries += [dict(st, city=True), dict(st, city=False)]
     if st["place"] == "fight" and not st["robots"]:             # before he comes in and after his end: as on the row, and as after it
