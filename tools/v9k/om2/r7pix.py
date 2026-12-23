@@ -410,6 +410,11 @@ class Check(n4chk.Check):
                 put("cannon's flash", N("FBF" if n <= 2 else "FBF2") + d, *at)
             put("cannon", N("FB") + 6 * d + min(max(0, n - 2) // 3, 5), x, y)
 
+    def hides(self, p):
+        """(ck7a) whether he hides somebody: past the window's right edge, but for 7 columns of his box at the most (B7_EDG), what gives way on a full line gives way as without him"""
+        b = self.boss(p)
+        return bool(b) and -8 * self.o["N7_BW"] < b[0] + self.d.bdx[8 * b[2] + b[3] - 1] - p.w(self.L["cam_x"]) - 256 < 248
+
     def behind(self, objs):
         """which objects of the list stand behind him: the solids, and those before them that hold a slot before his in the arcade's table (Slots)"""
         return [i >= self.back_at for i in range(len(objs))]
@@ -486,7 +491,7 @@ class Check(n4chk.Check):
         n = n[16:228]
         if bytes(p.e(self.X["LINECNT"], 212)) != bytes(n.astype(np.uint8)):
             self.bad("the lines' counts", p)
-        if n.max() <= 16 or self.boss(p):                       # (with the boss there who stands behind him is last and stays last)
+        if n.max() <= 16 or self.hides(p):                      # (while the boss hides somebody who stands behind him is last and stays last)
             return objs
         go = []
         for name, (a, b) in zip(("the explosions", "the grenades", "the shots"), self.groups):
