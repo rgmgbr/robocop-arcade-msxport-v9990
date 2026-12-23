@@ -12842,7 +12842,7 @@ round 7), pictures.md (losses, proof, lines, rules read off the captures), lines
 the pictures were not yet drawn by the ROM.
 
 **Verified (V):**
-- **V [OC3] the pictures against the arcade:** the model (tools/v9k/oc3/v9pic8.py) draws from the files alone. **61,613 of 61,613 ticks** of 22 of OC1's runs are equal, their 3,072 snapshots among them: nothing missing, out of place or of another
+- **V [OC3] the pictures against the arcade:** the model (tools/v9k/oc3/v9pic8.py) draws from the files alone. **61,613 of 61,613 ticks** of 22 of OC1's runs are equal on the last data (c3e171bd), their 3,072 snapshots among them: nothing missing, out of place or of another
   object, every pixel in an entry that has its colour on that line, nobody in the robots' bank while it is theirs, the HUD whole. The proof was given twelve faults of different kinds and told each. (n8e and n8i play through other rounds too: not looked at.)
 - **V [OC3] the layers:** layer B holds the scenery whole, 128 rows of 64 names through a ring of 64; layer A in the walk the beams and the spikes as names, 44 patterns. Whoever touches a beam or a spike is behind it but RoboCop, the shots, the cages, the
   explosions and later grenades: one bit of a sprite says it. In the fight every sprite stands before the robots.
@@ -12852,9 +12852,9 @@ the pictures were not yet drawn by the ROM.
 - **V [OC3] in the arcade both big robots wear one palette** (17: six greys, a dark red, eight olive greys): ED-209 is olive grey on this round, not blue-grey. Twelve entries of bank 3 hold both: dE 1.8 (worst pen 4.8), in the flash 4.6. With 7 and 8
   entries of their own they would be at 3.4 and 3.9.
 - **V [OC3] two sets of scenery colours, one cut at camera y 900,** in the lift between 1F and 2F: entry 12 (1F's glass bricks teal, the upper floors' signs red) and bank 1's 4, 8, 13, 14 (the sniper's, the dome robots'). At the 23 passes in the runs and
-  the 9 changes of bank 3 to the robots no pixel changes; with a wrong scene the check tells 3,243. One set for all floors had a good mean and lost the bricks' teal: the eye found it.
+  the 9 changes of bank 3 to the robots no pixel changes; with a wrong scene the check tells 3,243. One set for all floors had a good mean and lost the bricks' teal: the eye found it. So it was with the keypads' green light, 0.03 % of the scenery: since c3e171bd it has entry 9, which only the cages' greys had (their loss 7.8 instead of 6.3).
 - **V [OC3] the memory:** the store is full, 1,920 keys in 1,920 places, with two gaps (176-1087 the robots' patterns, 1328-1455 the shutters'); everything is in VRAM at once. In the ROM: the head 35,884 bytes (5 banks), maps8.bin 3,152 (one bank), the
-  streams 35,407. 117 cells are round 8's own, in one page; 241 come from the pages of rounds 4 and 7, 666 from rounds 1 and 2.
+  streams 35,412. 117 cells are round 8's own, in one page; 241 come from the pages of rounds 4 and 7, 666 from rounds 1 and 2.
 - **V [OC3] the keys' map in page 0 passes the engine's code behind it** (read in msx/v9k/v9r4.asm, v9ram4.inc, v9ram7.inc): KEYMAP + 2,960 = 2B90h, the quick HUD's loops at 2B6Dh, round 7's M7_R3 at 2B41h; the build stops there. Its bytes for the
   empty places, 20B0h-243Fh and 2530h-25AFh, belong to nobody and can take that code, if a round's start clears the map in two parts.
 - **V [OC3] the lines with the gate off** (61,635 ticks, the HUD counted): over 16 in 14.2 % of the ticks, **on 5F in 61.2 %** (23.6 % without the HUD's bottom group, which shares lines 196 to 203 with everybody's feet on 1F to 6F), 35 at the most; never
@@ -12867,5 +12867,5 @@ the pictures were not yet drawn by the ROM.
 - the switch of layer A back to the walk at camera y 512, for one who rides below 6F while the robots live: no run does; it rests on the heights;
 - round 7's own patterns for $2A (12 of 16 pictures byte for byte) would save 6 to 8 KB of ROM and cost the shared colours: not done, the ROM has the room (OC0).
 
-**Known differences, for the notes of the test ROM:** the standing lamps' glow is smaller, with a harder and cooler edge; the spikes' lamps are black and grey, not blue; the keypads' green screens are pale; the cages' greys a shade off; 6F's crate is a
+**Known differences, for the notes of the test ROM:** the standing lamps' glow is smaller, with a harder and cooler edge; the spikes' lamps are black and grey, not blue; the cages' metal has six shades for fourteen, the middle ones a touch green; 6F's crate is a
 lighter brown, only when he goes back down to it in the fight.
