@@ -48,6 +48,7 @@ SENDERS = {
     ("v9shut4.asm", "s4t8"): "S4_CB with R4_WM",
     ("v9shut4.asm", "s4g1"): "by DX's bit 9 (s4_go)",
     ("v9boss4.asm", "m7cm1"): "m7_ccb's FF00h, m7_cbt's R4_WM, m7_lyb's FF00h",
+    ("v9boss7.asm", "b7cl1"): "b7_ccb's FF00h, m7_ccb's command; three parts, each with its selection",
     ("v9van.asm", "lb_send"): "LAB 62-64 only",
     ("v9van.asm", "vs6"): "LAB 62-64 only",
 }

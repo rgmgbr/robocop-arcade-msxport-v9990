@@ -339,7 +339,7 @@ b7u1:   ld h,a
 ; --- the arcade's object slots (H4_CAM, by page 0's h5_slt, until he is made: b7_new has who is there now, b7_kn who was at the last picture). In a
 ; tick the arcade's spawner makes the new ones first (the scenery, the robots, the fixed fighters, the men; in the round's first tick by b7_o1), then
 ; whoever has ended gives its slot free, then come the grenades and the explosions that the others make; each takes the first free slot. Traced in
-; ten of MAME's runs (docs/V9990_ROUND7_PLAN.md, OM5B): every object of the round in its own slot, but where the arcade's 30 slots are full.
+; ten of MAME's runs (docs/V9990_PLAN.md, OM5B): every object of the round in its own slot, but where the arcade's 30 slots are full.
 ; DE -> b7_kn's first byte that is not b7_new's (past the last one: none; this runs from the cartridge, so it looks at no byte before)
 b7_slt: ld a,(b7_st)
         or a
