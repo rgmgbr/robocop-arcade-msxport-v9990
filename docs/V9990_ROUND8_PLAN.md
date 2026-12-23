@@ -57,6 +57,8 @@ its two cheat twins and the 8 key at START.
 - **Layer A scrolls with it, dot for dot, and holds what stands on the world's grid,** as names: the lasers' beams with their emitters and the spikes (all at (7, 15) modulo 16). They need colours of their own there: in the scenery's bank they would lose 9 to 11 dE. What moves by single dots stays sprites (the people, the bars, the cages, the dome robots). A sprite's own bit puts
   it before or behind the layer: it gives every depth of the arcade's but a grenade's against a laser.
 - **Both big robots are layer A, at the same time, and nothing else is in it then:** both stand at (15, 0) modulo 16 in every tick, so each stride is a new set of names and nothing of theirs costs a sprite. While they live, layer A is theirs at camera y under 512, the walk's from there down (oc3).
+- **The HUD's bottom group fills the lines of everybody's feet** (lines 196 to 211, the floor on 204: five sprites). By the arcade's own courses and 16 sprites a line, 5F would show 3.9 of its 5.1 people and robots with it and 4.7 without it, and somebody would wait outside in 60 % of its ticks against 22 (build/archive/oc7/room5f.py). Layer A is empty from 4F up to the
+  boss point: step oc7 draws POWER there on those floors, once the round stands and is proven with sprites.
 - **A hit makes one of them green, not both:** the robot that is hit is drawn by the names of a second, green set of patterns. No colour is written for it, and both can be hit in one tick (oc3).
 
 ### 3.2 The colours
@@ -84,10 +86,12 @@ Round 7's banks as the base, with round 5's climb. Where a table or the map's nu
 | **oc0** | The ROM's room (3.4) | - |
 | **oc1** | The arcade's round 8 measured in MAME; what our rules cut | - |
 | **oc3** | The pictures' data: scenery, machines, both robots, the colours, the previews, the model and the proof against MAME | oc1's runs |
-| **oc2** | The round reached from round 7 and by the 8 key, its rules run to the clear; the layers, the camera, the HUD, the crowd | oc0, oc3 |
-| **oc4** | The rules as the arcade's: everybody and everything in, no cap; then the machines drawn and the crowd's gate | oc1; oc2 |
+| **oc2** | The round reached from round 7 and by the 8 key, its rules run to the clear | oc0 |
+| **oc2b** | The round drawn: the layers, the camera, the HUD, the crowd, then the round's own machines | oc2, oc3 |
+| **oc4** | The rules as the arcade's: everybody and everything in, no cap; the crowd's gate | oc1; oc2 |
 | **oc5** | The two robots: their rules, their drawing, the end and the texts | oc1; oc2 |
 | **ocs** | The sound (the laser's $27 is not in the ROM yet; which others this round asks for, oc1 says) | oc1, oc0 |
+| **oc7** | POWER in layer A on 4F to 6F, where the layer holds nothing else: its five sprites a line stand on the lines of everybody's feet (3.1) | oc2b, oc4 |
 | **oc6** | All joined; the checks by eyes that did not build it; the test ROM | all |
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
