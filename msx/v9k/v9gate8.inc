@@ -245,3 +245,9 @@ g5hld:  ld a,(G8_FB)            ; his floor held for this tick
         ld (hl),a
 g5no:   or a
         ret
+
+g8_lft: ld a,FAR2_BANK          ; (oc8; j5i_lf) msx/robocop.asm lift_w for this map, which always has lifts: their tick in this page (msx/v9k/v9rul8.inc),
+        call mapa               ; FAR2 at A000h behind it, as that leaves it
+        ld a,FAR29_BANK
+        ld hl,X29_lt_go-RS8_29
+        jp fx_far

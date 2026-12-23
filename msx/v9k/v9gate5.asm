@@ -39,6 +39,7 @@
         if J8B
         include "v9rul8.inc"
         include "far27x.inc"    ; (the bombs')
+        include "far29x.inc"    ; (oc8: the lifts')
         else
         include "v9rul5.inc"    ; the rules' page: what a tick calls by a label less RS5_nn runs there
         endif
@@ -2118,12 +2119,12 @@ j8lf1:  ld hl,(rx)              ; and his distance from a lift to his right come
         jr j8lf3
 j8lf2:  dec h
         dec h
-        jp nz,lift_w
+        jp nz,g8_lft-RS5_43
         cp 736-512
-j8lf3:  jp nc,lift_w
+j8lf3:  jp nc,g8_lft-RS5_43
         ld hl,rx
         dec (hl)
-        call lift_w
+        call g8_lft-RS5_43
         ld hl,rx
         inc (hl)
         ret
