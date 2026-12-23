@@ -45,7 +45,8 @@ GIVES_WAY = M8.GIVES_WAY
 SCEN_CUT = 384                                  # the scenery's first stream: patterns
 MEN_CX = C.MEN_CX                               # the camera's x on the top row from which bank 3 and bank 1's four are the two men's: a scene's cut
 SCNCY, = B0.CUTS                                # the shaft's one cut
-POWER = (589, 936)                              # the camera's y between the beams at y 512-623 and the spike at y 1184-1263
+POWER = (604, 920)                              # the camera's y between F7's beams (y 512-623: on the window up to 587) and F5's spike (y 1184-1263: from 937 on), 16 lines
+#                                                 left at either end: names are wiped and written there while layer A is empty in its own bank
 CITY_CX = B0.CUT[0]
 FIXED = 578                                     # the first bank's fixed places: the palette at 2, the swaps' runs from 194 on: V9H8's offsets
 SCN_AT = 2 * KEND                               # the scenes in the second bank, behind STKEY; the records behind them
@@ -503,8 +504,8 @@ def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
           eq("N9_BXSUB", 8 * LY.CITY_COL, "layer B's x scroll on the top row: 256 + ((cx - 256) >> 2) - this"),
           eq("N9_BXFIGHT", 256, "in the fight"), eq("N9_BYFIGHT", 4),
           eq("N9_CITYCX", CITY_CX, "layer B turns from the shaft's ring to the city at this x of the camera (any one from 257 to 323 serves: no pane is on the window)"),
-          eq("N9_PW0", POWER[0], "the camera's y, the first and the last one, at which layer A has neither a beam nor the spike on the window and shows POWER (round 8's M8_PW0,"),
-          eq("N9_PW1", POWER[1], "M8_PW1)")]
+          eq("N9_PW0", POWER[0], "layer A shows POWER from this y of the camera (round 8's M8_PW0): F7's beams are on the window up to 587"),
+          eq("N9_PW1", POWER[1], "to this one (M8_PW1): F5's spike is on it from 937 on")]
     o += ["; --- layer A in the shaft (palette bank 1): the beams $18 and the spike $17, round 8's names, boxes and rules (n8_beam, n8_spike)",
           same("BEAMH"), same("BEAMDX"), same("BEAMDY"), same("SPIKEH"), same("SPIKEDX"), same("SPIKEDY")]
     for nm in ("beam", "spike"):
