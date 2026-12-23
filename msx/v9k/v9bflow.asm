@@ -211,8 +211,10 @@ sc_pale:
         endif
 f35d:   ld a,(st_map)           ; (oc2) f35's first question
         cp 6
-        jp nz,f35e
+        jp c,f35e
         ld a,FAR50_BANK
+        jp z,fx_far
+        ld a,FAR54_BANK         ; (ot2) map 7: FAR54's (msx/v9k/v9map9.asm)
         jp fx_far
 
         ds fb_endx-$, 0         ; the entries' fixed places (msx/equ.inc)

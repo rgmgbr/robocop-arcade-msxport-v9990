@@ -520,12 +520,14 @@ V9OT0 = $(BUILD)/v9k/ot0
 # - V9DEAD, the stretches of the far banks' code that nothing of this edition runs, each with its reason: left out where they lie, and rooms;
 # - V9R9ROOMS, the other empty ends of banks (a FROM as in V9ROOMS; BANK+n: by its number, the OPL4 streams' pages')
 V9R9LATE = ED BIKE0 FAR32 STORY BPP BPD0
-V9JOINED = 6
+V9JOINED = 6,7
 V9DEAD = tools/v9k/ot0/dead.txt
 V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1000-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
 	M2:1A00 S4:0420-0BC0 R5S:1800-1FF0 BANK+61:1800*2 BANK+190:1800 FAR10:1980 FAR28:1800 FAR33:0600-0C00 FAR34:19C0-1FE0
 V9R9PIECES = BPD=$(V9OT0)/bpd.bin $(foreach k,0 3 1 2,STZ$(k)=$(V9OT0)/stz$(k).bin) $(foreach k,0 1 2 3,BPP$(k)=$(V9OT0)/bpp$(k).bin) BIKEH=$(V9OT0)/bikeh.bin
-V9R9BANKS ?=
+#   (ot2) ROUND 9 (the code's map 7): FAR54 its page 0, its loader and its flow (msx/v9k/v9map7.asm a third time), FAR55 what page 0 draws beside the crowd and the map's
+#   boss bank ($25, the kidnapper, the president); its crowd's gate and its type bank are round 8's (FAR51, FAR52: one copy); M7 its spawn list and its grid behind it
+V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm M7=$(BUILD)/rom/map7_map.bin)
 V9R9BANK0 ?=
 V9R9TAILS ?=
 V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) $(foreach b,$(V9R9PIECES),--piece $(b)) \

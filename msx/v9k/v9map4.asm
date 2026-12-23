@@ -549,13 +549,15 @@ q4_rfl:                        ; (hw61r) v9pic4.asm's q4o3 goes on here (the HUD
         xor a
         ld (G_ON),a
         ret
-r4_od:  cp 3                    ; (r4_oc) FAR41 on map 3, FAR45 on map 5, (oc2) FAR50 on map 6 (msx/v9k/v9map8.asm)
-        ld a,FAR41_BANK
-        jr z,r4od1
-        ld a,(st_map)
-        cp 6
-        ld a,FAR50_BANK
-        jr z,r4od1
-        ld a,FAR45_BANK
-r4od1:  jp fx_far
+r4_od:  push hl                 ; (r4_oc: A = the map) FAR41 on map 3, FAR45 on map 5, (oc2) FAR50 on map 6 (msx/v9k/v9map8.asm), (ot2) FAR54 on map 7
+        ld hl,r4_odt-3          ; (msx/v9k/v9map9.asm)
+        add a,l
+        ld l,a
+        ld a,(hl)
+        pop hl
+        jp fx_far
+r4_odt: db FAR41_BANK, 0, FAR45_BANK, FAR50_BANK, FAR54_BANK
+        if (r4_odt-3)/256 != (r4_odt+4)/256
+        error "msx/v9k/v9map4.asm: r4_odt over a page's end"
+        endif
 r4_x:                           ; FAR35's end

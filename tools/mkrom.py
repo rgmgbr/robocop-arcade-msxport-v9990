@@ -803,10 +803,11 @@ def jxb(name: str) -> str:
     code that runs from RAM) likewise: which one, as equates. J4B 1 in FAR40 alone, the junk yard's (jy5); J5B 1 where the narcotics factory's rules
     hold, the arcade's (nf2: FAR44, om4: FAR48, oc4: FAR52). (om4; oc4 made two of the one switch) J78 1 where what the OMNI headquarters' round
     mended holds, on its memory (msx/ram.inc XS7_A on): in its own banks and in round 8's; J7B 1 for what only the headquarters have (FAR47, FAR48);
-    (oc2) J8B 1 for what only round 8 has, map 6, OMNI's own building (FAR51, FAR52). V9R8 1 in the banks of round 8 that are round 7's files once
-    more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm)."""
+    (oc2) J8B 1 for what only round 8 has, map 6, OMNI's own building (FAR51, FAR52: (ot2) they serve round 9, map 7, too, as they are). V9R8 1 in the
+    banks of round 8 that are round 7's files once more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm). (ot2) V9R9 1 beside it in the
+    two that are round 8's once more for round 9: FAR54 (msx/v9k/v9map9.asm) and FAR55 (msx/v9k/v9mach9.asm)."""
     on = {"J4B": ("FAR40",), "J5B": ("FAR44", "FAR48", "FAR52"), "J7B": ("FAR47", "FAR48"), "J8B": ("FAR51", "FAR52"), "J78": ("FAR47", "FAR48", "FAR51", "FAR52"),
-          "V9R8": ("FAR50", "FAR51", "FAR53")}
+          "V9R8": ("FAR50", "FAR51", "FAR53", "FAR54", "FAR55"), "V9R9": ("FAR54", "FAR55")}
     return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in on.items())
 
 
@@ -1543,8 +1544,10 @@ def main(argv: list[str]) -> int:
     boss_bank = {2: "FAR8", 4: "FAR11", 3: "FAR25", 5: "FAR26", 6: "FAR20", 7: "FAR22"}  # each map's boss bank (F8c: map 3's crane, FAR25; F10d2: map 5's, FAR26; M6c: map 6's robots, FAR20; F12b1: map 7's $25, FAR22)
     if "FAR53" in far_names:                    # (oc2) the V9990 edition: map 6's with its drawing there (msx/v9k/v9mach8.asm)
         boss_bank[6] = "FAR53"
+    if "FAR55" in far_names:                    # (ot2) map 7's the same way (msx/v9k/v9mach9.asm)
+        boss_bank[7] = "FAR55"
     boss_real = {far_name(f, n) for n, f in enumerate(fars) if f}    # (a reserved bank, "-", holds no boss)
-    type_bank = {m: f for m, f in ((4, "FAR40"), (3, "FAR44"), (5, "FAR48"), (6, "FAR52")) if f in far_names}     # (jy5, nf2, om2, oc2) maps with a type bank of their own
+    type_bank = {m: f for m, f in ((4, "FAR40"), (3, "FAR44"), (5, "FAR48"), (6, "FAR52"), (7, "FAR52")) if f in far_names}     # (jy5, nf2, om2, oc2) maps with a type bank of their own; (ot2) one for maps 6 and 7
     boss_real |= {boss_bank[m] for m in later - back if m in boss_bank and not poison}     # (nf0: a later map's row as it was)
     for num in range(2, 8):
         if num in st_rows:

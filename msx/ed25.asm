@@ -80,9 +80,14 @@ x_e25_vt:
         or a
         sbc hl,de
         ret c
+        if V9K                  ; (ot2) the arcade waits for nobody: a crates' explosion (msx/boom.asm, stepped in phase 0 alone) ends here
+        xor a
+        ld (ED_PH+2),a
+        else
         ld a,(ED_PH+2)          ; (bm_on: a crates' explosion under way keeps its bytes)
         or a
         ret nz
+        endif
         inc a
         ld (ED_PH),a
         call k7_init            ; (F12c2) $27 and $28 (msx/kid27.asm)
@@ -113,8 +118,10 @@ e5v_27:
         ld a,(e5_on)            ; (F12c2) $27's and $28's tick (msx/kid27.asm k7_tick): his action 1's wait arms e5_on 1
         push af                 ; there (the camera past 256, the arcade's 512), and $25 comes at the next tick, his
         call k7_tick            ; action 2's first, as F12b1's stand-in had it
+        if V9K == 0
         call k7_slot            ; (F12c4) his slot for the VDP mover (msx/kid27.asm)
         call k8_draw            ; (F12c9) $28's sprites, in front of him (msx/kid27.asm)
+        endif
         pop af
         cp 4                    ; (F12c8) 4: retired (msx/ed25pic.asm e7_free): his object's bytes are the tile cache's again
         jr nc,e5v_end
@@ -127,7 +134,9 @@ e5v_n2:
 e5v_sp:                         ; $27's action 2's first tick: spawn_25, energy 60 (class 2, Normal), its first tick
         ld a,2
         ld (e5_on),a
+        if V9K == 0
         call e7_hold            ; (F12b2) its homes in page 2 held before its bytes are set (tc_slot's entries)
+        endif
         ld a,60
         call x_e25_init
         jp e5_go                ; (F12b4) the ENEMY bar, then its first tick (e5_fight)
@@ -748,8 +757,10 @@ e5_go:
         ld a,(e5_hp)
         ld (b_hp),a
 e5_fight:
+        if V9K == 0
         ld a,0FFh               ; the missiles' sprites in the ITEM marker's rows (msx/m1far.asm mk_xy, mk_col: x_e7_wo)
         ld (mk_n),a
+        endif
         ld hl,e5_fl
         ld a,(hl)
         or a
@@ -1085,6 +1096,12 @@ M26_SF:    equ ENE_SLOT1
 m26_es:    equ ED_PH+18            ; bit 0: the set being written (0F1h); bit 1: the flash drawn (0F0h's choice)
 m26_rw:    equ ED_PH+20            ; the next pair's first row from mk_place (0F1h)
 x_e7_wo:
+        if V9K                  ; (ot2: no hooks here, the street slot's tick alone)
+        ld hl,et0
+        push hl
+        ld a,FAR_BANK
+        jp mapa
+        else
         cp 0F0h                 ; (FIX35, msx/boss6.asm x_b6_wo's) msx/enemies.asm en_step's van path: A = VN_WO (tc_slot +
         jr c,e7_wtk             ; 267, a tile's slot, not the van's count) under the hooks' F0h: the street slot's tick goes
         push ix                 ; on from et0, FAR at A000h (map 5's frozen street thug, test138)
@@ -1482,4 +1499,5 @@ m26_flash:                      ; by flash frame 0-3: its first cell, its count
         db 0,4, 4,4, 8,4, 12,2
 m26_fcell:                      ; by flash cell: its top left from the launch spot (dx, dy)
         db -12,-24, 4,-24, -12,-8, 4,-8, -12,-24, 4,-24, -12,-8, 4,-8, -12,-24, 4,-24, -12,-8, 4,-8, -12,-8, 4,-8
+        endif
         endif

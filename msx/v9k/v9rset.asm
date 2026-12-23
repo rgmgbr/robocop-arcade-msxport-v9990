@@ -112,10 +112,10 @@ mpr0:   push hl                 ; its banks
         if LAB == 55
         ld a,(hl)
         else
-        ld a,c                  ; (oc2b) map 6's row is map 5's (mp_row) with a head of its own
+        ld a,c                  ; (oc2b) map 6's row is map 5's (mp_row) with a head of its own; (ot2) map 7's the same, with map 6's head
         cp 6
         ld a,(hl)
-        jr nz,mpr1h
+        jr c,mpr1h
         ld a,V9H8_BANK
 mpr1h:  push af
         endif

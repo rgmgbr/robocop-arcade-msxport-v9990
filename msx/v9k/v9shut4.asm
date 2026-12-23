@@ -1427,8 +1427,8 @@ s4pn1:  ld a,(X31_scn_cur)
         ld de,07777h
         ret c
         ld a,(st_map)           ; (oc2b) map 6's, its scenes too from 4: by the bank that layer A shows (msx/v9k/v9pic8.asm m8_win)
-        cp 6
-        jr z,s8_pen
+        cp 6                    ; (ot2: and map 7's)
+        jr nc,s8_pen
         ld a,M7_PEN             ; (om2b) map 5's scenes count from 4 (msx/v9k/v9r4.asm m4_scn), so that rounds 4 and 5 take their old time here:
         ld de,M7_PEN*1111h      ; its pen, black in every scene. His band's run at the boss's place, which writes the entry too: m7_ltz (msx/v9k/v9mach7.asm)
         ret
@@ -1436,12 +1436,14 @@ s8_pen: ld a,(m8_pen)           ; (oc7) the big robots', the walk's or POWER's: 
         ld d,a
         ld e,a
         ret
-        ds 6,0                  ; (what is behind it stays in its place)
+        ds 1,0                  ; (what is behind it stays in its place)
 s8_win: ld a,(st_map)           ; (oc2b) C = what (m8_win: 1 the pen black, A = its R#14; 2 its own colour again; 3 the run as it was; 4 layer A in the
-        cp 6                    ; walk's bank, 5 after a frame), on map 6 alone
-        ret nz
+        cp 6                    ; walk's bank, 5 after a frame), on map 6 alone, (ot2) and on map 7, whose bank is FAR55
+        ret c
         ld hl,m8_win53
         ld a,FAR53_BANK
+        jp z,fx_far
+        ld a,FAR55_BANK
         jp fx_far
 s8_kb:  ld c,1
         call s8_win
@@ -1464,7 +1466,7 @@ s4_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's 
 s4_kblk:
         ld a,(st_map)
         cp 6
-        jr z,s8_kb
+        jr nc,s8_kb
                                 ; the pen's entry black in the blank's scene run, which writes it at every VBL; (EQ1) in the play that
         call s4_kadr            ; run alone does it, at its line in the next blank, past the border (docs/HW_V9990.md rule 7): test
         xor a                   ; ROM 59 also wrote the palette here, right after the VI, while the border is drawn. C = its R#14
@@ -1478,7 +1480,7 @@ s4_krst:                        ; the pen's entry the scene's again (its record:
         ld c,2                  ; in the next blank
         ld a,(st_map)
         cp 6
-        jr z,s8_win
+        jr nc,s8_win
         call s4_kadr
         push hl
         call s4_pen

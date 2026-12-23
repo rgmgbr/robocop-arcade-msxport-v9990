@@ -201,7 +201,7 @@ class Machine:
 
 
 # --- the game's own ways
-KEY = {2: (0, 2), 3: (0, 3), 4: (0, 4), 5: (0, 5), 6: (0, 6), 7: (0, 7), 8: (1, 0)}    # the test builds' keys of the rounds (3 and 6: the shooting range)
+KEY = {2: (0, 2), 3: (0, 3), 4: (0, 4), 5: (0, 5), 6: (0, 6), 7: (0, 7), 8: (1, 0), 9: (1, 1)}    # the test builds' keys of the rounds (3 and 6: the shooting range)
 
 
 def press(m, sec=0.1):

@@ -1059,9 +1059,12 @@ x_gi_d7:  bit 7,a                 ; (msx/gameinit_far.asm) (om2) the 7 key: roun
         jr z,gi_d71
         ld a,1                  ; (oc2) the 8 key (the matrix's row 1, bit 0): round 8 (OMNI's own building, map 6), its text first
         call kb_row
+        ld b,8
+        rrca
+        jr nc,gi_d71
+        inc b                   ; (ot2) the 9 key (bit 1): round 9 (the OMNI tower, map 7)
         rrca
         jp c,gi_d4
-        ld b,8
 gi_d71: jp gi_d43
         endif
         if V9K
