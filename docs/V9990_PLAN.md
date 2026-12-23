@@ -12744,3 +12744,48 @@ The round was built in pieces side by side: its rules (OM4A, OM5A), its pictures
 - **V [OM6]** On those files: 925 tests of 925 (7 skipped: their runs are not in a public clone) and the four lints; tests/test_hr1.py, test_hs1.py and test_v9990_rules.py right on each of the three ROMs. The plain ROM is byte for byte the one that CK7A filmed in openMSX; four banks differ from test ROM 65's: the two with the test's number, FAR46 and FAR49. On it: nine of the arcade's runs and four courses with every picture the model's, ten games by chance in round 7 and five in rounds 1, 2, 4 and 6 beside test ROM 65 with nothing told, kinds.py 0 new.
 
 **What is not proven:** no real machine has run test ROMs 57 to 66.
+
+## OC0 (2026-12-23): room for round 8: map 1's patterns packed, two V9958 banks out by a switch, places for streams; no test ROM
+
+Test ROM 66 left one whole bank and 19 KB for packed pictures. Round 8 needs 12 banks and 45 KB (docs/V9990_ROUND8_PLAN.md 3.4), the arcade's last round and the ending about as much again. **There are 12 whole banks now, seven of them side by side, and 90 KB of places for
+streams.** The table, how a step takes them, how a bank that is out comes back and what could still be had: docs/ROM_BUDGET.md, oc0. No code that runs while a round is played was changed but for the bank that round 2's cg_trim is called in.
+
+- **Map 1's patterns** (55,296 bytes in banks 173 to 179) are read at a set-up alone: at the power-on's and at a game's start. They are seven ZX0 streams now (16,547 bytes, tools/v9k/oc0/mkpat.py), unpacked by the thread that unpacks the attract's film
+  (msx/v9k/v9zt.asm), into the mapper's segments 10 to 13, where the set-up reads them as it read the ROM (msx/v9k/v9rset.asm blob_up):
+  - at the power-on inside the two seconds in which the machine's own screen stands (x_zt_pwr): the turbo R's system timer counts them as before, now between turns of the thread. The V9990's own order at the power-on is the one it was;
+  - at a game's start, whatever its round, in the story's waits (x_zt_pat; msx/far3.asm fs_waitz), never in the last frame of a wait and never while an effect plays; fr_go sees to what would be left before the set-up begins.
+- **Map 2's streams** cut anew so that each lies whole in one bank, as its unpacker needs: the same rows, the same number of entries in its list.
+- **The front's layer** (FAR32's) at the end of FAR15. **FAR13** (the ending as the V9958 draws it) and **FAR21** (the cage, the same) are out by `V9FAROUT`, a switch as `V9LATER`.
+- **tools/mkrom.py** knows places (`--room`), streams that lie whole in one (`--stream`, `--piece`), banks that only a later round's lists take (`--late`, `--then`) and far banks left out (`--farout`). `V9R8BANKS`, `V9R8BANK0` and `V9R8TAILS` in the Makefile are round 8's lists.
+
+**Verified (V):**
+- **V [OC0] every way into a set-up** (tools/v9k/oc0/setups.py, both builds with the same keys at the same moments): the power-on; START on the title, in BEST PLAYERS with the film being unpacked and after it, in PRIME DIRECTIVES, in the film, on COMMAND.COM, in the second attract; the keys
+  of rounds 2, 4, 5 and 7; a new game after a game over, in the attract and straight out of the name entry, after round 1, 2 and 4; and no key at all for two rounds of the attract. After each of the 39 set-ups 0 bytes of the V9990's 512 KB, its registers and its palette differ; the mapper's segments differ where the patterns were
+  unpacked, in the unpacker's own block and in the set-up's own code. The set-ups take what they took (1,201.65 ms at the power-on, 335.34 at START) and end at the same moment, 0.03 ms apart at the most.
+- **V [OC0] interrupts:** from START on the longest stretch without them is the 451 ms of round 1's set-up, as before. In the power-on's two seconds they are on in both builds on both turbo Rs in openMSX (the BIOS's own calls leave them on); the small machine has no BIOS, and there the
+  longest stretch before START went from 5,137 ms to 3,070 with an OPL4 and from 3,411 to 1,343 without.
+- **V [OC0] in time:** the patterns are ready 1.6 s before the power-on's set-up and 7.8 to 9.5 s before a game's start's, with an OPL4 and without, and with a processor 15 % slower. If no turn came in the whole story they are unpacked at its end, whole (tests/test_oc0.py).
+- **V [OC0] the rounds:** rounds 1, 2, 4, 5, 6 and 7, six games by chance of 200 s each, half with other noise in the memories, on this build and on test ROM 66: every picture, every effect's sample and every FM write equal (and one game more of each on the last build, two bytes of the
+  front's bank later). tools/v9k/oc0/swap.py holds them so: both builds reach a round's first
+  tick some microseconds apart, for the front polls, and once in a game a tick that ends right at a frame's edge falls to its other side, after which two games are two games (test ROM 66 against itself, the two video chips one line apart: 13,000 to 14,000 of 27,205 pictures unlike). So the other build's
+  machine goes on from the first tick with this build's ROM and its RAM: what differs then is the build's doing. Nothing does. One byte changed on purpose is told: in round 4's head at the first tick, in a cell that round 1 reads in play 0.7 s later.
+- **V [OC0] two whole games** of 430 s by F5 through every round and place, invulnerable: one with a single picture unlike of 27,760, the other with two up to 443 s, where such an edge comes; the three are letters typed while the beam passes (BEST PLAYERS twice, round 2's opening once), torn in both builds.
+- **V [OC0] the front:** START at 154 moments of the attract, with an OPL4 and without: no wrong picture, the same four and five presses not taken as in test ROM 66. Two rounds of the attract without a key, both ways: every effect and FM write equal, one picture of 13,422 unlike, letters
+  typed while the beam passes, torn in both builds.
+- **V [OC0] openMSX,** the FS-A1GT with a MoonSound and the FS-A1ST without, random RAM at the power-on: the power-on, the attract twice, START in it, round 1's opening, and all rounds by F5 (330 s): the pictures' memory, palette and registers equal at every picture from round 1's
+  opening on; in the front those taken while it draws are not. Every rule of docs/HW_V9990.md kept (tools/v9k/hv1/chip.py; its three lines on round 7's reader stand on test ROM 66 too).
+- **V [OC0] bank by bank:** against test ROM 66 only what docs/ROM_BUDGET.md lists differs; no byte of a round's data.
+- **V [OC0] the room can be taken, and the switch goes both ways:** contents of round 8's size (five codes, five banks side by side, two more, ten streams of 46 KB) go in and write nothing but empty bytes; FAR13 and FAR21, each alone and both, come back to their banks byte for byte. The
+  trial found that this last way was shut (the builder's check for labels at 0 stopped at the switch's own names); it is open now and tests/test_oc0.py asks for it.
+- **V [OC0] the code that rounds 1 and 2 run** (tools/v9k/jy5/r12code.py): in a tick or a picture nothing differs from test ROM 66; at the power-on, on the way to the front and in a set-up six places do, each entered there with its reason.
+- **V [OC0] the kinds of access** (tools/v9k/sim/kinds.py: the front and every round, two games of 200 s each, invulnerable): 457, none that no real machine has shown and that stands in no list.
+- **Two faults of this step's own** came out in its last checks and are mended: the way back above; and the unpacker's table in RAM began on the last byte that BEST PLAYERS writes, so that the film's first stream would have gone to a wrong place had the thread got no turn in 2.4 s
+  (tests/test_om0.py asks for that case; no run had met it). The assembler refuses such an overlap now.
+- tests/test_oc0.py, 19 tests: the streams out of the built ROM, map 2's list, the places, the lists, who still names a bank that is out, both unpackings in time, and the patterns whole even if no turn came; each check fails on a wrong input.
+
+**Inferred (I):**
+- the patterns go to the V9990 from the main memory now, not from the cartridge, a block of 256 bytes a little faster and a wait after it: the way the sprites' table goes at every picture, which real machines have shown; at a set-up the display is off besides;
+- in the power-on's two seconds the firmware's interrupt routine runs between the thread's copies: a copy maps its segment into page 1 with the interrupts off, 70 us at the most, and puts page 1 back before they come on. Read in the code and run in openMSX with both machines' firmware, not on a real machine;
+- with a processor 10 % slower (no such machine is known) round 1's set-up ends 1.6 ms later, since its waits are loops.
+
+**Not done:** no test ROM; the room for round 9 and the ending is listed, not made.
