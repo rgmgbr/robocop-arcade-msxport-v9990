@@ -1887,7 +1887,7 @@ fsp_box:
         call ff_box
         call ff_near            ; (PACE2: as ftu_hit; om4: no fist, as there)
         jr nc,fsb2
-        call ff_shots           ; armoured: weapon 3's shots alone damage it; 0 and 1's are spent on it ($1D)
+        call ff_shots           ; armoured: weapon 3's shots alone damage it; 0 and 1's are spent on it
         jr z,fsb2
         cp 12
         jr nz,fsb0
@@ -1896,9 +1896,11 @@ fsp_box:
         ret nz
         jr fsb2
 fsb0:
+        if V9K == 0             ; (om5: without a sound: sound_class $4C90 + $17 is 0; no $1D in the 21 recordings of round 7)
         dec a
         ld a,01Dh
         call z,sfx
+        endif
 fsb2:                          ; its touch (obj_step5): not during the gun's draw, nor his states 4 and 6; 24 ticks
         ld a,(FF_COOL)          ; between touches
         or a
@@ -1909,8 +1911,10 @@ fsb2:                          ; its touch (obj_step5): not during the gun's dra
         ld a,(r_state)
         cp 4
         ret z
+        if V9K == 0             ; (om5: his state 4 alone, $562C)
         cp 6
         ret z
+        endif
         call robo_body
         call box_hit
         ret z

@@ -117,9 +117,10 @@ One at a time (the budget is for lasting use), each with something that runs at 
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
 
-**Where they stand (2026-12-22, 23 h):** om0, om1 and om3 done. om2 in two parts: the first (the round in the ROM, reached and played to its end) done; the second
+**Where they stand (2026-12-22, midnight):** om0, om1 and om3 done. om2 in two parts: the first (the round in the ROM, reached and played to its end) done; the second
 draws it from om3's data. om4 in two halves: the rules' (OM4A: everybody in, against MAME's runs) done before om2's second part, since it needs no picture; the
-drawing of the crowd and the objects, the gate's rows and the spike's sound after it.
+drawing of the crowd and the objects and the spike's sound after it. om5 in two halves as well: the rules' (OM5A: the boss, the shots, the bombs, the gate's rows) done; his
+drawing, the arena and the end after om2.
 
 ## 5. What each step found
 

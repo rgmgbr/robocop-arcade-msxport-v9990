@@ -242,7 +242,7 @@ ALLOW[frozenset(("XS_B5", "PCQX"))] = "(nf5) msx/pieces_r8.asm's keys: that copy
 # tile into the V9958 there, tc_get returns at once from the round's start on (msx/v9k/v9map7.asm r4_tg) and the slots' holds of
 # msx/rbjob.inc, msx/far27.asm and msx/boss5.asm are the MSX2 edition's alone (if V9K == 0)
 ALLOW.update({frozenset((n, q)): "(om4) map 5's crowd in the tile cache's second table, unused there in the V9990 edition (msx/ram.inc XS7_A)"
-              for n in ("XS7_A", "XS7_B", "EX7", "J7_HIT", "J7_GX", "W7_N", "W7_B", "W7_SD", "W7_SG", "W7_OFF", "J7_MK", "J7_SAV", "RB_SAV")
+              for n in ("XS7_A", "XS7_B", "EX7", "J7_HIT", "J7_GX", "W7_N", "W7_B", "W7_SD", "W7_SG", "W7_OFF", "J7_MK", "J7_SAV", "J7_NB", "J7_SQ", "RB_SAV")
               for q in ("tc_tile", "tc_ref")})
 ALLOW.update({frozenset(p): "(om4) one byte under two names, checked by the build (msx/boss6.asm, msx/boss6_eq.inc)"
               for p in (("RJ_CH", "B6_RJCH"), ("SB_D", "B6_SBD"))})
