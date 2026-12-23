@@ -39,6 +39,11 @@ ROWS = 27                                                          # numbers fir
 # black and the hit flash's greens; bank 1's FIRE; bank 3). The sniper's rifle lies on the ground floor alone, never under the top group
 STILL = [(2, e) for e in (4, 7, 8, 12)] + [(1, e) for e in FIRE] + [(3, e) for e in range(1, 16)]
 FREE = {**{i: STILL for i in (0, 1, 2, 3)}, 5: [(2, e) for e in range(1, 16) if e not in S5.BAR_ENT] + [(1, e) for e in FIRE]}
+# The solids of 6F, the small can $2 and the crate $B, once more for the fight (SOLF: SOL's sixteen numbers, these two with other records): bank 3 is
+# the robots' then, its entries the bottom group's from line 186 on, and he can walk back and ride down to them. By entries that hold there:
+# the can by the nearest of bank 1's and 2's (the bottom group leaves bank 2 alone in the fight), the crate by hand: a brown one, for the
+# arcade's olive has no second home (31 dE in the nearest of the fires' colours)
+IN_FIGHT = {2: None, 11: {2: (2, 13), 3: (2, 15), 4: (1, 13), 9: (2, 9)}}
 OWN_ROWS = {0x1C: ROW_ROBOT, 0x1F: ROW_TURRET, 0x11: ROW_BAR}
 CAGE = tuple((c, 14, False, False, 16 * (i // 5) - 15, 16 * (i % 5) - 79, False) for i, c in enumerate((0x4C2, 0x4C4, 0x4C5, 0x4C6, 0x4C7, 0x4C3, 0x4C8, 0x4C9, 0x4CA, 0x4CB)))
 #                                                                    the lift's cage from its place (the lift's x, y)
@@ -95,16 +100,21 @@ def build(fit, log=print):
         return rec
     fb = m4.banks()
 
-    def solid(i):
-        """A pickup by its own colours, each in the nearest of the entries that no run of the HUD's changes: a piece for each bank it needs."""
-        out = []
+    def solid(i, free=None, hand=None):
+        """A pickup by its own colours, each in the nearest of the entries that no run of the HUD's changes: a piece for each bank it needs. free, hand:
+        the fight's (SOLF; kept in `solids` as i + 16)."""
+        out, late = [], np.load(C.G7 / "fit7.npz")["last1"]
         for (ox, oy), (pens, p) in S5.solid_cells(i).items():
             to = [0] * 16
             for pen in np.unique(pens[pens > 0]).tolist():
-                k = int(V.nearest(pal[256 + 16 * p + pen][None], np.array([fb[b][e] for b, e in FREE[i]]))[0])
-                to[pen] = 16 * FREE[i][k][0] + FREE[i][k][1]
+                if hand:
+                    b, e = hand[pen]
+                else:
+                    es = free or FREE[i]
+                    b, e = es[int(V.nearest(pal[256 + 16 * p + pen][None], np.array([late[e] if b == 1 and free else fb[b][e] for b, e in es]))[0])]
+                to[pen] = 16 * b + e
             v = np.array(to)[pens]
-            solids[(i, ox, oy)] = np.array(to)
+            solids[(i + 16 * bool(free or hand), ox, oy)] = np.array(to)
             for b in range(4):
                 px = np.where((v >> 4 == b) & (v > 0), v & 15, 0).astype(np.uint8)
                 if px.any():
@@ -209,6 +219,10 @@ def build(fit, log=print):
     s = slot("TURTOP", 7)
     for f in range(1, 8):
         later(C.frame_cells(0x1F, f, False, 0), s(f - 1), ROW_TURTOP)
+    s = slot("SOLF", 16)
+    in_fight = [(1, e) for e in range(1, 16) if e not in (4, 8)] + [(2, e) for e in range(1, 16) if e not in (7, 12)]
+    for i, r in enumerate(bk.named["SOL"]):
+        s(i)(bk.add(solid(i, None if IN_FIGHT[i] else in_fight, IN_FIGHT[i])) if i in IN_FIGHT else r)
     s = slot("BAR", 7)
     for f in range(1, 8):
         later(C.frame_cells(0x11, f, False, 0), s(f - 1), ROW_BAR)

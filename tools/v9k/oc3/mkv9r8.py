@@ -39,6 +39,7 @@ KA, KA2, KB2, KB1, KEND = 0, 1088, 1328, 1456, 2960
 KA_END = 16 * LY.ST_ROWS
 PAGES = (1, 2, 3, 7)                             # the pages of rounds 4 and 7 whose cells round 8 takes; the few of the others are its own again
 FLASH = (0x0F, 0x11, 0x1C, 0x1D, 0x1F, 0x2B)     # what flashes in this round (the big robots have their own way)
+GIVES_WAY = {0x11: 0.25}                         # a thing's vote for an entry's green counts less than a character's (they share bank 1)
 # ENTAB's numbers that round 8 never asks for: records stand there (round 7's holes; its cars, squadron, tanks, flames, spikes, boxes, covering cells)
 HOLES = ((738, 900), (1066, 1070), (1550, 1934), (1934, 2276), (2708, 2780), (2924, 2938), (2970, 3077), (3278, 3358), (3373, 3473), (3496, 3509),
          (3521, 3563))
@@ -47,8 +48,9 @@ CUT_CY = 912                                     # the scenes: from this camera 
 
 
 def flash_maps(bk):
-    """The hit flash by remap (mkv9r7.flash_maps with this round's objects and scenes): the four banks' maps, bank 1's from the first lift on, and what
-    part of each type's pixels gets another green than the arcade's."""
+    """The hit flash by remap (mkv9r7.flash_maps with this round's objects and scenes, by the cells in the window alone: the sniper stays in the
+    arcade's list, far down, while he climbs): the four banks' maps, bank 1's from the first lift on, and what part of each type's pixels gets another
+    green than the arcade's."""
     cells, n = J.cells(), len(J.cells())
     use = [collections.defaultdict(lambda: np.zeros((len(bk.bank_of), 16))) for _ in (0, 1)]
     for name in C.runs():
@@ -58,6 +60,8 @@ def flash_maps(bk):
                 continue
             tr, late = run.trace[t], int(run.ticks[t][1] < CUT_CY)
             for code, pal, fx, fy, x, y, i, ow in J.spr_cells(run.ticks[t][2], run.own[t][1]):
+                if not (-16 < x < 256 and -16 < y - J.WIN0 < J.WINH):              # (raster places)
+                    continue
                 q = tr["objs"].get(int(ow[1:])) if ow and ow[0] == "o" else None
                 typ = q["type"] if q else "RoboCop" if ow == "r" else None
                 if pal != 15 and (typ in FLASH or typ == "RoboCop"):
@@ -70,7 +74,7 @@ def flash_maps(bk):
             for p in range(len(bk.bank_of)):
                 for pen in range(1, 16):
                     if u[p, pen] and bk.bank_of[p] >= 0:
-                        votes[late, bk.bank_of[p], bk.rows[p][pen], g15[pen]] += u[p, pen] / u.sum()
+                        votes[late, bk.bank_of[p], bk.rows[p][pen], g15[pen]] += GIVES_WAY.get(t, 1) * u[p, pen] / u.sum()
     every, banks = votes.sum(0), S.banks_of(bk, 0)
     every = np.concatenate([every, votes[1, 1:2]])                       # (a fifth row: bank 1's from the first lift on)
     every[1] = votes[0, 1]
@@ -341,6 +345,7 @@ WHAT.update(FB="the fireball: the sniper's (shot 3) and $2A's cannon (shot 8, di
             TURRET="the turret $1F: + frame - 1 (1-7), from the object's x, y, while its piece stands on the lines N8_TUR_Y0 to N8_TUR_Y1",
             TURTOP="the same on the HUD's lines, above and under those: + frame - 1, in bank 1",
             BAR="the bar $11: + frame - 1 (1-6, a seventh in the table: its length), from the object's x, y",
+            SOLF="the solids by type while layer A holds the robots (N8_FIGHT_CY's rule), in SOL's place: 6F's small can (2) and crate (11) without bank 3, the rest SOL's own",
             CAGE="a lift's cage, whole, from the lift's x, y (its corner stands at x - 15, y - 79)",
             EDFL="the flash at ED-209's gun, from its shell's first place: + 2 x (gun + 3 x facing) + picture (0 in the shell's first tick, none in its second, 1 in its third)")
 
@@ -371,8 +376,6 @@ def write_objects(bk, L, gm, gm_late, gm_rep, tm, at_m, b1at, b3at, mid_at, tur_
         nm = {"laser": "BEAM", "spike": "SPIKE"}[name]
         o += [eq(f"N8_{nm}H", h, "rows"), eq(f"N8_{nm}DX", dx), eq(f"N8_{nm}DY", dy), f"n8_{nm.lower()}:"]
         o += [db("", L["grid"][typ][f].ravel()).replace(":", " ", 1) + f"    ; frame {f}" for f in range(LY.FRAMES)]
-    R, inv = L["robots"], C.COLS
-    del inv
     o += ["; --- layer A in the fight (palette bank 3): the two big robots. rob8n holds the names of the pictures that face right, 15 columns a row, 2 B each, small",
           "; numbers (0 empty, 1 on): the olive robot's frames 1-8 (N8_R0B B each), then ED-209's (N8_R1B B each): 3 x (frame - 1) + gun, then the six of the dying one:",
           "; 24 + 3 x (bob / 3 - 1) + gun (its body is frame 1, its gun stays where it was: bob 3 or 6 px up).",
@@ -408,7 +411,6 @@ def write_objects(bk, L, gm, gm_late, gm_rep, tm, at_m, b1at, b3at, mid_at, tur_
           "; what stands there",
           eq("N8_SC_MID", 3), eq("N8_SC_MIDAT", mid_at), eq("N8_SC_B1", SC_B1), eq("N8_SC_B1N", len(S.FREE1)), db("n8_sc_b1at", [b1at[e] for e in S.FREE1])]
     (NEW / "v9k8.inc").write_text("\n".join(o) + "\n")
-    del R
 
 
 if __name__ == "__main__":

@@ -2,7 +2,8 @@
 """oc3_state.py: a moment of oc1's captures of round 8 as the engine's state for v9pic8.py (rounds 4's, 5's and 7's readers for this map).
 
     Moments(run).state(tick) -> {"cam", "objs": [[number, x, y, flags]], "behind": [...], "grid": [[kind, x, y, frame]],
-                                 "robots": [[which, x, y, facing, body, gun, bob, flash]], "text", "owners", "notes", "depth"}
+                                 "fight": from the tick the big robots are made on, "robots": [[which, x, y, facing, body, gun, bob, flash]],
+                                 "text", "owners", "notes", "depth"}
 
 objs: front first, as round 7's state has them; flags bit 0: the hit flash. behind: for each, whether it is a sprite behind layer A (bit 5
 of its attributes): what the arcade draws before the beam or the spike that it touches; what touches none goes by its list (whoever the
@@ -41,22 +42,31 @@ class Moments(ST7.Moments):
                 gs[i] = (ow, [c[:4] + ((c[4] - q["x"] + 256) % 512 - 256 + q["x"],) + c[5:] for c in cs])
         return gs
 
+    def fight(self, t):
+        """Whether the big robots have been made: from that tick to the round's end the robots' layer and the fight's bottom group are on (while the
+        camera is high enough: v9pic8.py), also in the ticks between the last one's end and the round's."""
+        if not hasattr(self, "_made"):
+            self._made = min((k for k, tr in self.run.trace.items() if any(q["type"] in C.BOSSES for q in tr["objs"].values())), default=1 << 30)
+        return t >= self._made
+
     def shots(self, add, ow, cs, t, notes):
-        """Round 7's, with the flash at ED-209's gun that a shell (type 5) of its own shows in its first and third tick."""
+        """Round 7's, with the flash at ED-209's gun that a shell (type 5) of its own shows in its first and third tick, before the shell (or before its
+        spark, when it strikes at the muzzle)."""
         fl = [c for c in cs if c[0] in S.EDFL_CODES]
-        if fl:
-            q = next(p for p in self.run.trace[t]["projs"] if int(p[0]) == int(ow[1:]))
-            sx, sy, here = int(float(q[10])), int(float(q[11])), {(c[0], c[2], c[3], c[4], c[5]) for c in fl}
-            k = next((k for k in range(12) if here == {(c[0], c[2], c[3], sx + c[4], sy + c[5]) for c in S.edfl_cells(k)}), None)
-            if k is None:
-                notes.append((ow, "ED-209's flash", q[5], sorted((hex(c[0]), c[2], c[4] - sx, c[5] - sy) for c in fl)))
-            else:
-                add(self.n7("EDFL", k), sx, sy, False, ow)
-                self.rules[("ED-209's flash: number", k, "direction", int(q[5]), "gone" if int(q[7]) else "")] += 1
-            cs = [c for c in cs if c[0] not in S.EDFL_CODES]
-            if not cs:
-                return True
-        return super().shots(add, ow, cs, t, notes)
+        if not fl:
+            return super().shots(add, ow, cs, t, notes)
+        rest = [c for c in cs if c[0] not in S.EDFL_CODES]
+        done = super().shots(add, ow, rest, t, notes) if rest else True
+        q = next(p for p in self.run.trace[t]["projs"] if int(p[0]) == int(ow[1:]))
+        sx, sy, here = int(float(q[10])), int(float(q[11])), {(c[0], c[2], c[3], c[4], c[5]) for c in fl}
+        k = next((k for k in range(12) if here == {(c[0], c[2], c[3], sx + c[4], sy + c[5]) for c in S.edfl_cells(k)}), None)
+        if k is None:
+            notes.append((ow, "ED-209's flash", q[5], sorted((hex(c[0]), c[2], c[4] - sx, c[5] - sy) for c in fl)))
+        else:
+            add(self.n7("EDFL", k), sx, sy, False, ow)
+            self.rules[("ED-209's flash: number", k, "direction", int(q[5]), "gone" if int(q[7]) else "")] += 1
+        self.rules[("ED-209's flash before the shell", cs.index(fl[0]) >= len(rest))] += 1
+        return done
 
     def cage_groups(self, cs):
         """The lifts' cages in one group: each its ten cells in the arcade's order (a cell off the screen is not in the list)."""
@@ -181,7 +191,7 @@ class Moments(ST7.Moments):
             if s is None:                                          # it touches nothing: people and solids behind, the rest before
                 s = (ow[0] == "o" and typ.get(ow) not in (0x0E, 0x1E)) or ow[0] == "c"
             st["behind"].append(bool(s))
-        st["depth"] = pairs
+        st["depth"], st["fight"] = pairs, self.fight(t)
         del st["boss"], st["covers"]
         return st
 
