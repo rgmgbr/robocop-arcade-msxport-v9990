@@ -108,6 +108,8 @@ MEANT = [
     ("far19", "sd_tab", 12, "sd_tab", 13, "tools/mkrom.py's table of the solids: map 6's bank, back in the ROM"),
     ("far7", "sih7", 0, "sih8", 3, "msx/far7.asm, a set-up: whose gate gives the slots: one map more asked for, by every map but 3 and 4 (its last 7 bytes: behind the recorded length)"),
     ("far30", "mp_row", 17, "mp_row", 18, "msx/v9k/v9rset.asm, a set-up: maps 5 and 6 leave here (ret nc), not 5 alone (ret z)"),
+    # oc2b (2026-12-23), round 8's own head. Shown equal in play by tools/v9k/oc2/r8guard.py: rounds 1 and 2, every byte of a tick's memory, its picture and its time
+    ("far30", "mpr0", 6, "mpb1", 30, "msx/v9k/v9rset.asm: whose head a map has, map 6's own: once a set's load, one question more, in the eight NOPs behind it"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

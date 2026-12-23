@@ -89,6 +89,8 @@ PALETTE = {
     ("v9bflow.asm", "scr1"): "a line's blank, as bw_run (STAGE CLEAR)",
     ("v9map4.asm", "r4_p17"): "a set-up: the display off",
     ("v9map5.asm", "r4_p17"): "a set-up: the display off", ("v9map7.asm", "r4_p17"): "a set-up: the display off", ("v9rset.asm", "mpr0"): "a set-up: the display off",
+    ("v9rset.asm", "mpr1h"): "as mpr0 (round 8's label before the same writes)",
+    ("v9pic8.asm", "m8_win"): "round 8's windows: a whole frame after the display's end, the lines off (msx/v9k/v9shut4.asm s8_win; chip.py rule 7 sees it)",
     ("v9boot.asm", "vo4"): "the frame's blank (the opening's end)", ("v9boot.asm", "vbp4"): "the frame's blank (vb_palw waits for VR)",
     ("v9pal2.inc", "v9_pald"): "black over black, the display off: the openings and GAME OVERs of rounds 2, 4 and 5",
     ("v9pal2.inc", "v9_1pal"): "a line's blank (bw_run's own line); past its cap at once: the display is off, or (READY?'s end) nothing shows the two entries",
@@ -101,7 +103,7 @@ PALETTE = {
     ("v9bonus.asm", "b9c1"): "a line's blank, as bw_run",
 }
 # (rules 17, 18) the V9990's frame and line interrupt, by the sources: where its work starts, by file. The tables that give one of its calls another target
-# (`dw X31_vqt2+3+1, 2, ROUTINE`, `dw H4_VBL, 3` and a jump) are followed by themselves; so are the operands of the maps' tables that this list names
+# (`dw X31_vqt2+3+1, 2, ROUTINE`, `dw H4_VBL, 3` or `dw H8_ROB, 3` and a jump) are followed by themselves; so are the operands of the maps' tables that this list names
 ROOTS = [("v9r.asm", "v9_irq", "the play of every round"), ("v9front.asm", "fv_vbl", "the front, the story, the end"),
          ("v9bonus.asm", "b9_vi", "the bonus round"), ("v9bonus.asm", "b9_v9", "the bonus round")]
 LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here)
@@ -110,7 +112,8 @@ LAST = "v9_pic"                         # (v9r.asm: v9_irq's own labels end here
 SITES = {"mp_scw": ("v9ovf.asm", "scroll_w2"), "mp_wxo": ("v9ovf.asm", "m2_wxo")}
 # names whose code stands under another label: a routine's copy in RAM, or its place told by an equ (page 0's jump table: msx/v9k/v9rjt.inc). A call of a name that is
 # neither here nor a label is a fault: the walk would be blind there. (None: what may stand there is followed by the tables that put it there)
-ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "M7_VI": "h7_vi", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i"}
+ALIAS = {"V9_ILH": "ilh_rom", "H4_VBL": None, "M5_MID": "h5_mid", "M7_VI": "h7_vi", "r0_setil": "set_il", "r0_wadr": "wadr", "r0_wadri": "wadr_i",
+         "M8_VBL": "h8_vbl", "M8_SEND": "h8_snd", "H8_ROB": "h8_rob", "M8_VI": "h8_vi"}                        # (round 8's: msx/v9k/v9pic8.asm m8_ovl)
 # what the interrupt runs and may map a bank, each with why that is right
 MAY_MAP = {
     "snd_isr": "the music that a V9958's VBL left meanwhile (V9_BUSY): that VBL cannot come amid a refill (V9_GATE sends it back), so the driver's banks lie over none",
@@ -206,9 +209,9 @@ def interrupt(texts, reached=None):
                 todo += laid(n, i, ls, m, f"{n}'s", bad)
             elif m:
                 hooks.setdefault(m[1], []).append((n, i, ls, m))
-            if re.search(r"\bdw H4_VBL,\s*3", ln):
+            if h := re.search(r"\bdw (H4_VBL|H8_ROB),\s*3", ln):  # (H8_ROB: round 8's second hook in the same blank)
                 m = re.search(r"(?:jp|dw) (\w+)", " ".join(ls[i + 1:i + 3]))
-                todo.append((n, m[1], f"{n}'s H4_VBL: {m[1]}"))
+                todo.append((n, m[1], f"{n}'s {h[1]}: {m[1]}"))
     for start in todo:                                        # (each start by itself: the fault tells its own way)
         go, seen = [start], set()
         while go:

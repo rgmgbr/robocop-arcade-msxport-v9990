@@ -35,6 +35,27 @@ def bank(n):
     return lab, Path(PRE + ".rom").read_bytes()[lab[f"FAR{n}_BANK"] * 8192:][:8192]
 
 
+class Walk(unittest.TestCase):
+    """the walk from the V9990's interrupt (tools/v9k/hv1/v9rules.py, rule 17) goes through this round's blank, and through what is laid at its second hook"""
+    def test_the_rules_follow_the_blank(self):
+        sys.path[:0] = [str(ROOT / "tools/v9k/hv1")]
+        import v9rules
+        texts, reached = list(v9rules.sources(ROOT)), set()
+        self.assertEqual(v9rules.interrupt(texts, reached), [])
+        self.assertLessEqual({"h8_vbl", "h8_snd", "h8_vi"}, reached)         # (h8_rob is the end of h8_vbl)
+        pic = next(t for r, t in texts if r.endswith("/v9pic8.asm"))
+
+        def told(name, line):
+            """a bank mapped behind the label NAME"""
+            self.assertEqual(pic.count(f"\n{name}:"), 1)
+            wrong = pic.replace(f"\n{name}:", f"\n{name}: ld (09000h),a\n       ", 1)
+            return [b for b in v9rules.interrupt([(r, wrong if r.endswith("/v9pic8.asm") else t) for r, t in texts]) if "maps a bank" in b and line in b]
+        for name, way in (("h8_vbl", "H4_VBL: h8_vbl"), ("h8n1", "h8_vbl > h8_snd"), ("h8f1", "h8_vbl > h8_snd"), ("h8_vi", "m4_vi > M8_VI")):
+            self.assertTrue(told(name, way), name)
+        laid = [(r, t + "\n        dw H8_ROB, 3\n        jp x8_rob\nx8_rob: ld (09000h),a\n        ret\n" if r.endswith("/v9pic8.asm") else t) for r, t in texts]
+        self.assertTrue([b for b in v9rules.interrupt(laid) if "H8_ROB: x8_rob" in b])
+
+
 @unittest.skipUnless(PRE and (R8 / "v9h.bin").exists(), "no build with round 8's pictures")
 class Flash(unittest.TestCase):
     MEN = (0x02, 0x0F, 0x1D, 0x2B)                                          # who is drawn through the table on this map, but $01, which en_damage leaves out
