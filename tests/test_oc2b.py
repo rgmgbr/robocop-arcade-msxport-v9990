@@ -316,9 +316,10 @@ class Picture(unittest.TestCase):
                 self.assertEqual(a, b)
                 self.assertGreater(sum(map(bool, a)), 2)
 
-        def kept(b):                                                         # (a wrong input: the byte stays as it is)
-            at = b.rom.index(bytes((0x32, lab["sat_n"] & 255, lab["sat_n"] >> 8)), lab["FAR53_BANK"] * 8192 + lab["m8_names"] - 0xA000)
-            b.buf[at], b.buf[at + 1], b.buf[at + 2] = 0, 0, 0
+        def kept(b):                                                         # (a wrong input: the byte is taken as it is: msx/v9k/v9pic8.asm m8_pic)
+            at = b.rom.index(bytes((0x3A, lab["sat_n"] & 255, lab["sat_n"] >> 8, 0x20, 1)), lab["FAR53_BANK"] * 8192 + lab["m8_pic"] - 0xA000)
+            self.assertLess(at, lab["FAR53_BANK"] * 8192 + lab["m8pc1"] - 0xA000)
+            b.buf[at + 3] = 0x18
         a, b = first(200, kept)
         self.assertNotEqual(a, b)
 

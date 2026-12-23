@@ -215,9 +215,12 @@ class Data(P7.Data):
         return p
 
     def scene(self, cam):
-        """The scene's number by the camera's place."""
-        cx, cy = cam
-        return [i for i, (kx, ky, b) in enumerate(self.scenes) if cx >= kx and (cy + 36 - 292) // 4 < ky][-1]
+        """The scene's number by the camera's y."""
+        return sum(cam[1] < self.o[k] for k in ("N8_SCNCY", "N8_SCNCY2"))
+
+    def late(self, cam):
+        """Bank 1's colours change once, with scene 1."""
+        return self.scene(cam) > 0
 
     def low_index(self, state):
         if self.fight(state):

@@ -13,8 +13,6 @@ m8_names:
         ld bc,M8_WN-1
         ld (hl),0
         ldir
-        xor a                   ; (no sprite of a last picture in the first one's blank: the power-on's byte would leave its spikes to the second. m8_pic)
-        ld (sat_n),a
         ld a,2                  ; (the first picture says whose layer A is, whatever its bank is now: m8_pwc)
         ld (m8_pw),a
         call m8_kw
@@ -49,8 +47,12 @@ m8n2:   ld de,M8_NQ             ; (a buffer here)
 ; been shown): DE = the queue's next place all along
 m8_pic: ld hl,M8_NQ
         ld (m8_qp),hl
-        ld a,(sat_n)            ; the lines that the blank has for names: what the last picture's sprites leave (msx/v9k/v9ram8.inc M8_LINES)
-        rrca
+        ld a,(m8_pw)            ; the lines that the blank has for names: what the last picture's sprites leave (msx/v9k/v9ram8.inc M8_LINES)
+        cp 2
+        ld a,(sat_n)
+        jr nz,m8pc1
+        xor a                   ; (oc7: the round's first picture: there is no last one, and sat_n is still what the memory had at the power-on)
+m8pc1:  rrca
         rrca
         rrca
         and 31

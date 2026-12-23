@@ -63,7 +63,7 @@ its two cheat twins and the 8 key at START.
 
 ### 3.2 The colours
 
-Bank 0 the scenery's and the cages', with one cut by the height, at camera y 900 in the first lift: its entry 12 is the teal of 1F's glass bricks under it and the signs' red above, and bank 1's 4, 8, 13 and 14 go from the sniper to the dome robots there. Layer A wears bank 1 in the walk; in the fight bank 3: both robots in 12 shared colours and 3 greens (mean loss 1.8 dE; 3.4 and 3.9 with 7 and 8 colours of their own: oc3). The crowd's banks as rounds 4 to 7 have them, so that their cells are shared byte for byte. The user is shown a picture before a colour that the arcade does not have is taken for a
+Bank 0 the scenery's and the cages', with one cut by the height, at camera y 900 in the first lift: its entry 12 is the teal of 1F's glass bricks under it and the signs' red above, and bank 1's 4, 8, 13 and 14 go from the sniper to the dome robots there. A second cut at camera y 329, in the last lift: entry 9 is the keypads' green light under it and, over it, the yellow of the black and yellow stripes beside the top floor's shaft, the map's only yellow, which had gone to a green (nothing shows on both sides of its cut). Layer A wears bank 1 in the walk; in the fight bank 3: both robots in 12 shared colours and 3 greens (mean loss 1.8 dE; 3.4 and 3.9 with 7 and 8 colours of their own: oc3). The crowd's banks as rounds 4 to 7 have them, so that their cells are shared byte for byte. The user is shown a picture before a colour that the arcade does not have is taken for a
 character.
 
 ### 3.3 The memory
