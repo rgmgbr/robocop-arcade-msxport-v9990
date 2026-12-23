@@ -11,8 +11,8 @@ build/v9k/r8, its form in build/archive/oc3/format.md). OUT (build/v9k/game8) ge
 what the ROM holds (the Makefile's V9R8BANKS, V9R8TAILS):
 - v9h.bin: the head with its map table and its two scenes (tools/v9k/m2d/v9mt.py build_mt), five banks side by side, and in the last one, behind the
   head, the scenery's maps (maps8.bin without its first 64 bytes): V9H8;
-- ce9, scn, wr2, rb0, rb1, rbn (.zx0): round 8's own cells (the page 9 of 127), the scenery's patterns, layer A's of the walk with the last of the
-  robots' behind them (one segment), the robots' two others, the robots' names: V8CE9, V8SCN, V8WR2, V8RB0, V8RB1, V8RBN;
+- ce9, cea, scn, wr2, rb0, rb1, rbn (.zx0): round 8's own cells (the pages 9 and 10 of 127), the scenery's patterns, layer A's of the walk with the last of the
+  robots' behind them (one segment), the robots' two others, the robots' names: V8CE9, V8CEA, V8SCN, V8WR2, V8RB0, V8RB1, V8RBN;
 
 and what the sources include where V9R8 is 1:
 - v9p8.inc: each item's bank and address, map 6's values of the equates that the engine knows by map 1's (P4_), the objects' numbers (N8_ and, for
@@ -35,7 +35,7 @@ from mkv9p7 import pens  # noqa: E402
 
 BANK = 8192
 SEG = 15 * 1024             # what a segment holds in whole KB: from its 0080h on (msx/v9k/v9ram4.inc R4_WIN)
-PAGES = {1: "R4_CSEG1", 2: "R4_CSEG2", 3: "R4_CSEG3", 7: "R7_CSEG7", 9: "R7_CSEG8"}     # the own cells' pages of 127 that round 8 asks for
+PAGES = {1: "R4_CSEG1", 2: "R4_CSEG2", 3: "R4_CSEG3", 7: "R7_CSEG7", 9: "R7_CSEG8", 10: "R4_CSEG0"}   # the own cells' pages of 127 that round 8 asks for
 
 
 def main(argv):
@@ -82,7 +82,7 @@ def main(argv):
 
     # --- the streams, one a segment: oc3's own, but for layer A's patterns in the walk, which the last of the robots' share
     size = {}
-    for name, src, want in (("ce9", "cells8_0", None), ("scn", "scen8_0", 12288), ("rb0", "rob8_0", SEG), ("rb1", "rob8_1", SEG), ("rbn", "rob8n", 16200)):
+    for name, src, want in (("ce9", "cells8_0", None), ("cea", "cells8_1", None), ("scn", "scen8_0", 12288), ("rb0", "rob8_0", SEG), ("rb1", "rob8_1", SEG), ("rbn", "rob8n", 16200)):
         z = (r8 / f"{src}.zx0").read_bytes()
         u = zx0.unpack(z)
         assert (len(u) <= 127 * 128) if want is None else len(u) == want, (src, len(u))
@@ -94,13 +94,13 @@ def main(argv):
     (out / "wr2.zx0").write_bytes(z)
     size["wr2"] = (len(z), len(walk + last))
     assert N["N8_R1AT"] + 14 * N["N8_R1B"] + 16 * N["N8_R1B"] == size["rbn"][1] == 16200, "the robots' names"
-    zt = [(PAGES[1], "V4_CEL1"), (PAGES[2], "V4_CEL2"), (PAGES[3], "V4_CEL3"), (PAGES[7], "V7CE0"), (PAGES[9], "V8CE9"),
+    zt = [(PAGES[1], "V4_CEL1"), (PAGES[2], "V4_CEL2"), (PAGES[3], "V4_CEL3"), (PAGES[7], "V7CE0"), (PAGES[9], "V8CE9"), (PAGES[10], "V8CEA"),
           ("R4_FSEG0", "V8WR2"), ("R4_BSEG", "V8SCN"), ("R4_ASEG0", "V8RB0"), ("R4_ASEG1", "V8RB1"), ("R4_ASEG2", "V8RBN")]
     o, lab = [], "ld_zt:  "
     for s, b in zt:
         o += [f"{lab}db {s}, " + (f"{b}_B" if b[:3] == "V4_" else f"{b}_BANK"), "        dw " + (f"{b}_A" if b[:3] == "V4_" else f"{b}_AT")]
         lab = "        "
-    inc("T8_ld_zt.inc", o + [f"LD_ZN:  equ {len(zt)}", "ld_segs: db " + ", ".join(PAGES.get(k, "0") for k in range(10)) + "    ; the own cells' pages: 0, 4 to 6 and 8 are never asked for"])
+    inc("T8_ld_zt.inc", o + [f"LD_ZN:  equ {len(zt)}", "ld_segs: db " + ", ".join(PAGES.get(k, "0") for k in range(11)) + "    ; the own cells' pages: 0, 4 to 6 and 8 are never asked for"])
 
     # --- the HUD's stretches under round 4's names: the walk, the fight, the walk with the red bar
     low = re.sub(r"\br8low_", "jy3low_", (r8 / "r8low.inc").read_text()).replace("R8LOW_N:", "JY3LOW_N:")

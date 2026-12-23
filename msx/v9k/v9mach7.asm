@@ -872,6 +872,9 @@ m7_ro1:                         ; (oc2b) IX = one that is there
         cp 9
         ret nc
         ld hl,N7_ROBOT
+        if V9R8
+        call m8_rtop            ; (oc2b) under the weapon's icon: N8_ROBTOP (msx/v9k/v9pic8.asm)
+        endif
 m7r2:   call m7_no
         ld a,(ix+en_flash-en_on)
         ld l,(ix+en_x-en_on)

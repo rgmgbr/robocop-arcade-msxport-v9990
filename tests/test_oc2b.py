@@ -230,6 +230,22 @@ class Picture(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn(name, self.course("die_boss", patch=f, a=2100, step=20).err)
 
+    def test_a_dome_robot_under_the_weapons_icon(self):
+        """on the HUD's top lines one of his greys is the icon's blue until MID gives it back: N8_ROBTOP. No run of MAME's has one there, the walks by chance do"""
+        for noise in (21, 5, 31):
+            c = self.course("loose1", a=2400, noise=noise)
+            self.assertEqual(self.wrong(c), ([], {}))
+            if c.seen["robot in the HUD's lines"] > 20:
+                break
+        self.assertGreater(c.seen["robot in the HUD's lines"], 20)
+
+        def itself(b):                                                       # (a wrong input: he keeps his own record there)
+            lab = labels(PRE + ".far53.labels")
+            at = lab["FAR53_BANK"] * 8192 + lab["m8rt1"] - 0xA000 - 5
+            assert b.rom[at:at + 3] == bytes((0x38, 3, 0x21)), "m8_rtop's jump"
+            b.buf[at + 1] = 0
+        self.assertGreater(len(self.wrong(self.course("loose1", a=2400, noise=noise, patch=itself))[0]), 10)
+
     def test_each_of_the_rounds_own_objects_is_missed(self):
         """one of each kind left out of the model's list, in a picture of its own: the ROM has drawn it, and the check says so"""
         left, at = set(self.OWN), {}

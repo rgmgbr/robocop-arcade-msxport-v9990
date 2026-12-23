@@ -110,7 +110,7 @@ Data.glyph = glyph
 
 
 class Check(r7pix.Check):
-    KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF")
+    KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF", "ROBTOP")
 
     def __init__(self, prefix):
         self.prefix = str(prefix)
@@ -320,7 +320,7 @@ class Check(r7pix.Check):
         return False
 
     def places(self, p, objs, cam, fight):
-        """the numbers that go by the place: a turret's piece on the HUD's lines, a solid while layer A is the robots'"""
+        """the numbers that go by the place: a turret's piece and a dome robot on the HUD's lines, a solid while layer A is the robots'"""
         o, out = self.o, []
         for n, x, y, f in objs:
             if not isinstance(n, str) and o["N8_TURRET"] <= n < o["N8_TURRET"] + 7:
@@ -328,6 +328,10 @@ class Check(r7pix.Check):
                 if not o["N8_TUR_Y0"] <= y + oy - cam[1] - 36 <= o["N8_TUR_Y1"] - 15:
                     self.seen["turret in the HUD's lines"] += 1
                     n += o["N8_TURTOP"] - o["N8_TURRET"]
+            elif not isinstance(n, str) and o["N8_ROBOT"] <= n < o["N8_ROBOT"] + 9:
+                if y - cam[1] - 36 < o["N8_ROB_Y0"]:
+                    self.seen["robot in the HUD's lines"] += 1
+                    n += o["N8_ROBTOP"] - o["N8_ROBOT"]
             elif fight and not isinstance(n, str) and o["N8_SOL"] <= n < o["N8_SOL"] + 16:
                 n += o["N8_SOLF"] - o["N8_SOL"]
             out.append([n, x, y, f])
@@ -528,8 +532,11 @@ class Check(r7pix.Check):
             n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())
             self.arc["equal"] += not n
             self.arcs.append((t, n))
-            plain = lambda n: n - self.o["N8_TURTOP"] + self.o["N8_TURRET"] if not isinstance(n, str) and self.o["N8_TURTOP"] <= n < self.o["N8_TURTOP"] + 7 \
-                else n - self.o["N8_SOLF"] + self.o["N8_SOL"] if not isinstance(n, str) and self.o["N8_SOLF"] <= n < self.o["N8_SOLF"] + 16 else n                 # noqa: E731
+            def plain(n):                                       # (the numbers that go by the place, as MAME's list has them)
+                for w, v, k in (("TURTOP", "TURRET", 7), ("ROBTOP", "ROBOT", 9), ("SOLF", "SOL", 16)):
+                    if not isinstance(n, str) and self.o["N8_" + w] <= n < self.o["N8_" + w] + k:
+                        return n - self.o["N8_" + w] + self.o["N8_" + v]
+                return n
             self.lists(t, s, [[plain(q[0])] + q[1:] for q in objs])
             a, b = (collections.Counter(tuple(q) for q in w if self.in_view(q, cam)) for w in (s["grid"], grid))
             for what, q in (("the grid: in both", a & b), ("the grid: MAME's alone", a - b), ("the grid: the ROM's alone", b - a)):

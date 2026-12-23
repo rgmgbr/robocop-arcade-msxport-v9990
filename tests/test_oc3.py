@@ -33,7 +33,7 @@ from test_jy3 import BANK, Head, asm, equates, swaps  # noqa: E402
 BUILD = Path(os.environ.get("BUILD") or ROOT / "build") / "v9k"
 G4, G5, G7, G8 = BUILD / "game4", BUILD / "game3", BUILD / "r7", BUILD / "r8"
 SHARED7 = ("ROBO3", "BLAST", "SPARK", "SOL", "MARK", "W2", "FBF2", "W3", "FB", "FBF", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOB", "LOBF")
-OWN = {"CAGE": 1, "EDFL": 12, "TURTOP": 7, "SOLF": 16}
+OWN = {"CAGE": 1, "EDFL": 12, "TURTOP": 7, "SOLF": 16, "ROBTOP": 9}
 TYPES = (1, 2, 0xE, 0xF, 0x1D, 0x2B)
 WINDOW = 16384                                  # a stream's most: the ROM's window
 # where the arcade has them (oc1's arcade.md): the beams' and the spikes' places; the robots' reach in the fight
@@ -123,6 +123,18 @@ def check_objects(t, r):
     for i in range(7):                                                              # a turret: one piece, at one place in both sets, bank 2 and bank 1
         (p, b, f, x, y), (p1, b1, f1, x1, y1) = (r.d.rec(r.d.number(r.o[k] + i))[0] for k in ("N8_TURRET", "N8_TURTOP"))
         t.assertEqual((b, b1, (f, x, y)), (2, 1, (f1, x1, y1)), i)
+    for i in range(9):                                                              # a dome robot: the same dots in both sets, but for the entries of the
+        for q, q1 in zip(*(r.d.rec(r.d.number(r.o[k] + i)) for k in ("N8_ROBOT", "N8_ROBTOP")), strict=True):          # weapon's icon (HUD, part 1)
+            c, c1 = r.d.cell(q[0]), r.d.cell(q1[0])
+            t.assertEqual((q[1:], q[1]), (q1[1:], 1), i)
+            t.assertEqual(set(c1[c != c1].tolist()) | {2}, {2}, i)
+            t.assertTrue(set(c[c != c1].tolist()) <= {r.o["N8_ICP14"], r.o["N8_ICP15"]} and not {r.o["N8_ICP14"], r.o["N8_ICP15"]} & set(c1[c1 > 0].tolist()), i)
+    types = {5} | {int(q[1]) for q in (ln.split() for ln in (BUILD.parent / "conv/m27/stage6.solids").read_text().splitlines()) if q[0] == "obj" and q[6] in "01"}
+    t.assertEqual(types, {0, 1, 2, 3, 5, 11})                                       # (5 the sniper's rifle, which msx/far10.asm x_rfly lays)
+    for i in range(16):                                                             # the solids: one that round 8 has shows its own picture
+        a = r.ent[r.o["N8_SOL"] + i]
+        t.assertEqual(a == r.ent[r.o["N8_SOL"] + 11], i in (4, 11, 12, 14, 15), i)
+        t.assertFalse(i in (4, 12, 14, 15) and i in types, i)
 
 
 def check_store(t, r):
@@ -132,7 +144,7 @@ def check_store(t, r):
     t.assertEqual([i for i in empty if r.h.stk[i] != 0xFFFF], [])
     t.assertTrue(all(v >> 2 in r.d.store for v in ids))
     pages = {((v >> 2) - 4096) // 127 for v in ids if v >> 2 >= 4096}
-    t.assertEqual(pages, {1, 2, 3, 7, 9})
+    t.assertEqual(pages, {1, 2, 3, 7, 9, 10})
     t.assertEqual(r.js["cells"]["first_id"], 4096 + 127 * 9)
 
 
@@ -365,8 +377,10 @@ class Data8(unittest.TestCase):
                  "scenes": text("v9k_scenes.inc", row, row[:row.rindex(" ")] + " 9,"),
                  "bands": word("v9h.bin", e["V9_SW_MID"] + 3, 0x0101)}
         self.assertEqual(set(wrong), set(CHECKS))
-        for k, do in wrong.items():
-            with self.subTest(k), tempfile.TemporaryDirectory() as tmp:
+        more = [("objects", word("v9h.bin", ent + 2 * (o["N8_ROBTOP"] + 8), r.h.ent[o["N8_ROBOT"] + 8])),           # (a robot that keeps the icon's entry;
+                ("objects", word("v9h.bin", ent + 2 * (o["N8_SOL"] + 2), r.h.ent[o["N8_SOL"] + 11]))]                # a can shown as a crate)
+        for i, (k, do) in enumerate([*wrong.items(), *more]):
+            with self.subTest(k, i=i), tempfile.TemporaryDirectory() as tmp:
                 g = Path(tmp) / "r8"
                 shutil.copytree(G8, g)
                 do(g)

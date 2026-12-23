@@ -1602,8 +1602,8 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         ld a,FAR37_BANK
         jp fx_far
         if V9R7
-        if V9R8                 ; (oc2b) the pages 1, 2, 3, 7 and 9: no record names a cell of another
-m4_segs: db 0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, 0, R7_CSEG8
+        if V9R8                 ; (oc2b) the pages 1, 2, 3, 7, 9 and 10: no record names a cell of another
+m4_segs: db 0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, 0, R7_CSEG8, R4_CSEG0
         else
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, R7_CSEG8
         endif
