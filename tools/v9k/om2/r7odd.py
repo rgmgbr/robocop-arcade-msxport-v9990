@@ -7,6 +7,7 @@ MOMENT: what happens, and when:
         explosions), end (their last ticks), gone (the tick that finds nothing of him), clear (STAGE CLEAR stands)
     die_: RoboCop dies there, lives on and the course goes on to its end; over_: with his last life: GAME OVER, then a new game at round 7 by its key, played to the boss's end
     time_: the clock stands at 0:01 there: TIME 0:00
+    kill_: the boss's energy is 0 there, with whoever is about him: his death and the clear among them
     again: the course to its end twice in one machine, a game after the other
 Told: the course's log, the pictures, those that are not the model's, what the program or the machine notes; exit 1 with a fault."""
 import argparse
@@ -50,6 +51,8 @@ class Odd(Course):
         if self.what == "f5":
             m.key(*F5, True)
             self.seen["key"] = 6
+        elif self.what == "kill":
+            m.poke(m.b.g["tc_slot"] + 448 + 15, 0)              # (msx/boss5.asm b5_hp)
         elif self.what == "time":
             m.poke("t_min", 0)
             m.poke("t_sec", 1)

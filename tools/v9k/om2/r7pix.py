@@ -258,7 +258,10 @@ class Check(n4chk.Check):
                 x, y = x + j4chk.s8(q[1]), y + j4chk.s8(q[3])
             put("punch", e["V9_EB_BASE"] + 8, x, y)
         for a in (L["DBM_S0"], L["DBM_S1"], L["DBM_S2"], L["DBM_S3"]):          # the robots' bombs: in flight, in the tick of the burst's start (on the ground its place is 24 higher by then), in it
-            if p.b(a) != L["DBM_T"] or p.b(L["J7_SQ"]) & 3:                     # (unseen while the shots wait: he draws his gun or puts it away)
+            if p.b(a) != L["DBM_T"]:
+                continue
+            if p.b(L["J7_SQ"]) & 3:                             # (unseen while the shots wait: he draws his gun or puts it away)
+                self.seen["bomb unseen"] += 1
                 continue
             x, y, calls, w = p.w(a + 3), p.w(a + 6), p.b(a + 10), p.b(a + 11)
             if w & 0x80 and calls:
