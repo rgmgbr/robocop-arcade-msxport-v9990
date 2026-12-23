@@ -4,7 +4,7 @@
     r9pix.py PREFIX RUN... [--from A] [--to B] [--step N] [--noise N] [--opl 0|1] [--gate] [--die] [--bad OUT.png] [--show N] [--arcade] [--after S] [--drift D] [--from8]
         RUN: a MAME run of step ot1's (n9n ...: $OT_RUNS, or ~/msxports-work/v9k/ot1_runs/mame), played in the small machine by its own keys
         (tools/v9k/ot4/r9cmp.py play), or a course of tools/v9k/ot2/r9pilot.py (clear, quiet, idle, lifts, back, die_*, on a cheat build f5_*) or of r9walk.py; the options as r8pix.py's;
-        --from8: into the round by round 8's end instead of by the key
+        --from8: into the round by round 8's end instead of by the key; --slow N: a processor slower by N per cent (tools/v9k/sim/machine.py), so that pictures are left out
 
 For every picture the ROM builds: the list that the rules' bytes ask for, by ot3's numbers (build/archive/ot3/format.md), front to back, written here anew, not
 taken from what the engine drew: its pieces against the sprite table, each entry's place, cell, bank and side of layer A, in order, none missing, none too many;
@@ -89,10 +89,12 @@ class Check(r8pix.Check):
         super().begin(*a)
         self.lock, self.was = None, None
 
-    way8 = False
+    way8, slow = False, 0
 
     def arrive(self, m):
         """by the round's key, or (--from8) by round 8's end after a second and a half of it (F5 on a cheat build): as far as the set-up of round 9's names"""
+        if self.slow:
+            m.L.m_set(m.m, 12, self.slow)
         if not self.way8:
             return super().arrive(m)
         enter(m, 8)
@@ -166,6 +168,7 @@ class Check(r8pix.Check):
     def part(self, p, cam):
         """which part the picture is by the rules' bytes (msx/v9k/v9part9.asm's word, ED-209's end), the city by the camera; what the layers hold unseen must be whole by then"""
         S, R, o = self.S, self.R, self.o
+        self.closing = p.b(self.L["flow"]) != 0                              # (the round's last picture: then black, or the ending's)
         ask, before = p.b(R["m9_ask"]), lambda k: p.s[S[k]]                                                  # (as this picture's drawing began)
         if ask < 2:
             place = "shaft" if cam[1] >= 265 else "row"
@@ -229,6 +232,7 @@ def main():
     ap.add_argument("--noise", type=int, default=0)
     ap.add_argument("--opl", type=int, default=0)
     ap.add_argument("--drift", type=float, default=0.0)
+    ap.add_argument("--slow", type=int, default=0)
     ap.add_argument("--show", type=int, default=6)
     ap.add_argument("--bad", type=Path)
     for k in ("gate", "die", "arcade", "from8"):
@@ -237,7 +241,7 @@ def main():
     fail = 0
     for run in z.runs:
         c = Check(z.prefix)
-        c.drift, c.way8 = z.drift, z.from8
+        c.drift, c.way8, c.slow = z.drift, z.from8, z.slow
         if not run.startswith("n9"):
             c.course(run, z.a, z.b or 10 ** 6, z.step, z.noise, z.opl, 8 if z.bad else 0, z.after, idle=z.idle)
         else:
