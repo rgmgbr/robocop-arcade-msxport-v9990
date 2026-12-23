@@ -156,8 +156,13 @@ x_bonus:                        ; (restart, the front's mode 3: interrupts off, 
         ld a,(st_carry+5)       ; (F13a) round 10: the ending (msx/far13.asm, its own bank)
         cp 10
         jr nz,xb0
+        if V9K                  ; (ote) the V9990's: msx/v9k/v9end.asm end_in
+        ld a,FAR56_BANK
+        ld hl,FAR_AT+3
+        else
         ld a,FAR13_BANK
         ld hl,nd_entry
+        endif
         jp far_go
 xb0:
         if V9K                  ; (bn2) the V9990 edition's set-up, texts and pictures: msx/v9k/v9bonus.asm; it goes on at
