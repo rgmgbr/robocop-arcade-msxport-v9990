@@ -805,6 +805,9 @@ m7b3:   ex de,hl
 ; --- behind the grenades (H4_L3): the floor's spikes, the bridge's lights
 m7_l3:  ld a,(nsat)             ; (om4d) the grenades' group ends here (m7_end)
         ld (m7_ge),a
+        if V9R9
+        jp b9_l3                ; (ot2b) behind him, his shots, the sparks and the grenades, in front of the crowd: ED-209's missiles, then the president,
+        endif                   ; then the kidnapper (msx/v9k/v9boss9.asm)
         if V9R8
         ret                     ; (oc2b: map 6's spikes and beams are layer A's: msx/v9k/v9pic8.asm m8_gr)
         else

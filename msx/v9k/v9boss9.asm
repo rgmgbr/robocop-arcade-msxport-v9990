@@ -34,4 +34,5 @@ b8_eb:                          ; an enemy's shot of another type than 3 and 5
 b8_fl:                          ; the flash at a gun
         ret
 m8_rob: ret                     ; (DE kept) the big robots' names in layer A
+b9_l3:  ret                     ; the missiles, the president, the kidnapper, at H4_L3 (msx/v9k/v9mach7.asm m7_l3)
 b8_ovl: dw 0                    ; pieces over page 0
