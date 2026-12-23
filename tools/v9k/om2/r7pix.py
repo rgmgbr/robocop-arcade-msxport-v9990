@@ -186,8 +186,10 @@ class Check(n4chk.Check):
                 put("bomb's burst", self.ety[0x0E][0] + 6 * (calls >> 2) + 1, x - 1, y + 23)
             else:
                 put("bomb", N("BOMB") + (w >> 1 & 1), x, y + (24 if w & 0x80 and not w & 0x40 else 0))
+        self.groups = [[0, self.ncov], None, [self.ncov, len(out)]]                                          # (what gives way: gives_way)
         self.seen["RoboCop"] += len(me := self.robocop(p)) > 0
         out += me
+        self.groups[1] = [len(out), len(out) + len(gren)]
         for q in gren:
             put("grenade", *q)
         for r in SPIKES:
@@ -343,7 +345,29 @@ class Check(n4chk.Check):
             new += [[self.o["N7_COVER"] + cells[j][2], cells[j][0], cells[j][1], 0] for j in sorted(hit)]
         self.seen["covering cells"] += len(new)
         objs[self.ncov:self.ncov] = new
+        for g in self.groups[1:]:
+            g[0], g[1] = g[0] + len(new), g[1] + len(new)
         return objs
+
+    def gives_way(self, p, objs, cam, blink):
+        """(om4d; msx/v9k/v9mach7.asm m7_end) Where a line of the table has more than 16 sprites, the explosions, the grenades and the shots of both sides (their sparks, the
+        robots' bombs) stand behind everything else, each group for itself when a piece of it stands on such a line, the shots last of all"""
+        sat = np.frombuffer(bytes(p.e(0x3400, 4 * p.e(0x3915)[0])), np.uint8).reshape(-1, 4)
+        n = np.zeros(272, int)
+        for y in sat[(sat[:, 3] & 0x10) == 0, 0].astype(int):
+            at = y + 1 & 255
+            n[(at if at < 212 else at - 256) + 16:(at if at < 212 else at - 256) + 32] += 1
+        n = n[16:228]
+        if bytes(p.e(self.X["LINECNT"], 212)) != bytes(n.astype(np.uint8)):
+            self.bad("the lines' counts", p)
+        if n.max() <= 16:
+            return objs
+        go = []
+        for name, (a, b) in zip(("the explosions", "the grenades", "the shots"), self.groups):
+            if any((n[max(0, q[1]):max(0, q[1] + 16)] > 16).any() for o in objs[a:b] for q in self.pieces(o[0], o[1] - cam[0], o[2] - cam[1] - 36, blink)):
+                self.seen[name + " give way"] += 1
+                go += range(a, b)
+        return [q for i, q in enumerate(objs) if i not in set(go)] + [objs[i] for i in go]
 
     def text(self, p):
         return n4chk.Check.text(self, p)
@@ -371,11 +395,6 @@ class Check(n4chk.Check):
     def shows(self, p, q):
         """whether a piece of an object lies in the window"""
         return bool(list(self.pieces(q[0], q[1] - p.w(self.L["cam_x"]) - 256, q[2] - p.w(self.L["cam_y"]) - 36, p.n & 1)))
-
-    def bullet(self, n):
-        o, e = self.o, self.e
-        return isinstance(n, int) and (0 <= n - e["V9_EBD_BASE"] < 32 or 0 <= n - e["V9_EBF_BASE"] < 16 or 0 <= n - o["N7_SPARK"] < 2 or o["N7_FLAME"] <= n < o["N7_TURRET"]
-                                       or o["N7_SHELL"] <= n < o["N7_SPIKE"] or o["N7_FB"] <= n < o["N7_ROBOT"] or 0 <= n - o["N7_FBF2"] < 9)
 
     def letters7(self, p, first, ns):
         """STAGE CLEAR's sprites' places (msx/v9k/v9text.asm sc_hud: the first behind the HUD's, whose cells are in no key's slot)"""
@@ -575,7 +594,7 @@ class Check(n4chk.Check):
     def look(self, p, frames):
         cam = (p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]))
         blink = p.n & 1
-        objs = self.covers(p, self.objects(p), cam, blink)
+        objs = self.gives_way(p, self.covers(p, self.objects(p), cam, blink), cam, blink)
         if self.spoil:                                          # (tests/test_om2b.py: a fault put into the list, which the check must find)
             self.spoil(objs)
         hold = p.b(self.L["V9_HOLD"])
@@ -586,13 +605,6 @@ class Check(n4chk.Check):
         real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)))
         k = next((i for i in range(max(len(real), len(exp))) if i >= len(real) or i >= len(exp) or real[i][:2] != exp[i][:2] or real[i][3] != exp[i][3]
                   or not (exp[i][4] or real[i][2] in (exp[i][2], 0xFFF))), None)
-        if k is not None and sorted(q[:2] + (q[3],) for q in real) == sorted(q[:2] + (q[3],) for q in exp):
-            order = [q for q in exp if not self.bullet(objs[q[5]][0])] + [q for q in exp if self.bullet(objs[q[5]][0])]
-            if [q[:2] + (q[3],) for q in real] == [q[:2] + (q[3],) for q in order]:                  # (r4_solb: the bullets last where a line of theirs has more than 16)
-                self.seen["the bullets last"] += 1
-                w = sorted(range(len(objs)), key=lambda i: self.bullet(objs[i][0]))
-                objs[:] = [objs[i] for i in w]
-                k = None
         if k is not None:
             self.bad("the table", p, f"entry {k} of {len(real)} for {len(exp)}: {real[k] if k < len(real) else None} for {exp[k][:4] + (objs[exp[k][5]],) if k < len(exp) else None}; camera {cam}")
         m = self.d.draw(st, limit=16)
