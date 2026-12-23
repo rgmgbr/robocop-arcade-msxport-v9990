@@ -94,7 +94,11 @@ ff_sp6: ld a,(st_map)           ; (fsw_k) the floor spike. On maps 6 and 7 each 
         jp c,ff_spike           ; more: MAME n8t 147 and 172, 25 ticks), where FF_COOL is one of 24 ticks for all of them
         ld de,ff_spike
         ld c,1                  ; (the first of its frames that touch)
-        jr ffp1
+        jr z,ffp1
+        bit 0,(ix+FS_F)         ; (ot4) map 7's: its first tick only makes it, its first step is the next one's (obj_17's action 1; MAME n9n 521
+        jr nz,ffp1              ; and 522)
+        set 0,(ix+FS_F)
+        ret
 ff_la6: ld de,ff_laser          ; the ceiling laser, these two maps' alone
         ld c,2
 ffp1:   push de

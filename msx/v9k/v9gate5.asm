@@ -1704,6 +1704,20 @@ r5_rul: call r5_rup             ; (nf4; FAR41's r4_set, at the set's load, the i
         ld hl,r5_ptc            ; the closed rounds keep the bytes that they run (tests/test_jy5.py):
         ld de,X10_pga_fx-RS5_10+4000h
         ld bc,3
+        if J8B                  ; (ot4) on map 7 the lifts' two distances whole: the port's come out one short when the lift is to his right or over
+        call r7_put             ; his feet (msx/lift_far.asm lf_dxn, lfr_ng: the borrow of the subtraction before), so that a cage took him at
+        ld a,(st_map)           ; 16 px and 3 px, the arcade's within 15 and 2 (MAME n9u 3248: he falls past the raised cage)
+        cp 7
+        ret nz
+        ld hl,r7_neg
+        ld de,X29_lf_dxn-RS8_29+4000h
+        ld bc,6
+        call r7_put
+        ld hl,r7_neg
+        ld de,X29_lfr_ng-RS8_29C+4000h
+        ld bc,6
+r7_put:
+        endif
         ld a,i
         push af
         di
@@ -1713,6 +1727,9 @@ r5_rul: call r5_rup             ; (nf4; FAR41's r4_set, at the set's load, the i
         ret po
         ei
         ret
+        if J8B
+r7_neg: db 0AFh, 095h, 06Fh, 09Fh, 094h, 067h   ; (xor a, sub l, ld l,a, sbc a,a, sub h, ld h,a: HL less, exact)
+        endif
 r5_ptc: db 0, 0, 0              ; (nf6) a side probe on a solid in the air puts his x back, its whole part alone, as the arcade's: his fraction
                                 ; goes on (MAME n5kr: half a pixel after the fall beside the last flight, his next knock-back from it)
 r5_rup: include "v9rulp.inc"

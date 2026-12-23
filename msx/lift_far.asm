@@ -112,8 +112,8 @@ lf_dx:                          ; HL = |RoboCop's x - the lift's x|
         or a
         sbc hl,de
         ret nc
-        ex de,hl
-        ld hl,0
+lf_dxn: ex de,hl                ; (ot4: with the borrow of the subtraction above it comes out one short; round 9 has six other bytes here,
+        ld hl,0                 ; msx/v9k/v9gate5.asm r7_neg)
         sbc hl,de
         ret
 
@@ -230,7 +230,7 @@ lf_ride:                        ; FUN_19472: the grab (not riding: within 15 px 
         or a
         sbc hl,de               ; (y - 6) - his y
         jr nc,lfr1
-        ex de,hl
+lfr_ng: ex de,hl                ; (ot4: as lf_dxn)
         ld hl,0
         sbc hl,de
 lfr1:

@@ -258,9 +258,9 @@ g8lf1:  res 4,(hl)
         djnz g8lf1
 g8lf2:  ld a,(st_map)           ; and his distance from a lift to his right comes out one short (msx/lift_far.asm lf_dx: the borrow of its first
         cp 7                    ; subtraction): he took it at 16 px, the arcade's at 15 (MAME n8p 2309). His x is one less there while they
-        ld hl,(rx)              ; tick: on map 6 left of 288, and from 512 left of 736 (its two columns);
+        jr z,g8_lft             ; tick: left of 288, and from 512 left of 736 (map 6's two columns; on map 7 the subtraction itself is mended:
+        ld hl,(rx)              ; msx/v9k/v9gate5.asm r7_neg)
         ld a,h
-        jr z,g8lf5
         dec a
         ld a,l
         jr nz,g8lf3
@@ -271,22 +271,12 @@ g8lf3:  dec h
         jr nz,g8_lft
         cp 736-512
 g8lf4:  jr nc,g8_lft
-g8lfd:  ld hl,rx
+        ld hl,rx
         dec (hl)
         call g8_lft-RS5_43
         ld hl,rx
         inc (hl)
         ret
-g8lf5:  dec a                   ; (ot4) on map 7, whose columns are 288, 384 and 480, while the nearest one is to his right: x to 287, 336 to 383,
-        jr nz,g8_lft            ; 432 to 479 (a call from below reaches 40 px)
-        ld a,l
-        sub 288-256
-        jr c,g8lfd
-g8lf6:  sub 48
-        jr c,g8_lft
-        sub 48
-        jr nc,g8lf6
-        jr g8lfd
 
 g8_lft: ld a,FAR2_BANK          ; (oc8; j5i_lf) msx/robocop.asm lift_w for this map, which always has lifts: their tick in this page (msx/v9k/v9rul8.inc),
         call mapa               ; FAR2 at A000h behind it, as that leaves it

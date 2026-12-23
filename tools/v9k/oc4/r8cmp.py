@@ -201,6 +201,9 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                     lg.Q.append(f"weapon {q['wp']} with {q['ammo']} shots at tick {n}")
                     m.poke("wp_cur", q["wp"])
                     m.poke("wp_ammo", int(q["ammo"], 16))
+                elif ROUND[0] == 9 and p["wp"] and not q["wp"] and m.peek("wp_cur"):     # (ot4: the pilot took it from him, n9t 2512)
+                    lg.Q.append(f"no weapon at tick {n}")
+                    m.poke("wp_cur", 0)
                 for k, t in enumerate((0x2A, 0x2C)):                        # (the runs that end the fight: the pilot has set a robot's energy)
                     e0, e1 = energies(p, t), energies(q, t)
                     if c.robots and e0 and e1 and e0[0] - e1[0] > 12:
