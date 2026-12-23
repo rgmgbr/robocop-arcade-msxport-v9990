@@ -35,7 +35,7 @@ WHY = {                                     # label before the place: what is th
     "sih1": "msx/far7.asm x_si_h2's end (maps 3-7's set-up)", "x_si_h2": "as sih1",
     "x_o0f10": "msx/far10.asm: the slab $12's row of the types' table (map 4's)",
     "g2_gate": "msx/v9k/v9gate.asm: the jump of the maps without a crowd (not 1, not 2)",
-    "g2_oth": "msx/v9k/v9gate.asm: whose gate a map has, but for maps 1 and 2: map 3's is FAR43's (nf2), map 5's FAR47's (om2)",
+    "g2_oth": "msx/v9k/v9gate.asm: whose gate a map has, but for maps 1 and 2: map 3's is FAR43's (nf2), map 5's FAR47's (om2), map 6's FAR51's (oc2)",
     "mp_bank4": "msx/v9k/v9map.asm: map 4's banks", "BANK_A000": "the renderer's code for map 4",
     "sdl1": "msx/cold_far.asm sd_life's end (jystand, the user's order of 2026-12-18): once a lost life, between its closing and its "
             "opening, the jump to sdl_st, which makes him stand",
@@ -102,6 +102,12 @@ MEANT = [
     ("far30", "mpb1", 16, "mpb1", 38, "msx/v9k/v9rset.asm, a set-up: map 1's patterns by their place in the segments that they were unpacked into, not by their bank"),
     ("far30", "mp_zl", 0, "mpu1", 0, "build/v9k/oc0/v9zx.inc and msx/v9k/v9rset.asm mp_unz, round 2's set-up: where its streams and their list stand"),
     ("far30", "rs_rom", 11, "rs_rom", 73, "msx/v9k/v9rset.asm blob_up, a set-up: from those segments through page 1, in the time that the ROM took"),
+    # oc2 (2026-12-23), round 8's way in: once a round's set-up or a map's own entry of a table. Shown equal in play by tools/v9k/oc2/r8guard.py (34 games of rounds 1, 2, 4, 5 and 7 against the
+    # build before: every byte of the memory at every tick, the interrupts' too) and tools/v9k/sim/chance.py --as (rounds 1, 2 and 6)
+    ("far4", "ms_tab", 21, "ms_tab", 22, "tools/mkrom.py's table of the maps' figures: map 6's bank, back in the ROM"),
+    ("far19", "sd_tab", 12, "sd_tab", 13, "tools/mkrom.py's table of the solids: map 6's bank, back in the ROM"),
+    ("far7", "sih7", 0, "sih8", 3, "msx/far7.asm, a set-up: whose gate gives the slots: one map more asked for, by every map but 3 and 4 (its last 7 bytes: behind the recorded length)"),
+    ("far30", "mp_row", 17, "mp_row", 18, "msx/v9k/v9rset.asm, a set-up: maps 5 and 6 leave here (ret nc), not 5 alone (ret z)"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,

@@ -95,6 +95,9 @@ r4_in:                          ; (page 0 on the BIOS, IM 2 and the bonus round'
         push af
         ld a,M7_MAP             ; map 5's set, as at the front's end (msx/v9k/v9boot.asm v9b_fend), its store's keys left
         ld (v9_mreq),a          ; out (fl_go's way: r0_stload's jump on a RET)
+        if V9R8                 ; (oc4) the map from here on: the set's own work goes by it (msx/v9k/v9map4.asm r4_ob). With round 7's still there it was
+        ld (st_map),a           ; round 7's r4_set, and round 8 out of round 7 had its page 0 and its rules' page
+        endif
         ld hl,(r0_stload+1)
         ld (X34_RTX_JSV),hl
         ld a,0C9h
@@ -544,8 +547,9 @@ r4_names:                       ; (the interrupts off) both layers' names 0 (7C0
         otir
         ret
 r7_names:                       ; (the interrupts off) the names blank, then the boss's place's into layer B's first rows, which the walk never shows:
-        if V9R8
-        jp r4_names             ; (oc2: map 6 has no such place)
+        if V9R8                 ; (oc2: map 6 has no such place; the fill ended before the columns' writes, as below)
+        call r4_names
+        jp r4_ce
         else
         call r4_names           ; the switch is the scrolls' alone (msx/v9k/v9r4.asm m4_cam)
         call r4_ce

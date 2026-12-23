@@ -93,8 +93,10 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     end, new = death(tr) if die else (None, None)
     end, new = end or last + 9, new or last + 9
     rob = g["tc_slot"] + 424                                                # (msx/boss6_eq.inc)
-    lost, held, lg.H = slips(RUN[0]) if SLIP[0] and RUN[0] and not die else {}, [], []
-    ps = passes(RUN[0]) if SLIP[0] and RUN[0] and not die else {}
+    lost, held, lg.H = slips(RUN[0]) if SLIP[0] and RUN[0] else {}, [], []
+    ps = passes(RUN[0]) if SLIP[0] and RUN[0] else {}
+    if die:                                                                 # (from his death on MAME's ticks are not this trace's any more: the gun draw is left out)
+        lost, ps = ({n: v for n, v in q.items() if n < end} for q in (lost, ps))
     fr = fracs(RUN[0]) if force and RUN[0] else {}
 
     def cell(a, v=None):

@@ -4,6 +4,13 @@
 ; which both editions share; their records are msx/boss6_eq.inc's B6O and C6O, in the tile cache's room (this edition has no tile cache).
 ;
 ; Nothing here waits for a picture: they are drawn from their records once a picture (step oc5).
+b6_fa:  equ B6_END+1            ; 1: the round's tune fades, nobody is waited for any more (b6_wait). (The V9958's job had these bytes, B6J)
+b6_wt:  equ B6_END+2            ; word: the ticks that he has stood at the boss point while somebody waited to come in
+        if b6_wt+2 > E6O
+        error "msx/v9k/v9boss8.asm: the wait's bytes reach the robots' flashes"
+        endif
+B6_WTM: equ 600                 ; 20 s of them at the most (msx/boss5.asm B5_WTM)
+B6_LAST: equ 13                 ; one more than weapon 3 takes in one hit (msx/boss5.asm B5_LAST)
 b6_l29: ld a,FAR29_BANK         ; HL = an entry of the logic's (msx/far29.asm: FAR_AT the spawn, +3 a tick, +6 the bar; BC spent)
         jp fx_far
 
@@ -26,21 +33,45 @@ x_b6_vt:
         ret nz
         ld a,1
         ld (ED_PH),a
-        ld a,MQ_FADE            ; the tune fades (task_01 $2B88)
-        ld (mus_q),a
         ld hl,0
         ld (B6Q_T),hl
+        ld (b6_wt),hl
         xor a                   ; (msx/boss6l.asm b6_damage reads it: 0, their hits' flash is always asked for)
         ld (B6_END),a
-        ret                     ; (oc4: the locks from the next tick on; the step decided in this one is made yet: MAME n8q 2322, 2323: 385, 387)
+        ld (b6_fa),a
+        jr b6_wait              ; (oc4: the locks from the next tick on; the step decided in this one is made yet: MAME n8q 2322, 2323: 385, 387)
 b6v_lk: ld a,0Fh                ; every lock (the arcade's $FFB540 |= $0F)
         ld hl,cam_blk
         or (hl)
         ld (hl),a
         ret
+; The round's tune plays on while a record still waits that can come in here (J8_NW, the gate's: msx/v9k/v9gate8.inc), B6_WTM ticks from the point
+; on at the most, his lives and deaths among them; then the tune's fade (task_01 $2B88) and T, the arcade's 63 ticks before the robots (map 1's
+; order: docs/HW_OPL4.md G4; round 7's is msx/boss5.asm b5_wait). Nobody waits: the arcade's ticks. (oc4: every record belongs to a floor under the
+; window here, so who waits, and there can be many when he has not shot, waits for his way back down and holds no tune: W7_N counts them too)
+b6_wait:
+        ld a,(J8_NW)
+        or a
+        jr z,b6wt1
+        ld hl,(b6_wt)
+        ld de,B6_WTM
+        or a
+        sbc hl,de
+        add hl,de               ; (CY kept: HL was less)
+        inc hl
+        ld (b6_wt),hl
+        ret c
+b6wt1:  ld a,1
+        ld (b6_fa),a
+        ld a,MQ_FADE
+        ld (mus_q),a
+        ret
 b6v_on: cp 2
         jr nc,b6_fight
         call b6v_lk
+        ld a,(b6_fa)
+        or a
+        jr z,b6_wait            ; (T counts from the fade's tick)
         ld hl,(B6Q_T)
         inc hl
         ld (B6Q_T),hl
@@ -74,6 +105,18 @@ b6_fight:
         call b6_l29
         or a
         call z,b6_gone          ; neither there
+        ld hl,B6_LAST           ; nobody comes in at or after the last one's death (the user's rule; round 7's: msx/boss5.asm b5_fight): once one
+        ld a,(a6_hp)            ; hit through both can end them the gate's queue is closed for good and no record is read any more
+        cp l
+        jr nc,b6f1
+        ld a,(c6_hp)
+        cp l
+        jr nc,b6f1
+        ld a,h
+        ld (W7_N),a
+        ld a,(st_sn)
+        ld (sp_idx),a
+b6f1:
         ld hl,FAR_AT+6
         call b6_l29
         ld (b_hp),a

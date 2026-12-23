@@ -82,8 +82,9 @@ proc rg_fresh_go {machine rom script} {
 }
 
 # keyboard matrix: row 8 = right 7, down 6, up 5, left 4, space 0; row 4 = M bit 2; row 0 = keys
-# 1-7 bits 1-7
+# 1-7 bits 1-7; 8: row 1, bit 0
 proc rg_press {keys} {
+    set r1 0
     set r8 0
     set r4 0
     set r0 0
@@ -102,14 +103,17 @@ proc rg_press {keys} {
             5 { set r0 [expr {$r0 | 0x20}] }
             6 { set r0 [expr {$r0 | 0x40}] }
             7 { set r0 [expr {$r0 | 0x80}] }
+            8 { set r1 1 }
         }
     }
     keymatrixup 8 0xFF
     keymatrixup 4 0x04
     keymatrixup 0 0xFE
+    keymatrixup 1 0x01
     if {$r8} { keymatrixdown 8 $r8 }
     if {$r4} { keymatrixdown 4 $r4 }
     if {$r0} { keymatrixdown 0 $r0 }
+    if {$r1} { keymatrixdown 1 $r1 }
 }
 proc rg_keys {timeline} {
     foreach {t keys} $timeline {

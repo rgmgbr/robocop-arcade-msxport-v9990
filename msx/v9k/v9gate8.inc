@@ -18,7 +18,7 @@
 ; - The sniper stands at his place: he never waits. The robot at y 639 falls through 6F into 5F (docs/V9990_PLAN.md, OC4): it is 5F's.
 G5_PX:     equ g_wt             ; word: where he comes in: FFFFh his record's place, else its x
 G5_E:      equ g_wt+2           ; word: his entry in W5_L
-G5_BS:     equ g_bot            ; (s5put clears it)
+G5_BS:     equ J8_NW            ; how many wait whose floor is on the window (s5put clears it at a tick's first): the boss point's tune asks
 G5_HN:     equ g_n              ; the floors where somebody waits in this tick: 1F bit 0, 6F bit 5
 G8_FY:     equ g_gy             ; word: his floor's y,
 G8_FB:     equ g_gy+2           ; its bit
@@ -74,6 +74,18 @@ g8a3:   inc hl
         jp g5yes                ; (none of the records)
 g8a4:   ld a,c
         ld (G8_FB),a
+        ld l,(ix+8)             ; his feet's line, 0 to 255?
+        ld h,(ix+9)
+        ld de,(cam_y)
+        or a
+        sbc hl,de
+        ld de,-36
+        add hl,de
+        ld a,h
+        or a
+        jp nz,g5ref
+        ld hl,J8_NW             ; (one more who waits, unless he comes)
+        inc (hl)
         ld a,(G5_HN)            ; behind another of his floor?
         and c
         jp nz,g5beh
@@ -84,17 +96,7 @@ g8a4:   ld a,c
         ld a,(g_tick)
         rrca
         jp c,g5hld
-g8a5:   ld l,(ix+8)             ; his feet's line, 0 to 255?
-        ld h,(ix+9)
-        ld de,(cam_y)
-        or a
-        sbc hl,de
-        ld de,-36
-        add hl,de
-        ld a,h
-        or a
-        jp nz,g5ref
-        call g8_cnt             ; C = the sprites on it
+g8a5:   call g8_cnt             ; C = the sprites on it
         ld a,(ix+0)
         cp 01Ch
         jr z,g8a6
@@ -111,8 +113,10 @@ g8a6:   ld a,c
         ld a,(hl)
         or a
         call nz,g5_place
-        jp nc,g5yes
-        jp g5ref
+        jp c,g5ref
+        ld hl,J8_NW
+        dec (hl)
+        jp g5yes
 
 g8_cnt:                         ; the floor (G8_FY): C = the sprites on its feet's lines (A, B, DE, HL, IY spent)
         call g8_hub
