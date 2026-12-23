@@ -6,10 +6,21 @@
 ; maps A000h nor reads B800h-BFFFh (the MSX Pico+ rule).
         include "main_labels.inc"
         include "rbfight.inc"   ; (BM3d) the fight's RAM
+        if V9K
+        include "v9k/v9rul8.inc"        ; (oc4) round 8's rules' page
+        endif
         org FAR_AT
+        if V9K                  ; (oc4) map 6, round 8 on the V9990, has nine places: its own ways stand at the bank's end
+j_dbm_new27:  jp dbm_newm
+        else
 j_dbm_new27:  jp dbm_new       ; (msx/far23.asm o1c_open, the working block's robot) robot_bomb and sound $14
+        endif
 j_dbm_upd27:  jp dbm_upd       ; (msx/bullets.asm eb_update) every live bomb's tick (map 5)
+        if V9K
+j_dbm_clr27:  jp dbm_clrm
+        else
 j_dbm_clr27:  jp dbm_clr       ; (proj_clear: msx/boss5.asm; the set-up: msx/sprinit_far.asm) every bomb gone (map 5)
+        endif
 j_dbm_pat27:  jp dbm_pat       ; (BM3; msx/sprinit_far.asm, the set-up) the ball's patterns into VRAM (maps 5-6)
 j_bu_want27:  jp bu_want       ; (BM3b; msx/rbjob.inc dl_bu) a burst: NZ when it wants an item
 j_bu_item27:  jp bu_item       ; (BM3b; dl_bu) its item added
@@ -83,11 +94,11 @@ dbm_n3:
         jr nz,dbm_n4
         set 2,(ix+11)
 dbm_n4:
-        if V9K                  ; (om5) map 5: the shots' turn as eb_update had it in this tick (msx/v9k/v9gate5.asm J7_QS)
+        if V9K                  ; (om5) maps 5 and (oc4) 6: the shots' turn as eb_update had it in this tick (msx/v9k/v9gate5.asm J7_QS)
         ld a,(st_map)
-        cp 5
+        cp 7
         ld a,(J7_SQ)
-        jr z,dbm_n4a
+        jr c,dbm_n4a
         endif
         ld a,(r_seq)
 dbm_n4a:
@@ -1935,4 +1946,65 @@ m26_end:                        ; IX -> a missile: its end (obj_damage_d7 with 2
 
         if $ > 0B800h
         error "msx/far27.asm: code at B800h on (the MSX Pico+ rule)"
+        endif
+
+        if V9K
+; --- (oc4, 2026-12-23) map 6's nine places for the bombs (the arcade's most at once there: MAME n8f 1210), its dome robots being up to ten: the same
+; ways as above by a longer list. Map 5's four are the first of them; the others lie in the robots' blocks, which map 6 does not use (msx/ram.inc)
+dbm_newm: ld a,(st_map)         ; dbm_new
+        cp 6
+        jp nz,dbm_new
+        push ix
+        ld hl,dbm_sl6
+        ld b,DBM_N6
+dbm_m1: ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(de)
+        cp DBM_T
+        jr z,dbm_m2
+        cp DBM_Z
+        jp nz,dbm_n2
+dbm_m2: djnz dbm_m1
+        jp dbm_n5
+dbm_clrm: ld a,(st_map)         ; dbm_clr
+        cp 6
+        jp nz,dbm_clr
+        ld hl,dbm_sl6
+        ld b,DBM_N6
+        jp dbm_c1
+; dbm_upd's: in the rules' page (msx/v9k/v9rul8.inc), called there by msx/v9k/v9gate5.asm's place in eb_update (dbm_upd itself never runs on map 6)
+dbm_upd6: ld a,(J7_NB)          ; (a new shot's first tick: no step of theirs)
+        or a
+        ret nz
+        ld hl,dbm_sl6
+        ld b,DBM_N6
+dbm_v1: ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld a,(de)
+        cp DBM_T
+        jr z,dbm_v3
+        cp DBM_Z                ; (freed in the last tick: free from now)
+        jr nz,dbm_v2
+        xor a
+        ld (de),a
+dbm_v2: djnz dbm_v1
+        ret
+dbm_v3: push hl
+        push bc
+        push de
+        pop ix
+        call x_dbm_tick-RS8_27  ; (in the page too)
+        pop bc
+        pop hl
+        djnz dbm_v1
+        ret
+dbm_sl6: dw DBM_S0,DBM_S1,DBM_S2,DBM_S3,DBM_S4,DBM_S5,DBM_S6,DBM_S7,DBM_S8
+dbm_e6:
+        if dbm_e6-dbm_sl6-2*DBM_N6
+        error "msx/far27.asm: dbm_sl6 lists DBM_N6 slots"
+        endif
         endif

@@ -23,7 +23,11 @@ j_sh02_23: jp x_sh02           ; (F10c: msx/enemies.asm gm_shoot) the gunman's s
 j_m5q23:   jp x_m5q            ; (F10c2: msx/far10.asm x_q_turn10, M5_CAP 2) a trooper into the street slot
         if RBV
 j_rb_new23: jp x_rb_new        ; (F10f2: msx/far6.asm x_ty_queue, queue 4) a dome robot's record into a free block
+        if V9K
+j_rb_tick23: jp x_rb_tkm       ; (oc4: not on map 6)
+        else
 j_rb_tick23: jp x_rb_tick      ; (msx/drumvdp.asm bk_tick_d, map 5) the robots' ticks in their blocks
+        endif
 j_o1c23:   jp x_o1c            ; (msx/far6.asm tr_1c's o1c_tick) a robot's tick, in the working block
 j_rb_step23: jp x_rb_step     ; (F10f4: msx/liftvdp.asm lv_step, ed_job RB_JOB) the robots' job's next command
 j_rb_load23: jp x_rb_load     ; (F10f4: msx/pvload_far.asm x_w2pv19, every map's start) map 5: their pictures
@@ -883,4 +887,13 @@ o1c_pose:                       ; A = +$1C: the pose robot_open_poses[A] ($12588
 o1c_op:
         db 2, 3, 4, 5, 6, 7, 7, 8
         include "rbjob.inc"     ; (F10f4) their drawing job
+        endif
+        if V9K
+x_rb_tkm: ld a,(st_map)         ; (oc4) map 6, round 8 on the V9990: its robots are the crowd's, in its slots (msx/v9k/v9gate8.asm), whose spawner
+        cp 6                    ; counts RB_TK
+        ret z
+        jp x_rb_tick
+        if RB_TK-RB_TKG
+        error "msx/far23.asm: RB_TK is not msx/ram.inc's RB_TKG"
+        endif
         endif

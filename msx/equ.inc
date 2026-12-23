@@ -474,6 +474,8 @@ X4_SDC:    equ RAMX_AT+33Bh
 X4_SDB:    equ RAMX_AT+3DBh
 X4_SDD:    equ RAMX_AT+3DEh
 X4_SDH:    equ RAMX_AT+3E1h
+X8_SDX:    equ RAMX_AT+38Dh     ;   (oc4) and its two compares, across and down, for map 6's bars (msx/v9k/v9gate5.asm j8i_sx)
+X8_SDY:    equ RAMX_AT+3C4h
 g_blogf:   equ FAR_AT+30       ; (CR2, CR2W lab builds) FAR24's: CY while map 1's street backlog lasts (msx/v9k/v9gate.asm v9g_blog)
 g_scwf:    equ FAR_AT+33       ; (CR2, CR2W 3) FAR24's: CY the camera holds this tick (v9g_scw)
 flg10:     equ FAR_AT+48       ; (F7j4) msx/far10.asm's: over the table's 32, the effects give way first (robo_sprites rs_rm)

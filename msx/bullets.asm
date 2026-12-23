@@ -283,7 +283,7 @@ ebu9:
         jp nz,ebu1
         if RBV
         ld a,FAR27_BANK         ; (BM1b) then the dome robots' bombs, in their own slots (msx/far27.asm dbm_upd: no
-        ld hl,dbm_upd27         ; bomb meets a bullet, so their order is free)
+eb_dbm: ld hl,dbm_upd27         ; bomb meets a bullet, so their order is free)
         call fx_far
         endif
         ret
