@@ -32,6 +32,7 @@ TYPES = {0x01, 0x02, 0x0F, 0x1C, 0x1D, 0x2B, 0x2A, 0x2C}
 FAR, KEEP, SLIP, RUN = [False], [False], [True], [""]
 PH = [1]                                                                    # (the phase of $FF800A at a run's first tick: the same in all of them)
 ROUND, READER = [8, 6], [None]                                              # (ot4) the player's round and the code's map, who reads the RAM (None: Course8): tools/v9k/ot4/r9cmp.py's differ
+TIMEUP = [False]                                                            # (ot4) the death is by TIME: the clock at 0:00 kills him, not the hit
 
 
 def slips(run):
@@ -180,8 +181,10 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
             if hu == 8 or hu > was:
                 lg.I[n] = hu
             if not end <= n < new:
-                m.poke("r_energy", 1 if n == end - 1 else m.peek("r_emax"))
-                m.poke("t_min", 4)
+                m.poke("r_energy", 1 if n == end - 1 and not TIMEUP[0] else m.peek("r_emax"))
+                m.poke("t_min", 0 if n == end - 1 and TIMEUP[0] else 4)
+                if n == end - 1 and TIMEUP[0]:
+                    m.poke("t_sec", 0)
             if not gate:
                 m.poke("W8_OFF", 1)
             if poke:

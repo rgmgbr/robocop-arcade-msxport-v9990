@@ -1955,9 +1955,10 @@ dbm_newm: ld a,(st_map)         ; dbm_new
         cp 6                    ; (ot4: maps 6 and 7)
         jp c,dbm_new
         push ix
-        call dbm_ct6            ; (oc4: none with the arcade's 20 places taken)
-        jp nc,dbm_n5
-        ld hl,dbm_sl6
+        jr nz,dbm_m0            ; (ot4) map 7's robots drop theirs however full the table is: only proj_spawn ($6FB2) asks for one of its 20
+        call dbm_ct6            ; places. In the arcade's runs of rounds 8 and 9 42 bombs come with 20 to 22 others there, no shell with more
+        jp nc,dbm_n5            ; than 19. (oc4: on map 6 none with the 20 taken; left as it is)
+dbm_m0: ld hl,dbm_sl6
         ld b,DBM_N6
 dbm_m1: ld e,(hl)
         inc hl

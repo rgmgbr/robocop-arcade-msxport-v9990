@@ -48,6 +48,16 @@ def boss(tr):
     return next((n for n in sorted(tr) if tr[n]["bp"]), None)
 
 
+def death(tr):
+    """r7cmp.death with the deaths by TIME: (the tick that kills him, his new life's first tick)"""
+    a = next((k for k in sorted(tr) if not int(str(tr[k]["en"]), 16) or tr[k]["st"] == 6), None)
+    r8cmp.TIMEUP[0] = bool(a) and int(str(tr[a]["en"]), 16) > 0
+    return a, a and next((k for k in sorted(tr) if k > a and int(str(tr[k]["en"]), 16) and tr[k]["st"] != 6), None)
+
+
+r8cmp.death = r7cmp.death = death
+
+
 def play(prefix, run, tr=None, until=None, **k):
     r8cmp.RUN[0] = run
     tr = tr or trace(run)
