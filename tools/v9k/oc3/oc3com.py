@@ -34,7 +34,9 @@ WX0, WY0, COLS, ROWS = 256, 256, 64, 128        # the world's box: 64 names by 1
 BOSS_CX = 384                                   # the boss point: camera y 256 and x 384 or more
 FLOORS = tuple(range(1152, 383, -128))          # the floors' tops (world y) from 1F's ceiling up: a floor is 128 px
 CLEAR = ("n8n", "n8q")                          # oc1's first two runs
-ALL = CLEAR + ("n8t", "n8s", "n8f", "n8r", "n8p", "n8x", "n8b", "n8l", "n8u", "n8ka", "n8kb")
+ALL = CLEAR + ("n8t", "n8f", "n8r", "n8p", "n8x", "n8b", "n8l", "n8u", "n8ka", "n8kb")        # what the maker measures (its choices follow them)
+EVERY = ("n8f", "n8n", "n8l", "n8r", "n8t", "n8p", "n8q", "n8ka", "n8u", "n8w", "n8x", "n8w3", "n8kb", "n8b", "n8d5", "n8d4", "n8d1", "n8d2", "n8d6", "n8d3",
+         "n8go", "n8o")                         # what the checks look at: all of oc1's but n8e and n8i, which play through rounds 9 and 7 too
 J.TYPES.clear()
 J.TYPES.update({0x01: "thug $01", 0x0E: "explosion $0E", 0x0F: "sniper $0F", 0x11: "bar $11", 0x17: "spike $17", 0x18: "laser $18",
                 0x1C: "robot $1C", 0x1D: "thrower $1D", 0x1E: "grenade $1E", 0x1F: "turret $1F", 0x2A: "robot $2A", 0x2B: "thug $2B",

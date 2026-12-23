@@ -104,7 +104,7 @@ def one(job):
 def main(argv):
     out = argv[1]
     every = int(argv[argv.index("--every") + 1]) if "--every" in argv else 1
-    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs()
+    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs(C.EVERY)
     jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 3
     rows, over, many, oplay, lines_over, hist = {}, [], [], [], collections.defaultdict(lambda: np.zeros(P.H, np.int64)), collections.Counter()
     from multiprocessing import Pool

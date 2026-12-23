@@ -67,14 +67,17 @@ class Arcade:
         self.solid = {(i, c % len(self.cells)): to[i, x, y] for i in {k[0] for k in to}                                      # (i + 16: the fight's)
                       for c, p, fx, fy, x, y, b in C.MK.mxc06_cells(X2._solid_ents(J.prog(), i % 16), 0, 0)}
         self.foot = S5.boots(d.pal)
-        four = C.C3.Map4().banks()                              # the colours each wearer was drawn for: round 4's banks 1 to 3, bank 0 by the fit;
+        four = C.C3.Map4().banks()                              # the colours each wearer was drawn for: round 4's banks 1 to 3, bank 0 by the fit
         base = np.stack([z["banks"][0].astype(np.int64)] + [np.asarray(four[b]).astype(np.int64) for b in (1, 2, 3)]).reshape(64, 3)
         base[::16] = 0
         rob, first, late = base.copy(), base.copy(), base.copy()
         rob[48:] = z["duo_bank"]
         late[17:32] = z["last1"][1:]
         base[[16 + e for e in S.FREE1]] = -1                    # nobody but the sniper (first), the dome robots and 6F's solids in the fight (late) wears
-        self.colour = np.stack([base, first, late, rob])        # bank 1's four
+        c = np.stack([base, first, late, rob])                  # bank 1's four
+        self.colour = np.stack([c, c])                          # bank 0 by scene, the picture's camera says which
+        self.colour[1, :, 1:16] = z["banks"][1][1:]
+        self.cut = d.js["scenes"]["cut_camera_y"]
 
     def entries(self, ow, typ, code, pal, t, tur=None, fight=False):
         """A cell's entries by pen. tur: a turret on the HUD's lines; fight: the robots' layer is on (the solids of 6F have their other records)."""
@@ -297,7 +300,7 @@ def one(job):
         cls = np.zeros(p.ent.shape, np.int64)
         for v in np.unique(p.who):
             cls[p.who == v] = wearer(-3 if v == -1 and fight else int(v), typs[v - 1] if v > 0 else None)
-        shown, meant = p.play[np.arange(P.H)[:, None], p.ent], arc.colour[cls, p.ent]
+        shown, meant = p.play[np.arange(P.H)[:, None], p.ent], arc.colour[int(tr["cy"] < arc.cut)][cls, p.ent]
         off = (shown != meant).any(-1)
         tot.update({"other colour": int(off.sum()), "moments with another colour": bool(off.any())})
         if off.any():
@@ -339,7 +342,7 @@ def one(job):
 
 def main(argv):
     out = argv[1]
-    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs()
+    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs(C.EVERY)
     jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 3
     tot, rows, bands, loss, pens = collections.Counter(), [], {}, collections.defaultdict(lambda: [0.0, 0, 0.0]), collections.defaultdict(lambda: [0.0, 0, 0.0])
     from multiprocessing import Pool

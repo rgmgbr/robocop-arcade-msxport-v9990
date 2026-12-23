@@ -22,15 +22,18 @@ import om3_bank0 as B7  # noqa: E402
 
 J, V = C.J, C.V
 ALL5 = B4.ALL5
-CUTS = ()                                   # the cuts by the camera's y, from the ground up (none: one set for the whole round)
-MARGIN = 8                                  # a pixel seen so near a cut is seen across it
+CUTS = (900,)                               # the cuts by the camera's y, from the ground up: scene 0 is the ground floor's, from the camera's y 900 on down.
+                                            # Its glass bricks (world y 1152 on, in the window from 905 on) are the round's only teal, and the red of the upper
+                                            # floors' signs is not seen there: one entry serves both. (Further cuts gained nothing in the search.)
+MARGIN = 4                                  # a pixel seen so near a cut is seen across it (the lifts move the camera 2 a tick)
 R0, R1 = J.WIN0, J.WIN0 + J.WINH
 THINGS = {"cage": 9.0}                      # its pictures' weight beside the scenery's (one or two stand on the screen in half of the ticks)
 LAMP = ((142, 176, 221), (159, 195, 221), (56, 123, 142), (56, 104, 123))        # the wall lamps' blues, small and the only blue of the scenery:
 LAMP_W = 4.0                                # by their size alone they would be grey
 KICKS = 150
-START = [[(8, 10, 8), (7, 9, 4), (0, 2, 1), (9, 11, 7), (5, 7, 8), (24, 25, 25), (3, 4, 1), (4, 7, 3), (12, 14, 14), (18, 22, 26), (12, 14, 12), (14, 3, 2),
-          (7, 14, 16), (21, 24, 17), (16, 19, 17)]]         # the search's result (32 seeds, 400 kicks): a build only settles from it
+START = [[(8, 10, 8), (7, 9, 4), (0, 2, 1), (9, 11, 7), (5, 7, 8), (24, 25, 25), (3, 4, 1), (4, 7, 3), (12, 14, 14), (18, 22, 26), (12, 14, 12), e12,
+          (7, 14, 16), (21, 24, 17), (16, 19, 17)] for e12 in ((0, 5, 3), (14, 3, 2))]        # the search's result for one scene (32 seeds, 400 kicks), then
+                                            # entry 12 by scene, chosen by eye among the searches with the cut: a build only settles from it
 
 
 def scene_of(cx, cy, cuts=CUTS):

@@ -3,7 +3,7 @@
 another colour, and what the changes of colours alter on the screen.
 
     oc3_eye.py hue [--every N] [--runs a,b,...] [--floor F]      N: every Nth snapshot (4); F: one floor alone (1F ... 7F, P, R, G)
-    oc3_eye.py cuts [--runs a,b,...] [--wrong]                   --wrong: a colour more changes than should, to see that the check notices
+    oc3_eye.py cuts [--runs a,b,...] [--wrong]                   --wrong: one colour more by scene than there is, to see that the check notices
 
 hue: for every object of oc1's walks the share of its pixels whose arcade colour and ours differ by a hue turned over 40 degrees, by a lightness
 moved over 18 (CIELAB), by a colour gone grey or a grey gone coloured, or by a colour over 14 darker; then the pens that make it. The hit flash's
@@ -71,6 +71,8 @@ def hue(d, runs, every, floor=None):
 def cuts(d, runs, wrong):
     """(changes, pixels altered by them)."""
     n, tot = 0, 0
+    if wrong:
+        d.scenes[1][2][5] += 3
     real_scene, real_sw = d.scene, d.swram
     for name in runs:
         m = ST.Moments(name)
@@ -88,14 +90,11 @@ def cuts(d, runs, wrong):
                         d.scene = lambda cam, s=scene: s
                         d.swram = lambda k, f=False, w=fight and key[1] != last[0][1]: real_sw(k, w)
                         pics.append(d.draw(dict(moment, fight=False, robots=[]), hud=False))
-                    a, b = pics
-                    k = (a.rgb != b.rgb).any(-1)
-                    if wrong:
-                        k |= a.ent == 5
-                    px.append(int(k.sum()))
+                    px.append(int((pics[0].rgb != pics[1].rgb).any(-1).sum()))
                 d.scene, d.swram = real_scene, real_sw
-                print(f"{name} {t}: scene {last[0][0]} to {key[0]}, bank 3 {'the robots' if last[0][1] else 'the walk'}' to {'the robots' if key[1] else 'the walk'}', camera "
-                      f"{tr['cx']}, {tr['cy']}: {px[0]} pixels before, {px[1]} after")
+                whose = lambda f: "the robots'" if f else "the walk's"                      # noqa: E731
+                print(f"{name} {t}: scene {last[0][0]} to {key[0]}, bank 3 from {whose(last[0][1])} to {whose(key[1])}, camera {tr['cx']}, {tr['cy']}: "
+                      f"{px[0]} pixels before, {px[1]} after")
                 n, tot = n + 1, tot + sum(px)
             last = (key, t)
     print(f"{n} changes, {tot} pixels")
@@ -103,7 +102,7 @@ def cuts(d, runs, wrong):
 
 
 def main(argv):
-    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs()
+    runs = argv[argv.index("--runs") + 1].split(",") if "--runs" in argv else C.runs(C.EVERY)
     d = P.Data()
     ST.from_data(d)
     if argv[1:2] == ["hue"]:
