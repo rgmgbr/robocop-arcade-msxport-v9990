@@ -114,6 +114,10 @@ MEANT = [
 # so that it may change (in a plain build more of a bank's end lies under the recorded length than in a D4 one)
 NEVER = [
     ("far7", "sih5", 5, 19, "msx/far7.asm: map 3's slots, bytes and places at its set-up, behind the jump by which every other map leaves (nf2, nf5)"),
+    # (oc6) the number of a bank of map 6's: the Makefile gives it, and it moves with what else goes into the ROM
+    ("far4", "ms_tab", 21, 1, "tools/mkrom.py's table of the maps' figures: the bank of map 6's grid"),
+    ("far19", "sd_tab", 12, 1, "tools/mkrom.py's table of the solids: the same bank"),
+    ("far7", "sih7", 12, 1, "msx/far7.asm: FAR51's bank, map 6's gate (every other map leaves a byte later: the code around it is compared)"),
 ]
 
 
