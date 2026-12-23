@@ -134,7 +134,7 @@ class Makefile(unittest.TestCase):
 
     def test_round_8s_lists(self):
         t = self.rom_line("V9R8BANKS=FAR50=!msx/v9k/a.asm V9H6=b.bin", "V9R8BANK0=V6M=c.bin", "V9R8TAILS=V6C0=d.zx0 V6C1=e.zx0")
-        self.assertRegex(t, r"--stream V1P6=\S+ --stream V6C0=d\.zx0 --stream V6C1=e\.zx0 --late V9P --late FAR32 --late TITLE\+3 --then --fill FAR50=!msx/v9k/a\.asm --fill V9H6=b\.bin --fill64 V6M=c\.bin ")
+        self.assertRegex(t, r"--stream V1P6=\S+ --stream V6C0=d\.zx0 --stream V6C1=e\.zx0 --late V9P --late TITLE\+3 --then --fill FAR50=!msx/v9k/a\.asm --fill V9H6=b\.bin --fill64 V6M=c\.bin --joined 6 ")
         self.assertLess(t.index("--fill V9H7="), t.index("--then"))
 
 
