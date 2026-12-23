@@ -156,8 +156,9 @@ class Crowd(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools/v9k/oc4"))
         cls.M, cls.P = machine, r8pilot
 
-    def course(self, mode="quiet", patch=(), limit=12000):
-        """the course's figures, a tick at a time"""
+    def course(self, mode="quiet", patch=(), limit=12000, left=()):
+        """the course's figures, a tick at a time. "down": the way up without a shot, and in the fight down again to 5F. LEFT: people, (type, y), put alive into the crowd's slots in the tick that makes the
+        two big robots: they go back to the gate's list (msx/v9k/v9hud8.asm m8_bck; tests/test_oc7.py Again)"""
         import r8rows
         b = self.M.Build(PRE)
         for a, v in patch:
@@ -166,7 +167,20 @@ class Crowd(unittest.TestCase):
         m = self.M.Machine(b, 0)
         m.run(until=8.0)
         self.M.enter(m, 8)
-        c = self.P.Course8(m, mode)
+        c = self.P.Course8(m, "quiet" if mode == "down" else mode)
+        if mode == "down":
+            c.legs[-1:] = [c.lift(6, "D"), c.lift(5, "D"), c.stand(60)]
+        todo = list(left)
+
+        def alive(q):
+            for k, (t, y) in enumerate(todo):
+                a = g["sl_blk"] + (k + 1) * g["SL_LEN"] if not k else FAR["XG_A"] + (k - 1) * g["SL_LEN"]
+                for n, *v in (("on", 1), ("type", t), ("y", y & 255, y >> 8), ("dead", 0)):
+                    q.poke(a + g["en_" + n] - g["en_on"], *v)
+            todo.clear()
+            return False
+        if left:
+            m.stop_at(labels(PRE + ".far53.labels")["m8_bck"], g["FAR53_BANK"], alive)
         s = r8rows.Watch(m, c)
         old = c.read
 
@@ -177,10 +191,17 @@ class Crowd(unittest.TestCase):
         s.over = c.play(limit=limit)
         s.notes, s.course = m.notes(), c
         self.assertIn("en_on", g)
+        self.assertEqual(todo, [])
         return s
 
+    def right(self):
+        """the way up on the ROM as it is, once"""
+        if "way_up" not in Crowd.__dict__:
+            Crowd.way_up = self.course()
+        return self.way_up
+
     def test_the_way_up(self):
-        s = self.course()
+        s = self.right()
         self.assertTrue(s.over, s.course.log[-1])
         self.assertFalse(s.notes)
         self.assertEqual(s.faults, [])
@@ -192,19 +213,29 @@ class Crowd(unittest.TestCase):
         self.assertGreater(s.places, 15)
 
     def test_a_door_inside_the_window_is_told(self):
-        """the gate's place at the right edge, 272, put to 128: whoever comes after his wait stands in the middle of the picture"""
-        k = Path(PRE + ".rom").read_bytes().index(b"\x11\x10\x02", at("g5_way"))      # (ld de,256+G5_RX: the port's camera is the arcade's less 256)
-        self.assertLess(k, at("g5_way") + 16)
-        s = self.course(patch=[(k + 1, 0x80), (k + 2, 0x01)])
-        self.assertTrue(s.faults)
+        """a dome robot of 5F, left alive as the big robots came, comes in again at the window's edge when RoboCop is back on his floor. The gate's places at the two edges, -16 and 272, put to 128: he
+        stands in the middle of the picture"""
+        rom, k = Path(PRE + ".rom").read_bytes(), at("g5_way") + 3
+        self.assertEqual((rom[k:k + 3], rom[k + 7:k + 10]), (b"\x11\xF0\x00", b"\x11\x10\x02"))              # (ld de,256+G5_LX; ld de,256+G5_RX: the port's camera is the arcade's less 256)
+        s = self.course("down", left=[(0x1C, 751)])
+        self.assertTrue(s.over, s.course.log[-1])
+        self.assertIn(57, s.waited)                                          # (m8_bck's record for him)
+        self.assertEqual(s.faults, [])
+        t = self.course("down", [(k + 1, 0x80), (k + 2, 0x01), (k + 8, 0x80), (k + 9, 0x01)], left=[(0x1C, 751)])
+        self.assertEqual((t.came, len(t.faults)), (s.came, 1), t.faults)
+        self.assertIn("record 58 ($1C)", t.faults[0])
 
     def test_without_the_gates_room(self):
-        """cp 15 put to cp 99: everybody in at once, as in the arcade: a line in ten ticks has more than the V9990 shows"""
+        """cp 15 put to cp 99: everybody in at once, as in the arcade. The lines that what stays there fills beyond the V9990's 16 are more, and on floors where the gate lets none come about (on 4F to 6F
+        the crowd has the HUD's five: step oc7)"""
         k = Path(PRE + ".rom").read_bytes().index(b"\xFE\x0F\xD2", at("g8a6"))
         self.assertLess(k, at("g8a6") + 8)
-        s = self.course(patch=[(k + 1, 99)])
-        self.assertGreater(s.over16 / s.ticks, 0.05)
-        self.assertEqual(s.waited & s.shown, set())                          # (nobody of a floor on the window waits any more)
+        s, t = self.right(), self.course(patch=[(k + 1, 99)])
+        self.assertEqual(s.ticks, t.ticks)                                   # (the same way, tick by tick)
+        self.assertEqual((set(s.where), set(t.where)), ({1}, {1, 2, 3}))
+        self.assertGreater(t.over16, 2 * s.over16)
+        self.assertGreater(len(s.waited & s.shown), 8)
+        self.assertEqual(t.waited & t.shown, set())                          # (nobody of a floor on the window waits any more)
 
     def test_more_places_are_told(self):
         """the robots' bombs without the shared count (cp 20 in msx/far27.asm dbm_ct6 put to cp 99)"""

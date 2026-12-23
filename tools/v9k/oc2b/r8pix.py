@@ -259,6 +259,7 @@ class Check(Robots, r7pix.Check):
                 put("turret", N("TURRET") + f - 1, x, y, int(p.hit[r]), True)
         for q in self.solids(p):                                # the crates, what they hold, the bars
             put("bar" if N("BAR") <= q[0] < N("BAR") + 7 else "solid", *q, True)
+        self.each = [i for i, w in self.said.items() if w.startswith("robot's fire")]                        # (what gives way each for itself)
         return out
 
     def solids(self, p):

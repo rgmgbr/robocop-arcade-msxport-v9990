@@ -22,6 +22,7 @@ from machine import Build, Machine, enter  # noqa: E402
 from r7pilot import Course  # noqa: E402
 
 NEAR = 4                                                        # ticks to either side: the picture on the screen is one or two ticks old, and the speeds differ
+ROUND, MAP, PIX = 7, 5, r7pix                                   # (tools/v9k/oc2b/r8omsx.py: round 8's)
 
 
 class Deaths(Course):
@@ -60,7 +61,7 @@ class Deaths(Course):
 def gen(prefix, out, every):
     m = Machine(Build(prefix), 1)
     m.run(until=8.0)
-    enter(m, 7)
+    enter(m, ROUND)
     c = Deaths(m)
     ok = c.play()
     rec = c.rec[:c.n]
@@ -88,7 +89,7 @@ def mark(f):
 
 def replay(prefix, rec, want, opl, slow, after=16.0):
     """the course again, by the written keys: {a frame's mark: its ticks}, the frames near the wanted ticks, the ticks that differ"""
-    c = r7pix.Check(prefix)
+    c = PIX.Check(prefix)
     c.begin("omsx", 1, 10 ** 6, 1, None)
     c.arcm, all_, near, bad = None, {}, {}, []
 
@@ -100,10 +101,10 @@ def replay(prefix, rec, want, opl, slow, after=16.0):
     c.look = look
     m = Machine(c.build, opl, slow=slow)
     m.run(until=8.0)
-    enter(m, 7)
+    enter(m, ROUND)
     m.stop_at("tk_go")
     n, w = 0, lambda a: m.peek(a, 2)
-    while n < len(rec) and m.run(12.0) is not None and m.peek("st_map") == 5:
+    while n < len(rec) and m.run(12.0) is not None and m.peek("st_map") == MAP:
         (x, y, st, cam, j), pk = rec[n]
         n += 1
         if (w("rx"), w("ry"), m.peek("r_state"), w("cam_x") + 256) != (x, y, st, cam):

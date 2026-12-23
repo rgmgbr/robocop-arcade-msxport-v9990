@@ -11,7 +11,7 @@ build/archive/oc3/format.md. With a build tree (BUILD, else build/) that has rou
   layer holds, nor a robot while the walk's does;
 - robots: every picture drawn in both facings and in a hit; the one that is hit is green all over, the other keeps every dot;
 - fight: bank 3's two runs, theirs and the walk's; the solids drawn beside them wear no entry of it;
-- scenes: nothing on the screen changes at the cut, the two sets do differ, and bank 1's four entries go where the blank and MID write them;
+- scenes: nothing on the screen changes at the two cuts, the three sets do differ, the top floor's stripes are yellow, and bank 1's four entries go where the blank and MID write them;
 - bands: what MID and LOW write, the blank puts back; the icon's two blues in bank 1; RoboCop's map for the top lines.
 The last test gives every check a copy of the data with one value changed: each must notice."""
 import json
@@ -40,7 +40,7 @@ WINDOW = 16384                                  # a stream's most: the ROM's win
 BEAMS = [(x, 1135) for x in (535, 567, 599)] + [(x, 1007) for x in (311, 343, 375)]
 SPIKES = [(x, 1247) for x in (535, 551, 567, 663, 679, 695)]
 ROBOTS = ((0, 591, 735), (1, 287, 431))         # which, the least and the greatest x; both at y 480
-CUT = 900                                       # the scenes' cut, the camera's y
+CUT, TOP = 900, 329                             # the scenes' cuts, the camera's y
 
 
 class Round8:
@@ -77,7 +77,7 @@ def robot(which, x, face=0, hit=0, body=1):
 
 def check_head(t, r):
     t.assertIn(r.raw[0x1F80:0x1F82], (bytes(2), b"MT"))                             # (tools/v9k/m2d/v9mt.py writes its MT there)
-    t.assertLessEqual(r.js["head"] + 80 * 2, 5 * BANK)                               # (the scenes' table behind it)
+    t.assertLessEqual(r.js["head"] + 80 * 3, 5 * BANK)                               # (the scenes' table behind it)
     t.assertEqual(r.h.cross, 0)
     bad = [(n, p) for n, q in enumerate(r.h.recs) for p in q if (p[0] & 0xFFF) >= len(r.h.stk) or r.h.stk[p[0] & 0xFFF] == 0xFFFF]
     t.assertEqual(bad + [v for v in r.ent[:r.js["entab"]] if v != 0xFFFF and v >= len(r.h.recs)], [])
@@ -270,17 +270,23 @@ def check_fight(t, r):
 
 
 def check_scenes(t, r):
-    t.assertEqual([(x, y) for x, y, _ in r.d.scenes], [(256, 255), (256, (CUT - 256) // 4)])
-    t.assertEqual([r.d.scene([256, cy]) for cy in (1008, CUT, CUT - 1, 256)], [0, 0, 1, 1])
-    a, b = (q[2] for q in r.d.scenes)
-    t.assertEqual([e for e in range(16) if tuple(a[e]) != tuple(b[e])], [12])
-    t.assertEqual([tuple(a[14]), tuple(a[15])], [tuple(v) for v in r.d.under[0]])
+    t.assertEqual((r.o["N8_SCNCY"], r.o["N8_SCNCY2"], len(r.d.scenes)), (CUT, TOP, 3))
+    t.assertEqual([r.d.scene([256, cy]) for cy in (1008, CUT, CUT - 1, TOP, TOP - 1, 256)], [0, 0, 1, 1, 2, 2])
+    a, b, c = (q[2] for q in r.d.scenes)
+    t.assertEqual([[e for e in range(16) if tuple(p[e]) != tuple(q[e])] for p, q in ((a, b), (b, c))], [[12], [9]])
+    for q, u in zip((a, b, c), r.d.under):
+        t.assertEqual([tuple(q[14]), tuple(q[15])], [tuple(v) for v in u])
+    # the yellow of the stripes at the top floor's shaft: every pixel that the arcade has there, on that floor alone; under it the entry is the keypads'
+    p, q = r.picture(256, TOP - 1), r.picture(256, TOP + 1)
+    t.assertEqual([int((k.ent == 9).sum()) for k in (r.picture(256, 256), p, q)], [645, 6, 1])
+    t.assertEqual([k.rgb[k.ent == 9][0].tolist() for k in (p, q)], [[90, 106, 0], [0, 156, 0]])
+    t.assertTrue(c[9][2] == 0 and min(c[9][:2]) >= 11, c[9])
     real = r.d.scene
     try:
-        for cy in range(CUT - 4, CUT + 5):
+        for cy, two in [(y, (0, 1)) for y in range(CUT - 4, CUT + 5)] + [(TOP, (1, 2))]:
             for cx in (256, 384, 512):
                 pics = []
-                for k in (0, 1):
+                for k in two:
                     r.d.scene = lambda cam, k=k: k
                     pics.append(r.picture(cx, cy).rgb)
                 t.assertEqual(int((pics[0] != pics[1]).any(-1).sum()), 0, (cx, cy))
@@ -293,7 +299,7 @@ def check_scenes(t, r):
     # bank 1's four entries: a scene's bytes go where the blank's and MID's runs hold them
     at, four = r.w("n8_sc_b1at"), (4, 8, 13, 14)
     t.assertEqual((r.o["N8_SC_B1N"], len(at)), (4, 4))
-    for s in (0, 1):
+    for s in (0, 1, 2):
         ram = bytes(r.d.swram(s))
         now = dict(swaps(ram, 0)[0])
         now.update(swaps(ram, r.e["V9_SW_MID"] - r.e["V9_SW_BLANK"])[0])               # (4 and 8: the icon's blues in the blank, their own with MID)
@@ -362,7 +368,7 @@ class Data8(unittest.TestCase):
             return do
 
         ent = BANK * e["V9_ENTAB_B"]
-        row = re.search(rf"db {(CUT - 256) // 4}\n(?:.*\n){{2}}\s+db \d+,", (G8 / "v9k_scenes.inc").read_text())[0]      # scene 1, to entry 1's red
+        row = re.search(r"scn_tab:\n(?:.*\n){6}(?:.*\n){4}\s+db \d+,", (G8 / "v9k_scenes.inc").read_text())[0]      # to scene 1's entry 1's red
         green = re.search(r"^n8_rgreen:.*$", r.inc, re.M)[0]
         wrong = {"head": word("v9h.bin", BANK * e["V9_STK_B"], 0xFFFF),
                  "shared": text("v9k8.inc", f"N8_W2:          equ {o['N8_W2']}", f"N8_W2:          equ {o['N8_W2'] + 1}"),

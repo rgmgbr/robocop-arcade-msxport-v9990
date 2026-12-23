@@ -15,7 +15,11 @@ import oc3_pair  # noqa: E402
 
 
 class Eye(r8pix.Check):
-    want, got, cams = (), {}, {}
+    want = ()
+
+    def __init__(self, *a, **k):
+        self.got, self.cams = {}, {}
+        super().__init__(*a, **k)
 
     def look(self, p, frames):
         super().look(p, frames)

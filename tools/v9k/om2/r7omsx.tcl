@@ -1,12 +1,13 @@
 # tools/v9k/om2/r7omsx.tcl (om2b, 2026-12-23): round 7 in openMSX, played by a course that tools/v9k/om2/r7omsx.py gen has written down in the small machine
 # (tools/v9k/sim): the same keys and the same writes in the same ticks, so the two must show the same pictures. To be sourced in a headless openMSX (lane a or b).
 # Before it: ::r7_rom (the ROM's prefix: its .rom and .labels), ::r7_in (gen's file), ::r7_o (the output's folder), ::r7_machine (Panasonic_FS-A1GT+gfx9000+moonsound,
-# Panasonic_FS-A1ST+gfx9000); optionally ::r7_seed (the memories' noise), ::r7_after (seconds after the course's last tick), ::r7_cap (the longest run).
+# Panasonic_FS-A1ST+gfx9000); optionally ::r7_seed (the memories' noise), ::r7_after (seconds after the course's last tick), ::r7_cap (the longest run); round 8's
+# course (tools/v9k/oc2b/r8omsx.py) with ::r7_map 6 and ::r7_key {1 0x01}: the port's map and the key of the round.
 # Writes OUT/log.txt: "t T EVENT ...", OUT/pNNNNN.* the frame shown after tick N (tools/v9k/bn2/bnshot.tcl), OUT/aNNN.* those of the seconds after, and OUT/done at the end (paused).
 set ::R7_D [file dirname [file dirname [file normalize [info script]]]]
 source [file join $::R7_D .. openmsx_game.tcl]
 source [file join $::R7_D bn2 bnshot.tcl]
-foreach {v d} {r7_seed 41 r7_after 14 r7_cap 260} { if {![info exists ::$v]} { set ::$v $d } }
+foreach {v d} {r7_seed 41 r7_after 14 r7_cap 260 r7_map 5 r7_key {0 0x80}} { if {![info exists ::$v]} { set ::$v $d } }
 source $::r7_in                                         ;# ::r7_t: a tick each: x y state camera keys {address value ...}; ::r7_s: the ticks to be shown; ::r7_w: those in which windows move
 set ::r7_n 0
 set ::r7_bad 0
@@ -24,7 +25,7 @@ proc r7_keys {j} {                                      ;# (the small machine's 
 }
 proc r7_state {} { format "n %d tick %d npic %d shown %d" $::r7_n [peek [r7_l cr_tk]] [r7_w 0x3902] [r7_w 0x3906] }
 proc r7_tick {} {
-    if {[peek [r7_l st_map]] != 5} return
+    if {[peek [r7_l st_map]] != $::r7_map} return
     incr ::r7_n
     set e [lindex $::r7_t [expr {$::r7_n - 1}]]
     if {$e eq ""} {
@@ -52,7 +53,7 @@ proc r7_tick {} {
 proc r7_start {} {
     if {[peek [r7_l st_round]]} {                       ;# (the round is being set up: the key goes)
         r7_log "round [peek [r7_l st_round]] at the key"
-        after time 0.2 { keymatrixup 0 0x80; keymatrixup 8 0xFF }
+        after time 0.2 { keymatrixup {*}$::r7_key; keymatrixup 8 0xFF }
         return
     }
     if {[incr ::r7_k] & 1} { keymatrixdown 8 0x01 } else { keymatrixup 8 0xFF }
@@ -67,7 +68,7 @@ proc r7_done {} {
 proc r7_go {} {
     rg_ram_random $::r7_seed
     set ::r7_k 0
-    after time 10 { keymatrixdown 0 0x80; r7_start }
+    after time 10 { keymatrixdown {*}$::r7_key; r7_start }
     debug set_bp [r7_l tk_go] {} r7_tick
     after time $::r7_cap { r7_log "the longest run"; r7_done }
 }
