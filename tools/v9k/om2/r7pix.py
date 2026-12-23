@@ -29,7 +29,7 @@ import n4chk  # noqa: E402
 import j4chk  # noqa: E402
 import r7cmp  # noqa: E402
 import v9pic7  # noqa: E402
-from machine import Build  # noqa: E402
+from machine import Build, Machine, enter  # noqa: E402
 
 SEG, RULES = 9, 15                                              # msx/v9k/v9boot.asm R4_SEG: page 0 while a picture is built; msx/v9k/v9ram4.inc R4_RUL: while a tick runs
 CX0, CX1 = 256, 1536
@@ -288,13 +288,53 @@ class Check(n4chk.Check):
         o, e = self.o, self.e
         return isinstance(n, int) and (0 <= n - e["V9_EBD_BASE"] < 32 or 0 <= n - e["V9_EBF_BASE"] < 16 or 0 <= n - o["N7_SPARK"] < 2)
 
+    def letters7(self, p, first, ns):
+        """STAGE CLEAR's sprites' places (msx/v9k/v9text.asm sc_hud: the first behind the HUD's, whose cells are in no key's slot)"""
+        if p.b(self.L["ED_PH"]) < 3:
+            return []
+        sat, key = p.e(0x3400, 500), struct.unpack("<256H", bytes(p.e(0x3100, 512)))
+        return [(sat[4 * i + 2], sat[4 * i] + 1) for i in range(17, ns) if key[sat[4 * i + 1]] >= 0xFF00 and not sat[4 * i + 3] & 0x30 and sat[4 * i] + 1 in (92, 108)]
+
     # --- the play
+    def begin(self, run, a, b, step, bad):
+        self.run_name, self.res, self.sheet, self.arc = run, [], [], collections.Counter()
+        self.pics, self.shown, self.buf, self.cap0, self.nwin = {}, [], None, None, []
+        self.a, self.bb, self.step, self.nbad, self.tk = a, b, step, bad or 0, 0
+
+    def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0):
+        """a course of tools/v9k/om2/r7pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
+        from r7pilot import Course
+        self.begin(mode, a, b, step, bad)
+        self.arcm = None
+        m = Machine(self.build, opl, noise=noise)
+        m.run(until=8.0)
+        enter(m, 7)
+        c = Course(m, mode, fill=mode != "idle")
+        keys = c.step
+
+        def tick():
+            self.poke(m, c.n)
+            return keys()
+        c.step = tick
+        self.lg = r7cmp.Log()
+        c.play()
+        end = m.t + after
+        while m.t < end:
+            m.run(1.0)
+            if m.L.m_get(m.m, 7) - self.cap0 >= self.WIN - self.TAIL:
+                self.flush(m)
+                self.open(m)
+        self.flush(m, True)
+        self.lg.n, self.lg.notes, self.lg.end, self.lg.m = c.n, m.notes(), "; ".join(c.log), m
+        return self
+
     def play(self, run, a=1, b=None, step=1, gate=False, noise=0, opl=0, die=False, bad=None, arcade=False, tr=None):
         from omcom import J
         tr = tr or J.Run(run).trace
-        self.run_name, self.res, self.sheet, self.arc = run, [], [], collections.Counter()
-        self.pics, self.shown, self.buf, self.cap0 = {}, [], None, None
-        self.a, self.bb, self.step, self.nbad, self.tk = a, b or max(tr), step, bad or 0, 0
+        if die:                                                 # (the arcade's 34 still ticks after its continue are not the port's)
+            new = r7cmp.death(tr)[1]
+            tr = {n - (r7cmp.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + r7cmp.DRAW}
+        self.begin(run, a, b or max(tr), step, bad)
         self.arcm = None
         if arcade:
             import om3_state as ST
@@ -304,7 +344,7 @@ class Check(n4chk.Check):
         self.flush(self.lg.m, True)
         return self
 
-    WIN = 240                                                   # frames kept at a time
+    WIN, TAIL = 520, 220                                        # frames kept at a time, and those left free at a tick's start: his death's windows are one tick
 
     def poke(self, m, n):
         """at every tick's start: the breaks set at the first; the frames looked at when the room for them is full"""
@@ -320,7 +360,7 @@ class Check(n4chk.Check):
             m.stop_at(self.at_shown(), None, self.showing)
         if n >= self.a and self.buf is None:
             self.open(m)
-        elif self.buf is not None and m.L.m_get(m.m, 7) - self.cap0 >= self.WIN - 24:
+        elif self.buf is not None and m.L.m_get(m.m, 7) - self.cap0 >= self.WIN - self.TAIL:
             self.flush(m)
             if n <= self.bb:
                 self.open(m)
@@ -391,7 +431,8 @@ class Check(n4chk.Check):
         hold = p.b(self.L["V9_HOLD"])
         st = {"cam": list(cam), "objs": objs, "behind": [False] * len(objs), "blink": blink, "text": self.text(p), "red": self.red(p), "boss": None}
         hud = self.d.hud(st)
-        real, exp, ns = self.table7(p, objs, cam, blink, len(hud))
+        ns = p.e(0x3915)[0]
+        real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)))
         k = next((i for i in range(max(len(real), len(exp))) if i >= len(real) or i >= len(exp) or real[i][:2] != exp[i][:2] or real[i][3] != exp[i][3]
                   or not (exp[i][4] or real[i][2] in (exp[i][2], 0xFFF))), None)
         if k is not None and sorted(q[:2] + (q[3],) for q in real) == sorted(q[:2] + (q[3],) for q in exp):
@@ -406,7 +447,23 @@ class Check(n4chk.Check):
         m = self.d.draw(st, limit=16)
         c = m.banks[np.arange(212)[:, None], m.ent]
         want = (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2]).astype(np.uint16)
-        nd = [int((f != want).sum()) for f in frames]
+        letters = self.letters7(p, len(hud), ns)
+        nd = []
+        for f in frames:
+            d = f != want
+            for x, y in letters:
+                d[max(0, y):y + 16, max(0, x):x + 16] = False
+            if d.any() and not f[d].any() and (hold or p.b(self.L["r_state"]) == 6 or letters):      # a window's frame (his death's, the new life's, the round's end): the picture and black, nothing else
+                self.nwin.append(p.tick)
+                d[:] = False
+            nd.append(int(d.sum()))
+            if letters and not f.any():                         # (closed: what comes next is the front's)
+                break
+        if hold and p.tick <= 1:                                # (the round's first picture stands ready behind PLAYER 1 READY?: from its opening on)
+            k9 = len(nd)
+            while k9 and not nd[k9 - 1]:
+                k9 -= 1
+            nd = nd[k9:] or [0]
         self.res.append((p.n, p.tick, cam, max(nd), k, len(frames), hold, int(m.count.max())))
         if self.arcm and p.tick in self.arcm.run.ticks:
             self.arc["ticks"] += 1
@@ -438,7 +495,8 @@ def sheet(rows, out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix")
-    ap.add_argument("runs", nargs="+")
+    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/om2/r7pilot.py: clear, quiet, idle, die_*")
+    ap.add_argument("--after", type=float, default=0.0)
     ap.add_argument("--from", dest="a", type=int, default=1)
     ap.add_argument("--to", dest="b", type=int)
     ap.add_argument("--step", type=int, default=1)
@@ -453,14 +511,19 @@ def main():
     fail = 0
     for run in z.runs:
         c = Check(z.prefix, z.part)
-        c.play(run, z.a, z.b, z.step, z.gate, z.noise, z.opl, z.die, 8 if z.bad else 0, z.arcade)
-        r = [q for q in c.res if not q[6]]
+        if run in ("clear", "quiet", "idle") or run.startswith("die_"):
+            c.course(run, z.a, z.b or 10 ** 6, z.step, z.noise, z.opl, 8 if z.bad else 0, z.after)
+        else:
+            c.play(run, z.a, z.b, z.step, z.gate, z.noise, z.opl, z.die, 8 if z.bad else 0, z.arcade)
+        r = c.res
         bad = [q for q in r if q[3]]
         cams = [q[2][0] for q in r]
         print(f"{run}: ticks {c.a}-{c.lg.n}: {len(r)} pictures ({sum(q[5] for q in r)} frames), camera {min(cams, default=0)}-{max(cams, default=0)}: {len(r) - len(bad)} equal to the model in every dot, "
               f"{len(bad)} not; lines over 16 in {sum(q[7] > 16 for q in r)}, the most {max((q[7] for q in r), default=0)}" + (f"; ended: {c.lg.end}" if c.lg.end else "") + (f"; notes: {c.lg.notes[:200]}" if c.lg.notes else ""))
         for q in bad[:z.show]:
             print(f"    tick {q[1]} camera {q[2]}: {q[3]} dots")
+        if c.nwin:
+            print(f"  {len(c.nwin)} frames of windows, each dot the picture's or black: ticks {sorted(set(c.nwin))}"[:300])
         for k, v in c.err.items():
             print(f"  WRONG {k}: {v}; first", *[f"\n      {t}: {w}" for t, w in c.first[k][:z.show]])
         if c.later:
