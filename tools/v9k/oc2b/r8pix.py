@@ -387,6 +387,8 @@ class Check(r7pix.Check):
         hold = p.b(self.L["V9_HOLD"])
         self.holes(p)
         st = {"cam": list(cam), "objs": objs, "behind": beh, "grid": grid, "fight": fight, "robots": self.big(p) if fight else [], "blink": blink, "text": self.text(p), "red": self.red(p)}
+        self.seen["TIME red"] += st["red"]
+        self.seen["POWER red" + " in the fight" * fight] += p.b(self.L["r_energy"]) < 8
         st["clear"] = p.e(self.build.far(34)["V9P_HUDC"] + 3)[0] == 27                            # (the HUD's call is FAR34's sc_hud: FAR_AT+27)
         hud = self.d.hud(st)
         ns = p.e(0x3915)[0]

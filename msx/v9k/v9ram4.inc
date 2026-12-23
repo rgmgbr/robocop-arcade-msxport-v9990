@@ -143,3 +143,4 @@ r4_wpx35:  equ FAR_AT+42        ; weapon 3's icon's left half
 r4_wpv35:  equ FAR_AT+45        ; C = m4_wpn's bits: their colours ready in RAM for the picture's VI
 r4_tab35:  equ FAR_AT+48        ; the HUD's part of the sprite table from HUDM and HUDP
 r4_hudq37: equ FAR_AT+6         ; (FAR37) a changed HUD, the quick way
+m8_win53:  equ FAR_AT+24        ; (oc2b) FAR53's (msx/v9k/v9mach7.asm's jump table, msx/v9k/v9pic8.asm m8_win): what map 6's windows change of the colours, C = what

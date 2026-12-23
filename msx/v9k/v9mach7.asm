@@ -23,6 +23,7 @@
         if V9R8
         include "v9p8.inc"      ; (oc2b) map 6's
         include "v9ram8.inc"
+        include "T8_pens.inc"   ; the windows' black pens
         else
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
         include "T7_pens.inc"   ; the windows' black pen
@@ -58,6 +59,10 @@ j_van_wo:    jp x_b6_wo         ; (msx/enemies.asm en_step's van path) the stree
         jp m8_pic               ; FAR_AT+21 (msx/v9k/v9r4.asm m4_pcq: a picture's)
         if $ != m8_pic53+3
         error "msx/v9k/v9mach7.asm: m8_names or m8_pic off msx/v9k/v9ram8.inc"
+        endif
+        jp m8_win               ; FAR_AT+24 (FAR37's s8_win: the windows)
+        if $ != m8_win53+3
+        error "msx/v9k/v9mach7.asm: m8_win off msx/v9k/v9ram4.inc"
         endif
 m7_set: ld hl,m7_ovl
         call m4_lay

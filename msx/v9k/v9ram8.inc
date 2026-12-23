@@ -24,7 +24,9 @@ m8_gf:     equ M8_W+6           ; the pictures of the twelve beams and spikes as
 m8_gt:     equ M8_W+18          ; three of them for the group in hand
 m8_bh:     equ M8_W+21          ; 1: a beam or a spike stands near the window: who is behind layer A has bit 5
 m8_ts:     equ M8_W+22          ; the turrets' energies and their hits' two ticks, by slot (msx/v9k/v9pic8.asm m8_tu1)
-M8_WN:     equ 22+24
+m8_e15:    equ M8_W+46          ; bank 1's entry 15 while a window has moved its run (m8_win)
+M8_WN:     equ 22+24+3
+M8_RUN1:   equ SWRAM+88         ; bank 1's run of the blank: its R#14, its 39 bytes' count, the entries 3 to 15 (tools/v9k/oc2b/mkv9p8.py asks)
         if (M8_W+M8_WN > M8_WE) | (M8_B3+45 > M8_W) | (P4_KA1_N != 176) | (P4_KA2 != 1088) | (P4_KB2+P4_KB2_N != 1328) | (P4_KB1 != 1456)
         error "msx/v9k/v9ram8.inc: the holes in map 6's keys' map are not where these rooms stand"
         endif

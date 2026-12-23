@@ -169,6 +169,15 @@ def main(argv):
     assert col(16 + walk_pen) == (1, 1, 1) and 16 + walk_pen not in blank and 16 + walk_pen not in mid, "bank 1's pen 2"
     assert 48 + fight_pen in blank and 48 + fight_pen not in mid and tuple(b3r[:3]) == (1, 1, 1), "bank 3's pen 1"
     assert len(lows) > 0
+    # the windows turn bank 1's run, 3 to 15, into 2 to 14 for a while (msx/v9k/v9pic8.asm m8_win): its place, and nobody else writes the entry 15
+    assert (h[sw + 88], h[sw + 89]) == (4 * 19, 39) and [blank.get(16 + i) for i in range(3, 16)] == [sw + 90 + 3 * i for i in range(13)] and 31 not in mid, "bank 1's run"
+    for name in ("lF", "lG", "lFred"):
+        run = [int(v) for ln in low.split(f"jy3low_{name}:")[1].split("jy3low_")[0].splitlines() if ln.strip().startswith("db") for v in re.findall(r"\d+", ln.split(";")[0])]
+        at, seen = 1, set()
+        for _ in range(run[0]):
+            seen |= {run[at] // 4 + i for i in range(run[at + 1] // 3)}
+            at += 2 + run[at + 1]
+        assert at == len(run) and 17 in seen and 31 not in seen, "the bottom group writes bank 1's entry 15"
     inc("T8_pens.inc", [f"M8_PENW: equ {walk_pen}                 ; the walk's: bank 1's entry, (1, 1, 1) in play, in none of the blank's runs", f"M8_PENF: equ {fight_pen}                 ; the fight's: bank 3's, (1, 1, 1) in play,",
                         f"M8_PENFA: equ {blank[48 + fight_pen] - sw}             ; its place in the blank's runs (from SWRAM on)"])
 

@@ -405,6 +405,92 @@ m8w2:   ld (hl),a
         djnz m8w1
         ret
 
+; --- the windows (m8_win53: msx/v9k/v9shut4.asm s8_win, C = what): the black pen of their bitmap D, which stands in layer A's bank. The big robots' bank 3
+; has it in one of the blank's runs (M8_PENF). In the walk's bank 1 only the entry 2, (1, 1, 1), is as good as black, and no run writes it (3 to 15 do):
+; while a window moves that run takes the entries 2 to 14, and 15, which nobody else writes, stays in the palette as it is. So the pen turns black, and
+; back, as in every round: by line 227's own run (docs/HW_V9990.md rule 7). The run is changed only past its line (X34_m2_blkw) or with the lines off
+m8_win: dec c
+        jr z,m8k1
+        dec c
+        jr z,m8k3
+        dec c
+        jr z,m8k5
+        dec c
+        ld hl,X34_fl_v9fr       ; 5: a whole frame with the display off before it
+        call nz,m8k_34
+        ld a,13                 ; 4: (a whole frame after the display's end, the lines off) layer A in the walk's bank, its pen black
+        di
+        out (V9_SEL),a
+        ld a,P4_R13
+        out (V9_REG),a
+        xor a
+        ld (M4_AR),a
+        ld a,14
+        out (V9_SEL),a
+        ld a,4*(16*P4_R13+M8_PENW)
+        out (V9_REG),a
+        xor a
+        out (V9_PALP),a
+        out (V9_PALP),a
+        out (V9_PALP),a
+        ei
+        ret
+m8k1:   ld a,(M4_AR)            ; 1: black; A = its R#14
+        or a
+        ld hl,SWRAM+M8_PENFA
+        ld a,4*(48+M8_PENF)
+        jr nz,m8k2
+        ld hl,M8_RUN1
+        ld a,4*(16*P4_R13+M8_PENW)
+        cp (hl)
+        jr z,m8k6               ; (it begins at 2 already)
+        ld (hl),a
+        ld hl,M8_RUN1+2+36
+        ld de,m8_e15
+        ld bc,3
+        ldir
+        ld hl,M8_RUN1+2+35
+        ld de,M8_RUN1+2+38
+        ld bc,36
+        lddr
+m8k6:   ld hl,M8_RUN1+2
+m8k2:   ld bc,0
+m8k7:   ld (hl),c
+        inc hl
+        ld (hl),c
+        inc hl
+        ld (hl),c
+        ret
+m8k3:   ld a,(M4_AR)            ; 2: its own colour
+        or a
+        ld bc,1
+        ld hl,SWRAM+M8_PENFA
+        jr nz,m8k7
+        ld hl,M8_RUN1+2
+        jr m8k7
+m8k5:   ld hl,M8_RUN1           ; 3: bank 1's run from the entry 3 on again
+        ld a,4*(16*P4_R13+3)
+        cp (hl)
+        ret z
+        push af
+        ld a,(V9_VBL)           ; (this frame's run out)
+        ld (M2V_T),a
+        ld hl,X34_m2_blkw
+        call m8k_34
+        pop af
+        ld hl,M8_RUN1
+        ld (hl),a
+        ld hl,M8_RUN1+5
+        ld de,M8_RUN1+2
+        ld bc,36
+        ldir
+        ld hl,m8_e15
+        ld bc,3
+        ldir
+        ret
+m8k_34: ld a,FAR34_BANK
+        jp fx_far
+
 ; ======================================================================================================================
 ; the round's own sprites (build/archive/oc3/format.md 6, 7)
 
