@@ -76,16 +76,16 @@ What the checks of rounds 4 and 5 found holds here from the start: the list at t
   scroll,** as round 2's van, round 4's vehicles and round 5's cab: it costs no sprite. His stride every 5 ticks is a set of names. **Who is behind him** (crate 8, a robot, gunmen, troopers: by their slot against his) **is a
   sprite behind layer A,** the attribute's bit that real machines have shown in rounds 2 to 4; who is before him stands in front of both layers. So the depth is the arcade's in every tick.
 
-### 3.2 The colours
+### 3.2 The colours (put right on 2026-12-22 by step om3's data: docs/V9990_PLAN.md, OM3)
 
-Bank 0 for both layers by scene: the walk with its flights in one set of 15 (mean dE 1.6), the boss's place with the boss in another (the scenery 1.5, the boss 4.1 when he is weighed; no hue swapped). Banks 1 to 3 the
-crowd's as rounds 4 and 5 have them, so that cells are shared byte for byte; the robots' palette 13 has no place there and takes entries that nobody shows from camera x 1392 on. The user is shown a picture before any colour
-that the arcade does not have is taken for a character.
+Bank 0 for both layers in three scenes (camera x 256, 500, 800; dE 1.4 to 3.0 by stretch); at the boss's place the last one stays, and a band writes eight entries of it for the boss alone above his first line (he 2.6, the scenery 1.7;
+no hue swapped). Banks 1 to 3 the crowd's as round 4 has them, so that cells are shared byte for byte; the robots' palette 13 takes bank 1's entries 4, 8, 13 and 14 from camera x 800 on, which only the sniper wears, before that.
+The user is shown a picture before any colour that the arcade does not have is taken for a character.
 
 ### 3.3 The memory
 
-Round 4's table (docs/V9990_MAP4_PLAN.md 3.3) and its segments of the turbo R's RAM. The boss's patterns take the rows of the front's and of the keys seen on
-the street only, as round 4's arena does. The pictures' step gives the final borders.
+Round 4's table (docs/V9990_MAP4_PLAN.md 3.3) and its segments of the turbo R's RAM. Everything of the round stands in the V9990's memory at once (om3): the boss's patterns in layer A's rows 8-13 and 112-126, the boss's place in
+layer B's rows 18-20, the store in A's rows 28-95 and B's from 26 on. So nothing is loaded in play.
 
 ### 3.4 The ROM
 
