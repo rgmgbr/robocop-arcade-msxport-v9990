@@ -222,6 +222,7 @@ m8q8:   set 5,(hl)
 ; to 6F, POWER and ENEMY, and more people can be alive there than those lines hold. So whoever RoboCop has left on those floors waits for him out of the
 ; window once more, as who was never let in does, and comes in by the gate, which counts the seven (msx/v9k/v9gate8.inc g8_cnt). Nobody sees them go: the
 ; camera is at y 256, and the highest of their heads (6F's, y 575) lies 72 lines under the window
+        if V9R9 = 0             ; (ot2: map 6's floors alone)
 m8_bck: ld a,(W7_OFF)           ; (the checks against MAME: no gate)
         or a
         ret nz
@@ -289,3 +290,4 @@ m8y3:   ld d,0
         ret
 m8_bct: db 73+80h, 57, 44+80h   ; build/rom/spawn6.inc's, from 0: a dome robot of 6F, 5F, 4F, a thug of 4F; 80h from the right, across from the lift that
         db 58+80h               ;   brings RoboCop down there
+        endif

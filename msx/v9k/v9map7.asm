@@ -302,10 +302,43 @@ r4d9:   pop af
         ret
 
 r4_end:                         ; (FAR34's fl_go: the clear's text over, the display black; page 0 on its RAM, IM 2)
+        if V9R9                 ; (ot2) round 9's: from FAR37's s4_e9, its last picture on the screen, the interrupts and the tune ($39) on. The arcade's ending
+        di                      ; begins on that picture (its fade: step ote). Until it is here: black, and the game ends as it did after round 8
+        ld a,8
+        out (V9_SEL),a
+        ld a,2
+        out (V9_REG),a
+        ld a,15
+        out (V9_SEL),a
+        xor a
+        out (V9_REG),a
+        ld (v9_r15),a
+        ei
+        ld hl,X34_fl_v9fr       ; a whole frame of it before the bands' interrupts go off (docs/HW_V9990.md rule 15)
+        call r4_f34
+        di
+        call r4_off
+        ld a,2
+        ld (V9_HOLD),a
+        ei
+        ld c,5                  ; layer A in the walk's bank, whosever it was (msx/v9k/v9pic8.asm m8_win)
+        ld hl,m8_win53
+        ld a,M7_FM
+        call fx_far
+        di                      ; page 0 on the renderer's own segment (FAR37's s4_seg8)
+        ld a,R4_RSEG
+        out (0FCh),a
+        xor a
+        ld (v9_ready),a
+        ei
+        ld a,MQ_STOP
+        ld (mus_q),a
+        else
         ld a,MQ_STOP            ; the arcade's $01 as the texts' black begins (round 4's: jy9)
         ld (mus_q),a
         ld hl,X34_fl_award      ; 50,000 (msx/far2.asm award_tab; fl_award gives st_map x 10,000), round 8's 60,000
         call r4_f34
+        endif
         if V9R9 = 0
         ld hl,r4_in35           ; (oc2) round 8: its text, its set, its restart (this file once more, FAR50; never back); (ot2) round 9 the same (FAR54)
         if V9R8

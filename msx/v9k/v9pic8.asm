@@ -544,7 +544,7 @@ m8k_34: ld a,FAR34_BANK
 m8_cag: xor a                   ; (before the crowd: no fire yet)
         ld (m8_fn),a
         ld ix,LF_RAM
-        ld b,6
+        ld b,6+V9R9             ; (ot2: map 7 has seven)
 m8c1:   bit 7,(ix+0)            ; (there)
         jr z,m8c2
         push bc
