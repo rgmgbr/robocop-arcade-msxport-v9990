@@ -148,7 +148,7 @@ def heard(prefix, run, rom, opl=1, gate=False, noise=0, phase=0, build=None):
     if phase:
         Ear.__init__ = lambda self, b, o=1, p=0, *a, **k: init(self, b, o, phase, *a, **k)
     try:
-        lg = r7cmp.play(prefix, tr, gate=gate, opl=opl, noise=noise, build=build, die=run[:3] in ("n7d", "n7g"))
+        lg = r7cmp.play(prefix, tr, gate=gate, opl=opl, noise=noise, build=build, die=run[2:3] in ("d", "g"))
     finally:
         Ear.__init__ = init
     m, out = lg.m, []
