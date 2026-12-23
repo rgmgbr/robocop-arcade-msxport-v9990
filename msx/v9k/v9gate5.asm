@@ -2251,6 +2251,26 @@ j7qs0:  ld a,(r_state)
         xor a
 j7qs1:  ld (J7_SQ),a
         ret
+; (ebf3, om4s) a shot's sound, unless the last one asked for is the same and still waits for its blank (msx/isr.asm sfx): the six gunmen at their
+; windows fire in one tick, the slot plays the last of them alone, and at some distances of the two video chips a blank takes one request
+; (msx/sound.asm pv_q): what was asked for behind them came up to 0.11 s late
+j7i_sf: push af
+        ld hl,(sfx_qh)          ; L the first that waits, H the place behind the last
+        ld a,h
+        cp l
+        jr z,j7sf1
+        dec a
+        and 7
+        ld l,a
+        ld h,0
+        ld de,sfx_qb
+        add hl,de
+        pop af
+        cp (hl)
+        jp nz,sfx
+        ret
+j7sf1:  pop af
+        jp sfx
         endif
 j6_end:
 J5_GP:     equ J6_AT+j5i_gp-j6_img
@@ -2272,6 +2292,7 @@ J7_SK:     equ J6_AT+j7i_sk-j6_img
 J7_HT:     equ J6_AT+j7i_ht-j6_img
 J7_B7:     equ J6_AT+j7i_b7-j6_img
 J7_QS:     equ J6_AT+j7i_qs-j6_img
+J7_SF:     equ J6_AT+j7i_sf-j6_img
         else
 J5_CP:     equ J6_AT+j5i_cp-j6_img
 J5_AX:     equ J6_AT+j5i_ax-j6_img
@@ -2493,6 +2514,11 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         db 0DDh, 05Eh, 000h
         db 0CDh
         dw J7_HT
+        dw ebf3+6               ; a shot's sound: the same twice in a row once
+        db 0C3h
+        dw sfx
+        db 0C3h
+        dw J7_SF
         endif
         dw em_x                 ; $1D's margins
         db 022h

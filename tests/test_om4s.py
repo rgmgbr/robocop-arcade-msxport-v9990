@@ -5,6 +5,7 @@
 - $29, the spikes: its row, its samples (the capture's, cut at 0.876 s with a fade to nothing and 64 zeros), the player's own code going through both banks to the end
   with every sample right, whatever the two video chips do to each other (tools/v9k/hw61/ring.py);
 - $34 and $36, the rest of the boss's shots' sounds: the rows of $14 and $0A from 5 ticks on;
+- a shot's sound asked for twice in a row waits once in round 7 (msx/v9k/v9gate5.asm j7i_sf), another one, or the same after another, as before;
 - with MAME's keys (step om1's runs, $JY_RUNS; skipped without them): asked for on the arcade's ticks, begun within a blank and a line, with an OPL4 and without
   (tools/v9k/om4/r7snd.py); the boss's cannon and lob heard after his stomp, not on it; and no sound that the arcade sends in round 7 ends in an empty row of the effects' table."""
 import importlib.util
@@ -161,6 +162,57 @@ class Spike(unittest.TestCase):
         spoilt = self.ring.Build(PRE)
         spoilt.rom = bytes(r)
         self.assertNotEqual(self.ring.play(spoilt, SPIKE, 60, 0).bad, [])
+
+
+@unittest.skipUnless(PRE and SIM and "J7_SF" in labels(PRE + ".far47.labels"), "no build with it, or no C compiler")
+class Volley(unittest.TestCase):
+    """the six gunmen at their windows fire in one tick: one request for the six, in this round alone"""
+
+    @classmethod
+    def setUpClass(cls):
+        import machine
+        cls.S, cls.b = machine, machine.Build(PRE)
+        cls.at, cls.sound = labels(PRE + ".far47.labels")["J7_SF"], cls.b.g["ebf3"] + 6
+
+    def tick(self, rnd):
+        m = self.S.Machine(self.b, 0)
+        m.run(until=8.0)
+        self.S.enter(m, rnd)
+        m.stop_at("tk_go")
+        self.assertIsNotNone(m.run(60.0), "no tick")
+        return m
+
+    def asked(self, m, at, *cmds, head=5):
+        """what waits after these requests, one after another with no blank between them"""
+        c = m.clone()
+        L, ends = c.L, (self.b.g["restart"], self.b.g["restart"] + 1)       # (places that this run never comes to; two: the machine goes on past the one that it stands at)
+        for back in ends:
+            c.stop_at(back)
+        c.poke("sfx_qh", head, head)
+        for i, a in enumerate(cmds):
+            sp, back = L.m_get(c.m, 1) - 2, ends[i % 2]
+            for k, v in ((15, 0), (1, sp), (8, a), (0, at)):
+                L.m_set(c.m, k, v)
+            c.poke(sp, back & 255, back >> 8)
+            self.assertEqual(c.run(0.01), back)
+            L.m_set(c.m, 1, sp + 2)
+        h, t, q = c.peek("sfx_qh"), c.peek("sfx_qt"), self.b.g["sfx_qb"]
+        return [c.peek(q + (h + k) % 8) for k in range((t - h) % 8)]
+
+    def test_twice_in_a_row_waits_once(self):
+        m = self.tick(7)
+        self.assertEqual([m.peek(self.sound, 1), m.peek(self.sound + 1, 2)], [0xC3, self.at])           # (eb_fire's last jump, in the copy in RAM)
+        want = {(0x51,): [0x51], (0x51,) * 6: [0x51], (0x52, 0x51, 0x51, 0x52): [0x52, 0x51, 0x52], (0x51, 0x55, 0x51, 0x55): [0x51, 0x55, 0x51, 0x55], (0x55, 0x55): [0x55]}
+        for head in range(8):
+            for q, w in want.items():
+                self.assertEqual(self.asked(m, self.at, *q, head=head), w, (head, q))
+        self.assertEqual(self.asked(m, self.b.g["sfx"], *(0x51,) * 6), [0x51] * 6)                      # (the plain request: what this test refuses)
+        self.assertEqual(self.asked(m, self.at, *range(0x50, 0x5C)), list(range(0x50, 0x57)))           # (seven at most, as ever)
+
+    def test_the_other_rounds_ask_as_before(self):
+        for rnd in (1, 4, 5):
+            m = self.tick(rnd)
+            self.assertEqual([m.peek(self.sound, 1), m.peek(self.sound + 1, 2)], [0xC3, self.b.g["sfx"]], rnd)
 
 
 @unittest.skipUnless(PRE and SIM and (RUNS / "n7n" / "sound.txt").exists() and (CAP / "sound.wav").exists(), "no build, no C compiler, or no runs of step om1's")
