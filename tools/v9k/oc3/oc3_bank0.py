@@ -31,9 +31,12 @@ THINGS = {"cage": 9.0}                      # its pictures' weight beside the sc
 LAMP = ((142, 176, 221), (159, 195, 221), (56, 123, 142), (56, 104, 123))        # the wall lamps' blues, small and the only blue of the scenery:
 LAMP_W = 4.0                                # by their size alone they would be grey
 KICKS = 150
-START = [[(8, 10, 8), (7, 9, 4), (0, 2, 1), (9, 11, 7), (5, 7, 8), (24, 25, 25), (3, 4, 1), (4, 7, 3), (12, 14, 14), (18, 22, 26), (12, 14, 12), e12,
+START = [[(8, 10, 8), (7, 9, 4), (0, 2, 1), (9, 11, 7), (5, 7, 8), (24, 25, 25), (3, 4, 1), (4, 7, 3), (0, 19, 0), (18, 22, 26), (12, 14, 12), e12,
           (7, 14, 16), (21, 24, 17), (16, 19, 17)] for e12 in ((0, 5, 3), (14, 3, 2))]        # the search's result for one scene (32 seeds, 400 kicks), then
-                                            # entry 12 by scene, chosen by eye among the searches with the cut: a build only settles from it
+                                            # by eye: entry 12 by scene, among the searches with the cut, and entry 9. The search had a second grey there,
+                                            # 12,14,14, which the cage alone wore. It is the green light of the keypads beside the doors now, the
+                                            # round's only green: 0.03 % of the scenery, so that no search would keep it (it went to the lamps' cream).
+CAGE_PENS = {231: 1, 232: 11, 233: 11, 234: 15}        # the cage's four greys that had that entry, by eye: three steps of its round metal instead of one
 
 
 def scene_of(cx, cy, cuts=CUTS):
@@ -144,8 +147,17 @@ def loss(view, banks, idx):
     return {int(k): (round(a / n, 2), round(100 * c / n, 2)) for k, (a, n, c) in sorted(tot.items(), reverse=True)}
 
 
+def still(T, P, a):
+    """The entries' colours stay as they are given: only what wears them settles."""
+    T.set(P, a)
+    for _ in range(40):
+        if not T.assign() + T.gather():
+            break
+    return T.P[1:].copy(), T.a.copy(), T.cost()
+
+
 def fit(seeds=range(4), view=None, kicks=KICKS, start=START, lam=TU.LAM, log=False, seconds=None):
-    """seeds, kicks: the search's starts and kicks; start: the entries' colours (scenes x 15 x 3) in the search's place, without kicks."""
+    """seeds, kicks: the search's starts and kicks; start: the entries' colours (scenes x 15 x 3) in the search's place, kept as they are."""
     view = view or View()
     ns = view.ns
     bi, bn = B4_items(view)
@@ -169,13 +181,16 @@ def fit(seeds=range(4), view=None, kicks=KICKS, start=START, lam=TU.LAM, log=Fal
             c = np.asarray(start)
             P = (c[..., 0] * 1024 + c[..., 1] * 32 + c[..., 2]).T
         T = TU.Tune(S, N, [], (), 0, lam, seed)
-        P, a, v = T.run(P, nearest(S, P), kicks if start is None else 0, log, seconds)
+        P, a, v = T.run(P, nearest(S, P), kicks, log, seconds) if start is None else still(T, P, nearest(S, P))
         if log:
             one, two = T.parts()
             print(f"  seed {seed}: {v / T.unit:.3f} = {one / T.unit:.2f} + {lam} x {two / T.unit:.2f}", flush=True)
         if best is None or v < best[0]:
             best = (v, P.copy(), a.copy(), T.unit)
     total, P, a, unit = best
+    if start is not None:
+        for k, it in enumerate(ti):
+            a[off + k] = CAGE_PENS.get(it["pen"], a[off + k])
     banks = np.zeros((ns, 16, 3), np.int64)
     for s in range(ns):
         banks[s, 1:] = ALL5[P[:, s]]
