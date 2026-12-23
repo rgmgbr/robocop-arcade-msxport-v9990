@@ -31,6 +31,7 @@
         org FAR_AT
         jp m7_set               ; FAR_AT+0 (FAR45's r4_set, at the set's load: page 0 on V9_SEG, R4_SEG's copy made and msx/v9k/v9r4.asm's pieces
                                 ;   over it; every register free but IX, IY)
+        jp m7_rob               ; FAR_AT+3 (FAR46's b7_rbt: IX = a robot behind the boss, A not 0)
 m7_set: ld hl,m7_ovl
         jp m4_lay
         include "v9lay4.inc"

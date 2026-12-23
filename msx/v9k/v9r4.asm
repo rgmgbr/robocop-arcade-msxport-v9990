@@ -1480,8 +1480,8 @@ m4wx3:  ld a,b
         ld hl,r4_wpx35
         jp m4_f35
         if V9R7
-        if $ != M7_CUT
-        error "msx/v9k/v9r4.asm: m4_cut off msx/v9k/v9ram7.inc's M7_CUT"
+        if ($ != M7_CUT) | (m4o3 != M7_ONE)
+        error "msx/v9k/v9r4.asm: m4_cut or m4_one off msx/v9k/v9ram7.inc's M7_CUT, M7_ONE"
         endif
         endif
 m4_cut: ld hl,CMDB              ; (m4_cu's end) the command; the write mask 00FFh (R4_WM: the slots are in layer A's half); the

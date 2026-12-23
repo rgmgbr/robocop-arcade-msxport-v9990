@@ -57,3 +57,4 @@ M7_VI:     equ M7_R3            ; (m4_vi, at the boss's place) his band's black 
 M7_LTZ:    equ M7_R3+12         ;   black from here on: a window
 M7_SC0:    equ 4                ; X31_scn_cur's first scene (msx/v9k/v9r4.asm m4_scn: 4, 5, 6)
 M7_CUT:    equ 11D0h            ; CMDB's command to the V9990
+M7_ONE:    equ 10C5h            ; (om5b) m4_one's loop: B less 1 men of the list, HL -> before the first one's pointer

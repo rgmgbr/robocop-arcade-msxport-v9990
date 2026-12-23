@@ -39,6 +39,86 @@ LIGHTS = ((1047, 775, 4), (1247, 959, 0), (1423, 1135, 0))      # $1B on the bri
 P0 = 0x10000                                                    # the place of the crowd's second run of slots (RULES' page 0) in Pic.m
 
 
+class Slots:
+    """The arcade's object table followed on the port's own bytes, a picture at a time: the lowest 8 of its 30 slots. A new object takes the first free slot; the first slot is drawn
+    first, furthest behind. In a tick: the spawner's new ones (the scenery, the robots, the fixed fighters, the men; in the round's first tick the car, a man, a turret, the men, a
+    turret), then whoever has ended frees its slot, then the grenades and explosions that came. A grenade that burst keeps its slot 2 ticks more. Whoever holds a slot before the
+    boss's as he is made stands behind him (back: the men's blocks, the robots 0 and 1; None: everybody, no low slot being free)."""
+    SCENE = ((295, 0, 424), (983, 656, 1496), (1495, 1167, 9999), (1047, 775, 1176), (1247, 960, 1375), (1423, 1136, 9999))       # x; it is there from one camera x to another
+
+    def __init__(self, c):
+        self.c, self.held, self.known, self.far, self.first, self.made, self.back = c, [None] * 8, set(), 0, True, False, ()
+
+    def there(self, p):
+        """{who is there: his x}, in the spawner's order"""
+        L, c = self.c.L, self.c
+        self.far, out = max(self.far, p.w(L["cam_x"]) + 256), {}
+        for i, (x, a, b) in enumerate(self.SCENE):
+            if a <= self.far < b:
+                out["scene", i] = x
+        for i in range(2):
+            if p.b(L["RBM_AT"] + 2 * (L["SL_LEN"] - 1) + i):
+                out["robot", i] = 0
+        for r in sorted(range(len(FIXED)), key=lambda r: r == 9):
+            if r == 9:
+                for a in c.slots():
+                    if p.b(a):
+                        out["man", a] = 0
+            if 0 < p.b(L["FF_ST"] + r) <= L["FF_SLOTS"]:
+                out["fixed", r] = 0
+        for i in range(20):
+            if p.b(L["eb_tab"] + 16 * i) >= 64:
+                out["grenade", i] = 0
+        for i in range(8):
+            if p.b(L["EX7"] + 8 * i):
+                out["explosion", i] = p.w(L["EX7"] + 8 * i + 2)
+        return out
+
+    def step(self, p):
+        if self.made:
+            return
+        now = self.there(p)
+        new = [k for k in now if k not in self.known]
+        men = [k for k in new if k[0] == "man"]
+        if self.first and men:
+            head = [("scene", 0)] + men[:1] + [("fixed", 0)] + men[1:] + [("fixed", 1)]
+            new, self.first = [k for k in head if k in new] + [k for k in new if k not in head], False
+        late = [k for k in new if k[0] in ("grenade", "explosion")]
+        self.known = set(now)
+        for k in new:
+            if k not in late:
+                self.take(k)
+        if p.b(self.c.L["ED_PH"]) == 2:
+            self.made = True
+            mine = self.held.index(None) if None in self.held else None
+            self.back = None if mine is None else {k[1] for k, _ in self.held[:mine] if k and k[0] in ("man", "robot")}
+            return
+        for i, h in enumerate(self.held):
+            if h is None or h[0] in now:
+                continue
+            if h[0] is not None:                                # (its end)
+                k, h[0] = h[0], None
+                if k[0] == "grenade":
+                    x = p.w(self.c.L["eb_tab"] + 16 * k[1] + 3)
+                    h[1] = 2 * any(abs(now[q] - x) <= 8 for q in late if q[0] == "explosion")
+            else:
+                h[1] -= 1
+            if not h[1]:
+                self.held[i] = None
+        for k in late:
+            self.take(k)
+
+    def take(self, k):
+        if None in self.held:
+            self.held[self.held.index(None)] = [k, 0]
+
+    def bytes(self):
+        """as the ROM has them (msx/v9k/v9boss7.asm b7_lw)"""
+        men = self.c.slots()
+        at = {"scene": 0, "robot": 9, "fixed": 11, "grenade": 52, "explosion": 72}
+        return bytes(0 if h is None else 0xF0 + h[1] if h[0] is None else 1 + (24 + men.index(h[0][1]) if h[0][0] == "man" else at[h[0][0]] + h[0][1]) for h in self.held)
+
+
 class Data(v9pic7.Data):
     """The model with the lives of the state (its own are the arcade's 1UP's place, always 2) and TIME's red pen under 0:30."""
     lives = 2
@@ -195,34 +275,47 @@ class Check(n4chk.Check):
         for (x, at, first), k in zip(LIGHTS, p.light):
             if k is not None:
                 put("light" if first else "dial", N("BOX") + first + k, x, 431)
+        behind = self.seats.back if self.boss(p) else ()        # (None: everybody)
+        self.back_at = len(out) if behind is None else None     # the list's first object behind him
+        behind = behind or ()
         live = [a for a in self.slots() if p.b(a) and not p.b(a + E["hid"])]
         seen = []
-        for a in live:
-            t = p.b(a + E["type"])
-            q = bytes(p.m(a + E["type"], E["face"] - E["type"] + 1)) + bytes(p.m(a + E["pal"], E["f1e"] - E["pal"] + 1))
-            if p.b(a + E["dead"]) and q in seen:                # (msx/v9k/v9r5.asm m4_vis: a dead man in another's very picture and place)
-                continue
-            seen.append(q)
-            if t in (1, 2) and p.b(a + E["f1e"]) == TANK:       # the flamethrower's men
-                g = 1 if p.b(a + E["flash"]) else 0
-                put(f"flamethrower ${t:02X}" + " green" * g, N(f"TANK{t}") + 2 * (p.b(a + E["frame"]) - 1) + (p.b(a + E["face"]) & 1), p.w(a + E["x"]), p.w(a + E["y"]), g)
-            else:
-                self.seen["gun kind 6 of another type"] += p.b(a + E["f1e"]) == TANK
-                self.man(p, a, out)
+
+        def men(who):
+            for a in who:
+                t = p.b(a + E["type"])
+                q = bytes(p.m(a + E["type"], E["face"] - E["type"] + 1)) + bytes(p.m(a + E["pal"], E["f1e"] - E["pal"] + 1))
+                if p.b(a + E["dead"]) and q in seen:                # (msx/v9k/v9r5.asm m4_vis: a dead man in another's very picture and place)
+                    continue
+                seen.append(q)
+                if t in (1, 2) and p.b(a + E["f1e"]) == TANK:       # the flamethrower's men
+                    g = 1 if p.b(a + E["flash"]) else 0
+                    put(f"flamethrower ${t:02X}" + " green" * g, N(f"TANK{t}") + 2 * (p.b(a + E["frame"]) - 1) + (p.b(a + E["face"]) & 1), p.w(a + E["x"]), p.w(a + E["y"]), g)
+                else:
+                    self.seen["gun kind 6 of another type"] += p.b(a + E["f1e"]) == TANK
+                    self.man(p, a, out)
+        men([a for a in live if a not in behind])
         for r in range(len(FIXED)):
             if r not in SPIKES and (f := self.fixed(p, r)):
                 put("turret" + " green" * p.hit[r], N("TURRET") + f - 1, *FIXED[r], int(p.hit[r]))
         n = L["SL_LEN"] - 1
-        for i in range(2):                                      # the robots: a block of a slot's bytes from its type on, their first bytes behind the two
-            a = L["RBM_AT"] - 1 + n * i
-            if p.b(L["RBM_AT"] + 2 * n + i) and not p.b(a + E["hid"]):
-                g, x, y, k = int(p.b(a + E["flash"]) == 1), p.w(a + E["x"]), p.w(a + E["y"]), p.b(a + E["f1e"])
-                if 9 <= k < 13:
-                    put("robot's fire" + " green" * g, N("RFIRE") + k - 9, x, y, g)
-                if 1 <= p.b(a + E["frame"]) <= 9:
-                    put("robot" + " green" * g, N("ROBOT") + p.b(a + E["frame"]) - 1, x, y, g)
+
+        def robots(who):
+            for i in who:                                       # the robots: a block of a slot's bytes from its type on, their first bytes behind the two
+                a = L["RBM_AT"] - 1 + n * i
+                if p.b(L["RBM_AT"] + 2 * n + i) and not p.b(a + E["hid"]):
+                    g, x, y, k = int(p.b(a + E["flash"]) == 1), p.w(a + E["x"]), p.w(a + E["y"]), p.b(a + E["f1e"])
+                    if 9 <= k < 13:
+                        put("robot's fire" + " green" * g, N("RFIRE") + k - 9, x, y, g)
+                    if 1 <= p.b(a + E["frame"]) <= 9:
+                        put("robot" + " green" * g, N("ROBOT") + p.b(a + E["frame"]) - 1, x, y, g)
+        robots([i for i in (0, 1) if i not in behind])
         if p.w(L["cam_x"]) + 256 < 336:
             put("car", N("CAR") + (p.b(L["an_phase"]) & 3), 295, 479)
+        if self.back_at is None:
+            self.back_at = len(out)
+        men([a for a in live if a in behind])
+        robots([i for i in (0, 1) if i in behind])
         for q in self.solids(p):
             put("solid", *q)
         return out
@@ -256,6 +349,8 @@ class Check(n4chk.Check):
             else:
                 p.light.append(((self.clock - self.came.setdefault(i, self.clock)) // 5 + 1) % 4)
         self.births(p)
+        self.seats.step(p)
+        p.seats = self.seats.bytes()
 
     def births(self, p):
         """The fireballs' ticks and first places, by their slots. +13 counts a shot's moves only to 2: under that it is new, and so is one that was not in the picture before."""
@@ -312,9 +407,9 @@ class Check(n4chk.Check):
                 put("cannon's flash", N("FBF" if n <= 2 else "FBF2") + d, *at)
             put("cannon", N("FB") + 6 * d + min(max(0, n - 2) // 3, 5), x, y)
 
-    def behind(self, objs, what):
-        """which objects of the list stand behind him, by what they are ({index: what})"""
-        return [what.get(i) == "solid" for i in range(len(objs))]
+    def behind(self, objs):
+        """which objects of the list stand behind him: the solids, and those before them that hold a slot before his in the arcade's table (Slots)"""
+        return [i >= self.back_at for i in range(len(objs))]
 
     def robocop(self, p):
         L, o = self.L, self.o
@@ -420,6 +515,8 @@ class Check(n4chk.Check):
         self.pics, self.shown, self.buf, self.cap0, self.nwin = {}, [], None, None, []
         self.a, self.bb, self.step, self.nbad, self.tk = a, b, step, bad or 0, 0
         self.energy, self.struck, self.came, self.clock, self.at = {}, {}, {}, 0, 0
+        self.seats = Slots(self)
+        self.b7_lw = int(re.search(r"^b7_lw:\s+equ \$(\w+)", Path(self.prefix + ".far46.labels").read_text(), re.M)[1], 16)
         self.depth = collections.Counter()
 
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0):
@@ -629,13 +726,15 @@ class Check(n4chk.Check):
         blink = p.n & 1
         objs = self.objects(p)
         boss, k = self.boss(p), len(objs)
-        back = self.behind(objs, self.said) if boss else [False] * k
+        back = self.behind(objs) if boss else [False] * k
         objs = self.covers(p, objs, cam, blink)
         back[self.ncov:self.ncov] = [False] * (len(objs) - k)
         if boss:
             self.seen["the boss" + " green" * boss[4]] += 1
         if self.spoil:                                          # (tests/test_om2b.py: a fault put into the list, which the check must find)
             self.spoil(objs)
+        if p.seats != p.e(self.b7_lw, 8) and not self.seats.made:
+            self.bad("the arcade's slots", p, f"{p.e(self.b7_lw, 8).hex(' ')} for {p.seats.hex(' ')}")
         hold = p.b(self.L["V9_HOLD"])
         st = {"cam": list(cam), "objs": objs, "behind": back, "blink": blink, "text": self.text(p), "red": self.red(p), "boss": boss}
         hud = self.d.hud(st)

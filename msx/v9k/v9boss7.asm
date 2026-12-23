@@ -8,7 +8,10 @@
 ;   after the round) the scroll stays msx/v9k/v9r4.asm m4_cam's, 0, 0: rows 0-26, columns 0-31, blank;
 ; - his flash: entries 7 to 14 of his band's run in RAM (T7_boss.inc: n7_bgreen's bytes for n7_bplain's), changed in the blank that shows the picture;
 ; - his shots: the lob (type 7) and the cannon's fireball (type 8), with the flashes at their mouths;
-; - who stands behind him: the entries of the sprites' table that bit 5 puts behind layer A, the list's last ones.
+; - who stands behind him: the entries of the sprites' table that bit 5 puts behind layer A, the list's last ones. The arcade draws its objects by
+;   their slot in its table, the first one furthest behind, and a new object takes the first free slot of the 30: whoever holds a slot before his
+;   as he is made stands behind him, to the end of the fight. The port keeps its objects elsewhere, so the 8 lowest slots are followed from the
+;   round's first picture to his making, by the port's own bytes: who comes, who goes, in the arcade's order within a tick (b7_slt).
 ; What runs every picture lies in map 5's page 0 (M7_R5, msx/v9k/v9ram7.inc), laid at the set's load; its bytes are M7_W5's (0 at a round's start, kept
 ; at a new life). The bank lies among the free banks (Makefile, --fill FAR46=!...: tools/mkrom.py); AC00h-B7FFh of it is a sound's ($29).
 
@@ -48,6 +51,35 @@ b7_on:     equ M7_W5+4          ; 1: he stands in the picture being made
 b7_gn:     equ M7_W5+5          ;   and in his flash
 b7_gs:     equ M7_W5+6          ; what his band's run holds: 1 the flash's green
 b7_bf:     equ M7_W5+7          ; the picture's first entry behind him
+; --- the arcade's slots, until he is made (h5_slt, b7_slt)
+b7_st:     equ M7_W5+8          ; 0: no man yet, the round's first tick comes; 2 after it; 3: he is made
+b7_th:     equ M7_W5+9          ; word: the camera's x that brings the next of b7_evs,
+b7_ei:     equ M7_W5+11         ;   its place there
+b7_sa:     equ M7_W5+12         ; the scenery's objects that are there, by b7_evs
+b7_hd:     equ M7_W5+13         ; not 0: a slot stays taken after its object's end
+b7_lw:     equ M7_W5+14         ; the 8 lowest slots: 0 free, an object's number + 1, or F0h + the ticks that it stays taken
+B7_LWN:    equ 8
+b7_kn:     equ M7_W5+22         ; who was there at the last picture: a bit an object (b7_new's order)
+B7_NEWN:   equ 10
+; --- who stands behind him, by the slots as he is made
+b7_bh:     equ M7_W5+32         ; bits 0 and 1 the robots, bit 2 men (b7_ml's), bit 7 everybody
+b7_bp:     equ M7_W5+33         ;   in the picture being made: 0 while he is not in it
+b7_nb:     equ M7_W5+34         ; the men behind him in it: in M4_L1, past those that its count says
+b7_ml:     equ M7_W5+35         ; how many men, then their blocks, a word each (B7_LWN at most)
+        if (b7_kn != b7_lw+B7_LWN) | (b7_bh != b7_kn+B7_NEWN) | (b7_ml+1+2*B7_LWN > M7_W5+64) | (((M7_W5+63) & 0FF00h) != (M7_W5 & 0FF00h))
+        error "msx/v9k/v9boss7.asm: his bytes"
+        endif
+b7_new:    equ M4_L1            ; who is there now, a bit an object from a byte's bit 0 on (m4_walk makes its list there after this):
+B7_IRB:    equ 9                ;   0-5 the scenery's (b7_evs), 9 and 10 the robots,
+B7_IFF:    equ 11               ;   11-23 the fixed fighters by their records,
+B7_IMN:    equ 24               ;   24-51 the men by their blocks, as m4_walk takes them,
+B7_IGR:    equ 52               ;   52-71 the grenades by their places in eb_tab,
+B7_IEX:    equ 72               ;   72-79 the explosions
+B7_MEN:    equ 2+5+XS_N2+XS_N2B+XS_N7
+B7_RON:    equ RBM_AT+2*(SL_LEN-1)      ; the robots' two on flags (msx/far23.asm RB_ON), their blocks from en_type on before them
+        if (B7_IFF != B7_IRB+2) | (B7_IMN != B7_IFF+13) | (B7_IGR != B7_IMN+B7_MEN) | (B7_IEX != B7_IGR+EB_N) | (B7_NEWN*8 != B7_IEX+8) | (B7_IMN & 7)
+        error "msx/v9k/v9boss7.asm: the objects' numbers"
+        endif
 
         org FAR_AT
         jp b7_set               ; FAR_AT+0 (FAR45's r4_set, at the set's load: page 0 on V9_SEG, R4_SEG's copy just made through page
@@ -56,6 +88,9 @@ b7_set: ld hl,b7_ovl
         call m4_lay
         ld hl,4000h+H4_EB       ; the hooks that he shares were laid before his (msx/v9k/v9mach7.asm m7_set): what they held goes to the end of his
         ld de,4000h+h5_oe
+        call b7s1
+        ld hl,4000h+H4_L3
+        ld de,4000h+h5_o3
         call b7s1
         ld hl,4000h+H4_L1
         ld de,4000h+h5_o1
@@ -88,6 +123,7 @@ b7_cam: ld hl,b7_ck             ; the walk's names still lie in rows 32-63: on t
 b7c1:   xor a
         ld (b7_on),a
         ld (b7_gn),a
+        ld (b7_bp),a
         ld a,(ED_PH)            ; (msx/boss5.asm: 2 from the tick that makes him to the clear)
         cp 2
         ret nz
@@ -108,6 +144,8 @@ b7c1:   xor a
         ld c,a                  ; C = his picture, 0-15: 8 x the side + the frame
         ld a,1
         ld (b7_on),a
+        ld a,(b7_bh)
+        ld (b7_bp),a
         ld hl,flow              ; the flash: not while a window comes, stands or opens (the band's black pen is the window's then: msx/v9k/v9mach7.asm h7_vi)
         ld a,(V9_HOLD)
         or (hl)
@@ -296,6 +334,408 @@ b7_sub: ld a,c                  ; HL:C less DE (signed; A spent)
         inc a
 b7u1:   ld h,a
         ret
+; --- the arcade's object slots (H4_CAM, by page 0's h5_slt, until he is made: b7_new has who is there now, b7_kn who was at the last picture). In a
+; tick the arcade's spawner makes the new ones first, in the order of b7_o2 (in the round's first tick: b7_o1), then whoever has ended gives its slot
+; free, then come the grenades and the explosions that the others make; each takes the first free slot. Traced in ten of MAME's runs
+; (docs/V9990_ROUND7_PLAN.md, OM5B): every object of the round in its own slot, but where the arcade's 30 slots are full
+b7_slt: ld hl,b7_st
+        ld a,(hl)
+        or a
+        jr nz,b7t9
+        ld a,(b7_new+B7_IMN/8)  ; (the pictures before the round's first tick have nobody but the car; its first man is in the second block)
+        and 2
+        ld (hl),a
+        ld hl,b7_o1
+        jr b7t0
+b7t9:   ld hl,b7_o2
+b7t0:   call b7_brn
+        ld a,(ED_PH)
+        cp 2
+        jp z,b7_mde
+        xor a
+        ld (b7_hd),a
+        ld hl,b7_lw
+        ld b,B7_LWN
+b7t1:   push bc
+        ld a,(hl)
+        or a
+        jr z,b7t5
+        cp 0F0h
+        jr nc,b7t2
+        dec a
+        call b7_tst
+        jr c,b7t5               ; still there
+        ld a,c
+        sub B7_IGR
+        cp EB_N
+        ld c,0
+        call c,b7_gre           ; a grenade
+        ld a,c
+        jr b7t3
+b7t2:   dec a                   ; one that stays taken: a tick less
+        cp 0F0h
+        jr nz,b7t3
+        xor a
+b7t3:   ld (hl),a
+        or a
+        jr z,b7t5
+        ld (b7_hd),a
+b7t5:   inc hl
+        pop bc
+        djnz b7t1
+        ld hl,b7_o3
+        call b7_brn
+        ld hl,b7_new
+        ld de,b7_kn
+        ld bc,B7_NEWN
+        ldir
+        ret
+b7_brn: ld a,(hl)               ; HL -> (a byte of b7_new, its bits) ..., FFh: those that were not there at the last picture, each into the
+        cp 0FFh                 ; first free slot, if that is one of the lowest
+        ret z
+        ld e,a
+        inc hl
+        ld b,(hl)
+        inc hl
+        push hl
+        ld d,0
+        ld hl,b7_kn
+        add hl,de
+        ld a,(hl)
+        cpl
+        and b
+        ld hl,b7_new
+        add hl,de
+        and (hl)
+        ld c,a
+        ld a,e
+        add a,a
+        add a,a
+        add a,a
+        inc a
+        ld b,a                  ; B = its number + 1
+        jr b7b4
+b7b1:   srl c
+        jr nc,b7b3
+        ld hl,b7_lw
+        ld e,B7_LWN
+b7b2:   ld a,(hl)
+        or a
+        jr nz,b7b5
+        ld (hl),b
+        jr b7b3
+b7b5:   inc hl
+        dec e
+        jr nz,b7b2
+b7b3:   inc b
+b7b4:   ld a,c
+        or a
+        jr nz,b7b1
+        pop hl
+        jr b7_brn
+b7_tst: ld c,a                  ; A = an object's number: CY it is there now; C = its number (A, B, DE spent)
+        push hl
+        rrca
+        rrca
+        rrca
+        and 1Fh
+        ld e,a
+        ld d,0
+        ld hl,b7_new
+        add hl,de
+        ld a,c
+        and 7
+        ld b,a
+        inc b
+        ld a,(hl)
+        pop hl
+b7i1:   rrca
+        djnz b7i1
+        ret
+b7_gre: push hl                 ; A = the place in eb_tab of a grenade that has gone: C = F2h if it burst (an explosion came within 8 dots of
+        ld l,a                  ; its x), its slot stays taken for 2 ticks more; 0 (as it comes in) if not
+        ld h,0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld de,eb_tab+3
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        ld hl,-8
+        add hl,de
+        ex de,hl
+        ld a,(b7_kn+B7_IEX/8)
+        cpl
+        ld hl,b7_new+B7_IEX/8
+        and (hl)
+        ld hl,EX7+2
+        ld b,8
+b7g1:   rrca
+        jr nc,b7g2
+        push af
+        push hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        or a
+        sbc hl,de
+        ld a,h
+        or a
+        ld a,l
+        pop hl
+        jr nz,b7g3
+        cp 17
+        jr nc,b7g3
+        ld c,0F2h
+b7g3:   pop af
+b7g2:   ld de,8
+        add hl,de
+        djnz b7g1
+        pop hl
+        ret
+        if EB_LEN != 16
+        error "msx/v9k/v9boss7.asm: eb_tab's places are not 16 bytes"
+        endif
+b7_evt: ld a,(b7_ei)            ; the camera has reached the next of b7_evs: the scenery's object that comes or goes there
+b7e1:   ld e,a
+        ld d,0
+        ld hl,b7_evs
+        add hl,de
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld c,(hl)
+        ld (b7_th),de
+        ld hl,(camxw)
+        or a
+        sbc hl,de
+        ret c
+        ld hl,b7_sa
+        ld a,(hl)
+        xor c
+        ld (hl),a
+        ld hl,b7_ei
+        ld a,(hl)
+        add a,3
+        ld (hl),a
+        jr b7e1
+; The scenery's objects of this map in the arcade ($19 the car, $0A two crates, $1B three on the bridge), which the port has in no table: 0 (295),
+; 1 (983), 2 (1495), 3 (1047), 4 (1247), 5 (1423); at each camera x the bit of the one that comes or goes
+b7_evs: dw 0
+        db 1
+        dw 424
+        db 1
+        dw 656
+        db 2
+        dw 775
+        db 8
+        dw 960
+        db 10h
+        dw 1136
+        db 20h
+        dw 1167
+        db 4
+        dw 1176
+        db 8
+        dw 1375
+        db 10h
+        dw 1496
+        db 2
+        dw 0FFFFh
+        db 0
+b7_o1:  db 0,1, 3,2, 1,8, 3,0FDh, 4,0FFh, 5,0FFh, 6,0Fh, 1,10h, 0,0FEh, 1,0E7h, 2,0FFh, 0FFh   ; the car, a man, a turret, the men, a turret
+b7_o2:  db 0,0FFh, 1,0FFh, 2,0EFh, 3,0FFh, 4,0FFh, 5,0FFh, 6,0Fh, 2,10h, 0FFh  ; the scenery, the robots, the fighters but record 9, the men, that one
+b7_o3:  db 6,0F0h, 7,0FFh, 8,0FFh, 9,0FFh, 0FFh                 ; the grenades, the explosions
+        if (B7_IFF+9 != 20) | (B7_IMN+B7_MEN != 52)
+        error "msx/v9k/v9boss7.asm: b7_o1, b7_o2 and b7_o3 have the numbers by hand"
+        endif
+
+b7_mde: ld a,3                  ; he is made: whoever holds a slot before the first free one stands behind him
+        ld (b7_st),a
+        ld hl,b7_lw
+        ld b,B7_LWN
+b7m1:   ld a,(hl)
+        or a
+        ret z
+        push hl
+        push bc
+        call b7_beh
+        pop bc
+        pop hl
+        inc hl
+        djnz b7m1
+        ld a,80h                ; all taken: his is a high one
+        ld (b7_bh),a
+        ret
+b7_beh: sub B7_IRB+1            ; A = b7_lw's: a robot
+        cp 2
+        jr nc,b7m2
+        inc a
+        jr b7m8
+b7m2:   sub B7_IMN-B7_IRB       ;   or a man
+        cp B7_MEN
+        ret nc
+        ld hl,b7_run
+b7m3:   cp (hl)
+        jr c,b7m4
+        sub (hl)
+        inc hl
+        inc hl
+        inc hl
+        jr b7m3
+b7m4:   ld b,a
+        inc b
+        inc hl
+        ld a,(hl)
+        inc hl
+        ld h,(hl)
+        ld l,a
+        ld de,SL_LEN
+        jr b7m6
+b7m5:   add hl,de
+b7m6:   djnz b7m5
+        ex de,hl                ; DE = his block
+        ld hl,b7_ml
+        ld a,(hl)
+        inc (hl)
+        add a,a
+        inc a
+        add a,l
+        ld l,a
+        ld (hl),e
+        inc hl
+        ld (hl),d
+        ld a,4
+b7m8:   ld hl,b7_bh
+        or (hl)
+        ld (hl),a
+        ret
+b7_run: db 2                    ; the men's blocks in m4_walk's order: how many, the first
+        dw sl_blk
+        db 5
+        dw fo_blk
+        db XS_N2
+        dw XS7_A
+        db XS_N2B
+        dw XS_BB
+        db XS_N7
+        dw XS7_B
+
+; --- H4_L3, before the men, somebody behind him in the picture: their list in two, those in front of him first
+b7_spl: xor a
+        ld (b7_nb),a
+        ld a,(b7_bp)
+        rlca
+        jr nc,b7p1
+        ld a,(nsat)             ; everybody: from here on
+        ld (b7_bf),a
+        ret
+b7p1:   and 8
+        ret z                   ; (the robots alone)
+        ld hl,M4_L1
+        ld b,(hl)
+        ld (hl),0
+        inc hl
+        ld ix,M4_L1+1
+        ld iy,M4_L2+1
+        inc b
+        jr b7p7
+b7p2:   ld e,(hl)
+        inc hl
+        ld d,(hl)
+        inc hl
+        push hl
+        ld hl,b7_ml
+        ld c,(hl)
+b7p3:   inc hl
+        ld a,(hl)
+        inc hl
+        cp e
+        jr nz,b7p4
+        ld a,(hl)
+        cp d
+        jr z,b7p5
+b7p4:   dec c
+        jr nz,b7p3
+        ld (ix+0),e
+        ld (ix+1),d
+        inc ix
+        inc ix
+        ld hl,M4_L1
+        jr b7p6
+b7p5:   ld (iy+0),e
+        ld (iy+1),d
+        inc iy
+        inc iy
+        ld hl,b7_nb
+b7p6:   inc (hl)
+        pop hl
+b7p7:   djnz b7p2
+        ld a,(b7_nb)
+        add a,a
+        ret z
+        ld c,a
+        push ix
+        pop de
+        ld hl,M4_L2+1
+        ldir                    ; (B 0)
+        ret
+        if M4_L2+1+2*B7_LWN > M4_LE
+        error "msx/v9k/v9boss7.asm: the men behind him pass M4_L2's room"
+        endif
+; --- H4_L1, past the men in front of him: the turrets, the robots in front, the car; then those behind him, and the solids after them
+b7_l1:  ld hl,B7_RON
+        ld e,(hl)
+        inc hl
+        ld d,(hl)
+        push de
+        ld a,(b7_bp)
+        rra
+        jr nc,b7x1
+        dec hl
+        ld (hl),0               ; (a robot behind him is not there while the others are drawn)
+        inc hl
+b7x1:   rra
+        jr nc,b7x2
+        ld (hl),0
+b7x2:   call h5_o1
+        pop de
+        ld (B7_RON),de
+        ld a,(nsat)
+        ld (b7_bf),a
+        ld a,(b7_nb)
+        or a
+        jr z,b7x3
+        inc a
+        ld b,a
+        ld a,(M4_L1)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,M4_L1
+        add hl,de
+        call M7_ONE             ; HL -> before the first, B = how many + 1
+b7x3:   ld a,(b7_bp)
+        rra
+        push af
+        ld a,(B7_RON)
+        ld ix,RBM_AT-1
+        call c,b7_rbt
+        pop af
+        rra
+        ret nc
+        ld a,(B7_RON+1)
+        ld ix,RBM_AT-1+SL_LEN-1
+b7_rbt: or a
+        ret z
+        ld hl,FAR_AT+3          ; (msx/v9k/v9mach7.asm m7_rob: IX = a robot that is there)
+        ld a,FAR49_BANK
+        jp fx_far
         include "T7_boss.inc"   ; n7_bdx, n7_bdy, n7_bplain, n7_bgreen (tools/v9k/om2/mkv9p7.py)
 
 ; ======================================================================================================================
@@ -304,7 +744,10 @@ b7_ovl:
         dw M7_R5, b7a_e-b7a_s
 b7a_o:  org M7_R5
 b7a_s:
-h5_cam: ld a,(M4_AR)            ; (H4_CAM) the walk has nothing of his
+h5_cam: ld a,(b7_st)            ; (H4_CAM) the arcade's slots, until he is made
+        cp 3
+        call c,h5_slt
+        ld a,(M4_AR)            ; the walk has nothing of his
         or a
         ret z
         ld hl,b7_cam
@@ -381,11 +824,102 @@ h5_out: ld c,V9_VRAM
         ei
         ret
 
-h5_l1:  call h5_o1              ; (H4_L1) past the enemies, the turrets and the robots: the solids, behind him
+h5_l3:  call h5_o3              ; (H4_L3) before the men
+        ld a,(b7_bp)
+        or a
+        ret z
+        ld hl,b7_spl
+        jr h5l4
+h5_o3:  ds 3,0
+
+h5_l1:  ld a,(b7_bp)            ; (H4_L1) past the men: the turrets, the robots; the solids behind him, or whoever else is
+        or a
+        jp m,h5_o1              ; (everybody: b7_bf stands)
+        ld hl,b7_l1
+h5l4:   jp nz,h5_far
+        call h5_o1
         ld a,(nsat)
         ld (b7_bf),a
         ret
 h5_o1:  ds 3,0
+
+; --- the arcade's slots (h5_cam): who is there now, a bit an object (b7_new), against the last picture's. Somebody has come or gone: b7_slt
+h5_slt: ld hl,(camxw)
+        ld de,(b7_th)
+        or a
+        sbc hl,de
+        ld hl,b7_evt
+        call nc,h5_far
+        ld iy,b7_new+1
+        ld a,(b7_sa)
+        ld (iy-1),a
+        ld c,40h                ; (the second byte's bit 0 is nobody's; a byte is whole when the 1 falls out)
+        ld hl,h5_grp
+h5s1:   ld e,(hl)               ; a group: its first byte,
+        inc hl
+        ld d,(hl)
+        inc hl
+        ld b,(hl)               ;   how many,
+        inc hl
+        ld a,(hl)               ;   from what value + 1 on it is there (FFh never),
+        ld (h5s2+3),a
+        inc hl
+        ld a,(hl)               ;   how far to the next one
+        inc hl
+        push hl
+        ex de,hl
+        ld e,a
+        ld d,0
+h5s2:   ld a,(hl)
+        inc a
+        cp 2
+        ccf
+        rr c
+        jr nc,h5s3
+        ld (iy+0),c
+        inc iy
+        ld c,80h
+h5s3:   add hl,de
+        djnz h5s2
+        pop hl
+        ld a,l
+        cp h5_gre&255
+        jr nz,h5s1
+        ld de,b7_kn
+        ld hl,b7_new
+        ld b,B7_NEWN
+h5s4:   ld a,(de)
+        cp (hl)
+        jr nz,h5s5
+        inc de
+        inc hl
+        djnz h5s4
+        ld a,(ED_PH)            ; nobody: a slot that stays taken for a tick, or he himself?
+        and 2
+        ld hl,b7_hd
+        or (hl)
+        ret z
+h5s5:   ld hl,b7_slt
+        jp h5_far
+h5_grp: dw B7_RON
+        db 2, 2, 1
+        dw FF_ST
+        db 13, 2, 1
+        dw sl_blk
+        db 2, 2, SL_LEN
+        dw fo_blk
+        db 5, 2, SL_LEN
+        dw XS7_A
+        db XS_N2, 2, SL_LEN
+        dw XS_BB
+        db XS_N2B, 2, SL_LEN
+        dw XS7_B
+        db XS_N7, 2, SL_LEN
+        dw eb_tab
+        db EB_N, GR_FLY+1, EB_LEN
+        dw EX7
+        db 8, 2, 8
+h5_gre:
 
 h5_end: ld a,(b7_on)            ; (H4_END, before the flights' covering cells move the entries) he stands there: the entries from b7_bf on behind layer A
         or a
@@ -418,6 +952,8 @@ b7_hks: dw H4_CAM, 3
         jp h5_vbl
         dw H4_EB, 3
         jp h5_eb
+        dw H4_L3, 3
+        jp h5_l3
         dw H4_L1, 3
         jp h5_l1
         dw H4_END, 3
