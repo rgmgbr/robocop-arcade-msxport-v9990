@@ -40,8 +40,8 @@ V9R7:      equ 1                ; (msx/v9k/v9hud4q.asm)
 
         org FAR_AT
         if V9R8                 ; (oc2) round 8's: the map's boss bank (tools/mkrom.py boss_bank), its three entries first (msx/far25.asm's order)
-        if V9R9                 ; (ot2) round 9's: msx/v9k/v9boss9.asm
-j_vb_tick:   jp x_e25_vt
+        if V9R9                 ; (ot2) round 9's: msx/v9k/v9part9.asm, v9boss9.asm
+j_vb_tick:   jp m9_vt
 j_vb_feed:   jp x_e7_feed
 j_van_wo:    jp x_e7_wo
         else

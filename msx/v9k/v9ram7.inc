@@ -73,6 +73,8 @@ m7_b5:     equ M7_W5+4          ; (om5b) not 0: the boss stands in the picture b
         if V9R8                 ; (oc2) round 8: this file, msx/v9k/v9map7.asm and v9mach7.asm once more, in banks of its own: FAR50 for FAR45, FAR53 for FAR49,
 M7_MAP:    equ 6+V9R9           ;   behind the entries of a map's boss bank there; (ot2) round 9: once more, in FAR54 and FAR55
         if V9R9
+m9_ask:    equ vf_ux            ; the part of round 9's picture (0 to 3), asked for,
+m9_shown:  equ vf_uw            ;   and shown (msx/v9k/v9part9.asm); bytes of map 2's van (msx/ram.inc), zeroed at every map's start
 M7_FA:     equ FAR54_BANK
 M7_FM:     equ FAR55_BANK
         else

@@ -10,6 +10,9 @@ e7_tick:
         ld a,(e5_on)
         cp 3
         ret nz
+        ld a,(m9_shown)         ; (the picture of the run is not there yet: the camera waits, msx/v9k/v9part9.asm)
+        cp 3
+        ret nz
         ld hl,M26
         ld de,M26_LEN
         ld b,M26_N
