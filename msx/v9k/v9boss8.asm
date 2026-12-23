@@ -84,40 +84,37 @@ b6v_on: cp 2
         ld (mus_q),a
         ld hl,FAR_AT
         call b6_l29
-        ld hl,FAR_AT+6          ; (hud_enemy_init: the bar, its cell the energy >> 3)
-        call b6_l29
-        ld (b_hp),a
-        srl a
-        srl a
-        srl a
-        jr nz,b6v1
-        inc a
-b6v1:   ld (b_step),a
+        ld a,C6_HP/8            ; (hud_enemy_init: the bar's cell is $2C's energy >> 3, the last made: 3, so that $2A's 50 fill its eight from 24 up)
+        ld (b_step),a
         ld a,1
         ld (b_on),a
+        call b6v_br
+        xor a                   ; (state 4 runs in the robots' own tick already: the camera is his again from here on, MAME n8n 3513)
+        ld (cam_blk),a
         ret
 b6_fight:
         cp 3
         jr nc,b6_clr
         xor a                   ; (state 4) the locks 0 every tick
         ld (cam_blk),a
-        ld hl,FAR_AT+3          ; their tick, hits, touch, points and voices: A = those still there
+        call b6v_br             ; (before the objects: the bar shows the energies as the last tick left them)
+        ld hl,FAR_AT+3          ; the voices, then the robots' own ticks: A = those there as the tick began
         call b6_l29
         or a
         call z,b6_gone          ; neither there
         ld hl,B6_LAST           ; nobody comes in at or after the last one's death (the user's rule; round 7's: msx/boss5.asm b5_fight): once one
         ld a,(a6_hp)            ; hit through both can end them the gate's queue is closed for good and no record is read any more
         cp l
-        jr nc,b6f1
+        ret nc
         ld a,(c6_hp)
         cp l
-        jr nc,b6f1
+        ret nc
         ld a,h
         ld (W7_N),a
         ld a,(st_sn)
         ld (sp_idx),a
-b6f1:
-        ld hl,FAR_AT+6
+        ret
+b6v_br: ld hl,FAR_AT+6          ; boss_pair_bar
         call b6_l29
         ld (b_hp),a
         ret

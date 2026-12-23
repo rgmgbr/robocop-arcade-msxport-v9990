@@ -363,7 +363,7 @@ class Played(unittest.TestCase):
                 m.key(*keys[0], True)
                 m.run(0.3)
                 m.key(*keys[0], False)
-                now, end = m.peek("st_map"), m.t + 45
+                now, end = m.peek("st_map"), m.t + (45 if want[0] == 6 else 10)     # (who only stands there has lost his three lives after 39 s)
                 while m.peek("st_map") == now and m.t < end:
                     m.run(0.1)
                 seen.append(m.peek("st_map"))

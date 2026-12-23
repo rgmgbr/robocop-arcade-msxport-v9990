@@ -32,7 +32,8 @@ BAR, SPIKE, LASER, ROBOT, TURRET, BIG, ED, BIG5 = 0x11, 0x17, 0x18, 0x1C, 0x1F, 
 
 # {what: (the port's, the arcade's)}: build/archive/oc1/rules.md 1.1, 1.4 to 1.8. The arcade's last two are the most that MAME showed at once.
 # (oc4 has taken out the dome robot's box and number, the bombs', weapon 3's on a bar and the ring of a laser's lamp.)
-KNOWN = {"points a cell of the ENEMY bar": (6, 3), "the big robots' size, %": (80, 100)}
+# (oc5 the ENEMY bar's cell and both big robots' size: nothing is left.)
+KNOWN = {}
 FLAGS = {"J4B": 0, "J5B": 1, "J7B": 0, "J78": 1, "J8B": 1, "J5S": 0, "V9K": 1, "V9R8": 1}      # map 6's type bank in this edition: msx/far52.asm (tools/mkrom.py)
 
 
@@ -84,11 +85,11 @@ def data(src, label):
 
 
 def port(src):
-    rules, fighters, solids, boss, robots, ram = (plain(src[n]) for n in ("far6.asm", "fighters.inc", "solids.asm", "boss6.asm", "boss6l.asm", "ram.inc"))
-    step = re.search(r"\n\s+ld a,(\d+)\s*\n\s+ld \(b_step\),a", boss)       # (else the pair's energy, 50, by three shifts: hud_enemy_init's)
+    rules, fighters, solids, boss, robots, ram = (plain(src[n]) for n in ("far6.asm", "fighters.inc", "solids.asm", "v9boss8.asm", "boss6l.asm", "ram.inc"))
+    step = re.search(r"\n\s+ld a,C6_HP/8\s*\n\s+ld \(b_step\),a", boss)     # ($2C's energy, 30; else the pair's, 50, by three shifts: hud_enemy_init's)
     num = lambda name: int(re.search(rf"\n{name}:\s+equ\s+(\d+)", ram)[1])        # noqa: E731
     return {"a dome robot's box": tuple(int(v) for v in data(rules, data(rules, data(rules, "tr_1c")[4])[0])[1:5]),
-            "points a cell of the ENEMY bar": int(step[1]) if step else 50 >> 3,
+            "points a cell of the ENEMY bar": (30 if step else 50) >> 3,
             "the big robots' size, %": sum(abs(int(v)) for v in data(robots, "b6_bhd")),
             "weapon 3 breaks a bar": int("\nw3bar:" in solids), "a bullet on a laser's lamp rings": int("01Dh" in part(fighters, "ff_laser", "ff_punch")),
             "his fist on a spike or a turret": int("call ff_punch" in part(fighters, "ftu_hit", "ff_laser")),
@@ -127,7 +128,7 @@ def fight(ticks, him=(523, 480), cam=(387, 256)):
 # MAME, run n8q (out/boss_n8q.csv), he at (523, 480): where a stride brings each, to its turns; each kind of shot's first ticks
 STRIDES = {BIG: {121: 719, 130: 703, 193: 591, 203: 607, 275: 735, 285: 719}, ED: {49: 303, 58: 319, 121: 431, 131: 415, 203: 287, 213: 303, 285: 431}}
 SHOTS = {"shot": [152, 188, 316, 352], "lob": [207, 371], "shell": [80, 84, 88, 274, 278, 282, 404, 408, 412]}
-FILES = {n: ROOT / "msx" / n for n in ("far6.asm", "fighters.inc", "solids.asm", "boss6.asm", "boss6l.asm", "ram.inc")}
+FILES = {**{n: ROOT / "msx" / n for n in ("far6.asm", "fighters.inc", "solids.asm", "boss6l.asm", "ram.inc")}, "v9boss8.asm": ROOT / "msx/v9k/v9boss8.asm"}
 
 
 @unittest.skipUnless(PROG.exists(), "no build/arcade/maincpu.bin (make images)")
@@ -177,10 +178,9 @@ class ArcadeRound8(unittest.TestCase):
         self.prog[PUNCH + TURRET] = 1                                   # another arcade: one difference more
         self.assertEqual(set(differences(port(src), arcade(self.prog))) - set(KNOWN), {"his fist on a spike or a turret"})
         real = arcade(PROG.read_bytes())
-        mended = {**src, "boss6.asm": src["boss6.asm"].replace("        ld (b_step),a", "        ld a,3\n        ld (b_step),a")}       # ... and a port mended
-        self.assertEqual(set(KNOWN) - set(differences(port(mended), real)), {"points a cell of the ENEMY bar"})
         for f, old, new, told in (("ram.inc", r"(\nDBM_N6:\s+equ\s+)9", r"\g<1>4", "bombs at a time"), ("ram.inc", r"(\nXS_N[27]:\s+equ\s+)\d", r"\g<1>2", "dome robots at a time"),
                                   ("far6.asm", r"if J78(\s*\ntb_1c:)", r"if J7B\1", "a dome robot's box"), ("solids.asm", r"\nw3bar:", "\nw3bax:", "weapon 3 breaks a bar"),
+                                  ("v9boss8.asm", r"ld a,C6_HP/8", "ld a,A6_HP/8", "points a cell of the ENEMY bar"), ("boss6l.asm", r"(\nb6_bhd:[^\n]*\n\s+db 3,-)86", r"\g<1>69", "the big robots' size, %"),
                                   ("fighters.inc", r"(\nflb1:\s+)jr flb2", r"\1ld a,01Dh", "a bullet on a laser's lamp rings")):       # ... and one spoilt again
             text, n = re.subn(old, new, src[f])
             self.assertGreater(n, 0, old)
