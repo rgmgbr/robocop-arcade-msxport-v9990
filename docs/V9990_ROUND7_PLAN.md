@@ -126,6 +126,9 @@ drawing, the arena and the end after om2.
 more (OM4B: the flying trooper, the HUD's first row). Side by side now, since the user's budget allows it until 2026-12-29: the round's own objects drawn (om2b), the boss drawn (om5b), the sound by map
 1's standard (om4s). Files that do not overlap, one merge at a time.
 
+**The gate and the full lines (OM4D):** the crowd's gate counts whatever stands on the street beside the crowd, and on a line that is fuller than 16 all the same the explosions, the
+grenades and the shots stand behind everything else for that picture.
+
 ## 5. What each step found
 
 Each step adds its section at the end of docs/V9990_PLAN.md; the plan here keeps only what changes the design.

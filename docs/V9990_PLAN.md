@@ -12509,3 +12509,26 @@ With up to eleven troopers under the HUD's top group and 16 sprites a line, whoe
 - **V [OM4B] everybody comes in** (r7wait.py): 92 places, the longest queue 22 (24 before), empty after 94 ticks at most, the boss after 74 at most.
 - **V [OM4B] nothing else moved:** the ROM differs from the build before in round 7's three banks alone (FAR45, FAR47, FAR49).
 
+## OM4D (2026-12-23): round 7's crowd beside everything else that stands on the street; what gives way on a full line; no test ROM
+
+The V9990 leaves out a line's sprites past the 16th, the last of the table first. The crowd's gate lets the next enemy in only where there is room; but on round 7 it knew the crowd, RoboCop, the HUD and the explosions alone (OM5A said that the turrets and the spikes counted as well: they did not). With the round's own objects drawn (om2b), somebody who walks lost lines of his picture in some hundreds of pictures of a course. A real machine shows such a line as this one does.
+
+**The gate counts what stands there** (msx/v9k/v9gate5.asm, J7B; round 5's code is as it was):
+- the turrets and the spikes by their records while they are there (`FF_ST`), from 8 px out of the left edge to 120 px out of the right one: they come with the scroll, whoever stands there already;
+- the police car at the start; HI's seventh digit from a million points on;
+- **a stair flight's covering cells** (four a line at most) when somebody on the ground stands behind it, or when it lies between two who do. Whoever is asked counts with them if his way to RoboCop leads behind one;
+- a man with the flamethrower ($01 and $02, gun 6) by his own figure; the dying by one figure for all;
+- **a window's second gunman** (records 48, 52 and 79) from the first one's death on: he asks nobody, so his place is kept;
+- a trooper who has swooped down keeps his place up there: he climbs back to it.
+- Most of it runs from the cartridge, once a tick and only when somebody waits (`g5_b7`): the rules' page in RAM is full to its last 7 bytes.
+
+**What gives way** (msx/v9k/v9mach7.asm `m7_end`): the robots, the turrets by their burst and the boss ask nobody, and shots, grenades and explosions come wherever they come. So when the table is whole and a line of it has more than 16, the groups that stand on such a line go behind everything else for that picture: the explosions, then the grenades, then the shots of both sides with their sparks and the robots' bombs. On every other picture they keep the arcade's place, in front.
+
+**Verified (V), in the small machine:**
+- **V [OM4D] who loses a line** (123,400 points on the counter; n7s, n7t, n7n, n7p, n7f by MAME's keys and two courses, the gate on: 15,714 pictures, 489 with a line over 16): somebody who walks, a machine or the HUD in **7** (a robot in 5, a trooper in 2); before, n7n alone had 261. A crate or a lift in 38, the rest are explosions, shots and grenades.
+- **V [OM4D] every dot and every entry of the sprite table** as the model's (r7pix.py, which has the same rule written apart and asks for the exact order and for the lines' counts): MAME's eight runs, their five deaths, the courses clear (twice), quiet, idle, die_street: 28,000 pictures and their windows.
+- **V [OM4D] everybody comes in** (r7wait.py): 92 places, the longest queue 24, empty after 94 ticks at most, the boss after 76 at most.
+- **V [OM4D] the price:** 33.3 % of the arcade's object-ticks are missing over the five runs (30.4 % when the turrets, the spikes and the flights were not counted and the men lost lines instead). The HUD's first row takes 8 of the 16 sprites on the lines where the troopers fly; its places are the arcade's and stay.
+- **V [OM4D] 30 ticks a second** in every 5 s of the courses clear and quiet, with an OPL4 and without, as before.
+- **V [OM4D] nothing else moved:** only banks 137, 139 and 141 differ from the build before (round 7's).
+- tests/test_om4d.py: each figure against om3's records; each thing put there and taken away on a moment of a course, the counts' difference its rows to the last line; who loses a line in two courses; the table's order; each with a wrong input that it refuses. The first drafts had three faults that these found: the spikes 48 lines high (80 when all the way up), a flight's last place past the end of a byte, the score line's second row a sprite short with the first weapon.
