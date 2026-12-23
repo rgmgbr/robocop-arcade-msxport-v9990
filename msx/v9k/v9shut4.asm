@@ -1418,6 +1418,9 @@ s4pn1:  ld a,(X31_scn_cur)
         ret z
         ld a,7
         ld de,07777h
+        ret c
+        ld a,M7_PEN             ; (om2b) map 5's scenes count from 4 (msx/v9k/v9r4.asm m4_scn), so that rounds 4 and 5 take their old time here:
+        ld de,M7_PEN*1111h      ; its pen, black in every scene. His band's run at the boss's place, which writes the entry too: m7_ltz (msx/v9k/v9mach7.asm)
         ret
 s4_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's scene run, C = its R#14
         call s4_pen
@@ -1518,6 +1521,7 @@ s4_f34: ld a,FAR34_BANK
         jp fx_far
         include "v9pal2.inc"    ; (hw61) v9_2pal, v9_pald
         include "T5_pens.inc"   ; (nf2) n5_pens: map 3's black pen by the scene (tools/v9k/nf2/mkv9p5.py)
+        include "T7_pens.inc"   ; (om2b) M7_PEN: map 5's (tools/v9k/om2/mkv9p7.py)
 s4_rdyc: db 4,24,11, 0,15,4     ; the texts' green and edge (msx/v9k/v9boot.asm vo_rdy)
 s4_zero: ds 48,0
         if (S5_C < S5_SV+24) | (S5_C+212 > 416) | (S5_SV < S5_BPAT/4) | (S5_SV+24 > 255)

@@ -339,6 +339,10 @@ h4qp2:  inc (hl)
         if n5low_nib != jy3low_nib+64*JY3LOW_N
         error "msx/v9k/v9hud4q.asm: map 3's nibble tables are not right behind map 4's (m4_nb)"
         endif
+        include "T7_lownib.inc" ; (om2b) map 5's
+        if n7low_nib != jy3low_nib+64*V7_NLOW4
+        error "msx/v9k/v9hud4q.asm: map 5's nibble tables are not right behind map 3's (m4_nb)"
+        endif
 h4q_t0: db 0, 0, 0, 30h, 40h, 50h, 60h, 10h, 20h, 90h, 0A0h, 0B0h, 30h, 0D0h, 0E0h, 0F0h        ; M5_T0 (msx/v9k/v9hud4.asm
         db 0, 0, 0, 3, 4, 5, 6, 1, 2, 9, 10, 11, 3, 13, 14, 15  ; h4_t0) as those: a byte's high pen, its low one
         if (jy3low_nib & 63) | (h4q_t0 & 31) | (CELLBUF & 255) | (HLINE & 255) | (HUDG+V9_NBLK*8 > HUDL) | (HUDL+4*V9_NBLK > HUDM)

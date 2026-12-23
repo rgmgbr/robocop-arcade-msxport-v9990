@@ -49,6 +49,7 @@ WHY = [                                                          # (the bank, th
     ("FAR19", r"sdl_st", "kept: maps 1 and 2's count of pictures for a new life's blink, that nothing of round 5 reads"),
     ("", r"picture", "the picture: t4_to has put its page back"),
     ("GATE", r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),
+    ("FAR45", r"r4_lcl", "a life's closing: r7t_lcl, its one caller, has put the picture's page there (T5_09)"),
     ("FAR25", r"cw3", "no address: the camera's place less the crane's, a number"),
     ("TYPE", r"xsm1|w3t1", "no address: the world's first column, a number"),
     ("", r"sm_one", "no address: the world's first column and line, numbers"),
