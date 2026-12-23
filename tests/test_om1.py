@@ -29,9 +29,10 @@ SPIKE_TIMES = 0x8E86                            # longs by variant: the ten step
 TROOPER, SPIKE, ROBOT, TURRET, BOSS = 0x08, 0x17, 0x1C, 0x1F, 0x2D
 THUGS = (0, -30, 8, 30)
 
-# {what: (the port's, the arcade's)}: build/archive/om1/rules.md 1.4 to 1.7. The MSX2 edition's numbers
-KNOWN = {"his fist on a trooper": (0, 1), "what a touch takes from a trooper": (99, 1), "a robot's box": (THUGS, (0, -16, 8, 16)),
-         "his fist on a turret": (1, 0), "his fist on a spike": (1, 0), "the boss's size, %": (80, 100)}
+# {what: (the port's, the arcade's)}: build/archive/om1/rules.md 1.4 to 1.7. The MSX2 edition's numbers (om4 mended the troopers', the robots', the
+# turrets' and the spikes')
+KNOWN = {"the boss's size, %": (80, 100)}
+FLAGS = {"J4B": 0, "J5B": 1, "J7B": 1, "J5S": 0}                         # map 5's type bank (msx/far48.asm; tools/mkrom.py)
 
 
 def long(prog, at):
@@ -58,20 +59,21 @@ def cycles(prog):
 
 
 def plain(src):
-    """msx/far6.asm as map 5 has it, without comments: the parts of maps 4 and 3 (if J4B, if J5B) left out."""
+    """msx/far6.asm as map 5 has it, without comments: the parts of other maps (if J4B, if J5S, if J7B == 0) left out."""
     out, on = [], []
     for ln in src.split("\n"):
         ln = ln.split(";")[0].rstrip()
         word = " ".join(ln.split())
         if word.startswith("if "):
-            on.append(False if word in ("if J4B", "if J5B") else None)          # (None: another condition, both its sides)
+            names = set(re.findall(r"[A-Za-z_]\w*", word[3:]))          # (None: another condition, both its sides)
+            on.append(bool(eval(word[3:], {"__builtins__": {}}, FLAGS)) if names and names <= set(FLAGS) else None)
         elif word == "else" and on:
             on[-1] = None if on[-1] is None else not on[-1]
         elif word == "endif" and on:
             on.pop()
         elif False not in on:
             out.append(ln)
-    return "\n".join(out)
+    return "\n".join(out)                                               # (a label stands on its own line there)
 
 
 def data(src, label):
@@ -158,8 +160,12 @@ class ArcadeRound7(unittest.TestCase):
     def test_the_port_against_the_arcade(self):
         src = [(ROOT / "msx" / n).read_text() for n in ("far6.asm", "fighters.inc", "boss5.asm")]
         self.assertEqual(differences(port(*src), arcade(self.prog)), KNOWN)
-        self.prog[OWN + TROOPER] = 99                                   # the arcade's loss as the port's: one difference less
-        self.assertEqual(set(KNOWN) - set(differences(port(*src), arcade(self.prog))), {"what a touch takes from a trooper"})
+        self.prog[OWN + TROOPER] = 99                                   # the MSX2 edition's loss and its fist on a turret: two differences more
+        self.prog[PUNCH + TURRET] = 1
+        self.assertEqual(set(differences(port(*src), arcade(self.prog))) - set(KNOWN), {"what a touch takes from a trooper", "his fist on a turret"})
+        old = src[0].replace("dw tb_1c, 0 ", "dw tb_0f, 0 ")             # ... and the thugs' box on a robot
+        self.assertNotEqual(old, src[0])
+        self.assertIn("a robot's box", differences(port(old, *src[1:]), arcade(self.prog)))
 
     def test_the_bosss_walk(self):
         strides, cannon, lob = walk(500)

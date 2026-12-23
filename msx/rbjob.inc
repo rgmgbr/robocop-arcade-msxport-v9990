@@ -61,7 +61,7 @@ RJ_AH:     equ MAPRAM+236       ; 8 words: pictures drawn at ages 0-7 (7: 7 or m
 DL:        equ RB_PQ+1+RB_PQN   ; (M6S2b) the list in RAM of its own after map 6's RB_PQ (CB56h; maps 5-6: msx/equ.inc
                                 ;   BU_DL), so x_rb_tick no longer drains it on map 6: RB_SAV is the blocks' alone
         else
-DL:        equ RB_SAV           ; (RD2) the list
+DL:        equ RB_SV0           ; (RD2) the list
         endif
 DL_N:      equ DL               ;   its items
 DL_I:      equ DL+1             ;   the item being drawn
@@ -86,7 +86,7 @@ RJ_SC:     equ 11
         error "msx/rbjob.inc: the robots' RAM meets FF_RAM, RB_SAV meets the stream or PAL_RAM, or DL meets RB_PQ or vf_dn (PAL_RAM + 2D0h)"
         endif
         else
-        if (RJR < RB_SAV+SL_LEN) | (RJR_END > FF_RAM) | (DL_END > RJR)
+        if (RJR < RB_SV0+SL_LEN) | (RJR_END > FF_RAM) | (DL_END > RJR)
         error "msx/rbjob.inc: the robots' RAM meets RB_SAV, its list or FF_RAM"
         endif
         endif

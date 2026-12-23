@@ -795,13 +795,15 @@ class RulesPage(unittest.TestCase):
 
 
 class PageList(unittest.TestCase):
-    """tools/v9k/nf4/p0list.py: what a tick of round 5 can reach that touches page 0"""
-    def unknown(self, src):
+    """tools/v9k/nf4/p0list.py: what a tick of round 5, or of round 7 (om4), can reach that touches page 0"""
+    def unknown(self, src, rnd=5):
         m = load("p0list", ROOT / "tools/v9k/nf4/p0list.py")
         try:
-            g, seen, hits = m.run(src, ROOT / "Makefile", BUILD)
+            g, seen, hits = m.run(src, ROOT / "Makefile", BUILD, rnd=rnd)
         except m.NoBuild as e:
             self.skipTest(str(e))
+        gate = sum(1 for k in seen if k[0] == m.TYPE5)
+        self.assertGreater(gate, 180)                           # (the round's own code: it is found by its places in RAM, J5_SP and the rest)
         return len(seen), {f"{k[0]} {k[1]}" for k, v in hits.items() if m.why(k, v) is None}, [k[1] for k in g.wrapped]
 
     def faulty(self, name, old, new):
@@ -816,10 +818,11 @@ class PageList(unittest.TestCase):
         return out
 
     def test_every_one_is_known(self):
-        n, unknown, wrapped = self.unknown(ROOT / "msx")
-        self.assertGreater(n, 3000)
-        self.assertEqual(unknown, set())
-        self.assertEqual(sorted(wrapped), ["r5t_lcl", "t5_ec"])
+        for rnd, least in ((5, 3000), (7, 2700)):
+            n, unknown, wrapped = self.unknown(ROOT / "msx", rnd)
+            self.assertGreater(n, least, rnd)
+            self.assertEqual(unknown, set(), rnd)
+            self.assertEqual(sorted(wrapped), ["r5t_lcl", "r7t_lcl", "t5_ec"], rnd)
 
     def test_one_build_is_read_the_newest(self):
         m = load("p0list", ROOT / "tools/v9k/nf4/p0list.py")
@@ -851,6 +854,8 @@ class PageList(unittest.TestCase):
     def test_a_byte_of_the_pictures_page_in_the_gate_is_told(self):
         _, unknown, _ = self.unknown(self.faulty("v9k/v9gate5.asm", "        ld (G5_RX0),hl", "        ld (V9P_HUDC),hl"))
         self.assertEqual(unknown, {"FAR43 g5u1"})
+        _, unknown, _ = self.unknown(self.faulty("v9k/v9gate5.asm", "        ld (G5_RX0),hl", "        ld (V9P_HUDC),hl"), 7)
+        self.assertEqual(unknown, {"FAR47 g5u1"})
 
 
 @unittest.skipUnless(np is not None, "no numpy")

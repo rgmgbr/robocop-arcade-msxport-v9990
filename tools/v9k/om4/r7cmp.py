@@ -4,6 +4,8 @@ his place and state, the camera, every enemy's type, place, frame, energy and fa
 
 The port's state before its tick n is MAME's after tick n; its keys of tick n are MAME's of tick n + 1. The crowd's gate is off (W7_OFF 1: everybody at once, as MAME's crowd) unless --gate.
 His energy is filled as the run's pilot did; a weapon that MAME's player is given (the run's pokes) comes the same tick, with its shots.
+--die       he dies by the hit that killed MAME's player (his energy 1 before that tick, not filled till the new life); the arcade's 34 still ticks after its
+            continue, in which he draws his gun, are left out of MAME's ticks (the port's new life has no gun draw: the user's decision)
 --force     his place put to MAME's when it is off while he stands or walks in both (told: "forced")
 --ep        by enemy: the runs of ticks in which it is missing, extra, or its place, frame, energy or facing differs
 --expl      the explosions: the tick and place of each in both
@@ -27,6 +29,13 @@ from machine import Build, Machine, enter, press  # noqa: E402
 from r7pilot import KEYS, Course  # noqa: E402
 
 TYPES = {1, 2, 8, 0xF, 0x1C, 0x1D, 0x2B}
+DRAW = 34                                                                       # the still ticks of the arcade's gun draw
+
+
+def death(tr):
+    """(the tick of the hit that kills MAME's player, his new life's first tick)"""
+    a = next((k for k in sorted(tr) if not int(str(tr[k]["en"]), 16)), None)
+    return a, a and next((k for k in sorted(tr) if k > a and int(str(tr[k]["en"]), 16)), None)
 
 
 class Log:
@@ -37,7 +46,7 @@ class Log:
         self.end = ""
 
 
-def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=None, build=None):
+def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=None, build=None, die=False):
     b = build or Build(prefix)
     g, lg = b.g, Log()
     m = Machine(b, opl, noise=noise)
@@ -46,6 +55,8 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     c = Course(m, "sync", fill=False)
     m.stop_at("tk_go")
     n, last, score = 0, max(tr) if until is None else until, 0
+    end, new = death(tr) if die else (None, None)
+    end, new = end or last + 9, new or last + 9
     try:
         while n < last:
             if m.run(12.0) is None:
@@ -59,9 +70,10 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
             c.read()
             q = tr.get(n)
             en, mx = m.peek("r_energy"), m.peek("r_emax")
-            if en < mx:
+            if en < mx and not end < n <= new:
                 lg.I[n] = mx - en
-            m.poke("r_energy", mx)
+            if not end <= n < new:
+                m.poke("r_energy", 1 if n == end - 1 else mx)
             if not gate:
                 m.poke("W7_OFF", 1)
             if poke:
@@ -269,14 +281,17 @@ def main():
     ap.add_argument("--to", dest="b", type=int)
     ap.add_argument("--show", type=int, default=20)
     ap.add_argument("--types", default="")
-    for o in ("ep", "loss", "expl", "score", "shots", "his", "force", "gate"):
+    for o in ("ep", "loss", "expl", "score", "shots", "his", "force", "gate", "die"):
         ap.add_argument("--" + o, action="store_true")
     z = ap.parse_args()
     from omcom import J
     types = {int(t, 16) for t in z.types.split(",") if t} or TYPES
     for run in z.runs:
         tr = J.Run(run).trace
-        lg = play(z.prefix, tr, z.force, z.gate, z.b)
+        if z.die:
+            new = death(tr)[1]
+            tr = {n - (DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + DRAW}
+        lg = play(z.prefix, tr, z.force, z.gate, z.b, die=z.die)
         ks = [n for n in sorted(lg.T) if n in tr and z.a <= n <= (z.b or n)]
         him = [n for n in ks if (lg.T[n]["x"], lg.T[n]["y"], lg.T[n]["st"]) != (tr[n]["x"], tr[n]["y"], tr[n]["st"])]
         cam = [n for n in ks if (lg.T[n]["cx"], lg.T[n]["cy"]) != (tr[n]["cx"], tr[n]["cy"])]

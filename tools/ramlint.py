@@ -69,6 +69,7 @@ SIZE = {
     "XS_B1": "XS_NA*SL_LEN", "XS_B2": "XS_N2*SL_LEN",   # (K2b) the crowd slots' blocks (msx/ram.inc, K2a)
     "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN", "J4_HIT": "2*NSHOTS", "J4_GX": "3",   # (jy5) map 4's explosions and $29's block
     "EX5": "EX4_N*EX4_L", "J5_HIT": "3*NSHOTS", "J5_GX": "3", "G5_TL": "2",         # (nf2) map 3's the same
+    "XS7_A": "XS_N2*SL_LEN", "XS7_B": "XS_N7*SL_LEN", "EX7": "EX4_N*EX4_L", "J7_HIT": "3*NSHOTS", "J7_GX": "3", "J7_SAV": "SL_LEN",   # (om4) map 5's
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
@@ -109,6 +110,7 @@ OWN_NAME = [
     (r"H2_BLK", (2,), "play"),                     # (m2h) map 2's second slot H (msx/ram.inc: MAPRAM's free bytes there)
     (r"EX4|AR_(BLK|BOX|LN|NC|CU)|J4_HIT|J4_GX|G4_(X|WAS|TL)", (4,), "play"),  # (jy5) map 4's own bytes (msx/ram.inc EX4 on)
     (r"EX5|J5_(HIT|GX)|G5_(X|WAS|TL)|W5_\w+", (3,), "play"),  # (nf2, nf5) map 3's own bytes (msx/ram.inc EX5 on)
+    (r"XS7_[AB]|EX7|J7_(HIT|GX|MK|SAV)|W7_\w+", (5,), "play"),  # (om4) map 5's own bytes (msx/ram.inc XS7_A on)
     (r"h_rec2|tk_new", (2, 3, 4, 5, 6, 7), "play"),  # (jy2) the second pair's byte and her taker's first ticks: only map 2
                                                    #   sets them, but msx/ramx.asm x_h_step reads both on every map with a
                                                    #   pair: any other value there starts a second hostage (msx/far7.asm
@@ -236,6 +238,16 @@ ALLOW.update({
 })
 # (nf5) map 3's third run of crowd slots: the V9990 edition's alone, and its ROM holds no copy of the pieces for map 3 (PC_R8MAPS 0)
 ALLOW[frozenset(("XS_B5", "PCQX"))] = "(nf5) msx/pieces_r8.asm's keys: that copy of the pieces is not in the V9990 edition (PC_R8MAPS 0)"
+# (om4) map 5's crowd, its explosions, its bytes and its robots' saved block in the tile cache's second table: the V9990 edition draws no
+# tile into the V9958 there, tc_get returns at once from the round's start on (msx/v9k/v9map7.asm r4_tg) and the slots' holds of
+# msx/rbjob.inc, msx/far27.asm and msx/boss5.asm are the MSX2 edition's alone (if V9K == 0)
+ALLOW.update({frozenset((n, q)): "(om4) map 5's crowd in the tile cache's second table, unused there in the V9990 edition (msx/ram.inc XS7_A)"
+              for n in ("XS7_A", "XS7_B", "EX7", "J7_HIT", "J7_GX", "W7_N", "W7_B", "W7_SD", "W7_SG", "W7_OFF", "J7_MK", "J7_SAV", "RB_SAV")
+              for q in ("tc_tile", "tc_ref")})
+ALLOW.update({frozenset(p): "(om4) one byte under two names, checked by the build (msx/boss6.asm, msx/boss6_eq.inc)"
+              for p in (("RJ_CH", "B6_RJCH"), ("SB_D", "B6_SBD"))})
+ALLOW.update({frozenset(("XS7_A", q)): "(om4) a name of map 6's fight (msx/boss6.asm; msx/rjcmeet.inc rjc_b6 reads it behind st_map 6)"
+              for q in ("B6_RG", "B6_KQ")})
 # (jy5) map 4's places in the RAM code (msx/equ.inc X4_): code, not data
 ALLOW.update({frozenset((n, "ram2_code")): "(jy5) a place in msx/ram2.asm's code itself: x_en_room's room, dead in the V9990 edition"
               for n in ("X4_BMC", "X4_EXS", "X4_EXF", "X4_EX7")})
@@ -476,7 +488,8 @@ class Lint:
             if not RAM_LO <= v < RAM_HI:
                 continue
             base = self.base_chain(top, e)
-            if not (base & roots or e["name"] in roots):
+            bare = not names_of(e["expr"])  # (om4) a file's own number: far23.asm's RB_SAV (C8C0h) lay unseen over m3_pc and m3_pp
+            if not (base & roots or e["name"] in roots or bare):
                 continue
             n = e["name"]
             if n in names and names[n]["addr"] == v:

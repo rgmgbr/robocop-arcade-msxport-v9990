@@ -1,7 +1,7 @@
 """Step om2 (2026-12-22): round 7, the OMNI headquarters (the code's map 5), goes on from round 6. Every check here is also given a wrong input, and must refuse it.
 
 - FAR45's entries stand in FAR35's order, so that the parts that the rounds share reach the right one;
-- map 5's places in page 1's RAM copy (msx/v9k/v9gate7.asm j7_hook): each puts back what the ROM has there;
+- map 5's places in page 1's RAM copy (msx/v9k/v9gate5.asm j5_hook, in FAR47): each puts back what the ROM has there;
 - played in the small machine (tools/v9k/sim): whatever round was played before, a round's code in RAM is the one that a fresh machine gives it, but for the
   rooms where the rounds keep their own code; the 7 key at START and round 6's end lead to round 7's text, RoboCop's start and thirty ticks a second; the
   pilot (tools/v9k/om2/r7pilot.py) goes to the boss, who comes 63 ticks after the boss point as the arcade's, beats him, and the game ends with the bonus of
@@ -32,7 +32,7 @@ def entries(text):
 
 
 class Entries(unittest.TestCase):
-    KNOWN = {("r4t_con", "r4_none"), ("r4t_cof", "r4_none"), ("r4t_lcl", "r5t_lcl"), ("r4t_lcl", "r4_lcl")}      # the arrest's, round 4's alone; the rules' page
+    KNOWN = {("r4t_con", "r4_none"), ("r4t_cof", "r4_none"), ("r4t_lcl", "r7t_lcl")}      # the arrest's, round 4's alone; the rules' page (om4)
 
     def wrong(self, a, b):
         return [(x, y) for x, y in zip(a, b) if x != y and (x, y) not in self.KNOWN] + ([("length", len(a), len(b))] if len(a) != len(b) else [])
@@ -47,8 +47,8 @@ class Entries(unittest.TestCase):
 
 # --- the places in page 1's RAM copy
 def places(far, lab):
-    """j7_hook: [(address, its own three bytes, map 5's three bytes)] from FAR47's bytes"""
-    a, b = lab["j7_hook"] - 0xA000, lab["j7_hke"] - 0xA000
+    """j5_hook: [(address, its own three bytes, map 5's three bytes)] from FAR47's bytes (msx/v9k/v9gate5.asm with J7B 1: om4)"""
+    a, b = lab["j5_hook"] - 0xA000, lab["j5_hke"] - 0xA000
     return [(struct.unpack_from("<H", far, i)[0], far[i + 2:i + 5], far[i + 5:i + 8]) for i in range(a, b, 8)]
 
 
@@ -69,7 +69,7 @@ class Places(unittest.TestCase):
         cls.rows = places(cls.rom[lab["FAR47_BANK"] * 0x2000:][:0x2000], lab)
 
     def test_every_place_puts_back_what_stood_there(self):
-        self.assertGreaterEqual(len(self.rows), 4)
+        self.assertGreaterEqual(len(self.rows), 40)
         self.assertEqual(wrong_places(self.rows, self.rom[:0x4000]), [])
 
     def test_a_wrong_one_is_told(self):

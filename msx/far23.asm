@@ -217,9 +217,13 @@ RB_BLK:    equ LF_RAM           ; RB_N x (SL_LEN - 1): en_type to en_land
         endif
 RB_ON:     equ RB_BLK+RB_N*(SL_LEN-1)  ; RB_N: each block's en_on (0: free)
 RB_TK:     equ RB_ON+RB_N       ; the ticks on map 5 (bit 0: the arcade's $FF800A's)
-        if V9K                  ; (om4) out of m3_tkf to m3_pp (C8E2h-C8E6h), which the crates' tick reads on this map too (msx/ram.inc)
-RB_SAV:    equ J7_SAV
-RB_SV0:    equ 0C8C0h           ; its old place, for the checks of msx/rbjob.inc
+        if V9K
+RB_SAV:    equ J7_SAV           ; J7_SAV (om4): out of m3_tkf to m3_pp (C8E2h-C8E6h), which the crates' tick reads on this map too
+        if M6_ON
+RB_SV0:    equ 0C8C0h           ; (its old place, for the checks of msx/rbjob.inc)
+        else
+RB_SV0:    equ MAPRAM+32
+        endif
         else
         if M6_ON
 RB_SAV:    equ 0C8C0h           ; SL_LEN: the working block while the blocks run (M6b3: out of map 6's row table, in
