@@ -70,7 +70,7 @@ SIZE = {
     "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN", "J4_HIT": "2*NSHOTS", "J4_GX": "3",   # (jy5) map 4's explosions and $29's block
     "EX5": "EX4_N*EX4_L", "J5_HIT": "3*NSHOTS", "J5_GX": "3", "G5_TL": "2",         # (nf2) map 3's the same
     "XS7_A": "XS_N2*SL_LEN", "XS7_B": "XS_N7*SL_LEN", "EX7": "EX4_N*EX4_L", "J7_HIT": "3*NSHOTS", "J7_GX": "3", "J7_SAV": "SL_LEN",   # (om4) map 5's
-    "J8_FM": "3*NSHOTS", "J8_W": "J8_WN", "J8_NS": "1", "J8_NW": "1", "W8_OFF": "1", "RB_TKG": "1",   # (oc4) map 6's
+    "J8_FM": "3*NSHOTS", "J8_W": "J8_WN", "J8_NS": "1", "J8_NW": "1", "J8_FP": "FF_SLOTS", "W8_OFF": "1", "RB_TKG": "1",   # (oc4) map 6's
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
@@ -255,7 +255,7 @@ ALLOW.update({frozenset(p): "(om4) one byte under two names, checked by the buil
               for p in (("RJ_CH", "B6_RJCH"), ("SB_D", "B6_SBD"))})
 # (oc4) map 6's: the same table, by the same rule (msx/v9k/v9map8.asm is v9map7.asm once more)
 ALLOW.update({frozenset((n, "tc_ref")): "(oc4) map 6's bytes in the tile cache's second table, unused there in the V9990 edition (msx/ram.inc J8_FM)"
-              for n in ("W8_OFF", "J8_FM", "J8_W", "J8_NS", "J8_NW")})
+              for n in ("W8_OFF", "J8_FM", "J8_W", "J8_NS", "J8_NW", "J8_FP")})
 ALLOW.update({frozenset((n, "RB_BLK")): "(oc4) the blocks are map 5's alone in the V9990 edition: map 6's dome robots stand in the crowd's slots"
               " (msx/far23.asm x_rb_tick: the ways in ask for the map)" for n in ("DBM_S4", "DBM_S5", "DBM_S6", "DBM_S7", "DBM_S8")})
 ALLOW[frozenset(("RB_TKG", "RB_TK"))] = "(oc4) one byte under two names, checked by the build (msx/far23.asm)"

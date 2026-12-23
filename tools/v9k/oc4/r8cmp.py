@@ -79,6 +79,14 @@ def fracs(run):
     return out
 
 
+def fighters(b):
+    """{the number of a fixed fighter's record on this map: (its type, x, y)} (msx/fighters.inc ff_tab, FAR28)"""
+    f, at = b.far(28), b.g["FAR28_BANK"] * 0x2000 - 0xA000
+    w = lambda a: b.rom[at + a] | b.rom[at + a + 1] << 8
+    t = w(f["ff_tab"] + 2 * (6 - 2))
+    return {i: (b.rom[at + t + 1 + 13 * i], w(t + 3 + 13 * i), w(t + 5 + 13 * i)) for i in range(b.rom[at + t])}
+
+
 def flights(run):
     """{tick: [the places of his shots]}"""
     rows = (re.match(r"T (\d+) .*\| H (.*?) \| C", ln) for ln in (occom.J.RUNS / run / "trace.txt").read_text().splitlines())
@@ -105,6 +113,7 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
         lost, ps = ({n: v for n, v in q.items() if n < end} for q in (lost, ps))
     fr = fracs(RUN[0]) if force and RUN[0] else {}
     his_shots = flights(RUN[0]) if lost else {}
+    fixed = fighters(b)
 
     def cell(a, v=None):
         if a >= 0x10000:
@@ -201,6 +210,13 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                 m.poke("RB_TKG", (ps[n + 1] + PH[0]) & 255)
             for s in lost.get(n + 1, []):
                 o = q and q["objs"].get(s)
+                if o and o["type"] in (0x17, 0x18, 0x1F):                   # (a spike, a laser, a turret: its five bytes and its pause)
+                    i = next((i for i in range(g["FF_SLOTS"]) if fixed.get(m.peek(g["FF_OWN"] + i)) == (o["type"], o["x"], o["y"])), None)
+                    if i is not None:
+                        on = g["FF_S"] + i * g["FF_LEN"]
+                        held.append((on, cell(on), [(on + j, cell(on + j)) for j in range(g["FF_LEN"])] + ([(g["J8_FP"] + i, cell(g["J8_FP"] + i))] if "J8_FP" in g else []), []))
+                        lg.H.append(n + 1)
+                    continue
                 k = o and next((p for p in c.objs if p.type == o["type"] and (p.x, p.y) == (o["x"], o["y"]) and p.slot != "robot"), None)
                 if k:
                     on, at = next((on, at) for name, on, at in c.blk if name == k.slot)

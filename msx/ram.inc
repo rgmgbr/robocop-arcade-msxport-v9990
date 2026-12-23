@@ -1429,6 +1429,7 @@ J8_W:      equ J8_FM+3*NSHOTS  ; D5C2h: J8_WN bytes of the crowd's gate (msx/v9k
 J8_WN:     equ J7_NB-J8_W      ;   (33), the first of them
 J8_NS:     equ J8_W            ;   how many of the arcade's 20 places for the enemies' shots are taken (msx/far27.asm dbm_ct6)
 J8_NW:     equ J8_W+1          ;   how many of those who wait (W7_N) have their floor on the window (msx/v9k/v9gate8.inc)
+J8_FP:     equ J8_W+2          ;   FF_SLOTS (24): each spike's and laser's ticks to its next touch (msx/far28.asm ff_sp6)
 DBM_S4:    equ RBM_AT          ; C83Fh-C87Ah: the bombs' places 4 to 8 on map 6 alone (msx/far27.asm dbm_sl)
 DBM_S5:    equ DBM_S4+DBM_LEN
 DBM_S6:    equ DBM_S5+DBM_LEN

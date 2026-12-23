@@ -201,8 +201,9 @@ class Crowd(unittest.TestCase):
 
 
 # a recording of MAME's played by its keys, the crowd's gate off: the ticks up to which his place, his state and the camera are the arcade's, how many object-ticks of the crowd at the most are not the
-# same, the hits on him and how many of them on the same tick, the points, the shot-ticks that are the same by type (4 the robots' bombs)
-FIGURES = {"n8t": (4582, 5, (171, 165), 16000, {1: 31, 2: 176, 3: 26, 4: 1626, 5: 11336}), "n8u": (3315, 5, (224, 223), 9800, {1: 78, 2: 62, 3: 26, 4: 5820, 5: 11860})}
+# same, the port's hits on him and how many of them are on MAME's tick, the points, the shot-ticks that are the same by type (4 the robots' bombs)
+FIGURES = {"n8t": (4582, 5, (171, 168), 16000, {1: 31, 2: 176, 3: 26, 4: 1626, 5: 11336}), "n8u": (3315, 5, (224, 223), 9800, {1: 78, 2: 62, 3: 26, 4: 5820, 5: 11860}),
+           "n8l": (4993, 5, (219, 216), 6800, {1: 96, 2: 129, 3: 56, 4: 7167, 5: 19918})}
 
 
 @unittest.skipUnless(PRE and SIM and all((RUNS / r / "trace.txt").exists() for r in FIGURES), "no build with round 8's crowd, or not step oc1's runs of MAME")
@@ -220,7 +221,7 @@ class Arcade(unittest.TestCase):
         lost = [int(v) for v in re.search(r"MAME \d+ ticks, the port (\d+); on the same tick (\d+)", t).groups()]
         ours = {int(a): int(b) for a, b in re.findall(r"shots of type (\d+): \d+ shot-ticks in MAME, same (\d+)", t)}
         pay = int(re.search(r"gains, \d+; the port \d+, (\d+)", t)[1])
-        return [k for k, bad in (("place", got != [ticks, ticks, 0, 0]), ("crowd", n - same + extra > off), ("hits", lost[0] != hits[0] or lost[1] < hits[1]), ("points", pay != points),
+        return [k for k, bad in (("place", got != [ticks, ticks, 0, 0]), ("crowd", n - same + extra > off), ("hits", tuple(lost) != hits), ("points", pay != points),
                                  ("shots", any(ours.get(k, 0) < v for k, v in shots.items()))) if bad]
 
     def test_the_recordings(self):
