@@ -29,17 +29,22 @@ class Robots:
                 out.append(r)
         return out
 
+    def shell(self, b):
+        """a shell's 16 bytes: its place and its step a tick, x and y, in 1/256 dots"""
+        return [int.from_bytes(b[q:q + 3], "little") for q in (2, 5)], [int.from_bytes(b[q:q + 2], "little", signed=True) for q in (8, 10)]
+
     def poke(self, m, n):
-        """at every tick's start: the tick in which each shell was made (its count, eb_tab + 13, is 0 then; it stops at 2)"""
+        """at every tick's start: where each shell began (its count of moves, eb_tab + 13, is 0 in the tick that made it; it stops at 2)"""
         for i in range(20):
             a = self.L["eb_tab"] + 16 * i
             if m.peek(a) == 5 and not m.peek(a + 13):
-                self.made = {**getattr(self, "made", {}), i: n - 1}
+                f, v = self.shell(m.peek(a, 16).to_bytes(16, "little"))
+                self.made = {**getattr(self, "made", {}), i: [c - w for c, w in zip(f, v)]}
         return super().poke(m, n)
 
     def births(self, p):
         """(as each picture's drawing starts) the fireballs' as in round 7; both robots; the shells' (type 5): the place each began at and how many times it has moved since. A shell that has struck
-        moves no more, and the arcade's flash at the gun stands still with it. (oc7) One that flies and that no picture has shown yet has moved once a tick: its own count tells no more than two"""
+        moves no more, and the arcade's flash at the gun stands still with it. (oc7) One that no picture has shown yet tells its age by the way from where it began: its own count stops at two"""
         super().births(p)
         p.had, self.two = getattr(self, "two", {}), self.robots(p)
         p.two = self.two
@@ -48,14 +53,14 @@ class Robots:
             a = self.L["eb_tab"] + 16 * i
             if p.b(a) != 5:
                 continue
-            f = [int.from_bytes(p.m(a + q, 3), "little") for q in (2, 5)]
-            v = [int.from_bytes(p.m(a + q, 2), "little", signed=True) for q in (8, 10)]
+            f, v = self.shell(p.m(a, 16))
             f0, v0, n0 = was.get(i, (f, None, 0))
-            n = max(((c - c0) // w for c, c0, w in zip(f, f0, v) if w), key=abs, default=0)
+            moves = lambda f0: max(((c - c0) // w for c, c0, w in zip(f, f0, v) if w), key=abs, default=0)           # noqa: B023, E731
+            n = moves(f0)
             if v != v0 or n < n0 or f != [c0 + n * w for c0, w in zip(f0, v)]:             # another shell than the one that had this place: made since
                 n = p.b(a + 13) + 1
-                if n == 3 and not p.b(a + 12):
-                    n = max(n, p.tick + 1 - getattr(self, "made", {}).get(i, p.tick))
+                if n == 3 and i in getattr(self, "made", {}):
+                    n = max(n, moves(self.made[i]))
                 f0 = [c - n * w for c, w in zip(f, v)]
             new[i] = f0, v, n
         self.shells = p.shells = new
