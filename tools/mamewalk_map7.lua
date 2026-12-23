@@ -207,9 +207,13 @@ function LEG.turret(x, n) return function(s, t)
     return nil
   end
   if s.state ~= 0 then return "-" end
+  if riding(s) then                                            -- (up or down moves the lift: back to its floor, then off it)
+    if s.y % 16 ~= 0 then return "D" end
+    return (x < 280 or x > s.x) and "R" or "L"
+  end
   local k = aim_at(s, function(q) return q.slot == o.slot end)
   if k then return shoot(s, t, k, o) end
-  return go_to(s, t, x < 280 and x + 38 or x > 490 and x - 50 or x - 4, "punch") or "-"
+  return go_to(s, t, x < 280 and x + 41 or x > 490 and x - 50 or x - 4, "punch") or "-"
 end end
 -- his punch (a press whenever something is within his fist, $FFB3C6 bit 2), at x, facing go, crouched or not, for n ticks
 function LEG.fist(x, go, n, low) return function(s, t)
@@ -314,6 +318,117 @@ function LEG.rescue(x, o) o = o or {} local first, seen, leans, was = nil, false
   return o.low and "D" or "-"
 end end
 
+-- done when a thing (or a projectile, if proj) of a type is within dx, dy of him, or after limit ticks
+function LEG.near(typ, dx, dy, limit, proj, x) return function(s, t)
+  for _, o in ipairs(proj and s.projs or s.objs) do
+    if o.type == typ and (proj or o.dying == 0 and o.drawn ~= 0) and math.abs(o.x - s.x) <= dx and math.abs(o.y - s.y) <= dy then
+      note("%s %02x at (%d, %d), he (%d, %d), at tick %d", proj and "projectile" or "type", typ, o.x, o.y, s.x, s.y, s.tick)
+      return nil
+    end
+  end
+  if s.tick - leg_t > limit then return nil end
+  if x and s.state == 0 then return go_to(s, t, x, "punch") or "-" end
+  return "-"
+end end
+-- jumps with an attack at their top (at what hangs under the ceiling), n ticks
+function LEG.high(n) return function(s, t)
+  if s.tick - leg_t >= n then return nil end
+  if s.state == 0 then return jump_up(s) and "J" or "-" end
+  return (s.joy & 0x10) == 0 and s.tick % 6 < 2 and "A" or "-"
+end end
+-- off a lift: a jump to a side (go = "L" or "R"), then to x; where the arcade refuses the jump (no room over his head) he rides 8 px
+-- down every 24 ticks and tries again (he must stand on the side he leaves by, or it holds him again as he lands)
+function LEG.off(go, x) local jumped, t0 return function(s, t)
+  t0 = t0 or s.tick
+  if not jumped then
+    if s.state == 0 and not riding(s) and s.tick > t0 then jumped = true note("off the lift on foot at tick %d (%d, %d)", s.tick, s.x, s.y) return go end
+    if s.state == 0 then
+      local n = (s.tick - t0) % 28
+      if n >= 24 then return "D" end
+      return jump_up(s) and go .. "J" or go
+    end
+    jumped = true note("off the lift at tick %d (%d, %d), camera (%d, %d)", s.tick, s.x, s.y, s.cam_x, s.cam_y)
+  end
+  if s.state ~= 0 then return go end
+  return go_to(s, t, x, "punch")
+end end
+-- n ticks at x in a pose, whatever comes ("J": jumps on the spot); the fight's end ends it
+function LEG.pose(x, n, pose, face) return function(s, t)
+  if s.tick - leg_t > n or s.t02 ~= 0 then return nil end
+  if s.state ~= 0 then return "-" end
+  if math.abs(s.x - x) > 9 then return s.x < x and "R" or "L" end
+  if face and (s.aim < 4) ~= (face == "R") then return face end
+  if pose == "J" then return jump_up(s) and "J" or "-" end
+  return pose
+end end
+-- past a robot or whoever stands in the way: walks to x whatever throws him back, limit ticks
+function LEG.through(x, limit) return function(s, t)
+  if math.abs(s.x - x) < 4 or s.tick - leg_t > limit then note("at x %d (for %d) at tick %d", s.x, x, s.tick) return nil end
+  if s.state ~= 0 then return s.x < x and "R" or "L" end
+  return (s.x < x and "R" or "L") .. ((t % 40 < 2 and jump_up(s)) and "J" or "")
+end end
+-- the missiles: he stands at x and shoots each one that comes on a line of his five aims (n ticks)
+function LEG.missiles(x, n) return function(s, t)
+  if s.tick - leg_t > n then return nil end
+  if s.state ~= 0 then return "-" end
+  local k, o = aim_at(s, of(MISSILE))
+  if k then return shoot(s, t, k, o) end
+  if math.abs(s.x - x) > 6 then return s.x < x and "R" or "L" end
+  if s.aim >= 4 then return "R" end
+  return "-"
+end end
+-- the missiles dodged: away from the nearest one's x when it comes down on him, between x a and x b (n ticks)
+function LEG.dodge(a, b, n) local way_ = "R" return function(s, t)
+  if s.tick - leg_t > n then return nil end
+  if s.x <= a + 2 then way_ = "R" elseif s.x >= b - 2 then way_ = "L" end
+  if s.state ~= 0 then return way_ end
+  local near
+  for _, o in ipairs(s.objs) do if o.type == MISSILE and o.dying == 0 and math.abs(o.x - s.x) < 60 and o.y > s.y - 90 then near = o end end
+  if near then
+    if jump_up(s) and math.abs(near.x - s.x) < 34 and near.y > s.y - 40 then return way_ .. "J" end
+    return near.x > s.x and "L" or "R"
+  end
+  return way_
+end end
+-- $25 kept alive (its energy poked back each tick) while the legs inside run
+function LEG.keep25() return function(s, t, mem) KEEP25 = true note("$25 kept alive from tick %d", s.tick) return nil end end
+function LEG.free25(e) return function(s, t, mem) KEEP25 = false
+  for _, o in ipairs(s.objs) do if o.type == BOSS and o.dying == 0 then mem:write_u8(o.base + 0x17, e or 1) end end
+  note("$25 left with energy %d at tick %d", e or 1, s.tick) return nil end end
+-- right till the camera stands at 768 (after $25's end)
+function LEG.to_768() return function(s, t)
+  if s.cam_x >= 768 then note("the camera at 768 at tick %d (%d, %d)", s.tick, s.x, s.y) return nil end
+  return "R"
+end end
+-- shots at the kidnapper and the president whatever they do, from x, facing him, n ticks; keys: "A", "DA" or "J"
+function LEG.wild(x, n, low) local placed return function(s, t)
+  if s.tick - leg_t > n or s.t02 ~= 0 then return nil end
+  if s.state ~= 0 then return "-" end
+  if not placed and math.abs(s.x - x) > 4 then return s.x < x and "R" or "L" end
+  placed = true
+  local k = find(s, KID) or find(s, PRES)
+  if k and (k.x > s.x) ~= (s.aim < 4) then return k.x > s.x and "R" or "L" end
+  return (low and "D" or "") .. (t % 6 < 3 and "A" or (low and "" or "-"))
+end end
+
+-- the kidnapper kept alive (his energy poked back each tick)
+function LEG.keep27() return function(s, t, mem) KEEP27 = true return nil end end
+function LEG.free27() return function(s, t, mem) KEEP27 = false
+  for _, o in ipairs(s.objs) do if o.type == KID then mem:write_u8(o.base + 0x17, 1) end end
+  note("the kidnapper left with energy 1 at tick %d", s.tick) return nil end end
+-- from behind the president: stands at x, facing left, and shoots as the kidnapper leans out
+function LEG.behind(x) return function(s, t)
+  local k = find(s, KID)
+  if s.t02 ~= 0 or not k or k.dying ~= 0 then
+    if ext and not JYX.recording then JYX.rec(true) note("the kidnapper hit at tick %d, he at (%d, %d), RoboCop at %d", s.tick, k and k.x or 0, k and k.y or 0, s.x) end
+    return "-"
+  end
+  if s.state ~= 0 then return "-" end
+  if (k.x > s.x) ~= (s.aim < 4) then return k.x > s.x and "R" or "L" end
+  if k.act == 8 then return t % 4 < 2 and "A" or "-" end
+  return "-"
+end end
+
 local function join(...)
   local out = {}
   for _, l in ipairs({...}) do for _, v in ipairs(l) do out[#out + 1] = v end end
@@ -353,11 +468,69 @@ function LEG.die(what, keys) local died, back return function(s, t, mem)
   return not died and keys or "-"
 end end
 
+local ALL = {"U", "R", "UR", "L", "UL", "D", "DL"}
+-- turrets of his floor: he stands wait ticks among them (they fire), then shoots each one down
+local function turrets(list, wait)
+  local out = {}
+  if wait then out[#out + 1] = LEG.stand(wait) end
+  for _, x in ipairs(list) do out[#out + 1] = LEG.turret(x, 260) end
+  return out
+end
+local function top(how) return join(way(how), {LEG.to_boss(how)}) end
 local WALKS = {
   clear = function() return join(way("shoot"), {LEG.to_boss("shoot"), LEG.fight(), LEG.rescue(880)}) end,
   quiet = function() return join(way("punch", 1, 4), long("punch", 100), way("punch", 6, 7), {LEG.to_boss("punch"), LEG.stand(hold), LEG.finish()}) end,
   idle = function() return {} end,
   after = function() return {} end,      -- the ending's first frames; round 9 before them by n9n's keys (LAG below)
+  -- the lasers of the floor 1648 stood under, crouched under, jumped under, shot, struck at in jumps, those of 1392 by weapon 3; the spike in every
+  -- pose, shot, punched, by weapon 3; the bar by weapon 3
+  fixed = function() return join({LEG.lift(1, "U", "punch"), LEG.to(455, "punch"), LEG.stand(130), LEG.to(423), LEG.stand(130, "D"), LEG.to(391), LEG.hops(140), LEG.high(120),
+    LEG.to(387), LEG.aims({"U", "U", "U"}, 20), LEG.to(419), LEG.aims({"U", "U", "U"}, 20), LEG.to(451), LEG.stand(100), LEG.lift(2, "U", "punch"), LEG.lift(3, "U", "punch"), LEG.to(451, "punch"), LEG.stand(120),
+    LEG.arm(3, 0x15), LEG.aims({"U", "U"}, 40), LEG.to(419), LEG.stand(100), LEG.aims({"U", "U"}, 40), LEG.to(391), LEG.stand(100, "D"), LEG.lift(4, "U", "punch"), LEG.arm(0, 0x80), LEG.to(343, "punch"), LEG.stand(130), LEG.stand(130, "D"), LEG.hops(140),
+    LEG.to(406, "punch"), LEG.stand(60), LEG.aims({"L", "L", "D", "D"}, 16), LEG.fist(364, "L", 120), LEG.fist(364, "L", 120, true), LEG.arm(3, 0x15), LEG.to(406), LEG.aims({"L", "D", "L"}, 40),
+    LEG.lift(5, "U", "punch"), LEG.lift(6, "U", "punch"), LEG.to(455, "punch"), LEG.stand(100), LEG.to(407), LEG.stand(140), LEG.lift(7, "U", "punch"), LEG.to(340, "punch"), LEG.stand(20), LEG.arm(3, 0x15), LEG.aims({"R", "R"}, 40),
+    LEG.stand(30), LEG.finish()}) end,
+  -- every turret left to fire while he stands among them, then shot
+  turrets = function() return join({LEG.to(440, "punch"), LEG.stand(150)}, turrets({503}), {LEG.lift(1, "U", "punch")}, turrets({503, 311, 263}, 100), {LEG.lift(2, "U", "punch")}, turrets({263, 455}, 100),
+    {LEG.lift(3, "U", "punch")}, turrets({503, 311, 263}, 100), {LEG.lift(4, "U", "punch")}, turrets({263, 503}, 100), {LEG.lift(5, "U", "punch", 1136), LEG.stand(100)}, turrets({295, 263, 471, 503}),
+    {LEG.lift(5, "U", "punch", 1008), LEG.stand(100)}, turrets({327, 263, 439, 503}), {LEG.lift(5, "U", "punch", 880), LEG.stand(100)}, turrets({327, 263, 439, 503}), {LEG.lift(5, "U", "punch"), LEG.stand(100)}, turrets({295, 263, 439, 503}),
+    {LEG.lift(6, "U", "punch"), LEG.stand(80)}, turrets({503, 311, 263}), {LEG.lift(7, "U", "punch"), LEG.stand(150)}, turrets({263, 311, 327, 359, 375}), {LEG.stand(30), LEG.finish()}) end,
+  -- the throwers left to throw, struck; the dome robots met standing, touched, punched, shot crouched, many alive on 752 and 624; their bombs beside him
+  robots = function() return join({LEG.to(330), LEG.stand(260), LEG.meet(0x1d, "punch", 26, 200), LEG.lift(1, "U", "punch"), LEG.lift(2, "U", "punch"), LEG.stand(260), LEG.lift(3, "U", "punch"), LEG.to(430, "punch"), LEG.stand(200),
+    LEG.lift(4, "U", "punch"), LEG.to(400, "punch"), LEG.stand(260), LEG.meet(0x1c, "touch", 0, 90), LEG.meet(0x1c, "punch", 26, 200), LEG.stand(100), LEG.lift(5, "U", "punch", 1136), LEG.stand(200), LEG.to(330, "punch"), LEG.stand(100),
+    LEG.meet(0x1c, "low", 70, 300), LEG.lift(5, "U", "punch", 1008), LEG.stand(300, "D"), LEG.lift(5, "U", "punch", 880), LEG.stand(200), LEG.meet(0x1c, "shoot", 60, 200), LEG.lift(5, "U", "punch"), LEG.stand(300), LEG.to(300, "punch"), LEG.stand(200),
+    LEG.lift(6, "U", "punch"), LEG.to(430, "punch"), LEG.stand(300), LEG.to(340, "punch"), LEG.stand(300), LEG.meet(0x1c, "low", 70, 300), LEG.lift(7, "U", "punch"), LEG.stand(30), LEG.finish()}) end,
+  -- the lifts: 1 to 4 and 6, 7 halfway up, down, up; left by a jump on their way; the long one stopped at every stop, left on both sides while it moves, called down
+  -- and ridden again, down a floor below its last stop; the camera at every edge of the L: the shaft's top, the corner, x 505 and back, down two lifts, up again
+  lifts = function() return {LEG.to(272, "punch"), LEG.stand(20), LEG.to(496, "punch"), LEG.stand(20), LEG.lift(1, "U", "punch", 1700), LEG.stand(20), LEG.lift(1, "D"), LEG.lift(1, "U", nil, 1730), LEG.off("L", 430), LEG.stand(60),
+    LEG.lift(1, "U", "punch"), LEG.lift(1, "D"), LEG.lift(1, "U"), LEG.to(272, "punch"), LEG.stand(20), LEG.lift(2, "U", "punch", 1580), LEG.stand(100), LEG.lift(2, "D"), LEG.lift(2, "U"), LEG.lift(3, "U", "punch", 1490), LEG.stand(60), LEG.off("L", 400),
+    LEG.stand(40), LEG.lift(3, "U", "punch"), LEG.lift(4, "U", "punch", 1330), LEG.lift(4, "D"), LEG.lift(4, "U"), LEG.lift(5, "U", "punch", 1200), LEG.stand(30), LEG.lift(5, "D"), LEG.lift(5, "U", nil, 1136), LEG.stand(60), LEG.to(300, "punch"), LEG.stand(40),
+    LEG.lift(5, "U", "punch", 1080), LEG.stand(40), LEG.lift(5, "D", nil, nil, 200), LEG.to(394), LEG.lift(5, "U", nil, 1104), LEG.off("R", 470), LEG.stand(60), LEG.lift(5, "U", "punch", 1008), LEG.to(470, "punch"), LEG.stand(30), LEG.lift(5, "U", "punch", 1008), LEG.to(374), LEG.lift(5, "U", "punch", 972), LEG.off("L", 300), LEG.stand(100),
+    LEG.lift(5, "U", "punch", 880), LEG.stand(30), LEG.lift(5, "D", nil, nil, 200), LEG.lift(5, "U", nil, 790), LEG.stand(30), LEG.lift(5, "D", nil, nil, 200), LEG.lift(5, "U"), LEG.stand(20), LEG.lift(5, "D", nil, nil, 200), LEG.lift(5, "U"), LEG.lift(6, "U", "punch", 690),
+    LEG.lift(6, "D"), LEG.lift(6, "U"), LEG.lift(7, "U", "punch", 540), LEG.lift(7, "D"), LEG.lift(7, "U"), LEG.to(272, "punch"), LEG.stand(20), LEG.to(638, "punch"), LEG.note("the farthest right before the boss point"), LEG.stand(30), LEG.to(400), LEG.to(640), LEG.stand(10),
+    LEG.lift(7, "D", "punch"), LEG.lift(6, "D", "punch"), LEG.stand(30), LEG.to(384), LEG.stand(20), LEG.lift(6, "U", "punch"), LEG.lift(7, "U", "punch"), LEG.to(640, "punch"), LEG.stand(20), LEG.finish()} end,
+  -- the fight from every place, $25 kept alive: still far away (its missiles), crouched, shot down, dodged; between; at the right edge; under it; jumping; then
+  -- killed from its right; to the left edge after it
+  places = function() return join(top("punch"), {LEG.keep25(), LEG.pose(534, 700, "-", "R"), LEG.pose(534, 320, "D", "R"), LEG.missiles(560, 900), LEG.dodge(534, 640, 900), LEG.pose(640, 320, "-", "R"), LEG.pose(700, 300, "D", "R"),
+    LEG.pose(700, 200, "J"), LEG.through(752, 500), LEG.pose(752, 500, "-", "L"), LEG.pose(752, 200, "D", "L"), LEG.through(536, 900), LEG.pose(536, 200, "J", "R"), LEG.free25(3), LEG.fight({right = true}), LEG.stand(40, "L"), LEG.finish()}) end,
+  -- the kidnapper from every side: shots at both of them while the president covers him, standing, crouched, by weapons 1, 2 and 3 but for his lean-outs (none kills
+  -- before the end: his energy is kept), his shots taken standing and crouched, far, near, behind them; then hit from the left edge
+  kidnap = function() return join(top("punch"), {LEG.weaken(BOSS, 2), LEG.stand(20), LEG.weaken(BOSS, 2), LEG.fight(), LEG.to_768(), LEG.keep27(), LEG.wild(880, 300), LEG.wild(880, 200, true), LEG.arm(1, 0x99), LEG.wild(880, 200), LEG.arm(2, 0x99), LEG.wild(880, 200),
+    LEG.arm(3, 0x99), LEG.wild(880, 200), LEG.arm(0, 0x80), LEG.pose(790, 260, "-", "R"), LEG.pose(790, 200, "D", "R"), LEG.pose(950, 200, "-", "R"), LEG.fist(950, "R", 200), LEG.through(1012, 400), LEG.pose(1012, 200, "-", "L"), LEG.through(800, 400), LEG.free27(), LEG.rescue(792)}) end,
+  -- hit as RoboCop stands close by, crouched; from behind the president
+  kid_near = function() return join(top("punch"), {LEG.weaken(BOSS, 2), LEG.stand(20), LEG.weaken(BOSS, 2), LEG.fight(), LEG.rescue(944, {low = true})}) end,
+  kid_behind = function() return join(top("punch"), {LEG.weaken(BOSS, 2), LEG.stand(20), LEG.weaken(BOSS, 2), LEG.fight(), LEG.to_768(), LEG.through(1012, 600), LEG.behind(1012)}) end,
+  -- the deaths
+  die_lift = function() return {LEG.lift(1, "U", "punch"), LEG.lift(2, "U", "punch", 1580), LEG.die(), LEG.finish()} end,
+  die_long = function() return join(way("punch", 1, 4), {LEG.lift(5, "U", "punch", 1070), LEG.die(), LEG.finish()}) end,
+  die_laser = function() return {LEG.lift(1, "U", "punch"), LEG.to(391, "punch"), LEG.die(10), LEG.finish()} end,
+  die_spike = function() return join(way("punch", 1, 4), {LEG.to(343, "punch"), LEG.die(10), LEG.finish()}) end,
+  die_missile = function() return join(top("punch"), {LEG.pose(540, 40, "-", "R"), LEG.die(10), LEG.finish()}) end,
+  die_boss = function() return join(top("punch"), {LEG.pose(690, 60, "-", "R"), LEG.near(BOSS, 60, 20, 900, nil, 690), LEG.die(10, "R"), LEG.finish()}) end,
+  die_shot = function() return join(top("punch"), {LEG.weaken(BOSS, 2), LEG.stand(20), LEG.weaken(BOSS, 2), LEG.fight(), LEG.to_768(), LEG.to(850), LEG.die(1), LEG.finish()}) end,
+  die_time = function() return join(way("punch", 1, 2), {LEG.to(400, "punch"), LEG.die("time"), LEG.finish()}) end,
+  die_time_boss = function() return join(top("punch"), {LEG.pose(600, 100, "-", "R"), LEG.die("time"), LEG.finish()}) end,
+  die_time_kid = function() return join(top("punch"), {LEG.weaken(BOSS, 2), LEG.stand(20), LEG.weaken(BOSS, 2), LEG.fight(), LEG.to_768(), LEG.stand(60), LEG.die("time"), LEG.finish()}) end,
 }
 legs = assert(WALKS[mode], "MAMEWALK_M7 " .. mode)()
 -- A walk played again by MAMEWALK_PASS must read its keys as tools/mamewalk.lua's walk does, or a wait's count, and with it the random
@@ -386,6 +559,12 @@ end
 return function(s, mem)
   if ext then ext.after(s) end
   if keep then mem:write_u8(ENERGY, s.energy_max) end
+  if KEEP25 or KEEP27 then
+    for _, o in ipairs(s.objs) do
+      if KEEP25 and o.type == BOSS and o.dying == 0 then mem:write_u8(o.base + 0x17, 60) end
+      if KEEP27 and o.type == KID and o.dying == 0 then mem:write_u8(o.base + 0x17, 9) end
+    end
+  end
   local t = s.tick + 1
   if last_x and s.x == last_x and s.state == 0 then if moving then stuck = stuck + 1 end else stuck = 0 end
   last_x = s.x
