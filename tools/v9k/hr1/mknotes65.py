@@ -49,7 +49,8 @@ PARTS = [("after round 6 this test ROM ends the game: the name entry when the sc
 KNOWN = [
     "an enemy waits out of sight until his sprites have room on the screen's lines. The arcade flies up to eleven troopers at once just where the score stands, and the V9990 "
     "shows 16 sprites on a line, half of which the score's line takes: so the squadrons come in smaller groups, one after the other. If you shoot your way through, an enemy waits 4 "
-    "seconds as a rule and 11 at most; if you shoot nobody, up to a minute. Nobody is left out, and ED-209 comes only once everybody who still waits is in;",
+    "seconds as a rule and 11 at most. At the street's end ED-209 waits for those who are still to come, 20 seconds at the most, so it can come later than in the arcade; "
+    "whoever still waits then comes in during its fight as there is room, until it has 12 of its energy left;",
     "where a line is full all the same, an explosion, a grenade or a shot loses a few lines for a moment (in about 3 of 100 pictures), a crate or a robot in about 1 of 400. "
     "No character ever disappears whole;",
     "28 to 30 pictures a second as the round is played, 21 to 27 for some seconds in the thickest crowds; with everybody left alive 15 to 28. The game itself keeps its speed, "
