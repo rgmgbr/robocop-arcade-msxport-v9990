@@ -13252,3 +13252,37 @@ and a ninth bit for the gate's floors; how many the gate would hold on F3 and F4
 
 **Corrected in docs/ARCADE_ANALYSIS.md:** $27 (its death, the fist, its muzzle, camera x 464), $26 (it turns every five ticks; $FFB249 is his shots' count, so it aims at his y - 32 always), where the camera stands,
 when the clock stops.
+
+## OT2 (2026-12-23): round 9 reached, played by its rules to the president's rescue, and left for the ending; its picture still round 8's as a stand-in; no test ROM
+
+The passage through the arcade's round 9 (the code's map 7, the OMNI tower, the last one): the round in the ROM, the ways in and out, the seven lifts, the boss point, the deaths, the end. Its data are OT3's; the drawing, the crowd's rules, the fight and the ending are the steps beside and after this one.
+
+**What it is now:**
+- **Round 8's engine a second time.** msx/v9k/v9map7.asm and v9mach7.asm (with v9r4, v9load4, v9pic4, v9hud4, v9pic8, v9hud8) are assembled a third time, with `V9R8` 1 and `V9R9` 1, into FAR54 (msx/v9k/v9map9.asm) and FAR55 (msx/v9k/v9mach9.asm, the map's boss bank: msx/v9k/v9part9.asm, v9boss9.asm). What is round 9's own stands between `if V9R9`, so round 8's banks do not move.
+- **One gate and one type bank for both rounds:** FAR51 and FAR52 serve maps 6 and 7 as they are; what differs there is asked of `st_map` at run time (OT4's).
+- **The choices of a bank by the map** (FAR7, FAR24, FAR30, FAR34 to FAR37) take map 7 with map 6 by a comparison turned round (`jr c` for `jr nz`), or by a table of the maps' banks (FAR35 `r4_odt`): no byte of them moved for rounds 1 to 7.
+- **The ways in:** round 8's end, F5 there, the 9 key of a test build: one set-up. A new life sets nothing up.
+- **The boss point.** The arcade stops the camera at 515, and at 514 when he comes over the line at an even place. Here it always stops at 515, in one tick: the picture before it stands at 509, 510 or 511, the next one at 515, and no picture shows 512 to 514, where layer A, which has the city's panes until then, would have to be the big robot's already. The
+  same tick asks for the fight's picture: `m9_ask`, the picture's part (0 the climb, 1 the row, 2 the fight, 3 the rescue), one byte with one writer. The rules wait for the drawing at one place alone: the camera goes on to 768 only once `m9_shown` is 3.
+- **What waited for the V9938 or the V9958 on map 7** is out, `if V9K`: the crates' burst at the boss point, the two men's slots, the talk's writes, and the lifts' question for a cage that is still being drawn (`CG_HLD`). Nobody clears that byte in this edition: with a power-on's rubbish in it no lift of the round went up.
+- **The end:** when the talk is over the round is left with its last picture on the screen: no STAGE CLEAR, no closing window, no text, no points there, as in the arcade. The ending is a step of its own.
+
+**Verified (V), in the small machine where nothing else is said:**
+- **V [OT2] the round to its end:** tools/v9k/ot2/r9pilot.py, noise in the memories: the clear in about 3,150 ticks, the quiet one (2,863), the way with a walk back down two lifts before the fight, the lifts taken halfway and down, by a jump off and a call, no key at all, a game over, and twelve deaths, among them one in each part of the round: at the foot, on a lift between two floors, on the long
+  lift, by a beam, by the spike, on the top row, by a missile, in the run behind the fight with the camera going on, by the kidnapper, and by the clock in three places. He comes back 15 ticks later at the same place with the camera, the crowd, the lifts and the part as they were.
+- **V [OT2] the line at 515:** tools/v9k/ot2/r9lock.py, 206 ways over it (walking, jumping, thrown on and back, turned back one to six dots before it, by chance; from even and odd places), 116 more on the joined build: the camera is at 256 to 258 (the arcade's 512 to 514) in no tick, and the part turns 2 in the tick of the step. The build before it fails in each of 56.
+- **V [OT2] by F5** at ten moments (the foot, a lift, the long lift, the row, the boss point's tick, the fight, the robot's end, the run, the kidnapper, the talk), out of round 8 and from the 9 key: the round's end, and a new game after it.
+- **V [OT2] by chance:** 40 games of 200 s, 20 from the 9 key and 20 out of round 8 by F5, with and without an OPL4: no error, no note.
+- **V [OT2] page 0 and the rules' page are the same bytes** out of round 8 and by the 9 key (the fault of OC2's step cannot come back unseen).
+- **V [OT2] the rooms of page 0,** by marks on every byte read, written or run in fifteen courses (tools/v9k/ot2/r9rooms.py) and by the ends of the pieces of code before them: docs/ROM_BUDGET.md, ot2. Marks alone do not make a place free: the interrupt's table (CD00h-CE00h), the stack's depth and the code copied into the RAM stand untouched in them too.
+- **V [OT2] rounds 1 to 8 are untouched:** r8guard.py, 36 games of up to 1,200 ticks: rounds 2, 4, 5 and 7 the same in every tick, 1 but for the banks' numbers, 8 but for the place of its spawn list, which stands in one bank with the grid now; rounds 3 and 6 the same picture by picture in eight games (91,790 frames). Round 8's nine recorded runs, 33,389 pictures, equal to the model in every dot (r8pix.py).
+  By marks on the ROM, rounds 1 and 2 run or read none of the changed bytes but two: `mpr0`'s jump, which goes the same way in the same time, and FAR29's shorter code, of which round 2 runs the lifts' set-up once.
+- **V [OT2] what the round asks of the chips:** kinds.py --check, 24 games of 420 s of rounds 8 and 9 on the cheat build: 455 kinds of access, none new to a real machine.
+- **V [OT2] in openMSX** (FS-A1GT, V9990, MoonSound; tools/v9k/ot2/way9.tcl, tools/v9k/hv1/chip.py): round 8 into 9, a death and the return, the way out, the name entry (RD 07), the front; three deaths with GAME OVER: 14,451 frames and 18,109 commands, every rule of docs/HW_V9990.md kept.
+- tests/test_ot2.py: fourteen tests, each given a wrong input too.
+
+**Inferred (I):**
+- the round asks nothing of a real machine that round 8 does not: the same routines at the same addresses, but for the drawing to come;
+- that the camera stands at 515 where the arcade has 514 in half of the cases is seen by nobody: the scenery, the people and the robot move together, and the dot's difference stays for the whole fight.
+
+**Not done here:** the picture (all scenery, ED-209, its missiles, the kidnapper, the president, the talk are not drawn or drawn as round 8's); the points and the ticks of the fight's end against the arcade (OT5); the crowd's rules (OT4); the pace, which borrowed pictures cannot tell.
