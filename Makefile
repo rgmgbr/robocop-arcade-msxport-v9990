@@ -531,7 +531,7 @@ V9JOINED = 6,7
 V9DEAD = tools/v9k/ot0/dead.txt
 V9JOINS = FAR12=FAR18 FAR27=FAR16
 V9R9SOUNDS = Q15S=$(V9OT0)/q15s.bin
-V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1000-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
+V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1400-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
 	M2:1A00 S4:0420-0BC0 R5S:1800-1FF0 BANK+61:1800*2 BANK+190:1800 FAR10:1980 FAR28:1800 FAR33:0600-0C00 FAR34:19C0-1FE0
 V9R9PIECES = BPD=$(V9OT0)/bpd.bin $(foreach k,0 3 1 2,STZ$(k)=$(V9OT0)/stz$(k).bin) $(foreach k,0 1 2 3,BPP$(k)=$(V9OT0)/bpp$(k).bin) BIKEH=$(V9OT0)/bikeh.bin
 # - V9R9MOVES, blobs that stand in other banks than their place in the row, only their numbers changed: round 4's streams (V4A, into the story's four) and its code (FAR35), so
@@ -545,7 +545,8 @@ V9R9LAST = ED V9P+5 V9P+6
 #   boss bank ($25, the kidnapper, the president); its crowd's gate and its type bank are round 8's (FAR51, FAR52: one copy); M7 its spawn list and its grid behind it
 #   (ote) THE ENDING: FAR56 its code and its tables (msx/v9k/v9end.asm); V9ENP its picture, ZX0 streams that map 2's unpacker takes, each whole in one bank (pieces);
 #   tools/v9k/ote/mkv9end.py writes them and the tables (build/v9k/end)
-V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm FAR56=!msx/v9k/v9end.asm M7=$(BUILD)/rom/map7_map.bin)
+#   (ot5) FAR58 the rules of its end (msx/v9k/v9ed9.asm), which FAR55 asks once a tick
+V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm FAR56=!msx/v9k/v9end.asm FAR58=!msx/v9k/far58.asm M7=$(BUILD)/rom/map7_map.bin)
 V9ENP = $(foreach k,0 1 2 3 4 5 6,V9EN$(k)=$(BUILD)/v9k/end/end$(k).zx0)
 V9R9BANK0 ?=
 V9R9TAILS ?=

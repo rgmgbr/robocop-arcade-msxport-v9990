@@ -3,7 +3,7 @@
 ;
 ; What the ticks have there beside the code (tools/v9k/rul4.py reads these lines, and the pieces' below):
 ;= 0000h 0100h the crowd's second run of slots (msx/ram.inc XS_BB), which lives here: t4_pi gives the picture its copy
-;= 2F80h 3000h the gate's lines (GWORK)
+; (ot4: not the gate's lines, GWORK, 2F80h-2FFFh, as on the other rounds: round 8's and 9's gate counts a floor, not lines; its code lies there)
 ;= 3902h 3904h msx/far19.asm sdl_st's, at a new life: it counts a picture on where maps 1 and 2 have their page 0; nothing here reads it
 ;= 3FC0h 4000h the gate's bytes (G_V9, sp_ap)
 ; The type bank's middle stays in the cartridge, as rounds 5's and 7's (msx/far6.asm R4W). The dome robots, up to ten of them in the crowd's slots, and
@@ -15,7 +15,7 @@ RS5_44:    equ 9F00h            ; the type bank, without that middle
 RS5_17B:   equ 9D00h            ; (the clamps', in msx/far6.asm's words alone: nobody comes there on this map)
 RS5_18:    equ 9D00h            ; a grenade's hits
 RS5_10:    equ 7E00h            ; RoboCop's ground and knock-back, the sniper (and the troopers, whom this map has not)
-RS5_43:    equ 7000h            ; the spawner, the solids' coming and going, the explosions' step, the crowd's gate (FAR51's here)
+RS5_43:    equ 7100h            ; the spawner, the solids' coming and going, the explosions' step, the crowd's gate (FAR51's here)
 RS5_2:     equ 6F00h            ; the camera
 RS8_23:    equ 8B00h            ; a dome robot's tick
 RS8_27:    equ 7F00h            ; the bombs'
@@ -38,7 +38,7 @@ RS8_28F:   equ 9300h            ; a box, who is near, his shots
 RS8_28G:   equ 9500h            ; the turret's aim
 RS8_28H:   equ 7E00h            ; the pauses between two touches
 RS8_28I:   equ 9400h            ; the flames' ages, a walk over the shots
-RS8_28J:   equ 7C00h            ; the map's table
+RS8_28J:   equ 7D00h            ; the map's table
 RS8_29:    equ 9200h            ; the lifts (their way in: msx/v9k/v9gate8.inc g8_lft)
 RS8_29B:   equ 7100h
 RS8_29C:   equ 8F00h

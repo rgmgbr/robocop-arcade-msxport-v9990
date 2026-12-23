@@ -43,4 +43,4 @@ FAR27 000F 0012 j_bu_item27 j_bf_draw27 | the same
 FAR27 0015 0027 j_bu_pc27 j_bf_flip27 | the same
 FAR27 002D 0030 j_bu_reg27 j_m26_hit27 | the same
 FAR27 0303 0791 bu_slot+10 bf_hand | round 7's bombs' bursts drawn by the robots' and the fight's V9958 jobs (msx/far27.asm): JOBS; its first ten bytes go into the RAM with the piece before them
-FAR27 09B0 2000 dbm_e6+10 end | nothing: its code ends before it (the ten zeros behind it go into the RAM with its last piece)
+FAR27 09B2 2000 dbm_e6+10 end | nothing: its code ends before it (the ten zeros behind it go into the RAM with its last piece)

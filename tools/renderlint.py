@@ -37,7 +37,7 @@ MODULES = {
     'M': 'field crates fighters.inc far23 cgmeet.inc rjcmeet.inc far9 far13 far15 far17 far10 far16 far24 far2 far3 '
          'rtext m1far boss4 boss5 boss6 crane van ed209 hud far27',
     'L': 'robocop knock st3 pground_far shots weapons enemies obj01 bullets thrower bike bike2 ed25 kid27 kid27e '
-         'kid27.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12 far40 far44 far48 far52 gren4 arrest9k'}
+         'kid27.inc e5_eq.inc boss6l boss6_eq.inc magnet press solids sdinit_far lift_far pjfire.inc flames.inc far6 far12 far40 far44 far48 far52 gren4 arrest9k'}
 CLASS = {(n if n.endswith('.inc') else n + '.asm'): c for c, ns in MODULES.items() for n in ns.split()}
 KEPT, ROUTINED = set('LSTP'), set('MP')
 FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',

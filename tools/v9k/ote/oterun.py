@@ -160,7 +160,7 @@ def state1(m, bad, shots=None, step=0, slow=0):
     base = seq[0]
     out["dots that the bands colour otherwise"] = int((base != now).sum())
     ev = m.events()
-    ev = ev[(ev["frame"] == ev["frame"][ev["line"] < 212][0]) & (ev["line"] < 212) & (ev["kind"] == ord("P"))]
+    ev = ev[(ev["frame"] == ev["frame"][0] + 1) & (ev["line"] < 212) & (ev["kind"] == ord("P"))]                 # (the first one whole)
     line = {}
     for l, a in zip(ev["line"].tolist(), ev["a"].tolist()):
         line.setdefault(a >> 2, []).append(l)
