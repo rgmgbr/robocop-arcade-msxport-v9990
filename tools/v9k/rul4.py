@@ -114,7 +114,7 @@ def build(fars, inc_of, incs, tmp, say=print, path=SPEC, what="map 4"):
                     raise SystemExit(f"tools/v9k/rul4.py: {name} at {at:04X}h-{at + 16 * n16:04X}h meets {it} ({x:04X}h-{y:04X}h)")
             if at < 0 or at + 16 * n16 > 0x4000:
                 raise SystemExit(f"tools/v9k/rul4.py: {name} past page 0")
-            used.append((at, at + 16 * n16, name))
+            used.append((at, at + b - a, name))     # (ot4: the up to 15 bytes copied past its end may lie where a later piece is put: the loader goes by the list's order)
             rel, rom, link = [], {}, {}
             for p in range(a - 0xA000, b - 0xA000):     # (a relative jump out of the piece would miss: the bytes after the copy)
                 k, text = where.get(p, (1, ""))

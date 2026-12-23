@@ -94,9 +94,9 @@ dbm_n3:
         jr nz,dbm_n4
         set 2,(ix+11)
 dbm_n4:
-        if V9K                  ; (om5) maps 5 and (oc4) 6: the shots' turn as eb_update had it in this tick (msx/v9k/v9gate5.asm J7_QS)
+        if V9K                  ; (om5) maps 5, (oc4) 6 and (ot4) 7: the shots' turn as eb_update had it in this tick (msx/v9k/v9gate5.asm J7_QS)
         ld a,(st_map)
-        cp 7
+        cp 8
         ld a,(J7_SQ)
         jr c,dbm_n4a
         endif
@@ -1949,11 +1949,11 @@ m26_end:                        ; IX -> a missile: its end (obj_damage_d7 with 2
         endif
 
         if V9K
-; --- (oc4, 2026-12-23) map 6's nine places for the bombs (the arcade's most at once there: MAME n8f 1210), its dome robots being up to ten: the same
+; --- (oc4, 2026-12-23) map 6's and (ot4) map 7's nine places for the bombs (the arcade's most at once there: MAME n8f 1210), its dome robots being up to ten: the same
 ; ways as above by a longer list. Map 5's four are the first of them; the others lie in the robots' blocks, which map 6 does not use (msx/ram.inc)
 dbm_newm: ld a,(st_map)         ; dbm_new
-        cp 6
-        jp nz,dbm_new
+        cp 6                    ; (ot4: maps 6 and 7)
+        jp c,dbm_new
         push ix
         call dbm_ct6            ; (oc4: none with the arcade's 20 places taken)
         jp nc,dbm_n5
@@ -1972,7 +1972,7 @@ dbm_m2: djnz dbm_m1
         jp dbm_n5
 dbm_clrm: ld a,(st_map)         ; dbm_clr
         cp 6
-        jp nz,dbm_clr
+        jp c,dbm_clr
         ld hl,dbm_sl6
         ld b,DBM_N6
         jp dbm_c1

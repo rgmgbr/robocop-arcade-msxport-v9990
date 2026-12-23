@@ -25,11 +25,11 @@ j_ff_job28:  jp x_ff_job        ; (msx/solids.asm sdf_go, through fx_far) the fi
         endif
 
         if V9K
-; --- (oc4, 2026-12-23) round 8's (map 6), at the bank's end so that every other byte stays at its place
-ffh_sh:                         ; (ffh2) shot_hit for the fighter at IX: on map 6 with marks of its own for weapons 2 and 3 (sh_hit: once through
+; --- (oc4, 2026-12-23) round 8's (map 6) and (ot4) round 9's (map 7), at the bank's end so that every other byte stays at its place
+ffh_sh:                         ; (ffh2) shot_hit for the fighter at IX: on maps 6 and 7 with marks of its own for weapons 2 and 3 (sh_hit: once through
         ld a,(st_map)           ; everybody, $3D2A), by its slot of the 24: J8_FM's three groups of eight, in sh_hit's place while it is asked
         cp 6                    ; (msx/v9k/v9gate5.asm j5i_hs does the same for the crowd). cur_slot is put back by the caller
-        jp nz,shot_hit
+        jp c,shot_hit
         push ix
         pop hl
         ld de,-FF_S
@@ -72,9 +72,9 @@ ffhw1:  ld c,(hl)
         inc de
         djnz ffhw1
         ret
-ffd_m:  ld a,(st_map)           ; (fdm2) a fighter's death: A = st_map; on map 6 its explosion in the explosions' table at the arcade's own place,
+ffd_m:  ld a,(st_map)           ; (fdm2) a fighter's death: A = st_map; on maps 6 and 7 its explosion in the explosions' table at the arcade's own place,
         cp 6                    ; 8 under the turret's and the spike's, 80 over the laser's (tools/v9k/oc1/ocbooms.py: eleven runs), and not back
-        ret nz
+        ret c
         pop hl
         ld hl,(FF_REC)
         ld a,(hl)
@@ -89,13 +89,13 @@ ffdm1:  push bc
         add hl,bc
         ex de,hl
         jp ex_spawn
-ff_sp6: ld a,(st_map)           ; (fsw_k) the floor spike. On map 6 each has a pause of its own between two touches, as the arcade's objects (obj_step5
+ff_sp6: ld a,(st_map)           ; (fsw_k) the floor spike. On maps 6 and 7 each has a pause of its own between two touches, as the arcade's objects (obj_step5
         cp 6                    ; $560E: +$36 = 24, counted from the next tick on, not while he is thrown, and 0 as soon as it does not touch any
-        jp nz,ff_spike          ; more: MAME n8t 147 and 172, 25 ticks), where FF_COOL is one of 24 ticks for all of them
+        jp c,ff_spike           ; more: MAME n8t 147 and 172, 25 ticks), where FF_COOL is one of 24 ticks for all of them
         ld de,ff_spike
         ld c,1                  ; (the first of its frames that touch)
         jr ffp1
-ff_la6: ld de,ff_laser          ; the ceiling laser, this map's alone
+ff_la6: ld de,ff_laser          ; the ceiling laser, these two maps' alone
         ld c,2
 ffp1:   push de
         push ix

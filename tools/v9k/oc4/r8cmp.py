@@ -31,6 +31,7 @@ from r8pilot import Course8  # noqa: E402
 TYPES = {0x01, 0x02, 0x0F, 0x1C, 0x1D, 0x2B, 0x2A, 0x2C}
 FAR, KEEP, SLIP, RUN = [False], [False], [True], [""]
 PH = [1]                                                                    # (the phase of $FF800A at a run's first tick: the same in all of them)
+ROUND, READER = [8, 6], [None]                                              # (ot4) the player's round and the code's map, who reads the RAM (None: Course8): tools/v9k/ot4/r9cmp.py's differ
 
 
 def slips(run):
@@ -84,7 +85,7 @@ def fighters(b):
     """{the number of a fixed fighter's record on this map: (its type, x, y)} (msx/fighters.inc ff_tab, FAR28)"""
     f, at = b.far(28), b.g["FAR28_BANK"] * 0x2000 - 0xA000
     w = lambda a: b.rom[at + a] | b.rom[at + a + 1] << 8
-    t = w(f["ff_tab"] + 2 * (6 - 2))
+    t = w(f["ff_tab"] + 2 * (ROUND[1] - 2))
     return {i: (b.rom[at + t + 1 + 13 * i], w(t + 3 + 13 * i), w(t + 5 + 13 * i)) for i in range(b.rom[at + t])}
 
 
@@ -127,8 +128,8 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     lg.N = {}
     m = Machine(b, opl, noise=noise)
     m.run(until=8.0)
-    enter(m, 8)
-    c = Course8(m, "idle", fill=False)
+    enter(m, ROUND[0])
+    c = (READER[0] or Course8)(m, "idle", fill=False)
     m.stop_at("tk_go")
     n, last, score, hu = 0, max(tr) if until is None else until, 0, 0
     m.stop_at("sfx", fn=lambda q: lg.Z.append((n + 1, q.L.m_get(q.m, 9))))      # (asked in the tick that runs: n's successor)
@@ -157,7 +158,7 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
             if m.run(12.0) is None:
                 lg.end = f"no tick for 12 s after tick {n}: flow {m.peek('flow')}, map {m.peek('st_map')}"
                 break
-            if m.peek("st_map") != 6:
+            if m.peek("st_map") != ROUND[1]:
                 lg.end = f"map {m.peek('st_map')} at tick {n}"
                 break
             n += 1
