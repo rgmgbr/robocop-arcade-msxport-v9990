@@ -65,8 +65,13 @@ def main(argv):
     E, desc, *_, hl = v9mt.build_mt(mt, 5, g1)
     assert [f"MTV_{lb}: equ {at}" for lb, _, at in desc] == re.findall(r"^MTV_\w+: equ \d+", (g1 / "v9mt.inc").read_text(), re.M), "the map tables' sites differ"
     assert hl <= 5 * BANK, f"round 7's head is {hl} B: five banks side by side are free"
-    h = (mt / "v9h.bin").read_bytes()
-    (out / "v9h.bin").write_bytes(h.ljust(5 * BANK, b"\0"))
+    h = bytearray((mt / "v9h.bin").read_bytes())
+    # A gunman on a crate ($02) is green for the two ticks after the shot that kills him (n7s 960, n7f 835, n7n 614); en_damage counts them for
+    # him already. His records keep their palettes, as those of all types here: the flash is the copies' (ETYPE bit 5, msx/v9k/v9ovf.asm m2_om8).
+    at = int(re.search(r"^V9_ETYPE:\s*equ\s*(\d+)", (r7 / "v9k.inc").read_text(), re.M)[1]) + 4 * 2 + 3
+    assert h[at] == 0xD1, "the type $02 in om3's table"
+    h[at] |= 0x20
+    (out / "v9h.bin").write_bytes(bytes(h).ljust(5 * BANK, b"\0"))
     stk = h[E["V9_STK_B"] * BANK:]
     assert int.from_bytes(stk[:2], "little") >> 2 < 4096, "the store's first key is an own cell (v9_mapset sends it)"
     assert (E["V9_KA1"], E["V9_KA1_N"], E["V9_KA2"], E["V9_KA2_N"], E["V9_KB2_N"], E["V9_KB1"]) == (0, 1088, 1088, 0, 0, 1456), "the store's groups moved"

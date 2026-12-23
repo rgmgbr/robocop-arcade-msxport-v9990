@@ -91,7 +91,7 @@ class Check(n4chk.Check):
         self.testid = str(self.L["V9_TESTID"])
         self.o, self.e = self.d.o, self.d.e
         self.spoil, self.crate, self.hooks, self.c6 = None, {}, False, None
-        h, at = self.d.h, self.e["V9_ETYPE"]
+        h, at = Path(f"{self.prefix}.rom").read_bytes()[self.L["V9H7_BANK"] * 8192:], self.e["V9_ETYPE"]       # (the ROM's own: tools/v9k/om2/mkv9p7.py sets $02's flash in it)
         self.ety = {t: (h[at + 4 * t] | h[at + 4 * t + 1] << 8, h[at + 4 * t + 2], h[at + 4 * t + 3]) for t in range(64)}
         self.lift = [j4chk.s8(int(v) & 255) for v in v9pic7.asm_words((HERE.parents[2] / "build/rom/T5_m4_lift.inc").read_text(), "m4_lift")]
         self.en = {k: self.L[f"en_{k}"] - self.L["en_on"] for k in ("type", "x", "y", "frame", "face", "hid", "pal", "flash", "f1e", "land", "dead", "act")}
@@ -335,7 +335,8 @@ class Check(n4chk.Check):
             new = r7cmp.death(tr)[1]
             tr = {n - (r7cmp.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + r7cmp.DRAW}
         self.begin(run, a, b or max(tr), step, bad)
-        self.arcm, self.arcs = None, []
+        self.alias, self.looks = {}, {}
+        self.arcm, self.arcs, self.both, self.alone, self.alonex, self.orders, self.orderx = None, [], collections.Counter(), collections.Counter(), {}, collections.Counter(), {}
         if arcade:
             import om3_state as ST
             ST.from_data(self.d)
@@ -420,6 +421,54 @@ class Check(n4chk.Check):
         self.pics = {k: v for k, v in self.pics.items() if k in keep}
         self.buf = None
 
+    KINDS = ("COVER", "FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "CAR", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TANK1", "TANK2", "FLAME", "TURRET", "SHELL", "SPIKE", "BOX", "LOBF", "LOB", "BLAST")
+
+    def kind(self, n):
+        """an object's number in words"""
+        if isinstance(n, str):
+            return "RoboCop"
+        o, e = self.o, self.e
+        at = sorted([(o["N7_" + k], k) for k in self.KINDS] + [(v, k[3:-5]) for k, v in e.items() if k.endswith("_BASE") and k not in ("V9_ED_BASE", "V9_EDG_BASE", "V9_SM_BASE", "V9_W2_BASE", "V9_EXPL_BASE", "V9_CAR_BASE")]
+                    + [(q[0], f"${t:02X}") for t, q in self.ety.items() if q[2] & 0x80] + [(o["N7_ROBO3"], "RoboCop"), (o["N7_ROBO3"] + 110, "?"), (o["N7_COVER"] + 60, "?")])
+        return [k for v, k in at if v <= n][-1]
+
+    def lists(self, t, s, objs):
+        """the list of the port's bytes beside that of MAME's own cells (om3_state.py): what is in both, what in one alone, and whether what is in both stands in one order"""
+        def same(q):                                            # (numbers whose pictures are the same dots are one: the first of them met)
+            k = q[0], q[3] & 1
+            if k not in self.alias:
+                a = np.zeros((2, 176, 176), np.uint8)
+                for pl, bk, bl, ox, oy in reversed(list(self.d.rec(self.d.number(q[0])))):
+                    c = self.d.cell(pl) if not k[1] else self.d.gmap[bk][self.d.cell(pl)]
+                    w = a[1 if bl else 0, 112 + oy:128 + oy, 80 + ox:96 + ox]
+                    w[c > 0] = ((2 if k[1] else bk) << 4 | c)[c > 0]
+                self.alias[k] = self.looks.setdefault(a.tobytes(), q[0])
+            return (self.alias[k], q[1], q[2], k[1])
+        a, b = [same(q) for q in s["objs"]], [same(q) for q in objs]
+        ca, cb = collections.Counter(a), collections.Counter(b)
+        for q in (ca & cb).elements():
+            self.both[self.kind(q[0])] += 1
+        for what, only in (("MAME's alone", ca - cb), ("the ROM's alone", cb - ca)):
+            for q in only.elements():
+                k = what, self.kind(q[0])
+                self.alone[k] += 1
+                self.alonex.setdefault(k, []).append((t, q))
+        common = ca & cb
+        def seq(v):
+            left, out = collections.Counter(common), []
+            for q in v:
+                if left[q]:
+                    left[q] -= 1
+                    out.append(q)
+            return out
+        x, y = seq(a), seq(b)
+        self.orders["lists"] += 1
+        if x != y:
+            i = next(i for i, (u, v) in enumerate(zip(x, y)) if u != v)
+            k = self.kind(x[i][0]), self.kind(y[i][0])
+            self.orders[k] += 1
+            self.orderx.setdefault(k, []).append((t, x[i], y[i]))
+
     def bad(self, what, p, more=""):
         self.err[what] += 1
         self.first.setdefault(what, []).append((p.tick, more))
@@ -475,6 +524,7 @@ class Check(n4chk.Check):
             n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())
             self.arc["equal"] += not n
             self.arcs.append((t, n))
+            self.lists(t, s, objs)
         if max(nd) and len(self.sheet) < self.nbad:
             self.sheet.append((p.tick, cam, frames[int(np.argmax(nd))].copy(), want))
 
@@ -533,6 +583,12 @@ def main():
             print("  left for part B:" if z.part == "a" else "  of part B:", dict(c.later))
         if c.arc:
             print(f"  equal to the model's picture of MAME's own tick: {c.arc['equal']} of {c.arc['ticks']}")
+            print("  in both lists:", dict(sorted(c.both.items())))
+            for k, v in sorted(c.alone.items()):
+                print(f"    {k[0]}: {k[1]} {v}; first", *c.alonex[k][:z.show // 2])
+            print("  the first that stands in another order:", {f"{k[0]} before {k[1]} in MAME" if k != "lists" else k: v for k, v in c.orders.most_common(8)})
+            for k in [k for k, _ in c.orders.most_common(5) if k != "lists"]:
+                print("   ", *c.orderx[k][:z.show // 2])
         print("  seen:", dict(sorted(c.seen.items())))
         if z.bad and c.sheet:
             sheet(c.sheet, z.bad.with_name(f"{z.bad.stem}_{run}{z.bad.suffix}"))
