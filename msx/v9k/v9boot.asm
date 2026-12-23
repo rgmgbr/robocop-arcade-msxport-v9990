@@ -210,6 +210,13 @@ mnb2:   xor a
         ld hl,s_v9k
         call vb_str
         endif
+        if LAB != 55
+        ld a,FAR15_BANK         ; (oc0) TM2B's two seconds, map 1's patterns unpacked meanwhile for v9_init (the V9990 takes the
+        ld hl,zt_pwr            ; same bytes at the same time): msx/v9k/v9zt.asm x_zt_pwr
+        call fx_far
+        jr vb_w3
+vb_free: ds 19,0                ; (the old wait's room, 19 bytes free: what follows keeps its place)
+        else
         in a,(0E7h)             ; (TM2B) about two seconds by the turbo R's system timer: 2,000 steps of its count's
         ld c,a                  ; high byte (E7h, 1.0 ms each), and 32 x 65,536 polls at most (over 3.5 s on the R800)
         ld de,2000              ; should it stand still. The wait by P#5's VR (120 V9990 frames, 65,536 polls each at
@@ -228,6 +235,7 @@ vb_w2:  dec hl
         or l
         jr nz,vb_w1
         djnz vb_w1
+        endif
 vb_w3:
         di                      ; (the BIOS's calls may have turned them on)
         ld a,(sh_8)             ; the renderer: FAR31's bank at 8000h, copied into page 0's RAM
@@ -283,12 +291,18 @@ vbs1:   ld a,(hl)
         jr nz,vbs1
         ret
 
-v9b_fv:                         ; (K10a) msx/v9k/v9front.asm (FAR32) into RAM at FV_AT: the front's VDP layer
+v9b_fv:                         ; (K10a) msx/v9k/v9front.asm into RAM at FV_AT: the front's VDP layer
         ld a,(sh_8)
         push af
+        if LAB == 55
         ld a,FAR32_BANK
         call map8
         ld hl,08000h
+        else
+        ld a,FAR15_BANK         ; (oc0) FAR32's until then: FAR15's end
+        call map8
+        ld hl,FV_ROM-2000h
+        endif
         ld de,FV_AT
         ld bc,FV_LEN
         ldir

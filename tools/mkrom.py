@@ -73,6 +73,14 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
   B7BFh it reads on from A000h of the bank after). Its last bytes stand at the start of a bank that a room keeps for a --blobtail, empty but for that
   tail; the rest at the end of what can be played (A000h-B7BFh) of FARn, a --fill, which takes the bank before for it (what stood there takes FARn's).
   FARn's code stays under it, and may go on from B800h (ds 0B800h-$). NAME_BANK, NAME_AT: its first byte's place. NAME=file: the start of the kept bank alone.
+- (oc0) --farout 13,21: far banks left out until their round comes (as --far - in their places; FAROUT13 1 in rom.inc for the code that must know), and
+  --late NAME[+K]: a room (NAME=~N; +K its bank K alone) or a FARn left out, whose banks only the --fills after --then take: those before it stay where they are. A later round's
+  banks go after --then, so nothing of the rounds before moves for them, and a bank brought back (its number taken out of --farout) gets its place again by itself.
+- (oc0) --stream NAME=file: a ZX0 stream as --tail's (NAME_BANK, NAME_AT, NAME_LEN; read by msx/v9k/v9tail.asm), but whole in the smallest --room that holds it, in
+  the order given (one more at the list's end moves none before it); in the ends of the effects' banks, after the --tails, when no room does.
+  --piece NAME=file: the same for what is read as it lies at 8000h: whole in one bank of a --room, or mkrom stops.
+  --room NAME[+K]:FROM[-TO][*N]: empty bytes for them (hex, 0-2000), in bank K of NAME (a blob, FARn, MAP, RAM2, SFX), to its end or up to TO; *N: over the ends (from
+  FROM, 1800, on) of N banks side by side, a stream going from one to the next. mkrom stops by the room's name when a byte of it is not empty.
 
 usage: mkrom.py <level prefix, e.g. build/conv/stage1> <cols> <asm> <out.rom> [--tag N] [--cheat [--invuln]] [--damage N] [--energy N] [--diff NAME] [--cad MAX,ADAPT,DOWN,ONE[,BOSS4]] [--blob NAME=file ...] [--ram2 asm] [--ramx asm] [--far asm ...] [--snd asm] [--sfx blob] [--blobhi NAME=file ...] [--en2 MAPS] [--m27 MAPS] [--map N=prefix ...] [--lab N]
 (the prefix's .til, .map and .pal come from tools/msxlevel.py; z80asm assembles the code)
@@ -443,6 +451,7 @@ GUARD_AT = 0x1FF0               # msx/guard.asm rom_guard's tag at GUARD_BANK's 
 POISON_TAG = b"M2A POISON BANK "           # (m2a) the poison build's marker (--poison)
 GUARD_BANK = 254               # (M2MFR) not the last bank: OPFXSD 1.18 (MegaFlashROM SCC+ SD) loads 255 banks
 GUARD_TAG = b"RCABANK\xff"
+FAROUTS = (13, 21)              # (oc0) the far banks that --farout may name and the code asks about (FAROUT13, FAROUT21 in rom.inc)
 TILE_END = 0xE000      # the tile cache (VRAM 10000h on) must end below the sprite tables at 1E000h
 
 
@@ -643,6 +652,35 @@ def tail_pieces(bank: int, off: int, n: int):
         k = min(n - done, BANK - off)
         yield bank * BANK + off, done, k
         done, bank, off = done + k, bank + 1, TAIL_AT
+
+
+def room_spec(spec: str) -> tuple[str, int, int, int, int]:
+    """(oc0) --room NAME[+K]:FROM[-TO][*N]: (NAME, K, FROM, TO, N). ValueError when it is none"""
+    m = re.fullmatch(r"(\w+?)(?:\+(\d+))?:([0-9A-Fa-f]+)(?:-([0-9A-Fa-f]+))?(?:\*(\d+))?", spec)
+    name, k, a, b, n = m.groups() if m else (None,) * 5
+    a, b, n = int(a or "0", 16), int(b or "2000", 16), int(n or 1)
+    if not m or not 0 <= a < b <= BANK or n < 1 or n > 1 and (a, b) != (TAIL_AT, BANK):
+        raise ValueError(f"--room {spec}: NAME[+K]:FROM[-TO], or NAME[+K]:{TAIL_AT:X}*N")
+    return name, int(k or 0), a, b, n
+
+
+def place_streams(items, rooms):
+    """(oc0) --stream, --piece: ({name: (bank, the offset in it, bytes)}, the rooms left, the names that no room holds) for items (name, bytes, whether whole in one
+    bank) in their order, each at the start of the smallest room that holds it. A room: [bank, offset, bytes], in one bank or over the ends (TAIL_AT on) of banks side
+    by side. ValueError when a piece (whole) has none."""
+    left, at, over = [list(r) for r in rooms], {}, []
+    for name, n, whole in items:
+        fit = min((r for r in left if r[2] >= n > 0 and (not whole or r[1] + n <= BANK)), key=lambda r: (r[2], r[0], r[1]), default=None)
+        if fit is None:
+            if whole:
+                raise ValueError(f"--piece {name}: {n} bytes; no room in one bank (the largest: {max((min(r[2], BANK - r[1]) for r in left), default=0)})")
+            over.append(name)
+            continue
+        at[name] = (fit[0], fit[1], n)
+        end = fit[1] + n
+        more = max(0, end - BANK + BANK - TAIL_AT - 1) // (BANK - TAIL_AT) if end > BANK else 0
+        fit[0], fit[1], fit[2] = fit[0] + more, end - more * (BANK - TAIL_AT), fit[2] - n
+    return at, [tuple(r) for r in left if r[2]], over
 
 
 def place_span(n: int, heads: dict, at: dict, left: set, far: str | None, single):
@@ -871,6 +909,16 @@ def main(argv: list[str]) -> int:
         i = argv.index("--far")                 # msx/far2.asm), after the main code, with its labels
         fars.append(None if argv[i + 1] == "-" else Path(argv[i + 1]))   # (ROOM1: "-" a reserved bank)
         argv = argv[:i] + argv[i + 2:]
+    farout = []                                 # (oc0) --farout 13,21: far banks left out until their round comes: as "--far -"
+    if "--farout" in argv:
+        i = argv.index("--farout")
+        farout = sorted({int(v) for v in argv[i + 1].split(",") if v})
+        argv = argv[:i] + argv[i + 2:]
+        for k in farout:
+            if k not in FAROUTS or k > len(fars) or fars[k - 1] is not None and far_name(fars[k - 1], k - 1) != f"FAR{k}":
+                print(f"--farout {k}: one of {', '.join(map(str, FAROUTS))}, in its place of the --far list", file=sys.stderr)
+                return 2
+            fars[k - 1] = None
     farx = len(fars)                            # (PR5) --farx: a far bank after the others, in a fresh bank past the
     if "--farx" in argv:                        # blobs (a probe build's: the game's banks and the OPL4 streams' pages
         i = argv.index("--farx")                # stay where the product has them)
@@ -948,12 +996,27 @@ def main(argv: list[str]) -> int:
         later = {int(v) for v in argv[i + 1].split(",") if v}
         argv = argv[:i] + argv[i + 2:]
     fills, tail_in, zero64 = [], [], set()      # (nf0) --fill NAME=file: a blob in the free banks (place_fills), FARn=!file.asm
+    streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}" for n in farout}, None, set()     # (oc0) --stream, --room, --late, --then, --piece
     k = 0                                       # code there, --fill64 the same for one that begins with 64 zero bytes; --tail
     while k < len(argv):                        # NAME=file: a stream over the ends of the effects' banks (place_tails): NAME_BANK,
-        if argv[k] in ("--fill", "--fill64", "--tail"):     # NAME_AT and NAME_LEN in rom.inc
+        if argv[k] in ("--fill", "--fill64", "--tail", "--stream", "--piece"):     # NAME_AT and NAME_LEN in rom.inc
             name, path = argv[k + 1].split("=", 1)
-            (tail_in if argv[k] == "--tail" else fills).append((name, path))
+            {"--tail": tail_in, "--stream": streams, "--piece": streams}.get(argv[k], fills).append((name, path))
+            whole |= {name} if argv[k] == "--piece" else set()
             zero64 |= {name} if argv[k] == "--fill64" else set()
+            argv = argv[:k] + argv[k + 2:]
+        elif argv[k] == "--late":
+            late.add(argv[k + 1])
+            argv = argv[:k] + argv[k + 2:]
+        elif argv[k] == "--then":
+            then_at = len(fills)
+            argv = argv[:k] + argv[k + 1:]
+        elif argv[k] == "--room":
+            try:
+                rooms_in.append((argv[k + 1], *room_spec(argv[k + 1])))
+            except ValueError as e:
+                print(e, file=sys.stderr)
+                return 2
             argv = argv[:k] + argv[k + 2:]
         else:
             k += 1
@@ -1243,9 +1306,16 @@ def main(argv: list[str]) -> int:
     if pool and GUARD_BANK >= fresh and all(n in far_in or far_bank + n < SND_BANK and n < farx for n in range(len(fars))):
         pool.add(GUARD_BANK)                    # (the guard's bank, when no far bank goes after the blobs: free but for its
                                                 # tag, which msx/guard.asm alone reads, at power-on)
+    late_b = {far_bank + n for n, f in enumerate(fars) if f is None and far_name(f, n) in late}      # (oc0) the banks that only the --fills after --then
+    late_b |= {b + k for name, path, b in blob_at if name in rooms for k in range(path.stat().st_size // BANK) if {name, f"{name}+{k}"} & late}      # take
     try:
-        fill_to, pool_left = place_fills([(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else
-                                           Path(path).stat().st_size, name in zero64) for name, path in fills], pool, holed, {GUARD_BANK: GUARD_AT})
+        fill_to, pool_left = {}, pool - late_b
+        for part in ((fills, []) if then_at is None else (fills[:then_at], fills[then_at:])):
+            to, pool_left = place_fills([(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else
+                                          Path(path).stat().st_size, name in zero64) for name, path in part], pool_left, holed, {GUARD_BANK: GUARD_AT})
+            fill_to.update(to)
+            pool_left |= late_b & pool
+            late_b = set()
         tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
                                          (sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
         ends = {bname: BANK - path.stat().st_size for _, bname, path in blob_tails if bname in rooms}      # (om4s) the kept banks' empty starts
@@ -1296,6 +1366,28 @@ def main(argv: list[str]) -> int:
         print(f"the far banks reach bank {max(far_banks)}: past 2 MB less the last bank", file=sys.stderr)
         return 1
     bank_of = {name: b for name, _, b in blob_at + fill_at}
+    try:                                        # (oc0) the --streams into the --rooms; those that no room holds go on after the --tails
+        where = {**bank_of, **{far_name(f, n): far_banks[n] for n, f in enumerate(fars)}, "MAP": map_bank, "RAM2": ram2_bank, "SFX": SFX_BANK}
+        room_at = []
+        for spec, name, k, a, b, n in rooms_in:
+            if name not in where:
+                raise ValueError(f"--room {spec}: no bank of the name {name}")
+            if any((where[name] + k + j) & 0x3F == 0x3F for j in range(n)):
+                raise ValueError(f"--room {spec}: a bank whose low six bits are 1 (the SCC's registers lie over its end at 9800h)")
+            room_at.append((where[name] + k, a, (b - a) * n))
+        spots = sorted((r, at, at + k) for r, room in zip(rooms_in, room_at) for at, _, k in tail_pieces(*room))
+        for (r, _, end), (q, at, _) in zip(sorted(spots, key=lambda s: s[1]), sorted(spots, key=lambda s: s[1])[1:]):
+            if at < end:
+                raise ValueError(f"--room {r[0]} and --room {q[0]}: the same bytes of bank {at // BANK}")
+        stream_to, rooms_left, over = place_streams([(name, Path(path).stat().st_size, name in whole) for name, path in streams], room_at)
+        if over:
+            tail_in = tail_in + [(name, path) for name, path in streams if name in over]
+            tail_to, tail_left = place_tails([(name, Path(path).stat().st_size) for name, path in tail_in], SFX_BANK,
+                                             (sfx.stat().st_size + BANK - 1) // BANK if sfx else 0)
+            streams = [(name, path) for name, path in streams if name not in over]
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 1
     if poison:                                  # (nf0) a later map's rows in the tables keep the numbers of before, so that no
         for num in later:                       # byte of those banks changes (no reader: nobody plays it); here the marker's
             bank_of[f"M{num}"] = bank_of[f"S{num}"] = stub_bank
@@ -1588,7 +1680,8 @@ def main(argv: list[str]) -> int:
         f"SPD_S3B:    equ {spd_s3b}            ; (F7h1) state 3's first head (0: none; msx/st3.asm)",
         f"SPD_W3B:    equ {spd_w3b}            ; (F7r) the rifle's head (0: none; msx/robosprites.asm)",
     ] + an_eq + [f"{name}_BANK: equ {bank_of[name]}" for name, _, _ in blob_at + fill_at if name not in far_in.values()] + [f"{name}_BANK: equ {stub_bank}" for name, _ in stubs_hi]
-      + [ln for name, (b, o, n) in tail_to.items() for ln in (f"{name}_BANK: equ {b}", f"{name}_AT: equ {0x8000 + o}", f"{name}_LEN: equ {n}")]
+      + [f"FAROUT{n}:   equ {int(n in farout)}            ; (oc0) FAR{n} left out until its round comes (--farout)" for n in FAROUTS]
+      + [ln for name, (b, o, n) in (tail_to | stream_to).items() for ln in (f"{name}_BANK: equ {b}", f"{name}_AT: equ {0x8000 + o}", f"{name}_LEN: equ {n}")]
       + [ln for name, fname, path in far_tails for ln in (
           f"{name}_BANK: equ {far_banks[[far_name(f, n) for n, f in enumerate(fars)].index(fname)]}",
           f"{name}_AT: equ {0x8000 + BANK - path.stat().st_size}")]
@@ -1918,6 +2011,15 @@ def main(argv: list[str]) -> int:
                 put_empty(image, at, data[k:k + n], f"--tail {name}")
             b, o, n = tail_to[name]
             print(f"tail {name}: {n} bytes from bank {b}'s {0x8000 + o:04X}h on")
+        for (spec, *_), room in zip(rooms_in, room_at):     # (oc0) the rooms, each still empty, then the streams in them
+            for at, _, n in tail_pieces(*room):
+                put_empty(image, at, bytes(image[at:at + n]), f"--room {spec}")
+        for name, path in streams:
+            data = Path(path).read_bytes()
+            for at, k, n in tail_pieces(*stream_to[name]):
+                put_empty(image, at, data[k:k + n], f"--stream {name}")
+            b, o, n = stream_to[name]
+            print(f"stream {name}: {n} bytes from bank {b}'s {0x8000 + o:04X}h on")
     except ValueError as e:
         print(e, file=sys.stderr)
         return 1
@@ -2011,6 +2113,9 @@ def main(argv: list[str]) -> int:
               (f"; {GUARD_BANK} but for its last {BANK - GUARD_AT} bytes (rom_guard's tag)" if GUARD_BANK in pool_left else ""))
     if sfx and v9k:
         print(f"the effects' banks' ends: {sum(n for _, _, n in tail_to.values())} bytes in {len(tail_to)} streams, {tail_left} left")
+    if rooms_in:                                # (oc0)
+        print(f"rooms for streams left: {sum(n for _, _, n in rooms_left)} bytes: " + ", ".join(
+            f"{n} at {b}'s {0x8000 + o:04X}h" for b, o, n in sorted(rooms_left, key=lambda r: -r[2])))
     if poison:
         print(f"poison bank {stub_bank} (every stub's NAME_BANK; {POISON_TAG.decode().strip()!r})")
     cheats = "".join(f", {n.lower()}" for n in ("CHEAT", "INVULN") if cheat[n])

@@ -306,6 +306,8 @@ fr_isr:    equ FAR_AT+27       ; (FZ1) msx/far15.asm x_fr_isr: the front's IM 2 
 bk_rows:   equ FAR_AT+30       ; (TM3H, the V9990 edition) msx/far3.asm bp_rows's cursor rows with no VRAM read
 zt_title:  equ FAR_AT+33       ; (om0, the V9990 edition) msx/v9k/v9zt.asm: the title unpacked; the film, its unpacking made ready
 zt_film:   equ FAR_AT+36       ;   (msx/far3.asm's far calls)
+zt_pat:    equ FAR_AT+39       ; (oc0) the same: map 1's patterns, their unpacking made ready (msx/far3.asm fr_spic); the power-on's two
+zt_pwr:    equ FAR_AT+42       ;   seconds with it (msx/v9k/v9boot.asm vb_found)
 zj_id:     equ RAMX_AT-19      ; (R6b) the last job queued (zj_new; restart's clear: 0), its streams unfinished:
 ZJ_N:      equ RAMX_AT-3       ;   msx/far3.asm bp_screen's picture unpacked already
 nd_entry:  equ FAR_AT          ; msx/far13.asm's (FAR13_BANK, F13a): the ending (round 10, mode 3 via msx/far9.asm)
@@ -724,11 +726,12 @@ SPR0:      equ 4               ; the shots' first attribute (the tag has 0-3: it
 SPR0:      equ 0
         endif
 
-; (K10a) the front on the V9990: msx/v9k/v9front.asm (FAR32), copied by msx/v9k/v9boot.asm at every restart into
+; (K10a) the front on the V9990: msx/v9k/v9front.asm (FAR15, FV_ROM), copied by msx/v9k/v9boot.asm at every restart into
 ; MAPRAM's part that only the play uses (C700h-CAFFh: FF_*, the crowds, maps 2-7's tables, all set by x_game_init
 ; after the front), called through msx/v9k/fvmac.inc's macros
 FV_AT:     equ 0C700h
 FV_LEN:    equ 0400h
+FV_ROM:    equ 0B000h           ; (oc0) its bytes in FAR15 (msx/far15.asm's end), read at 8000h
 FV_CTRL:   equ FV_AT
 FV_DATA:   equ FV_AT+3
 FV_PAL:    equ FV_AT+6

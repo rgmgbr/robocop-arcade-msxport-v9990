@@ -40,6 +40,8 @@ j_bk_rows:   jp x_bk_rows
         if V9K & (LAB != 55)
 j_zt_title:  jp x_zt_title     ; (om0)
 j_zt_film:   jp x_zt_film
+j_zt_pat:    jp x_zt_pat       ; (oc0)
+j_zt_pwr:    jp x_zt_pwr
         endif
 
 BT_SIG:    equ 0B7A5h          ; hs_sig when the table is valid
@@ -1819,4 +1821,10 @@ FISR_LEN:  equ $-fisr_rom
         endif
         if V9K & (LAB != 55)
         include "v9k/v9zt.asm"  ; (om0) the title and the attract's film, packed
+        if $ > FV_ROM
+        error "msx/far15.asm: the code reaches FV_ROM (msx/equ.inc)"
+        endif
+        ds FV_ROM-$,0
+        include "v9k/v9front.asm"       ; (oc0) the front's VDP layer, assembled for RAM (FV_AT): msx/v9k/v9boot.asm v9b_fv copies it
+        org FV_ROM+fv_end-FV_AT
         endif

@@ -168,15 +168,25 @@ mpb1:   ld a,(hl)
         call nz,mp_unz
         jr nz,mpz1
         endif
+        if LAB == 55
         ld a,(v9_pbank)         ; layer A's patterns at 00000h, B's at 40000h
         ld hl,MV_AT+MTO_FA_B
         add a,(hl)
+        else
+        ld a,(MV_AT+MTO_FA_B)   ; layer A's patterns at 00000h, B's at 40000h: (oc0) map 1's, packed in the ROM, from the
+        ds 4,0                  ; mapper's segments that msx/v9k/v9zt.asm unpacked them into (A, 0 or 4: the first 8 KiB;
+        endif                   ; the NOPs keep what follows in its place)
         ld bc,(MV_AT+MTO_FA_N)
         ld e,0
         call blob_up
+        if LAB == 55
         ld a,(v9_pbank)
         ld hl,MV_AT+MTO_BA_B
         add a,(hl)
+        else
+        ld a,(MV_AT+MTO_BA_B)
+        ds 4,0
+        endif
         ld bc,(MV_AT+MTO_BA_N)
         ld e,4
         call blob_up
@@ -222,7 +232,7 @@ mp_regs: db 13
 
         if V9K_M2P
         include "v9zx.inc"      ; (m2g) V9ZX_LEN, then mp_zl: map 2's ZX0 streams (tools/v9k/m2g/mkv9p2.py)
-mp_unz:                         ; (m2g) a packed map's patterns (MV's PACK): zx_v9 (msx/v9k/v9unz.asm, at FAR32's end) into
+mp_unz:                         ; (m2g) a packed map's patterns (MV's PACK): zx_v9 (msx/v9k/v9unz.asm, at V9ZF_AT) into
         ld a,V9ZF_BANK          ; page 0's RAM (ZX_RAM), then each stream of mp_zl (the VRAM's A18-16 and A15-0, its bank,
         call map8               ; its address at 8000h) unpacked into the V9990's VRAM. A stream lies in one bank
         ld hl,V9ZF_AT
@@ -489,6 +499,37 @@ blob_up:                        ; A = the first bank, BC = the bytes, E = A18-16
         call r0_wadri
         pop af
         pop bc
+        if LAB != 55            ; (oc0) A = the first 8 KiB, 0 on, of the patterns in the segments ZT_SEG on, BC = the bytes (blocks
+        ld d,b                  ; of 256: tools/v9k/oc0/mkpat.py), read through page 1 (the interrupts are off), whose own
+        inc b                   ; segment comes back. The RAM is read faster than the ROM was: BU_W turns of DJNZ after each
+        dec b                   ; block give the difference back, so that the set-up takes the time it took and the round opens
+        ret z                   ; in the frame it did (tests/test_oc0.py holds the time against the plain build's)
+        ld hl,4000h
+        srl a
+        jr nc,bu1
+        ld h,60h
+bu1:    add a,ZT_SEG
+bu2:    out (0FDh),a
+        ld e,a
+bu3:    ld bc,V9_VRAM
+        otir
+        ld b,BU_W
+bu4:    djnz bu4
+        dec d
+        jr z,bu5
+        bit 7,h
+        jr z,bu3
+        ld h,40h                ; (past 7FFFh: the next segment)
+        ld a,e
+        inc a
+        jr bu2
+bu5:    ld a,BU_P1
+        out (0FDh),a
+        ret
+BU_W:   equ 170
+BU_P1:  equ 4                   ; (page 1's own: the fixed code, msx/turbor.asm code_to_ram)
+        ds blob_up+73-$,0       ; (sat_hide keeps its place: the next rounds' set-ups copy it with the page)
+        else
 bu1:    push af
         push bc
         call map8
@@ -531,6 +572,7 @@ bu5:    ld bc,V9_VRAM
         jr nz,bu5
 bu6:    pop af
         ret
+        endif
 
 sat_hide:                       ; every sprite hidden (D, below the display)
         ld hl,SATBUF

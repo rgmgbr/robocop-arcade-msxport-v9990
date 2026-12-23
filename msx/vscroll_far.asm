@@ -1074,8 +1074,13 @@ vtr_gone:
 lv_trim:
         if M6_ON
         ld c,a
+        if FAROUT21             ; (oc0) FAR21 left out: its routine in this bank (msx/far2.asm's end), called the same way
+        ld a,FAR2_BANK          ; (cycle for cycle: through a jump like that of FAR21's table)
+        ld hl,cgt_jp
+        else
         ld a,FAR21_BANK
         ld hl,cg_trim
+        endif
         jp fx_far
         else
         and 15

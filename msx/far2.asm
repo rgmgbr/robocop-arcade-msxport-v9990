@@ -1050,3 +1050,7 @@ ECL_V9S2:  equ 20               ; (EQ1) map 2's and map 3's: their $30 329 VBLs 
                                 ; waits for a game's tick, 2-3 VBLs)
 ECL_V9S5:  equ 13
         endif
+        if FAROUT21             ; (oc0) FAR21's one routine that every map's row jobs run (msx/vscroll_far.asm lv_trim)
+cgt_jp: jp x_cg_trim
+        include "cagetrim.asm"
+        endif

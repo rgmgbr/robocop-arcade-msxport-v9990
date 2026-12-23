@@ -43,9 +43,14 @@ lv_load:
         jr z,lvl0
         dec a
         ret nz
+        if FAROUT21             ; (oc0) FAR21 left out (the V9990 edition: the Makefile's V9FAROUT): the cage's picture was for the V9958's
+        ret                     ; memory alone, and nothing is queued without it (msx/liftvdp.asm lv_tick: no job in this edition)
+        ds 7,0
+        else
         ld a,FAR21_BANK
         ld hl,cg_load
         jp fx_far
+        endif
         else
         ret nz
         endif
