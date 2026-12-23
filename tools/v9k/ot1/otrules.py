@@ -9,7 +9,8 @@
    high ($01 v4), one dome robot, five falling $02 (msx/enemies.asm sp_slot, msx/far23.asm RB_CAP).
 4. The turrets' shells and $25's: the height where they start, their speed.
 5. The clock, the shots, the bombs and the missiles left at $25's energy 0; the sound $1D.
-6. The kidnapper's shots: where they are first seen, from his place."""
+6. The kidnapper's shots: where they are first seen, from his place.
+7. How far thugs and dome robots walk beside the shaft's picture (x 256 to 511), and how many of those who leave it come back."""
 import collections
 import re
 import struct
@@ -82,6 +83,26 @@ def shells(run):
                 out.append(("$25" if any(o["type"] == 0x25 for o in tr[t]["objs"].values()) else "a turret", int(p[4]), int(p[6])))
         seen = set(now)
     return out
+
+
+def beside(run, ends, count):
+    """The least and the greatest x by (type, y) into ends; by type, who left the shaft's columns and who was in them again, into count"""
+    path, prev = {}, {}
+    for t, s in sorted(run.trace.items()):
+        now = {k: (o["type"], o["v"]) for k, o in s["objs"].items()
+               if o["type"] in (0x01, 0x1C) and s["cx"] == 256 and not o["dying"] and o["act"] not in ("fe", "ff")}
+        for k, who in now.items():
+            if prev.get(k) != who:
+                path[k] = []
+            path[k].append(s["objs"][k]["x"])
+            e = ends.setdefault((who[0], s["objs"][k]["y"]), [9999, -9999, 0])
+            e[0], e[1], e[2] = min(e[0], path[k][-1]), max(e[1], path[k][-1]), e[2] + 1
+        for k in set(prev) - set(now):
+            out = next((i for i, x in enumerate(path[k]) if not 256 <= x <= 511), None)
+            if out is not None:
+                count[(prev[k][0], "left")] += 1
+                count[(prev[k][0], "back")] += any(256 <= x <= 511 for x in path[k][out:])
+        prev = now
 
 
 def main(argv):
@@ -189,6 +210,16 @@ def main(argv):
     say("6. the kidnapper's shots as first seen, from his place (one tick's way, 4.1 px, beyond the muzzle): frame, dx, dy: times")
     for (f, dx, dy), k in sorted(kid.items()):
         say(f"   frame {f}: ({dx}, {dy}) x {k}")
+    say()
+    say("7. thugs and dome robots on the shaft's floors: their least and greatest x (the picture is 256 to 511)")
+    ends, count = {}, collections.Counter()
+    for n in names:
+        beside(J.Run(n), ends, count)
+    for (t, y), (a, b, k) in sorted(ends.items(), key=lambda e: (e[0][0], -e[0][1])):
+        if k > 100:
+            say(f"   {J.TYPES[t]:12s} y {y}: x {a} to {b}")
+    for t in (0x01, 0x1C):
+        say(f"   {J.TYPES[t]}: {count[(t, 'left')]} left the picture's columns, {count[(t, 'back')]} of them came back")
     J.OUT.mkdir(parents=True, exist_ok=True)
     (J.OUT / "rules.txt").write_text("\n".join(out) + "\n")
 
