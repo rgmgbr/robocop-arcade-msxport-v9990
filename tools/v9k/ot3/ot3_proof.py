@@ -363,7 +363,7 @@ def one(job):
         # at a scene's cut: no entry of bank 0 on the screen may change
         cx, cy = st["cam"]
         for i, (x, y) in enumerate(cuts):
-            if (abs(cy - y) <= 4 if x is None else abs(cx - x) <= 6 and cy == C.ROW_CY):
+            if (-4 <= cy - y < 4 if x is None else abs(cx - x) <= 6 and cy == C.ROW_CY):             # (the camera as near as the fit took both sides: B0.MARGIN)
                 e = np.unique(p.ent[p.ent < 16])
                 ch = [int(v) for v in e if (d.scenes[i][2][v] != d.scenes[i + 1][2][v]).any()]
                 tot.update({"cut": 1, "cuts with an entry on the screen that changes": bool(ch)})

@@ -8,10 +8,11 @@ panes that are holes (world x 579-863, y 320-479); behind them the arcade's back
 camera moves there the front is layer A's and the city layer B's, BOTH in this bank; in the fight the camera stands and layer B has the two in one
 picture, layer A the robot. So front and city have ONE set of fifteen, and nothing changes its colour when the layers change hands.
 
-The scenes: 0 the shaft and the row's left part, 1 the row from the camera's x CUT on, where the city comes in (from 324 on). Round 4's rule stands: a
-pixel keeps one entry over the whole map, and an item (a colour in the scenes that see it) takes only an entry of one colour over all of them, so
-that nothing on the screen changes at the cut. The front never takes pen 0 (a hole in layer A), the city may (black). The rule of the colours is
-jy3_bank0.py's, the search nf3_tune.py's."""
+The scenes: 0 the shaft from the camera's y CUTS on down, 1 its top floor and the row's left part, 2 the row from the camera's x CUT[0] on, where the
+city comes in (from 324 on), 3 from CUT[1] on (the rescue and the talk). Round 4's rule stands: a pixel keeps one entry over the whole map, and an item
+(a colour in the scenes that see it) takes only an entry of one colour over all of them, so that nothing on the screen changes at a cut. The front never
+takes pen 0 (a hole in layer A), the city may (black). The rule of the colours is jy3_bank0.py's, the search nf3_tune.py's; the choice among its best sets
+was made by eye (the buildings' light sides, the blue of the floors' numbers), two entries of it moved by hand."""
 import sys
 from pathlib import Path
 
@@ -27,17 +28,18 @@ import om3_bank0 as B7  # noqa: E402
 J, V = C.J, C.V
 ALL5 = B4.ALL5
 CUT = (320, 640)                                # the camera's x from which the next scene holds, on the top row
-CUTS = (380,)                                   # the camera's y under which the next scene holds, in the shaft
-MARGIN = 4                                  # a pixel seen so near a cut is seen across it
+CUTS = (388,)                                   # the camera's y under which the next scene holds, in the shaft: 12 px from the first place on either side where an
+#                                                 entry that changes shows (y 376 and 400)
+MARGIN = 4                                      # a pixel seen so near a cut is seen across it
 R0, R1 = J.WIN0, J.WIN0 + J.WINH
 CAGE_W = 9.0                                # the cage's pictures' weight beside the scenery's (round 8's)
 TALK_W = ((1, .03), (5, .01))                # the talk's two whites, palette 5's: their weight, a share of the last scene's pixels
 KICKS = 150
 START = [[[int(v) for v in c.split(",")] for c in s.split()] for s in (      # the best of a long search: each scene's entries 1 to 15
-    "17,12,12 21,22,19 1,4,3 24,25,25 21,21,13 0,1,1 12,12,8 7,7,3 5,9,7 2,7,4 12,15,15 4,4,7 12,3,2 16,20,25 6,8,8",
-    "17,12,12 21,22,19 1,4,3 24,25,25 21,21,13 0,1,1 12,12,8 7,7,3 5,9,7 2,7,4 12,15,15 16,18,14 12,3,2 16,20,25 6,8,8",
-    "17,12,12 21,22,19 1,4,3 11,13,13 21,21,13 0,1,1 12,12,8 7,7,3 5,9,7 2,7,4 12,15,15 16,18,14 12,3,2 13,19,19 13,14,12",
-    "17,12,12 21,22,19 1,4,3 11,13,13 21,21,13 0,1,1 12,12,8 7,7,3 5,9,7 2,7,4 27,27,27 16,18,14 12,3,2 13,19,19 13,14,12")]
+    "7,11,9 16,20,25 7,7,3 4,4,7 12,12,7 0,1,1 3,8,6 19,21,18 16,12,12 23,24,24 12,3,2 0,4,2 21,21,13 4,6,6 12,15,15",
+    "7,11,9 16,20,25 7,7,3 23,25,22 12,12,7 0,1,1 3,8,6 19,21,18 16,12,12 23,24,24 12,3,2 0,4,2 21,21,13 4,6,6 12,15,15",
+    "7,11,9 13,15,13 7,7,3 23,25,22 12,12,7 0,1,1 3,8,6 19,21,18 16,12,12 13,19,19 12,3,2 0,4,2 21,21,13 4,6,6 12,15,15",
+    "7,11,9 13,15,13 7,7,3 23,25,22 12,12,7 0,1,1 3,8,6 19,21,18 27,27,27 13,19,19 12,3,2 0,4,2 21,21,13 4,6,6 12,15,15")]
 # the cage's pens by round 8's entries (tools/v9k/oc3/oc3_bank0.py): its record is round 8's when the six greys stand at those numbers
 CAGE_OF = {3: (225, 227, 228), 5: (229, 230), 1: (231,), 11: (232, 233), 15: (234, 235), 6: (236, 237, 238, 239)}
 
@@ -96,7 +98,7 @@ class View:
         self.by = np.zeros(self.ns)
         for (cx, cy), n in sorted(self.cams.items()):
             n = float(n) ** 0.5                                    # a long wait in one place counts less than a walk through it
-            near = {self.scene(cx + d, cy) for d in (-MARGIN, 0, MARGIN)}
+            near = {self.scene(cx + d, cy + e) for d, e in ((0, 0), (-MARGIN, 0), (MARGIN, 0), (0, -MARGIN), (0, MARGIN))}
             at = np.s_[cy + R0:cy + R1, cx:cx + 256]
             f = self.layers[1][at] >= 0
             for k, a, m in ((1, at, f), (0, city_at(cx, cy), ~f)):

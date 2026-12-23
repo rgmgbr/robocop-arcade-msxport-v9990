@@ -213,7 +213,7 @@ def store_keys(bk, h8, play, cage_px):
         by_px.setdefault(np.ascontiguousarray(px).tobytes(), at)
     need, first = collections.Counter(), {}
     for r in range(h8.n, len(bk.recs)):
-        for px in {p[0].tobytes() for p in bk.recs[r]}:
+        for px in dict.fromkeys(p[0].tobytes() for p in bk.recs[r]):                  # (each once, in the record's order: the same bytes at every run)
             if px not in by_px:
                 need[px] += play.new[r]
                 first.setdefault(px, len(first))
