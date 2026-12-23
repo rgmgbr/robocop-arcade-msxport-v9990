@@ -616,3 +616,12 @@ were never changed.
 - Code: FAR3 (bank 29) 8,056 of 8,192 bytes; FAR15 (bank 41) 3,405, so 4,787 are left there.
 - **What could give more room later:** the tunes with copies from further back (MUS: 7 to 8 banks), map 2's patterns V9P2 (4 to 5), the parts of ED (bank 15) and BIKE (23, 24) that round 1 does not read, cells that nothing
   reads (195, 231), code of the MSX2 edition that never runs here (about 9 banks, spread over many): estimates, not built.
+
+## Measured: V9990 edition, om4s, the spikes' sound over two banks (2026-12-23)
+
+- **One whole bank is free: 138.** FAR46 (the boss's) moved from it to 142, the bank before 143; nothing else moved: against the build before, only bank 63 (the row $29), 137 (FAR46's number in map 5's list), 138, 142 and 143's first 3,931 bytes differ.
+- **$29, 6,939 bytes, over two banks** (`--span V7S=FAR46:...` in the Makefile's `V9R7SPAN`): 3,008 at the end of what the effects' window plays of FAR46's bank (AC00h-B7BFh; AC00h-B7FFh with the 64 bytes that the
+  player may read past it) and 3,931 at the start of bank 143, which `--blobtail V4TE` had kept and left empty there. The player goes from the one to the other by itself (msx/sound.asm: past B7BFh on from A000h of the next bank).
+- **FAR46's code has A000h-ABFFh and B800h-BFFFh, 5,120 bytes** (`ds 0B800h-$` before the second part). tools/mkrom.py stops the build when it reaches between them, and says so by name. `--span V7S=FARn:...` with another
+  of the round's one-bank codes moves the sound's first part there.
+- What a later sound could take the same way: bank 126's start (2,818 bytes, before V9ZT), with bank 125's end.

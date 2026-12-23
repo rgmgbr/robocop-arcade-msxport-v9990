@@ -94,6 +94,7 @@ comes from the attract's film and the title's picture** (step om0): 16 banks rea
 to the frame. Rounds 1 to 6 keep their data, their code and their timing.
 
 Done (om0, 2026-12-22): **banks 123-125 and 132-142 are free**, 62,476 bytes of the ends as well. With map 5's grid, spawn list and boss bank back (`V9LATER ?= 6,7`, tried: two of round 5's banks move by themselves and it plays as before) **twelve are left: 125 and 132-142.** A step takes them by adding names to `V9R5BANKS` and `V9R5TAILS` in the Makefile (docs/ROM_BUDGET.md, nf0 and om0).
+Since then the round's own code and data took them one by one; **since om4s (2026-12-23) one is left, 138**, and the boss's bank, FAR46, is 142, its code A000h-ABFFh and B800h-BFFFh (between them the spikes' sound $29: docs/ROM_BUDGET.md, om4s).
 
 ### 3.5 The code
 

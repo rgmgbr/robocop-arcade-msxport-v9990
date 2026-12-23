@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""r7snd.py PREFIX RUN... [--opl 0|1|01] [--gate] [--noise N] [--phase L] [--only HEX,HEX] [--cut] (om4s, 2026-12-23): round 7's sounds in the port beside the arcade's, command by command: the runs of
+MAME (step om1's: $JY_RUNS) played by their own keys in the small machine (r7cmp.py play), every sound that the port asks for followed to its end.
+
+For each command: how often the arcade sends it and how many of those the port asks for on the same tick (or within two), what the port plays for it (sfx_tabv.inc's row, an OPL4's phrase), and
+what becomes of it, in the arcade (its driver's rule: a newer sound takes the YM2203's voices that it uses, a phrase the OKI's voice) and in the port (the SCC's one slot, as the machine plays it):
+  whole     heard to its end                    cut       by a newer one: how much of its length was heard, in the mean
+  none      never begun: a voice of higher priority was speaking (without an OPL4), or a newer sound came in the same frame
+and of the port's effects also: late, the longest time from the request to the first sample, in ms; bad, samples other than the ROM's.
+--cut: who cuts it, in both. --only: these commands. --gate: with the crowd's gate (the product's crowd; without it the arcade's). Exit 1 when a command that the arcade sends ends in an empty row, a
+sample is not the ROM's, or an effect begins more than LATE ms after its request.
+As a module: heard(prefix, run, ...) -> [Sound]."""
+import argparse
+import collections
+import ctypes as C
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "om1"), str(HERE), str(HERE.parents[1])]
+import msxsfx  # noqa: E402
+import r7cmp  # noqa: E402
+from machine import LN, S, Build, Machine, labels  # noqa: E402
+
+LATE = 25.0                                                     # ms: a request waits for the V9958's next blank (16.7) and its line
+TUNES = {0x31, 0x32, 0x33, 0x35, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x3C, 0x3D}
+Sound = collections.namedtuple("Sound", "t tick cmd heard end late bad")       # the seconds, its command, how long it was heard (s; None: never begun), the command that cut it (or "")
+
+
+class Ear(Machine):
+    """the machine with a list of what is asked for (msx/isr.asm sfx) and of the phrases that the OPL4 starts (msx/opl4/oki.asm okc1)"""
+
+    def stop_at(self, a, bank=None, fn=None):
+        if a == "sfx" and fn:
+            f0, self.asks, self.phr = fn, [], []
+            s = labels(self.b.prefix + ".snd.labels")
+
+            def fn(q):
+                q.asks.append((q.t, q.L.m_get(q.m, 9)))
+                return f0(q)
+
+            def phrase(q):
+                if q.L.m_get(q.m, 2) == q.b.g["SND_BANK"]:
+                    q.phr.append((q.t, 0x3E + (q.L.m_get(q.m, 11) & 255)))
+            super().stop_at(s["okc1"], None, phrase)
+        super().stop_at(a, bank, fn)
+
+    def plays(self):
+        """[(command, its first sample's place in samples(), the last's, the samples played before its volume, the line it begins on, the line it ends on)]"""
+        n = self.L.m_get(self.m, 13)
+        return [tuple(int(v) for v in r) for r in np.ctypeslib.as_array(C.cast(self.L.m_ptr(self.m, 6), C.POINTER(C.c_int)), (max(n, 1), 6))[:n]]
+
+
+r7cmp.Machine = Ear
+
+
+class Rom:
+    """the effects of a build: rows, samples, the OKI's voices"""
+
+    def __init__(self, prefix):
+        self.rom = Path(prefix + ".rom").read_bytes()
+        self.lab = {**labels(prefix + ".labels"), **labels(prefix + ".snd.labels")}
+        self.oki = [b >> 6 for b in self.at("oki_tab", 18)]
+
+    def at(self, name, n, off=0):
+        a = self.lab["SND_BANK"] * 8192 + self.lab[name] - 0x8000 + off
+        return self.rom[a:a + n]
+
+    def cmd(self, a):
+        """a request's command: a projectile's type 50h-5Fh, his weapon 60h-63h (pq_pseudo)"""
+        return self.at("pq_pseudo", 1, a - 0x50)[0] if 0x50 <= a < 0x64 else a
+
+    def row(self, c):
+        r = self.at("sfx_tab", 8, 8 * c)
+        return dict(n=r[3] | r[4] << 8, use=r[5], pri=r[6], vol=r[7], at=((r[0] + self.lab["SFX_BANK"]) & 255) * 8192 + (r[1] | r[2] << 8) - 0xA000)
+
+    def pcm(self, c):
+        """its samples, as the player goes through the banks"""
+        r = self.row(c)
+        a, out = r["at"], bytearray()
+        while len(out) < r["n"]:
+            k = min(r["n"] - len(out), 0x17C0 - a % 8192)
+            out += self.rom[a:a + k]
+            a += k + 8192 - 6080
+        return bytes(out)
+
+
+def arcade(run, cap, ks=None):
+    """the run's sounds as the arcade's chips play them. cap: msxsfx.capture's spans with their lengths, {command: (voices, seconds)}; the OKI's voice in bits 8-11"""
+    ev = []
+    for ln in (Path(r7cmp.os.environ["JY_RUNS"]) / run / "sound.txt").read_text().splitlines():
+        if ln[0] != "#":
+            _, t, tick, c, _ = ln.split()
+            ev.append((float(t), int(tick), int(c, 16)))
+    out, told = [], set()
+    for i, (t, tick, c) in enumerate(ev):
+        if ks and not ks[0] <= tick <= ks[-1] or (tick, c) in told:
+            continue
+        told.add((tick, c))
+        if c not in cap or not cap[c][1]:
+            out.append(Sound(t, tick, c, 0.0, "", 0, 0))
+            continue
+        use, sec = cap[c]
+        cut = next(((u - t, d) for u, k, d in ev[i + 1:] if (k, d) != (tick, c) and (d == 1 or d in cap and cap[d][0] & use)), (9e9, ""))
+        out.append(Sound(t, tick, c, min(sec, cut[0]), cut[1] if cut[0] < sec - 0.02 else "", 0, 0))
+    return out
+
+
+def capture(rom, folder):
+    cap = Path(folder)
+    x, fs = msxsfx.read_wav(cap / "sound.wav")
+    out = {}
+    for c, (t0, t1, used, off) in msxsfx.capture(cap).items():
+        if c > 255:
+            continue
+        got = msxsfx.sound_of(x, fs, t0, min(t1, t0 + msxsfx.SPAN.get(c, 4.0)))
+        use = used & 0x3F | (0x100 << rom.oki[c - 0x3E] if 0x3E <= c < 0x50 else 0)
+        out[c] = (use or off, len(got[0]) / msxsfx.RATE if got else 0.0)
+    return out
+
+
+def heard(prefix, run, rom, opl=1, gate=False, noise=0, phase=0, build=None):
+    """(the log of r7cmp.play, [Sound] of the port)"""
+    from omcom import J
+    tr = J.Run(run).trace
+    init = Ear.__init__
+    if phase:
+        Ear.__init__ = lambda self, b, o=1, p=0, *a, **k: init(self, b, o, phase, *a, **k)
+    try:
+        lg = r7cmp.play(prefix, tr, gate=gate, opl=opl, noise=noise, build=build)
+    finally:
+        Ear.__init__ = init
+    m, out = lg.m, []
+    pl, smp, left = m.plays(), m.samples(), list(m.phr)
+    line, free = LN / S, [True] * len(m.plays())
+    asks = {}                                                   # (a command asked for more than once in a tick, as every bullet of a crowd is, sounds once: the arcade's latch keeps one too)
+    for (t, a), (tick, _) in zip(m.asks, lg.Z):
+        asks.setdefault((tick, rom.cmd(a)), []).append(t)
+    for (tick, c), ts in asks.items():
+        t = ts[0]
+        if opl and c == 0x3B:                                   # (the clear's jingle: the YM3812's tune)
+            out.append(Sound(t, tick, c, rom.row(c)["n"] / msxsfx.RATE, "", 0, 0))
+            continue
+        if opl and 0x3E <= c < 0x50:                            # (the phrases: on the OPL4's wave part, a slot for each of the OKI's voices)
+            k = next((i for i, (u, d) in enumerate(left) if d == c and -0.001 <= u - t < 0.06), None)
+            if k is None:
+                out.append(Sound(t, tick, c, None, "", 0, 0))
+                continue
+            u = left.pop(k)[0]
+            sec = rom.row(c)["n"] / msxsfx.RATE
+            cut = next(((w - u, d) for w, d in m.phr if w > u and rom.oki[d - 0x3E] == rom.oki[c - 0x3E]), (9e9, ""))
+            out.append(Sound(t, tick, c, min(sec, cut[0]), cut[1] if cut[0] < sec - 0.02 else "", (u - t) * 1000, 0))
+            continue
+        if c >= 0x50 or not rom.row(c)["n"]:
+            out.append(Sound(t, tick, c, 0.0, "", 0, 0))
+            continue
+        kin = {c, c + 8} if c in (0x48, 0x49) else {c}          # (a cry with his punch: the pair's row)
+        k = next((i for i, p in enumerate(pl) if free[i] and p[0] in kin and -line <= p[4] * line - t < ts[-1] - t + 0.04), None)
+        if k is None:
+            out.append(Sound(t, tick, c, None, "", 0, 0))
+            continue
+        free[k], p = False, pl[k]
+        want, got = rom.pcm(p[0]), smp[p[1]:p[2]]
+        want = (want + bytes(4096))[p[3]:]
+        bad = sum(x != y for x, y in zip(got, want))
+        nx = pl[k + 1] if k + 1 < len(pl) else None
+        sec = (rom.row(c)["n"] - 64) / msxsfx.RATE
+        n = min(sec, (p[2] - p[1]) / msxsfx.RATE)
+        out.append(Sound(t, tick, c, n, nx[0] if n < sec - 0.02 and nx and (nx[4] - p[5]) * line < 0.05 else "", (p[4] * line - max(u for u in ts if u <= p[4] * line + line)) * 1000, bad))
+    return lg, out
+
+
+def summary(v):
+    """(whole, cut, the cut ones' mean seconds, none) of a command's sounds"""
+    cut = [s for s in v if s.heard is not None and s.end != ""]
+    none = sum(s.heard is None for s in v)
+    return len(v) - none - len(cut), len(cut), float(np.mean([s.heard for s in cut])) if cut else 0.0, none
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("prefix")
+    ap.add_argument("runs", nargs="+")
+    ap.add_argument("--opl", default="10")
+    ap.add_argument("--only", type=lambda x: {int(k, 16) for k in x.split(",")})
+    ap.add_argument("--noise", type=int, default=0)
+    ap.add_argument("--phase", type=int, default=0)
+    ap.add_argument("--gate", action="store_true")
+    ap.add_argument("--cut", action="store_true")
+    z = ap.parse_args()
+    rom, bad = Rom(z.prefix), 0
+    cap = capture(rom, r7cmp.HERE.parents[2] / "build/mame/sfx")
+    A, P, T = [], {o: [] for o in z.opl}, collections.Counter()
+    build = Build(z.prefix)
+    for run in z.runs:
+        for o in z.opl:
+            lg, port = heard(z.prefix, run, rom, int(o), z.gate, z.noise, z.phase, build)
+            ks = sorted(lg.T)
+            P[o] += port
+            if o == z.opl[0]:
+                m = arcade(run, cap, ks)
+                A += m
+                left = collections.Counter((s.tick, s.cmd) for s in port)
+                for s in m:
+                    d = next((d for d in (0, 1, -1, 2, -2) if left.get((s.tick + d, s.cmd))), None)
+                    if d is not None:
+                        left[s.tick + d, s.cmd] -= 1
+                        T[s.cmd, "same" if not d else "near"] += 1
+            print(f"{run}, {'with an OPL4' if o == '1' else 'without'}: ticks {ks[0]}-{ks[-1]}, {len(port)} requests" + (f"; ended: {lg.end}" if lg.end else "") + (f"; notes: {lg.notes[:200]}" if lg.notes else ""))
+    print("cmd  arcade: sent  whole   cut (mean s)   | port: same tick, near | " + " | ".join(f"{'OPL4' if o == '1' else 'none'}: asked whole cut (mean s) none late bad" for o in z.opl) + " | what the port plays")
+    for c in sorted({s.cmd for s in A} | {s.cmd for o in P for s in P[o]}):
+        if z.only and c not in z.only or 0xC0 <= c < 0xE0:
+            continue
+        a, r = [s for s in A if s.cmd == c], rom.row(c)
+        q = summary(a)
+        what = ("a tune" if c in TUNES else f"{(r['n'] - 64) / msxsfx.RATE:.2f} s of {cap[c][1]:.2f}, volume {r['vol']}, priority {r['pri']}" + (", a phrase of the OPL4's" if 0x3E <= c < 0x50 else "") if r["n"]
+                else "a stop" if r["use"] & 0x80 else "nothing, as the arcade" if c not in cap or not cap[c][1] else "AN EMPTY ROW")
+        cells = []
+        for o in z.opl:
+            v = [s for s in P[o] if s.cmd == c]
+            w = summary(v)
+            late, wrong = max([s.late for s in v] or [0]), sum(s.bad for s in v)
+            bad += bool(late > LATE) + bool(wrong)
+            cells.append(f"{len(v):5d} {w[0]:5d} {w[1]:4d} ({w[2]:.2f}) {w[3]:4d} {late:5.1f} {wrong:3d}")
+        bad += what == "AN EMPTY ROW" and bool(a)
+        print(f"${c:02X} {len(a):11d} {q[0]:6d} {q[1]:5d} ({q[2]:.2f})      | {T[c, 'same']:14d} {T[c, 'near']:5d}  | " + " | ".join(cells) + f" | {what}")
+        if z.cut:
+            for name, v in [("the arcade", a)] + [("with an OPL4" if o == "1" else "without", [s for s in P[o] if s.cmd == c]) for o in z.opl]:
+                n = collections.Counter(s.end for s in v if s.end != "" and s.heard is not None)
+                print(f"       {name}: " + (", ".join(f"${k:02X} {n[k]}" for k in sorted(n, key=lambda k: -n[k])[:10]) or "nobody cuts it"))
+    print(f"r7snd: {len(A)} commands of the arcade's, {bad} faults")
+    return bool(bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
