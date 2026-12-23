@@ -595,7 +595,8 @@ g5_gatf:                        ; (FAR24's g2_oth, by g2_gate: the fixed code's 
 ;   there together, 12 a line and more: so one lies at a time).
 ; Round 7 (J7B; om5a, om4d) differs in six things:
 ; - the gunmen who come up in a window ($02 v1, eight at once in the arcade) come at their window, whenever there is room, and wait behind
-;   nobody: at the view's edges there is no ground for them, so they never came in, nor did the boss, who waits until nobody waits;
+;   nobody: at the view's edges there is no ground for them, so they never came in, nor did the boss, who waits for those who wait (20 s
+;   at the most since ck7c: msx/boss5.asm b5_wait);
 ; - no G5_FL: its camera never goes up or down;
 ; - a gunman $02 needs no room for his body, who falls into the street;
 ; - one for whom there is no ground at either edge (a gunman of the bridge's wall $02 v2 before the bridge) holds nobody of his floor;
@@ -625,6 +626,7 @@ G5_LN:     equ GWORK+107        ; how many alive there are near the window, and 
 G5_LM:     equ 20
         if J7B
 G5_JY:     equ 335              ; the height of round 7's troopers $08, all 26 of them
+G5_B5R:    equ 3                ; (ck7c) the sprites of every line that nobody takes who comes in during the boss's fight
 G5_LO:     equ GWORK+110        ; words: how far to the left and to the right RoboCop and those on the ground stand near the window,
 G5_HI:     equ GWORK+112
 G5_FC:     equ GWORK+114        ; the stair flights whose covering cells are counted, bit 0 the first one, bit 1 the second,
@@ -1599,7 +1601,14 @@ G5_FL0:    equ (384+16-256-36+96)/2
 G5_AH:     equ 120              ; how far out of the right edge a turret or a spike counts already: it comes with the scroll, whoever stands there
 
 ; What stands on the window's lines beside the crowd, RoboCop and the explosions: a line's sixteen are for all of them (g5_base, before the sums)
-g5_b7:  ld a,(score)
+g5_b7:  ld a,(ED_PH)            ; (ck7c) the boss there: nothing gives way then (msx/v9k/v9mach7.asm m7_end), so on every line there is room for his
+        cp 2                    ; lob, a shot, and a trooper's explosion, wider than he was, before anybody else comes in
+        jr c,g5bb
+        ld hl,GWORK
+        ld a,(hl)
+        add a,G5_B5R
+        ld (hl),a
+g5bb:   ld a,(score)
         or a
         ld hl,g5_hum
         ld a,48
