@@ -400,6 +400,20 @@ def FF_PLACE(t: int, p: int) -> int:
 FF_ROM = 13                                     # a fighter's bytes in ff_tab.inc (msx/far23.asm FR_*)
 
 
+def ff_walk(ffs: list, spawns: bytes) -> list:
+    """(ot4) the arcade walks one list for everybody, and a record whose trigger is out of the view holds all behind it. The fixed fighters stand in a table of
+    their own: each with the height at which the walk comes to it, the least trigger y up to its own (round 9: the turrets and beams of the fourth floor stand
+    behind three thugs whose trigger is 8 px higher). FFS: solids_blob's rows, SPAWNS: the map's list (tools/spawnlist.py pack)"""
+    from spawnlist import SPAWN_LEN
+    rows = [spawns[k:k + SPAWN_LEN] for k in range(0, len(spawns), SPAWN_LEN)]
+    word = lambda r, k: r[k] | r[k + 1] << 8
+    at = {(r[0], word(r, 6), word(r, 8)): k for k, r in enumerate(rows) if r[0] in FF_NCELLS}
+    for f in ffs:
+        if (f[1], f[3], f[4]) not in at:
+            raise SystemExit(f"fighter {f[0]} (${f[1]:02X} at {f[3]}, {f[4]}) is not in the map's list")
+    return [(*f[:6], min(word(r, 4) for r in rows[:at[f[1], f[3], f[4]] + 1]), f[7]) for f in ffs]
+
+
 def ff_table(by_map: dict, diff: str | None, cells_by_map: dict | None = None, ff_max: int = 13) -> str:
     """(F10b) ff_tab.inc (msx/far23.asm): by map 2-7 a word, its fighters' table (0: none); a table: the count, then
     each fighter's type, variant, x, y, trigger x, trigger y (words), its energy by the Difficulty (energy_by_difficulty
@@ -1698,7 +1712,10 @@ def main(argv: list[str]) -> int:
         lim = 110 if num == 7 else 64           # (F12a5) maps 5-6's pairs at FF_RAM (+128); map 7's at FF_MP7: its rows up to FF_JOB (+220)
         if FF_MAPS.get(p) and num in st_rows and st_rows[num][3] > lim:
             raise SystemExit(f"map {num}: {st_rows[num][3]} rows with fixed fighters (msx/ram.inc FF_RAM: {lim} at most)")
-    (out.parent / "ff_tab.inc").write_text(ff_table({n: FF_MAPS.get(p, []) for n, p in ff_src.items()}, diff,
+    ffs = {n: FF_MAPS.get(p, []) for n, p in ff_src.items()}
+    if ffs.get(7):                              # (ot4)
+        ffs[7] = ff_walk(ffs[7], (out.parent / "spawn7.bin").read_bytes())
+    (out.parent / "ff_tab.inc").write_text(ff_table(ffs, diff,
                                                     {n: FF_CELLS.get(p, {}) for n, p in ff_src.items()},
                                                     46 if any(n == 6 for n, _ in maps) else 13))
     # pc_tab (msx/pieces.asm x_pc_mask): maps 2-7's scenery pieces, their bank and address at 8000h (0: none)

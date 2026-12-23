@@ -889,9 +889,9 @@ o1c_op:
         include "rbjob.inc"     ; (F10f4) their drawing job
         endif
         if V9K
-x_rb_tkm: ld a,(st_map)         ; (oc4) map 6, round 8 on the V9990: its robots are the crowd's, in its slots (msx/v9k/v9gate8.asm), whose spawner
-        cp 6                    ; counts RB_TK
-        ret z
+x_rb_tkm: ld a,(st_map)         ; (oc4) map 6, round 8 on the V9990, and (ot4) map 7, round 9: their robots are the crowd's, in its slots
+        cp 6                    ; (msx/v9k/v9gate8.asm), whose spawner counts RB_TK
+        ret nc
         jp x_rb_tick
         if RB_TK-RB_TKG
         error "msx/far23.asm: RB_TK is not msx/ram.inc's RB_TKG"
