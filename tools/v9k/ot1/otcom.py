@@ -143,7 +143,21 @@ L.kind = kind
 
 
 THINGS = ("lift", "laser $18", "spike $17", "bar $11", "turret $1F", "robot $1C", "ED-209 $25", "missile $26", "kidnapper $27", "president $28")
-OC1 = {"ocdepth": {"THINGS": THINGS}}   # the constants of oc1's scripts that name round 8's things
+OC1 = {"ocdepth": {"THINGS": THINGS},   # the constants of oc1's scripts that name round 8's things
+       "octimes": {"LIFTS": (480, 288, 384), "FLOORS": (1760, 1648, 1520, 1392, 1264, 1136, 1008, 880, 752, 624, 480)},
+       "ocsound": {"ON_MAP": {
+           0x05: "the coin", 0x0A: "weapon 3's shot", 0x0F: "a thug's pistol, the kidnapper's (projectile 1)", 0x11: "a thug's flamethrower (projectile 6)", 0x14: "a lob (projectiles 4 and 7: the dome robots' bombs, $25's)",
+           0x20: "$25's stomp", 0x21: "$25's missile goes up", 0x25: "an explosion", 0x27: "a laser's beam", 0x28: "a shell (projectile 5: a turret's, $25's)", 0x29: "the spike comes up",
+           0x37: "tune: the round's", 0x38: "tune: the fight's", 0x39: "tune: after $25's end", 0x3C: "tune: GAME OVER", 0x3D: "tune: the table of the best players",
+           0x3F: "a person falls (the kidnapper's death too)", 0x41: "voice at camera 768 (the kidnapper stops)", 0x48: "voice of a person hit (the kidnapper's death too)", 0x4A: "his gun into the holster",
+           0x42: "$25's voice", 0x43: "$25's voice (its bar at two cells or less)", 0x44: "$25's voice", 0x4E: "$25's voice", 0x4B: "voice in the talk, 227 to 257 ticks after the kidnapper's death (his name)", 0x4C: "voice in the end's state 2"}}}
+# the marks of a run's timeline that jytimes.py (jy1) prints for round 9
+MARKS = [(r"sound\t\$30", "the shutter's sound $30"), (r"sound\t\$4A", "the holster's sound $4A"), (r"sound\t\$37", "the round's tune $37"), (r"made\t\$27 v1", "the kidnapper and the president are made"),
+         (r"the boss point \$FFB3D1 0 to 1", "the boss point"), (r"made\t\$25 v1", "$25 is made"), (r"\$FFB3CD 0 to 1", "the boss sequence 1 (the tune fades)"), (r"\$FFB3CD 1 to 2", "the boss sequence 2"),
+         (r"sound\t\$38", "the tune $38"), (r"ENEMY bar", "the ENEMY bar"), (r"fired\tprojectile 5 .*(8[0-9][0-9]|7[0-9][0-9]),4", "$25's first shell"), (r"fired\tprojectile 7 ", "its first lob (type 7)"),
+         (r"made\t\$26 v1", "its first missile"), (r"killed\t\$25 v1", "$25's energy 0"), (r"gone\t\$25 v1", "$25 gone"), (r"sound\t\$39", "the tune $39"), (r"sound\t\$41", "the voice $41 (camera 768)"),
+         (r"killed\t\$27 v1", "the kidnapper hit"), (r"gone\t\$27 v1", "the kidnapper gone"), (r"\$FFB235 0 to 1", "the end's state 1"), (r"sound\t\$4C", "the voice $4C"), (r"\$FFB235 3 to 4", "the end's state 4: the president walks"),
+         (r"\$FFB235 4 to 6", "the end's state 6: the talk"), (r"sound\t\$4B", "the voice $4B"), (r"\$FFB235 6 to 7", "the end's state 7: the round is over"), (r"his state \d to 6", "he dies")]
 
 
 def oc1(name):
@@ -155,6 +169,8 @@ def oc1(name):
     for k, v in OC1.get(name, {}).items():
         assert hasattr(m, k), (name, k)
         setattr(m, k, v)
+    if name == "octimes":
+        importlib.import_module("jytimes").MARKS[:] = MARKS
     return m
 
 
