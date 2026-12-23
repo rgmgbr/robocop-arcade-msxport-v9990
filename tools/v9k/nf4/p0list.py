@@ -26,13 +26,13 @@ import rul4                                                     # noqa: E402
 import stublint as S                                            # noqa: E402
 
 ROUNDS = {5: ("FAR43", "FAR44", "FAR25", rul4.SPEC5),             # a round's own code for page 1 (msx/v9k/v9gate5.asm; round 7's is it with J7B 1), its type bank
-          7: ("FAR47", "FAR48", "FAR46", rul4.SPEC7)}            # and its boss's: every entry of theirs is a way in too; its rules' page
+          7: ("FAR47", "FAR48", "FAR26", rul4.SPEC7)}            # and its boss's rules': every entry of theirs is a way in too; its rules' page
 TYPE5, TYPE, BOSS = ROUNDS[5][:3]
 ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47"}   # (one source in two banks)
 FLAGS = {"FAR6": (0, 0, 0), "FAR40": (1, 0, 0), "FAR44": (0, 1, 0), "FAR48": (0, 1, 1), "FAR43": (0, 1, 0), "FAR47": (0, 1, 1)}     # J4B, J5B, J7B (tools/mkrom.py)
 WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
-OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36"}                     # the other rounds' type banks and gates: never at A000h in this round's ticks
-OTHER = OTHERS | {"FAR47", "FAR48", "FAR46"}
+OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46"}            # the other rounds' type banks and gates, and the drawing of round 7's boss: never at A000h in this round's ticks
+OTHER = OTHERS | {"FAR47", "FAR48", "FAR26"}
 STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump": "a ret in round 5 (j5_hook)", "robo_sprites": "never run in this edition", "x_mg_tick": "map 4's magnets",
         "picture": "the picture itself: page 0 is put back before it (t4_to)",
         "r4_lcl": "round 4's closing (r4t_g)",
@@ -51,6 +51,7 @@ WHY = [                                                          # (the bank, th
     ("GATE", r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),
     ("FAR45", r"r4_lcl", "a life's closing: r7t_lcl, its one caller, has put the picture's page there (T5_09)"),
     ("FAR25", r"cw3", "no address: the camera's place less the crane's, a number"),
+    ("FAR26", r"rfq1|bt1", "no address: the camera's place at round 7's boss, a number"),
     ("TYPE", r"xsm1|w3t1", "no address: the world's first column, a number"),
     ("", r"sm_one", "no address: the world's first column and line, numbers"),
 ]
