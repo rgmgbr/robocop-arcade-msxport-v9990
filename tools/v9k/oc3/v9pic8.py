@@ -29,6 +29,7 @@ import v9pic7 as P7  # noqa: E402
 V, BANK = C.V, C.BANK
 W, H, HUD, Picture, asm_words = P4.W, P4.H, P4.HUD, P4.Picture, P4.asm_words
 WALK = {"laser": "BEAM", "spike": "SPIKE"}
+POWER = (281, 648)              # (step oc7) the camera's y, the first and the last one, at which layer A shows POWER and its bar in the walk: msx/v9k/v9hud8.asm
 
 
 def m4_names(e):
@@ -42,6 +43,7 @@ def m4_names(e):
 
 class Data(P7.Data):
     HI15 = True
+    _whole = _bare = False                                    # (hud() with what layer A shows of it; draw() without the HUD)
 
     def __init__(self, g8=None):
         g = self.dir = Path(g8 or C.G8)
@@ -142,6 +144,22 @@ class Data(P7.Data):
         """Whether layer A holds the robots (bank 3 theirs) and the bottom group is the fight's: the engine's rule by the camera's y."""
         return bool(state.get("fight", state.get("robots"))) and state["cam"][1] < self.o["N8_FIGHT_CY"]
 
+    def power(self, state):
+        """Whether layer A shows the bottom group's part 0 (bank 2: POWER and its bar), so that no sprite does: by the camera's y in the walk."""
+        return not self.fight(state) and POWER[0] <= state["cam"][1] <= POWER[1]
+
+    def whole_hud(self, state):
+        """hud() with what layer A shows of it, in the table's order."""
+        self._whole = True
+        try:
+            return self.hud(state)
+        finally:
+            self._whole = False
+
+    def of_layer(self, h):
+        """POWER's part: the first five blocks' first part, bank 2."""
+        return h[1] == 196 and 64 <= h[0] <= 128 and h[2].any() and (h[2][h[2] > 0] >> 4 == 2).all()
+
     def table_a(self, state):
         """Layer A's name table (64 x 64) in the walk: the beams and the spikes of the state."""
         n = np.zeros((64, 64), np.int64)
@@ -178,7 +196,23 @@ class Data(P7.Data):
             a = self.shown("A", self.table_r(state), (y - 36 + self.o["N8_RSCRY"]) % 512, x)
             return [np.where(a > 0, 48 + a, 0), back]
         a = self.shown("A", self.table_a(state), y % 512, x)
+        if self.power(state):
+            assert not a.any(), "a beam or a spike on the window while layer A has POWER"
+            for hx, hy, q in () if self._bare else self.whole_hud(state):
+                if self.of_layer((hx, hy, q)):
+                    a[hy:hy + 16, hx:hx + 16] = q
+            return [a, back]
         return [np.where(a > 0, 16 + a, 0), back]
+
+    def draw(self, state, limit=None, hud=True):
+        self._bare = not hud
+        try:
+            p = super().draw(state, limit, hud)
+        finally:
+            self._bare = False
+        if self.power(state):
+            p.who[p.front & (p.who == -1)] = HUD
+        return p
 
     def scene(self, cam):
         """The scene's number by the camera's place."""
@@ -198,8 +232,10 @@ class Data(P7.Data):
         return False
 
     def sprites(self, state):
-        """As round 7's, a turret by the lines it stands on, a solid by the fight."""
+        """As round 7's, a turret and a dome robot by the lines they stand on, a solid by the fight."""
         cy, o, fight = state["cam"][1], self.o, self.fight(state)
+        if self.power(state):                                  # (layer A has nothing else: everybody behind it)
+            state = dict(state, behind=[True] * len(state["objs"]))
         objs = []
         for n, x, y, fl in state["objs"]:
             if not isinstance(n, str) and o["N8_TURRET"] <= n < o["N8_TURRET"] + 7:
@@ -207,6 +243,8 @@ class Data(P7.Data):
                 sy = y + oy - cy - 36
                 if sy < o["N8_TUR_Y0"] or sy + 15 > o["N8_TUR_Y1"]:
                     n += o["N8_TURTOP"] - o["N8_TURRET"]
+            elif not isinstance(n, str) and o["N8_ROBOT"] <= n < o["N8_ROBOT"] + 9:
+                n += (o["N8_ROBTOP"] - o["N8_ROBOT"]) * (y - cy - 36 < o["N8_ROB_Y0"])
             elif fight and not isinstance(n, str) and o["N8_SOL"] <= n < o["N8_SOL"] + 16:
                 n += o["N8_SOLF"] - o["N8_SOL"]
             objs.append([n, x, y, fl])
@@ -221,7 +259,8 @@ class Data(P7.Data):
         for x, y, q in super().hud(state):
             q = to[q]
             assert (q >= 0).all(), "a pen of the top group's part 1 with no entry"
-            out.append((x, y, q))
+            if self._whole or not (self.power(state) and self.of_layer((x, y, q))):
+                out.append((x, y, q))
         return out
 
     def colours(self, state, hud=True):

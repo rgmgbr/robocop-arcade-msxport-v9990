@@ -111,7 +111,7 @@ Data.glyph = glyph
 
 
 class Check(Robots, r7pix.Check):
-    KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF")
+    KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF", "ROBTOP")
 
     def __init__(self, prefix):
         self.prefix = str(prefix)
@@ -314,7 +314,7 @@ class Check(Robots, r7pix.Check):
         return False
 
     def places(self, p, objs, cam, fight):
-        """the numbers that go by the place: a turret's piece on the HUD's lines, a solid while layer A is the robots'"""
+        """the numbers that go by the place: a turret's piece and a dome robot on the HUD's lines, a solid while layer A is the robots'"""
         o, out = self.o, []
         for n, x, y, f in objs:
             if not isinstance(n, str) and o["N8_TURRET"] <= n < o["N8_TURRET"] + 7:
@@ -322,6 +322,10 @@ class Check(Robots, r7pix.Check):
                 if not o["N8_TUR_Y0"] <= y + oy - cam[1] - 36 <= o["N8_TUR_Y1"] - 15:
                     self.seen["turret in the HUD's lines"] += 1
                     n += o["N8_TURTOP"] - o["N8_TURRET"]
+            elif not isinstance(n, str) and o["N8_ROBOT"] <= n < o["N8_ROBOT"] + 9:
+                if y - cam[1] - 36 < o["N8_ROB_Y0"]:
+                    self.seen["robot in the HUD's lines"] += 1
+                    n += o["N8_ROBTOP"] - o["N8_ROBOT"]
             elif fight and not isinstance(n, str) and o["N8_SOL"] <= n < o["N8_SOL"] + 16:
                 n += o["N8_SOLF"] - o["N8_SOL"]
             out.append([n, x, y, f])
@@ -434,14 +438,27 @@ class Check(Robots, r7pix.Check):
         r, o, S = p.regs, self.o, self.S
         real = {"layer A's bank": r[13] & 3, "layer A's y": r[17] | (r[18] & 1) << 8, "layer B's y": r[21] | (r[22] & 1) << 8, "layer A's x": r[19] & 7 | r[20] << 3 & 511, "layer B's x": r[23] & 7 | r[24] << 3 & 511,
                 "bank 3": b"".join(bytes(p.end[S["SWRAM"] + a:S["SWRAM"] + a + n]) for a, n in ((o["N8_B3AT0"], 3 * o["N8_B3N0"]), (o["N8_B3AT1"], 45 - 3 * o["N8_B3N0"])))}
-        want = {"layer A's bank": 3 if fight else 1, "layer A's y": cam[1] + (o["N8_RSCRY"] if fight else 36) & 511, "layer B's y": cam[1] + 36 & 511, "layer A's x": cam[0] - 256 & 511, "layer B's x": cam[0] - 256 & 511,
-                "bank 3": bytes(int(v) for v in self.d.w("n8_b3robots" if fight else "n8_b3walk"))}
+        want = {"layer A's bank": 3 if fight else 1, "layer A's y": cam[1] + (o["N8_RSCRY"] if fight else 36) & 511, "layer B's y": cam[1] + 36 & 511, "layer A's x": cam[0] - 256 & 511, "layer B's x": cam[0] - 256 & 511}
+        if self.d.power({"cam": cam, "fight": fight}):                                           # (step oc7: POWER's rows stand still, in bank 2: msx/v9k/v9hud8.asm)
+            want |= {"layer A's bank": 2, "layer A's y": self.build.far(53)["M8_PWS"], "layer A's x": 0}
+        want["bank 3"] = bytes(int(v) for v in self.d.w("n8_b3robots" if fight else "n8_b3walk"))
         if p.b(self.L["V9_HOLD"]) or p.b(self.L["r_state"]) == 6 or self.closing:                 # (a window moves, or has just moved: its pen is black, msx/v9k/v9pic8.asm m8_win; the dots are held apart)
             i = 3 * (self.pen - 1)
             real["bank 3"] = real["bank 3"][:i] + (want["bank 3"][i:i + 3] if real["bank 3"][i:i + 3] == bytes(3) else real["bank 3"][i:i + 3]) + real["bank 3"][i + 3:]
         for k in real:
             if real[k] != want[k]:
                 self.bad(k, p, f"{real[k]} for {want[k]}, camera {cam}")
+
+    def group(self, p, hud, power, cam):
+        """(step oc7) the HUD's entries lead the table; those that layer A shows are off the window in their places, their cells still named, and no other of the HUD's is"""
+        self.seen["POWER in layer A" if power else "POWER in sprites"] += 1
+        if p.e(self.S["m8_pw"])[0] != power:
+            self.bad("who shows POWER", p, f"{p.e(self.S['m8_pw'])[0]} for {power}, camera {cam}")
+        sat = [tuple(p.e(0x3400 + 4 * k, 4)) for k in range(len(hud))]                                       # (y less 1, cell, x, bank and flags)
+        away = [h for h in hud if power and self.d.of_layer(h)]
+        real = sorted((x, a >> 6, c >= 224) for y, c, x, a in sat if y == 0xE0 and a & 0x10)
+        if real != sorted((h[0], 2, True) for h in away) or sorted((y, x) for y, c, x, a in sat if not a & 0x10) != sorted((h[1] - 1 & 255, h[0]) for h in hud if not any(h is q for q in away)):
+            self.bad("the HUD's entries", p, f"{sat} for {[h[:2] for h in hud]}, layer A's {[h[:2] for h in away]}; camera {cam}")
 
     def look(self, p, frames):
         S = self.S
@@ -471,9 +488,10 @@ class Check(Robots, r7pix.Check):
         self.seen["TIME red"] += st["red"]
         self.seen["POWER red" + " in the fight" * fight] += p.b(self.L["r_energy"]) < 8
         st["clear"] = p.e(self.build.far(34)["V9P_HUDC"] + 3)[0] == 27                            # (the HUD's call is FAR34's sc_hud: FAR_AT+27)
-        hud = self.d.hud(st)
+        hud, power = self.d.whole_hud(st), self.d.power(st)
+        self.group(p, hud, power, cam)
         ns = p.e(0x3915)[0]
-        real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)), [b and near for b in beh])
+        real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)), [power or b and near for b in beh])
         k = next((i for i in range(max(len(real), len(exp))) if i >= len(real) or i >= len(exp) or real[i][:2] != exp[i][:2] or real[i][3] != exp[i][3]
                   or not (exp[i][4] or real[i][2] in (exp[i][2], 0xFFF))), None)
         if k is not None:
@@ -526,8 +544,11 @@ class Check(Robots, r7pix.Check):
             n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())
             self.arc["equal"] += not n
             self.arcs.append((t, n))
-            plain = lambda n: n - self.o["N8_TURTOP"] + self.o["N8_TURRET"] if not isinstance(n, str) and self.o["N8_TURTOP"] <= n < self.o["N8_TURTOP"] + 7 \
-                else n - self.o["N8_SOLF"] + self.o["N8_SOL"] if not isinstance(n, str) and self.o["N8_SOLF"] <= n < self.o["N8_SOLF"] + 16 else n                 # noqa: E731
+            def plain(n):                                       # (the numbers that go by the place, as MAME's list has them)
+                for w, v, k in (("TURTOP", "TURRET", 7), ("ROBTOP", "ROBOT", 9), ("SOLF", "SOL", 16)):
+                    if not isinstance(n, str) and self.o["N8_" + w] <= n < self.o["N8_" + w] + k:
+                        return n - self.o["N8_" + w] + self.o["N8_" + v]
+                return n
             self.lists(t, s, [[plain(q[0])] + q[1:] for q in objs])
             a, b = (collections.Counter(tuple(q) for q in w if self.in_view(q, cam)) for w in (s["grid"], grid))
             for what, q in (("the grid: in both", a & b), ("the grid: MAME's alone", a - b), ("the grid: the ROM's alone", b - a)):

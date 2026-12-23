@@ -13,6 +13,8 @@ m8_names:
         ld bc,M8_WN-1
         ld (hl),0
         ldir
+        ld a,2                  ; (the first picture says whose layer A is, whatever its bank is now: m8_pwc)
+        ld (m8_pw),a
         call m8_kw
         ld (m8_k),a
         ld c,0                  ; C = the place
@@ -58,6 +60,7 @@ m8_pic: ld hl,M8_NQ
         ld hl,m8_vf
         cp (hl)
         call nz,m8_vw
+        call m8_pwc             ; (oc7) POWER in layer A? (msx/v9k/v9hud8.asm) Its names go first
         call m8_gr
         ld de,(m8_qp)
         ld a,(M4_AR)
@@ -213,7 +216,7 @@ m8r1:   push bc
 ; --- the beams $18 and the spikes $17 (msx/fighters.inc's records 5 to 13 and 20 to 22), names of layer A in the walk: each by itself, when its picture
 ; changes. Above a group's first camera it is off the window and is wiped, long before its rows come round again; from the second on, under it, it waits
 ; as it stands. A picture sends no more of them than its blank has lines for: the rest comes with the next one, the group that had to wait first
-m8_gr:  xor a
+m8_gr:  ld a,(m8_pw)            ; (POWER there: everybody behind the layer, as behind a beam)
         ld (m8_bh),a
         ld a,(m8_gi)
         ld c,a
@@ -437,7 +440,7 @@ m8_win: dec c
         dec c
         jr z,m8k3
         dec c
-        jr z,m8k5
+        jp z,m8k5
         dec c
         ld hl,X34_fl_v9fr       ; 5: a whole frame with the display off before it
         call nz,m8k_34
@@ -448,6 +451,9 @@ m8_win: dec c
         out (V9_REG),a
         xor a
         ld (M4_AR),a
+        ld (m8_pw),a            ; (oc7: nor POWER's)
+        ld a,M8_PENW*11h
+        ld (m8_pen),a
         ld a,14
         out (V9_SEL),a
         ld a,4*(16*P4_R13+M8_PENW)
@@ -458,7 +464,11 @@ m8_win: dec c
         out (V9_PALP),a
         ei
         ret
-m8k1:   ld a,(M4_AR)            ; 1: black; A = its R#14
+m8k1:   ld a,(m8_pw)            ; 1: black; A = its R#14. (oc7) With POWER in the layer the pen is black in every picture, no run is changed
+        or a
+        ld a,4*(16*M8_PWB+M8_PENP)
+        ret nz
+        ld a,(M4_AR)
         or a
         ld hl,SWRAM+M8_PENFA
         ld a,4*(48+M8_PENF)
@@ -489,7 +499,12 @@ m8k3:   ld a,(M4_AR)            ; 2: its own colour
         ld bc,1
         ld hl,SWRAM+M8_PENFA
         jr nz,m8k7
-        ld hl,M8_RUN1+2
+        ld hl,M8_RUN1
+        ld a,4*(16*P4_R13+M8_PENW)
+        cp (hl)
+        ret nz                  ; (oc7: nothing was changed)
+        inc hl
+        inc hl
         jr m8k7
 m8k5:   ld hl,M8_RUN1           ; 3: bank 1's run from the entry 3 on again
         ld a,4*(16*P4_R13+3)
@@ -534,6 +549,23 @@ m8c1:   bit 7,(ix+0)            ; (there)
 m8c2:   ld de,LF_LEN
         add ix,de
         djnz m8c1
+        ret
+
+; --- a dome robot's own picture (msx/v9k/v9mach7.asm m7_ro1: IX = its record, HL = N7_ROBOT): HL = its records (A kept). One whose place stands above
+; the window's line N8_ROB_Y0 shows some of itself where the weapon's icon has one of bank 1's entries: the second ones do without it
+m8_rtop: push af
+        ld l,(ix+en_y-en_on)
+        ld h,(ix+en_y-en_on+1)
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ld de,-N8_ROB_Y0
+        add hl,de
+        add hl,hl               ; CY: above it
+        ld hl,N8_ROBTOP
+        jr c,m8rt1
+        ld hl,N8_ROBOT
+m8rt1:  pop af
         ret
 
 ; --- the turrets $1F, 34 of the 46 fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S a slot's five), behind the enemies (H4_L1)
@@ -643,7 +675,10 @@ m8t7:   pop af
 ; --- the list is whole (msx/v9k/v9mach7.asm m7_end), and layer A shows a beam or a spike: everybody from the enemies on stands behind it (bit 5), who is
 ; before them in the table stands before it. (The V9990 takes a dot's first sprite, then asks that one's bit: nobody without it may stand behind one that
 ; has it. The groups that give way on a full line are the only ones that do.)
-m8_beh: ld a,(m7_ge)
+m8_beh: ld a,(m8_pw)            ; (oc7) or POWER, and nothing else: msx/v9k/v9hud8.asm
+        or a
+        jp nz,m8_pwt
+        ld a,(m7_ge)
         ld l,a
         ld a,(nsat)
         sub l

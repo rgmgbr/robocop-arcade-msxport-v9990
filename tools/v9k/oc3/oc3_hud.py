@@ -9,7 +9,8 @@ they are layer A's, and their feet are the window's line 187 at the most.
 
 The top group: its first part has twelve entries of bank 2, as on every round; its second, the weapon's icon's two blues, bank 1's 4 and 8 (round
 2's way: BLUES), because nobody wears those on lines 0 to 35 here, and bank 0's fifteen are all the scenery's. MID puts the thirteen back, one a
-line from line 33 on. Until then only the turrets would show them wrong: they have a second record for those lines (N8_TURTOP).
+line from line 33 on. Until then only the turrets and the dome robots would show them wrong: they have a second record for those lines
+(N8_TURTOP, N8_ROBTOP: no run of MAME's has a robot so high, r8pix.py's own walks do).
 
     Play(book, fit, layers, runs) -> what the records show: .use[stretch] (212 lines x 64 entries), .count: how often each ENTAB number shows,
         .new: how often a record begins to show, .top: the sprites on lines 0-63 by entry, .top_by: by whom
@@ -33,6 +34,8 @@ import nf3_hud as H5  # noqa: E402
 J, V, M3 = C.J, C.V, H5.M3
 STRETCHES = ("F", "G", "Fred")                                  # the runs of r8low_run: the walk, the fight, the walk's under 8 points
 BLUES = {14: 4, 15: 8}                                         # the top group's part 1: its glyphs' pens, bank 1's entries
+assert tuple(BLUES.values()) == S.ICON
+ROB_H = 32                                                     # a dome robot's picture begins so many lines over its place
 WALK_CY = 512                                                  # the fight's stretch and layer A hold over this camera y; from it on down the walk's
 TUR = (46, 191)                                                # the window's lines on which a turret is itself, in bank 2: above them that bank may still
 #                                                                have the top group's colours, under them POWER's bar's. A piece of his that passes
@@ -160,7 +163,7 @@ def robot_last(R):
 def mid(play, fb, late, room):
     """MID's runs: what the top group's lines had of banks 2 and 1, back in the play's colours, an entry a line from line 33 on, in the order that
     leaves the fewest of the play's pixels in the HUD's; of the best the one that has the dome robots' entry back first, then the turrets'. late:
-    bank 1 from the first lift on. Returns the runs, the pixels x ticks left, the first line on which a turret may be itself."""
+    bank 1 from the first lift on. Returns the runs, the pixels x ticks left, the first lines on which a turret and a dome robot may be themselves."""
     tur = {int(e) for r in play.bk.named["TURRET"] for px, b, *_ in play.bk.recs[r] for e in np.unique(px[px > 0])}
     base = [(2, (1, 2, 3)), (2, (5, 6)), (2, (9, 10, 11)), (2, (13, 14, 15))] + [(1, (e,)) for e in BLUES.values()]
     assert 1 + sum(2 + 3 * len(g) for _, g in base) <= room
@@ -174,12 +177,12 @@ def mid(play, fb, late, room):
                 dome = k if (b, e) == (1, 4) else dome
                 k += 1
         if best is None or (cost, own + dome) < best[0]:
-            best = ((cost, own + dome), order, own)
-    (cost, _), order, own = best
+            best = ((cost, own + dome), order, own, dome)
+    (cost, _), order, own, dome = best
     bank = {1: late, 2: fb[2]}
     line = H4.MID_LINE + 1 + own + LATE
     assert line <= TUR[0], line
-    return [(b, g[0], [[int(v) for v in bank[b][e]] for e in g]) for b, g in order], cost, line
+    return [(b, g[0], [[int(v) for v in bank[b][e]] for e in g]) for b, g in order], cost, line, H4.MID_LINE + 1 + dome + LATE
 
 
 LATE = 2                                                       # an interrupt that waits is a line or two late
@@ -291,8 +294,8 @@ if __name__ == "__main__":
         print("   bank 3 by whom, from line 184:", {k: v for k, v in collections.Counter((q[0], q[1]) for q in p.low_by[s].elements() if q[1] == 3).items()} if s == "G" else "")
     print("on lines 0-45 by whom and bank:", dict(p.top_by))
     fb, late = S.banks_of(b, 0), S.banks_of(b, 1)[1]
-    runs_, cost_, line_ = mid(p, fb, late, 52)
-    print("MID", [(q, e, len(c)) for q, e, c in runs_], "pixels x ticks left", cost_, "a turret itself from line", line_)
+    runs_, cost_, line_, dome_ = mid(p, fb, late, 52)
+    print("MID", [(q, e, len(c)) for q, e, c in runs_], "pixels x ticks left", cost_, "a turret itself from line", line_, "a dome robot from", dome_)
     import mkv9map2 as M2
     E1, h1 = C.equates(C.G1 / "v9k.inc"), (C.G1 / "v9h.bin").read_bytes()
     tmp_ = C.WORK / "oc3_runs/lowtry"
