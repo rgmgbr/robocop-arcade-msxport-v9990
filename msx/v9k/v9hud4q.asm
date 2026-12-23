@@ -384,14 +384,22 @@ h4qp2:  inc (hl)
 
         if V9R7
         if V9R8
+        if V9R9
+        include "T9_hudq.inc"           ; (ot2b) round 9's
+        else
         include "T8_hudq.inc"           ; (oc2b) round 8's
+        endif
         else
         include "T7_hudq.inc"           ; (om4c) round 7's h4q_ro, H4Q_WPB and M4_LOWP2 (tools/v9k/om2/mkv9p7.py)
         endif
         ds 63-(($-FAR_AT-1) & 63), 0
 jy3low_nib:
         if V9R8
+        if V9R9
+        include "T9_lownib.inc"
+        else
         include "T8_lownib.inc"
+        endif
         else
         include "T7_lownib.inc"
         endif

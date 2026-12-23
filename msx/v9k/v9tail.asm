@@ -21,10 +21,16 @@
 ;            4's R4_WIN). AF, BC, DE, HL spent; 8000h stays on the last stream's bank
 ;   ldt      one stream: HL its address, its bank at 8000h (map8), DE the place in page 1; ldt_s+1 holds the segment
 ;   ldt_ei   a byte: EI's code when the thread runs with the interrupts on, else NOP's (the loader writes it, as ldz_ei)
+;            (ot2b) round 9's: a segment + 80h: behind the stream before it, not at LDT_WIN
 ldt_tab:
         push bc
         ld a,(hl)
         inc hl
+        if V9R9
+        ld (ldt_o+1),de         ; (where the last one ended)
+        ld b,a
+        and 7Fh
+        endif
         ld (ldt_s+1),a
         ld a,(hl)
         inc hl
@@ -36,6 +42,12 @@ ldt_tab:
         push hl
         ex de,hl
         ld de,LDT_WIN
+        if V9R9
+        bit 7,b
+        jr z,ldt_o1
+ldt_o:  ld de,0
+ldt_o1:
+        endif
         call ldt
         pop hl
         pop bc

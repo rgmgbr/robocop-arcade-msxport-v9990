@@ -40,10 +40,10 @@ GF = {r: k for k, r in enumerate((20, 21, 22, 8, 9, 10, 5, 6, 7, 11, 12, 13))}  
 WALL = {1, 2, 0x0F, 0x1C, 0x1D, 0x2B}                           # who of the crowd stands behind layer A's beams and spikes
 
 
-def fixed_records(rom):
-    """ff_m6 of build/rom/ff_tab.inc: (type, x, y) by record"""
+def fixed_records(rom, m=6):
+    """ff_m6 of build/rom/ff_tab.inc: (type, x, y) by record (ot2b: map 7's, ff_m7)"""
     t = (rom / "ff_tab.inc").read_text()
-    n, rows = re.search(r"^ff_m6:\s+db (\d+)\n((?:\s+d[bw] .*\n)+)", t, re.M).groups()
+    n, rows = re.search(rf"^ff_m{m}:\s+db (\d+)\n((?:\s+d[bw] .*\n)+)", t, re.M).groups()
     v = [[int(k) for k in re.findall(r"\d+", ln)] for ln in rows.splitlines()]
     out = [(v[i][0], v[i + 1][0], v[i + 1][1]) for i in range(0, 3 * int(n), 3)]
     assert len(out) == int(n) and {q[0] for q in out} == {0x17, 0x18, 0x1F}
@@ -115,6 +115,7 @@ Data.glyph = glyph
 
 
 class Check(Robots, r7pix.Check):
+    ROUND, MAP, CAGES = 8, 6, 6                                 # (ot2b: tools/v9k/ot2b/r9pix.py has others)
     KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF", "ROBTOP")
 
     def __init__(self, prefix):
@@ -233,7 +234,7 @@ class Check(Robots, r7pix.Check):
             out.append(q)
             self.beh.append(False)
         self.nrob = len(out)
-        for i in range(6):                                      # the lifts' cages
+        for i in range(self.CAGES):                             # the lifts' cages
             a = L["LF_RAM"] + L["LF_LEN"] * i
             if p.b(a) & 0x80:
                 put("cage", N("CAGE"), p.w(a + 2), p.w(a + 4))
@@ -352,9 +353,21 @@ class Check(Robots, r7pix.Check):
             m.L.m_shift(m.m, 0, int(self.drift * 2736))
         return super().poke(m, n)
 
+    @staticmethod
+    def courses():
+        from r8pilot import Course8
+        return Course8
+
+    @staticmethod
+    def player():
+        """who plays a recording by its keys, and who reads MAME's own tick"""
+        import oc3_state as ST
+        import r8cmp
+        return r8cmp, ST
+
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0, pilot=None, machine=None, idle=20):
         """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
-        from r8pilot import Course8
+        Course8 = self.courses()
         if mode.startswith("loose") and not pilot:
             from r8walk import Loose as pilot
         if mode.startswith(("melee", "deep")) and not pilot:
@@ -364,7 +377,7 @@ class Check(Robots, r7pix.Check):
         self.arcm = None
         m = machine or Machine(self.build, opl, noise=noise)
         m.run(until=max(8.0, m.t))
-        enter(m, 8)
+        enter(m, self.ROUND)
         c = (pilot or Course8)(m, mode, fill=mode != "idle")
         keys = c.step
 
@@ -379,7 +392,7 @@ class Check(Robots, r7pix.Check):
             c.play()
 
         def on(_):
-            self.tk += m.peek("st_map") == 6
+            self.tk += m.peek("st_map") == self.MAP
             return False
         m.stop_at("tk_go", None, on)
         end = m.t + after
@@ -393,7 +406,7 @@ class Check(Robots, r7pix.Check):
         return self
 
     def play(self, run, a=1, b=None, step=1, gate=False, noise=0, opl=0, die=False, bad=None, arcade=False, tr=None):
-        import r8cmp
+        r8cmp, ST = self.player()
         tr = tr or r8cmp.occom.J.Run(run).trace
         r7cmp = r7pix.r7cmp
         r8cmp.RUN[0] = run
@@ -406,7 +419,6 @@ class Check(Robots, r7pix.Check):
         self.alias, self.looks = {}, {}
         self.arcm, self.arcs, self.both, self.alone, self.alonex, self.orders, self.orderx = None, [], collections.Counter(), collections.Counter(), {}, collections.Counter(), {}
         if arcade:
-            import oc3_state as ST
             ST.from_data(self.d)
             self.arcm = ST.Moments(run)
         self.lg = r8cmp.play(self.prefix, tr, gate=gate, until=self.bb, opl=opl, noise=noise, poke=self.poke, build=self.build, die=die, force=arcade)
@@ -452,17 +464,26 @@ class Check(Robots, r7pix.Check):
             self.pics[n].regs = self.regs[n]
         return False
 
+    def regs_shown(self, p):
+        """what the blank gave the V9990 with the picture: both layers' scroll, layer A's bank, bank 3's two runs"""
+        r, o, S = p.regs, self.o, self.S
+        return {"layer A's bank": r[13] & 3, "layer A's y": r[17] | (r[18] & 1) << 8, "layer B's y": r[21] | (r[22] & 1) << 8, "layer A's x": r[19] & 7 | r[20] << 3 & 511, "layer B's x": r[23] & 7 | r[24] << 3 & 511,
+                "bank 3": b"".join(bytes(p.end[S["SWRAM"] + a:S["SWRAM"] + a + n]) for a, n in ((o["N8_B3AT0"], 3 * o["N8_B3N0"]), (o["N8_B3AT1"], 45 - 3 * o["N8_B3N0"])))}
+
     def layers(self, p, cam, fight):
         """both layers' scroll, layer A's bank and bank 3's colours go with the picture (build/archive/oc3/format.md 5): all in its own blank"""
-        r, o, S = p.regs, self.o, self.S
-        real = {"layer A's bank": r[13] & 3, "layer A's y": r[17] | (r[18] & 1) << 8, "layer B's y": r[21] | (r[22] & 1) << 8, "layer A's x": r[19] & 7 | r[20] << 3 & 511, "layer B's x": r[23] & 7 | r[24] << 3 & 511,
-                "bank 3": b"".join(bytes(p.end[S["SWRAM"] + a:S["SWRAM"] + a + n]) for a, n in ((o["N8_B3AT0"], 3 * o["N8_B3N0"]), (o["N8_B3AT1"], 45 - 3 * o["N8_B3N0"])))}
+        o = self.o
         want = {"layer A's bank": 3 if fight else 1, "layer A's y": cam[1] + (o["N8_RSCRY"] if fight else 36) & 511, "layer B's y": cam[1] + 36 & 511, "layer A's x": cam[0] - 256 & 511, "layer B's x": cam[0] - 256 & 511}
         if self.d.power({"cam": cam, "fight": fight}):                                           # (step oc7: POWER's rows stand still, in bank 2: msx/v9k/v9hud8.asm)
             want |= {"layer A's bank": 2, "layer A's y": self.build.far(53)["M8_PWS"], "layer A's x": 0}
         want["bank 3"] = bytes(int(v) for v in self.d.w("n8_b3robots" if fight else "n8_b3walk"))
-        if p.b(self.L["V9_HOLD"]) or p.b(self.L["r_state"]) == 6 or self.closing:                 # (a window moves, or has just moved: its pen is black, msx/v9k/v9pic8.asm m8_win; the dots are held apart)
-            i = 3 * (self.pen - 1)
+        self.same(p, cam, want, self.pen)
+
+    def same(self, p, cam, want, pen):
+        """the picture's registers and bank 3 against WANT; PEN: bank 3's that is black while a window moves"""
+        real = self.regs_shown(p)
+        if pen and (p.b(self.L["V9_HOLD"]) or p.b(self.L["r_state"]) == 6 or self.closing):                 # (a window moves, or has just moved: its pen is black, msx/v9k/v9pic8.asm m8_win; the dots are held apart)
+            i = 3 * (pen - 1)
             real["bank 3"] = real["bank 3"][:i] + (want["bank 3"][i:i + 3] if real["bank 3"][i:i + 3] == bytes(3) else real["bank 3"][i:i + 3]) + real["bank 3"][i + 3:]
         for k in real:
             if real[k] != want[k]:
@@ -479,10 +500,9 @@ class Check(Robots, r7pix.Check):
         if real != sorted((h[0], 2, True) for h in away) or sorted((y, x) for y, c, x, a in sat if not a & 0x10) != sorted((h[1] - 1 & 255, h[0]) for h in hud if not any(h is q for q in away)):
             self.bad("the HUD's entries", p, f"{sat} for {[h[:2] for h in hud]}, layer A's {[h[:2] for h in away]}; camera {cam}")
 
-    def look(self, p, frames):
+    def part(self, p, cam):
+        """what the layers hold, for the model: its fields; whether somebody may stand behind layer A"""
         S = self.S
-        cam = (p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]))
-        blink = p.n & 1
         fight = bool(p.e(S["M4_AR"])[0])
         ask = p.b(self.L["ED_PH"]) >= 2 and cam[1] < self.o["N8_FIGHT_CY"]
         self.arn["the robots' layer" if fight else "the walk's layer"] += 1
@@ -491,10 +511,17 @@ class Check(Robots, r7pix.Check):
             if fight or not p.b(S["m8_wp"]):                    # (as this picture began: its own last rows may be the last ones owed)
                 self.bad("whose layer A is", p, f"{fight} for {ask}")
         self.layers(p, cam, fight)
+        return {"grid": [] if fight else self.grid(p), "fight": fight, "robots": self.big(p) if fight else []}, not fight
+
+    def look(self, p, frames):
+        S = self.S
+        cam = (p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]))
+        blink = p.n & 1
+        part, may = self.part(p, cam)
+        fight, grid = part["fight"], part["grid"]
         objs = self.places(p, self.objects(p), cam, fight)
         k, near = len(objs), bool(p.e(S["m8_bh"])[0])
-        grid = [] if fight else self.grid(p)
-        whose = {id(q): f and not fight for q, f in zip(objs, self.beh)}
+        whose = {id(q): f and may for q, f in zip(objs, self.beh)}
         self.what = {id(q): self.said.get(i, "RoboCop" if i < self.nrob else "the crowd") for i, q in enumerate(objs)}
         assert len(self.beh) == k
         objs = self.gives_way(p, objs, cam, blink)
@@ -503,7 +530,7 @@ class Check(Robots, r7pix.Check):
             self.spoil(objs, grid)
         hold = p.b(self.L["V9_HOLD"])
         self.holes(p)
-        st = {"cam": list(cam), "objs": objs, "behind": beh, "grid": grid, "fight": fight, "robots": self.big(p) if fight else [], "blink": blink, "text": self.text(p), "red": self.red(p)}
+        st = {"cam": list(cam), "objs": objs, "behind": beh, **part, "blink": blink, "text": self.text(p), "red": self.red(p)}
         self.seen["TIME red"] += st["red"]
         self.seen["POWER red" + " in the fight" * fight] += p.b(self.L["r_energy"]) < 8
         st["most"] = self.takes

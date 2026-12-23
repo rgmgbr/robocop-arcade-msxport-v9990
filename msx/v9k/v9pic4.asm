@@ -250,6 +250,9 @@ q4o3:   push bc                 ; C, its index, for q4_ent
 q4_rec:                        ; A = a solid type, C its index: its record at the anchor
         ld l,a
         ld h,0
+        if V9R9
+        ld de,N9_SOL            ; (ot2b) round 9's own
+        else
         if V9R8                 ; (oc2b) while layer A is the big robots' bank 3 is theirs: the crate and the can of the top floor in other banks
         ld de,N8_SOLF
         ld a,(M4_AR)
@@ -258,6 +261,7 @@ q4_rec:                        ; A = a solid type, C its index: its record at th
         endif
         ld de,M4_SOL
 q4r8:
+        endif
         add hl,de
 q4_ent:                        ; HL = a solid's record, C = its index: the record, green while it is the solid in
         ld a,(m3_flt)           ; its hit flash (msx/far6.asm m3_brk, m3_bfl: m3_fli its index + 1, m3_flt the pictures
@@ -596,8 +600,13 @@ q4g01:  ld de,GT0
         else
         if V9R7
         if V9R8
+        if V9R9
+        include "T9_r4_gt0.inc"
+        include "T9_r4_gtt.inc"
+        else
         include "T8_r4_gt0.inc"
         include "T8_r4_gtt.inc"
+        endif
         else
         include "T7_r4_gt0.inc"
         include "T7_r4_gtt.inc"

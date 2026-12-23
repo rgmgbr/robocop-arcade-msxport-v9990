@@ -521,14 +521,15 @@ V9OT0 = $(BUILD)/v9k/ot0
 # - V9JOINS, two far banks in one: what V9DEAD leaves of the first stands at its own places in stretches of the second that V9DEAD names, and the first one's bank is free
 #   (tools/mkrom.py --join; no byte of either moves, two entries of msx/equ.inc's lists changed places for it);
 # - V9R9SOUNDS, what the sound player reads (whole in what is played of a bank): the name entry's letter, at the end of FAR27's bank until then (tools/v9k/eq1s/mkq15sfx.py);
-# - V9R9ROOMS, the other empty ends of banks (a FROM as in V9ROOMS; BANK+n: by its number, the OPL4 streams' pages')
+# - V9R9ROOMS, the other empty ends of banks (a FROM as in V9ROOMS; ot2b: not the last 2 KB of the OPL4 streams' pages, BANK+61:1800*2 and BANK+190:1800 until then:
+#   tools/mkrom.py gives those pages their banks only while each is empty to its end, so the first stream that stood there left the OPL4 without a page);
 V9R9LATE = BIKE0 FAR32 STORY BPP BPD0
 V9JOINED = 6,7
 V9DEAD = tools/v9k/ot0/dead.txt
 V9JOINS = FAR12=FAR18 FAR27=FAR16
 V9R9SOUNDS = Q15S=$(V9OT0)/q15s.bin
 V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1000-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
-	M2:1A00 S4:0420-0BC0 R5S:1800-1FF0 BANK+61:1800*2 BANK+190:1800 FAR10:1980 FAR28:1800 FAR33:0600-0C00 FAR34:19C0-1FE0
+	M2:1A00 S4:0420-0BC0 R5S:1800-1FF0 FAR10:1980 FAR28:1800 FAR33:0600-0C00 FAR34:19C0-1FE0
 V9R9PIECES = BPD=$(V9OT0)/bpd.bin $(foreach k,0 3 1 2,STZ$(k)=$(V9OT0)/stz$(k).bin) $(foreach k,0 1 2 3,BPP$(k)=$(V9OT0)/bpp$(k).bin) BIKEH=$(V9OT0)/bikeh.bin
 # - V9R9MOVES, blobs that stand in other banks than their place in the row, only their numbers changed: round 4's streams (V4A, into the story's four) and its code (FAR35), so
 #   that banks 10 to 15 are free side by side; V9R8LATER, round 8's banks that are placed with them and not with V9R8BANKS, so that the two banks behind its head are free:
@@ -539,9 +540,13 @@ V9R9NEXT = V9H9=V9H8
 V9R9LAST = ED V9P+5 V9P+6
 #   (ot2) ROUND 9 (the code's map 7): FAR54 its page 0, its loader and its flow (msx/v9k/v9map7.asm a third time), FAR55 what page 0 draws beside the crowd and the map's
 #   boss bank ($25, the kidnapper, the president); its crowd's gate and its type bank are round 8's (FAR51, FAR52: one copy); M7 its spawn list and its grid behind it
-V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm M7=$(BUILD)/rom/map7_map.bin)
+#   (ot2b) FAR56 the ending's place; FAR57 round 9's own layers and the changes of its parts (msx/v9k/v9pic9.asm); V9H9 its head, behind round 8's (V9R9NEXT)
+V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm FAR56=!msx/v9k/v9gap56.asm FAR57=!msx/v9k/v9pic9.asm \
+	M7=$(BUILD)/rom/map7_map.bin V9H9=$(V9G9)/v9h.bin)
 V9R9BANK0 ?=
-V9R9TAILS ?=
+#   (ot2b) round 9's own cells, the scenery's patterns, the talk's, the pod's, the names of ED-209's pictures, in pieces that the places hold; the rest it reads from round 8's
+V9R9TAILS ?= $(if $(filter 55,$(LAB)),,R9CB=$(V9G9)/cb.zx0 R9CC=$(V9G9)/cc.zx0 R9CD=$(V9G9)/cd.zx0 R9S0=$(V9G9)/s0.zx0 R9TK=$(V9G9)/tk.zx0 R9S1=$(V9G9)/s1.zx0 \
+	R9PA=$(V9G9)/pa.zx0 R9PB=$(V9G9)/pb.zx0 R9RN=$(V9G9)/rn.zx0)
 V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) $(foreach b,$(V9JOINS),--join $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) \
 	$(foreach b,$(V9R9SOUNDS),--sound $(b)) $(foreach b,$(V9R9PIECES),--piece $(b)) \
 	$(foreach b,$(V9R9LAST),--late $(b)) $(foreach b,$(V9R9MOVES),--move $(b)) $(foreach b,$(V9R8LATER),--fill $(b)) --then $(foreach b,$(V9R9NEXT),--next $(b)) $(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
@@ -1214,7 +1219,10 @@ V9G7 := $(BUILD)/v9k/game7
 # (oc2b) map 6, OMNI's own building (round 8): oc3's data ($(BUILD)/v9k/r8: tools/v9k/r8pic.mk) placed by tools/v9k/oc2b/mkv9p8.py in $(V9G8);
 # its banks and streams are in V9R8BANKS and V9R8TAILS
 V9G8 := $(BUILD)/v9k/game8
-v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9r8 v9bonus sfx
+# (ot2b) map 7, the OMNI tower (round 9): ot3's data ($(BUILD)/v9k/r9: tools/v9k/r9pic.mk) placed by tools/v9k/ot2b/mkv9p9.py in $(V9G9);
+# its banks and streams are in V9R9BANKS and V9R9TAILS
+V9G9 := $(BUILD)/v9k/game9
+v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9r8 v9r9 v9bonus sfx
 	@mkdir -p $(BUILD)/rom
 	$(VPYTHON) -I tools/v9k/m2d/v9mt.py $(BUILD)/v9k/game $(BUILD)/v9k/game2 $(V9G4)
 	$(VPYTHON) -I tools/v9k/jy4/mkv9p4.py $(V9G4)
@@ -1225,6 +1233,8 @@ v9inc: v9game v9game2 v9game4 v9game3 v9r7 v9r8 v9bonus sfx
 	cp $(V9G7)/v9p7.inc $(V9G7)/T7_*.inc $(BUILD)/rom/
 	$(VPYTHON) -I tools/v9k/oc2b/mkv9p8.py $(BUILD)/v9k/game $(V9G4) $(V9G7) $(BUILD)/v9k/r8 $(V9G8)
 	cp $(V9G8)/v9p8.inc $(V9G8)/T8_*.inc $(BUILD)/rom/
+	$(VPYTHON) -I tools/v9k/ot2b/mkv9p9.py $(BUILD)/v9k/game $(V9G4) $(V9G7) $(V9G8) $(BUILD)/v9k/r9 $(V9G9)
+	cp $(V9G9)/v9p9.inc $(V9G9)/T9_*.inc $(BUILD)/rom/
 	cp $(BUILD)/v9k/game/v9k.inc $(BUILD)/rom/v9k.inc
 	cp $(BUILD)/v9k/game/v9k_scenes.inc $(BUILD)/rom/v9k_scenes.inc
 	cp $(BUILD)/v9k/game/v9mt.inc $(BUILD)/v9k/game/v9mtd.inc $(BUILD)/v9k/game/v9mts.inc $(BUILD)/rom/
@@ -1323,6 +1333,8 @@ include tools/v9k/map3pic.mk
 include tools/v9k/r7pic.mk
 # (oc2b) and round 8's: v9r8
 include tools/v9k/r8pic.mk
+# (ot2b) and round 9's: v9r9
+include tools/v9k/r9pic.mk
 # (jy4) map 4's data starts from maps 1's and 2's heads: their makers, for a make -n with nothing built
 $(BUILD)/v9k/game/v9h.bin: | v9game ;
 $(BUILD)/v9k/game2/v9h.bin: | v9game2 ;

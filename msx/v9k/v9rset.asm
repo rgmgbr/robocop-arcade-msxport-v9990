@@ -112,12 +112,12 @@ mpr0:   push hl                 ; its banks
         if LAB == 55
         ld a,(hl)
         else
-        ld a,c                  ; (oc2b) map 6's row is map 5's (mp_row) with a head of its own; (ot2) map 7's the same, with map 6's head
+        ld a,c                  ; (oc2b) map 6's row is map 5's (mp_row) with a head of its own; (ot2, ot2b) map 7's the same
         cp 6
         ld a,(hl)
-        jr c,mpr1h
-        ld a,V9H8_BANK
-mpr1h:  push af
+        call nc,mpr9
+        nop                     ; (ot2b) (what follows keeps its place)
+        push af
         endif
         call map8
         ld hl,08000h+MT_AT      ; the MT into MV

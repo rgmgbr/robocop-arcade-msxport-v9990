@@ -77,6 +77,7 @@ m9_ask:    equ vf_ux            ; the part of round 9's picture (0 to 3), asked 
 m9_shown:  equ vf_uw            ;   and shown (msx/v9k/v9part9.asm); bytes of map 2's van (msx/ram.inc), zeroed at every map's start
 M7_FA:     equ FAR54_BANK
 M7_FM:     equ FAR55_BANK
+M9_FP:     equ FAR57_BANK       ; (ot2b) its own layers and the changes of its parts (msx/v9k/v9pic9.asm)
         else
 M7_FA:     equ FAR50_BANK
 M7_FM:     equ FAR53_BANK

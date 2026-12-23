@@ -1438,12 +1438,12 @@ s8_pen: ld a,(m8_pen)           ; (oc7) the big robots', the walk's or POWER's: 
         ret
         ds 1,0                  ; (what is behind it stays in its place)
 s8_win: ld a,(st_map)           ; (oc2b) C = what (m8_win: 1 the pen black, A = its R#14; 2 its own colour again; 3 the run as it was; 4 layer A in the
-        cp 6                    ; walk's bank, 5 after a frame), on map 6 alone, (ot2) and on map 7, whose bank is FAR55
+        cp 6                    ; walk's bank, 5 after a frame), on map 6 alone, (ot2, ot2b) and on map 7, whose bank is FAR57 (msx/v9k/v9pic9.asm n9_win)
         ret c
         ld hl,m8_win53
         ld a,FAR53_BANK
         jp z,fx_far
-        ld a,FAR55_BANK
+        ld a,FAR57_BANK
         jp fx_far
 s8_kb:  ld c,1
         call s8_win

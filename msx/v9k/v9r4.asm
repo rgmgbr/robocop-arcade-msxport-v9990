@@ -135,7 +135,11 @@ m4_f35: ld a,FAR35_BANK         ; HL = a routine of FAR35's
 m4_pcq:
         if V9R8
         ld hl,m8_pic53          ; (oc2b) the scenery's rows, the beams and the spikes, what layer A holds (msx/v9k/v9pic8.asm): no columns
+        if V9R9
+        ld a,M9_FP              ; (ot2b: msx/v9k/v9pic9.asm's)
+        else
         ld a,M7_FM
+        endif
         jp fx_far
         else
         call H4_CAM
@@ -236,6 +240,33 @@ m4b_e:  org m4b_o+(m4b_e-m4b_s)
         dw X31_st_line, m4c_e-m4c_s
 m4c_o:  org X31_st_line
 m4c_s:
+        if V9R9
+; (ot2b; build/archive/ot3/format.md 4) the tower's: both layers with the camera, as in the shaft; msx/v9k/v9pic9.asm n9_pic, which comes next, gives the top
+; row, the fight and POWER's stops their own scrolls. M4_AR (the bottom HUD group's stretch) is 1 from the fight's first picture to the round's end
+m4_cam: ld hl,(cam_y)
+        ld de,36
+        add hl,de
+        ld (camyw),hl
+        ld a,h
+        and 1
+        ld h,a
+        ld (M2_NYREG),hl
+        ld (M2_NYREG+2),hl
+        ld hl,(cam_x)
+        ld de,256
+        push hl
+        add hl,de
+        ld (camxw),hl
+        pop hl
+        call m4c3
+        ld (nxreg),de
+        ld (nxreg+2),de
+        ld a,(m9_ask)
+        rrca
+        and 1
+        ld (M4_AR),a
+        ret
+        else
         if V9R8
 ; (oc2b; build/archive/oc3/format.md 4, 5) the building's: both layers with the camera, layer B the whole scenery, layer A in the walk what stands
 ; before the crowd (the beams, the spikes: bank 1). The names' ring is 64 x 64: the whole width always there (its column 0 is the world's x 256), the
@@ -365,6 +396,7 @@ m4_cam: ld hl,(cam_x)
         ld h,a
         ld (M2_NYREG+2),hl
         ret
+        endif
         endif
         endif
         if $ > X31_cell_send
@@ -959,6 +991,23 @@ m4h_e:  org m4h_o+(m4h_e-m4h_s)
 m4i_o:  org X31_scn_check
 m4i_s:
 m4_scn: ld de,(camxw)
+        if V9R9                 ; (ot2b) on the top row by the camera's x (scene 3 from N9_SCNCX2 on, 2 from N9_SCNCX on), else by its height: 0 from N9_SCNCY on
+        ld hl,(cam_x)           ; down, 1 above it and at the row's start
+        ld bc,65536-(N9_SCNCX2-256)
+        add hl,bc
+        ld a,M7_SC0+3
+        jr c,m4s1
+        ld bc,N9_SCNCX2-N9_SCNCX
+        add hl,bc
+        dec a
+        jr c,m4s1
+        ld hl,(cam_y)
+        ld bc,65536-N9_SCNCY
+        add hl,bc
+        ld a,M7_SC0+1
+        sbc a,0
+m4s1:   ld c,a
+        else
         if V9R8                 ; (oc2b, oc9) the scene by the camera's height: from V8_SCNCY on the ground floor's, under V8_SCNCY2 the top floor's
         ld hl,(cam_y)           ; (never under 256)
         ld a,l
@@ -993,6 +1042,7 @@ m4_scn: ld de,(camxw)
         sbc hl,de
         jr nc,m4s2
         inc c
+        endif
         endif
 m4s2:   ld a,(X31_scn_cur)
         cp c
@@ -1614,10 +1664,14 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         ld a,FAR37_BANK
         jp fx_far
         if V9R7
+        if V9R9                 ; (ot2b) the pages 7, 8, 9, 11 and 12
+m4_segs: db 0, 0, 0, 0, 0, 0, 0, R7_CSEG7, R4_CSEG1, R7_CSEG8, 0, R4_CSEG2, R4_CSEG3
+        else
         if V9R8                 ; (oc2b) the pages 1, 2, 3, 7, 9 and 10: no record names a cell of another
 m4_segs: db 0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, 0, R7_CSEG8, R4_CSEG0
         else
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, R7_CSEG8
+        endif
         endif
         else
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4

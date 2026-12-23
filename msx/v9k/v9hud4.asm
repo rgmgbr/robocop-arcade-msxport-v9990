@@ -802,7 +802,11 @@ h4_wps: ld a,(HUDP)             ; A = the slot
         else
         if V9R7
         if V9R8
+        if V9R9
+        include "T9_low.inc"    ; (ot2b: round 9's)
+        else
         include "T8_low.inc"    ; (oc2b: round 8's)
+        endif
         else
         include "T7_low.inc"    ; (om2b: round 7's)
         endif

@@ -21,9 +21,15 @@
         include "v9ram4.inc"    ; page 0, the segments, the hooks
         include "v9ram7.inc"
         if V9R8
+        if V9R9
+        include "v9p9.inc"      ; (ot2b) map 7's
+        include "v9ram8.inc"
+        include "T9_pens.inc"   ; the windows' black pens
+        else
         include "v9p8.inc"      ; (oc2b) map 6's
         include "v9ram8.inc"
         include "T8_pens.inc"   ; the windows' black pens
+        endif
         else
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
         include "T7_pens.inc"   ; the windows' black pen
@@ -60,7 +66,14 @@ j_van_wo:    jp x_b6_wo         ; (msx/enemies.asm en_step's van path) the stree
         if $ != r7_rob49+3
         error "msx/v9k/v9mach7.asm: m7_rob off msx/v9k/v9ram7.inc"
         endif
+        if V9R9
+        jp m8_rob               ; FAR_AT+18 (FAR57's n9_pic, in the fight and after it, DE = the queue's next free place, in and out: msx/v9k/v9boss9.asm)
+        if $ != m9_rob55+3
+        error "msx/v9k/v9mach7.asm: m8_rob off msx/v9k/v9ram8.inc"
+        endif
+        endif
         if V9R8
+        if V9R9 = 0
         jp m8_names             ; FAR_AT+18 (msx/v9k/v9map7.asm r7_names: a set-up's names; msx/v9k/v9pic8.asm)
         jp m8_pic               ; FAR_AT+21 (msx/v9k/v9r4.asm m4_pcq: a picture's)
         if $ != m8_pic53+3
@@ -69,6 +82,7 @@ j_van_wo:    jp x_b6_wo         ; (msx/enemies.asm en_step's van path) the stree
         jp m8_win               ; FAR_AT+24 (FAR37's s8_win: the windows)
         if $ != m8_win53+3
         error "msx/v9k/v9mach7.asm: m8_win off msx/v9k/v9ram4.inc"
+        endif
         endif
 m7_set: ld hl,m7_ovl
         call m4_lay
@@ -525,16 +539,24 @@ m7_dn:  ld a,(hl)               ; two marks at HL less E
 ; --- an enemy's shot past the gunmen's bullets (H4_EB, IX = it, kept): the sniper's fireball (3), a turret's shell (5), a flame (6). Types 7 and
 ; 8 are the boss's
 m7_eb:  ld a,(ix+0)
+        if V9R9 = 0             ; (ot2b: no sniper on map 7)
         cp 3
         jp z,m7_bal
+        endif
         cp 5
-        if V9R8
+        if V9R8 & (V9R9 = 0)
         jp nz,b8_eb             ; (no flame on map 6; oc5: 7 and 8 are the big robots', msx/v9k/v9boss8.asm)
         call b8_fl              ; (oc5) the flash at ED-209's gun
+        else
+        if V9R9                 ; (ot2b) map 7 has all three: the shell, a thug's flame, ED-209's lob (msx/v9k/v9boss9.asm)
+        jr z,m7e0
+        cp 6
+        jp nz,b8_eb
         else
         jr z,m7e3
         cp 6
         ret nz
+        endif
         ld a,(ix+1)             ; a flame: 6 x its direction + the step by its age (1 in its first tick), which last 4, 2, 2, 2, 2, 3 ticks
         cp 9
         ret nc
@@ -554,6 +576,9 @@ m7e1:   srl a
 m7e2:   add a,c
         ld hl,N7_FLAME
         jr m7e6
+        if V9R9
+m7e0:   call b8_fl              ; (the flash at ED-209's gun)
+        endif
         endif
 m7e3:   ld a,(ix+12)
         or a
@@ -584,6 +609,7 @@ m7_no:  add a,l                 ; BC = HL + A
 
 ; the sniper's fireball: msx/v9k/v9mach5.asm m5_ball. Its picture by its age n, 1 in its first one; its flash at its first place, ticks 1-2 N7_FBF,
 ; ticks 3-4 N7_FBF2. m7_fb: its first tick, by its place in eb_tab, then (EB_N on) the picture that drew it last
+        if V9R9 = 0
 m7_bal: ld a,(ix+12)
         or a
         jr nz,m7e4
@@ -693,6 +719,7 @@ m7k2:   ld h,a
         djnz m7k1
         pop bc
         ret
+        endif
 
 ; --- the robots' bombs (H4_ROB: behind the enemies' shots, in front of RoboCop; NC, he is drawn by msx/v9k/v9r4.asm): msx/far27.asm x_dbm_tick's slots
 ; (om5b) None in the ticks in which the shots wait (J7_SQ: he draws his gun, or puts it away at the round's end): the arcade's task that moves them
@@ -1034,13 +1061,21 @@ m7_fit: dw 535,383, 439,351, 583,383, 727,479, 743,479, 759,479, 1031,335       
         endif
         endif
 
-        if V9R8 = 0             ; (oc2b: nobody has one on map 6)
+        if (V9R8 = 0) | V9R9    ; (oc2b: nobody has one on map 6; ot2b: on map 7 thugs $01 alone)
 ; --- a gunman with the flamethrower ($01, $02, their gun 6: h7_om8, IX = his slot): his own records in place of the types' table's, green while his hit's
 ; ticks run
 m7_tnk: ld a,(ix+en_frame-en_on)
         dec a
         add a,a
         ld c,a
+        if V9R9
+        ld hl,N9_TANK1          ; in olive, or in palette 8's suit
+        ld b,2*16
+        ld a,(ix+en_pal-en_on)
+        cp 8
+        jr nz,m7t1
+        ld hl,N9_TANK8
+        else
         ld hl,N7_TANK1
         ld b,2*16
         ld a,(ix+en_type-en_on)
@@ -1048,6 +1083,7 @@ m7_tnk: ld a,(ix+en_frame-en_on)
         jr z,m7t1
         ld hl,N7_TANK2
         ld b,2*7
+        endif
 m7t1:   ld a,c
         cp b
         ret nc
@@ -1272,12 +1308,27 @@ h7_om8: ld b,a
 ; dome robot $1C is one (oc4: msx/v9k/v9gate8.inc), with round 7's own numbers and its fire in front of it
 h8_om8: ld b,a
         ld a,(ix+en_type-en_on)
+        if V9R9
+        dec a
+        jr z,h9o1
+        cp 01Ch-1
+        else
         cp 01Ch
+        endif
         ld a,b
         jp nz,X31_m2_om8
         pop de                  ; (os_vis's rest is not wanted)
         ld hl,m7_ro1
         jr h7fr
+        if V9R9
+h9o1:   ld a,(ix+en_f1e-en_on)  ; (ot2b) and a thug with the flamethrower has records of his own
+        cp 6
+        ld a,b
+        jp nz,X31_m2_om8
+        pop de
+        ld hl,m7_tnk
+        jr h7fr
+        endif
         endif
 h7_l1:  ld hl,m7_l1
 h7fr:   jp h7_far

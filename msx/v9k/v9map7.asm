@@ -40,7 +40,11 @@ V9R7:      equ 1
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9ram7.inc"    ; what map 5 has of its own there
         if V9R8
+        if V9R9
+        include "v9p9.inc"      ; (ot2b) map 7's
+        else
         include "v9p8.inc"      ; (oc2b) map 6's
+        endif
         include "v9ram8.inc"    ; and what it has of its own in page 0
         else
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
@@ -221,6 +225,32 @@ r4po2:  ld a,d
         pop bc
         djnz r4po1
         ret
+        if V9R9                 ; (ot2b) round 9's (build/archive/ot3/format.md 4): the scenery's in two parts from 0 of layer B's half, its first 8 KB and the talk's
+r7_pt:  db R4_BSEG, R9_S0_N/1024, 4             ; from line 1024 of layer A's half on (the top row's front, the letters); from 0 of layer A's as on round 8; behind
+        dw 0, R4_WIN                            ; block 1's end the pod facing right (facing left the loader has made it: msx/v9k/v9load4.asm ldb)
+        db R4_CSEG0, R9_S1_N/1024, 4
+        dw R9_S0_N, R4_WIN
+        db R4_BSEG, 8, 2
+        dw 0, R4_WIN
+        db R4_BSEG, R9_TLK_N/1024, 2
+        dw 32*(N9_TALK-N9_AROW), R4_WIN+R9_S0_N
+        db R4_FSEG0, V8_WLK_N/1024, 0
+        dw 0, R4_WIN
+        db R4_ASEG0, V8_RB0_N/1024, 0
+        dw V8_WLK_N, R4_WIN
+        db R4_ASEG1, 11, 0
+        dw V8_WLK_N+V8_RB0_N, R4_WIN
+        db R4_ASEG1, 4, 1
+        dw 14*1024, R4_WIN+11*1024
+        db R4_FSEG0, V8_RB2_N/1024, 1
+        dw 18*1024, R4_WIN+V8_WLK_N
+        db R4_CSEG0, R9_POD_N/1024, 1
+        dw 32*(N9_RB0+N9_PODN+1+N9_RSKIP-2048), R4_WIN+R9_S1_N
+        db 0
+        if (32*(N9_RB0+N9_PODN+1+N9_RSKIP-2048) != 0E800h) | (N9_AROW != 4096) | (32*N9_AROWN != 8192) | (32*N9_SPATS > R9_S0_N+R9_S1_N) | (N9_TALK-N9_AROW < N9_AROWN)
+        error "msx/v9k/v9map7.asm: round 9's patterns are not where r7_pt takes them"
+        endif
+        else
         if V9R8                 ; (oc2b) round 8's (build/archive/oc3/format.md 4, 5): the scenery's from 0 of layer B's half; from 0 of layer A's what
 r7_pt:  db R4_BSEG, V8_SCN_N/1024, 4            ; the walk's names need (the beams, the spikes), and behind it block 0 of the big robots, 26 of its half
         dw 0, R4_WIN                            ; rows, the last nine 50 KB further on; the other blocks the loader has made (msx/v9k/v9load4.asm ldb)
@@ -257,6 +287,7 @@ r7_pt:  db R4_FSEG0, V4_FRO0_N/1024, 0          ; the front: layer A's patterns 
         endif
         if (N7_BPAT1 < 6144) | (32*(N7_BPAT1-6144)+V7_BO1_N+V7_BO2_N > 0FE00h) | (32*N7_BPAT0+V7_BO0_N > 1C00h*4)
         error "msx/v9k/v9map7.asm: the boss's patterns meet the windows' D or the sprite table"
+        endif
         endif
         endif
 r4_wad: ld c,a                  ; the VRAM's write address A:DE, the run whole, the interrupts' state kept
@@ -428,6 +459,60 @@ r4_gt:  push bc                 ; DE = 16 pens: the table of a byte's two pens a
         ld e,l                  ; (0)
         ld bc,256
         jp m4_cp9
+        if V9R9
+r7_gt1: ld a,(X31_scn_cur)      ; (ot2b; msx/v9k/v9r4.asm m4_scn, a new scene, page 0 on R4_SEG) the hit flash's tables of the banks 1 and 3: from scene 2 on, the
+        cp M7_SC0+2             ; top row with the city, the two men's skin and clothes stand there. Made again, and the green copies made with the old ones
+        ld de,M7_GMAP1L         ; forgotten, only when the set changes
+        ld bc,M7_GMAP3L
+        jr nc,r7g3
+        ld de,M4_GMAP1
+        ld bc,M4_GMAP3
+r7g3:   ld hl,2
+        add hl,de
+        ld a,(GT1+2)            ; (the pen 2's green tells which set is there: tests/test_ot2b.py)
+        cp (hl)
+        ret z
+        push bc
+        ld hl,GT1
+        call r7_gtf
+        pop de
+        ld hl,GT3
+        call r7_gtf
+        jr r7g2
+r7_gtf: push de                 ; DE = 16 pens, HL = a page: the table of a byte's two pens there, as r4g1's in a sixth of its time (0.4 ms for 2.3: the camera
+        pop bc                  ; walks over the line meanwhile). BC = the pens
+r7f1:   push bc
+        ld a,l
+        rrca
+        rrca
+        rrca
+        rrca
+        add a,c
+        ld c,a
+        jr nc,r7f2
+        inc b
+r7f2:   ld a,(bc)
+        add a,a
+        add a,a
+        add a,a
+        add a,a
+        ld e,a
+        pop bc
+        push bc
+        ld d,16
+r7f3:   ld a,(bc)
+        inc bc
+        or e
+        ld (hl),a
+        inc l
+        dec d
+        jr nz,r7f3
+        pop bc
+        ld a,l
+        or a
+        jr nz,r7f1
+        ret
+        else
 r7_gt1: ld de,M4_GMAP1          ; (msx/v9k/v9r4.asm m4_scn, a new scene, page 0 on R4_SEG) the hit flash's table of bank 1, where the last scene has
         ld a,(X31_scn_cur)      ; the robots' colours and the others the sniper's; the green copies made with the last table are forgotten
         if V9R8                 ; (round 8: all but the first)
@@ -440,7 +525,8 @@ r7_gt1: ld de,M4_GMAP1          ; (msx/v9k/v9r4.asm m4_scn, a new scene, page 0 
         ld de,M7_GMAP1L
 r7g1:   ld hl,GT1
         call r4g1
-        ld hl,GDIR
+        endif
+r7g2:   ld hl,GDIR
         ld de,GDIR+1
         ld bc,255
         ld (hl),0
@@ -650,7 +736,11 @@ r7_names:                       ; (the interrupts off) the names blank, then the
         call r4_names
         call r4_ce
         ld hl,m8_names53
+        if V9R9
+        ld a,M9_FP              ; (ot2b) the ring of the shaft's rows, the fight's picture, the city, the front (msx/v9k/v9pic9.asm n9_names)
+        else
         ld a,M7_FM
+        endif
         jp fx_far
         else
         call r4_names           ; the switch is the scrolls' alone (msx/v9k/v9r4.asm m4_cam)
@@ -709,6 +799,13 @@ r4_none: ret
         include "v9load4.asm"   ; its loader
         include "v9pic4.asm"    ; the picture's parts in this bank
         include "v9hud4.asm"    ; the HUD by stretch
+        if V9R9
+        include "T9_M4_GMAP1.inc"
+        include "T9_M7_GMAP1L.inc"
+        include "T9_M4_GMAP2.inc"
+        include "T9_M4_GMAP3.inc"
+        include "T9_M7_GMAP3L.inc"
+        else
         if V9R8
         include "T8_M4_GMAP1.inc"
         include "T8_M7_GMAP1L.inc"
@@ -719,5 +816,6 @@ r4_none: ret
         include "T7_M7_GMAP1L.inc"
         include "T7_M4_GMAP2.inc"
         include "T7_M4_GMAP3.inc"
+        endif
         endif
 r4_x:                           ; FAR45's end

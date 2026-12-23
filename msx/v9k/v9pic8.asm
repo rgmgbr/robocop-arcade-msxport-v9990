@@ -3,6 +3,7 @@
 ; (build/archive/oc3/format.md 4, 5). Everything a picture needs of them is made with the picture and sent in the blank that shows it, before its new
 ; scroll: m8_pic puts names into the queue M8_NQ (msx/v9k/v9ram8.inc), H4_VBL's M8_VBL sends them. The blank maps no bank.
 
+        if V9R9 = 0             ; (ot2b: round 9's layers are msx/v9k/v9pic9.asm's, FAR57)
 ; --- a round's set-up (m8_names53: msx/v9k/v9map7.asm r7_names; the interrupts off, page 0 on R4_SEG, both layers' names wiped before and that fill
 ; ended): layer B's 64 rows of names by the camera, 128 bytes each
 m8_names:
@@ -535,6 +536,7 @@ m8k5:   ld hl,M8_RUN1           ; 3: bank 1's run from the entry 3 on again
         ret
 m8k_34: ld a,FAR34_BANK
         jp fx_far
+        endif
 
 ; ======================================================================================================================
 ; the round's own sprites (build/archive/oc3/format.md 6, 7)
@@ -660,9 +662,10 @@ m8o5:   inc l
         ret
 
 ; --- the turrets $1F, 34 of the 46 fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S a slot's five), behind the enemies (H4_L1)
+M8_FITN:   equ 46-V9R9            ; (ot2b: map 7 has 45; before its use: z80asm)
 m8_tur: ld hl,FF_ST
         ld ix,m8_fit
-        ld b,46                 ; (m8_fit's records)
+        ld b,M8_FITN            ; (m8_fit's records)
 m8t1:   ld a,(hl)               ; waiting (0), gone (FFh), or 1 + its slot
         dec a
         cp FF_SLOTS
@@ -792,6 +795,20 @@ m8_bms: dw DBM_S0, DBM_S1, DBM_S2, DBM_S3, DBM_S4, DBM_S5, DBM_S6, DBM_S7, DBM_S
         if ($-m8_bms != 2*DBM_N6) | ((FF_ST & 255)+46 > 256) | (FF_SLOTS > 24)
         error "msx/v9k/v9pic8.asm: the bombs' or the fixed fighters' places moved"
         endif
+        if V9R9
+m8_fit:                         ; (ot2b) map 7's 45 (ff_m7: tests/test_ot2b.py)
+        dw 503,1567, 503,1679, 263,1567, 0,0, 0,0, 0,0
+        dw 311,1567, 263,1439, 455,1439, 503,1311, 0,0, 0,0
+        dw 0,0, 311,1311, 263,1311, 263,1183, 0,0, 503,1183
+        dw 263,1055, 295,1055, 471,1055, 503,1055, 263,927, 327,927
+        dw 439,927, 503,927, 263,799, 327,799, 439,799, 503,799
+        dw 263,671, 295,671, 439,655, 503,671, 503,543, 0,0
+        dw 0,0, 0,0, 311,543, 263,543, 263,383, 311,383
+        dw 327,383, 359,383, 375,383
+        if $-m8_fit != 4*45
+        error "msx/v9k/v9pic8.asm: m8_fit is not 45 records"
+        endif
+        else
 m8_fit:                         ; the 46 fixed fighters' places by record, 0 for a beam or a spike (tools/mkrom.py's ff_tab.inc ff_m6: tests/test_oc2b.py)
         dw 263,1055, 327,1055, 375,1055, 423,1055, 487,1055, 0,0
         dw 0,0, 0,0, 0,0, 0,0, 0,0, 0,0
@@ -807,6 +824,7 @@ m8_fit:                         ; the 46 fixed fighters' places by record, 0 for
 
         include "T8_grid.inc"   ; n8_beam, n8_spike: by picture (0: empty), row by row, two names a row, one byte each (tools/v9k/oc2b/mkv9p8.py)
         include "T8_rob.inc"    ; n8_b3robots, n8_b3walk; n8_rbob (step oc5's)
+        endif
 
 ; ======================================================================================================================
 ; the pieces over page 0, behind msx/v9k/v9mach7.asm's (msx/v9k/v9lay4.inc)
@@ -904,6 +922,11 @@ h8f2:   outi
 h8_vi:  ld b,a
         xor a
         ld (m8_vp),a
+        if V9R9
+        ld a,(m9_pt)            ; (ot2b) the part of the picture that shows from here on (msx/v9k/v9part9.asm)
+        ld (m9_shown),a
+        res 7,b                 ; (bank 0 is a bank too: m8_vp has bit 7)
+        endif
         ld a,13
         out (V9_SEL),a
         ld a,b

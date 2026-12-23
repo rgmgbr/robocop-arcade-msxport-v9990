@@ -61,6 +61,9 @@ MAP5_ROW0 = 32
 # (oc2b) map 6 (round 8): the same, but the top HUD group's part 1 is in bank 1, as on map 2 (the weapon's icon's two blues), and layer A in the walk
 # is in bank 1 (R#13 bits 0-1; oc3's v9k.inc says 0, its format.md and its model 1). Both layers' names are the round's own way (msx/v9k/v9mach8.asm)
 MAP6 = dict(MAP4, V9_HPB1=1, V9_R13=1)
+# (ot2b) map 7 (round 9): map 6's, and what only it has: its head's bank (V9H9) is five behind map 6's, whose records and entries it reads where they stand, so the
+# banks of its own records' index are counted from there (N9_RECB: build/archive/ot3/format.md 2), and its scenes stand in the head already (SCN: their bank, their offset)
+MAP7 = dict(MAP6, _RECB=251, _SCN=(1, 5920))
 
 
 def m2(E, v2, v1):
@@ -94,8 +97,8 @@ SITES = [
     ("mp_sr2", 0, lambda E: E["V9_ST_R1"]),
     ("mp_sy1", 3, lambda E: E["V9_ST_Y1"]),
     ("mp_idx", 1, lambda E: E["V9_INDEX_B"]),
-    ("mp_rcb", 1, lambda E: 0),
-    ("mp_hd1", 1, lambda E: 0),
+    ("mp_rcb", 1, lambda E: E.get("_RECB", 0)),
+    ("mp_hd1", 1, lambda E: E.get("_RECB", 0)),
     ("mp_bdy", 3, lambda E: 0x8000 + E["V9_BODY"]),
     ("mp_rbo", 3, lambda E: 0x8000 + E["V9_ROBO"]),
     ("mp_ety", 3, lambda E: 0x8000 + E["V9_ETYPE"]),
@@ -110,7 +113,7 @@ SITES = [
     ("mp_pts", 3, lambda E: m2(E, M2JT + 0, P1["put_s"])),          # pic_rec's put_s: put_s2 (bit 14: bank 1)
     ("mp_om8", 3, lambda E: m2(E, M2JT + 3, P1["map8"])),           # os_one's map8: m2_om8 (T10's pv 3)
     ("mp_skc", 3, lambda E: m2(E, M2JT + 6, P1["scn_check"])),      # v9_pic's scn_check: scn_chk2 (camxw + camyw)
-    ("mp_skj", 3, lambda E: M4_RS if E["_MAP"] in (3, 4, 5, 6) else m2(E, M2JT + 6, P1["scn_check"])),  # the jump table's (ovf_round's)
+    ("mp_skj", 3, lambda E: M4_RS if E["_MAP"] in (3, 4, 5, 6, 7) else m2(E, M2JT + 6, P1["scn_check"])),  # the jump table's (ovf_round's)
     ("mp_jpr", 3, lambda E: m2(E, M2JT + 9, P1["put_raw"])),        # the HUD's put_raw: put_raw2 (HUDPB)
     ("mp_jwa", 3, lambda E: m2(E, M2JT + 12, P1["wadr"])),          # cell_vram's wadr: wadr2 (hc_rm)
     ("mp_sk1", 3, lambda E: m2(E, SCNBUF, P1["scn_tab"]) + V9_SCN_REC),  # scn_check: the scene table
@@ -191,6 +194,8 @@ def build_mt(game, mapn, game1=None):
             E[k] += 128 * MAP5_ROW0
     if mapn == 6:                                   # (oc2b)
         E.update(MAP6)
+    if mapn == 7:                                   # (ot2b)
+        E.update(MAP7)
     E["V9_NBTOP"], E["V9_BL_MIDM"] = hud_top(game1 or game)
     head = bytearray((game / "v9h.bin").read_bytes())
     if head[MT_AT:MT_AT + 2] == b"MT":                  # made before: back to the head's own length
@@ -204,7 +209,7 @@ def build_mt(game, mapn, game1=None):
         assert len(scn) == 240, "map 1's scene table is page 0's scn_tab (240 B at 0E29h)"
     elif mapn == 4:                                 # (jy4) no object goes into layer A on map 4: no REMAP1
         assert len(scn) == SCN_MAX, "map 4's scene table is SCNBUF's"
-    elif mapn in (3, 5, 6):                         # (nf2; om2b; oc2b) the same
+    elif mapn in (3, 5, 6, 7):                      # (nf2; om2b; oc2b; ot2b) the same
         pass
     else:                                           # (m2k2) SCNBUF, then REMAP1: RM1(v / 16) x 16 + RM1(v mod 16)
         rm1 = [E.get(f"V9_RM1_{i}", 0) & 15 for i in range(16)]
@@ -215,6 +220,9 @@ def build_mt(game, mapn, game1=None):
         scn_at += 2 * (E["V9_KA2"] - E["V9_KB2"]) if mapn == 5 else 0       # (om2b) map 5: over its 368 (1088-1455)
         assert len(scn) <= 256 and not any(b != 0xFF for b in head[scn_at:scn_at + 256]), f"map {mapn}'s keys' table has no room for the scenes"
         head[scn_at:scn_at + len(scn)] = scn
+    elif mapn == 7:                                 # (ot2b) where they stand
+        scn_at = E["_SCN"][0] * BANK + E["_SCN"][1]
+        assert head[scn_at:scn_at + len(scn)] == scn, "map 7's scenes are not in its head"
     else:
         if hlen // BANK != (hlen + len(scn) - 1) // BANK:
             head += bytes((-hlen) % BANK)

@@ -10,8 +10,13 @@
 ; (y 879) and 3F's ceiling, where nobody's piece reaches; from 649 on 3F's beams (y 896 on) are on the window and need the layer. At 280 6F's turrets (y 543)
 ; have left the group's lines: it is sprites again before 7F, long before the robots' layer (M4_AR 1), which goes before this one in every case.
 ; The crowd's gate counts by the same floors (msx/v9k/v9gate8.inc g8_cnt)
+        if V9R9
+M8_PW0:    equ N9_PW0           ; (ot2b: map 7's: the long lift's stops, between F7's beams and F5's spike)
+M8_PW1:    equ N9_PW1
+        else
 M8_PW0:    equ 281
 M8_PW1:    equ 648
+        endif
 M8_PWX:    equ 64               ; POWER's part of the group on the screen: five blocks of 16 x 16,
 M8_PWY:    equ 196
 M8_PWN:    equ 5
@@ -27,6 +32,7 @@ M8_LPOW:   equ 2                ; the lines of the blank that they take (msx/v9k
 ; --- with every picture, behind the camera (msx/v9k/v9pic8.asm m8_pic, its queue still empty): does layer A have POWER in it? Then its names' entry is the
 ; queue's first, empty until the list is whole (m8_pwt); in the picture that takes them away it goes out empty. The rows are on the walk's window just past
 ; both ends, so they are written and wiped in the very blank that changes the scroll and the bank
+        if V9R9 = 0             ; (ot2b: msx/v9k/v9pic9.asm n9_pwr)
 m8_pwc: ld bc,M8_PENF*11h       ; B = 1: it has; C = the black pen of a window that moves now, twice (msx/v9k/v9shut4.asm s8_pen)
         ld a,(M4_AR)
         or a
@@ -85,6 +91,7 @@ m8p3:   push bc
 m8_pwq: db 128+2, 4*M8_PWN      ; two rows, words
         dw 0C000h+128*M8_PWR+2*(M8_PWX/8)
         db 0
+        endif
 
 ; --- the list is whole, layer A has POWER (m8_beh): the HUD's entries of POWER's part give their cells to the names and go off the window where they
 ; stand (their cells stay named there: a window's masked cells keep off them, msx/v9k/v9shut4.asm s4_umap), and their lines are the crowd's (LINECNT: who

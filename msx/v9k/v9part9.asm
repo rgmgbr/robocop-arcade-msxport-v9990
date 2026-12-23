@@ -3,7 +3,7 @@
 ;
 ; THE PART is one byte, and this is the one place that changes it: 0 the shaft, 1 the walk along the top row, 2 the fight, 3 the run to the row's end and
 ; the rescue. m9_ask is what the rules ask for (0 at the round's start: msx/gameinit_far.asm zeroes it with ED_PH), m9_shown what the picture on the screen
-; is made for: THE DRAWING'S to write, in the blank that shows the first picture of the new part. A new life changes neither.
+; is made for: THE DRAWING'S (msx/v9k/v9pic8.asm h8_vi), in the blank that shows the first picture of the new part. A new life changes neither.
 ; - 0 and 1: 1 once the camera has gone M9_ROW dots to the right, 0 when it is back at the shaft. Layers and names of either part show the same from the
 ;   arcade's camera x 256 to 320 (cam_x 0 to 64); he needs 30 ticks from the one to that end, and 40 from cam_x 0 back to lift 7.
 ; - 2 from the boss point's tick on, for good. The arcade's camera goes 511, 513, 515 and stops, or 510, 512, 514; here it is at M9_CX in the very tick in
@@ -14,8 +14,6 @@ M9_CX:     equ 259              ; cam_x in the fight (the arcade's 515)
 M9_CXE:    equ 512              ;   and at the row's end (768)
 M9_ROW:    equ 4
 m9_vt:
-        ld a,(m9_ask)           ; (no drawing waits for it yet: shown a tick later. Step ot2b takes these two lines out)
-        ld (m9_shown),a
         ld a,(ED_PH)
         or a
         jr nz,m9v2

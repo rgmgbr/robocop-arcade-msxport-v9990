@@ -70,7 +70,11 @@ lds1:   push hl
         ld a,V5_HEAD+P4_STK_B
         else
         if V9R7
+        if V9R9
+        ld a,R9_HEAD+P4_STK_B   ; (ot2b) the whole store by round 9's keys: its records and round 8's share the places
+        else
         ld a,V7_HEAD+P4_STK_B
+        endif
         else
         ld a,V9H4_BANK+P4_STK_B ; the row's keys' cells
         endif
@@ -451,7 +455,11 @@ ldc_sx: ld bc,0
         include "T5_ld_zt.inc"  ; (nf2) round 5's: ld_zt, LD_ZN, ld_segs (tools/v9k/nf2/mkv9p5.py)
         else
         if V9R8
+        if V9R9
+        include "T9_ld_zt.inc"  ; (ot2b) round 9's (tools/v9k/ot2b/mkv9p9.py)
+        else
         include "T8_ld_zt.inc"  ; (oc2b) round 8's (tools/v9k/oc2b/mkv9p8.py)
+        endif
         else
         if V9R7
         include "T7_ld_zt.inc"  ; (om2b) round 7's (tools/v9k/om2/mkv9p7.py)
@@ -493,13 +501,23 @@ ldc_f:  db 0
 ldc_n:  db 0
 ld_cend:
         if V9R8                 ; (oc2b) 32: the row's keys' cells, where rounds 1 and 2 mark a picture's objects (msx/v9k/v9ovf.inc OBJB): none is made here
+        if V9R9                 ; (ot2b) round 9's list of streams is longer, so that its cell stands there too and the stack keeps its room: both within the 256
+ld_kw:  equ OBJB-32             ; bytes from GWORK on that a new life of rounds 1 and 2 fills with other things (msx/v9k/v9boot.asm LC_SAVE: whoever reads there
+ld_cell: equ OBJB               ; has written before)
+ld_free: equ ld_cend
+        if (ld_kw < GWORK) | (ld_cell+128 > GWORK+256)
+        error "msx/v9k/v9load4.asm: the loader's two buffers leave LC_SAVE's bytes"
+        endif
+        else
 ld_kw:  equ OBJB
 ld_cell: equ ld_cend            ; 128: an own cell
+ld_free: equ ld_cell+128
+        endif
         else
 ld_kw:  equ ld_cend             ; 32: the row's keys' cells
 ld_cell: equ ld_cend+32         ; 128: an own cell
-        endif
 ld_free: equ ld_cell+128
+        endif
         if ld_free+60h > R4_LDS
         error "msx/v9k/v9load4.asm: the loader's stack has no room"
         endif
@@ -517,6 +535,104 @@ LDB_G:  equ R4_LDR+600h         ; the greens of a byte's two dots,
 LDB_M:  equ R4_LDR+700h         ;   of the exchanged byte's
 ldb_i:
 ldb_o:  org LDB_AT
+        if V9R9                 ; (ot2b) round 9: ED-209 alone, whose hit is a palette (no green block): block 1, facing left, of the 35 half rows and of the six
+ldb_h:  db 0                    ; of its pod (scen9_1's segment, behind the scenery's 7 KB), which lie where round 8's blocks 2 and 3 begin
+ldb:    xor a                   ; the half rows h
+ldb3:   ld (ldb_h),a
+        ld b,R4_ASEG0           ; 0-14 in segment 12, 15-29 in 13, 30-34 in 7 behind the walk's 2 KB, the pod's 35-40 in 1
+        sub 15
+        jr c,ldb4
+        ld b,R4_ASEG1
+        sub 15
+        jr c,ldb4
+        ld b,R4_FSEG0
+        cp 5
+        jr c,ldb3a
+        ld b,R4_CSEG0
+ldb3a:  sub 15-V8_WLK_N/1024
+        if R9_S1_N/1024 != 5+V8_WLK_N/1024
+        error "msx/v9k/v9load4.asm: the pod's patterns do not stand in their segment as ldb3a reads them"
+        endif
+ldb4:   add a,15
+        add a,a
+        add a,a
+        add a,R4_WIN/256
+        ld h,a
+        ld l,R4_WIN&255
+        ld de,LDB_BF
+        ld a,4
+ldb5:   push af                 ; (256 bytes a turn: the sound's interrupts come in between)
+        push bc
+        ld a,b
+        ld bc,256
+        di
+        call M4W1
+        call ldb_ei
+        pop bc
+        pop af
+        dec a
+        jr nz,ldb5
+        ld a,(ldb_h)            ; its KB of layer A's half: 87 + h, the pod's 122 + h (157 on)
+        cp 35
+        ld c,2+35+50
+        jr c,ldb6
+        ld c,(32*(N9_RB0+N9_RBLK+N9_PODN+1+N9_RSKIP)/1024)-35
+        if 32*(N9_RB0+N9_RBLK+N9_PODN+1+N9_RSKIP) != 157*1024
+        error "msx/v9k/v9load4.asm: the pod facing left"
+        endif
+ldb6:   add a,c                 ; A18-16 = A / 64, D = 4 A
+        rlca
+        rlca
+        ld d,a
+        and 3
+        ld c,a
+        ld a,d
+        and 0FCh
+        ld d,a
+        ld e,0
+        ld a,c
+        di
+        call X31_wadr_i
+        call ldb_ei
+        ld d,NSWAP/256
+        ld hl,LDB_BF
+        ld b,0                  ; (256 patterns' lines of 4 bytes)
+ldb9:   inc l                   ; each line of 4 bytes from its last one, a byte's dots exchanged
+        inc l
+        inc l
+        ld e,(hl)
+        dec l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        dec l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        dec l
+        ld a,(de)
+        out (V9_VRAM),a
+        ld e,(hl)
+        ld a,(de)
+        out (V9_VRAM),a
+        ld a,l
+        add a,4
+        ld l,a
+        jr nc,ldb9a
+        inc h
+ldb9a:  djnz ldb9
+        call ldy
+        ld a,(ldb_h)
+        inc a
+        cp 41
+        jp c,ldb3
+        ret
+ldb_ei: ld a,(ld_ei)            ; (the interrupts as the thread runs)
+        or a
+        ret z
+        ei
+        ret
+        else
         include "T8_rgreen.inc" ; n8_rgreen: their entries' greens
 ldb_t:  db 2+35+50, 2+70+50, 2+105+50   ; the blocks' first KB
 ldb_h:  db 0
@@ -674,12 +790,15 @@ ldb_p:  and 15                  ; A = the green of an entry of theirs
         ld d,n8_rgreen/256
         ld a,(de)
         ret
+        endif
 ld_unh: ld hl,X31_st_load       ; r0_stload, once, after a set's load with no text (msx/v9k/v9rset.asm v9_mapset; r4_set): the store's first key,
         ld (r0_stload+1),hl     ; which it sends on every map, is a cell of the round's own here, in no bank, and the loader has sent it
         ret
 ldb_x:
+        if V9R9 = 0
         if ((n8_rgreen+15)/256 != n8_rgreen/256) | ((ldb_t+2)/256 != ldb_t/256) | (ldb_x > LDB_G)
         error "msx/v9k/v9load4.asm: ldb's tables cross a page, or it reaches the greens'"
+        endif
         endif
 ldb_e:  org ldb_o+(ldb_x-LDB_AT)
 ldb_z:

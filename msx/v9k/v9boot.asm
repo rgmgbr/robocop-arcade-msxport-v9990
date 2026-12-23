@@ -2634,3 +2634,10 @@ m2x_e:
         if (m2x_wt != M2X_WAIT) | (m2x_r8 != M2X_R8) | (m2x_um != M2X_UMAP) | (m2x_rd != M2X_RDY) | (m2x_ov != M2X_OVR) | (m2x_vc != M2X_VCM) | (m2x_vp != M2X_VPON) | (m2x_e != M2X_END) | (m2x_e > 0C000h)
         error "msx/v9k/v9boot.asm: m2x_tab is not msx/v9k/v9ram.inc's M2X"
         endif
+        if LAB == 55
+        else
+mpr9:   ld a,V9H8_BANK          ; (ot2b; msx/v9k/v9rset.asm mpr0, the flags of the map against 6) the head's bank of maps 6 and 7, whose row is map 5's
+        ret z
+        ld a,V9H9_BANK
+        ret
+        endif

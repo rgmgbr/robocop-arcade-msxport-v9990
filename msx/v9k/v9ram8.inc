@@ -33,10 +33,25 @@ m8_left:   equ M8_W+19          ; the lines that this picture's blank still has 
 m8_bh:     equ M8_W+21          ; 1: a beam or a spike stands near the window: who is behind layer A has bit 5
 m8_ts:     equ M8_W+22          ; the turrets' energies, and whether a hit's two ticks run, by slot (msx/v9k/v9pic8.asm m8_tu1)
 m8_e15:    equ M8_W+46          ; bank 1's entry 15 while a window has moved its run (m8_win)
+        if V9R9
+; (ot2b) map 7's own (msx/v9k/v9pic9.asm), and m8_vf, m8_wp under its names; m8_gf holds its ten beams and spike
+m9_pt:     equ m8_vf            ; the part that the picture is made for: 0 the shaft, 1 the top row, 2 the fight, 3 after it. The blank that shows it writes it
+                                ;   into m9_shown
+m9_fr:     equ m8_wp            ; how many of the front's 14 rows of tiles, world x 256 to 511, stand in layer A's columns 0 to 31 (the top row),
+m9_fe:     equ M8_W+20          ;   how many of its x 768 to 1023 (written while he fights); 15: the city's 33rd column too
+m9_bk:     equ M8_W+74          ; layer A's palette bank in the picture that is made (FFh: none has been made since the set-up)
+m9_ow:     equ M8_W+75          ; whose bank 3 is in it: 0 the crowd's, 1 the two men's, 2 ED-209's, 3 ED-209's in a hit
+m9_t0:     equ M8_W+76          ; the tick (cr_tk) of the fight's first picture
+m9_hit:    equ M8_W+77          ; not 0: ED-209 is shown in a hit (step ot5: msx/v9k/v9boss9.asm m8_rob writes it with every picture)
+        endif
 m8_pw:     equ M8_W+49          ; (oc7) 1: layer A has POWER in the picture that is made (msx/v9k/v9hud8.asm); 2: none has been made since the set-up
 m8_tt:     equ M8_W+50          ; the ticks of those hits (cr_tk), by slot: M8_TT bytes behind m8_ts, in its page
 M8_TT:     equ m8_tt-m8_ts
+        if V9R9
+M8_WN:     equ 80
+        else
 M8_WN:     equ 22+24+3+1+24
+        endif
 ; (round 7's turrets and lights have their bytes at M7_W + 45, by its records: map 6 has other fighters, and these)
 m8_fn:     equ m7_tu            ; the dome robots' fires in the picture that is made, 8 at the most, and the entries of each in the sprites' table: its
 m8_fl:     equ m7_tu+1          ;   first (+ 128: it gives way), the one behind its last (msx/v9k/v9pic8.asm m8_fir, m8_ftc, m8_frt)
@@ -63,3 +78,5 @@ M8_WS:     equ 160-40           ;   m4_ws: the kept names at 160-191
 ; --- entries of FAR53 (msx/v9k/v9mach7.asm's jump table)
 m8_names53: equ FAR_AT+18       ; (a set-up, the interrupts off, page 0 on R4_SEG) layer B's 64 rows by the camera, the bytes above
 m8_pic53:  equ FAR_AT+21        ; (msx/v9k/v9r4.asm m4_pcq, every picture) the names that come with this picture
+; (ot2b: on map 7 these two and the windows' m8_win53 are FAR57's, msx/v9k/v9pic9.asm, at the same places)
+m9_rob55:  equ FAR_AT+18        ; and FAR55's entry there

@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""r9pix.py PREFIX RUN... (ot2b, 2026-12-23): round 9's own pictures against ot3's model, dot by dot (tools/v9k/oc2b/r8pix.py for the code's map 7).
+
+    r9pix.py PREFIX RUN... [--from A] [--to B] [--step N] [--noise N] [--opl 0|1] [--gate] [--die] [--bad OUT.png] [--show N] [--arcade] [--after S] [--drift D]
+        RUN: a MAME run of step ot1's (n9n ...: $OT_RUNS, or ~/msxports-work/v9k/ot1_runs/mame), played in the small machine by its own keys
+        (tools/v9k/ot4/r9cmp.py play), or a course of tools/v9k/ot2/r9pilot.py (clear, quiet, idle, lifts, back, die_*) or of r9walk.py; the options as r8pix.py's
+
+For every picture the ROM builds: the list that the rules' bytes ask for, by ot3's numbers (build/archive/ot3/format.md), front to back, written here anew, not
+taken from what the engine drew: its pieces against the sprite table, each entry's place, cell, bank and side of layer A, in order, none missing, none too many;
+which of the four parts the picture is (the shaft, the row, the fight, the run after it) by the rules' own words, both layers' scrolls, layer A's bank and bank 3's
+colours by it, in the very blank that shows it; and every dot of the V9990's frames that show it (drawn line by line, with the palette's bands as they were
+written) against the picture of tools/v9k/ot3/v9pic9.py. That model has layer A's front and layer B's city whole from the first picture that has them: so a
+name that comes late, or one that is wiped too early, or a change of hands that comes half, is a dot that differs.
+As a module: Check(prefix).play(run, ...) or .course(mode, ...) -> self; .res = [(picture, tick, camera, dots that differ, ...)]."""
+import argparse
+import collections
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RUNS = Path(os.environ.get("OT_RUNS", Path.home() / "msxports-work/v9k/ot1_runs/mame"))
+os.environ.setdefault("OT_RUNS", str(RUNS))
+sys.path[:0] = [str(HERE), str(HERE.parent / "ot2"), str(HERE.parent / "ot3"), str(HERE.parent / "ot4"), str(HERE.parent / "ot1"), str(HERE.parent / "oc2b")]
+import r8pix  # noqa: E402
+import v9pic9  # noqa: E402
+
+r7pix, j4chk = r8pix.r7pix, r8pix.j4chk
+GF = {r: k for k, r in enumerate((3, 4, 5, 10, 11, 12, 16, None, None, 35, 36, 37))}    # msx/v9k/v9pic9.asm n9_grp: the place of a beam's or the spike's record in m8_gf
+OWNERS = ("walk", "men", "robot", "hit")                        # bank 3's, by msx/v9k/v9pic9.asm m9_ow
+PARTS = ("shaft", "row", "fight", "end")
+TANK = r7pix.TANK                                               # the gun kind of the flamethrower's man
+
+
+class Data(r8pix.Data, v9pic9.Data):
+    """ot3's model with what r8pix.Data adds to round 8's: the state's lives, TIME's red pen, the order of the sprites behind layer A, a list longer than the table"""
+
+    def sprites(self, state):
+        """(no solid is on the window in the fight, and none has a number there)"""
+        o = self.o
+        if self.fight(state):
+            keep = [not (not isinstance(q[0], str) and o["N9_SOL"] <= q[0] < o["N9_SOL"] + 16) for q in state["objs"]]
+            state = dict(state, objs=[q for q, k in zip(state["objs"], keep) if k], behind=[q for q, k in zip(state["behind"], keep) if k])
+        return super().sprites(state)
+
+
+class Check(r8pix.Check):
+    ROUND, MAP, CAGES = 9, 7, 7
+    KINDS = ("SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "ROBTOP", "MISSILE", "KID", "PRES", "TANK1", "TANK8",
+             "FLAME")
+
+    def __init__(self, prefix):
+        super().__init__(prefix)
+        self.d = Data()
+        self.o, self.e = self.d.o, self.d.e
+        self.o["N7_COVER"], self.o["N7_CAR"] = 0xF000, 0xF100
+        rom = Path(f"{self.prefix}.rom").parent
+        rom = rom if (rom / "ff_tab.inc").exists() else HERE.parents[2] / "build/rom"
+        h, at = Path(f"{self.prefix}.rom").read_bytes()[self.L["V9H9_BANK"] * 8192:], self.e["V9_ETYPE"]
+        self.ety = {t: (h[at + 4 * t] | h[at + 4 * t + 1] << 8, h[at + 4 * t + 2], h[at + 4 * t + 3]) for t in range(64)}
+        self.fixed_at = r8pix.fixed_records(rom, 7)
+        self.S, self.R, self.N9 = self.build.far(54), self.build.far(55), self.build.far(57)      # (page 0's places; the rules'; the layers')
+        self.pens = {0: self.N9["M9_PENR"], 1: self.N9["M8_PENW"], 2: self.N9["M9_PENP"], 3: self.N9["M8_PENF"]}
+
+    @staticmethod
+    def courses():
+        from r9pilot import Course9
+        return Course9
+
+    @staticmethod
+    def player():
+        import ot3_state as ST
+        import r9cmp
+        return r9cmp, ST
+
+    def course(self, mode, *a, pilot=None, **k):
+        if mode.startswith(("loose", "row")) and not pilot:
+            import r9walk
+            pilot = r9walk.Loose if mode[0] == "l" else r9walk.Row
+        return super().course(mode, *a, pilot=pilot, **k)
+
+    def begin(self, *a):
+        super().begin(*a)
+        self.lock, self.was = None, None
+
+    # --- the list
+    def man(self, p, a, out):
+        """the thug $01 with a tank on his back (gun kind 5) has pictures of his own, in his olive or in palette 8's suit"""
+        E = self.en
+        if p.b(a + E["type"]) == 1 and p.b(a + E["f1e"]) == TANK:
+            g, suit = int(p.b(a + E["flash"]) != 0), "TANK8" if self.suit(p, a) else "TANK1"
+            self.seen[f"{suit}{' green' if g else ''}"] += 1
+            out.append([self.o["N9_" + suit] + 2 * (p.b(a + E["frame"]) - 1) + (p.b(a + E["face"]) & 1), p.w(a + E["x"]), p.w(a + E["y"]), g])
+            return None
+        return super().man(p, a, out)
+
+    def suit(self, p, a):
+        return p.b(a + self.en["pal"]) == 8
+
+    def big_fire(self, p, i, t, d, x, y, sp, tk, put):
+        """a thug's flame (6); ED-209's lob (7)"""
+        if t == 6:
+            r7pix.Check.fire(self, p, i, self.L["eb_tab"] + 16 * i, t, d, x, y, sp, tk, put)
+        elif t == 7:
+            self.lob(p, i, d, x, y, sp, tk, put)
+
+    def lob(self, p, i, d, x, y, sp, tk, put):
+        self.seen["a lob that nobody draws"] += 1
+
+    def grid(self, p):
+        """layer A's beams and the spike by the fixed fighters' bytes: those that touch the window"""
+        out, S = [], self.S
+        there, left = p.e(S["m8_gf"], 12), p.e(S["m8_left"])[0]
+        for r, (t, x, y) in enumerate(self.fixed_at):
+            if t not in r8pix.GRID:
+                continue
+            f, top = self.fixed(p, r), y - p.w(self.L["cam_y"]) - 36 - (111 if t == 0x18 else 79)
+            f = f if 1 <= f <= 5 else 0
+            if top >= 212 or top + 16 * (7 if t == 0x18 else 5) <= 0:
+                continue
+            if (g := there[GF[r]]) != f:                        # (a blank has time for so many; what waits comes with the next picture)
+                self.seen[r8pix.GRID[t] + " that waits for the next blank"] += 1
+                if left >= (S["M8_LBEAM"] if t == 0x18 else S["M8_LSPIK"]) or self.waits.get(r) == p.tick - 1:
+                    self.bad("the grid", p, f"record {r}: {g} for {f}, {left} lines left")
+                self.waits[r], f = p.tick, g
+            if f:
+                self.seen[r8pix.GRID[t]] += 1
+                out.append([r8pix.GRID[t], x, y, f])
+        return out
+
+    # --- the layers
+    def layers(self, p, cam, st):
+        (ax, ay), (bx, by) = self.d.scrolls(st)
+        bank = {"shaft": 1, "row": 0, "fight": 3, "end": 0}[st["place"]]
+        if self.d.power(st):
+            bank, ax, ay = 2, 0, self.R["M8_PWS"]
+        want = {"layer A's bank": bank, "layer A's y": ay & 511, "layer B's y": by & 511, "layer A's x": ax & 511, "layer B's x": bx & 511,
+                "bank 3": bytes(int(v) for v in self.d.w("n9_b3" + self.d.owner3(st)))}
+        self.same(p, cam, want, self.pens[3] if bank == 3 else 0)
+
+    def part(self, p, cam):
+        """which part the picture is by the rules' bytes (msx/v9k/v9part9.asm's word, ED-209's end), the city by the camera; what the layers hold unseen must be whole by then"""
+        S, R, o = self.S, self.R, self.o
+        ask, before = p.b(R["m9_ask"]), lambda k: p.s[S[k]]                                                  # (as this picture's drawing began)
+        if ask < 2:
+            place = "shaft" if cam[1] >= 265 else "row"
+        else:
+            place = "end" if ask == 3 or p.b(R["e5_on"]) >= 2 and p.b(R["e5_die"]) == 0xFF else "fight"
+            if place == "end" and before("m9_fe") != 15:
+                self.bad("the run's names", p, f"{before('m9_fe')} of 15 when the fight's picture goes")
+                place = "fight"
+        self.lock = p.tick if place == "fight" and self.lock is None else None if ask < 2 else self.lock
+        if (got := PARTS[p.e(S["m9_pt"])[0]]) != place:
+            self.bad("the picture's part", p, f"{got} for {place}, camera {cam}")
+        if self.was is not None and p.b(R["m9_shown"]) != self.was:         # (what the rules are told: the part of the picture that is on the screen)
+            self.bad("m9_shown", p, f"{p.b(R['m9_shown'])}, the last picture's part is {self.was}")
+        self.was = PARTS.index(got)
+        fr = p.e(S["m9_fr"])[0]
+        st = {"cam": list(cam), "place": place, "grid": [], "robots": [], "city": place == "end" or cam[0] >= o["N9_CITYCX"]}
+        if st["city"] and place == "row" and before("m9_fr") != 14:
+            self.bad("the front's names", p, f"{before('m9_fr')} of 14 at camera {cam}")
+            st["city"] = False
+        if place == "row" and not st["city"]:
+            st["hands"] = 2 * fr
+        since = p.tick - self.lock if self.lock is not None else 0
+        st["men"] = place == "end" or place == "row" and cam[0] >= o["N9_SCNCX"] or place == "fight" and since < self.N9["M9_MEN"]
+        if place == "shaft":
+            st["grid"] = self.grid(p)
+        elif place == "fight":
+            st["robots"] = self.big(p)
+        self.arn[place + (", the city" if st["city"] else "") + (", POWER" if self.d.power(st) else "") + ", bank 3 " + self.d.owner3(st)] += 1
+        self.layers(p, cam, st)
+        st["fight"] = place in ("fight", "end")
+        return st, place == "shaft"
+
+    def big(self, p):
+        return []                                               # (ED-209: step ot5's)
+
+    def births(self, p):
+        r7pix.Check.births(self, p)
+
+    def fire(self, p, i, a, t, d, x, y, sp, tk, put):
+        r7pix.Check.fire(self, p, i, a, t, d, x, y, sp, tk, put)
+
+    def poke(self, m, n):
+        if self.drift and n >= self.a:
+            m.L.m_shift(m.m, 0, int(self.drift * 2736))
+        return r7pix.Check.poke(self, m, n)
+
+    def places(self, p, objs, cam, fight):
+        """round 8's rules for a turret and a dome robot under the HUD's lines; the solids of the shaft have no number in the fight (the model leaves them out)"""
+        return super().places(p, objs, cam, False)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("prefix")
+    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/ot2/r9pilot.py, or looseN, rowN (r9walk.py)")
+    ap.add_argument("--after", type=float, default=0.0)
+    ap.add_argument("--idle", type=int, default=20)
+    ap.add_argument("--from", dest="a", type=int, default=1)
+    ap.add_argument("--to", dest="b", type=int)
+    ap.add_argument("--step", type=int, default=1)
+    ap.add_argument("--noise", type=int, default=0)
+    ap.add_argument("--opl", type=int, default=0)
+    ap.add_argument("--drift", type=float, default=0.0)
+    ap.add_argument("--show", type=int, default=6)
+    ap.add_argument("--bad", type=Path)
+    for k in ("gate", "die", "arcade"):
+        ap.add_argument("--" + k, action="store_true")
+    z = ap.parse_args()
+    fail = 0
+    for run in z.runs:
+        c = Check(z.prefix)
+        c.drift = z.drift
+        if not run.startswith("n9"):
+            c.course(run, z.a, z.b or 10 ** 6, z.step, z.noise, z.opl, 8 if z.bad else 0, z.after, idle=z.idle)
+        else:
+            c.play(run, z.a, z.b, z.step, z.gate, z.noise, z.opl, z.die, 8 if z.bad else 0, z.arcade)
+        fail += report(c, run, z.show)
+        if z.bad and c.sheet:
+            r7pix.sheet(c.sheet, z.bad.with_name(f"{z.bad.stem}_{run}{z.bad.suffix}"))
+    return 1 if fail else 0
+
+
+def report(c, run, show=6):
+    r = c.res
+    bad = [q for q in r if q[3]]
+    print(f"{run}: ticks {c.a}-{c.lg.n}: {len(r)} pictures ({sum(q[5] for q in r)} frames), camera y {min((q[2][1] for q in r), default=0)}-{max((q[2][1] for q in r), default=0)}, x to {max((q[2][0] for q in r), default=0)}: "
+          f"{len(r) - len(bad)} equal to the model in every dot, {len(bad)} not; lines over 16 in {sum(q[7] > 16 for q in r)}, the most {max((q[7] for q in r), default=0)}"
+          + (f"; ended: {c.lg.end[-300:]}" if c.lg.end else "") + (f"; notes: {c.lg.notes[:200]}" if c.lg.notes else ""))
+    for q in bad[:show]:
+        print(f"    tick {q[1]} camera {q[2]}: {q[3]} dots in {q[8]}")
+    if c.nwin:
+        print(f"  {len(c.nwin)} frames of windows, each dot the picture's or black: ticks {sorted(set(c.nwin))}"[:300])
+    for k, v in c.err.items():
+        print(f"  WRONG {k}: {v}; first", *[f"\n      {t}: {w}" for t, w in c.first[k][:show]])
+    if c.arc:
+        print(f"  equal to the model's picture of MAME's own tick: {c.arc['equal']} of {c.arc['ticks']}")
+        print("  in both lists:", dict(sorted(c.both.items())))
+        for k, v in sorted(c.alone.items()):
+            print(f"    {k[0]}: {k[1]} {v}; first", *c.alonex[k][:show // 2])
+        for k, v in sorted(c.arc.items()):
+            if k.startswith("the grid"):
+                print(f"    {k} {v}", *(c.alonex[k][:show] if k in c.alonex else ()))
+        print("  the first that stands in another order:", {f"{k[0]} before {k[1]} in MAME" if k != "lists" else k: v for k, v in c.orders.most_common(8)})
+    print("  parts:", dict(c.arn))
+    if c.tint:
+        print("  the play in a colour of the HUD's, in pictures:", dict(sorted(c.tint.items())), "; the most dots:", sorted(c.tints, key=lambda q: -q[3])[:3])
+    if c.lost:
+        print("  past a line's 16th sprite, in pictures:", dict(sorted(c.lost.items())))
+    print("  seen:", dict(sorted(c.seen.items())))
+    sys.stdout.flush()
+    return bool(bad or c.err)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
