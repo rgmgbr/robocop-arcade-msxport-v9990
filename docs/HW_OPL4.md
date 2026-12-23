@@ -269,9 +269,10 @@ Of later rounds only, so not asked yet: $21, $27, $39 and the voice $4B ($11, $1
 | $11, the flame; $28, the turrets' and the snipers' shot; $10, the troopers'; $0F, the gunmen's | $70B4 (proj_spawn) | the rows that they have on the other maps and in the MSX2 edition, whole |
 | $0A, the boss's cannon; $14, his lob | $70B4, in the same tick as his stomp $20 ($B9D6) | the stomp takes the one slot in that tick; the rest of the shot, from its 1,310th sample on (0.17 s), is asked for 5 ticks later as the row $36 or $34 (msx/boss5.asm b5s4). In three fights with an OPL4 his cannon is heard for 20.3 s, where it was never, and his lob for 19.7, where it was 7.0 |
 | $0F four or six times in a tick, the gunmen at their windows | $70B4, 25 ticks with six in MAME's runs, 13 with four | asked for once (msx/v9k/v9gate5.asm j7i_sf, this round alone): the arcade's driver, too, sounds the last command that it has read. Where the V9958's blank takes one request a frame (C6 (c)) the other five had kept what came behind them waiting for up to 0.11 s |
+| $10 with each trooper's bullet | $70B4, 2,343 times in MAME's runs | asked for with the bullet alone (msx/v9k/v9gate5.asm j7i_tq, this round alone): the trooper's own request (msx/far10.asm o8_shot) had been a second one for every shot, and sounded alone for 321 of 2,781, from out of the view, whose bullet is never born: the arcade is silent there (9 of the 321 fell on a tick with a shot of the arcade's) |
 | $05, the coin | the coin slot | no coin slot here |
 
-Known, small, shared with other rounds, so left: a trooper (type $08; rounds 4 and 5 too) asks for $10 himself beside the bullet's own request (msx/far10.asm o8_shot), so 33 of 289 shots from out of the view, whose bullet is never born, sound here and not in the arcade; the clear's first voice
+Known, small, shared with other rounds, so left: rounds 4 and 5 keep the troopers' second request for $10; the clear's first voice
 comes 42 ticks after the boss's stop also when RoboCop is in the air then, where the arcade waits for his landing (22 ticks later in the one run that has it).
 
 **One slot.** The arcade's effects have the YM2203's six voices; the port's one slot of the SCC plays one at a time, by voice and priority (msx/sound.asm pq_row). So an effect may be cut by a newer one there
