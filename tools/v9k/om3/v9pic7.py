@@ -68,6 +68,7 @@ class Data(P4.Data):
         self.boss = n.reshape(16, o["N7_BH"], o["N7_BW"])
         self.bdx, self.bdy = w("n7_bdx"), w("n7_bdy")
         self.brun = [self.parse(bytes(w(k)), 0)[0] for k in ("n7_bplain", "n7_bgreen")]
+        self.green, self._sw, self.sc = bytes(w("n7_bgreen")), {}, C.equates(g / "v9k_scenes.inc")
         self.lt0 = self.brun[0][0][1]                                          # (the run's first entry: entry k from line V9_BL_LT + 1 + k - lt0 on)
         self.gmap = np.array([w(f"N7_GMAP{b}") for b in range(4)])
         self.gmap_last = np.array(w("N7_GMAP1L"))
@@ -215,20 +216,17 @@ class Data(P4.Data):
     def colours(self, state, hud=True):
         """The 64 colours (5 bits) of each line as the bands leave them; hud False: the play's alone."""
         banks, n = self.pal.copy(), self.scene(state["cam"])
+        sw, at = self.swram(n), self.e["V9_SW_BLANK"]
         if hud:                                                                # the blank's runs, with the scene's bytes in them
-            raw = bytearray(self.h[self.e["V9_SW_BLANK"]:self.e["V9_SW_MID"]])
-            for at, c in zip(self.b1at, self.four[n]):
-                raw[at:at + 3] = bytes(int(v) for v in c)
-            for b, e, cols in self.parse(bytes(raw), 0)[0]:
+            for b, e, cols in self.parse(sw, 0)[0]:
                 banks[b, e:e + len(cols)] = cols
         else:
             banks[1, self.free1()] = self.four[n]
         banks[0] = self.scenes[n][1]
         if not hud:
             banks[0, 14:16] = self.under[n]                                    # (the scenes as the blank writes them hold the top group's two)
-        mid = self.run("V9_SW_MID", "V9_SW_LOW")
-        assert mid[0][:2] == (0, 14) and self.o["N7_SC_MIDAT"] == self.e["V9_SW_MID"] - self.e["V9_SW_BLANK"] + 3
-        mid[0] = (0, 14, self.under[n])                                        # (the engine's copy at the scene's change)
+        mid = self.parse(sw, self.e["V9_SW_MID"] - at)[0]
+        assert mid[0][:2] == (0, 14)
         if hud and self.weapon3(state):
             e = self.hud_e["N7_WPENT"]
             banks[e >> 4, e & 15] = self.icon_col[:3]
@@ -243,10 +241,34 @@ class Data(P4.Data):
                     k += 1
         band(self.o["N7_BL_MID"], mid)
         if self.at_place(state):                                               # the boss's entries, the traffic light's band
-            band(self.e["V9_BL_LT"], self.brun[bool(state.get("boss") and state["boss"][4])], True)
+            lt = self.e["V9_SW_LT"] - at
+            if state.get("boss") and state["boss"][4]:                         # (a hit: the green run's bytes in the other's place)
+                sw = sw[:lt] + self.green + sw[lt + len(self.green):]
+            band(self.e["V9_BL_LT"], self.parse(sw, lt)[0], True)
         if hud:
             band(self.e["V9_BL_LOW"], self.low_runs[self.stretch(state["cam"][0])])
         return out
+
+    def swram(self, n):
+        """The bands' runs as they stand in the engine's RAM (SWRAM: the head's bytes from V9_SW_BLANK to V9_ROBO) once scene n has come: the copies of
+        msx/v9k/v9ovf.asm's scn_apply, those to the traffic light's old runs too, then round 7's own two."""
+        if n not in self._sw:
+            e, c = self.e, [bytes(int(v) for v in q) for q in self.scenes[n][1]]
+            r = bytearray(self.h[e["V9_SW_BLANK"]:e["V9_ROBO"]])
+
+            def put(at, raw):
+                r[at:at + len(raw)] = raw
+            put(e["V9_SW_DIRD"] - e["V9_SW_BLANK"], c[1] + c[2])
+            put(self.sc["SC_BLK_OFF"], b"".join(c[3:16]))
+            put(self.sc["SC_MID_OFF"], c[14] + c[15])
+            s, d = e["V9_LT_S1"], e["V9_LT_D1"]
+            put(d, r[s:s + 3])
+            put(d + 5, r[s + 9:s + 15])
+            put(self.o["N7_SC_MIDAT"], bytes(int(v) for q in self.under[n] for v in q))
+            for at, q in zip(self.b1at, self.four[n]):
+                put(at, bytes(int(v) for v in q))
+            self._sw[n] = bytes(r)
+        return self._sw[n]
 
     def free1(self):
         """Bank 1's entries that the scenes hold, from their places in the blank's runs."""

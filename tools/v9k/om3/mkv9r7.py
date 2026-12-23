@@ -229,15 +229,16 @@ def main():
     d = M3.run_bytes(lows["A"]["runs"])
     head[E4["V9_SW_LOW"]:E4["V9_SW_LOW"] + M3.LOW_MAX] = d + bytes(M3.LOW_MAX - len(d))
     still = M2.run_bytes([(1, 1, [[int(v) for v in fb[1][1]]])])             # (the car needs no band: a write that changes nothing)
-    n = E4["V9_SW_LT"] - E4["V9_SW_CAR"]
-    head[E4["V9_SW_CAR"]:E4["V9_SW_LT"]] = still + bytes(n - len(still))
     e0, ne = fit["own"]                                                       # the boss's entries: the traffic light's band, line V9_BL_LT
     e1 = e0 - B0.LEAD                                                         # (the run's first entries stay as they are)
     assert e1 > 0 and (fit["banks"][nw - 1:, e1:e0] == fit["flash"][e1:e0]).all()
     runs_b = [M2.run_bytes([(0, e1, [[int(v) for v in c] for c in q[e1:e0 + ne]])]) for q in (fit["banks"][nw], fit["flash"])]
-    n = E4["V9_ROBO"] - E4["V9_SW_LT"]
-    assert E4["V9_BL_LT"] == B0.BAND and all(len(q) <= n for q in runs_b), (len(runs_b[0]), n)
-    head[E4["V9_SW_LT"]:E4["V9_ROBO"]] = runs_b[0] + bytes(n - len(runs_b[0]))
+    # His run stands right after the car's, not at round 4's V9_SW_LT: a scene's change (msx/v9k/v9ovf.asm scn_apply, which every round runs) copies
+    # nine bytes of the scene's colours to the light's old runs, SWRAM + V9_LT_D1 on, and would write over his there.
+    sw_lt, n = E4["V9_SW_CAR"] + len(still), E4["V9_ROBO"] - E4["V9_SW_CAR"]
+    d = still + runs_b[0]
+    assert E4["V9_BL_LT"] == B0.BAND and len(set(map(len, runs_b))) == 1 and sw_lt + len(runs_b[0]) <= E4["V9_SW_BLANK"] + E4["V9_LT_D1"], (sw_lt, len(d))
+    head[E4["V9_SW_CAR"]:E4["V9_ROBO"]] = d + bytes(n - len(d))
     (NEW / "v9k_scenes.inc").write_text(scenes_inc(banksh, banks0, b1s))
     shared = [e for e in range(1, 16) if (banks0[:, e] == banks0[0, e]).all()] or list(range(1, 16))
     rm1 = [0] + [shared[i] for i in M2.near(fb[1][1:], banks0[0][shared])]
@@ -327,7 +328,7 @@ def main():
     HD.icon_inc(NEW)
     gm, gm_last, gm_rep = flash_maps(bk)
     tm = top_map(bk, b1s[-1], fb[2])
-    lab.update(NREC=len(recs), NKEY=len(stk), NSTORE=KEND, NCELL=C.OWN7 + len(own), MAP=5, HPB2=lows["A"]["banks"][0], HPB3=lows["A"]["banks"][1],
+    lab.update(SW_LT=sw_lt, NREC=len(recs), NKEY=len(stk), NSTORE=KEND, NCELL=C.OWN7 + len(own), MAP=5, HPB2=lows["A"]["banks"][0], HPB3=lows["A"]["banks"][1],
                FA_N=js["patterns"]["front7"]["raw"], BA_N=js["patterns"]["back7"]["raw"], FC_C0=C.WX0 // 8, FC_N=C.COLS, BC_C0=C.WX0 // 8, BC_N=LY.BCOLS, BC_I0=C.COLS,
                SCROLL_Y=(C.CY + J.WIN0) & 511, SCROLL_YB=(C.BWY + J.WIN0) & 511, KA1=KA, KA2=KA2, KB2=KB2, KB1=KB1, KA1_N=min(len(order), nA), KA2_N=0, KB2_N=0, KB1_N=max(0, len(order) - nA))
     lab.update({f"RM1_{i}": v for i, v in enumerate(rm1)})
@@ -405,7 +406,7 @@ def write_objects(bk, L, fit, runs_b, gm, gm_last, gm_rep, tm, at_m, b1at, mid_a
           f"N7_BW:          equ {B['w']}", f"N7_BH:          equ {B['h']}", f"N7_BNB:         equ {2 * B['w'] * B['h']}", f"N7_BPAT0:       equ {LY.A_BLOCKS[0][0]}", f"N7_BPAT1:       equ {LY.A_BLOCKS[1][0]}",
           "n7_bdx:         db " + ",".join(str(B["at"][(face, f)][0]) for face in (0, 1) for f in range(1, 9)), "n7_bdy:         db " + ",".join(str(B["at"][(face, f)][1]) for face in (0, 1) for f in range(1, 9))]
     o += [f"; --- his colours: bank 0's entries {e0} to {e0 + ne - 1} below the window's line {B0.BAND}, his alone there: the run of the traffic light's band (V9_BL_LT, V9_SW_LT: the",
-          "; head holds the plain one), on from the blank that switches the layers to the end of the round. A hit: n7_bgreen's bytes in the run's place,",
+          "; head holds the plain one, round 7's V9_SW_LT), on from the blank that switches the layers to the end of the round. A hit: n7_bgreen's bytes in the run's place,",
           "; all of him turns green and nothing else does. (a count, a run's register and length, then R, G, B of each)",
           f"; Entry {e0} is his from line {B0.his_from(e0, e0)} on, entry {e0 + ne - 1} from line {B0.his_from(e0 + ne - 1, e0)}; his first line is {B0.BOSS_TOP}. The run's first {B0.LEAD} entries, {e0 - B0.LEAD} to {e0 - 1}, are written as they are,",
           "; to put his later: the far building beside him keeps its blue as low as it can",

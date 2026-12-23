@@ -99,7 +99,7 @@ def check_shared(t, r):
     for k in ("EB", "SH", "GR", "EBD", "EBF", "W1"):
         t.assertEqual(r.e[f"V9_{k}_BASE"], e4[f"V9_{k}_BASE"], k)
         t.assertNotEqual(r.ent[r.e[f"V9_{k}_BASE"]], 0xFFFF, k)
-    for k in ("V9_ROBOG", "V9_BODYG", "V9_PAL", "V9_SW_BLANK", "V9_SW_MID", "V9_SW_LOW", "V9_SW_CAR", "V9_SW_LT", "V9_BL_LT", "V9_ROBO", "V9_BODY", "V9_ETYPE", "V9_KA1", "V9_KB1"):
+    for k in ("V9_ROBOG", "V9_BODYG", "V9_PAL", "V9_SW_BLANK", "V9_SW_MID", "V9_SW_LOW", "V9_SW_CAR", "V9_BL_LT", "V9_LT_D1", "V9_ROBO", "V9_BODY", "V9_ETYPE", "V9_KA1", "V9_KB1"):
         t.assertEqual(r.e[k], e4[k], k)
     h4, at = (G4 / "v9h.bin").read_bytes(), r.e["V9_PAL"] + 48
     t.assertEqual(r.raw[at:at + 144], h4[at:at + 144])                              # banks 1 to 3 (the last scene's four of bank 1: its record's)
@@ -213,7 +213,14 @@ def check_boss(t, r):
     plain, green = (swaps(bytes(r.w(k)), 0) for k in ("n7_bplain", "n7_bgreen"))
     e0, ne, line = r.o["N7_BENT"], r.o["N7_BENTN"], r.e["V9_BL_LT"] + 1
     t.assertEqual((plain[1], green[1]), (r.o["N7_BRUNN"], r.o["N7_BRUNN"]))
-    t.assertLessEqual(plain[1], r.e["V9_ROBO"] - r.e["V9_SW_LT"])
+    _, car = swaps(r.raw, r.e["V9_SW_CAR"])
+    t.assertGreaterEqual(r.e["V9_SW_LT"], r.e["V9_SW_CAR"] + car)
+    # a scene's change (msx/v9k/v9ovf.asm scn_apply) copies 3 bytes to SWRAM + V9_LT_D1 and 6 more two bytes on, on every round: never into his run
+    at = r.e["V9_SW_LT"] - r.e["V9_SW_BLANK"]
+    t.assertEqual(set(range(at, at + plain[1])) & {r.e["V9_LT_D1"] + i for i in (0, 1, 2, 5, 6, 7, 8, 9, 10)}, set())
+    t.assertLessEqual(r.e["V9_SW_LT"] + plain[1], r.e["V9_ROBO"])
+    for n in range(len(r.d.scenes)):                                                # and as the engine's RAM holds it once each scene has come
+        t.assertEqual(r.d.parse(r.d.swram(n), at)[0], r.d.parse(bytes(r.w("n7_bplain")), 0)[0], n)
     t.assertEqual(r.raw[r.e["V9_SW_LT"]:][:plain[1]], bytes(r.w("n7_bplain")))       # the head holds the plain one
     keys = [k for k, _ in plain[0]]
     t.assertEqual(keys, [(0, i) for i in range(keys[0][1], e0 + ne)])
