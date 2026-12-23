@@ -84,6 +84,7 @@ b6v_on: cp 2
         ld (mus_q),a
         ld hl,FAR_AT
         call b6_l29
+        call m8_bck             ; (oc7) who is alive on 4F to 6F waits outside again (msx/v9k/v9hud8.asm)
         ld a,C6_HP/8            ; (hud_enemy_init: the bar's cell is $2C's energy >> 3, the last made: 3, so that $2A's 50 fill its eight from 24 up)
         ld (b_step),a
         ld a,1

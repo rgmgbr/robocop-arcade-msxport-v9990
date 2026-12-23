@@ -417,6 +417,17 @@ class Check(r7pix.Check):
         n = int.from_bytes(p.s[S["m8_qp"]:S["m8_qp"] + 2], "little") - S["M8_NQ"]
         return n
 
+    def group(self, p, hud, power, cam):
+        """(step oc7) the HUD's entries lead the table; those that layer A shows are off the window in their places, their cells still named, and no other of the HUD's is"""
+        self.seen["POWER in layer A" if power else "POWER in sprites"] += 1
+        if p.e(self.S["m8_pw"])[0] != power:
+            self.bad("who shows POWER", p, f"{p.e(self.S['m8_pw'])[0]} for {power}, camera {cam}")
+        sat = [tuple(p.e(0x3400 + 4 * k, 4)) for k in range(len(hud))]                                       # (y less 1, cell, x, bank and flags)
+        away = [h for h in hud if power and self.d.of_layer(h)]
+        real = sorted((x, a >> 6, c >= 224) for y, c, x, a in sat if y == 0xE0 and a & 0x10)
+        if real != sorted((h[0], 2, True) for h in away) or sorted((y, x) for y, c, x, a in sat if not a & 0x10) != sorted((h[1] - 1 & 255, h[0]) for h in hud if not any(h is q for q in away)):
+            self.bad("the HUD's entries", p, f"{sat} for {[h[:2] for h in hud]}, layer A's {[h[:2] for h in away]}; camera {cam}")
+
     def look(self, p, frames):
         S = self.S
         cam = (p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]))
@@ -444,9 +455,10 @@ class Check(r7pix.Check):
         self.seen["TIME red"] += st["red"]
         self.seen["POWER red" + " in the fight" * fight] += p.b(self.L["r_energy"]) < 8
         st["clear"] = p.e(self.build.far(34)["V9P_HUDC"] + 3)[0] == 27                            # (the HUD's call is FAR34's sc_hud: FAR_AT+27)
-        hud = self.d.hud(st)
+        hud, power = self.d.whole_hud(st), self.d.power(st)
+        self.group(p, hud, power, cam)
         ns = p.e(0x3915)[0]
-        real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)), [b and near for b in beh])
+        real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)), [power or b and near for b in beh])
         k = next((i for i in range(max(len(real), len(exp))) if i >= len(real) or i >= len(exp) or real[i][:2] != exp[i][:2] or real[i][3] != exp[i][3]
                   or not (exp[i][4] or real[i][2] in (exp[i][2], 0xFFF))), None)
         if k is not None:
