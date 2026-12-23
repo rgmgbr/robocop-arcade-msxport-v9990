@@ -61,7 +61,7 @@ RJ_AH:     equ MAPRAM+236       ; 8 words: pictures drawn at ages 0-7 (7: 7 or m
 DL:        equ RB_PQ+1+RB_PQN   ; (M6S2b) the list in RAM of its own after map 6's RB_PQ (CB56h; maps 5-6: msx/equ.inc
                                 ;   BU_DL), so x_rb_tick no longer drains it on map 6: RB_SAV is the blocks' alone
         else
-DL:        equ RB_SAV           ; (RD2) the list
+DL:        equ RB_SV0           ; (RD2) the list
         endif
 DL_N:      equ DL               ;   its items
 DL_I:      equ DL+1             ;   the item being drawn
@@ -82,11 +82,11 @@ DS_Y:      equ DW_VY
 RJ_S0:     equ 13*16            ; the slots held: rows 13-15, columns 0-10 (from the first robot on: rj_hold)
 RJ_SC:     equ 11
         if M6_ON                ; (M6b3) RB_SAV and its list DL in maps 2-7's free C760h-C8FFh, after the fighters' stream
-        if (RJR_END > RB_SAV) | (RB_SAV < FF_SEND) | (DL < RB_PQ+1+RB_PQN) | (DL_END > PAL_RAM+02D0h) | (DL > BU_DL) | (DL < BU_DL) | (RB_SAV+SL_LEN > RJB) | (RJB_END > BU_P) | (BU_H+4 > PAL_RAM) | (RB_BLK < FF_SEND)
+        if (RJR_END > RB_SV0) | (RB_SV0 < FF_SEND) | (DL < RB_PQ+1+RB_PQN) | (DL_END > PAL_RAM+02D0h) | (DL > BU_DL) | (DL < BU_DL) | (RB_SV0+SL_LEN > RJB) | (RJB_END > BU_P) | (BU_H+4 > PAL_RAM) | (RB_BLK < FF_SEND)
         error "msx/rbjob.inc: the robots' RAM meets FF_RAM, RB_SAV meets the stream or PAL_RAM, or DL meets RB_PQ or vf_dn (PAL_RAM + 2D0h)"
         endif
         else
-        if (RJR < RB_SAV+SL_LEN) | (RJR_END > FF_RAM) | (DL_END > RJR)
+        if (RJR < RB_SV0+SL_LEN) | (RJR_END > FF_RAM) | (DL_END > RJR)
         error "msx/rbjob.inc: the robots' RAM meets RB_SAV, its list or FF_RAM"
         endif
         endif

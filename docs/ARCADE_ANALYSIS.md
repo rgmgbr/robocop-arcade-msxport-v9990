@@ -879,8 +879,8 @@ record whenever the inputs, state or frames shown change).
     at (x +- 4 by its speed's sign, y + 1) and turns back where that is not solid (unless +$37
     bit 0): this keeps the ledge thugs on their ledge; asked to jump (+$2D), it probes (x +- 14,
     y - 50) for a wall (turned back there) and else jumps: half its x speed, y speed -10, in the
-    air. The gravity and the landing are `obj_after`'s, with its ground probes at $79A2 (still to
-    read: seed $79A2 first; it is not a Ghidra function).
+    air. The gravity and the landing are `obj_after`'s, with its ground probes at $79A2 (read
+    2026-12-22: "Read for round 7's rules", below).
   - Stage 1's scripts: v1 (1 to 96 px, 5 for 2, 4 for 12, 9 on), v3 (10 into view, 6 a jump,
     5, 4, 9), v4 on the ledge (11 for 29 ticks, 5 for 2, 4 for 12, 8: again). v2: 1, 7 for 8, 4,
     9; v5: 5 for 16, 4, 8.
@@ -1842,6 +1842,42 @@ spawned just before her, under one trigger (obj_spawn, REA).
     points;
   - pictures (palette 0): frames 1-4 cells $836-$833, frames 5-7 cells $834-$836 with the piece's flip
     bit; 12-14 x 15 px each. Its shells ($3893E[5] to $38992: cells $6A5-$6A8) are thin red streaks.
+
+**Read for round 7's rules** (OM4A, 2026-12-22; REA, each held against OM1's runs of MAME by tools/v9k/om4/r7cmp.py; the runs'
+names and ticks in brackets).
+- **The aim in 16 ways** (`dir16_up` $11A46: 0 up, 4 right, 8 down, 12 left; the turrets' and the troopers' pictures and shots):
+  it divides |dy| by |dx|, then the remainder itself, not the remainder x 65536, by |dx|. The fraction is lost, and only the
+  whole quotient q counts: 0 level, 1 two steps from the level, 2 to 5 three, 6 and more straight up or down. One step never comes.
+  dx 0: up when he is above it, else right. dy 0: right, or straight down when he is to its left. Tables: $11ACA (1287, 383, 171,
+  50, 50), $11AD4 (50, 171, 383, 1287, 1287), the quarters $11ADE (4, 0, 8, 12) and $11AE6 (8, 4, 12, 0). A turret's shots go across
+  where the exact slope would send them down (n7p 166), a trooper's too (n7q 398).
+- **The ground under an object** (`obj_after` $76AE; its lists by type at $79A2: the wall probe's distance, a count, the landing
+  probes' offsets). People ($7A5C): 10; three, x + 9, x, x - 9. The grenade $1E ($7AB2): 5; two, x + 4, x - 4.
+  - The first probe that finds a solid cell decides, and its cell tells whether it is a belt: a thrower whose x + 9 is over the floor
+    past the belt's end stands still on it (n7q 571, x 1432). The belt takes an object its 2 px in the tick in which it lands, and a
+    grenade in the tick of its end (n7s 1513).
+  - `ground_probe` spoils A1, the list's pointer, at a cell 0 alone; a missing block and every other cell leave it. Beside map 5's
+    bridge no cell is 0, so a grenade rolls 10 px past the bridge's end (n7s 1658); on maps 3 and 4 its second probe is x + 2 instead.
+  - A dying $02 lands on cells $81 and on solids ($181, $281) only: on crate 7's top (n7n, y 447), on the first flight's steps.
+  - A grenade in the air passes the cells $86 and $87 beside crate 8 and lands on the street at 495; one that rolls comes up at 479.
+- **`punch_ok` ($4CF6) on map 5:** 1 for $01, $02, $08, $0F, $1C, $1D, $2B and $2D, 0 for $17, $1B and $1F: his attack 3 to 27 px from
+  a turret or a spike is a shot.
+- **`task_17` ($7192), the rest of it:** +$20 counts a shot's ticks; a flame (type 6) is gone at 16, before its move: 15 moves. A
+  spark (+$1F) counts down without a move. Only a cell $81 or a solid stops a shot, not the belt, not the steps $86 and $87; nothing stops a
+  flame. A shot moves in the tick in which it is fired, at its own speed: the sniper's and the cannon's 64, a flame's 32 ($01) or 22 ($02), the
+  lob's 24, the turrets' 16, the others' 22. A hit sets +$1F = 4 ($2261), but for type 6 bit 0 of +$27: a flame costs him 10 once
+  and flies on through him.
+- **Two tables:** 20 places for the shots, 30 for the objects, the grenades ($1E) among these. A full table loses whoever comes.
+- **The object that loses a tick:** `task_19`'s loop takes its count at the start. Where an object makes another in a later free
+  place, the last one of the table has no turn in that tick (n7s 2357, a thug's walk; troopers of n7s and n7t a tick behind their
+  squadron). Nothing in a record tells it: it goes by who has which place.
+- **The explosions' places** ($5136 by type, from the object's): $08 (0, -12), $13 (0, -24), $1C (0, 0), $12, $17, $1E and $1F (0, 8).
+  A dying $08 or $1C is not drawn while its first one shows.
+- **A solid struck out of the view** becomes its item only when the view comes to it (`solid_draw`, as in "A slip that pays points"
+  above): crate 8 at (896, 479). `shot_w3_solids` marks one a tick.
+- **After his continue** the game stands still for 34 ticks: he draws his gun, and the objects and the shots wait.
+- **$FF800A** counts the main loop's waits: after a slow stretch its parity against the ticks is any (the robots' two walk pictures
+  go by it).
 
 **The bosses.**
 - **Map 3: $16, $14 and $01 v5** (`boss3_spawn` $A518: $16 v1 at (1855, 431), palette 1, energy 30 /

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Every routine that a tick of round 5 can reach and that touches page 0 (nf4, 2026-12-19): a static list, with why each is right (WHY).
+"""Every routine that a tick of round 5 or 7 can reach and that touches page 0 (nf4, 2026-12-19; round 7: om4): a static list, with why each is right (WHY).
 
 In a tick page 0 is the rules' page (msx/v9k/v9rul5.inc), in a picture the renderer's. Shared code that a tick calls and that reads,
 patches or calls the renderer's page 0 finds the rules' there: STAGE CLEAR's letters were lost that way. tools/v9k/jy10/p0chk.tcl tells
 what a run does; this tells what no run has done yet.
 
-    p0list.py [--from LABEL ...] [--lines]        (the newest build in build/rom, D4 or not, for the addresses; --lines: the source lines too)
+    p0list.py [--round 5|7] [--from LABEL ...] [--lines]   (the newest build in build/rom, D4 or not, for the addresses; --lines: the source lines too)
 
 Exit 1 when a routine is in the list that WHY does not know: read it, then mend it or write there why it is right.
 
@@ -25,10 +25,14 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tools/v9k")]
 import rul4                                                     # noqa: E402
 import stublint as S                                            # noqa: E402
 
-TYPE5 = "FAR43"                                                  # round 5's own code for page 1 (msx/v9k/v9gate5.asm)
-TYPE, BOSS = "FAR44", "FAR25"                                    # round 5's type bank and its crane's: every entry of theirs is a way in too
+ROUNDS = {5: ("FAR43", "FAR44", "FAR25", rul4.SPEC5),             # a round's own code for page 1 (msx/v9k/v9gate5.asm; round 7's is it with J7B 1), its type bank
+          7: ("FAR47", "FAR48", "FAR46", rul4.SPEC7)}            # and its boss's: every entry of theirs is a way in too; its rules' page
+TYPE5, TYPE, BOSS = ROUNDS[5][:3]
+ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47"}   # (one source in two banks)
+FLAGS = {"FAR6": (0, 0, 0), "FAR40": (1, 0, 0), "FAR44": (0, 1, 0), "FAR48": (0, 1, 1), "FAR43": (0, 1, 0), "FAR47": (0, 1, 1)}     # J4B, J5B, J7B (tools/mkrom.py)
 WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
-OTHER = {"FAR6", "FAR40", "FAR24", "FAR36"}                      # the other rounds' type banks and gates: never at A000h in round 5's ticks
+OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36"}                     # the other rounds' type banks and gates: never at A000h in this round's ticks
+OTHER = OTHERS | {"FAR47", "FAR48", "FAR46"}
 STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump": "a ret in round 5 (j5_hook)", "robo_sprites": "never run in this edition", "x_mg_tick": "map 4's magnets",
         "picture": "the picture itself: page 0 is put back before it (t4_to)",
         "r4_lcl": "round 4's closing (r4t_g)",
@@ -39,14 +43,14 @@ STOP = {"v9b_lclose": "maps 1 and 2's closing (sd_life asks for the map)", "pump
 KEPT = [k[:2] for k in rul4.keeps(rul4.SPEC5)]                   # (the rules' page's own places: no piece lies there)
 WHY = [                                                          # (the bank, the routine's name, why it may touch page 0 in a tick; "kept": and only these places)
     ("", r"eux3", "kept: the crowd's second run of slots (XS_BB); t4_t0 and t4_pi carry it over"),
-    ("FAR44", r"tyq_m2|x_sd_tk2|x7_one|t5a1|t5_runs", "kept: the crowd's second run of slots"),
-    (TYPE5, r"s5_one|g5u1|g5b1", "kept: the crowd's second run of slots"),
-    (TYPE5, r"s5\w+|g5\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
+    ("TYPE", r"tyq_m2|x_sd_tk2|x7_one|t5a1|t5_runs", "kept: the crowd's second run of slots"),
+    ("GATE", r"s5_one|g5u1|g5b1|j5x5", "kept: the crowd's second run of slots"),
+    ("GATE", r"s5\w+|g5\w+", "kept: the gate's own work (GWORK, 3FC0h on), only ticks use it"),
     ("FAR19", r"sdl_st", "kept: maps 1 and 2's count of pictures for a new life's blink, that nothing of round 5 reads"),
     ("", r"picture", "the picture: t4_to has put its page back"),
-    (TYPE5, r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),
+    ("GATE", r"t4_15|t4_09|t4_iq|t4_\w+|t5_\w+", "the change of page itself"),
     ("FAR25", r"cw3", "no address: the camera's place less the crane's, a number"),
-    ("FAR44", r"xsm1|w3t1", "no address: the world's first column, a number"),
+    ("TYPE", r"xsm1|w3t1", "no address: the world's first column, a number"),
     ("", r"sm_one", "no address: the world's first column and line, numbers"),
 ]
 TOK = re.compile(r"\b[A-Za-z_]\w*\b")
@@ -54,6 +58,25 @@ NUM = re.compile(r"\(\s*0?([0-3][0-9A-F]{3})h\s*[),+]", re.I)
 JNUM = re.compile(r"\b(?:call|jp)\s+(?:\w+\s*,\s*)?0?([0-3][0-9A-F]{3})h", re.I)
 PORT = re.compile(r"\(\s*0?(A8|FC)h\s*\)", re.I)
 ENDS = re.compile(r"^\s*(?:(ret|jp\s+[^,]+|jr\s+[^,]+|reti|retn)\s*$|d[bws]\b)", re.I)         # (a table's end is no way on)
+
+
+def choose(rnd):
+    """the round whose ticks are followed"""
+    global TYPE5, TYPE, BOSS, OTHER, KEPT
+    TYPE5, TYPE, BOSS, spec = ROUNDS[rnd]
+    OTHER = OTHERS | {b for r, v in ROUNDS.items() if r != rnd for b in v[:3]}
+    KEPT = [k[:2] for k in rul4.keeps(spec)]
+
+
+def kind(expr, bank):
+    """S.v9k_kind, and the parts by a round's flag in a source that several banks are built from"""
+    if bank in FLAGS:
+        v = dict(zip(("J4B", "J5B", "J7B"), FLAGS[bank]))
+        v["J5S"] = v["J5B"] - v["J7B"]
+        names = set(re.findall(r"[A-Za-z_]\w*", expr))
+        if names and names <= set(v) and re.fullmatch(r"[\w\s()+|&=!-]+", expr):
+            return ("", "off") if eval(expr, {"__builtins__": {}}, v) else ("off", "")           # noqa: S307 (these names and numbers alone)
+    return S.v9k_kind(expr)
 
 
 class NoBuild(Exception):
@@ -101,6 +124,7 @@ class Graph:
         self.zero = page0_names(src, self.val)
         self.lines, self.where, self.order = collections.defaultdict(list), {}, []
         self.by_name = collections.defaultdict(list)
+        self.placed = {}                                        # (om4) (a bank, `J5_SP: equ J5_AT+j5i_sp-j5_img`'s name) -> the label that it is the place in RAM of
         for r in dict.fromkeys(self.lint.roots):
             p = src / r
             if p.exists():
@@ -125,6 +149,8 @@ class Graph:
         m = re.fullmatch(r"far(\d*)\.asm", root)
         if m:
             return f"FAR{m.group(1)}"
+        if root in ROOTS:
+            return ROOTS[root]
         if root == "v9k/v9r.asm":
             return "PAGE0"                                      # (the renderer itself, assembled at 0100h)
         own = [x.group(1) for x in map(S.LABEL_RE.match, map(S.strip_comment, path.read_text(errors="replace").splitlines())) if x]
@@ -150,7 +176,7 @@ class Graph:
             s = code.strip()
             lw = s.lower()
             if re.match(r"if\b", lw):
-                stack.append(list(S.v9k_kind(s[2:].strip())))
+                stack.append(list(kind(s[2:].strip(), bank)))
                 continue
             if lw == "else" and stack:
                 stack[-1][0] = stack[-1][1]
@@ -170,6 +196,10 @@ class Graph:
                 if q is not None and not (q.suffix == ".inc" and q.name.startswith("v9rul")):
                     self.scan(q, root, bank, gone)
                 continue
+            if equ and not gone:
+                p = re.match(r"(\w+):?\s*equ\s+\w+_AT\s*\+\s*(\w+)\s*-\s*\w+_img\s*$", s, re.I)
+                if p:
+                    self.placed[bank, p.group(1)] = p.group(2)
             if gone or not s or equ or lw.startswith("error"):
                 continue
             body = code[m.end():] if m and not equ else code
@@ -177,6 +207,7 @@ class Graph:
                 self.lines[self.cur].append((path.relative_to(self.src).as_posix(), n, body.strip()))
 
     def target(self, name, bank):
+        name = self.placed.get((bank, name), name)
         c = self.by_name.get(name)
         if not c:
             x = re.fullmatch(r"X(\d+)_(\w+)", name)
@@ -251,16 +282,17 @@ class Graph:
 
 
 def why(k, lines):
-    w = next((w for b, n, w in WHY if b == k[0] and re.fullmatch(n, k[1])), None)
+    w = next((w for b, n, w in WHY if {"GATE": TYPE5, "TYPE": TYPE}.get(b, b) == k[0] and re.fullmatch(n, k[1])), None)
     if w and w.startswith("kept:") and not all(any(x <= a < y for x, y in KEPT) for r in lines for a in r[3]):
         return None
     return w
 
 
-def run(src, makefile, build, names=("tk_go", "j5_img", "t5_img", "j5_hook", "isr_vbl")):
+def run(src, makefile, build, names=("tk_go", "j5_img", "t5_img", "j5_hook", "isr_vbl"), rnd=5):
     """The graph, what a tick reaches (a routine -> the one that names it) and what of it touches page 0."""
+    choose(rnd)
     g = Graph(src, makefile, build)
-    roots = [k for r in names for k in g.by_name.get(r, [])]
+    roots = [k for r in names for k in g.by_name.get(r, []) if k[0] not in OTHER]
     roots += [k for b in (TYPE, BOSS) for x in range(0xA000, 0xA100) for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
     seen = g.reach(roots)
     return g, seen, {k: v for k, v in ((k, g.touches(k)) for k in seen) if v}
@@ -269,9 +301,10 @@ def run(src, makefile, build, names=("tk_go", "j5_img", "t5_img", "j5_hook", "is
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lines", action="store_true")
+    ap.add_argument("--round", type=int, choices=sorted(ROUNDS), default=5)
     ap.add_argument("--from", dest="roots", nargs="*", default=["tk_go", "j5_img", "t5_img", "j5_hook", "isr_vbl"])
     a = ap.parse_args(argv[1:])
-    g, seen, hits = run(ROOT / "msx", ROOT / "Makefile", ROOT / "build", a.roots)
+    g, seen, hits = run(ROOT / "msx", ROOT / "Makefile", ROOT / "build", a.roots, a.round)
     print("stopped at: " + "; ".join(f"{n} ({STOP[n]})" for n in sorted({k[1] for k in seen} & set(STOP))))
     print("with the picture's page 0 put back (T5_09, T5_15) around their calls: " + ", ".join(f"{b or 'fixed'} {n}" for b, n in sorted(g.wrapped)))
     print(f"{len(seen)} routines reached of {len(g.where)}; {len(hits)} touch page 0, its ports or its mapper")

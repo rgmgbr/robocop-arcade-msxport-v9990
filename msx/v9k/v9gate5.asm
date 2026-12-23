@@ -13,22 +13,71 @@
 ; - ex5_step: the explosions' table's tick.
 ; - g5_gate: the crowd's gate.
 ; - r5_rul: the rules' page (msx/v9k/v9rul5.inc), as msx/v9k/v9gate4.asm r4_rul makes round 4's; t5_img, a tick's way there and back.
+;
+; (om4, 2026-12-22) Round 7's (map 5, the OMNI headquarters) is this file once more, with J7B 1 (msx/v9k/v9gate7.asm, FAR47): the same rules,
+; which are the arcade's on every map, on its own memory (msx/ram.inc XS7_A on) and its own list of types; without what only the
+; factory has (the slabs, the clamps, the pair), with the robots $1C. The names below stand for either round's.
 
         include "main_labels.inc"
         include "v9k.inc"
         include "v9ram.inc"     ; the renderer's RAM (LINECNT, the gate's bytes)
         include "v9ram4.inc"    ; maps 4's and 3's memory
+        if J7B
+        include "v9ram7.inc"
+        else
         include "v9ram5.inc"
+        endif
         include "v9rul4.inc"    ; (nf4) R4_RUL, T4_OP
+        if J7B
+        include "v9rul7.inc"
+        else
         include "v9rul5.inc"    ; the rules' page: what a tick calls by a label less RS5_nn runs there
+        endif
         include "far2x.inc"     ; FAR2's own labels: the camera's
         include "far10x.inc"    ; (nf4) FAR10's: RoboCop on the ground, in the air, hit; FAR17's: the slabs, the clamps; FAR18's: a grenade's hits
         include "far17x.inc"
         include "far18x.inc"
 
+        if J7B                  ; (om4) map 5:
+XG_TB:     equ FAR48_BANK       ; the type bank; this one,
+XG_HB:     equ FAR47_BANK
+XG_A:      equ XS7_A            ; the crowd's first run of slots (XS_N2) and its third (the second is XS_BB's),
+XG_C:      equ XS7_B
+XG_NC:     equ XS_N7
+XG_NT:     equ XS_N7T
+XG_EX:     equ EX7              ; the explosions, the shots' marks, a grenade's x,
+XG_HIT:    equ J7_HIT
+XG_GX:     equ J7_GX
+XG_N:      equ W7_N             ; who waits, the solids' coming and going, the checks' switch,
+XG_B:      equ W7_B
+XG_SD:     equ W7_SD
+XG_SG:     equ W7_SG
+XG_OFF:    equ W7_OFF
+SB_N:      equ 2                ; msx/far23.asm's: the robots $1C (RB_N), their blocks (RB_BLK: from en_type on) and first bytes (RB_ON)
+SB_BLK:    equ RBM_AT
+SB_LEN:    equ SL_LEN-1
+SB_ON:     equ RBM_AT+SB_N*(SL_LEN-1)
+        else
+XG_TB:     equ FAR44_BANK
+XG_HB:     equ FAR43_BANK
+XG_A:      equ XS_B2
+XG_C:      equ XS_B5
+XG_NC:     equ XS_N5
+XG_NT:     equ XS_N5T
+XG_EX:     equ EX5
+XG_HIT:    equ J5_HIT
+XG_GX:     equ J5_GX
+XG_N:      equ W5_N
+XG_B:      equ W5_B
+XG_SD:     equ W5_SD
+XG_SG:     equ W5_SG
+XG_OFF:    equ W5_OFF
 SB_N:      equ 5                ; msx/far17.asm's: the slabs' blocks 0-2, the clamps' 3 and 4
 SB_NS:     equ 3
+SB_BLK:    equ fo_blk+1         ; (theirs from en_type on, their first bytes in SB_ON)
+SB_LEN:    equ SL_LEN
 SB_ON:     equ LF_RAM
+        endif
 
         org FAR_AT
 j_r5_offf:    jp r5_off
@@ -42,7 +91,7 @@ r5_off:                         ; map 3's places out (A, BC, DE, HL spent)
         or a
         ret z
         ld a,(f6_call+1)        ; (in? its type bank tells; map 4's places are others', but for the jobs' three: pump, wait_tick and
-        cp FAR44_BANK           ; an_update are in both lists)
+        cp XG_TB                ; an_update are in both lists)
         ret nz
         ld hl,j5_hook+2
         jr r5o1
@@ -98,12 +147,17 @@ r5rm1:  ld e,(hl)
         ldir
         pop bc
         djnz r5rm1
+        if J7B
+        ld hl,XS7_A             ; its first and third runs of crowd slots free, no explosion, no mark, its bytes 0 (the second run:
+        ld bc,J7_END-XS7_A      ; msx/far7.asm sih7),
+        else
         ld hl,XS_B5             ; its third run of crowd slots free,
         ld bc,XS_N5*SL_LEN
+        endif
         call r5_z
         call s5_so0             ; no solid has come yet (msx/sdinit_far.asm has set them all: before this)
         xor a
-        ld (W5_OFF),a
+        ld (XG_OFF),a
         ld hl,W5_L              ; nobody waits
         ld bc,2*W5_M
 r5_z:   ld (hl),0
@@ -125,7 +179,7 @@ r5sp0:  ld a,(r_state)          ; (nobody comes from the stage's end on: RoboCop
         cp 5
         ret z
         call s5_sol
-s5n1:   ld a,(W5_N)             ; task_07: the records whose trigger point is in [the camera, + 256] on both axes, in order, as many as
+s5n1:   ld a,(XG_N)             ; task_07: the records whose trigger point is in [the camera, + 256] on both axes, in order, as many as
         cp W5_M                 ; there are in one tick; the first one that is out holds the walk
         jp nc,s5put             ; (the list full: read again in the next tick)
         ld a,(sp_idx)
@@ -175,7 +229,7 @@ s5n3:   ld l,(ix+6)             ; behind those who wait; bit 7: from the right o
         add hl,de
         jr nc,s5n4
         set 7,c
-s5n4:   ld hl,W5_N
+s5n4:   ld hl,XG_N
         ld a,(hl)
         inc (hl)
         add a,W5_L&255
@@ -186,9 +240,13 @@ s5n4:   ld hl,W5_N
         add hl,de
         ld (hl),0
         jp s5n1
+        if J7B
+s5_typ: db 002h, 008h, 001h, 01Dh, 02Bh, 01Ch, 00Fh      ; (the car, the flights, $1B, the crates, the turrets and the spikes stand already)
+        else
 s5_typ: db 001h, 02Bh, 01Dh, 012h, 013h, 009h, 00Fh, 003h
+        endif
 s5_tye:
-s5put:  ld a,(W5_N)             ; those who wait, in the arcade's order: each into its place, if there is one and the gate has room
+s5put:  ld a,(XG_N)             ; those who wait, in the arcade's order: each into its place, if there is one and the gate has room
         or a
         ret z
         ld b,a
@@ -240,12 +298,12 @@ s5p2:   push bc                 ; made: out of the list, the others up by one
         ld e,l
         inc hl
         ldir
-s5p3:   ld hl,W5_N
+s5p3:   ld hl,XG_N
         dec (hl)
         pop hl
         pop bc
         djnz s5p1
-s5p9:   ld hl,W5_N              ; (the ticks in which somebody waited: the checks')
+s5p9:   ld hl,XG_N              ; (the ticks in which somebody waited: the checks')
         ld a,(hl)
         or a
         ret z
@@ -259,6 +317,12 @@ s5_one:                         ; C = a record: CY made
         ld a,c
         call sp_rec
         ld a,(ix+0)
+        if J7B
+        cp 01Ch
+        ld hl,SB_ON             ; the robots' blocks (msx/far23.asm)
+        ld b,SB_N
+        jr z,s5_sb
+        else
         cp 003h
         jr z,s5tk
         cp 012h
@@ -267,11 +331,12 @@ s5_one:                         ; C = a record: CY made
         jr z,s5_sb
         cp 013h
         jr z,s5_cl
+        endif
         ld hl,sl_blk+SL_LEN     ; anybody else: the first free of the slot 1 and the crowd's, the order in which they tick
         ld b,1
         call s5_fr
         jr z,s5_mk
-        ld hl,XS_B2
+        ld hl,XG_A
         ld b,XS_N2
         call s5_fr
         jr z,s5_mk
@@ -279,12 +344,13 @@ s5_one:                         ; C = a record: CY made
         ld b,XS_N2B
         call s5_fr
         jr z,s5_mk
-        ld hl,XS_B5
-        ld b,XS_N5
+        ld hl,XG_C
+        ld b,XG_NC
         call s5_fr
         jr z,s5_mk
         or a                    ; (none)
         ret
+        if J7B == 0
 s5tk:   ld hl,sl_blk            ; the taker: the slot 0, his alone (msx/far6.asm tk_first, msx/ramx.asm x_h_step: his hostage, the next
         ld a,(hl)               ; record, is made after his first tick, in the same tick)
         or a
@@ -292,6 +358,7 @@ s5tk:   ld hl,sl_blk            ; the taker: the slot 0, his alone (msx/far6.asm
         ld a,c
         add a,2
         ld (h_rec),a            ; (her record + 1)
+        endif
 s5_mk:  push hl                 ; HL -> his block, C = his record: made there
         ld a,c
         ld hl,en_spawn
@@ -317,9 +384,11 @@ s5f1:   ld a,(hl)
         djnz s5f1
         or 1
         ret
+        if J7B == 0
 s5_cl:  ld hl,SB_ON+SB_NS
         ld b,SB_N-SB_NS
-s5_sb:  ld a,(hl)               ; a slab or a clamp: its first byte in SB_ON, the others in its block (fo_blk + 1 + 41 k)
+        endif
+s5_sb:  ld a,(hl)               ; a slab or a clamp (a robot): its first byte in SB_ON, the others in its block (fo_blk + 1 + 41 k)
         or a
         jr z,s5s1
         inc hl
@@ -331,13 +400,17 @@ s5s1:   push hl
         ld hl,en_spawn
         call fx_keep
         pop hl
+        if J7B
+        xor a                   ; ($1C's state 0: msx/far23.asm rb_spawn)
+        ld (en_act),a
+        endif
         ld a,(en_on)
         ld (hl),a
         ld a,l
         sub SB_ON&255
-        ld hl,fo_blk+1
+        ld hl,SB_BLK
         jr z,s5s3
-        ld de,SL_LEN
+        ld de,SB_LEN
 s5s2:   add hl,de
         dec a
         jr nz,s5s2
@@ -363,12 +436,16 @@ s5o1:   push bc
         ld a,(ix+SO_KIND)
         cp 2
         ld a,0
+        if J7B                  ; (map 5's $1B, kind 3, and its fighters, kind 5, stand from the start)
+        call c,s5_set
+        else
         call nz,s5_set
+        endif
         pop bc
         inc c
         djnz s5o1
         ret
-s5_sol: ld a,(W5_SD)            ; each tick: those of the list that come
+s5_sol: ld a,(XG_SD)            ; each tick: those of the list that come
         cp s5_sde-s5_sdt
         jr nc,s5g0
         ld hl,s5_sdt
@@ -387,16 +464,16 @@ s5_sol: ld a,(W5_SD)            ; each tick: those of the list that come
         jr c,s5g0
         ld a,1
         call s5_set
-        ld hl,W5_SD
+        ld hl,XG_SD
         inc (hl)
         jr s5_sol
 s5g0:   ld hl,cr_jk+1           ; then one of those there: too far?
-        ld a,(W5_SG)
+        ld a,(XG_SG)
         inc a
         cp (hl)
         jr c,s5g1
         xor a
-s5g1:   ld (W5_SG),a
+s5g1:   ld (XG_SG),a
         ld c,a
         ld b,0
         ld hl,H_BLK+SDO_ST
@@ -407,7 +484,11 @@ s5g1:   ld (W5_SG),a
         call s5_far
         ld a,(ix+SO_KIND)
         cp 2
+        if J7B
+        ret nc
+        else
         ret z
+        endif
         ld a,h
         or d
         ret z
@@ -461,11 +542,15 @@ s5_abs: or a                    ; HL = |HL - DE - BC|
         sub h
         ld h,a
         ret
+        if J7B
+s5_sdt: db 0, 2, 4              ; the list's three crates as the port's objects (1, 3 and 5 are their own pickups)
+        else
 s5_sdt: db 0, 1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 13       ; the list's twelve as the port's objects (5 and 8 are the crates' own pickups)
+        endif
 s5_sde:
 
 ex5_step:                       ; (j5i_lf) the explosions a tick on (msx/v9k/v9gate4.asm ex4_step: picture 1 stands in its first tick alone,
-        ld hl,EX5               ; then 2 to 6 two ticks each, gone at + 11)
+        ld hl,XG_EX             ; then 2 to 6 two ticks each, gone at + 11)
         ld de,EX4_L-1
         ld b,EX4_N
 ex51:   ld a,(hl)
@@ -540,7 +625,7 @@ g5_gate:                        ; HL -> an entry of W5_L: CY he comes now, at (G
         ret
 g5_ask: ld hl,0FFFFh
         ld (G5_PX),hl
-        ld a,(W5_OFF)           ; (the checks against MAME: no gate)
+        ld a,(XG_OFF)           ; (the checks against MAME: no gate)
         or a
         jp nz,g5yes
         ld a,(ix+0)
@@ -708,7 +793,11 @@ g5hld:  ld a,(G5_HN)            ; his floor held for this tick
         ld (hl),a
 g5no:   or a
         ret
+        if J7B
+g5_nv:  db 00Fh, 01Ch           ; (the sniper stands at his place; the robots have two of their own)
+        else
 g5_nv:  db 012h, 013h, 003h, 00Fh
+        endif
 g5_nve:
 g5_wt:  ld hl,(G5_E)            ; HL -> his refusals (DE spent)
         ld de,W5_M
@@ -752,7 +841,14 @@ g5p2:   push hl
         and 1
         ld b,a
         call g5_way
+        if J7B                  ; (a trooper flies: at that edge, at his record's height)
         jr nz,g5p8
+        ld a,(ix+0)
+        cp 008h
+        jr z,g5p8
+        else
+        jr nz,g5p8
+        endif
         ld a,b
         xor 1
         ld b,a
@@ -808,7 +904,7 @@ g5_run:                         ; CY another runner alive on his floor within G5
 g5u1:   ld de,-G5_RUN
         add hl,de
         ld (G5_RX0),hl
-        ld hl,XS_B2
+        ld hl,XG_A
         ld b,XS_N2
         call g5_ru
         ret c
@@ -816,8 +912,8 @@ g5u1:   ld de,-G5_RUN
         ld b,XS_N2B
         call g5_ru
         ret c
-        ld hl,XS_B5
-        ld b,XS_N5
+        ld hl,XG_C
+        ld b,XG_NC
         call g5_ru
         ret c
         ld hl,sl_blk+SL_LEN
@@ -934,21 +1030,23 @@ g5b1:   ld (hl),a
         ld iy,sl_blk            ; the crowd's
         ld b,2
         call g5_lv
-        ld iy,XS_B2
+        ld iy,XG_A
         ld b,XS_N2
         call g5_lv
         ld iy,XS_BB
         ld b,XS_N2B
         call g5_lv
-        ld iy,XS_B5
-        ld b,XS_N5
+        ld iy,XG_C
+        ld b,XG_NC
         call g5_lv
+        if J7B == 0
         ld a,(h_rec)            ; the hostage
         inc a
         ld iy,H_BLK
         ld b,1
         call z,g5_lv
-        ld iy,fo_blk            ; the slabs and the clamps (msx/far17.asm: their blocks' first bytes lie in SB_ON)
+        endif
+        ld iy,SB_BLK-1          ; the slabs and the clamps (msx/far17.asm: their blocks' first bytes lie in SB_ON), the robots
         ld hl,SB_ON
         ld b,SB_N
 g5b2:   ld a,(hl)
@@ -956,7 +1054,7 @@ g5b2:   ld a,(hl)
         push hl
         push bc
         call nz,g5_l1
-        ld de,SL_LEN
+        ld de,SB_LEN
         add iy,de
         pop bc
         pop hl
@@ -1007,11 +1105,17 @@ g5l2:   push hl
         call g5_lin
         jr c,g5l3
         ld c,a
+        if J7B
+        ld a,(iy+en_type-en_on) ; alive: one more on his floor (not the robots)
+        cp 01Ch
+        jr z,g5l3
+        else
         ld a,(iy+en_type-en_on) ; alive: one more on his floor (not the slabs, the clamps)
         cp 012h
         jr z,g5l3
         cp 013h
         jr z,g5l3
+        endif
         ld hl,G5_LN
         ld a,(hl)
         cp G5_LM
@@ -1130,6 +1234,17 @@ g5_tab: db 001h
         dw g5_02
         db 01Dh
         dw g5_1d
+        if J7B
+        db 008h
+        dw g5_08
+        db 01Ch
+        dw g5_1c
+        db 00Fh
+        dw g5_0f
+g5_tabn:   equ 7
+g5_08:  db 4, 208-24,2, 208-18,1, 208-10,0FFh, 208+1,0FEh       ; (msx/v9k/v9gate4.asm g4_08, his pictures; step om4's second half
+g5_1c:  db 2, 208-16,3, 208+1,0FDh                              ; measures both on the round's own)
+        else
         db 009h
         dw g5_09
         db 012h
@@ -1143,6 +1258,7 @@ g5_tab: db 001h
         db 00Fh
         dw g5_0f
 g5_tabn:   equ 10
+        endif
 g5_01:  db 5, 208-32,1, 208-25,1, 208-19,1, 208-16,0FFh, 208+7,0FEh
 g5_02:  db 3, 208-32,2, 208+5,0FFh, 208+16,0FFh
 g5_2b:  db 4, 208-34,1, 208-24,1, 208+1,0FFh, 208+5,0FFh
@@ -1160,20 +1276,20 @@ g5_bod: db 2, 208-8,4, 208+1,0FCh
 g5_dy:  db 2, 208-8,2, 208+1,0FEh
 
 r5_grh:                         ; (msx/thrower.asm grt_h, by r5_tab; in the rules' page, FAR18 at A000h) IX -> a grenade's bullet, in flight or
-        ld a,(ix+0)             ; rolling: NZ, it ends. No belt on map 3 (no cell 8Ch); his punch's spark and sound as on map 4. The tick it
+        ld a,(ix+0)             ; rolling: NZ, it ends. No belt on map 3 (no cell 8Ch), round 7's bridge has one; his punch's spark and sound as on map 4. The tick it
         cp GR_ROLL+1            ; lands, its roll of 17 ticks from the x before its move (msx/gren4.asm grd_go, by the copy that map 3 keeps:
         jp c,X18_gr4_h-RS5_18   ; J5_GX); from then on it is an object with gravity (obj_after $76AE):
         cp GR_ROLL+18
         jr nz,r5gr1
         dec (ix+0)
-        ld a,(J5_GX)
+        ld a,(XG_GX)
         ld (ix+2),a
         ld a,(ix+9)             ; (2 or -2)
         ld e,a
         rla
         sbc a,a
         ld d,a
-        ld hl,(J5_GX+1)
+        ld hl,(XG_GX+1)
         add hl,de
         ld (ix+3),l
         ld (ix+4),h
@@ -1187,19 +1303,32 @@ r5gr1:  ld a,(ix+8)             ; a wall 5 px ahead, a line over its y (its list
 r5gr2:  ld c,6
         call r5gp
         jr z,r5gr3
-        ld a,(J5_GX)
+        ld a,(XG_GX)
         ld (ix+2),a
-        ld hl,(J5_GX+1)
+        ld hl,(XG_GX+1)
         ld (ix+3),l
         ld (ix+4),h
         xor a
         ld (ix+8),a
         ld (ix+9),a
-r5gr3:  ld de,4                 ; the ground under it: at x + 4, then at x + 2 ($1C32 spoils A1, its list's pointer)
+r5gr3:
+        if J7B                  ; the ground under it, and the bridge's belt, $8C: 2 px a tick with it ($788C), whether it rolls or stands:
+        call r5gg               ; one that rolls to the left stays where it is (MAME n7s 1496)
+        ld a,(ix+3)
+        jr z,r5grb
+        add a,c
+        ld (ix+3),a
+        jr nc,r5gra
+        inc (ix+4)
+r5gra:  or 1                    ; (NZ: ground)
+r5grb:
+        else
+        ld de,4                 ; the ground under it: at x + 4, then at x + 2 ($1C32 spoils A1, its list's pointer)
         ld c,8
         call r5gp
         ld de,2
         call z,r5gp
+        endif
         ld a,(ix+11)
         jr nz,r5gr5
         or a                    ; none: it falls, a quarter of its speed as it leaves the ground, 1 px a tick more, 7 at most
@@ -1226,7 +1355,28 @@ r5gr6:  ld a,(ix+0)             ; its last tick: the next one is its end, where 
         ld (ix+9),a
         ld (ix+10),a
         ld (ix+11),a
+        if J7B
+        call r5gg               ; (and the belt under it still takes it 2 px in the tick of its end: MAME n7s 1513)
+        jr z,r5gr7
+        ld (ix+9),c
+        endif
 r5gr7:  jp X18_gr4_h-RS5_18
+        if J7B
+r5gg:   ld de,4                 ; IX -> a grenade: Z, no ground under it; NZ, C = its belt's px a tick, 0 or 2. The list's probes at x + 4 and x - 4
+        ld c,8                  ; ($7AB2: beside this round's edges no cell is 0, so that $1C32 leaves the list's pointer: it rolls 10 px
+        call r5gp               ; past the bridge's end, MAME n7s 1658)
+        ld de,-4
+        call z,r5gp
+        ld c,0
+        ret z
+        ld a,h                  ; (gnd_probe's word: the cell's bits 0-5 in its bits 1-6)
+        and 07Eh
+        cp 00Ch*2
+        jr nz,r5gg1
+        ld c,2
+r5gg1:  or 1
+        ret
+        endif
 r5gp:   ld l,(ix+6)             ; NZ: ground or a wall at its x + DE, its y + C
         ld h,(ix+7)
         ld b,0
@@ -1298,6 +1448,35 @@ t5_ime:
 ; stands in round 4 (the two are never in together): rs_s8 .. en_emit, never run in this edition
 J5_AT:     equ rs_s8
 j5_img:                         ; (position-independent but for its calls of fixed code)
+        if J7B
+j7i_yw: ld a,(en_air)           ; (first: msx/far6.asm tm_y calls J4_YW, this place; en_ywin by the list) the bridge's belt (y 416, the cells $8C
+        or a                    ; of x 1056-1439: obj_after $788C, msx/v9k/v9gate4.asm j4i_yw): whatever stands on it goes 2 px a tick with
+        jr nz,j7w9              ; it, alive or dying, its landing tick too. The first probe, x + 9, decides: the floor goes on past both ends
+                                ; (MAME n7q 571: the thrower stops at 1432). HL = en_y
+        ld hl,(en_y)
+        ld de,-415
+        add hl,de
+        ld a,h
+        or l
+        jr nz,j7w9
+        ld hl,(en_x)
+        ld de,0-(1056-9)
+        add hl,de
+        ld de,1440-1056
+        or a
+        sbc hl,de
+        jr nc,j7w9
+        ld hl,(en_x)
+        inc hl
+        inc hl
+        ld (en_x),hl
+j7w9:   ld hl,(en_y)
+        ret
+j5i_sp: ld a,XG_HB              ; (g_spw's jump) the spawner (the robots' tick comes after the crowd's: msx/drumvdp.asm bk_tick_d)
+        ld hl,r5_spw-RS5_43
+        jp fx_far
+j5i_pk:                         ; (tk_pk) his shots: before the objects' ticks, as his task before task_19
+        else
 j5i_sp: ld a,FAR43_BANK         ; (g_spw's jump) the spawner; then the slabs' and the clamps' ticks, before the crowd's: the arcade's
         ld hl,r5_spw-RS5_43     ; are made where few are alive, so that most of them are among the first (MAME n5n 2498: the
         call fx_far             ; clamp takes the shot, not the runner in front of it). Where one is not, it leaves the shot
@@ -1307,6 +1486,7 @@ j5i_sp: ld a,FAR43_BANK         ; (g_spw's jump) the spawner; then the slabs' an
 j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push (its end), then his shots: before the objects' ticks, as his task before task_19
         or a
         call nz,J5_CP
+        endif
         ld hl,pk_f              ; (nf8) a spent shot's spark stands at the shot's place, not a step on (msx/enemies.asm sk_put's CBh is for
         res 3,(hl)              ; the rounds whose hits are tested before the shots move)
         bit 6,(hl)              ; (hw63p) a shot spent in the last tick: the arcade's spark is upside down when it flew up or up to the right
@@ -1320,14 +1500,14 @@ j5i_pk: ld a,(CL_P)             ; (tk_pk) the clamps' push (its end), then his s
 j5k2:   set 5,(hl)
 j5k3:   call pk_tick            ; his shots move before the objects' ticks, as task_0d before task_19, and not after them
         call shots_move         ; (msx/v9k/v9gate4.asm j4i_pk)
-        ld a,FAR44_BANK         ; weapon 3's (msx/solids.asm x_sd_tick leaves it there)
+        ld a,XG_TB              ; weapon 3's (msx/solids.asm x_sd_tick leaves it there)
         ld hl,w3_4
         jp fx_far
-j5i_lf: ld a,FAR43_BANK         ; (tk_lf) the explosions a tick on, before the tick's makers; then the lifts
+j5i_lf: ld a,XG_HB              ; (tk_lf) the explosions a tick on, before the tick's makers; then the lifts
         ld hl,ex5_step-RS5_43
         call fx_far
         jp lift_w
-j5i_xs: ld hl,XS_B2             ; (eux4j) the crowd slots 8-25, each in its turn: the arcade's objects after the first two. A free one
+j5i_xs: ld hl,XG_A              ; (eux4j) the crowd slots 8-25, each in its turn: the arcade's objects after the first two. A free one
         ld (xs_ptr),hl          ; costs its test alone (r5_spw has filled them)
         ld a,XS_S
         ld (cur_slot),a
@@ -1365,10 +1545,10 @@ j5x5:   ld hl,(xs_ptr)
         ld hl,XS_BB
 j5x6:   cp XS_S+XS_N2T
         jr nz,j5x7
-        ld hl,XS_B5
+        ld hl,XG_C
 j5x7:   ld (xs_ptr),hl
         ld (cur_slot),a
-        cp XS_S+XS_N5T
+        cp XS_S+XG_NT
         jr nz,j5x1
         ld a,XS_S+16            ; the three groups back, in the other order
 j5x8:   push af
@@ -1383,9 +1563,9 @@ j5i_hs: rrca                    ; A = 8, 16 or 24: sh_hit's bytes change places 
         ld c,a
         add a,a
         add a,c
-        add a,(J5_HIT-NSHOTS)&255
+        add a,(XG_HIT-NSHOTS)&255
         ld l,a
-        ld h,J5_HIT/256
+        ld h,XG_HIT/256
         ld de,sh_hit
         ld b,NSHOTS
 j5h1:   ld c,(hl)
@@ -1397,7 +1577,7 @@ j5h1:   ld c,(hl)
         inc de
         djnz j5h1
         ret
-        if ((J5_HIT-NSHOTS)/256 != (J5_HIT+3*NSHOTS-1)/256) | (NSHOTS-3) | (XS_S-8)
+        if ((XG_HIT-NSHOTS)/256 != (XG_HIT+3*NSHOTS-1)/256) | (NSHOTS-3) | (XS_S-8) | (XG_NT > 24)
         error "msx/v9k/v9gate5.asm: J5_HIT across a page, NSHOTS not 3 or XS_S not 8 (j5i_hs)"
         endif
 j5i_mx: ld (en_x),hl            ; (em_x) the bald thrower $1D goes 144 px out of the view, not 128 (msx/v9k/v9gate4.asm j4i_mx)
@@ -1434,7 +1614,11 @@ j5r1:   ld a,c
         ret
 j5i_gr: ld a,(ix+0)             ; (ebu_mv) a grenade $1E: its gravity before its move, alive to 64 px out of the view on every side
         cp GR_FLY               ; (msx/v9k/v9gate4.asm j4i_gr)
+        if J7B
+        jp c,J7_MV
+        else
         jp c,eb_move
+        endif
         ld a,(ix+13)
         dec a
         jr nz,j5g1
@@ -1442,8 +1626,8 @@ j5i_gr: ld a,(ix+0)             ; (ebu_mv) a grenade $1E: its gravity before its
 j5g1:   ld a,(ix+2)             ; (its x before the move, for the tick it lands: r5_grh)
         ld l,(ix+3)
         ld h,(ix+4)
-        ld (J5_GX),a
-        ld (J5_GX+1),hl
+        ld (XG_GX),a
+        ld (XG_GX+1),hl
         call eb_move
         pop hl                  ; (not back to eb_update's test)
         ld l,(ix+3)
@@ -1470,6 +1654,23 @@ j5_end:
 ; --- and the rest, in the room of the MSX2 edition's sprite budget, where round 4's gate has its loops (msx/v9k/v9gate4.asm G4_AT)
 J6_AT:     equ sw_plan_go
 j6_img:                         ; (behind j5_img: r5_on's second ldir)
+        if J7B
+j5i_gp: add hl,bc               ; (gpb_x) the street goes on past both ends of the map: the ground's blocks there, x 0-255 and 1792-2047,
+        ld a,h                  ; are the first column's ($1C32's block 1: tools/ground.py probe; no block from 2048 on)
+        jr nc,j5gp
+        cp 6
+        ret nz
+j5gp:   ld h,0
+        ret
+j7i_pa: call X10_pg_aim_x-RS5_10        ; (pga_j) his aim and his step on the ground, then the belt under him: player_move's end ($18308: x += $18374[cell
+        ld a,(r_gnd)            ; & 15], the cell $8C + 1), whether he walks or stands; no $8D on the map (msx/v9k/v9gate4.asm j4i_pa)
+        cp 08Ch
+        ret nz
+        ld hl,(rx)
+        inc hl
+        ld (rx),hl
+        ret
+        else
 j5i_gp: add hl,bc               ; (gpb_x) the map's ground west of its first column (x 256) is that column's ($1C32's block 0 of the rows
         ld a,h                  ; 512-1023: whoever walks in from the left, or lies there, stands); and (nf6) east of its last (x 1792) the
         jr c,j5gp               ; roof's block again ($1C32's block 12, the same as block 9): the crane's operator lies there (MAME n5n: at
@@ -1479,6 +1680,7 @@ j5gp:   cp 6
         ret c
         ld h,5
         ret
+        endif
 j5i_sg: ld (r_walk2),a          ; (nf6; sg_w2) his state 0's set-up ($17EC0) clears the shot's count too ($FFB24A): after a knock with a shot
         ld (r_24a),a            ; under way his next press counts at once (MAME n5kr 3888: his fist on the crane's cab). A = 0
         ret
@@ -1500,9 +1702,13 @@ j5i_kh: ld a,(r_state)          ; (robo_hit, every tick) from his state 2 on the
         jr c,j5kh1              ; no fall there, $188BA) held him in the air after a knock, for good (nf4's clear course, tick 1021)
         ld a,9
         ld (r_gnd),a
+        if J7B
+j5kh1:
+        else
 j5kh1:  ld a,(CL_G)             ; held by the clamps he is not knocked: the knock waits for his release ($18184: the grip first)
         or a
         ret nz
+        endif
         jp X10_x_kb_hit-RS5_10  ; (in the rules' page)
 j5i_gs: push af                 ; (gr_spawn) the thrower goes on as if it had left his hand (C), without a sound
         ld a,(t_run)
@@ -1526,7 +1732,11 @@ j5i_p2: ld a,c                  ; (op_p2) after the first landing probe, x + 9 (
         jr nc,j5p0
         ld a,(en_type)
         cp 002h
+        if J7B
+        jr z,j5p4               ; (a cell that is not $81 does not hold him: its call has left A1 alone, so x and x - 9 come next: MAME n7n,
+        else                    ; the crates' street at x 935, cells $86 and $87)
         jr z,j5p1
+        endif
         ld a,(en_var)
         rla
         jr c,j5p1
@@ -1592,10 +1802,11 @@ j5p3:   ld a,h
         cp b
         ld a,1
         ret c
-        xor a
+j5p4:   xor a
         call oph_at
         ld a,256-9
         ret
+        if J7B == 0
 ; --- (hw61) the clamps' push (CL_P: $FFB3C8, a signed byte in px, from the objects' last turn; it lives one tick) stands in his move, as the
 ; arcade's: before the view's edges, the probes of the ground and his shot. It takes the place of one step of his, by his state:
 ; - 0, on the ground: the walk's ($182D4). On the round's gun draw he has no move, and no push either ($17C24);
@@ -1658,6 +1869,7 @@ j5i_cp: ld a,(r_state)          ; (j5i_pk: his tick is over and there was a push
 j5cp1:  xor a
         ld (CL_P),a
         ret
+        endif
 ; --- the camera's locks as the arcade's: task_06 ($4170) sets them in every tick, also in one with no step, on the camera before its
 ; step: to the right, where the block that its step would bring in is empty (and the step ends at the 16-px line before it), to the
 ; left, down and up alike; with them task_03's grid at his place before the tick's move. player_camera reads them in the same tick.
@@ -1819,7 +2031,12 @@ j5t2:   ld a,b
         jp X5_TE
 ; (nf5) task_17 runs after the objects' task: a bullet that one of them has just made has its whole tick in the same one, its move, the ground and his
 ; body, not its move alone. From an arm's length it hits him at once (MAME n5q 299, 535 to 544: it came a tick late here, or he had stepped out of it)
+        if J7B
+j5i_fm: call J7_SP              ; (ebf_m) IX -> it, kept: at its own speed,
+        call eb_move
+        else
 j5i_fm: call eb_move            ; (ebf_m) IX -> it, kept
+        endif
         ld a,(ix+0)
         cp GR_FLY
         ret nc                  ; (a grenade is an object, with a turn of its own)
@@ -1829,9 +2046,77 @@ j5i_fm: call eb_move            ; (ebf_m) IX -> it, kept
         ret
 j5i_f3: ld bc,0100h             ; (eb_update's way for the last of the table: ebu9 takes BC back, its count over)
         push bc
+        if J7B
+j7i_gn: ld a,(ix+0)             ; (ebu_gr) a shot's ground: the cells $81 and the crates end it ($72E4), not the steps $86 and $87 nor the
+        cp 6                    ; belt, and nothing ends a flame ($72EA)
+        jp z,ebu3
+        endif
         ld l,(ix+6)
         ld h,(ix+7)
         jp ebu_v
+        if J7B
+j7i_mv: cp 6                    ; (J5_GR) a flame's age, + 1 a tick: 16, gone before its move ($71E2)
+        jp nz,eb_move
+        inc (ix+14)
+        ld a,(ix+14)
+        cp 16
+        jp c,eb_move
+        pop hl                  ; (not back to eb_update's test)
+        jp ebu_gone
+j7i_sk: ld a,(ix+0)             ; (ebu3) A = 6, no test against his body: he dies, or a flame that has hit him once goes on through him (the
+        cp 6                    ; HuC6280 sets its +$27 bit 0 in the place of the others' spark, $2261)
+        jr nz,j7sk1
+        bit 0,(ix+15)
+        ret nz
+j7sk1:  ld a,(r_state)
+        ret
+j7i_ht: ld e,(ix+0)             ; (ebu_ht) a hit: its type; a flame takes no spark
+        ld a,e
+        cp 6
+        ret nz
+        ld (ix+12),0
+        ld (ix+15),1
+        ret
+; a shot whose speed is not 22: the sniper's and the boss's cannon 64, the turrets' 16 (obj_muzzle's records), from its first move on: its
+; maker writes the speed only after eb_fire (msx/far10.asm of_shot, msx/pjfire.inc)
+j7i_sp: ld a,(ix+0)
+        ld b,4
+        cp 5
+        jr z,j7sp1
+        ld b,6
+        cp 3
+        jr z,j7sp1
+        cp 8
+        ret nz
+j7sp1:  ld a,(ix+1)
+        add a,a
+        ld e,a
+        ld d,0
+        ld hl,J7_UN
+        add hl,de
+        ld a,(hl)
+        call J7_SX
+        ld (ix+8),e
+        ld (ix+9),d
+        inc hl
+        ld a,(hl)
+        call J7_SX
+        ld (ix+10),e
+        ld (ix+11),d
+        ret
+j7i_sx: ld e,a                  ; DE = A (signed) << B
+        rla
+        sbc a,a
+        ld d,a
+        ld c,b
+j7sx1:  sla e
+        rl d
+        dec c
+        jr nz,j7sx1
+        ret
+j7i_un: db 48,0, 45,24, 34,45, 24,59, 0,64, -19,59, -34,45, -45,24         ; $70D2's units by direction (msx/pjfire.inc pj_units)
+        db -48,0, -45,-24, -34,-45, -19,-59, 0,-64, 19,-59, 34,-45, 45,-24
+        endif
 j6_end:
 J5_GP:     equ J6_AT+j5i_gp-j6_img
 J5_P2:     equ J6_AT+j5i_p2-j6_img
@@ -1844,12 +2129,23 @@ J5_GS:     equ J6_AT+j5i_gs-j6_img
 J5_KH:     equ J6_AT+j5i_kh-j6_img
 J5_WS:     equ J6_AT+j5i_ws-j6_img
 J5_OW:     equ J6_AT+j5i_ow-j6_img
+        if J7B
+J7_PA:     equ J6_AT+j7i_pa-j6_img
+J7_GN:     equ J6_AT+j7i_gn-j6_img
+J7_MV:     equ J6_AT+j7i_mv-j6_img
+J7_SK:     equ J6_AT+j7i_sk-j6_img
+J7_HT:     equ J6_AT+j7i_ht-j6_img
+J7_SP:     equ J6_AT+j7i_sp-j6_img
+J7_SX:     equ J6_AT+j7i_sx-j6_img
+J7_UN:     equ J6_AT+j7i_un-j6_img
+        else
 J5_CP:     equ J6_AT+j5i_cp-j6_img
 J5_AX:     equ J6_AT+j5i_ax-j6_img
 J5_PA:     equ J6_AT+j5i_pa-j6_img
 J5_C0:     equ J6_AT+j5i_c0-j6_img
 J5_KT:     equ J6_AT+j5i_kt-j6_img
 J5_KD:     equ J6_AT+j5i_kd-j6_img
+        endif
 J5_TW:     equ J6_AT+j5i_tw-j6_img
 J5_CA:     equ J6_AT+j5i_ca-j6_img
 J5_CD:     equ J6_AT+j5i_cd-j6_img
@@ -1886,7 +2182,7 @@ r5_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table): map
         dw X4_BMC
         dw X4_EXS+1             ; (ld hl,EX4)
         db 021h
-        dw EX5
+        dw XG_EX
         dw X4_S5                ; the grenade's hits
         db 0CDh
         dw r5_grh-RS5_43
@@ -1897,19 +2193,19 @@ r5_tab: dw ex_spawn             ; the explosions' maker (RAM2's jump table): map
         db 0C3h
         dw J5_GS
         dw X4_B1                ; the type bank (ld a,n and the next byte): sm_two6's
-        db 03Eh, FAR44_BANK, 021h
+        db 03Eh, XG_TB, 021h
         dw X4_B2                ;   the solids' entries
-        db 03Eh, FAR44_BANK, 0CDh
+        db 03Eh, XG_TB, 0CDh
         dw X4_B3
-        db 03Eh, FAR44_BANK, 0CDh
+        db 03Eh, XG_TB, 0CDh
 r5_tabe:
-        if (EX5&255)+EX4_N*EX4_L > 256
+        if (XG_EX&255)+EX4_N*EX4_L > 256
         error "msx/v9k/v9gate5.asm: EX5 crosses a page (msx/ram2.asm x4_exs)"
         endif
                                 ; a place: its address, its own three bytes, map 3's
 j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm df_tick: the flying drum's job, which never starts in
         db 03Eh, FAR6_BANK, 0CDh        ; this edition: msx/drum6.asm); the first record: r5_off knows by it that they are in
-        db 03Eh, FAR44_BANK, 0CDh
+        db 03Eh, XG_TB, 0CDh
         dw pump                 ; the V9958's jobs: none ever starts on map 3 in this edition, and no screen shows what its feed draws
         db 0F5h, 0C5h, 0EDh
         db 0C9h, 0C5h, 0EDh
@@ -1951,6 +2247,42 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         db 0CDh
         dw shots_move
         db 0, 0, 0
+        if J7B
+        dw en_ywin              ; the belt
+        db 02Ah
+        dw en_y
+        db 0CDh
+        dw J5_AT
+        dw em_f1                ; the ground is the cells', as on the vertical maps, not stage 1's street line: whoever falls lands by o1_phys's
+        db 03Ah                 ; probes, a gunman on the $81 cells and the crates (MAME n7n: on crate 7 at 447, on flight 1's steps),
+        dw st_flags
+        db 03Eh, 001h, 000h
+        dw em_f2
+        db 03Ah
+        dw st_flags
+        db 03Eh, 001h, 000h
+        dw grl_f                ;   a grenade on the bridge and the steps too (MAME n7s 1513: at (1355, 423)),
+        db 03Ah
+        dw st_flags
+        db 03Eh, 001h, 000h
+        dw ons_f                ;   and who is on the street is told by its cell (x_hop)
+        db 03Ah
+        dw st_flags
+        db 03Eh, 001h, 000h
+        dw ebu_gr               ; the enemies' shots: their ground,
+        db 0DDh, 06Eh, 006h
+        db 0C3h
+        dw J7_GN
+        dw ebu3                 ;   a flame's one hit,
+        db 03Ah
+        dw r_state
+        db 0CDh
+        dw J7_SK
+        dw ebu_ht               ;   and no spark of it
+        db 0DDh, 05Eh, 000h
+        db 0CDh
+        dw J7_HT
+        endif
         dw em_x                 ; $1D's margins
         db 022h
         dw en_x
@@ -2052,7 +2384,11 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         db 0C3h
         dw pg_aim
         db 0C3h
+        if J7B
+        dw J7_PA                ; (the belt)
+        else
         dw J5_PA
+        endif
         dw pgg_j
         db 0C3h
         dw pg_ground
@@ -2063,6 +2399,7 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw pg_air
         db 0C3h
         dw X10_pg_air_x-RS5_10
+        if J7B == 0
         dw sa_ax                ; (hw61) the clamps' push in the air
         db 0CDh
         dw cr_airx
@@ -2073,8 +2410,9 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw kb_tick
         db 021h
         dw J5_KT
+        endif
 j5_hke:
         if (j5_hke-j5_hook) & 7
         error "msx/v9k/v9gate5.asm: j5_hook's records are 8 bytes"
         endif
-g5_x:                           ; FAR43's end
+g5_x:                           ; FAR43's (FAR47's) end

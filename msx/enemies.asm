@@ -498,7 +498,7 @@ en_move:                        ; obj_after: x by the bounce while there is one,
         ld a,(en_type)          ; gone at or left of the camera - 128, or right of its right + 128, and
         cp 001h                 ; at or above its y - 128, or under its y + 384 (the margins at $78EA,
         jr z,em0                ; 128 for the ported types; F4b-2: the y by cam_y); a killed gunman
-        ld a,(st_flags)         ; falls (maps 1 and 5: to the street, en_fall; the vertical maps: the
+em_f1:  ld a,(st_flags)         ; falls (maps 1 and 5: to the street, en_fall; the vertical maps: the
         rrca                    ; ground probes of type $01's gravity, o1_phys, for anyone in the air);
         jr c,em0                ; type $01 has gravity and the ground probes (o1_phys)
         ld a,(en_air)
@@ -543,7 +543,7 @@ em_x:   ld (en_x),hl            ; (jy5: on map 4 a call of J4_MX)
         ld a,(en_type)
         cp 001h
         jr z,em_o1
-        ld a,(st_flags)
+em_f2:  ld a,(st_flags)
         rrca
         jr nc,en_ywin
         ld a,(en_air)

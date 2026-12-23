@@ -21,7 +21,11 @@ R4S:       equ RS40
 R4W:       equ RS40
         else
         if J5B                  ; (nf4) the narcotics factory's likewise (msx/v9k/v9rul5.inc): but for its middle, R4W's entries
+        if J7B                  ; (om4) the OMNI headquarters' (FAR48: J5B 1 too)
+        include "v9k/v9rul7.inc"
+        else
         include "v9k/v9rul5.inc"
+        endif
         include "far10x.inc"    ; (FAR10's and FAR17's: o0f_tick, o13_tick)
         include "far17x.inc"
 R4S:       equ RS5_44
@@ -30,6 +34,7 @@ R4S:       equ 0
         endif
 R4W:       equ 0
         endif
+J5S:       equ J5B-J7B          ; (om4) 1: with map 3's slabs and clamps
         org FAR_AT
 j_ty_init:   jp x_ty_init       ; (x_game_init, the map's set-up) ty_idx
 j_ty_queue:  jp x_ty_queue-R4S  ; (sp_slot) its queue
@@ -372,15 +377,24 @@ x_ty_ai:                        ; (x_ai3's end) its tick
         if J4B | J5B
 td_boom:                        ; (jy5; x_ty_death, the script's first step: the kill's own tick) map 4's trooper $08 and slab
         ld a,(st_map)           ; $12: the explosion their script starts with ($5098 F2; MAME j4h 1412, j4s 1796) in the
-        cp 4-J5B                ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
+        cp 4-J5B+2*J7B          ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
         ret nz                  ; 2 ticks after: td_08). en_svf bit 7: msx/far10.asm o8_dead asks no other. DE kept
         ld a,(en_type)          ; (nf5: map 3's slab, and its clamp $13 at (0, -24): msx/far17.asm o13_dead by the same bit)
+        if J7B                  ; (om4: map 5's trooper $08, and its robot $1C at (0, 0))
+        ld hl,-12
+        cp 008h
+        jr z,tdb1
+        ld hl,0
+        cp 01Ch
+        ret nz
+        else
         ld hl,-12-12*J5B
         cp 008h+00Bh*J5B
         jr z,tdb1
         ld hl,8
         cp 012h
         ret nz
+        endif
 tdb1:   push de
         ld de,(en_y)
         add hl,de
@@ -459,6 +473,7 @@ x_ty_move:                      ; (en_move) x by its bounce while it has one, el
         call tr_of              ; -TR_MY or less or past 256 + TR_MY ($78EA: en_move's are 128); a killed one
         push hl                 ; in the air falls to the street in maps 1 and 5 (en_fall), and on the
         pop iy                  ; vertical maps anyone in the air has type $01's gravity and probes (o1_phys)
+        if J7B == 0             ; (om4: and on map 5)
         ld a,(st_flags)
         rrca
         jr c,tm0
@@ -466,6 +481,7 @@ x_ty_move:                      ; (en_move) x by its bounce while it has one, el
         or a
         call nz,en_fall
 tm0:
+        endif
         ld de,(en_bounce)
         ld a,d
         or e
@@ -513,9 +529,11 @@ tm_in:
         else
         jr nc,tm_gone
         endif
+        if J7B == 0
         ld a,(st_flags)
         rrca
         jr nc,tm_y
+        endif
         ld a,(en_air)
         or a
         jr nz,tm_ga
@@ -523,7 +541,7 @@ tm_in:
 tm_ga:
         call nz,tm_air
 tm_y:
-        if J4B
+        if J4B | J7B
         call J4_YW
         else
         ld hl,(en_y)
@@ -540,9 +558,9 @@ tm_gone:
         xor a
         ld (en_on),a
         ret
-        if J4B
+        if J4B | J7B
 J4_YW:     equ rs_s8            ; (jy5) HL = en_y; on map 4 whatever stands on the conveyor first goes with it (msx/v9k/v9gate4.asm
-        endif                   ; j4_img, its first routine, at robo_sprites' rs_s8)
+        endif                   ; j4_img, its first routine, at robo_sprites' rs_s8), on map 5 (om4) with the bridge's (v9gate5.asm j7i_yw)
 tm_air:                         ; in the air on the vertical maps: type $01's gravity and probes (o1_phys),
         call tm_own             ; but in the chainsaw thug's high leap y by vy alone (his tick's gravity)
         jp z,o1_phys
@@ -1006,7 +1024,7 @@ tsb_w3:                         ; (F7c) weapon 3: its one box
         ld hl,sbw3
         jr tsb_b
 th_hit:                         ; IX -> his shot on it: its weapon (th_wpn)
-        if J5B                  ; (hw63: a slab or a clamp leaves it to a man of an earlier place in the arcade's table: t5_ask)
+        if J5S                  ; (hw63: a slab or a clamp leaves it to a man of an earlier place in the arcade's table: t5_ask)
         call t5_ask
         ret c
         endif
@@ -1083,7 +1101,7 @@ thd2:
         ld a,2
         ld (tk_fl),a
         ret
-        if J5B
+        if J5S
 ; --- (hw63) Whose turn comes first. The arcade's task_19 ($4776) gives its 30 objects their turns by their places, upward, and obj_spawn
 ; ($2822) puts a new one into the first free place; a shot of weapons 0 and 1 is the first one's that it meets. Here the slabs and the clamps
 ; have their turn before the crowd (msx/v9k/v9gate5.asm j5i_sp), so one of them would take a shot from a man whose place is an earlier one.
@@ -1266,6 +1284,12 @@ th_shbit:                       ; IX -> shot k: HL -> sh_hit + k, A = the workin
         ld hl,sh_hit
         add hl,de
         ld a,(cur_slot)
+        if J7B
+        cp 7                    ; (om4: a robot, by its own number)
+        jr nz,thsb0
+        ld a,(J7_MK)
+thsb0:
+        endif
         ld e,a
         inc e
         ld a,080h
@@ -2234,6 +2258,9 @@ ty_m5:
         if RBV                  ; (F10f2) the dome robots $1C (tr_1c: msx/far23.asm's blocks)
         db 01Ch, 9
         endif
+        if J7B                  ; (om4) its $2B by map 4's record
+        db 02Bh, TI_2B4
+        endif
         db 0
 ty_m2:
         db 003h, 1, 004h, 2, 009h, 3, 0
@@ -2374,15 +2401,19 @@ o0f_tick:                       ; its tick in FAR10 (msx/far10.asm x_o0f10, thro
 ; one explosion (the boom, msx/boom.asm) and gone ($5098: no hop). The thugs' boxes ($D3E8 for its frames 1-3: the
 ; sniper's table's first three). Its states run in FAR10 (msx/far10.asm x_o08), through o0f_tick's entry.
 tr_08:
-        if J4B                  ; (jy5) his fist reaches it ($4CF6[8] 1, +$27 3 against obj_step4's $0B) and a touch takes 1 of its
+        if J4B | J7B            ; (jy5; om4: map 5's) his fist reaches it ($4CF6[8] 1, +$27 3 against obj_step4's $0B) and a touch takes 1 of its
         db 1, 0                 ; 2 ($4D24): MAME j4h, one dead by a punch at tick 1412, one touched at 1363 dead at its second
         else                    ; touch, 1455
         db 1, TF_NOPUNCH
         endif
+        if J7B
+        dw t8_tick, 0
+        else
         dw o0f_tick, 0
+        endif
         dw tb_0f, 0
         db 3                    ; frames
-        if J4B
+        if J4B | J7B
         db 1*DAMAGE_X, 1, 0     ; his loss 1, its own 1, no knock-back
         else
         db 1*DAMAGE_X, 99, 0    ; his loss 1, its own all of its energy, no knock-back
@@ -2394,6 +2425,81 @@ tr_08:
         dw 128, 128             ; the margins
         if $-tr_08-TR_LEN
         error "msx/far6.asm: tr_08 is not TR_LEN bytes"
+        endif
+        if J7B
+t8_tick:                        ; (om4) map 5's: FAR10's tick, then, in the flight (en_act 1), his picture and his side by the arcade's own direction.
+        ld a,(en_act)           ; dir16_up ($11A46) divides |dy| by |dx| and then the remainder, not the remainder x 65536, by |dx|: the fraction
+        push af                 ; is lost, q = |dy| / |dx| counts whole: 0 level, 1 to 5 the slopes, 6 and more straight up or down. With dx 0 it
+        ld hl,(en_y)            ; is level to the right; with dy 0 and RoboCop to the left, straight down. The pictures ($1164A, $1166A, $115F4):
+        push hl                 ; 1 straight down, 2 the slopes and whenever he is not 0 to 63 px lower, level 2 (v0, v1) or 3 (v2). His shots leave
+        call o0f_tick           ; by the last picture of the flight (obj_muzzle): v2's go level where the exact slope sent them down (MAME n7q 398)
+        pop de
+        pop af
+        dec a
+        ret nz
+        ld hl,(ry)
+        or a
+        sbc hl,de               ; dy, from its y before the move
+        push hl
+        call abs_hl
+        ex de,hl                ; DE = |dy|
+        ld hl,(rx)
+        ld bc,(en_x)            ; (its x moves after the tick: x_ty_move)
+        or a
+        sbc hl,bc
+        ld a,h
+        rlca
+        and 1
+        ld (en_face),a          ; to the left of it: 1
+        call abs_hl             ; HL = |dx|
+        ld a,h
+        or l
+        jr z,t8l
+        ld a,d
+        or e
+        jr nz,t8a
+        ld a,(en_face)
+        or a
+        jr z,t8l
+        jr t8s
+t8a:    or a
+        push hl
+        sbc hl,de
+        pop hl
+        jr z,t8b
+        jr nc,t8l               ; |dy| < |dx|
+t8b:    ld b,h
+        ld c,l
+        add hl,hl
+        add hl,bc
+        add hl,hl               ; 6 x |dx|
+        ex de,hl
+        or a
+        sbc hl,de
+        jr nc,t8s
+        pop hl                  ; a slope
+t8m:    ld a,2
+        jr t8f
+t8s:    xor a                   ; straight down, or up
+        ld (en_face),a
+        pop hl
+        bit 7,h
+        jr nz,t8m
+        ld a,1
+        jr t8f
+t8l:    pop hl                  ; level
+        ld a,h
+        or a
+        jr nz,t8m
+        ld a,l
+        cp 64
+        jr nc,t8m
+        ld a,(en_var)
+        cp 2
+        jr nz,t8m
+        ld a,3
+t8f:    ld (en_frame),a
+        ret
         endif
 ; --- (F7g) type $12, the junk slab (obj_12 $1D744, REA; map 4's records 13 and 21-23): the street's queue (its picture
 ; 3 sprites a line, one band), hidden and no target until he is within 96 px ($1D77E: then +$27 |= $0B, its class in
@@ -2469,7 +2575,11 @@ o13_tick:                       ; its tick in FAR17 (msx/far17.asm x_o13, throug
 tr_1c:
         db 4, TF_WALL
         dw o1c_tick, 0
+        if J7B                  ; (om4) its boxes, for his shots, his fist and its touch, are its own: 32 px tall in every frame ($D334 and
+        dw tb_1c, 0             ; $CCD0 by type 01Ch: $D6DA and $D0A0; the thugs' are $1B's entry): his standing shots go over it
+        else
         dw tb_0f, 0
+        endif
         db 12                   ; frames
         db 1*DAMAGE_X, 1, 16    ; his loss 1, its own 1, knocked back 16
         dw 0                    ; no bounce
@@ -2484,6 +2594,10 @@ o1c_tick:                       ; its tick in FAR23 (msx/far23.asm x_o1c, throug
         ld a,FAR23_BANK
         ld hl,o1c23
         jp fx_far
+        endif
+        if J7B
+tb_1c:  dw tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c
+tbx1c:  db 1, 0,-16,8,16
         endif
 tb_12:
         dw tbx12
@@ -2690,7 +2804,9 @@ tk_hq:                          ; (tk_tick's end) A = h_on or h_rec2 (h_rec ORed
 ; goes on as the third with the wheels at its end (x_ex7, en_dstep 1). Map 1 never runs FAR6's solids.
 x_sd_tk2:                       ; (j_sd_tick6) BC, DE, HL kept for x_sd_tick
         if J5B                  ; (hw63: map 2's is not run here; the arcade's places of round 5's objects)
+        if J5S
         call t5_num
+        endif
         jp x_sd_tick
         else
         ld a,(st_map)
@@ -3024,7 +3140,7 @@ W1_PT:     equ W1_AT+w1i_pt-w1_img
 w1i_go:                         ; (shot_hit's sth_pb, through its call) IX -> his shot, DE = 2 x its kind (kept): HL such
         ld hl,shot_boxes        ; that sth1b's add hl,de gives its box list's pointer: weapon 1's own on map 2
         ld a,(st_map)
-        cp 2+2*J4B+J5B          ; (jy5: the junk yard's copy, FAR40's, on map 4; nf5: FAR44's, on map 3)
+        cp 2+2*J4B+J5B+2*J7B    ; (jy5: the junk yard's copy, FAR40's, on map 4; nf5: FAR44's, on map 3; om4: FAR48's, on map 5)
         jr nz,w1i_off
         ld a,(ix+0)
         sub 16
@@ -3211,7 +3327,7 @@ tyq_tk:                         ; (jy2; tyq_m2 on a map other than 2, or no crow
         ld a,(ix+0)             ; here the map's number, or a block's en_on, was looked up in its place: on map 4 type
         jp tr_of                ; $04's record, queue 3, map 3's slabs (msx/far17.asm): records 54 and 55's pair never came
         endif
-        if J5B
+        if J5S
 ; --- (hw63) the arcade's places of round 5's objects, kept once a tick (T5_N: before t5_ask, above)
 t5_fix: db 0                    ; those that are no block here: the record, the camera's x (the port's) from which it is gone: the car
         dw 423-256

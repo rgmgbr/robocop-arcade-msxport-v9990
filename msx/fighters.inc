@@ -1782,7 +1782,7 @@ ftu_2:
         ld a,(ix+FS_F)          ; (state 0)
         and 0FCh
         ld (ix+FS_F),a
-ftu_hit:                        ; his shots and his punch on its box (0, -8, 8, 8 by every frame: $D334's for $1F)
+ftu_hit:                        ; his shots on its box (0, -8, 8, 8 by every frame: $D334's for $1F)
         call ff_xy
         ld bc,-8
         ex de,hl
@@ -1790,18 +1790,11 @@ ftu_hit:                        ; his shots and his punch on its box (0, -8, 8, 
         ex de,hl
         ld bc,8*256+8
         call ff_box
-        call ff_near            ; (PACE2) one near test (ff_shots' and ff_punch's: bx_b and cam_x stay till both are
-        jp nc,ff_unp            ; done); off the screen only ff_punch's side effect is left
-        call ff_shots
-        jr z,fth1
-        call ff_dmg             ; (A: 1 for weapons 0 and 1, 4 weapon 2, 12 weapon 3)
-        bit 3,(ix+FS_F)
-        ret nz
-fth1:
-        call ff_punch
-        ret z
-        ld a,4
-        jp ff_dmg
+        call ff_near            ; (PACE2) one near test
+        ret nc
+        call ff_shots           ; (om4: his fist never reaches a turret, nor turns his attack into a punch: punch_ok $4CF6 is 0 for $1F
+        ret z                   ; and $17; MAME: he draws and shoots 3 to 27 px from one)
+        jp ff_dmg               ; (A: 1 for weapons 0 and 1, 4 weapon 2, 12 weapon 3)
 
 tu_frames:                      ; turret_frames ($12ADA) by direction 0-15 (0 up, 4 right)
         db 4,5,6,7,7,7,6,5,4,3,2,1,1,1,2,3
@@ -1813,7 +1806,7 @@ tu_muz:                         ; turret_muzzles ($6E92) by frame 1-7: dx, dy, t
 ; variant's wait, v1 90, v2 60, v3 30, then 2 a step), sound $29 as it leaves step 0; its frame spike_frames[step]
 ; ($8ED2: 0 1 2 3 4 5 4 3 2 1), drawn (+$29) and a target that touches him (+$27 3) in steps 1-9. walk1: v1, v2, v3
 ; rise at ticks 126, 132, 138 (their first ticks in view), then every 118, 88 and 58 ticks. Armoured ($4B74: weapon 3
-; and his punch only); touch -10 (no knock-back); energy 1 (class 0); 1,000 points; boxes (0, -8f, 8, 8f) in frame f.
+; only); touch -10 (no knock-back); energy 1 (class 0); 1,000 points; boxes (0, -8f, 8, 8f) in frame f.
 ff_spike:
         call ff_xy              ; obj_in_view_low
         push de
@@ -1892,30 +1885,20 @@ fsp_box:
         ld d,a
         ld b,8
         call ff_box
-        call ff_near            ; (PACE2: as ftu_hit)
-        jr nc,fsb_f
+        call ff_near            ; (PACE2: as ftu_hit; om4: no fist, as there)
+        jr nc,fsb2
         call ff_shots           ; armoured: weapon 3's shots alone damage it; 0 and 1's are spent on it ($1D)
-        jr z,fsb1
+        jr z,fsb2
         cp 12
         jr nz,fsb0
         call ff_dmg
         bit 3,(ix+FS_F)
         ret nz
-        jr fsb1
+        jr fsb2
 fsb0:
         dec a
         ld a,01Dh
         call z,sfx
-fsb1:
-        call ff_punch
-        jr z,fsb2
-        ld a,4
-        call ff_dmg
-        bit 3,(ix+FS_F)
-        ret nz
-        jr fsb2
-fsb_f:
-        call ff_unp
 fsb2:                          ; its touch (obj_step5): not during the gun's draw, nor his states 4 and 6; 24 ticks
         ld a,(FF_COOL)          ; between touches
         or a
@@ -2164,7 +2147,18 @@ ffh_n:
 ffh1:
         ld a,(cur_slot)
         push af
+        if V9K                  ; (om4) map 5: weapons 2 and 3 once through each of them (a shot of weapon 3 broke one of two spikes: MAME n7t
+        ld a,(st_map)           ; 1505): the numbers 3 to 6 by the record, four in a row of the list's never the same. 7 stays the boss's
+        cp 5
         ld a,7
+        jr nz,ffh2
+        ld a,(FF_REC)           ; (13 bytes a record: its low byte mod 4 is the record's number, less a constant)
+        and 3
+        add a,3
+ffh2:
+        else
+        ld a,7
+        endif
         ld (cur_slot),a
         push ix
         call shot_hit
@@ -2256,6 +2250,18 @@ fdm2:
         ld a,025h
         call sfx
         pop bc
+        if V9K
+        ld a,(st_map)           ; (om4) map 5's in the explosions' table (msx/ram2.asm x4_exs), at the arcade's own place, 8 under the object's
+        cp 5                    ; ($5136 by type), as its people's and its robots' (msx/far6.asm td_boom)
+        jr nz,fdm5
+        call ff_xy
+        ex de,hl
+        ld bc,8
+        add hl,bc
+        ex de,hl
+        jp ex_spawn
+fdm5:
+        endif
         ld hl,(FF_REC)             ; the explosion 24 px under its box's centre (the crates'): the turret's y - 8, the
         ld a,(hl)               ; spike's y - 8f
         ld c,8
@@ -2305,8 +2311,11 @@ fdm4:
         ld (hl),e
         ret
 
-; --- dir16_up ($11A46; msx/far10.asm of_dir16's, there on the working slot): HL = its x, DE = its y: A = his way
-; from it in 16 (0 up, 4 right, 8 down, 12 left) by |dy| x 256 / |dx| against 50, 171, 383, 1287
+; --- dir16_up ($11A46): HL = its x, DE = its y: A = his way from it in 16 (0 up, 4 right, 8 down, 12 left). (om4) The arcade's own rule:
+; it divides |dy| by |dx|, then divides the remainder without its 65536, so the fraction is lost: the quotient's whole part alone is
+; compared with 50, 171, 383 and 1287 (/ 256): 0 level, 1 two steps from it, 2 to 5 three, from 6 on straight up or down, one step never.
+; dx 0: up when he is above, else right; dy 0: right, or down when he is left of it ($11ADE). (MAME n7p 166: a turret's shots across, where
+; the exact slope sent them down; msx/far10.asm of_dir16, rounds 4 and 5's, keeps the exact one)
 ff_dir16:
         push hl
         ld hl,(ry)
@@ -2323,97 +2332,43 @@ ff_dir16:
         ld a,h
         pop de                  ; DE = |dy|
         push af                 ; (S: he is left)
-        call abs_hl
-        ld b,h
-        ld c,l                  ; BC = |dx|
-        ld a,4
-        inc d
-        dec d
-        jr nz,fdr_k             ; (|dy| 256 or more, or |dx| 0: k 4)
-        ld a,b
-        or c
+        call abs_hl             ; HL = |dx|
+        ld a,h
+        or l
+        jr z,fdr_x
+        ld a,d
+        or e
+        jr z,fdr_y
+        ex de,hl
+        ld bc,6*256             ; C = |dy| / |dx|, 6 at most
+fdr_q:  or a
+        sbc hl,de
+        jr c,fdr_e
+        inc c
+        djnz fdr_q
+fdr_e:  ld a,c
+        or a
+        jr z,fdr_k
+        cp 6
         ld a,4
         jr z,fdr_k
-        ld a,b                  ; (F10b5) |dx| under 256: the quotient with an 8-bit remainder (exhaustively the old
-        or a                    ; division's k: SP/f10b5/k16)
-        jr nz,fdr_w
-        ld a,e
-        cp c
-        jr nc,fdr_h             ; (|dy| >= |dx|: Q >= 256, k 2 or more)
-        ld b,8                  ; Q < 256: its 8 bits from the remainder |dy|, inverted into L
-fdq1:
-        add a,a
-        jr c,fdq2
-        cp c
-        jr c,fdq3
-fdq2:
-        sub c
-        or a
-fdq3:
-        rl l
-        djnz fdq1
-        ld a,l
-        cpl                     ; A = Q
-        ld b,0
-        cp 50
-        jr c,fdq4
-        inc b
-        cp 171
-        jr c,fdq4
-        inc b
-fdq4:
-        ld a,b
-        jr fdr_k
-fdr_h:                          ; HL = Q (256 or more), the remainder in A
-        ld h,e
-        ld l,0
-        xor a
-        ld b,16
-fdh1:
-        add hl,hl
-        rla
-        jr c,fdh2
-        cp c
-        jr c,fdh3
-fdh2:
-        sub c
-        inc l
-fdh3:
-        djnz fdh1
+        dec c
         ld a,2
-        jr fdr_383
-fdr_w:                          ; |dx| 256 or more: the long division
-        ld h,e                  ; HL = |dy| x 256; Q = HL / BC
-        ld l,0
-        ld de,0
-        ld a,16
-fdr1:
-        add hl,hl
-        rl e
-        rl d
-        ex de,hl
-        or a
-        sbc hl,bc
-        jr nc,fdr2
-        add hl,bc
-        ex de,hl
-        jr fdr3
-fdr2:
-        ex de,hl
-        inc l
-fdr3:
-        dec a
-        jr nz,fdr1              ; (HL = the quotient)
-        ld a,0
-        ld de,50
-        call fdr_lt
-        ld de,171
-        call fdr_lt
-fdr_383:
-        ld de,383
-        call fdr_lt
-        ld de,1287
-        call fdr_lt
+        jr z,fdr_k
+        inc a
+        jr fdr_k
+fdr_x:  pop af
+        pop af
+        ld a,4
+        ret p
+        xor a
+        ret
+fdr_y:  pop af
+        pop bc
+        ld a,4
+        ret p
+        add a,a
+        ret
 fdr_k:
         ld c,a                  ; C = k (0 level, 4 straight up or down)
         pop af                  ; (left?)
@@ -2440,14 +2395,6 @@ fdr_up:
 fdr6:
         add a,c
         and 15
-        ret
-fdr_lt:                         ; HL = the quotient, A = k: k + 1 when HL >= DE (HL kept)
-        push hl
-        or a
-        sbc hl,de
-        pop hl
-        ret c
-        inc a
         ret
 
 ; --- a projectile at its own speed

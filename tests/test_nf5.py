@@ -212,8 +212,10 @@ class Switch(unittest.TestCase):
         cls.far = cls.rom[cls.lab["FAR43_BANK"] * 0x2000:][:0x2000]
 
     def test_no_source_sets_it(self):
-        got = [(p.name, w) for p in sorted((ROOT / "msx").rglob("*")) if p.suffix in (".asm", ".inc") for w in who_writes("W5_OFF", p.read_text(errors="replace"))]
-        self.assertEqual(got, [("v9gate5.asm", ("xor a", "ld (W5_OFF),a"))])
+        src = {p.name: p.read_text(errors="replace") for p in sorted((ROOT / "msx").rglob("*")) if p.suffix in (".asm", ".inc")}
+        self.assertEqual(re.findall(r"(?m)^XG_OFF:\s+equ (\w+)", src["v9gate5.asm"]), ["W7_OFF", "W5_OFF"])      # (one source for rounds 5 and 7: om4)
+        got = [(n, w) for n, t in src.items() for name in ("W5_OFF", "W7_OFF", "XG_OFF") for w in who_writes(name, t) if not w[1].startswith("XG_OFF:")]
+        self.assertEqual(got, [("v9gate5.asm", ("xor a", "ld (XG_OFF),a"))])
         self.assertTrue(who_writes("W5_OFF", "        ld a,1\n        ld (W5_OFF),a\n"))
         self.assertTrue(who_writes("W5_OFF", "        ld hl,W5_OFF\n        inc (hl)\n"))
         self.assertEqual(who_writes("W5_OFF", "W5_OFF: equ W5_SG+1 ; x\nJ5_END: equ W5_OFF+1\n        ld a,(W5_OFF) ; y\n"), [])

@@ -31,6 +31,7 @@ V9R7:      equ 1
         include "far6x.inc"     ; (FAR6's: TG_AT, TG_GO)
         include "v9ovf.inc"     ; the hit flash's RAM (G_ON)
         include "v9rul4.inc"    ; (jy10) the rules' page
+        include "v9rul7.inc"    ; (om4) map 5's
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9ram7.inc"    ; what map 5 has of its own there
         include "v9p4.inc"      ; (until its own pictures are in: round 4's data)
@@ -47,7 +48,7 @@ j_r4_scon35: jp r4_none         ; (the arrest's two: round 4's alone)
 j_r4_scof35: jp r4_none
 j_r4_set35:  jp r4_set
 j_r4_d4i35:  jp r4_d4i
-j_r4_lcl35:  jp r4_lcl
+j_r4_lcl35:  jp r7t_lcl
 r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         jp r4_solb
         jp r4_hud
@@ -423,9 +424,11 @@ r4_rnd:                         ; (FAR34's m4_rnd: v9_round's end, the interrupt
         pop af
         call map8
 r4_tg:                          ; The V9958's tile cache keeps no books on this map, as on maps 4 and 3 (msx/v9k/v9map4.asm r4_tg says why):
-        ld a,(ED_PH)            ; tc_get and the held slots write by the tiles that tc_tile names, and the boss's state lives in tc_slot
-        or a                    ; (msx/boss5.asm B5O: from tc_slot+448). From the round's start tc_tile names no tile and tc_get returns
-        ret nz                  ; at once; off this map its first call puts its own 3 bytes back (in the fight: on already)
+        ld a,(ED_PH)            ; tc_get writes by the tiles that tc_tile names, and the boss's state lives in tc_slot (msx/boss5.asm
+        or a                    ; B5O: from tc_slot+448). From the round's start tc_get returns at once; off this map its first call
+        ret nz                  ; puts its own 3 bytes back (in the fight: on already). tc_tile is not filled with FFh here as there:
+                                ; the crowd's slots lie in it (msx/ram.inc XS7_A), and no slot is held on this map (no motorcycle, no
+                                ; flying drum: msx/bikevdp.asm bk_slot, the only other reader)
         ld a,(cpu_r8)
         or a
         ret z
@@ -433,10 +436,10 @@ r4_tg:                          ; The V9958's tile cache keeps no books on this 
         ld de,X6_TG_AT
         ld bc,r4_tge-r4_tgi
         ldir
-        ld hl,tc_tile
-        ld de,tc_tile+1
-        ld bc,2*TC_SLOTS-1
-        ld (hl),0FFh
+        ld hl,XS7_A             ; The crowd's memory zeroed once more: the set-up drew its first picture through tc_get after
+        ld de,XS7_A+1           ; msx/v9k/v9gate5.asm r5_ram had zeroed it (its tiles' numbers in the first run's slots, ones in the
+        ld bc,J7_END-XS7_A-1    ; third's: two enemies at (257, 257)). Nobody comes before the first tick
+        ld (hl),0
         ldir
         ld hl,X6_TG_GO
         ld (tc_get+1),hl
@@ -475,6 +478,9 @@ r4_ncmd:
         dw 0FF00h, 0, 0                 ; WM (layer B's half), FC (0), BC
         db 20h                          ; LMMV
 
+r7t_lcl: call T5_09             ; (om4) a tick's call: page 0 on the picture's segment, then on the rules' again (msx/v9k/v9rul7.inc)
+        call r4_lcl
+        jp T5_15
 r4_lcl: ld a,FAR37_BANK         ; (msx/cold_far.asm sd_life, on map 5: FAR35's r4t_lcl) a new life's closing (msx/v9k/v9shut4.asm sh_lcl)
         ld hl,FAR_AT+3
         jp fx_far

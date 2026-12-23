@@ -325,8 +325,11 @@ m4d_e:  org m4d_o+(m4d_e-m4d_s)
 m4e_o:  org X31_obj_boom
 m4e_s:
 m4_l4:
-        if V9R7 = 0             ; (round 7's table: step om4's)
+        if V9R7
+        ld ix,EX7+(EX4_N-1)*EX4_L       ; (om4) round 7's table of them
+        else
         ld ix,EX4+(EX4_N-1)*EX4_L       ; the explosions $0E (msx/bike.asm: EX4, the arcade's places; the last place in front)
+        endif
         ld b,EX4_N
 m4x1:   push bc
         ld a,(ix+0)
@@ -351,7 +354,6 @@ m4x2:   ld de,-EX4_L
         add ix,de
         pop bc
         djnz m4x1
-        endif
         ld a,(h_rec)            ; HELP, while the hostage's block runs and asks for it (msx/v9k/v9draw.asm ds_help)
         inc a
         ret nz
@@ -480,21 +482,24 @@ m4_walk:                        ; the slots in use and shown: list 2's (the moto
         ld ix,fo_blk
         ld b,5
         call m4wk1
-        if V9R7 = 0             ; (on map 5 the fixed fighters' bytes lie there)
+        if V9R7
+        ld ix,XS7_A             ; (om4) round 7's runs (msx/ram.inc: on map 5 the fixed fighters' bytes lie at XS_B2)
+        else
         ld ix,XS_B2
+        endif
         ld b,XS_N2
         call m4wk1
-        endif
         ld ix,XS_BB
         ld b,XS_N2B
         call m4wk1
+        if V9R7
+        ld ix,XS7_B             ; (no hostage on this map)
+        ld b,XS_N7
+        else
         ld a,(h_rec)
         inc a
         ld ix,H_BLK
         ld b,1
-        if V9R7
-        ret nz
-        else
         call z,m4wk1
         ld ix,AR_BLK
         ld b,1

@@ -56,7 +56,7 @@ typedef struct M {
     /* the record */
     Frec *fr; int nfr; Ev *ev; int nev; int evall; u64 *ln; int lnmax, lnn;
     int capa, capb; u16 *cap; int ncap;
-    u8 brk[65536]; int skipbrk; int brkpc; int wpc, wbk; int wn; i64 wt[32768];
+    u8 brk[65536]; int skipbrk; int brkpc, took; int wpc, wbk; int wn; i64 wt[32768];
     char fault[256]; int nf; char notes[4096];
     int stad[12];
     i64 maxdi, tdi; int maxdipc, dipc; i64 dilog[256][2]; int ndil;
@@ -470,7 +470,7 @@ static void step(M *m) {
     if (m->iff && !m->eid) {
         int i = ((m->F && (m->r58[1] & 0x20)) || (m->FH && (m->r58[0] & 0x10)) || (m->pend & m->r90[9] & 7));
         if (i) {
-            m->iff = 0; m->halt = 0; m->tdi = m->t; m->dipc = 0x38; m->t += 2 * TK; push(m, m->pc);
+            m->took = 1; m->iff = 0; m->halt = 0; m->tdi = m->t; m->dipc = 0x38; m->t += 2 * TK; push(m, m->pc);
             if (m->im == 2) { u16 v = m->I << 8 | 0xFF; u8 l = rd(m, v); m->pc = l | rd(m, v + 1) << 8; } else m->pc = 0x38;
             return;
         }
@@ -623,11 +623,11 @@ int m_run(M *m, i64 until, i64 maxs) {
     i64 s0 = m->steps;
     while (m->t < until) {
         if (m->t >= m->nln || m->t >= m->nvbl || m->t >= m->nfh) events(m);
-        if (m->brk[m->pc] && !m->skipbrk) { m->skipbrk = 1; m->brkpc = m->pc; return 1; }
-        m->skipbrk = 0;
+        if (m->brk[m->pc] && !(m->skipbrk && m->brkpc == m->pc)) { m->skipbrk = 1; m->brkpc = m->pc; return 1; }
         if (m->pc == m->wpc && m->bank[2] == m->wbk && m->wn < 32768) m->wt[m->wn++] = m->t;
-        i64 t0 = m->t;
+        i64 t0 = m->t; int at = m->pc; m->took = 0;
         step(m);
+        if (m->skipbrk && at == m->brkpc && !m->took) m->skipbrk = 0;       /* (om4: an interrupt taken at a break point comes back to it: one stop, not two) */
         if (m->slow) { m->slowr += (int)(m->t - t0) * m->slow; m->t += m->slowr / 100; m->slowr %= 100; }
         if (m->nf) return 2;
         if (m->steps - s0 > maxs) return 3;
@@ -639,7 +639,7 @@ int m_peek(M *m, int a) { return pk(m, a); }
 void m_poke(M *m, int a, int v) { u8 *p = m->wm[a >> 13 & 7]; if (p) p[a & 8191] = v; }
 i64 m_t(M *m) { return m->t; }
 int m_get(M *m, int k) { switch (k) { case 0: return m->pc; case 1: return m->sp; case 2: return m->bank[2]; case 3: return m->bank[3]; case 4: return m->nfr; case 5: return m->nev; case 6: return m->ln90; case 7: return m->fr90; case 8: return m->iff; case 9: return rA; case 10: return BC; case 11: return DE; case 12: return HL; case 13: return m->nplays; case 14: return m->nsnd; case 15: return m->ix; case 16: return m->iy; case 17: return m->a8; case 18: return m->maxdipc; case 19: return m->ndil; case 20: return m->im; case 21: return (int)((m->t - m->f58) / LN) % 262; case 22: return m->cact; } return 0; }
-void m_set(M *m, int k, i64 v) { switch (k) { case 0: m->pc = v; break; case 1: m->sp = v; break; case 2: m->latline = v; break; case 3: m->cmdk = v; break; case 4: m->evall = v; break; case 5: m->joy = v; break; case 6: m->maxdi = 0; break; case 7: m->lat90 = v; break; case 8: rA = v; break; case 9: m->nfr = m->nev = 0; break; case 10: m->bank[2] = v; remap(m); break; case 11: m->bank[3] = v; remap(m); break; case 12: m->slow = v; break; case 13: m->t += v; break; case 14: out90(m, (int)(v >> 8), (u8)v); break; case 15: m->iff = v; break; case 16: m->notes[0] = 0; break; case 17: m->ndil = 0; break; } }
+void m_set(M *m, int k, i64 v) { switch (k) { case 0: m->pc = v; break; case 1: m->sp = v; break; case 2: m->latline = v; break; case 3: m->cmdk = v; break; case 4: m->evall = v; break; case 5: m->joy = v; break; case 6: m->maxdi = 0; break; case 7: m->lat90 = v; break; case 8: rA = v; break; case 9: m->nfr = m->nev = 0; break; case 10: m->bank[2] = v; remap(m); break; case 11: m->bank[3] = v; remap(m); break; case 12: m->slow = v; break; case 13: m->t += v; break; case 14: out90(m, (int)(v >> 8), (u8)v); break; case 15: m->iff = v; break; case 16: m->notes[0] = 0; break; case 17: m->ndil = 0; break; case 18: SBC_((u16)v); break; case 19: SDE((u16)v); break; case 20: SHL((u16)v); break; } }
 i64 m_get64(M *m, int k) { switch (k) { case 0: return m->maxdi; case 1: return m->steps; case 2: return m->ofh; case 3: return m->owh; case 4: return m->ofn; case 5: return m->own; } return 0; }
 void m_key(M *m, int row, int bit, int down) { if (down) m->keys[row] &= ~(1 << bit); else m->keys[row] |= 1 << bit; }
 void *m_ptr(M *m, int k) { switch (k) { case 0: return m->fr; case 1: return m->ev; case 2: return m->vram; case 3: return m->pal; case 4: return m->r90; case 5: return m->snd; case 6: return m->plays; case 7: return m->fault; case 8: return m->notes; case 9: return m->ram; case 10: return m->stad; case 11: return m->dilog; case 12: return m->r58; case 13: return m->psg; case 14: return m->scc; case 15: return m->oreg; } return 0; }

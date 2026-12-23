@@ -26,12 +26,14 @@ def records():
 
 
 def plain():
-    """msx/far6.asm as map 5 has it: the lines of maps 4 and 3 (if J4B, if J5B) out, their else parts in."""
+    """msx/far6.asm as map 5 has it (msx/far48.asm: J4B 0, J5B 1, J7B 1, J5S 0): the other maps' lines out."""
+    flags = {"J4B": 0, "J5B": 1, "J7B": 1, "J5S": 0}
     out, keep = [], []
     for ln in (J.REPO / "msx" / "far6.asm").read_text().splitlines():
         code = ln.split(";")[0].strip()
         if code.startswith("if "):
-            keep.append(False if re.fullmatch(r"if (J4B|J5B|J4B\+J5B|J4B\|J5B)", code) else None)
+            names = set(re.findall(r"[A-Za-z_]\w*", code[3:]))
+            keep.append(bool(eval(code[3:], {"__builtins__": {}}, flags)) if names and names <= set(flags) else None)
         elif code == "else" and keep and keep[-1] is not None:
             keep[-1] = not keep[-1]
         elif code == "endif" and keep:

@@ -46,6 +46,7 @@ FIX = {'fs_dark': 'R', 'fsd_k': 'R', 'x_bk_rows': 'R', 'bkr': 'R', 'bkw': 'R',
        'sih5': 'R',        # (nf2) and its map 3 part
        'sih7': 'R',        # (om2) and its map 5 part
        'x_b5_vt': 'K',     # (om2) map 5's boss comes: his pictures' set-up in it is the MSX2 edition's alone (if V9K == 0)
+       'ffh1': 'K',        # (om4) his shot on a turret or a spike: it reads the record's place (FF_REC) for the marks of weapons 2 and 3
        'nim_rom': 'K',     # (hr1) the neutral interrupt routine (msx/far19.asm): it reads S#0 and returns; nim_on copies it
        'x_hit_s': 'K',     # (jy5) map 4's pump in x_xs_loop2, with the shots' marks by slot before it
        'x_xs_loop2': 'K'}  # routine -> 'K' or 'R': overrides of the heuristic; (m2h2) map 2's crowd loop (msx/ramx.asm) is the logic's: it names pump, an entry point, as map 1's loop does

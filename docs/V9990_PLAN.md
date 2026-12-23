@@ -12418,3 +12418,44 @@ the gate off), previews/ (ten pairs). No emulator was run and nothing in msx/ or
 - the thug $01 stands farther from the arcade here (5.0-7.2) than on rounds 4 and 5 (3.2-4.4) because he wears the blue-grey palettes 24 and 26, whose four shades have two entries in bank 3.
 
 **Known differences, for the notes of the test ROM:** the far building at the right edge beside the boss is plain grey on window lines 66-75; the flamethrower's men are one shade darker; $1B's wood too.
+
+## OM4A (2026-12-22): round 7's rules as the arcade's, the whole crowd in, held against its recordings; its pictures still round 4's; no test ROM
+
+The first half of step om4 (docs/V9990_ROUND7_PLAN.md, section 4): what happens in the round, not how it looks. The program's own code (REA) was read for every rule that differed, and om1's runs of MAME say whether the port does the same. The arcade's facts found on the way: docs/ARCADE_ANALYSIS.md, "Read for round 7's rules".
+
+**What it is now:**
+- **The crowd is whole.** Round 7 has round 5's spawner, gate and places in the code that runs from RAM: FAR47 is msx/v9k/v9gate5.asm assembled once more with `J7B` 1 (msx/v9k/v9gate7.asm), and its type bank FAR48 is msx/far6.asm with `J5B` and `J7B` 1. `J5S` (J5B - J7B) marks what the factory alone has (slabs, clamps, the pair).
+  The names `XG_*` stand for either round's memory. The MSX2 edition's three queues, its caps and its one trooper at a time never run here. The records come at the arcade's trigger, in its order.
+- **Its memory** (msx/ram.inc XS7_A to J7_END, D300h-D5E3h): 21 places for people, 8 for explosions, the shots' marks, in the tile cache's second table, which this map never uses in this edition (proved with marks in it over four courses). The first tick zeroes it again: the set-up draws one picture through the cache after its first zeroing, and two enemies stood at (257, 257).
+- **The ticks run from RAM** by a rules' page of their own (msx/v9k/v9rul7.inc), as rounds 4 and 5's. The robots, the turrets, the spikes and the boss stay in their banks.
+- **The ground is the cells',** not round 1's street line: gunmen fall on crates and steps, grenades land on the bridge, the bridge's belt carries him 1 px, everybody else 2 px a tick. **His shots, his punches:** a turret or a spike never takes his fist, and a shot of weapon 3 goes once through each of them, the robots too (`J7_MK`).
+- **The enemies' shots** are 20, as the arcade's, each at its own speed from the tick in which it is fired; a flame lives 15 moves, burns once and flies on through him; only the street's cells and the crates stop a shot. **The turrets and the troopers aim** by the arcade's own division, which loses the fraction (`dir16_up`).
+- **The robots** are drawn in the pose of their record from the first tick, have boxes of their own (his standing shots pass over them), and his punch at one comes in the arcade's tick.
+- **A crate broken came back, and crate 8 by the robots did not break while they lived:** the MSX2 edition keeps the robots' working block at C8C0h, over the bytes of maps 3 to 5's crates (m3_tkf to m3_pp). In that edition map 5's crates do not read them; here they do. It has its own place now (`J7_SAV`). tools/ramlint.py had not seen it, because it passed over equates that are bare
+  numbers: it reads them now, and a test gives it the old fault.
+- **The tools:** tools/v9k/om4/r7cmp.py plays a run of MAME by its own keys in the small machine and compares each tick (his place, state, the camera, every object, shot, explosion and point; `--die`: he dies by the hit that killed MAME's player; `--gate`: with the crowd's gate); tools/v9k/om2/r7pilot.py sees all the places; tools/v9k/nf4/p0list.py takes `--round 7`: every routine that
+  its ticks reach by page 0 is known (2,781).
+
+**Verified (V), in the small machine, on the build that this section goes with:**
+- **V [OM4A] round 7 beside the arcade,** the gate open (MAME has none). In n7s (2,583 ticks), n7t (3,155), n7p (1,678) and n7f (1,504), and up to the boss's first shot in n7n (1,678), n7q (887) and n7r (1,141), RoboCop's place, his state and the camera are the arcade's in every tick. Object-ticks with the arcade's place, picture and energy: n7t 98.6 %, n7p 97.7, n7s 96.9, n7n 96.1, n7f 95.8,
+  n7q 91.8, n7r 90.9. Every tick that differs in n7n, n7s, n7t, n7p and n7f was followed to its cause: the list below.
+- **V [OM4A] his losses:** n7s 317 for MAME's 326 ticks, n7t 250 for 254, n7p 99 for 99, n7f 105 for 110, nine in ten on the same tick. **The points:** n7t 15,200, n7p 10,100, n7f 5,200, each the arcade's sum; n7s 12,600 for 13,200 (one trooper).
+- **V [OM4A] his deaths** by the crowd, a spike, a flame, the robot's bomb and the boss's cannon (n7d1 to n7d5): the last tick, the new life's place and the crowd after it are the arcade's, 96.2 to 99.8 % of the object-ticks, once its 34 ticks of the gun's draw are left out. The clock's (n7d6) is shared code and was not compared.
+- **V [OM4A] to the round's end with the gate on,** by the pilot: clear 2,356 ticks, 27.1 a second in the mean; without a shot 2,197; no key at all to the game over; dead in the street, on a spike, on a flight, at the boss and by the clock, each with its return.
+- **V [OM4A] the closed rounds:** only banks 49 (map 5's robots), 54 (turrets and spikes) and round 7's own three differ from om2's build. Nine games by chance from rounds 1, 2, 4, 5 and 6 on both builds: the same pictures, samples and FM writes in every frame, until three of them go on from round 6 into round 7.
+- **V [OM4A] tests/test_om4.py,** 8 tests, each also given a wrong input; the suite 831 tests, 5 skipped, 0 failed; the four lints clean. Whole games by chance ask nothing of the V9990 or of the OPL4 that no real machine has done (tools/v9k/sim/kinds.py --check, 458 kinds of access).
+
+**Inferred (I):**
+- No real machine has run it, and no emulator with a picture: the picture of round 7 is still round 4's frame.
+- The gate's rows for the trooper, the robot and the sniper are round 4's numbers until the round's own pictures are in.
+
+**Known differences, small, that stay:**
+- When a crowd's 20 shots are out, the arcade's grenades have places of their own; here they share the 20, so some shots are not fired (n7q 345, n7f 606, n7t 1985).
+- Which of two enemies on one spot takes a shot goes by their places in the arcade's table; the port's places are others (n7n 688, 989: a trooper lives on).
+- The arcade's last object loses a tick when another is made after it: some troopers and walkers are a tick ahead of it here (n7s, n7t).
+- Crate 8 at (896, 479), struck while it is out of the view, breaks at once; in the arcade its item appears when the view comes to it.
+- A new life stands ready at once, without the gun's draw (the user's decision).
+
+**Noted of the closed rounds, not mended:** on rounds 4 and 5 the sniper's shot starts 8 px behind the arcade's, and the troopers' and the sniper's aim keeps the exact slope (msx/far10.asm `of_dir16`); on round 5 a slab's nearness turns his attack into a punch a tick late.
+
+**Left to om4's second half:** the objects' drawing (the turrets, the spikes, the robots, the car, the $1B lights and dials), the gate's rows measured on the round's own pictures and the count of 125 sprites, the spike's sound ($29: it has no record in the effects yet). **To om5:** the boss's shots and boxes at the arcade's size: the runs part at his first cannon shot.

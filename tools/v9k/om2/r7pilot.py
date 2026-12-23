@@ -7,6 +7,7 @@ seconds), die_street, die_spikes, die_flight, die_boss, die_time (his energy 1 a
 It tells what a course came to; an error of the program, a note or a stop is a fault. As a module: play(machine, mode, ...) -> Course."""
 import argparse
 import collections
+import ctypes
 import sys
 from pathlib import Path
 
@@ -14,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim"))
 from machine import Build, Machine, enter, png  # noqa: E402
 
 RIGHT, LEFT, UP, DOWN, FIRE, JUMP = 8, 4, 1, 2, 0x10, 0x20
+RUL = 15 * 0x4000  # R4_RUL (msx/v9k/v9rul4.inc): the rules' mapper segment, page 0 while a tick runs: the crowd's second run of slots lives there
 KEYS = {"R": RIGHT, "L": LEFT, "U": UP, "D": DOWN, "A": FIRE, "J": JUMP}
 AIMS = (("R", 20, -44, 12, 0), ("L", -20, -44, -12, 0), ("U", 4, -64, 0, -16), ("UR", 28, -60, 8.5, -11.25), ("UL", -16, -60, -8.5, -11.25))
 TARGET = {0x01: (24, 9, 20), 0x02: (24, 9, 20), 0x2B: (24, 9, 20), 0x1D: (24, 9, 20), 0x0F: (24, 9, 20), 0x08: (24, 9, 20), 0x1C: (16, 8, 16)}
@@ -27,7 +29,10 @@ class Course:
         g = self.g
         self.off = {k: g["en_" + k] - g["en_on"] for k in ("type", "x", "y", "frame", "face", "var", "act", "hp", "dead")}
         n = g["SL_LEN"]
-        self.blk = [(f"S{i}", g["sl_blk"] + i * n) for i in range(2)] + [(f"F{i}", g["fo_blk"] + i * n) for i in range(5)] + [(f"C{i}", 4 + i * n) for i in range(6)]
+        self.rom, rb = ctypes.cast(m.L.m_ptr(m.m, 9), ctypes.POINTER(ctypes.c_uint8)), g["RBM_AT"]
+        # (name, where its first byte is, where the others are less one): the fixed places, the crowd's three runs (msx/ram.inc XS7_A, XS_BB, XS7_B), the robots' (msx/far23.asm)
+        self.blk = [(k, a, a) for k, a in [(f"S{i}", g["sl_blk"] + i * n) for i in range(2)] + [(f"F{i}", g["fo_blk"] + i * n) for i in range(5)] + [(f"A{i}", g["XS7_A"] + i * n) for i in range(9)]
+                    + [(f"B{i}", RUL + g["XS_BB"] + i * n) for i in range(6)] + [(f"C{i}", g["XS7_B"] + i * n) for i in range(6)]] + [(f"R{i}", rb + 2 * (n - 1) + i, rb + i * (n - 1) - 1) for i in range(2)]
         self.b5 = m.b.far(26)
         self.n, self.stuck, self.last_x, self.moving, self.punching, self.skip, self.tslot, self.tt = 0, 0, -1, False, False, {}, None, 0
         self.seen, self.log, self.types, self.why = collections.Counter(), [], collections.Counter(), ""
@@ -36,15 +41,19 @@ class Course:
     def w(self, a):
         return self.m.peek(a, 2)
 
+    def b(self, a, n=1):
+        """a byte or word of a place: of the rules' segment from RUL on, else as the program sees it"""
+        return sum(self.rom[a + i] << 8 * i for i in range(n)) if a >= RUL else self.m.peek(a, n)
+
     def read(self):
         m, g, o = self.m, self.g, self.off
         self.x, self.y, self.st, self.aim, self.cam, self.ed = self.w("rx"), self.w("ry"), m.peek("r_state"), m.peek("r_aim"), self.w("cam_x") + 256, m.peek("ED_PH")
         self.close, self.joy = m.peek("close_any"), m.peek("joy")
         self.objs = []
-        for k, a in self.blk:
-            if m.peek(a):
-                self.objs.append(OBJ(k, m.peek(a + o["type"]), m.peek(a + o["var"]), self.w(a + o["x"]), self.w(a + o["y"]), m.peek(a + o["frame"]), m.peek(a + o["face"]),
-                                     m.peek(a + o["act"]), m.peek(a + o["hp"]), m.peek(a + o["dead"])))
+        for k, on, a in self.blk:
+            if self.b(on):
+                self.objs.append(OBJ(k, self.b(a + o["type"]), self.b(a + o["var"]), self.b(a + o["x"], 2), self.b(a + o["y"], 2), self.b(a + o["frame"]), self.b(a + o["face"]),
+                                     self.b(a + o["act"]), self.b(a + o["hp"]), self.b(a + o["dead"])))
         now = {(q.slot, q.type, q.var) for q in self.objs}
         for q in now - self.alive:
             self.types[q[1]] += 1
