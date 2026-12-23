@@ -486,7 +486,8 @@ m7_l3:  ld bc,3*256+M7_SPK
         call m7_ff
 ; The lights $1B: the one at x 1047 shows pictures 13 to 16, the two dials 9 to 12, a step every 5 ticks, each from the second one on as it comes in
 ; (MAME: the camera at 775, 959, 1135 or past it). The rules' solid for them stands still on this map (msx/solids.asm x_sd_tick leaves out
-; msx/far10.asm x_an10): m7_bx = the ticks of each one's round, 0 to 19 (FFh: not yet), m7_tkl the tick of the last picture
+; msx/far10.asm x_an10): m7_bx = the ticks of each one's round, 1 to 20 (0: not yet), m7_tkl the tick of the last picture. They run on through his
+; death into the new life, as the arcade's (MAME n7d4 1597-1651)
         ld a,(cr_tk)
         ld hl,m7_tkl
         ld b,(hl)
@@ -511,18 +512,17 @@ m7x3:   push bc
         or a
         sbc hl,de
         pop hl
-        ld a,0FFh
+        ld a,0
         jr c,m7x4
-        ld a,(hl)
-        inc a
-        jr z,m7x4               ; (it has just come: 0)
-        dec a
+        or (hl)
+        jr z,m7x3b              ; (it has just come: 1)
         add a,c
-        cp 20
+        cp 21
         jr c,m7x4
-        sub 20
+        sub 21
+m7x3b:  inc a
 m7x4:   ld (hl),a
-        inc a
+        or a
         jr z,m7x8
         dec a
 m7x5:   push hl
