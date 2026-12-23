@@ -446,12 +446,15 @@ m8_win: dec c
         dec c
         jp z,m8k5
         dec c
-        ld hl,X34_fl_v9fr       ; 5: a whole frame with the display off before it
-        call nz,m8k_34
-        ld a,13                 ; 4: (a whole frame after the display's end, the lines off) layer A in the walk's bank, its pen black
+        ld b,P4_R13-1           ; (ck8a) 4, GAME OVER: layer A in bank 0, all black meanwhile (msx/v9k/v9shut4.asm sh_over), as in every other
+        jr z,m8k0               ; round: the front's names, written as its 4 s end, stand where D's do on five floors, and one frame or two
+        ld hl,X34_fl_v9fr       ; showed the beams' cells in the walk's colours
+        call m8k_34             ; 5: a whole frame with the display off before it, then
+        ld b,P4_R13             ; layer A in the walk's bank, its pen black
+m8k0:   ld a,13                 ; (4: a whole frame after the display's end, the lines off)
         di
         out (V9_SEL),a
-        ld a,P4_R13
+        ld a,b
         out (V9_REG),a
         xor a
         ld (M4_AR),a
