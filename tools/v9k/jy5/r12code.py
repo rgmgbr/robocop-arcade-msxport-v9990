@@ -110,6 +110,10 @@ MEANT = [
     ("far30", "mp_row", 17, "mp_row", 18, "msx/v9k/v9rset.asm, a set-up: maps 5 and 6 leave here (ret nc), not 5 alone (ret z)"),
     # oc2b (2026-12-23), round 8's own head. Shown equal in play by tools/v9k/oc2/r8guard.py: rounds 1 and 2, every byte of a tick's memory, its picture and its time
     ("far30", "mpr0", 6, "mpb1", 30, "msx/v9k/v9rset.asm: whose head a map has, map 6's own: once a set's load, one question more, in the eight NOPs behind it"),
+    # ot0 (2026-12-23), room for round 9: numbers alone, where the motorcycle of round 1 stands. Shown equal in play by tools/v9k/ot0/guard.py (rounds 1, 2, 4, 5, 7 and 8,
+    # 36 games beside test ROM 67: every byte of the memory at every tick but the moved places' own numbers) and tools/v9k/sim/chance.py --as
+    ("far4", "ms_b1", 5, "ms_b1", 6, "msx/far4.asm: the motorcycle's bank: its sections by themselves (BIKEH), no longer in their old bank"),
+    ("far5", "bk_dir", 1, "bk_dir", 18, "msx/far5.asm: the places of its sections in that bank (build/v9k/ot0/bikeh_tab.inc, tools/v9k/ot0/mkplaces.py)"),
 ]
 
 # (segment, label, offset, size, what): a later map's own way inside the compared length, which rounds 1 and 2 leave before it: compared in neither build,
@@ -117,8 +121,9 @@ MEANT = [
 NEVER = [
     ("far7", "sih5", 5, 19, "msx/far7.asm: map 3's slots, bytes and places at its set-up, behind the jump by which every other map leaves (nf2, nf5)"),
     # (oc6) the number of a bank of map 6's: the Makefile gives it, and it moves with what else goes into the ROM
-    ("far4", "ms_tab", 21, 1, "tools/mkrom.py's table of the maps' figures: the bank of map 6's grid"),
-    ("far19", "sd_tab", 12, 1, "tools/mkrom.py's table of the solids: the same bank"),
+    # and, since ot0, its place in that bank (its grid stands with what follows it: tools/mkrom.py --joined)
+    ("far4", "ms_tab", 21, 3, "tools/mkrom.py's table of the maps' figures: the bank and the address of map 6's grid"),
+    ("far19", "sd_tab", 12, 3, "tools/mkrom.py's table of the solids: the same bank, their address"),
     ("far7", "sih7", 12, 1, "msx/far7.asm: FAR51's bank, map 6's gate (every other map leaves a byte later: the code around it is compared)"),
     # (oc5) the last fight of round 8 alone runs them: tools/v9k/sim/chance.py --as, 12 games of rounds 1, 2, 4, 5, 6 and 7 beside the build before
     ("far29", "j29_init", 0, 9, "msx/far29.asm: the three entries of map 6's two robots"),
