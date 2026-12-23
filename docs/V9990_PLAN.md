@@ -12744,3 +12744,29 @@ The round was built in pieces side by side: its rules (OM4A, OM5A), its pictures
 - **V [OM6]** On those files: 925 tests of 925 (7 skipped: their runs are not in a public clone) and the four lints; tests/test_hr1.py, test_hs1.py and test_v9990_rules.py right on each of the three ROMs. The plain ROM is byte for byte the one that CK7A filmed in openMSX; four banks differ from test ROM 65's: the two with the test's number, FAR46 and FAR49. On it: nine of the arcade's runs and four courses with every picture the model's, ten games by chance in round 7 and five in rounds 1, 2, 4 and 6 beside test ROM 65 with nothing told, kinds.py 0 new.
 
 **What is not proven:** no real machine has run test ROMs 57 to 66.
+
+## OC1 (2026-12-23): round 8 (the code's map 6, OMNI's own building) measured in MAME, and what this port's rules cut from it; no test ROM
+
+The numbers are in build/archive/oc1: arcade.md (the map, depth, objects, colours, lines, cells, times, sounds, screens, the two robots tick by tick) and rules.md (what msx/ cuts, by what a player
+sees first). The runs come again with tools/v9k/map6.mk (20 of play, six deaths, the round's change); tools/v9k/oc1/ counts them; tests/test_oc1.py holds what the program's bytes alone prove, and the
+port's known differences, each with a byte changed; tools/v9k/oc1/ocfail.py puts eight faults into the checks, and each check sees them.
+
+**Verified (V), 61,296 ticks of play:**
+- **V [OC1] the pictures come back from the sprite lists over the layer:** 2,628 of 3,094 snapshots equal in every pixel; the others differ in characters of the HUD that changed between the list and the
+  picture, or are the black pictures of a set-up. Nothing in the layer changes in play, no cell and no palette word; its back is never seen.
+- **V [OC1] both big robots hide nobody:** with them on the top floor the picture holds RoboCop, shots, explosions and lift 6's cage alone. They stand at (15, 0) modulo 16 in all 15,163 ticks. So layer A
+  carries them, whole cells at the grid's places, as the plan's 3.1 wants; both are on one picture in 22 % of the fight.
+- **V [OC1] the lasers and the spikes** stand at (7, 15) modulo 16, over the people, under RoboCop and the shots: names of layer A too. In the scenery's one bank they lose 9 to 11 dE in the mean and take
+  another hue in 4 to 8 % of their pixels: they need entries of their own.
+- **V [OC1] the lines:** 5F passes 16 sprites a line in 14 % of its ticks (32 at the most): up to 8 dome robots of two cells and their bombs of three on one floor. No layer of the plan takes those.
+- **V [OC1] the crowd:** all 82 records come, each at its trigger; alive at once 10 dome robots, 5 people, 10 of both, 20 of turrets, spikes and lasers, 9 bombs, 20 shots, 7 explosions. The port lets in one
+  dome robot and one person of the street at a time.
+- **V [OC1] the fight:** 63 ticks after the boss point both are made and every lock of the camera is 0: he can take lift 6 down and come back while both live (n8f). From 6F their legs
+  stand at the picture's top beside 6F's dome robots, turrets and bar. $2C's way ends over the lift's shaft, and its touch reaches 24 px under its feet. tools/boss6sim.py is exact in eight fights: 12,843 ticks and 191 shots. A cell of the ENEMY bar is worth 3 points there, 6 in the port.
+- **V [OC1] the sounds:** of all that the round asks for only $27, a laser's beam, is not in the ROM (31 to 144 times a run).
+- **V [OC1] the end:** 60,000 points; 34 to 42 ticks of standstill after a death.
+
+**Inferred (I):** what a player sees of each cut in the port (map 6 was not run on it in this step); that round 7's 21 places for the crowd are enough here; that the gate holds 5F with no one waiting for
+long: that takes its replay on these runs with the drawing's records.
+
+**Corrected in docs/ARCADE_ANALYSIS.md:** $18 (his bullets pass the beam, no fist, where its explosion stands), $2C and $2A (the bar's cell, the death's frame, what rings, the lift).
