@@ -502,7 +502,7 @@ V9ROOMS ?= MUS:1800*10 MAP:0C00 FAR49:0D60 V9H+6:0DC0 V9H+5:0F00 FAR12:0F00 FAR1
 #   as mkrom writes them (the map stays in V9LATER: its old places are rounds 5's and 7's banks'); (ot0) both in one bank, the list first: V9JOINED
 #   (ocs) R8S the laser's beam $27: all that a bank can play (A000h-B7BFh), its end is free
 #   (oc2b) V9H8 its head, five banks side by side, the scenery's maps behind it in the last one (V8M_BANK: build/rom/v9p8.inc)
-V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/v9gate8.asm FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm \
+V9R8BANKS ?= $(if $(filter 55,$(LAB)),,FAR50=!msx/v9k/v9map8.asm FAR51=!msx/v9k/v9gate8.asm \
 	M6=$(BUILD)/rom/map6_map.bin \
 	R8S=$(BUILD)/v9k/r8sfx/r8s.bin V9H8=$(V9G8)/v9h.bin)
 V9R8BANK0 ?=
@@ -519,17 +519,24 @@ V9OT0 = $(BUILD)/v9k/ot0
 # - V9JOINED, the maps whose spawn list stands before their grid in one blob M<n> (tools/mkrom.py --joined): round 8's take one bank instead of two;
 # - V9DEAD, the stretches of the far banks' code that nothing of this edition runs, each with its reason: left out where they lie, and rooms;
 # - V9R9ROOMS, the other empty ends of banks (a FROM as in V9ROOMS; BANK+n: by its number, the OPL4 streams' pages')
-V9R9LATE = ED BIKE0 FAR32 STORY BPP BPD0
+V9R9LATE = BIKE0 FAR32 STORY BPP BPD0
 V9JOINED = 6
 V9DEAD = tools/v9k/ot0/dead.txt
 V9R9ROOMS ?= SFX+58:0D00-2000 SPN:1800 S5:1800 FAR46:0800-0C00 FAR46:1800 V7M:1BE0 R8S:1800 FAR51:1000-1C00 FAR47:1340-1DC0 FAR53:1AC0 FAR45:1C80 V9H7+4:1B40 V9H8+4:18C0 \
 	M2:1A00 S4:0420-0BC0 R5S:1800-1FF0 BANK+61:1800*2 BANK+190:1800 FAR10:1980 FAR28:1800 FAR33:0600-0C00 FAR34:19C0-1FE0
 V9R9PIECES = BPD=$(V9OT0)/bpd.bin $(foreach k,0 3 1 2,STZ$(k)=$(V9OT0)/stz$(k).bin) $(foreach k,0 1 2 3,BPP$(k)=$(V9OT0)/bpp$(k).bin) BIKEH=$(V9OT0)/bikeh.bin
+# - V9R9MOVES, blobs that stand in other banks than their place in the row, only their numbers changed: round 4's streams (V4A, into the story's four) and its code (FAR35), so
+#   that banks 10 to 15 are free side by side; V9R8LATER, round 8's banks that are placed with them and not with V9R8BANKS, so that the two banks behind its head are free:
+#   V9R9NEXT, round 9's own head there (it reads round 8's tables where they stand: docs/ROM_BUDGET.md). V9R9LAST: as V9R9LATE, but not given to the moved ones either
+V9R9MOVES ?= V4A FAR35
+V9R8LATER ?= FAR52=!msx/far52.asm FAR53=!msx/v9k/v9mach8.asm
+V9R9NEXT = V9H9=V9H8
+V9R9LAST = ED V9P+5 V9P+6
 V9R9BANKS ?=
 V9R9BANK0 ?=
 V9R9TAILS ?=
 V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) $(foreach b,$(V9R9PIECES),--piece $(b)) \
-	$(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
+	$(foreach b,$(V9R9LAST),--late $(b)) $(foreach b,$(V9R9MOVES),--move $(b)) $(foreach b,$(V9R8LATER),--fill $(b)) --then $(foreach b,$(V9R9NEXT),--next $(b)) $(foreach b,$(V9R9TAILS),--stream $(b)) $(foreach b,$(V9R9BANKS),--fill $(b)) $(foreach b,$(V9R9BANK0),--fill64 $(b)))
 rom: msxlevel sprites enemies hud field ed209 $(if $(filter 1,$(V9K_ROM)),v9ed1) boom gren bike mark music sfx opl4music opl4oki front film msxbonus talk mapinfo ending $(if $(M7MAP),ed25 missile26) $(if $(filter 1,$(SCCFX_ON)),sccfx) $(ROM_M27) $(if $(filter 1,$(V9K_ROM)),v9inc)
 	@mkdir -p $(BUILD)/rom
 	$(PYTHON) -I tools/zxpics.py field $(BUILD)/conv/field.bin 96 $(BUILD)/conv/field_z.bin

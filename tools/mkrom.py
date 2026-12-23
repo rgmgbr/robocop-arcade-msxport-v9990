@@ -87,6 +87,10 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
   at the stretch's start, and the rest is a --room. --joined MAPS: a map's spawn list before its grid, in one blob M<n> and one bank (S<n> is no --fill then; msx/gameinit_far.asm).
   A --piece's file.inc goes into rom.inc behind NAME_BANK and NAME_AT. A --room in the ends of the effects' banks: SFX+n:1800; the --tails end before the first such bank.
   --room BANK+n: a bank by its number.
+  --move NAME: a --blob NAME=file (or FARn=!file.asm) stands in free banks chosen here, as a --fill of the part that names it; the banks of its own place in the row, which every
+  blob after it keeps, are free from the next --then on. Only its numbers change (NAME_BANK, FARn_BANK).
+  --next NAME=HOST: the --fill NAME stands right behind the blob or --fill HOST (a round's own banks behind those that it shares: a table's bank is then a fixed distance away);
+  no word when there is no --fill NAME.
   --blob NAME=~N@file: a room that keeps file's numbers (file's .inc) in rom.inc, for code that still runs and reads not a byte of what stood there.
   --room NAME[+K]:FROM[-TO][*N]: empty bytes for them (hex, 0-2000), in bank K of NAME (a blob, FARn, MAP, RAM2, SFX), to its end or up to TO; *N: over the ends (from
   FROM, 1800, on) of N banks side by side, a stream going from one to the next. mkrom stops by the room's name when a byte of it is not empty.
@@ -640,6 +644,18 @@ def place_fills(items, free, holed=frozenset(), short={}):
     return at, left
 
 
+def place_next(item, host: str, at, free):
+    """(ot0) --next: the banks of ITEM (name, bytes, _) right behind those of HOST, which AT ({name: (its first bank, bytes)}) has. ValueError when one of them is not free"""
+    name, size = item[:2]
+    if host not in at:
+        raise ValueError(f"--next {name}={host}: no blob or --fill of the name {host} has its place by then")
+    first = at[host][0] + (at[host][1] + BANK - 1) // BANK
+    want = range(first, first + max(1, (size + BANK - 1) // BANK))
+    if not set(want) <= set(free):
+        raise ValueError(f"--next {name}={host}: banks {want[0]}-{want[-1]} are not free ({', '.join(str(b) for b in want if b not in free)})")
+    return want
+
+
 def place_tails(items, first: int, banks: int):
     """(nf0) --tail: {name: (bank, the offset in it, bytes)} for items (name, bytes), one after another over the last 2 KiB
     (TAIL_AT on) of the effects' banks: a stream goes on from 9FFFh of a bank to 9800h of the next (msx/v9k/v9tail.asm);
@@ -1047,6 +1063,8 @@ def main(argv: list[str]) -> int:
     fills, tail_in, zero64 = [], [], set()      # (nf0) --fill NAME=file: a blob in the free banks (place_fills), FARn=!file.asm
     streams, rooms_in, late, then_at, whole = [], [], {f"FAR{n}": 1 for n in farout}, [], set()     # (oc0) --stream, --room, --late, --then, --piece; (ot0)
     dead_in, joined = [], set()                 # then_at: per --then, how many --fills, --rooms and streams stand before it; late: a name's first part
+    moved = {}                                  # (ot0) --move NAME: the --then its old banks are free from
+    nexts = {}                                  # (ot0) --next NAME=HOST
     if "--joined" in argv:                      # (ot0) --joined MAPS: the spawn list S<n> stands before the grid in the blob M<n> (msx/gameinit_far.asm ml_src)
         i = argv.index("--joined")
         joined = {int(v) for v in argv[i + 1].split(",") if v}
@@ -1065,6 +1083,14 @@ def main(argv: list[str]) -> int:
         elif argv[k] == "--then":
             then_at.append((len(fills), len(rooms_in), len(streams)))
             argv = argv[:k] + argv[k + 1:]
+        elif argv[k] == "--next":               # (ot0) a --fill right behind another blob
+            name, _, host = argv[k + 1].partition("=")
+            nexts[name] = host
+            argv = argv[:k] + argv[k + 2:]
+        elif argv[k] == "--move":               # (ot0) a blob in other banks than its place in the row
+            moved[argv[k + 1]] = len(then_at) + 1
+            fills.append((argv[k + 1], "?"))
+            argv = argv[:k] + argv[k + 2:]
         elif argv[k] == "--dead":               # (ot0) stretches of far banks' code that nothing of this edition runs: rooms
             try:
                 dead_in += (new := dead_spec(Path(argv[k + 1])))
@@ -1127,6 +1153,13 @@ def main(argv: list[str]) -> int:
                 rfile.write_bytes(bytes(BANK))
                 group[k] = (name, rfile)
                 far_in[len(fars) - 1] = name
+    for k, (name, path) in enumerate(fills):    # (ot0) --move: the blob's own file, or one empty bank for a far bank (its code goes in with the others')
+        if path == "?":
+            src = next((p for n, p in blobs + blobs_hi if n == name), None)
+            if src is None or name in rooms:
+                print(f"--move {name}: no --blob of that name with bytes of its own", file=sys.stderr)
+                return 2
+            fills[k] = (name, "~1" if name in far_in.values() else str(src))
     for k, (name, path) in enumerate(fills):    # (nf0) file,FIRST,N: N banks of a file from its bank FIRST on (a head cut in two)
         cut = re.fullmatch(r"(.+),(\d+),(\d+)", path)
         if cut:
@@ -1366,7 +1399,7 @@ def main(argv: list[str]) -> int:
     pool = {far_bank + n for n, f in enumerate(fars) if f is None and far_bank + n < SND_BANK}     # (nf0) the free banks: the
     for name, path, b in blob_at:               # far banks left out, the rooms, the later maps' places but a --blobtail's host
         n = (path.stat().st_size + BANK - 1) // BANK
-        if name in rooms:
+        if name in rooms or name in moved:
             pool |= set(range(b, b + n - any(bname == name for _, bname, _ in blob_tails)))
         elif name[:1] in "MS" and name[1:].isdigit() and int(name[1:]) in later:
             pool |= set(range(b, b + n - any(bname == name for _, bname, _ in blob_tails)))
@@ -1377,12 +1410,21 @@ def main(argv: list[str]) -> int:
     late_b = {far_bank + n: late[far_name(f, n)] for n, f in enumerate(fars) if f is None and far_name(f, n) in late}      # (oc0) the banks that only the
     late_b |= {b + k: max(late.get(name, 0), late.get(f"{name}+{k}", 0)) for name, path, b in blob_at if name in rooms      # --fills after a --then take
                for k in range(path.stat().st_size // BANK)}
+    late_b |= {b + k: moved[name] for name, path, b in blob_at if name in moved for k in range((path.stat().st_size + BANK - 1) // BANK)}      # (ot0)
+    if any(bname in moved for _, bname, _ in blob_tails):
+        print("--move: a blob whose last bank holds a --blobtail", file=sys.stderr)
+        return 1
     try:
         fill_to, pool_left, parts = {}, set(pool), [0] + [n for n, _, _ in then_at] + [len(fills)]
         for part, (i, j) in enumerate(zip(parts, parts[1:])):       # (ot0) as many parts as there are --thens, one after another
             held = {b for b in pool_left if late_b.get(b, 0) > part}
-            to, pool_left = place_fills([(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else
-                                          Path(path).stat().st_size, name in zero64) for name, path in fills[i:j]], pool_left - held, holed, {GUARD_BANK: GUARD_AT})
+            items = [(name, int(path[1:]) * BANK if path[0] == "~" else 1 if path[0] == "!" else Path(path).stat().st_size, name in zero64) for name, path in fills[i:j]]
+            for item in [t for t in items if t[0] in nexts]:        # (ot0) --next: its place is given, before the others look for theirs
+                to = place_next(item, nexts[item[0]], {n: (b, path.stat().st_size) for n, path, b in blob_at if n not in fill_to} |
+                                {n: (fill_to[n], Path(q).stat().st_size) for n, q in fills if n in fill_to and q[0] not in "~!"}, pool_left - held)
+                fill_to[item[0]], items = to[0], [t for t in items if t is not item]
+                pool_left -= set(to)
+            to, pool_left = place_fills(items, pool_left - held, holed, {GUARD_BANK: GUARD_AT})
             fill_to.update(to)
             pool_left |= held
         sfx_n = min([(sfx.stat().st_size + BANK - 1) // BANK if sfx else 0] + [k for _, name, k, _, b, _ in rooms_in if name == "SFX" and b > TAIL_AT])

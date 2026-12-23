@@ -15,9 +15,10 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "oc2"), str(Path(__fil
 from machine import Build  # noqa: E402
 import r8guard as rg  # noqa: E402
 
-PLACES = ("bk_b", "vm_bk", "sh_8", "st_sbank", "sdh_8+1")   # the motorcycle's first bank (msx/ram.inc), its drawer's (msx/bikevdp.asm), the bank at 8000h, the spawn list's, the bank
-                                                # that the solids' look at the map puts back (msx/ramx.asm)
-MOVES = (("BIKE_BANK", 2, "BIKEH_BANK"), ("S6_BANK", 1, "S6_BANK"))       # (the old build's label, its banks, the new one's)
+# the motorcycle's first bank (msx/ram.inc), its drawer's (msx/bikevdp.asm), the bank at 8000h, the spawn list's, the bank that the solids' look at the map puts back (msx/ramx.asm); the type
+# bank and the boss's bank (msx/ram.inc), and the RAM's own calls of the type bank, whose operands a round's set-up writes (msx/ram.inc X4_B1 to X4_B3, msx/ramx.asm sdc_b)
+PLACES = ("bk_b", "vm_bk", "sh_8", "st_sbank", "sdh_8+1", "st_xbank", "st_bbank", "X4_B1+1", "X4_B2+1", "sdc_b+1", "X4_B3+1")
+MOVES = (("BIKE_BANK", 2, "BIKEH_BANK"), ("S6_BANK", 1, "S6_BANK"))       # (the old build's label, its banks, the new one's); and every FARn_BANK whose number is another one
 JOINED = {8: "S6_BANK"}                         # by round: the list's bank, which is not the grid's in the old build and is in the new one
 INBLOB = ("sd_cell",)                           # words: a place in the grid's blob at 8000h (its solids' cells: msx/sdinit_far.asm)
 
@@ -25,7 +26,7 @@ INBLOB = ("sd_cell",)                           # words: a place in the grid's b
 def equs(prefix: str) -> dict:
     """the build's own equates and labels (the main code's and the engine's bank FAR5's)"""
     got = {}
-    for part in (".labels", ".far5.labels", ".ramx.labels"):
+    for part in (".labels", ".far5.labels", ".ramx.labels", ".ram2.labels"):
         p = Path(prefix + part)
         for m in re.finditer(r"^(\w+):\s+equ \$([0-9a-f]+)", p.read_text() if p.exists() else "", re.M):
             got.setdefault(m[1], int(m[2], 16))
@@ -50,6 +51,7 @@ def main():
         print("the places are not the same in the two builds:", {p: (place(new, p), place(old, p)) for p in PLACES + INBLOB}, file=sys.stderr)
         return 2
     moves = {(old[x] + k, new[y]) for x, n, y in MOVES if x in old and y in new for k in range(n)}
+    moves |= {(old[x], new[x]) for x in old if re.fullmatch(r"FAR\d+_BANK", x) and new.get(x, old[x]) != old[x]}
     out, left = rg.left_out(b[0]), np.zeros(rg.HIGH - rg.LOW, bool)
     left[b[0].g["ZT_AT"] - rg.LOW:b[0].g["ZT_END"] - rg.LOW] = True
     for rnd in a.rounds:
