@@ -88,71 +88,135 @@ m8_pwq: db 128+2, 4*M8_PWN      ; two rows, words
 
 ; --- the list is whole, layer A has POWER (m8_beh): the HUD's entries of POWER's part give their cells to the names and go off the window where they
 ; stand (their cells stay named there: a window's masked cells keep off them, msx/v9k/v9shut4.asm s4_umap), and their lines are the crowd's (LINECNT: who
-; gives way, msx/v9k/v9mach7.asm m7_end). Whoever is left stands behind the layer, as he stood behind the sprites
-m8_pwt: ld ix,SATBUF
-        ld a,(M7_E0)            ; the HUD's entries
-        ld b,a
-        ld c,0                  ; C = how many of them are POWER's
-m8q1:   ld a,(ix+3)
-        and 0C0h
-        cp 64*M8_PWB
-        jr nz,m8q3
-        ld a,(ix+0)
+; gives way, msx/v9k/v9mach7.asm m7_end). Whoever else is in the table stands behind the layer, as he stood behind the sprites. (No loop is longer than it
+; has to be: with the crowd of 5F a tick and its picture just fit into two frames, and 0.7 ms more cost one picture in twenty)
+m8_pwt: ld a,(M7_E0)            ; the HUD's entries, from the last one on: POWER's stand near the end, behind them only what the top group has added
+        add a,a
+        add a,a
+        ld d,a
+        ld h,SATBUF/256
+        ld c,0                  ; C = how many are POWER's
+m8q1:   ld a,d                  ; D = the entry
+        sub 4
+        jr c,m8q4
+        ld d,a
+        ld l,a
+        ld a,(hl)
         cp M8_PWY-1
-        jr nz,m8q3
-        ld a,(ix+2)             ; (x - 64) / 4: four bytes of names a block and row
+        jr nz,m8q1
+        inc l
+        inc l
+        ld a,(hl)
         sub M8_PWX
         rrca
         rrca
         cp 4*M8_PWN
-        jr nc,m8q3
-        ld e,a
-        ld d,0
-        ld hl,M8_NQ+4
-        add hl,de
-        ld a,(ix+1)             ; a cell s from 224 on: the patterns n, n + 1, n + 32, n + 33 with n = 6144 + 64 (s / 16) + 2 (s mod 16)
-        ld e,a
+        jr nc,m8q1
+        ld e,a                  ; E = (x - 64) / 4: four bytes of names a block and row
+        inc l
+        ld a,(hl)
+        and 0C0h
+        cp 64*M8_PWB
+        jr nz,m8q1
+        set 4,(hl)
+        ld l,d
+        ld (hl),0E0h
+        inc l
+        ld b,(hl)               ; a cell s from 224 on: the patterns n, n + 1, n + 32, n + 33 with n = 6144 + 64 (s / 16) + 2 (s mod 16)
+        ld a,e
+        add a,(M8_NQ+4)&255
+        ld l,a
+        ld h,(M8_NQ+4)/256
+        ld a,b
         and 15
         add a,a
-        bit 4,e
+        bit 4,b
         jr z,m8q2
         or 40h
 m8q2:   or 80h
-        ld de,4*M8_PWN-3
-        call m8_pwn
-        add hl,de
+        ld b,01Bh
+        ld (hl),a
+        inc l
+        ld (hl),b
+        inc l
+        inc a
+        ld (hl),a
+        inc l
+        ld (hl),b
         add a,31
-        call m8_pwn
-        ld (ix+0),0E0h
-        set 4,(ix+3)
+        ld e,a
+        ld a,l
+        add a,4*M8_PWN-3
+        ld l,a
+        ld (hl),e
+        inc l
+        ld (hl),b
+        inc l
+        inc e
+        ld (hl),e
+        inc l
+        ld (hl),b
+        ld h,SATBUF/256
         inc c
-m8q3:   ld de,4
-        add ix,de
-        djnz m8q1
-        ld hl,LINECNT+M8_PWY
-        ld b,16
-m8q4:   ld a,(hl)
+        ld a,c
+        cp M8_PWN
+        jr nz,m8q1
+m8q4:   ld hl,LINECNT+M8_PWY
+        ld b,4
+m8q5:   ld a,(hl)
         sub c
         ld (hl),a
         inc l
-        djnz m8q4
-        ld a,(nsat)
-        ld b,a
-        ld hl,SATBUF+3
-        ld de,4
-m8q5:   set 5,(hl)
-        add hl,de
-        djnz m8q5
-        ret
-m8_pwn: ld (hl),a               ; two names of a row, A and A + 1 of 1B00h's
-        inc hl
-        ld (hl),01Bh
-        inc hl
-        inc a
+        ld a,(hl)
+        sub c
         ld (hl),a
-        inc hl
-        ld (hl),01Bh
+        inc l
+        ld a,(hl)
+        sub c
+        ld (hl),a
+        inc l
+        ld a,(hl)
+        sub c
+        ld (hl),a
+        inc l
+        djnz m8q5
+        ld hl,(M7_E0)           ; (L; behind the HUD's entries)
+        ld a,(nsat)
+        sub l
+        ret z
+        ld c,a
+        ld a,l
+        add a,a
+        add a,a
+        add a,3
+        ld l,a
+        ld h,SATBUF/256
+        ld de,4
+        ld a,c
+        srl a
+        srl a
+        jr z,m8q7
+        ld b,a
+m8q6:   set 5,(hl)
+        add hl,de
+        set 5,(hl)
+        add hl,de
+        set 5,(hl)
+        add hl,de
+        set 5,(hl)
+        add hl,de
+        djnz m8q6
+m8q7:   ld a,c
+        and 3
+        ret z
+        ld b,a
+m8q8:   set 5,(hl)
+        add hl,de
+        djnz m8q8
         ret
+        if (SATBUF&255 != 0) | ((M8_NQ+4)/256 != (M8_NQ+3+8*M8_PWN)/256) | (LINECNT&255 != 0)
+        error "msx/v9k/v9hud8.asm: the table, the line counts or the queue's first entry over a page's end"
+        endif
 
 ; --- the tick that makes the two big robots (msx/v9k/v9boss8.asm x_b6_vt; page 0 is the rules' page). From it on the group is seven sprites again on 4F
 ; to 6F, POWER and ENEMY, and more people can be alive there than those lines hold. So whoever RoboCop has left on those floors waits for him out of the

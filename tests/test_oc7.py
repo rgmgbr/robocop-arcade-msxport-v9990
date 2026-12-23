@@ -5,7 +5,8 @@ sprites are the crowd's. Every check here is also given a wrong input, and must 
   stands, and the pen of a window that moves meanwhile is black on every line;
 - played in the small machine: up and down on lift 3 about the camera's 648, his energy another in every tick, POWER goes from hand to hand and every dot of every frame is the model's, no entry of the
   HUD's is shown twice or lost; the same as he dies on 4F and comes back, windows and all;
-- in the tick that makes the two big robots everybody left alive on 4F to 6F is on the gate's list again.
+- in the tick that makes the two big robots everybody left alive on 4F to 6F is on the gate's list again;
+- the round's first picture has 2F's beams whatever the memory held at the power-on.
 (What the gate counts: tests/test_oc4.py.)"""
 import importlib.util
 import os
@@ -26,7 +27,7 @@ R8 = ROOT / "build/v9k/r8"
 SIM = (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")) and importlib.util.find_spec("numpy") and (R8 / "v9h.bin").exists()
 
 
-def patch(label, old, new, near=40):
+def patch(label, old, new, near=60):
     """[(place in the ROM, byte)]: the bytes OLD behind FAR53's LABEL put to NEW"""
     rom, at = Path(PRE + ".rom").read_bytes(), L53["FAR53_BANK"] * 8192 + L53[label] - 0xA000
     k = rom.index(old, at, at + near)
@@ -99,28 +100,30 @@ class Pictures(unittest.TestCase):
         return c, off, turns
 
     def test_from_hand_to_hand(self):
-        c, off, turns = self.course("edge34")
+        c, off, turns = self.course("edge34", long=0.35)
         self.assertEqual((off, dict(c.err), c.lg.notes), ([], {}, ""))
         self.assertGreater(turns, 5)
         self.assertGreater(min(c.seen["POWER in layer A"], c.seen["POWER in sprites"]), 40)
         self.assertLess(turns, len(c.res) / 4)
 
     def test_the_faults_are_told(self):
-        """the layer's bank left as it was; the entries left on the window; the rule's upper height 8 lines too far; the names written once and no more"""
-        at = L53["m8_vp"]
+        """the layer's bank left as it was; the entries left on the window; the rule's upper height 8 lines too far; the names of a pair's other cells; the search ended at the first entry that is not
+        POWER's (behind them stands what the top group has added: the course's score is another every third tick)"""
+        at, end = L53["m8_vp"], L53["m8q4"] - L53["m8q1"] - 12
         for label, old, new, what in (("m8p2", bytes((0x32, at & 255, at >> 8)), bytes(3), None),
-                                      ("m8q2", b"\xDD\x36\x00\xE0", bytes(4), "the HUD's entries"),
+                                      ("m8q1", b"\x36\xE0", bytes(2), "the HUD's entries"),
                                       ("m8_pwc", b"\x11\x90\xFE", b"\x11\x88\xFE", "who shows POWER"),
-                                      ("m8q1", b"\xDD\x7E\x01", b"\x3E\xE4\x00", None)):
+                                      ("m8q1", b"\x78\xE6\x0F", b"\x78\xE6\x0D", None),
+                                      ("m8q1", b"\xFE\xC3\x20\xF4", bytes((0xFE, 0xC3, 0x20, end)), "the HUD's entries")):
             c, off, _ = self.course("edge34", patch(label, old, new), 0.1)
-            self.assertTrue(what in c.err if what else off, (label, dict(c.err), len(off)))
+            self.assertTrue(what in c.err if what else off, (label, new, dict(c.err), len(off)))
 
     def test_a_death_with_power_in_the_layer(self):
         c, off, _ = self.course("die4")
         self.assertEqual((off, dict(c.err), c.lg.notes), ([], {}, ""))
         self.assertGreater(len(c.nwin), 60)                                  # (frames of the closing and the opening window)
         self.assertGreater(c.seen["POWER in layer A"], 60)
-        c, off, _ = self.course("die4", patch("m8_pwc", b"\x01\x44\x01", b"\x01\x55\x01", 48))               # (the next entry for the pen: a colour)
+        c, off, _ = self.course("die4", patch("m8_pwc", b"\x01\x44\x01", b"\x01\x55\x01"))               # (the next entry for the pen: a colour)
         self.assertTrue(off)
 
 
@@ -205,6 +208,31 @@ class Again(unittest.TestCase):
                 self.assertEqual((q[0], q[8] | q[9] << 8), (typ, y), k)
         self.assertGreater(m.peek("st_sn"), 73)
         self.assertIn("W5_M", g)
+
+
+@unittest.skipUnless(PRE and SIM, "no build with this step, no C compiler or no numpy")
+class First(unittest.TestCase):
+    """the round's first picture, which stands behind PLAYER 1 READY? and for half a second after it"""
+
+    def beams(self, noise, wrong=()):
+        """the beams and the spikes that layer A has as the second picture is begun, by m8_grp"""
+        import machine
+        b = machine.Build(PRE)
+        for at, v in wrong:
+            b.buf[at] = v
+        m, calls = machine.Machine(b, 0, 62, noise), []
+        m.run(until=8.0)
+        machine.enter(m, 8)
+        m.stop_at(L53["m8_gr"], b.g["FAR53_BANK"], lambda q: calls.append(1) or len(calls) == 2)
+        self.assertIsNotNone(m.run(20.0))
+        return tuple(m.peek(L53["m8_gf"] + i) for i in range(12))
+
+    def test_whatever_the_memory_held(self):
+        want = self.beams(0)
+        self.assertEqual(want[3:6], (1, 1, 1))
+        self.assertEqual({self.beams(n) for n in (19, 2019, 5)}, {want})
+        wrong = patch("m8_pic", bytes((0x20, 0x01, 0xAF)), bytes((0x18, 0x01, 0xAF)))                        # (the count of the last picture's sprites taken as it stands)
+        self.assertGreater(len({self.beams(n, wrong) for n in (19, 2019, 5)}), 1)
 
 
 if __name__ == "__main__":

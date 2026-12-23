@@ -6,7 +6,7 @@ COURSE: edge34 (up to lift 3, then up and down on it at once about the camera's 
 called, then down to 3F and up again: the robots' layer to y 511, POWER's from 512, the sprites from 649), die4, die5, die6 (he dies on that floor among the crowd, 150 ticks of the new life), diel,
 dieu, died, dieu6, died6 (he dies on lift 3, on lift 6, standing, going up or down, about the edge), over5 (his last life, on 5F, to the front), f5_4, f5_5, f5_6, f5_u (a cheat build: F5 ends the
 round on that floor, on lift 3 at the edge; what the closing window shows is the last picture and black). In all of them but the deaths his energy is another in every tick, by chance (--seed), so that
-POWER's bar is built anew in the very pictures in which it changes hands.
+POWER's bar is built anew in the very pictures in which it changes hands, and the score in every third tick, so that the HUD's top group has entries behind POWER's in the table.
 As a module: Pow(machine, course) for Check.course(..., pilot=Pow)."""
 import argparse
 import os
@@ -29,7 +29,7 @@ class Pow(Course8):
     LONG = 1.0                                                              # (tests/test_oc7.py: a shorter stay about the edge)
 
     def __init__(self, m, mode, fill=True, **k):
-        self.r, self.key, self.clock = random.Random(f"{mode}{SEED[0]}"), "U", []
+        self.r, self.points, self.key, self.clock = random.Random(f"{mode}{SEED[0]}"), random.Random(SEED[0]), "U", []
         self.live = not mode.startswith(("die", "over"))
         self.check = None
         super().__init__(m, mode, fill, **k)
@@ -113,6 +113,8 @@ class Pow(Course8):
         keys = super().step()
         if self.live and self.st != 6 and keys is not None:
             self.m.poke("r_energy", self.r.randint(1, self.m.peek("r_emax")))
+        if self.n % 3 == 0 and keys is not None:
+            self.m.poke("score", 0, *(int(f"{self.points.randint(0, 99)}", 16) for _ in range(3)))       # (BCD, the high end first)
         return keys
 
 
