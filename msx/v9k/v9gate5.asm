@@ -1314,7 +1314,7 @@ g5_tabn:   equ 9
 ; by the round's own figures (tools/v9k/om4/g7rows.py over om1's runs: the most in any picture of somebody alive)
 g5_01:  db 5, 208-32,1, 208-25,1, 208-24,1, 208-16,0FFh, 208+7,0FEh
 g5_02:  db 4, 208-17,1, 208-9,1, 208+7,0FFh, 208+15,0FFh
-g5_08:  db 4, 208-24,2, 208-18,1, 208-9,0FFh, 208+1,0FEh
+g5_08:  db 2, 208-31,2, 208+2,0FEh                              ; (om4b: his widest picture cut again, two a line: tools/v9k/om3/om3_sprites.py two_a_line)
 g5_0f:  db 6, 208-28,3, 208-23,1, 208-16,0FFh, 208-14,0FFh, 208+5,0FFh, 208+6,0FFh
 g5_1c:  db 3, 208-24,1, 208-16,3, 208+0,0FCh
 g5_1d:  db 4, 208-32,1, 208-24,1, 208+3,0FFh, 208+6,0FFh

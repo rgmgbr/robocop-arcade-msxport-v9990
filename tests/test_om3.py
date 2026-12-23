@@ -3,7 +3,8 @@ build/archive/om3/format.md. With a build tree (BUILD, else build/) that has rou
 
 - head: five banks at most, 1F80h-1FFFh free for the MT, no record across a bank or a hole, every record's keys in the store, every number a record's;
 - shared: what rounds 4 and 5 have too keeps its number, its swaps' places and the palette banks 1 to 3;
-- objects: the round's own numbers stand clear of one another and of the holes, each with a record; the window's men have their guns in hand;
+- objects: the round's own numbers stand clear of one another and of the holes, each with a record; the window's men have their guns in hand; the
+  trooper's widest picture takes two sprites a line at the most;
 - store: no cell twice, every one of them in a store; the streams unpack to the raw files and fit the ROM's window;
 - layers: no name past its patterns, name rows 0-31 empty in the walk's halves, nobody's patterns over another's;
 - switch: the first picture of the boss's place is the walk's last one, colour by colour; cuts: at a change of scene no dot changes;
@@ -129,6 +130,16 @@ def check_guns(t, r):
                 n = a + ((st * nf + f - 1) * 3 + gun) * 2 + face
                 bare = a + ((st * nf + f - 1) * 3) * 2 + face
                 t.assertGreater(int((r.image(n) != r.image(bare)).sum()), 25, (hex(typ), f, gun, face, st))
+
+
+def check_narrow(t, r):
+    """(om4b) The trooper's widest picture, frame 3 with his gun in hand, takes two sprites a line at the most; whole, it took three on 16 lines."""
+    v = r.js["types"]["08"]
+    for face in (0, 1):
+        for st in range(v["sets"]):
+            rec = r.d.rec(r.d.number(v["entab"] + ((st * v["frames"] + 2) * 3 + 2) * 2 + face))
+            t.assertLessEqual(max(sum(oy <= y < oy + 16 for *_, oy in rec) for y in range(-64, 16)), 2, (face, st))
+            t.assertLessEqual(len(rec), 8, (face, st))
 
 
 def check_store(t, r):
@@ -333,6 +344,7 @@ class Data7(unittest.TestCase):
                  "shared": text("v9k7.inc", f"N7_W2:          equ {o['N7_W2']}", f"N7_W2:          equ {o['N7_W2'] + 1}"),
                  "objects": text("v9k7.inc", f"N7_SPIKE:       equ {o['N7_SPIKE']}", f"N7_SPIKE:       equ {o['N7_SPIKE'] + 1}"),
                  "guns": word("v9h.bin", BANK * e["V9_ENTAB_B"] + 2 * (a2 + 4), self.r.h.ent[a2]),
+                 "narrow": word("v9h.bin", BANK * e["V9_ENTAB_B"] + 2 * (js["types"]["08"]["entab"] + (2 * 3 + 2) * 2), self.r.h.ent[js["types"]["0F"]["entab"]]),
                  "store": word("v9h.bin", BANK * e["V9_STK_B"] + 2, self.r.h.stk[0]),
                  "streams": word("maps7.bin", o["N7M_PLACE"], int(self.r.d.place[0, 0]) + 1),
                  "layers": word("maps7.bin", o["N7M_FTILE"] + 8, js["patterns"]["front7"]["patterns"]),

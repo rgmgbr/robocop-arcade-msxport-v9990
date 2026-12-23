@@ -272,7 +272,7 @@ class Queue(unittest.TestCase):
     def test_with_the_gunmen_at_the_edges_the_boss_never_comes(self):
         """(a wrong input: the gate of before this step, which put the windows' gunmen at the view's edges)"""
         import r7wait
-        bank, at = 133, far(47, "g5_wm")[0]
+        bank, at = labels(PRE + ".labels")["FAR47_BANK"], far(47, "g5_wm")[0]
         b = bytearray(Path(PRE + ".rom").read_bytes())
         k = bank * 8192 + at - 0xA000
         self.assertEqual(b[k + 3:k + 5], b"\xFE\x02")                       # (cp 002h)
@@ -302,8 +302,9 @@ def spread(rows):
 class Rows(unittest.TestCase):
     def ours(self, name):
         a = far(47, name)[0]
-        n = rom(133, a, 1)[0]
-        v = rom(133, a + 1, 2 * n)
+        bank = labels(PRE + ".labels")["FAR47_BANK"]
+        n = rom(bank, a, 1)[0]
+        v = rom(bank, a + 1, 2 * n)
         return spread([(v[2 * i] & 255, v[2 * i + 1]) for i in range(n)])
 
     @unittest.skipUnless((RUNS / "n7n").exists() and (BUILD / "v9k" / "r7").exists() or (ROOT / "build/v9k/r7").exists() and (RUNS / "n7n").exists(),
@@ -345,7 +346,7 @@ class Rows(unittest.TestCase):
             y = [t[0x3FE00 + 4 * i] + 1 & 255 for i in range(125) if not t[0x3FE00 + 4 * i + 3] & 0x10]
             n[score] = y.count(0), y.count(16)                              # (its two rows of blocks; somebody else stands on neither)
         a = far(47, "g5_hud")[0]
-        v = rom(133, a, 7)
+        v = rom(labels(PRE + ".labels")["FAR47_BANK"], a, 7)
         now = v[2], v[2] + v[4]
         self.assertEqual((v[0], v[2] + v[4] + v[6]), (3, 0))
         self.assertEqual(max(q[0] for q in n.values()), now[0], n)
