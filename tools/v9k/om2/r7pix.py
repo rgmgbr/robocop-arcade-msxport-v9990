@@ -482,19 +482,22 @@ class Check(n4chk.Check):
             g[0], g[1] = g[0] + len(new), g[1] + len(new)
         return objs
 
-    def gives_way(self, p, objs, cam, blink):
+    def tops(self, p, n):
+        """the first lines of the table's first n entries, those off the window left out"""
+        sat = np.frombuffer(bytes(p.e(0x3400, 4 * n)), np.uint8).reshape(-1, 4)
+        return [(y + 1 & 255) - 256 * ((y + 1 & 255) >= 212) for y in sat[(sat[:, 3] & 0x10) == 0, 0].astype(int)]
+
+    def gives_way(self, p, objs, cam, blink, tops=None):
         """(om4d; msx/v9k/v9mach7.asm m7_end) Where a line of the table has more than 16 sprites, the explosions, the grenades and the shots of both sides (their sparks, the
         robots' bombs) stand behind everything else, each group for itself when a piece of it stands on such a line, the shots last of all; before them the objects of
-        self.each (round 8's dome robots' fires, tools/v9k/oc2b/r8pix.py), each for itself"""
-        sat = np.frombuffer(bytes(p.e(0x3400, 4 * p.e(0x3915)[0])), np.uint8).reshape(-1, 4)
+        self.each (round 8's dome robots' fires, tools/v9k/oc2b/r8pix.py), each for itself. TOPS: the first lines of a list longer than the table, whose shots go in any case"""
         n = np.zeros(272, int)
-        for y in sat[(sat[:, 3] & 0x10) == 0, 0].astype(int):
-            at = y + 1 & 255
-            n[(at if at < 212 else at - 256) + 16:(at if at < 212 else at - 256) + 32] += 1
+        for y in self.tops(p, p.e(0x3915)[0]) if tops is None else tops:
+            n[y + 16:y + 32] += 1
         n = n[16:228]
         if bytes(p.e(self.X["LINECNT"], 212)) != bytes(n.astype(np.uint8)):
             self.bad("the lines' counts", p)
-        if n.max() <= 16 or self.hides(p):                      # (while the boss hides somebody who stands behind him is last and stays last)
+        if (n.max() <= 16 and tops is None) or self.hides(p):   # (while the boss hides somebody who stands behind him is last and stays last)
             return objs
         def on(o):
             return any((n[max(0, q[1]):max(0, q[1] + 16)] > 16).any() for q in self.pieces(o[0], o[1] - cam[0], o[2] - cam[1] - 36, blink))
@@ -502,7 +505,7 @@ class Check(n4chk.Check):
         if go:
             self.seen["the robots' fire gives way"] += 1
         for name, (a, b) in zip(("the explosions", "the grenades", "the shots"), self.groups):
-            if any(on(o) for o in objs[a:b]):
+            if any(on(o) for o in objs[a:b]) or tops is not None and name == "the shots":
                 self.seen[name + " give way"] += 1
                 go += range(a, b)
         return [q for i, q in enumerate(objs) if i not in set(go)] + [objs[i] for i in go]
