@@ -43,24 +43,36 @@ m8n2:   ld de,M8_NQ             ; (a buffer here)
 
 ; --- every picture (m8_pic53, msx/v9k/v9r4.asm m4_pcq: behind the camera and the scene, before the sprites; the queue is empty: the last picture has
 ; been shown): DE = the queue's next place all along
-m8_pic: ld de,M8_NQ
+m8_pic: ld hl,M8_NQ
+        ld (m8_qp),hl
+        ld a,(sat_n)            ; the lines that the blank has for names: what the last picture's sprites leave (msx/v9k/v9ram8.inc M8_LINES)
+        rrca
+        rrca
+        rrca
+        and 31
+        ld b,a
+        ld a,M8_LINES
+        sub b
+        ld (m8_left),a
         ld a,(M4_AR)
         ld hl,m8_vf
         cp (hl)
         call nz,m8_vw
         call m8_gr
-        call m8_rg
-        call m8_wr
+        ld de,(m8_qp)
         ld a,(M4_AR)
         or a
         call nz,m8_rob
+        call m8_rg
+        call m8_wr
         xor a
         ld (de),a
         ld (m8_qp),de
         ret
 ; Step oc5's: the two big robots' names, in the pictures whose layer A is theirs (M4_AR 1). DE = the queue's next free place, which it gives back (M8_NQE:
 ; the queue's end; a byte must be left for the list's end). When m8_vf has just turned 1 (m8_vp is 3 in that picture) the layer is empty: the robots
-; whole. What the queue has no room for goes out by H8_ROB, in the same blank
+; whole. What the queue has no room for goes out by H8_ROB, in the same blank. (m8_left) = the lines that this blank has for names (msx/v9k/v9ram8.inc: what
+; a row takes); it takes off what it uses, and the ring's row waits for the next picture when nine are not left
 m8_rob: ret
 
 m8_vw:  ld (hl),a               ; layer A changes hands with this picture: its bank and bank 3's colours, for its blank (M8_VI)
@@ -87,15 +99,24 @@ m8v1:   ld a,b
 ; --- the ring of 64 rows of names: 32 places of a tile's two rows, the place t at 7:E000h + 256 x ((t + 16) mod 32). It holds the world's tile row t (its
 ; y 256 + 16 t) or the one 512 lines under it. The upper one is off the window from the camera's y 16 t + 236 on, the lower one up to 16 t + 520: the
 ; place changes in the middle, at 16 t + 378, 142 lines before either shows, and the camera moves 12 lines at the most from a picture to the next.
-; m8_k = how many places, from 0 on, hold the lower one. A row a picture, more only when more are owed and the queue has the room
-m8_rg:  ld hl,M8_NQE-261
-        or a
-        sbc hl,de
-        ret c                   ; (no room beside the beams: with the next picture)
-        call m8_kw
+; m8_k = how many places, from 0 on, hold the lower one. A row a picture, more only when more are owed and the blank has the time and the queue the room
+m8_rg:  call m8_kw
         ld hl,m8_k
         cp (hl)
         ret z
+        ld b,a
+        ld hl,M8_NQE-261
+        or a
+        sbc hl,de
+        ret c
+        ld hl,m8_left           ; (no time in this blank beside the beams: with the next picture)
+        ld a,(hl)
+        sub M8_LRING
+        ret c
+        ld (hl),a
+        ld a,b
+        ld hl,m8_k
+        cp (hl)
         ld a,(hl)
         jr c,m8rg1
         inc (hl)                ; the camera goes down: the place k takes the row 32 under its own
@@ -191,132 +212,131 @@ m8r1:   push bc
         pop bc
         ret
 
-; --- the beams $18 and the spikes $17 (msx/fighters.inc's records 5 to 13 and 20 to 22), names of layer A in the walk. Three of them stand side by side on
-; the same rows: a group's names go out together when one of the three changes. A group shows its three pictures from the camera's y +0 on; above that it
-; is off the window (the last of its lines leaves it 36 lines before) and is wiped, long before its rows come round again; from +2 on, under it, it waits
-; as it stands
-m8_gr:  ld ix,m8_grp
-        ld iy,m8_gf
-        ld b,4
-        xor a
+; --- the beams $18 and the spikes $17 (msx/fighters.inc's records 5 to 13 and 20 to 22), names of layer A in the walk: each by itself, when its picture
+; changes. Above a group's first camera it is off the window and is wiped, long before its rows come round again; from the second on, under it, it waits
+; as it stands. A picture sends no more of them than its blank has lines for: the rest comes with the next one, the group that had to wait first
+m8_gr:  xor a
         ld (m8_bh),a
-m8g1:   push bc
-        push de
+        ld a,(m8_gi)
+        ld c,a
+        xor a
+        ld (m8_gi),a
+        ld ix,m8_grp            ; group C's
+        ld iy,m8_gf
+        ld a,c
+        inc a
+        jr m8g2
+m8g1:   ld de,M8_GRL
+        add ix,de
+        ld de,3
+        add iy,de
+m8g2:   dec a
+        jr nz,m8g1
+        ld b,4
+m8g3:   push bc
         ld hl,(cam_y)
-        ld e,(ix+2)
-        ld d,(ix+3)
-        or a
-        sbc hl,de
-        jp nc,m8g8
-        add hl,de
         ld e,(ix+0)
         ld d,(ix+1)
         or a
         sbc hl,de
-        ccf
-        sbc a,a
-        ld e,a                  ; E = FFh on the window or near it, else 0
-        ld d,(ix+4)
-        ld hl,m8_gt
-        ld b,3
-m8g2:   push bc
-        push hl
-        ld a,d
-        inc d
-        call m8_ff
-        and e
-        pop hl
-        ld (hl),a
-        inc hl
-        ld b,a
-        ld a,(m8_bh)
-        or b
-        ld (m8_bh),a
-        pop bc
-        djnz m8g2
-        ld hl,(m8_gt)
-        ld a,(m8_gt+2)
-        cp (iy+2)
-        jr nz,m8g3
-        ld a,h
-        cp (iy+1)
-        jr nz,m8g3
-        ld a,l
-        cp (iy+0)
-        jp z,m8g8
-m8g3:   ld (iy+0),l
-        ld (iy+1),h
-        ld a,(m8_gt+2)
-        ld (iy+2),a
-        pop hl                  ; HL = the queue's place
-        ld a,(ix+5)             ; the entry: the rows, the names a row, the first one's address
-        ld (hl),a
-        inc hl
-        ld a,(ix+6)
-        ld (hl),a
-        inc hl
-        ld a,(ix+7)
-        ld (hl),a
-        inc hl
-        ld a,(ix+8)
-        ld (hl),a
-        inc hl
-        push hl
-        ld b,(ix+9)             ; the names, 0 first
-        xor a
-m8g4:   ld (hl),a
-        inc hl
-        djnz m8g4
-        ex (sp),hl              ; (the next free place under it) HL = its first name
-        push iy
-        ld b,3
-m8g5:   push bc
-        push hl
-        ld a,(iy+0)
-        inc iy
+        ld b,0                  ; (B = 0: above it)
+        jr c,m8g4
+        add hl,de
+        ld e,(ix+2)
+        ld d,(ix+3)
         or a
-        jr z,m8g7
-        ld e,(ix+11)            ; DE = its picture's names: 2 x the rows each
-        ld d,(ix+12)
-        push hl
-        ex de,hl
-        ld c,(ix+5)
-        sla c
-        ld b,0
-m8g6:   add hl,bc
-        dec a
-        jr nz,m8g6
+        sbc hl,de
+        jp nc,m8g15             ; under it
+        dec b
+m8g4:   ld c,0                  ; C = which of its three
+m8g5:   push bc
+        ld a,b
+        or a
+        jr z,m8g6
+        ld a,(ix+4)
+        add a,c
+        call m8_ff
+m8g6:   cp (iy+0)
+        jr z,m8g14
+        ld b,a                  ; B = its new picture
+        ld hl,m8_left
+        ld a,(hl)
+        sub (ix+7)
+        jr nc,m8g7
+        pop hl                  ; (no time in this blank: it waits, and its group is the next picture's first)
         pop de
-        ld b,(ix+5)
-m8g9:   ld a,(hl)               ; a row's two
+        push de
+        push hl
+        ld a,e
+        ld (m8_gi),a
+        jr m8g14
+m8g7:   ld (hl),a
+        ld (iy+0),b
+        pop de                  ; E = which of the three
+        push de
+        ld a,(ix+8)
+        inc e
+        jr m8g9
+m8g8:   add a,(ix+6)
+m8g9:   dec e
+        jr nz,m8g8
+        ld c,a
+        ld hl,(m8_qp)           ; the entry: the rows + 128, the bytes a row, the first name's address, the names' words
+        ld a,(ix+5)
+        ld (hl),a
+        inc hl
+        ld (hl),4
+        inc hl
+        ld (hl),c
+        inc hl
+        ld a,(ix+9)
+        ld (hl),a
+        inc hl
+        ex de,hl
+        ld l,(ix+10)            ; HL -> its picture's names
+        ld h,(ix+11)
+        ld a,b
+        ld c,(ix+12)
+        ld b,0
+        inc a
+        jr m8g11
+m8g10:  add hl,bc
+m8g11:  dec a
+        jr nz,m8g10
+        ld b,c
+m8g12:  ld a,(hl)
         ld (de),a
         inc hl
         inc de
-        ld a,(hl)
+        xor a
         ld (de),a
-        inc hl
-        ld a,(ix+6)
-        dec a
-        add a,e
-        ld e,a
-        jr nc,m8g10
-        inc d
-m8g10:  djnz m8g9
-m8g7:   pop hl
-        ld c,(ix+10)
-        ld b,0
-        add hl,bc
+        inc de
+        djnz m8g12
+        ld (m8_qp),de
+m8g14:  pop bc
+        ld a,(m8_bh)            ; (what stands there from this picture on)
+        or (iy+0)
+        ld (m8_bh),a
+        inc iy
+        inc c
+        ld a,c
+        cp 3
+        jp nz,m8g5
+        jr m8g16
+m8g15:  ld de,3
+        add iy,de
+m8g16:  ld de,M8_GRL
+        add ix,de
         pop bc
-        djnz m8g5
-        pop iy
-m8g8:   pop de
-        ld bc,3
-        add iy,bc
-        ld c,13
-        add ix,bc
-        pop bc
-        dec b
-        jp nz,m8g1
+        inc c
+        ld a,c
+        cp 4
+        jr c,m8g17
+        ld c,0
+        ld ix,m8_grp
+        ld iy,m8_gf
+m8g17:  dec b
+        jp nz,m8g3
         ret
 m8_ff:  ld l,a                  ; A = a fixed fighter's record: A = its picture, 0 when it is not there (BC, HL spent)
         ld h,0
@@ -339,51 +359,59 @@ m8_ff:  ld l,a                  ; A = a fixed fighter's record: A = its picture,
         ret c
 m8f1:   xor a
         ret
-; the camera's y from which on it shows, and up to which it changes; its first record; its rows, its names a row, the first one's address, all of them;
-; from one of the three to the next; the pictures. The second floor's beams at 311, 343, 375; the third's spikes at 663, 679, 695
-m8_grp: dw 740, 2000            ; the beams at x 535, 567, 599, y 1135
-        db 8, N8_BEAMH, 10
-        dw 0C000h+128*0+2*34
-        db 10*N8_BEAMH, 4
-        dw n8_beam
-        dw 612, 996             ; the beams at 311, 343, 375, y 1007
-        db 20, N8_BEAMH, 10
+; the groups, from the top of the window down: the camera's y from which on it is near the window (its first line shows 248 lines under the camera, the
+; last 36 under it; where he stands on a floor, camera y 640, 768, 896, nothing of the floors beyond the window counts), and up to which; its first
+; record; its rows (+ 128: words), the bytes from one of the three to the next, the lines of the blank that one takes, the first name's address, the
+; pictures, one's length
+m8_grp: dw 641, 984             ; the beams at 311, 343, 375, y 1007
+        db 20, 128+N8_BEAMH, 8, M8_LBEAM
         dw 0C000h+128*48+2*6
-        db 10*N8_BEAMH, 4
         dw n8_beam
-        dw 884, 2000            ; the spikes at 535, 551, 567, y 1247
-        db 5, N8_SPIKEH, 6
+        db 2*N8_BEAMH
+M8_GRL: equ $-m8_grp
+        dw 769, 2000            ; the beams at x 535, 567, 599, y 1135
+        db 8, 128+N8_BEAMH, 8, M8_LBEAM
+        dw 0C000h+128*0+2*34
+        dw n8_beam
+        db 2*N8_BEAMH
+        dw 900, 2000            ; the spikes at 535, 551, 567, y 1247
+        db 5, 128+N8_SPIKEH, 4, M8_LSPIK
         dw 0C000h+128*18+2*34
-        db 6*N8_SPIKEH, 2
         dw n8_spike
-        dw 884, 2000            ; the spikes at 663, 679, 695, y 1247
-        db 11, N8_SPIKEH, 6
+        db 2*N8_SPIKEH
+        dw 900, 2000            ; the spikes at 663, 679, 695, y 1247
+        db 11, 128+N8_SPIKEH, 4, M8_LSPIK
         dw 0C000h+128*18+2*50
-        db 6*N8_SPIKEH, 2
         dw n8_spike
+        db 2*N8_SPIKEH
         if (N8_BEAMH != 14) | (N8_BEAMDX != -7) | (N8_BEAMDY != -111) | (N8_SPIKEH != 10) | (N8_SPIKEDX != -7) | (N8_SPIKEDY != -79)
         error "msx/v9k/v9pic8.asm: m8_grp's places are not oc3's"
         endif
 
-; --- layer A back in the walk's hands: the robots' fifteen rows of names (45 to 59) are wiped, four a picture. They come into the window 100 lines of the
-; camera after the change at the soonest; the robots' layer does not come back before the last of them is gone (msx/v9k/v9r4.asm m4_cam)
-m8_wr:  ld b,4
-m8w1:   ld a,(m8_wp)
+; --- layer A back in the walk's hands: the robots' fifteen rows of names (45 to 59) are wiped, as many a picture as the blank has time for. They come into
+; the window 100 lines of the camera after the change at the soonest, eleven pictures; the robots' layer does not come back before the last of them is gone
+; (msx/v9k/v9r4.asm m4_cam)
+m8_wr:  ld a,(m8_wp)
         or a
         ret z
-        ld hl,M8_NQE-69
+        ld hl,M8_NQE-133
         or a
         sbc hl,de
         ret c
-        ld a,(m8_wp)
-        dec a
-        ld (m8_wp),a
+        ld hl,m8_left
+        ld a,(hl)
+        sub M8_LWIPE
+        ret c
+        ld (hl),a
+        ld hl,m8_wp
+        dec (hl)
+        ld a,(hl)
         add a,45
         ld c,a
         ex de,hl
-        ld (hl),1               ; a row of 64 names
+        ld (hl),129             ; a row of 64 names, words
         inc hl
-        ld (hl),64
+        ld (hl),128
         inc hl
         srl c
         ld a,0
@@ -394,16 +422,13 @@ m8w1:   ld a,(m8_wp)
         or 0C0h
         ld (hl),a
         inc hl
-        push bc
-        ld b,64
+        ld b,128
         xor a
 m8w2:   ld (hl),a
         inc hl
         djnz m8w2
-        pop bc
         ex de,hl
-        djnz m8w1
-        ret
+        jr m8_wr
 
 ; --- the windows (m8_win53: msx/v9k/v9shut4.asm s8_win, C = what): the black pen of their bitmap D, which stands in layer A's bank. The big robots' bank 3
 ; has it in one of the blank's runs (M8_PENF). In the walk's bank 1 only the entry 2, (1, 1, 1), is as good as black, and no run writes it (3 to 15 do):
@@ -680,6 +705,9 @@ h8_snd: ld a,(hl)               ; (M8_SEND) HL -> a list
         ld d,(hl)
         inc hl
         ld b,a                  ; B = the rows (bit 7: words), C = a row's bytes
+        ld a,c
+        cp 4
+        jr z,h8f0
 h8n1:   push bc
         xor a
         di                      ; the write address, the run whole: a line's interrupt selects other registers
@@ -712,6 +740,32 @@ h8n5:   dec b
         ld a,b
         and 07Fh
         jr nz,h8n1
+        jr h8_snd
+h8f0:   ld a,b                  ; two names a row, words: a beam or a spike. B = all their bytes
+        add a,a
+        add a,a
+        ld b,a
+        ld c,V9_VRAM
+h8f1:   xor a
+        di
+        out (V9_SEL),a
+        ld a,e
+        out (V9_REG),a
+        ld a,d
+        out (V9_REG),a
+        ld a,7
+        out (V9_REG),a
+        ei
+        ld a,e
+        add a,128
+        ld e,a
+        jr nc,h8f2
+        inc d
+h8f2:   outi
+        outi
+        outi
+        outi
+        jr nz,h8f1
         jr h8_snd
 ; --- at the VI that shows it, the interrupts off, before the scrolls (msx/v9k/v9r4.asm m4_vi): layer A's bank now, bank 3's colours into the blank's
 ; runs, which line 227 of this blank writes

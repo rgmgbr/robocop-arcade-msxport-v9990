@@ -34,6 +34,7 @@ from machine import Build, Machine, enter  # noqa: E402
 
 SEG, RULES, P0 = r7pix.SEG, r7pix.RULES, r7pix.P0
 GRID = {0x17: "spike", 0x18: "laser"}
+GF = {r: k for k, r in enumerate((20, 21, 22, 8, 9, 10, 5, 6, 7, 11, 12, 13))}          # msx/v9k/v9pic8.asm m8_grp: the place of a beam's or a spike's record in m8_gf
 WALL = {1, 2, 0x0F, 0x1C, 0x1D, 0x2B}                           # who of the crowd stands behind layer A's beams and spikes
 
 
@@ -121,6 +122,7 @@ class Check(r7pix.Check):
         self.o["N7_COVER"], self.o["N7_CAR"] = 0xF000, 0xF100                                    # (no flight, no car on this map: numbers that nothing has)
         self.spoil, self.crate, self.hooks, self.c6, self.closing = None, {}, False, None, False
         self.drift, self.tint, self.tints = 0.0, collections.Counter(), []
+        self.waits = {}
         rom = Path(f"{self.prefix}.rom").parent
         rom = rom if (rom / "ff_tab.inc").exists() else HERE.parents[2] / "build/rom"
         h, at = Path(f"{self.prefix}.rom").read_bytes()[self.L["V9H8_BANK"] * 8192:], self.e["V9_ETYPE"]
@@ -279,12 +281,23 @@ class Check(r7pix.Check):
 
     def grid(self, p):
         """layer A's beams and spikes by the fixed fighters' bytes: those that touch the window"""
-        out = []
+        out, S = [], self.S
+        there, left = p.e(S["m8_gf"], 12), p.e(S["m8_left"])[0]
         for r, (t, x, y) in enumerate(self.fixed_at):
-            if t in GRID and 1 <= (f := self.fixed(p, r)) <= 5:
-                if -120 < y - p.w(self.L["cam_y"]) - 36 < 212 + 111:
-                    self.seen[GRID[t]] += 1
-                    out.append([GRID[t], x, y, f])
+            if t not in GRID:
+                continue
+            f, top = self.fixed(p, r), y - p.w(self.L["cam_y"]) - 36 - (111 if t == 0x18 else 79)
+            f = f if 1 <= f <= 5 else 0
+            if top >= 212 or top + 16 * (7 if t == 0x18 else 5) <= 0:                                           # (off the window)
+                continue
+            if (g := there[GF[r]]) != f:                        # (v9pic8.asm m8_gr: a blank has time for so many; what waits comes with the next picture)
+                self.seen[GRID[t] + " that waits for the next blank"] += 1
+                if left >= (S["M8_LBEAM"] if t == 0x18 else S["M8_LSPIK"]) or self.waits.get(r) == p.tick - 1:
+                    self.bad("the grid", p, f"record {r}: {g} for {f}, {left} lines left")
+                self.waits[r], f = p.tick, g
+            if f:
+                self.seen[GRID[t]] += 1
+                out.append([GRID[t], x, y, f])
         return out
 
     def watch(self, p):

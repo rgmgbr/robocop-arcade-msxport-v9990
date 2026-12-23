@@ -15,13 +15,21 @@ M8_WE:     equ KEYMAP+P4_KB1
 ; The queue of names: a list of entries that the blank of the picture they were made with sends whole (H4_VBL, M8_SEND), before the layers' new scroll
 ; can show one of them. An entry: how many rows (1-64; + 128: its names are words; 0: the list's end), the BYTES a row of the queue (0: 256), the first
 ; name's address in 7:0000h (word), then the rows. A name of one byte has the high byte 0. A row stands 128 bytes under the one before
+; What they take of the blank, in lines (measured: tools/v9k/oc2b/r8blank.py): a row of N bytes, words, 0.2 + N x 0.0305 (30 bytes 1.1, 256 bytes 8.0). The
+; names begin on line 217 or so and an eighth of the picture's sprites later; the V9958's interrupts amid the blank take up to twelve; the last line is 261
+M8_LINES:  equ 28               ; the lines for names, less an eighth of the last picture's sprites
+M8_LBEAM:  equ 4                ; a beam (14 rows of 4 bytes),
+M8_LSPIK:  equ 3                ; a spike (10 rows of 4),
+M8_LRING:  equ 9                ; a place of the ring (256 bytes),
+M8_LWIPE:  equ 5                ; a wiped row (128 bytes)
 m8_qp:     equ M8_W             ; word: its next free place
 m8_k:      equ M8_W+2           ; how many of the ring's 32 places hold the lower row (msx/v9k/v9pic8.asm m8_ring)
 m8_vf:     equ M8_W+3           ; what layer A holds in the picture that is made: 0 the walk's names, 1 the two big robots' (M4_AR's last value)
 m8_vp:     equ M8_W+4           ; R#13 for the blank that shows this picture, with bank 3's colours (0: no change)
 m8_wp:     equ M8_W+5           ; the rows of the robots' names that are still to be wiped, from the lowest on (m4_cam: their layer waits for it)
 m8_gf:     equ M8_W+6           ; the pictures of the twelve beams and spikes as layer A has them, by m8_grp
-m8_gt:     equ M8_W+18          ; three of them for the group in hand
+m8_gi:     equ M8_W+18          ; the group of m8_grp that comes first (0, or the one that had to wait)
+m8_left:   equ M8_W+19          ; the lines that this picture's blank still has for names
 m8_bh:     equ M8_W+21          ; 1: a beam or a spike stands near the window: who is behind layer A has bit 5
 m8_ts:     equ M8_W+22          ; the turrets' energies and their hits' two ticks, by slot (msx/v9k/v9pic8.asm m8_tu1)
 m8_e15:    equ M8_W+46          ; bank 1's entry 15 while a window has moved its run (m8_win)
@@ -33,7 +41,7 @@ M8_RUN1:   equ SWRAM+88         ; bank 1's run of the blank: its R#14, its 39 by
 M8_VBL:    equ M8_R1            ; H4_VBL: the queue, then H8_ROB
 M8_SEND:   equ M8_R1+13         ;   HL -> a list in the queue's form: to the V9990 (the interrupts on, a blank; AF, BC, DE, HL spent)
 H8_ROB:    equ M8_R1+10         ;   a RET and two free bytes: a JP there runs in every picture's blank behind the queue
-M8_VI:     equ M8_R1+74         ;   (m4_vi, the VI that shows a picture whose m8_vp is not 0; A = it) layer A changes hands
+M8_VI:     equ M8_R1+119        ;   (m4_vi, the VI that shows a picture whose m8_vp is not 0; A = it) layer A changes hands
 ; --- the windows' places in layer B's half (msx/v9k/v9shut4.asm S4_C, S4_SV): round 5's (msx/v9k/v9ram5.inc), since the scenery stands in round 7's
 M8_WC:     equ 192-64           ;   m4_wc: C at the lines 192-415,
 M8_WS:     equ 160-40           ;   m4_ws: the kept names at 160-191
