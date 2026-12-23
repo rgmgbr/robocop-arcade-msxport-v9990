@@ -148,9 +148,23 @@ def asked(bk):
     for k, tab in bk.named.items():
         if k in ("ROBO", "BODY"):
             out |= {f"{k}+{i}" for i in range(len(tab))}
-        elif bk.at_of[k] < NEW_AT and k not in ("FB", "FBF", "FBF2", "SOLF", "EDFL", "LOB"):
+        elif bk.at_of[k] < NEW_AT and k not in ("FB", "FBF", "FBF2", "SOLF"):
             out |= {bk.at_of[k] + i for i in range(len(tab))}
     return out
+
+
+def men_rows(q, p, rows, shown1):
+    """The rows of the pen maps that a cell of the men's is drawn with: bank 1 alone, bank 3 alone, or its skin in bank 1 and the rest in bank 3.
+    rows: the pen maps, this round's six the last; shown1: the men's bank 1, in Lab."""
+    R = lambda k: len(rows) - len(BANK_OF) + k                                                                       # noqa: E731
+    u, c = np.unique(q[q > 0].astype(np.int64), return_counts=True)
+    if p == KID_PAL:
+        d = np.sqrt(((V.lab(C.pal()[256 + 16 * p + u].astype(float)) - shown1[rows[R(ROW_KGUN)][u]]) ** 2).sum(1))
+        if len(u) and float((d * c).sum() / c.sum()) < GUN_MOST:
+            return [R(ROW_KGUN)]
+    has = rows[R(ROW_KSKIN if p == KID_PAL else ROW_PSKIN)][u] > 0
+    out = [R(ROW_KID if p == KID_PAL else ROW_PRES)] if (~has).any() else []
+    return out + ([R(ROW_KSKIN if p == KID_PAL else ROW_PSKIN)] if has.any() else [])
 
 
 def tank_cells(f, face, pal):
@@ -191,19 +205,10 @@ def build(m=None, bk=None):
     rows[R(ROW_KID)], rows[R(ROW_PRES)] = m["pens"][KID_PAL], m["pens"][PRES_PAL]
     rows[R(ROW_KSKIN)], rows[R(ROW_PSKIN)] = m["skin_pens"][KID_PAL], m["skin_pens"][PRES_PAL]
     rows[R(ROW_KGUN)] = m["gun"]
-    pal, shown1 = C.pal(), V.lab(V.shown(m["bank1"]).astype(float))
+    shown1 = V.lab(V.shown(m["bank1"]).astype(float))
 
     def ways(code, p):
-        """The rows that a cell of the men's is drawn with: bank 1 alone, bank 3 alone, or its skin in bank 1 and the rest in bank 3."""
-        q = cells[code % n]
-        u, c = np.unique(q[q > 0].astype(np.int64), return_counts=True)
-        if p == KID_PAL:
-            d = np.sqrt(((V.lab(pal[256 + 16 * p + u].astype(float)) - shown1[rows[R(ROW_KGUN)][u]]) ** 2).sum(1))
-            if float((d * c).sum() / c.sum()) < GUN_MOST:
-                return [R(ROW_KGUN)]
-        has = rows[R(ROW_KSKIN if p == KID_PAL else ROW_PSKIN)][u] > 0
-        out = [R(ROW_KID if p == KID_PAL else ROW_PRES)] if (~has).any() else []
-        return out + ([R(ROW_KSKIN if p == KID_PAL else ROW_PSKIN)] if has.any() else [])
+        return men_rows(cells[code % n], p, rows, shown1)
     raw, where = [], []
 
     def later(name, i, cs, how):

@@ -6,7 +6,8 @@
       "place": "shaft", "row" (the camera moves on the top row: the front is layer A's, the city layer B's), "fight" (the camera stands: one picture in
          layer B, the robot in layer A), "end" (after his end: as "row")
       "robots": [[1, x, y, facing, body, gun, bob, flash]]: $25, whose pictures are round 8's $2C's with the pod before them
-      "men": whether the two men's colours are bank 3's; "box": whether the talk's black box stands; "talk": its text's rows
+      "men": whether the two men's colours are bank 3's; "box": whether the talk's black box stands; "talk": its letters, [[row, column, word], ...] by the
+         arcade's text layer (in the ticks that have it: each twentieth)
 
 objs: front first; flags bit 0: the hit flash. The missile $26, the kidnapper $27 and the president $28 are sprites by their own tables
 (ot3_sprites.py); the missile's launch flash is the lob's, at the launch's place."""
@@ -19,11 +20,12 @@ import ot3com as C  # noqa: E402
 import oc3_sprites as S8  # noqa: E402
 import oc3_state as ST8  # noqa: E402
 import om3_sprites as S7  # noqa: E402
+import om3_state as ST7  # noqa: E402
 import ot3_sprites as S9  # noqa: E402
 
 J = C.J
 POD = range(0x982, 0x989)                       # the pod's cells, drawn after the body: in front of it
-BOX = (16, 24, 224, 112)                        # the talk's box on the picture: x, y, width, height, by the arcade's lines (the window's are 8 less...)
+TALK_ROWS = range(6, 18)                        # the text layer's rows between the HUD's two groups that the talk uses (all inside of the box's 4 to 17)
 
 
 class Moments(ST8.Moments):
@@ -36,9 +38,6 @@ class Moments(ST8.Moments):
             self._lock = next((t for t in ts if self.run.ticks[t][0] >= C.BOSS_CX), 1 << 30)
             big = [t for t, tr in self.run.trace.items() if any(q["type"] == C.BIG for q in tr["objs"].values())]
             self._last = max(big, default=1 << 30)
-            self._first = min(big, default=1 << 30)
-            self._walks = min((t for t in big if any(q["type"] == C.BIG and (q["x"], q["frame"]) != (832, 1) for q in self.run.trace[t]["objs"].values())),
-                              default=1 << 30)
         return self._lock, self._last
 
     def place(self, t):
@@ -114,6 +113,8 @@ class Moments(ST8.Moments):
             return
         if typ == C.MISSILE:
             self.missile(add, q, cs, ow, notes)
+        elif typ == 0x01 and gun == S7.TANK and any(c[1] == 8 for c in cs):
+            add(self.n7("TANK8", 2 * (f - 1) + (1 if face else 0)), x, y, green, ow)
         elif typ in (C.KID, C.PRES):
             name = "KID" if typ == C.KID else "PRES"
             n = self.man(typ, f, face, x, y, cs, cx)
@@ -179,8 +180,17 @@ class Moments(ST8.Moments):
         if st["place"] == "fight":
             st["arcade_cam"] = [cx, cy]
             st["cam"] = [C.LOCK_CX, cy]
-        st["men"] = st["place"] in ("row", "end") or lock <= t < self._walks       # (the engine's: until he walks)
+        st["men"] = st["place"] == "end" or st["place"] == "row" and cx >= C.MEN_CX or lock <= t < lock + C.MEN_GONE       # (the engine's: until nobody of them is left)
+        st["box"] = t >= self.talk()
+        if st["box"] and "text" in st:
+            st["talk"] = [q for q in st["text"] if q[0] in TALK_ROWS and q[2] & 0xFFF]
         return st
+
+    def talk(self):
+        """The first tick with the talk's box on the picture (step ot1's rule: the front layer has it from then to the round's end)."""
+        if not hasattr(self, "_talk"):
+            self._talk = next((t for t, tr in sorted(self.run.trace.items()) if tr["t02"] == 6), 1 << 30)
+        return self._talk
 
 
 def prepare(book):
@@ -189,11 +199,22 @@ def prepare(book):
     ST8.C.OLIVE, ST8.C.ED = -1, C.C8.ED
 
 
+class _Book(ST7._Book):
+    """The numbers and the pieces of build/v9k/r9 (v9pic9.Data) in the place of ot3_sprites' book. A table of round 8's that this round never asks for (LOB, FB)
+    has its number there: the readers' tables name them; a piece of theirs has no cell in this round's store, and the drawing says so."""
+
+    def __init__(self, d):
+        self.d = d
+        self.at_of = {k[3:]: v for k, v in C.equates(C.G8 / "v9k8.inc").items() if k.startswith("N8_")}
+        self.at_of.update({k[3:]: v for k, v in d.o.items() if k.startswith("N9_")})
+
+
+def from_data(d):
+    """The reader for the generator's files alone."""
+    prepare(_Book(d))
+
+
 def survey(names, every=1):
-    return ST8.survey.__wrapped__(names, every) if hasattr(ST8.survey, "__wrapped__") else _survey(names, every)
-
-
-def _survey(names, every):
     notes, ex, n = collections.Counter(), {}, 0
     rules, depth, both, used = collections.Counter(), collections.Counter(), collections.Counter(), collections.Counter()
     for name in names:
@@ -228,7 +249,7 @@ if __name__ == "__main__":
     import ot3_sprites as S
     b = S.build()
     prepare(_Names(b.at_of))
-    n, notes, ex, rules, depth, both, used = _survey(C.runs(sys.argv[1:] or None), 1)
+    n, notes, ex, rules, depth, both, used = survey(C.runs(sys.argv[1:] or None))
     print(n, "moments; numbers used", len(used))
     for k, v in notes.most_common(40):
         print(v, k, str(ex[k])[:420])

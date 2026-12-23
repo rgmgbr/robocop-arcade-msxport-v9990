@@ -159,7 +159,8 @@ def cage_items(view):
 WEIGHT = {(159, 176, 104): 5, (142, 142, 71): 5, (208, 208, 142): 6, (176, 176, 104): 6, (104, 104, 34): 3,                     # the lamps' yellow light
           (142, 17, 1): 12, (104, 0, 0): 8, (90, 0, 0): 8, (71, 1, 0): 5, (123, 56, 34): 4, (104, 34, 17): 4,                   # the red of the signs
           (123, 159, 208): 5, (142, 176, 208): 5, (56, 104, 123): 2, (56, 123, 142): 3,                                         # the blue of the floors' numbers
-          (56, 90, 71): 3, (1, 34, 17): 1.5}                                                                                    # the wall's relief: its lit edges, its shadows
+          (56, 90, 71): 3, (1, 34, 17): 1.5,                                                                                    # the wall's relief: its lit edges, its shadows
+          (195, 208, 176): 2.5, (195, 208, 195): 2.5, (176, 195, 176): 2, (159, 176, 159): 2, (176, 176, 142): 1.5}             # the windows' and the buildings' light sides
 
 
 def fit(seeds=range(4), view=None, kicks=KICKS, start=START, lam=TU.LAM, log=False, seconds=None, warm=None):

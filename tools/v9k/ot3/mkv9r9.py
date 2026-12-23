@@ -43,7 +43,7 @@ PAGES = (7, 8, 9)                               # the pages whose cells are take
 FLASH = (0x11, 0x1C, 0x1D, 0x1F, 0x27)          # what flashes in this round, but for RoboCop and the big robot (which has its own way)
 GIVES_WAY = M8.GIVES_WAY
 SCEN_CUT = 384                                  # the scenery's first stream: patterns
-MEN_CX = B0.CUT[0]                              # the camera's x on the top row from which bank 3 and bank 1's four are the two men's
+MEN_CX = C.MEN_CX                               # the camera's x on the top row from which bank 3 and bank 1's four are the two men's: a scene's cut
 SCNCY, = B0.CUTS                                # the shaft's one cut
 FIXED = 578                                     # the first bank's fixed places: the palette at 2, the swaps' runs from 194 on: V9H8's offsets
 SCN_AT = 2 * KEND                               # the scenes in the second bank, behind STKEY; the records behind them
@@ -354,6 +354,7 @@ def main():
     NEW.mkdir(parents=True)
     fit = B0.fit(view=B0.View())
     banks0 = fit["banks"]
+    assert MEN_CX == B0.CUT[0]
     bk = S.build()
     R = RB.build()
     L = LY.build(fit, bk)
@@ -363,6 +364,7 @@ def main():
     n_shaft = len(B0.CUTS) + 1                                                       # (the scenes of the shaft and of the row's left part)
     b1s = [bk.last1 if s < n_shaft else men["bank1"] for s in range(len(banks0))]
     play = HD.Play(bk, L, R)
+    assert set(play.count) <= bk.asked, ("a run shows a number that is not among the asked ones", sorted(set(play.count) - bk.asked, key=str))
     h8 = Head8(bk)
     cage_px = cage(bk, fit, h8)
     stk, own, new_recs, rep_k = store_keys(bk, h8, play, cage_px)
@@ -433,7 +435,9 @@ def main():
     packed = {"cells": sum(p["packed"] for p in pages), **{n: sum(s["packed"] for s in p["streams"]) for n, p in js["patterns"].items()}, "rob9n": js["zx0"]["rob9n"]["packed"]}
     js["packed"] = dict(head=len(v9h), **packed, streams=sum(v for k, v in packed.items() if k != "walk9"))
     (NEW / "v9r9.json").write_text(json.dumps(js, indent=1, default=float) + "\n")
-    np.savez_compressed(NEW / "fit9.npz", banks=banks0, city=fit["city"], front=fit["front"], hole=fit["hole"], penmap=bk.rows, bank_of=bk.bank_of, last1=bk.last1, men1=men["bank1"], men3=men["bank"],
+    rows = bk.rows.copy()
+    rows[S8.ROW_CAGE] = [fit["pens"]["cage"].get(224 + i, 0) for i in range(16)]     # (this round's own: round 8's record in other entries)
+    np.savez_compressed(NEW / "fit9.npz", banks=banks0, city=fit["city"], front=fit["front"], hole=fit["hole"], penmap=rows, bank_of=bk.bank_of, last1=bk.last1, men1=men["bank1"], men3=men["bank"],
                         gmap=gm, rob_pens=R["col"]["pens"], rob_bank=R["col"]["bank"], rob_hit=R["col"]["hit"], cage=np.array(sorted(fit["pens"]["cage"].items())),
                         solids=np.array([[i, ox, oy, *to] for (i, ox, oy), to in sorted(bk.solids.items())]))
     swap_in()
@@ -442,9 +446,11 @@ def main():
           f"LOW's slack {({s: (r['least_slack'], r['cost']) for s, r in lows.items()})}; the flash's pixels in another green {gm_rep}")
 
 
-WHAT = {**{k: v for k, v in M8.WHAT.items() if k not in ("FB", "FBF", "FBF2", "SOLF", "EDFL", "LOB", "LOBF")},
-        "LOBF": "the launch flash of the missile $26, before it: from the missile's first place, y + 6: a picture for each three ticks (0-3, then none); 4-7, the other way round, are never asked for",
-        "SHELL": "the turrets' shell (shot 5): + direction (0-15), from the shot's x, y; $25's own shots are those, without a flash",
+WHAT = {**{k: v.replace("N8_", "N9_") for k, v in M8.WHAT.items() if k not in ("FB", "FBF", "FBF2", "SOLF", "LOB", "LOBF")},
+        "LOB": "$25's lob (shot 7): two pictures that change at every tick; + 2 when it flies left (direction 11)",
+        "LOBF": f"{M8.WHAT['LOBF']}; and the launch flash of the missile $26: 4 + (its age / 2) in its first eight ticks, from its first place, y + 6, in front of it",
+        "SHELL": "the shell of the turrets and of $25 (shot 5): + direction (0-15), from the shot's x, y",
+        "EDFL": "the flash at $25's gun, from its shell's first place: round 8's rule: + 2 x (gun + 3 x facing) + picture (0 in the shell's first tick, none in its second, 1 in its third); 8 and 9 came",
         "MISSILE": "the missile $26: + frame - 1 (0-31), from the object's x, y",
         "T01": "ETYPE's row of $01, 16 frames, two sets (olive; the blue suit: palette 12): round 8's records but for the blue suit",
         "T02": "ETYPE's row of $02, 4 frames, four sets",
@@ -490,7 +496,6 @@ def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
           "; the city's 33rd column, x 592-599, falls on name column 0 of layer B (rows 40-59) and is needed from the camera's x 593 on: written in the fight. Its names,", "; one below the other:"]
     c33 = L["nC"][:, 32]
     o += [f"n9_city33:      dw {','.join(str(int(v)) for v in c33)}"]
-    assert not (L["nC"][:, 33] != 0).all() or True
     o += ["; --- the scrolls (the camera cx, cy; window line 0 is the arcade's line 36 of the picture)",
           eq("N9_LOCKCX", C.LOCK_CX, "the camera's x in the fight, whatever his step's parity"), eq("N9_BOSSCX", C.BOSS_CX, "the first tick with the camera's x here or over it locks it"),
           eq("N9_BXSUB", 8 * LY.CITY_COL, "layer B's x scroll on the top row: 256 + ((cx - 256) >> 2) - this"),
@@ -515,11 +520,8 @@ def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
           eq("N9_RDXL", RB.DXL, "and facing left"), eq("N9_R1DY", RB.DY), eq("N9_RB0", RB.RB0), eq("N9_RBLK", RB.RBLK), eq("N9_RSKIP", RB.RSKIP), eq("N9_RSPLIT", RB.RSPLIT),
           eq("N9_PODN", RB.POD_N, "the pod's small numbers begin behind this one"), eq("N9_PODS", RB.POD_MOST, f"patterns in pod9_0, {len(R['pats'])} of them used"),
           eq("N9_AXFIGHT", (C.LOCK_CX - C.WX0 - 1) & 511, "layer A's x scroll in the fight: its places, x mod 16 = 0, y = 479, stand on the grid of names"), eq("N9_AYFIGHT", 36)]
-    for (_, _, _), k in ():
-        pass
     o += [db("n9_rbob", [0] + [S8.BOB[f] for f in range(1, 9)]) + "    ; the gun's height by the body's frame (1-8), for the picture of the dying one"]
-    P = "ot3_robot.py's box: name column (x + N9_RDX - 257) / 8 and 63, name row (y + N9_R1DY - 256 + 256) / 8 and 63 with the scrolls above"
-    o += [f"; ({P})"]
+    o += ["; its box's first name with the scrolls above: column (x + N9_RDX - 257) / 8 (facing left N9_RDXL), row (y + N9_R1DY - 256) / 8 (13: his y is always 479)"]
     b45 = lambda b: np.asarray(b)[1:].ravel()                                                                         # noqa: E731
     assert [q[0] for q in b3at] == [1, 1 + b3at[0][1]] and (b3at[0][1], b3at[0][2], b3at[1][2]) == (N8["N8_B3N0"], N8["N8_B3AT0"], N8["N8_B3AT1"])
     col = R["col"]
@@ -547,8 +549,9 @@ def write_objects(bk, L, R, gm, gm_rep, at_m, b1at, b3at, mid_at, walk3):
     o += ["; --- the talk after the rescue: letters as names of layer A in palette bank 0, talk9_0: pattern N9_TALK is the box's black, N9_TALK + 1 + k the arcade's character",
           "; n9_tcode[k] (its own numbers: ASCII, the small letters from 90h on, 8Bh the cursor)",
           eq("N9_TALK", LY.TALK_AT), eq("N9_TALKN", len(tk["codes"])), db("n9_tcode", tk["codes"]),
+          eq("N9_TROW", 2, "rows that the talk's letters stand lower than the arcade's: TIME and the weapon stand 20 lines lower here, where its rows 7 and 8 are"),
           eq("N9_BOXCOL", (x - C.WX0) // 8 & 63, f"the box in layer A: world x {x}-{x + 8 * w - 1}, y {y}-{y + 8 * h - 1}"), eq("N9_BOXROW", (y // 8) & 63), eq("N9_BOXW", w), eq("N9_BOXH", h),
-          "; a letter of the arcade's text layer at column c, row r of its 32 x 32 names: name column (c + 0) and 63 of layer A, name row r + 28 (r 8-21)"]
+          "; a letter of the arcade's text layer at column c, row r of its 32 x 32 names: name column c of layer A, name row r + 32 + N9_TROW, the camera at x 768"]
     (NEW / "v9k9.inc").write_text("\n".join(o) + "\n")
 
 
