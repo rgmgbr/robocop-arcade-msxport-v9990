@@ -263,7 +263,7 @@ m7_ent: ld h,0                  ; L = an entry: HL -> it (DE spent; Z kept)
 ; sprite, the table's last entries: those would be a man, a machine or a covering cell. So the explosions, the grenades, and the shots of both sides with
 ; their sparks and the robots' bombs, each group for itself when one of it stands on such a line, go to the table's end for this picture, behind the
 ; solids, the shots last of all. (The crowd's gate counts the men, the machines, the covering cells and the explosions: msx/v9k/v9gate5.asm.) Rounds 4
-; and 5 move the enemies' shots alone (msx/v9k/v9pic4.asm r4_solb). Not with the boss on the window
+; and 5 move the enemies' shots alone (msx/v9k/v9pic4.asm r4_solb). Not while the boss hides somebody (msx/v9k/v9boss7.asm b7_cam)
 m7_end: ld a,(nsat)
         push af
         ld hl,(camxw)           ; a flight on the window? Its covering cells
@@ -285,8 +285,8 @@ m7n2:   call c,m7_cov
         add a,(hl)
         ld (g_ebs),a            ; the shots begin behind the covering cells, his own first (g_ebe, their end: m7_bmb's)
         ld a,(m7_b5)            ; (om5b) the boss stands there: the table's last entries are who is behind layer A. An entry in front of it past those
-        or a                    ; would be hidden by theirs where he hides them (openMSX; no manual says): nothing gives way, and they lose what is lost
-        ret nz
+        dec a                   ; would be hidden by theirs where he hides them (openMSX; no manual says): nothing gives way, and they lose what is lost
+        ret z                   ; (ck7a: 2 is not 1: he is past the window's edge, but for 7 columns at the most)
         call M7_OV
         ret nc                  ; (no line has more than 16)
         xor a
