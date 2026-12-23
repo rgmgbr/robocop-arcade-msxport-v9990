@@ -477,6 +477,8 @@ class Check(n4chk.Check):
         cam = (p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]))
         blink = p.n & 1
         objs = self.covers(p, self.objects(p), cam, blink)
+        if self.spoil:                                          # (tests/test_om2b.py: a fault put into the list, which the check must find)
+            self.spoil(objs)
         hold = p.b(self.L["V9_HOLD"])
         st = {"cam": list(cam), "objs": objs, "behind": [False] * len(objs), "blink": blink, "text": self.text(p), "red": self.red(p), "boss": None}
         hud = self.d.hud(st)
@@ -497,6 +499,8 @@ class Check(n4chk.Check):
         c = m.banks[np.arange(212)[:, None], m.ent]
         want = (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2]).astype(np.uint16)
         letters = self.letters7(p, len(hud), ns)
+        if letters:
+            self.seen["STAGE CLEAR"] += 1
         nd = []
         for f in frames:
             d = f != want
