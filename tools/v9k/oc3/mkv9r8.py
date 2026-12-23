@@ -184,7 +184,7 @@ def main():
     head[E4["V9_PAL"]:E4["V9_PAL"] + 192] = bytes(int(v) for b in (bank0, fb[1], fb[2], fb[3]) for c in b for v in c)
     E1, h1 = C.equates(C.G1 / "v9k.inc"), (C.G1 / "v9h.bin").read_bytes()
     low1 = M2.runs_of(h1, E1["V9_SW_LOW"], E1["V9_SW_CAR"])
-    lows = HD.low(play, NEW, low1, fb)
+    lows = HD.low(play, NEW, low1, fb, duo["bank"])
     blank = M2.runs_of(h4, E4["V9_SW_BLANK"], E4["V9_SW_MID"])
     blues = [c for b, e, c in blank if (b, e) == (0, 14)][0]             # the top group's part 1 in rounds 4 to 7: the weapon's icon's two blues
     assert len(blues) == 2

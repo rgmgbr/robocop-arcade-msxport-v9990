@@ -6,6 +6,7 @@
         if V9R8-1
         error "msx/v9k/v9mach8.asm: V9R8 is not 1 (tools/mkrom.py)"
         endif
+        include "v9pic8.asm"    ; (oc2b) the round's layers and what else it draws
         include "../boss6_eq.inc" ; the robots' records and the fight's bytes (msx/boss6l.asm, FAR29, shares them)
         include "v9boss8.asm"
 m8_x:                           ; FAR53's end

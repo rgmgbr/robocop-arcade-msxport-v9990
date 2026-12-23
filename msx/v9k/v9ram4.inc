@@ -80,7 +80,11 @@ M4_LE:     equ 1C00h            ;   1C00h-1C5Fh free after the set-up
 GT0:       equ 1E00h            ; the hit flash's pens by the piece's bank: a byte's two pens at once (REMAP2's, REMAP3's
                                 ;   rooms; GT0 shared with RoboCop's head in the top HUD band, by r4_grn alone: m4_gt0)
 GT2:       equ 1F00h            ; (GT1 2D00h, GT3 2E00h: msx/v9k/v9ovf.inc)
+        if V9R8                 ; (oc2b) map 6's keys reach 2B90h: in the empty places of their map (msx/v9k/v9ram8.inc)
+M4_HR:     equ 20B0h
+        else
 M4_HR:     equ 2B6Dh            ; 2B6Dh-2BDEh: the quick HUD's loops, past the last key (KEYMAP + P4_NKEY), laid with the set:
+        endif
 M4_HCM:    equ M4_HR            ;   the next block of 20 whose characters have changed
 M4_HQI:    equ M4_HR+51         ;   a character's 32 bytes into a quarter of CELLBUF
 M4_HUP:    equ M4_HR+65         ;   CELLBUF into the V9990's memory at 3:DE
@@ -139,3 +143,4 @@ r4_wpx35:  equ FAR_AT+42        ; weapon 3's icon's left half
 r4_wpv35:  equ FAR_AT+45        ; C = m4_wpn's bits: their colours ready in RAM for the picture's VI
 r4_tab35:  equ FAR_AT+48        ; the HUD's part of the sprite table from HUDM and HUDP
 r4_hudq37: equ FAR_AT+6         ; (FAR37) a changed HUD, the quick way
+m8_win53:  equ FAR_AT+24        ; (oc2b) FAR53's (msx/v9k/v9mach7.asm's jump table, msx/v9k/v9pic8.asm m8_win): what map 6's windows change of the colours, C = what

@@ -134,7 +134,9 @@ m4_f35: ld a,FAR35_BANK         ; HL = a routine of FAR35's
         jp fx_far
 m4_pcq:
         if V9R8
-        jp H4_CAM               ; (oc2: no names come in yet: the rows are step oc5's)
+        ld hl,m8_pic53          ; (oc2b) the scenery's rows, the beams and the spikes, what layer A holds (msx/v9k/v9pic8.asm): no columns
+        ld a,M7_FM
+        jp fx_far
         else
         call H4_CAM
         ld a,(M4_AR)            ; (the arena's layers are its own: no columns)
@@ -235,27 +237,51 @@ m4b_e:  org m4b_o+(m4b_e-m4b_s)
 m4c_o:  org X31_st_line
 m4c_s:
         if V9R8
-; (oc2; docs/V9990_ROUND8_PLAN.md 3.1) the building's: both layers with the camera, layer B the whole scenery, layer A what stands before the crowd (the
-; beams, the spikes, the two robots at the end). The names' ring is 64 x 64 (512 x 512 dots), the whole width always there: only rows come in
-m4_cam: xor a                   ; (one place alone: the walk's)
-        ld (M4_AR),a
-        ld hl,(cam_y)
-        ld de,36
+; (oc2b; build/archive/oc3/format.md 4, 5) the building's: both layers with the camera, layer B the whole scenery, layer A in the walk what stands
+; before the crowd (the beams, the spikes: bank 1). The names' ring is 64 x 64: the whole width always there (its column 0 is the world's x 256), the
+; rows come in (msx/v9k/v9pic8.asm m8_ring). From the tick in which the two big robots are made, while the camera's y is under 512, layer A is theirs
+; (M4_AR 1: bank 3, its scroll a line less), but not before the last names they left there are wiped (m8_wp)
+m4_cam: ld hl,(cam_y)
+        ld b,0
+        ld a,(ED_PH)
+        cp 2
+        jr c,m4c5
+        ld a,h
+        cp N8_FIGHT_CY/256
+        jr nc,m4c5
+        ld a,(m8_wp)
+        or a
+        jr nz,m4c5
+        inc b
+m4c5:   ld de,36
         add hl,de
         ld (camyw),hl
         ld a,h
         and 1
         ld h,a
-        ld (M2_NYREG),hl
         ld (M2_NYREG+2),hl
+        ld a,b
+        ld (M4_AR),a
+        or a
+        jr z,m4c6
+        dec hl
+        ld a,h
+        and 1
+        ld h,a
+m4c6:   ld (M2_NYREG),hl
         ld hl,(cam_x)
-        inc h
+        ld de,256
+        push hl
+        add hl,de
         ld (camxw),hl
-        ld (tmpw),hl
+        pop hl
         call m4c3
         ld (nxreg),de
         ld (nxreg+2),de
         ret
+        if (N8_FIGHT_CY != 512) | (N8_RSCRY != 35)
+        error "msx/v9k/v9r4.asm: m4_cam's rule for the robots' layer is not oc3's"
+        endif
         else
         if V9R7
 ; (om2b; build/archive/om3/format.md 4, 5) the front's scroll is the camera itself, the back's 192 + camxw / 4, both y scrolls the window's first
@@ -369,7 +395,7 @@ m4r0:   ld hl,(rx)
         jr nz,m4r8
         if V9R7                 ; high up on the bridge, in the last scene alone (N7_TMAP holds there: format.md 6)
         ld a,(X31_scn_cur)
-        sub M7_SC0+2
+        sub M7_SC0+2-V9R8
         ld a,0
         jr nz,m4r8
         ld hl,(ay16)
@@ -502,10 +528,16 @@ m4_ae:  call X31_anchor         ; (called) the same, the number under the return
 ; the same blank writes. It maps no bank: the V9990's frame comes in amid an effect's refill too (msx/sound.asm rfi_on), whose banks stand
 ; there without a shadow. Till test ROM 59 this was the end of the blank's work, by FAR35: a refill cut by it went on in the wrong bank
         if V9R7
+        if V9R8
+m4_vi:  ld a,(m8_vp)            ; (oc2b) layer A changes hands with this picture: its bank, bank 3's colours (msx/v9k/v9pic8.asm)
+        or a
+        call nz,M8_VI
+        else
 m4_vi:  ld a,(M4_AR)            ; (om2b) the boss's band at his place (format.md 6): on with the picture that switches the layers
         ld (lt_on),a
         or a
         call nz,M7_VI           ; its black pen by whether a window comes (msx/v9k/v9mach7.asm)
+        endif
         else
 m4_vi:  ld a,(m4_cnx)           ; the car's band as the picture's
         ld (car_on),a
@@ -821,9 +853,11 @@ m4gb_o: org X31_lt_cnt
 m4gb_s:
         if V9R7                 ; (om2b) no vehicle on this map
 m7_cq0: call m4_cam             ; (cq_set2's first call: a round's set-up, a new life) at the boss's place the layers are his: no column
+        if V9R8 = 0             ; (oc2b: map 6 has none at all)
         ld a,(M4_AR)
         or a
         ret z
+        endif
         xor a
         ld (COLQ),a
         pop hl
@@ -919,8 +953,13 @@ m4h_e:  org m4h_o+(m4h_e-m4h_s)
 m4i_o:  org X31_scn_check
 m4i_s:
 m4_scn: ld de,(camxw)
-        if V9R8
-        ld c,M7_SC0             ; (oc2: one scene; those of the round's floors are step oc5's)
+        if V9R8                 ; (oc2b) the scene by the camera's height: from V8_SCNCY on the ground floor's
+        ld hl,(cam_y)
+        ld bc,65536-V8_SCNCY
+        add hl,bc
+        ld a,M7_SC0+1
+        sbc a,0
+        ld c,a
         else
         if V9R7
         ld c,M7_SC0             ; the scene by the camera (the boss's place keeps the last one); they count from 4 (msx/v9k/v9shut4.asm s4_pen)
@@ -1252,13 +1291,7 @@ m4c3:   ld a,l                  ; HL = a scroll: E = its low 3 bits, D = its nex
 ; (om2b) round 7's (build/archive/om3/format.md 4): both layers' 16 tiles of a column on the name rows 32-63 (the world's y 256 on), the maps and the
 ; tiles in one bank: the front's map 2 bytes a place, the back's one
         if V9R8
-m4_col: pop de                  ; (oc2) blank: the round's names are step oc5's
-        xor a
-        ld b,64
-m4co6:  ld (de),a
-        inc de
-        djnz m4co6
-        jp X31_cq_have
+m4_col: equ X31_cq_have         ; (oc2b: map 6 has no columns; nobody comes here)
         else
 m4_col: ld a,V7M_BANK
         call map8               ; (cols_queue's IX kept)
@@ -1523,7 +1556,7 @@ m4wx3:  ld a,b
         ld hl,r4_wpx35
         jp m4_f35
         if V9R8
-        ds M7_CUT-$,0           ; (oc2: the room that round 7's columns take above)
+m8_r3:  ds M7_CUT-$,0           ; (oc2: the room that round 7's columns take above: free)
         endif
         if V9R7
         if ($ != M7_CUT) | (m4o3 != M7_ONE)
@@ -1562,14 +1595,18 @@ m4_w:   call m4_pic             ; jt_pic's: the picture; out of the play (the ro
         ld hl,flow
         or (hl)
         ret z
-        if V9R7
+        if V9R7 & (V9R8 = 0)
         call M7_LTZ             ; (om2b) a window: the boss's band leaves its pen black
         endif
         ld hl,FAR_AT
         ld a,FAR37_BANK
         jp fx_far
         if V9R7
+        if V9R8                 ; (oc2b) the pages 1, 2, 3, 7 and 9: no record names a cell of another
+m4_segs: db 0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, 0, R7_CSEG8
+        else
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, 0, 0, 0, R7_CSEG7, R7_CSEG8
+        endif
         else
 m4_segs: db R4_CSEG0, R4_CSEG1, R4_CSEG2, R4_CSEG3, R4_CSEG4
         endif
@@ -1829,7 +1866,7 @@ m4hq_x:
         if (m4_hcm != M4_HCM) | (m4_hqi != M4_HQI) | (m4_hup != M4_HUP) | (m4_hpt != M4_HPT) | (m4hq_x != M4_HRE)
         error "msx/v9k/v9r4.asm: the quick HUD's loops off msx/v9k/v9ram4.inc"
         endif
-        if (M4_HRE > G_RAM) | (KEYMAP+P4_NKEY > M4_HR) | (V9_HUD_SLOT0 & 3)
+        if (M4_HRE > G_RAM) | ((V9R8 = 0) & (KEYMAP+P4_NKEY > M4_HR)) | (V9_HUD_SLOT0 & 3)
         error "msx/v9k/v9r4.asm: the quick HUD's loops meet the keys or the hit flash's bytes, or the HUD's slots are not in fours"
         endif
 m4hq_e:  org m4hq_o+(m4hq_e-m4hq_s)

@@ -109,6 +109,8 @@ she1:   push bc
         ld a,2                  ; out of the play (no line's work, no picture waiting)
         ld (V9_HOLD),a
         ei
+        ld c,5                  ; (oc2b) map 6: a whole frame off, then layer A out of the big robots' bank: the texts' pens are the walk's
+        call s8_win
         ld hl,X34_sc_rest       ; STAGE CLEAR's colours back (the display black)
         call s4_f34
         call s4_seg8
@@ -136,6 +138,8 @@ sh_over:
         ld a,2
         ld (V9_HOLD),a
         ei
+        ld c,4                  ; (oc2b) map 6: layer A in the walk's bank, its pen black
+        call s8_win
         call s4_dnam            ; (the display off) D black, every pen of bank 0 too: nothing else shows
         call s4_dblk
         di
@@ -372,6 +376,8 @@ s4s2:   ld a,(V9_VBL)
         call s4_back            ; D's rows: their own names again, none of them in the view
         ld c,3
         call s4_wt
+        ld c,3                  ; (oc2b) map 6's pen is its own again: its run too
+        call s8_win
         ld a,(M2V_LIFE)
         or a
         ret z
@@ -1420,8 +1426,27 @@ s4pn1:  ld a,(X31_scn_cur)
         ld a,7
         ld de,07777h
         ret c
+        ld a,(st_map)           ; (oc2b) map 6's, its scenes too from 4: by the bank that layer A shows (msx/v9k/v9pic8.asm m8_win)
+        cp 6
+        jr z,s8_pen
         ld a,M7_PEN             ; (om2b) map 5's scenes count from 4 (msx/v9k/v9r4.asm m4_scn), so that rounds 4 and 5 take their old time here:
         ld de,M7_PEN*1111h      ; its pen, black in every scene. His band's run at the boss's place, which writes the entry too: m7_ltz (msx/v9k/v9mach7.asm)
+        ret
+s8_pen: ld a,(M4_AR)
+        or a
+        ld de,M8_PENF*1111h     ; the big robots' bank 3
+        ret nz
+        ld de,M8_PENW*1111h     ; the walk's bank 1
+        ret
+s8_win: ld a,(st_map)           ; (oc2b) C = what (m8_win: 1 the pen black, A = its R#14; 2 its own colour again; 3 the run as it was; 4 layer A in the
+        cp 6                    ; walk's bank, 5 after a frame), on map 6 alone
+        ret nz
+        ld hl,m8_win53
+        ld a,FAR53_BANK
+        jp fx_far
+s8_kb:  ld c,1
+        call s8_win
+        ld c,a
         ret
 s4_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's scene run, C = its R#14
         call s4_pen
@@ -1437,7 +1462,11 @@ s4_kadr:                        ; HL = the pen's entry's 3 bytes in the blank's 
         add a,a
         ld c,a
         ret
-s4_kblk:                        ; the pen's entry black in the blank's scene run, which writes it at every VBL; (EQ1) in the play that
+s4_kblk:
+        ld a,(st_map)
+        cp 6
+        jr z,s8_kb
+                                ; the pen's entry black in the blank's scene run, which writes it at every VBL; (EQ1) in the play that
         call s4_kadr            ; run alone does it, at its line in the next blank, past the border (docs/HW_V9990.md rule 7): test
         xor a                   ; ROM 59 also wrote the palette here, right after the VI, while the border is drawn. C = its R#14
         ld (hl),a               ; for sh_open, before which no run comes
@@ -1447,7 +1476,11 @@ s4_kblk:                        ; the pen's entry black in the blank's scene run
         ld (hl),a
         ret
 s4_krst:                        ; the pen's entry the scene's again (its record: entries 1-15 from +35) in the run; (EQ1) which writes it
-        call s4_kadr            ; in the next blank
+        ld c,2                  ; in the next blank
+        ld a,(st_map)
+        cp 6
+        jr z,s8_win
+        call s4_kadr
         push hl
         call s4_pen
         ld l,a
@@ -1523,6 +1556,7 @@ s4_f34: ld a,FAR34_BANK
         include "v9pal2.inc"    ; (hw61) v9_2pal, v9_pald
         include "T5_pens.inc"   ; (nf2) n5_pens: map 3's black pen by the scene (tools/v9k/nf2/mkv9p5.py)
         include "T7_pens.inc"   ; (om2b) M7_PEN: map 5's (tools/v9k/om2/mkv9p7.py)
+        include "T8_pens.inc"   ; (oc2b) M8_PENW, M8_PENF: map 6's (tools/v9k/oc2b/mkv9p8.py)
 s4_rdyc: db 4,24,11, 0,15,4     ; the texts' green and edge (msx/v9k/v9boot.asm vo_rdy)
 s4_zero: ds 48,0
         if (S5_C < S5_SV+24) | (S5_C+212 > 416) | (S5_SV < S5_BPAT/4) | (S5_SV+24 > 255)

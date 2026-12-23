@@ -109,16 +109,32 @@ mpr0:   push hl                 ; its banks
         ld a,(v9_stmap)
         ld b,a                  ; B = the store's map
         push bc
+        if LAB == 55
         ld a,(hl)
+        else
+        ld a,c                  ; (oc2b) map 6's row is map 5's (mp_row) with a head of its own
+        cp 6
+        ld a,(hl)
+        jr nz,mpr1h
+        ld a,V9H8_BANK
+mpr1h:  push af
+        endif
         call map8
         ld hl,08000h+MT_AT      ; the MT into MV
         ld de,MV_AT
         ld bc,MT_LEN
         ldir
+        if LAB == 55
         pop bc
         pop hl
         ld a,(hl)
         ld (v9_hbank),a
+        else
+        pop af
+        ld (v9_hbank),a         ; (it lies in the MT's bytes)
+        pop bc
+        pop hl
+        endif
         inc hl
         ld a,(hl)
         ld (v9_pbank),a
@@ -174,8 +190,7 @@ mpb1:   ld a,(hl)
         add a,(hl)
         else
         ld a,(MV_AT+MTO_FA_B)   ; layer A's patterns at 00000h, B's at 40000h: (oc0) map 1's, packed in the ROM, from the
-        ds 4,0                  ; mapper's segments that msx/v9k/v9zt.asm unpacked them into (A, 0 or 4: the first 8 KiB;
-        endif                   ; the NOPs keep what follows in its place)
+        endif                   ; mapper's segments that msx/v9k/v9zt.asm unpacked them into (A, 0 or 4: the first 8 KiB)
         ld bc,(MV_AT+MTO_FA_N)
         ld e,0
         call blob_up
@@ -185,7 +200,6 @@ mpb1:   ld a,(hl)
         add a,(hl)
         else
         ld a,(MV_AT+MTO_BA_B)
-        ds 4,0
         endif
         ld bc,(MV_AT+MTO_BA_N)
         ld e,4
@@ -327,7 +341,7 @@ mp_row: ld hl,mp_bank4          ; A = a set's map (mp_set's): HL -> its 9 banks
         ld hl,mp_bank3
         cp 3
         ret z
-        ld hl,mp_bank7          ; (om2) map 5's: msx/v9k/v9boot.asm, before M2X_AT; (oc2) map 6's by it until its own (step oc5)
+        ld hl,mp_bank7          ; (om2) map 5's: msx/v9k/v9boot.asm, before M2X_AT; (oc2b) map 6's too, but for the head's bank (mpr0)
         cp 5
         ret nc
         dec a

@@ -15,7 +15,7 @@ r4_hud:                         ; (page 0's m4_scn, every picture) C = the pictu
         xor a
         ld (hud_ok),a
 h4w1:
-        if V9R5                 ; (nf2) the floors' stretch with the red bar while POWER is under 8: the same cells, another LOW run
+        if V9R5 | V9R8          ; (nf2) the floors' stretch with the red bar while POWER is under 8: the same cells, another LOW run (oc2b: map 6's walk)
         ld a,c
         or a
         jr nz,h4w2
@@ -43,11 +43,17 @@ h4c1:   ld (M2_SWNEW),de
         push bc
         call h4_new
         pop bc
-        if V9R5                 ; (the red bar's stretch and back: the run alone)
+        if V9R5 | V9R8          ; (the red bar's stretch and back: the run alone)
+        if V9R8                 ; (oc2b) but with ENEMY's bar on the screen, whose cells are not the same in the two
+        ld a,(ED_PH)
+        cp 2
+        jr nc,h4c0
+        endif
         ld a,b
         or c
         cp V5_HRED
         jp z,h4ca
+h4c0:
         endif
         ld a,b                  ; the blocks built ahead count when built for this stretch in a stretch's pictures (not
         inc a                   ; at the round's start: pb_* then hold another round's or the power-on's bytes)
@@ -652,6 +658,12 @@ h4xc8:   ld a,c                  ; part 1: none when it has none
         ret
 
 h4_top: bit 3,e                 ; a top block's cell (DE, its slot's place, kept for page 0's wadr): part 1 as built
+        if V9R8                 ; (oc2b) but for its blues 14 and 15, bank 1's 4 and 8 on map 6 (MID has them there)
+        push de
+        ld de,h4_t1
+        call nz,h4_rm1
+        pop de
+        endif
         ret nz
         push de
         call h4_tp0
@@ -673,6 +685,29 @@ h4t1:   ld de,CELLBUF
         ld hl,hmask
         set 0,(hl)
 h4t2:                           ; CELLBUF's pens through M5_T0
+        if V9R8
+h4_rm0: ld de,h4_t0             ; (oc2b) DE = the pens' table, in one page (Z kept: never)
+h4_rm1: ld c,e
+        ld hl,CELLBUF
+        ld b,128
+h4t5:   ld a,(hl)
+        or a
+        jr z,h4t6
+        xor a
+        rrd
+        add a,c
+        ld e,a
+        ld a,(de)
+        rrd
+        add a,c
+        ld e,a
+        ld a,(de)
+        rrd
+h4t6:   inc hl
+        djnz h4t5
+        inc b                   ; (NZ)
+        ret
+        else
 h4_rm0: ld d,h4_t0/256
         ld hl,CELLBUF
         ld b,128
@@ -692,6 +727,7 @@ h4t3:   ld a,(hl)               ; a pixel pair: two clear pixels stay
 h4t4:   inc hl
         djnz h4t3
         ret
+        endif
 
 r4_wpx:                         ; (page 0's m4_wpx, with weapon 3 in his hands) the icon's left half, a sprite of its own at
         ld a,(HUDP)             ; (M4_WPX, M4_WPY). Its cell is the part-1 cell of block 0's shown pair (the lives, the test
@@ -765,12 +801,22 @@ h4_wps: ld a,(HUDP)             ; A = the slot
         include "T5_low.inc"    ; (nf2: round 5's stretches)
         else
         if V9R7
+        if V9R8
+        include "T8_low.inc"    ; (oc2b: round 8's)
+        else
         include "T7_low.inc"    ; (om2b: round 7's)
+        endif
         else
         include "jy3low.inc"    ; each stretch's LOW run, cell banks and nibble tables (64-aligned)
         endif
         endif
 h4_t0:  db 0, 0, 0, 3, 4, 5, 6, 1, 2, 9, 10, 11, 3, 13, 14, 15     ; the top group's part 0: a glyph's pen -> bank 2's (map 2's M5_T0)
+        if V9R8
+h4_t1:  db 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, N8_ICP14, N8_ICP15     ; its part 1: the weapon's icon, in bank 1
+        if (h4_t0/256) != ((h4_t1+15)/256)
+        error "msx/v9k/v9hud4.asm: h4_t1 is not in h4_t0's page"
+        endif
+        endif
         include "jy3hud.inc"    ; weapon 3's icon, its colour
         include "m2i3w.inc"     ; weapon 2's icon (map 2's)
         if (CELLBUF & 255) | (V9_HUD_SLOT0 & 3) | ((V9_HUD_SLOT0+4*V9_NBTOP) & 15) | (V9_NBLK-V9_NBTOP > 8) | ((GLY4 & 255) > 252)
