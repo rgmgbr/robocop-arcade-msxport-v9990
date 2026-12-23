@@ -69,6 +69,8 @@ m4_wc:     equ M4_VAR+27        ;   the windows' by the map (msx/v9k/v9shut4.asm
 m4_ws:     equ M4_VAR+29        ;   word: the kept names from S4_SV
 M4_R13:    equ M4_VAR+31        ;   (EQ1; round 4's) R#13 for the picture being made, bits 0-3; bit 6: the talk's row of text goes out with it;
                                 ;   the byte after it: what R#13 holds (msx/v9k/v9r4.asm m4_r13, at the VI that shows the picture)
+m8_pen:    equ M4_R13           ;   (oc7; map 6's, which has no use for the two bytes) the black pen, twice, of a window that moves now, by the bank
+                                ;   that layer A shows (msx/v9k/v9hud8.asm m8_pwc; msx/v9k/v9shut4.asm s8_pen)
 m4_wpb:    equ M4_VAR+33        ;   (EQ1; round 4's: round 5's is M5_WPB) what m4_wpn's picture puts into the blank's runs, ready in RAM: pen
                                 ;   8's 3 bytes, STAGE CLEAR's two entries' (msx/v9k/v9hud4.asm r4_wpv)
         if M4_VAR_N < 42

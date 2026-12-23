@@ -29,6 +29,7 @@ if "g8_cnt" not in FAR:
 SIM = (shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")) and importlib.util.find_spec("numpy")
 PAGE = 0x7000                                                               # the rules' page has FAR51's code at 2000h on (msx/v9k/v9rul8.inc RS5_43)
 FLOORS = (1247, 1135, 1007, 879, 751, 623)
+EMPTY = {1: 9, 2: 9, 3: 9, 4: 6, 5: 6, 6: 6}                                # an empty floor in the walk: POWER's five are sprites on 1F to 3F alone (step oc7)
 PICKUPS = {3: ((0, 3),), 4: ((1, 4), (2, 4)), 6: ((3, 2), (4, 4))}          # by floor: the solids on people's lines, (number, sprites a line)
 
 
@@ -93,22 +94,28 @@ class Count(unittest.TestCase):
         self.assertLessEqual(FAR["J5_AT"] + FAR["j5_end"] - FAR["j5_img"], g["en_emit"])
 
     def test_an_empty_floor(self):
-        """five of the HUD's, two of RoboCop's, two of the cage's; on 1F the cage only from the camera 401 on; seven of the HUD's in the fight"""
+        """five of the HUD's, two of RoboCop's, two of the cage's; on 1F the cage only from the camera 401 on; from 4F on none of the HUD's (step oc7), so that RoboCop's widest lines count, four, with
+        the cage's; seven of the HUD's in the fight, on every floor"""
         for f in range(1, 7):
-            self.assertEqual(self.count(f), 9, f)
+            self.assertEqual(self.count(f), EMPTY[f], f)
             self.assertEqual(self.count(f, fight=2), 11, f)
         self.assertEqual([self.count(1, cam=c) for c in (0, 144, 145, 256)], [7, 7, 9, 9])
         self.assertEqual(self.count(2, cam=0), 9)
 
     def test_the_huds_one_place(self):
-        """g8_hub alone says how many lines' sprites the HUD takes: whoever draws POWER elsewhere changes it there; without any, RoboCop's widest lines count, four"""
+        """g8_hub alone says how many sprites the HUD takes on those lines, RoboCop's with them: in the fight 9, on 4F to 6F in the walk 4, on 1F to 3F 7: whoever draws a part of it elsewhere changes it
+        there"""
         text = (ROOT / "msx/v9k/v9gate8.inc").read_text()
         body = "\n".join(ln.split(";")[0] for ln in text.splitlines())
-        self.assertEqual(len(re.findall(r"\bg8_hub\b", body)), 2)            # (its label and the one who asks it)
+        self.assertEqual(len(re.findall(r"\bg8_hub\b", body)), 1)            # (its label: the count's own beginning)
         self.assertEqual(len(re.findall(r"\bED_PH\b", body)), 1)
-        k = at("g8_hub")
-        self.assertEqual(Path(PRE + ".rom").read_bytes()[k + 5:k + 7], b"\x3E\x05")                              # (ld a,5)
-        self.assertEqual([self.count(3, (FAR["g8_hub"] + 6 - PAGE, n)) for n in (5, 4, 1, 0)], [9, 8, 6, 6])       # (changed in the rules' page, where it runs)
+        k, h = at("g8_hub"), FAR["g8_hub"] - PAGE
+        rom = Path(PRE + ".rom").read_bytes()
+        self.assertEqual([rom[k + i:k + i + 2] for i in (5, 9, 14, 18)], [b"\x0E\x09", b"\x0E\x04", b"\xFE\x08", b"\x0E\x07"])      # (ld c,9; ld c,4; cp 8: the floor's bit; ld c,7)
+        self.assertEqual([self.count(3, (h + 19, n)) for n in (7, 6, 4, 0)], [9, 8, 6, 2])                          # (changed in the rules' page, where it runs)
+        self.assertEqual([self.count(4, (h + 10, n)) for n in (7, 4, 0)], [9, 6, 2])
+        self.assertEqual([self.count(5, (h + 6, n), fight=2) for n in (9, 4)], [11, 6])
+        self.assertEqual([self.count(f, (h + 15, 16)) for f in (3, 4, 5)], [9, 9, 6])                               # (4F as a lower floor)
 
     def test_the_pickups(self):
         """the widest of the floor's, wherever he and the camera are, while it is there or still to come; none once it is taken"""
@@ -116,23 +123,24 @@ class Count(unittest.TestCase):
         for f in range(1, 7):
             for number, wide in PICKUPS.get(f, ()):
                 there = (g["H_BLK"] + g["SDO_ST"] + number, 1)
-                self.assertEqual([self.count(f, there, cam=c) for c in (0, 300, 512)], [9 + wide] * 3, (f, number))
-                self.assertEqual(self.count(f, (g["XG_SD"], number + 1)), 9 + max(w for n, w in PICKUPS[f] if n >= number), (f, number))      # (not come yet)
-                self.assertEqual(self.count(f, (g["XG_SD"], number + 2)), 9 + max([w for n, w in PICKUPS[f] if n > number] or [0]), (f, number))
+                self.assertEqual([self.count(f, there, cam=c) for c in (0, 300, 512)], [EMPTY[f] + wide] * 3, (f, number))
+                self.assertEqual(self.count(f, (g["XG_SD"], number + 1)), EMPTY[f] + max(w for n, w in PICKUPS[f] if n >= number), (f, number))      # (not come yet)
+                self.assertEqual(self.count(f, (g["XG_SD"], number + 2)), EMPTY[f] + max([w for n, w in PICKUPS[f] if n > number] or [0]), (f, number))
                 for other in set(range(1, 7)) - {f}:
-                    self.assertEqual(self.count(other, there), 9, (other, number))
+                    self.assertEqual(self.count(other, there), EMPTY[other], (other, number))
 
     def test_everybody_of_the_floor(self):
         """a dome robot wherever it is, two, four with its flame; a person near the window two, four as he falls and lies; the other floors' not at all"""
         cam = 300 + 256
         for f, y in enumerate(FLOORS, 1):
+            e = EMPTY[f]
             for k in (0, 5, len(self.slots) - 1):
                 for x in (cam - 200, cam + 100, cam + 500):
-                    self.assertEqual([self.count(f, *self.man(k, 0x1C, x, y, act=a)) for a in (2, 3, 4, 5, 6)], [11, 11, 11, 13, 11], (f, k, x))
+                    self.assertEqual([self.count(f, *self.man(k, 0x1C, x, y, act=a)) for a in (2, 3, 4, 5, 6)], [e + 2, e + 2, e + 2, e + 4, e + 2], (f, k, x))
                 for t in (0x01, 0x02, 0x0F, 0x1D, 0x2B):
-                    self.assertEqual([self.count(f, *self.man(k, t, x, y)) for x in (cam - 80, cam - 40, cam + 100, cam + 300, cam + 340)], [9, 11, 11, 11, 9], (f, k, t))
-                    self.assertEqual(self.count(f, *self.man(k, t, cam + 100, y - 20, dead=1)), 13)
-            self.assertEqual([self.count(f, *self.man(3, 0x1C, cam, y + d)) for d in (-57, -56, 0, 55, 56)], [9, 11, 11, 11, 9], f)
+                    self.assertEqual([self.count(f, *self.man(k, t, x, y)) for x in (cam - 80, cam - 40, cam + 100, cam + 300, cam + 340)], [e, e + 2, e + 2, e + 2, e], (f, k, t))
+                    self.assertEqual(self.count(f, *self.man(k, t, cam + 100, y - 20, dead=1)), e + 4)
+            self.assertEqual([self.count(f, *self.man(3, 0x1C, cam, y + d)) for d in (-57, -56, 0, 55, 56)], [e, e + 2, e + 2, e + 2, e], f)
         crowd = [p for k, (t, x) in enumerate(((0x1C, 0), (0x1C, 900), (0x01, cam + 50), (0x2B, cam + 60))) for p in self.man(k, t, x, 1007)]
         self.assertEqual((self.count(3, *crowd), self.count(2, *crowd), self.count(3, *self.man(9, 0x1C, 500, 1135))), (17, 9, 9))
 
