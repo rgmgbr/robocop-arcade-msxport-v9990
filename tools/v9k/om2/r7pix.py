@@ -163,6 +163,8 @@ class Pic:
 
 
 class Check(n4chk.Check):
+    each = ()
+
     def __init__(self, prefix):
         self.prefix = str(prefix)
         self.build = Build(self.prefix)
@@ -482,7 +484,8 @@ class Check(n4chk.Check):
 
     def gives_way(self, p, objs, cam, blink):
         """(om4d; msx/v9k/v9mach7.asm m7_end) Where a line of the table has more than 16 sprites, the explosions, the grenades and the shots of both sides (their sparks, the
-        robots' bombs) stand behind everything else, each group for itself when a piece of it stands on such a line, the shots last of all"""
+        robots' bombs) stand behind everything else, each group for itself when a piece of it stands on such a line, the shots last of all; before them the objects of
+        self.each (round 8's dome robots' fires, tools/v9k/oc2b/r8pix.py), each for itself"""
         sat = np.frombuffer(bytes(p.e(0x3400, 4 * p.e(0x3915)[0])), np.uint8).reshape(-1, 4)
         n = np.zeros(272, int)
         for y in sat[(sat[:, 3] & 0x10) == 0, 0].astype(int):
@@ -493,9 +496,13 @@ class Check(n4chk.Check):
             self.bad("the lines' counts", p)
         if n.max() <= 16 or self.hides(p):                      # (while the boss hides somebody who stands behind him is last and stays last)
             return objs
-        go = []
+        def on(o):
+            return any((n[max(0, q[1]):max(0, q[1] + 16)] > 16).any() for q in self.pieces(o[0], o[1] - cam[0], o[2] - cam[1] - 36, blink))
+        go = [i for i in self.each if on(objs[i])]              # (round 8's: before the others, each for itself)
+        if go:
+            self.seen["the robots' fire gives way"] += 1
         for name, (a, b) in zip(("the explosions", "the grenades", "the shots"), self.groups):
-            if any((n[max(0, q[1]):max(0, q[1] + 16)] > 16).any() for o in objs[a:b] for q in self.pieces(o[0], o[1] - cam[0], o[2] - cam[1] - 36, blink)):
+            if any(on(o) for o in objs[a:b]):
                 self.seen[name + " give way"] += 1
                 go += range(a, b)
         return [q for i, q in enumerate(objs) if i not in set(go)] + [objs[i] for i in go]

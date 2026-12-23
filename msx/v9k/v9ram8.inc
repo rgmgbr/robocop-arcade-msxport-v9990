@@ -31,11 +31,20 @@ m8_gf:     equ M8_W+6           ; the pictures of the twelve beams and spikes as
 m8_gi:     equ M8_W+18          ; the group of m8_grp that comes first (0, or the one that had to wait)
 m8_left:   equ M8_W+19          ; the lines that this picture's blank still has for names
 m8_bh:     equ M8_W+21          ; 1: a beam or a spike stands near the window: who is behind layer A has bit 5
-m8_ts:     equ M8_W+22          ; the turrets' energies and their hits' two ticks, by slot (msx/v9k/v9pic8.asm m8_tu1)
+m8_ts:     equ M8_W+22          ; the turrets' energies, and whether a hit's two ticks run, by slot (msx/v9k/v9pic8.asm m8_tu1)
 m8_e15:    equ M8_W+46          ; bank 1's entry 15 while a window has moved its run (m8_win)
 m8_pw:     equ M8_W+49          ; (oc7) 1: layer A has POWER in the picture that is made (msx/v9k/v9hud8.asm); 2: none has been made since the set-up
-M8_WN:     equ 22+24+3+1
+m8_tt:     equ M8_W+50          ; the ticks of those hits (cr_tk), by slot: M8_TT bytes behind m8_ts, in its page
+M8_TT:     equ m8_tt-m8_ts
+M8_WN:     equ 22+24+3+1+24
+; (round 7's turrets and lights have their bytes at M7_W + 45, by its records: map 6 has other fighters, and these)
+m8_fn:     equ m7_tu            ; the dome robots' fires in the picture that is made, 8 at the most, and the entries of each in the sprites' table: its
+m8_fl:     equ m7_tu+1          ;   first (+ 128: it gives way), the one behind its last (msx/v9k/v9pic8.asm m8_fir, m8_ftc, m8_frt)
+M8_FN:     equ 8
 M8_RUN1:   equ SWRAM+88         ; bank 1's run of the blank: its R#14, its 39 bytes' count, the entries 3 to 15 (tools/v9k/oc2b/mkv9p8.py asks)
+        if (m8_fl+2*M8_FN > m7_gs) | ((m8_fn/256) != ((m8_fl+2*M8_FN-1)/256)) | ((m8_ts/256) != ((m8_tt+23)/256))
+        error "msx/v9k/v9ram8.inc: the fires' places or the turrets' ticks have no room"
+        endif
         if (M8_W+M8_WN > M8_WE) | (M8_B3+45 > M8_W) | (P4_KA1_N != 176) | (P4_KA2 != 1088) | (P4_KB2+P4_KB2_N != 1328) | (P4_KB1 != 1456)
         error "msx/v9k/v9ram8.inc: the holes in map 6's keys' map are not where these rooms stand"
         endif

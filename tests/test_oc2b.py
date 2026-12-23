@@ -5,6 +5,7 @@
 - the places of the turrets (msx/v9k/v9pic8.asm m8_fit) and of the beams and the spikes (m8_grp) are the rules' (tools/mkrom.py's ff_tab.inc);
 - the bottom band has three lines to spare in every stretch (tools/v9k/oc2b/r8band.py), and an entry of bank 3 changes on no line that the big robots' feet show;
 - the blank's work is over ten lines before the next picture (tools/v9k/oc2b/r8blank.py), the names' budget is what holds it;
+- past 16 sprites a line a dome robot's fire gives way, and the robot stays whole; a turret's green is over after two ticks however far apart the pictures are;
 - played in the small machine (tools/v9k/sim) by tools/v9k/oc2b/r8pix.py: the ROM's picture is the model's in every dot, over the climb to the round's end with STAGE CLEAR, up and
   down through the big robots' layer, over a death with its windows, whose every dot is the picture's or black; each kind of the round's own objects is missed when it is left out; a row of
   the ring, a beam, the bit that puts a man behind a beam, the windows' pen: each one's fault is told."""
@@ -245,6 +246,52 @@ class Picture(unittest.TestCase):
             assert b.rom[at:at + 3] == bytes((0x38, 3, 0x21)), "m8_rtop's jump"
             b.buf[at + 1] = 0
         self.assertGreater(len(self.wrong(self.course("loose1", a=2400, noise=noise, patch=itself))[0]), 10)
+
+    def test_a_fire_gives_way_before_a_robot_does(self):
+        """five robots on RoboCop's floor are all the sprites that a line can show with him and a cage: past 16 it is their fires that go behind everybody (msx/v9k/v9pic8.asm m8_frt)"""
+        c = self.course("loose4", a=1500, b=2200, noise=45)
+        self.assertEqual(self.wrong(c), ([], {}))
+        self.assertGreater(c.seen["the robots' fire gives way"], 20)
+        self.assertGreater(c.lost["robot's fire"], 5)
+        self.assertEqual({w: n for w, n in c.lost.items() if w in ("robot", "RoboCop", "the crowd", "turret", "cage")}, {})
+
+        def stays(b):                                                        # (a wrong input: they keep their places in front of the robots)
+            lab = labels(PRE + ".far53.labels")
+            b.buf[lab["FAR53_BANK"] * 8192 + lab["m8_frt"] - 0xA000] = 0xC9
+        self.assertGreater(len(self.wrong(self.course("loose4", a=1500, b=2200, noise=45, patch=stays))[0]), 5)
+
+    def test_a_hit_turret_is_green_for_two_ticks(self):
+        """however far apart the pictures are: on a slowed machine they come four ticks apart, which a count of two bits took for none (it is the table that is compared: at that speed the
+        blank's own work is late)"""
+        import collections
+
+        def course(patch=None):
+            c = self.X.Check(PRE)
+            poke = c.poke
+            if patch:
+                patch(c.build)
+
+            def hit(m, n):
+                m.L.m_set(m.m, 12, 100 if n > 20 else 0)
+                for k in range(6):
+                    a = c.L["FF_S"] + 5 * k + 4
+                    if n % 30 == 0 and m.peek(a) > 1:
+                        m.poke(a, m.peek(a) - 1)
+                return poke(m, n)
+            c.poke = hit
+            return c.course("quiet", b=600, noise=3)
+        c = course()
+        at = [q[1] for q in c.res]
+        self.assertGreater(collections.Counter(j - i for i, j in zip(at, at[1:]))[4], 60)
+        self.assertGreater(c.seen["turret green"], 5)
+        self.assertEqual(dict(c.err), {})
+
+        def two_bits(b):                                                     # (a wrong input: green while the ticks since are 0 or 1 modulo 4)
+            lab = labels(PRE + ".far53.labels")
+            at = b.rom.index(bytes((0xFE, 2, 0x30)), lab["FAR53_BANK"] * 8192 + lab["m8t4"] - 0xA000)
+            self.assertLess(at, lab["FAR53_BANK"] * 8192 + lab["m8t5"] - 0xA000)
+            b.buf[at], b.buf[at + 2] = 0xE6, 0x20
+        self.assertGreater(course(two_bits).err["the table"], 5)
 
     def test_each_of_the_rounds_own_objects_is_missed(self):
         """one of each kind left out of the model's list, in a picture of its own: the ROM has drawn it, and the check says so"""
