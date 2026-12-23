@@ -338,7 +338,7 @@ class Makefile(unittest.TestCase):
         back = self.rom_line()                                              # (6,7 since round 7: om2)
         self.assertIn("--later 5,6,7", out)
         self.assertIn("--later 6,7", back)
-        self.assertEqual((out.count("--far - "), back.count("--far - "), "far26.asm" in out, "far26.asm" in back), (3, 2, False, True))
+        self.assertEqual((out.count("--far - "), back.count("--far - "), "far26.asm" in out, "far26.asm" in back), (4, 3, False, True))   # (FAR32's too: oc0)
         self.assertIn("far21.asm", out)                                      # (round 2 runs its cg_trim: never out)
 
     def test_round_5s_lists(self):

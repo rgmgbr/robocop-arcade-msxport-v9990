@@ -1,5 +1,6 @@
-; msx/v9k/v9front.asm (the far bank FAR32, assembled at FV_AT and run from RAM: msx/v9k/v9boot.asm copies it there at
-; every restart): the front on the V9990 (K10a, 2026-12-01).
+; msx/v9k/v9front.asm (assembled at FV_AT and run from RAM: msx/v9k/v9boot.asm copies it there at every restart; (oc0) its bytes lie in
+; FAR15, at FV_ROM: an include of msx/far15.asm; in the lab build 55 in the far bank FAR32, msx/v9k/v9front55.asm): the front on the
+; V9990 (K10a, 2026-12-01).
 ;
 ; Release 1.0.0's front (msx/far3.asm and msx/far15.asm: the title, the attract's BEST PLAYERS, PRIME DIRECTIVES, the
 ; film and COMMAND.COM, the story after the start, the name entry) draws the V9938's SCREEN 5 pages through its ports.
@@ -28,8 +29,6 @@
 ; V9938's; the V9958's frame keeps the sound (the music, the effects' PCM and its line interrupts).
 ; The datasheet's rules (docs/V9990_PLAN.md, K0): every register run whole with the interrupts off, the full VRAM
 ; address at each change, R#14 before each palette run; fv_dis keeps the caller's interrupt state.
-
-        include "main_labels.inc"
 
 V9P_VRAM:  equ 060h
 V9P_PAL:   equ 061h

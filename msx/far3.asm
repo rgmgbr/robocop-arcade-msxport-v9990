@@ -556,6 +556,9 @@ fr_go:
         endif
         call fr_spic
         call fr_story           ; the arcade's intro story
+        if V9K & (LAB != 55)
+        call ZT_ALL             ; (oc0) map 1's patterns: what would be left of them
+        endif
 fr_out:
         di                      ; the start: the display off, no line interrupt, IM 1, the inputs as at
         ld bc,02201h            ; power-on
@@ -637,6 +640,10 @@ fr_spic:                        ; (R6b) the story's pictures (blob STORY packed:
         ld c,0                  ; each at VRAM lines 512, 608, 768 and 864) as msx/far15.asm's job 0: unpacked in the
         ld hl,zj_new            ; plain build's load time (ST_LOAD: its OTIR's VBLs, so the story starts at the same
         call zj_far             ; VBL after the start) and then in the story's waits (fs_waitz), each scene waiting
+        if V9K & (LAB != 55)    ; (oc0) and map 1's patterns after them, in the same waits (zje1's turns; msx/v9k/v9zt.asm)
+        ld hl,zt_pat
+        call zj_far
+        endif
         if V9K                  ; only for its own picture (fr_story). (K10b) The V9990 edition: no load time, the
         xor a                   ; arcade's 28 frames from the start to the first picture (MAME: the start at 260, its
         else                    ; tune $32 at 271), the pictures unpacked in the story's own waits
@@ -654,12 +661,35 @@ zj_end:                         ; (C = a VBL count: the job unpacked till vbl_co
         pop bc
 zje1:
         ld a,(vbl_count)
+        if V9K & (LAB != 55)
+        ld b,a
+        sub c
+        ret p
+        push bc
+        ld c,b
+        inc a                   ; (oc0) a turn of the thread till that VBL (msx/v9k/v9zt.asm), but in the last one: what
+        call nz,fr_turn         ; follows the wait starts at its VBL, not at the end of a turn's last copy
+        call fx_vblc            ; (FZ1: the next VBL, capped)
+        else
         sub c
         ret p
         push bc
         call fx_vbl             ; (FZ1: the next VBL, capped)
+        endif
         pop bc
         jr zje1
+        if V9K & (LAB != 55)
+fr_turn:                        ; a turn of the unpacking under way, if any, till vbl_count leaves C (not while an effect plays by
+        ld a,(ZT_ON)            ; the line interrupts: no copy of its holds them off); AF, HL spent
+        dec a
+        ld hl,pcm_on
+        or (hl)
+        ret nz
+        push bc
+        call ZT_GO
+        pop bc
+        ret
+        endif
 zj_slot:                        ; A = a load's VBLs on the Z80 at 60 Hz, B the R800's, C the Z80's at 50 Hz (the plain
         ld e,a                  ; build's OTIR on the Expert, the FS-A1GT, 5/6 of the Expert's): A = the machine's
         ld a,(cpu_r8)           ; (D kept)
@@ -838,7 +868,17 @@ fsv3:   djnz fsv2
         jr fsv1
 fsv_t:  ld a,(STY_T0)           ; till vbl_count reaches STY_T0
         ld c,a
+        if LAB == 55
         jp zje1                 ; (FZ1: zj_end's wait, capped)
+        else
+fsv_t1: ld a,(vbl_count)        ; (zj_end's wait, with no turn of the thread: the slides' steps are tight)
+        sub c
+        ret p
+        push bc
+        call fx_vbl
+        pop bc
+        jr fsv_t1
+        endif
         else
         ld a,(hl)
         cp 0FFh
@@ -1024,15 +1064,7 @@ fr_wait:                        ; B VBLs (0: 256), the inputs read at each: NZ w
         if V9K & (LAB != 55)
         ld a,(vbl_count)
         ld c,a
-        ld a,(ZT_ON)            ; (om0) the film's unpacking under way: a turn of it till the VBL (not while an effect plays by
-        dec a                   ; the line interrupts: no copy of its holds them off)
-        ld hl,pcm_on
-        or (hl)
-        jr nz,frw_n
-        push bc
-        call ZT_GO
-        pop bc
-frw_n:
+        call fr_turn            ; (om0) the film's unpacking under way: a turn of it till the VBL
         call fx_vblc
         else
         call fx_vbl
