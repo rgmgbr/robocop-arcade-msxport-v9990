@@ -114,7 +114,7 @@ One at a time (the budget is for lasting use), each with something that runs at 
 | **om4** | The crowd and the objects: slots, gate, squadrons, turrets, spikes, robots, flights, the flamethrower, the caps that go, the sounds | om1, om2, om3 |
 | **om5** | The boss, the arena, the end and the texts | om4 |
 | **om6** | The checks by eyes that did not build it, and what they find mended | om5 |
-| **omt65** | Test ROM 65 with its cheat twins | om6 |
+| **omt65** | Test ROM 65 with its cheat twins; 66 the same with CK7A's mend of the last fight | om6 |
 
 Their briefs: iCloud build/archive/<step>/. One owner a file at a time: the briefs name the files.
 
