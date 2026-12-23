@@ -32,7 +32,11 @@ V9R7:      equ 1
         include "far6x.inc"     ; (FAR6's: TG_AT, TG_GO)
         include "v9ovf.inc"     ; the hit flash's RAM (G_ON)
         include "v9rul4.inc"    ; (jy10) the rules' page
+        if V9R8
+        include "v9rul8.inc"    ; (oc4) map 6's
+        else
         include "v9rul7.inc"    ; (om4) map 5's
+        endif
         include "v9ram4.inc"    ; map 4's memory: its page 0, the mapper's segments, the hooks
         include "v9ram7.inc"    ; what map 5 has of its own there
         include "v9p7.inc"      ; map 5's data in the ROM, its values, its objects' numbers
@@ -48,11 +52,7 @@ j_r4_scon35: jp r4_none         ; (the arrest's two: round 4's alone)
 j_r4_scof35: jp r4_none
 j_r4_set35:  jp r4_set
 j_r4_d4i35:  jp r4_d4i
-        if V9R8
-j_r4_lcl35:  jp r4_lcl          ; (oc4: by its rules' page, as round 7's)
-        else
-j_r4_lcl35:  jp r7t_lcl
-        endif
+j_r4_lcl35:  jp r7t_lcl          ; (oc4: round 8's too, by its rules' page)
 r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         jp r4_solb
         jp r4_hud
@@ -95,6 +95,9 @@ r4_in:                          ; (page 0 on the BIOS, IM 2 and the bonus round'
         push af
         ld a,M7_MAP             ; map 5's set, as at the front's end (msx/v9k/v9boot.asm v9b_fend), its store's keys left
         ld (v9_mreq),a          ; out (fl_go's way: r0_stload's jump on a RET)
+        if V9R8                 ; (oc4) the map from here on: the set's own work goes by it (msx/v9k/v9map4.asm r4_ob). With round 7's still there it was
+        ld (st_map),a           ; round 7's r4_set, and round 8 out of round 7 had its page 0 and its rules' page
+        endif
         ld hl,(r0_stload+1)
         ld (X34_RTX_JSV),hl
         ld a,0C9h

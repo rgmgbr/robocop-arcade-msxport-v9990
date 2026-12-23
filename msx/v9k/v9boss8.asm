@@ -39,17 +39,18 @@ x_b6_vt:
         xor a                   ; (msx/boss6l.asm b6_damage reads it: 0, their hits' flash is always asked for)
         ld (B6_END),a
         ld (b6_fa),a
-        call b6_wait
+        jr b6_wait              ; (oc4: the locks from the next tick on; the step decided in this one is made yet: MAME n8q 2322, 2323: 385, 387)
 b6v_lk: ld a,0Fh                ; every lock (the arcade's $FFB540 |= $0F)
         ld hl,cam_blk
         or (hl)
         ld (hl),a
         ret
-; The round's tune plays on while a record still waits to come in (W7_N, the gate's: msx/v9k/v9gate8.asm), B6_WTM ticks from the point on at the
-; most, his lives and deaths among them; then the tune's fade (task_01 $2B88) and T, the arcade's 63 ticks before the robots (map 1's order:
-; docs/HW_OPL4.md G4; round 7's is msx/boss5.asm b5_wait). Nobody waits: the arcade's ticks
+; The round's tune plays on while a record still waits that can come in here (J8_NW, the gate's: msx/v9k/v9gate8.inc), B6_WTM ticks from the point
+; on at the most, his lives and deaths among them; then the tune's fade (task_01 $2B88) and T, the arcade's 63 ticks before the robots (map 1's
+; order: docs/HW_OPL4.md G4; round 7's is msx/boss5.asm b5_wait). Nobody waits: the arcade's ticks. (oc4: every record belongs to a floor under the
+; window here, so who waits, and there can be many when he has not shot, waits for his way back down and holds no tune: W7_N counts them too)
 b6_wait:
-        ld a,(W7_N)
+        ld a,(J8_NW)
         or a
         jr z,b6wt1
         ld hl,(b6_wt)
@@ -147,9 +148,14 @@ b6g0:   ld (hl),0
         ld a,FAR27_BANK         ; (the bombs' own slots too: msx/far27.asm dbm_clr)
         ld hl,dbm_clr27
         call fx_far
-b6g1:   ld a,(sl_blk)           ; an explosion left (msx/weapons.asm x_ex_spawn's two slots)
-        ld hl,sl_blk+SL_LEN
-        or (hl)
+b6g1:   ld hl,EX7               ; an explosion left (oc4: this round's own table of them; the two slots asked here before are the crowd's)
+        ld de,EX4_L
+        ld b,EX4_N
+        xor a
+b6g2:   or (hl)
+        add hl,de
+        djnz b6g2
+        or a
         ret nz
         ld a,3                  ; stage_clear_go ($99E6): the clock stopped, the music, the jingle's sequence (msx/far2.asm x_ed_clr), ENEMY off
         ld (ED_PH),a

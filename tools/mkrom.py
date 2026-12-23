@@ -758,12 +758,15 @@ def far_name(path, n: int) -> str:
 
 
 def jxb(name: str) -> str:
-    """msx/far6.asm is built once more for each round that has a type bank of its own: which one, as equates. J4B 1 in FAR40 alone, the
-    junk yard's (jy5), J5B 1 in FAR44, the narcotics factory's (nf2); (om2, om4) J7B 1 in FAR48, the OMNI headquarters', with J5B 1, whose
-    rules are the arcade's there too, and in FAR47, its gate's (msx/v9k/v9gate5.asm once more); (oc2) J8B 1 in FAR52, round 8's (map 6, OMNI's
-    own building). V9R8 1 in the banks of round 8 that are round 7's files once more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm)."""
-    return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in (("J4B", ("FAR40",)), ("J5B", ("FAR44", "FAR48")), ("J7B", ("FAR47", "FAR48")), ("J8B", ("FAR52",)),
-                                                              ("V9R8", ("FAR50", "FAR51", "FAR53"))))
+    """msx/far6.asm is built once more for each round that has a type bank of its own, msx/v9k/v9gate5.asm (its gate, its spawner, its places in the
+    code that runs from RAM) likewise: which one, as equates. J4B 1 in FAR40 alone, the junk yard's (jy5); J5B 1 where the narcotics factory's rules
+    hold, the arcade's (nf2: FAR44, om4: FAR48, oc4: FAR52). (om4; oc4 made two of the one switch) J78 1 where what the OMNI headquarters' round
+    mended holds, on its memory (msx/ram.inc XS7_A on): in its own banks and in round 8's; J7B 1 for what only the headquarters have (FAR47, FAR48);
+    (oc2) J8B 1 for what only round 8 has, map 6, OMNI's own building (FAR51, FAR52). V9R8 1 in the banks of round 8 that are round 7's files once
+    more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm)."""
+    on = {"J4B": ("FAR40",), "J5B": ("FAR44", "FAR48", "FAR52"), "J7B": ("FAR47", "FAR48"), "J8B": ("FAR51", "FAR52"), "J78": ("FAR47", "FAR48", "FAR51", "FAR52"),
+          "V9R8": ("FAR50", "FAR51", "FAR53")}
+    return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in on.items())
 
 
 def main(argv: list[str]) -> int:
@@ -1879,8 +1882,8 @@ def main(argv: list[str]) -> int:
             print(f"{far}'s jump table: {' '.join(bad)} not at msx/equ.inc's address", file=sys.stderr)
             return 1
         if far.parent.name == "v9k" or far.name in ("far6.asm", "far24.asm", "far2.asm", "far10.asm", "far12.asm", "far14.asm", "far17.asm",
-                                                    "far18.asm"):
-            # (jy2; jy10: four for msx/v9k/v9gate4.asm; nf4: the last two for msx/v9k/v9gate5.asm) its own labels as Xnn_NAME, for the banks
+                                                    "far18.asm", "far23.asm", "far27.asm", "far28.asm"):
+            # (jy2; jy10: four for msx/v9k/v9gate4.asm; nf4: two for msx/v9k/v9gate5.asm; oc4: the last three for round 8's) its own labels as Xnn_NAME, for the banks
             nn = far_name(far, n)[3:]           # after it (through fx_far: FAR35 calls routines of FAR30 and FAR34 that no
             # jump table names; FAR6's: the place of the tile cache's hook in page 1's RAM copy, TG_AT)
             (out.parent / f"far{nn}x.inc").write_text(
@@ -1890,7 +1893,7 @@ def main(argv: list[str]) -> int:
         far_labs.append(lf)
     names = [far_name(f, k) for k, f in enumerate(fars)]
     for end, typ, path, what in (("FAR36", "FAR40", rul4.SPEC, "map 4"), ("FAR43", "FAR44", rul4.SPEC5, "map 3"),
-                                 ("FAR47", "FAR48", rul4.SPEC7, "map 5")):
+                                 ("FAR47", "FAR48", rul4.SPEC7, "map 5"), ("FAR51", "FAR52", rul4.SPEC8, "map 6")):
         if end not in names or typ not in names:
             continue
         # (jy10; nf4: map 3's) the round's rules in RAM: the pieces' table at its gate's bank's end

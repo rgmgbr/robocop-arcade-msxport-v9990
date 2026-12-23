@@ -866,7 +866,7 @@ sdi1z:
         or a
         jr nz,sdi1
         ld a,(ix+SO_GW)
-        add a,a
+sdi_x2: add a,a                 ; (oc4: these three bytes and sdi_y2's are a call on map 6: X8_SDX, X8_SDY)
         ld e,a
         ld a,l
         cp e
@@ -901,7 +901,7 @@ sdb1:                           ; HL = the centre's y, E = the half height: y - 
         sbc hl,de               ; y' - y
 sdi_h:  ld de,0
         add hl,de
-        dec hl                  ; y' - (y - h) - 1 < 2h
+sdi_y2: dec hl                  ; y' - (y - h) - 1 < 2h
         ld a,h
         or a
         jp nz,sdi1
@@ -924,6 +924,9 @@ sdi_rix: ld ix,0
         ret
 sdi_k:  ld a,0                  ; (the object's index, its operand)
         if V9K
+        if (sdi_x2-X8_SDX) | (sdi_y2-X8_SDY)
+        error "msx/ramx.asm: x_sd_in's places not at msx/equ.inc's X8_SD"
+        endif
         if (sdi0b-X4_SDI) | (sdi0c-X4_SDC) | (sdi_rbc+1-X4_SDB) | (sdi_rde+1-X4_SDD) | (sdi_rhl+1-X4_SDH)
         error "msx/ramx.asm: x_sd_in's places not at msx/equ.inc's X4_SD"
         endif

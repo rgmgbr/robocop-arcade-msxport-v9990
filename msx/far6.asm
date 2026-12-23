@@ -24,7 +24,12 @@ R4W:       equ RS40
         if J7B                  ; (om4) the OMNI headquarters' (FAR48: J5B 1 too)
         include "v9k/v9rul7.inc"
         else
+        if J8B                  ; (oc4) round 8's (FAR52)
+        include "v9k/v9rul8.inc"
+        include "far23x.inc"    ; (FAR23's: a dome robot's tick)
+        else
         include "v9k/v9rul5.inc"
+        endif
         endif
         include "far10x.inc"    ; (FAR10's and FAR17's: o0f_tick, o13_tick)
         include "far17x.inc"
@@ -34,7 +39,7 @@ R4S:       equ 0
         endif
 R4W:       equ 0
         endif
-J5S:       equ J5B-J7B          ; (om4) 1: with map 3's slabs and clamps
+J5S:       equ J5B-J78          ; (om4) 1: with map 3's slabs and clamps
         org FAR_AT
 j_ty_init:   jp x_ty_init       ; (x_game_init, the map's set-up) ty_idx
 j_ty_queue:  jp x_ty_queue-R4S  ; (sp_slot) its queue
@@ -377,9 +382,14 @@ x_ty_ai:                        ; (x_ai3's end) its tick
         if J4B | J5B
 td_boom:                        ; (jy5; x_ty_death, the script's first step: the kill's own tick) map 4's trooper $08 and slab
         ld a,(st_map)           ; $12: the explosion their script starts with ($5098 F2; MAME j4h 1412, j4s 1796) in the
-        cp 4-J5B+2*J7B          ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
+        cp 4-J5B+2*J7B+3*J8B    ; table, at (0, -12) and (0, 8) ($5136 by type), sound $25, and they are drawn no more (gone
         ret nz                  ; 2 ticks after: td_08). en_svf bit 7: msx/far10.asm o8_dead asks no other. DE kept
         ld a,(en_type)          ; (nf5: map 3's slab, and its clamp $13 at (0, -24): msx/far17.asm o13_dead by the same bit)
+        if J8B                  ; (oc4: map 6's robot $1C alone, at (0, 0))
+        ld hl,0
+        cp 01Ch
+        ret nz
+        endif
         if J7B                  ; (om4: map 5's trooper $08, and its robot $1C at (0, 0))
         ld hl,-12
         cp 008h
@@ -387,7 +397,8 @@ td_boom:                        ; (jy5; x_ty_death, the script's first step: the
         ld hl,0
         cp 01Ch
         ret nz
-        else
+        endif
+        if J78 == 0
         ld hl,-12-12*J5B
         cp 008h+00Bh*J5B
         jr z,tdb1
@@ -473,7 +484,7 @@ x_ty_move:                      ; (en_move) x by its bounce while it has one, el
         call tr_of              ; -TR_MY or less or past 256 + TR_MY ($78EA: en_move's are 128); a killed one
         push hl                 ; in the air falls to the street in maps 1 and 5 (en_fall), and on the
         pop iy                  ; vertical maps anyone in the air has type $01's gravity and probes (o1_phys)
-        if J7B == 0             ; (om4: and on map 5)
+        if J78 == 0             ; (om4: and on map 5)
         ld a,(st_flags)
         rrca
         jr c,tm0
@@ -529,7 +540,7 @@ tm_in:
         else
         jr nc,tm_gone
         endif
-        if J7B == 0
+        if J78 == 0
         ld a,(st_flags)
         rrca
         jr nc,tm_y
@@ -2276,6 +2287,9 @@ ty_m6:                          ; (M6a) map 6: the rifle sniper (its record 17 a
         if RBV
         db 01Ch, 9              ; (M6b2b) the dome robots: msx/far23.asm's blocks, one live at a time
         endif
+        if J8B                  ; (oc4) the V9990 edition: in the crowd's slots, as many as come; its $2B by map 4's record
+        db 02Bh, TI_2B4
+        endif
         db 0
         if M7_ON
 ty_m7:                          ; (F12a) map 7: the dome robots $1C (11 records, map 6's RB_CAP and paths: st_map >= 6); the
@@ -2573,9 +2587,17 @@ o13_tick:                       ; its tick in FAR17 (msx/far17.asm x_o13, throug
 ; own 1, his knock-back 16 ($596E), no bounce; energy 8 (its records); killed: one explosion and gone ($510C: F2,1),
 ; 500 points. Its tick in FAR23 (msx/far23.asm x_o1c). No pictures yet (F10f3), no bombs (F10f5).
 tr_1c:
+        if J8B
+        db 4, TF_WALL|TF_OWNY   ; (oc4: the wall asked for at its new y: record 81's fall, MAME n8q 1931)
+        else
         db 4, TF_WALL
+        endif
+        if J8B                  ; (oc4: its state 0 at its first tick, whatever its record says, as msx/far23.asm rb_spawn has it)
+        dw o1c_tick, sp_1c
+        else
         dw o1c_tick, 0
-        if J7B                  ; (om4) its boxes, for his shots, his fist and its touch, are its own: 32 px tall in every frame ($D334 and
+        endif
+        if J78                  ; (om4) its boxes, for his shots, his fist and its touch, are its own: 32 px tall in every frame ($D334 and
         dw tb_1c, 0             ; $CCD0 by type 01Ch: $D6DA and $D0A0; the thugs' are $1B's entry): his standing shots go over it
         else
         dw tb_0f, 0
@@ -2591,11 +2613,23 @@ tr_1c:
         error "msx/far6.asm: tr_1c is not TR_LEN bytes"
         endif
 o1c_tick:                       ; its tick in FAR23 (msx/far23.asm x_o1c, through the far-to-far call)
+        if J8B                  ; (oc4) map 6, up to ten of them: in the rules' page, this bank left at A000h
+        ld a,(en_act)           ; made in the air, as the arcade's (+$2C 0): the first step finds the floor, or none (record 81, y 639, inside
+        or a                    ; 6F: it falls into 5F, MAME n8q 1929 on)
+        jr nz,o1c_t1
+        inc a
+        ld (en_air),a
+o1c_t1:
+        jp X23_x_o1c-RS8_23
+sp_1c:  xor a
+        ld (en_act),a
+        ret
+        endif
         ld a,FAR23_BANK
         ld hl,o1c23
         jp fx_far
         endif
-        if J7B
+        if J78
 tb_1c:  dw tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c
 tbx1c:  db 1, 0,-16,8,16
         endif
@@ -3140,7 +3174,7 @@ W1_PT:     equ W1_AT+w1i_pt-w1_img
 w1i_go:                         ; (shot_hit's sth_pb, through its call) IX -> his shot, DE = 2 x its kind (kept): HL such
         ld hl,shot_boxes        ; that sth1b's add hl,de gives its box list's pointer: weapon 1's own on map 2
         ld a,(st_map)
-        cp 2+2*J4B+J5B+2*J7B    ; (jy5: the junk yard's copy, FAR40's, on map 4; nf5: FAR44's, on map 3; om4: FAR48's, on map 5)
+        cp 2+2*J4B+J5B+2*J7B+3*J8B      ; (jy5: the junk yard's copy, FAR40's, on map 4; nf5: FAR44's, on map 3; om4: FAR48's, on map 5; oc4: FAR52's)
         jr nz,w1i_off
         ld a,(ix+0)
         sub 16

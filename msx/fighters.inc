@@ -2040,6 +2040,10 @@ fla_box:
         ret nz
         jr flb1
 flb0:
+        if V9K                  ; (oc4, round 8) without a sound (sound_class $4C90 + $18 is 0), and his fist does not reach it nor turn his
+flb1:   jr flb2                 ; attack into a punch (punch_ok $4CF6 is 0 for $18, as for $17 and $1F: MAME n8t)
+        ds 21, 0                ; (every other byte of this bank stays at its place)
+        else
         dec a
         ld a,01Dh
         call z,sfx
@@ -2051,6 +2055,7 @@ flb1:
         bit 3,(ix+FS_F)
         ret nz
         jr flb2
+        endif
 flb_f:
         call ff_unp
 flb2:                           ; the beam's touch (frames 2-5): the spike's rule (obj_step5; 24 ticks between touches),
@@ -2066,8 +2071,12 @@ flb2:                           ; the beam's touch (frames 2-5): the spike's rul
         ld a,(r_state)
         cp 4
         ret z
+        if V9K                  ; (oc4: his state 4 alone, $562C, as the spike's)
+        ds 3, 0
+        else
         cp 6
         ret z
+        endif
         call ff_xy
         ld bc,-48
         ex de,hl
@@ -2165,7 +2174,11 @@ ffh2:
         endif
         ld (cur_slot),a
         push ix
+        if V9K
+        call ffh_sh             ; (oc4: map 6's have marks of their own, msx/far28.asm)
+        else
         call shot_hit
+        endif
         pop ix
         pop bc
         push af
@@ -2255,7 +2268,7 @@ fdm2:
         call sfx
         pop bc
         if V9K
-        ld a,(st_map)           ; (om4) map 5's in the explosions' table (msx/ram2.asm x4_exs), at the arcade's own place, 8 under the object's
+        call ffd_m              ; A = st_map (oc4: map 6's have theirs from there, msx/far28.asm). (om4) map 5's in the explosions' table (msx/ram2.asm x4_exs), at the arcade's own place, 8 under the object's
         cp 5                    ; ($5136 by type), as its people's and its robots' (msx/far6.asm td_boom)
         jr nz,fdm5
         call ff_xy

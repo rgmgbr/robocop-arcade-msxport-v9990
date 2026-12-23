@@ -7,7 +7,7 @@
 ;   +10 its checkpoint table (FFh: none), +11 the checkpoint reached, +12 the y drawn (word).
 ; RoboCop rides when r_f236 bit 4 is set ($FFB236), on slot lf_slot ($FFB26A).
 
-LF_LEN:    equ 14
+                               ; (LF_LEN, a slot's length: msx/ram.inc)
 
 x_lift_init:                    ; (the map's start) FUN_192CA: the map's records into the slots
         ld hl,LF_RAM

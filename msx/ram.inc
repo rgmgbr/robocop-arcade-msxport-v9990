@@ -477,6 +477,7 @@ lf_n:      equ cam_blk+1       ; the map's lifts (msx/lift_far.asm), the one he 
 lf_slot:   equ lf_n+1          ;   tick's loop index ($FFB59E)
 lf_k:      equ lf_slot+1
 LF_RAM:    equ MAPRAM+0100h    ; their 9 slots (maps 2-7: MAPRAM holds their map's row table only)
+LF_LEN:    equ 14              ;   (a slot's bytes: msx/lift_far.asm)
 LVD:       equ LF_RAM+98       ; C162h (F7b, msx/liftvdp.asm): the lift's picture, in slots 7-8's place (map 7 has 7 lifts,
                                ;   map 6 6; x_lift_init zeroes it with them; in the dumps' .ramc): +0 the box drawn's map x
                                ;   (word, even), +2 its first page line, +3 its width (0: none drawn), +4 its lines; +5 the
@@ -1418,6 +1419,27 @@ J7_SAV:    equ J7_MK+1         ; D5BAh: SL_LEN: the working block while the robo
 J7_NB:     equ J7_SAV+SL_LEN   ; D5E3h: (om5) not 0 in a new shot's first tick (msx/v9k/v9gate5.asm J5_FM): the robots' bombs do not move (msx/far27.asm)
 J7_SQ:     equ J7_NB+1         ; D5E4h: (om5) bits 0-1 the shots' turn of this tick: 0 they move (msx/v9k/v9gate5.asm J7_QS, eb_update's first)
 J7_END:    equ J7_SQ+1         ; D5E5h
+; (oc4, 2026-12-23, V9K) Map 6's, round 8 on the V9990: map 5's places, all of them (its fixed fighters stand where map 5's do, the two robots of
+; its end before them: msx/boss6_eq.inc B6O, D2A8h-D2E7h), with the same spawner (msx/v9k/v9gate8.asm). Its dome robots are the crowd's, in its slots,
+; not in msx/far23.asm's blocks: J7_MK and J7_SAV are free there, and so are the blocks, C83Fh-C890h, for five more places of their bombs (nine in
+; all: the most that MAME showed at once). 10 people and robots alive at once at the most in the arcade (build/archive/oc1/arcade.md, d): 22 places
+J8_FM:     equ J7_MK           ; D5B9h: 3 x NSHOTS: the marks of weapons 2 and 3 for the fixed fighters by their 24 slots, 8 a byte (J7_HIT's way:
+                                ;   msx/fighters.inc ffh1, cleared by a new shot: msx/solids.asm w2n_on)
+J8_W:      equ J8_FM+3*NSHOTS  ; D5C2h: J8_WN bytes of the crowd's gate (msx/v9k/v9gate8.inc)
+J8_WN:     equ J7_NB-J8_W      ;   (33), the first of them
+J8_NS:     equ J8_W            ;   how many of the arcade's 20 places for the enemies' shots are taken (msx/far27.asm dbm_ct6)
+J8_NW:     equ J8_W+1          ;   how many of those who wait (W7_N) have their floor on the window (msx/v9k/v9gate8.inc)
+DBM_S4:    equ RBM_AT          ; C83Fh-C87Ah: the bombs' places 4 to 8 on map 6 alone (msx/far27.asm dbm_sl)
+DBM_S5:    equ DBM_S4+DBM_LEN
+DBM_S6:    equ DBM_S5+DBM_LEN
+DBM_S7:    equ DBM_S6+DBM_LEN
+DBM_S8:    equ DBM_S7+DBM_LEN
+DBM_N6:    equ 9
+RB_TKG:    equ RBM_AT+2*(SL_LEN-1)+2       ; C891h: msx/far23.asm's RB_TK, the ticks for the robots (msx/v9k/v9gate5.asm r5_spw counts them)
+W8_OFF:    equ W7_OFF          ; not 0: the gate lets everybody in at once (the checks against MAME)
+        if (J8_W+20 > J7_NB) | (DBM_S8+DBM_LEN > RBM_AT+2*(SL_LEN-1)) | (FF_SLOTS > 24) | (J8_FM/256 != (J8_W-1)/256)
+        error "msx/ram.inc: map 6's marks, its gate's bytes or its bombs out of their room"
+        endif
         if (J7_END > tc_ref+TC_SLOTS) | ((EX7&255)+EX4_N*EX4_L > 256) | (J7_HIT/256 != (J7_GX-1)/256) | (tc_tile < 0D2FFh)
         error "msx/ram.inc: map 5's crowd out of the tile cache's second table, or its explosions or marks across a page"
         endif

@@ -91,7 +91,7 @@ class Wait(unittest.TestCase):
         return w, z80mini.Z80(w)
 
     def play(self, waits, ticks=900, hp=(50, 30)):
-        """[(tick, request)], the tick of the robots; waits(t): how many records wait before tick t"""
+        """[(tick, request)], the tick of the robots; waits(t): how many records wait that can come in there (J8_NW) before tick t"""
         w, z = self.world()
         g, asked, came = self.lab, [], []
 
@@ -104,7 +104,8 @@ class Wait(unittest.TestCase):
             c.r["A"] = {0: 0, 3: 2, 6: 40}[k]
         z.traps[g["fx_far"]] = far
         for self.t in range(ticks):
-            w.raw[g["W7_N"]] = waits(self.t)
+            w.raw[g["J8_NW"]] = waits(self.t)
+            w.raw[g["W7_N"]] = 3 + waits(self.t)                            # (oc4: three wait for his way back down to a floor under the window: they hold nothing)
             z.n, z.sp = 0, 0xF000
             z.call(g["x_b6_vt"])
             if w.raw[g["mus_q"]]:

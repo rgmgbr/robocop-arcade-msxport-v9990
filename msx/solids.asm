@@ -153,8 +153,10 @@ sdt_n:  ld (sd_tix),ix
         call z,sd_punch
         cp 1
         call z,sd_pick
+        if J8B == 0             ; (oc4: round 8's tick before the objects, x_w3b6)
         cp 2
         call z,sd_bar
+        endif
         call sd_show
         call sd_mark
 sdt2:
@@ -741,7 +743,11 @@ sbr_d2:
         bit 1,a
         jr nz,sbr_hit
         ld a,1                  ; not punching: his attack punches
+        if J8B
+        ld (gr_close),a         ; (oc4: en_update takes it up into close_any)
+        else
         ld (close_any),a
+        endif
 sbr_nohit:
         ld (ix+SO_HIT),0
         jr sbr_out
@@ -759,7 +765,12 @@ m3h_bfl: call m3_bfl            ; (m2h3: sound $0B there; map 2's bar flash: msx
         jr z,sbr_kill
         jr nc,sbr_out
 sbr_kill:                       ; killed: 400 points, its explosion at (x, y + 24), hidden at once
+        if J8B                  ; (oc4) round 8's holds nobody from its last hit on (MAME n8q 422: struck, he walks on in 423)
+        call sd_st
+        ld (hl),0
+        else
         ld (ix+SO_HID),2
+        endif
 sbr_k2: call sd_pts
         push bc
         if J5B                  ; (nf5: its explosion's $25: MAME n5q 2119)
@@ -1501,7 +1512,7 @@ w2n_on:
         call w2_bit
         ld (hl),0
         if J5B                  ; (nf5) map 3's, three groups (J5_HIT); (om4) map 5's (J7_HIT)
-        if J7B
+        if J78
         ld de,J7_HIT-sh_hit
         else
         ld de,J5_HIT-sh_hit
@@ -1517,6 +1528,22 @@ w2n_on:
         inc hl
         inc hl
         ld (hl),a
+        if J8B                  ; (oc4) and the fixed fighters' three (msx/far28.asm ffh_sh)
+        ld de,J8_FM-J7_HIT-6
+        add hl,de
+        ld (hl),a
+        inc hl
+        inc hl
+        inc hl
+        ld (hl),a
+        inc hl
+        inc hl
+        inc hl
+        ld (hl),a
+        if NSHOTS-3
+        error "msx/solids.asm: J8_FM's groups are not three bytes each"
+        endif
+        endif
         endif
         if J4B                  ; (jy5) map 4: the crowd slots' marks of this shot too (msx/ram.inc J4_HIT)
         ld de,J4_HIT-sh_hit
@@ -1750,6 +1777,26 @@ w3b8:
 w3b9:
         pop ix
         ret
+        if J8B
+x_w3b6: call w3_tick            ; (oc4; msx/v9k/v9gate5.asm j5i_pk) weapon 3's shot, then the bars, both before the objects' ticks: in the
+        ld a,(cr_jk+1)          ; arcade's table a bar stands before most of those near it (166 to 61 in fourteen of its runs), so they meet
+        or a                    ; the frame that it takes in the same tick (MAME n8q 1424: a robot turned back at the one that closes)
+        ret z
+        ld c,0
+        ld ix,PAL_RAM+SDR_OBJ
+w3b61:  ld a,(ix+SO_KIND)
+        cp 2
+        push ix
+        call z,sd_bar
+        pop ix
+        ld de,SO_LEN
+        add ix,de
+        inc c
+        ld a,(cr_jk+1)
+        cp c
+        jr nz,w3b61
+        ret
+        endif
         if J5B
 w3bar:  dec a                   ; (nf5) the bar that has dropped: one of its shots takes all its 8 of energy and flies on (MAME n5b3 2259:
         jr z,w3b8               ; the explosion at (1255, 496), $25, 400 points, gone 2 ticks later)
@@ -1765,7 +1812,11 @@ w3bar:  dec a                   ; (nf5) the bar that has dropped: one of its sho
         call sbr_box
         call box_hit
         jr z,w3b8
+        if J8B
+        ld (ix+SO_HID),1        ; (oc4: sd_bar puts it out in this tick)
+        else
         ld (ix+SO_HID),3        ; (sd_bar counts it in this tick yet)
+        endif
         call sbr_k2
         jr w3b9
         endif

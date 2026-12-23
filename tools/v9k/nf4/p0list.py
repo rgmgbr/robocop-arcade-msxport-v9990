@@ -26,10 +26,13 @@ import rul4                                                     # noqa: E402
 import stublint as S                                            # noqa: E402
 
 ROUNDS = {5: ("FAR43", "FAR44", "FAR25", rul4.SPEC5),             # a round's own code for page 1 (msx/v9k/v9gate5.asm; round 7's is it with J7B 1), its type bank
-          7: ("FAR47", "FAR48", "FAR26", rul4.SPEC7)}            # and its boss's rules': every entry of theirs is a way in too; its rules' page
+          7: ("FAR47", "FAR48", "FAR26", rul4.SPEC7),            # and its boss's rules': every entry of theirs is a way in too; its rules' page
+          8: ("FAR51", "FAR52", "FAR53", rul4.SPEC8)}            # (oc4) round 8's: v9gate5.asm with J8B 1; its fight's frame (the robots' logic is in FAR29: MORE)
+MORE = {8: ("FAR29",)}                                          # (banks whose entries are ways in too)
+OWN8 = {"FAR50", "FAR51", "FAR52", "FAR53"}
 TYPE5, TYPE, BOSS = ROUNDS[5][:3]
-ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47"}   # (one source in two banks)
-FLAGS = {"FAR6": (0, 0, 0), "FAR40": (1, 0, 0), "FAR44": (0, 1, 0), "FAR48": (0, 1, 1), "FAR43": (0, 1, 0), "FAR47": (0, 1, 1)}     # J4B, J5B, J7B (tools/mkrom.py)
+ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47", "v9k/v9gate8.asm": "FAR51"}   # (one source in three banks)
+FLAGS = {"FAR6": (0, 0, 0, 0, 0), "FAR40": (1, 0, 0, 0, 0), "FAR44": (0, 1, 0, 0, 0), "FAR48": (0, 1, 1, 0, 1), "FAR43": (0, 1, 0, 0, 0), "FAR47": (0, 1, 1, 0, 1), "FAR51": (0, 0, 0, 1, 1), "FAR52": (0, 1, 0, 1, 1)}     # J4B, J5B, J7B, J8B, J78 (tools/mkrom.py jxb)
 WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
 OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46", "FAR50", "FAR51", "FAR52", "FAR53"}      # the other rounds' type banks and gates (oc2: round 8's four banks), and the drawing of round 7's boss: never at A000h in this round's ticks
 OTHER = OTHERS | {"FAR47", "FAR48", "FAR26"}
@@ -67,14 +70,16 @@ def choose(rnd):
     global TYPE5, TYPE, BOSS, OTHER, KEPT
     TYPE5, TYPE, BOSS, spec = ROUNDS[rnd]
     OTHER = OTHERS | {b for r, v in ROUNDS.items() if r != rnd for b in v[:3]}
+    if rnd == 8:
+        OTHER = (OTHER | {"FAR45", "FAR49"}) - OWN8               # (round 7's map and its boss's picture)
     KEPT = [k[:2] for k in rul4.keeps(spec)]
 
 
 def kind(expr, bank):
     """S.v9k_kind, and the parts by a round's flag in a source that several banks are built from"""
     if bank in FLAGS:
-        v = dict(zip(("J4B", "J5B", "J7B"), FLAGS[bank]))
-        v["J5S"] = v["J5B"] - v["J7B"]
+        v = dict(zip(("J4B", "J5B", "J7B", "J8B", "J78"), FLAGS[bank]))
+        v["J5S"] = v["J5B"] - v["J78"]
         names = set(re.findall(r"[A-Za-z_]\w*", expr))
         if names and names <= set(v) and re.fullmatch(r"[\w\s()+|&=!-]+", expr):
             return ("", "off") if eval(expr, {"__builtins__": {}}, v) else ("off", "")           # noqa: S307 (these names and numbers alone)
@@ -295,7 +300,7 @@ def run(src, makefile, build, names=("tk_go", "j5_img", "t5_img", "j5_hook", "is
     choose(rnd)
     g = Graph(src, makefile, build)
     roots = [k for r in names for k in g.by_name.get(r, []) if k[0] not in OTHER]
-    roots += [k for b in (TYPE, BOSS) for x in range(0xA000, 0xA100) for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
+    roots += [k for b in (TYPE, BOSS, *MORE.get(rnd, ())) for x in range(0xA000, 0xA100) for n in g.entry.get((b, x), []) for k in g.by_name.get(n, []) if k[0] == b]
     seen = g.reach(roots)
     return g, seen, {k: v for k, v in ((k, g.touches(k)) for k in seen) if v}
 
