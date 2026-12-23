@@ -293,7 +293,8 @@ m7_ent: ld h,0                  ; L = an entry: HL -> it (DE spent; Z kept)
 ; --- (om4d, 2026-12-23) the picture's end (H4_END): the flights' covering cells, then what gives way. The V9990 leaves out what a line has past its 16th
 ; sprite, the table's last entries: those would be a man, a machine or a covering cell. So the explosions, the grenades, and the shots of both sides with
 ; their sparks and the robots' bombs, each group for itself when one of it stands on such a line, go to the table's end for this picture, behind the
-; solids, the shots last of all. (The crowd's gate counts the men, the machines, the covering cells and the explosions: msx/v9k/v9gate5.asm.) Rounds 4
+; solids, the shots last of all. (The crowd's gate counts the men, the machines, the covering cells and the explosions: msx/v9k/v9gate5.asm.) On map 6 the
+; dome robots' fires go before them, each one for itself: who breathes it keeps his sprites (msx/v9k/v9pic8.asm m8_fir). Rounds 4
 ; and 5 move the enemies' shots alone (msx/v9k/v9pic4.asm r4_solb). Not while the boss hides somebody (msx/v9k/v9boss7.asm b7_cam)
 m7_end:
         if V9R8
@@ -360,6 +361,9 @@ m7n5:   push hl
         ld a,h
         ld b,4
         call m7_tc
+        if V9R8
+        call m8_ftc             ; (oc2b) the dome robots' fires on the band
+        endif
         pop bc
         pop hl
         inc b
@@ -368,7 +372,11 @@ m7n5:   push hl
         ld a,16
         call M7_OVL             ; another band?
         jr c,m7n3
-m7n6:   ld a,(m7_n0)
+m7n6:
+        if V9R8
+        call m8_frt             ; (oc2b) they go first: behind the solids, in front of the others that give way
+        endif
+        ld a,(m7_n0)
         rra
         jr nc,m7n7
         ld a,(M7_E0)
@@ -869,7 +877,11 @@ m7_ro1:                         ; (oc2b) IX = one that is there
         sub 9
         cp 4
         ld hl,N7_RFIRE
+        if V9R8
+        call c,m8_fir           ; (oc2b) its entries noted: past 16 on a line the fire gives way (m7_end)
+        else
         call c,m7r2
+        endif
         ld a,(ix+en_frame-en_on)
         dec a
         cp 9
