@@ -134,8 +134,8 @@ def page(src, shas):
              ("6 for round 6 (\"Shooting practice,\" once more).", "6 for round 6 (\"Shooting practice,\" once more), 7 for round 7 (\"Emergency call!\")."),
              ("All five are also reached by play;", "All six are also reached by play;"), first="5.", rest="   ")
     for a, b in ((*F5,), ("Rounds 5 and 6 have not been on a real machine yet.", "Rounds 5, 6 and 7 have not been on a real machine yet."),
-                 ("and the end of round 6 (its results, the name entry, BEST PLAYERS and the title).",
-                  "the end of round 6 (its results, round 7's text) and the end of round 7 (STAGE CLEAR, the texts, the name entry, BEST PLAYERS and the title)."),
+                 ("the second shooting range) and the end of round 6 (its results, the name entry, BEST PLAYERS and the title).",
+                  "the second shooting range), the end of round 6 (its results, round 7's text) and the end of round 7 (STAGE CLEAR, the texts, the name entry, BEST PLAYERS and the title)."),
                  ("after round 6 the name entry or the title).", "after round 6 round 7's text)."),
                  *((a[0].upper() + a[1:], b[0].upper() + b[1:]) for a, b in PARTS)):
         s = blocks(s, a, b, 1)

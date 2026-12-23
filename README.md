@@ -48,15 +48,15 @@ anything generated in `build/`.
 
 ## Status
 
-Test ROMs, no release yet. The newest one holds rounds 1 to 6 of the arcade's nine:
+Test ROMs, no release yet. The newest one holds rounds 1 to 7 of the arcade's nine:
 - round 1, the street; round 2, old town; round 3, the shooting bonus round; round 4, the junk yard; round 5, the
-  narcotics factory; round 6, the second shooting range. Every enemy that the arcade shows is in them, and their
-  pictures and their timing are checked against the arcade's (MAME);
+  narcotics factory; round 6, the second shooting range; round 7, the OMNI headquarters. Every enemy that the arcade
+  shows is in them, and their pictures and their timing are checked against the arcade's (MAME);
 - the front (the title, the attract, START, GAME OVER and BEST PLAYERS' name entry), the story, the texts between the
   rounds and the rounds' openings;
 - the arcade's music and voices on an OPL4 when one is found.
 
-Rounds 7 to 9 and the ending come next, round by round. The test ROMs for testers are in this repository's
+Rounds 8 and 9 and the ending come next, round by round. The test ROMs for testers are in this repository's
 pre-releases (Releases), each with its notes.
 
 ## Building from your own arcade set

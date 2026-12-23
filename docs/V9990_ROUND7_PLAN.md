@@ -136,6 +136,12 @@ grenades and the shots stand behind everything else for that picture.
 **The boss (OM5B):** drawn, with his shots, his flash, his death and the closing. His body is layer A alone, as planned; who stands behind him is known by following the arcade's object
 slots from the round's first picture on. While he is there nothing gives way on a full line, since nobody in front of him may come after one behind him in the table.
 
+**The sound (OM4S):** every tune, voice and effect of the round at the arcade's ticks and at round 1's levels, with an OPL4 and without one; nothing new is asked of a chip.
+
+**The round is whole (OM6, 2026-12-23):** joined, checked by three readers who had built none of it (CK7A the picture, CK7B the sound and the passages, CK7C the code as a real machine runs it,
+and players who want to win), and out as test ROM 65. The one thing they changed: ED-209 waits 20 seconds at the most for those who are still to come, since he never came for a player who had shot
+nobody up on the walls; whoever still waits then comes in during his fight (section 3's "everybody comes in" holds that way). No real machine has run it.
+
 ## 5. What each step found
 
 Each step adds its section at the end of docs/V9990_PLAN.md; the plan here keeps only what changes the design.

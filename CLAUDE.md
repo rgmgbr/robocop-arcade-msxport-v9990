@@ -49,7 +49,10 @@ edition, including the two workspace rules the user set aside for it.
   - Round 5, the narcotics factory (the code's map 3, the user's "mapa 5"), is whole since test ROM 57 and waits for the
     user's test. Its plan: `docs/V9990_ROUND5_PLAN.md`.
   - Round 6, the second shooting range (the user's "mapa 6"), is the bonus round's own code: step R6 of
-    `docs/V9990_PLAN.md`, test ROM 64. Next: round 7, the OMNI headquarters (the code's map 5, the user's "mapa 7").
+    `docs/V9990_PLAN.md`, test ROM 64. It waits for the user's test too.
+  - Round 7, the OMNI headquarters (the code's map 5, the user's "mapa 7"), is whole since test ROM 65 and waits for the
+    user's test. Its plan: `docs/V9990_ROUND7_PLAN.md`; its known differences: test ROM 65's notes. Next: round 8 (the
+    code's map 6, the user's "mapa 8").
 - **Map 4, the junk yard (round 4), is finished as test ROM 56 has it** (the user, 2026-12-19: "a rom 56 ficou perfeita.
   continue o port para o proximo nivel"). Its plan and steps: `docs/V9990_MAP4_PLAN.md`; its known differences: test ROM 56's
   notes.
