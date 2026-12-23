@@ -1064,6 +1064,13 @@ g5b1:   ld (hl),a
         ld hl,g5_hub
         ld a,48+98
         call g5_ev
+        if J7B
+        ld a,(score)            ; from a million points on HI's first digit has a block of its own
+        or a
+        ld hl,g5_hum
+        ld a,48
+        call nz,g5_ev
+        endif
         ld de,(ry)              ; RoboCop's
         ld hl,g5_r
         call g5_put
@@ -1350,7 +1357,12 @@ g5_12:  db 2, 208-8,3, 208+1,0FDh
 g5_13:  db 3, 208-40,1, 208-24,1, 208+1,0FEh
 g5_r:   db 4, 208-32,2, 208-24,2, 208-8,0FEh, 208+1,0FEh
         endif
-g5_hud: db 3, 208+0,9, 208+8,0FDh, 208+16,0FAh                  ; (nine on the first 16 lines from 100,000 points on: msx/v9k/v9flow.asm's two digit blocks)
+        if J7B
+g5_hud: db 3, 208+0,8, 208+8,0FEh, 208+16,0FAh                  ; (eight on the first 16 lines from 10,000 points on: msx/v9k/v9hud4q.asm, V9R7)
+g5_hum: db 2, 208+0,1, 208+8,0FFh
+        else
+g5_hud: db 3, 208+0,9, 208+8,0FDh, 208+16,0FAh                  ; (nine on the first 16 lines from 100,000 points on: msx/v9k/v9text.asm's two digit blocks)
+        endif
 g5_hub: db 2, 208+0,5, 208+8,0FBh
 g5_bod: db 2, 208-8,4, 208+1,0FCh
         if J7B == 0

@@ -32,6 +32,7 @@
         include "v9ram5.inc"    ; (nf2) map 3's places
         include "v9p4.inc"      ; map 4's data in the ROM, its values
 
+V9R7:      equ 0                ; (om4c) msx/v9k/v9hud4q.asm: rounds 4's and 5's here, round 7's in FAR49
 S4_D:      equ 224              ; D's first line (layer A's half)
 S4_DPAT:   equ S4_D/8*32
 S4_C:      equ 64               ; C's (layer B's half)

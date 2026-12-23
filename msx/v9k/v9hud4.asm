@@ -159,6 +159,17 @@ h4u1:   ld a,(m4_k)
         inc hl
         ld a,(hl)
         ld (m4_y),a
+        if V9R7                 ; (om4c) HI's digits' blocks: a column to the left of the head's (msx/v9k/v9hud4q.asm)
+        ld a,(m4_k)
+        sub V7_HIB
+        cp V7_HIBN
+        jr nc,h4u2
+        ld hl,m4_x
+        ld a,(hl)
+        sub 8
+        ld (hl),a
+h4u2:
+        endif
         xor a                   ; part 0
         call h4_ent
         ld a,1

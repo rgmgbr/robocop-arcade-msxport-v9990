@@ -35,6 +35,8 @@ def m4_names(e):
 
 
 class Data(P4.Data):
+    HI15 = True
+
     def __init__(self, g7=None):
         g = self.dir = Path(g7 or C.G7)
         self.e, self.o = C.equates(g / "v9k.inc"), m4_names(C.equates(g / "v9k7.inc"))
@@ -91,6 +93,9 @@ class Data(P4.Data):
         self.e1, self.h1 = C.equates(C.G1 / "v9k.inc"), (C.G1 / "v9h.bin").read_bytes()
         at = self.e1["V9_BLOCKS"]
         self.blocks = [tuple(self.h1[at + 1 + 4 * k:at + 5 + 4 * k]) for k in range(self.h1[at])]
+        assert self.blocks[4:7] == [(0, 16, 128, 0), (0, 18, 144, 0), (0, 20, 160, 0)]
+        self.head_blocks = list(self.blocks)                   # HI's digits: a column to the left on this round (step om4c), but not under STAGE CLEAR
+        self.blocks[4:7] = [(0, 15, 120, 0), (0, 17, 136, 0), (0, 19, 152, 0)]
         low = (g / "r7low.inc").read_text()
         self.low_from, self.low_pb = w("r7low_from", low), w("r7low_pb", low)
         self.low_runs = [self.parse(bytes(w(lb, low)), 0)[0] for lb in asm_words(low, "r7low_run")]
@@ -157,7 +162,13 @@ class Data(P4.Data):
         return out
 
     def hud(self, state):
-        """Round 4's, and weapon 2's icon ($306E $306C over $306F $306D)."""
+        """Round 4's, and weapon 2's icon ($306E $306C over $306F $306D). state["clear"]: STAGE CLEAR's way, with the head's blocks."""
+        if state.get("clear") and self.HI15:
+            own, self.blocks, self.HI15 = self.blocks, self.head_blocks, False
+            try:
+                return self.hud(state)
+            finally:
+                self.blocks, self.HI15 = own, True
         out = super().hud(state)
         if any(r == 4 and w == 0x306E for r, c, w in state.get("text", ())):
             x, y = self.blocks[self.hud_e["N7_WPBLK"]][2:]

@@ -481,6 +481,7 @@ class Check(n4chk.Check):
             self.spoil(objs)
         hold = p.b(self.L["V9_HOLD"])
         st = {"cam": list(cam), "objs": objs, "behind": [False] * len(objs), "blink": blink, "text": self.text(p), "red": self.red(p), "boss": None}
+        st["clear"] = p.e(self.build.far(34)["V9P_HUDC"] + 3)[0] == 27                            # (the HUD's call is FAR34's sc_hud: FAR_AT+27)
         hud = self.d.hud(st)
         ns = p.e(0x3915)[0]
         real, exp, ns = self.table7(p, objs, cam, blink, len(hud) + len(self.letters7(p, len(hud), ns)))
