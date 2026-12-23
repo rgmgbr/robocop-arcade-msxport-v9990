@@ -13158,3 +13158,23 @@ With everybody of 4F and 5F alive, two bombs' bursts and the turrets firing, a t
 - **tests/test_ck8b.py:** both mends, each with the ROM's byte put back, which it must tell. tools/v9k/hs1's course has F5 at 199 s for round 8 (at 207 nobody was left to press it for: his last life goes at 201.7 s); tools/v9k/ocs/r8keys.tcl lost the first of two robots' energies set in one tick.
 
 **Left, small:** the one effect channel gives 41 % of what the round's requests would give at once, 38 % without an OPL4 (the arcade's own voices 69 to 70 %; round 7 here 42 and 31, round 1 68 and 57): the dome robots' fire $14 is the one that is mostly covered, by his shots and by the hits. The arcade's $1D, a stop, comes with his shot on a bar or on ED-209 and ends a stomp's tail there; the port never asks for it, and no sound is missing by that.
+
+## CK8A (2026-12-23): round 8's picture looked at as a player sees it, beside the arcade's own; GAME OVER's last frames mended; no test ROM
+
+**Ready, as far as the picture goes,** from the joined tree 5f2d1ba2 on. Report with 178 sheets: build/archive/ck8/ck8a.
+
+**Found and mended, in round 8's own bank (a16df36e):**
+- **A frame or two of coloured columns as GAME OVER ended,** in 10 of 14 game overs (1F, 2F, 4F, 5F, 6F and on five of the lifts; rounds 1 to 7: 0 of 28). GAME OVER's bitmap is black in layer A's bank 0, in every round; here it was shown through bank 1, the beams' and spikes'. As its 4 seconds end the front writes its names over the same rows while it is still shown, and in bank 1 they have colours. msx/v9k/v9pic8.asm `m8_win` shows it through bank 0 now: 0 of 28.
+
+**Checked:**
+- **V [CK8A] the way in** by nine ways (the 8 key; by play out of round 7 with and without an OPL4; F5 out of rounds 1, 2, 4, 5, 6 and 7), every frame: black between, the texts whole, 59 frames of opening, 0 wrong.
+- **V [CK8A] beside the arcade:** 119 pairs of one tick out of fifteen of MAME's runs, 286 kinds and frames of people, machines and shots on seven floors and in the fight, all looked at at twice the size.
+- **V [CK8A] every dot:** 36,917 pictures of MAME's plays and 30,983 of eight courses (67,900 frames; lifts, falls, a walk down out of the fight, two by chance, a machine 3 to 10 % slower): the model's, all of them.
+- **V [CK8A] openMSX,** the FS-A1GT with an OPL4 and the FS-A1ST without, 33,800 frames in a row (the fight, lifts, falls, deaths, GAME OVER, the end, five RESETs, F5): none torn, none older than the one before it, no picture that the small machine does not show but for the phase of his blink and of the cursor.
+- **V [CK8A] the deaths:** 56 at some 50 kinds of moment, the closing 60 frames, black 17, the opening 59; he stands in every opening. **The end** in six situations: the clear 123 ticks after the second robot is gone, STAGE CLEAR, 60,000, the texts, the names. **The HUD** at every value; POWER and ENEMY go from sprites to layer A and back (camera y 648 and 281) without moving a dot. **Nobody at the keys** for 330 s, F5 in round 8 at ten moments, a RESET on a lift, in a death, on 7F and in the fight: right.
+- **Its judge of films is weak** (spoilt on purpose, it told a single late row 5 times of 61): that nothing is torn or late rests on the model's check of every dot and on the V9990's memory in openMSX at both ends of each frame.
+- **tests/test_ck8a.py** fails with the walk's bank put back.
+
+**Left, not of this round:** hit once more in the last 8 ticks of a death, RoboCop keeps the hit's green through the closing and mostly through the opening, some 2 s, and the arcade never does it: 35 of 84 deaths by the enemies' hits here, 8 of 32 in round 7. `x_st_dying` (msx/cold_far.asm) clears `r_hurt` at its first tick alone. It is every round's code and not touched without the user's word.
+
+**Left, small:** in the last fight ENEMY and its bar are brick red, not crimson, while he is down on 5F; the dome robots that he left on 6F come in from the screen's edge when he goes back down in the fight, where the arcade has them standing there; while a lift moves he and its cage are 2 dots further along; of two men on one spot the other one may stand in front.
