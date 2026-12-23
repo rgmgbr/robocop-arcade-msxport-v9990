@@ -25,7 +25,7 @@ M7_R2:     equ M4_R6B           ; 12E0h-13FFh (288 B): the same
 M7_R2E:    equ M4_R7
 M7_R5:     equ M4_R7            ; 1400h-15AFh (432 B): the boss's (step om5)
 M7_R5E:    equ M4_R7E
-M7_R3:     equ 2B31h            ; 2B31h-2B6Ch (60 B): past this map's last key (KEYMAP + P4_NKEY: msx/v9k/v9map7.asm asks)
+M7_R3:     equ 2B41h            ; 2B41h-2B6Ch (44 B): past this map's last key (KEYMAP + P4_NKEY: msx/v9k/v9map7.asm asks)
 M7_R3E:    equ M4_HR
                                 ; 3000h-30FFh: the objects' marks of rounds 1 and 2, which page 0 does not make here: bytes that last from one
                                 ;   picture to the next, 0 at a round's start (msx/v9k/v9map7.asm r4_rs); a new life keeps them from 3080h on (the
