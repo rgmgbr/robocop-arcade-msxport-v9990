@@ -13005,3 +13005,60 @@ the two big robots on 7F). There it shows POWER now.
 age of a shell of ED-209's that no picture has shown yet goes by its way (its own count stops at two), so that a picture that stands four ticks asks for no flash at his gun.
 
 **Rooms:** FAR53 6,774 of 8,192 bytes on the joined tree (4,702 before this step, 5,180 alone: 478 of them this step's); FAR51 three bytes less than before; one byte of round 8's own memory (`m8_pw`), and `m8_pen` in two that only the other maps use.
+
+## OC5 (2026-12-23): round 8's last fight, both big robots by the arcade's rules and whole on the screen; no test ROM
+
+The olive robot $2A (energy 50) and ED-209 $2C (energy 30), at once, on the top floor. What was read in the arcade's program stands in build/archive/oc1/arcade.md section j; the pictures' data are OC3's.
+
+**What it is now:**
+- **The rules** (msx/boss6l.asm's `if V9K`, msx/v9k/v9boss8.asm; the MSX2 edition's text is untouched): boxes, touch, muzzles, explosions' places and death script are the arcade program's own numbers at full size, read from its tables and
+  held against them by a test; both walk, turn and shoot at once, each in its own tick, in the arcade's order; each hit is taken where its code takes it; the camera is free from the robots' first tick; the voices begin 16 ticks in. The older
+  edition's 80 % boxes, its one robot that waited for the other's drawing and its shots held back are gone here.
+- **$2A's shots are heard.** Its stomps play in the one slot of the effects 4 ticks before its own shots end up there: a stride without a stomp gives the slot back, and a shot stops a stomp (msx/boss6l.asm b6_pj).
+- **The picture** (msx/v9k/v9boss8.asm m8_rob, called by OC2B's m8_pic): each robot is a picture of 15 x 15 (14) names of layer A, bank 3, made from its record once a picture. When its picture, its side, its green or its column is another than the layer
+  shows, its rows go into a list in the mapper's segment 7: of each row the names from the first that the old or the new picture has there to the last, so that nothing of the old one can stay. The list goes out in the blank that shows the picture,
+  behind OC2B's queue (H8_ROB, h8_nam), a row at a time with the interrupts open between two.
+- **A robot changes whole in one picture, or not at all.** One always goes. The other goes with it when its rows fit the lines that the blank has left (`m8_left`; 8 more while the camera is above y 353, where the beam reaches their first row that much later);
+  else not a row of it goes, it stands one picture more as it stood, and is the first of the next one. Its names, its column and its colours are one record (`b8_k`), so a robot that waits keeps all three.
+- **The loops run from page 0's RAM** (1400h to 159Bh, laid at the round's set-up behind OC2B's pieces). The first form, whole boxes from the cartridge, took 10 ms of the main program a robot and both ran 7 lines into the next picture.
+- **Their shots:** ED-209's shells with the flash at his gun in a shell's first and third tick, which stands as it stood while the shell that struck is a spark; two flashes at once, since he shoots every four ticks and a struck shell's flash stays up to six;
+  the cannon's ball and flash, the lob with its flash of 8 ticks, the lob's spark mirrored when it flew to the left.
+
+**Verified (V), in the small machine unless it says otherwise:**
+- **V [OC5] the rules beside the arcade,** by the keys of ten of MAME's fights (n8q, n8n, n8x, n8ka, n8kb, n8w, n8w3, n8d5, n8f and n8h: his fist, recorded for this step by tools/v9k/oc5/fists.py), every field of both robots, every shot, sound, hit, the bar, the
+  points (tools/v9k/oc5/fight8.py): n8q 2,876 of 2,876 robot-ticks, n8n 1,790 of 1,790, n8x 912 of 912, n8ka 1,778 of 1,778, n8kb 592 of 592, n8w 1,274 of 1,274, n8w3 854 of 854, n8h 1,734 of 1,734, n8d5 584 of 584; n8f 6,108 of 6,182, from tick 4061 on.
+- **V [OC5] every dot of the ten fights:** 12,247 pictures, played with the two video chips' frames slipping past one another by 0.37 line a tick, are oc3's model's in every dot, and so are the six courses of the pilot (16,298 pictures, one of them not: the
+  pilot sets the clock there itself) and nine fights by chance (tools/v9k/oc5/fightwalk.py meleeN: jumps, every aim, lift 6 down through their layer and up; 17,437 pictures), and six courses down lifts 6 and 5 with both of them alive (deepN: the camera's y over 512, where layer A changes
+  hands, 84 times; 10,717 pictures, in 159 of which one of the two waits). Beside MAME's own lists no flash, shell or spark is missing or too many.
+- **V [OC5] the names in the blank** (tools/v9k/oc5/fightblank.py: all 64 columns of their rows as each blank ends, in the window or not, with an OPL4, noise in the tables and the chips slipping): 0 wrong in 10,312 pictures. One robot takes 11 to 30 lines with
+  the old chip's interrupts in them, both 27 to 40, and all is over on line 258 at the latest; the next picture begins on 262. One of the two waits in 16 of these pictures, all at camera y 384 (n8f), one picture each time; told to have only 6 or 8 lines
+  the blank makes one wait 9 to 18 times a fight, always whole, never twice running.
+- **V [OC5] the time:** 3.5 ms of the main program for a robot that changes (5.6 to 6 with the interrupts), nothing for one that does not. Both change in one tick in 96 of the ten fights' ticks.
+- **V [OC5] rounds 1 to 7:** the ROM before and after the drawing differs in two banks alone: FAR53, which only round 8 runs, and FAR29 up to A808h, the two robots' own rules. The rules' step before it: 12 games by chance on rounds 1, 2, 4, 5, 6 and 7 beside the
+  build before, 117,093 frames, nothing told.
+- **V [OC5] nothing new asked of a chip:** kinds.py 458 kinds of access over all rounds, and 424 over three whole rounds 8 with their fight: none that no real machine has shown.
+- **V [OC5] openMSX 22.0** (before the joining; the joined ROM's fight has not run there yet), FS-A1GT with the MoonSound and FS-A1ST without an OPL4, random power-on memory (tools/v9k/oc5/fightomsx.py): the whole round with a fight by chance and its clear, by the same keys as in the small machine: 0 of 4,293 and 0 of
+  4,349 ticks differ in his place, his state or the camera. Of each, 2 x 2,000 frames of the V9990 in a row, from the robots' first tick to behind the clear: none torn, none out of its order, every one a frame of
+  the small machine's in every dot (8,000 frames; the small machine at eight speeds of its processor, 12 % faster to 10 % slower, since the speed says which pictures are built).
+- **V [OC5] tests:** tests/test_oc5.py, 13 tests, each with wrong inputs that it must tell. The suite on the joined tree (OM6's 49b861c0 in it): 1,041 tests in 103 files, 6 skipped, one failure that is none of the game's (tests/test_oc2b.py's death by the big robots looked at every fourth picture
+  only, and so past one of its windows; with every picture 2,044 of 2,044 are right; OC7's 372844b3 mends it); banklint, ramlint, renderlint and stublint clean. The plain, the F5 and the INVULN build are made.
+- **V [OC5] on the joined tree** (POWER in layer A, the third scene of colours, the fire that gives way): the ten fights again: 12,194 pictures, every dot the model's; their names in the blank: 10,301 pictures, 0 wrong, one of the two waits in 20; the six courses over the camera's y 512, where
+  POWER's layer and the robots' follow one another in one blank: whole rounds with an OPL4 and noise, 21,276 pictures, every dot the model's; 84 times over that height, one of the two waits in 140.
+- **V [OC5] the V9990's load:** a frame of the fight writes 113 to 139 bytes at P#0 in the mean, under 716 in 99 of 100, 976 at the most (838 of a frame's in the blank), with 11 commands at the most. Round 1's heaviest frame, right on real machines, writes
+  2,584 (docs/HW_V9990.md).
+
+**Learned:** a stop of the small machine's on an address of A000h to BFFFh needs its bank with it (`stop_at(a, bank, fn)`): another bank's code goes by the same address after the next change of anybody's, and the tool then drops
+  pictures or tells wrong ones. fightblank.py did (its 169 pictures of 184 looked like a slower ROM); it now stops in its own bank and holds what it saw against the ROM's own count of pictures built.
+
+**Inferred (I):**
+- No real machine has run it. The blank's figures are the small machine's, whose V9990 lines and port times are map 1's, proven on real ones.
+- Two of ED-209's flashes at once stand in none of MAME's recordings: read from the program (each shell owns its flash; 52 gaps of 4 ticks between shells), drawn so.
+
+**Known differences, small, that stay:**
+- The clear comes one tick later than the arcade's, and three to seven explosions a fight are drawn that the arcade's full table of 30 objects drops.
+- The lob's two pictures go by the clock of the whole game, as the arcade's; that clock stands elsewhere in a recording, so the phase differs between runs.
+- ED-209's shells ($28) are mostly silent under his and $2A's stomps: one slot plays all the effects (n8q: of 175 asked 3 whole, 32 cut, 140 not at all).
+- In n8f, from tick 4061 on, he stands a tick longer in the knock-back at the left wall (x 272) than in the arcade: msx/robocop.asm, every round's rule, not touched.
+
+**For the next steps:** `m8_rob` stands in msx/v9k/v9boss8.asm; `M7_R5` to `M7_R5`+19Bh of page 0, 7000h to 7FFFh of segment 7 through page 1 and D2D6h to D2D9h are taken by it. What leaves the blank fewer lines makes a robot wait more often, never tear;
+  measure it with fightblank.py. The robots' part of r8pix.py's model is tools/v9k/oc5/robpix.py.
