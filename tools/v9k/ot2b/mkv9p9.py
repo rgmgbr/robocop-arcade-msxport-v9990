@@ -149,7 +149,7 @@ def main(argv):
                         "        dw " + ",".join(map(str, city33))])
 
     # --- the windows' black (msx/v9k/v9shut4.asm s4_pen) by the bank that layer A is in: 1 in the shaft, 0 on the top row and after the fight, 3 in the
-    # fight; 2 while it shows POWER, black already (round 8's rule: msx/v9k/v9pic8.asm m8_win)
+    # fight
     pal = h[E["V9_PAL"]:E["V9_PAL"] + 192]
     col = lambda e: tuple(pal[3 * e:3 * e + 3])                                                             # noqa: E731
 
@@ -180,7 +180,6 @@ def main(argv):
     assert [tuple(scn[80 * s + 35 + 3 * (b0 - 1):][:3]) for s in range(4)] == [(0, 1, 1)] * 4 and col(b0) == (0, 1, 1), "bank 0's pen 6 is not (0, 1, 1) in every scene"
     assert blank[49] == sw + N["N9_B3AT0"] and 49 not in mid and tuple(b3["robot"][:3]) == (1, 1, 1) and tuple(b3["men"][:3]) == (2, 2, 2), "bank 3's pen 1"
     inc("T9_pens.inc", ["M8_PENW: equ 2                 ; the shaft's: bank 1's entry, (1, 1, 1) in play, in none of the blank's runs",
-                        "M9_PENP: equ 4                 ; POWER's: bank 2's, black at the lines of the HUD (round 8's)",
                         f"M9_PENR: equ {b0}                 ; the row's and the end's: bank 0's, {col(b0)} in play",
                         f"M9_PENRA: equ {blank[b0] - sw}               ; its place in the blank's runs (from SWRAM on)",
                         f"M8_PENF: equ 1                 ; the fight's: bank 3's, {tuple(b3['robot'][:3])} the robot's, {tuple(b3['men'][:3])} the two men's",

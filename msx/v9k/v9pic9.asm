@@ -8,7 +8,7 @@
 ; blanks before it, and the old and the new picture are the same dots in the same bank (format.md 4.3), so none can come half.
 ;
 ;            layer A (bank; scroll)                                      layer B (bank 0; scroll)
-; 0 shaft    beams, spike (1; the camera), or POWER (2; 0, 140)          the ring of the shaft's rows, columns 0-31 (the camera)
+; 0 shaft    beams, spike (1; the camera)                                the ring of the shaft's rows, columns 0-31 (the camera)
 ; 1 row      the front, bank 0 (0; the camera)                           the same; from the camera's x 320 on the city, columns 32-63 (a quarter of the way)
 ; 2 fight    ED-209 (3; 258, 36)                                         one picture, front and city in one, columns 32-63 (256, 4)
 ; 3 after it the front again (0; the camera)                             the city
@@ -39,7 +39,6 @@ m8_gi:     equ X55_m8_gi
 m8_left:   equ X55_m8_left
 m8_bh:     equ X55_m8_bh
 m8_e15:    equ X55_m8_e15
-m8_pw:     equ X55_m8_pw
 m8_pen:    equ X55_m8_pen
 m9_pt:     equ X55_m9_pt
 m9_fr:     equ X55_m9_fr
@@ -51,11 +50,6 @@ m9_hit:    equ X55_m9_hit
 m9_rob55:  equ X55_m9_rob55
 m9_ask:    equ X55_m9_ask       ; (msx/v9k/v9ram7.inc)
 M4_AR:     equ X55_M4_AR        ; (msx/v9k/v9ram4.inc)
-M8_PWX:    equ X55_M8_PWX       ; (msx/v9k/v9hud8.asm)
-M8_PWN:    equ X55_M8_PWN
-M8_PWR:    equ X55_M8_PWR
-M8_PWS:    equ X55_M8_PWS
-M8_LPOW:   equ X55_M8_LPOW
 e5_die:    equ X55_e5_die       ; (msx/ed25.asm)
 e5_on:     equ X55_e5_on
 
@@ -274,15 +268,8 @@ n9p4:   ld hl,m9_pt
         ld a,2
 n9p5:   ld de,M8_NQ
         or a
-        jr nz,n9p6
-        call n9_pwr             ; the shaft: POWER in layer A?
-        ld bc,100h+M8_PENW*11h
+        ld bc,100h+M8_PENW*11h  ; the shaft. (POWER and its bar stay sprites in the whole round, unlike round 8's upper floors)
         jr z,n9p9
-        ld bc,200h+M9_PENP*11h
-        jr n9p9
-n9p6:   xor a                   ; (it left the layer 332 lines of the camera before the top row)
-        ld (m8_pw),a
-        ld a,(m9_pt)
         cp 2
         jr z,n9p8
         jr nc,n9p7
@@ -421,50 +408,6 @@ n9_xs:  ld a,l                  ; HL = a scroll: C = its low 3 bits, B = its nex
         and 63
         ld b,a
         ret
-
-; --- POWER and its bar in layer A while the camera's y is N9_PW0 to N9_PW1 (the long lift's stops; msx/v9k/v9hud8.asm says how and why): twenty names in the
-; rows 42 and 43, the queue's first entry, empty until the list of sprites is whole (m8_pwt); in the picture that takes them away it goes out empty. The rows
-; are on the walk's window just past both ends, so they are written and wiped in the very blank that changes the scroll and the bank. NZ: it has it
-n9_pwr: ld hl,(cam_y)
-        ld bc,65536-N9_PW0
-        add hl,bc
-        ld b,0
-        jr nc,n9w1
-        ld de,65536-(N9_PW1-N9_PW0+1)
-        add hl,de
-        jr c,n9w1
-        inc b
-n9w1:   ld hl,m8_pw
-        ld a,(hl)               ; (the last picture's)
-        ld (hl),b
-        ld de,M8_NQ
-        or b
-        ret z
-        push bc
-        ld hl,n9_pwq
-        ld bc,5
-        ldir
-        ld hl,M8_NQ+4
-        ld bc,8*M8_PWN-1
-        ldir
-        ld hl,m8_left
-        ld a,(hl)
-        sub M8_LPOW
-        ld (hl),a
-        pop bc
-        dec b
-        jr nz,n9w2
-        ld hl,M8_PWS            ; the layer's own scroll
-        ld (M2_NYREG),hl
-        ld hl,0
-        ld (nxreg),hl
-        inc b                   ; (NZ)
-        ret
-n9w2:   xor a
-        ret
-n9_pwq: db 128+2, 4*M8_PWN      ; two rows, words
-        dw 0C000h+128*M8_PWR+2*(M8_PWX/8)
-        db 0
 
 ; --- the ring: 32 places of a row of tiles (two rows of 32 names, 64 bytes each, 128 apart), the row t at 7:E000h + 256 x ((t + 16) mod 32). It holds the rows
 ; k to k + 31 of the shaft's 96, m8_k = k. The row t is off the window from the camera's y 16 t + 236 on, the row t + 32 up to 16 t + 520: the place changes in
@@ -643,7 +586,7 @@ n9_c33q: db 128+20, 2           ; an entry of the queue: 20 rows of one name
 ; picture changes. A group counts while the camera's y is where the window shows its rows as its own; off it, above and under, it is wiped at once, long before
 ; its rows are on the window again. A picture sends no more of them than its blank has lines for: the rest comes with the next one, the group that had to wait
 ; first
-n9_gr:  ld a,(m8_pw)            ; (POWER there: everybody behind the layer, as behind a beam)
+n9_gr:  xor a
         ld (m8_bh),a
         ld a,(m8_gi)
         ld c,a                  ; C = the group
@@ -816,8 +759,8 @@ n9_grp: dw 1289, 2000-1289      ; F2's beams at 455, 423, 391, y 1647
 
 ; ======================================================================================================================
 ; the windows (msx/v9k/v9shut4.asm s8_win, C = what; msx/v9k/v9pic8.asm m8_win says what each is for): the black pen of their bitmap D, which stands in the bank
-; that layer A has now. Bank 1's 2 is in none of the blank's runs: while a window moves its run of 3 to 15 takes the entries 2 to 14 (round 8's way). Bank 2's 4
-; is black in every picture. Bank 0's 6, (0, 1, 1), and bank 3's 1 stand in the blank's runs themselves
+; that layer A has now. Bank 1's 2 is in none of the blank's runs: while a window moves its run of 3 to 15 takes the entries 2 to 14 (round 8's way).
+; Bank 0's 6, (0, 1, 1), and bank 3's 1 stand in the blank's runs themselves
 n9_win: dec c
         jr z,n9k1
         dec c
@@ -831,7 +774,6 @@ n9_win: dec c
         out (V9_REG),a
         ei
         ld (M4_AR),a
-        ld (m8_pw),a
         ld a,M8_PENW*11h
         ld (m8_pen),a
         ret
@@ -841,10 +783,8 @@ n9k1:   ld a,(m9_bk)            ; 1: black; A = its R#14
         ld a,4*M9_PENR
         jr z,n9k3
         ld a,(m9_bk)
-        cp 2
-        ld a,4*(16*2+M9_PENP)
-        ret z
-        jr c,n9k2
+        dec a
+        jr z,n9k2
         ld a,(m9_ow)            ; bank 3: ED-209's green of a hit gives way to its own colours first
         cp 3
         jr nz,n9k1a
@@ -882,9 +822,8 @@ n9k5:   ld (hl),b               ; (B, C, C)
         ld (hl),c
         ret
 n9k4:   ld a,(m9_bk)            ; 2: its own colour again
-        cp 2
-        ret z
-        jr c,n9k6
+        cp 3
+        jr nz,n9k6
         ld a,(m9_ow)
         call n9_b3
         ld de,SWRAM+M8_PENFA

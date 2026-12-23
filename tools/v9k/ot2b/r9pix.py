@@ -35,6 +35,10 @@ TANK = r7pix.TANK                                               # the gun kind o
 class Data(r8pix.Data, v9pic9.Data):
     """ot3's model with what r8pix.Data adds to round 8's: the state's lives, TIME's red pen, the order of the sprites behind layer A, a list longer than the table"""
 
+    def power(self, state):
+        """POWER and its bar stay sprites on every floor (the lifts' cages are to have layer A: build/archive/ot2b/progress.txt)"""
+        return False
+
     def sprites(self, state):
         """(no solid is on the window in the fight, and none has a number there)"""
         o = self.o
@@ -60,7 +64,7 @@ class Check(r8pix.Check):
         self.ety = {t: (h[at + 4 * t] | h[at + 4 * t + 1] << 8, h[at + 4 * t + 2], h[at + 4 * t + 3]) for t in range(64)}
         self.fixed_at = r8pix.fixed_records(rom, 7)
         self.S, self.R, self.N9 = self.build.far(54), self.build.far(55), self.build.far(57)      # (page 0's places; the rules'; the layers')
-        self.pens = {0: self.N9["M9_PENR"], 1: self.N9["M8_PENW"], 2: self.N9["M9_PENP"], 3: self.N9["M8_PENF"]}
+        self.pens = {0: self.N9["M9_PENR"], 1: self.N9["M8_PENW"], 3: self.N9["M8_PENF"]}
 
     @staticmethod
     def courses():
@@ -132,8 +136,6 @@ class Check(r8pix.Check):
     def layers(self, p, cam, st):
         (ax, ay), (bx, by) = self.d.scrolls(st)
         bank = {"shaft": 1, "row": 0, "fight": 3, "end": 0}[st["place"]]
-        if self.d.power(st):
-            bank, ax, ay = 2, 0, self.R["M8_PWS"]
         want = {"layer A's bank": bank, "layer A's y": ay & 511, "layer B's y": by & 511, "layer A's x": ax & 511, "layer B's x": bx & 511,
                 "bank 3": bytes(int(v) for v in self.d.w("n9_b3" + self.d.owner3(st)))}
         self.same(p, cam, want, self.pens[3] if bank == 3 else 0)
@@ -168,7 +170,7 @@ class Check(r8pix.Check):
             st["grid"] = self.grid(p)
         elif place == "fight":
             st["robots"] = self.big(p)
-        self.arn[place + (", the city" if st["city"] else "") + (", POWER" if self.d.power(st) else "") + ", bank 3 " + self.d.owner3(st)] += 1
+        self.arn[place + (", the city" if st["city"] else "") + ", bank 3 " + self.d.owner3(st)] += 1
         self.layers(p, cam, st)
         st["fight"] = place in ("fight", "end")
         return st, place == "shaft"

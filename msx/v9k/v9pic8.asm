@@ -773,9 +773,12 @@ m8t7:   pop af
 ; --- the list is whole (msx/v9k/v9mach7.asm m7_end), and layer A shows a beam or a spike: everybody from the enemies on stands behind it (bit 5), who is
 ; before them in the table stands before it. (The V9990 takes a dot's first sprite, then asks that one's bit: nobody without it may stand behind one that
 ; has it. The groups that give way on a full line are the only ones that do.)
-m8_beh: ld a,(m8_pw)            ; (oc7) or POWER, and nothing else: msx/v9k/v9hud8.asm
+m8_beh:
+        if V9R9 = 0
+        ld a,(m8_pw)            ; (oc7) or POWER, and nothing else: msx/v9k/v9hud8.asm
         or a
         jp nz,m8_pwt
+        endif
         ld a,(m7_ge)
         ld l,a
         ld a,(nsat)
