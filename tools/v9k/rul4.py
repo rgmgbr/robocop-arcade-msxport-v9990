@@ -67,7 +67,9 @@ def shifted(far, shift, inc, incs, tmp, name):
                 t = f.read_text(errors="replace")
                 t = re.sub(r"^(\s+)org FAR_AT[ \t]*(;.*)?$", rf"\1org FAR_AT-{shift}", t, flags=re.M)
                 t = re.sub(r"^\s+error\b.*$", "", t, flags=re.M)        # (the checks are the first assembly's)
-                (d / f.name).write_text(t)
+                p = d / f.name
+                if not p.exists() or p.read_text(errors="replace") != t:    # (some 10,000 files over all pieces: what stands as it was is not written again)
+                    p.write_text(t)
     d = tmp / name
     (d / "main_labels.inc").write_text(inc)
     # (nf0: z80asm takes the last -I first. With this folder's main_labels.inc after incs' one, J4B was the last far bank's, which had to be FAR40)

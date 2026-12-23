@@ -32,7 +32,7 @@ OLD = ("c8fadee575a7028e91d013bd2984a521d514f421ee8eb778c7beb7035181249f",
 NEW = [
     "round 8, the inside of OMNI's building, is in. After round 7 the game types \"Code 3, OCP police. OMNI security in danger.\" and plays the whole round: seven floors, one "
     "above the other, and the six lifts between them; the thugs in their doorways, the man with the grenades, the sniper, the spikes out of the floor, the lasers from the "
-    "ceiling, the bars that drop when he comes near, the turrets under the ceilings, the round robots with their bombs and their fire, up to eight of them on the screen, and on "
+    "ceiling, the bars that drop when he comes near, the turrets under the ceilings, the round robots with their bombs and their fire, up to seven of them on the screen, and on "
     "the top floor two big robots at the same time, ED-209 and a heavy olive one;",
     "the lifts are the arcade's: stand on one and hold up or down; let go, it stays where it is, also between two floors. The screen climbs, goes down and falls with him. "
     "During the last fight the lift down to the floor below still works;",
@@ -49,13 +49,22 @@ PARTS = [("after round 7 this test ROM ends the game: the name entry when the sc
           "after round 7 test ROMs 65 and 66 ended the game")]
 
 KNOWN = [
-    "TODO: who waits, how long, and for which lines;",
-    "TODO: what loses lines for a moment;",
-    "TODO: the pace;",
-    "TODO: the colours;",
+    "an enemy waits out of sight until his sprites have room on the screen's lines. The V9990 shows 16 sprites on a line, and on each floor everybody stands on the same lines. If you "
+    "shoot your way through, a thug waits one second twice in the whole round. With everybody left alive one or two wait at a time, 2 seconds as a rule, on the ground floor and from the "
+    "third to the fifth; the fifth floor then shows seven enemies at the most, where the arcade has up to ten. Whoever still waits when RoboCop leaves a floor does not come any more;",
+    "where a line is full all the same, a flame, a bomb's burst, a shot or a grenade loses a few lines for a moment, and an explosion may stand behind somebody. On the ground floor, with two "
+    "dead thugs lying side by side, the man beside them may lose the lines of his feet for a quarter of a second; a round robot loses some lines in one picture of 2,900. In the "
+    "very fullest pictures of the fifth floor, one in some thousands, a piece of a bomb's burst is left out. No character ever disappears whole;",
+    "27 to 30 pictures a second as the round is played, 24 at the least on the fifth floor; with everybody left alive 21 at the least on the fourth floor and 12 to 28 on the fifth, "
+    "where the arcade itself falls to 14. The game itself keeps its speed, 30 moves a second, also there, where the arcade slows down; so TIME can differ from the arcade's by some seconds;",
+    "the colours: the two big robots of the last fight have 12 shades where the arcade has 15; the cages of the lifts have six greys where the arcade has fourteen, the middle ones a "
+    "touch green; the small lamps of the spikes are black and grey instead of blue; the light of the standing lamps is a little smaller, with a harder and cooler edge; the crate on "
+    "the sixth floor is a lighter brown when you go back down to it during the fight;",
     "after a lost life RoboCop has his gun in his hand at once and the tune goes on, as in the other rounds; STAGE CLEAR stands 8 lines lower than in the arcade, as in every "
     "round;",
-    "TODO: the sound."]
+    "the sound: the effects share one channel, as in every round, so a new one ends the one before it where the arcade plays several together. In the last fight the olive robot's cannon is "
+    "always heard and cuts its own steps; ED-209's shells are mostly covered by the steps. Shells of several turrets fired at the same moment sound once, and a round robot that blows "
+    "up out of the picture is silent."]
 WATCH = ("**Round 8, OMNI's building:** whether the scenery is whole and steady while the screen climbs with a lift, goes down and falls, with no row that comes late or stays "
          "at the top or the bottom edge; whether the lifts, the lasers, the spikes, the bars, the turrets and the round robots are whole and in the right colours; whether both "
          "big robots are whole, with no strip or square of wrong colours on them or beside them, above all while they walk, as one turns green at a hit, and when the lift goes "
@@ -70,7 +79,8 @@ LOOK = ("**Round 8, OMNI's building:** every floor and every lift, up and down, 
         "missing or cut; STAGE CLEAR while enemies are still alive (nobody should change colour); a death and the new life, at several places (on a lift, under a laser, between "
         "the two robots); the end of the round and what comes after it. With the OPL4 and without it: the music, the voices and the effects in round 8 (the lasers and both robots' "
         "guns among them), and whether any note rings on after GAME OVER, after the round's texts or after a life lost.")
-SPEED = ("with everybody left alive 15 to 28; note any slowdown", "with everybody left alive 15 to 28; in round 8 TODO; note any slowdown")
+SPEED = ("with everybody left alive 15 to 28; note any slowdown", "with everybody left alive 15 to 28; in round 8 27 to 30 as it is played, 24 at the least on the fifth floor; with "
+         "everybody left alive 12 to 28 there; note any slowdown")
 
 
 def common(s, shas):

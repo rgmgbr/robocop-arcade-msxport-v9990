@@ -13113,3 +13113,28 @@ The second half of step oc2 (docs/V9990_ROUND8_PLAN.md, section 4): oc3's pictur
 **Rooms:** FAR50 474 bytes left, FAR53 1,418, FAR51 (the gate) 4,164; behind the head and the maps in bank 177 1,856; for streams 45,487 bytes at the banks' ends, of which 10,199 behind the effects; no whole bank. In page 0 94 bytes (21C6h-2223h) and 6 of M8_W's 80. The store holds 1,920 patterns' keys of 1,920: a new sprite cell needs another's place.
 
 **In shared files:** msx/v9k/v9shut4.asm (the windows, FAR37) asks `st_map` 6 at a few places, so rounds 4, 5 and 7 run a few tests more there; the set-up (FAR30) asks one question more. Everything else stands under `V9R8`.
+
+## OC8 (2026-12-23): round 8's fullest floors quicker, and a list longer than the sprite table; no test ROM
+
+With everybody of 4F and 5F alive, two bombs' bursts and the turrets firing, a tick of round 8 and its picture did not fit into two frames: 5F showed 20.5 pictures a second in the mean and 7 to 8 at the least. The rules' ticks kept their speed, 30 a second; only pictures were left out.
+
+**What it is now:**
+- **What a tick still read from the cartridge runs from RAM** (msx/v9k/v9rul8.inc's list, tools/v9k/rul4.py): the turrets, spikes and lasers (msx/fighters.inc, FAR28: up to twenty alive in every tick on every floor), the lifts' tick (msx/lift_far.asm, FAR29), the bars' turn (msx/solids.asm x_w3b6, FAR52), the flames' ages and the floors' table. The cartridge gives a byte in 4.5 of the
+  R800's cycles, the memory in one: 4.2 ms of a tick's 33 went to the turrets alone, 1.3 ms to the rest. Not a byte of the routines is new, and rounds 1 to 7 run them from the cartridge as before.
+- **The page has no room left in one piece**, so the pieces lie in its holes, each with a shift of its own that keeps the low bytes (a multiple of 256). Pieces of one bank with different shifts now find one another: LINKED in rul4.py makes a record of length 0 for each pair, and msx/v9k/v9rulp.inc takes such a record for more addresses to move, not for a piece.
+  What only a hit, a shot fired or a spawn needs stays in its bank, which is at A000h while they run.
+- **A list longer than the sprite table.** The V9990 takes 125 sprites. In one picture of 2,673 (MAME's quickest run with the robots of two floors alive, n8q at tick 2,630) the crowd, two bursts and the explosions wanted 128, and the crate of 5F, last in the list, was gone for that picture. Now the list may run on to 192 entries (M8_OVER, over the room of the columns' queue, which map 6 does not use),
+  and m7_end takes out what is too much from the end of the robots' bursts and the shots, never somebody or something that stands. The first byte of the borrowed room is emptied again each time: the blank would take it for a count of columns. A robot's fire that begins past the 127th entry is not noted as one that may give way (its mark is that byte's bit 7).
+
+**Verified (V), in the small machine:**
+- **V [OC8] the same ticks:** nine of MAME's runs by their keys on the ROM before (49b861c0) and after: RoboCop, everybody's records, the explosions, both sides' shots, his hits, the points and the sounds of 37,342 ticks (tools/v9k/oc8/r8same.py): the same in all, but that the round's end after the fight comes one tick later in n8f: that wait goes by frames.
+- **V [OC8] pictures a second** (tools/v9k/oc8/r8pace.py, six runs with the crowd's gate, the least and the mean of every second): 1F, 2F, 3F, 6F, 7F and the fight 25 to 30, mean 29.4 and more; 4F 21, mean 28.7; 5F 12, mean 24.6 (before: 7 to 8, mean 20.5). MAME's own machine shows 14.3 and 21.3 there. He who shoots his way through (n8n) has 24 at the least on 5F, mean 28.7.
+  What is left of a tick's time there is the HUD's bands (4.6 ms), the sound (3.6 ms) and the drawing, which every round shares: no further step is worth its risk.
+- **V [OC8] every dot:** 68,409 pictures of 23 runs, on 150,637 frames, on the joined tree (16 of MAME's runs with the gate and seven courses, among them two fights by chance and two of lifts up and down; noise in the memories, an OPL4, slipping frames) are the model's in every dot. The model knows the rule for a long list: what is cut is the end of the shots, and everything else is there.
+- **V [OC8] lists forced longer than the table** (nine bursts and four explosions about him, up to 186 entries, 23 such pictures in a course of 40): every dot the model's; only bursts, fires, shells, bombs, explosions, a grenade and a punch lose lines.
+- **V [OC8] tests:** tests/test_oc8.py, 7 tests, each with wrong inputs that it must tell: the pieces lie apart; every byte of the page is the bank's or an address moved by the count of the piece that it names; every way in from another bank ends in its piece; a climb to 5F gives the same ticks with the ways in poked back to the cartridge; long lists about him and among two floors of robots; the
+  engine's two compares that this round's copy lays over.
+
+**Learned:** two builds with the same noise do not play the same game by chance (the random word goes by the time), so counts of pictures of such games say nothing about a step; the runs by MAME's keys do.
+
+**Inferred (I):** no real machine has run it. Nothing new is asked of a chip: the same writes, sooner.
