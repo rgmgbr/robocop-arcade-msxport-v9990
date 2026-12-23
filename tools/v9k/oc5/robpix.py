@@ -29,9 +29,17 @@ class Robots:
                 out.append(r)
         return out
 
+    def poke(self, m, n):
+        """at every tick's start: the tick in which each shell was made (its count, eb_tab + 13, is 0 then; it stops at 2)"""
+        for i in range(20):
+            a = self.L["eb_tab"] + 16 * i
+            if m.peek(a) == 5 and not m.peek(a + 13):
+                self.made = {**getattr(self, "made", {}), i: n - 1}
+        return super().poke(m, n)
+
     def births(self, p):
         """(as each picture's drawing starts) the fireballs' as in round 7; both robots; the shells' (type 5): the place each began at and how many times it has moved since. A shell that has struck
-        moves no more, and the arcade's flash at the gun stands still with it"""
+        moves no more, and the arcade's flash at the gun stands still with it. (oc7) One that flies and that no picture has shown yet has moved once a tick: its own count tells no more than two"""
         super().births(p)
         p.had, self.two = getattr(self, "two", {}), self.robots(p)
         p.two = self.two
@@ -46,6 +54,8 @@ class Robots:
             n = max(((c - c0) // w for c, c0, w in zip(f, f0, v) if w), key=abs, default=0)
             if v != v0 or n < n0 or f != [c0 + n * w for c0, w in zip(f0, v)]:             # another shell than the one that had this place: made since
                 n = p.b(a + 13) + 1
+                if n == 3 and not p.b(a + 12):
+                    n = max(n, p.tick + 1 - getattr(self, "made", {}).get(i, p.tick))
                 f0 = [c - n * w for c, w in zip(f, v)]
             new[i] = f0, v, n
         self.shells = p.shells = new
