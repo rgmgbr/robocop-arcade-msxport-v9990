@@ -89,6 +89,17 @@ class Pow(Course8):
             "f5_u": lambda: up(1, 2) + [self.lift(3, "U", "punch", 881 + 2 * self.r.randint(0, 4)), self.f5],
         }[mode]()
 
+    def die(self, what=None):
+        """(where nobody kills him, as in an INVULN build, r8pilot.py's course sets the clock to 0:01 after 400 ticks: told() leaves that picture out, as it does kill's)"""
+        way = super().die(what)
+
+        def leg(t):
+            keys = way(t)
+            if self.seen["wait"] == 400:
+                self.clock.append(self.n)
+            return keys
+        return leg
+
     def kill(self, keys):
         """he goes on by KEYS (on a lift) while the clock runs out: the seed says how long before the edge it is set to 0:01"""
         wait = self.r.randint(0, 24)
@@ -155,7 +166,7 @@ def run(prefix, mode, patch=(), long=1.0, **k):
 def told(c):
     """(the pictures that are not the model's, but for those in which the course itself has set the clock; how many times POWER has changed hands)"""
     lo, hi = r8pix.v9pic8.POWER
-    return ([q for q in c.res if q[3] and not any(0 <= k - q[1] <= 2 for k in c.course8.clock)],
+    return ([q for q, r in zip(c.res, c.res[1:] + c.res[-1:]) if q[3] and not any(q[1] <= k <= r[1] + 1 for k in c.course8.clock)],
             sum((lo <= x[2][1] <= hi) != (lo <= y[2][1] <= hi) for x, y in zip(c.res, c.res[1:])))
 
 
