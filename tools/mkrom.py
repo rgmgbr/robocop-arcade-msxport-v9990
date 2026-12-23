@@ -158,6 +158,7 @@ ZERO_OK = {"BB_X2",                                    # (BM3b: tools/msxbomb.py
            "P5BB",                                    # (PR5: msx/equ.inc, LAB 55 only: PR6's black box off)
            "OPL_BAL", "OP_LVL", "OPL_UP",             # (LV1, FX1: msx/equ.inc: the OPL4's music at the chip's level; OPL_UP 0 with OPL_BAL 1)
            "V9_TESTID",                               # (m2mk: msx/equ.inc, TAG's: 0 in an untagged build, the release)
+           "FAROUT13", "FAROUT21",                    # (oc0: FAROUTS below: 0 when the bank is in the ROM)
     "AN_B0_38", "AN_COL", "AN_R0", "DR_ON", "FV_LO", "HC_BLANK", "HUD_P5", "HUD_POW_X", "RSPR0", "SPR0", "TAG",
     "CHEAT", "INVULN", "M6_ON", "M7_ON", "SCCFX_ON", "LAB", "THUG100", "MAGNETS", "MG_SLIDE", "PC_MAPS", "PC_R8MAPS", "M5_CAP", "RBV", "CR2W", "CR2T", "CR2V", "CR5F", "CR6F", "CR6W", "SO_TYPE", "DFL_ON", "DF_R0", "DF_C0F", "PCK_R",
     "VS_H1Y",                                          # (b6h: the riders' strip's first home, line 0: tools/msxvan.py)
