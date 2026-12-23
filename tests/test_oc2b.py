@@ -375,9 +375,9 @@ class Picture(unittest.TestCase):
                 self.assertTrue(bad or err, name)
 
     def test_the_deaths_and_their_windows(self):
-        for mode, noise, opl in (("die_hall", 12, 0), ("die_boss", 3, 1)):
+        for mode, noise, opl, a in (("die_hall", 12, 0, 1), ("die_boss", 3, 1, 2200)):     # (every picture from tick A on: a window stands in one or two of them)
             with self.subTest(mode):
-                c = self.course(mode, noise=noise, opl=opl, step=1 if mode == "die_hall" else 4)
+                c = self.course(mode, noise=noise, opl=opl, a=a)
                 self.assertEqual(self.wrong(c), ([], {}))
                 self.assertGreater(len(set(c.nwin)), 1)                      # (closing, black, opening: their frames)
 
