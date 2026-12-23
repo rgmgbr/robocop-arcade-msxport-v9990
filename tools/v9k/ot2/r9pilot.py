@@ -26,6 +26,11 @@ ED = collections.namedtuple("ED", "x y f face act hp die")
 KID = collections.namedtuple("KID", "x act f face end px")
 
 
+def rules(b):
+    """(ot5) the labels of FAR58, the rules of the round's end (msx/v9k/v9ed9.asm): its label file has the number of its place among the far banks, less than 58 while a branch lacks one before it"""
+    return next(d for n in range(58, 54, -1) if Path(f"{b.prefix}.far{n}.labels").exists() for d in [b.far(n)] if "x9_tick" in d)
+
+
 def score(m):
     return int("".join(f"{m.peek(m.b.g['score'] + i):02x}" for i in range(3))) * 100
 
@@ -63,7 +68,7 @@ class Course9(Course8):
         self.hold, self.leg, self.leg_t, self.ended, self.g_ed = hold, 0, 0, False, 0
         self.f55 = f = m.b.far(55)
         self.legs = self.way(mode)
-        b = m.b.rom[m.b.g["FAR55_BANK"] * 8192 + f["e5_bhd"] - 0xA000:][:24]
+        b = m.b.rom[m.b.g["FAR58_BANK"] * 8192 + rules(m.b)["e5_bhd"] - 0xA000:][:24]
         self.heads = [[tuple(v - 256 * (v > 127) for v in b[8 * k + 4 * j:8 * k + 4 * j + 2]) + tuple(b[8 * k + 4 * j + 2:8 * k + 4 * j + 4]) for j in (0, 1)] for k in range(3)]
 
     def read(self):

@@ -539,7 +539,8 @@ V9R9NEXT = V9H9=V9H8
 V9R9LAST = ED V9P+5 V9P+6
 #   (ot2) ROUND 9 (the code's map 7): FAR54 its page 0, its loader and its flow (msx/v9k/v9map7.asm a third time), FAR55 what page 0 draws beside the crowd and the map's
 #   boss bank ($25, the kidnapper, the president); its crowd's gate and its type bank are round 8's (FAR51, FAR52: one copy); M7 its spawn list and its grid behind it
-V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm M7=$(BUILD)/rom/map7_map.bin)
+#   (ot5) FAR58 the rules of its end (msx/v9k/v9ed9.asm), which FAR55 asks once a tick
+V9R9BANKS ?= $(if $(filter 55,$(LAB)),,FAR54=!msx/v9k/v9map9.asm FAR55=!msx/v9k/v9mach9.asm FAR58=!msx/v9k/far58.asm M7=$(BUILD)/rom/map7_map.bin)
 V9R9BANK0 ?=
 V9R9TAILS ?=
 V9R9ARGS = $(if $(V9ZT_ON),$(if $(V9JOINED),--joined $(V9JOINED)) $(foreach b,$(V9R9LATE),--late $(b)) $(foreach b,$(V9JOINS),--join $(b)) --then --dead $(V9DEAD) $(foreach b,$(V9R9ROOMS),--room $(b)) \
