@@ -18,15 +18,20 @@ def sc(v: float) -> int:
     return int(round(v * 0.8))
 
 
-def asm_rows(label: str) -> list[int]:
-    """The numbers of msx/boss5.asm's db rows under a label, to the next label."""
+def asm_rows(label: str, v9k: bool = False) -> list[int]:
+    """The numbers of msx/boss5.asm's db rows under a label, to the next label: the MSX2 edition's (the last table of that name), or the
+    V9990 edition's (the first, under `if V9K`)."""
     out, on = [], False
     for ln in (ROOT / "msx" / "boss5.asm").read_text().splitlines():
         if ln.startswith(label + ":"):
-            on = True
+            if on and v9k:
+                break
+            out, on = [], True
             continue
         if on and ln and not ln[0].isspace():
-            break
+            if v9k:
+                break
+            on = False
         if on and ln.strip().startswith("db "):
             out += [int(v) for v in ln.split(";")[0].strip()[3:].split(",")]
     return out
@@ -66,6 +71,12 @@ class AsmTableTests(unittest.TestCase):
         lob = [v for gx, gy in boss5sim.GUN_AT for v in (sc(gx + boss5sim.LOB[0]), sc(gy + boss5sim.LOB[1]))]
         self.assertEqual(asm_rows("b5_lobt"), lob)
         self.assertEqual(asm_rows("b5_dtab"), boss5sim.DEATH)
+
+    def test_places_whole(self):
+        """the V9990 edition's (om5a): the arcade's own"""
+        self.assertEqual(asm_rows("b5_shot", True), [v for p in boss5sim.SHOT8 for v in p])
+        self.assertEqual(asm_rows("b5_lobt", True), [v for gx, gy in boss5sim.GUN_AT for v in (gx + boss5sim.LOB[0], gy + boss5sim.LOB[1])])
+        self.assertNotEqual(asm_rows("b5_shot", True), asm_rows("b5_shot"))
 
     @unittest.skipUnless(MAINCPU.exists(), "no build/arcade/maincpu.bin")
     def test_tables_against_program(self):

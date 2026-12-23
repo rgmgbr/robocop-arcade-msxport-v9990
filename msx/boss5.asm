@@ -21,6 +21,7 @@ b5_act:    equ B5O+6           ; its action 0-2 (+$18)
 b5_tk:     equ B5O+7           ; word: +$1A
 b5_str:    equ B5O+9           ; the ticks to its next stride (+$1C)
 b5_x0:     equ B5O+10          ; word: where its walk began (+$3A)
+b5_fa:     equ B5O+12          ; (V9K) 1: the round's tune fades, nobody waits any more (b5_wait)
 b5_hp:     equ B5O+15          ; its energy (+$17; 0: its death script)
 b5_vx:     equ B5O+18          ; this tick's stride (-16, 0, +16; +$A's whole pixels)
 b5_ph:     equ B5O+16          ; (F10d2) 1: this punch of his has hit it
@@ -122,18 +123,35 @@ b5d2:
         ld c,(hl)
         inc hl
         ld b,(hl)
+        if V9K                  ; (om5) his picture is frame 1 from the script's first explosion on ($4F22: +$12, by $4F8A's flag of
+        ld a,1                  ; his type; MAME n7n 2146); the places are never mirrored ($4EE6); the explosion in the round's table
+        ld (b5_f),a             ; (msx/ram2.asm x4_exs), which asks no sound of its own
+        ld a,c
+        call b5p1
+        else
         call b5_place0
+        endif
         call ex_spawn           ; (msx/weapons.asm x_ex_spawn: a sprite explosion in slot 0 or 1; its first picture
+        if V9K == 0
         ret c                   ; sounds $25, msx/bike.asm ex_first)
+        endif
         ld a,025h               ; (F10d3) none free (the arcade had room for all 32: walk1's 32 $25 at 1479-1592; the
         jp sfx                  ; lab's 2 of 32 were the two slots'): its sound all the same, as the crane's
 
 b5_dtab:                        ; $50BC's t by pair (F2, t; the explosion kind 2 each), t + 1 ticks
         db 2,2,2,2,4,2,4,2,4,2,2,2,2,4,2,2,4,2,4,2,2,4,2,4,2,2,2,2,6,2,2,4
+        if V9K                  ; (om5) the V9990 edition: every place, box and speed of his is the arcade's own
+b5_boom:                        ; $5206 by pair: dx (facing right), dy
+        db 0,16, 24,8, -24,8, 44,12, -44,12, 8,-4, -8,-4, 16,-24
+        db -16,-24, 0,16, 24,8, -24,8, 44,12, -44,12, 0,-32, 16,-40
+        db -16,-40, 8,-4, -8,-4, 0,-48, 20,-56, -20,-56, 16,-24, -16,-24
+        db 0,-64, 12,-68, -12,-68, 28,-72, -28,-72, 0,-32, 16,-40, -16,-40
+        else
 b5_boom:                        ; $5206 by pair at 80 %: dx (facing right), dy (msx/ed25.asm e5_boom's)
         db 0,13, 19,6, -19,6, 35,10, -35,10, 6,-3, -6,-3, 13,-19, -13,-19, 0,13, 19,6, -19,6, 35,10, -35,10
         db 0,-26, 13,-32, -13,-32, 6,-3, -6,-3, 0,-38, 16,-45, -16,-45, 13,-19, -13,-19, 0,-51, 10,-54
         db -10,-54, 22,-58, -22,-58, 0,-26, 13,-32, -13,-32
+        endif
 
 ; --- alive: its actions ($C1DC: v2a_act0 $BFF0, v2a_act1 $C048, v2a_act2 $C162)
 b5_logic:
@@ -366,6 +384,9 @@ b5j2:
         call eb_fire
         pop bc
         pop ix
+        if V9K
+        ret                     ; (om5) at its own speed from its first move on (msx/v9k/v9gate5.asm j7_sp)
+        else
         ld a,(ix+0)
         cp c
         ret nz                  ; (not made: out of the view)
@@ -406,6 +427,8 @@ b5j3:
         ld (ix+10),l
         ld (ix+11),h
         ret
+        endif
+        if V9K == 0
 b5_mul:                         ; HL = A (signed) x DE (DE kept)
         or a
         push af
@@ -434,6 +457,7 @@ b5m3:
 b5_units:                       ; $70D2's units by direction (msx/bullets.asm eb_vel's)
         db 48,0, 45,24, 34,45, 24,59, 0,64, -19,59, -34,45, -45,24
         db -48,0, -45,-24, -34,-45, -19,-59, 0,-64, 19,-59, 34,-45, 45,-24
+        endif
 
 b5_out:                         ; HL = a world x: carry when it lies out of the camera's view (cam_x + 256, 256 px)
         ld de,(cam_x)
@@ -474,10 +498,17 @@ b5p1:
         pop hl
         ret
 
+        if V9K
+b5_shot:                        ; by body 1-8: the type-8 shot's place from the feet ($6F92)
+        db 58,-52, 58,-55, 58,-58, 58,-58, 58,-52, 58,-55, 58,-58, 58,-58
+b5_lobt:                        ; by body 1-8: the type-7 lob's ($BE06 - (40, 34))
+        db -5,-108, -5,-111, -5,-114, -5,-114, -5,-108, -5,-111, -5,-114, -5,-114
+        else
 b5_shot:                        ; by body 1-8: the type-8 shot's place from the feet ($6F92 at 80 %; tools/msxboss5.py)
         db 46,-42, 46,-44, 46,-46, 46,-46, 46,-42, 46,-44, 46,-46, 46,-46
 b5_lobt:                        ; by body 1-8: the type-7 lob's place from the feet ($BE06 - (40, 34) at 80 %)
         db -4,-86, -4,-89, -4,-91, -4,-91, -4,-86, -4,-89, -4,-91, -4,-91
+        endif
 
 ; --- its voice (boss_voices $B9DE, each tick alive: msx/ed209.asm ed_voice's): every 16 ticks the sound at the step
 ; (its count / 16) of the table the ENEMY bar's full cells choose ($FFB550): 4-8 its words ($44, $42, $4E), 3 none,
@@ -578,13 +609,15 @@ x_b5_vt:
         ret c
         ld a,1
         ld (ED_PH),a
+        if V9K                  ; (om2) the V9990 edition: no picture of the V9958's to set up; the fade and the count are b5_wait's
+        xor a
+        ld (b5_fa),a
+        jr b5v_lock
+        else
         ld a,MQ_FADE
         ld (mus_q),a
         ld hl,0
         ld (B5Q_T),hl
-        if V9K                  ; (om2) the V9990 edition: no picture of the V9958's to set up, the boss at T + 63
-        jr b5v_lock
-        else
         ld hl,B5J               ; (F10d3) the picture's state: no set-up step yet, no picture, no body in VRAM
         ld b,B5J_END-B5J
 b5z0:
@@ -631,6 +664,9 @@ b5v_lock:
         ld hl,cam_blk
         or (hl)
         ld (hl),a
+        if V9K
+        call b5_wait
+        endif
         ld hl,(B5Q_T)
         inc hl
         ld (B5Q_T),hl
@@ -658,6 +694,15 @@ b5v_t:
         sbc hl,de
         ret c
         jp nz,b5_fight
+        if V9K
+        ld a,(W7_N)             ; (nobody can queue up behind the fade, the camera at its end and the records read: asked all the same,
+        or a                    ; as msx/far25.asm kr_wait)
+        jr z,b5v_go
+        ld hl,62
+        ld (B5Q_T),hl
+        ret
+b5v_go:
+        endif
         ld a,2                  ; T + 63: the boss tune and boss5_spawn (its first tick T + 64)
         ld (ED_PH),a
         ld (mus_q),a
@@ -682,6 +727,25 @@ b5v_t:
         ld a,(b5_hp)
         ld (b_hp),a
         ret
+        if V9K
+; (om5) The boss's wait in map 1's order (msx/ed209.asm et_wait, msx/far25.asm kr_wait): the round's tune plays on while a record still
+; waits to come in (W7_N, msx/v9k/v9gate7.asm); when none does, its fade, the arcade's 63 ticks, the boss with his tune. So nobody is
+; left who could come in at or after his death. Nobody waits at T: the arcade's ticks (T counts 0: MAME n7n, T 1515, he is made at 1578)
+b5_wait:
+        ld a,(b5_fa)
+        or a
+        ret nz
+        ld hl,0FFFFh
+        ld (B5Q_T),hl
+        ld a,(W7_N)
+        or a
+        ret nz
+        inc a
+        ld (b5_fa),a
+        ld a,MQ_FADE
+        ld (mus_q),a
+        ret
+        endif
 b5_fight:
         ld hl,b5_fl
         ld a,(hl)
@@ -769,7 +833,7 @@ B5_HP:     equ 40
 B5_HP:     equ 60
         endif
 
-; --- its hits (obj_step3-5) with its own boxes at 80 % (F10d3, V by REA: obj_step2 reads hit_boxes $D334 at (type - 1)
+; --- its hits (obj_step3-5) with its own boxes at 80 % (V9K: the arcade's own; F10d3, V by REA: obj_step2 reads hit_boxes $D334 at (type - 1)
 ; x 4 and the frame's (+$12 - 1) long; $2D's entry is ED-209's $D71A: $D73A frames 1/5, $D74C 2/6, $D75E 3/4/7/8; its
 ; touch table $CCD0's is ED-209's $D176: $D196, $D1B0, $D1CA, $D1EC by frame 1-4 and 5-8; a list's first word is its
 ; boxes less 1): his shots on its head and body (1 a shot, weapon 2's 4, weapon 3's 12; sound $1D), his punch on
@@ -788,8 +852,10 @@ b5h1:
         jr z,b5h2
         cp 12
         jr z,b5h2
+        if V9K == 0             ; (om5: his shots on it make no sound: sound_class $4C90 + $2D is 0, ED-209's is 2; MAME: 21 recordings)
         ld a,01Dh
         call sfx
+        endif
         ld a,1
 b5h2:
         call b5_damage
@@ -846,8 +912,10 @@ b5_touch:
         ld a,(r_state)
         cp 4
         ret z
+        if V9K == 0             ; (om5: obj_step5 $562C asks for his state 4 alone)
         cp 6
         ret z
+        endif
         ld a,(b5_cool)
         or a
         jr z,b5t1
@@ -978,6 +1046,19 @@ b5hx1:
         ld hl,b5_bhd
         add hl,de
         ret
+        if V9K
+b5_bhd:                         ; its head and body by frame group ($D73A, $D74C, $D75E): dx, dy, half w, h
+        db 3,-86,16,12, 7,-74,20,16
+        db 3,-89,16,12, 7,-77,20,16
+        db 3,-92,16,12, 7,-80,20,16
+b5_tchi:                        ; its touch list's offset by frame group
+        db 0,13,26,43
+b5_tch:                         ; its touch by frame group ($D196, $D1B0, $D1CA, $D1EC): boxes, then dx, dy, half w, h each
+        db 3, 8,-12,36,12, -16,-48,12,48, 0,-84,24,12
+        db 3, 0,12,36,12, -32,-48,16,48, -8,-84,32,12
+        db 4, 8,-8,8,8, -8,-24,8,16, -20,-64,12,16, 4,-88,20,12
+        db 4, -4,-24,12,24, 0,-28,24,12, -12,-48,12,32, 4,-88,20,12
+        else
 b5_bhd:                         ; its head and body by frame group ($D73A, $D74C, $D75E at 80 %): dx, dy, half w, h
         db 2,-69,13,10, 6,-59,16,13
         db 2,-71,13,10, 6,-62,16,13
@@ -989,6 +1070,7 @@ b5_tch:                         ; its touch by frame group ($D196, $D1B0, $D1CA,
         db 3, 0,10,29,10, -26,-38,13,38, -6,-67,26,10
         db 4, 6,-6,6,6, -6,-19,6,13, -16,-51,10,13, 3,-70,16,10
         db 4, -3,-19,10,19, 0,-22,19,10, -10,-38,10,26, 3,-70,16,10
+        endif
 
 ; --- (F10d3) its picture: boss4's and the crane's page-flip job (msx/boss4.asm, msx/crane.asm), for one body.
 ; The set-up (from the boss point; the spawn waits for it): the band behind it (map rows 8-13, columns 82-95: page lines
