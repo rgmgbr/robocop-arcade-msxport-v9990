@@ -57,6 +57,35 @@ class Gate(unittest.TestCase):
         cls.M, cls.P, cls.X = machine, r7pilot, r7pix
 
 
+class Marks(unittest.TestCase):
+    """The three groups that give way are found by marks in the list: a way past one of them would leave the last picture's, and m7_end would move entries by it."""
+    ENDS = (("m7_bmb", "m7b1", "ld (g_ebe),a"),)                            # a routine, the label behind it, the mark that every way through it sets
+
+    def ways(self, text, name, stop, mark):
+        """the routine's own ways out before its mark is set"""
+        out, on = [], False
+        for ln in text.splitlines():
+            code = ln.split(";")[0].rstrip()
+            m = code.split(":")[0] if code and not code[0].isspace() else ""
+            if m == name:
+                on = True
+            elif m == stop:
+                break
+            c = code[len(m) + 1 if m else 0:].strip()
+            if on and c == mark:
+                return out
+            if on and c.split(" ")[0] in ("ret", "jp"):
+                out.append(c)
+        return out + ["no mark"]
+
+    def test_no_way_past_a_mark(self):
+        text = (ROOT / "msx/v9k/v9mach7.asm").read_text()
+        for name, stop, mark in self.ENDS:
+            self.assertEqual(self.ways(text, name, stop, mark), [], name)
+            self.assertEqual(self.ways(text.replace("jr nz,m7bb", "ret nz"), name, stop, mark), ["ret nz"])          # (as two steps' work met here)
+            self.assertEqual(self.ways(text.replace("m7bb:   ld a,(nsat) ", "m7bb:   ret         "), name, stop, mark)[:1], ["ret"])
+
+
 class Rows(Gate):
     def under(self, name, figures, rows=None):
         """the places (two lines each from the y) where the gate's rows are under the most sprites that a picture of FIGURES, each of so many numbers, has on a line"""
