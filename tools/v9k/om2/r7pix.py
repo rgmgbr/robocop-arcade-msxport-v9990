@@ -171,7 +171,7 @@ class Check(n4chk.Check):
         self.d = Data()
         self.testid = str(self.L["V9_TESTID"])
         self.o, self.e = self.d.o, self.d.e
-        self.spoil, self.crate, self.hooks, self.c6 = None, {}, False, None
+        self.spoil, self.crate, self.hooks, self.c6, self.closing = None, {}, False, None, False
         h, at = Path(f"{self.prefix}.rom").read_bytes()[self.L["V9H7_BANK"] * 8192:], self.e["V9_ETYPE"]       # (the ROM's own: tools/v9k/om2/mkv9p7.py sets $02's flash in it)
         self.ety = {t: (h[at + 4 * t] | h[at + 4 * t + 1] << 8, h[at + 4 * t + 2], h[at + 4 * t + 3]) for t in range(64)}
         self.lift = [j4chk.s8(int(v) & 255) for v in v9pic7.asm_words((HERE.parents[2] / "build/rom/T5_m4_lift.inc").read_text(), "m4_lift")]
@@ -519,15 +519,15 @@ class Check(n4chk.Check):
         self.b7_lw = int(re.search(r"^b7_lw:\s+equ \$(\w+)", Path(self.prefix + ".far46.labels").read_text(), re.M)[1], 16)
         self.depth = collections.Counter()
 
-    def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0):
-        """a course of tools/v9k/om2/r7pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
+    def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0, pilot=None, machine=None):
+        """a course of tools/v9k/om2/r7pilot.py (the crowd's gate on, as it is played), or of another PILOT's, in a new machine or the one given, and AFTER seconds of what comes behind it"""
         from r7pilot import Course
         self.begin(mode, a, b, step, bad)
         self.arcm = None
-        m = Machine(self.build, opl, noise=noise)
-        m.run(until=8.0)
+        m = machine or Machine(self.build, opl, noise=noise)
+        m.run(until=max(8.0, m.t))
         enter(m, 7)
-        c = Course(m, mode, fill=mode != "idle")
+        c = (pilot or Course)(m, mode, fill=mode != "idle")
         keys = c.step
 
         def tick():
@@ -762,11 +762,11 @@ class Check(n4chk.Check):
             d = f != want
             for x, y in letters:
                 d[max(0, y):y + 16, max(0, x):x + 16] = False
-            if d.any() and not f[d].any() and (hold or p.b(self.L["r_state"]) == 6 or letters):      # a window's frame (his death's, the new life's, the round's end): the picture and black, nothing else
+            if d.any() and not f[d].any() and (hold or p.b(self.L["r_state"]) == 6 or letters or self.closing):      # a window's frame (his death's, the new life's, the round's end): the picture and black, nothing else
                 self.nwin.append(p.tick)
                 d[:] = False
             nd.append(int(d.sum()))
-            if letters and not f.any():                         # (closed: what comes next is the front's)
+            if (letters or p.b(self.L["r_state"]) == 6 or self.closing) and not f.any():     # (closed: what comes next is the front's, or another picture)
                 break
         if hold and p.tick <= 1:                                # (the round's first picture stands ready behind PLAYER 1 READY?: from its opening on)
             k9 = len(nd)
