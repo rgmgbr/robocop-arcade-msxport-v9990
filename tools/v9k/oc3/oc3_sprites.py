@@ -8,8 +8,10 @@ shares with round 7 keeps round 7's value (which is round 4's, or 5's, where the
 never shows is out (FFFFh). Banks 1 to 3 are round 7's, with the four entries of bank 1 that change by scene (FREE1): on the ground floor they
 are the sniper's, from the lift on the dome robots' and RoboCop's navy (`last1`: round 7's last scene).
 
-Round 8's own pictures stand at numbers from NEW_AT on: the lift's cage (palette 14, bank 0). The turret keeps round 7's numbers with pens of its
-own (bank 0). What stands on the grid of names (the lasers $18, the spikes $17) and both big robots are layer A's (oc3_layers.py): no records.
+Round 8's own pictures stand at numbers from NEW_AT on: the lift's cage (palette 14, bank 0), the flash at ED-209's gun, the turret once more in
+bank 1 for the HUD's lines (TURTOP). The turret keeps round 7's numbers with pens of its own: bank 2, whose fifteen colours take it at 2.0 dE
+(bank 0, that the scenery fills, at 5 to 9). What stands on the grid of names (the lasers $18, the spikes $17) and both big robots are layer A's
+(oc3_layers.py): no records.
 
 A record is a list of pieces (pixels 16 x 16 in the bank's pens, bank 0-3, MXC06's flash, ox, oy), the front piece first."""
 import sys
@@ -25,13 +27,18 @@ import nf3_sprites as S5  # noqa: E402
 
 J, V, MK, RC, L32 = C.J, C.V, C.MK, C.RC, S4.L32
 TYPES = (0x01, 0x02, 0x0E, 0x0F, 0x1D, 0x2B)                       # drawn through ETYPE
-SUITS = {0x01: (0, 3, 2), 0x02: (0, 3, 2), 0x0F: (0, 2), 0x1D: (0, 2), 0x2B: (0, 2)}       # the sets of suits that come (0 +$13 10, 1 12, 2 the hit's 15, 3 8)
+SUITS = {0x01: (0, 2, 3), 0x02: (0, 2, 3), 0x0F: (0, 2), 0x1D: (0, 2), 0x2B: (0, 2)}       # the sets of suits that come (0 +$13 10, 1 12, 2 the hit's 15, 3 8)
 KEEP = S7.KEEP
+HIS = ("ROBO", "BODY", "ROBO3")
 OF5 = S7.OF5 + (("BAR", 2938, 7),)                                 # round 5's numbers (its bar has five lengths; six and seven take the two after)
 NEW_AT = 3563                                                      # the first number after round 7's last
 FREE1, NAVY, FIRE = S7.FREE1, S7.NAVY, S7.FIRE
-ROW_ROBOT, ROW_TURRET, ROW_CAGE, ROW_BAR, ROW_FIRE = 20, 21, 22, 23, 24            # rows of the pen maps after round 4's twenty: round 7's rows,
-ROWS = 25                                                          # the cage and the bar where its spike and its boxes stand
+ROW_ROBOT, ROW_TURRET, ROW_CAGE, ROW_BAR, ROW_FIRE, ROW_TURTOP, ROW_SPIKE = range(20, 27)      # rows of the pen maps after round 4's twenty: round 7's
+ROWS = 27                                                          # numbers first; the last two: the turret on the HUD's lines, the spike of layer A
+# the entries (bank, entry) that a pickup may wear: those that neither the HUD's top group nor POWER's bar takes nor a scene changes (bank 2's
+# black and the hit flash's greens; bank 1's FIRE; bank 3). The sniper's rifle lies on the ground floor alone, never under the top group
+STILL = [(2, e) for e in (4, 7, 8, 12)] + [(1, e) for e in FIRE] + [(3, e) for e in range(1, 16)]
+FREE = {**{i: STILL for i in (0, 1, 2, 3)}, 5: [(2, e) for e in range(1, 16) if e not in S5.BAR_ENT] + [(1, e) for e in FIRE]}
 OWN_ROWS = {0x1C: ROW_ROBOT, 0x1F: ROW_TURRET, 0x11: ROW_BAR}
 CAGE = tuple((c, 14, False, False, 16 * (i // 5) - 15, 16 * (i % 5) - 79, False) for i, c in enumerate((0x4C2, 0x4C4, 0x4C5, 0x4C6, 0x4C7, 0x4C3, 0x4C8, 0x4C9, 0x4CA, 0x4CB)))
 #                                                                    the lift's cage from its place (the lift's x, y)
@@ -75,11 +82,36 @@ def build(fit, log=print):
     cells, pal, n = J.cells(), C.pal(), len(J.cells())
     bk = S5.Book()
     ent, at_of = [None] * C.BANK, {}
+    foot = S5.boots(m4.banks())
 
     def own(name, i, rec):
+        """Round 4's record as round 8 has it: round 5's changes, for the ground of the climb is the window's line 204, as there."""
         if name in S5.BULLETS:                                      # (nf8: round 4's records have them a pixel off)
             return [p[:3] + (p[3] + 1, p[4] + 1) + p[5:] for p in rec]
+        if name in HIS:                                             # his boots without the entries of POWER's bar
+            return [(foot[p[0]].astype(np.uint8),) + p[1:] if p[1] == 2 and p[4] >= S5.BOOTS_OY else p for p in rec]
+        if name == "SOL" and i in FREE:                             # what lies on a floor: through POWER's lines and the HUD's top group's
+            return solid(i)
         return rec
+    fb = m4.banks()
+
+    def solid(i):
+        """A pickup by its own colours, each in the nearest of the entries that no run of the HUD's changes: a piece for each bank it needs."""
+        out = []
+        for (ox, oy), (pens, p) in S5.solid_cells(i).items():
+            to = [0] * 16
+            for pen in np.unique(pens[pens > 0]).tolist():
+                k = int(V.nearest(pal[256 + 16 * p + pen][None], np.array([fb[b][e] for b, e in FREE[i]]))[0])
+                to[pen] = 16 * FREE[i][k][0] + FREE[i][k][1]
+            v = np.array(to)[pens]
+            solids[(i, ox, oy)] = np.array(to)
+            for b in range(4):
+                px = np.where((v >> 4 == b) & (v > 0), v & 15, 0).astype(np.uint8)
+                if px.any():
+                    out.append((px, b, False, ox, oy))
+        return out
+    solids = {}
+    fire1 = lambda p: np.concatenate([[0], np.array(FIRE)[V.nearest(pal[256 + 16 * p + 1:256 + 16 * p + 16], fb[1][FIRE])]])                   # noqa: E731
 
     def copy(at, k, name=""):
         out = []
@@ -99,19 +131,23 @@ def build(fit, log=print):
         tab = copy(at, npv * nf * 6)
         if t not in (0x01, 0x02):                                   # (nf7: a type without a gun shows the gunless picture whatever its number says)
             ent[at:at + len(tab)] = tab = [tab[i // 6 * 6 + i % 2] for i in range(len(tab))]
+        for q in range(npv):                                        # (a set of suits that never comes here shows set 0's: no cells of its own)
+            if q not in SUITS.get(t, (0, 1, 2, 3)):
+                ent[at + 6 * nf * q:at + 6 * nf * (q + 1)] = tab[6 * nf * q:6 * nf * (q + 1)] = tab[:6 * nf]
         bk.sets[t] = {"at": at, "nf": nf, "npv": npv, "flags": fl, "tab": tab}
         ety[t] = (at, nf, fl)
     # --- the pen maps: round 4's rows, then this round's own
     z4, z7 = np.load(C.G4 / "fit4.npz"), np.load(C.G7 / "fit7.npz")
     rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64) for _ in range(ROWS - len(z4["penmap"]))]
-    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [1, 0, 0, 1, 1]])
+    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [1, 2, 0, 1, 1, 1, 1]])
     bk.last1 = z7["last1"].astype(np.int64)
     assert (S7.last_colours(m4) == bk.last1).all(), "the robots' palette is not round 7's"
     rows[ROW_ROBOT], rows[ROW_FIRE] = z7["penmap"][S7.ROW_ROBOT].astype(np.int64), z7["penmap"][S7.ROW_FIRE].astype(np.int64)
-    rows[ROW_BAR][1:] = np.array(FIRE)[V.nearest(pal[256 + 16 * 12 + 1:256 + 16 * 13], m4.banks()[1][FIRE])]
-    for r, who in ((ROW_TURRET, "turret"), (ROW_CAGE, "cage")):
-        for p, e in fit["pens"][who].items():
-            rows[r][p % 16] = e
+    for r, p in ((ROW_BAR, 12), (ROW_SPIKE, 12), (ROW_TURTOP, 0)):
+        rows[r] = fire1(p)
+    rows[ROW_TURRET][1:] = V.nearest(pal[256 + 1:256 + 16], m4.banks()[2][1:]) + 1
+    for p, e in fit["pens"]["cage"].items():
+        rows[ROW_CAGE][p % 16] = e
     raw, where = [], []
 
     def later(cs, put, row=None):
@@ -170,6 +206,9 @@ def build(fit, log=print):
     s = slot("EDFL", 12)
     for k in range(12):
         later(edfl_cells(k), s(k), fire)
+    s = slot("TURTOP", 7)
+    for f in range(1, 8):
+        later(C.frame_cells(0x1F, f, False, 0), s(f - 1), ROW_TURTOP)
     s = slot("BAR", 7)
     for f in range(1, 8):
         later(C.frame_cells(0x11, f, False, 0), s(f - 1), ROW_BAR)
@@ -181,7 +220,7 @@ def build(fit, log=print):
             px = px[:, ::-1] if fx else px
             out.append((px[::-1] if fy else px, NC.banks[cid], fl, ox, oy))
         put(bk.add(out))
-    bk.m4, bk.at_of, bk.ety, bk.all, bk.rows, bk.bank_of = m4, at_of, ety, ent, np.array(rows), bank_of
+    bk.m4, bk.at_of, bk.ety, bk.all, bk.rows, bk.bank_of, bk.solids = m4, at_of, ety, ent, np.array(rows), bank_of, solids
     store = dict(m4.store)                                          # maps 1's and 2's cells, round 4's own, rounds 5's and 7's own
     for own_at, f in ((C.OWN5, C.G3 / "cells3.bin"), (C.OWN7, C.G7 / "cells7.bin")):
         r = f.read_bytes()
@@ -204,6 +243,14 @@ def place(bk):
         at += len(tab) if a == at else 0
     last = max(i for i, v in enumerate(ent) if v is not None)
     bk.ent = ent[:last + 1]
+    # the records that no number shows any more (the suits that never come) go out
+    used = sorted({v for v in bk.ent if v is not None} | {v for tab in bk.named.values() for v in tab if v is not None})
+    new = {r: i for i, r in enumerate(used)}
+    of = lambda tab: [None if v is None else new[v] for v in tab]                                                     # noqa: E731
+    bk.recs, bk.ent = [bk.recs[r] for r in used], of(bk.ent)
+    bk.named = {k: of(tab) for k, tab in bk.named.items()}
+    for q in bk.sets.values():
+        q["tab"] = of(q["tab"])
     return bk
 
 
@@ -235,7 +282,7 @@ def stub(view=None):
     """Pens for the pictures in bank 0 by the nearest of round 7's first colours: for the tools that need no more than the records."""
     z7 = np.load(C.G7 / "fit7.npz")
     out = {}
-    for who, p in (("turret", 0), ("cage", 14)):
+    for who, p in (("cage", 14),):
         near = V.nearest(C.pal()[256 + 16 * p + 1:256 + 16 * p + 16], z7["banks"][0][1:]) + 1
         out[who] = {16 * p + 1 + i: int(e) for i, e in enumerate(near)}
     return {"pens": out}
