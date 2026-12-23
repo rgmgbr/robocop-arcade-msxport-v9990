@@ -897,9 +897,9 @@ def jxb(name: str) -> str:
     mended holds, on its memory (msx/ram.inc XS7_A on): in its own banks and in round 8's; J7B 1 for what only the headquarters have (FAR47, FAR48);
     (oc2) J8B 1 for what only round 8 has, map 6, OMNI's own building (FAR51, FAR52: (ot2) they serve round 9, map 7, too, as they are). V9R8 1 in the
     banks of round 8 that are round 7's files once more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm). (ot2) V9R9 1 beside it in the
-    two that are round 8's once more for round 9: FAR54 (msx/v9k/v9map9.asm) and FAR55 (msx/v9k/v9mach9.asm)."""
+    two that are round 8's once more for round 9: FAR54 (msx/v9k/v9map9.asm) and FAR55 (msx/v9k/v9mach9.asm); (ot5) and in FAR58, the rules of round 9's end."""
     on = {"J4B": ("FAR40",), "J5B": ("FAR44", "FAR48", "FAR52"), "J7B": ("FAR47", "FAR48"), "J8B": ("FAR51", "FAR52"), "J78": ("FAR47", "FAR48", "FAR51", "FAR52"),
-          "V9R8": ("FAR50", "FAR51", "FAR53", "FAR54", "FAR55"), "V9R9": ("FAR54", "FAR55")}
+          "V9R8": ("FAR50", "FAR51", "FAR53", "FAR54", "FAR55", "FAR58"), "V9R9": ("FAR54", "FAR55", "FAR58")}
     return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in on.items())
 
 

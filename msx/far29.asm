@@ -17,9 +17,15 @@ j29_lfg:     jp x_lift_go
 j29_cgm:     jp fcg_in           ; (F12a2) the cages' meeting with the fighters' cells (msx/cgmeet.inc), out of FAR28
 j29_cgc:     jp fcg_cache        ;   for map 7's fighters' tables: msx/fighters.inc ff_cgm's stubs
 j29_cgs:     jp fcg_side
+        if V9K                  ; (ot5) the V9990 edition's end of map 7 stands in FAR58 (msx/v9k/v9ed9.asm)
+j29_k7h:     db 0C9h, 0, 0
+j29_k7d:     db 0C9h, 0, 0
+j29_k7e:     db 0C9h, 0, 0
+        else
 j29_k7h:     jp x_k7h           ; (F12c15) map 7's $27 (msx/kid27e.asm, out of FAR22 for its room): his hit test,
 j29_k7d:     jp x_k7d           ;   dying, then gone (t02_map7's sub-state 6), the end states: FAR_AT+30, +33, +36
 j29_k7e:     jp x_k7e           ;   (msx/kid27.asm's stubs)
+        endif
         endif
         if M7_ON
         if (j29_k7h-FAR_AT-30) | (j29_k7d-FAR_AT-33) | (j29_k7e-FAR_AT-36)
@@ -54,9 +60,11 @@ mac2:
         ret
         endif
         if M7_ON
+        if V9K = 0
         include "kid27.inc"     ; (F12c15)
         include "kid27e.asm"
         include "talk7.inc"     ; (F12c17) tools/msxtalk.py: talk7's glyphs and script
+        endif
         endif
         if $ > 0B800h
         error "msx/far29.asm: code at B800h on (the MSX Pico+ rule)"
