@@ -63,6 +63,37 @@ class Data(v9pic8.Data):
                 at += 2 + 3 * len(cols)
         return out
 
+    def lines(self, p, limit=16):
+        """(index of the sprite, its lines that the V9990 shows, its lines that it leaves out) in the table's order"""
+        n = np.zeros(212 + 32, int)
+        for x, y, q in p.hud:
+            n[y + 16:y + 32] += 1
+        for k, s in enumerate(p.sprites):
+            at = slice(s[1] + 16, s[1] + 32)
+            ln, inside = n[at] < limit, (np.arange(s[1], s[1] + 16) >= 0) & (np.arange(s[1], s[1] + 16) < 212)
+            n[at] += 1
+            yield k, ln & inside, ~ln & inside
+
+    def draw(self, state, limit=None, hud=True):
+        """The V9990 takes a dot's first sprite, then asks that one's bit 5: where it stands behind layer A the layer shows, whoever comes after it (the parent paints from
+        the back: the same but where one without the bit comes after one with it, as the explosions do in a picture in which they give way)."""
+        p = super().draw(state, limit, hud)
+        beh = [s[6] for s in p.sprites]
+        if limit and any(beh) and not all(beh[beh.index(True):]):
+            front = self.layers(state)[0]
+            free = np.ones(front.shape, bool)
+            for x, y, q in p.hud if hud else ():
+                free[y:y + 16, x:x + 16] &= q <= 0
+            for k, ln, _ in self.lines(p, limit):
+                x, y, place = p.sprites[k][:3]
+                a0, a1, b0, b1 = max(0, y), min(212, y + 16), max(0, x), min(256, x + 16)
+                m = (np.where(ln[:, None], self.cell(place), 0)[a0 - y:a1 - y, b0 - x:b1 - x] > 0) & free[a0:a1, b0:b1]
+                free[a0:a1, b0:b1] &= ~m
+                if beh[k]:
+                    m &= front[a0:a1, b0:b1] > 0
+                    p.ent[a0:a1, b0:b1][m] = front[a0:a1, b0:b1][m]
+        return p
+
 
 def glyph(self, name):                                          # (r7pix.Data's with this class's parent)
     if name == "GL_TOP_0032":
@@ -101,7 +132,7 @@ class Check(r7pix.Check):
         self.born = {}
         self.fixed_at = fixed_records(rom)
         self.S = self.build.far(50)                             # (FAR50's labels: msx/v9k/v9ram4.inc, v9ram8.inc: page 0's places)
-        self.code, self.qmax, self.arn = None, 0, collections.Counter()
+        self.code, self.qmax, self.arn, self.lost = None, 0, collections.Counter(), collections.Counter()
 
     # --- the list, front first: [number, x, y, flags 1 green]; self.beh: which of them stand behind layer A in the walk
     def objects(self, p):
@@ -189,6 +220,7 @@ class Check(r7pix.Check):
             self.seen["RoboCop" + " green" * (q[3] & 1)] += 1
             out.append(q)
             self.beh.append(False)
+        self.nrob = len(out)
         for i in range(6):                                      # the lifts' cages
             a = L["LF_RAM"] + L["LF_LEN"] * i
             if p.b(a) & 0x80:
@@ -379,6 +411,7 @@ class Check(r7pix.Check):
         k, near = len(objs), bool(p.e(S["m8_bh"])[0])
         grid = [] if fight else self.grid(p)
         whose = {id(q): f and not fight for q, f in zip(objs, self.beh)}
+        self.what = {id(q): self.said.get(i, "RoboCop" if i < self.nrob else "the crowd") for i, q in enumerate(objs)}
         assert len(self.beh) == k
         objs = self.gives_way(p, objs, cam, blink)
         beh = [whose[id(q)] for q in objs]
@@ -398,12 +431,15 @@ class Check(r7pix.Check):
         if k is not None:
             self.bad("the table", p, f"entry {k} of {len(real)} for {len(exp)}: {real[k] if k < len(real) else None} for {exp[k][:4] + (objs[exp[k][5]],) if k < len(exp) else None}; camera {cam}")
         m = self.d.draw(st, limit=16)
+        if m.count.max() > 16:                                  # who is lost past a line's 16th, by kind
+            for what in {self.what[id(objs[m.sprites[i][5]])] for i, _, out in self.d.lines(m) if out.any()}:
+                self.lost[what] += 1
         c = m.banks[np.arange(212)[:, None], m.ent]
         want = (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2]).astype(np.uint16)
         letters = self.letters7(p, len(hud), ns)
         if letters:
             self.seen["STAGE CLEAR"] += 1
-        nd = []
+        nd, box = [], ""
         for f in frames:
             d = f != want
             for x, y in letters:
@@ -412,6 +448,9 @@ class Check(r7pix.Check):
                 self.nwin.append(p.tick)
                 d[:] = False
             nd.append(int(d.sum()))
+            if d.any():
+                ys, xs = np.flatnonzero(d.any(1)), np.flatnonzero(d.any(0))
+                box = f"x {xs[0]}-{xs[-1]}, y {ys[0]}-{ys[-1]}"
             if (letters or self.closing or p.b(self.L["r_state"]) == 6 and not p.b(self.L["lives"])) and not f.any():   # (closed: what comes next is the front's, or another picture)
                 break
         if hold and p.tick <= 1:                                # (the round's first picture stands ready behind PLAYER 1 READY?: from its opening on)
@@ -419,7 +458,7 @@ class Check(r7pix.Check):
             while k9 and not nd[k9 - 1]:
                 k9 -= 1
             nd = nd[k9:] or [0]
-        self.res.append((p.n, p.tick, cam, max(nd), k, len(frames), hold, int(m.count.max())))
+        self.res.append((p.n, p.tick, cam, max(nd), k, len(frames), hold, int(m.count.max()), box))
         t = p.tick + 1                                          # (the port's state before its tick n is MAME's after tick n; this picture is of the state after it)
         t += r7pix.r7cmp.DRAW if t > self.new else 0
         if self.arcm and t in self.arcm.run.ticks and t in self.arcm.run.own:
@@ -472,7 +511,7 @@ def main():
         print(f"{run}: ticks {c.a}-{c.lg.n}: {len(r)} pictures ({sum(q[5] for q in r)} frames), camera y {min(cams, default=0)}-{max(cams, default=0)}: {len(r) - len(bad)} equal to the model in every dot, "
               f"{len(bad)} not; lines over 16 in {sum(q[7] > 16 for q in r)}, the most {max((q[7] for q in r), default=0)}" + (f"; ended: {c.lg.end}" if c.lg.end else "") + (f"; notes: {c.lg.notes[:200]}" if c.lg.notes else ""))
         for q in bad[:z.show]:
-            print(f"    tick {q[1]} camera {q[2]}: {q[3]} dots")
+            print(f"    tick {q[1]} camera {q[2]}: {q[3]} dots in {q[8]}")
         if c.nwin:
             print(f"  {len(c.nwin)} frames of windows, each dot the picture's or black: ticks {sorted(set(c.nwin))}"[:300])
         for k, v in c.err.items():
@@ -487,6 +526,8 @@ def main():
                     print(f"    {k} {v}", *(c.alonex[k][:z.show] if k in c.alonex else ()))
             print("  the first that stands in another order:", {f"{k[0]} before {k[1]} in MAME" if k != "lists" else k: v for k, v in c.orders.most_common(8)})
         print("  layer A:", dict(c.arn))
+        if c.lost:
+            print("  past a line's 16th sprite, in pictures:", dict(sorted(c.lost.items())))
         print("  seen:", dict(sorted(c.seen.items())))
         if z.bad and c.sheet:
             r7pix.sheet(c.sheet, z.bad.with_name(f"{z.bad.stem}_{run}{z.bad.suffix}"))
