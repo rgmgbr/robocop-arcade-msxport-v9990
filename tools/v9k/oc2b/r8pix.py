@@ -27,6 +27,7 @@ os.environ.setdefault("JY_RUNS", str(Path.home() / "msxports-work/v9k/om1_runs/m
 sys.path[:0] = [str(HERE), str(HERE.parent / "oc4"), str(HERE.parent / "oc3"), str(HERE.parent / "oc2"), str(HERE.parent / "oc1"), str(HERE.parent / "om2")]
 import r7pix  # noqa: E402
 import v9pic8  # noqa: E402
+from v9pic4 import HUD  # noqa: E402
 import j4chk  # noqa: E402
 import n4chk  # noqa: E402
 from machine import Build, Machine, enter  # noqa: E402
@@ -119,6 +120,7 @@ class Check(r7pix.Check):
         self.o, self.e = self.d.o, self.d.e
         self.o["N7_COVER"], self.o["N7_CAR"] = 0xF000, 0xF100                                    # (no flight, no car on this map: numbers that nothing has)
         self.spoil, self.crate, self.hooks, self.c6, self.closing = None, {}, False, None, False
+        self.drift, self.tint, self.tints = 0.0, collections.Counter(), []
         rom = Path(f"{self.prefix}.rom").parent
         rom = rom if (rom / "ff_tab.inc").exists() else HERE.parents[2] / "build/rom"
         h, at = Path(f"{self.prefix}.rom").read_bytes()[self.L["V9H8_BANK"] * 8192:], self.e["V9_ETYPE"]
@@ -323,6 +325,12 @@ class Check(r7pix.Check):
         self.energy, self.struck, self.new = {}, {}, 10 ** 6
         self.depth = collections.Counter()
 
+    def poke(self, m, n):
+        """(--drift: the two chips' frames slip past one another by so much of a line a tick, so that the V9958's interrupts come at every place of the V9990's frame)"""
+        if self.drift:
+            m.L.m_shift(m.m, 0, int(self.drift * 2736))
+        return super().poke(m, n)
+
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0, pilot=None, machine=None, idle=20):
         """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
         from r8pilot import Course8
@@ -436,6 +444,14 @@ class Check(r7pix.Check):
                 self.lost[what] += 1
         c = m.banks[np.arange(212)[:, None], m.ent]
         want = (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2]).astype(np.uint16)
+        at = np.arange(212)[:, None]                            # the play's dots that wear a colour which a band has put there for the HUD (the model's own: what the data cannot give)
+        t = (m.play[at, m.ent] != c).any(-1) & (m.who != HUD)
+        if t.any():
+            for k, n in zip(*np.unique(m.who[t], return_counts=True)):
+                what = self.what[id(objs[k - 1])] if k > 0 else "layer A" if k == -1 else "layer B" if k == -2 else "none"
+                self.tint[what] += 1
+                ys = np.flatnonzero((t & (m.who == k)).any(1))
+                self.tints.append((p.tick, cam, what, int(n), f"lines {ys[0]}-{ys[-1]}"))
         letters = self.letters7(p, len(hud), ns)
         if letters:
             self.seen["STAGE CLEAR"] += 1
@@ -493,6 +509,7 @@ def main():
     ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--noise", type=int, default=0)
     ap.add_argument("--opl", type=int, default=0)
+    ap.add_argument("--drift", type=float, default=0.0)
     ap.add_argument("--show", type=int, default=6)
     ap.add_argument("--bad", type=Path)
     for k in ("gate", "die", "arcade"):
@@ -501,6 +518,7 @@ def main():
     fail = 0
     for run in z.runs:
         c = Check(z.prefix)
+        c.drift = z.drift
         if not run.startswith("n8"):
             c.course(run, z.a, z.b or 10 ** 6, z.step, z.noise, z.opl, 8 if z.bad else 0, z.after, idle=z.idle)
         else:
@@ -526,6 +544,8 @@ def main():
                     print(f"    {k} {v}", *(c.alonex[k][:z.show] if k in c.alonex else ()))
             print("  the first that stands in another order:", {f"{k[0]} before {k[1]} in MAME" if k != "lists" else k: v for k, v in c.orders.most_common(8)})
         print("  layer A:", dict(c.arn))
+        if c.tint:
+            print("  the play in a colour of the HUD's, in pictures:", dict(sorted(c.tint.items())), "; the most dots:", sorted(c.tints, key=lambda q: -q[3])[:3])
         if c.lost:
             print("  past a line's 16th sprite, in pictures:", dict(sorted(c.lost.items())))
         print("  seen:", dict(sorted(c.seen.items())))
