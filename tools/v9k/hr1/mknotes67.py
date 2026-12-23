@@ -63,8 +63,8 @@ KNOWN = [
     "after a lost life RoboCop has his gun in his hand at once and the tune goes on, as in the other rounds; STAGE CLEAR stands 8 lines lower than in the arcade, as in every "
     "round;",
     "the sound: the effects share one channel, as in every round, so a new one ends the one before it where the arcade plays several together. In the last fight the olive robot's cannon is "
-    "always heard and cuts its own steps; ED-209's shells are mostly covered by the steps. Shells of several turrets fired at the same moment sound once, and a round robot that blows "
-    "up out of the picture is silent."]
+    "heard at nearly every shot and cuts its own steps; without an OPL4 the robots' words, which share the channel, cover one shot in three. ED-209's shells are mostly covered by the "
+    "steps. Shells of several turrets fired at the same moment sound once, and a round robot that blows up out of the picture is silent."]
 WATCH = ("**Round 8, OMNI's building:** whether the scenery is whole and steady while the screen climbs with a lift, goes down and falls, with no row that comes late or stays "
          "at the top or the bottom edge; whether the lifts, the lasers, the spikes, the bars, the turrets and the round robots are whole and in the right colours; whether both "
          "big robots are whole, with no strip or square of wrong colours on them or beside them, above all while they walk, as one turns green at a hit, and when the lift goes "

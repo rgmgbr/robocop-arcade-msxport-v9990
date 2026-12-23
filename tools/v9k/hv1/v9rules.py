@@ -90,7 +90,7 @@ PALETTE = {
     ("v9map4.asm", "r4_p17"): "a set-up: the display off",
     ("v9map5.asm", "r4_p17"): "a set-up: the display off", ("v9map7.asm", "r4_p17"): "a set-up: the display off", ("v9rset.asm", "mpr0"): "a set-up: the display off",
     ("v9rset.asm", "mpr1h"): "as mpr0 (round 8's label before the same writes)",
-    ("v9pic8.asm", "m8_win"): "round 8's windows: a whole frame after the display's end, the lines off (msx/v9k/v9shut4.asm s8_win; chip.py rule 7 sees it)",
+    ("v9pic8.asm", "m8k0"): "round 8's windows (m8_win 4 and 5): a whole frame after the display's end, the lines off (msx/v9k/v9shut4.asm s8_win; chip.py rule 7 sees it)",
     ("v9boot.asm", "vo4"): "the frame's blank (the opening's end)", ("v9boot.asm", "vbp4"): "the frame's blank (vb_palw waits for VR)",
     ("v9pal2.inc", "v9_pald"): "black over black, the display off: the openings and GAME OVERs of rounds 2, 4 and 5",
     ("v9pal2.inc", "v9_1pal"): "a line's blank (bw_run's own line); past its cap at once: the display is off, or (READY?'s end) nothing shows the two entries",
