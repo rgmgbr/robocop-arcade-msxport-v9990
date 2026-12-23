@@ -13218,3 +13218,37 @@ The round was built in pieces side by side, eleven steps in nine hours: the ROM'
 - **V [OC6]** on those files: the fresh clone's suite, 1,054 tests of 1,054 (8 skipped: their runs are not in a public clone), and the four lints; tests/test_hr1.py, test_hs1.py and test_v9990_rules.py right on each of the three ROMs; the plain ROM and its F5 twin byte for byte a second clone's, the plain one the build that the readers had but for the five bytes of the test's number; kinds.py on the plain and the invulnerable ROM (48 games of seven minutes): 469 kinds of access, none that no real machine has shown. In openMSX round 8 by the 8 key, with three deaths, to the clear and BEST PLAYERS, on the FS-A1GT with a MoonSound and the FS-A1ST without: 4,921 ticks, none differs from the small machine's; 47 of 47 pictures and 90 of 90 frames of the windows right on each; the sheets looked at.
 
 **What is not proven:** no real machine has run test ROMs 57 to 67.
+
+## OT1 (2026-12-23): round 9 (the code's map 7, the OMNI tower) measured in MAME, and what this port's rules cut from it; no test ROM
+
+The numbers are in build/archive/ot1: arcade.md (the map, depth, objects, colours, lines, cells, times, sounds, screens; ED-209, its missile, the kidnapper and the president tick by tick) and rules.md (what
+msx/ cuts, by what a player sees first). The runs come again with tools/v9k/map7.mk and the pilot tools/mamewalk_map7.lua (ten of play, ten deaths, a game over, the way in and the way out); tools/v9k/ot1/
+counts them, oc1's and jy1's scripts among them through otcom.py; tests/test_ot1.py holds what the program's bytes alone prove, and the port's known differences, each with something changed;
+tools/v9k/ot1/otfail.py puts thirteen faults into the checks, and each check sees them.
+
+**Verified (V), 39,688 ticks of play in ten runs:**
+- **V [OT1] the pictures come back from the sprite lists over the layers:** 2,242 of 2,668 snapshots equal in every pixel; the others differ in characters of the HUD or of the talk that changed between the
+  capture and the picture, or are the black pictures of a set-up.
+- **V [OT1] the second layer is seen, on the top row alone:** six panes (world x 579 to 863, y 320 to 479) with the city behind them, at a quarter of the camera's walk: from camera x 321 on, 48.5 % of the
+  window in the fight, 23.6 % in the rescue. The shaft has not one transparent pixel. So "layer B is the scenery, layer A is $25's" (docs/V9990_ROUND9_PLAN.md 3.1) holds for a still camera alone, with
+  the city composed into the scenery: 313 patterns, 61 colours. Nothing else in the layers changes in play but the talk's box, 14 x 7 black cells of the front layer.
+- **V [OT1] the camera:** at camera x 512 all four sides are locked for good: it stands at 515 (514 when he comes at an even x) through the whole fight, then runs right to 768 and stays. Before that he can go
+  back to camera x 256 and down the lifts; in the fight and after it he cannot.
+- **V [OT1] ED-209 with the missile pod hides nobody** in 8,809 ticks, at (0, 15) modulo 16; beams and spike stand at (7, 15), over the people, under RoboCop and the shots. All three can be names of layer A.
+  The two men have left the picture 17 ticks before ED-209's first pixel comes in.
+- **V [OT1] its picture is round 8's $2C's** from the hips down: 1,372 of its 1,682 patterns; through round 8's twelve entries 139 are new (4,448 bytes raw). Its palette is round 1's ED-209's, pen for pen.
+- **V [OT1] the lines:** F3 passes 16 sprites a line in 64 % of its ticks with beams and spike in layer A (26 at the most), F4 in 13 %, F6 in 13 %, F7 in 6 %: up to eight thugs run out of F4's door over his
+  head. In the fight 9 at the most, in the rescue 14. F3 passes 125 sprites a picture in 15 % of its ticks.
+- **V [OT1] the crowd:** all 75 records come, each at its trigger; alive at once 12 people and dome robots, 22 turrets, beams and spikes, 23 shots, 5 explosions. In 79 % of the climb's ticks the picture has more
+  people and dome robots than the port's places for this map (one of the street, one up high, one dome robot), 2.4 more in the mean.
+- **V [OT1] the port's model of ED-209 and its missile** (tools/ed25sim.py) is exact in eight fights: 7,123 ticks, 372 shells, 70 lobs, 66 missiles in 3,877 ticks, the 118 ticks of its death.
+- **V [OT1] the rescue:** the kidnapper is open for 16 ticks of every round of 56 to 118, for shots and for the fist; hit, he falls and lies there, gone after 29 ticks, and only then the clock stops. The president
+  can be neither hurt nor lost, and stops his shots.
+- **V [OT1] the sounds:** two are not in the ROM: $21, a missile goes up (the rules ask for it, its row is empty), and $4B, his name in the talk (its row is empty while `M7_ON` is 0).
+- **V [OT1] no weapon goes from one round into the next:** `player_vars` ($3A74) puts the pistol back at every stage's start (the question left open by OC2's section above). So there is no weapon 3 on this round.
+
+**Read in the code, not run (I):** what a player sees of each cut (map 7 has never run in this edition); that one copy of round 8's rules (FAR51, FAR52) can serve both rounds, with ten tables chosen by the map
+and a ninth bit for the gate's floors; how many the gate would hold on F3 and F4, and for how long: that takes its replay on these runs.
+
+**Corrected in docs/ARCADE_ANALYSIS.md:** $27 (its death, the fist, its muzzle, camera x 464), $26 (it turns every five ticks; $FFB249 is his shots' count, so it aims at his y - 32 always), where the camera stands,
+when the clock stops.

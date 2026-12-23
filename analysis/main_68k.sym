@@ -667,7 +667,7 @@ c0ca v2a_attack at a stomp: turned to him; walking left a type 8 shot at 64 (obj
 c162 v2a_act2 walks right
 c1e8 boss6_spawn $2A v2 (735, 480, energy 50), $2C v2 (287, 480, energy 30)
 c22a boss5_spawn $2D v1 (1856, 479, energy 40)
-c24c obj_26 type $26, $25's homing missile: speed 24, a step of 16 towards him every 4 ticks, sound $21; dies on solid ground
+c24c obj_26 type $26, $25's homing missile: speed 24, a step of 16 towards him every 5 ticks, always aimed at his y - 32 ($FFB249 = 4 would aim 16 px higher, but it counts his shots in the air, 3 at most); sound $21; dies on solid ground (OT1)
 c3f2 draw_26 its frame by direction (+16 on odd frames), its launch flash ($3ACE0)
 c45c obj_27 type $27, map 7's kidnapper: actions $C4B4; spawns $25 ($C75E); drags $28; hit only kneeling (frame 4)
 c6ca obj_28 type $28, the OMNI president: held (frames 5-6); a shield (+$27 1) unless $27 kneels; walks to him in end state 4

@@ -2104,7 +2104,10 @@ names and ticks in brackets).
     768; 4 sound $41, +$27 4 (no hits), 48 ticks; 5 walks left at 1.5 px a tick for 16-47 ticks (at
     random, $FF8008); 6 stops and fires (8 ticks); 7 walks right to camera + 224; 8 kneels (frame 4),
     fires, +$27 5 (a target) for 16 ticks, then 5 again. It turns to RoboCop every tick; at its death
-    $FFB758 = 0;
+    $FFB758 = 0. Its shots leave ($6CAE by `obj_muzzle`) at (36, -46), frame 3 (36, -47), kneeling
+    (50, -46), speed 22 (MAME: all 33 shots of ten runs). **Hit by a shot or by RoboCop's fist** it cries
+    $48 (the fist's $3F with it), shows frame 5 for 6 ticks, 6 for 6 and 7 for 17, lying, and is gone at
+    the 29th (ot1, 2026-12-23; a run of 2026-11 that forced the hit had shown nothing);
   - `obj_28` ($C6CA): $FFB75C = it, frame 5; held, frames 5-6 every 9 ticks; while $27 fights (action
     4 on), +$27 0 while $27 kneels, else 1: he stops RoboCop's shots and takes no damage; freed
     ($FFB758 0) in end state 4, he walks to RoboCop at 1.5 px a tick (`v28_walk` $C780: frames 1-4,
@@ -2117,20 +2120,22 @@ names and ticks in brackets).
     is 2), else a type-7 lob. Drawn by draw_2c with ED-209's gun ($3AC0E), no smoke. 8,000 points;
   - `obj_26` ($C24C, `draw_26` $C3F2): first tick +$27 3 (it can be shot down), direction 12 (up), its
     target RoboCop's place, sound $21; its launch flash ($3ACE0: 4 frames of 32 x 32) at the launch
-    point; every 4 ticks it turns a step of 16 toward his y - 32 (y - 48 when $FFB249 = 4; v2 toward
-    its saved target); speed 24 (about 4.5 px a tick); frame = the direction + 1, + 16 on odd frames
-    (the flame); it dies on solid ground or touching him (his loss 10): one explosion. 200 points. 32
+    point; every 5 ticks (its count is reloaded with 4) it turns a step of 16 toward his y - 32 (y - 48
+    when $FFB249 is 4, which it never is: that is the count of his shots on screen, at most 3; v2 toward
+    its saved target); speed 24 (4.5 px a tick across, 6 up or down); palette 4; frame = the direction
+    + 1, + 16 on every other tick (the flame); it dies on solid ground or touching him (his loss 10): one explosion. 200 points. 32
     records of 16 x 16, 18 distinct; draw_26 clears +$14;
-  - `t02_map7` ($98B8): at camera x 512 all locks; with $FFB3CD 4 the bar and the voices for $25; $25
+  - `t02_map7` ($98B8): at camera x 512 all locks (it stands at 515, at 514 when he comes at an even x); with $FFB3CD 4 the bar and the voices for $25; $25
     and its explosions gone: $39, $FFB3CD 5, only "no left" (the camera goes on to 768). In sub-state
     5, $28 gone sets RoboCop's energy to 0 every tick; $27 gone: $FFB3CD 6, $28's +$27 0, frame 1,
     facing left, end state 1 (without $C0/$01). While $27 lives and the camera is at 768 or more: no
-    left;
+    left. The level's clock ($FF8FB9) runs on after $25's end and stops as $27 is gone;
   - pictures: $25 8 frames, 96-112 x 121-127 (41,811 px), palette 1, every piece flipped, 80-83 % of
     its pixels ED-209's (the pod differs), with ED-209's gun. $27 7 frames (5,714 px, palette 2, a green
     suit): walk 48 x 64, kneel 48 x 48, hit, lying 64 x 32 and 64 x 16. $28 9 frames (4,787 px, palette
     5, a blue suit): walk, held, crouch, fall;
-  - MAME (map 7): $27 and $28 came at camera x 485; $25 at frame 540 (camera 515); $27 dragged $28
+  - MAME (map 7): $27 and $28 come at camera x 464, their records' trigger x 720 (ot1; "485" here was a
+    run set down beside them); $25 at frame 540 (camera 515); $27 dragged $28
     736 to 992; $25 waited 48 ticks and walked 832 to 624 and back; at range (RoboCop at about 540) 17
     missiles in about 2,000 frames, each rising from about y 391 to 319, then curving down onto him;
     close, lobs; $25 destroyed at about 1140, then $39 and the camera to 768; $27 cried ($41), danced,
