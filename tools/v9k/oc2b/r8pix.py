@@ -13,6 +13,7 @@ is whole; what the queue of names held never passed its end.
 As a module: Check(prefix).play(run, ...) or .course(mode, ...) -> self; .res = [(picture, tick, camera, dots that differ, ...)]."""
 import argparse
 import collections
+import ctypes as C
 import os
 import re
 import sys
@@ -24,12 +25,13 @@ HERE = Path(__file__).resolve().parent
 RUNS = Path(os.environ.get("OC_RUNS", Path.home() / "msxports-work/v9k/oc1_runs/mame"))
 os.environ.setdefault("OC_RUNS", str(RUNS))
 os.environ.setdefault("JY_RUNS", str(Path.home() / "msxports-work/v9k/om1_runs/mame"))             # (r7pix.py's own imports ask for it)
-sys.path[:0] = [str(HERE), str(HERE.parent / "oc4"), str(HERE.parent / "oc3"), str(HERE.parent / "oc2"), str(HERE.parent / "oc1"), str(HERE.parent / "om2")]
+sys.path[:0] = [str(HERE), str(HERE.parent / "oc4"), str(HERE.parent / "oc3"), str(HERE.parent / "oc2"), str(HERE.parent / "oc1"), str(HERE.parent / "om2"), str(HERE.parent / "oc5")]
 import r7pix  # noqa: E402
 import v9pic8  # noqa: E402
 from v9pic4 import HUD  # noqa: E402
 import j4chk  # noqa: E402
 import n4chk  # noqa: E402
+from robpix import Robots  # noqa: E402
 from machine import Build, Machine, enter  # noqa: E402
 
 SEG, RULES, P0 = r7pix.SEG, r7pix.RULES, r7pix.P0
@@ -108,8 +110,8 @@ def glyph(self, name):                                          # (r7pix.Data's 
 Data.glyph = glyph
 
 
-class Check(r7pix.Check):
-    KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF")
+class Check(Robots, r7pix.Check):
+    KINDS = ("FBF2", "FBF", "FB", "SPARK", "SOL", "MARK", "W2", "W3", "ROBO3", "ROBOT", "RFIRE", "BOMB", "TURRET", "SHELL", "LOBF", "LOB", "BLAST", "BAR", "CAGE", "EDFL", "TURTOP", "SOLF", "ROBTOP")
 
     def __init__(self, prefix):
         self.prefix = str(prefix)
@@ -122,7 +124,7 @@ class Check(r7pix.Check):
         self.o["N7_COVER"], self.o["N7_CAR"] = 0xF000, 0xF100                                    # (no flight, no car on this map: numbers that nothing has)
         self.spoil, self.crate, self.hooks, self.c6, self.closing = None, {}, False, None, False
         self.drift, self.tint, self.tints = 0.0, collections.Counter(), []
-        self.waits = {}
+        self.waits, self.regs = {}, {}
         rom = Path(f"{self.prefix}.rom").parent
         rom = rom if (rom / "ff_tab.inc").exists() else HERE.parents[2] / "build/rom"
         h, at = Path(f"{self.prefix}.rom").read_bytes()[self.L["V9H8_BANK"] * 8192:], self.e["V9_ETYPE"]
@@ -136,6 +138,7 @@ class Check(r7pix.Check):
         self.born = {}
         self.fixed_at = fixed_records(rom)
         self.S = self.build.far(50)                             # (FAR50's labels: msx/v9k/v9ram4.inc, v9ram8.inc: page 0's places)
+        self.pen = self.build.far(53)["M8_PENF"]
         self.code, self.qmax, self.arn, self.lost = None, 0, collections.Counter(), collections.Counter()
 
     # --- the list, front first: [number, x, y, flags 1 green]; self.beh: which of them stand behind layer A in the walk
@@ -272,13 +275,6 @@ class Check(r7pix.Check):
                 who.insert(at, i)
         return out
 
-    def big_fire(self, p, i, t, d, x, y, sp, tk, put):
-        """(step oc5's) the big robots' shots"""
-
-    def big(self, p):
-        """(step oc5's) the big robots for the model's "robots": [which, x, y, facing, body, gun, bob, flash]"""
-        return []
-
     def grid(self, p):
         """layer A's beams and spikes by the fixed fighters' bytes: those that touch the window"""
         out, S = [], self.S
@@ -318,7 +314,7 @@ class Check(r7pix.Check):
         return False
 
     def places(self, p, objs, cam, fight):
-        """the numbers that go by the place: a turret's piece on the HUD's lines, a solid while layer A is the robots'"""
+        """the numbers that go by the place: a turret's piece and a dome robot on the HUD's lines, a solid while layer A is the robots'"""
         o, out = self.o, []
         for n, x, y, f in objs:
             if not isinstance(n, str) and o["N8_TURRET"] <= n < o["N8_TURRET"] + 7:
@@ -326,6 +322,10 @@ class Check(r7pix.Check):
                 if not o["N8_TUR_Y0"] <= y + oy - cam[1] - 36 <= o["N8_TUR_Y1"] - 15:
                     self.seen["turret in the HUD's lines"] += 1
                     n += o["N8_TURTOP"] - o["N8_TURRET"]
+            elif not isinstance(n, str) and o["N8_ROBOT"] <= n < o["N8_ROBOT"] + 9:
+                if y - cam[1] - 36 < o["N8_ROB_Y0"]:
+                    self.seen["robot in the HUD's lines"] += 1
+                    n += o["N8_ROBTOP"] - o["N8_ROBOT"]
             elif fight and not isinstance(n, str) and o["N8_SOL"] <= n < o["N8_SOL"] + 16:
                 n += o["N8_SOLF"] - o["N8_SOL"]
             out.append([n, x, y, f])
@@ -336,17 +336,23 @@ class Check(r7pix.Check):
         self.pics, self.shown, self.buf, self.cap0, self.nwin = {}, [], None, None, []
         self.a, self.bb, self.step, self.nbad, self.tk, self.twice, self.cr = a, b, step, bad or 0, 0, 0, -1
         self.energy, self.struck, self.new = {}, {}, 10 ** 6
+        self.waits, self.regs = {}, {}
         self.depth = collections.Counter()
 
     def poke(self, m, n):
-        """(--drift: the two chips' frames slip past one another by so much of a line a tick, so that the V9958's interrupts come at every place of the V9990's frame)"""
-        if self.drift:
+        """(--drift: the two chips' frames slip past one another by so much of a line a tick, so that the V9958's interrupts come at every place of the V9990's frame;
+        from --from on: the crowd's chances follow the time, and a recording's keys would lead him elsewhere before it)"""
+        if self.drift and n >= self.a:
             m.L.m_shift(m.m, 0, int(self.drift * 2736))
         return super().poke(m, n)
 
     def course(self, mode, a=1, b=10 ** 6, step=1, noise=0, opl=0, bad=None, after=0.0, pilot=None, machine=None, idle=20):
         """a course of tools/v9k/oc2/r8pilot.py (the crowd's gate on, as it is played), and AFTER seconds of what comes behind it"""
         from r8pilot import Course8
+        if mode.startswith("loose") and not pilot:
+            from r8walk import Loose as pilot
+        if mode.startswith("melee") and not pilot:
+            from fightwalk import Melee as pilot
         self.begin(mode, a, b, step, bad)
         self.arcm = None
         m = machine or Machine(self.build, opl, noise=noise)
@@ -386,6 +392,7 @@ class Check(r7pix.Check):
         r8cmp.RUN[0] = run
         if die:
             new = r7cmp.death(tr)[1]
+            new = 10 ** 6 if new is None else new                                                          # (his last life: no new one)
             tr = {n - (r7cmp.DRAW if n > new else 0): q for n, q in tr.items() if not new < n <= new + r7cmp.DRAW}
         self.begin(run, a, b or max(tr), step, bad)
         self.new = new if die else self.new
@@ -417,6 +424,30 @@ class Check(r7pix.Check):
         n = int.from_bytes(p.s[S["m8_qp"]:S["m8_qp"] + 2], "little") - S["M8_NQ"]
         return n
 
+    def showing(self, m):
+        """(what the blank has given the V9990 by then: its registers, bank 3's runs)"""
+        super().showing(m)
+        if self.shown and (n := self.shown[-1][1]) in self.pics and n not in self.regs:
+            self.regs = {n: bytes((C.c_uint8 * 32).from_address(m.L.m_ptr(m.m, 4))), **{k: v for k, v in self.regs.items() if k > n - 4}}
+            self.pics[n].regs = self.regs[n]
+        return False
+
+    def layers(self, p, cam, fight):
+        """both layers' scroll, layer A's bank and bank 3's colours go with the picture (build/archive/oc3/format.md 5): all in its own blank"""
+        r, o, S = p.regs, self.o, self.S
+        real = {"layer A's bank": r[13] & 3, "layer A's y": r[17] | (r[18] & 1) << 8, "layer B's y": r[21] | (r[22] & 1) << 8, "layer A's x": r[19] & 7 | r[20] << 3 & 511, "layer B's x": r[23] & 7 | r[24] << 3 & 511,
+                "bank 3": b"".join(bytes(p.end[S["SWRAM"] + a:S["SWRAM"] + a + n]) for a, n in ((o["N8_B3AT0"], 3 * o["N8_B3N0"]), (o["N8_B3AT1"], 45 - 3 * o["N8_B3N0"])))}
+        want = {"layer A's bank": 3 if fight else 1, "layer A's y": cam[1] + (o["N8_RSCRY"] if fight else 36) & 511, "layer B's y": cam[1] + 36 & 511, "layer A's x": cam[0] - 256 & 511, "layer B's x": cam[0] - 256 & 511}
+        if self.d.power({"cam": cam, "fight": fight}):                                           # (step oc7: POWER's rows stand still, in bank 2: msx/v9k/v9hud8.asm)
+            want |= {"layer A's bank": 2, "layer A's y": self.build.far(53)["M8_PWS"], "layer A's x": 0}
+        want["bank 3"] = bytes(int(v) for v in self.d.w("n8_b3robots" if fight else "n8_b3walk"))
+        if p.b(self.L["V9_HOLD"]) or p.b(self.L["r_state"]) == 6 or self.closing:                 # (a window moves, or has just moved: its pen is black, msx/v9k/v9pic8.asm m8_win; the dots are held apart)
+            i = 3 * (self.pen - 1)
+            real["bank 3"] = real["bank 3"][:i] + (want["bank 3"][i:i + 3] if real["bank 3"][i:i + 3] == bytes(3) else real["bank 3"][i:i + 3]) + real["bank 3"][i + 3:]
+        for k in real:
+            if real[k] != want[k]:
+                self.bad(k, p, f"{real[k]} for {want[k]}, camera {cam}")
+
     def group(self, p, hud, power, cam):
         """(step oc7) the HUD's entries lead the table; those that layer A shows are off the window in their places, their cells still named, and no other of the HUD's is"""
         self.seen["POWER in layer A" if power else "POWER in sprites"] += 1
@@ -439,6 +470,7 @@ class Check(r7pix.Check):
             self.arn["the walk's layer kept, the robots' rows not yet wiped"] += 1
             if fight or not p.e(S["m8_wp"])[0]:
                 self.bad("whose layer A is", p, f"{fight} for {ask}")
+        self.layers(p, cam, fight)
         objs = self.places(p, self.objects(p), cam, fight)
         k, near = len(objs), bool(p.e(S["m8_bh"])[0])
         grid = [] if fight else self.grid(p)
@@ -511,8 +543,11 @@ class Check(r7pix.Check):
             n = int((frames[-1] != (c[..., 0] << 10 | c[..., 1] << 5 | c[..., 2])).sum())
             self.arc["equal"] += not n
             self.arcs.append((t, n))
-            plain = lambda n: n - self.o["N8_TURTOP"] + self.o["N8_TURRET"] if not isinstance(n, str) and self.o["N8_TURTOP"] <= n < self.o["N8_TURTOP"] + 7 \
-                else n - self.o["N8_SOLF"] + self.o["N8_SOL"] if not isinstance(n, str) and self.o["N8_SOLF"] <= n < self.o["N8_SOLF"] + 16 else n                 # noqa: E731
+            def plain(n):                                       # (the numbers that go by the place, as MAME's list has them)
+                for w, v, k in (("TURTOP", "TURRET", 7), ("ROBTOP", "ROBOT", 9), ("SOLF", "SOL", 16)):
+                    if not isinstance(n, str) and self.o["N8_" + w] <= n < self.o["N8_" + w] + k:
+                        return n - self.o["N8_" + w] + self.o["N8_" + v]
+                return n
             self.lists(t, s, [[plain(q[0])] + q[1:] for q in objs])
             a, b = (collections.Counter(tuple(q) for q in w if self.in_view(q, cam)) for w in (s["grid"], grid))
             for what, q in (("the grid: in both", a & b), ("the grid: MAME's alone", a - b), ("the grid: the ROM's alone", b - a)):
@@ -526,7 +561,7 @@ class Check(r7pix.Check):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix")
-    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py")
+    ap.add_argument("runs", nargs="+", help="or a course of tools/v9k/oc2/r8pilot.py, or looseN (r8walk.py), or meleeN (tools/v9k/oc5/fightwalk.py)")
     ap.add_argument("--after", type=float, default=0.0)
     ap.add_argument("--idle", type=int, default=20)
     ap.add_argument("--from", dest="a", type=int, default=1)

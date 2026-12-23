@@ -33,8 +33,13 @@ HIS = ("ROBO", "BODY", "ROBO3")
 OF5 = S7.OF5 + (("BAR", 2938, 7),)                                 # round 5's numbers (its bar has five lengths; six and seven take the two after)
 NEW_AT = 3563                                                      # the first number after round 7's last
 FREE1, NAVY, FIRE = S7.FREE1, S7.NAVY, S7.FIRE
-ROW_ROBOT, ROW_TURRET, ROW_CAGE, ROW_BAR, ROW_FIRE, ROW_TURTOP, ROW_SPIKE = range(20, 27)      # rows of the pen maps after round 4's twenty: round 7's
-ROWS = 27                                                          # numbers first; the last two: the turret on the HUD's lines, the spike of layer A
+ROW_ROBOT, ROW_TURRET, ROW_CAGE, ROW_BAR, ROW_FIRE, ROW_TURTOP, ROW_SPIKE, ROW_ROBTOP = range(20, 28)      # rows of the pen maps after round 4's
+ROWS = 28                                                          # twenty: round 7's numbers first; TURTOP and ROBTOP: the turret and the dome robot on
+#                                                                    the HUD's lines; SPIKE: layer A's
+ICON = (4, 8)                                                      # bank 1's entries that the weapon's icon wears on those lines (oc3_hud.BLUES)
+NO_SOLID = (4, 12, 14, 15)                                         # types of solid that round 8 does not have (its table: 0 to 3 and 11; 5 is the sniper's
+#                                                                    rifle): they show the crate's, 11's, and their 19 places in the store are ROBTOP's,
+#                                                                    which leaves it full. 6 to 10 and 13 never come either; they keep their cells
 # the entries (bank, entry) that a pickup may wear: those that neither the HUD's top group nor POWER's bar takes nor a scene changes (bank 2's
 # black and the hit flash's greens; bank 1's FIRE; bank 3). The sniper's rifle lies on the ground floor alone, never under the top group
 STILL = [(2, e) for e in (4, 7, 8, 12)] + [(1, e) for e in FIRE] + [(3, e) for e in range(1, 16)]
@@ -134,6 +139,9 @@ def build(fit, log=print):
     for name, eq, k in KEEP:
         at_of[name] = (m4.E if eq.startswith("V9_") else m4.O)[eq]
         bk.named[name] = copy(at_of[name], k, name)
+        if name == "SOL":
+            a, tab = at_of[name], bk.named[name]
+            ent[a:a + k] = tab[:] = [tab[11 if i in NO_SOLID else i] for i in range(k)]
     ety = {}
     for t in TYPES:
         at, nf, fl = m4.ety[t]
@@ -149,13 +157,17 @@ def build(fit, log=print):
     # --- the pen maps: round 4's rows, then this round's own
     z4, z7 = np.load(C.G4 / "fit4.npz"), np.load(C.G7 / "fit7.npz")
     rows = [r.astype(np.int64) for r in z4["penmap"]] + [np.zeros(16, np.int64) for _ in range(ROWS - len(z4["penmap"]))]
-    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [1, 2, 0, 1, 1, 1, 1]])
+    bank_of = np.concatenate([z4["bank_of"].astype(np.int64), [1, 2, 0, 1, 1, 1, 1, 1]])
     bk.last1 = z7["last1"].astype(np.int64)
     assert (S7.last_colours(m4) == bk.last1).all(), "the robots' palette is not round 7's"
     rows[ROW_ROBOT], rows[ROW_FIRE] = z7["penmap"][S7.ROW_ROBOT].astype(np.int64), z7["penmap"][S7.ROW_FIRE].astype(np.int64)
     for r, p in ((ROW_BAR, 12), (ROW_SPIKE, 12), (ROW_TURTOP, 0)):
         rows[r] = fire1(p)
     rows[ROW_TURRET][1:] = V.nearest(pal[256 + 1:256 + 16], m4.banks()[2][1:]) + 1
+    still = np.array([e for e in range(1, 16) if e not in S7.FREE1])  # (oc2b) the dome robot under the weapon's icon: his grey that is one of the
+    rows[ROW_ROBTOP][:] = rows[ROW_ROBOT]                              # icon's entries takes the nearest that neither the icon nor a scene changes
+    for p in np.flatnonzero(np.isin(rows[ROW_ROBOT], ICON)):
+        rows[ROW_ROBTOP][p] = still[V.nearest(pal[256 + 16 * 13 + p][None], bk.last1[still])[0]]
     for p, e in fit["pens"]["cage"].items():
         rows[ROW_CAGE][p % 16] = e
     raw, where = [], []
@@ -226,6 +238,9 @@ def build(fit, log=print):
     s = slot("BAR", 7)
     for f in range(1, 8):
         later(C.frame_cells(0x11, f, False, 0), s(f - 1), ROW_BAR)
+    s = slot("ROBTOP", 9)                                               # (the last, so that every other number stays)
+    for f in range(9):
+        later(robot_cells(f), s(f), ROW_ROBTOP)
     new, NC, st = RC.recut_all(raw, piece_img, bank_of)
     for pcs, put in zip(new, where):
         out = []

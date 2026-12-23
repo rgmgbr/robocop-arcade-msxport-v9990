@@ -232,7 +232,7 @@ class Data(P7.Data):
         return False
 
     def sprites(self, state):
-        """As round 7's, a turret by the lines it stands on, a solid by the fight."""
+        """As round 7's, a turret and a dome robot by the lines they stand on, a solid by the fight."""
         cy, o, fight = state["cam"][1], self.o, self.fight(state)
         if self.power(state):                                  # (layer A has nothing else: everybody behind it)
             state = dict(state, behind=[True] * len(state["objs"]))
@@ -243,6 +243,8 @@ class Data(P7.Data):
                 sy = y + oy - cy - 36
                 if sy < o["N8_TUR_Y0"] or sy + 15 > o["N8_TUR_Y1"]:
                     n += o["N8_TURTOP"] - o["N8_TURRET"]
+            elif not isinstance(n, str) and o["N8_ROBOT"] <= n < o["N8_ROBOT"] + 9:
+                n += (o["N8_ROBTOP"] - o["N8_ROBOT"]) * (y - cy - 36 < o["N8_ROB_Y0"])
             elif fight and not isinstance(n, str) and o["N8_SOL"] <= n < o["N8_SOL"] + 16:
                 n += o["N8_SOLF"] - o["N8_SOL"]
             objs.append([n, x, y, fl])

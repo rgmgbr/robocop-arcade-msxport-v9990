@@ -18,10 +18,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/sim"), str(ROOT / "tools/v9k/oc2"), str(ROOT / "tools/v9k/nf0")]
+sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/sim"), str(ROOT / "tools/v9k/oc2"), str(ROOT / "tools/v9k/nf0"), str(ROOT / "tools/v9k")]
 import z80mini  # noqa: E402
 from test_eq1s import World  # noqa: E402
 from test_eq1w import labels, newest  # noqa: E402
+from test_om2b import pieces  # noqa: E402
 
 PRE = newest()
 if PRE and not Path(PRE + ".far50.labels").exists():
@@ -156,7 +157,8 @@ class Played(unittest.TestCase):
         import machine
         import numpy
         import r8pilot
-        cls.S, cls.P, cls.np, cls.b = machine, r8pilot, numpy, machine.Build(PRE)
+        import rul4
+        cls.S, cls.P, cls.R, cls.np, cls.b = machine, r8pilot, rul4, numpy, machine.Build(PRE)
 
     def new(self, opl=1, noise=0, build=None):
         m = self.S.Machine(build or self.b, opl, noise=noise)
@@ -246,30 +248,136 @@ class Played(unittest.TestCase):
         self.assertLess(self.pace(m), 120 / 28.0)
         self.assertEqual(m.notes(), "")
 
+    # what the way in may leave in page 0 at round 8's first tick, and why nobody reads it as something else (step oc2b looked at each byte): [(from, up to, what it is)]
+    def rest(self, build):
+        """the picture's page (segment 9) up to 2F00h: the three words that every round's opening leaves by its text; the ranges that only the round before fills"""
+        g, f50, f53 = build.g, build.far(50), build.far(53)
+        raw = build.rom[f53["FAR53_BANK"] * 8192:][:8192]
+        code = next((at, n) for at, n in pieces(raw, f53["m8_ovl"] - 0xA000) if at == f50["M8_R1"])
+        jumps = ((f50["r0_round"] + 1, f50["r0_round"] + 3, "v9_round's jump: the last text's (msx/v9k/v9text.asm), on every round"),
+                 (f50["r0_stload"] + 1, f50["r0_stload"] + 3, "st_load's: a RET after a text's frames, on every round (nothing is loaded in play)"),
+                 (f50["v9_mreq"], f50["v9_mreq"] + 1, "the map that was asked for: the key's 1 or the round before's"))
+        old = ((f50["SCNBUF"] + 160, f50["SCNBUF"] + 320, "the scene table behind round 8's two scenes: round 7's third"),
+               (code[0] + code[1], f50["M8_R1E"], "the room behind m8_ovl's code"),
+               (f50["M8_NQ"] + 256, f50["M8_NQE"], "the names' queue behind its list's end"),
+               (f50["KEYMAP"] + f50["P4_NKEY"], f50["R4_LDS"], "behind the last key: the loader's own stack, which has ended"))
+        self.assertTrue(g)
+        return jumps, old
+
+    def rules(self, build):
+        """the rules' page (segment 15): ({place: the piece that msx/v9k/v9gate4.asm r4_rul makes there}, the holes between the pieces and what the ticks keep)"""
+        end = build.rom[build.far(51)["FAR51_BANK"] * 8192:][:8192]
+        page = self.R.image(end[int.from_bytes(end[-2:], "little") - 0xA000:-2], build.rom)
+        off = build.far(10)["pga_fx"] - self.R.spec(self.R.SPEC8)[1]["RS5_10"]                                # (three zeros on rounds 5 to 8: msx/v9k/v9gate5.asm r5_ptc)
+        at = next(a for a, b in page.items() if a <= off < a + len(b))
+        page[at] = page[at][:off - at] + bytes(3) + page[at][off - at + 3:]
+        full = self.np.zeros(0x4000, bool)
+        for at, n in [(at, len(b)) for at, b in page.items()] + [(a, b - a) for a, b, _ in self.R.keeps(self.R.SPEC8)] + [(0x3000, 0x1000)]:
+            full[at:at + n] = True
+        return page, self.np.flatnonzero(~full)
+
     def page0(self, m):
-        """what stands below 2F00h in a picture and the first KB of the rules' code in a tick (the mapper's segments 9 and 15)"""
+        """the picture's page 0 and the rules' (the mapper's segments 9 and 15)"""
         import ctypes
         p = ctypes.cast(m.L.m_ptr(m.m, 9), ctypes.c_void_p).value
-        return self.np.frombuffer(ctypes.string_at(p + 9 * 0x4000, 0x2F00) + ctypes.string_at(p + 15 * 0x4000 + 0x140, 0x400), self.np.uint8)
+        return [self.np.frombuffer(ctypes.string_at(p + k * 0x4000, 0x4000), self.np.uint8) for k in (9, 15)]
 
-    def test_page_0_out_of_round_7(self):
-        """a round's own code below 4000h goes by the map on every way in (msx/v9k/v9map7.asm r4_in): until OC4 found it, round 8 out of round 7 ran on round 7's, and no picture on black layers told"""
+    def same(self, build, key, out):
+        """what is wrong with page 0 OUT beside the 8 key's KEY, both at a first tick: every byte below 2F00h that differs lies in a range of rest(); every piece of the rules' page is the ROM's"""
+        jumps, old = self.rest(build)
+        d = self.np.flatnonzero(out[0][:0x2F00] != key[0][:0x2F00])
+        bad = [f"{a:04X}h" for a in d if not any(x <= a < y for x, y, _ in jumps + old)]
+        page, _ = self.rules(build)
+        return bad + [f"the rules' {at + int(k):04X}h" for at, b in page.items() for k in self.np.flatnonzero(out[1][at:at + len(b)] != self.np.frombuffer(b, self.np.uint8))]
+
+    def to8(self, m):
+        m.stop_at("tk_go", fn=lambda q: q.peek("st_map") == 6)
+        self.assertIsNotNone(m.run(90.0), "round 8 does not begin")
+        m.go_on("tk_go")
+        return self.page0(m)
+
+    def test_page_0_by_every_way_in(self):
+        """a round's own code below 4000h goes by the map on every way in (msx/v9k/v9map7.asm r4_in): until OC4 found it, round 8 out of round 7 ran on round 7's, and no picture on black layers told.
+        Out of round 7, a new life, a new game after GAME OVER: page 0 is the 8 key's but for the ranges of rest(); F5's way is test_f5's"""
         m = self.new()
         self.S.enter(m, 8)
         self.first_tick(m)
         key = self.page0(m)
+        self.assertEqual(self.same(self.b, key, key), [])
+        m.run(1.5)
+        n = m.peek("lives")
+        m.poke("t_min", 0)
+        m.poke("t_sec", 1)
+        m.stop_at("tk_go", fn=lambda q: q.peek("lives") < n and q.peek("r_state") != 6)
+        self.assertIsNotNone(m.run(40.0), "no new life")
+        m.go_on("tk_go")
+        life = self.page0(m)
+        page, holes = self.rules(self.b)
+        self.assertEqual([q for q in self.same(self.b, key, life) if q[0] == "t"], [])                        # (the rules' page whole; the picture's has a round's work in it by now: its code:)
+        f = self.b.far(53)
+        code = [(at, n) for at, n in pieces(self.b.rom[f["FAR53_BANK"] * 8192:][:8192], f["m8_ovl"] - 0xA000)]
+        self.assertEqual([at for at, n in code if (life[0][at:at + n] != key[0][at:at + n]).any()], [])
+        m.poke("lives", 1)
+        m.poke("t_min", 0)
+        m.poke("t_sec", 1)
+        end = m.t + 40
+        while m.peek("st_round") and m.t < end:
+            m.run(0.05)
+        self.assertEqual(m.peek("st_round"), 0, "no GAME OVER")
+        m.run(3.0)
+        self.S.enter(m, 8)
+        self.first_tick(m)
+        self.assertEqual(self.same(self.b, key, self.page0(m)), [])
+
         m = self.new()
         self.S.enter(m, 7)
         self.first_tick(m)
         seven = self.page0(m)
         self.S.clear(m)
-        m.stop_at("tk_go", fn=lambda q: q.peek("st_map") == 6)
-        self.assertIsNotNone(m.run(60.0), "round 8 does not begin")
-        out = self.page0(m)
-        d = self.np.flatnonzero(out != key)
-        self.assertLess(len(d), 9, [f"{a:04X}h" for a in d[:20]])           # (a few operands that the picture writes itself)
-        self.assertFalse(((d >= 0x1900) & (d < 0x192A)).any() or (d >= 0x2F00).any(), d)     # (the hooks, the rules)
-        self.assertGreater(int((seven != key).sum()), 1500)                 # (the wrong one)
+        out = self.to8(m)
+        self.assertEqual(self.same(self.b, key, out), [])
+        w = lambda q, a: int(q[0][a]) | int(q[0][a + 1]) << 8                                                 # noqa: E731
+        f = {**self.b.far(34), **self.b.far(50)}
+        self.assertEqual([(w(q, f["r0_round"] + 1), w(q, f["r0_stload"] + 1)) for q in (key, out)], [(f["RTX_R"], f["X31_st_load"]), (f["s0_round"], f["RTX_RET"])])
+        self.assertEqual(int(out[0][f["RTX_RET"]]), 0xC9)
+        self.assertGreater(len(self.same(self.b, key, seven)), 1500)                                          # (the wrong one: round 7's own page 0)
+        q = [out[0].copy(), out[1].copy()]
+        q[0][f["M8_R1"] + 5] ^= 1
+        q[1][next(iter(page)) + 3] ^= 1
+        self.assertEqual(len(self.same(self.b, key, q)), 2)                                                   # (a byte of code of either page)
+
+    def test_nobody_reads_the_rest(self):
+        """the ranges of rest() that a round before fills, and the holes of the rules' page, full of noise at the first tick: the same pictures, sounds and ticks for twelve seconds of play"""
+        import ctypes
+        _, old = self.rest(self.b)
+        _, holes = self.rules(self.b)
+        self.assertGreater(len(holes), 100)
+
+        def play(noise, more=()):
+            m = self.new(1, 7)
+            self.S.enter(m, 8)
+            self.first_tick(m)
+            if noise:
+                p, r = ctypes.cast(m.L.m_ptr(m.m, 9), ctypes.c_void_p).value, self.np.random.default_rng(5)
+                for a, b, _ in (*old, *more):
+                    ctypes.memmove(p + 9 * 0x4000 + a, r.integers(0, 256, b - a, self.np.uint8).tobytes(), b - a)
+                for a in holes:
+                    ctypes.memset(p + 15 * 0x4000 + int(a), int(r.integers(0, 256)), 1)
+            c, seen = self.P.Course8(m, "quiet"), []
+            step = c.step
+
+            def tick():
+                if c.n % 6 == 0:
+                    seen.append(hash(m.picture().tobytes()))
+                return step()
+            c.step = tick
+            c.play(limit=360)
+            return seen, c.x, c.y, m.notes()
+        plain = play(False)
+        self.assertEqual(len(plain[0]), 60)
+        self.assertEqual(play(True), plain)
+        f = self.b.far(50)
+        self.assertNotEqual(play(True, ((f["SCNBUF"] + 80, f["SCNBUF"] + 160, "the second scene, which he comes to"),)), plain)      # (a range that is read)
 
     # --- the round and the way out
     def test_to_its_end(self):
@@ -379,6 +487,10 @@ class Played(unittest.TestCase):
         if not Path(p + ".far50.labels").exists() or Path(p + ".rom").stat().st_mtime < src:
             self.skipTest("no cheat build of this source")
         b = self.S.Build(p)
+        m = self.new(1, 0, b)
+        self.S.enter(m, 8)
+        self.first_tick(m)
+        key = self.page0(m)
         for keys, want in (((7, 1),), (6, 0)), (((7, 3),), (5, 5)):         # (F5 is row 7, bit 1; another key ends no round)
             m = self.new(1, 0, b)
             self.S.enter(m, 7)
@@ -396,6 +508,8 @@ class Played(unittest.TestCase):
                 seen.append(m.peek("st_map"))
                 if m.peek("st_map") and seen[-1] != now:
                     self.first_tick(m)
+                    if seen[-1] == 6:                                       # (round 8's own page 0, not round 7's: test_page_0_by_every_way_in)
+                        self.assertEqual(self.same(b, key, self.page0(m)), [])
             self.assertEqual(tuple(seen), want)
             self.assertEqual(m.notes(), "")
 

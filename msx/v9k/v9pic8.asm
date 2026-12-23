@@ -76,11 +76,9 @@ m8pc1:  rrca
         ld (de),a
         ld (m8_qp),de
         ret
-; Step oc5's: the two big robots' names, in the pictures whose layer A is theirs (M4_AR 1). DE = the queue's next free place, which it gives back (M8_NQE:
-; the queue's end; a byte must be left for the list's end). When m8_vf has just turned 1 (m8_vp is 3 in that picture) the layer is empty: the robots
-; whole. What the queue has no room for goes out by H8_ROB, in the same blank. (m8_left) = the lines that this blank has for names (msx/v9k/v9ram8.inc: what
-; a row takes); it takes off what it uses, and the ring's row waits for the next picture when nine are not left
-m8_rob: ret
+; (m8_rob, the two big robots' names in the pictures whose layer A is theirs: msx/v9k/v9boss8.asm. DE = the queue's next free place, in and out. When
+; m8_vf has just turned 1 (m8_vp is 3 in that picture) the layer is empty. Their names go out by H8_ROB, in the same blank, behind the queue; they take
+; off (m8_left), the lines that this blank has for names, what they use, and the ring's row waits for the next picture when nine are not left)
 
 m8_vw:  ld (hl),a               ; layer A changes hands with this picture: its bank and bank 3's colours, for its blank (M8_VI)
         push de
@@ -555,6 +553,23 @@ m8c1:   bit 7,(ix+0)            ; (there)
 m8c2:   ld de,LF_LEN
         add ix,de
         djnz m8c1
+        ret
+
+; --- a dome robot's own picture (msx/v9k/v9mach7.asm m7_ro1: IX = its record, HL = N7_ROBOT): HL = its records (A kept). One whose place stands above
+; the window's line N8_ROB_Y0 shows some of itself where the weapon's icon has one of bank 1's entries: the second ones do without it
+m8_rtop: push af
+        ld l,(ix+en_y-en_on)
+        ld h,(ix+en_y-en_on+1)
+        ld de,(camyw)
+        or a
+        sbc hl,de
+        ld de,-N8_ROB_Y0
+        add hl,de
+        add hl,hl               ; CY: above it
+        ld hl,N8_ROBTOP
+        jr c,m8rt1
+        ld hl,N8_ROBOT
+m8rt1:  pop af
         ret
 
 ; --- the turrets $1F, 34 of the 46 fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S a slot's five), behind the enemies (H4_L1)

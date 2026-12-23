@@ -82,6 +82,8 @@ E5_MK:     equ -15             ; +$2A: the slot + 1 of his shot of weapon 2 or 3
 E5_GS:     equ -14             ; the rest of its shot's sound ($34, $36; 0: none; $2A's, $2C's stays 0)
 E5_LF:     equ -13             ; its frame as it died (its gun is drawn there: only its body goes to frame 1)
 E5_K:      equ E6O-9           ; his shot that is asked about (0 to NSHOTS - 1)
+E5_FT:     equ E6O-8           ; two flashes at $2C's gun (msx/v9k/v9boss8.asm b8_fl), 2 bytes each: its shell's ticks left of three (0: none), + 128
+                                ;   once that one has struck: the flash stays as it was till the spark is gone; the shell's record / 16
 E5_B0:     equ E6O-15          ; the first of them: msx/boss6l.asm x_b6_init clears from here to E6_END
         if E5_B0 < B6_END+4
         error "msx/boss6_eq.inc: the V9990 edition's bytes reach b6_wt (msx/v9k/v9boss8.asm)"

@@ -80,7 +80,7 @@ class Arcade:
         self.cut = d.js["scenes"]["cut_camera_y"]
 
     def entries(self, ow, typ, code, pal, t, tur=None, fight=False):
-        """A cell's entries by pen. tur: a turret on the HUD's lines; fight: the robots' layer is on (the solids of 6F have their other records)."""
+        """A cell's entries by pen. tur: a turret or a dome robot on the HUD's lines; fight: the robots' layer is on (the solids of 6F have their other records)."""
         if ow and ow[0] == "c":
             q = self.m.solids[t].get(int(ow[1:])) or self.m.solids.get(t - 1, {}).get(int(ow[1:]))   # (taken in this tick: drawn, then gone)
             if q and pal != 15:
@@ -91,7 +91,7 @@ class Arcade:
         if typ == ST.LASER or typ == ST.SPIKE:
             r = S.ROW_FIRE if typ == ST.LASER else S.ROW_SPIKE
         else:
-            r = S.ROW_TURTOP if tur and pal != 15 else S.pal_row(code, 7 if code in MARK and pal == 6 else pal, typ)
+            r = {0x1F: S.ROW_TURTOP, 0x1C: S.ROW_ROBTOP}[typ] if tur and pal not in (4, 15) else S.pal_row(code, 7 if code in MARK and pal == 6 else pal, typ)
         e = 16 * self.bank_of[r] + self.rows[r]
         if ow and ow[0] == "c":
             for (p, pen), v in self.over.get(q[1] if q else None, {}).items():
@@ -119,6 +119,8 @@ class Arcade:
                 (_, _, _, _, oy), = self.d.rec(self.d.number(o["N8_TURRET"] + q0["frame"] - 1))
                 sy = q0["y"] + oy - cy - 36
                 tur = sy < o["N8_TUR_Y0"] or sy + 15 > o["N8_TUR_Y1"]
+            elif typ == 0x1C:                                                       # (the dome robot by its place)
+                tur = q0["y"] - cy - 36 < o["N8_ROB_Y0"]
             for code, pal, fx, fy, x, y, blink in cs:
                 sx, sy = x - cx, y - cy - 36
                 if sx <= -16 or sx >= 256 or sy <= -16 or sy >= 212:

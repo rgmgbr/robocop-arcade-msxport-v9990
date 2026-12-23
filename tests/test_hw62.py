@@ -2,10 +2,12 @@
 
 - the bank's own player (msx/sound.asm x_snd_tick, in the small Z80) gives the SCC and the PSG the same notes for the eleventh tune as for the fifth, the attract's
   $31: the same pitch and waveform on the same channel in the same ticks, over two loops and more, at 60 and at 50 Hz; louder alone, every channel by about as much;
-- the ten tunes before it, and their places, are test ROM 61's to the byte; the blob keeps its ten banks and stays below B800h in each;
+- the ten tunes before it, and their places, are test ROM 61's to the byte; the blob keeps its ten banks and stays below B800h in each: behind that stand other data (oc0, oc2b: the
+  Makefile's V9ROOMS, MUS), so all eleven tunes are played whole, at 60 and at 50 Hz, and no byte of theirs is read there; with an OPL the scores are others, in other banks, below B800h too;
 - the arrest asks for the eleventh without an OPL and for the fifth with any (msx/arrest9k.asm ar_s3, run): with an OPL 11 is the jingle's number."""
 import hashlib
 import math
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -15,7 +17,7 @@ sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tools/v9k/nf0")]
 import z80mini  # noqa: E402
 from test_eq1w import labels, newest  # noqa: E402
 
-TEN = "eb74d530c65932d79857e460dab618266d6718873a117d0caae74e05cd126692"      # the ten tunes and their rows as test ROM 61 has them
+TEN = "9406cc9f557e5d01e4b54ed199915be23f9b9be879503957c88d7f8065ec431e"      # the ten tunes, 6 KB a bank, and their rows as test ROM 61 has them (the same in 62 to 66)
 UP = 6.8            # dB: tools/msxmusic.py UP
 PAGE, LOOP = 6144, 768
 
@@ -30,13 +32,19 @@ class Player(z80mini.Z80):
         self.raw[0x8000:0x9800] = rom[s:s + 0x1800]
         self.raw[lab["RG9SAV"]] = 2 if pal else 0
         self.psg, self.sel, self.sp = [0] * 16, 0, 0xC800
+        self.tunes, self.at, self.high, self.read = range(lab["MUS_BANK"], lab["MUS_BANK"] + 10), None, set(), 0     # what is read of the tunes' banks: from B800h on, and at all
 
     def rd(self, a):
-        return self.raw[a & 0xFFFF]
+        a &= 0xFFFF
+        if 0xA000 <= a < 0xC000 and self.at in self.tunes:
+            self.read += 1
+            if a >= 0xA000 + PAGE:
+                self.high.add((self.at, a))
+        return self.raw[a]
 
     def wr(self, a, v):
         if a == self.lab["BANK_A000"]:
-            self.raw[0xA000:0xC000] = self.rom[v * 8192:v * 8192 + 8192]
+            self.raw[0xA000:0xC000], self.at = self.rom[v * 8192:v * 8192 + 8192], v
         elif a >= 0xC000 or 0x9800 <= a < 0x9900:
             self.raw[a] = v
         else:
@@ -143,8 +151,39 @@ class Blob(Built):
     def test_the_ten_tunes_before_it_are_as_they_were(self):
         m = self.lab["MUS_BANK"] * 8192
         self.assertEqual(self.lab["MUS_TUNES"], 11)
-        h = hashlib.sha256(self.rom[m:m + self.row(11)] + b"".join(self.row(n).to_bytes(3, "little") for n in range(1, 11)))
+        end = self.row(11)
+        h = hashlib.sha256(b"".join(self.rom[m + b * 8192:m + min(b * 8192 + PAGE, end)] for b in range(10)) + b"".join(self.row(n).to_bytes(3, "little") for n in range(1, 11)))
         self.assertEqual(h.hexdigest(), TEN)
+
+    def test_no_tune_is_read_from_b800h_on(self):
+        """the rooms behind the tunes: every tune whole, its loop too (build/rom/music_tab.inc tells how long), at 60 and at 50 Hz"""
+        text = next((d / "music_tab.inc" for d in (Path(self.p).parent, ROOT / "build/rom") if (d / "music_tab.inc").exists()), None)
+        if not text:
+            self.skipTest("no music_tab.inc")
+        long = [int(a) + int(b) for a, b in re.findall(r"^; tune \d+: .* intro (\d+) \+ loop (\d+) ticks", text.read_text(), re.M)]
+        self.assertEqual(len(long), 11)
+        for pal in (False, True):
+            for n, k in enumerate(long, 1):
+                p = Player(self.rom, self.lab, pal)
+                p.play(n, k + 40)
+                self.assertGreater(p.read, k // 4, n)
+                self.assertEqual(sorted(p.high)[:4], [], (n, pal))
+        rom, at = bytearray(self.rom), self.lab["MUS_BANK"] * 8192 + self.row(5)          # (a tune whose first voice goes on in the room is told)
+        a = int.from_bytes(rom[at + 6:at + 9], "little")
+        rom[at + 6:at + 9] = (a // 8192 * 8192 + PAGE + 16).to_bytes(3, "little")
+        p = Player(bytes(rom), self.lab)
+        p.play(5, 40)
+        self.assertTrue(p.high)
+
+    def test_the_fm_scores_are_others(self):
+        """with an OPL the tunes come from the pages of the sound bank's table at 17C8h (tools/mkrom.py, msx/opl4/player.asm OP_PGT): five bytes a page, its bank, from, up to, its place; FFh"""
+        t, rows = self.rom[self.lab["SND_BANK"] * 8192 + 0x17C8:], []
+        while t[0] != 0xFF:
+            rows.append(tuple(t[:3]))
+            t = t[5:]
+        self.assertTrue(4 < len(rows) < 12, rows)
+        m = self.lab["MUS_BANK"]
+        self.assertEqual([r for r in rows if m <= r[0] < m + 10 or not 0xA0 <= r[1] < r[2] <= 0xB8], [])
 
     def test_it_ends_in_the_tenth_bank(self):
         m = self.lab["MUS_BANK"] * 8192
@@ -158,8 +197,11 @@ class Blob(Built):
             for o in (6, 9):                                                    # each voice's first record, its loop's
                 a = int.from_bytes(head[4 + 8 * v + o - 4:4 + 8 * v + o - 1], "little")
                 self.assertTrue(at < a < 9 * 8192 + PAGE, a)
-        for b in range(10):
-            self.assertFalse(any(blob[b * 8192 + PAGE:b * 8192 + 8192]), "bytes at B800h on: the player never reads them")
+        for n in range(1, 12):                                                  # every tune's header, waveforms and voices stand below B800h of their banks
+            at = self.row(n)
+            head = blob[at:]
+            ends = [at + 68 + 32 * head[2] - 1] + [int.from_bytes(head[4 + 8 * v + o - 4:4 + 8 * v + o - 1], "little") for v in range(head[0]) for o in (6, 9)]
+            self.assertEqual([a for a in ends if a % 8192 >= PAGE or a // 8192 > 9], [], n)
         nxt = self.rom[m + 10 * 8192:m + 11 * 8192]
         self.assertTrue(any(nxt))                                               # (the next blob: the tunes' bank count is what mkrom gave them)
 
