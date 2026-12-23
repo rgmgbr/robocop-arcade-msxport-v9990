@@ -119,6 +119,10 @@ class Makefile(unittest.TestCase):
         for n in (13, 21):
             self.assertIn(f"--far msx/far{n}.asm", t)
 
+    def test_the_switchs_names_may_be_zero(self):
+        """a bank brought back makes its name 0 (msx: "if FAROUT21"): mkrom's check of labels at 0 must let it through, or no build with the bank in it ever ends"""
+        self.assertLessEqual({f"FAROUT{n}" for n in mkrom.FAROUTS}, mkrom.ZERO_OK)
+
     def test_who_names_a_bank_left_out(self):
         """every place of the source that calls into FAR13 or FAR21: none is reached in this edition as it is; a new one must bring its bank back (V9FAROUT), or say here why not"""
         got = {(f.name, m[1]) for f in (ROOT / "msx").rglob("*.asm") for m in re.finditer(r"^\s+ld a,FAR(13|21)_BANK", f.read_text(), re.M)}
