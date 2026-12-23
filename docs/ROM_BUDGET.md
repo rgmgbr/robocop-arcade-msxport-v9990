@@ -633,3 +633,54 @@ were never changed.
 - **FAR46's code has A000h-ABFFh and B800h-BFFFh, 5,120 bytes** (`ds 0B800h-$` before the second part). tools/mkrom.py stops the build when it reaches between them, and says so by name. `--span V7S=FARn:...` with another
   of the round's one-bank codes moves the sound's first part there.
 - What a later sound could take the same way: bank 126's start (2,818 bytes, before V9ZT), with bank 125's end.
+
+## Measured: V9990 edition, oc0, the room for round 8 (2026-12-23)
+
+- **12 whole banks are free: 173-179 (seven side by side), 39, 47, 58, 126 and 138** (before this step 138 alone), **and 91,967 bytes of places for packed streams:** 72,743 in the ends of other banks, 19,224 at the effects' banks' ends.
+  Round 8 asks for 12 banks and 45 KB.
+- **No bank of the rounds moved.** What went, and where it is now:
+
+| Bank | Held | Now |
+|---|---|---|
+| 173-179 | map 1's patterns, the first seven banks of `V9P`, which nothing but a set-up reads | seven ZX0 streams, `V1P0` to `V1P6`, 16,547 bytes (banks 131, 45, 41, 213, 124, 42, 213: `V9PATS`) |
+| 126 | `V9ZT`, map 2's streams | cut anew (tools/v9k/oc0/mkpat.py), each whole in one bank: `V2P0` 4,763 bytes (24), `V2P1` 4,280 (38), the list and the short ones `V9ZF` 963 (42): `V9PIECES` |
+| 58 | FAR32, the front's layer | the end of FAR15 (bank 41) |
+| 39 | FAR13, the ending as the V9958 draws it | out by a switch, below |
+| 47 | FAR21, maps 6 and 7's cage as the V9958 draws it | out by the same switch; cg_trim, the one routine of it that a round runs (round 2), stands at FAR2's end (msx/cagetrim.asm) |
+
+- **How a step takes the room** (the Makefile, above the rom rule: three lists, empty now, after all the lists of the rounds before):
+  - `V9R8BANKS`: whole banks. Code `FARn=!msx/v9k/x.asm`, the numbers going on from FAR49; data `NAME=file`, its banks side by side, NAME_BANK the first. The longest item takes 173 on;
+  - `V9R8BANK0`: the same for what begins with 64 zero bytes (tile maps);
+  - `V9R8TAILS`: ZX0 streams, `NAME=file.zx0`, unpacked by msx/v9k/v9tail.asm's ldt from NAME_BANK and NAME_AT, as `V9R5TAILS`. tools/mkrom.py takes the smallest place that holds a stream whole, in the list's order, so one more at the end moves none before
+    it; what no place holds goes over the effects' banks' ends. It prints the banks and places left.
+  - Tried with contents of round 8's size (five codes, a head of five banks, tile maps, a grid, ten streams of 46 KB): all in, no bank left, 45,887 bytes of places left, and nothing but empty bytes of the ROM before it is written.
+- **The places** (`V9ROOMS`; a place's name and its first byte, so that the code or data before it can still grow up to there; mkrom stops by that name when it does more):
+
+| Bytes | Bank, from | After |
+|---|---|---|
+| 20,480 | 144-153, 9800h each, one run | the ten banks of tunes, whose pages are 6 KB |
+| 5,120 | 2, 8C00h | round 1's map |
+| 4,672 and 4,352 | 171, 8DC0h; 170, 8F00h | round 1's head (`V9H`) |
+| 4,096 and 4,096 | 160, 8D00h; 157-158, 9800h each | FAR36; round 4's sounds |
+| 2,816 | 122, 8D00h | the last bank of the effects |
+| 2,560 each | 51, 40, 26, 9600h | FAR25, FAR14, the RAM's code |
+| 2,304 to 1,920 each | 34, 129, 123, 53, 52, 33, 162, 43, 161 | FAR8, the story, FAR43, FAR27, FAR26, FAR7, FAR38, FAR17, FAR37 |
+| 807 in all | 42, 45, 213, 41, 38, 24, 131, 124 | what the streams of this step left |
+
+- **A far bank that is out, and how it comes back.** `V9FAROUT ?= 13,21` in the Makefile, as `V9LATER` for the maps: take the number out and the bank stands where it stood, byte for byte test ROM 66's (tried: each alone and both). Nobody else has its place yet;
+  once `V9R8BANKS` has taken it, the item goes to another free bank by itself, and mkrom stops when there is none.
+  - **FAR13, the ending** (msx/far13.asm, tools/msxending.py): 3,891 bytes, bank 39. In it: the arcade's six states with their times, the credits' lines and their colours, the moves of the skyline. Its one caller, msx/far9.asm x_bonus for round 10, is not reached in
+    this edition: the game ends before it. Its picture (blob END, 12,878 bytes packed) was not in this edition's ROM before either.
+  - **FAR21, the cage** (msx/far21.asm, msx/cagevdp.asm): 5,017 bytes, bank 47. While it is out msx/pvload_far.asm lv_load returns at once: maps 6 and 7, whose cage would call it, draw theirs on the V9990.
+- **Against test ROM 66 these banks differ:** 24, 38, 42, 45, 124, 131, 213 (streams in their empty ends; in 45 also lv_load, 7 bytes), 28 (FAR2: cg_trim at its end and its call), 29 (FAR3, the front: 8,083 of 8,192 bytes), 41 (FAR15: 5,115 bytes of code, then a stream), 56 (FAR30: the
+  set-up's reader of the patterns, 121 bytes), 26 (the test's number); 39, 47, 58, 126 and 173-179 are empty.
+- **What could still be had, for round 9 and the ending** (measured where a figure stands, none built; in the order in which I would take them):
+  - `STORY` and `BPP` (banks 128-130, side by side): ZX0 streams already, 22,210 bytes, read by the front alone (msx/far15.asm zj). As `--stream`s they give three banks for 22 KB of the places. The price: zj must go from 9FFFh to 9800h of the next bank as ldt does, and the
+    story's and BEST PLAYERS' clocks must be held to the frame. With `BPD` (131, 5,194 bytes, plain, four readers in the front and the name entry) a fourth;
+  - the MSX2 edition's code, bank by bank, the way FAR21 went (its living part to another bank's end, `if` round its callers): in 24 games by chance through rounds 1 to 7, FAR25 ran 20 bytes (a table of returns), FAR11 20 and gave 402 to be read, FAR4 235, FAR14 417, FAR12 902, FAR17 1,077.
+    Those six live in about 3 KB: up to five banks. What a game by chance does not reach must be read in the source, and round 8's own rules asked for first (they stand in FAR10, FAR23, FAR27 and FAR28 as well);
+  - round 2's columns `V9P2` (249-253): 192 of 320 are different: two banks for an index that play would read once a column; three with half columns. It touches a reader that runs in play;
+  - `BIKE` (23, 24): about 160 of its bytes were read in those games: one bank, if its head is cut as `SPR`'s was;
+  - the tunes with copies from further back (`MUS`, 7 to 8 banks, om0's estimate): the sound must stay the same write by write;
+  - the cells of banks 195 and 231: read in none of 24 games, but round 1's and 2's tables of keys name some of them: not proven;
+  - small places not in `V9ROOMS`: 254 (2,032 bytes), 222 (1,982), 215 (1,536), 212 (1,152), 216 (802), 248 (452), and the ends of the OPL4's banks 61, 62 and 190 (2 KB each).

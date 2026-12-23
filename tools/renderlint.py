@@ -32,7 +32,7 @@ MODULES = {
     'B': 'lab lab6 bench/bobbench bench/bobrects bench/framesim',
     'R': 'vdp scroll vscroll_far tiles props fieldnb fojob budget bud_far enrows_far robosprites swfar sprinit '
          'sprinit_far scrinit_far pvdp pvload_far pvw2.inc bikevdp bike_ram.inc boom gren gncopy gren_ram.inc drumvdp '
-         'drum6 liftvdp cagevdp magvdp magfast magfast.inc magfast12 pressvdp press16 press_ram.inc mcell_far ed25pic '
+         'drum6 liftvdp cagevdp cagetrim magvdp magfast magfast.inc magfast12 pressvdp press16 press_ram.inc mcell_far ed25pic '
          'b5rob.inc rbjob.inc rbf23.inc rbfight.inc pieces pieces_r8 b4load10 omirror ebkind vqm10',
     'M': 'field crates fighters.inc far23 cgmeet.inc rjcmeet.inc far9 far13 far15 far17 far10 far16 far24 far2 far3 '
          'rtext m1far boss4 boss5 boss6 crane van ed209 hud far27',

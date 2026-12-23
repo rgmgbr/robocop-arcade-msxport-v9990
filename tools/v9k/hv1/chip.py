@@ -142,7 +142,7 @@ READS = {
     "vv_rdn": "map 2's arena, made before the van's fight", "vs1s": "as vv_rdn", "vs1r": "as vv_rdn", "vd_row": "the van's door", "vd_cell": "as vd_row",
     "vdk1": "as vd_row",
 }
-READS_P0 = {"2": "the van's arena (msx/v9k/v9vanr.asm vtn)", "4": "the windows (msx/v9k/v9shut4.asm s4_rd)", "3": "as round 4's"}
+READS_P0 = {"2": "the van's arena (msx/v9k/v9vanr.asm vtn)", "4": "the windows (msx/v9k/v9shut4.asm s4_rd)", "3": "as round 4's", "5": "as round 4's", "6": "as round 4's"}
 # (rule 8) registers written while the picture is drawn: (register, the round or None, the routine's label or None) -> why that is right
 ALLOW = {
     (13, "255.3", None): "the shooting range's lower half: on lines that look the same in both banks; shown right by a real machine (test ROM 56)",

@@ -5,7 +5,7 @@ against the other build's; the set-up's own time and its moment; the longest str
 seconds after the round's window is open.
 
 A way: the power-on; START on the title, at moments of BEST PLAYERS (the film's unpacking under way), of PRIME DIRECTIVES, in the film, on the logo and COMMAND.COM, and in the second attract;
-the test keys' rounds; a new game after a game over (the energy taken away), in the attract and out of the name entry; a new game after a round played by a test key.
+no key at all for two rounds of the attract (every picture, effect and FM write); the test keys' rounds; a new game after a game over (the energy taken away), in the attract and out of the name entry; a new game after a round played by a test key.
 Told, with exit 1: a byte of the V9990 that differs, a picture that differs, a set-up whose end moves by more than --most ms. The segments that differ are listed (the packed patterns' own)."""
 import argparse
 import re
@@ -102,6 +102,7 @@ WAYS = {
     "the film": lambda w: (w.go(26.5), start(w)),
     "COMMAND.COM": lambda w: (w.go(42.0), start(w)),
     "the second attract": lambda w: (w.go(60.0), start(w)),
+    "no key: two rounds of the attract": lambda w: w.go(112.0),
     **{f"round {k}'s key": lambda w, k=k: (w.go(12.0), start(w, k)) for k in (2, 4, 5, 7)},
     "a game over, a new game in the attract": lambda w: (w.go(12.0), start(w), over(w, 20.0), start(w)),
     "round 2's key, a game over, the name entered, a new game at once": lambda w: (w.go(12.0), start(w, 2), over(w, 3.0, 0x20), tap(w, 24.0), w.go(24.0)),
