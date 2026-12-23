@@ -79,6 +79,12 @@ def fracs(run):
     return out
 
 
+def flights(run):
+    """{tick: [the places of his shots]}"""
+    rows = (re.match(r"T (\d+) .*\| H (.*?) \| C", ln) for ln in (occom.J.RUNS / run / "trace.txt").read_text().splitlines())
+    return {int(r[1]): [tuple(int(v) for v in e.split()[1:3]) for e in r[2].split(";") if e.strip()] for r in rows if r}
+
+
 def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=None, build=None, die=False):
     b = build or Build(prefix)
     g, lg = b.g, Log()
@@ -98,6 +104,7 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
     if die:                                                                 # (from his death on MAME's ticks are not this trace's any more: the gun draw is left out)
         lost, ps = ({n: v for n, v in q.items() if n < end} for q in (lost, ps))
     fr = fracs(RUN[0]) if force and RUN[0] else {}
+    his_shots = flights(RUN[0]) if lost else {}
 
     def cell(a, v=None):
         if a >= 0x10000:
@@ -117,8 +124,16 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                 lg.end = f"map {m.peek('st_map')} at tick {n}"
                 break
             n += 1
-            for a, v in held:                                               # (no turn in this tick: as it was before it)
-                cell(a, v)
+            for hp, had, row, flew in held:                                 # (no turn in this tick: as it was before it; a shot of his that has met them in it flies on,
+                if cell(hp) != had:                                         # to where MAME has it)
+                    free = [g["shots"] + 8 * i for i in range(3) if m.peek(g["shots"] + 8 * i) == 255]
+                    here = [(m.peek(g["shots"] + 8 * i + 2, 2), m.peek(g["shots"] + 8 * i + 5, 2)) for i in range(3) if m.peek(g["shots"] + 8 * i) != 255]
+                    for x, y in his_shots.get(n, []):
+                        e = next((e for e in flew if e[0] != 255 and abs((e[2] | e[3] << 8) - x) <= 12 and abs((e[5] | e[6] << 8) - y) <= 12), None)
+                        if (x, y) not in here and e and free:
+                            m.poke(free.pop(0), *e[:2], x & 255, x >> 8, e[4], y & 255, y >> 8, e[7])
+                for a, v in row:
+                    cell(a, v)
             held = []
             c.n = n
             c.read()
@@ -189,7 +204,8 @@ def play(prefix, tr, force=False, gate=False, until=None, opl=0, noise=0, poke=N
                 k = o and next((p for p in c.objs if p.type == o["type"] and (p.x, p.y) == (o["x"], o["y"]) and p.slot != "robot"), None)
                 if k:
                     on, at = next((on, at) for name, on, at in c.blk if name == k.slot)
-                    held += [(on, cell(on))] + [(at + i, cell(at + i)) for i in range(1, g["SL_LEN"])]
+                    held.append((at + c.off["hp"], cell(at + c.off["hp"]), [(on, cell(on))] + [(at + i, cell(at + i)) for i in range(1, g["SL_LEN"])],
+                                 [[m.peek(g["shots"] + 8 * i + j) for j in range(8)] for i in range(3)]))
                     lg.H.append(n + 1)
             m.joystick(sum(KEYS.get(k, 0) for k in nx["k"]))
     except RuntimeError as e:
