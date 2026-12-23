@@ -1059,7 +1059,24 @@ m4r7:   ld l,a
         ld h,0
         add hl,de
         jp X31_ent_rec
-m4r5:   ld a,b                  ; ((legs x 9 + torso) x 2 + flash) x 2 + left
+m4r5:
+        if V9R7                 ; a punch ($15-$17, the table's 6-8) while he aims up, as in round 5 (msx/v9k/v9r5.asm m4r5): the legs $12,
+        ld a,e                  ; the torso a line lower on the walk's phases with bit 1; not in the air
+        cp 6
+        jr c,m4r9
+        ld a,(r_aim)
+        or a
+        jr nz,m4r9
+        ld a,b
+        cp 8
+        jr nc,m4r9
+        and 2
+        rrca
+        ld c,a
+        ld b,8
+m4r9:
+        endif
+        ld a,b                  ; ((legs x 9 + torso) x 2 + flash) x 2 + left
         add a,a
         add a,a
         add a,a

@@ -536,7 +536,7 @@ r7_names:                       ; (the interrupts off) the names blank, then the
         ld a,V7M_BANK
         call map8
         ld hl,V7_PLACE_A
-        ld de,V9_NT_B+128*N7B_ROW
+        ld de,0E000h+128*N7B_ROW        ; (V9_NT_B is its row 4)
         ld a,27
 r7n1:   push af
         ld a,7
