@@ -59,7 +59,7 @@ SIZE = {
     "PRS": "2*PR_LEN",                              # (jy2) map 4's presses: their fields are offsets, not names
     "ZT_AT": "ZT_END-ZT_AT",                         # (om0) the front's unpacker's block; its two entries lie inside it
     "tk_new": "1",                                  # (jy2) a byte, and the base of the m3_ bytes after it
-    "eb_tab": "EB_N*EB_LEN", "LF_RAM": "9*LF_LEN", "PCR": "1", "PCQ": "PC_SET+1", "FF_ST": "FF_MAX", "BITREV": "256", "VF_DL": "4*VF_DN",
+    "eb_tab": "EB_N*EB_LEN", "LF_RAM": "7*LF_LEN", "PCR": "1", "PCQ": "PC_SET+1", "FF_ST": "FF_MAX", "BITREV": "256", "VF_DL": "4*VF_DN",
     "DBM_S0": "DBM_LEN", "DBM_S1": "DBM_LEN", "DBM_S2": "DBM_LEN", "DBM_S3": "DBM_LEN",
     "DBM_SP": "DBM_N", "DBM_SY": "DBM_N", "PMJ": "PRS-PMJ", "H_BLK": "SDO_DF+10", "LVD": "5",
     "PAL_RAM": "96",                                # (M6b3) maps 2-7's palette under the grades (C900h-C95Fh)
@@ -70,6 +70,7 @@ SIZE = {
     "EX4": "EX4_N*EX4_L", "AR_BLK": "SL_LEN", "J4_HIT": "2*NSHOTS", "J4_GX": "3",   # (jy5) map 4's explosions and $29's block
     "EX5": "EX4_N*EX4_L", "J5_HIT": "3*NSHOTS", "J5_GX": "3", "G5_TL": "2",         # (nf2) map 3's the same
     "XS7_A": "XS_N2*SL_LEN", "XS7_B": "XS_N7*SL_LEN", "EX7": "EX4_N*EX4_L", "J7_HIT": "3*NSHOTS", "J7_GX": "3", "J7_SAV": "SL_LEN",   # (om4) map 5's
+    "J8_FM": "3*NSHOTS", "J8_W": "J8_WN", "J8_NS": "1", "J8_NW": "1", "W8_OFF": "1", "RB_TKG": "1",   # (oc4) map 6's
 }
 
 # Where a name lives: (maps, phase). Phases: "play" (the map's walk and its fights: the default), "van" (map 2's van
@@ -83,6 +84,7 @@ OWN_NAME = [
                                                    #   appends to VF_DL while it is set (F12c13: map 7's FF_MP7 under it)
     (r"AR_(?!BLK|BOX|LN|NC|CU).*", (4,), "boss"),
     (r"ST3.*|CL_.*", (3, 4), "play"),
+    (r"DBM_S[4-8]", (6,), "play"),                 # (oc4) five more on map 6, in the V9990 edition (msx/ram.inc)
     (r"DBM_.*", (5, 6), "play"),                   # (M6b3) the bombs' slots: map 5's, kept free on map 6 for M6b2
     (r"BU_.*|BF_.*", (5,), "play"),
     (r"LVD", (2, 3, 4, 5, 6, 7), "play"),          # LVD + 0-4: the VDP objects' shared box (msx/drum6.asm reads it)
@@ -110,7 +112,12 @@ OWN_NAME = [
     (r"H2_BLK", (2,), "play"),                     # (m2h) map 2's second slot H (msx/ram.inc: MAPRAM's free bytes there)
     (r"EX4|AR_(BLK|BOX|LN|NC|CU)|J4_HIT|J4_GX|G4_(X|WAS|TL)", (4,), "play"),  # (jy5) map 4's own bytes (msx/ram.inc EX4 on)
     (r"EX5|J5_(HIT|GX)|G5_(X|WAS|TL)|W5_\w+", (3,), "play"),  # (nf2, nf5) map 3's own bytes (msx/ram.inc EX5 on)
-    (r"XS7_[AB]|EX7|J7_(HIT|GX|MK|SAV)|W7_\w+", (5,), "play"),  # (om4) map 5's own bytes (msx/ram.inc XS7_A on)
+    (r"XS7_[AB]|EX7|J7_(HIT|GX|NB|SQ)|W7_\w+", (5, 6), "play"),  # (om4) map 5's own bytes (msx/ram.inc XS7_A on); (oc4) map 6's too
+    (r"J7_(MK|SAV)", (5,), "play"),
+    (r"B6_(SUS|RG|SVC|KQ)", ("v9958",), "play"),   # (oc4) map 6's fight on the V9958 (msx/boss6.asm, FAR20): not in this edition's ROM (oc2), whose
+                                                   #   own is msx/v9k/v9boss8.asm; the readers beside it are the V9958's jobs (OWN_FILE: boss6.asm)
+    (r"J8_\w+|W8_OFF|RB_TKG", (6,), "play"),       # (oc4) map 6's own (msx/ram.inc J8_FM on); RB_TKG, msx/far23.asm's RB_TK, is counted
+                                                   #   there by msx/v9k/v9gate5.asm r5_spw (if J8B: FAR51's build alone, map 6's)
     (r"h_rec2|tk_new", (2, 3, 4, 5, 6, 7), "play"),  # (jy2) the second pair's byte and her taker's first ticks: only map 2
                                                    #   sets them, but msx/ramx.asm x_h_step reads both on every map with a
                                                    #   pair: any other value there starts a second hostage (msx/far7.asm
@@ -121,7 +128,7 @@ OWN_NAME = [
     # (m2h2) sm2x: msx/shots.asm sm_m27 jumps to it on maps 2-7 only (after jr nz,sm_one, st_one 0)
     (r"clr_.*", MAPS, "clear"),
     (r"BP_.*", ("best",), "play"),                 # BEST PLAYERS (msx/far15.asm), in the map's RAM
-    (r"FR_.*|STY_.*|TXT_BUF", ("front",), "play"),  # the front and the story (msx/far2.asm), in the map's RAM
+    (r"FR_.*|STY_.*|TXT_BUF|FILM_[BT]|NZ_(ADR|RND)", ("front",), "play"),  # the front and the story (msx/far2.asm, msx/far3.asm), in the map's RAM
     (r"ZT_.*", ("front", "best"), "play"),       # (om0) the front's packed pictures (msx/v9k/v9zt.asm), in the same
 ]
 # A file's equates take the first owner its header (first three lines) names: a scene ("bonus round", "the ending",
@@ -133,7 +140,7 @@ OWN_FILE = {
     "rbfight.inc": ((5,), "play"), "rbjob.inc": ((5,), "play"), "rbf23.inc": ((5,), "play"),
     "far23.asm": ((5,), "play"), "far27.asm": ((5,), "play"), "van.asm": ((2,), "van"),
     "crane.asm": ((3,), "boss"), "far25.asm": ((3,), "boss"), "far17.asm": ((3,), "play"),
-    "lift_far.asm": ((4, 6, 7), "play"), "liftvdp.asm": ((4, 6, 7), "play"),
+    "lift_far.asm": ((4, 6, 7), "play"), "liftvdp.asm": ((4, 6, 7), "play"), "boss6.asm": (("v9958",), "play"),
 }
 # (M6b2b) With M6_ON 1 the dome robots walk map 6 too (msx/far6.asm ty_m6): their walk's names (these files' and BU_*,
 # the bursts') are maps 5 and 6's, in their M6_ON 1 homes (msx/equ.inc RBM_AT, RBM_B). --m6 lints that build.
@@ -246,8 +253,15 @@ ALLOW.update({frozenset((n, q)): "(om4) map 5's crowd in the tile cache's second
               for q in ("tc_tile", "tc_ref")})
 ALLOW.update({frozenset(p): "(om4) one byte under two names, checked by the build (msx/boss6.asm, msx/boss6_eq.inc)"
               for p in (("RJ_CH", "B6_RJCH"), ("SB_D", "B6_SBD"))})
-ALLOW.update({frozenset(("XS7_A", q)): "(om4) a name of map 6's fight (msx/boss6.asm; msx/rjcmeet.inc rjc_b6 reads it behind st_map 6)"
-              for q in ("B6_RG", "B6_KQ")})
+# (oc4) map 6's: the same table, by the same rule (msx/v9k/v9map8.asm is v9map7.asm once more)
+ALLOW.update({frozenset((n, "tc_ref")): "(oc4) map 6's bytes in the tile cache's second table, unused there in the V9990 edition (msx/ram.inc J8_FM)"
+              for n in ("W8_OFF", "J8_FM", "J8_W", "J8_NS", "J8_NW")})
+ALLOW.update({frozenset((n, "RB_BLK")): "(oc4) the blocks are map 5's alone in the V9990 edition: map 6's dome robots stand in the crowd's slots"
+              " (msx/far23.asm x_rb_tick: the ways in ask for the map)" for n in ("DBM_S4", "DBM_S5", "DBM_S6", "DBM_S7", "DBM_S8")})
+ALLOW[frozenset(("RB_TKG", "RB_TK"))] = "(oc4) one byte under two names, checked by the build (msx/far23.asm)"
+# (oc4) LF_LEN stands in msx/ram.inc now, so that the lifts' slots have a length here (7: map 7's; LVD takes the rest)
+ALLOW.update({frozenset(("LF_RAM", n)): "(oc4) map 4 has one lift: its presses take the slots from the third on (msx/equ.inc PRS)" for n in ("PRS", "r_gh")})
+ALLOW[frozenset(("LF_RAM", "front_mode"))] = "(oc4) the front's: msx/game.asm restart reads it before the map's set-up fills MAPRAM (GUARDED)"
 # (jy5) map 4's places in the RAM code (msx/equ.inc X4_): code, not data
 ALLOW.update({frozenset((n, "ram2_code")): "(jy5) a place in msx/ram2.asm's code itself: x_en_room's room, dead in the V9990 edition"
               for n in ("X4_BMC", "X4_EXS", "X4_EXF", "X4_EX7")})
