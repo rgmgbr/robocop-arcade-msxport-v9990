@@ -22,7 +22,7 @@
         include "v9k.inc"
         include "v9ram.inc"     ; the renderer's RAM (LINECNT, the gate's bytes)
         include "v9ram4.inc"    ; maps 4's and 3's memory
-        if J7B
+        if J78
         include "v9ram7.inc"
         else
         include "v9ram5.inc"
@@ -147,7 +147,7 @@ r5rm1:  ld e,(hl)
         ldir
         pop bc
         djnz r5rm1
-        if J7B
+        if J78
         ld hl,XS7_A             ; its first and third runs of crowd slots free, no explosion, no mark, its bytes 0 (the second run:
         ld bc,J7_END-XS7_A      ; msx/far7.asm sih7),
         else
@@ -350,7 +350,7 @@ s5_one:                         ; C = a record: CY made
         jr z,s5_mk
         or a                    ; (none)
         ret
-        if J7B == 0
+        if J78 == 0
 s5tk:   ld hl,sl_blk            ; the taker: the slot 0, his alone (msx/far6.asm tk_first, msx/ramx.asm x_h_step: his hostage, the next
         ld a,(hl)               ; record, is made after his first tick, in the same tick)
         or a
@@ -384,7 +384,7 @@ s5f1:   ld a,(hl)
         djnz s5f1
         or 1
         ret
-        if J7B == 0
+        if J78 == 0
 s5_cl:  ld hl,SB_ON+SB_NS
         ld b,SB_N-SB_NS
         endif
@@ -436,7 +436,7 @@ s5o1:   push bc
         ld a,(ix+SO_KIND)
         cp 2
         ld a,0
-        if J7B                  ; (map 5's $1B, kind 3, and its fighters, kind 5, stand from the start)
+        if J78                  ; (map 5's $1B, kind 3, and its fighters, kind 5, stand from the start)
         call c,s5_set
         else
         call nz,s5_set
@@ -484,7 +484,7 @@ s5g1:   ld (XG_SG),a
         call s5_far
         ld a,(ix+SO_KIND)
         cp 2
-        if J7B
+        if J78
         ret nc
         else
         ret z
@@ -1434,7 +1434,7 @@ g5_dy:  db 2, 208-8,2, 208+1,0FEh
 r5_grh:                         ; (msx/thrower.asm grt_h, by r5_tab; in the rules' page, FAR18 at A000h) IX -> a grenade's bullet, in flight or
         ld a,(ix+0)             ; rolling: NZ, it ends. No belt on map 3 (no cell 8Ch), round 7's bridge has one; his punch's spark and sound as on map 4. The tick it
         cp GR_ROLL+1            ; lands, its roll of 17 ticks from the x before its move (msx/gren4.asm grd_go, by the copy that map 3 keeps:
-        if J7B                  ; J5_GX); from then on it is an object with gravity (obj_after $76AE):
+        if J78                  ; J5_GX); from then on it is an object with gravity (obj_after $76AE):
         jp c,r7gr
         else
         jp c,X18_gr4_h-RS5_18
@@ -1521,7 +1521,7 @@ r5gr6:  ld a,(ix+0)             ; its last tick: the next one is its end, where 
         ld (ix+9),c
         endif
 r5gr7:
-        if J7B
+        if J78
 r7gr:   ld hl,r_state           ; (om5) its hits. As he dies it blows up on him too (obj_step5 $562C asks for his state 4 alone: MAME n7d1 163): the
         ld a,(hl)               ; shared code, which leaves him alone in his state 6, sees state 2 meanwhile (no punch in it)
         cp 6
@@ -2028,7 +2028,7 @@ j5r1:   ld a,c
         ret
 j5i_gr: ld a,(ix+0)             ; (ebu_mv) a grenade $1E: its gravity before its move, alive to 64 px out of the view on every side
         cp GR_FLY               ; (msx/v9k/v9gate4.asm j4i_gr)
-        if J7B
+        if J78
         jp c,J7_MV
         else
         jp c,eb_move
@@ -2220,7 +2220,7 @@ j5p4:   xor a
         call oph_at
         ld a,256-9
         ret
-        if J7B == 0
+        if J78 == 0
 ; --- (hw61) the clamps' push (CL_P: $FFB3C8, a signed byte in px, from the objects' last turn; it lives one tick) stands in his move, as the
 ; arcade's: before the view's edges, the probes of the ground and his shot. It takes the place of one step of his, by his state:
 ; - 0, on the ground: the walk's ($182D4). On the round's gun draw he has no move, and no push either ($17C24);
@@ -2445,7 +2445,7 @@ j5t2:   ld a,b
         jp X5_TE
 ; (nf5) task_17 runs after the objects' task: a bullet that one of them has just made has its whole tick in the same one, its move, the ground and his
 ; body, not its move alone. From an arm's length it hits him at once (MAME n5q 299, 535 to 544: it came a tick late here, or he had stepped out of it)
-        if J7B
+        if J78
 j5i_fm: ld a,XG_HB              ; (ebf_m) IX -> it, kept: at its own speed,
         ld hl,j7_sp
         call fx_far
@@ -2463,7 +2463,7 @@ j5i_fm: call eb_move            ; (ebf_m) IX -> it, kept
         cp GR_FLY
         ret nc                  ; (a grenade is an object, with a turn of its own)
         push ix
-        if J7B
+        if J78
         ld a,1                  ; (om5: J5_F3 ends through eb_update's end, where the robots' bombs have their tick: not now)
         ld (J7_NB),a
         call J5_F3
@@ -2502,7 +2502,7 @@ j7gn1:
         ld l,(ix+6)
         ld h,(ix+7)
         jp ebu_v
-        if J7B
+        if J78
 j7i_mv: cp 7                    ; (J5_GR) the boss's lob: 0.25 a tick downwards before its move, 7 at most ($7578)
         jr nz,j7mv1
         ld l,(ix+10)
@@ -2655,7 +2655,7 @@ J5_HS:     equ J5_AT+j5i_hs-j5_img
         error "msx/v9k/v9gate5.asm: j6_img meets t5_img"
         endif
 
-        if J7B
+        if J78
 ; a shot whose speed is not 22: the sniper's and the boss's cannon 64, the turrets' 16 (obj_muzzle's records), from its first move on: its
 ; maker writes the speed only after eb_fire (msx/far10.asm of_shot, msx/pjfire.inc). Here, in this bank: J5_FM's far call, IX -> it
 j7_sp:  ld a,(ix+0)
@@ -2966,7 +2966,7 @@ j5_hook: dw f6_call             ; FAR5's way into the type bank (msx/drumvdp.asm
         dw pg_air
         db 0C3h
         dw X10_pg_air_x-RS5_10
-        if J7B == 0
+        if J78 == 0
         dw sa_ax                ; (hw61) the clamps' push in the air
         db 0CDh
         dw cr_airx

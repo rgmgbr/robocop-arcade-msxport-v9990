@@ -32,7 +32,7 @@ THUGS = (0, -30, 8, 30)
 # {what: (the port's, the arcade's)}: build/archive/om1/rules.md 1.4 to 1.7. The MSX2 edition's numbers (om4 mended the troopers', the robots', the
 # turrets' and the spikes')
 KNOWN = {}                                                              # (the boss at 80 % of his size, mended by om5a)
-FLAGS = {"J4B": 0, "J5B": 1, "J7B": 1, "J5S": 0}                         # map 5's type bank (msx/far48.asm; tools/mkrom.py)
+FLAGS = {"J4B": 0, "J5B": 1, "J7B": 1, "J78": 1, "J8B": 0, "J5S": 0}     # map 5's type bank (msx/far48.asm; tools/mkrom.py)
 
 
 def long(prog, at):

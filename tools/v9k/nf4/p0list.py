@@ -29,7 +29,7 @@ ROUNDS = {5: ("FAR43", "FAR44", "FAR25", rul4.SPEC5),             # a round's ow
           7: ("FAR47", "FAR48", "FAR26", rul4.SPEC7)}            # and its boss's rules': every entry of theirs is a way in too; its rules' page
 TYPE5, TYPE, BOSS = ROUNDS[5][:3]
 ROOTS = {"v9k/v9gate5.asm": "FAR43", "v9k/v9gate7.asm": "FAR47"}   # (one source in two banks)
-FLAGS = {"FAR6": (0, 0, 0), "FAR40": (1, 0, 0), "FAR44": (0, 1, 0), "FAR48": (0, 1, 1), "FAR43": (0, 1, 0), "FAR47": (0, 1, 1)}     # J4B, J5B, J7B (tools/mkrom.py)
+FLAGS = {"FAR6": (0, 0, 0, 0, 0), "FAR40": (1, 0, 0, 0, 0), "FAR44": (0, 1, 0, 0, 0), "FAR48": (0, 1, 1, 0, 1), "FAR43": (0, 1, 0, 0, 0), "FAR47": (0, 1, 1, 0, 1)}     # J4B, J5B, J7B, J8B, J78 (tools/mkrom.py jxb)
 WAYS = {"j5_img", "t5_img", "j5_hook", "t5_ec"}                   # (its own labels that a build of these sources has)
 OTHERS = {"FAR6", "FAR40", "FAR24", "FAR36", "FAR46"}            # the other rounds' type banks and gates, and the drawing of round 7's boss: never at A000h in this round's ticks
 OTHER = OTHERS | {"FAR47", "FAR48", "FAR26"}
@@ -73,8 +73,8 @@ def choose(rnd):
 def kind(expr, bank):
     """S.v9k_kind, and the parts by a round's flag in a source that several banks are built from"""
     if bank in FLAGS:
-        v = dict(zip(("J4B", "J5B", "J7B"), FLAGS[bank]))
-        v["J5S"] = v["J5B"] - v["J7B"]
+        v = dict(zip(("J4B", "J5B", "J7B", "J8B", "J78"), FLAGS[bank]))
+        v["J5S"] = v["J5B"] - v["J78"]
         names = set(re.findall(r"[A-Za-z_]\w*", expr))
         if names and names <= set(v) and re.fullmatch(r"[\w\s()+|&=!-]+", expr):
             return ("", "off") if eval(expr, {"__builtins__": {}}, v) else ("off", "")           # noqa: S307 (these names and numbers alone)

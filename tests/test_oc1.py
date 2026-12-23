@@ -33,7 +33,7 @@ BAR, SPIKE, LASER, ROBOT, TURRET, BIG, ED, BIG5 = 0x11, 0x17, 0x18, 0x1C, 0x1F, 
 # {what: (the port's, the arcade's)}: build/archive/oc1/rules.md 1.1, 1.4 to 1.8. The arcade's last two are the most that MAME showed at once.
 KNOWN = {"a dome robot's box": ((0, -30, 8, 30), (0, -16, 8, 16)), "points a cell of the ENEMY bar": (6, 3), "the big robots' size, %": (80, 100),
          "weapon 3 breaks a bar": (0, 1), "a bullet on a laser's lamp rings": (1, 0), "dome robots at a time": (1, 10), "bombs at a time": (4, 9)}
-FLAGS = {"J4B": 0, "J5B": 0, "J7B": 0, "J5S": 0}                         # map 6's type bank is the MSX2 edition's: msx/far6.asm in FAR6
+FLAGS = {"J4B": 0, "J5B": 0, "J7B": 0, "J78": 0, "J8B": 0, "J5S": 0}     # map 6's type bank is the MSX2 edition's: msx/far6.asm in FAR6
 
 
 def long(prog, at):
@@ -176,7 +176,7 @@ class ArcadeRound8(unittest.TestCase):
         self.prog[PUNCH + TURRET] = 1                                   # another arcade: one difference more
         self.assertEqual(set(differences(port(src), arcade(self.prog))) - set(KNOWN), {"his fist on a spike or a turret"})
         mended = {**src, "boss6.asm": src["boss6.asm"].replace("        ld (b_step),a", "        ld a,3\n        ld (b_step),a"),       # ... and a port mended
-                  "far6.asm": src["far6.asm"].replace("        if J7B                  ; (om4) its boxes", "        if 1").replace("        if J7B\ntb_1c:", "        if 1\ntb_1c:")}
+                  "far6.asm": src["far6.asm"].replace("        if J78                  ; (om4) its boxes", "        if 1").replace("        if J78\ntb_1c:", "        if 1\ntb_1c:")}
         self.assertEqual(set(KNOWN) - set(differences(port(mended), arcade(PROG.read_bytes()))), {"points a cell of the ENEMY bar", "a dome robot's box"})
 
     def test_the_big_robots(self):

@@ -26,8 +26,8 @@ def records():
 
 
 def plain():
-    """msx/far6.asm as map 5 has it (msx/far48.asm: J4B 0, J5B 1, J7B 1, J5S 0): the other maps' lines out."""
-    flags = {"J4B": 0, "J5B": 1, "J7B": 1, "J5S": 0}
+    """msx/far6.asm as map 5 has it (msx/far48.asm: J4B 0, J5B 1, J7B 1, J78 1, J8B 0, J5S 0): the other maps' lines out."""
+    flags = {"J4B": 0, "J5B": 1, "J7B": 1, "J78": 1, "J8B": 0, "J5S": 0}
     out, keep = [], []
     for ln in (J.REPO / "msx" / "far6.asm").read_text().splitlines():
         code = ln.split(";")[0].strip()

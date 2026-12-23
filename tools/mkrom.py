@@ -757,12 +757,15 @@ def far_name(path, n: int) -> str:
 
 
 def jxb(name: str) -> str:
-    """msx/far6.asm is built once more for each round that has a type bank of its own: which one, as equates. J4B 1 in FAR40 alone, the
-    junk yard's (jy5), J5B 1 in FAR44, the narcotics factory's (nf2); (om2, om4) J7B 1 in FAR48, the OMNI headquarters', with J5B 1, whose
-    rules are the arcade's there too, and in FAR47, its gate's (msx/v9k/v9gate5.asm once more); (oc2) J8B 1 in FAR52, round 8's (map 6, OMNI's
-    own building). V9R8 1 in the banks of round 8 that are round 7's files once more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm)."""
-    return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in (("J4B", ("FAR40",)), ("J5B", ("FAR44", "FAR48")), ("J7B", ("FAR47", "FAR48")), ("J8B", ("FAR52",)),
-                                                              ("V9R8", ("FAR50", "FAR51", "FAR53"))))
+    """msx/far6.asm is built once more for each round that has a type bank of its own, msx/v9k/v9gate5.asm (its gate, its spawner, its places in the
+    code that runs from RAM) likewise: which one, as equates. J4B 1 in FAR40 alone, the junk yard's (jy5); J5B 1 where the narcotics factory's rules
+    hold, the arcade's (nf2: FAR44, om4: FAR48, oc4: FAR52). (om4; oc4 made two of the one switch) J78 1 where what the OMNI headquarters' round
+    mended holds, on its memory (msx/ram.inc XS7_A on): in its own banks and in round 8's; J7B 1 for what only the headquarters have (FAR47, FAR48);
+    (oc2) J8B 1 for what only round 8 has, map 6, OMNI's own building (FAR51, FAR52). V9R8 1 in the banks of round 8 that are round 7's files once
+    more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm)."""
+    on = {"J4B": ("FAR40",), "J5B": ("FAR44", "FAR48"), "J7B": ("FAR47", "FAR48"), "J8B": ("FAR52",), "J78": ("FAR47", "FAR48"),
+          "V9R8": ("FAR50", "FAR51", "FAR53")}
+    return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in on.items())
 
 
 def main(argv: list[str]) -> int:

@@ -34,7 +34,7 @@ R4S:       equ 0
         endif
 R4W:       equ 0
         endif
-J5S:       equ J5B-J7B          ; (om4) 1: with map 3's slabs and clamps
+J5S:       equ J5B-J78          ; (om4) 1: with map 3's slabs and clamps
         org FAR_AT
 j_ty_init:   jp x_ty_init       ; (x_game_init, the map's set-up) ty_idx
 j_ty_queue:  jp x_ty_queue-R4S  ; (sp_slot) its queue
@@ -473,7 +473,7 @@ x_ty_move:                      ; (en_move) x by its bounce while it has one, el
         call tr_of              ; -TR_MY or less or past 256 + TR_MY ($78EA: en_move's are 128); a killed one
         push hl                 ; in the air falls to the street in maps 1 and 5 (en_fall), and on the
         pop iy                  ; vertical maps anyone in the air has type $01's gravity and probes (o1_phys)
-        if J7B == 0             ; (om4: and on map 5)
+        if J78 == 0             ; (om4: and on map 5)
         ld a,(st_flags)
         rrca
         jr c,tm0
@@ -529,7 +529,7 @@ tm_in:
         else
         jr nc,tm_gone
         endif
-        if J7B == 0
+        if J78 == 0
         ld a,(st_flags)
         rrca
         jr nc,tm_y
@@ -2575,7 +2575,7 @@ o13_tick:                       ; its tick in FAR17 (msx/far17.asm x_o13, throug
 tr_1c:
         db 4, TF_WALL
         dw o1c_tick, 0
-        if J7B                  ; (om4) its boxes, for his shots, his fist and its touch, are its own: 32 px tall in every frame ($D334 and
+        if J78                  ; (om4) its boxes, for his shots, his fist and its touch, are its own: 32 px tall in every frame ($D334 and
         dw tb_1c, 0             ; $CCD0 by type 01Ch: $D6DA and $D0A0; the thugs' are $1B's entry): his standing shots go over it
         else
         dw tb_0f, 0
@@ -2595,7 +2595,7 @@ o1c_tick:                       ; its tick in FAR23 (msx/far23.asm x_o1c, throug
         ld hl,o1c23
         jp fx_far
         endif
-        if J7B
+        if J78
 tb_1c:  dw tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c, tbx1c
 tbx1c:  db 1, 0,-16,8,16
         endif

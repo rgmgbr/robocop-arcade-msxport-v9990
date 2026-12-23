@@ -1501,7 +1501,7 @@ w2n_on:
         call w2_bit
         ld (hl),0
         if J5B                  ; (nf5) map 3's, three groups (J5_HIT); (om4) map 5's (J7_HIT)
-        if J7B
+        if J78
         ld de,J7_HIT-sh_hit
         else
         ld de,J5_HIT-sh_hit
