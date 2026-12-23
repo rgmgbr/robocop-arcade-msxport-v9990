@@ -17,11 +17,11 @@ Marks: **V** verified (code, tables, runs), **I** inferred. W = ~/msxports-work/
 - **Seven lifts:** (480, 1768-1656), (288, 1656-1528), (480, 1528-1400), (288, 1400-1272), **the long one with stops** (384, 1272-760: stops at 1144, 1016, 888), (480, 760-632), (288, 632-488); then right on y 479.
 - **The round:** its text, TIME 5:00, tune $37, 75 spawn records. Who and what: 35 wall turrets $1F, 12 thugs $01, 11 dome robots $1C, 9 ceiling lasers $18 in groups of three, 4 throwers $1D, a spike $17, a bar $11: all of them drawn already in round 8. And four new ones, below.
 - **The set piece on the top floor,** in its order:
-  1. at camera x 465 the kidnapper $27 and the president $28 stand at x 736; at camera x 512 the boss point: the camera stops (515), the tune fades, $38 begins; the kidnapper drags the president off to the right;
+  1. at camera x 464 the kidnapper $27 and the president $28 stand at x 736; at camera x 512 the boss point: the camera stops (515), the tune fades, $38 begins; the kidnapper drags the president off to the right;
   2. **ED-209 with a missile pod, $25** (832, 479), energy 60: strides of 16 px, 208 px to the left and back; a burst of three shells every 48 ticks; at a stomp far from RoboCop a **homing missile $26**, near him a lob;
   3. it dies in 30 explosions; tune $39; the camera is free to the right, up to x 768;
   4. the kidnapper comes in from the right, shoots standing, goes back, **leans out beside the president for 16 ticks: the only moment he can be hit**; the president stops RoboCop's shots all the rest of the time;
-  5. the kidnapper dies: the clock stops, no jingle; the president walks to RoboCop, 48 px from him both stop, and they talk in a box: "[Nice shooting son ! / What's your name?]", "[Murphy, Alex Murphy!!]" (voice $4B), then STAGE BONUS, RESCUE PRESIDENT - 100000, STAGE CLEAR - 70000, ALL CLEAR - 100000;
+  5. the kidnapper dies (he falls and lies behind the president for 29 ticks; the clock stops when he is gone), no jingle; the president walks to RoboCop, 48 px from him both stop, and they talk in a box: "[Nice shooting son ! / What's your name?]", "[Murphy, Alex Murphy!!]" (voice $4B), then STAGE BONUS, RESCUE PRESIDENT - 100000, STAGE CLEAR - 70000, ALL CLEAR - 100000;
   6. the ending.
 
 **Measured by step ot1 on 2026-12-23** (tools/v9k/ot1; 21 runs of the arcade in MAME; V):
@@ -92,13 +92,17 @@ Round 8's table. Everything of the round is in the V9990's memory before the win
 Step ot0 makes the room. Estimated need: code four or five banks, the round's head five, grid and spawn list two, the voice and the effect one or two, the ending one; streams some 40 KB for the round and 13 KB for the ending.
 docs/ROM_BUDGET.md, "What could still be had, for round 9 and the ending", is the list it began with. What it found first:
 
-- **The head stays five banks of the cartridge, side by side.** Unpacked into the machine's memory it has no place: a round's set-up fills all 16 segments of a 256 KB machine, and the play reads the head from 30 places, 5.5 to 10 KB a second, with the interrupts on.
+- **The head cannot be unpacked into the machine's memory:** a round's set-up fills all 16 segments of a 256 KB machine, and the play reads the head from 30 places, 5.5 to 10 KB a second, with the interrupts on.
+- **So round 9 reads round 8's five banks as they stand and has at most two of its own right behind them.** Its records and entries go on behind round 8's under numbers that the reader's own sums carry into the new banks (a new record is 8192 + i, a new entry 16384 + j); each table's bank is a byte that the round's set-up writes. No read costs a T-state more in any round.
 - **Grid and spawn list take two banks** side by side (12,468 bytes; the grid alone is 11,193).
 - **Eight whole banks and 71 KB of places** were free after its first two commits.
 
 ### 3.5 The code
 
 Round 8's banks as the base. **Whatever serves rounds 8 and 9 with a table's difference is one copy,** if rounds 1 to 8 then play as in test ROM 67, tick for tick and dot for dot.
+
+ot1 read the rules against the arcade's round (its list: the build archive's ot1/rules.md): **the crowd's gate and rules (FAR51) and the types (FAR52) of round 8 can serve round 9 as they stand,** once the tests of map 6 in the shared banks let map 7 in and ten things are read from a table by the map: the solids' order, the ground's blocks, the walls, the lifts' columns, the turrets' border, the gate's floors, its pickups' widths, POWER's floors, the end without a cage's lift, the doors.
+Map 7 has nine heights with people where the gate's byte has room for eight floors. The port's model of ED-209 and its missile is the arcade's to the tick in eight fights; what the MSX2 edition's rules have otherwise is its size, the two men's part before the fight and the rescue.
 
 ### 3.6 The ending
 
