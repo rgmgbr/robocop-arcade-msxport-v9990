@@ -73,6 +73,8 @@ The V9990 edition's room (nf0, docs/ROM_BUDGET.md; no bank of the other blobs mo
   B7BFh it reads on from A000h of the bank after). Its last bytes stand at the start of a bank that a room keeps for a --blobtail, empty but for that
   tail; the rest at the end of what can be played (A000h-B7BFh) of FARn, a --fill, which takes the bank before for it (what stood there takes FARn's).
   FARn's code stays under it, and may go on from B800h (ds 0B800h-$). NAME_BANK, NAME_AT: its first byte's place. NAME=file: the start of the kept bank alone.
+  (oc2) A later map that is played again without its old place: its grid and its list as --fill M<n>=.../map<n>_map.bin (which this tool has just
+  written) and S<n>=.../spawn<n>.bin, so that nothing of the rounds before moves; its rows in the tables are then the played maps'.
 - (oc0) --farout 13,21: far banks left out until their round comes (as --far - in their places; FAROUT13 1 in rom.inc for the code that must know), and
   --late NAME[+K]: a room (NAME=~N; +K its bank K alone) or a FARn left out, whose banks only the --fills after --then take: those before it stay where they are. A later round's
   banks go after --then, so nothing of the rounds before moves for them, and a bank brought back (its number taken out of --farout) gets its place again by itself.
@@ -757,8 +759,10 @@ def far_name(path, n: int) -> str:
 def jxb(name: str) -> str:
     """msx/far6.asm is built once more for each round that has a type bank of its own: which one, as equates. J4B 1 in FAR40 alone, the
     junk yard's (jy5), J5B 1 in FAR44, the narcotics factory's (nf2); (om2, om4) J7B 1 in FAR48, the OMNI headquarters', with J5B 1, whose
-    rules are the arcade's there too, and in FAR47, its gate's (msx/v9k/v9gate5.asm once more)."""
-    return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in (("J4B", ("FAR40",)), ("J5B", ("FAR44", "FAR48")), ("J7B", ("FAR47", "FAR48"))))
+    rules are the arcade's there too, and in FAR47, its gate's (msx/v9k/v9gate5.asm once more); (oc2) J8B 1 in FAR52, round 8's (map 6, OMNI's
+    own building). V9R8 1 in the banks of round 8 that are round 7's files once more: FAR50 (msx/v9k/v9map7.asm) and FAR53 (msx/v9k/v9mach7.asm)."""
+    return "".join(f"{k}:\tequ {int(name in f)}\n" for k, f in (("J4B", ("FAR40",)), ("J5B", ("FAR44", "FAR48")), ("J7B", ("FAR47", "FAR48")), ("J8B", ("FAR52",)),
+                                                              ("V9R8", ("FAR50", "FAR51", "FAR53"))))
 
 
 def main(argv: list[str]) -> int:
@@ -1020,6 +1024,7 @@ def main(argv: list[str]) -> int:
             argv = argv[:k] + argv[k + 2:]
         else:
             k += 1
+    back = {m for m in later if any(name == f"M{m}" for name, _ in fills)}     # (oc2) a later map that is played: its grid and its list among the --fills
     while "--blobhi" in argv:
         i = argv.index("--blobhi")
         name, path = argv[i + 1].split("=", 1)
@@ -1328,6 +1333,7 @@ def main(argv: list[str]) -> int:
         print(e, file=sys.stderr)
         return 1
     fill_at = [(name, None if path[0] in "~!" else Path(path), fill_to[name]) for name, path in fills]
+    blob_at = [r for r in blob_at if r[0] not in fill_to]       # (oc2: a later map that is back; its old place went to the --fills)
     far_banks, nb = [], fresh                   # (ROOM1) the far banks: in a row from far_bank below the
     for n in range(len(fars)):                  # sound's bank; the others after the last blob and the
         if n in far_in:                         # strips' fresh banks (none of them moves), never in a bank
@@ -1389,7 +1395,7 @@ def main(argv: list[str]) -> int:
         print(e, file=sys.stderr)
         return 1
     if poison:                                  # (nf0) a later map's rows in the tables keep the numbers of before, so that no
-        for num in later:                       # byte of those banks changes (no reader: nobody plays it); here the marker's
+        for num in later - back:                # byte of those banks changes (no reader: nobody plays it); here the marker's
             bank_of[f"M{num}"] = bank_of[f"S{num}"] = stub_bank
 
     def blob_last_bank(bname):                  # (m2g) --blobtail's bank: the blob's last
@@ -1464,9 +1470,11 @@ def main(argv: list[str]) -> int:
     xbank = "FAR6_BANK" if len(fars) >= 6 else "0"
     far_names = {far_name(f, n) for n, f in enumerate(fars)}
     boss_bank = {2: "FAR8", 4: "FAR11", 3: "FAR25", 5: "FAR26", 6: "FAR20", 7: "FAR22"}  # each map's boss bank (F8c: map 3's crane, FAR25; F10d2: map 5's, FAR26; M6c: map 6's robots, FAR20; F12b1: map 7's $25, FAR22)
+    if "FAR53" in far_names:                    # (oc2) the V9990 edition: map 6's with its drawing there (msx/v9k/v9mach8.asm)
+        boss_bank[6] = "FAR53"
     boss_real = {far_name(f, n) for n, f in enumerate(fars) if f}    # (a reserved bank, "-", holds no boss)
-    type_bank = {m: f for m, f in ((4, "FAR40"), (3, "FAR44"), (5, "FAR48")) if f in far_names}     # (jy5, nf2, om2) maps with a type bank of their own
-    boss_real |= {boss_bank[m] for m in later if m in boss_bank and not poison}     # (nf0: a later map's row as it was)
+    type_bank = {m: f for m, f in ((4, "FAR40"), (3, "FAR44"), (5, "FAR48"), (6, "FAR52")) if f in far_names}     # (jy5, nf2, om2, oc2) maps with a type bank of their own
+    boss_real |= {boss_bank[m] for m in later - back if m in boss_bank and not poison}     # (nf0: a later map's row as it was)
     for num in range(2, 8):
         if num in st_rows:
             mcols, nrec, has_s, mrows = st_rows[num]
@@ -1480,7 +1488,7 @@ def main(argv: list[str]) -> int:
             lines.append(f"        ds 17, 0           ; map {num}: not converted yet")
     st_text = "\n".join(lines) + "\n"
     for n, f in enumerate(fars):                # (nf0) a later map's boss bank as a number: the stubs' lint knows its name, and
-        if far_name(f, n) in {boss_bank.get(m) for m in later}:     # nobody reads that row
+        if far_name(f, n) in {boss_bank.get(m) for m in later - back}:     # nobody reads that row
             st_text = st_text.replace(f"{far_name(f, n)}_BANK", str(far_banks[n]))
     (out.parent / "stages.inc").write_text(st_text)
     # sd_tab (msx/sdinit_far.asm x_sd_init, in FAR19 since F5x3): maps 2-7's solids, their bank and address at 8000h (0: none)

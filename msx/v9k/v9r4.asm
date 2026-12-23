@@ -127,16 +127,21 @@ m4z3:   call X31_ce_wait        ; the last cell copied
         jp map8
         if V9R7
         ds M4_F35-$,0
-m4_f35: ld a,FAR45_BANK         ; (om2) HL = a routine of FAR45's (FAR35's entries, round 7's: msx/v9k/v9map7.asm)
+m4_f35: ld a,M7_FA              ; (om2) HL = a routine of FAR45's (FAR35's entries, round 7's: msx/v9k/v9map7.asm)
         else
 m4_f35: ld a,FAR35_BANK         ; HL = a routine of FAR35's
         endif
         jp fx_far
-m4_pcq: call H4_CAM
+m4_pcq:
+        if V9R8
+        jp H4_CAM               ; (oc2: no names come in yet: the rows are step oc5's)
+        else
+        call H4_CAM
         ld a,(M4_AR)            ; (the arena's layers are its own: no columns)
         or a
         ret nz
         jp X31_cols_queue
+        endif
 m4_vsc: ld de,SWRAM+M4_SCSW7    ; (m4_vi's; HL on their bytes, B 0) bank 2's entries 7 and 12
         ld c,3
         ldir
@@ -229,6 +234,29 @@ m4b_e:  org m4b_o+(m4b_e-m4b_s)
         dw X31_st_line, m4c_e-m4c_s
 m4c_o:  org X31_st_line
 m4c_s:
+        if V9R8
+; (oc2; docs/V9990_ROUND8_PLAN.md 3.1) the building's: both layers with the camera, layer B the whole scenery, layer A what stands before the crowd (the
+; beams, the spikes, the two robots at the end). The names' ring is 64 x 64 (512 x 512 dots), the whole width always there: only rows come in
+m4_cam: xor a                   ; (one place alone: the walk's)
+        ld (M4_AR),a
+        ld hl,(cam_y)
+        ld de,36
+        add hl,de
+        ld (camyw),hl
+        ld a,h
+        and 1
+        ld h,a
+        ld (M2_NYREG),hl
+        ld (M2_NYREG+2),hl
+        ld hl,(cam_x)
+        inc h
+        ld (camxw),hl
+        ld (tmpw),hl
+        call m4c3
+        ld (nxreg),de
+        ld (nxreg+2),de
+        ret
+        else
         if V9R7
 ; (om2b; build/archive/om3/format.md 4, 5) the front's scroll is the camera itself, the back's 192 + camxw / 4, both y scrolls the window's first
 ; line in the world. From the camera's last place on (V7_XB) the boss's: layer A at its empty rows, layer B at his place's names, the stretch of the
@@ -311,6 +339,7 @@ m4_cam: ld hl,(cam_x)
         ld h,a
         ld (M2_NYREG+2),hl
         ret
+        endif
         endif
         if $ > X31_cell_send
         error "msx/v9k/v9r4.asm: piece 3 reaches cell_send"
@@ -890,6 +919,9 @@ m4h_e:  org m4h_o+(m4h_e-m4h_s)
 m4i_o:  org X31_scn_check
 m4i_s:
 m4_scn: ld de,(camxw)
+        if V9R8
+        ld c,M7_SC0             ; (oc2: one scene; those of the round's floors are step oc5's)
+        else
         if V9R7
         ld c,M7_SC0             ; the scene by the camera (the boss's place keeps the last one); they count from 4 (msx/v9k/v9shut4.asm s4_pen)
         ld hl,V4_SCN1-1
@@ -910,6 +942,7 @@ m4_scn: ld de,(camxw)
         sbc hl,de
         jr nc,m4s2
         inc c
+        endif
 m4s2:   ld a,(X31_scn_cur)
         cp c
         jr z,m4s3
@@ -1218,6 +1251,15 @@ m4c3:   ld a,l                  ; HL = a scroll: E = its low 3 bits, D = its nex
         if V9R7
 ; (om2b) round 7's (build/archive/om3/format.md 4): both layers' 16 tiles of a column on the name rows 32-63 (the world's y 256 on), the maps and the
 ; tiles in one bank: the front's map 2 bytes a place, the back's one
+        if V9R8
+m4_col: pop de                  ; (oc2) blank: the round's names are step oc5's
+        xor a
+        ld b,64
+m4co6:  ld (de),a
+        inc de
+        djnz m4co6
+        jp X31_cq_have
+        else
 m4_col: ld a,V7M_BANK
         call map8               ; (cols_queue's IX kept)
         ld a,(cqd)
@@ -1288,6 +1330,7 @@ m4co2:  ld bc,0
         pop bc
         djnz m4co1
         jp X31_cq_have
+        endif
         else
 m4_col: ld a,(cqd)
         ld c,a
@@ -1479,6 +1522,9 @@ m4wx3:  ld a,b
         ret z
         ld hl,r4_wpx35
         jp m4_f35
+        if V9R8
+        ds M7_CUT-$,0           ; (oc2: the room that round 7's columns take above)
+        endif
         if V9R7
         if ($ != M7_CUT) | (m4o3 != M7_ONE)
         error "msx/v9k/v9r4.asm: m4_cut or m4_one off msx/v9k/v9ram7.inc's M7_CUT, M7_ONE"
@@ -1576,7 +1622,7 @@ m4hf4:  pop hl
 m4hf2:
         if V9R7
         ld hl,r7_hudq49         ; (om4c) HI's digits in a block fewer: msx/v9k/v9hud4q.asm with V9R7 1
-        ld a,FAR49_BANK
+        ld a,M7_FM
         call fx_far
         jr m4hf4
         else

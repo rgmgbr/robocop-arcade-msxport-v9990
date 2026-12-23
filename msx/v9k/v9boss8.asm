@@ -1,0 +1,128 @@
+; msx/v9k/v9boss8.asm (FAR53, in msx/v9k/v9mach8.asm; oc2, 2026-12-23): map 6's two robots, $2A v2 and $2C v2, on the V9990: the boss point, the fight's
+; frame and the clear (t02_map6 $980E), msx/boss6.asm's part of the rules without that file's work on the V9938 and the V9958 (its homes, its
+; loader, its jobs, its waits for them). Their logic, their hits, the touch, the voices and the ENEMY bar's choice are msx/boss6l.asm's in FAR29,
+; which both editions share; their records are msx/boss6_eq.inc's B6O and C6O, in the tile cache's room (this edition has no tile cache).
+;
+; Nothing here waits for a picture: they are drawn from their records once a picture (step oc5).
+b6_l29: ld a,FAR29_BANK         ; HL = an entry of the logic's (msx/far29.asm: FAR_AT the spawn, +3 a tick, +6 the bar; BC spent)
+        jp fx_far
+
+x_b6_vt:
+        ld a,(ED_PH)
+        or a
+        jr nz,b6v_on
+        ld hl,(cam_y)           ; (phase 0) the boss point: the camera at y 256 and x >= 128 (the arcade's $100 and $180)
+        ld de,256
+        or a
+        sbc hl,de
+        ret nz
+        ld hl,(cam_x)
+        ld de,128
+        or a
+        sbc hl,de
+        ret c
+        ld a,(ED_PH+2)          ; (bm_on: a crates' explosion under way keeps its bytes, ED_PH + 2 on)
+        or a
+        ret nz
+        ld a,1
+        ld (ED_PH),a
+        ld a,MQ_FADE            ; the tune fades (task_01 $2B88)
+        ld (mus_q),a
+        ld hl,0
+        ld (B6Q_T),hl
+        xor a                   ; (msx/boss6l.asm b6_damage reads it: 0, their hits' flash is always asked for)
+        ld (B6_END),a
+b6v_lk: ld a,0Fh                ; every lock (the arcade's $FFB540 |= $0F)
+        ld hl,cam_blk
+        or (hl)
+        ld (hl),a
+        ret
+b6v_on: cp 2
+        jr nc,b6_fight
+        call b6v_lk
+        ld hl,(B6Q_T)
+        inc hl
+        ld (B6Q_T),hl
+        ld de,63
+        or a
+        sbc hl,de
+        ret c
+        ld a,2                  ; T + 63: the boss tune ($38: the MSX's 2) and boss6_spawn (their first tick T + 64)
+        ld (ED_PH),a
+        ld (mus_q),a
+        ld hl,FAR_AT
+        call b6_l29
+        ld hl,FAR_AT+6          ; (hud_enemy_init: the bar, its cell the energy >> 3)
+        call b6_l29
+        ld (b_hp),a
+        srl a
+        srl a
+        srl a
+        jr nz,b6v1
+        inc a
+b6v1:   ld (b_step),a
+        ld a,1
+        ld (b_on),a
+        ret
+b6_fight:
+        cp 3
+        jr nc,b6_clr
+        xor a                   ; (state 4) the locks 0 every tick
+        ld (cam_blk),a
+        ld hl,FAR_AT+3          ; their tick, hits, touch, points and voices: A = those still there
+        call b6_l29
+        or a
+        call z,b6_gone          ; neither there
+        ld hl,FAR_AT+6
+        call b6_l29
+        ld (b_hp),a
+        ret
+x_b6_wo:                        ; msx/enemies.asm en_step sends the street slot's tick here (bb_call) when st_bbank is set, ED_PH is 2 or more and
+        ld hl,et0               ; VN_WO is not 0, which is no count of a van's on this map: the tick goes on from et0 (its ret goes back to
+        push hl                 ; bb_call, which maps FAR again)
+        ld a,FAR_BANK
+        jp mapa
+x_b6_feed:                      ; (the V9958's job)
+        ret
+b6_clr: ld a,0Fh                ; phase 3, the clear: the locks, then ED-209's (msx/far2.asm x_ed_clr: RoboCop holsters his gun, the sounds, the
+        ld hl,cam_blk           ; shutter, the award, fg_next)
+        or (hl)
+        ld (hl),a
+        jp clear_far2
+b6_gone:                        ; (t02_map6's state 4 once boss_pair_bar finds neither robot) the clock stopped once, every enemy projectile gone
+        ld a,(t_run)            ; (proj_clear, objs_end_clear); stage_clear_go once no explosion is left (obj_find_type)
+        or a
+        jr z,b6g1
+        xor a
+        ld (t_run),a
+        ld hl,eb_tab
+        ld de,EB_LEN
+        ld b,EB_N
+b6g0:   ld (hl),0
+        add hl,de
+        djnz b6g0
+        ld a,FAR27_BANK         ; (the bombs' own slots too: msx/far27.asm dbm_clr)
+        ld hl,dbm_clr27
+        call fx_far
+b6g1:   ld a,(sl_blk)           ; an explosion left (msx/weapons.asm x_ex_spawn's two slots)
+        ld hl,sl_blk+SL_LEN
+        or (hl)
+        ret nz
+        ld a,3                  ; stage_clear_go ($99E6): the clock stopped, the music, the jingle's sequence (msx/far2.asm x_ed_clr), ENEMY off
+        ld (ED_PH),a
+        ld a,MQ_STOP
+        ld (mus_q),a
+        ld a,1
+        call sfx
+        xor a
+        ld (b_on),a
+        ld (t_run),a
+        ld (clr_ev),a
+        ld h,a
+        ld l,a
+        ld (clr_vt),hl
+        ld a,(vbl_count)
+        ld (clr_vl),a
+        ld a,0FFh
+        ld (h_e),a
+        ret

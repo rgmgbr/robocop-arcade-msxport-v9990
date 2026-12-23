@@ -48,7 +48,11 @@ j_r4_scon35: jp r4_none         ; (the arrest's two: round 4's alone)
 j_r4_scof35: jp r4_none
 j_r4_set35:  jp r4_set
 j_r4_d4i35:  jp r4_d4i
+        if V9R8
+j_r4_lcl35:  jp r4_lcl          ; (oc4: by its rules' page, as round 7's)
+        else
 j_r4_lcl35:  jp r7t_lcl
+        endif
 r4_jt2: jp r4_rs                ; (msx/v9k/v9ram4.inc: r4_rs35 on)
         jp r4_solb
         jp r4_hud
@@ -89,7 +93,7 @@ r4_in:                          ; (page 0 on the BIOS, IM 2 and the bonus round'
         call r4_f34
         ld a,(sh_8)
         push af
-        ld a,5                  ; map 5's set, as at the front's end (msx/v9k/v9boot.asm v9b_fend), its store's keys left
+        ld a,M7_MAP             ; map 5's set, as at the front's end (msx/v9k/v9boot.asm v9b_fend), its store's keys left
         ld (v9_mreq),a          ; out (fl_go's way: r0_stload's jump on a RET)
         ld hl,(r0_stload+1)
         ld (X34_RTX_JSV),hl
@@ -103,7 +107,7 @@ r4_in:                          ; (page 0 on the BIOS, IM 2 and the bonus round'
         ld (r0_stload+1),hl
         pop af
         call map8
-        ld a,5
+        ld a,M7_MAP
         ld (st_map),a           ; (the text's, rt_text)
         ld hl,ld_key            ; the loader's turns in the text's frames: r0_stkey, which FAR34's fl_key calls for a key
         ld (r0_stkey+1),hl      ; (RTX_KEY below RTX_END: one always left)
@@ -271,8 +275,13 @@ r4d9:   pop af
 r4_end:                         ; (FAR34's fl_go: the clear's text over, the display black; page 0 on its RAM, IM 2)
         ld a,MQ_STOP            ; the arcade's $01 as the texts' black begins (round 4's: jy9)
         ld (mus_q),a
-        ld hl,X34_fl_award      ; 50,000 (msx/far2.asm award_tab; fl_award gives st_map x 10,000)
+        ld hl,X34_fl_award      ; 50,000 (msx/far2.asm award_tab; fl_award gives st_map x 10,000), round 8's 60,000
         call r4_f34
+        if V9R8 = 0
+        ld hl,r4_in35           ; (oc2) round 8: its text, its set, its restart (this file once more, FAR50; never back)
+        ld a,FAR50_BANK
+        jp far_go
+        else
         di                      ; the game ends here in this build
         call r4_off
         xor a                   ; no map's set is loaded for the next game: map 1's whole (msx/v9k/v9rset.asm v9_mapset)
@@ -286,6 +295,7 @@ r4_end:                         ; (FAR34's fl_go: the clear's text over, the dis
         ld hl,X34_m2_rec        ; the record's name entry or the front (never back)
         ld a,FAR34_BANK
         jp far_go
+        endif
 
 r4_set:                         ; (FAR30's mp_stm, page 0 on the renderer's RAM, map 5's sites written) map 5's page 0: the
         ld hl,0                 ; renderer's copied into segment R4_SEG, 2 KB a turn
@@ -298,14 +308,16 @@ r4s1:   push bc
         djnz r4s1
         ld hl,r4_ovl            ; its pieces over it (msx/v9k/v9r4.asm)
         call m4_lay
-        ld hl,FAR_AT            ; the round's own objects' (msx/v9k/v9mach7.asm)
-        ld a,FAR49_BANK
+        ld hl,m7_set49          ; the round's own objects' (msx/v9k/v9mach7.asm)
+        ld a,M7_FM
         call fx_far
+        if V9R8 = 0
         ld hl,FAR_AT            ; the boss's (msx/v9k/v9boss7.asm)
         ld a,FAR46_BANK
         call fx_far
+        endif
         ld hl,r5_rulf           ; the rules' page (msx/v9k/v9gate7.asm)
-        ld a,FAR47_BANK
+        ld a,M7_FG
         call fx_far
         ld de,M4_GMAP1          ; the hit flash's tables (GT0: r4_grn's, when it is first asked for)
         ld b,GT1/256+40h
@@ -507,7 +519,7 @@ r4_tg:                          ; The V9958's tile cache keeps no books on this 
         ld (tc_get),a
         ret
 r4_tgi: ld a,(st_map)           ; (msx/far6.asm tgi_img with this map's number)
-        cp 5
+        cp M7_MAP
         ret z
         ld a,i                  ; (P/V: the interrupts' state)
         di
@@ -531,6 +543,9 @@ r4_names:                       ; (the interrupts off) both layers' names 0 (7C0
         otir
         ret
 r7_names:                       ; (the interrupts off) the names blank, then the boss's place's into layer B's first rows, which the walk never shows:
+        if V9R8
+        jp r4_names             ; (oc2: map 6 has no such place)
+        else
         call r4_names           ; the switch is the scrolls' alone (msx/v9k/v9r4.asm m4_cam)
         call r4_ce
         ld a,(sh_8)
@@ -554,6 +569,7 @@ r7n1:   push af
         jr nz,r7n1
         pop af
         jp map8
+        endif
 r4_ce:  ld hl,X34_fl_ce
         jp r4_f34
 r4_ncmd:

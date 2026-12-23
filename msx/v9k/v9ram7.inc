@@ -61,8 +61,21 @@ M7_OV:     equ M7_R3+30         ; (om4d) CY: a line has more than 16 sprites,
 M7_E0:     equ M7_OV+4          ;   the explosions' first entry,
 M7_OVL:    equ M7_OV+8          ;   its loop: from the line at HL on, B lines, A 16
 m7_b5:     equ M7_W5+4          ; (om5b) not 0: the boss stands in the picture being made (msx/v9k/v9boss7.asm). 1: on the window, nothing goes behind those behind him
-r7_hudq49: equ FAR_AT+3         ; (FAR49) the HUD's quick way, round 7's (msx/v9k/v9hud4q.asm with V9R7 1)
-r7_rob49:  equ FAR_AT+6         ;   and a robot of msx/v9k/v9mach7.asm m7_bot's for the boss's drawing (msx/v9k/v9boss7.asm b7_rbt)
+        if V9R8                 ; (oc2) round 8: this file, msx/v9k/v9map7.asm and v9mach7.asm once more, in banks of its own: FAR50 for FAR45, FAR53 for FAR49,
+M7_MAP:    equ 6                ;   behind the entries of a map's boss bank there
+M7_FA:     equ FAR50_BANK
+M7_FM:     equ FAR53_BANK
+M7_FG:     equ FAR51_BANK
+m7_set49:  equ FAR_AT+9
+        else
+M7_MAP:    equ 5                ; the map (st_map),
+M7_FA:     equ FAR45_BANK       ;   the bank of its page 0, its loader and its flow, the bank of msx/v9k/v9mach7.asm, its gate's
+M7_FM:     equ FAR49_BANK
+M7_FG:     equ FAR47_BANK
+m7_set49:  equ FAR_AT           ; (M7_FM) its pieces laid,
+        endif
+r7_hudq49: equ m7_set49+3       ;   the HUD's quick way, round 7's (msx/v9k/v9hud4q.asm with V9R7 1)
+r7_rob49:  equ m7_set49+6       ;   and a robot of msx/v9k/v9mach7.asm m7_bot's for the boss's drawing (msx/v9k/v9boss7.asm b7_rbt)
 M7_SC0:    equ 4                ; X31_scn_cur's first scene (msx/v9k/v9r4.asm m4_scn: 4, 5, 6)
 M7_CUT:    equ 11D0h            ; CMDB's command to the V9990
 M7_ONE:    equ 10C5h            ; (om5b) m4_one's loop: B less 1 men of the list, HL -> before the first one's pointer

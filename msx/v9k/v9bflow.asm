@@ -127,13 +127,17 @@ fb_end: ld hl,r4_in35           ; the round's end (page 0 on the BIOS, the round
 f35c:   ld a,FAR45_BANK         ; (om2) round 6's to round 7 the same way (msx/v9k/v9map7.asm)
         jr f35b
 f35:    ld a,(st_map)           ; HL = an entry of FAR35's; (nf2) on map 3 the same entry of FAR41's (msx/v9k/v9map5.asm), (om2) on map 5
-        cp 5                    ; of FAR45's (msx/v9k/v9map7.asm)
+        cp 5                    ; of FAR45's (msx/v9k/v9map7.asm), (oc2) on map 6 of FAR50's
         jr z,f35c
+        cp 6
+        jr z,f35d
         cp 3
         ld a,FAR41_BANK
         jr z,f35b
 f35a:   ld a,FAR35_BANK
 f35b:   jp fx_far
+f35d:   ld a,FAR50_BANK
+        jr f35b
 
 m4_rnd:                         ; (m2_rnd: a round's start on the maps with map 2's shutters, interrupts off, page 0 on its
         ld a,(st_map)           ; RAM) map 4's, (nf2) map 3's: FAR35's, FAR41's r4_rnd, then Z; else ED_PH's test

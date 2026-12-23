@@ -147,6 +147,10 @@ r4_oc:  cp 4                    ; of that round's own bank (msx/v9k/v9map5.asm, 
         cp 3
         ld a,FAR41_BANK
         jr z,r4ob1
+        ld a,(st_map)           ; (oc2) map 6's: FAR50 (msx/v9k/v9map8.asm)
+        cp 6
+        ld a,FAR50_BANK
+        jr z,r4ob1
         ld a,FAR45_BANK
 r4ob1:  jp fx_far
 

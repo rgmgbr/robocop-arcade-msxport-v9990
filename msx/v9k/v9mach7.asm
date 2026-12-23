@@ -33,6 +33,11 @@ V9R7:      equ 1                ; (msx/v9k/v9hud4q.asm)
         endif
 
         org FAR_AT
+        if V9R8                 ; (oc2) round 8's: the map's boss bank (tools/mkrom.py boss_bank), its three entries first (msx/far25.asm's order)
+j_vb_tick:   jp x_b6_vt         ; (msx/ed209.asm through bb_call) the boss point, the fight, the clear
+j_vb_feed:   jp x_b6_feed       ;   the V9958's job: none here
+j_van_wo:    jp x_b6_wo         ; (msx/enemies.asm en_step's van path) the street slot's tick goes on
+        endif
         jp m7_set               ; FAR_AT+0 (FAR45's r4_set, at the set's load: page 0 on V9_SEG, R4_SEG's copy made and msx/v9k/v9r4.asm's pieces
                                 ;   over it; every register free but IX, IY)
         jp r4_hudq              ; FAR_AT+3 (page 0's m4_hfx: a changed HUD)
@@ -112,6 +117,7 @@ m7s3:   ld de,SHOT_LEN
 ; --- the stair flights: whoever stands behind one is hidden by its covering cells, sprites of the flight's own picture in front of him (format.md 4,
 ; 7): one for each cell of the flight's grid that a piece of anybody behind it touches, everybody but the explosions (m7_at on). They are drawn at the
 ; table's end, as any object, then turned to their place before those (msx/v9k/v9pic4.asm r4_solb's way). DE = the flight's table (T7_cov.inc)
+        if V9R8 = 0             ; (oc2: map 6 has no flight that hides anybody)
 m7_cov: ex de,hl
         ld e,(hl)
         inc hl
@@ -249,6 +255,7 @@ m7c5:   ld bc,16
         ld hl,CELLBUF
         ldir
         ret
+        endif
 m7_ent: ld h,0                  ; L = an entry: HL -> it (DE spent; Z kept)
         add hl,hl
         add hl,hl
@@ -264,7 +271,11 @@ m7_ent: ld h,0                  ; L = an entry: HL -> it (DE spent; Z kept)
 ; their sparks and the robots' bombs, each group for itself when one of it stands on such a line, go to the table's end for this picture, behind the
 ; solids, the shots last of all. (The crowd's gate counts the men, the machines, the covering cells and the explosions: msx/v9k/v9gate5.asm.) Rounds 4
 ; and 5 move the enemies' shots alone (msx/v9k/v9pic4.asm r4_solb). Not while the boss hides somebody (msx/v9k/v9boss7.asm b7_cam)
-m7_end: ld a,(nsat)
+m7_end:
+        if V9R8
+        ld a,(m7_at)            ; (oc2: none: the shots begin behind the explosions)
+        else
+        ld a,(nsat)
         push af
         ld hl,(camxw)           ; a flight on the window? Its covering cells
         ld de,-(M7_CX0+112)
@@ -283,6 +294,7 @@ m7n2:   call c,m7_cov
         sub b
         ld hl,m7_at
         add a,(hl)
+        endif
         ld (g_ebs),a            ; the shots begin behind the covering cells, his own first (g_ebe, their end: m7_bmb's)
         ld a,(m7_b5)            ; (om5b) the boss stands there: the table's last entries are who is behind layer A. An entry in front of it past those
         dec a                   ; would be hidden by theirs where he hides them (openMSX; no manual says): nothing gives way, and they lose what is lost
@@ -434,7 +446,9 @@ m7_dn:  ld a,(hl)               ; two marks at HL less E
         if LINECNT & 255
         error "msx/v9k/v9mach7.asm: LINECNT does not start a page"
         endif
+        if V9R8 = 0
         include "T7_cov.inc"    ; m7_cv0, m7_cv1 (tools/v9k/om2/mkv9p7.py)
+        endif
 
 ; ======================================================================================================================
 ; the round's own objects (build/archive/om3/format.md 7), each in its place of the list: what stands in front of what is measured on the arcade's lists
@@ -676,6 +690,9 @@ m7b3:   ex de,hl
 ; --- behind the grenades (H4_L3): the floor's spikes, the bridge's lights
 m7_l3:  ld a,(nsat)             ; (om4d) the grenades' group ends here (m7_end)
         ld (m7_ge),a
+        if V9R8
+        ret                     ; (oc2: the spikes, the lasers and the lift cages of map 6 are step oc5's)
+        else
         ld bc,3*256+M7_SPK
         ld ix,m7_fit+4*M7_SPK
         call m7_ff
@@ -759,19 +776,26 @@ m7_lit: dw 775                  ; each light: the camera as it comes, its first 
         dw 1135
         db 0
         dw 1423
+        endif
 
 ; --- behind the enemies (H4_L1): the turrets, the robots with their fire, the police car
-m7_l1:  ld bc,3*256
+m7_l1:
+        if V9R8 = 0             ; (oc2: map 6's 34 turrets are step oc5's)
+        ld bc,3*256
         ld ix,m7_fit
         call m7_ff
         ld bc,7*256+6
         ld ix,m7_fit+4*6
         call m7_ff
+        endif
         ld a,(RBM_AT+2*(SL_LEN-1))              ; (msx/far23.asm RB_BLK, RB_ON: two blocks from en_type on, then the two en_on)
         ld ix,RBM_AT-1
         call m7_rob
         ld a,(RBM_AT+2*(SL_LEN-1)+1)
         ld ix,RBM_AT-1+SL_LEN-1
+        if V9R8
+        jp m7_rob
+        else
         call m7_rob
         ld hl,(camxw)                           ; the car at (295, 479), its roof light by an_phase (msx/v9k/v9map7.asm r4_rnd)
         ld de,295+P4_CAR_X1
@@ -785,6 +809,7 @@ m7_l1:  ld bc,3*256
         ld hl,295
         ld de,479
         jp M4_OBJ
+        endif
 m7_rob: or a                    ; a robot: its fire over its open picture, then itself; both green in the tick after a hit alone (MAME n7s 2358, n7n 1341)
         ret z
         ld a,(ix+en_hid-en_on)
@@ -811,6 +836,7 @@ m7r3:   dec a
         jp M4_OBJ
 
 ; --- the fixed fighters (msx/fighters.inc: FF_ST a byte a record, FF_S its slot's five): B records from C on, IX -> their places
+        if V9R8 = 0
 m7_ff:  ld h,FF_ST/256
         ld a,c
         add a,FF_ST&255
@@ -911,6 +937,7 @@ m7_fit: dw 535,383, 439,351, 583,383, 727,479, 743,479, 759,479, 1031,335       
         dw 1095,335, 1159,335, 1383,335, 1431,335, 1479,335, 1543,335
         if ((FF_ST+13)/256 != FF_ST/256) | (EB_N != 20) | (en_type != en_on+1)
         error "msx/v9k/v9mach7.asm: the fixed fighters' or a block's bytes moved"
+        endif
         endif
 
 ; --- a gunman with the flamethrower ($01, $02, their gun 6: h7_om8, IX = his slot): his own records in place of the types' table's, green while his hit's
@@ -1021,7 +1048,7 @@ h7s1:   ld a,(hl)
         djnz h7s1
         ret
 h7s2:   ld hl,m7_sh
-h7_far: ld a,FAR49_BANK
+h7_far: ld a,M7_FM
         jp fx_far
 h7_osh: ld a,(ix+0)             ; (msx/v9k/v9r.asm obj_shots, IX = a place of the table) CY: not one of weapon 0's and 1's: free (FFh),
         cp 48                   ; or weapon 2's or 3's, which it would draw as weapon 0's
@@ -1041,6 +1068,7 @@ h7_lft: ld a,(nsat)             ; (om4d; H4_LIFT, behind RoboCop) the grenades' 
         ret
 h7_end: ld hl,m7_end            ; the list is whole
         jr h7_far
+        if V9R8 = 0
 h7_cv:  ld a,(hl)               ; (M7_CV, m7_cov's) HL -> B entries of the table: the cells of the flight's grid that each touches into h7cvm, a
         inc hl                  ; byte a row: 40h the first column, 1 the seventh (80h: left of the grid), the first byte the row above it
         inc hl
@@ -1111,6 +1139,10 @@ h7cvt:  db 80h,40h,20h,10h,8,4,2,1,0
 h7cvm:  ds 8,0
         if (h7cvt/256) != ((h7cvm+8)/256)
         error "msx/v9k/v9mach7.asm: h7_cv's bytes cross a page"
+        endif
+        if (h7_cv != M7_CV) | (h7cva+1 != M7_CVA) | (h7cvb+1 != M7_CVB) | (h7cvm != M7_CVM)
+        error "msx/v9k/v9ram7.inc: M7_CV or its three are not msx/v9k/v9mach7.asm's"
+        endif
         endif
 ; --- an enemy's shot past the gunmen's bullets (IX = it, kept): msx/v9k/v9r4.asm m4_bul
 h7_eb:  ld hl,m7_eb
@@ -1193,8 +1225,8 @@ h7f8:   jp h7p1
         if $ > M7_R1E
         error "msx/v9k/v9mach7.asm: the first piece passes its room in page 0"
         endif
-        if (h7_cq != M7_CQ) | (h7_qw != M7_QW) | (h7_cv != M7_CV) | (h7cva+1 != M7_CVA) | (h7cvb+1 != M7_CVB) | (h7cvm != M7_CVM)
-        error "msx/v9k/v9ram7.inc: M7_CQ, M7_QW, M7_CV or its three are not msx/v9k/v9mach7.asm's"
+        if (h7_cq != M7_CQ) | (h7_qw != M7_QW)
+        error "msx/v9k/v9ram7.inc: M7_CQ or M7_QW are not msx/v9k/v9mach7.asm's"
         endif
         if M7_Q & 255
         error "msx/v9k/v9mach7.asm: the copies' queue does not start a page"

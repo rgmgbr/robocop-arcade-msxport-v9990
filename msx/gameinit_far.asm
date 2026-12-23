@@ -41,8 +41,13 @@ gi_d42:
         ld b,5
         jr z,gi_d43
         bit 7,a                 ; (om2) the 7 key: round 7 (the OMNI headquarters, map 5), its text first
-        jr nz,gi_d4
         ld b,7
+        jr z,gi_d43
+        ld a,1                  ; (oc2) the 8 key (the matrix's row 1, bit 0): round 8 (OMNI's own building, map 6), its text first
+        call kb_row
+        rrca
+        jr c,gi_d4
+        ld b,8
 gi_d43:
         ld a,LIVES
         ld (st_carry+4),a
