@@ -230,7 +230,7 @@ class Picture(unittest.TestCase):
     def picture(self, run, a, b, patch=None, arcade=False):
         """r8pix.py's check of the ticks A to B of a recording, or of a course; .most: the most flashes of ED-209's gun in one picture"""
         c = self.patched(self.P.Check(PRE), patch)
-        c.drift, c.most = 0.37 if run.startswith("n8") else 0.0, 0
+        c.drift, c.most = 0.0 if run == "back" else 0.37, 0
         flash = range(c.o["N8_EDFL"], c.o["N8_EDFL"] + 12)
 
         def note(objs, grid):
@@ -260,6 +260,14 @@ class Picture(unittest.TestCase):
         c = self.picture("back", 3040, 3060)
         self.assertEqual(([q[1] for q in c.res if q[3]], dict(c.err), c.most), ([], {}, 2))
         c = self.picture("back", 3040, 3060, {("b8f1", -1): ("c0", "c9")})
+        self.assertTrue([q[1] for q in c.res if q[3]])
+
+    def test_where_the_layer_changes_hands(self):
+        """down lifts 6 and 5 with both of them alive: the camera's y over 512 and back many times, the robots' names wiped and made again, one of them a picture later; then up to where they show"""
+        c = self.picture("deep1", 2880, 3230)
+        self.assertEqual(([q[1] for q in c.res if q[3]], dict(c.err)), ([], {}))
+        self.assertGreater(min(c.arn["the walk's layer"], c.arn["the walk's layer kept, the robots' rows not yet wiped"], c.seen["a robot waits"]), 4)
+        c = self.picture("deep1", 2880, 3230, {("m8v1", -5): ("3e0f", "af00")})                             # (nothing wiped)
         self.assertTrue([q[1] for q in c.res if q[3]])
 
     def test_a_wrong_picture_is_told(self):
