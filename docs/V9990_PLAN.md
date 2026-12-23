@@ -12815,3 +12815,21 @@ port's known differences, each with a byte changed; tools/v9k/oc1/ocfail.py puts
 long: that takes its replay on these runs with the drawing's records.
 
 **Corrected in docs/ARCADE_ANALYSIS.md:** $18 (his bullets pass the beam, no fist, where its explosion stands), $2C and $2A (the bar's cell, the death's frame, what rings, the lift).
+
+## OCS (2026-12-23): round 8's sound: the laser's beam; the round's way in and out on the OPL4's wire; no test ROM
+
+The round's one sound that the ROM did not have, and the sound's checks for eight rounds. What rests on the round's rules (who fires when, with everybody in) is held against MAME's runs once more when they are in (step oc6).
+
+**What it is now:**
+- **The lasers are heard** ($27; tools/v9k/ocs/mkr8sfx.py): 0.766 s of the arcade's 0.973 from the same capture, at the same scale and in the same slot as every effect, priority 1, volume 2, with a fade over its last 25 ms, where it stands 10 dB under its hum. One bank of its own, 47 (`R8S`).
+- **The checks know the round:** hswire.py asks for eight rounds; tools/v9k/ocs/r8snd.py (r7snd.py on step oc1's runs, by oc2's r8cmp.py), r8keys.py and r8keys.tcl (a MAME run's keys in openMSX); the key timelines of tools/openmsx_game.tcl can press 8 and 9.
+
+**Verified (V):**
+- **V [OCS] on the arcade's ticks:** with MAME's keys (n8t to tick 700) every one of the 26 beams is asked for on the arcade's tick, with an OPL4 and without, begins within 12 ms, and every sample is the ROM's. Two of them never begin, because a spike or an explosion asks in the same tick; a third without an OPL4, under a voice.
+- **V [OCS] the level** (openMSX, the same run; r7ear.py): its loudest 50 ms over the arcade's own 1.4 dB under round 1's way with an OPL4, 3.0 without; its neighbours there +0.8 to +1.8, and -1.2 to +0.2. The scale is the same (22 dB for all); 41 % of the arcade's beam lies above 3.9 kHz, where the port's effects end.
+- **V [OCS] the passages** (hspass.tcl, hswire.py --check, openMSX): a game by F5 through all eight rounds: each start-up is round 1's write by write, round 8's tune ($35) 3.9 s after it, the name entry's 0.54 s after its own; nothing that docs/HW_OPL4.md does not have.
+- **V [OCS] no command of the arcade's in round 8 ends in an empty row** (tests/test_ocs.py; six tests, each shown to refuse a fault).
+
+**For step oc5:** the olive robot's shots are silent under its own stomp, as round 7's boss's were: what to write is in docs/HW_OPL4.md, section 7.
+
+**Inferred (I):** no real machine has played it. The sound takes the way of the other effects: nothing in it is new to a machine.

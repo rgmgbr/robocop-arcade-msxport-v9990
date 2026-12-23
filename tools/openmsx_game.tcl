@@ -87,6 +87,7 @@ proc rg_press {keys} {
     set r8 0
     set r4 0
     set r0 0
+    set r1 0
     foreach k [split $keys ""] {
         switch -- $k {
             R { set r8 [expr {$r8 | 0x80}] }
@@ -102,14 +103,18 @@ proc rg_press {keys} {
             5 { set r0 [expr {$r0 | 0x20}] }
             6 { set r0 [expr {$r0 | 0x40}] }
             7 { set r0 [expr {$r0 | 0x80}] }
+            8 { set r1 [expr {$r1 | 0x01}] }
+            9 { set r1 [expr {$r1 | 0x02}] }
         }
     }
     keymatrixup 8 0xFF
     keymatrixup 4 0x04
     keymatrixup 0 0xFE
+    keymatrixup 1 0x03
     if {$r8} { keymatrixdown 8 $r8 }
     if {$r4} { keymatrixdown 4 $r4 }
     if {$r0} { keymatrixdown 0 $r0 }
+    if {$r1} { keymatrixdown 1 $r1 }
 }
 proc rg_keys {timeline} {
     foreach {t keys} $timeline {
