@@ -13,6 +13,7 @@ is whole; what the queue of names held never passed its end.
 As a module: Check(prefix).play(run, ...) or .course(mode, ...) -> self; .res = [(picture, tick, camera, dots that differ, ...)]."""
 import argparse
 import collections
+import ctypes as C
 import os
 import re
 import sys
@@ -122,7 +123,7 @@ class Check(r7pix.Check):
         self.o["N7_COVER"], self.o["N7_CAR"] = 0xF000, 0xF100                                    # (no flight, no car on this map: numbers that nothing has)
         self.spoil, self.crate, self.hooks, self.c6, self.closing = None, {}, False, None, False
         self.drift, self.tint, self.tints = 0.0, collections.Counter(), []
-        self.waits = {}
+        self.waits, self.regs = {}, {}
         rom = Path(f"{self.prefix}.rom").parent
         rom = rom if (rom / "ff_tab.inc").exists() else HERE.parents[2] / "build/rom"
         h, at = Path(f"{self.prefix}.rom").read_bytes()[self.L["V9H8_BANK"] * 8192:], self.e["V9_ETYPE"]
@@ -417,6 +418,25 @@ class Check(r7pix.Check):
         n = int.from_bytes(p.s[S["m8_qp"]:S["m8_qp"] + 2], "little") - S["M8_NQ"]
         return n
 
+    def showing(self, m):
+        """(what the blank has given the V9990 by then: its registers, bank 3's runs)"""
+        super().showing(m)
+        if self.shown and (n := self.shown[-1][1]) in self.pics and n not in self.regs:
+            self.regs = {n: bytes((C.c_uint8 * 32).from_address(m.L.m_ptr(m.m, 4))), **{k: v for k, v in self.regs.items() if k > n - 4}}
+            self.pics[n].regs = self.regs[n]
+        return False
+
+    def layers(self, p, cam, fight):
+        """both layers' scroll, layer A's bank and bank 3's colours go with the picture (build/archive/oc3/format.md 5): all in its own blank"""
+        r, o, S = p.regs, self.o, self.S
+        real = {"layer A's bank": r[13] & 3, "layer A's y": r[17] | (r[18] & 1) << 8, "layer B's y": r[21] | (r[22] & 1) << 8, "layer A's x": r[19] & 7 | r[20] << 3 & 511, "layer B's x": r[23] & 7 | r[24] << 3 & 511,
+                "bank 3": b"".join(bytes(p.end[S["SWRAM"] + a:S["SWRAM"] + a + n]) for a, n in ((o["N8_B3AT0"], 3 * o["N8_B3N0"]), (o["N8_B3AT1"], 45 - 3 * o["N8_B3N0"])))}
+        want = {"layer A's bank": 3 if fight else 1, "layer A's y": cam[1] + (o["N8_RSCRY"] if fight else 36) & 511, "layer B's y": cam[1] + 36 & 511, "layer A's x": cam[0] - 256 & 511, "layer B's x": cam[0] - 256 & 511,
+                "bank 3": bytes(int(v) for v in self.d.w("n8_b3robots" if fight else "n8_b3walk"))}
+        for k in real:
+            if real[k] != want[k]:
+                self.bad(k, p, f"{real[k]} for {want[k]}, camera {cam}")
+
     def look(self, p, frames):
         S = self.S
         cam = (p.w(self.L["cam_x"]) + 256, p.w(self.L["cam_y"]))
@@ -428,6 +448,7 @@ class Check(r7pix.Check):
             self.arn["the walk's layer kept, the robots' rows not yet wiped"] += 1
             if fight or not p.e(S["m8_wp"])[0]:
                 self.bad("whose layer A is", p, f"{fight} for {ask}")
+        self.layers(p, cam, fight)
         objs = self.places(p, self.objects(p), cam, fight)
         k, near = len(objs), bool(p.e(S["m8_bh"])[0])
         grid = [] if fight else self.grid(p)
