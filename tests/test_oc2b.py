@@ -225,7 +225,7 @@ class Picture(unittest.TestCase):
         def colours(b):                                                      # (nor bank 3's colours)
             lab = labels(PRE + ".far53.labels")
             at = lab["FAR53_BANK"] * 8192 + lab["n8_b3robots"] - 0xA000
-            b.buf[at] ^= 1
+            b.buf[at] = b.rom[at] ^ 1
         for name, f in (("layer A's bank", stays), ("bank 3", colours)):
             with self.subTest(name):
                 self.assertIn(name, self.course("die_boss", patch=f, a=2100, step=20).err)
