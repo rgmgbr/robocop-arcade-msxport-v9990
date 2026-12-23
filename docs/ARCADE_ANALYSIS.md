@@ -1906,6 +1906,29 @@ names and ticks in brackets).
 - **The gunmen of the windows** ($02 v1: records 25 to 32, 48, 52 and 78 to 81) rise in their windows, in the view, up to eight at once (n7n 601: action
   FFh, picture 6 for 8 ticks). Their feet are at y 303 or 367; there is no ground beside the windows.
 
+**Read for round 8's rules** (OC4, 2026-12-23; REA, each held against OC1's runs of MAME by tools/v9k/oc4/r8cmp.py; the runs' names and ticks in brackets).
+- **Objects are made in the air:** `task_19` lets each fall to its floor in its first ticks. So the robot $1C of record 82, at (423, 639), 16 px under 6F's floor, falls
+  through to 5F (y 751) and walks there.
+- **The dome robot ($1C) always turns back into the view:** beyond the camera's edges it walks to the other side. Its picture is not drawn once it dies (`draw_1c` $127D4): its
+  explosion alone shows.
+- **One table of 20 places** (`proj_spawn` $6FB2) holds the enemies' shots and the robots' bombs; the explosions and the grenades are objects. Full, nothing is made, and nothing waits: which
+  turret gets the last place goes by the objects' order (n8l 3725, 3737). The objects run first and `task_17` frees places after them, so a place that falls free in a tick is taken in the next.
+- **The olive robot's lob** ($2A, type 7) leaves an explosion that hurts (+$27 = 2, $7302 to $7306): box $CF5C (0, 0, 24, 24), his loss 1, a knock of 8, once.
+- **A bar's ground** ($2070, its table $21BC) is as wide as its picture of the moment, for people as for him.
+- **The lifts:** he takes one at |dx| < 16, on either side; a jump off it clears both ride bits ($18CEC), so that at a stop it does not pull him back (n8l 3341).
+- **The boss point:** the camera's locks come a tick after the step that reaches it (n8n 385, 387 px).
+- **The pause between two touches** (`obj_step5` $560E, +$36) belongs to each object: set to 24 at a touch, taken down one a tick from the next tick on without a test, so 25 ticks from touch to touch
+  (a spike, n8t 147 and 172, 235 and 260, 323 and 348), and 0 as soon as +$27's bit 1 goes: a spike that sinks, a laser that goes out. Two spikes side by side each have their own.
+- **An object without its turn** (the last of the table in a tick in which another is made before it: "The object that loses a tick", above) does not test his shots either: a shot that would
+  have met it flies on (n8p 947: out of the window; 968: it meets the sniper a tick later). Turrets, spikes and lasers lose turns as people do (n8n: the laser at x 599 fires four ticks late by
+  the four turns lost before); given back in the comparison, their shots are the arcade's to the tick (n8l 216 hits of 217, n8p 174 of 174).
+- **A grenade** takes the first free place of the table: behind its thrower's it has its first tick at once, with its sound $08, before it a tick later; its whole flight is then a tick apart.
+- **An explosion** ($0E) too: behind its maker's place its frames are 2, 2, 3, 3 to 6, 6 from the maker's end on, else 1, 2, 2, 3, 3 to 6, 6. A bar's (fourteen runs): 2 first on 1F, 2F, 3F and 6F, 48 times of 56; 1 first
+  on 4F and 5F, 25 of 26, no place being free behind the bar's.
+- **A bar hit and not broken** has palette 15 in two pictures: the punch's tick and the next (21 of 21 in n8b, n8n, n8q, n8t; the flash byte itself stands in the first alone).
+- **The bars and the robots:** which of the two moves first goes by their places too; on these runs the bar stands before the robot near it 166 times, after it 61 times.
+- **The sounds:** one $28 for every shell made (n8t 228, n8u 293, n8r 507); a robot's death sounds $14 out of the view as well.
+
 **The bosses.**
 - **Map 3: $16, $14 and $01 v5** (`boss3_spawn` $A518: $16 v1 at (1855, 431), palette 1, energy 30 /
   15, +$28 2; $14 v1 at (1816, 320), palette 10, energy 1, +$28 3; $01 v5 at (1847, 407), +$1E 2, its
